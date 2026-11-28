@@ -3,6 +3,11 @@
 ## Unreleased
 
 ### Fixed
+- **Displays names the screen a mirrored display copies.** Hyprland reports a
+  mirror's source as a monitor number, so the MIRROR OF field read "None" on a
+  display that was mirroring, and an Apply saved that number, which can point
+  at another screen after a replug. The Hyprland provider now reports the
+  source output's name (`wm/hyprland/watch.go`).
 - **The launcher draws fog as a cloud over mist lines, like Shima (#922).**
   It showed three bare lines while Shima showed a fogged cloud for the same
   weather; the launcher now uses the pill's fogged-cloud glyph.
