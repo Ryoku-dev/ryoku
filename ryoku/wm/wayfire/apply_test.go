@@ -1006,7 +1006,7 @@ func TestStoreSectionsEmitted(t *testing.T) {
 	    "input": {
 	      "kbLayout": "br", "kbVariant": "nodeadkeys", "kbOptions": "ctrl:nocaps",
 	      "repeatRate": 31, "repeatDelay": 275,
-	      "sensitivity": 0.4, "accelProfile": "flat", "leftHanded": true,
+	      "sensitivity": 0.4, "touchSensitivity": -0.2, "accelProfile": "flat", "leftHanded": true,
 	      "mouseNaturalScroll": true, "mouseScrollFactor": 1.5,
 	      "naturalScroll": false, "touchScrollFactor": 1.25,
 	      "tapToClick": false, "tapAndDrag": false, "clickfinger": true,
@@ -1042,7 +1042,7 @@ func TestStoreSectionsEmitted(t *testing.T) {
 		"kb_repeat_delay = 275",
 		"mouse_cursor_speed = 0.4",
 		"mouse_accel_profile = flat",
-		"touchpad_cursor_speed = 0.4",
+		"touchpad_cursor_speed = -0.2",
 		"touchpad_accel_profile = flat",
 		"left_handed_mode = true",
 		"mouse_natural_scroll = true",

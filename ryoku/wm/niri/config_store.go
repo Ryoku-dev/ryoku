@@ -67,13 +67,15 @@ type Input struct {
 	MiddleClickPaste   bool    `json:"middleClickPaste"`
 	NaturalScroll      bool    `json:"naturalScroll"`
 	TouchScrollFactor  float64 `json:"touchScrollFactor"`
-	TapToClick         bool    `json:"tapToClick"`
-	TapAndDrag         bool    `json:"tapAndDrag"`
-	Clickfinger        bool    `json:"clickfinger"`
-	MiddleEmulation    bool    `json:"middleEmulation"`
-	DisableWhileTyping bool    `json:"disableWhileTyping"`
-	RepeatRate         int     `json:"repeatRate"`
-	RepeatDelay        int     `json:"repeatDelay"`
+	// TouchSensitivity is the touchpad's own pointer speed; nil follows Sensitivity.
+	TouchSensitivity   *float64 `json:"touchSensitivity"`
+	TapToClick         bool     `json:"tapToClick"`
+	TapAndDrag         bool     `json:"tapAndDrag"`
+	Clickfinger        bool     `json:"clickfinger"`
+	MiddleEmulation    bool     `json:"middleEmulation"`
+	DisableWhileTyping bool     `json:"disableWhileTyping"`
+	RepeatRate         int      `json:"repeatRate"`
+	RepeatDelay        int      `json:"repeatDelay"`
 }
 
 type Cursor struct {

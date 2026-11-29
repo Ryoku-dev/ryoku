@@ -115,14 +115,16 @@ type Input struct {
 	Clickfinger        bool    `json:"clickfinger"`
 	MiddleEmulation    bool    `json:"middleEmulation"`
 	TouchScrollFactor  float64 `json:"touchScrollFactor"`
-	DisableWhileTyping bool    `json:"disableWhileTyping"`
-	RepeatRate         int     `json:"repeatRate"`
-	RepeatDelay        int     `json:"repeatDelay"`
-	WorkspaceSwipe     bool    `json:"workspaceSwipe"`
-	SwipeFingers       int     `json:"swipeFingers"`
-	SwipeInvert        bool    `json:"swipeInvert"`
-	SwipeCreateNew     bool    `json:"swipeCreateNew"`
-	SwipeDistance      int     `json:"swipeDistance"`
+	// TouchSensitivity is the touchpad's own pointer speed; nil follows Sensitivity.
+	TouchSensitivity   *float64 `json:"touchSensitivity"`
+	DisableWhileTyping bool     `json:"disableWhileTyping"`
+	RepeatRate         int      `json:"repeatRate"`
+	RepeatDelay        int      `json:"repeatDelay"`
+	WorkspaceSwipe     bool     `json:"workspaceSwipe"`
+	SwipeFingers       int      `json:"swipeFingers"`
+	SwipeInvert        bool     `json:"swipeInvert"`
+	SwipeCreateNew     bool     `json:"swipeCreateNew"`
+	SwipeDistance      int      `json:"swipeDistance"`
 	// Gestures binds each (fingers, direction) trigger to one hl.gesture action.
 	// An empty list keeps the older workspace-swipe toggle. The key is always
 	// present so another compositor can hide the editor.

@@ -61,15 +61,17 @@ type Input struct {
 	MouseScrollFactor  float64 `json:"mouseScrollFactor"`
 	NaturalScroll      bool    `json:"naturalScroll"`
 	TouchScrollFactor  float64 `json:"touchScrollFactor"`
-	TapToClick         bool    `json:"tapToClick"`
-	TapAndDrag         bool    `json:"tapAndDrag"`
-	Clickfinger        bool    `json:"clickfinger"`
-	MiddleEmulation    bool    `json:"middleEmulation"`
-	DisableWhileTyping bool    `json:"disableWhileTyping"`
-	RepeatRate         int     `json:"repeatRate"`
-	RepeatDelay        int     `json:"repeatDelay"`
-	WorkspaceSwipe     bool    `json:"workspaceSwipe"`
-	SwipeFingers       int     `json:"swipeFingers"`
+	// TouchSensitivity is the touchpad's own pointer speed; nil follows Sensitivity.
+	TouchSensitivity   *float64 `json:"touchSensitivity"`
+	TapToClick         bool     `json:"tapToClick"`
+	TapAndDrag         bool     `json:"tapAndDrag"`
+	Clickfinger        bool     `json:"clickfinger"`
+	MiddleEmulation    bool     `json:"middleEmulation"`
+	DisableWhileTyping bool     `json:"disableWhileTyping"`
+	RepeatRate         int      `json:"repeatRate"`
+	RepeatDelay        int      `json:"repeatDelay"`
+	WorkspaceSwipe     bool     `json:"workspaceSwipe"`
+	SwipeFingers       int      `json:"swipeFingers"`
 }
 
 // Cursor: Wayfire takes the cursor theme and size from the input section. Its

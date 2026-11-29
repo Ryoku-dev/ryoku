@@ -316,6 +316,31 @@ func TestInputExclusivesEmitted(t *testing.T) {
 	}
 }
 
+// The touchpad follows the mouse speed until it has its own, which then moves
+// the touchpad block alone.
+func TestTouchpadSpeedSplitsFromMouse(t *testing.T) {
+	block := func(out, name string) string {
+		_, rest, _ := strings.Cut(out, "    "+name+" {\n")
+		body, _, _ := strings.Cut(rest, "    }\n")
+		return body
+	}
+	s := defaultStore()
+	s.Input.Sensitivity = -0.5
+	out := string(genSettings(s))
+	if !strings.Contains(block(out, "touchpad"), "accel-speed -0.5") || !strings.Contains(block(out, "mouse"), "accel-speed -0.5") {
+		t.Fatalf("an unset touchpad speed must follow the mouse\n%s", out)
+	}
+	own := 0.25
+	s.Input.TouchSensitivity = &own
+	out = string(genSettings(s))
+	if !strings.Contains(block(out, "touchpad"), "accel-speed 0.25") {
+		t.Errorf("the touchpad must take its own speed\n%s", out)
+	}
+	if !strings.Contains(block(out, "mouse"), "accel-speed -0.5") {
+		t.Errorf("the mouse must keep its speed\n%s", out)
+	}
+}
+
 // The gestures block keeps the bare hot-corner switch by default and only tunes
 // the drag-edge gestures when the user moved them off niri's own numbers.
 func TestGesturesDndTuning(t *testing.T) {

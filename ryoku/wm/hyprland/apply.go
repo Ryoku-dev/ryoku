@@ -40,7 +40,8 @@ func runApply(args []string) error {
 	// before a switch hands it the config, so an empty list here would tell a
 	// user moving to Hyprland that nothing would be lost.
 	if preview {
-		pushEval(liveLua(o))
+		pads, _ := touchpadNames()
+		pushEval(liveLua(o) + padSpeedLua(o.Input, pads))
 		rep := wm.ApplyReport{
 			Provider:     wm.ProviderHyprland,
 			Unhonored:    unhonored(storePath),

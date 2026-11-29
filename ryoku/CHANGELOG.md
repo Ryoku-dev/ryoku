@@ -35,6 +35,14 @@
   instead. Tick it under Widgets, AI usage, Tools (`rashin/usage/`,
   `shell/services/AiUsage.qml`, `qsbar`, `orpheus`).
 
+### Added
+- **The touchpad has its own pointer speed (#945).** `desktop.input.touchSensitivity`
+  sets it apart from the mouse; unset, it follows the mouse sensitivity, so
+  nothing changes until it is moved. niri and Wayfire write it into their
+  touchpad block; Hyprland, which has only one global sensitivity, pushes it
+  to each touchpad as a per-device override at login and after every reload
+  (`wm/hyprland/act.go`, `hyprland/modules/touchpad.lua`).
+
 ### Fixed
 - **Opening the Ryogami wallpaper picker opts out of MangoHud (#903).**
   MangoHud's Vulkan layer hooks into Qt Multimedia's FFmpeg device initialization

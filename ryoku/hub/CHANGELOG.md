@@ -11,6 +11,11 @@
   (`pages/SoundsSettings.qml`, `pages/DisplaysPage.qml`).
 
 ### Added
+- **Input's touchpad card has its own speed and is open on a laptop
+  (#945).** Touchpad speed follows Sensitivity until it is moved, the two
+  scroll rows read "Wheel scroll speed" and "Two-finger scroll speed", and
+  the card starts open when the machine has a touchpad
+  (`pages/InputPage.qml`, `schema/InputPage.js`).
 - **Touchpad gestures beyond the workspace swipe.** Input > Touchpad lists
   every gesture that is on. Each row picks fingers, a direction, and an action:
   switch workspace, special workspace, move, resize, close, float, fullscreen,
