@@ -3,6 +3,7 @@
 ## Unreleased
 
 ### Fixed
+- **An account with no face icon no longer fills the shell log with Qt image warnings.** `AvatarImage` now checks each candidate with a quiet `FileView` before handing it to `Image`, so reloads from theme, palette or visibility changes skip missing icons silently. A file that exists but cannot be decoded still reaches `Image` and keeps its real error (`ui/AvatarImage.qml`, #977). Covered by `tests/avatar-image-missing.sh`.
 - **The battery readout follows the real charge on two-battery laptops.** The
   bar widget, the battery popout and the low-battery alerts bound to the first
   battery UPower lists, which its controller can park at 99 % "Not charging"

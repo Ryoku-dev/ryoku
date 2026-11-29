@@ -29,21 +29,67 @@ Item {
         return list;
     }
 
+    // A candidate reaches Image only after its probe confirms it is readable.
+    // A missing icon never becomes a file:// source, so Qt has no warning to
+    // log on any reload. A file that exists but cannot be decoded still goes
+    // to Image and keeps its real error.
+    property bool asPresent: false
+    property bool facePresent: false
+    property bool faceIconPresent: false
+
+    readonly property var available: {
+        const list = [];
+        if (root.asPresent && root.userName !== "")
+            list.push("/var/lib/AccountsService/icons/" + root.userName);
+        if (root.facePresent && root.home !== "")
+            list.push(root.home + "/.face");
+        if (root.faceIconPresent && root.home !== "")
+            list.push(root.home + "/.face.icon");
+        return list;
+    }
+
     property int index: 0
     property int stamp: 0
 
-    function reload() {
+    function reload(): void {
         root.index = 0;
         root.stamp++;
     }
 
     onCandidatesChanged: root.reload()
+    onAvailableChanged: root.reload()
     onRevisionChanged: root.reload()
     onVisibleChanged: if (visible) root.reload()
+
+    // Stable paths: each probe only follows its candidate, so a reload never
+    // races an in-flight read or mistakes one candidate for another.
     FileView {
+        id: asProbe
         path: root.userName !== "" ? "/var/lib/AccountsService/icons/" + root.userName : ""
         watchChanges: true
         printErrors: false
+        onLoaded: root.asPresent = true
+        onLoadFailed: root.asPresent = false
+        onFileChanged: root.reload()
+    }
+
+    FileView {
+        id: faceProbe
+        path: root.home !== "" ? root.home + "/.face" : ""
+        watchChanges: true
+        printErrors: false
+        onLoaded: root.facePresent = true
+        onLoadFailed: root.facePresent = false
+        onFileChanged: root.reload()
+    }
+
+    FileView {
+        id: faceIconProbe
+        path: root.home !== "" ? root.home + "/.face.icon" : ""
+        watchChanges: true
+        printErrors: false
+        onLoaded: root.faceIconPresent = true
+        onLoadFailed: root.faceIconPresent = false
         onFileChanged: root.reload()
     }
 
@@ -57,8 +103,8 @@ Item {
         fillMode: Image.PreserveAspectCrop
         sourceSize: Qt.size(Math.max(1, root.width) * 2, Math.max(1, root.height) * 2)
         // The query is ignored for a local file; it only makes each reload a new URL.
-        source: root.index < root.candidates.length
-            ? "file://" + root.candidates[root.index] + "?r=" + root.stamp : ""
+        source: root.index < root.available.length
+            ? "file://" + root.available[root.index] + "?r=" + root.stamp : ""
         onStatusChanged: if (status === Image.Error) root.index++
     }
 
