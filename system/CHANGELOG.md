@@ -1,6 +1,10 @@
 # Changelog: system/
 
 ## Unreleased
+- **Switching Wi-Fi to wpa_supplicant keeps Wi-Fi working on NixOS.** The
+  interface checks used `compgen`, which the bash Nix runs scripts with does not
+  have, so no radio got a managed interface back after iwd stopped
+  (`hardware/network/ryoku-wifi-backend`).
 - **GPU detection finds the graphics cards on NixOS.** Its render-node and
   ACPI lid checks used `compgen`, which the bash Nix runs scripts with does not
   have, so every GPU was skipped as display-only
