@@ -3,6 +3,9 @@
 ## Unreleased
 
 ### Fixed
+- **The launcher draws fog as a cloud over mist lines, like Shima (#922).**
+  It showed three bare lines while Shima showed a fogged cloud for the same
+  weather; the launcher now uses the pill's fogged-cloud glyph.
 - **qsbar's now-playing widget holds steady between browser tracks (#1005).**
   A browser reports a stopped player for a moment when a video ends, which
   shrank the widget to its idle note and grew it back on every skip. A lost
