@@ -1,6 +1,10 @@
 # Changelog: ryoku/
 
 ## Unreleased
+- **Codex limits come from OpenCode only when you turn it on.** The Codex CLI's
+  own login answers first, and reading through OpenCode's ChatGPT login is a
+  QS Bar switch (Widgets, AI usage, off by default); its token only ever goes
+  to ChatGPT (`rashin/usage/codex-usage`).
 
 ### Added
 - **The AI usage Codex card reads its 5 h and weekly limits from OpenCode.**

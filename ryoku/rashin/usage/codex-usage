@@ -2,10 +2,10 @@
 """
 OpenAI Codex quota for the Quickshell bar widget.
 
-Reuses the ChatGPT subscription OpenCode already holds, then falls back to the
-authoritative rate limits the Codex CLI exposes via its local app-server
-JSON-RPC (account/rateLimits/read), then to the newest recorded session
-rollout. Codex can expose multiple independent limit buckets, so the cache
+Reads the authoritative rate limits the Codex CLI exposes via its local
+app-server JSON-RPC (account/rateLimits/read), then, when the user turned it on,
+the ChatGPT subscription OpenCode already holds, then the newest recorded
+session rollout. Codex can expose multiple independent limit buckets, so the cache
 stores bucket/window metadata instead of assuming Claude's fixed 5h/7d model.
 """
 import json, os, select, shutil, subprocess, sys, time
@@ -17,6 +17,7 @@ CODEX_HOME = Path(os.environ.get("CODEX_HOME") or (Path.home() / ".codex"))
 CACHE_FILE = Path(os.environ.get("CODEX_USAGE_CACHE_FILE") or (Path.home() / ".cache" / "codex-usage.json"))
 ACTIVITY_FILE = Path(os.environ.get("CODEX_USAGE_ACTIVITY_FILE") or (Path.home() / ".cache" / "codex-usage-activity.json"))
 OPENCODE_USAGE_URL = os.environ.get("CODEX_USAGE_OPENCODE_URL") or "https://chatgpt.com/backend-api/wham/usage"
+SHELL_JSON = Path(os.environ.get("XDG_CONFIG_HOME") or (Path.home() / ".config")) / "ryoku" / "shell.json"
 ACTIVITY_SCHEMA_VERSION = 3
 RESET_PLAUSIBILITY_SLOP_SECS = 600
 EVENT_CLOCK_SKEW_SECS = 120
@@ -146,8 +147,25 @@ def opencode_snapshot(payload) -> dict | None:
     }
 
 
-def fetch_opencode() -> dict | None:
+def opencode_wanted() -> bool:
+    """The QS Bar's "Codex limits from OpenCode" switch, off unless turned on."""
     if os.environ.get("CODEX_USAGE_DISABLE_OPENCODE") == "1":
+        return False
+    try:
+        qsbar = json.loads(SHELL_JSON.read_text()).get("qsbar")
+    except Exception:
+        return False
+    return isinstance(qsbar, dict) and qsbar.get("aiCodexOpencode") is True
+
+
+def opencode_url_allowed(url: str) -> bool:
+    # The request carries OpenCode's bearer token: only ChatGPT itself, or
+    # loopback for the tests, may receive it.
+    return url.startswith("https://chatgpt.com/") or url.startswith("http://127.0.0.1:")
+
+
+def fetch_opencode() -> dict | None:
+    if not opencode_wanted() or not opencode_url_allowed(OPENCODE_USAGE_URL):
         return None
     opencode = shutil.which("opencode", path=ENV.get("PATH"))
     if not opencode:
@@ -787,7 +805,7 @@ def scan_activity() -> tuple[int, int, dict[int, dict]]:
 
 
 def main():
-    data = fetch_env() or fetch_opencode() or fetch_rpc() or fetch_rollout()
+    data = fetch_env() or fetch_rpc() or fetch_opencode() or fetch_rollout()
 
     if not data:
         # keep the last numbers on screen, marked stale

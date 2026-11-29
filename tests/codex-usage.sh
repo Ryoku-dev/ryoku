@@ -57,7 +57,9 @@ print("  ok: pure OpenCode mapping")
 PY
 
 # --- 2. end to end: fake opencode export + local usage endpoint ---
-mkdir -p "$work/bin" "$work/home/.cache" "$work/codex" "$work/http"
+mkdir -p "$work/bin" "$work/home/.cache" "$work/codex" "$work/http" "$work/on/ryoku" "$work/off/ryoku"
+printf '%s\n' '{"qsbar":{"aiCodexOpencode":true}}' > "$work/on/ryoku/shell.json"
+printf '%s\n' '{"qsbar":{}}' > "$work/off/ryoku/shell.json"
 cat > "$work/http/usage" <<'JSON'
 {"plan_type":"plus","rate_limit":{"primary_window":{"used_percent":83,"reset_at":1795709291,"limit_window_seconds":18000},"secondary_window":{"used_percent":47,"reset_at":1796000000,"limit_window_seconds":604800},"limit_reached":false}}
 JSON
@@ -81,6 +83,7 @@ server_pid=$!
 sleep 0.4
 
 HOME="$work/home" PATH="$work/bin:$PATH" CODEX_HOME="$work/codex" \
+  XDG_CONFIG_HOME="$work/on" \
   CODEX_USAGE_CACHE_FILE="$work/cache.json" \
   CODEX_USAGE_ACTIVITY_FILE="$work/activity.json" \
   CODEX_USAGE_DISABLE_RPC=1 \
@@ -102,6 +105,27 @@ assert "test-token" not in raw
 print("  ok: OpenCode cache mapping")
 PY
 
+# --- 2b. the OpenCode source is off unless the switch is on, and its token
+# never goes to a host other than ChatGPT ---
+for case in off foreign; do
+  url="http://127.0.0.1:$port/usage" cfg="$work/off"
+  [[ $case == foreign ]] && url="http://example.invalid:$port/usage" cfg="$work/on"
+  rm -f "$work/$case.json"
+  HOME="$work/home" PATH="$work/bin:$PATH" CODEX_HOME="$work/codex" \
+    XDG_CONFIG_HOME="$cfg" \
+    CODEX_USAGE_CACHE_FILE="$work/$case.json" \
+    CODEX_USAGE_ACTIVITY_FILE="$work/activity-$case.json" \
+    CODEX_USAGE_DISABLE_RPC=1 \
+    CODEX_USAGE_OPENCODE_URL="$url" \
+    "$collector"
+  if [[ -f "$work/$case.json" ]] && grep -q '"_source":"opencode"' "$work/$case.json"; then
+    echo "  FAIL: OpenCode was read with the source $case" >&2
+    fail=1
+  else
+    echo "  ok: OpenCode stays unread when $case"
+  fi
+done
+
 # --- 3. no active credential: keep the last cache as stale, never crash ---
 mkdir -p "$work/empty/bin" "$work/empty/home/.cache" "$work/empty/codex"
 cat > "$work/empty/bin/opencode" <<'SH'
@@ -112,6 +136,7 @@ chmod +x "$work/empty/bin/opencode"
 printf '%s\n' '{"_source":"opencode","5h-utilization":"0.1"}' \
   > "$work/empty/home/.cache/codex-usage.json"
 HOME="$work/empty/home" PATH="$work/empty/bin:$PATH" CODEX_HOME="$work/empty/codex" \
+  XDG_CONFIG_HOME="$work/on" \
   CODEX_USAGE_CACHE_FILE="$work/empty/home/.cache/codex-usage.json" \
   CODEX_USAGE_ACTIVITY_FILE="$work/empty/activity.json" \
   CODEX_USAGE_DISABLE_RPC=1 \

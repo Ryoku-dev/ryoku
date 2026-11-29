@@ -1032,6 +1032,10 @@ Item {
     // shell.json rather than the in-memory adapter, because the media-key binding
     // reads `.qsbar.audioBoost` from that file to decide wpctl's limit.
     property bool audioBoost: false
+    // Lets the Codex collector read limits through OpenCode's ChatGPT login when
+    // Codex's own answers nothing. Off by default; the collector reads
+    // `.qsbar.aiCodexOpencode` from shell.json, so it lives there too.
+    property bool aiCodexOpencode: false
     function aiToolShown(id) { return (aiTools || []).indexOf(id) >= 0 }
     // A provider with no collected usage can never draw a chip, so Settings shows
     // it dimmed rather than as a switch that appears to do nothing. OpenCode, for
@@ -2744,6 +2748,7 @@ Item {
     onAiToolsChanged:       if (_widgetsLoaded) saveWidgets()
     // straight to the daemon: this key is not in the positional widgets record
     onAudioBoostChanged:    if (_widgetsLoaded) persistWidgetsToConfig()
+    onAiCodexOpencodeChanged: if (_widgetsLoaded) persistWidgetsToConfig()
     onWorkspaceModeChanged: if (_widgetsLoaded) saveWidgets()
     onPickerStyleChanged:   if (_widgetsLoaded) saveWidgets()
     onLauncherLogoModeChanged: if (_widgetsLoaded) saveWidgets()
@@ -3057,6 +3062,7 @@ Item {
         q.mprisBarStyle = mprisBarStyle
         q.mprisTitleWidth = mprisTitleWidth
         q.audioBoost = audioBoost
+        q.aiCodexOpencode = aiCodexOpencode
         q.barTemperatureSource = barTemperatureSource
         q.barShellStyle = barShellStyle
         q.barScale = barScale
@@ -3133,6 +3139,7 @@ Item {
                 mprisTitleWidth = Math.max(88, Math.min(400, Math.round(titleWidth)))
         }
         if (q.audioBoost !== undefined) audioBoost = q.audioBoost === true
+        if (q.aiCodexOpencode !== undefined) aiCodexOpencode = q.aiCodexOpencode === true
         if (q.barTemperatureSource !== undefined && barTemperatureSourceValid(q.barTemperatureSource)) barTemperatureSource = q.barTemperatureSource
         if (q.barShellStyle !== undefined && barShellStyleValid(q.barShellStyle)) barShellStyle = q.barShellStyle
         if (q.barScale !== undefined) barScale = clampBarScale(q.barScale)

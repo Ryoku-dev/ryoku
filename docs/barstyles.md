@@ -174,6 +174,7 @@ Its settings use the `orpheus` namespace in `shell.json`:
 | `trayLimit` | `3` to `12` | `6` | Set the visible tray item limit. |
 | `statusItems` | subset of `wifi`, `bluetooth`, `volume`, `mic` | all four | Choose the icons in the Controls module. |
 | `aiTools` | subset of `claude`, `codex`, `opencode` | all three | Choose which coding agents the AI usage module counts. Modules page, AI usage. An empty list hides the module. |
+| `aiCodexOpencode` | `true` or `false` | `false` | Let the Codex meter read its limits through OpenCode's ChatGPT login when the Codex CLI has none to report. Modules page, AI usage. |
 | `aiAlertAt` | `50` to `100` | `80` | Share of a window at which the AI usage icon turns to the alert colour. |
 
 The name is Orpheus, the musician of Greek myth whose lyre moved rivers and
@@ -838,9 +839,10 @@ over the same `Ryoku.Ui` form kit the rest of Ryoku Settings uses.
 | Dock | 台 | the app dock: enabled, edge, autohide, magnify, labels, frost, pinned apps |
 | Community | 有志 | installed third-party bar widgets and adding from git or Ryostore |
 
-In QS Bar, the Codex card shows the 5-hour and weekly limits as two bars when
-OpenCode reports them, and the Codex chip shows both percentages and their reset
-countdowns; the Codex CLI remains the fallback.
+In QS Bar, the Codex card shows the 5-hour and weekly limits as two bars, and
+the Codex chip shows both percentages and their reset countdowns. The Codex
+CLI's own login answers first; with Codex limits from OpenCode turned on (off by
+default), OpenCode's ChatGPT login answers when the CLI has nothing.
 
 Open it from the bar logo, or from a terminal or a keybind with `ryoku-shell bar
 settings [route]`. Picker style lives on the Bar route; desktop widgets are
