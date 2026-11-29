@@ -3,6 +3,10 @@
 ## Unreleased
 
 ### Fixed
+- **A missing profile picture no longer fills the shell log (#977).** The
+  avatar looks for each picture quietly before loading it, so an account
+  without one logs nothing, and a picture saved later as `~/.face` shows up
+  without a restart.
 - **The desktop right-click menu closes as one card (#1004).** Its shadow
   drew a full-size copy of the card that stayed put while the card shrank
   and faded; the shadow now scales and fades with it.
