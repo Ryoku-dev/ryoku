@@ -1,6 +1,7 @@
 # Changelog: ryoku/shell/
 
 ## Unreleased
+- **The now-playing widget no longer collapses to the idle note when a browser changes tracks (#1005).** Browsers briefly report `Stopped` or clear metadata between videos. The bar now holds the current player for a short grace while a new player still takes over immediately. Covered by `tests/mpris-drop-grace.sh`.
 - **Shima's weather matches the launcher (#885).** Shima read wttr.in, whose
   reading can be degrees and an hour off; it now asks Open-Meteo like the
   launcher and keeps wttr.in only as the fallback.
