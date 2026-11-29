@@ -26,6 +26,11 @@ for finer detail.
 - **Workshop video previews survive Steam revalidation that moves source mtimes
   at login: a clip already rendered for the same source size is reused instead
   of re-encoding the whole video library (#920)**
+- **Ryogami checks an unchanged workshop video without reading it again.** The
+  preview record keeps the source's size and timestamps, so a rescan reuses the
+  clip from them and hashes the video only when they move, which also catches a
+  same-size file replaced within the same second
+  (`ryoku/shell/ryogami/daemon/scan.go`)
 - **Ryogami sweeps the partial transcode files a killed daemon leaves behind
   at startup, instead of leaking them until the cache is reset (#920)**
 - The brightness keys change the laptop screen brightness on NixOS again.

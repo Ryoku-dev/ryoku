@@ -208,7 +208,7 @@ func TestWorkshopPreviewReuseIgnoresSteamMtime(t *testing.T) {
 	if !after.ModTime().After(before.ModTime()) {
 		t.Fatalf("a same-size update kept the previous clip (prev mtime %v)", after.ModTime())
 	}
-	if id := prevSourceIdentity(fourth[row.Key].VideoPrev); id == "" || id != previewSourceIdentity(clip, int64(len(flipped))) {
+	if id, _ := prevSourceRecord(fourth[row.Key].VideoPrev); id == "" || id != previewSourceIdentity(clip, int64(len(flipped))) {
 		t.Fatalf("recorded identity %q does not match the flipped source", id)
 	}
 }
@@ -338,7 +338,7 @@ func TestWorkshopPreviewRegeneratesOnLateSameSizeChange(t *testing.T) {
 	if err := os.WriteFile(prev, []byte("sentinel"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	if err := writePrevSourceIdentity(prev, previewSourceIdentity(src, int64(len(base)))); err != nil {
+	if err := writePrevSourceRecord(prev, previewSourceIdentity(src, int64(len(base))), ""); err != nil {
 		t.Fatal(err)
 	}
 

@@ -11,6 +11,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 )
@@ -374,45 +375,51 @@ func TestSweepTmpFilesRemovesOnlyTempSuffixes(t *testing.T) {
 	}
 }
 
-// Warm rescans reuse the identity hashed on an earlier scan while the source's
-// cheap stat signature is unchanged, and rehash as soon as it moves. A fresh
-// hash of a removed source is empty, so the memo is observable without timing.
-func TestCachedPreviewSourceIdentitySkipsUnchangedSource(t *testing.T) {
+// A workshop clip whose recorded stat signature still matches is reused
+// without reading the source; a moved signature hashes it again, and a
+// matching hash records the new signature.
+func TestWorkshopPreviewReusesBySignature(t *testing.T) {
 	dir := t.TempDir()
 	src := filepath.Join(dir, "clip.bin")
 	if err := os.WriteFile(src, []byte("original"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	st, err := os.Stat(src)
-	if err != nil {
+	thumb := filepath.Join(dir, "video.webp")
+	prev := strings.TrimSuffix(thumb, ".webp") + "-prev.mp4"
+	if err := os.WriteFile(prev, []byte("clip"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	it := scanned{src: src, filesize: st.Size(), mtime: st.ModTime().Unix()}
+	identity := previewSourceIdentity(src, 8)
+	it := scanned{we: true, src: src, filesize: 8, thumbPath: thumb}
 
-	first := cachedPreviewSourceIdentity(it)
-	if first == "" {
-		t.Fatal("first identity is empty")
-	}
-	if err := os.Remove(src); err != nil {
+	// An unreadable source cannot be hashed, so a reuse here read nothing.
+	// The chmod moves ctime, so the signature is taken after it.
+	if err := os.Chmod(src, 0); err != nil {
 		t.Fatal(err)
 	}
-	if second := cachedPreviewSourceIdentity(it); second != first {
-		t.Fatalf("unchanged source was rehashed: %q -> %q", first, second)
-	}
-
-	// A moved timestamp drops the memo and forces a fresh full-content hash.
-	it.mtime++
-	if third := cachedPreviewSourceIdentity(it); third != "" {
-		t.Fatalf("stale identity survived a stat change: %q", third)
-	}
-	if err := os.WriteFile(src, []byte("original"), 0o644); err != nil {
+	if err := writePrevSourceRecord(prev, identity, previewSourceSig(src)); err != nil {
 		t.Fatal(err)
 	}
-	// A different recorded size also misses the memo (and the identity itself
-	// changes because the size is part of it).
-	it.filesize++
-	if fourth := cachedPreviewSourceIdentity(it); fourth == "" || fourth == first {
-		t.Fatalf("size change did not produce a fresh identity: %q", fourth)
+	if os.Geteuid() != 0 {
+		if got := ensureVideoPreview(it); got != prev {
+			t.Fatalf("matching signature did not reuse the clip: %q", got)
+		}
+		later := time.Now().Add(time.Hour)
+		if err := os.Chtimes(src, later, later); err != nil {
+			t.Fatal(err)
+		}
+		if got := ensureVideoPreview(it); got != "" {
+			t.Fatalf("a moved signature reused the clip without hashing: %q", got)
+		}
+	}
+	if err := os.Chmod(src, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if got := ensureVideoPreview(it); got != prev {
+		t.Fatalf("same content under a new signature was not reused: %q", got)
+	}
+	if id, sig := prevSourceRecord(prev); id != identity || sig != previewSourceSig(src) {
+		t.Fatalf("record = %q %q, want the identity and the new signature", id, sig)
 	}
 }
 

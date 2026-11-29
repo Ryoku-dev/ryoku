@@ -15,6 +15,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"syscall"
 	"time"
 )
 
@@ -604,39 +605,20 @@ func previewSourceIdentity(src string, size int64) string {
 	return strconv.FormatInt(size, 10) + ":" + hex.EncodeToString(h.Sum(nil)[:8])
 }
 
-// cachedPreviewSourceIdentity reuses the full-content identity computed on an
-// earlier scan when the source's cheap stat signature (size and mtime) is
-// unchanged. Hashing every workshop clip on every warm rescan is wasted work
-// when the bytes were not touched. Any size or timestamp change drops the
-// memo and forces a fresh full-content hash, so a same-size rewrite is still
-// detected by previewSourceIdentity.
-type previewIdentityMemo struct {
-	size     int64
-	mtime    int64
-	identity string
-}
-
-var (
-	previewIdentityMu    sync.Mutex
-	previewIdentityMemos = map[string]previewIdentityMemo{}
-)
-
-func cachedPreviewSourceIdentity(it scanned) string {
-	previewIdentityMu.Lock()
-	memo, ok := previewIdentityMemos[it.src]
-	previewIdentityMu.Unlock()
-	if ok && memo.identity != "" && memo.size == it.filesize && memo.mtime == it.mtime {
-		return memo.identity
+// previewSourceSig is the stat signature recorded beside a workshop clip next
+// to its identity: size, mtime and ctime in nanoseconds. While it matches, the
+// clip is reused without hashing the source again. ctime moves on any write
+// or rename into place, so a restored mtime cannot hide a replaced file.
+func previewSourceSig(src string) string {
+	st, err := os.Stat(src)
+	if err != nil {
+		return ""
 	}
-	identity := previewSourceIdentity(it.src, it.filesize)
-	if identity != "" {
-		previewIdentityMu.Lock()
-		previewIdentityMemos[it.src] = previewIdentityMemo{
-			size: it.filesize, mtime: it.mtime, identity: identity,
-		}
-		previewIdentityMu.Unlock()
+	var ctime int64
+	if sys, ok := st.Sys().(*syscall.Stat_t); ok {
+		ctime = sys.Ctim.Nano()
 	}
-	return identity
+	return fmt.Sprintf("%d %d %d", st.Size(), st.ModTime().UnixNano(), ctime)
 }
 
 // ensureVideoPreview builds the small clip the picker's hover/selection
@@ -655,10 +637,9 @@ func ensureVideoPreview(it scanned) string {
 	defer unlock()
 	// A workshop clip is reusable only when both the source identity and the
 	// record beside the clip are readable; two empty strings are not a match.
-	var identity string
+	var identity, sig string
 	if it.we {
-		identity = cachedPreviewSourceIdentity(it)
-		if identity == "" {
+		if sig = previewSourceSig(it.src); sig == "" {
 			return ""
 		}
 	}
@@ -667,13 +648,29 @@ func ensureVideoPreview(it scanned) string {
 			// Workshop sources sit under Steam's control: validation
 			// moves their mtimes at every login, and a redownload can
 			// carry the manifest's old one back, so the recorded
-			// identity decides whether the clip is current, not the
-			// timestamps.
-			if prevSourceIdentity(prev) == identity {
+			// identity decides whether the clip is current. An unchanged
+			// stat signature skips the hash; a matching hash under a new
+			// signature records the signature for the next scan.
+			recID, recSig := prevSourceRecord(prev)
+			if recID != "" && recSig == sig {
+				return prev
+			}
+			if identity = previewSourceIdentity(it.src, it.filesize); identity == "" {
+				return ""
+			}
+			if recID == identity {
+				if err := writePrevSourceRecord(prev, identity, sig); err != nil {
+					fmt.Fprintf(os.Stderr, "ryogami: preview record failed for %s: %v\n", it.name, err)
+				}
 				return prev
 			}
 		} else if fi.ModTime().Unix() >= it.mtime {
 			return prev
+		}
+	}
+	if it.we && identity == "" {
+		if identity = previewSourceIdentity(it.src, it.filesize); identity == "" {
+			return ""
 		}
 	}
 	if err := os.MkdirAll(filepath.Dir(prev), 0o755); err != nil {
@@ -703,7 +700,7 @@ func ensureVideoPreview(it scanned) string {
 		return ""
 	}
 	if it.we {
-		if err := writePrevSourceIdentity(prev, identity); err != nil {
+		if err := writePrevSourceRecord(prev, identity, sig); err != nil {
 			// The clip is published but unrecorded; clear any partial
 			// record so the next scan re-renders instead of reusing it.
 			_ = os.Remove(prev + ".meta")
@@ -713,23 +710,25 @@ func ensureVideoPreview(it scanned) string {
 	return prev
 }
 
-// prevSourceIdentity reads the identity recorded when the clip beside it was
-// rendered; "" when no record exists.
-func prevSourceIdentity(prev string) string {
+// prevSourceRecord reads the identity and stat signature recorded when the
+// clip beside it was rendered, one per line; empty when there is no record.
+// A record from before the signature existed has only the identity.
+func prevSourceRecord(prev string) (identity, sig string) {
 	b, err := os.ReadFile(prev + ".meta")
 	if err != nil {
-		return ""
+		return "", ""
 	}
-	return strings.TrimSpace(string(b))
+	identity, sig, _ = strings.Cut(strings.TrimSpace(string(b)), "\n")
+	return strings.TrimSpace(identity), strings.TrimSpace(sig)
 }
 
-// writePrevSourceIdentity records the identity through a temp sibling and an
-// atomic rename, so a killed writer never leaves a partial record that could
-// mark the wrong clip as current.
-func writePrevSourceIdentity(prev, identity string) error {
+// writePrevSourceRecord records the identity and signature through a temp
+// sibling and an atomic rename, so a killed writer never leaves a partial
+// record that could mark the wrong clip as current.
+func writePrevSourceRecord(prev, identity, sig string) error {
 	meta := prev + ".meta"
 	tmp := tmpPath(meta)
-	if err := os.WriteFile(tmp, []byte(identity+"\n"), 0o644); err != nil {
+	if err := os.WriteFile(tmp, []byte(identity+"\n"+sig+"\n"), 0o644); err != nil {
 		os.Remove(tmp)
 		return err
 	}
