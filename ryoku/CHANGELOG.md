@@ -44,6 +44,13 @@
   (`wm/hyprland/act.go`, `hyprland/modules/touchpad.lua`).
 
 ### Fixed
+- **Ryoku Settings, Ryostore, Ryovm and the welcome window open at their size
+  in any language (#981).** Hyprland, niri and Wayfire placed them by their
+  window title, which the interface language translates, so on a non-English
+  desktop they opened tiled; the rules match each app's own app id now
+  (`hyprland/modules/window_rules.lua`, `wm/niri/config_rules.go`,
+  `wm/wayfire/config_rules.go`). niri also floats Ryostore and Ryovm at
+  1180x760, as Hyprland does.
 - **Opening the Ryogami wallpaper picker opts out of MangoHud (#903).**
   MangoHud's Vulkan layer hooks into Qt Multimedia's FFmpeg device initialization
   during card video previews and crashes; the picker now starts with `DISABLE_MANGOHUD=1`

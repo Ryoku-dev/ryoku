@@ -1,3 +1,4 @@
+//@ pragma AppId ryoku-welcome
 import QtQuick
 import Quickshell
 import Ryoku.Ui.Singletons

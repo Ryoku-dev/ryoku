@@ -13,7 +13,7 @@ func TestBuiltinWindowRulesCoverRyokuFloats(t *testing.T) {
 		"picker_choose_files", "picker_open_folder", "picture_in_picture",
 		"picture_in_picture_chromium", "ghosttype", "spotify_lower",
 		"spotify_upper", "nautilus", "hub", "rashin", "phone_tools",
-		"update", "ryostore_title", "ryovm", "ryoport_ssh", "ryoport_spicy",
+		"update", "ryovm", "ryoport_ssh", "ryoport_spicy",
 		"ryoport_console", "ryoport_vnc_lower", "ryoport_vnc_upper",
 		"ryostore_app", "rashin_setup", "looking_glass", "qemu_lower",
 		"qemu_upper", "welcome", "ryotunes", "ryotunes_qml",
@@ -43,18 +43,18 @@ func TestBuiltinWindowRulesCoverRyokuFloats(t *testing.T) {
 		condition string
 		action    string
 	}{
-		"hub":                         {`title is "Ryoku Settings"`, pageFit},
+		"hub":                         {`app_id is "ryoku-hub"`, pageFit},
 		"nautilus":                    {`app_id is "org.gnome.Nautilus"`, largeGeometry},
 		"rashin":                      {`title is "Rashin"`, largeGeometry},
 		"phone_tools":                 {`title contains "ryoku-phone-"`, phoneGeometry},
 		"update":                      {`app_id is "dev.ryoku.update"`, largeGeometry},
-		"ryovm":                       {`title is "ryovm"`, largeGeometry},
+		"ryovm":                       {`app_id is "ryovm"`, largeGeometry},
 		"ryoport_ssh":                 {`app_id is "dev.ryoku.ryoport_ssh"`, compactGeometry},
 		"ryostore_app":                {`app_id is "ryostore"`, largeGeometry},
 		"picture_in_picture":          {`title contains "Picture-in-Picture"`, ""},
 		"picture_in_picture_chromium": {`title contains "Picture in picture"`, ""},
 		"rashin_setup":                {`app_id is "ryoku-rashin-setup"`, mediumGeometry},
-		"welcome":                     {`title is "Welcome to Ryoku"`, largeGeometry},
+		"welcome":                     {`app_id is "ryoku-welcome"`, largeGeometry},
 		"ryotunes_qml":                {`app_id is "org.quickshell" & title is "Ryotunes"`, ""},
 		"chromium_sharebar":           {`app_id is "" & title contains "is sharing"`, "assign_workspace 4 1"},
 	}
@@ -100,7 +100,7 @@ func TestBuiltinGeometryAndUserRulesCompose(t *testing.T) {
 	if got, _ := doc.get("window-rules", "ryoku_rule_0"); got != `on created if app_id is "kitty" then maximize` {
 		t.Errorf("store window rule was lost behind built-ins: %q", got)
 	}
-	if got, _ := doc.get("window-rules", "ryoku_builtin_hub"); got != `on created if title is "Ryoku Settings" then maximize` {
+	if got, _ := doc.get("window-rules", "ryoku_builtin_hub"); got != `on created if app_id is "ryoku-hub" then maximize` {
 		t.Errorf("Hub rule = %q", got)
 	}
 }
@@ -109,7 +109,7 @@ func TestSettingsWindowCustomRuleAndWorkAreaRect(t *testing.T) {
 	s := defaultStore()
 	s.Wayfire.SettingsWindow = SettingsWindow{Mode: "custom", Width: 0.5, Height: 0.5}
 	doc := genWindowRules(s)
-	if got, _ := doc.get("window-rules", "ryoku_builtin_hub"); got != `on created if title is "Ryoku Settings" then set geometry_ppt 25 25 50 50` {
+	if got, _ := doc.get("window-rules", "ryoku_builtin_hub"); got != `on created if app_id is "ryoku-hub" then set geometry_ppt 25 25 50 50` {
 		t.Fatalf("custom Hub rule = %q", got)
 	}
 

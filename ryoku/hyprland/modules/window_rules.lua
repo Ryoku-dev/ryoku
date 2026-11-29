@@ -35,7 +35,7 @@ end
 -- page or custom fraction inside the work area with the same gaps and border a
 -- tiled window gets.
 local function fit_page_to_work_area(win)
-    if not win or win.title ~= "Ryoku Settings" then return end
+    if not win or win.class ~= "ryoku-hub" then return end
     local mon = win.monitor
     if not mon then return end
     local scale = mon.scale or 1
@@ -122,7 +122,7 @@ hl.window_rule({
 
 hl.window_rule({
 	name   = "float-ryoku-settings",
-	match  = { title = "^(Ryoku Settings)$" },
+	match  = { class = "^(ryoku-hub)$" },
 	float  = true,
 	size   = page(),
 	center = true,
@@ -160,16 +160,8 @@ hl.window_rule({
 })
 
 hl.window_rule({
-    name   = "float-ryostore",
-    match  = { title = "^(Ryostore)$" },
-    float  = true,
-    size   = fit(1180, 760),
-    center = true,
-})
-
-hl.window_rule({
     name   = "float-ryovm",
-    match  = { title = "^(ryovm)$" },
+    match  = { class = "^(ryovm)$" },
     float  = true,
     size   = fit(1180, 760),
     center = true,
@@ -210,7 +202,7 @@ hl.window_rule({
 
 hl.window_rule({
     name   = "float-ryostore",
-    match  = { class = "ryostore" },
+    match  = { class = "^(ryostore)$" },
     float  = true,
     size   = fit(1180, 760),
     center = true,
@@ -242,7 +234,7 @@ hl.window_rule({
 
 hl.window_rule({
     name   = "float-ryoku-welcome",
-    match  = { title = "^(Welcome to Ryoku)$" },
+    match  = { class = "^(ryoku-welcome)$" },
     float  = true,
     size   = fit(1180, 760),
     center = true,

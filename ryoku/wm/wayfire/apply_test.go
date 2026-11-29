@@ -282,19 +282,18 @@ fingers = 3
 
 [window-rules]
 ryoku_builtin_nautilus = on created if app_id is "org.gnome.Nautilus" then set geometry_ppt 4 6 92 88
-ryoku_builtin_hub = on created if title is "Ryoku Settings" then maximize
+ryoku_builtin_hub = on created if app_id is "ryoku-hub" then maximize
 ryoku_builtin_rashin = on created if title is "Rashin" then set geometry_ppt 4 6 92 88
 ryoku_builtin_phone_tools = on created if title contains "ryoku-phone-" then set geometry_ppt 31 6 38 88
 ryoku_builtin_update = on created if app_id is "dev.ryoku.update" then set geometry_ppt 4 6 92 88
-ryoku_builtin_ryostore_title = on created if title is "Ryostore" then set geometry_ppt 4 6 92 88
-ryoku_builtin_ryovm = on created if title is "ryovm" then set geometry_ppt 4 6 92 88
+ryoku_builtin_ryovm = on created if app_id is "ryovm" then set geometry_ppt 4 6 92 88
 ryoku_builtin_ryoport_ssh = on created if app_id is "dev.ryoku.ryoport_ssh" then set geometry_ppt 20 24 60 52
 ryoku_builtin_ryostore_app = on created if app_id is "ryostore" then set geometry_ppt 4 6 92 88
 ryoku_builtin_rashin_setup = on created if app_id is "ryoku-rashin-setup" then set geometry_ppt 15 17 70 66
 ryoku_builtin_looking_glass = on created if app_id is "looking-glass-client" then set geometry_ppt 4 6 92 88
 ryoku_builtin_qemu_lower = on created if app_id is "qemu" then set geometry_ppt 4 6 92 88
 ryoku_builtin_qemu_upper = on created if app_id is "Qemu" then set geometry_ppt 4 6 92 88
-ryoku_builtin_welcome = on created if title is "Welcome to Ryoku" then set geometry_ppt 4 6 92 88
+ryoku_builtin_welcome = on created if app_id is "ryoku-welcome" then set geometry_ppt 4 6 92 88
 ryoku_builtin_chromium_sharebar = on created if app_id is "" & title contains "is sharing" then assign_workspace 4 1
 
 [animate]
@@ -1236,7 +1235,7 @@ func TestApplyWritesCustomSettingsWindowRule(t *testing.T) {
 		t.Fatalf("written = %v, want wayfire.ini", rep.Written)
 	}
 	config := readGen(t, dir, "wayfire.ini")
-	want := `ryoku_builtin_hub = on created if title is "Ryoku Settings" then set geometry_ppt 25 25 50 50`
+	want := `ryoku_builtin_hub = on created if app_id is "ryoku-hub" then set geometry_ppt 25 25 50 50`
 	if !strings.Contains(config, want) {
 		t.Fatalf("custom settings window rule missing %q:\n%s", want, config)
 	}
