@@ -309,3 +309,53 @@ func TestApplyIconThemeAcceptsAnInstalledHiddenTheme(t *testing.T) {
 		t.Fatal("a path outside the icon folders was accepted")
 	}
 }
+
+func TestApplyWithoutPickSyncsGsettingsToGtkDefault(t *testing.T) {
+	config, data := t.TempDir(), t.TempDir()
+	t.Setenv("HOME", t.TempDir())
+	t.Setenv("XDG_CONFIG_HOME", config)
+	t.Setenv("XDG_DATA_HOME", data)
+	t.Setenv("XDG_DATA_DIRS", "")
+	writeIconTheme(t, filepath.Join(data, "icons"), "pretty", "[Icon Theme]\nName=Pretty Icons\nDirectories=apps\n", "apps")
+	gtk := filepath.Join(config, "gtk-3.0", "settings.ini")
+	body := "[Settings]\ngtk-icon-theme-name=pretty\n"
+	if err := os.MkdirAll(filepath.Dir(gtk), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(gtk, []byte(body), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	oldRun := runIconCommand
+	t.Cleanup(func() { runIconCommand = oldRun })
+	var command []string
+	runIconCommand = func(name string, args ...string) error {
+		command = append([]string{name}, args...)
+		return nil
+	}
+
+	if err := runDesktop([]string{"icon-theme", "apply"}); err != nil {
+		t.Fatal(err)
+	}
+	want := []string{"gsettings", "set", "org.gnome.desktop.interface", "icon-theme", "pretty"}
+	if !reflect.DeepEqual(command, want) {
+		t.Fatalf("gsettings command = %#v, want %#v", command, want)
+	}
+	if _, err := os.Stat(iconThemeStatePath()); !os.IsNotExist(err) {
+		t.Fatalf("a default sync remembered a pick: %v", err)
+	}
+	if got, _ := os.ReadFile(gtk); string(got) != body {
+		t.Fatalf("a default sync rewrote %s:\n%s", gtk, got)
+	}
+
+	command = nil
+	if err := os.WriteFile(gtk, []byte("[Settings]\ngtk-icon-theme-name=missing\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := runDesktop([]string{"icon-theme", "apply"}); err != nil {
+		t.Fatal(err)
+	}
+	if command != nil {
+		t.Fatalf("synced an uninstalled theme: %#v", command)
+	}
+}

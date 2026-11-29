@@ -187,6 +187,25 @@ func iconThemeInstalled(theme string) bool {
 	return false
 }
 
+// syncDefaultIconTheme covers a box with no remembered pick: GTK4 and
+// libadwaita apps read the icon theme through the settings portal (gsettings),
+// not settings.ini, so gsettings follows the theme the GTK config names.
+// Nothing is remembered, so a later Hub pick or shipped default still wins.
+func syncDefaultIconTheme() error {
+	body, err := os.ReadFile(filepath.Join(configHome(), "gtk-3.0", "settings.ini"))
+	if err != nil {
+		return nil
+	}
+	theme := strings.Trim(iniValue(body, "Settings", "gtk-icon-theme-name"), "'\"")
+	if !iconThemeInstalled(theme) {
+		return nil
+	}
+	if err := runIconCommand("gsettings", "set", "org.gnome.desktop.interface", "icon-theme", theme); err != nil {
+		return fmt.Errorf("set org.gnome.desktop.interface icon-theme: %w", err)
+	}
+	return nil
+}
+
 func applyIconTheme(theme string) error {
 	if !iconThemeInstalled(theme) {
 		return fmt.Errorf("icon theme %q is not installed", theme)

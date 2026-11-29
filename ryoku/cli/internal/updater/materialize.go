@@ -63,11 +63,9 @@ func stripINIProjection(body []byte, projection iniProjection) []byte {
 // A picked icon theme is durable state under ~/.config/ryoku, while its GTK
 // and Qt projections are managed files refreshed during materialize. Reapply
 // after the base and user overlay land, then hash projected files without the
-// derived key so a later Hub choice never looks like a hand-edited fork.
-var reapplyIconTheme = func(configHome string) error {
-	if !sys.Exists(filepath.Join(configHome, "ryoku", "icon-theme")) {
-		return nil
-	}
+// derived key so a later Hub choice never looks like a hand-edited fork. With
+// no pick, apply still points gsettings at the GTK default for libadwaita apps.
+var reapplyIconTheme = func(string) error {
 	return exec.Command("ryoku-hub", "desktop", "icon-theme", "apply").Run()
 }
 

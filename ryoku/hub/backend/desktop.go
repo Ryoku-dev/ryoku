@@ -27,7 +27,7 @@ import (
 //	desktop cursors|icons|layouts       enumerate installed choices
 //	desktop icon-theme                  print the applied icon theme
 //	desktop icon-theme set <theme>      validate, remember and apply a theme
-//	desktop icon-theme apply            reapply the remembered theme
+//	desktop icon-theme apply            reapply the remembered theme (or sync the GTK default)
 //	desktop variants <layout>           list keyboard variants
 //	desktop plugins <verb>              compositor plugin subsystem
 
@@ -138,7 +138,7 @@ func runDesktop(args []string) error {
 		case "apply":
 			theme := storedIconTheme()
 			if theme == "" {
-				return nil
+				return syncDefaultIconTheme()
 			}
 			return applyIconTheme(theme)
 		default:

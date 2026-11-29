@@ -313,6 +313,12 @@
   reason when WirePlumber or `wpctl` is missing (`quickshell/pages/ConnectionsPage.qml`).
 
 ### Fixed
+- **GTK4 and libadwaita apps use Ryoku's icons without a manual pick.**
+  Apps such as Files read the icon theme through gsettings, which kept
+  whatever another desktop had set when no theme was chosen in Settings.
+  `ryoku-hub desktop icon-theme apply`, which `ryoku update` runs, now points
+  gsettings at the theme the GTK settings name, without remembering it as a
+  pick (`backend/icon_theme.go`, `../cli/internal/updater/materialize.go`).
 - **A friend's card keeps its rarity and points.** Settings published the card
   record before the machine's full read-out was in, so a slow machine's record
   said 0 threads, 0 Hz and 0 px wide and friends' binders showed its rarity
