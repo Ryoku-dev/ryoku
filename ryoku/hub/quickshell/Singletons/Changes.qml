@@ -735,6 +735,26 @@ Singleton {
         }
     }
 
+    // re-probe one subtree of the defaults, such as the animations a reload just
+    // changed, leaving the rest as first read; the newest probe wins
+    property int defaultsSeq: 0
+    function refreshDesktopDefaults(key) {
+        const seq = ++root.defaultsSeq;
+        root.run(["ryoku-hub", "desktop", "defaults"], function (ok, out) {
+            if (!ok || seq !== root.defaultsSeq || !root.desktopDefaultsReady)
+                return;
+            try {
+                const path = root.storePath(key);
+                const d = root.clone(root.desktopDefaults);
+                root.pathSet(d, path, root.pathGet(JSON.parse(out), path));
+                root.desktopDefaults = d;
+                root.revision++;
+            } catch (e) {
+                // a failed probe keeps the last defaults
+            }
+        }, { timeout: 10000 });
+    }
+
     Timer {
         id: previewThrottle
         interval: 140

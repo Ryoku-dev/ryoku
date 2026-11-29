@@ -319,6 +319,12 @@
   `ryoku-hub desktop icon-theme apply`, which `ryoku update` runs, now points
   gsettings at the theme the GTK settings name, without remembering it as a
   pick (`backend/icon_theme.go`, `../cli/internal/updater/materialize.go`).
+- **Animations follow a preset switch, and a curve applies to windows in one
+  tap (#1006).** Each animation's values were read once when Settings opened,
+  so a preset switch left them on the old preset; they are read again after a
+  switch or a save. An animation you changed is marked changed whatever its
+  values, its reset drops your entry so it follows the preset again, and
+  Curves gains Use for windows.
 - **Lock themes downloaded from the Store show their preview (#952).** The
   Store keeps a lock theme's preview as catalogue art and never installs it,
   so the Lock screen page drew a blank tile; it now borrows the Store's cached

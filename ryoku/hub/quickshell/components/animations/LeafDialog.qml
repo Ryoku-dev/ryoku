@@ -15,7 +15,7 @@ Dialog {
     property Item overlayParent: null
 
     readonly property var value: dlg.row ? Changes.value(dlg.row.bind) : undefined
-    readonly property var fallback: dlg.row ? Changes.defaultOf(dlg.row) : undefined
+    readonly property var fallback: dlg.row ? dlg.row.preset : undefined
 
     function set(field, v) {
         if (!dlg.value)

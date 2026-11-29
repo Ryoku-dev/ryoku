@@ -199,6 +199,24 @@ function without(draft, name) {
     return (draft || []).filter(function (c) { return c && c.name !== name; });
 }
 
+// every window animation in the tree takes the curve, each keeping its own
+// speed, style and switch; held is the list of animations with their own entry
+function withCurve(held, defaults, name) {
+    var out = (held || []).slice();
+    (defaults || []).forEach(function (d) {
+        if (!d || String(d.leaf).indexOf("windows") !== 0)
+            return;
+        var at = out.findIndex(function (it) { return it && it.leaf === d.leaf; });
+        var next = leafShape(d.leaf, at >= 0 ? out[at] : d);
+        next.bezier = name;
+        if (at >= 0)
+            out[at] = next;
+        else
+            out.push(next);
+    });
+    return out;
+}
+
 function freshName(existing) {
     var name = "custom", n = 1;
     while (existing.indexOf(name) >= 0)

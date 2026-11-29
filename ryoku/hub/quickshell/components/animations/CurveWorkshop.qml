@@ -15,6 +15,14 @@ Column {
 
     readonly property var curvesBind: ({ store: "desktop", key: shop.base + ".curves" })
     readonly property var baseBind: ({ store: "desktop", key: shop.base })
+    readonly property var itemsBind: ({ store: "desktop", key: shop.base + ".items" })
+    readonly property var leafDefaults: {
+        Changes.revision;
+        var v = Changes.desktopDefaultsReady ? Changes.pathGet(Changes.desktopDefaults, Changes.storePath(shop.itemsBind.key)) : null;
+        return Array.isArray(v) ? v : [];
+    }
+    readonly property var withCurve: Anim.withCurve(Changes.value(shop.itemsBind), shop.leafDefaults, shop.current)
+    readonly property bool onWindows: Changes.same(shop.withCurve, Changes.value(shop.itemsBind) || [])
     readonly property var defaults: {
         Changes.revision;
         var v = Changes.desktopDefaultsReady ? Changes.pathGet(Changes.desktopDefaults, Changes.storePath(shop.curvesBind.key)) : null;
@@ -61,6 +69,11 @@ Column {
                     shop.custom ? I18n.tr("Deleted curve %1").arg(shown) : I18n.tr("Curve %1 is back to its default").arg(shown));
         if (shop.custom)
             shop.selected = "";
+    }
+
+    function useForWindows() {
+        Changes.set(shop.itemsBind, shop.withCurve, I18n.tr("Window animations"), "animations",
+                    I18n.tr("Window animations use %1").arg(Anim.curveLabel(shop.current)));
     }
 
     function resetAll() {
@@ -117,6 +130,13 @@ Column {
             text: shop.custom ? I18n.tr("Delete curve") : I18n.tr("Reset curve")
             enabled: shop.custom || shop.edited
             onClicked: shop.dropCurve()
+        }
+        Plaque {
+            kind: "quiet"
+            glyph: "check"
+            text: I18n.tr("Use for windows")
+            enabled: shop.current !== "" && !shop.onWindows
+            onClicked: shop.useForWindows()
         }
     }
 
