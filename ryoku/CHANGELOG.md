@@ -11,6 +11,13 @@
   `wm/wayfire/config_binds.go`).
 
 ### Fixed
+- **Dolphin's Set as Wallpaper sets the Ryoku wallpaper.** Plasma's own action
+  asks the Plasma shell over D-Bus, so on a Ryoku session it failed with "The
+  name is not activatable". A service menu now runs the new
+  `ryogami wallpaper import`, which copies the picture into the wallpaper
+  library so it shows up in the picker, then sets it. The menu entry is hidden
+  in a Plasma session, so Plasma's own action keeps working there
+  (`apps/dolphin/`, `shell/ryogami/`).
 - **Ryostore opens floating at the size it was designed for.** Its Hyprland
   rules shared a name, so the title rule was replaced by a class rule that
   matched nothing, and Wayfire's app-id rule carried a smaller geometry than
