@@ -23,6 +23,11 @@ for finer detail.
   user is no longer in a mango session.
 
 ### Fixed
+- **Workshop video previews survive Steam revalidation that moves source mtimes
+  at login: a clip already rendered for the same source size is reused instead
+  of re-encoding the whole video library (#920)**
+- **Ryogami sweeps the partial transcode files a killed daemon leaves behind
+  at startup, instead of leaking them until the cache is reset (#920)**
 - The brightness keys change the laptop screen brightness on NixOS again.
   `ryoku-cmd-brightness` checked for a backlight with `compgen`, which the bash
   Nix runs scripts with does not have, so the check failed silently and the
