@@ -229,6 +229,12 @@ say "[agent] Passkey: 0000"
 say "[agent] Passkey: 0000"'
 [[ $(notices) == 2 ]] || fail "notices: $(notices) notices for two pairings, wanted 2"
 
+# A canceled display request ends that pairing too, so the same code next is new.
+run notices-cancel none 'say "[agent] Passkey: 0000"
+say "Request canceled"
+say "[agent] Passkey: 0000"'
+[[ $(notices) == 2 ]] || fail "notices-cancel: $(notices) notices across a cancel, wanted 2"
+
 # A new request announcement ends the one before it. A click on that one, before
 # the new prompt is even printed, must not be typed.
 run announced no 'say "Request confirmation"

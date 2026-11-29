@@ -235,11 +235,11 @@ filter() {
     parse_line
     case $kind in
       cancel)
-        wait=() canceled=1
+        wait=() canceled=1 notice=
         locked close_request
         ;;
       announce)
-        wait=(-t 0.3) canceled=0 last=
+        wait=(-t 0.3) canceled=0 last='' notice=''
         locked close_request
         ;;
       confirm)

@@ -1,6 +1,10 @@
 # Changelog: system/
 
 ## Unreleased
+- **A pairing code shown twice in a row is shown both times.** The agent
+  dropped a display code it had just shown, even after the first request was
+  canceled; a cancel or a new request now starts fresh
+  (`hardware/bluetooth/ryoku-bt-agent`).
 - **Pairing a phone, earbuds or another computer no longer hangs.** Devices that
   ask the user to compare a passkey (numeric comparison) were never answered:
   the pairing agent printed the question where nothing could read it, so
