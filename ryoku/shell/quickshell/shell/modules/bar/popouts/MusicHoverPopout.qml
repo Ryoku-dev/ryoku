@@ -124,7 +124,13 @@ Popout {
             anchors { top: parent.top; left: parent.left; right: parent.right; margins: root.pad }
             spacing: 10 * root.s
 
-            Eyebrow { label: I18n.tr("Now Playing"); s: root.s }
+            Eyebrow {
+                label: I18n.tr("Now Playing")
+                s: root.s
+                // keep a long locale label inside the record column; past this
+                // line is the spectrum column and its 音 seal.
+                maxWidth: recCol.width
+            }
 
             Item {
                 width: root.artSize

@@ -1,6 +1,7 @@
 # Changelog: ryoku/shell/
 
 ## Unreleased
+- **Long translated eyebrow labels stay inside the record column (#958).** The now-playing eyebrow now has a width budget and elides instead of crossing into the spectrum column. Spanish "Reproduciendo ahora" no longer spills past the record.
 - **Shima's weather matches the launcher (#885).** Shima read wttr.in, whose
   reading can be degrees and an hour off; it now asks Open-Meteo like the
   launcher and keeps wttr.in only as the fallback.
