@@ -1,6 +1,12 @@
 # Changelog: ryoku/shell/
 
 ## Unreleased
+- **Unplugging or re-plugging a monitor no longer leaves the window list stale.**
+  While an output is removed, a toplevel's `screens` list can still hold the
+  destroyed screen as `null`, so `Wm.windows` threw `Cannot read property 'name'
+  of null` and kept its previous value for the dock, workspace and window-rail
+  consumers; the key now reads an empty output for a dead screen
+  (`ui/Singletons/Wm.qml`).
 - **Stage widgets stay in front after the shell restarts (#969).** Depth and
   Parallax each restore their saved Front list.
 - **Leaving Reactor mode no longer logs a QML error (#976).** Switching the
