@@ -19,6 +19,17 @@
   (`hyprland/modules/binds.lua`, `wm/niri/config_binds.go`,
   `wm/wayfire/config_binds.go`).
 
+### Added
+- **The AI usage widget tracks Grok.** A new `grok-usage` collector sums the
+  Grok CLI's finished turns from its local session logs, once each, into the
+  same cache the other agents use, and reads the weekly plan limit (percent
+  used, reset and tier, as `/usage` shows it) from the last reading Grok's CLI
+  logged. Grok gets a bar chip ("Grok 5% · 5d 4h") and a panel card with the
+  weekly meter and pace, tokens and API value today, the last seven days and a
+  per-model breakdown. With no current reading the chip shows today's tokens
+  instead. Tick it under Widgets, AI usage, Tools (`rashin/usage/`,
+  `shell/services/AiUsage.qml`, `qsbar`, `orpheus`).
+
 ### Fixed
 - **Opening the Ryogami wallpaper picker opts out of MangoHud (#903).**
   MangoHud's Vulkan layer hooks into Qt Multimedia's FFmpeg device initialization
