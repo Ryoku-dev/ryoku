@@ -38,3 +38,35 @@ func TestWmSettingsMapping(t *testing.T) {
 		t.Fatalf("store keys were not consumed: %+v", mapped)
 	}
 }
+
+func TestWmSettingsReportsWhatUmbrielCannotWrite(t *testing.T) {
+	for _, tc := range []struct {
+		follow  float64
+		written string
+	}{{0, "follows_mouse = false"}, {1, "follows_mouse = true"}, {2, "follows_mouse = false"}} {
+		sections, unhonored, _ := wmSettings(map[string]any{"desktop": map[string]any{"input": map[string]any{"followMouse": tc.follow}}})
+		if toml := renderInputToml(sections); !strings.Contains(toml, tc.written) || len(unhonored) != 0 {
+			t.Fatalf("followMouse %v: %q, unhonored %+v", tc.follow, toml, unhonored)
+		}
+	}
+	store := map[string]any{
+		"wm": map[string]any{"umbriel": map[string]any{
+			"modKey":                   "Hyper",
+			"dndEdgeViewScrollDelayMs": 1.5,
+		}},
+		"desktop": map[string]any{"input": map[string]any{"followMouse": 3.0}},
+	}
+	sections, unhonored, mapped := wmSettings(store)
+	if toml := renderInputToml(sections); strings.Contains(toml, "follows_mouse") || strings.Contains(toml, "mod_key") || strings.Contains(toml, "delay_ms") {
+		t.Fatalf("wrote a value Umbriel cannot use:\n%s", toml)
+	}
+	got := map[string]bool{}
+	for _, u := range unhonored {
+		got[u.Key] = true
+	}
+	for _, key := range []string{"desktop.input.followMouse", "wm.umbriel.modKey", "wm.umbriel.dndEdgeViewScrollDelayMs"} {
+		if !got[key] || !mapped[key] {
+			t.Fatalf("%s not reported unhonored: %+v", key, unhonored)
+		}
+	}
+}

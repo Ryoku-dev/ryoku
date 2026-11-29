@@ -1,7 +1,6 @@
 package main
 
 import (
-	"fmt"
 	"math"
 	"strconv"
 
@@ -34,32 +33,40 @@ func wmSettings(store map[string]any) (map[string]map[string]string, []wm.Unhono
 		value("wm.umbriel.warpMouseToFocus", "input.cursor", "follows_focus", tomlBool(v))
 	}
 	if v, ok := storeGet(store, "wm.umbriel.focusFollowsMouseScroll"); ok {
-		value("wm.umbriel.focusFollowsMouseScroll", "input.focus", "follows_mouse_max_scroll", boundedNumber("wm.umbriel.focusFollowsMouseScroll", v, 0, 100))
+		value("wm.umbriel.focusFollowsMouseScroll", "input.focus", "follows_mouse_max_scroll", boundedNumber(v, 0, 100))
 	}
 	if v, ok := storeGet(store, "wm.umbriel.workspaceAutoBackAndForth"); ok {
 		value("wm.umbriel.workspaceAutoBackAndForth", "workspaces", "back_and_forth", tomlBool(v))
 	}
 	if v, ok := storeGet(store, "wm.umbriel.modKey"); ok {
 		s, _ := v.(string)
-		if s != "" {
+		switch s {
+		case "Super", "Alt", "Ctrl", "Shift":
 			s = strconv.Quote(s)
+		default:
+			s = ""
 		}
 		value("wm.umbriel.modKey", "general", "mod_key", s)
 	}
 	if v, ok := storeGet(store, "wm.umbriel.dndEdgeViewScrollTriggerWidth"); ok {
-		value("wm.umbriel.dndEdgeViewScrollTriggerWidth", "input.drag_edge_scroll", "trigger_zone", boundedNumber("wm.umbriel.dndEdgeViewScrollTriggerWidth", v, 1, 1000))
+		value("wm.umbriel.dndEdgeViewScrollTriggerWidth", "input.drag_edge_scroll", "trigger_zone", boundedNumber(v, 1, 1000))
 	}
 	if v, ok := storeGet(store, "wm.umbriel.dndEdgeViewScrollDelayMs"); ok {
-		value("wm.umbriel.dndEdgeViewScrollDelayMs", "input.drag_edge_scroll", "delay_ms", boundedNumber("wm.umbriel.dndEdgeViewScrollDelayMs", v, 0, 10000))
+		value("wm.umbriel.dndEdgeViewScrollDelayMs", "input.drag_edge_scroll", "delay_ms", boundedInt(v, 0, 10000))
 	}
 	if v, ok := storeGet(store, "wm.umbriel.dndEdgeViewScrollMaxSpeed"); ok {
-		value("wm.umbriel.dndEdgeViewScrollMaxSpeed", "input.drag_edge_scroll", "max_speed", boundedNumber("wm.umbriel.dndEdgeViewScrollMaxSpeed", v, 1, 100000))
+		value("wm.umbriel.dndEdgeViewScrollMaxSpeed", "input.drag_edge_scroll", "max_speed", boundedNumber(v, 1, 100000))
 	}
 
+	// 1 follows the pointer; 0 and 2 are click focus, as on niri. Umbriel has
+	// no mode where focus never moves on click, so 3 is reported.
 	if v, ok := storeGet(store, "desktop.input.followMouse"); ok {
-		f, _ := v.(float64)
-		follows := f == 1 || f == 2
-		put("input.focus", "follows_mouse", fmt.Sprint(follows))
+		switch f, _ := v.(float64); f {
+		case 0, 1, 2:
+			put("input.focus", "follows_mouse", strconv.FormatBool(f == 1))
+		default:
+			unhonored = append(unhonored, wm.Unhonored{Key: "desktop.input.followMouse", Reason: "Umbriel's focus either follows the pointer or moves to a window you click."})
+		}
 		mapped["desktop.input.followMouse"] = true
 	}
 
@@ -68,12 +75,20 @@ func wmSettings(store map[string]any) (map[string]map[string]string, []wm.Unhono
 
 // boundedNumber renders a number only when it is a finite value in the
 // compositor's documented range; otherwise it reports the setting unhonoured.
-func boundedNumber(key string, v any, lo, hi float64) string {
+func boundedNumber(v any, lo, hi float64) string {
 	f, ok := v.(float64)
 	if !ok || math.IsNaN(f) || math.IsInf(f, 0) || f < lo || f > hi {
 		return ""
 	}
 	return strconv.FormatFloat(f, 'f', -1, 64)
+}
+
+// boundedInt is boundedNumber for a key Umbriel reads as an integer.
+func boundedInt(v any, lo, hi float64) string {
+	if f, ok := v.(float64); !ok || f != math.Trunc(f) {
+		return ""
+	}
+	return boundedNumber(v, lo, hi)
 }
 
 func tomlBool(v any) string {

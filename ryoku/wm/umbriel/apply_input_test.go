@@ -92,3 +92,10 @@ func TestTouchpadNaturalScrollOwnsKey(t *testing.T) {
 		t.Fatalf("unexpected consumed keys: %+v", mapped)
 	}
 }
+
+func TestAccelProfileOfTheWrongTypeIsReported(t *testing.T) {
+	sections, unh, _ := inputSettings(map[string]any{"desktop": map[string]any{"input": map[string]any{"accelProfile": 5.0}}})
+	if strings.Contains(renderInputToml(sections), "accel_profile") || len(unh) != 1 || unh[0].Key != "desktop.input.accelProfile" {
+		t.Fatalf("accelProfile 5: unhonored %+v", unh)
+	}
+}

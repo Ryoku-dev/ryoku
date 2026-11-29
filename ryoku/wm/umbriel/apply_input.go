@@ -78,11 +78,11 @@ func inputSettings(store map[string]any) (map[string]map[string]string, []wm.Unh
 	consume("desktop.input.sensitivity", "input.mouse", "sensitivity", sensitivity)
 	consume("desktop.input.sensitivity", "input.touchpad", "sensitivity", sensitivity)
 	if v, ok := val("desktop.input.accelProfile"); ok {
-		s, _ := v.(string)
+		s, isStr := v.(string)
 		if s == "flat" || s == "adaptive" {
 			put("input.mouse", "accel_profile", quoted(v))
 			put("input.touchpad", "accel_profile", quoted(v))
-		} else if s != "" {
+		} else if !isStr || s != "" {
 			unhonored = append(unhonored, wm.Unhonored{Key: "desktop.input.accelProfile", Reason: "Umbriel cannot express the saved acceleration profile."})
 		}
 		mapped["desktop.input.accelProfile"] = true
