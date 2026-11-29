@@ -49,6 +49,9 @@ func TestNotificationDefaultsMatchContract(t *testing.T) {
 	if got := frameGet(t, store.frameLocked(), "notifications.show_images"); got != false {
 		t.Fatalf("notifications.show_images = %v, want false", got)
 	}
+	if got := frameGet(t, store.frameLocked(), "notifications.critical_bypass_dnd"); got != true {
+		t.Fatalf("notifications.critical_bypass_dnd = %v, want true", got)
+	}
 }
 
 func TestJapaneseGlossDefaultsOn(t *testing.T) {
@@ -253,6 +256,7 @@ func TestPatchAcceptsValidSchemaValues(t *testing.T) {
 		{"ask.bubble.screen", `"DP-2"`},
 		{"phone.enabled", `true`},
 		{"phone.desktopNotifications", `false`},
+		{"notifications.critical_bypass_dnd", `false`},
 		{"phone.scrcpy.audio", `false`},
 		{"phone.scrcpy.maxFps", `90`},
 		{"phone.scrcpy.videoBitRate", `"12M"`},

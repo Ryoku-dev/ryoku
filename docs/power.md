@@ -26,7 +26,8 @@ or whether its battery indicator is visible.
 
 Alerts use the normal notification system and respect Do Not Disturb, except
 "Battery critical", which is a critical notification and shows through it
-(Game Mode still holds it back). The native service replaces the Python bar's
+(Game Mode still holds it back, and turning off Critical alerts break through
+under Settings › Desktop › Notifications holds it back too). The native service replaces the Python bar's
 separate low-battery reminders while preserving its full-charge notification.
 If you installed the Battery Alerts community add-on, disable its alerts when
 enabling the native service to avoid duplicate reminders.

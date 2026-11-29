@@ -60,10 +60,10 @@ Rectangle {
 
     property bool _soundPlayed: false
 
-    // Do Not Disturb silences everything except a critical notification, which
-    // Game Mode silences too (the same rule as the shell's own notification cue).
+    // Do Not Disturb silences everything except a critical notification, while
+    // the shell lets those through (the same rule as its own notification cue).
     readonly property bool soundHeldByDnd: RyokuServices.Flags.dnd
-        && (RyokuServices.Flags.gameMode || typeRoot.urgency !== 2)
+        && (!RyokuServices.Notifs.criticalPassesDnd || typeRoot.urgency !== 2)
 
     function playPopupSound() {
         if (_soundPlayed || !typeRoot.isPopup || soundHeldByDnd

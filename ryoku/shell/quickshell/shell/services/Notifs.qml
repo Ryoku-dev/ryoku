@@ -28,6 +28,10 @@ Singleton {
     // Shell-owned Game Mode (bound from Flags.gameMode in shell.qml). Its DND
     // holds back critical notifications too.
     property bool gameMode: false
+    // The Hub's "critical alerts break through Do Not Disturb" switch (on by
+    // default); Game Mode holds them back either way.
+    readonly property bool criticalPassesDnd: !root.gameMode
+        && Config.notifications?.critical_bypass_dnd !== false
 
     // Whether DND keeps this notification's popup and cue back. Game Mode holds
     // back everything. A style with its own DND policy admits what it draws, so
@@ -35,7 +39,7 @@ Singleton {
     function heldByDnd(n) {
         if (!root.dnd)
             return false;
-        if (root.gameMode)
+        if (!root.criticalPassesDnd)
             return true;
         if (Config.styleOwnsDndPolicy)
             return !NomarchyLogic.shouldBypassDnd(n, NotificationUrgency.Critical);

@@ -238,6 +238,11 @@
   after the first update (`palette-bridge/vesktop/quickcss.sh`).
 
 ### Added
+- **Critical alerts can stay behind Do Not Disturb.** Settings › Desktop ›
+  Notifications has a "Critical alerts break through" switch, on by default.
+  Turned off, Do Not Disturb holds back critical notifications too, as it did
+  before (`shell/services/Notifs.qml`, `hub/quickshell/schema/DesktopPage.js`,
+  `shell/ipc/settings.go`).
 - **Ryogami offers opt-in Spotify styling and palette bridge controls.**
   Integrations > Palette bridge adds neutral Spotify styling, accent strength,
   surface brightness, separate sidebar/player/card tint, independent button,

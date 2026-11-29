@@ -384,7 +384,8 @@ Singleton {
             property var notifications: ({
                 "notification_position": "Right",
                 "popup_window_margins": 0,
-                "show_images": false
+                "show_images": false,
+                "critical_bypass_dnd": true
             })
             property var sounds: ({})
             property string barStyle: "orpheus"

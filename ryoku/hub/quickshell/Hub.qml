@@ -586,7 +586,7 @@ Rectangle {
         "general.clock_format_24_h": false,
         "reloadCover": ReloadCoverModel.empty(),
         "language": "Auto", "barStyle": "orpheus", "showJapaneseGloss": true, "obi": {}, "nacre": NacreConfig.defaultConfig(), "qsbar": {}, "dock": {},
-        "notifications.show_images": false,
+        "notifications.show_images": false, "notifications.critical_bypass_dnd": true,
         "deckFrostEnabled": true, "deckFrost": 0.45,
         "clipboard.widthPercent": 65, "clipboard.heightPercent": 42, "clipboard.bottomPercent": 0,
         "clipboard.panelRadius": 18, "clipboard.paneRadius": 12, "clipboard.cardRadius": 9,
