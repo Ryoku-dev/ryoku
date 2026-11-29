@@ -3,6 +3,8 @@
 ## Unreleased
 
 ### Fixed
+- **Optional FaceLock unlock stays enabled when Ryoku regenerates the lock screen.**
+  If FaceLock cannot authenticate, password unlock is still available.
 - **The lock screen and sign-in screen show your keyboard layout and let you
   switch it (#841, #875).** The lock gets a small control with the active layout
   that cycles on click or Ctrl+Alt+Space, whatever your desktop keybinds are; the
