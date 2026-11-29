@@ -1,6 +1,9 @@
 # Changelog: ryoku/shell/
 
 ## Unreleased
+- **The battery's time left shows again (#887).** UPower sends the times as
+  int64, which the daemon's battery reader dropped, so the bar tooltip, the
+  battery popout and Orpheus lost the time to empty or full (`ipc/battery.go`).
 - **Ryogami wears the desktop's style and colours, and its chrome is one liquid
   body.** The picker draws through Lithic, so Settings › Style reaches it live
   in all four styles, with Ryoku's colours or the wallpaper's, light or dark.
