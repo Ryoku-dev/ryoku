@@ -1,6 +1,11 @@
 # Changelog: ryoku/shell/
 
 ## Unreleased
+- **Workshop wallpapers switch with the transition you picked (#989).** The
+  backdrop reveals the Workshop item's still with the chosen shader and
+  duration, then hands the screen to the renderer, as a video switch does.
+  Restores and property edits still repaint without a reveal
+  (`ryogami/daemon/paper_apply.go`).
 - **Enterprise Wi-Fi profiles (#959).** `network.wifiConnect` takes an
   `enterprise` block (username, PEAP or TTLS, phase 2, CA certificate,
   domain) and builds an 802.1X profile over D-Bus; an Enterprise network

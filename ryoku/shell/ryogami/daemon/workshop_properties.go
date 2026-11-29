@@ -344,10 +344,10 @@ func (w *workshopLib) reapplyIfCurrent(weID string) bool {
 	}
 	// The low-level drive skips the apply guards, persistence and post-processing a fresh pick runs.
 	if broadcast {
-		return d.driveWE(weID, itemDir, nil, mute, volume) == nil
+		return d.driveWE(weID, itemDir, nil, mute, volume, nil) == nil
 	}
 	if len(outs) == 0 {
 		return false
 	}
-	return d.driveWE(weID, itemDir, outs, mute, volume) == nil
+	return d.driveWE(weID, itemDir, outs, mute, volume, nil) == nil
 }
