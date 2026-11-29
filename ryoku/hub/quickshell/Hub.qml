@@ -366,7 +366,7 @@ Rectangle {
         // and the IPC deep link already understand.
         for (var ci = 0; ci < ConnectionTabs.tabs.length; ci++) {
             var ct = ConnectionTabs.tabs[ci];
-            out.push(make({ section: "connections", target: ct.key, sectionName: "Connections", group: "", tab: ct.label, label: ct.label, desc: ct.desc || "", kw: ct.kw || "", key: "", isPanel: true }));
+            out.push(make({ section: "connections", target: ct.key, sectionName: "Connections", group: "", tab: ct.label, label: ct.label, desc: ct.desc || "", kw: ct.keywords || "", key: "", isPanel: true }));
         }
         return out;
     }
@@ -409,10 +409,26 @@ Rectangle {
                 if (e.isTab) s += 80;
                 scored.push({ e: e, s: s });
             }
+            // the rows a task phrase names are added even when no haystack
+            // carries its words: a bonus can only reorder a candidate the pass
+            // already produced, so a Spanish phrase against English rows
+            // ("bateria dura poco") would otherwise never reach the row it
+            // means. Seeded below a clean label hit, above a weak partial one.
+            if (want && groups.length > 1) {
+                for (var si = 0; si < searchIndex.length; si++) {
+                    var se = searchIndex[si];
+                    if (!se.key || want.indexOf(se.key) < 0) continue;
+                    var seen = false;
+                    for (var sj = 0; sj < scored.length; sj++)
+                        if (scored[sj].e === se) { seen = true; break; }
+                    if (seen) scored[sj].s = Math.max(scored[sj].s, 1400);
+                    else scored.push({ e: se, s: 1400 });
+                }
+            }
             if (scored.length) {
                 for (var wi2 = 0; wi2 < scored.length; wi2++) {
                     var e2 = scored[wi2].e;
-                    if (want && e2.key && want.indexOf(e2.key) >= 0) scored[wi2].s += 600;
+                    if (want && groups.length > 1 && e2.key && want.indexOf(e2.key) >= 0) scored[wi2].s += 600;
                 }
                 scored.sort(function (a, b) { return b.s - a.s; });
                 var out = [];
@@ -425,6 +441,14 @@ Rectangle {
         var literal = [];
         for (var k = 0; k < searchIndex.length; k++)
             if (searchIndex[k].hay.indexOf(q) >= 0) literal.push(searchIndex[k]);
+        // one word keeps the plain result whenever there is one; a task phrase
+        // fills only the empty case, after the loose and literal passes failed
+        if (literal.length === 0 && want && groups.length === 1) {
+            for (var wi = 0; wi < searchIndex.length; wi++) {
+                var we = searchIndex[wi];
+                if (we.key && want.indexOf(we.key) >= 0) literal.push(we);
+            }
+        }
         return literal.slice(0, 60);
     }
 
@@ -1817,6 +1841,9 @@ Rectangle {
     // Escape (the field clears) dismisses; Up/Down walk the hits while the
     // field keeps focus.
     property string pendingFocusKey: ""
+    // a tab result names a tab, not a setting: Keybinds' rows carry no key, so
+    // the tab has to travel beside the key or the page opens on its last tab
+    property string pendingFocusTab: ""
     // Which hit the keyboard is on. Resets to 0 on every edit and on dismissal,
     // so a refined query or a reopened search never selects a stale row.
     property int searchCursor: 0
@@ -1831,10 +1858,11 @@ Rectangle {
         // and `ryoku hub open vpn` land on the same panel.
         hub.navigate(r.target || r.section);
         hub.pendingFocusKey = (r.isPage || !r.key) ? "" : r.key;
+        hub.pendingFocusTab = r.isTab ? (r.tab || "") : "";
         hub.query = "";
         searchField.clear();
         hub.searchCursor = 0;
-        if (hub.pendingFocusKey !== "") { focusTimer.tries = 0; focusTimer.restart(); }
+        if (hub.pendingFocusKey !== "" || hub.pendingFocusTab !== "") { focusTimer.tries = 0; focusTimer.restart(); }
     }
     // underline the matched run in a result label (StyledText). The search
     // engine folds accents and maps the match back, so "energia" underlines
@@ -1845,11 +1873,20 @@ Rectangle {
     function hasQuery(text) {
         return Search.textHasQuery(text, hub.query);
     }
-    // The queries nothing answered, kept on disk so the search vocabulary can
-    // grow from evidence rather than imagination (VS Code's feedback loop,
-    // local: never sent anywhere, and the cache dir is the user's to delete).
-    // One JSON object of query -> times asked, capped at 100 entries so a log
-    // nobody trims cannot become a leak.
+    // The queries nothing answered, kept on disk only when the user explicitly
+    // enables it (`ryoku-hub config set search_misses on`). Search text can hold
+    // a pasted secret, so recording is off by default and there is no background
+    // write at all until the opt-in reads on. Local only, never sent anywhere;
+    // one JSON object of query -> times asked, capped at 100 entries.
+    property bool missLogOn: false
+    Process {
+        id: missCfgGet
+        command: ["ryoku-hub", "config", "get", "search_misses"]
+        running: true
+        stdout: StdioCollector {
+            onStreamFinished: hub.missLogOn = this.text.trim() === "on"
+        }
+    }
     readonly property string missPath: (Quickshell.env("XDG_STATE_HOME") || (Quickshell.env("HOME") + "/.local/state"))
         + "/ryoku/hub-search-misses.json"
     FileView {
@@ -1863,6 +1900,7 @@ Rectangle {
         id: missTimer
         interval: 1200
         onTriggered: {
+            if (!hub.missLogOn) return;
             var q = hub.query.trim();
             if (q === "" || hub.searchResults.length > 0) return;
             var rec = {};
@@ -1885,7 +1923,7 @@ Rectangle {
     // every change and only fires once the typing pauses
     Connections {
         target: hub
-        function onQueryChanged() { if (hub.query.trim() !== "") missTimer.restart(); }
+        function onQueryChanged() { if (hub.missLogOn && hub.query.trim() !== "") missTimer.restart(); }
     }
     Timer {
         id: focusTimer
@@ -1893,7 +1931,13 @@ Rectangle {
         property int tries: 0
         onTriggered: {
             var it = pageHost.shown === hub.section && pageHost.front ? pageHost.front.item : null;
-            if (it && typeof it.focusKey === "function") { it.focusKey(hub.pendingFocusKey); hub.pendingFocusKey = ""; focusTimer.tries = 0; return; }
+            if (it && typeof it.focusKey === "function") {
+                it.focusKey(hub.pendingFocusKey, hub.pendingFocusTab);
+                hub.pendingFocusKey = "";
+                hub.pendingFocusTab = "";
+                focusTimer.tries = 0;
+                return;
+            }
             if (focusTimer.tries < 15) { focusTimer.tries++; focusTimer.restart(); } else focusTimer.tries = 0;
         }
     }
@@ -1909,9 +1953,11 @@ Rectangle {
         x: rail.x + railHead.x + searchField.x
         y: rail.y + railHead.y + searchField.y + searchField.height + Tokens.s2
         width: Math.min(480, hub.width - x - Tokens.s5)
+        // the empty column starts below the header, so its height is part of the
+        // card too: without it the last hint falls past the bottom edge
         height: hub.searchResults.length > 0
             ? Math.min(440, searchList.contentHeight + head.height + Tokens.s3 * 2 + Tokens.s1)
-            : Math.min(440, emptyCol.implicitHeight + Tokens.s3 * 2)
+            : Math.min(440, emptyCol.implicitHeight + head.height + Tokens.s3 * 3)
 
         Rectangle {
             anchors.fill: parent
@@ -1982,7 +2028,8 @@ Rectangle {
                 required property var modelData
                 required property int index
                 width: ListView.view.width
-                height: 46
+                // the row grows when the hit's other spelling gets its own line
+                height: altLine.visible ? 56 : 46
                 radius: Tokens.radius
                 // the keyboard cursor and the pointer hover share one highlight:
                 // a result is active when either of them is on it, and the
@@ -1998,11 +2045,12 @@ Rectangle {
                         width: parent.width
                         // the visible label carries the language the row is drawn
                         // in; when the query matched the other language instead,
-                        // the source label follows it so there is still a run to
-                        // underline and the user sees why the row matched.
+                        // the source label gets its own line below, so there is
+                        // still a run to underline and the user sees why the row
+                        // matched. Never joined with a dot: the UI contract
+                        // forbids dot-separated meta strings.
                         readonly property string shown: rr.modelData.labelTr || rr.modelData.label
-                        readonly property bool sourceHit: shown !== rr.modelData.label && hub.hasQuery(rr.modelData.label)
-                        text: hub.hlLabel(shown) + (sourceHit && !hub.hasQuery(shown) ? "  \u00b7  " + hub.hlLabel(rr.modelData.label) : "")
+                        text: hub.hlLabel(shown)
                         textFormat: Text.StyledText
                         color: Tokens.ink; font.family: Tokens.ui; font.pixelSize: 13
                         elide: Text.ElideRight
@@ -2011,6 +2059,19 @@ Rectangle {
                         width: parent.width
                         text: rr.modelData.isPage ? I18n.tr("Page") : ((rr.modelData.sectionNameTr || rr.modelData.sectionName) + (rr.modelData.groupTr ? "  \u203a  " + rr.modelData.groupTr : ""))
                         color: Tokens.inkFaint; font.family: Tokens.mono; font.pixelSize: 9
+                        elide: Text.ElideRight
+                    }
+                    Text {
+                        id: altLine
+                        width: parent.width
+                        // the row's other spelling, only when the query met it
+                        // and not the drawn label
+                        readonly property string drawn: rr.modelData.labelTr || rr.modelData.label
+                        visible: drawn !== rr.modelData.label && hub.hasQuery(rr.modelData.label)
+                            && !hub.hasQuery(drawn)
+                        text: hub.hlLabel(rr.modelData.label)
+                        textFormat: Text.StyledText
+                        color: Tokens.inkFaint; font.family: Tokens.ui; font.pixelSize: Tokens.fSmall
                         elide: Text.ElideRight
                     }
                 }

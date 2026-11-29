@@ -4,7 +4,7 @@ import QtQuick.Controls
 import Quickshell
 import Ryoku.Ui
 import Ryoku.Ui.Singletons
-import "../SettingsSearch.js" as Search
+import "SettingsSearch.js" as Search
 
 // Chooses a set of installed applications by id: the ones the launcher hides
 // (invert: a switch reads "shown"), or the ones it pins (switch reads "pinned").

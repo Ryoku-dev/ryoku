@@ -108,6 +108,27 @@ func TestAdvanced(t *testing.T) {
 	}
 }
 
+func TestSearchMisses(t *testing.T) {
+	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+
+	// Recording searches is opt-in: no file reads off.
+	if v, ok := configGet("search_misses"); !ok || v != "off" {
+		t.Fatalf("default search_misses = %q ok=%v, want off", v, ok)
+	}
+	if err := configSet("search_misses", "on"); err != nil {
+		t.Fatal(err)
+	}
+	if v, ok := configGet("search_misses"); !ok || v != "on" {
+		t.Fatalf("after set: got %q ok=%v, want on", v, ok)
+	}
+	if err := configSet("search_misses", "yes"); err == nil {
+		t.Error("search_misses should reject anything but on or off")
+	}
+	if v, _ := configGet("search_misses"); v != "on" {
+		t.Errorf("a rejected value must not change the setting, got %q", v)
+	}
+}
+
 func TestConfigUnknownKey(t *testing.T) {
 	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
 	if err := configSet("nope", "x"); err == nil {

@@ -12,9 +12,10 @@
 - **A search with no matches explains itself, and remembers what you asked.**
   The results card used to vanish, leaving the page behind to say the same
   words far from the field. It stays open, echoes the query, says the search
-  covers every setting, page, tab and panel, and suggests trying one word. The
-  unanswered query is kept locally (capped, never sent anywhere) so the search
-  vocabulary can grow from what people actually type.
+  covers every setting, page, tab and panel, and suggests trying one word. When
+  you enable `ryoku-hub config set search_misses on`, the unanswered query is
+  kept locally (capped, never sent anywhere) so the search vocabulary can grow
+  from what people actually type.
 
 - **A search that describes what you want to do finds its setting.** Typing
   "cursor grande", "no veo detras de las ventanas" or "arranque al inicio"
@@ -28,6 +29,13 @@
   finds the battery row in a Spanish Hub rather than only "battery".
 
 ### Fixed
+- **Settings search handles the awkward cases.** A task phrase now adds
+  its setting in the rail, an unavailable row cannot hide a usable match, and a
+  Keybinds result opens its own tab. Connections' search vocabulary reaches the
+  translation catalog, reloaded catalogs refresh the cached words, the empty
+  card fits its help, and the app-set picker loads the shared engine. Search
+  misses are recorded only after the explicit `search_misses` opt-in.
+
 - **A search no longer hides one of two add-ons that share an id.** A ranked
   row was found again by its key, so two add-ons with the same id, or two apps
   with the same command, left the first one out of the results. The item rides

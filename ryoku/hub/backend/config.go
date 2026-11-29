@@ -22,10 +22,11 @@ type UIConfig struct {
 	UpdateSystem        string `toml:"update_system"`
 	UpdateNotifications string `toml:"update_notifications"`
 	Advanced            string `toml:"advanced"`
+	SearchMisses        string `toml:"search_misses"`
 }
 
 func defaultConfig() Config {
-	return Config{UI: UIConfig{Section: "displays", UpdateInterval: "daily", UpdateSystem: "off", UpdateNotifications: "ryoku"}}
+	return Config{UI: UIConfig{Section: "displays", UpdateInterval: "daily", UpdateSystem: "off", UpdateNotifications: "ryoku", SearchMisses: "off"}}
 }
 
 func configPath() string {
@@ -92,6 +93,8 @@ func configGet(key string) (string, bool) {
 		return c.UI.UpdateNotifications, true
 	case "advanced":
 		return c.UI.Advanced, true
+	case "search_misses":
+		return c.UI.SearchMisses, true
 	}
 	return "", false
 }
@@ -115,6 +118,11 @@ func configSet(key, value string) error {
 		c.UI.UpdateNotifications = value
 	case "advanced":
 		c.UI.Advanced = value
+	case "search_misses":
+		if value != "on" && value != "off" {
+			return fmt.Errorf("search_misses takes on or off, not %q", value)
+		}
+		c.UI.SearchMisses = value
 	default:
 		return fmt.Errorf("unknown config key: %s", key)
 	}

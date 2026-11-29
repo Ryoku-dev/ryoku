@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
 # report the settings-search queries nothing answered, most asked first.
 #
-# The Hub writes a query nobody found to the XDG state dir, capped at 100
-# entries and never sent anywhere. This reads it back, so the search vocabulary
-# (the phrase table, the per-row keywords) grows from what people actually type
+# The Hub writes a query nobody found to the XDG state dir only after the user
+# enables `ryoku-hub config set search_misses on`. It is capped at 100 entries
+# and never sent anywhere. This reads it back, so the search vocabulary (the
+# phrase table, the per-row keywords) grows from what people actually type
 # rather than from what a maintainer guesses they type.
 #
 #   ryoku-dev-search-misses            the log, ranked by times asked
@@ -22,7 +23,7 @@ if [[ ${1:-} == "--clear" ]]; then
 fi
 
 if [[ ! -s $log ]]; then
-  echo "no unanswered searches recorded" >&2
+  echo "no unanswered searches recorded (enable with: ryoku-hub config set search_misses on)" >&2
   exit 2
 fi
 

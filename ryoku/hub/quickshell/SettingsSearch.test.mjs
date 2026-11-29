@@ -109,6 +109,14 @@ test("a query that matches nothing returns nothing", () => {
     assert.ok(look.every(k => ["disableBlur", "zoomModifier"].includes(k)), "a one-word tab hit stays narrow");
 });
 
+test("a built-in object member is a query word, not an inherited cache entry", () => {
+    const items = [{ name: "Constructor", id: "ctor" }, { name: "Files", id: "files" }];
+    const hit = (q) => Array.prototype.map.call(
+        searchItems(items, q, (x) => ({ label: x.name, key: x.id })), x => x.id);
+    assert.deepEqual(hit("constructor"), ["ctor"]);
+    assert.deepEqual(hit("toString"), []);
+});
+
 test("diacritics fold, so a row drawn in another language is still reachable", () => {
     assert.deepEqual(keys("energia", baked).slice(0, 1), ["saveBattery4"]);
     assert.deepEqual(keys("Ahorro de energía", baked).slice(0, 1), ["saveBattery4"]);
@@ -173,6 +181,14 @@ test("a script the tokeniser cannot read keeps the literal substring", () => {
     assert.ok(keys("พลังงาน", baked).includes("saveBattery3"));
 });
 
+test("a non-Latin group name matches literally even without a matching label", () => {
+    const rows = [
+        { key: "modifier", label: "修飾キー", desc: "スクロール", group: "ズーム" },
+        { key: "other", label: "別の設定", desc: "説明", group: "その他" },
+    ];
+    assert.deepEqual(keys("ズーム", rows), ["modifier"]);
+});
+
 test("a whitespace-only query returns every row", () => {
     assert.deepEqual(searchRows(page, "  ", context), page);
     assert.deepEqual(searchRows(page, "", context), page);
@@ -225,6 +241,16 @@ test("the per-row cache is rebuilt when the language changes", () => {
     assert.deepEqual(keys("blur", page).slice(0, 1), ["disableBlur"]);
     assert.deepEqual(keysEs("desenfoque").slice(0, 1), ["disableBlur"]);
     assert.deepEqual(keysEs("blur").slice(0, 1), ["disableBlur"]);
+});
+
+test("the per-row cache is rebuilt when the catalog revision changes", () => {
+    const first = (s) => s === "Window gaps" ? "Huecos de ventana" : s;
+    const second = (s) => s === "Window gaps" ? "Separación de ventanas" : s;
+    const hit = (q, tr, rev) => searchKeys(searchRows(page, q, tr, "es", null, null, null, rev));
+    assert.deepEqual(hit("huecos", first, 1).slice(0, 1), ["gapIn"]);
+    // same rows and language, a reloaded catalog: the new words must be indexed
+    assert.deepEqual(hit("separacion", second, 2).slice(0, 1), ["gapIn"]);
+    assert.ok(!hit("huecos", second, 2).includes("gapIn"), "the old translation is not kept");
 });
 
 test("highlight underlines the run the query names, in its own spelling", () => {

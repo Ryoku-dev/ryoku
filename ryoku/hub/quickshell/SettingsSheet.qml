@@ -93,10 +93,12 @@ Item {
         // in either reaches it. The advance gate and the tab boundary are
         // deliberately NOT applied here: search spans every tab and still
         // reaches the `adv` rows, so nothing is ever buried.
-        return SettingsSearch.searchRows(schema, q, function (k) { return I18n.tr(k); }, I18n.lang,
-            SearchIntents.intents, SearchIntents.fillers, SearchIntents.langs).filter(function (r) {
-            return sheet.passes(r);
-        });
+        // The availability gate IS applied first: the engine stops at the first
+        // pass that finds anything, so an exact match on a row this page cannot
+        // show would suppress the loose pass that would have found one it can.
+        return SettingsSearch.searchRows(schema.filter(function (r) { return sheet.passes(r); }), q,
+            function (k) { return I18n.tr(k); }, I18n.lang,
+            SearchIntents.intents, SearchIntents.fillers, SearchIntents.langs, I18n.revision);
     }
     readonly property var groups: {
         var g = [];

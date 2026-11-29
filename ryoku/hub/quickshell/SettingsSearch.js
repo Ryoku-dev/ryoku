@@ -56,9 +56,11 @@ function fold(s) {
     return out;
 }
 
-// the synonym map, kept in step with Hub.qml's: a typed word expands to itself
-// plus these, and any one of them satisfying a term counts as a hit.
-var synonyms = {
+// the synonym map: a typed word expands to itself plus these, and any one of
+// them satisfying a term counts as a hit. Built on a null prototype, so a
+// query that names a built-in ("constructor", "toString") reads as a word with
+// no synonyms instead of finding Object.prototype's member and expanding to it.
+var SYNONYMS = {
     "transparency": "opacity", "transparent": "opacity", "seethrough": "opacity transparency", "opacity": "transparency",
     "darkmode": "dark scheme theme", "lightmode": "light scheme theme", "theme": "appearance scheme palette",
     "wallpaper": "appearance background", "color": "colour appearance palette", "colour": "color appearance palette", "accent": "appearance colour",
@@ -77,11 +79,14 @@ var synonyms = {
     "animation": "animations motion", "motion": "animations", "gpu": "graphics", "graphics": "gpu",
     "voice": "dictation", "speech": "dictation voice", "microphone": "dictation", "mic": "dictation"
 };
+var synonyms = Object.create(null);
+for (var _syn in SYNONYMS) synonyms[_syn] = SYNONYMS[_syn];
 
 // the words a term may be answered by: the typed word, its synonyms, and --
 // when the typed word is a near-miss of a known term -- that term's synonyms
-// too, so "trasparency" reaches the row "transparency" names.
-var TERMS = {};
+// too, so "trasparency" reaches the row "transparency" names. Null-prototype
+// like the map above, so "constructor" is a miss to cache, not a member.
+var TERMS = Object.create(null);
 function termGroup(w) {
     var g = [w], key;
     if (TERMS[w] !== undefined) return TERMS[w];
@@ -259,17 +264,24 @@ function buildHaystack(r, tr) {
     return {
         hay: hay,
         label: labelHay,
+        ghay: groupHay,
         toks: hay.split(/[^a-z0-9]+/),
         labelToks: labelHay.split(/[^a-z0-9]+/),
         gtoks: groupHay.split(/[^a-z0-9]+/)
     };
 }
-function cachedRow(r, tr, lang) {
+// The language is not the whole cache key: a catalog can be reloaded (a shipped
+// update, a regenerated user overlay) without the language changing, and the
+// row would otherwise keep the words of the previous catalog while its label
+// already draws the new ones. `rev` is the caller's catalog revision.
+function cachedRow(r, tr, lang, rev) {
     if (!FOLDED) return buildHaystack(r, tr);
     var got = FOLDED.get(r);
-    if (got === undefined || got.lang !== lang) {
+    var key = ((lang === undefined || lang === null) ? "" : "" + lang)
+        + "\u0000" + ((rev === undefined || rev === null) ? "" : "" + rev);
+    if (got === undefined || got.cacheKey !== key) {
         got = buildHaystack(r, tr);
-        got.lang = lang;
+        got.cacheKey = key;
         FOLDED.set(r, got);
     }
     return got;
@@ -296,6 +308,7 @@ function termsHit(groups, tws, loose) {
 // tr: the translation lookup, when the caller has one (I18n.tr).
 // lang: the active language code, so the per-row cache is rebuilt when it
 // changes.
+// rev: the catalog revision, so a reloaded catalog rebuilds it too (optional).
 //
 // Three passes, each tried only when the one before it found nothing, because
 // a page has no room to show half of itself and the loosest reading is the
@@ -311,7 +324,7 @@ function termsHit(groups, tws, loose) {
 //  3. the literal substring and the row's group or tab as a whole phrase, for
 //     a script the tokeniser cannot read (Japanese, Thai, Arabic, Hindi) and
 //     for a query that names the section rather than a setting.
-function searchRows(rows, query, tr, lang, intents, fillers, langs) {
+function searchRows(rows, query, tr, lang, intents, fillers, langs, rev) {
     var q = fold(query).trim();
     if (q === "") return rows;
     var groups = expandQuery(q);
@@ -323,15 +336,19 @@ function searchRows(rows, query, tr, lang, intents, fillers, langs) {
     // one over a clean label hit (measured: a hard first/second split turned a
     // "shadow" query into "turn shadows on" ahead of "Shadows off")
     var want = intentKeys(query, intents, fillers, lang, langs);
+    // A single word already has a plain answer: task language may fill an
+    // empty result, never replace the row that answer chose. Multi-word task
+    // phrases keep the bounded bonus.
+    var intentBonus = groups.length > 1 ? 600 : 0;
     var rank = function (a, b) {
-        var ai = (want && a.row && want.indexOf(a.row.key) >= 0) ? 600 : 0;
-        var bi = (want && b.row && want.indexOf(b.row.key) >= 0) ? 600 : 0;
+        var ai = (want && a.row && want.indexOf(a.row.key) >= 0) ? intentBonus : 0;
+        var bi = (want && b.row && want.indexOf(b.row.key) >= 0) ? intentBonus : 0;
         return (b.score + bi) - (a.score + ai);
     };
     // every pass scores the same rows against the same haystack, so fold each
     // row's words once rather than three times over
     var hays = [], i;
-    for (i = 0; i < rows.length; i++) hays.push(cachedRow(rows[i], tr, lang));
+    for (i = 0; i < rows.length; i++) hays.push(cachedRow(rows[i], tr, lang, rev));
 
     function scoreRow(idx, g, loose) {
         var r = rows[idx], toks = hays[idx].toks, hay = hays[idx].hay;
@@ -379,6 +396,11 @@ function searchRows(rows, query, tr, lang, intents, fillers, langs) {
     var wordish = q.length >= 3 || /[^a-z0-9 ]/.test(q);
     function fallbackScore(idx) {
         var r = rows[idx], hay = hays[idx].hay, s = wordish && hay.indexOf(q) >= 0 ? 260 : 0;
+        // the group or tab read as a whole phrase, by its literal text as well
+        // as by token: a translated group in a script the tokeniser cannot read
+        // ("ズーム", "الطاقة") has no ASCII token to match, and only the
+        // substring finds the rows it names.
+        if (s <= 0 && wordish && hays[idx].ghay.indexOf(q) >= 0) s = 240;
         if (s <= 0 && termsHit(groups, hays[idx].gtoks, true) === terms) s = 240;
         return s > 0 ? s + 2 * searchScore(groups, hays[idx].labelToks, true) : 0;
     }
@@ -389,8 +411,11 @@ function searchRows(rows, query, tr, lang, intents, fillers, langs) {
     // score sits above a weak partial match and below a clean label hit, so an
     // intent fills what the search missed and never outranks a row that
     // answered directly.
-    function seedIntent(scored) {
-        if (!want) return scored;
+    function seedIntent(scored, pass) {
+        // For one word, wait until every ordinary pass has failed. Seeding in
+        // the exact pass would pre-empt the typo/synonym and literal results
+        // that the plain search would have returned in a later pass.
+        if (!want || (groups.length === 1 && (pass < 2 || scored.length > 0))) return scored;
         for (var i = 0; i < rows.length; i++) {
             if (want.indexOf(rows[i].key) < 0) continue;
             var seen = false;
@@ -424,13 +449,13 @@ function searchRows(rows, query, tr, lang, intents, fillers, langs) {
             }
             // an intent fills what this pass could not reach, never hides what it
             // did: a clean label hit still outranks the seeded row
-            seedIntent(scored);
+            seedIntent(scored, pass);
         } else {
             for (i = 0; i < rows.length; i++) {
                 var s2 = fallbackScore(i);
                 if (s2 > 0) scored.push({ row: rows[i], score: s2 });
             }
-            seedIntent(scored);
+            seedIntent(scored, pass);
         }
         if (scored.length) {
             scored.sort(rank);
@@ -450,7 +475,7 @@ function searchRows(rows, query, tr, lang, intents, fillers, langs) {
 // searchable fields; the empty query keeps the caller's order (already sorted
 // for reading), because a search that arrives with nothing typed must not
 // reshuffle a list nobody asked about.
-function searchItems(items, query, toRow, tr, lang) {
+function searchItems(items, query, toRow, tr, lang, rev) {
     if (!items || !items.length) return items || [];
     var q = fold(query).trim();
     if (q === "") return items;
@@ -463,7 +488,7 @@ function searchItems(items, query, toRow, tr, lang) {
         r.item = items[i];
         rows.push(r);
     }
-    var ranked = searchRows(rows, q, tr, lang);
+    var ranked = searchRows(rows, q, tr, lang, null, null, null, rev);
     var out = [];
     for (i = 0; i < ranked.length; i++) out.push(ranked[i].item);
     return out;

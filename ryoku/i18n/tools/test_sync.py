@@ -56,6 +56,23 @@ class SchemaKeywordExtractionTest(unittest.TestCase):
                 self.assertIn("mouse pointer cursor", sync.extract_keys())
 
 
+    def test_extract_keys_pulls_panel_vocabulary(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            schema = os.path.join(tmp, "schema")
+            os.makedirs(schema)
+            with open(os.path.join(schema, "ConnectionsTabs.js"), "w", encoding="utf-8") as fh:
+                fh.write('var tabs = [\n'
+                         '{ "key": "wifi", "label": "Wi-Fi",\n'
+                         '  "desc": "Networks and saved connections",\n'
+                         '  "keywords": "wireless network ssid" },\n'
+                         '];\n')
+            with mock.patch.object(sync, "SCHEMA_DIR", schema), \
+                    mock.patch.object(sync, "QML_ROOT", tmp):
+                found = sync.extract_keys()
+            for text in ("Wi-Fi", "Networks and saved connections", "wireless network ssid"):
+                self.assertIn(text, found)
+
+
 class ShimaExtractionTest(unittest.TestCase):
     def test_translation_bridge_call_is_catalogued(self):
         calls = sync.TR_CALL.findall('text: Translation.tr("Dock settings")')

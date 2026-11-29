@@ -32,13 +32,25 @@ for (const f of fs.readdirSync(path.join(QML_DIR, "schema"))) {
         if (r.key) keys.add(r.key);
     }
 }
-for (const wm of ["hyprland", "niri", "wayfire"]) {
-    const j = JSON.parse(fs.readFileSync(path.join(WM_DIR, wm, "schema.json"), "utf8"));
-    for (const r of j.rows || []) {
+// Discover providers by their schema, not by naming compositors here: the
+// provider seam owns that list, and a new provider joins this check automatically.
+// Each schema is an array of rows.
+let providerKeys = 0;
+for (const dir of fs.readdirSync(WM_DIR, { withFileTypes: true })) {
+    if (!dir.isDirectory()) continue;
+    const file = path.join(WM_DIR, dir.name, "schema.json");
+    if (!fs.existsSync(file)) continue;
+    const j = JSON.parse(fs.readFileSync(file, "utf8"));
+    assert.ok(Array.isArray(j), `${dir.name}/schema.json is an array of rows`);
+    for (const r of j) {
         rows.push(r);
-        if (r.key) keys.add(r.key);
+        if (r.key) {
+            keys.add(r.key);
+            providerKeys++;
+        }
     }
 }
+assert.ok(providerKeys > 0, "the provider schemas really contribute rows");
 for (const k of ["clipboard.widthPercent", "gamebar.enabled", "idle.enabled", "language", "fontSize"])
     assert.ok(keys.has(k), `the corpus really carries ${k}`);
 
@@ -96,7 +108,7 @@ test("an intent never reorders a single-word query the plain search answered", (
         return r.length ? r[0].key : null;
     };
     const withI = (q) => {
-        const r = searchRows(rows, q, null, null, intents, fillers, langs);
+        const r = searchRows(rows, q, null, "en", intents, fillers, langs);
         return r.length ? r[0].key : null;
     };
     for (const it of intents) {

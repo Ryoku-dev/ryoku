@@ -388,7 +388,8 @@ downgrades.
   message CI posts to the Ryoku Discord), `ryoku-track` (the source
   lane behind `ryoku track unstable`), `ryoku-dev-search-misses` (the
   settings-search queries nothing answered, ranked, so the search vocabulary
-  grows from what people type; `--clear` deletes the log),
+  grows from what people type; recording is opt-in with
+  `ryoku-hub config set search_misses on`, and `--clear` deletes the log),
   `ryoku-dev-perf-baseline` (what the
   running desktop costs in memory, CPU, wakeups, GPU and power, per process and
   per surface; see `docs/performance.md`), and `art/` for art authoring

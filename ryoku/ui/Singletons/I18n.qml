@@ -107,6 +107,13 @@ Singleton {
 
     property var map: ({})       // shipped translations
     property var genMap: ({})    // user/AI-generated, layered on top
+    // Bumped whenever a catalog is (re)loaded. A surface that folds translated
+    // text into a cache -- the Hub's search index -- reads it as a dependency,
+    // so a reloaded catalog rebuilds the cached words instead of leaving the
+    // search on the previous translation while the labels already show the new.
+    property int revision: 0
+    onMapChanged: revision++
+    onGenMapChanged: revision++
 
     // Where the shipped catalog lives, most specific first: an explicit
     // override (tests, a CI run), a dev checkout's `ryoku/i18n/install.sh`

@@ -55,16 +55,20 @@ Item {
     property string tab: "shortcuts"
 
     // a global search jump opens the tab its row lives on, instead of dumping
-    // the user on the legend when the hit was the bind editor or the app roles
-    function focusKey(k) {
+    // the user on the legend when the hit was the bind editor or the app roles.
+    // These rows name no store leaf (no `key`), so a tab result arrives as the
+    // tab label alone, with an empty key.
+    function focusKey(k, tab) {
         var rows = KeybindsSchema.rows;
-        for (var i = 0; i < rows.length; i++)
-            if (rows[i].key === k) {
-                if (rows[i].tab === "Apps") pg.tab = "apps";
-                else if (rows[i].tab === "Custom") pg.tab = "custom";
-                else pg.tab = "shortcuts";
-                return;
-            }
+        for (var i = 0; i < rows.length; i++) {
+            if (k && rows[i].key === k) { pg.tab = pg.tabId(rows[i].tab); return; }
+            if (!k && tab && rows[i].tab === tab) { pg.tab = pg.tabId(tab); return; }
+        }
+    }
+    function tabId(label) {
+        if (label === "Apps") return "apps";
+        if (label === "Custom") return "custom";
+        return "shortcuts";
     }
 
     // the shipped legend, parsed live by the backend from the neutral catalogue
