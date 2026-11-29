@@ -2,7 +2,9 @@ package main
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"sort"
@@ -516,14 +518,16 @@ func hyprdriveCycleLayout() error {
 // recordLayout rewrites the layouts file with this desktop's line replaced, one
 // "<workspace> <layout>" line each, in workspace order.
 func recordLayout(path string, id int, layout string) error {
+	old, err := os.ReadFile(path)
+	if err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return err
+	}
 	lines := map[int]string{}
-	if b, err := os.ReadFile(path); err == nil {
-		for _, line := range strings.Split(string(b), "\n") {
-			var n int
-			var l string
-			if _, err := fmt.Sscanf(line, "%d %s", &n, &l); err == nil {
-				lines[n] = l
-			}
+	for _, line := range strings.Split(string(old), "\n") {
+		var n int
+		var l string
+		if _, err := fmt.Sscanf(line, "%d %s", &n, &l); err == nil {
+			lines[n] = l
 		}
 	}
 	lines[id] = layout

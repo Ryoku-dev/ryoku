@@ -112,6 +112,25 @@ func TestRecordLayoutKeepsOneLinePerDesktop(t *testing.T) {
 	}
 }
 
+func TestRecordLayoutKeepsAFileItCannotRead(t *testing.T) {
+	if os.Geteuid() == 0 {
+		t.Skip("root reads a file whatever its mode")
+	}
+	path := filepath.Join(t.TempDir(), "layouts")
+	if err := os.WriteFile(path, []byte("1 mosaic\n"), 0o000); err != nil {
+		t.Fatal(err)
+	}
+	if err := recordLayout(path, 3, "scrolling"); err == nil {
+		t.Fatal("an unreadable layouts file was taken as empty")
+	}
+	if err := os.Chmod(path, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if b, _ := os.ReadFile(path); string(b) != "1 mosaic\n" {
+		t.Fatalf("the layouts file was rewritten: %q", b)
+	}
+}
+
 func TestNextLayoutCycles(t *testing.T) {
 	for from, to := range map[string]string{"dwindle": "scrolling", "scrolling": "mosaic", "mosaic": "dwindle", "master": "dwindle"} {
 		if got := nextLayout(from); got != to {

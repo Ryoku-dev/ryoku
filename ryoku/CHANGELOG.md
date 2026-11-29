@@ -146,6 +146,9 @@
   layouts in Window behaviour while it is on, its chrome follows the style, it
   numbers desktops in Ryoku's blocks of ten, and its keys follow the keymap
   (`ryoku/wm/hyprland/hyprdrive.go`, `hub/quickshell/pages/Hyprdrive.qml`).
+- **Cycling a desktop's layout keeps the other desktops' Mosaic choices.** A
+  layouts file Hyprdrive cannot read is an error, not an empty file that the
+  next write replaces (`ryoku/wm/hyprland/hyprdrive.go`).
 - **A Hyprland plugin can build from a branch other than its repository's
   default.** A plugin entry's `Branch` is the branch the rebuild reads
   `hyprpm.toml` from and builds without a pin (`ryoku/wm/hyprland/config_plugins_build.go`).
