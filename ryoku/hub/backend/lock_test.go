@@ -8,6 +8,9 @@ import (
 	"testing"
 )
 
+// Tests never ask the host's Store for its catalogue.
+func init() { lockStoreArt = func() map[string]string { return nil } }
+
 func mkSkin(t *testing.T, dir, slug string, withPreview bool) {
 	t.Helper()
 	d := filepath.Join(dir, slug)
@@ -396,8 +399,35 @@ func TestReceiptLockSlug(t *testing.T) {
 	}
 	for _, c := range cases {
 		writeLockReceipt(t, receipts, c.id, c.destination, c.mainDest)
-		if got := receiptLockSlug(filepath.Join(receipts, c.id+".json")); got != c.want {
-			t.Errorf("receiptLockSlug(%s) = %q, want %q", c.id, got, c.want)
+		if got, _ := receiptLockSkin(filepath.Join(receipts, c.id+".json")); got != c.want {
+			t.Errorf("receiptLockSkin(%s) = %q, want %q", c.id, got, c.want)
 		}
+	}
+}
+
+// A Store download never installs its preview (install: false in the product
+// manifest), so the skin borrows the catalogue's art; a shipped preview wins.
+func TestListLockSkinsInStorePreviewFromCatalogue(t *testing.T) {
+	dir := t.TempDir()
+	receipts := t.TempDir()
+	mkSkin(t, dir, "dog-samurai", false)
+	mkSkin(t, dir, "shipped", true)
+	writeLockReceipt(t, receipts, "dog-samurai", "qylock/themes/dog-samurai", "Main.qml")
+	writeLockReceipt(t, receipts, "shipped", "qylock/themes/shipped", "Main.qml")
+
+	catalog := `{"items":[
+		{"id":"dog-samurai","category":"lockscreens","art":"file:///cache/assets/ab.gif"},
+		{"id":"shipped","category":"lockscreens","art":"https://example.invalid/shipped.gif"},
+		{"id":"dog-samurai","category":"rices","art":"file:///wrong.gif"}]}`
+	old := lockStoreArt
+	lockStoreArt = func() map[string]string { return lockArtFromCatalog([]byte(catalog)) }
+	t.Cleanup(func() { lockStoreArt = old })
+
+	resp := listLockSkinsIn(dir, "", receipts)
+	if s := findSkin(resp.Skins, "dog-samurai"); s == nil || s.Preview != "file:///cache/assets/ab.gif" {
+		t.Fatalf("store skin preview = %+v, want the catalogue art", s)
+	}
+	if s := findSkin(resp.Skins, "shipped"); s == nil || !strings.HasPrefix(s.Preview, "file://"+dir) {
+		t.Fatalf("installed preview should win: %+v", s)
 	}
 }

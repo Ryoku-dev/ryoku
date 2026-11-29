@@ -43,6 +43,10 @@
   reason when WirePlumber or `wpctl` is missing (`quickshell/pages/ConnectionsPage.qml`).
 
 ### Fixed
+- **Lock themes downloaded from the Store show their preview (#952).** The
+  Store keeps a lock theme's preview as catalogue art and never installs it,
+  so the Lock screen page drew a blank tile; it now borrows the Store's cached
+  catalogue preview.
 - **GTK4 and libadwaita apps use Ryoku's icons without a manual pick.**
   Apps such as Files read the icon theme through gsettings, which kept
   whatever another desktop had set when no theme was chosen in Settings.
