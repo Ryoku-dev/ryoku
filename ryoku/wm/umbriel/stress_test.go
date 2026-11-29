@@ -236,7 +236,7 @@ func TestPreviewDoesNotWrite(t *testing.T) {
 
 func TestResolvedBindsDisabledRebindStaysDisabled(t *testing.T) {
 	// The Hub records a disabled chord under its shipped key even after a rebind.
-	lines, _ := resolvedBinds(
+	lines, _, _ := resolvedBinds(
 		map[string]string{"SUPER + Q": "SUPER + Z"},
 		[]string{"SUPER + Q"},
 	)

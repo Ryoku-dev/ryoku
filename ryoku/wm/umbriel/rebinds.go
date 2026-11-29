@@ -135,10 +135,11 @@ type bindLine struct {
 }
 
 // resolvedBinds applies the store's rebinds and disabled list to the shipped
-// bind template and returns the effective table plus the rows Umbriel cannot
-// honour. Both the generated rebinds.toml and the keybind legend are built from
-// this one resolution, so a rejected rebind never shows as effective in the Hub.
-func resolvedBinds(rebinds map[string]string, disabled []string) ([]bindLine, []wm.Unhonored) {
+// bind template and returns the effective table, each shipped chord's
+// effective chord ("" when disabled) and the rows Umbriel cannot honour. Both
+// the generated rebinds.toml and the keybind legend are built from this one
+// resolution, so a rejected rebind never shows as effective in the Hub.
+func resolvedBinds(rebinds map[string]string, disabled []string) ([]bindLine, map[string]string, []wm.Unhonored) {
 	// Parse the shipped table first so a rebind onto an existing chord is
 	// rejected before it can produce two bindings for the same key.
 	var shipped []bindLine
@@ -217,28 +218,32 @@ func resolvedBinds(rebinds map[string]string, disabled []string) ([]bindLine, []
 	}
 
 	var lines []bindLine
+	effective := map[string]string{}
 	for _, l := range shipped {
+		from := l.chord
+		effective[from] = ""
 		// The Hub records a disabled chord under its shipped key even after a
 		// rebind, so check the original before remapping it.
-		if off[l.chord] {
+		if off[from] {
 			continue
 		}
-		if to, ok := remap[l.chord]; ok {
+		if to, ok := remap[from]; ok {
 			l.chord = to
 		}
 		// A rebind target that is itself disabled must not be emitted.
 		if off[l.chord] {
 			continue
 		}
+		effective[from] = l.chord
 		lines = append(lines, l)
 	}
 	sort.Slice(lines, func(i, j int) bool { return lines[i].chord < lines[j].chord })
-	return lines, unhonored
+	return lines, effective, unhonored
 }
 
 // renderBinds renders the resolved table as a TOML keybind section.
 func renderBinds(rebinds map[string]string, disabled []string) (string, []wm.Unhonored) {
-	lines, unhonored := resolvedBinds(rebinds, disabled)
+	lines, _, unhonored := resolvedBinds(rebinds, disabled)
 	var b strings.Builder
 	b.WriteString("[keybinds]\n")
 	for _, l := range lines {
