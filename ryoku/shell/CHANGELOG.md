@@ -1,6 +1,8 @@
 # Changelog: ryoku/shell/
 
 ## Unreleased
+- **Stage widgets stay in front after the shell restarts (#969).** Depth and
+  Parallax each restore their saved Front list.
 - **Leaving Reactor mode no longer logs a QML error (#976).** Switching the
   QS Bar gap animation away from Reactor deferred a call on the stream that
   could already be unloaded; the deferred call is now guarded so only a live
