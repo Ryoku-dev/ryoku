@@ -90,6 +90,11 @@
   without a logout.
 
 ### Fixed
+- **The per-display tiling chips show the layout you picked.** On a second
+  display, a chip kept its old value after a click, because the compositor
+  sends no event for a layout change. The chip now shows the layout that was
+  applied. A layout set from the bar shows only once the Hub records it, so
+  the chip can lag a bar change (`pages/WindowManagerPage.qml`).
 - **The conflict view and the search read the user's custom shortcuts as they
   stand, not as they were when the page opened.** The lens and its notes were
   built from the legend the page fetched on open, whose Custom section is the
