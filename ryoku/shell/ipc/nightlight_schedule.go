@@ -304,16 +304,10 @@ func (n *nightlightState) tickSchedule() {
 		return
 	}
 	// A schedule that just loaded or changed reconciles once against the
-	// backend's real state rather than our own bookkeeping, so a light
-	// already on meets a daylight window and one left off at boot meets the
-	// night. The arm is cleared only when the counter still matches the
-	// snapshot taken above, so a setSchedule racing this tick keeps its own
-	// arm and reconciles on its own pass instead. A schedule that changed
-	// while this tick was in flight is not applied at all: any mode move or
-	// edit re-arms the counter, and a disable moves the mode, so the newer
-	// state gets its own kick and an off leaves the light alone. After the
-	// pass the last-desire comparison resumes, and a manual toggle stays
-	// honoured until the next edge.
+	// backend's real state, not our bookkeeping. The arm clears only if no
+	// newer edit re-armed it meanwhile, and a stale pass applies nothing.
+	// An enabled marker with no backend yet is a boot restore still on its
+	// way, so an off window drops the marker before the restore reads it.
 	if armed != 0 {
 		n.schedMu.Lock()
 		stale := n.schedMode != mode || n.schedArmed != armed
@@ -321,7 +315,7 @@ func (n *nightlightState) tickSchedule() {
 		if stale {
 			return
 		}
-		if want != n.running() {
+		if want != n.running() || (!want && n.markerEnabled()) {
 			var err error
 			if want {
 				err = n.intent("on")

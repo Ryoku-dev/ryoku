@@ -1,6 +1,12 @@
 # Changelog: ryoku/shell/
 
 ## Unreleased
+- **A Night Light schedule meets the window it starts in (#919).** Turning a
+  schedule on, changing it or restoring it at login reconciles the running
+  light once, so a light left on during daylight turns off at the next tick
+  instead of waiting for the next sunrise edge. A boot restore that has not
+  started the light yet is stopped in a daylight window too
+  (`ipc/nightlight_schedule.go`).
 - **Night Light runs outside the shell service's cgroup (#948).** A toggle left
   the gamma backend inside the shell daemon's cgroup, where doctor listed it as
   a shell child and a shell restart could take it down; the daemon now starts it

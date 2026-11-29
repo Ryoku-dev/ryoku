@@ -775,3 +775,36 @@ func TestNightlightNoOpScheduleSaveKeepsManualToggle(t *testing.T) {
 		t.Fatalf("a real schedule change sent no backend command: %d -> %d", before, got)
 	}
 }
+
+// A boot restore runs beside the daemon: its enabled marker can be there before
+// its backend is. A daylight schedule's first pass must drop that marker, or
+// the restore turns the light on for the rest of the day.
+func TestNightlightBootReconcileBeatsPendingRestore(t *testing.T) {
+	f := buildNlFake(t, "nlfakerestore", false)
+	outStart, outStop := clockWindowAwayFrom(time.Now())
+	sched := filepath.Join(f.state, "ryoku-nightlight-schedule.json")
+	b, _ := json.Marshal(nightlightSchedule{Mode: nlSchedClock, MarginMin: nlDefaultMarginMin, StartMin: &outStart, StopMin: &outStop})
+	if err := os.WriteFile(sched, b, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(f.marker, nil, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	n := &nightlightState{
+		topic: newStateTopic(), wmc: wm.OpenNamed("testwm"),
+		stateDir: f.state, tempFile: f.temp,
+		schedFile:      sched,
+		schedMode:      nlSchedOff,
+		schedMarginMin: nlDefaultMarginMin,
+		schedStartMin:  nlDefaultClockStart,
+		schedStopMin:   nlDefaultClockStop,
+	}
+	n.loadSchedule()
+	n.tickSchedule()
+	if _, err := os.Stat(f.marker); !os.IsNotExist(err) {
+		t.Fatalf("the daylight pass left the restore marker: %v", err)
+	}
+	if got := nlCmdCount(t, f); got != 1 {
+		t.Fatalf("want one off command, got %d", got)
+	}
+}
