@@ -1,6 +1,10 @@
 # Changelog: ryoku/shell/
 
 ## Unreleased
+- **Rich copy and paste works again in XWayland apps such as WPS Office
+  (#968).** The clipboard keeper took over every copy, so an app that serves
+  its own formats lost them; it now keeps only text and image copies up to
+  8 MiB and leaves a rich copy with the app that made it.
 - **Shima's weather matches the launcher (#885).** Shima read wttr.in, whose
   reading can be degrees and an hour off; it now asks Open-Meteo like the
   launcher and keeps wttr.in only as the fallback.
