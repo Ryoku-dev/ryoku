@@ -62,7 +62,8 @@ Singleton {
         keyboardGrabSharesPointer: false,
         nestedSession: false,
         perWorkspaceLayout: false,
-        pointerPosition: false
+        pointerPosition: false,
+        hyprdrive: false
     })
     property var _caps: root.emptyCaps
     property string _workspaceModel: "fixed"

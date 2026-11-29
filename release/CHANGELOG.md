@@ -35,6 +35,14 @@
   The Harper Go port keeps Apache-2.0, the dictionary keeps its full source
   notices, foldhash keeps Zlib and the writing checks' word lists keep MIT and
   BSD-3-Clause, declared for Arch, Fedora, Void and Nix.
+- **ryoku-hyprdrive packages Hyprdrive from its own repository.** The plugin
+  lives in `Ryoku-dev/ryoku-hyprdrive` on its `ryoku` branch; the PKGBUILD clones
+  that branch and Fedora's fetch hook takes it (`fetch/hypr-plugin` takes a
+  `branch`). It installs the plugin with its `.abi` receipt, `agent-run`, the
+  look bridge `ryoku-hyprdrive-look`, Lithic's faces, their BSD-3-Clause and OFL
+  license texts, and `ryoku-desktop-hyprland` depends on it (Fedora recommends
+  it), off until turned on (`release/packages/ryoku-hyprdrive/PKGBUILD`,
+  `fedora/packages/rpm/payload/ryoku-hyprdrive.sh`).
 - **team.ryoku.dev takes version 3 badges that name a tested program.** A
   `RYB` code may be version 3: the version 2 fields, then a u8
   length-prefixed program (1 to 40 ASCII characters, letters and digits at
