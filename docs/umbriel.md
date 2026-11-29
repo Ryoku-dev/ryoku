@@ -13,8 +13,13 @@ Base: `0e2466da9` (hyperion, v1.1.1). Compositor: Umbriel 0.1.0
 
 The desktop boots on Umbriel with the bar, dock, wallpaper, launcher, game bar
 and native overview. The provider speaks Umbriel's JSON-lines IPC, the config
-tree follows the same shipped and seeded split as niri, and the user's niri
-keybind table is the reference for the scrolling layout.
+tree follows the same shipped and seeded split as niri, and niri's keybind
+table is the reference for the scrolling layout.
+
+The provider is hidden until it has a published package: `wm.Providers()`
+leaves Umbriel out unless `RYOKU_WM_EXPERIMENTAL=1` is set, so the installers,
+doctor, materialize, the updater and the Hub's compositor switch never offer
+or repair it. A live Umbriel session is still detected from `UMBRIEL_SOCKET`.
 
 Claimed capabilities: workspaces, focus history, window geometry, window
 float, output power, monitor config, session exit, native overview, overview
@@ -26,13 +31,13 @@ Implemented:
 
 - provider verbs for caps, state, watch, act, apply, outputs, binds, defaults,
   session, schema and environment
-- 108 official bind legend rows and 134 unique chords in the config payload,
-  following the niri scrolling layout on Ryoku; a chord-by-chord audit against
+- every official bind legend row in the config payload, following the niri
+  scrolling layout on Ryoku; a chord-by-chord audit against
   the legend fixed the pin, display-cycle and wheel-workspace bindings
 - display arrangement and each-display settings, written to `monitors.toml`
 - native overview through the compositor, with live window previews
 - floating defaults at the designed sizes for Ryoku's own apps: Welcome,
-  Settings, Rashin, phone tools, update log, Ryostore, Ryoport, Ryoport SSH and
+  Settings, phone tools, update log, Ryostore, Ryoport, Ryoport SSH and
   the console/VNC clients; Ryotunes is left to choose its own floating state,
   as it is on niri, and its keybind passes the designed `-size`
 - touchpad enable and disable through a watched optional include
@@ -56,7 +61,7 @@ the generated `rebinds.toml` so a change in Settings reaches the compositor.
 
 **Done means:**
 
-- the Hub and Super+K show all 108 rows with accurate chords
+- the Hub and Super+K show every row with an accurate chord
 - every row is bound or carries a human reason why Umbriel cannot honour it
 - a rebind in Settings changes the compositor binding after apply
 - the input settings page round-trips a change through the live session
@@ -105,10 +110,12 @@ doctor so an installed machine receives it and a switch can be undone.
 - the compositor choice appears in the installer and in the switch flow
 - `ryoku-dev-verify-wm-isolation` and `ryoku-dev-verify-delivery` pass
 
-**Where it is:** the package skeleton, payload, portal conf and drop-ins exist.
-Registration across installers and distribution payloads remains, and
-`ryoku materialize` has no Umbriel branch, so a fresh package install does not
-lay down the config tree before the compositor starts.
+**Where it is:** the portal conf and session drop-ins exist. The package recipe
+is not in `release/packages/` yet: the publish builds every recipe there, and
+`umbriel` and `xdg-desktop-portal-umbriel` are in no repository, so it would
+fail the release. Registration across installers and distribution payloads
+remains, and `ryoku materialize` has no Umbriel branch, so a fresh install
+would not lay down the config tree before the compositor starts.
 
 ## Phase 4: validation and release
 
@@ -143,38 +150,15 @@ journal before committing.
 The refresh, adaptive sync, TOML, wrong-type, IPC, keybind, rebind-collision
 and rebind-seed rows are faults in the port and are addressed here. The slow Hub is an open observation that
 may belong to the shared Hub rather than this port. The `RYOKU_WM` row is a
-session-environment fix in a separate change. Issues found during testing that
-belong to other parts of Ryoku are in `~/bug-reports/` outside this project.
+session-environment fix in a separate change.
 
 ### `RYOKU_WM=niri` returns after login
 
-Observed after a logout and login on 2026-11-20. The session is Umbriel
-(`loginctl` reports `Desktop=Umbriel`, started by `start-umbriel`), but the
-systemd user manager had `RYOKU_WM=niri`. Every Hub and shell process then
-forced the niri provider, which has no live socket. Three symptoms followed:
-the Displays page said it could not read displays, the window-manager row said
-"ready to use", and touchpad and workspace actions did nothing. A settings save
-during that state went to niri, so Umbriel kept stale input values.
-
-No persisted source was found in shell profiles, environment files or systemd
-units. It appears to be runtime state in the user manager.
-
-**Re-test:** plain logout and login did not reproduce. Logout to niri and back
-to Umbriel did. Switching compositors is the trigger.
-
-**Root cause:** `start-umbriel` (external package) imports the login
-environment into the user manager but does not clear `RYOKU_WM` from a previous
-compositor. `niri-session` has the same gap. The stale tag survives a switch.
-
-**Fix:** two systemd drop-ins clear `RYOKU_WM` before the compositor starts,
-one for Umbriel and one for niri, in `ryoku/shell/systemd/user/`. Deployed to
-`~/.config/systemd/user/`. An earlier change to `ryoku-power-cutover` was based
-on an incomplete diagnosis and can be reverted.
-
-**Verification:** live logout to niri and back to Umbriel produced a new
-session with `Desktop=Umbriel`, no `RYOKU_WM` in the user manager, and
-`ryoku wm status` reporting Umbriel from `UMBRIEL_SOCKET`. Fix confirmed end to
-end. Full report: `~/bug-reports/2026-11-20-umbriel-wm-env-override.md`.
+`start-umbriel` and `niri-session` import the login environment into the user
+manager but do not clear `RYOKU_WM`, so after a compositor switch the previous
+provider stayed forced and every Ryoku process aimed at a dead socket. Two
+drop-ins in `ryoku/shell/systemd/user/` clear it before the compositor starts,
+verified through a logout to niri and back.
 
 An issue closes when the behaviour is fixed and verified on a live session,
 not when the report is written.
@@ -193,7 +177,7 @@ Done on the live Umbriel session, not just by parsing files:
 - `go test -race` on the provider; all repo gates and vet pass
 - the own-app float rules and the Ryotunes keybind were checked through real
   launches and `umbriel config validate`
-- a chord-by-chord audit of all 108 legend rows, which found and fixed three
+- a chord-by-chord audit of every legend row, which found and fixed three
   wrong bindings
 - rebinds end to end: a plain rebind moved the chord, a family rebind moved all
   ten workspace keys, a disabled chord disappeared, and an unexpressible chord
@@ -213,15 +197,3 @@ Done on the live Umbriel session, not just by parsing files:
 Still to check before a PR: the packaging and delivery registrations in Phase 3.
 The compositor-switch fix is a separate change from the port.
 
-## Untracked artifacts in this checkout
-
-These are not part of the port and were not added to it. They predate this work
-and are left in place so nothing is deleted without the owner's say-so:
-
-- `CMakeFiles/CMakeSystem.cmake`, a CMake build file
-- `ryoku/wm/wayfire/ryoku-wm-wayfire`, a stale binary from the removed Wayfire
-  provider
-- `docs/.obsidian/`, Obsidian editor configuration
-
-They should be removed or ignored before the checkout is handed over, but they
-do not affect the port or its PR.

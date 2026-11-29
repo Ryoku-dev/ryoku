@@ -55,7 +55,7 @@ const (
 	// an HDR/wide-gamut colour pipeline. Named for the behaviour so the Hub gates
 	// the control on the capability, never on which compositor is running.
 	CapOutputMirror Capability = "outputMirror"
-	CapOutputVrr     Capability = "outputVrr"
+	CapOutputVrr    Capability = "outputVrr"
 	CapOutputHdr    Capability = "outputHdr"
 	CapWindowFloat  Capability = "windowFloat"
 	CapTiledLayout  Capability = "tiledLayout"

@@ -22,10 +22,11 @@
   login keeps an explicit Off choice.
 - **Tracked labels release retired font shapers.** Cached outlines no longer
   keep the old theme's loaded font maps alive.
-- **An experimental Umbriel provider was added.** It speaks Umbriel 0.1.0's
-  JSON-lines IPC, reports caps and state, maps neutral actions to `umbriel msg`,
-  writes the generated config from the neutral store and renders display
-  layouts into `monitors.toml`. The Hub's keybind legend reads the full shipped
+- **An experimental Umbriel provider was added, hidden until it is packaged.**
+  `wm.Providers()` lists it only under `RYOKU_WM_EXPERIMENTAL=1`. It speaks
+  Umbriel 0.1.0's JSON-lines IPC, reports caps and state, maps neutral actions
+  to `umbriel msg`, writes the generated config from the neutral store and
+  renders display layouts into `monitors.toml`. The Hub's keybind legend reads the full shipped
   catalogue again. Refresh is converted from millihertz, bad values are dropped
   before they reach the config, and the pin, display-cycle and wheel-workspace
   chords now match the legend. Adaptive sync is hidden where the compositor

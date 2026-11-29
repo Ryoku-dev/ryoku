@@ -5,8 +5,9 @@ Hub, the CLI and the lockscreen are the same code on every compositor; only a
 provider underneath differs.
 
 Today there are two supported compositors, Hyprland and niri, plus an
-experimental Umbriel provider that is not shipped in releases yet. Adding one
-more is a new provider and a new package, and nothing else.
+experimental Umbriel provider that has no package yet and stays out of
+`wm.Providers()` unless `RYOKU_WM_EXPERIMENTAL=1` is set (`docs/umbriel.md`).
+Adding one more is a new provider and a new package, and nothing else.
 
 This page is the contract in table form. The same job as a walkthrough, with the
 traps that cost time on the second compositor, is in
@@ -134,8 +135,8 @@ with nothing behind it.
 Shared by both:
 
     animations  focusHistory  keyboardLayoutSwitch  layerRules  monitorConfig
-    nightLight  outputPower  paletteBorder  sessionExit  touchpadToggle
-    windowFloat  windowRules  windowWorkspaceMap  workspaces
+    nightLight  outputPower  outputVrr  paletteBorder  sessionExit
+    touchpadToggle  windowFloat  windowRules  windowWorkspaceMap  workspaces
     workspaceMoveToOutput
 
 
