@@ -7,6 +7,9 @@
   (`pages/SoundsSettings.qml`, `pages/DisplaysPage.qml`).
 
 ### Added
+- **Volume key steps are configurable in General > Sounds.** The value saves
+  immediately across bars, docks and shell controls, and its revert button
+  restores the default 5% step (`pages/SoundsSettings.qml`).
 - **Desktop > Notifications steps the volume and brightness keys.** Two
   steppers, Volume step (1 to 20 percent) and Brightness step (1 to 25 percent),
   5 shipped, written as `audio.volumeStep` and `display.brightnessStep`, so the

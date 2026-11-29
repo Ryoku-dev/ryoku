@@ -116,11 +116,17 @@ Column {
             width: parent.width
             divider: true
             label: I18n.tr("Volume key step")
-            desc: I18n.tr("How far each press of the volume keys moves the output volume.")
+            desc: root.feedback !== "" ? root.feedback
+                : I18n.tr("Saves immediately. Use the revert arrow to restore 5%. Sets discrete output-volume controls across bars, docks, shell surfaces and media keys.")
             value: String(root.volumeStep)
             unit: "%"
+            def: "5"
+            changed: root.volumeStep !== 5
             controlWidth: 78
             enabled: Settings.ready
+            onResetRequested: Settings.reset("audio.volumeStep", function(ok, error) {
+                root.feedback = ok ? "" : I18n.tr(error);
+            })
             Step {
                 anchors.right: parent.right
                 anchors.verticalCenter: parent.verticalCenter

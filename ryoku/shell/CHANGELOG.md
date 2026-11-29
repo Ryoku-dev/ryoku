@@ -1,6 +1,9 @@
 # Changelog: ryoku/shell/
 
 ## Unreleased
+- **Volume key steps can be changed across bars, docks and shell controls.** Set
+  the shared 1-20% step in Hub > General > Sounds; the default keeps Ryoku's
+  existing five-point volume curve (`ipc/control.go`, `quickshell/shell/services/Audio.qml`).
 - **The volume and brightness keys step by a setting, not a literal.** The
   `audio` and `brightness` IPC verbs read `audio.volumeStep` and
   `display.brightnessStep` from shell.json (volume 1 to 20 percent, the same key

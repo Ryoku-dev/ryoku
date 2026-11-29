@@ -1,9 +1,11 @@
 package main
 
 import (
+	"encoding/json"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strconv"
 	"time"
 
 	wm "ryoku-wm"
@@ -76,6 +78,23 @@ func (d *daemon) audio(sub string) string {
 	// itself fails; input volume/mute have no verb here and stay silent.
 	d.playSound(soundVolumeChange)
 	if err := exec.Command(name, argv...).Run(); err != nil {
+		return "err audio: " + err.Error()
+	}
+	return "ok"
+}
+
+// setAudioStep persists the shared volume increment through the settings
+// daemon, the sole writer of shell.json. It changes only future volume steps.
+func (d *daemon) setAudioStep(raw string) string {
+	step, err := strconv.Atoi(raw)
+	if err != nil || step < 1 || step > 20 {
+		return "err audio: volume step must be an integer from 1 to 20"
+	}
+	if d.settings == nil {
+		return "err audio: settings are not ready"
+	}
+	value, _ := json.Marshal(step)
+	if err := d.settings.patch("audio.volumeStep", value); err != nil {
 		return "err audio: " + err.Error()
 	}
 	return "ok"

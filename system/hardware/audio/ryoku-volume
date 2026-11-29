@@ -1,6 +1,46 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
+usage() {
+	cat <<'EOF'
+Usage: ryoku-volume [up|down]
+       ryoku-volume set-step <1-20>
+       ryoku-volume [--help|-h]
+EOF
+}
+
+case "${1:-}" in
+-h|--help)
+	usage
+	exit 0
+	;;
+set-step)
+	if [ "$#" -ne 2 ]; then
+		usage >&2
+		exit 2
+	fi
+	case "$2" in
+	[1-9]|1[0-9]|20) ;;
+	*)
+		echo "ryoku-volume: step must be an integer from 1 to 20" >&2
+		exit 2
+		;;
+	esac
+	if ! command -v ryoku-shell >/dev/null 2>&1; then
+		echo "ryoku-volume: ryoku-shell is required to save the setting" >&2
+		exit 1
+	fi
+	ryoku-shell audio set-step "$2"
+	printf 'Volume key step set to %s%%.\n' "$2"
+	exit 0
+	;;
+esac
+
+if [ "$#" -gt 1 ]; then
+	usage >&2
+	exit 2
+fi
+
 cfg="${XDG_CONFIG_HOME:-$HOME/.config}/ryoku/shell.json"
 lim=1
 if jq -e '.qsbar.audioBoost == true' "$cfg" >/dev/null 2>&1; then
@@ -37,8 +77,8 @@ down)
 	next=$((((cur + step - 1) / step) * step - step))
 	;;
 *)
-	echo "usage: ryoku-volume {up|down}" >&2
-	exit 1
+	usage >&2
+	exit 2
 	;;
 esac
 
