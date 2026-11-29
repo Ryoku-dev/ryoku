@@ -8,10 +8,6 @@
   preview is its own surface, so the dock saw the pointer leave the bar and
   retracted underneath it; the strip now reports that it is in use, and the
   now-playing card does the same.
-- **The shell chrome is no longer scaled twice on a scaled display (#955).**
-  The factor multiplied the compositor's output scale into the logical height
-  Quickshell reports, so the bar, the dock and the popouts came out larger than
-  designed; the physical panel height alone sets it now.
 - **Ryoku Settings, Ryostore and Ryovm keep their dock icon in any language
   (#953).** The dock recognised Ryoku's own windows by their translated title,
   so a desktop in another language showed them as unknown clients; each app
