@@ -1,6 +1,10 @@
 # Changelog: system/
 
 ## Unreleased
+- **GPU detection finds the graphics cards on NixOS.** Its render-node and
+  ACPI lid checks used `compgen`, which the bash Nix runs scripts with does not
+  have, so every GPU was skipped as display-only
+  (`hardware/gpu/ryoku-gpu-detect`).
 - **niri logins no longer log a false config-reload failure.** The session
   start drops the compositor's "does not support config.reload" notice, which
   it already treats as success, and still shows the compositor's own error when
