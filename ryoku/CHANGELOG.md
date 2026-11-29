@@ -149,6 +149,9 @@
 - **Cycling a desktop's layout keeps the other desktops' Mosaic choices.** A
   layouts file Hyprdrive cannot read is an error, not an empty file that the
   next write replaces (`ryoku/wm/hyprland/hyprdrive.go`).
+- **A remembered Mosaic layout falls back to Split while Hyprdrive is not
+  loaded.** Per-display tiling no longer hands Hyprland a layout it does not
+  know after the plugin is turned off or fails to load (`ryoku/wm/hyprland/act.go`).
 - **A Hyprland plugin can build from a branch other than its repository's
   default.** A plugin entry's `Branch` is the branch the rebuild reads
   `hyprpm.toml` from and builds without a pin (`ryoku/wm/hyprland/config_plugins_build.go`).

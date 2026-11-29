@@ -141,6 +141,36 @@ func TestActOutputPowerIsIdempotent(t *testing.T) {
 	}
 }
 
+// A stored Mosaic choice outlives the plugin, so ryoku-output-tiling can hand
+// it back while Hyprdrive is not loaded; Hyprland must get Split then.
+func TestActWorkspaceLayoutMosaicNeedsHyprdrive(t *testing.T) {
+	for _, tc := range []struct {
+		plugins, want string
+	}{
+		{`[]`, `layout = "dwindle"`},
+		{`[{"name":"hyprdrive"}]`, `layout = "mosaic"`},
+	} {
+		var evals []string
+		restore := stubCtl(t, func(args ...string) ([]byte, error) {
+			if len(args) > 0 && args[0] == "plugins" {
+				return []byte(tc.plugins), nil
+			}
+			if len(args) == 2 && args[0] == "eval" {
+				evals = append(evals, args[1])
+			}
+			return nil, nil
+		})
+		err := runAct([]string{"workspace.layout", "3", "mosaic"})
+		restore()
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(evals) != 1 || !strings.Contains(evals[0], tc.want) {
+			t.Errorf("plugins %s: evaluated %q, want %s", tc.plugins, evals, tc.want)
+		}
+	}
+}
+
 // Re-enabling a connector must not rewrite its layout. hl.monitor copies the
 // output's existing rule and reapplies only the fields it is handed, so an
 // enable that also named a mode, position or scale would snap the output back

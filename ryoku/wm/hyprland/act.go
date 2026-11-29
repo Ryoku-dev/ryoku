@@ -279,6 +279,13 @@ func runAct(args []string) error {
 		if err != nil {
 			return err
 		}
+		// Hyprland rejects a layout it does not know, and Mosaic exists only
+		// while the plugin is in.
+		if layout == layoutMosaic {
+			if _, loaded := loadedPlugins()["hyprdrive"]; !loaded {
+				layout = coreLayout(layout)
+			}
+		}
 		return evalLua(`hl.workspace_rule({ workspace = ` + luaStr(ws) + `, layout = ` + luaStr(layout) + ` })`)
 
 	case wm.ActionBorderColors:
