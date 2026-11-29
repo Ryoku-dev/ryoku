@@ -132,7 +132,7 @@ Item {
                             font.pixelSize: Scaler.s(18)
                             color: ThemeBackend.text
                             RotationAnimation on rotation {
-                                running: Ryoku.AiUsage.refreshing
+                                running: window.visible && Ryoku.AiUsage.refreshing
                                 loops: Animation.Infinite
                                 from: 0; to: 360; duration: 900
                             }

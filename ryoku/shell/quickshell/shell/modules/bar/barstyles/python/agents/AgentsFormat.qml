@@ -17,7 +17,7 @@ QtObject {
 
     function markSource(id) {
         const mark = marks[id];
-        return mark ? Qt.resolvedUrl("../../qsbar/assets/" + mark.file) : "";
+        return mark ? Qt.resolvedUrl("../assets/agents/" + mark.file) : "";
     }
 
     function markTinted(id) {

@@ -1,6 +1,11 @@
 # Changelog: ryoku/shell/
 
 ## Unreleased
+- **The Python bar's agent usage popup keeps its own marks and lists every
+  model.** It loaded the agent icons from QS Bar's folder, so they broke when
+  that style is absent; it carries its own copies now, lists every model a
+  collector reports instead of four, and its refresh spinner only turns while
+  the popup is open (`modules/bar/barstyles/python/agents/`).
 - **Python's bar can show coding-agent limits.** A new Agent usage module
   shows each agent with usage data (Claude, Codex, OpenCode) as its mark with
   its main percentages, coloured by how close the limit is and dimmed when the

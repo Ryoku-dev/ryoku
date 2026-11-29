@@ -144,7 +144,7 @@ Rectangle {
 
         ModelList {
             Layout.fillWidth: true
-            models: (root.tool.models || []).slice(0, 4)
+            models: root.tool.models || []
         }
 
         WeekChart {
