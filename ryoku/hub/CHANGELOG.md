@@ -10,6 +10,11 @@
   the password; Advanced holds the sign-in method (PEAP or TTLS), phase 2
   (MSCHAPv2 by default), and an optional CA certificate and server domain
   (`components/wifi/EnterpriseFields.qml`, `ryoku-hub wifi connect --eap`).
+- **Mouse & touchpad has a touchpad speed (#945).** It follows the mouse's
+  pointer speed until it is moved, so nothing changes on its own, and the two
+  scroll rows read "Wheel scroll speed" and "Two-finger scroll speed"
+  (`schema/mouse-touchpad.js`; a schema bind can `follow` another until it
+  has its own value, `Singletons/Changes.qml`).
 
 - **Credits name Prism, which Downloads' engine adapts (MIT).** The About page
   links Jan Sechovec's download manager, the source of ryoget's split and

@@ -97,11 +97,14 @@ Singleton {
         return root.stable(a) === root.stable(b);
     }
 
-    // a key unset until first written reads as bind.fallback
+    // a key unset until first written reads as bind.fallback, or as the value of
+    // bind.follow, another bind it tracks until it has its own
     function value(bind) {
         if (!bind)
             return undefined;
         var v = root.stored(bind);
+        if ((v === undefined || v === null) && bind.follow)
+            return root.value(bind.follow);
         return v === undefined && bind.fallback !== undefined ? bind.fallback : v;
     }
 

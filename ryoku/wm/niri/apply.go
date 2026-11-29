@@ -194,7 +194,7 @@ var inputEmitted = map[string]bool{
 	"kbLayout": true, "kbVariant": true, "kbOptions": true, "numlockByDefault": true,
 	"followMouse": true, "sensitivity": true, "accelProfile": true, "leftHanded": true,
 	"mouseNaturalScroll": true, "mouseScrollFactor": true, "naturalScroll": true,
-	"touchScrollFactor": true, "tapToClick": true, "middleClickPaste": true,
+	"touchScrollFactor": true, "touchSensitivity": true, "tapToClick": true, "middleClickPaste": true,
 	"tapAndDrag": true, "clickfinger": true, "middleEmulation": true,
 	"disableWhileTyping": true, "repeatRate": true, "repeatDelay": true,
 }

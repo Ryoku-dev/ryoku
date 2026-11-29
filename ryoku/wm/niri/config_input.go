@@ -62,8 +62,8 @@ func writeInput(b *strings.Builder, in Input, n Niri) {
 	if in.LeftHanded {
 		b.WriteString("        left-handed\n")
 	}
-	if in.Sensitivity != 0 {
-		fmt.Fprintf(b, "        accel-speed %s\n", kdlNum(in.Sensitivity))
+	if s := touchSpeed(in); s != 0 {
+		fmt.Fprintf(b, "        accel-speed %s\n", kdlNum(s))
 	}
 	if p := accelProfile(in.AccelProfile); p != "" {
 		fmt.Fprintf(b, "        accel-profile %s\n", kdlStr(p))
@@ -117,6 +117,15 @@ func writeInput(b *strings.Builder, in Input, n Niri) {
 		fmt.Fprintf(b, "    mod-key-nested %s\n", kdlStr(k))
 	}
 	b.WriteString("}\n\n")
+}
+
+// touchSpeed is the touchpad's pointer speed: its own when one is stored,
+// else the mouse's, so a store from before the split keeps one speed.
+func touchSpeed(in Input) float64 {
+	if in.TouchSensitivity != nil {
+		return *in.TouchSensitivity
+	}
+	return in.Sensitivity
 }
 
 // accelProfile maps the neutral profile name onto niri's two accepted values;

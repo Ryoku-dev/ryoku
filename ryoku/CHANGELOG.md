@@ -1,6 +1,12 @@
 # Changelog: ryoku/
 
 ## Unreleased
+- **The touchpad has its own pointer speed (#945).** `desktop.input.touchSensitivity`
+  sets it apart from the mouse; unset, it follows the mouse sensitivity, so
+  nothing changes until it is moved. niri writes it into its touchpad block;
+  Hyprland, which has only one global sensitivity, pushes it to each touchpad
+  as a per-device override at login and after every reload
+  (`wm/hyprland/act.go`, `hyprland/modules/touchpad.lua`).
 - **Hyakki, Oni and Rashin no longer ship with Ryoku.** They live in their
   own repository now. The Alt+Space bar keeps web search, quick sums and
   downloads; its ask view, recent asks and the pinned answer bubble are gone,
