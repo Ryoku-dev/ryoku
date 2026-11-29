@@ -124,7 +124,7 @@ Popout {
             anchors { top: parent.top; left: parent.left; right: parent.right; margins: root.pad }
             spacing: 10 * root.s
 
-            Eyebrow { label: I18n.tr("Now Playing"); s: root.s }
+            Eyebrow { label: I18n.tr("Now Playing"); s: root.s; maxWidth: recCol.width }
 
             Item {
                 width: root.artSize

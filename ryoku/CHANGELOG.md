@@ -3,6 +3,9 @@
 ## Unreleased
 
 ### Fixed
+- **Section eyebrows stay inside their card in longer languages (#958).**
+  The now-playing popout and the weather card cut a long translated label
+  short with an ellipsis instead of letting it run over the next column.
 - **A missing profile picture no longer fills the shell log (#977).** The
   avatar looks for each picture quietly before loading it, so an account
   without one logs nothing, and a picture saved later as `~/.face` shows up
