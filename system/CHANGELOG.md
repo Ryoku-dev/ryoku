@@ -1,6 +1,10 @@
 # Changelog: system/
 
 ## Unreleased
+- **The ASUS backlight fix leaves working AMD backlights alone on NixOS.**
+  Its "amdgpu_bl already present" check used `compgen`, which the bash Nix runs
+  scripts with does not have, so it never matched and the boot parameter was
+  added anyway (`hardware/display/ryoku-hw-backlight-fix`).
 - **Switching Wi-Fi to wpa_supplicant keeps Wi-Fi working on NixOS.** The
   interface checks used `compgen`, which the bash Nix runs scripts with does not
   have, so no radio got a managed interface back after iwd stopped
