@@ -218,7 +218,7 @@ PanelWindow {
         const cols = win.cfg.voiceVertical !== false ? 1
             : Math.max(1, Math.min(8, Math.floor((stageW + 4) / (cell + 4))));
         const rows = Math.ceil(count / cols);
-        const gridH = rows * VoiceLayout.rowHeight(avatar, true, pos, gap) + (rows - 1) * 4;
+        const gridH = rows * VoiceLayout.rowHeight(avatar, true, pos, gap) + Math.max(0, rows - 1) * 4;
         return {
             // Card padding plus one avatar spacing on each side.
             w: Math.max(280, cols * cell + (cols - 1) * 4 + 32 + 4),
