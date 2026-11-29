@@ -186,7 +186,10 @@ func TestWifiConnectSettings(t *testing.T) {
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
-			s := wifiConnectSettings(c.ssid, c.password, c.bssid, c.ap, c.hidden)
+			s, err := wifiConnectSettings(c.ssid, c.password, c.bssid, c.ap, c.hidden, nil)
+			if err != nil {
+				t.Fatal(err)
+			}
 			if ssid, _ := s["802-11-wireless"]["ssid"].Value().([]byte); string(ssid) != c.ssid {
 				t.Errorf("ssid = %q, want %q", ssid, c.ssid)
 			}
@@ -222,6 +225,71 @@ func TestWifiConnectSettings(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+// An enterprise join builds a wpa-eap profile with a PEAP/MSCHAPv2 802-1x block
+// by default, carries the CA certificate as a NUL-terminated file:// URI and
+// the domain as domain-suffix-match, and an Enterprise AP joined without a
+// username is refused instead of getting a passphrase profile.
+func TestWifiConnectSettingsEnterprise(t *testing.T) {
+	ent := &apInfo{Security: "Enterprise", Frequency: 5240}
+	s, err := wifiConnectSettings("eduroam", "s3cret", "", ent, false, &eapConfig{Identity: "ana@uni.edu"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if km, _ := s["802-11-wireless-security"]["key-mgmt"].Value().(string); km != "wpa-eap" {
+		t.Errorf("key-mgmt = %q, want wpa-eap", km)
+	}
+	if _, ok := s["802-11-wireless-security"]["psk"]; ok {
+		t.Error("enterprise profile carries a psk")
+	}
+	x := s["802-1x"]
+	if eap, _ := x["eap"].Value().([]string); len(eap) != 1 || eap[0] != "peap" {
+		t.Errorf("eap = %v, want [peap]", eap)
+	}
+	for key, want := range map[string]string{"identity": "ana@uni.edu", "password": "s3cret", "phase2-auth": "mschapv2"} {
+		if got, _ := x[key].Value().(string); got != want {
+			t.Errorf("%s = %q, want %q", key, got, want)
+		}
+	}
+	if _, ok := x["ca-cert"]; ok {
+		t.Error("ca-cert set without one given")
+	}
+
+	s, err = wifiConnectSettings("eduroam", "s3cret", "", ent, false, &eapConfig{Identity: "ana", Method: "ttls", Phase2: "pap", CaCert: "/etc/ssl/uni.pem", Domain: "radius.uni.edu"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	x = s["802-1x"]
+	if eap, _ := x["eap"].Value().([]string); len(eap) != 1 || eap[0] != "ttls" {
+		t.Errorf("eap = %v, want [ttls]", eap)
+	}
+	if got, _ := x["phase2-auth"].Value().(string); got != "pap" {
+		t.Errorf("phase2-auth = %q, want pap", got)
+	}
+	if got, _ := x["ca-cert"].Value().([]byte); string(got) != "file:///etc/ssl/uni.pem\x00" {
+		t.Errorf("ca-cert = %q", got)
+	}
+	if got, _ := x["domain-suffix-match"].Value().(string); got != "radius.uni.edu" {
+		t.Errorf("domain-suffix-match = %q", got)
+	}
+
+	bad := []struct {
+		name string
+		ap   *apInfo
+		eap  *eapConfig
+	}{
+		{"enterprise ap without username", ent, nil},
+		{"empty username", ent, &eapConfig{}},
+		{"unknown method", ent, &eapConfig{Identity: "a", Method: "tls"}},
+		{"unknown phase 2", ent, &eapConfig{Identity: "a", Phase2: "x"}},
+		{"relative ca cert", ent, &eapConfig{Identity: "a", CaCert: "uni.pem"}},
+	}
+	for _, c := range bad {
+		if _, err := wifiConnectSettings("eduroam", "s3cret", "", c.ap, false, c.eap); err == nil {
+			t.Errorf("%s: no error", c.name)
+		}
 	}
 }
 

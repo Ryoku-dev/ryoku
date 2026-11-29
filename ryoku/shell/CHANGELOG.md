@@ -17,6 +17,11 @@
   duration, then hands the screen to the renderer, as a video switch does.
   Restores and property edits still repaint without a reveal
   (`ryogami/daemon/paper_apply.go`).
+- **Enterprise Wi-Fi profiles (#959).** `network.wifiConnect` takes an
+  `enterprise` block (username, PEAP or TTLS, phase 2, CA certificate,
+  domain) and builds an 802.1X profile over D-Bus; an Enterprise network
+  joined without a username says to join it from Settings instead of saving a
+  passphrase profile that can never connect.
 - **Ryogami wears the desktop's style and colours, and its chrome is one liquid
   body.** The picker draws through Lithic, so Settings › Style reaches it live
   in all four styles, with Ryoku's colours or the wallpaper's, light or dark.

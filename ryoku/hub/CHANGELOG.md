@@ -5,6 +5,11 @@
 - **Hyakki is not a Settings page.** Apps no longer installs, turns on or
   removes it, and a finished update no longer offers to open it.
 ### Added
+- **Enterprise Wi-Fi joins from Settings › Wi-Fi (#959).** A university or
+  work network (WPA2-Enterprise, 802.1X, eduroam) asks for a username above
+  the password; Advanced holds the sign-in method (PEAP or TTLS), phase 2
+  (MSCHAPv2 by default), and an optional CA certificate and server domain
+  (`components/wifi/EnterpriseFields.qml`, `ryoku-hub wifi connect --eap`).
 
 - **Credits name Prism, which Downloads' engine adapts (MIT).** The About page
   links Jan Sechovec's download manager, the source of ryoget's split and

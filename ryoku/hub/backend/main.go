@@ -230,7 +230,7 @@ func usage() {
 	fmt.Fprintln(os.Stderr, "  ryoku-hub desktop plugins add [--inspect] <git-url> [<plugin>...]")
 	fmt.Fprintln(os.Stderr, "  ryoku-hub desktop plugins remove <id>")
 	fmt.Fprintln(os.Stderr, "  ryoku-hub phone status|on|off|plan-enable|plan-disable|devices|pair|unpair")
-	fmt.Fprintln(os.Stderr, "  ryoku-hub wifi connect <ssid>   (passphrase on stdin)")
+	fmt.Fprintln(os.Stderr, "  ryoku-hub wifi connect <ssid> [--eap peap|ttls --phase2 <auth> --ca-cert <path> --domain <suffix>]   (passphrase on stdin, then an enterprise username)")
 	fmt.Fprintln(os.Stderr, "  ryoku-hub wm list")
 	fmt.Fprintln(os.Stderr, "  ryoku-hub wm preview <name>")
 	fmt.Fprintln(os.Stderr, "  ryoku-hub outputs [list]")
