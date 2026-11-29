@@ -101,10 +101,9 @@
 
 # Scratchpad
 "Mod+Shift+Space" = { action = "window-move-to-scratchpad", repeat = false }
-# Super+Space is Ryoku's hero launcher; Super+Alt+Space belongs to Rashin and
-# the scratchpad uses Super+Alt+H, matching the Hub's legend.
+# Super+Space is Ryoku's hero launcher and the scratchpad uses Super+Alt+H,
+# matching the Hub's legend.
 "Mod+Space" = { action = "spawn:ryoku-shell launcher", repeat = false }
-"Mod+Alt+Space" = "spawn:ryoku-summon --app-id dev.ryoku.rashin rashin-app"
 "Mod+Ctrl+Space" = { action = "window-restore-from-scratchpad", repeat = false }
 "Mod+Alt+Tab" = "scratchpad-focus-next"
 

@@ -68,26 +68,23 @@ func runBinds(args []string) error {
 				// Disabled: no effective line for this shipped chord.
 				rows = append(rows, wm.BindRow{
 					ID: b.ID, Category: b.Category, Label: b.Label, Hint: b.Hint,
-					Default: b.Chord, Kind: b.Kind, Taps: b.Taps,
-					WhileHighlighting: b.WhileHighlighting,
-					Rebindable:        !b.Locked, Locked: b.Locked, Disabled: true,
+					Default: b.Chord, Kind: b.Kind,
+					Rebindable: !b.Locked, Locked: b.Locked, Disabled: true,
 				})
 				continue
 			}
 		}
 		row := wm.BindRow{
-			ID:                b.ID,
-			Category:          b.Category,
-			Label:             b.Label,
-			Hint:              b.Hint,
-			Keys:              wm.DisplayKeys(eff),
-			Default:           b.Chord,
-			Chord:             eff,
-			Kind:              b.Kind,
-			Taps:              b.Taps,
-			WhileHighlighting: b.WhileHighlighting,
-			Rebindable:        !b.Locked,
-			Locked:            b.Locked,
+			ID:         b.ID,
+			Category:   b.Category,
+			Label:      b.Label,
+			Hint:       b.Hint,
+			Keys:       wm.DisplayKeys(eff),
+			Default:    b.Chord,
+			Chord:      eff,
+			Kind:       b.Kind,
+			Rebindable: !b.Locked,
+			Locked:     b.Locked,
 		}
 		if r, ok := reason[b.Chord]; ok {
 			row.Unhonored = r

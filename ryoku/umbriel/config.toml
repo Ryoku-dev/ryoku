@@ -82,11 +82,6 @@ match.title = "^Ryoku Settings$"
 default_floating = true
 default_floating_size_px = { width = 1280, height = 800 }
 
-[[window_rule]]
-match.app_id = "^dev.ryoku.rashin$"
-default_floating = true
-default_floating_size_px = { width = 1280, height = 820 }
-
 # Ryotunes chooses its own floating state, so it gets no rule here (niri
 # deliberately leaves it out too). Its keybind passes the designed -size so a
 # saved geometry in client.json cannot decide how the window opens.
