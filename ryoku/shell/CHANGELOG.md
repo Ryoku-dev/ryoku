@@ -1243,6 +1243,11 @@
 - Clipboard history and Starred can be navigated and acted on from the keyboard. Tab switches panes; arrows, Page Up/Down, Home/End and Ctrl+J/K or Ctrl+N/P move the selection; Enter copies, Ctrl/Alt+S toggles a star, and Delete removes an item.
 
 ### Fixed
+- **Hand edits to the dock settings survive the shell's next save (#956).**
+  The dock wrote its whole cached settings block back on every change, so an
+  edit made to shell.json while the shell ran (window previews, pins) was
+  reverted; dock changes from the shell and `ryoku-shell dock` now write only
+  the key they change.
 - **A brand-new account's first login no longer breaks Stage Editor config.**
   The first seed text is staged before readback, so Settings no longer reports
   "Config file is broken" or blocks saves (`quickshell/stage/modules/common/Config.qml`).

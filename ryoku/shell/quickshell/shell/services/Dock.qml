@@ -259,32 +259,33 @@ Singleton {
         const d = root.cfg(designName, {});
         return d && d[key] !== undefined && d[key] !== null ? d[key] : fallback;
     }
-    function writeCfg(next) {
+    // Patch only the leaves that changed: a whole-dock patch would put this
+    // shell's cached copy of every other dock key over a newer one on disk.
+    function writeCfg(leaves) {
+        const next = JSON.parse(JSON.stringify(Config.dock || {}));
+        for (const path in leaves) {
+            const parts = path.split(".");
+            let node = next;
+            for (let i = 0; i < parts.length - 1; i++) {
+                if (node[parts[i]] === null || typeof node[parts[i]] !== "object")
+                    node[parts[i]] = {};
+                node = node[parts[i]];
+            }
+            node[parts[parts.length - 1]] = leaves[path];
+        }
         Config.dock = next;
         root.configRevision++;
-        ShellSettings.patch("dock", next);
+        for (const path in leaves)
+            ShellSettings.patch("dock." + path, leaves[path]);
     }
     function setCfg(key, value) {
-        const cur = Config.dock || {};
-        const next = {};
-        for (const k in cur) next[k] = cur[k];
-        next[key] = value;
-        root.writeCfg(next);
+        root.writeCfg({ [key]: value });
     }
     function setDesignCfg(designName, key, value) {
-        const cur = root.cfg(designName, {});
-        const next = {};
-        for (const k in cur) next[k] = cur[k];
-        next[key] = value;
-        root.setCfg(designName, next);
+        root.writeCfg({ [designName + "." + key]: value });
     }
     function setPinned(array) {
-        const cur = Config.dock || {};
-        const next = {};
-        for (const k in cur) next[k] = cur[k];
-        next.pinned = root.normalizedPins(array);
-        next.pinnedConfigured = true;
-        root.writeCfg(next);
+        root.writeCfg({ pinned: root.normalizedPins(array), pinnedConfigured: true });
     }
     function movePinned(from, to) {
         const pins = root.pinnedOrStarter();

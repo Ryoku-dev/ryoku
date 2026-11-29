@@ -190,16 +190,7 @@ Singleton {
             ShellCfg.Dock.setPinned(Array.from(value ?? []));
             return true;
         }
-        const next = JSON.parse(JSON.stringify(root.frame()));
-        const parts = path.split(".");
-        let node = next;
-        for (let i = 0; i < parts.length - 1; i++) {
-            if (node[parts[i]] === undefined || typeof node[parts[i]] !== "object")
-                node[parts[i]] = {};
-            node = node[parts[i]];
-        }
-        node[parts[parts.length - 1]] = value;
-        ShellCfg.Dock.setCfg("ii", next);
+        ShellCfg.Dock.writeCfg({ ["ii." + path]: value });
         return true;
     }
 }

@@ -2,6 +2,7 @@ package main
 
 import (
 	"encoding/json"
+	"os"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -53,12 +54,6 @@ func TestDockVerbsThroughStore(t *testing.T) {
 		t.Fatalf("pinned = %v, want [org.kitty]", pinned)
 	}
 
-	// The shipped fields the CLI never sets survive the write.
-	dock, _ := d.settingsFrame()["dock"].(map[string]any)
-	if dock["magnify"] != true || dock["frost"] != true || dock["revealOnEmpty"] != true || dock["windowPreviews"] != true {
-		t.Fatalf("dock write dropped untouched fields: %+v", dock)
-	}
-
 	if got := d.dispatch("dock unpin org.kitty"); got != "ok" {
 		t.Fatalf("dock unpin: %s", got)
 	}
@@ -72,5 +67,31 @@ func TestDockVerbsThroughStore(t *testing.T) {
 		if got := d.dispatch(command); !strings.HasPrefix(got, "err dock") {
 			t.Fatalf("dispatch(%q) = %q, want err dock", command, got)
 		}
+	}
+}
+
+// TestDockVerbKeepsNewerDiskEdits writes one dock key while shell.json on disk
+// holds a hand edit the store has not loaded yet; the edit must survive.
+func TestDockVerbKeepsNewerDiskEdits(t *testing.T) {
+	d := dockTestDaemon(t)
+	edited := `{"dock":{"windowPreviews":false,"pinned":["org.kitty"],"magnify":true}}`
+	if err := os.WriteFile(d.settings.path, []byte(edited), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if got := d.dispatch("dock autohide on"); got != "ok" {
+		t.Fatalf("dock autohide: %s", got)
+	}
+	b, err := os.ReadFile(d.settings.path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var disk map[string]any
+	if err := json.Unmarshal(b, &disk); err != nil {
+		t.Fatal(err)
+	}
+	dock, _ := disk["dock"].(map[string]any)
+	pinned := toStringSlice(dock["pinned"])
+	if dock["autohide"] != true || dock["windowPreviews"] != false || dock["magnify"] != true || len(pinned) != 1 {
+		t.Fatalf("dock on disk = %+v, want the hand edit kept and autohide on", dock)
 	}
 }
