@@ -1,6 +1,12 @@
 # Release / Packaging Changelog
 
 ## Unreleased
+- **Bluetooth headphones play audio on Void.** Void ships PipeWire's
+  Bluetooth plugin as its own `libspa-bluetooth` package, which neither the
+  installer nor `ryoku-desktop` pulled in, so headsets paired but stayed
+  silent. The Void desktop package now depends on it and the installer maps
+  `pipewire-audio` to it (`../void/packages/srcpkgs/ryoku-desktop/template`,
+  `../void/packages/translations.tsv`).
 - **Unstable's version names the next release again.** `VERSION` on
   `unstable-dev` is 1.0.9, and the bump bot now keeps it one roll past `main`
   instead of adding a patch on every push, which had carried testing to 1.11.4.
