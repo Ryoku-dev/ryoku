@@ -33,6 +33,13 @@
   (`modules/binds.lua`, `modules/ryoshot.lua`).
 
 ### Fixed
+- **Two monitors of the same model keep their layout after a reboot (#960).**
+  Two units of one panel can report the same EDID identity, so both saved
+  displays matched the first output, the applied layout was never recalled,
+  and each login re-laid the desk at highrr, which a slow link resolved to
+  1024x768. Each display now claims its own output, the connector breaking the
+  tie; Apply adopts a changed identity; a login before any output is up keeps
+  `monitors.lua`; and a recalled layout re-asserts its modes like the DPI path.
 - **Unplugging the external monitor no longer leaves an invalid layout.** A
   panel turned off in Displays was saved with the 0x0 at -1x-1 placeholder
   Hyprland reports for a disabled output, and the hotplug fallback woke it with
