@@ -1,6 +1,16 @@
 # Changelog: ryoku/shell/
 
 ## Unreleased
+- **QS Bar workspaces can show an icon each.** The Workspaces widget's Marker
+  gains Icons: the numbers cell with a Material Symbol in place of the digit.
+  With it chosen, the Workspaces row under QS Bar Settings > Widgets shows
+  Icons: pick a workspace, then one of 39 symbols, its number, or any Material
+  Symbols name.
+  Stored at `qsbar.workspaceIcons` in `shell.json`, one name per workspace in
+  order (`terminal,language,sticky_note_2,forum,music_note` by default).
+- **QS Bar keeps the Pacman marker when it restores from its cache.** The cache
+  reader checked a hand-written list of markers that left Pacman out; it now
+  checks the marker options themselves.
 - **Ryogami can open the wallpaper library as a Deck.** The picker gains a
   kwepaperpicker style deck with paint chip cards, a spectrum ribbon, matugen
   swatches and the same desktop actions as the card layout. Wallpaper changes
