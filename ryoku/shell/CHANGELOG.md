@@ -1,6 +1,11 @@
 # Changelog: ryoku/shell/
 
 ## Unreleased
+- **Notification bodies expand when clicked (#909).** The QS Bar bell panel
+  clamped each body to two lines with no way to read the rest, and clicking an
+  actionless notification dismissed it instead, so a long alert from pacman or
+  cron was gone the moment you tried to read it. Clicking now toggles the full
+  body; notifications with actions still invoke their default action.
 - **An incoming notification no longer freezes the shell (#985).** On the Orpheus
   bar style, the notification face of the centre voice drop sized its text from
   the room the scene had left for it, which the bar's own overflow set, so the
