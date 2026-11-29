@@ -411,8 +411,44 @@ cmd_install_udev() {
 #   unsafe-pin SLOT  unconditional strongest-first pin crosses GPUs to the panel
 #   stale-pin SLOT   policy says unpinned; `ryoku-gpu disable` clears it
 #   missing-pin      policy says pinned; `ryoku-gpu persist` writes it
+#   old-cursor SLOT  a kept pin still forces software cursors on every login;
+#                    `ryoku-gpu refresh` rewrites it
 cmd_check_pin() {
-  local dest="${1:-$GPU_CONF_DEFAULT}"
+  local dest="${1:-$GPU_CONF_DEFAULT}" verdict
+  verdict="$(pin_verdict "$dest")"
+  if [[ $verdict == ok || $verdict == forced ]] && old_cursor_pin "$dest"; then
+    verdict="old-cursor $(sed -n 's/^-- ryoku-gpu-primary: //p' "$dest" | head -n1)"
+  fi
+  echo "$verdict"
+}
+
+# A pin written before software cursors were limited to cross-GPU monitors
+# forces them unconditionally. The external route keeps that line on purpose:
+# its panel is on the other GPU by definition.
+old_cursor_pin() {
+  [[ -r $1 ]] || return 1
+  grep -q '^-- ryoku-gpu-route: external' "$1" && return 1
+  grep -qxF 'hl.config({ cursor = { no_hardware_cursors = true } })' "$1"
+}
+
+# refresh re-emits a pin from its own stamps, so a file written by an older
+# ryoku-gpu takes today's text with the same devices, mode and override.
+cmd_refresh() {
+  local dest="${1:-$GPU_CONF_DEFAULT}" value primary mode route RYOKU_GPU_FORCE=0
+  value="$(sed -n 's/^hl\.env("AQ_DRM_DEVICES", "\(.*\)")$/\1/p' "$dest" 2>/dev/null | head -n1)"
+  primary="$(sed -n 's/^-- ryoku-gpu-primary: //p' "$dest" 2>/dev/null | head -n1)"
+  if [[ -z $value || -z $primary ]]; then
+    echo "ryoku-gpu: $dest holds no render pin to refresh" >&2
+    return 1
+  fi
+  mode="$(gpu_mode_choice "$dest")"
+  route="$(sed -n 's/^-- ryoku-gpu-route: //p' "$dest" | head -n1)"
+  grep -q -- '-- ryoku-gpu-forced' "$dest" && RYOKU_GPU_FORCE=1
+  write_snippet "$dest" "$value" "$primary" "$mode" "$route"
+}
+
+pin_verdict() {
+  local dest="$1"
   local GPU_CONF_DEFAULT="$dest"
   if [[ ! -r $dest ]] || ! grep -Eq '^[[:space:]]*hl\.env\("AQ_DRM_DEVICES"' "$dest"; then
     analyze
@@ -597,6 +633,7 @@ Commands:
                   Print connected (exit 0) when a monitor is plugged into that GPU.
   other-screen SLOT
                   Print connected (exit 0) when a monitor is plugged into any other GPU.
+  refresh [PATH]  Rewrite the pin in today's form, keeping its devices, mode and override.
 
 The pin takes effect on the next Hyprland login (AQ_DRM_DEVICES is read at start).
 
@@ -617,6 +654,7 @@ case "${1:-status}" in
   mode) cmd_mode "${2:-}" "${3:-}" ;;
   drives-screen) cmd_drives_screen "${2:-}" ;;
   other-screen) cmd_other_screen "${2:-}" ;;
+  refresh) cmd_refresh "${2:-}" ;;
   -h | --help | help) usage ;;
   *)
     echo "ryoku-gpu: unknown command: $1" >&2

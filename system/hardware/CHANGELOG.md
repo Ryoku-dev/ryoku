@@ -48,6 +48,10 @@
   once the config has loaded and on every hotplug: unplugging the last such
   monitor restores the cursor setting the config chose (Hyprland's default or
   a `user.lua` choice) without a restart. Covered by `tests/gpu-pin-policy.sh`.
+  Existing pins get it too: `ryoku-gpu check-pin` reports a pin that still
+  forces them as `old-cursor`, and `ryoku doctor` (run by `ryoku update`)
+  rewrites it with `ryoku-gpu refresh`, which keeps its devices, mode and any
+  `RYOKU_GPU_FORCE` override.
 - `network/ryoku-dns`: **the DNS picker changes DNS where systemd-resolved
   does the lookups.** NetworkManager stores `[global-dns]` but does not apply it
   with its systemd-resolved backend, so every connection kept the DNS its

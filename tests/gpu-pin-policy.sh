@@ -309,4 +309,38 @@ else
   echo "gpu-pin-policy: no lua interpreter, desktop cursor evaluation skipped" >&2
 fi
 
+# --- 14. a pin written before software cursors were limited to cross-GPU
+# monitors forces them on every login: check-pin flags it for the doctor, and
+# refresh rewrites it with the same devices, mode and override
+old_cursor() { # <file>: put back the old unconditional cursor line
+  sed -i '/^local cursor_before_force/,/^hl\.on("monitor\.removed"/c\hl.config({ cursor = { no_hardware_cursors = true } })' "$1"
+}
+stamps() { grep -E '^(hl\.env|-- ryoku-gpu-)' "$1"; }
+old_then_refresh() { # <file> <runner> <want-verdict-before> <want-verdict-after>
+  local f=$1 r=$2 before
+  old_cursor "$f"
+  grep -q cursor_before_force "$f" && fail "old_cursor did not rewind $f"
+  before="$(stamps "$f")"
+  [[ "$($r check-pin)" == "$3" ]] || fail "old cursor pin must be '$3', got $($r check-pin)"
+  $r refresh >/dev/null
+  [[ "$(stamps "$f")" == "$before" ]] || fail "refresh changed the pin: $(stamps "$f")"
+  grep -q '^hl.on("monitor.removed"' "$f" || fail "refresh did not write the cross-GPU cursor block"
+  [[ "$($r check-pin)" == "$4" ]] || fail "refreshed pin must be '$4', got $($r check-pin)"
+}
+old_then_refresh "$tmp/conf-desk" desk "old-cursor 0000:02:00.0" ok
+run mode passthrough >/dev/null
+old_then_refresh "$conf" run "old-cursor 0000:01:00.0" ok
+grep -q 'ryoku-gpu-mode: passthrough' "$conf" || fail "refresh dropped the passthrough stamp"
+run mode hybrid >/dev/null
+RYOKU_GPU_FORCE=1 run persist >/dev/null
+old_then_refresh "$conf" run "old-cursor 0000:02:00.0" forced
+# the monitor route keeps its unconditional line on purpose
+mkdir -p "$drm/card1-HDMI-A-1" && printf 'connected\n' >"$drm/card1-HDMI-A-1/status"
+run mode performance >/dev/null
+grep -q 'ryoku-gpu-route: external' "$conf" || fail "route pin setup failed"
+[[ "$(verdict)" == "ok" ]] || fail "the route pin's cursor line is not an old pin, got $(verdict)"
+rm -rf "$drm/card1-HDMI-A-1"
+run disable >/dev/null
+if run refresh >/dev/null 2>&1; then fail "refresh rewrote a file with no pin"; fi
+
 echo "gpu-pin-policy: all cases passed"
