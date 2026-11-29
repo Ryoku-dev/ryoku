@@ -319,6 +319,10 @@
   `ryoku-hub desktop icon-theme apply`, which `ryoku update` runs, now points
   gsettings at the theme the GTK settings name, without remembering it as a
   pick (`backend/icon_theme.go`, `../cli/internal/updater/materialize.go`).
+- **Lock themes downloaded from the Store show their preview (#952).** The
+  Store keeps a lock theme's preview as catalogue art and never installs it,
+  so the Lock screen page drew a blank tile; it now borrows the Store's cached
+  catalogue preview.
 - **A friend's card keeps its rarity and points.** Settings published the card
   record before the machine's full read-out was in, so a slow machine's record
   said 0 threads, 0 Hz and 0 px wide and friends' binders showed its rarity
