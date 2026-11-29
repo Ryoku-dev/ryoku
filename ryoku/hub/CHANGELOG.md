@@ -43,6 +43,12 @@
   reason when WirePlumber or `wpctl` is missing (`quickshell/pages/ConnectionsPage.qml`).
 
 ### Fixed
+- **GTK4 and libadwaita apps use Ryoku's icons without a manual pick.**
+  Apps such as Files read the icon theme through gsettings, which kept
+  whatever another desktop had set when no theme was chosen in Settings.
+  `ryoku-hub desktop icon-theme apply`, which `ryoku update` runs, now points
+  gsettings at the theme the GTK settings name, without remembering it as a
+  pick (`backend/icon_theme.go`, `../cli/internal/updater/materialize.go`).
 - **Re-rendering app themes works when the config directory is not `~/.config`
   (#814).** The matugen templates are now rendered against the XDG directories
   instead of the home directory.

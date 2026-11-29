@@ -21,6 +21,8 @@ func TestMain(m *testing.M) {
 	os.Setenv("RYOKU_SHARE_ROOT", dir)
 	os.Unsetenv("RYOKU_SYSTEM_RICES_DIR")
 	accountRepo = func() string { return "" }
+	// the real hook would run the installed ryoku-hub against the session
+	reapplyIconTheme = func(string) error { return nil }
 	code := m.Run()
 	os.RemoveAll(dir)
 	os.Exit(code)
