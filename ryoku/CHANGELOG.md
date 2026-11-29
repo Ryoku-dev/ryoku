@@ -3,6 +3,9 @@
 ## Unreleased
 
 ### Fixed
+- **The desktop right-click menu closes as one card (#1004).** Its shadow
+  drew a full-size copy of the card that stayed put while the card shrank
+  and faded; the shadow now scales and fades with it.
 - **AI translation and the language tools work from the installed package.**
   `/usr/bin/ryoku-i18n` looked for its language table at `/usr/langs.json`
   and crashed; an installed copy now reads `/usr/share/ryoku/i18n`, where the
