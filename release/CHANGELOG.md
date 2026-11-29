@@ -1,6 +1,12 @@
 # Release / Packaging Changelog
 
 ## Unreleased
+- **The wallpaper-following cursor is never seen half rebuilt (#902).** The
+  recolour tool deleted the installed theme and copied the new one in, and its
+  pointer pass ran unlocked, so a theme load at login could read a partial
+  manifest. It now builds beside the theme and swaps it in with one rename,
+  one pass at a time, on Arch, Fedora and Void (`ryoku-cursor-material`
+  `pkgrel` 3, Void revision 2).
 - **Bluetooth headphones play audio on Void.** Void ships PipeWire's
   Bluetooth plugin as its own `libspa-bluetooth` package, which neither the
   installer nor `ryoku-desktop` pulled in, so headsets paired but stayed
