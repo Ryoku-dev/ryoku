@@ -11,6 +11,12 @@
   `wm/wayfire/config_binds.go`).
 
 ### Fixed
+- **Ryostore opens floating at the size it was designed for.** Its Hyprland
+  rules shared a name, so the title rule was replaced by a class rule that
+  matched nothing, and Wayfire's app-id rule carried a smaller geometry than
+  the title one; now that the store has a stable app id, both compositors float
+  it as designed (`hyprland/modules/window_rules.lua`,
+  `wm/wayfire/config_rules.go`).
 - **Displays names the screen a mirrored display copies.** Hyprland reports a
   mirror's source as a monitor number, so the MIRROR OF field read "None" on a
   display that was mirroring, and an Apply saved that number, which can point

@@ -39,6 +39,11 @@
   (`modules/binds.lua`, `modules/ryoshot.lua`).
 
 ### Fixed
+- **Ryostore floats at the size it was designed for.** Both of its rules used
+  the name `float-ryostore`, so the later class rule replaced the title one and
+  nothing matched the Quickshell window; the class rule now matches the app id
+  the store carries and keeps its 1180x760 geometry
+  (`modules/window_rules.lua`).
 - **A mirrored display is saved by the name of the screen it copies.**
   Hyprland reports a mirror's source as a monitor number, and `ryoku-monitor`
   carried that number into `list`, `monitors.lua` and the Super+P snapshot, so
