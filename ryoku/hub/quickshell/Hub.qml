@@ -973,6 +973,9 @@ Rectangle {
             onStreamFinished: { try { hub.hyprDefaults = JSON.parse(this.text); } catch (e) {} }
         }
     }
+    // The animation rows that follow the compositor read this snapshot, so take
+    // it again whenever a reload changes what runs (a save, a preset switch).
+    function refreshHyprDefaults() { hyprDefaultsGet.running = true; }
     Process {
         id: hyprSave
         property var pendingDraft: ({})
@@ -981,6 +984,7 @@ Rectangle {
             if (code === 0) {
                 hub.hyprCommitted = JSON.parse(JSON.stringify(pendingDraft));
                 hub.wmSaveError = "";
+                hub.refreshHyprDefaults();
             } else {
                 hub.wmSaveError = hyprSaveStderr.text.trim() || I18n.tr("Couldn't save window-manager settings.");
             }
@@ -997,6 +1001,10 @@ Rectangle {
         id: hyprPreviewThrottle
         interval: 140
         onTriggered: {
+            if (hyprPreview.running) {
+                hyprPreviewThrottle.restart();
+                return;
+            }
             hyprPreview.command = ["ryoku-hub", "desktop", "preview", JSON.stringify(hub.hyprDraft)];
             hyprPreview.running = true;
         }

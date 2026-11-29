@@ -43,6 +43,12 @@
   reason when WirePlumber or `wpctl` is missing (`quickshell/pages/ConnectionsPage.qml`).
 
 ### Fixed
+- **Animations follow a preset switch, and curves apply in one tap (#1006).**
+  Advanced showed the old preset's values after switching until the Hub was
+  reopened; it now re-reads the compositor after a preset switch or a save.
+  Rows you changed are marked with a Reset, the preset card can reset them
+  all, and Motion's Apply to windows puts the chosen curve on every window
+  animation.
 - **Lock themes downloaded from the Store show their preview (#952).** The
   Store keeps a lock theme's preview as catalogue art and never installs it,
   so the Lock screen page drew a blank tile; it now borrows the Store's cached
