@@ -871,6 +871,11 @@ if command -v sudo >/dev/null 2>&1; then
   _priv_install "$netdir/50-ryoku-dns.rules" /usr/share/polkit-1/rules.d/50-ryoku-dns.rules 644
   _priv_install "$netdir/ryoku-wifi-powersave" /usr/bin/ryoku-wifi-powersave 755
   _priv_install "$netdir/49-ryoku-wifi-powersave.rules" /usr/share/polkit-1/rules.d/49-ryoku-wifi-powersave.rules 644
+  # Game Mode pkexecs only the root-owned /usr/bin copy, so the dev box needs it
+  # there too; the ~/.local/bin copy is never what polkit authorizes.
+  _priv_install "$here/../../system/hardware/power/ryoku-game-tune" /usr/bin/ryoku-game-tune 755
+  _priv_install "$here/../../system/hardware/power/53-ryoku-game-tune.rules" \
+    /usr/share/polkit-1/rules.d/53-ryoku-game-tune.rules 644
   _priv_install "$netdir/ryoku-network-kill" /usr/bin/ryoku-network-kill 755
   _priv_install "$netdir/55-ryoku-network-kill.rules" /usr/share/polkit-1/rules.d/55-ryoku-network-kill.rules 644
   if [ -d /run/systemd/system ]; then

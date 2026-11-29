@@ -77,7 +77,7 @@ need_root() {
     emit ERROR "needs root and pkexec is not available"
     exit 1
   }
-  exec pkexec "$(readlink -f "${BASH_SOURCE[0]}")" "${ORIG_ARGV[@]}"
+  exec pkexec /usr/bin/ryoku-docker "${ORIG_ARGV[@]}"
 }
 
 ORIG_ARGV=("$@")

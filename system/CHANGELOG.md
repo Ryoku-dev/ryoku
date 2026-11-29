@@ -1,6 +1,16 @@
 # Changelog: system/
 
 ## Unreleased
+- **Game Mode is one click again on boxes with home copies of its helpers.**
+  A `~/.local/bin` copy of `ryoku-game-tune` or `ryoku-wifi-powersave` no
+  longer shadows the packaged one: Game Mode and the helpers' own escalation
+  always run the root-owned `/usr/bin` copy that polkit authorizes, never a
+  user-writable one. `ryoku-dns`, `ryoku-gpu-mux` and `ryoku-docker` escalate
+  the same way, and the dev deploy installs the game tune helper and its rule
+  to `/usr/bin`
+  (`hardware/power/ryoku-game-tune`, `hardware/network/ryoku-dns`,
+  `hardware/gpu/ryoku-gpu-mux`, `containers/ryoku-docker`,
+  `../ryoku/shell/scripts/ryoku-cmd-game-mode`, `../tests/game-mode.sh`).
 - **Bluetooth can turn back on after a legacy rfkill block.** Power-off now
   records the user's choice through BlueZ without soft-blocking platform radio
   switches, while power-on clears old blocks and waits for the controller to
