@@ -1,6 +1,10 @@
 # Changelog: ryoku/shell/
 
 ## Unreleased
+- **Leaving Reactor mode no longer logs a QML error (#976).** Switching the
+  QS Bar gap animation away from Reactor deferred a call on the stream that
+  could already be unloaded; the deferred call is now guarded so only a live
+  stream announces.
 - **Shima's weather matches the launcher (#885).** Shima read wttr.in, whose
   reading can be degrees and an hour off; it now asks Open-Meteo like the
   launcher and keeps wttr.in only as the fallback.
