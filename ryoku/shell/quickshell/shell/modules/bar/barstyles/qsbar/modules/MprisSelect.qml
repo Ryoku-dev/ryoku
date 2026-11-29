@@ -28,7 +28,7 @@ QtObject {
         return hasMeta || p.playbackState === MprisPlaybackState.Playing
     }
 
-    readonly property var player: {
+    readonly property var livePlayer: {
         var vals = Mpris.players.values
         var paused = null
         for (var i = 0; i < vals.length; i++) {
@@ -40,6 +40,26 @@ QtObject {
         return paused
     }
 
+    // Browsers report Stopped or clear their metadata for a moment between
+    // tracks, so a lost player is held briefly before the widget collapses.
+    // A player whose app quits is destroyed, which clears this at once.
+    property MprisPlayer player: null
     readonly property bool active:  player !== null
     readonly property bool playing: player !== null && player.playbackState === MprisPlaybackState.Playing
+
+    onLivePlayerChanged: {
+        if (sel.livePlayer !== null) {
+            dropTimer.stop()
+            sel.player = sel.livePlayer
+        } else if (sel.player !== null) {
+            dropTimer.restart()
+        }
+    }
+    Component.onCompleted: sel.player = sel.livePlayer
+
+    property Timer dropTimer: Timer {
+        id: dropTimer
+        interval: 1500
+        onTriggered: if (sel.livePlayer === null) sel.player = null
+    }
 }
