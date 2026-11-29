@@ -74,6 +74,17 @@ Every DKMS module, including NVIDIA and VirtualBox modules, must build against
 each installed kernel. Check the package transaction for build failures before
 rebooting.
 
+A module DKMS builds is not signed by anyone the kernel trusts. With Secure
+Boot on, kernel lockdown refuses to load it, and CachyOS's EAC kernel
+(`linux-cachyos-eac`, for Easy Anti-Cheat v2 games) always runs locked down.
+So `xpadneo-dkms` (Xbox pads over Bluetooth) and NVIDIA's DKMS driver install
+fine but never load: the pad does not pair, or the screen stays black. Ryoku
+does not sign modules for you. Sign them with a key you enrolled (`sbctl`, or
+DKMS's MOK key), use the signed driver packages CachyOS builds for its EAC
+kernel, or boot the regular kernel when you need those drivers. CachyOS
+explains the keys and the EAC kernel in its
+[Secure Boot guide](https://wiki.cachyos.org/configuration/secure_boot_setup/).
+
 ## Should you use it?
 
 `linux-cachyos` is an x86-64-v3 kernel with the CachyOS patch set and sched-ext
