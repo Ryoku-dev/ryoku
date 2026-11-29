@@ -1,6 +1,10 @@
 # Changelog: ryoku/hub/
 
 ## Unreleased
+- **The key step settings sit with what they step.** Volume key step is on
+  General › Sounds and the brightness key step on Displays, both saved as you
+  change them, instead of under Desktop › Notifications
+  (`pages/SoundsSettings.qml`, `pages/DisplaysPage.qml`).
 
 ### Added
 - **Desktop > Notifications steps the volume and brightness keys.** Two

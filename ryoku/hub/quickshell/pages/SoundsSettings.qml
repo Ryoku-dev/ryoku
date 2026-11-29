@@ -25,6 +25,11 @@ Column {
         var v = Settings.get("sounds.volume");
         return typeof v === "number" ? Math.max(0, Math.min(100, Math.round(v))) : 100;
     }
+    readonly property int volumeStep: {
+        Settings.revision;
+        var v = Settings.get("audio.volumeStep");
+        return typeof v === "number" ? Math.max(1, Math.min(20, Math.round(v))) : 5;
+    }
     // the slider's own value while it is dragged, written once it rests
     property int pendingVolume: -1
 
@@ -104,6 +109,26 @@ Column {
                     root.pendingVolume = Math.round(v);
                     volumeSettle.restart();
                 }
+            }
+        }
+
+        SettingRow {
+            width: parent.width
+            divider: true
+            label: I18n.tr("Volume key step")
+            desc: I18n.tr("How far each press of the volume keys moves the output volume.")
+            value: String(root.volumeStep)
+            unit: "%"
+            controlWidth: 78
+            enabled: Settings.ready
+            Step {
+                anchors.right: parent.right
+                anchors.verticalCenter: parent.verticalCenter
+                from: 1
+                to: 20
+                stepBy: 1
+                value: root.volumeStep
+                onModified: v => root.save("audio.volumeStep", Math.round(v))
             }
         }
     }
