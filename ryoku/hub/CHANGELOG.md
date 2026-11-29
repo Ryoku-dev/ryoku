@@ -1,6 +1,10 @@
 # Changelog: ryoku/hub/
 
 ## Unreleased
+- **A display whose tiling layout was never set from Settings shows its live
+  layout.** The per-display chips read only the layouts Settings had saved, so
+  one set elsewhere showed no chip; they fall back to the compositor's own
+  answer for it (`pages/WindowManagerPage.qml`).
 - **The key step settings sit with what they step.** Volume key step is on
   General › Sounds and the brightness key step on Displays, both saved as you
   change them, instead of under Desktop › Notifications
