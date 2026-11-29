@@ -1,6 +1,11 @@
 # Changelog: ryoku/shell/
 
 ## Unreleased
+- **Hand edits to the dock settings survive the shell's next save (#956).**
+  The dock wrote its whole cached settings block back on every change, so an
+  edit made to shell.json while the shell ran (window previews, pins) was
+  reverted; dock changes from the shell and `ryoku-shell dock` now write only
+  the key they change.
 - **Rich copy and paste works again in XWayland apps such as WPS Office
   (#968).** The clipboard keeper took over every copy, so an app that serves
   its own formats lost them; it now keeps only text and image copies up to
