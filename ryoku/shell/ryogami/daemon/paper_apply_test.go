@@ -1,11 +1,15 @@
 package main
 
 import (
+	"bufio"
 	"encoding/json"
+	"fmt"
+	"net"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 )
 
 func TestBuildWeApplyManifest(t *testing.T) {
@@ -115,5 +119,78 @@ func TestPaperRuntimeIsPrivate(t *testing.T) {
 		if mode := info.Mode().Perm(); mode&0o077 != 0 {
 			t.Fatalf("%s mode = %o, want no group or other access", dir, mode)
 		}
+	}
+}
+
+func fakePaper(t *testing.T) {
+	t.Helper()
+	sock := filepath.Join(t.TempDir(), "paper.sock")
+	t.Setenv("SKWD_PAPER_V2_SOCKET", sock)
+	ln, err := net.Listen("unix", sock)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = ln.Close() })
+	go func() {
+		for {
+			conn, err := ln.Accept()
+			if err != nil {
+				return
+			}
+			var req paperRequest
+			if line, err := bufio.NewReader(conn).ReadBytes('\n'); err == nil && json.Unmarshal(line, &req) == nil {
+				_, _ = fmt.Fprintf(conn, "{\"id\":%d,\"result\":{}}\n", req.ID)
+			}
+			_ = conn.Close()
+		}
+	}()
+}
+
+// A Workshop switch reveals the item's still with the picked shader, then
+// yields to Paper once the reveal is over.
+func TestDriveWERevealsThenYields(t *testing.T) {
+	fakePaper(t)
+	d, root, _ := newWorkshopScanDaemon(t)
+	d.surface = newWallSurface()
+	d.video = newVideoPlayer()
+	d.paper = newPaperClient(d)
+	const id = "3739550943"
+	dir := writeWorkshopItem(t, root, id, `{"type":"video","file":"a.mp4","preview":"preview.jpg"}`,
+		map[string]string{"a.mp4": "x", "preview.jpg": "x"})
+	_, _, frames := d.surface.topic.subscribe()
+	next := func() frameEntry {
+		t.Helper()
+		select {
+		case raw := <-frames:
+			var f wallFrame
+			if err := json.Unmarshal([]byte(raw), &f); err != nil {
+				t.Fatal(err)
+			}
+			return f.Default
+		case <-time.After(2 * time.Second):
+			t.Fatal("no frame published")
+		}
+		return frameEntry{}
+	}
+
+	tr := &pickedTransition{Name: "skwd", Kind: "skwd", Shader: "liquid-ripple", DurationMs: 100}
+	if err := d.driveWE(id, dir, nil, nil, nil, tr); err != nil {
+		t.Fatal(err)
+	}
+	reveal := next()
+	picked, _ := reveal.Transition.(map[string]interface{})
+	shader, _ := picked["shader"].(string)
+	if reveal.Live || shader != "liquid-ripple" || reveal.Path != filepath.Join(dir, "preview.jpg") {
+		t.Fatalf("reveal frame = %+v", reveal)
+	}
+	if yield := next(); !yield.Live || yield.Transition != nil {
+		t.Fatalf("yield frame = %+v", yield)
+	}
+
+	if err := d.driveWE(id, dir, nil, nil, nil, nil); err != nil {
+		t.Fatal(err)
+	}
+	if cut := next(); !cut.Live || cut.Transition != nil {
+		t.Fatalf("an untransitioned drive should yield at once: %+v", cut)
 	}
 }

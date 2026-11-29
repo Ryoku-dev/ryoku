@@ -12,6 +12,11 @@
   Lithic card decodes the picture at a fixed size, so a Discord preview no
   longer reloads itself forever as its box grows
   (`notifications/designs/LithicNotification.qml`).
+- **Workshop wallpapers switch with the transition you picked (#989).** The
+  backdrop reveals the Workshop item's still with the chosen shader and
+  duration, then hands the screen to the renderer, as a video switch does.
+  Restores and property edits still repaint without a reveal
+  (`ryogami/daemon/paper_apply.go`).
 - **Ryogami wears the desktop's style and colours, and its chrome is one liquid
   body.** The picker draws through Lithic, so Settings › Style reaches it live
   in all four styles, with Ryoku's colours or the wallpaper's, light or dark.

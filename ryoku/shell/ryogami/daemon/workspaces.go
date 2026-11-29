@@ -541,7 +541,7 @@ func (d *daemon) paintWorkspaceWall(target workspaceTarget, wall workspaceWall, 
 	volume := map[string]int{target.Output: wall.Volume}
 	if wall.Type == "we" {
 		itemDir := filepath.Join(d.workshop.workshopDir(), wall.WeID)
-		return d.driveWE(wall.WeID, itemDir, outputs, mute, volume)
+		return d.driveWE(wall.WeID, itemDir, outputs, mute, volume, d.transitionFor(mode))
 	}
 	return d.paintWallpaperReason("workspace", wall.Type, wall.Path, mode, outputs, mute, volume)
 }
