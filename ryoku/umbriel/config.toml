@@ -144,6 +144,3 @@ blur_popups = true
 [[layer_rule]]
 match.namespace = "^(ryoku-notifications|ryoku-osd|ryoku-kit|ryoku-gamebar|ryoku-kairos-settings|ryoku-orpheus-settings|launcher$)"
 blur_optimized = false
-
-# ==============================================================================
-# Overview

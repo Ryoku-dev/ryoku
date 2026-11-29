@@ -89,15 +89,16 @@
 "Mod+8" = "workspace-switch:8"
 "Mod+9" = "workspace-switch:9"
 "Mod+0" = "workspace-switch:10"
-"Mod+Shift+1" = { action = "window-move-to-workspace:1", repeat = false }
-"Mod+Shift+2" = { action = "window-move-to-workspace:2", repeat = false }
-"Mod+Shift+3" = { action = "window-move-to-workspace:3", repeat = false }
-"Mod+Shift+4" = { action = "window-move-to-workspace:4", repeat = false }
-"Mod+Shift+5" = { action = "window-move-to-workspace:5", repeat = false }
-"Mod+Shift+6" = { action = "window-move-to-workspace:6", repeat = false }
-"Mod+Shift+7" = { action = "window-move-to-workspace:7", repeat = false }
-"Mod+Shift+8" = { action = "window-move-to-workspace:8", repeat = false }
-"Mod+Shift+9" = { action = "window-move-to-workspace:9", repeat = false }
+"Mod+Shift+1" = { action = "window-move-to-workspace-silent:1", repeat = false }
+"Mod+Shift+2" = { action = "window-move-to-workspace-silent:2", repeat = false }
+"Mod+Shift+3" = { action = "window-move-to-workspace-silent:3", repeat = false }
+"Mod+Shift+4" = { action = "window-move-to-workspace-silent:4", repeat = false }
+"Mod+Shift+5" = { action = "window-move-to-workspace-silent:5", repeat = false }
+"Mod+Shift+6" = { action = "window-move-to-workspace-silent:6", repeat = false }
+"Mod+Shift+7" = { action = "window-move-to-workspace-silent:7", repeat = false }
+"Mod+Shift+8" = { action = "window-move-to-workspace-silent:8", repeat = false }
+"Mod+Shift+9" = { action = "window-move-to-workspace-silent:9", repeat = false }
+"Mod+Shift+0" = { action = "window-move-to-workspace-silent:10", repeat = false }
 
 # Scratchpad
 "Mod+Shift+Space" = { action = "window-move-to-scratchpad", repeat = false }
@@ -250,6 +251,5 @@
 "Mod+Shift+KP_8" = { action = "window-move-to-workspace-silent:8", repeat = false }
 "Mod+Shift+KP_9" = { action = "window-move-to-workspace-silent:9", repeat = false }
 "Mod+Shift+KP_0" = { action = "window-move-to-workspace-silent:10", repeat = false }
-"Mod+Shift+0" = { action = "window-move-to-workspace-silent:10", repeat = false }
-# Workspace reorder has no Umbriel equivalent. Touchpad keys need CapTouchpadToggle.
+# Workspace reorder has no Umbriel equivalent.
 # Modifier-drag window move/resize has no Umbriel action (only window-move-by keys).

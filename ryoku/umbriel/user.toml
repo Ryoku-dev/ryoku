@@ -4,4 +4,4 @@
 # Add a keybind, override a setting or pin a display here:
 #
 #   [keybinds]
-#   "Mod+Shift+T" = "spawn kitty"
+#   "Mod+Shift+T" = "spawn:kitty"
