@@ -39,6 +39,14 @@
   (`modules/binds.lua`, `modules/ryoshot.lua`).
 
 ### Fixed
+- **Every game Steam launches is treated as a game, whatever its window
+  class.** The steam-native props (opaque, no blur or shadow, tearing, idle
+  inhibit while fullscreen) matched only `steam_app_<id>`, so a native game
+  that keeps its engine's class turned translucent as soon as it lost focus.
+  A window whose process descends from Steam's reaper now gets the
+  `steam-game` tag and the same props; the client and terminals are left out.
+  The process walk lives in `modules/process_tag.lua`, a shared tagger other
+  rules can reuse (`modules/window_rules.lua`).
 - **Ryostore floats at the size it was designed for.** Both of its rules used
   the name `float-ryostore`, so the later class rule replaced the title one and
   nothing matched the Quickshell window; the class rule now matches the app id
