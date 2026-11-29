@@ -4,6 +4,10 @@
 - **The battery's time left shows again (#887).** UPower sends the times as
   int64, which the daemon's battery reader dropped, so the bar tooltip, the
   battery popout and Orpheus lost the time to empty or full (`ipc/battery.go`).
+- **Rich copy and paste works again in XWayland apps such as WPS Office
+  (#968).** The clipboard keeper took over every copy, so an app that serves
+  its own formats lost them; it now keeps only text and image copies up to
+  8 MiB and leaves a rich copy with the app that made it.
 - **Ryogami wears the desktop's style and colours, and its chrome is one liquid
   body.** The picker draws through Lithic, so Settings › Style reaches it live
   in all four styles, with Ryoku's colours or the wallpaper's, light or dark.

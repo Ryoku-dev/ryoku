@@ -10,6 +10,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"regexp"
 	"strings"
 	"testing"
 	"time"
@@ -757,6 +758,22 @@ func TestIsClipPersistCmdline(t *testing.T) {
 	for _, c := range cases {
 		if got := isClipPersistCmdline(c.argv); got != c.want {
 			t.Errorf("%s: isClipPersistCmdline(%v) = %v, want %v", c.name, c.argv, got, c.want)
+		}
+	}
+}
+
+// The keeper persists plain text and images but leaves a rich selection with
+// the app that owns it.
+func TestClipPersistMimes(t *testing.T) {
+	re := regexp.MustCompile(clipPersistMimes)
+	for _, m := range []string{"text/plain;charset=utf-8", "image/png", "UTF8_STRING", "TARGETS"} {
+		if !re.MatchString(m) {
+			t.Errorf("%q should be kept", m)
+		}
+	}
+	for _, m := range []string{"WPS Spreadsheets 6.0 Format", "application/x-mytest", "Kingsoft Data Descriptor"} {
+		if re.MatchString(m) {
+			t.Errorf("%q should be left with its owner", m)
 		}
 	}
 }
