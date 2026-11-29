@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+### Added
+- **The AI usage Codex card reads its 5 h and weekly limits from OpenCode.**
+  When OpenCode is signed in to ChatGPT, the card shows both windows as bars
+  and does not need the Codex CLI; Codex's own login remains the fallback. The
+  Codex bar chip shows both percentages and their reset countdowns.
 ### Changed
 - **The brightness keys move by the step Ryoku Settings names.** The media-key
   binds on Hyprland, niri and Wayfire pass `up`/`down` instead of a literal 5,
