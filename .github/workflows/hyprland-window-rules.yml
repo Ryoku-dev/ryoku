@@ -1,0 +1,32 @@
+name: Hyprland window rules
+
+on:
+  pull_request:
+    paths:
+      - 'ryoku/hyprland/modules/window_rules.lua'
+      - 'tests/hyprland-window-rules.lua'
+      - '.github/workflows/hyprland-window-rules.yml'
+  push:
+    branches:
+      - main
+      - unstable-dev
+    paths:
+      - 'ryoku/hyprland/modules/window_rules.lua'
+      - 'tests/hyprland-window-rules.lua'
+      - '.github/workflows/hyprland-window-rules.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  rules:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Lua
+        run: sudo apt-get update && sudo apt-get install -y lua5.4
+      - name: Window rule regression
+        run: |
+          luac5.4 -p ryoku/hyprland/modules/window_rules.lua tests/hyprland-window-rules.lua
+          lua5.4 tests/hyprland-window-rules.lua

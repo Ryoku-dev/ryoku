@@ -7,6 +7,13 @@
   Hyprland, which has only one global sensitivity, pushes it to each touchpad
   as a per-device override at login and after every reload
   (`wm/hyprland/act.go`, `hyprland/modules/touchpad.lua`).
+- **Ryoku Settings, Ryostore and the welcome window open at their size in any
+  language (#981).** Hyprland and niri placed them by their window title,
+  which the interface language translates, so on a non-English desktop they
+  opened tiled. Each app carries its own Wayland app id now and the rules and
+  the Hub's work-area fit match it (`hyprland/modules/window_rules.lua`,
+  `wm/niri/config_rules.go`); niri also floats Ryostore at 1180x760, as
+  Hyprland does.
 - **Hyakki, Oni and Rashin no longer ship with Ryoku.** They live in their
   own repository now. The Alt+Space bar keeps web search, quick sums and
   downloads; its ask view, recent asks and the pinned answer bubble are gone,

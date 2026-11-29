@@ -434,7 +434,7 @@ func TestAnimKindsRendered(t *testing.T) {
 func TestWelcomeBuiltinWindowRule(t *testing.T) {
 	out := string(genSettings(defaultStore()))
 	want := "window-rule {\n" +
-		"    match title=\"^Welcome to Ryoku$\"\n" +
+		"    match app-id=\"^ryoku-welcome$\"\n" +
 		"    open-floating true\n" +
 		"    default-column-width { fixed 1180; }\n" +
 		"    default-window-height { fixed 760; }\n" +
@@ -442,15 +442,28 @@ func TestWelcomeBuiltinWindowRule(t *testing.T) {
 	if !strings.Contains(out, want) {
 		t.Errorf("welcome must open as a centred 1180x760 floating window\n%s", out)
 	}
-	if strings.Count(out, `match title="^Welcome to Ryoku$"`) != 1 {
+	if strings.Count(out, `match app-id="^ryoku-welcome$"`) != 1 {
 		t.Errorf("welcome builtin rule must be emitted once\n%s", out)
+	}
+}
+
+func TestRyostoreFloatsByAppID(t *testing.T) {
+	out := string(genSettings(defaultStore()))
+	want := "window-rule {\n" +
+		"    match app-id=\"^ryostore$\"\n" +
+		"    open-floating true\n" +
+		"    default-column-width { fixed 1180; }\n" +
+		"    default-window-height { fixed 760; }\n" +
+		"}\n"
+	if !strings.Contains(out, want) {
+		t.Errorf("Ryostore must open as a 1180x760 floating window by its app id\n%s", out)
 	}
 }
 
 func TestSettingsBuiltinWindowRuleOpensFloating(t *testing.T) {
 	out := string(genSettings(defaultStore()))
 	want := "window-rule {\n" +
-		"    match title=\"^Ryoku Settings$\"\n" +
+		"    match app-id=\"^ryoku-hub$\"\n" +
 		"    open-floating true\n" +
 		"    default-column-width { fixed 1280; }\n" +
 		"    default-window-height { fixed 800; }\n" +
@@ -458,7 +471,7 @@ func TestSettingsBuiltinWindowRuleOpensFloating(t *testing.T) {
 	if !strings.Contains(out, want) {
 		t.Errorf("Ryoku Settings must open as a centred 1280x800 floating window, not tiled\n%s", out)
 	}
-	if strings.Count(out, `match title="^Ryoku Settings$"`) != 1 {
+	if strings.Count(out, `match app-id="^ryoku-hub$"`) != 1 {
 		t.Errorf("the Settings builtin rule must be emitted once\n%s", out)
 	}
 }

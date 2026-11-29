@@ -1,4 +1,5 @@
 //@ pragma Env QML_XHR_ALLOW_FILE_READ=1
+//@ pragma AppId ryoku-hub
 import Quickshell
 
 // Ryoku Settings entry point; `qs -c hub` loads this. Quickshell reads pragmas from the

@@ -201,11 +201,10 @@ func hubAlive() bool {
 	return err == nil
 }
 
-// hubRaise brings the Hub window to the focused workspace. The Hub is the only
-// floating org.quickshell client the shell spawns, so app-id targeting is
-// unambiguous.
+// hubRaise brings the Hub window to the focused workspace. The Hub carries its
+// own app id (`//@ pragma AppId ryoku-hub`), so app-id targeting is unambiguous.
 func (d *daemon) hubRaise() {
-	_ = d.wmc.Act(wm.ActionAppFocus, "org.quickshell")
+	_ = d.wmc.Act(wm.ActionAppFocus, "ryoku-hub")
 }
 
 // hub opens or closes Ryoku Settings. Settings is one app: every page is
