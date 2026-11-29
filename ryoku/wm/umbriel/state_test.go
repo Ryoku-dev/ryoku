@@ -16,3 +16,18 @@ func TestNormalizeMode(t *testing.T) {
 		}
 	}
 }
+
+func TestStateMarksOnlyTheFocusedWindowMostRecent(t *testing.T) {
+	s := uState{
+		Outputs:    []uOutput{{Name: "DP-1", ActiveWorkspace: "1"}},
+		Workspaces: []uWorkspace{{ID: "1", Output: "DP-1"}, {ID: "2", Output: "DP-1", Active: true}},
+		Windows:    []uWindow{{ID: "a"}, {ID: "b", Focused: true}},
+	}
+	wins := windowsOf(s)
+	if wins[0].FocusOrder == 0 || wins[1].FocusOrder != 0 {
+		t.Fatalf("focus order = %d, %d; want only the focused window at 0", wins[0].FocusOrder, wins[1].FocusOrder)
+	}
+	if got := outputsOf(s)[0].ActiveWorkspace; got != "2" {
+		t.Fatalf("active workspace = %q, want the one the workspace list marks active", got)
+	}
+}

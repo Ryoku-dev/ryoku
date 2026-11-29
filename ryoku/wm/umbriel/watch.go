@@ -22,13 +22,33 @@ func runWatch() error {
 	}
 	defer conn.Close()
 
-	var state uState
-	haveOutputs := false
-	keyboardSent := false
-	// Mark the connection live at once. Umbriel sends no connect replay, so
-	// waiting for the first event would keep the daemon thinking the provider
-	// is not ready until something happens to change.
+	// Umbriel sends no connect replay, so query the current state and publish
+	// it before marking the stream ready; a quiet session would otherwise show
+	// nothing (or a reconnect stale data) until the first compositor event.
+	state, err := queryState()
+	haveOutputs := err == nil
+	if haveOutputs {
+		frames := []wm.Frame{
+			{Kind: wm.FrameOutputs, Outputs: outputsOf(state)},
+			{Kind: wm.FrameWorkspaces, Workspaces: workspacesOf(state)},
+			{Kind: wm.FrameWindows, Windows: windowsOf(state)},
+		}
+		if focus := focusedOutput(state); focus != "" {
+			frames = append(frames, wm.Frame{Kind: wm.FrameFocus, FocusedOutput: focus})
+		}
+		for _, f := range frames {
+			if err := emit(f); err != nil {
+				return err
+			}
+		}
+	} else {
+		state = uState{}
+	}
 	if err := emit(wm.Frame{Kind: wm.FrameReady}); err != nil {
+		return err
+	}
+	// The bar hides its layout indicator until it sees FrameKeyboard.
+	if err := emitKeyboardFrame(emit); err != nil {
 		return err
 	}
 	reader := bufio.NewReader(conn)
@@ -43,13 +63,6 @@ func runWatch() error {
 		var ev event
 		if json.Unmarshal(line, &ev) != nil {
 			continue
-		}
-		// The bar hides its layout indicator until it sees FrameKeyboard.
-		if !keyboardSent {
-			keyboardSent = true
-			if err := emitKeyboardFrame(emit); err != nil {
-				return err
-			}
 		}
 		switch ev.Event {
 		case "outputs":
@@ -69,15 +82,15 @@ func runWatch() error {
 				if err := emit(wm.Frame{Kind: wm.FrameWorkspaces, Workspaces: workspacesOf(state)}); err != nil {
 					return err
 				}
-				if focus := focusedWorkspaceOutput(state); focus != "" {
+				if focus := focusedOutput(state); focus != "" {
 					if err := emit(wm.Frame{Kind: wm.FrameFocus, FocusedOutput: focus}); err != nil {
 						return err
 					}
 				}
-				// Outputs carry their active workspace as a name resolved from
-				// this list. Refresh them only once an outputs event has supplied
-				// the output set, or a workspace-first stream would publish an
-				// empty frame that tells consumers all outputs disappeared.
+				// A workspace switch changes each output's active workspace.
+				// Refresh them only once the output set is known, or a
+				// workspace-first stream would publish an empty frame that tells
+				// consumers all outputs disappeared.
 				if haveOutputs {
 					if err := emit(wm.Frame{Kind: wm.FrameOutputs, Outputs: outputsOf(state)}); err != nil {
 						return err
@@ -126,13 +139,6 @@ func emitKeyboardFrame(emit func(wm.Frame) error) error {
 		current = info.Names[info.CurrentIndex]
 	}
 	return emit(wm.Frame{Kind: wm.FrameKeyboard, KeyboardLayout: current, KeyboardLayouts: info.Names})
-}
-
-// focusedWorkspaceOutput returns the compositor's focused output. Each monitor
-// has its own active workspace, so deriving focus from the first active
-// workspace would point the shell at the wrong screen on a multi-monitor box.
-func focusedWorkspaceOutput(s uState) string {
-	return focusedOutput(s)
 }
 
 // emit writes one frame. A failed write or flush means the consumer went away,

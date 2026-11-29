@@ -72,6 +72,12 @@ func outputsOf(s uState) []wm.Output {
 			X: o.Position.X, Y: o.Position.Y, Disabled: !o.Enabled,
 			Transform: transformOf(o.Transform),
 		}
+		// A workspaces event is newer than the last outputs event.
+		for _, w := range s.Workspaces {
+			if w.Active && w.Output == o.Name {
+				v.ActiveWorkspace = w.ID
+			}
+		}
 		if o.VRR != nil {
 			v.VRR = *o.VRR
 		}
@@ -117,10 +123,16 @@ func workspacesOf(s uState) []wm.Workspace {
 func windowsOf(s uState) []wm.Window {
 	out := make([]wm.Window, 0, len(s.Windows))
 	for i, w := range s.Windows {
+		// Umbriel keeps no focus history, so only the focused window may read
+		// as most recent (0); the rest keep the compositor's list order.
+		order := i + 1
+		if w.Focused {
+			order = 0
+		}
 		out = append(out, wm.Window{
 			ID: w.ID, AppID: w.AppID, Title: w.Title, Workspace: w.Workspace,
 			Output: w.Output, Pid: w.Pid, X: w.X, Y: w.Y, Width: w.W, Height: w.H,
-			Floating: w.Floating, FocusOrder: i,
+			Floating: w.Floating, FocusOrder: order,
 		})
 	}
 	return out
@@ -135,12 +147,12 @@ func focusedOutput(s uState) string {
 	return ""
 }
 
-func runState() error {
+func queryState() (uState, error) {
 	var s uState
 	for _, family := range []string{"outputs", "workspaces", "windows"} {
 		raw, err := query(family)
 		if err != nil {
-			return err
+			return s, err
 		}
 		switch family {
 		case "outputs":
@@ -151,8 +163,16 @@ func runState() error {
 			err = json.Unmarshal(raw, &s.Windows)
 		}
 		if err != nil {
-			return err
+			return s, err
 		}
+	}
+	return s, nil
+}
+
+func runState() error {
+	s, err := queryState()
+	if err != nil {
+		return err
 	}
 	return json.NewEncoder(stdout).Encode(wm.Snapshot{
 		FocusedOutput: focusedOutput(s), Outputs: outputsOf(s),
