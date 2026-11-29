@@ -1,0 +1,85 @@
+name: "Rebuild Fedora Hyprland plugins"
+
+# The Fedora plugin RPMs require the exact Hyprland build they were compiled
+# against, and the sdegler/hyprland COPR replaces builds without a Ryoku push.
+# When a published channel still pins an older build, republish that channel so
+# its plugins rebuild against the one the COPR serves now.
+on:
+  schedule:
+    - cron: '41 */6 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: write
+
+concurrency:
+  group: fedora-hyprland-rebuild
+  cancel-in-progress: false
+
+jobs:
+  check:
+    name: Compare published plugins with the COPR Hyprland
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    container:
+      image: fedora:latest
+    steps:
+      - name: Install tools
+        run: dnf install -y gh jq rclone
+
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Republish channels whose plugins pin an older Hyprland
+        env:
+          GH_TOKEN: ${{ github.token }}
+          R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          R2_ENDPOINT: ${{ secrets.R2_ENDPOINT }}
+          R2_BUCKET: ${{ secrets.R2_BUCKET }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          ./bin/ryoku-r2-config
+          mapfile -t plugins < <(grep -l '%{hyprland_build}' fedora/packages/rpm/*.spec \
+            | xargs -n1 basename | sed 's/\.spec$//')
+          ((${#plugins[@]})) || { echo '::error::no spec pins a Hyprland build'; exit 1; }
+          declare -A stale=()
+          while IFS= read -r fedora || [[ -n $fedora ]]; do
+            [[ -n $fedora && $fedora != \#* ]] || continue
+            copr="https://download.copr.fedorainfracloud.org/results/sdegler/hyprland/fedora-$fedora-x86_64/"
+            want=$(dnf5 repoquery -y -q --repofrompath="copr,$copr" --repo=copr \
+              --setopt=copr.gpgcheck=0 --latest-limit=1 --qf '%{evr}\n' hyprland.x86_64)
+            [[ -n $want ]] || { echo "::warning::the COPR serves no Hyprland for Fedora $fedora"; continue; }
+            for channel in stable testing; do
+              if [[ $channel == stable ]]; then dir="fedora/$fedora/x86_64"; else dir="fedora/$fedora/channels/testing/x86_64"; fi
+              repo="$RUNNER_TEMP/$fedora-$channel"
+              rclone copy "Ryoku:$R2_BUCKET/$dir/repodata/" "$repo/repodata/" || continue
+              have=$(dnf5 repoquery -y -q --repofrompath="$channel,file://$repo" --repo="$channel" \
+                --setopt="$channel.gpgcheck=0" --latest-limit=1 --requires "${plugins[@]}" \
+                | sed -n 's/^hyprland(x86-64) = //p' | sort -u)
+              [[ -n $have && $have != "$want" ]] || continue
+              echo "::notice::Fedora $fedora $channel plugins pin ${have//$'\n'/, }; the COPR serves $want"
+              if [[ $channel == stable ]]; then
+                tag=$(rclone cat "Ryoku:$R2_BUCKET/$dir/release.json" | jq -er .release)
+                stale[$tag]=1
+              else
+                stale[unstable-dev]=1
+              fi
+            done
+          done < fedora/releases
+          for ref in "${!stale[@]}"; do
+            running=$(gh run list -R "$GITHUB_REPOSITORY" --workflow publish-repo-fedora.yml \
+              --branch "$ref" --json status --jq '[.[] | select(.status != "completed")] | length')
+            if ((running)); then
+              echo "::notice::a Fedora publish of $ref is already running"
+              continue
+            fi
+            args=()
+            [[ $ref == unstable-dev ]] || args=(-f force_release=true)
+            gh workflow run publish-repo-fedora.yml -R "$GITHUB_REPOSITORY" --ref "$ref" "${args[@]}"
+            echo "::notice::Dispatched the Fedora publish on $ref"
+          done

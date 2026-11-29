@@ -1,9 +1,10 @@
 %global debug_package %{nil}
 %global hyprland_evr %(rpm -q --qf '%%{EVR}' hyprland)
+%global hyprland_build %(rpm -q --qf '%%{VERSION}_%%{RELEASE}' hyprland | sed 's/%{?dist}$//')
 Name:           hyprgrass
 Version:        0.1
 Epoch:          1
-Release:        1%{?dist}
+Release:        1.hyprland%{hyprland_build}%{?dist}
 Summary:        Touch gesture plugin for Hyprland
 License:        Apache-2.0
 URL:            https://github.com/horriblename/hyprgrass

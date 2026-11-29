@@ -1,9 +1,10 @@
 %global debug_package %{nil}
 %global hyprland_evr %(rpm -q --qf '%%{EVR}' hyprland)
+%global hyprland_build %(rpm -q --qf '%%{VERSION}_%%{RELEASE}' hyprland | sed 's/%{?dist}$//')
 Name:           hypr-dynamic-cursors
 Version:        0.1
 Epoch:          1
-Release:        1%{?dist}
+Release:        1.hyprland%{hyprland_build}%{?dist}
 Summary:        Dynamic cursor effects for Hyprland
 License:        GPL-3.0-or-later
 URL:            https://github.com/VirtCode/hypr-dynamic-cursors
