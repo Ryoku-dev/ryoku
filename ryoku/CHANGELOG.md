@@ -11,6 +11,10 @@
   `wm/wayfire/config_binds.go`).
 
 ### Fixed
+- **Opening the Ryogami wallpaper picker opts out of MangoHud (#903).**
+  MangoHud's Vulkan layer hooks into Qt Multimedia's FFmpeg device initialization
+  during card video previews and crashes; the picker now starts with `DISABLE_MANGOHUD=1`
+  (`shell/ryogami/daemon/process.go`).
 - **Dolphin's Ryoku entry reads "Set as Ryoku Wallpaper".** A Ryoku session
   also lists Plasma's own "Set as Wallpaper", so the two had the same name; the
   Ryoku one is told apart now, and a very long file name imports on drives
