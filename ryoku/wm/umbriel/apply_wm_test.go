@@ -70,3 +70,21 @@ func TestWmSettingsReportsWhatUmbrielCannotWrite(t *testing.T) {
 		}
 	}
 }
+
+func TestForeignSettingsAndMalformedShortcutsAreReportedOnce(t *testing.T) {
+	store := map[string]any{"wm": map[string]any{
+		"niri":    map[string]any{"a": 1.0, "b": 2.0},
+		"umbriel": map[string]any{"unknownKnob": true},
+	}}
+	rows := unconsumedLeaves(store, map[string]bool{})
+	if len(rows) != 2 || rows[0].Key != "wm.niri" || rows[1].Key != "wm.umbriel.unknownKnob" {
+		t.Fatalf("want one line for niri and one per Umbriel key, got %+v", rows)
+	}
+	_, _, malformed := storeBinds(map[string]any{"desktop": map[string]any{
+		"keybindRebinds":  map[string]any{"SUPER + Q": 5.0},
+		"keybindDisabled": []any{true},
+	}})
+	if len(malformed) != 2 {
+		t.Fatalf("malformed shortcuts not reported: %+v", malformed)
+	}
+}

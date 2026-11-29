@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"sort"
+	"strings"
 
 	wm "ryoku-wm"
 )
@@ -75,8 +76,9 @@ func runApply(args []string) error {
 			}
 		}
 	}
-	rebinds, disabled := storeBinds(store)
+	rebinds, disabled, malformed := storeBinds(store)
 	bindsTable, bindUnhonored := renderBinds(rebinds, disabled)
+	bindUnhonored = append(malformed, bindUnhonored...)
 	if !preview {
 		if err := writeGenerated(renderInputToml(sections), bindsTable); err != nil {
 			return err
@@ -131,6 +133,14 @@ func unconsumedLeaves(store map[string]any, mapped map[string]bool) []wm.Unhonor
 				}
 			}
 			leaves, ok := obj[section].(map[string]any)
+			// Another compositor's own settings collapse to one line, as on
+			// niri, so the losses that matter are not buried under its keys.
+			if ok && group == "wm" && section != "umbriel" {
+				if len(leaves) > 0 {
+					out = append(out, wm.Unhonored{Key: "wm." + section, Reason: fmt.Sprintf("These %s settings have no Umbriel equivalent. They stay saved and come back if you switch back.", strings.ToUpper(section[:1])+section[1:])})
+				}
+				continue
+			}
 			if !ok {
 				// A list such as custom keybinds is not a leaf map. Report the
 				// section itself so a switch preview does not silently omit it.
@@ -163,12 +173,13 @@ func unconsumedLeaves(store map[string]any, mapped map[string]bool) []wm.Unhonor
 // storeBinds reads the neutral desktop keys the Hub's Shortcuts page writes.
 // Both are optional: a store with no rebind section still renders the shipped
 // table unchanged.
-func storeBinds(store map[string]any) (map[string]string, []string) {
+func storeBinds(store map[string]any) (map[string]string, []string, []wm.Unhonored) {
 	rebinds := map[string]string{}
 	var disabled []string
+	var malformed []wm.Unhonored
 	desktop, ok := store["desktop"].(map[string]any)
 	if !ok {
-		return rebinds, disabled
+		return rebinds, disabled, malformed
 	}
 	for key, value := range desktop {
 		switch key {
@@ -177,6 +188,8 @@ func storeBinds(store map[string]any) (map[string]string, []string) {
 				for from, to := range m {
 					if s, ok := to.(string); ok {
 						rebinds[from] = s
+					} else {
+						malformed = append(malformed, wm.Unhonored{Key: "desktop.keybindRebinds." + from, Reason: "The saved shortcut is not a chord Umbriel can read."})
 					}
 				}
 			}
@@ -185,12 +198,15 @@ func storeBinds(store map[string]any) (map[string]string, []string) {
 				for _, item := range list {
 					if s, ok := item.(string); ok {
 						disabled = append(disabled, s)
+					} else {
+						malformed = append(malformed, wm.Unhonored{Key: "desktop.keybindDisabled", Reason: "A saved disabled shortcut is not a chord Umbriel can read."})
 					}
 				}
 			}
 		}
 	}
-	return rebinds, disabled
+	sort.Slice(malformed, func(i, j int) bool { return malformed[i].Key < malformed[j].Key })
+	return rebinds, disabled, malformed
 }
 
 func readStore(path string) (map[string]any, error) {

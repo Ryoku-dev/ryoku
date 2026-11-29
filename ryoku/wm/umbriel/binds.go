@@ -34,7 +34,7 @@ func runBinds(args []string) error {
 		}
 		store = s
 	}
-	rebinds, disabled := storeBinds(store)
+	rebinds, disabled, _ := storeBinds(store)
 	_, effective, unhonored := resolvedBinds(rebinds, disabled)
 	reason := map[string]string{}
 	for _, u := range unhonored {
