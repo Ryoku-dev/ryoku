@@ -1,6 +1,11 @@
 # Changelog: ryoku/shell/
 
 ## Unreleased
+- **Night Light runs outside the shell service's cgroup (#948).** A toggle left
+  the gamma backend inside the shell daemon's cgroup, where doctor listed it as
+  a shell child and a shell restart could take it down; the daemon now starts it
+  in `app.slice` through a transient user scope when a user systemd manager
+  answers, and spawns it directly when none is reachable (`ipc/nightlight.go`).
 - **Changing the volume key step keeps the other audio settings.** The settings
   daemon rewrote the whole `audio` object of shell.json from its own schema, so
   a key it does not model (such as `audio.boost`) was dropped on the next step
