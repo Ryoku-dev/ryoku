@@ -38,11 +38,11 @@ Item {
         id: modelMeter
         anchors.left: parent.left; anchors.right: parent.right
         anchors.top: modelName.bottom; anchors.topMargin: 5
-        height: 6; radius: 3
+        height: 6; radius: Math.min(Tokens.radius, height / 2)
         color: Qt.rgba(row.theme.seal.r, row.theme.seal.g, row.theme.seal.b, 0.14)
         Rectangle {
             width: parent.width * Math.max(0, Math.min(100, row.pct)) / 100
-            height: parent.height; radius: 3
+            height: parent.height; radius: Math.min(Tokens.radius, height / 2)
             color: row.theme.seal
             Behavior on width { NumberAnimation { duration: 300 } }
         }

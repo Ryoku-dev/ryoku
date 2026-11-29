@@ -53,8 +53,12 @@ def iso_ts(value) -> int:
         return 0
 
 
-def read_limit(now: float) -> dict | None:
-    """The newest plan-allowance reading in Grok's log, if its period is current."""
+def read_limit(now: float) -> dict | bool | None:
+    """The newest plan-allowance reading in Grok's log, if its period is current.
+
+    None when the log holds no reading; False when the newest one rules out a
+    current weekly allowance, so an older kept reading must not stand in.
+    """
     try:
         with LOG_FILE.open("rb") as handle:
             handle.seek(0, os.SEEK_END)
@@ -79,10 +83,10 @@ def read_limit(now: float) -> dict | None:
         period = period if isinstance(period, dict) else {}
         # The widget shows this as a weekly window and paces it over seven days.
         if period.get("type") != "USAGE_PERIOD_TYPE_WEEKLY":
-            return None
+            return False
         reset = iso_ts(period.get("end"))
         if reset <= now:
-            return None
+            return False
         return {
             "utilization": min(1.0, max(0.0, used / 100.0)),
             "reset": reset,
@@ -252,7 +256,10 @@ def main() -> None:
         return
 
     now = time.time()
-    limit = read_limit(now) or kept_limit(now)
+    limit = read_limit(now)
+    if limit is None:
+        limit = kept_limit(now)
+    limit = limit or None
     turns = load_turns(now - WINDOW_HORIZON_S)
     today_start = datetime.now().replace(hour=0, minute=0, second=0, microsecond=0)
     today_ms = int(today_start.timestamp() * 1000)

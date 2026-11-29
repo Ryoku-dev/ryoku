@@ -1,6 +1,11 @@
 # Changelog: ryoku/
 
 ## Unreleased
+- **Grok's weekly meter drops an old reading once a newer one says otherwise.**
+  A newer non-weekly or ended allowance in Grok's log let the collector fall
+  back to the last weekly reading it had kept, so a spent week could keep
+  showing as full; the meter's corners follow the style too
+  (`rashin/usage/grok-usage`).
 - **Codex limits come from OpenCode only when you turn it on.** The Codex CLI's
   own login answers first, and reading through OpenCode's ChatGPT login is a
   QS Bar switch (Widgets, AI usage, off by default); its token only ever goes

@@ -139,6 +139,12 @@ rm -f "$cache"
 HOME="$d/home" GROK_HOME="$d/grok" "$collector"
 check "non-weekly period drops the allowance" 7d-utilization "" "$cache"
 
+# --- 3b2. a newer non-weekly reading also retires a kept weekly one ---
+now=$(date +%s)
+printf '{"7d-utilization":"1.0","7d-reset":"%s","_plan":"SuperGrok Plus"}\n' "$((now + 86400))" > "$cache"
+HOME="$d/home" GROK_HOME="$d/grok" "$collector"
+check "non-weekly reading retires a kept weekly one" 7d-utilization "" "$cache"
+
 # --- 3c. a rotated log keeps the last published reading until its week ends ---
 : > "$d/grok/logs/unified.jsonl"
 now=$(date +%s)
