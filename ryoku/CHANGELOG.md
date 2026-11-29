@@ -3,6 +3,11 @@
 ## Unreleased
 
 ### Fixed
+- **AI translation and the language tools work from the installed package.**
+  `/usr/bin/ryoku-i18n` looked for its language table at `/usr/langs.json`
+  and crashed; an installed copy now reads `/usr/share/ryoku/i18n`, where the
+  package lays the table and the catalog, while a checkout keeps using its
+  own tree (`i18n/tools/sync.py`).
 - **The battery readout follows the real charge on two-battery laptops.** The
   bar widget, the battery popout and the low-battery alerts bound to the first
   battery UPower lists, which its controller can park at 99 % "Not charging"

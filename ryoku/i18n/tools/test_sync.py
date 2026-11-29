@@ -3,12 +3,33 @@
 import io
 import json
 import os
+import shutil
+import subprocess
+import sys
 import tempfile
 import unittest
 import urllib.error
 from unittest import mock
 
 import sync
+
+
+class InstalledLayoutTest(unittest.TestCase):
+    def test_installed_copy_reads_the_packaged_data_dir(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            bindir = os.path.join(tmp, "usr", "bin")
+            data = os.path.join(tmp, "share", "ryoku", "i18n")
+            os.makedirs(bindir)
+            os.makedirs(data)
+            tool = os.path.join(bindir, "ryoku-i18n")
+            shutil.copy(sync.__file__, tool)
+            with open(os.path.join(data, "langs.json"), "w", encoding="utf-8") as fh:
+                json.dump({"languages": [{"code": "en", "name": "English", "google": "en"},
+                                         {"code": "es", "name": "Spanish", "google": "es"}]}, fh)
+            env = dict(os.environ, RYOKU_I18N_DIR=data)
+            out = subprocess.run([sys.executable, "-I", tool, "langs"], env=env,
+                                 capture_output=True, text=True, check=True).stdout
+            self.assertEqual(out.split(), ["en", "es"])
 
 
 class CopyDetectionTest(unittest.TestCase):
