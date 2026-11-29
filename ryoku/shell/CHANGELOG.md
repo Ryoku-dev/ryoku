@@ -1,6 +1,11 @@
 # Changelog: ryoku/shell/
 
 ## Unreleased
+- **Ryogami can open the wallpaper library as a Deck.** The picker gains a
+  kwepaperpicker style deck with paint chip cards, a spectrum ribbon, matugen
+  swatches and the same desktop actions as the card layout. Wallpaper changes
+  still go through Ryogami's own setter, and the layout is chosen in Picker
+  settings.
 - **Orpheus draws the icon of a window whose id is not an icon name.** The
   workspace strip asked the icon theme for a window's app id by name, so a
   startup class (VS Code), a flatpak id (SonoBus), a Steam id such as
