@@ -1,6 +1,11 @@
 # Changelog: ryoku/shell/
 
 ## Unreleased
+- **Enterprise Wi-Fi profiles (#959).** `network.wifiConnect` takes an
+  `enterprise` block (username, PEAP or TTLS, phase 2, CA certificate,
+  domain) and builds an 802.1X profile over D-Bus; an Enterprise network
+  joined without a username says to join it from Settings instead of saving a
+  passphrase profile that can never connect.
 - **The Python bar's agent usage popup keeps its own marks and lists every
   model.** It loaded the agent icons from QS Bar's folder, so they broke when
   that style is absent; it carries its own copies now, lists every model a

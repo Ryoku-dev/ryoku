@@ -558,6 +558,18 @@ Item {
         // the passphrase, held only while a daemon join runs, for the nmcli
         // fallback when the daemon does not answer
         property string fallbackPw: ""
+        // an enterprise (802.1X) network's username and Advanced choices,
+        // drafted here for the same reason as pwDraft
+        property string entIdentity: ""
+        property string entMethod: "peap"
+        property string entPhase2: "mschapv2"
+        property string entCaCert: ""
+        property string entDomain: ""
+        property bool entAdvanced: false
+        property string pendingIdentity: ""
+        property bool attemptEnterprise: false
+        // an enterprise join the shell daemon did not run, so nothing ran it
+        property bool entNoDaemon: false
 
         property string authFailedSsid: ""
         property string forgetArmed: ""
@@ -568,6 +580,9 @@ Item {
         function isSecured(ssid) {
             var sec = wifi.securityMap[ssid];
             return sec !== undefined && sec !== "" && sec !== "--";
+        }
+        function isEnterprise(ssid) {
+            return /802\.1X/i.test(wifi.securityMap[ssid] || "");
         }
 
         // bumped after a failed attempt so an open field empties instead of
@@ -699,6 +714,12 @@ Item {
             }
             wifi.connectFailed = false;
             wifi.pwDraft = "";
+            wifi.entIdentity = "";
+            wifi.entMethod = "peap";
+            wifi.entPhase2 = "mschapv2";
+            wifi.entCaCert = "";
+            wifi.entDomain = "";
+            wifi.entAdvanced = false;
             wifi.expandedSsid = ssid;
         }
 
@@ -744,9 +765,12 @@ Item {
         // soon as NetworkManager drops it, where `nmcli --ask` waited out its
         // 90-second timeout. The SSID's saved profiles are replaced once the
         // daemon's socket answers, and a failed join cleans up like a first
-        // join.
+        // join. An enterprise network sends its username on the next stdin
+        // line, and has no nmcli fallback: `nmcli dev wifi connect` cannot
+        // build an 802.1X profile.
         function connectWithPassword(ssid, pw) {
-            if (connProc.running || !pw.length)
+            var enterprise = wifi.isEnterprise(ssid);
+            if (connProc.running || !pw.length || (enterprise && !wifi.entIdentity.trim().length))
                 return;
             wifi.connecting = true;
             wifi.connectFailed = false;
@@ -756,8 +780,18 @@ Item {
             wifi.attemptViaDaemon = true;
             wifi.attemptAutoOff = wifi.knownProfiles[ssid] === true && wifi.autoconnectMap[ssid] === false;
             wifi.pendingPw = pw;
-            wifi.fallbackPw = pw;
-            connProc.command = ["ryoku-hub", "wifi", "connect", ssid];
+            wifi.fallbackPw = enterprise ? "" : pw;
+            wifi.attemptEnterprise = enterprise;
+            wifi.pendingIdentity = enterprise ? wifi.entIdentity.trim() : "";
+            var cmd = ["ryoku-hub", "wifi", "connect", ssid];
+            if (enterprise) {
+                cmd.push("--eap", wifi.entMethod, "--phase2", wifi.entPhase2);
+                if (wifi.entCaCert.trim().length)
+                    cmd.push("--ca-cert", wifi.entCaCert.trim());
+                if (wifi.entDomain.trim().length)
+                    cmd.push("--domain", wifi.entDomain.trim());
+            }
+            connProc.command = cmd;
             connProc.stdinEnabled = true;
             connProc.running = true;
         }
@@ -788,6 +822,7 @@ Item {
             wifi.attemptWasKnown = wifi.knownProfiles[ssid] === true;
             wifi.attemptViaDaemon = false;
             wifi.attemptAutoOff = false;
+            wifi.attemptEnterprise = false;
             wifi.pendingPw = "";
             connProc.command = wifi.attemptWasKnown
                 ? ["nmcli", "connection", "up", "uuid", wifi.uuidsFor(ssid)[0]]
@@ -809,6 +844,7 @@ Item {
             wifi.attemptWasKnown = wifi.knownProfiles[ssid] === true;
             wifi.attemptViaDaemon = false;
             wifi.attemptAutoOff = false;
+            wifi.attemptEnterprise = false;
             wifi.pendingPw = "";
             connProc.command = ["nmcli", "dev", "wifi", "connect", ssid];
             connProc.stdinEnabled = true;
@@ -943,8 +979,9 @@ Item {
             // nmcli's --ask agent for another, and with stdin left open nmcli
             // waited there for its 90-second timeout instead of failing
             onStarted: {
-                write(wifi.pendingPw + "\n");
+                write(wifi.pendingPw + "\n" + (wifi.pendingIdentity.length ? wifi.pendingIdentity + "\n" : ""));
                 wifi.pendingPw = "";
+                wifi.pendingIdentity = "";
                 stdinEnabled = false;
             }
             onExited: function(exitCode) {
@@ -957,6 +994,7 @@ Item {
                 }
                 wifi.fallbackPw = "";
                 wifi.connecting = false;
+                wifi.entNoDaemon = wifi.attemptEnterprise && exitCode === 3;
                 if (exitCode === 0) {
                     wifi.expandedSsid = "";
                     wifi.pwDraft = "";
@@ -1502,6 +1540,18 @@ Item {
                                 }
                             }
 
+                            // an enterprise network's username and Advanced fields
+                            Loader {
+                                x: Tokens.s4
+                                width: parent.width - Tokens.s4 * 2
+                                active: netItem.expanded && wifi.isEnterprise(netItem.ssid)
+                                visible: active
+                                sourceComponent: ConnectionsEnterprise {
+                                    store: wifi
+                                    onAccepted: pwField.forceActiveFocus()
+                                }
+                            }
+
                             // password row. secured + unknown, or saved with a rejected secret.
                             Item {
                                 width: parent.width
@@ -1581,6 +1631,7 @@ Item {
                                         text: I18n.tr("Connect")
                                         primary: true
                                         armed: !wifi.connecting && pwField.text.length > 0
+                                            && (!wifi.isEnterprise(netItem.ssid) || wifi.entIdentity.trim().length > 0)
                                         onAct: wifi.connectWithPassword(netItem.ssid, pwField.text)
                                     }
                                 }
@@ -1601,9 +1652,23 @@ Item {
 
                                     ErrChip {
                                         anchors.verticalCenter: parent.verticalCenter
-                                        text: wifi.authFailedSsid === netItem.ssid
+                                        text: wifi.entNoDaemon
+                                            ? I18n.tr("Enterprise networks join through the Ryoku shell, which is not running")
+                                            : wifi.isEnterprise(netItem.ssid)
+                                            ? I18n.tr("Wrong username or password?")
+                                            : wifi.authFailedSsid === netItem.ssid
                                             ? I18n.tr("Wrong password, or a different network with the same name?")
                                             : I18n.tr("Connection failed")
+                                    }
+
+                                    Text {
+                                        anchors.verticalCenter: parent.verticalCenter
+                                        visible: wifi.isEnterprise(netItem.ssid) && !wifi.entNoDaemon && wifi.wifiBackend === "iwd"
+                                        text: I18n.tr("Still failing? Try the wpa_supplicant backend below.")
+                                        color: Tokens.inkMuted
+                                        font.family: Tokens.ui
+                                        font.pixelSize: Tokens.fMicro
+                                        font.weight: Font.Medium
                                     }
 
                                     Text {

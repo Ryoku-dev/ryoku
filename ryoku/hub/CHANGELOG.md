@@ -11,6 +11,11 @@
   (`pages/SoundsSettings.qml`, `pages/DisplaysPage.qml`).
 
 ### Added
+- **Enterprise Wi-Fi joins from Connections (#959).** A university or work
+  network (WPA2/WPA3-Enterprise, 802.1X, eduroam) asks for a username next to
+  the password; Advanced holds the EAP method (PEAP or TTLS), phase 2
+  (MSCHAPv2 by default), and an optional CA certificate and server domain
+  (`pages/ConnectionsEnterprise.qml`, `ryoku-hub wifi connect --eap`).
 - **Input's touchpad card has its own speed and is open on a laptop
   (#945).** Touchpad speed follows Sensitivity until it is moved, the two
   scroll rows read "Wheel scroll speed" and "Two-finger scroll speed", and
