@@ -72,26 +72,6 @@ QtObject {
         return found ? found.c : null
     }
 
-    // The colour a wallpaper stands for; a grey for matugen's Google-blue seed.
-    function swatch(item) {
-        const s = palettes.scheme(item)
-        if (!s)
-            return ""
-        const source = s.sourceColor || s.source_color || ""
-        const highest = s.surfaceContainerHighest || s.surfaceContainerHigh || s.surfaceContainer || s.surface || ""
-        return source === "#4285f4" ? highest : source
-    }
-
-    function hueKey(item) {
-        const s = palettes.scheme(item)
-        if (!s)
-            return 3
-        const source = Qt.color(s.sourceColor || s.source_color || "#4285f4")
-        if (source.hslSaturation < 0.12 || source.hslHue < 0)
-            return 1 + Qt.color(s.surfaceContainerHighest || s.surface || "#1d100e").hslLightness
-        return (source.hslHue + 0.035) % 1
-    }
-
     function dressOf(s) {
         if (!s)
             return palettes.fallbackDress()

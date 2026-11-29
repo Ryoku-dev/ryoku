@@ -6,6 +6,10 @@
   swatches and the same desktop actions as the card layout. Wallpaper changes
   still go through Ryogami's own setter, and the layout is chosen in Picker
   settings.
+- **The Deck's buttons and ribbon wear the desktop style's colours.** They
+  took each wallpaper's palette before; the cards keep their paint chips. Card
+  shadows and the deck's navigation speed are fixed now instead of two more
+  picker settings (`ryogami/picker/qml/deck/`).
 - **Orpheus draws the icon of a window whose id is not an icon name.** The
   workspace strip asked the icon theme for a window's app id by name, so a
   startup class (VS Code), a flatpak id (SonoBus), a Steam id such as

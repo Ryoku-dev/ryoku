@@ -9,7 +9,6 @@ Item {
 
     property int row: -1
     property var entry: null
-    property var dress: ({})
     property real u: 1
     property real reveal: 1
     property bool favourite: false
@@ -18,9 +17,10 @@ Item {
     signal favouriteClicked
     signal applyClicked
 
-    readonly property color accent: actions.dress && actions.dress.accent ? actions.dress.accent : Theme.primary
-    readonly property color accentInk: actions.dress && actions.dress.accentInk ? actions.dress.accentInk : Theme.primaryText
-    readonly property color surface: actions.dress && actions.dress.surface ? actions.dress.surface : Theme.surface
+    readonly property color accent: Theme.primary
+    readonly property color accentInk: Theme.primaryText
+    readonly property color surface: Theme.surface
+    readonly property color ink: Theme.surfaceText
 
     width: actionRow.implicitWidth
     height: 40 * u
@@ -42,7 +42,7 @@ Item {
                 ? Qt.lighter(actions.surface, 1.1)
                 : Theme.withAlpha(actions.surface, 0.78)
             border.width: 1
-            border.color: Theme.withAlpha(actions.dress && actions.dress.ink ? actions.dress.ink : Theme.surfaceText, 0.14)
+            border.color: Theme.withAlpha(actions.ink, 0.14)
 
             Text {
                 anchors.centerIn: parent
@@ -50,7 +50,7 @@ Item {
                 text: actions.favourite ? "\u{f02d1}" : "\u{f02d5}"
                 font.family: Theme.icon
                 font.pixelSize: 20 * actions.u
-                color: actions.favourite ? Theme.primary : actions.dress && actions.dress.ink ? actions.dress.ink : Theme.surfaceText
+                color: actions.favourite ? Theme.primary : actions.ink
             }
 
             MouseArea {
@@ -94,7 +94,7 @@ Item {
                     font.pixelSize: 14 * actions.u
                     font.weight: Font.DemiBold
                     color: actions.active
-                        ? (actions.dress && actions.dress.ink ? actions.dress.ink : Theme.surfaceText)
+                        ? actions.ink
                         : actions.accentInk
                 }
 
@@ -113,7 +113,7 @@ Item {
                         font.pixelSize: 12 * actions.u
                         font.weight: Font.Bold
                         color: actions.active
-                            ? (actions.dress && actions.dress.ink ? actions.dress.ink : Theme.surfaceText)
+                            ? actions.ink
                             : actions.accentInk
                     }
                 }

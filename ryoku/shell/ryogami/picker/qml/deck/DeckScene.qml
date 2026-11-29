@@ -25,16 +25,9 @@ Item {
     readonly property real step1: 204 * u / handR
     readonly property real stepN: 132 * u / handR
 
-    property SettingValue navSetting: SettingValue { key: "components.wallpaperSelector.deckNavigationMs" }
     property SettingValue swatchesSetting: SettingValue { key: "components.wallpaperSelector.deckSwatches" }
-    property SettingValue shadowsSetting: SettingValue { key: "components.wallpaperSelector.deckShadows" }
 
-    readonly property int navMs: {
-        const v = Number(deck.navSetting.value)
-        return isNaN(v) ? 360 : Math.max(1, Math.min(3000, v))
-    }
     readonly property bool showSwatches: !(deck.swatchesSetting.value === false)
-    readonly property bool showShadows: !(deck.shadowsSetting.value === false)
 
     property real pos: field ? field.currentIndex : 0
     property real deal: 0
@@ -42,7 +35,7 @@ Item {
     property real dragStart: 0
 
     Behavior on pos {
-        NumberAnimation { duration: deck.navMs; easing.type: Easing.OutCubic }
+        NumberAnimation { duration: 360; easing.type: Easing.OutCubic }
     }
     Behavior on deal {
         NumberAnimation { duration: 560; easing.type: Easing.OutCubic }
@@ -215,17 +208,6 @@ Item {
         return DeckPalettes.scheme(entry)
     }
 
-    readonly property var ribbonColors: {
-        deck._rev
-        DeckPalettes.revision
-        const out = []
-        if (!view)
-            return out
-        for (let i = 0; i < count; ++i)
-            out.push(DeckPalettes.swatch(view.get(i)) || "")
-        return out
-    }
-
     readonly property var ribbonFavourites: {
         deck._rev
         if (!view)
@@ -379,7 +361,6 @@ Item {
                 dim: Math.min(0.3, Math.max(0, slot.ad - 0.6) * 0.065)
                 scheme: deck.schemeOf(slot.entry)
                 showSwatches: deck.showSwatches
-                showShadow: deck.showShadows
                 current: !!slot.entry && !!slot.entry.applied
                 favourite: !!slot.entry && !!slot.entry.favourite
                 saved: !!slot.entry && ((Number(slot.entry.badges) & 16) !== 0)
@@ -403,7 +384,6 @@ Item {
         }
         u: deck.u
         reveal: deck.deal
-        dress: DeckPalettes.dressOf(deck.schemeOf(entry))
         favourite: !!entry && !!entry.favourite
         active: !!entry && !!entry.applied
         x: (deck.width - width) / 2
@@ -426,7 +406,7 @@ Item {
         span: deck.side
         accent: Theme.primary
         ink: Theme.surfaceText
-        colors: deck.ribbonColors
+        count: deck.count
         favourites: deck.ribbonFavourites
         thumbs: deck.ribbonThumbs
         names: deck.ribbonNames

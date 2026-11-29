@@ -1,7 +1,7 @@
 import QtQuick
 
 // The whole deck in one line, ported from kwepaperpicker's SpectrumRibbon:
-// one segment per wallpaper in its scheme colour, favourites above, the
+// one segment per wallpaper in the style's ink, favourites above, the
 // current wallpaper below, and a bracket round the cards in hand.
 Item {
     id: ribbon
@@ -11,13 +11,12 @@ Item {
     property real u: 1
     property color accent: Theme.primary
     property color ink: Theme.surfaceText
-    property var colors: []
+    property int count: 0
     property var favourites: []
     property var thumbs: []
     property var names: []
     property int activeIndex: -1
 
-    readonly property int count: colors.length
     readonly property real seg: count > 0 ? width / count : 0
     readonly property bool engaged: mouse.containsMouse || mouse.pressed
 
@@ -41,12 +40,10 @@ Item {
 
             Rectangle {
                 required property int index
-                readonly property string colorText: ribbon.colors[index] || ""
-
                 x: index * ribbon.seg
                 width: ribbon.seg + 0.6
                 height: track.height
-                color: colorText !== "" ? colorText : Theme.withAlpha(ribbon.ink, 0.14)
+                color: Theme.withAlpha(ribbon.ink, index % 2 ? 0.16 : 0.24)
                 topLeftRadius: index === 0 ? height / 2 : 0
                 bottomLeftRadius: topLeftRadius
                 topRightRadius: index === ribbon.count - 1 ? height / 2 : 0

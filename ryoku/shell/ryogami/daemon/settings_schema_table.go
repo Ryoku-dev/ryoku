@@ -12,8 +12,6 @@ var settingsSchema = []settingSpec{
 	{Key: "components.wallpaperSelector.cornerBR", Type: "number", Default: float64(18), Min: fp(0.0), Max: fp(200.0), Step: fp(1.0)},
 	{Key: "components.wallpaperSelector.cornerTL", Type: "number", Default: float64(18), Min: fp(0.0), Max: fp(200.0), Step: fp(1.0)},
 	{Key: "components.wallpaperSelector.cornerTR", Type: "number", Default: float64(18), Min: fp(0.0), Max: fp(200.0), Step: fp(1.0)},
-	{Key: "components.wallpaperSelector.deckNavigationMs", Type: "number", Default: float64(360), Min: fp(1.0), Max: fp(3000.0), Step: fp(1.0)},
-	{Key: "components.wallpaperSelector.deckShadows", Type: "bool", Default: true},
 	{Key: "components.wallpaperSelector.deckSwatches", Type: "bool", Default: true},
 	{Key: "components.wallpaperSelector.depthCorners", Type: "number", Default: float64(0), Min: fp(0.0), Max: fp(100.0), Step: fp(1.0)},
 	{Key: "components.wallpaperSelector.depthCount", Type: "number", Default: float64(5), Min: fp(3.0), Max: fp(21.0), Step: fp(1.0)},
