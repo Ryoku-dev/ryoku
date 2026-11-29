@@ -23,6 +23,9 @@ for finer detail.
   user is no longer in a mango session.
 
 ### Fixed
+- **Night Light schedules now reconcile the running backend once when they are
+  enabled or restored, so a light left on during daylight turns off at the next
+  tick instead of waiting for the next sunrise edge (#919)**
 - The brightness keys change the laptop screen brightness on NixOS again.
   `ryoku-cmd-brightness` checked for a backlight with `compgen`, which the bash
   Nix runs scripts with does not have, so the check failed silently and the
