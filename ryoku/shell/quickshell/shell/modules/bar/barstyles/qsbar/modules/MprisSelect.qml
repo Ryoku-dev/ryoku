@@ -49,16 +49,15 @@ QtObject {
 
     onLivePlayerChanged: {
         if (sel.livePlayer !== null) {
-            dropTimer.stop()
+            sel.dropTimer.stop()
             sel.player = sel.livePlayer
         } else if (sel.player !== null) {
-            dropTimer.restart()
+            sel.dropTimer.restart()
         }
     }
     Component.onCompleted: sel.player = sel.livePlayer
 
     property Timer dropTimer: Timer {
-        id: dropTimer
         interval: 1500
         onTriggered: if (sel.livePlayer === null) sel.player = null
     }
