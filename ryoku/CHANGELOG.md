@@ -495,6 +495,9 @@
   opt-out before removing its retired `ryovm.desktop` override.
 
 ### Fixed
+- **The Music widget's video and GIF chooser fits the Stage drawer (#1000).**
+  It opened at a fixed desktop size inside the narrow drawer and was cut
+  off; it now covers the drawer page and shrinks its card to fit.
 - **Removing a palette bridge integration can no longer get stuck.** A file
   the user had already deleted, or a Zen profile that was gone, stopped the
   removal before it updated its list of owned files, so every later try
