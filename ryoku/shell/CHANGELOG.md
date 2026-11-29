@@ -1,6 +1,10 @@
 # Changelog: ryoku/shell/
 
 ## Unreleased
+- **Leaving Reactor mode no longer logs a QML error (#976).** Switching the
+  QS Bar gap animation away from Reactor deferred a call on the stream that
+  could already be unloaded; the deferred call is now guarded so only a live
+  stream announces.
 - **A Night Light schedule meets the window it starts in (#919).** Turning a
   schedule on, changing it or restoring it at login reconciles the running
   light once, so a light left on during daylight turns off at the next tick
