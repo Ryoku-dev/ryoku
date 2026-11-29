@@ -1,6 +1,12 @@
 # Release / Packaging Changelog
 
 ## Unreleased
+- **The wallpaper-following cursor is never seen half rebuilt (#902).** The
+  recolour tool deleted the installed theme and copied the new one in, and its
+  pointer pass ran unlocked, so a theme load at login could read a partial
+  manifest. It now builds beside the theme and swaps it in with one rename,
+  one pass at a time, on Arch, Fedora and Void (`ryoku-cursor-material`
+  `pkgrel` 7, Void revision 6).
 - **The `hyakki` package replaces `ryoku-rashin`.** Every edition delivers
   the native CLI, Oni daemon, app and Oni surface from the same source,
   with complete notices and dormant optional services. Existing installations
