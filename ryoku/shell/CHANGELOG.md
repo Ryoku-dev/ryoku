@@ -1,6 +1,11 @@
 # Changelog: ryoku/shell/
 
 ## Unreleased
+- **Changing the volume key step keeps the other audio settings.** The settings
+  daemon rewrote the whole `audio` object of shell.json from its own schema, so
+  a key it does not model (such as `audio.boost`) was dropped on the next step
+  change. Those keys are kept now and can be written through the daemon
+  (`ipc/settings.go`).
 - **Volume key steps can be changed across bars, docks and shell controls.** Set
   the shared 1-20% step in Hub > General > Sounds; the default keeps Ryoku's
   existing five-point volume curve (`ipc/control.go`, `quickshell/shell/services/Audio.qml`).

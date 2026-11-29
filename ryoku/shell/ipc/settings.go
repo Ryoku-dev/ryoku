@@ -1028,10 +1028,31 @@ func settingsToMap(s *settings) map[string]any {
 	return m
 }
 
+// openContractKeys are schema namespaces other writers share: their typed
+// fields are validated, and any other key in them is kept as written (the
+// audio object also holds audio.boost, which no schema here models).
+var openContractKeys = map[string]bool{
+	"audio": true,
+}
+
 // writeContract overlays the typed schema namespaces of ns onto full, so a
 // clamped or normalized value is what gets persisted.
 func writeContract(full map[string]any, ns *settings) {
 	for k, v := range settingsToMap(ns) {
+		if openContractKeys[k] {
+			cur, okCur := full[k].(map[string]any)
+			typed, okTyped := v.(map[string]any)
+			if okCur && okTyped {
+				merged := make(map[string]any, len(cur)+len(typed))
+				for kk, vv := range cur {
+					merged[kk] = vv
+				}
+				for kk, vv := range typed {
+					merged[kk] = vv
+				}
+				v = merged
+			}
+		}
 		full[k] = v
 	}
 }
@@ -1347,7 +1368,7 @@ func (s *settingsStore) patch(path string, value json.RawMessage) error {
 	}
 	full := deepCopyMap(diskRaw)
 	contract := contractKeys[segs[0]]
-	if err := setByPath(full, segs, value, !contract); err != nil {
+	if err := setByPath(full, segs, value, !contract || openContractKeys[segs[0]]); err != nil {
 		return err
 	}
 	if err := normalizeDockSettings(full, true); err != nil {

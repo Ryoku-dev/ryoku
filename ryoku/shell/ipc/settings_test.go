@@ -1147,3 +1147,47 @@ settle:
 		t.Fatal("a finished rewrite under the latched stat did not reload")
 	}
 }
+
+// The audio object is shared: a step change keeps the keys the schema does not
+// model, such as audio.boost, and they can be written through the daemon too.
+func TestAudioPatchKeepsUnknownKeys(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "shell.json")
+	if err := os.WriteFile(path, []byte(`{"audio":{"boost":true,"volumeStep":7}}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	s := newSettingsStore(path)
+	if err := s.patch("audio.volumeStep", rm(`9`)); err != nil {
+		t.Fatalf("patch volumeStep: %v", err)
+	}
+	if err := s.patch("audio.volumeStep", rm(`50`)); err == nil {
+		t.Fatalf("patch volumeStep 50 accepted, want out of range")
+	}
+	b, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var disk struct {
+		Audio map[string]any `json:"audio"`
+	}
+	if err := json.Unmarshal(b, &disk); err != nil {
+		t.Fatal(err)
+	}
+	if disk.Audio["boost"] != true || disk.Audio["volumeStep"] != float64(9) {
+		t.Fatalf("audio on disk = %v, want boost kept and volumeStep 9", disk.Audio)
+	}
+	if got := frameGet(t, s.frameLocked(), "audio.boost"); got != true {
+		t.Fatalf("frame audio.boost = %v, want true", got)
+	}
+	if err := s.patch("audio.boost", rm(`false`)); err != nil {
+		t.Fatalf("patch audio.boost: %v", err)
+	}
+	if err := s.reset("audio.volumeStep"); err != nil {
+		t.Fatalf("reset volumeStep: %v", err)
+	}
+	if got := frameGet(t, s.frameLocked(), "audio.boost"); got != false {
+		t.Fatalf("frame audio.boost after reset = %v, want false", got)
+	}
+	if got := frameNum(t, s.frameLocked(), "audio.volumeStep"); got != 5 {
+		t.Fatalf("audio.volumeStep after reset = %v, want 5", got)
+	}
+}
