@@ -33,8 +33,7 @@ GameBarCard {
     // draws names below internally, where alignment is always centered.
     readonly property string namePosition: !card.vertical ? "below"
         : card.align === "right" ? "left" : "right"
-    readonly property int nameGap: typeof Config.gamebar.voiceNameGap === "number"
-        ? Math.max(0, Math.min(16, Config.gamebar.voiceNameGap)) : 1
+    readonly property int nameGap: VoiceLayout.NAME_GAP
     readonly property int nameChars: typeof Config.gamebar.voiceNameChars === "number"
         ? Math.max(4, Math.min(32, Config.gamebar.voiceNameChars)) : 12
     readonly property real avatarLogical: VoiceLayout.avatar(Config.gamebar.voiceAvatarSize)

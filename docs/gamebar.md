@@ -175,8 +175,7 @@ colours look is the desktop's appearance, not a game bar setting.
 | `mass` | `1` | Settle weight. |
 | `voiceAvatars` | `8` | Participant avatars shown before the list stops. A vertical stack shows fewer when the screen cannot fit them all. |
 | `voiceVertical` | `false` | Participant layout: rows by default, or one column when on. |
-| `voiceAlign` | `"center"` | Where a vertical stack sits: `left` or `right`. A stored `center` behaves as `left`; a horizontal row is always centered. |
-| `voiceNameGap` | `1` | Pixels between an avatar and its name. |
+| `voiceAlign` | `"left"` | Where a vertical stack sits: `left` or `right`. A horizontal row is always centered. |
 | `voiceNameChars` | `12` | Characters of a name shown before an ellipsis. |
 | `voiceDim` | `true` | Fade participants who are not speaking. |
 | `voiceDimOpacity` | `0.5` | How far a quiet participant fades. |

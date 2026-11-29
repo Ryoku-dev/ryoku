@@ -121,7 +121,7 @@ PanelWindow {
         var wanted = base.maxW;
         if (win.cfg.voiceVertical !== false) {
             const avatar = VoiceLayout.avatar(win.cfg.voiceAvatarSize);
-            const gap = typeof win.cfg.voiceNameGap === "number" ? win.cfg.voiceNameGap : 1;
+            const gap = VoiceLayout.NAME_GAP;
             const chars = typeof win.cfg.voiceNameChars === "number" ? win.cfg.voiceNameChars : 12;
             const cell = VoiceLayout.cell(avatar, true, win.voiceNameSide(), gap, chars);
             wanted = cell + 32 + 4;
@@ -139,10 +139,8 @@ PanelWindow {
         return false;
     }
 
-    // Must match VoiceCard.namePosition: horizontal always uses Below, and a
-    // side name on the same side as the alignment is mirrored to the other.
-    // The name always sits opposite the aligned avatars. Horizontal draws
-    // names below internally, where alignment is always centered.
+    // Must match VoiceCard.namePosition: horizontal puts names below, and a
+    // vertical stack puts them opposite the aligned avatars.
     function voiceNameSide() {
         if (win.cfg.voiceVertical === false)
             return "below";
@@ -153,7 +151,7 @@ PanelWindow {
     // size, chrome and row spacing, so the cap is calculated per surface.
     function voiceAvatarLimit(avatar, chrome, spacing, cols) {
         const want = Math.max(1, Math.min(8, win.cfg.voiceAvatars || 8));
-        const gap = typeof win.cfg.voiceNameGap === "number" ? win.cfg.voiceNameGap : 1;
+        const gap = VoiceLayout.NAME_GAP;
         const rowH = VoiceLayout.rowHeight(avatar, true, win.voiceNameSide(), gap);
         const available = Math.max(rowH, (win.height - win.topPad - win.gap * 2) / win.us);
         return Math.max(1, Math.min(want, cols * VoiceLayout.maxRows(chrome, rowH, spacing, available)));
@@ -167,7 +165,7 @@ PanelWindow {
 
     function voiceOpenAvatarLimit(width) {
         const avatar = VoiceLayout.avatar(win.cfg.voiceAvatarSize);
-        const gap = typeof win.cfg.voiceNameGap === "number" ? win.cfg.voiceNameGap : 1;
+        const gap = VoiceLayout.NAME_GAP;
         const chars = typeof win.cfg.voiceNameChars === "number" ? win.cfg.voiceNameChars : 12;
         const cell = VoiceLayout.cell(avatar, true, win.voiceNameSide(), gap, chars);
         const stageW = Math.max(0, width - 32);
@@ -180,7 +178,7 @@ PanelWindow {
         const avatar = VoiceLayout.avatar(win.cfg.voiceAvatarSize);
         const names = win.cfg.voiceNames !== false;
         const vertical = win.cfg.voiceVertical !== false;
-        const gap = typeof win.cfg.voiceNameGap === "number" ? win.cfg.voiceNameGap : 1;
+        const gap = VoiceLayout.NAME_GAP;
         const chars = typeof win.cfg.voiceNameChars === "number" ? win.cfg.voiceNameChars : 12;
         const cols = VoiceLayout.columns(width, Math.max(1, Math.min(8, win.cfg.voiceAvatars || 8)),
             avatar, names, vertical, win.voiceNameSide(), gap, chars);
@@ -201,7 +199,7 @@ PanelWindow {
         const names = win.cfg.voiceNames !== false;
         const vertical = win.cfg.voiceVertical !== false;
         const namePosition = win.voiceNameSide();
-        const gap = typeof win.cfg.voiceNameGap === "number" ? win.cfg.voiceNameGap : 1;
+        const gap = VoiceLayout.NAME_GAP;
         const chars = typeof win.cfg.voiceNameChars === "number" ? win.cfg.voiceNameChars : 12;
         return VoiceLayout.size(fullWidth, count, avatar, names, vertical, namePosition, gap, chars);
     }
@@ -213,7 +211,7 @@ PanelWindow {
             DiscordVoice.participantCount, win.voiceOpenAvatarLimit(width));
         const avatar = VoiceLayout.avatar(win.cfg.voiceAvatarSize);
         const pos = win.voiceNameSide();
-        const gap = typeof win.cfg.voiceNameGap === "number" ? win.cfg.voiceNameGap : 1;
+        const gap = VoiceLayout.NAME_GAP;
         const chars = typeof win.cfg.voiceNameChars === "number" ? win.cfg.voiceNameChars : 12;
         const cell = VoiceLayout.cell(avatar, true, pos, gap, chars);
         const stageW = Math.max(0, width - 32);

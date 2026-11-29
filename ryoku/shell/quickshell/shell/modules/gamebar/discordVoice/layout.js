@@ -9,6 +9,7 @@ var NAME = 16;
 var NAME_SIDE = 56;
 var NAME_CHAR = 6;
 var NAME_MAX = 210;
+var NAME_GAP = 1;
 var FLOOR = 344;
 var CAP = 1100;
 var AVATAR_MIN = 32;
@@ -81,4 +82,4 @@ function size(fullWidth, count, avatarSize, names, vertical, namePosition, gap, 
 }
 
 if (typeof module !== "undefined" && module.exports)
-    module.exports = { PAD, HEADER, GAP, SPACE, NAME, NAME_SIDE, NAME_CHAR, NAME_MAX, avatar, beside, nameWidth, cell, rowHeight, maxRows, columns, size };
+    module.exports = { PAD, HEADER, GAP, SPACE, NAME, NAME_SIDE, NAME_CHAR, NAME_MAX, NAME_GAP, avatar, beside, nameWidth, cell, rowHeight, maxRows, columns, size };

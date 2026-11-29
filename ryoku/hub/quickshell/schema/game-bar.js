@@ -22,9 +22,6 @@ function g(key, fallback) {
 var on = { bind: g("enabled", true), is: [true] };
 var verticalOn = { bind: g("voiceVertical", true), is: [true] };
 var snapOn = { bind: g("snap", true), is: [true] };
-var leftRight = [
-    { label: "Left", value: "left" }, { label: "Right", value: "right" }
-];
 var guidesOn = { bind: g("guideGrid", true), is: [true] };
 
 // a row that needs several switches on lists them outermost first in `whenAll`;
@@ -117,18 +114,12 @@ var rows = [
       bind: g("voiceVertical", false), "default": false, when: on },
     { id: "voice-align", section: "voice", label: "Avatar alignment",
       detail: "Where the avatars sit inside the widget",
-      keywords: ["discord", "voice", "align", "alignment", "left", "center", "right", "avatars"],
+      keywords: ["discord", "voice", "align", "alignment", "left", "right", "avatars"],
       control: "segmented", options: [
-          { label: "Center", value: "center" }, { label: "Left", value: "left" },
-          { label: "Right", value: "right" }
+          { label: "Left", value: "left" }, { label: "Right", value: "right" }
       ], changeLabel: "Game bar avatar alignment",
-      bind: g("voiceAlign", "center"), "default": "center",
+      bind: g("voiceAlign", "left"), "default": "left",
       whenAll: [on, verticalOn], when: verticalOn },
-    { id: "voice-name-gap", section: "voice", label: "Name gap",
-      detail: "Space between each avatar and its name",
-      keywords: ["discord", "voice", "name", "gap", "spacing", "padding", "avatar"],
-      control: "stepper", min: 0, max: 16, unit: "px", changeLabel: "Game bar name gap",
-      bind: g("voiceNameGap", 1), "default": 1, when: on },
     { id: "voice-name-chars", section: "voice", label: "Name length",
       detail: "How many characters of a name to show before adding three dots",
       keywords: ["discord", "voice", "name", "characters", "length", "truncate", "dots"],
@@ -174,8 +165,6 @@ function met(cond, value) {
     return cond.is.some(x => JSON.stringify(x) === JSON.stringify(v));
 }
 
-// adaptive rows carry a static mirrorSide flag; RowControl derives the shown
-// option from the live value so a page rebuild that keeps the row stays correct.
 // rows with each `when` set to the first of its conditions that is not met (or its own when
 // all are), so a row waits on the outermost switch that is off and a deep link lands there.
 // value(bind) reads a bind (Changes.value).
@@ -186,26 +175,17 @@ function adapt(rows, value) {
             var first = r.whenAll.concat([r.when]).find(c => !met(c, value));
             flat = first && first !== r.when ? Object.assign({}, r, { when: first }) : r;
         }
-        // Both rows are hidden when horizontal, so only the vertical rules apply.
-        var options = flat.options;
-        var mirrorSide = false;
-        if (flat.id === "voice-align") {
-            // Vertical only has two sides: a stored Center behaves as Left.
-            options = leftRight;
-            mirrorSide = true;
-        }
+        if (flat.id !== "voice-names")
+            return flat;
         // The name sits below a horizontal row and beside a vertical stack, so
         // the row's wording follows the layout the user can see on screen.
-        var label = flat.label;
-        var detail = flat.detail;
-        if (flat.id === "voice-names") {
-            var vertical = value(g("voiceVertical", false)) === true;
-            label = vertical ? "Names beside pictures" : "Names under pictures";
-            detail = vertical
+        var vertical = value(g("voiceVertical", false)) === true;
+        return Object.assign({}, flat, {
+            label: vertical ? "Names beside pictures" : "Names under pictures",
+            detail: vertical
                 ? "Show each person's name beside their picture in the pinned overlay"
-                : "Show each person's name under their picture in the pinned overlay";
-        }
-        return Object.assign({}, flat, { options: options, mirrorSide: mirrorSide, label: label, detail: detail });
+                : "Show each person's name under their picture in the pinned overlay"
+        });
     });
 }
 
