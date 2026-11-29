@@ -1,6 +1,13 @@
 # Changelog: ryoku/shell/
 
 ## Unreleased
+- **An incoming notification no longer freezes the shell (#985).** On the Orpheus
+  bar style, the notification face of the centre voice drop sized its text from
+  the room the scene had left for it, which the bar's own overflow set, so the
+  two chased each other and the scene never settled, pinning a core and
+  freezing every shell surface until a restart. The face now sizes from the
+  notification's own text, so a crowded layout clips the text instead of
+  hanging the desktop.
 - **Hand edits to the dock settings survive the shell's next save (#956).**
   The dock wrote its whole cached settings block back on every change, so an
   edit made to shell.json while the shell ran (window previews, pins) was
