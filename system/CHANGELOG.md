@@ -1,6 +1,10 @@
 # Changelog: system/
 
 ## Unreleased
+- **Laptops whose lid only shows up under ACPI are recognized on NixOS.**
+  The `/proc/acpi/button/lid` fallback checked with `compgen`, which the bash
+  Nix runs scripts with does not have, so it never matched
+  (`hardware/power/ryoku-hw-laptop`).
 - **The ASUS backlight fix leaves working AMD backlights alone on NixOS.**
   Its "amdgpu_bl already present" check used `compgen`, which the bash Nix runs
   scripts with does not have, so it never matched and the boot parameter was
