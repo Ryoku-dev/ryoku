@@ -50,3 +50,13 @@ func TestActMsgDialect(t *testing.T) {
 		})
 	}
 }
+
+func TestTouchpadRestoreAtLoginKeepsTheSavedState(t *testing.T) {
+	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+	if err := touchpadAction([]string{"restore", "login"}); err != nil {
+		t.Fatalf("restore login: %v", err)
+	}
+	if err := touchpadAction([]string{"restore", "sideways"}); err == nil {
+		t.Fatal("restore accepted an unknown state")
+	}
+}

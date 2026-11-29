@@ -243,6 +243,9 @@ func touchpadAction(args []string) error {
 		// change cannot leave the pad in the wrong state after a restore.
 		if len(args) > 1 {
 			switch args[1] {
+			case "login":
+				// The session start re-asserts what touchpad.toml already holds.
+				return nil
 			case "on":
 				current = true
 			case "off":
