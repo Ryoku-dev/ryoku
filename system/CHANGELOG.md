@@ -1,6 +1,11 @@
 # Changelog: system/
 
 ## Unreleased
+- **niri logins no longer log a false config-reload failure.** The session
+  start drops the compositor's "does not support config.reload" notice, which
+  it already treats as success, and still shows the compositor's own error when
+  a reload really fails (`hardware/power/ryoku-power-cutover`,
+  `../tests/power-cutover.sh`).
 - **Game Mode is one click again on boxes with home copies of its helpers.**
   A `~/.local/bin` copy of `ryoku-game-tune` or `ryoku-wifi-powersave` no
   longer shadows the packaged one: Game Mode and the helpers' own escalation
