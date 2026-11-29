@@ -1,6 +1,10 @@
 # Changelog: ryoku/shell/
 
 ## Unreleased
+- **The desktop menu no longer leaves a ghost card while it closes (#1004).**
+  The drop shadow was a separate effect on the card's source, so it kept
+  drawing a full-size copy as the card scaled and faded; both now share one
+  animated layer.
 - **Shima's weather matches the launcher (#885).** Shima read wttr.in, whose
   reading can be degrees and an hour off; it now asks Open-Meteo like the
   launcher and keeps wttr.in only as the fallback.
