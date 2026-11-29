@@ -11,6 +11,11 @@
   `wm/wayfire/config_binds.go`).
 
 ### Fixed
+- **Displays names the screen a mirrored display copies.** Hyprland reports a
+  mirror's source as a monitor number, so the MIRROR OF field read "None" on a
+  display that was mirroring, and an Apply saved that number, which can point
+  at another screen after a replug. The Hyprland provider now reports the
+  source output's name (`wm/hyprland/watch.go`).
 - **A critical notification now shows through Do Not Disturb.** The shell held
   back every popup and chime while Do Not Disturb was on, so a notification the
   user has to act on, such as a Bluetooth pairing code or the critical battery

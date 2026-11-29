@@ -39,6 +39,11 @@
   (`modules/binds.lua`, `modules/ryoshot.lua`).
 
 ### Fixed
+- **A mirrored display is saved by the name of the screen it copies.**
+  Hyprland reports a mirror's source as a monitor number, and `ryoku-monitor`
+  carried that number into `list`, `monitors.lua` and the Super+P snapshot, so
+  a saved mirror could point at another screen after a replug. It now reads
+  the source's output name (`scripts/ryoku-monitor`).
 - **Two monitors of the same model keep their layout after a reboot (#960).**
   Two units of one panel can report the same EDID identity, so both saved
   displays matched the first output, the applied layout was never recalled,
