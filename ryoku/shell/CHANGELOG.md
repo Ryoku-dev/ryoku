@@ -8,6 +8,10 @@
   (#968).** The clipboard keeper took over every copy, so an app that serves
   its own formats lost them; it now keeps only text and image copies up to
   8 MiB and leaves a rich copy with the app that made it.
+- **A notification with a large picture no longer freezes the desktop.** The
+  Lithic card decodes the picture at a fixed size, so a Discord preview no
+  longer reloads itself forever as its box grows
+  (`notifications/designs/LithicNotification.qml`).
 - **Ryogami wears the desktop's style and colours, and its chrome is one liquid
   body.** The picker draws through Lithic, so Settings › Style reaches it live
   in all four styles, with Ryoku's colours or the wallpaper's, light or dark.

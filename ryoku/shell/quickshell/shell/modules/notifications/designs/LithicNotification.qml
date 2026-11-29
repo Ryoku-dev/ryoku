@@ -291,7 +291,8 @@ LookCard {
                         anchors.fill: parent
                         visible: art.hasImage
                         source: root.showImages ? root.imageSource : ""
-                        sourceSize: Qt.size(width * 2, height * 2)
+                        // The box grows once the picture is ready; a size bound to it would reload forever
+                        sourceSize: Qt.size(Math.round(88 * root.u), Math.round(88 * root.u))
                         fillMode: Image.PreserveAspectCrop
                         asynchronous: true
                         smooth: true
