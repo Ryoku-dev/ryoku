@@ -3,6 +3,7 @@
 ## Unreleased
 
 ### Fixed
+- **niri logins no longer print a handled `config.reload` warning (#978).** `ryoku wm act` now carries `ErrUnsupported` through exit 4 without writing a misleading line to stderr. Real failures are still reported.
 - **The battery readout follows the real charge on two-battery laptops.** The
   bar widget, the battery popout and the low-battery alerts bound to the first
   battery UPower lists, which its controller can park at 99 % "Not charging"

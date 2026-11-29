@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"sort"
@@ -188,6 +189,8 @@ func wmCallContext() (context.Context, context.CancelFunc) {
 // cmdWmAct dispatches an action and maps the two seam errors to distinct exit
 // codes so a caller (a keybind, lock.sh) can tell "no compositor" from "this
 // compositor cannot". Quiet on success: it runs on the idle and lock paths.
+// ErrUnsupported is quiet too: deploy.sh already accepts exit 4 and hides
+// stdout, so a stderr line would only leak into the session log.
 func cmdWmAct(args []string) {
 	if len(args) == 0 {
 		die("usage: ryoku wm act <action> [args...]")
@@ -203,14 +206,25 @@ func cmdWmAct(args []string) {
 		}
 		return
 	}
-	fmt.Fprintf(os.Stderr, "ryoku: %v\n", err)
+	os.Exit(wmActExit(err, os.Stderr))
+}
+
+// wmActExit maps an act error to the CLI's exit status, writing only outcomes
+// the caller has not already handled. ErrUnsupported is carried by exit 4
+// alone: callers that tolerate it redirect stdout, so printing the notice on
+// stderr would put a misleading line in the session log on every login.
+// Everything else -- no provider, a failed probe, a failed action -- stays on
+// stderr so a real failure is never mistaken for a handled one.
+func wmActExit(err error, stderr io.Writer) int {
+	code := 1
 	switch {
 	case errors.Is(err, wm.ErrNoProvider):
-		os.Exit(3)
+		code = 3
 	case errors.Is(err, wm.ErrUnsupported):
-		os.Exit(4)
+		return 4
 	}
-	os.Exit(1)
+	fmt.Fprintf(stderr, "ryoku: %v\n", err)
+	return code
 }
 
 // cmdWmSession writes the provider's wayland-session desktop entry verbatim, and
