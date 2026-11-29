@@ -220,10 +220,7 @@ func (n *nightlightState) intent(args ...string) error {
 	return err
 }
 
-// run execs ryoku-cmd-nightlight with the verb and waits, so the caller's reply
-// reflects a completed toggle. The script republishes nothing itself; the
-// marker and temp writes land in the state dir, which wakes the watcher to push
-// the new frame.
+// nlLookPath finds the backend and the systemd tools; tests replace it.
 var nlLookPath = exec.LookPath
 
 // nlProbeTimeout bounds the synchronous user-manager probe: a wedged systemctl
@@ -290,6 +287,10 @@ func nightlightCommand(bin string, args ...string) (string, []string) {
 	return runner, append(scoped, args...)
 }
 
+// run execs ryoku-cmd-nightlight with the verb and waits, so the caller's reply
+// reflects a completed toggle. The script republishes nothing itself; the
+// marker and temp writes land in the state dir, which wakes the watcher to push
+// the new frame.
 func (n *nightlightState) run(args ...string) error {
 	bin, err := nlLookPath("ryoku-cmd-nightlight")
 	if err != nil {
