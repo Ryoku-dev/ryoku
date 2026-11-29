@@ -228,7 +228,7 @@ func TestImportWithoutHardLinksSkipsAStaleClaim(t *testing.T) {
 	src := filepath.Join(t.TempDir(), "photo.jpg")
 	writeMedia(t, src, "mine")
 	noHardLinks(t)
-	writeMedia(t, filepath.Join(wall, ".import-claim-photo.jpg"), "")
+	writeMedia(t, importClaimPath(filepath.Join(wall, "photo.jpg")), "")
 
 	got, err := d.importToLibrary(src)
 	if err != nil {
@@ -398,5 +398,21 @@ func TestImportCopiesOutOfASymlinkedFolder(t *testing.T) {
 	}
 	if want := filepath.Join(wall, "linked.png"); got != want {
 		t.Fatalf("imported to %q, want %q where the picker lists it", got, want)
+	}
+}
+
+func TestImportWithoutHardLinksTakesALongName(t *testing.T) {
+	d, wall, _ := daemonWithDirs(t)
+	name := strings.Repeat("a", 250) + ".jpg"
+	src := filepath.Join(t.TempDir(), name)
+	writeMedia(t, src, "mine")
+	noHardLinks(t)
+
+	got, err := d.importToLibrary(src)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := filepath.Join(wall, name); got != want || readBody(t, got) != "mine" {
+		t.Fatalf("imported to %q, want %q holding the source", got, want)
 	}
 }

@@ -1272,7 +1272,7 @@ install -Dm644 "$here/../apps/nautilus/ryoku-stash-menu.py" \
   "$appshare/nautilus-python/extensions/ryoku-stash-menu.py"
 say "installed nautilus stash menu -> $appshare/nautilus-python/extensions"
 
-# Dolphin's Set as Wallpaper through ryogami. A user service menu only loads when
+# Dolphin's Set as Ryoku Wallpaper through ryogami. A user service menu only loads when
 # it is executable; the package's system copy needs no exec bit.
 install -Dm755 "$here/../apps/dolphin/ryoku-set-wallpaper.desktop" \
   "$appshare/kio/servicemenus/ryoku-set-wallpaper.desktop"

@@ -23,7 +23,7 @@ only. `--screen '*'` always sets every display.
 library (the wallpaper or video folder the picker scans), then sets it the same
 way. A file already in the library stays where it is, an identical copy is
 reused, and a different file with the same name is kept beside it as
-`name-1.ext`. Dolphin's **Set as Wallpaper** uses it, so the picture is in the
+`name-1.ext`. Dolphin's **Set as Ryoku Wallpaper** uses it, so the picture is in the
 picker afterwards.
 
 The effective wallpaper on each display is resolved in this order:

@@ -2,6 +2,8 @@ package main
 
 import (
 	"bytes"
+	"crypto/sha256"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"io"
@@ -226,7 +228,7 @@ func copyNew(src, dest string) error {
 	// exclusive hidden claim file, which the library walk ignores, and rename
 	// the finished copy onto it only while the name is still free: the picture
 	// is never visible empty or partial, and a taken name is refused.
-	claimPath := filepath.Join(filepath.Dir(dest), ".import-claim-"+filepath.Base(dest))
+	claimPath := importClaimPath(dest)
 	claim, err := os.OpenFile(claimPath, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o644)
 	if errors.Is(err, os.ErrExist) {
 		return errNameClaimed
@@ -242,6 +244,13 @@ func copyNew(src, dest string) error {
 		return err
 	}
 	return renameFile(tmp.Name(), dest)
+}
+
+// importClaimPath names the hidden claim for dest by a digest of its name, so
+// a destination near the filesystem's name limit still gets a claim.
+func importClaimPath(dest string) string {
+	sum := sha256.Sum256([]byte(filepath.Base(dest)))
+	return filepath.Join(filepath.Dir(dest), ".import-claim-"+hex.EncodeToString(sum[:8]))
 }
 
 // copyInto copies src into w and closes w.

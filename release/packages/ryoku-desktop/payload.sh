@@ -435,8 +435,8 @@ EOF
   install -Dm644 "$_repo/ryoku/apps/nautilus/ryoku-stash-menu.py" \
     "$pkgdir/usr/share/nautilus-python/extensions/ryoku-stash-menu.py"
 
-  # Dolphin's Set as Wallpaper: Plasma's own action needs a Plasma shell, so
-  # ship one that goes through ryogami, hidden from Plasma sessions.
+  # Dolphin's Set as Ryoku Wallpaper: Plasma's own action needs a Plasma
+  # shell, so ship one that goes through ryogami, hidden from Plasma sessions.
   install -Dm644 "$_repo/ryoku/apps/dolphin/ryoku-set-wallpaper.desktop" \
     "$pkgdir/usr/share/kio/servicemenus/ryoku-set-wallpaper.desktop"
 

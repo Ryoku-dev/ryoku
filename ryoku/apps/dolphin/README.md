@@ -9,7 +9,8 @@ Plasma's own "Set as Wallpaper" action (`wallpaperfileitemaction`, from
 `plasma-workspace`) asks the Plasma shell over D-Bus. On a Ryoku session there
 is no Plasma shell to answer, so it fails with "The name is not activatable".
 
-- `ryoku-set-wallpaper.desktop` is a KIO service menu that runs
+- `ryoku-set-wallpaper.desktop` is a KIO service menu, "Set as Ryoku
+  Wallpaper", that runs
   `ryogami wallpaper import` on the picture instead: it copies the picture into
   the wallpaper library, so it shows up in the picker, then sets it.
 - The entry sets `NotShowIn=KDE;`, so a Plasma session on the same install keeps

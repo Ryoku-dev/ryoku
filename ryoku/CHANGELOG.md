@@ -11,6 +11,10 @@
   `wm/wayfire/config_binds.go`).
 
 ### Fixed
+- **Dolphin's Ryoku entry reads "Set as Ryoku Wallpaper".** A Ryoku session
+  also lists Plasma's own "Set as Wallpaper", so the two had the same name; the
+  Ryoku one is told apart now, and a very long file name imports on drives
+  without hard links (`apps/dolphin/`, `shell/ryogami/daemon/library_import.go`).
 - **Dolphin's Set as Wallpaper sets the Ryoku wallpaper.** Plasma's own action
   asks the Plasma shell over D-Bus, so on a Ryoku session it failed with "The
   name is not activatable". A service menu now runs the new

@@ -6,6 +6,6 @@ NotShowIn=KDE;
 X-KDE-Priority=TopLevel
 
 [Desktop Action setRyokuWallpaper]
-Name=Set as Wallpaper
+Name=Set as Ryoku Wallpaper
 Icon=preferences-desktop-wallpaper
 Exec=ryogami wallpaper import %f
