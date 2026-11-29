@@ -3,6 +3,9 @@
 ## Unreleased
 
 ### Fixed
+- **The Music widget's video and GIF chooser fits the Stage drawer (#1000).**
+  It opened at a fixed desktop size inside the narrow drawer and was cut
+  off; it now covers the drawer page and shrinks its card to fit.
 - **Section eyebrows stay inside their card in longer languages (#958).**
   The now-playing popout and the weather card cut a long translated label
   short with an ellipsis instead of letting it run over the next column.

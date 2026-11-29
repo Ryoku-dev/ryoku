@@ -50,8 +50,8 @@ Item {
     Rectangle {
         id: card
         anchors.centerIn: parent
-        width: 660
-        height: 420
+        width: Math.min(660, picker.width - 32)
+        height: Math.min(420, picker.height - 32)
         radius: Theme.radiusWidget
         color: Theme.surface
         border.width: 1
@@ -128,7 +128,7 @@ Item {
             anchors.left: parent.left
             anchors.top: pathBar.bottom
             anchors.bottom: useBtn.top
-            width: 320
+            width: Math.min(320, (card.width - 46) * 0.55)
             anchors.leftMargin: 16
             anchors.topMargin: 10
             anchors.bottomMargin: 12

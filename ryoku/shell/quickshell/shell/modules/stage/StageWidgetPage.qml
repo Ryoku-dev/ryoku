@@ -446,6 +446,7 @@ Item {
                     width: parent.width
                     height: parent.height
                     embedded: true
+                    pickerHost: page
                     scope: page.target
                     slot: null
                 }
