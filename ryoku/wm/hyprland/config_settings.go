@@ -1023,14 +1023,14 @@ func gestureLine(g Gesture) string {
 			extra += ", zoom_level = " + luaStr(strings.TrimSpace(g.ZoomLevel))
 		}
 		if g.Mode != "" {
-			extra += fmt.Sprintf(", mode = %q", g.Mode)
+			extra += ", mode = " + luaStr(g.Mode)
 		}
 	case "float", "fullscreen":
 		if g.Mode != "" {
-			extra = fmt.Sprintf(", mode = %q", g.Mode)
+			extra = ", mode = " + luaStr(g.Mode)
 		}
 	}
-	return fmt.Sprintf("hl.gesture({ fingers = %d, direction = %q, action = %q%s })\n", gestureFingers(g), g.Direction, g.Action, extra)
+	return fmt.Sprintf("hl.gesture({ fingers = %d, direction = %s, action = %s%s })\n", gestureFingers(g), luaStr(g.Direction), luaStr(g.Action), extra)
 }
 
 // wobbleCurve = an easeOutBack overshoot so a dragged float trails and settles.

@@ -243,3 +243,13 @@ func TestGenGestureQuotesWorkspaceNameForLua(t *testing.T) {
 		t.Fatalf("got %q\nwant %q", got, want)
 	}
 }
+
+// Every field a gesture row carries reaches the Lua config through luaStr, so a
+// hand-edited value can never break out of its string.
+func TestGestureLineQuotesEveryField(t *testing.T) {
+	line := gestureLine(Gesture{Enabled: true, Fingers: 3, Direction: "up\u2028\"", Action: "float", Mode: "x\"})"})
+	want := `hl.gesture({ fingers = 3, direction = ` + luaStr("up\u2028\"") + `, action = "float", mode = ` + luaStr("x\"})") + ` })` + "\n"
+	if line != want {
+		t.Fatalf("gestureLine = %q, want %q", line, want)
+	}
+}
