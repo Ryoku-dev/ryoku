@@ -1,6 +1,10 @@
 # Ryoku CLI Changelog
 
 ## Unreleased
+- **The vault pointer says whose notes folders it means (#890).** The block
+  `ryoku vault` writes into each agent's instructions names `memory/` and
+  `journal/` as the vault's folders, not the agent's own memory store
+  (`internal/vault/wire.go`).
 - **`ryoku doctor` moves the launcher to Orpheus, the new default, once.** A
   `launcher.json` whose `variant` is exactly `hero`, the old default Settings
   wrote as if picked, becomes `orpheus`; any other launcher stays, a later pick
