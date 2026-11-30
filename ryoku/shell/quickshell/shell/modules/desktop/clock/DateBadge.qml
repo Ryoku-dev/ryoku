@@ -29,7 +29,7 @@ Item {
         id: chip
         implicitWidth: inner.implicitWidth + Math.round(28 * date.s)
         implicitHeight: inner.implicitHeight + Math.round(16 * date.s)
-        radius: Math.round(14 * date.s)
+        radius: Theme.radiusWidget * date.s
         color: Qt.rgba(date.accent.r, date.accent.g, date.accent.b, 0.16)
         border.width: Math.max(1, Math.round(date.s))
         border.color: Qt.rgba(date.accent.r, date.accent.g, date.accent.b, 0.42)

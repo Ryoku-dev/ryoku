@@ -556,18 +556,6 @@ ContentPage {
                 }
             }
 
-            ConfigSlider {
-                buttonIcon: "rounded_corner"
-                text: Translation.tr("Hour Font Variable Roundness (ROND)")
-                value: Config.options.background.widgets.concentric_clock.hourFontRound ?? 100
-                from: 0
-                to: 100
-                stepSize: 5
-                onValueChanged: {
-                    Config.options.background.widgets.concentric_clock.hourFontRound = value;
-                }
-            }
-
             Item {
                 Layout.preferredHeight: 4
             }

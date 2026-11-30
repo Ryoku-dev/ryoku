@@ -3,7 +3,7 @@ import QtQuick
 import "../Singletons"
 import "lib/clock.js" as Clk
 
-// minimal face. thin airy Inter time, wide tracking, a short accent rule
+// minimal face. thin airy time, wide tracking, a short accent rule
 // below it. earns its place through type + spacing, no ornament. seconds /
 // AM-PM (when on) sit as a quiet caption.
 Item {

@@ -30,7 +30,7 @@ Item {
 
     Timer {
         interval: 1000
-        running: root.live
+        running: root.live && root.showSecondHand && root.secondHandStyle !== "hide"
         repeat: true
         triggeredOnStart: true
         onTriggered: root.clockSecond = new Date().getSeconds()

@@ -31,33 +31,10 @@ AbstractBackgroundWidget {
     implicitWidth: 240 * contentScale
     implicitHeight: 120 * contentScale
 
-    // Font Loader for Ndot 57
-    FontLoader {
-        id: ndotFont
-        source: "file://" + Directories.assetsPath + "/fonts/Ndot57-Regular.otf"
-    }
-
     // Resource Data
     readonly property real diskUsagePct: ResourceUsage.diskUsedPercentage
     readonly property string diskUsedGb: (ResourceUsage.diskUsed / (1024 * 1024 * 1024)).toFixed(0)
     readonly property string diskTotalGb: (ResourceUsage.diskTotal / (1024 * 1024 * 1024)).toFixed(0)
-    property bool _diskMetricRequested: false
-
-    function syncDiskMetricRequest() {
-        const wanted = root.visible && !root.isPreview;
-        if (_diskMetricRequested === wanted)
-            return;
-        ResourceUsage.requestMetric("disk", wanted);
-        _diskMetricRequested = wanted;
-    }
-
-    Component.onCompleted: syncDiskMetricRequest()
-    Component.onDestruction: {
-        if (_diskMetricRequested)
-            ResourceUsage.requestMetric("disk", false);
-    }
-    onVisibleChanged: syncDiskMetricRequest()
-    onIsPreviewChanged: syncDiskMetricRequest()
 
     // Shadow Effect
     StyledDropShadow {
@@ -83,7 +60,7 @@ AbstractBackgroundWidget {
 
                 Text {
                     text: Translation.tr("STORAGE")
-                    font.family: ndotFont.name
+                    font.family: Appearance.font.family.monospace
                     font.pixelSize: Math.round(13 * root.contentScale)
                     color: WidgetColorScheme.subtextColorOnBg
                     renderType: Text.QtRendering
@@ -93,7 +70,7 @@ AbstractBackgroundWidget {
 
                 Text {
                     text: Math.round(root.diskUsagePct * 100) + "%"
-                    font.family: ndotFont.name
+                    font.family: Appearance.font.family.monospace
                     font.pixelSize: Math.round(18 * root.contentScale)
                     color: root.useAccentColor ? WidgetColorScheme.accentColor : WidgetColorScheme.textColorOnBg
                     renderType: Text.QtRendering
@@ -148,7 +125,7 @@ AbstractBackgroundWidget {
             // Bottom Detail: e.g., "50 / 476 GB"
             Text {
                 text: root.diskUsedGb + " / " + root.diskTotalGb + " GB"
-                font.family: ndotFont.name
+                font.family: Appearance.font.family.monospace
                 font.pixelSize: Math.round(13 * root.contentScale)
                 color: WidgetColorScheme.subtextColorOnBg
                 renderType: Text.QtRendering

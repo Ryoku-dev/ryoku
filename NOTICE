@@ -49,7 +49,10 @@ vaguesyntax (https://github.com/vaguesyntax/ii-vynx) and end-4's
 illogical-impulse (https://github.com/end-4/dots-hyprland). It is a modified
 version: Ryoku runs it over its own desktop, widgets, wallpaper, visualizer and
 depth services, gives it the Ryoku look, and leaves out its lock screen, bar and
-dock editing. ii-p3drovfx is released under the GNU General Public License
+dock editing. Its desktop widgets
+(ryoku/shell/quickshell/stage/modules/ii/background/widgets/) are vendored from
+the registry snapshot at upstream 70cfc1b09 (2026-10-02), faces at about
+2026-10-15. ii-p3drovfx is released under the GNU General Public License
 version 3; the ported portions keep that license, compatible with Ryoku's GPL-3.
 
 Hyprdrive, the Hyprland plugin the ryoku-hyprdrive package builds (the

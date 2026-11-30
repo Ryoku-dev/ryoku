@@ -66,6 +66,16 @@ Item {
     Component.onCompleted: Music.hold(root, root.wanted)
     Component.onDestruction: Music.hold(root, false)
 
+    // One throttled 20 Hz beat drives the rail's travel, the pulse bars and the
+    // play seat's breath, and only while sound moves on a shown widget.
+    property int tick: 0
+    Timer {
+        interval: 50
+        repeat: true
+        running: root.wanted && Media.playing
+        onTriggered: root.tick++
+    }
+
     readonly property string artSource: Music.coverFor(root.player)
 
     ColorQuantizer {
@@ -159,7 +169,7 @@ Item {
             y: 0
             width: root.coverSize
             height: root.coverSize
-            radius: 10 * root.s
+            radius: Theme.radiusTile * root.s
             source: root.artSource
             plate: Theme.tile
             ink: root.dim
@@ -173,13 +183,14 @@ Item {
             width: pulse.implicitWidth + 14 * root.s
             height: 20 * root.s
             radius: height / 2
-            color: Qt.rgba(0, 0, 0, 0.42)
+            color: Qt.rgba(Theme.surface.r, Theme.surface.g, Theme.surface.b, 0.72)
             MusicPulse {
                 id: pulse
                 anchors.centerIn: parent
                 s: root.s
                 live: Media.playing
-                color: "white"
+                tick: root.tick
+                color: Theme.ink
             }
         }
 
@@ -274,6 +285,7 @@ Item {
                 s: root.s
                 frac: root.length > 0 ? Music.elapsed / root.length : 0
                 live: Media.playing
+                tick: root.tick
                 accent: root.accent
                 track: Qt.rgba(root.ink.r, root.ink.g, root.ink.b, 0.16)
                 seekable: root.player !== null && root.player.canSeek
@@ -304,6 +316,7 @@ Item {
                 ink: root.ink
                 inkOnAccent: Theme.surface
                 playing: Media.playing
+                tick: root.tick
                 canPrevious: root.player !== null && root.player.canGoPrevious
                 canNext: root.player !== null && root.player.canGoNext
                 canToggle: root.player !== null && root.player.canTogglePlaying
@@ -331,6 +344,7 @@ Item {
             videoSource: root.videoSource
             coverSource: root.artSource
             showLyrics: root.showLyrics
+            tick: root.tick
         }
     }
 

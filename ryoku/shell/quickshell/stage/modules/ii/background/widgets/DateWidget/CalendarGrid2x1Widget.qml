@@ -95,8 +95,7 @@ AbstractBackgroundWidget {
                             font {
                                 pixelSize: 84
                                 weight: Font.Black
-                                bold: true
-                                family: "Google Sans Flex"
+                                family: Appearance.font.family.title
                                 variableAxes: ({ "wght": 900 })
                             }
                             color: root.textColorOnBg

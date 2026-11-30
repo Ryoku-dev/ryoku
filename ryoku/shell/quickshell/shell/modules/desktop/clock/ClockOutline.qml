@@ -23,7 +23,7 @@ Item {
     // hollow outlined text: a hidden Text measures the run, a Canvas strokes it.
     component Hollow: Item {
         property string txt: ""
-        property color col: "#ffffff"
+        required property color col
         property real ps: 90
         property real lw: 3
         readonly property string fam: Theme.font

@@ -20,12 +20,16 @@ Item {
     property string videoSource: ""
     property string coverSource: ""
     property bool showLyrics: true
-    // WidgetSlot pins a hex here to paint this face's ink; "" keeps the reference white.
+    // the host's shared 20 Hz beat, handed to the rail and the transport.
+    property int tick: 0
+    // WidgetSlot pins a hex here to paint this face's ink; "" keeps the palette ink.
     property string inkColorA: ""
-    readonly property color ink: tall.inkColorA !== "" ? tall.inkColorA : "white"
+    readonly property color ink: tall.inkColorA !== "" ? tall.inkColorA : Theme.ink
+    // the legibility wash is the palette surface, so the ink above reads on it.
+    readonly property color wash: Theme.surface
 
     readonly property real pad: 16 * tall.s
-    readonly property color dim: tall.inkColorA !== "" ? Qt.rgba(Qt.color(tall.inkColorA).r, Qt.color(tall.inkColorA).g, Qt.color(tall.inkColorA).b, 0.72) : Qt.rgba(1, 1, 1, 0.72)
+    readonly property color dim: Qt.rgba(tall.ink.r, tall.ink.g, tall.ink.b, 0.72)
     readonly property var player: Media.player
     readonly property bool seekable: Media.present && !Media.radio
         && tall.player !== null && tall.player.length > 0
@@ -53,10 +57,10 @@ Item {
         Rectangle {
             anchors.fill: parent
             gradient: Gradient {
-                GradientStop { position: 0.0; color: Qt.rgba(0, 0, 0, 0.38) }
-                GradientStop { position: 0.28; color: Qt.rgba(0, 0, 0, 0.0) }
-                GradientStop { position: 0.60; color: Qt.rgba(0, 0, 0, 0.0) }
-                GradientStop { position: 1.0; color: Qt.rgba(0, 0, 0, 0.88) }
+                GradientStop { position: 0.0; color: Qt.rgba(tall.wash.r, tall.wash.g, tall.wash.b, 0.38) }
+                GradientStop { position: 0.28; color: Qt.rgba(tall.wash.r, tall.wash.g, tall.wash.b, 0.0) }
+                GradientStop { position: 0.60; color: Qt.rgba(tall.wash.r, tall.wash.g, tall.wash.b, 0.0) }
+                GradientStop { position: 1.0; color: Qt.rgba(tall.wash.r, tall.wash.g, tall.wash.b, 0.88) }
             }
         }
 
@@ -79,7 +83,7 @@ Item {
             font.pixelSize: 22 * tall.s
             font.weight: Font.DemiBold
             style: Text.Raised
-            styleColor: Qt.rgba(0, 0, 0, 0.55)
+            styleColor: Qt.rgba(tall.wash.r, tall.wash.g, tall.wash.b, 0.55)
         }
 
         // foot: title / artist, the seek rail and the three transport moves.
@@ -102,7 +106,7 @@ Item {
                 font.pixelSize: 19 * tall.s
                 font.weight: Font.DemiBold
                 style: Text.Raised
-                styleColor: Qt.rgba(0, 0, 0, 0.5)
+                styleColor: Qt.rgba(tall.wash.r, tall.wash.g, tall.wash.b, 0.5)
             }
             Text {
                 width: parent.width
@@ -127,6 +131,7 @@ Item {
                     s: tall.s
                     frac: tall.length > 0 ? Music.elapsed / tall.length : 0
                     live: Media.playing
+                    tick: tall.tick
                     accent: tall.accent
                     track: Qt.rgba(tall.ink.r, tall.ink.g, tall.ink.b, 0.26)
                     seekable: tall.player !== null && tall.player.canSeek
@@ -156,6 +161,7 @@ Item {
                     ink: tall.ink
                     inkOnAccent: Theme.surface
                     playing: Media.playing
+                    tick: tall.tick
                     canPrevious: tall.player !== null && tall.player.canGoPrevious
                     canNext: tall.player !== null && tall.player.canGoNext
                     canToggle: tall.player !== null && tall.player.canTogglePlaying

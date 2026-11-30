@@ -31,12 +31,6 @@ AbstractBackgroundWidget {
     implicitWidth: 240 * contentScale
     implicitHeight: 120 * contentScale
 
-    // Font Loader for Ndot 57
-    FontLoader {
-        id: ndotFont
-        source: "file://" + Directories.assetsPath + "/fonts/Ndot57-Regular.otf"
-    }
-
     // Resource Data
     readonly property real ramUsagePct: ResourceUsage.memoryUsedPercentage
     readonly property string ramUsedGb: (ResourceUsage.memoryUsed / (1024 * 1024)).toFixed(1)
@@ -66,7 +60,7 @@ AbstractBackgroundWidget {
 
                 Text {
                     text: Translation.tr("MEMORY")
-                    font.family: ndotFont.name
+                    font.family: Appearance.font.family.monospace
                     font.pixelSize: Math.round(13 * root.contentScale)
                     color: WidgetColorScheme.subtextColorOnBg
                     renderType: Text.QtRendering
@@ -76,7 +70,7 @@ AbstractBackgroundWidget {
 
                 Text {
                     text: Math.round(root.ramUsagePct * 100) + "%"
-                    font.family: ndotFont.name
+                    font.family: Appearance.font.family.monospace
                     font.pixelSize: Math.round(18 * root.contentScale)
                     color: root.useAccentColor ? WidgetColorScheme.accentColor : WidgetColorScheme.textColorOnBg
                     renderType: Text.QtRendering
@@ -131,7 +125,7 @@ AbstractBackgroundWidget {
             // Bottom Detail: e.g., "4.2 / 16.0 GB"
             Text {
                 text: root.ramUsedGb + " / " + root.ramTotalGb + " GB"
-                font.family: ndotFont.name
+                font.family: Appearance.font.family.monospace
                 font.pixelSize: Math.round(13 * root.contentScale)
                 color: WidgetColorScheme.subtextColorOnBg
                 renderType: Text.QtRendering

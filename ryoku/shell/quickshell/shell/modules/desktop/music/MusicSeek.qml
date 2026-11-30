@@ -6,15 +6,18 @@ import "../Singletons"
 // click anywhere on it to seek.
 //
 // The wave is painted once into a canvas one wavelength wider than the rail and
-// then translated, so motion costs a transform rather than a repaint per frame.
-// A canvas repainted every frame here is a known battery and memory sink
-// (components/WaveMeter.qml carries that scar).
+// then translated by the host's shared tick, so motion costs a transform at
+// 20 Hz rather than a repaint per frame. A canvas repainted every frame here is
+// a known battery and memory sink (components/WaveMeter.qml carries that scar).
 Item {
     id: rail
 
     property real s: 1
     property real frac: 0
     property bool live: false
+    // the host's shared 20 Hz beat; one wavelength of travel per 22 beats, so
+    // the crest pattern repeats seamlessly and reads as flowing.
+    property int tick: 0
     property color accent: Theme.accent
     property color track: Theme.hair
     property bool seekable: true
@@ -25,8 +28,7 @@ Item {
     readonly property real wavelength: 15 * rail.s
     readonly property real thickness: 2.2 * rail.s
     readonly property real clamped: Math.max(0, Math.min(1, rail.frac))
-    // where the painted wave currently sits; driven by the travel animation.
-    property real phase: 0
+    readonly property real phase: -rail.wavelength * (1 - (rail.tick % 22) / 22)
 
     implicitHeight: 16 * rail.s
 
@@ -90,18 +92,6 @@ Item {
             }
 
         }
-    }
-
-    // one wavelength of travel per cycle, so the crest pattern repeats seamlessly
-    // and the wave reads as flowing rather than sliding.
-    NumberAnimation {
-        target: rail
-        property: "phase"
-        running: rail.live && rail.visible
-        loops: Animation.Infinite
-        from: -rail.wavelength
-        to: 0
-        duration: 1100
     }
 
     Rectangle {

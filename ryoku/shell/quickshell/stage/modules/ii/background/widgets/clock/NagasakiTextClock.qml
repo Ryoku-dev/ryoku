@@ -12,15 +12,9 @@ AbstractBackgroundWidget {
     configEntryName: "nagasaki_text"
 
     readonly property real configSize: Config.options.background.widgets.nagasaki_text.size ?? 200
-    // The square fits the condensed Nagasaki digits; any other face is wider,
-    // and the box grows with it so the widget's frame covers what it draws.
+    // The box grows with the digits so the widget's frame covers what it draws.
     implicitWidth: Math.max(configSize, Math.ceil(timeLabel.implicitWidth))
     implicitHeight: configSize
-
-    FontLoader {
-        id: nagasakiFont
-        source: "file://" + Directories.assetsPath + "/fonts/nagasaki.ttf"
-    }
 
     readonly property string hour: DateTime.time.split(":")[0].padStart(2, "0")
     readonly property string minute: DateTime.time.split(":")[1].split(" ")[0].padStart(2, "0")
@@ -36,7 +30,8 @@ AbstractBackgroundWidget {
         anchors.centerIn: parent
         anchors.verticalCenterOffset: root.height * 0.12
         text: root.timeText
-        font.family: nagasakiFont.name
+        font.family: Appearance.font.family.title
+        font.weight: Font.Black
         font.pixelSize: root.height * 0.8
         color: root.textColor
         horizontalAlignment: Text.AlignHCenter

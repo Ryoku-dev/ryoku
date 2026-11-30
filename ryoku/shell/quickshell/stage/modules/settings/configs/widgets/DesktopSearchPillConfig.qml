@@ -110,34 +110,6 @@ ContentPage {
                 }
             }
 
-            ContentSubsectionLabel { text: Translation.tr("AI Chat Logo") }
-
-            ConfigSelectionArray {
-                currentValue: Config.options.background.widgets.search_pill.aiLogo ?? "symbol"
-                onSelected: value => Config.options.background.widgets.search_pill.aiLogo = value
-                options: [
-                    { displayName: Translation.tr("Symbol"), icon: "neurology", value: "symbol" },
-                    { displayName: Translation.tr("Gemini"), icon: "auto_awesome", value: "gemini" },
-                    { displayName: Translation.tr("OpenAI"), icon: "neurology", value: "openai" },
-                    { displayName: Translation.tr("Claude"), icon: "psychology", value: "claude" },
-                    { displayName: Translation.tr("DeepSeek"), icon: "smart_toy", value: "deepseek" },
-                    { displayName: Translation.tr("OpenCode"), icon: "code", value: "opencode" },
-                    { displayName: Translation.tr("Ollama"), icon: "memory", value: "ollama" },
-                    { displayName: Translation.tr("Mistral"), icon: "air", value: "mistral" },
-                    { displayName: Translation.tr("OpenRouter"), icon: "route", value: "openrouter" },
-                    { displayName: Translation.tr("Antigravity"), icon: "rocket_launch", value: "antigravity" },
-                    { displayName: Translation.tr("Arch"), icon: "computer", value: "arch" },
-                    { displayName: Translation.tr("CachyOS"), icon: "computer", value: "cachyos" },
-                    { displayName: Translation.tr("Debian"), icon: "computer", value: "debian" },
-                    { displayName: Translation.tr("EndeavourOS"), icon: "computer", value: "endeavouros" },
-                    { displayName: Translation.tr("Fedora"), icon: "computer", value: "fedora" },
-                    { displayName: Translation.tr("Gentoo"), icon: "computer", value: "gentoo" },
-                    { displayName: Translation.tr("NixOS"), icon: "computer", value: "nixos" },
-                    { displayName: Translation.tr("Ubuntu"), icon: "computer", value: "ubuntu" },
-                    { displayName: Translation.tr("Linux"), icon: "computer", value: "linux" }
-                ]
-            }
-
             ContentSubsectionLabel { text: Translation.tr("Button 1 Action (Left)") }
 
             ConfigSelectionArray {
@@ -145,7 +117,7 @@ ContentPage {
                 onSelected: value => Config.options.background.widgets.search_pill.action1 = value
                 options: [
                     { displayName: Translation.tr("Music Recognition"), icon: "music_note", value: "music_rec" },
-                    { displayName: Translation.tr("AI Chat"), icon: "neurology", value: "ai_chat" },
+                    { displayName: Translation.tr("Search and downloads"), icon: "travel_explore", value: "ai_chat" },
                     { displayName: Translation.tr("Translator"), icon: "translate", value: "translator" },
                     { displayName: Translation.tr("Search Overlay"), icon: "search", value: "search" },
                     { displayName: Translation.tr("Wallpapers"), icon: "wallpaper", value: "wallpapers" },
@@ -163,7 +135,7 @@ ContentPage {
                 currentValue: Config.options.background.widgets.search_pill.action2 ?? "music_rec"
                 onSelected: value => Config.options.background.widgets.search_pill.action2 = value
                 options: [
-                    { displayName: Translation.tr("AI Chat"), icon: "neurology", value: "ai_chat" },
+                    { displayName: Translation.tr("Search and downloads"), icon: "travel_explore", value: "ai_chat" },
                     { displayName: Translation.tr("Music Recognition"), icon: "music_note", value: "music_rec" },
                     { displayName: Translation.tr("Translator"), icon: "translate", value: "translator" },
                     { displayName: Translation.tr("Search Overlay"), icon: "search", value: "search" },
@@ -183,7 +155,7 @@ ContentPage {
                 onSelected: value => Config.options.background.widgets.search_pill.action3 = value
                 options: [
                     { displayName: Translation.tr("Search Overlay"), icon: "search", value: "search" },
-                    { displayName: Translation.tr("AI Chat"), icon: "neurology", value: "ai_chat" },
+                    { displayName: Translation.tr("Search and downloads"), icon: "travel_explore", value: "ai_chat" },
                     { displayName: Translation.tr("Music Recognition"), icon: "music_note", value: "music_rec" },
                     { displayName: Translation.tr("Translator"), icon: "translate", value: "translator" },
                     { displayName: Translation.tr("Wallpapers"), icon: "wallpaper", value: "wallpapers" },

@@ -42,15 +42,13 @@ AbstractBackgroundWidget {
         return path.startsWith("file://") ? path : ("file://" + path);
     }
 
-    readonly property bool isAnimated: {
-        const lower = root.cleanSource.toLowerCase();
-        return lower.includes(".gif") || lower.includes(".webp");
-    }
+    // Only GIFs go through AnimatedImage: most webps are stills.
+    readonly property bool isAnimated: root.cleanSource.toLowerCase().endsWith(".gif")
 
     readonly property bool shouldPlay: {
-        return root.visible && root.opacity > 0 && root.isAnimated
+        return root.live && root.isAnimated
             && !GlobalStates.screenLocked
-            && !root.activeWorkspaceHasWindows;
+            && !root.activeWorkspaceHasWindows();
     }
 
     // The photo is minified straight down to the widget box by the GPU's 2x2 tap,
@@ -150,5 +148,11 @@ AbstractBackgroundWidget {
                 }
             }
         }
+    }
+
+    PhotoDropArea {
+        anchors.fill: outerCircle
+        entryName: root.configEntryName
+        shapeMode: "circle"
     }
 }

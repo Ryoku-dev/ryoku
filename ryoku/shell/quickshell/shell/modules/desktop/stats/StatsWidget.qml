@@ -2,14 +2,14 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import shell.services
 import Ryoku.Ui.Singletons as Ui
+import Lithic as L
 import "../Singletons"
 
 // System stats panel for the wallpaper: a CPU area chart, ticked metric rows, a
 // dual-line network chart, a disk-usage bar and a block of temps/battery. It is
-// a 1:1 copy of the design preview (/tmp/refimg/p3_stats.qml): every
-// coordinate, font, size and weight is verbatim; sample values are swapped for
-// live feeds, and text ink follows the wallpaper luminance under the widget so
-// it reads on any backdrop.
+// a 1:1 copy of the design preview (/tmp/refimg/p3_stats.qml) in layout; sample
+// values are swapped for live feeds, text ink follows the wallpaper luminance
+// under the widget, and the metric ticks wear the palette's mineral accents.
 //
 // The design is built at its native 521x916 inside `box` and scaled by root.s,
 // so at s=1 the output is pixel-identical to the preview. CPU/mem/temp come from
@@ -95,9 +95,9 @@ Item {
             property string value: ""
             property color tick: "transparent"
             width: box.width; height: 30
-            Rectangle { x: box.lx - 18; anchors.verticalCenter: parent.verticalCenter; width: 4; height: 20; radius: 1; color: parent.tick; visible: parent.tick.a > 0 }
-            Text { x: box.lx; anchors.verticalCenter: parent.verticalCenter; text: parent.label; color: box.ink; font.family: "Inter"; font.pixelSize: 20; font.weight: Font.Medium }
-            Text { x: box.rx - implicitWidth; anchors.verticalCenter: parent.verticalCenter; text: parent.value; color: box.ink; font.family: "Inter"; font.pixelSize: 20; font.weight: Font.Medium }
+            Rectangle { x: box.lx - 18; anchors.verticalCenter: parent.verticalCenter; width: 4; height: 20; radius: Theme.radius; color: parent.tick; visible: parent.tick.a > 0 }
+            Text { x: box.lx; anchors.verticalCenter: parent.verticalCenter; text: parent.label; color: box.ink; font.family: Theme.font; font.pixelSize: 20; font.weight: Font.Medium }
+            Text { x: box.rx - implicitWidth; anchors.verticalCenter: parent.verticalCenter; text: parent.value; color: box.ink; font.family: Theme.font; font.pixelSize: 20; font.weight: Font.Medium }
         }
 
 
@@ -133,8 +133,8 @@ Item {
 
         Column {
             y: 150; width: parent.width; spacing: 0
-            Row1 { label: "CPU"; value: (Sysinfo.cpu*100).toFixed(1)+"%"; tick: "#8fb7c9" }
-            Row1 { label: "GPU"; value: StatsFeed.gpuPct+"%"; tick: "#8fb7c9" }
+            Row1 { label: Ui.I18n.tr("CPU"); value: (Sysinfo.cpu*100).toFixed(1)+"%"; tick: L.Lithic.lapis }
+            Row1 { label: Ui.I18n.tr("GPU"); value: StatsFeed.gpuPct+"%"; tick: L.Lithic.lapis }
             Row1 { label: Ui.I18n.tr("Memory"); value: Sysinfo.memUsedGiB.toFixed(1)+" GiB" }
             Row1 { label: Ui.I18n.tr("GPU Power"); value: StatsFeed.gpuPowerW.toFixed(0)+" W" }
         }
@@ -151,7 +151,7 @@ Item {
                     required property int index
                     required property string modelData
                     y: index * (parent.height - implicitHeight) / 4
-                    text: modelData; color: box.dim; font.family: "Inter"; font.pixelSize: 15; font.weight: Font.Normal
+                    text: modelData; color: box.dim; font.family: Theme.font; font.pixelSize: 15; font.weight: Font.Normal
                 }
             }
         }
@@ -161,29 +161,33 @@ Item {
             property var dn: StatsFeed.netDownHist
             property var up: StatsFeed.netUpHist
             property real peak: root.netMax
+            property color upCol: L.Lithic.jasper
+            property color dnCol: L.Lithic.lapis
             onDnChanged: requestPaint()
             onUpChanged: requestPaint()
             onPeakChanged: requestPaint()
+            onUpColChanged: requestPaint()
+            onDnColChanged: requestPaint()
             onPaint: {
                 var c = getContext("2d"); c.reset();
                 var pk = netCanvas.peak > 0 ? netCanvas.peak : 1;
                 function line(arr,col){ if(!arr||arr.length<2) return; c.beginPath(); var n=arr.length,dx=width/(n-1);
                     for(var i=0;i<n;i++){var f=Math.max(0,Math.min(1,arr[i]/pk)); var yy=height-f*height; if(i===0)c.moveTo(0,yy);else c.lineTo(i*dx,yy);}
-                    c.lineWidth=1.6; c.strokeStyle=col; c.stroke(); }
-                line(netCanvas.up,"rgba(224,150,170,0.9)"); line(netCanvas.dn,"rgba(140,170,220,0.9)");
+                    c.lineWidth=1.6; c.strokeStyle=Qt.rgba(col.r, col.g, col.b, 0.9); c.stroke(); }
+                line(netCanvas.up, netCanvas.upCol); line(netCanvas.dn, netCanvas.dnCol);
             }
             Component.onCompleted: requestPaint()
         }
         Column {
             y: 430; width: parent.width; spacing: 0
-            Row1 { label: Ui.I18n.tr("Download Rate"); value: root.fmtRate(StatsFeed.downBps); tick: "#8caadc" }
-            Row1 { label: Ui.I18n.tr("Upload Rate"); value: root.fmtRate(StatsFeed.upBps); tick: "#e096aa" }
+            Row1 { label: Ui.I18n.tr("Download Rate"); value: root.fmtRate(StatsFeed.downBps); tick: L.Lithic.lapis }
+            Row1 { label: Ui.I18n.tr("Upload Rate"); value: root.fmtRate(StatsFeed.upBps); tick: L.Lithic.jasper }
         }
 
         // ---- disk progress ----
         Rectangle {
-            x: 64; y: 540; width: 392; height: 10; radius: 5; color: "#2a2d33"
-            Rectangle { width: parent.width*root.diskFrac; height: parent.height; radius: 5; color: "#bfe4c9" }
+            x: 64; y: 540; width: 392; height: 10; radius: Theme.radiusTile; color: Qt.rgba(box.dim.r, box.dim.g, box.dim.b, 0.25)
+            Rectangle { width: parent.width*root.diskFrac; height: parent.height; radius: Theme.radiusTile; color: L.Lithic.jade }
         }
         Column {
             y: 576; width: parent.width; spacing: 0
@@ -194,11 +198,11 @@ Item {
         // ---- temps / battery ----
         Column {
             y: 700; width: parent.width; spacing: 0
-            Row1 { label: Ui.I18n.tr("CPU Temperature"); value: Sysinfo.tempC.toFixed(1)+" \u00b0C"; tick: "#8caadc" }
-            Row1 { label: Ui.I18n.tr("GPU Temperature"); value: StatsFeed.gpuTempC.toFixed(0)+" \u00b0C"; tick: "#b79ae0" }
-            Row1 { label: Ui.I18n.tr("Charging Rate"); value: Math.abs(Battery.rateW).toFixed(1)+" W"; tick: "#8fd0c4" }
-            Row1 { label: Ui.I18n.tr("Fan Speed"); value: StatsFeed.fanRpm.toLocaleString(Qt.locale(), 'f', 1)+" RPM"; tick: "#cdd68a" }
-            Row1 { label: Ui.I18n.tr("Battery"); value: Battery.pct+"%"; tick: "#e096aa" }
+            Row1 { label: Ui.I18n.tr("CPU Temperature"); value: Sysinfo.tempC.toFixed(1)+" \u00b0C"; tick: L.Lithic.lapis }
+            Row1 { label: Ui.I18n.tr("GPU Temperature"); value: StatsFeed.gpuTempC.toFixed(0)+" \u00b0C"; tick: L.Lithic.amber }
+            Row1 { label: Ui.I18n.tr("Charging Rate"); value: Math.abs(Battery.rateW).toFixed(1)+" W"; tick: L.Lithic.jade }
+            Row1 { label: Ui.I18n.tr("Fan Speed"); value: StatsFeed.fanRpm.toLocaleString(Qt.locale(), 'f', 1)+" RPM"; tick: L.Lithic.gold }
+            Row1 { label: Ui.I18n.tr("Battery"); value: Battery.pct+"%"; tick: L.Lithic.jasper }
         }
     }
 }

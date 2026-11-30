@@ -37,14 +37,10 @@ AbstractBackgroundWidget {
         return Translation.tr("Calculating...");
     }
 
-    // Charging turns the card a fixed light green, so its bars and text take a
-    // fixed dark green: a palette accent is light on a dark theme and vanished
-    // against it.
-    readonly property color lightGreenCharging: "#c4f3a6"
-    readonly property color darkGreenOnCharging: "#1f3a10"
-
-    readonly property color activeCardBg: root.isCharging ? root.lightGreenCharging : WidgetColorScheme.cardBgColor
-    readonly property color activeAccentColor: root.isCharging ? root.darkGreenOnCharging : WidgetColorScheme.accentColor
+    // Charging fills the card with the accent, so its bars and text take the
+    // on-accent ink: the plain accent would vanish against its own fill.
+    readonly property color activeCardBg: root.isCharging ? WidgetColorScheme.accentColor : WidgetColorScheme.cardBgColor
+    readonly property color activeAccentColor: root.isCharging ? WidgetColorScheme.onAccentColor : WidgetColorScheme.accentColor
 
     StyledRectangularShadow {
         id: bgShadow
@@ -83,8 +79,8 @@ AbstractBackgroundWidget {
                         pixelSize: 34
                         weight: Font.Normal
                         bold: false
-                        family: "Google Sans Flex"
-                        variableAxes: ({ "wght": 600, "ROND": 100 })
+                        family: Appearance.font.family.title
+                        variableAxes: ({ "wght": 600 })
                     }
                 }
             }
@@ -160,7 +156,7 @@ AbstractBackgroundWidget {
                 font {
                     pixelSize: 17
                     weight: Font.Medium
-                    family: "Google Sans Flex"
+                    family: Appearance.font.family.main
                 }
             }
         }

@@ -81,11 +81,10 @@ AbstractBackgroundWidget {
             width: root.cellW
             height: root.cellH
             font {
-                family: "Google Sans Flex"
-                weight: 1000
-                bold: true
+                family: Appearance.font.family.title
+                weight: Font.Black
                 pixelSize: root.glyphPixelSize
-                variableAxes: ({ "wght": 1000 })
+                variableAxes: ({ "wght": 900 })
             }
             horizontalAlignment: Text.AlignHCenter
             verticalAlignment: Text.AlignVCenter

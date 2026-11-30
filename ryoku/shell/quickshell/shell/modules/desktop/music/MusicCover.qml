@@ -1,5 +1,6 @@
 import QtQuick
 import Quickshell.Widgets
+import "../Singletons"
 import "../../../components"
 
 // The sleeve: one square plate that crossfades to the next cover instead of
@@ -10,9 +11,9 @@ Item {
     id: cover
 
     property string source: ""
-    property real radius: 10
-    property color plate: "#1a1a1a"
-    property color ink: "#888888"
+    property real radius: Theme.radiusTile
+    property color plate: Theme.tile
+    property color ink: Theme.inkDim
     property real s: 1
 
     property string frontSrc: ""

@@ -74,11 +74,10 @@ AbstractBackgroundWidget {
             width: root.tileW
             height: root.tileH
             font {
-                family: "Google Sans Flex"
-                weight: 1000
-                bold: true
+                family: Appearance.font.family.title
+                weight: Font.Black
                 pixelSize: root.glyphSize
-                variableAxes: ({ "wght": 1000 })
+                variableAxes: ({ "wght": 900 })
             }
             horizontalAlignment: Text.AlignHCenter
             verticalAlignment: Text.AlignVCenter

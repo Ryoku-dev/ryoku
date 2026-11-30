@@ -61,7 +61,6 @@ AbstractBackgroundWidget {
     readonly property real cfgHourPixelSize: Config.ready ? (Config.options.background.widgets.concentric_clock.hourPixelSize ?? 30) : 30
     readonly property int cfgHourFontWeight: Config.ready ? (Config.options.background.widgets.concentric_clock.hourFontWeight ?? 600) : 600
     readonly property int cfgHourFontWidth: Config.ready ? (Config.options.background.widgets.concentric_clock.hourFontWidth ?? 85) : 85
-    readonly property int cfgHourFontRound: Config.ready ? (Config.options.background.widgets.concentric_clock.hourFontRound ?? 100) : 100
 
     readonly property color clockBgColor: root.cfgUseBlackBg ? WidgetColorScheme.m3colors.m3shadow : WidgetColorScheme.cardBgColor
 
@@ -205,7 +204,6 @@ AbstractBackgroundWidget {
                         customPixelSize: root.cfgHourPixelSize
                         customWeight: root.cfgHourFontWeight
                         customWidth: root.cfgHourFontWidth
-                        customRound: root.cfgHourFontRound
                     }
                 }
 

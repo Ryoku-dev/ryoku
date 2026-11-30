@@ -15,6 +15,8 @@ Row {
     // change handler for `accent` and drop the assignment.
     property color inkOnAccent: Theme.surface
     property bool playing: false
+    // the host's shared 20 Hz beat; the play seat breathes on a 40-beat cycle.
+    property int tick: 0
     property bool canPrevious: false
     property bool canNext: false
     property bool canToggle: false
@@ -47,13 +49,7 @@ Row {
             height: width
             radius: width / 2
             color: transport.accent
-            opacity: 0.18
-            SequentialAnimation on opacity {
-                running: move.pulsing && move.visible
-                loops: Animation.Infinite
-                NumberAnimation { to: 0.08; duration: 1000; easing.type: Easing.InOutSine }
-                NumberAnimation { to: 0.26; duration: 1000; easing.type: Easing.InOutSine }
-            }
+            opacity: move.pulsing ? 0.17 + 0.09 * Math.sin(transport.tick * 0.157) : 0.18
         }
         Rectangle {
             anchors.fill: parent

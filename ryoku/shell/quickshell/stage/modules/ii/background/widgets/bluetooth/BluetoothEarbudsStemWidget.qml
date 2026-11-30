@@ -206,8 +206,8 @@ AbstractBackgroundWidget {
                     pixelSize: 44
                     weight: Font.Bold
                     bold: true
-                    family: "Google Sans Flex"
-                    variableAxes: ({ "wght": 800, "RNDS": 100 })
+                    family: Appearance.font.family.title
+                    variableAxes: ({ "wght": 800 })
                 }
             }
         }

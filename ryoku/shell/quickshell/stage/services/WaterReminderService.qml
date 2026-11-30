@@ -17,6 +17,8 @@ Singleton {
     readonly property bool enabled: configured && (Config.options.background.widgets.water_reminder.enable ?? false)
     readonly property int dailyGoal: configured ? (Config.options.background.widgets.water_reminder.dailyGoal || 8) : 8
     readonly property int intervalHours: configured ? (Config.options.background.widgets.water_reminder.intervalHours || 2) : 2
+    // Live water_reminder faces; the reminder timer runs only while one exists.
+    property int claims: 0
 
     property int glassesDrunk: 0
     property bool goalReached: dailyGoal > 0 && glassesDrunk >= dailyGoal
@@ -171,7 +173,7 @@ Singleton {
     Timer {
         interval: 60000
         repeat: true
-        running: true
+        running: root.enabled && root.claims > 0
         onTriggered: root._check()
     }
 

@@ -31,32 +31,9 @@ AbstractBackgroundWidget {
     implicitWidth: 240 * contentScale
     implicitHeight: 120 * contentScale
 
-    // Font Loader for Ndot 57
-    FontLoader {
-        id: ndotFont
-        source: "file://" + Directories.assetsPath + "/fonts/Ndot57-Regular.otf"
-    }
-
     // Resource Data
     readonly property real cpuUsagePct: ResourceUsage.cpuUsage
     readonly property real cpuTemp: ResourceUsage.cpuTemp
-    property bool _temperatureMetricRequested: false
-
-    function syncTemperatureMetricRequest() {
-        const wanted = root.visible && !root.isPreview;
-        if (_temperatureMetricRequested === wanted)
-            return;
-        ResourceUsage.requestMetric("temperature", wanted);
-        _temperatureMetricRequested = wanted;
-    }
-
-    Component.onCompleted: syncTemperatureMetricRequest()
-    Component.onDestruction: {
-        if (_temperatureMetricRequested)
-            ResourceUsage.requestMetric("temperature", false);
-    }
-    onVisibleChanged: syncTemperatureMetricRequest()
-    onIsPreviewChanged: syncTemperatureMetricRequest()
 
     readonly property string detailText: {
         if (root.cpuTemp > 0)
@@ -88,7 +65,7 @@ AbstractBackgroundWidget {
 
                 Text {
                     text: Translation.tr("CPU")
-                    font.family: ndotFont.name
+                    font.family: Appearance.font.family.monospace
                     font.pixelSize: Math.round(13 * root.contentScale)
                     color: WidgetColorScheme.subtextColorOnBg
                     renderType: Text.QtRendering
@@ -98,7 +75,7 @@ AbstractBackgroundWidget {
 
                 Text {
                     text: Math.round(root.cpuUsagePct * 100) + "%"
-                    font.family: ndotFont.name
+                    font.family: Appearance.font.family.monospace
                     font.pixelSize: Math.round(18 * root.contentScale)
                     color: root.useAccentColor ? WidgetColorScheme.accentColor : WidgetColorScheme.textColorOnBg
                     renderType: Text.QtRendering
@@ -153,7 +130,7 @@ AbstractBackgroundWidget {
             // Bottom Detail: e.g., "42°C · PROCESSOR"
             Text {
                 text: root.detailText
-                font.family: ndotFont.name
+                font.family: Appearance.font.family.monospace
                 font.pixelSize: Math.round(13 * root.contentScale)
                 color: WidgetColorScheme.subtextColorOnBg
                 renderType: Text.QtRendering

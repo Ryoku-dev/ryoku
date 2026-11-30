@@ -215,8 +215,8 @@ AbstractBackgroundWidget {
                     bottomLeftRadius: Appearance.rounding.full
                     bottomRightRadius: Appearance.rounding.full
                     colBackground: "transparent"
-                    colBackgroundHover: Qt.rgba(1, 1, 1, 0.1)
-                    colRipple: Qt.rgba(1, 1, 1, 0.2)
+                    colBackgroundHover: ColorUtils.transparentize(root.textColorOnBg, 0.9)
+                    colRipple: ColorUtils.transparentize(root.textColorOnBg, 0.8)
 
                     MaterialSymbol {
                         anchors.centerIn: parent

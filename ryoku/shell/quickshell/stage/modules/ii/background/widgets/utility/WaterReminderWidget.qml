@@ -16,6 +16,11 @@ AbstractBackgroundWidget {
     implicitWidth: 240
     implicitHeight: 240
 
+    // Reminders tick only while a face exists, not while it is visible: they
+    // must still fire with windows over the desktop.
+    Component.onCompleted: WaterReminderService.claims++
+    Component.onDestruction: WaterReminderService.claims--
+
     // Theme palette tokens from WidgetColorScheme (same usage as other utility widgets).
     readonly property color cardBgColor: WidgetColorScheme.cardBgColor
     readonly property color textColorOnBg: WidgetColorScheme.textColorOnBg

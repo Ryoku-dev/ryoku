@@ -110,7 +110,7 @@ AbstractBackgroundWidget {
 
             Rectangle {
                 anchors.fill: parent
-                color: Qt.rgba(1, 1, 1, 0.12)
+                color: ColorUtils.transparentize(WidgetColorScheme.colors.colOnLayer0, 0.88)
                 radius: Appearance.rounding.normal
                 visible: dropArea.containsDrag
                 border.width: 0
@@ -182,7 +182,7 @@ AbstractBackgroundWidget {
                     Rectangle {
                         anchors.fill: parent
                         radius: Appearance.rounding.normal
-                        color: Qt.rgba(0, 0, 0, 0.3)
+                        color: WidgetColorScheme.colors.colSurfaceContainerHighest
                         clip: true
 
                         Image {
@@ -322,8 +322,8 @@ AbstractBackgroundWidget {
                     bottomLeftRadius: Appearance.rounding.full
                     bottomRightRadius:Appearance.rounding.full
                     colBackground:      "transparent"
-                    colBackgroundHover: Qt.rgba(1, 1, 1, 0.12)
-                    colRipple:          Qt.rgba(1, 1, 1, 0.24)
+                    colBackgroundHover: ColorUtils.transparentize(WidgetColorScheme.colors.colOnLayer0, 0.88)
+                    colRipple:          ColorUtils.transparentize(WidgetColorScheme.colors.colOnLayer0, 0.76)
 
                     MaterialSymbol {
                         anchors.centerIn: parent
@@ -345,8 +345,8 @@ AbstractBackgroundWidget {
                     bottomLeftRadius: Appearance.rounding.full
                     bottomRightRadius:Appearance.rounding.full
                     colBackground:      "transparent"
-                    colBackgroundHover: Qt.rgba(1, 1, 1, 0.12)
-                    colRipple:          Qt.rgba(1, 1, 1, 0.24)
+                    colBackgroundHover: ColorUtils.transparentize(WidgetColorScheme.colors.colOnLayer0, 0.88)
+                    colRipple:          ColorUtils.transparentize(WidgetColorScheme.colors.colOnLayer0, 0.76)
 
                     MaterialSymbol {
                         anchors.centerIn: parent

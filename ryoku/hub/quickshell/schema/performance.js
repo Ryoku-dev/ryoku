@@ -44,20 +44,8 @@ var rows = [
       keywords: ["ambient bar motion", "drift", "idle animation", "bar animation", "silent"],
       control: "toggle", bind: perf("ambientBarMotion"), "default": false },
 
-    { id: "unload-widgets", section: "unload", label: "Unload covered widgets",
-      detail: "Desktop widgets leave memory while windows cover every display",
-      keywords: ["memory", "ram", "widgets", "covered", "park"],
-      control: "toggle", bind: perf("unloadWidgetsWhenCovered"), "default": true },
     { id: "unload-visualizer", section: "unload", label: "Unload the music visualizer",
       detail: "Frees about 250 MB after 30 seconds of silence",
       keywords: ["memory", "ram", "visualiser", "visualizer", "cava", "audio"],
-      control: "toggle", bind: perf("unloadVisualizerWhenSilent"), "default": true },
-    { id: "unload-launcher", section: "unload", label: "Unload the app launcher",
-      detail: "Frees about 250 MB a minute after it closes; the next open takes a moment longer",
-      keywords: ["memory", "ram", "launcher", "app search"],
-      control: "toggle", bind: perf("unloadLauncherWhenIdle"), "default": true },
-    { id: "unload-overview", section: "unload", label: "Unload the overview",
-      detail: "Frees about 250 MB a minute after the overview closes",
-      keywords: ["memory", "ram", "overview", "expose", "super tab"],
-      control: "toggle", bind: perf("unloadOverviewWhenIdle"), "default": true }
+      control: "toggle", bind: perf("unloadVisualizerWhenSilent"), "default": true }
 ];

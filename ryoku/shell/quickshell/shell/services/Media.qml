@@ -21,12 +21,18 @@ Singleton {
             && String(p.trackTitle || "").indexOf("LIVE · ") === 0;
     }
 
+    // A name left on the bus by a player that already quit answers no property
+    // reads, so its Identity (which MPRIS requires) never arrives: no player.
+    function isCandidate(p) {
+        return !!p && (p.identity || "").length > 0 && !root.isWallpaper(p);
+    }
+
     // Sticky pick: keep the player already on screen while it is still sounding,
     // so a second player (a browser tab, a game bleep, an Apple Music client next
     // to a video) cannot steal the pick and reload the cover and lyrics mid-song.
     // Only move on when the current one stops or leaves the set.
     function pick(players, cur) {
-        var list = players.filter(function(p) { return p && !root.isWallpaper(p); });
+        var list = players.filter(root.isCandidate);
         if (list.length === 0)
             return null;
         var curOk = cur && list.indexOf(cur) !== -1;
@@ -49,9 +55,7 @@ Singleton {
             root.player = next;
     }
     readonly property var playerSet: Mpris.players ? Mpris.players.values : []
-    readonly property int candidateCount: root.playerSet.filter(function(p) {
-        return p && !root.isWallpaper(p);
-    }).length
+    readonly property int candidateCount: root.playerSet.filter(root.isCandidate).length
     onPlayerSetChanged: root.repick()
 
     Instantiator {
@@ -61,6 +65,7 @@ Singleton {
             target: modelData
             function onIsPlayingChanged() { root.repick(); }
             function onMetadataChanged() { root.repick(); }
+            function onIdentityChanged() { root.repick(); }
         }
     }
 

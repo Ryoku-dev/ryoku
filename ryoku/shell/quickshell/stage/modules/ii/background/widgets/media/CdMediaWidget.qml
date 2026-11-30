@@ -3,7 +3,6 @@ import QtQuick.Layouts
 import QtQuick.Controls
 import Qt5Compat.GraphicalEffects
 import Quickshell
-import Quickshell.Io
 import Quickshell.Services.Mpris
 import stage
 import stage.services
@@ -50,7 +49,8 @@ AbstractBackgroundWidget {
     readonly property MprisPlayer player: MprisController.activePlayer
     readonly property bool isPlaying: MprisController.isPlaying
     readonly property var activeTrack: MprisController.activeTrack
-    readonly property string rawArtUrl: MprisController.artUrl
+    // MprisController only hands out a local cover, so the Image loads it as is.
+    readonly property string effectiveArtSource: MprisController.artUrl
 
     readonly property string songTitle: activeTrack ? activeTrack.title : Translation.tr("Wonderwall")
     readonly property string artistName: activeTrack ? activeTrack.artist : Translation.tr("Oasis")
@@ -71,52 +71,6 @@ AbstractBackgroundWidget {
         repeat: true
         onTriggered: {
             if (root.player) root.player.positionChanged();
-        }
-    }
-
-    // Direct resolution of artSource (local vs http/https)
-    readonly property bool isLocalArt: root.rawArtUrl.startsWith("file://") || root.rawArtUrl.startsWith("/")
-    property string artDownloadLocation: Directories.coverArt
-    property string artFileName: Qt.md5(root.rawArtUrl)
-    property string artFilePath: `${artDownloadLocation}/${artFileName}`
-    property bool downloaded: false
-
-    readonly property string effectiveArtSource: {
-        if (!root.rawArtUrl || root.rawArtUrl === "") return "";
-        if (root.isLocalArt)
-            return root.rawArtUrl;
-        return root.downloaded ? Qt.resolvedUrl(root.artFilePath) : "";
-    }
-
-    function refreshArt() {
-        if (!root.rawArtUrl || root.rawArtUrl === "") {
-            root.downloaded = false;
-            return;
-        }
-
-        if (root.isLocalArt) {
-            root.downloaded = true;
-            return;
-        }
-
-        coverArtDownloader.targetFile = root.rawArtUrl;
-        coverArtDownloader.artFilePath = root.artFilePath;
-        coverArtDownloader.artTempPath = root.artFilePath + ".tmp";
-        root.downloaded = false;
-        coverArtDownloader.running = true;
-    }
-
-    onArtFilePathChanged: root.refreshArt()
-    Component.onCompleted: root.refreshArt()
-
-    Process {
-        id: coverArtDownloader
-        property string targetFile: root.rawArtUrl
-        property string artFilePath: root.artFilePath
-        property string artTempPath: root.artFilePath + ".tmp"
-        command: ["bash", "-c", `[ -f ${artFilePath} ] || (curl -4 -sSL '${targetFile}' -o '${artTempPath}' && mv '${artTempPath}' '${artFilePath}')`]
-        onExited: (exitCode, exitStatus) => {
-            root.downloaded = exitCode === 0;
         }
     }
 

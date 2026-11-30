@@ -4,8 +4,8 @@ import Quickshell
 import Quickshell.Io
 
 // Plugin discovery + runtime registry. discover.sh merges receipt-owned
-// installed manifests with the user's plugins.json placement and emits enabled
-// entries with their exact installed version. The registry watches placement
+// installed manifests with the user's plugins.json placement and emits each
+// entry with its exact installed version. The registry watches placement
 // and Store revision state, so Settings edits and product install/update/remove
 // transactions retune the running shell without a restart.
 //
@@ -14,6 +14,9 @@ import Quickshell.Io
 Singleton {
     id: root
 
+    // The enabled set the runtime loads: the --all sweep filtered the way
+    // discover.sh filters it (placement.enabled reads true), so one run per
+    // write feeds both lists.
     property var plugins: []
     // Every installed desktop-capable plugin, enabled or not: discover.sh --all
     // output. The Edit widgets catalogue lists the whole installed set so a
@@ -46,8 +49,6 @@ Singleton {
         onTriggered: {
             discoverProc.running = false;
             discoverProc.running = true;
-            discoverAllProc.running = false;
-            discoverAllProc.running = true;
         }
     }
     function handleRevision(raw) {
@@ -61,33 +62,21 @@ Singleton {
 
     Process {
         id: discoverProc
-        command: ["bash", root._script]
-        running: true
-        stdout: StdioCollector {
-            onStreamFinished: {
-                try {
-                    root.plugins = JSON.parse(text || "[]");
-                } catch (e) {
-                    root.plugins = [];
-                }
-                root.ready = true;
-            }
-        }
-    }
-
-    // The --all sweep: same discovery, no enabled filter. Failures degrade to
-    // an empty set, never blank the enabled list above.
-    Process {
-        id: discoverAllProc
         command: ["bash", root._script, "--all"]
         running: true
         stdout: StdioCollector {
             onStreamFinished: {
+                let all = [];
                 try {
-                    root.allPlugins = JSON.parse(text || "[]");
+                    const parsed = JSON.parse(text || "[]");
+                    if (Array.isArray(parsed))
+                        all = parsed;
                 } catch (e) {
-                    root.allPlugins = [];
                 }
+                root.allPlugins = all;
+                root.plugins = all.filter(p => p.placement && typeof p.placement === "object"
+                    && String(p.placement.enabled) === "true");
+                root.ready = true;
             }
         }
     }
@@ -100,9 +89,11 @@ Singleton {
         watchChanges: true
         printErrors: false
         onFileChanged: root.reload()
-        onLoaded: root.reload()
     }
 
+    // The first read is the state discovery already started from; only a
+    // revision written after it is news.
+    property bool _revisionKnown: false
     FileView {
         id: revisionFile
         path: root._revision
@@ -110,6 +101,11 @@ Singleton {
         atomicWrites: true
         printErrors: false
         onFileChanged: reload()
-        onLoaded: root.handleRevision(text())
+        onLoaded: {
+            if (root._revisionKnown)
+                root.handleRevision(text());
+            root._revisionKnown = true;
+        }
+        onLoadFailed: root._revisionKnown = true
     }
 }

@@ -45,19 +45,8 @@ AbstractBackgroundWidget {
     readonly property color activeAccentColor: WidgetColorScheme.colors.colPrimary
     readonly property real r_inner: (implicitWidth * 0.96) * 0.37
 
-    // Clock state properties
-    property var currentTime: new Date()
-
-    Timer {
-        id: clockTimer
-        interval: 1000
-        running: root.live
-        repeat: true
-        triggeredOnStart: true
-        onTriggered: {
-            currentTime = new Date();
-        }
-    }
+    // No second hand on this dial, so the shared clock's tick is enough.
+    readonly property var currentTime: DateTime.clock.date
 
     // Time calculations
     readonly property int hour: currentTime.getHours()

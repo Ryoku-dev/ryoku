@@ -44,7 +44,7 @@ Singleton {
             "category": "Clock",
             "qmlPath": Qt.resolvedUrl("clock/FlexClock.qml"),
             "icon": "schedule",
-            "description": Translation.tr("A 1x1 2x2 grid clock with Google Sans Flex font, checkerboard diagonal colors, and die-cut sticker cutout effect."),
+            "description": Translation.tr("A 1x1 2x2 grid clock with checkerboard diagonal colors and a die-cut sticker cutout effect."),
             "configPage": "widgets/DesktopFlexClockConfig.qml"
         },
         {
@@ -53,7 +53,7 @@ Singleton {
             "category": "Clock",
             "qmlPath": Qt.resolvedUrl("clock/HoriClock.qml"),
             "icon": "schedule",
-            "description": Translation.tr("A 1x1 horizontal interlocking clock with HH:MM layout, colon separator, and Google Sans Flex font."),
+            "description": Translation.tr("A 1x1 horizontal interlocking clock with HH:MM layout and a colon separator."),
             "configPage": "widgets/DesktopHoriClockConfig.qml"
         },
         {
@@ -62,7 +62,7 @@ Singleton {
             "category": "Clock",
             "qmlPath": Qt.resolvedUrl("clock/IosClockWidget.qml"),
             "icon": "schedule",
-            "description": Translation.tr("An iOS lock screen styled clock with the date above, SF Pro typography, and the shell-wide 12/24h format."),
+            "description": Translation.tr("An iOS lock screen styled clock with the date above and the shell-wide 12/24h format."),
             "configPage": "widgets/DesktopIosClockConfig.qml"
         },
         {
@@ -360,14 +360,6 @@ Singleton {
             "description": Translation.tr("1x0.5 system quick toggle pill widget for microphone mute.")
         },
         {
-            "widgetId": "dark_mode_pill",
-            "name": Translation.tr("Dark Mode Pill 1x0.5"),
-            "category": "System",
-            "qmlPath": Qt.resolvedUrl("system/DarkModePillWidget.qml"),
-            "icon": "dark_mode",
-            "description": Translation.tr("1x0.5 system quick toggle pill widget for Dark Mode.")
-        },
-        {
             "widgetId": "screen_record_pill",
             "name": Translation.tr("Screen Record Pill 1x0.5"),
             "category": "System",
@@ -382,24 +374,6 @@ Singleton {
             "qmlPath": Qt.resolvedUrl("system/EasyEffectsPillWidget.qml"),
             "icon": "graphic_eq",
             "description": Translation.tr("1x0.5 system quick toggle pill widget for EasyEffects.")
-        },
-        {
-            "widgetId": "easyeffects_preset_portrait",
-            "name": Translation.tr("EasyEffects Preset (portrait)"),
-            "category": "System",
-            "qmlPath": Qt.resolvedUrl("system/EasyEffectsPresetWidget.qml"),
-            "icon": "graphic_eq",
-            "description": Translation.tr("The EasyEffects preset card with a live contour texture: shape, name, effects, and buttons that work. Standing."),
-            "configPage": "widgets/DesktopEasyEffectsPresetPortraitConfig.qml"
-        },
-        {
-            "widgetId": "easyeffects_preset_landscape",
-            "name": Translation.tr("EasyEffects Preset (landscape)"),
-            "category": "System",
-            "qmlPath": Qt.resolvedUrl("system/EasyEffectsPresetWidget.qml"),
-            "icon": "graphic_eq",
-            "description": Translation.tr("The EasyEffects preset card with a live contour texture, laid out wide: art on the left, the rest beside it."),
-            "configPage": "widgets/DesktopEasyEffectsPresetLandscapeConfig.qml"
         },
         {
             "widgetId": "weather_typography",
@@ -447,24 +421,6 @@ Singleton {
             "configPage": "widgets/DesktopCalendarGrid2x1Config.qml"
         },
         {
-            "widgetId": "calendar_agenda",
-            "name": Translation.tr("Calendar Agenda 1x1"),
-            "category": "Date",
-            "qmlPath": Qt.resolvedUrl("DateWidget/CalendarAgendaWidget.qml"),
-            "icon": "event",
-            "description": Translation.tr("A 1x1 agenda calendar widget displaying week strip, khal events list, and bottom vertical fade."),
-            "configPage": "widgets/DesktopCalendarAgendaConfig.qml"
-        },
-        {
-            "widgetId": "calendar_next_event",
-            "name": Translation.tr("Calendar Next Event 2x1"),
-            "category": "Date",
-            "qmlPath": Qt.resolvedUrl("DateWidget/CalendarNextEventWidget.qml"),
-            "icon": "event",
-            "description": Translation.tr("A 2x1 calendar widget with day info, time until next event, event cards, and IPC floating add button."),
-            "configPage": "widgets/DesktopCalendarNextEventConfig.qml"
-        },
-        {
             "widgetId": "calendar_pill",
             "name": Translation.tr("Calendar Pill 1x0.5"),
             "category": "Date",
@@ -472,15 +428,6 @@ Singleton {
             "icon": "calendar_today",
             "description": Translation.tr("A 1x0.5 compact pill calendar widget displaying weekday name and day number in colPrimary circle."),
             "configPage": "widgets/DesktopCalendarPillConfig.qml"
-        },
-        {
-            "widgetId": "calendar_upcoming_3days",
-            "name": Translation.tr("Calendar Upcoming 3 Days 1x1"),
-            "category": "Date",
-            "qmlPath": Qt.resolvedUrl("DateWidget/CalendarUpcoming3DaysWidget.qml"),
-            "icon": "calendar_view_day",
-            "description": Translation.tr("A 1x1 calendar widget listing events for the next 3 days with (+) add button on current day."),
-            "configPage": "widgets/DesktopCalendarUpcoming3DaysConfig.qml"
         },
         {
             "widgetId": "photo",
@@ -618,51 +565,6 @@ Singleton {
             "configPage": "widgets/DesktopBluetoothEarbudsStemConfig.qml"
         },
         {
-            "widgetId": "email_inbox",
-            "name": Translation.tr("Email Inbox (1x1)"),
-            "category": "Utility",
-            "qmlPath": Qt.resolvedUrl("utility/EmailWidget.qml"),
-            "icon": "mail",
-            "description": Translation.tr("1x1 email inbox widget displaying latest received emails and quick action button."),
-            "configPage": "widgets/DesktopEmailWidgetConfig.qml"
-        },
-        {
-            "widgetId": "email_inbox_2x1",
-            "name": Translation.tr("Email Inbox (2x1)"),
-            "category": "Utility",
-            "qmlPath": Qt.resolvedUrl("utility/EmailWidget2x1.qml"),
-            "icon": "mail",
-            "description": Translation.tr("2x1 wide email inbox widget displaying latest received emails and quick action button."),
-            "configPage": "widgets/DesktopEmailWidgetConfig.qml"
-        },
-        {
-            "widgetId": "ai_chat",
-            "name": Translation.tr("AI Chat"),
-            "category": "Utility",
-            "qmlPath": Qt.resolvedUrl("utility/AiChatWidget.qml"),
-            "icon": "auto_awesome",
-            "description": Translation.tr("1x1 AI assistant widget with spark icon and quick access to AI chat sidebar."),
-            "configPage": "widgets/DesktopAiChatConfig.qml"
-        },
-        {
-            "widgetId": "notes_widget",
-            "name": Translation.tr("Notes (1x1)"),
-            "category": "Utility",
-            "qmlPath": Qt.resolvedUrl("utility/NotesWidget.qml"),
-            "icon": "note_stack",
-            "description": Translation.tr("1x1 notes widget with vertical scroll and direct notes editor."),
-            "configPage": "widgets/DesktopNotesWidgetConfig.qml"
-        },
-        {
-            "widgetId": "notes_widget_2x1",
-            "name": Translation.tr("Notes (2x1)"),
-            "category": "Utility",
-            "qmlPath": Qt.resolvedUrl("utility/NotesWidget2x1.qml"),
-            "icon": "note_stack",
-            "description": Translation.tr("2x1 wide notes widget with header, vertical scroll, and direct notes editor."),
-            "configPage": "widgets/DesktopNotesWidgetConfig.qml"
-        },
-        {
             "widgetId": "compact_media",
             "name": Translation.tr("Compact Media (2x1)"),
             "category": "Media",
@@ -672,30 +574,12 @@ Singleton {
             "configPage": "widgets/DesktopCompactMediaConfig.qml"
         },
         {
-            "widgetId": "quick_actions",
-            "name": Translation.tr("Quick Actions"),
-            "category": "Utility",
-            "qmlPath": Qt.resolvedUrl("utility/QuickActionsWidget.qml"),
-            "icon": "widgets",
-            "description": Translation.tr("1x1 quick launch widget with configurable module shortcuts. Bottom buttons are customizable."),
-            "configPage": "widgets/DesktopQuickActionsConfig.qml"
-        },
-        {
-            "widgetId": "android_search_bar",
-            "name": Translation.tr("Android Search Bar"),
-            "category": "Utility",
-            "qmlPath": Qt.resolvedUrl("utility/AndroidSearchBarWidget.qml"),
-            "icon": "search",
-            "description": Translation.tr("0.5x2 Android Pixel search bar with Google logo, inner search pill, and customizable filled action buttons."),
-            "configPage": "widgets/DesktopAndroidSearchBarConfig.qml"
-        },
-        {
             "widgetId": "search_pill",
             "name": Translation.tr("Search Pill"),
             "category": "Utility",
             "qmlPath": Qt.resolvedUrl("utility/SearchPillWidget.qml"),
-            "icon": "auto_awesome",
-            "description": Translation.tr("Wide search pill with a dynamic sparkle action and three configurable provider buttons."),
+            "icon": "search",
+            "description": Translation.tr("Wide search pill opening the launcher, with three configurable action buttons."),
             "configPage": "widgets/DesktopSearchPillConfig.qml"
         },
         {

@@ -1,5 +1,6 @@
 pragma ComponentBehavior: Bound
 import QtQuick
+import Lithic as L
 import Ryoku.Ui.Singletons
 import QtQuick.Shapes
 import shell.services
@@ -10,8 +11,8 @@ import "../../../services/lib/weather.js" as Wx
 // The all-in-one desktop face: one card that fuses the weather cluster, the day
 // and the clock with a live cava spectrum, in two fixed layouts. The design is
 // drawn at its native pixel box (wide 708x454, tall 714x885) with the preview's
-// absolute coordinates verbatim, then the whole box is scaled by `s`, so s=1 is
-// pixel-identical to the reference. Ink is fixed bright white by design; only the
+// absolute coordinates verbatim, then the whole box is scaled by `s`. Ink is
+// picked against the wallpaper under the slot (or the pinned colour); only the
 // data is live: the clock rides Now.date, the weather cluster reads the Weather
 // singleton (Material Symbols glyph via Wx.symbolFor, hi/lo off daily[0].hi/lo),
 // and the spectrum bars are the shared cava feed (AudioBars), owner-refcounted so
@@ -93,44 +94,45 @@ Item {
                 x: 150; y: 34
                 text: Weather.available ? (Weather.tempNow + "\u00b0") : "\u2014\u00b0"
                 color: w.ink
-                font.family: "Inter Display"; font.weight: Font.DemiBold; font.pixelSize: 52
+                font.family: Theme.display; font.weight: Font.DemiBold; font.pixelSize: 52
             }
             Row {
                 x: 150; y: 96; spacing: 14
                 visible: w.hasHiLo
                 Row { spacing: 2
-                    Text { text: "\u2191"; color: "#e0564b"; font.pixelSize: 22; font.family: "Inter Display"; font.weight: Font.Bold }
-                    Text { text: w.hasHiLo ? w.day0.hi + "\u00b0" : ""; color: w.dim; font.pixelSize: 22; font.family: "Inter Display"; font.weight: Font.Medium }
+                    Text { text: "\u2191"; color: L.Lithic.jasper; font.pixelSize: 22; font.family: Theme.display; font.weight: Font.Bold }
+                    Text { text: w.hasHiLo ? w.day0.hi + "\u00b0" : ""; color: w.dim; font.pixelSize: 22; font.family: Theme.display; font.weight: Font.Medium }
                 }
                 Row { spacing: 2
-                    Text { text: "\u2193"; color: "#4a90d9"; font.pixelSize: 22; font.family: "Inter Display"; font.weight: Font.Bold }
-                    Text { text: w.hasHiLo ? w.day0.lo + "\u00b0" : ""; color: w.dim; font.pixelSize: 22; font.family: "Inter Display"; font.weight: Font.Medium }
+                    Text { text: "\u2193"; color: L.Lithic.lapis; font.pixelSize: 22; font.family: Theme.display; font.weight: Font.Bold }
+                    Text { text: w.hasHiLo ? w.day0.lo + "\u00b0" : ""; color: w.dim; font.pixelSize: 22; font.family: Theme.display; font.weight: Font.Medium }
                 }
             }
             Text {
                 x: 150; y: 128
                 text: Weather.condition; color: w.dim
-                font.family: "Inter Display"; font.pixelSize: 24; font.weight: Font.Medium
+                font.family: Theme.display; font.pixelSize: 24; font.weight: Font.Medium
             }
 
             // ---- big weekday ----
             Text {
                 x: 34; y: 150
                 text: Now.date.toLocaleDateString(Svc.Config.formatLoc, "ddd").toUpperCase(); color: w.ink
-                font.family: "Inter Display"; font.weight: Font.Black
+                font.family: Theme.display; font.weight: Font.Black
                 font.pixelSize: 200; font.letterSpacing: -6
             }
 
             // ---- time card (top-right): a true parallelogram leaning '/' with
-            // the divider, filled white, holding an upright dark clock. Corners
-            // are the preview's 0.28*height horizontal shear resolved to points. ----
+            // the divider, filled with the ink, holding the clock in the ink's
+            // own contrast. Corners are the preview's 0.28*height horizontal
+            // shear resolved to points. ----
             Item {
                 id: card
                 x: 392; y: 74; width: 296; height: 74
                 Shape {
                     anchors.fill: parent
                     ShapePath {
-                        strokeColor: "transparent"; strokeWidth: 0; fillColor: "#ffffff"
+                        strokeColor: "transparent"; strokeWidth: 0; fillColor: w.ink
                         startX: 20.72; startY: 0
                         PathLine { x: 316.72; y: 0 }
                         PathLine { x: 296; y: 74 }
@@ -140,14 +142,14 @@ Item {
                 }
                 Text {
                     anchors.centerIn: parent
-                    text: TimeFormat.format(Now.date); color: "#1a1c1f"
-                    font.family: "Inter Display"; font.weight: Font.Black; font.pixelSize: 46; font.letterSpacing: 1
+                    text: TimeFormat.format(Now.date); color: Svc.Theme.ink(w.ink)
+                    font.family: Theme.display; font.weight: Font.Black; font.pixelSize: 46; font.letterSpacing: 1
                 }
             }
             Text {
                 x: 392; y: 168
                 text: w.dateLine; color: w.dim
-                font.family: "Inter Display"; font.weight: Font.Medium; font.pixelSize: 17; font.letterSpacing: 3
+                font.family: Theme.display; font.weight: Font.Medium; font.pixelSize: 17; font.letterSpacing: 3
             }
 
             // ---- audio spectrum (bottom-right): the shared cava feed mapped
@@ -229,7 +231,7 @@ Item {
                 anchors.horizontalCenter: parent.horizontalCenter
                 y: 150
                 text: Qt.formatDate(Now.date, "dd")
-                font.family: "Inter Display"; font.weight: Font.Black
+                font.family: Theme.display; font.weight: Font.Black
                 font.pixelSize: 620; font.letterSpacing: -30
                 color: Theme.accentOn2(root.underL, root.inkColorA); opacity: 0.55
             }
@@ -239,7 +241,7 @@ Item {
                 anchors.horizontalCenter: parent.horizontalCenter
                 y: 430
                 text: Now.date.toLocaleDateString(Svc.Config.formatLoc, "MMMM").toUpperCase()
-                font.family: "Inter Display"; font.weight: Font.Bold
+                font.family: Theme.display; font.weight: Font.Bold
                 font.pixelSize: 92; font.letterSpacing: 6
                 color: Theme.inkOn2(root.underL, root.inkColorA); opacity: 0.92
             }
@@ -251,7 +253,7 @@ Item {
                 y: 560
                 text: TimeFormat.format(Now.date)
                 color: Theme.inkOn2(root.underL, root.inkColorA)
-                font.family: "Inter Display"; font.weight: Font.Medium
+                font.family: Theme.display; font.weight: Font.Medium
                 font.pixelSize: 30; font.letterSpacing: 4
             }
             Rectangle {
@@ -263,7 +265,7 @@ Item {
             Text {
                 text: Now.date.toLocaleDateString(Svc.Config.formatLoc, "dddd").toUpperCase()
                 color: Theme.inkDimOn2(root.underL, root.inkColorA)
-                font.family: "Inter Display"; font.weight: Font.Medium
+                font.family: Theme.display; font.weight: Font.Medium
                 font.pixelSize: 22; font.letterSpacing: 8
                 transformOrigin: Item.Center
                 rotation: -90

@@ -34,8 +34,7 @@ ColumnLayout {
                 weight: Config.options.background.widgets.clock_digital.font.weight
                 family: Appearance.font.family.numbers
                 variableAxes: ({
-                        "wdth": Config.options.background.widgets.clock_digital.font.width,
-                        "ROND": Config.options.background.widgets.clock_digital.font.roundness
+                        "wdth": Config.options.background.widgets.clock_digital.font.width
                     })
             }
         }

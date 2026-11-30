@@ -1,5 +1,4 @@
 import Quickshell
-import Quickshell.Io
 import Quickshell.Services.Mpris
 import QtQuick
 import QtQuick.Effects
@@ -51,10 +50,8 @@ AbstractBackgroundWidget {
     property var filteredPlayerList: playerList.filter(player => player != null && player.trackAlbum != "")
 
     property MprisPlayer currentPlayer: MprisController.activePlayer
-    property string artUrl: MprisController.artUrl
-    property string artDownloadLocation: Directories.coverArt
-    property string artFileName: (artUrl && artUrl !== "") ? Qt.md5(artUrl) : ""
-    property string artFilePath: artFileName !== "" ? `${artDownloadLocation}/${artFileName}` : ""
+    // MprisController only hands out a local cover, so the Image loads it as is.
+    readonly property string displayedArtFilePath: MprisController.artUrl
 
     property real widgetSize: 240
     property real controlsSize: 55
@@ -101,15 +98,7 @@ AbstractBackgroundWidget {
         return legacy[raw] ?? raw;
     }
 
-    property bool downloaded: false
-    property string displayedArtFilePath: {
-        if (!root.artUrl || root.artUrl === "") return "";
-        if (root.artUrl.startsWith("file://")) return root.artUrl;
-        if (root.artUrl.startsWith("/")) return "file://" + root.artUrl;
-        return root.downloaded ? Qt.resolvedUrl(artFilePath) : "";
-    }
-
-    property list<real> visualizerPoints: Config.options.background.widgets.media.visualizer.enable
+    property list<real> visualizerPoints: Config.options.background.widgets.media.visualizer.enable && visualizer.live
         ? CavaService.visualizerPoints.map(level => Math.max(0, Math.min(1, level)) * 1000)
         : []
 
@@ -130,40 +119,9 @@ AbstractBackgroundWidget {
         }
     }
 
-    onArtFilePathChanged: updateArt()
-
     function nextPlayer() {
         root.currentPlayer = root.playerList[(root.playerList.indexOf(root.currentPlayer) + 1) % root.playerList.length];
     }
-
-    function updateArt() {
-        if (!root.artUrl || root.artUrl === "") {
-            root.downloaded = false;
-            return;
-        }
-        if (root.artUrl.startsWith("file://") || root.artUrl.startsWith("/")) {
-            root.downloaded = true;
-            return;
-        }
-        coverArtDownloader.targetFile = root.artUrl;
-        coverArtDownloader.artFilePath = root.artFilePath;
-        coverArtDownloader.artTempPath = root.artFilePath + ".tmp";
-        root.downloaded = false;
-        coverArtDownloader.running = true;
-    }
-
-    Process { // Cover art downloader
-        id: coverArtDownloader
-        property string targetFile: root.artUrl
-        property string artFilePath: root.artFilePath
-        property string artTempPath: root.artFilePath + ".tmp"
-        command: ["bash", "-c", `[ -f ${artFilePath} ] || (curl -4 -sSL '${targetFile}' -o '${artTempPath}' && mv '${artTempPath}' '${artFilePath}')`]
-        onExited: (exitCode, exitStatus) => {
-            root.downloaded = true;
-        }
-    }
-
-
 
     ColorQuantizer {
         id: colorQuantizer
@@ -241,7 +199,7 @@ AbstractBackgroundWidget {
             sourceComponent: MaterialShapeWrappedMaterialSymbol {
                 fill: 1
                 padding: 20
-                text: root.currentPlayer == null ? "music_off" : !root.downloaded ? "hourglass_bottom" : ""
+                text: "music_off"
                 anchors.centerIn: parent
                 iconSize: root.widgetSize / 4
                 shape: MaterialShape.Shape.Cookie12Sided
@@ -318,7 +276,7 @@ AbstractBackgroundWidget {
                 z: 1
                 anchors.fill: parent
                 points: root.visualizerPoints
-                live: root.currentPlayer?.isPlaying ?? false
+                live: root.live && (root.currentPlayer?.isPlaying ?? false)
                 color: root.dynamicColors.colSecondaryBackground
                 waveOpacity: Config.options.background.widgets.media.visualizer.opacity
                 waveBlur: Config.options.background.widgets.media.visualizer.blur

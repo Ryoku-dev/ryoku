@@ -10,18 +10,17 @@ import Ryoku.Ui.Singletons as Ui
  * Good-night face: a minimal greeting card: a vertical rule, a time-of-day
  * greeting stacked in two lines, the weekday in an angular faux-kana stroke
  * alphabet (self-contained, no font dependency, "Japanese style but readable"),
- * the date and the time, closed by a second rule. Drawn on its own dark panel as
- * the reference design, at a fixed 431x765 box scaled by clockScale, so s=1 is
- * pixel-identical to the tuned preview.
+ * the date and the time, closed by a second rule, at a fixed 431x765 box scaled
+ * by clockScale. Ink is picked against the wallpaper beneath.
  */
 Item {
     id: face
 
     property real underL: Scheme.wallLstar
-    // a pinned colour ("" = the reference bright ink) paints this face's ink.
+    // a pinned colour ("" = follow wallpaper) paints this face's ink.
     property string inkColorA: ""
     property real s: 1
-    readonly property color ink: face.inkColorA !== "" ? face.inkColorA : "#e9eaec"
+    readonly property color ink: Theme.inkOn2(face.underL, face.inkColorA)
 
     readonly property var t: Clk.parts(Now.date, Config.clock24h)
     readonly property var dp: Clk.dateParts(Now.date, Svc.Config.formatLoc)
@@ -57,13 +56,13 @@ Item {
                 Text {
                     anchors.horizontalCenter: parent.horizontalCenter
                     text: Ui.I18n.tr("Good").toUpperCase(); color: face.ink
-                    font.family: "Inter Display"; font.weight: Font.Medium
+                    font.family: Theme.display; font.weight: Font.Medium
                     font.pixelSize: 26; font.letterSpacing: 10
                 }
                 Text {
                     anchors.horizontalCenter: parent.horizontalCenter
                     text: face.greetWord.toUpperCase(); color: face.ink
-                    font.family: "Inter Display"; font.weight: Font.Medium
+                    font.family: Theme.display; font.weight: Font.Medium
                     font.pixelSize: 26; font.letterSpacing: 10
                 }
             }
@@ -72,14 +71,16 @@ Item {
                 id: wk
                 anchors.horizontalCenter: parent.horizontalCenter
                 readonly property string txt: face.dp.weekdayShort.toUpperCase()
+                readonly property color ink: face.ink
                 readonly property real cell: 62
                 readonly property real gap: 20
                 width: Kana.width(txt, cell, gap) + 12
                 height: cell + 12
                 onTxtChanged: requestPaint()
+                onInkChanged: requestPaint()
                 onPaint: {
                     var c = getContext("2d"); c.reset(); c.clearRect(0, 0, width, height);
-                    Kana.draw(c, txt, 6, 6, cell, gap, 11, face.ink);
+                    Kana.draw(c, txt, 6, 6, cell, gap, 11, wk.ink);
                 }
                 Component.onCompleted: requestPaint()
             }
@@ -88,14 +89,14 @@ Item {
                 anchors.horizontalCenter: parent.horizontalCenter
                 text: Clk.pad2(face.dp.dom) + " " + face.dp.month.toUpperCase()
                 color: face.ink
-                font.family: "Inter Display"; font.weight: Font.DemiBold
+                font.family: Theme.display; font.weight: Font.DemiBold
                 font.pixelSize: 22; font.letterSpacing: 4
             }
             Text {
                 anchors.horizontalCenter: parent.horizontalCenter
                 text: face.t.hh + ":" + face.t.mm + (Config.clock24h ? "" : " " + face.t.ampm)
                 color: face.ink
-                font.family: "Inter Display"; font.weight: Font.Medium
+                font.family: Theme.display; font.weight: Font.Medium
                 font.pixelSize: 22; font.letterSpacing: 3
             }
 

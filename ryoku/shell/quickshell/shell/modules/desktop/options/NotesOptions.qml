@@ -23,7 +23,7 @@ Column {
         from: 160
         to: 900
         step: 10
-        value: Config.notesWidth
+        value: Config.get("notesWidth", Config.writeMonitor)
         valueText: Math.round(w.value)
         onMoved: (v) => Config.setLive("notesWidth", Math.round(v))
         onReleased: (v) => Config.set("notesWidth", Math.round(v))
@@ -34,7 +34,7 @@ Column {
         from: 120
         to: 900
         step: 10
-        value: Config.notesHeight
+        value: Config.get("notesHeight", Config.writeMonitor)
         valueText: Math.round(h.value)
         onMoved: (v) => Config.setLive("notesHeight", Math.round(v))
         onReleased: (v) => Config.set("notesHeight", Math.round(v))

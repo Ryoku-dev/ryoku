@@ -4,8 +4,8 @@ import "../Singletons"
 import "lib/clock.js" as Clk
 
 /**
- * Grand face: one giant time in the display serif (Fraunces), set editorial and
- * quiet. Made for depth -- a large, calm serif the cut-out subject can drift
+ * Grand face: one giant time in the display face, set editorial and quiet.
+ * Made for depth -- a large, calm time the cut-out subject can drift
  * across like a magazine cover. The colon carries the accent; ink is picked
  * against the wallpaper beneath it, so it reads on any backdrop.
  */

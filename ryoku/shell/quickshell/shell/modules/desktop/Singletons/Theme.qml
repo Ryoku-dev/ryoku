@@ -1,20 +1,21 @@
 pragma Singleton
 import QtQuick
 import Quickshell
+import Lithic
 import Ryoku.Ui.Singletons as Ui
+import shell.services as Services
 
 // Shared widget tokens: the design-language geometry, motion and type, with
 // every colour resolved from the daemon palette through Scheme so the clock,
 // its card and the right-click menu follow the active theme (a fixed named
-// scheme or the live wallpaper) instead of a hardcoded tint. `brand` stays the
-// fixed vermillion identity (the 力 seal and the clock's deliberate "brand"
-// accent option); `accent` is the live system accent the interactive chrome
-// paints with. motion = the shell's morph curve (OutExpo).
+// scheme or the live wallpaper) instead of a hardcoded tint. Corners and faces
+// follow the desktop design (Lithic, Material, Adwaita, Fluent). `accent` is
+// the live system accent the interactive chrome paints with. motion = the
+// shell's morph curve (OutExpo).
 Singleton {
-    // brand: fixed vermillion identity. Never themes -- that is the point. Used
-    // by the 力 seal and the clock's deliberate "brand" accent option.
+    // brand: the fixed vermillion identity, offered only as a deliberate accent
+    // choice (the 力 seal, the clock's "brand" accent, the colour pickers).
     readonly property color brand: "#e2342a"
-    readonly property color sun:   "#e2342a"
     readonly property color gold:  "#d9a441"
 
     // accent: the live system accent (the palette's primary role). Ryoku keeps
@@ -72,12 +73,12 @@ Singleton {
     readonly property color tileHover: Qt.rgba(ink.r, ink.g, ink.b, 0.10)
     readonly property color tilePress: Qt.rgba(ink.r, ink.g, ink.b, 0.16)
 
-    readonly property string display: "Fraunces"
     // sans for every clock face and desktop widget. Follows the user's widget
-    // font (Hub -> Widgets), bundled faces included, falling back to the default.
-    readonly property string font:   Config.widgetFont.length > 0 ? Config.widgetFont : "Geologica"
+    // font (Hub -> Widgets), bundled faces included, falling back to the UI face.
+    readonly property string font:   Config.widgetFont.length > 0 ? Config.widgetFont : Ui.Tokens.ui
+    readonly property string display: font
     readonly property string fontJp: "Noto Sans CJK JP"
-    readonly property string mono:   "JetBrainsMono Nerd Font"
+    readonly property string mono:   Lithic.font.mono
     // Material Symbols Rounded ligatures, for the icon glyph a menu row or quick
     // tile leads with (the iRiS menu's structure in the paper-and-ink language).
     readonly property string iconFont: "Material Symbols Rounded"
@@ -88,11 +89,17 @@ Singleton {
     readonly property string markSource: Config.markImage
     readonly property bool markTint: Config.markTint
     readonly property string brandName: Config.brandName.length > 0 ? Config.brandName : "Ryoku"
-    readonly property int radius: 0
-    // rounded corners for the menu card and its tiles (the sidebar radiusWidget
-    // idiom); the sharp `radius: 0` above stays the clock-face default.
-    readonly property int radiusWidget: 14
-    readonly property int radiusTile:   9
+    // corners resolve through the desktop design; an "original" subshell keeps
+    // the authored size. `radius` is the bare face/plate default, `radiusWidget`
+    // a floating card, `radiusTile` a chip or cell inside one.
+    readonly property real radius:       Services.Theme.designRadius(0, Ui.Tokens.radius)
+    readonly property real radiusWidget: Services.Theme.designRadius(14, Ui.StylePalette.cornerRadius(12, 200, 200))
+    readonly property real radiusTile:   Services.Theme.designRadius(9, Ui.Tokens.radius)
+    // a widget plate is a Lithic shape: `design` names the language it draws in
+    // ("native" keeps an original subshell's authored corners) and `cut` the
+    // corner it asks for, which CutRect resolves per design.
+    readonly property string design: Services.Theme.useSubshellDesign ? "native" : Ui.StylePalette.design
+    readonly property real cut: Services.Theme.designRadius(0, Lithic.cut.mid)
 
     // ── studio scale, projected from the kit so the right-click menu never
     // hardcodes a spacing, a radius or a font size: it speaks the same

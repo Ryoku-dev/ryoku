@@ -32,12 +32,6 @@ AbstractBackgroundWidget {
     readonly property color pillFillColor: WidgetColorScheme.pillFillColor
     readonly property color textColorOnPillFill: WidgetColorScheme.textColorOnPillFill
 
-    // Font Loader for Ndot 57
-    FontLoader {
-        id: ndotFont
-        source: "file://" + Directories.assetsPath + "/fonts/Ndot57-Regular.otf"
-    }
-
     // Time calculations
     readonly property int rawHour: DateTime.clock.hours
     readonly property int rawMinute: DateTime.clock.minutes
@@ -88,7 +82,7 @@ AbstractBackgroundWidget {
                     id: chipText
                     anchors.centerIn: parent
                     text: root.amPmString
-                    font.family: ndotFont.name
+                    font.family: Appearance.font.family.monospace
                     font.pixelSize: 12
                     color: root.textColorOnPillFill
                     renderType: Text.QtRendering
@@ -99,19 +93,19 @@ AbstractBackgroundWidget {
             Text {
                 visible: root.showTopLabel && (root.use24h || !root.showAmPmChip)
                 text: "TIME"
-                font.family: ndotFont.name
+                font.family: Appearance.font.family.monospace
                 font.pixelSize: 14
                 color: root.subtextColorOnBg
                 renderType: Text.QtRendering
             }
         }
 
-        // Dummy text item to measure the standard full-width digit ("0") in Ndot 57
+        // Measures one digit so both rows share the same cell width
         Text {
             id: sampleDigit
             visible: false
             text: "0"
-            font.family: ndotFont.name
+            font.family: Appearance.font.family.monospace
             font.pixelSize: Math.round(root.height * 0.38)
             renderType: Text.QtRendering
         }
@@ -134,7 +128,7 @@ AbstractBackgroundWidget {
                     width: timeColumn.digitWidth
                     horizontalAlignment: Text.AlignHCenter
                     text: root.hourString.charAt(0)
-                    font.family: ndotFont.name
+                    font.family: Appearance.font.family.monospace
                     font.pixelSize: timeColumn.fontSize
                     color: root.useAccentColor ? root.accentColor : root.textColorOnBg
                     renderType: Text.QtRendering
@@ -144,7 +138,7 @@ AbstractBackgroundWidget {
                     width: timeColumn.digitWidth
                     horizontalAlignment: Text.AlignHCenter
                     text: root.hourString.charAt(1)
-                    font.family: ndotFont.name
+                    font.family: Appearance.font.family.monospace
                     font.pixelSize: timeColumn.fontSize
                     color: root.useAccentColor ? root.accentColor : root.textColorOnBg
                     renderType: Text.QtRendering
@@ -159,7 +153,7 @@ AbstractBackgroundWidget {
                     width: timeColumn.digitWidth
                     horizontalAlignment: Text.AlignHCenter
                     text: root.minuteString.charAt(0)
-                    font.family: ndotFont.name
+                    font.family: Appearance.font.family.monospace
                     font.pixelSize: timeColumn.fontSize
                     color: root.textColorOnBg
                     renderType: Text.QtRendering
@@ -169,7 +163,7 @@ AbstractBackgroundWidget {
                     width: timeColumn.digitWidth
                     horizontalAlignment: Text.AlignHCenter
                     text: root.minuteString.charAt(1)
-                    font.family: ndotFont.name
+                    font.family: Appearance.font.family.monospace
                     font.pixelSize: timeColumn.fontSize
                     color: root.textColorOnBg
                     renderType: Text.QtRendering
@@ -185,7 +179,7 @@ AbstractBackgroundWidget {
             anchors.horizontalCenter: parent.horizontalCenter
             anchors.bottomMargin: 16
             text: root.dateString
-            font.family: ndotFont.name
+            font.family: Appearance.font.family.monospace
             font.pixelSize: 14
             color: root.subtextColorOnBg
             renderType: Text.QtRendering

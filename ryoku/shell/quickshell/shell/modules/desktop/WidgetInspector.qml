@@ -1,6 +1,7 @@
 pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Effects
+import Quickshell.Io
 import "Singletons"
 import Ryoku.Ui.Singletons
 import shell.services as Services
@@ -326,8 +327,18 @@ Item {
 
     readonly property bool iiHasOptions: insp.isIi
         && WidgetsRegistry.getConfigPagePath(insp.iiFace.id).toString().length > 0
-    readonly property string contributedOptionsSource:
+    readonly property string _contributedOptionsCandidate:
         ContributedWidgets.optionSource(insp.contributedMatch)
+    // A contributed widget may ship no options page; probed once per scope so
+    // Customize never opens a blank tab.
+    FileView {
+        id: contributedOptionsProbe
+        path: insp._contributedOptionsCandidate.length > 0
+            ? decodeURIComponent(insp._contributedOptionsCandidate.replace(/^file:\/\//, "")) : ""
+        printErrors: false
+    }
+    readonly property string contributedOptionsSource: contributedOptionsProbe.loaded
+        ? insp._contributedOptionsCandidate : ""
     readonly property bool hasOptions: OptionsCatalog.has(insp.scope)
         || insp.iiHasOptions || insp.contributedOptionsSource.length > 0
 
@@ -775,7 +786,7 @@ Item {
                         id: opacitySlider
                         label: I18n.tr("Opacity")
                         from: 0.2; to: 1.0; step: 0.01
-                        value: insp.configValue(insp.scope + "Opacity")
+                        value: insp.configValue(insp.scope + "Opacity") ?? 1
                         valueText: Math.round(opacitySlider.value * 100) + "%"
                         onMoved: (v) => Config.setLive(insp.scope + "Opacity", v)
                         onReleased: (v) => Config.set(insp.scope + "Opacity", v)
@@ -803,7 +814,7 @@ Item {
                         visible: insp.iiPlate || (insp.isContributed && insp.isRyokuStyle)
                         label: I18n.tr("Corner radius")
                         from: 0; to: 120; step: 1
-                        value: insp.configValue(insp.scope + "Radius") >= 0 ? insp.configValue(insp.scope + "Radius") : Theme.radius
+                        value: insp.configValue(insp.scope + "Radius") >= 0 ? insp.configValue(insp.scope + "Radius") : Theme.cut
                         valueText: Math.round(radiusSlider.value)
                         onMoved: (v) => Config.setLive(insp.scope + "Radius", Math.round(v))
                         onReleased: (v) => Config.set(insp.scope + "Radius", Math.round(v))

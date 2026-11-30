@@ -181,7 +181,7 @@ AbstractBackgroundWidget {
                                 font {
                                     pixelSize: 12
                                     weight: Font.Medium
-                                    family: "Google Sans Flex"
+                                    family: Appearance.font.family.main
                                 }
                             }
 
@@ -255,7 +255,7 @@ AbstractBackgroundWidget {
                                 font {
                                     pixelSize: 12
                                     weight: Font.Medium
-                                    family: "Google Sans Flex"
+                                    family: Appearance.font.family.main
                                 }
                             }
 

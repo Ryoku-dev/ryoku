@@ -8,7 +8,6 @@ import stage.modules.common
 import stage.modules.common.functions
 import stage.modules.common.widgets
 import stage.modules.ii.background.widgets
-import stage.modules.ii.background.overview
 
 AbstractBackgroundWidget {
     id: root
@@ -58,49 +57,22 @@ AbstractBackgroundWidget {
             id: container
             anchors.fill: parent
 
-            // === 1. PERCENTAGE TEXT AT BOTTOM (Vertical Progressive Blur) ===
-            // The figure sinks below the card's bottom edge and blurs harder the
-            // lower it goes. One layer, blurred by a shader whose radius grows
-            // along y: the old sharp/blurred pair crossfaded through two
-            // gradient masks only faded the text out, and FastBlur clipped the
-            // glyphs to a box shorter than the type.
-            Item {
-                id: percentageContainer
-                // Room around the glyphs for the blur to spread into; the card
-                // clips what falls past its edge.
-                readonly property real blurPadding: 24
-                readonly property real textBoxHeight: 105
-                readonly property real sinkBelowCard: 32
-                // The card's bottom edge, as a fraction of this item's height.
-                readonly property real cardEdgeAt: (height - blurPadding - sinkBelowCard) / height
-
-                anchors.left: parent.left
-                anchors.right: parent.right
+            // The figure sinks below the card's bottom edge; the card clips the rest.
+            Text {
+                anchors.horizontalCenter: parent.horizontalCenter
                 anchors.bottom: parent.bottom
-                anchors.bottomMargin: -(sinkBelowCard + blurPadding)
-                height: textBoxHeight + blurPadding * 2
+                anchors.bottomMargin: -32
+                height: 105
+                verticalAlignment: Text.AlignVCenter
                 visible: root.isConnected && root.showPercentage
-
-                Text {
-                    anchors.centerIn: parent
-                    text: root.batteryPercent + "%"
-                    color: root.textColorOnBg
-                    font {
-                        pixelSize: 100
-                        weight: Font.Black
-                        bold: true
-                        family: "Google Sans Flex"
-                        variableAxes: ({ "wght": 900, "ROND": 100 })
-                    }
-                }
-
-                layer.enabled: visible
-                layer.smooth: true
-                layer.effect: ProgressiveBlur {
-                    blurStart: (percentageContainer.blurPadding + percentageContainer.textBoxHeight * 0.1) / percentageContainer.height
-                    blurEnd: percentageContainer.cardEdgeAt
-                    maxRadius: 12
-                    endOpacity: 0.6
+                text: root.batteryPercent + "%"
+                color: root.textColorOnBg
+                font {
+                    pixelSize: 100
+                    weight: Font.Black
+                    bold: true
+                    family: Appearance.font.family.title
+                    variableAxes: ({ "wght": 900 })
                 }
             }
 

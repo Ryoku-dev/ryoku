@@ -97,7 +97,7 @@ Item {
                 }
                 Text {
                     anchors.horizontalCenter: parent.horizontalCenter
-                    text: Math.round(face.fraction * 100) + "% \u00b7 of the day"
+                    text: I18n.tr("%1% \u00b7 of the day").arg(Math.round(face.fraction * 100))
                     color: face.inkDim
                     font.family: Theme.font
                     font.pixelSize: Math.round(12 * face.s)

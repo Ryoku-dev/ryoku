@@ -189,18 +189,6 @@ ContentPage {
                 }
             }
 
-            ConfigSlider {
-                buttonIcon: "rounded_corner"
-                text: Translation.tr("Font roundness")
-                value: Config.options.background.widgets.clock_digital.font.roundness
-                from: 0
-                to: 100
-                stepSize: 1
-                onValueChanged: {
-                    Config.options.background.widgets.clock_digital.font.roundness = value;
-                }
-            }
-
             Item { Layout.preferredHeight: 8 }
 
             ContentSubsectionLabel {

@@ -19,7 +19,6 @@ Item {
     property real customPixelSize: 36
     property int customWeight: 700
     property int customWidth: 100
-    property int customRound: 0
 
     readonly property string hourString: {
         var h = hour;
@@ -39,13 +38,12 @@ Item {
         text: root.hourString
         color: root.color
         font {
-            family: root.boldFont ? Appearance.font.family.display : Appearance.font.family.numbers
+            family: root.boldFont ? Appearance.font.family.title : Appearance.font.family.numbers
             pixelSize: Math.round(root.baseWidth * (root.customPixelSize / 100.0))
             weight: root.customWeight
             variableAxes: ({
                 "wght": root.customWeight,
-                "wdth": root.customWidth,
-                "ROND": root.customRound
+                "wdth": root.customWidth
             })
         }
     }

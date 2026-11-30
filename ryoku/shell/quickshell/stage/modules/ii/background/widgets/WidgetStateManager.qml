@@ -222,7 +222,6 @@ QtObject {
                         Config.options.background.widgets.clock_digital.font.weight = oldDigital.font.weight;
                         Config.options.background.widgets.clock_digital.font.width = oldDigital.font.width;
                         Config.options.background.widgets.clock_digital.font.size = oldDigital.font.size;
-                        Config.options.background.widgets.clock_digital.font.roundness = oldDigital.font.roundness;
                     }
                 }
                 let oldQuote = Config.options.background.widgets.clock.quote;

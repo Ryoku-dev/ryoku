@@ -2,6 +2,7 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import Quickshell
 import stage.modules.ii.background.widgets
+import shell.services as Services
 import "../Singletons"
 
 // One desktop widget kind for the whole vendored ii roster. The slot content
@@ -76,9 +77,6 @@ Item {
             "scaledScreenWidth": adapter._screenW,
             "scaledScreenHeight": adapter._screenH
         };
-        // The landscape EasyEffects preset is the portrait face lying down.
-        if (adapter.faceId === "easyeffects_preset_landscape")
-            props.landscape = true;
         adapter.faceItem = comp.createObject(faceHost, props);
         if (adapter.faceItem === null)
             console.warn("ii face", adapter.faceId, "could not be created:", comp.errorString());
@@ -90,5 +88,14 @@ Item {
         target: adapter.faceComp
         enabled: adapter.faceComp !== null
         function onStatusChanged() { adapter.create(); }
+    }
+
+    // A locked session or blanked display shows nothing, so the face parks its
+    // clocks and refresh timers until someone can see it again.
+    Binding {
+        target: adapter.faceItem
+        property: "paused"
+        value: Services.Presence.dark
+        when: adapter.faceItem !== null
     }
 }

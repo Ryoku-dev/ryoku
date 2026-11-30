@@ -139,10 +139,6 @@ ContentPage {
                 options: root.fontVariantOptions
             }
 
-            ContentSubsectionLabel {
-                text: Translation.tr("Some weights ship only as an italic cut of SF Pro Display")
-            }
-
             Item { Layout.preferredHeight: 8 }
 
             ContentSubsectionLabel {

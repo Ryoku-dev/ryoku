@@ -36,40 +36,28 @@ AbstractBackgroundWidget {
     readonly property string dateVariant: opts?.dateFontVariant ?? "medium"
     readonly property string timeFormat: opts?.timeFormat ?? "system"
 
-    // ── SF Pro font variants ──────────────────────────────────────────────────
-    // Every file in the folder registers the SAME family name ("SF Pro Display"),
-    // so picking a face requires the matching weight/italic alongside the loaded
-    // file — family alone resolves to whichever face fontconfig saw first. The
-    // italic cut is all some weights ship with in this folder.
-    readonly property var fontVariantMeta: ({
-            "regular": { file: "SFPRODISPLAYREGULAR.OTF", weight: Font.Normal, italic: false },
-            "medium": { file: "SFPRODISPLAYMEDIUM.OTF", weight: Font.Medium, italic: false },
-            "semibold": { file: "SFPRODISPLAYSEMIBOLDITALIC.OTF", weight: Font.DemiBold, italic: true },
-            "bold": { file: "SFPRODISPLAYBOLD.OTF", weight: Font.Bold, italic: false },
-            "heavy": { file: "SFPRODISPLAYHEAVYITALIC.OTF", weight: Font.ExtraBold, italic: true },
-            "black": { file: "SFPRODISPLAYBLACKITALIC.OTF", weight: Font.Black, italic: true },
-            "light": { file: "SFPRODISPLAYLIGHTITALIC.OTF", weight: Font.Light, italic: true },
-            "thin": { file: "SFPRODISPLAYTHINITALIC.OTF", weight: Font.Thin, italic: true },
-            "ultralight": { file: "SFPRODISPLAYULTRALIGHTITALIC.OTF", weight: Font.ExtraLight, italic: true }
+    // ── Font variants ─────────────────────────────────────────────────────────
+    // Each variant is a weight of the theme's display family.
+    readonly property var fontVariantWeights: ({
+            "regular": Font.Normal,
+            "medium": Font.Medium,
+            "semibold": Font.DemiBold,
+            "bold": Font.Bold,
+            "heavy": Font.ExtraBold,
+            "black": Font.Black,
+            "light": Font.Light,
+            "thin": Font.Thin,
+            "ultralight": Font.ExtraLight
         })
 
-    function variantMeta(variant) {
-        return root.fontVariantMeta[variant] ?? root.fontVariantMeta["bold"];
+    function variantWeight(variant) {
+        return root.fontVariantWeights[variant] ?? Font.Bold;
     }
 
-    FontLoader {
-        id: clockLoader
-        source: "file://" + Directories.assetsPath + "/fonts/sf-pro-display/" + root.variantMeta(root.clockVariant).file
-    }
-    FontLoader {
-        id: dateLoader
-        source: "file://" + Directories.assetsPath + "/fonts/sf-pro-display/" + root.variantMeta(root.dateVariant).file
-    }
-
-    readonly property var clockMeta: root.variantMeta(root.clockVariant)
-    readonly property var dateMeta: root.variantMeta(root.dateVariant)
-    readonly property string clockFamily: clockLoader.status === FontLoader.Ready && clockLoader.name ? clockLoader.name : Appearance.font.family.main
-    readonly property string dateFamily: dateLoader.status === FontLoader.Ready && dateLoader.name ? dateLoader.name : Appearance.font.family.main
+    readonly property int clockWeight: root.variantWeight(root.clockVariant)
+    readonly property int dateWeight: root.variantWeight(root.dateVariant)
+    readonly property string clockFamily: Appearance.font.family.title
+    readonly property string dateFamily: Appearance.font.family.main
 
     // ── Time & date ──────────────────────────────────────────────────────────
     readonly property bool use12h: timeFormat === "12h"
@@ -93,19 +81,18 @@ AbstractBackgroundWidget {
     readonly property real designContentWidth: 208
     readonly property real fittedPixelSize: {
         const target = Math.max(1, designContentWidth * (meridiemString !== "" ? 0.86 : 1));
-        const refWidth = Math.max(1, sfProMetrics.advanceWidth);
+        const refWidth = Math.max(1, clockMetrics.advanceWidth);
         return Math.min(clockBasePixelSize, referencePixelSize * target / refWidth);
     }
     readonly property real datePixelSize: 20
     readonly property int padding: 12
 
     TextMetrics {
-        id: sfProMetrics
+        id: clockMetrics
         font.family: root.clockFamily
         font.pixelSize: root.referencePixelSize
         font.letterSpacing: -0.02 * root.referencePixelSize
-        font.weight: root.clockMeta.weight
-        font.italic: root.clockMeta.italic
+        font.weight: root.clockWeight
         text: root.timeString
     }
 
@@ -134,8 +121,7 @@ AbstractBackgroundWidget {
             color: root.colSubText
             font.family: root.dateFamily
             font.pixelSize: root.datePixelSize
-            font.weight: root.dateMeta.weight
-            font.italic: root.dateMeta.italic
+            font.weight: root.dateWeight
         }
 
         Item {
@@ -155,8 +141,7 @@ AbstractBackgroundWidget {
                 color: root.colMainText
                 font.family: root.clockFamily
                 font.pixelSize: root.fittedPixelSize
-                font.weight: root.clockMeta.weight
-                font.italic: root.clockMeta.italic
+                font.weight: root.clockWeight
                 font.letterSpacing: -0.02 * root.fittedPixelSize
                 renderType: Text.QtRendering
             }
@@ -171,8 +156,7 @@ AbstractBackgroundWidget {
                 color: root.colSubText
                 font.family: root.clockFamily
                 font.pixelSize: root.fittedPixelSize * 0.38
-                font.weight: root.clockMeta.weight
-                font.italic: root.clockMeta.italic
+                font.weight: root.clockWeight
                 font.letterSpacing: 0.06 * root.fittedPixelSize
                 renderType: Text.QtRendering
             }

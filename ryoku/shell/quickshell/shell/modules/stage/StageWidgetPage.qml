@@ -183,15 +183,14 @@ Item {
         WidgetStore.Config.selectMonitor(StageCfg.StageSession.monitor, true);
         page.routeVisualizer();
     }
+    // The drawer builds this page inside its own section update, so routing
+    // a visualizer target (which rewrites the section) waits for that update
+    // to finish instead of feeding back into it. Nothing is written on the way
+    // out: the drawer's Loader clears the page's context before destruction,
+    // so leaving the section is the session's to settle.
     Component.onCompleted: {
         WidgetStore.Config.selectMonitor(StageCfg.StageSession.monitor, true);
-        page.routeVisualizer();
-    }
-    Component.onDestruction: {
-        page.finishScale();
-        page.finishDepth();
-        if (GlobalStates.editDrawerSection !== "widget")
-            StageCfg.StageSession.inspecting = "";
+        Qt.callLater(page.routeVisualizer);
     }
 
     Timer {
@@ -322,9 +321,9 @@ Item {
                             anchors.verticalCenter: parent.verticalCenter
                             compact: true
                             text: I18n.tr("PICK")
-                            armed: StageSession.depthPick === page.target
-                            onAct: StageSession.depthPick =
-                                (StageSession.depthPick === page.target ? "" : page.target)
+                            armed: StageCfg.StageSession.depthPick === page.target
+                            onAct: StageCfg.StageSession.depthPick =
+                                (StageCfg.StageSession.depthPick === page.target ? "" : page.target)
                         }
                     }
                 }

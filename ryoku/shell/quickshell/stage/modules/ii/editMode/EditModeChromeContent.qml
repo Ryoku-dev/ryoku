@@ -438,6 +438,14 @@ Item {
         readonly property var provider: Config.widgetProvider
         readonly property bool wanted: !!xrayHost.provider && xrayHost.provider.xray === true
             && !GlobalStates.editLockPreview
+        // Set as X-ray stops being wanted and cleared once the fold reaches the
+        // card: state, not a read of the loaded item, since whether there is an
+        // item at all follows from it.
+        property bool folding: false
+        onWantedChanged: {
+            if (!xrayHost.wanted)
+                xrayHost.folding = !!xrayLoader.item && xrayLoader.item.morph > 0.001;
+        }
         x: root.card.x
         y: root.card.y
         width: xrayLoader.active ? root.card.width : 0
@@ -446,8 +454,15 @@ Item {
         Loader {
             id: xrayLoader
             anchors.fill: parent
-            active: xrayHost.wanted || (!!xrayLoader.item && xrayLoader.item.morph > 0.001)
+            active: xrayHost.wanted || xrayHost.folding
             sourceComponent: xrayHost.provider ? xrayHost.provider.xrayComponent : null
+        }
+        Connections {
+            target: xrayLoader.item
+            function onMorphChanged() {
+                if (!xrayHost.wanted && xrayLoader.item.morph <= 0.001)
+                    xrayHost.folding = false;
+            }
         }
         Binding {
             target: xrayLoader.item

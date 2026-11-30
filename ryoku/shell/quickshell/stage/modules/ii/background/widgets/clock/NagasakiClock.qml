@@ -15,11 +15,6 @@ Item {
 
     readonly property bool monochrome: Config.options.background.widgets.clock_nagasaki.monochrome
 
-    FontLoader {
-        id: nagasakiFont
-        source: "file://" + Directories.assetsPath + "/fonts/nagasaki.ttf"
-    }
-
     StyledDropShadow {
         target: mainRect
         visible: Config.options.background.widgets.enableShadows ?? true
@@ -40,46 +35,38 @@ Item {
         readonly property color color3: root.monochrome ? WidgetColorScheme.textColorOnBg : WidgetColorScheme.subtextColorOnBg
         readonly property color color4: root.monochrome ? WidgetColorScheme.textColorOnBg : WidgetColorScheme.onAccentColor
 
+        // The digits were sized for a condensed face; with the theme's display
+        // family each one fits its quarter of the card instead.
+        component Digit: Text {
+            width: (root.implicitSize * 0.9 - contentRow.spacing * 3) / 4
+            font.family: Appearance.font.family.title
+            font.weight: Font.Black
+            font.pixelSize: root.implicitSize * 0.8
+            fontSizeMode: Text.HorizontalFit
+            minimumPixelSize: 8
+            horizontalAlignment: Text.AlignHCenter
+        }
+
         Row {
             id: contentRow
             anchors.centerIn: parent
-            anchors.verticalCenterOffset: root.implicitSize * 0.12
             spacing: 4
 
-            Text {
+            Digit {
                 text: mainRect.hour[0]
-                font.family: nagasakiFont.name
-                font.pixelSize: root.implicitSize * 0.8
                 color: mainRect.color1
-                height: contentHeight
-                verticalAlignment: Text.AlignTop
             }
-
-            Text {
+            Digit {
                 text: mainRect.hour[1]
-                font.family: nagasakiFont.name
-                font.pixelSize: root.implicitSize * 0.8
                 color: mainRect.color2
-                height: contentHeight
-                verticalAlignment: Text.AlignTop
             }
-
-            Text {
+            Digit {
                 text: mainRect.minute[0]
-                font.family: nagasakiFont.name
-                font.pixelSize: root.implicitSize * 0.8
                 color: mainRect.color3
-                height: contentHeight
-                verticalAlignment: Text.AlignTop
             }
-
-            Text {
+            Digit {
                 text: mainRect.minute[1]
-                font.family: nagasakiFont.name
-                font.pixelSize: root.implicitSize * 0.8
                 color: mainRect.color4
-                height: contentHeight
-                verticalAlignment: Text.AlignTop
             }
         }
     }

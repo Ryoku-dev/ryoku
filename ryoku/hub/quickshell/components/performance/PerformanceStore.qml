@@ -25,10 +25,7 @@ QtObject {
         "saverPanel60": true,
         "saverDimScreen": true,
         "ambientBarMotion": false,
-        "unloadVisualizerWhenSilent": true,
-        "unloadWidgetsWhenCovered": true,
-        "unloadLauncherWhenIdle": true,
-        "unloadOverviewWhenIdle": true
+        "unloadVisualizerWhenSilent": true
     })
     // read by the window manager when it parses its config
     readonly property var compositorKeys: ["lowPowerMode"]

@@ -33,7 +33,6 @@ AbstractBackgroundWidget {
     readonly property string action1Key: options.action1 ?? "ai_chat"
     readonly property string action2Key: options.action2 ?? "music_rec"
     readonly property string action3Key: options.action3 ?? "search"
-    readonly property string aiLogo: options.aiLogo ?? "symbol"
     readonly property string outerLeftIcon: options.outerLeftIcon ?? "spark"
     readonly property bool useMaterialSymbolForOuterLeftIcon: options.useMaterialSymbolForOuterLeftIcon ?? false
     readonly property string outerLeftIconSource: {
@@ -57,46 +56,18 @@ AbstractBackgroundWidget {
     }
     implicitHeight: 60 * root.contentScale
 
-    readonly property string activeAiLogo: root.aiLogo === "auto" ? "symbol" : root.aiLogo
-
-    function getAiIconAsset() {
-        const logo = root.activeAiLogo;
-        if (logo === "gemini") return "google-gemini-symbolic.svg";
-        if (logo === "openai") return "ai-openai-symbolic.svg";
-        if (logo === "claude") return "bootstrap_claude.svg";
-        if (logo === "deepseek") return "deepseek-symbolic.svg";
-        if (logo === "opencode") return "opencode-logo-light.svg";
-        if (logo === "ollama") return "ollama-symbolic.svg";
-        if (logo === "mistral") return "mistral-symbolic.svg";
-        if (logo === "openrouter") return "openrouter-symbolic.svg";
-        if (logo === "antigravity") return "material-symbols_antigravity.svg";
-        if (logo === "arch") return "arch-symbolic.svg";
-        if (logo === "cachyos") return "cachyos-symbolic.svg";
-        if (logo === "debian") return "debian-symbolic.svg";
-        if (logo === "endeavouros") return "endeavouros-symbolic.svg";
-        if (logo === "fedora") return "fedora-symbolic.svg";
-        if (logo === "gentoo") return "gentoo-symbolic.svg";
-        if (logo === "nixos") return "nixos-symbolic.svg";
-        if (logo === "ubuntu") return "ubuntu-symbolic.svg";
-        if (logo === "linux") return "linux-symbolic.svg";
-        return "";
-    }
-
-    function getActionDetails(key) {
-        if (key === "ai_chat") return {
-            defaultIcon: "neurology",
-            iconAsset: root.getAiIconAsset(),
-            label: Translation.tr("Search and downloads")
-        };
-        if (key === "music_rec") return { defaultIcon: "music_note", iconAsset: "", label: Translation.tr("Music Recognition") };
-        if (key === "translator") return { defaultIcon: "translate", iconAsset: "", label: Translation.tr("Translator") };
-        if (key === "wallpapers") return { defaultIcon: "wallpaper", iconAsset: "", label: Translation.tr("Wallpapers") };
-        if (key === "phone") return { defaultIcon: "smartphone", iconAsset: "", label: Translation.tr("Phone / KDE Connect") };
-        if (key === "cheatsheet") return { defaultIcon: "apps", iconAsset: "", label: Translation.tr("Kit") };
-        if (key === "clipboard") return { defaultIcon: "content_paste", iconAsset: "", label: Translation.tr("Clipboard") };
-        if (key === "color_picker") return { defaultIcon: "colorize", iconAsset: "", label: Translation.tr("Color Picker") };
-        if (key === "screenshot") return { defaultIcon: "crop", iconAsset: "", label: Translation.tr("Screenshot") };
-        return { defaultIcon: "search", iconAsset: "", label: Translation.tr("Search") };
+    function actionIcon(key) {
+        // "ai_chat" is the stored key for the Alt+Space bar (web, sums and downloads).
+        if (key === "ai_chat") return "travel_explore";
+        if (key === "music_rec") return "music_note";
+        if (key === "translator") return "translate";
+        if (key === "wallpapers") return "wallpaper";
+        if (key === "phone") return "smartphone";
+        if (key === "cheatsheet") return "apps";
+        if (key === "clipboard") return "content_paste";
+        if (key === "color_picker") return "colorize";
+        if (key === "screenshot") return "crop";
+        return "search";
     }
 
     function runAction(key) {
@@ -204,10 +175,6 @@ AbstractBackgroundWidget {
 
                             delegate: Item {
                                 required property string modelData
-                                readonly property bool isAiAction: modelData === "ai_chat"
-                                readonly property var actionDetails: root.getActionDetails(modelData)
-                                readonly property string resolvedIconAsset: isAiAction ? root.getAiIconAsset() : ""
-                                readonly property string resolvedDefaultIcon: isAiAction ? "neurology" : actionDetails.defaultIcon
 
                                 width: innerCapsule.width / 3
                                 height: innerCapsule.height
@@ -221,20 +188,9 @@ AbstractBackgroundWidget {
                                     colBackgroundHover: ColorUtils.applyAlpha(root.colIconText, 0.14)
                                     colRipple: ColorUtils.applyAlpha(root.colIconText, 0.26)
 
-                                    CustomIcon {
-                                        anchors.centerIn: parent
-                                        visible: resolvedIconAsset !== ""
-                                        width: parent.width * 0.58
-                                        height: width
-                                        source: resolvedIconAsset || "spark-symbolic.svg"
-                                        colorize: true
-                                        color: root.colIconText
-                                    }
-
                                     MaterialSymbol {
                                         anchors.centerIn: parent
-                                        visible: resolvedIconAsset === ""
-                                        text: resolvedDefaultIcon
+                                        text: root.actionIcon(modelData)
                                         fill: 1
                                         iconSize: Math.round(parent.width * 0.58)
                                         color: root.colIconText

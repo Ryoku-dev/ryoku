@@ -66,13 +66,4 @@ ClippingRectangle {
             GradientStop { position: 1.0; color: Qt.rgba(card.plate.r, card.plate.g, card.plate.b, 0.55) }
         }
     }
-    // top sheen: a faint lit edge so the plate reads as lit glass rather than a
-    // flat fill.
-    Rectangle {
-        anchors.fill: parent
-        gradient: Gradient {
-            GradientStop { position: 0.0; color: Qt.rgba(1, 1, 1, 0.06) }
-            GradientStop { position: 0.35; color: Qt.rgba(1, 1, 1, 0.0) }
-        }
-    }
 }

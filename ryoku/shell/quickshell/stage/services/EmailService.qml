@@ -38,19 +38,15 @@ Singleton {
 
     // Live-refresh gating: only auto-poll Gmail while the user is actually
     // looking at email — the cheatsheet Email tab is the visible tab, or a
-    // desktop email widget is enabled. With the tab closed and no widget, the
+    // desktop At a Glance shows email. With the tab closed and no glance, the
     // 1-minute timer was spawning fetch_emails + fetch_all_accounts +
     // fetch_labels + list_ics_attachments (~150 MB of Python) every minute
     // forever, feeding nothing on screen. On-demand fetching is unchanged, and
     // opening the tab kicks a fresh sync immediately (below).
     property bool cheatsheetTabActive: false
     readonly property bool cheatsheetVisible: (GlobalStates?.cheatsheetOpen ?? false) && root.cheatsheetTabActive
-    readonly property bool emailWidgetEnabled: {
-        if (!Config.ready)
-            return false;
-        const glance = Config.isWidgetActive("at_a_glance") && (Config.options?.background?.widgets?.at_a_glance?.enableEmail ?? false);
-        return glance || Config.isWidgetActive("email_inbox") || Config.isWidgetActive("email_inbox_2x1");
-    }
+    readonly property bool emailWidgetEnabled: Config.ready && Config.isWidgetActive("at_a_glance")
+        && (Config.options?.background?.widgets?.at_a_glance?.enableEmail ?? false)
     readonly property bool backgroundRefreshWanted: root.cheatsheetVisible || root.emailWidgetEnabled
 
     onBackgroundRefreshWantedChanged: {

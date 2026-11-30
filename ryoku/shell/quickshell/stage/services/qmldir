@@ -4,7 +4,6 @@ singleton AppUsage 1.0 AppUsage.qml
 singleton AtAGlanceService 1.0 AtAGlanceService.qml
 singleton Battery 1.0 Battery.qml
 singleton BluetoothStatus 1.0 BluetoothStatus.qml
-singleton BluetoothDeviceImages 1.0 BluetoothDeviceImages.qml
 singleton CalendarService 1.0 CalendarService.qml
 singleton CavaService 1.0 CavaService.qml
 singleton DateTime 1.0 DateTime.qml

@@ -81,9 +81,8 @@ AbstractBackgroundWidget {
                     font {
                         pixelSize: 98
                         weight: Font.Black
-                        bold: true
-                        family: "Google Sans Flex"
-                        variableAxes: ({ "ROND": 100, "wght": 800 })
+                        family: Appearance.font.family.title
+                        variableAxes: ({ "wght": 900 })
                     }
                     color: root.expressive ? root.expressiveDayNumber : WidgetColorScheme.textColorOnBg
                 }

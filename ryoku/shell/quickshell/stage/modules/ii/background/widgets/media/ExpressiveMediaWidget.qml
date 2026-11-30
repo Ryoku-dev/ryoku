@@ -8,7 +8,6 @@ import stage.modules.common.functions
 import stage.modules.common.models
 import stage.services
 import Quickshell
-import Quickshell.Io
 import Quickshell.Services.Mpris
 import Ryoku.Ui.Singletons
 import stage.modules.ii.background.widgets
@@ -147,51 +146,8 @@ AbstractBackgroundWidget {
 
     readonly property string trackTitle: player?.trackTitle || Translation.tr("No media")
     readonly property string trackArtist: player?.trackArtist || Translation.tr("Unknown Artist")
-    readonly property string artUrl: MprisController.artUrl
-    readonly property bool isLocalArt: artUrl.startsWith("file://")
-    
-    property string artDownloadLocation: Directories.coverArt
-    property string artFileName: Qt.md5(artUrl)
-    property string artFilePath: `${artDownloadLocation}/${artFileName}`
-    property bool artDownloaded: false
-
-    readonly property string artSource: {
-        if (!artUrl) return "";
-        if (isLocalArt) return artUrl;
-        return artDownloaded ? Qt.resolvedUrl(artFilePath) : "";
-    }
-
-    onArtFilePathChanged: {
-        if (!artUrl || artUrl.length === 0) {
-            artDownloaded = false;
-            return;
-        }
-        if (isLocalArt) {
-            artDownloaded = true;
-            return;
-        }
-        artDownloader.targetFile = artUrl;
-        artDownloader.artFilePath = artFilePath;
-        artDownloader.artTempPath = artFilePath + ".tmp";
-        artDownloaded = false;
-        artDownloader.running = true;
-    }
-
-    Process {
-        id: artDownloader
-        property string targetFile: root.artUrl
-        property string artFilePath: root.artFilePath
-        property string artTempPath: root.artFilePath + ".tmp"
-        command: ["bash", "-c", `[ -f ${artFilePath} ] || (curl -4 -sSL '${targetFile}' -o '${artTempPath}' && mv '${artTempPath}' '${artFilePath}')`]
-        onExited: {
-            artDownloaded = true;
-        }
-    }
-
-    FontLoader {
-        id: ledFont
-        source: Qt.resolvedUrl("../../../../../assets/fonts/LED Dot-Matrix.ttf")
-    }
+    // MprisController only hands out a local cover, so the Image loads it as is.
+    readonly property string artSource: MprisController.artUrl
 
     Timer {
         running: root.player?.playbackState == MprisPlaybackState.Playing && root.live
@@ -225,7 +181,7 @@ AbstractBackgroundWidget {
                 Layout.fillWidth: true
                 text: root.trackTitle.toUpperCase()
                 color: root.colText
-                font.family: ledFont.name
+                font.family: Appearance.font.family.monospace
                 font.pixelSize: 28
                 font.weight: Font.Light
                 elide: Text.ElideRight
@@ -252,16 +208,19 @@ AbstractBackgroundWidget {
                         height: parent.height - 20
                         clip: true
 
-                        // Timer-based rotation for reliable reset control
                         property real _rotationAngle: 0
                         rotation: _rotationAngle
 
-                        Timer {
-                            id: rotationTimer
-                            running: root.player?.isPlaying && root.rotateAlbumArt && root.live
-                            interval: 16  // ~60fps
-                            repeat: true
-                            onTriggered: albumArtItem._rotationAngle = (albumArtItem._rotationAngle + 0.6) % 360  // 360° in 10s
+                        // Paused rather than stopped so the disc resumes where it halted.
+                        RotationAnimation {
+                            target: albumArtItem
+                            property: "_rotationAngle"
+                            from: 0
+                            to: 360
+                            duration: 10000
+                            loops: Animation.Infinite
+                            running: root.rotateAlbumArt
+                            paused: running && !(root.live && root.player?.isPlaying)
                         }
 
                         Image {

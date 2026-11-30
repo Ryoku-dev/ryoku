@@ -73,9 +73,9 @@ AbstractBackgroundWidget {
     readonly property color activeAccentContainer: root.useDynamicColors ? blendedColors.colPrimaryContainer : WidgetColorScheme.colors.colPrimaryContainer
     readonly property color activeOnPrimary: root.useDynamicColors ? blendedColors.colOnPrimary : WidgetColorScheme.colors.colOnPrimary
 
-    // Text colors are blended with white (neutral tinting) to prevent extremely vibrant/hard-to-read text, matching reference watch displays
-    readonly property color activeTextColor: root.useDynamicColors ? ColorUtils.mix("#FFFFFF", root.artDominantColor, 0.90) : WidgetColorScheme.colors.colOnSurface
-    readonly property color activeSubtextColor: root.useDynamicColors ? ColorUtils.mix("#FFFFFF", root.artDominantColor, 0.80) : WidgetColorScheme.colors.colOnSurfaceVariant
+    // Text is blended with the surface ink so a vivid cover stays readable.
+    readonly property color activeTextColor: root.useDynamicColors ? ColorUtils.mix(WidgetColorScheme.colors.colOnSurface, root.artDominantColor, 0.90) : WidgetColorScheme.colors.colOnSurface
+    readonly property color activeSubtextColor: root.useDynamicColors ? ColorUtils.mix(WidgetColorScheme.colors.colOnSurface, root.artDominantColor, 0.80) : WidgetColorScheme.colors.colOnSurfaceVariant
 
     // Trigger position updates for the progress bar
     Timer {
@@ -312,7 +312,7 @@ AbstractBackgroundWidget {
                                 anchors.fill: parent
                                 shapeString: "Cookie9Sided"
                                 color: "transparent"
-                                borderColor: ColorUtils.mix("#000000", root.activeAccentColor, 0.70)
+                                borderColor: ColorUtils.mix(WidgetColorScheme.m3colors.m3shadow, root.activeAccentColor, 0.70)
                                 borderWidth: 0.055
                             }
 

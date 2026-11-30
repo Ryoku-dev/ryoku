@@ -272,7 +272,7 @@ function pageSummary(id, ctx) {
             return ctx.tr(still[id]);
         if (perf.lowPowerMode === true)
             return ctx.tr("Low power mode on");
-        return perf.unloadWidgetsWhenCovered === false ? ctx.tr("Low power mode off") : ctx.tr("Low power mode off, idle parts unload");
+        return ctx.tr("Low power mode off");
     case "default-apps":
         var roles = ctx.desktop("apps");
         var picks = roles && typeof roles === "object"

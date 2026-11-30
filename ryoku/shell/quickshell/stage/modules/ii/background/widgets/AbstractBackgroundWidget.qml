@@ -49,13 +49,15 @@ AbstractWidget {
     // without hiding it; `live` gates the per-second work the faces share.
     property bool paused: false
     readonly property bool live: !root.paused && root.visible && root.opacity > 0
-    readonly property string windowPresenceOutput: root.monitorName || Wm.focusedOutput
-    readonly property var activeWorkspaceForOutput: (Wm.workspaces ?? []).find(workspace =>
-        workspace.active === true
-            && (!root.windowPresenceOutput
-                || String(workspace.output ?? workspace.outputName ?? "") === root.windowPresenceOutput)) ?? null
-    readonly property bool activeWorkspaceHasWindows: root.activeWorkspaceForOutput !== null
-        && (Wm.windowsOnWorkspace(root.activeWorkspaceForOutput.id) ?? []).length > 0
+    // A function, not a property: a binding would re-run on every window change
+    // in every face, and only the animated photo faces ask.
+    function activeWorkspaceHasWindows(): bool {
+        const output = root.monitorName || Wm.focusedOutput;
+        const workspace = (Wm.workspaces ?? []).find(ws => ws.active === true
+            && (!output || String(ws.output ?? ws.outputName ?? "") === output));
+        return workspace !== undefined
+            && (Wm.windowsOnWorkspace(workspace.id) ?? []).length > 0;
+    }
     readonly property var instanceImagePath: {
         if (!root.widgetInstance)
             return undefined;
@@ -490,7 +492,7 @@ AbstractWidget {
     // whose contentScale actually derives from the key follow the slider path;
     // everyone else uses the per-instance Item scale.
     readonly property var _widgetSizeConsumers: ({
-        "android_search_bar": true, "at_a_glance": true,
+        "at_a_glance": true,
         "circle_pointer_clock": true, "circular_media": true,
         "clock_expressive_card": true, "clock_flex": true,
         "clock_hori": true, "compact_media": true, "concentric_clock": true,

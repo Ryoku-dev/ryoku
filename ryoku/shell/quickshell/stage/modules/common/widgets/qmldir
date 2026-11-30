@@ -43,7 +43,6 @@ ToolbarTextField 1.0 ToolbarTextField.qml
 TouchpadScrollHandler 1.0 TouchpadScrollHandler.qml
 CircularProgress 1.0 CircularProgress.qml
 ConfigSelectionArray 1.0 ConfigSelectionArray.qml
-MaterialTextArea 1.0 MaterialTextArea.qml
 RadialWaveVisualizer 1.0 RadialWaveVisualizer.qml
 ScrollAnimate 1.0 ScrollAnimate.qml
 StyledBlurEffect 1.0 StyledBlurEffect.qml
@@ -51,7 +50,6 @@ StyledComboBox 1.0 StyledComboBox.qml
 StyledProgressBar 1.0 StyledProgressBar.qml
 StyledSlider 1.0 StyledSlider.qml
 StyledSpinBox 1.0 StyledSpinBox.qml
-StyledTextArea 1.0 StyledTextArea.qml
 TaskShortcutContent 1.0 TaskShortcutContent.qml
 WavyLine 1.0 WavyLine.qml
 ConfigSlider 1.0 ConfigSlider.qml
