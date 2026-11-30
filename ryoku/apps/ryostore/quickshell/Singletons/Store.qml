@@ -125,7 +125,7 @@ Singleton {
 
     // an item from a user's store names its source, so the backend installs that copy
     function sourceArgs(item) {
-        return item && item.official === false && item.source ? ["--source", String(item.source)] : [];
+        return item && item.userSource === true && item.source ? ["--source", String(item.source)] : [];
     }
 
     function category(id) {

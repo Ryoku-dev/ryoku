@@ -2,6 +2,8 @@ package main
 
 import (
 	"bytes"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"testing"
 )
@@ -105,6 +107,34 @@ func TestCatalogRevisionTracksProvenance(t *testing.T) {
 			Discord: "https://discord.gg/8KjBmUEyKA"},
 	}}) == upstream {
 		t.Fatal("an item gaining a discord invite must change the revision")
+	}
+}
+
+// Official and upstream-tracked are display-only too: a registry that marks an
+// unchanged item official, or hands it to the upstream bot, must move the
+// revision so a warm cache shows the new provenance chip.
+func TestCatalogRevisionTracksProvenanceFlags(t *testing.T) {
+	const home = "https://example.com/widgets"
+	revision := func(official, tracked bool) string {
+		return catalogRevision(Catalog{Items: []Item{
+			{Category: "plugins", ID: "awe-clock", Version: "1.0.0", ManifestSHA256: "x", Upstream: home,
+				Official: official, UpstreamTracked: tracked},
+		}})
+	}
+	community := revision(false, false)
+	official := revision(true, false)
+	tracked := revision(false, true)
+	both := revision(true, true)
+	if official == community || tracked == community || both == community {
+		t.Fatal("an item gaining a provenance flag must change the revision")
+	}
+	if official == tracked || both == official || both == tracked {
+		t.Fatal("official and upstream-tracked must fingerprint apart")
+	}
+	// the digest an unflagged item had before the flags existed
+	sum := sha256.Sum256([]byte(home + "\x1f"))
+	if got := provenanceFingerprint(&Item{Upstream: home}); got != "prov:"+hex.EncodeToString(sum[:8]) {
+		t.Fatalf("an item with neither flag must keep its revision, got %q", got)
 	}
 }
 

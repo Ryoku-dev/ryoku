@@ -49,6 +49,15 @@ PictureDialog {
                 elide: Text.ElideNone
             }
 
+            Item { width: 1; height: provenance.visible ? LithicTokens.space.s3 : 0 }
+
+            StoreProvenance {
+                id: provenance
+                width: parent.width
+                item: root.card
+                glossed: true
+            }
+
             Item { width: 1; height: root.facts.length > 0 ? LithicTokens.space.s4 : 0 }
 
             Column {

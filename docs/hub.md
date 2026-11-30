@@ -871,6 +871,10 @@ from `shells.json` (the `kinds` table and each item's `provides`) and from
 - Desktop > **Subshells** lists each installed item's presets
   (`PresetGroup`), and the Bar and Subshells pages list the parts the item in
   use brings, each opening the page that chooses it.
+- Every store item's design gallery and detail show its provenance as Marks
+  (`components/shells/StoreProvenance.qml`): **Upstream** when the catalogue's
+  `upstreamTracked` is true, then **Official** or **Community** from its
+  `official`; a catalogue without `official` shows none.
 
 ## Schemas
 

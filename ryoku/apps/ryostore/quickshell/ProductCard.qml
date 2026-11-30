@@ -62,7 +62,7 @@ Item {
         Rectangle {
             id: sourceBadge
             objectName: "ryostore-card-source-badge"
-            readonly property bool userSource: !!card.item && card.item.official === false && String(card.item.source || "") !== ""
+            readonly property bool userSource: !!card.item && card.item.userSource === true
             visible: userSource
             anchors { left: cover.left; top: cover.top; margins: Tokens.s2 }
             width: Math.min(cover.width - Tokens.s2 * 2, sourceBadgeLabel.implicitWidth + Tokens.s2 * 2)
@@ -131,6 +131,13 @@ Item {
                 }
             }
 
+            ProvenanceTags {
+                id: provenance
+                objectName: "ryostore-card-provenance"
+                width: parent.width
+                item: card.item
+            }
+
             Text {
                 width: parent.width
                 text: String(card.item && card.item.summary || "")
@@ -138,7 +145,7 @@ Item {
                 color: Tokens.inkDim
                 font.family: Tokens.ui
                 font.pixelSize: Tokens.fSmall
-                maximumLineCount: 2
+                maximumLineCount: provenance.visible ? 1 : 2
                 wrapMode: Text.Wrap
                 elide: Text.ElideRight
             }

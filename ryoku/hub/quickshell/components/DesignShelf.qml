@@ -66,7 +66,9 @@ Item {
                 unavailableReason: item.unavailableReason || "",
                 requiredWindowManager: item.requiredWindowManager || "",
                 downloadPaused: item.downloadPaused === true,
-                downloadPauseReason: item.downloadPauseReason || ""
+                downloadPauseReason: item.downloadPauseReason || "",
+                official: item.official,
+                upstreamTracked: item.upstreamTracked === true
             }));
         } catch (e) {
             return [];

@@ -1,6 +1,7 @@
 import QtQuick
 import Lithic
 import Ryoku.Ui.Singletons
+import "shells"
 
 // a design gallery for one overlay: a click selects a tile, its plaque or Enter acts on it
 Column {
@@ -135,6 +136,12 @@ Column {
         typeRole: "body"
         wrapMode: Text.Wrap
         elide: Text.ElideNone
+    }
+
+    StoreProvenance {
+        width: parent.width
+        item: root.shelf.card(root.selectedId)
+        glossed: true
     }
 
     Plaque {

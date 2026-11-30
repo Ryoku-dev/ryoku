@@ -240,6 +240,11 @@ Column {
         elide: Text.ElideNone
     }
 
+    StoreProvenance {
+        width: parent.width
+        item: root.selectedCard
+    }
+
     Label {
         width: parent.width
         text: I18n.tr("Light, Standard and Heavy compare memory and processor use. Heavier designs can use more battery.")

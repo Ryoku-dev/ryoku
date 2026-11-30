@@ -95,6 +95,9 @@ func BuildCatalog(ctx context.Context, provs []Provider, refresh bool) Catalog {
 			item.HasSettings = settings
 			if item.Source == "" {
 				item.Source, item.SourceName = officialItemSource(*item)
+			}
+			// a built-in ships with Ryoku, so Ryoku made it
+			if isBuiltinCatalogItem(*item) {
 				item.Official = true
 			}
 			if item.owned() {

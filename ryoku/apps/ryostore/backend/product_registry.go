@@ -75,6 +75,9 @@ func sourceEntryItem(source, base, category string, entry ProductEntry) (Item, e
 		Screenshots: resolveAssets(base, entry.Path, entry.Screenshots),
 		Tags:        entry.Tags, Accent: entry.Accent, Surface: entry.Surface,
 		Upstream: entry.Upstream, Discord: entry.Discord,
+		// a store the user added is never official or bot-tracked, whatever
+		// its registry says
+		Official: entry.Official && source == "", UpstreamTracked: entry.UpstreamTracked && source == "",
 		DownloadPaused: entry.DownloadPaused, DownloadPauseReason: entry.DownloadPauseReason,
 		RequiredWindowManager: entry.WindowManager, RequiredPackageManagers: entry.PackageManagers,
 		Metadata: itemMetadata(entry.Metadata),

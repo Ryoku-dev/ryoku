@@ -41,6 +41,7 @@ func includeLegacyShellItems(items []Item, source *string) ([]Item, error) {
 		}
 		if receipt.Source != "" {
 			item.SourceName = sourceDisplayName(receipt.Source)
+			item.UserSource = true
 		}
 		if receipt.Shell != nil {
 			provides := shellProvidesSummary(receipt.Shell.Provides)

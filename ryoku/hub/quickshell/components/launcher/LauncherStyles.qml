@@ -296,7 +296,8 @@ Item {
                     updateAvailable: item.updateAvailable === true, unavailable: item.unavailable === true,
                     unavailableEdition: item.unavailableEdition === true, unavailableReason: item.unavailableReason || "",
                     requiredWindowManager: item.requiredWindowManager || "",
-                    downloadPaused: item.downloadPaused === true, downloadPauseReason: item.downloadPauseReason || ""
+                    downloadPaused: item.downloadPaused === true, downloadPauseReason: item.downloadPauseReason || "",
+                    official: item.official, upstreamTracked: item.upstreamTracked === true
                 };
             });
         } catch (e) {

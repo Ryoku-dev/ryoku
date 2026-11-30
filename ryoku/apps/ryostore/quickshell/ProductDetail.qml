@@ -92,7 +92,7 @@ FocusScope {
             && !!(actionItem.metadata && actionItem.metadata.community === true)
     readonly property bool isProfile: String(actionItem.category || "") === "profiles"
     // a store the user added: its own badge and warning replace the community ones
-    readonly property bool isUserSource: actionItem.official === false && String(actionItem.source || "") !== ""
+    readonly property bool isUserSource: actionItem.userSource === true
     readonly property string sourceName: String(actionItem.sourceName || actionItem.source || "")
     readonly property bool sourceGone: !!(actionItem.metadata && actionItem.metadata.sourceUnavailable === true)
     readonly property string installedFrom: actionItem.installed === true ? "" : String(actionItem.installedFrom || "")
@@ -469,10 +469,18 @@ FocusScope {
                     elide: Text.ElideRight
                 }
 
+                ProvenanceTags {
+                    id: provenance
+                    objectName: "ryostore-detail-provenance"
+                    width: parent.width
+                    item: detail.actionItem
+                    glossed: true
+                }
+
                 Rectangle {
                     id: communityTag
                     objectName: "ryostore-detail-community-tag"
-                    visible: detail.isUnsandboxedPlugin
+                    visible: detail.isUnsandboxedPlugin && !provenance.visible
                     width: communityTagLabel.implicitWidth + Tokens.s3 * 2
                     height: communityTagLabel.implicitHeight + Tokens.s2
                     radius: Tokens.radius

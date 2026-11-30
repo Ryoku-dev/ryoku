@@ -133,6 +133,7 @@ type ProductEntry struct {
 	Manifest            string   `json:"manifest"`
 	ManifestSHA256      string   `json:"manifestSha256"`
 	Official            bool     `json:"official,omitempty"`
+	UpstreamTracked     bool     `json:"upstreamTracked,omitempty"`
 	Tagline             string   `json:"tagline,omitempty"`
 	Icon                string   `json:"icon,omitempty"`
 	Hosts               []string `json:"hosts,omitempty"`
@@ -165,7 +166,7 @@ func (entry *ProductEntry) UnmarshalJSON(data []byte) error {
 		"id": true, "name": true, "version": true, "path": true, "author": true,
 		"summary": true, "description": true, "tags": true, "screenshots": true,
 		"accent": true, "surface": true, "preview": true, "previewRaw": true,
-		"manifest": true, "manifestSha256": true, "official": true, "tagline": true,
+		"manifest": true, "manifestSha256": true, "official": true, "upstreamTracked": true, "tagline": true,
 		"icon": true, "hosts": true, "lastUpdated": true, "downloadPaused": true,
 		"downloadPauseReason": true, "windowManager": true, "windowManagerReason": true,
 		"packageManagers": true, "packageManagersReason": true, "upstream": true,

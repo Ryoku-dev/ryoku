@@ -102,6 +102,8 @@ Item {
                 downloadPaused: item.downloadPaused === true,
                 downloadPauseReason: item.downloadPauseReason || "",
                 resourceTier: root.tierOf(item.metadata && item.metadata.resourceTier),
+                official: item.official,
+                upstreamTracked: item.upstreamTracked === true,
                 source: item.metadata && item.metadata.shipped === true ? "shipped" : "store",
                 settings: item.settings || ({}),
                 standaloneBar: !!(item.metadata && item.metadata.standaloneBar),

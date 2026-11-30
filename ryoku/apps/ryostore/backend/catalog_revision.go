@@ -65,15 +65,28 @@ func pauseFingerprint(it *Item) string {
 	return "paused:" + hex.EncodeToString(sum[:8])
 }
 
-// provenanceFingerprint digests the links a product advertises for itself. They
-// are display-only, but a catalogue that gained them on an unchanged item is
-// still a change the user should see, so the pair is hashed rather than embedded:
-// a registry value can never forge a field or line boundary into the revision.
+// provenanceFingerprint digests the links a product advertises for itself and
+// its official and upstream-tracked flags. They are display-only, but a
+// catalogue that gained them on an unchanged item is still a change the user
+// should see, so they are hashed rather than embedded: a registry value can
+// never forge a field or line boundary into the revision. An item with neither
+// flag keeps the digest it had before the flags existed.
 func provenanceFingerprint(it *Item) string {
-	if it.Upstream == "" && it.Discord == "" {
+	flags := ""
+	if it.Official {
+		flags += "o"
+	}
+	if it.UpstreamTracked {
+		flags += "u"
+	}
+	if it.Upstream == "" && it.Discord == "" && flags == "" {
 		return ""
 	}
-	sum := sha256.Sum256([]byte(it.Upstream + "\x1f" + it.Discord))
+	payload := it.Upstream + "\x1f" + it.Discord
+	if flags != "" {
+		payload += "\x1f" + flags
+	}
+	sum := sha256.Sum256([]byte(payload))
 	return "prov:" + hex.EncodeToString(sum[:8])
 }
 

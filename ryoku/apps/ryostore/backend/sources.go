@@ -672,7 +672,8 @@ func (p sourcedProvider) Load(ctx context.Context, refresh bool) ([]Item, Source
 		}
 		loaded[part.source.ID] = true
 		for _, item := range r.items {
-			item.Source, item.SourceName, item.Official = part.source.ID, part.source.Name, false
+			item.Source, item.SourceName, item.UserSource = part.source.ID, part.source.Name, true
+			item.Official, item.UpstreamTracked = false, false
 			items = append(items, item)
 		}
 	}
@@ -689,7 +690,7 @@ func (p sourcedProvider) Load(ctx context.Context, refresh bool) ([]Item, Source
 		}
 		item := Item{
 			ID: receipt.ID, Category: category, Name: name, Summary: receipt.Summary,
-			Source: receipt.Source, SourceName: sourceDisplayName(receipt.Source), Official: false,
+			Source: receipt.Source, SourceName: sourceDisplayName(receipt.Source), UserSource: true,
 			Version: receipt.Version, InstalledVersion: receipt.Version, Installed: true,
 			Metadata: map[string]any{"sourceUnavailable": true},
 		}

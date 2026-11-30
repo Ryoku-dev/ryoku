@@ -479,7 +479,9 @@ func TestUserSourceEndToEnd(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	official := newTransactionFixture(t, "1.0.0", []byte("x\n"), []byte("x\n"))
+	official := newTransactionFixture(t, "1.0.0", []byte("x\n"), []byte("x\n"), func(e *ProductEntry) {
+		e.Official, e.UpstreamTracked = true, true
+	})
 	provs := []Provider{pluginProvider{cache: official.cache}}
 
 	if err := runInstall(provs, []string{"plugins", "clock", "--source", entry.ID}); err != nil {
@@ -495,10 +497,10 @@ func TestUserSourceEndToEnd(t *testing.T) {
 			demo = &cat.Items[i]
 		}
 	}
-	if clock == nil || clock.Source != "acme" || clock.SourceName != "Acme" || clock.Official || !clock.Installed {
+	if clock == nil || clock.Source != "acme" || clock.SourceName != "Acme" || !clock.UserSource || clock.Official || clock.UpstreamTracked || !clock.Installed {
 		t.Fatalf("user item %+v", clock)
 	}
-	if demo == nil || demo.Source != "ryostore" || !demo.Official {
+	if demo == nil || demo.Source != "ryostore" || demo.UserSource || !demo.Official || !demo.UpstreamTracked {
 		t.Fatalf("official item %+v", demo)
 	}
 	if cat.Categories[0].InstalledCount != 1 || cat.Categories[0].Count != 2 {
@@ -512,7 +514,7 @@ func TestUserSourceEndToEnd(t *testing.T) {
 	found := false
 	for _, item := range cat.Items {
 		if item.ID == "clock" {
-			found = item.Installed && item.Source == "acme" && item.SourceName == "Acme" && item.Metadata["sourceUnavailable"] == true
+			found = item.Installed && item.Source == "acme" && item.SourceName == "Acme" && item.UserSource && item.Metadata["sourceUnavailable"] == true
 		}
 	}
 	if !found {
@@ -547,10 +549,10 @@ func TestSourcedProviderMarksInstalledElsewhere(t *testing.T) {
 		t.Fatalf("items %+v", cat.Items)
 	}
 	community := cat.Items[2]
-	if community.Source != "acme" || community.Official || community.InstalledFrom != "Ryostore" {
+	if community.Source != "acme" || !community.UserSource || community.Official || community.InstalledFrom != "Ryostore" {
 		t.Fatalf("user copy %+v", community)
 	}
-	if cat.Items[0].Source != "ryostore" || !cat.Items[0].Official || cat.Items[0].InstalledFrom != "" || cat.Items[1].InstalledFrom != "" {
+	if cat.Items[0].Source != "ryostore" || cat.Items[0].UserSource || cat.Items[0].InstalledFrom != "" || cat.Items[1].InstalledFrom != "" {
 		t.Fatalf("official items %+v", cat.Items[:2])
 	}
 	// a failing user store costs only its own items
@@ -558,6 +560,46 @@ func TestSourcedProviderMarksInstalledElsewhere(t *testing.T) {
 	cat = BuildCatalog(context.Background(), []Provider{broken}, false)
 	if len(cat.Items) != 2 || cat.Categories[0].Error != "" {
 		t.Fatalf("broken user store %+v", cat)
+	}
+}
+
+// TestCatalogItemProvenance proves the registry's official and upstreamTracked
+// flags reach the catalogue JSON for the official store, and that a store the
+// user added earns neither whatever its registry claims.
+func TestCatalogItemProvenance(t *testing.T) {
+	setTransactionXDG(t)
+	official := newTransactionFixture(t, "1.0.0", []byte("x\n"), []byte("x\n"), func(e *ProductEntry) {
+		e.Official, e.UpstreamTracked = false, true
+	})
+	user := newTransactionFixture(t, "1.0.0", []byte("x\n"), []byte("x\n"), func(e *ProductEntry) {
+		e.Official, e.UpstreamTracked = true, true // a user store's own claims; never trusted
+	})
+	user.cache.source = configureSource(t, "acme", "Acme", user.cache.base).ID
+	wrapped := sourcedProvider{
+		Provider: pluginProvider{cache: official.cache},
+		parts:    []sourcePart{{source: storeSource{ID: "acme", Name: "Acme"}, provider: pluginProvider{cache: user.cache}}},
+	}
+	cat := BuildCatalog(context.Background(), []Provider{wrapped}, false)
+	if len(cat.Items) != 2 {
+		t.Fatalf("items %+v", cat.Items)
+	}
+	tracked, claimed := cat.Items[0], cat.Items[1]
+	if tracked.Source != "ryostore" || tracked.UserSource || tracked.Official || !tracked.UpstreamTracked {
+		t.Fatalf("community upstream-tracked item %+v", tracked)
+	}
+	if claimed.Source != "acme" || !claimed.UserSource || claimed.Official || claimed.UpstreamTracked {
+		t.Fatalf("user store claims trusted %+v", claimed)
+	}
+	raw, err := json.Marshal(tracked)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var fields map[string]any
+	if err := json.Unmarshal(raw, &fields); err != nil {
+		t.Fatal(err)
+	}
+	if fields["official"] != false || fields["upstreamTracked"] != true || fields["userSource"] != false {
+		t.Fatalf("catalogue JSON provenance %s", raw)
 	}
 }
 

@@ -48,12 +48,17 @@ type Item struct {
 	ID       string `json:"id"`
 	Category string `json:"category"`
 	// Source names the store the item comes from (an id from `ryostore sources
-	// list`), SourceName its display name, and Official whether that store ships
-	// with Ryoku. Official belongs to the source: an item from a store the user
-	// added is never official, whatever its registry entry says.
-	Source     string `json:"source"`
-	SourceName string `json:"sourceName"`
-	Official   bool   `json:"official"`
+	// list`) and SourceName its display name; UserSource marks a store the user
+	// added. Official says Ryoku-dev org members made the item's Ryoku-side
+	// content (the registry entry's `official`, or a built-in that ships with
+	// Ryoku); otherwise it is community-made. UpstreamTracked says the store's
+	// upstream bot keeps the item in sync with its upstream. A store the user
+	// added never earns either flag, whatever its registry entry says.
+	Source          string `json:"source"`
+	SourceName      string `json:"sourceName"`
+	UserSource      bool   `json:"userSource"`
+	Official        bool   `json:"official"`
+	UpstreamTracked bool   `json:"upstreamTracked"`
 	// InstalledFrom names the source whose copy of this category/id is
 	// installed when that is not this item's source: one copy runs at a time,
 	// so installing this one is refused until the other is removed.

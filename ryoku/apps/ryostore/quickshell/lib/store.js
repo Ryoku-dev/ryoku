@@ -255,13 +255,14 @@ function installed(items) {
     return (Array.isArray(items) ? items : []).filter(isInstalled);
 }
 
-// An official item keeps its plain key; one from a user's store is keyed by its
-// source too, so two stores can list the same category/id side by side.
+// An item from an official store keeps its plain key; one from a store the user
+// added is keyed by its source too, so two stores can list the same category/id
+// side by side.
 function itemKey(item) {
     if (!item)
         return "";
     var key = String(item.category || "") + ":" + String(item.id || "");
-    return item.official === false && item.source ? String(item.source) + "/" + key : key;
+    return item.userSource === true && item.source ? String(item.source) + "/" + key : key;
 }
 
 function sortOmarchyPlugins(items, mode) {

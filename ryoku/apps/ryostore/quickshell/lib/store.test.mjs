@@ -19,8 +19,9 @@ const products = [
 ];
 
 eq(Store.itemKey(products[0]), "rices:hero", "stable item key");
-eq(Store.itemKey({ id: "clock", category: "plugins", source: "ryostore", official: true }), "plugins:clock", "official items keep the plain key");
-eq(Store.itemKey({ id: "clock", category: "plugins", source: "friend", official: false }), "friend/plugins:clock", "a user store's item is keyed by its source");
+eq(Store.itemKey({ id: "clock", category: "plugins", source: "ryostore", official: true, userSource: false }), "plugins:clock", "official store items keep the plain key");
+eq(Store.itemKey({ id: "clock", category: "plugins", source: "ryostore", official: false, userSource: false }), "plugins:clock", "a community item from an official store keeps the plain key");
+eq(Store.itemKey({ id: "clock", category: "plugins", source: "friend", official: false, userSource: true }), "friend/plugins:clock", "a user store's item is keyed by its source");
 eq(Store.collection(products, { view: "discover", categoryID: "lockscreens" }).map(Store.itemKey), ["lockscreens:lock"], "category collection");
 eq(Store.collection(products, { view: "library" }).map(Store.itemKey), ["lockscreens:lock", "bundles:partial"], "library collection");
 eq(Store.collection(products, { view: "discover", query: "hero" }).map(Store.itemKey), ["rices:hero"], "search collection");

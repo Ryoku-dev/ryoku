@@ -10,3 +10,4 @@ ComponentDesignShelf 1.0 ComponentDesignShelf.qml
 ItemStore 1.0 ItemStore.qml
 ItemSettingsPage 1.0 ItemSettingsPage.qml
 PresetGroup 1.0 PresetGroup.qml
+StoreProvenance 1.0 StoreProvenance.qml
