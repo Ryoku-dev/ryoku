@@ -46,6 +46,7 @@ mk_aspm() { mkdir -p "$(dirname "$1")"; printf '%s\n' "$2" >"$1"; }  # <file> <c
 rp() { # <ps> <aspm> <cfg> <laptop:1|0> [args...]
   local ps="$1" aspm="$2" cfg="$3" lap="$4"; shift 4
   RYOKU_POWER_SUPPLY_DIR="$ps" RYOKU_ASPM_POLICY_FILE="$aspm" \
+    RYOKU_ASPM_LOCK_FILE="${aspm_lock:-$tmp/aspm-lock-unused}" \
     RYOKU_POWER_CONFIG="$cfg" RYOKU_ASSUME_LAPTOP="$lap" \
     RYOKU_CPU_DIR="$tmp/no-cpu" RYOKU_PLATFORM_PROFILE_FILE="$tmp/no-pp/platform_profile" \
     RYOKU_SHELL_BIN="$shell_stub" "$helper" "$@"
@@ -510,6 +511,53 @@ if (( EUID != 0 )); then
     fail "a failed direct write reported success"
   fi
   cmp -s "$cfgW" "$tmp/cfgW.before" || fail "a failed direct write kept its value: $(cat "$cfgW")"
+fi
+
+# --- firmware-held ASPM (#1013): a refusal hides the setting, never retries ----
+# The kernel answers EPERM to every policy write, root included, when the
+# firmware keeps ASPM. The escalated run reports that as exit 3; the caller then
+# reports the policy unsupported for this kernel and firmware.
+if (( EUID != 0 )); then
+  stubF="$tmp/stubF"; mkdir -p "$stubF"; pkexec_calls="$tmp/pkexec-calls-F"
+  cat >"$stubF/pkexec" <<EOF
+#!/usr/bin/env bash
+echo x >>"$pkexec_calls"
+echo "ryoku-power: this computer's firmware keeps PCIe power saving under its own control" >&2
+exit 3
+EOF
+  chmod +x "$stubF/pkexec"
+  aspmF2="$tmp/aspmF2/policy"; mk_aspm "$aspmF2" '[default] performance powersave powersupersave'
+  chmod 0444 "$aspmF2"
+  psF2="$tmp/psF2"; mk_batt "$psF2" 80
+  cfgF2="$tmp/cfgF2/power.json"; mkdir -p "$(dirname "$cfgF2")"
+  aspm_lock="$tmp/stateF/ryoku/aspm-firmware-locked"
+  json="$(PATH="$stubF:$PATH" rp "$psF2" "$aspmF2" "$cfgF2" 1 status --json)"
+  [[ $(jq -r .aspm_supported <<<"$json") == true ]] || fail "a fresh machine hid ASPM"
+  rc=0; PATH="$stubF:$PATH" rp "$psF2" "$aspmF2" "$cfgF2" 1 aspm set powersave 2>"$tmp/errF" || rc=$?
+  (( rc == 3 )) || fail "a firmware-refused aspm set exited $rc, not 3"
+  grep -q firmware "$tmp/errF" || fail "the refusal did not say the firmware holds ASPM"
+  [[ -s $aspm_lock ]] || fail "a firmware refusal was not remembered"
+  json="$(PATH="$stubF:$PATH" rp "$psF2" "$aspmF2" "$cfgF2" 1 status --json)"
+  [[ $(jq -r .aspm_supported <<<"$json") == false ]] || fail "status still offers firmware-held ASPM"
+  PATH="$stubF:$PATH" rp "$psF2" "$aspmF2" "$cfgF2" 1 capabilities | jq -e 'has("aspm") | not' >/dev/null \
+    || fail "capabilities still offer firmware-held ASPM"
+  printf '{"aspm":"powersave"}\n' >"$cfgF2"
+  PATH="$stubF:$PATH" rp "$psF2" "$aspmF2" "$cfgF2" 1 apply || fail "apply failed on firmware-held ASPM"
+  [[ $(wc -l <"$pkexec_calls") == 1 ]] || fail "firmware-held ASPM was escalated again"
+  printf 'an older kernel\n' >"$aspm_lock"
+  json="$(PATH="$stubF:$PATH" rp "$psF2" "$aspmF2" "$cfgF2" 1 status --json)"
+  [[ $(jq -r .aspm_supported <<<"$json") == true ]] || fail "a lock from another kernel or firmware still hid ASPM"
+
+  # the escalated side: a write the kernel refuses exits 3 and leaves no lock as
+  # root. A zero file-size limit stands in for EPERM; reads still work.
+  aspmE2="$tmp/aspmE2/policy"; mk_aspm "$aspmE2" '[default] performance powersave'
+  rm -f "$aspm_lock"
+  out="$( (trap '' XFSZ; ulimit -f 0
+    PKEXEC_UID="$(id -u)" rp "$psF2" "$aspmE2" "$cfgF2" 1 aspm set powersave 2>&1); echo "rc=$?")"
+  [[ $out == *"rc=3" ]] || fail "a refused escalated aspm write did not exit 3: $out"
+  [[ $out == *firmware* ]] || fail "a refused escalated aspm write did not name the firmware: $out"
+  [[ ! -e $aspm_lock ]] || fail "the escalated run wrote the caller's lock"
+  unset aspm_lock
 fi
 
 # --- the real user config was never created or modified -----------------------
