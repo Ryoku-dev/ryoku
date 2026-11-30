@@ -201,8 +201,8 @@ var inputEmitted = map[string]bool{
 
 func inputReason(leaf string) string {
 	switch leaf {
-	case "workspaceSwipe", "swipeFingers", "swipeInvert", "swipeCreateNew", "swipeDistance":
-		return "Niri's touchpad workspace swipe is built in, with no setting for fingers, distance, direction or new workspaces."
+	case "workspaceSwipe", "swipeFingers", "swipeInvert", "swipeCreateNew", "swipeDistance", "gestures":
+		return "Niri's touchpad workspace swipe is built in, with no setting for fingers, distance, direction, new workspaces or per-gesture actions."
 	}
 	return "Niri has no matching input setting."
 }

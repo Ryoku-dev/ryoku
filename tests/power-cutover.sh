@@ -676,7 +676,12 @@ fi
 case "$name:${1:-}" in
   ryoku:wm)
     if [[ $* == "wm act config.reload" && ${WM_RELOAD_UNSUPPORTED:-0} == 1 ]]; then
+      echo "ryoku: window manager does not support this action: config.reload" >&2
       exit 4
+    fi
+    if [[ $* == "wm act config.reload" && ${WM_RELOAD_BROKEN:-0} == 1 ]]; then
+      echo "reload rejected" >&2
+      exit 7
     fi
     ;;
   ryoku-shell:quit)
@@ -850,9 +855,17 @@ QYLOCK_WAITER_EXECUTE=1 CUTOVER_LOG="$tmp/calls" CUTOVER_STATE="$tmp/state" \
 
 : >"$tmp/calls"
 WM_RELOAD_UNSUPPORTED=1 CUTOVER_LOG="$tmp/calls" CUTOVER_STATE="$tmp/state" \
-  PATH="$tmp/bin:$PATH" bash -c 'source "$1"; reload_wm_config' _ "$helper"
+  PATH="$tmp/bin:$PATH" bash -c 'source "$1"; reload_wm_config' _ "$helper" \
+  2>"$tmp/reload.err"
 grep -qxF 'ryoku wm act config.reload' "$tmp/calls" \
   || fail "unsupported file-watching compositor did not traverse the reload boundary"
+[[ ! -s $tmp/reload.err ]] \
+  || fail "an unsupported reload logged: $(cat "$tmp/reload.err")"
+WM_RELOAD_BROKEN=1 CUTOVER_LOG="$tmp/calls" CUTOVER_STATE="$tmp/state" \
+  PATH="$tmp/bin:$PATH" bash -c 'source "$1"; reload_wm_config' _ "$helper" \
+  2>"$tmp/reload.err" && fail "a failed reload reported success"
+grep -qxF 'reload rejected' "$tmp/reload.err" \
+  || fail "a failed reload hid the compositor's error"
 : >"$tmp/calls"
 
 # Guard teardown cannot cross a publisher that owns the qylock mutation lock.

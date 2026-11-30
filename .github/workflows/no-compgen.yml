@@ -1,0 +1,43 @@
+name: Scripts without compgen
+
+# Nix patches Ryoku's scripts onto a bash built without completion builtins, so
+# a compgen check there fails silently. These tests run the scripts with compgen
+# disabled: the brightness keys reach the panel, and an ACPI-only lid is a laptop.
+
+on:
+  pull_request:
+    paths:
+      - 'ryoku/shell/scripts/ryoku-cmd-brightness'
+      - 'system/hardware/power/ryoku-hw-laptop'
+      - 'tests/brightness-panel.sh'
+      - 'tests/hw-laptop-lid.sh'
+      - '.github/workflows/no-compgen.yml'
+  push:
+    branches:
+      - main
+    paths:
+      - 'ryoku/shell/scripts/ryoku-cmd-brightness'
+      - 'system/hardware/power/ryoku-hw-laptop'
+      - 'tests/brightness-panel.sh'
+      - 'tests/hw-laptop-lid.sh'
+      - '.github/workflows/no-compgen.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  no-compgen:
+    name: Brightness and laptop detection hold without compgen
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: The brightness keys drive the laptop panel
+        shell: bash
+        run: bash tests/brightness-panel.sh
+
+      - name: An ACPI-only lid is a laptop
+        shell: bash
+        run: bash tests/hw-laptop-lid.sh

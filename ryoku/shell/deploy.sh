@@ -874,6 +874,11 @@ if command -v sudo >/dev/null 2>&1; then
   _priv_install "$netdir/50-ryoku-dns.rules" /usr/share/polkit-1/rules.d/50-ryoku-dns.rules 644
   _priv_install "$netdir/ryoku-wifi-powersave" /usr/bin/ryoku-wifi-powersave 755
   _priv_install "$netdir/49-ryoku-wifi-powersave.rules" /usr/share/polkit-1/rules.d/49-ryoku-wifi-powersave.rules 644
+  # Game Mode pkexecs only the root-owned /usr/bin copy, so the dev box needs it
+  # there too; the ~/.local/bin copy is never what polkit authorizes.
+  _priv_install "$here/../../system/hardware/power/ryoku-game-tune" /usr/bin/ryoku-game-tune 755
+  _priv_install "$here/../../system/hardware/power/53-ryoku-game-tune.rules" \
+    /usr/share/polkit-1/rules.d/53-ryoku-game-tune.rules 644
   _priv_install "$netdir/ryoku-network-kill" /usr/bin/ryoku-network-kill 755
   _priv_install "$netdir/55-ryoku-network-kill.rules" /usr/share/polkit-1/rules.d/55-ryoku-network-kill.rules 644
   if [ -d /run/systemd/system ]; then
@@ -1278,6 +1283,12 @@ say "seeded decor art -> $decordir"
 install -Dm644 "$here/../apps/nautilus/ryoku-stash-menu.py" \
   "$appshare/nautilus-python/extensions/ryoku-stash-menu.py"
 say "installed nautilus stash menu -> $appshare/nautilus-python/extensions"
+
+# Dolphin's Set as Ryoku Wallpaper through ryogami. A user service menu only loads when
+# it is executable; the package's system copy needs no exec bit.
+install -Dm755 "$here/../apps/dolphin/ryoku-set-wallpaper.desktop" \
+  "$appshare/kio/servicemenus/ryoku-set-wallpaper.desktop"
+say "installed dolphin wallpaper menu -> $appshare/kio/servicemenus"
 
 # The compositor config comes from the ACTIVE provider's payload, so a checkout
 # on niri deploys ryoku/niri exactly the way one on Hyprland deploys

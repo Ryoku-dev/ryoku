@@ -43,6 +43,7 @@ depends="
  cava
  python3
  pipewire
+ libspa-bluetooth
  pulseaudio-utils
  jq
  ImageMagick

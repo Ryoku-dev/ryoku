@@ -13,6 +13,8 @@ Row {
     property bool mark: true           // lead with the 力 seal after the tick
     property color tick: Theme.primary
     property color labelColor: Theme.onSurfaceVariant
+    // Width the whole row may take; the label elides past it. 0 leaves it free.
+    property real maxWidth: 0
 
     spacing: 9 * eye.s
 
@@ -33,6 +35,8 @@ Row {
 
     Text {
         anchors.verticalCenter: parent.verticalCenter
+        width: eye.maxWidth > 0 ? Math.max(0, Math.min(implicitWidth, eye.maxWidth - x)) : implicitWidth
+        elide: Text.ElideRight
         text: I18n.tr(eye.label)
         color: eye.labelColor
         font.family: Theme.mono

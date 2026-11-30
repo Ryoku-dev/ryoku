@@ -630,6 +630,7 @@ Item {
         s: root.scale
         active: root.active
         frameThickness: root.clearanceFor(DockPreview.edge)
+        monitorName: root.monitorName
     }
 
     // The dock's now-playing card, driven by MusicPreview on chip hover.
@@ -638,6 +639,7 @@ Item {
         group: root.group
         s: root.scale
         active: root.active
+        monitorName: root.monitorName
         frameThickness: root.clearanceFor(MusicPreview.edge)
     }
     onPluginUnpinRequested: pluginId => root.closeSurface("plugin:" + pluginId, root.monitorName)
