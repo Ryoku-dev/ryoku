@@ -1,0 +1,120 @@
+# Ryoku's shipped defaults for Umbriel. Included before user.toml so personal
+# overrides in user.toml win. The top-level config.toml is applied last by
+# Umbriel, so no overridable value or rule lives there; rule lists collect
+# across files and a later rule wins, so a rule in user.toml beats these.
+
+[general]
+# Ryoku owns the cheatsheet (Kit, Super+K), so Umbriel's own one stays off.
+show_cheatsheet = false
+# X11 apps get a display through Xwayland; XSETTINGS carries the scaled cursor
+# and interface size Ryoku's environment already publishes.
+xwayland = true
+xwayland_xsettings = true
+# Ryoku's layer-shell panels expect modal dialogs to stay attached to parents.
+attach_modal_dialogs = true
+# Focus follows activation requests; the pointer keeps its own focus policy.
+focus_on_activate = true
+
+[appearance.blur]
+radius = 3
+
+# Scrolling matches the spatial model Ryoku's bar and dock assume; per-workspace
+# overrides from the Hub land in settings.toml as Umbriel layout rules.
+[layout]
+mode = "scrolling"
+extent_presets = [0.333, 0.5, 0.667]
+
+[layout.scrolling]
+default_extent_fraction = 0.5
+
+# The shell owns the overview while nativeOverview is unclaimed, so Umbriel's
+# hot corner stays off; Mod+O goes through ryoku-shell above.
+[hot_corners.top_left]
+enabled = false
+
+# ==============================================================================
+# Window rules
+# ==============================================================================
+# Rules combine in order, with later values overriding earlier ones. Ryoku's
+# wallpaper blur backs every window. The own-app rules below are the same
+# designed defaults Ryoku gives these apps on its other compositors: centred,
+# floating, at the size each app was built for. Umbriel applies
+# default_floating_size_px only when the app does not ask for its own size, so
+# an app that restores saved geometry is also launched with its designed -size.
+[[window_rule]]
+blur = true
+
+[[window_rule]]
+match.title = "^Welcome to Ryoku$"
+default_floating = true
+default_floating_size_px = { width = 1180, height = 760 }
+
+# Settings is a Quickshell toplevel, so match its title rather than the generic
+# org.quickshell app id shared with the rest of the shell.
+[[window_rule]]
+match.title = "^Ryoku Settings$"
+default_floating = true
+default_floating_size_px = { width = 1280, height = 800 }
+
+# Ryotunes chooses its own floating state, so it gets no rule here (niri
+# deliberately leaves it out too). Its keybind passes the designed -size so a
+# saved geometry in client.json cannot decide how the window opens.
+
+[[window_rule]]
+match.title = "^ryoku-phone-.*$"
+default_floating = true
+default_floating_size_px = { width = 520, height = 860 }
+
+[[window_rule]]
+match.app_id = "^dev.ryoku.update$"
+default_floating = true
+default_floating_size_px = { width = 1180, height = 760 }
+
+[[window_rule]]
+match.title = "^Ryostore$"
+default_floating = true
+default_floating_size_px = { width = 1180, height = 760 }
+
+[[window_rule]]
+match.app_id = "^dev.ryoku.ryoport$"
+default_floating = true
+default_floating_size_px = { width = 1180, height = 760 }
+
+[[window_rule]]
+match.app_id = "^dev.ryoku.ryoport_ssh$"
+default_floating = true
+default_floating_size_px = { width = 900, height = 560 }
+
+# Console and remote desktop clients have no fixed designed size; float and let
+# Umbriel centre them.
+[[window_rule]]
+match.app_id = ["^spicy$", "^dev.ryoku.ryoport_console$", "^Vncviewer$"]
+default_floating = true
+
+[[window_rule]]
+match.title = "^(Picture-in-Picture|Picture in picture)$"
+default_floating = true
+default_maximize = false
+default_position = { x = 20, y = 20, anchor = "bottom_right" }
+
+[[window_rule]]
+match.title = "^notificationtoasts_.+_desktop"
+default_position = { x = 0, y = 0, anchor = "bottom_right" }
+default_focused = false
+default_pinned = true
+
+# ==============================================================================
+# Layer rules: Ryoku's shell surfaces
+# ==============================================================================
+# Bar, dock, launcher, notifications and OSDs are Quickshell layer surfaces.
+# Namespaces are the ones Ryoku's QML actually uses, so the rules follow the
+# shell across bar styles and subshells.
+[[layer_rule]]
+match.namespace = "^(ryoku-|quickshell:|launcher$|launcher-window-rail$|overview$)"
+blur = true
+blur_ignore_alpha = 0.5
+blur_popups = true
+
+[[layer_rule]]
+match.namespace = "^(ryoku-notifications|ryoku-osd|ryoku-kit|ryoku-gamebar|ryoku-kairos-settings|ryoku-orpheus-settings|launcher$)"
+blur_optimized = false

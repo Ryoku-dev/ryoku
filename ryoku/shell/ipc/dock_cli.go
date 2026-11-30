@@ -127,10 +127,8 @@ func (d *daemon) dockSet(key string, value any) string {
 	if d.settings == nil {
 		return "err dock: settings not ready"
 	}
-	dock := d.currentDock()
-	dock[key] = value
-	b, _ := json.Marshal(dock)
-	if err := d.settings.patch("dock", b); err != nil {
+	b, _ := json.Marshal(value)
+	if err := d.settings.patch("dock."+key, b); err != nil {
 		return "err dock: " + err.Error()
 	}
 	return "ok"
@@ -153,9 +151,8 @@ func (d *daemon) dockPin(app string, add bool) string {
 		}
 		pinned = removeID(pinned, app)
 	}
-	dock["pinned"] = pinned
-	b, _ := json.Marshal(dock)
-	if err := d.settings.patch("dock", b); err != nil {
+	b, _ := json.Marshal(pinned)
+	if err := d.settings.patch("dock.pinned", b); err != nil {
 		return "err dock: " + err.Error()
 	}
 	return "ok"

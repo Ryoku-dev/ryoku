@@ -1,9 +1,10 @@
 %global debug_package %{nil}
 %global hyprland_evr %(rpm -q --qf '%%{EVR}' hyprland)
+%global hyprland_build %(rpm -q --qf '%%{VERSION}_%%{RELEASE}' hyprland 2>/dev/null | grep -v 'not installed' | sed 's/%{?dist}$//' | grep . || echo 0)
 Name:           hyprglass
 Version:        0.1
 Epoch:          1
-Release:        1%{?dist}
+Release:        1.hyprland%{hyprland_build}%{?dist}
 Summary:        Liquid glass effect for Hyprland
 License:        GPL-3.0-or-later
 URL:            https://github.com/hyprnux/hyprglass

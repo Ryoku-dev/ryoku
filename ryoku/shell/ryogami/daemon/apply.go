@@ -173,11 +173,7 @@ func (d *daemon) applyWallpaperReasonRecord(reason, wpType, path, mode string, o
 		// sequence guard drops a flip the user has already switched past.
 		revealUntil := time.Now()
 		if p, okT := tr.(*pickedTransition); okT {
-			dur := p.DurationMs
-			if dur <= 0 {
-				dur = transitionDurationMs
-			}
-			revealUntil = revealUntil.Add(time.Duration(dur+150) * time.Millisecond)
+			revealUntil = revealUntil.Add(time.Duration(revealMs(p)+150) * time.Millisecond)
 		}
 		for _, output := range paintSlots(outputs) {
 			output := output
@@ -488,7 +484,7 @@ func (d *daemon) restoreOutputTargets(targets []string) (want, applied int) {
 				outs = []string{out}
 			}
 			m, vol := entryAudio(e, wallAudioDefaults())
-			if d.driveWE(id, p, outs, map[string]bool{out: m}, map[string]int{out: vol}) == nil {
+			if d.driveWE(id, p, outs, map[string]bool{out: m}, map[string]int{out: vol}, nil) == nil {
 				restored = id
 				applied++
 			}

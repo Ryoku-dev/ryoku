@@ -141,6 +141,36 @@ func TestActOutputPowerIsIdempotent(t *testing.T) {
 	}
 }
 
+// A stored Mosaic choice outlives the plugin, so ryoku-output-tiling can hand
+// it back while Hyprdrive is not loaded; Hyprland must get Split then.
+func TestActWorkspaceLayoutMosaicNeedsHyprdrive(t *testing.T) {
+	for _, tc := range []struct {
+		plugins, want string
+	}{
+		{`[]`, `layout = "dwindle"`},
+		{`[{"name":"hyprdrive"}]`, `layout = "mosaic"`},
+	} {
+		var evals []string
+		restore := stubCtl(t, func(args ...string) ([]byte, error) {
+			if len(args) > 0 && args[0] == "plugins" {
+				return []byte(tc.plugins), nil
+			}
+			if len(args) == 2 && args[0] == "eval" {
+				evals = append(evals, args[1])
+			}
+			return nil, nil
+		})
+		err := runAct([]string{"workspace.layout", "3", "mosaic"})
+		restore()
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(evals) != 1 || !strings.Contains(evals[0], tc.want) {
+			t.Errorf("plugins %s: evaluated %q, want %s", tc.plugins, evals, tc.want)
+		}
+	}
+}
+
 // Re-enabling a connector must not rewrite its layout. hl.monitor copies the
 // output's existing rule and reapplies only the fields it is handed, so an
 // enable that also named a mode, position or scale would snap the output back
@@ -372,6 +402,7 @@ func TestActRejectsUnknownAction(t *testing.T) {
 func TestActTouchpadFlipsPadsAndTracksState(t *testing.T) {
 	state := t.TempDir()
 	t.Setenv("XDG_STATE_HOME", state)
+	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
 	t.Setenv("XDG_RUNTIME_DIR", t.TempDir())
 	flag := filepath.Join(state, "ryoku", "touchpad.disabled")
 
@@ -439,6 +470,48 @@ func TestActTouchpadFlipsPadsAndTracksState(t *testing.T) {
 	}
 	if len(evals) != 0 {
 		t.Errorf("restore with no stored off dispatched %q", evals)
+	}
+}
+
+// Hyprland has no touchpad-only sensitivity, so a stored touchpad speed is a
+// per-pad hl.device override that restore pushes back after every start and
+// reload; the mouse is never named, and an unset speed pushes nothing.
+func TestActTouchpadRestorePushesPadSpeed(t *testing.T) {
+	t.Setenv("XDG_STATE_HOME", t.TempDir())
+	cfg := t.TempDir()
+	t.Setenv("XDG_CONFIG_HOME", cfg)
+	store := filepath.Join(cfg, "ryoku", "desktop.json")
+	if err := os.MkdirAll(filepath.Dir(store), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	const devices = `{"mice":[{"name":"asuf1209:00-2808:0219-touchpad"},{"name":"logitech-mouse"}]}`
+	var evals []string
+	restore := stubCtl(t, func(args ...string) ([]byte, error) {
+		if len(args) == 2 && args[0] == "devices" && args[1] == "-j" {
+			return []byte(devices), nil
+		}
+		if len(args) == 2 && args[0] == "eval" {
+			evals = append(evals, args[1])
+		}
+		return nil, nil
+	})
+	defer restore()
+
+	for _, c := range []struct{ body, want string }{
+		{`{"desktop":{"input":{"sensitivity":-0.5}}}`, ""},
+		{`{"desktop":{"input":{"sensitivity":-0.5,"touchSensitivity":0.35}}}`,
+			"hl.device({ name = \"asuf1209:00-2808:0219-touchpad\", sensitivity = 0.35 })\n"},
+	} {
+		if err := os.WriteFile(store, []byte(c.body), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		evals = nil
+		if err := runAct([]string{"input.touchpad", "restore"}); err != nil {
+			t.Fatalf("restore: %v", err)
+		}
+		if got := strings.Join(evals, ""); got != c.want {
+			t.Errorf("store %s: evals %q, want %q", c.body, got, c.want)
+		}
 	}
 }
 

@@ -35,16 +35,20 @@ QtObject {
         return it ? store.shape(leaf, it) : undefined;
     }
 
+    // an animation with no entry of its own follows the preset; null is that
+    // state, so undoing a first edit or a reset drops the entry instead of
+    // pinning what the preset happened to run
+    function changeValue(leaf, v, before) {
+        return before && !store.listed(Changes.value(store.itemsBind), leaf) ? null : v;
+    }
+
     function write(leaf, v, done) {
-        var arr = (Changes.value(store.itemsBind) || []).slice();
-        var next = store.shape(leaf, v || {}), found = false;
-        for (var i = 0; i < arr.length; i++)
-            if (arr[i] && arr[i].leaf === leaf) {
-                arr[i] = next;
-                found = true;
-            }
-        if (!found)
-            arr.push(next);
+        const arr = (Changes.value(store.itemsBind) || []).filter(it => !it || it.leaf !== leaf);
+        if (v !== null && v !== undefined) {
+            const next = store.shape(leaf, v);
+            const at = (Changes.value(store.itemsBind) || []).findIndex(it => it && it.leaf === leaf);
+            arr.splice(at >= 0 ? at : arr.length, 0, next);
+        }
         Changes.desktopEdit(store.itemsBind, arr, "", "animations");
         // the failure belongs to this row, not to the list's desktop row
         Changes.afterDesktopSave(function (ok, error) {
@@ -52,6 +56,21 @@ QtObject {
                 Changes.setError(store.itemsBind, "");
             done(ok, error);
         });
+    }
+
+    // the defaults are what the window manager ran when read, so take them again
+    // after a reload changed it: a preset switch, or a save of these animations
+    function refresh() {
+        if (store.itemsKey !== "")
+            Changes.refreshDesktopDefaults(store.itemsKey.replace(/\.items$/, ""));
+    }
+    readonly property string committed: store.itemsKey === "" || !Changes.desktopReady ? ""
+        : JSON.stringify(Changes.pathGet(Changes.desktopCommitted, Changes.storePath(store.itemsKey)) || [])
+    property string seen: ""
+    onCommittedChanged: {
+        if (store.seen !== "" && store.committed !== "")
+            store.refresh();
+        store.seen = store.committed;
     }
 
     Component.onCompleted: Changes.registerStore("anim-leaves", store)

@@ -792,7 +792,7 @@ func TestApplyKeepsSettingsOnNormalColumn(t *testing.T) {
 	// only Settings rule is the builtin floating one at its designed 1280x800;
 	// the retired value adds no second rule of its own.
 	want := "window-rule {\n" +
-		"    match title=\"^Ryoku Settings$\"\n" +
+		"    match app-id=\"^ryoku-hub$\"\n" +
 		"    open-floating true\n" +
 		"    default-column-width { fixed 1280; }\n" +
 		"    default-window-height { fixed 800; }\n" +
@@ -800,7 +800,7 @@ func TestApplyKeepsSettingsOnNormalColumn(t *testing.T) {
 	if !strings.Contains(settings, want) {
 		t.Fatalf("the retired settingsWindow value must not change the Settings builtin rule:\n%s", settings)
 	}
-	if strings.Count(settings, `match title="^Ryoku Settings$"`) != 1 {
+	if strings.Count(settings, `match app-id="^ryoku-hub$"`) != 1 {
 		t.Fatalf("the retired settingsWindow value must not add a second Settings rule:\n%s", settings)
 	}
 	validateGen(t, dir, "settings.kdl", "rebinds.kdl")

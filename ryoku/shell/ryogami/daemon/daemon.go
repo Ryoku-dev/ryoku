@@ -168,6 +168,11 @@ func runDaemon() error {
 	d.migrateLegacyConfig()
 	d.migratePickerState()
 	cfg = d.config()
+	// Temps from transcodes a previous daemon lost mid-run would leak forever.
+	// Sweep synchronously, before any watcher, restore or rescan can start a
+	// generator: doing it inside the restore goroutine races those generators
+	// and can delete a live job's temp out from under it.
+	sweepTmpFiles(cfg.cacheDir())
 	// A finished pipeline replaced sources on disk, so the catalog rescans;
 	// every pipeline event also reaches subscribed clients untouched.
 	d.optimizer = NewOptimizer(cfg.wallpaperDir(), cfg.videoDir(), func(ev string, data map[string]interface{}) {
@@ -512,7 +517,8 @@ func asyncRPCMethod(method string) bool {
 		"effects.preview",
 		"grade.preview",
 		"theme.previews",
-		"palette.preview":
+		"palette.preview",
+		"palette.previewColors":
 		return true
 	}
 	return false
@@ -520,7 +526,7 @@ func asyncRPCMethod(method string) bool {
 
 func serialAsyncRPCMethod(method string) bool {
 	switch method {
-	case "semantic.query", "effects.preview", "grade.preview", "theme.previews", "palette.preview":
+	case "semantic.query", "effects.preview", "grade.preview", "theme.previews", "palette.preview", "palette.previewColors":
 		return true
 	}
 	return false
@@ -528,7 +534,7 @@ func serialAsyncRPCMethod(method string) bool {
 
 func (d *daemon) dispatchAsyncJSON(cmd, method string, connectionID uint64) string {
 	switch method {
-	case "effects.preview", "grade.preview", "theme.previews", "palette.preview":
+	case "effects.preview", "grade.preview", "theme.previews", "palette.preview", "palette.previewColors":
 		d.previewRPCMu.Lock()
 		defer d.previewRPCMu.Unlock()
 	}

@@ -1,6 +1,7 @@
 pragma ComponentBehavior: Bound
 
 import QtQuick
+import Quickshell
 
 Item {
     id: bar
@@ -8,6 +9,7 @@ Item {
     required property real railScale
     required property var frameBars
     required property var style
+    property string monitorName: bar.QsWindow.window && bar.QsWindow.window.screen ? bar.QsWindow.window.screen.name : ""
     // Per-edge reveal baseline from the shared reveal model in shell.qml.
     required property var revealState
 
@@ -47,6 +49,7 @@ Item {
                     // 48px parity size scales its widgets down so the button and
                     // its hover highlight never overflow a small bar.
                     scale: bar.railScale * Math.min(1, bar.frameBars.rails[modelData].size / 48)
+                    monitorName: bar.monitorName
                     onMenuRequested: (id, ownerRect) => bar.menuRequested(id, ownerRect)
                     onActionRequested: id => bar.actionRequested(id)
                 }

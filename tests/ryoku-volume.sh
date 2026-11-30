@@ -1,0 +1,113 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+helper="$repo_root/system/hardware/audio/ryoku-volume"
+tmp="$(mktemp -d)"
+trap 'rm -rf "$tmp"' EXIT
+mkdir -p "$tmp/bin" "$tmp/config/ryoku"
+export HOME="$tmp"
+export XDG_CONFIG_HOME="$tmp/config"
+export PATH="$tmp/bin:/usr/bin:/bin"
+export WPCTL_LOG="$tmp/wpctl.log"
+export WPCTL_CALLS_LOG="$tmp/wpctl-calls.log"
+export JQ_LOG="$tmp/jq.log"
+export SHELL_LOG="$tmp/ryoku-shell.log"
+config="$XDG_CONFIG_HOME/ryoku/shell.json"
+touch "$config"
+
+fail() {
+	echo "ryoku-volume-test: $*" >&2
+	exit 1
+}
+
+real_jq="$(command -v jq)"
+cat >"$tmp/bin/jq" <<SH
+#!/usr/bin/env bash
+printf '%s\n' "\$*" >>"\$JQ_LOG"
+exec "$real_jq" "\$@"
+SH
+
+cat >"$tmp/bin/wpctl" <<'SH'
+#!/usr/bin/env bash
+printf '%s\n' "$*" >>"$WPCTL_CALLS_LOG"
+if [[ $1 == get-volume ]]; then
+	awk -v volume="$MOCK_VOLUME" 'BEGIN { printf "Volume: %.4f\n", volume / 100 }'
+elif [[ $1 == set-volume ]]; then
+	printf '%s\n' "$@" >"$WPCTL_LOG"
+else
+	exit 2
+fi
+SH
+
+cat >"$tmp/bin/ryoku-shell" <<'SH'
+#!/usr/bin/env bash
+printf '%s\n' "$@" >"$SHELL_LOG"
+SH
+chmod +x "$tmp/bin/jq" "$tmp/bin/wpctl" "$tmp/bin/ryoku-shell"
+
+write_config() {
+	printf '%s\n' "$1" >"$config"
+}
+
+expect_volume() {
+	local current="$1" command="$2" expected="$3"
+	export MOCK_VOLUME="$current"
+	rm -f "$WPCTL_LOG"
+	if [[ -n $command ]]; then
+		"$helper" "$command" >/dev/null
+	else
+		"$helper" >/dev/null
+	fi
+	local got
+	got="$(tail -n1 "$WPCTL_LOG")"
+	[[ $got == "$expected" ]] || fail "$command at $current% produced $got, expected $expected"
+}
+
+write_config '{}'
+expect_volume 65 up 70%
+expect_volume 67 up 70%
+expect_volume 70 down 65%
+expect_volume 50 up 55%
+expect_volume 50 '' 55%
+
+write_config '{"audio":{"volumeStep":2}}'
+expect_volume 51 up 52%
+expect_volume 51 down 50%
+
+write_config '{"audio":{"volumeStep":21}}'
+expect_volume 50 up 60%
+write_config '{"audio":{"volumeStep":"2"}}'
+expect_volume 50 up 55%
+write_config '{"audio":{"volumeStep":2.5}}'
+expect_volume 50 up 52%
+
+write_config '{"audio":{"volumeStep":2,"boost":true}}'
+expect_volume 149 up 150%
+grep -qx '1.5' <(sed -n '3p' "$WPCTL_LOG") || fail 'boosted volume cap was not passed to wpctl'
+expect_volume 1 down 0%
+
+rm -f "$WPCTL_LOG" "$WPCTL_CALLS_LOG" "$JQ_LOG" "$SHELL_LOG"
+help="$($helper --help)"
+[[ $help == *'Usage: ryoku-volume [up|down]'* ]] || fail '--help omitted the usage line'
+[[ ! -e $WPCTL_CALLS_LOG && ! -e $JQ_LOG ]] || fail '--help queried or changed audio state'
+help="$($helper -h)"
+[[ $help == *'ryoku-volume set-step <1-20>'* ]] || fail '-h omitted set-step'
+[[ ! -e $WPCTL_CALLS_LOG && ! -e $JQ_LOG ]] || fail '-h queried or changed audio state'
+
+for step in 1 2 20; do
+	: >"$SHELL_LOG"
+	"$helper" set-step "$step" >/dev/null
+	[[ $(<"$SHELL_LOG") == $'audio\nset-step\n'"$step" ]] || fail "set-step $step did not reach ryoku-shell"
+	[[ ! -e $WPCTL_CALLS_LOG && ! -e $JQ_LOG ]] || fail 'set-step queried or changed output volume'
+done
+for step in 0 21 2.5 invalid; do
+	if "$helper" set-step "$step" >/dev/null 2>&1; then
+		fail "set-step accepted invalid value $step"
+	fi
+done
+if "$helper" set-step >/dev/null 2>&1; then
+	fail 'set-step accepted a missing value'
+fi
+
+echo 'ryoku-volume-test: helper behavior passed'

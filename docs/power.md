@@ -24,12 +24,14 @@ level sends only the critical alert. Delivery failures can retry without
 consuming that alert. The service runs regardless of the selected subshell or
 bar style or whether its battery indicator is visible.
 
-Alerts use the normal notification system and respect Do Not Disturb. The
+Alerts use the normal notification system and respect Do Not Disturb, except
+"Battery critical", which is a critical notification and shows through it
+(Game Mode still holds it back, and turning off Critical alerts break through
+under Settings › Desktop › Notifications & pop-ups holds it back too). The
 native service replaces the separate low-battery reminders of the Python
 subshell (a store item) while preserving its full-charge notification. If you
-installed the Battery Alerts
-community add-on, disable its alerts when enabling the native service to avoid
-duplicate reminders.
+installed the Battery Alerts community add-on, disable its alerts when
+enabling the native service to avoid duplicate reminders.
 
 ## The layers, from the one that matters most
 
@@ -257,6 +259,33 @@ states. The write is verified to apply on this hardware and causes no
 instability, but the saving was not separately measured, so treat it as a small
 bonus rather than a headline. Set it back to `default` if you ever suspect a
 device is misbehaving after a link-state change.
+
+## Closing the lid
+
+By default a lid close on a laptop locks the session and suspends through
+`ryoku-shell`'s secure transaction, so a machine shut in a bag sleeps. On AC with
+an external display attached, Ryoku keeps running and hands the covered panel to
+the external output instead.
+
+Some people want the machine to keep running with the lid shut even without a
+dock: a long build, a download, a compile while the laptop sits closed on a
+shelf. Turn on **Keep running with the lid closed** in Settings › System ›
+Power & battery under **Lid**, or from a terminal:
+
+```bash
+ryoku-power lid set keepRunningOnAc true
+```
+
+With that on and the charger attached, a lid close locks the session and blanks
+the internal panel instead of suspending; opening the lid lights it again and
+leaves the output layout untouched. It applies only on AC: unplugging the charger
+while the lid is shut suspends at once, so the setting cannot quietly drain a
+battery in a bag. If the session cannot be locked, the close falls back to the
+normal suspend.
+
+It is independent of Keep Awake: Keep Awake stops idle suspend, this stops the
+lid-close suspend, and neither implies the other. `ryoku-clamshell status` shows
+`keep-running=on|off`, and `ryoku-power lid get` prints the policy.
 
 ## The desktop's own footprint
 

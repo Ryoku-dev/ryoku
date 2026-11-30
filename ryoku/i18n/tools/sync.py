@@ -74,6 +74,10 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 I18N = os.path.abspath(os.path.join(HERE, ".."))
 REPO = os.path.abspath(os.path.join(I18N, "..", ".."))
 TRANS = os.path.join(I18N, "catalog")
+if not os.path.isfile(os.path.join(I18N, "langs.json")):
+    # installed as /usr/bin/ryoku-i18n: the package lays langs.json and the
+    # catalog flat in the directory every runtime reads (ryoku/i18n/i18n.go)
+    I18N = TRANS = os.environ.get("RYOKU_I18N_DIR") or "/usr/share/ryoku/i18n"
 OVERRIDES = os.path.join(TRANS, "overrides")
 LANGS_FILE = os.path.join(I18N, "langs.json")
 
@@ -650,7 +654,7 @@ KEEP = [
     "Ryoku", "Wi-Fi", "Bluetooth", "GPU", "CPU", "RAM", "VPN", "SSID", "DNS",
     "IP", "MAC", "USB", "HDMI", "RGB", "PID", "OSD", "QR", "PipeWire",
     "PulseAudio", "Wayland", "Hyprland", "Niri", "Sway", "systemd",
-    "opencode", "codex", "Whisper", "gpu-screen-recorder",
+    "opencode", "codex", "Grok", "Whisper", "gpu-screen-recorder",
     "Rashin", "RyoStore", "Ryogami",
 ]
 SENSE = {

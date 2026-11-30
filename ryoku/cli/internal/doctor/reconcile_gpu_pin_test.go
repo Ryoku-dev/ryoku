@@ -11,30 +11,31 @@ import (
 func TestPlanGpuPin(t *testing.T) {
 	noDisable := func() error { t.Fatal("disable must not run"); return nil }
 	noPersist := func() error { t.Fatal("persist must not run"); return nil }
+	noRefresh := func() error { t.Fatal("refresh must not run"); return nil }
 
 	t.Run("probe failure is silent", func(t *testing.T) {
-		r := planGpuPin("", errors.New("exec: not found"), true, noDisable, noPersist)
+		r := planGpuPin("", errors.New("exec: not found"), true, noDisable, noPersist, noRefresh)
 		if r.status != recOK {
 			t.Fatalf("status = %v, want ok", r.status)
 		}
 	})
 
 	t.Run("ok verdict passes", func(t *testing.T) {
-		r := planGpuPin("ok", nil, true, noDisable, noPersist)
+		r := planGpuPin("ok", nil, true, noDisable, noPersist, noRefresh)
 		if r.status != recOK {
 			t.Fatalf("status = %v, want ok", r.status)
 		}
 	})
 
 	t.Run("forced pin is kept", func(t *testing.T) {
-		r := planGpuPin("forced", nil, false, noDisable, noPersist)
+		r := planGpuPin("forced", nil, false, noDisable, noPersist, noRefresh)
 		if r.status != recOK || !strings.Contains(r.detail, "RYOKU_GPU_FORCE") {
 			t.Fatalf("result = %v %q", r.status, r.detail)
 		}
 	})
 
 	t.Run("unsafe panel pin reports in check mode", func(t *testing.T) {
-		r := planGpuPin("unsafe-pin 0000:02:00.0", nil, true, noDisable, noPersist)
+		r := planGpuPin("unsafe-pin 0000:02:00.0", nil, true, noDisable, noPersist, noRefresh)
 		if r.status != recWouldFix {
 			t.Fatalf("status = %v, want would-fix", r.status)
 		}
@@ -47,7 +48,7 @@ func TestPlanGpuPin(t *testing.T) {
 
 	t.Run("unsafe panel pin repairs in apply mode", func(t *testing.T) {
 		ran := false
-		r := planGpuPin("unsafe-pin 0000:02:00.0", nil, false, func() error { ran = true; return nil }, noPersist)
+		r := planGpuPin("unsafe-pin 0000:02:00.0", nil, false, func() error { ran = true; return nil }, noPersist, noRefresh)
 		if !ran || r.status != recFixed {
 			t.Fatalf("ran=%v status=%v", ran, r.status)
 		}
@@ -57,7 +58,7 @@ func TestPlanGpuPin(t *testing.T) {
 	})
 
 	t.Run("stale pin reports in check mode", func(t *testing.T) {
-		r := planGpuPin("stale-pin 0000:01:00.0", nil, true, noDisable, noPersist)
+		r := planGpuPin("stale-pin 0000:01:00.0", nil, true, noDisable, noPersist, noRefresh)
 		if r.status != recWouldFix {
 			t.Fatalf("status = %v, want would-fix", r.status)
 		}
@@ -70,21 +71,21 @@ func TestPlanGpuPin(t *testing.T) {
 
 	t.Run("stale pin repairs in apply mode", func(t *testing.T) {
 		ran := false
-		r := planGpuPin("stale-pin 0000:01:00.0", nil, false, func() error { ran = true; return nil }, noPersist)
+		r := planGpuPin("stale-pin 0000:01:00.0", nil, false, func() error { ran = true; return nil }, noPersist, noRefresh)
 		if !ran || r.status != recFixed {
 			t.Fatalf("ran=%v status=%v", ran, r.status)
 		}
 	})
 
 	t.Run("failed repair says so", func(t *testing.T) {
-		r := planGpuPin("stale-pin 0000:01:00.0", nil, false, func() error { return errors.New("denied") }, noPersist)
+		r := planGpuPin("stale-pin 0000:01:00.0", nil, false, func() error { return errors.New("denied") }, noPersist, noRefresh)
 		if r.status != recFailed || !strings.Contains(r.detail, "ryoku-gpu disable") {
 			t.Fatalf("result = %v %q", r.status, r.detail)
 		}
 	})
 
 	t.Run("missing pin reports in check mode", func(t *testing.T) {
-		r := planGpuPin("missing-pin", nil, true, noDisable, noPersist)
+		r := planGpuPin("missing-pin", nil, true, noDisable, noPersist, noRefresh)
 		if r.status != recWouldFix || !strings.Contains(r.detail, "ryoku-gpu persist") {
 			t.Fatalf("result = %v %q", r.status, r.detail)
 		}
@@ -92,21 +93,43 @@ func TestPlanGpuPin(t *testing.T) {
 
 	t.Run("missing pin repairs in apply mode", func(t *testing.T) {
 		ran := false
-		r := planGpuPin("missing-pin", nil, false, noDisable, func() error { ran = true; return nil })
+		r := planGpuPin("missing-pin", nil, false, noDisable, func() error { ran = true; return nil }, noRefresh)
 		if !ran || r.status != recFixed {
 			t.Fatalf("ran=%v status=%v", ran, r.status)
 		}
 	})
 
 	t.Run("failed persist says so", func(t *testing.T) {
-		r := planGpuPin("missing-pin", nil, false, noDisable, func() error { return errors.New("denied") })
+		r := planGpuPin("missing-pin", nil, false, noDisable, func() error { return errors.New("denied") }, noRefresh)
 		if r.status != recFailed || !strings.Contains(r.detail, "ryoku-gpu persist") {
 			t.Fatalf("result = %v %q", r.status, r.detail)
 		}
 	})
 
+	t.Run("old cursor pin reports in check mode", func(t *testing.T) {
+		r := planGpuPin("old-cursor 0000:02:00.0", nil, true, noDisable, noPersist, noRefresh)
+		if r.status != recWouldFix || !strings.Contains(r.detail, "0000:02:00.0") || !strings.Contains(r.detail, "ryoku-gpu refresh") {
+			t.Fatalf("result = %v %q", r.status, r.detail)
+		}
+	})
+
+	t.Run("old cursor pin is rewritten, never unpinned", func(t *testing.T) {
+		ran := false
+		r := planGpuPin("old-cursor 0000:02:00.0", nil, false, noDisable, noPersist, func() error { ran = true; return nil })
+		if !ran || r.status != recFixed {
+			t.Fatalf("ran=%v status=%v", ran, r.status)
+		}
+	})
+
+	t.Run("failed refresh says so", func(t *testing.T) {
+		r := planGpuPin("old-cursor 0000:02:00.0", nil, false, noDisable, noPersist, func() error { return errors.New("denied") })
+		if r.status != recFailed || !strings.Contains(r.detail, "ryoku-gpu refresh") {
+			t.Fatalf("result = %v %q", r.status, r.detail)
+		}
+	})
+
 	t.Run("unknown verdict warns", func(t *testing.T) {
-		r := planGpuPin("whatever", nil, true, noDisable, noPersist)
+		r := planGpuPin("whatever", nil, true, noDisable, noPersist, noRefresh)
 		if r.status != recWarn {
 			t.Fatalf("status = %v, want warn", r.status)
 		}

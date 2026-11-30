@@ -46,6 +46,7 @@ Item {
                 label: root.eyebrow
                 mark: false
                 s: root.s
+                maxWidth: stack.width
             }
 
             Column {

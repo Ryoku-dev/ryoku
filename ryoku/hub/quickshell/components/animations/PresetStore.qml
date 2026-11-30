@@ -9,6 +9,7 @@ QtObject {
     id: store
 
     property var preset: undefined
+    property bool switching: false
 
     function read(key) {
         return key === "preset" ? store.preset : undefined;
@@ -19,11 +20,20 @@ QtObject {
             done(false, "");
             return;
         }
+        if (store.switching) {
+            done(false, I18n.tr("Another animation style is still being applied. Try again when it finishes."));
+            return;
+        }
         var before = store.preset;
         store.preset = String(v);
+        store.switching = true;
         Changes.touch();
         // a reload that hangs ends as a failure after 10 s, so the picker never waits forever
         Changes.run(["ryoku-hub", "desktop", "anim-preset", String(v)], function (ok, out, err, code) {
+            store.switching = false;
+            var leaves = Changes.stores["anim-leaves"];
+            if (ok && leaves)
+                leaves.refresh();
             // the control shows what really applied, even when the re-read cannot run
             if (!ok) {
                 store.preset = before;

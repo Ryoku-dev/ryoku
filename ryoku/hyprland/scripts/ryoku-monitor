@@ -103,7 +103,8 @@ jq_hdr_lib='
     if ($cm == "hdr" or $cm == "hdredid") then 0 else -1 end;
 '
 
-# Stamp the live hardware identity onto every layout entry that lacks one, so
+# Stamp the live hardware identity onto every layout entry on a live connector
+# (a kept stanza for an absent display keeps its own), so
 # the persisted applied/profile layouts are always identity-keyed. The Hub's
 # Displays page builds its payload from the neutral seam, which carries no id;
 # without this, resolve_layout aborts on the null id and every login/hotplug
@@ -116,9 +117,7 @@ with_ids() {
   # shellcheck disable=SC2016  # jq program: $ids/$live are jq vars, not shell
   out="$(printf '%s' "$layout" | jq -c --argjson live "$live" "$jq_id_lib"'
     ($live | map({ key: .name, value: mon_id }) | from_entries) as $ids
-    | map(if (.id // null) == null
-          then . + { id: ($ids[.output // .name // ""] // (.output // .name // "")) }
-          else . end)' 2>/dev/null)" || out=""
+    | map(. + { id: ($ids[.output // .name // ""] // .id // (.output // .name // "")) })' 2>/dev/null)" || out=""
   if [[ -n $out ]]; then printf '%s' "$out"; else printf '%s' "$layout"; fi
 }
 
@@ -181,6 +180,12 @@ require_jq() {
 # (the internal panel saved as disabled and the external monitor unplugged). It
 # is not a display: counting it made the saved layout look unmatched, so the
 # panel was never re-enabled and the screen stayed black.
+#
+# mirrorOf comes back as the source's name. Hyprland reports the source
+# monitor's numeric ID ("0"), but hl.monitor's mirror field, the Displays page
+# and every saved layout key outputs by name, and a saved ID can name a different
+# display after a replug. A value that is already a name, or an ID no listed
+# output holds, passes through. The Hyprland provider's mirrorName does the same.
 monitors_json() {
   local raw
   if [[ -n ${RYOKU_MONITOR_JSON:-} ]]; then
@@ -188,7 +193,12 @@ monitors_json() {
   else
     raw="$(hyprctl monitors all -j)"
   fi
-  printf '%s' "$raw" | jq -c 'if type == "array" then map(select(.name != "FALLBACK")
+  printf '%s' "$raw" | jq -c 'if type == "array" then
+      (map(.name)) as $names
+      | (map(select(.id != null) | { key: (.id | tostring), value: .name }) | from_entries) as $byid
+      | map(select(.name != "FALLBACK")
+      | if (.mirrorOf | type) == "string" and (.mirrorOf as $m | $names | any(.[]; . == $m) | not)
+        then .mirrorOf = ($byid[.mirrorOf] // .mirrorOf) else . end
       | .disabled = (((.width // 0) <= 0) or ((.height // 0) <= 0)
           or ((.disabled == true) and ((.activeWorkspace.id // 0) == 0)
               and ((.activeWorkspace.name // "") == "")
@@ -423,6 +433,12 @@ settle_modes() {
 cmd_autoscale() {
   require_hyprctl
   require_jq
+  # at session start the compositor may not have enumerated an output yet;
+  # rewriting now would replace the layout with the catch-all alone.
+  if [[ $(monitors_json | jq 'length' 2>/dev/null) == 0 ]]; then
+    echo "ryoku-monitor: no outputs yet, kept $monitors_conf"
+    return 0
+  fi
   if [[ "${1:-}" == "--no-profile" ]]; then
     # forced DPI pass (Extend, or the hub's DPI button) also wipes the last
     # applied override, so DPI wins on the next login.
@@ -434,10 +450,12 @@ cmd_autoscale() {
     local prof
     if prof="$(matching_profile)" && [[ -n $prof ]]; then
       cmd_load "$prof"
+      settle_modes
       return
     fi
     if applied_matches; then
       load_layout_file "$applied_layout"
+      settle_modes
       echo "ryoku-monitor: recalled the applied layout -> $monitors_conf"
       return
     fi
@@ -1022,7 +1040,9 @@ cmd_save() {
 
 # resolve a saved layout ({monitors:[...]}) against the live outputs. $1 = live
 # monitor JSON, $2 = the layout file. each saved monitor is mapped to the
-# connector now carrying its identity: exact make|model|serial first, then
+# connector now carrying its identity, each live output claimed once: exact
+# make|model|serial on the saved connector first (two units of one panel share
+# an identity, so the connector breaks the tie), then exact identity, then
 # make|model alone when that is unambiguous on both sides (an LG TV that reports
 # its serial differently, or empty, between boots still matches itself). match is
 # by identity, never by connector alone, so booting the same disk on another
@@ -1041,14 +1061,23 @@ resolve_layout() {
     | ($live | map({ name: .name, id: mon_id, mm: ((.make // "") + "|" + (.model // "")) })) as $L
     | ($saved | group_by(id_mm(.id)) | map({ key: id_mm(.[0].id), value: length }) | from_entries) as $smm
     | ($L | group_by(.mm) | map({ key: .[0].mm, value: length }) | from_entries) as $lmm
-    | ($saved | map(
-        . as $m
-        | (id_mm($m.id)) as $mm
-        | ( (first($L[] | select(.id == $m.id) | .name))
-            // (if ($smm[$mm] == 1) and ($lmm[$mm] == 1) and ($mm != "|")
-                  then (first($L[] | select(.mm == $mm) | .name)) else empty end)
-            // null ) as $out
-        | $m + { output: ($out // $m.output), resolved: ($out != null) } )) as $rs
+    | ($saved | to_entries) as $S
+    | reduce (($S[] | {p: 0} + .), ($S[] | {p: 1} + .), ($S[] | {p: 2} + .)) as $x
+        ({};
+         if has($x.key | tostring) then . else
+           . as $got
+           | ($x.value) as $m
+           | (id_mm($m.id)) as $mm
+           | (first($L[]
+               | select(.name as $n | any($got[]; . == $n) | not)
+               | select(if $x.p == 0 then .id == $m.id and .name == ($m.output // $m.name)
+                        elif $x.p == 1 then .id == $m.id
+                        else ($smm[$mm] == 1) and ($lmm[$mm] == 1) and ($mm != "|") and .mm == $mm end)
+               | .name) // null) as $out
+           | if $out == null then . else .[$x.key | tostring] = $out end
+         end) as $claim
+    | ($S | map((.key | tostring) as $k
+        | .value + { output: ($claim[$k] // .value.output), resolved: ($claim | has($k)) })) as $rs
     | { cover: (($L | length) > 0 and ((($L | map(.name)) - ($rs | map(select(.resolved) | .output))) | length == 0)),
         monitors: ($rs | map(del(.resolved))) }' 2>/dev/null
 }

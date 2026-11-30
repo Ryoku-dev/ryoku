@@ -1,6 +1,25 @@
 # Release / Packaging Changelog
 
 ## Unreleased
+- **Title bars and the other Hyprland plugins publish again on Hyprland
+  0.57 (#1014).** Upstream's hyprpm.toml has no 0.57 pin, so
+  `ryoku-hypr-plugins` built hyprland-plugins HEAD, which already targets
+  Hyprland git and fails to compile hyprbars, aborting the whole [ryoku]
+  publish. It and `hypr-dynamic-cursors` now fall back to a Ryoku pin per
+  Hyprland major.minor (the last upstream commit that builds against 0.57)
+  before trying HEAD.
+- **Hyprland plugins install on Fedora after the COPR rebuilds Hyprland
+  (#1003).** The plugin RPMs required the exact Hyprland build they were
+  compiled against, and nothing rebuilt them when `sdegler/hyprland` replaced
+  that build, so a fresh install could not resolve them. Their Release now
+  names the Hyprland build, and a scheduled check republishes any channel
+  whose plugins pin an older one; unchanged packages are reused byte for byte.
+- **The wallpaper-following cursor is never seen half rebuilt (#902).** The
+  recolour tool deleted the installed theme and copied the new one in, and its
+  pointer pass ran unlocked, so a theme load at login could read a partial
+  manifest. It now builds beside the theme and swaps it in with one rename,
+  one pass at a time, on Arch, Fedora and Void (`ryoku-cursor-material`
+  `pkgrel` 7, Void revision 6).
 - **The `hyakki` package replaces `ryoku-rashin`.** Every edition delivers
   the native CLI, Oni daemon, app and Oni surface from the same source,
   with complete notices and dormant optional services. Existing installations
@@ -35,6 +54,14 @@
   The Harper Go port keeps Apache-2.0, the dictionary keeps its full source
   notices, foldhash keeps Zlib and the writing checks' word lists keep MIT and
   BSD-3-Clause, declared for Arch, Fedora, Void and Nix.
+- **ryoku-hyprdrive packages Hyprdrive from its own repository.** The plugin
+  lives in `Ryoku-dev/ryoku-hyprdrive` on its `ryoku` branch; the PKGBUILD clones
+  that branch and Fedora's fetch hook takes it (`fetch/hypr-plugin` takes a
+  `branch`). It installs the plugin with its `.abi` receipt, `agent-run`, the
+  look bridge `ryoku-hyprdrive-look`, Lithic's faces, their BSD-3-Clause and OFL
+  license texts, and `ryoku-desktop-hyprland` depends on it (Fedora recommends
+  it), off until turned on (`release/packages/ryoku-hyprdrive/PKGBUILD`,
+  `fedora/packages/rpm/payload/ryoku-hyprdrive.sh`).
 - **team.ryoku.dev takes version 3 badges that name a tested program.** A
   `RYB` code may be version 3: the version 2 fields, then a u8
   length-prefixed program (1 to 40 ASCII characters, letters and digits at
@@ -156,6 +183,12 @@
 - **The desktop and shell packages no longer carry the store bar styles.**
   Python's AGPL code, the Nomarchy tree and the Shima build optdepends left with
   them, and Orpheus and Kairos still ship in the desktop.
+- **Bluetooth headphones play audio on Void.** Void ships PipeWire's
+  Bluetooth plugin as its own `libspa-bluetooth` package, which neither the
+  installer nor `ryoku-desktop` pulled in, so headsets paired but stayed
+  silent. The Void desktop package now depends on it and the installer maps
+  `pipewire-audio` to it (`../void/packages/srcpkgs/ryoku-desktop/template`,
+  `../void/packages/translations.tsv`).
 - **Unstable's version names the next release again.** `VERSION` on
   `unstable-dev` is 1.0.9, and the bump bot now keeps it one roll past `main`
   instead of adding a patch on every push, which had carried testing to 1.11.4.
@@ -187,6 +220,11 @@
   `ryoku-desktop` keeps DKMS but leaves headers to the installed kernels. The
   CachyOS installer replaces both stock kernel packages, and doctor installs
   each installed Arch or CachyOS kernel's matching header package.
+- **Screen sharing works again with a headless output.** The share picker
+  aborted the portal with it whenever a headless output was also enabled, such
+  as the VNC screen, so every Discord, Teams and browser share failed. The Arch
+  package now carries the physical-size fix at its pinned upstream commit until
+  upstream releases one.
 
 ### Added
 - **The desktop payload includes installable-profile support.** Packages ship

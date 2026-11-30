@@ -1,0 +1,61 @@
+# Ryoku's Umbriel config: the ported main configuration.
+#
+# This is the top-level file Umbriel reads, adapted from the compositor's
+# shipped starting config for the Ryoku desktop. Most values are live; validate
+# edits with `umbriel config validate` before saving.
+#
+# Two rules shape this file:
+#
+# 1. Ryoku's config tree is split the same way as niri's. The files listed under
+#    [include] are all required and must exist on a deployed box: autostart and
+#    lid policy, machine seeds, the two generated files (which
+#    ryoku-wm-umbriel apply always writes, even when empty), then defaults.toml
+#    and user.toml. Umbriel applies includes in list order and this file last,
+#    so all overridable values and the window and layer rules live in
+#    defaults.toml before user.toml, letting personal overrides win. Put them
+#    in user.toml or the user_edits overlay, never in the shipped files, which
+#    an update owns.
+# 2. Every setting here is Umbriel's own TOML. Ryoku never invents a format;
+#    the neutral settings store is written into settings.toml by the provider.
+#
+# The chord set follows the niri scrolling layout on Ryoku. Most actions are
+# layout-independent, but the focus and consume chords assume columns, so a
+# dwindle or master layout may want a different binding set later.
+#
+# Complete reference: https://docs.noctalia.dev/umbriel/configuration/
+
+# ==============================================================================
+# Includes: the Ryoku override chain
+# ==============================================================================
+[include]
+files = [
+  "autostart.toml",
+  "lid.toml",
+  "keyboard.toml",
+  "gpu.toml",
+  "monitors.toml",
+  "settings.toml",
+  "rebinds.toml",
+  "defaults.toml",
+  "user.toml",
+]
+
+[include.optional]
+# Written by `ryoku wm act input.touchpad` when the Fn key or Hub toggles the
+# touchpad. Creating it later reloads Umbriel, like niri's config-only route.
+files = ["touchpad.toml"]
+
+# ==============================================================================
+# Input
+# ==============================================================================
+# Leave focus-follows-mouse at Umbriel's default: the launcher suppresses it
+# through the seam on compositors that can do that live.
+
+# ==============================================================================
+# Keybinds
+# ==============================================================================
+# Defining this table replaces Umbriel's built-in set. Shell-keyed actions go
+# through `ryoku-shell` so the same verb works on every compositor Ryoku runs on.
+# Keybinds are generated: ryoku-wm-umbriel apply writes the full active
+# table into rebinds.toml from the shipped bind template. Changing a chord
+# in Settings therefore reaches the compositor on the next apply.

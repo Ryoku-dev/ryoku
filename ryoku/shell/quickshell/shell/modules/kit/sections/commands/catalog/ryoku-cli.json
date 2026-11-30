@@ -3231,7 +3231,7 @@
       "group": "ryoku-audio",
       "title": "Raise output volume",
       "command": "ryoku-shell audio up",
-      "description": "Raises the default output volume by the shell's standard step.",
+      "description": "Raises the default output volume by the shared key step configured in Ryoku Settings > Desktop > Sounds.",
       "tool": "ryoku-shell",
       "level": "advanced",
       "compositors": [
@@ -3244,7 +3244,21 @@
       "group": "ryoku-audio",
       "title": "Lower output volume",
       "command": "ryoku-shell audio down",
-      "description": "Lowers the default output volume by the shell's standard step.",
+      "description": "Lowers the default output volume by the shared key step configured in Ryoku Settings > Desktop > Sounds.",
+      "tool": "ryoku-shell",
+      "level": "advanced",
+      "compositors": [
+        "hyprland",
+        "niri",
+        "wayfire"
+      ]
+    },
+    {
+      "id": "ryoku.ryoku-shell.audio.set-step",
+      "group": "ryoku-audio",
+      "title": "Set the volume key step",
+      "command": "ryoku-shell audio set-step <1-20>",
+      "description": "Saves the shared volume key step in Ryoku settings without changing the current output volume.",
       "tool": "ryoku-shell",
       "level": "advanced",
       "compositors": [
@@ -3785,6 +3799,20 @@
       "compositors": [
         "hyprland",
         "niri"
+      ]
+    },
+    {
+      "id": "ryoku.ryogami.wallpaper.import",
+      "group": "ryoku-look",
+      "title": "Add a picture to the library and set it",
+      "command": "ryogami wallpaper import <path>",
+      "description": "Copies an image or video into the wallpaper library, then applies it.",
+      "tool": "ryogami",
+      "level": "basic",
+      "compositors": [
+        "hyprland",
+        "niri",
+        "wayfire"
       ]
     },
     {

@@ -7,6 +7,7 @@ import "../Singletons"
 import "../components"
 import "../components/mouse-touchpad"
 import "../components/mouse-touchpad/buttons.js" as Buttons
+import "../components/mouse-touchpad/gestures.js" as Gestures
 import "../schema/mouse-touchpad.js" as Schema
 
 // pointer, touchpad and gestures, and the extra buttons of a connected mouse
@@ -22,6 +23,29 @@ Item {
     property string buttonsHighlight: ""
 
     readonly property bool capturing: capture.opened
+
+    // where the window manager keeps a gesture list, it stands in for the swipe switch and its fingers
+    readonly property var gestureRow: Schema.rows.find(r => r.id === "touchpad-gestures")
+    readonly property bool gesturesOn: {
+        Changes.revision;
+        return root.hub.rowAvailable(root.gestureRow) && root.hub.unhonoredReason(root.gestureRow) === "";
+    }
+    readonly property var swipeOnly: ["swipe-direction", "swipe-new", "swipe-distance"]
+    function adaptRows(rows) {
+        if (!root.gesturesOn)
+            return rows;
+        const swiping = Gestures.workspaceOn(Changes.value(root.gestureRow.bind),
+            Changes.value({ store: "desktop", key: "input.workspaceSwipe" }));
+        return rows.filter(r => r.id !== "workspace-swipe" && r.id !== "swipe-fingers"
+                && (swiping || root.swipeOnly.indexOf(r.id) < 0))
+            .map(r => {
+                if (root.swipeOnly.indexOf(r.id) < 0)
+                    return r;
+                const open = Object.assign({}, r);
+                delete open.when;
+                return open;
+            });
+    }
 
     function bindOf(device, code) {
         return { store: "mouse-touchpad", key: "button:" + device + "|" + code };
@@ -89,6 +113,15 @@ Item {
         pageId: "mouse-touchpad"
         schema: Schema
         bodies: ({ buttons: buttonsBody })
+        slabBodies: root.gesturesOn ? ({ gestures: gesturesBody }) : ({})
+        adaptRows: rows => root.adaptRows(rows)
+    }
+
+    Component {
+        id: gesturesBody
+        GestureList {
+            overlayParent: root.hub.overlayItem
+        }
     }
 
     Component {

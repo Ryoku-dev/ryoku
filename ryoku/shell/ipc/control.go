@@ -1,6 +1,7 @@
 package main
 
 import (
+	"encoding/json"
 	"errors"
 	"fmt"
 	"math"
@@ -19,34 +20,33 @@ import (
 // socket transport: the menu, audio, brightness, lock-status, and hub verbs.
 // Each mirrors one reference control method (menu <name> / close-all, audio
 // volume-up/down/mute, brightness up/down, lock check, settings open/close).
-// The volume and brightness steps are the reference literals: 5% of the [0,1]
-// output-volume range and 5 of the [0,100] brightness range.
+// The volume and brightness steps are Ryoku Settings choices in shell.json
+// (audio.volumeStep and display.brightnessStep). The media-key helpers own both
+// the grid and the reading, so the bar's wheel shells out to the same helper the key
+// runs instead of stepping the sink on its own: one press, one amount.
 
-// audioArgv maps an audio subcommand to the wpctl invocation that carries it
-// out: up/down step 5% of the sink volume, up clamps at 1.0 (100%) to match the
-// reference's [0,1] clamp, and mute toggles. These match the media-key binds, so
-// the keybind and the IPC verb drive one behaviour.
-func audioArgv(sub string) ([]string, bool) {
+// audioCmd maps an audio subcommand to the invocation that carries it out. The
+// volume keys and the bar's wheel have to land on the same level, so up/down go
+// through ryoku-volume, which owns the grid, the audio.volumeStep setting and the
+// boost cap; mute toggles the sink itself.
+func audioCmd(sub string) (string, []string, bool) {
 	switch sub {
-	case "up":
-		return []string{"set-volume", "-l", "1", "@DEFAULT_AUDIO_SINK@", "5%+"}, true
-	case "down":
-		return []string{"set-volume", "@DEFAULT_AUDIO_SINK@", "5%-"}, true
+	case "up", "down":
+		return "ryoku-volume", []string{sub}, true
 	case "mute":
-		return []string{"set-mute", "@DEFAULT_AUDIO_SINK@", "toggle"}, true
+		return "wpctl", []string{"set-mute", "@DEFAULT_AUDIO_SINK@", "toggle"}, true
 	}
-	return nil, false
+	return "", nil, false
 }
 
-// brightnessArgv maps a brightness subcommand to a ryoku-cmd-brightness step.
-// The reference stepped brightness by 5 on a 0..100 scale (5%); the helper
-// drives both the laptop backlight and any DDC/CI external monitor at once.
+// brightnessArgv maps a brightness subcommand to the shared helper's word. The
+// helper reads display.brightnessStep itself and drives both the laptop
+// backlight and any DDC/CI external monitor at once, so an explicit percentage
+// is left to scripts.
 func brightnessArgv(sub string) ([]string, bool) {
 	switch sub {
-	case "up":
-		return []string{"+5"}, true
-	case "down":
-		return []string{"-5"}, true
+	case "up", "down":
+		return []string{sub}, true
 	}
 	return nil, false
 }
@@ -55,14 +55,31 @@ func brightnessArgv(sub string) ([]string, bool) {
 // moves, so the verb only performs the change; that OSD flash is the reference's
 // documented side effect.
 func (d *daemon) audio(sub string) string {
-	argv, ok := audioArgv(sub)
+	name, argv, ok := audioCmd(sub)
 	if !ok {
 		return "err audio: expected up, down, or mute"
 	}
 	// The output cue fires for every up/down/mute, even when the sink change
 	// itself fails; input volume/mute have no verb here and stay silent.
 	d.playSound(soundVolumeChange)
-	if err := exec.Command("wpctl", argv...).Run(); err != nil {
+	if err := exec.Command(name, argv...).Run(); err != nil {
+		return "err audio: " + err.Error()
+	}
+	return "ok"
+}
+
+// setAudioStep persists the shared volume increment through the settings
+// daemon, the sole writer of shell.json. It changes only future volume steps.
+func (d *daemon) setAudioStep(raw string) string {
+	step, err := strconv.Atoi(raw)
+	if err != nil || step < 1 || step > 20 {
+		return "err audio: volume step must be an integer from 1 to 20"
+	}
+	if d.settings == nil {
+		return "err audio: settings are not ready"
+	}
+	value, _ := json.Marshal(step)
+	if err := d.settings.patch("audio.volumeStep", value); err != nil {
 		return "err audio: " + err.Error()
 	}
 	return "ok"
@@ -201,11 +218,10 @@ func hubAlive() bool {
 	return err == nil
 }
 
-// hubRaise brings the Hub window to the focused workspace. The Hub is the only
-// floating org.quickshell client the shell spawns, so app-id targeting is
-// unambiguous.
+// hubRaise brings the Hub window to the focused workspace. The Hub carries its
+// own app id (`//@ pragma AppId ryoku-hub`), so app-id targeting is unambiguous.
 func (d *daemon) hubRaise() {
-	_ = d.wmc.Act(wm.ActionAppFocus, "org.quickshell")
+	_ = d.wmc.Act(wm.ActionAppFocus, "ryoku-hub")
 }
 
 // hub opens or closes Ryoku Settings. Settings is one app: every page is

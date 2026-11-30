@@ -81,14 +81,19 @@ Item {
     // the section has its own style to pick
     readonly property var syntheticRows: {
         var out = [];
+        var own = Changes.value({ store: "desktop", key: root.base + ".items" }) || [];
         root.leaves.forEach(it => {
             var name = Anim.leafName(root.rawRows, it.leaf);
+            // an animation with its own entry is changed whatever its values, and
+            // its reset drops the entry so it follows the preset again
+            var held = own.some(o => o && o.leaf === it.leaf);
             out.push({
                 id: "anim-" + Anim.slug(it.leaf), section: "style", label: name,
                 changeLabel: name, keywords: ["animation", it.leaf],
                 control: "custom", component: leafControl, leaf: it.leaf, more: true, activatable: true,
                 bind: { store: "anim-leaves", key: it.leaf },
-                "default": Anim.leafShape(it.leaf, it)
+                "default": held ? null : Anim.leafShape(it.leaf, it),
+                preset: Anim.leafShape(it.leaf, it)
             });
         });
         root.groups.forEach(g => {

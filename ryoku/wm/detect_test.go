@@ -3,6 +3,7 @@ package wm
 import (
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -59,5 +60,16 @@ func TestSessionGap(t *testing.T) {
 	t.Setenv("PATH", t.TempDir())
 	if got := SessionGap(ProviderNiri); got != "compositor" {
 		t.Errorf("entry without a compositor = %q, want compositor", got)
+	}
+}
+
+func TestProvidersHideUmbrielUnlessOptedIn(t *testing.T) {
+	t.Setenv("RYOKU_WM_EXPERIMENTAL", "")
+	if got := strings.Join(Providers(), ","); got != "hyprland,niri" {
+		t.Fatalf("Providers() = %s, want hyprland,niri", got)
+	}
+	t.Setenv("RYOKU_WM_EXPERIMENTAL", "1")
+	if got := strings.Join(Providers(), ","); got != "hyprland,niri,umbriel" {
+		t.Fatalf("opted-in Providers() = %s, want hyprland,niri,umbriel", got)
 	}
 }

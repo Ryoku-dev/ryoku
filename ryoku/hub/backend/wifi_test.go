@@ -83,6 +83,43 @@ func TestWifiConnectSendsTheJoinToTheDaemon(t *testing.T) {
 	}
 }
 
+// An enterprise join reads the username from the second stdin line and sends
+// it with the EAP flags; a plain join sends no enterprise block at all.
+func TestWifiConnectSendsAnEnterpriseJoin(t *testing.T) {
+	recordReplaces(t, &events{})
+	got := fakeDaemon(t, `{"ok":true,"result":null}`)
+	err := runWifi([]string{"connect", "eduroam", "--eap", "ttls", "--phase2", "pap", "--ca-cert", "/etc/ssl/uni.pem", "--domain", "uni.edu"},
+		strings.NewReader("s3cret\nana@uni.edu\n"))
+	if err != nil {
+		t.Fatalf("runWifi: %v", err)
+	}
+	_, raw, _ := strings.Cut(strings.TrimPrefix(<-got, "call "), " ")
+	var args struct {
+		Password   string
+		Enterprise map[string]string
+	}
+	if err := json.Unmarshal([]byte(raw), &args); err != nil {
+		t.Fatalf("args %q: %v", raw, err)
+	}
+	want := map[string]string{"identity": "ana@uni.edu", "method": "ttls", "phase2": "pap", "caCert": "/etc/ssl/uni.pem", "domain": "uni.edu"}
+	if args.Password != "s3cret" || len(args.Enterprise) != len(want) {
+		t.Fatalf("args = %+v", args)
+	}
+	for k, v := range want {
+		if args.Enterprise[k] != v {
+			t.Errorf("enterprise[%s] = %q, want %q", k, args.Enterprise[k], v)
+		}
+	}
+
+	got = fakeDaemon(t, `{"ok":true,"result":null}`)
+	if err := runWifi([]string{"connect", "Cafe"}, strings.NewReader("pw\n")); err != nil {
+		t.Fatalf("runWifi: %v", err)
+	}
+	if req := <-got; strings.Contains(req, "enterprise") {
+		t.Errorf("plain join sent an enterprise block: %s", req)
+	}
+}
+
 // A rejected join is the daemon's error, and it must fail the command so the
 // page reopens the password row.
 func TestWifiConnectSurfacesARejectedJoin(t *testing.T) {

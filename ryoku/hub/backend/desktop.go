@@ -27,7 +27,7 @@ import (
 //	desktop cursors|icons|layouts       enumerate installed choices
 //	desktop icon-theme                  print the applied icon theme
 //	desktop icon-theme set <theme>      validate, remember and apply a theme
-//	desktop icon-theme apply            reapply the remembered theme
+//	desktop icon-theme apply            reapply the remembered theme (or sync the GTK default)
 //	desktop variants <layout>           list keyboard variants
 //	desktop plugins <verb>              compositor plugin subsystem
 
@@ -119,6 +119,8 @@ func runDesktop(args []string) error {
 		return setRebind(args[1], chosen)
 	case "plugins":
 		return pluginsDesktop(args[1:])
+	case "hyprdrive":
+		return hyprdriveDesktop(args[1:])
 	case "cursors":
 		return printJSON(listCursorThemes())
 	case "icons":
@@ -136,7 +138,7 @@ func runDesktop(args []string) error {
 		case "apply":
 			theme := storedIconTheme()
 			if theme == "" {
-				return nil
+				return syncDefaultIconTheme()
 			}
 			return applyIconTheme(theme)
 		default:
@@ -389,6 +391,20 @@ func pluginsDesktop(args []string) error {
 				return nil
 			})
 		}
+	}
+	os.Stdout.Write(b)
+	if len(b) == 0 || b[len(b)-1] != '\n' {
+		fmt.Println()
+	}
+	return nil
+}
+
+// hyprdriveDesktop forwards Hyprdrive's status (its binds and what each would
+// take over) or a layout cycle to the window manager that offers it.
+func hyprdriveDesktop(args []string) error {
+	b, err := desktopClient().Hyprdrive(args...)
+	if err != nil {
+		return err
 	}
 	os.Stdout.Write(b)
 	if len(b) == 0 || b[len(b)-1] != '\n' {

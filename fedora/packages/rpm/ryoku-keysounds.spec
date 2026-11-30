@@ -1,9 +1,10 @@
 %global debug_package %{nil}
 %global hyprland_evr %(rpm -q --qf '%%{EVR}' hyprland)
+%global hyprland_build %(rpm -q --qf '%%{VERSION}_%%{RELEASE}' hyprland 2>/dev/null | grep -v 'not installed' | sed 's/%{?dist}$//' | grep . || echo 0)
 Name:           ryoku-keysounds
 Version:        0.1
 Epoch:          1
-Release:        1%{?dist}
+Release:        1.hyprland%{hyprland_build}%{?dist}
 Summary:        Keyboard sound plugin for Hyprland
 License:        GPL-3.0-or-later
 URL:            https://ryoku.dev
@@ -20,7 +21,7 @@ BuildRequires:  pixman-devel
 BuildRequires:  hyprland-devel
 Requires:       hyprland%{?_isa} = %{hyprland_evr}
 Requires:       libcanberra
-Requires:       ryoku-keysounds-profiles = %{epoch}:%{version}-%{release}
+Requires:       ryoku-keysounds-profiles = %{epoch}:%{version}
 
 %description
 Ryoku's Hyprland key sound plugin, built against the exact compositor ABI. The

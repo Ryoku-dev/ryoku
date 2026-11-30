@@ -122,8 +122,10 @@ Singleton {
             snap: true, snapReach: 9, snapGrid: 24,
             guideGrid: true, gridStep: 48, gridAlpha: 0.28,
             spring: 3.2, damping: 0.58, mass: 1,
-            voiceAvatars: 8, voiceDim: true, voiceDimOpacity: 0.5,
-            voiceAvatarSize: 52, voiceNames: true, voiceControls: true, voiceBgOpacity: 0.72
+            voiceAvatars: 8, voiceVertical: false, voiceAlign: "left",
+            voiceNameChars: 12, voiceDim: true, voiceDimOpacity: 0.5,
+            voiceAvatarSize: 52, voiceNames: true, voiceControls: true,
+            voiceBgOpacity: 0.72
         };
         if (raw && typeof raw === "object")
             for (var k in out)
@@ -334,10 +336,11 @@ Singleton {
         property var notifications: ({
             "notification_position": "Right",
             "popup_window_margins": 0,
-            "show_images": false
+            "show_images": false,
+            "critical_bypass_dnd": true
         })
         property var sounds: ({})
-        property var audio: ({ "boost": false })
+        property var audio: ({ "boost": false, "volumeStep": 5 })
         property string barStyle: "orpheus"
         property string subshell: ""
         property string launcherTarget: "studio"
@@ -465,6 +468,9 @@ Singleton {
             "damping": 0.58,
             "mass": 1,
             "voiceAvatars": 8,
+            "voiceVertical": false,
+            "voiceAlign": "left",
+            "voiceNameChars": 12,
             "voiceDim": true,
             "voiceDimOpacity": 0.5,
             "voiceAvatarSize": 52,

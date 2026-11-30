@@ -56,15 +56,17 @@ QtObject {
         if (key === "linked")
             return store.known ? store.linked : undefined;
         if (key.indexOf("layout:") === 0) {
+            // the window manager sends no workspace event for a layout change, so its topic can
+            // lag; it answers only for a display the helper never saved
             var output = key.slice(7);
-            return store.pending[output] || store.liveLayout(output) || store.remembered[output] || undefined;
+            return store.pending[output] || store.remembered[output] || store.liveLayout(output) || undefined;
         }
         return undefined;
     }
 
     function write(key, v, done) {
         // an undo back to a layout nothing ever read has no value to apply
-        if (key !== "linked" && ["dwindle", "master", "scrolling"].indexOf(v) < 0) {
+        if (key !== "linked" && ["dwindle", "master", "scrolling", "mosaic"].indexOf(v) < 0) {
             done(true, "");
             return;
         }

@@ -14,9 +14,10 @@
 # upstream's hyprpm.toml (the same version map hyprpm uses), so a [ryoku] rebuild
 # always builds against whatever Hyprland it ships, with no manual commit bumps.
 # When that map has no pin for the shipped Hyprland yet (pins can lag the distro),
-# prepare() falls back to the default-branch HEAD -- what hyprpm does when no pin
-# matches -- rather than failing, so a Hyprland release outpacing the pin table
-# can't abort the whole [ryoku] publish.
+# prepare() takes Ryoku's own pin for that major.minor: the last upstream commit
+# that builds against the release (for 0.57, 2a8d0b7). Upstream HEAD tracks
+# Hyprland git, not the release Arch ships, so it is only the last resort, for a
+# release neither table knows. Drop an entry once hyprpm.toml pins that release.
 # makepkg fetches upstream at build time (git source).
 pkgname=hypr-dynamic-cursors
 pkgver=${RYOKU_PKGVER:-0.1.0}
@@ -49,14 +50,16 @@ prepare() {
   hv="$(pkg-config --modversion hyprland)"
   # hyprpm.toml lines: ["<hyprland-commit>", "<plugin-commit>"], # <version>
   commit="$(grep -F "$hv" hyprpm.toml | grep -oE '[0-9a-f]{40}' | sed -n 2p)"
+  if [[ -z "$commit" ]]; then
+    case "${hv%.*}" in
+      0.57) commit=2a8d0b735328d874a78ca93b2f201649f712a74a ;;
+    esac
+  fi
   if [[ -n "$commit" ]]; then
     echo "PKGBUILD: $pkgname -> $commit (Hyprland $hv)"
     git checkout -q "$commit"
   else
-    # no pin for this Hyprland yet: build the fetched default-branch HEAD, as
-    # hyprpm does when no pin matches (upstream keeps HEAD on the latest
-    # Hyprland). failing here would abort the whole [ryoku] publish under set -e.
-    echo "PKGBUILD: no hyprpm.toml pin for Hyprland $hv; building $pkgname HEAD" >&2
+    echo "PKGBUILD: no pin for Hyprland $hv; building $pkgname HEAD" >&2
   fi
 }
 

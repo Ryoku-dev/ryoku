@@ -523,6 +523,9 @@ func runInternal(args []string) error {
 	case "cache":
 		fmt.Println(extrasCacheDir())
 		return nil
+	case "snapshot":
+		fmt.Println(snapshotPath())
+		return nil
 	case "package-table":
 		// Empty on pacman hosts, whose package names are the catalogue's.
 		if path := ensureBundlePackageTable(context.Background(), newCache(), false); path != "" {

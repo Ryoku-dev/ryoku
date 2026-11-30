@@ -6,6 +6,40 @@
   preset; changing one part preserves the rest. Store implementations stay in
   RyoStore, while Kairos remains shipped with Ryoku. The first migration
   candidate is Gokko and requires its owner's test before another is started.
+- **Store frame styles keep their dock previews per monitor (#980).** The
+  barkit `Bar` names its own output when a style does not pass
+  `monitorName`, so the window-preview strip opens only on the monitor whose
+  dock was hovered (`modules/bar/Bar.qml`).
+- **The battery's time left shows again (#887).** UPower sends the times as
+  int64, which the daemon's battery reader dropped, so the bar tooltip, the
+  battery popout and Orpheus lost the time to empty or full (`ipc/battery.go`).
+- **Rich copy and paste works again in XWayland apps such as WPS Office
+  (#968).** The clipboard keeper took over every copy, so an app that serves
+  its own formats lost them; it now keeps only text and image copies up to
+  8 MiB and leaves a rich copy with the app that made it.
+- **A notification with a large picture no longer freezes the desktop.** The
+  Lithic card decodes the picture at a fixed size, so a Discord preview no
+  longer reloads itself forever as its box grows
+  (`notifications/designs/LithicNotification.qml`).
+- **`ryoku update` on niri no longer prints a config reload error (#978).**
+  The deploy's power cutover drops the compositor's "does not support
+  config.reload" notice, which it already treats as success, and still shows
+  the error when a reload really fails (`deploy.sh`).
+- **The now-playing widget no longer collapses to the idle note when a browser changes tracks (#1005).** Browsers briefly report `Stopped` or clear metadata between videos. The bar now holds the current player for a short grace while a new player still takes over immediately. Covered by `tests/mpris-drop-grace.sh`.
+- **The desktop menu no longer leaves a ghost card while it closes (#1004).**
+  The drop shadow was a separate effect on the card's source, so it kept
+  drawing a full-size copy as the card scaled and faded; both now share one
+  animated layer.
+- **Workshop wallpapers switch with the transition you picked (#989).** The
+  backdrop reveals the Workshop item's still with the chosen shader and
+  duration, then hands the screen to the renderer, as a video switch does.
+  Restores and property edits still repaint without a reveal
+  (`ryogami/daemon/paper_apply.go`).
+- **Enterprise Wi-Fi profiles (#959).** `network.wifiConnect` takes an
+  `enterprise` block (username, PEAP or TTLS, phase 2, CA certificate,
+  domain) and builds an 802.1X profile over D-Bus; an Enterprise network
+  joined without a username says to join it from Settings instead of saving a
+  passphrase profile that can never connect.
 - **Ryogami wears the desktop's style and colours, and its chrome is one liquid
   body.** The picker draws through Lithic, so Settings › Style reaches it live
   in all four styles, with Ryoku's colours or the wallpaper's, light or dark.
@@ -129,6 +163,13 @@
   `controls` values into the live config. The gear picker inside the panel kept
   working because it updates the shell itself. With that key gone, both places
   move the panel at once (`services/Config.qml`).
+- **Switching compositors no longer leaves the old provider forced on the new
+  session.** The session launchers import the login environment into the user
+  manager but do not clear `RYOKU_WM`, so after a switch the previous
+  compositor's tag survived and every Ryoku process aimed at a dead provider:
+  the Displays and window-manager rows broke and settings saves went nowhere.
+  Drop-ins for Umbriel and niri clear that variable before the compositor
+  starts, so detection falls back to the live socket.
 - **Theia's highlight actions show on Hyprland.** Holding the highlight key
   while selecting text and letting go showed nothing on Hyprland unless the
   mouse moved within a second and a half: Hyprland sends no pointer enter to an
@@ -310,6 +351,15 @@
 - **The volume, mic, brightness and keyboard pop-ups take the shape of the design
   in Style.** Lithic hangs a small tab under the bar, Material an edge slider on
   the right, Adwaita and Fluent a pill near the bottom (`modules/osd/OsdLook.qml`).
+- **The Game Bar's Discord voice widget can stack people vertically.** The new
+  `voiceVertical` setting makes both the open card and the pinned overlay put
+  each participant in one column when turned on; rows stay the default. The
+  `voiceAlign` setting places a vertical stack at the left or right of both the
+  open card and the pinned overlay, with names opposite the aligned avatars,
+  and `voiceNameChars` caps the characters shown before an ellipsis. A tall
+  vertical stack shows only as many people as fit below the strip, so the card
+  never runs off the screen at a large scale
+  (`quickshell/shell/modules/gamebar`, `ipc/settings.go`).
 - **Orpheus notifications resolve themed icon URLs through the shell's icon
   index (#852).** The notification card and the bar notice passed an
   `image://icon/` app icon straight to Qt's icon provider; they now resolve it
@@ -692,6 +742,113 @@
   OSD, polkit prompts, the dock, desktop widgets and the window close follow
   the active item, and `ryoku-shell bar` is replaced by QS Bar's own `qsbar` IPC
   target while QS Bar is active.
+- **The Python bar's agent usage popup keeps its own marks and lists every
+  model.** It loaded the agent icons from QS Bar's folder, so they broke when
+  that style is absent; it carries its own copies now, lists every model a
+  collector reports instead of four, and its refresh spinner only turns while
+  the popup is open (`modules/bar/barstyles/python/agents/`).
+- **Python's bar can show coding-agent limits.** A new Agent usage module
+  shows each agent with usage data (Claude, Codex, OpenCode) as its mark with
+  its main percentages, coloured by how close the limit is and dimmed when the
+  data is stale. Clicking it opens a panel with a bar per limit window (Codex's
+  extra buckets included), when each resets, the pace against the window,
+  today's tokens and rate, OpenCode's per-model totals and a Monday-first chart
+  of this week; middle-click refreshes. It reads the same `AiUsage` caches as
+  the QS Bar, hides itself when no agent has data, and is translated into
+  English, Polish, Russian, Ukrainian, German, French, Spanish, Italian,
+  Portuguese and Dutch. Add it from the guide's Bar tab.
+- **QS Bar workspaces can show an icon each.** The Workspaces widget's Marker
+  gains Icons: the numbers cell with a Material Symbol in place of the digit.
+  With it chosen, the Workspaces row under QS Bar Settings > Widgets shows
+  Icons: pick a workspace, then one of 39 symbols, its number, or any Material
+  Symbols name.
+  Stored at `qsbar.workspaceIcons` in `shell.json`, one name per workspace in
+  order (`terminal,language,sticky_note_2,forum,music_note` by default).
+- **QS Bar keeps the Pacman marker when it restores from its cache.** The cache
+  reader checked a hand-written list of markers that left Pacman out; it now
+  checks the marker options themselves.
+- **Ryogami can open the wallpaper library as a Deck.** The picker gains a
+  kwepaperpicker style deck with paint chip cards, a spectrum ribbon, matugen
+  swatches and the same desktop actions as the card layout. Wallpaper changes
+  still go through Ryogami's own setter, and the layout is chosen in Picker
+  settings.
+- **The Deck's buttons and ribbon wear the desktop style's colours.** They
+  took each wallpaper's palette before; the cards keep their paint chips. Card
+  shadows and the deck's navigation speed are fixed now instead of two more
+  picker settings (`ryogami/picker/qml/deck/`).
+- **Orpheus draws the icon of a window whose id is not an icon name.** The
+  workspace strip asked the icon theme for a window's app id by name, so a
+  startup class (VS Code), a flatpak id (SonoBus), a Steam id such as
+  `steam_app_252950`, or a Wine exe class such as `RocketLeague.exe`, drew a
+  generic mark. `Icons.appIcon` resolves the id through its desktop entry
+  first, then asks the id itself in the shapes a theme names, and the overview
+  cell and the rail strip now call it instead of their own copies
+  (`quickshell/shell/services/Icons.qml`).
+- **The window preview opens on the monitor you hovered.** Each output hosts
+  its own preview strip, but the hover state was shared, so every strip opened
+  welded to the hovered icon; the hover now belongs to one output.
+- **The auto-hiding dock stays out while the pointer is on the preview.** The
+  preview is its own surface, so the dock saw the pointer leave the bar and
+  retracted underneath it; the strip now reports that it is in use, and the
+  now-playing card does the same.
+- **Ryoku Settings, Ryostore and Ryovm keep their dock icon in any language
+  (#953).** The dock recognised Ryoku's own windows by their translated title,
+  so a desktop in another language showed them as unknown clients; each app
+  carries a stable Wayland app id now and the dock reads that first.
+- **Unplugging or re-plugging a monitor no longer leaves the window list stale.**
+  While an output is removed, a toplevel's `screens` list can still hold the
+  destroyed screen as `null`, so `Wm.windows` threw `Cannot read property 'name'
+  of null` and kept its previous value for the dock, workspace and window-rail
+  consumers; the key now reads an empty output for a dead screen
+  (`ui/Singletons/Wm.qml`).
+- **Stage widgets stay in front after the shell restarts (#969).** Depth and
+  Parallax each restore their saved Front list.
+- **Leaving Reactor mode no longer logs a QML error (#976).** Switching the
+  QS Bar gap animation away from Reactor deferred a call on the stream that
+  could already be unloaded; the deferred call is now guarded so only a live
+  stream announces.
+- **A Night Light schedule meets the window it starts in (#919).** Turning a
+  schedule on, changing it or restoring it at login reconciles the running
+  light once, so a light left on during daylight turns off at the next tick
+  instead of waiting for the next sunrise edge. A boot restore that has not
+  started the light yet is stopped in a daylight window too
+  (`ipc/nightlight_schedule.go`).
+- **Night Light runs outside the shell service's cgroup (#948).** A toggle left
+  the gamma backend inside the shell daemon's cgroup, where doctor listed it as
+  a shell child and a shell restart could take it down; the daemon now starts it
+  in `app.slice` through a transient user scope when a user systemd manager
+  answers, and spawns it directly when none is reachable (`ipc/nightlight.go`).
+- **Changing the volume key step keeps the other audio settings.** The settings
+  daemon rewrote the whole `audio` object of shell.json from its own schema, so
+  a key it does not model (such as `audio.boost`) was dropped on the next step
+  change. Those keys are kept now and can be written through the daemon
+  (`ipc/settings.go`).
+- **Volume key steps can be changed across bars, docks and shell controls.** Set
+  the shared 1-20% step in Hub > General > Sounds; the default keeps Ryoku's
+  existing five-point volume curve (`ipc/control.go`, `quickshell/shell/services/Audio.qml`).
+- **The volume and brightness keys step by a setting, not a literal.** The
+  `audio` and `brightness` IPC verbs read `audio.volumeStep` and
+  `display.brightnessStep` from shell.json (volume 1 to 20 percent, the same key
+  and range as #927; brightness 1 to 25 percent; 5 shipped). The `audio` up/down
+  verbs now run `ryoku-volume`, the same helper the media keys run, so the bar's
+  wheel lands where the key lands instead of stepping the sink itself, and it
+  can reach the `qsbar.audioBoost` cap. `ryoku-cmd-brightness` takes `up`/`down`
+  beside its `+N` form (`ipc/control.go`, `scripts/ryoku-cmd-brightness`).
+- **Notification bodies expand when clicked (#909).** The QS Bar bell panel
+  clamped each body to two lines with no way to read the rest, and clicking an
+  actionless notification dismissed it instead, so a long alert from pacman or
+  cron was gone the moment you tried to read it. Clicking now toggles the full
+  body; notifications with actions still invoke their default action.
+- **An incoming notification no longer freezes the shell (#985).** On the Orpheus
+  bar style, the notification face of the centre voice drop sized its text from
+  the room the scene had left for it, which the bar's own overflow set, so the
+  two chased each other and the scene never settled, pinning a core and
+  freezing every shell surface until a restart. The face now sizes from the
+  notification's own text, so a crowded layout clips the text instead of
+  hanging the desktop.
+- **Shima's weather matches the launcher (#885).** Shima read wttr.in, whose
+  reading can be degrees and an hour off; it now asks Open-Meteo like the
+  launcher and keeps wttr.in only as the fallback.
 - **Game Mode pauses the live wallpaper (#882).** The wallpaper keeps its
   current frame while Game Mode is on and resumes when it ends, for every
   wallpaper engine; "Pause in Game Mode" in Ryogami's Playback settings turns
@@ -1225,6 +1382,11 @@
 - Clipboard history and Starred can be navigated and acted on from the keyboard. Tab switches panes; arrows, Page Up/Down, Home/End and Ctrl+J/K or Ctrl+N/P move the selection; Enter copies, Ctrl/Alt+S toggles a star, and Delete removes an item.
 
 ### Fixed
+- **Hand edits to the dock settings survive the shell's next save (#956).**
+  The dock wrote its whole cached settings block back on every change, so an
+  edit made to shell.json while the shell ran (window previews, pins) was
+  reverted; dock changes from the shell and `ryoku-shell dock` now write only
+  the key they change.
 - **A brand-new account's first login no longer breaks Stage Editor config.**
   The first seed text is staged before readback, so Settings no longer reports
   "Config file is broken" or blocks saves (`quickshell/stage/modules/common/Config.qml`).

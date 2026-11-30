@@ -24,6 +24,7 @@ singleton Dock Dock.qml
 singleton DockPreview DockPreview.qml
 singleton MusicPreview MusicPreview.qml
 singleton Shells Shells.qml
+PreviewHold PreviewHold.qml
 singleton DockProducts DockProducts.qml
 singleton Designs Designs.qml
 StoreIndex StoreIndex.qml

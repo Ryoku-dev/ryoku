@@ -20,7 +20,8 @@ func pointerBlock() string {
 
 This machine's maintained map lives at ` + "`" + Path() + "/`" + `.
 Read ` + "`AGENTS.md`" + ` there before searching for config paths. Keep durable notes in
-` + "`memory/`" + ` and dated work in ` + "`journal/YYYY-MM-DD.md`" + `. The linked ` + "`ryoku`" + ` skill
+the vault's ` + "`memory/`" + ` and dated work in its ` + "`journal/YYYY-MM-DD.md`" + `; these are
+vault folders, not this agent's own memory store. The linked ` + "`ryoku`" + ` skill
 is the desktop change contract. Rashin is optional and the vault does not depend on it.
 ` + pointerEnd
 }

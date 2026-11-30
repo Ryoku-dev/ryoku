@@ -105,10 +105,11 @@ type builtinRule struct {
 var builtinWindowRules = []builtinRule{
 	// Floating windows open centred. Their own screen-fit maximums clamp these
 	// designed sizes before niri places them on smaller outputs.
-	{class: "", title: "^Welcome to Ryoku$", props: []string{"open-floating true", "default-column-width { fixed 1180; }", "default-window-height { fixed 760; }"}},
+	{class: "^ryoku-welcome$", title: "", props: []string{"open-floating true", "default-column-width { fixed 1180; }", "default-window-height { fixed 760; }"}},
 	// Ryoku Settings opens floating at its designed size, centred, so it reads as
 	// a panel over the desktop rather than a tiled window filling the workspace.
-	{class: "", title: "^Ryoku Settings$", props: []string{"open-floating true", "default-column-width { fixed 1280; }", "default-window-height { fixed 800; }"}},
+	{class: "^ryoku-hub$", title: "", props: []string{"open-floating true", "default-column-width { fixed 1280; }", "default-window-height { fixed 800; }"}},
+	{class: "^ryostore$", title: "", props: []string{"open-floating true", "default-column-width { fixed 1180; }", "default-window-height { fixed 760; }"}},
 	{class: "", title: "^ryoku-phone-.*$", props: []string{"open-floating true", "default-column-width { fixed 520; }", "default-window-height { fixed 860; }"}},
 	{class: "^dev\\.ryoku\\.ryoport$", title: "", props: []string{"open-floating true", "default-column-width { fixed 1180; }", "default-window-height { fixed 760; }"}},
 	// ryoport's GUI console clients (RDP, VNC): FreeRDP is asked to carry the

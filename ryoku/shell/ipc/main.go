@@ -185,5 +185,6 @@ func usage() {
 	fmt.Fprintln(os.Stderr, "  ryoku-shell ipc call <target> <function> [args...]")
 	fmt.Fprintln(os.Stderr, "  ryoku-shell ipc get <target> <property>")
 	fmt.Fprintln(os.Stderr, "  ryoku-shell folders [accent]")
+	fmt.Fprintln(os.Stderr, "  ryoku-shell audio <up|down|mute|set-step 1-20>")
 	fmt.Fprintln(os.Stderr, "  ryoku-shell <reload|status|ping|quit>")
 }

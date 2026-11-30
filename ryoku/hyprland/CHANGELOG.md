@@ -1,8 +1,29 @@
 # Changelog: ryoku/hyprland/
 
 ## Unreleased
+- **A hand-edited touchpad gesture cannot break the generated config.** Every
+  field of a gesture row is written as a quoted Lua string
+  (`../wm/hyprland/config_settings.go`).
+
+### Changed
+- **The brightness keys step by the Ryoku Settings value.** `modules/binds.lua`
+  passes `ryoku-cmd-brightness up`/`down` instead of `+5`/`-5`, so the size
+  lives in `display.brightnessStep` and the generated config never has to be
+  rewritten when it changes.
 
 ### Added
+- **Touchpad gesture config writer.** `genGesture()` emits one `hl.gesture(...)`
+  line per configured gesture. A store that still has only the old workspace-swipe
+  toggle, and an empty gesture list, keeps that one left/right swipe. Up and down
+  are not added. A later row on the same fingers and axis is left out, because
+  Hyprland would reject it and stop reading the rest of the config. A live preview
+  clears the triggers the Hub itself registered (the saved store and the
+  previous preview) and the ones it is about to add, then adds the draft.
+  A gesture that only `user.lua` registered stays. A removed, disabled, or
+  moved Hub row stops without a reload. A zoom level that is not a usable
+  number is left out. A special-workspace name is written as a Lua string.
+  Live cursor zoom omits `zoom_level` (`../wm/hyprland/config_settings.go`,
+  `../wm/hyprland/config_store.go`).
 - **Per-output tiling layout on Hyprland.** `ryoku-output-tiling` sets the live
   layout of one output's workspaces and remembers it. While the display link is
   off it re-applies at login and follows new workspaces and displays through
@@ -55,6 +76,31 @@
   (`modules/window_rules.lua`, `user.lua`).
 
 ### Fixed
+- **Every game Steam launches is treated as a game, whatever its window
+  class.** The steam-native props (opaque, no blur or shadow, tearing, idle
+  inhibit while fullscreen) matched only `steam_app_<id>`, so a native game
+  that keeps its engine's class turned translucent as soon as it lost focus.
+  A window whose process descends from Steam's reaper now gets the
+  `steam-game` tag and the same props; the client and terminals are left out.
+  The process walk lives in `modules/process_tag.lua`, a shared tagger other
+  rules can reuse (`modules/window_rules.lua`).
+- **Ryostore floats at the size it was designed for.** Both of its rules used
+  the name `float-ryostore`, so the later class rule replaced the title one and
+  nothing matched the Quickshell window; the class rule now matches the app id
+  the store carries and keeps its 1180x760 geometry
+  (`modules/window_rules.lua`).
+- **A mirrored display is saved by the name of the screen it copies.**
+  Hyprland reports a mirror's source as a monitor number, and `ryoku-monitor`
+  carried that number into `list`, `monitors.lua` and the Super+P snapshot, so
+  a saved mirror could point at another screen after a replug. It now reads
+  the source's output name (`scripts/ryoku-monitor`).
+- **Two monitors of the same model keep their layout after a reboot (#960).**
+  Two units of one panel can report the same EDID identity, so both saved
+  displays matched the first output, the applied layout was never recalled,
+  and each login re-laid the desk at highrr, which a slow link resolved to
+  1024x768. Each display now claims its own output, the connector breaking the
+  tie; Apply adopts a changed identity; a login before any output is up keeps
+  `monitors.lua`; and a recalled layout re-asserts its modes like the DPI path.
 - **Unplugging the external monitor no longer leaves an invalid layout.** A
   panel turned off in Displays was saved with the 0x0 at -1x-1 placeholder
   Hyprland reports for a disabled output, and the hotplug fallback woke it with

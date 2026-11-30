@@ -248,4 +248,24 @@ grep -qF 'ryoku-wifi-powersave on' "$calls" || fail "failed reload skipped Wi-Fi
 grep -qF 'Off - desktop restored' "$calls" &&
   fail "failed reload announced successful desktop restoration"
 
+# Without the seams, the privileged helpers come from /usr/bin and never from a
+# PATH shadow such as ~/.local/bin: polkit grants only the root-owned copies.
+# The real /usr/bin tune (when present) sees empty fixtures and a seamed state,
+# so it neither reads nor escalates onto this machine.
+echo balanced >"$profile"
+: >"$calls"
+env -u RYOKU_WIFI_POWERSAVE_BIN -u RYOKU_GAME_TUNE_BIN \
+  RYOKU_PROC_SYS="$tmp/no-proc" RYOKU_CPU_DIR="$tmp/no-cpu" \
+  RYOKU_GAME_TUNE_STATE="$tmp/no-tune/saved" "$gm" start
+env -u RYOKU_WIFI_POWERSAVE_BIN -u RYOKU_GAME_TUNE_BIN \
+  RYOKU_PROC_SYS="$tmp/no-proc" RYOKU_CPU_DIR="$tmp/no-cpu" \
+  RYOKU_GAME_TUNE_STATE="$tmp/no-tune/saved" "$gm" stop
+grep -qE '^ryoku-(game-tune|wifi-powersave) ' "$calls" &&
+  fail "ran a PATH-shadowed privileged helper"
+grep -qF "pkexec $bin/" "$calls" && fail "escalated a PATH-shadowed helper"
+if [[ -x /usr/bin/ryoku-wifi-powersave ]]; then
+  grep -qF 'pkexec /usr/bin/ryoku-wifi-powersave off' "$calls" ||
+    fail "WiFi power-save did not escalate the root-owned helper"
+fi
+
 echo "game-mode: all checks passed"

@@ -54,6 +54,7 @@ var contractKeys = map[string]bool{
 	"phone":             true,
 	"controls":          true,
 	"batteryAlerts":     true,
+	"audio":             true,
 	"sounds":            true,
 	"gamebar":           true,
 }
@@ -86,6 +87,7 @@ var (
 	tintValues            = []string{"off", "low", "medium"}
 	quickSettingsIconVals = []string{"Arch", "Fedora", "Hyprland", "Nix"}
 	orientationValues     = []string{"Horizontal", "Vertical"}
+	voiceAlignValues      = []string{"left", "right"}
 	locQueryTypeValues    = []string{"Coordinates", "City"}
 	controlSectionIDs     = []string{"connections", "levels", "media", "powerProfile", "vitals", "bottomControls"}
 	controlPositionValues = []string{"top-left", "top-center", "top-right", "center"}
@@ -142,6 +144,7 @@ type settings struct {
 	Phone             phoneSettings         `json:"phone"`
 	Controls          controlsSettings      `json:"controls"`
 	BatteryAlerts     batteryAlertsSettings `json:"batteryAlerts"`
+	Audio             audioSettings         `json:"audio"`
 	Sounds            soundsSettings        `json:"sounds"`
 	GameBar           gameBarSettings       `json:"gamebar"`
 }
@@ -165,6 +168,9 @@ type gameBarSettings struct {
 	// Voice controls how the Discord card behaves: avatar limit, the fade for
 	// quiet people, and the compact pinned overlay's avatar, names and panel.
 	VoiceAvatars    int     `json:"voiceAvatars"`
+	VoiceVertical   bool    `json:"voiceVertical"`
+	VoiceAlign      string  `json:"voiceAlign"`
+	VoiceNameChars  int     `json:"voiceNameChars"`
 	VoiceDim        bool    `json:"voiceDim"`
 	VoiceDimOpacity float64 `json:"voiceDimOpacity"`
 	VoiceAvatarSize int     `json:"voiceAvatarSize"`
@@ -176,6 +182,16 @@ type gameBarSettings struct {
 type generalSettings struct {
 	ClockFormat24H       bool          `json:"clock_format_24_h"`
 	WeatherLocationQuery locationQuery `json:"weather_location_query"`
+}
+
+// audioSettings are global output controls shared by every shell surface and
+// compositor binding, rather than a preference owned by one bar style.
+type audioSettings struct {
+	VolumeStep int `json:"volumeStep"`
+}
+
+func (a *audioSettings) normalize(v *validator) {
+	v.rangeI("audio.volumeStep", &a.VolumeStep, 1, 20)
 }
 
 // locationQuery is the reference's tagged Coordinates|City union flattened to one
@@ -310,6 +326,7 @@ type notificationsSettings struct {
 	NotificationPosition string `json:"notification_position"`
 	PopupWindowMargins   int    `json:"popup_window_margins"`
 	ShowImages           bool   `json:"show_images"`
+	CriticalBypassDnd    bool   `json:"critical_bypass_dnd"`
 }
 
 type wallpaperSettings struct {
@@ -482,7 +499,7 @@ func defaultSettings() *settings {
 			LeftMenuExpansionType:  "AlwaysExpanded",
 			RightMenuExpansionType: "AlwaysExpanded",
 		},
-		Notifications: notificationsSettings{NotificationPosition: "Right", PopupWindowMargins: 0, ShowImages: false},
+		Notifications: notificationsSettings{NotificationPosition: "Right", PopupWindowMargins: 0, ShowImages: false, CriticalBypassDnd: true},
 		Wallpaper:     wallpaperSettings{ContentFit: "Cover", TransitionPreset: "random", VideoEngine: "ryogami", VideoEnabled: true, VideoTranscodeFps: 24, VideoTranscodeWidth: 1920},
 		Phone: phoneSettings{
 			Enabled: false, DesktopNotifications: true,
@@ -509,6 +526,7 @@ func defaultSettings() *settings {
 			Hidden:   []string{},
 		},
 		BatteryAlerts: batteryAlertsSettings{Enabled: true, WarningEnabled: true, CriticalEnabled: true, WarningPercent: 25, CriticalPercent: 10},
+		Audio:         audioSettings{VolumeStep: 5},
 		Sounds:        defaultSoundsSettings(),
 		GameBar: gameBarSettings{
 			Enabled:         true,
@@ -525,6 +543,9 @@ func defaultSettings() *settings {
 			Damping:         0.58,
 			Mass:            1,
 			VoiceAvatars:    8,
+			VoiceVertical:   false,
+			VoiceAlign:      "left",
+			VoiceNameChars:  12,
 			VoiceDim:        true,
 			VoiceDimOpacity: 0.5,
 			VoiceAvatarSize: 52,
@@ -627,6 +648,7 @@ func (s *settings) normalize(strict bool) error {
 	s.Phone.normalize(v)
 	s.Controls.normalize(v)
 	s.BatteryAlerts.normalize(v)
+	s.Audio.normalize(v)
 	s.Sounds.normalize(v)
 	s.GameBar.normalize(v)
 	return v.err
@@ -644,6 +666,8 @@ func (g *gameBarSettings) normalize(v *validator) {
 	v.clampF(&g.Damping, 0.05, 1)
 	v.clampF(&g.Mass, 0.1, 10)
 	v.rangeI("gamebar.voiceAvatars", &g.VoiceAvatars, 1, 8)
+	g.VoiceAlign = v.known("gamebar.voiceAlign", g.VoiceAlign, voiceAlignValues, "left")
+	v.rangeI("gamebar.voiceNameChars", &g.VoiceNameChars, 4, 32)
 	v.clampF(&g.VoiceDimOpacity, 0.2, 1)
 	v.rangeI("gamebar.voiceAvatarSize", &g.VoiceAvatarSize, 32, 72)
 	v.clampF(&g.VoiceBgOpacity, 0, 1)
@@ -1037,10 +1061,31 @@ func settingsToMap(s *settings) map[string]any {
 	return m
 }
 
+// openContractKeys are schema namespaces other writers share: their typed
+// fields are validated, and any other key in them is kept as written (the
+// audio object also holds audio.boost, which no schema here models).
+var openContractKeys = map[string]bool{
+	"audio": true,
+}
+
 // writeContract overlays the typed schema namespaces of ns onto full, so a
 // clamped or normalized value is what gets persisted.
 func writeContract(full map[string]any, ns *settings) {
 	for k, v := range settingsToMap(ns) {
+		if openContractKeys[k] {
+			cur, okCur := full[k].(map[string]any)
+			typed, okTyped := v.(map[string]any)
+			if okCur && okTyped {
+				merged := make(map[string]any, len(cur)+len(typed))
+				for kk, vv := range cur {
+					merged[kk] = vv
+				}
+				for kk, vv := range typed {
+					merged[kk] = vv
+				}
+				v = merged
+			}
+		}
 		full[k] = v
 	}
 }
@@ -1086,6 +1131,7 @@ func buildSettings(raw map[string]any, strict bool) (*settings, error) {
 		"phone":             &s.Phone,
 		"controls":          &s.Controls,
 		"batteryAlerts":     &s.BatteryAlerts,
+		"audio":             &s.Audio,
 		"sounds":            &s.Sounds,
 		"gamebar":           &s.GameBar,
 	}
@@ -1347,7 +1393,7 @@ func (s *settingsStore) patch(path string, value json.RawMessage) error {
 	}
 	full := deepCopyMap(diskRaw)
 	contract := contractKeys[segs[0]]
-	if err := setByPath(full, segs, value, !contract); err != nil {
+	if err := setByPath(full, segs, value, !contract || openContractKeys[segs[0]]); err != nil {
 		return err
 	}
 	if err := normalizeDockSettings(full, true); err != nil {

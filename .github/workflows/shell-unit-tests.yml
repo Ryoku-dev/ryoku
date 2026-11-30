@@ -18,6 +18,8 @@ on:
       - 'ryoku/apps/**/*.js'
       - 'ryoku/shell/quickshell/plugins/discover.sh'
       - 'ryoku/shell/quickshell/plugins/discover.test.sh'
+      - 'system/hardware/audio/ryoku-volume'
+      - 'tests/ryoku-volume.sh'
       - 'tests/shell-unit-tests.sh'
       - '.github/workflows/shell-unit-tests.yml'
   push:
@@ -32,6 +34,8 @@ on:
       - 'ryoku/apps/**/*.js'
       - 'ryoku/shell/quickshell/plugins/discover.sh'
       - 'ryoku/shell/quickshell/plugins/discover.test.sh'
+      - 'system/hardware/audio/ryoku-volume'
+      - 'tests/ryoku-volume.sh'
       - 'tests/shell-unit-tests.sh'
       - '.github/workflows/shell-unit-tests.yml'
   workflow_dispatch:
@@ -59,3 +63,14 @@ jobs:
       - name: Plugin discovery
         shell: bash
         run: bash ryoku/shell/quickshell/plugins/discover.test.sh
+
+  volume-helper:
+    name: ryoku-volume behavior
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Run volume helper tests
+        shell: bash
+        run: tests/ryoku-volume.sh

@@ -36,6 +36,14 @@ ShellRoot {
         return fresh;
     }
 
+    function inHistory(summary): bool {
+        return Shell.Notifs.history.some(n => n.summary === summary);
+    }
+
+    function inPopups(summary): bool {
+        return Shell.Notifs.popups.some(n => n.summary === summary);
+    }
+
     function expect(cond, message): void {
         console.log((cond ? "PASS: " : "FAIL: ") + message);
     }
@@ -108,6 +116,45 @@ ShellRoot {
                 const muted = root.lines();
                 root.expect(muted.length === 0,
                     "the Stage switches still silence it: " + JSON.stringify(muted));
+                root.lines();
+                Shell.Notifs.dnd = true;
+                Quickshell.execDetached(["notify-send", "-a", "Mail", "Quiet one", "Held back"]);
+                Quickshell.execDetached(["notify-send", "-a", "Bluetooth", "-u", "critical", "Pair now", "Match the code"]);
+                root.phase = 5;
+                return;
+            }
+            case 5: {
+                if (!root.inHistory("Quiet one") || !root.inHistory("Pair now"))
+                    return;
+                root.expect(!root.inPopups("Quiet one"), "Do Not Disturb holds back a normal notification");
+                root.expect(root.inPopups("Pair now"), "a critical notification gets through Do Not Disturb");
+                const cues = root.lines();
+                root.expect(JSON.stringify(cues) === JSON.stringify(["ryoku-shell sound notification-critical"]),
+                    "only the critical one chimes under Do Not Disturb: " + JSON.stringify(cues));
+                Shell.Notifs.gameMode = true;
+                Quickshell.execDetached(["notify-send", "-a", "Bluetooth", "-u", "critical", "Pair in game", "Held too"]);
+                root.phase = 6;
+                return;
+            }
+            case 6: {
+                if (!root.inHistory("Pair in game"))
+                    return;
+                root.expect(!root.inPopups("Pair in game"), "Game Mode keeps even a critical notification off the screen");
+                const cues = root.lines();
+                root.expect(cues.length === 0, "and silent: " + JSON.stringify(cues));
+                // The switch in Settings holds a critical notification back too.
+                Shell.Notifs.gameMode = false;
+                Shell.Config.notifications = Object.assign({}, Shell.Config.notifications, { critical_bypass_dnd: false });
+                Quickshell.execDetached(["notify-send", "-a", "Bluetooth", "-u", "critical", "Pair switched off", "Held by the switch"]);
+                root.phase = 7;
+                return;
+            }
+            case 7: {
+                if (!root.inHistory("Pair switched off"))
+                    return;
+                root.expect(!root.inPopups("Pair switched off"), "with the switch off, Do Not Disturb holds back a critical notification");
+                const cues = root.lines();
+                root.expect(cues.length === 0, "and silent: " + JSON.stringify(cues));
                 Qt.quit();
                 return;
             }

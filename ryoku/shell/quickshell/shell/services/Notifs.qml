@@ -10,16 +10,37 @@ import shell.modules.phone as Phone
 // newest-first lists with NO app grouping:
 //   history  the panel list: every tracked, non-transient notification, newest
 //            first, kept until dismissed or closed by its sender.
-//   popups   the transient popup list: newest first (insert at 0), gated by DND,
+//   popups   the transient popup list: newest first (insert at 0), gated by DND
+//            (a critical notification passes, unless Game Mode is on),
 //            dedup-then-front by id, each with its own display timer.
 // Critical notifications persist until dismissed. Other urgency levels only pick
-// the arrival cue; DND is shell-owned (bound from Flags.dnd in shell.qml) and
-// suppresses popups and their cue while history still fills.
+// the arrival cue; DND is shell-owned (bound from Flags.dnd in ShellBody.qml) and
+// suppresses popups and their cue while history still fills. A critical
+// notification is one the user has to act on (a pairing code, a failing disk),
+// so it gets through DND; Game Mode turns DND on to keep popups off a fullscreen
+// game, so there it does not.
 Singleton {
     id: root
 
     // Shell-owned Do Not Disturb; gates popups only.
     property bool dnd: false
+    // Shell-owned Game Mode (bound from Flags.gameMode in ShellBody.qml). Its DND
+    // holds back critical notifications too.
+    property bool gameMode: false
+    // The Hub's "critical alerts break through Do Not Disturb" switch (on by
+    // default); Game Mode holds them back either way.
+    readonly property bool criticalPassesDnd: !root.gameMode
+        && Config.notifications?.critical_bypass_dnd !== false
+
+    // Whether DND keeps this notification's popup and cue back. Game Mode holds
+    // back everything.
+    function heldByDnd(n) {
+        if (!root.dnd)
+            return false;
+        if (!root.criticalPassesDnd)
+            return true;
+        return n.urgency !== NotificationUrgency.Critical;
+    }
 
     // popup_duration: the reference wayle builder default unless the active
     // subshell or bar style draws the banners with its own duration.
@@ -316,11 +337,12 @@ Singleton {
             var a = Object.assign({}, root.arrivalMs);
             a[n.id] = Date.now();
             root.arrivalMs = a;
-            if (root.dnd)
+            const held = root.heldByDnd(n);
+            if (held)
                 root.markSeen(a[n.id]);
             n.tracked = true;
             root.hookClosed(n);
-            if (!root.dnd) {
+            if (!held) {
                 root.addPopup(n);
                 root.chime(n);
             }

@@ -4,7 +4,7 @@ import "../../Singletons"
 
 // what each power mode does to the processor, the battery's charge limit, PCIe
 // power saving and the idle timers, as a Changes store over `ryoku-hub cpu`.
-// keys: "profile.<mode>.<knob>", "battery.<knob>", "idle.<knob>"
+// keys: "profile.<mode>.<knob>", "battery.<knob>", "idle.<knob>", "lid.<knob>"
 QtObject {
     id: store
 

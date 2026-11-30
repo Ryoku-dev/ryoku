@@ -59,7 +59,8 @@ escalate() {
     log "cannot escalate: pkexec is unavailable"
     exit 1
   fi
-  exec pkexec "$(readlink -f "$0")" "${ORIG_ARGV[@]}"
+  # Always the root-owned copy polkit grants, never a user-writable PATH shadow.
+  exec pkexec /usr/bin/ryoku-game-tune "${ORIG_ARGV[@]}"
 }
 
 # A C-state costing more than this to leave is worth giving up while a game is

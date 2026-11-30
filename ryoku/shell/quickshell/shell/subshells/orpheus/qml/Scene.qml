@@ -43,6 +43,10 @@ Item {
     readonly property var launcherSheet: cards.launcherSheet
     // a launcher host is alive, so the card host keeps the launcher card built
     readonly property bool launcherWarm: V.Vessels.warm
+    // Text room is for registered text modules only: laneNeeded measures those
+    // from layoutFixedWidth plus layoutPreferredTextWidth, so their live width
+    // can follow this without feeding win.overflow back into it. An unregistered
+    // slot that sizes from textRoom closes that loop and never settles.
     readonly property real textRoom: Math.max(64,
         Math.max(Number(prefs.mediaWidth) || 220,
             Number(prefs.windowWidth) || 240) - win.overflow)

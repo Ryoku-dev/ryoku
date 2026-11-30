@@ -104,6 +104,12 @@ Item {
     property var bandPick: ({})
     property string expanded: ""
     property string password: ""
+    // an enterprise (802.1X) network's username and Advanced choices
+    property string entIdentity: ""
+    property string entMethod: "peap"
+    property string entPhase2: "mschapv2"
+    property string entCaCert: ""
+    property string entDomain: ""
     property bool scanning: false
     property bool moreOpen: false
     property bool showAll: false
@@ -273,6 +279,19 @@ Item {
         return !!net && net.security !== WifiSecurityType.Open && net.security !== WifiSecurityType.Owe;
     }
 
+    // WPA3-Enterprise 192-bit needs a client certificate, which no field here takes
+    function enterprise(net) {
+        return !!net && (net.security === WifiSecurityType.WpaEap || net.security === WifiSecurityType.Wpa2Eap);
+    }
+
+    function clearEnterprise() {
+        root.entIdentity = "";
+        root.entMethod = "peap";
+        root.entPhase2 = "mschapv2";
+        root.entCaCert = "";
+        root.entDomain = "";
+    }
+
     function netDetail(net) {
         if (!net)
             return I18n.tr("Out of range");
@@ -347,6 +366,7 @@ Item {
     function toggleExpanded(ssid) {
         root.expanded = root.expanded === ssid ? "" : ssid;
         root.password = "";
+        root.clearEnterprise();
     }
 
     // the plaque's action: known and open networks join at once, a new secured one asks for its password
@@ -360,6 +380,7 @@ Item {
         if (root.needsPassword(net) && root.expanded !== net.name) {
             root.expanded = net.name;
             root.password = "";
+            root.clearEnterprise();
             return;
         }
         root.connect(net);
@@ -373,12 +394,14 @@ Item {
         var band = root.chosenBand(ssid);
         // a new secured network, or a saved one whose password was refused
         var withPassword = root.secured(net) && (!!root.askPassword[ssid] || (!prof && !net.known));
-        if (withPassword && root.password.length === 0)
+        var eap = withPassword && root.enterprise(net);
+        if (withPassword && (root.password.length === 0 || (eap && root.entIdentity.trim().length === 0)))
             return;
         root.setError("netErrors", ssid, "");
         var a = { ssid: ssid, uuid: prof ? prof.uuid : "", known: !!prof, saved: root.isSaved(net),
                   secured: root.secured(net), band: band, autoOff: !!prof && prof.autoconnect === false,
                   viaDaemon: withPassword, password: withPassword ? root.password : "",
+                  identity: eap ? root.entIdentity.trim() : "",
                   proc: null, cancelled: false, before: root.store.profiles.map(p => p.uuid) };
         root.attempt = a;
         if (withPassword) {
@@ -398,19 +421,31 @@ Item {
 
     // a join with a password goes through the shell daemon, which owns Wi-Fi joins: a refused
     // password fails as soon as NetworkManager drops it. ryoku-hub replaces the network's saved
-    // profiles with the new password, which goes through stdin, never argv
+    // profiles with the new password, which goes through stdin, never argv. An enterprise
+    // network's username follows it on stdin; nmcli cannot build that profile, so it has no
+    // fallback
     function joinViaDaemon(a) {
-        a.proc = root.store.run(["ryoku-hub", "wifi", "connect", a.ssid], function (ok, err, out, code) {
+        var argv = ["ryoku-hub", "wifi", "connect", a.ssid];
+        if (a.identity !== "") {
+            argv.push("--eap", root.entMethod, "--phase2", root.entPhase2);
+            if (root.entCaCert.trim() !== "")
+                argv.push("--ca-cert", root.entCaCert.trim());
+            if (root.entDomain.trim() !== "")
+                argv.push("--domain", root.entDomain.trim());
+        }
+        a.proc = root.store.run(argv, function (ok, err, out, code) {
             if (a.cancelled)
                 return;
             if (ok)
                 root.connected(a);
+            else if ((code === 3 || code === -1) && a.identity !== "")
+                root.failed(a, I18n.tr("Enterprise networks join through the Ryoku shell, which is not running."), true);
             // 3: the daemon did not run the join; -1: the tool is missing. Either way nmcli joins
             else if (code === 3 || code === -1)
                 root.joinWithNmcli(a);
             else
                 root.failed(a, err);
-        }, a.password);
+        }, a.identity !== "" ? a.password + "\n" + a.identity : a.password);
     }
 
     // the join without the daemon: nmcli reads the password from stdin, into the saved profile
@@ -485,9 +520,12 @@ Item {
     // the password field of a network that asks again takes the keys
     signal askAgain(string ssid)
 
-    function failed(a, err) {
+    function failed(a, err, plain) {
         root.attempt = null;
-        root.setError("netErrors", a.ssid, root.connectError(err));
+        var message = plain ? err : root.connectError(err);
+        if (!plain && a.identity && Changes.value({ store: "wifi", key: "backend" }) === "iwd")
+            message += " " + I18n.tr("If it keeps failing, switch the Wi-Fi backend to wpa_supplicant under More options.");
+        root.setError("netErrors", a.ssid, message);
         // a saved network whose password changed asks for the new one, and a refused new one asks again
         if (a.secured && /secrets were required|password|802-11-wireless-security|psk|authenticat/i.test(String(err || ""))) {
             var ask = Object.assign({}, root.askPassword);
@@ -1178,6 +1216,15 @@ Item {
                 }
             }
 
+            EnterpriseFields {
+                id: entFields
+                visible: pwField.visible && root.enterprise(netItem.net)
+                width: parent.width
+                page: root
+                ssid: netItem.ssid
+                onAccepted: pwField.forceActiveFocus()
+            }
+
             TextField {
                 id: pwField
                 visible: netItem.open && !!netItem.net && root.needsPassword(netItem.net)
@@ -1188,7 +1235,7 @@ Item {
                 text: root.password
                 onTextEdited: root.password = pwField.text
                 onAccepted: root.connect(netItem.net)
-                onVisibleChanged: if (pwField.visible) Qt.callLater(pwField.forceActiveFocus)
+                onVisibleChanged: if (pwField.visible) Qt.callLater(entFields.visible ? entFields.focusIdentity : pwField.forceActiveFocus)
 
                 // typing ends the text binding, so a refused or dropped password is emptied here
                 Connections {
@@ -1221,6 +1268,7 @@ Item {
                     small: true
                     busy: netPace.slow
                     enabled: !root.connecting && (!pwField.visible || root.password.length > 0)
+                        && (!entFields.visible || root.entIdentity.trim().length > 0)
                     text: I18n.tr("Connect")
                     onClicked: root.connect(netItem.net)
                 }

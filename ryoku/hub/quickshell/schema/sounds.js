@@ -8,6 +8,7 @@ var sections = [
     { id: "notifications", title: "Notifications" },
     { id: "power", title: "Power and battery" },
     { id: "devices", title: "Devices and screenshots" },
+    { id: "volume-keys", title: "Volume keys" },
     { id: "key-sounds", title: "Key sounds", missing: "Key sounds need a window manager with a key sound engine." }
 ];
 
@@ -85,7 +86,13 @@ var rows = [
     { id: "keysounds-shipped", section: "key-sounds", label: "Profiles that come with Ryoku", roster: "shippedSounds",
       detail: "The folder holding the shipped profiles",
       keywords: ["folder", "shipped", "built in"], control: "handoff", actionText: "Open",
-      needs: { cap: "plugins" }, more: true }
+      needs: { cap: "plugins" }, more: true },
+
+    { id: "volume-step", section: "volume-keys", label: "Volume key step",
+      detail: "How far each press of the volume keys moves the output volume",
+      keywords: ["volume keys", "media keys", "step", "increment", "volume up", "volume down", "audio.volumeStep"],
+      control: "stepper", min: 1, max: 20, step: 1, unit: "%", changeLabel: "Volume key step",
+      bind: s("audio.volumeStep", 5), "default": 5 }
 ];
 
 var related = ["notifications", "power", "keyboard"];

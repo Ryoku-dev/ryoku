@@ -20,6 +20,7 @@ function g(key, fallback) {
 }
 
 var on = { bind: g("enabled", true), is: [true] };
+var verticalOn = { bind: g("voiceVertical", true), is: [true] };
 var snapOn = { bind: g("snap", true), is: [true] };
 var guidesOn = { bind: g("guideGrid", true), is: [true] };
 
@@ -104,6 +105,26 @@ var rows = [
       keywords: ["discord", "voice", "call", "participants", "avatars", "limit"],
       control: "stepper", min: 1, max: 8, changeLabel: "Game bar people shown",
       bind: g("voiceAvatars", 8), "default": 8, when: on },
+    { id: "voice-vertical", section: "voice", label: "Avatar layout",
+      detail: "Show the avatars in the call in one column or in rows",
+      keywords: ["discord", "voice", "vertical", "horizontal", "layout", "column", "row", "stack", "avatar"],
+      control: "segmented", options: [
+          { label: "Horizontal", value: false }, { label: "Vertical", value: true }
+      ], changeLabel: "Game bar avatar layout",
+      bind: g("voiceVertical", false), "default": false, when: on },
+    { id: "voice-align", section: "voice", label: "Avatar alignment",
+      detail: "Where the avatars sit inside the widget",
+      keywords: ["discord", "voice", "align", "alignment", "left", "right", "avatars"],
+      control: "segmented", options: [
+          { label: "Left", value: "left" }, { label: "Right", value: "right" }
+      ], changeLabel: "Game bar avatar alignment",
+      bind: g("voiceAlign", "left"), "default": "left",
+      whenAll: [on, verticalOn], when: verticalOn },
+    { id: "voice-name-chars", section: "voice", label: "Name length",
+      detail: "How many characters of a name to show before adding three dots",
+      keywords: ["discord", "voice", "name", "characters", "length", "truncate", "dots"],
+      control: "stepper", min: 4, max: 32, unit: "chars", changeLabel: "Game bar name length",
+      bind: g("voiceNameChars", 12), "default": 12, when: on },
     { id: "voice-dim", section: "voice", label: "Fade quiet people",
       detail: "Dim everyone who is not speaking so the speaker stands out",
       keywords: ["discord", "voice", "speaking", "dim", "fade", "active speaker"],
@@ -121,7 +142,7 @@ var rows = [
       control: "toggle", changeLabel: "Game bar voice names",
       bind: g("voiceNames", true), "default": true, when: on },
     { id: "voice-avatar-size", section: "pinned", label: "Picture size",
-      detail: "How large each picture is while the overlay is pinned and the game bar is closed",
+      detail: "How large each picture is in the voice card and in the pinned overlay",
       keywords: ["discord", "voice", "pinned", "avatar size", "larger", "smaller"],
       control: "stepper", min: 32, max: 72, unit: "px", changeLabel: "Game bar voice picture size",
       bind: g("voiceAvatarSize", 52), "default": 52, when: on },
@@ -149,10 +170,22 @@ function met(cond, value) {
 // value(bind) reads a bind (Changes.value).
 function adapt(rows, value) {
     return rows.map(r => {
-        if (!r.whenAll)
-            return r;
-        var first = r.whenAll.concat([r.when]).find(c => !met(c, value));
-        return first && first !== r.when ? Object.assign({}, r, { when: first }) : r;
+        var flat = r;
+        if (r.whenAll) {
+            var first = r.whenAll.concat([r.when]).find(c => !met(c, value));
+            flat = first && first !== r.when ? Object.assign({}, r, { when: first }) : r;
+        }
+        if (flat.id !== "voice-names")
+            return flat;
+        // The name sits below a horizontal row and beside a vertical stack, so
+        // the row's wording follows the layout the user can see on screen.
+        var vertical = value(g("voiceVertical", false)) === true;
+        return Object.assign({}, flat, {
+            label: vertical ? "Names beside pictures" : "Names under pictures",
+            detail: vertical
+                ? "Show each person's name beside their picture in the pinned overlay"
+                : "Show each person's name under their picture in the pinned overlay"
+        });
     });
 }
 

@@ -39,7 +39,7 @@ trap cleanup EXIT
 # RYOKU_DNS_TEST is the only way the paths and helpers above can be redirected,
 # so a privileged run never takes them from its environment
 if (( EUID != 0 )) && [[ -z ${RYOKU_DNS_TEST:-} ]]; then
-  exec pkexec "$(readlink -f "$0")" "$@"
+  exec pkexec /usr/bin/ryoku-dns "$@"
 fi
 
 active() {

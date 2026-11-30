@@ -546,6 +546,7 @@ Item {
     readonly property var landing: ({
         "arrangement": "arrange", "display": "enabled", "layouts": "save-layout",
         "night-start": "night-schedule", "night-end": "night-schedule", "night-margin": "night-schedule", "night-light": "night-on",
+        "brightness-keys": "brightness-step",
         "sdr-brightness": "colour", "saved": "save-layout",
         "mirror-all": "arrange", "extend": "arrange", "match-scale": "arrange", "set-main": "arrange"
     })
@@ -975,6 +976,7 @@ Item {
                         SpecRow {
                             host: page
                             rowId: "vrr"
+                            visible: Settings.supports("outputVrr")
                             activatable: true
                             unavailable: page.selOn ? "" : I18n.tr("Turn the display on to change this")
                             onActivated: page.setField("vrr", !page.sel.vrr)
@@ -1425,6 +1427,25 @@ Item {
                         inkRole: "fg3"
                         wrapMode: Text.Wrap
                         elide: Text.ElideNone
+                    }
+                }
+            }
+
+            Section {
+                width: body.width
+                title: I18n.tr(Schema.sections[5].title)
+
+                Slab {
+                    width: parent.width
+
+                    Column {
+                        width: parent.width
+
+                        BoundRow {
+                            host: page
+                            rowId: "brightness-step"
+                            first: true
+                        }
                     }
                 }
             }

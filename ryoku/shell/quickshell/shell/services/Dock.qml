@@ -68,7 +68,9 @@ Singleton {
     // more than one identity. Persist desktop-entry ids, then resolve window
     // classes through the desktop database so every dock design groups the same
     // application and aliases do not create duplicate pins.
-    readonly property var quickshellApps: ({ "Ryoku Settings": "ryoku-hub", "Ryostore": "ryostore" })
+    // Quickshell clients that carry no stable app id of their own, by window
+    // title. Ryoku's own apps set `//@ pragma AppId` and resolve by app id.
+    readonly property var quickshellApps: ({ "Ryoku Settings": "ryoku-hub", "Ryostore": "ryostore", "Ryotunes": "ryotunes" })
     function plainId(value) {
         return String(value ?? "").trim().replace(/\.desktop$/i, "");
     }
@@ -103,10 +105,7 @@ Singleton {
     }
     function classOf(w) {
         if (!w) return "";
-        const cls = w.appId;
-        if (cls === "org.quickshell" && root.quickshellApps[w.title])
-            return root.canonicalId(root.quickshellApps[w.title]);
-        return root.canonicalId(cls);
+        return root.canonicalId(DockList.classOf(w.appId, w.title, root.quickshellApps));
     }
 
     property var _clients: []
@@ -127,8 +126,8 @@ Singleton {
             const w = wins[i];
             const id = String(w?.id ?? "");
             const appId = String(w?.appId ?? "");
-            const specialId = appId === "org.quickshell"
-                ? String(root.quickshellApps[w?.title] ?? "") : "";
+            const resolved = DockList.classOf(appId, w?.title, root.quickshellApps);
+            const specialId = resolved !== appId ? resolved : "";
             records.push({
                 id: id,
                 appId: appId,
@@ -146,8 +145,7 @@ Singleton {
         for (const toplevel of toplevels) {
             if (!toplevel?.appId)
                 continue;
-            const id = root.canonicalId(toplevel.appId === "org.quickshell"
-                ? (root.quickshellApps[toplevel.title] || toplevel.appId) : toplevel.appId);
+            const id = root.canonicalId(DockList.classOf(toplevel.appId, toplevel.title, root.quickshellApps));
             if (!id)
                 continue;
             directCounts.set(id, (directCounts.get(id) || 0) + 1);
@@ -176,10 +174,8 @@ Singleton {
         root._clients = result;
         root._focusedClient = focused || activeToplevel;
         root._activeClass = focused
-            ? root.canonicalId((focused.appId === "org.quickshell"
-                ? root.quickshellApps[focused.title] : "") || focused.appId)
-            : activeToplevel ? root.canonicalId(activeToplevel.appId === "org.quickshell"
-                ? (root.quickshellApps[activeToplevel.title] || activeToplevel.appId) : activeToplevel.appId) : "";
+            ? root.canonicalId(DockList.classOf(focused.appId, focused.title, root.quickshellApps))
+            : activeToplevel ? root.canonicalId(DockList.classOf(activeToplevel.appId, activeToplevel.title, root.quickshellApps)) : "";
     }
 
     Connections {
@@ -259,32 +255,33 @@ Singleton {
         const d = root.cfg(designName, {});
         return d && d[key] !== undefined && d[key] !== null ? d[key] : fallback;
     }
-    function writeCfg(next) {
+    // Patch only the leaves that changed: a whole-dock patch would put this
+    // shell's cached copy of every other dock key over a newer one on disk.
+    function writeCfg(leaves) {
+        const next = JSON.parse(JSON.stringify(Config.dock || {}));
+        for (const path in leaves) {
+            const parts = path.split(".");
+            let node = next;
+            for (let i = 0; i < parts.length - 1; i++) {
+                if (node[parts[i]] === null || typeof node[parts[i]] !== "object")
+                    node[parts[i]] = {};
+                node = node[parts[i]];
+            }
+            node[parts[parts.length - 1]] = leaves[path];
+        }
         Config.dock = next;
         root.configRevision++;
-        ShellSettings.patch("dock", next);
+        for (const path in leaves)
+            ShellSettings.patch("dock." + path, leaves[path]);
     }
     function setCfg(key, value) {
-        const cur = Config.dock || {};
-        const next = {};
-        for (const k in cur) next[k] = cur[k];
-        next[key] = value;
-        root.writeCfg(next);
+        root.writeCfg({ [key]: value });
     }
     function setDesignCfg(designName, key, value) {
-        const cur = root.cfg(designName, {});
-        const next = {};
-        for (const k in cur) next[k] = cur[k];
-        next[key] = value;
-        root.setCfg(designName, next);
+        root.writeCfg({ [designName + "." + key]: value });
     }
     function setPinned(array) {
-        const cur = Config.dock || {};
-        const next = {};
-        for (const k in cur) next[k] = cur[k];
-        next.pinned = root.normalizedPins(array);
-        next.pinnedConfigured = true;
-        root.writeCfg(next);
+        root.writeCfg({ pinned: root.normalizedPins(array), pinnedConfigured: true });
     }
     function movePinned(from, to) {
         const pins = root.pinnedOrStarter();
@@ -372,8 +369,7 @@ Singleton {
                 matches.push(wins[i]);
         if (matches.length === 0) {
             const direct = Array.from(Wm.toplevels ?? []).find(toplevel =>
-                root.sameApp(toplevel?.appId === "org.quickshell"
-                    ? (root.quickshellApps[toplevel.title] || toplevel.appId) : toplevel?.appId, id));
+                root.sameApp(DockList.classOf(toplevel?.appId, toplevel?.title, root.quickshellApps), id));
             if (direct)
                 direct.activate();
             else

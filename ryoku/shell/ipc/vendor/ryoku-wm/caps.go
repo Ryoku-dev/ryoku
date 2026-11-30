@@ -55,6 +55,7 @@ const (
 	// an HDR/wide-gamut colour pipeline. Named for the behaviour so the Hub gates
 	// the control on the capability, never on which compositor is running.
 	CapOutputMirror Capability = "outputMirror"
+	CapOutputVrr    Capability = "outputVrr"
 	CapOutputHdr    Capability = "outputHdr"
 	CapWindowFloat  Capability = "windowFloat"
 	CapTiledLayout  Capability = "tiledLayout"
@@ -116,6 +117,10 @@ const (
 	// pointer enter to a newly mapped surface until the pointer moves, and the
 	// surface would otherwise never learn where to appear.
 	CapPointerPosition Capability = "pointerPosition"
+	// CapHyprdrive is set when the provider offers Hyprdrive, the compositor
+	// plugin with a mission-control overview, Mosaic layouts and window
+	// motion, through the hyprdrive verb.
+	CapHyprdrive Capability = "hyprdrive"
 )
 
 // All is every capability, so a caps payload can carry an explicit boolean for
@@ -130,10 +135,11 @@ func All() []Capability {
 		CapAnimations, CapCursorSet, CapNativeOverview, CapOverviewBackdrop,
 		CapOverviewState, CapOutputPower,
 		CapKeyboardLayoutSwitch, CapMonitorConfig, CapOutputMirror,
+		CapOutputVrr,
 		CapOutputHdr, CapWindowFloat,
 		CapTiledLayout, CapPerWorkspaceLayout, CapColumnFill, CapSessionExit, CapNightLight,
 		CapTouchpadToggle, CapPaletteBorder, CapPersistentScreenCapture,
-		CapKeyboardGrabSharesPointer, CapNestedSession, CapPointerPosition,
+		CapKeyboardGrabSharesPointer, CapNestedSession, CapPointerPosition, CapHyprdrive,
 	}
 }
 

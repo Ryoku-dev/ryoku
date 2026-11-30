@@ -5,6 +5,36 @@
 - **Hyakki is not a Settings page.** Apps no longer installs, turns on or
   removes it, and a finished update no longer offers to open it.
 ### Added
+- **Mouse & touchpad binds any touchpad gesture (#979).** Where the window
+  manager keeps a gesture list (Hyprland), Gestures lists each finger count
+  and direction with its action: switch workspace, special workspace, move,
+  resize, close, float, fullscreen, cursor zoom or scroll-drag. It takes the
+  place of the swipe switch and its finger count, shows an older swipe as the
+  first gesture until the list is edited, and refuses a gesture an earlier one
+  already covers (`components/mouse-touchpad/GestureList.qml`, `gestures.js`).
+- **Power & battery can keep a laptop running with the lid closed (#907).**
+  A Lid section, shown when the machine has one, holds the switch: plugged
+  in, a lid close locks and turns the built-in screen off instead of
+  sleeping; on battery it still sleeps (`schema/power.js`, `pages/Power.qml`).
+- **Sounds and Displays set the volume and brightness key steps (#916,
+  #927).** Sounds › Volume keys takes `audio.volumeStep` (1 to 20%) and
+  Displays › Brightness keys takes `display.brightnessStep` (1 to 25%), the
+  steps the media keys and the Orpheus wheel use (`schema/sounds.js`,
+  `schema/displays.js`, `pages/Displays.qml`).
+- **Notifications & pop-ups has a Critical alerts break through switch
+  (#962).** On by default; off, Do Not Disturb holds back critical
+  notifications again. Game Mode holds them back either way
+  (`schema/notifications.js`).
+- **Enterprise Wi-Fi joins from Settings › Wi-Fi (#959).** A university or
+  work network (WPA2-Enterprise, 802.1X, eduroam) asks for a username above
+  the password; Advanced holds the sign-in method (PEAP or TTLS), phase 2
+  (MSCHAPv2 by default), and an optional CA certificate and server domain
+  (`components/wifi/EnterpriseFields.qml`, `ryoku-hub wifi connect --eap`).
+- **Mouse & touchpad has a touchpad speed (#945).** It follows the mouse's
+  pointer speed until it is moved, so nothing changes on its own, and the two
+  scroll rows read "Wheel scroll speed" and "Two-finger scroll speed"
+  (`schema/mouse-touchpad.js`; a schema bind can `follow` another until it
+  has its own value, `Singletons/Changes.qml`).
 
 - **Credits name Prism, which Downloads' engine adapts (MIT).** The About page
   links Jan Sechovec's download manager, the source of ryoget's split and
@@ -271,8 +301,63 @@
   `components/about/BadgeTab.qml`, `components/about/design/`,
   `Singletons/Badge.qml`, `backend/badge*.go`, `backend/design*.go`,
   `release/team-badges/`).
+- **A display whose tiling layout was never set from Settings shows its live
+  layout.** The per-display chips read only the layouts Settings had saved, so
+  one set elsewhere showed no chip; they fall back to the compositor's own
+  answer for it (`pages/WindowManagerPage.qml`).
+- **The key step settings sit with what they step.** Volume key step is on
+  General › Sounds and the brightness key step on Displays, both saved as you
+  change them, instead of under Desktop › Notifications
+  (`pages/SoundsSettings.qml`, `pages/DisplaysPage.qml`).
 
 ### Added
+- **Enterprise Wi-Fi joins from Connections (#959).** A university or work
+  network (WPA2/WPA3-Enterprise, 802.1X, eduroam) asks for a username next to
+  the password; Advanced holds the EAP method (PEAP or TTLS), phase 2
+  (MSCHAPv2 by default), and an optional CA certificate and server domain
+  (`pages/ConnectionsEnterprise.qml`, `ryoku-hub wifi connect --eap`).
+- **Input's touchpad card has its own speed and is open on a laptop
+  (#945).** Touchpad speed follows Sensitivity until it is moved, the two
+  scroll rows read "Wheel scroll speed" and "Two-finger scroll speed", and
+  the card starts open when the machine has a touchpad
+  (`pages/InputPage.qml`, `schema/InputPage.js`).
+- **Touchpad gestures beyond the workspace swipe.** Input > Touchpad lists
+  every gesture that is on. Each row picks fingers, a direction, and an action:
+  switch workspace, special workspace, move, resize, close, float, fullscreen,
+  cursor zoom, or scroll-drag. A store that still has only the old swipe toggle
+  keeps that left/right workspace swipe until the list is edited. Up and down
+  are not added as a workspace swipe. A later row on the same fingers and axis
+  is marked as already used. A 3-finger and a 4-finger row can share a
+  direction, and the editor says so. A zoom level the compositor would
+  reject stays on the row and is not saved. Editing the list turns the old
+  swipe toggle off before the list is written, so removing the last row
+  does not bring that swipe back. A compositor that does not model the
+  list, such as Wayfire, keeps the swipe toggle and the finger count
+  (`pages/GestureEditor.qml`, `pages/gesture/GestureNote.qml`,
+  `pages/InputPage.qml`, `schema/InputPage.js`).
+- **Keybinds opens a conflict view, and the search reads a chord.** The
+  conflict count in the action bar is now the way in: clicking it narrows the
+  legend to every shortcut holding a clashing chord, so both sides of a clash
+  read together instead of one row saying it conflicts with nothing visible,
+  and each row names what it is bound to beside it. The lens shows as a chip in
+  the search field, not as a category in the rail, and a search inside it
+  stays within the conflicts. The search field also accepts a chord the way
+  someone writes one, so "ctrl+l", "CTRL + L" and "Control+l" land on the same
+  shortcut, and typing "super" lists the Super family. A chord names exactly the
+  chord: "super left" finds Super + Left and not Super + Shift + Left, while free
+  text such as "close" or "num 3" still searches labels. A bind another config
+  wrote with its own modifier words is found by the Ryoku names too, and the
+  mouse keys answer to the button names the legend shows, so "super lmb" and
+  "super scroll up" find their rows
+  (`quickshell/pages/KeybindsPage.qml`, `quickshell/Combos.js`).
+- **Volume key steps are configurable in General > Sounds.** The value saves
+  immediately across bars, docks and shell controls, and its revert button
+  restores the default 5% step (`pages/SoundsSettings.qml`).
+- **Desktop > Notifications steps the volume and brightness keys.** Two
+  steppers, Volume step (1 to 20 percent) and Brightness step (1 to 25 percent),
+  5 shipped, written as `audio.volumeStep` and `display.brightnessStep`, so the
+  keys that raise the pop-ups move by the amount chosen here
+  (`schema/DesktopPage.js`, `Hub.qml` in the shipped defaults).
 - **A WireGuard tunnel's or VPN profile's settings open under its row in
   Connections > VPN.** Both get auto-connect and what they connect to; a
   tunnel also shows its traffic while up, edits its name, endpoint, allowed
@@ -311,8 +396,75 @@
   keep headsets in stereo when an app opens a microphone. It reads and writes the
   saved WirePlumber setting through `ryoku-bt-audio mic`, and is disabled with a
   reason when WirePlumber or `wpctl` is missing (`quickshell/pages/ConnectionsPage.qml`).
+- **Machine offers "Keep running with the lid closed" (#906).** A new LID card
+  on the Machine page carries the opt-in that keeps a laptop running on AC when
+  the lid shuts, locking the session and blanking the panel instead of
+  suspending. It is off by default, never applies on battery, and re-runs the
+  lid policy as soon as it is switched, so a lid already shut is handled
+  without a logout.
 
 ### Fixed
+- **A display's layout chip shows the layout applied to it (#932).** The
+  per-display tiling store read the window manager's workspace list first,
+  which a layout change does not refresh, so after the 3 s settle a chip fell
+  back to the old layout; the layout `ryoku-output-tiling` saved now comes
+  first (`components/window-behaviour/OutputTilingStore.qml`).
+- **The per-display tiling chips show the layout you picked.** On a second
+  display, a chip kept its old value after a click, because the compositor
+  sends no event for a layout change. The chip now shows the layout that was
+  applied. A layout set from the bar shows only once the Hub records it, so
+  the chip can lag a bar change (`pages/WindowManagerPage.qml`).
+- **The conflict view and the search read the user's custom shortcuts as they
+  stand, not as they were when the page opened.** The lens and its notes were
+  built from the legend the page fetched on open, whose Custom section is the
+  saved state, while the count reads the live draft. A custom shortcut added
+  this session was counted and then absent: a clash with a shipped shortcut
+  showed one side of the pair, and two custom shortcuts on one chord showed
+  nothing. The Custom side of the lens is now rebuilt from the store, labelled
+  and keycapped the way the saved legend labels it and keeping the provider's
+  own "not on" reason for a bind it has seen
+  (`quickshell/pages/KeybindsPage.qml`).
+- **A compositor's own fixed shortcuts are counted again.** The legend marks
+  them with the same kind it marks a user's shortcut -- Wayfire titles its
+  exclusives that way -- so the skip that keeps a custom row from shadowing
+  itself swallowed them too, and a clash with one went unreported on Wayfire.
+  A user's row is now told apart by its category and id, never by its kind
+  (`quickshell/Combos.js`).
+- **A custom shortcut no longer reports shadowing a Ryoku shortcut it does not
+  use.** The legend carries the user's custom rows as well as the shipped ones,
+  and the conflict check walked that copy, so every custom row shadowed itself
+  and was labelled as a clash with a shipped bind, naming itself in the note.
+  The rules now live in one place, with a custom row counted once
+  (`quickshell/Combos.js`, `quickshell/pages/KeybindsPage.qml`).
+- **A shortcut imported from another config with its own modifier words now
+  counts as conflicting when it lands on a Ryoku shortcut.** An imported bind
+  keeps the spelling its config wrote ("MOD + Q", "SUPER_L + ALT_L + Left"),
+  and only the import engine folded those words, so two binds on the same
+  physical keys read as different keys to the page. The search folds the same
+  words now, so "super+q" finds a bind stored as "MOD + Q"
+  (`quickshell/Combos.js` `normKeys`, `searchTokens`).
+- **Animations follow a preset switch, and curves apply in one tap (#1006).**
+  Advanced showed the old preset's values after switching until the Hub was
+  reopened; it now re-reads the compositor after a preset switch or a save.
+  Rows you changed are marked with a Reset, the preset card can reset them
+  all, and Motion's Apply to windows puts the chosen curve on every window
+  animation.
+- **GTK4 and libadwaita apps use Ryoku's icons without a manual pick.**
+  Apps such as Files read the icon theme through gsettings, which kept
+  whatever another desktop had set when no theme was chosen in Settings.
+  `ryoku-hub desktop icon-theme apply`, which `ryoku update` runs, now points
+  gsettings at the theme the GTK settings name, without remembering it as a
+  pick (`backend/icon_theme.go`, `../cli/internal/updater/materialize.go`).
+- **Animations follow a preset switch, and a curve applies to windows in one
+  tap (#1006).** Each animation's values were read once when Settings opened,
+  so a preset switch left them on the old preset; they are read again after a
+  switch or a save. An animation you changed is marked changed whatever its
+  values, its reset drops your entry so it follows the preset again, and
+  Curves gains Use for windows.
+- **Lock themes downloaded from the Store show their preview (#952).** The
+  Store keeps a lock theme's preview as catalogue art and never installs it,
+  so the Lock screen page drew a blank tile; it now borrows the Store's cached
+  catalogue preview.
 - **A friend's card keeps its rarity and points.** Settings published the card
   record before the machine's full read-out was in, so a slow machine's record
   said 0 threads, 0 Hz and 0 px wide and friends' binders showed its rarity

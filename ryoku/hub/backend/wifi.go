@@ -9,11 +9,14 @@ package main
 // deleted only once the daemon's socket accepts the connection. A join the
 // daemon could not run for any reason other than a rejected passphrase exits
 // with wifiExitDaemonDown, so the page can still join through nmcli, as it did
-// before the daemon owned the join.
+// before the daemon owned the join. An enterprise (802.1X) network sends its
+// username as a second stdin line, with the EAP method, phase 2, CA
+// certificate and domain as flags; nmcli has no equivalent of that fallback.
 
 import (
 	"bufio"
 	"errors"
+	"flag"
 	"fmt"
 	"io"
 	"os/exec"
@@ -69,13 +72,29 @@ var replaceProfiles = func(ssid string) {
 }
 
 func runWifi(args []string, stdin io.Reader) error {
-	if len(args) != 2 || args[0] != "connect" || args[1] == "" {
-		return fmt.Errorf("wifi needs connect <ssid>")
+	if len(args) < 2 || args[0] != "connect" || args[1] == "" {
+		return fmt.Errorf("wifi needs connect <ssid> [--eap peap|ttls] [--phase2 <auth>] [--ca-cert <path>] [--domain <suffix>]")
 	}
 	ssid := args[1]
-	pw, err := readPassphrase(stdin)
+	fs := flag.NewFlagSet("wifi connect", flag.ContinueOnError)
+	fs.SetOutput(io.Discard)
+	method := fs.String("eap", "", "")
+	phase2 := fs.String("phase2", "", "")
+	caCert := fs.String("ca-cert", "", "")
+	domain := fs.String("domain", "", "")
+	if err := fs.Parse(args[2:]); err != nil {
+		return err
+	}
+	if fs.NArg() > 0 {
+		return fmt.Errorf("unexpected argument %q", fs.Arg(0))
+	}
+	pw, identity, err := readSecrets(stdin)
 	if err != nil {
 		return err
+	}
+	call := map[string]any{"ssid": ssid, "password": pw}
+	if identity != "" {
+		call["enterprise"] = map[string]string{"identity": identity, "method": *method, "phase2": *phase2, "caCert": *caCert, "domain": *domain}
 	}
 	conn, err := dialDaemon()
 	if err != nil {
@@ -83,23 +102,29 @@ func runWifi(args []string, stdin io.Reader) error {
 	}
 	defer conn.Close()
 	replaceProfiles(ssid)
-	err = callOn(conn, "network.wifiConnect", map[string]any{"ssid": ssid, "password": pw}, nil, joinTimeout)
+	err = callOn(conn, "network.wifiConnect", call, nil, joinTimeout)
 	if err != nil && !strings.Contains(err.Error(), joinRejected) {
 		return fmt.Errorf("%w: %v", errJoinNotRun, err)
 	}
 	return err
 }
 
-// readPassphrase takes the first line of stdin, where the page writes the
-// passphrase before closing it.
-func readPassphrase(r io.Reader) (string, error) {
-	line, err := bufio.NewReader(r).ReadString('\n')
+// readSecrets takes the passphrase from the first line of stdin and an
+// enterprise username from the second, where the page writes them before
+// closing it.
+func readSecrets(r io.Reader) (pw, identity string, err error) {
+	br := bufio.NewReader(r)
+	line, err := br.ReadString('\n')
 	if err != nil && err != io.EOF {
-		return "", err
+		return "", "", err
 	}
-	pw := strings.TrimSuffix(line, "\n")
+	pw = strings.TrimSuffix(line, "\n")
 	if pw == "" {
-		return "", fmt.Errorf("no passphrase on stdin")
+		return "", "", fmt.Errorf("no passphrase on stdin")
 	}
-	return pw, nil
+	line, err = br.ReadString('\n')
+	if err != nil && err != io.EOF {
+		return "", "", err
+	}
+	return pw, strings.TrimSuffix(line, "\n"), nil
 }

@@ -12,6 +12,22 @@ for finer detail.
   rounding of their own.
 
 ### Added
+- The Game Bar's Discord voice widget can stack the people in a call in one
+  column instead of a row, and place the avatars at the left or right. It adds
+  **Avatar layout** and **Avatar alignment** choices and a **Name length** cap
+  in Ryoku Settings > Desktop > Game bar > Discord voice (`voiceVertical`,
+  `voiceAlign`, `voiceNameChars`).
+- An experimental Umbriel compositor port: a provider in `ryoku/wm/umbriel/`,
+  a TOML config tree in `ryoku/umbriel/` and systemd drop-ins. It has no package
+  yet and stays hidden from the installers, Settings and doctor unless a
+  developer sets `RYOKU_WM_EXPERIMENTAL=1`. The shell, Hub and lockscreen are
+  unchanged; compositor behaviour is reached through the seam. Full bindings, native overview and display arrangement work.
+  Refresh rates are converted from millihertz, values the config cannot express
+  are dropped and reported, own apps open at their designed sizes, and the pin,
+  display-cycle and wheel-workspace chords match the legend. Adaptive sync is
+  not offered on outputs that cannot use it. Rebinding a chord in Settings now
+  reaches the compositor. Keyboard layout, style, second layout, repeat rate
+  and Num Lock are written to Umbriel's config, with live layout switching.
 - QS Bar adds per-monitor workspace isolation (`isolateMonitors`), allowing
   multi-monitor setups to show only the workspaces assigned to each screen on its
   respective bar. The inactive screen dims its active workspace indicator to 72%
@@ -59,6 +75,21 @@ for finer detail.
   (`release/packages/ryoku-cursor-material/ryoku-cursor-material-recolor`,
   `ryoku/wm/niri/act.go`, `ryoku/wm/niri/config_input.go`,
   `ryoku/wm/niri/config_misc.go`).
+- The shell IPC daemon, the Hub backend, the installer TUI and the shell installer now build against `golang.org/x/sys` v0.44.0, which clears GO-2026-5024. That advisory only reaches the Windows build of the package, so nothing on a Ryoku box was exposed. The CLI stays on v0.27.0 until its module moves past `go 1.23` (#888).
+- **Workshop video previews survive Steam revalidation that moves source mtimes
+  at login: a clip already rendered for the same source size is reused instead
+  of re-encoding the whole video library (#920)**
+- **Ryogami checks an unchanged workshop video without reading it again.** The
+  preview record keeps the source's size and timestamps, so a rescan reuses the
+  clip from them and hashes the video only when they move, which also catches a
+  same-size file replaced within the same second
+  (`ryoku/shell/ryogami/daemon/scan.go`)
+- **Ryogami sweeps the partial transcode files a killed daemon leaves behind
+  at startup, instead of leaking them until the cache is reset (#920)**
+- The brightness keys change the laptop screen brightness on NixOS again.
+  `ryoku-cmd-brightness` checked for a backlight with `compgen`, which the bash
+  Nix runs scripts with does not have, so the check failed silently and the
+  panel never moved.
 - **Failed VM downloads clear their new partial folder so trying again keeps the real error**
 - **Dictation shows the current speech model, or Custom when it was set outside the Hub**
 - **The Italian translation keeps the Fish shell name unchanged after the next catalog sync**

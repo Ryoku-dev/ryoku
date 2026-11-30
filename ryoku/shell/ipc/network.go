@@ -159,15 +159,16 @@ func (d *daemon) startNetwork() {
 	})
 	d.registerCall("network.wifiConnect", func(raw json.RawMessage) (any, error) {
 		var a struct {
-			Ssid     string `json:"ssid"`
-			Password string `json:"password"`
-			Bssid    string `json:"bssid"`
-			Hidden   bool   `json:"hidden"`
+			Ssid       string     `json:"ssid"`
+			Password   string     `json:"password"`
+			Bssid      string     `json:"bssid"`
+			Hidden     bool       `json:"hidden"`
+			Enterprise *eapConfig `json:"enterprise"`
 		}
 		if err := json.Unmarshal(raw, &a); err != nil {
 			return nil, err
 		}
-		return nil, n.wifiConnect(a.Ssid, a.Password, a.Bssid, a.Hidden)
+		return nil, n.wifiConnect(a.Ssid, a.Password, a.Bssid, a.Hidden, a.Enterprise)
 	})
 	d.registerCall("network.wifiDisconnect", func(json.RawMessage) (any, error) {
 		return nil, n.wifiDisconnect()
@@ -720,8 +721,10 @@ func (n *networkState) wifiScan() error {
 // behaviour); a non-empty bssid pins that exact AP and locks the profile to its
 // band. hidden marks the network as not broadcasting its SSID: no AP resolves,
 // so the profile carries 802-11-wireless.hidden and NetworkManager probes for
-// it by name. Mirrors the reference lookup-then-add path.
-func (n *networkState) wifiConnect(ssid, password, bssid string, hidden bool) error {
+// it by name. eap, set for an 802.1X network, carries the username and EAP
+// method; the password is the account's. Mirrors the reference lookup-then-add
+// path.
+func (n *networkState) wifiConnect(ssid, password, bssid string, hidden bool, eap *eapConfig) error {
 	if ssid == "" {
 		return fmt.Errorf("empty ssid")
 	}
@@ -743,8 +746,8 @@ func (n *networkState) wifiConnect(ssid, password, bssid string, hidden bool) er
 
 	if profiles := wifiProfiles(ssid, n.savedConnections()); len(profiles) > 0 {
 		c := profiles[0]
-		if password != "" {
-			if err := n.updatePassword(c.path, password, keyMgmtForSecurity(apSec)); err != nil {
+		if password != "" || eap != nil {
+			if err := n.updatePassword(c.path, password, keyMgmtForSecurity(apSec), eap); err != nil {
 				return err
 			}
 		}
@@ -759,12 +762,15 @@ func (n *networkState) wifiConnect(ssid, password, bssid string, hidden bool) er
 		}
 		return n.waitForActivation(active)
 	}
-	settings := wifiConnectSettings(ssid, password, bssid, ap, hidden)
+	settings, err := wifiConnectSettings(ssid, password, bssid, ap, hidden, eap)
+	if err != nil {
+		return err
+	}
 	var newConn, newActive dbus.ObjectPath
 	if err := n.obj(nmPath).Call(nmIface+".AddAndActivateConnection", 0, settings, dbus.ObjectPath(wifiDev), specific).Store(&newConn, &newActive); err != nil {
 		return err
 	}
-	err := n.waitForActivation(newActive)
+	err = n.waitForActivation(newActive)
 	if errors.Is(err, errActivationFailed) {
 		// NetworkManager keeps the profile it just created even when the
 		// passphrase is wrong, so the network would read as saved and every
@@ -842,11 +848,26 @@ func dropLegacyAddresses(s map[string]map[string]dbus.Variant) {
 // updatePassword rewrites a saved wifi profile's PSK, keeping the rest of its
 // settings intact. It fills in key-mgmt only when the profile has none yet,
 // from the security the caller resolved, so refreshing the passphrase on a
-// WPA3-SAE profile does not silently downgrade it to wpa-psk.
-func (n *networkState) updatePassword(conn dbus.ObjectPath, password, keyMgmt string) error {
+// WPA3-SAE profile does not silently downgrade it to wpa-psk. An 802.1X
+// profile gets its account password instead, or a whole new 802-1x block when
+// eap is set.
+func (n *networkState) updatePassword(conn dbus.ObjectPath, password, keyMgmt string, eap *eapConfig) error {
 	s, err := n.editableSettings(conn)
 	if err != nil {
 		return err
+	}
+	if eap != nil {
+		block, err := eapSettings(eap, password)
+		if err != nil {
+			return err
+		}
+		s["802-1x"] = block
+		s["802-11-wireless-security"] = map[string]dbus.Variant{"key-mgmt": dbus.MakeVariant("wpa-eap")}
+		return n.obj(conn).Call(nmSettConnIface+".Update", 0, s).Err
+	}
+	if km, _ := s["802-11-wireless-security"]["key-mgmt"].Value().(string); km == "wpa-eap" && s["802-1x"] != nil {
+		s["802-1x"]["password"] = dbus.MakeVariant(password)
+		return n.obj(conn).Call(nmSettConnIface+".Update", 0, s).Err
 	}
 	sec := s["802-11-wireless-security"]
 	if sec == nil {
@@ -1463,15 +1484,72 @@ func keyMgmtForSecurity(security string) string {
 	return "wpa-psk"
 }
 
+// eapConfig is an 802.1X (WPA-Enterprise) join: the account's username, the
+// outer EAP method and the inner (phase 2) one, and the optional CA
+// certificate and server domain that pin the network's RADIUS server.
+type eapConfig struct {
+	Identity string `json:"identity"`
+	Method   string `json:"method"`
+	Phase2   string `json:"phase2"`
+	CaCert   string `json:"caCert"`
+	Domain   string `json:"domain"`
+}
+
+var errNeedsIdentity = errors.New("this network needs a username: join it from Settings")
+
+// eapSettings builds the 802-1x block for an enterprise join. PEAP with
+// MSCHAPv2 is the default (eduroam and most campus networks); only the
+// methods a username and password can answer are accepted.
+func eapSettings(e *eapConfig, password string) (map[string]dbus.Variant, error) {
+	if e.Identity == "" {
+		return nil, errNeedsIdentity
+	}
+	method := e.Method
+	if method == "" {
+		method = "peap"
+	}
+	if method != "peap" && method != "ttls" {
+		return nil, fmt.Errorf("unsupported EAP method %q (use peap or ttls)", method)
+	}
+	phase2 := e.Phase2
+	if phase2 == "" {
+		phase2 = "mschapv2"
+	}
+	switch phase2 {
+	case "mschapv2", "mschap", "pap", "chap", "gtc", "md5":
+	default:
+		return nil, fmt.Errorf("unsupported phase 2 method %q", phase2)
+	}
+	block := map[string]dbus.Variant{
+		"eap":         dbus.MakeVariant([]string{method}),
+		"identity":    dbus.MakeVariant(e.Identity),
+		"password":    dbus.MakeVariant(password),
+		"phase2-auth": dbus.MakeVariant(phase2),
+	}
+	if e.CaCert != "" {
+		if !filepath.IsAbs(e.CaCert) {
+			return nil, fmt.Errorf("CA certificate path must be absolute")
+		}
+		// NetworkManager takes a certificate path as a NUL-terminated file:// URI
+		block["ca-cert"] = dbus.MakeVariant([]byte("file://" + e.CaCert + "\x00"))
+	}
+	if e.Domain != "" {
+		block["domain-suffix-match"] = dbus.MakeVariant(e.Domain)
+	}
+	return block, nil
+}
+
 // wifiConnectSettings builds a minimal NetworkManager profile for a fresh
 // connection: an open network gets no security block; a passphrase adds a
 // security block whose key-mgmt follows the AP's advertised security so
-// WPA3-SAE joins as sae instead of being forced to wpa-psk. A caller-supplied
-// bssid pins the profile to the resolved AP's band so autoconnect keeps the
-// chosen radio. hidden marks a network that does not broadcast its SSID, which
-// is the only way NetworkManager will ever probe for it. Pure so the shape is
-// unit-tested without a bus.
-func wifiConnectSettings(ssid, password, bssid string, ap *apInfo, hidden bool) map[string]map[string]dbus.Variant {
+// WPA3-SAE joins as sae instead of being forced to wpa-psk; an enterprise
+// network takes wpa-eap and the 802-1x block eapSettings builds, and refuses
+// to fall back to a passphrase profile when no username came with it. A
+// caller-supplied bssid pins the profile to the resolved AP's band so
+// autoconnect keeps the chosen radio. hidden marks a network that does not
+// broadcast its SSID, which is the only way NetworkManager will ever probe for
+// it. Pure so the shape is unit-tested without a bus.
+func wifiConnectSettings(ssid, password, bssid string, ap *apInfo, hidden bool, eap *eapConfig) (map[string]map[string]dbus.Variant, error) {
 	wireless := map[string]dbus.Variant{
 		"ssid": dbus.MakeVariant([]byte(ssid)),
 		"mode": dbus.MakeVariant("infrastructure"),
@@ -1491,6 +1569,18 @@ func wifiConnectSettings(ssid, password, bssid string, ap *apInfo, hidden bool) 
 		},
 		"802-11-wireless": wireless,
 	}
+	if eap == nil && ap != nil && ap.Security == "Enterprise" {
+		return nil, errNeedsIdentity
+	}
+	if eap != nil {
+		block, err := eapSettings(eap, password)
+		if err != nil {
+			return nil, err
+		}
+		settings["802-1x"] = block
+		settings["802-11-wireless-security"] = map[string]dbus.Variant{"key-mgmt": dbus.MakeVariant("wpa-eap")}
+		return settings, nil
+	}
 	if password != "" {
 		keyMgmt := "wpa-psk"
 		if ap != nil {
@@ -1501,5 +1591,5 @@ func wifiConnectSettings(ssid, password, bssid string, ap *apInfo, hidden bool) 
 			"psk":      dbus.MakeVariant(password),
 		}
 	}
-	return settings
+	return settings, nil
 }

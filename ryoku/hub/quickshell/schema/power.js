@@ -10,6 +10,7 @@ var sections = [
     { id: "idle", title: "When idle" },
     { id: "idle-battery", title: "Idle on battery" },
     { id: "idle-ac", title: "Idle when plugged in" },
+    { id: "lid", title: "Lid" },
     { id: "power-key", title: "Power button" }
 ];
 
@@ -24,7 +25,7 @@ var modeOptions = [
     { value: "performance", label: "Performance" }
 ];
 
-// rows marked cpu, battery or idle take their options and limits from what this
+// rows marked cpu, battery, idle or lid take their options and limits from what this
 // machine reports; the page drops the ones it does not offer
 var rows = [
     { id: "power-mode", section: "mode", label: "Power mode",
@@ -134,5 +135,10 @@ var rows = [
     { id: "idle-ac-screen", section: "idle-ac", idle: "ac.screenOffSec", label: "Turn the screen off after",
       detail: "0 means never", keywords: ["screen off", "blank", "dpms", "plugged in", "ac"], control: "stepper", unit: "min" },
     { id: "idle-ac-sleep", section: "idle-ac", idle: "ac.suspendSec", label: "Sleep after",
-      detail: "0 means never", keywords: ["sleep", "suspend", "plugged in", "ac"], control: "stepper", unit: "min" }
+      detail: "0 means never", keywords: ["sleep", "suspend", "plugged in", "ac"], control: "stepper", unit: "min" },
+
+    { id: "lid-keep-running", section: "lid", lid: "keepRunningOnAc", label: "Keep running with the lid closed",
+      detail: "When plugged in, closing the lid locks the computer and turns the built-in screen off instead of sleeping. On battery it still sleeps",
+      keywords: ["lid", "clamshell", "closed lid", "lid switch", "keep awake", "plugged in", "ac", "suspend"],
+      control: "toggle" }
 ];
