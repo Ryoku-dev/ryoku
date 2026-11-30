@@ -376,8 +376,9 @@ Item {
                     width: parent.width
                     typeRole: "caption"
                     inkRole: "fg2"
-                    wrapMode: Text.WordWrap
-                    text: strip.mode === "off" ? I18n.tr("Cut the subject out so widgets can sit behind it.")
+                    maximumLineCount: 1
+                    elide: Text.ElideRight
+                    text: strip.mode === "off" ? I18n.tr("Widgets can go behind it.")
                         : strip.scene ? strip.scene.headline : ""
                 }
                 Plaque {
