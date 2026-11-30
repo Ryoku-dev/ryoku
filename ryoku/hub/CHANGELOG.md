@@ -5,6 +5,13 @@
 - **Hyakki is not a Settings page.** Apps no longer installs, turns on or
   removes it, and a finished update no longer offers to open it.
 ### Added
+- **Mouse & touchpad binds any touchpad gesture (#979).** Where the window
+  manager keeps a gesture list (Hyprland), Gestures lists each finger count
+  and direction with its action: switch workspace, special workspace, move,
+  resize, close, float, fullscreen, cursor zoom or scroll-drag. It takes the
+  place of the swipe switch and its finger count, shows an older swipe as the
+  first gesture until the list is edited, and refuses a gesture an earlier one
+  already covers (`components/mouse-touchpad/GestureList.qml`, `gestures.js`).
 - **Power & battery can keep a laptop running with the lid closed (#907).**
   A Lid section, shown when the machine has one, holds the switch: plugged
   in, a lid close locks and turns the built-in screen off instead of

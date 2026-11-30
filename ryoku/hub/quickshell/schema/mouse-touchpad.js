@@ -17,7 +17,7 @@ function d(key) {
 
 var swiping = { bind: d("input.workspaceSwipe"), is: [true] };
 
-// template rows feed search only; the page draws the extra buttons itself
+// template rows feed search only; the page draws the gesture list and the extra buttons itself
 var rows = [
     { id: "pointer-speed", section: "mouse", label: "Pointer speed",
       detail: "Slower or faster than the device's own speed, which sits in the middle. The touchpad follows it until it has its own speed.",
@@ -86,6 +86,10 @@ var rows = [
       keywords: ["middle emulation", "middle click", "three button"],
       control: "toggle", bind: d("input.middleEmulation") },
 
+    { id: "touchpad-gestures", section: "gestures", label: "Touchpad gestures", template: true,
+      detail: "A finger count and a direction that switch workspace, close, move, float, fullscreen, zoom or open a special workspace",
+      keywords: ["gesture", "touchpad gestures", "three finger", "four finger", "pinch", "swipe", "zoom", "special workspace", "trackpad"],
+      bind: d("input.gestures") },
     { id: "workspace-swipe", section: "gestures", label: "Swipe between workspaces",
       detail: "Swipe sideways with several fingers to go to the next workspace",
       keywords: ["gesture", "workspace swipe", "three finger", "four finger", "trackpad"],

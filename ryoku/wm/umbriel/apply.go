@@ -159,8 +159,8 @@ func unconsumedLeaves(store map[string]any, mapped map[string]bool) []wm.Unhonor
 				reason := "Umbriel has no matching setting for this option."
 				if group == "desktop" && section == "input" {
 					switch k {
-					case "workspaceSwipe", "swipeFingers", "swipeInvert", "swipeCreateNew", "swipeDistance":
-						reason = "Umbriel's touchpad workspace swipe is built in, with no setting for fingers, distance, direction or new workspaces."
+					case "workspaceSwipe", "swipeFingers", "swipeInvert", "swipeCreateNew", "swipeDistance", "gestures":
+						reason = "Umbriel's touchpad workspace swipe is built in, with no setting for fingers, distance, direction, new workspaces or per-gesture actions."
 					}
 				}
 				out = append(out, wm.Unhonored{Key: group + "." + section + "." + k, Reason: reason})
