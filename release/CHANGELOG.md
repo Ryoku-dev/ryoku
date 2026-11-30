@@ -1,6 +1,13 @@
 # Release / Packaging Changelog
 
 ## Unreleased
+- **Title bars and the other Hyprland plugins publish again on Hyprland
+  0.57 (#1014).** Upstream's hyprpm.toml has no 0.57 pin, so
+  `ryoku-hypr-plugins` built hyprland-plugins HEAD, which already targets
+  Hyprland git and fails to compile hyprbars, aborting the whole [ryoku]
+  publish. It and `hypr-dynamic-cursors` now fall back to a Ryoku pin per
+  Hyprland major.minor (the last upstream commit that builds against 0.57)
+  before trying HEAD.
 - **Hyprland plugins install on Fedora after the COPR rebuilds Hyprland
   (#1003).** The plugin RPMs required the exact Hyprland build they were
   compiled against, and nothing rebuilt them when `sdegler/hyprland` replaced
