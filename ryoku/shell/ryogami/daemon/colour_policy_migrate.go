@@ -2,6 +2,7 @@ package main
 
 import (
 	"encoding/json"
+	"fmt"
 	"os"
 	"path/filepath"
 )
@@ -53,6 +54,33 @@ func resolveMigratedColourPolicy(tree map[string]interface{}) string {
 	return family
 }
 
+func stageColourPolicyMarker(marker string) (string, error) {
+	dir := filepath.Dir(marker)
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		return "", err
+	}
+	f, err := os.CreateTemp(dir, ".colour-policy-family-*")
+	if err != nil {
+		return "", err
+	}
+	tmp := f.Name()
+	if _, err := f.WriteString("1\n"); err != nil {
+		_ = f.Close()
+		_ = os.Remove(tmp)
+		return "", err
+	}
+	if err := f.Chmod(0o644); err != nil {
+		_ = f.Close()
+		_ = os.Remove(tmp)
+		return "", err
+	}
+	if err := f.Close(); err != nil {
+		_ = os.Remove(tmp)
+		return "", err
+	}
+	return tmp, nil
+}
+
 func (d *daemon) migrateColourPolicy() {
 	marker := colourPolicyMarker()
 	if _, err := os.Stat(marker); err == nil {
@@ -64,6 +92,16 @@ func (d *daemon) migrateColourPolicy() {
 		// Leave malformed or unreadable configs intact for manual repair and retry later.
 		return
 	}
+
+	// Stage the marker before writing ryogami.json so an unwritable or full state
+	// directory aborts before mutating settings rather than saving a migrated
+	// policy without a marker (which could re-run and overwrite later choices).
+	tmpMarker, err := stageColourPolicyMarker(marker)
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "ryogami: could not stage colour-policy migration marker: %v\n", err)
+		return
+	}
+
 	family := resolveMigratedColourPolicy(tree)
 	if tree == nil && family == "wallpaper" {
 		tree = map[string]interface{}{}
@@ -71,11 +109,13 @@ func (d *daemon) migrateColourPolicy() {
 	if tree != nil {
 		setDotted(tree, "theme.policy", family)
 		if !d.saveMigratedTree(tree) {
+			_ = os.Remove(tmpMarker)
 			return
 		}
 	}
 
-	if err := os.MkdirAll(filepath.Dir(marker), 0o755); err == nil {
-		_ = os.WriteFile(marker, []byte("1\n"), 0o644)
+	if err := os.Rename(tmpMarker, marker); err != nil {
+		_ = os.Remove(tmpMarker)
+		fmt.Fprintf(os.Stderr, "ryogami: could not commit colour-policy migration marker: %v\n", err)
 	}
 }

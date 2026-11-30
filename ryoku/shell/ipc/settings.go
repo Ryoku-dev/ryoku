@@ -1823,6 +1823,9 @@ func (d *daemon) startSettings() {
 
 	d.registerBatteryAlertsCalls()
 	d.registerSoundCalls()
+	d.registerCall("theme.catalog", func(json.RawMessage) (any, error) {
+		return themeCatalog(), nil
+	})
 	d.registerCall("settings.patch", func(raw json.RawMessage) (any, error) {
 		var a struct {
 			Path  string          `json:"path"`

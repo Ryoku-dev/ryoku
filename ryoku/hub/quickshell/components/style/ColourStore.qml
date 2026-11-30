@@ -91,6 +91,11 @@ QtObject {
                 store[job.localKey] = store._configValue(job.localKey) || job.before;
                 store.syncFromConfig();
                 Changes.touch();
+            } else {
+                // Re-sync after the last queued write for this key settles so
+                // that any picker change that arrived while the write was
+                // in-flight is not silently dropped.
+                store.syncFromConfig();
             }
             job.done(ok, ok ? "" : job.errMsg);
         });
@@ -149,13 +154,12 @@ QtObject {
     }
 
     function readSchemes() {
-        Changes.run(["ryoku-shell", "theme", "catalog"], function (ok, out) {
+        Changes.call("theme.catalog", {}, function (ok, err, result) {
             if (!ok) {
-                console.warn("hub: could not read the colour scheme catalog");
+                console.warn("hub: could not read the colour scheme catalog:", err);
                 return;
             }
-            var cards = [];
-            try { cards = JSON.parse(out || "[]"); } catch (e) { cards = []; }
+            var cards = Array.isArray(result) ? result : [];
             var options = [];
             for (var i = 0; i < cards.length; i++) {
                 if (cards[i].dynamic || !cards[i].id)
@@ -167,8 +171,17 @@ QtObject {
         });
     }
 
+    property Connections busWatch: Connections {
+        target: Bus
+        function onConnectedChanged() {
+            if (Bus.connected)
+                store.readSchemes();
+        }
+    }
+
     Component.onCompleted: {
         Changes.registerStore("colours", store);
-        store.readSchemes();
+        if (Bus.connected)
+            store.readSchemes();
     }
 }

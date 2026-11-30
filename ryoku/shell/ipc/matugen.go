@@ -1352,14 +1352,19 @@ func shellColours() string {
 }
 
 // ryokuSignatureIsLight mirrors Lithic's light/dark decision when Ryoku colours
-// are active: explicit matugen mode wins, otherwise smart/sun falls back to
-// the current wallpaper background luminance (dark when unavailable).
+// are active: explicit matugen mode wins; "sun" uses the real day/night window
+// when observed (independent of wallpaper luma), otherwise falling back to the
+// current wallpaper background luminance (dark when unavailable), matching sunMode.
 func ryokuSignatureIsLight(inactiveBg string) bool {
 	switch readMatugenKnobs().Mode {
 	case "light":
 		return true
 	case "dark":
 		return false
+	case "sun":
+		if sunrise, sunset, ok := daySun.window(); ok {
+			return isDaytime(time.Now(), sunrise, sunset)
+		}
 	}
 	if l, ok := hexLuma(inactiveBg); ok {
 		return l > 0.5
@@ -1382,31 +1387,9 @@ func borderColorsForDesktop() (active, inactive string, ok bool) {
 	return pa, pi, hasPalette
 }
 
-func hyprColorsPath() string {
-	return filepath.Join(matugenCacheHome(), "ryoku", "hypr-colors.lua")
-}
-
-func writeHyprColorsLua(active, inactive string) {
-	body := []byte(fmt.Sprintf("return {\n    active = %q,\n    inactive = %q,\n}\n", active, inactive))
-	path := hyprColorsPath()
-	if cur, err := os.ReadFile(path); err == nil && string(cur) == string(body) {
-		return
-	}
-	_ = writeBytesAtomic(path, body)
-}
-
-func (d *daemon) syncHyprColors() {
-	d.borderMu.Lock()
-	defer d.borderMu.Unlock()
-	if active, inactive, ok := borderColorsForDesktop(); ok {
-		writeHyprColorsLua(active, inactive)
-	}
-}
-
-// applyBorderColors lands the desktop's border colours on the live compositor
-// and keeps config-time hypr-colors.lua in sync. The provider owns the colour
-// literal format and whether the store has pinned a fixed colour (then the act
-// no-ops).
+// applyBorderColors lands the desktop's border colours on the live compositor.
+// The provider owns the colour literal format, any config-time palette file it
+// persists, and whether the store has pinned a fixed colour (then the act no-ops).
 func (d *daemon) applyBorderColors() {
 	d.borderMu.Lock()
 	defer d.borderMu.Unlock()
@@ -1414,7 +1397,6 @@ func (d *daemon) applyBorderColors() {
 	if !ok {
 		return
 	}
-	writeHyprColorsLua(active, inactive)
 	if d.wmc == nil || !d.wmc.Can(wm.CapPaletteBorder) {
 		return
 	}

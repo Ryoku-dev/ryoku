@@ -235,15 +235,14 @@ func (d *daemon) paintWorker() {
 			// decoration.lua's red fallback.
 			continue
 		}
-		// Keep config-time hypr-colors.lua aligned before ActionConfigReload
-		// when Ryoku's signature owns window borders, so reloads don't flash
-		// wallpaper border colours.
-		d.syncHyprColors()
+		// Sync border colours before a reload so config-time palette readers see
+		// the active colour family without flashing, and re-apply after a
+		// reload because reloads can drop live border values.
+		d.applyBorderColors()
 		if d.wmc.Can(wm.CapConfigReload) {
 			_ = d.wmc.Act(wm.ActionConfigReload, "config-only")
+			d.applyBorderColors()
 		}
-		// A config reload drops the live border to its config value.
-		d.applyBorderColors()
 		d.reassertPreview()
 		select {
 		case d.ledsSig <- struct{}{}:

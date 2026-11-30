@@ -855,3 +855,28 @@ func TestActWindowHide(t *testing.T) {
 		t.Error("window.hide without a target must fail")
 	}
 }
+
+// writeHyprColorsLua must emit the exact return table decoration.lua reads.
+func TestWriteHyprColorsLua(t *testing.T) {
+	dir := t.TempDir()
+	t.Setenv("HOME", dir)
+	t.Setenv("XDG_CACHE_HOME", filepath.Join(dir, "cache"))
+
+	writeHyprColorsLua("#ce5e32", "#46433f")
+	got, err := os.ReadFile(hyprColorsPath())
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := "return {\n    active = \"#ce5e32\",\n    inactive = \"#46433f\",\n}\n"
+	if string(got) != want {
+		t.Fatalf("hypr-colors.lua =\n%q\nwant:\n%q", string(got), want)
+	}
+
+	// A second call with the same content must not rewrite the file.
+	info1, _ := os.Stat(hyprColorsPath())
+	writeHyprColorsLua("#ce5e32", "#46433f")
+	info2, _ := os.Stat(hyprColorsPath())
+	if !info1.ModTime().Equal(info2.ModTime()) {
+		t.Error("writeHyprColorsLua rewrote file with identical content")
+	}
+}

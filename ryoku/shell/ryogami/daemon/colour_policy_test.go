@@ -142,3 +142,27 @@ func TestMigrateColourPolicySkipsMalformedConfig(t *testing.T) {
 		t.Fatalf("migration marker should stay absent on malformed config, err=%v", err)
 	}
 }
+
+func TestMigrateColourPolicyAbortsWhenMarkerCannotStage(t *testing.T) {
+	raw := `{"theme":{"policy":"wallpaper"}}`
+	d := setupColourMigrationTest(t, `{"theme":{"colours":"ryoku"}}`, raw)
+
+	// Block marker directory creation with a regular file so staging fails.
+	stateRoot := os.Getenv("XDG_STATE_HOME")
+	if err := os.MkdirAll(stateRoot, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(stateRoot, "ryoku"), []byte("blocker"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	d.migrateColourPolicy()
+
+	got, err := os.ReadFile(configPath())
+	if err != nil {
+		t.Fatalf("read ryogami.json: %v", err)
+	}
+	if string(got) != raw {
+		t.Fatalf("ryogami.json modified when marker could not stage: %q, want %q", string(got), raw)
+	}
+}

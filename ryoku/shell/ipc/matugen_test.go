@@ -1466,6 +1466,24 @@ func TestBorderColorsForDesktop(t *testing.T) {
 		t.Fatalf("light ryoku = (%q,%q,%v), want (%q,%q,true)", a, inact, ok, ryokuBorderActive, ryokuBorderInactiveLight)
 	}
 
+	// Sun mode with an observed daytime window picks light even with a dark colors.json background.
+	writeFile(filepath.Join(cfgDir, "matugen.json"), `{"mode":"sun"}`)
+	func() {
+		prev := daySun
+		now := time.Now()
+		daySun = &sunState{sunrise: now.Add(-time.Hour), sunset: now.Add(time.Hour), observed: true}
+		defer func() { daySun = prev }()
+		a, inact, ok = borderColorsForDesktop()
+		if !ok || a != ryokuBorderActive || inact != ryokuBorderInactiveLight {
+			t.Fatalf("sun daytime ryoku = (%q,%q,%v), want (%q,%q,true)", a, inact, ok, ryokuBorderActive, ryokuBorderInactiveLight)
+		}
+		daySun = &sunState{sunrise: now.Add(-12 * time.Hour), sunset: now.Add(-time.Hour), observed: true}
+		a, inact, ok = borderColorsForDesktop()
+		if !ok || a != ryokuBorderActive || inact != ryokuBorderInactiveDark {
+			t.Fatalf("sun nighttime ryoku = (%q,%q,%v), want (%q,%q,true)", a, inact, ok, ryokuBorderActive, ryokuBorderInactiveDark)
+		}
+	}()
+
 	// Wallpaper colours read colors.json instead of Ryoku's signature.
 	writeFile(filepath.Join(cfgDir, "shell.json"), `{"theme":{"theme":"Wallpaper","colours":"wallpaper"}}`)
 	a, inact, ok = borderColorsForDesktop()
@@ -1478,17 +1496,6 @@ func TestBorderColorsForDesktop(t *testing.T) {
 	a, inact, ok = borderColorsForDesktop()
 	if !ok || a != "#4cd9df" || inact != "#0d141b" {
 		t.Fatalf("fixed theme = (%q,%q,%v), want (#4cd9df,#0d141b,true)", a, inact, ok)
-	}
-
-	// writeHyprColorsLua emits the exact return table hyprland/decoration.lua reads.
-	writeHyprColorsLua(ryokuBorderActive, ryokuBorderInactiveDark)
-	luaBytes, err := os.ReadFile(hyprColorsPath())
-	if err != nil {
-		t.Fatal(err)
-	}
-	wantLua := "return {\n    active = \"#ce5e32\",\n    inactive = \"#46433f\",\n}\n"
-	if string(luaBytes) != wantLua {
-		t.Fatalf("hypr-colors.lua =\n%q\nwant:\n%q", string(luaBytes), wantLua)
 	}
 }
 
