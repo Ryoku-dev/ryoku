@@ -1,0 +1,491 @@
+pragma ComponentBehavior: Bound
+
+import QtQuick
+import Lithic
+import Ryoku.Ui.Singletons
+import stage
+import "Singletons" as StageCfg
+import "../visualizer/Singletons" as VizCfg
+import "kit"
+
+// The stage strip under the card: the desktop's layers in order, nearest on
+// the left. Every placed widget is a chip in the layer it sits in; a click
+// selects it on the card, and dragging it across the subject sends it behind
+// or brings it in front. A flat wallpaper shows the one step that would give
+// it depth.
+Item {
+    id: strip
+
+    required property var provider
+
+    readonly property var scene: strip.provider ? strip.provider.scene : null
+    readonly property var backend: StageCfg.StageBackend
+    readonly property string wall: strip.scene ? strip.scene.wall : ""
+    readonly property string mode: strip.scene ? strip.scene.mode : "off"
+    readonly property bool cutMode: strip.mode === "depth" || strip.mode === "parallax"
+    readonly property bool spatial: strip.mode === "spatial"
+    readonly property var planes: Lithic.planes()
+    readonly property var visualizerIds: {
+        const out = [];
+        if (VizCfg.Config.enabled)
+            for (let i = 0; i < VizCfg.Config.count; ++i)
+                out.push("visualizer:" + VizCfg.Config.idAt(i));
+        return out;
+    }
+    readonly property var rows: strip.provider ? strip.provider.placedRows : []
+
+    // The chips each layer holds, nearest layer first. The visualizer stays
+    // behind the cut by design.
+    readonly property var frontIds: strip.cutMode
+        ? strip.rows.filter(row => strip.provider.isFront(row.id)).map(row => row.id) : []
+    readonly property var behindIds: strip.rows
+        .filter(row => !strip.cutMode || !strip.provider.isFront(row.id))
+        .map(row => row.id)
+        .concat(strip.visualizerIds)
+    function spatialBand(band) {
+        if (!strip.spatial)
+            return [];
+        return strip.rows.filter(row => {
+            const depth = strip.provider.wallDepth(row.id);
+            return band === "near" ? depth >= 0.66 : band === "far" ? depth < 0.33 : depth >= 0.33 && depth < 0.66;
+        }).map(row => row.id);
+    }
+
+    function openScene(tab) {
+        StageCfg.StageSession.sceneTab = tab || "";
+        StageCfg.StageSession.openSection("depth");
+    }
+
+    // ── Dragging a chip between layers ──
+    property string dragId: ""
+    property point dragPoint: Qt.point(0, 0)
+    readonly property string dropTarget: strip.dragId === "" ? "" : strip.layerAt(strip.dragPoint)
+    function layerAt(point) {
+        for (const card of [frontCard, behindCard]) {
+            const p = card.mapFromItem(strip, point.x, point.y);
+            if (card.visible && p.x >= 0 && p.y >= 0 && p.x <= card.width && p.y <= card.height)
+                return card.zone;
+        }
+        return "";
+    }
+    function finishDrag() {
+        const id = strip.dragId;
+        const target = strip.dropTarget;
+        strip.dragId = "";
+        if (id === "" || target === "" || !strip.provider)
+            return;
+        strip.provider.setFront([id], target === "front");
+    }
+
+    CutRect {
+        anchors.fill: parent
+        cut: LithicTokens.cut.mid
+        fill: strip.planes.pane
+        strokeWidth: 1
+        strokeColor: strip.planes.paneStroke !== undefined && strip.planes.paneStroke !== null
+            ? strip.planes.paneStroke : Lithic.vein
+    }
+
+    component Chip: Item {
+        id: chip
+        required property string modelData
+        readonly property string wid: chip.modelData
+        readonly property bool selected: StageCfg.StageSession.contains(chip.wid)
+        readonly property bool liftable: !!strip.provider && strip.provider.canLift(chip.wid)
+        readonly property bool hovered: chipHover.hovered
+        // Folded into its layer's "+N"; kept in place so the flow stays put.
+        property bool folded: false
+        width: chipRow.implicitWidth + LithicTokens.space.s3
+        height: 26
+        opacity: chip.folded ? 0 : strip.dragId === chip.wid ? 0.35 : 1
+        enabled: !chip.folded
+
+        CutRect {
+            anchors.fill: parent
+            cut: LithicTokens.cut.token
+            fill: chip.selected ? Lithic.gold
+                : chip.hovered ? Lithic.hoverPlane(Lithic.field, 1) : Lithic.field
+            strokeWidth: chip.selected ? 0 : 1
+            strokeColor: Lithic.edge
+            ChiselColorBehavior on fill { duration: LithicTokens.motion.hoverIn }
+        }
+        Row {
+            id: chipRow
+            anchors.centerIn: parent
+            spacing: LithicTokens.space.s1
+            Glyph {
+                anchors.verticalCenter: parent.verticalCenter
+                name: strip.provider.glyphFor(chip.wid)
+                size: 15
+                ink: chip.selected ? Lithic.onGold : Lithic.fg2
+            }
+            Text {
+                anchors.verticalCenter: parent.verticalCenter
+                text: strip.provider.labelFor(chip.wid)
+                color: chip.selected ? Lithic.onGold : Lithic.fg
+                font.family: Lithic.font.sans
+                font.pixelSize: 12
+                font.weight: Font.DemiBold
+            }
+        }
+        HoverHandler {
+            id: chipHover
+            cursorShape: chip.liftable ? Qt.OpenHandCursor : Qt.PointingHandCursor
+        }
+        TapHandler {
+            onTapped: StageCfg.StageSession.select(chip.wid)
+            onDoubleTapped: strip.provider.openSettings(chip.wid)
+        }
+        DragHandler {
+            target: null
+            enabled: chip.liftable
+            onActiveChanged: {
+                if (active) {
+                    strip.dragId = chip.wid;
+                    StageCfg.StageSession.select(chip.wid);
+                } else {
+                    strip.finishDrag();
+                }
+            }
+            onCentroidChanged: if (active)
+                strip.dragPoint = chip.mapToItem(strip, centroid.position.x, centroid.position.y)
+        }
+    }
+
+    // A layer's chips in the room its card has. Chips that would spill past it
+    // fold into a "+N" that opens X-ray, where every widget has its plate.
+    component ChipFlow: Item {
+        id: chipFlow
+        property var ids: []
+        property int hidden: 0
+        width: parent ? parent.width : 0
+        height: parent ? parent.height : 0
+        // A chip mostly past the card's foot is hidden; when any are, chips on
+        // the last row that the pill would cover fold away too.
+        function recount() {
+            const room = chipFlow.height;
+            const pill = 92;
+            let lastRow = -1;
+            const items = [];
+            for (let i = 0; i < chipRepeater.count; ++i) {
+                const item = chipRepeater.itemAt(i);
+                if (!item)
+                    continue;
+                items.push(item);
+                if (item.y + item.height * 0.6 <= room)
+                    lastRow = Math.max(lastRow, item.y);
+            }
+            let n = 0;
+            for (const item of items) {
+                const out = item.y + item.height * 0.6 > room;
+                if (out)
+                    ++n;
+                item.folded = out;
+            }
+            if (n > 0)
+                for (const item of items)
+                    if (!item.folded && item.y === lastRow && item.x + item.width > chipFlow.width - pill) {
+                        item.folded = true;
+                        ++n;
+                    }
+            chipFlow.hidden = n;
+        }
+        onHeightChanged: Qt.callLater(chipFlow.recount)
+        Flow {
+            id: flow
+            width: parent.width
+            spacing: LithicTokens.space.s1
+            onPositioningComplete: Qt.callLater(chipFlow.recount)
+            Repeater {
+                id: chipRepeater
+                model: chipFlow.ids
+                Chip {}
+            }
+        }
+        CutRect {
+            visible: chipFlow.hidden > 0
+            anchors.right: parent.right
+            anchors.bottom: parent.bottom
+            width: moreText.implicitWidth + LithicTokens.space.s3
+            height: 26
+            cut: LithicTokens.cut.token
+            fill: moreHover.hovered ? Lithic.gold : Lithic.stone4
+            strokeWidth: 1
+            strokeColor: Lithic.gold
+            ChiselColorBehavior on fill { duration: LithicTokens.motion.hoverIn }
+            Text {
+                id: moreText
+                anchors.centerIn: parent
+                text: I18n.tr("+%1 more").arg(chipFlow.hidden)
+                color: moreHover.hovered ? Lithic.onGold : Lithic.gold
+                font.family: Lithic.font.sans
+                font.pixelSize: 12
+                font.weight: Font.DemiBold
+            }
+            HoverHandler {
+                id: moreHover
+                cursorShape: Qt.PointingHandCursor
+            }
+            TapHandler {
+                onTapped: strip.provider.setXray(true)
+            }
+        }
+    }
+
+    component LayerCard: CutRect {
+        id: layerCard
+        property string zone: ""
+        property string title: ""
+        property string note: ""
+        property bool lit: false
+        default property alias body: cardBody.data
+        readonly property bool dropHere: strip.dropTarget !== "" && strip.dropTarget === layerCard.zone
+        height: parent ? parent.height : 0
+        cut: LithicTokens.cut.small
+        fill: layerCard.dropHere ? Lithic.alpha(Lithic.gold, 0.16)
+            : layerCard.lit ? Lithic.mix(strip.planes.card, Lithic.gold, 0.08) : strip.planes.card
+        strokeWidth: layerCard.dropHere || layerCard.lit ? 1.5 : 1
+        strokeColor: layerCard.dropHere || layerCard.lit ? Lithic.gold
+            : (strip.planes.cardStroke !== undefined && strip.planes.cardStroke !== null
+                ? strip.planes.cardStroke : Lithic.vein)
+        ChiselColorBehavior on fill { duration: LithicTokens.motion.select }
+
+        Row {
+            id: cardHead
+            x: LithicTokens.space.s2
+            y: LithicTokens.space.s2
+            spacing: LithicTokens.space.s2
+            Label {
+                anchors.verticalCenter: parent.verticalCenter
+                typeRole: "label"
+                text: layerCard.title
+            }
+            Label {
+                visible: text !== ""
+                anchors.verticalCenter: parent.verticalCenter
+                typeRole: "caption"
+                inkRole: "fg3"
+                text: layerCard.note
+            }
+        }
+        Item {
+            id: cardBody
+            x: LithicTokens.space.s2
+            y: cardHead.y + cardHead.height + LithicTokens.space.s1
+            width: layerCard.width - LithicTokens.space.s2 * 2
+            height: layerCard.height - y - LithicTokens.space.s2
+            clip: true
+        }
+    }
+
+    component Picture: StageClip {
+        id: picture
+        property string url: ""
+        property bool tint: false
+        cut: LithicTokens.cut.token
+        Rectangle {
+            anchors.fill: parent
+            color: Lithic.stone4
+        }
+        Image {
+            id: pictureImage
+            anchors.fill: parent
+            source: picture.url
+            fillMode: Image.PreserveAspectCrop
+            sourceSize: Qt.size(Math.max(64, picture.width * 2), Math.max(36, picture.height * 2))
+            asynchronous: true
+            mipmap: true
+            visible: !picture.tint
+        }
+    }
+
+    Row {
+        id: layers
+        anchors.fill: parent
+        anchors.margins: LithicTokens.space.s2
+        spacing: LithicTokens.space.s2
+
+        // The strip's name and the scene it shows.
+        Column {
+            width: 92
+            anchors.verticalCenter: parent.verticalCenter
+            spacing: LithicTokens.space.s1
+            Glyph {
+                name: "stacks"
+                size: 20
+                ink: Lithic.gold
+            }
+            Label {
+                typeRole: "group"
+                text: I18n.tr("Stage")
+            }
+            StageChip {
+                visible: !!strip.scene && strip.scene.status.text !== ""
+                text: strip.scene ? strip.scene.status.text : ""
+                tone: strip.scene ? strip.scene.status.tone : "plain"
+                glyph: strip.scene ? strip.scene.status.glyph : ""
+                solid: !!strip.scene && strip.scene.live
+            }
+        }
+
+        // Nearest: what sits over the cut, or the near band in Spatial.
+        LayerCard {
+            id: frontCard
+            visible: strip.cutMode || strip.spatial
+            zone: "front"
+            width: (layers.width - 92 - subjectCard.width - backdropCard.width
+                - (addCard.visible ? addCard.width : 0) - layers.spacing * 5) / 2
+            title: strip.spatial ? I18n.tr("Near") : I18n.tr("In front")
+            note: strip.dragId !== "" && !strip.spatial ? I18n.tr("drop here") : ""
+            ChipFlow {
+                ids: strip.spatial ? strip.spatialBand("near") : strip.frontIds
+            }
+            Label {
+                visible: (strip.spatial ? strip.spatialBand("near") : strip.frontIds).length === 0
+                typeRole: "caption"
+                inkRole: "fg3"
+                width: parent.width
+                wrapMode: Text.WordWrap
+                text: strip.spatial ? I18n.tr("Nothing near yet") : I18n.tr("Drag a widget here to bring it over the subject")
+            }
+        }
+
+        // The cut itself, or the one step a flat wallpaper is missing.
+        LayerCard {
+            id: subjectCard
+            width: 176
+            lit: true
+            zone: "subject"
+            title: strip.spatial ? I18n.tr("Depth map") : I18n.tr("Subject")
+            Picture {
+                visible: strip.scene && (strip.scene.cutReady || (strip.spatial && strip.backend.hasDepthFor(strip.wall)))
+                width: parent.width
+                height: parent.height
+                url: strip.spatial ? strip.backend.depthUrlFor(strip.wall) : strip.backend.layerUrlFor(strip.wall, 0)
+            }
+            Column {
+                visible: !!strip.scene && !(strip.scene.cutReady || (strip.spatial && strip.backend.hasDepthFor(strip.wall)))
+                width: parent.width
+                spacing: LithicTokens.space.s1
+                Label {
+                    width: parent.width
+                    typeRole: "caption"
+                    inkRole: "fg2"
+                    wrapMode: Text.WordWrap
+                    text: strip.mode === "off" ? I18n.tr("Cut the subject out so widgets can sit behind it.")
+                        : strip.scene ? strip.scene.headline : ""
+                }
+                Plaque {
+                    kind: "gold"
+                    small: true
+                    glyph: "auto_awesome"
+                    text: strip.mode === "off" ? I18n.tr("Give it depth") : I18n.tr("Open Scene")
+                    onClicked: strip.openScene("")
+                }
+            }
+            TapHandler {
+                enabled: !!strip.scene && strip.scene.cutReady
+                onTapped: strip.openScene("")
+            }
+        }
+
+        // Behind the cut, or the middle band in Spatial, or every widget on a
+        // flat wallpaper.
+        LayerCard {
+            id: behindCard
+            zone: "behind"
+            width: strip.cutMode || strip.spatial ? frontCard.width
+                : layers.width - 92 - subjectCard.width - backdropCard.width - layers.spacing * 3
+            title: strip.cutMode ? I18n.tr("Behind it") : strip.spatial ? I18n.tr("Middle") : I18n.tr("Widgets")
+            note: strip.dragId !== "" && strip.cutMode ? I18n.tr("drop here") : ""
+            ChipFlow {
+                ids: strip.spatial ? strip.spatialBand("middle") : strip.behindIds
+            }
+        }
+
+        // The farthest plane: the filled backdrop, the original picture, or
+        // the far band riding the 3D mesh.
+        LayerCard {
+            id: backdropCard
+            width: 150
+            zone: "backdrop"
+            title: strip.spatial ? I18n.tr("Far") : I18n.tr("Backdrop")
+            note: strip.mode === "parallax" && strip.backend.backgroundFor(strip.wall) !== "" ? I18n.tr("filled") : ""
+            Picture {
+                width: parent.width
+                height: parent.height
+                url: strip.mode === "parallax" && strip.backend.backgroundUrlFor(strip.wall) !== ""
+                    ? strip.backend.backgroundUrlFor(strip.wall)
+                    : strip.wall === "" ? "" : "file://" + strip.wall
+            }
+            ChipFlow {
+                visible: strip.spatial
+                ids: strip.spatialBand("far")
+            }
+        }
+
+        // More layers for the cut modes.
+        LayerCard {
+            id: addCard
+            visible: strip.cutMode
+            width: 150
+            zone: "add"
+            title: I18n.tr("Add a layer")
+            Column {
+                spacing: 2
+                Repeater {
+                    model: [
+                        { glyph: "crop_free", text: I18n.tr("Box something here") },
+                        { glyph: "content_cut", text: I18n.tr("Cut from a picture") },
+                        { glyph: "image", text: I18n.tr("Add a PNG") }
+                    ]
+                    Row {
+                        id: addRow
+                        required property var modelData
+                        spacing: LithicTokens.space.s1
+                        Glyph {
+                            anchors.verticalCenter: parent.verticalCenter
+                            name: addRow.modelData.glyph
+                            size: 15
+                            ink: addHover.hovered ? Lithic.gold : Lithic.fg2
+                        }
+                        Label {
+                            anchors.verticalCenter: parent.verticalCenter
+                            typeRole: "caption"
+                            inkRole: addHover.hovered ? "gold" : "fg2"
+                            text: addRow.modelData.text
+                        }
+                        HoverHandler {
+                            id: addHover
+                            cursorShape: Qt.PointingHandCursor
+                        }
+                        TapHandler {
+                            onTapped: strip.openScene("layers")
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    // The chip being carried, following the pointer.
+    CutRect {
+        visible: strip.dragId !== ""
+        x: strip.dragPoint.x - width / 2
+        y: strip.dragPoint.y - height / 2
+        width: ghostText.implicitWidth + LithicTokens.space.s4
+        height: 28
+        z: 10
+        cut: LithicTokens.cut.token
+        fill: Lithic.gold
+        Text {
+            id: ghostText
+            anchors.centerIn: parent
+            text: strip.provider.labelFor(strip.dragId)
+            color: Lithic.onGold
+            font.family: Lithic.font.sans
+            font.pixelSize: 12
+            font.weight: Font.DemiBold
+        }
+    }
+}

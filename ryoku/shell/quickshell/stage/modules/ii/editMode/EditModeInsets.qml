@@ -69,7 +69,8 @@ Singleton {
             "drawerWidth": Appearance.sizes.editModeDrawerWidth,
             "margin": Appearance.sizes.editModeMargin,
             "edgeMargin": Appearance.sizes.editModeEdgeMargin,
-            "chromeThickness": Appearance.sizes.toolbarHeight
+            "chromeThickness": Appearance.sizes.toolbarHeight,
+            "bottomThickness": Appearance.sizes.stageStripHeight
         });
     }
 

@@ -106,27 +106,65 @@ widgets, desktop icons, and editor frames. The island's `Appearance.qml` maps
 its paper, ink, spacing, and Geologica, Fraunces, and mono type to Ryoku.Ui
 tokens.
 
-The toolbar is **Desktop** | **Widgets** | **Wallpaper** | **Style** |
-**Dock** | **Visualizer** | **Depth**, followed by snap, undo, redo, and
-**Done**. A chip names the display being edited and cycles displays when
-there is more than one. The drawer shows the current catalogue without
-repeating the toolbar's section tabs. Visualizer and Depth come from
-`StageWidgetProvider.extraSections`; the provider passes them to the
-island's `Config.extraSections`.
+The toolbar, the drawer's frame, the stage strip, X-ray, the context bar and
+the Scene and Visualizer pages are drawn with the Lithic library, so they wear
+the style and colours chosen in Settings › Appearance › Style. The deeper tabs
+(Motion, Look, Layers, Front, Model, Camera, the widget inspector and the
+visualizer's controls) still use Ryoku.Ui: they follow the colours, but keep
+its rounded shapes.
+
+The toolbar is the display chip, then **Scene** | **Widgets** | **Wallpaper**
+| **Visualizer** | **Dock** | **Style**, then the **X-ray** switch, snap, undo,
+redo, and **Done**. Scene leads in gold and carries the wallpaper's scene state
+as a badge (Live, Working, Needs model, Needs update, Couldn't finish). The display chip names the
+display being edited and cycles displays when there is more than one. The
+drawer shows the current catalogue without repeating the toolbar's section
+tabs. Scene (section id `depth`) and Visualizer come from
+`StageWidgetProvider.extraSections`; the provider passes them to the island's
+`Config.extraSections`, with `lead: true` placing Scene first.
+
+Under the card, the **stage strip** (`StageStrip.qml`) lays the desktop out as
+its layers, nearest on the left: In front, the Subject, Behind it, the
+Backdrop, and Add a layer (Near, Middle and Far in Spatial; Widgets alone on a
+flat wallpaper). Every placed widget is a chip in its layer: a click selects
+it, a double click opens its settings, and dragging a chip between In front and
+Behind it lifts or drops it as one undo step. Chips a layer has no room for
+fold into a "+N more" that opens X-ray. The strip's band is reserved for the
+whole session (`Appearance.sizes.stageStripHeight`), so switching catalogues
+never rescales the card.
+
+**X-ray** (`StageXray.qml`) explodes the card into its planes: the backdrop,
+the widgets behind the subject, the cut subject, and the widgets in front, or
+in Spatial the picture with each widget floating at its own depth. The card
+morphs into the fanned stack and back, the planes follow the pointer, and the
+cut plane takes the gold. Widgets are plates drawn from the rectangles their
+frames publish (`provider.publishRect`); dragging a plate to another plane
+lifts or drops it, and in Spatial dragging it up or down sets its depth. A
+flat wallpaper shows the missing cut as a plane with **Give it depth**.
 
 Frames appear on hover or selection, and while composing the frame owns the
 pointer over its widget: a press anywhere on a widget, buttons included, selects
 it and a drag moves it, so the widget's own controls do not react until Done.
-Each frame has four corner handles, a size badge, and an action strip with the
-widget name, Lock or Unlock, Settings, and Remove. A locked widget shows a lock
-beside its name, keeps its corners hidden, and says "Locked" when dragged.
+Each frame has four corner handles, a size badge, and, on the selected widget,
+a **context bar** (`StageContextBar.qml`): the widget's name, where it sits in
+the scene, its size with − and +, then Lock, Settings, and Remove. The scene
+control follows the wallpaper: Behind or In front over a cut, a Far to Near
+track in Spatial (drag, click or scroll; release is one undo step), and **Give
+it depth** on a flat picture, which opens Scene. A locked widget shows a lock
+beside its name, keeps its corners hidden, and says so when dragged.
 Resizing updates the preview locally, then writes the per-display store once on
 release and adds one undo step. Size snaps to 5%; hold Shift for free sizing and
-double-click a handle to reset to 100%. Moves snap to the grid, the card centre,
-and other widgets' edges and centres; hold Alt to move freely. Visualizer
-instances move through the same frame: the drag previews in memory, snaps,
-joins group moves and nudges, and writes `visualizer.json` once on release.
-Their corner grip still sizes and their top dot still turns.
+double-click a handle (or the bar's percentage) to reset to 100%. Moves snap to
+the grid, the card centre, and other widgets' edges and centres; hold Alt to
+move freely. Visualizer instances move through the same frame: the drag
+previews in memory, snaps, joins group moves and nudges, and writes
+`visualizer.json` once on release. Their corner grip still sizes and their top
+dot still turns.
+
+The Widgets catalogue opens with **On the desktop**: a tile per placed widget
+and visualizer with its place in the scene. A tap selects it on the card and a
+double tap opens its settings. A widget added from the catalogue, by click or
+by drop, arrives selected, so its context bar is ready to size or lift it.
 
 Shift-click or Ctrl-click builds a selection; dragging a marquee on bare
 wallpaper can select widgets and desktop icons. A selected group moves together.
@@ -241,12 +279,22 @@ position, size, scale, and lock values into that output's map. Later layout
 edits and undo or redo write only that fork. Designs, colours, time format,
 face options, and other appearance settings stay global.
 
-### Depth catalogue
+### Scene catalogue
 
-The page starts with the current mode, then a **This wallpaper** scene card.
-The card lists each required step and whether it is ready, missing, stale, or
-outdated. It owns Generate, Update, per-step Redo, Redo all, Cancel, and Force
-stop. The mode picker offers Plain, Depth, Parallax, and Spatial.
+The Scene page (`StageDepthPage.qml`, section id `depth`) starts with the four
+modes as picture cards, each showing the wallpaper as that mode would:
+Plain, Depth (the cut subject with its gold rim), Parallax (the cut drifting
+over the filled backdrop), and Spatial (the picture tilting over its depth
+map). Each card names its own state (Flat, Cut ready, Map ready, Live, Needs
+model). Choosing a card switches the mode.
+
+Under the cards, the readiness card (`StageScene.qml`) says in one line what
+the wallpaper needs, lists the steps (the model, then each processing step)
+with their state, and offers one main action for where it stands: Bring to
+life, Update, Download and bring to life, Try again, Redo all, Cancel, or
+Force stop while a run is stopping. A
+missing model downloads first and the run starts by itself once it lands.
+**See it in X-ray** opens the exploded view.
 
 The selected mode decides which tabs are shown:
 
@@ -274,9 +322,13 @@ stays inside the Stage page rather than opening a separate window.
 
 ## The visualizer in the Stage Editor
 
-The Visualizer catalogue opens with a gallery of every look, followed by
-**Look**, **Place**, **Colour**, **Motion**, **Shape**, and, where applicable,
-**Field** chips. Place exposes width, height, across, down, and turn, plus
+The Visualizer catalogue opens with **On the desktop**
+(`StageVisualizerShelf.qml`): a card per instance drawn in its own look, the one
+being edited in gold, an **Add a visualizer** card (up to four), and the switch
+that shows or hides them all. Removing a card takes that instance off as one
+undo step. Under the shelf come **Look**, **Place**, **Colour**, **Motion**,
+**Shape**, and, where applicable, **Field** chips; Look opens with a gallery of
+every look. Place exposes width, height, across, down, and turn, plus
 Centre, Square, Full width, Top, Middle, and Bottom actions. These controls are
 undoable like direct gestures.
 

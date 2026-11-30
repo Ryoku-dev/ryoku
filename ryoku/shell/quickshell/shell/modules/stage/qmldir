@@ -2,6 +2,7 @@ StageBackdrop StageBackdrop.qml
 StageSpatialScene StageSpatialScene.qml
 StageLayer StageLayer.qml
 StageOutline StageOutline.qml
+StageContextBar StageContextBar.qml
 StageSelection StageSelection.qml
 StagePreviewCard StagePreviewCard.qml
 StageAngleDial StageAngleDial.qml
@@ -9,7 +10,6 @@ StageEditorHost StageEditorHost.qml
 StageWidgetProvider StageWidgetProvider.qml
 StageVisualizerPage StageVisualizerPage.qml
 StageDepthPage StageDepthPage.qml
-StageModePicker StageModePicker.qml
 StageLookTab StageLookTab.qml
 StageLayersTab StageLayersTab.qml
 StageMotionTab StageMotionTab.qml
@@ -17,8 +17,10 @@ StageFrontTab StageFrontTab.qml
 StageCameraTab StageCameraTab.qml
 StageCutModelTab StageCutModelTab.qml
 StageSpatialModelTab StageSpatialModelTab.qml
-StageDepthHero StageDepthHero.qml
-StageSceneCard StageSceneCard.qml
 StageRegionPicker StageRegionPicker.qml
 StageWidgetPage StageWidgetPage.qml
 StageDepthPick StageDepthPick.qml
+StageScene StageScene.qml
+StageStrip StageStrip.qml
+StageXray StageXray.qml
+StageVisualizerShelf StageVisualizerShelf.qml

@@ -615,6 +615,8 @@ Singleton {
         property real editModeMargin: Tokens.s5
         property real editModeEdgeMargin: Tokens.s3
         property real editModeDrawerWidth: Tokens.railW + Tokens.s7 * 3
+        // The stage strip under the card: the scene's layers, front to back.
+        property real stageStripHeight: Tokens.rowH * 2 + Tokens.s3
         property real fabShadowRadius: 5
         property real fabHoveredShadowRadius: 7
         property real hyprlandGapsOut: 5

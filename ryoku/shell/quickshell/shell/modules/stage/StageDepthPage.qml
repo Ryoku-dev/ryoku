@@ -3,11 +3,16 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Controls as QQC
 import Quickshell
-import Ryoku.Ui
+import Lithic
+import Ryoku.Ui as Rui
 import Ryoku.Ui.Singletons
 import stage.modules.common as StageIsland
 import "Singletons" as StageCfg
+import "kit"
 
+// The Scene catalogue: the four modes as pictures of this wallpaper, the one
+// card that says what the chosen mode still needs and moves it forward, then
+// the mode's own tabs.
 Item {
     id: page
 
@@ -15,59 +20,51 @@ Item {
     property string pickKind: ""
 
     readonly property var backend: StageCfg.StageBackend
-    readonly property var cfg: StageCfg.Config
     readonly property var provider: StageIsland.Config.widgetProvider
-    readonly property string wall: page.provider && page.provider.wallpaperPath
-        ? page.provider.wallpaperPath : page.backend.current
-    readonly property string mode: page.backend.effectFor(page.wall)
-    readonly property bool video: page.isVideo(page.wall)
-    readonly property int layerCount: page.backend.layerCountFor(page.wall)
+    readonly property var scene: page.provider ? page.provider.scene : null
+    readonly property string wall: page.scene ? page.scene.wall : ""
+    readonly property string mode: page.scene ? page.scene.mode : "off"
     readonly property string stateDir: Quickshell.env("XDG_STATE_HOME")
         || (Quickshell.env("HOME") + "/.local/state")
-    readonly property string previewPath: page.video
-        ? page.stateDir + "/ryoku-live-frame.png" : page.wall
+    readonly property string previewUrl: page.wall === "" ? ""
+        : "file://" + (page.scene && page.scene.video ? page.stateDir + "/ryoku-live-frame.png" : page.wall)
+    readonly property var planes: Lithic.planes()
 
-    function isVideo(path) {
-        return /\.(mp4|webm|mkv|mov)$/i.test(String(path || ""));
-    }
+    readonly property var modeCards: [
+        { mode: "off", title: I18n.tr("Plain"), line: I18n.tr("Flat, as it is.") },
+        { mode: "depth", title: I18n.tr("Depth"), line: I18n.tr("Cut the subject out; widgets slip behind it.") },
+        { mode: "parallax", title: I18n.tr("Parallax"), line: I18n.tr("The cut drifts with the pointer and the music.") },
+        { mode: "spatial", title: I18n.tr("Spatial"), line: I18n.tr("The whole picture becomes a 3D scene.") }
+    ]
 
-    function fileUrl(path) {
-        const text = String(path || "");
-        return text === "" || text.indexOf("file://") === 0 ? text : "file://" + text;
-    }
-
-    function modeName(value) {
-        if (value === "depth")
-            return I18n.tr("Depth");
-        if (value === "parallax")
-            return I18n.tr("Parallax");
-        if (value === "spatial")
-            return I18n.tr("Spatial");
-        return I18n.tr("Plain");
-    }
-
-    function firstTabForMode(value) {
-        if (value === "depth")
-            return "look";
-        if (value === "parallax")
-            return "motion";
-        if (value === "spatial")
-            return "camera";
-        return "";
-    }
-
-    function tabsForMode(value) {
-        if (value === "depth")
-            return ["look", "layers", "front", "model"];
-        if (value === "parallax")
-            return ["motion", "look", "layers", "front", "model"];
-        if (value === "spatial")
-            return ["camera", "model"];
-        return [];
-    }
+    readonly property var tabKeys: page.mode === "depth" ? ["look", "layers", "front", "model"]
+        : page.mode === "parallax" ? ["motion", "look", "layers", "front", "model"]
+        : page.mode === "spatial" ? ["camera", "model"] : []
+    readonly property var tabNames: ({
+        motion: I18n.tr("Motion"),
+        look: I18n.tr("Look"),
+        layers: I18n.tr("Layers"),
+        front: I18n.tr("In front"),
+        camera: I18n.tr("Camera"),
+        model: I18n.tr("Models")
+    })
 
     function resetTab() {
-        page.tab = page.firstTabForMode(page.mode);
+        const wanted = StageCfg.StageSession.sceneTab;
+        if (wanted !== "" && page.tabKeys.indexOf(wanted) >= 0) {
+            page.tab = wanted;
+            StageCfg.StageSession.sceneTab = "";
+            return;
+        }
+        page.tab = page.tabKeys.length > 0 ? page.tabKeys[0] : "";
+    }
+
+    Connections {
+        target: StageCfg.StageSession
+        function onSceneTabChanged() {
+            if (StageCfg.StageSession.sceneTab !== "")
+                page.resetTab();
+        }
     }
 
     function openPicker(kind) {
@@ -80,91 +77,170 @@ Item {
     }
 
     onModeChanged: page.resetTab()
-    Component.onCompleted: page.resetTab()
+    Component.onCompleted: {
+        page.resetTab();
+        if (!page.backend.checked)
+            page.backend.recheck();
+    }
 
     Flickable {
         id: scroll
         anchors.fill: parent
         contentWidth: width
-        contentHeight: content.implicitHeight + Tokens.s4
+        contentHeight: content.implicitHeight + LithicTokens.space.s4
         clip: true
         boundsBehavior: Flickable.StopAtBounds
 
-        QQC.ScrollBar.vertical: ScrollRail {
+        QQC.ScrollBar.vertical: Rui.ScrollRail {
             policy: QQC.ScrollBar.AsNeeded
         }
-        WheelScroll {}
+        Rui.WheelScroll {}
 
         Column {
             id: content
-            width: scroll.width
-            spacing: Tokens.s4
+            x: LithicTokens.space.s2
+            width: scroll.width - LithicTokens.space.s2 * 2
+            spacing: LithicTokens.space.s3
 
-            StageDepthHero {
+            Item { width: 1; height: LithicTokens.space.s1 }
+
+            // ── How it comes alive ──
+            Grid {
+                id: modes
                 width: parent.width
-                wallpaperUrl: page.fileUrl(page.previewPath)
-                subjectUrl: (page.mode === "depth" || page.mode === "parallax")
-                        && page.layerCount > 0
-                    ? page.backend.layerUrlFor(page.wall, 0) : ""
-                mode: page.modeName(page.mode)
-                statusText: page.video
-                    ? I18n.tr("Not available for video wallpapers") : sceneCard.headline
-                busy: page.backend.job !== null
-            }
+                columns: 2
+                columnSpacing: LithicTokens.space.s2
+                rowSpacing: LithicTokens.space.s2
+                enabled: !!page.scene && !page.scene.video
 
-            StageModePicker {
-                width: parent.width
-                mode: page.mode
-                interactive: !page.video
-                onChose: value => {
-                    if (!page.video)
-                        page.backend.setEffect(value, page.wall);
-                }
-            }
-            StageSceneCard {
-                id: sceneCard
-                visible: page.mode !== "off" && !page.video
-                width: parent.width
-                wall: page.wall
-                mode: page.mode
-            }
+                Repeater {
+                    model: page.modeCards
 
-            Chips {
-                visible: page.mode !== "off"
-                width: parent.width
-                options: page.tabsForMode(page.mode)
-                labels: ({
-                    motion: I18n.tr("Motion"),
-                    look: I18n.tr("Look"),
-                    layers: I18n.tr("Layers"),
-                    front: I18n.tr("Front"),
-                    camera: I18n.tr("Camera"),
-                    model: I18n.tr("Model")
-                })
-                current: page.tab
-                onChose: value => page.tab = value
-            }
-
-            SettingCard {
-                visible: page.mode === "off"
-                width: parent.width
-                title: I18n.tr("PLAIN WALLPAPER")
-                kana: "平"
-                collapsible: false
-
-                SettingRow {
-                    width: parent.width
-                    block: true
-
-                    Text {
-                        width: parent.width
-                        text: I18n.tr("Everything draws flat. Pick Depth, Parallax or Spatial to give this wallpaper depth.")
-                        color: Tokens.inkMuted
-                        font.family: Tokens.ui
-                        font.pixelSize: Tokens.fSmall
-                        wrapMode: Text.WordWrap
+                    StageModeCard {
+                        required property var modelData
+                        width: (modes.width - modes.columnSpacing) / 2
+                        compact: true
+                        thumbHeight: Math.round(width * 0.5)
+                        mode: modelData.mode
+                        title: modelData.title
+                        line: modelData.line
+                        selected: page.mode === modelData.mode
+                        status: page.scene ? page.scene.modeStatus(modelData.mode) : ({})
+                        wallUrl: page.previewUrl
+                        subjectUrl: page.backend.layerUrlFor(page.wall, 0)
+                        backgroundUrl: page.backend.backgroundUrlFor(page.wall)
+                        depthUrl: page.backend.depthUrlFor(page.wall)
+                        onChosen: if (page.scene && page.mode !== modelData.mode)
+                            page.scene.setMode(modelData.mode)
                     }
                 }
+            }
+
+            // ── What the mode still needs ──
+            CutRect {
+                id: readiness
+                readonly property string tone: !page.scene ? "plain" : page.scene.status.tone
+                readonly property color toneColor: readiness.tone === "amber" ? Lithic.amber
+                    : readiness.tone === "jasper" ? Lithic.jasper
+                    : readiness.tone === "gold" ? Lithic.gold : Lithic.vein
+                readonly property bool calm: !page.scene || page.scene.live || page.scene.phase === "plain"
+                width: parent.width
+                height: readinessBody.implicitHeight + LithicTokens.space.s3 * 2
+                cut: LithicTokens.cut.mid
+                fill: readiness.calm ? page.planes.card : Lithic.mix(page.planes.card, readiness.toneColor, 0.07)
+                strokeWidth: 1
+                strokeColor: readiness.calm
+                    ? (page.planes.cardStroke !== undefined && page.planes.cardStroke !== null
+                        ? page.planes.cardStroke : Lithic.vein)
+                    : Lithic.alpha(readiness.toneColor, 0.55)
+                ChiselColorBehavior on fill { duration: LithicTokens.motion.select }
+
+                Column {
+                    id: readinessBody
+                    x: LithicTokens.space.s3
+                    y: LithicTokens.space.s3
+                    width: readiness.width - LithicTokens.space.s3 * 2
+                    spacing: LithicTokens.space.s2
+
+                    Item {
+                        width: parent.width
+                        height: Math.max(headline.implicitHeight, mark.implicitHeight)
+                        Label {
+                            id: headline
+                            width: parent.width - mark.width - LithicTokens.space.s2
+                            anchors.verticalCenter: parent.verticalCenter
+                            typeRole: "title"
+                            wrapMode: Text.WordWrap
+                            text: page.scene ? page.scene.headline : ""
+                        }
+                        StageChip {
+                            id: mark
+                            visible: !!page.scene && page.scene.status.text !== ""
+                            anchors.right: parent.right
+                            anchors.verticalCenter: parent.verticalCenter
+                            text: page.scene ? page.scene.status.text : ""
+                            tone: page.scene ? page.scene.status.tone : "plain"
+                            glyph: page.scene ? page.scene.status.glyph : ""
+                            solid: !!page.scene && page.scene.live
+                        }
+                    }
+                    Label {
+                        visible: text !== ""
+                        width: parent.width
+                        typeRole: "detail"
+                        wrapMode: Text.WordWrap
+                        text: page.scene ? page.scene.line : ""
+                    }
+                    StageSteps {
+                        visible: page.scene && page.scene.rows.length > 0
+                        width: parent.width
+                        model: page.scene ? page.scene.rows : []
+                        progress: page.scene ? page.scene.progress : 0
+                    }
+                    Flow {
+                        width: parent.width
+                        spacing: LithicTokens.space.s2
+                        Plaque {
+                            id: actionButton
+                            visible: !!page.scene && page.scene.action !== null
+                            kind: page.scene && page.scene.action ? page.scene.action.kind : "line"
+                            glyph: page.scene && page.scene.action ? page.scene.action.glyph : ""
+                            text: !page.scene || !page.scene.action ? ""
+                                : page.scene.action.meta !== ""
+                                    ? page.scene.action.text + " · " + page.scene.action.meta
+                                    : page.scene.action.text
+                            enabled: !!page.scene && (page.scene.phase === "downloading"
+                                || page.scene.phase === "working" || page.scene.phase === "stopping"
+                                || !page.scene.modelBusy)
+                            onClicked: page.scene.act(page.scene.action.verb)
+                        }
+                        Plaque {
+                            visible: !!page.scene && page.scene.phase === "working"
+                            kind: "quiet"
+                            glyph: "stop"
+                            text: I18n.tr("Force stop")
+                            onClicked: page.backend.forceCancel()
+                        }
+                        Plaque {
+                            id: xrayButton
+                            visible: !!page.scene && page.mode !== "off" && !page.scene.video
+                            kind: "quiet"
+                            glyph: "view_in_ar"
+                            text: I18n.tr("See it in X-ray")
+                            onClicked: StageCfg.StageSession.xray = true
+                        }
+                    }
+                }
+            }
+
+            // ── The mode's own controls ──
+            Tabs {
+                id: tabs
+                visible: page.tabKeys.length > 0
+                width: parent.width
+                model: page.tabKeys.map(key => page.tabNames[key])
+                currentIndex: Math.max(0, page.tabKeys.indexOf(page.tab))
+                onActivated: index => page.tab = page.tabKeys[index]
             }
 
             StageMotionTab {
@@ -172,44 +248,34 @@ Item {
                 width: parent.width
                 mode: page.mode
             }
-
             StageLookTab {
-                visible: (page.mode === "depth" || page.mode === "parallax")
-                    && page.tab === "look"
+                visible: (page.mode === "depth" || page.mode === "parallax") && page.tab === "look"
                 width: parent.width
                 mode: page.mode
             }
-
             StageLayersTab {
                 id: layersTab
-                visible: (page.mode === "depth" || page.mode === "parallax")
-                    && page.tab === "layers"
+                visible: (page.mode === "depth" || page.mode === "parallax") && page.tab === "layers"
                 width: parent.width
                 mode: page.mode
                 wall: page.wall
                 onPickRequested: kind => page.openPicker(kind)
             }
-
             StageFrontTab {
-                visible: (page.mode === "depth" || page.mode === "parallax")
-                    && page.tab === "front"
+                visible: (page.mode === "depth" || page.mode === "parallax") && page.tab === "front"
                 width: parent.width
                 mode: page.mode
             }
-
             StageCameraTab {
                 visible: page.mode === "spatial" && page.tab === "camera"
                 width: parent.width
                 mode: page.mode
             }
-
             StageCutModelTab {
-                visible: (page.mode === "depth" || page.mode === "parallax")
-                    && page.tab === "model"
+                visible: (page.mode === "depth" || page.mode === "parallax") && page.tab === "model"
                 width: parent.width
                 mode: page.mode
             }
-
             StageSpatialModelTab {
                 visible: page.mode === "spatial" && page.tab === "model"
                 width: parent.width
@@ -217,7 +283,7 @@ Item {
         }
     }
 
-    PickFile {
+    Rui.PickFile {
         id: filePicker
         title: I18n.tr("Choose a picture")
         onPicked: path => {

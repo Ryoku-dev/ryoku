@@ -12,6 +12,7 @@ import stage.modules.common.functions
 import stage.modules.ii.background.widgets
 import stage.modules.ii.background.shortcuts
 import shell.services as ShellServices
+import Lithic as L
 
 /**
  * Edit Mode's panel: the surface that slides in from the right of the card.
@@ -800,27 +801,34 @@ Item {
         ghost.y = p.y - ghost.height / 2;
     }
 
-    Rectangle {
+    // The panel wears the desktop's style: the pane's plane and stroke, its
+    // corner cut or rounded by the library.
+    Item {
         id: panel
+        readonly property var planes: L.Lithic.planes()
         anchors.left: parent.left
         anchors.top: parent.top
         anchors.bottom: parent.bottom
         width: Appearance.sizes.editModeDrawerWidth
-        color: Appearance.colors.colLayer0
-        radius: Appearance.rounding.small
-        border.width: 1
-        border.color: Appearance.colors.colOutline
         clip: true
 
-        // The remove tint: lit while a desktop widget is carried over the panel.
-        Rectangle {
+        L.CutRect {
             anchors.fill: parent
-            radius: panel.radius
-            color: root.dropWouldRemove ? Appearance.colors.colLayer1Active : "transparent"
-            Behavior on color {
-                enabled: !Appearance.reducedMotion
-                animation: Appearance.animation.elementMoveFast.colorAnimation.createObject(this)
-            }
+            cut: L.LithicTokens.cut.large
+            fill: panel.planes.pane
+            strokeWidth: 1
+            strokeColor: panel.planes.paneStroke !== undefined && panel.planes.paneStroke !== null
+                ? panel.planes.paneStroke : L.Lithic.vein
+        }
+
+        // The remove tint: lit while a desktop widget is carried over the panel.
+        L.CutRect {
+            anchors.fill: parent
+            cut: L.LithicTokens.cut.large
+            fill: root.dropWouldRemove ? L.Lithic.alpha(L.Lithic.jasper, 0.16) : "transparent"
+            strokeWidth: root.dropWouldRemove ? 2 : 0
+            strokeColor: L.Lithic.jasper
+            L.ChiselColorBehavior on fill { duration: L.LithicTokens.motion.select }
         }
 
         ColumnLayout {
@@ -911,7 +919,7 @@ Item {
                         Layout.fillWidth: true
                         Layout.minimumWidth: 0
                         text: root.headerTitle
-                        font.family: Appearance.font.family.title
+                        font.family: L.Lithic.font.sans
                         font.pixelSize: Appearance.font.pixelSize.larger
                         font.weight: Font.Medium
                         color: Appearance.colors.colOnSurface
@@ -1051,8 +1059,9 @@ Item {
             ClippingRectangle {
                 Layout.fillWidth: true
                 Layout.fillHeight: true
-                color: Appearance.withAlpha(Appearance.m3colors.m3surface, 0.965)
-                radius: Appearance.rounding.small
+                color: "transparent"
+                radius: L.Lithic.design === "lithic" ? 0
+                    : L.Lithic.cornerRadius(L.LithicTokens.cut.small, width, height)
 
                 Loader {
                     id: pageLoader
@@ -1145,6 +1154,16 @@ Item {
             clip: true
             spacing: 3
             model: root.widgetGroups
+
+            // A header that grows or shrinks as widgets come and go would push
+            // the list a row out of place; one read from the top stays there.
+            header: EditPlacedWidgets {
+                width: categoryList.width
+                height: root.lockTab ? 0 : implicitHeight
+                visible: !root.lockTab && implicitHeight > 0
+                onHeightChanged: if (categoryList.contentY - categoryList.originY < 80)
+                    Qt.callLater(() => categoryList.positionViewAtBeginning())
+            }
 
             delegate: EditPanelRow {
                 required property var modelData

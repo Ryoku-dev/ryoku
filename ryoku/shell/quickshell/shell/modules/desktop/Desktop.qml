@@ -486,10 +486,11 @@ Scope {
     // selection, recorded so the chrome's undo brings it back.
     function stageRemoveWidget(id) {
         const p = root.stageProvider();
-        const before = p ? p.snapshot(id) : null;
         if (p) {
-            p.removeWidget(id);
-        } else if (String(id).indexOf("visualizer:") === 0) {
+            p.takeOff(id);
+            return;
+        }
+        if (String(id).indexOf("visualizer:") === 0) {
             const instanceId = String(id).slice(11);
             if (instanceId !== "")
                 VizCfg.Config.removeVisualizer(instanceId);
@@ -497,11 +498,6 @@ Scope {
             Config.setFor(root.monitorName, id + "Enabled", false);
         }
         StageCfg.StageSession.remove(id);
-        if (before)
-            Stage.GlobalStates.editHistoryPush({
-                undo: () => p.restore(id, before),
-                redo: () => p.restore(id, null)
-            });
     }
     // The Stage Editor's walk-back covers Ryoku's own gestures too: a slot
     // records the placement a drag or resize started from
@@ -880,6 +876,8 @@ Scope {
                 selected: StageCfg.StageSession.contains(instanceId)
                 primary: StageCfg.StageSession.selected === instanceId
                 targetItem: gripItem
+                itemId: instanceId
+                provider: stageProviderLoader.item
                 inputBlocked: root.stageFramingHere
                 counterScale: 1 / Math.max(0.05,
                     StageEdit.EditModeInsets.cardRectFor(root.monitorName,
@@ -892,6 +890,7 @@ Scope {
                 }
                 onSettings: root.stageOpenSettings(instanceId)
                 onRemove: root.stageRemoveWidget(instanceId)
+                onBoxChanged: root.stagePublish(instanceId, box)
             }
         }
 
@@ -1704,6 +1703,8 @@ Scope {
                     selected: StageCfg.StageSession.contains(slot.stageId)
                     primary: StageCfg.StageSession.selected === slot.stageId
                     targetItem: slot
+                    itemId: slot.stageId
+                    provider: stageProviderLoader.item
                     inputBlocked: root.stageFramingHere
                     counterScale: 1 / Math.max(0.05,
                         StageEdit.EditModeInsets.cardRectFor(root.monitorName,
@@ -1715,6 +1716,7 @@ Scope {
                         stageSelection.pick(slot.stageId, modifiers)
                     onSettings: root.stageOpenSettings(slot.stageId)
                     onRemove: root.stageRemoveWidget(slot.stageId)
+                    onBoxChanged: root.stagePublish(slot.stageId, box)
                 }
             }
         }
@@ -1837,6 +1839,8 @@ Scope {
                 selected: StageCfg.StageSession.contains(wf.wid)
                 primary: StageCfg.StageSession.selected === wf.wid
                 targetItem: wf.slotItem
+                itemId: wf.wid
+                provider: stageProviderLoader.item
                 inputBlocked: root.stageFramingHere
                 counterScale: 1 / Math.max(0.05,
                     StageEdit.EditModeInsets.cardRectFor(root.monitorName,
@@ -1858,6 +1862,7 @@ Scope {
                 onPicked: modifiers => stageSelection.pick(wf.wid, modifiers)
                 onSettings: root.stageOpenSettings(wf.wid)
                 onRemove: root.stageRemoveWidget(wf.wid)
+                onBoxChanged: root.stagePublish(wf.wid, box)
             }
             Repeater {
                 model: root.addItems.filter(row => row.enabled
@@ -2243,12 +2248,39 @@ Scope {
         }
     }
 
+    // X-ray and the stage strip draw widgets that live on this surface from
+    // their rectangles: the frames publish every move, and the whole set is
+    // published once when the editor's provider arrives.
+    function stagePublish(id, box) {
+        const provider = stageProviderLoader.item;
+        if (!provider || !(box.width > 1 && box.height > 1))
+            return;
+        provider.publishRect(id, box);
+    }
+    function stagePublishAll() {
+        for (const row of root.addItems) {
+            if (!row.enabled || row.id === "visualizer")
+                continue;
+            const item = root.slotFor(row.id);
+            if (item)
+                root.stagePublish(row.id, Qt.rect(item.x, item.y, item.width, item.height));
+        }
+        for (let i = 0; i < (VizCfg.Config.enabled ? VizCfg.Config.count : 0); ++i) {
+            const id = "visualizer:" + VizCfg.Config.idAt(i);
+            const item = root.slotFor(id);
+            if (item)
+                root.stagePublish(id, Qt.rect(item.x, item.y, item.width, item.height));
+        }
+    }
+
     // The Stage Editor's store bridge, mounted while the chrome frames this
     // screen: the ported drawer then lists and edits Ryoku's real widgets
     // (widgets.json, plugins.json, the visualizer) instead of the island's own
     // copy of the reference's store (docs/stage.md).
     Loader {
+        id: stageProviderLoader
         active: root.stageComposing
+        onLoaded: Qt.callLater(root.stagePublishAll)
         sourceComponent: StageWidgetProvider {
             monitor: root.monitorName
             rows: root.addItems

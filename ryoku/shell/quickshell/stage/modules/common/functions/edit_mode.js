@@ -239,6 +239,9 @@ function viewportGeometry(input) {
     const edgeMargin = (input && input.edgeMargin !== undefined)
         ? input.edgeMargin : margin;
     const chromeThickness = (input && input.chromeThickness) || 0;
+    // The stage strip under the card: reserved whichever catalogue is open,
+    // so opening one never rescales the desktop under the pointer.
+    const bottomThickness = (input && input.bottomThickness) || 0;
     if (screenWidth <= 0 || screenHeight <= 0)
         return {
             scale: 1, x: 0, y: 0, width: screenWidth, height: screenHeight,
@@ -247,26 +250,22 @@ function viewportGeometry(input) {
 
     const area = usableArea(input);
     // Two margins horizontally (outside the desktop, and between the desktop
-    // and the drawer). Vertically the desktop gives up a band on each side, and
-    // the two bands are NOT the same size, because only one of them holds
-    // anything: the toolbar.
+    // and the drawer). Vertically the desktop gives up a band on each side:
+    // the toolbar's above, the stage strip's below.
     //
-    // The top band is an edge margin, the chrome, and a full margin - the tight
-    // gap on the outside where the toolbar floats against the screen, the
-    // generous one on the inside between it and the desktop. The bottom band is
-    // a margin and nothing else. The tab bar the bottom band was reserved for
-    // never arrived (the two tabs live in the toolbar), so reserving the
-    // chrome's thickness down there spent a whole toolbar's height of desktop
-    // on air, and - because the card was then centred between two equal bands -
-    // pushed the desktop visibly UP the screen. On a 1080p screen with a
-    // vertical bar that was 68px of desktop given away and a card sitting a
-    // toolbar's height above where the eye expected it.
+    // Each band is a full margin against the desktop, the chrome, and an edge
+    // margin against the screen - the generous gap on the inside, the tight one
+    // on the outside where the chrome floats against the screen. The bands are
+    // sized by what they hold, never made equal: an empty band reserved for
+    // symmetry once spent a toolbar's height of desktop on air and pushed the
+    // card visibly up the screen.
     //
     // With no chrome both bands collapse to one margin, which is what the
     // geometry was before the chrome existed.
     const bandTop = chromeThickness > 0
         ? edgeMargin + chromeThickness + margin : margin;
-    const bandBottom = margin;
+    const bandBottom = bottomThickness > 0
+        ? margin + bottomThickness + edgeMargin : margin;
     // Horizontally, left to right: a margin, the desktop, a margin, the
     // drawer, and the drawer's own edge gap. The last term is what stops the
     // open drawer sitting flush on the screen's edge - it was missing, so the

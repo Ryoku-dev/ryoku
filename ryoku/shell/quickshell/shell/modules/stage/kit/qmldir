@@ -1,0 +1,7 @@
+StageChip StageChip.qml
+StageClip StageClip.qml
+StageModeThumb StageModeThumb.qml
+StageModeCard StageModeCard.qml
+StageSteps StageSteps.qml
+StageDepthSwitch StageDepthSwitch.qml
+StageBarButton StageBarButton.qml

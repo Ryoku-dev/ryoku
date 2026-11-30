@@ -23,44 +23,20 @@ Item {
     readonly property bool lockedValue: page.plugin
         ? page.pluginValue("locked", false) === true
         : WidgetStore.Config.get(page.target + "Locked", StageCfg.StageSession.monitor) === true
-    readonly property string wall: page.provider
-        ? page.provider.wallpaperPath : ""
-    readonly property string stageMode: wall === "" ? "off"
-        : StageCfg.StageBackend.effectFor(wall)
-    readonly property bool frontAvailable: page.stageMode === "depth"
-        || page.stageMode === "parallax"
-    readonly property string frontId: page.plugin ? page.target.slice(7) : page.target
-    readonly property bool inFront: StageCfg.Config.isFront(
-        page.stageMode, page.frontId)
+    readonly property bool frontAvailable: !!page.provider && page.provider.canLift(page.target)
+    readonly property bool inFront: !!page.provider && page.provider.isFront(page.target)
 
     property string scaleTarget: ""
     property real scaleBefore: 1
     property real scaleAfter: 1
     property var scalePluginPlacement: null
 
-    property string depthTarget: ""
-    property real depthBefore: 0.5
-    property real depthAfter: 0.5
-    property var depthPluginPlacement: null
-
-    readonly property real depthValue: page.depthTarget === page.target
-        ? page.depthAfter
-        : (page.plugin ? Number(page.pluginValue("depth", 0.5))
-        : WidgetStore.Config.widgetDepth(page.target, StageCfg.StageSession.monitor))
+    readonly property real depthValue: page.provider ? page.provider.wallDepth(page.target) : 0.5
     readonly property bool depthPickable: page.provider
         && StageCfg.StageBackend.spatialFor(page.provider.wallpaperPath)
 
-
-    function pluginPlacementFor(id) {
-        if (String(id).indexOf("plugin:") !== 0)
-            return null;
-        const pluginId = String(id).slice(7);
-        const entry = (WidgetStore.Registry.allPlugins || []).find(candidate => candidate.id === pluginId);
-        return entry && entry.placement ? entry.placement : null;
-    }
-
     function pluginPlacement() {
-        return page.pluginPlacementFor(page.target);
+        return page.provider ? page.provider.pluginPlacementFor(page.target) : null;
     }
 
     function pluginValue(key, fallback) {
@@ -70,19 +46,8 @@ Item {
     }
 
     function applyPluginPlacement(id, placement, key, value) {
-        if (!page.provider || !placement)
-            return;
-        const desktop = placement.desktopWidget || ({});
-        const x = desktop.x !== undefined ? desktop.x : 80;
-        const y = desktop.y !== undefined ? desktop.y : 80;
-        const scale = key === "scale" ? value : (desktop.scale !== undefined ? desktop.scale : 0.85);
-        const locked = key === "locked" ? value : desktop.locked === true;
-        const opacity = desktop.opacity !== undefined ? desktop.opacity : 1;
-        const depth = key === "depth" ? value
-            : (desktop.depth !== undefined ? desktop.depth : "");
-        page.provider.enqueue([page.provider.placeTool, id.slice(7), "desktopWidget",
-            "" + x, "" + y, "" + scale, "" + locked, "" + opacity,
-            depth === "" ? "" : "" + depth]);
+        if (page.provider)
+            page.provider.applyPluginPlacement(id, placement, key, value);
     }
 
     function setQuick(key, value) {
@@ -169,69 +134,18 @@ Item {
     }
 
     function setDepth(front) {
-        const id = page.frontId;
-        const mode = page.stageMode;
-        const before = StageCfg.Config.isFront(mode, id);
-        if (before === front)
-            return;
-        StageCfg.Config.setFront(mode, id, front);
-        GlobalStates.editHistoryPush({
-            undo: () => StageCfg.Config.setFront(mode, id, before),
-            redo: () => StageCfg.Config.setFront(mode, id, front)
-        });
+        if (page.provider)
+            page.provider.setFront(page.target, front);
     }
 
     function setWallDepth(value) {
-        const clamped = Math.max(0, Math.min(1, value));
-        if (page.depthTarget !== page.target) {
-            page.finishDepth();
-            page.depthTarget = page.target;
-            page.depthBefore = page.depthValue;
-            page.depthAfter = page.depthValue;
-            page.depthPluginPlacement = page.plugin
-                ? JSON.parse(JSON.stringify(page.pluginPlacement())) : null;
-        }
-        page.depthAfter = clamped;
-        if (page.plugin) {
-            if (page.depthPluginPlacement)
-                page.applyPluginPlacement(page.target, page.depthPluginPlacement,
-                    "depth", clamped);
-        } else {
-            WidgetStore.Config.setWidgetDepth(
-                StageCfg.StageSession.monitor, page.target, clamped);
-        }
-        depthCommit.restart();
+        if (page.provider)
+            page.provider.setWallDepth(page.target, value);
     }
 
     function finishDepth() {
-        if (page.depthTarget === "")
-            return;
-        depthCommit.stop();
-        const id = page.depthTarget;
-        const before = page.depthBefore;
-        const after = page.depthAfter;
-        const pluginSnap = page.depthPluginPlacement;
-        const monitor = StageCfg.StageSession.monitor;
-        page.depthTarget = "";
-        page.depthPluginPlacement = null;
-        if (Math.abs(after - before) < 0.001)
-            return;
-        if (id.indexOf("plugin:") !== 0)
-            WidgetStore.Config.setWidgetDepth(monitor, id, after);
-        GlobalStates.editHistoryPush({
-            undo: () => {
-                if (id.indexOf("plugin:") === 0)
-                    page.applyPluginPlacement(id, pluginSnap, "depth", before);
-                else
-                    WidgetStore.Config.setWidgetDepth(monitor, id, before);
-            },
-            redo: () => {
-                if (id.indexOf("plugin:") === 0)
-                    page.applyPluginPlacement(id, pluginSnap, "depth", after);
-                else
-                    WidgetStore.Config.setWidgetDepth(monitor, id, after);
-            }
-        });
+        if (page.provider)
+            page.provider.finishWallDepth();
     }
 
     function removeTarget() {
@@ -284,11 +198,6 @@ Item {
         id: scaleCommit
         interval: 180
         onTriggered: page.finishScale()
-    }
-    Timer {
-        id: depthCommit
-        interval: 180
-        onTriggered: page.finishDepth()
     }
 
     Flickable {

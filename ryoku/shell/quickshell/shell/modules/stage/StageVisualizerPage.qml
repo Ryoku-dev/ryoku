@@ -288,50 +288,12 @@ Item {
             width: scroll.width
             spacing: Tokens.s2
 
-            SettingRow {
+            StageVisualizerShelf {
                 width: parent.width
-                label: I18n.tr("Show")
-                controlWidth: Tokens.s7 + Tokens.s2
-                Sw {
-                    anchors.right: parent.right
-                    anchors.verticalCenter: parent.verticalCenter
-                    on: page.cfg.enabled
-                    onToggled: page.toggleShown()
-                }
-            }
-
-            SettingRow {
-                width: parent.width
-                label: I18n.tr("Instances")
-                divider: true
-                controlWidth: Tokens.s7 * 4 + Tokens.s6
-                Row {
-                    anchors.right: parent.right
-                    anchors.verticalCenter: parent.verticalCenter
-                    spacing: Tokens.s2
-                    Chips {
-                        options: {
-                            const out = [];
-                            for (let i = 0; i < page.cfg.count; ++i)
-                                out.push(page.cfg.labelAt(i));
-                            return out;
-                        }
-                        current: page.cfg.labelAt(page.cfg.active)
-                        onChose: label => {
-                            for (let i = 0; i < page.cfg.count; ++i)
-                                if (page.cfg.labelAt(i) === label) {
-                                    page.selectInstance(page.cfg.idAt(i));
-                                    return;
-                                }
-                        }
-                    }
-                    Btn {
-                        text: I18n.tr("Add")
-                        compact: true
-                        armed: page.cfg.count < page.cfg.maxVisualizers
-                        onAct: page.addInstance()
-                    }
-                }
+                provider: page.provider
+                onChose: instanceId => page.selectInstance(instanceId)
+                onAdded: page.addInstance()
+                onShownToggled: page.toggleShown()
             }
 
             Chips {

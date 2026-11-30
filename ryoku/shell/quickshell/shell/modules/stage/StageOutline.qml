@@ -1,5 +1,6 @@
 pragma ComponentBehavior: Bound
 import QtQuick
+import Lithic
 import Ryoku.Ui.Singletons
 
 // Compose-mode frames own pointer input for movable widgets and yield presses
@@ -16,6 +17,9 @@ Item {
     property real radius: Tokens.radius
     property real counterScale: 1
     property var targetItem: null
+    // The widget's stage id and the editor's provider, for the context bar.
+    property string itemId: ""
+    property var provider: null
     readonly property bool targetLocked: !!(outline.targetItem
         && outline.targetItem.locked === true)
     property bool lockNotice: false
@@ -28,17 +32,17 @@ Item {
     enabled: !outline.inputBlocked
 
     readonly property bool engaged: outline.selected || frameHover.hovered
+    readonly property bool rounded: Lithic.shape.corner === "round"
     readonly property real chromeScale: Math.max(0.1, outline.counterScale)
     readonly property real handleSize: Tokens.s3 * outline.chromeScale
     readonly property real stripGap: Tokens.s2 * outline.chromeScale
-    readonly property real stripHeight: (Tokens.s6 + Tokens.s1) * outline.chromeScale
-    readonly property real stripWidth: Math.min(outline.width,
-        Math.max(Tokens.s7 * 7 * outline.chromeScale,
-            Math.min(outline.box.width, Tokens.s7 * 9 * outline.chromeScale)))
+    readonly property real stripHeight: contextBar.implicitHeight * outline.chromeScale
+    readonly property real stripWidth: contextBar.implicitWidth * outline.chromeScale
     readonly property bool stripBelow: outline.box.y
         < outline.stripHeight + outline.stripGap
     readonly property real stripX: Math.max(0, Math.min(
-        outline.box.x, outline.width - outline.stripWidth))
+        outline.box.x + (outline.box.width - outline.stripWidth) / 2,
+        outline.width - outline.stripWidth))
     readonly property real stripY: outline.stripBelow
         ? Math.min(outline.height - outline.stripHeight,
             outline.box.y + outline.box.height + outline.stripGap)
@@ -47,7 +51,7 @@ Item {
     function showLocked() {
         outline.lockNotice = true;
         lockNoticeTimer.restart();
-        lockPulse.restart();
+        contextBar.pulseLock();
     }
     onTargetLockedChanged: if (!outline.targetLocked)
         outline.lockNotice = false
@@ -63,10 +67,10 @@ Item {
         y: outline.box.y
         width: outline.box.width
         height: outline.box.height
-        radius: outline.radius
+        radius: outline.rounded ? outline.radius : 0
         color: "transparent"
         border.width: Tokens.border
-        border.color: outline.selected ? Tokens.ink : Tokens.lineStrong
+        border.color: outline.selected ? Lithic.gold : Lithic.alpha(Lithic.fg, 0.55)
         opacity: outline.engaged ? 1 : 0
         Behavior on opacity {
             NumberAnimation { duration: Tokens.dur(140); easing.type: Easing.OutCubic }
@@ -148,11 +152,15 @@ Item {
                 : outline.box.height - height / 2)
             width: outline.handleSize
             height: outline.handleSize
-            radius: width / 2
+            radius: outline.rounded ? width / 2 : 1
             color: handleArea.containsMouse || (outline.targetItem
-                && outline.targetItem.resizing) ? Tokens.bone : Tokens.paper
+                && outline.targetItem.resizing) ? Lithic.gold : Lithic.fg
             border.width: Tokens.border
-            border.color: Tokens.ink
+            border.color: Lithic.ground
+            scale: handleArea.containsMouse ? 1.3 : 1
+            Behavior on scale {
+                NumberAnimation { duration: Lithic.duration(LithicTokens.motion.hoverIn); easing.type: Easing.OutCubic }
+            }
 
             MouseArea {
                 id: handleArea
@@ -199,107 +207,20 @@ Item {
         }
     }
 
-    Rectangle {
-        id: actionStrip
-        visible: outline.selected && outline.primary
+    StageContextBar {
+        id: contextBar
         x: outline.stripX
         y: outline.stripY
-        width: outline.stripWidth
-        height: outline.stripHeight
-        radius: Tokens.radius * outline.chromeScale
-        color: Tokens.paper
-        border.width: Tokens.border
-        border.color: Tokens.line
-
-        readonly property bool compactActions: actionStrip.width
-            < Tokens.s7 * 8 * outline.chromeScale
-
-        Row {
-            id: stripRow
-            anchors {
-                fill: parent
-                leftMargin: Tokens.s3 * outline.chromeScale
-                rightMargin: Tokens.s1 * outline.chromeScale
-            }
-            spacing: Tokens.s2 * outline.chromeScale
-
-            Text {
-                id: stripLockGlyph
-                visible: outline.targetLocked
-                width: visible ? implicitWidth : 0
-                height: actionStrip.height
-                verticalAlignment: Text.AlignVCenter
-                text: "\uF023"
-                color: outline.lockNotice ? Tokens.bone : Tokens.inkDim
-                font.family: Tokens.mono
-                font.pixelSize: Tokens.fSmall * outline.chromeScale
-                transformOrigin: Item.Center
-            }
-
-            SequentialAnimation {
-                id: lockPulse
-                NumberAnimation {
-                    target: stripLockGlyph
-                    property: "scale"
-                    to: 1.35
-                    duration: Tokens.dur(90)
-                    easing.type: Easing.OutCubic
-                }
-                NumberAnimation {
-                    target: stripLockGlyph
-                    property: "scale"
-                    to: 1
-                    duration: Tokens.dur(180)
-                    easing.type: Easing.OutBack
-                }
-            }
-
-            Text {
-                width: Math.max(0, actionStrip.width
-                    - stripLockGlyph.width - lockButton.width
-                    - settingsButton.width - removeButton.width
-                    - stripRow.spacing * 4
-                    - (Tokens.s3 + Tokens.s1) * outline.chromeScale)
-                height: actionStrip.height
-                verticalAlignment: Text.AlignVCenter
-                text: outline.lockNotice ? qsTr("Locked") : outline.title
-                color: Tokens.ink
-                elide: Text.ElideRight
-                maximumLineCount: 1
-                font.family: Tokens.ui
-                font.pixelSize: Tokens.fSmall * outline.chromeScale
-                font.weight: Font.DemiBold
-            }
-
-            StripButton {
-                id: lockButton
-                available: !!outline.targetItem
-                    && typeof outline.targetItem.stageToggleLock === "function"
-                icon: outline.targetLocked ? "\uF09C" : "\uF023"
-                label: outline.targetLocked ? qsTr("Unlock") : qsTr("Lock")
-                compact: actionStrip.compactActions
-                onAct: {
-                    if (outline.targetItem
-                            && typeof outline.targetItem.stageToggleLock === "function")
-                        outline.targetItem.stageToggleLock();
-                }
-            }
-            StripButton {
-                id: settingsButton
-                icon: "\uF013"
-                label: qsTr("Settings")
-                compact: actionStrip.compactActions
-                onAct: outline.settings()
-            }
-            StripButton {
-                id: removeButton
-                icon: "\u00D7"
-                label: qsTr("Remove")
-                compact: actionStrip.compactActions
-                destructive: true
-                onAct: outline.remove()
-            }
-        }
+        transformOrigin: Item.TopLeft
+        scale: outline.chromeScale
+        shown: outline.selected && outline.primary
+        itemId: outline.itemId
+        title: outline.title
+        targetItem: outline.targetItem
+        provider: outline.provider
+        lockNotice: outline.lockNotice
+        onSettings: outline.settings()
+        onRemove: outline.remove()
     }
 
     Rectangle {
@@ -325,79 +246,6 @@ Item {
             font.family: Tokens.mono
             font.pixelSize: Tokens.fMicro * outline.chromeScale
             font.weight: Font.DemiBold
-        }
-    }
-
-    component StripButton: Rectangle {
-        id: button
-        property string icon: ""
-        property string label: ""
-        property bool compact: false
-        property bool available: true
-        property bool destructive: false
-        signal act()
-
-        visible: button.available
-        width: !button.available ? 0 : button.compact
-            ? Tokens.s6 * outline.chromeScale
-            : buttonContent.implicitWidth + Tokens.s3 * 2 * outline.chromeScale
-        height: actionStrip.height
-        color: buttonArea.pressed ? Tokens.tint16
-            : buttonArea.containsMouse ? Tokens.tint10 : "transparent"
-
-        Row {
-            id: buttonContent
-            anchors.centerIn: parent
-            spacing: Tokens.s1 * outline.chromeScale
-            Text {
-                anchors.verticalCenter: parent.verticalCenter
-                text: button.icon
-                color: button.destructive && buttonArea.containsMouse
-                    ? Tokens.alert : button.compact ? Tokens.ink : Tokens.inkDim
-                font.family: Tokens.mono
-                // Alone in a compact strip the glyph is the whole label.
-                font.pixelSize: (button.compact ? Tokens.fBody : Tokens.fMicro)
-                    * outline.chromeScale
-            }
-            Text {
-                visible: !button.compact
-                text: button.label
-                color: button.destructive && buttonArea.containsMouse
-                    ? Tokens.alert : Tokens.inkDim
-                font.family: Tokens.ui
-                font.pixelSize: Tokens.fMicro * outline.chromeScale
-                font.weight: Font.DemiBold
-            }
-        }
-
-        Rectangle {
-            z: 2
-            visible: button.compact && buttonArea.containsMouse
-            x: Math.max(-button.x, Math.min(
-                button.width - width, (button.width - width) / 2))
-            y: button.height + Tokens.s1 * outline.chromeScale
-            width: tipText.implicitWidth + Tokens.s3 * outline.chromeScale
-            height: Tokens.s5 * outline.chromeScale
-            radius: Tokens.radius * outline.chromeScale
-            color: Tokens.paper
-            border.width: Tokens.border
-            border.color: Tokens.line
-            Text {
-                id: tipText
-                anchors.centerIn: parent
-                text: button.label
-                color: Tokens.ink
-                font.family: Tokens.ui
-                font.pixelSize: Tokens.fMicro * outline.chromeScale
-            }
-        }
-
-        MouseArea {
-            id: buttonArea
-            anchors.fill: parent
-            hoverEnabled: true
-            cursorShape: Qt.PointingHandCursor
-            onClicked: button.act()
         }
     }
 }

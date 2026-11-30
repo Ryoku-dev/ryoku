@@ -28,6 +28,11 @@ Singleton {
     property string inspecting: ""
     property string inspectingBack: "widgets"
     property string depthPick: ""
+    // The X-ray view: the scene shown as its exploded planes over the card.
+    property bool xray: false
+    // The Scene tab a hand-off asks for ("layers" from the strip); the page
+    // takes it on opening and clears it.
+    property string sceneTab: ""
 
     readonly property bool active: root.mode !== ""
     readonly property bool widgets: root.mode === "widgets"
@@ -41,6 +46,7 @@ Singleton {
         root.panel = "";
         root.section = section ? "" + section : "widgets";
         root.inspecting = "";
+        root.xray = false;
         root.inspectingBack = "widgets";
         root.monitor = "" + (monitor || "");
         root.mode = "widgets";
@@ -57,6 +63,7 @@ Singleton {
         root.inspecting = "";
         root.inspectingBack = "widgets";
         root.depthPick = "";
+        root.xray = false;
         root.left();
     }
 
@@ -118,6 +125,10 @@ Singleton {
         if (root.panel !== "") {
             root.panel = "";
             return "panel";
+        }
+        if (root.xray) {
+            root.xray = false;
+            return "xray";
         }
         if (root.selection.length > 0) {
             root.selection = [];

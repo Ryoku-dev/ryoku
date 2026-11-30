@@ -1,6 +1,7 @@
 import QtQuick
 import QtQuick.Layouts
 import Quickshell
+import Lithic
 import stage
 import stage.services
 import stage.modules.common
@@ -48,6 +49,10 @@ Item {
         root.toolbarRightLimit - root.toolbarLeftLimit)
     readonly property var visibleExtraSections: Config.extraSections.filter(
         section => section.hidden !== true)
+    // A provider section marked `lead` (Scene) opens the row; the rest follow
+    // the built-in catalogues.
+    readonly property var leadSections: root.visibleExtraSections.filter(section => section.lead === true)
+    readonly property var tailSections: root.visibleExtraSections.filter(section => section.lead !== true)
     // Keep labels at their real size. When the drawer narrows a 1280px screen,
     // low-priority labels fold to icons and stay named by tooltips.
     readonly property bool compactToolbar: root.toolbarAvailableWidth < 1040
@@ -177,240 +182,278 @@ Item {
         width: root.toolbarVisualWidth
         height: root.toolbarVisualHeight
 
-        Toolbar {
+        // The toolbar plate, in the desktop's style: the pane's plane and
+        // stroke, cut or rounded by the library.
+        CutRect {
             id: toolbar
-            // Stay attached to the card's top edge.  The old placement used
-            // a fraction of the whole top band, which left a large dead gap
-            // on tall monitors and made the toolbar appear centred between
-            // the bar and the wallpaper instead of belonging to the wallpaper.
+            readonly property var planes: Lithic.planes()
             x: 0
             y: 0
+            implicitWidth: toolbarRow.implicitWidth + LithicTokens.space.s2 * 2
+            implicitHeight: Appearance.sizes.toolbarHeight
             width: implicitWidth
             height: implicitHeight
             scale: root.toolbarScale
             transformOrigin: Item.TopLeft
-            spacing: Appearance.sizes.space2
+            cut: LithicTokens.cut.mid
+            fill: toolbar.planes.pane
+            strokeWidth: 1
+            strokeColor: toolbar.planes.paneStroke !== undefined && toolbar.planes.paneStroke !== null
+                ? toolbar.planes.paneStroke : Lithic.vein
 
-
-            // The output name replaces the old one-item Desktop tab. With
-            // several outputs it cycles the edit target; with one it remains
-            // a stable label for the canvas being framed.
-            IconAndTextToolbarButton {
-                id: monitorButton
-                readonly property var screens: Quickshell.screens
-                opacity: root.slotReveal(0)
-                scale: (monitorButton.down ? 0.96 : 1) * root.slotScale(0)
-                Layout.alignment: Qt.AlignVCenter
-                iconText: "monitor"
-                text: GlobalStates.editModeMonitor !== ""
-                    ? GlobalStates.editModeMonitor
-                    : (monitorButton.screens.length > 0 ? monitorButton.screens[0].name : Translation.tr("Display"))
-                compact: root.compactToolbar && monitorButton.screens.length > 1
-                maximumLabelWidth: 120
-                pointingHandCursor: monitorButton.screens.length > 1
-                onClicked: {
-                    const names = Array.from(monitorButton.screens).map(screen => screen.name);
-                    if (names.length < 2)
-                        return;
-                    const at = names.indexOf(GlobalStates.editModeMonitor);
-                    GlobalStates.switchEditMonitor(names[(at + 1) % names.length]);
-                }
-
-                StyledToolTip {
-                    requireOverlay: false
-                    text: monitorButton.screens.length > 1
-                        ? Translation.tr("Edit the next display")
-                        : Translation.tr("Editing %1").arg(monitorButton.text)
-                }
-            }
-
-            Rectangle {
-            opacity: root.slotReveal(0)
-            scale: root.slotScale(0)
-            Layout.alignment: Qt.AlignVCenter
-            Layout.leftMargin: Appearance.sizes.space1
-            Layout.rightMargin: Appearance.sizes.space1
-            implicitWidth: 1
-            implicitHeight: Appearance.sizes.space5
-            color: Appearance.colors.colOutline
-        }
-
-        // The catalogue choices stay one semantic group. On a constrained
-        // screen the same controls fold to icons instead of scaling their type
-        // below the legibility floor; every folded chip remains named on hover.
-            Rectangle {
-            id: sectionGroup
-            opacity: root.slotReveal(1)
-            scale: root.slotScale(1)
-            Layout.alignment: Qt.AlignVCenter
-            implicitWidth: sectionRow.implicitWidth
-            implicitHeight: Appearance.sizes.controlHeight
-            radius: Appearance.rounding.small
-            color: "transparent"
-
-            component SectionChip: IconAndTextToolbarButton {
-                id: chip
-                required property string section
-                property string page: ""
-                property string tooltip: ""
-                readonly property bool open: GlobalStates.editDrawerOpen && GlobalStates.editDrawerSection === chip.section
-
-                Layout.fillHeight: false
-                compact: root.compactToolbar
-                maximumLabelWidth: 96
-                toggled: chip.open
-                onClicked: {
-                    if (chip.open) {
-                        root.drawerToggleRequested();
-                        return;
-                    }
-                    root.drawerPageRequested(chip.section, chip.page);
-                }
-
-                StyledToolTip {
-                    requireOverlay: false
-                    text: chip.tooltip !== "" ? chip.tooltip : chip.text
-                }
+            component Rule: Rectangle {
+                anchors.verticalCenter: parent ? parent.verticalCenter : undefined
+                width: 1
+                height: 22
+                color: Lithic.vein
             }
 
             Row {
-                id: sectionRow
+                id: toolbarRow
                 anchors.centerIn: parent
-                spacing: Appearance.sizes.space1
+                spacing: LithicTokens.space.s1
 
-                SectionChip {
-                    section: "widgets"
-                    iconText: "widgets"
-                    text: Translation.tr("Widgets")
-                    tooltip: Translation.tr("Desktop widgets")
-                }
-                // The wallpaper on its own: which picture each screen shows,
-                // which one the colours come from, and how the desktop card
-                // sits while framing.
-                SectionChip {
-                    section: "wallpaper"
-                    iconText: "wallpaper"
-                    text: Translation.tr("Wallpaper")
-                    tooltip: GlobalStates.editLockPreview
-                        ? Translation.tr("Lock screen wallpaper")
-                        : Translation.tr("Wallpaper, position and screens")
-                }
-                SectionChip {
-                    section: "style"
-                    iconText: "palette"
-                    text: Translation.tr("Style")
-                    tooltip: Translation.tr("Style presets, and a way to your colours")
-                }
-                SectionChip {
-                    section: "dock"
-                    iconText: "dock"
-                    text: Translation.tr("Dock")
-                    tooltip: Translation.tr("Dock design, apps and behaviour")
-                }
-                // Whatever the provider folds in beside them (Config.extraSections).
-                Repeater {
-                    model: root.visibleExtraSections
-                    delegate: SectionChip {
-                        required property var modelData
-                        section: modelData.section
-                        iconText: modelData.icon
-                        text: modelData.label
-                        tooltip: modelData.tooltip
+                // The output name replaces the old one-item Desktop tab. With
+                // several outputs it cycles the edit target; with one it
+                // remains a stable label for the canvas being framed.
+                EditToolButton {
+                    id: monitorButton
+                    readonly property var screens: Quickshell.screens
+                    anchors.verticalCenter: parent.verticalCenter
+                    opacity: root.slotReveal(0)
+                    scale: root.slotScale(0)
+                    glyph: "monitor"
+                    text: GlobalStates.editModeMonitor !== ""
+                        ? GlobalStates.editModeMonitor
+                        : (monitorButton.screens.length > 0 ? monitorButton.screens[0].name : Translation.tr("Display"))
+                    compact: root.compactToolbar && monitorButton.screens.length > 1
+                    tooltip: monitorButton.screens.length > 1
+                        ? Translation.tr("Edit the next display")
+                        : Translation.tr("Editing %1").arg(monitorButton.text)
+                    onClicked: {
+                        const names = Array.from(monitorButton.screens).map(screen => screen.name);
+                        if (names.length < 2)
+                            return;
+                        const at = names.indexOf(GlobalStates.editModeMonitor);
+                        GlobalStates.switchEditMonitor(names[(at + 1) % names.length]);
                     }
                 }
+
+                Rule {
+                    opacity: root.slotReveal(0)
+                }
+
+                // The catalogues, one semantic group. The provider's lead
+                // section (Scene) comes first and keeps its label even when the
+                // others fold to icons on a narrow screen.
+                Row {
+                    id: sectionGroup
+                    anchors.verticalCenter: parent.verticalCenter
+                    opacity: root.slotReveal(1)
+                    scale: root.slotScale(1)
+                    spacing: LithicTokens.space.s1
+
+                    component SectionChip: EditToolButton {
+                        id: chip
+                        required property string section
+                        property string page: ""
+                        readonly property bool open: GlobalStates.editDrawerOpen
+                            && GlobalStates.editDrawerSection === chip.section
+                        anchors.verticalCenter: parent ? parent.verticalCenter : undefined
+                        compact: root.compactToolbar && !chip.signature
+                        toggled: chip.open
+                        onClicked: {
+                            if (chip.open) {
+                                root.drawerToggleRequested();
+                                return;
+                            }
+                            root.drawerPageRequested(chip.section, chip.page);
+                        }
+                    }
+
+                    Repeater {
+                        model: root.leadSections
+                        delegate: SectionChip {
+                            required property var modelData
+                            section: modelData.section
+                            glyph: modelData.icon
+                            text: modelData.label
+                            tooltip: modelData.tooltip
+                            signature: modelData.signature === true
+                            badge: modelData.badge ?? null
+                        }
+                    }
+                    SectionChip {
+                        section: "widgets"
+                        glyph: "widgets"
+                        text: Translation.tr("Widgets")
+                        tooltip: Translation.tr("Add, arrange and set up desktop widgets")
+                    }
+                    // The wallpaper on its own: which picture each screen
+                    // shows and how the desktop card sits while framing.
+                    SectionChip {
+                        section: "wallpaper"
+                        glyph: "wallpaper"
+                        text: Translation.tr("Wallpaper")
+                        tooltip: GlobalStates.editLockPreview
+                            ? Translation.tr("Lock screen wallpaper")
+                            : Translation.tr("Wallpaper, position and screens")
+                    }
+                    Repeater {
+                        model: root.tailSections
+                        delegate: SectionChip {
+                            required property var modelData
+                            section: modelData.section
+                            glyph: modelData.icon
+                            text: modelData.label
+                            tooltip: modelData.tooltip
+                        }
+                    }
+                    SectionChip {
+                        section: "dock"
+                        glyph: "dock"
+                        text: Translation.tr("Dock")
+                        tooltip: Translation.tr("Dock design, apps and behaviour")
+                    }
+                    SectionChip {
+                        section: "style"
+                        glyph: "palette"
+                        text: Translation.tr("Style")
+                        tooltip: Translation.tr("Style presets, and a way to your colours")
+                    }
+                }
+
+                Rule {
+                    opacity: root.slotReveal(2)
+                }
+
+                // X-ray: the scene opened into its planes over the card.
+                EditToolButton {
+                    id: xrayButton
+                    readonly property var provider: Config.widgetProvider
+                    visible: !!xrayButton.provider && xrayButton.provider.xrayAvailable === true
+                    anchors.verticalCenter: parent.verticalCenter
+                    opacity: root.slotReveal(2)
+                    scale: root.slotScale(2)
+                    glyph: "view_in_ar"
+                    text: Translation.tr("X-ray")
+                    compact: root.compactToolbar
+                    toggled: !!xrayButton.provider && xrayButton.provider.xray === true
+                    tooltip: Translation.tr("See the desktop as its layers (X)")
+                    onClicked: xrayButton.provider.setXray(!xrayButton.provider.xray)
+                }
+
+                // Edge snapping, drawn as state: the guides a dragged widget
+                // latches onto.
+                EditToolButton {
+                    id: snapButton
+                    anchors.verticalCenter: parent.verticalCenter
+                    opacity: root.slotReveal(3)
+                    scale: root.slotScale(3)
+                    compact: true
+                    glyph: Config.widgetSnapEnabled ? "grid_guides" : "grid_off"
+                    toggled: Config.widgetSnapEnabled
+                    tooltip: Config.widgetSnapEnabled
+                        ? Translation.tr("Edge snapping on")
+                        : Translation.tr("Edge snapping off")
+                    onClicked: root.snapToggleRequested()
+                }
+
+                Rule {
+                    opacity: root.slotReveal(4)
+                }
+
+                // Disabled rather than hidden when their stack is empty, so the
+                // toolbar never slides under the pointer on the first edit.
+                IconPlaque {
+                    id: undoButton
+                    anchors.verticalCenter: parent.verticalCenter
+                    opacity: root.slotReveal(4)
+                    scale: root.slotScale(4)
+                    kind: "quiet"
+                    small: true
+                    glyph: "undo"
+                    accessibleName: Translation.tr("Undo (Ctrl+Z)")
+                    enabled: GlobalStates.editCanUndo
+                    onClicked: root.undoRequested()
+                }
+                IconPlaque {
+                    id: redoButton
+                    anchors.verticalCenter: parent.verticalCenter
+                    opacity: root.slotReveal(5)
+                    scale: root.slotScale(5)
+                    kind: "quiet"
+                    small: true
+                    glyph: "redo"
+                    accessibleName: Translation.tr("Redo (Ctrl+Shift+Z)")
+                    enabled: GlobalStates.editCanRedo
+                    onClicked: root.redoRequested()
+                }
+
+                // The labelled exit is the permanent primary action.
+                Plaque {
+                    id: doneButton
+                    anchors.verticalCenter: parent.verticalCenter
+                    opacity: root.slotReveal(6)
+                    scale: root.slotScale(6)
+                    kind: "gold"
+                    small: true
+                    glyph: "check"
+                    text: Translation.tr("Done")
+                    onClicked: root.doneRequested()
+                }
             }
         }
+    }
 
-        // Edge snapping, drawn as state. It reads and toggles the key Settings
-        // already offers rather than a switch of its own. Icon-only: the
-        // toolbar's width is the card's inset and the labels beside it already
-        // spend the words.
-            IconToolbarButton {
-            id: snapButton
-            opacity: root.slotReveal(2)
-            scale: (snapButton.down ? 0.96 : 1) * root.slotScale(2)
-            Layout.alignment: Qt.AlignVCenter
-            // The guides ARE the feature - the dot lattice and the alignment
-            // lines a dragged widget latches onto. The alignment glyph this
-            // used to carry says "align these to the left", which is a
-            // different thing and the wrong promise.
-            text: Config.widgetSnapEnabled ? "grid_guides" : "grid_off"
-            toggled: Config.widgetSnapEnabled
-            onClicked: root.snapToggleRequested()
+    // ── Under the card: the stage strip, the scene's layers in order ─────────
+    // It rides the card the way the toolbar does, and arrives in the same
+    // cascade. The lock screen has no scene, so the strip stands down there.
+    readonly property alias stripItem: stripHost
+    Item {
+        id: stripHost
+        readonly property var provider: Config.widgetProvider
+        readonly property bool wanted: !!stripHost.provider && !GlobalStates.editLockPreview
+        x: root.card.x
+        y: root.card.y + root.card.height + root.toolbarGap
+        width: stripHost.wanted ? root.card.width : 0
+        height: stripHost.wanted ? Appearance.sizes.stageStripHeight : 0
+        opacity: root.slotReveal(3)
+        scale: root.slotScale(3)
+        transformOrigin: Item.Top
 
-            StyledToolTip {
-                requireOverlay: false
-                text: Config.widgetSnapEnabled
-                    ? Translation.tr("Edge snapping on")
-                    : Translation.tr("Edge snapping off")
-            }
+        Loader {
+            anchors.fill: parent
+            active: stripHost.wanted
+            sourceComponent: stripHost.provider ? stripHost.provider.stripComponent : null
         }
+    }
 
-            Rectangle {
-            opacity: root.slotReveal(3)
-            scale: root.slotScale(3)
-            Layout.alignment: Qt.AlignVCenter
-            Layout.leftMargin: Appearance.sizes.space1
-            Layout.rightMargin: Appearance.sizes.space1
-            implicitWidth: 1
-            implicitHeight: Appearance.sizes.space5
-            color: Appearance.colors.colOutline
+    // ── Over the card: X-ray ─────────────────────────────────────────────────
+    // Loaded while it is wanted and for as long as its fold back takes, so the
+    // planes close into the card instead of vanishing.
+    readonly property alias xrayItem: xrayHost
+    Item {
+        id: xrayHost
+        readonly property var provider: Config.widgetProvider
+        readonly property bool wanted: !!xrayHost.provider && xrayHost.provider.xray === true
+            && !GlobalStates.editLockPreview
+        x: root.card.x
+        y: root.card.y
+        width: xrayLoader.active ? root.card.width : 0
+        height: xrayLoader.active ? root.card.height : 0
+
+        Loader {
+            id: xrayLoader
+            anchors.fill: parent
+            active: xrayHost.wanted || (!!xrayLoader.item && xrayLoader.item.morph > 0.001)
+            sourceComponent: xrayHost.provider ? xrayHost.provider.xrayComponent : null
         }
-
-        // The two the keyboard already offers, for a pointer that never
-        // reaches for it. Disabled rather than hidden when their stack is
-        // empty: a button that comes and goes moves every other button on the
-        // toolbar with it, and the toolbar is centred on the card, so the whole
-        // row would slide under the pointer on the first edit.
-            IconToolbarButton {
-            id: undoButton
-            // RippleButton dims a disabled button through this same property,
-            // and an outer binding replaces its rule rather than joining it -
-            // so the dimming is multiplied back in by hand.
-            opacity: root.slotReveal(4) * (undoButton.enabled ? 1 : 0.4)
-            scale: (undoButton.down ? 0.96 : 1) * root.slotScale(4)
-            Layout.alignment: Qt.AlignVCenter
-            text: "undo"
-            enabled: GlobalStates.editCanUndo
-            onClicked: root.undoRequested()
-
-            StyledToolTip {
-                requireOverlay: false
-                text: Translation.tr("Undo (Ctrl+Z)")
-            }
-        }
-
-            IconToolbarButton {
-            id: redoButton
-            opacity: root.slotReveal(5) * (redoButton.enabled ? 1 : 0.4)
-            scale: (redoButton.down ? 0.96 : 1) * root.slotScale(5)
-            Layout.alignment: Qt.AlignVCenter
-            text: "redo"
-            enabled: GlobalStates.editCanRedo
-            onClicked: root.redoRequested()
-
-            StyledToolTip {
-                requireOverlay: false
-                text: Translation.tr("Redo (Ctrl+Shift+Z)")
-            }
-        }
-
-        // The labelled exit is the permanent primary action.
-            IconAndTextToolbarButton {
-            id: doneButton
-            opacity: root.slotReveal(6)
-            scale: (doneButton.down ? 0.96 : 1) * root.slotScale(6)
-            Layout.alignment: Qt.AlignVCenter
-            iconText: "done"
-            text: Translation.tr("Done")
-            colBackground: Appearance.colors.colSecondary
-            colBackgroundHover: Appearance.colors.colSecondaryHover
-            colBackgroundActive: Appearance.colors.colSecondaryActive
-            colRipple: Appearance.colors.colOnSecondaryContainer
-            colText: Appearance.colors.colOnSecondary
-            borderColor: Appearance.colors.colSecondary
-            onClicked: root.doneRequested()
-        }
+        Binding {
+            target: xrayLoader.item
+            property: "shown"
+            value: xrayHost.wanted
+            when: xrayLoader.item !== null
         }
     }
 

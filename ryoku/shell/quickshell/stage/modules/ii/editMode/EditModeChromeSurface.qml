@@ -156,6 +156,14 @@ PanelWindow {
         Region {
             item: chrome.guideItem
         }
+        // The stage strip under the card, and X-ray over it while open. A
+        // closed X-ray is a zero-sized item and takes nothing from the desktop.
+        Region {
+            item: chrome.stripItem
+        }
+        Region {
+            item: chrome.xrayItem
+        }
     }
 
     // The drawer's reveal, handed to the surface that owns the desktop: a
