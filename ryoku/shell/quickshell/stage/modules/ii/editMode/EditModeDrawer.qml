@@ -9,7 +9,6 @@ import stage.services
 import stage.modules.common
 import stage.modules.common.widgets
 import stage.modules.common.functions
-import stage.modules.ii.background.widgets
 import stage.modules.ii.background.shortcuts
 import shell.services as ShellServices
 import Lithic as L
@@ -342,9 +341,9 @@ Item {
     }
 
     // The catalogue's categories, named and ordered as Settings names and
-    // orders them. A category the registry hands out that is not listed here -
-    // an extension's own - gets one of its own at the end, so a widget can
-    // never be added to the registry and then be missing from this list.
+    // orders them. A category the roster hands out that is not listed here -
+    // a store set's own - gets one of its own at the end, so a widget can
+    // never be installed and then be missing from this list.
     readonly property var widgetCategoryOrder: [
         { "key": "Clock", "title": Translation.tr("Clocks"), "icon": "schedule" },
         { "key": "Media", "title": Translation.tr("Media players"), "icon": "play_circle" },
@@ -381,38 +380,11 @@ Item {
         return groups.filter(group => group.items.length > 0);
     }
 
-    readonly property var widgetGroups: {
-        // With Ryoku's store mounted the catalogue is Ryoku's roster: the
-        // desktop's real widgets, grouped by their own set names. The
-        // reference's registry only serves the island's self-contained mode.
-        if (Config.widgetProvider)
-            return root.groupRows(Config.widgetCatalogue);
-        const groups = [];
-        const byKey = {};
-        for (const category of root.widgetCategoryOrder) {
-            const group = { "key": category.key, "title": category.title, "icon": category.icon, "items": [] };
-            groups.push(group);
-            byKey[category.key] = group;
-            for (const alias of (category.merge ?? []))
-                byKey[alias] = group;
-        }
-        for (const widget of (WidgetsRegistry.allWidgets ?? [])) {
-            const key = widget?.category ?? "";
-            let group = byKey[key];
-            if (!group) {
-                group = {
-                    "key": key === "" ? "other" : key,
-                    "title": key === "" ? Translation.tr("Other") : key,
-                    "icon": "widgets",
-                    "items": []
-                };
-                byKey[key] = group;
-                groups.push(group);
-            }
-            group.items.push(widget);
-        }
-        return groups.filter(group => group.items.length > 0);
-    }
+    // The catalogue is Ryoku's roster: the desktop's real widgets, its own and
+    // every installed set's, grouped by category. Without a provider mounted
+    // there is no desktop to list.
+    readonly property var widgetGroups: Config.widgetProvider
+        ? root.groupRows(Config.widgetCatalogue) : []
 
     function widgetGroupByKey(key) {
         return root.widgetGroups.find(group => group.key === key) ?? null;

@@ -10,18 +10,34 @@ import (
 // shellRequirement is one selection that names something neither shipped nor
 // installed. Category and ID name the catalogue item that provides it, empty
 // when no item does; Available says that item can be installed here now.
+// Paused marks a part whose item is listed but paused: its selection is kept.
 type shellRequirement struct {
 	Selection string `json:"selection"`
 	Value     string `json:"value"`
 	Category  string `json:"category"`
 	ID        string `json:"id"`
 	Available bool   `json:"available"`
+	Paused    bool   `json:"paused,omitempty"`
 }
 
+// shellsRequireResult is one shells-require run. Kept lists the parts whose
+// owning item is listed but paused: their selection stays, Ryoku's own part
+// draws meanwhile, and a later run installs the item once it is unpaused.
 type shellsRequireResult struct {
 	Missing   []shellRequirement `json:"missing"`
 	Installed []shellRequirement `json:"installed"`
 	FellBack  []shellRequirement `json:"fellBack"`
+	Kept      []shellRequirement `json:"kept"`
+}
+
+// pausedPart reports a part whose owning catalogue item is listed but paused.
+// The bar and the subshell still fall back, as do parts nothing offers.
+func pausedPart(selection string, offer shellOffer, offered bool) bool {
+	return offered && selection != "barStyle" && selection != "subshell" && offer.Entry.DownloadPaused
+}
+
+func keptRequirementMessage(requirement shellRequirement) string {
+	return fmt.Sprintf("%s is paused; keeping %s selection until it can be installed", requirement.ID, requirement.Selection)
 }
 
 // shellOffer is one catalogue item that may serve a selection.
@@ -140,6 +156,7 @@ func findMissingShellSelections(ctx context.Context, cache *Cache, catalogue she
 		if offered {
 			requirement.Category, requirement.ID = offer.Category, offer.Entry.ID
 			requirement.Available = offer.Installable
+			requirement.Paused = pausedPart(selection, offer, offered)
 		}
 		missing = append(missing, requirement)
 	}
@@ -215,7 +232,7 @@ func runShellsRequire(install, fallback bool) (shellsRequireResult, error) {
 	ctx := context.Background()
 	cache := newRevampedCache()
 	result := shellsRequireResult{
-		Missing: []shellRequirement{}, Installed: []shellRequirement{}, FellBack: []shellRequirement{},
+		Missing: []shellRequirement{}, Installed: []shellRequirement{}, FellBack: []shellRequirement{}, Kept: []shellRequirement{},
 	}
 	var failures []error
 	if install {
@@ -251,12 +268,17 @@ func runShellsRequire(install, fallback bool) (shellsRequireResult, error) {
 			return result, err
 		}
 		for _, requirement := range remaining {
+			if requirement.Paused {
+				result.Kept = append(result.Kept, requirement)
+				continue
+			}
 			if err := fallBackShellSelection(ctx, cache, catalogue, requirement); err != nil {
 				return result, err
 			}
 			result.FellBack = append(result.FellBack, requirement)
 		}
-		// Everything unserved has a fallback now, so failed installs are settled.
+		// Everything unserved has a fallback now, or waits for its paused item,
+		// so failed installs are settled.
 		failures = nil
 	}
 	// An install pass may also have migrated legacy installs, so it always syncs.

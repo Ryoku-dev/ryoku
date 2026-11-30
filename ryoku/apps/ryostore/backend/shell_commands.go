@@ -50,6 +50,9 @@ func runShellsRequireCommand(w io.Writer, args []string) error {
 		}
 		fmt.Fprintf(w, "%s %s: %s\n", requirement.Selection, requirement.Value, state)
 	}
+	for _, requirement := range result.Kept {
+		fmt.Fprintln(w, keptRequirementMessage(requirement))
+	}
 	return err
 }
 

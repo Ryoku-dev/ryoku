@@ -16,8 +16,6 @@ import "weather"
 import "notes"
 import "dayprogress"
 import "shape"
-import "ii"
-import "ii/IiRoster.js" as IiRoster
 import "ContributedWidgets.js" as ContributedWidgets
 import "WindowPresence.js" as WindowPresence
 import Ryoku.PluginKit
@@ -197,12 +195,7 @@ Scope {
         if (n[w])
             return n[w];
         const contributed = ContributedWidgets.find(root.contributedWidgetSets, w);
-        if (contributed)
-            return contributed.record.label;
-        const ii = IiRoster.byPrefix(w);
-        if (ii)
-            return ii.label;
-        return w;
+        return contributed ? contributed.record.label : w;
     }
     function widgetValue(widget, suffix) {
         return Config.get(widget + suffix, root.monitorName);
@@ -273,11 +266,6 @@ Scope {
                 group: entry.set.name
             });
         }
-        const iiFaces = IiRoster.faces;
-        for (var q = 0; q < iiFaces.length; q++) {
-            const f = iiFaces[q];
-            out.push({ id: f.prefix, label: f.label, icon: f.icon, enabled: root.widgetValue(f.prefix, "Enabled") === true, group: "ii widgets" });
-        }
         for (var g = 0; g < order.length; g++) {
             const rows = byGroup[order[g]];
             for (var r = 0; r < rows.length; r++)
@@ -305,11 +293,6 @@ Scope {
             if (ld && ld.item && ld.modelData && ld.modelData.record
                     && ld.modelData.record.prefix === w)
                 return ld.item;
-        }
-        for (var k = 0; k < iiRepeater.count; k++) {
-            const id = iiRepeater.itemAt(k);
-            if (id && id.item && id.modelData && id.modelData.prefix === w)
-                return id.item;
         }
         return null;
     }
@@ -1458,6 +1441,9 @@ Scope {
                             Loader {
                                 id: contributedWidget
                                 property string inkColorA: ""
+                                // A widget that draws its own cards and effects says so, as
+                                // a built-in does, so the slot never flattens it into its layer.
+                                readonly property bool managesOwnEffects: item?.managesOwnEffects === true
                                 source: contributedLoader.set.widgetUrl
                             }
                             Binding { target: contributedWidget.item; property: "faceId"; value: contributedLoader.record.id; when: contributedWidget.item !== null }
@@ -1477,63 +1463,6 @@ Scope {
                                 value: ContributedWidgets.options(
                                     root.widgetValue(contributedLoader.prefix, "Opts"))
                                 when: contributedWidget.item !== null
-                            }
-                        }
-                    }
-                }
-            }
-        }
-
-        // The vendored ii widget library rides the same global slot contract:
-        // Ryoku owns placement, lock and chrome; the ii face paints inside and
-        // keeps its own per-widget options (the Stage Editor edits them).
-        Repeater {
-            id: iiRepeater
-            model: IiRoster.faces
-            delegate: Loader {
-                id: iiLoader
-                required property var modelData
-                anchors.fill: parent
-                z: root.widgetZ(iiLoader.modelData.prefix)
-                active: root.widgetsShown && root.reloadReady
-                    && (root.widgetValue(iiLoader.modelData.prefix, "Enabled") === true)
-                sourceComponent: Component {
-                    Item {
-                        anchors.fill: parent
-                        WidgetSlot {
-                            id: iiSlot
-                            widget: iiLoader.modelData.prefix
-                            monitor: root.monitorName
-                            depthV: root.widgetDepth(iiLoader.modelData.prefix)
-                            spatial: root.stageSpatial
-                            mouseNX: StageCfg.StageBackend.cursorNXFor(root.screen.name)
-                            mouseNY: StageCfg.StageBackend.cursorNYFor(root.screen.name)
-                            z: root.widgetZ(iiLoader.modelData.prefix)
-                            visible: true
-                            anchor: root.widgetValue(iiLoader.modelData.prefix, "Anchor")
-                            freeX: root.widgetValue(iiLoader.modelData.prefix, "X")
-                            freeY: root.widgetValue(iiLoader.modelData.prefix, "Y")
-                            locked: root.widgetValue(iiLoader.modelData.prefix, "Locked")
-                            composing: root.stageComposing
-                            stageController: stageSelection
-                            gridSize: root.editGridSize
-                            snapEnabled: root.editGridSnap
-                            bg: Config[iiLoader.modelData.prefix + "Bg"]
-                            scaleCfg: root.widgetValue(iiLoader.modelData.prefix, "Scale")
-                            radiusOverride: Config[iiLoader.modelData.prefix + "Radius"]
-                            pad: Config[iiLoader.modelData.prefix + "Pad"] >= 0
-                                ? Config[iiLoader.modelData.prefix + "Pad"] : 0
-                            borderWidth: Config[iiLoader.modelData.prefix + "Border"]
-                            borderOpacity: Config[iiLoader.modelData.prefix + "BorderOpacity"]
-                            backingOpacity: Config[iiLoader.modelData.prefix + "BackingOpacity"]
-                            onMenuRequested: (x, y, w) => root.openWidgetMenu(w, x, y)
-                            onDropped: (box) => { win.flashDrop(box); root.stageRecordGesture(iiSlot); }
-                            onResized: root.stageRecordGesture(iiSlot)
-                            IiFaceWidget {
-                                faceId: iiLoader.modelData.id
-                                prefix: iiLoader.modelData.prefix
-                                scaleCfg: root.widgetValue(iiLoader.modelData.prefix, "Scale")
-                                screen: root.screen
                             }
                         }
                     }

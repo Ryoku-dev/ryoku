@@ -67,11 +67,9 @@ PanelWindow {
     // Holding it means no click can take the keyboard away by itself, so the
     // field is released explicitly instead: by the catcher in the chrome for a
     // click on this surface, and by the canvas for one on the desktop.
-    // The catalogue's search field, or a widget's options panel with a text
-    // field in it: either wants the keyboard on this surface, and neither can
-    // have it by asking the compositor on its own.
-    readonly property bool searchFocused: chrome.drawerSearchFocused || root.menuWantsKeyboard
-    readonly property bool menuWantsKeyboard: menuLoader.item ? (menuLoader.item.wantsKeyboard ?? false) : false
+    // The catalogue's search field wants the keyboard on this surface, and
+    // cannot have it by asking the compositor on its own.
+    readonly property bool searchFocused: chrome.drawerSearchFocused
     // Published so the desktop's canvas stands down while the field types and
     // takes the keyboard back the moment it lets go.
     onSearchFocusedChanged: GlobalStates.editSearchFocused = root.searchFocused
@@ -101,8 +99,6 @@ PanelWindow {
     readonly property var drawerGeometry: EditModeLogic.drawerRect(root.viewport, root.progress, GlobalStates.editDrawerProgress, root.width, root.height)
     readonly property var areaGeometry: EditModeLogic.areaRect(root.viewport, root.progress, root.width, root.height)
 
-    // Whether the one widget menu belongs to this screen.
-    readonly property bool menuOpenHere: GlobalStates.editWidgetMenuOpen && GlobalStates.editWidgetMenuScreenName === root.screenName
     readonly property bool barMenuOpenHere: GlobalStates.editBarMenuOpen && GlobalStates.editBarMenuScreenName === root.screenName
 
     readonly property bool barHoverHere: GlobalStates.editBarHoverShown && GlobalStates.editBarHoverScreenName === root.screenName
@@ -627,8 +623,8 @@ PanelWindow {
 
     Item {
         id: menuCloser
-        width: (root.menuOpenHere || root.barMenuOpenHere) ? root.width : 0
-        height: (root.menuOpenHere || root.barMenuOpenHere) ? root.height : 0
+        width: root.barMenuOpenHere ? root.width : 0
+        height: root.barMenuOpenHere ? root.height : 0
     }
 
     // The hovered widget's name, off the bar's body on whichever edge it sits.
@@ -718,46 +714,6 @@ PanelWindow {
                 Behavior on opacity {
                     enabled: !Appearance.reducedMotion
                     animation: Appearance.animation.elementMoveEnter.numberAnimation.createObject(barMenuCard)
-                }
-            }
-        }
-    }
-
-    Loader {
-        id: menuLoader
-        anchors.fill: parent
-        active: root.menuOpenHere
-        z: 10
-        sourceComponent: Item {
-            readonly property bool wantsKeyboard: menuCard.wantsKeyboard
-
-            MouseArea {
-                anchors.fill: parent
-                acceptedButtons: Qt.LeftButton | Qt.RightButton | Qt.MiddleButton
-                onPressed: GlobalStates.closeEditWidgetMenu()
-            }
-            EditWidgetMenu {
-                id: menuCard
-                x: Math.min(Math.max(GlobalStates.editWidgetMenuX, 8), root.width - width - 8)
-                y: Math.min(Math.max(GlobalStates.editWidgetMenuY, 8), root.height - height - 8)
-                canvas: GlobalStates.editWidgetMenuCanvas
-                instanceId: GlobalStates.editWidgetMenuInstanceId
-                onDismissRequested: GlobalStates.closeEditWidgetMenu()
-                // From the corner the pointer is at: the card belongs to a point.
-                transformOrigin: Item.TopLeft
-                scale: 0.85
-                opacity: 0
-                Component.onCompleted: {
-                    scale = 1.0;
-                    opacity = 1.0;
-                }
-                Behavior on scale {
-                    enabled: !Appearance.reducedMotion
-                    animation: Appearance.animation.elementMoveEnter.numberAnimation.createObject(menuCard)
-                }
-                Behavior on opacity {
-                    enabled: !Appearance.reducedMotion
-                    animation: Appearance.animation.elementMoveFast.numberAnimation.createObject(menuCard)
                 }
             }
         }

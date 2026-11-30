@@ -336,6 +336,7 @@ func reconcilers() []reconciler {
 		{i18n.T("quick-settings stage tab"), reconcileStageModule},
 		{i18n.T("ryostage cache"), reconcileRyostageCache},
 		{i18n.T("stage migration leftovers"), reconcileStageLeftovers},
+		{i18n.T("ii widget faces moved to RyoStore"), reconcileIiFacesStore},
 		{i18n.T("retired sidebar settings"), reconcileSidebarRework},
 		{i18n.T("Quick settings layout"), reconcileQuickSettingsLayout},
 		{i18n.T("retired clipboard panel keys"), reconcileRetiredClipboardLayout},

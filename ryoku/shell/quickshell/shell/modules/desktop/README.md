@@ -8,7 +8,7 @@ widgets themselves. Run `ryoku-shell reload` after changing QML.
 ## Where widgets come from
 
 `Desktop.qml` lists every widget in `addItems`, the model behind the Stage
-Editor's Widgets catalogue, in four groups:
+Editor's Widgets catalogue, in three groups:
 
 - **Built-ins** (group `""`): clock, calendar, music, all-in-one, system stats,
   weather, notes, day progress, shape and the visualizer. Each has its own
@@ -18,9 +18,10 @@ Editor's Widgets catalogue, in four groups:
   reads them from `Services.Shells.contributions("desktopWidgets")`; each roster
   record gets a `WidgetSlot` that loads the set's `widget` file only while
   `<prefix>Enabled` is on and the item is unpacked. Selecting a record of a
-  packed item writes widgets.json and asks for `ryoku-shell shells sync`.
-- **ii widgets**: the vendored ii faces under `stage/modules/ii/background/widgets`,
-  listed in `ii/IiRoster.js` and hosted by `ii/IiFaceWidget.qml`.
+  packed item writes widgets.json and asks for `ryoku-shell shells sync`. The ii
+  widget faces are one such set, from the ii-p3drovfx store item (prefix `ii`).
+  A set's options page is `<Prefix>Options.qml` in its `options` folder, else
+  the set's shared `Options.qml`.
 - **Plugins**: enabled store plugins whose placement host is `desktopWidget`,
   grouped by their manifest's `set`. `Registry` lists them and each one runs in a
   `PluginDesktopSlot`.
@@ -48,7 +49,6 @@ wallpaper and `WidgetMenu.qml` on a widget, visualizer or store plugin. See
     DesktopContextMenu.qml   bare-wallpaper rows
     WidgetMenu.qml           widget, visualizer and plugin rows
     ContributedWidgets.js    contributed set records
-    ii/                      ii face roster and host
     options/                 per-widget options pages
     Singletons/
       Config.qml             ~/.config/ryoku/widgets.json

@@ -62,3 +62,11 @@ function optionSource(match) {
     const filename = prefix.charAt(0).toUpperCase() + prefix.slice(1) + "Options.qml";
     return base.replace(/\/$/, "") + "/" + filename;
 }
+
+// The set's one options page for every widget without its own <Prefix>Options.qml.
+function sharedOptionSource(match) {
+    if (!match || !match.set)
+        return "";
+    const base = String(match.set.optionsUrl || "");
+    return base.length === 0 ? "" : base.replace(/\/$/, "") + "/Options.qml";
+}

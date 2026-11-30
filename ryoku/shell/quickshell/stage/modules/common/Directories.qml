@@ -41,7 +41,6 @@ Singleton {
             ? `${root._shellDir}/scripts`
             : `${root.config}/quickshell/shell/scripts`)
     readonly property string stageScriptPath: FileUtils.trimFileProtocol(Qt.resolvedUrl("../../scripts"))
-    readonly property string deviceAssetsPath: FileUtils.trimFileProtocol(Qt.resolvedUrl("../../assets"))
 
     // Wallpaper + theme caches the copied services write into.
     // Ryogami owns the wallpaper library and its generated 640×360 stills.

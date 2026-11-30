@@ -116,7 +116,11 @@ selections that name an item or part that is neither shipped nor installed,
 the bar and subshell first, then each kind in `components.json` order.
 `--install` installs the ones the catalogue offers and `--fallback` moves the
 rest to safe defaults (`barStyle` to `orpheus`, missing `subshell` to empty,
-each part to its kind's `builtin`).
+each part to its kind's `builtin`). A part whose item the catalogue still
+lists but has paused keeps its selection instead. The JSON marks it
+`paused: true` under `missing` and lists it under `kept`. Ryoku's own part
+draws meanwhile, a later run installs the item once it is unpaused, and
+`ryoku doctor` notes it rather than reporting a problem.
 Removing a subshell clears its bundle selection and selected contributions,
 preserving parts chosen from other packages. `ryoku doctor` runs it as the
 "selected shells and parts are installed" check, and in fix mode runs
@@ -235,7 +239,17 @@ surface of every kind whose selected part is prepared.
   for an older RyoStore.
 - `[[provides.desktopWidgets]]`, a roster of widget faces placed with Ryoku's
   desktop widget keys in `widgets.json`. A set is in use while one of its
-  widgets is on.
+  widgets is on, and `ryostore internal shells-require` installs its item when a
+  widget of the set is on and the item is missing. Each record's `prefix` is the
+  key stem (`<prefix>Enabled`, `<prefix>X` and so on); prefixes are unique
+  across the catalogue. A widget's options page is `<Prefix>Options.qml` in the
+  row's `options` folder, else the set's shared `Options.qml`; the inspector
+  hands it `widget` (the prefix), `faceId` (the record id) and `config`. A page
+  may set `openFirst` to open on its own settings and `preferredWidth` to widen
+  the inspector. Records of kind `canvas` keep their own colours, so the
+  inspector hides its ink rows for them. The ii widget faces ship this way from
+  the ii-p3drovfx item, with the `ii` prefix their `widgets.json` keys always
+  had.
 - Data kinds (`preset`, `colorscheme`, `settings`) name a `file` under `data/`
   instead of an `entry`. The manifest and `shells.json` carry its content
   inline as `data`, so nothing is read from a packed item. Applying a complete

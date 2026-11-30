@@ -45,8 +45,8 @@ func TestShellsRequireListsInstallsAndFallsBack(t *testing.T) {
 	want := []shellRequirement{
 		{Selection: "barStyle", Value: "python", Category: "subshells", ID: "python", Available: true},
 		{Selection: "dock.design", Value: "gone"},
-		{Selection: "launcher.variant", Value: "spotlight", Category: "subshells", ID: "iris"},
-		{Selection: "desktopWidgets", Value: "kit", Category: "subshells", ID: "kitbar"},
+		{Selection: "launcher.variant", Value: "spotlight", Category: "subshells", ID: "iris", Paused: true},
+		{Selection: "desktopWidgets", Value: "kit", Category: "subshells", ID: "kitbar", Paused: true},
 	}
 	if !reflect.DeepEqual(listed.Missing, want) {
 		t.Fatalf("missing = %#v\nwant %#v", listed.Missing, want)
@@ -65,18 +65,22 @@ func TestShellsRequireListsInstallsAndFallsBack(t *testing.T) {
 	if productInstalled("subshells", "iris") || productInstalled("subshells", "kitbar") {
 		t.Fatal("a paused item was installed")
 	}
-	if got := requirementKeys(fixed.FellBack); !reflect.DeepEqual(got, []string{"dock.design=gone", "launcher.variant=spotlight", "desktopWidgets=kit"}) {
+	if got := requirementKeys(fixed.FellBack); !reflect.DeepEqual(got, []string{"dock.design=gone"}) {
 		t.Fatalf("fell back = %v", got)
+	}
+	// Parts of a listed but paused item keep their selection until it installs.
+	if got := requirementKeys(fixed.Kept); !reflect.DeepEqual(got, []string{"launcher.variant=spotlight", "desktopWidgets=kit"}) {
+		t.Fatalf("kept = %v", got)
 	}
 	shell := f.readConfig("shell.json")
 	if shell["barStyle"] != "python" || shell["dock"].(map[string]any)["design"] != "ryoku" {
 		t.Fatalf("shell.json = %v", shell)
 	}
-	if launcher := f.readConfig("launcher.json"); launcher["variant"] != "" {
+	if launcher := f.readConfig("launcher.json"); launcher["variant"] != "spotlight" {
 		t.Fatalf("launcher.json = %v", launcher)
 	}
 	widgets := f.readConfig("widgets.json")
-	if widgets["kitClockEnabled"] != false || widgets["clockEnabled"] != true {
+	if widgets["kitClockEnabled"] != true || widgets["clockEnabled"] != true {
 		t.Fatalf("widgets.json = %v", widgets)
 	}
 	if record := indexItem(t, f.readIndex(), "subshells", "python"); !record.InUse || !record.Prepared {
@@ -84,8 +88,58 @@ func TestShellsRequireListsInstallsAndFallsBack(t *testing.T) {
 	}
 
 	clean, err := runShellsRequire(false, false)
-	if err != nil || len(clean.Missing) != 0 {
-		t.Fatalf("after repair missing = %#v, %v", clean.Missing, err)
+	if got := requirementKeys(clean.Missing); err != nil || !reflect.DeepEqual(got, []string{"launcher.variant=spotlight", "desktopWidgets=kit"}) {
+		t.Fatalf("after repair missing = %v, %v", got, err)
+	}
+}
+
+func TestPausedWidgetSetKeepsItsSelectionUntilUnpaused(t *testing.T) {
+	f := newShellFixture(t)
+	f.addShipped("orpheus", shippedTOML("orpheus"))
+	kit := testShellManifest()
+	kit.Provides["desktopWidgets"] = []ShellContribution{{
+		ID: "kit", Widget: "qml/Scene.qml", Roster: "qml/roster.json",
+		RosterRecords: []map[string]any{{"id": "clock", "prefix": "kitClock", "label": "Clock", "kind": "clock", "sizes": []any{}}},
+	}}
+	f.addCatalogueItem("subshells", "kitbar", kit, defaultShellFiles(), func(entry *ProductEntry) {
+		entry.DownloadPaused = true
+	})
+	f.writeConfig("shell.json", map[string]any{"barStyle": "orpheus"})
+	f.writeConfig("widgets.json", map[string]any{"outputs": map[string]any{"DP-1": map[string]any{"kitClockEnabled": true}}})
+
+	listed, err := runShellsRequire(false, false)
+	if err != nil || len(listed.Missing) != 1 || !listed.Missing[0].Paused {
+		t.Fatalf("read-only listing = %#v, %v", listed.Missing, err)
+	}
+
+	paused, err := runShellsRequire(true, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(paused.Installed) != 0 || len(paused.FellBack) != 0 || !reflect.DeepEqual(requirementKeys(paused.Kept), []string{"desktopWidgets=kit"}) {
+		t.Fatalf("paused run = %#v", paused)
+	}
+	if got := keptRequirementMessage(paused.Kept[0]); got != "kitbar is paused; keeping desktopWidgets selection until it can be installed" {
+		t.Fatalf("kept message = %q", got)
+	}
+	if productInstalled("subshells", "kitbar") {
+		t.Fatal("a paused item was installed")
+	}
+	output := f.readConfig("widgets.json")["outputs"].(map[string]any)["DP-1"].(map[string]any)
+	if output["kitClockEnabled"] != true {
+		t.Fatalf("paused widget set was switched off: %v", output)
+	}
+
+	f.addCatalogueItem("subshells", "kitbar", kit, defaultShellFiles(), nil)
+	unpaused, err := runShellsRequire(true, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !reflect.DeepEqual(requirementKeys(unpaused.Installed), []string{"desktopWidgets=kit"}) || len(unpaused.Kept) != 0 || len(unpaused.FellBack) != 0 {
+		t.Fatalf("unpaused run = %#v", unpaused)
+	}
+	if record := indexItem(t, f.readIndex(), "subshells", "kitbar"); !record.InUse || !record.Prepared {
+		t.Fatalf("unpaused widget set is not in use: %#v", record)
 	}
 }
 

@@ -1,5 +1,0 @@
-module stage.modules.ii.background.widgets
-AbstractBackgroundWidget 1.0 AbstractBackgroundWidget.qml
-Supersampled 1.0 Supersampled.qml
-WidgetStateManager 1.0 WidgetStateManager.qml
-singleton WidgetsRegistry 1.0 WidgetsRegistry.qml

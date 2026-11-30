@@ -12,7 +12,5 @@ singleton LocalPreferences 1.0 LocalPreferences.qml
 singleton PanelFamily 1.0 PanelFamily.qml
 singleton PanelSchedule 1.0 PanelSchedule.qml
 singleton Persistent 1.0 Persistent.qml
-singleton SettingsPageRegistry 1.0 SettingsPageRegistry.qml
 singleton ShellModePolicy 1.0 ShellModePolicy.qml
 singleton TouchGestureActionRegistry 1.0 TouchGestureActionRegistry.qml
-singleton WeatherIcons 1.0 WeatherIcons.qml
