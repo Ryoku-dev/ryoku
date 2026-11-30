@@ -86,6 +86,8 @@ QtObject {
                 return false;
             }
         }
+        if (st)
+            st.reconcileSeq++;
         if (store[localKey] !== nextVal) {
             store[localKey] = nextVal;
             return true;
@@ -141,6 +143,7 @@ QtObject {
                 // A config watcher update arrived while the write was running; reconcile
                 // from Ryogami's effective value instead of stale pre-flush disk.
                 st.skippedConfig = false;
+                st.awaitingValue = job.value;
                 store._reconcileFromDaemon(job.localKey, settingKey);
             } else if (store._configValue(job.localKey) === job.value) {
                 st.awaitingValue = null;
@@ -231,6 +234,7 @@ QtObject {
 
     Component.onCompleted: {
         Changes.registerStore("colours", store);
+        store.syncFromConfig();
         if (Bus.connected)
             store.readSchemes();
     }

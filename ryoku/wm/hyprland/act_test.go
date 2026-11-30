@@ -862,7 +862,9 @@ func TestWriteHyprColorsLua(t *testing.T) {
 	t.Setenv("HOME", dir)
 	t.Setenv("XDG_CACHE_HOME", filepath.Join(dir, "cache"))
 
-	writeHyprColorsLua("#ce5e32", "#46433f")
+	if err := writeHyprColorsLua("#ce5e32", "#46433f"); err != nil {
+		t.Fatal(err)
+	}
 	got, err := os.ReadFile(hyprColorsPath())
 	if err != nil {
 		t.Fatal(err)
@@ -874,9 +876,22 @@ func TestWriteHyprColorsLua(t *testing.T) {
 
 	// A second call with the same content must not rewrite the file.
 	info1, _ := os.Stat(hyprColorsPath())
-	writeHyprColorsLua("#ce5e32", "#46433f")
+	if err := writeHyprColorsLua("#ce5e32", "#46433f"); err != nil {
+		t.Fatal(err)
+	}
 	info2, _ := os.Stat(hyprColorsPath())
 	if !info1.ModTime().Equal(info2.ModTime()) {
 		t.Error("writeHyprColorsLua rewrote file with identical content")
+	}
+
+	// An unwritable cache path must surface an error rather than silently
+	// leaving stale colours on disk for the next compositor reload.
+	blocker := filepath.Join(dir, "cache-file")
+	if err := os.WriteFile(blocker, []byte("x"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("XDG_CACHE_HOME", blocker)
+	if err := writeHyprColorsLua("#ce5e32", "#46433f"); err == nil {
+		t.Error("writeHyprColorsLua succeeded when cache dir was blocked by a file")
 	}
 }

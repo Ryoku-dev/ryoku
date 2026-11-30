@@ -640,7 +640,9 @@ func setBorderColors(active, inactive string) error {
 	if len(parts) == 0 {
 		return fmt.Errorf("act %s: no usable colour in %q/%q", wm.ActionBorderColors, active, inactive)
 	}
-	writeHyprColorsLua(active, inactive)
+	if err := writeHyprColorsLua(active, inactive); err != nil {
+		return err
+	}
 	return evalLua("hl.config({general={" + strings.Join(parts, ",") + "}})")
 }
 
@@ -648,14 +650,19 @@ func setBorderColors(active, inactive string) error {
 // live border so a config reload (decoration.lua) picks up the right colours
 // rather than reverting to the previous session's values. The file is skipped
 // when its content already matches, to avoid unnecessary inotify churn.
-func writeHyprColorsLua(active, inactive string) {
+func writeHyprColorsLua(active, inactive string) error {
 	body := []byte(fmt.Sprintf("return {\n    active = %q,\n    inactive = %q,\n}\n", active, inactive))
 	path := hyprColorsPath()
 	if cur, err := os.ReadFile(path); err == nil && string(cur) == string(body) {
-		return
+		return nil
 	}
-	_ = os.MkdirAll(filepath.Dir(path), 0o755)
-	_ = atomicWrite(path, body, 0o644)
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		return fmt.Errorf("create hypr-colors cache dir: %w", err)
+	}
+	if err := atomicWrite(path, body, 0o644); err != nil {
+		return fmt.Errorf("write hypr-colors.lua: %w", err)
+	}
+	return nil
 }
 
 // hyprColorsPath returns the path to hypr-colors.lua inside the Ryoku cache.

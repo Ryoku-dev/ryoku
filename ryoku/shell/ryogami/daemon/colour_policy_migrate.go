@@ -10,9 +10,10 @@ import (
 // The Hub's theme.colours used to be the family the shell actually wore. Move
 // that one choice into theme.policy once, so the Hub and Ryogami share it from
 // then on. This never invents a colour: it reads the choice already in effect
-// and writes it into the new home. A fixed palette stays fixed, because that
-// is an explicit choice and its family is already Wallpaper. The marker keeps
-// a later change of policy authoritative on the next start.
+// and writes it into the new home. A fixed palette stays fixed only when
+// shell.json already wears Wallpaper colours, so a Ryoku-family desktop does
+// not change its visible surfaces on upgrade. The marker keeps a later change
+// of policy authoritative on the next start.
 
 func colourPolicyMarker() string {
 	return filepath.Join(stateHome(), "ryoku", "migrations", "colour-policy-family")
@@ -47,7 +48,10 @@ func resolveMigratedColourPolicy(tree map[string]interface{}) string {
 	}
 	switch cur {
 	case "fixed":
-		return "fixed"
+		if family == "wallpaper" {
+			return "fixed"
+		}
+		return family
 	case "off":
 		return family
 	}

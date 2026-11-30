@@ -88,3 +88,21 @@ func TestReconcileThemeColoursPolicyWaitsForMigration(t *testing.T) {
 		t.Errorf("reconcile ran before migration marker existed")
 	}
 }
+
+func TestReconcileThemeColoursPolicyTreatsAbsentShellColoursAsRyoku(t *testing.T) {
+	path, called := setupColourDoctorTest(t, true)
+	bin := strings.Split(os.Getenv("PATH"), string(os.PathListSeparator))[0]
+	if err := os.WriteFile(filepath.Join(bin, "ryogami"),
+		[]byte("#!/bin/sh\nprintf '\"ryoku\"'\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, []byte(`{}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if got := reconcileThemeColoursPolicy(false); got.status != recOK {
+		t.Fatalf("absent theme.colours with ryoku policy = %v (%q), want ok", got.status, got.detail)
+	}
+	if _, err := os.Stat(called); !os.IsNotExist(err) {
+		t.Errorf("reconcile ran ryoku-shell on an agreeing default")
+	}
+}

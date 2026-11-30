@@ -113,9 +113,16 @@ func TestMigrateColourPolicyEdgeCases(t *testing.T) {
 			want:        "ryoku",
 		},
 		{
-			name:        "fixed policy stays fixed",
+			name:        "fixed policy with wallpaper in shell.json stays fixed",
+			shellJSON:   `{"theme":{"colours":"wallpaper"}}`,
 			ryogamiJSON: `{"theme":{"policy":"fixed"}}`,
 			want:        "fixed",
+		},
+		{
+			name:        "fixed policy with ryoku in shell.json preserves ryoku",
+			shellJSON:   `{"theme":{"colours":"ryoku"}}`,
+			ryogamiJSON: `{"theme":{"policy":"fixed"}}`,
+			want:        "ryoku",
 		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
