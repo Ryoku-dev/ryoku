@@ -287,6 +287,35 @@ process_tag.add("steam-game", function(pid)
     end)
 end)
 
+-- Unreal Engine: the editor, its pop-ups (menus, toasts, asset pickers, most of
+-- them with an empty or per-build class) and the crash reporter. The inactive
+-- opacity made the editor see-through whenever a pop-up took focus, and it is
+-- a tool you watch while you work in another window. It gets the steam-native
+-- props except tearing: Hyprland tears only a fullscreen window, and a
+-- fullscreened editor UI that tears looks broken. Its game windows tear like
+-- any game: a process run with -game, and the Play In Editor window.
+-- immediate = false, not left out: an editor Steam launched also carries the
+-- steam-game tag, and this later rule has to win over its tearing. The game
+-- window rules below come later still.
+local function steam_native_untorn_rule(name, match)
+    local rule = { name = name, match = match }
+    for k, v in pairs(steam_native) do rule[k] = v end
+    rule.immediate = false
+    hl.window_rule(rule)
+end
+steam_native_untorn_rule("unreal-engine", { tag = "unreal-engine" })
+hl.window_rule({ name = "unreal-game", match = { tag = "unreal-game" }, immediate = true })
+hl.window_rule({
+    name      = "unreal-play-in-editor",
+    match     = { tag = "unreal-engine", title = "^.* Preview \\[NetMode: .*$" },
+    immediate = true,
+})
+local unreal = process_tag.runs({ "^Unreal", "^UE[45]", "^CrashReportClie", "/Engine/Binaries/" })
+process_tag.add("unreal-engine", unreal)
+process_tag.add("unreal-game", function(pid)
+    return process_tag.cmdline(pid):find("\0-game\0", 1, true) ~= nil and unreal(pid)
+end)
+
 -- Ryotunes, the music app ([ryoku] package, ryoku-dev/ryotunes). Float it like
 -- the other music players (Spotify above); the app sizes and centres its own
 -- floating window. Its mini player, "Ryotunes Mini", shares the app id and

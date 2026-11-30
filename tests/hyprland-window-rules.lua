@@ -16,7 +16,13 @@ local environment = {
         dsp = { window = { resize = function(a) return a end, move = function(a) return a end } },
     },
     require = function(name)
-        if name == "modules.process_tag" then return { add = function() end } end
+        if name == "modules.process_tag" then
+            return {
+                add = function() end,
+                runs = function() return function() return false end end,
+                cmdline = function() return "" end,
+            }
+        end
         return require(name)
     end,
 }

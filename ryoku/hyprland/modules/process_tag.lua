@@ -60,6 +60,33 @@ function M.walk(pid, visit)
     return false
 end
 
+-- The programs that start other apps. A walk for an app's own helpers ends at
+-- them, so a window opened from a terminal or a launcher never counts as the
+-- app that happens to sit above it.
+local launchers = {
+    sh = true, bash = true, dash = true, fish = true, zsh = true,
+    systemd = true, uwsm = true, Hyprland = true, Xwayland = true,
+    bwrap = true, firejail = true, ["xdg-open"] = true, gio = true,
+    kitty = true, foot = true, alacritty = true, ghostty = true, ["wezterm-gui"] = true,
+}
+
+-- runs(patterns): a test for add(). True when the window's process, or any
+-- parent below the first launcher, runs a program one of the Lua patterns
+-- matches. Each is tried on comm (cut to 15 characters by the kernel), on the
+-- base name of argv[0] and on the whole argv[0] path.
+function M.runs(patterns)
+    return function(pid)
+        return M.walk(pid, function(p, comm)
+            local argv0 = M.cmdline(p):match("^[^\0]*") or ""
+            local base = argv0:match("([^/]+)$") or argv0
+            for _, pat in ipairs(patterns) do
+                if comm:match(pat) or base:match(pat) or argv0:match(pat) then return true end
+            end
+            if launchers[comm] then return false end
+        end)
+    end
+end
+
 local function has_tag(win, tag)
     local tags = win.tags
     if type(tags) == "table" then

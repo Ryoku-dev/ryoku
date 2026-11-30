@@ -79,6 +79,12 @@
   1024x768. Each display now claims its own output, the connector breaking the
   tie; Apply adopts a changed identity; a login before any output is up keeps
   `monitors.lua`; and a recalled layout re-asserts its modes like the DPI path.
+- **Unreal Engine gets the steam-native treatment.** The editor, its pop-ups
+  and the crash reporter are tagged `unreal-engine` by process (the window
+  class of a UE pop-up is often empty) and drawn opaque, without blur or
+  shadow, with idle inhibited while fullscreen. Only its game windows tear: a
+  UE process run with `-game` and the Play In Editor window; the editor UI
+  never does (`modules/window_rules.lua`, `modules/process_tag.lua`).
 - **Unplugging the external monitor no longer leaves an invalid layout.** A
   panel turned off in Displays was saved with the 0x0 at -1x-1 placeholder
   Hyprland reports for a disabled output, and the hotplug fallback woke it with

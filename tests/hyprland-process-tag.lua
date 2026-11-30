@@ -19,17 +19,21 @@ local function gone(pid)
     end
 end
 
-local handlers, dispatched, rules, windows, timers
+local handlers, dispatched, rules, windows, timers, rule_order
 
 local function load(open_windows)
-    handlers, dispatched, rules, windows, timers = {}, {}, {}, open_windows or {}, {}
+    handlers, dispatched, rules, windows, timers, rule_order = {}, {}, {}, open_windows or {}, {}, {}
     local environment = {
         hl = {
             on = function(event, handler)
                 handlers[event] = handlers[event] or {}
                 table.insert(handlers[event], handler)
             end,
-            window_rule = function(rule) rules[rule.name] = rule end,
+            window_rule = function(rule)
+                rules[rule.name] = rule
+                rule_order[rule.name] = #rule_order + 1
+                rule_order[#rule_order + 1] = rule.name
+            end,
             dispatch = function(action) dispatched[#dispatched + 1] = action end,
             dsp = { window = {
                 tag = function(args) return args end,
@@ -190,6 +194,54 @@ proc(240, "launcher-stub", 1, 62)
 expect(open(240, "pre-exec"), "", "the process before its exec")
 proc(240, "Game4.exe", 205, 62)
 expect(open(240, "post-exec"), "+steam-game", "the same process after its exec")
+
+-- Unreal Engine, always opaque: the editor by name, a pop-up helper by its
+-- parent, a build from an engine tree by its path.
+proc(500, "UnrealEditor", 1, 70, "/opt/ue/Engine/Binaries/Linux/UnrealEditor")
+proc(501, "UnrealEditor", 500, 71)
+proc(502, "MyGameEditor", 1, 72, "/home/u/ue/Engine/Binaries/Linux/MyGameEditor /p/My.uproject")
+proc(503, "CrashReportClie", 1, 73)
+load()
+local ue_rule = rules["unreal-engine"]
+assert(ue_rule and ue_rule.match.tag == "unreal-engine", "no rule carries the unreal-engine tag")
+for _, prop in ipairs({ "no_blur", "no_shadow", "opaque", "idle_inhibit" }) do
+    assert(ue_rule[prop] == rules["steam-native"][prop], "unreal-engine rule differs on " .. prop)
+end
+assert(ue_rule.immediate == false, "the editor UI must not tear, even when Steam launched it")
+assert(rules["unreal-game"] and rules["unreal-game"].immediate == true, "UE game windows must tear")
+assert(rules["unreal-play-in-editor"] and rules["unreal-play-in-editor"].immediate == true
+    and rules["unreal-play-in-editor"].match.tag == "unreal-engine", "the PIE window must tear")
+expect(open(500, "ue"), "+unreal-engine", "the editor")
+expect(open(501, "ue-popup"), "+unreal-engine", "an editor child process")
+expect(open(502, "ue-path"), "+unreal-engine", "a binary under Engine/Binaries")
+expect(open(503, "ue-crash"), "+unreal-engine", "the crash reporter (comm cut to 15)")
+proc(510, "dotnet", 500, 74)
+proc(511, "helper-a", 510, 75)
+proc(512, "helper-b", 511, 76)
+proc(513, "helper-c", 512, 77)
+proc(514, "helper-d", 513, 78)
+proc(515, "ue-subwindow", 514, 79)
+expect(open(515, "ue-deep"), "+unreal-engine", "a helper six processes below the editor")
+proc(520, "UnrealEditor", 1, 90, "/opt/ue/Engine/Binaries/Linux/UnrealEditor /p/Game.uproject -game")
+expect(open(520, "ue-game"), "+unreal-engine,+unreal-game", "the editor binary run with -game")
+proc(521, "Game.exe", 1, 91, "/games/Game.exe -game")
+expect(open(521, "not-ue"), "", "-game on a binary that is not Unreal")
+proc(522, "UnrealEditor", 1, 92, "/opt/ue/Engine/Binaries/Linux/UnrealEditor /p/Game.uproject -gamepad")
+expect(open(522, "ue-gamepad"), "+unreal-engine", "an option that only starts with -game")
+
+-- An exec can keep the pid, the start time and even the comm while argv
+-- changes, so a "no" from before the exec must not stick to the program after.
+proc(530, "launcher", 1, 93, "/usr/bin/launcher --pick")
+expect(open(530, "same-comm-pre"), "", "a launcher before its exec")
+proc(530, "launcher", 1, 93, "/opt/ue/Engine/Binaries/Linux/launcher /p/Game.uproject")
+expect(open(530, "same-comm-post"), "+unreal-engine", "the same comm after an exec into an engine binary")
+
+-- Rule order: the editor's immediate = false follows the steam-game rule, and
+-- the game window rules follow the editor's.
+local at = rule_order
+assert(at["steam-native-launched"] < at["unreal-engine"], "the editor rule must follow the steam-game rule")
+assert(at["unreal-engine"] < at["unreal-game"] and at["unreal-engine"] < at["unreal-play-in-editor"],
+    "the game window rules must follow the editor rule")
 
 -- A config reload tags the windows already open.
 load({ { pid = 220, address = "open-at-reload", tags = {} } })
