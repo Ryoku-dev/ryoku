@@ -19,9 +19,9 @@ ShellRoot {
     // in a runtime directory with no daemon socket.
     readonly property bool isolated: Quickshell.env("RYOKU_PROBE_ISOLATED") === "1"
     readonly property url noticeUrl: probe.repo
-        + "/ryoku/shell/quickshell/shell/modules/bar/barstyles/orpheus/voice/VoiceNotice.qml"
+        + "/ryoku/shell/quickshell/shell/subshells/orpheus/qml/voice/VoiceNotice.qml"
     readonly property url mediaUrl: probe.repo
-        + "/ryoku/shell/quickshell/shell/modules/bar/barstyles/orpheus/voice/VoiceMedia.qml"
+        + "/ryoku/shell/quickshell/shell/subshells/orpheus/qml/voice/VoiceMedia.qml"
 
     // The scene contract the faces used to read from.
     QtObject {
