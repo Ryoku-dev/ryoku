@@ -477,6 +477,18 @@ restart_shell() {
   return 1
 }
 
+reload_wm_config() {
+  local rc=0 err
+  # rc 4 is a compositor that watches its own config; its notice is not news.
+  err=$("$bindir/ryoku" wm act config.reload 2>&1 >/dev/null) || rc=$?
+  if (( rc == 0 || rc == 4 )); then
+    return 0
+  fi
+  [[ -z $err ]] || printf '%s\n' "$err" >&2
+  say "window-manager config reload failed with exit $rc" >&2
+  return "$rc"
+}
+
 start_session_power_units() {
   local status
   if [ -d /run/systemd/system ]; then
@@ -1651,9 +1663,8 @@ if (( wm_live && reload )); then
     "$bindir/ryoku-power-cutover" session-bind
     restart_shell
     wm_reload_rc=0
-    "$bindir/ryoku" wm act config.reload >/dev/null || wm_reload_rc=$?
-    if (( wm_reload_rc != 0 && wm_reload_rc != 4 )); then
-      say "window-manager config reload failed with exit $wm_reload_rc" >&2
+    reload_wm_config || wm_reload_rc=$?
+    if (( wm_reload_rc != 0 )); then
       piece_end failed
       exit "$wm_reload_rc"
     fi
@@ -1692,9 +1703,8 @@ if (( wm_live && reload )); then
     "$bindir/ryoku-power-cutover" session-bind
     restart_shell
     wm_reload_rc=0
-    "$bindir/ryoku" wm act config.reload >/dev/null || wm_reload_rc=$?
-    if (( wm_reload_rc != 0 && wm_reload_rc != 4 )); then
-      say "window-manager config reload failed with exit $wm_reload_rc" >&2
+    reload_wm_config || wm_reload_rc=$?
+    if (( wm_reload_rc != 0 )); then
       piece_end failed
       exit "$wm_reload_rc"
     fi
