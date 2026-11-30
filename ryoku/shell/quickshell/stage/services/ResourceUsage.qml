@@ -409,12 +409,14 @@ Singleton {
 
     // GPU model + vendor detection in one shot. Previously nvidia-smi was
     // called on every model fetch AND in an infinite loop. Now we run
-    // nvidia-smi at most once on boot, and only for one awake card. A
-    // suspended card is named from lspci so the query cannot wake it.
+    // nvidia-smi at most once on boot, and only for one awake card. Without
+    // nvidia-smi this returns failure so detection continues to AMD or Intel.
+    // A suspended proprietary card is named from lspci so the query cannot wake it.
     Process {
         id: gpuModelProc
         command: ["bash", "-c",
             "detect_nvidia() { " +
+            "  command -v nvidia-smi >/dev/null 2>&1 || return 1; " +
             "  pci=\"\"; " +
             "  for card in /sys/class/drm/card*/device; do " +
             "    name=${card%/device}; name=${name##*/}; " +
@@ -424,7 +426,7 @@ Singleton {
             "    pci=$(sed -n 's/^PCI_SLOT_NAME=//p' \"$card/uevent\" | head -n1); " +
             "    [ -n \"$pci\" ] && break; " +
             "  done; " +
-            "  if [ -n \"$pci\" ] && command -v nvidia-smi >/dev/null 2>&1; then " +
+            "  if [ -n \"$pci\" ]; then " +
             "    gname=$(nvidia-smi -i \"$pci\" --query-gpu=name --format=csv,noheader 2>/dev/null | head -n1); " +
             "    if [ -n \"$gname\" ]; then echo \"NVIDIA|$gname\"; return 0; fi; " +
             "  fi; " +

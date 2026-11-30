@@ -13,7 +13,9 @@ for finer detail.
   it stays on the fast cadence while a mains adapter is online. The shell no longer loads
   `libnvidia-ml` or `libcuda`, so the GPU reading costs no resident memory and no
   longer wakes a sleeping discrete GPU. Stage's resource poller skips its own
-  `nvidia-smi` on a suspended card for the same reason.
+  `nvidia-smi` on a suspended card for the same reason, and it treats the GPU as
+  NVIDIA only when `nvidia-smi` is installed, so a nouveau machine keeps its AMD
+  or Intel reading.
 
 ### Added
 - QS Bar adds per-monitor workspace isolation (`isolateMonitors`), allowing
