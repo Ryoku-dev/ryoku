@@ -63,16 +63,18 @@ export QML_XHR_ALLOW_FILE_READ=1
 
 # A store lockscreen contribution (shell.json designs.lockscreen) draws the
 # prompt in place of the skin. Resolve it here, while the import path can still
-# change: the entry from the store index, plus the store's module folder when
-# the item declares QML modules. Nothing found means the skin; lock_shell.qml
-# also brings the skin back when the entry fails to load or draws no password
-# field, and the loop below drops it for this lock after a client failure.
+# change: the entry from the store index, the store's module folder when the
+# item declares QML modules, and the shell's config root so the entry can
+# `import shell.services`. The skin gets neither folder from here. Nothing found
+# means the skin; lock_shell.qml also brings the skin back when the entry fails
+# to load or draws no password field, and the loop below drops it for this
+# lock after a client failure.
 unset RYOKU_LOCK_COMPONENT_ID RYOKU_LOCK_COMPONENT_ENTRY
 resolve_lock_component() {
     command -v jq >/dev/null 2>&1 || return 0
     local settings="${XDG_CONFIG_HOME:-$HOME/.config}/ryoku/shell.json"
     local index="${XDG_STATE_HOME:-$HOME/.local/state}/ryoku/store/shells.json"
-    local selected row entry module_root
+    local selected row entry module_root shell_root
     selected=$(jq -r '.designs.lockscreen? // "" | if type == "string" then . else "" end' \
         "$settings" 2>/dev/null) || return 0
     [[ -n $selected ]] || return 0
@@ -94,8 +96,17 @@ resolve_lock_component() {
     export RYOKU_LOCK_COMPONENT_ID="$selected"
     export RYOKU_LOCK_COMPONENT_ENTRY="$entry"
     if [[ -n $module_root && -d $module_root ]]; then
-        export QML2_IMPORT_PATH="${QML2_IMPORT_PATH%:}:$module_root"
+        QML2_IMPORT_PATH="${QML2_IMPORT_PATH%:}:$module_root"
     fi
+    # The folder holding the shell's `shell` module, as the daemon puts it on
+    # its own import path: the checkout under RYOKU_SHELL_DIR, else the tree
+    # deploy.sh and the packaged materialize both lay at ~/.config/quickshell.
+    shell_root="${XDG_CONFIG_HOME:-$HOME/.config}/quickshell"
+    [[ -z ${RYOKU_SHELL_DIR:-} ]] || shell_root="$RYOKU_SHELL_DIR/quickshell"
+    if [[ -f $shell_root/shell/services/qmldir ]]; then
+        QML2_IMPORT_PATH="${QML2_IMPORT_PATH%:}:$shell_root"
+    fi
+    export QML2_IMPORT_PATH
 }
 resolve_lock_component
 

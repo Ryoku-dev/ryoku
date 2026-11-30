@@ -81,13 +81,26 @@ At each lock, `lock.sh` looks the id up in
 `$XDG_STATE_HOME/ryoku/store/shells.json`: the item's `provides.lockscreen`
 row gives the entry file inside its prepared folder, and an item that declares
 `[shell] modules` gets the store's module folder (`moduleRoot`) on the QML
-import path. `lock_shell.qml` then loads the entry inside every lock surface,
-where the skin would be. It hands the entry two properties:
+import path. While a contribution is selected, `lock.sh` also puts the shell's
+config root on the import path (`$RYOKU_SHELL_DIR/quickshell` for a checkout
+run, else `~/.config/quickshell`, which deploy.sh and the packaged update both
+lay), so the entry can `import shell.services`; the skin gets neither folder.
+`lock_shell.qml` then loads the entry inside every lock surface, where the
+skin would be. It hands the entry two properties:
 
 | Property | What it is |
 |---|---|
 | `screen` | The output this surface covers. |
 | `lock` | `authenticate(password)`, `state` (`idle`, `busy`, `failed` or `ok`), `message`, `user`, `fingerprintAvailable`, `cancelFingerprint()`. |
+
+From `shell.services` a lock entry may read data services only: `Media`
+(MPRIS players and the current track), `AudioBars` (the cava levels),
+`Session` (`wallpaper`, the active wallpaper path), `Theme`, `Battery` and
+`Weather`. It must not call session actions (`SessionActions`), change the
+wallpaper (`WallpaperApply`), set volume or anything else, and it never
+touches PAM; unlocking goes through `lock` alone. Each singleton is created
+only when the entry first refers to it, so an entry pays only for the
+services it reads, and the built-in lock loads none of them.
 
 `lock.authenticate()` answers the same password conversation the skins use,
 and the fingerprint and security-key (touch) conversations keep running beside
