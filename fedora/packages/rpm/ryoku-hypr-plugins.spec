@@ -1,6 +1,6 @@
 %global debug_package %{nil}
 %global hyprland_evr %(rpm -q --qf '%%{EVR}' hyprland)
-%global hyprland_build %(rpm -q --qf '%%{VERSION}_%%{RELEASE}' hyprland | sed 's/%{?dist}$//')
+%global hyprland_build %(rpm -q --qf '%%{VERSION}_%%{RELEASE}' hyprland 2>/dev/null | grep -v 'not installed' | sed 's/%{?dist}$//' | grep . || echo 0)
 Name:           ryoku-hypr-plugins
 Version:        0.1
 Epoch:          1
