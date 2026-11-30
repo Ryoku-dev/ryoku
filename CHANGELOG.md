@@ -8,8 +8,9 @@ for finer detail.
 ### Changed
 - The system monitor takes GPU readings without NVML: it picks the card that
   scans out a display rather than the strongest one, takes AMD and Intel readings
-  from sysfs, and takes NVIDIA readings from a short-lived cached `nvidia-smi`
-  child that never runs while the card is suspended. The shell no longer loads
+  from sysfs, and takes NVIDIA readings from a short-lived cached `nvidia-smi -i`
+  child for that card only. The query never runs while the card is suspended, and
+  it stays on the fast cadence while a mains adapter is online. The shell no longer loads
   `libnvidia-ml` or `libcuda`, so the GPU reading costs no resident memory and no
   longer wakes a sleeping discrete GPU. Stage's resource poller skips its own
   `nvidia-smi` on a suspended card for the same reason.

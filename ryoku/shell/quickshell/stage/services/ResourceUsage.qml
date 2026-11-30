@@ -409,20 +409,31 @@ Singleton {
 
     // GPU model + vendor detection in one shot. Previously nvidia-smi was
     // called on every model fetch AND in an infinite loop. Now we run
-    // nvidia-smi exactly once on boot; if present, vendor="nvidia".
-    // Otherwise the path probe inside discovers AMD/Intel via sysfs/lspci.
+    // nvidia-smi at most once on boot, and only for one awake card. A
+    // suspended card is named from lspci so the query cannot wake it.
     Process {
         id: gpuModelProc
         command: ["bash", "-c",
             "detect_nvidia() { " +
-            "  if command -v nvidia-smi >/dev/null 2>&1; then " +
-            "    name=$(nvidia-smi --query-gpu=name --format=csv,noheader 2>/dev/null | head -n1); " +
-            "    if [ -n \"$name\" ]; then echo \"NVIDIA|$name\"; return 0; fi; " +
-            "    if lspci 2>/dev/null | grep -iq nvidia; then " +
-            "      model=$(lspci 2>/dev/null | grep -i -m1 nvidia | sed 's/.*: //'); " +
-            "      echo \"NVIDIA|$model\"; return 0; " +
-            "    fi; " +
-            "  fi; return 1; " +
+            "  pci=\"\"; " +
+            "  for card in /sys/class/drm/card*/device; do " +
+            "    name=${card%/device}; name=${name##*/}; " +
+            "    case \"$name\" in card*[!0-9]*) continue ;; esac; " +
+            "    grep -q \"DRIVER=nvidia\" \"$card/uevent\" 2>/dev/null || continue; " +
+            "    if [ \"$(cat \"$card/power/runtime_status\" 2>/dev/null)\" = \"suspended\" ]; then continue; fi; " +
+            "    pci=$(sed -n 's/^PCI_SLOT_NAME=//p' \"$card/uevent\" | head -n1); " +
+            "    [ -n \"$pci\" ] && break; " +
+            "  done; " +
+            "  if [ -n \"$pci\" ] && command -v nvidia-smi >/dev/null 2>&1; then " +
+            "    gname=$(nvidia-smi -i \"$pci\" --query-gpu=name --format=csv,noheader 2>/dev/null | head -n1); " +
+            "    if [ -n \"$gname\" ]; then echo \"NVIDIA|$gname\"; return 0; fi; " +
+            "  fi; " +
+            "  if lspci 2>/dev/null | grep -iq nvidia; then " +
+            "    model=$(lspci 2>/dev/null | grep -i -m1 nvidia | sed 's/.*: //'); " +
+            "    [ -z \"$model\" ] && model='NVIDIA GPU'; " +
+            "    echo \"NVIDIA|$model\"; return 0; " +
+            "  fi; " +
+            "  return 1; " +
             "}; " +
             "detect_amd() { " +
             "  for card in /sys/class/drm/card*/device; do " +
@@ -630,22 +641,25 @@ Singleton {
         }
     }
 
-    // A suspended card is left alone: nvmlInit powers the GPU back on, so
-    // asking for its utilization is exactly what keeps it awake and burning
-    // watts. While it sleeps the readout stays at zero.
+    // A suspended card is left alone: nvidia-smi powers that GPU back on.
+    // The query names one PCI id, the first NVIDIA card that is awake, so a
+    // sleeping card is neither woken nor allowed to hide an active one.
+    // While every NVIDIA card sleeps the readout stays at zero.
     Process {
         id: gpuMonitorProc
         command: ["bash", "-c",
             "if [ \"$GPUVENDOR\" = \"nvidia\" ] && command -v nvidia-smi >/dev/null 2>&1; then " +
+            "  pci=\"\"; " +
             "  for card in /sys/class/drm/card*/device; do " +
-            "    if grep -q \"DRIVER=nvidia\" \"$card/uevent\" 2>/dev/null; then " +
-            "      if [ \"$(cat \"$card/power/runtime_status\" 2>/dev/null)\" = \"suspended\" ]; then " +
-            "        echo \"0, 0\"; exit 0; " +
-            "      fi; " +
-            "      break; " +
-            "    fi; " +
+            "    name=${card%/device}; name=${name##*/}; " +
+            "    case \"$name\" in card*[!0-9]*) continue ;; esac; " +
+            "    grep -q \"DRIVER=nvidia\" \"$card/uevent\" 2>/dev/null || continue; " +
+            "    if [ \"$(cat \"$card/power/runtime_status\" 2>/dev/null)\" = \"suspended\" ]; then continue; fi; " +
+            "    pci=$(sed -n 's/^PCI_SLOT_NAME=//p' \"$card/uevent\" | head -n1); " +
+            "    [ -n \"$pci\" ] && break; " +
             "  done; " +
-            "  nvidia-smi --query-gpu=utilization.gpu,temperature.gpu --format=csv,noheader,nounits 2>/dev/null; " +
+            "  if [ -z \"$pci\" ]; then echo \"0, 0\"; exit 0; fi; " +
+            "  nvidia-smi -i \"$pci\" --query-gpu=utilization.gpu,temperature.gpu --format=csv,noheader,nounits 2>/dev/null; " +
             "elif [ \"$GPUVENDOR\" = \"intel\" ]; then " +
             "  temp=0; " +
             "  for hw in /sys/class/hwmon/hwmon*; do " +

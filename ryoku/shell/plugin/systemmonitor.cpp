@@ -546,6 +546,7 @@ struct GpuCandidate {
     QString driver;
     QString name;
     QString devicePath;
+    QString pciAddress;
     QString utilizationPath;
     QString runtimeStatusPath;
     quint64 vram = 0;
@@ -603,6 +604,7 @@ QVector<GpuCandidate> discoverSysfsGpus() {
 
         GpuCandidate candidate;
         candidate.devicePath = devicePath;
+        candidate.pciAddress = ueventField(devicePath, "PCI_SLOT_NAME");
         candidate.driver = ueventField(devicePath, "DRIVER");
         if (candidate.driver.isEmpty())
             candidate.driver = QFileInfo(devicePath + QStringLiteral("/driver")).symLinkTarget().section('/', -1);
@@ -659,8 +661,9 @@ struct GpuReading {
 // and keeps five /dev/nvidia* descriptors open for the life of the process, and
 // every utilization read is a device query that powers a sleeping card back on
 // (NVIDIA driver README, "PCI-Express Runtime D3"). So the reading comes from a
-// short-lived `nvidia-smi --query-gpu` child, cached between samples, and the
-// query is skipped entirely while the card reports suspended.
+    // short-lived `nvidia-smi -i <pci> --query-gpu` child for the selected card
+    // only, cached between samples, and the query is skipped entirely while that
+    // card reports suspended.
 
 constexpr qint64 NvidiaQueryIntervalAcMs = 3000;
 constexpr qint64 NvidiaQueryIntervalBatteryMs = 10000;
@@ -703,14 +706,19 @@ public:
     // so an unused discrete GPU is poked about once a minute instead of every
     // sample. Mains keeps the fast cadence: the reading there is on screen and
     // nothing is being saved by making it stale.
-    NvidiaReading read(qint64 nowMs, bool onBattery) {
-        if (!usable())
+    NvidiaReading read(qint64 nowMs, bool onBattery, const QString& pciAddress) {
+        if (!usable() || pciAddress.isEmpty())
             return {};
+        if (pciAddress != m_pci) {
+            m_pci = pciAddress;
+            m_queried = false;
+            m_idleReadings = 0;
+        }
         if (m_queried && nowMs - m_stampMs < intervalMs(onBattery))
             return m_reading;
         m_queried = true;
         m_stampMs = nowMs;
-        m_reading = query();
+        m_reading = query(pciAddress);
         if (m_reading.available && m_reading.percent < 0.5)
             ++m_idleReadings;
         else
@@ -727,12 +735,15 @@ private:
         return NvidiaQueryIntervalBatteryMs;
     }
 
-    // One child process, hard timeout, no state kept. This runs on the sample
-    // worker, so a wedged card delays a sample instead of the interface.
-    NvidiaReading query() const {
+    // One child process, hard timeout, no state kept. `-i` names the selected
+    // card, so a second NVIDIA GPU is never queried and cannot be woken. This
+    // runs on the sample worker, so a wedged card delays a sample instead of
+    // the interface.
+    NvidiaReading query(const QString& pciAddress) const {
         QProcess process;
         process.setProgram(m_binary);
-        process.setArguments({QStringLiteral("--query-gpu=utilization.gpu,memory.used,memory.total,power.draw,"
+        process.setArguments({QStringLiteral("-i"), pciAddress,
+                              QStringLiteral("--query-gpu=utilization.gpu,memory.used,memory.total,power.draw,"
                                              "temperature.gpu,name"),
                               QStringLiteral("--format=csv,noheader,nounits")});
         process.start();
@@ -746,8 +757,6 @@ private:
         if (process.exitStatus() != QProcess::NormalExit || process.exitCode() != 0)
             return {};
 
-        NvidiaReading best;
-        double bestTotalGiB = -1.0;
         const QList<QByteArray> lines = process.readAllStandardOutput().split('\n');
         for (const QByteArray& line : lines) {
             const QList<QByteArray> fields = line.split(',');
@@ -782,16 +791,13 @@ private:
                 }
                 reading.name = QString::fromUtf8(name);
             }
-            const double order = reading.memoryAvailable ? reading.memoryTotalGiB : 0.0;
-            if (best.available && order <= bestTotalGiB)
-                continue;
-            best = reading;
-            bestTotalGiB = order;
+            return reading;
         }
-        return best;
+        return {};
     }
 
     QString m_binary;
+    QString m_pci;
     NvidiaReading m_reading;
     qint64 m_stampMs = 0;
     int m_idleReadings = 0;
@@ -815,6 +821,7 @@ public:
         }
 
         m_devicePath = best.devicePath;
+        m_pciAddress = best.pciAddress;
         m_selectedDriver = best.driver;
         m_runtimeStatusPath = best.runtimeStatusPath;
         m_utilizationPath = best.utilizationPath;
@@ -836,8 +843,8 @@ public:
         if (runtimeSuspended(m_runtimeStatusPath))
             return reading;
 
-        if (m_selectedDriver == QStringLiteral("nvidia") || m_selectedDriver == QStringLiteral("nouveau")) {
-            const NvidiaReading nvidia = m_probe.read(nowMs, onBattery);
+        if (m_selectedDriver == QStringLiteral("nvidia")) {
+            const NvidiaReading nvidia = m_probe.read(nowMs, onBattery, m_pciAddress);
             reading.percent = nvidia.percent;
             reading.available = nvidia.available;
             reading.temperature = nvidia.temperature;
@@ -886,6 +893,7 @@ public:
 private:
     QString m_name;
     QString m_devicePath;
+    QString m_pciAddress;
     QString m_selectedDriver;
     QString m_utilizationPath;
     QString m_runtimeStatusPath;
@@ -1141,6 +1149,24 @@ BatteryReading readBattery(const BatterySensor& sensor) {
             readTextFile(sensor.statusPath).compare(QStringLiteral("Charging"), Qt::CaseInsensitive) == 0, true};
 }
 
+// A laptop held at its charge limit reports Full or Not charging, which is
+// still mains power. The NVIDIA cadence follows the adapter, and a machine
+// with no Mains node (a desktop) stays on that fast cadence.
+bool acOnline() {
+    const QDir supplies(QStringLiteral("/sys/class/power_supply"));
+    const QFileInfoList entries = supplies.entryInfoList(QDir::Dirs | QDir::NoDotAndDotDot, QDir::Name);
+    bool sawMains = false;
+    for (const QFileInfo& entry : entries) {
+        const QString base = entry.absoluteFilePath();
+        if (readTextFile(base + QStringLiteral("/type")).compare(QStringLiteral("Mains"), Qt::CaseInsensitive) != 0)
+            continue;
+        sawMains = true;
+        if (readTextFile(base + QStringLiteral("/online")) == QStringLiteral("1"))
+            return true;
+    }
+    return !sawMains;
+}
+
 } // namespace
 
 SystemMonitor::SystemMonitor(QObject* parent)
@@ -1322,6 +1348,7 @@ void SystemMonitor::startWorker() {
                 double gpuPowerWatts = 0.0;
                 double fanRpm = 0.0;
                 BatteryReading battery;
+                bool onAc = true;
                 LoadReading load;
                 StorageReading storage;
                 qulonglong uptimeSeconds = 0;
@@ -1372,6 +1399,7 @@ void SystemMonitor::startWorker() {
                     slow.cpuTempAvailable = readTemperature(cpuTemperature, slow.cpuTemp);
                     slow.storageTempAvailable = readTemperature(storageTemperature, slow.storageTemp);
                     slow.battery = readBattery(batterySensor);
+                    slow.onAc = acOnline();
                     slow.uptimeSeconds = readUptimeSeconds();
                     slow.storage = readRootStorage();
                     if (!fanPath.isEmpty()) {
@@ -1394,7 +1422,7 @@ void SystemMonitor::startWorker() {
                 result.storageUsedGiB = slow.storage.usedGiB;
                 result.storageTotalGiB = slow.storage.totalGiB;
 
-                const bool onBattery = slow.battery.available && !slow.battery.charging;
+                const bool onBattery = !slow.onAc;
                 const GpuReading gpuReading = gpu.sample(result.monotonicMs, refreshSlow, onBattery);
                 result.gpuPercent = gpuReading.percent;
                 result.gpuAvailable = gpuReading.available;
