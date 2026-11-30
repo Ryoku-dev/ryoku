@@ -73,6 +73,13 @@ Item {
     // A zoom the writer would refuse stays on screen so the message remains,
     // and it is not written into the store.
     property var held: ({})
+    // Revert and Reset replace the draft, and a held row was never in it, so
+    // it is dropped with the rest of the unsaved edits rather than shown over
+    // the restored list.
+    Connections {
+        target: root.hub
+        function onInvalidatePageWork() { root.held = {}; }
+    }
 
     readonly property var shown: {
         var base = root.rows;

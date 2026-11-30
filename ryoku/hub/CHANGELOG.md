@@ -104,6 +104,9 @@
   without a logout.
 
 ### Fixed
+- **Revert and Reset drop a discarded gesture zoom edit.** An invalid zoom
+  level stayed on screen after Revert or Reset, and fixing it later wrote
+  the discarded row back (`pages/GestureEditor.qml`).
 - **A touchpad gesture with a bad zoom level can be turned off.** Turning
   Enabled off on a cursor-zoom row whose level was invalid left the gesture
   in the store and running; it is now stored as off
