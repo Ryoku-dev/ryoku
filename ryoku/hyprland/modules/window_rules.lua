@@ -316,6 +316,14 @@ process_tag.add("unreal-game", function(pid)
     return process_tag.cmdline(pid):find("\0-game\0", 1, true) ~= nil and unreal(pid)
 end)
 
+-- Parsec (class parsecd, under XWayland) shows another machine's screen: a
+-- see-through remote desktop is hard to read, and a stream that dims or
+-- locks mid-session is broken. It gets the editor's untorn props, tagged by
+-- process like the editor; immediate = false also wins over steam-game when
+-- Parsec was added to Steam.
+steam_native_untorn_rule("parsec", { tag = "parsec" })
+process_tag.add("parsec", process_tag.runs({ "^parsecd$" }))
+
 -- Ryotunes, the music app ([ryoku] package, ryoku-dev/ryotunes). Float it like
 -- the other music players (Spotify above); the app sizes and centres its own
 -- floating window. Its mini player, "Ryotunes Mini", shares the app id and

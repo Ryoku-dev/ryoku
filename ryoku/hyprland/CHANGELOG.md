@@ -85,6 +85,11 @@
   shadow, with idle inhibited while fullscreen. Only its game windows tear: a
   UE process run with `-game` and the Play In Editor window; the editor UI
   never does (`modules/window_rules.lua`, `modules/process_tag.lua`).
+- **Parsec gets the editor's treatment.** Parsec windows (class `parsecd`,
+  under XWayland) are tagged `parsec` by process and drawn opaque, without
+  blur or shadow, with idle inhibited while fullscreen and no tearing, so a
+  remote desktop never turns see-through or dims mid-session
+  (`modules/window_rules.lua`).
 - **Unplugging the external monitor no longer leaves an invalid layout.** A
   panel turned off in Displays was saved with the 0x0 at -1x-1 placeholder
   Hyprland reports for a disabled output, and the hotplug fallback woke it with
