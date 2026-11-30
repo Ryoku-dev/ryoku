@@ -258,7 +258,11 @@ Loader {
         anchor {
             adjustment: PopupAdjustment.None
             window: root.anchorItem ? root.anchorItem.QsWindow.window : null
-            onAnchoring: {
+        }
+
+        Connections {
+            target: popupWindow.anchor
+            function onAnchoring() {
                 const item = root.geometryItem
                 if (!item) return
                 const pos = root.dockPos
@@ -272,17 +276,17 @@ Loader {
                 const itemHalfW = Math.abs(bottomRight.x - topLeft.x) / 2
 
                 if (pos === "bottom") {
-                    anchor.rect.x = mapped.x - popupWindow.implicitWidth / 2
-                    anchor.rect.y = mapped.y - itemHalfH - popupWindow.implicitHeight - dm
+                    popupWindow.anchor.rect.x = mapped.x - popupWindow.implicitWidth / 2
+                    popupWindow.anchor.rect.y = mapped.y - itemHalfH - popupWindow.implicitHeight - dm
                 } else if (pos === "top") {
-                    anchor.rect.x = mapped.x - popupWindow.implicitWidth / 2
-                    anchor.rect.y = mapped.y + itemHalfH + dm
+                    popupWindow.anchor.rect.x = mapped.x - popupWindow.implicitWidth / 2
+                    popupWindow.anchor.rect.y = mapped.y + itemHalfH + dm
                 } else if (pos === "left") {
-                    anchor.rect.x = mapped.x + itemHalfW + dm
-                    anchor.rect.y = mapped.y - popupWindow.implicitHeight / 2
+                    popupWindow.anchor.rect.x = mapped.x + itemHalfW + dm
+                    popupWindow.anchor.rect.y = mapped.y - popupWindow.implicitHeight / 2
                 } else {
-                    anchor.rect.x = mapped.x - itemHalfW - popupWindow.implicitWidth - dm
-                    anchor.rect.y = mapped.y - popupWindow.implicitHeight / 2
+                    popupWindow.anchor.rect.x = mapped.x - itemHalfW - popupWindow.implicitWidth - dm
+                    popupWindow.anchor.rect.y = mapped.y - popupWindow.implicitHeight / 2
                 }
             }
         }
