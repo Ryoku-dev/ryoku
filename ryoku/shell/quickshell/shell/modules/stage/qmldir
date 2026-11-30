@@ -24,3 +24,4 @@ StageScene StageScene.qml
 StageStrip StageStrip.qml
 StageXray StageXray.qml
 StageVisualizerShelf StageVisualizerShelf.qml
+StageLookGallery StageLookGallery.qml

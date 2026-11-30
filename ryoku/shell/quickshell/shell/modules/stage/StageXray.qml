@@ -35,21 +35,41 @@ Item {
     readonly property var planesStyle: Lithic.planes()
 
     // ── The morph ──
-    property real morph: 0
-    // Opening takes longer than folding back: the planes have further to go.
-    onShownChanged: xray.morphTo(xray.shown ? 1 : 0)
-    function morphTo(value) {
+    // One linear clock runs forward to open and backward to close, and the
+    // easing is applied to it here, so folding back is the opening played in
+    // reverse, frame for frame.
+    property real progress: 0
+    readonly property real morph: xray.ease(xray.progress)
+    onShownChanged: {
         morphAnim.stop();
-        morphAnim.to = value;
-        morphAnim.duration = Lithic.duration(value > 0 ? 720 : 460);
+        morphAnim.to = xray.shown ? 1 : 0;
+        morphAnim.duration = Lithic.duration(720 * Math.abs(morphAnim.to - xray.progress));
         morphAnim.start();
     }
     NumberAnimation {
         id: morphAnim
         target: xray
-        property: "morph"
-        easing.type: Easing.BezierSpline
-        easing.bezierCurve: Lithic.curve
+        property: "progress"
+        easing.type: Easing.Linear
+    }
+    // Lithic's motion curve (a cubic bezier from 0,0 to 1,1), solved for x.
+    function ease(t) {
+        const c = Lithic.curve;
+        const x1 = c[0], y1 = c[1], x2 = c[2], y2 = c[3];
+        const bez = (s, a, b) => 3 * a * s * (1 - s) * (1 - s) + 3 * b * s * s * (1 - s) + s * s * s;
+        if (t <= 0)
+            return 0;
+        if (t >= 1)
+            return 1;
+        let lo = 0, hi = 1, s = t;
+        for (let i = 0; i < 24; ++i) {
+            s = (lo + hi) / 2;
+            if (bez(s, x1, x2) < t)
+                lo = s;
+            else
+                hi = s;
+        }
+        return bez(s, y1, y2);
     }
     // A plane arrives a beat after the one behind it, and leaves in reverse.
     function stagger(index, count) {
@@ -355,7 +375,7 @@ Item {
                     rotation: 18
                     y: -parent.height * 0.3
                     x: -width + (parent.width + width * 2) * Math.max(0, Math.min(1, (xray.morph - 0.55) / 0.45))
-                    opacity: 0.55 * Math.max(0, 1 - Math.abs(xray.morph - 0.78) / 0.22) * (xray.shown ? 1 : 0)
+                    opacity: 0.55 * Math.max(0, 1 - Math.abs(xray.morph - 0.78) / 0.22)
                     gradient: Gradient {
                         orientation: Gradient.Horizontal
                         GradientStop { position: 0; color: "transparent" }
@@ -407,10 +427,11 @@ Item {
                 ChiselColorBehavior on strokeColor { duration: LithicTokens.motion.hoverIn }
             }
 
-            // The plane's name, riding its corner: the top one, except over a
-            // spatial picture, whose widgets float near its top.
+            // The plane's name, riding its corner (above the plates): the top
+            // one, except over a spatial picture, whose widgets float near its top.
             Row {
                 visible: !plane.isFloat
+                z: 2
                 x: LithicTokens.space.s4
                 transformOrigin: xray.spatial ? Item.BottomLeft : Item.TopLeft
                 scale: xray.counter
@@ -475,8 +496,9 @@ Item {
                         ? plate.modelData.indexOf("visualizer") !== 0
                         : !!xray.provider && xray.provider.canLift(plate.modelData)
                     visible: plate.rect !== null
-                    x: plate.rect ? plate.rect.x * xray.k : 0
-                    y: plate.rect ? plate.rect.y * xray.k : 0
+                    // Kept on its plane, even for a box that runs off the screen.
+                    x: plate.rect ? Math.max(0, Math.min(plane.width - plate.width, plate.rect.x * xray.k)) : 0
+                    y: plate.rect ? Math.max(0, Math.min(plane.height - plate.height, plate.rect.y * xray.k)) : 0
                     width: plate.rect ? Math.max(110 * xray.counter, plate.rect.width * xray.k) : 0
                     height: plate.rect ? Math.max(70 * xray.counter, plate.rect.height * xray.k) : 0
                     opacity: xray.dragId === plate.modelData && !xray.spatial ? 0.35 : 1
@@ -513,8 +535,10 @@ Item {
                         strokeColor: plate.selected ? Lithic.gold : Lithic.alpha(Lithic.fg, 0.55)
                         ChiselColorBehavior on fill { duration: LithicTokens.motion.hoverIn }
                     }
+                    // The name wraps to two lines and then elides, inside the plate.
                     Column {
                         anchors.centerIn: parent
+                        width: parent.width - 16 * xray.counter
                         spacing: 2
                         Glyph {
                             anchors.horizontalCenter: parent.horizontalCenter
@@ -524,7 +548,11 @@ Item {
                         }
                         Text {
                             visible: plate.height > 46 * xray.counter
-                            anchors.horizontalCenter: parent.horizontalCenter
+                            width: parent.width
+                            horizontalAlignment: Text.AlignHCenter
+                            wrapMode: Text.Wrap
+                            maximumLineCount: 2
+                            elide: Text.ElideRight
                             text: xray.provider.labelFor(plate.modelData)
                                 + (plane.isFloat ? "  " + Number(xray.provider.wallDepth(plate.modelData)).toFixed(2) : "")
                             color: Lithic.fg

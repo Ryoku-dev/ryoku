@@ -327,8 +327,10 @@ The Visualizer catalogue opens with **On the desktop**
 being edited in gold, an **Add a visualizer** card (up to four), and the switch
 that shows or hides them all. Removing a card takes that instance off as one
 undo step. Under the shelf come **Look**, **Place**, **Colour**, **Motion**,
-**Shape**, and, where applicable, **Field** chips; Look opens with a gallery of
-every look. Place exposes width, height, across, down, and turn, plus
+**Shape**, and, where applicable, **Field** tabs; Look is a gallery of every
+look (`StageLookGallery.qml`). Shelf cards and gallery tiles are drawn by the
+desktop's own renderer (`StageLookPreview.qml` feeds SpectrumField or AuraField
+a made-up beat), and play only while chosen or pointed at. Place exposes width, height, across, down, and turn, plus
 Centre, Square, Full width, Top, Middle, and Bottom actions. These controls are
 undoable like direct gestures.
 

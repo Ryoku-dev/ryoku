@@ -96,7 +96,7 @@ Item {
         // Folded into its layer's "+N"; kept in place so the flow stays put.
         property bool folded: false
         width: chipRow.implicitWidth + LithicTokens.space.s3
-        height: 26
+        height: 22
         opacity: chip.folded ? 0 : strip.dragId === chip.wid ? 0.35 : 1
         enabled: !chip.folded
 
@@ -112,19 +112,21 @@ Item {
         Row {
             id: chipRow
             anchors.centerIn: parent
-            spacing: LithicTokens.space.s1
+            spacing: 3
             Glyph {
                 anchors.verticalCenter: parent.verticalCenter
                 name: strip.provider.glyphFor(chip.wid)
-                size: 15
+                size: 13
                 ink: chip.selected ? Lithic.onGold : Lithic.fg2
             }
             Text {
                 anchors.verticalCenter: parent.verticalCenter
+                width: Math.min(implicitWidth, 118)
+                elide: Text.ElideRight
                 text: strip.provider.labelFor(chip.wid)
                 color: chip.selected ? Lithic.onGold : Lithic.fg
                 font.family: Lithic.font.sans
-                font.pixelSize: 12
+                font.pixelSize: 11
                 font.weight: Font.DemiBold
             }
         }
@@ -158,26 +160,28 @@ Item {
         id: chipFlow
         property var ids: []
         property int hidden: 0
+        property real lastRowY: 0
         width: parent ? parent.width : 0
         height: parent ? parent.height : 0
-        // A chip mostly past the card's foot is hidden; when any are, chips on
-        // the last row that the pill would cover fold away too.
+        // A chip that does not fit whole is hidden; when any are, chips on the
+        // last row that the pill would cover fold away too, and the pill takes
+        // their place on that row.
         function recount() {
             const room = chipFlow.height;
-            const pill = 92;
-            let lastRow = -1;
+            const pill = moreText.implicitWidth + LithicTokens.space.s3 + LithicTokens.space.s1;
+            let lastRow = 0;
             const items = [];
             for (let i = 0; i < chipRepeater.count; ++i) {
                 const item = chipRepeater.itemAt(i);
                 if (!item)
                     continue;
                 items.push(item);
-                if (item.y + item.height * 0.6 <= room)
+                if (item.y + item.height <= room)
                     lastRow = Math.max(lastRow, item.y);
             }
             let n = 0;
             for (const item of items) {
-                const out = item.y + item.height * 0.6 > room;
+                const out = item.y + item.height > room;
                 if (out)
                     ++n;
                 item.folded = out;
@@ -188,6 +192,7 @@ Item {
                         item.folded = true;
                         ++n;
                     }
+            chipFlow.lastRowY = lastRow;
             chipFlow.hidden = n;
         }
         onHeightChanged: Qt.callLater(chipFlow.recount)
@@ -205,9 +210,9 @@ Item {
         CutRect {
             visible: chipFlow.hidden > 0
             anchors.right: parent.right
-            anchors.bottom: parent.bottom
+            y: chipFlow.lastRowY
             width: moreText.implicitWidth + LithicTokens.space.s3
-            height: 26
+            height: 22
             cut: LithicTokens.cut.token
             fill: moreHover.hovered ? Lithic.gold : Lithic.stone4
             strokeWidth: 1
@@ -219,7 +224,7 @@ Item {
                 text: I18n.tr("+%1 more").arg(chipFlow.hidden)
                 color: moreHover.hovered ? Lithic.onGold : Lithic.gold
                 font.family: Lithic.font.sans
-                font.pixelSize: 12
+                font.pixelSize: 11
                 font.weight: Font.DemiBold
             }
             HoverHandler {

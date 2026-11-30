@@ -5,3 +5,4 @@ StageModeCard StageModeCard.qml
 StageSteps StageSteps.qml
 StageDepthSwitch StageDepthSwitch.qml
 StageBarButton StageBarButton.qml
+StageLookPreview StageLookPreview.qml

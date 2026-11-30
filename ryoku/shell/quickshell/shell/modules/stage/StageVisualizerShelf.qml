@@ -1,10 +1,10 @@
 pragma ComponentBehavior: Bound
 
 import QtQuick
-import QtQuick.Effects
 import Lithic
 import Ryoku.Ui.Singletons
 import "../visualizer/Singletons" as VizCfg
+import "kit"
 
 // The visualizers on this desktop as a shelf: a card per instance drawn in its
 // own look, the one being edited in gold, and a card that adds another. The
@@ -114,33 +114,24 @@ Item {
                         ChiselNumberBehavior on scale { duration: LithicTokens.motion.press }
                         ChiselColorBehavior on fill { duration: LithicTokens.motion.hoverIn }
 
-                        // The look's own silhouette, inked in the reader's colours.
-                        Canvas {
-                            id: art
-                            visible: false
-                            x: LithicTokens.space.s3
-                            y: LithicTokens.space.s3
-                            width: parent.width - LithicTokens.space.s3 * 2
-                            height: 38
-                            onPaint: {
-                                const c = getContext("2d");
-                                c.reset();
-                                VizStyles.draw(c, card.look, width, height, 1, 0.5);
+                        // The instance's own look, drawn by the desktop's renderer;
+                        // it plays while this is the one being edited or pointed at.
+                        Item {
+                            x: LithicTokens.space.s2
+                            y: LithicTokens.space.s2
+                            width: parent.width - LithicTokens.space.s2 * 2
+                            height: 48
+                            clip: true
+                            StageLookPreview {
+                                anchors.fill: parent
+                                look: card.look
+                                lit: card.current
+                                running: card.current || card.hovered
+                                shape: String(card.entry.shape || "rounded")
+                                thickness: card.entry.thickness !== undefined ? Number(card.entry.thickness) : 0.58
+                                segments: card.entry.segments !== undefined ? Number(card.entry.segments) : 10
+                                glow: card.entry.bloom !== undefined ? Number(card.entry.bloom) : 0.6
                             }
-                            Component.onCompleted: requestPaint()
-                            Connections {
-                                target: card
-                                function onLookChanged() { art.requestPaint() }
-                            }
-                        }
-                        MultiEffect {
-                            source: art
-                            x: art.x
-                            y: art.y
-                            width: art.width
-                            height: art.height
-                            colorization: 1
-                            colorizationColor: card.current ? Lithic.gold : Lithic.fg
                         }
 
                         Row {

@@ -1,6 +1,7 @@
 pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Controls as QQC
+import Lithic as L
 import Ryoku.Ui
 import Ryoku.Ui.Singletons
 import "../visualizer/Singletons" as VizCfg
@@ -296,36 +297,21 @@ Item {
                 onShownToggled: page.toggleShown()
             }
 
-            Chips {
-                width: parent.width
-                options: page.aura
+            L.Tabs {
+                readonly property var keys: page.aura
                     ? ["Look", "Place", "Colour", "Motion", "Shape", "Field"]
                     : ["Look", "Place", "Colour", "Motion", "Shape"]
-                current: page.tab
-                onChose: value => page.tab = value
+                width: parent.width
+                model: keys.map(key => I18n.tr(key))
+                currentIndex: Math.max(0, keys.indexOf(page.tab))
+                onActivated: index => page.tab = keys[index]
             }
 
-            SettingCard {
+            StageLookGallery {
                 visible: page.tab === "Look"
                 width: parent.width
-                title: I18n.tr("LOOK GALLERY")
-                kana: "姿"
-                collapsible: false
-                SettingRow {
-                    width: parent.width
-                    label: I18n.tr("Style")
-                    desc: VizStyles.whatOf(page.sid)
-                    block: true
-                    Gallery {
-                        width: parent.width
-                        options: VizStyles.styles.map(function (s) {
-                            return { key: s.key, origin: s.kind, draw: s.key };
-                        })
-                        painter: VizStyles
-                        current: page.sid
-                        onChose: key => page.cfg.setStyle(key)
-                    }
-                }
+                current: page.sid
+                onChose: key => page.cfg.setStyle(key)
             }
 
             SettingCard {
