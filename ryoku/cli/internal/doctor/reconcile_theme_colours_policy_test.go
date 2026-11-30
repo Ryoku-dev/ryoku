@@ -26,11 +26,7 @@ func setupColourDoctorTest(t *testing.T, withMarker bool) (shellPath, calledPath
 	calledPath = filepath.Join(root, "called")
 
 	if err := os.WriteFile(filepath.Join(bin, "ryogami"),
-		[]byte("#!/bin/sh\nprintf '\"wallpaper\"'\n"), 0o755); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(filepath.Join(bin, "ryoku-shell"),
-		[]byte("#!/bin/sh\nprintf '%s' \"$*\" > "+calledPath+"\n"), 0o755); err != nil {
+		[]byte("#!/bin/sh\nif [ \"$1\" = \"settings\" ] && [ \"$2\" = \"get\" ]; then\n  printf '\"wallpaper\"'\nelif [ \"$1\" = \"settings\" ] && [ \"$2\" = \"sync-colours\" ]; then\n  printf '%s' \"$*\" > "+calledPath+"\nfi\n"), 0o755); err != nil {
 		t.Fatal(err)
 	}
 	t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
@@ -56,7 +52,7 @@ func TestReconcileThemeColoursPolicy(t *testing.T) {
 		t.Fatalf("repair status = %v detail = %q", got.status, got.detail)
 	}
 	args, err := os.ReadFile(called)
-	if err != nil || strings.TrimSpace(string(args)) != "colours wallpaper" {
+	if err != nil || strings.TrimSpace(string(args)) != "settings sync-colours" {
 		t.Fatalf("mirror command = %q err = %v", args, err)
 	}
 
@@ -86,5 +82,23 @@ func TestReconcileThemeColoursPolicyWaitsForMigration(t *testing.T) {
 	}
 	if _, err := os.Stat(called); !os.IsNotExist(err) {
 		t.Errorf("reconcile ran before migration marker existed")
+	}
+}
+
+func TestReconcileThemeColoursPolicyTreatsAbsentShellColoursAsRyoku(t *testing.T) {
+	path, called := setupColourDoctorTest(t, true)
+	bin := strings.Split(os.Getenv("PATH"), string(os.PathListSeparator))[0]
+	if err := os.WriteFile(filepath.Join(bin, "ryogami"),
+		[]byte("#!/bin/sh\nif [ \"$1\" = \"settings\" ] && [ \"$2\" = \"get\" ]; then\n  printf '\"ryoku\"'\nelif [ \"$1\" = \"settings\" ] && [ \"$2\" = \"sync-colours\" ]; then\n  printf '%s' \"$*\" > "+called+"\nfi\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, []byte(`{}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if got := reconcileThemeColoursPolicy(false); got.status != recOK {
+		t.Fatalf("absent theme.colours with ryoku policy = %v (%q), want ok", got.status, got.detail)
+	}
+	if _, err := os.Stat(called); !os.IsNotExist(err) {
+		t.Errorf("reconcile ran sync-colours on an agreeing default")
 	}
 }

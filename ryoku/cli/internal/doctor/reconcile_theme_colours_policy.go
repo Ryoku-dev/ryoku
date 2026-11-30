@@ -74,6 +74,9 @@ func reconcileThemeColoursPolicy(checkOnly bool) recResult {
 	if early != nil {
 		return *early
 	}
+	if current == "" {
+		current = "ryoku"
+	}
 	want, early := expectedShellColours()
 	if early != nil {
 		return *early
@@ -83,9 +86,9 @@ func reconcileThemeColoursPolicy(checkOnly bool) recResult {
 	}
 	if checkOnly {
 		return wouldRes(i18n.T("the colour settings disagree")).
-			withFix(i18n.T("ryoku doctor mirrors the colour policy into shell.json"))
+			withFix(i18n.T("ryoku doctor asks Ryogami to reconcile the colour policy into shell.json"))
 	}
-	if err := exec.Command("ryoku-shell", "colours", want).Run(); err != nil {
+	if err := exec.Command("ryogami", "settings", "sync-colours").Run(); err != nil {
 		return warnRes(i18n.T("could not mirror the colour policy: %v"), err)
 	}
 	return fixedRes(i18n.T("the colour settings now agree"))

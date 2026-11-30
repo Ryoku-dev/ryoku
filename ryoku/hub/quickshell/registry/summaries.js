@@ -63,7 +63,12 @@ function pageSummary(id, ctx) {
     switch (id) {
     case "style": {
         var design = { lithic: "Lithic", material: "Material", adwaita: "Adwaita", fluent: "Fluent" }[ctx.settings("theme.design")] || "Lithic";
-        var family = ctx.value({ store: "colours", key: "policy" }) || "ryoku";
+        var family = ctx.value({ store: "colours", key: "policy" });
+        if (family === undefined) {
+            var ryogami = typeof ctx.config === "function" ? ctx.config("ryogami.json") : null;
+            var rawPolicy = ryogami && ryogami.theme ? ryogami.theme.policy : "";
+            family = rawPolicy === "off" || !rawPolicy ? "ryoku" : rawPolicy;
+        }
         var colours = family === "wallpaper" ? "wallpaper colours"
             : family === "fixed" ? "a fixed palette" : "Ryoku's colours";
         if (ctx.settings("theme.subshellDesign") === "original")

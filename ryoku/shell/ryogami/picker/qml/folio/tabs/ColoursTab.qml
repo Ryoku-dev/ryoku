@@ -15,7 +15,7 @@ FolioTabData {
                   key: "theme.policy",
                   kind: "dropdown",
                   label: I18n.tr("Colour source"),
-                  help: I18n.tr("Follow wallpaper recolours from each applied wallpaper. Fixed palette uses one chosen palette. Ryoku colours use the desktop's own signature."),
+                  help: I18n.tr("Follow wallpaper recolours everything from each applied wallpaper. Fixed palette uses one chosen palette. Ryoku colours use Ryoku's signature on Ryoku UI and window borders while terminals and apps still follow the wallpaper."),
                   options: [{ value: "wallpaper", label: I18n.tr("Follow wallpaper") }, { value: "fixed", label: I18n.tr("Fixed palette") }, { value: "ryoku", label: I18n.tr("Ryoku colours") }],
                   search: ["theme.policy", "palette", "behaviour", "wallpaper", "fixed", "ryoku", "dropdown"] },
                 { id: "theme.staticTheme",
