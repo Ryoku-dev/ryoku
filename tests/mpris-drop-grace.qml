@@ -9,6 +9,15 @@ ShellRoot {
 
     MprisSelect { id: sel }
 
+    QtObject {
+        id: browser
+        property string dbusName: "firefox"
+        property string identity: "Firefox"
+        property int playbackState: FakeState.playing
+        property string trackTitle: "Song C"
+        property string trackArtist: "Artist"
+    }
+
     function player(state, title) {
         return {
             dbusName: "chromium",
@@ -54,16 +63,39 @@ ShellRoot {
             case 3:
                 root.check(sel.active && sel.player.trackTitle === "Song B",
                            "the next track takes over without waiting for the grace")
-                Mpris.players.values = []
+                Mpris.players.values = [browser]
                 root.phase = 4
                 root.ticks = 0
                 break
             case 4:
-                if (root.ticks === 1)
-                    root.check(sel.active, "a player is still held just after it disappears")
-                if (root.ticks > 42) { root.phase = 5; root.ticks = 0 }
+                root.check(sel.player === browser, "a persistent player is selected")
+                browser.playbackState = FakeState.stopped
+                browser.trackTitle = ""
+                root.phase = 5
+                root.ticks = 0
                 break
             case 5:
+                root.check(sel.livePlayer === null && sel.player === browser,
+                           "the same player is held while its own state reads stopped")
+                browser.trackTitle = "Song D"
+                browser.playbackState = FakeState.playing
+                root.phase = 6
+                root.ticks = 0
+                break
+            case 6:
+                if (root.ticks < 40) break
+                root.check(sel.player === browser && sel.player.trackTitle === "Song D",
+                           "recovering in place cancels the grace")
+                Mpris.players.values = []
+                root.phase = 7
+                root.ticks = 0
+                break
+            case 7:
+                if (root.ticks === 1)
+                    root.check(sel.active, "a player is still held just after it disappears")
+                if (root.ticks > 42) { root.phase = 8; root.ticks = 0 }
+                break
+            case 8:
                 root.check(!sel.active && sel.player === null,
                            "a player that stays gone is dropped after the grace")
                 console.log("PASS: mpris widget no longer collapses on a browser track change")
