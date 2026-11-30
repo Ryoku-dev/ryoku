@@ -1,6 +1,10 @@
 # Changelog: ryoku/shell/
 
 ## Unreleased
+- **Store frame styles keep their dock previews per monitor (#980).** The
+  barkit `Bar` names its own output when a style does not pass
+  `monitorName`, so the window-preview strip opens only on the monitor whose
+  dock was hovered (`modules/bar/Bar.qml`).
 - **The battery's time left shows again (#887).** UPower sends the times as
   int64, which the daemon's battery reader dropped, so the bar tooltip, the
   battery popout and Orpheus lost the time to empty or full (`ipc/battery.go`).
