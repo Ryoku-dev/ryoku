@@ -104,6 +104,9 @@
   without a logout.
 
 ### Fixed
+- **A zoom level like "1.5x" shows an error.** The gesture list accepted a
+  number with a stray suffix, which the config writer then refused, so the
+  gesture silently went missing (`pages/GestureEditor.qml`).
 - **Revert and Reset drop a discarded gesture zoom edit.** An invalid zoom
   level stayed on screen after Revert or Reset, and fixing it later wrote
   the discarded row back (`pages/GestureEditor.qml`).

@@ -139,13 +139,24 @@ Item {
         return false;
     }
 
+    // The level as the writer reads it: a plain decimal, spaces trimmed. A
+    // stray suffix ("1.5x") is NaN here, as it is to the writer's ParseFloat,
+    // so it shows an error instead of passing here and vanishing at write.
+    // So is a level out of range ("1e999"): Number reads it as Infinity,
+    // where ParseFloat refuses it.
+    function zoomNumber(v) {
+        var t = String(v === undefined || v === null ? "" : v).trim();
+        var n = /^[+-]?(\d+\.?\d*|\.\d+)([eE][+-]?\d+)?$/.test(t) ? Number(t) : NaN;
+        return isFinite(n) ? n : NaN;
+    }
+
     // A row that is off writes nothing, so its level cannot be wrong: holding
     // it back would keep the old, enabled row in the store and running.
     function zoomError(g) {
         if (!g || !g.enabled || g.action !== "cursor_zoom" || g.mode === "live" || !g.mode)
             return "";
-        var z = parseFloat(g.zoomLevel);
-        if (!g.zoomLevel || isNaN(z) || z <= 0)
+        var z = root.zoomNumber(g.zoomLevel);
+        if (isNaN(z) || z <= 0)
             return I18n.tr("Set a zoom level above 0. A level below 1 zooms out.");
         if (g.mode === "toggle" && z <= 1)
             return I18n.tr("Toggle needs a zoom level above 1.");
@@ -165,7 +176,7 @@ Item {
                 return I18n.tr("A gesture above already uses this finger count and direction.");
         }
         if (g.action === "cursor_zoom" && g.mode === "mult" && g.direction === "pinch") {
-            var level = parseFloat(g.zoomLevel);
+            var level = root.zoomNumber(g.zoomLevel);
             if (level > 1)
                 return I18n.tr("Multiplying a pinch by more than 1 only zooms in. Choose Follow fingers.");
         }
