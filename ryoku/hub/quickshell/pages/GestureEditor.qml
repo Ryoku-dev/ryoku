@@ -132,8 +132,10 @@ Item {
         return false;
     }
 
+    // A row that is off writes nothing, so its level cannot be wrong: holding
+    // it back would keep the old, enabled row in the store and running.
     function zoomError(g) {
-        if (!g || g.action !== "cursor_zoom" || g.mode === "live" || !g.mode)
+        if (!g || !g.enabled || g.action !== "cursor_zoom" || g.mode === "live" || !g.mode)
             return "";
         var z = parseFloat(g.zoomLevel);
         if (!g.zoomLevel || isNaN(z) || z <= 0)

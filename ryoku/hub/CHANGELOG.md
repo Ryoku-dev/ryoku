@@ -104,6 +104,10 @@
   without a logout.
 
 ### Fixed
+- **A touchpad gesture with a bad zoom level can be turned off.** Turning
+  Enabled off on a cursor-zoom row whose level was invalid left the gesture
+  in the store and running; it is now stored as off
+  (`pages/GestureEditor.qml`).
 - **Typing in the Keybinds search no longer flashes the shortcut cards.**
   The search rebuilds its cards on every keystroke, and the grid placed them
   a frame or two late, so each key showed every card stacked at the top left
