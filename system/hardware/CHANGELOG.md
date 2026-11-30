@@ -52,6 +52,13 @@
   headless one exits at once.
 
 ### Fixed
+- `power/ryoku-power`: **PCIe power saving no longer fails over and over on
+  firmware that keeps it (#1013).** When the firmware does not hand ASPM to
+  Linux, the kernel refuses every policy change, even from root, yet the policy
+  still reads, so Settings offered a choice that always failed with a raw
+  "write error: Operation not permitted". The refusal now says the firmware
+  keeps the setting, and the setting is hidden until the kernel, its command
+  line or the BIOS changes (`../tests/power.sh`).
 - `audio/ryoku-volume`: **a sink that reports a rounded level no longer stalls
   the volume keys (#910).** Some sinks read back one point above what was set
   (65 reports 66), so volume down computed the same level again and took extra
