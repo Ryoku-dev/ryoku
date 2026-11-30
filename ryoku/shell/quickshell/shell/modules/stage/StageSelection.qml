@@ -70,6 +70,18 @@ Item {
         return Qt.rect(minX, minY, maxX - minX, maxY - minY);
     }
     readonly property bool dragging: root._drag !== null
+    // A press that has cleared the dead zone: the drag is under way, so the
+    // chrome steps aside. A plain click never sets it.
+    property bool moving: false
+    // The widgets the band covers right now, so their frames light up before
+    // the release commits them.
+    readonly property var marqueeHits: root.marqueeActive
+        ? root._hitsIn(Qt.rect(
+            Math.min(root.marqueeAnchorX, root.marqueeX),
+            Math.min(root.marqueeAnchorY, root.marqueeY),
+            Math.abs(root.marqueeX - root.marqueeAnchorX),
+            Math.abs(root.marqueeY - root.marqueeAnchorY)))
+        : []
 
     onKeyboardEnabledChanged: {
         root.heldModifiers = Qt.NoModifier;
@@ -164,10 +176,11 @@ Item {
             item.stagePreviewPosition(x, y);
             return;
         }
+        // one map per gesture, updated in place: a drag sets it every pointer
+        // move, and copying the whole map each time was pure garbage.
         if (root._isPlugin(id)) {
-            const next = Object.assign({}, root._pluginPreview);
-            next[id] = Qt.point(x, y);
-            root._pluginPreview = next;
+            root._pluginPreview[id] = Qt.point(x, y);
+            root._pluginPreviewChanged();
         }
     }
 
@@ -178,9 +191,8 @@ Item {
     function _dropPluginPreview(id) {
         if (!root._isPlugin(id) || root._pluginPreview[id] === undefined)
             return;
-        const next = Object.assign({}, root._pluginPreview);
-        delete next[id];
-        root._pluginPreview = next;
+        delete root._pluginPreview[id];
+        root._pluginPreviewChanged();
     }
 
     function hasPluginPreview(id) {
@@ -343,18 +355,25 @@ Item {
             root.forceActiveFocus();
     }
 
-    function selectRect(rect, extend) {
-        root.flushNudge();
-        const picked = extend ? StageCfg.StageSession.selection.slice() : [];
+    function _hitsIn(rect) {
+        const hits = [];
         for (const id of root.widgetIds || []) {
             const item = root._item(id);
             if (!item || item.visible === false)
                 continue;
             if (item.x < rect.x + rect.width && item.x + item.width > rect.x
-                    && item.y < rect.y + rect.height && item.y + item.height > rect.y
-                    && picked.indexOf(id) < 0)
-                picked.push(id);
+                    && item.y < rect.y + rect.height && item.y + item.height > rect.y)
+                hits.push(id);
         }
+        return hits;
+    }
+
+    function selectRect(rect, extend) {
+        root.flushNudge();
+        const picked = extend ? StageCfg.StageSession.selection.slice() : [];
+        for (const id of root._hitsIn(rect))
+            if (picked.indexOf(id) < 0)
+                picked.push(id);
         StageCfg.StageSession.selectMany(picked);
     }
 
@@ -446,6 +465,7 @@ Item {
 
     function widgetDragStarted(id) {
         root.flushNudge();
+        root.moving = false;
         if (!StageCfg.StageSession.contains(id)) {
             root._drag = null;
             return { active: false, minX: -Infinity, maxX: Infinity,
@@ -504,6 +524,11 @@ Item {
         const drag = root._drag;
         if (!drag || drag.leader !== id)
             return Qt.point(x, y);
+        root.moving = true;
+        return root._dragTo(drag, id, x, y, modifiers);
+    }
+
+    function _dragTo(drag, id, x, y, modifiers) {
         const snapped = root._snapPoint(id, x, y,
             modifiers === undefined ? root.heldModifiers : modifiers);
         const dx = Math.max(drag.deltaMinX,
@@ -522,7 +547,7 @@ Item {
         const drag = root._drag;
         if (!drag || drag.leader !== id)
             return false;
-        const point = root.widgetDragMoved(id, x, y, modifiers);
+        const point = root._dragTo(drag, id, x, y, modifiers);
         const dx = point.x - drag.startX;
         const dy = point.y - drag.startY;
         const positions = drag.members.map(member => ({
@@ -537,6 +562,7 @@ Item {
                 root._setPreview(position.id, root._item(position.id),
                     position.x, position.y);
         root._drag = null;
+        root.moving = false;
         root.guideVertical = -1;
         root.guideHorizontal = -1;
         root._commitPositions(positions, drag.before);
@@ -551,6 +577,7 @@ Item {
         if (!drag || (id !== "" && drag.leader !== id))
             return;
         root._drag = null;
+        root.moving = false;
         root.guideVertical = -1;
         root.guideHorizontal = -1;
         for (const member of drag.members)
@@ -583,7 +610,9 @@ Item {
         return { members: members, before: before };
     }
 
-    function nudgeSelection(dirX, dirY, large) {
+    // Snapping on: a grid cell (ten with Shift), landing on the lattice.
+    // Snapping off (disabled, or Alt held): one pixel (ten with Shift).
+    function nudgeSelection(dirX, dirY, large, free) {
         if (root._nudge === null) {
             const run = root._nudgeMembers();
             if (run.members.length === 0)
@@ -592,8 +621,8 @@ Item {
         }
         const members = root._nudge.members;
         const leader = members[0];
-        const lattice = Math.max(1, root.gridSize);
-        const distance = lattice * (large ? 10 : 1);
+        const lattice = root.snapEnabled && !free ? Math.max(1, root.gridSize) : 0;
+        const distance = Math.max(1, lattice) * (large ? 10 : 1);
         const wantX = dirX === 0 ? leader.x
             : StageFunctions.WidgetNudge.step(leader.x, dirX * distance, lattice, 0);
         const wantY = dirY === 0 ? leader.y
@@ -772,7 +801,8 @@ Item {
         const direction = StageFunctions.WidgetNudge.direction(event.key, root.arrowKeys);
         if (!direction || control || StageCfg.StageSession.selection.length === 0)
             return;
-        root.nudgeSelection(direction.dx, direction.dy, shift);
+        root.nudgeSelection(direction.dx, direction.dy, shift,
+            Boolean(event.modifiers & Qt.AltModifier));
         event.accepted = true;
     }
     Keys.onReleased: event => root.heldModifiers = event.modifiers

@@ -3,7 +3,7 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Layouts
 import Quickshell
-import Ryoku.Ui
+import Lithic as L
 import Ryoku.Ui.Singletons
 import stage.services
 import stage.modules.common
@@ -140,48 +140,73 @@ ItemContextDialog {
         }
     }
 
+    // The pages' parts wear the card's Lithic menu look: rows hover and press
+    // on the menu plane, a back control heads each page.
     component PageHeader: Item {
         id: header
         property string title: ""
         signal backRequested()
         Layout.fillWidth: true
-        Layout.bottomMargin: Tokens.s1
-        implicitHeight: Tokens.rowH
+        implicitHeight: L.LithicTokens.size.menuItem
 
-        IconBtn {
+        L.CutRect {
             id: backButton
             anchors.left: parent.left
             anchors.verticalCenter: parent.verticalCenter
-            glyph: "‹"
-            onAct: header.backRequested()
+            width: L.LithicTokens.size.menuItem
+            height: L.LithicTokens.size.menuItem
+            cut: 0
+            fill: backTap.pressed ? L.Lithic.pressRow(L.Lithic.stone4, 1)
+                : backHover.hovered ? L.Lithic.hoverPlane(L.Lithic.stone4, 1) : "transparent"
+            L.ChiselColorBehavior on fill {
+                duration: backHover.hovered ? L.LithicTokens.motion.hoverIn : L.LithicTokens.motion.hoverOut
+            }
+            L.Glyph {
+                anchors.centerIn: parent
+                name: "arrow_back"
+                size: L.LithicTokens.size.menuIcon
+                ink: L.Lithic.fg2
+            }
+            HoverHandler {
+                id: backHover
+                cursorShape: Qt.PointingHandCursor
+            }
+            TapHandler {
+                id: backTap
+                onTapped: header.backRequested()
+            }
         }
-        Text {
+        L.Label {
             anchors.left: backButton.right
-            anchors.leftMargin: Tokens.s3
+            anchors.leftMargin: L.LithicTokens.size.menuIconGap
             anchors.right: parent.right
             anchors.verticalCenter: parent.verticalCenter
             text: header.title
-            color: Tokens.ink
-            font.family: Tokens.ui
-            font.pixelSize: Tokens.fRow
-            font.weight: Font.Medium
-            elide: Text.ElideRight
+            typeRole: "label"
         }
         onBackRequested: root.back()
     }
 
-    component MenuField: Field {
+    component MenuField: L.TextField {
         id: field
         property bool inputEnabled: true
-        function focusField(selectAll: bool): void {
-            field.grabFocus();
+        function focusField(all: bool): void {
+            field.forceActiveFocus();
+            if (all)
+                field.selectAll();
         }
         enabled: inputEnabled
         Layout.fillWidth: true
-        toolbar: true
     }
 
-    component MenuRow: Rectangle {
+    component Hint: L.Label {
+        Layout.fillWidth: true
+        Layout.leftMargin: L.LithicTokens.size.menuDividerInset
+        typeRole: "detail"
+        wrapMode: Text.Wrap
+    }
+
+    component MenuRow: Item {
         id: menuRow
         property string symbol: ""
         property string title: ""
@@ -194,70 +219,77 @@ ItemContextDialog {
         property bool last: false
         signal activated()
         Layout.fillWidth: true
-        implicitHeight: subtitle === "" ? Tokens.rowH : Tokens.rowH + Tokens.s3
-        radius: Tokens.radius
-        color: rowTap.pressed ? Tokens.tint16 : rowHover.hovered ? Tokens.tint10 : "transparent"
-        border.width: activeFocus ? Tokens.border : 0
-        border.color: Tokens.bone
-        opacity: rowEnabled ? 1 : 0.4
+        implicitHeight: L.LithicTokens.size.menuItem
+            + (subtitle === "" ? 0 : L.LithicTokens.size.menuPaddingVertical * 2)
         activeFocusOnTab: rowEnabled
-        Behavior on color { ColorAnimation { duration: Tokens.snap } }
+        readonly property color ink: !rowEnabled ? L.Lithic.fg3
+            : destructive ? L.Lithic.jasper : L.Lithic.fg
 
+        L.CutRect {
+            anchors.fill: parent
+            cut: 0
+            fill: rowTap.pressed ? L.Lithic.pressRow(L.Lithic.stone4, 1)
+                : rowHover.hovered ? L.Lithic.hoverPlane(L.Lithic.stone4, 1) : "transparent"
+            L.ChiselColorBehavior on fill {
+                duration: rowHover.hovered ? L.LithicTokens.motion.hoverIn : L.LithicTokens.motion.hoverOut
+            }
+        }
+        L.FocusRing {
+            x: -outset
+            y: -outset
+            width: parent.width + outset * 2
+            height: parent.height + outset * 2
+            keyboardFocusVisible: menuRow.activeFocus
+            cut: 0
+        }
         Image {
             id: rowImage
             anchors.left: parent.left
-            anchors.leftMargin: Tokens.s3
+            anchors.leftMargin: L.LithicTokens.size.menuInset
             anchors.verticalCenter: parent.verticalCenter
-            width: Tokens.s5
-            height: Tokens.s5
+            width: L.LithicTokens.size.menuIcon
+            height: L.LithicTokens.size.menuIcon
             sourceSize: Qt.size(width, height)
             source: menuRow.iconSource
             visible: source.toString().length > 0
             fillMode: Image.PreserveAspectFit
         }
-        MaterialSymbol {
-            id: rowSymbol
+        L.Glyph {
             anchors.centerIn: rowImage
             visible: !rowImage.visible
-            text: menuRow.symbol
-            iconSize: Tokens.s5
-            color: menuRow.destructive ? Tokens.alert : Tokens.inkDim
+            name: menuRow.symbol
+            size: L.LithicTokens.size.menuIcon
+            ink: !menuRow.rowEnabled ? L.Lithic.fg3
+                : menuRow.destructive ? L.Lithic.jasper : L.Lithic.fg2
         }
         Column {
             anchors.left: rowImage.right
-            anchors.leftMargin: Tokens.s3
+            anchors.leftMargin: L.LithicTokens.size.menuIconGap
             anchors.right: rowTail.left
-            anchors.rightMargin: Tokens.s2
+            anchors.rightMargin: L.LithicTokens.size.menuShortcutGap
             anchors.verticalCenter: parent.verticalCenter
-            spacing: Tokens.border
-            Text {
+            L.Label {
                 width: parent.width
                 text: menuRow.title
-                color: menuRow.destructive ? Tokens.alert : Tokens.ink
-                font.family: Tokens.ui
-                font.pixelSize: Tokens.fBody
-                font.weight: Font.Medium
-                elide: Text.ElideRight
+                typeRole: "label"
+                ink: menuRow.ink
             }
-            Text {
+            L.Label {
                 width: parent.width
                 visible: menuRow.subtitle !== ""
                 text: menuRow.subtitle
-                color: Tokens.inkMuted
-                font.family: Tokens.ui
-                font.pixelSize: Tokens.fSmall
-                elide: Text.ElideRight
+                typeRole: "detail"
+                inkRole: "fg3"
             }
         }
-        Text {
+        L.Label {
             id: rowTail
             anchors.right: parent.right
-            anchors.rightMargin: Tokens.s3
+            anchors.rightMargin: L.LithicTokens.size.menuInset
             anchors.verticalCenter: parent.verticalCenter
             text: menuRow.trailingKind === "chevron" ? "›" : ""
-            color: menuRow.destructive ? Tokens.alert : Tokens.inkMuted
-            font.family: Tokens.ui
-            font.pixelSize: Tokens.fBody
+            typeRole: "monoSm"
+            inkRole: "fg3"
         }
         HoverHandler {
             id: rowHover
@@ -287,21 +319,15 @@ ItemContextDialog {
                     ? (root.entry.stack ? Translation.tr("Rename stack") : Translation.tr("Rename folder"))
                     : Translation.tr("Rename shortcut")
             }
-            Text {
-                Layout.fillWidth: true
-                Layout.leftMargin: Tokens.s2
-                Layout.bottomMargin: Tokens.s1
+            Hint {
                 text: root.entry.type === "group"
                     ? (root.entry.stack ? Translation.tr("Choose a name for this stack")
                         : Translation.tr("Choose a name for this folder"))
                     : Translation.tr("Only the shortcut label changes")
-                font.family: Tokens.ui
-                font.pixelSize: Tokens.fSmall
-                color: Tokens.inkMuted
             }
             MenuField {
                 id: renameField
-                Layout.bottomMargin: Tokens.s1
+                Layout.bottomMargin: L.LithicTokens.size.menuPaddingVertical
                 text: root.entry.name || ""
                 inputEnabled: root.writable
                 onAccepted: saveName.activated()
@@ -354,15 +380,10 @@ ItemContextDialog {
                     }
                 }
             }
-            Text {
-                Layout.fillWidth: true
-                Layout.margins: Tokens.s3
+            Hint {
+                Layout.margins: L.LithicTokens.size.menuDividerInset
                 visible: membersColumn.apps.length === 0
                 text: Translation.tr("This folder is empty.")
-                color: Tokens.inkMuted
-                font.family: Tokens.ui
-                font.pixelSize: Tokens.fSmall
-                wrapMode: Text.Wrap
             }
         }
     }
@@ -468,97 +489,82 @@ ItemContextDialog {
         ColumnLayout {
             spacing: Tokens.s1
             PageHeader { title: Translation.tr("Details") }
-            // The item's identity as a static pill of the row's geometry
-            // (circle + two lines), a whole run on its own.
-            Rectangle {
+            // The item's identity: its icon and kind over its full path.
+            RowLayout {
                 Layout.fillWidth: true
-                implicitHeight: Math.max(Tokens.rowH, detailsLayout.implicitHeight + Tokens.s4 * 2)
-                radius: Tokens.radius
-                color: Tokens.paperLift
-                border.width: Tokens.border
-                border.color: Tokens.line
-                RowLayout {
-                    id: detailsLayout
-                    anchors.fill: parent
-                    anchors.margins: Tokens.s4
-                    spacing: Tokens.s3
-                    Rectangle {
-                        implicitWidth: Tokens.s7
-                        implicitHeight: Tokens.s7
-                        radius: Tokens.radius
-                        color: Tokens.tint5
-                        border.width: Tokens.border
-                        border.color: Tokens.lineSoft
-                        Image {
-                            anchors.centerIn: parent
-                            width: Tokens.s6
-                            height: Tokens.s6
-                            sourceSize: Qt.size(width, height)
-                            source: root.iconSource
-                            visible: source.toString().length > 0
-                            fillMode: Image.PreserveAspectFit
-                        }
-                        MaterialSymbol {
-                            anchors.centerIn: parent
-                            visible: root.iconSource.toString().length === 0
-                            text: root.entry.type === "group" || root.entry.type === "directory" ? "folder"
-                                : root.entry.type === "file" ? "description"
-                                : root.entry.type === "url" ? "language" : "apps"
-                            iconSize: Tokens.s5
-                            color: Tokens.ink
-                        }
+                Layout.margins: L.LithicTokens.size.menuDividerInset
+                spacing: L.LithicTokens.size.menuIconGap
+                Item {
+                    implicitWidth: L.LithicTokens.size.iconPlaque
+                    implicitHeight: L.LithicTokens.size.iconPlaque
+                    Image {
+                        anchors.fill: parent
+                        sourceSize: Qt.size(width, height)
+                        source: root.iconSource
+                        visible: source.toString().length > 0
+                        fillMode: Image.PreserveAspectFit
                     }
-                    ColumnLayout {
+                    L.Glyph {
+                        anchors.centerIn: parent
+                        visible: root.iconSource.toString().length === 0
+                        name: root.entry.type === "group" || root.entry.type === "directory" ? "folder"
+                            : root.entry.type === "file" ? "description"
+                            : root.entry.type === "url" ? "language" : "apps"
+                        size: L.LithicTokens.size.iconPlaqueIcon
+                        ink: L.Lithic.fg2
+                    }
+                }
+                ColumnLayout {
+                    Layout.fillWidth: true
+                    spacing: 0
+                    L.Label {
                         Layout.fillWidth: true
-                        spacing: Tokens.s1
-                        Text {
-                            Layout.fillWidth: true
-                            text: root.entry.type === "group"
-                                ? (root.entry.stack ? Translation.tr("Stack") : Translation.tr("Folder"))
-                                : root.entry.type === "directory" ? Translation.tr("Folder")
-                                : root.entry.type === "file" ? Translation.tr("File")
-                                : root.entry.type === "url" ? Translation.tr("Web link") : Translation.tr("Application")
-                            font.family: Tokens.ui
-                            font.pixelSize: Tokens.fSmall
-                            font.weight: Font.Medium
-                            color: Tokens.ink
-                        }
-                        Text {
-                            Layout.fillWidth: true
-                            text: root.entry.path || root.entry.id || ""
-                            font.family: Tokens.mono
-                            font.pixelSize: Tokens.fTiny
-                            color: Tokens.inkMuted
-                            wrapMode: Text.WrapAnywhere
-                        }
+                        text: root.entry.type === "group"
+                            ? (root.entry.stack ? Translation.tr("Stack") : Translation.tr("Folder"))
+                            : root.entry.type === "directory" ? Translation.tr("Folder")
+                            : root.entry.type === "file" ? Translation.tr("File")
+                            : root.entry.type === "url" ? Translation.tr("Web link") : Translation.tr("Application")
+                        typeRole: "label"
+                    }
+                    L.Label {
+                        Layout.fillWidth: true
+                        text: root.entry.path || root.entry.id || ""
+                        typeRole: "monoSm"
+                        inkRole: "fg3"
+                        wrapMode: Text.WrapAnywhere
+                        elide: Text.ElideNone
+                        lineHeightMode: Text.ProportionalHeight
+                        lineHeight: 1
                     }
                 }
             }
         }
     }
 
-    // A square tool button in the card's idiom, for the align strip.
-    component ToolButton: Rectangle {
+    // A square tool on the menu plane, for the align strip.
+    component ToolButton: L.CutRect {
         id: tool
         property string symbol: ""
         property string tip: ""
         signal clicked()
         Layout.fillWidth: true
-        implicitHeight: Tokens.rowH
-        radius: Tokens.radius
-        color: toolTap.pressed ? Tokens.tint16 : toolHover.hovered ? Tokens.tint10 : Tokens.tint5
-        border.width: Tokens.border
-        border.color: toolHover.hovered ? Tokens.lineStrong : Tokens.line
-        Behavior on color { ColorAnimation { duration: Tokens.snap } }
-        MaterialSymbol {
-            id: toolGlyph
+        implicitHeight: L.LithicTokens.size.menuItem
+        cut: L.LithicTokens.cut.small
+        strokeColor: L.Lithic.vein
+        strokeWidth: L.LithicTokens.size.hairline
+        fill: toolTap.pressed ? L.Lithic.pressRow(L.Lithic.stone4, 1)
+            : toolHover.hovered ? L.Lithic.hoverPlane(L.Lithic.stone4, 1) : "transparent"
+        L.ChiselColorBehavior on fill {
+            duration: toolHover.hovered ? L.LithicTokens.motion.hoverIn : L.LithicTokens.motion.hoverOut
+        }
+        L.Glyph {
             anchors.centerIn: parent
-            text: tool.symbol
-            iconSize: Tokens.s5
-            color: Tokens.ink
+            name: tool.symbol
+            size: L.LithicTokens.size.menuIcon
+            ink: L.Lithic.fg2
             scale: toolTap.pressed ? 0.9 : 1
             Behavior on scale {
-                NumberAnimation { duration: Tokens.snap; easing.type: Tokens.ease }
+                NumberAnimation { duration: L.LithicTokens.motion.hoverIn; easing.type: Easing.OutCubic }
             }
         }
         HoverHandler {
@@ -577,21 +583,15 @@ ItemContextDialog {
             spacing: Tokens.s1
             readonly property var ids: root.selectedIds
             PageHeader { title: Translation.tr("Arrange %1 items").arg(String(root.selectionCount)) }
-            Text {
-                Layout.fillWidth: true
-                Layout.leftMargin: Tokens.s2
-                Layout.topMargin: Tokens.border * 2
+            Hint {
                 text: Translation.tr("Align")
-                font.family: Tokens.ui
-                font.pixelSize: Tokens.fSmall
-                color: Tokens.inkMuted
             }
             GridLayout {
                 Layout.fillWidth: true
-                Layout.bottomMargin: Tokens.s2
+                Layout.bottomMargin: L.LithicTokens.size.menuPaddingVertical
                 columns: 3
-                rowSpacing: Tokens.s1
-                columnSpacing: Tokens.s1
+                rowSpacing: L.LithicTokens.size.catalogueGridGap
+                columnSpacing: L.LithicTokens.size.catalogueGridGap
                 Repeater {
                     model: [
                         { mode: "left", symbol: "align_horizontal_left", tip: Translation.tr("Align left") },

@@ -1,8 +1,7 @@
 import QtQuick
-import QtQuick.Layouts
+import Lithic
 import stage.services
-import stage.modules.common
-import stage.modules.common.widgets
+import "../../../../shell/modules/stage/kit"
 
 /**
  * The selection's own toolbar: align and distribute, over whatever is picked.
@@ -10,10 +9,13 @@ import stage.modules.common.widgets
  * It appears only for two or more widgets, because that is the fewest a line
  * can be made of, and its distribute half needs three - the two ends of a
  * distribution are held where they are, so with nothing between them there is
- * nothing to place. Rather than hiding those two, they disable: a control that
+ * nothing to place. Rather than hiding those two, they dim: a control that
  * comes and goes moves every other control on the row with it, and the row is
  * centred on the selection, so the whole thing would slide under the pointer
  * as a third widget is picked.
+ *
+ * It wears the same plate as the selected widget's context bar, so the one
+ * selection has one toolbar look in every design.
  *
  * Drawn on the widgets surface rather than on the chrome's, unlike the widget
  * menu. The menu is summoned at a pointer that can be anywhere, including over
@@ -31,8 +33,8 @@ Item {
 
     signal requested(string mode)
 
-    implicitWidth: bar.implicitWidth
-    implicitHeight: bar.implicitHeight
+    implicitWidth: plate.width
+    implicitHeight: plate.height
 
     readonly property var alignModes: [
         { "mode": "left", "symbol": "align_horizontal_left", "label": Translation.tr("Align left") },
@@ -47,74 +49,69 @@ Item {
         { "mode": "vdistribute", "symbol": "align_space_even", "label": Translation.tr("Even gaps down") }
     ]
 
-    // The pill's own padding is part of the toolbar, not a hole through it.
+    // The plate's own padding is part of the toolbar, not a hole through it.
     // Without this a press between two buttons reaches the canvas underneath,
     // which reads it as the start of a marquee and clears the very selection
     // the toolbar is about.
     MouseArea {
-        anchors.fill: bar
+        anchors.fill: plate
         acceptedButtons: Qt.AllButtons
     }
 
-    Toolbar {
-        id: bar
-        anchors.centerIn: parent
-        padding: 5
-        spacing: 2
-        implicitHeight: 44
+    CutRect {
+        id: plate
+        readonly property var planes: Lithic.planes()
+        width: row.implicitWidth + LithicTokens.space.s2 * 2
+        height: 44
+        cut: LithicTokens.cut.small
+        fill: plate.planes.card
+        strokeWidth: 1
+        strokeColor: plate.planes.cardStroke !== undefined && plate.planes.cardStroke !== "transparent"
+            ? plate.planes.cardStroke : Lithic.vein
 
-        Repeater {
-            model: root.alignModes
+        Row {
+            id: row
+            anchors.verticalCenter: parent.verticalCenter
+            x: LithicTokens.space.s2
+            spacing: LithicTokens.space.s1
 
-            delegate: AlignButton {
-                required property var modelData
-                symbol: modelData.symbol
-                label: modelData.label
-                mode: modelData.mode
+            Repeater {
+                model: root.alignModes
+                delegate: StageBarButton {
+                    required property var modelData
+                    anchors.verticalCenter: parent.verticalCenter
+                    glyph: modelData.symbol
+                    tip: modelData.label
+                    onClicked: root.requested(modelData.mode)
+                }
             }
-        }
 
-        Rectangle {
-            Layout.alignment: Qt.AlignVCenter
-            Layout.leftMargin: 3
-            Layout.rightMargin: 3
-            implicitWidth: 1
-            implicitHeight: 18
-            color: Appearance.colors.colOutlineVariant
-        }
-
-        Repeater {
-            model: root.distributeModes
-
-            delegate: AlignButton {
-                required property var modelData
-                symbol: modelData.symbol
-                label: modelData.label
-                mode: modelData.mode
-                enabled: root.canDistribute
+            Item {
+                anchors.verticalCenter: parent.verticalCenter
+                width: LithicTokens.space.s3
+                height: 20
+                Rectangle {
+                    anchors.centerIn: parent
+                    width: 1
+                    height: parent.height
+                    color: Lithic.vein
+                }
             }
-        }
-    }
 
-    component AlignButton: IconToolbarButton {
-        id: button
-        property string mode: ""
-        property string label: ""
-        // IconToolbarButton names its glyph `text`, which reads as a caption
-        // everywhere else in this file; `symbol` is what the model calls it.
-        property string symbol: ""
-
-        text: button.symbol
-        Layout.alignment: Qt.AlignVCenter
-        implicitWidth: 34
-        implicitHeight: 34
-        iconSize: 20
-        onClicked: root.requested(button.mode)
-
-        StyledToolTip {
-            requireOverlay: false
-            text: button.enabled ? button.label
-                : Translation.tr("Pick a third widget to spread them out")
+            // Kept live so its tip can say what it needs.
+            Repeater {
+                model: root.distributeModes
+                delegate: StageBarButton {
+                    required property var modelData
+                    anchors.verticalCenter: parent.verticalCenter
+                    glyph: modelData.symbol
+                    tip: root.canDistribute ? modelData.label
+                        : Translation.tr("Pick a third widget to spread them out")
+                    opacity: root.canDistribute ? 1 : Lithic.disabledOpacity
+                    onClicked: if (root.canDistribute)
+                        root.requested(modelData.mode)
+                }
+            }
         }
     }
 }

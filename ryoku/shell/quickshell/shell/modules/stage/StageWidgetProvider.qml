@@ -163,14 +163,21 @@ Scope {
     // Screen rectangles of the placed widgets, published by the desktop's
     // frames while composing: X-ray draws widgets it does not host from these.
     property var rects: ({})
-    function publishRect(id, box) {
-        const key = "" + id;
-        const old = root.rects[key];
-        if (old && old.x === box.x && old.y === box.y && old.width === box.width && old.height === box.height)
-            return;
-        const next = Object.assign({}, root.rects);
-        next[key] = { x: box.x, y: box.y, width: box.width, height: box.height };
-        root.rects = next;
+    // A batch of { id: box } in one copy of the map, so a group drag costs
+    // one change per event rather than one per widget.
+    function publishRects(boxes) {
+        let next = null;
+        for (const key in boxes) {
+            const box = boxes[key];
+            const old = (next || root.rects)[key];
+            if (old && old.x === box.x && old.y === box.y && old.width === box.width && old.height === box.height)
+                continue;
+            if (!next)
+                next = Object.assign({}, root.rects);
+            next[key] = { x: box.x, y: box.y, width: box.width, height: box.height };
+        }
+        if (next)
+            root.rects = next;
     }
     function forgetRect(id) {
         const key = "" + id;

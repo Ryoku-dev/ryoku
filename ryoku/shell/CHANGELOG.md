@@ -1,6 +1,37 @@
 # Changelog: ryoku/shell/
 
 ## Unreleased
+- **One right-click menu for the desktop and its widgets.** Bare wallpaper,
+  widgets, visualizers and store widgets open a short Lithic menu at the
+  pointer that wears the chosen style and takes the keyboard. The desktop menu
+  gains Sort icons, Show desktop icons, Change wallpaper and Display settings;
+  power, reload and search moved out. A widget's menu has Settings, Style and
+  Size as checked lists, Lock, the depth lift, and Remove
+  (`modules/desktop/DesktopPopupMenu.qml`).
+- **Editing widgets feels like a desktop.** Frames follow the widget's own
+  shape, handles are easier to grab, the dragged corner stays under the
+  pointer and stops at the screen edge, size is continuous with a catch at
+  100%, the shadow stays on while resizing, one context bar steps aside during
+  a drag and a readout shows position or size, the marquee previews as it
+  goes, and arrows nudge one pixel with snapping off
+  (`modules/stage/StageOutline.qml`, `StageGesture.js`).
+- **Desktop icons sit close to the edge.** The edge margin defaults to 8 px
+  (0 to 48), is measured to the icon, and dropped icons land on the same grid
+  as arranged ones. Keeping clear of panels now uses what the running bar and
+  dock actually reserve.
+- **Desktop widgets follow the four styles.** Widget plates, built-in fonts
+  and colours come from the Lithic library, and Shima faces default to the
+  Ryoku look.
+- **Broken desktop widgets fixed or retired.** The Stats GPU rows read real
+  values, Notes options follow the display being edited, and two Shima faces
+  gain their options pages. 13 ii faces that duplicated another, needed a
+  personal Google client or khal, or pointed at an AI view that no longer
+  exists are gone, with 53 unused vendored files; the rest draw in Ryoku's own
+  fonts instead of fonts Ryoku does not ship.
+- **Widgets cost less while idle.** ii faces pause while the screen is off,
+  ii battery and resource faces read Ryoku's own services instead of polling,
+  the music widgets share one gated tick, and a duplicate battery policy that
+  could suspend the machine is gone.
 - Settings separates Desktop > Subshells from Appearance > Bar, Dock and App
   launcher. A full subshell records its own identity and declared component
   preset; changing one part preserves the rest. Store implementations stay in

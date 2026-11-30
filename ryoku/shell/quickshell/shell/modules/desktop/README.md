@@ -1,134 +1,103 @@
-# Desktop clock
+# Desktop widgets
 
-The desktop widget host carries the wallpaper clock and any enabled
-`desktopWidget` plugins. Weather and calendar are not part of this host.
+The desktop widget host draws every widget that sits on the wallpaper. The shell
+mounts `Desktop.qml` from `ShellBody.qml`: one bottom-layer surface per monitor,
+below normal windows, taking pointer input only on bare wallpaper and on the
+widgets themselves. Run `ryoku-shell reload` after changing QML.
 
-`qs -c widgets` loads `shell.qml`. The shell daemon keeps that process alive as
-the `widgets` component. It creates one bottom-layer surface per monitor, below
-normal windows, and accepts pointer input only on bare wallpaper or widget
-surfaces. Run `ryoku-shell reload` after changing QML.
+## Where widgets come from
+
+`Desktop.qml` lists every widget in `addItems`, the model behind the Stage
+Editor's Widgets catalogue, in four groups:
+
+- **Built-ins** (group `""`): clock, calendar, music, all-in-one, system stats,
+  weather, notes, day progress, shape and the visualizer. Each has its own
+  folder here and one `WidgetSlot`.
+- **Contributed sets**: an installed store item ships a widget set with
+  `[[provides.desktopWidgets]]` in its `item.toml`. `ContributedWidgets.js`
+  reads them from `Services.Shells.contributions("desktopWidgets")`; each roster
+  record gets a `WidgetSlot` that loads the set's `widget` file only while
+  `<prefix>Enabled` is on and the item is unpacked. Selecting a record of a
+  packed item writes widgets.json and asks for `ryoku-shell shells sync`.
+- **ii widgets**: the vendored ii faces under `stage/modules/ii/background/widgets`,
+  listed in `ii/IiRoster.js` and hosted by `ii/IiFaceWidget.qml`.
+- **Plugins**: enabled store plugins whose placement host is `desktopWidget`,
+  grouped by their manifest's `set`. `Registry` lists them and each one runs in a
+  `PluginDesktopSlot`.
+
+Nothing here names a store item.
+
+## Editing
+
+The Stage Editor is the one place to arrange the desktop. Right-click bare
+wallpaper and choose **Edit desktop**, or press `Super+Shift+D` for the Widgets
+catalogue. The editor turns widgets on and off, moves, scales and locks them, and
+opens each widget's options page from `options/` in its inspector
+(`WidgetInspector.qml`). Right-click opens one Lithic menu at the pointer
+(`DesktopPopupMenu.qml`), with rows from `DesktopContextMenu.qml` on bare
+wallpaper and `WidgetMenu.qml` on a widget, visualizer or store plugin. See
+`docs/stage.md`.
 
 ## Structure
 
-    shell.qml                monitor layers, clock slot, plugin slots, menus
-    WidgetSlot.qml           clock placement, drag, resize, card
-    DesktopGuides.qml        drag grid, centre guides and snap-line flash
-    DesktopMenu.qml          shared right-click chrome (card, masthead, scroll)
-    MenuRow.qml              one labelled action / value row
-    MenuSection.qml          a section eyebrow / hairline divider
-    MenuChip.qml             a selectable chip (choice, style, snap zone)
-    WidgetMenu.qml           desktop and clock right-click actions
-    PluginDesktopSlot.qml    one placed third-party widget
-    PluginWidgetMenu.qml     third-party widget actions
-    ContributedWidgets.js    widget sets installed items provide (Shells index)
-    WindowPresence.js        window count behind the deck frost
+    Desktop.qml              monitor layers, every slot, addItems, the editor mount
+    WidgetSlot.qml           placement, drag, scale, lock and the backing plate
+    PluginDesktopSlot.qml    one placed store plugin
+    WidgetInspector.qml      the editor's per-widget settings panel
+    DesktopPopupMenu.qml     the right-click menu host (Lithic Popover + Menu)
+    DesktopContextMenu.qml   bare-wallpaper rows
+    WidgetMenu.qml           widget, visualizer and plugin rows
+    ContributedWidgets.js    contributed set records
+    ii/                      ii face roster and host
+    options/                 per-widget options pages
     Singletons/
       Config.qml             ~/.config/ryoku/widgets.json
       WidgetKeys.js          suffix rules and defaults for item-provided keys
       Registry.qml           enabled plugin catalogue
-      Theme.qml              widget tokens
-      Scheme.qml             live wallpaper palette
+      Theme.qml              widget tokens (style-resolved corners, faces, inks)
+      Scheme.qml             live palette and wallpaper ink ladder
       Now.qml                shared clock tick
-    clock/
-      Clock.qml              face and date dispatcher
-      Clock*.qml             one clock face per file
-      Date*.qml              one date treatment per file
+    clock/  calendar/  music/  aio/  stats/  weather/  notes/  dayprogress/  shape/
 
-The clock reads its settings directly from `Config`. `WidgetSlot` owns placement
-and the optional card, while `Clock.qml` selects the face. Enabled third-party
-widgets use `PluginDesktopSlot` on the same monitor layer so they do not compete
-for wallpaper input.
+## Style
 
-## Widgets from installed items
+Every built-in follows the reader's design (Lithic, Material, Adwaita, Fluent)
+and colours.
 
-A subshell or bar style can ship a widget set (`[[provides.desktopWidgets]]` in
-its `item.toml`). `Desktop.qml` reads every set from
-`Services.Shells.contributions("desktopWidgets")` and hosts one `WidgetSlot` per
-roster record, loading the set's `widget` file only while that record's
-`<prefix>Enabled` is on and the item is unpacked (`prepared`). Selecting a record
-of a packed item writes widgets.json and then asks for `ryoku-shell shells sync`,
-which unpacks it. Nothing here names an item.
-
-Roster records are `{id, prefix, label, icon, gloss, kind, sizes}`. The widget
-root declares `faceId`, `kind`, `prefix`, `screen`, `hostX`, `hostY`,
-`scaleCfg`, `sizeCfg`, `inkColorA`, `ryokuStyle`, `radiusCfg` and
-`optionOverrides` (the parsed `<prefix>Opts`). Option pages live in the set's
-`options` folder as `<Prefix>Options.qml` and receive `widget` and `config`.
-
-Item-provided keys are not adapter properties: `Config` keeps them under
-`contributed` in widgets.json and serves them through `get`/`set`, with the
-defaults in `Singletons/WidgetKeys.js`. Read them with `Config.get(key)`, never
-`Config[key]`.
-
-## Visual rules
-
-- Scale the dimensions and font sizes inside a face. Do not use `Item.scale`,
-  which blurs rendered text and hides the slot's real size.
-- Report `implicitWidth` and `implicitHeight` from every face.
-- Let typography, spacing and short purposeful motion carry the design.
-- Read wallpaper-following colour from `Scheme`; use fixed brand colour only
-  for a deliberate accent.
+- Take corners from `Theme.radius`, `radiusWidget` and `radiusTile`; they
+  resolve through the active design. The `WidgetSlot` plate is a Lithic
+  `CutRect` wearing the design's card plane.
+- Take type from `Theme.font`, `Theme.display` and `Theme.mono`. The user's
+  widget font overrides the first two.
+- Paint a widget that sits on the wallpaper with the ink ladder
+  (`Theme.inkOn2`, `inkDimOn2`, `accentOn2`), which picks a legible tone for the
+  patch of picture under it and honours a pinned colour. Use `Scheme` and
+  `Lithic` roles for anything else; `Theme.brand` is only an accent choice.
+- Scale dimensions and font sizes inside a face rather than with `Item.scale`,
+  and report `implicitWidth` and `implicitHeight`.
 - Keep one face or date treatment per file.
-- The right-click chrome is one shared component, `DesktopMenu`, in the
-  quick-settings sidebar idiom: a surface card with a masthead eyebrow, section
-  eyebrows, ink-washed rows and chips, and a press dip. `WidgetMenu` and
-  `PluginWidgetMenu` compose it, so no menu carries its own card or a second
-  copy of the row vocabulary.
+
+## Idle cost
+
+A widget claims its feeds (`Sysinfo`, `StatsFeed`, `AudioBars`, `Music`) only
+while it is enabled and visible, and runs no animation of its own when nothing
+moves. The music widgets share one 20 Hz `tick` from `MusicWidget`, running
+only while a track plays on a shown widget.
 
 ## Adding a clock face
 
 1. Add one `Item` under `clock/` with explicit implicit dimensions.
 2. Register its key in `clock/Clock.qml`.
-3. Add the same key to `WidgetMenu.qml`'s clock design cycle.
-4. Add the option and preview treatment to the Hub's Desktop Widgets page.
-
-The Hub preview is a small independent rendering, not an import of the live
-face. Keep it visually equivalent without duplicating runtime behavior.
+3. Add the key to the clock design lists in `WidgetMenu.qml` and
+   `WidgetInspector.qml`.
 
 ## Configuration
 
-The desktop menu, dragging code and Ryoku Settings all meet at
-`~/.config/ryoku/widgets.json`. `Singletons/Config.qml` watches that file, so a
-write retunes the running clock without IPC or a shell reload.
+The editor, the menus and dragging all write `~/.config/ryoku/widgets.json`.
+`Singletons/Config.qml` watches it, so a write retunes the running desktop
+without IPC. Item-provided keys live under `contributed` in that file; read
+them with `Config.get(key)`, never `Config[key]`.
 
-Desktop actions use four small helpers:
-
-    Config.set("dateShow", false)
-    Config.toggle("clockSeconds")
-    Config.setAnchor("clock", "top-left")
-    Config.setFree("clock", 480, 320)
-
-Dragging updates the in-memory values while the pointer moves, then persists one
-write on release. A compass anchor survives monitor changes; `"free"` stores raw
-monitor pixels. The lock setting disables drag and resize without changing the
-saved position.
-
-The Hub has a Save/Revert draft over the same file. Any new clock key must be
-added to both `Singletons/Config.qml` and the Hub's Widgets schema and adapter in
-the same change, otherwise a Hub save can discard a key it does not know.
-
-The desktop menu opens that page with:
-
-    ryoku-hub config set section widgets
-
-and then starts the guarded Hub process. There is no direct menu-to-Hub IPC.
-
-## Plugin widgets
-
-`Registry` filters enabled plugins whose placement host is `desktopWidget`.
-The host repeats a stable list of plugin IDs so a placement write updates the
-live entry without rebuilding its service or losing its internal state.
-Placement writes go through `ryoku-plugins-place`, resolved from `RYOKU_SHELL_DIR`
-in a dev run (else the packaged `/usr/bin` name); plugin settings stay in the
-plugin store rather than `widgets.json`.
-
-## Deliberate constraints
-
-- The full monitor layer accepts only right-click on bare wallpaper. Left-click
-  passes through.
-- Widget placement is `auto` (the wallpaper's calmest region, re-followed on
-  every wallpaper change), one of nine compass zones, or free pixels.
-- The drag guides -- grid, centre lines and the release snap-line flash --
-  appear only while a widget moves.
-- The basic render loop is intentional: this mostly static layer should idle
-  instead of waking a render thread every refresh.
+Placement is `auto` (the wallpaper's calmest region), one of nine compass
+zones, or free monitor pixels. Plugin placement goes through
+`ryoku-plugins-place`; plugin settings stay in the plugin store.

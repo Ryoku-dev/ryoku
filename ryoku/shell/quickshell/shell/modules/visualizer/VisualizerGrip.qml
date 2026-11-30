@@ -3,6 +3,7 @@ import QtQuick
 import Ryoku.Ui
 import Ryoku.Ui.Singletons as Ui
 import "Singletons"
+import "../stage/StageGesture.js" as Gesture
 // The Stage Editor's placement grip for the visualiser. The shared frame owns
 // movement while the corner grip and turn dot keep their direct gestures.
 // Ctrl+wheel scales over the look. The frame boxes the turned footprint exposed
@@ -91,14 +92,18 @@ Item {
     function stageUpdateMove(point, modifiers) {
         if (!win.stageMoveActive)
             return;
-        const nx = point.x - win.stageMoveGrabX;
-        const ny = point.y - win.stageMoveGrabY;
         if (!win.dragging) {
-            if (Math.abs(nx - win.stageMoveStartX) < 6
-                    && Math.abs(ny - win.stageMoveStartY) < 6)
+            if (!Gesture.pastDeadZone(point.x - win.stageMoveGrabX - win.stageMoveStartX,
+                    point.y - win.stageMoveGrabY - win.stageMoveStartY))
                 return;
+            // Leave from where the look sits: rebase the grab on the pointer
+            // as it clears the dead zone, so the first frame never jumps.
+            win.stageMoveGrabX = point.x - win.stageMoveStartX;
+            win.stageMoveGrabY = point.y - win.stageMoveStartY;
             win.dragging = true;
         }
+        const nx = point.x - win.stageMoveGrabX;
+        const ny = point.y - win.stageMoveGrabY;
         let px = Math.max(win.groupDragMinX,
             Math.min(win.groupDragMaxX, footprint.clampX(nx)));
         let py = Math.max(win.groupDragMinY,
@@ -165,40 +170,58 @@ Item {
     property real th: 0
     property real tAngle: 0
 
-    // StageOutline's four corner handles scale from the centre. This remains
-    // stable for turned boxes, unlike axis-aligned corner maths that jumps as
-    // soon as a rotated footprint is grabbed.
+    // StageOutline's four corner handles scale the look about the footprint's
+    // opposite corner, the pointer projected onto the start diagonal so the
+    // grabbed corner rides the cursor. The footprint is the turned box's
+    // axis-aligned bounds, which scale linearly with it at any angle. Each
+    // gesture spans the shared 0.5-2.5x of its start size, with the soft catch
+    // back at the start size, and the grabbed corner stops at the screen edge.
     readonly property bool locked: false
     property bool resizing: false
-    property real resizeStartDistance: 1
+    property real resizeOppX: 0
+    property real resizeOppY: 0
+    property var resizeDiag: ({ x: 1, y: 1 })
+    property real resizeMaxScale: Gesture.MAX_SCALE
     property real resizeStartW: 1
     property real resizeStartH: 1
-    property real resizeCentreX: 0.5
-    property real resizeCentreY: 0.5
+    property real resizeCentreX: 0
+    property real resizeCentreY: 0
+    function _resizeTo(factor) {
+        const nw = win.resizeStartW * factor;
+        const nh = win.resizeStartH * factor;
+        const cx = win.resizeOppX + (win.resizeCentreX - win.resizeOppX) * factor;
+        const cy = win.resizeOppY + (win.resizeCentreY - win.resizeOppY) * factor;
+        Config.setBox(cx / Math.max(1, win.width) - nw / 2,
+            cy / Math.max(1, win.height) - nh / 2, nw, nh, win.aspect);
+    }
     function stageBeginResize(corner, point, modifiers) {
         if (win.aura || !win.composing)
             return;
         Config.setActive(win.instanceId);
         win.activated();
+        const o = win.outer;
+        const left = corner.indexOf("l") >= 0;
+        const top = corner.indexOf("t") >= 0;
+        win.resizeOppX = left ? o.x + o.width : o.x;
+        win.resizeOppY = top ? o.y + o.height : o.y;
+        const anchor = Qt.point(win.resizeOppX, win.resizeOppY);
+        const grown = Qt.point(left ? o.x : o.x + o.width, top ? o.y : o.y + o.height);
+        win.resizeDiag = Gesture.startDiagonal(anchor, grown, point);
+        win.resizeMaxScale = Gesture.maxScaleFor(1, anchor, grown,
+            Qt.size(win.width, win.height));
         win.resizeStartW = win.vw;
         win.resizeStartH = win.vh;
-        win.resizeCentreX = win.vx + win.vw / 2;
-        win.resizeCentreY = win.vy + win.vh / 2;
-        win.resizeStartDistance = Math.max(1,
-            Math.hypot(point.x - win.cx, point.y - win.cy));
+        win.resizeCentreX = win.cx;
+        win.resizeCentreY = win.cy;
         win.resizing = true;
         win.gestureStarted();
     }
     function stageUpdateResize(point, modifiers) {
         if (!win.resizing)
             return;
-        const distance = Math.max(1,
-            Math.hypot(point.x - win.cx, point.y - win.cy));
-        const factor = distance / win.resizeStartDistance;
-        const nw = win.resizeStartW * factor;
-        const nh = win.resizeStartH * factor;
-        Config.setBox(win.resizeCentreX - nw / 2,
-            win.resizeCentreY - nh / 2, nw, nh, win.aspect);
+        win._resizeTo(Gesture.quantiseScale(Gesture.projectedScale(1,
+            win.resizeDiag, Qt.point(win.resizeOppX, win.resizeOppY), point),
+            Boolean(modifiers & Qt.ShiftModifier), win.resizeMaxScale));
     }
     function stageEndResize() {
         if (!win.resizing)
@@ -209,9 +232,7 @@ Item {
     function stageCancelResize() {
         if (!win.resizing)
             return;
-        Config.setBox(win.resizeCentreX - win.resizeStartW / 2,
-            win.resizeCentreY - win.resizeStartH / 2,
-            win.resizeStartW, win.resizeStartH, win.aspect);
+        win._resizeTo(1);
         win.resizing = false;
         win.gestureFinished();
     }
@@ -415,7 +436,8 @@ Item {
             Config.setActive(win.instanceId);
             win.activated();
             if (m.button === Qt.RightButton) {
-                win.menuRequested(win.box.x, win.box.y);
+                const point = grab.mapToItem(win, m.x, m.y);
+                win.menuRequested(point.x, point.y);
                 return;
             }
             if (win.aura || grab.over === "") {

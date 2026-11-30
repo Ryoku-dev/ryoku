@@ -57,10 +57,20 @@ operated, so its popups never open inside the card.
 
 ## The desktop right-click menu
 
-The quick row contains **Wallpaper** and **Search**. The single accent row,
-**Edit desktop**, opens the Stage Editor on the monitor whose desktop was
-clicked. Quick settings opens the Quick settings panel, Settings opens Ryoku Settings, and Reload
-shell reloads the shell.
+Right-click opens one menu at the pointer, drawn with the Lithic library
+(`DesktopPopupMenu.qml`: a `Popover` holding a `Menu`), so it wears the chosen
+style and takes arrow keys, Enter and Escape. On bare wallpaper it offers
+**Edit desktop**, **New folder**, **Add app…**, **Sort icons** (Name, Type,
+Date added, Most used, Keep sorted, Auto-arrange), **Show desktop icons**,
+**Change wallpaper…**, **Display settings**, and **Settings**. Edit desktop
+opens the Stage Editor on the monitor whose desktop was clicked.
+
+A widget, visualizer or store widget opens the same short menu:
+**Settings…**, **Style** (a checked list of its looks), **Size** (Smaller,
+Larger, Reset), **Lock position**, **In front of subject** when the wallpaper
+has a cut, **Edit desktop**, and **Remove from desktop**. Inside the Stage
+Editor the bare-wallpaper menu stays closed, since the toolbar and marquee own
+that space, while widgets keep theirs.
 
 `Super+Shift+D` opens the Widgets catalogue directly on the focused monitor.
 The shortcut is shared, appears in Kit, and can be changed from the Keybinds
@@ -141,28 +151,35 @@ the widgets behind the subject, the cut subject, and the widgets in front, or
 in Spatial the picture with each widget floating at its own depth. The card
 morphs into the fanned stack and back, the planes follow the pointer, and the
 cut plane takes the gold. Widgets are plates drawn from the rectangles their
-frames publish (`provider.publishRect`); dragging a plate to another plane
+frames publish (`provider.publishRects`, gathered once per event); dragging a plate to another plane
 lifts or drops it, and in Spatial dragging it up or down sets its depth. A
 flat wallpaper shows the missing cut as a plane with **Give it depth**.
 
 Frames appear on hover or selection, and while composing the frame owns the
 pointer over its widget: a press anywhere on a widget, buttons included, selects
 it and a drag moves it, so the widget's own controls do not react until Done.
-Each frame has four corner handles, a size badge, and, on the selected widget,
-a **context bar** (`StageContextBar.qml`): the widget's name, where it sits in
-the scene, its size with − and +, then Lock, Settings, and Remove. The scene
+A frame sits 2 px outside its widget in the widget's own corner shape: a muted
+line on hover, the accent line with a faint fill when selected. Each selected
+frame has four corner handles with 24 px targets, hidden while it moves. One
+**context bar** (`StageContextBar.qml`) rides below the primary selection,
+flipping above it near the bottom edge: the widget's name, where it sits in
+the scene, its size with − and +, then Lock, Settings, and Remove. It steps
+aside during a move or resize, where a readout takes its place: the position
+while moving, the size in percent and pixels while resizing. The scene
 control follows the wallpaper: Behind or In front over a cut, a Far to Near
 track in Spatial (drag, click or scroll; release is one undo step), and **Give
 it depth** on a flat picture, which opens Scene. A locked widget shows a lock
 beside its name, keeps its corners hidden, and says so when dragged.
-Resizing updates the preview locally, then writes the per-display store once on
-release and adds one undo step. Size snaps to 5%; hold Shift for free sizing and
-double-click a handle (or the bar's percentage) to reset to 100%. Moves snap to
-the grid, the card centre, and other widgets' edges and centres; hold Alt to
-move freely. Visualizer instances move through the same frame: the drag
-previews in memory, snaps, joins group moves and nudges, and writes
-`visualizer.json` once on release. Their corner grip still sizes and their top
-dot still turns.
+Dragging a corner keeps the opposite corner fixed and the grabbed corner under
+the pointer, and stops at the screen edge. Size is continuous with a soft
+catch at 100%; hold Shift to skip the catch, and double-click a handle (or the
+bar's percentage) to reset to 100%. The preview scales the drawn widget,
+shadow included, and the per-display store is written once on release as one
+undo step. Moves snap to the grid, the card centre, and other widgets' edges
+and centres; hold Alt to move freely. Visualizer instances move through the
+same frame: the drag previews in memory, snaps, joins group moves and nudges,
+and writes `visualizer.json` once on release. Their corner grip sizes from the
+opposite corner and their top dot still turns.
 
 The Widgets catalogue opens with **On the desktop**: a tile per placed widget
 and visualizer with its place in the scene. A tap selects it on the card and a
@@ -170,15 +187,18 @@ double tap opens its settings. A widget added from the catalogue, by click or
 by drop, arrives selected, so its context bar is ready to size or lift it.
 
 Shift-click or Ctrl-click builds a selection; dragging a marquee on bare
-wallpaper can select widgets and desktop icons. A selected group moves together.
-Arrow keys nudge one step, or ten steps while Shift is held. Delete removes the
+wallpaper can select widgets and desktop icons, lighting up what it covers as
+it goes. A selected group moves together. Arrow keys nudge one grid step with
+snapping on, or one pixel with snapping off or Alt held; Shift multiplies by
+ten. Delete removes the
 selection. Ctrl+A selects all, Ctrl+Z undoes, Ctrl+Shift+Z or Ctrl+Y redoes, and
 Ctrl+F focuses catalogue search. With a widget selected, + and - scale it by
 10%, 0 resets it, L locks its position, and Enter opens its settings. An align
 bar appears for two or more widgets.
 
-Double-clicking a widget, choosing Settings, right-clicking it while composing,
-or pressing Enter opens the hidden `widget` drawer section. `StageWidgetPage`
+Double-clicking a widget, choosing Settings, or pressing Enter opens the hidden
+`widget` drawer section; right-clicking a widget while composing opens its menu
+at the pointer. `StageWidgetPage`
 uses the widget's name as its title and offers Size with Reset, Lock position,
 Depth behind or in front when the wallpaper has a cut, and Remove before the
 full `WidgetInspector` in embedded mode. Back returns to the catalogue that was
@@ -239,9 +259,12 @@ moves it.
 
 **Desktop icons** groups its settings into Desktop, Arrangement, Folders,
 Labels and marks, and Other displays. Start from, Fill direction, Spacing, Edge
-margin, and Keep clear of panels re-lay the icons already on the desktop as one
-undo step; sorting also orders what is inside folders and stacks. The Auto label
-style draws a plate on light wallpapers and a shadow on dark ones.
+margin (0 to 48 px, default 8), and Keep clear of panels re-lay the icons
+already on the desktop as one undo step; sorting also orders what is inside
+folders and stacks. The margin is measured to the icon, not its cell, and every
+drop lands on the same grid as an arrange, so dragged and arranged icons line
+up. With Auto-arrange on, a drop pushes the icon in that cell aside. The Auto
+label style draws a plate on light wallpapers and a shadow on dark ones.
 
 Folders are made from **New folder** on the Desktop icons page or the desktop
 menu, or by dropping one icon on another. A folder card renames in place, adds
@@ -250,8 +273,9 @@ it has Open, Take out, Move to folder, and Remove. The automatic Apps stack
 shows its apps the same way and offers **Turn off stacks** to take them out.
 
 Right-clicking an icon opens its own Open, Rename, Details, Copy, and Remove
-dialog above widgets without lifting the icon layer. Files, folders, and
-`http`, `https`, or `mailto` links can be dropped onto the desktop. The store is
+menu, in the same Lithic style, above widgets without lifting the icon layer.
+Files, folders, and `http`, `https`, or `mailto` links can be dropped onto the
+desktop. The store is
 `$XDG_STATE_HOME/quickshell/states.json`, key `desktopShortcutsJson`.
 
 ### Per-display widgets

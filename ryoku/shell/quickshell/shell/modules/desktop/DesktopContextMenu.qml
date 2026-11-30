@@ -1,174 +1,66 @@
 pragma ComponentBehavior: Bound
 import QtQuick
-import Quickshell
 import Ryoku.Ui.Singletons
 import shell.services as Services
 import "../stage/Singletons" as StageCfg
-import "Singletons"
 import stage.modules.ii.background.shortcuts as StageShortcuts
 
-// The system desktop right-click menu: right-clicking bare wallpaper on any bar
-// style opens this. It carries the iRiS desktop menu's structure -- a quick row
-// of icon tiles (wallpaper thumbnail, search) over the desktop's own actions,
-// led by the one way into the Stage Editor -- in Ryoku's paper-and-ink language, on the shared
-// DesktopMenu chrome. Every action targets the screen the menu opened on (the
-// owning Desktop's slice), never the focused output, which can be a different
-// monitor. The per-widget menu (WidgetMenu) and plugin menu are separate.
-Item {
+// The rows of the bare-wallpaper right-click menu, drawn by DesktopPopupMenu:
+// the way into the Stage Editor, the desktop's own icon verbs, then the
+// wallpaper and the settings it leads to. Every row targets the screen the
+// menu opened on (the owning Desktop), never the focused output.
+QtObject {
     id: menu
 
-    anchors.fill: parent
-
-    // Exposed so the host menu surface maps only while this menu is on screen.
-    readonly property alias showing: shell.showing
-
-    // The owning Desktop surface: its screen slice is where the editors and the
-    // launcher open, and its wallpaper feeds the Wallpaper tile's thumbnail.
     property var desktop: null
+    // The click point, where a new folder or an added app lands.
+    property point point: Qt.point(0, 0)
 
-    property var pendingFolderPoint: null
-    property var pendingApplicationPoint: null
-    property string page: ""
-    function openAt(x, y) {
-        menu.pendingFolderPoint = null;
-        menu.pendingApplicationPoint = null;
-        menu.page = "";
-        shell.px = x; shell.py = y; shell.open = true;
-    }
-    function close() { shell.open = false; }
-
-    // The launcher and the Stage Editor open on the monitor the menu is on: the
-    // owning desktop's slice, falling back to the focused output only if the menu
-    // was built without one.
-    function targetState() {
-        return menu.desktop ? menu.desktop.stageState : Services.ShellState.forActive();
-    }
-    function activeMonitor() {
-        const st = menu.targetState();
-        return (st && st.modelData) ? st.modelData.name : "";
-    }
-
-    // The one way into the Stage Editor: widgets, the visualiser, the depth
-    // stage and the wallpaper's framing are all its catalogues now, so the
-    // menu enters the mode on this monitor and the toolbar does the rest.
-    function editDesktop() {
-        StageCfg.StageSession.enterWidgets(menu.activeMonitor());
-        menu.close();
-    }
-    function newFolder() {
-        menu.pendingFolderPoint = Qt.point(shell.px, shell.py);
-        menu.close();
-    }
-    function finishNewFolder() {
-        const point = menu.pendingFolderPoint;
-        menu.pendingFolderPoint = null;
-        if (point && menu.desktop)
-            menu.desktop.newDesktopFolder(point.x, point.y);
-    }
-    function newApplication() {
-        menu.pendingApplicationPoint = Qt.point(shell.px, shell.py);
-        menu.page = "application";
-    }
-    function leaveApplicationPage() {
-        menu.page = "";
-        shell.forceActiveFocus();
-    }
-    function finishNewApplication() {
-        menu.pendingApplicationPoint = null;
-        menu.leaveApplicationPage();
-        menu.close();
-    }
-    function changeWallpaper() {
-        Services.ShellState.requestSurfaceActive("wallpaper", null);
-        menu.close();
-    }
-    // Search opens this monitor's app launcher (the Super+Space surface).
-    function openSearch() {
-        const st = menu.targetState();
-        if (st)
-            st.launcherOpen = true;
-        menu.close();
-    }
-    // Quick settings opens the left sidebar; Settings opens Ryoku Settings on
-    // its normal page, while Edit desktop above owns the Stage Editor entry.
-    function quickSettings() {
-        Services.ShellState.requestSurfaceActive("sidebar-left", undefined);
-        menu.close();
-    }
-    function openSettings() {
-        Bus.run("hub open");
-        menu.close();
-    }
-    function refreshShell() {
-        Bus.run("reload");
-        menu.close();
-    }
-    function confirmSessionAction(action) {
-        Services.ShellState.askSessionAction(action, menu.activeMonitor());
-    }
-
-    // The wallpaper thumbnail for the Wallpaper tile: the still the desktop paints
-    // (a poster for a video wall), so the tile shows what is on screen.
-    readonly property string wallpaperThumb: menu.desktop ? (menu.desktop.wallpaperPath || "") : ""
-
-    DesktopMenu {
-        id: shell
-        cardWidth: menu.page === "application" ? 400 : powerActions.implicitWidth + Theme.s4 * 2
-        onShowingChanged: {
-            if (!showing && menu.pendingFolderPoint)
-                menu.finishNewFolder();
-            if (!showing)
-                menu.pendingApplicationPoint = null;
-        }
-        title: menu.page === "application" ? I18n.tr("New application") : I18n.tr("Desktop")
-        gloss: "卓上"
-        // ── quick row: the wallpaper picker and the launcher ──
-        MenuQuick {
-            visible: menu.page === ""
-            items: [
-                { icon: "wallpaper", label: I18n.tr("Wallpaper"), image: menu.wallpaperThumb, action: () => menu.changeWallpaper() },
-                { icon: "search", label: I18n.tr("Search"), action: () => menu.openSearch() }
-            ]
-        }
-
-        MenuSection { visible: menu.page === "" }
-
-        MenuRow { visible: menu.page === ""; icon: "dashboard_customize"; label: I18n.tr("Edit desktop"); accent: true; onTriggered: menu.editDesktop() }
-        MenuRow { visible: menu.page === ""; icon: "create_new_folder"; label: I18n.tr("New folder"); onTriggered: menu.newFolder() }
-        MenuRow {
-            visible: menu.page === ""
-            icon: "add_to_home_screen"
-            label: I18n.tr("New application")
-            closeOnTrigger: false
-            onTriggered: menu.newApplication()
-        }
-        MenuRow { visible: menu.page === ""; icon: "tune"; label: I18n.tr("Quick settings"); onTriggered: menu.quickSettings() }
-
-        MenuSection { visible: menu.page === "" }
-        MenuRow { visible: menu.page === ""; icon: "settings"; label: I18n.tr("General settings"); accent: true; closeOnTrigger: false; onTriggered: menu.openSettings() }
-        MenuRow { visible: menu.page === ""; icon: "refresh"; label: I18n.tr("Reload desktop"); closeOnTrigger: false; onTriggered: menu.refreshShell() }
-
-        MenuSection { visible: menu.page === "" }
-        MenuQuick {
-            visible: menu.page === ""
-            id: powerActions
-            columns: 3
-            items: [
-                { icon: "logout", label: I18n.tr("Log out"), action: () => menu.confirmSessionAction("logout") },
-                { icon: "restart_alt", label: I18n.tr("Reboot"), action: () => menu.confirmSessionAction("reboot") },
-                { icon: "power_settings_new", label: I18n.tr("Power off"), action: () => menu.confirmSessionAction("shutdown") }
-            ]
-        }
-
+    readonly property Component appPicker: Component {
         StageShortcuts.DesktopShortcutAppPicker {
-            visible: menu.page === "application"
-            width: 368
-            screenName: menu.activeMonitor()
+            screenName: menu.desktop ? menu.desktop.monitorName : ""
             folderId: ""
-            targetX: menu.pendingApplicationPoint ? menu.pendingApplicationPoint.x : NaN
-            targetY: menu.pendingApplicationPoint ? menu.pendingApplicationPoint.y : NaN
-            onApplicationAdded: menu.finishNewApplication()
-            onDone: menu.leaveApplicationPage()
+            targetX: menu.point.x
+            targetY: menu.point.y
+            onApplicationAdded: menu.desktop.closeMenu()
+            onDone: menu.desktop.closeMenu()
         }
+    }
+
+    function items(x, y) {
+        const d = menu.desktop;
+        const mon = d.monitorName;
+        const icons = StageShortcuts.DesktopShortcuts;
+        const opts = icons.options;
+        const keepSorted = opts.keepSorted === true;
+        const autoArrange = opts.autoArrange === true;
+        const sortRow = (key, label) => ({
+            label: label, checked: opts.sortBy === key, run: () => icons.sortBy(mon, key)
+        });
+        menu.point = Qt.point(x, y);
+        return [
+            { label: I18n.tr("Edit desktop"), glyph: "dashboard_customize", shortcut: "Super+Shift+D",
+              run: () => StageCfg.StageSession.enterWidgets(mon) },
+            { divider: true },
+            { label: I18n.tr("New folder"), glyph: "create_new_folder", run: () => d.newDesktopFolder(x, y) },
+            { label: I18n.tr("Add app…"), glyph: "add_to_home_screen",
+              dialog: { title: I18n.tr("Add app"), body: menu.appPicker } },
+            { label: I18n.tr("Sort icons"), glyph: "sort", shortcut: "›", sub: [
+                sortRow("name", I18n.tr("Name")),
+                sortRow("type", I18n.tr("Type")),
+                sortRow("added", I18n.tr("Date added")),
+                sortRow("used", I18n.tr("Most used")),
+                { divider: true },
+                { label: I18n.tr("Keep sorted"), checked: keepSorted, run: () => icons.setKeepSorted(!keepSorted) },
+                { label: I18n.tr("Auto-arrange"), checked: autoArrange, run: () => icons.setAutoArrange(!autoArrange) }
+            ] },
+            { label: I18n.tr("Show desktop icons"), glyph: "visibility", checked: !icons.hidden,
+              run: () => icons.setHidden(!icons.hidden) },
+            { divider: true },
+            { label: I18n.tr("Change wallpaper…"), glyph: "wallpaper", shortcut: "Super+W",
+              run: () => Services.ShellState.requestSurfaceActive("wallpaper", null) },
+            { label: I18n.tr("Display settings"), glyph: "monitor", run: () => Bus.run("hub open displays") },
+            { label: I18n.tr("Settings"), glyph: "settings", run: () => Bus.run("hub open") }
+        ];
     }
 }

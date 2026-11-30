@@ -1,9 +1,11 @@
 pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Effects
+import Lithic as L
 import Ryoku.PluginKit.Singletons
 import "Singletons"
 import "../stage/Singletons" as StageCfg
+import "../stage/StageGesture.js" as Gesture
 
 // desktop placement frame for one plugin widget on the wallpaper layer.
 // measures the plugin's natural size, pads it, draws an optional card/glass
@@ -30,7 +32,8 @@ Item {
     property bool locked: false
     property real pad: 18
     property string bg: "card"            // none | card | glass
-    property real radius: Theme.radius
+    property real radiusOverride: -1        // -1 keeps Theme.cut
+    property real radius: slot.radiusOverride >= 0 ? slot.radiusOverride : Theme.cut
     property real gridSize: 32
     property real scaleCfg: 1             // persisted scale, bound from the host
     property real opacityCfg: 1          // persisted opacity, bound from the host
@@ -114,10 +117,12 @@ Item {
     property string resizeCorner: "br"
     property real resizeOppX: 0
     property real resizeOppY: 0
-    property real resizeStartWidth: 1
-    property real resizeStartHeight: 1
-    property real resizeStartScale: 1
-    property real resizeStartDiag: 1
+    property real resizeGrowX: 0
+    property real resizeGrowY: 0
+    property var resizeDiag: ({ x: 1, y: 1 })
+    property real resizeMaxScale: Gesture.MAX_SCALE
+    readonly property size screenBounds: Qt.size(slot.parent ? slot.parent.width : 0,
+        slot.parent ? slot.parent.height : 0)
     readonly property bool holding: slot.dragging || slot.resizing || guard.running
     property bool stageMoveActive: false
     property real stageMoveGrabX: 0
@@ -136,24 +141,26 @@ Item {
     Component.onCompleted: { slot.liveScale = slot.scaleCfg; _build(); }
     readonly property real effectiveScale: (slot.resizing || guard.running || scalePersist.running) ? slot.liveScale : slot.scaleCfg
 
-    width: Math.max(1, slot.cw * slot.effectiveScale + slot.pad * 2)
-    height: Math.max(1, slot.ch * slot.effectiveScale + slot.pad * 2)
+    // A live resize or Ctrl+wheel scrub keeps the layout at the scale it
+    // started from: the content scales by its own transform and the plate by
+    // `plate`'s, so nothing relays out per pointer move. The real size lands
+    // once, when the preview ends. stageBox is what is on screen.
+    readonly property bool previewing: slot.resizing || scalePersist.running
+    property real previewBase: 1
+    readonly property real layoutScale: slot.previewing ? slot.previewBase : slot.effectiveScale
+    width: Math.max(1, slot.cw * slot.layoutScale + slot.pad * 2)
+    height: Math.max(1, slot.ch * slot.layoutScale + slot.pad * 2)
+    readonly property real visualWidth: Math.max(1, slot.cw * slot.effectiveScale + slot.pad * 2)
+    readonly property real visualHeight: Math.max(1, slot.ch * slot.effectiveScale + slot.pad * 2)
+    readonly property rect stageBox: Qt.rect(slot.x, slot.y, slot.visualWidth, slot.visualHeight)
 
-    function clampX(v) { return Math.max(0, Math.min(v, (slot.parent ? slot.parent.width : v + slot.width) - slot.width)); }
-    function clampY(v) { return Math.max(0, Math.min(v, (slot.parent ? slot.parent.height : v + slot.height) - slot.height)); }
+    function clampX(v) { return Math.max(0, Math.min(v, (slot.parent ? slot.parent.width : v + slot.visualWidth) - slot.visualWidth)); }
+    function clampY(v) { return Math.max(0, Math.min(v, (slot.parent ? slot.parent.height : v + slot.visualHeight) - slot.visualHeight)); }
     function snap(v) { return Math.round(v / slot.gridSize) * slot.gridSize; }
-    function _quantiseScale(value, modifiers) {
-        const bounded = Math.max(0.5, Math.min(2.5, value));
-        if (Boolean(modifiers & Qt.ShiftModifier))
-            return Math.round(bounded * 100) / 100;
-        if (Math.abs(bounded - 1) < 0.03)
-            return 1;
-        return Math.round(bounded / 0.05) * 0.05;
-    }
     function stageSetScale(value) {
         if (slot.locked)
             return;
-        slot.liveScale = slot._quantiseScale(value, Qt.NoModifier);
+        slot.liveScale = Gesture.quantiseScale(value, false);
         slot.resized(slot.liveScale);
         guard.restart();
     }
@@ -184,13 +191,18 @@ Item {
     function stageUpdateMove(point, modifiers) {
         if (!slot.stageMoveActive || slot.locked)
             return;
-        const nx = point.x - slot.stageMoveGrabX;
-        const ny = point.y - slot.stageMoveGrabY;
         if (!slot.dragging) {
-            if (Math.abs(nx - slot.x) < 6 && Math.abs(ny - slot.y) < 6)
+            if (!Gesture.pastDeadZone(point.x - slot.stageMoveGrabX - slot.dragX,
+                    point.y - slot.stageMoveGrabY - slot.dragY))
                 return;
+            // Leave from where the tile sits: rebase the grab on the pointer
+            // as it clears the dead zone, so the first frame never jumps.
+            slot.stageMoveGrabX = point.x - slot.dragX;
+            slot.stageMoveGrabY = point.y - slot.dragY;
             slot.dragging = true;
         }
+        const nx = point.x - slot.stageMoveGrabX;
+        const ny = point.y - slot.stageMoveGrabY;
         slot.dragX = Math.max(slot.groupDragMinX,
             Math.min(slot.groupDragMaxX, slot.clampX(nx)));
         slot.dragY = Math.max(slot.groupDragMinY,
@@ -240,19 +252,30 @@ Item {
         slot.groupDragMinY = -Infinity;
         slot.groupDragMaxY = Infinity;
     }
+    // Only the content scales; the pad does not. The corner therefore grows
+    // linearly from a point 2*pad in from the fixed corner, and projecting
+    // from there keeps the grabbed corner exactly on the pointer.
     function stageBeginResize(corner, point, modifiers) {
         if (slot.locked || slot.stageInputBlocked)
             return;
+        const box = slot.stageBox;
+        const left = corner.indexOf("l") >= 0;
+        const top = corner.indexOf("t") >= 0;
         slot.resizeCorner = corner;
-        slot.resizeStartScale = slot.effectiveScale;
-        slot.resizeStartWidth = slot.width;
-        slot.resizeStartHeight = slot.height;
-        slot.resizeOppX = corner.indexOf("l") >= 0 ? slot.x + slot.width : slot.x;
-        slot.resizeOppY = corner.indexOf("t") >= 0 ? slot.y + slot.height : slot.y;
-        slot.resizeStartDiag = Math.max(1,
-            Math.hypot(point.x - slot.resizeOppX, point.y - slot.resizeOppY));
-        slot.dragX = slot.x;
-        slot.dragY = slot.y;
+        slot.previewBase = slot.effectiveScale;
+        slot.liveScale = slot.previewBase;
+        slot.resizeOppX = left ? box.x + box.width : box.x;
+        slot.resizeOppY = top ? box.y + box.height : box.y;
+        slot.resizeGrowX = slot.resizeOppX + (left ? -2 : 2) * slot.pad;
+        slot.resizeGrowY = slot.resizeOppY + (top ? -2 : 2) * slot.pad;
+        const anchor = Qt.point(slot.resizeGrowX, slot.resizeGrowY);
+        const grown = Qt.point(left ? box.x : box.x + box.width,
+            top ? box.y : box.y + box.height);
+        slot.resizeDiag = Gesture.startDiagonal(anchor, grown, point);
+        slot.resizeMaxScale = Gesture.maxScaleFor(slot.previewBase,
+            anchor, grown, slot.screenBounds);
+        slot.dragX = box.x;
+        slot.dragY = box.y;
         slot.resizeMoved = false;
         slot.resizing = true;
     }
@@ -260,17 +283,14 @@ Item {
         if (!slot.resizing)
             return;
         slot.resizeMoved = true;
-        const distance = Math.max(1,
-            Math.hypot(point.x - slot.resizeOppX, point.y - slot.resizeOppY));
-        slot.liveScale = slot._quantiseScale(
-            slot.resizeStartScale * distance / slot.resizeStartDiag, modifiers);
-        const factor = slot.liveScale / Math.max(0.001, slot.resizeStartScale);
-        const nextW = slot.resizeStartWidth * factor;
-        const nextH = slot.resizeStartHeight * factor;
+        slot.liveScale = Gesture.quantiseScale(Gesture.projectedScale(
+            slot.previewBase, slot.resizeDiag,
+            Qt.point(slot.resizeGrowX, slot.resizeGrowY), point),
+            Boolean(modifiers & Qt.ShiftModifier), slot.resizeMaxScale);
         slot.dragX = slot.resizeCorner.indexOf("l") >= 0
-            ? slot.resizeOppX - nextW : slot.resizeOppX;
+            ? slot.resizeOppX - slot.visualWidth : slot.resizeOppX;
         slot.dragY = slot.resizeCorner.indexOf("t") >= 0
-            ? slot.resizeOppY - nextH : slot.resizeOppY;
+            ? slot.resizeOppY - slot.visualHeight : slot.resizeOppY;
     }
     function stageEndResize() {
         if (!slot.resizing)
@@ -373,46 +393,51 @@ Item {
         }
     ]
 
-    MultiEffect {
-        source: backing
-        anchors.fill: backing
-        visible: !slot.resizing && slot.bg !== "none"
-        shadowEnabled: true
-        shadowColor: slot._sceneOn
-            ? Qt.rgba(0, 0, 0, 0.30 + 0.40 * slot._nearness)
-            : Qt.rgba(0, 0, 0, 0.5)
-        shadowBlur: slot._sceneOn ? 0.80 + 0.20 * slot._nearness : 1.0
-        shadowScale: slot._sceneOn ? 0.96 + 0.14 * slot._nearness : 1.0
-        shadowHorizontalOffset: Math.round(slot._sceneOn
-            ? Math.cos(slot._shadowAngle) * slot._shadowSpan : 0)
-        shadowVerticalOffset: Math.round(slot._sceneOn
-            ? Math.sin(slot._shadowAngle) * slot._shadowSpan : 6)
-        blurMax: 32
-        autoPaddingEnabled: true
-    }
+    // The plate stretches from the layout box to the on-screen box while a
+    // resize or wheel scrub previews, so it never re-tessellates per move.
+    Item {
+        id: plate
+        width: slot.width
+        height: slot.height
+        transform: Scale {
+            xScale: slot.visualWidth / slot.width
+            yScale: slot.visualHeight / slot.height
+        }
 
-    Rectangle {
-        id: backing
-        anchors.fill: parent
-        visible: slot.bg !== "none"
-        radius: slot.radius
-        // match the shipped desktop widgets (WidgetSlot): translucent dark
-        // card with a faint white hairline, so plugin tiles read identical
-        // to the clock on the wallpaper.
-        color: slot.bg === "card" ? Qt.rgba(0, 0, 0, 0.42) : Qt.rgba(16 / 255, 16 / 255, 24 / 255, 0.26)
-        border.width: 1
-        border.color: slot.bg === "card" ? Qt.rgba(1, 1, 1, 0.08) : Qt.rgba(1, 1, 1, 0.16)
+        MultiEffect {
+            source: backing
+            anchors.fill: backing
+            visible: !Performance.shadowsDisabled && slot.bg !== "none"
+            shadowEnabled: true
+            shadowColor: slot._sceneOn
+                ? Qt.rgba(0, 0, 0, 0.30 + 0.40 * slot._nearness)
+                : Theme.shadow
+            shadowBlur: slot._sceneOn ? 0.80 + 0.20 * slot._nearness : 1.0
+            shadowScale: slot._sceneOn ? 0.96 + 0.14 * slot._nearness : 1.0
+            shadowHorizontalOffset: Math.round(slot._sceneOn
+                ? Math.cos(slot._shadowAngle) * slot._shadowSpan : 0)
+            shadowVerticalOffset: Math.round(slot._sceneOn
+                ? Math.sin(slot._shadowAngle) * slot._shadowSpan : 6)
+            blurMax: 32
+            autoPaddingEnabled: true
+        }
 
-        // glass sheen, matching WidgetSlot.
-        Rectangle {
-            visible: slot.bg === "glass"
+        // The same card plane a built-in widget wears (WidgetSlot): Lithic a
+        // hairline slab with cut corners, Material a tonal step, Adwaita a soft
+        // card, Fluent an outlined layer. Glass is the same plate, thinner.
+        L.CutRect {
+            id: backing
+            readonly property var plane: L.Lithic.planes(Theme.design)
+            readonly property color tone: backing.plane.card
+            readonly property bool stroked: Qt.color(backing.plane.cardStroke).a > 0
             anchors.fill: parent
-            radius: parent.radius
-            gradient: Gradient {
-                GradientStop { position: 0.0; color: Qt.rgba(1, 1, 1, 0.10) }
-                GradientStop { position: 0.5; color: Qt.rgba(1, 1, 1, 0.0) }
-                GradientStop { position: 1.0; color: Qt.rgba(0, 0, 0, 0.06) }
-            }
+            visible: slot.bg !== "none"
+            design: Theme.design
+            cut: slot.radius
+            fill: Qt.rgba(backing.tone.r, backing.tone.g, backing.tone.b,
+                slot.bg === "card" ? 0.85 : 0.5)
+            strokeWidth: backing.stroked ? 1 : 0
+            strokeColor: backing.stroked ? backing.plane.cardStroke : Theme.line
         }
     }
 
@@ -469,8 +494,8 @@ Item {
     }
 
     // content holder: a Scale transform applies the live scale, so the
-    // plugin grows visibly from its top-left as the resize bracket scrubs.
-    // slot width/height grow in lockstep so the backing tracks the content.
+    // plugin grows visibly from its top-left as the resize bracket scrubs,
+    // with no relayout of the plugin itself.
     Item {
         id: holder
         x: slot.pad
@@ -513,8 +538,16 @@ Item {
         acceptedModifiers: Qt.ControlModifier
         onWheel: (event) => {
             const step = event.angleDelta.y > 0 ? 0.05 : -0.05;
-            slot.liveScale = slot._quantiseScale(slot.effectiveScale + step,
-                event.modifiers);
+            if (!scalePersist.running)
+                slot.previewBase = slot.effectiveScale;
+            // Never larger than the screen; the clamped position then slides
+            // the grown tile back inside. Only the content scales, so measure
+            // from 2*pad in, as the corner resize does.
+            slot.liveScale = Gesture.quantiseScale(slot.effectiveScale + step,
+                Boolean(event.modifiers & Qt.ShiftModifier),
+                Gesture.maxScaleFor(slot.effectiveScale,
+                    Qt.point(2 * slot.pad, 2 * slot.pad),
+                    Qt.point(slot.visualWidth, slot.visualHeight), slot.screenBounds));
             slot.dragX = slot.x;
             slot.dragY = slot.y;
             scalePersist.restart();
@@ -526,14 +559,14 @@ Item {
         onTriggered: { slot.resized(slot.liveScale); guard.restart(); }
     }
 
-    // Outside the editor the bottom-right grip remains available. StageOutline
-    // supplies all four corners while the editor is composing.
+    // Outside the editor the bottom-right grip remains available, riding the
+    // previewed corner. StageOutline supplies all four corners while composing.
     Item {
         id: handle
         width: 22
         height: 22
-        anchors.right: parent.right
-        anchors.bottom: parent.bottom
+        x: slot.visualWidth - handle.width
+        y: slot.visualHeight - handle.height
         opacity: (((slotHover.hovered && !slot.composing) && !slot.locked
             && !slot.dragging) || (slot.resizing && !slot.composing)) ? 1 : 0
         visible: opacity > 0
@@ -581,10 +614,8 @@ Item {
     // live size readout while resizing.
     Rectangle {
         visible: !slot.composing && (slot.resizing || scalePersist.running)
-        anchors.right: parent.right
-        anchors.bottom: parent.bottom
-        anchors.rightMargin: 26
-        anchors.bottomMargin: 26
+        x: slot.visualWidth - width - 26
+        y: slot.visualHeight - height - 26
         width: roText.implicitWidth + 16
         height: 20
         radius: Theme.radius
@@ -593,7 +624,7 @@ Item {
             id: roText
             anchors.centerIn: parent
             text: Math.round(slot.effectiveScale * 100) + "%"
-            color: Theme.cream
+            color: Theme.ink
             font.family: Theme.mono
             font.pixelSize: 11
             font.weight: Font.DemiBold

@@ -1,5 +1,6 @@
 pragma ComponentBehavior: Bound
 import QtQuick
+import Lithic
 import Ryoku.Ui.Singletons
 
 // The grid exists only during a drag. The controller supplies whichever screen
@@ -12,6 +13,8 @@ Item {
     property real gridSize: 32
     property var verticals: []
     property var horizontals: []
+    // One screen pixel under the editor card's shrink.
+    property real lineWidth: Tokens.border
 
     readonly property int animDur: Tokens.dur(140)
 
@@ -32,9 +35,9 @@ Item {
             delegate: Rectangle {
                 required property int index
                 x: Math.round((index + 1) * guides.gridSize)
-                width: Tokens.border
+                width: guides.lineWidth
                 height: guides.height
-                color: Tokens.lineSoft
+                color: Lithic.alpha(Lithic.fg, 0.08)
             }
         }
         Repeater {
@@ -44,8 +47,8 @@ Item {
                 required property int index
                 y: Math.round((index + 1) * guides.gridSize)
                 width: guides.width
-                height: Tokens.border
-                color: Tokens.lineSoft
+                height: guides.lineWidth
+                color: Lithic.alpha(Lithic.fg, 0.08)
             }
         }
 
@@ -54,9 +57,9 @@ Item {
             delegate: Rectangle {
                 required property real modelData
                 x: Math.round(modelData)
-                width: Tokens.border
+                width: guides.lineWidth
                 height: guides.height
-                color: Tokens.sun
+                color: Lithic.sel
             }
         }
         Repeater {
@@ -65,8 +68,8 @@ Item {
                 required property real modelData
                 y: Math.round(modelData)
                 width: guides.width
-                height: Tokens.border
-                color: Tokens.sun
+                height: guides.lineWidth
+                color: Lithic.sel
             }
         }
     }
@@ -79,9 +82,9 @@ Item {
             property real pos: 0
             x: flash.vertical ? Math.round(flash.pos) : 0
             y: flash.vertical ? 0 : Math.round(flash.pos)
-            width: flash.vertical ? Tokens.border : guides.width
-            height: flash.vertical ? guides.height : Tokens.border
-            color: Tokens.sun
+            width: flash.vertical ? guides.lineWidth : guides.width
+            height: flash.vertical ? guides.height : guides.lineWidth
+            color: Lithic.sel
             NumberAnimation on opacity {
                 from: 0.9
                 to: 0
