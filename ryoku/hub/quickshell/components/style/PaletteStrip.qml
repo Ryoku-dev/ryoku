@@ -9,10 +9,12 @@ import "../../Singletons"
 Column {
     id: root
 
-    readonly property bool ryoku: {
+    readonly property string family: {
         Changes.revision;
-        return Changes.value({ store: "settings", key: "theme.colours", fallback: "ryoku" }) !== "wallpaper";
+        var s = Changes.stores["colours"];
+        return s ? s.read("policy") : "ryoku";
     }
+    readonly property bool ryoku: root.family === "ryoku"
     readonly property var desktop: Lithic.desktopRoles
     readonly property var roles: root.desktop.roles
     readonly property var swatches: root.ryoku
