@@ -4,6 +4,9 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"strings"
+	"sync"
+	"sync/atomic"
 	"testing"
 )
 
@@ -164,5 +167,84 @@ func TestMigrateColourPolicyAbortsWhenMarkerCannotStage(t *testing.T) {
 	}
 	if string(got) != raw {
 		t.Fatalf("ryogami.json modified when marker could not stage: %q, want %q", string(got), raw)
+	}
+}
+
+func TestApplyThemePolicySerializesAndLatestWins(t *testing.T) {
+	d := setupColourMigrationTest(t, `{"theme":{"colours":"wallpaper","theme":"Wallpaper"}}`, `{}`)
+	t.Cleanup(func() {
+		settingsMu.Lock()
+		settingsPending = map[string]interface{}{}
+		settingsMu.Unlock()
+	})
+
+	var mu sync.Mutex
+	var log []string
+	var active atomic.Int32
+	firstStarted := make(chan struct{})
+	releaseFirst := make(chan struct{})
+	var firstOnce sync.Once
+
+	prevRun := shellCmdRun
+	shellCmdRun = func(args ...string) {
+		if n := active.Add(1); n > 1 {
+			t.Errorf("concurrent shellCmdRun executions = %d, want 1", n)
+		}
+		defer active.Add(-1)
+
+		cmd := strings.Join(args, " ")
+		if cmd == "theme Nord Dark" {
+			firstOnce.Do(func() { close(firstStarted) })
+			<-releaseFirst
+		}
+
+		// Mirror ryoku-shell's synchronous shell.json updates.
+		mu.Lock()
+		log = append(log, cmd)
+		colours, theme := readShellTheme()
+		if len(args) == 2 && args[0] == "theme" {
+			theme = args[1]
+		} else if len(args) == 2 && args[0] == "colours" {
+			colours = args[1]
+		}
+		b, _ := json.Marshal(map[string]interface{}{
+			"theme": map[string]string{
+				"theme":   theme,
+				"colours": colours,
+			},
+		})
+		_ = os.WriteFile(shellPath(), b, 0o644)
+		mu.Unlock()
+	}
+	t.Cleanup(func() { shellCmdRun = prevRun })
+
+	setPolicy := func(p, staticTheme string) {
+		settingsMu.Lock()
+		settingsPending["theme.policy"] = p
+		if staticTheme != "" {
+			settingsPending["theme.staticTheme"] = staticTheme
+		}
+		settingsMu.Unlock()
+		d.applyThemePolicy()
+	}
+
+	setPolicy("fixed", "Nord Dark")
+	<-firstStarted
+
+	// Rapid switches while "theme Nord Dark" is still running must coalesce
+	// and never race ahead of it.
+	setPolicy("wallpaper", "")
+	setPolicy("ryoku", "")
+	close(releaseFirst)
+	d.waitThemePolicy()
+
+	colours, theme := readShellTheme()
+	if theme != "Wallpaper" || colours != "ryoku" {
+		t.Fatalf("final shell.json = (theme=%q, colours=%q), want (Wallpaper, ryoku); log=%v", theme, colours, log)
+	}
+	mu.Lock()
+	defer mu.Unlock()
+	if len(log) != 3 || log[0] != "theme Nord Dark" || log[1] != "theme Wallpaper" || log[2] != "colours ryoku" {
+		t.Fatalf("unexpected command order: %v, want [theme Nord Dark, theme Wallpaper, colours ryoku]", log)
 	}
 }

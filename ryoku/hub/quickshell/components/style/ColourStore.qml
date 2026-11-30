@@ -18,17 +18,31 @@ QtObject {
     property int _inFlightCount: 0
     readonly property bool unsettled: store._inFlightCount > 0
 
-    function _configValue(localKey) {
-        var theme = store.config && store.config.theme;
+    function _normalizeValue(localKey, raw) {
         if (localKey === "policy") {
-            var p = theme && typeof theme.policy === "string" ? theme.policy : "";
+            var p = typeof raw === "string" ? raw : "";
             return p === "off" || p === "" ? "ryoku" : p;
         }
         if (localKey === "staticTheme") {
-            var s = theme && typeof theme.staticTheme === "string" ? theme.staticTheme : "";
+            var s = typeof raw === "string" ? raw : "";
             return s === "" ? "Nord Dark" : s;
         }
         return "";
+    }
+
+    function _configValue(localKey) {
+        var theme = store.config && store.config.theme;
+        var field = localKey === "policy" ? "policy" : "staticTheme";
+        return store._normalizeValue(localKey, theme ? theme[field] : undefined);
+    }
+
+    function _writeState(settingKey) {
+        var st = store._writes[settingKey];
+        if (!st) {
+            st = { running: false, pending: null, awaitingValue: null, skippedConfig: false, reconcileSeq: 0 };
+            store._writes[settingKey] = st;
+        }
+        return st;
     }
 
     function _writeBusy(settingKey) {
@@ -36,23 +50,53 @@ QtObject {
         return !!(st && (st.running || st.pending));
     }
 
+    function _reconcileFromDaemon(localKey, settingKey) {
+        var st = store._writeState(settingKey);
+        var seq = ++st.reconcileSeq;
+        Changes.run(["ryogami", "settings", "get", settingKey], function (ok, out) {
+            if (!ok || store._writeBusy(settingKey) || st.reconcileSeq !== seq)
+                return;
+            var parsed = null;
+            try { parsed = JSON.parse(String(out || "").trim()); } catch (e) { return; }
+            var next = store._normalizeValue(localKey, parsed);
+            st.awaitingValue = null;
+            if (store[localKey] !== next) {
+                store[localKey] = next;
+                Changes.touch();
+            }
+        });
+    }
+
+    function _syncKey(localKey, settingKey) {
+        var st = store._writes[settingKey];
+        if (store._writeBusy(settingKey)) {
+            if (st)
+                st.skippedConfig = true;
+            return false;
+        }
+        var nextVal = store._configValue(localKey);
+        if (st && st.awaitingValue !== null) {
+            if (nextVal === st.awaitingValue) {
+                st.awaitingValue = null;
+            } else {
+                // Disk does not yet match our acknowledged write (Ryogami delays saves
+                // by 300 ms, or an external writer superseded it). Query Ryogami's
+                // effective value rather than reverting to stale pre-save disk.
+                store._reconcileFromDaemon(localKey, settingKey);
+                return false;
+            }
+        }
+        if (store[localKey] !== nextVal) {
+            store[localKey] = nextVal;
+            return true;
+        }
+        return false;
+    }
+
     function syncFromConfig() {
-        var changed = false;
-        if (!store._writeBusy("theme.policy")) {
-            var nextPolicy = store._configValue("policy");
-            if (store.policy !== nextPolicy) {
-                store.policy = nextPolicy;
-                changed = true;
-            }
-        }
-        if (!store._writeBusy("theme.staticTheme")) {
-            var nextTheme = store._configValue("staticTheme");
-            if (store.staticTheme !== nextTheme) {
-                store.staticTheme = nextTheme;
-                changed = true;
-            }
-        }
-        if (changed)
+        var c1 = store._syncKey("policy", "theme.policy");
+        var c2 = store._syncKey("staticTheme", "theme.staticTheme");
+        if (c1 || c2)
             Changes.touch();
     }
 
@@ -88,14 +132,22 @@ QtObject {
             if (!ok) {
                 // Restore from config (or the before-value as fallback) and
                 // re-sync so the whole store reflects what actually persisted.
+                st.awaitingValue = null;
+                st.skippedConfig = false;
                 store[job.localKey] = store._configValue(job.localKey) || job.before;
                 store.syncFromConfig();
                 Changes.touch();
+            } else if (st.skippedConfig) {
+                // A config watcher update arrived while the write was running; reconcile
+                // from Ryogami's effective value instead of stale pre-flush disk.
+                st.skippedConfig = false;
+                store._reconcileFromDaemon(job.localKey, settingKey);
+            } else if (store._configValue(job.localKey) === job.value) {
+                st.awaitingValue = null;
             } else {
-                // Re-sync after the last queued write for this key settles so
-                // that any picker change that arrived while the write was
-                // in-flight is not silently dropped.
-                store.syncFromConfig();
+                // Hold the acknowledged choice until Ryogami's 300 ms save reaches disk
+                // so the UI never snaps back to the older file value.
+                st.awaitingValue = job.value;
             }
             job.done(ok, ok ? "" : job.errMsg);
         });
@@ -105,11 +157,9 @@ QtObject {
         var before = store[localKey];
         store[localKey] = nextValue;
         Changes.touch();
-        var st = store._writes[settingKey];
-        if (!st) {
-            st = { running: false, pending: null };
-            store._writes[settingKey] = st;
-        }
+        var st = store._writeState(settingKey);
+        st.reconcileSeq++;
+        st.awaitingValue = null;
         if (st.pending)
             st.pending.done(true, "");
         st.pending = {

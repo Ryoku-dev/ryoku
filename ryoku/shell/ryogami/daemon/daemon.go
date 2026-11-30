@@ -72,6 +72,11 @@ type daemon struct {
 	scanMu   sync.Mutex // one rescan at a time; rescans are idempotent
 	scanning bool
 
+	themeMu      sync.Mutex // serializes and coalesces shell theme/colour policy writes
+	themePending bool
+	themeRunning bool
+	themeIdle    chan struct{}
+
 	sources *sources
 	tasks   *taskRegistry
 

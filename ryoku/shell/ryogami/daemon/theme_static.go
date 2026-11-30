@@ -27,12 +27,17 @@ var nineToColorKey = map[string]string{
 	"tertiary":         "tertiary",
 }
 
-// Fire-and-forget so a slow or absent shell never blocks the caller.
+var shellCmdRun = func(args ...string) {
+	_ = exec.Command("ryoku-shell", args...).Run()
+}
+
+// Synchronous so the policy worker in theme_policy.go executes theme switches
+// strictly in order and reads settled state between steps.
 func shellTheme(name string) {
 	if name == "" {
 		return
 	}
-	go func() { _ = exec.Command("ryoku-shell", "theme", name).Run() }()
+	shellCmdRun("theme", name)
 }
 
 // shellColours writes the palette family through the shell's own verb. The
@@ -45,7 +50,7 @@ func shellColours(value string) {
 	if cur := shellColoursName(); cur == value {
 		return
 	}
-	_ = exec.Command("ryoku-shell", "colours", value).Run()
+	shellCmdRun("colours", value)
 }
 
 func readShellTheme() (colours, theme string) {

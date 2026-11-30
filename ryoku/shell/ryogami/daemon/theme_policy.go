@@ -37,6 +37,42 @@ func colourPolicy(d *daemon) string {
 }
 
 func (d *daemon) applyThemePolicy() {
+	d.themeMu.Lock()
+	d.themePending = true
+	if !d.themeRunning {
+		d.themeRunning = true
+		d.themeIdle = make(chan struct{})
+		go d.drainThemePolicy()
+	}
+	d.themeMu.Unlock()
+}
+
+func (d *daemon) drainThemePolicy() {
+	for {
+		d.themeMu.Lock()
+		if !d.themePending {
+			d.themeRunning = false
+			close(d.themeIdle)
+			d.themeIdle = nil
+			d.themeMu.Unlock()
+			return
+		}
+		d.themePending = false
+		d.themeMu.Unlock()
+		d.applyThemePolicyNow()
+	}
+}
+
+func (d *daemon) waitThemePolicy() {
+	d.themeMu.Lock()
+	ch := d.themeIdle
+	d.themeMu.Unlock()
+	if ch != nil {
+		<-ch
+	}
+}
+
+func (d *daemon) applyThemePolicyNow() {
 	switch colourPolicy(d) {
 	case "wallpaper":
 		ensureWallpaperTheme()
@@ -79,5 +115,5 @@ func rethemeAfterApply(d *daemon, ev applyEvent) {
 			return
 		}
 	}
-	ensureWallpaperTheme()
+	d.applyThemePolicy()
 }
