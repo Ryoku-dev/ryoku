@@ -97,17 +97,15 @@ PanelWindow {
         popoutHeld: dock.popoutHeld
     })
 
-    // Keep the reported edit edge at its resting depth; reveal and hover
-    // animation must not move edit guides under the pointer.
-    readonly property real insetDepth: dock.depth + dock.edgeGap
+    // Publish exactly what the dock reserves, so a layout keeping clear of it
+    // sees the same edge in and out of the Stage Editor. The zone is the
+    // resting depth; reveal and hover animation never move it.
     function publishInset() {
         GlobalStates.setDockInset(dock.screenName,
-            dock.stageEditing && dock.visible ? dock.edge : "", dock.insetDepth);
+            dock.exclusiveZone > 0 ? dock.edge : "", dock.exclusiveZone);
     }
-    onStageEditingChanged: dock.publishInset()
-    onVisibleChanged: dock.publishInset()
+    onExclusiveZoneChanged: dock.publishInset()
     onEdgeChanged: dock.publishInset()
-    onInsetDepthChanged: dock.publishInset()
     Component.onCompleted: dock.publishInset()
     Component.onDestruction: GlobalStates.setDockInset(dock.screenName, "", 0)
 

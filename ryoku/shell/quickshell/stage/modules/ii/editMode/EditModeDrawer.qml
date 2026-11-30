@@ -634,14 +634,12 @@ Item {
             DesktopShortcuts.addToFolder(root.screenName, destination, [app]);
         } else {
             const items = DesktopShortcuts.itemsFor(root.screenName);
-            const screen = Quickshell.screens.find(s => s.name === root.screenName);
             const grid = DesktopShortcuts.grid(root.screenName);
             const cell = DesktopShortcuts.firstFree(grid, DesktopShortcuts.takenCells(grid, items));
             if (!cell)
                 return;
             const point = DesktopShortcuts.cellPos(grid, cell.col, cell.row);
-            DesktopShortcuts.add(root.screenName, [app], point.x, point.y, "",
-                screen?.width ?? grid.area.screenWidth, screen?.height ?? grid.area.screenHeight);
+            DesktopShortcuts.add(root.screenName, [app], point.x, point.y, "");
         }
         if (DesktopShortcuts.hidden)
             DesktopShortcuts.setHidden(false);

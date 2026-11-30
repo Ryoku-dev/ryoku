@@ -322,7 +322,7 @@ Singleton {
             const path = paths[i];
             const lower = path.toLowerCase();
             // A key path is camelCase, so the words in it need separating
-            // before "automatic suspend" can match "battery.automaticSuspend".
+            // before "show percentage" can match "battery.showPercentage".
             const spaced = lower.replace(/([a-z])([A-Z])/g, "$1 $2").toLowerCase() + " " + path.replace(/([a-z])([A-Z])/g, "$1 $2").toLowerCase().replace(/\./g, " ");
             let score = 0;
             let matchedAll = true;
@@ -3487,7 +3487,6 @@ Singleton {
                             property real weight: 350
                             property real width: 100
                             property real size: 90
-                            property real roundness: 0
                         }
                         property bool quoteEnable: false
                         property string quoteText: ""
@@ -3680,7 +3679,6 @@ Singleton {
                         property int hourPixelSize: 30
                         property int hourFontWeight: 600
                         property int hourFontWidth: 85
-                        property int hourFontRound: 100
                         property bool useBlackBg: false
                         property bool enableGlassReflection: false
                         property bool enableShadows: true
@@ -3762,20 +3760,6 @@ Singleton {
                         property string imagePath: ""
                         property string fitMode: "crop"
                     }
-                    property JsonObject android_search_bar: JsonObject {
-                        property bool enable: false
-                        property string placementStrategy: "free"
-                        property real x: 400
-                        property real y: 100
-                        property int widgetSize: 100
-                        property string aspectRatio: "0.5x2"
-                        property string action1: "music_rec"
-                        property string action2: "ai_chat"
-                        property string action3: "search"
-                        property string icon1: ""
-                        property string icon2: ""
-                        property string icon3: ""
-                    }
                     property JsonObject search_pill: JsonObject {
                         property bool enable: false
                         property string placementStrategy: "free"
@@ -3786,7 +3770,6 @@ Singleton {
                         property string action1: "ai_chat"
                         property string action2: "music_rec"
                         property string action3: "search"
-                        property string aiLogo: "symbol"
                         property string outerLeftIcon: "spark"
                         property bool useMaterialSymbolForOuterLeftIcon: false
                     }
@@ -3942,22 +3925,6 @@ Singleton {
                         property bool expressiveColors: false
                         property bool showTemperature: false
                     }
-                    // The EasyEffects preset hero as a desktop widget, in two shapes. What
-                    // each one shows is shared (Config.options.easyEffects.widget).
-                    property JsonObject easyeffects_preset_portrait: JsonObject {
-                        property bool enable: false
-                        property string placementStrategy: "free"
-                        property real x: 200
-                        property real y: 200
-                        property bool expressiveColors: false
-                    }
-                    property JsonObject easyeffects_preset_landscape: JsonObject {
-                        property bool enable: false
-                        property string placementStrategy: "free"
-                        property real x: 200
-                        property real y: 200
-                        property bool expressiveColors: false
-                    }
                     property JsonObject volume_mute_pill: JsonObject {
                         property bool enable: false
                         property string placementStrategy: "free"
@@ -3980,13 +3947,6 @@ Singleton {
                         property bool expressiveColors: false
                     }
                     property JsonObject mic_pill: JsonObject {
-                        property bool enable: false
-                        property string placementStrategy: "free"
-                        property real x: 200
-                        property real y: 200
-                        property bool expressiveColors: false
-                    }
-                    property JsonObject dark_mode_pill: JsonObject {
                         property bool enable: false
                         property string placementStrategy: "free"
                         property real x: 200
@@ -4060,25 +4020,6 @@ Singleton {
                         property bool expressiveColors: false
                         property string weekStart: "monday"
                     }
-                    property JsonObject calendar_agenda: JsonObject {
-                        property bool enable: false
-                        property string placementStrategy: "free"
-                        property real x: 200
-                        property real y: 200
-                        property bool expressiveColors: false
-                        property string weekStart: "monday"
-                        property int maxEvents: 0
-                        property bool showEventDots: true
-                    }
-                    property JsonObject calendar_next_event: JsonObject {
-                        property bool enable: false
-                        property string placementStrategy: "free"
-                        property real x: 200
-                        property real y: 200
-                        property bool expressiveColors: false
-                        property int maxEvents: 0
-                        property bool showAddButton: true
-                    }
                     property JsonObject calendar_pill: JsonObject {
                         property bool enable: false
                         property string placementStrategy: "free"
@@ -4086,16 +4027,6 @@ Singleton {
                         property real y: 200
                         property bool expressiveColors: false
                         property string weekdayFormat: "dddd"
-                    }
-                    property JsonObject calendar_upcoming_3days: JsonObject {
-                        property bool enable: false
-                        property string placementStrategy: "free"
-                        property real x: 200
-                        property real y: 200
-                        property bool expressiveColors: false
-                        property int daysShown: 3
-                        property int maxEventsPerDay: 0
-                        property bool showAddButton: true
                     }
                     property JsonObject photo: JsonObject {
                         property bool enable: false
@@ -4227,20 +4158,6 @@ Singleton {
                         property bool showDeviceName: true
                         property bool showPercentage: true
                     }
-                    property JsonObject email_inbox: JsonObject {
-                        property bool enable: false
-                        property string placementStrategy: "free"
-                        property real x: 200
-                        property real y: 200
-                        property bool expressiveColors: false
-                    }
-                    property JsonObject email_inbox_2x1: JsonObject {
-                        property bool enable: false
-                        property string placementStrategy: "free"
-                        property real x: 200
-                        property real y: 200
-                        property bool expressiveColors: false
-                    }
                     property JsonObject quote: JsonObject {
                         property bool enable: false
                         property string placementStrategy: "free"
@@ -4249,38 +4166,6 @@ Singleton {
                         property bool expressiveColors: false
                         property string quoteText: ""
                         property real fontSize: 16
-                    }
-                    property JsonObject quick_actions: JsonObject {
-                        property bool enable: false
-                        property string placementStrategy: "free"
-                        property real x: 200
-                        property real y: 200
-                        property bool expressiveColors: false
-                        property string bottomButton1: "translator"
-                        property string bottomButton2: "phone"
-                    }
-                    property JsonObject ai_chat: JsonObject {
-                        property bool enable: false
-                        property string placementStrategy: "free"
-                        property real x: 200
-                        property real y: 200
-                        property bool expressiveColors: false
-                        property string topIcon: "spark"
-                        property bool useMaterialSymbol: false
-                    }
-                    property JsonObject notes_widget: JsonObject {
-                        property bool enable: false
-                        property string placementStrategy: "free"
-                        property real x: 200
-                        property real y: 200
-                        property bool expressiveColors: false
-                    }
-                    property JsonObject notes_widget_2x1: JsonObject {
-                        property bool enable: false
-                        property string placementStrategy: "free"
-                        property real x: 200
-                        property real y: 200
-                        property bool expressiveColors: false
                     }
                     property JsonObject media_cd: JsonObject {
                         property bool enable: false
@@ -4340,12 +4225,12 @@ Singleton {
                 // same lattice from `origin` in `flow` order, inside the
                 // work area the margins leave.
                 property JsonObject desktopIcons: JsonObject {
-                    property string spacing: "normal" // compact (80) | normal (100) | wide (120)
+                    property string spacing: "normal" // compact (72) | normal (86) | wide (104)
                     property bool autoArrange: false // a drop lands on the nearest free cell
                     property string origin: "topLeft" // topLeft | topRight | bottomLeft | bottomRight
                     property string flow: "columns" // columns: fill down first | rows: fill across first
                     property bool avoidPanels: true // keep the bar's and the dock's edges clear
-                    property int margin: 12 // extra gap on every edge of the work area
+                    property int margin: 8 // gap from every work-area edge to the icons, 0..48
                     property string sortBy: "name" // name | type | added | used
                     property bool sortDescending: false
                     property bool keepSorted: false // re-sort whenever an icon comes or goes
@@ -5365,17 +5250,6 @@ Singleton {
             property JsonObject battery: JsonObject {
                 property string style: "android16"
                 property string showPercentage: "off"
-                property int low: 20
-                property int critical: 5
-                property int full: 101
-                property bool automaticSuspend: true
-                property int suspend: 3
-                // Announce the end of charging: a firmware charge limit holding the pack counts,
-                // and 101 above means the soft "nearly there" reminder is off.
-                property bool notifyCharged: true
-                // Grace period between the low-battery warning and the suspend itself; 0 suspends
-                // immediately.
-                property int suspendWarningSeconds: 30
             }
 
             property JsonObject calendar: JsonObject {
@@ -6141,12 +6015,10 @@ Singleton {
             }
 
             /**
-             * EasyEffects: the app, and how the quick switchers (island bubble, quick
-             * toggle, bar widget, keybinds) behave. Edited from the app's settings page.
+             * EasyEffects: how the quick switchers (island bubble, quick toggle, bar
+             * widget, keybinds) behave.
              */
             property JsonObject easyEffects: JsonObject {
-                property bool appEnable: true
-                property string startTab: "last" // "last" | "presets" | "effects" | "devices"
                 // What the quick switchers cycle: "device" keeps to the family of the output
                 // device's default preset ("A50 · Music" -> every "A50 · …"), "all" is every preset.
                 property string cycleScope: "device"
@@ -6157,45 +6029,6 @@ Singleton {
                 // Load the new device's default preset whenever the default output or
                 // input device changes.
                 property bool applyDeviceDefaultOnSwitch: true
-                // Knob changes in the editor are heard at once, before "Save to preset".
-                property bool liveApply: true
-                // The preset hero on the app's Presets page: the same parts as the widget's,
-                // each one switchable (Settings > Preset card).
-                property JsonObject hero: JsonObject {
-                    property bool topography: true
-                    property bool topographyReactive: true
-                    property int topographyStrength: 100
-                    property string art: "shape" // "shape" | "curve" | "none"
-                    property bool showDevice: true
-                    property bool showState: true
-                    property bool showDefault: true
-                    property bool showWave: true
-                    property bool showCaption: true
-                    property bool showName: true
-                    property bool showEffects: true
-                    property bool showButtons: true
-                }
-                // The desktop widget (modules/ii/background/widgets/system/EasyEffectsPresetWidget.qml),
-                // both its shapes. Each part of the hero can be switched off.
-                property JsonObject widget: JsonObject {
-                    property string pipeline: "output" // "output" | "input"
-                    property bool topography: true
-                    // The music (cava) drives the texture; off, it only drifts.
-                    property bool topographyReactive: true
-                    // Hold the texture still while a program is open on the workspace shown.
-                    property bool pauseOnWindows: true
-                    // Opacity of the lines, as a percentage of the usual.
-                    property int topographyStrength: 100
-                    property string art: "shape" // "shape" | "curve" | "none"
-                    property bool showDevice: true
-                    property bool showState: true
-                    property bool showDefault: true
-                    property bool showWave: true
-                    property bool showCaption: true
-                    property bool showName: true
-                    property bool showEffects: true
-                    property bool showButtons: true
-                }
             }
 
             /**
@@ -6462,16 +6295,6 @@ Singleton {
 
             property JsonObject resources: JsonObject {
                 property int updateInterval: 3000
-                property int historyLength: 60
-                // New keys (zero-cost on AMD; only NVIDIA/Intel invoke nvidia-smi one-shot)
-                property int diskInterval: 30000
-                property int gpuInterval: 3000
-                // Which GPU to monitor on hybrid iGPU+dGPU systems.
-                // "auto" (NVIDIA → AMD → Intel priority) | "nvidia" | "amd" | "intel"
-                property string gpuPreference: "auto"
-                // Mount point / path to monitor with df for disk usage.
-                // Default: "/" (root filesystem). Change to e.g. "/home" or "/mnt/data".
-                property string diskMount: "/"
                 // Toggle for Docker section popup. When false, all Docker
                 // polls (docker stats, docker ps) are suppressed and the
                 // events stream is not subscribed.

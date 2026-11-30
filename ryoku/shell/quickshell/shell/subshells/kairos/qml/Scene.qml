@@ -10,6 +10,7 @@ import Quickshell
 import Quickshell.Wayland
 import shell.services
 import shell.modules.stage.frame
+import stage as Stage
 import Ryoku.Ui.Singletons
 import "components" as C
 import "settings" as S
@@ -66,6 +67,14 @@ Item {
         // Reserve the resting band so tiled windows clear the island. The open
         // island overhangs it, which is the point of a floating one.
         exclusiveZone: island.band
+        // Publish the reserved band for layouts that keep clear of the bar.
+        readonly property string screenName: win.screen?.name ?? ""
+        function publishInset() {
+            Stage.GlobalStates.setBarInset(win.screenName, "kairos", "top", win.exclusiveZone);
+        }
+        onExclusiveZoneChanged: win.publishInset()
+        Component.onCompleted: win.publishInset()
+        Component.onDestruction: Stage.GlobalStates.setBarInset(win.screenName, "kairos", "", 0)
         WlrLayershell.layer: WlrLayer.Top
         WlrLayershell.keyboardFocus: island.quickOpen
             ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
@@ -97,7 +106,7 @@ Item {
         StageFramedLayer {
             id: frameLayer
             interactive: false
-            screenName: win.screen?.name ?? ""
+            screenName: win.screenName
             edge: "top"
             restThickness: win.screen?.height ?? 1080
             screenWidth: win.screen?.width ?? 1920

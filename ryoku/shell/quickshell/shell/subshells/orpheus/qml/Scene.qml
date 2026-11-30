@@ -7,6 +7,7 @@ import Ryoku.Blobs
 import Ryoku.Ui.Singletons
 import shell.services
 import shell.modules.stage.frame
+import stage as Stage
 import "Metrics.js" as M
 import "components" as C
 import "kit" as K
@@ -761,6 +762,13 @@ Item {
         color: "transparent"
         exclusionMode: ExclusionMode.Normal
         exclusiveZone: scene.prefs.autoHide === "off" ? K.Style.barH : 0
+        // Publish the reserved bar for layouts that keep clear of it.
+        function publishInset() {
+            Stage.GlobalStates.setBarInset(scene.screenName, "orpheus", "top", win.exclusiveZone);
+        }
+        onExclusiveZoneChanged: win.publishInset()
+        Component.onCompleted: win.publishInset()
+        Component.onDestruction: Stage.GlobalStates.setBarInset(scene.screenName, "orpheus", "", 0)
         anchors { top: true; left: true; right: true }
         implicitHeight: frameLayer.extent
         WlrLayershell.layer: WlrLayer.Top

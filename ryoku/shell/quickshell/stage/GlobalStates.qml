@@ -165,10 +165,12 @@ Singleton {
     }
     readonly property bool lockLookActive: root.screenLocked || root.editLockPreview
 
-    // The edge each dock occupies (screen name -> { side, thickness }), so the
-    // viewport clears a dock that reserves nothing. A dock publishes its own
-    // resting depth while the Stage Editor frames its screen; with no editor
-    // open (or no dock on that edge) the entry is absent and the viewport keeps it.
+    // The edges the panels reserve, so a layout that keeps clear of them
+    // (desktop icons with `avoidPanels`) reads what the running shell actually
+    // holds back, the same in and out of the Stage Editor.
+    //
+    // Each dock publishes its exclusive zone (screen name -> { side, thickness });
+    // a dock that reserves nothing (autohide, off) has no entry.
     property var dockInsets: ({})
     function setDockInset(screenName, side, thickness) {
         if (!screenName)
@@ -179,6 +181,27 @@ Singleton {
         else
             next[screenName] = { "side": side, "thickness": thickness };
         root.dockInsets = next;
+    }
+
+    // Each bar surface publishes its exclusive zone the same way, keyed by its
+    // own source as well (screen name -> source -> { side, thickness }): the
+    // frame bars hold up to four edges at once, and a bar being torn down must
+    // not clear the edge the next bar has already claimed.
+    property var barInsets: ({})
+    function setBarInset(screenName, source, side, thickness) {
+        if (!screenName || !source)
+            return;
+        const next = Object.assign({}, root.barInsets);
+        const own = Object.assign({}, next[screenName] ?? {});
+        if (!side || !(thickness > 0))
+            delete own[source];
+        else
+            own[source] = { "side": side, "thickness": thickness };
+        if (Object.keys(own).length > 0)
+            next[screenName] = own;
+        else
+            delete next[screenName];
+        root.barInsets = next;
     }
 
     // The guided-session flags the chrome reads; Ryoku hosts no tour, so the

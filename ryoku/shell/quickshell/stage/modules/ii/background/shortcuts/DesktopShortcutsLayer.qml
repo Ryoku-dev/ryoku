@@ -16,8 +16,8 @@ Item {
     property bool wallpaperLight: false
     // The grid is the store's (DesktopShortcuts.cellWidth/cellHeight): the
     // spacing preset scaled by the icon size, so a bigger icon takes a
-    // bigger cell. Positions keep the 10px snap; every hit-test reads the
-    // same two numbers.
+    // bigger cell. Every drop lands on the store's cells; every hit-test
+    // reads the same two numbers.
     readonly property real cellWidth: DesktopShortcuts.cellWidth
     readonly property real cellHeight: DesktopShortcuts.cellHeight
     readonly property real iconScale: DesktopShortcuts.iconScale
@@ -141,20 +141,21 @@ Item {
     }
 
     // Rigid cluster travel: the selection stops where its tightest member
-    // would leave the desktop, the widget canvas's own rule. The inputs are
-    // settled (grid-snapped) positions, so every bound is a multiple of 10
-    // and the clamped delta lands on the lattice without a second snap.
+    // would leave the desktop, the widget canvas's own rule. The release
+    // settles every member onto the grid.
     function groupDelta(ids, dx, dy) {
+        const lo = DesktopShortcuts.clampCell(-Infinity, -Infinity, root.width, root.height);
+        const hi = DesktopShortcuts.clampCell(Infinity, Infinity, root.width, root.height);
         let minX = -Infinity, maxX = Infinity, minY = -Infinity, maxY = Infinity;
         for (let i = 0; i < iconModel.count; ++i) {
             const entry = iconModel.get(i).entry;
             if (ids.indexOf(entry.id) === -1)
                 continue;
             const s = root.positionAt(entry.x, entry.y);
-            minX = Math.max(minX, -s.x);
-            maxX = Math.min(maxX, root.width - root.cellWidth - s.x);
-            minY = Math.max(minY, -s.y);
-            maxY = Math.min(maxY, root.height - root.cellHeight - s.y);
+            minX = Math.max(minX, lo.x - s.x);
+            maxX = Math.min(maxX, hi.x - s.x);
+            minY = Math.max(minY, lo.y - s.y);
+            maxY = Math.min(maxY, hi.y - s.y);
         }
         return Qt.point(Math.max(minX, Math.min(maxX, dx)), Math.max(minY, Math.min(maxY, dy)));
     }
@@ -320,9 +321,11 @@ Item {
         root.popupShowPicker = false;
     }
 
+    // A stored position, kept on screen. Drags follow the pointer through
+    // it; where they land is DesktopShortcuts.planDrop's call.
     function positionAt(x, y) {
-        return Qt.point(Math.max(0, Math.min(width - cellWidth, Math.round(x / 10) * 10)),
-                        Math.max(0, Math.min(height - cellHeight, Math.round(y / 10) * 10)));
+        const p = DesktopShortcuts.clampCell(x, y, width, height);
+        return Qt.point(p.x, p.y);
     }
 
     // The merge target under (x, y). With autoArrange only the middle of a
@@ -342,9 +345,9 @@ Item {
     }
 
     // ── Drag preview ───────────────────────────────────────────────────────
-    // With autoArrange a single drag shows where it will land - a cell
-    // outline - and the icon holding that cell steps into the one it will
-    // be pushed to. Both come from DesktopShortcuts.planDrop, the same
+    // A single drag shows where it will land - a cell outline - and with
+    // autoArrange the icon holding that cell steps into the one it will be
+    // pushed to. Both come from DesktopShortcuts.planDrop, the same
     // function the release commits through.
     property var dragPlan: null
     property string dragId: ""
@@ -417,8 +420,7 @@ Item {
             const tile = iconRepeater.itemAt(i);
             if (!tile || !tile.visible || tile.merging)
                 continue;
-            if (x < tile.x || y < tile.y
-                || x >= tile.x + tile.width || y >= tile.y + tile.height)
+            if (!tile.contains(tile.mapFromItem(root, x, y)))
                 continue;
             root.focusId = tile.entry.id;
             if (!root.isSelected(tile.entry.id))
@@ -517,8 +519,8 @@ Item {
         }
     }
 
-    // The landing spot of a single autoArrange drag.
-    Rectangle {
+    // The landing spot of a single drag: the cell, drawn around its icon.
+    Item {
         id: dropGhost
         readonly property bool shown: root.dragPlan !== null
         // Placed by onDragPlanChanged: it keeps its last cell while fading
@@ -526,10 +528,6 @@ Item {
         property bool snapping: false
         width: root.cellWidth
         height: root.cellHeight
-        radius: Tokens.radius
-        color: Tokens.tint10
-        border.width: Tokens.border
-        border.color: Tokens.lineStrong
         opacity: dropGhost.shown ? 1 : 0
         visible: opacity > 0.001
         scale: dropGhost.shown ? 1 : 0.9
@@ -546,6 +544,15 @@ Item {
         }
         Behavior on scale {
             NumberAnimation { duration: Tokens.snap; easing.type: Tokens.ease }
+        }
+        Rectangle {
+            anchors.fill: parent
+            anchors.leftMargin: Math.max(0, DesktopShortcuts.iconInsetX - Tokens.s2)
+            anchors.rightMargin: Math.max(0, DesktopShortcuts.iconInsetX - Tokens.s2)
+            radius: Tokens.radius
+            color: Tokens.tint10
+            border.width: Tokens.border
+            border.color: Tokens.lineStrong
         }
     }
 
@@ -571,6 +578,20 @@ Item {
             readonly property bool groupMember: groupDrag.active && !tile.dragging
                 && entry.id !== groupDrag.leaderId && groupDrag.ids.indexOf(entry.id) !== -1
             readonly property bool hovered: tileHover.hovered
+            // The icon and its label: what the pointer hits and what the
+            // hover and selection plates cover. The rest of the cell is bare
+            // desktop, so a cell hanging past the screen edge draws and
+            // catches nothing there.
+            readonly property real reach: Math.min(tile.width, Math.max(root.iconSize,
+                labelBox.visible ? Math.min(labelBox.width, tileLabel.contentWidth) : 0) + Tokens.s3)
+            containmentMask: hitMask
+            QtObject {
+                id: hitMask
+                function contains(p: point): bool {
+                    return tile.dragging || (Math.abs(p.x - tile.width / 2) <= tile.reach / 2
+                        && p.y >= 0 && p.y <= tile.height);
+                }
+            }
 
             // ── Motion ─────────────────────────────────────────────────────
             // The tile is drawn at its stored cell plus an offset that glides
@@ -646,7 +667,7 @@ Item {
                 }
                 introMotion.stop();
                 tile.intro = 0;
-                introDelay.duration = !root.introWave ? 0 : Math.min(700, 30 * (tile.settled.x / root.cellWidth + tile.settled.y / root.cellHeight));
+                introDelay.duration = !root.introWave ? 0 : Math.max(0, Math.min(700, 30 * (tile.settled.x / root.cellWidth + tile.settled.y / root.cellHeight)));
                 introMotion.start();
             }
             Component.onCompleted: {
@@ -742,7 +763,9 @@ Item {
                 ]
                 // Hover and merge-target plates.
                 Rectangle {
-                    anchors.fill: parent
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    width: tile.reach
+                    height: parent.height
                     radius: Tokens.radius
                     color: root.dropTargetId === tile.entry.id ? Tokens.tint16 : Tokens.tint5
                     opacity: root.dropTargetId === tile.entry.id || (tile.hovered && !tile.selected && !tile.dragging) ? 1 : 0
@@ -753,7 +776,7 @@ Item {
                 }
                 ColumnLayout {
                     anchors.fill: parent
-                    anchors.margins: 4
+                    anchors.margins: DesktopShortcuts.tilePad
                     spacing: 2
                     Item {
                         id: plate
@@ -871,14 +894,15 @@ Item {
                         }
                     }
                 }
-                // Selection halo: the widget canvas's own, scaled to a tile —
-                // same colour, fill and border, so one language says "picked"
-                // whether it is a clock or a shortcut.
+                // Selection halo: the widget canvas's own, around the icon
+                // and its label - same colour, fill and border, so one
+                // language says "picked" whether it is a clock or a shortcut.
                 Rectangle {
                     visible: opacity > 0.001
                     opacity: tile.selected ? 1 : 0
-                    anchors.fill: parent
-                    anchors.margins: -Tokens.s2
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    width: tile.reach
+                    height: parent.height
                     radius: Tokens.radius
                     color: Tokens.tint16
                     border.color: Tokens.bone
@@ -936,6 +960,7 @@ Item {
             MouseArea {
                 id: gesture
                 anchors.fill: parent
+                containmentMask: hitMask
                 acceptedButtons: Qt.LeftButton | Qt.RightButton
                 preventStealing: true
                 cursorShape: Qt.PointingHandCursor
@@ -975,7 +1000,7 @@ Item {
                     tile.suppressClick = true;
                     tile.pending = root.positionAt(tile.origin.x + dx, tile.origin.y + dy);
                     if (groupDrag.leaderId === tile.entry.id) {
-                        // Re-clamp the leader's own snapped position to what
+                        // Re-clamp the leader's own position to what
                         // the cluster's tightest member allows, so the whole
                         // selection stops at the first wall.
                         const travel = root.groupDelta(groupDrag.ids,
@@ -985,7 +1010,7 @@ Item {
                         groupDrag.dy = travel.y;
                     } else {
                         root.dropTargetId = DesktopShortcuts.isGroupable(tile.entry) ? root.targetAt(p.x, p.y, tile.entry.id) : "";
-                        root.dragPlan = root.autoArrange && root.dropTargetId === ""
+                        root.dragPlan = root.dropTargetId === ""
                             ? DesktopShortcuts.planDrop(root.screenName, tile.entry.id, tile.pending.x, tile.pending.y)
                             : null;
                     }

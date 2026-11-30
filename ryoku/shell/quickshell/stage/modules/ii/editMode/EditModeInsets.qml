@@ -16,14 +16,15 @@ import stage.modules.common.functions
  * and a second file working it out would be a second answer to "where is the
  * desktop".
  *
- * `insetsFor` still answers where the panels sit on the real screen, for a
- * layout inside the desktop that keeps clear of them (desktop icons with
- * `avoidPanels`). The bar's inset is its BODY, derived from configuration:
- * the bar's layer surface carries a hover strip and shadow padding several
- * times the bar's height, so the surface is the wrong number. The dock's
- * inset is published by the dock window itself (`GlobalStates.dockInsets`)
- * from the one thickness it reveals at rest - the dock is the only place that
- * knows its padding and style.
+ * `insetsFor` answers where the panels sit on the real screen, for a layout
+ * inside the desktop that keeps clear of them (desktop icons with
+ * `avoidPanels`). It reads only what the running panels publish: every bar
+ * surface that reserves an edge (`GlobalStates.barInsets`) and the dock
+ * (`GlobalStates.dockInsets`), each from its own exclusive zone. No bar or a
+ * bar that reserves nothing gives no inset.
+ *
+ * `barSide` and `barThickness` are the vendored ii bar's configuration, which
+ * the editor chrome still places its own guides by.
  */
 Singleton {
     id: root
@@ -42,21 +43,18 @@ Singleton {
             : Appearance.sizes.barHeight)
         + ((Config.options?.bar?.cornerStyle ?? 0) === 0 ? Appearance.rounding.screenRounding : 0)
 
-    // The bar's own screen rule, so a screen it is not drawn on gets none of
-    // its inset. The dock runs on every screen and has no such list.
-    function barShownOn(screenName) {
-        return GlobalStates.isScreenAllowedForBar({ "name": screenName });
-    }
-
-    // The two panels can share an edge (a bottom bar over a bottom dock), so
-    // the terms add rather than the larger winning.
+    // Panels can share an edge (a bottom bar over a bottom dock), so the terms
+    // add rather than the larger winning.
     function insetsFor(screenName) {
         const insets = { "top": 0, "bottom": 0, "left": 0, "right": 0 };
-        if (root.barShownOn(screenName))
-            insets[root.barSide] += root.barThickness;
-        const dock = GlobalStates.dockInsets[screenName];
-        if (dock && (dock.side in insets) && dock.thickness > 0)
-            insets[dock.side] += dock.thickness;
+        const add = entry => {
+            if (entry && (entry.side in insets) && entry.thickness > 0)
+                insets[entry.side] += entry.thickness;
+        };
+        const bars = GlobalStates.barInsets[screenName] ?? {};
+        for (const source in bars)
+            add(bars[source]);
+        add(GlobalStates.dockInsets[screenName]);
         return insets;
     }
 

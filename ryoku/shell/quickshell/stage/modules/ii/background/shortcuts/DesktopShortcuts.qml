@@ -33,18 +33,31 @@ Singleton {
     // One lattice for everything that places an icon. The cell is the
     // spacing preset scaled by the icon size, so a bigger icon takes a
     // bigger cell instead of crowding its neighbours; a second label line
-    // adds a row of text to the cell's height. Every coordinate the grid
-    // hands out is a multiple of 10, the layer's own snap.
+    // adds a row of text to the cell's height. The lattice is laid so the
+    // icon itself, not its cell, sits on the margin.
     readonly property var options: Config.options.background.desktopIcons
     readonly property var iconSteps: [0.75, 1, 1.25, 1.5, 1.75, 2]
     readonly property real iconScale: root.iconSteps.includes(Config.options.background.desktopIconScale)
         ? Config.options.background.desktopIconScale : 1
     readonly property real iconSize: Math.round(56 * root.iconScale)
-    readonly property real baseCell: root.options.spacing === "compact" ? 80
-        : root.options.spacing === "wide" ? 120 : 100
+    readonly property real baseCell: root.options.spacing === "compact" ? 72
+        : root.options.spacing === "wide" ? 104 : 86
     readonly property real cellWidth: Math.round(root.baseCell * root.iconScale / 10) * 10
     readonly property real cellHeight: root.cellWidth
         + (root.options.labelLines === 2 && root.options.labels !== "never" ? 20 : 0)
+    // Where the icon sits in its cell: centred across, under the tile's
+    // padding. The grid is shifted by this, so the margin is measured to
+    // the icon and a cell may hang past an edge by its empty inset.
+    readonly property int tilePad: 4
+    readonly property real iconInsetX: Math.round((root.cellWidth - root.iconSize) / 2)
+    readonly property real iconInsetY: root.tilePad
+    // The edge margin is read and written through one clamp, so a wider
+    // value stored by an older build comes back inside the slider's range.
+    readonly property int maxMargin: 48
+    readonly property int margin: root.clampMargin(root.options.margin)
+    function clampMargin(value) {
+        return Math.max(0, Math.min(root.maxMargin, Math.round(Number(value) || 0)));
+    }
     readonly property bool hidden: root.options.hidden ?? false
 
     function stepIconScale(direction) {
@@ -58,24 +71,21 @@ Singleton {
         Config.options.background.desktopIcons.hidden = value;
     }
 
-    // The part of the screen icons are placed in: the margin on every edge,
-    // plus the bar's and the dock's edges when `avoidPanels` is on.
+    // The cells' box: the margin on every edge, plus the bar's and the
+    // dock's edges when `avoidPanels` is on, widened by the icon's inset
+    // in its cell so the first icon (not its cell) lands on the margin.
     function workArea(screenName) {
         const screen = Quickshell.screens.find(s => s.name === screenName);
         const w = screen?.width ?? 1920;
         const h = screen?.height ?? 1080;
-        const m = Math.max(0, root.options.margin ?? 0);
+        const m = root.margin;
         const panelInsets = root.options.avoidPanels
             ? EditModeInsets.insetsFor(screenName)
             : { "top": 0, "right": 0, "bottom": 0, "left": 0 };
-        const top = m + panelInsets.top;
-        const right = m + panelInsets.right;
-        const bottom = m + panelInsets.bottom;
-        const left = m + panelInsets.left;
-        const x = Math.ceil(left / 10) * 10;
-        const y = Math.ceil(top / 10) * 10;
-        const x2 = Math.floor((w - right) / 10) * 10;
-        const y2 = Math.floor((h - bottom) / 10) * 10;
+        const x = Math.round(m + panelInsets.left - root.iconInsetX);
+        const y = Math.round(m + panelInsets.top - root.iconInsetY);
+        const x2 = Math.round(w - m - panelInsets.right + root.iconInsetX);
+        const y2 = Math.round(h - m - panelInsets.bottom);
         return { x: x, y: y, width: Math.max(root.cellWidth, x2 - x), height: Math.max(root.cellHeight, y2 - y),
             screenWidth: w, screenHeight: h };
     }
@@ -94,13 +104,18 @@ Singleton {
             byColumns: (root.options.flow ?? "columns") !== "rows"
         };
     }
+    // Keeps a cell's icon on the screen: the cell may hang past an edge by
+    // the empty inset around its icon, never further.
+    function clampCell(x, y, screenWidth, screenHeight) {
+        return {
+            x: Math.max(-root.iconInsetX, Math.min(screenWidth - root.cellWidth + root.iconInsetX, x)),
+            y: Math.max(-root.iconInsetY, Math.min(screenHeight - root.cellHeight, y))
+        };
+    }
     function cellPos(g, col, row) {
         const x = g.right ? g.area.x + g.area.width - (col + 1) * g.cw : g.area.x + col * g.cw;
         const y = g.bottom ? g.area.y + g.area.height - (row + 1) * g.ch : g.area.y + row * g.ch;
-        return {
-            x: Math.max(0, Math.min(g.area.screenWidth - g.cw, x)),
-            y: Math.max(0, Math.min(g.area.screenHeight - g.ch, y))
-        };
+        return root.clampCell(x, y, g.area.screenWidth, g.area.screenHeight);
     }
     function cellOf(g, x, y) {
         const col = Math.round((g.right ? g.area.x + g.area.width - g.cw - x : x - g.area.x) / g.cw);
@@ -286,26 +301,60 @@ Singleton {
             next[name] = root.normalize(name, root.arrangeList(root.grid(name), ordered[name]));
         return root.writeLayoutAction(next);
     }
-    function settleAll() {
+    // Puts a screen's icons back on the grid after the grid itself moved
+    // (a new margin, the panels' edges, an older lattice): the layout
+    // travels with the origin corner, keeping its shape, then every icon
+    // settles on the nearest free cell. A layout already on the grid is
+    // left alone, so a person's own arrangement is never pulled about.
+    function fitted(screenName) {
+        const g = root.grid(screenName);
+        const items = root.itemsFor(screenName);
+        const onGrid = item => {
+            const cell = root.cellOf(g, item.x, item.y);
+            const p = root.cellPos(g, cell.col, cell.row);
+            return p.x === item.x && p.y === item.y;
+        };
+        if (items.every(onGrid))
+            return null;
+        const corner = root.cellPos(g, 0, 0);
+        const xs = items.map(item => item.x);
+        const ys = items.map(item => item.y);
+        const dx = corner.x - (g.right ? Math.max(...xs) : Math.min(...xs));
+        const dy = corner.y - (g.bottom ? Math.max(...ys) : Math.min(...ys));
+        const moved = items.map(item => Object.assign({}, item, { x: item.x + dx, y: item.y + dy }));
+        return root.options.keepSorted ? root.normalize(screenName, moved)
+            : root.settle(g, moved, moved.map(item => item.id));
+    }
+    // Every connected screen; `record` makes it one undo step (a person's
+    // setting change), otherwise it is load-time bookkeeping.
+    function fitAll(record) {
+        if (!Config.ready || !Persistent.ready)
+            return false;
         const next = Object.assign({}, root.screens);
+        let changed = false;
         for (const name of Object.keys(next)) {
-            const items = root.itemsFor(name);
-            next[name] = root.normalize(name, root.settle(root.grid(name), items, items.map(item => item.id)));
+            const out = root.isConnected(name) ? root.fitted(name) : null;
+            if (out) {
+                next[name] = out;
+                changed = true;
+            }
         }
-        return root.writeLayoutAction(next);
+        if (!changed)
+            return false;
+        return record === true ? root.writeLayoutAction(next) : root.writeAll(next);
     }
     function setMargin(value) {
-        const margin = Math.max(0, Number(value) || 0);
+        const margin = root.clampMargin(value);
         if ((root.options.margin ?? 0) === margin)
             return false;
         Config.options.background.desktopIcons.margin = margin;
-        return root.settleAll();
+        return root.fitAll(true);
     }
     function setAvoidPanels(value) {
         if ((root.options.avoidPanels ?? false) === value)
             return false;
         Config.options.background.desktopIcons.avoidPanels = value;
-        return root.settleAll();
+        return root.fitAll(true);
     }
     function setSpacing(value) {
         if (!value || root.options.spacing === value || !Persistent.ready || Persistent.blockWrites)
@@ -438,12 +487,26 @@ Singleton {
             root.lastCellWidth = root.cellWidth;
             root.lastCellHeight = root.cellHeight;
         }
+        Qt.callLater(root.fitAll);
     }
     Connections {
         target: Config
         function onReadyChanged() {
             root.lastCellWidth = 0;
             Qt.callLater(root.reflow);
+            Qt.callLater(root.fitAll);
+        }
+    }
+    Connections {
+        target: Persistent
+        function onReadyChanged() {
+            Qt.callLater(root.fitAll);
+        }
+    }
+    Connections {
+        target: Quickshell
+        function onScreensChanged() {
+            Qt.callLater(root.fitAll);
         }
     }
     function reflow() {
@@ -470,7 +533,7 @@ Singleton {
                 const ey = g.bottom ? item.y + oh : item.y;
                 const nx = ax + (ex - ax) * sx - (g.right ? root.cellWidth : 0);
                 const ny = ay + (ey - ay) * sy - (g.bottom ? root.cellHeight : 0);
-                return Object.assign({}, item, { x: Math.round(nx / 10) * 10, y: Math.round(ny / 10) * 10 });
+                return Object.assign({}, item, { x: nx, y: ny });
             });
             next[name] = root.options.keepSorted ? root.normalize(name, scaled)
                 : root.settle(g, scaled, scaled.map(item => item.id));
@@ -479,11 +542,10 @@ Singleton {
     }
 
     // ── Store ──────────────────────────────────────────────────────────────
-    function importUrls(screenName, urls, x, y, targetId, width, height) {
+    function importUrls(screenName, urls, x, y, targetId) {
         if (!Persistent.ready || !urls.length)
             return false;
-        root.importQueue.push({ screen: screenName, urls: urls, x: x, y: y,
-            target: targetId, width: width, height: height });
+        root.importQueue.push({ screen: screenName, urls: urls, x: x, y: y, target: targetId });
         root.startImport();
         return true;
     }
@@ -507,7 +569,7 @@ Singleton {
                     const result = JSON.parse(text);
                     const request = root.currentImport;
                     root.error = result.errors.join("\n");
-                    root.add(request.screen, result.items, request.x, request.y, request.target, request.width, request.height);
+                    root.add(request.screen, result.items, request.x, request.y, request.target);
                 } catch (error) {
                     root.error = Translation.tr("Could not import desktop shortcut");
                     console.warn("[DesktopShortcuts]", error);
@@ -685,7 +747,7 @@ Singleton {
         return root.writeAll(next);
     }
 
-    function add(screenName, entries, x, y, targetId, width, height) {
+    function add(screenName, entries, x, y, targetId) {
         if (!entries || entries.length === 0)
             return false;
         const original = root.itemsFor(screenName);
@@ -743,33 +805,18 @@ Singleton {
                 icon: "folder", apps: apps, x: target.x, y: target.y,
                 addedAt: target.addedAt ?? Date.now() };
         } else {
-            const g = root.grid(screenName);
-            const cw = g.cw, ch = g.ch;
-            const maxX = Math.max(0, (width || g.area.screenWidth) - cw);
-            const maxY = Math.max(0, (height || g.area.screenHeight) - ch);
+            // The drop point's nearest free cell: the grid every other
+            // placement walks.
             const now = Date.now();
-            for (const entry of materialized) {
-                let point = root.freePoint(screenName, items, x, y);
-                let px = Math.max(0, Math.min(maxX, point.x));
-                let py = Math.max(0, Math.min(maxY, point.y));
-                if (Number.isFinite(x) && Number.isFinite(y) && !root.options.autoArrange) {
-                    px = Math.max(0, Math.min(maxX, Math.round(x / 10) * 10));
-                    py = Math.max(0, Math.min(maxY, Math.round(y / 10) * 10));
-                    if (items.some(item => Math.abs(item.x - px) < cw && Math.abs(item.y - py) < ch)) {
-                        point = root.freePoint(screenName, items, x, y);
-                        px = point.x;
-                        py = point.y;
-                    }
-                }
-                items.push(Object.assign({}, entry, { x: px, y: py, addedAt: entry.addedAt ?? now }));
-            }
+            for (const entry of materialized)
+                items.push(Object.assign({}, entry, root.freePoint(screenName, items, x, y),
+                    { addedAt: entry.addedAt ?? now }));
         }
         return root.save(screenName, items);
     }
 
     // A person's drag. It says where this icon goes, so a kept order steps
-    // aside for it; with autoArrange the icon lands on the nearest free
-    // cell (planDrop has already chosen it and the neighbour it bumps).
+    // aside for it; planDrop picks the cell (and the neighbour it bumps).
     function releaseKeptOrder() {
         if (root.options.keepSorted)
             Config.options.background.desktopIcons.keepSorted = false;
@@ -792,28 +839,29 @@ Singleton {
                     apps: apps, x: target.x, y: target.y, addedAt: target.addedAt ?? Date.now() } : item));
         } else {
             root.releaseKeptOrder();
-            let next = items.map(item => item.id === itemId
-                ? Object.assign({}, item, { x: Math.round(x), y: Math.round(y) }) : item);
-            if (root.options.autoArrange) {
-                const plan = root.planDrop(screenName, itemId, x, y);
-                next = items.map(item => item.id === itemId ? Object.assign({}, item, { x: plan.x, y: plan.y })
-                    : item.id === plan.bumpId ? Object.assign({}, item, { x: plan.bumpX, y: plan.bumpY }) : item);
-            }
-            root.save(screenName, next);
+            const plan = root.planDrop(screenName, itemId, x, y);
+            root.save(screenName, items.map(item => item.id === itemId ? Object.assign({}, item, { x: plan.x, y: plan.y })
+                : item.id === plan.bumpId ? Object.assign({}, item, { x: plan.bumpX, y: plan.bumpY }) : item));
         }
     }
-    // Where a drop at (x, y) lands with autoArrange: the cell under the
-    // icon, and when that cell is taken, the neighbour's way out - the
-    // nearest free cell, where the dragged icon's old cell counts as free.
+    // Where a drop at (x, y) lands: the cell under the icon. When another
+    // icon holds it, autoArrange bumps that icon to the nearest free cell
+    // (the dragged icon's old cell counts as free); otherwise the drop
+    // itself takes the nearest free cell. The drag preview and the release
+    // both come here, with or without autoArrange.
     function planDrop(screenName, itemId, x, y) {
         const g = root.grid(screenName);
         const items = root.itemsFor(screenName);
         const cell = root.cellOf(g, x, y);
-        const p = root.cellPos(g, cell.col, cell.row);
-        const plan = { x: p.x, y: p.y, bumpId: "", bumpX: 0, bumpY: 0 };
         const occupant = items.find(item => item.id !== itemId
             && root.key(root.cellOf(g, item.x, item.y)) === root.key(cell));
-        if (occupant) {
+        const plan = { x: 0, y: 0, bumpId: "", bumpX: 0, bumpY: 0 };
+        const landing = occupant && !root.options.autoArrange
+            ? root.nearestFree(g, root.takenCells(g, items, new Set([itemId])), cell.col, cell.row) : cell;
+        const p = root.cellPos(g, landing.col, landing.row);
+        plan.x = p.x;
+        plan.y = p.y;
+        if (occupant && root.options.autoArrange) {
             const taken = root.takenCells(g, items, new Set([itemId, occupant.id]));
             taken.add(root.key(cell));
             const out = root.nearestFree(g, taken, cell.col, cell.row);
@@ -830,15 +878,14 @@ Singleton {
     }
     // Bulk forms of the two gestures a multi-selection produces. One save
     // for the whole set: a group move must not write the store per icon.
+    // Each moved icon settles on the nearest free cell of the grid.
     function moveMany(screenName, moves) {
         root.releaseKeptOrder();
         const landed = new Map(moves.map(move => [move.id, move]));
-        let next = root.itemsFor(screenName).map(item => landed.has(item.id)
-            ? Object.assign({}, item, { x: Math.round(landed.get(item.id).x), y: Math.round(landed.get(item.id).y) })
+        const next = root.itemsFor(screenName).map(item => landed.has(item.id)
+            ? Object.assign({}, item, { x: landed.get(item.id).x, y: landed.get(item.id).y })
             : item);
-        if (root.options.autoArrange)
-            next = root.settle(root.grid(screenName), next, moves.map(move => move.id));
-        root.save(screenName, next);
+        root.save(screenName, root.settle(root.grid(screenName), next, moves.map(move => move.id)));
     }
 
     function removeMany(screenName, ids) {

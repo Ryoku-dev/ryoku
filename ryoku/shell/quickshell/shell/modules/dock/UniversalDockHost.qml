@@ -33,10 +33,9 @@ Item {
     onSelectedUrlChanged: root.failedUrl = ""
     Component.onCompleted: root.requestContribution()
     // The Stage Editor frames this monitor: every design stays mounted,
-    // revealed and drawn inside the editor's card, and publishes the edge it
-    // occupies for layouts that keep clear of it (desktop icons). The dock
-    // catalogue edits the live surface, so hiding it while that page is open
-    // edits an invisible thing.
+    // revealed and drawn inside the editor's card. The dock catalogue edits
+    // the live surface, so hiding it while that page is open edits an
+    // invisible thing.
     readonly property bool stageEditing: StageCfg.StageSession.onMonitor(
         root.screen ? root.screen.name : "")
         || (Stage.GlobalStates.editModeMonitor === (root.screen?.name ?? "")
