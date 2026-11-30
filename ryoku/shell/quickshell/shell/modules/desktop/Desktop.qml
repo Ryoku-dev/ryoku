@@ -825,7 +825,10 @@ Scope {
             Loader {
                 anchors.fill: parent
                 active: root.hostsVisualizer
-                sourceComponent: Viz.InlineVisualizer { anchors.fill: parent }
+                sourceComponent: Viz.InlineVisualizer {
+                    anchors.fill: parent
+                    demo: root.stageComposing
+                }
             }
         }
 
@@ -1951,7 +1954,10 @@ Scope {
             Loader {
                 anchors.fill: parent
                 active: root.plainVisualizer
-                sourceComponent: Viz.InlineVisualizer { anchors.fill: parent }
+                sourceComponent: Viz.InlineVisualizer {
+                    anchors.fill: parent
+                    demo: root.stageComposing
+                }
             }
         }
 

@@ -312,7 +312,8 @@ Item {
 
         // The strip's name and the scene it shows.
         Column {
-            width: 92
+            id: stageColumn
+            width: Math.max(92, stageChip.visible ? stageChip.implicitWidth : 0)
             anchors.verticalCenter: parent.verticalCenter
             spacing: LithicTokens.space.s1
             Glyph {
@@ -325,6 +326,7 @@ Item {
                 text: I18n.tr("Stage")
             }
             StageChip {
+                id: stageChip
                 visible: !!strip.scene && strip.scene.status.text !== ""
                 text: strip.scene ? strip.scene.status.text : ""
                 tone: strip.scene ? strip.scene.status.tone : "plain"
@@ -338,7 +340,7 @@ Item {
             id: frontCard
             visible: strip.cutMode || strip.spatial
             zone: "front"
-            width: (layers.width - 92 - subjectCard.width - backdropCard.width
+            width: (layers.width - stageColumn.width - subjectCard.width - backdropCard.width
                 - (addCard.visible ? addCard.width : 0) - layers.spacing * 5) / 2
             title: strip.spatial ? I18n.tr("Near") : I18n.tr("In front")
             note: strip.dragId !== "" && !strip.spatial ? I18n.tr("drop here") : ""
@@ -401,7 +403,7 @@ Item {
             id: behindCard
             zone: "behind"
             width: strip.cutMode || strip.spatial ? frontCard.width
-                : layers.width - 92 - subjectCard.width - backdropCard.width - layers.spacing * 3
+                : layers.width - stageColumn.width - subjectCard.width - backdropCard.width - layers.spacing * 3
             title: strip.cutMode ? I18n.tr("Behind it") : strip.spatial ? I18n.tr("Middle") : I18n.tr("Widgets")
             note: strip.dragId !== "" && strip.cutMode ? I18n.tr("drop here") : ""
             ChipFlow {
@@ -436,37 +438,58 @@ Item {
             visible: strip.cutMode
             width: 150
             zone: "add"
-            title: I18n.tr("Add a layer")
+            // Lifts more of the picture above the widgets: each row starts that
+            // cut on the Scene page's Layers tab.
+            title: I18n.tr("More cut-outs")
             Column {
-                spacing: 2
+                width: parent.width
+                spacing: 1
                 Repeater {
                     model: [
-                        { glyph: "crop_free", text: I18n.tr("Box something here") },
-                        { glyph: "content_cut", text: I18n.tr("Cut from a picture") },
-                        { glyph: "image", text: I18n.tr("Add a PNG") }
+                        { glyph: "crop_free", text: I18n.tr("Box an area"), action: "area" },
+                        { glyph: "content_cut", text: I18n.tr("From a picture"), action: "picture" },
+                        { glyph: "image", text: I18n.tr("From a PNG"), action: "png" }
                     ]
-                    Row {
+                    Item {
                         id: addRow
                         required property var modelData
-                        spacing: LithicTokens.space.s1
-                        Glyph {
-                            anchors.verticalCenter: parent.verticalCenter
-                            name: addRow.modelData.glyph
-                            size: 15
-                            ink: addHover.hovered ? Lithic.gold : Lithic.fg2
+                        width: parent.width
+                        height: 18
+                        CutRect {
+                            anchors.fill: parent
+                            anchors.leftMargin: -3
+                            anchors.rightMargin: -3
+                            cut: LithicTokens.cut.token
+                            fill: addTap.pressed ? Lithic.alpha(Lithic.gold, 0.24)
+                                : addHover.hovered ? Lithic.alpha(Lithic.gold, 0.12) : "transparent"
+                            ChiselColorBehavior on fill { duration: LithicTokens.motion.hoverIn }
                         }
-                        Label {
+                        Row {
                             anchors.verticalCenter: parent.verticalCenter
-                            typeRole: "caption"
-                            inkRole: addHover.hovered ? "gold" : "fg2"
-                            text: addRow.modelData.text
+                            spacing: LithicTokens.space.s1
+                            Glyph {
+                                anchors.verticalCenter: parent.verticalCenter
+                                name: addRow.modelData.glyph
+                                size: 14
+                                ink: addHover.hovered ? Lithic.gold : Lithic.fg2
+                            }
+                            Label {
+                                anchors.verticalCenter: parent.verticalCenter
+                                typeRole: "caption"
+                                inkRole: addHover.hovered ? "gold" : "fg2"
+                                text: addRow.modelData.text
+                            }
                         }
                         HoverHandler {
                             id: addHover
                             cursorShape: Qt.PointingHandCursor
                         }
                         TapHandler {
-                            onTapped: strip.openScene("layers")
+                            id: addTap
+                            onTapped: {
+                                StageCfg.StageSession.layerAction = addRow.modelData.action;
+                                strip.openScene("layers");
+                            }
                         }
                     }
                 }

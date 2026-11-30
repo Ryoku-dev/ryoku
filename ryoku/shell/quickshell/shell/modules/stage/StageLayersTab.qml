@@ -12,6 +12,8 @@ Column {
     required property string wall
     property string pickedCut: ""
     property bool regionPicking: false
+    // Where the box picker sits, so a hand-off can scroll it into view.
+    readonly property real pickerY: picker.y
     property bool clearArmed: false
     signal pickRequested(string kind)
 
@@ -150,6 +152,7 @@ Column {
     }
 
     StageRegionPicker {
+        id: picker
         visible: root.regionPicking
         width: parent.width
         wallpaperUrl: root.fileUrl(root.wall)

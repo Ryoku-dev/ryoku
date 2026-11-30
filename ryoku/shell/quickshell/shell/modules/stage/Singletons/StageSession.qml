@@ -33,6 +33,9 @@ Singleton {
     // The Scene tab a hand-off asks for ("layers" from the strip); the page
     // takes it on opening and clears it.
     property string sceneTab: ""
+    // A Layers action the strip asks the Scene page to start: "area" draws a
+    // box on this wallpaper, "picture" and "png" open the picker.
+    property string layerAction: ""
 
     readonly property bool active: root.mode !== ""
     readonly property bool widgets: root.mode === "widgets"

@@ -54,9 +54,43 @@ Item {
         if (wanted !== "" && page.tabKeys.indexOf(wanted) >= 0) {
             page.tab = wanted;
             StageCfg.StageSession.sceneTab = "";
+            if (wanted === "layers")
+                Qt.callLater(page.runLayerAction);
             return;
         }
         page.tab = page.tabKeys.length > 0 ? page.tabKeys[0] : "";
+    }
+    // Starts what the strip's "More cut-outs" row asked for, and brings it into
+    // view: the box picker for an area, the Layers tab for a picker dialog.
+    function runLayerAction() {
+        const action = StageCfg.StageSession.layerAction;
+        StageCfg.StageSession.layerAction = "";
+        if (action === "area")
+            layersTab.regionPicking = true;
+        else if (action === "picture" || action === "png")
+            page.openPicker(action);
+        if (action !== "") {
+            revealDelay.area = action === "area";
+            revealDelay.restart();
+        }
+    }
+    // The tab and picker only take their place after the column's next layout.
+    Timer {
+        id: revealDelay
+        property bool area: false
+        interval: 60
+        onTriggered: page.reveal(revealDelay.area ? layersTab.y + layersTab.pickerY : tabs.y)
+    }
+    function reveal(y) {
+        revealAnim.to = Math.max(0, Math.min(scroll.contentHeight - scroll.height, y - LithicTokens.space.s3));
+        revealAnim.restart();
+    }
+    NumberAnimation {
+        id: revealAnim
+        target: scroll
+        property: "contentY"
+        duration: Lithic.duration(LithicTokens.motion.select * 2)
+        easing.type: Easing.OutCubic
     }
 
     Connections {

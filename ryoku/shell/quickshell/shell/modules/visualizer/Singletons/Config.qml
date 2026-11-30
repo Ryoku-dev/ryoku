@@ -446,12 +446,38 @@ Singleton {
         if (root.count >= root.maxVisualizers)
             return "";
         var arr = root.cloneData(adapter.extras);
-        // Seed from the active instance, nudged so the new one is not hidden
-        // exactly under it, and given a fresh box so it is easy to grab.
+        // Seed the look's knobs from the active instance. A whole-screen look
+        // (the edge field, the frame) would land exactly on top of itself, so a
+        // new one starts as bars instead. Either way it gets a fresh, upright box
+        // in the first free spot, so it shows apart from the others.
         var seed = root.cloneData(root.activeData);
         seed.id = root.allocateId();
-        seed.x = Math.max(-0.2, Math.min(0.8, (seed.x || 0) + 0.06));
-        seed.y = Math.max(-0.2, Math.min(0.8, (seed.y || 0.58) - 0.12));
+        if (seed.style === "aura" || seed.style === "frame")
+            seed.style = "bars";
+        var spots = [[0.3, 0.62], [0.04, 0.36], [0.56, 0.36], [0.3, 0.1]];
+        var taken = function (cx, cy) {
+            for (var i = 0; i < root.list.length; i++) {
+                var o = root.list[i];
+                if (o.style === "aura" || o.style === "frame")
+                    continue;
+                if (cx >= o.x && cx <= o.x + o.w && cy >= o.y && cy <= o.y + o.h)
+                    return true;
+            }
+            return false;
+        };
+        var spot = spots[root.count % spots.length];
+        for (var s = 0; s < spots.length; s++)
+            if (!taken(spots[s][0] + 0.2, spots[s][1] + 0.1)) {
+                spot = spots[s];
+                break;
+            }
+        seed.x = spot[0];
+        seed.y = spot[1];
+        seed.w = 0.4;
+        seed.h = 0.2;
+        seed.angle = 0;
+        seed.tiltX = 0;
+        seed.tiltY = 0;
         arr.push(seed);
         adapter.extras = arr;
         adapter.activeId = seed.id;

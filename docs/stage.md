@@ -125,8 +125,11 @@ tabs. Scene (section id `depth`) and Visualizer come from
 
 Under the card, the **stage strip** (`StageStrip.qml`) lays the desktop out as
 its layers, nearest on the left: In front, the Subject, Behind it, the
-Backdrop, and Add a layer (Near, Middle and Far in Spatial; Widgets alone on a
-flat wallpaper). Every placed widget is a chip in its layer: a click selects
+Backdrop, and More cut-outs (Near, Middle and Far in Spatial; Widgets alone on
+a flat wallpaper). More cut-outs lifts other parts of the picture above the
+widgets: Box an area, From a picture, and From a PNG each open the Scene page's
+Layers tab, scrolled to the box picker or with the picture dialog already open.
+Every placed widget is a chip in its layer: a click selects
 it, a double click opens its settings, and dragging a chip between In front and
 Behind it lifts or drops it as one undo step. Chips a layer has no room for
 fold into a "+N more" that opens X-ray. The strip's band is reserved for the
@@ -333,6 +336,13 @@ desktop's own renderer (`StageLookPreview.qml` feeds SpectrumField or AuraField
 a made-up beat), and play only while chosen or pointed at. Place exposes width, height, across, down, and turn, plus
 Centre, Square, Full width, Top, Middle, and Bottom actions. These controls are
 undoable like direct gestures.
+
+While the editor frames the desktop, every visualizer stays loaded and, when
+nothing is playing, moves to a made-up beat (`Motion.demo`, `AuraMotion.demo`),
+so silent looks can still be seen and placed; real audio takes over the moment
+it plays. A new instance takes its knobs from the active one but never copies
+a whole-screen look (the edge field or the frame become bars), and it lands
+upright in the first free spot instead of under another instance.
 
 Every visualizer instance has its own frame and grip with an id such as
 `visualizer:0`. Selecting a frame makes that instance the catalogue's target.

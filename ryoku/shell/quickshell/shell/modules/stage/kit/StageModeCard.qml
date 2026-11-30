@@ -82,13 +82,21 @@ Item {
             depthUrl: card.depthUrl
             animate: card.selected || card.hovered
         }
+        // The name and its state share a row while they fit; a long state
+        // ("Needs update") drops under the name instead of over it.
         Item {
+            id: footer
+            readonly property bool stacked: mark.visible
+                && name.implicitWidth + mark.implicitWidth + LithicTokens.space.s3 > footer.width
             width: parent.width
-            height: Math.max(name.implicitHeight, mark.implicitHeight)
+            height: footer.stacked ? name.implicitHeight + LithicTokens.space.s1 + mark.implicitHeight
+                : Math.max(name.implicitHeight, mark.implicitHeight)
             Label {
                 id: name
                 x: LithicTokens.space.s1
-                anchors.verticalCenter: parent.verticalCenter
+                y: footer.stacked ? 0 : (footer.height - height) / 2
+                width: Math.min(implicitWidth, footer.width - LithicTokens.space.s1)
+                elide: Text.ElideRight
                 typeRole: "row"
                 font.weight: Font.DemiBold
                 text: card.title
@@ -96,8 +104,8 @@ Item {
             StageChip {
                 id: mark
                 visible: card.status && card.status.text !== ""
-                anchors.right: parent.right
-                anchors.verticalCenter: parent.verticalCenter
+                x: footer.stacked ? LithicTokens.space.s1 : footer.width - width
+                y: footer.stacked ? name.implicitHeight + LithicTokens.space.s1 : (footer.height - height) / 2
                 text: card.status ? card.status.text : ""
                 tone: card.status ? card.status.tone : "plain"
                 glyph: card.status ? card.status.glyph : ""

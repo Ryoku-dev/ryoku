@@ -16,6 +16,9 @@ Item {
 
     required property VizItem cfg
     property bool active: true
+    // While the Stage Editor frames the desktop, silence plays a made-up beat
+    // instead of resting, so the field visibly moves while it is placed.
+    property bool demo: false
 
     readonly property int sectors: 12
 
@@ -61,14 +64,29 @@ Item {
     readonly property bool sounding: motion.sourceSounding || motion.activity > 0.02
     readonly property bool frozen: Performance.visualizerFrozen
     readonly property bool hardFrozen: Performance.visualizerHardFrozen
+    readonly property bool demoing: motion.demo && !motion.sourceSounding && !motion.hardFrozen
+    property real demoTime: 0
     readonly property bool ambient: motion.cfg.idleWave && !motion.hardFrozen
     property bool idleSettled: false
-    readonly property bool animating: motion.sourceSounding || motion.activity > 0.02
+    readonly property bool animating: motion.sourceSounding || motion.demoing || motion.activity > 0.02
         || motion.energy > 0.004 || (motion.ambient && !motion.idleSettled)
+    // The preview beat as a 32-band spectrum: a swell, a bass kick every 0.6 s
+    // and treble shimmer.
+    function demoLevels() {
+        var t = motion.demoTime;
+        var kick = Math.pow(Math.max(0, Math.cos(t * Math.PI / 0.6)), 6);
+        var out = new Array(32);
+        for (var i = 0; i < 32; i++) {
+            var x = i / 31;
+            out[i] = Math.max(0.03, Math.min(1, 0.3 + 0.28 * Math.sin(t * 1.3 + x * 5.2) * Math.sin(t * 0.7 + x * 2.1)
+                + kick * Math.max(0, 1 - x * 2.2) * 0.45 + 0.1 * Math.abs(Math.sin(t * 6.1 + i * 1.7))));
+        }
+        return out;
+    }
 
     Timer {
         id: ticker
-        interval: Math.round(1000 / (motion.sourceSounding ? motion.fps : Math.max(20, motion.fps / 2)))
+        interval: Math.round(1000 / (motion.sourceSounding || motion.demoing ? motion.fps : Math.max(20, motion.fps / 2)))
         running: motion.active && Config.enabled && motion.animating
         repeat: true
         property real last: 0
@@ -109,14 +127,16 @@ Item {
 
     function tick(dt) {
         motion.dt = dt;
-        var goal = motion.sourceSounding ? 1 : 0;
+        var goal = motion.sourceSounding || motion.demoing ? 1 : 0;
         if (goal > 0)
             motion.idleSettled = false;
+        if (motion.demoing)
+            motion.demoTime += dt;
         motion.activity += (goal - motion.activity)
             * (1 - Math.exp(-dt / (goal > motion.activity ? 0.05 : 1.1)));
 
-        var source = motion.frozen && Spectrum.placementHolds === 0
-            ? [] : Spectrum.levels;
+        var source = motion.demoing ? motion.demoLevels()
+            : motion.frozen && Spectrum.placementHolds === 0 ? [] : Spectrum.levels;
         var driven = new Array(source.length);
         for (var s = 0; s < source.length; s++)
             driven[s] = Math.min(1, Math.pow(Math.max(0, source[s]), 0.72) * motion.cfg.gain);
@@ -161,7 +181,7 @@ Item {
             Math.min(1, bass * 0.72 + motion.energy * 0.42 + motion.onset * 0.88),
             dt, 18, 5.2);
 
-        if (motion.sourceSounding || (motion.ambient && !motion.idleSettled))
+        if (motion.sourceSounding || motion.demoing || (motion.ambient && !motion.idleSettled))
             motion.phase = (motion.phase + dt * motion.cfg.auraMotionSpeed
                 * (0.055 + (motion.ambient ? motion.cfg.auraIdleMotion : 0) * 0.035
                    + motion.energy * 0.075 + motion.onset * 0.12)) % 1;
@@ -169,7 +189,7 @@ Item {
         var maxBand = 0;
         for (var b = 0; b < f.levels.length; b++)
             maxBand = Math.max(maxBand, f.levels[b]);
-        if (!motion.sourceSounding && motion.activity < 0.003
+        if (!motion.sourceSounding && !motion.demoing && motion.activity < 0.003
                 && motion.energy < 0.002 && motion.pulse < 0.002
                 && motion.onset < 0.002 && maxBand < 0.002)
             motion.idleSettled = true;
