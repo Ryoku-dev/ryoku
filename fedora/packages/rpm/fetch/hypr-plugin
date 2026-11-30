@@ -13,6 +13,13 @@ git clone -q "$repo" "$dest"
 
 hyprland_version=$(pkg-config --modversion hyprland)
 commit=$(grep -F "$hyprland_version" "$dest/hyprpm.toml" | grep -oE '[0-9a-f]{40}' | sed -n '2p' || true)
+# hyprpm.toml can lag a Hyprland release while upstream HEAD already chases
+# Hyprland git; a package names its last commit for that release instead
+if [[ -z $commit ]]; then
+  release_pin="pin_${hyprland_version%.*}"
+  release_pin=${release_pin//./_}
+  commit=${!release_pin:-}
+fi
 if [[ -z $commit ]]; then
   commit=$(git -C "$dest" rev-parse HEAD)
 fi
