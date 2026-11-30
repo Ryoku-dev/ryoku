@@ -844,6 +844,33 @@ There is no Save and no action bar: a change applies when it is made. See
   Ryogami commands.
 - `aliases` maps old ids to current pages.
 - `attention` lists the Needs you probes; see "Needs you".
+- `kindPage(kind)` names the page that draws a component kind's choices: the
+  kind's `hubPage` when Settings draws that page, else `parts`.
+
+### Subshell parts
+
+Settings names no store item and keeps no list of component kinds. Both come
+from `shells.json` (the `kinds` table and each item's `provides`) and from
+`ryostore catalog`, so a new item or kind shows with no Settings change.
+
+- `components/shells/ComponentDesignShelf.qml` with `kind: "<id>"` is one
+  kind's shelf: the parts every installed or catalogued item brings, what is
+  in use, and Use Ryoku's own. `ComponentCatalog.qml` takes the kind's title,
+  selection key and `builtin` from its row; **Use** writes the key through
+  `Changes`, **Install** installs the owning item. A page with several
+  shelves passes one `ShellCatalog` as `packages`, so the catalogue is read
+  once, and a shelf shown again reads it afresh.
+- The kind pages embed their own kind's shelf beside their built-in choices:
+  Dock, App launcher, Notifications & pop-ups (`notification`, `osd`), Quick
+  settings (`sidebar`), Clipboard and Lock screen.
+- Desktop > **Desktop parts** (`pages/Parts.qml`, `schema/parts.js`) has a
+  section for every kind `kindPage` sends to `parts`, wallpaper picker,
+  overview and power menu among them.
+- Desktop > **Subshell settings** (`pages/SubshellSettings.qml`) draws the
+  `settings` contributions, with its schema from `schema/ItemSchemas.js`.
+- Desktop > **Subshells** lists each installed item's presets
+  (`PresetGroup`), and the Bar and Subshells pages list the parts the item in
+  use brings, each opening the page that chooses it.
 
 ## Schemas
 
@@ -854,6 +881,10 @@ A page's rows live in `schema/<page-id>.js`, a `.pragma library` file with:
   shown when the window manager hides every row of the section.
 - `rows`: one object per setting, in reading order within each section.
 - `related`: page ids to link at the foot.
+
+Desktop parts and Subshell settings build their schema from the shells index:
+`schema/index.js` `forFile(file, shellsIndex)` calls their builder, and search
+passes the index it reads.
 
 A row:
 
@@ -879,6 +910,7 @@ A row:
 | `actionText` | the plaque's word for `action`, `handoff` and `link` rows |
 | `activatable` | `true` makes a `custom` row clickable as a whole |
 | `unavailable` | a reason shown in place of the detail, with the control disabled |
+| `names` | adds names from the shells index to the search words: `items` every item, `kinds` every component kind, or a kind id for that kind's parts |
 
 `components/RowControl.qml` draws the control from `control`:
 
@@ -1009,6 +1041,9 @@ looks fine and never reaches the desktop, and it gets no Undo.
   with Retry. A failed window manager save also puts the old value back live.
 - **Changed and Reset.** A row whose value differs from its default shows
   Changed and a reset plaque; Reset is an ordinary change, so it can be undone.
+- **Several settings as one change.** `Changes.setMany(parts, pageId, label,
+  notice)` writes `[{ bind, after, label }]` together: one notice, and one Undo
+  puts every part back. Reset page and presets use it.
 - **Quitting flushes.** Closing the window, from the close plaque, Escape or the
   compositor, sends every pending write, calls each store's `flush()`, and quits
   once nothing is unsettled. A dead daemon or backend cannot hold the window
@@ -1057,6 +1092,56 @@ package search rather than desktop entries reads the same way, never as an
 empty list.
 `tests/ui/installed-apps-flow-probe.sh` drives the job and its line with a
 stand-in pkexec and ryoku-host.
+
+## Subshell settings and presets
+
+Desktop › Subshell settings (`pages/SubshellSettings.qml`) lists every
+installed subshell that brings settings, read from the shells index
+(`store/shells.json`); RyoStore items installed but not in the index yet are
+listed too, and the index is asked to sync. Each opens its own page,
+`components/shells/ItemSettingsPage.qml`, with a back plaque, and Escape returns
+to the list. A subshell whose `[shell.settings]` names an IPC call keeps
+"Its own settings window", shown only while it is in use when it sets
+`requiresSubshell`. The page names no item: a store item that adds
+`data/settings/<id>.json` gets its page with no Settings change.
+
+`schema/ItemSchemas.js` turns the `settings` contributions into schemas.
+`schemas(index)` gives one per item and `page(index)` the one search indexes;
+row ids are `<contribution>/<page>/<row>`, so search opens the item's page and
+lands on the row. A descriptor (format in `docs/subshells.md` and the component
+contract) maps to Settings' rows:
+
+- Controls are `toggle`, `segmented`, `slider`, `stepper`, `picker`, `text`,
+  `path` and `chord`. A row with any other control, `color` included, is left
+  out, and fields the format does not name are ignored. Size caps are the
+  launcher descriptor's (`LauncherSettings.js`).
+- `store: "item"` binds rows to the `items` page store
+  (`components/shells/ItemStore.qml`), key `<item>/<dotted key>`, which saves
+  `~/.config/ryoku/subshells/<item>/settings.json` atomically, as the launcher's
+  store does.
+- `store: "shell"` binds rows to `shell.json` `<prefix>.<key>`. A key under
+  `theme.` or `designs.`, `subshell`, or a kind's select key is refused, so a
+  subshell never changes the palette, light or dark, the design, or which parts
+  are chosen.
+- A contribution with an `entry` is the item's own page, following the dock
+  options contract (`page`, `pageRequested`, `config`; `config` is an object
+  with `get(key, fallback)`, `set(key, value, label)` and `values`, over the
+  item's store). It loads only while the item is unpacked and the page is on
+  show. Settings does not have the desktop's modules on its import path, so an
+  entry that imports them fails to load, says so, and the descriptor rows stay.
+
+Desktop › Subshells shows each item's presets with
+`components/shells/PresetGroup.qml` (`PresetGroup { item: <index record> }`).
+A preset is `{ components: { <kind>: <id> }, settings: { <key>: value } }`;
+the kinds table says where each kind's choice lives (`shell.json` or
+`launcher.json`), and a widgets or data kind is mentioned, not chosen. Apply
+writes every choice and setting with `Changes.setMany`, so Undo puts the whole
+desktop back; its last shell write runs `shells commit`, and so does its Undo.
+A part that is not installed then goes through `ryostore internal shells-require
+--install`, and the desktop commits again. A preset shows In use when
+every value matches; `<item>-default` is the complete desktop, which also sets
+`subshell`. Its pictures come from the catalogue's `preset` previews and open
+in the shared picture dialog.
 
 ## Needs you
 
@@ -1117,7 +1202,7 @@ without accents, so "unscharfe" finds "Unschärfe". Japanese, Chinese and Thai
 run words together, so a query is also found inside a longer run:
 "ショートカット" finds "キーボードショートカット". The query is split into words
 the same way, and `ryoku/shell/plugin/tests/tst_hubsearch.cpp` holds the
-English ranking to a fixture of the real entries (`hubsearch-en.json`).
+ranking to small English, German and Japanese entry sets.
 Results are grouped by page, each with its
 "Category › Page › Section" crumb. When nothing matches, the pages that match
 the first three letters of a word in the query are offered instead. Choosing a

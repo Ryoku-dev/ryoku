@@ -8,6 +8,8 @@ import "../components/shells"
 import "../schema/bar.js" as Schema
 import "../schema/subshells.js" as SubshellSchema
 import "../ShellIndex.js" as ShellIndex
+import "../registry/registry.js" as Registry
+import "../schema/parts.js" as PartsSchema
 
 // bar styles and complete desktops, where the bar shows, and the options of the one in use
 Item {
@@ -141,15 +143,30 @@ Item {
             page.chooseSection(root.sectionIndex("options"));
     }
 
-    function contributed(kind) {
-        var list = ShellIndex.contributions(choices.index, kind);
-        return list.map(p => p.name === p.itemName ? p.name : I18n.tr("%1 from %2").arg(p.name).arg(p.itemName)).join(", ");
+    // the parts the style in use brings, by kind, each with the page that chooses it
+    readonly property var parts: {
+        if (!root.active)
+            return [];
+        var record = ShellIndex.item(choices.index, root.active.id);
+        var provides = record && record.provides ? record.provides : root.active.provides || {};
+        return Object.keys(provides).map(id => {
+            var kind = ShellIndex.kind(choices.index, id);
+            var rows = Array.isArray(provides[id]) ? provides[id] : [];
+            return !kind || rows.length === 0 ? null : {
+                kind: kind,
+                names: rows.map(r => typeof r === "string" ? r : String(r.name || r.id)).join(", ")
+            };
+        }).filter(p => p !== null).sort((a, b) => String(a.kind.title).localeCompare(String(b.kind.title)));
     }
 
-    function partDetail(lead, kind) {
-        var extra = root.contributed(kind);
-        return extra.length > 0 ? lead + ". " + I18n.tr("Your styles add: %1").arg(extra) : lead;
+    function openPart(kind) {
+        var target = Registry.kindPage(kind);
+        root.hub.navigate(target, target === "parts" ? PartsSchema.rowId(kind) : "");
     }
+
+    // installed items that bring presets
+    readonly property var presetItems: ShellIndex.items(choices.index, ["subshells"])
+        .filter(item => item.provides && Array.isArray(item.provides.preset) && item.provides.preset.length > 0)
 
     ShellCatalog { id: choices; mode: root.mode }
 
@@ -160,7 +177,7 @@ Item {
         pageId: root.pageId
         schema: root.schema
         stateLine: root.stateLine
-        bodies: ({ style: galleryBody, parts: partsBody })
+        bodies: ({ style: galleryBody, parts: partsBody, presets: presetsBody })
         footers: ({ options: !root.ownWindow ? noOptionsBody : null })
         onLayoutChanged: {
             if (root.pendingRow !== "") {
@@ -200,33 +217,65 @@ Item {
 
     Component {
         id: partsBody
-        Slab {
-            Column {
-                width: parent.width
+        Column {
+            spacing: LithicTokens.space.s3
 
-                HandoffRow {
+            Label {
+                width: parent.width
+                visible: root.parts.length === 0
+                text: I18n.tr("%1 brings no parts of its own. Every part of your desktop stays as you chose it.").arg(root.activeName)
+                typeRole: "detail"
+                inkRole: "fg3"
+                wrapMode: Text.Wrap
+                elide: Text.ElideNone
+            }
+
+            Slab {
+                width: parent.width
+                visible: root.parts.length > 0
+                Column {
                     width: parent.width
-                    first: true
-                    glyph: "arrow_forward"
-                    text: I18n.tr("Dock")
-                    detail: root.partDetail(I18n.tr("Choose a dock design in Appearance"), "dock")
-                    onTriggered: root.hub.navigate("dock", "dock-design")
+
+                    Repeater {
+                        model: root.parts
+                        delegate: HandoffRow {
+                            required property var modelData
+                            required property int index
+                            width: parent.width
+                            first: index === 0
+                            glyph: "arrow_forward"
+                            text: I18n.tr(String(modelData.kind.title || modelData.kind.id))
+                            detail: I18n.tr("Brings %1").arg(modelData.names)
+                            onTriggered: root.openPart(modelData.kind)
+                        }
+                    }
                 }
-                HandoffRow {
+            }
+        }
+    }
+
+    Component {
+        id: presetsBody
+        Column {
+            spacing: LithicTokens.space.s4
+
+            Label {
+                width: parent.width
+                visible: root.presetItems.length === 0
+                text: I18n.tr("None of your subshells brings presets yet. Install one that does to see them here.")
+                typeRole: "detail"
+                inkRole: "fg3"
+                wrapMode: Text.Wrap
+                elide: Text.ElideNone
+            }
+
+            Repeater {
+                model: root.presetItems
+                delegate: PresetGroup {
+                    required property var modelData
                     width: parent.width
-                    first: false
-                    glyph: "arrow_forward"
-                    text: I18n.tr("Desktop widgets")
-                    detail: root.partDetail(I18n.tr("Place and arrange widgets on Desktop"), "desktopWidgets")
-                    onTriggered: root.hub.navigate("desktop-dock", "edit-widgets")
-                }
-                HandoffRow {
-                    width: parent.width
-                    first: false
-                    glyph: "arrow_forward"
-                    text: I18n.tr("App launcher")
-                    detail: root.partDetail(I18n.tr("Choose the launcher and how it looks"), "launcher")
-                    onTriggered: root.hub.navigate("launcher", "")
+                    item: modelData
+                    overlayParent: root.hub.overlayItem
                 }
             }
         }

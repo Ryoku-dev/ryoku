@@ -23,6 +23,8 @@ var still = {
     "fonts-icons": "Interface and monospace fonts, icons, pointer",
     "animations": "Motion speed, window open and close",
     "lock-screen": "Lock screen design",
+    "subshell-settings": "Options your subshells bring",
+    "parts": "Every other part, from any subshell",
     "desktop-dock": "Widgets, dock and the desktop editor",
     "quick-settings": "Blocks, design and position",
     "notifications": "Design, images and pop-ups",

@@ -4,6 +4,7 @@ import Lithic
 import Ryoku.Ui.Singletons
 import "../Singletons"
 import "../components"
+import "../components/shells"
 import "../schema/lock-screen.js" as Schema
 
 // the lock screen's design: the gallery of installed designs, the one in use, and a way to unlocking
@@ -235,12 +236,21 @@ Item {
         schema: root.schema
         stateLine: root.stateLine
         bodies: ({ design: galleryBody, "this-design": thisBody, unlocking: unlockBody })
+        footers: ({ design: designsFooter })
         onLayoutChanged: {
             if (root.pendingRow !== "") {
                 var id = root.pendingRow;
                 root.pendingRow = "";
                 Qt.callLater(root.focusRow, id);
             }
+        }
+    }
+
+    Component {
+        id: designsFooter
+        ComponentDesignShelf {
+            kind: "lockscreen"
+            overlayParent: root.hub.overlayItem
         }
     }
 

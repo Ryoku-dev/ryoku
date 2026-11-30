@@ -28,3 +28,13 @@ test("the new pages carry their header gloss and navigation mark", () => {
         assert.notEqual(registry.page(id).glyph, "article", id + " glyph");
     }
 });
+
+test("a component kind lands on the page it names, or on Desktop parts", () => {
+    assert.equal(registry.kindPage({ id: "clipboard", hubPage: "clipboard" }), "clipboard");
+    assert.equal(registry.kindPage({ id: "overview", hubPage: "" }), "parts");
+    assert.equal(registry.kindPage({ id: "future", hubPage: "no-such-page" }), "parts");
+    // a hand-off page draws nothing in the Hub
+    assert.equal(registry.kindPage({ id: "picker", hubPage: "wallpaper-colours" }), "parts");
+    for (const id of ["parts", "subshell-settings"])
+        assert.equal(registry.pages[id].category, "desktop", id);
+});

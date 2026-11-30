@@ -81,11 +81,12 @@ Item {
             var errors = Object.assign({}, root.sourceErrors);
             errors[category] = state && state.error ? String(state.error) : "";
             root.sourceErrors = errors;
-            return (catalog.items || []).filter(item => item.category === category).map(item => ({
+            return (catalog.items || []).filter(item => item.category === category && !(item.metadata && item.metadata.retired === true)).map(item => ({
                 id: item.id,
                 category: category,
                 name: item.name || item.id,
                 summary: item.summary || item.description || "",
+                tags: item.tags || [],
                 art: item.art || "",
                 screenshots: item.screenshots || [],
                 previews: item.previews || [],
@@ -173,9 +174,13 @@ Item {
         if (root.selectedBar !== c.id)
             return false;
         var record = ShellIndex.item(root.index, c.id);
-        return Gallery.presetMatches(record ? record.preset || {} : {},
-            String(Changes.value({ store: "launcher", key: "variant" }) || ""),
-            String(Settings.get("dock.design") || "ryoku"));
+        return Gallery.presetMatches(Gallery.presetOf(record), kind => root.chosen(kind));
+    }
+
+    // the part a kind is set to, its builtin when unset; null for a kind never chosen
+    function chosen(kind) {
+        var bind = ShellIndex.bindOf(ShellIndex.kind(root.index, kind));
+        return bind ? String(Changes.value(bind) || bind.fallback) : null;
     }
 
     function wearable(c) {
@@ -252,6 +257,12 @@ Item {
         case "settings": return I18n.tr("Settings");
         }
         return "";
+    }
+
+    readonly property string galleryName: root.mode === "subshells" ? I18n.tr("Subshell catalogue") : I18n.tr("Bar catalogue")
+    function applyNote(error) {
+        return I18n.tr("The bar did not switch: %1. Your choice is saved; the bar that was running stays until it works.")
+            .arg(error.replace(/^shells commit( prune)?:\s*/, "").replace(/[.\s]+$/, ""));
     }
 
     readonly property var tiles: root.cards.map(c => {

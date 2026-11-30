@@ -199,6 +199,32 @@ Singleton {
         root.set(row.bind, root.clone(d), row.label, row.page || "");
     }
 
+    // several settings written as one change: one notice, and one Ctrl+Z puts every one back.
+    // parts: [{ bind, after, label }]; a part already at its value is left out
+    function setMany(parts, pageId, label, notice) {
+        var out = [];
+        for (var i = 0; i < parts.length; i++) {
+            var p = parts[i];
+            if (!p || !p.bind)
+                continue;
+            var before = root.clone(root.changeValue(p.bind, root.value(p.bind), true));
+            var after = root.clone(root.changeValue(p.bind, p.after, false));
+            if (!root.same(before, after))
+                out.push({ bind: p.bind, before: before, after: after, label: String(p.label || "") });
+        }
+        if (out.length === 0)
+            return false;
+        var entry = { bind: out[0].bind, parts: out, before: undefined, after: undefined,
+                      label: String(label || ""), page: String(pageId || ""),
+                      notice: String(notice || ""), at: Date.now() };
+        root.undoStack = [entry].concat(root.undoStack).slice(0, 50);
+        root.recent = [entry].concat(root.recent).slice(0, 12);
+        out.forEach(function (p) { root.writeChange(p.bind, p.after, p.label, pageId); });
+        root.announced(entry);
+        root.revision++;
+        return true;
+    }
+
     // every row of one page that stands away from its default, put back as a
     // single change: one notice, and one Ctrl+Z returns the whole page
     function resetPage(rows, pageId, label) {
@@ -208,22 +234,10 @@ Singleton {
             if (!row || !row.bind || !root.isChanged(row))
                 continue;
             var d = root.defaultOf(row);
-            if (d === undefined)
-                continue;
-            parts.push({ bind: row.bind, before: root.clone(root.changeValue(row.bind, root.value(row.bind), true)), after: root.clone(root.changeValue(row.bind, d, false)),
-                         label: String(row.changeLabel || row.label || "") });
+            if (d !== undefined)
+                parts.push({ bind: row.bind, after: d, label: String(row.changeLabel || row.label || "") });
         }
-        if (parts.length === 0)
-            return false;
-        var entry = { bind: parts[0].bind, parts: parts, before: undefined, after: undefined,
-                      label: String(label || ""), page: String(pageId || ""),
-                      notice: I18n.tr("Reset to defaults"), at: Date.now() };
-        root.undoStack = [entry].concat(root.undoStack).slice(0, 50);
-        root.recent = [entry].concat(root.recent).slice(0, 12);
-        parts.forEach(function (p) { root.writeChange(p.bind, p.after, p.label, pageId); });
-        root.announced(entry);
-        root.revision++;
-        return true;
+        return root.setMany(parts, pageId, label, I18n.tr("Reset to defaults"));
     }
 
     function error(bind) {

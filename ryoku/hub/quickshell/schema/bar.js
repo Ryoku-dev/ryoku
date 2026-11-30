@@ -38,18 +38,9 @@ var rows = [
             "install",
             "update",
             "theme",
-            "look",
-            "orpheus",
-            "kairos",
-            "shima",
-            "qs bar",
-            "ricelin",
-            "dynamic island",
-            "karuma",
-            "nomarchy",
-            "orbit",
-            "sukunabikona"
-        ]
+            "look"
+        ],
+        "names": "items"
     },
     {
         "id": "browse-store",
@@ -98,38 +89,17 @@ var rows = [
         ]
     },
     {
-        "id": "dock-part",
+        "id": "parts-list",
         "section": "parts",
-        "label": "Dock",
+        "label": "Parts it brings",
         "template": true,
-        "detail": "Choose a dock design in Appearance",
+        "detail": "Each part the style brings, chosen on its own page",
         "keywords": [
-            "dock design",
-            "launcher bar"
-        ]
-    },
-    {
-        "id": "widgets-part",
-        "section": "parts",
-        "label": "Desktop widgets",
-        "template": true,
-        "detail": "Place and arrange widgets on Desktop & dock",
-        "keywords": [
-            "widgets",
-            "desktop"
-        ]
-    },
-    {
-        "id": "launcher-part",
-        "section": "parts",
-        "label": "App launcher",
-        "template": true,
-        "detail": "Choose the launcher and how it looks",
-        "keywords": [
-            "launcher",
-            "app search",
-            "menu"
-        ]
+            "parts",
+            "components",
+            "mix and match"
+        ],
+        "names": "kinds"
     }
 ];
 

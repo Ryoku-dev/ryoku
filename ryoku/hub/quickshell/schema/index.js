@@ -43,6 +43,9 @@
 .import "game-bar.js" as GameBar
 .import "style.js" as Style
 .import "installed-apps.js" as InstalledApps
+.import "parts.js" as Parts
+.import "ItemSchemas.js" as ItemSchemas
+.import "../ShellIndex.js" as ShellIndex
 
 // each migrated page's schema by its registry `file`, so search reaches its rows
 var byFile = {
@@ -92,6 +95,40 @@ var byFile = {
     "Style": Style
 };
 
-function forFile(file) {
-    return file && byFile[file] ? byFile[file] : null;
+// pages whose schema comes from the shells index: the kinds and the items installed
+var fromIndex = {
+    "Parts": function (shellsIndex) { return Parts.schema(shellsIndex); },
+    "SubshellSettings": function (shellsIndex) { return ItemSchemas.page(shellsIndex); }
+};
+
+// the names a row's `names` adds to its search words: "items" every item in the
+// shells index, "kinds" every component kind, else the parts of that kind
+function names(shellsIndex, which) {
+    if (which === "items")
+        return ShellIndex.items(shellsIndex, ["subshells"]).map(function (item) {
+            return [item.name || item.id, item.summary || ""].join(" ");
+        });
+    if (which === "kinds")
+        return ShellIndex.kinds(shellsIndex).map(function (kind) { return String(kind.title || kind.id); });
+    return ShellIndex.contributions(shellsIndex, which).map(function (part) {
+        return [part.name, part.itemName, part.description].join(" ");
+    });
+}
+
+function withNames(schema, shellsIndex) {
+    if (!shellsIndex || !schema.rows.some(function (row) { return !!row.names; }))
+        return schema;
+    return {
+        title: schema.title, lead: schema.lead, sections: schema.sections, related: schema.related,
+        rows: schema.rows.map(function (row) {
+            return row.names ? Object.assign({}, row, { keywords: (row.keywords || []).concat(names(shellsIndex, row.names)) }) : row;
+        })
+    };
+}
+
+// shellsIndex: the parsed shells index, or null before it is read
+function forFile(file, shellsIndex) {
+    if (file && fromIndex[file])
+        return fromIndex[file](shellsIndex || null);
+    return file && byFile[file] ? withNames(byFile[file], shellsIndex) : null;
 }

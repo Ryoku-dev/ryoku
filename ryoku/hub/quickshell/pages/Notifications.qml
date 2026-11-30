@@ -5,6 +5,7 @@ import ".."
 import "../Singletons"
 import "../components"
 import "../components/notifications"
+import "../components/shells"
 import "../schema/notifications.js" as Schema
 import "../ShellIndex.js" as ShellIndex
 
@@ -98,6 +99,8 @@ Item {
     }
 
     ShellIndexFile { id: shells }
+    // the notification and pop-up parts subshells bring share one catalogue read
+    ShellCatalog { id: catalogue }
 
     DesignShelf {
         id: notifications
@@ -202,6 +205,12 @@ Item {
                 accessibleName: I18n.tr("Notification designs")
                 ownerNote: root.ownerNote("notifications")
             }
+            ComponentDesignShelf {
+                width: parent.width
+                kind: "notification"
+                packages: catalogue
+                overlayParent: root.hub.overlayItem
+            }
         }
     }
 
@@ -222,6 +231,12 @@ Item {
                 shelf: popups
                 accessibleName: I18n.tr("Pop-up designs")
                 ownerNote: root.ownerNote("osd")
+            }
+            ComponentDesignShelf {
+                width: parent.width
+                kind: "osd"
+                packages: catalogue
+                overlayParent: root.hub.overlayItem
             }
         }
     }

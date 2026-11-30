@@ -4,6 +4,7 @@ import Ryoku.Ui.Singletons
 import "../Singletons"
 import "../components"
 import "../components/desktop-dock"
+import "../components/shells"
 import "../schema/clipboard.js" as Schema
 
 // opening the clipboard, and its history: what it holds, clearing it now,
@@ -182,6 +183,15 @@ Item {
         pageId: "clipboard"
         schema: root.schema
         bodies: ({ history: historyBody })
+        footers: ({ panel: designsFooter })
+    }
+
+    Component {
+        id: designsFooter
+        ComponentDesignShelf {
+            kind: "clipboard"
+            overlayParent: root.hub.overlayItem
+        }
     }
 
     Component {

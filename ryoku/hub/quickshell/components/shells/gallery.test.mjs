@@ -14,9 +14,13 @@ test("only explicitly independent subshell bars appear with bar designs", () => 
 });
 
 test("a mixed launcher is not marked as the complete subshell preset", () => {
-    assert.equal(ctx.presetMatches({ launcher: "search" }, "other", "ryoku"), false);
-    assert.equal(ctx.presetMatches({ launcher: "search" }, "search", "custom-dock"), true);
-    assert.equal(ctx.presetMatches({ dock: "paper" }, "anything", "paper"), true);
+    const chosen = picks => kind => kind in picks ? picks[kind] : null;
+    assert.equal(ctx.presetMatches({ launcher: "search" }, chosen({ launcher: "other", dock: "ryoku" })), false);
+    assert.equal(ctx.presetMatches({ launcher: "search" }, chosen({ launcher: "search", dock: "custom-dock" })), true);
+    assert.equal(ctx.presetMatches({ dock: "paper", clipboard: "paper-clip" }, chosen({ dock: "paper", clipboard: "paper-clip" })), true);
+    assert.equal(ctx.presetMatches({ clipboard: "paper-clip" }, chosen({ clipboard: "" })), false);
+    // a kind never chosen (data kinds) does not break the match
+    assert.equal(ctx.presetMatches({ colorscheme: "paper" }, chosen({})), true);
 });
 
 test("gallery search matches every word across name, summary and supplied parts", () => {
@@ -30,7 +34,20 @@ test("gallery search matches every word across name, summary and supplied parts"
     assert.equal(ctx.search(cards, "").length, 2);
 });
 
-test("retired bars are excluded even from an older installed index", () => {
+test("no item id is special: retired items are left out by the index and the catalogue", () => {
     const cards = ["nacre", "obi", "sumi", "chroma"].map(id => ({ id, category: "subshells", standaloneBar: true, componentsOnly: true }));
-    assert.deepEqual(Array.from(ctx.forMode(cards, "bar"), c => c.id), ["chroma"]);
+    assert.deepEqual(Array.from(ctx.forMode(cards, "bar"), c => c.id), ["nacre", "obi", "sumi", "chroma"]);
+});
+
+test("gallery search reads catalogue tags", () => {
+    const cards = [{ id: "paper", name: "Paper", tags: ["minimal", "e-ink"] }, { id: "glass", name: "Glass" }];
+    assert.deepEqual(Array.from(ctx.search(cards, "e-ink"), c => c.id), ["paper"]);
+});
+
+test("an item's default preset contribution wins over its [shell.preset]", () => {
+    const record = { id: "paper", preset: { dock: "old" },
+        provides: { preset: [{ id: "paper-default", data: { components: { dock: "paper-dock", clipboard: "paper-clip" } } }] } };
+    assert.deepEqual(ctx.presetOf(record), { dock: "paper-dock", clipboard: "paper-clip" });
+    assert.deepEqual(ctx.presetOf({ id: "plain", preset: { dock: "old" } }), { dock: "old" });
+    assert.equal(JSON.stringify(ctx.presetOf(null)), "{}");
 });

@@ -576,7 +576,7 @@ FocusScope {
     }
 
     function schemaFor(file) {
-        return Schemas.forFile(file);
+        return Schemas.forFile(file, shellIndex.item ? shellIndex.item.index : null);
     }
 
     // the search index is built when search is first used, then once per change to what it
@@ -599,7 +599,8 @@ FocusScope {
         return entry && entry.settings ? String(entry.settings.hubEditor || "") : "";
     }
     readonly property var searchSources: hub.searchArmed ? [Settings.revision, Settings.loaded, Settings.provider, ProviderSchema.revision,
-        ProviderSchema.ready, Changes.desktopReady, Changes.revision, Host.ready, hub.barEditor, I18n.tr("Search settings")] : []
+        ProviderSchema.ready, Changes.desktopReady, Changes.revision, Host.ready, hub.barEditor, shellIndex.item ? shellIndex.item.index : null,
+        I18n.tr("Search settings")] : []
     onSearchSourcesChanged: {
         if (hub.searchArmed)
             searchRebuild.restart();

@@ -5,7 +5,7 @@ var categories = [
     { id: "appearance", label: "Appearance", glyph: "palette",
       pages: ["style", "wallpaper-colours", "bar", "dock", "launcher", "window-style", "fonts-icons", "animations", "lock-screen"] },
     { id: "desktop", label: "Desktop", glyph: "dashboard",
-      pages: ["subshells", "desktop-dock", "quick-settings", "notifications", "sounds", "clipboard", "game-bar"] },
+      pages: ["subshells", "subshell-settings", "parts", "desktop-dock", "quick-settings", "notifications", "sounds", "clipboard", "game-bar"] },
     { id: "windows", label: "Windows", glyph: "select_window",
       pages: ["window-behaviour", "shortcuts", "app-rules", "window-manager", "hyprdrive"] },
     { id: "devices", label: "Devices", glyph: "devices",
@@ -39,11 +39,15 @@ var pages = {
         keywords: ["lock", "lockscreen", "screensaver", "greeter", "skin", "qylock"] },
 
     "bar": { title: "Bar", category: "appearance", file: "Bar",
-        keywords: ["bar", "bar style", "subshell", "panel", "taskbar", "frame", "edge bars", "widgets", "orpheus", "shima"] },
+        keywords: ["bar", "bar style", "subshell", "panel", "taskbar", "frame", "edge bars", "widgets"] },
     "dock": { title: "Dock", category: "appearance", file: "Dock",
         keywords: ["dock", "skin", "design", "pinned apps", "autohide"] },
     "subshells": { title: "Subshells", category: "desktop", file: "Subshells",
-        keywords: ["subshell", "bundle", "complete desktop", "shell", "kairos", "orpheus"] },
+        keywords: ["subshell", "bundle", "complete desktop", "shell", "preset", "presets"] },
+    "subshell-settings": { title: "Subshell settings", category: "desktop", file: "SubshellSettings",
+        keywords: ["subshell", "settings", "options", "preferences", "configure", "store item"] },
+    "parts": { title: "Desktop parts", category: "desktop", file: "Parts",
+        keywords: ["parts", "components", "mix and match", "subshell", "design", "style", "install"] },
     "desktop-dock": { title: "Desktop", category: "desktop", file: "DesktopDock",
         keywords: ["desktop", "dock", "widgets", "stage", "visualizer", "reload cover", "icons"] },
     "quick-settings": { title: "Quick settings", category: "desktop", file: "QuickSettings",
@@ -208,7 +212,7 @@ var kanji = {
     "connections": "接続", "apps": "応用", "accounts": "利用者", "system": "系統",
     "style": "様式", "wallpaper-colours": "壁紙", "window-style": "窓飾", "fonts-icons": "書体",
     "animations": "動き", "lock-screen": "施錠",
-    "subshells": "副殻", "bar": "帯", "dock": "船渠", "desktop-dock": "卓上", "quick-settings": "早設", "notifications": "通知",
+    "subshells": "副殻", "subshell-settings": "設定", "parts": "部品", "bar": "帯", "dock": "船渠", "desktop-dock": "卓上", "quick-settings": "早設", "notifications": "通知",
     "sounds": "音", "launcher": "起動", "clipboard": "写し", "game-bar": "遊戯",
     "window-behaviour": "配置", "shortcuts": "操作", "app-rules": "規則", "window-manager": "合成",
     "displays": "画面", "keyboard": "鍵盤", "mouse-touchpad": "指針",
@@ -228,7 +232,7 @@ function gloss(id) {
 var glyphs = {
     "style": "style", "wallpaper-colours": "wallpaper", "window-style": "rounded_corner", "fonts-icons": "match_case",
     "animations": "animation", "lock-screen": "lock",
-    "subshells": "dashboard_customize", "bar": "toolbar", "dock": "call_to_action", "desktop-dock": "dock_to_bottom", "quick-settings": "toggle_on",
+    "subshells": "dashboard_customize", "subshell-settings": "tune", "parts": "widgets", "bar": "toolbar", "dock": "call_to_action", "desktop-dock": "dock_to_bottom", "quick-settings": "toggle_on",
     "notifications": "notifications", "sounds": "volume_up", "launcher": "manage_search",
     "clipboard": "content_paste", "game-bar": "sports_esports",
     "window-behaviour": "view_quilt", "shortcuts": "keyboard_command_key", "app-rules": "rule",
@@ -242,6 +246,14 @@ var glyphs = {
     "time-language": "language", "backup-import": "backup", "about": "info",
     "updates": "system_update"
 };
+
+// the page that draws a component kind's choices (a row of the shells index kinds):
+// the page it names when the Hub draws one, else Desktop parts
+function kindPage(kind) {
+    var id = String(kind && kind.hubPage || "");
+    var p = pages[id];
+    return p && p.file && !p.handoff ? id : "parts";
+}
 
 function category(id) {
     for (var i = 0; i < categories.length; i++)

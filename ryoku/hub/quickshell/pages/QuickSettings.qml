@@ -4,6 +4,7 @@ import Ryoku.Ui.Singletons
 import "../Singletons"
 import "../components"
 import "../components/quick-settings"
+import "../components/shells"
 import "../schema/quick-settings.js" as Schema
 
 // the Super+Escape panel: its blocks and their order, its design, where it
@@ -159,6 +160,11 @@ Item {
                 width: parent.width
                 shelf: shelf
                 accessibleName: I18n.tr("Quick settings designs")
+            }
+            ComponentDesignShelf {
+                width: parent.width
+                kind: "sidebar"
+                overlayParent: root.hub.overlayItem
             }
         }
     }

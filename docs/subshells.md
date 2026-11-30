@@ -69,10 +69,11 @@ changes.
 
 - Ryoku Settings > Desktop > **Subshells** (`ryoku-shell hub open subshells`)
   applies a full bundle with `ryoku-shell shells apply <id>`. It records the
-  subshell identity, selects its bar and applies declared dock/launcher presets.
-- Appearance > **Bar**, **Dock** and **App launcher** choose independent parts.
-  The Bar gallery includes bar styles, shipped designs and subshells that opt
-  into `standaloneBar` after their bar has been separated and tested.
+  subshell identity, selects its bar and applies its default preset. The same
+  page lists every `preset` an installed item brings, to apply on its own.
+- Appearance > **Bar** chooses the bar. Its gallery includes bar styles,
+  shipped designs and subshells that opt into `standaloneBar` after their bar
+  has been separated and tested.
 - RyoStore's **APPLY** applies a subshell preset or selects a bar according to
   the item's category. `ryoku-shell barstyle <id>` changes only the bar.
 - Every other part is its own component kind, listed once in the shell's
@@ -82,6 +83,16 @@ changes.
   `shell.json` `designs.<kind>`. A contribution id there selects that
   contribution; an empty value or the row's `builtin` value selects Ryoku's
   own.
+- Settings lists every kind, read from the `kinds` table in `shells.json`, so a
+  new kind or item needs no Settings change. A kind whose `hubPage` names a
+  Settings page gets a shelf there (Dock, App launcher, Notifications & pop-ups,
+  Quick settings, Clipboard, Lock screen); every other kind gets a section on
+  Desktop > **Desktop parts**. Each shelf shows the kind's parts from every
+  installed or catalogued item. **Use** writes the kind's selection key,
+  **Install** installs the owning item, and **Use Ryoku's own** writes the
+  kind's `builtin`. The flat store designs for `designs.osd`,
+  `designs.notification` and `designs.sidebar` stay in their galleries beside
+  it. `settings` contributions open on Desktop > **Subshell settings**.
 
 `Shells.selected(kind)` returns the selected contribution (`item`, `id`,
 `name`, `entry`, `options`, `family`) once it is installed and prepared, and

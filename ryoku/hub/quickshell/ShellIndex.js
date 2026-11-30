@@ -24,7 +24,7 @@ function parse(text) {
     if (!raw || raw.schema !== 1 || !Array.isArray(raw.items))
         return empty();
     raw.items = raw.items.filter(function (item) {
-        return item && typeof item.id === "string" && item.id !== ""
+        return item && typeof item.id === "string" && item.id !== "" && item.retired !== true
             && (item.category === "subshells" || item.category === "barstyles");
     });
     // Older indices remain readable while their receipt migration is pending.
@@ -99,4 +99,32 @@ function contributions(index, kind) {
         }
     }
     return out;
+}
+
+// The kinds table shells.json carries from the shell's components.json, the
+// only list of the part kinds an item can provide; empty before the first sync.
+function kinds(index) {
+    var all = index && Array.isArray(index.kinds) ? index.kinds : [];
+    return all.filter(function (row) {
+        return row && typeof row.id === "string" && row.id !== "";
+    });
+}
+
+function kind(index, id) {
+    var wanted = String(id || "");
+    var all = kinds(index);
+    for (var i = 0; i < all.length; i++)
+        if (all[i].id === wanted)
+            return all[i];
+    return null;
+}
+
+// The Changes bind a kind is chosen by, or null for a kind chosen per widget
+// or never chosen. An empty selection means the builtin too.
+function bindOf(row) {
+    var select = row && row.select ? row.select : {};
+    var store = select.file === "shell" ? "settings" : select.file === "launcher" ? "launcher" : "";
+    if (store === "" || !select.key)
+        return null;
+    return { store: store, key: String(select.key), fallback: String(row.builtin || "") };
 }

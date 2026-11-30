@@ -184,7 +184,7 @@ Column {
     DesignGallery {
         id: gallery
         width: parent.width
-        accessibleName: root.catalog.mode === "subshells" ? I18n.tr("Subshell catalogue") : I18n.tr("Bar catalogue")
+        accessibleName: root.catalog.galleryName
         model: root.tiles
         onActivated: index => {
             // a card click or Enter opens its detail; the plaque beside it still acts at once
@@ -351,8 +351,7 @@ Column {
     Label {
         width: parent.width
         visible: root.catalog.applyError !== ""
-        text: I18n.tr("The bar did not switch: %1. Your choice is saved; the bar that was running stays until it works.")
-            .arg(root.catalog.applyError.replace(/^shells commit( prune)?:\s*/, "").replace(/[.\s]+$/, ""))
+        text: root.catalog.applyError !== "" ? root.catalog.applyNote(root.catalog.applyError) : ""
         typeRole: "detail"
         ink: Lithic.jasper
         wrapMode: Text.Wrap

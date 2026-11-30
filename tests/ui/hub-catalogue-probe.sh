@@ -16,7 +16,7 @@ cat > "$work/config/ryoku/shell.json" <<'JSON'
 {"barStyle":"orpheus","subshell":"","dock":{"design":"ryoku"},"theme":{"design":"lithic"}}
 JSON
 cat > "$work/state/ryoku/store/shells.json" <<'JSON'
-{"schema":1,"active":"orpheus","fallback":"orpheus","items":[{"id":"paper","category":"subshells","name":"Paper","source":"store","prepared":false,"version":"1.0.0","provides":{"dock":[{"id":"paper-dock","name":"Paper Dock","entry":"/private/dock.qml"}]}}]}
+{"schema":1,"active":"orpheus","fallback":"orpheus","kinds":[{"id":"dock","title":"Dock","family":"surface","select":{"file":"shell","key":"dock.design"},"builtin":"ryoku","owns":"dock","hubPage":"dock","contract":1}],"items":[{"id":"paper","category":"subshells","name":"Paper","source":"store","prepared":false,"version":"1.0.0","provides":{"dock":[{"id":"paper-dock","name":"Paper Dock","entry":"/private/dock.qml"}]}}]}
 JSON
 cat > "$work/bin/ryostore" <<'PY'
 #!/usr/bin/env python3
