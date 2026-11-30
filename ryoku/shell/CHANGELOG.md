@@ -16,6 +16,15 @@
   Lithic card decodes the picture at a fixed size, so a Discord preview no
   longer reloads itself forever as its box grows
   (`notifications/designs/LithicNotification.qml`).
+- **`ryoku update` on niri no longer prints a config reload error (#978).**
+  The deploy's power cutover drops the compositor's "does not support
+  config.reload" notice, which it already treats as success, and still shows
+  the error when a reload really fails (`deploy.sh`).
+- **The now-playing widget no longer collapses to the idle note when a browser changes tracks (#1005).** Browsers briefly report `Stopped` or clear metadata between videos. The bar now holds the current player for a short grace while a new player still takes over immediately. Covered by `tests/mpris-drop-grace.sh`.
+- **The desktop menu no longer leaves a ghost card while it closes (#1004).**
+  The drop shadow was a separate effect on the card's source, so it kept
+  drawing a full-size copy as the card scaled and faded; both now share one
+  animated layer.
 - **Workshop wallpapers switch with the transition you picked (#989).** The
   backdrop reveals the Workshop item's still with the chosen shader and
   duration, then hands the screen to the renderer, as a video switch does.

@@ -687,6 +687,18 @@
 
 ### Added
 ### Fixed
+- **Ryotunes 1.2.8 opens floating again, and its mini player stays tiled.**
+  The app now maps with its own `ryotunes` app id instead of Quickshell's, so
+  the rule that matched Quickshell plus the title stopped firing; Hyprland and
+  Wayfire match the `ryotunes` app id with the `Ryotunes` title now
+  (`hyprland/modules/window_rules.lua`, `wm/wayfire/config_rules.go`).
+- **Ryoku Settings, Ryostore, Ryovm and the welcome window open at their size
+  in any language (#981).** Hyprland, niri and Wayfire placed them by their
+  window title, which the interface language translates, so on a non-English
+  desktop they opened tiled; the rules match each app's own app id now
+  (`hyprland/modules/window_rules.lua`, `wm/niri/config_rules.go`,
+  `wm/wayfire/config_rules.go`). niri also floats Ryostore and Ryovm at
+  1180x760, as Hyprland does.
 - **Opening the Ryogami wallpaper picker opts out of MangoHud (#903).**
   MangoHud's Vulkan layer hooks into Qt Multimedia's FFmpeg device initialization
   during card video previews and crashes; the picker now starts with `DISABLE_MANGOHUD=1`
@@ -730,6 +742,12 @@
   shrank the widget to its idle note and grew it back on every skip. A lost
   player is now held for a second and a half; a player that quits still
   leaves at once.
+- **The launcher draws fog as a cloud over mist lines, like Shima (#922).**
+  It showed three bare lines while Shima showed a fogged cloud for the same
+  weather; the launcher now uses the pill's fogged-cloud glyph.
+- **The Music widget's video and GIF chooser fits the Stage drawer (#1000).**
+  It opened at a fixed desktop size inside the narrow drawer and was cut
+  off; it now covers the drawer page and shrinks its card to fit.
 - **Section eyebrows stay inside their card in longer languages (#958).**
   The now-playing popout and the weather card cut a long translated label
   short with an ellipsis instead of letting it run over the next column.
@@ -737,9 +755,6 @@
   avatar looks for each picture quietly before loading it, so an account
   without one logs nothing, and a picture saved later as `~/.face` shows up
   without a restart.
-- **The desktop right-click menu closes as one card (#1004).** Its shadow
-  drew a full-size copy of the card that stayed put while the card shrank
-  and faded; the shadow now scales and fades with it.
 - **AI translation and the language tools work from the installed package.**
   `/usr/bin/ryoku-i18n` looked for its language table at `/usr/langs.json`
   and crashed; an installed copy now reads `/usr/share/ryoku/i18n`, where the

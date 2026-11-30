@@ -155,7 +155,7 @@ if versions != 1:
     raise SystemExit(f"{source}: expected exactly one Version field")
 if release:
     text, releases = re.subn(
-        r"(?m)^Release:\s*.*$", f"Release:        {release}%{{?dist}}", text, count=1
+        r"(?m)^Release:\s*\d+", f"Release:        {release}", text, count=1
     )
     if releases != 1:
         raise SystemExit(f"{source}: expected exactly one Release field")
@@ -409,6 +409,7 @@ for package in "${packages[@]}"; do
     vendor_ryoku_go_modules
     source_tarball "$package"
     prepare_spec_sources "$package" "$target_spec" "$source_dir"
+    record_upstream_rpms "$package" "$target_spec" "$source_dir"
   else
     upstream_version=
     if [[ -e $source_dir/.version ]]; then

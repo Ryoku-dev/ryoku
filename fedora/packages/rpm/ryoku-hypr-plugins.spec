@@ -1,9 +1,10 @@
 %global debug_package %{nil}
 %global hyprland_evr %(rpm -q --qf '%%{EVR}' hyprland)
+%global hyprland_build %(rpm -q --qf '%%{VERSION}_%%{RELEASE}' hyprland | sed 's/%{?dist}$//')
 Name:           ryoku-hypr-plugins
 Version:        0.1
 Epoch:          1
-Release:        1%{?dist}
+Release:        1.hyprland%{hyprland_build}%{?dist}
 Summary:        Official Hyprland plugins selected by Ryoku
 License:        BSD-3-Clause
 URL:            https://github.com/hyprwm/hyprland-plugins

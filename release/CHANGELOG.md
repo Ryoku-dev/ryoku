@@ -1,6 +1,12 @@
 # Release / Packaging Changelog
 
 ## Unreleased
+- **Hyprland plugins install on Fedora after the COPR rebuilds Hyprland
+  (#1003).** The plugin RPMs required the exact Hyprland build they were
+  compiled against, and nothing rebuilt them when `sdegler/hyprland` replaced
+  that build, so a fresh install could not resolve them. Their Release now
+  names the Hyprland build, and a scheduled check republishes any channel
+  whose plugins pin an older one; unchanged packages are reused byte for byte.
 - **The wallpaper-following cursor is never seen half rebuilt (#902).** The
   recolour tool deleted the installed theme and copied the new one in, and its
   pointer pass ran unlocked, so a theme load at login could read a partial
