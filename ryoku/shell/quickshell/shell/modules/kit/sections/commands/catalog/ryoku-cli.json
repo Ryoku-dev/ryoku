@@ -3231,7 +3231,7 @@
       "group": "ryoku-audio",
       "title": "Raise output volume",
       "command": "ryoku-shell audio up",
-      "description": "Raises the default output volume by the shared key step configured in Ryoku Hub > General > Sounds.",
+      "description": "Raises the default output volume by the shared key step configured in Ryoku Settings > Desktop > Sounds.",
       "tool": "ryoku-shell",
       "level": "advanced",
       "compositors": [
@@ -3244,7 +3244,7 @@
       "group": "ryoku-audio",
       "title": "Lower output volume",
       "command": "ryoku-shell audio down",
-      "description": "Lowers the default output volume by the shared key step configured in Ryoku Hub > General > Sounds.",
+      "description": "Lowers the default output volume by the shared key step configured in Ryoku Settings > Desktop > Sounds.",
       "tool": "ryoku-shell",
       "level": "advanced",
       "compositors": [

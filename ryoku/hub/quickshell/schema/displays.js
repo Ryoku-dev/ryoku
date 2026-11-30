@@ -8,7 +8,8 @@ var sections = [
     { id: "display", title: "Each display" },
     { id: "desktop-size", title: "Desktop size" },
     { id: "layouts", title: "Saved layouts" },
-    { id: "night-light", title: "Night light", missing: "Night light needs a window manager that can tint the screen." }
+    { id: "night-light", title: "Night light", missing: "Night light needs a window manager that can tint the screen." },
+    { id: "brightness-keys", title: "Brightness keys" }
 ];
 
 function nl(key) { return { store: "nightlight", key: key }; }
@@ -110,7 +111,13 @@ var rows = [
       detail: "Starts this long after sunset and ends this long before sunrise",
       keywords: ["edge margin", "margin", "delay", "offset"], control: "stepper", min: 0, max: 180, step: 15, unit: "min",
       bind: nl("marginMin"), "default": 60, needs: { cap: "nightLight" },
-      when: { bind: nl("schedule"), is: ["sun"] } }
+      when: { bind: nl("schedule"), is: ["sun"] } },
+
+    { id: "brightness-step", section: "brightness-keys", label: "Brightness key step",
+      detail: "How far each press of the brightness keys moves the screen",
+      keywords: ["brightness keys", "backlight", "step", "increment", "brighter", "dimmer", "display.brightnessStep"],
+      control: "stepper", min: 1, max: 25, step: 1, unit: "%", changeLabel: "Brightness key step",
+      bind: { store: "settings", key: "display.brightnessStep", fallback: 5 }, "default": 5 }
 ];
 
 var related = ["bar", "desktop-dock", "graphics", "power"];

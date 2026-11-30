@@ -60,7 +60,7 @@ store '{"audio":{"volumeStep":20}}'
 store '{"audio":{"volumeStep":10}}'
 [[ $(volumePress 3 down) == 0% ]] || fail "down at the bottom = $(volumePress 3 down), want 0%"
 [[ $(volumePress 95 up) == 100% ]] || fail "up at the 100% cap = $(volumePress 95 up), want 100%"
-store '{"qsbar":{"audioBoost":true},"audio":{"volumeStep":10}}'
+store '{"audio":{"boost":true,"volumeStep":10}}'
 [[ $(volumePress 90 up) == 100% ]] || fail "boost step 10 up from 90 = $(volumePress 90 up), want 100%"
 [[ $(volumePress 145 up) == 150% ]] || fail "boost up from 145 = $(volumePress 145 up), want 150%"
 [[ $(volumePress 155 up) == 150% ]] || fail "boost up from 155 = $(volumePress 155 up), want 150%"
@@ -79,7 +79,7 @@ store '{"audio":{"volumeStep":10}}'
 store '{}'
 [[ $(volumePress 99 up) == 100% ]] || fail "up from 99 = $(volumePress 99 up), want 100%"
 [[ $(volumePress 100 up) == 100% ]] || fail "up at 100 without boost = $(volumePress 100 up), want 100%"
-store '{"qsbar":{"audioBoost":true}}'
+store '{"audio":{"boost":true}}'
 [[ $(volumePress 100 up) == 105% ]] || fail "boost up from 100 = $(volumePress 100 up), want 105%"
 [[ $(volumePress 99 up) == 105% ]] || fail "boost up from 99 = $(volumePress 99 up), want 105%"
 

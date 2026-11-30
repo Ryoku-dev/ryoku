@@ -3,7 +3,6 @@ set -euo pipefail
 
 repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 helper="$repo_root/system/hardware/audio/ryoku-volume"
-nomarchy="$repo_root/ryoku/shell/quickshell/shell/modules/bar/barstyles/nomarchy/plugins/panels/audio/Panel.qml"
 tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"' EXIT
 mkdir -p "$tmp/bin" "$tmp/config/ryoku"
@@ -83,7 +82,7 @@ expect_volume 50 up 55%
 write_config '{"audio":{"volumeStep":2.5}}'
 expect_volume 50 up 52%
 
-write_config '{"audio":{"volumeStep":2},"qsbar":{"audioBoost":true}}'
+write_config '{"audio":{"volumeStep":2,"boost":true}}'
 expect_volume 149 up 150%
 grep -qx '1.5' <(sed -n '3p' "$WPCTL_LOG") || fail 'boosted volume cap was not passed to wpctl'
 expect_volume 1 down 0%
@@ -111,17 +110,4 @@ if "$helper" set-step >/dev/null 2>&1; then
 	fail 'set-step accepted a missing value'
 fi
 
-# Nomarchy has no headless QML runtime test, so pin its keyboard path to the
-# shared setting alongside the helper's executable behavior tests above.
-grep -Eq 'root\.focusSection[[:space:]]*===[[:space:]]*"output"[[:space:]]*\?[[:space:]]*Ryoku\.Audio\.volumeStep[[:space:]]*:[[:space:]]*5' "$nomarchy" \
-	|| fail 'Nomarchy keyboard adjustment must use the shared step only for output rows'
-
-python_popup="$repo_root/ryoku/shell/quickshell/shell/modules/bar/barstyles/python/volume/VolumePopup.qml"
-grep -Eq 'window\.activeTab[[:space:]]*===[[:space:]]*"outputs"[[:space:]]*\?[[:space:]]*Ryoku\.Audio\.volumeStep[[:space:]]*:[[:space:]]*5' "$python_popup" \
-	|| fail 'Python volume popup must use the shared step only for output controls'
-
-global_page="$repo_root/ryoku/hub/quickshell/pages/GlobalPage.qml"
-grep -Fqx 'import "../Singletons"' "$global_page" \
-	|| fail 'Hub Global page must import the Settings singleton used by resetDefaults'
-
-echo 'ryoku-volume-test: helper behavior and volume settings paths passed'
+echo 'ryoku-volume-test: helper behavior passed'

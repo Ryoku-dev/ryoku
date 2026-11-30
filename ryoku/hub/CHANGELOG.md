@@ -5,6 +5,11 @@
 - **Hyakki is not a Settings page.** Apps no longer installs, turns on or
   removes it, and a finished update no longer offers to open it.
 ### Added
+- **Sounds and Displays set the volume and brightness key steps (#916,
+  #927).** Sounds › Volume keys takes `audio.volumeStep` (1 to 20%) and
+  Displays › Brightness keys takes `display.brightnessStep` (1 to 25%), the
+  steps the media keys and the Orpheus wheel use (`schema/sounds.js`,
+  `schema/displays.js`, `pages/Displays.qml`).
 - **Notifications & pop-ups has a Critical alerts break through switch
   (#962).** On by default; off, Do Not Disturb holds back critical
   notifications again. Game Mode holds them back either way
