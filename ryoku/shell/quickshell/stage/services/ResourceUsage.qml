@@ -27,10 +27,14 @@ Singleton {
     readonly property real swapUsedPercentage: monitor.swapTotalGiB > 0
         ? monitor.swapUsedGiB / monitor.swapTotalGiB : 0
 
+    // The sampler reports used storage every second, and filesystem churn moves
+    // it by fractions of a gigabyte; at 0.1 GiB a steady disk stays steady, so
+    // the faces' fill animations do not restart on every sample.
+    readonly property real _storageUsedGiB: Math.round(monitor.storageUsedGiB * 10) / 10
     readonly property real diskTotal: monitor.storageTotalGiB * bytesPerGiB
-    readonly property real diskUsed: monitor.storageUsedGiB * bytesPerGiB
+    readonly property real diskUsed: _storageUsedGiB * bytesPerGiB
     readonly property real diskUsedPercentage: monitor.storageTotalGiB > 0
-        ? monitor.storageUsedGiB / monitor.storageTotalGiB : 0
+        ? _storageUsedGiB / monitor.storageTotalGiB : 0
 
     readonly property real gpuUsage: monitor.gpuPercent / 100
     readonly property real gpuTemp: monitor.gpuTemp
