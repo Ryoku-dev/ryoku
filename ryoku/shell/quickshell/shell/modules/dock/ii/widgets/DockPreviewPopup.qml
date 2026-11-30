@@ -347,39 +347,6 @@ PopupWindow {
         adjustment: PopupAdjustment.None
         edges: Edges.Top | Edges.Left
 
-        onAnchoring: {
-            if (!compactMode || !anchorItem)
-                return
-
-            const gap = compactAnchorGap
-            // PopupWindow's implicit size also contains the compact preview's
-            // transparent control/margin budget. Anchor the visible surface
-            // instead; otherwise that unused height moves the preview much
-            // farther away from the hovered app than the tooltip.
-            const surfaceX = popupBackground.x
-            const surfaceY = popupBackground.y
-            const surfaceWidth = popupBackground.width || popupBackground.implicitWidth
-            const surfaceHeight = popupBackground.height || popupBackground.implicitHeight
-            const top = anchorItem.mapToItem(null, anchorItem.width / 2, 0)
-            const bottom = anchorItem.mapToItem(null, anchorItem.width / 2, anchorItem.height)
-
-            if (dockPos === "bottom") {
-                anchor.rect.x = Math.round(top.x - surfaceX - surfaceWidth / 2)
-                anchor.rect.y = Math.round(top.y - surfaceY - surfaceHeight - gap)
-            } else if (dockPos === "top") {
-                anchor.rect.x = Math.round(bottom.x - surfaceX - surfaceWidth / 2)
-                anchor.rect.y = Math.round(bottom.y + gap - surfaceY)
-            } else if (dockPos === "left") {
-                const right = anchorItem.mapToItem(null, anchorItem.width, anchorItem.height / 2)
-                anchor.rect.x = Math.round(right.x + gap - surfaceX)
-                anchor.rect.y = Math.round(right.y - surfaceY - surfaceHeight / 2)
-            } else {
-                const left = anchorItem.mapToItem(null, 0, anchorItem.height / 2)
-                anchor.rect.x = Math.round(left.x - surfaceX - surfaceWidth - gap)
-                anchor.rect.y = Math.round(left.y - surfaceY - surfaceHeight / 2)
-            }
-        }
-
         rect {
             // Compact positions are assigned by onAnchoring. Keeping these
             // bindings at zero provides a safe initial value before the host
@@ -399,6 +366,42 @@ PopupWindow {
             if (dockPos === "right") return Edges.Left | Edges.Bottom
             if (dockPos === "top") return Edges.Bottom | Edges.Right
             return Edges.Top | Edges.Right
+        }
+    }
+
+    Connections {
+        target: previewPopup.anchor
+        function onAnchoring() {
+            if (!compactMode || !anchorItem)
+                return
+
+            const gap = compactAnchorGap
+            // PopupWindow's implicit size also contains the compact preview's
+            // transparent control/margin budget. Anchor the visible surface
+            // instead; otherwise that unused height moves the preview much
+            // farther away from the hovered app than the tooltip.
+            const surfaceX = popupBackground.x
+            const surfaceY = popupBackground.y
+            const surfaceWidth = popupBackground.width || popupBackground.implicitWidth
+            const surfaceHeight = popupBackground.height || popupBackground.implicitHeight
+            const top = anchorItem.mapToItem(null, anchorItem.width / 2, 0)
+            const bottom = anchorItem.mapToItem(null, anchorItem.width / 2, anchorItem.height)
+
+            if (dockPos === "bottom") {
+                previewPopup.anchor.rect.x = Math.round(top.x - surfaceX - surfaceWidth / 2)
+                previewPopup.anchor.rect.y = Math.round(top.y - surfaceY - surfaceHeight - gap)
+            } else if (dockPos === "top") {
+                previewPopup.anchor.rect.x = Math.round(bottom.x - surfaceX - surfaceWidth / 2)
+                previewPopup.anchor.rect.y = Math.round(bottom.y + gap - surfaceY)
+            } else if (dockPos === "left") {
+                const right = anchorItem.mapToItem(null, anchorItem.width, anchorItem.height / 2)
+                previewPopup.anchor.rect.x = Math.round(right.x + gap - surfaceX)
+                previewPopup.anchor.rect.y = Math.round(right.y - surfaceY - surfaceHeight / 2)
+            } else {
+                const left = anchorItem.mapToItem(null, 0, anchorItem.height / 2)
+                previewPopup.anchor.rect.x = Math.round(left.x - surfaceX - surfaceWidth - gap)
+                previewPopup.anchor.rect.y = Math.round(left.y - surfaceY - surfaceHeight / 2)
+            }
         }
     }
 
