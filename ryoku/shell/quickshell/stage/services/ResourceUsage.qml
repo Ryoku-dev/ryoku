@@ -249,6 +249,8 @@ Singleton {
     //   "intel"  → DRM fdinfo engine counters + coretemp/thermal_zone
     //   "unknown" → no monitoring
     property string gpuVendor: "unknown"
+    // PCI id from `ryoku-shell gpu model`. Sampling stays on this card.
+    property string gpuPci: ""
 
     // "auto" keeps the NVIDIA → AMD → Intel priority; anything else forces
     // that vendor's probe first (hybrid iGPU+dGPU systems), falling back to
@@ -463,6 +465,7 @@ Singleton {
                 const line = gpuModelCollector.text.trim()
                 if (line.length === 0) {
                     root.gpuVendor = "unknown"
+                    root.gpuPci = ""
                     return
                 }
                 const parts = line.split("|")
@@ -472,6 +475,7 @@ Singleton {
                               : vendor === "amd" ? "amd"
                               : vendor === "intel" ? "intel"
                               : "unknown"
+                root.gpuPci = root.gpuVendor === "nvidia" ? (parts[2] || "") : ""
                 if (model.length > 0) root.gpuModel = model
 
                 if (root.gpuVendor === "amd" && root.gpuMonitoringEnabled) {
@@ -627,16 +631,15 @@ Singleton {
         }
     }
 
-    // A suspended card is left alone. `ryoku-shell gpu sample` prints "0, 0"
-    // and does not run nvidia-smi while every proprietary card sleeps. The
-    // command names one PCI id, the first NVIDIA card that is awake, so a
-    // sleeping card is neither woken nor allowed to hide an active one.
+    // Sampling stays on the PCI id model chose. `ryoku-shell gpu sample`
+    // prints "0, 0" without running nvidia-smi while that card sleeps or the
+    // query fails, and it does not substitute a different card.
     Process {
         id: gpuMonitorProc
         command: ["bash", "-c",
             "if [ \"$GPUVENDOR\" = \"nvidia\" ]; then " +
-            "  if command -v ryoku-shell >/dev/null 2>&1; then " +
-            "    ryoku-shell gpu sample 2>/dev/null && exit 0; " +
+            "  if [ -n \"$GPUPCI\" ] && command -v ryoku-shell >/dev/null 2>&1; then " +
+            "    ryoku-shell gpu sample \"$GPUPCI\" 2>/dev/null && exit 0; " +
             "  fi; " +
             "  echo \"0, 0\"; " +
             "elif [ \"$GPUVENDOR\" = \"intel\" ]; then " +
@@ -680,7 +683,8 @@ Singleton {
             "fi"
         ]
         environment: ({
-            GPUVENDOR: root.gpuVendor
+            GPUVENDOR: root.gpuVendor,
+            GPUPCI: root.gpuPci
         })
         running: false
         stdout: StdioCollector {

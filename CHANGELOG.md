@@ -17,6 +17,9 @@ for finer detail.
   NVIDIA only when `nvidia-smi` is installed, so a nouveau machine keeps its AMD
   or Intel reading. Stage asks `ryoku-shell gpu` which card that is and whether
   the query may run, so the QML poller does not read the driver or runtime state.
+  `gpu sample` keeps the PCI id `gpu model` printed. `lspci` names a card only
+  after the proprietary driver is bound to it. `nvidia-smi` and `lspci` are
+  killed if they run longer than 3 seconds, and a failed reading is `0, 0`.
 
 ### Added
 - QS Bar adds per-monitor workspace isolation (`isolateMonitors`), allowing

@@ -140,6 +140,7 @@ func usage() {
 	fmt.Fprintln(os.Stderr, "  ryoku-shell powerprofiles <state|set PROFILE>")
 	fmt.Fprintln(os.Stderr, "  ryoku-shell dock <show|hide|edge|autohide|pin|unpin|list>")
 	fmt.Fprintln(os.Stderr, "  ryoku-shell audio <up|down|mute|set-step 1-20>")
-	fmt.Fprintln(os.Stderr, "  ryoku-shell gpu <model|sample>")
+	fmt.Fprintln(os.Stderr, "  ryoku-shell gpu model")
+	fmt.Fprintln(os.Stderr, "  ryoku-shell gpu sample <pci>")
 	fmt.Fprintln(os.Stderr, "  ryoku-shell <reload|status|ping|quit>")
 }

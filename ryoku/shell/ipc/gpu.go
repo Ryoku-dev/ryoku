@@ -4,20 +4,25 @@
 // ResourceUsage.qml calls `ryoku-shell gpu model` once and `ryoku-shell gpu
 // sample` on each tick, and it does not read those files.
 //
-// `model` prints `NVIDIA|<name>` or exits 1. Failure means nvidia-smi is not
-// installed or no NVIDIA device was found, and the poller continues with AMD
-// or Intel. A suspended card is named from lspci, because nvidia-smi would
-// wake it. `sample` prints `utilization, temperature` for the first awake
-// proprietary card, or `0, 0` when every such card is suspended. It never
-// starts nvidia-smi in that case.
+// `model` prints `NVIDIA|<name>|<pci>` or exits 1. Failure means nvidia-smi is
+// not installed or no proprietary NVIDIA card was found, and the poller
+// continues with AMD or Intel. lspci supplies the name only after that card
+// is found, and only when nvidia-smi must not run because the card is
+// suspended. `sample <pci>` reads that same card: the utilization line while
+// it is awake, or `0, 0` while it is suspended or the query fails. It does
+// not switch to a different card. nvidia-smi and lspci are killed if they
+// run longer than gpuCommandTimeout.
 package main
 
 import (
+	"context"
 	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"strings"
+	"syscall"
+	"time"
 )
 
 // nvidiaCard is one DRM node bound to the proprietary NVIDIA driver.
@@ -46,26 +51,27 @@ type nvidiaChoice struct {
 }
 
 func runGPU(args []string) int {
-	if len(args) != 1 || (args[0] != "model" && args[0] != "sample") {
-		fmt.Fprintln(os.Stderr, "usage: ryoku-shell gpu <model|sample>")
-		return 2
-	}
 	env := liveGPUEnv()
-	switch args[0] {
-	case "model":
+	switch {
+	case len(args) == 1 && args[0] == "model":
 		choice := env.choose()
 		if !choice.ok {
 			return 1
 		}
-		fmt.Printf("NVIDIA|%s\n", choice.model)
-	case "sample":
-		line, ok := env.sample()
+		fmt.Printf("NVIDIA|%s|%s\n", choice.model, choice.pci)
+		return 0
+	case len(args) == 2 && args[0] == "sample":
+		line, ok := env.sample(args[1])
 		if !ok {
 			return 1
 		}
 		fmt.Println(line)
+		return 0
+	default:
+		fmt.Fprintln(os.Stderr, "usage: ryoku-shell gpu model")
+		fmt.Fprintln(os.Stderr, "       ryoku-shell gpu sample <pci>")
+		return 2
 	}
-	return 0
 }
 
 func liveGPUEnv() gpuEnv {
@@ -85,10 +91,31 @@ func liveGPUEnv() gpuEnv {
 	}
 }
 
+// gpuCommandTimeout bounds nvidia-smi and lspci. A hung child used to leave
+// Stage's poller blocked, so the process group is killed when this elapses.
+var gpuCommandTimeout = 3 * time.Second
+
+// commandOutput runs a command and kills its process group when the timeout
+// elapses. A missing command, a non-zero exit, or a timeout is an error.
+func commandOutput(name string, args ...string) ([]byte, error) {
+	ctx, cancel := context.WithTimeout(context.Background(), gpuCommandTimeout)
+	defer cancel()
+	cmd := exec.CommandContext(ctx, name, args...)
+	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
+	cmd.Cancel = func() error {
+		if cmd.Process == nil {
+			return nil
+		}
+		return syscall.Kill(-cmd.Process.Pid, syscall.SIGKILL)
+	}
+	cmd.WaitDelay = 200 * time.Millisecond
+	return cmd.Output()
+}
+
 // commandFirstLine runs a command and returns its first non-empty line.
-// A missing command or a non-zero exit is an empty string.
+// A missing command, a non-zero exit, or a timeout is an empty string.
 func commandFirstLine(name string, args ...string) string {
-	out, err := exec.Command(name, args...).Output()
+	out, err := commandOutput(name, args...)
 	if err != nil {
 		return ""
 	}
@@ -108,7 +135,7 @@ func firstNonEmptyLine(text string) string {
 // lspciNvidia returns the first NVIDIA device's model, after the ": " that
 // lspci puts between the slot and the description.
 func lspciNvidia() (string, bool) {
-	out, err := exec.Command("lspci").Output()
+	out, err := commandOutput("lspci")
 	if err != nil {
 		return "", false
 	}
@@ -129,64 +156,98 @@ func lspciNvidia() (string, bool) {
 	return "", false
 }
 
-// choose picks the NVIDIA card Stage should name. The first awake card wins.
-// With no awake card, a suspended card is still named when lspci sees NVIDIA,
-// and query stays false.
+// choose picks the proprietary card Stage should name. The first awake card
+// wins. When every such card is suspended, the first one is still named and
+// query stays false. lspci is only a name for a card already bound to the
+// nvidia driver, so a nouveau machine is not labeled NVIDIA.
 func (e gpuEnv) choose() nvidiaChoice {
-	pci, smi := e.awakePCI()
-	if !smi {
+	if !e.hasSmi {
 		return nvidiaChoice{}
 	}
-	if pci != "" && e.smiName != nil {
-		if name := firstNonEmptyLine(e.smiName(pci)); name != "" {
-			return nvidiaChoice{ok: true, model: name, pci: pci, query: true}
-		}
-	}
-	if e.lspci == nil {
+	chosen, ok := preferAwake(e.proprietary())
+	if !ok {
 		return nvidiaChoice{}
 	}
-	model, found := e.lspci()
-	if !found {
-		return nvidiaChoice{}
+	model := ""
+	if !chosen.suspended && e.smiName != nil {
+		model = firstNonEmptyLine(e.smiName(chosen.pci))
 	}
-	model = firstNonEmptyLine(model)
+	if model == "" {
+		model = e.lspciModel()
+	}
 	if model == "" {
 		model = "NVIDIA GPU"
 	}
-	return nvidiaChoice{ok: true, model: model, pci: pci, query: pci != ""}
+	return nvidiaChoice{ok: true, model: model, pci: chosen.pci, query: !chosen.suspended}
 }
 
-// sample prints a reading for the awake card, or a zero reading when nvidia-smi
-// exists but every proprietary card is suspended. It does not call nvidia-smi
-// to decide that.
-func (e gpuEnv) sample() (string, bool) {
-	pci, smi := e.awakePCI()
-	if !smi {
+func (e gpuEnv) lspciModel() string {
+	if e.lspci == nil {
+		return ""
+	}
+	model, found := e.lspci()
+	if !found {
+		return ""
+	}
+	return firstNonEmptyLine(model)
+}
+
+// sample reads the PCI id model already chose. A different awake card is not
+// a substitute. A suspended card or a failed query is `0, 0`, and neither
+// starts nvidia-smi.
+func (e gpuEnv) sample(pci string) (string, bool) {
+	if !e.hasSmi || pci == "" {
 		return "", false
 	}
-	if pci == "" {
+	var card nvidiaCard
+	found := false
+	for _, candidate := range e.proprietary() {
+		if candidate.pci == pci {
+			card = candidate
+			found = true
+			break
+		}
+	}
+	if !found || card.suspended || e.smiSample == nil {
+		if !found {
+			return "", false
+		}
 		return "0, 0", true
 	}
-	if e.smiSample == nil {
-		return "", true
+	line := firstNonEmptyLine(e.smiSample(pci))
+	if line == "" {
+		return "0, 0", true
 	}
-	return firstNonEmptyLine(e.smiSample(pci)), true
+	return line, true
 }
 
-// awakePCI returns the PCI id of the first proprietary card that is not
-// suspended. smi is false when nvidia-smi is not on PATH, which is how a
-// nouveau hybrid falls through to AMD or Intel.
-func (e gpuEnv) awakePCI() (pci string, smi bool) {
-	if !e.hasSmi {
-		return "", false
-	}
+// proprietary is the DRM cards bound to the nvidia driver that have a PCI id.
+func (e gpuEnv) proprietary() []nvidiaCard {
+	var cards []nvidiaCard
 	for _, card := range nvidiaCards(e.sysfs) {
-		if card.suspended || card.pci == "" {
+		if card.pci == "" {
 			continue
 		}
-		return card.pci, true
+		cards = append(cards, card)
 	}
-	return "", true
+	return cards
+}
+
+// preferAwake returns the first awake card, or the first card when every
+// proprietary card is suspended.
+func preferAwake(cards []nvidiaCard) (nvidiaCard, bool) {
+	var suspended nvidiaCard
+	haveSuspended := false
+	for _, card := range cards {
+		if !card.suspended {
+			return card, true
+		}
+		if !haveSuspended {
+			suspended = card
+			haveSuspended = true
+		}
+	}
+	return suspended, haveSuspended
 }
 
 // nvidiaCards lists DRM nodes whose uevent says DRIVER=nvidia. Connector
