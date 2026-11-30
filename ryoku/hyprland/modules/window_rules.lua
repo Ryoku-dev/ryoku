@@ -289,17 +289,11 @@ end)
 
 -- Ryotunes, the music app ([ryoku] package, ryoku-dev/ryotunes). Float it like
 -- the other music players (Spotify above); the app sizes and centres its own
--- floating window. The Tauri app maps with class "ryotunes"; the native
--- Quickshell client (ryotunes-qml) maps with Quickshell's class and the title
--- "Ryotunes" (its mini player is "Ryotunes Mini", which stays tiled).
+-- floating window. Its mini player, "Ryotunes Mini", shares the app id and
+-- stays tiled.
 hl.window_rule({
     name  = "float-ryotunes",
-    match = { class = "^ryotunes$" },
-    float = true,
-})
-hl.window_rule({
-    name  = "float-ryotunes-qml",
-    match = { class = "^org\\.quickshell$", title = "^Ryotunes$" },
+    match = { class = "^ryotunes$", title = "^Ryotunes$" },
     float = true,
 })
 

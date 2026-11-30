@@ -44,6 +44,11 @@
   (`wm/hyprland/act.go`, `hyprland/modules/touchpad.lua`).
 
 ### Fixed
+- **Ryotunes 1.2.8 opens floating again, and its mini player stays tiled.**
+  The app now maps with its own `ryotunes` app id instead of Quickshell's, so
+  the rule that matched Quickshell plus the title stopped firing; Hyprland and
+  Wayfire match the `ryotunes` app id with the `Ryotunes` title now
+  (`hyprland/modules/window_rules.lua`, `wm/wayfire/config_rules.go`).
 - **Ryoku Settings, Ryostore, Ryovm and the welcome window open at their size
   in any language (#981).** Hyprland, niri and Wayfire placed them by their
   window title, which the interface language translates, so on a non-English

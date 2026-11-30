@@ -16,7 +16,7 @@ func TestBuiltinWindowRulesCoverRyokuFloats(t *testing.T) {
 		"update", "ryovm", "ryoport_ssh", "ryoport_spicy",
 		"ryoport_console", "ryoport_vnc_lower", "ryoport_vnc_upper",
 		"ryostore_app", "rashin_setup", "looking_glass", "qemu_lower",
-		"qemu_upper", "welcome", "ryotunes", "ryotunes_qml",
+		"qemu_upper", "welcome", "ryotunes",
 		"chromium_sharebar",
 	}
 
@@ -55,7 +55,7 @@ func TestBuiltinWindowRulesCoverRyokuFloats(t *testing.T) {
 		"picture_in_picture_chromium": {`title contains "Picture in picture"`, ""},
 		"rashin_setup":                {`app_id is "ryoku-rashin-setup"`, mediumGeometry},
 		"welcome":                     {`app_id is "ryoku-welcome"`, largeGeometry},
-		"ryotunes_qml":                {`app_id is "org.quickshell" & title is "Ryotunes"`, ""},
+		"ryotunes":                    {`app_id is "ryotunes" & title is "Ryotunes"`, ""},
 		"chromium_sharebar":           {`app_id is "" & title contains "is sharing"`, "assign_workspace 4 1"},
 	}
 	for key, want := range checks {

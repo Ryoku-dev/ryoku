@@ -41,6 +41,23 @@ for _, rule in ipairs(rules) do
     end
 end
 
+-- Lua patterns stand in for the RE2 rules; these use only anchors and literals.
+local function matches(pattern, value)
+    return pattern == nil or value:find(pattern) ~= nil
+end
+local function floats(class, title)
+    for _, rule in ipairs(rules) do
+        if rule.float and rule.match and not rule.match.tag
+            and matches(rule.match.class, class) and matches(rule.match.title, title) then
+            return true
+        end
+    end
+    return false
+end
+assert(floats("ryotunes", "Ryotunes"), "the Ryotunes window does not float by its app id")
+assert(not floats("ryotunes", "Ryotunes Mini"), "the Ryotunes mini player is floated")
+assert(not floats("org.quickshell", "Ryotunes"), "a Quickshell window titled Ryotunes is floated")
+
 local monitor = { x = 0, y = 0, width = 1920, height = 1080, scale = 1,
     reserved = { left = 0, top = 0, right = 0, bottom = 0 } }
 handlers["window.open"]({ class = "ryoku-hub", title = "Configuración de Ryoku", address = "0x1", monitor = monitor })

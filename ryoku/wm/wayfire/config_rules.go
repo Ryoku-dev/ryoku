@@ -216,8 +216,7 @@ var wayfireBuiltinRules = []wayfireBuiltinRule{
 	{key: "qemu_lower", condition: `app_id is "qemu"`, action: largeGeometry, floating: true},
 	{key: "qemu_upper", condition: `app_id is "Qemu"`, action: largeGeometry, floating: true},
 	{key: "welcome", condition: `app_id is "ryoku-welcome"`, action: largeGeometry, floating: true},
-	{key: "ryotunes", condition: `app_id is "ryotunes"`, floating: true},
-	{key: "ryotunes_qml", condition: `app_id is "org.quickshell" & title is "Ryotunes"`, floating: true},
+	{key: "ryotunes", condition: `app_id is "ryotunes" & title is "Ryotunes"`, floating: true},
 
 	// Chromium's native-Wayland share indicator has no usable pointer geometry.
 	// Hyprland parks it on special:sharebar; Wayfire's closest equivalent is the
