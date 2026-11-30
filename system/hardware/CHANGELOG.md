@@ -37,6 +37,13 @@
   headless one exits at once.
 
 ### Fixed
+- `power/ryoku-power`: **PCIe power saving no longer fails over and over on
+  firmware that keeps it (#1013).** When the firmware does not hand ASPM to
+  Linux, the kernel refuses every policy change, even from root, yet the policy
+  still reads, so Settings offered a choice that always failed with a raw
+  "write error: Operation not permitted". The refusal now says the firmware
+  keeps the setting, and the setting is hidden until the kernel, its command
+  line or the BIOS changes (`../tests/power.sh`).
 - `gpu/ryoku-gpu-mux`: **a switch undone before restarting is not pending.**
   `status --json` adds `booted_mode`: the wiring in effect since boot, read from
   the card the built-in panel is connected to. `reboot_pending` is true only

@@ -37,6 +37,8 @@ SYSFS_ROOT="${RYOKU_SYSFS_ROOT:-/sys}"
 PS_DIR="${RYOKU_POWER_SUPPLY_DIR:-$SYSFS_ROOT/class/power_supply}"
 ASPM_FILE="${RYOKU_ASPM_POLICY_FILE:-$SYSFS_ROOT/module/pcie_aspm/parameters/policy}"
 CONFIG="${RYOKU_POWER_CONFIG:-${XDG_CONFIG_HOME:-$HOME/.config}/ryoku/power.json}"
+ASPM_LOCK="${RYOKU_ASPM_LOCK_FILE:-${XDG_STATE_HOME:-$HOME/.local/state}/ryoku/aspm-firmware-locked}"
+ASPM_REFUSED=3
 CPU_DIR="${RYOKU_CPU_DIR:-$SYSFS_ROOT/devices/system/cpu}"
 PLATFORM_PROFILE_FILE="${RYOKU_PLATFORM_PROFILE_FILE:-$SYSFS_ROOT/firmware/acpi/platform_profile}"
 SHELL_HELPER="${RYOKU_SHELL_BIN-$(command -v ryoku-shell || true)}"
@@ -99,12 +101,14 @@ priv_write() {
   # this a settled machine would pkexec on each one for nothing.
   [[ "$(cat "$path" 2>/dev/null || true)" == "$value" ]] && return
   if [[ -w $path || $EUID -eq 0 ]]; then
-    if ! printf '%s\n' "$value" 2>/dev/null >"$path"; then
-      log "cannot write $value to $path"
-      cfg_rollback
-      exit 1
+    printf '%s\n' "$value" 2>/dev/null >"$path" && return
+    cfg_rollback
+    if [[ $path == "$ASPM_FILE" ]]; then
+      aspm_refused
+      exit "$ASPM_REFUSED"
     fi
-    return
+    log "cannot write $value to $path"
+    exit 1
   fi
   if ! command -v pkexec >/dev/null 2>&1; then
     log "cannot write $path: not writable and pkexec is unavailable"
@@ -118,6 +122,7 @@ priv_write() {
   local rc=0
   pkexec "$PRIVILEGED_HELPER" "${ORIG_ARGV[@]}" || rc=$?
   (( rc == 0 )) || cfg_rollback
+  (( rc != ASPM_REFUSED )) || aspm_lock
   exit "$rc"
 }
 
@@ -316,7 +321,24 @@ cmd_charge_limit() {
 
 # ── PCIe ASPM policy ──────────────────────────────────────────────────────────
 
-aspm_supported() { [[ -r $ASPM_FILE ]]; }
+aspm_supported() { [[ -r $ASPM_FILE ]] && ! aspm_locked; }
+
+# Firmware that keeps ASPM to itself (FADT or _OSC) makes the kernel refuse every
+# policy write with EPERM, root included, while the file still reads. Only a
+# write can tell, so a refusal is remembered for this kernel, command line and
+# BIOS; a pcie_aspm=force boot or a firmware update offers the setting again.
+aspm_firmware_id() {
+  printf '%s|%s|%s\n' "$(uname -r)" "$(cat /proc/cmdline 2>/dev/null || true)" \
+    "$(cat "$SYSFS_ROOT/class/dmi/id/bios_version" 2>/dev/null || true)"
+}
+aspm_locked() { [[ -f $ASPM_LOCK && "$(cat "$ASPM_LOCK" 2>/dev/null)" == "$(aspm_firmware_id)" ]]; }
+aspm_lock() {
+  mkdir -p "$(dirname "$ASPM_LOCK")" && aspm_firmware_id >"$ASPM_LOCK"
+}
+aspm_refused() {
+  log "this computer's firmware keeps PCIe power saving under its own control, so Linux cannot change it"
+  escalated || aspm_lock
+}
 
 # the file lists every policy and wraps the active one in [brackets]:
 #   [default] performance powersave powersupersave
