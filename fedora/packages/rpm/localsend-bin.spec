@@ -1,5 +1,5 @@
 Name:           localsend-bin
-Version:        1.18.2
+Version:        1.19.0
 Release:        1%{?dist}
 Summary:        Cross-platform local network file sharing
 License:        Apache-2.0
