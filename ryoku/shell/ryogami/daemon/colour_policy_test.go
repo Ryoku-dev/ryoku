@@ -98,8 +98,14 @@ func TestMigrateColourPolicyEdgeCases(t *testing.T) {
 			want:      "wallpaper",
 		},
 		{
-			name:        "explicit off in ryogami.json stays ryoku even if shell.json says wallpaper",
+			name:        "off in ryogami.json preserves wallpaper family from shell.json",
 			shellJSON:   `{"theme":{"colours":"wallpaper"}}`,
+			ryogamiJSON: `{"theme":{"policy":"off"}}`,
+			want:        "wallpaper",
+		},
+		{
+			name:        "off in ryogami.json with ryoku in shell.json becomes ryoku",
+			shellJSON:   `{"theme":{"colours":"ryoku"}}`,
 			ryogamiJSON: `{"theme":{"policy":"off"}}`,
 			want:        "ryoku",
 		},
@@ -116,5 +122,23 @@ func TestMigrateColourPolicyEdgeCases(t *testing.T) {
 				t.Fatalf("theme.policy = %v, want %s", got, tc.want)
 			}
 		})
+	}
+}
+
+func TestMigrateColourPolicySkipsMalformedConfig(t *testing.T) {
+	raw := "{not valid json"
+	d := setupColourMigrationTest(t, `{"theme":{"colours":"wallpaper"}}`, raw)
+
+	d.migrateColourPolicy()
+
+	got, err := os.ReadFile(configPath())
+	if err != nil {
+		t.Fatalf("read ryogami.json: %v", err)
+	}
+	if string(got) != raw {
+		t.Fatalf("ryogami.json modified: %q, want %q", string(got), raw)
+	}
+	if _, err := os.Stat(colourPolicyMarker()); !os.IsNotExist(err) {
+		t.Fatalf("migration marker should stay absent on malformed config, err=%v", err)
 	}
 }

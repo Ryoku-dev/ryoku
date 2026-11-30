@@ -235,6 +235,10 @@ func (d *daemon) paintWorker() {
 			// decoration.lua's red fallback.
 			continue
 		}
+		// Keep config-time hypr-colors.lua aligned before ActionConfigReload
+		// when Ryoku's signature owns window borders, so reloads don't flash
+		// wallpaper border colours.
+		d.syncHyprColors()
 		if d.wmc.Can(wm.CapConfigReload) {
 			_ = d.wmc.Act(wm.ActionConfigReload, "config-only")
 		}

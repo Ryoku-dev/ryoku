@@ -1791,6 +1791,7 @@ func (d *daemon) startSettings() {
 	// retunes the desktop the same way a wallpaper change does. The publish is
 	// unchanged; this only layers the re-theme trigger on top of it.
 	lastThemeSig := matugenThemeSig(frame)
+	lastColoursSig := matugenColoursSig(frame)
 	lastFontSig := fontSig(frame)
 	lastShellSelectionSig := shellSelectionSig(frame)
 	store.onChange = func(f []byte) {
@@ -1803,6 +1804,10 @@ func (d *daemon) startSettings() {
 			lastThemeSig = sig
 			d.scheduleTheme()
 		}
+		if cs := matugenColoursSig(f); cs != lastColoursSig {
+			lastColoursSig = cs
+			go d.applyBorderColors()
+		}
 		if fs := fontSig(f); fs != lastFontSig {
 			lastFontSig = fs
 			go applyFont(f)
@@ -1810,10 +1815,11 @@ func (d *daemon) startSettings() {
 	}
 	store.mu.Unlock()
 	t.publish(frame)
-	// Apply the configured system font on startup so a fresh login matches the
-	// saved choice without waiting for a change (this replaces the old autostart
-	// hardcode). Off the hot path, best-effort.
+	// Apply the configured system font and border colours on startup so a fresh
+	// login matches the saved choice without waiting for a change (this replaces
+	// the old autostart hardcode). Off the hot path, best-effort.
 	go applyFont(frame)
+	go d.applyBorderColors()
 
 	d.registerBatteryAlertsCalls()
 	d.registerSoundCalls()

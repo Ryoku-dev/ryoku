@@ -124,6 +124,7 @@ type daemon struct {
 	runtimeRun       *desktopRun
 
 	mu              sync.Mutex
+	borderMu        sync.Mutex           // serializes hypr-colors.lua and ActionBorderColors writes
 	sup             map[string]bool      // components that already have a supervisor goroutine
 	proc            map[string]*exec.Cmd // current live process per component
 	paintSig        chan struct{}        // coalescing wake for the palette/border worker

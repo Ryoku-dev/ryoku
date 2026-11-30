@@ -1323,16 +1323,99 @@ func nudgePalette() {
 	go shellIpc("reloadPalette")
 }
 
-// applyBorderColors lands the palette's border colours on the live compositor
-// when the provider can recolour the border from the palette. It reads the roles
-// the caller just wrote to colors.json; the provider owns the colour literal
-// format and whether the store has pinned a fixed colour (then the act no-ops).
-func (d *daemon) applyBorderColors() {
-	if !d.wmc.Can(wm.CapPaletteBorder) {
+const (
+	// Ryoku signature border colours, matching LithicTokens.signature (gold & vein).
+	ryokuBorderActive        = "#ce5e32"
+	ryokuBorderInactiveDark  = "#46433f"
+	ryokuBorderInactiveLight = "#cac7c3"
+)
+
+// shellColours reads theme.colours from shell.json ("ryoku" or "wallpaper"),
+// matching settingsStore's default when the file or key is absent.
+func shellColours() string {
+	b, err := os.ReadFile(filepath.Join(ryokuConfigDir(), "shell.json"))
+	if err != nil {
+		return "ryoku"
+	}
+	var s struct {
+		Theme struct {
+			Colours string `json:"colours"`
+		} `json:"theme"`
+	}
+	if json.Unmarshal(b, &s) != nil {
+		return "ryoku"
+	}
+	if s.Theme.Colours == "wallpaper" {
+		return "wallpaper"
+	}
+	return "ryoku"
+}
+
+// ryokuSignatureIsLight mirrors Lithic's light/dark decision when Ryoku colours
+// are active: explicit matugen mode wins, otherwise smart/sun falls back to
+// the current wallpaper background luminance (dark when unavailable).
+func ryokuSignatureIsLight(inactiveBg string) bool {
+	switch readMatugenKnobs().Mode {
+	case "light":
+		return true
+	case "dark":
+		return false
+	}
+	if l, ok := hexLuma(inactiveBg); ok {
+		return l > 0.5
+	}
+	return false
+}
+
+// borderColorsForDesktop resolves the active and inactive window-border colours
+// for the active colour source: Ryoku's signature colours when theme.colours is
+// "ryoku" (and no fixed named theme is active), otherwise the palette roles from
+// colors.json (wallpaper or fixed scheme).
+func borderColorsForDesktop() (active, inactive string, ok bool) {
+	pa, pi, hasPalette := paletteBorderColors()
+	if !staticThemeActive() && shellColours() == "ryoku" {
+		if ryokuSignatureIsLight(pi) {
+			return ryokuBorderActive, ryokuBorderInactiveLight, true
+		}
+		return ryokuBorderActive, ryokuBorderInactiveDark, true
+	}
+	return pa, pi, hasPalette
+}
+
+func hyprColorsPath() string {
+	return filepath.Join(matugenCacheHome(), "ryoku", "hypr-colors.lua")
+}
+
+func writeHyprColorsLua(active, inactive string) {
+	body := []byte(fmt.Sprintf("return {\n    active = %q,\n    inactive = %q,\n}\n", active, inactive))
+	path := hyprColorsPath()
+	if cur, err := os.ReadFile(path); err == nil && string(cur) == string(body) {
 		return
 	}
-	active, inactive, ok := paletteBorderColors()
+	_ = writeBytesAtomic(path, body)
+}
+
+func (d *daemon) syncHyprColors() {
+	d.borderMu.Lock()
+	defer d.borderMu.Unlock()
+	if active, inactive, ok := borderColorsForDesktop(); ok {
+		writeHyprColorsLua(active, inactive)
+	}
+}
+
+// applyBorderColors lands the desktop's border colours on the live compositor
+// and keeps config-time hypr-colors.lua in sync. The provider owns the colour
+// literal format and whether the store has pinned a fixed colour (then the act
+// no-ops).
+func (d *daemon) applyBorderColors() {
+	d.borderMu.Lock()
+	defer d.borderMu.Unlock()
+	active, inactive, ok := borderColorsForDesktop()
 	if !ok {
+		return
+	}
+	writeHyprColorsLua(active, inactive)
+	if d.wmc == nil || !d.wmc.Can(wm.CapPaletteBorder) {
 		return
 	}
 	_ = d.wmc.Act(wm.ActionBorderColors, active, inactive)
@@ -1646,6 +1729,20 @@ func matugenThemeSig(frame []byte) string {
 	return doc.Theme.Theme
 }
 
+// matugenColoursSig fingerprints theme.colours ("ryoku" vs "wallpaper") so
+// flipping colour families updates window borders without re-running matugen.
+func matugenColoursSig(frame []byte) string {
+	var doc struct {
+		Theme struct {
+			Colours string `json:"colours"`
+		} `json:"theme"`
+	}
+	if json.Unmarshal(frame, &doc) != nil || doc.Theme.Colours == "" {
+		return "ryoku"
+	}
+	return doc.Theme.Colours
+}
+
 // fontSig fingerprints the frame's UI and terminal font keys, so a change to
 // either one re-applies the fonts to the toolkits the same way a theme change
 // retunes them.
@@ -1909,20 +2006,25 @@ func steamThemeReady() bool {
 	return err == nil && info.IsDir()
 }
 
-// writeJSONFile writes v as indented JSON atomically (temp file then rename), so
-// a subscriber watching the file never reads a half-written palette.
-func writeJSONFile(path string, v any) error {
+// writeBytesAtomic writes b atomically (temp file then rename) so a reader
+// watching the file never observes a partial write.
+func writeBytesAtomic(path string, b []byte) error {
 	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 		return err
 	}
-	b, err := json.MarshalIndent(v, "", "  ")
-	if err != nil {
-		return err
-	}
-	b = append(b, '\n')
 	tmp := path + ".tmp"
 	if err := os.WriteFile(tmp, b, 0o644); err != nil {
 		return err
 	}
 	return os.Rename(tmp, path)
+}
+
+// writeJSONFile writes v as indented JSON atomically (temp file then rename), so
+// a subscriber watching the file never reads a half-written palette.
+func writeJSONFile(path string, v any) error {
+	b, err := json.MarshalIndent(v, "", "  ")
+	if err != nil {
+		return err
+	}
+	return writeBytesAtomic(path, append(b, '\n'))
 }

@@ -1,6 +1,7 @@
 package main
 
 import (
+	"encoding/json"
 	"os"
 	"path/filepath"
 )
@@ -14,6 +15,21 @@ import (
 
 func colourPolicyMarker() string {
 	return filepath.Join(stateHome(), "ryoku", "migrations", "colour-policy-family")
+}
+
+func loadRyogamiTreeChecked() (tree map[string]interface{}, ok bool) {
+	b, err := os.ReadFile(configPath())
+	if err != nil {
+		if os.IsNotExist(err) {
+			return nil, true
+		}
+		return nil, false
+	}
+	var m map[string]interface{}
+	if json.Unmarshal(b, &m) != nil || m == nil {
+		return nil, false
+	}
+	return m, true
 }
 
 func resolveMigratedColourPolicy(tree map[string]interface{}) string {
@@ -32,7 +48,7 @@ func resolveMigratedColourPolicy(tree map[string]interface{}) string {
 	case "fixed":
 		return "fixed"
 	case "off":
-		return "ryoku"
+		return family
 	}
 	return family
 }
@@ -43,7 +59,11 @@ func (d *daemon) migrateColourPolicy() {
 		return
 	}
 
-	tree := loadRyogamiTree()
+	tree, ok := loadRyogamiTreeChecked()
+	if !ok {
+		// Leave malformed or unreadable configs intact for manual repair and retry later.
+		return
+	}
 	family := resolveMigratedColourPolicy(tree)
 	if tree == nil && family == "wallpaper" {
 		tree = map[string]interface{}{}

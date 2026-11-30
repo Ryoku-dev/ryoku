@@ -29,4 +29,12 @@ test("style summary distinguishes the app style from the desktop's authored desi
     assert.equal(summaries.pageSummary("style", context), "Material for apps, subshell design for desktop, wallpaper colours");
     values["theme.subshellDesign"] = "system";
     assert.equal(summaries.pageSummary("style", context), "Material design in wallpaper colours");
+
+    const coldContext = {
+        settings: key => values[key],
+        value: () => undefined,
+        config: name => (name === "ryogami.json" ? { theme: { policy: "fixed" } } : undefined),
+        tr: value => value,
+    };
+    assert.equal(summaries.pageSummary("style", coldContext), "Material design in a fixed palette");
 });

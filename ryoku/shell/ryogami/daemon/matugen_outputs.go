@@ -124,7 +124,7 @@ func sanitizeTOMLKey(s string) string {
 }
 
 func (d *daemon) renderMatugenIntegrations(ev applyEvent) {
-	if colourPolicy(d) != "wallpaper" || !d.settingBool("features.matugen") {
+	if colourPolicy(d) == "fixed" || !d.settingBool("features.matugen") {
 		return
 	}
 	rows := d.enabledIntegrations()

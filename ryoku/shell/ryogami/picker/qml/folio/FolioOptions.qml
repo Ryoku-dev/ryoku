@@ -135,6 +135,8 @@ Item {
     property var _themeOptions: []
 
     function reloadThemes() {
+        if (!Daemon.connected)
+            return;
         Daemon.call("theme.previews", { backend: "ryoku" }, function(res, err) {
             if (err || !res || !res.previews || res.previews.length === 0) {
                 console.warn("folio: no colour schemes in the shell catalog", err || "");
@@ -149,7 +151,19 @@ Item {
         });
     }
 
-    Component.onCompleted: opts.reloadThemes()
+    Connections {
+        target: Daemon
+        function onReconnected() { opts.reloadThemes() }
+        function onConnectedChanged() {
+            if (Daemon.connected && opts._themeOptions.length === 0)
+                opts.reloadThemes();
+        }
+    }
+
+    Component.onCompleted: {
+        if (Daemon.connected)
+            opts.reloadThemes();
+    }
 
     function themes() {
         return opts._themeOptions;

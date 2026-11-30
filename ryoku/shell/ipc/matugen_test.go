@@ -1431,6 +1431,67 @@ func TestPaletteBorderColors(t *testing.T) {
 	}
 }
 
+func TestBorderColorsForDesktop(t *testing.T) {
+	home := t.TempDir()
+	cfgDir := filepath.Join(home, ".config", "ryoku")
+	cacheDir := filepath.Join(home, ".cache", "ryoku")
+	t.Setenv("HOME", home)
+	t.Setenv("XDG_CONFIG_HOME", filepath.Join(home, ".config"))
+	t.Setenv("XDG_CACHE_HOME", filepath.Join(home, ".cache"))
+	if err := os.MkdirAll(cfgDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(cacheDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+
+	writeFile := func(path, content string) {
+		t.Helper()
+		if err := os.WriteFile(path, []byte(content), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	writeFile(filepath.Join(cacheDir, "colors.json"), `{"primary":"#4cd9df","background":"#0d141b"}`)
+
+	// Default (ryoku colours, dark mode) returns Ryoku's signature border colours.
+	a, inact, ok := borderColorsForDesktop()
+	if !ok || a != ryokuBorderActive || inact != ryokuBorderInactiveDark {
+		t.Fatalf("default ryoku = (%q,%q,%v), want (%q,%q,true)", a, inact, ok, ryokuBorderActive, ryokuBorderInactiveDark)
+	}
+
+	// Explicit light mode in matugen.json picks Ryoku's light inactive vein colour.
+	writeFile(filepath.Join(cfgDir, "matugen.json"), `{"mode":"light"}`)
+	a, inact, ok = borderColorsForDesktop()
+	if !ok || a != ryokuBorderActive || inact != ryokuBorderInactiveLight {
+		t.Fatalf("light ryoku = (%q,%q,%v), want (%q,%q,true)", a, inact, ok, ryokuBorderActive, ryokuBorderInactiveLight)
+	}
+
+	// Wallpaper colours read colors.json instead of Ryoku's signature.
+	writeFile(filepath.Join(cfgDir, "shell.json"), `{"theme":{"theme":"Wallpaper","colours":"wallpaper"}}`)
+	a, inact, ok = borderColorsForDesktop()
+	if !ok || a != "#4cd9df" || inact != "#0d141b" {
+		t.Fatalf("wallpaper = (%q,%q,%v), want (#4cd9df,#0d141b,true)", a, inact, ok)
+	}
+
+	// A fixed named theme always takes the scheme's colours.json even if theme.colours is stale.
+	writeFile(filepath.Join(cfgDir, "shell.json"), `{"theme":{"theme":"Nord Dark","colours":"ryoku"}}`)
+	a, inact, ok = borderColorsForDesktop()
+	if !ok || a != "#4cd9df" || inact != "#0d141b" {
+		t.Fatalf("fixed theme = (%q,%q,%v), want (#4cd9df,#0d141b,true)", a, inact, ok)
+	}
+
+	// writeHyprColorsLua emits the exact return table hyprland/decoration.lua reads.
+	writeHyprColorsLua(ryokuBorderActive, ryokuBorderInactiveDark)
+	luaBytes, err := os.ReadFile(hyprColorsPath())
+	if err != nil {
+		t.Fatal(err)
+	}
+	wantLua := "return {\n    active = \"#ce5e32\",\n    inactive = \"#46433f\",\n}\n"
+	if string(luaBytes) != wantLua {
+		t.Fatalf("hypr-colors.lua =\n%q\nwant:\n%q", string(luaBytes), wantLua)
+	}
+}
+
 // The "sun" mode follows the real day/night window, not the wallpaper: a dark
 // wallpaper inside the window resolves light, outside it resolves dark, and a
 // box with no observed window falls back to the wallpaper's own luminance (the

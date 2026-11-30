@@ -39,7 +39,7 @@ func colourPolicy(d *daemon) string {
 func (d *daemon) applyThemePolicy() {
 	switch colourPolicy(d) {
 	case "wallpaper":
-		shellTheme("Wallpaper")
+		ensureWallpaperTheme()
 		shellColours("wallpaper")
 	case "fixed":
 		name := d.settingString("theme.staticTheme")
@@ -54,14 +54,24 @@ func (d *daemon) applyThemePolicy() {
 		shellTheme(name)
 		shellColours("wallpaper")
 	case "ryoku":
+		// Ryoku colours style Ryoku's own surfaces while bars, terminals, and apps
+		// keep following the wallpaper palette.
+		ensureWallpaperTheme()
 		shellColours("ryoku")
-		setThemeFollow(false)
 	}
+}
+
+func ensureWallpaperTheme() {
+	name := shellThemeName()
+	if (name == "" || name == "Wallpaper" || name == "Default") && followWallpaperOn() {
+		return
+	}
+	shellTheme("Wallpaper")
 }
 
 // The shell re-tints on every switch; this only re-asserts follow after something moved it off.
 func rethemeAfterApply(d *daemon, ev applyEvent) {
-	if colourPolicy(d) != "wallpaper" {
+	if colourPolicy(d) == "fixed" {
 		return
 	}
 	if themeSourceHook != nil {
@@ -69,9 +79,5 @@ func rethemeAfterApply(d *daemon, ev applyEvent) {
 			return
 		}
 	}
-	name := shellThemeName()
-	if (name == "" || name == "Wallpaper" || name == "Default") && followWallpaperOn() {
-		return
-	}
-	shellTheme("Wallpaper")
+	ensureWallpaperTheme()
 }
