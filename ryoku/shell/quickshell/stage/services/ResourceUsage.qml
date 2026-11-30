@@ -249,6 +249,8 @@ Singleton {
     //   "intel"  → DRM fdinfo engine counters + coretemp/thermal_zone
     //   "unknown" → no monitoring
     property string gpuVendor: "unknown"
+    // PCI id from `ryoku-shell gpu model`. Sampling stays on this card.
+    property string gpuPci: ""
 
     // "auto" keeps the NVIDIA → AMD → Intel priority; anything else forces
     // that vendor's probe first (hybrid iGPU+dGPU systems), falling back to
@@ -407,22 +409,19 @@ Singleton {
         }
     }
 
-    // GPU model + vendor detection in one shot. Previously nvidia-smi was
-    // called on every model fetch AND in an infinite loop. Now we run
-    // nvidia-smi exactly once on boot; if present, vendor="nvidia".
-    // Otherwise the path probe inside discovers AMD/Intel via sysfs/lspci.
+    // GPU model + vendor detection in one shot. NVIDIA selection and the
+    // suspend check live in `ryoku-shell gpu model`. This script does not read
+    // driver or runtime_status for that card. The command returns failure
+    // without nvidia-smi, so detection continues to AMD or Intel. A suspended
+    // proprietary card is named from lspci inside the command, so the query
+    // cannot wake it.
     Process {
         id: gpuModelProc
         command: ["bash", "-c",
             "detect_nvidia() { " +
-            "  if command -v nvidia-smi >/dev/null 2>&1; then " +
-            "    name=$(nvidia-smi --query-gpu=name --format=csv,noheader 2>/dev/null | head -n1); " +
-            "    if [ -n \"$name\" ]; then echo \"NVIDIA|$name\"; return 0; fi; " +
-            "    if lspci 2>/dev/null | grep -iq nvidia; then " +
-            "      model=$(lspci 2>/dev/null | grep -i -m1 nvidia | sed 's/.*: //'); " +
-            "      echo \"NVIDIA|$model\"; return 0; " +
-            "    fi; " +
-            "  fi; return 1; " +
+            "  command -v ryoku-shell >/dev/null 2>&1 || return 1; " +
+            "  model=$(ryoku-shell gpu model 2>/dev/null) || return 1; " +
+            "  printf '%s\\n' \"$model\"; " +
             "}; " +
             "detect_amd() { " +
             "  for card in /sys/class/drm/card*/device; do " +
@@ -466,6 +465,7 @@ Singleton {
                 const line = gpuModelCollector.text.trim()
                 if (line.length === 0) {
                     root.gpuVendor = "unknown"
+                    root.gpuPci = ""
                     return
                 }
                 const parts = line.split("|")
@@ -475,6 +475,7 @@ Singleton {
                               : vendor === "amd" ? "amd"
                               : vendor === "intel" ? "intel"
                               : "unknown"
+                root.gpuPci = root.gpuVendor === "nvidia" ? (parts[2] || "") : ""
                 if (model.length > 0) root.gpuModel = model
 
                 if (root.gpuVendor === "amd" && root.gpuMonitoringEnabled) {
@@ -630,11 +631,17 @@ Singleton {
         }
     }
 
+    // Sampling stays on the PCI id model chose. `ryoku-shell gpu sample`
+    // prints "0, 0" without running nvidia-smi while that card sleeps or the
+    // query fails, and it does not substitute a different card.
     Process {
         id: gpuMonitorProc
         command: ["bash", "-c",
-            "if [ \"$GPUVENDOR\" = \"nvidia\" ] && command -v nvidia-smi >/dev/null 2>&1; then " +
-            "  nvidia-smi --query-gpu=utilization.gpu,temperature.gpu --format=csv,noheader,nounits 2>/dev/null; " +
+            "if [ \"$GPUVENDOR\" = \"nvidia\" ]; then " +
+            "  if [ -n \"$GPUPCI\" ] && command -v ryoku-shell >/dev/null 2>&1; then " +
+            "    ryoku-shell gpu sample \"$GPUPCI\" 2>/dev/null && exit 0; " +
+            "  fi; " +
+            "  echo \"0, 0\"; " +
             "elif [ \"$GPUVENDOR\" = \"intel\" ]; then " +
             "  temp=0; " +
             "  for hw in /sys/class/hwmon/hwmon*; do " +
@@ -676,7 +683,8 @@ Singleton {
             "fi"
         ]
         environment: ({
-            GPUVENDOR: root.gpuVendor
+            GPUVENDOR: root.gpuVendor,
+            GPUPCI: root.gpuPci
         })
         running: false
         stdout: StdioCollector {

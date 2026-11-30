@@ -76,6 +76,13 @@ func main() {
 		// daemon socket; it reads colors.json directly.
 		os.Exit(runBrowserHost())
 	}
+	if args[0] == "gpu" {
+		// Stage asks which NVIDIA card to name and whether nvidia-smi may run.
+		// The answer is one sysfs walk plus, when the card is awake, one
+		// short-lived nvidia-smi. Standalone, so a poll tick does not need the
+		// daemon socket.
+		os.Exit(runGPU(args[1:]))
+	}
 	if err := sendCommand(strings.Join(args, " ")); err != nil {
 		fmt.Fprintln(os.Stderr, "ryoku-shell:", err)
 		os.Exit(1)
@@ -133,5 +140,7 @@ func usage() {
 	fmt.Fprintln(os.Stderr, "  ryoku-shell powerprofiles <state|set PROFILE>")
 	fmt.Fprintln(os.Stderr, "  ryoku-shell dock <show|hide|edge|autohide|pin|unpin|list>")
 	fmt.Fprintln(os.Stderr, "  ryoku-shell audio <up|down|mute|set-step 1-20>")
+	fmt.Fprintln(os.Stderr, "  ryoku-shell gpu model")
+	fmt.Fprintln(os.Stderr, "  ryoku-shell gpu sample <pci>")
 	fmt.Fprintln(os.Stderr, "  ryoku-shell <reload|status|ping|quit>")
 }

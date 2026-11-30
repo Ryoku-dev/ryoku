@@ -177,6 +177,7 @@ private:
         qint64 monotonicMs = 0;
         double cpuPercent = 0.0;
         double memoryPercent = 0.0;
+        QString gpuName;
         double gpuPercent = 0.0;
         double gpuPowerWatts = 0.0;
         double fanRpm = 0.0;
