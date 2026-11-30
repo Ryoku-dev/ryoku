@@ -15,9 +15,12 @@
 # host's Hyprland version and checks out the matching commit from upstream's
 # hyprpm.toml (the same map hyprpm uses), so a [ryoku] rebuild always builds
 # against whatever Hyprland it ships, with no manual commit bumps. When that map
-# has no pin for the shipped Hyprland yet, prepare() falls back to the
-# default-branch HEAD (as hyprpm does) rather than failing, so a Hyprland release
-# outpacing the pin table can't abort the whole [ryoku] publish.
+# has no pin for the shipped Hyprland yet, prepare() takes Ryoku's own pin for
+# that major.minor: the last upstream commit before it chased Hyprland git past
+# the release (for 0.57, 2e03a09; 022d759 moved to Math::SCornerRadii). Upstream
+# HEAD tracks Hyprland git, not the release Arch ships, so it is only the last
+# resort, for a release neither table knows. Drop an entry once hyprpm.toml
+# pins that release.
 #
 # (hyprscrolling is intentionally not built here: the scrolling layout moved into
 # Hyprland core in 0.54, so the Hub configures it through the core `scrolling`
@@ -53,14 +56,16 @@ prepare() {
   hv="$(pkg-config --modversion hyprland)"
   # hyprpm.toml lines: ["<hyprland-commit>", "<plugin-commit>"], # <version>
   commit="$(grep -F "$hv" hyprpm.toml | grep -oE '[0-9a-f]{40}' | sed -n 2p)"
+  if [[ -z "$commit" ]]; then
+    case "${hv%.*}" in
+      0.57) commit=2e03a09a92ba8b0adcd2840a69d84ffc2174b886 ;;
+    esac
+  fi
   if [[ -n "$commit" ]]; then
     echo "PKGBUILD: hyprland-plugins -> $commit (Hyprland $hv)"
     git checkout -q "$commit"
   else
-    # no pin for this Hyprland yet: build the fetched default-branch HEAD, as
-    # hyprpm does when no pin matches (upstream keeps HEAD on the latest
-    # Hyprland). failing here would abort the whole [ryoku] publish under set -e.
-    echo "PKGBUILD: no hyprpm.toml pin for Hyprland $hv; building hyprland-plugins HEAD" >&2
+    echo "PKGBUILD: no pin for Hyprland $hv; building hyprland-plugins HEAD" >&2
   fi
 }
 
