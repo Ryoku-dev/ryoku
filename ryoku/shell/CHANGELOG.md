@@ -1,6 +1,10 @@
 # Changelog: ryoku/shell/
 
 ## Unreleased
+- **The desktop menu no longer leaves a ghost card while it closes (#1004).**
+  The drop shadow was a separate effect on the card's source, so it kept
+  drawing a full-size copy as the card scaled and faded; both now share one
+  animated layer.
 - **Workshop wallpapers switch with the transition you picked (#989).** The
   backdrop reveals the Workshop item's still with the chosen shader and
   duration, then hands the screen to the renderer, as a video switch does.
