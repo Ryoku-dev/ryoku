@@ -1,6 +1,11 @@
 # Ryoku CLI Changelog
 
 ## Unreleased
+- **Doctor checks the colour family and fixed palette names.** It warns when a
+  fixed palette names a scheme the shell cannot apply, and mirrors
+  `theme.colours` from Ryogami's policy one way, so a repair never changes the
+  colours someone chose (`internal/doctor/reconcile_theme_colours_policy.go`,
+  `internal/doctor/reconcile_fixed_theme_name.go`).
 - **The vault pointer says whose notes folders it means (#890).** The block
   `ryoku vault` writes into each agent's instructions names `memory/` and
   `journal/` as the vault's folders, not the agent's own memory store
