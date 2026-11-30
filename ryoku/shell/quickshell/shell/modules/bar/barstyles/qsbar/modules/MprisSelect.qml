@@ -28,6 +28,7 @@ QtObject {
         return hasMeta || p.playbackState === MprisPlaybackState.Playing
     }
 
+    // The bus's answer with no smoothing.
     readonly property var livePlayer: {
         var vals = Mpris.players.values
         var paused = null
@@ -40,25 +41,30 @@ QtObject {
         return paused
     }
 
-    // Browsers report Stopped or clear their metadata for a moment between
-    // tracks, so a lost player is held briefly before the widget collapses.
-    // A player whose app quits is destroyed, which clears this at once.
-    property MprisPlayer player: null
-    readonly property bool active:  player !== null
+    // Browsers briefly report Stopped or clear their metadata between videos.
+    // Read raw, that gap makes the bar collapse to the idle note on every skip.
+    // A new player takes over at once; losing one waits out a short grace, so
+    // only a player that is really gone hides the widget. A player whose app
+    // quits is destroyed, which clears the held reference immediately.
+    readonly property int dropGrace: 1500
+    property var player: null
+    readonly property bool active: player !== null
     readonly property bool playing: player !== null && player.playbackState === MprisPlaybackState.Playing
 
-    onLivePlayerChanged: {
+    function sync() {
         if (sel.livePlayer !== null) {
-            sel.dropTimer.stop()
+            dropTimer.stop()
             sel.player = sel.livePlayer
-        } else if (sel.player !== null) {
-            sel.dropTimer.restart()
+        } else if (sel.player !== null && !dropTimer.running) {
+            dropTimer.restart()
         }
     }
+
+    onLivePlayerChanged: sync()
     Component.onCompleted: sel.player = sel.livePlayer
 
     property Timer dropTimer: Timer {
-        interval: 1500
+        interval: sel.dropGrace
         onTriggered: if (sel.livePlayer === null) sel.player = null
     }
 }

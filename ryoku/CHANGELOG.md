@@ -85,11 +85,6 @@
 - **The launcher draws fog as a cloud over mist lines, like Shima (#922).**
   It showed three bare lines while Shima showed a fogged cloud for the same
   weather; the launcher now uses the pill's fogged-cloud glyph.
-- **qsbar's now-playing widget holds steady between browser tracks (#1005).**
-  A browser reports a stopped player for a moment when a video ends, which
-  shrank the widget to its idle note and grew it back on every skip. A lost
-  player is now held for a second and a half; a player that quits still
-  leaves at once.
 - **The Music widget's video and GIF chooser fits the Stage drawer (#1000).**
   It opened at a fixed desktop size inside the narrow drawer and was cut
   off; it now covers the drawer page and shrinks its card to fit.
