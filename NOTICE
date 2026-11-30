@@ -49,11 +49,10 @@ vaguesyntax (https://github.com/vaguesyntax/ii-vynx) and end-4's
 illogical-impulse (https://github.com/end-4/dots-hyprland). It is a modified
 version: Ryoku runs it over its own desktop, widgets, wallpaper, visualizer and
 depth services, gives it the Ryoku look, and leaves out its lock screen, bar and
-dock editing. Its desktop widgets
-(ryoku/shell/quickshell/stage/modules/ii/background/widgets/) are vendored from
-the registry snapshot at upstream 70cfc1b09 (2026-10-02), faces at about
-2026-10-15. ii-p3drovfx is released under the GNU General Public License
+dock editing. ii-p3drovfx is released under the GNU General Public License
 version 3; the ported portions keep that license, compatible with Ryoku's GPL-3.
+The ii desktop widget faces no longer ship in Ryoku: they belong to RyoStore's
+ii-p3drovfx item, and their attribution travels with that item.
 
 Hyprdrive, the Hyprland plugin the ryoku-hyprdrive package builds (the
 mission-control overview, Mosaic layouts and window motion), lives in its own
@@ -65,18 +64,8 @@ folder stacks and its Omarchy integration, and drawn in the desktop's Lithic
 style. It is released under the BSD 3-Clause License, which the package
 installs with it, compatible with Ryoku's GPL-3 distribution.
 
-The Stage Editor's symbolic icons (ryoku/shell/quickshell/stage/assets/icons/)
-come from end-4's illogical-impulse (https://github.com/end-4/dots-hyprland) by
-way of iNiR by snowarch (https://github.com/snowarch/inir). They are released
-under the GNU General Public License version 3 and keep that license and their
-authors' credit; PROVENANCE.txt in that folder lists them.
-
 The optional ii dock design now belongs to RyoStore's Imi subshell. Its
-attribution travels with that item. Generic calendar sync and LocalSend helpers
-(ryoku/shell/quickshell/stage/scripts/calendar/ and localsend/) and phone/device
-image resources (stage/assets/) remain in Ryoku because platform services use
-them independently of any dock. These portions were adapted through the same
-ii-p3drovfx sources credited above and retain their GPL-3.0-compatible licences.
+attribution travels with that item.
 
 Kit's Dev tools, Commands, Typing test and Phone sections
 (ryoku/shell/quickshell/shell/modules/kit/sections/) and the phone module behind
@@ -222,3 +211,91 @@ Sechovec and Prism contributors. It is released under the MIT License, whose
 text is in ryoku/shell/ryoget/LICENSE.prism and which the ryoku-shell package
 installs as /usr/share/licenses/ryoku-shell/LICENSE.prism. That license is
 compatible with Ryoku's GPL-3 distribution.
+
+Ryoshot, the screenshot tool in ryoku/shell/quickshell/ryoshot/, is derived
+from rishot by Gakuseei (https://github.com/Gakuseei/rishot). It is a modified
+version, renamed from rishot to ryoshot and changed to run in the Ryoku shell.
+Copyright (c) 2026 Gakuseei. It is released under the MIT License,
+whose text is in ryoku/shell/quickshell/ryoshot/LICENSE. That license is
+compatible with Ryoku's GPL-3 distribution.
+
+The Shape desktop widget (ryoku/shell/quickshell/shell/modules/desktop/shape/)
+is ported from iRiS, part of iNiR by snowarch. Based on iNiR by snowarch
+(https://github.com/snowarch/inir). Copyright (C) 2025-2026 snowarch. It is a
+modified version, drawn by Ryoku's desktop widget host. iNiR is released under
+the GNU General Public License version 3 with additional terms under its
+section 7: keep this attribution in the README and any about or credits
+screen, mark modified versions as modified, and use none of the names "iNiR"
+and "iRiS", their logos or the Kira mascot as your own branding.
+
+The Ryogami wallpaper picker (ryoku/shell/ryogami/picker/) is a port of
+skwd-wall v2 by liixini (https://github.com/liixini/skwd-wall), and Wallpaper
+Engine playback comes from skwd-paper, packaged as skwd-paper-bin. The
+picker's own NOTICE and LICENSE list the terms, the two fonts it embeds and
+the Duel style that follows the picker in Serpantinum by ilyamiro without
+copying its code.
+
+The Hyprland animation presets (ryoku/hyprland/modules/animations/) are
+ported from dusky by dusklinux (https://github.com/dusklinux/dusky).
+Copyright (c) 2026 dusklinux, dusky. dusky is released under the MIT License,
+compatible with Ryoku's GPL-3 distribution.
+
+The key sound profiles (ryoku-keysounds-profiles) are real switch recordings
+cut from the Mechvibes packs (https://github.com/hainguyents13/mechvibes) and
+sliced by ryoku-keysounds-import. ryoku/keysounds/profiles.txt names the pack
+behind each profile. Mechvibes is released under the MIT License, and its
+license ships with the sounds as LICENSE.mechvibes.
+
+The login greeter and the in-session lock screen run qylock by Darkkal44
+(https://github.com/Darkkal44/qylock), vendored trimmed in ryoku/lockscreen/qylock/
+at commit cde4d11e9e3d385620becdc877a0521e40a55e47. It is a modified version:
+README.ryoku.md in that folder lists Ryoku's changes. qylock is released under
+the GNU General Public License version 3, whose text ships in that folder.
+The orbital skin's clock numerals use Outfit
+(https://github.com/Outfitio/Outfit-Fonts), released under the SIL Open Font
+License 1.1.
+
+The cursors are Bibata by ful1e5 (https://github.com/ful1e5/Bibata_Cursor),
+released under the GNU General Public License version 3 or later and
+packaged as ryoku-cursors, which also builds a hyprcursor copy of Bibata
+Modern Classic from the release. The optional Material cursor
+(ryoku-cursor-material) is built with the recipe from material-bibata-cursor by
+SakibShahariar (https://github.com/SakibShahariar/material-bibata-cursor, MIT)
+from the Bibata SVG sources, and ships under both licenses.
+
+The Zsh setup installs Oh My Zsh (https://github.com/ohmyzsh/ohmyzsh) at a
+pinned commit as ryoku-oh-my-zsh. It is released under the MIT License, which
+the package installs with it.
+
+The Stage Editor's morphing shapes
+(ryoku/shell/quickshell/stage/modules/common/widgets/shapes/) are a QML port of
+Knugel's rounded-polygon-ts (https://github.com/Knugel/rounded-polygon-ts),
+itself a port of the AndroidX shape library, released under the Apache License
+2.0, whose text ships beside them. Its fuzzy search
+(stage/modules/common/functions/fuzzysort.js) is fuzzysort by farzher
+(https://github.com/farzher/fuzzysort), Copyright (c) 2018 Stephen Kamenar,
+released under the MIT License.
+
+palette-bridge (ryoku/palette-bridge/), which carries wallpaper colours into
+other apps, is Copyright (c) 2026 Rayyan and released under the MIT License,
+whose text is in that folder.
+
+The Stage cutout and depth models are not shipped. Each one downloads when a
+user picks it, and docs/stage.md lists them with their licenses: U-2-Net
+(https://github.com/xuebinqin/U-2-Net, Apache-2.0), Silueta (MIT), BiRefNet
+(https://github.com/ZhengPeng7/BiRefNet, MIT), run by rembg
+(https://github.com/danielgatis/rembg, MIT) on ONNX Runtime (MIT), and Depth
+Anything V2 (https://github.com/DepthAnything/Depth-Anything-V2) as exported by
+Depth-Anything-ONNX (https://github.com/fabio-sim/Depth-Anything-ONNX). Depth
+Anything V2 Small is Apache-2.0. Base and Large are CC-BY-NC-4.0 and may not
+be used commercially.
+
+Ryoku also ships apps built from their own repositories, each carrying its own
+license and notices. Ryotunes (https://github.com/Ryoku-dev/ryotunes) is a
+modified work derived from LiMusic by SimoHypers
+(https://github.com/SimoHypers/limusic), released under the GNU General Public
+License version 3 or later, and its UPSTREAM.md records what it took. Hyakki,
+the optional agent app, is an unofficial fork of T3 Code
+(https://github.com/pingdotgg/t3code) by T3 Tools, Inc. and the T3 Code
+contributors, released under the MIT License. Hyakki is not affiliated with or
+endorsed by T3 Tools, Inc. and uses none of its marks as its own branding.

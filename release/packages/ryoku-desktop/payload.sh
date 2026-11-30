@@ -270,6 +270,8 @@ EOF
   done
   install -Dm644 "$_repo/ryoku/apps/vesktop/themes/LICENSE" \
     "$pkgdir/usr/share/licenses/ryoku-desktop/LICENSE.ryoku-discord"
+  install -Dm644 "$_repo/ryoku/shell/quickshell/ryoshot/LICENSE" \
+    "$pkgdir/usr/share/licenses/ryoku-desktop/LICENSE.ryoshot"
 
   # neovim (LazyVim seed): the config only, not the repo docs.
   install -Dm644 "$_repo/ryoku/apps/nvim/init.lua"       "$cfg/nvim/init.lua"

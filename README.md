@@ -220,3 +220,7 @@ styles carry their upstreams with them: QS Bar from HANCORE-linux's Quickshell
 Rise, Shima from snowarch's iNiR, Python from ilyamiro's Serpantinum, Nomarchy
 from Omarchy quattro. Full attribution is in [`NOTICE`](NOTICE). Ryoku is
 released under the [GNU GPL v3](LICENSE).
+
+The Shape desktop widget and the Shima bar style: Based on iNiR by snowarch (https://github.com/snowarch/inir)
+
+Everything and everyone Ryoku is built on, by category, is in [`CREDITS.md`](CREDITS.md).
