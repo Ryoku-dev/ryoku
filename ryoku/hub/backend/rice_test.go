@@ -1176,7 +1176,7 @@ func TestRiceCaptureCarriesEveryVisualStore(t *testing.T) {
 	write(shellStorePath(), `{}`)
 	write(launcherStorePath(), `{}`)
 	write(themeStatePath(), `{"followWallpaper":true}`)
-	write(pluginsStorePath(), `{"mjw-calc":{"enabled":true,"host":"desktopWidget","placement":{"desktopWidget":{"x":120,"y":80}},"settings":{"digits":6}}}`)
+	write(pluginsStorePath(), `{"demo-calc":{"enabled":true,"host":"desktopWidget","placement":{"desktopWidget":{"x":120,"y":80}},"settings":{"digits":6}}}`)
 	write(stageStorePath(), `{"edge":0.15,"quality":"fine"}`)
 	write(matugenStorePath(), `{"schemeType":"scheme-vibrant","themeRyokuApps":true}`)
 	write(ryogamiStorePath(), `{"transition":{"shader":"morph"},"performance":{"gpuDevice":"uuid:deadbeef"},"monitor":"eDP-1","integrations":[{"name":"wallhaven"}]}`)
@@ -1186,7 +1186,7 @@ func TestRiceCaptureCarriesEveryVisualStore(t *testing.T) {
 		t.Fatal(err)
 	}
 	plugins := r.Look["plugins"]
-	calc, _ := plugins["mjw-calc"].(map[string]any)
+	calc, _ := plugins["demo-calc"].(map[string]any)
 	if calc == nil {
 		t.Fatalf("plugin roster not captured: %v", plugins)
 	}
@@ -1381,10 +1381,10 @@ func TestRiceApplyLeavesExactlyItsWidgets(t *testing.T) {
 		}
 	}
 	w(widgetsStorePath(), `{"clockEnabled":true,"calendarEnabled":true,"monitors":{"eDP-1":{"shapeEnabled":true}}}`)
-	w(pluginsStorePath(), `{"mjw-sticker":{"enabled":true,"host":"desktopWidget","settings":{"size":200}}}`)
+	w(pluginsStorePath(), `{"demo-sticker":{"enabled":true,"host":"desktopWidget","settings":{"size":200}}}`)
 	w(ricePath("desk"), `{"schema":1,"slug":"desk","name":"Desk","look":{
 	  "widgets":{"weatherEnabled":true,"weatherX":900},
-	  "plugins":{"mjw-calc":{"enabled":true,"host":"desktopWidget"}}}}`)
+	  "plugins":{"demo-calc":{"enabled":true,"host":"desktopWidget"}}}}`)
 	if err := applyRice("desk", nil); err != nil {
 		t.Fatal(err)
 	}
@@ -1396,10 +1396,10 @@ func TestRiceApplyLeavesExactlyItsWidgets(t *testing.T) {
 		t.Fatalf("the recipient's forks survived the apply: %v", monitors)
 	}
 	plugins := readJSONMap(pluginsStorePath())
-	if sticker, _ := plugins["mjw-sticker"].(map[string]any); sticker["enabled"] != false {
+	if sticker, _ := plugins["demo-sticker"].(map[string]any); sticker["enabled"] != false {
 		t.Fatalf("a plugin widget the rice lacks stayed on: %v", sticker)
 	}
-	if calc, _ := plugins["mjw-calc"].(map[string]any); calc["enabled"] != true {
+	if calc, _ := plugins["demo-calc"].(map[string]any); calc["enabled"] != true {
 		t.Fatalf("the rice's plugin widget did not land: %v", calc)
 	}
 

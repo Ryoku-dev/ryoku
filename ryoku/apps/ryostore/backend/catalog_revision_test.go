@@ -84,7 +84,7 @@ func TestCatalogRevisionChangesOnRealContentChange(t *testing.T) {
 // or adds a community invite, must move the revision so a warm cache offers the
 // refresh instead of serving a snapshot with no links to show.
 func TestCatalogRevisionTracksProvenance(t *testing.T) {
-	const home = "https://github.com/neur0map/MJ-widgets"
+	const home = "https://example.com/widgets"
 	bare := catalogRevision(Catalog{Items: []Item{
 		{Category: "plugins", ID: "awe-clock", Version: "1.0.0", ManifestSHA256: "x"},
 	}})
@@ -96,7 +96,7 @@ func TestCatalogRevisionTracksProvenance(t *testing.T) {
 	}
 	if catalogRevision(Catalog{Items: []Item{
 		{Category: "plugins", ID: "awe-clock", Version: "1.0.0", ManifestSHA256: "x",
-			Upstream: "https://github.com/other/MJ-widgets"},
+			Upstream: "https://example.com/other-widgets"},
 	}}) == upstream {
 		t.Fatal("a changed upstream must change the revision")
 	}
