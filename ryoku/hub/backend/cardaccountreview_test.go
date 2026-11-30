@@ -244,7 +244,14 @@ func TestCardReviewRestrictedOwnerFinish(t *testing.T) {
 func TestCardReviewImportAndCommandBoundaries(t *testing.T) {
 	_, _, trust, seed := cardReviewTestFixture(t, "https://gate.example")
 	path := filepath.Join(t.TempDir(), "authorities.json")
-	if e := os.WriteFile(path, cardReviewTestJSON(t, trust), 0600); e != nil {
+	// The authority file is plain registry JSON, not a signed payload, so it
+	// must not go through the canonical signer whose keys forbid key ids like
+	// "owner-test".
+	raw, e := json.Marshal(trust)
+	if e != nil {
+		t.Fatal(e)
+	}
+	if e := os.WriteFile(path, raw, 0600); e != nil {
 		t.Fatal(e)
 	}
 	t.Setenv("RYOKU_CARD_AUTHORITY_FILE", path)

@@ -11,6 +11,7 @@ import (
 	"image/gif"
 	"image/png"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"reflect"
 	"strings"
@@ -261,7 +262,13 @@ func TestCardsClipboardFallsBackToJPEG(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(bin, "wl-paste"), []byte("#!/bin/sh\n[ \"$3\" = image/jpeg ] || exit 1\nexec /usr/bin/cat \"$CARD_CLIPBOARD_TEST\"\n"), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	t.Setenv("PATH", bin)
+	// Card media inspection still decodes through bubblewrap, which TestMain
+	// exposes on the suite PATH; keep it reachable beside the private stub.
+	stubPath := bin
+	if bwrapPath, err := exec.LookPath("bwrap"); err == nil {
+		stubPath += string(os.PathListSeparator) + filepath.Dir(bwrapPath)
+	}
+	t.Setenv("PATH", stubPath)
 	t.Setenv("CARD_CLIPBOARD_TEST", path)
 	entry, err := addCard("--clipboard")
 	if err != nil || entry.ID != hex.EncodeToString(d.cardID[:]) || entry.Hero != (cardHero{Kind: "default"}) {
