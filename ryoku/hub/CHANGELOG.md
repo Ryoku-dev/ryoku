@@ -404,6 +404,11 @@
   without a logout.
 
 ### Fixed
+- **A display's layout chip shows the layout applied to it (#932).** The
+  per-display tiling store read the window manager's workspace list first,
+  which a layout change does not refresh, so after the 3 s settle a chip fell
+  back to the old layout; the layout `ryoku-output-tiling` saved now comes
+  first (`components/window-behaviour/OutputTilingStore.qml`).
 - **The per-display tiling chips show the layout you picked.** On a second
   display, a chip kept its old value after a click, because the compositor
   sends no event for a layout change. The chip now shows the layout that was
