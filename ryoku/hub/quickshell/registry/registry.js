@@ -108,7 +108,7 @@ var pages = {
         keywords: ["sign in", "login", "keyring", "fingerprint", "security keys", "sudo", "pam", "fido"] },
 
     "power": { title: "Power & battery", category: "system", file: "Power",
-        keywords: ["power", "battery", "charge limit", "power saver", "idle", "sleep", "suspend", "lock after", "cpu", "epp", "aspm", "governor"] },
+        keywords: ["power", "battery", "charge limit", "power saver", "idle", "sleep", "suspend", "lock after", "cpu", "epp", "aspm", "governor", "lid"] },
     "graphics": { title: "Graphics", category: "system", file: "Graphics",
         keywords: ["graphics", "gpu", "nvidia", "amd", "hybrid", "mux", "passthrough", "vfio"] },
     "performance": { title: "Performance", category: "system", file: "Performance",

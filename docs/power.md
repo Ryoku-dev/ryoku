@@ -269,8 +269,8 @@ the external output instead.
 
 Some people want the machine to keep running with the lid shut even without a
 dock: a long build, a download, a compile while the laptop sits closed on a
-shelf. Turn on **Keep running with the lid closed** in the Hub's Machine page
-under **LID**, or from a terminal:
+shelf. Turn on **Keep running with the lid closed** in Settings › System ›
+Power & battery under **Lid**, or from a terminal:
 
 ```bash
 ryoku-power lid set keepRunningOnAc true

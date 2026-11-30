@@ -146,11 +146,12 @@ Item {
             return root.power && root.power.profiles.length > 0 && Schema.rows.some(x => x.cpu && root.power.tunable("profile." + root.shownMode + "." + x.cpu))
                 ? r : null;
 
-        if (r.cpu || r.battery || r.idle) {
+        if (r.cpu || r.battery || r.idle || r.lid) {
             if (!root.power)
                 return null;
             var key = r.cpu ? "profile." + root.shownMode + "." + r.cpu
-                : r.battery ? "battery." + r.battery : "idle." + r.idle;
+                : r.battery ? "battery." + r.battery
+                : r.lid ? "lid." + r.lid : "idle." + r.idle;
             var t = root.power.tunable(key);
             if (!t) {
                 // the idle switch says why the idle times are missing

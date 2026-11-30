@@ -5,6 +5,10 @@
 - **Hyakki is not a Settings page.** Apps no longer installs, turns on or
   removes it, and a finished update no longer offers to open it.
 ### Added
+- **Power & battery can keep a laptop running with the lid closed (#907).**
+  A Lid section, shown when the machine has one, holds the switch: plugged
+  in, a lid close locks and turns the built-in screen off instead of
+  sleeping; on battery it still sleeps (`schema/power.js`, `pages/Power.qml`).
 - **Sounds and Displays set the volume and brightness key steps (#916,
   #927).** Sounds › Volume keys takes `audio.volumeStep` (1 to 20%) and
   Displays › Brightness keys takes `display.brightnessStep` (1 to 25%), the
