@@ -14,22 +14,33 @@ func init() {
 		d.applyThemePolicy()
 	})
 	watchSetting("theme.staticTheme", func(d *daemon, key string, _ interface{}) {
-		if d.settingString("theme.policy") == "fixed" {
+		if colourPolicy(d) == "fixed" {
 			d.applyThemePolicy()
 		}
 	})
 	watchSetting("theme.customColors", func(d *daemon, key string, _ interface{}) {
-		if d.settingString("theme.policy") == "fixed" && d.settingString("theme.staticTheme") == "custom" {
+		if colourPolicy(d) == "fixed" && d.settingString("theme.staticTheme") == "custom" {
 			d.applyThemePolicy()
 		}
 	})
 	afterApply(rethemeAfterApply)
 }
 
+// colourPolicy is the single colour family. "off" was the old spelling of
+// Ryoku's own colours, kept so an existing settings file still loads.
+func colourPolicy(d *daemon) string {
+	p := d.settingString("theme.policy")
+	if p == "off" || p == "" {
+		return "ryoku"
+	}
+	return p
+}
+
 func (d *daemon) applyThemePolicy() {
-	switch d.settingString("theme.policy") {
+	switch colourPolicy(d) {
 	case "wallpaper":
 		shellTheme("Wallpaper")
+		shellColours("wallpaper")
 	case "fixed":
 		name := d.settingString("theme.staticTheme")
 		if name == "custom" {
@@ -41,14 +52,16 @@ func (d *daemon) applyThemePolicy() {
 			name = id
 		}
 		shellTheme(name)
-	case "off":
+		shellColours("wallpaper")
+	case "ryoku":
+		shellColours("ryoku")
 		setThemeFollow(false)
 	}
 }
 
 // The shell re-tints on every switch; this only re-asserts follow after something moved it off.
 func rethemeAfterApply(d *daemon, ev applyEvent) {
-	if d.settingString("theme.policy") != "wallpaper" {
+	if colourPolicy(d) != "wallpaper" {
 		return
 	}
 	if themeSourceHook != nil {

@@ -74,7 +74,7 @@ Item {
     }
     function toggleQuick(id) {
         if (id === "rotate") Daemon.call("settings.action", { id: "randomRotate" }, function () { drawer._refreshRotation() })
-        else if (id === "colours") Settings.set("theme.policy", Settings.value("theme.policy") === "wallpaper" ? "off" : "wallpaper")
+        else if (id === "colours") Settings.set("theme.policy", Settings.value("theme.policy") === "wallpaper" ? "ryoku" : "wallpaper")
         else if (id === "mute") Settings.set("wallpaperMute", Settings.value("wallpaperMute") !== true)
         else if (id === "optimise") Settings.set("performance.autoOptimizeImages", Settings.value("performance.autoOptimizeImages") !== true)
     }
