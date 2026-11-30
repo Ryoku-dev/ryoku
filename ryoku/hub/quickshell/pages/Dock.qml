@@ -127,11 +127,19 @@ Item {
             width: parent.width
             spacing: LithicTokens.space.s3
             ScreenshotGallery {
+                id: dockPictures
                 width: parent.width
                 visible: root.currentScreenshots.length > 0
-                screenshots: root.currentScreenshots
+                images: root.currentScreenshots
                 title: root.dockOptions.find(d => d.value === root.currentDock)?.label || root.currentDock
                 showCover: false
+                onEnlarge: index => dockViewer.view(index)
+            }
+            PictureDialog {
+                id: dockViewer
+                parent: root.hub.overlayItem
+                heading: dockPictures.title
+                images: dockPictures.images
             }
             Label {
                 width: parent.width

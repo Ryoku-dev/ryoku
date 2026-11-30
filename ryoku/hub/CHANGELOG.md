@@ -404,6 +404,20 @@
   without a logout.
 
 ### Fixed
+- **Closing a screenshot leaves Settings clickable, and pictures open in
+  one dialog.** The enlarged screenshot was a second dialog parented to the
+  window's overlay, and a Lithic dialog left its hidden preview plane there;
+  the overlay stayed shown and took every click until Settings was restarted.
+  The plane now joins its parent only for an embedded preview
+  (`docs/lithic/library/qml/Lithic/Dialog.qml`, `Popover.qml`). A design's
+  detail now fits the window, at most 860 wide and 90% high, with its body
+  scrolling above an action row that stays in sight. Enlarging a picture,
+  next and previous swap the details for a viewer in the same dialog: the
+  wheel zooms at the pointer from fitted to 400%, a drag pans, a double click
+  goes between fitted and actual size, and Escape goes back to the details
+  first. Subshells, Bar, Dock and App launcher share it
+  (`components/shells/PictureDialog.qml`, `ImageViewer.qml`,
+  `ScreenshotGallery.qml`, `ShellDetailDialog.qml`).
 - **A display's layout chip shows the layout applied to it (#932).** The
   per-display tiling store read the window manager's workspace list first,
   which a layout change does not refresh, so after the 3 s settle a chip fell

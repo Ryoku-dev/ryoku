@@ -353,6 +353,8 @@ Role-aware text.
 - Never derive implicit size from `childrenRect` when those children anchor to the parent. That creates a size binding loop. Measure explicit child implicit sizes instead.
 - Use `glyph`, not `icon`, on an `AbstractButton` subclass. The template `icon` property is final.
 - Qt Quick overlays draw in the window `Overlay` layer. A gallery cannot rely on normal child stacking to capture them, so use the component's `previewOpen` or `previewEmbedded` flag.
+- Never leave an ordinary item in the window `Overlay`: it keeps the overlay shown, and a shown overlay takes every press in the window. A `Dialog` or `Popover` may be parented to `Overlay.overlay`; its preview plane joins the parent only while `previewEmbedded` is set.
+- Qt 6.12 still draws a `Shape`, so every `CutRect`, that has scrolled wholly outside a clipping `Flickable` or `ListView`; one partly inside is clipped. Hide plates outside the visible band (`ScreenshotGallery`'s `shownTop`/`shownBottom` in the Hub) rather than relying on `clip`.
 
 ## Component reference
 

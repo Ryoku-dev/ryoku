@@ -3,5 +3,7 @@ ShellGallery 1.0 ShellGallery.qml
 ShellDetailDialog 1.0 ShellDetailDialog.qml
 ShellPreviews 1.0 ShellPreviews.qml
 ScreenshotGallery 1.0 ScreenshotGallery.qml
+ImageViewer 1.0 ImageViewer.qml
+PictureDialog 1.0 PictureDialog.qml
 ComponentCatalog 1.0 ComponentCatalog.qml
 ComponentDesignShelf 1.0 ComponentDesignShelf.qml

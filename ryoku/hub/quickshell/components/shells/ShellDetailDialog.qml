@@ -3,82 +3,87 @@ import Lithic
 import Ryoku.Ui.Singletons
 
 // the shell item's detail, opened by clicking its card: the preview large, the
-// description, what it costs, and the action. Escape or clicking the paper
-// closes it and returns the keys to the card.
-Dialog {
+// description, what it costs, and the action, which stays in sight however small the
+// window. A picture enlarges in this same dialog; Escape goes back to the details, then
+// closes and returns the keys to the card.
+PictureDialog {
     id: root
 
     required property var card
     required property var catalog
-    property Item opener: null
 
-    title: card ? card.name : ""
-    dialogWidth: LithicTokens.size.settingsExpandedMax
-    actions: root.action ? [{ text: root.actionText, kind: root.actionKind }] : []
+    heading: card ? card.name : ""
+    images: root.pictures
+    footerActions: root.action ? [{ text: root.actionText, kind: root.actionKind }] : []
 
+    readonly property var shots: card ? catalog.screenshots(card) : []
+    readonly property var pictures: root.shots.length > 0 ? root.shots : root.card && root.card.art ? [root.card.art] : []
     readonly property string action: card ? catalog.actionOf(card) : ""
     readonly property string actionText: catalog.actionText(action)
     readonly property string actionKind: action === "install" || action === "update" ? "line" : "tonal"
 
     signal act(string id, string action)
 
-    Column {
-        width: parent.width
+    onFooterTriggered: root.act(root.card.id, root.action)
 
-        ScreenshotGallery {
-            width: parent.width
-            title: root.card ? root.card.name : ""
-            cover: root.card ? root.card.art || "" : ""
-            screenshots: root.card ? root.catalog.screenshots(root.card) : []
-        }
-
-        Item { width: 1; height: LithicTokens.space.s4 }
-
-        Label {
-            width: parent.width
-            text: root.describe()
-            typeRole: "body"
-            inkRole: "fg2"
-            wrapMode: Text.Wrap
-            elide: Text.ElideNone
-        }
-
-        Item { width: 1; height: root.facts.length > 0 ? LithicTokens.space.s4 : 0 }
-
+    details: Component {
         Column {
-            width: parent.width
-            spacing: LithicTokens.space.s2
-            visible: root.facts.length > 0
+            ScreenshotGallery {
+                width: parent.width
+                title: root.card ? root.card.name : ""
+                images: root.pictures
+                heroMax: Math.max(160, root.bodyRoom * 0.45)
+                shownTop: root.detailsTop - y
+                shownBottom: root.detailsBottom - y
+                onEnlarge: index => root.view(index)
+            }
 
-            Repeater {
-                model: root.facts
+            Item { width: 1; height: LithicTokens.space.s4 }
 
-                Row {
-                    required property var modelData
-                    width: parent.width
-                    spacing: LithicTokens.space.s3
+            Label {
+                width: parent.width
+                text: root.describe()
+                typeRole: "body"
+                inkRole: "fg2"
+                wrapMode: Text.Wrap
+                elide: Text.ElideNone
+            }
 
-                    Label {
-                        width: 140
-                        text: modelData.key
-                        typeRole: "caption"
-                        inkRole: "fg3"
-                    }
+            Item { width: 1; height: root.facts.length > 0 ? LithicTokens.space.s4 : 0 }
 
-                    Label {
-                        width: parent.width - 140 - LithicTokens.space.s3
-                        text: modelData.value
-                        typeRole: "body"
-                        inkRole: "fg"
-                        wrapMode: Text.Wrap
-                        elide: Text.ElideNone
+            Column {
+                width: parent.width
+                spacing: LithicTokens.space.s2
+                visible: root.facts.length > 0
+
+                Repeater {
+                    model: root.facts
+
+                    Row {
+                        required property var modelData
+                        width: parent.width
+                        spacing: LithicTokens.space.s3
+
+                        Label {
+                            width: 140
+                            text: modelData.key
+                            typeRole: "caption"
+                            inkRole: "fg3"
+                        }
+
+                        Label {
+                            width: parent.width - 140 - LithicTokens.space.s3
+                            text: modelData.value
+                            typeRole: "body"
+                            inkRole: "fg"
+                            wrapMode: Text.Wrap
+                            elide: Text.ElideNone
+                        }
                     }
                 }
             }
         }
     }
-
-    onActionTriggered: root.act(root.card.id, root.action)
 
     function describe() {
         if (!card)

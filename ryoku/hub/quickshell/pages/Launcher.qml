@@ -142,11 +142,19 @@ Item {
             }
 
             ScreenshotGallery {
+                id: launcherPictures
                 width: parent.width
-                screenshots: launcherPreview.card ? launcherPreview.card.screenshots || [] : []
+                images: launcherPreview.card ? launcherPreview.card.screenshots || [] : []
                 title: launcherPreview.card ? launcherPreview.card.name : ""
                 showCover: false
                 visible: images.length > 0
+                onEnlarge: index => launcherViewer.view(index)
+            }
+            PictureDialog {
+                id: launcherViewer
+                parent: root.hub.overlayItem
+                heading: launcherPictures.title
+                images: launcherPictures.images
             }
 
             DesignChooser {

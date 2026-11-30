@@ -229,9 +229,12 @@ T.Dialog {
         }
     }
 
+    // only an embedded preview puts the plane in the parent: a dialog parented to the window's
+    // overlay would otherwise leave this hidden item there, and the overlay, shown while it has any
+    // child, then takes every press in the window after the dialog closes
     DialogPlane {
         id: previewPlane
-        parent: root.parent
+        parent: root.previewEmbedded && root.parent ? root.parent : null
         visible: root.previewEmbedded
         x: root.x
         y: root.y

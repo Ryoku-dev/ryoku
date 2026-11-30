@@ -204,9 +204,11 @@ T.Popup {
         restoreMode: Binding.RestoreBindingOrValue
     }
 
+    // in the parent only for an embedded preview: a hidden item left in the window's overlay keeps
+    // the overlay shown, and it then takes every press in the window
     Item {
         id: previewHost
-        parent: root.parent
+        parent: root.previewEmbedded && root.parent ? root.parent : null
         visible: root.previewEmbedded
         x: root.placementPosition.x
         y: root.placementPosition.y

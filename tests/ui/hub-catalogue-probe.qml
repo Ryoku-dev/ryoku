@@ -1,4 +1,5 @@
 import QtQuick
+import QtQuick.Controls as C
 import Quickshell
 import "components/shells" as Shells
 import "Singletons" as HubState
@@ -15,14 +16,23 @@ ShellRoot {
         implicitWidth: 1180
         implicitHeight: 760
         Column {
+            id: stage
             anchors.fill: parent
+            readonly property Item windowOverlay: C.Overlay.overlay
             Shells.ShellGallery { id: gallery; width: parent.width; catalog: choices }
             Shells.ScreenshotGallery {
                 id: pictures
                 width: 600
-                screenshots: choices.card("subshells/paper/paper-dock")?.screenshots || []
+                images: choices.card("subshells/paper/paper-dock")?.screenshots || []
                 title: "Paper Dock"
                 showCover: false
+                onEnlarge: index => viewer.view(index)
+            }
+            Shells.PictureDialog {
+                id: viewer
+                parent: stage
+                heading: pictures.title
+                images: pictures.images
             }
         }
     }
@@ -69,19 +79,36 @@ ShellRoot {
                 return;
             }
             if (root.phase === 3) {
-                if (!pictures.modalOpen || !pictures.modalImageReady) return;
-                pictures.actualPixels = true;
-                root.check(pictures.modalImageReady, "actual-size view keeps the loaded image");
-                pictures.step(1);
-                root.check(pictures.currentIndex === 1, "modal next image");
-                root.check(!pictures.actualPixels, "next image resets fitted view");
-                pictures.step(1);
-                root.check(pictures.currentIndex === 0, "modal wraps images");
-                choices.install("subshells/new-shell/new-dock", "install");
+                if (!viewer.opened || !viewer.viewer.imageReady) return;
+                const shown = viewer.viewer;
+                root.check(viewer.viewing, "a thumbnail opens the viewer");
+                root.check(viewer.height <= stage.height * 0.9 + 1, "the dialog fits the window");
+                root.check(shown.fitted && shown.zoomPercent > 0, "a picture opens fitted");
+                shown.zoomAt(shown.goalZoom * 2, 10, 10, false);
+                root.check(!shown.fitted && Math.abs(shown.goalZoom - shown.fitScale * 2) < 0.001, "zoom doubles at the pointer");
+                shown.zoomAt(100, 10, 10, false);
+                root.check(shown.goalZoom === shown.maxScale, "zoom stops at its largest");
+                shown.fit(false);
+                root.check(shown.fitted && shown.goalZoom === shown.fitScale, "Fit goes back");
+                shown.step(1);
+                root.check(shown.currentIndex === 1, "viewer next image");
+                root.check(shown.fitted, "next image opens fitted");
+                shown.step(1);
+                root.check(shown.currentIndex === 0, "viewer wraps images");
+                pictures.show(1);
+                root.check(viewer.opened && shown.currentIndex === 1, "another thumbnail moves the open viewer");
+                viewer.close();
                 root.phase = 4;
                 return;
             }
             if (root.phase === 4) {
+                if (viewer.visible) return;
+                root.check(!stage.windowOverlay.visible, "a closed dialog leaves the window's overlay empty, so clicks reach the page");
+                choices.install("subshells/new-shell/new-dock", "install");
+                root.phase = 5;
+                return;
+            }
+            if (root.phase === 5) {
                 if (choices.busyId !== "") return;
                 if (!choices.card("subshells/new-shell/new-dock").installed) return;
                 root.check(HubState.Changes.undoStack.every(c => c.bind.key === "dock.design"), "install never applies a preset");
@@ -89,7 +116,7 @@ ShellRoot {
                 root.check(rawCatalogue.catalogError !== "", "malformed response exposes retry message");
                 rawCatalogue.catalogueCards('{"categories":[{"id":"subshells"}],"items":[]}', "subshells");
                 root.check(rawCatalogue.catalogError === "", "valid response clears catalogue error");
-                console.log("HUB-CATALOGUE-PASS search, independent use, owner installation, paused gate and screenshot modal");
+                console.log("HUB-CATALOGUE-PASS search, independent use, owner installation, paused gate and picture viewer");
                 Qt.quit();
             }
         }
