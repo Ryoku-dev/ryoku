@@ -640,8 +640,10 @@ func setBorderColors(active, inactive string) error {
 	if len(parts) == 0 {
 		return fmt.Errorf("act %s: no usable colour in %q/%q", wm.ActionBorderColors, active, inactive)
 	}
-	if err := writeHyprColorsLua(active, inactive); err != nil {
-		return err
+	if hyprRGB(active) != "" && hyprRGB(inactive) != "" {
+		if err := writeHyprColorsLua(active, inactive); err != nil {
+			return err
+		}
 	}
 	return evalLua("hl.config({general={" + strings.Join(parts, ",") + "}})")
 }

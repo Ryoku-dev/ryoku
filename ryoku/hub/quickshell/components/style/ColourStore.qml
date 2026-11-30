@@ -13,7 +13,7 @@ QtObject {
     property string staticTheme: "Nord Dark"
     property var schemes: []
     property var config: Live.config("ryogami.json")
-    // Keyed by settingKey -> { running: bool, pending: object|null } so rapid edits coalesce cleanly.
+    // Keyed by settingKey -> { running, pending, awaitingValue, skippedConfig, reconcileSeq } so rapid edits coalesce cleanly.
     property var _writes: ({})
     property int _inFlightCount: 0
     readonly property bool unsettled: store._inFlightCount > 0
@@ -182,7 +182,7 @@ QtObject {
                 done(false, I18n.tr("Unknown colour source."));
                 return;
             }
-            if (v === store.policy || (store.policy === "off" && v === "ryoku")) {
+            if (!store._writeBusy("theme.policy") && (v === store.policy || (store.policy === "off" && v === "ryoku"))) {
                 done(true, "");
                 return;
             }
@@ -195,7 +195,7 @@ QtObject {
                 done(false, I18n.tr("Choose a colour scheme."));
                 return;
             }
-            if (v === store.staticTheme) {
+            if (!store._writeBusy("theme.staticTheme") && v === store.staticTheme) {
                 done(true, "");
                 return;
             }

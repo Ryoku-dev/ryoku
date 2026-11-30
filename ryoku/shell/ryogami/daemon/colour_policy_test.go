@@ -124,6 +124,12 @@ func TestMigrateColourPolicyEdgeCases(t *testing.T) {
 			ryogamiJSON: `{"theme":{"policy":"fixed"}}`,
 			want:        "ryoku",
 		},
+		{
+			name:        "non-string policy does not panic and falls back to shell family",
+			shellJSON:   `{"theme":{"colours":"wallpaper"}}`,
+			ryogamiJSON: `{"theme":{"policy":{"unexpected":true}}}`,
+			want:        "wallpaper",
+		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			d := setupColourMigrationTest(t, tc.shellJSON, tc.ryogamiJSON)
@@ -250,8 +256,22 @@ func TestApplyThemePolicySerializesAndLatestWins(t *testing.T) {
 		t.Fatalf("final shell.json = (theme=%q, colours=%q), want (Wallpaper, ryoku); log=%v", theme, colours, log)
 	}
 	mu.Lock()
-	defer mu.Unlock()
 	if len(log) != 3 || log[0] != "theme Nord Dark" || log[1] != "theme Wallpaper" || log[2] != "colours ryoku" {
+		mu.Unlock()
 		t.Fatalf("unexpected command order: %v, want [theme Nord Dark, theme Wallpaper, colours ryoku]", log)
+	}
+	log = nil
+	mu.Unlock()
+
+	// syncThemePolicy reconciles a drifted shell.json colour mirror through the same worker.
+	if err := os.WriteFile(shellPath(), []byte(`{"theme":{"theme":"Wallpaper","colours":"wallpaper"}}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := d.runAction("syncThemePolicy", nil); err != nil {
+		t.Fatalf("syncThemePolicy failed: %v", err)
+	}
+	colours, _ = readShellTheme()
+	if colours != "ryoku" {
+		t.Fatalf("after syncThemePolicy, colours = %q, want ryoku", colours)
 	}
 }

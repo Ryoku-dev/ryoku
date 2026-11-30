@@ -46,14 +46,12 @@ func resolveMigratedColourPolicy(tree map[string]interface{}) string {
 	if !exists {
 		return family
 	}
-	switch cur {
-	case "fixed":
-		if family == "wallpaper" {
-			return "fixed"
-		}
+	policy, ok := cur.(string)
+	if !ok {
 		return family
-	case "off":
-		return family
+	}
+	if policy == "fixed" && family == "wallpaper" {
+		return "fixed"
 	}
 	return family
 }

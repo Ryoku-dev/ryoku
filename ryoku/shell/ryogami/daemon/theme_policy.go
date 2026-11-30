@@ -24,6 +24,11 @@ func init() {
 		}
 	})
 	afterApply(rethemeAfterApply)
+	registerAction("syncThemePolicy", func(d *daemon, _ map[string]interface{}) (interface{}, error) {
+		d.applyThemePolicy()
+		d.waitThemePolicy()
+		return map[string]interface{}{"ok": true}, nil
+	})
 }
 
 // colourPolicy is the single colour family. "off" was the old spelling of
