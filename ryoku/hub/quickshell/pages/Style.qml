@@ -18,7 +18,7 @@ Item {
     readonly property var schemeOptions: {
         Changes.revision;
         var s = Changes.stores["colours"];
-        return s ? s.schemes : [];
+        return s ? s.read("schemes") : [];
     }
 
     readonly property var designRow: Schema.rows.find(r => r.id === "design")

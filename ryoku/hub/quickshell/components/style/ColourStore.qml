@@ -13,6 +13,16 @@ QtObject {
     property var schemes: []
     property int policyGeneration: 0
     property int themeGeneration: 0
+    property var config: Live.config("ryogami.json")
+
+    onConfigChanged: {
+        var theme = store.config && store.config.theme;
+        if (theme && typeof theme.policy === "string")
+            store.policy = theme.policy === "off" ? "ryoku" : theme.policy;
+        if (theme && typeof theme.staticTheme === "string")
+            store.staticTheme = theme.staticTheme;
+        Changes.touch();
+    }
 
     function read(key) {
         if (key === "policy")
@@ -24,6 +34,25 @@ QtObject {
         return undefined;
     }
 
+    function commitSetting(localKey, genKey, settingKey, nextValue, errMsg, done) {
+        var before = store[localKey];
+        var generation = store[genKey] + 1;
+        store[genKey] = generation;
+        store[localKey] = nextValue;
+        Changes.touch();
+        Changes.run(["ryogami", "settings", "set", settingKey, nextValue], function (ok) {
+            if (generation !== store[genKey]) {
+                done(true, "");
+                return;
+            }
+            if (!ok) {
+                store[localKey] = before;
+                Changes.touch();
+            }
+            done(ok, ok ? "" : errMsg);
+        });
+    }
+
     function write(key, value, done) {
         var v = String(value === undefined || value === null ? "" : value);
         if (key === "policy") {
@@ -31,25 +60,12 @@ QtObject {
                 done(false, I18n.tr("Unknown colour source."));
                 return;
             }
-            var before = store.policy;
-            if (v === before || (before === "off" && v === "ryoku")) {
+            if (v === store.policy || (store.policy === "off" && v === "ryoku")) {
                 done(true, "");
                 return;
             }
-            var generation = ++store.policyGeneration;
-            store.policy = v;
-            Changes.touch();
-            Changes.run(["ryogami", "settings", "set", "theme.policy", v], function (ok) {
-                if (generation !== store.policyGeneration) {
-                    done(true, "");
-                    return;
-                }
-                if (!ok) {
-                    store.policy = before;
-                    Changes.touch();
-                }
-                done(ok, ok ? "" : I18n.tr("The colour source did not change. Check that Ryogami is running."));
-            });
+            store.commitSetting("policy", "policyGeneration", "theme.policy", v,
+                I18n.tr("The colour source did not change. Check that Ryogami is running."), done);
             return;
         }
         if (key === "staticTheme") {
@@ -57,25 +73,12 @@ QtObject {
                 done(false, I18n.tr("Choose a colour scheme."));
                 return;
             }
-            var previous = store.staticTheme;
-            if (v === previous) {
+            if (v === store.staticTheme) {
                 done(true, "");
                 return;
             }
-            var themeGeneration = ++store.themeGeneration;
-            store.staticTheme = v;
-            Changes.touch();
-            Changes.run(["ryogami", "settings", "set", "theme.staticTheme", v], function (ok) {
-                if (themeGeneration !== store.themeGeneration) {
-                    done(true, "");
-                    return;
-                }
-                if (!ok) {
-                    store.staticTheme = previous;
-                    Changes.touch();
-                }
-                done(ok, ok ? "" : I18n.tr("The fixed palette did not change. Check that Ryogami is running."));
-            });
+            store.commitSetting("staticTheme", "themeGeneration", "theme.staticTheme", v,
+                I18n.tr("The fixed palette did not change. Check that Ryogami is running."), done);
             return;
         }
         done(false, "");
@@ -98,17 +101,6 @@ QtObject {
             store.schemes = options;
             Changes.touch();
         });
-    }
-
-    property var config: Live.config("ryogami.json")
-    onConfigChanged: {
-        var p = store.config && store.config.theme ? store.config.theme.policy : undefined;
-        if (typeof p === "string")
-            store.policy = p === "off" ? "ryoku" : p;
-        var name = store.config && store.config.theme ? store.config.theme.staticTheme : undefined;
-        if (typeof name === "string")
-            store.staticTheme = name;
-        Changes.touch();
     }
 
     Component.onCompleted: {
