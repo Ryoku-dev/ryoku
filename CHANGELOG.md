@@ -15,7 +15,8 @@ for finer detail.
   longer wakes a sleeping discrete GPU. Stage's resource poller skips its own
   `nvidia-smi` on a suspended card for the same reason, and it treats the GPU as
   NVIDIA only when `nvidia-smi` is installed, so a nouveau machine keeps its AMD
-  or Intel reading.
+  or Intel reading. Stage asks `ryoku-shell gpu` which card that is and whether
+  the query may run, so the QML poller does not read the driver or runtime state.
 
 ### Added
 - QS Bar adds per-monitor workspace isolation (`isolateMonitors`), allowing

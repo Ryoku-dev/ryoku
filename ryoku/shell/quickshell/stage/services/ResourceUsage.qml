@@ -407,35 +407,19 @@ Singleton {
         }
     }
 
-    // GPU model + vendor detection in one shot. Previously nvidia-smi was
-    // called on every model fetch AND in an infinite loop. Now we run
-    // nvidia-smi at most once on boot, and only for one awake card. Without
-    // nvidia-smi this returns failure so detection continues to AMD or Intel.
-    // A suspended proprietary card is named from lspci so the query cannot wake it.
+    // GPU model + vendor detection in one shot. NVIDIA selection and the
+    // suspend check live in `ryoku-shell gpu model`. This script does not read
+    // driver or runtime_status for that card. The command returns failure
+    // without nvidia-smi, so detection continues to AMD or Intel. A suspended
+    // proprietary card is named from lspci inside the command, so the query
+    // cannot wake it.
     Process {
         id: gpuModelProc
         command: ["bash", "-c",
             "detect_nvidia() { " +
-            "  command -v nvidia-smi >/dev/null 2>&1 || return 1; " +
-            "  pci=\"\"; " +
-            "  for card in /sys/class/drm/card*/device; do " +
-            "    name=${card%/device}; name=${name##*/}; " +
-            "    case \"$name\" in card*[!0-9]*) continue ;; esac; " +
-            "    grep -q \"DRIVER=nvidia\" \"$card/uevent\" 2>/dev/null || continue; " +
-            "    if [ \"$(cat \"$card/power/runtime_status\" 2>/dev/null)\" = \"suspended\" ]; then continue; fi; " +
-            "    pci=$(sed -n 's/^PCI_SLOT_NAME=//p' \"$card/uevent\" | head -n1); " +
-            "    [ -n \"$pci\" ] && break; " +
-            "  done; " +
-            "  if [ -n \"$pci\" ]; then " +
-            "    gname=$(nvidia-smi -i \"$pci\" --query-gpu=name --format=csv,noheader 2>/dev/null | head -n1); " +
-            "    if [ -n \"$gname\" ]; then echo \"NVIDIA|$gname\"; return 0; fi; " +
-            "  fi; " +
-            "  if lspci 2>/dev/null | grep -iq nvidia; then " +
-            "    model=$(lspci 2>/dev/null | grep -i -m1 nvidia | sed 's/.*: //'); " +
-            "    [ -z \"$model\" ] && model='NVIDIA GPU'; " +
-            "    echo \"NVIDIA|$model\"; return 0; " +
-            "  fi; " +
-            "  return 1; " +
+            "  command -v ryoku-shell >/dev/null 2>&1 || return 1; " +
+            "  model=$(ryoku-shell gpu model 2>/dev/null) || return 1; " +
+            "  printf '%s\\n' \"$model\"; " +
             "}; " +
             "detect_amd() { " +
             "  for card in /sys/class/drm/card*/device; do " +
@@ -643,25 +627,18 @@ Singleton {
         }
     }
 
-    // A suspended card is left alone: nvidia-smi powers that GPU back on.
-    // The query names one PCI id, the first NVIDIA card that is awake, so a
+    // A suspended card is left alone. `ryoku-shell gpu sample` prints "0, 0"
+    // and does not run nvidia-smi while every proprietary card sleeps. The
+    // command names one PCI id, the first NVIDIA card that is awake, so a
     // sleeping card is neither woken nor allowed to hide an active one.
-    // While every NVIDIA card sleeps the readout stays at zero.
     Process {
         id: gpuMonitorProc
         command: ["bash", "-c",
-            "if [ \"$GPUVENDOR\" = \"nvidia\" ] && command -v nvidia-smi >/dev/null 2>&1; then " +
-            "  pci=\"\"; " +
-            "  for card in /sys/class/drm/card*/device; do " +
-            "    name=${card%/device}; name=${name##*/}; " +
-            "    case \"$name\" in card*[!0-9]*) continue ;; esac; " +
-            "    grep -q \"DRIVER=nvidia\" \"$card/uevent\" 2>/dev/null || continue; " +
-            "    if [ \"$(cat \"$card/power/runtime_status\" 2>/dev/null)\" = \"suspended\" ]; then continue; fi; " +
-            "    pci=$(sed -n 's/^PCI_SLOT_NAME=//p' \"$card/uevent\" | head -n1); " +
-            "    [ -n \"$pci\" ] && break; " +
-            "  done; " +
-            "  if [ -z \"$pci\" ]; then echo \"0, 0\"; exit 0; fi; " +
-            "  nvidia-smi -i \"$pci\" --query-gpu=utilization.gpu,temperature.gpu --format=csv,noheader,nounits 2>/dev/null; " +
+            "if [ \"$GPUVENDOR\" = \"nvidia\" ]; then " +
+            "  if command -v ryoku-shell >/dev/null 2>&1; then " +
+            "    ryoku-shell gpu sample 2>/dev/null && exit 0; " +
+            "  fi; " +
+            "  echo \"0, 0\"; " +
             "elif [ \"$GPUVENDOR\" = \"intel\" ]; then " +
             "  temp=0; " +
             "  for hw in /sys/class/hwmon/hwmon*; do " +
