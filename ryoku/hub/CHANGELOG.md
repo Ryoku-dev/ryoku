@@ -104,6 +104,10 @@
   without a logout.
 
 ### Fixed
+- **Input opens again.** The touchpad gesture list's loader assigned its own
+  `implicitHeight`, which a Loader keeps read-only, so on Qt 6.12 the whole
+  page failed to build and the Hub stayed on the previous page
+  (`pages/InputPage.qml`).
 - **Typing in the Keybinds search no longer flashes the shortcut cards.**
   The search rebuilds its cards on every keystroke, and the grid placed them
   a frame or two late, so each key showed every card stacked at the top left
