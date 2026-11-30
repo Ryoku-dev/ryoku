@@ -21,3 +21,10 @@ test("desktop exposes a real subshell page and every page occurs once", () => {
     assert.equal(ids.length, new Set(ids).size);
     for (const id of ids) assert.ok(registry.pages[id], id);
 });
+
+test("the new pages carry their header gloss and navigation mark", () => {
+    for (const id of ["dock", "subshells"]) {
+        assert.ok(registry.gloss(id), id + " gloss");
+        assert.notEqual(registry.page(id).glyph, "article", id + " glyph");
+    }
+});

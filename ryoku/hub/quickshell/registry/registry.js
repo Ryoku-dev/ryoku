@@ -208,7 +208,7 @@ var kanji = {
     "connections": "接続", "apps": "応用", "accounts": "利用者", "system": "系統",
     "style": "様式", "wallpaper-colours": "壁紙", "window-style": "窓飾", "fonts-icons": "書体",
     "animations": "動き", "lock-screen": "施錠",
-    "bar": "帯", "desktop-dock": "卓上", "quick-settings": "早設", "notifications": "通知",
+    "subshells": "副殻", "bar": "帯", "dock": "船渠", "desktop-dock": "卓上", "quick-settings": "早設", "notifications": "通知",
     "sounds": "音", "launcher": "起動", "clipboard": "写し", "game-bar": "遊戯",
     "window-behaviour": "配置", "shortcuts": "操作", "app-rules": "規則", "window-manager": "合成",
     "displays": "画面", "keyboard": "鍵盤", "mouse-touchpad": "指針",
@@ -228,7 +228,7 @@ function gloss(id) {
 var glyphs = {
     "style": "style", "wallpaper-colours": "wallpaper", "window-style": "rounded_corner", "fonts-icons": "match_case",
     "animations": "animation", "lock-screen": "lock",
-    "bar": "toolbar", "desktop-dock": "dock_to_bottom", "quick-settings": "toggle_on",
+    "subshells": "dashboard_customize", "bar": "toolbar", "dock": "call_to_action", "desktop-dock": "dock_to_bottom", "quick-settings": "toggle_on",
     "notifications": "notifications", "sounds": "volume_up", "launcher": "manage_search",
     "clipboard": "content_paste", "game-bar": "sports_esports",
     "window-behaviour": "view_quilt", "shortcuts": "keyboard_command_key", "app-rules": "rule",
