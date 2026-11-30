@@ -20,7 +20,7 @@ Row {
         width: 62 * Theme.scale
         implicitWidth: 62 * Theme.scale
         tooltip: island.bar.followWall ? I18n.tr("Colours follow the wallpaper") : I18n.tr("Take colours from the wallpaper")
-        onTriggered: Settings.set("theme.policy", island.bar.followWall ? "off" : "wallpaper")
+        onTriggered: Settings.set("theme.policy", island.bar.followWall ? "ryoku" : "wallpaper")
         CutRect {
             anchors.fill: parent
             cut: LithicTokens.cut.small * Theme.scale
