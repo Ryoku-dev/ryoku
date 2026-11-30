@@ -6,20 +6,14 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 )
 
-// migrateLegacyShellProducts converts bar styles installed as loose files
-// under $XDG_DATA_HOME/ryoku/barstyles/<id>/ by earlier Ryoku releases. The
-// old payload has the old store's layout, which the shell can no longer load,
-// so a verified loose install is reinstalled from the catalogue as a packed
-// item, in subshells/ when the catalogue lists the id there, else in
-// barstyles/, and only then is the loose copy deleted. barStyle keeps its
-// value, because the id is unchanged. A paused catalogue item still migrates:
-// the user already has it. An id the catalogue no longer offers is removed and
-// barStyle falls back to orpheus. While the catalogue cannot be read nothing
-// is touched, and the next run tries again. A modified payload stays where it
-// is. The old barstyle-views copies and barstyles.json index are removed.
+// migrateLegacyShellProducts moves verified legacy barstyles receipts into
+// the subshells catalogue, preserving selections. Both packed and loose
+// installs migrate only after the replacement is verified. Modified payloads
+// stay in place; an unreachable catalogue is retried on the next load.
 func migrateLegacyShellProducts(ctx context.Context, cache *Cache) error {
 	if cache == nil {
 		return fmt.Errorf("shell migration cache is nil")
@@ -52,8 +46,7 @@ func migrateLegacyShellProducts(ctx context.Context, cache *Cache) error {
 	return errors.Join(problems...)
 }
 
-// legacyShellReceipts are the barstyles receipts that own loose files instead
-// of a bundle.
+// legacyShellReceipts includes loose and packed installs in the retired folder.
 func legacyShellReceipts() ([]Receipt, error) {
 	entries, err := os.ReadDir(filepath.Join(storeStateDir(), "barstyles"))
 	if os.IsNotExist(err) {
@@ -72,7 +65,7 @@ func legacyShellReceipts() ([]Receipt, error) {
 			continue
 		}
 		receipt, err := readReceipt("barstyles", id)
-		if err != nil || receipt.Shell != nil {
+		if err != nil {
 			continue
 		}
 		receipts = append(receipts, receipt)
@@ -80,12 +73,12 @@ func legacyShellReceipts() ([]Receipt, error) {
 	return receipts, nil
 }
 
-// loadShellRegistries reads the subshells and barstyles registries live. A
+// loadShellRegistries reads the unified subshells registry live. A
 // cached or missing registry is an error: deciding that an id is gone needs
 // the current catalogue.
 func loadShellRegistries(ctx context.Context, cache *Cache) (map[string][]ProductEntry, error) {
 	registries := map[string][]ProductEntry{}
-	for _, category := range []string{"subshells", "barstyles"} {
+	for _, category := range []string{"subshells"} {
 		entries, state, err := loadProductRegistry(ctx, cache, category, true)
 		if err != nil {
 			return nil, err
@@ -98,11 +91,11 @@ func loadShellRegistries(ctx context.Context, cache *Cache) (map[string][]Produc
 	return registries, nil
 }
 
-// shellCatalogueEntry finds id in the catalogue, subshells first.
+// shellCatalogueEntry finds an offered id in the unified catalogue.
 func shellCatalogueEntry(registries map[string][]ProductEntry, id string) (string, ProductEntry, bool) {
-	for _, category := range []string{"subshells", "barstyles"} {
+	for _, category := range []string{"subshells"} {
 		for _, entry := range registries[category] {
-			if entry.ID == id {
+			if entry.ID == id && !retiredOffering(category, entry.ID) {
 				return category, entry, true
 			}
 		}
@@ -112,6 +105,9 @@ func shellCatalogueEntry(registries map[string][]ProductEntry, id string) (strin
 
 func migrateLegacyShellReceipt(ctx context.Context, cache *Cache, registries map[string][]ProductEntry, legacy Receipt) error {
 	category, entry, offered := shellCatalogueEntry(registries, legacy.ID)
+	if legacy.Shell != nil && (!offered || category == legacy.Category) {
+		return nil
+	}
 	if !offered {
 		return removeProduct(ctx, "barstyles", legacy.ID)
 	}
@@ -119,25 +115,20 @@ func migrateLegacyShellReceipt(ctx context.Context, cache *Cache, registries map
 	if err != nil {
 		return err
 	}
-	matches, err := destinationMatchesReceipt(oldDestination, legacy)
+	matches, err := shellMigrationMatchesReceipt(oldDestination, legacy)
 	if err != nil {
 		return err
 	}
 	if !matches {
 		return fmt.Errorf("installed files differ from their receipt; left in place")
 	}
-	// In barstyles/ the install is an ordinary update of the legacy receipt:
-	// the transaction swaps the whole folder for the verified bundle.
 	if err := migrateProduct(ctx, cache, category, entry); err != nil {
 		return err
-	}
-	if category == "barstyles" {
-		return nil
 	}
 	return removeLegacyShellInstall(legacy, oldDestination)
 }
 
-// removeLegacyShellInstall deletes a verified loose install and its receipt
+// removeLegacyShellInstall deletes a verified install and its receipt
 // without the removal transaction, which would also reset barStyle.
 func removeLegacyShellInstall(legacy Receipt, destination string) error {
 	unlock, err := lockTree(storeTransactionLockPath())
@@ -152,16 +143,59 @@ func removeLegacyShellInstall(legacy Receipt, destination string) error {
 	if err != nil {
 		return err
 	}
-	if current.Shell != nil || current.Version != legacy.Version {
+	if !reflect.DeepEqual(current, legacy) {
 		return nil
 	}
 	if err := rejectSymlinkPath(productDestinationRoot("barstyles"), filepath.FromSlash(current.Destination)); err != nil {
 		return err
 	}
-	if err := os.RemoveAll(destination); err != nil {
+	matches, err := shellMigrationMatchesReceipt(destination, current)
+	if err != nil {
 		return err
 	}
+	if !matches {
+		return fmt.Errorf("installed files changed during migration; left in place")
+	}
+	files := receiptPhysicalFiles(current)
+	for _, file := range files {
+		if err := rejectSymlinkPath(destination, filepath.FromSlash(file.Destination)); err != nil {
+			return err
+		}
+		path := filepath.Join(destination, filepath.FromSlash(file.Destination))
+		if err := verifyReceiptFile(path, file); err != nil {
+			return err
+		}
+		if err := os.Remove(path); err != nil {
+			return err
+		}
+	}
+	// Only remove empty owned directories; new unreceipted content must survive.
+	pruneEmptyProductDirs(destination, files)
 	return os.Remove(receiptPath("barstyles", legacy.ID))
+}
+
+func shellMigrationMatchesReceipt(destination string, receipt Receipt) (bool, error) {
+	if receipt.Shell != nil {
+		info, err := os.Lstat(destination)
+		if err != nil {
+			return false, err
+		}
+		if !info.IsDir() {
+			return false, nil
+		}
+		entries, err := os.ReadDir(destination)
+		if err != nil {
+			return false, err
+		}
+		if len(entries) != 1 || entries[0].Name() != shellBundleName {
+			return false, nil
+		}
+		if err := verifyInstalledReceipt(destination, receipt); err != nil {
+			return false, err
+		}
+		return true, nil
+	}
+	return destinationMatchesReceipt(destination, receipt)
 }
 
 // removeLegacyBarStyleState deletes what the old shell loaded bar styles from.

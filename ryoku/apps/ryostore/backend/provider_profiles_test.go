@@ -134,43 +134,6 @@ func TestProfilesProviderInstallsDefinitionToContractPathWithReceipt(t *testing.
 	}
 }
 
-func TestProvidersGateProfilesCategory(t *testing.T) {
-	hasProfiles := func(providers []Provider) bool {
-		_, ok := providerFor(providers, profilesCategory)
-		return ok
-	}
-	if hasProfiles(providersWithProfileGate(func() bool { return false })) {
-		t.Fatal("stable channel registered profiles")
-	}
-	if !hasProfiles(providersWithProfileGate(func() bool { return true })) {
-		t.Fatal("unstable channel hid profiles")
-	}
-}
-
-func TestProfileChannelGateHidesFailuresAndStableChannels(t *testing.T) {
-	for name, test := range map[string]struct {
-		body string
-		want bool
-	}{
-		"unstable": {"printf '%s\\n' '{\"stable\":false}'\n", true},
-		"stable":   {"printf '%s\\n' '{\"stable\":true}'\n", false},
-		"invalid":  {"printf '%s\\n' 'not json'\n", false},
-		"failure":  {"exit 1\n", false},
-	} {
-		t.Run(name, func(t *testing.T) {
-			dir := t.TempDir()
-			command := filepath.Join(dir, "ryoku")
-			if err := os.WriteFile(command, []byte("#!/bin/sh\n"+test.body), 0o755); err != nil {
-				t.Fatal(err)
-			}
-			t.Setenv("PATH", dir+string(os.PathListSeparator)+os.Getenv("PATH"))
-			if got := profileChannelEnabled(); got != test.want {
-				t.Fatalf("profileChannelEnabled() = %v, want %v", got, test.want)
-			}
-		})
-	}
-}
-
 func TestRevampedSourceHasItsOwnBaseAndCacheNamespace(t *testing.T) {
 	root := filepath.Join(t.TempDir(), "revamped")
 	t.Setenv("XDG_CACHE_HOME", filepath.Join(t.TempDir(), "cache"))

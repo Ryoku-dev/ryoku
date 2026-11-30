@@ -1,19 +1,20 @@
 # Subshells and bar styles
 
-A **subshell** is a complete shell look: its bar plus its own panels, quick
-settings and settings window. A **bar style** is a bar design. Both are chosen by
-the same key, `barStyle` in `~/.config/ryoku/shell.json`, and one is active at a
-time. `orpheus` is the value when the key is missing and the fallback whenever
-the selected item cannot be served. The default rice wears Kairos, the Noc rice
-wears Orpheus, and the first-login welcome offers both.
+A **subshell** is a complete desktop bundle. An independent **bar style** is a
+bar design. `shell.json` records the full bundle in `subshell` and the selected
+bar in `barStyle`. A subshell preset can also choose its declared dock and
+launcher. Users can replace any part without changing the other selections.
+`orpheus` remains the bar fallback. Kairos remains pre-shipped with Ryoku.
 
 Ryoku ships two subshells, **Orpheus** (`orpheus`) and **Kairos** (`kairos`).
 Everything else lives in the catalogue repo
 [Ryoku-dev/ryostore-revamped](https://github.com/Ryoku-dev/ryostore-revamped) and
-installs from RyoStore: the subshells under `subshells/` (Python, Caelestia,
-Gokko, Imi, Tansu) and the bar styles under `barstyles/` (Sumi, Shima, QS Bar,
-Nomarchy and the rest). The category folder decides which one an item is. No
-Ryoku code keeps a list of item ids.
+installs from RyoStore. Complete bundles live under `subshells/`, including
+Gokko, Python, Imi, Shima (`iris`), Nomarchy and Tansu. Independent designs live
+under `barstyles/`: QS Bar, Ricelin, Dynamic Island, Karuma, Orbit,
+Sukunabikona, Chroma and Lumania. Caelestia remains paused and is outside this
+port. Nacre, Obi and Sumi are retired. The category folder decides which one
+an item is; runtime discovery reads the catalogue rather than a list of ids.
 
 ## Where items live
 
@@ -49,6 +50,10 @@ A shipped subshell has the same layout as a catalogue item: `item.toml`,
    monitor, or once on the primary output when the item says
    `frameHost = "primary"`, and hands it the screen as `modelData`.
    Contributions load the same way through `Shells.contributions(kind)`.
+   For modular subshells, the index's `entry` points to `shell.barEntry` and its
+   `subshellEntry` points to the full bundle's `shell.entry`.
+   `modules/subshell/Host.qml` loads only the latter's extras while `subshell`
+   is selected. Swapping the bar therefore preserves the full bundle's widgets.
 
 Shipped Orpheus and Kairos skip steps 1 to 3. Their paths in `shells.json` are
 relative to the shell config root. When `shells.json` is missing or unreadable,
@@ -61,16 +66,18 @@ changes.
 
 ## Switching
 
-- Ryoku Settings > Desktop > **Bar** (`ryoku-shell hub open bar`) lists
-  subshells and bar styles from `shells.json` and the catalogue in one gallery.
-  **Use** on an installed card sets `barStyle` and commits the switch at once;
-  **Install** fetches one that is only in RyoStore.
-- RyoStore's **APPLY** on an installed item does the same.
-- From a terminal, `ryoku-shell barstyle <id>` sets `barStyle` and commits.
+- Ryoku Settings > Desktop > **Subshells** (`ryoku-shell hub open subshells`)
+  applies a full bundle with `ryoku-shell shells apply <id>`. It records the
+  subshell identity, selects its bar and applies declared dock/launcher presets.
+- Appearance > **Bar**, **Dock** and **App launcher** choose independent parts.
+  The Bar gallery includes bar styles, shipped designs and subshells that opt
+  into `standaloneBar` after their bar has been separated and tested.
+- RyoStore's **APPLY** applies a subshell preset or selects a bar according to
+  the item's category. `ryoku-shell barstyle <id>` changes only the bar.
 
 `ryoku-shell shells sync` asks the daemon to run `ryostore internal
-shells-sync`. The daemon also runs it at startup and whenever `barStyle` or
-`dock.design` changes. `ryoku-shell shells commit` restarts the shell under the
+shells-sync`. The daemon also runs it at startup and whenever `subshell`,
+`barStyle` or `dock.design` changes. `ryoku-shell shells commit` restarts the shell under the
 reload cover when the active item or the set of items in use differs from what
 the running shell started with, then runs `ryostore internal shells-sync
 --prune`.
@@ -78,17 +85,45 @@ the running shell started with, then runs `ryostore internal shells-sync
 `ryostore internal shells-require [--install] [--fallback] [--json]` lists
 selections that name an item that is neither shipped nor installed.
 `--install` installs the ones the catalogue offers and `--fallback` moves the
-rest to safe defaults (`barStyle` to `orpheus`). `ryoku doctor` runs it as the
+rest to safe defaults (`barStyle` to `orpheus`, missing `subshell` to empty).
+Removing a subshell clears its bundle selection and selected contributions,
+preserving parts chosen from other packages. `ryoku doctor` runs it as the
 "selected shells and parts are installed" check, and in fix mode runs
 `--install --fallback` and then `ryoku-shell shells commit`. Doctor also moves
 the old `qsbar.audioBoost` key to `audio.boost`, and a `barStyle` that is
 missing or names a retired style to `orpheus`. Removing the worn item in
 RyoStore falls back to `orpheus` too.
 
+## Preview media
+
+The complete bundle uses top-level `screenshots` in `item.toml`. Its independent
+bar uses `shell.barScreenshots`; each dock and launcher contribution can declare
+its own `screenshots`. These are image paths under `screenshots/`, separate from
+the launcher's interactive QML `preview`. The catalogue resolves the component
+groups into media-only `previews`; viewing them never prepares or runs item code.
+Hub opens thumbnails in a shared modal with a fitted view or a pannable 100%
+view. RyoStore adds group tabs to its image lightbox. The store's
+`docs/modular-subshells.md` and `docs/showcases.md` cover authoring and capture.
+
+The Dock and App launcher pages discover each contribution separately, with
+its own images and search text. Installing a contribution downloads its owning
+package; using it changes only the selected dock or launcher. Applying the
+complete subshell is a separate action. Opening Hub refreshes catalogue data;
+it does not download and run every item's QML.
+
+## Optional dock settings
+
+A dock contribution can declare `options = "qml/dock/settings/Options.qml"`.
+The entry receives a `page` string and emits `pageRequested(string)` for nested
+pages. Ryoku's editor loads this entry from the selected prepared contribution;
+the design owns its pages and helpers. Shared placement and size controls stay
+in Ryoku. Imi's `ii` dock implementation is Store-owned; its existing contribution
+id and `dock.ii` settings are preserved.
+
 ## The resource rule
 
-Nothing of an item runs unless it is in use: it is the active `barStyle`, or one
-of its contributions is selected. No Ryoku file imports item code, not even
+Nothing of an item runs unless it is in use: its bar, modular full subshell or
+one of its contributions is selected. No Ryoku file imports item code, not even
 Orpheus or Kairos; items load only through Loaders whose source comes from
 `shells.json`. Installed store items stay packed until they are in use. After a
 committed switch the shell restarts, so the previous item's singletons, timers
@@ -106,7 +141,7 @@ Ryoku turns its own version off for that time:
 | `notificationSound` | its notification sound |
 | `osd` | its volume and brightness OSD |
 | `polkit` | its polkit island |
-| `dock` | its dock surfaces, dock menus and the ii dock host |
+| `dock` | its dock surfaces and dock menus |
 | `widgets` | its desktop widgets and deck frost |
 | `cheatsheet` | its shortcuts sheet |
 | `windowClose` | its close keybind handling; the item answers IPC target `closeConfirm`, function `trigger` |
@@ -114,7 +149,8 @@ Ryoku turns its own version off for that time:
 
 `[shell.ownsSetting]` maps an owned surface to a dotted `shell.json` key. The
 ownership lapses while that key is `false`, so the item's own settings can hand
-a surface back to Ryoku:
+a surface back to Ryoku. A key may govern a surface declared in either `owns`
+(bar) or `subshellOwns` (full extras):
 
 ```toml
 [shell.ownsSetting]
@@ -127,7 +163,7 @@ Ryoku one desktop canvas through `Shells.desktopCanvas`, which the Desktop hosts
 below windows on that output.
 
 Desktop-wide shortcuts stay Ryoku's under every item: Super+Space opens the
-launcher chosen on Ryoku Settings > Desktop > App launcher, Super+V clipboard history,
+launcher chosen on Ryoku Settings > Appearance > App launcher, Super+V clipboard history,
 Super+comma Ryoku Settings, Super+Escape quick settings, Alt+Space the Hyakki bar.
 
 ## Contributions
@@ -149,7 +185,7 @@ item is active. Selecting one puts the item in use.
   desktop widget keys in `widgets.json`.
 
 The Bar page's **Parts it brings** section lists them. Its rows open the
-Stage Editor's Dock or Widgets section, or Ryoku Settings > Desktop > App launcher.
+the Dock or Widgets editor, or Ryoku Settings > Appearance > App launcher.
 
 ## Lifecycle and runtime
 
@@ -166,8 +202,8 @@ Scripts live in the item's `bin/` and run as the user, with `RYOKU_ITEM_DIR`
 
 No daemon code names an item id. Nomarchy's command links and Shima's optional
 full upstream runtime (opt-in with `RYOKU_SHIMA_UPSTREAM=1` on niri) are these
-scripts inside their items; `barstyles/nomarchy/README.md` and
-`barstyles/iris/README.md` in the catalogue repo cover how they work and how
+scripts inside their items; `subshells/nomarchy/README.md` and
+`subshells/iris/README.md` in the catalogue repo cover how they work and how
 they are updated from upstream.
 
 ## Settings
@@ -180,9 +216,9 @@ Settings how to open an item's own settings:
   **Settings** action, which runs `ryoku-shell ipc call <ipc> <call> <args...>`.
   Inactive items are not loaded and their IPC targets do not exist, so the
   action shows only on the item in use.
-- `hubEditor`: one of the built-in Ryoku Settings editors `frame-rails` (Sumi's frame and
-  rails, see `docs/bar.md`), `nacre` or `obi`. They edit `shell.json` data and
-  show under **This style's options** while the item is in use.
+- `hubEditor`: an empty compatibility field. The retired frame-rails, Nacre and
+  Obi editors have been removed. New items keep their settings UI inside their
+  package and expose it through the IPC fields above.
 
 `ryoku-shell bar ...` is gone. QS Bar's settings API is its own IPC target
 `qsbar`, present only while QS Bar is active; its README in the catalogue lists
@@ -253,7 +289,7 @@ of the voice as a card welded to the centre drop; under another bar it hangs
 from the top edge on its own. `docs/launcher.md` describes it.
 
 Left-click the 力 logo to open settings, and right-click it to open the
-launcher. The **Settings** action on its card in Ryoku Settings > Desktop > Bar opens them too, and
+launcher. The **Settings** action on its card in Ryoku Settings > Appearance > Bar opens them too, and
 `ryoku-shell ipc call orpheus settings <page|close>` does the same from a
 keybind or script; pass `""` to open the default Bar page. The settings pages
 are Bar, Layout, Modules, Sound, and About. A choice applies at once and is

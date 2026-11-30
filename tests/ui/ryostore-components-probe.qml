@@ -71,8 +71,8 @@ ShellRoot {
         height: 180
         item: ({
             id: "hero",
-            category: "rices",
-            categoryName: "Rices",
+            category: "colorschemes",
+            categoryName: "Colour schemes",
             name: "Hero",
             art: Qt.resolvedUrl("ryostore/logo.svg"),
             installed: false
@@ -87,8 +87,8 @@ ShellRoot {
         height: 180
         item: ({
             id: "plain",
-            category: "rices",
-            categoryName: "Rices",
+            category: "colorschemes",
+            categoryName: "Colour schemes",
             name: "Plain",
             art: "",
             accent: "#d75f5f",
@@ -100,13 +100,13 @@ ShellRoot {
     Ryo.StatusReadout {
         id: active
         objectName: "active-readout"
-        item: ({ category: "rices", id: "active", active: true, installed: true })
+        item: ({ category: "colorschemes", id: "active", active: true, installed: true })
     }
 
     Ryo.StatusReadout {
         id: partial
         objectName: "partial-readout"
-        item: ({ category: "bundles", id: "pack", installedCount: 2, totalCount: 4 })
+        item: ({ category: "profiles", id: "pack", installedCount: 2, totalCount: 4 })
     }
 
     Ryo.StatusReadout {
@@ -134,6 +134,8 @@ ShellRoot {
 
     FloatingWindow {
         title: "ryostore-components-probe"
+        implicitWidth: root.probeWidth
+        implicitHeight: root.probeHeight
         minimumSize: Qt.size(root.probeWidth, root.probeHeight)
         maximumSize: minimumSize
         color: "#080a0d"
@@ -182,12 +184,12 @@ ShellRoot {
             view: "discover"
             categoryID: ""
             categories: [
-                { id: "rices", name: "Rices" },
+                { id: "colorschemes", name: "Colour schemes" },
                 { id: "lockscreens", name: "Locks" },
                 { id: "plugins", name: "Plugins" },
                 { id: "barstyles", name: "Bar Styles" },
                 { id: "fastfetch", name: "Fastfetch" },
-                { id: "bundles", name: "Bundles" }
+                { id: "profiles", name: "Profiles" }
             ]
             query: ""
             libraryCount: 3
@@ -211,8 +213,8 @@ ShellRoot {
             height: parent.height - 240
             item: ({
                 id: "a",
-                category: "rices",
-                categoryName: "Rices",
+                category: "colorschemes",
+                categoryName: "Colour schemes",
                 name: "Committed A",
                 summary: "Committed product copy remains attached to its actions.",
                 art: "",
@@ -222,8 +224,8 @@ ShellRoot {
             })
             previewItem: ({
                 id: "b",
-                category: "rices",
-                categoryName: "Rices",
+                category: "colorschemes",
+                categoryName: "Colour schemes",
                 name: "Preview B",
                 art: Qt.resolvedUrl("ryostore/logo.svg"),
                 accent: "#d99b50",
@@ -243,12 +245,12 @@ ShellRoot {
             y: stage.height + 20
             width: parent.width
             height: 260
-            selectedKey: "rices:b"
+            selectedKey: "colorschemes:b"
             items: [
-                { id: "a", category: "rices", name: "A", art: "", accent: "#b23a48", surface: "#171113" },
-                { id: "b", category: "rices", name: "B", art: "", accent: "#d99b50", surface: "#18140f" },
-                { id: "c", category: "rices", name: "C", art: "", accent: "#4d8f72", surface: "#101815" },
-                { id: "d", category: "rices", name: "D", art: "", accent: "#5876a8", surface: "#11141b" }
+                { id: "a", category: "colorschemes", name: "A", art: "", accent: "#b23a48", surface: "#171113" },
+                { id: "b", category: "colorschemes", name: "B", art: "", accent: "#d99b50", surface: "#18140f" },
+                { id: "c", category: "colorschemes", name: "C", art: "", accent: "#4d8f72", surface: "#101815" },
+                { id: "d", category: "colorschemes", name: "D", art: "", accent: "#5876a8", surface: "#11141b" }
             ]
             onPreviewRequested: item => {
                 root.previewCount++;
@@ -322,36 +324,6 @@ ShellRoot {
             reducedMotion: true
         }
 
-        Ryo.ProductDetail {
-            id: bundleDetail
-            objectName: "ryostore-bundle-detail"
-            z: 22
-            anchors.fill: parent
-            open: true
-            item: ({
-                id: "kit",
-                category: "bundles",
-                categoryName: "Bundles",
-                name: "Kit",
-                description: "A bundle fixture with core and optional components.",
-                art: "",
-                screenshots: [],
-                installedCount: 1,
-                totalCount: 3,
-                metadata: ({ items: [
-                    ({ type: "package", name: "core-a", tier: "core", summary: "core a", installed: false }),
-                    ({ type: "package", name: "core-b", tier: "core", summary: "core b", installed: true }),
-                    ({ type: "package", name: "opt-a", tier: "optional", summary: "optional a", installed: false }),
-                    ({ type: "package", name: "gone", tier: "core", summary: "gone", installed: false,
-                       available: false, unavailableReason: "Not in the Void repositories." })
-                ] })
-            })
-            reducedMotion: true
-            onInstallRequested: (item, dither, components) => {
-                root.installedKey = item.category + ":" + item.id;
-                root.lastInstallComponents = components;
-            }
-        }
 
     }
 
@@ -470,10 +442,10 @@ ShellRoot {
             const headerSearch = root.findObject(header, "ryostore-header-search");
             const headerSearchField = root.findObject(header, "ryostore-header-search-field");
             const headerLibrary = root.findObject(header, "ryostore-header-library");
-            const firstCategory = root.findObject(header, "ryostore-category-rices");
-            const lastCategory = root.findObject(header, "ryostore-category-bundles");
+            const firstCategory = root.findObject(header, "ryostore-category-colorschemes");
+            const lastCategory = root.findObject(header, "ryostore-category-profiles");
             firstCategory.Accessible.pressAction();
-            root.require(root.routeView === "discover" && root.routeCategory === "rices", "accessible category route");
+            root.require(root.routeView === "discover" && root.routeCategory === "colorschemes", "accessible category route");
             headerLibrary.Accessible.pressAction();
             root.require(root.routeView === "library" && root.routeCategory === "", "accessible library route");
             headerDiscover.Accessible.pressAction();
@@ -498,12 +470,12 @@ ShellRoot {
             root.require(root.inside(headerLibrary, header), "library stays visible at responsive size");
             root.require(headerCategories.width > 0, "categories retain scroll region");
             const focusOrder = [
-                "ryostore-category-rices",
+                "ryostore-category-colorschemes",
                 "ryostore-category-lockscreens",
                 "ryostore-category-plugins",
                 "ryostore-category-barstyles",
                 "ryostore-category-fastfetch",
-                "ryostore-category-bundles"
+                "ryostore-category-profiles"
             ];
             var focusItem = headerDiscover;
             for (const expectedName of focusOrder) {
@@ -555,7 +527,7 @@ ShellRoot {
             root.require(stage.displayItem.id === "b", "preview owns stage artwork");
             root.require(stage.actionItem.id === "a", "preview cannot retarget action");
             root.require(stageArtwork.item.name === "Preview B", "preview owns cover title");
-            root.require(stageArtwork.item.category === "rices", "cover category remains committed");
+            root.require(stageArtwork.item.category === "colorschemes", "cover category remains committed");
             root.require(stageArtwork.item.installed === false, "cover state remains committed");
             const previewItem = stage.previewItem;
             stage.previewItem = null;
@@ -569,12 +541,12 @@ ShellRoot {
             stage.item = committedItem;
             stage.previewItem = previewItem;
             stage.triggerInstall();
-            root.require(root.installedKey === "rices:a", "install targets committed selection");
+            root.require(root.installedKey === "colorschemes:a", "install targets committed selection");
             root.installedKey = "";
             root.pressInstall(stagePrimary);
-            root.require(root.installedKey === "rices:a", "accessible install targets committed selection");
+            root.require(root.installedKey === "colorschemes:a", "accessible install targets committed selection");
             stageDetails.Accessible.pressAction();
-            root.require(root.detailsKey === "rices:a", "details targets committed selection");
+            root.require(root.detailsKey === "colorschemes:a", "details targets committed selection");
             stage.triggerSettings();
             root.require(root.settingsKey === "", "settings unavailable before install");
             root.installedKey = "";
@@ -584,8 +556,8 @@ ShellRoot {
             stage.busyKey = "";
             stage.item = ({
                 id: "a",
-                category: "rices",
-                categoryName: "Rices",
+                category: "colorschemes",
+                categoryName: "Colour schemes",
                 name: "Committed A",
                 summary: "Committed product copy remains attached to its actions.",
                 art: "",
@@ -599,14 +571,14 @@ ShellRoot {
             stage.item = Object.assign({}, stage.item, { updateAvailable: true });
             root.require(stagePrimary.text === "UPDATE", "installed update is a first-class primary action");
             stage.triggerInstall();
-            root.require(root.installedKey === "rices:a", "update uses the product transaction");
+            root.require(root.installedKey === "colorschemes:a", "update uses the product transaction");
             root.installedKey = "";
             stageSettings.Accessible.pressAction();
-            root.require(root.settingsKey === "rices:a", "settings targets committed selection");
-            stage.busyKey = "rices:a";
+            root.require(root.settingsKey === "colorschemes:a", "settings targets committed selection");
+            stage.busyKey = "colorschemes:a";
             stage.installStage = "VERIFYING";
             stage.offline = true;
-            stage.installErrorKey = "rices:a";
+            stage.installErrorKey = "colorschemes:a";
             stage.installError = "fixture install failed";
             root.require(stageStatus.labels.indexOf("VERIFYING") !== -1, "stage shows matching progress");
             root.require(stageStatus.labels.indexOf("OFFLINE") !== -1, "stage shows offline state");
@@ -620,8 +592,8 @@ ShellRoot {
             root.require(root.inside(stagePosition, stage), "stage position remains visible");
             root.require(stageDetails.visible, "details action remains visible");
             root.require(stageSettings.visible, "settings action visible when installed");
-            root.require(stagePrimary.Accessible.role === Accessible.Button, "primary action exposes button role");
-            root.require(stagePrimary.Accessible.name !== "", "primary action exposes accessible name");
+            root.require(stagePrimary.children.some(child => child.Accessible.role === Accessible.Button
+                && child.Accessible.name !== ""), "primary action exposes a named accessible button");
             root.require(root.inside(stageTitle, stage), "stage title remains visible at responsive size");
             root.require(root.inside(stageStatus, stage), "stage status remains visible at responsive size");
             root.require(root.inside(stagePrimary, stage), "stage primary action remains visible at responsive size");
@@ -629,60 +601,25 @@ ShellRoot {
             root.require(root.inside(stageSettings, stage), "stage settings action remains visible at responsive size");
             grid.forceActiveFocus();
             root.require(grid.activeFocus, "grid takes keyboard focus");
-            root.require(grid.positionFor("rices:c") === 2, "positionFor maps key to index");
+            root.require(grid.positionFor("colorschemes:c") === 2, "positionFor maps key to index");
             root.selectionCount = 0;
             root.lastSelected = "";
             grid.moveBy(-10);
-            root.require(root.lastSelected === "rices:a", "boundary clamps to first item");
+            root.require(root.lastSelected === "colorschemes:a", "boundary clamps to first item");
             grid.select(99);
-            root.require(root.lastSelected === "rices:d", "select clamps to last item");
-            grid.selectedKey = "rices:a";
+            root.require(root.lastSelected === "colorschemes:d", "select clamps to last item");
+            grid.selectedKey = "colorschemes:a";
             grid.moveBy(1);
-            root.require(root.lastSelected === "rices:b", "moveBy advances the selection");
+            root.require(root.lastSelected === "colorschemes:b", "moveBy advances the selection");
             root.require(root.selectionCount >= 3, "each move emits one selection");
             root.activatedKey = "";
             grid.activated(grid.items[2]);
-            root.require(root.activatedKey === "rices:c", "activation targets the chosen item");
-            grid.selectedKey = "rices:b";
-            const cell = grid.cellRectFor("rices:b");
+            root.require(root.activatedKey === "colorschemes:c", "activation targets the chosen item");
+            grid.selectedKey = "colorschemes:b";
+            const cell = grid.cellRectFor("colorschemes:b");
             root.require(cell.width > 0 && cell.height > 0, "cellRectFor returns the selected tile bounds");
             grid.restoreOffset(0);
             root.require(grid.contentY === 0, "restoreOffset sets the scroll position");
-            root.require(bundleDetail.isBundle === true, "bundle detail flagged as bundle");
-            root.require(bundleDetail.components.length === 4, "bundle detail exposes components");
-            const bundleList = root.findObject(bundleDetail, "ryostore-detail-components");
-            root.require(bundleList && bundleList.visible, "bundle detail shows component list");
-            root.require(bundleDetail.selectedNames.indexOf("core-a") !== -1
-                    && bundleDetail.selectedNames.indexOf("core-b") !== -1, "core components default selected");
-            root.require(bundleDetail.selectedNames.indexOf("opt-a") === -1, "optional components default unselected");
-            root.require(bundleDetail.selectedNames.indexOf("gone") === -1, "a part this system cannot have starts unselected");
-            bundleDetail.toggleSel("gone");
-            root.require(bundleDetail.selectedNames.indexOf("gone") === -1, "a part this system cannot have is never selected");
-            const selectedLabel = root.findObject(bundleDetail, "ryostore-detail-selected");
-            root.require(selectedLabel.text.indexOf("/ 3") !== -1, "the selection count leaves out parts this system cannot have");
-            const bundleInstallSelected = root.findObject(bundleDetail, "ryostore-detail-install-selected");
-            const bundleInstallAll = root.findObject(bundleDetail, "ryostore-detail-install-all");
-            const bundlePlainInstall = root.findObject(bundleDetail, "ryostore-detail-install");
-            root.require(bundleInstallSelected.visible && bundleInstallAll.visible, "bundle exposes select and all install actions");
-            root.require(!bundlePlainInstall.visible, "bundle hides the single install action");
-            bundleDetail.toggleSel("opt-a");
-            root.require(bundleDetail.selectedNames.indexOf("opt-a") !== -1, "toggling an optional component selects it");
-            bundleDetail.toggleSel("opt-a");
-            root.require(bundleDetail.selectedNames.indexOf("opt-a") === -1, "toggling again deselects it");
-            root.installedKey = "";
-            root.lastInstallComponents = null;
-            root.pressInstall(bundleInstallSelected);
-            root.require(root.installedKey === "bundles:kit", "install selected targets the bundle");
-            root.require(root.lastInstallComponents.indexOf("core-a") !== -1
-                    && root.lastInstallComponents.indexOf("opt-a") === -1,
-                    "install selected passes only the selected components");
-            root.installedKey = "";
-            root.lastInstallComponents = null;
-            root.pressInstall(bundleInstallAll);
-            root.require(root.lastInstallComponents.length === 3
-                    && root.lastInstallComponents.indexOf("opt-a") !== -1
-                    && root.lastInstallComponents.indexOf("gone") === -1,
-                    "install all passes every component this system can have");
             finishTimer.start();
         }
 

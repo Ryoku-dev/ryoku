@@ -14,3 +14,4 @@ singleton TimeFormat TimeFormat.qml
 singleton UiPreferences UiPreferences.qml
 singleton Bus Bus.qml
 singleton ShellSettings ShellSettings.qml
+singleton StylePalette StylePalette.qml

@@ -229,6 +229,7 @@ Singleton {
 
     /// A countdown reached zero (Modes' "A timer finishes" event).
     signal countdownFinished(var countdown)
+    signal pomodoroPhaseFinished(var phase)
 
     function refreshCountdowns() {
         const current = Array.from(Persistent.states.timer.countdowns ?? []);
@@ -283,6 +284,13 @@ Singleton {
             if (Config.options.time.pomodoro.notify ?? true)
                 Quickshell.execDetached(["notify-send", Translation.tr("Pomodoro"), notificationMessage, "-a", Translation.tr("Shell"), "--hint=boolean:suppress-sound:true"]);
             SoundService.playEvent("pomodoro", "alarm-clock-elapsed");
+
+            const long = pomodoroBreak && (pomodoroCycle + 1 == cyclesBeforeLongBreak);
+            root.pomodoroPhaseFinished({
+                kind: long ? "longBreak" : pomodoroBreak ? "break" : "focus",
+                label: Translation.tr("Pomodoro"),
+                minutes: Math.floor((long ? longBreakTime : pomodoroBreak ? breakTime : focusTime) / 60)
+            });
 
             if (!pomodoroBreak) {
                 Persistent.states.timer.pomodoro.cycle = (Persistent.states.timer.pomodoro.cycle + 1) % root.cyclesBeforeLongBreak;

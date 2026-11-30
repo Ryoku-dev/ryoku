@@ -20,9 +20,13 @@ Item {
     // the desktop's. Lithic cuts each corner, the others round it (Lithic.cornerRadius)
     property string design: ""
     readonly property string _design: root.design !== "" ? root.design : root._scope ? root._scope.lithicDesign : ""
-    readonly property bool rounded: (root._design !== "" ? (Lithic.designs[root._design] || Lithic.shape) : Lithic.shape).corner === "round"
+    // Native is an explicit shape override for an authored desktop component,
+    // rather than another global application style or palette.
+    readonly property bool rounded: root._design === "native" || (root._design !== "" ? (Lithic.designs[root._design] || Lithic.shape) : Lithic.shape).corner === "round"
     readonly property real _scale: Lithic.scaleOf(root)
     function _radius(cut) {
+        if (root._design === "native")
+            return Math.max(0, Math.min(cut, root.width / 2, root.height / 2));
         return Lithic.cornerRadius(cut * root._scale, root.width, root.height, root._design);
     }
     property Item _scope: null

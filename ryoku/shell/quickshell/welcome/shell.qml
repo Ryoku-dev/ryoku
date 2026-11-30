@@ -1,3 +1,4 @@
+//@ pragma Env QML_XHR_ALLOW_FILE_READ=1
 import QtQuick
 import Quickshell
 import Ryoku.Ui.Singletons

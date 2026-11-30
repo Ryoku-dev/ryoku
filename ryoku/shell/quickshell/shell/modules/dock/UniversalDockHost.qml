@@ -48,7 +48,7 @@ Item {
     Loader {
         id: designLoader
         active: root.surfaceVisible && Dock.cfg("enabled", false)
-            && root.design !== "none" && root.design !== "ii"
+            && root.design !== "none"
             && (root.contributionSelected || !Dock.storeDesign || DockProducts.ready)
         asynchronous: true
         sourceComponent: root.externalRuns ? externalDesign : ryokuDesign

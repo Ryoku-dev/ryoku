@@ -18,8 +18,9 @@ import (
 const shellFallbackID = "orpheus"
 
 // shellsIndex is $XDG_STATE_HOME/ryoku/store/shells.json, the one file the
-// shell, the Hub and the daemon read to find subshells and bar styles.
+// shell, the Hub and the daemon read to find subshells and their components.
 type shellsIndex struct {
+	Subshell    string           `json:"subshell,omitempty"`
 	Schema      int              `json:"schema"`
 	GeneratedAt string           `json:"generatedAt"`
 	Active      string           `json:"active"`
@@ -30,25 +31,30 @@ type shellsIndex struct {
 }
 
 type shellIndexItem struct {
-	ID          string             `json:"id"`
-	Category    string             `json:"category"`
-	Source      string             `json:"source"`
-	Name        string             `json:"name"`
-	Version     string             `json:"version"`
-	Summary     string             `json:"summary"`
-	Dir         string             `json:"dir"`
-	Entry       string             `json:"entry"`
-	InUse       bool               `json:"inUse"`
-	Prepared    bool               `json:"prepared"`
-	FrameHost   string             `json:"frameHost"`
-	Owns        []string           `json:"owns"`
-	OwnsSetting map[string]string  `json:"ownsSetting"`
-	Modules     []string           `json:"modules"`
-	Settings    ShellSettings      `json:"settings"`
-	Provides    shellIndexProvides `json:"provides"`
-	Lifecycle   ShellLifecycle     `json:"lifecycle"`
-	Runtime     ShellRuntime       `json:"runtime"`
-	Env         map[string]string  `json:"env"`
+	ComponentsOnly bool               `json:"componentsOnly,omitempty"`
+	SubshellEntry  string             `json:"subshellEntry,omitempty"`
+	SubshellOwns   []string           `json:"subshellOwns,omitempty"`
+	StandaloneBar  bool               `json:"standaloneBar,omitempty"`
+	Preset         map[string]string  `json:"preset,omitempty"`
+	ID             string             `json:"id"`
+	Category       string             `json:"category"`
+	Source         string             `json:"source"`
+	Name           string             `json:"name"`
+	Version        string             `json:"version"`
+	Summary        string             `json:"summary"`
+	Dir            string             `json:"dir"`
+	Entry          string             `json:"entry"`
+	InUse          bool               `json:"inUse"`
+	Prepared       bool               `json:"prepared"`
+	FrameHost      string             `json:"frameHost"`
+	Owns           []string           `json:"owns"`
+	OwnsSetting    map[string]string  `json:"ownsSetting"`
+	Modules        []string           `json:"modules"`
+	Settings       ShellSettings      `json:"settings"`
+	Provides       shellIndexProvides `json:"provides"`
+	Lifecycle      ShellLifecycle     `json:"lifecycle"`
+	Runtime        ShellRuntime       `json:"runtime"`
+	Env            map[string]string  `json:"env"`
 }
 
 type shellIndexProvides struct {
@@ -77,6 +83,7 @@ type shellsSyncResult struct {
 }
 
 type shellSelections struct {
+	Subshell string
 	BarStyle string
 	Dock     string
 	Launcher string
@@ -158,6 +165,7 @@ func readShellSelections() shellSelections {
 		shell = map[string]any{}
 	}
 	selections := shellSelections{}
+	selections.Subshell, _ = shell["subshell"].(string)
 	selections.BarStyle, _ = shell["barStyle"].(string)
 	if selections.BarStyle == "" {
 		selections.BarStyle = shellFallbackID
@@ -176,7 +184,7 @@ func readShellSelections() shellSelections {
 func markShellsInUse(items []shellInventoryItem, selections shellSelections) {
 	for index := range items {
 		item := &items[index]
-		item.InUse = item.ID == selections.BarStyle
+		item.InUse = item.ID == selections.BarStyle || (item.Shell.BarEntry != "" && item.ID == selections.Subshell)
 		for _, contribution := range item.Shell.Provides.Dock {
 			if selections.Dock != "" && contribution.ID == selections.Dock {
 				item.InUse = true
@@ -306,15 +314,19 @@ func runShellsSync(prune bool) (shellsSyncResult, error) {
 	}
 
 	index := shellsIndex{
-		Schema: 1, GeneratedAt: time.Now().UTC().Format(time.RFC3339),
+		Subshell: selections.Subshell,
+		Schema:   1, GeneratedAt: time.Now().UTC().Format(time.RFC3339),
 		Active: selections.BarStyle, Fallback: shellFallbackID, ActiveOwns: []string{},
 		ModuleRoot: shellModuleRoot(), Items: make([]shellIndexItem, 0, len(items)),
 	}
 	activeFound := false
 	for _, item := range items {
 		if !activeFound && item.ID == selections.BarStyle && item.Prepared {
-			index.ActiveOwns = append([]string{}, item.Shell.Owns...)
+			index.ActiveOwns = append(index.ActiveOwns, item.Shell.Owns...)
 			activeFound = true
+		}
+		if item.ID == selections.Subshell && item.Shell.BarEntry != "" && item.Prepared {
+			index.ActiveOwns = append(index.ActiveOwns, item.Shell.SubshellOwns...)
 		}
 		// An invalid env costs the item its env only, never its listing.
 		if err := validateShellEnv(item.Shell.Env); err != nil {
@@ -325,6 +337,15 @@ func runShellsSync(prune bool) (shellsSyncResult, error) {
 		}
 		index.Items = append(index.Items, shellIndexRecord(item))
 	}
+	seenSurfaces := map[string]bool{}
+	uniqueSurfaces := make([]string, 0, len(index.ActiveOwns))
+	for _, surface := range index.ActiveOwns {
+		if !seenSurfaces[surface] {
+			seenSurfaces[surface] = true
+			uniqueSurfaces = append(uniqueSurfaces, surface)
+		}
+	}
+	index.ActiveOwns = uniqueSurfaces
 	result.ActiveOwns = index.ActiveOwns
 	changed, err := writeShellsIndex(index)
 	if err != nil {
@@ -511,7 +532,7 @@ func shellIndexRecord(item shellInventoryItem) shellIndexItem {
 		DesktopWidgets: []shellIndexWidgetSet{},
 	}
 	for _, dock := range item.Shell.Provides.Dock {
-		provides.Dock = append(provides.Dock, ShellDockContribution{ID: dock.ID, Name: dock.Name, Entry: itemPath(dock.Entry)})
+		provides.Dock = append(provides.Dock, ShellDockContribution{ID: dock.ID, Name: dock.Name, Entry: itemPath(dock.Entry), Options: itemPath(dock.Options)})
 	}
 	for _, launcher := range item.Shell.Provides.Launcher {
 		provides.Launcher = append(provides.Launcher, ShellLauncherContribution{
@@ -534,9 +555,17 @@ func shellIndexRecord(item shellInventoryItem) shellIndexItem {
 	}
 	settings := item.Shell.Settings
 	settings.Args = nonNilStrings(settings.Args)
+	barEntry := item.Shell.Entry
+	subshellEntry := ""
+	if item.Shell.BarEntry != "" {
+		barEntry = item.Shell.BarEntry
+		subshellEntry = itemPath(item.Shell.Entry)
+	}
 	return shellIndexItem{
+		SubshellEntry: subshellEntry, SubshellOwns: item.Shell.SubshellOwns,
+		ComponentsOnly: item.Shell.ComponentsOnly, StandaloneBar: item.Shell.StandaloneBar, Preset: item.Shell.Preset,
 		ID: item.ID, Category: item.Category, Source: item.Source, Name: item.Name,
-		Version: item.Version, Summary: item.Summary, Dir: dir, Entry: itemPath(item.Shell.Entry),
+		Version: item.Version, Summary: item.Summary, Dir: dir, Entry: itemPath(barEntry),
 		InUse: item.InUse, Prepared: item.Prepared, FrameHost: item.Shell.FrameHost,
 		Owns: nonNilStrings(item.Shell.Owns), OwnsSetting: nonNilSettings(item.Shell.OwnsSetting),
 		Env:      nonNilSettings(item.Shell.Env),

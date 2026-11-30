@@ -1,67 +1,41 @@
-# Frame bars
+# Bars and the frame kit
 
-This document describes Ryoku's frame-bar kit: one frame-bar system of four
-independent rails that share the monitor's frame scene.
-`ryoku/shell/quickshell/shell/modules/bar/Bar.qml` creates a `FrameRail` for each
-edge and reads the normalized `frameBars` object from `~/.config/ryoku/shell.json`.
-The kit is platform: `shell.barkit` exports `Bar`, `FrameEdge`, `FrameChrome`,
-`FrameMenuManager` and the rest, and `Ryoku.FrameBars` carries the schema.
+Open **Ryoku Settings > Appearance > Bar** (`ryoku-shell hub open bar`) to
+search bar designs, inspect their screenshots, install a package and choose its
+bar. **Desktop > Subshells** applies a complete desktop preset instead. The bar,
+dock and app launcher remain independent choices; see [subshells.md](subshells.md).
 
-**Sumi** is the bar style built on it. It is a store item (`barstyles/sumi` in
-the catalogue repo) and draws only while `barStyle` is `"sumi"`. Ryoku itself
-ships the Orpheus and Kairos subshells. For how items are chosen and loaded, see
-`docs/subshells.md`.
+Ryoku ships Orpheus and Kairos. Optional designs come from RyoStore and stay
+packed until selected. Nacre, Obi and Sumi are retired; their old built-in Hub
+editors are removed. An installed optional design keeps its own settings UI and
+exposes an IPC action through `[shell.settings]`. The active design's
+**Settings** action opens it. Installing a design never applies it.
 
-A rail is a thin interactive strip, not a second panel process. The monitor
-overlay owns its input region and the corresponding exclusive-zone reserve, so
-tiled windows clear exactly the enabled edge rails.
+## The shared frame kit
 
-## Default profile
+The frame kit remains a platform API for designs that need edge rails.
+`shell.barkit` exports `Bar`, `FrameEdge`, `FrameChrome`, `FrameMenuManager`
+and related controls; `Ryoku.FrameBars` carries its configuration schema.
+`modules/bar/Bar.qml` creates the requested rails from the normalized
+`frameBars` object. A selected design must instantiate that kit explicitly;
+the saved object does not create a second bar on its own.
 
-The shipped profile (`FrameBars.js` `defaultConfig()`) enables only the left
-rail:
+Each edge has its own `enabled`, `size`, `reveal` and three axis-appropriate
+zones. Horizontal rails use `start`, `center`, `end`; vertical rails use `top`,
+`center`, `bottom`. Widgets must support their target axis. The default profile
+enables the left rail and leaves the other edges disabled. The frame scene owns
+input regions and exclusive zones so windows clear only the enabled rails.
 
-- **Left**: quick settings and workspaces at the top, dock in the centre,
-  recording, tray, audio input and output, Bluetooth, network, clock and battery
-  at the bottom.
-- **Top, bottom and right**: configured but disabled.
+A design that exposes rail configuration owns that editor inside its package.
+Preserve unknown saved subtrees and write public settings through the daemon.
+Do not restore a built-in `frame-rails` editor or add another configuration
+writer. Shared appearance follows Settings > Appearance > Style; ordinary
+surfaces use canonical cuts and palette roles, including `shell.barkit.StyleRect`
+when porting Rectangle-based controls.
 
-Every edge has its own `enabled`, `size`, `reveal`, and three axis-appropriate
-zones. Horizontal rails use `start`, `center`, and `end`; vertical rails use
-`top`, `center`, and `bottom`. A zone holds its group against its own end of
-the rail: a start zone hugs the leading edge, a centre zone sits on the rail's
-midpoint, an end zone hugs the trailing edge. The runtime accepts only
-catalogued widgets that fit the target axis.
-
-## The Bar page
-
-Open **Ryoku Settings > Desktop > Bar**, or run `ryoku-shell hub open bar`.
-The frame and edge bar rows show under **This style's options** while the bar
-style in use declares `hubEditor = "frame-rails"`, which Sumi does.
-
-The page writes a complete immutable `frameBars` object through the normal
-Ryoku Settings write path, and its edits apply to the running desktop as you make
-them. It edits only what changes the running frame:
-
-- the frame chrome the shell draws around the desktop: the draw toggle, the
-  opacity, the band thickness, and the corner radius;
-- the edge bar's own switches: on or off, and width;
-- the widgets in the edge bar's three parts (top, middle, bottom): add a
-  catalogued widget that fits the rail's axis and is not already on it, remove
-  one, or reorder within a part.
-
-The frame's material and colour come from the shell's look (`Theme` and the
-palette), not a user knob; picking a different bar style is a separate choice,
-covered in `docs/subshells.md`.
-
-Every change is live on the desktop at once and is kept; the notice at the foot
-of the window offers Undo, which walks the desktop back through the same
-channel. The Bar page never writes configuration files directly.
-
-The bounded menus keep whatever
-values are persisted: every edit on the Bar page clones the whole `frameBars`
-object, so a subtree it does not touch is never dropped. They are configured
-through their defaults and the catalogue, not edited on this page.
+For new designs, start with the Store's
+[modular guide](https://github.com/ryoku-dev/ryostore-revamped/blob/main/docs/modular-subshells.md)
+and [porting walkthrough](https://github.com/ryoku-dev/ryostore-revamped/blob/main/docs/porting.md).
 
 ## Menus and popout cards
 

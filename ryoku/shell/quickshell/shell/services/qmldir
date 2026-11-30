@@ -63,3 +63,4 @@ singleton Icons Icons.qml
 singleton BatteryAlerts BatteryAlerts.qml
 singleton Visualizer Visualizer.qml
 singleton Dictation Dictation.qml
+singleton BluetoothDeviceImages 1.0 ../../stage/services/BluetoothDeviceImages.qml

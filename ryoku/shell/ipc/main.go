@@ -179,6 +179,7 @@ func usage() {
 	fmt.Fprintln(os.Stderr, "  ryoku-shell voice")
 	fmt.Fprintln(os.Stderr, "  ryoku-shell dock <show|hide|edge|autohide|pin|unpin|list>")
 	fmt.Fprintln(os.Stderr, "  ryoku-shell barstyle <id>")
+	fmt.Fprintln(os.Stderr, "  ryoku-shell shells apply <id>    apply a complete subshell preset")
 	fmt.Fprintln(os.Stderr, "  ryoku-shell shells <sync|commit>")
 	fmt.Fprintln(os.Stderr, "  ryoku-shell powerprofiles <state|set PROFILE>")
 	fmt.Fprintln(os.Stderr, "  ryoku-shell ipc call <target> <function> [args...]")

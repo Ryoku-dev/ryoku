@@ -1,4 +1,5 @@
 module shell.barkit
+StyleRect StyleRect.qml
 # Stable API for subshells and bar styles: the non-singleton shell types an item
 # may build on, re-exported from their real locations so an item imports one
 # module instead of scraping internal relative paths. Singletons come from
@@ -14,6 +15,9 @@ SymbolIcon ../components/SymbolIcon.qml
 SumiEdge ../components/SumiEdge.qml
 FrameEdge ../modules/bar/FrameEdge.qml
 FrameChrome ../modules/bar/FrameChrome.qml
+FocusGrab ../components/FocusGrab.qml
+CustomShortcut ../components/CustomShortcut.qml
+WorkspaceSlide ../components/WorkspaceSlide.qml
 Bar ../modules/bar/Bar.qml
 FrameMenuManager ../modules/bar/FrameMenuManager.qml
 FrameSurfaceLifecycle ../modules/bar/FrameSurfaceLifecycle.qml
@@ -30,3 +34,5 @@ PopoutDetailRow ../modules/bar/popouts/PopoutDetailRow.qml
 PopoutBatteryGauge ../modules/bar/popouts/PopoutBatteryGauge.qml
 AudioDevicePicker ../modules/bar/framebars/menus/AudioDevicePicker.qml
 MenuNotifications ../modules/bar/framebars/menus/MenuNotifications.qml
+
+MusicPopout 1.0 ../modules/bar/popouts/MusicPopout.qml

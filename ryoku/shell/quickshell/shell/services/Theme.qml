@@ -3,36 +3,35 @@ import QtQuick
 import Quickshell
 import Ryoku.Ui.Singletons as Ui
 
-/**
- * Shell-wide style tokens: 30 Material colour roles plus shadow/scrim, sizing,
- * and fonts. Every colour resolves through a three-layer fallback chain, highest
- * priority first:
- *
- *   named scheme  ->  live wallpaper  ->  compiled default
- *
- * - compiled default: the Solitude Dark base palette. What shows when no dynamic
- *   theme is active, and the value the shell ships with.
- * - live wallpaper: the Scheme singleton, active while Config.matchWallpaper is
- *   on; a wallpaper change retunes every role live.
- * - named scheme: one of the static presets. The full 30-role palettes are owned
- *   by the Go theme daemon (a role() lookup honours a `namedScheme` palette
- *   object the daemon assigns here); null while no preset is selected. This is
- *   the single extension point for the static-theme catalog.
- *
- * The Material "on" roles (onSurface, onPrimary, ...) are declared plain and
- * bound through Binding elements. QML parses an inline `onSurface: <expr>` as a
- * change-handler for the sibling `surface` property and silently drops the
- * binding, leaving the colour at transparent black; naming the property as a
- * string in a Binding sidesteps that grab.
- *
- * Sizing reads the configured theme values with compiled fallbacks; fonts stay
- * compiled defaults. Opacity takes its value from the Config frameOpacity knob.
- */
+// Shell colour roles keep their public names and follow the shared desktop
+// style. The on* roles use Binding to avoid QML's signal-handler grammar.
 Singleton {
     id: root
 
-    // The live wallpaper palette is active only while Match wallpaper is on.
-    readonly property bool matchWallpaper: Config.matchWallpaper
+    readonly property bool matchWallpaper: Ui.StylePalette.matchWallpaper
+    readonly property string design: Ui.StylePalette.design
+    readonly property string subshellDesign: Config.subshellDesign
+    readonly property bool useSubshellDesign: subshellDesign === "original"
+    readonly property string colours: Ui.StylePalette.colours
+    readonly property string contrast: Ui.StylePalette.contrast
+    readonly property string tint: Ui.StylePalette.tint
+    readonly property bool dark: Ui.StylePalette.dark
+    readonly property var cuts: Ui.StylePalette.cuts
+    readonly property var styleRoles: Ui.StylePalette.roles
+
+    function cornerRadius(cut, width, height) {
+        if (root.useSubshellDesign)
+            return Math.max(0, Math.min(cut, width / 2, height / 2));
+        return Ui.StylePalette.cornerRadius(cut, width, height);
+    }
+
+    function designRadius(authored, shared) {
+        return root.useSubshellDesign ? authored : shared;
+    }
+
+    function designFont(authored) {
+        return root.useSubshellDesign ? authored : root.fontPrimary;
+    }
 
     // Extension point for the static theme catalog (the 57 presets). Their full
     // palettes live in the Go theme daemon, which resolves the active preset into
@@ -40,11 +39,12 @@ Singleton {
     // preset (a dynamic variant), so role() falls back to wallpaper or the base.
     property var namedScheme: Config.themePalette
 
-    // Resolve one colour role through the layer chain: a selected named scheme
-    // wins, then the live wallpaper palette, then the compiled Solitude base.
+    // A wallpaper preview may temporarily override the resolved role.
     function role(key, base) {
-        if (Scheme.previewRoles[key] !== undefined)
+        if (root.matchWallpaper && Scheme.previewRoles[key] !== undefined)
             return Scheme.previewRoles[key];
+        if (root.styleRoles[key] !== undefined)
+            return root.styleRoles[key];
         if (namedScheme && namedScheme[key] !== undefined)
             return namedScheme[key];
         if (matchWallpaper)

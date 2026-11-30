@@ -24,9 +24,9 @@ import stage.services
 Singleton {
     id: root
 
-    readonly property string iiAssetsPath: Directories.iiAssetsPath
+    readonly property string deviceAssetsPath: Directories.deviceAssetsPath
 
-    readonly property string phoneIconDir: root.iiAssetsPath ? (root.iiAssetsPath + "/icons/phone") : ""
+    readonly property string phoneIconDir: root.deviceAssetsPath ? (root.deviceAssetsPath + "/icons/phone") : ""
     readonly property string genericPhoneIcon: phoneIconDir ? ("file://" + phoneIconDir + "/phone-generic-android.png") : ""
     property var modelIcons: ({})
 
@@ -206,7 +206,7 @@ Singleton {
 
         const mac = (device.address || "").replace(/:/g, "_").toUpperCase();
         const name = (device.name || device.alias || "").toLowerCase();
-        const basePath = root.iiAssetsPath ? ("file://" + root.iiAssetsPath + "/images/devices/") : "";
+        const basePath = root.deviceAssetsPath ? ("file://" + root.deviceAssetsPath + "/images/devices/") : "";
         if (basePath === "")
             return "";
 

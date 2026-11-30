@@ -9,14 +9,10 @@ import (
 )
 
 var storeSections = map[string]struct{}{
-	"discover": {}, "library": {}, "rices": {}, "lockscreens": {}, "colorschemes": {},
-	"subshells": {}, "barstyles": {}, "docks": {}, "launchers": {}, "osds": {}, "notifications": {}, "sidebars": {},
-	"fastfetch": {}, "plugins": {}, "omarchy-plugins": {}, "bundles": {}, "decors": {},
-	"launcher-images": {}, "fastfetch-emblems": {}, "ryotunes-skins": {},
-	"vesktop-themes": {}, "flatpak": {}, "profiles": {},
-	// views that are not catalogue categories: the featured Ryoku apps, the
-	// one search across Flathub and system packages, and the store sources
-	"ryoku-apps": {}, "apps": {}, "sources": {},
+	"discover": {}, "library": {}, "lockscreens": {}, "colorschemes": {},
+	"subshells": {}, "docks": {}, "launchers": {}, "osds": {}, "notifications": {}, "sidebars": {},
+	"fastfetch": {}, "plugins": {}, "decor": {}, "fastfetch-emblems": {},
+	"vesktop-themes": {}, "sources": {},
 }
 
 func storeSection(section string) bool {
@@ -33,14 +29,12 @@ func settingsSection(category string) (string, bool) {
 	section, ok := map[string]string{
 		"plugins":       "add-ons",
 		"bundles":       "add-ons",
-		"barstyles":     "bar",
-		"subshells":     "bar",
+		"subshells":     "subshells",
 		"launchers":     "launcher",
 		"osds":          "notifications",
 		"notifications": "notifications",
 		"sidebars":      "quick-settings/panel-design",
 		"fastfetch":     "terminal",
-		"profiles":      "users",
 	}[category]
 	return section, ok
 }

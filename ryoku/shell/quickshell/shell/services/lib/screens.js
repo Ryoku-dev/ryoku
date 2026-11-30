@@ -80,5 +80,5 @@ function monitorScale(screen, scale, cap) {
     return (typeof cap === "number" && cap > 0) ? Math.min(cap, f) : f;
 }
 
-if (typeof module !== "undefined" && module.exports)
+if (typeof module !== "undefined" && module && module.exports)
     module.exports = { uniqueByName, sameOutputs, sliceForName, sliceForScreen, monitorScale };

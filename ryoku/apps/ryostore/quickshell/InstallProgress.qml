@@ -23,7 +23,7 @@ Item {
             return I18n.tr("Switch it in the wallpaper picker, under Rices.");
         if (category === "decors")
             return I18n.tr("Choose it on the system card in Ryoku Settings > System > About.");
-        if (category === "barstyles" || category === "subshells")
+        if (category === "subshells")
             return I18n.tr("Press Apply to wear it, or switch it in Ryoku Settings > Desktop > Bar.");
         return "";
     }
@@ -42,7 +42,7 @@ Item {
             return I18n.tr("Extracting — preparing the downloaded files.");
         if (stage === "verify")
             return I18n.tr("Verifying — checking the install before it is applied.");
-        if (stage === "apply" && (category === "barstyles" || category === "subshells"))
+        if (stage === "apply" && (category === "subshells"))
             return I18n.tr("Applying — your bar may reload when done.");
         if (stage === "apply")
             return I18n.tr("Applying — finishing the install.");

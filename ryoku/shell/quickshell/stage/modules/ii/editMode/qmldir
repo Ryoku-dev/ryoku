@@ -30,5 +30,3 @@ EditWallpaperScreenMap 1.0 EditWallpaperScreenMap.qml
 EditWidgetConfigPanel 1.0 EditWidgetConfigPanel.qml
 EditWidgetMenu 1.0 EditWidgetMenu.qml
 EditDockDesignPicker 1.0 EditDockDesignPicker.qml
-EditIiDockStylePicker 1.0 EditIiDockStylePicker.qml
-EditIiDockWidgetsPage 1.0 EditIiDockWidgetsPage.qml

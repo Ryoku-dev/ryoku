@@ -16,5 +16,5 @@ function switches(settings, forced) {
     };
 }
 
-if (typeof module !== "undefined" && module.exports)
+if (typeof module !== "undefined" && module && module.exports)
     module.exports = { switches };

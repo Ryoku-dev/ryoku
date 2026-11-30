@@ -19,8 +19,10 @@ func validResourceTier(tier string) bool {
 }
 
 type ProductMetadata struct {
-	ResourceTier  string         `json:"resourceTier"`
-	ResourceDelta *ResourceDelta `json:"resourceDelta,omitempty"`
+	ComponentsOnly bool           `json:"componentsOnly,omitempty"`
+	StandaloneBar  bool           `json:"standaloneBar,omitempty"`
+	ResourceTier   string         `json:"resourceTier,omitempty"`
+	ResourceDelta  *ResourceDelta `json:"resourceDelta,omitempty"`
 }
 
 type ResourceDelta struct {
@@ -32,7 +34,7 @@ type ResourceDelta struct {
 }
 
 func (m *ProductMetadata) UnmarshalJSON(data []byte) error {
-	if err := strictJSONFields(data, map[string]bool{"resourceTier": true, "resourceDelta": true}); err != nil {
+	if err := strictJSONFields(data, map[string]bool{"resourceTier": true, "resourceDelta": true, "standaloneBar": true, "componentsOnly": true}); err != nil {
 		return err
 	}
 	type plain ProductMetadata
@@ -64,7 +66,10 @@ func validateProductMetadata(category string, metadata *ProductMetadata) error {
 		return nil
 	}
 	if !shellCategory(category) {
-		return fmt.Errorf("metadata is only defined for subshells and bar styles")
+		return fmt.Errorf("metadata is only defined for subshells")
+	}
+	if metadata.ResourceTier == "" && metadata.StandaloneBar && metadata.ResourceDelta == nil {
+		return nil
 	}
 	if !validResourceTier(metadata.ResourceTier) {
 		return fmt.Errorf("invalid resource tier %q", metadata.ResourceTier)
@@ -76,7 +81,16 @@ func itemMetadata(metadata *ProductMetadata) map[string]any {
 	if metadata == nil {
 		return nil
 	}
-	out := map[string]any{"resourceTier": metadata.ResourceTier}
+	out := map[string]any{}
+	if metadata.ComponentsOnly {
+		out["componentsOnly"] = true
+	}
+	if metadata.StandaloneBar {
+		out["standaloneBar"] = true
+	}
+	if metadata.ResourceTier != "" {
+		out["resourceTier"] = metadata.ResourceTier
+	}
 	if metadata.ResourceDelta != nil {
 		out["resourceDelta"] = *metadata.ResourceDelta
 	}

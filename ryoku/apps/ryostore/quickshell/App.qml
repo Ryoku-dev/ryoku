@@ -21,8 +21,6 @@ Rectangle {
     property bool searchOpen: false
     property string providerFilter: ""
     property string pluginFilter: ""
-    property string omarchySort: "popular"
-    property string appSort: "trending"
     property string selectedKey: ""
     property var previewItem: null
     property var detailItem: null
@@ -34,8 +32,7 @@ Rectangle {
     property bool reducedMotion: performance.lowPowerMode || Tokens.reduceMotion
     readonly property bool catalogLoading: Store.loading && Store.items.length === 0 && !panelView
     readonly property bool catalogError: !Store.loading && Store.items.length === 0 && Store.error !== "" && !panelView
-    // Ryoku apps and Sources are panels of their own, not product collections
-    readonly property bool panelView: (view === "ryoku-apps" || view === "sources") && !searchOpen
+    readonly property bool panelView: view === "sources" && !searchOpen
     // A nav-open (from `ryostore open` / `settings`) can arrive before the
     // catalogue's categories load, with nothing to validate the route against;
     // stash it and apply once the categories arrive so the store lands right.
@@ -43,6 +40,7 @@ Rectangle {
     onNavigationCategoriesChanged: if (app.pendingRoute !== "" && app.validRoute(app.pendingRoute)) app.openRoute(app.pendingRoute)
 
     readonly property var searchableItems: Store.items
+            .filter(item => !StoreLogic.isRetired(item) || (app.view === "library" && StoreLogic.isInstalled(item)))
             .map(item => {
                 const copy = {};
                 Object.keys(item).forEach(key => copy[key] = item[key]);
@@ -51,14 +49,8 @@ Rectangle {
                 copy.searchIndex = StoreLogic.searchText(copy);
                 return copy;
             })
-    // Decor is one tab over three picture catalogues: the decor art itself, the
-    // launcher's hero art, and the fastfetch emblems. They stay separate
-    // categories because they install into different folders, but the header
-    // shows one plate and the subtab strip switches between them.
-    readonly property var decorFamily: ["decors", "launcher-images", "fastfetch-emblems"]
-    readonly property var navigationCategories: StoreLogic.sortCategories(Store.categories)
-            .filter(category => Number(category.count || 0) > 0
-                    && app.decorFamily.indexOf(String(category.id || "")) <= 0)
+    readonly property var decorFamily: ["fastfetch", "fastfetch-emblems"]
+    readonly property var navigationCategories: StoreLogic.navigationCategories(Store.categories)
     // Discover rotates daily: the day number seeds the hero pick and the order in
     // StoreLogic.collection, so the landing holds still while you browse but
     // changes each day. Absent on category/search/library views, which ignore it.
@@ -66,14 +58,11 @@ Rectangle {
     readonly property var collection: app.panelView ? [] : StoreLogic.collection(searchableItems, {
         view: view,
         categoryID: categoryID,
-        query: app.appsBrowse ? app.appsQuery : (app.categoryBrowse ? app.categoryQuery : query),
-        tag: app.appsBrowse ? app.appsTag : "",
+        query: app.categoryBrowse ? app.categoryQuery : query,
         provider: app.themesBrowse && app.providerFilter !== "" && app.providerFilter !== "__mine__" ? app.providerFilter : "",
         installedOnly: app.themesBrowse && app.providerFilter === "__mine__",
         pluginKind: app.pluginsBrowse ? app.pluginFilter : "",
-        seed: app.discoverSeed,
-        omarchySort: app.omarchySort,
-        appSort: app.appsBrowse ? app.appSort : ""
+        seed: app.discoverSeed
     })
     readonly property var selectedItem: itemForKey(selectedKey, collection)
     readonly property var busyItem: itemForKey(Store.busyKey, searchableItems)
@@ -87,90 +76,30 @@ Rectangle {
             ? String(selectedIndex + 1) + " / " + String(collection.length)
             : ""
     readonly property bool showHero: view === "discover" && categoryID === "" && !searchOpen && collection.length > 0
-    readonly property bool appsBrowse: categoryID === "flatpak" && view === "discover" && !searchOpen
     readonly property bool categoryBrowse: view === "discover" && categoryID !== "" && !searchOpen
-    // past two letters the Apps search leaves the catalogue for gpk: Flathub,
-    // the system packages and the AUR in one list
-    readonly property bool appSearchActive: appsBrowse && appsQuery.trim().length >= 2
-    onAppSearchActiveChanged: {
-        if (appSearchActive) {
-            appSearchDebounce.restart();
-        } else {
-            appSearchDebounce.stop();
-            AppSearch.clear();
-        }
-    }
-    // the timer re-checks, so the order this and appSearchActive update in does not matter
-    onAppsQueryChanged: appSearchDebounce.restart()
-    Timer {
-        id: appSearchDebounce
-        interval: 350
-        onTriggered: if (app.appSearchActive) AppSearch.search(app.appsQuery)
-    }
-    readonly property var catalogueKeys: {
-        const keys = {};
-        Store.items.forEach(item => { if (item.category === "flatpak") keys[StoreLogic.itemKey(item)] = true; });
-        return keys;
-    }
     property string categoryQuery: ""
-    readonly property bool appsScope: appsBrowse
-    readonly property bool narrowAppsTools: width < 980
-            || (Window.window && Window.window.width < 980)
-    property string appsTag: ""
-    property string appsQuery: ""
-    readonly property bool appsFiltered: app.appsBrowse && (app.appsTag !== "" || app.appsQuery !== "")
-    readonly property var appTabs: StoreLogic.appCategories(Store.items)
-    readonly property var featured: app.appsBrowse && !app.appsFiltered
-            ? StoreLogic.featuredApps(collection, 5, app.discoverSeed) : []
-    readonly property string contentMotionKey: [
-        view,
-        categoryID,
-        query,
-        providerFilter,
-        categoryQuery,
-        pluginFilter,
-        omarchySort,
-        appSort,
-        appsTag
-    ].join("|")
+    readonly property string contentMotionKey: [view, categoryID, query, providerFilter, categoryQuery, pluginFilter].join("|")
     readonly property var currentCategory: categoryID !== "" ? Store.category(categoryID) : null
     readonly property string pageTitle: searchOpen ? I18n.tr("Search")
-            : (view === "library" ? I18n.tr("Library")
-               : (view === "ryoku-apps" ? I18n.tr("Ryoku apps")
-                  : (view === "sources" ? I18n.tr("Sources")
-                     : (currentCategory ? I18n.tr(String(currentCategory.name || currentCategory.id))
-                        : I18n.tr("Discover")))))
+        : view === "library" ? I18n.tr("Library")
+        : view === "sources" ? I18n.tr("Sources")
+        : decorBrowse ? I18n.tr("Decor")
+        : currentCategory ? I18n.tr(String(currentCategory.name || currentCategory.id)) : I18n.tr("Discover")
     readonly property string pageGroup: searchOpen ? I18n.tr("SEARCH")
-            : (view === "library" || view === "sources" ? I18n.tr("YOUR STORE")
-               : (view === "ryoku-apps" ? I18n.tr("MADE BY RYOKU") : I18n.tr("BROWSE")))
+        : view === "library" || view === "sources" ? I18n.tr("YOUR STORE") : I18n.tr("BROWSE")
     readonly property string pageDescription: searchOpen
-            ? I18n.tr("Results from every category, with installed state kept in view.")
-            : (view === "library"
-               ? (updateCount > 0
-                  ? I18n.tr("%1 installed pieces, %2 ready to update.").arg(libraryCount).arg(updateCount)
-                  : I18n.tr("%1 installed pieces, all current.").arg(libraryCount))
-               : (view === "ryoku-apps"
-                  ? I18n.tr("Ryoku's own apps. Your password is asked once while Ryostore stays open.")
-                  : (view === "sources"
-                     ? I18n.tr("The stores Ryostore reads from. Add one a friend or a project hosts, at your own risk.")
-                     : (app.appSearchActive
-                        ? I18n.tr("One search across Flathub, this system's packages and the AUR.")
-                        : (app.appsBrowse
-                           ? I18n.tr("A Flathub shelf to browse. Search to reach Flathub, this system's packages and the AUR at once.")
-                           : (currentCategory
-                              ? String(currentCategory.description || I18n.tr("Browse this collection."))
-                              : I18n.tr("A changing edit of additions from across Ryoku.")))))))
-    readonly property int panelCount: view === "ryoku-apps" ? RyokuApps.apps.length
-            : (view === "sources" ? Sources.official.length + Sources.mine.length
-               : (app.appSearchActive ? AppSearch.rows.length : collection.length))
-    // the Flathub shelf is a capped listing, not everything the search reaches
-    readonly property string panelUnit: view === "ryoku-apps" ? I18n.tr("APPS")
-            : (view === "sources" ? I18n.tr("SOURCES")
-               : (app.appSearchActive ? I18n.tr("RESULTS") : (app.appsBrowse ? I18n.tr("ON THE SHELF") : I18n.tr("PIECES"))))
+        ? I18n.tr("Results from every category, with installed state kept in view.")
+        : view === "library" ? I18n.tr("%1 installed pieces, %2 ready to update.").arg(libraryCount).arg(updateCount)
+        : view === "sources" ? I18n.tr("Manage the catalogues RyoStore reads.")
+        : decorBrowse ? I18n.tr("Fastfetch presets and emblems for your terminal.")
+        : currentCategory ? String(currentCategory.description || I18n.tr("Browse this collection."))
+        : I18n.tr("Subshells, independent desktop components and themes for Ryoku.")
+    readonly property int panelCount: view === "sources" ? Sources.official.length + Sources.mine.length : collection.length
+    readonly property string panelUnit: view === "sources" ? I18n.tr("SOURCES") : I18n.tr("PIECES")
     // The Themes category browses per provider through a subtab strip; the filter
     // narrows the collection to one provider or to the installed library.
     readonly property bool themesBrowse: app.categoryID === "colorschemes" && app.view === "discover" && !app.searchOpen
-    // The Decor tab browses its three catalogues through the same strip; here a
+    // Decor groups Fastfetch presets and emblems; here a
     // plate is a category, so picking one simply routes to it.
     readonly property bool decorBrowse: app.decorFamily.indexOf(app.categoryID) >= 0
             && app.view === "discover" && !app.searchOpen
@@ -193,20 +122,6 @@ Rectangle {
     readonly property var pluginTabs: [
         { "key": "bar", "label": I18n.tr("BAR") },
         { "key": "desktop", "label": I18n.tr("DESKTOP") }
-    ]
-    readonly property bool omarchyPluginsBrowse: app.categoryID === "omarchy-plugins"
-            && app.view === "discover" && !app.searchOpen
-    readonly property var omarchySortTabs: [
-        { "key": "popular", "label": I18n.tr("POPULAR") },
-        { "key": "new", "label": I18n.tr("NEW") },
-        { "key": "verified", "label": I18n.tr("VERIFIED") }
-    ]
-    readonly property var appSortTabs: [
-        { "key": "trending", "label": I18n.tr("TRENDING") },
-        { "key": "popular", "label": I18n.tr("POPULAR") },
-        { "key": "new", "label": I18n.tr("NEW") },
-        { "key": "updated", "label": I18n.tr("UPDATED") },
-        { "key": "a-z", "label": I18n.tr("A TO Z") }
     ]
     readonly property var themeProviders: {
         var seen = ({});
@@ -273,7 +188,7 @@ Rectangle {
     }
 
     function validRoute(route) {
-        if (route === "discover" || route === "library" || route === "ryoku-apps" || route === "sources")
+        if (route === "discover" || route === "library" || route === "sources")
             return true;
         return Store.categories.some(category => category.id === route);
     }
@@ -315,8 +230,7 @@ Rectangle {
     }
 
     function openRoute(requested) {
-        // `ryostore open apps` names the Apps category by what it is
-        const route = requested === "apps" ? "flatpak" : requested;
+        const route = requested === "decor" ? "fastfetch" : requested;
         if (!validRoute(route)) {
             app.pendingRoute = route;
             return;
@@ -324,10 +238,6 @@ Rectangle {
         app.pendingRoute = "";
         app.providerFilter = "";
         app.pluginFilter = "";
-        app.omarchySort = "popular";
-        app.appSort = "trending";
-        app.appsTag = "";
-        app.appsQuery = "";
         app.categoryQuery = "";
         detailClear.stop();
         detailOpen = false;
@@ -337,54 +247,23 @@ Rectangle {
         searchContext = null;
         query = "";
         previewItem = null;
-        if (route === "discover" || route === "library" || route === "ryoku-apps" || route === "sources") {
+        if (route === "discover" || route === "library" || route === "sources") {
             view = route;
             categoryID = "";
         } else {
             view = "discover";
             categoryID = route;
         }
-        if (route === "ryoku-apps")
-            RyokuApps.refresh();
-        else if (route === "sources")
+        if (route === "sources")
             Sources.refresh();
         reconcileSelection(0);
         Qt.callLater(function() { productGrid.forceActiveFocus(); });
-    }
-
-    function setAppSort(key) {
-        app.appSort = key;
-        app.selectedKey = app.collection.length > 0
-                ? StoreLogic.itemKey(app.collection[0]) : "";
-        productGrid.restoreOffset(0);
-        Qt.callLater(function() { productGrid.forceActiveFocus(); });
-    }
-
-    function setAppTag(key) {
-        app.appsTag = key;
-        app.reconcileSelection(0);
-        productGrid.restoreOffset(0);
-        Qt.callLater(function() { productGrid.forceActiveFocus(); });
-    }
-
-    function setAppsQuery(value) {
-        app.appsQuery = value;
-        app.reconcileSelection(0);
-        productGrid.restoreOffset(0);
     }
 
     function setCategoryQuery(value) {
         app.categoryQuery = value;
         app.reconcileSelection(0);
         productGrid.restoreOffset(0);
-    }
-
-    function clearAppFilter() {
-        app.appsTag = "";
-        app.appsQuery = "";
-        app.reconcileSelection(0);
-        productGrid.restoreOffset(0);
-        Qt.callLater(function() { productGrid.forceActiveFocus(); });
     }
 
     function selectKey(key) {
@@ -464,24 +343,10 @@ Rectangle {
             openRoute("discover");
     }
 
-    // a Flathub result the catalogue also lists opens its full page
-    function openCatalogueItem(key) {
-        const item = itemForKey(key, searchableItems);
-        if (!item)
-            return;
-        detailClear.stop();
-        detailContext = snapshotContext();
-        detailOriginRect = Qt.rect(0, 0, 0, 0);
-        detailItem = item;
-        detailOpen = true;
-        previewItem = null;
-        Qt.callLater(function() { productDetail.focusInitialAction(); });
-    }
-
     function requestQuit() {
         // An in-flight install runs a backend transaction that is not safe to
         // interrupt: poll until the store is idle, then quit.
-        if (Store.busyKey !== "" || Jobs.app.running) {
+        if (Store.busyKey !== "") {
             if (!quitArm.running)
                 quitArm.start();
             return;
@@ -491,8 +356,6 @@ Rectangle {
         // engine tears down with nothing in flight. Quitting straight out of the
         // window close handler races that teardown into a pure-virtual crash.
         Store.shutdown();
-        RyokuApps.shutdown();
-        AppSearch.shutdown();
         Sources.shutdown();
         Qt.callLater(Qt.quit);
     }
@@ -512,7 +375,7 @@ Rectangle {
     Keys.onPressed: event => {
         if (event.text === "/" && event.modifiers === Qt.NoModifier) {
             header.focusSearch();
-        } else if (!detailOpen && !panelView && !appSearchActive && (event.key === Qt.Key_Return || event.key === Qt.Key_Enter)) {
+        } else if (!detailOpen && !panelView && (event.key === Qt.Key_Return || event.key === Qt.Key_Enter)) {
             openSelectedDetail();
         } else {
             return;
@@ -550,8 +413,7 @@ Rectangle {
         view: app.view
         categoryID: app.categoryID
         categories: app.navigationCategories
-        // inside Apps the rail search is the Apps search: one query, one gpk search
-        query: app.appsBrowse ? app.appsQuery : app.query
+        query: app.query
         libraryCount: app.libraryCount
         updateCount: app.updateCount
         updateAvailable: Store.updateAvailable
@@ -560,10 +422,6 @@ Rectangle {
         searchActive: app.searchOpen
         resultCount: app.collection.length
         reducedMotion: app.reducedMotion
-        ryokuAppsNote: RyokuApps.updateCount === 1 ? I18n.tr("1 update ready")
-                : (RyokuApps.updateCount > 1 ? I18n.tr("%1 updates ready").arg(RyokuApps.updateCount)
-                   : I18n.tr("Made by Ryoku"))
-        ryokuAppsFlagged: RyokuApps.updateCount > 0
         sourcesNote: Sources.attention > 0
                 ? (Sources.attention === 1 ? I18n.tr("1 needs attention") : I18n.tr("%1 need attention").arg(Sources.attention))
                 : (Sources.mine.length === 1 ? I18n.tr("Official and 1 of yours")
@@ -572,9 +430,9 @@ Rectangle {
         sourcesFlagged: Sources.attention > 0
         onRouteRequested: (routeView, routeCategory) => app.openRoute(routeCategory || routeView)
         onRefreshRequested: Store.refresh(true)
-        onQueryEdited: value => app.appsBrowse ? app.setAppsQuery(value) : app.searchFor(value)
-        onSearchActivated: if (!app.appsBrowse) app.enterSearch()
-        onSearchEscaped: app.appsBrowse ? app.setAppsQuery("") : app.exitSearch()
+        onQueryEdited: value => app.searchFor(value)
+        onSearchActivated: app.enterSearch()
+        onSearchEscaped: app.exitSearch()
     }
 
     Item {
@@ -651,15 +509,13 @@ Rectangle {
         objectName: "ryostore-provider-tabs"
         anchors { left: header.right; top: pageHead.bottom; right: parent.right }
         readonly property bool shown: app.themesBrowse || app.decorBrowse || app.pluginsBrowse
-                || app.omarchyPluginsBrowse
+
         height: shown ? implicitHeight : 0
         visible: shown
         providers: app.themesBrowse ? app.themeProviders
-                   : (app.pluginsBrowse ? app.pluginTabs
-                      : (app.omarchyPluginsBrowse ? app.omarchySortTabs : app.decorTabs))
+                   : (app.pluginsBrowse ? app.pluginTabs : app.decorTabs)
         active: app.themesBrowse ? app.providerFilter
-                : (app.pluginsBrowse ? app.pluginFilter
-                   : (app.omarchyPluginsBrowse ? app.omarchySort : app.categoryID))
+                : (app.pluginsBrowse ? app.pluginFilter : app.categoryID)
         // Themes and Plugins each browse one catalogue, so both offer an All
         // plate; Themes also offers the installed library, while Decor's plates
         // are whole catalogues so it offers neither.
@@ -681,12 +537,6 @@ Rectangle {
                 Qt.callLater(function() { productGrid.forceActiveFocus(); });
                 return;
             }
-            if (app.omarchyPluginsBrowse) {
-                app.omarchySort = filter;
-                app.reconcileSelection(0);
-                Qt.callLater(function() { productGrid.forceActiveFocus(); });
-                return;
-            }
             app.providerFilter = filter;
             app.reconcileSelection(0);
             Qt.callLater(function() { productGrid.forceActiveFocus(); });
@@ -698,7 +548,7 @@ Rectangle {
         id: categoryTools
         objectName: "ryostore-category-tools"
         anchors { left: header.right; top: providerTabs.bottom; right: parent.right }
-        readonly property bool shown: app.categoryBrowse && !app.appsBrowse
+        readonly property bool shown: app.categoryBrowse
         height: shown ? 48 : 0
         visible: shown
         enabled: !app.detailOpen
@@ -767,112 +617,17 @@ Rectangle {
         onRemoveRequested: item => Store.remove(item)
     }
 
-    AppsHero {
-        id: appsHero
-        objectName: "ryostore-apps-hero"
-        anchors {
-            left: header.right; leftMargin: Tokens.s6
-            right: parent.right; rightMargin: Tokens.s6
-            top: categoryTools.bottom
-        }
-        visible: app.appsBrowse && !app.appsFiltered
-        enabled: !app.detailOpen
-        height: visible ? Tokens.px(192) : 0
-        items: app.featured
-        reducedMotion: app.reducedMotion
-        onActivated: item => {
-            app.selectKey(StoreLogic.itemKey(item));
-            app.openSelectedDetail();
-        }
-    }
-
-    ProviderTabs {
-        id: appsTabs
-        objectName: "ryostore-apps-tabs"
-        anchors { left: header.right; right: parent.right; top: appsHero.bottom }
-        visible: app.appsBrowse && !app.appSearchActive
-        height: visible ? implicitHeight : 0
-        enabled: !app.detailOpen
-        providers: app.appTabs
-        active: app.appsTag
-        allLabel: I18n.tr("ALL")
-        trailingLabel: ""
-        installableCount: 0
-        reducedMotion: app.reducedMotion
-        onPicked: key => app.setAppTag(key)
-    }
-
-    Item {
-        id: appsTools
-        objectName: "ryostore-apps-tools"
-        anchors { left: header.right; right: parent.right; top: appsTabs.bottom }
-        visible: app.appsBrowse
-        height: visible ? (app.narrowAppsTools ? 88 : 44) : 0
-        enabled: !app.detailOpen
-
-        ProviderTabs {
-            id: appsSort
-            objectName: "ryostore-apps-sort"
-            visible: !app.appSearchActive
-            anchors {
-                left: parent.left
-                right: app.narrowAppsTools ? parent.right : appsSearch.left
-                top: parent.top
-            }
-            height: 44
-            providers: app.appSortTabs
-            active: app.appSort
-            allLabel: ""
-            trailingLabel: ""
-            installableCount: 0
-            reducedMotion: app.reducedMotion
-            onPicked: key => app.setAppSort(key)
-        }
-
-        // while searching, the sort strip gives way to what the search covers
-        Text {
-            objectName: "ryostore-apps-search-scope"
-            visible: app.appSearchActive && !app.narrowAppsTools
-            anchors { left: parent.left; leftMargin: Tokens.s6; verticalCenter: appsSearch.verticalCenter }
-            text: I18n.tr("FLATHUB  ·  SYSTEM PACKAGES  ·  AUR")
-            color: Tokens.inkMuted
-            font.family: Tokens.mono
-            font.pixelSize: Tokens.fTiny
-            font.letterSpacing: Tokens.trackLabel
-        }
-
-        CategorySearch {
-            id: appsSearch
-            objectName: "ryostore-apps-search"
-            anchors { right: parent.right; rightMargin: Tokens.s6 }
-            y: app.narrowAppsTools ? 52 : 4
-            width: app.appSearchActive && !app.narrowAppsTools ? Tokens.px(420) : Tokens.px(260)
-            Behavior on width { enabled: !app.reducedMotion; NumberAnimation { duration: Tokens.move; easing.type: Tokens.ease } }
-            height: 36
-            value: app.appsQuery
-            placeholder: I18n.tr("Search Flathub, packages and AUR")
-            fieldObjectName: "ryostore-apps-search-field"
-            onEdited: value => app.setAppsQuery(value)
-            onCleared: {
-                app.setAppsQuery("");
-                productGrid.forceActiveFocus();
-            }
-            onAccepted: if (!app.appSearchActive && app.selectedItem) app.openSelectedDetail()
-        }
-    }
-
     ProductGrid {
         id: productGrid
         objectName: "ryostore-grid"
-        visible: !app.panelView && !app.appSearchActive
+        visible: !app.panelView
         anchors {
             left: header.right; leftMargin: Tokens.s6
-            top: app.appsBrowse ? appsTools.bottom : stage.bottom
+            top: stage.bottom
             right: parent.right; rightMargin: Tokens.s6
             bottom: actionBar.top
-            topMargin: app.appsBrowse ? Tokens.s3 : 0
+            topMargin: 0
         }
-        compact: app.appsScope
         items: app.collection
         selectedKey: app.selectedKey
         reducedMotion: app.reducedMotion
@@ -884,32 +639,6 @@ Rectangle {
             app.selectKey(StoreLogic.itemKey(item));
             app.openSelectedDetail();
         }
-    }
-
-    AppSearchView {
-        id: appSearchView
-        objectName: "ryostore-apps-search-view"
-        anchors {
-            left: header.right; leftMargin: Tokens.s6
-            top: appsTools.bottom; topMargin: Tokens.s2
-            right: parent.right; rightMargin: Tokens.s6
-            bottom: actionBar.top
-        }
-        visible: app.appSearchActive
-        enabled: !app.detailOpen
-        query: app.appsQuery
-        reducedMotion: app.reducedMotion
-        catalogueKeys: app.catalogueKeys
-        onOpenCatalogue: key => app.openCatalogueItem(key)
-    }
-
-    RyokuAppsView {
-        id: ryokuAppsView
-        objectName: "ryostore-ryoku-apps-view"
-        anchors { left: header.right; top: pageHead.bottom; right: parent.right; bottom: actionBar.top }
-        visible: app.panelView && app.view === "ryoku-apps"
-        enabled: !app.detailOpen
-        reducedMotion: app.reducedMotion
     }
 
     SourcesView {
@@ -943,18 +672,11 @@ Rectangle {
             }
             Text {
                 anchors { left: parent.left; leftMargin: Tokens.s6; verticalCenter: parent.verticalCenter }
-                text: Store.busyKey !== ""
-                        ? I18n.tr(Store.installStage)
-                        : (Jobs.app.running && Jobs.app.working
-                           ? (Jobs.app.action === "remove" ? I18n.tr("REMOVING %1").arg(Jobs.app.label.toUpperCase())
-                              : (Jobs.app.action === "update" ? I18n.tr("UPDATING %1").arg(Jobs.app.label.toUpperCase())
-                                 : I18n.tr("INSTALLING %1").arg(Jobs.app.label.toUpperCase())))
-                           : (Store.offline
-                              ? I18n.tr("OFFLINE · REFRESH TO RETRY")
-                              : (app.view === "library" && app.updateCount > 0
-                                 ? I18n.tr("%1 UPDATES READY").arg(app.updateCount)
-                                 : I18n.tr("READY"))))
-                color: Store.busyKey !== "" || Jobs.app.running || Store.offline || app.updateCount > 0 ? Tokens.ink : Tokens.inkMuted
+                text: Store.busyKey !== "" ? I18n.tr(Store.installStage)
+                    : Store.offline ? I18n.tr("OFFLINE · REFRESH TO RETRY")
+                    : app.view === "library" && app.updateCount > 0 ? I18n.tr("%1 UPDATES READY").arg(app.updateCount)
+                    : I18n.tr("READY")
+                color: Store.busyKey !== "" || Store.offline || app.updateCount > 0 ? Tokens.ink : Tokens.inkMuted
                 font.family: Tokens.mono
                 font.pixelSize: Tokens.fMicro
                 font.letterSpacing: Tokens.trackLabel
@@ -1003,11 +725,6 @@ Rectangle {
             model: 6
             delegate: Rectangle {
                 required property int index
-                readonly property bool appShape: app.appsScope
-                readonly property real iconSize: Tokens.px(56)
-                readonly property real textX: appShape ? iconSize + Tokens.s3 * 2 : Tokens.s3
-                readonly property real barW: appShape
-                        ? parent.width - iconSize - Tokens.s3 * 3 : parent.width * 0.52
                 width: productGrid.cellW
                 height: productGrid.cellH
                 color: Tokens.paper
@@ -1015,7 +732,6 @@ Rectangle {
                 border.color: Tokens.line
 
                 Rectangle {
-                    visible: !parent.appShape
                     anchors { left: parent.left; right: parent.right; top: parent.top }
                     height: Math.round(parent.height * 0.67)
                     color: Tokens.paperLift
@@ -1036,24 +752,16 @@ Rectangle {
                     }
                 }
                 Rectangle {
-                    visible: parent.appShape
                     x: Tokens.s3
-                    y: Tokens.s3
-                    width: parent.iconSize
-                    height: parent.iconSize
-                    color: Tokens.paperLift
-                }
-                Rectangle {
-                    x: parent.textX
-                    y: parent.appShape ? Tokens.s3 : Math.round(parent.height * 0.67) + Tokens.s3
-                    width: parent.barW
+                    y: Math.round(parent.height * 0.67) + Tokens.s3
+                    width: parent.width * 0.52
                     height: Tokens.border * 4
                     color: Tokens.line
                 }
                 Rectangle {
-                    x: parent.textX
-                    y: parent.appShape ? Tokens.s5 : Math.round(parent.height * 0.67) + Tokens.s5
-                    width: parent.appShape ? parent.barW : parent.width * 0.72
+                    x: Tokens.s3
+                    y: Math.round(parent.height * 0.67) + Tokens.s5
+                    width: parent.width * 0.72
                     height: Tokens.border * 3
                     color: Tokens.lineSoft
                 }
@@ -1106,29 +814,26 @@ Rectangle {
         anchors.centerIn: productGrid
         spacing: Tokens.s4
         visible: app.collection.length === 0 && !app.catalogLoading && !app.catalogError
-                && !app.panelView && !app.appSearchActive
+                && !app.panelView
         z: 2
 
         Empty {
             anchors.horizontalCenter: parent.horizontalCenter
             caption: app.view === "library"
                     ? I18n.tr("Installed pieces appear here, with updates called out in place.")
-                    : (app.appsFiltered
-                       ? I18n.tr("No apps match this filter.")
-                       : (app.query !== ""
-                          ? I18n.tr("No products match this search.")
-                          : I18n.tr("Nothing has been published to this collection yet.")))
+                    : app.query !== "" ? I18n.tr("No products match this search.")
+                    : I18n.tr("Nothing has been published to this collection yet.")
         }
 
         Btn {
             anchors.horizontalCenter: parent.horizontalCenter
-            text: app.appsFiltered ? I18n.tr("CLEAR FILTER") : I18n.tr("RETURN TO DISCOVER")
-            visible: app.view === "library" || app.query !== "" || app.appsFiltered
+            text: I18n.tr("RETURN TO DISCOVER")
+            visible: app.view === "library" || app.query !== ""
             armed: visible
-            onAct: app.appsFiltered ? app.clearAppFilter() : app.openRoute("discover")
+            onAct: app.openRoute("discover")
             Accessible.role: Accessible.Button
             Accessible.name: text
-            Accessible.onPressAction: app.appsFiltered ? app.clearAppFilter() : app.openRoute("discover")
+            Accessible.onPressAction: app.openRoute("discover")
         }
     }
 
@@ -1153,7 +858,6 @@ Rectangle {
         onRetryRequested: (item, dither, components) => Store.retryInstall(item, dither, components)
         onSettingsRequested: item => Store.openSettings(item)
         onRemoveRequested: item => Store.remove(item)
-        onEnabledRequested: (item, enabled) => Store.setOmarchyEnabled(item, enabled)
     }
 
     AddSourceDialog {

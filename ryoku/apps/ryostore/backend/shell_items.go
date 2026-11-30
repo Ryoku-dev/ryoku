@@ -39,13 +39,19 @@ type shellItemFile struct {
 	Listed      *bool             `toml:"listed"`
 	Requires    shellItemRequires `toml:"requires"`
 	Shell       struct {
-		Entry       string            `toml:"entry"`
-		FrameHost   string            `toml:"frameHost"`
-		Owns        []string          `toml:"owns"`
-		OwnsSetting map[string]string `toml:"ownsSetting"`
-		Modules     []string          `toml:"modules"`
-		Settings    ShellSettings     `toml:"settings"`
-		Env         map[string]string `toml:"env"`
+		BarScreenshots []string          `toml:"barScreenshots"`
+		BarEntry       string            `toml:"barEntry"`
+		SubshellOwns   []string          `toml:"subshellOwns"`
+		ComponentsOnly bool              `toml:"componentsOnly"`
+		StandaloneBar  bool              `toml:"standaloneBar"`
+		Preset         map[string]string `toml:"preset"`
+		Entry          string            `toml:"entry"`
+		FrameHost      string            `toml:"frameHost"`
+		Owns           []string          `toml:"owns"`
+		OwnsSetting    map[string]string `toml:"ownsSetting"`
+		Modules        []string          `toml:"modules"`
+		Settings       ShellSettings     `toml:"settings"`
+		Env            map[string]string `toml:"env"`
 	} `toml:"shell"`
 	Provides struct {
 		Dock           []ShellDockContribution          `toml:"dock"`
@@ -56,7 +62,7 @@ type shellItemFile struct {
 	Runtime   ShellRuntime   `toml:"runtime"`
 }
 
-// shellInventoryItem is one subshell or bar style on this machine: shipped
+// shellInventoryItem is one subshell on this machine: shipped
 // with Ryoku (Metadata from its item.toml) or installed from the store
 // (Receipt). Dir is shell-root relative for shipped items and the absolute
 // unpacked folder for store items once they are prepared.
@@ -112,6 +118,9 @@ func shellItemFromTOML(path, category, expectedID string) (shellItemFile, error)
 
 func (item shellItemFile) shellManifest() ShellManifest {
 	return ShellManifest{
+		BarScreenshots: item.Shell.BarScreenshots,
+		BarEntry:       item.Shell.BarEntry, SubshellOwns: item.Shell.SubshellOwns,
+		ComponentsOnly: item.Shell.ComponentsOnly, StandaloneBar: item.Shell.StandaloneBar, Preset: item.Shell.Preset,
 		Entry: item.Shell.Entry, FrameHost: item.Shell.FrameHost,
 		Owns: nonNilStrings(item.Shell.Owns), OwnsSetting: nonNilSettings(item.Shell.OwnsSetting),
 		Modules:  nonNilStrings(item.Shell.Modules),

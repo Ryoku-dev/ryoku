@@ -1,6 +1,8 @@
 .pragma library
 .import "window-style.js" as WindowStyle
 .import "bar.js" as Bar
+.import "dock.js" as Dock
+.import "subshells.js" as Subshells
 .import "displays.js" as Displays
 .import "shortcuts.js" as Shortcuts
 .import "time-language.js" as TimeLanguage
@@ -44,6 +46,8 @@
 
 // each migrated page's schema by its registry `file`, so search reaches its rows
 var byFile = {
+    "Dock": Dock,
+    "Subshells": Subshells,
     "DesktopDock": DesktopDock,
     "Power": Power,
     "Graphics": Graphics,

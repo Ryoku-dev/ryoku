@@ -77,20 +77,21 @@ func TestLegacyLooseInstallIsReinstalledAsPackedSubshell(t *testing.T) {
 	assertLegacyViewsGone(t)
 }
 
-func TestLegacyLooseBarStyleIsPackedInPlace(t *testing.T) {
+func TestLegacyLooseComponentMovesToSubshells(t *testing.T) {
 	f := newShellFixture(t)
-	f.addCatalogueItem("barstyles", "obi", testShellManifest(), defaultShellFiles(), nil)
-	old := writeLegacyInstall(t, "obi")
+	shell := testShellManifest()
+	shell.ComponentsOnly, shell.StandaloneBar = true, true
+	f.addCatalogueItem("subshells", "chroma", shell, defaultShellFiles(), nil)
+	old := writeLegacyInstall(t, "chroma")
 	if err := migrateLegacyShellProducts(context.Background(), f.cache()); err != nil {
 		t.Fatal(err)
 	}
-	receipt, err := readReceipt("barstyles", "obi")
-	if err != nil || receipt.Shell == nil {
-		t.Fatalf("barstyles receipt = %#v, %v", receipt, err)
+	receipt, err := readReceipt("subshells", "chroma")
+	if err != nil || receipt.Shell == nil || !receipt.Shell.ComponentsOnly {
+		t.Fatalf("receipt = %#v, %v", receipt, err)
 	}
-	listing, err := os.ReadDir(old)
-	if err != nil || len(listing) != 1 || listing[0].Name() != shellBundleName {
-		t.Fatalf("barstyles/obi holds %v, %v; want only the bundle", listing, err)
+	if _, err := os.Lstat(old); !os.IsNotExist(err) {
+		t.Fatalf("old payload remains: %v", err)
 	}
 }
 
@@ -140,6 +141,29 @@ func TestModifiedLegacyInstallStaysInPlace(t *testing.T) {
 	}
 	if _, err := readReceipt("subshells", "tansu"); !os.IsNotExist(err) {
 		t.Fatalf("subshell installed over a modified install: %v", err)
+	}
+}
+
+func TestLegacyRetiredBarIsRemovedInsteadOfReinstalled(t *testing.T) {
+	for _, id := range []string{"nacre", "obi", "sumi"} {
+		t.Run(id, func(t *testing.T) {
+			f := newShellFixture(t)
+			f.addCatalogueItem("barstyles", id, testShellManifest(), defaultShellFiles(), nil)
+			old := writeLegacyInstall(t, id)
+			f.writeConfig("shell.json", map[string]any{"barStyle": id, "unrelated": "keep"})
+			if err := migrateLegacyShellProducts(context.Background(), f.cache()); err != nil {
+				t.Fatal(err)
+			}
+			if _, err := os.Lstat(old); !os.IsNotExist(err) {
+				t.Errorf("retired migration left an install: %v", err)
+			}
+			if _, err := os.Lstat(receiptPath("barstyles", id)); !os.IsNotExist(err) {
+				t.Errorf("retired migration left a receipt: %v", err)
+			}
+			if state := f.readConfig("shell.json"); state["barStyle"] != "orpheus" || state["unrelated"] != "keep" {
+				t.Errorf("retired migration did not fall back safely: %v", state)
+			}
+		})
 	}
 }
 

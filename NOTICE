@@ -49,16 +49,12 @@ way of iNiR by snowarch (https://github.com/snowarch/inir). They are released
 under the GNU General Public License version 3 and keep that license and their
 authors' credit; PROVENANCE.txt in that folder lists them.
 
-The ii dock design (ryoku/shell/quickshell/shell/modules/dock/ii/) is based on
-the dock of the same shell, ii-p3drovfx by P3DROVFX, Scrimas and contributors
-(https://github.com/P3DROVFX/ii-p3drovfx), itself descended from end-4's
-illogical-impulse (https://github.com/end-4/dots-hyprland). It is a modified
-version: Ryoku reads and writes its options through its own shared dock store
-and stage configuration, takes its global state, theme, window data and
-keybinds from the Ryoku shell and window-manager seams, and adds the store
-bridge that keeps the design in sync with the other dock designs. It is
-released under the GNU General Public License version 3; the ported portions
-keep that license, compatible with Ryoku's GPL-3.
+The optional ii dock design now belongs to RyoStore's Imi subshell. Its
+attribution travels with that item. Generic calendar sync and LocalSend helpers
+(ryoku/shell/quickshell/stage/scripts/calendar/ and localsend/) and phone/device
+image resources (stage/assets/) remain in Ryoku because platform services use
+them independently of any dock. These portions were adapted through the same
+ii-p3drovfx sources credited above and retain their GPL-3.0-compatible licences.
 
 Kit's Dev tools, Commands, Typing test and Phone sections
 (ryoku/shell/quickshell/shell/modules/kit/sections/) and the phone module behind

@@ -24,7 +24,6 @@ ColumnLayout {
     readonly property var contributionIds: root.contributionDocks.map(dock => dock.id)
     readonly property var designs: [
         { value: "ryoku", title: Translation.tr("Ryoku"), detail: Translation.tr("Paper islands"), glyph: "dock" },
-        { value: "ii", title: Translation.tr("ii"), detail: Translation.tr("Islands, widgets, magnification"), glyph: "view_carousel" },
         { value: "none", title: Translation.tr("None"), detail: Translation.tr("No dock surface"), glyph: "block" }
     ].concat(root.contributionDocks.map(dock => ({
         value: dock.id,

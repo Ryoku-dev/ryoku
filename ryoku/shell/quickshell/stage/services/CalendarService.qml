@@ -27,7 +27,7 @@ Singleton {
     property var calendarPaths: [root.homePath + "/.calendars"]
     property string khalDbPath: root.homePath + "/.cache/khal/khal.db"
     readonly property string calendarScriptsPath: FileUtils.trimFileProtocol(
-        Quickshell.shellPath("modules/dock/ii/scripts/calendar"))
+        Qt.resolvedUrl("../scripts/calendar"))
     readonly property string icsHelperPath: root.calendarScriptsPath + "/ics.py"
     readonly property string vdirsyncerSyncPath: root.calendarScriptsPath + "/vdirsyncer_sync.py"
     readonly property string vdirsyncerReauthPath: root.calendarScriptsPath + "/vdirsyncer_reauth.py"

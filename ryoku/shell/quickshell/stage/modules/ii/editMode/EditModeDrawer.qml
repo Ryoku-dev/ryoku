@@ -99,7 +99,7 @@ Item {
         if (section === "bar")
             return page === "appearance" || page.startsWith("component:");
         if (section === "dock")
-            return page === "appearance" || page === "iiWidgets" || page === "widgets" || page.startsWith("apps:");
+            return page === "appearance" || page.startsWith("design:") || page === "widgets" || page.startsWith("apps:");
         if (section === "wallpaper")
             return page.startsWith("wallpapers");
         return false;
@@ -151,12 +151,12 @@ Item {
     }
 
     // A page nested under another page steps back to it, not to the root.
-    readonly property var parentPages: ({ "iiWidgets": "appearance" })
+    readonly property var parentPages: ({})
 
     function goBack() {
         root.navDirection = -1;
         if (root.page !== "") {
-            GlobalStates.editDrawerPage = root.parentPages[root.page] ?? "";
+            GlobalStates.editDrawerPage = root.page.startsWith("design:") ? "appearance" : (root.parentPages[root.page] ?? "");
             return;
         }
         if (root.backSection !== "") {
@@ -750,7 +750,7 @@ Item {
             return root.section === "dock"
                 ? (PanelFamily.touchFirst ? Translation.tr("Taskbar appearance & items") : Translation.tr("Dock design & settings"))
                 : Translation.tr("Bar appearance");
-        if (root.page === "iiWidgets")
+        if (root.page.startsWith("design:"))
             return Translation.tr("Widgets & buttons");
         if (root.page === "widgets")
             return Translation.tr("Pinned apps & order");
@@ -1107,8 +1107,8 @@ Item {
                         }
                         if (root.page === "appearance")
                             return PanelFamily.touchFirst ? tabletDockAppearancePage : dockAppearancePage;
-                        if (root.page === "iiWidgets")
-                            return iiDockWidgetsPage;
+                        if (root.page.startsWith("design:"))
+                            return dockDesignOptionsPage;
                         if (root.page === "widgets")
                             return dockWidgetsPage;
                         if (root.page.startsWith("apps:"))
@@ -1784,8 +1784,19 @@ Item {
     }
 
     Component {
-        id: iiDockWidgetsPage
-        EditIiDockWidgetsPage {}
+        id: dockDesignOptionsPage
+        Loader {
+            id: designPage
+            readonly property var contribution: ShellServices.Shells.contributions("dock")
+                .find(choice => choice.id === ShellServices.Dock.design) ?? null
+            source: contribution?.optionsUrl ?? ""
+            onLoaded: if (item) item.page = root.page.substring(7)
+            Connections {
+                target: designPage.item
+                ignoreUnknownSignals: true
+                function onPageRequested(page) { root.openPage("design:" + page); }
+            }
+        }
     }
 
     Component {

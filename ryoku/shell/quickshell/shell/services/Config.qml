@@ -51,14 +51,16 @@ Singleton {
     property alias frameBars: adapter.frameBars
     readonly property var normalizedFrameBars: FrameBars.normalize(frameBars, BarCatalog, MenuCatalog)
 
-    // barStyle selects one shipped or installed item through Shells.
+    // subshell records the complete bundle; barStyle selects its bar component.
     // Orpheus is the fallback and the active item owns its own presentation.
     property alias batteryAlerts: adapter.batteryAlerts
     property alias barStyle: adapter.barStyle
+    property alias subshell: adapter.subshell
     property alias notifications: adapter.notifications
     readonly property var sounds: adapter.sounds
     readonly property var audio: adapter.audio
     readonly property var themeSizing: adapter.theme?.attributes?.sizing ?? ({})
+    readonly property string subshellDesign: adapter.theme?.subshellDesign === "original" ? "original" : "system"
 
     // obi: per-widget visibility for the Obi bar style, edited in Bar Studio.
     // A map of widgetId -> bool; an absent key reads as shown, so the bar is
@@ -132,7 +134,6 @@ Singleton {
     function setGameBar(key, value) {
         ShellSettings.patch("gamebar." + key, value);
     }
-    readonly property var normalizedNacre: NacreConfig.normalize(nacre)
     readonly property var defaultControls: ({
         "position": "top-right",
         "edgeGap": 12,
@@ -241,7 +242,7 @@ Singleton {
         "osdOpacity", "deckFrostEnabled", "deckFrost", "fontScale", "fontFamily",
         "terminalFontFamily", "fontSize", "weatherLocation", "weatherUnit", "formatLocale",
         "screenShader", "frameBars", "batteryAlerts", "theme", "notifications", "sounds",
-        "audio", "barStyle", "launcherTarget", "obi", "nacre", "qsbar", "kairos",
+        "audio", "barStyle", "subshell", "launcherTarget", "obi", "nacre", "qsbar", "kairos",
         "orpheus", "python", "inir", "dock", "designs", "clipboard", "phone", "gamebar"
     ]
     property var adapterDefaults: ({})
@@ -338,9 +339,10 @@ Singleton {
         property var sounds: ({})
         property var audio: ({ "boost": false })
         property string barStyle: "orpheus"
+        property string subshell: ""
         property string launcherTarget: "studio"
         property var obi: ({})
-        property var nacre: NacreConfig.defaultConfig()
+        property var nacre: ({})
         property var qsbar: ({})
         property var kairos: ({})
         property var orpheus: ({})

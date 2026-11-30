@@ -22,6 +22,22 @@ An app made for Ryoku must:
    a style or colour picker of your own. To send the reader to it, open
    Settings › Style (`ryoku-shell hub open style`).
 
+### Optional authored desktop designs
+
+Settings > Appearance > Style also offers **Desktop component design**.
+**Ryoku style** is the existing default: subshells and independent components
+follow the four styles above. **Subshell design** preserves each selected
+component's authored shapes and typography. A mixed bar, dock and launcher each
+use their own design. This is `theme.subshellDesign`: `system` or `original`.
+
+This choice applies to desktop components, while Settings and other Ryoku
+applications keep `theme.design`. Both modes keep the Settings palette,
+light/dark and contrast choices; original design introduces no private colour
+source. Shell contributors use `shell.barkit.StyleRect`, with authored radii,
+and `Theme.designRadius(authored, shared)` or `Theme.designFont(authored)` for
+tokens that differ between the two modes. Explicit shape overrides continue to
+work. Do not add `native` to the global application-style list.
+
 The state minerals (jade, lapis, amber) never change with the style or the
 colours ([palette.md](palette.md#fixed-minerals)).
 

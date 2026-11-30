@@ -511,17 +511,6 @@ func TestFlatpakRemoveTargetsTheHoldingInstallation(t *testing.T) {
 	}
 }
 
-func TestFlatpakIsRegistered(t *testing.T) {
-	if _, ok := providerFor(providers(), flatpakCategory); !ok {
-		t.Fatal("flatpak provider is not registered")
-	}
-	if !storeSection(flatpakCategory) {
-		t.Fatal("flatpak is not an openable store section")
-	}
-	if shouldWarmAssets(Item{Category: flatpakCategory}) {
-		t.Fatal("flatpak icons must load lazily, not warm for every listed app")
-	}
-}
 
 func TestInstallationFlag(t *testing.T) {
 	for installation, want := range map[string]string{

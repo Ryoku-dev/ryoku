@@ -2,8 +2,6 @@ package main
 
 import (
 	"context"
-	"encoding/json"
-	"os/exec"
 	"sync"
 	"time"
 )
@@ -20,56 +18,27 @@ type Provider interface {
 }
 
 // providers is the ordered catalogue registry in rail order. BuildCatalog
-// preserves this order. Providers from the same source share a cache; profiles
-// use the revamped catalogue's separate base and cache namespace.
+// preserves this order. Providers from the same source share a cache.
 func providers() []Provider {
-	return providersWithProfileGate(profileChannelEnabled)
-}
-
-func providersWithProfileGate(profileEnabled func() bool) []Provider {
 	c := newCache()
 	revamped := newRevampedCache()
 	providers := make([]Provider, 0, 21)
 	providers = append(providers,
 		newLockProvider(c),
-		newRiceProvider(c),
 		newColorschemeProvider(c),
 		newShellItemProvider("subshells", revamped),
-		newShellItemProvider("barstyles", revamped),
 		newShellQMLProvider(dockProducts, c),
 		newShellQMLProvider(launcherProducts, c),
 		newShellQMLProvider(osdProducts, c),
 		newShellQMLProvider(notificationProducts, c),
 		newShellQMLProvider(sidebarProducts, c),
 		newFastfetchProvider(c),
-		newRyotunesSkinsProvider(c),
 		newVesktopThemesProvider(c),
 		pluginProvider{cache: c},
-		newOmarchyPluginProvider(),
-		newFlatpakProvider(),
-		bundleProvider{cache: c, status: defaultBundleStatus, launch: launchBundleInstall},
 	)
-	if profileEnabled != nil && profileEnabled() {
-		providers = append(providers, newProfilesProvider(revamped))
-	}
 	return append(providers,
-		newDecorProvider(c),
-		newLauncherImageProvider(c),
 		newFastfetchEmblemProvider(c),
 	)
-}
-
-func profileChannelEnabled() bool {
-	ctx, cancel := context.WithTimeout(context.Background(), 750*time.Millisecond)
-	defer cancel()
-	out, err := exec.CommandContext(ctx, "ryoku", "channel", "--json").Output()
-	if err != nil {
-		return false
-	}
-	var channel struct {
-		Stable *bool `json:"stable"`
-	}
-	return json.Unmarshal(out, &channel) == nil && channel.Stable != nil && !*channel.Stable
 }
 
 // owned reports whether the item is present on the machine: fully installed, or

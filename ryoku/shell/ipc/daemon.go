@@ -1287,7 +1287,7 @@ func route(cmd string) (id string, ok bool) {
 	return menuID(cmd)
 }
 
-func validBarStyleID(id string) bool {
+func validShellItemID(id string) bool {
 	if id == "" {
 		return false
 	}
@@ -1345,6 +1345,9 @@ func (d *daemon) dispatch(line string) string {
 	case "voice":
 		return d.voice()
 	case "shells":
+		if len(args) == 2 && args[0] == "apply" {
+			return d.applySubshell(args[1])
+		}
 		if len(args) != 1 {
 			return "err shells: expected sync or commit"
 		}
@@ -1358,7 +1361,7 @@ func (d *daemon) dispatch(line string) string {
 			return "err shells: expected sync or commit"
 		}
 	case "barstyle":
-		if len(args) != 1 || !validBarStyleID(args[0]) {
+		if len(args) != 1 || !validShellItemID(args[0]) {
 			return "err barstyle: expected one product id"
 		}
 		if d.settings == nil {

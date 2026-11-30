@@ -595,7 +595,7 @@ FocusScope {
         if (!index)
             return "";
         var style = String(Settings.get("barStyle") || "") || index.fallback;
-        var entry = ShellIndex.items(index, ["barstyles", "subshells"]).find(e => e.id === style);
+        var entry = ShellIndex.items(index, ["subshells"]).find(e => e.id === style);
         return entry && entry.settings ? String(entry.settings.hubEditor || "") : "";
     }
     readonly property var searchSources: hub.searchArmed ? [Settings.revision, Settings.loaded, Settings.provider, ProviderSchema.revision,

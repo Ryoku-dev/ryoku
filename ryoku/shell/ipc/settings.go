@@ -76,7 +76,8 @@ var (
 	videoEngineValues     = []string{"ryogami", "in_shell"}
 	// theme.design: the design language every Ryoku surface draws in (shape, surfaces,
 	// selection), read by the Lithic library and ryoku/ui Tokens
-	designValues = []string{"lithic", "material", "adwaita", "fluent"}
+	designValues         = []string{"lithic", "material", "adwaita", "fluent"}
+	subshellDesignValues = []string{"system", "original"}
 	// theme.colours: whether Ryoku's own surfaces wear Ryoku's signature colours or the
 	// desktop's palette (the wallpaper's, or a named scheme); light or dark is the
 	// desktop's (matugen.json mode), so it is not kept here
@@ -189,14 +190,15 @@ type locationQuery struct {
 }
 
 type themeSettings struct {
-	Theme      string           `json:"theme"`
-	Design     string           `json:"design"`
-	Colours    string           `json:"colours"`
-	Contrast   string           `json:"contrast"`
-	Tint       string           `json:"tint"`
-	Attributes attributesConfig `json:"attributes"`
-	Motion     motionConfig     `json:"motion"`
-	Effects    effectsConfig    `json:"effects"`
+	Theme          string           `json:"theme"`
+	Design         string           `json:"design"`
+	SubshellDesign string           `json:"subshellDesign"`
+	Colours        string           `json:"colours"`
+	Contrast       string           `json:"contrast"`
+	Tint           string           `json:"tint"`
+	Attributes     attributesConfig `json:"attributes"`
+	Motion         motionConfig     `json:"motion"`
+	Effects        effectsConfig    `json:"effects"`
 }
 
 // motionConfig is the shell-UI animation timing, read live by ryoku/ui Tokens.
@@ -434,13 +436,14 @@ func defaultSettings() *settings {
 			WeatherLocationQuery: locationQuery{Type: "Coordinates", Lat: 0, Lon: 0, Name: "", Country: ""},
 		},
 		Theme: themeSettings{
-			Theme:    "Default",
-			Design:   "lithic",
-			Colours:  "ryoku",
-			Contrast: "standard",
-			Tint:     "off",
-			Motion:   motionConfig{Scale: 1, Reduce: false},
-			Effects:  effectsConfig{Glass: true, Shadows: true},
+			Theme:          "Default",
+			Design:         "lithic",
+			SubshellDesign: "system",
+			Colours:        "ryoku",
+			Contrast:       "standard",
+			Tint:           "off",
+			Motion:         motionConfig{Scale: 1, Reduce: false},
+			Effects:        effectsConfig{Glass: true, Shadows: true},
 			Attributes: attributesConfig{
 				Font:          fontConfig{Primary: "", Secondary: "", Tertiary: ""},
 				Sizing:        sizingConfig{RadiusWidget: 8, RadiusWindow: 8, BorderWidth: 2},
@@ -670,6 +673,7 @@ func (t *themeSettings) normalize(v *validator) {
 	// a value this build does not know (written by a newer or an older one) loads as the
 	// shipped one rather than resetting the schema; a patch naming one is refused
 	t.Design = v.known("theme.design", t.Design, designValues, "lithic")
+	t.SubshellDesign = v.known("theme.subshellDesign", t.SubshellDesign, subshellDesignValues, "system")
 	t.Colours = v.known("theme.colours", t.Colours, coloursValues, "ryoku")
 	t.Contrast = v.known("theme.contrast", t.Contrast, contrastValues, "standard")
 	t.Tint = v.known("theme.tint", t.Tint, tintValues, "off")

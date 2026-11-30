@@ -17,6 +17,9 @@ frameHost = "each"
 owns = ["osd", "notifications"]
 modules = []
 
+[shell.preset]
+launcher = "kairos"
+
 [shell.ownsSetting]
 osd = "kairos.islandOsd"
 notifications = "kairos.islandNotifications"

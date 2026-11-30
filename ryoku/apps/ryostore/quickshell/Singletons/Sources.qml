@@ -3,7 +3,7 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 import Ryoku.Ui.Singletons
-import "../lib/apps.js" as AppsLogic
+import "../lib/sources.js" as SourceLogic
 
 // Where the catalogue comes from: the official Ryostore sources and the ones
 // the user added, through `ryostore sources`. One change at a time; every
@@ -85,7 +85,7 @@ Singleton {
                 return;
             }
             try {
-                const lists = AppsLogic.parseSources(root._listOut);
+                const lists = SourceLogic.parseSources(root._listOut);
                 root.official = lists.official;
                 root.mine = lists.mine;
                 root.error = "";

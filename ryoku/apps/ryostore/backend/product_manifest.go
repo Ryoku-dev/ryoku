@@ -13,7 +13,7 @@ import (
 )
 
 const (
-	maxProductFiles    = 2048
+	maxProductFiles    = 4096
 	maxProductFileSize = int64(256 << 20)
 	maxProductSize     = int64(512 << 20)
 )
@@ -31,24 +31,28 @@ type ProductProvides struct {
 }
 
 type ShellSettings struct {
-	IPC       string   `json:"ipc" toml:"ipc"`
-	Call      string   `json:"call" toml:"call"`
-	Args      []string `json:"args" toml:"args"`
-	HubEditor string   `json:"hubEditor" toml:"hubEditor"`
+	IPC              string   `json:"ipc" toml:"ipc"`
+	Call             string   `json:"call" toml:"call"`
+	Args             []string `json:"args" toml:"args"`
+	HubEditor        string   `json:"hubEditor" toml:"hubEditor"`
+	RequiresSubshell bool     `json:"requiresSubshell,omitempty" toml:"requiresSubshell"`
 }
 
 type ShellDockContribution struct {
-	ID    string `json:"id" toml:"id"`
-	Name  string `json:"name" toml:"name"`
-	Entry string `json:"entry" toml:"entry"`
+	Screenshots []string `json:"screenshots,omitempty" toml:"screenshots"`
+	ID          string   `json:"id" toml:"id"`
+	Name        string   `json:"name" toml:"name"`
+	Entry       string   `json:"entry" toml:"entry"`
+	Options     string   `json:"options,omitempty" toml:"options"`
 }
 
 type ShellLauncherContribution struct {
-	ID          string `json:"id" toml:"id"`
-	Name        string `json:"name" toml:"name"`
-	Description string `json:"description" toml:"description"`
-	Entry       string `json:"entry" toml:"entry"`
-	Preview     string `json:"preview" toml:"preview"`
+	Screenshots []string `json:"screenshots,omitempty" toml:"screenshots"`
+	ID          string   `json:"id" toml:"id"`
+	Name        string   `json:"name" toml:"name"`
+	Description string   `json:"description" toml:"description"`
+	Entry       string   `json:"entry" toml:"entry"`
+	Preview     string   `json:"preview" toml:"preview"`
 }
 
 type ShellDesktopWidgetContribution struct {
@@ -78,9 +82,15 @@ type ShellRuntime struct {
 }
 
 type ShellManifest struct {
-	Entry     string   `json:"entry"`
-	FrameHost string   `json:"frameHost"`
-	Owns      []string `json:"owns"`
+	ComponentsOnly bool              `json:"componentsOnly,omitempty"`
+	BarScreenshots []string          `json:"barScreenshots,omitempty"`
+	BarEntry       string            `json:"barEntry,omitempty"`
+	SubshellOwns   []string          `json:"subshellOwns,omitempty"`
+	StandaloneBar  bool              `json:"standaloneBar,omitempty"`
+	Preset         map[string]string `json:"preset,omitempty"`
+	Entry          string            `json:"entry"`
+	FrameHost      string            `json:"frameHost"`
+	Owns           []string          `json:"owns"`
 	// OwnsSetting maps an owned surface to the dotted shell.json key that
 	// switches the item's own version of it on or off.
 	OwnsSetting map[string]string `json:"ownsSetting"`
@@ -153,7 +163,7 @@ type ProductEntry struct {
 	// that project's community. Both surface as links on the detail page.
 	Upstream string `json:"upstream"`
 	Discord  string `json:"discord,omitempty"`
-	// Provides lists the contribution ids a subshell or bar style offers;
+	// Provides lists the contribution ids a subshell offers;
 	// RequiresQmlModules is accepted from the registry and not used here.
 	Provides           *ProductProvides `json:"provides,omitempty"`
 	RequiresQmlModules []string         `json:"requiresQmlModules,omitempty"`
@@ -455,6 +465,22 @@ func validateProductManifest(category string, entry ProductEntry, manifest Produ
 }
 
 func validateShellManifest(label string, shell ShellManifest) error {
+	if shell.ComponentsOnly && (!shell.StandaloneBar || shell.BarEntry != "" || len(shell.SubshellOwns) != 0 || len(shell.Preset) != 0 || shell.Settings.RequiresSubshell) {
+		return fmt.Errorf("%s: componentsOnly requires an independent bar without a full preset or subshell-only settings", label)
+	}
+	if err := validateShellScreenshots(label, shell.BarScreenshots); err != nil {
+		return err
+	}
+	if shell.BarEntry != "" && (!validProductPath(shell.BarEntry) || !strings.HasPrefix(shell.BarEntry, "qml/") || shell.BarEntry == shell.Entry) {
+		return fmt.Errorf("%s: invalid bar entry %q", label, shell.BarEntry)
+	}
+	subshellOwned := map[string]bool{}
+	for _, surface := range shell.SubshellOwns {
+		if shell.BarEntry == "" || !shellOwnedSurfaces[surface] || subshellOwned[surface] {
+			return fmt.Errorf("%s: invalid subshell-owned surface %q", label, surface)
+		}
+		subshellOwned[surface] = true
+	}
 	if !validProductPath(shell.Entry) {
 		return fmt.Errorf("%s: invalid shell entry %q", label, shell.Entry)
 	}
@@ -469,7 +495,7 @@ func validateShellManifest(label string, shell ShellManifest) error {
 		owned[surface] = true
 	}
 	for surface, key := range shell.OwnsSetting {
-		if !owned[surface] || key == "" || strings.ContainsAny(key, " \x00") {
+		if (!owned[surface] && !subshellOwned[surface]) || key == "" || strings.ContainsAny(key, " \x00") {
 			return fmt.Errorf("%s: invalid owns setting %q", label, surface)
 		}
 	}
@@ -485,12 +511,21 @@ func validateShellManifest(label string, shell ShellManifest) error {
 	}
 	seen := map[string]bool{}
 	for _, dock := range shell.Provides.Dock {
+		if err := validateShellScreenshots(label, dock.Screenshots); err != nil {
+			return err
+		}
 		if !productIDPattern.MatchString(dock.ID) || dock.Name == "" || !validProductPath(dock.Entry) || seen["dock/"+dock.ID] {
 			return fmt.Errorf("%s: invalid dock contribution %q", label, dock.ID)
 		}
 		seen["dock/"+dock.ID] = true
+		if dock.Options != "" && (!validProductPath(dock.Options) || !strings.HasPrefix(dock.Options, "qml/") || !strings.HasSuffix(dock.Options, ".qml")) {
+			return fmt.Errorf("%s: invalid dock options %q", label, dock.Options)
+		}
 	}
 	for _, launcher := range shell.Provides.Launcher {
+		if err := validateShellScreenshots(label, launcher.Screenshots); err != nil {
+			return err
+		}
 		if !productIDPattern.MatchString(launcher.ID) || launcher.Name == "" || !validProductPath(launcher.Entry) || seen["launcher/"+launcher.ID] {
 			return fmt.Errorf("%s: invalid launcher contribution %q", label, launcher.ID)
 		}
@@ -510,6 +545,11 @@ func validateShellManifest(label string, shell ShellManifest) error {
 			return fmt.Errorf("%s: invalid desktop widget roster %q", label, widgets.Roster)
 		}
 		seen["desktopWidgets/"+widgets.ID] = true
+	}
+	for kind, id := range shell.Preset {
+		if (kind != "launcher" && kind != "dock") || !seen[kind+"/"+id] {
+			return fmt.Errorf("%s: preset %s %q is not provided by this item", label, kind, id)
+		}
 	}
 	for name, command := range map[string]string{
 		"activate": shell.Lifecycle.Activate, "deactivate": shell.Lifecycle.Deactivate,

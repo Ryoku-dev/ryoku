@@ -12,5 +12,5 @@ function connectorSignature(outputs) {
     return keys.sort().join("\u001e");
 }
 
-if (typeof module !== "undefined" && module.exports)
+if (typeof module !== "undefined" && module && module.exports)
     module.exports = { connectorSignature };

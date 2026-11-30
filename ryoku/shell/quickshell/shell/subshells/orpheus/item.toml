@@ -17,6 +17,9 @@ frameHost = "each"
 owns = ["recording"]
 modules = []
 
+[shell.preset]
+launcher = "orpheus"
+
 [shell.ownsSetting]
 recording = "orpheus.recordingInBar"
 

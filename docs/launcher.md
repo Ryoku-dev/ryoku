@@ -15,7 +15,7 @@ instantly and toggles with `ryoku-shell launcher`.
 ## Launcher variants
 
 Orpheus is the default launcher (see [Orpheus](#orpheus)). Ryoku Settings >
-Desktop > App launcher offers it, the three shipped styles, the launchers that
+Appearance > App launcher offers it, the three shipped styles, the launchers that
 other installed subshells and bar styles provide, and any launcher installed
 from RyoStore (see [Store launchers](#store-launchers)), and saves the choice as
 `variant` in `~/.config/ryoku/launcher.json`. New installs get `orpheus` from
@@ -167,7 +167,7 @@ with a `Main.qml` runtime root and, optionally, a `Preview.qml`.
   before resolving the saved id, so a saved store launcher opens on the first
   Super+Space after login. An update moves the view, so the host swaps the new
   copy in the way it switches variants.
-- Ryoku Settings > Desktop > App launcher lists installed store launchers beside the
+- Ryoku Settings > Appearance > App launcher lists installed store launchers beside the
   shipped ones with a STORE tag, previews each with its own `Preview.qml` (or the
   store art when it has none), and offers UPDATE and BROWSE RYOSTORE. Picking and
   saving one is the same as picking a shipped variant.

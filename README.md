@@ -105,9 +105,9 @@ open almost everything and lets you pick the interface scale, the bar and the
 desktop widgets. Everything else lives in Ryoku Settings (`Super + ,`). The bar
 is a choice, not a given: Ryoku ships two subshells, **Orpheus** (a liquid top
 bar, and the fallback) and **Kairos** (one island carrying the clock, worn by
-the default rice), and RyoStore
-installs the rest, among them **QS Bar** (in full colour), **Sumi** (the
-monochrome rail), **Shima**, **Python** and **Nomarchy**. Every one of them reads
+the default desktop), and RyoStore
+installs optional designs such as **QS Bar**, **Ricelin**, **Shima**, **Python**
+and **Nomarchy**. Their bars, docks and launchers can be mixed independently. Every one of them reads
 the desktop through the same window-manager seam rather than a compositor's own
 API, and an installed one costs nothing until you pick it
 ([`docs/subshells.md`](docs/subshells.md)).

@@ -4,6 +4,7 @@ import Ryoku.Ui.Singletons
 import "../Singletons"
 import "../components"
 import "../components/launcher"
+import "../components/shells"
 import "../schema/launcher.js" as Schema
 
 // the launcher on Super+Space: which one, how it looks, what it lists, and its greeting
@@ -132,11 +133,20 @@ Item {
             spacing: LithicTokens.space.s3
 
             LauncherPreview {
+                id: launcherPreview
                 width: parent.width
                 shelf: styles
                 cardId: chooser.selectedId
                 settings: root.previewSettings
                 onEdit: (key, value) => root.edit(key, value)
+            }
+
+            ScreenshotGallery {
+                width: parent.width
+                screenshots: launcherPreview.card ? launcherPreview.card.screenshots || [] : []
+                title: launcherPreview.card ? launcherPreview.card.name : ""
+                showCover: false
+                visible: images.length > 0
             }
 
             DesignChooser {
@@ -145,6 +155,12 @@ Item {
                 shelf: styles
                 accessibleName: I18n.tr("Launchers")
                 ownerNote: root.lackingNote
+            }
+
+            ComponentDesignShelf {
+                width: parent.width
+                kind: "launcher"
+                overlayParent: root.hub.overlayItem
             }
 
             Label {

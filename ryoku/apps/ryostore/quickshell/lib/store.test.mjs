@@ -92,14 +92,12 @@ eq(Store.primaryAction({ installed: true }), "INSTALLED", "installed action");
 eq(Store.primaryAction({ installed: true, updateAvailable: true }), "UPDATE", "installed update action");
 eq(Store.primaryAction({ installed: false, busy: true }), "INSTALLING", "busy action");
 eq(Store.secondaryAction({ installed: true, hasSettings: true }), "OPEN IN SETTINGS", "management handoff when the product has a settings page");
-eq(Store.secondaryAction({ category: "rices", installed: true, hasSettings: true }), "OPEN IN RYOGAMI", "rice management belongs to the picker");
+eq(Store.secondaryAction({ category: "rices", installed: true, hasSettings: true }), "", "retired rice has no management handoff");
 eq(Store.secondaryAction({ installed: true }), "", "installed product without a settings page has no handoff");
 eq(Store.secondaryAction({ installed: false }), "", "available item has no management handoff");
-eq(Store.primaryAction({ category: "profiles", installed: false }), "INSTALL", "profile definition install action");
-eq(Store.primaryAction({ category: "profiles", installed: true }), "CREATE ACCOUNT", "installed profile opens account creation");
-eq(Store.primaryAction({ category: "profiles", installed: true, updateAvailable: true }), "CREATE ACCOUNT", "installed profile keeps its account action");
-eq(Store.secondaryAction({ category: "profiles", installed: true, hasSettings: true }), "REMOVE", "installed profile removes its definition secondarily");
-eq(Store.secondaryAction({ category: "profiles", installed: false, active: true, hasSettings: true }), "", "an account without its definition has no remove action");
+eq(Store.primaryAction({ category: "profiles", installed: false }), "RETIRED", "retired profile has no install action");
+eq(Store.primaryAction({ category: "profiles", installed: true }), "RETIRED", "retired profile has no account creation action");
+eq(Store.secondaryAction({ category: "profiles", installed: true, hasSettings: true }), "", "retired profile has no settings action");
 eq(Store.competingActionLabel("lockscreens:clock", "lockscreens:broken", "FETCHING"), "DOWNLOADING ANOTHER ITEM", "another product explains the single-flight download");
 eq(Store.competingActionLabel("lockscreens:clock", "lockscreens:clock", "FETCHING"), "", "the active product keeps its own progress stage");
 eq(Store.competingActionLabel("lockscreens:clock", "lockscreens:broken", "REMOVING"), "REMOVING ANOTHER ITEM", "another product explains a removal");
@@ -266,21 +264,18 @@ eq(Store.initials({ name: "" }), "", "a nameless item has no monogram");
 
 console.log("RYOSTORE-STORE-HELPERS-PASS");
 
-// Subshells and bar styles are two real catalogue categories; nothing is
-// reclassified by id on this side.
+// Full presets and independent components use the same catalogue.
 const shellProducts = [
     { id: "orpheus", category: "subshells", installed: true, active: true, metadata: { core: true } },
     { id: "python", category: "subshells", installed: true },
     { id: "gokko", category: "subshells", installed: false },
     { id: "caelestia", category: "subshells", installed: true, downloadPaused: true },
-    { id: "obi", category: "barstyles", installed: true, updateAvailable: true },
-    { id: "chroma", category: "barstyles", installed: false },
+    { id: "ricelin", category: "subshells", installed: true, updateAvailable: true, metadata: { componentsOnly: true, standaloneBar: true } },
+    { id: "chroma", category: "subshells", installed: false, metadata: { componentsOnly: true, standaloneBar: true } },
     { id: "launcher", category: "launchers", installed: true }
 ];
 eq(Store.collection(shellProducts, { categoryID: "subshells" }).map(i => i.id),
-   ["orpheus", "python", "gokko", "caelestia"], "subshell tab keeps the backend's recommendation order");
-eq(Store.collection(shellProducts, { categoryID: "barstyles" }).map(i => i.id),
-   ["obi", "chroma"], "bar style tab lists only bar styles, in the backend's order");
+   ["orpheus", "python", "gokko", "caelestia", "ricelin", "chroma"], "subshell tab keeps the backend's recommendation order");
 eq(Store.collection(shellProducts, { categoryID: "subshells", query: "on" }).map(i => i.id),
    ["python", "caelestia"], "a category search keeps that order too");
 eq(Store.categoryName(shellProducts[1], { name: "Subshells" }), "Subshells", "cards carry their category name");
@@ -297,7 +292,7 @@ eq(Store.secondaryAction({ id: "orpheus", category: "subshells", installed: true
    "OPEN IN SETTINGS", "a shipped subshell offers its settings, never removal");
 
 // the backend decides what a modest machine isn't recommended, the app only shows it
-const measured = { id: "obi", category: "barstyles", name: "Obi", art: "obi.png",
+const measured = { id: "qsbar", category: "barstyles", name: "Karuma", art: "karuma.png",
     metadata: { resourceTier: "heavy", resourceDelta: { pssMB: 96.4, gpuMB: 40, cpuPct: 0.66, wakeupsPerSec: -1.25, launchesPerMin: 0 } } };
 eq(Store.resourceTier(measured), "heavy", "the published tier is read from metadata");
 eq(Store.resourceTier({ metadata: { resourceTier: "massive" } }), "", "an unknown tier reads as unmeasured");
@@ -319,15 +314,41 @@ eq(Store.primaryAction(flagged), "INSTALL", "advice never blocks the install");
 
 const discover = [
     flagged,
-    { id: "sumi", category: "barstyles", name: "Sumi", art: "sumi.png", metadata: { resourceTier: "light" } },
+    { id: "karuma", category: "barstyles", name: "Sumi", art: "sumi.png", metadata: { resourceTier: "light" } },
     { id: "paper", category: "rices", name: "Paper", art: "paper.png" },
     Object.assign({}, flagged, { id: "orbit", name: "Orbit", art: "orbit.png" })
 ];
 for (const seed of [0, 1, 7, 20260101]) {
     const order = Store.collection(discover, { view: "discover", seed: seed }).map(i => i.id);
     eq(order.length, discover.length, "Discover keeps every item (seed " + seed + ")");
-    assert.ok(!["obi", "orbit"].includes(order[0]), "Discover never leads with an item this machine is not recommended for (seed " + seed + ")");
-    eq(order.slice(-2).sort(), ["obi", "orbit"], "not-recommended items sit at the end of Discover (seed " + seed + ")");
+    assert.ok(!["orbit", "qsbar"].includes(order[0]), "Discover never leads with an item this machine is not recommended for (seed " + seed + ")");
+    eq(order.slice(-2).sort(), ["orbit", "qsbar"], "not-recommended items sit at the end of Discover (seed " + seed + ")");
 }
-eq(Store.featured([flagged]).id, "obi", "with nothing else to show, a not-recommended item can still lead");
+eq(Store.featured([flagged]).id, "qsbar", "with nothing else to show, a not-recommended item can still lead");
 console.log("RYOSTORE-STORE-TIERS-PASS");
+
+eq(Store.navigationCategories([
+    {id:'rices', name:'Rices', count:8, group:'wear'},
+    {id:'flatpak', name:'Apps', count:6, group:'find'},
+    {id:'ryotunes-skins', name:'Skins', count:3, group:'wear'},
+    {id:'fastfetch', name:'Fastfetch', count:4, installedCount:1, group:'wear'},
+    {id:'fastfetch-emblems', name:'Emblems', count:9, installedCount:2, group:'make'},
+    {id:'barstyles', name:'Bars', count:10, group:'wear'}
+]).map(c=>[c.id,c.name,c.count,c.installedCount||0]),
+[['fastfetch','Decor',13,3]],
+'retired categories disappear and Fastfetch stays together under Decor');
+eq(Store.isRetired({category:'barstyles',id:'nacre'}),true,'retired bars cannot appear from an older catalogue');
+eq(Store.isRetired({category:'subshells',id:'python'}),false,'retained subshell remains offered');
+
+for (const item of [
+    {category: "barstyles", id: "nacre", installed: true, hasSettings: true, updateAvailable: true},
+    {category: "rices", id: "old", installed: true, hasSettings: true}
+]) {
+    eq(Store.primaryAction(item), "RETIRED", "retired receipts have no install/apply action");
+    eq(Store.primaryDone(item), true, "retired primary action stays inert");
+    eq(Store.secondaryAction(item), "", "retired receipts have no settings handoff");
+}
+
+eq(Store.shellApplyCommand(shellProducts[1]), ["ryoku-shell", "shells", "apply", "python"], "full preset applies its declared parts");
+eq(Store.shellApplyCommand(shellProducts[4]), ["ryoku-shell", "barstyle", "ricelin"], "component item changes only the bar");
+eq(Store.isRetired({category:"subshells",id:"nacre"}), true, "removed item cannot return under the unified category");

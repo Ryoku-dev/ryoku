@@ -63,5 +63,5 @@ function buildRange(today, viewYear, viewMonth, weeks, firstDay) {
     return out;
 }
 
-if (typeof module !== "undefined" && module.exports)
+if (typeof module !== "undefined" && module && module.exports)
     module.exports = { pad2, dateKey, daysInMonth, isoWeek, weekStart, shiftMonth, buildRange };

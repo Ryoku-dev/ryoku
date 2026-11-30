@@ -17,4 +17,4 @@ function storeViewUrl(rows, id, stateRoot, viewRoot, entry) {
     return "";
 }
 
-if (typeof module !== "undefined" && module.exports) module.exports = { storeViewUrl };
+if (typeof module !== "undefined" && module && module.exports) module.exports = { storeViewUrl };

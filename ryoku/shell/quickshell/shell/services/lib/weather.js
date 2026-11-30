@@ -61,6 +61,6 @@ function labelFor(code) {
     return "Cloudy";
 }
 
-if (typeof module !== "undefined" && module.exports) {
+if (typeof module !== "undefined" && module && module.exports) {
     module.exports = { glyphFor, labelFor, symbolFor, nerdFor };
 }

@@ -1,7 +1,7 @@
 .pragma library
 
 // Reads the shells index ryostore writes (store/shells.json): every shipped
-// subshell and installed store subshell or bar style, with its settings and
+// subshell and installed store subshell, with its settings and
 // contributions. The Hub only reads it; ryostore is its one writer.
 
 var MAX_CHARS = 4194304;
@@ -26,6 +26,11 @@ function parse(text) {
     raw.items = raw.items.filter(function (item) {
         return item && typeof item.id === "string" && item.id !== ""
             && (item.category === "subshells" || item.category === "barstyles");
+    });
+    // Older indices remain readable while their receipt migration is pending.
+    raw.items = raw.items.map(function (entry) {
+        if (entry.category !== "barstyles") return entry;
+        return Object.assign({}, entry, { category: "subshells", componentsOnly: true, standaloneBar: true });
     });
     if (typeof raw.fallback !== "string" || raw.fallback === "")
         raw.fallback = FALLBACK;

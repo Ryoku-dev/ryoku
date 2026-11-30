@@ -3,5 +3,14 @@ CardEditor 1.0 CardEditor.qml
 CardFigure 1.0 CardFigure.qml
 CardStore 1.0 CardStore.qml
 SystemCard 1.0 SystemCard.qml
+CardShare 1.0 CardShare.qml
 CardAccountPanel 1.0 CardAccountPanel.qml
 CardSubmissionPanel 1.0 CardSubmissionPanel.qml
+BadgeTab 1.0 BadgeTab.qml
+Binder 1.0 Binder.qml
+BinderCard 1.0 BinderCard.qml
+BinderCompare 1.0 BinderCompare.qml
+CardMotion 1.0 CardMotion.qml
+CardOnlineSwitch 1.0 CardOnlineSwitch.qml
+CardViewer 1.0 CardViewer.qml
+TradingCard 1.0 TradingCard.qml

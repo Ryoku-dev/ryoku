@@ -1,6 +1,11 @@
 # Changelog: ryoku/shell/
 
 ## Unreleased
+- Settings separates Desktop > Subshells from Appearance > Bar, Dock and App
+  launcher. A full subshell records its own identity and declared component
+  preset; changing one part preserves the rest. Store implementations stay in
+  RyoStore, while Kairos remains shipped with Ryoku. The first migration
+  candidate is Gokko and requires its owner's test before another is started.
 - **Ryogami wears the desktop's style and colours, and its chrome is one liquid
   body.** The picker draws through Lithic, so Settings › Style reaches it live
   in all four styles, with Ryoku's colours or the wallpaper's, light or dark.

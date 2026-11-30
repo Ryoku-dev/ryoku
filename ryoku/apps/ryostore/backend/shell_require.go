@@ -52,13 +52,16 @@ func loadShellCatalogue(ctx context.Context, cache *Cache) shellCatalogue {
 		products: map[string]shellOffer{}, byID: map[string]shellOffer{}, dock: map[string]shellOffer{},
 		launcher: map[string]shellOffer{}, widgets: map[string]shellOffer{},
 	}
-	// Subshells last, so an id listed in both categories resolves to the subshell.
-	for _, category := range []string{"barstyles", "subshells"} {
+	// Only the unified catalogue may supply new or repaired installations.
+	for _, category := range []string{"subshells"} {
 		entries, _, err := loadProductRegistry(ctx, cache, category, false)
 		if err != nil {
 			continue
 		}
 		for _, entry := range entries {
+			if retiredOffering(category, entry.ID) {
+				continue
+			}
 			offer := shellOffer{Category: category, Entry: entry, Installable: shellEntryInstallable(entry)}
 			catalogue.products[category+"/"+entry.ID] = offer
 			catalogue.byID[entry.ID] = offer
@@ -151,6 +154,10 @@ func findMissingShellSelections(ctx context.Context, cache *Cache, catalogue she
 	if !served.items[selections.BarStyle] {
 		offer, offered := catalogue.byID[selections.BarStyle]
 		add("barStyle", selections.BarStyle, offer, offered)
+	}
+	if selections.Subshell != "" && !served.items[selections.Subshell] {
+		offer, offered := catalogue.byID[selections.Subshell]
+		add("subshell", selections.Subshell, offer, offered)
 	}
 	if selections.Dock != "" && !served.dock[selections.Dock] && !productInstalled("docks", selections.Dock) {
 		offer, offered := catalogue.dock[selections.Dock]
@@ -271,6 +278,14 @@ func fallBackShellSelection(ctx context.Context, cache *Cache, catalogue shellCa
 	switch requirement.Selection {
 	case "barStyle":
 		return writeBarStyleSelection(defaultShellConfigPath(), shellFallbackID)
+	case "subshell":
+		return mutateConfigState(defaultShellConfigPath(), func(state map[string]any) bool {
+			if state["subshell"] != requirement.Value {
+				return false
+			}
+			state["subshell"] = ""
+			return true
+		})
 	case "dock.design":
 		return mutateConfigState(defaultShellConfigPath(), func(state map[string]any) bool {
 			section, _ := state["dock"].(map[string]any)

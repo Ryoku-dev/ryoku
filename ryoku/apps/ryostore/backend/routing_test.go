@@ -11,14 +11,12 @@ func TestSettingsSectionRoutesStoreCategories(t *testing.T) {
 	cases := map[string]string{
 		"plugins":       "add-ons",
 		"bundles":       "add-ons",
-		"barstyles":     "bar",
-		"subshells":     "bar",
+		"subshells":     "subshells",
 		"launchers":     "launcher",
 		"osds":          "notifications",
 		"notifications": "notifications",
 		"sidebars":      "quick-settings/panel-design",
 		"fastfetch":     "terminal",
-		"profiles":      "users",
 	}
 	for category, want := range cases {
 		got, ok := settingsSection(category)
@@ -145,7 +143,7 @@ func TestRiceSettingsOpenRyogami(t *testing.T) {
 
 func TestStoreSectionIncludesShowroomRoutesAndEveryCategory(t *testing.T) {
 	sections := []string{"discover", "library"}
-	for _, p := range providersWithProfileGate(func() bool { return true }) {
+	for _, p := range providers() {
 		sections = append(sections, p.Category().ID)
 	}
 	for _, section := range sections {
@@ -226,16 +224,16 @@ func TestProfileSettingsPassesIDToUsersPage(t *testing.T) {
 	}
 }
 
-// every bar style and subshell is worn from the one Bar page
+// All shell items use one catalogue Settings route.
 func TestBarStyleSettingsHandoff(t *testing.T) {
 	log := fakeRyokuShell(t, "")
 	for _, tc := range []struct{ category, id, expected string }{
-		{"barstyles", "python", "bar"},
-		{"barstyles", "gokko", "bar"},
-		{"barstyles", "tansu", "bar"},
-		{"barstyles", "caelestia", "bar"},
-		{"barstyles", "iris", "bar"},
-		{"subshells", "python", "bar"},
+		{"subshells", "python", "subshells"},
+		{"subshells", "gokko", "subshells"},
+		{"subshells", "tansu", "subshells"},
+		{"subshells", "caelestia", "subshells"},
+		{"subshells", "iris", "subshells"},
+		{"subshells", "python", "subshells"},
 	} {
 		if err := runSettings([]string{tc.category, tc.id}); err != nil {
 			t.Fatalf("settings %s %s: %v", tc.category, tc.id, err)

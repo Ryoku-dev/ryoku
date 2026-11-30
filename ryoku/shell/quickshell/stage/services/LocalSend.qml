@@ -43,7 +43,7 @@ Singleton {
     property bool preferPopupOverNotification: Config.options?.localsend?.preferPopupOverNotification ?? true
 
     // Official localsend-cli binary plus the dock's PTY bridge.
-    readonly property string helperDir: Quickshell.shellPath("modules/dock/ii/scripts")
+    readonly property string helperDir: String(Qt.resolvedUrl("../scripts/localsend")).replace(/^file:\/\//, "")
     readonly property string bridgeScriptPath: root.helperDir + "/localsend_bridge.py"
     readonly property string installerScriptPath: root.helperDir + "/install_localsend_cli.sh"
     property bool _sendWasReceiving: false

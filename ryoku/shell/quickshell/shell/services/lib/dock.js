@@ -31,4 +31,4 @@ function resolve(pinned, activeClients) {
     return result;
 }
 
-if (typeof module !== "undefined" && module.exports) module.exports = { pin, unpin, resolve };
+if (typeof module !== "undefined" && module && module.exports) module.exports = { pin, unpin, resolve };

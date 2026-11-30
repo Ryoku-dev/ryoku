@@ -17,6 +17,7 @@ import (
 const shellsSyncDelay = 150 * time.Millisecond
 
 type shellIndex struct {
+	Subshell   string      `json:"subshell"`
 	Schema     int         `json:"schema"`
 	Active     string      `json:"active"`
 	Fallback   string      `json:"fallback"`
@@ -49,8 +50,9 @@ type shellRuntime struct {
 }
 
 type shellSnapshot struct {
-	Active string
-	InUse  []string
+	Subshell string
+	Active   string
+	InUse    []string
 }
 
 // ryostoreBeside is the ryostore installed next to this daemon, so the pair
@@ -84,6 +86,25 @@ var runRyostoreShellsSync = func(prune bool) error {
 		}
 	}
 	return err
+}
+
+var runRyostoreShellPreset = func(id string) error {
+	out, err := exec.Command(ryostoreCommand(), "internal", "shells-apply", id).CombinedOutput()
+	if err != nil {
+		return fmt.Errorf("%w: %s", err, strings.TrimSpace(string(out)))
+	}
+	return nil
+}
+
+func (d *daemon) applySubshell(id string) string {
+	if !validShellItemID(id) || d.settings == nil {
+		return "err shells apply: expected an installed subshell id and ready settings"
+	}
+	if err := runRyostoreShellPreset(id); err != nil {
+		return "err shells apply: " + err.Error()
+	}
+	d.settings.reload()
+	return d.commitShells()
 }
 
 var runItemScript = func(path string, env []string, args ...string) error {
@@ -145,6 +166,7 @@ func shellItemKey(item *shellItem) string {
 
 func shellSelectionSig(frame []byte) string {
 	var settings struct {
+		Subshell string `json:"subshell"`
 		BarStyle string `json:"barStyle"`
 		Dock     struct {
 			Design string `json:"design"`
@@ -153,7 +175,7 @@ func shellSelectionSig(frame []byte) string {
 	if json.Unmarshal(frame, &settings) != nil {
 		return ""
 	}
-	return settings.BarStyle + "\x00" + settings.Dock.Design
+	return settings.Subshell + "\x00" + settings.BarStyle + "\x00" + settings.Dock.Design
 }
 
 // snapshotFor records what the running shell depends on. In-use items carry
@@ -172,7 +194,11 @@ func snapshotFor(active string, index *shellIndex) shellSnapshot {
 	if item := index.item(active); item != nil {
 		active += "@" + shellItemDir(item) + "\x00" + strings.Join(itemEnv(item), "\x00")
 	}
-	return shellSnapshot{Active: active, InUse: inUse}
+	subshell := ""
+	if index != nil {
+		subshell = index.Subshell
+	}
+	return shellSnapshot{Subshell: subshell, Active: active, InUse: inUse}
 }
 
 // shellRestartNeeded reports whether the running shell holds anything the
@@ -180,7 +206,7 @@ func snapshotFor(active string, index *shellIndex) shellSnapshot {
 // or an item it saw in use since it started that is no longer in use. Items
 // newly in use load live and need no restart.
 func shellRestartNeeded(started shellSnapshot, seen map[string]bool, current shellSnapshot) bool {
-	if started.Active != current.Active {
+	if started.Active != current.Active || started.Subshell != current.Subshell {
 		return true
 	}
 	now := make(map[string]bool, len(current.InUse))

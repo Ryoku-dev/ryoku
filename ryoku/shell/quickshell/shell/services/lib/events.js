@@ -111,6 +111,6 @@ function parse(text) {
     return [];
 }
 
-if (typeof module !== "undefined" && module.exports) {
+if (typeof module !== "undefined" && module && module.exports) {
     module.exports = { pad2, dateKey, lastDay, covers, forDate, hasEvents, nextIdFrom, add, remove, parseEntry, parse };
 }

@@ -2,7 +2,7 @@ import QtQuick
 import Ryoku.Ui
 import Ryoku.Ui.Singletons
 import "Singletons"
-import "lib/apps.js" as AppsLogic
+import "lib/sources.js" as SourceLogic
 
 // Adding a store: first what a source can do to this computer, then its
 // address. The backend reads and checks the store's index before keeping it.
@@ -40,7 +40,7 @@ Item {
     }
 
     function submit() {
-        const kind = AppsLogic.sourceUrlProblem(urlField.text);
+        const kind = SourceLogic.sourceUrlProblem(urlField.text);
         if (kind === "empty")
             dialog.problem = I18n.tr("Type the store's address.");
         else if (kind === "scheme")

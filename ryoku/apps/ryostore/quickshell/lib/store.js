@@ -101,12 +101,42 @@ function matchesQuery(item, query) {
     return terms.every(function(term) { return haystack.indexOf(term) !== -1; });
 }
 
-// Subshells and bar styles are worn through shell.json barStyle: an installed
-// one is applied, and one that ships with Ryoku (metadata.core) is never removed.
+// Full presets and independent components share the subshells catalogue.
 function isShellItem(item) {
     var category = String(item && item.category || "");
-    return category === "subshells" || category === "barstyles";
+    return category === "subshells";
 }
+function isRetired(item) {
+    var category = String(item && item.category || "");
+    if (["profiles", "rices", "ryotunes-skins", "decors", "launcher-images", "bundles", "flatpak", "omarchy-plugins"].indexOf(category) >= 0)
+        return true;
+    return (category === "subshells" || category === "barstyles") && ["nacre", "obi", "sumi"].indexOf(String(item.id || "")) >= 0;
+}
+
+function navigationCategories(categories) {
+    var out = [], decor = null;
+    (categories || []).forEach(function(category) {
+        if (category.id === "barstyles" || isRetired({category: category.id}) || Number(category.count || 0) <= 0)
+            return;
+        if (["fastfetch", "fastfetch-emblems"].indexOf(category.id) >= 0) {
+            if (!decor)
+                decor = {id: "fastfetch", name: "Decor", group: "make", count: 0, installedCount: 0};
+            decor.count += Number(category.count || 0);
+            decor.installedCount += Number(category.installedCount || 0);
+        } else {
+            out.push(category);
+        }
+    });
+    if (decor) out.push(decor);
+    return sortCategories(out);
+}
+
+function shellApplyCommand(item) {
+    return item && item.metadata && item.metadata.componentsOnly
+        ? ["ryoku-shell", "barstyle", String(item.id)]
+        : ["ryoku-shell", "shells", "apply", String(item.id)];
+}
+
 function isShipped(item) {
     return Boolean(item && item.metadata && item.metadata.core === true);
 }
@@ -409,6 +439,8 @@ function categoryPlates(categories) {
 }
 
 function primaryAction(item) {
+    if (isRetired(item))
+        return "RETIRED";
     if (isUnavailable(item))
         return unavailableLabel(item);
     // A pause stops downloads only: an installed subshell or bar style can still be worn.
@@ -430,7 +462,7 @@ function primaryAction(item) {
 // A finished action: nothing left to start from the primary button.
 function primaryDone(item) {
     var action = primaryAction(item);
-    return action === "INSTALLED" || action === "ACTIVE";
+    return action === "INSTALLED" || action === "ACTIVE" || action === "RETIRED";
 }
 
 function competingActionLabel(busyKey, actionKey, installStage) {
@@ -445,6 +477,8 @@ function competingActionLabel(busyKey, actionKey, installStage) {
 }
 
 function secondaryAction(item) {
+    if (isRetired(item))
+        return "";
     if (item && String(item.category || "") === "profiles")
         return item.installed === true ? "REMOVE" : "";
     if (!item || !item.hasSettings || !isInstalled(item))
@@ -464,4 +498,4 @@ function sortCategories(categories) {
 }
 
 if (typeof module !== "undefined" && module.exports)
-    module.exports = { statusLabels, statusTag, initials, isInstalled, isDownloadPaused, downloadPauseReason, isUnavailable, unavailableLabel, unavailableReason, pluginKind, searchText, matchesQuery, filter, groupSearch, featured, installed, itemKey, sortOmarchyPlugins, sortApps, sortAlphabetical, featuredApps, appCategories, collection, selectionKey, categoryPlates, primaryAction, primaryDone, competingActionLabel, secondaryAction, sortCategories, shuffleSeeded, isShellItem, isShipped, categoryName, resourceTier, resourceDelta, signedNumber, isNotRecommended };
+    module.exports = { shellApplyCommand, isRetired, navigationCategories, statusLabels, statusTag, initials, isInstalled, isDownloadPaused, downloadPauseReason, isUnavailable, unavailableLabel, unavailableReason, pluginKind, searchText, matchesQuery, filter, groupSearch, featured, installed, itemKey, sortOmarchyPlugins, sortApps, sortAlphabetical, featuredApps, appCategories, collection, selectionKey, categoryPlates, primaryAction, primaryDone, competingActionLabel, secondaryAction, sortCategories, shuffleSeeded, isShellItem, isShipped, categoryName, resourceTier, resourceDelta, signedNumber, isNotRecommended };

@@ -36,6 +36,23 @@ func TestRegistryResourceMetadataIsStrict(t *testing.T) {
 	}
 }
 
+func TestRegistryCanDeclareAnIndependentBarBeforeMeasurement(t *testing.T) {
+	var entry ProductEntry
+	if err := json.Unmarshal([]byte(`{"id":"demo","metadata":{"standaloneBar":true}}`), &entry); err != nil {
+		t.Fatal(err)
+	}
+	if err := validateProductMetadata("subshells", entry.Metadata); err != nil {
+		t.Fatal(err)
+	}
+	metadata := itemMetadata(entry.Metadata)
+	if metadata["standaloneBar"] != true {
+		t.Fatalf("bar capability missing: %v", metadata)
+	}
+	if _, fakeTier := metadata["resourceTier"]; fakeTier {
+		t.Fatal("an unmeasured item acquired a resource tier")
+	}
+}
+
 // names picked so A to Z differs from tier order
 func measuredBarstyles(t *testing.T) {
 	f := newShellFixture(t)

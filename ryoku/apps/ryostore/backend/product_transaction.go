@@ -71,6 +71,9 @@ func installProductFrom(ctx context.Context, cache *Cache, category string, entr
 // The cache's source decides where the product lands: a store the user added
 // installs under its own namespaced folder and receipt.
 func installProductTransaction(ctx context.Context, cache *Cache, category string, entry ProductEntry, local *localProductSource, allowPaused bool) error {
+	if shellCategory(category) && retiredOffering(category, entry.ID) {
+		return fmt.Errorf("%s/%s has been retired from RyoStore", category, entry.ID)
+	}
 	source := ""
 	if local == nil && cache != nil {
 		source = cache.source
@@ -822,9 +825,11 @@ func rollbackProductJournal(journal productTransactionJournal) error {
 }
 
 func cleanupCommittedProductJournal(journal productTransactionJournal) error {
-	if selection, selects := selectionFor(journal.Category); selects && journal.Operation == "remove" {
-		if err := selection.finishFallback(journal.ID, journal.SelectionToken, true); err != nil {
-			return err
+	if journal.Operation == "remove" {
+		for _, selection := range transactionSelections(journal) {
+			if err := selection.setting.finishFallback(selection.id, journal.SelectionToken, true); err != nil {
+				return err
+			}
 		}
 	}
 	dst, _, err := sourceProductDestination(journal.Source, journal.Category, journal.ID)
@@ -930,7 +935,7 @@ func syncProductDerivedState(journal productTransactionJournal, committed bool) 
 		return writePluginIndexLocked()
 	case "subshells", "barstyles":
 		// The shells index is rebuilt once the transaction has committed; only
-		// the barStyle fallback below belongs to the transaction itself.
+		// selection fallbacks below belong to the transaction itself.
 	default:
 		product, ok := shellQMLProductFor(journal.Category)
 		if !ok {
@@ -943,11 +948,18 @@ func syncProductDerivedState(journal productTransactionJournal, committed bool) 
 	if journal.Operation != "remove" {
 		return nil
 	}
-	selection, _ := selectionFor(journal.Category)
-	if committed {
-		return selection.applyFallback(journal.ID, journal.SelectionToken)
+	for _, selection := range transactionSelections(journal) {
+		var err error
+		if committed {
+			err = selection.setting.applyFallback(selection.id, journal.SelectionToken)
+		} else {
+			err = selection.setting.finishFallback(selection.id, journal.SelectionToken, false)
+		}
+		if err != nil {
+			return err
+		}
 	}
-	return selection.finishFallback(journal.ID, journal.SelectionToken, false)
+	return nil
 }
 
 func journalRevision(journal productTransactionJournal) StoreRevision {

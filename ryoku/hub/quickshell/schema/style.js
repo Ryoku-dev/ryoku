@@ -1,10 +1,11 @@
 .pragma library
 
 var title = "Style";
-var lead = "How every Ryoku surface looks: its design, its colours, and light or dark.";
+var lead = "Choose the Ryoku app style, the desktop components' design, and shared colours and light or dark.";
 
 var sections = [
     { id: "design", title: "Design" },
+    { id: "desktop-design", title: "Desktop component design" },
     { id: "colours", title: "Colours" },
     { id: "scheme", title: "Palette in use" }
 ];
@@ -27,11 +28,17 @@ function s(key, fallback) {
 var rows = [
     // the page draws the choice as tiles over a live preview; this row is how search finds it
     { id: "design", section: "design", label: "Design", template: true,
-      detail: "Lithic, Material, Adwaita or Fluent, across Settings and the desktop",
+      detail: "Lithic, Material, Adwaita or Fluent for Ryoku apps and components using Ryoku style",
       keywords: ["design", "design language", "style", "look", "theme", "material", "material you", "m3",
                  "lithic", "adwaita", "gnome", "libadwaita", "fluent", "windows 11", "rounded", "corners", "shape"],
       control: "custom", bind: s("theme.design", "lithic"), "default": "lithic",
       options: designs.map(d => ({ value: d.value, label: d.label })) },
+
+    { id: "subshell-design", section: "desktop-design", label: "Desktop component design",
+      detail: "Use the Ryoku style above, or each selected bar, dock, launcher and subshell's own shapes and fonts. Colours still follow your palette.",
+      keywords: ["subshell", "original", "native", "authored", "design", "bar", "dock", "launcher", "shape", "font"],
+      control: "segmented", bind: s("theme.subshellDesign", "system"), "default": "system",
+      options: [{ value: "system", label: "Ryoku style" }, { value: "original", label: "Subshell design" }] },
 
     { id: "colours", section: "colours", label: "Colours",
       detail: "Ryoku's own colours, or the desktop's from your wallpaper or a colour scheme",

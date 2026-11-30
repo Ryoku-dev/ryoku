@@ -16,5 +16,5 @@ function chooseMusicSink(playbackSink, defaultSink, previousSink, previousDefaul
     return previousKnown ? previous : "";
 }
 
-if (typeof module !== "undefined" && module.exports)
+if (typeof module !== "undefined" && module && module.exports)
     module.exports = { chooseMusicSink };

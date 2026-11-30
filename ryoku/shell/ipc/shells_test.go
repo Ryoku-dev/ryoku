@@ -43,6 +43,40 @@ func TestShellCommitDecisionTracksActiveAndRemovedItems(t *testing.T) {
 	}
 }
 
+func TestFullSubshellChangeRestartsWhenMixedPartsStayInUse(t *testing.T) {
+	index := shellsTestIndex(true)
+	index.Subshell = "extra"
+	before := snapshotFor("base", &index)
+	index.Subshell = "base"
+	after := snapshotFor("base", &index)
+	if !shellRestartNeeded(before, map[string]bool{}, after) {
+		t.Fatal("changing full subshell kept its old extras loaded")
+	}
+}
+
+func TestSubshellApplyReloadsSelectionsBeforeDecidingToRestart(t *testing.T) {
+	events := []string{}
+	started := shellsTestIndex(true)
+	next := shellsTestIndex(true)
+	next.Active = "extra"
+	d := commitTestDaemon(t, started, &next, &events)
+	d.settings.path = filepath.Join(t.TempDir(), "shell.json")
+	oldApply := runRyostoreShellPreset
+	t.Cleanup(func() { runRyostoreShellPreset = oldApply })
+	runRyostoreShellPreset = func(id string) error {
+		if id != "extra" {
+			t.Fatalf("wrong subshell %q", id)
+		}
+		return os.WriteFile(d.settings.path, []byte(`{"barStyle":"extra"}`), 0o600)
+	}
+	if reply := d.applySubshell("extra"); reply != "ok" {
+		t.Fatal(reply)
+	}
+	if !reflect.DeepEqual(events, []string{"sync", "reload", "prune"}) {
+		t.Fatalf("preset was committed using stale selections: %v", events)
+	}
+}
+
 // commitTestDaemon wires a shell started with started's in-use set, and stubs
 // sync (writing next as shells.json), the hooks and the restart.
 func commitTestDaemon(t *testing.T, started shellIndex, next *shellIndex, events *[]string) *daemon {

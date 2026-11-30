@@ -387,6 +387,9 @@ func runInstall(provs []Provider, args []string) error {
 		return fmt.Errorf("install needs <category> <id>")
 	}
 	category, id := rest[0], rest[1]
+	if retiredOffering(category, id) {
+		return fmt.Errorf("%s/%s has been retired from RyoStore", category, id)
+	}
 	p, ok := providerFor(provs, category)
 	if !ok {
 		return fmt.Errorf("unknown category %q", category)
@@ -476,7 +479,20 @@ func runRemove(provs []Provider, args []string) error {
 		return fmt.Errorf("remove needs <category> <id>")
 	}
 	category, id := rest[0], rest[1]
+	var err error
+	source, category, err = removalCategory(source, category, id)
+	if err != nil {
+		return err
+	}
 	p, ok := providerFor(provs, category)
+	if !ok && (retiredCategory(category) || category == "barstyles") {
+		if source == "" {
+			if owners := productOwners(category, id); len(owners) == 1 {
+				source = owners[0]
+			}
+		}
+		return removeRetiredProduct(context.Background(), category, id, source)
+	}
 	if !ok {
 		return fmt.Errorf("unknown category %q", category)
 	}
@@ -513,26 +529,8 @@ func runInternal(args []string) error {
 			fmt.Println(path)
 		}
 		return nil
-	case "installer":
-		if len(args) < 2 {
-			return fmt.Errorf("internal installer needs a name")
-		}
-		p, err := ensureInstaller(args[1])
-		if err != nil {
-			return err
-		}
-		fmt.Println(p)
-		return nil
-	case "bundle":
-		if len(args) < 2 {
-			return fmt.Errorf("internal bundle needs an id")
-		}
-		p, err := ensureBundleManifest(args[1])
-		if err != nil {
-			return err
-		}
-		fmt.Println(p)
-		return nil
+	case "installer", "bundle":
+		return fmt.Errorf("%s offerings have been retired from RyoStore", args[0])
 	case "install-guest":
 		if len(args) < 3 {
 			return fmt.Errorf("internal install-guest needs <kind> <id>")
@@ -550,6 +548,11 @@ func runInternal(args []string) error {
 		return applyFastfetchStyle(args[1])
 	case "shells-sync":
 		return runShellsSyncCommand(os.Stdout, args[1:])
+	case "shells-apply":
+		if len(args) != 2 {
+			return fmt.Errorf("internal shells-apply needs <id>")
+		}
+		return applySubshellPreset(args[1])
 	case "shells-require":
 		return runShellsRequireCommand(os.Stdout, args[1:])
 	default:

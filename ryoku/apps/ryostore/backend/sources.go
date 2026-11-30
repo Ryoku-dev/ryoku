@@ -42,12 +42,10 @@ const (
 // userSourceCategories are the categories a store the user added may serve, in
 // rail order. Each installs only through the manifest+sha256 transaction and
 // runs from a receipt-built index, so a second store's copy lives in its own
-// folder. Everything else (profiles, bundles, installers, rices, colour
-// schemes, Nautilus scripts, and the categories applied from a shared folder
-// outside the store's own: lock screens, fastfetch, Ryotunes skins, Vesktop
-// themes and the picture categories) comes only from the official stores.
+// folder. Other retained categories are official-only. Retired offerings are
+// rejected separately for both official and added sources.
 var userSourceCategories = []string{
-	"subshells", "barstyles", "docks", "launchers", "osds", "notifications", "sidebars", "plugins",
+	"subshells", "docks", "launchers", "osds", "notifications", "sidebars", "plugins",
 }
 
 var userSourceIDPattern = regexp.MustCompile(`^[a-z0-9]+(?:-[a-z0-9]+)*$`)
@@ -83,7 +81,7 @@ func validateProductIdentity(source, category, id string) error {
 	if !validUserSourceID(source) {
 		return fmt.Errorf("invalid store source %q", source)
 	}
-	if !userSourceCategory(category) {
+	if !userSourceReceiptCategory(category) {
 		return fmt.Errorf("%s cannot come from a store you added", category)
 	}
 	return nil
@@ -476,7 +474,7 @@ func productOwners(category, id string) []string {
 	if receiptExists("", category, id) {
 		owners = append(owners, "")
 	}
-	if !userSourceCategory(category) {
+	if !userSourceReceiptCategory(category) {
 		return owners
 	}
 	for _, source := range stateSourceIDs() {
@@ -503,7 +501,7 @@ func otherProductOwner(source, category, id string) (string, bool) {
 // problems and left out.
 func installedReceipts(category string) ([]Receipt, []string, error) {
 	sources := []string{""}
-	if userSourceCategory(category) {
+	if userSourceReceiptCategory(category) {
 		sources = append(sources, stateSourceIDs()...)
 	}
 	receipts := []Receipt{}
@@ -545,7 +543,7 @@ func installedReceipts(category string) ([]Receipt, []string, error) {
 
 func countSourceReceipts(source string) int {
 	count := 0
-	for _, category := range userSourceCategories {
+	for _, category := range append(append([]string{}, userSourceCategories...), "barstyles") {
 		entries, err := os.ReadDir(filepath.Join(userSourceStateDir(source), category))
 		if err != nil {
 			continue
@@ -689,12 +687,27 @@ func (p sourcedProvider) Load(ctx context.Context, refresh bool) ([]Item, Source
 		if name == "" {
 			name = receipt.ID
 		}
-		items = append(items, Item{
+		item := Item{
 			ID: receipt.ID, Category: category, Name: name, Summary: receipt.Summary,
 			Source: receipt.Source, SourceName: sourceDisplayName(receipt.Source), Official: false,
 			Version: receipt.Version, InstalledVersion: receipt.Version, Installed: true,
 			Metadata: map[string]any{"sourceUnavailable": true},
-		})
+		}
+		if shellCategory(category) && receipt.Shell != nil {
+			setShellComponentMetadata(&item, *receipt.Shell)
+			provides := shellProvidesSummary(receipt.Shell.Provides)
+			settings := receipt.Shell.Settings
+			item.Provides, item.Settings = &provides, &settings
+			item.Active = shellItemActive(category, receipt.ID, *receipt.Shell, readShellSelections())
+		}
+		items = append(items, item)
+	}
+	if category == "subshells" {
+		var err error
+		items, err = includeLegacyShellItems(items, nil)
+		if err != nil {
+			return nil, results[0].state, err
+		}
 	}
 	markInstalledElsewhere(items)
 	return items, results[0].state, results[0].err

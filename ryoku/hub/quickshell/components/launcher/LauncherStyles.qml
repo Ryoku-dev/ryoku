@@ -7,6 +7,7 @@ import "../../Singletons"
 import "../../ShellIndex.js" as ShellIndex
 import "../../LauncherSettings.js" as LauncherSettings
 import "running.js" as Running
+import "../shells"
 
 // every launcher Super+Space can open: the shipped ones, RyoStore's, and those a bar style brings
 Item {
@@ -75,6 +76,7 @@ Item {
         prepared: entry.prepared === true, installed: true, unavailable: false, capabilities: [],
         settingsPath: LauncherSettings.besideEntry(ShellIndex.filePath(entry.record, entry.entry, shells.shellRoot)),
         previewUrl: ShellIndex.fileUrl(entry.record, entry.preview, shells.shellRoot), art: "",
+        screenshots: media.screenshots("launcher", entry.id),
         version: "", installedVersion: "", updateAvailable: false, downloadPaused: false
     }))
 
@@ -287,6 +289,7 @@ Item {
                 return {
                     id: item.id, name: item.name || item.id, summary: item.summary || item.description || "",
                     kind: "store", art: item.art || "", viewDir: dir, settingsPath: dir.length > 0 ? dir + "/settings.json" : "",
+                    screenshots: item.screenshots || [],
                     previewUrl: dir.length > 0 && (item.metadata || {}).preview === "Preview.qml" ? "file://" + dir + "/Preview.qml" : "",
                     installed: item.installed === true, capabilities: [],
                     version: item.version || "", installedVersion: item.installedVersion || "",
@@ -302,6 +305,7 @@ Item {
     }
 
     ShellIndexFile { id: shells }
+    ShellPreviews { id: media }
 
     FileView {
         id: catalogFile

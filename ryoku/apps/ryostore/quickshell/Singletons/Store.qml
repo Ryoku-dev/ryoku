@@ -175,7 +175,7 @@ Singleton {
     }
 
     function install(item, dither, components) {
-        if (!item || busyKey !== "")
+        if (!item || StoreLogic.isRetired(item) || busyKey !== "")
             return;
         // An installed subshell or bar style is worn, never fetched again, so a
         // paused download does not stop it.
@@ -215,13 +215,13 @@ Singleton {
     }
 
     function isShellItem(item) {
-        const category = String(item && item.category || "");
-        return category === "subshells" || category === "barstyles";
+        return StoreLogic.isShellItem(item);
     }
 
-    // apply makes an installed subshell or bar style the active barStyle; the
-    // shell daemon unpacks it and restarts the shell under its reload cover.
+    // A subshell applies its complete preset; a bar changes just the bar.
     function apply(item) {
+        if (!item || StoreLogic.isRetired(item) || busyKey !== "")
+            return;
         busyKey = itemKey(item);
         root._op = "apply";
         installStage = "APPLYING";
@@ -229,7 +229,7 @@ Singleton {
         installErrorKey = "";
         root._failedOp = "";
         _installError = "";
-        installProc.command = ["ryoku-shell", "barstyle", String(item.id)];
+        installProc.command = StoreLogic.shellApplyCommand(item);
         installProc.running = true;
     }
 
@@ -251,20 +251,6 @@ Singleton {
         installProc.running = true;
     }
 
-    function setOmarchyEnabled(item, enabled) {
-        if (!item || String(item.category || "") !== "omarchy-plugins"
-                || item.installed !== true || busyKey !== "")
-            return;
-        busyKey = itemKey(item);
-        root._op = enabled ? "enable" : "disable";
-        installStage = enabled ? "ENABLING" : "DISABLING";
-        installError = "";
-        installErrorKey = "";
-        root._failedOp = "";
-        _installError = "";
-        installProc.command = ["omarchy", "plugin", enabled ? "enable" : "disable", String(item.id)];
-        installProc.running = true;
-    }
 
     function clearInstallError(item) {
         if (installErrorKey !== itemKey(item))
@@ -317,16 +303,6 @@ Singleton {
     Component.onCompleted: {
         refresh(false);
         check();
-    }
-
-    // a Flatpak installed or removed from the Apps search changes the
-    // catalogue's installed state for the same app
-    Connections {
-        target: Jobs.app
-        function onFinished(key, action, ok) {
-            if (ok && String(key).startsWith("flatpak:"))
-                root.refresh(true);
-        }
     }
 
     Process {

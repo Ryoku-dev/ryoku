@@ -18,9 +18,6 @@ Item {
     property int resultCount: 0
     property bool updateAvailable: false
     property bool reducedMotion: false
-    // Ryoku's own apps lead the rail; Sources sits with the library
-    property string ryokuAppsNote: ""
-    property bool ryokuAppsFlagged: false
     property string sourcesNote: ""
     property bool sourcesFlagged: false
 
@@ -35,27 +32,19 @@ Item {
     function activateDiscover() { routeRequested("discover", ""); }
     function activateCategory(id) { routeRequested("discover", id); }
     function activateLibrary() { routeRequested("library", ""); }
-    function activateRyokuApps() { routeRequested("ryoku-apps", ""); }
     function activateSources() { routeRequested("sources", ""); }
     function focusSearch() { searchField.forceActiveFocus(); }
     function sealFor(id) {
         const seals = {
             "lockscreens": "施錠",
-            "rices": "飯",
             "colorschemes": "色",
             "themes": "色",
             "subshells": "殻",
-            "barstyles": "棒",
             "docks": "台",
             "launchers": "起",
             "fastfetch": "速",
             "plugins": "部品",
-            "omarchy-plugins": "部品",
-            "bundles": "束",
             "profiles": "人",
-            "flatpak": "応",
-            "decors": "飾",
-            "launcher-images": "起動",
             "fastfetch-emblems": "徽"
         };
         return UiPreferences.text(seals[String(id)] || "品", "");
@@ -402,15 +391,6 @@ Item {
                 bottomPadding: Tokens.s2
             }
 
-            RailItem {
-                objectName: "ryostore-header-ryoku-apps"
-                label: I18n.tr("Ryoku apps")
-                note: header.ryokuAppsNote
-                seal: UiPreferences.brandMark("力")
-                current: header.view === "ryoku-apps" && !header.searchActive
-                flagged: header.ryokuAppsFlagged
-                onChose: header.activateRyokuApps()
-            }
 
             RailItem {
                 objectName: "ryostore-header-discover"
@@ -427,11 +407,9 @@ Item {
                     required property var modelData
                     objectName: "ryostore-category-" + String(modelData.id)
                     label: String(modelData.name || modelData.id)
-                    // Apps searches beyond the catalogue, so its count would undersell it
-                    note: String(modelData.id) === "flatpak" ? I18n.tr("Flathub, system, AUR")
-                          : I18n.tr("%1 pieces").arg(Number(modelData.count || 0))
+                    note: I18n.tr("%1 pieces").arg(Number(modelData.count || 0))
                     seal: header.sealFor(modelData.id)
-                    current: header.view === "discover" && header.categoryID === String(modelData.id) && !header.searchActive
+                    current: header.view === "discover" && !header.searchActive && (header.categoryID === String(modelData.id) || (String(modelData.id) === "fastfetch" && header.categoryID === "fastfetch-emblems"))
                     onChose: header.activateCategory(String(modelData.id))
                 }
             }

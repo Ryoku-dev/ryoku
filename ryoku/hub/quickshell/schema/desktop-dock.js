@@ -1,12 +1,11 @@
 .pragma library
 
-var title = "Desktop & dock";
-var lead = "What sits on your desktop and on which displays, the dock, and what shows while the desktop reloads.";
+var title = "Desktop";
+var lead = "What sits on your desktop and on which displays, and what shows while the desktop reloads.";
 
 var sections = [
     { id: "edit", title: "Edit the desktop" },
     { id: "widgets", title: "Show widgets on" },
-    { id: "dock", title: "Dock" },
     { id: "reload", title: "While the desktop reloads" }
 ];
 
@@ -49,26 +48,6 @@ var rows = [
       detail: "Turn desktop widgets off on any connected display",
       keywords: ["monitor", "screen", "per display", "hide widgets", "second monitor", "external"] },
 
-    { id: "dock-show", section: "dock", label: "Show the dock",
-      detail: "A dock of your pinned and open apps along an edge of the screen",
-      keywords: ["dock", "taskbar", "launcher bar", "pinned apps", "enable dock"],
-      control: "toggle", bind: s("dock.enabled", false), "default": false },
-    { id: "dock-design", section: "dock", label: "Dock design",
-      detail: "Which dock draws when the dock is on",
-      keywords: ["dock style", "dock look", "ii", "ryoku dock", "store docks"],
-      control: "picker", options: [
-          { label: "Ryoku", value: "ryoku" },
-          { label: "ii", value: "ii" }
-      ], bind: s("dock.design", "ryoku"), "default": "ryoku" },
-    { id: "dock-edit", section: "dock", label: "Edit the dock",
-      detail: "Edge, size, apps and the design's own options, in the desktop editor",
-      keywords: ["dock edge", "dock size", "autohide", "magnify", "pinned apps", "stage editor"],
-      control: "handoff", command: editor("dock"), actionText: "Edit" },
-    { id: "dock-store", section: "dock", label: "Find more docks",
-      detail: "Docks made by the community, in RyoStore",
-      keywords: ["store", "download", "docks"], control: "handoff",
-      command: ["ryostore", "open", "docks"], actionText: "Open", more: true },
-
     { id: "reload-cover", section: "reload", label: "Your own picture or video", template: true,
       detail: "Shown on every display while the desktop restarts, instead of the Ryoku mark",
       keywords: ["reload cover", "restart", "splash", "loading screen", "animation", "brand"] },
@@ -77,7 +56,7 @@ var rows = [
       keywords: ["reload cover", "image", "video", "gif", "mp4", "webm", "file"] }
 ];
 
-var related = ["bar", "quick-settings", "displays", "wallpaper-colours"];
+var related = ["dock", "bar", "quick-settings", "displays", "wallpaper-colours"];
 
 function row(id) {
     for (var i = 0; i < rows.length; i++)

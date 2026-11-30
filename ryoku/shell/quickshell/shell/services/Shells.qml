@@ -87,6 +87,15 @@ Singleton {
     readonly property bool indexCurrent: root.indexRead && (root.index === root.builtInIndex
         || String(root.index.active || "") === root.active)
     readonly property string active: Config.barStyle
+    readonly property string subshell: Config.subshell
+    readonly property var subshellItem: root.item(root.subshell)
+    property string brokenSubshellId: ""
+    onSubshellChanged: brokenSubshellId = ""
+    readonly property bool subshellPending: !root.indexRead
+        || (root.subshell !== "" && String(root.index.subshell || "") !== root.subshell)
+    readonly property url subshellEntry: !subshellPending && root.brokenSubshellId !== root.subshell
+        && subshellItem && subshellItem.prepared !== false
+        ? root.url(subshellItem, subshellItem.subshellEntry) : ""
     readonly property string fallbackId: "orpheus"
     readonly property var fallbackItem: item(fallbackId)
     readonly property url fallbackEntry: fallbackItem === null ? "" : url(fallbackItem, fallbackItem.entry)
@@ -193,9 +202,16 @@ Singleton {
     // An item owns a surface while it is running, lists it in "owns", and the
     // shell.json switch it names in "ownsSetting" (if any) is not false.
     function owns(surface) {
+        const name = String(surface || "");
+        const fullOwns = String(root.subshellEntry) !== "" && root.subshellItem
+            && Array.isArray(root.subshellItem.subshellOwns) ? root.subshellItem.subshellOwns : [];
+        if (fullOwns.indexOf(name) >= 0) {
+            const key = String((root.subshellItem.ownsSetting || {})[name] || "");
+            if (key === "" || Config.value(key) !== false)
+                return true;
+        }
         if (root.activePending || root.activeItem === null)
             return false;
-        const name = String(surface || "");
         const values = Array.isArray(root.activeItem.owns) ? root.activeItem.owns : [];
         if (values.indexOf(name) < 0)
             return false;

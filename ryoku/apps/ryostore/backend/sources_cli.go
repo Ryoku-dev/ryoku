@@ -125,7 +125,7 @@ func listSources(ctx context.Context) []sourceEntry {
 	}()
 	go func() {
 		defer wg.Done()
-		entries[1] = describeOfficialSource(ctx, officialRevampedSourceID, "Ryostore shells", revampedBase(), "barstyles/registry.json", []string{"subshells", "barstyles", profilesCategory})
+		entries[1] = describeOfficialSource(ctx, officialRevampedSourceID, "Ryostore shells", revampedBase(), "subshells/registry.json", []string{"subshells"})
 	}()
 	for i, source := range config.Sources {
 		go func() {
@@ -160,9 +160,9 @@ func listSources(ctx context.Context) []sourceEntry {
 // officialExtrasCategories are the categories the extras store serves.
 func officialExtrasCategories() []string {
 	categories := []string{}
-	for _, provider := range providersWithProfileGate(nil) {
+	for _, provider := range providers() {
 		switch id := provider.Category().ID; id {
-		case "subshells", "barstyles", flatpakCategory, "omarchy-plugins":
+		case "subshells", flatpakCategory, "omarchy-plugins":
 		default:
 			categories = append(categories, id)
 		}

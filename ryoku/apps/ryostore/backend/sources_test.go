@@ -53,7 +53,7 @@ func TestNormalizeSourceURL(t *testing.T) {
 }
 
 func TestParseStoreIndex(t *testing.T) {
-	good := `{"schema":1,"name":"Acme store","description":"Plugins by Acme.","homepage":"https://acme.example","categories":["plugins","barstyles"]}`
+	good := `{"schema":1,"name":"Acme store","description":"Plugins by Acme.","homepage":"https://acme.example","categories":["plugins","subshells"]}`
 	index, err := parseStoreIndex([]byte(good))
 	if err != nil || index.Name != "Acme store" || len(index.Categories) != 2 {
 		t.Fatalf("good index: %+v, %v", index, err)

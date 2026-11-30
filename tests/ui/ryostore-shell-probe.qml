@@ -61,8 +61,8 @@ ShellRoot {
             if (root.phase === 0) {
                 if (RyoState.Store.categories.length !== 6 || !header || !stage || !grid)
                     return;
-                if (app.selectedKey !== "rices:paper") {
-                    app.selectKey("rices:paper");
+                if (app.selectedKey !== "colorschemes:paper") {
+                    app.selectKey("colorschemes:paper");
                     return;
                 }
                 root.require(root.findObject(app, "ryostore-rail"), "Hub-family navigation rail");
@@ -90,13 +90,13 @@ ShellRoot {
                 root.require(root.findObject(app, "ryostore-status-UPDATE"), "update status");
                 root.require(root.findObject(app, "ryostore-stage-primary").text === "UPDATE",
                              "update is the primary product action");
-                app.selectKey("bundles:creator");
+                app.selectKey("profiles:creator");
                 root.phase = 2;
                 return;
             }
 
             if (root.phase === 2) {
-                if (app.selectedKey !== "bundles:creator")
+                if (app.selectedKey !== "profiles:creator")
                     return;
                 root.require(root.findObject(app, "ryostore-status-2 / 4 INSTALLED"), "partial status");
                 app.openRoute("library");

@@ -50,8 +50,11 @@ import stage as Stage
  * desktop. Where the compositor offers a global-shortcuts protocol its binds
  * dispatch straight to the shortcuts registered here.
  */
+import "modules/subshell" as Subshell
+
 Scope {
     id: root
+    Subshell.Host {}
     property var desktopLayersReady: ({})
     function markDesktopLayerReady(name) {
         const next = Object.assign({}, desktopLayersReady);
@@ -624,18 +627,6 @@ Scope {
         }
         source: Qt.resolvedUrl("modules/stage/StageEditorHost.qml")
     }
-
-    // The ii host publishes actions and mounts its auxiliary surfaces only for
-    // the selected, enabled design. Other docks do not instantiate the port.
-    LazyLoader {
-        active: root.docksMayMount && !root.itemOwnsDock && Dock.design === "ii"
-            && Dock.cfg("enabled", false)
-        LazyLoader {
-            activeAsync: true
-            source: Qt.resolvedUrl("modules/dock/IiDockHost.qml")
-        }
-    }
-
 
     // The single surface-toggle mapping. Every shell surface id resolves to one
     // transition here: a per-monitor ShellState flip, a global config toggle, or

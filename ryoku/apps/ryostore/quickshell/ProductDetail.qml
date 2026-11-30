@@ -1,6 +1,7 @@
 import QtQuick
 import Ryoku.Ui
 import Ryoku.Ui.Singletons
+import Lithic as L
 import "Singletons"
 import "lib/store.js" as StoreLogic
 
@@ -26,7 +27,7 @@ FocusScope {
     property int lightboxIndex: -1
     property bool lightboxActualPixels: false
     readonly property bool lightboxOpen: lightboxIndex >= 0 && lightboxIndex < galleryCount
-    readonly property int filmstripHeight: galleryCount > 1 ? 82 : 0
+    readonly property int filmstripHeight: (galleryCount > 1 ? 82 : 0) + (previewGroups.length > 1 ? 42 : 0)
     onOpenChanged: {
         if (!open) {
             lightboxIndex = -1;
@@ -44,12 +45,14 @@ FocusScope {
     signal retryRequested(var item, bool dither, var components)
     signal settingsRequested(var item)
     signal removeRequested(var item)
-    signal enabledRequested(var item, bool enabled)
 
     readonly property var actionItem: item || ({})
     readonly property string actionKey: StoreLogic.itemKey(actionItem)
     readonly property string competingLabel: StoreLogic.competingActionLabel(busyKey, actionKey, installStage)
-    readonly property var screenshots: Array.isArray(actionItem.screenshots) ? actionItem.screenshots : []
+    property int previewGroup: 0
+    readonly property var previewGroups: [{name: actionItem.category === "subshells" ? I18n.tr("Subshell") : I18n.tr("Preview"), screenshots: actionItem.screenshots || []}].concat(actionItem.previews || [])
+    readonly property var screenshots: (previewGroups[previewGroup] || {}).screenshots || []
+    onPreviewGroupChanged: { galleryIndex = 0; closeLightbox(); }
     readonly property int screenshotCount: screenshots.length
     // The gallery and lightbox present whatever previews the product ships:
     // its screenshots, or — for a product that ships only cover art, like most
@@ -83,64 +86,21 @@ FocusScope {
                 .arg(StoreLogic.signedNumber(resourceDelta.wakeupsPerSec, 1))
                 .arg(StoreLogic.signedNumber(resourceDelta.launchesPerMin, 1)) : ""
     ].filter(Boolean).join("\n")
-    readonly property bool isBundle: String(actionItem.category || "") === "bundles"
     // Third-party plugin badges distinguish marketplace verification from the
     // community registry's unreviewed entries.
     readonly property bool isCommunityPlugin: String(actionItem.category || "") === "plugins"
             && !!(actionItem.metadata && actionItem.metadata.community === true)
-    readonly property bool isOmarchyPlugin: String(actionItem.category || "") === "omarchy-plugins"
-    readonly property bool isFlathubApp: String(actionItem.category || "") === "flatpak"
     readonly property bool isProfile: String(actionItem.category || "") === "profiles"
     // a store the user added: its own badge and warning replace the community ones
     readonly property bool isUserSource: actionItem.official === false && String(actionItem.source || "") !== ""
     readonly property string sourceName: String(actionItem.sourceName || actionItem.source || "")
     readonly property bool sourceGone: !!(actionItem.metadata && actionItem.metadata.sourceUnavailable === true)
     readonly property string installedFrom: actionItem.installed === true ? "" : String(actionItem.installedFrom || "")
-    readonly property bool isUnsandboxedPlugin: (isCommunityPlugin || isOmarchyPlugin) && !isUserSource
-    readonly property string trustLabel: isFlathubApp
-            ? I18n.tr("FLATHUB %1").arg(String(actionItem.verificationStatus || "unverified").toUpperCase())
-            : (isOmarchyPlugin
-               ? String(actionItem.verificationStatus || I18n.tr("UNVERIFIED")).toUpperCase()
-               : I18n.tr("COMMUNITY"))
-    readonly property var components: (actionItem.metadata && Array.isArray(actionItem.metadata.items)) ? actionItem.metadata.items : []
-    readonly property var coreComponents: components.filter(c => String(c.tier || "core") !== "optional")
-    readonly property var optionalComponents: components.filter(c => String(c.tier || "core") === "optional")
-    // Bundle items may carry a `group` label. Fold a tier's items into ordered
-    // sections by that label (first appearance wins) so a long bundle reads as
-    // labelled blocks instead of one wall. Items with no group collapse into a
-    // single unlabelled section, which is what an ungrouped bundle still gets.
-    // A plain object keyed by label would inherit Object.prototype, so a group
-    // named "constructor" or "toString" would silently merge into the wrong
-    // section. A bundle has a handful of sections, so scan them.
-    function groupSections(list) {
-        var out = [];
-        for (var i = 0; i < list.length; i++) {
-            var label = String(list[i].group || "");
-            var section = null;
-            for (var j = 0; j < out.length; j++) {
-                if (out[j].label === label) {
-                    section = out[j];
-                    break;
-                }
-            }
-            if (section === null) {
-                section = { label: label, items: [] };
-                out.push(section);
-            }
-            section.items.push(list[i]);
-        }
-        return out;
-    }
-    readonly property var coreGroups: groupSections(coreComponents)
-    readonly property var optionalGroups: groupSections(optionalComponents)
-    property var sel: ({})
-    property var lastComponents: null
+    readonly property bool isUnsandboxedPlugin: isCommunityPlugin && !isUserSource
+    readonly property string trustLabel: I18n.tr("COMMUNITY")
     property bool profileRemoveArmed: false
-    readonly property var selectedNames: components.filter(c => sel[String(c.name)] === true && c.available !== false).map(c => String(c.name))
-    // A part this edition cannot have is listed but never sent to the installer.
-    readonly property var allNames: components.filter(c => c.available !== false).map(c => String(c.name))
     onItemChanged: {
-        rebuildSelection();
+        previewGroup = 0;
         galleryIndex = 0;
         profileRemoveArmed = false;
     }
@@ -149,13 +109,8 @@ FocusScope {
     // An art-only product's dossier carries only text, so the hero can take more
     // of the page; a product with a gallery keeps the hero narrower so the dossier
     // stays wide enough for the preview beside it.
-    readonly property real targetWidth: hasBodyContent
-            ? Math.min(430, width * 0.42)
-            : Math.round(Math.min(width * 0.58, 720))
-    // Bundle component lists need the dossier body. Media stays in the adjacent
-    // gallery plate; richer dossiers still pin copy and actions to opposite ends.
-    readonly property bool hasBodyContent: isBundle
-    readonly property bool dossierAnchored: isBundle || isProfile || screenshotCount > 0 || isUnsandboxedPlugin || isFlathubApp || isUserSource
+    readonly property real targetWidth: Math.round(Math.min(width * 0.58, 720))
+    readonly property bool dossierAnchored: isProfile || screenshotCount > 0 || isUnsandboxedPlugin || isUserSource
     readonly property real targetHeight: Math.max(1, height - Tokens.s6 * 2)
     readonly property rect effectiveOrigin: originRect.width > 0 && originRect.height > 0
             ? originRect
@@ -192,52 +147,19 @@ FocusScope {
         }
         if (!StoreLogic.primaryDone(actionItem)
                 && !StoreLogic.isDownloadPaused(actionItem) && !StoreLogic.isUnavailable(actionItem)) {
-            lastComponents = null;
             installRequested(actionItem, ditherOn, null);
         }
     }
 
-    function triggerInstallAll() {
-        if (item && busyKey === "" && !StoreLogic.isDownloadPaused(actionItem)
-                && !StoreLogic.isUnavailable(actionItem)) {
-            lastComponents = allNames;
-            installRequested(actionItem, false, allNames);
-        }
-    }
 
-    function triggerInstallSelected() {
-        if (item && busyKey === "" && selectedNames.length > 0 && !StoreLogic.isDownloadPaused(actionItem)
-                && !StoreLogic.isUnavailable(actionItem)) {
-            lastComponents = selectedNames;
-            installRequested(actionItem, false, selectedNames);
-        }
-    }
 
     function triggerRetry() {
         if (item && busyKey === "" && errorText !== "" && !StoreLogic.isDownloadPaused(actionItem)
                 && !StoreLogic.isUnavailable(actionItem))
-            retryRequested(actionItem, ditherOn, lastComponents);
+            retryRequested(actionItem, ditherOn, null);
     }
 
-    function rebuildSelection() {
-        var it = item || {};
-        var comps = (it.metadata && Array.isArray(it.metadata.items)) ? it.metadata.items : [];
-        var next = {};
-        for (var i = 0; i < comps.length; i++) {
-            var c = comps[i];
-            next[String(c.name)] = c.available !== false
-                && ((c.installed === true) || (String(c.tier || "core") !== "optional"));
-        }
-        sel = next;
-    }
 
-    function toggleSel(name) {
-        var next = {};
-        for (var k in sel)
-            next[k] = sel[k];
-        next[name] = !next[name];
-        sel = next;
-    }
 
     function triggerSettings() {
         if (!item || busyKey !== "")
@@ -261,10 +183,6 @@ FocusScope {
         }
     }
 
-    function triggerEnabled(enabled) {
-        if (item && isOmarchyPlugin && actionItem.installed === true && busyKey === "")
-            enabledRequested(actionItem, enabled);
-    }
 
     function openLightbox(i) {
         if (i >= 0 && i < galleryCount) {
@@ -389,9 +307,26 @@ FocusScope {
         border.color: Tokens.line
 
         Flickable {
+            id: groupStrip
+            anchors { left: parent.left; right: parent.right; top: parent.top; margins: Tokens.s2 }
+            height: detail.previewGroups.length > 1 ? 34 : 0
+            visible: detail.previewGroups.length > 1
+            contentWidth: groupTabs.implicitWidth
+            clip: true
+            L.Tabs {
+                id: groupTabs
+                model: detail.previewGroups.map(g => g.kind === "bar" ? I18n.tr("Bar") : g.kind === "dock" ? I18n.tr("Dock") : g.kind === "launcher" ? I18n.tr("App launcher") : g.name)
+                currentIndex: detail.previewGroup
+                accessibleName: I18n.tr("Screenshot groups")
+                onActivated: index => detail.previewGroup = index
+            }
+        }
+
+        Flickable {
             id: galleryStrip
             anchors.fill: parent
             anchors.margins: Tokens.s2
+            anchors.topMargin: groupStrip.height + Tokens.s2
             contentWidth: galleryThumbs.width
             contentHeight: height
             flickableDirection: Flickable.HorizontalFlick
@@ -495,101 +430,10 @@ FocusScope {
             }
         }
 
-        // Row delegate for the bundle component list (used by both tier repeaters).
-        Component {
-            id: componentDelegate
-            Item {
-                id: compRow
-                required property var modelData
-                readonly property string cname: String(modelData.name || "")
-                readonly property bool ison: detail.sel[cname] === true
-                readonly property bool isinstalled: modelData.installed === true
-                // A part this edition cannot have: greyed, not selectable, and
-                // its line says why instead of what it is.
-                readonly property bool unavailableHere: modelData.available === false
-                readonly property bool locked: isinstalled || unavailableHere
-                width: bundleCol.width
-                implicitHeight: rowInfo.implicitHeight + Tokens.s2
-                height: implicitHeight
-                opacity: unavailableHere ? 0.55 : 1
-
-                Rectangle {
-                    id: box
-                    width: 16
-                    height: 16
-                    radius: Tokens.radius
-                    anchors { left: parent.left; verticalCenter: parent.verticalCenter }
-                    color: (compRow.ison || compRow.isinstalled) ? Tokens.bone : "transparent"
-                    border.width: Tokens.border
-                    border.color: (compRow.ison || compRow.isinstalled) ? Tokens.bone : Tokens.line
-                    Text {
-                        anchors.centerIn: parent
-                        visible: compRow.ison || compRow.isinstalled || compRow.unavailableHere
-                        text: compRow.unavailableHere ? "\u2013" : "\u2713"
-                        color: compRow.unavailableHere ? Tokens.inkDim : Tokens.inkOnBone
-                        font.family: Tokens.ui
-                        font.pixelSize: 11
-                    }
-                }
-
-                Column {
-                    id: rowInfo
-                    anchors { left: box.right; leftMargin: Tokens.s3; right: parent.right; verticalCenter: parent.verticalCenter }
-                    spacing: 0
-                    Text {
-                        width: parent.width
-                        text: compRow.cname + (compRow.isinstalled ? I18n.tr("  \u00b7 INSTALLED")
-                            : compRow.unavailableHere ? I18n.tr("  \u00b7 NOT ON THIS SYSTEM") : "")
-                        color: Tokens.ink
-                        font.family: Tokens.mono
-                        font.pixelSize: Tokens.fMicro
-                        font.letterSpacing: Tokens.trackLabel
-                        elide: Text.ElideRight
-                    }
-                    Text {
-                        width: parent.width
-                        text: compRow.unavailableHere
-                            ? String(compRow.modelData.unavailableReason || "")
-                            : String(compRow.modelData.summary || "")
-                        visible: text !== ""
-                        color: Tokens.inkDim
-                        font.family: Tokens.ui
-                        font.pixelSize: Tokens.fMicro
-                        wrapMode: Text.Wrap
-                        maximumLineCount: 2
-                        elide: Text.ElideRight
-                    }
-                }
-
-                HoverHandler { cursorShape: Qt.PointingHandCursor; enabled: !compRow.locked }
-                TapHandler { enabled: !compRow.locked; onTapped: detail.toggleSel(compRow.cname) }
-            }
-        }
 
         // One labelled block of component rows, used by both tier repeaters. The
         // label sits below the tier mark in the hierarchy: dimmer ink, tighter
         // tracking. An unlabelled section renders as bare rows.
-        Component {
-            id: groupSectionDelegate
-            Column {
-                id: groupSection
-                required property var modelData
-                width: bundleCol.width
-                spacing: Tokens.s2
-
-                Text {
-                    visible: String(groupSection.modelData.label) !== ""
-                    text: I18n.tr(String(groupSection.modelData.label))
-                    color: Tokens.inkMuted
-                    font.family: Tokens.mono
-                    font.pixelSize: Tokens.fMicro
-                    font.letterSpacing: Tokens.trackLabel
-                    topPadding: Tokens.s1
-                }
-
-                Repeater { model: groupSection.modelData.items; delegate: componentDelegate }
-            }
-        }
 
         // HEAD: identity, description, tags, metadata (fixed at the top).
         Column {
@@ -628,7 +472,7 @@ FocusScope {
                 Rectangle {
                     id: communityTag
                     objectName: "ryostore-detail-community-tag"
-                    visible: detail.isUnsandboxedPlugin || detail.isFlathubApp
+                    visible: detail.isUnsandboxedPlugin
                     width: communityTagLabel.implicitWidth + Tokens.s3 * 2
                     height: communityTagLabel.implicitHeight + Tokens.s2
                     radius: Tokens.radius
@@ -708,7 +552,7 @@ FocusScope {
                 font.family: Tokens.ui
                 font.pixelSize: Tokens.fBody
                 wrapMode: Text.Wrap
-                maximumLineCount: detail.isBundle ? 2 : (dossier.compact ? 3 : 4)
+                maximumLineCount: dossier.compact ? 3 : 4
                 elide: Text.ElideRight
             }
 
@@ -837,7 +681,7 @@ FocusScope {
             Rectangle {
                 objectName: "ryostore-detail-community-warning"
                 width: parent.width
-                visible: detail.isUserSource || detail.isUnsandboxedPlugin || detail.isFlathubApp
+                visible: detail.isUserSource || detail.isUnsandboxedPlugin
                 implicitHeight: communityWarningRow.implicitHeight
                         + (dossier.compact ? Tokens.s2 : Tokens.s3) * 2
                 height: implicitHeight
@@ -875,15 +719,9 @@ FocusScope {
                                   + (detail.sourceGone
                                      ? " " + I18n.tr("The store is removed, turned off or out of reach, so this gets no updates.")
                                      : "")
-                                : detail.isFlathubApp
-                                ? I18n.tr("Flathub application. Ryostore does not review it. Check its source and permissions. New apps install system-wide when available (authorization may be required), otherwise through an existing user remote.")
-                                : (detail.isOmarchyPlugin
-                                   ? (dossier.compact
-                                      ? I18n.tr("Runs unsandboxed with your shell permissions. Review the source before enabling.")
-                                      : I18n.tr("This plugin runs unsandboxed code inside your shell with your permissions. Review its source before enabling it."))
-                                   : (dossier.compact
-                                      ? I18n.tr("Community plugin. Inspect its code before granting shell access.")
-                                      : I18n.tr("Community plugin. Ryoku does not review or maintain it: it runs inside your shell with your permissions, so inspect its code before you trust it.")))
+                                : (dossier.compact
+                                   ? I18n.tr("Community plugin. Inspect its code before granting shell access.")
+                                   : I18n.tr("Community plugin. Ryoku does not review or maintain it: it runs inside your shell with your permissions, so inspect its code before you trust it."))
                         color: Tokens.inkDim
                         font.family: Tokens.ui
                         font.pixelSize: Tokens.fSmall
@@ -903,16 +741,6 @@ FocusScope {
                 font.family: Tokens.ui
                 font.pixelSize: Tokens.fSmall
                 wrapMode: Text.Wrap
-            }
-            Text {
-                objectName: "ryostore-detail-selected"
-                width: parent.width
-                visible: detail.isBundle && detail.components.length > 0
-                text: I18n.tr("%1 / %2 SELECTED").arg(detail.selectedNames.length).arg(detail.allNames.length)
-                color: Tokens.inkDim
-                font.family: Tokens.mono
-                font.pixelSize: Tokens.fMicro
-                font.letterSpacing: Tokens.trackLabel
             }
 
             StatusReadout {
@@ -1015,41 +843,10 @@ FocusScope {
                     Accessible.onPressAction: detail.ditherOn = !detail.ditherOn
                 }
 
-                InstallAction {
-                    objectName: "ryostore-detail-install-selected"
-                    visible: detail.isBundle
-                    text: detail.busyKey === detail.actionKey && detail.installStage !== ""
-                            ? I18n.tr(detail.installStage)
-                            : (detail.competingLabel !== "" ? I18n.tr(detail.competingLabel)
-                               : (detail.actionItem.updateAvailable === true
-                                  ? I18n.tr("UPDATE SELECTED") : I18n.tr("INSTALL SELECTED")))
-                    primary: true
-                    busy: detail.busyKey === detail.actionKey
-                    reducedMotion: detail.reducedMotion
-                    progressDone: detail.installProgressDone
-                    progressTotal: detail.installProgressTotal
-                    armed: detail.item !== null && detail.busyKey === ""
-                            && detail.selectedNames.length > 0
-                            && !StoreLogic.isDownloadPaused(detail.actionItem)
-                            && !StoreLogic.isUnavailable(detail.actionItem)
-                    onAct: detail.triggerInstallSelected()
-                }
 
-                InstallAction {
-                    objectName: "ryostore-detail-install-all"
-                    visible: detail.isBundle
-                    text: detail.competingLabel !== "" ? I18n.tr(detail.competingLabel)
-                            : (detail.actionItem.updateAvailable === true ? I18n.tr("UPDATE ALL") : I18n.tr("INSTALL ALL"))
-                    armed: detail.item !== null && detail.busyKey === ""
-                            && !StoreLogic.isDownloadPaused(detail.actionItem)
-                            && !StoreLogic.isUnavailable(detail.actionItem)
-                    reducedMotion: detail.reducedMotion
-                    onAct: detail.triggerInstallAll()
-                }
 
                 InstallAction {
                     objectName: "ryostore-detail-install"
-                    visible: !detail.isBundle
                     text: detail.busyKey === detail.actionKey && detail.installStage !== ""
                             ? I18n.tr(detail.installStage)
                             : (detail.competingLabel !== "" ? I18n.tr(detail.competingLabel)
@@ -1075,8 +872,7 @@ FocusScope {
                     visible: detail.errorText !== ""
                     armed: visible && detail.busyKey === ""
                             && !StoreLogic.isDownloadPaused(detail.actionItem)
-                            && (!StoreLogic.isUnavailable(detail.actionItem)
-                                || (detail.isOmarchyPlugin && detail.actionItem.installed === true))
+                            && !StoreLogic.isUnavailable(detail.actionItem)
                     Accessible.role: Accessible.Button
                     Accessible.name: text
                     onAct: detail.triggerRetry()
@@ -1084,19 +880,6 @@ FocusScope {
                 }
 
 
-                Btn {
-                    objectName: "ryostore-detail-omarchy-enabled"
-                    visible: detail.isOmarchyPlugin && detail.actionItem.installed === true
-                    text: detail.busyKey === detail.actionKey && detail.installStage !== ""
-                            ? I18n.tr(detail.installStage)
-                            : (detail.actionItem.enabled === true ? I18n.tr("DISABLE") : I18n.tr("ENABLE"))
-                    armed: visible && detail.busyKey === ""
-                            && (detail.actionItem.enabled === true || !StoreLogic.isUnavailable(detail.actionItem))
-                    Accessible.role: Accessible.Button
-                    Accessible.name: text
-                    onAct: detail.triggerEnabled(detail.actionItem.enabled !== true)
-                    Accessible.onPressAction: detail.triggerEnabled(detail.actionItem.enabled !== true)
-                }
                 Btn {
                     objectName: "ryostore-detail-remove"
                     text: I18n.tr("REMOVE")
@@ -1147,58 +930,6 @@ FocusScope {
             }
             clip: true
 
-            Flickable {
-                id: bundleComponents
-                objectName: "ryostore-detail-components"
-                anchors.fill: parent
-                visible: detail.isBundle && detail.components.length > 0
-                contentWidth: width
-                contentHeight: bundleCol.implicitHeight
-                clip: true
-                interactive: contentHeight > height
-                boundsBehavior: Flickable.StopAtBounds
-
-                Column {
-                    id: bundleCol
-                    width: bundleComponents.width - Tokens.s3
-                    spacing: Tokens.s2
-
-                    Text {
-                        visible: detail.coreComponents.length > 0
-                        text: I18n.tr("CORE")
-                        color: Tokens.inkDim
-                        font.family: Tokens.mono
-                        font.pixelSize: Tokens.fMicro
-                        font.letterSpacing: Tokens.trackMark
-                    }
-                    Repeater { model: detail.coreGroups; delegate: groupSectionDelegate }
-
-                    Text {
-                        visible: detail.optionalComponents.length > 0
-                        text: I18n.tr("OPTIONAL")
-                        color: Tokens.inkDim
-                        font.family: Tokens.mono
-                        font.pixelSize: Tokens.fMicro
-                        font.letterSpacing: Tokens.trackMark
-                        topPadding: Tokens.s2
-                    }
-                    Repeater { model: detail.optionalGroups; delegate: groupSectionDelegate }
-                }
-
-                Rectangle {
-                    id: scrollThumb
-                    width: 3
-                    radius: 1.5
-                    color: bundleComponents.moving ? Tokens.inkDim : Tokens.line
-                    visible: bundleComponents.interactive
-                    x: bundleComponents.width - width
-                    height: Math.max(30, bundleComponents.height * bundleComponents.height / Math.max(1, bundleComponents.contentHeight))
-                    y: bundleComponents.contentY + (bundleComponents.contentHeight > bundleComponents.height
-                        ? (bundleComponents.contentY / (bundleComponents.contentHeight - bundleComponents.height)) * (bundleComponents.height - scrollThumb.height)
-                        : 0)
-                    Behavior on color { ColorAnimation { duration: Tokens.snap } }
-                }
-            }
 
             // Product media lives in the gallery plate beside this dossier.
         }

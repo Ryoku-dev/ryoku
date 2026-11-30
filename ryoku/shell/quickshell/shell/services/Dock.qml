@@ -243,9 +243,9 @@ Singleton {
     ]
     readonly property string design: String(root.cfg("design", "ryoku"))
     onDesignChanged: root.closeMenu()
-    // Ryoku and ii ship with the platform. Every other design is either a
+    // Ryoku ships with the platform. Every other design is either a
     // selected shell contribution or a standalone RyoStore dock.
-    readonly property var builtinDesigns: ["ryoku", "ii", "none"]
+    readonly property var builtinDesigns: ["ryoku", "none"]
     readonly property bool storeDesign: !root.builtinDesigns.includes(root.design)
 
     function cfg(key, fallback) {

@@ -76,22 +76,23 @@ type Item struct {
 	// Upstream and Discord carry the product's provenance links from the
 	// registry entry: the project's home (always present) and an optional
 	// community invite. The app renders them as icon actions on the detail page.
-	Upstream           string   `json:"upstream,omitempty"`
-	Discord            string   `json:"discord,omitempty"`
-	Screenshots        []string `json:"screenshots,omitempty"`
-	Tags               []string `json:"tags,omitempty"`
-	Kind               string   `json:"kind,omitempty"`
-	License            string   `json:"license,omitempty"`
-	Stars              int      `json:"stars,omitempty"`
-	VerificationStatus string   `json:"verificationStatus,omitempty"`
-	ListedAt           string   `json:"listedAt,omitempty"`
-	Installed          bool     `json:"installed"`
-	Active             bool     `json:"active"`
-	Enabled            bool     `json:"enabled"`
-	InstalledCount     int      `json:"installedCount"`
-	TotalCount         int      `json:"totalCount"`
-	UpdateAvailable    bool     `json:"updateAvailable"`
-	DownloadPaused     bool     `json:"downloadPaused"`
+	Upstream           string             `json:"upstream,omitempty"`
+	Discord            string             `json:"discord,omitempty"`
+	Screenshots        []string           `json:"screenshots,omitempty"`
+	Previews           []ComponentPreview `json:"previews,omitempty"`
+	Tags               []string           `json:"tags,omitempty"`
+	Kind               string             `json:"kind,omitempty"`
+	License            string             `json:"license,omitempty"`
+	Stars              int                `json:"stars,omitempty"`
+	VerificationStatus string             `json:"verificationStatus,omitempty"`
+	ListedAt           string             `json:"listedAt,omitempty"`
+	Installed          bool               `json:"installed"`
+	Active             bool               `json:"active"`
+	Enabled            bool               `json:"enabled"`
+	InstalledCount     int                `json:"installedCount"`
+	TotalCount         int                `json:"totalCount"`
+	UpdateAvailable    bool               `json:"updateAvailable"`
+	DownloadPaused     bool               `json:"downloadPaused"`
 	// RequiredWindowManager is the window manager the product was authored for,
 	// empty when it runs on any; RequiredPackageManagers the package managers
 	// (editions) it runs on, empty for all. Unavailable says this host cannot run

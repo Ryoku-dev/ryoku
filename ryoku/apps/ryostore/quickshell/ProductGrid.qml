@@ -16,7 +16,6 @@ FocusScope {
     property bool reducedMotion: false
     property string contentKey: ""
     property int entranceEpoch: 0
-    property bool compact: false
 
     signal previewRequested(var item)
     signal selectionRequested(var item)
@@ -24,12 +23,9 @@ FocusScope {
 
     activeFocusOnTab: true
 
-    readonly property int columns: grid.compact
-            ? Math.max(2, Math.min(4, Math.floor(view.width / 270)))
-            : Math.max(2, Math.floor(view.width / 300))
+    readonly property int columns: Math.max(2, Math.floor(view.width / 300))
     readonly property real cellW: view.width / grid.columns
-    readonly property real cellH: grid.compact
-            ? Tokens.px(96) : Math.round(grid.cellW * 0.84)
+    readonly property real cellH: Math.round(grid.cellW * 0.84)
     property alias contentY: view.contentY
     property bool restoring: false
 
@@ -197,7 +193,7 @@ FocusScope {
 
             Loader {
                 anchors.fill: parent
-                sourceComponent: grid.compact ? appTile : coverTile
+                sourceComponent: coverTile
             }
 
             Component {
@@ -217,16 +213,6 @@ FocusScope {
                 }
             }
 
-            Component {
-                id: appTile
-                AppsTile {
-                    item: tile.modelData
-                    selected: tile.isSelected
-                    focusVisible: grid.activeFocus && tile.isSelected
-                    reducedMotion: grid.reducedMotion
-                    onActivated: grid.activated(tile.modelData)
-                }
-            }
         }
     }
 }
