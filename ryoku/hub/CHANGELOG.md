@@ -5,6 +5,10 @@
 - **Hyakki is not a Settings page.** Apps no longer installs, turns on or
   removes it, and a finished update no longer offers to open it.
 ### Added
+- **Notifications & pop-ups has a Critical alerts break through switch
+  (#962).** On by default; off, Do Not Disturb holds back critical
+  notifications again. Game Mode holds them back either way
+  (`schema/notifications.js`).
 - **Enterprise Wi-Fi joins from Settings › Wi-Fi (#959).** A university or
   work network (WPA2-Enterprise, 802.1X, eduroam) asks for a username above
   the password; Advanced holds the sign-in method (PEAP or TTLS), phase 2

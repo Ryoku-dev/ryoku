@@ -4,7 +4,6 @@ import Quickshell
 import Quickshell.Services.Notifications
 import Ryoku.Ui.Singletons
 import shell.modules.phone as Phone
-import "../modules/bar/barstyles/nomarchy/plugins/notifications/NotificationLogic.js" as NomarchyLogic
 
 // Notification model, faithful to the reference wayle-notification service
 // (contract 07 sec 4.3, sec 8; verified against monitoring.rs). Two flat,
@@ -15,7 +14,7 @@ import "../modules/bar/barstyles/nomarchy/plugins/notifications/NotificationLogi
 //            (a critical notification passes, unless Game Mode is on),
 //            dedup-then-front by id, each with its own display timer.
 // Critical notifications persist until dismissed. Other urgency levels only pick
-// the arrival cue; DND is shell-owned (bound from Flags.dnd in shell.qml) and
+// the arrival cue; DND is shell-owned (bound from Flags.dnd in ShellBody.qml) and
 // suppresses popups and their cue while history still fills. A critical
 // notification is one the user has to act on (a pairing code, a failing disk),
 // so it gets through DND; Game Mode turns DND on to keep popups off a fullscreen
@@ -25,7 +24,7 @@ Singleton {
 
     // Shell-owned Do Not Disturb; gates popups only.
     property bool dnd: false
-    // Shell-owned Game Mode (bound from Flags.gameMode in shell.qml). Its DND
+    // Shell-owned Game Mode (bound from Flags.gameMode in ShellBody.qml). Its DND
     // holds back critical notifications too.
     property bool gameMode: false
     // The Hub's "critical alerts break through Do Not Disturb" switch (on by
@@ -34,15 +33,12 @@ Singleton {
         && Config.notifications?.critical_bypass_dnd !== false
 
     // Whether DND keeps this notification's popup and cue back. Game Mode holds
-    // back everything. A style with its own DND policy admits what it draws, so
-    // the cue follows its rule rather than sound for a banner it will not show.
+    // back everything.
     function heldByDnd(n) {
         if (!root.dnd)
             return false;
         if (!root.criticalPassesDnd)
             return true;
-        if (Config.styleOwnsDndPolicy)
-            return !NomarchyLogic.shouldBypassDnd(n, NotificationUrgency.Critical);
         return n.urgency !== NotificationUrgency.Critical;
     }
 

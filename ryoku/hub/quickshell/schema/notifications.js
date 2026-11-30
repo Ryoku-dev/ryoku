@@ -5,6 +5,7 @@ var lead = "How notification cards and the volume and brightness pop-ups look, a
 
 var sections = [
     { id: "design", title: "Notification design" },
+    { id: "dnd", title: "Do Not Disturb" },
     { id: "popups", title: "Volume and brightness pop-ups" }
 ];
 
@@ -28,6 +29,11 @@ var rows = [
       detail: "Browse and install designs in RyoStore",
       keywords: ["store", "download", "ryostore"], control: "handoff",
       command: ["ryostore", "open", "notifications"], actionText: "Open" },
+
+    { id: "critical-bypass-dnd", section: "dnd", label: "Critical alerts break through",
+      detail: "Show notifications an app marks critical, like a pairing request or a dying battery, while Do Not Disturb is on. Game Mode still holds them back",
+      keywords: ["do not disturb", "dnd", "critical", "urgent", "pairing", "battery", "game mode", "critical_bypass_dnd"],
+      control: "toggle", bind: s("notifications.critical_bypass_dnd", true), "default": true },
 
     { id: "popup-design", section: "popups", label: "Pop-up design", template: true,
       detail: "Choose how the volume and brightness pop-ups look",

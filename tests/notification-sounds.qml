@@ -142,39 +142,19 @@ ShellRoot {
                 root.expect(!root.inPopups("Pair in game"), "Game Mode keeps even a critical notification off the screen");
                 const cues = root.lines();
                 root.expect(cues.length === 0, "and silent: " + JSON.stringify(cues));
-                // Nomarchy applies its own Do Not Disturb rule, and the shell's cue
-                // follows it.
+                // The switch in Settings holds a critical notification back too.
                 Shell.Notifs.gameMode = false;
-                Shell.Config.barStyle = "nomarchy";
-                Quickshell.execDetached(["notify-send", "-a", "Bluetooth", "-u", "critical", "Pair in Nomarchy", "Its own rule"]);
+                Shell.Config.notifications = Object.assign({}, Shell.Config.notifications, { critical_bypass_dnd: false });
+                Quickshell.execDetached(["notify-send", "-a", "Bluetooth", "-u", "critical", "Pair switched off", "Held by the switch"]);
                 root.phase = 7;
                 return;
             }
             case 7: {
-                if (!root.inHistory("Pair in Nomarchy"))
+                if (!root.inHistory("Pair switched off"))
                     return;
-                root.expect(!root.inPopups("Pair in Nomarchy"), "Nomarchy's own rule holds back a critical notification from another app");
+                root.expect(!root.inPopups("Pair switched off"), "with the switch off, Do Not Disturb holds back a critical notification");
                 const cues = root.lines();
-                root.expect(cues.length === 0, "and the shell's cue stays silent for it: " + JSON.stringify(cues));
-                // What Nomarchy does draw under Do Not Disturb, the shell sounds for:
-                // a critical CLI alert, and an Omarchy action toast.
-                Quickshell.execDetached(["notify-send", "-u", "critical", "CLI alarm", "Nomarchy draws it"]);
-                Quickshell.execDetached(["notify-send", "-a", "omarchy-action", "Theme changed", "Nomarchy draws it"]);
-                Quickshell.execDetached(["notify-send", "Chatter", "Nomarchy holds it back"]);
-                root.phase = 8;
-                return;
-            }
-            case 8: {
-                if (!root.inHistory("CLI alarm") || !root.inHistory("Theme changed") || !root.inHistory("Chatter"))
-                    return;
-                root.expect(root.inPopups("CLI alarm") && root.inPopups("Theme changed"),
-                    "the notifications Nomarchy admits get through Do Not Disturb");
-                root.expect(!root.inPopups("Chatter"), "a normal CLI notification is held back");
-                const cues = root.lines().sort();
-                root.expect(JSON.stringify(cues) === JSON.stringify([
-                        "ryoku-shell sound notification",
-                        "ryoku-shell sound notification-critical"]),
-                    "and the shell sounds exactly for the two it admits: " + JSON.stringify(cues));
+                root.expect(cues.length === 0, "and silent: " + JSON.stringify(cues));
                 Qt.quit();
                 return;
             }
