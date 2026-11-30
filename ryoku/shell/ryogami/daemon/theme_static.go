@@ -48,20 +48,26 @@ func shellColours(value string) {
 	_ = exec.Command("ryoku-shell", "colours", value).Run()
 }
 
-func shellColoursName() string {
+func readShellTheme() (colours, theme string) {
 	b, err := os.ReadFile(filepath.Join(ryokuConfigDir(), "shell.json"))
 	if err != nil {
-		return ""
+		return "", ""
 	}
 	var s struct {
 		Theme struct {
 			Colours string `json:"colours"`
+			Theme   string `json:"theme"`
 		} `json:"theme"`
 	}
 	if json.Unmarshal(b, &s) != nil {
-		return ""
+		return "", ""
 	}
-	return s.Theme.Colours
+	return s.Theme.Colours, s.Theme.Theme
+}
+
+func shellColoursName() string {
+	colours, _ := readShellTheme()
+	return colours
 }
 
 func setThemeFollow(follow bool) {
@@ -76,19 +82,8 @@ func setThemeFollow(follow bool) {
 }
 
 func shellThemeName() string {
-	b, err := os.ReadFile(filepath.Join(ryokuConfigDir(), "shell.json"))
-	if err != nil {
-		return ""
-	}
-	var s struct {
-		Theme struct {
-			Theme string `json:"theme"`
-		} `json:"theme"`
-	}
-	if json.Unmarshal(b, &s) != nil {
-		return ""
-	}
-	return s.Theme.Theme
+	_, theme := readShellTheme()
+	return theme
 }
 
 // Defaults on, matching the shell's own default.

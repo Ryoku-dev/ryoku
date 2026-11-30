@@ -1,7 +1,6 @@
 package main
 
 import (
-	"encoding/json"
 	"os"
 	"path/filepath"
 )
@@ -17,54 +16,46 @@ func colourPolicyMarker() string {
 	return filepath.Join(stateHome(), "ryoku", "migrations", "colour-policy-family")
 }
 
+func resolveMigratedColourPolicy(tree map[string]interface{}) string {
+	family := "ryoku"
+	if shellColoursName() == "wallpaper" {
+		family = "wallpaper"
+	}
+	if tree == nil {
+		return family
+	}
+	cur, exists := lookupDotted(tree, "theme.policy")
+	if !exists {
+		return family
+	}
+	switch cur {
+	case "fixed":
+		return "fixed"
+	case "off":
+		return "ryoku"
+	}
+	return family
+}
+
 func (d *daemon) migrateColourPolicy() {
-	if _, err := os.Stat(colourPolicyMarker()); err == nil {
+	marker := colourPolicyMarker()
+	if _, err := os.Stat(marker); err == nil {
 		return
 	}
 
-	family := "ryoku"
-	if b, err := os.ReadFile(filepath.Join(ryokuConfigDir(), "shell.json")); err == nil {
-		var s struct {
-			Theme struct {
-				Colours string `json:"colours"`
-			} `json:"theme"`
-		}
-		if json.Unmarshal(b, &s) == nil && s.Theme.Colours == "wallpaper" {
-			family = "wallpaper"
-		}
-	}
-
 	tree := loadRyogamiTree()
-	if tree != nil {
-		if cur, exists := lookupDotted(tree, "theme.policy"); exists {
-			switch cur {
-			case "fixed":
-				family = "fixed"
-			case "off":
-				family = "ryoku"
-			}
-		}
-	}
+	family := resolveMigratedColourPolicy(tree)
 	if tree == nil && family == "wallpaper" {
 		tree = map[string]interface{}{}
 	}
 	if tree != nil {
 		setDotted(tree, "theme.policy", family)
-		out, err := json.MarshalIndent(tree, "", "  ")
-		if err != nil {
+		if !d.saveMigratedTree(tree) {
 			return
 		}
-		if err := os.MkdirAll(ryokuConfigDir(), 0o755); err != nil {
-			return
-		}
-		if err := settingsAtomicWrite(configPath(), out); err != nil {
-			return
-		}
-		setSettingsBaseline(flattenSettings(tree))
-		d.reloadConfig()
 	}
 
-	if err := os.MkdirAll(filepath.Dir(colourPolicyMarker()), 0o755); err == nil {
-		_ = os.WriteFile(colourPolicyMarker(), []byte("1\n"), 0o644)
+	if err := os.MkdirAll(filepath.Dir(marker), 0o755); err == nil {
+		_ = os.WriteFile(marker, []byte("1\n"), 0o644)
 	}
 }
