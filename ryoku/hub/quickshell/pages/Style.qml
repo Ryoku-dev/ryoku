@@ -13,6 +13,14 @@ Item {
 
     required property var hub
 
+    Component.onCompleted: Changes.ensureStore("colours", Qt.resolvedUrl("../components/style/ColourStore.qml"))
+
+    readonly property var schemeOptions: {
+        Changes.revision;
+        var s = Changes.stores["colours"];
+        return s ? s.schemes : [];
+    }
+
     readonly property var designRow: Schema.rows.find(r => r.id === "design")
     readonly property string chosen: {
         Changes.revision;
@@ -43,7 +51,9 @@ Item {
         schema: Schema
         bodies: ({ design: gallery, scheme: palette })
         // only Lithic tones its surfaces from the wallpaper, so Tint is Lithic's alone
-        adaptRows: rows => rows.filter(r => r.id !== "tint" || root.chosen === "lithic")
+        adaptRows: rows => rows
+            .filter(r => r.id !== "tint" || root.chosen === "lithic")
+            .map(r => r.id === "fixed-scheme" ? Object.assign({}, r, { options: root.schemeOptions }) : r)
     }
 
     Component {
