@@ -587,7 +587,7 @@ func TestNightlightBoundsOnlyEditReconcilesAfterManualToggle(t *testing.T) {
 // stale tick can apply a desire the user has already changed.
 func TestNightlightTickSerializesWithScheduleChange(t *testing.T) {
 	f := buildNlFake(t, "nlfakeserial", false)
-	gateOn, entered, release := gateNlCaps(t, f, "nlfakeserial")
+	gateOn, entered, release := gateNlCaps(t, f, f.backend)
 	t.Cleanup(func() {
 		os.Remove(gateOn)
 		os.Remove(entered)
@@ -643,7 +643,7 @@ func TestNightlightTickSerializesWithScheduleChange(t *testing.T) {
 // applying its own desire: the newer edit still owes a reconciliation.
 func TestNightlightInFlightTickKeepsNewerArm(t *testing.T) {
 	f := buildNlFake(t, "nlfakeinflight", false)
-	gateOn, entered, release := gateNlCaps(t, f, "nlfakeinflight")
+	gateOn, entered, release := gateNlCaps(t, f, f.backend)
 	t.Cleanup(func() {
 		os.Remove(gateOn)
 		os.Remove(entered)
@@ -653,6 +653,7 @@ func TestNightlightInFlightTickKeepsNewerArm(t *testing.T) {
 	sub := topic.subscribe()
 	defer topic.unsubscribe(sub)
 	boot := &nightlightState{topic: topic, wmc: wm.OpenNamed("testwm"), stateDir: f.state, tempFile: f.temp}
+	watchNightlightTest(t, boot)
 	if err := boot.intent("on"); err != nil {
 		t.Fatalf("intent on: %v", err)
 	}
