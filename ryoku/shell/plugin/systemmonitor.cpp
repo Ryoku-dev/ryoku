@@ -6,9 +6,10 @@
 #include <QFile>
 #include <QFileInfo>
 #include <QHash>
-#include <QLibrary>
 #include <QMetaObject>
+#include <QProcess>
 #include <QSet>
+#include <QStandardPaths>
 #include <QStringList>
 #include <QVector>
 
@@ -549,9 +550,32 @@ struct GpuCandidate {
     QString runtimeStatusPath;
     quint64 vram = 0;
     int kind = 0;
+    bool scanout = false;
 };
 
-bool stronger(const GpuCandidate& a, const GpuCandidate& b) {
+// True when this card drives a connected and enabled output: the GPU the
+// desktop is drawn on. A laptop in Hybrid mode scans out from its integrated
+// GPU while the discrete card sits idle, and the integrated one is the reading
+// the bar wants.
+bool cardScanout(const QString& card) {
+    const QDir drm(QStringLiteral("/sys/class/drm"));
+    const QFileInfoList entries = drm.entryInfoList(QStringList{card + QStringLiteral("-*")},
+                                                    QDir::Dirs | QDir::NoDotAndDotDot);
+    for (const QFileInfo& entry : entries) {
+        const QString base = entry.absoluteFilePath();
+        if (readTextFile(base + QStringLiteral("/status")) != QStringLiteral("connected"))
+            continue;
+        if (readTextFile(base + QStringLiteral("/enabled")) == QStringLiteral("enabled"))
+            return true;
+    }
+    return false;
+}
+
+// Which card the monitor reports on: the one scanning out, then the strongest
+// (discrete over integrated, then larger VRAM, then driver name for stability).
+bool preferred(const GpuCandidate& a, const GpuCandidate& b) {
+    if (a.scanout != b.scanout)
+        return a.scanout;
     if (a.kind != b.kind)
         return a.kind > b.kind;
     if (a.vram != b.vram)
@@ -591,6 +615,7 @@ QVector<GpuCandidate> discoverSysfsGpus() {
         candidate.kind = (removable == QStringLiteral("removable") || removable == QStringLiteral("1")) ? 2
                                                                                                            : (discrete ? 1 : 0);
         candidate.runtimeStatusPath = devicePath + QStringLiteral("/power/runtime_status");
+        candidate.scanout = cardScanout(entry.fileName());
         const QStringList utilizationNames{QStringLiteral("gpu_busy_percent"), QStringLiteral("gt_busy_percent")};
         for (const QString& name : utilizationNames) {
             const QString path = devicePath + '/' + name;
@@ -617,22 +642,6 @@ QVector<GpuCandidate> discoverSysfsGpus() {
     return found;
 }
 
-using NvmlReturn = int;
-using NvmlDevice = void*;
-constexpr NvmlReturn NvmlSuccess = 0;
-constexpr unsigned int NvmlTemperatureGpu = 0;
-
-struct NvmlUtilization {
-    unsigned int gpu;
-    unsigned int memory;
-};
-
-struct NvmlMemory {
-    unsigned long long total;
-    unsigned long long free;
-    unsigned long long used;
-};
-
 struct GpuReading {
     double percent = 0.0;
     double temperature = 0.0;
@@ -644,53 +653,169 @@ struct GpuReading {
     bool memoryAvailable = false;
 };
 
+// ── NVIDIA utilization ──────────────────────────────────────────────────────
+// No sysfs file carries an NVIDIA GPU's utilization, so the only source is
+// NVML. NVML is not something to hold in the shell: nvmlInit maps about 25 MB
+// and keeps five /dev/nvidia* descriptors open for the life of the process, and
+// every utilization read is a device query that powers a sleeping card back on
+// (NVIDIA driver README, "PCI-Express Runtime D3"). So the reading comes from a
+// short-lived `nvidia-smi --query-gpu` child, cached between samples, and the
+// query is skipped entirely while the card reports suspended.
+
+constexpr qint64 NvidiaQueryIntervalAcMs = 3000;
+constexpr qint64 NvidiaQueryIntervalBatteryMs = 10000;
+constexpr qint64 NvidiaQueryIntervalIdleMs = 60000;
+constexpr int NvidiaQueryTimeoutMs = 1000;
+constexpr int NvidiaIdleReadingsBeforeBackoff = 4;
+
+struct NvidiaReading {
+    QString name;
+    double percent = 0.0;
+    double powerWatts = 0.0;
+    double temperature = 0.0;
+    double memoryUsedGiB = 0.0;
+    double memoryTotalGiB = 0.0;
+    bool available = false;
+    bool temperatureAvailable = false;
+    bool memoryAvailable = false;
+};
+
+bool csvNumber(const QList<QByteArray>& fields, qsizetype index, double& value) {
+    if (index < 0 || index >= fields.size())
+        return false;
+    bool ok = false;
+    const double parsed = fields[index].trimmed().toDouble(&ok);
+    if (!ok || !std::isfinite(parsed))
+        return false;
+    value = parsed;
+    return true;
+}
+
+class NvidiaProbe {
+public:
+    NvidiaProbe()
+        : m_binary(QStandardPaths::findExecutable(QStringLiteral("nvidia-smi"))) {}
+
+    bool usable() const { return !m_binary.isEmpty(); }
+
+    // The last reading, refreshed at most once per interval. On battery the
+    // query slows down, and a card that keeps reporting idle slows down again,
+    // so an unused discrete GPU is poked about once a minute instead of every
+    // sample. Mains keeps the fast cadence: the reading there is on screen and
+    // nothing is being saved by making it stale.
+    NvidiaReading read(qint64 nowMs, bool onBattery) {
+        if (!usable())
+            return {};
+        if (m_queried && nowMs - m_stampMs < intervalMs(onBattery))
+            return m_reading;
+        m_queried = true;
+        m_stampMs = nowMs;
+        m_reading = query();
+        if (m_reading.available && m_reading.percent < 0.5)
+            ++m_idleReadings;
+        else
+            m_idleReadings = 0;
+        return m_reading;
+    }
+
+private:
+    qint64 intervalMs(bool onBattery) const {
+        if (!onBattery)
+            return NvidiaQueryIntervalAcMs;
+        if (m_idleReadings >= NvidiaIdleReadingsBeforeBackoff)
+            return NvidiaQueryIntervalIdleMs;
+        return NvidiaQueryIntervalBatteryMs;
+    }
+
+    // One child process, hard timeout, no state kept. This runs on the sample
+    // worker, so a wedged card delays a sample instead of the interface.
+    NvidiaReading query() const {
+        QProcess process;
+        process.setProgram(m_binary);
+        process.setArguments({QStringLiteral("--query-gpu=utilization.gpu,memory.used,memory.total,power.draw,"
+                                             "temperature.gpu,name"),
+                              QStringLiteral("--format=csv,noheader,nounits")});
+        process.start();
+        if (!process.waitForStarted(NvidiaQueryTimeoutMs))
+            return {};
+        if (!process.waitForFinished(NvidiaQueryTimeoutMs)) {
+            process.kill();
+            process.waitForFinished();
+            return {};
+        }
+        if (process.exitStatus() != QProcess::NormalExit || process.exitCode() != 0)
+            return {};
+
+        NvidiaReading best;
+        double bestTotalGiB = -1.0;
+        const QList<QByteArray> lines = process.readAllStandardOutput().split('\n');
+        for (const QByteArray& line : lines) {
+            const QList<QByteArray> fields = line.split(',');
+            double percent = 0.0;
+            if (!csvNumber(fields, 0, percent))
+                continue;
+
+            NvidiaReading reading;
+            reading.percent = std::clamp(percent, 0.0, 100.0);
+            reading.available = true;
+            double usedMiB = 0.0;
+            double totalMiB = 0.0;
+            if (csvNumber(fields, 1, usedMiB) && csvNumber(fields, 2, totalMiB) && totalMiB > 0.0) {
+                reading.memoryUsedGiB = std::min(usedMiB, totalMiB) / 1024.0;
+                reading.memoryTotalGiB = totalMiB / 1024.0;
+                reading.memoryAvailable = true;
+            }
+            double watts = 0.0;
+            if (csvNumber(fields, 3, watts))
+                reading.powerWatts = std::max(0.0, watts);
+            double celsius = 0.0;
+            if (csvNumber(fields, 4, celsius)) {
+                reading.temperature = celsius;
+                reading.temperatureAvailable = true;
+            }
+            if (fields.size() > 5) {
+                QByteArray name;
+                for (qsizetype index = 5; index < fields.size(); ++index) {
+                    if (!name.isEmpty())
+                        name += ',';
+                    name += fields[index].trimmed();
+                }
+                reading.name = QString::fromUtf8(name);
+            }
+            const double order = reading.memoryAvailable ? reading.memoryTotalGiB : 0.0;
+            if (best.available && order <= bestTotalGiB)
+                continue;
+            best = reading;
+            bestTotalGiB = order;
+        }
+        return best;
+    }
+
+    QString m_binary;
+    NvidiaReading m_reading;
+    qint64 m_stampMs = 0;
+    int m_idleReadings = 0;
+    bool m_queried = false;
+};
+
 class GpuSampler {
 public:
-    ~GpuSampler() { stopNvml(); }
-
+    // Runs once per activation. Picks the card the monitor reports on and
+    // resolves its sysfs paths. Touches no device beyond sysfs.
     template<typename Cancelled>
     QString discover(Cancelled&& cancelled) {
         const QVector<GpuCandidate> candidates = discoverSysfsGpus();
-        if (candidates.isEmpty() || cancelled())
+        if (cancelled() || candidates.isEmpty())
             return {};
 
         GpuCandidate best = candidates.front();
-        bool hasNvidia = false;
-        bool nvidiaMayBeProbed = true;
         for (const GpuCandidate& candidate : candidates) {
-            if (stronger(candidate, best))
+            if (preferred(candidate, best))
                 best = candidate;
-            if (candidate.driver == QStringLiteral("nvidia")) {
-                hasNvidia = true;
-                m_nvidiaRuntimePaths.append(candidate.runtimeStatusPath);
-                if (runtimeSuspended(candidate.runtimeStatusPath))
-                    nvidiaMayBeProbed = false;
-            }
         }
+
         m_devicePath = best.devicePath;
         m_selectedDriver = best.driver;
-
-        NvmlChoice nvml;
-        if (hasNvidia && nvidiaMayBeProbed && !cancelled()) {
-            m_nvmlAttempted = true;
-            nvml = startNvml();
-        }
-        if (nvml.valid) {
-            GpuCandidate nvmlCandidate;
-            nvmlCandidate.driver = QStringLiteral("nvidia");
-            nvmlCandidate.name = nvml.name;
-            nvmlCandidate.vram = nvml.memoryBytes;
-            nvmlCandidate.kind = 1;
-            if (stronger(nvmlCandidate, best) || best.driver == QStringLiteral("nvidia")) {
-                m_backend = Backend::Nvml;
-                m_nvmlDevice = nvml.device;
-                m_name = nvml.name;
-                return m_name;
-            }
-        }
-
-        stopNvml();
-        m_backend = Backend::Sysfs;
         m_runtimeStatusPath = best.runtimeStatusPath;
         m_utilizationPath = best.utilizationPath;
         m_memoryUsedPath = best.devicePath + QStringLiteral("/mem_info_vram_used");
@@ -704,175 +829,61 @@ public:
         return m_name;
     }
 
-    GpuReading sample(bool includePower) {
+    // Every sample: sysfs for the selected card, the cached child query for an
+    // NVIDIA one. `onBattery` only slows the NVIDIA cadence down.
+    GpuReading sample(qint64 nowMs, bool includePower, bool onBattery) {
         GpuReading reading;
-        if (m_backend == Backend::Sysfs) {
-            if (runtimeSuspended(m_runtimeStatusPath))
-                return reading;
-            if (m_selectedDriver == QStringLiteral("nvidia") && !m_nvmlAttempted) {
-                m_nvmlAttempted = true;
-                const NvmlChoice nvml = startNvml();
-                if (nvml.valid) {
-                    m_backend = Backend::Nvml;
-                    m_nvmlDevice = nvml.device;
-                    m_name = nvml.name;
-                    return sample(includePower);
-                }
-                stopNvml();
-                m_backend = Backend::Sysfs;
-            }
-            if (m_temperature.inputPath.isEmpty())
-                m_temperature = discoverGpuTemperature(m_devicePath);
-            if (includePower && m_powerPath.isEmpty()) {
-                m_powerPath = discoverHwmonMetric(
-                    m_devicePath, {QStringLiteral("power1_average"), QStringLiteral("power1_input")});
-            }
-            if (!m_utilizationPath.isEmpty()) {
-                bool ok = false;
-                const double value = readSmallFile(m_utilizationPath).trimmed().toDouble(&ok);
-                if (ok && std::isfinite(value)) {
-                    reading.percent = std::clamp(value, 0.0, 100.0);
-                    reading.available = true;
-                }
-            }
-            reading.temperatureAvailable = readTemperature(m_temperature, reading.temperature);
-            quint64 used = 0;
-            quint64 total = 0;
-            if (readUnsignedFile(m_memoryUsedPath, used) && readUnsignedFile(m_memoryTotalPath, total) && total > 0) {
-                reading.memoryUsedGiB = static_cast<double>(std::min(used, total)) / BytesPerGiB;
-                reading.memoryTotalGiB = static_cast<double>(total) / BytesPerGiB;
-                reading.memoryAvailable = true;
-            }
-            if (includePower && !m_powerPath.isEmpty()) {
-                quint64 microwatts = 0;
-                if (readUnsignedFile(m_powerPath, microwatts))
-                    reading.powerWatts = static_cast<double>(microwatts) / 1000000.0;
-            }
+        if (runtimeSuspended(m_runtimeStatusPath))
             return reading;
-        }
-        if (m_backend != Backend::Nvml)
+
+        if (m_selectedDriver == QStringLiteral("nvidia") || m_selectedDriver == QStringLiteral("nouveau")) {
+            const NvidiaReading nvidia = m_probe.read(nowMs, onBattery);
+            reading.percent = nvidia.percent;
+            reading.available = nvidia.available;
+            reading.temperature = nvidia.temperature;
+            reading.temperatureAvailable = nvidia.temperatureAvailable;
+            reading.memoryUsedGiB = nvidia.memoryUsedGiB;
+            reading.memoryTotalGiB = nvidia.memoryTotalGiB;
+            reading.memoryAvailable = nvidia.memoryAvailable;
+            reading.powerWatts = nvidia.powerWatts;
+            if (!nvidia.name.isEmpty())
+                m_name = nvidia.name;
             return reading;
-        for (const QString& path : std::as_const(m_nvidiaRuntimePaths)) {
-            if (runtimeSuspended(path))
-                return reading;
         }
 
-        NvmlUtilization utilization{};
-        if (m_getUtilization && m_getUtilization(m_nvmlDevice, &utilization) == NvmlSuccess) {
-            reading.percent = std::min(100u, utilization.gpu);
-            reading.available = true;
+        if (m_temperature.inputPath.isEmpty())
+            m_temperature = discoverGpuTemperature(m_devicePath);
+        if (includePower && m_powerPath.isEmpty()) {
+            m_powerPath = discoverHwmonMetric(
+                m_devicePath, {QStringLiteral("power1_average"), QStringLiteral("power1_input")});
         }
-        unsigned int temperature = 0;
-        if (m_getTemperature && m_getTemperature(m_nvmlDevice, NvmlTemperatureGpu, &temperature) == NvmlSuccess) {
-            reading.temperature = temperature;
-            reading.temperatureAvailable = true;
+        if (!m_utilizationPath.isEmpty()) {
+            bool ok = false;
+            const double value = readSmallFile(m_utilizationPath).trimmed().toDouble(&ok);
+            if (ok && std::isfinite(value)) {
+                reading.percent = std::clamp(value, 0.0, 100.0);
+                reading.available = true;
+            }
         }
-        NvmlMemory memory{};
-        if (m_getMemory && m_getMemory(m_nvmlDevice, &memory) == NvmlSuccess && memory.total > 0) {
-            reading.memoryUsedGiB = static_cast<double>(std::min(memory.used, memory.total)) / BytesPerGiB;
-            reading.memoryTotalGiB = static_cast<double>(memory.total) / BytesPerGiB;
+        reading.temperatureAvailable = readTemperature(m_temperature, reading.temperature);
+        quint64 used = 0;
+        quint64 total = 0;
+        if (readUnsignedFile(m_memoryUsedPath, used) && readUnsignedFile(m_memoryTotalPath, total) && total > 0) {
+            reading.memoryUsedGiB = static_cast<double>(std::min(used, total)) / BytesPerGiB;
+            reading.memoryTotalGiB = static_cast<double>(total) / BytesPerGiB;
             reading.memoryAvailable = true;
         }
-        if (includePower) {
-            unsigned int powerMilliwatts = 0;
-            if (m_getPowerUsage && m_getPowerUsage(m_nvmlDevice, &powerMilliwatts) == NvmlSuccess)
-                reading.powerWatts = static_cast<double>(powerMilliwatts) / 1000.0;
+        if (includePower && !m_powerPath.isEmpty()) {
+            quint64 microwatts = 0;
+            if (readUnsignedFile(m_powerPath, microwatts))
+                reading.powerWatts = static_cast<double>(microwatts) / 1000000.0;
         }
         return reading;
     }
 
+    const QString& name() const { return m_name; }
+
 private:
-    enum class Backend { None, Sysfs, Nvml };
-    using Init = NvmlReturn (*)();
-    using Shutdown = NvmlReturn (*)();
-    using GetCount = NvmlReturn (*)(unsigned int*);
-    using GetHandle = NvmlReturn (*)(unsigned int, NvmlDevice*);
-    using GetUtilization = NvmlReturn (*)(NvmlDevice, NvmlUtilization*);
-    using GetName = NvmlReturn (*)(NvmlDevice, char*, unsigned int);
-    using GetMemory = NvmlReturn (*)(NvmlDevice, NvmlMemory*);
-    using GetTemperature = NvmlReturn (*)(NvmlDevice, unsigned int, unsigned int*);
-    using GetPowerUsage = NvmlReturn (*)(NvmlDevice, unsigned int*);
-
-    struct NvmlChoice {
-        NvmlDevice device = nullptr;
-        QString name;
-        quint64 memoryBytes = 0;
-        bool valid = false;
-    };
-
-    template<typename Function>
-    Function resolve(const char* name) {
-        return reinterpret_cast<Function>(m_nvml.resolve(name));
-    }
-
-    NvmlChoice startNvml() {
-        m_nvml.setFileNameAndVersion(QStringLiteral("nvidia-ml"), 1);
-        if (!m_nvml.load())
-            return {};
-        m_init = resolve<Init>("nvmlInit_v2");
-        if (!m_init)
-            m_init = resolve<Init>("nvmlInit");
-        m_shutdown = resolve<Shutdown>("nvmlShutdown");
-        m_getCount = resolve<GetCount>("nvmlDeviceGetCount_v2");
-        if (!m_getCount)
-            m_getCount = resolve<GetCount>("nvmlDeviceGetCount");
-        m_getHandle = resolve<GetHandle>("nvmlDeviceGetHandleByIndex_v2");
-        if (!m_getHandle)
-            m_getHandle = resolve<GetHandle>("nvmlDeviceGetHandleByIndex");
-        m_getUtilization = resolve<GetUtilization>("nvmlDeviceGetUtilizationRates");
-        m_getName = resolve<GetName>("nvmlDeviceGetName");
-        m_getMemory = resolve<GetMemory>("nvmlDeviceGetMemoryInfo");
-        m_getTemperature = resolve<GetTemperature>("nvmlDeviceGetTemperature");
-        m_getPowerUsage = resolve<GetPowerUsage>("nvmlDeviceGetPowerUsage");
-        if (!m_init || !m_shutdown || !m_getCount || !m_getHandle || !m_getUtilization || m_init() != NvmlSuccess) {
-            stopNvml();
-            return {};
-        }
-        m_nvmlInitialized = true;
-
-        unsigned int count = 0;
-        if (m_getCount(&count) != NvmlSuccess)
-            return {};
-        NvmlChoice best;
-        for (unsigned int index = 0; index < count; ++index) {
-            NvmlDevice device = nullptr;
-            if (m_getHandle(index, &device) != NvmlSuccess || !device)
-                continue;
-            NvmlMemory memory{};
-            const quint64 total = m_getMemory && m_getMemory(device, &memory) == NvmlSuccess ? memory.total : 0;
-            if (best.valid && total <= best.memoryBytes)
-                continue;
-            std::array<char, 128> name{};
-            if (m_getName)
-                m_getName(device, name.data(), name.size());
-            best.device = device;
-            best.memoryBytes = total;
-            best.name = name[0] ? QString::fromUtf8(name.data()) : QStringLiteral("NVIDIA GPU");
-            best.valid = true;
-        }
-        return best;
-    }
-
-    void stopNvml() {
-        if (m_nvmlInitialized && m_shutdown)
-            m_shutdown();
-        m_backend = Backend::None;
-        m_nvmlInitialized = false;
-        m_nvmlDevice = nullptr;
-        m_init = nullptr;
-        m_shutdown = nullptr;
-        m_getCount = nullptr;
-        m_getHandle = nullptr;
-        m_getUtilization = nullptr;
-        m_getName = nullptr;
-        m_getMemory = nullptr;
-        m_getTemperature = nullptr;
-        m_getPowerUsage = nullptr;
-        if (m_nvml.isLoaded())
-            m_nvml.unload();
-    }
-
-    Backend m_backend = Backend::None;
     QString m_name;
     QString m_devicePath;
     QString m_selectedDriver;
@@ -881,21 +892,8 @@ private:
     QString m_memoryUsedPath;
     QString m_memoryTotalPath;
     QString m_powerPath;
-    QStringList m_nvidiaRuntimePaths;
     TemperatureSensor m_temperature;
-    QLibrary m_nvml;
-    NvmlDevice m_nvmlDevice = nullptr;
-    Init m_init = nullptr;
-    Shutdown m_shutdown = nullptr;
-    GetCount m_getCount = nullptr;
-    GetHandle m_getHandle = nullptr;
-    GetUtilization m_getUtilization = nullptr;
-    GetName m_getName = nullptr;
-    GetMemory m_getMemory = nullptr;
-    GetPowerUsage m_getPowerUsage = nullptr;
-    GetTemperature m_getTemperature = nullptr;
-    bool m_nvmlInitialized = false;
-    bool m_nvmlAttempted = false;
+    NvidiaProbe m_probe;
 };
 
 struct NetworkCounters {
@@ -1396,7 +1394,8 @@ void SystemMonitor::startWorker() {
                 result.storageUsedGiB = slow.storage.usedGiB;
                 result.storageTotalGiB = slow.storage.totalGiB;
 
-                const GpuReading gpuReading = gpu.sample(refreshSlow);
+                const bool onBattery = slow.battery.available && !slow.battery.charging;
+                const GpuReading gpuReading = gpu.sample(result.monotonicMs, refreshSlow, onBattery);
                 result.gpuPercent = gpuReading.percent;
                 result.gpuAvailable = gpuReading.available;
                 result.gpuTemp = gpuReading.temperature;
@@ -1404,6 +1403,7 @@ void SystemMonitor::startWorker() {
                 result.gpuMemoryUsedGiB = gpuReading.memoryUsedGiB;
                 result.gpuMemoryTotalGiB = gpuReading.memoryTotalGiB;
                 result.gpuMemoryAvailable = gpuReading.memoryAvailable;
+                result.gpuName = gpu.name();
                 if (refreshSlow)
                     slow.gpuPowerWatts = gpuReading.powerWatts;
                 result.gpuPowerWatts = slow.gpuPowerWatts;
@@ -1465,6 +1465,10 @@ void SystemMonitor::applySample(quint64 generation, const SampleResult& result) 
     m_cpuPercent = result.cpuPercent;
     m_memoryPercent = result.memoryPercent;
     m_gpuPercent = result.gpuPercent;
+    // The sampler names the card it picked; on an NVIDIA one the marketing
+    // name only arrives with the first successful child query.
+    if (!result.gpuName.isEmpty())
+        m_gpuName = result.gpuName;
     m_cpuAvailable = result.cpuAvailable;
     m_memoryAvailable = result.memoryAvailable;
     m_gpuAvailable = result.gpuAvailable;

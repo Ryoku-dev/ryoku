@@ -630,10 +630,21 @@ Singleton {
         }
     }
 
+    // A suspended card is left alone: nvmlInit powers the GPU back on, so
+    // asking for its utilization is exactly what keeps it awake and burning
+    // watts. While it sleeps the readout stays at zero.
     Process {
         id: gpuMonitorProc
         command: ["bash", "-c",
             "if [ \"$GPUVENDOR\" = \"nvidia\" ] && command -v nvidia-smi >/dev/null 2>&1; then " +
+            "  for card in /sys/class/drm/card*/device; do " +
+            "    if grep -q \"DRIVER=nvidia\" \"$card/uevent\" 2>/dev/null; then " +
+            "      if [ \"$(cat \"$card/power/runtime_status\" 2>/dev/null)\" = \"suspended\" ]; then " +
+            "        echo \"0, 0\"; exit 0; " +
+            "      fi; " +
+            "      break; " +
+            "    fi; " +
+            "  done; " +
             "  nvidia-smi --query-gpu=utilization.gpu,temperature.gpu --format=csv,noheader,nounits 2>/dev/null; " +
             "elif [ \"$GPUVENDOR\" = \"intel\" ]; then " +
             "  temp=0; " +
