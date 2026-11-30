@@ -16,18 +16,21 @@ import (
 // theme.colours is a one-way mirror for file readers, so the mirror follows the
 // policy and never writes back. Repairing it cannot change anyone's colours.
 
-func reconcileThemeColoursPolicy(checkOnly bool) recResult {
-	marker := filepath.Join(sys.StateDir(), "migrations", "colour-policy-family")
-	if !sys.Exists(marker) {
-		return okRes(i18n.T("waiting for Ryogami to finish the colour migration"))
-	}
-	path := filepath.Join(sys.ConfigHome(), "ryoku", "shell.json")
+const colourPolicyMigration = "colour-policy-family"
+
+func colourPolicyMarker() string {
+	return filepath.Join(sys.StateDir(), "migrations", colourPolicyMigration)
+}
+
+func readShellColours(path string) (colours string, res *recResult) {
 	raw, err := readOptional(path)
 	if err != nil {
-		return failRes(i18n.T("could not read %s: %v"), path, err)
+		r := failRes(i18n.T("could not read %s: %v"), path, err)
+		return "", &r
 	}
 	if raw == nil {
-		return okRes(i18n.T("no shell settings yet"))
+		r := okRes(i18n.T("no shell settings yet"))
+		return "", &r
 	}
 	var shell struct {
 		Theme struct {
@@ -35,27 +38,47 @@ func reconcileThemeColoursPolicy(checkOnly bool) recResult {
 		} `json:"theme"`
 	}
 	if err := json.Unmarshal(raw, &shell); err != nil {
-		return warnRes(i18n.T("%s does not parse (%v); the shell falls back to defaults"), path, err)
+		r := warnRes(i18n.T("%s does not parse (%v); the shell falls back to defaults"), path, err)
+		return "", &r
 	}
+	return shell.Theme.Colours, nil
+}
 
+func expectedShellColours() (want string, res *recResult) {
 	out, err := exec.Command("ryogami", "settings", "get", "theme.policy").Output()
 	if errors.Is(err, exec.ErrNotFound) {
-		return okRes(i18n.T("Ryogami is not installed yet"))
+		r := okRes(i18n.T("Ryogami is not installed yet"))
+		return "", &r
 	}
 	if err != nil {
-		return warnRes(i18n.T("could not ask Ryogami for the colour policy: %v"), err)
+		r := warnRes(i18n.T("could not ask Ryogami for the colour policy: %v"), err)
+		return "", &r
 	}
 	policy := strings.Trim(strings.TrimSpace(string(out)), `"`)
-	var want string
 	switch policy {
 	case "wallpaper", "fixed":
-		want = "wallpaper"
+		return "wallpaper", nil
 	case "ryoku", "off":
-		want = "ryoku"
+		return "ryoku", nil
 	default:
-		return warnRes(i18n.T("unknown colour policy: %s"), policy)
+		r := warnRes(i18n.T("unknown colour policy: %s"), policy)
+		return "", &r
 	}
-	if shell.Theme.Colours == want {
+}
+
+func reconcileThemeColoursPolicy(checkOnly bool) recResult {
+	if !sys.Exists(colourPolicyMarker()) {
+		return okRes(i18n.T("waiting for Ryogami to finish the colour migration"))
+	}
+	current, early := readShellColours(filepath.Join(sys.ConfigHome(), "ryoku", "shell.json"))
+	if early != nil {
+		return *early
+	}
+	want, early := expectedShellColours()
+	if early != nil {
+		return *early
+	}
+	if current == want {
 		return okRes(i18n.T("the colour settings agree"))
 	}
 	if checkOnly {

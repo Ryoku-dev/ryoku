@@ -14,11 +14,11 @@ func setupColourDoctorTest(t *testing.T, withMarker bool) (shellPath, calledPath
 	t.Setenv("XDG_CONFIG_HOME", root)
 	t.Setenv("XDG_STATE_HOME", state)
 	if withMarker {
-		markerDir := filepath.Join(state, "ryoku", "migrations")
-		if err := os.MkdirAll(markerDir, 0o755); err != nil {
+		marker := colourPolicyMarker()
+		if err := os.MkdirAll(filepath.Dir(marker), 0o755); err != nil {
 			t.Fatal(err)
 		}
-		if err := os.WriteFile(filepath.Join(markerDir, "colour-policy-family"), []byte("1\n"), 0o644); err != nil {
+		if err := os.WriteFile(marker, []byte("1\n"), 0o644); err != nil {
 			t.Fatal(err)
 		}
 	}
