@@ -312,3 +312,19 @@ func TestMissingNamesTheAbsentProgram(t *testing.T) {
 		t.Errorf("missing reason = %q", got)
 	}
 }
+
+// Settings must stay one shortcut away: shell.settings can move but never be
+// switched off, so every disabled-list entry for it is dropped whatever its
+// spelling, and the other entries pass through trimmed.
+func TestSettingsBindCannotBeDisabled(t *testing.T) {
+	if !find(t, "shell.settings").NoDisable {
+		t.Fatal("shell.settings must carry NoDisable")
+	}
+	got := DisabledChords([]string{" SUPER + comma ", "SUPER+comma", "", " SUPER + Q "})
+	if want := []string{"SUPER + Q"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("DisabledChords = %q, want %q", got, want)
+	}
+	if set := DisabledSet([]string{"SUPER + comma", "SUPER + Q"}); set["SUPER + comma"] || !set["SUPER + Q"] {
+		t.Errorf("DisabledSet = %v", set)
+	}
+}

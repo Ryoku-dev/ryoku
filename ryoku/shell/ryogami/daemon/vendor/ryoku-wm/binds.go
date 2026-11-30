@@ -55,18 +55,39 @@ type BindRow struct {
 	// absent rebind, which means the shipped chord stands. The row stays listed so
 	// the action remains findable and can be given a chord again.
 	Disabled bool `json:"disabled,omitempty"`
+	// NoDisable mirrors the catalogue flag: the bind can move but never be
+	// switched off, so the Hub offers no Turn off for it.
+	NoDisable bool `json:"noDisable,omitempty"`
 }
 
-// DisabledSet turns the stored list of switched-off chords into a lookup. The
+// DisabledChords is the stored list of switched-off chords a provider honours:
+// trimmed, blanks dropped, and every entry for a NoDisable bind ignored, so a
+// hand-edited store or an old Hub cannot take that bind's chord away. The
 // stored key is always the shipped default, the stable id a rebind is recorded
 // over, so a bind that is both moved and switched off is found by the same key
 // either way.
-func DisabledSet(list []string) map[string]bool {
-	out := make(map[string]bool, len(list))
-	for _, c := range list {
-		if c = strings.TrimSpace(c); c != "" {
-			out[c] = true
+func DisabledChords(list []string) []string {
+	fixed := map[string]bool{}
+	for _, b := range catalogue {
+		if b.NoDisable {
+			fixed[NormChord(b.Chord)] = true
 		}
+	}
+	var out []string
+	for _, c := range list {
+		if c = strings.TrimSpace(c); c != "" && !fixed[NormChord(c)] {
+			out = append(out, c)
+		}
+	}
+	return out
+}
+
+// DisabledSet is DisabledChords as a lookup.
+func DisabledSet(list []string) map[string]bool {
+	chords := DisabledChords(list)
+	out := make(map[string]bool, len(chords))
+	for _, c := range chords {
+		out[c] = true
 	}
 	return out
 }
@@ -86,6 +107,9 @@ type CatalogBind struct {
 	// pad instead, KP_1..KP_9 then KP_0.
 	Family bool
 	Numpad bool
+	// NoDisable means the bind can be moved to another chord but never switched
+	// off: Settings stays one shortcut away whatever else the user changed.
+	NoDisable bool
 	// Needs is the program the bind launches when that program is an optional
 	// app the user may remove. A provider registers no chord for a bind whose
 	// program is absent, so a key never opens a surface that can only say the
@@ -252,7 +276,7 @@ var catalogue = []CatalogBind{
 	{ID: "shell.visualizerOverlay", Category: "Shell", Label: "Visualiser over windows", Hint: "Raise it above windows; again to flip back", Chord: "SUPER + SHIFT + M", Kind: BindShell},
 	{ID: "shell.visualizerPlace", Category: "Shell", Label: "Place the visualiser", Hint: "Drag the ring or orb into place", Chord: "SUPER + ALT + M", Kind: BindShell},
 	{ID: "shell.voice", Category: "Shell", Label: "Voice typing", Hint: "Speech to text; tap again to stop", Chord: "SUPER + grave", Kind: BindShell},
-	{ID: "shell.settings", Category: "Shell", Label: "Settings", Chord: "SUPER + comma", Kind: BindShell},
+	{ID: "shell.settings", Category: "Shell", Label: "Settings", Chord: "SUPER + comma", Kind: BindShell, NoDisable: true},
 	{ID: "shell.stageEditor", Category: "Shell", Label: "Stage Editor", Hint: "Edit the desktop on the focused screen", Chord: "SUPER + SHIFT + D", Kind: BindShell},
 	{ID: "shell.screenshot", Category: "Shell", Label: "Capture", Hint: "Screenshot and recording", Chord: "SUPER + SHIFT + S", Kind: BindShell},
 	{ID: "shell.screenshotPrint", Category: "Shell", Label: "Screenshot", Chord: "Print", Kind: BindShell},

@@ -206,7 +206,7 @@ func storeBinds(store map[string]any) (map[string]string, []string, []wm.Unhonor
 		}
 	}
 	sort.Slice(malformed, func(i, j int) bool { return malformed[i].Key < malformed[j].Key })
-	return rebinds, disabled, malformed
+	return rebinds, wm.DisabledChords(disabled), malformed
 }
 
 func readStore(path string) (map[string]any, error) {

@@ -158,6 +158,7 @@ func catalogRow(c wm.CatalogBind, matched bool, rebinds map[string]string, off m
 		Kind:       c.Kind,
 		Rebindable: rebindableCombo(c.Chord),
 		Locked:     c.Locked,
+		NoDisable:  c.NoDisable,
 		Disabled:   off[c.Chord],
 	}
 	// A switched-off bind holds no chord, so the sheet must not print the one it

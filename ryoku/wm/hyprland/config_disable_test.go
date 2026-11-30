@@ -59,3 +59,19 @@ func TestDisabledExclusiveBindIsNotRegistered(t *testing.T) {
 		t.Fatalf("exclusive disabled lookup missing:\n%s", got)
 	}
 }
+
+// Super+, always opens Ryoku Hub: a disabled entry for it never reaches the K()
+// lookup, while a rebind of it still does.
+func TestSettingsBindIgnoresDisable(t *testing.T) {
+	got := string(renderRebinds(Overrides{KeybindDisabled: []string{"SUPER + comma"}}))
+	if strings.Contains(got, `"SUPER + comma"`) {
+		t.Fatalf("settings bind was switched off:\n%s", got)
+	}
+	got = string(renderRebinds(Overrides{
+		KeybindRebinds:  map[string]string{"SUPER + comma": "SUPER + ALT + comma"},
+		KeybindDisabled: []string{"SUPER + comma"},
+	}))
+	if !strings.Contains(got, `["SUPER + comma"] = "SUPER + ALT + comma"`) {
+		t.Fatalf("settings rebind lost:\n%s", got)
+	}
+}

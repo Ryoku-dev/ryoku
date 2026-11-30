@@ -11,7 +11,10 @@ SettingRow {
     required property var host
     readonly property string def: row.bind.combo || ""
     readonly property bool editable: row.bind.rebindable === true
-    readonly property bool off: Binds.isOff(row.host.disabled, row.def)
+    // Settings can move but never be switched off, so Super+, always reaches the Hub
+    readonly property bool fixedOn: row.bind.noDisable === true
+    readonly property bool canTurnOff: row.editable && !row.fixedOn
+    readonly property bool off: !row.fixedOn && Binds.isOff(row.host.disabled, row.def)
     readonly property bool rebound: Binds.isRebound(row.host.rebinds, row.def)
     readonly property string current: row.host.effectiveBind(row.bind)
     // a refused chord in store form, shown with why until the next try
@@ -95,7 +98,8 @@ SettingRow {
         onRecorded: chord => row.take(chord)
         onCleared: {
             row.rebindField();
-            row.host.setOff(row.bind, true);
+            if (row.canTurnOff)
+                row.host.setOff(row.bind, true);
         }
         onActiveFocusChanged: {
             if (!activeFocus && row.attempt.length > 0) {
@@ -119,7 +123,7 @@ SettingRow {
         id: offPlaque
         // level with the field box, not with its conflict line
         y: (LithicTokens.size.textFieldHeight - height) / 2
-        visible: row.editable
+        visible: row.canTurnOff
         width: row.host.offWidth
         kind: "quiet"
         small: true

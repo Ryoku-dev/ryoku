@@ -107,9 +107,10 @@ authorize a public launch or live billing
 
 Everything opens Settings through the shell daemon, which keeps one instance.
 
-- `Super+,` runs `ryoku-shell settings`, the shell's `settings` surface, which
-  calls `hub open`. The launcher action, the desktop menus, the bar's quick
-  actions and `ryoku-hub.desktop` (`Exec=ryoku-shell hub open`) do the same.
+- `Super+,` runs `ryoku-shell hub open` on every compositor. The bind can move
+  to another chord but cannot be switched off. The launcher action, the desktop
+  menus, the bar's quick actions and `ryoku-hub.desktop`
+  (`Exec=ryoku-shell hub open`) do the same.
 - `ryoku-shell hub open [<page>[/<row>]]` raises a running Settings and points
   it at the page, or starts one (`flock -n -o /tmp/ryoku-hub.lock qs -c hub`,
   or `qs -p` on the checkout on a dev box) with the page in `RYOKU_HUB_START`,

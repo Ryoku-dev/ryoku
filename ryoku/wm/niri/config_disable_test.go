@@ -50,3 +50,46 @@ func TestDisabledBindRowCarriesNoEffectiveChord(t *testing.T) {
 	}
 	t.Fatal("window.close catalogue row missing")
 }
+
+// Super+, always opens Ryoku Hub: a disabled-list entry for it is ignored, and
+// the row stays live and says it cannot be switched off.
+func TestSettingsBindIgnoresDisable(t *testing.T) {
+	s := niriStore{KeybindDisabled: []string{"SUPER + comma"}}
+	out, _ := resolveBinds(s)
+	found := false
+	for _, o := range out {
+		if o.chord == "Super+comma" {
+			found = true
+			if want := spawnArgs("ryoku-shell", "hub", "open"); o.action != want {
+				t.Errorf("Super+comma runs %q, want %q", o.action, want)
+			}
+		}
+	}
+	if !found {
+		t.Fatal("Super+comma was switched off")
+	}
+	for _, row := range bindRows(s) {
+		if row.ID == "shell.settings" {
+			if row.Disabled || !row.NoDisable || row.Chord != "SUPER + comma" {
+				t.Fatalf("settings row: %+v", row)
+			}
+			return
+		}
+	}
+	t.Fatal("shell.settings row missing")
+}
+
+// Super+Tab goes through ryoku-shell so a selected overview component opens;
+// the shell falls back to niri's own overview.
+func TestOverviewRoutesThroughShell(t *testing.T) {
+	out, _ := resolveBinds(niriStore{})
+	for _, o := range out {
+		if o.chord == "Super+Tab" {
+			if want := spawnArgs("ryoku-shell", "overview"); o.action != want {
+				t.Errorf("Super+Tab runs %q, want %q", o.action, want)
+			}
+			return
+		}
+	}
+	t.Fatal("Super+Tab not emitted")
+}

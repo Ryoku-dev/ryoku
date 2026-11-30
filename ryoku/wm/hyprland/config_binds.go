@@ -105,11 +105,7 @@ func renderRebinds(o Overrides) []byte {
 	// Disabled binds stay in the lookup with a false value, which lets K() stop
 	// them before hl.bind sees them. Apply these after rebinds so switching off a
 	// moved bind wins over both its family entry and a legacy per-member entry.
-	for _, rawFrom := range o.KeybindDisabled {
-		from := strings.TrimSpace(rawFrom)
-		if from == "" {
-			continue
-		}
+	for _, from := range wm.DisabledChords(o.KeybindDisabled) {
 		if strings.Contains(from, "{n}") {
 			for n := 1; n <= 10; n++ {
 				fromN := wm.ExpandChord(from, n)

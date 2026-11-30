@@ -52,7 +52,8 @@ var hasProgram = wm.HasProgram
 // defaultBinds maps each catalogue id to niri's expression of it. Compositor
 // behaviours become niri actions; app and shell launches spawn the same commands
 // (shell surfaces go through ryoku-shell, whose openSurface bus is compositor
-// agnostic); niri's own overview takes the workspace overview. Behaviours niri
+// agnostic); the workspace overview goes through ryoku-shell too, which opens a
+// selected overview component or falls back to niri's own. Behaviours niri
 // cannot perform (pin, the scratchpad, mouse-button drag, desktop blocks) carry
 // a reason so the legend reports them instead of hiding them, and a bind whose
 // program is not installed takes the same shape, so it is neither emitted nor
@@ -135,7 +136,7 @@ func shippedBinds() map[string]niriBind {
 		"workspace.reorderDown":             {action: "move-workspace-down"},
 		"workspace.hideWindow":              {reason: "Niri has no scratchpad."},
 		"workspace.scratchpad":              {reason: "Niri has no scratchpad."},
-		"workspace.overview":                {action: "toggle-overview"},
+		"workspace.overview":                {action: spawnArgs("ryoku-shell", "overview")},
 		"workspace.overviewDesktops":        {reason: "Niri has no groups of workspaces to step through, so this would only open the overview."},
 
 		// Displays
@@ -177,7 +178,7 @@ func shippedBinds() map[string]niriBind {
 		"shell.visualizerOverlay": {action: spawnArgs("ryoku-shell", "visualizer-overlay")},
 		"shell.visualizerPlace":   {action: spawnArgs("ryoku-shell", "visualizer-place")},
 		"shell.voice":             {action: spawnArgs("ryoku-shell", "voice"), noRepeat: true},
-		"shell.settings":          {action: spawnArgs("ryoku-shell", "settings")},
+		"shell.settings":          {action: spawnArgs("ryoku-shell", "hub", "open")},
 		"shell.stageEditor":       {action: spawnArgs("ryoku-shell", "hub", "open", "widgets")},
 		"shell.screenshot":        {action: spawnSh(wm.QmlEnv + " ryoku-cmd-ryoshot")},
 		"shell.screenshotPrint":   {action: spawnSh(wm.QmlEnv + " ryoku-cmd-ryoshot")},
@@ -235,10 +236,7 @@ func resolveBinds(s niriStore) ([]outBind, []wm.Unhonored) {
 	// A bind the user switched off is dropped the same way an imported config
 	// drops one. The check below reads the shipped chord, so a family has to be
 	// spread into its ten members here or only the placeholder would match.
-	for _, c := range s.KeybindDisabled {
-		if c = strings.TrimSpace(c); c == "" {
-			continue
-		}
+	for _, c := range wm.DisabledChords(s.KeybindDisabled) {
 		unbind[c] = true
 		if strings.Contains(c, "{n}") {
 			for n := 1; n <= 10; n++ {
@@ -431,6 +429,7 @@ func bindRows(s niriStore) []wm.BindRow {
 			Kind:       cb.Kind,
 			Rebindable: rebindable(cb),
 			Locked:     cb.Locked,
+			NoDisable:  cb.NoDisable,
 			Disabled:   off[cb.Chord],
 		}
 		if row.Disabled {

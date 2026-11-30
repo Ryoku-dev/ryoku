@@ -157,7 +157,8 @@ The absences are each compositor's design, not gaps to fill later. The ones
 that change what a user sees:
 
 - **`nativeOverview`** is why the shell's own overview stands aside on niri:
-  `Super+Tab` opens the compositor's overview.
+  `Super+Tab` runs `ryoku-shell overview` on every compositor, which opens a
+  selected overview component and otherwise the compositor's own overview.
 - **`windowGeometry`** is absent on niri because tiled windows do not expose an
   on-screen position. Floating windows do expose their output-local tile
   rectangle; the provider converts it to global logical geometry so native
@@ -325,7 +326,10 @@ niri has no unbind. A duplicate chord in one `binds` block is a hard error, so
 rebinds applied, unbinds removed, and one winner per chord. There is no seeded
 bind block to subtract from.
 `desktop.keybindDisabled` names a shipped chord the user switched off: Hyprland
-never registers it, while niri releases it before rebinds resolve.
+never registers it, while niri releases it before rebinds resolve. A catalogue
+bind marked `NoDisable` ignores its entry on every compositor. `Super+,`
+(`shell.settings`, which runs `ryoku-shell hub open`) is one: it can move to
+another chord but is never switched off, so Ryoku Settings stays reachable.
 A catalogue bind can also name the program it launches (`Needs`). The Hyakki
 app needs `hyakki-app`; the shell's Quick Ask bar has no optional-program
 requirement. While a required program is not on PATH,

@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	wm "ryoku-wm"
@@ -56,5 +57,23 @@ func TestLegendShowsWhatTheCompositorBinds(t *testing.T) {
 	}
 	if r := rows["workspace.focus"]; r.Chord != "CTRL + {n}" || r.Disabled {
 		t.Fatalf("an accepted family rebind must show its new chord: %+v", r)
+	}
+}
+
+// Super+, always opens Ryoku Hub: a disabled entry for it is ignored by both
+// the generated table and the legend.
+func TestSettingsBindIgnoresDisable(t *testing.T) {
+	store := `{"desktop": {"keybindDisabled": ["SUPER + comma"]}}`
+	if r := legendRows(t, store)["shell.settings"]; r.Disabled || !r.NoDisable || r.Chord != "SUPER + comma" {
+		t.Fatalf("settings row: %+v", r)
+	}
+	var parsed map[string]any
+	if err := json.Unmarshal([]byte(store), &parsed); err != nil {
+		t.Fatal(err)
+	}
+	rebinds, disabled, _ := storeBinds(parsed)
+	table, _ := renderBinds(rebinds, disabled)
+	if !strings.Contains(table, `"Mod+Comma" = "spawn:ryoku-shell hub open"`) {
+		t.Fatalf("Super+, missing from the table:\n%s", table)
 	}
 }

@@ -51,7 +51,7 @@ func runBinds(args []string) error {
 		row := wm.BindRow{
 			ID: b.ID, Category: b.Category, Label: b.Label, Hint: b.Hint,
 			Keys: wm.DisplayKeys(b.Chord), Default: b.Chord, Chord: b.Chord,
-			Kind: b.Kind, Rebindable: !b.Locked, Locked: b.Locked,
+			Kind: b.Kind, Rebindable: !b.Locked, Locked: b.Locked, NoDisable: b.NoDisable,
 		}
 		// A family resolves as one row, so its first member speaks for all ten.
 		aliases := chordAliases(b.Chord)

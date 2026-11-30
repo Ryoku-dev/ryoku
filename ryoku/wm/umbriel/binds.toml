@@ -56,7 +56,7 @@
 "Mod+Ctrl+F" = { action = "window-toggle-maximize", repeat = false }
 "Mod+R" = "window-cycle-primary-extent"
 "Mod+Shift+R" = "window-cycle-secondary-extent"
-"Mod+Comma" = "spawn:ryoku-shell settings"
+"Mod+Comma" = "spawn:ryoku-shell hub open"
 "Mod+Period" = "window-consume-right"
 "Mod+Ctrl+Period" = "window-consume-from-right"
 "Mod+W" = "spawn:ryogami wallpaper ui"
@@ -67,10 +67,9 @@
 # Workspace switching stays on the Super+Prior/Next keys.
 "Mod+WheelUp" = "window-focus-left"
 "Mod+WheelDown" = "window-focus-right"
-# Umbriel draws its own overview over the scrolling layout, with live window
-# cards. Super+Tab is Ryoku's overview chord and now toggles the compositor's
-# native overview rather than the shell's Hyprland-style overlay.
-"Mod+Tab" = { action = "overview-toggle", repeat = false }
+# Super+Tab goes through ryoku-shell, which opens a selected overview component
+# or falls back to Umbriel's own overview with its live window cards.
+"Mod+Tab" = { action = "spawn:ryoku-shell overview", repeat = false }
 "Mod+Shift+G" = { action = "spawn:ryoku-shell gamebar", repeat = false }
 "Mod+Shift+S" = { action = "spawn:ryoku-shell screenshot", repeat = false }
 # Print is the hardware screenshot key; both forms open the capture panel,
