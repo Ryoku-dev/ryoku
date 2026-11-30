@@ -15,6 +15,10 @@ local environment = {
         dispatch = function(action) dispatched[#dispatched + 1] = action end,
         dsp = { window = { resize = function(a) return a end, move = function(a) return a end } },
     },
+    require = function(name)
+        if name == "modules.process_tag" then return { add = function() end } end
+        return require(name)
+    end,
 }
 setmetatable(environment, { __index = _G })
 assert(loadfile(source, "t", environment))()
