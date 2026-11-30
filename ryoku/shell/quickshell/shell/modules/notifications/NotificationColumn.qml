@@ -55,8 +55,9 @@ PanelWindow {
     onMappedChanged: host.mapped = win.mapped
     Component.onDestruction: host.mapped = false
 
-    readonly property bool storeRuns: Designs.notification !== Designs.shipped
-        && Designs.notificationReady
+    // the host's selected contribution card, else a flat store card
+    readonly property bool storeRuns: (win.host.selection !== null
+            || (Designs.notification !== Designs.shipped && Designs.notificationReady))
         && win.notificationUrl !== ""
         && win.notificationUrl !== win.host.failedNotificationUrl
 
@@ -83,7 +84,9 @@ PanelWindow {
     onLeavingChanged: if (win.leaving === 0 && win.popups.length === 0) unmapTimer.restart()
 
     screen: modelData
-    visible: mapped && !Config.styleOwnsBanners
+    // a style that owns the banners draws its own, unless the owner is a
+    // selected notification contribution, whose cards this column draws
+    visible: mapped && (!Config.styleOwnsBanners || win.host.selection !== null)
     color: "transparent"
     // Exclusive zone 0: reserve nothing, respect other layers' zones (contract
     // 12 sec 1). ExclusionMode.Ignore would request -1 instead.
@@ -375,7 +378,7 @@ PanelWindow {
                             || storeLoader.loadedUrl === storeLoader.url)
                         return;
                     storeLoader.loadedUrl = storeLoader.url;
-                    storeLoader.loadedDesign = Designs.notification;
+                    storeLoader.loadedDesign = win.host.designName;
                     storeLoader.setSource(storeLoader.url, {
                         notification: popupDelegate.entry,
                         us: win.us,

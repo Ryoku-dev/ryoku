@@ -10,8 +10,8 @@ func TestShellComponentScreenshotsResolveWithoutInstalling(t *testing.T) {
 	f := newShellFixture(t)
 	shell := testShellManifest()
 	shell.BarScreenshots = []string{"screenshots/bar.png"}
-	shell.Provides.Dock = []ShellDockContribution{{ID: "demo-dock", Name: "Demo Dock", Entry: "qml/Scene.qml", Screenshots: []string{"screenshots/dock.png"}}}
-	shell.Provides.Launcher = []ShellLauncherContribution{{ID: "demo-search", Name: "Demo Search", Entry: "qml/Scene.qml", Screenshots: []string{"screenshots/search.png"}}}
+	shell.Provides["dock"] = []ShellContribution{{ID: "demo-dock", Name: "Demo Dock", Entry: "qml/Scene.qml", Screenshots: []string{"screenshots/dock.png"}}}
+	shell.Provides["launcher"] = []ShellContribution{{ID: "demo-search", Name: "Demo Search", Entry: "qml/Scene.qml", Screenshots: []string{"screenshots/search.png"}}}
 	files := append(defaultShellFiles(), shellTestFile{path: "screenshots/bar.png", body: "bar"}, shellTestFile{path: "screenshots/dock.png", body: "dock"}, shellTestFile{path: "screenshots/search.png", body: "search"})
 	f.addCatalogueItem("subshells", "demo", shell, files, nil)
 	items, _, err := newShellItemProvider("subshells", nil).Load(context.Background(), false)

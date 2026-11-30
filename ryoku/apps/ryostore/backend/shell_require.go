@@ -4,14 +4,8 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"os"
-	"path/filepath"
 	"sort"
 )
-
-// defaultDockDesign is the dock the shell draws when dock.design names nothing
-// it can serve (services/Dock.qml).
-const defaultDockDesign = "ryoku"
 
 // shellRequirement is one selection that names something neither shipped nor
 // installed. Category and ID name the catalogue item that provides it, empty
@@ -38,19 +32,17 @@ type shellOffer struct {
 }
 
 // shellCatalogue is what the catalogue offers, indexed by the selection value
-// each item serves. Unreachable sources leave it empty.
+// each item serves; parts is keyed by kind, then contribution id. Unreachable
+// sources leave it empty.
 type shellCatalogue struct {
 	products map[string]shellOffer
 	byID     map[string]shellOffer
-	dock     map[string]shellOffer
-	launcher map[string]shellOffer
-	widgets  map[string]shellOffer
+	parts    map[string]map[string]shellOffer
 }
 
 func loadShellCatalogue(ctx context.Context, cache *Cache) shellCatalogue {
 	catalogue := shellCatalogue{
-		products: map[string]shellOffer{}, byID: map[string]shellOffer{}, dock: map[string]shellOffer{},
-		launcher: map[string]shellOffer{}, widgets: map[string]shellOffer{},
+		products: map[string]shellOffer{}, byID: map[string]shellOffer{}, parts: map[string]map[string]shellOffer{},
 	}
 	// Only the unified catalogue may supply new or repaired installations.
 	for _, category := range []string{"subshells"} {
@@ -68,14 +60,13 @@ func loadShellCatalogue(ctx context.Context, cache *Cache) shellCatalogue {
 			if entry.Provides == nil {
 				continue
 			}
-			for _, id := range entry.Provides.Dock {
-				catalogue.dock[id] = offer
-			}
-			for _, id := range entry.Provides.Launcher {
-				catalogue.launcher[id] = offer
-			}
-			for _, id := range entry.Provides.DesktopWidgets {
-				catalogue.widgets[id] = offer
+			for kind, ids := range *entry.Provides {
+				if catalogue.parts[kind] == nil {
+					catalogue.parts[kind] = map[string]shellOffer{}
+				}
+				for _, id := range ids {
+					catalogue.parts[kind][id] = offer
+				}
 			}
 		}
 	}
@@ -95,46 +86,47 @@ func shellEntryInstallable(entry ProductEntry) bool {
 	return ok
 }
 
-// servedShellSelections is everything this machine can serve right now.
+// servedShellSelections is everything this machine can serve right now:
+// shipped and installed items, and their contributions by kind.
 type servedShellSelections struct {
-	items    map[string]bool
-	dock     map[string]bool
-	launcher map[string]bool
-	widgets  map[string]bool
+	items map[string]bool
+	parts map[string]map[string]bool
 }
 
 func loadServedShellSelections() (servedShellSelections, error) {
-	served := servedShellSelections{
-		items: map[string]bool{}, dock: map[string]bool{}, launcher: map[string]bool{"": true},
-		widgets: map[string]bool{},
-	}
-	for id := range dockProducts.builtins {
-		served.dock[id] = true
-	}
-	for id := range launcherProducts.builtins {
-		served.launcher[id] = true
-	}
+	served := servedShellSelections{items: map[string]bool{}, parts: map[string]map[string]bool{}}
 	items, _, err := shellInventory()
 	if err != nil {
 		return served, err
 	}
 	for _, item := range items {
 		served.items[item.ID] = true
-		for _, contribution := range item.Shell.Provides.Dock {
-			served.dock[contribution.ID] = true
-		}
-		for _, contribution := range item.Shell.Provides.Launcher {
-			served.launcher[contribution.ID] = true
-		}
-		for _, contribution := range item.Shell.Provides.DesktopWidgets {
-			served.widgets[contribution.ID] = true
+		for kind, contributions := range item.Shell.Provides {
+			if served.parts[kind] == nil {
+				served.parts[kind] = map[string]bool{}
+			}
+			for _, contribution := range contributions {
+				served.parts[kind][contribution.ID] = true
+			}
 		}
 	}
 	return served, nil
 }
 
-// findMissingShellSelections lists every selection the machine cannot serve.
-// A desktop widget set is missing when a catalogue item provides it, nothing
+// servesPart reports whether value is the kind's builtin, an installed
+// contribution, or a ship-or-install single-folder product chosen by the same
+// setting (a flat store dock, launcher, OSD, notification or sidebar design).
+func (served servedShellSelections) servesPart(kind componentKind, value string) bool {
+	if value == "" || value == kind.Builtin || served.parts[kind.ID][value] {
+		return true
+	}
+	product, ok := shellQMLProductSelectedLike(kind)
+	return ok && (product.builtins[value] || productInstalled(product.category.ID, value))
+}
+
+// findMissingShellSelections lists every selection the machine cannot serve,
+// the bar and subshell first, then each kind in components.json order. A
+// desktop widget set is missing when a catalogue item provides it, nothing
 // installed does, and one of its widgets is switched on in widgets.json.
 func findMissingShellSelections(ctx context.Context, cache *Cache, catalogue shellCatalogue) ([]shellRequirement, error) {
 	served, err := loadServedShellSelections()
@@ -159,29 +151,31 @@ func findMissingShellSelections(ctx context.Context, cache *Cache, catalogue she
 		offer, offered := catalogue.byID[selections.Subshell]
 		add("subshell", selections.Subshell, offer, offered)
 	}
-	if selections.Dock != "" && !served.dock[selections.Dock] && !productInstalled("docks", selections.Dock) {
-		offer, offered := catalogue.dock[selections.Dock]
-		add("dock.design", selections.Dock, offer, offered)
-	}
-	if !served.launcher[selections.Launcher] && !productInstalled("launchers", selections.Launcher) {
-		offer, offered := catalogue.launcher[selections.Launcher]
-		add("launcher.variant", selections.Launcher, offer, offered)
-	}
-	setIDs := make([]string, 0, len(catalogue.widgets))
-	for setID := range catalogue.widgets {
-		setIDs = append(setIDs, setID)
-	}
-	sort.Strings(setIDs)
-	for _, setID := range setIDs {
-		if served.widgets[setID] {
-			continue
+	for _, kind := range selections.Kinds {
+		switch {
+		case kind.Family == "widgets":
+			setIDs := make([]string, 0, len(catalogue.parts[kind.ID]))
+			for setID := range catalogue.parts[kind.ID] {
+				setIDs = append(setIDs, setID)
+			}
+			sort.Strings(setIDs)
+			for _, setID := range setIDs {
+				if served.parts[kind.ID][setID] {
+					continue
+				}
+				offer := catalogue.parts[kind.ID][setID]
+				contribution, err := offeredContribution(ctx, cache, offer, kind.ID, setID)
+				if err != nil || !widgetSetEnabled(selections.Widgets, contribution) {
+					continue
+				}
+				add(kind.requirementName(), setID, offer, true)
+			}
+		case kind.Family != "bar":
+			if value := selections.Parts[kind.ID]; !served.servesPart(kind, value) {
+				offer, offered := catalogue.parts[kind.ID][value]
+				add(kind.requirementName(), value, offer, offered)
+			}
 		}
-		offer := catalogue.widgets[setID]
-		contribution, err := offeredWidgetSet(ctx, cache, offer, setID)
-		if err != nil || !widgetSetEnabled(selections.Widgets, contribution) {
-			continue
-		}
-		add("desktopWidgets", setID, offer, true)
 	}
 	return missing, nil
 }
@@ -199,19 +193,19 @@ func productInstalled(category, id string) bool {
 	return false
 }
 
-// offeredWidgetSet reads one desktop widget set, with its roster, from the
+// offeredContribution reads one contribution, with its inline data, from the
 // offering item's manifest.
-func offeredWidgetSet(ctx context.Context, cache *Cache, offer shellOffer, setID string) (ShellDesktopWidgetContribution, error) {
+func offeredContribution(ctx context.Context, cache *Cache, offer shellOffer, kind, id string) (ShellContribution, error) {
 	manifest, err := loadProductManifestFrom(ctx, cache, offer.Category, offer.Entry, false)
 	if err != nil {
-		return ShellDesktopWidgetContribution{}, err
+		return ShellContribution{}, err
 	}
-	for _, contribution := range manifest.Shell.Provides.DesktopWidgets {
-		if contribution.ID == setID {
+	for _, contribution := range manifest.Shell.Provides[kind] {
+		if contribution.ID == id {
 			return contribution, nil
 		}
 	}
-	return ShellDesktopWidgetContribution{}, fmt.Errorf("%s/%s does not provide desktop widgets %s", offer.Category, offer.Entry.ID, setID)
+	return ShellContribution{}, fmt.Errorf("%s/%s does not provide %s %s", offer.Category, offer.Entry.ID, kind, id)
 }
 
 // runShellsRequire is `ryostore internal shells-require`. install adds the
@@ -286,30 +280,27 @@ func fallBackShellSelection(ctx context.Context, cache *Cache, catalogue shellCa
 			state["subshell"] = ""
 			return true
 		})
-	case "dock.design":
-		return mutateConfigState(defaultShellConfigPath(), func(state map[string]any) bool {
-			section, _ := state["dock"].(map[string]any)
-			if section == nil || section["design"] == defaultDockDesign {
-				return false
+	}
+	kinds, err := loadComponentKinds()
+	if err != nil {
+		return err
+	}
+	for _, kind := range kinds {
+		if kind.requirementName() != requirement.Selection {
+			continue
+		}
+		if kind.Family != "widgets" {
+			setting, ok := kind.selection()
+			if !ok {
+				break
 			}
-			section["design"] = defaultDockDesign
-			return true
-		})
-	case "launcher.variant":
-		fallback := defaultLauncherVariant()
-		return mutateConfigState(defaultLauncherConfigPath(), func(state map[string]any) bool {
-			if state["variant"] == fallback {
-				return false
-			}
-			state["variant"] = fallback
-			return true
-		})
-	case "desktopWidgets":
-		offer, offered := catalogue.widgets[requirement.Value]
+			return setting.reset(requirement.Value)
+		}
+		offer, offered := catalogue.parts[kind.ID][requirement.Value]
 		if !offered {
 			return nil
 		}
-		contribution, err := offeredWidgetSet(ctx, cache, offer, requirement.Value)
+		contribution, err := offeredContribution(ctx, cache, offer, kind.ID, requirement.Value)
 		if err != nil {
 			return err
 		}
@@ -322,26 +313,8 @@ func fallBackShellSelection(ctx context.Context, cache *Cache, catalogue shellCa
 			}
 			return changed
 		})
-	default:
-		return fmt.Errorf("unknown shell selection %q", requirement.Selection)
 	}
-}
-
-// defaultLauncherVariant is the default the shell's launcher catalogue names
-// (modules/launcher/catalog.json), or "" (the shell's own default) when it
-// cannot be read.
-func defaultLauncherVariant() string {
-	raw, err := os.ReadFile(filepath.Join(shellConfigRoot(), "modules", "launcher", "catalog.json"))
-	if err != nil {
-		return ""
-	}
-	var catalog struct {
-		Default string `json:"default"`
-	}
-	if decodeOneJSON(raw, &catalog) != nil {
-		return ""
-	}
-	return catalog.Default
+	return fmt.Errorf("unknown shell selection %q", requirement.Selection)
 }
 
 func disableConfigBoolAnywhere(value any, key string) bool {

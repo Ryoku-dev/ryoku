@@ -15,7 +15,7 @@ func TestShellCatalogMergesShippedAndCatalogueItems(t *testing.T) {
 	f.addShipped("orpheus", shippedTOML("orpheus"))
 	python := testShellManifest()
 	python.Settings = ShellSettings{IPC: "python", Call: "settings", Args: []string{"general"}}
-	python.Provides.Dock = []ShellDockContribution{{ID: "python", Name: "Python", Entry: "qml/Scene.qml"}}
+	python.Provides["dock"] = []ShellContribution{{ID: "python", Name: "Python", Entry: "qml/Scene.qml"}}
 	f.addCatalogueItem("subshells", "python", python, defaultShellFiles(), nil)
 	f.addCatalogueItem("barstyles", "chroma", testShellManifest(), defaultShellFiles(), nil)
 	f.writeConfig("shell.json", map[string]any{"barStyle": "orpheus"})
@@ -36,7 +36,7 @@ func TestShellCatalogMergesShippedAndCatalogueItems(t *testing.T) {
 		t.Fatalf("shipped item = %#v", orpheus)
 	}
 	listed := byID["python"]
-	if listed.Installed || listed.Active || listed.Provides == nil || len(listed.Provides.Dock) != 1 || listed.Settings == nil || listed.Settings.Args[0] != "general" {
+	if listed.Installed || listed.Active || listed.Provides == nil || len((*listed.Provides)["dock"]) != 1 || listed.Settings == nil || listed.Settings.Args[0] != "general" {
 		t.Fatalf("catalogue item = %#v", listed)
 	}
 	bars, _, err := newShellItemProvider("barstyles", nil).Load(context.Background(), false)
@@ -99,8 +99,8 @@ func TestRemoveSubshellClearsItsBundleAndPartsButKeepsMixedBar(t *testing.T) {
 	f := newShellFixture(t)
 	f.addShipped("orpheus", shippedTOML("orpheus"))
 	shell := testShellManifest()
-	shell.Provides.Dock = []ShellDockContribution{{ID: "demo-dock", Name: "Demo", Entry: "qml/Scene.qml"}}
-	shell.Provides.Launcher = []ShellLauncherContribution{{ID: "demo-search", Name: "Demo", Entry: "qml/Scene.qml"}}
+	shell.Provides["dock"] = []ShellContribution{{ID: "demo-dock", Name: "Demo", Entry: "qml/Scene.qml"}}
+	shell.Provides["launcher"] = []ShellContribution{{ID: "demo-search", Name: "Demo", Entry: "qml/Scene.qml"}}
 	f.addCatalogueItem("subshells", "demo", shell, defaultShellFiles(), nil)
 	provider := newShellItemProvider("subshells", nil)
 	if err := provider.Install(context.Background(), "demo"); err != nil {
@@ -155,8 +155,8 @@ func TestSubshellCatalogActivityMatchesTheCompletePreset(t *testing.T) {
 				f := newShellFixture(t)
 				shell := testShellManifest()
 				shell.StandaloneBar = true
-				shell.Provides.Dock = []ShellDockContribution{{ID: "demo-dock", Name: "Demo dock", Entry: "qml/Scene.qml"}}
-				shell.Provides.Launcher = []ShellLauncherContribution{{ID: "demo-search", Name: "Demo search", Entry: "qml/Scene.qml"}}
+				shell.Provides["dock"] = []ShellContribution{{ID: "demo-dock", Name: "Demo dock", Entry: "qml/Scene.qml"}}
+				shell.Provides["launcher"] = []ShellContribution{{ID: "demo-search", Name: "Demo search", Entry: "qml/Scene.qml"}}
 				shell.Preset = map[string]string{"dock": "demo-dock", "launcher": "demo-search"}
 				files := defaultShellFiles()
 				if extras {
@@ -269,7 +269,7 @@ func assertShellCatalogActivity(t *testing.T, provider shellItemProvider, id str
 func TestBarCatalogActivityIgnoresMixedSubshellParts(t *testing.T) {
 	f := newShellFixture(t)
 	shell := testShellManifest()
-	shell.Provides.Launcher = []ShellLauncherContribution{{ID: "demo-search", Name: "Demo search", Entry: "qml/Scene.qml"}}
+	shell.Provides["launcher"] = []ShellContribution{{ID: "demo-search", Name: "Demo search", Entry: "qml/Scene.qml"}}
 	shell.Preset = map[string]string{"launcher": "demo-search"}
 	entry := f.addCatalogueItem("barstyles", "demo", shell, defaultShellFiles(), nil)
 	if err := installProduct(context.Background(), f.cache(), "barstyles", entry); err != nil {
@@ -287,7 +287,7 @@ func TestStandaloneModularBarDoesNotMarkTheFullPresetActive(t *testing.T) {
 	f := newShellFixture(t)
 	shell := testShellManifest()
 	shell.StandaloneBar = true
-	shell.Provides.Launcher = []ShellLauncherContribution{{ID: "demo-search", Name: "Demo search", Entry: "qml/Scene.qml"}}
+	shell.Provides["launcher"] = []ShellContribution{{ID: "demo-search", Name: "Demo search", Entry: "qml/Scene.qml"}}
 	shell.Preset = map[string]string{"launcher": "demo-search"}
 	entry := f.addCatalogueItem("subshells", "demo", shell, defaultShellFiles(), nil)
 	if err := installProduct(context.Background(), f.cache(), "subshells", entry); err != nil {

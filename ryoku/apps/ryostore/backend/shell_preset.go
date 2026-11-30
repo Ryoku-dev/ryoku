@@ -1,9 +1,68 @@
 package main
 
 import (
+	"bytes"
+	"encoding/json"
 	"fmt"
 	"os"
+	"strings"
 )
+
+// presetKind is the data kind whose contributions are presets.
+const presetKind = "preset"
+
+// presetProtectedSettings are the shell.json keys a preset never writes:
+// palette, light/dark and design live in Settings, and selections go through
+// the preset's components. Each kind's own setting is protected too.
+var presetProtectedSettings = []string{"theme", "themePalette", "designs", "barStyle", "subshell", "dock.design"}
+
+// subshellPreset is one preset contribution's data: a selection per kind and
+// dotted shell.json settings.
+type subshellPreset struct {
+	Components map[string]string `json:"components"`
+	Settings   map[string]any    `json:"settings"`
+}
+
+// defaultSubshellPreset is what applying the full subshell id writes: its
+// `<id>-default` preset contribution, or else its [shell.preset] table, whose
+// dock choice also turns the dock on, as it always has.
+func defaultSubshellPreset(id string, shell ShellManifest) (subshellPreset, error) {
+	for _, contribution := range shell.Provides[presetKind] {
+		if contribution.ID != id+"-default" {
+			continue
+		}
+		raw, err := json.Marshal(contribution.Data)
+		if err != nil {
+			return subshellPreset{}, err
+		}
+		var preset subshellPreset
+		decoder := json.NewDecoder(bytes.NewReader(raw))
+		decoder.DisallowUnknownFields()
+		if err := decoder.Decode(&preset); err != nil {
+			return subshellPreset{}, fmt.Errorf("preset %s: %w", contribution.ID, err)
+		}
+		return preset, nil
+	}
+	preset := subshellPreset{Components: shell.Preset, Settings: map[string]any{}}
+	if shell.Preset["dock"] != "" {
+		preset.Settings["dock.enabled"] = true
+	}
+	return preset, nil
+}
+
+// presetSelected reports whether every component of a preset is selected now.
+func presetSelected(components map[string]string, selections shellSelections) bool {
+	byID := componentKindsByID(selections.Kinds)
+	for kindID, id := range components {
+		if kind, known := byID[kindID]; known && id == kind.Builtin {
+			id = ""
+		}
+		if selections.Parts[kindID] != id {
+			return false
+		}
+	}
+	return true
+}
 
 // applySubshellPreset changes only the selections declared by one installed
 // subshell. The caller commits the reload after the complete preset is ready.
@@ -27,6 +86,17 @@ func applySubshellPreset(id string) error {
 }
 
 func writeSubshellSelections(item shellInventoryItem) error {
+	preset, err := defaultSubshellPreset(item.ID, item.Shell)
+	if err != nil {
+		return err
+	}
+	var kinds []componentKind
+	if len(preset.Components) > 0 || len(preset.Settings) > 0 {
+		if kinds, err = loadComponentKinds(); err != nil {
+			return err
+		}
+	}
+
 	unlockShell, err := lockConfigFile(defaultShellConfigPath())
 	if err != nil {
 		return err
@@ -38,14 +108,13 @@ func writeSubshellSelections(item shellInventoryItem) error {
 	}
 	defer unlockLauncher()
 
-	shell, err := readConfigState(defaultShellConfigPath())
-	if err != nil {
-		return err
+	states := map[string]map[string]any{}
+	for _, path := range []string{defaultShellConfigPath(), defaultLauncherConfigPath()} {
+		if states[path], err = readConfigState(path); err != nil {
+			return err
+		}
 	}
-	launcher, err := readConfigState(defaultLauncherConfigPath())
-	if err != nil {
-		return err
-	}
+	shell := states[defaultShellConfigPath()]
 	oldShell, shellErr := os.ReadFile(defaultShellConfigPath())
 	oldLauncher, launcherErr := os.ReadFile(defaultLauncherConfigPath())
 	if item.Source == "store" {
@@ -56,18 +125,30 @@ func writeSubshellSelections(item shellInventoryItem) error {
 
 	shell["subshell"] = item.ID
 	shell["barStyle"] = item.ID
-	if id := item.Shell.Preset["dock"]; id != "" {
-		dock, _ := shell["dock"].(map[string]any)
-		if dock == nil {
-			dock = map[string]any{}
-			shell["dock"] = dock
+	byID := componentKindsByID(kinds)
+	launcherChanged := false
+	for kindID, value := range preset.Components {
+		setting, selectable := byID[kindID].selection()
+		if !selectable || byID[kindID].Family == "bar" {
+			return fmt.Errorf("%s: preset component %q cannot be selected", item.ID, kindID)
 		}
-		dock["design"] = id
-		dock["enabled"] = true
+		state := states[setting.path()]
+		holder := setting.holder(state)
+		if holder == nil {
+			holder = map[string]any{}
+			state[setting.object] = holder
+		}
+		holder[setting.key] = value
+		launcherChanged = launcherChanged || setting.path() == defaultLauncherConfigPath()
 	}
-	if id := item.Shell.Preset["launcher"]; id != "" {
-		launcher["variant"] = id
-		if err := writeConfigState(defaultLauncherConfigPath(), launcher); err != nil {
+	for key, value := range preset.Settings {
+		if presetSettingProtected(key, kinds) {
+			return fmt.Errorf("%s: a preset may not set %q", item.ID, key)
+		}
+		setDottedConfig(shell, key, value)
+	}
+	if launcherChanged {
+		if err := writeConfigState(defaultLauncherConfigPath(), states[defaultLauncherConfigPath()]); err != nil {
 			return err
 		}
 	}
@@ -79,6 +160,39 @@ func writeSubshellSelections(item shellInventoryItem) error {
 		return restorePresetConfig(defaultLauncherConfigPath(), oldLauncher, launcherErr, err)
 	}
 	return nil
+}
+
+func presetSettingProtected(key string, kinds []componentKind) bool {
+	if key == "" || strings.HasPrefix(key, ".") || strings.HasSuffix(key, ".") || strings.Contains(key, "..") {
+		return true
+	}
+	roots := append([]string{}, presetProtectedSettings...)
+	for _, kind := range kinds {
+		if kind.Select.File == "shell" {
+			roots = append(roots, kind.Select.Key)
+		}
+	}
+	for _, root := range roots {
+		if key == root || strings.HasPrefix(key, root+".") || strings.HasPrefix(root, key+".") {
+			return true
+		}
+	}
+	return false
+}
+
+// setDottedConfig writes value at a dotted key, making missing objects and
+// replacing anything on the way that is not one.
+func setDottedConfig(state map[string]any, key string, value any) {
+	parts := strings.Split(key, ".")
+	for _, part := range parts[:len(parts)-1] {
+		child, ok := state[part].(map[string]any)
+		if !ok {
+			child = map[string]any{}
+			state[part] = child
+		}
+		state = child
+	}
+	state[parts[len(parts)-1]] = value
 }
 
 func restorePresetConfig(path string, old []byte, readErr, cause error) error {

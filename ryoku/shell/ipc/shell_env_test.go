@@ -107,3 +107,33 @@ func TestActiveItemEnvChangeRequestsRestart(t *testing.T) {
 		t.Fatal("changed env did not request a restart")
 	}
 }
+
+func TestPartItemEnvReachesShellAndRequestsRestart(t *testing.T) {
+	index := &shellIndex{Schema: 1, Active: "alpha", Items: []shellItem{
+		{ID: "alpha", Category: "barstyles", Dir: "/items/alpha", InUse: true, Prepared: true,
+			Env: map[string]string{"SHARED_MODE": "active"}},
+		{ID: "parts", Category: "subshells", Dir: "/items/parts", InUse: true, RuntimeInUse: true, Prepared: true,
+			Env: map[string]string{"PARTS_MODE": "on", "SHARED_MODE": "part"}},
+	}}
+	d := &daemon{
+		settings:         &settingsStore{raw: map[string]any{"barStyle": "alpha"}},
+		shellIndex:       index,
+		shellSnapshot:    snapshotFor("alpha", index),
+		shellSnapshotSet: true,
+	}
+	env := strings.Join(d.shellQsEnv(), "\n")
+	if !strings.Contains(env, "PARTS_MODE=on") || !strings.Contains(env, "SHARED_MODE=active") || strings.Contains(env, "SHARED_MODE=part") {
+		t.Fatalf("shell environment = %q", env)
+	}
+	if d.shellCommitNeeded() {
+		t.Fatal("unchanged part env requested a restart")
+	}
+	index.Items[1].Env = map[string]string{"PARTS_MODE": "off"}
+	if !d.shellCommitNeeded() {
+		t.Fatal("changed part env did not request a restart")
+	}
+	index.Items[1].RuntimeInUse = false
+	if env := strings.Join(d.shellQsEnv(), "\n"); strings.Contains(env, "PARTS_MODE") {
+		t.Fatal("an item in use without requiresRuntime added its env")
+	}
+}

@@ -41,10 +41,11 @@ A shipped subshell has the same layout as a catalogue item: `item.toml`,
 3. **Unpacked folder.** When a selection names the item, `ryostore internal
    shells-sync` verifies the bundle, unpacks it under `unpacked/` and links each
    `[shell] modules` root into `store/qml/`.
-4. **shells.json.** The same sync writes the index: every shipped subshell and
-   every installed item, with `entry`, `inUse`, `prepared`, `owns`,
-   `ownsSetting`, `settings`, contributions, lifecycle and runtime scripts, and
-   the active item's `activeOwns`.
+4. **shells.json.** The same sync writes the index: the `kinds` table from
+   `components.json`, every shipped subshell and every installed item, with
+   `entry`, `inUse`, `prepared`, `owns`, `ownsSetting`, `settings`,
+   contributions keyed by kind, lifecycle and runtime scripts, and
+   `activeOwns`.
 5. **Loader.** The `Shells` singleton (`shell/services/Shells.qml`) reads
    `shells.json`. `modules/bar/Frame.qml` loads `Shells.activeEntry` once per
    monitor, or once on the primary output when the item says
@@ -74,18 +75,37 @@ changes.
   into `standaloneBar` after their bar has been separated and tested.
 - RyoStore's **APPLY** applies a subshell preset or selects a bar according to
   the item's category. `ryoku-shell barstyle <id>` changes only the bar.
+- Every other part is its own component kind, listed once in the shell's
+  `components.json`: clipboard, wallpaper picker, cheatsheet, overview, power
+  menu, OSD, notification card, control menu, recording island, polkit prompt
+  and lock screen. Each row names the key that holds the selection, usually
+  `shell.json` `designs.<kind>`. A contribution id there selects that
+  contribution; an empty value or the row's `builtin` value selects Ryoku's
+  own.
+
+`Shells.selected(kind)` returns the selected contribution (`item`, `id`,
+`name`, `entry`, `options`, `family`) once it is installed and prepared, and
+`null` otherwise. While the selection is pending it asks for a sync. Each
+kind's host wraps `modules/components/ComponentHost.qml`. The host loads that
+entry with the kind's properties and draws Ryoku's own while nothing is
+selected, while the selection is pending, and when the entry fails to load.
+For a controller kind it forwards `shown`, `show(mon)`, `hide()` and
+`toggle(mon)`. A selection changed while the controller is open closes the old
+one and opens the new one in its place.
 
 `ryoku-shell shells sync` asks the daemon to run `ryostore internal
 shells-sync`. The daemon also runs it at startup and whenever `subshell`,
-`barStyle` or `dock.design` changes. `ryoku-shell shells commit` restarts the shell under the
+`barStyle`, `dock.design` or any `designs` key changes. `ryoku-shell shells commit` restarts the shell under the
 reload cover when the active item or the set of items in use differs from what
 the running shell started with, then runs `ryostore internal shells-sync
 --prune`.
 
 `ryostore internal shells-require [--install] [--fallback] [--json]` lists
-selections that name an item that is neither shipped nor installed.
+selections that name an item or part that is neither shipped nor installed,
+the bar and subshell first, then each kind in `components.json` order.
 `--install` installs the ones the catalogue offers and `--fallback` moves the
-rest to safe defaults (`barStyle` to `orpheus`, missing `subshell` to empty).
+rest to safe defaults (`barStyle` to `orpheus`, missing `subshell` to empty,
+each part to its kind's `builtin`).
 Removing a subshell clears its bundle selection and selected contributions,
 preserving parts chosen from other packages. `ryoku doctor` runs it as the
 "selected shells and parts are installed" check, and in fix mode runs
@@ -157,19 +177,40 @@ a surface back to Ryoku. A key may govern a surface declared in either `owns`
 notifications = "python.general.notifications"
 ```
 
+A component kind whose `components.json` row names one of these surfaces in
+`owns` takes that surface too while one of its contributions is selected and
+prepared. Ryoku's host for the kind still runs the selected entry: hosts check
+`Shells.selected(kind)` before they check `Shells.owns()`.
+
 `Shells.owns(surface)` is the one check the shell makes. Compositor binds read
 only `activeOwns` from `shells.json`. An item that owns `widgets` may give
 Ryoku one desktop canvas through `Shells.desktopCanvas`, which the Desktop hosts
 below windows on that output.
 
-Desktop-wide shortcuts stay Ryoku's under every item: Super+Space opens the
-launcher chosen on Ryoku Settings > Appearance > App launcher, Super+V clipboard history,
-Super+comma Ryoku Settings, Super+Escape quick settings, Alt+Space the Hyakki bar.
+Desktop-wide shortcuts stay Ryoku's under every item and every mix of parts:
+- Super+Space opens the launcher chosen on Ryoku Settings > Appearance > App launcher.
+- Super+V opens clipboard history.
+- Super+comma opens Ryoku Settings. It runs `ryoku-shell hub open` on every compositor. It can be rebound but never switched off, and no component kind can take it. `ryoku-shell settings` is answered in Go, by the daemon or, with the daemon down, by the client itself, and never through the shell's QML, so a hung shell cannot keep Settings closed.
+- Super+Tab runs `ryoku-shell overview`. That toggles the selected overview component, else the compositor's own overview where it has one, else Ryoku's.
+- Super+W runs `ryogami wallpaper ui`, which hands over to `ryoku-shell wallpaper-picker` while `designs.wallpaperPicker` is set.
+- Super+K opens the cheatsheet.
+- Super+Escape opens quick settings.
+- `ryoku-shell power` opens the power menu.
+- Alt+Space opens the Hyakki bar.
 
 ## Contributions
 
 An item can provide parts Ryoku uses while it is installed, even when another
 item is active. Selecting one puts the item in use.
+
+RyoStore reads `components.json` from the shell config root, the way it reads
+the launcher catalogue, and has no list of kinds of its own. An item declares
+a part as `[[provides.<kind>]]` with `id`, `name` and `entry`, plus optional
+`description`, `preview`, `screenshots`, `options` and `requiresRuntime`; a
+kind the table does not list rejects the item. A new row therefore needs no
+RyoStore change for items to declare the kind and for the sync, the in-use
+rule, `shells-require` and removal to handle it. `activeOwns` adds the `owns`
+surface of every kind whose selected part is prepared.
 
 - `[[provides.dock]]`, selected by `shell.json` `dock.design`.
 - `[[provides.launcher]]`, selected by `launcher.json` `variant`. Orpheus ships
@@ -182,10 +223,136 @@ item is active. Selecting one puts the item in use.
   launcher. `item.toml` takes no extra keys for this, so the item stays valid
   for an older RyoStore.
 - `[[provides.desktopWidgets]]`, a roster of widget faces placed with Ryoku's
-  desktop widget keys in `widgets.json`.
+  desktop widget keys in `widgets.json`. A set is in use while one of its
+  widgets is on.
+- Data kinds (`preset`, `colorscheme`, `settings`) name a `file` under `data/`
+  instead of an `entry`. The manifest and `shells.json` carry its content
+  inline as `data`, so nothing is read from a packed item. Applying a complete
+  subshell applies its `<id>-default` preset: `components` chooses a part per
+  kind and `settings` writes dotted `shell.json` keys other than palette,
+  light/dark, design and selection keys. An item without one falls back to
+  `[shell.preset]`. Installing an item copies each `colorscheme` into the theme
+  library (`$XDG_DATA_HOME/ryoku/themes/<id>`); removing it deletes them.
 
 The Bar page's **Parts it brings** section lists them. Its rows open the
 the Dock or Widgets editor, or Ryoku Settings > Appearance > App launcher.
+
+### Surface contributions
+
+The surface kinds below are selected by a `shell.json` `designs.<kind>` key
+holding the contribution id. The shell resolves each one in this order: the
+selected contribution, once `Shells.selected(kind)` reports it installed and
+prepared; then a flat store design of the same id (`designs.osd`,
+`designs.notification` and `designs.sidebar` only); then Ryoku's own. Ryoku's
+own version shows while a selection is still being prepared and when its entry
+fails to load.
+
+A selection makes `Shells.owns()` true for the surface the kind names, which
+is the same switch `[shell] owns` uses, so Ryoku stops drawing its own copy.
+Ryoku still hosts the selected entry and keeps the data side: the notification
+server, the OSD feed, the polkit agent and the Recorder. The entry only draws.
+
+#### `osd`
+
+Selected by `designs.osd`; owns `osd`. The entry is loaded in Ryoku's OSD
+window on each output, once per readout (volume, mic, brightness). It takes the
+flat store OSD properties: `kind`, `screen`, `us`, `shown`, `value`,
+`maxValue`, `muted`, `icon`, `iconSource` and `label`, kept bound while it runs.
+It may expose `placement` (`top`, `bottom`, `left`, `right` or `center`) and
+`reveal` (0 to 1, the window stays mapped while it is above 0), and it sizes
+the window through its implicit size. The keyboard-layout readout stays
+Ryoku's.
+
+#### `notification`
+
+Selected by `designs.notification`; owns `notifications`. The entry is one
+banner card. Ryoku keeps the server and the column and creates one card per
+popup with `notification`, `us`, `lifespanMs`, `position` and `showImages`;
+the column follows the card's `implicitHeight`.
+
+#### `sidebar`
+
+Selected by `designs.sidebar`, the Super+Escape control menu. Ryoku keeps the
+route, the click-away surface and the panel window. The entry gets `screen`,
+`us`, `active`, `availableWidth` and `availableHeight`, may expose `placement`
+(`top-left`, `top-center`, `top-right`, `left`, `right` or `center`), and
+emits `closeRequested` to close.
+
+#### `recording`
+
+Selected by `designs.recording`; owns `recording`. The entry is loaded on the
+output being recorded while a capture runs or counts down, and for a short
+while after so it can play its exit. It gets `screen`, creates its own window
+and reads `Recorder` in `shell.services` for the phase, the recorded length,
+`stop()` and `togglePause()`. It hides itself once `Recorder.anyActive` and
+`Recorder.countingDown` are both false.
+
+#### `polkit`
+
+Selected by `designs.polkit`; owns `polkit`. The entry is loaded while the
+daemon has a prompt open and takes no properties. It creates its own window,
+reads `Polkit` in `shell.services` (`prompt`, `busy` and the `refreshed`
+signal after a wrong answer) and answers with `Polkit.submit(password)` or
+`Polkit.cancel()`.
+
+### Controller contributions
+
+The controller kinds below are selected by a `shell.json` `designs.<kind>` key
+holding the contribution id, and resolve the same way: the selected
+contribution once `Shells.selected(kind)` reports it installed and prepared,
+else Ryoku's own. The entry follows the launcher's controller contract: its root
+exposes `shown`, `show(mon)`, `hide()`, `toggle(mon)` and `stateDump()`,
+creates its own windows, and hides itself on its own dismiss. Ryoku's
+`ComponentHost` (`modules/components/`) loads it and drives it from the route.
+The entry reads its data from Ryoku's services and daemon topics; it never
+probes the system itself.
+
+#### `clipboard`
+
+Selected by `designs.clipboard`, the Super+V clipboard (route `clipboard`).
+`modules/clipboard/ClipboardSurface.qml` hosts it on the monitor whose
+`clipboardOpen` flag is set: it is built on the first open and dropped after
+the close, like Ryoku's own `ClipboardPanel.qml`. The entry is shown on that
+monitor while the flag is set, and its own dismiss clears the flag. It reads the
+history from `Clipboard` in `shell.services` (the daemon `clipboard` topic).
+
+#### `overview`
+
+Selected by `designs.overview`, Super+Tab (route `overview`).
+`modules/overview/OverviewSurface.qml` hosts it the same way, on the monitor's
+`overviewOpen` flag. A selection replaces both of Ryoku's overviews: the
+compositor's own and the shell's `OverviewPanel.qml`, which only runs where the
+compositor has none. The entry reads workspaces and windows from `Wm`.
+
+#### `powerMenu`
+
+Selected by `designs.powerMenu`, `ryoku-shell power` (route `power`).
+`modules/power/PowerMenuHost.qml` is made once by the shell. Ryoku's own
+`PowerMenu.qml` offers Lock, Log out, Suspend, Reboot and Power off: Lock and
+Suspend run at once through `SessionActions.run`, the other three ask first
+through the shell's confirmation dialog (`ShellState.askSessionAction`). An
+entry does the same: `SessionActions.run("lock" | "suspend")`, and
+`ShellState.askSessionAction("logout" | "reboot" | "shutdown", mon)`.
+
+#### `wallpaperPicker`
+
+Selected by `designs.wallpaperPicker`, Super+W (route `wallpaper-picker`).
+Super+W still runs `ryogami wallpaper ui`; while a picker is selected, Ryogami
+hands the toggle to `ryoku-shell wallpaper-picker`. Ryoku's own picker is
+Ryogami's, so `modules/wallpaper/WallpaperPickerHost.qml` holds no QML for it:
+with nothing loaded it runs `ryogami wallpaper ui builtin`, which opens
+Ryogami's picker without the hand-off, so a selection still being prepared
+cannot bounce between the two. The entry never draws a wallpaper. It applies
+one through `WallpaperApply` in `shell.services`: `apply(path, output)`,
+`preview(path, output)` and `clearPreview()`, with an absolute path and an empty
+output for every output.
+
+#### `cheatsheet`
+
+Selected by `designs.cheatsheet`, Super+K (route `cheatsheet`); owns
+`cheatsheet`. `modules/kit/CheatsheetHost.qml` is made once by the shell. With
+nothing loaded it toggles Kit, unless the active bar style owns the cheatsheet
+and answers the bind itself.
 
 ## Lifecycle and runtime
 
@@ -195,10 +362,19 @@ Scripts live in the item's `bin/` and run as the user, with `RYOKU_ITEM_DIR`
 - `[lifecycle]`: the daemon runs the old item's `deactivate`, then the new
   item's `activate`, when the active item changes, and the active item's
   `palette` after a wallpaper palette regeneration, with the palette JSON path as
-  its argument.
+  its argument. An item in use for a part that sets `requiresRuntime = true`
+  gets `activate` and `deactivate` the same way while that part is selected.
 - `[runtime]`: for an item that runs as its own process. While it is active the
   daemon runs `check`; on exit 0 it runs `install` once when needed, then
   supervises `start` and falls back when it keeps failing.
+
+An item in use for a part that sets `requiresRuntime = true` also gets these
+while that part is selected. Its `start` runs beside the shell in its own
+process group, with `RYOKU_RUNTIME_MANAGED=1`, and the daemon restarts it after
+an exit. After five quick exits in a row it gives up and logs why. The output
+goes to `$XDG_STATE_HOME/ryoku/surfaces/runtime-<id>.log`. Its `[shell.env]`
+joins the shell's environment, and the active item's value wins a key both
+set. A change to that env restarts the shell on the next commit.
 
 No daemon code names an item id. Nomarchy's command links and Shima's optional
 full upstream runtime (opt-in with `RYOKU_SHIMA_UPSTREAM=1` on niri) are these

@@ -49,7 +49,8 @@ Item {
     property bool fpEnabled: true            // from ~/.config/qylock/fingerprint
     property bool fpHasFingers: false        // fprintd-list reports >= 1 finger
     property bool loginSessionActive: false  // only the foreground VT may authenticate
-    readonly property bool fingerprintReady: fpEnabled && fpHasFingers && loginSessionActive
+    property bool fpCancelled: false         // a store lockscreen stopped the sensor until the next reset
+    readonly property bool fingerprintReady: fpEnabled && fpHasFingers && loginSessionActive && !fpCancelled
     property string fingerprintState: "idle" // idle | scanning | success | fail | unavailable
     property bool fingerprintUnlock: false   // true if sensor won (not typed)
     property bool armWhenReady: false        // secure proof is published; active session may arm
@@ -775,7 +776,7 @@ Item {
     // exponential re-probe. While this session owns the foreground, the
     // independent password conversation remains available.
     function noteFpFailure() {
-        if (!shim.armWhenReady || shim.unlocked)
+        if (!shim.armWhenReady || shim.unlocked || shim.fpCancelled)
             return;
         var instant = shim.fpArmTs > 0 && (Date.now() - shim.fpArmTs) < shim.fpInstantFailMs;
         if (!instant) {
@@ -856,6 +857,17 @@ Item {
         shim.startPw();
     }
 
+    // A store lockscreen's lock.cancelFingerprint(): stop scanning and keep the
+    // sensor parked until resetAuth (a relock or a new lock), password intact.
+    function cancelFingerprint() {
+        shim.fpCancelled = true;
+        shim.armPending = false;
+        fpProbeTimer.stop();
+        pamFp.abort();
+        if (shim.fingerprintState !== "idle")
+            shim.fingerprintState = "idle";
+    }
+
     // resetAuth: aborts any active PAM conversation and resets state.
     // Called when the lock surface is unlocked.
     function resetAuth() {
@@ -866,6 +878,7 @@ Item {
         shim.fpUnavailable = false;
         shim.fpBackoffMs = 5000;
         shim.fpArmTs = 0;
+        shim.fpCancelled = false;
         shim.pwBackoffMs = 1000;
         fpProbeTimer.stop();
         rearmTimer.stop();

@@ -24,6 +24,8 @@ func validateShellScreenshots(label string, paths []string) error {
 	return nil
 }
 
+// shellComponentPreviews lists the bar's screenshots, then each contribution's
+// in components.json kind order.
 func shellComponentPreviews(shell ShellManifest, id, name string, resolve func([]string) []string) []ComponentPreview {
 	var previews []ComponentPreview
 	add := func(kind, id, name string, paths []string) {
@@ -32,11 +34,15 @@ func shellComponentPreviews(shell ShellManifest, id, name string, resolve func([
 		}
 	}
 	add("bar", id, name, shell.BarScreenshots)
-	for _, dock := range shell.Provides.Dock {
-		add("dock", dock.ID, dock.Name, dock.Screenshots)
+	if len(shell.Provides) == 0 {
+		return previews
 	}
-	for _, launcher := range shell.Provides.Launcher {
-		add("launcher", launcher.ID, launcher.Name, launcher.Screenshots)
+	// An unreadable kinds table shows the bar's screenshots only.
+	kinds, _ := loadComponentKinds()
+	for _, kind := range kinds {
+		for _, contribution := range shell.Provides[kind.ID] {
+			add(kind.ID, contribution.ID, contribution.Name, contribution.Screenshots)
+		}
 	}
 	return previews
 }

@@ -27,49 +27,57 @@ type shellsIndex struct {
 	Fallback    string           `json:"fallback"`
 	ActiveOwns  []string         `json:"activeOwns"`
 	ModuleRoot  string           `json:"moduleRoot"`
+	Kinds       []componentKind  `json:"kinds"`
 	Items       []shellIndexItem `json:"items"`
 }
 
+// shellIndexItem is one item in shells.json. RuntimeInUse marks an item in use
+// through a selected contribution that sets requiresRuntime, so its lifecycle
+// hooks run like the active item's. Retired marks an installed item RyoStore
+// no longer offers, so the Hub can hide it.
 type shellIndexItem struct {
-	ComponentsOnly bool               `json:"componentsOnly,omitempty"`
-	SubshellEntry  string             `json:"subshellEntry,omitempty"`
-	SubshellOwns   []string           `json:"subshellOwns,omitempty"`
-	StandaloneBar  bool               `json:"standaloneBar,omitempty"`
-	Preset         map[string]string  `json:"preset,omitempty"`
-	ID             string             `json:"id"`
-	Category       string             `json:"category"`
-	Source         string             `json:"source"`
-	Name           string             `json:"name"`
-	Version        string             `json:"version"`
-	Summary        string             `json:"summary"`
-	Dir            string             `json:"dir"`
-	Entry          string             `json:"entry"`
-	InUse          bool               `json:"inUse"`
-	Prepared       bool               `json:"prepared"`
-	FrameHost      string             `json:"frameHost"`
-	Owns           []string           `json:"owns"`
-	OwnsSetting    map[string]string  `json:"ownsSetting"`
-	Modules        []string           `json:"modules"`
-	Settings       ShellSettings      `json:"settings"`
-	Provides       shellIndexProvides `json:"provides"`
-	Lifecycle      ShellLifecycle     `json:"lifecycle"`
-	Runtime        ShellRuntime       `json:"runtime"`
-	Env            map[string]string  `json:"env"`
+	ComponentsOnly bool                                `json:"componentsOnly,omitempty"`
+	SubshellEntry  string                              `json:"subshellEntry,omitempty"`
+	SubshellOwns   []string                            `json:"subshellOwns,omitempty"`
+	StandaloneBar  bool                                `json:"standaloneBar,omitempty"`
+	Preset         map[string]string                   `json:"preset,omitempty"`
+	ID             string                              `json:"id"`
+	Category       string                              `json:"category"`
+	Source         string                              `json:"source"`
+	Name           string                              `json:"name"`
+	Version        string                              `json:"version"`
+	Summary        string                              `json:"summary"`
+	Dir            string                              `json:"dir"`
+	Entry          string                              `json:"entry"`
+	InUse          bool                                `json:"inUse"`
+	RuntimeInUse   bool                                `json:"runtimeInUse,omitempty"`
+	Prepared       bool                                `json:"prepared"`
+	Retired        bool                                `json:"retired,omitempty"`
+	FrameHost      string                              `json:"frameHost"`
+	Owns           []string                            `json:"owns"`
+	OwnsSetting    map[string]string                   `json:"ownsSetting"`
+	Modules        []string                            `json:"modules"`
+	Settings       ShellSettings                       `json:"settings"`
+	Provides       map[string][]shellIndexContribution `json:"provides"`
+	Lifecycle      ShellLifecycle                      `json:"lifecycle"`
+	Runtime        ShellRuntime                        `json:"runtime"`
+	Env            map[string]string                   `json:"env"`
 }
 
-type shellIndexProvides struct {
-	Dock           []ShellDockContribution     `json:"dock"`
-	Launcher       []ShellLauncherContribution `json:"launcher"`
-	DesktopWidgets []shellIndexWidgetSet       `json:"desktopWidgets"`
-}
-
-// shellIndexWidgetSet carries the roster records inline, so the shell never
-// reads a file from a packed item.
-type shellIndexWidgetSet struct {
-	ID      string           `json:"id"`
-	Widget  string           `json:"widget"`
-	Options string           `json:"options"`
-	Roster  []map[string]any `json:"roster"`
+// shellIndexContribution is one contribution with its paths resolved by the
+// index path rule. A widget set's roster and a data kind's content are inline,
+// so the shell never reads a file from a packed item.
+type shellIndexContribution struct {
+	ID              string           `json:"id"`
+	Name            string           `json:"name,omitempty"`
+	Description     string           `json:"description,omitempty"`
+	Entry           string           `json:"entry,omitempty"`
+	Preview         string           `json:"preview,omitempty"`
+	Options         string           `json:"options,omitempty"`
+	Widget          string           `json:"widget,omitempty"`
+	Roster          []map[string]any `json:"roster,omitempty"`
+	RequiresRuntime bool             `json:"requiresRuntime,omitempty"`
+	Data            any              `json:"data,omitempty"`
 }
 
 type shellsSyncResult struct {
@@ -82,11 +90,15 @@ type shellsSyncResult struct {
 	Changed    bool     `json:"changed"`
 }
 
+// shellSelections is every user setting that can put an item in use. Parts
+// holds each singly chosen kind's selected contribution id, "" for none or
+// the builtin; widget sets are chosen per widget through Widgets.
 type shellSelections struct {
 	Subshell string
 	BarStyle string
-	Dock     string
-	Launcher string
+	KindsErr error
+	Kinds    []componentKind
+	Parts    map[string]string
 	Widgets  map[string]any
 }
 
@@ -158,46 +170,67 @@ func shellReceiptDigest(receipt Receipt) string {
 }
 
 // readShellSelections reads every user setting that can put an item in use. An
-// unreadable file counts as empty, so a broken config never blocks the index.
+// unreadable file counts as empty, so a broken config never blocks the index;
+// an unreadable kinds table leaves only the bar and subshell selections.
 func readShellSelections() shellSelections {
 	shell, err := readConfigState(defaultShellConfigPath())
 	if err != nil {
 		shell = map[string]any{}
 	}
-	selections := shellSelections{}
+	selections := shellSelections{Parts: map[string]string{}}
 	selections.Subshell, _ = shell["subshell"].(string)
 	selections.BarStyle, _ = shell["barStyle"].(string)
 	if selections.BarStyle == "" {
 		selections.BarStyle = shellFallbackID
 	}
-	if section, ok := shell["dock"].(map[string]any); ok {
-		selections.Dock, _ = section["design"].(string)
-	}
-	selections.Launcher = readConfigString(defaultLauncherConfigPath(), "variant")
 	selections.Widgets, err = readConfigState(widgetsConfigPath())
 	if err != nil {
 		selections.Widgets = map[string]any{}
 	}
+	selections.Kinds, selections.KindsErr = loadComponentKinds()
+	states := map[string]map[string]any{defaultShellConfigPath(): shell}
+	for _, kind := range selections.Kinds {
+		setting, ok := kind.selection()
+		if !ok {
+			continue
+		}
+		state, read := states[setting.path()]
+		if !read {
+			if state, err = readConfigState(setting.path()); err != nil {
+				state = map[string]any{}
+			}
+			states[setting.path()] = state
+		}
+		if value, _ := setting.holder(state)[setting.key].(string); value != kind.Builtin {
+			selections.Parts[kind.ID] = value
+		}
+	}
 	return selections
 }
 
+// contributionSelected reports whether the user selected one contribution:
+// its kind's setting names it, or, for a widget set, one of its widgets is on.
+func contributionSelected(kind componentKind, contribution ShellContribution, selections shellSelections) bool {
+	if kind.Family == "widgets" {
+		return widgetSetEnabled(selections.Widgets, contribution)
+	}
+	selected := selections.Parts[kind.ID]
+	return selected != "" && selected == contribution.ID
+}
+
+// markShellsInUse puts an item in use when its bar or full subshell is
+// selected, or any of its contributions is.
 func markShellsInUse(items []shellInventoryItem, selections shellSelections) {
 	for index := range items {
 		item := &items[index]
 		item.InUse = item.ID == selections.BarStyle || (item.Shell.BarEntry != "" && item.ID == selections.Subshell)
-		for _, contribution := range item.Shell.Provides.Dock {
-			if selections.Dock != "" && contribution.ID == selections.Dock {
-				item.InUse = true
-			}
-		}
-		for _, contribution := range item.Shell.Provides.Launcher {
-			if selections.Launcher != "" && contribution.ID == selections.Launcher {
-				item.InUse = true
-			}
-		}
-		for _, contribution := range item.Shell.Provides.DesktopWidgets {
-			if widgetSetEnabled(selections.Widgets, contribution) {
-				item.InUse = true
+		item.RuntimeInUse = false
+		for _, kind := range selections.Kinds {
+			for _, contribution := range item.Shell.Provides[kind.ID] {
+				if contributionSelected(kind, contribution, selections) {
+					item.InUse = true
+					item.RuntimeInUse = item.RuntimeInUse || contribution.RequiresRuntime
+				}
 			}
 		}
 	}
@@ -205,7 +238,7 @@ func markShellsInUse(items []shellInventoryItem, selections shellSelections) {
 
 // widgetSetEnabled reports whether any widget of the set is switched on, either
 // globally or in one output's override block of widgets.json.
-func widgetSetEnabled(config map[string]any, contribution ShellDesktopWidgetContribution) bool {
+func widgetSetEnabled(config map[string]any, contribution ShellContribution) bool {
 	for _, record := range contribution.RosterRecords {
 		prefix, _ := record["prefix"].(string)
 		if prefix != "" && configBoolAnywhere(config, prefix+"Enabled") {
@@ -275,6 +308,9 @@ func runShellsSync(prune bool) (shellsSyncResult, error) {
 	}
 	result.Problems = append(result.Problems, problems...)
 	selections := readShellSelections()
+	if selections.KindsErr != nil {
+		result.Problems = append(result.Problems, selections.KindsErr.Error())
+	}
 	result.Active = selections.BarStyle
 	markShellsInUse(items, selections)
 
@@ -317,7 +353,10 @@ func runShellsSync(prune bool) (shellsSyncResult, error) {
 		Subshell: selections.Subshell,
 		Schema:   1, GeneratedAt: time.Now().UTC().Format(time.RFC3339),
 		Active: selections.BarStyle, Fallback: shellFallbackID, ActiveOwns: []string{},
-		ModuleRoot: shellModuleRoot(), Items: make([]shellIndexItem, 0, len(items)),
+		ModuleRoot: shellModuleRoot(), Kinds: selections.Kinds, Items: make([]shellIndexItem, 0, len(items)),
+	}
+	if index.Kinds == nil {
+		index.Kinds = []componentKind{}
 	}
 	activeFound := false
 	for _, item := range items {
@@ -327,6 +366,9 @@ func runShellsSync(prune bool) (shellsSyncResult, error) {
 		}
 		if item.ID == selections.Subshell && item.Shell.BarEntry != "" && item.Prepared {
 			index.ActiveOwns = append(index.ActiveOwns, item.Shell.SubshellOwns...)
+		}
+		if item.Prepared {
+			index.ActiveOwns = append(index.ActiveOwns, selectedContributionOwns(item, selections)...)
 		}
 		// An invalid env costs the item its env only, never its listing.
 		if err := validateShellEnv(item.Shell.Env); err != nil {
@@ -506,6 +548,24 @@ func shellItemFilesystemRoot(item shellInventoryItem) string {
 	return shellUnpackedDir(item.Category, item.ID, item.Digest)
 }
 
+// selectedContributionOwns is the owned surface of every kind whose single
+// selection names one of the item's contributions. Widget sets are switched
+// on per widget beside Ryoku's own, so they never own a surface.
+func selectedContributionOwns(item shellInventoryItem, selections shellSelections) []string {
+	owns := []string{}
+	for _, kind := range selections.Kinds {
+		if kind.Owns == "" || kind.Family == "widgets" {
+			continue
+		}
+		for _, contribution := range item.Shell.Provides[kind.ID] {
+			if contributionSelected(kind, contribution, selections) {
+				owns = append(owns, kind.Owns)
+			}
+		}
+	}
+	return owns
+}
+
 // shellIndexRecord applies the shells.json path rule: shipped paths stay
 // relative to the shell config root, store paths are absolute inside the
 // unpacked folder or empty while packed, and scripts are always absolute.
@@ -526,28 +586,18 @@ func shellIndexRecord(item shellInventoryItem) shellIndexItem {
 		}
 		return filepath.Join(root, filepath.FromSlash(value))
 	}
-	provides := shellIndexProvides{
-		Dock:           []ShellDockContribution{},
-		Launcher:       []ShellLauncherContribution{},
-		DesktopWidgets: []shellIndexWidgetSet{},
-	}
-	for _, dock := range item.Shell.Provides.Dock {
-		provides.Dock = append(provides.Dock, ShellDockContribution{ID: dock.ID, Name: dock.Name, Entry: itemPath(dock.Entry), Options: itemPath(dock.Options)})
-	}
-	for _, launcher := range item.Shell.Provides.Launcher {
-		provides.Launcher = append(provides.Launcher, ShellLauncherContribution{
-			ID: launcher.ID, Name: launcher.Name, Description: launcher.Description,
-			Entry: itemPath(launcher.Entry), Preview: itemPath(launcher.Preview),
-		})
-	}
-	for _, widgets := range item.Shell.Provides.DesktopWidgets {
-		roster := widgets.RosterRecords
-		if roster == nil {
-			roster = []map[string]any{}
+	provides := make(map[string][]shellIndexContribution, len(item.Shell.Provides))
+	for kind, rows := range item.Shell.Provides {
+		records := make([]shellIndexContribution, 0, len(rows))
+		for _, row := range rows {
+			records = append(records, shellIndexContribution{
+				ID: row.ID, Name: row.Name, Description: row.Description,
+				Entry: itemPath(row.Entry), Preview: itemPath(row.Preview), Options: itemPath(row.Options),
+				Widget: itemPath(row.Widget), Roster: row.RosterRecords,
+				RequiresRuntime: row.RequiresRuntime, Data: row.Data,
+			})
 		}
-		provides.DesktopWidgets = append(provides.DesktopWidgets, shellIndexWidgetSet{
-			ID: widgets.ID, Widget: itemPath(widgets.Widget), Options: itemPath(widgets.Options), Roster: roster,
-		})
+		provides[kind] = records
 	}
 	dir := item.Dir
 	if item.Source == "store" && !item.Prepared {
@@ -566,8 +616,9 @@ func shellIndexRecord(item shellInventoryItem) shellIndexItem {
 		ComponentsOnly: item.Shell.ComponentsOnly, StandaloneBar: item.Shell.StandaloneBar, Preset: item.Shell.Preset,
 		ID: item.ID, Category: item.Category, Source: item.Source, Name: item.Name,
 		Version: item.Version, Summary: item.Summary, Dir: dir, Entry: itemPath(barEntry),
-		InUse: item.InUse, Prepared: item.Prepared, FrameHost: item.Shell.FrameHost,
-		Owns: nonNilStrings(item.Shell.Owns), OwnsSetting: nonNilSettings(item.Shell.OwnsSetting),
+		InUse: item.InUse, RuntimeInUse: item.RuntimeInUse, Prepared: item.Prepared, FrameHost: item.Shell.FrameHost,
+		Retired: retiredOffering(item.Category, item.ID),
+		Owns:    nonNilStrings(item.Shell.Owns), OwnsSetting: nonNilSettings(item.Shell.OwnsSetting),
 		Env:      nonNilSettings(item.Shell.Env),
 		Modules:  nonNilStrings(item.Shell.Modules),
 		Settings: settings, Provides: provides,

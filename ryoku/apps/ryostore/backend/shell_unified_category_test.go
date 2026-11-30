@@ -193,7 +193,7 @@ func TestUnifiedDisabledCustomLegacyStoreRemainsReadableAndRemovable(t *testing.
 func TestUnifiedOfflineCustomComponentKeepsIndependentMetadata(t *testing.T) {
 	f := newShellFixture(t)
 	shell := componentManifest(t)
-	shell.Provides.Launcher = []ShellLauncherContribution{{ID: "custom-search", Name: "Custom", Entry: "qml/Scene.qml"}}
+	shell.Provides["launcher"] = []ShellContribution{{ID: "custom-search", Name: "Custom", Entry: "qml/Scene.qml"}}
 	entry := f.addCatalogueItem("subshells", "custom-bar", shell, defaultShellFiles(), nil)
 	cache := f.cache()
 	address, err := normalizeSourceURL(cache.base)
@@ -216,7 +216,7 @@ func TestUnifiedOfflineCustomComponentKeepsIndependentMetadata(t *testing.T) {
 		if item.ID != "custom-bar" || item.Source != "acme" {
 			continue
 		}
-		if !item.Active || item.Metadata["componentsOnly"] != true || item.Metadata["standaloneBar"] != true || item.Settings == nil || item.Provides == nil || len(item.Provides.Launcher) != 1 {
+		if !item.Active || item.Metadata["componentsOnly"] != true || item.Metadata["standaloneBar"] != true || item.Settings == nil || item.Provides == nil || len((*item.Provides)["launcher"]) != 1 {
 			t.Fatalf("offline custom component lost its receipt contract: %#v", item)
 		}
 		return

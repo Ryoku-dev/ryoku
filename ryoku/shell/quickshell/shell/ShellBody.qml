@@ -19,6 +19,8 @@ import "modules/dock"
 import "modules/launcher"
 import "modules/overview"
 import "modules/clipboard"
+import "modules/power"
+import "modules/kit" as Kit
 import QtQuick
 import Quickshell.Io
 import Quickshell.Wayland
@@ -68,8 +70,9 @@ Scope {
             if (!desktopLayersReady[screen.name]) return false;
         return true;
     }
-    // The active subshell or bar style may draw its own dock instead.
-    readonly property bool itemOwnsDock: Shells.owns("dock")
+    // The active subshell or bar style may draw its own dock instead; a dock
+    // contribution picked in Hub still runs in the dock host.
+    readonly property bool itemOwnsDock: Shells.owns("dock") && Shells.selected("dock") === null
     // One deferred-build wave for the cheap event-driven surfaces (the OSDs and
     // the notification column), armed 1.5 s into boot so a keypress or an
     // arriving toast never waits on a component build. Everything heavier is
@@ -234,11 +237,26 @@ Scope {
         DictationSurface {}
     }
 
-    // The administrator password card, for every style that neither owns polkit
-    // nor hosts it through the surface bus.
+    // The administrator password card: the selected polkit contribution, else
+    // Ryoku's own for every style that neither owns polkit nor hosts it
+    // through the surface bus.
     LazyLoader {
-        activeAsync: Polkit.active && !Shells.owns("polkit") && ShellState.surfaceHosts === 0
-        PolkitPrompt {}
+        activeAsync: Polkit.active && (Shells.selected("polkit") !== null
+            || (!Shells.owns("polkit") && ShellState.surfaceHosts === 0))
+        PolkitHost {}
+    }
+
+    // Controllers with one instance for the whole desktop. Each costs nothing
+    // until it opens, and runs the contribution selected for its kind or
+    // Ryoku's own.
+    PowerMenuHost {
+        id: powerHost
+    }
+    WallpaperPickerHost {
+        id: wallpaperPickerHost
+    }
+    Kit.CheatsheetHost {
+        id: cheatsheetHost
     }
 
     // One per-monitor surface stack. Each screen gets a Scope carrying its
@@ -563,7 +581,8 @@ Scope {
             // style, a standalone layer-shell surface rather than frame chrome. It
             // shows on the output being recorded -- the screen holding the region
             // box, else the focused output, else the first screen -- so a
-            // multi-monitor setup gets one island on the right screen. While the
+            // multi-monitor setup gets one island on the right screen. A
+            // recording contribution picked in Hub draws in its place. While the
             // active item owns "recording" it draws the status itself, so the
             // island stays closed, and closes at once if ownership arrives mid-capture.
             LazyLoader {
@@ -581,10 +600,11 @@ Scope {
                     return ShellState.screens.length > 0 && ShellState.screens[0].name === s.name;
                 }
                 property bool open: isTarget && (Recorder.anyActive || Recorder.countingDown)
-                    && !Config.styleOwnsRecording
-                activeAsync: open || (recordIslandHold.running && !Config.styleOwnsRecording)
+                    && (Shells.selected("recording") !== null || !Config.styleOwnsRecording)
+                activeAsync: open || (recordIslandHold.running
+                    && (Shells.selected("recording") !== null || !Config.styleOwnsRecording))
                 onOpenChanged: if (!open && active) recordIslandHold.restart()
-                RecordIsland {
+                RecordingHost {
                     modelData: perScreen.modelData
                 }
             }
@@ -635,6 +655,7 @@ Scope {
     // surface is hosted by the frame or by a sidebar.
     function toggleSurface(id) {
         const st = ShellState.forActive();
+        const mon = st && st.modelData ? st.modelData.name : "";
         switch (id) {
         case "barToggle":
             if (st)
@@ -645,10 +666,16 @@ Scope {
                 st.launcherOpen = !st.launcherOpen;
             break;
         case "overview":
-            if (Wm.caps.nativeOverview)
+            // a selected overview component opens through the per-monitor flag;
+            // without one the compositor's own overview wins where it has one
+            if (Shells.selected("overview") !== null) {
+                if (st)
+                    st.overviewOpen = !st.overviewOpen;
+            } else if (Wm.caps.nativeOverview) {
                 Wm.toggleOverview();
-            else if (Wm.caps.windowGeometry && st)
+            } else if (Wm.caps.windowGeometry && st) {
                 st.overviewOpen = !st.overviewOpen;
+            }
             break;
         case "visualizer":
             VizCfg.Config.setEnabled(!VizCfg.Config.enabled);
@@ -678,7 +705,13 @@ Scope {
             Bus.run("hub open");
             break;
         case "cheatsheet":
-            ShellState.toggleKit(undefined);
+            cheatsheetHost.toggle(mon);
+            break;
+        case "power":
+            powerHost.toggle(mon);
+            break;
+        case "wallpaper-picker":
+            wallpaperPickerHost.toggle(mon);
             break;
         case "screenshot":
             Quickshell.execDetached(["ryoku-cmd-ryoshot"]);
@@ -704,8 +737,13 @@ Scope {
                 root.toggleSurface(id);
                 break;
             case "cheatsheet":
-                if (!Shells.owns("cheatsheet"))
-                    ShellState.toggleKit(mon);
+                cheatsheetHost.toggle(mon);
+                break;
+            case "power":
+                powerHost.toggle(mon);
+                break;
+            case "wallpaper-picker":
+                wallpaperPickerHost.toggle(mon);
                 break;
             case "barToggle":
             case "overview":

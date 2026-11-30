@@ -26,8 +26,9 @@ func TestRoute(t *testing.T) {
 		{"quicksettings", "sidebar-left"},
 		{"wallpaper-menu", "wallpaper"},
 		{"clipboard", "clipboard"},
-		{"settings", "settings"},
 		{"cheatsheet", "cheatsheet"},
+		{"power", "power"},
+		{"wallpaper-picker", "wallpaper-picker"},
 		{"screenshot", "screenshot"},
 	}
 	for _, c := range cases {
@@ -43,7 +44,7 @@ func TestRoute(t *testing.T) {
 		"link", "inbox", "mixer", "calendar", "battery",
 		"toolkit", "utilities", "system", "workspaces", "sysinfo", "peek", "hide",
 		"voice", "lock", "wallpaper", "wallpaper-switcher", "reload", "status",
-		"ping", "quit", "bogus", "", "power", "menu system", "menu recording",
+		"ping", "quit", "bogus", "", "settings", "menu system", "menu recording",
 		"menu clipboard", "menu stash", "stash", "install", "compress", "ask chat", "ask tools",
 		"menu", "menu bogus", "menu clock extra", "bar", "bar left", "bar left toggle",
 	} {
@@ -170,6 +171,8 @@ func TestDispatchSurfaceVerbs(t *testing.T) {
 		"wallpaper-menu":     "openSurface DP-1 wallpaper",
 		"clipboard":          "openSurface DP-1 clipboard",
 		"screenshot":         "openSurface DP-1 screenshot",
+		"power":              "openSurface DP-1 power",
+		"wallpaper-picker":   "openSurface DP-1 wallpaper-picker",
 		"ask":                "openSurface DP-1 ask",
 	}
 	calls := make(chan string, 1)

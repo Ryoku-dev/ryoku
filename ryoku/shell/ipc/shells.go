@@ -25,16 +25,20 @@ type shellIndex struct {
 	Items      []shellItem `json:"items"`
 }
 
+// shellItem is one shells.json item. RuntimeInUse marks an item in use through
+// a selected contribution that requires the item's runtime, so its lifecycle
+// hooks run like the active item's.
 type shellItem struct {
-	ID        string            `json:"id"`
-	Category  string            `json:"category"`
-	Source    string            `json:"source"`
-	Dir       string            `json:"dir"`
-	InUse     bool              `json:"inUse"`
-	Prepared  bool              `json:"prepared"`
-	Lifecycle shellLifecycle    `json:"lifecycle"`
-	Runtime   shellRuntime      `json:"runtime"`
-	Env       map[string]string `json:"env"`
+	ID           string            `json:"id"`
+	Category     string            `json:"category"`
+	Source       string            `json:"source"`
+	Dir          string            `json:"dir"`
+	InUse        bool              `json:"inUse"`
+	RuntimeInUse bool              `json:"runtimeInUse"`
+	Prepared     bool              `json:"prepared"`
+	Lifecycle    shellLifecycle    `json:"lifecycle"`
+	Runtime      shellRuntime      `json:"runtime"`
+	Env          map[string]string `json:"env"`
 }
 
 type shellLifecycle struct {
@@ -49,9 +53,12 @@ type shellRuntime struct {
 	Start   string `json:"start"`
 }
 
+// shellSnapshot is what the running shell depends on. PartEnv is the env the
+// items in use for parts that require their runtime add to the shell.
 type shellSnapshot struct {
 	Subshell string
 	Active   string
+	PartEnv  string
 	InUse    []string
 }
 
@@ -164,6 +171,9 @@ func shellItemKey(item *shellItem) string {
 	return item.Category + "/" + item.ID
 }
 
+// shellSelectionSig is every shell.json setting that can change what
+// shells-sync puts in use: the bar, the full subshell, the dock and every
+// part chosen under designs. Keys are re-encoded, so their order never counts.
 func shellSelectionSig(frame []byte) string {
 	var settings struct {
 		Subshell string `json:"subshell"`
@@ -171,11 +181,13 @@ func shellSelectionSig(frame []byte) string {
 		Dock     struct {
 			Design string `json:"design"`
 		} `json:"dock"`
+		Designs any `json:"designs"`
 	}
 	if json.Unmarshal(frame, &settings) != nil {
 		return ""
 	}
-	return settings.Subshell + "\x00" + settings.BarStyle + "\x00" + settings.Dock.Design
+	designs, _ := json.Marshal(settings.Designs)
+	return settings.Subshell + "\x00" + settings.BarStyle + "\x00" + settings.Dock.Design + "\x00" + string(designs)
 }
 
 // snapshotFor records what the running shell depends on. In-use items carry
@@ -198,7 +210,7 @@ func snapshotFor(active string, index *shellIndex) shellSnapshot {
 	if index != nil {
 		subshell = index.Subshell
 	}
-	return shellSnapshot{Subshell: subshell, Active: active, InUse: inUse}
+	return shellSnapshot{Subshell: subshell, Active: active, PartEnv: partRuntimeEnv(index), InUse: inUse}
 }
 
 // shellRestartNeeded reports whether the running shell holds anything the
@@ -206,7 +218,7 @@ func snapshotFor(active string, index *shellIndex) shellSnapshot {
 // or an item it saw in use since it started that is no longer in use. Items
 // newly in use load live and need no restart.
 func shellRestartNeeded(started shellSnapshot, seen map[string]bool, current shellSnapshot) bool {
-	if started.Active != current.Active || started.Subshell != current.Subshell {
+	if started.Active != current.Active || started.Subshell != current.Subshell || started.PartEnv != current.PartEnv {
 		return true
 	}
 	now := make(map[string]bool, len(current.InUse))
@@ -269,34 +281,57 @@ func shellItemEnvFrom(base []string, item *shellItem) []string {
 	return append(env, "RYOKU_ITEM_DIR="+shellItemDir(item), "RYOKU_ITEM_ID="+item.ID)
 }
 
-// activeItemSig identifies the active item together with its unpacked dir, so
-// a new version of the same item is a new activation.
-func activeItemSig(index *shellIndex) string {
-	if index == nil || index.Active == "" {
-		return ""
+// hookedShellItems are the prepared items whose lifecycle hooks run: the
+// active item and every item in use for a contribution that requires its
+// runtime. Each is keyed by its unpacked dir too, so a new version of the same
+// item is a new activation. A packed item never ran its activate hook, and has
+// no scripts to run yet.
+func hookedShellItems(index *shellIndex) map[string]*shellItem {
+	hooked := map[string]*shellItem{}
+	if index == nil {
+		return hooked
 	}
-	return index.Active + "\x00" + shellItemDir(index.item(index.Active))
+	add := func(item *shellItem) {
+		if item != nil && item.Prepared {
+			hooked[shellItemKey(item)+"\x00"+shellItemDir(item)] = item
+		}
+	}
+	add(index.item(index.Active))
+	for i := range index.Items {
+		if index.Items[i].RuntimeInUse {
+			add(&index.Items[i])
+		}
+	}
+	return hooked
 }
 
+// runLifecycleTransition deactivates every hooked item the next index drops,
+// then activates every hooked item it adds.
 func runLifecycleTransition(previous, next *shellIndex) {
-	if activeItemSig(previous) == activeItemSig(next) {
-		return
-	}
-	// A packed item never ran its activate hook, and has no scripts to run yet.
-	if previous != nil {
-		if old := previous.item(previous.Active); old != nil && old.Prepared && old.Lifecycle.Deactivate != "" {
+	before, after := hookedShellItems(previous), hookedShellItems(next)
+	for _, key := range sortedShellKeys(before) {
+		if old := before[key]; after[key] == nil && old.Lifecycle.Deactivate != "" {
 			if err := runItemScript(old.Lifecycle.Deactivate, shellItemEnv(old)); err != nil {
 				log.Printf("ryoku-shell: deactivate shell item %s: %v", old.ID, err)
 			}
 		}
 	}
-	if next != nil {
-		if current := next.item(next.Active); current != nil && current.Prepared && current.Lifecycle.Activate != "" {
+	for _, key := range sortedShellKeys(after) {
+		if current := after[key]; before[key] == nil && current.Lifecycle.Activate != "" {
 			if err := runItemScript(current.Lifecycle.Activate, shellItemEnv(current)); err != nil {
 				log.Printf("ryoku-shell: activate shell item %s: %v", current.ID, err)
 			}
 		}
 	}
+}
+
+func sortedShellKeys(items map[string]*shellItem) []string {
+	keys := make([]string, 0, len(items))
+	for key := range items {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	return keys
 }
 
 func (d *daemon) activeBarStyle() string {
@@ -324,6 +359,7 @@ func (d *daemon) applyShellIndex(next *shellIndex) {
 	d.shellIndex = next
 	d.shellIndexMu.Unlock()
 	d.noteShellsInUse(next)
+	d.reconcilePartRuntimes(next)
 }
 
 // noteShellsInUse adds the in-use entries of a freshly loaded index to the set

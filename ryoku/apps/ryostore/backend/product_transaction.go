@@ -934,8 +934,11 @@ func syncProductDerivedState(journal productTransactionJournal, committed bool) 
 	case "plugins":
 		return writePluginIndexLocked()
 	case "subshells", "barstyles":
-		// The shells index is rebuilt once the transaction has committed; only
-		// selection fallbacks below belong to the transaction itself.
+		// The shells index is rebuilt once the transaction has committed; the
+		// item's colour schemes and selection fallbacks belong to it.
+		if err := syncShellColorschemes(journal); err != nil {
+			return err
+		}
 	default:
 		product, ok := shellQMLProductFor(journal.Category)
 		if !ok {

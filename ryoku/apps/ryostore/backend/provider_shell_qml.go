@@ -101,9 +101,27 @@ var (
 	}
 )
 
+var shellQMLProducts = []shellQMLProduct{launcherProducts, dockProducts, osdProducts, notificationProducts, sidebarProducts}
+
 func shellQMLProductFor(category string) (shellQMLProduct, bool) {
-	for _, product := range []shellQMLProduct{launcherProducts, dockProducts, osdProducts, notificationProducts, sidebarProducts} {
+	for _, product := range shellQMLProducts {
 		if product.category.ID == category {
+			return product, true
+		}
+	}
+	return shellQMLProduct{}, false
+}
+
+// shellQMLProductSelectedLike is the single-folder store category chosen by
+// the same setting as a component kind, so its products serve that kind too.
+func shellQMLProductSelectedLike(kind componentKind) (shellQMLProduct, bool) {
+	setting, ok := kind.selection()
+	if !ok {
+		return shellQMLProduct{}, false
+	}
+	for _, product := range shellQMLProducts {
+		flat, ok := selectionFor(product.category.ID)
+		if ok && flat.path() == setting.path() && flat.object == setting.object && flat.key == setting.key {
 			return product, true
 		}
 	}

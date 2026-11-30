@@ -70,6 +70,45 @@ new clock choice the next time its skin is applied or Ryoku updates. Skins not y
 present download into `~/.local/share/qylock/themes` first. The login/auth flow is
 untouched.
 
+## Store lock screens
+
+A store item can offer a whole lock screen as a `lockscreen` contribution
+(`[[provides.lockscreen]]` with an `entry`). Selecting one in Ryoku Settings
+(**Lock screen**) writes its id to `designs.lockscreen` in
+`~/.config/ryoku/shell.json`; empty means the skin above.
+
+At each lock, `lock.sh` looks the id up in
+`$XDG_STATE_HOME/ryoku/store/shells.json`: the item's `provides.lockscreen`
+row gives the entry file inside its prepared folder, and an item that declares
+`[shell] modules` gets the store's module folder (`moduleRoot`) on the QML
+import path. `lock_shell.qml` then loads the entry inside every lock surface,
+where the skin would be. It hands the entry two properties:
+
+| Property | What it is |
+|---|---|
+| `screen` | The output this surface covers. |
+| `lock` | `authenticate(password)`, `state` (`idle`, `busy`, `failed` or `ok`), `message`, `user`, `fingerprintAvailable`, `cancelFingerprint()`. |
+
+`lock.authenticate()` answers the same password conversation the skins use,
+and the fingerprint and security-key (touch) conversations keep running beside
+it, with the fingerprint overlay and layout badge drawn above the entry as
+they are above any skin. A security key that asks for a PIN is not offered:
+only a skin draws the key's state. The session lock, the secure proof, unlock
+and the sleep block stay with `lock_shell.qml` and the daemon.
+
+The lock never stays up without a working prompt. The skin comes back on
+every surface at once when the selection is not installed and prepared, the
+entry fails to load, or the entry holds no password field (a `TextInput` with
+a password echo mode) 1.5s after it loads. A lock client that fails while an
+entry is loaded runs the skin for the rest of that lock.
+
+The entry runs inside the lock process, so it is trusted code, not a
+sandbox: it could reach anything the lock process can. Store review is the
+gate, and an entry only ever runs because the user selected it. The
+contract keeps it away from PAM: it gets `lock`, not the conversations, and
+the password it passes to `authenticate()` goes straight to the password
+conversation.
+
 ## Keyboard layout
 
 Both screens can be reached with a layout other than the one a password was set

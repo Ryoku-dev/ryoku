@@ -617,8 +617,9 @@ Item {
             state.launcherOpen = open === true;
     }
 
+    // the shell route, so an overview chosen in Hub opens instead of the compositor's
     function toggleOverview() {
-        Wm.toggleOverview();
+        ShellState.requestSurface("overview", scene.screenName, undefined);
     }
 
     function toggleClipboard() {

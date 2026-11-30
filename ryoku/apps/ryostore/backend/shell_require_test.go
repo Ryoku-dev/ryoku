@@ -19,16 +19,15 @@ func requirementKeys(requirements []shellRequirement) []string {
 func TestShellsRequireListsInstallsAndFallsBack(t *testing.T) {
 	f := newShellFixture(t)
 	f.addShipped("orpheus", shippedTOML("orpheus"))
-	writeShellTestFile(t, f.shipped+"/modules/launcher/catalog.json", `{"version":1,"default":"hero","variants":[]}`, 0o644)
 	f.addCatalogueItem("subshells", "python", testShellManifest(), defaultShellFiles(), nil)
 	spotlight := testShellManifest()
-	spotlight.Provides.Launcher = []ShellLauncherContribution{{ID: "spotlight", Name: "Spotlight", Entry: "qml/Scene.qml"}}
+	spotlight.Provides["launcher"] = []ShellContribution{{ID: "spotlight", Name: "Spotlight", Entry: "qml/Scene.qml"}}
 	f.addCatalogueItem("subshells", "iris", spotlight, defaultShellFiles(), func(entry *ProductEntry) {
 		entry.DownloadPaused = true
 		entry.DownloadPauseReason = "Being reworked."
 	})
 	kit := testShellManifest()
-	kit.Provides.DesktopWidgets = []ShellDesktopWidgetContribution{{
+	kit.Provides["desktopWidgets"] = []ShellContribution{{
 		ID: "kit", Widget: "qml/Scene.qml", Roster: "qml/roster.json",
 		RosterRecords: []map[string]any{{"id": "clock", "prefix": "kitClock", "label": "Clock", "kind": "clock", "sizes": []any{}}},
 	}}
@@ -70,10 +69,10 @@ func TestShellsRequireListsInstallsAndFallsBack(t *testing.T) {
 		t.Fatalf("fell back = %v", got)
 	}
 	shell := f.readConfig("shell.json")
-	if shell["barStyle"] != "python" || shell["dock"].(map[string]any)["design"] != defaultDockDesign {
+	if shell["barStyle"] != "python" || shell["dock"].(map[string]any)["design"] != "ryoku" {
 		t.Fatalf("shell.json = %v", shell)
 	}
-	if launcher := f.readConfig("launcher.json"); launcher["variant"] != "hero" {
+	if launcher := f.readConfig("launcher.json"); launcher["variant"] != "" {
 		t.Fatalf("launcher.json = %v", launcher)
 	}
 	widgets := f.readConfig("widgets.json")
@@ -135,8 +134,8 @@ func TestShellsRequireNeverInstallsRetiredOfferings(t *testing.T) {
 				f := newShellFixture(t)
 				f.addShipped("orpheus", shippedTOML("orpheus"))
 				shell := testShellManifest()
-				shell.Provides.Dock = []ShellDockContribution{{ID: id + "-dock", Name: "Old dock", Entry: "qml/Scene.qml"}}
-				shell.Provides.Launcher = []ShellLauncherContribution{{ID: id + "-search", Name: "Old search", Entry: "qml/Scene.qml"}}
+				shell.Provides["dock"] = []ShellContribution{{ID: id + "-dock", Name: "Old dock", Entry: "qml/Scene.qml"}}
+				shell.Provides["launcher"] = []ShellContribution{{ID: id + "-search", Name: "Old search", Entry: "qml/Scene.qml"}}
 				f.addCatalogueItem("barstyles", id, shell, defaultShellFiles(), nil)
 				if cached {
 					for _, category := range []string{"barstyles", "subshells"} {

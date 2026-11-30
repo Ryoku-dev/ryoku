@@ -44,6 +44,7 @@ func newShellFixture(t *testing.T) *shellFixture {
 		entries:   map[string][]ProductEntry{},
 	}
 	t.Setenv("RYOSTORE_SHIPPED_ROOT", fixture.shipped)
+	writeShellTestFile(t, filepath.Join(fixture.shipped, "components.json"), string(repoComponentKinds(t)), 0o644)
 	t.Setenv("RYOSTORE_REVAMPED_BASE", fixture.catalogue)
 	stubPackageManager(t, "pacman")
 	fixture.writeRegistry("subshells")
@@ -59,10 +60,7 @@ func testShellManifest() ShellManifest {
 	return ShellManifest{
 		Entry: "qml/Scene.qml", FrameHost: "each", Owns: []string{}, Modules: []string{},
 		Settings: ShellSettings{Args: []string{}},
-		Provides: ShellProvides{
-			Dock: []ShellDockContribution{}, Launcher: []ShellLauncherContribution{},
-			DesktopWidgets: []ShellDesktopWidgetContribution{},
-		},
+		Provides: ShellProvides{},
 	}
 }
 
@@ -108,7 +106,7 @@ func (f *shellFixture) addCatalogueItem(category, id string, shell ShellManifest
 		Preview: "preview.webp", Manifest: "manifest.json", ManifestSHA256: testSHA(raw),
 		Upstream: "https://example.invalid/" + id,
 	}
-	if summary := shellProvidesSummary(shell.Provides); len(summary.Dock)+len(summary.Launcher)+len(summary.DesktopWidgets) > 0 {
+	if summary := shellProvidesSummary(shell.Provides); len(summary) > 0 {
 		entry.Provides = &summary
 	}
 	if edit != nil {

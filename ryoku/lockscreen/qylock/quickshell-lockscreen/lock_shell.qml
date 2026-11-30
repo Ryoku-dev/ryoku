@@ -2,7 +2,8 @@
 //
 // This is the entry point for the lock screen launched by `ryoku-shell lock`.
 // It creates a secure Wayland session lock and loads the selected qylock theme
-// (default: clockwork/orbital).
+// (default: clockwork/orbital), or the store lockscreen contribution that
+// lock.sh resolved from shell.json designs.lockscreen.
 //
 // Authentication integration:
 //   - The SddmShim provides password and fingerprint PAM conversations
@@ -56,6 +57,75 @@ ShellRoot {
     readonly property string proofToken: Quickshell.env("QYLOCK_PROOF_TOKEN") || ""
     readonly property string sessionId: Quickshell.env("XDG_SESSION_ID") || ""
 
+    // ── store lockscreen contribution ───────────────────────────────────────
+    // lock.sh resolves the selected contribution to an entry file. It draws in
+    // each lock surface in place of the skin and signs in only through
+    // `lockApi`; a load error or a missing password field brings the skin back
+    // on every surface at once.
+    readonly property string componentId: Quickshell.env("RYOKU_LOCK_COMPONENT_ID") || ""
+    readonly property string componentEntry: Quickshell.env("RYOKU_LOCK_COMPONENT_ENTRY") || ""
+    property bool componentBroken: false
+    readonly property bool componentActive: componentEntry !== "" && !componentBroken
+
+    function componentFailed(reason) {
+        if (componentBroken)
+            return
+        console.warn("lockscreen", componentId + ":", reason + "; using the skin")
+        componentBroken = true
+    }
+
+    function hasPasswordField(item) {
+        if (!item)
+            return false
+        if (item.echoMode === TextInput.Password || item.echoMode === TextInput.NoEcho ||
+                item.echoMode === TextInput.PasswordEchoOnEdit)
+            return true
+        const childItems = item.children || []
+        for (let i = 0; i < childItems.length; ++i) {
+            if (hasPasswordField(childItems[i]))
+                return true
+        }
+        return false
+    }
+
+    // The `lock` object a contribution receives. It feeds the shim's password
+    // conversation and reads its fingerprint state; PAM stays behind it.
+    QtObject {
+        id: lockApi
+        property string state: "idle" // idle | busy | failed | ok
+        property string message: ""
+        readonly property string user: Quickshell.env("USER") || ""
+        readonly property bool fingerprintAvailable: sddmShim.fingerprintReady &&
+            sddmShim.fingerprintState !== "unavailable"
+
+        function authenticate(password) {
+            if (lockApi.state === "busy" || lockApi.state === "ok")
+                return
+            const typed = String(password || "")
+            lockApi.message = ""
+            if (typed !== "")
+                lockApi.state = "busy"
+            sddmShim.sddm.login(lockApi.user, typed, 0)
+        }
+
+        function cancelFingerprint() {
+            sddmShim.cancelFingerprint()
+        }
+    }
+
+    Connections {
+        target: sddmShim.sddm
+        function onLoginFailed() {
+            // a failure after "ok" is the unlock helper giving up, not the password
+            lockApi.message = lockApi.state === "ok" ? I18n.tr("Try again") : I18n.tr("Wrong password")
+            lockApi.state = "failed"
+        }
+        function onLoginSucceeded() {
+            lockApi.message = ""
+            lockApi.state = "ok"
+        }
+    }
+
     function startProofOperation() {
         if (proofProcess.running || unlockProcess.running || relockProcess.running ||
                 proofPendingAction === "")
@@ -98,8 +168,12 @@ ShellRoot {
         authenticated = false
         sddmShim.armWhenReady = false
         sddmShim.resetAuth()
-        if (showFailure)
+        if (showFailure) {
             sddmShim.sddm.loginFailed()
+        } else {
+            lockApi.state = "idle"
+            lockApi.message = ""
+        }
         proofPublished = false
         relockPending = lockSecure
         requestProof(lockSecure ? "publish" : "clear")
@@ -188,7 +262,8 @@ ShellRoot {
                 return
             }
             let delay = 100
-            if (activeTheme.includes("clockwork") && sddmShim.config.enableWindup === "true") {
+            if (!shellRoot.componentActive && activeTheme.includes("clockwork") &&
+                    sddmShim.config.enableWindup === "true") {
                 // A password win answers after the wind-up already played, so
                 // only the 560 ms reveal remains; a sensor win starts the full
                 // wind-up at this instant (1600 ms + blast + reveal).
@@ -220,6 +295,11 @@ ShellRoot {
 
     Connections {
         target: sddmShim
+        // a conversation torn down mid-answer never reports back
+        function onArmWhenReadyChanged() {
+            if (!sddmShim.armWhenReady && lockApi.state === "busy")
+                lockApi.state = "idle"
+        }
         function onLoginSessionActiveChanged() {
             if (sddmShim.loginSessionActive) {
                 shellRoot.armAuthenticationIfSafe()
@@ -371,6 +451,38 @@ ShellRoot {
                         id: lockSurface
                         color: "black"
 
+                        // The selected store lockscreen, given this screen and
+                        // lockApi. It must hold a password field (a TextInput
+                        // with a password echo mode) once loaded.
+                        Component {
+                            id: contributionComponent
+                            Loader {
+                                id: contribution
+                                anchors.fill: parent
+                                focus: true
+                                Component.onCompleted: setSource("file://" + shellRoot.componentEntry,
+                                    { screen: lockSurface.screen, lock: lockApi })
+                                onLoaded: {
+                                    if (item.screen !== undefined)
+                                        item.screen = Qt.binding(() => lockSurface.screen);
+                                    promptCheck.restart();
+                                    Qt.callLater(() => forceActiveFocus(Qt.OtherFocusReason));
+                                }
+                                onStatusChanged: {
+                                    if (status === Loader.Error)
+                                        shellRoot.componentFailed("failed to load " + shellRoot.componentEntry);
+                                }
+                                Timer {
+                                    id: promptCheck
+                                    interval: 1500
+                                    onTriggered: {
+                                        if (!shellRoot.hasPasswordField(contribution.item))
+                                            shellRoot.componentFailed("no password field");
+                                    }
+                                }
+                            }
+                        }
+
                         function focusTheme() {
                             Qt.callLater(function() {
                                 if (lockSurface.visible && themeSurface.status === Loader.Ready)
@@ -401,7 +513,7 @@ ShellRoot {
                                 id: themeSurface
                                 anchors.fill: parent
                                 focus: true
-                                sourceComponent: themeComponent
+                                sourceComponent: shellRoot.componentActive ? contributionComponent : themeComponent
                                 onLoaded: lockSurface.focusTheme()
                                 // keyboards that return after a paused session never reactivate the window
                                 onActiveFocusChanged: {

@@ -24,11 +24,8 @@ var (
 	productColorPattern = regexp.MustCompile(`^#[0-9A-Fa-f]{6}$`)
 )
 
-type ProductProvides struct {
-	Dock           []string `json:"dock,omitempty"`
-	Launcher       []string `json:"launcher,omitempty"`
-	DesktopWidgets []string `json:"desktopWidgets,omitempty"`
-}
+// ProductProvides lists the contribution ids an item offers, by kind.
+type ProductProvides map[string][]string
 
 type ShellSettings struct {
 	IPC              string   `json:"ipc" toml:"ipc"`
@@ -38,36 +35,28 @@ type ShellSettings struct {
 	RequiresSubshell bool     `json:"requiresSubshell,omitempty" toml:"requiresSubshell"`
 }
 
-type ShellDockContribution struct {
-	Screenshots []string `json:"screenshots,omitempty" toml:"screenshots"`
-	ID          string   `json:"id" toml:"id"`
-	Name        string   `json:"name" toml:"name"`
-	Entry       string   `json:"entry" toml:"entry"`
-	Options     string   `json:"options,omitempty" toml:"options"`
+// ShellContribution is one [[provides.<kind>]] row. A desktop widget set names
+// its widget and roster; a data kind names a file under data/ and carries its
+// content inline in Data, as a widget set carries RosterRecords, so nothing is
+// read from a packed item.
+type ShellContribution struct {
+	Screenshots     []string         `json:"screenshots,omitempty" toml:"screenshots"`
+	ID              string           `json:"id" toml:"id"`
+	Name            string           `json:"name,omitempty" toml:"name"`
+	Description     string           `json:"description,omitempty" toml:"description"`
+	Entry           string           `json:"entry,omitempty" toml:"entry"`
+	File            string           `json:"file,omitempty" toml:"file"`
+	Preview         string           `json:"preview,omitempty" toml:"preview"`
+	Options         string           `json:"options,omitempty" toml:"options"`
+	RequiresRuntime bool             `json:"requiresRuntime,omitempty" toml:"requiresRuntime"`
+	Widget          string           `json:"widget,omitempty" toml:"widget"`
+	Roster          string           `json:"roster,omitempty" toml:"roster"`
+	RosterRecords   []map[string]any `json:"rosterRecords,omitempty" toml:"-"`
+	Data            any              `json:"data,omitempty" toml:"-"`
 }
 
-type ShellLauncherContribution struct {
-	Screenshots []string `json:"screenshots,omitempty" toml:"screenshots"`
-	ID          string   `json:"id" toml:"id"`
-	Name        string   `json:"name" toml:"name"`
-	Description string   `json:"description" toml:"description"`
-	Entry       string   `json:"entry" toml:"entry"`
-	Preview     string   `json:"preview" toml:"preview"`
-}
-
-type ShellDesktopWidgetContribution struct {
-	ID            string           `json:"id" toml:"id"`
-	Widget        string           `json:"widget" toml:"widget"`
-	Options       string           `json:"options,omitempty" toml:"options"`
-	Roster        string           `json:"roster" toml:"roster"`
-	RosterRecords []map[string]any `json:"rosterRecords" toml:"-"`
-}
-
-type ShellProvides struct {
-	Dock           []ShellDockContribution          `json:"dock"`
-	Launcher       []ShellLauncherContribution      `json:"launcher"`
-	DesktopWidgets []ShellDesktopWidgetContribution `json:"desktopWidgets"`
-}
+// ShellProvides maps a kind from components.json to the item's contributions.
+type ShellProvides map[string][]ShellContribution
 
 type ShellLifecycle struct {
 	Activate   string `json:"activate,omitempty" toml:"activate"`
@@ -355,10 +344,10 @@ func validateProductEntry(category string, entry ProductEntry) error {
 		}
 	}
 	if entry.Provides != nil {
-		for kind, ids := range map[string][]string{
-			"dock": entry.Provides.Dock, "launcher": entry.Provides.Launcher,
-			"desktopWidgets": entry.Provides.DesktopWidgets,
-		} {
+		for kind, ids := range *entry.Provides {
+			if !componentKindIDPattern.MatchString(kind) {
+				return fmt.Errorf("%s: invalid contribution kind %q", label, kind)
+			}
 			seen := map[string]bool{}
 			for _, id := range ids {
 				if !productIDPattern.MatchString(id) || seen[id] {
@@ -509,47 +498,8 @@ func validateShellManifest(label string, shell ShellManifest) error {
 			return fmt.Errorf("%s: invalid shell setting", label)
 		}
 	}
-	seen := map[string]bool{}
-	for _, dock := range shell.Provides.Dock {
-		if err := validateShellScreenshots(label, dock.Screenshots); err != nil {
-			return err
-		}
-		if !productIDPattern.MatchString(dock.ID) || dock.Name == "" || !validProductPath(dock.Entry) || seen["dock/"+dock.ID] {
-			return fmt.Errorf("%s: invalid dock contribution %q", label, dock.ID)
-		}
-		seen["dock/"+dock.ID] = true
-		if dock.Options != "" && (!validProductPath(dock.Options) || !strings.HasPrefix(dock.Options, "qml/") || !strings.HasSuffix(dock.Options, ".qml")) {
-			return fmt.Errorf("%s: invalid dock options %q", label, dock.Options)
-		}
-	}
-	for _, launcher := range shell.Provides.Launcher {
-		if err := validateShellScreenshots(label, launcher.Screenshots); err != nil {
-			return err
-		}
-		if !productIDPattern.MatchString(launcher.ID) || launcher.Name == "" || !validProductPath(launcher.Entry) || seen["launcher/"+launcher.ID] {
-			return fmt.Errorf("%s: invalid launcher contribution %q", label, launcher.ID)
-		}
-		if launcher.Preview != "" && !validProductPath(launcher.Preview) {
-			return fmt.Errorf("%s: invalid launcher preview %q", label, launcher.Preview)
-		}
-		seen["launcher/"+launcher.ID] = true
-	}
-	for _, widgets := range shell.Provides.DesktopWidgets {
-		if !productIDPattern.MatchString(widgets.ID) || !validProductPath(widgets.Widget) || seen["desktopWidgets/"+widgets.ID] {
-			return fmt.Errorf("%s: invalid desktop widget contribution %q", label, widgets.ID)
-		}
-		if widgets.Options != "" && !validProductPath(widgets.Options) {
-			return fmt.Errorf("%s: invalid desktop widget options %q", label, widgets.Options)
-		}
-		if widgets.Roster != "" && !validProductPath(widgets.Roster) {
-			return fmt.Errorf("%s: invalid desktop widget roster %q", label, widgets.Roster)
-		}
-		seen["desktopWidgets/"+widgets.ID] = true
-	}
-	for kind, id := range shell.Preset {
-		if (kind != "launcher" && kind != "dock") || !seen[kind+"/"+id] {
-			return fmt.Errorf("%s: preset %s %q is not provided by this item", label, kind, id)
-		}
+	if err := validateShellContributions(label, shell); err != nil {
+		return err
 	}
 	for name, command := range map[string]string{
 		"activate": shell.Lifecycle.Activate, "deactivate": shell.Lifecycle.Deactivate,

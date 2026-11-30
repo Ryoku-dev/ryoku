@@ -127,6 +127,12 @@ Singleton {
     property int notificationMs: 0
     // osdScale: the active item's size for Ryoku's shipped OSD panel.
     property real osdScale: 1
+    // kinds: the component-kind table shells-sync copies from components.json
+    // (one row per kind: id, family, select {file, key}, builtin, owns, ...).
+    readonly property var kinds: root.index && Array.isArray(root.index.kinds) ? root.index.kinds : []
+    // kind+selection pairs already handed to a sync, so a selection that never
+    // prepares asks once instead of on every re-read of shells.json
+    property var syncAsked: ({})
 
     function parse(raw) {
         try {
@@ -169,8 +175,6 @@ Singleton {
     }
 
     function contributions(kind) {
-        if (["dock", "launcher", "desktopWidgets"].indexOf(kind) < 0)
-            return [];
         const result = [];
         const items = root.index && Array.isArray(root.index.items)
             ? root.index.items : [];
@@ -189,7 +193,9 @@ Singleton {
                     entryUrl: prepared ? root.url(record, contribution.entry) : "",
                     previewUrl: prepared ? root.url(record, contribution.preview) : "",
                     widgetUrl: prepared ? root.url(record, contribution.widget) : "",
-                    optionsUrl: prepared ? root.url(record, contribution.options) : "",
+                    optionsUrl: prepared && typeof contribution.options === "string"
+                        ? root.url(record, contribution.options) : "",
+                    options: contribution.options ?? null,
                     roster: Array.isArray(contribution.roster) ? contribution.roster : [],
                     prepared: prepared,
                     record: record
@@ -199,10 +205,51 @@ Singleton {
         return result;
     }
 
+    function kind(id) {
+        const wanted = String(id || "");
+        return root.kinds.find(row => String(row?.id || "") === wanted) ?? null;
+    }
+
+    // The contribution selected for a kind, once it is installed and prepared:
+    // { item, id, name, entry, options, family }. null means Ryoku's own: no
+    // selection, the builtin value, a kind read outside shell.json, or a
+    // selection still pending (which asks shells-sync to prepare it).
+    function selected(kindId) {
+        const row = root.kind(kindId);
+        if (row === null || String(row.select?.file || "") !== "shell")
+            return null;
+        const value = Config.value(String(row.select?.key || ""));
+        const id = typeof value === "string" ? value : "";
+        if (id === "" || id === String(row.builtin ?? ""))
+            return null;
+        const choice = root.contributions(row.id).find(c => c.id === id) ?? null;
+        if (choice === null || !choice.prepared || choice.entryUrl === "") {
+            const asked = row.id + "=" + id;
+            if (root.indexRead && !root.syncAsked[asked]) {
+                root.syncAsked[asked] = true;
+                root.requestSync();
+            }
+            return null;
+        }
+        return {
+            item: choice.itemId,
+            id: choice.id,
+            name: choice.name,
+            entry: choice.entryUrl,
+            options: choice.options,
+            family: String(row.family || "")
+        };
+    }
+
     // An item owns a surface while it is running, lists it in "owns", and the
-    // shell.json switch it names in "ownsSetting" (if any) is not false.
+    // shell.json switch it names in "ownsSetting" (if any) is not false. A
+    // kind whose row names the surface in "owns" takes it too while a
+    // contribution of that kind is selected and prepared.
     function owns(surface) {
         const name = String(surface || "");
+        if (name !== "" && root.kinds.some(row => String(row?.owns || "") === name
+                && root.selected(row.id) !== null))
+            return true;
         const fullOwns = String(root.subshellEntry) !== "" && root.subshellItem
             && Array.isArray(root.subshellItem.subshellOwns) ? root.subshellItem.subshellOwns : [];
         if (fullOwns.indexOf(name) >= 0) {

@@ -165,6 +165,9 @@ func setShellComponentMetadata(item *Item, shell ShellManifest) {
 	}
 	item.Metadata["standaloneBar"] = shell.StandaloneBar
 	item.Metadata["componentsOnly"] = shell.ComponentsOnly
+	if retiredOffering(item.Category, item.ID) {
+		item.Metadata["retired"] = true
+	}
 }
 
 func shellItemActive(category, id string, shell ShellManifest, selections shellSelections) bool {
@@ -180,12 +183,8 @@ func shellItemActive(category, id string, shell ShellManifest, selections shellS
 			return false
 		}
 	}
-	for kind, id := range shell.Preset {
-		if kind == "dock" && selections.Dock != id || kind == "launcher" && selections.Launcher != id {
-			return false
-		}
-	}
-	return true
+	preset, err := defaultSubshellPreset(id, shell)
+	return err == nil && presetSelected(preset.Components, selections)
 }
 
 func fileExists(path string) bool {
@@ -237,15 +236,16 @@ func (p shellItemProvider) Remove(ctx context.Context, id string) error {
 }
 
 func shellProvidesSummary(provides ShellProvides) ProductProvides {
-	summary := ProductProvides{Dock: []string{}, Launcher: []string{}, DesktopWidgets: []string{}}
-	for _, item := range provides.Dock {
-		summary.Dock = append(summary.Dock, item.ID)
-	}
-	for _, item := range provides.Launcher {
-		summary.Launcher = append(summary.Launcher, item.ID)
-	}
-	for _, item := range provides.DesktopWidgets {
-		summary.DesktopWidgets = append(summary.DesktopWidgets, item.ID)
+	summary := ProductProvides{}
+	for kind, rows := range provides {
+		if len(rows) == 0 {
+			continue
+		}
+		ids := make([]string, 0, len(rows))
+		for _, row := range rows {
+			ids = append(ids, row.ID)
+		}
+		summary[kind] = ids
 	}
 	return summary
 }

@@ -9,13 +9,13 @@ import (
 
 func TestShellDockOptionsAreResolvedOnlyForPreparedItems(t *testing.T) {
 	item := shellInventoryItem{Source: "store", Category: "subshells", ID: "paper", Digest: "test", Prepared: true}
-	item.Shell.Provides.Dock = []ShellDockContribution{{ID: "paper", Name: "Paper", Entry: "qml/Dock.qml", Options: "qml/Options.qml"}}
-	row := shellIndexRecord(item).Provides.Dock[0]
+	item.Shell.Provides = ShellProvides{"dock": {{ID: "paper", Name: "Paper", Entry: "qml/Dock.qml", Options: "qml/Options.qml"}}}
+	row := shellIndexRecord(item).Provides["dock"][0]
 	if !filepath.IsAbs(row.Options) || !strings.HasSuffix(row.Options, "/qml/Options.qml") {
 		t.Fatalf("unresolved dock options: %#v", row)
 	}
 	item.Prepared = false
-	if row := shellIndexRecord(item).Provides.Dock[0]; row.Options != "" {
+	if row := shellIndexRecord(item).Provides["dock"][0]; row.Options != "" {
 		t.Fatalf("packed item exposed executable settings: %#v", row)
 	}
 }

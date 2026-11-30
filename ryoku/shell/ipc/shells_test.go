@@ -383,3 +383,38 @@ func TestRyostoreBesideTheDaemonWinsOverPath(t *testing.T) {
 		t.Fatalf("got %q, want the sibling %q", got, sibling)
 	}
 }
+
+func TestShellSelectionSigFollowsEveryDesign(t *testing.T) {
+	base := shellSelectionSig([]byte(`{"barStyle":"orpheus","designs":{"osd":"ryoku","clipboard":"glass"}}`))
+	if reordered := shellSelectionSig([]byte(`{"designs":{"clipboard":"glass","osd":"ryoku"},"barStyle":"orpheus","unrelated":1}`)); reordered != base {
+		t.Fatalf("key order or an unrelated key changed the sig: %q vs %q", reordered, base)
+	}
+	if changed := shellSelectionSig([]byte(`{"barStyle":"orpheus","designs":{"osd":"ryoku","clipboard":"paper"}}`)); changed == base {
+		t.Fatal("a new clipboard selection kept the sig")
+	}
+	if added := shellSelectionSig([]byte(`{"barStyle":"orpheus","designs":{"osd":"ryoku","clipboard":"glass","overview":"grid"}}`)); added == base {
+		t.Fatal("a newly selected kind kept the sig")
+	}
+}
+
+func TestLifecycleRunsForItemsWhoseContributionRequiresRuntime(t *testing.T) {
+	oldRunner := runItemScript
+	t.Cleanup(func() { runItemScript = oldRunner })
+	events := []string{}
+	runItemScript = func(path string, env []string, args ...string) error {
+		events = append(events, filepath.Base(path))
+		return nil
+	}
+	parts := shellItem{ID: "parts", Category: "subshells", Dir: "/items/parts", InUse: true, Prepared: true,
+		Lifecycle: shellLifecycle{Activate: "/hooks/activate-parts", Deactivate: "/hooks/deactivate-parts"}}
+	without := &shellIndex{Active: "base", Items: []shellItem{parts}}
+	parts.RuntimeInUse = true
+	with := &shellIndex{Active: "base", Items: []shellItem{parts}}
+
+	runLifecycleTransition(without, with)
+	runLifecycleTransition(with, with)
+	runLifecycleTransition(with, without)
+	if want := []string{"activate-parts", "deactivate-parts"}; !reflect.DeepEqual(events, want) {
+		t.Fatalf("lifecycle = %v, want %v", events, want)
+	}
+}

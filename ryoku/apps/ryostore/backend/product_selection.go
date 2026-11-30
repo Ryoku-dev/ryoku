@@ -104,6 +104,18 @@ func (s productSelection) applyFallback(id, token string) error {
 	})
 }
 
+// reset moves the setting to its fallback while it still names id.
+func (s productSelection) reset(id string) error {
+	return mutateConfigState(s.path(), func(state map[string]any) bool {
+		holder := s.holder(state)
+		if holder == nil || holder[s.key] != id || id == s.fallback {
+			return false
+		}
+		holder[s.key] = s.fallback
+		return true
+	})
+}
+
 func (s productSelection) finishFallback(id, token string, committed bool) error {
 	return mutateConfigState(s.path(), func(state map[string]any) bool {
 		marker, owned := state[s.marker].(string)

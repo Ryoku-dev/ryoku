@@ -9,7 +9,12 @@ Scope {
 
     required property var modelData
 
-    readonly property string notificationUrl: Designs.notificationUrl
+    // The selected notification contribution's card comes first, then a flat
+    // store card; either draws in Ryoku's column, which keeps the server.
+    readonly property var selection: Shells.selected("notification")
+    readonly property string designName: popupHost.selection ? String(popupHost.selection.id) : Designs.notification
+    readonly property string notificationUrl: popupHost.selection
+        ? String(popupHost.selection.entry) : Designs.notificationUrl
     property string failedNotificationUrl: ""
     onNotificationUrlChanged: popupHost.failedNotificationUrl = ""
     // mirrored here so the loader never reads its own item

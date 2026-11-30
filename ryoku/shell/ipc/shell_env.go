@@ -150,7 +150,23 @@ func (d *daemon) activeShellItem() *shellItem {
 	return item
 }
 
-// shellQsEnv is the resident shell's environment: qsEnv plus the active item's env.
+// shellQsEnv is the resident shell's environment: qsEnv plus the env of every
+// item in use for a part that requires its runtime, then the active item's,
+// which wins a key they share.
 func (d *daemon) shellQsEnv() []string {
-	return withItemEnv(qsEnv(), d.activeShellItem())
+	env := qsEnv()
+	for _, item := range partRuntimeItems(d.currentShellIndex()) {
+		env = withItemEnv(env, item)
+	}
+	return withItemEnv(env, d.activeShellItem())
+}
+
+// partRuntimeEnv is the env the part items add to the shell, which only a
+// restart applies.
+func partRuntimeEnv(index *shellIndex) string {
+	env := []string{}
+	for _, item := range partRuntimeItems(index) {
+		env = append(env, itemEnv(item)...)
+	}
+	return strings.Join(env, "\x00")
 }

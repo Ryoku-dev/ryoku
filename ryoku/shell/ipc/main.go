@@ -125,6 +125,9 @@ func sendCommand(line string) error {
 		if len(fields) > 0 && fields[0] == "hub" {
 			return directHub(fields[1:])
 		}
+		if len(fields) > 0 && fields[0] == "settings" {
+			return directHub(append([]string{"open"}, fields[1:]...))
+		}
 	}
 	if err != nil {
 		return err
@@ -169,7 +172,7 @@ func usage() {
 	fmt.Fprintln(os.Stderr, "usage:")
 	fmt.Fprintln(os.Stderr, "  ryoku-shell daemon")
 	fmt.Fprintln(os.Stderr, "  ryoku-shell <launcher|clipboard|settings|cheatsheet|tools>")
-	fmt.Fprintln(os.Stderr, "  ryoku-shell overview")
+	fmt.Fprintln(os.Stderr, "  ryoku-shell <overview|power|wallpaper-picker>")
 	fmt.Fprintln(os.Stderr, "  ryoku-shell plugin <id>")
 	fmt.Fprintln(os.Stderr, "  ryoku-shell <visualizer|visualizer-overlay>")
 	fmt.Fprintln(os.Stderr, "  ryoku-shell lock")

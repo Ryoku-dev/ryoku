@@ -53,11 +53,9 @@ type shellItemFile struct {
 		Settings       ShellSettings     `toml:"settings"`
 		Env            map[string]string `toml:"env"`
 	} `toml:"shell"`
-	Provides struct {
-		Dock           []ShellDockContribution          `toml:"dock"`
-		Launcher       []ShellLauncherContribution      `toml:"launcher"`
-		DesktopWidgets []ShellDesktopWidgetContribution `toml:"desktopWidgets"`
-	} `toml:"provides"`
+	// Provides is keyed by kind; validateShellManifest rejects a kind
+	// components.json does not list, and decoding rejects unknown row fields.
+	Provides  ShellProvides  `toml:"provides"`
 	Lifecycle ShellLifecycle `toml:"lifecycle"`
 	Runtime   ShellRuntime   `toml:"runtime"`
 }
@@ -65,21 +63,23 @@ type shellItemFile struct {
 // shellInventoryItem is one subshell on this machine: shipped
 // with Ryoku (Metadata from its item.toml) or installed from the store
 // (Receipt). Dir is shell-root relative for shipped items and the absolute
-// unpacked folder for store items once they are prepared.
+// unpacked folder for store items once they are prepared. RuntimeInUse marks
+// an item in use through a selected contribution that sets requiresRuntime.
 type shellInventoryItem struct {
-	ID       string
-	Category string
-	Source   string
-	Name     string
-	Version  string
-	Summary  string
-	Dir      string
-	Shell    ShellManifest
-	Metadata *shellItemFile
-	Receipt  *Receipt
-	InUse    bool
-	Prepared bool
-	Digest   string
+	ID           string
+	Category     string
+	Source       string
+	Name         string
+	Version      string
+	Summary      string
+	Dir          string
+	Shell        ShellManifest
+	Metadata     *shellItemFile
+	Receipt      *Receipt
+	InUse        bool
+	RuntimeInUse bool
+	Prepared     bool
+	Digest       string
 }
 
 func shellConfigRoot() string {
@@ -104,12 +104,11 @@ func shellItemFromTOML(path, category, expectedID string) (shellItemFile, error)
 	if item.Preview == "" {
 		item.Preview = "preview.webp"
 	}
-	item.Shell.Settings.Args = nonNilStrings(item.Shell.Settings.Args)
 	shell := item.shellManifest()
-	if err := loadShellRosterRecords(filepath.Dir(path), &shell); err != nil {
+	if err := loadShellInlineData(filepath.Dir(path), &shell); err != nil {
 		return item, err
 	}
-	item.Provides.DesktopWidgets = shell.Provides.DesktopWidgets
+	item.Provides = shell.Provides
 	if err := validateShellManifest(category+"/"+expectedID, shell); err != nil {
 		return item, err
 	}
@@ -123,40 +122,50 @@ func (item shellItemFile) shellManifest() ShellManifest {
 		ComponentsOnly: item.Shell.ComponentsOnly, StandaloneBar: item.Shell.StandaloneBar, Preset: item.Shell.Preset,
 		Entry: item.Shell.Entry, FrameHost: item.Shell.FrameHost,
 		Owns: nonNilStrings(item.Shell.Owns), OwnsSetting: nonNilSettings(item.Shell.OwnsSetting),
-		Modules:  nonNilStrings(item.Shell.Modules),
-		Settings: item.Shell.Settings,
-		Provides: ShellProvides{
-			Dock: nonNilDocks(item.Provides.Dock), Launcher: nonNilLaunchers(item.Provides.Launcher),
-			DesktopWidgets: nonNilDesktopWidgets(item.Provides.DesktopWidgets),
-		},
+		Modules:   nonNilStrings(item.Shell.Modules),
+		Settings:  item.Shell.Settings,
+		Provides:  nonNilProvides(item.Provides),
 		Lifecycle: item.Lifecycle, Runtime: item.Runtime, Env: nonNilSettings(item.Shell.Env),
 	}
 }
 
-func loadShellRosterRecords(root string, shell *ShellManifest) error {
-	for index := range shell.Provides.DesktopWidgets {
-		widgets := &shell.Provides.DesktopWidgets[index]
-		if widgets.Roster == "" {
-			if widgets.RosterRecords == nil {
-				widgets.RosterRecords = []map[string]any{}
+// loadShellInlineData reads each widget set's roster and each data
+// contribution's file from a shipped item's folder into the manifest, the form
+// a store manifest carries them in.
+func loadShellInlineData(root string, shell *ShellManifest) error {
+	for _, rows := range shell.Provides {
+		for index := range rows {
+			row := &rows[index]
+			if row.Roster != "" {
+				var records []map[string]any
+				if err := readShellItemJSON(root, row.Roster, &records); err != nil {
+					return err
+				}
+				if records == nil {
+					return fmt.Errorf("%s: roster must be an array", row.Roster)
+				}
+				row.RosterRecords = records
 			}
-			continue
-		}
-		if !validProductPath(widgets.Roster) {
-			return fmt.Errorf("invalid desktop widget roster %q", widgets.Roster)
-		}
-		raw, err := os.ReadFile(filepath.Join(root, filepath.FromSlash(widgets.Roster)))
-		if err != nil {
-			return err
-		}
-		var records []map[string]any
-		if err := decodeOneJSON(raw, &records); err != nil || records == nil {
-			if err == nil {
-				err = fmt.Errorf("roster must be an array")
+			if row.File != "" {
+				if err := readShellItemJSON(root, row.File, &row.Data); err != nil {
+					return err
+				}
 			}
-			return fmt.Errorf("%s: %w", widgets.Roster, err)
 		}
-		widgets.RosterRecords = records
+	}
+	return nil
+}
+
+func readShellItemJSON(root, relative string, value any) error {
+	if !validProductPath(relative) {
+		return fmt.Errorf("invalid item file %q", relative)
+	}
+	raw, err := os.ReadFile(filepath.Join(root, filepath.FromSlash(relative)))
+	if err != nil {
+		return err
+	}
+	if err := decodeOneJSON(raw, value); err != nil {
+		return fmt.Errorf("%s: %w", relative, err)
 	}
 	return nil
 }
@@ -218,28 +227,9 @@ func nonNilStrings(values []string) []string {
 	return values
 }
 
-func nonNilDocks(values []ShellDockContribution) []ShellDockContribution {
+func nonNilProvides(values ShellProvides) ShellProvides {
 	if values == nil {
-		return []ShellDockContribution{}
-	}
-	return values
-}
-
-func nonNilLaunchers(values []ShellLauncherContribution) []ShellLauncherContribution {
-	if values == nil {
-		return []ShellLauncherContribution{}
-	}
-	return values
-}
-
-func nonNilDesktopWidgets(values []ShellDesktopWidgetContribution) []ShellDesktopWidgetContribution {
-	if values == nil {
-		return []ShellDesktopWidgetContribution{}
-	}
-	for index := range values {
-		if values[index].RosterRecords == nil {
-			values[index].RosterRecords = []map[string]any{}
-		}
+		return ShellProvides{}
 	}
 	return values
 }

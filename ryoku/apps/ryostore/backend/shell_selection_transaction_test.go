@@ -7,8 +7,8 @@ func TestSubshellRemovalRollbackRestoresOnlyItsOwnChoices(t *testing.T) {
 	f.writeConfig("shell.json", map[string]any{"subshell": "demo", "barStyle": "demo", "dock": map[string]any{"design": "second-dock"}})
 	f.writeConfig("launcher.json", map[string]any{"variant": "demo-search"})
 	shell := testShellManifest()
-	shell.Provides.Dock = []ShellDockContribution{{ID: "first-dock"}, {ID: "second-dock"}}
-	shell.Provides.Launcher = []ShellLauncherContribution{{ID: "demo-search"}}
+	shell.Provides["dock"] = []ShellContribution{{ID: "first-dock"}, {ID: "second-dock"}}
+	shell.Provides["launcher"] = []ShellContribution{{ID: "demo-search"}}
 	journal := productTransactionJournal{Category: "subshells", ID: "demo", Operation: "remove", SelectionToken: "removal", PriorReceipt: &Receipt{Shell: &shell}}
 	if err := syncProductDerivedState(journal, true); err != nil {
 		t.Fatal(err)

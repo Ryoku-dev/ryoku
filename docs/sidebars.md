@@ -480,7 +480,7 @@ both laid out inside the work area so the bar stays uncovered and live.
 `AskBar.qml` is one full-screen overlay surface that holds the bar and its
 click-away area, so the keyboard always stays with the bar on both compositors.
 Kit's `Kit.qml` is the same kind of overlay, with the dim, on the focused display, and
-`ClipboardSurface.qml` is one too, on the Alt+Space bar's line, built when it first opens and
+the clipboard's `ClipboardPanel.qml` is one too, on the Alt+Space bar's line, built when it first opens and
 released 15 s after it closes. They use overlay-layer keyboard focus while open and reserve no
 window space.
 Per-display UI scale is applied to every dimension, and reduced-motion settings
@@ -520,7 +520,9 @@ Quick settings components live under
 | `cards/RadioRow.qml`, `cards/PageRow.qml`, `cards/RowPlane.qml`, `cards/PageSearching.qml`, `cards/SearchButton.qml` | The rows, scanning state, and search button those pages share |
 
 The clipboard lives under `ryoku/shell/quickshell/shell/modules/clipboard/`:
-`ClipboardSurface.qml` is the window and its arrival, `ClipPalette.qml` the body (its state,
+`ClipboardSurface.qml` loads the clipboard chosen in Hub or else Ryoku's own
+(`docs/subshells.md`, Controller contributions), `ClipboardPanel.qml` is the window and its
+arrival, `ClipPalette.qml` the body (its state,
 keys and actions), `ClipRow.qml` one row, `ClipDetail.qml` the preview, `ClipTabs.qml` the
 Recent and Starred tabs, and `lib/clip.js` reads an entry (link, colour, command, code, files),
 its age and its day, with its tests beside it. It reuses the Alt+Space bar's `look/` parts and its

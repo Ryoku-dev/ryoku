@@ -18,10 +18,16 @@ Scope {
     required property var modelData
     required property string kind
 
-    readonly property bool storeChosen: Designs.osd !== Designs.shipped && Designs.osdUrl !== ""
+    // A selected osd contribution draws in this window, in place of Ryoku's
+    // look; the keyboard-layout readout stays Ryoku's own.
+    readonly property var selection: host.kind !== "keyboard" ? Shells.selected("osd") : null
+    readonly property bool storeChosen: host.selection !== null
+        || (Designs.osd !== Designs.shipped && Designs.osdUrl !== "")
     // Kairos and Orpheus draw their own volume and brightness feedback; the
-    // keyboard layout is still the shell's to show
+    // keyboard layout is still the shell's to show. A selection makes the
+    // style own the OSD too, but its drawing is this window's.
     readonly property bool styleOwns: host.kind !== "keyboard" && Config.styleOwnsFeedback
+        && host.selection === null
     // mirrored here so the loader never reads its own item
     property bool lingering: false
 
@@ -94,6 +100,7 @@ Scope {
                 id: designLoader
                 anchors.fill: parent
                 kind: host.kind
+                selection: host.selection
                 screen: host.modelData
                 us: win.us
                 shown: feed.flashing

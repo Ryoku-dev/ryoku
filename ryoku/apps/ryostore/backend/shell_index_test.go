@@ -53,8 +53,8 @@ preview = "qml/launcher/Preview.qml"
 	if kairos.Source != "shipped" || kairos.Dir != "subshells/kairos" || kairos.Shell.Settings.IPC != "kairos" {
 		t.Fatalf("kairos = %#v", kairos)
 	}
-	if len(kairos.Shell.Provides.Launcher) != 1 || kairos.Shell.Provides.Launcher[0].Preview != "qml/launcher/Preview.qml" {
-		t.Fatalf("kairos launcher = %#v", kairos.Shell.Provides.Launcher)
+	if len(kairos.Shell.Provides["launcher"]) != 1 || kairos.Shell.Provides["launcher"][0].Preview != "qml/launcher/Preview.qml" {
+		t.Fatalf("kairos launcher = %#v", kairos.Shell.Provides["launcher"])
 	}
 }
 
@@ -156,10 +156,10 @@ func TestShellsSyncCountsContributionsAsInUse(t *testing.T) {
 	f := newShellFixture(t)
 	f.addShipped("orpheus", shippedTOML("orpheus"))
 	docks := testShellManifest()
-	docks.Provides.Dock = []ShellDockContribution{{ID: "shima", Name: "Shima", Entry: "qml/Scene.qml"}}
+	docks.Provides["dock"] = []ShellContribution{{ID: "shima", Name: "Shima", Entry: "qml/Scene.qml"}}
 	installTestShell(t, f, "barstyles", "docky", docks)
 	widgets := testShellManifest()
-	widgets.Provides.DesktopWidgets = []ShellDesktopWidgetContribution{{
+	widgets.Provides["desktopWidgets"] = []ShellContribution{{
 		ID: "kit", Widget: "qml/Scene.qml", Roster: "qml/roster.json",
 		RosterRecords: []map[string]any{{"id": "clock", "prefix": "kitClock", "label": "Clock", "kind": "clock", "sizes": []any{}}},
 	}}
@@ -176,8 +176,8 @@ func TestShellsSyncCountsContributionsAsInUse(t *testing.T) {
 		t.Fatalf("in use = %v, want %v", result.InUse, want)
 	}
 	record := indexItem(t, f.readIndex(), "subshells", "widgety")
-	if len(record.Provides.DesktopWidgets) != 1 || len(record.Provides.DesktopWidgets[0].Roster) != 1 ||
-		!strings.HasSuffix(record.Provides.DesktopWidgets[0].Widget, "/qml/Scene.qml") {
-		t.Fatalf("widget contribution = %#v", record.Provides.DesktopWidgets)
+	if len(record.Provides["desktopWidgets"]) != 1 || len(record.Provides["desktopWidgets"][0].Roster) != 1 ||
+		!strings.HasSuffix(record.Provides["desktopWidgets"][0].Widget, "/qml/Scene.qml") {
+		t.Fatalf("widget contribution = %#v", record.Provides["desktopWidgets"])
 	}
 }

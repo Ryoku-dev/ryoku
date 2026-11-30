@@ -20,11 +20,15 @@ Scope {
         : screen && screen.height > 0 ? screen.height : 800
     readonly property real availableWidth: Math.max(1, workWidth - gap * 2)
     readonly property real availableHeight: Math.max(1, workHeight - gap * 2)
-    readonly property string selectedDesign: Designs.sidebar
-    readonly property string storeUrl: Designs.sidebarReady ? Designs.sidebarUrl : ""
+    // The selected sidebar contribution comes first, then a flat store sidebar.
+    readonly property var selection: Shells.selected("sidebar")
+    readonly property string selectedDesign: selection ? String(selection.id) : Designs.sidebar
+    readonly property string storeUrl: selection ? String(selection.entry)
+        : Designs.sidebarReady ? Designs.sidebarUrl : ""
     property string failedUrl: ""
-    readonly property bool storeRuns: selectedDesign !== Designs.shipped
-        && Designs.sidebarReady && storeUrl !== "" && storeUrl !== failedUrl
+    readonly property bool storeRuns: (selection !== null
+            || (selectedDesign !== Designs.shipped && Designs.sidebarReady))
+        && storeUrl !== "" && storeUrl !== failedUrl
     readonly property var storeItem: storeLoader.status === Loader.Ready ? storeLoader.item : null
     readonly property string storePlacement: storeRuns && storeItem
         ? normalizedPlacement(storeItem.placement, "") : ""

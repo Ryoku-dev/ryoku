@@ -207,7 +207,7 @@ Item {
         shownRight: root.parent && root.parent.parent
             ? shownLeft + root.parent.parent.width : Infinity
         onActivated: key => Wm.focusWorkspace(key)
-        onOverviewRequested: Wm.toggleOverview()
+        onOverviewRequested: root.scene.toggleOverview()
         onScrolled: steps => Wm.cycleWorkspace(steps > 0 ? -1 : 1)
     }
 }

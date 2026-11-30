@@ -11,7 +11,9 @@ package main
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"strings"
@@ -295,4 +297,105 @@ func activeSchemeName() string {
 		return ""
 	}
 	return doc.Theme.Theme
+}
+
+// colorschemeKind is the data kind whose contributions are colour schemes.
+const colorschemeKind = "colorscheme"
+
+// syncShellColorschemes makes the theme library hold exactly the colour
+// schemes a subshell's current receipt provides, each as <id>/scheme.json with
+// a meta.json naming the item. It runs inside the install and remove
+// transactions, so a removed item, or an update that drops a scheme, deletes
+// what the item copied. A scheme folder the item did not write is never touched.
+func syncShellColorschemes(journal productTransactionJournal) error {
+	owner := journal.Category + "/" + journal.ID
+	wanted := map[string]ShellContribution{}
+	provider := journal.ID
+	receipt, err := readSourceReceipt(journal.Source, journal.Category, journal.ID)
+	if err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return err
+	}
+	if err == nil && receipt.Shell != nil {
+		provider = receipt.Name
+		for _, scheme := range receipt.Shell.Provides[colorschemeKind] {
+			if palette, ok := scheme.Data.(map[string]any); ok && validComponent(scheme.ID) && (palette["dark"] != nil || palette["light"] != nil) {
+				wanted[scheme.ID] = scheme
+			}
+		}
+	}
+	library := filepath.Join(dataHome(), "ryoku", "themes")
+	entries, err := os.ReadDir(library)
+	if err != nil && !os.IsNotExist(err) {
+		return err
+	}
+	for _, entry := range entries {
+		dir := filepath.Join(library, entry.Name())
+		if _, keep := wanted[entry.Name()]; keep || colorschemeOwner(dir) != owner {
+			continue
+		}
+		if err := os.RemoveAll(dir); err != nil {
+			return err
+		}
+	}
+	for id, scheme := range wanted {
+		dir := filepath.Join(library, id)
+		if isRegularFile(filepath.Join(dir, "scheme.json")) && colorschemeOwner(dir) != owner {
+			continue
+		}
+		label := scheme.Name
+		if label == "" {
+			label = id
+		}
+		if err := writeShellColorscheme(dir, scheme.Data, map[string]any{"label": label, "provider": provider, "item": owner}); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// colorschemeOwner is the item a library scheme was copied from, "" for one
+// installed from the Themes catalogue or made by the user.
+func colorschemeOwner(dir string) string {
+	raw, err := os.ReadFile(filepath.Join(dir, "meta.json"))
+	if err != nil {
+		return ""
+	}
+	var meta struct {
+		Item string `json:"item"`
+	}
+	if json.Unmarshal(raw, &meta) != nil {
+		return ""
+	}
+	return meta.Item
+}
+
+func writeShellColorscheme(dir string, palette any, meta map[string]any) error {
+	schemeBytes, err := json.MarshalIndent(palette, "", "  ")
+	if err != nil {
+		return err
+	}
+	metaBytes, err := json.MarshalIndent(meta, "", "  ")
+	if err != nil {
+		return err
+	}
+	if err := os.MkdirAll(filepath.Dir(dir), 0o755); err != nil {
+		return err
+	}
+	unlock, err := lockTree(dir)
+	if err != nil {
+		return err
+	}
+	defer unlock()
+	stage, err := os.MkdirTemp(filepath.Dir(dir), ".ryostore-stage-"+filepath.Base(dir)+"-*")
+	if err != nil {
+		return err
+	}
+	defer os.RemoveAll(stage)
+	if err := atomicWrite(filepath.Join(stage, "scheme.json"), schemeBytes, 0o644); err != nil {
+		return err
+	}
+	if err := atomicWrite(filepath.Join(stage, "meta.json"), metaBytes, 0o644); err != nil {
+		return err
+	}
+	return replaceTree(stage, dir, nil)
 }

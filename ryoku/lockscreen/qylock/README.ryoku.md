@@ -13,7 +13,7 @@ The vendored core skin carries `themes/clockwork/orbital/preview.gif`, the
 dark-mode segment of upstream `Assets/clockwork.gif`. Optional skins and their
 catalogue previews are owned by `ryostore`; they are not duplicated here.
 
-The in-session shim diverges from upstream in three places:
+The in-session shim diverges from upstream in four places:
 
 1. **Skin compatibility** — `quickshell-lockscreen/shim/SddmShim.qml` (plus the
    matching `keyboard` export in `lock_shell.qml`). Upstream omits
@@ -48,6 +48,11 @@ The in-session shim diverges from upstream in three places:
    request reaches the field only if the skin sets `sddm.keyPrompts`; the
    Orbital skin does, and draws its hint and USE PASSWORD / USE SECURITY KEY
    button from that state, handing the PIN over without its unlock wind-up.
+
+4. **Store lockscreens**: `lock_shell.qml` can load a store lockscreen
+   contribution in place of the skin and hands it a `lock` object backed by
+   the conversations above; `SddmShim.cancelFingerprint()` parks the sensor
+   for it until the next reset. See "Store lock screens" in `../README.md`.
 
 ## Optional authentication retry
 

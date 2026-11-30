@@ -122,6 +122,7 @@ type daemon struct {
 	runtimeInstalled map[string]bool
 	runtimeRunMu     sync.Mutex
 	runtimeRun       *desktopRun
+	partRuntimes     partRuntimeSet
 
 	mu              sync.Mutex
 	sup             map[string]bool      // components that already have a supervisor goroutine
@@ -1268,8 +1269,9 @@ var surfaceCommands = map[string]string{
 	"wallpaper-menu":      "wallpaper",
 	"clipboard":           "clipboard",
 	"gamebar":             "gamebar",
-	"settings":            "settings",
 	"cheatsheet":          "cheatsheet",
+	"power":               "power",
+	"wallpaper-picker":    "wallpaper-picker",
 	"tools":               "tools",
 	"screenshot":          "screenshot",
 	"ask":                 "ask",
@@ -1335,6 +1337,10 @@ func (d *daemon) dispatch(line string) string {
 		return d.dockCLI(args)
 	case "powerprofiles":
 		return d.powerProfilesCLI(args)
+	case "settings":
+		// Super+, opens Ryoku Hub under every shell and every mix, so it is
+		// run here in Go and never waits on the shell's QML
+		return d.hub(append([]string{"open"}, args...))
 	}
 	if id, ok := route(routeCmd); ok {
 		d.ensure("shell")
