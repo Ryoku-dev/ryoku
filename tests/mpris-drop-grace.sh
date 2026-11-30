@@ -52,7 +52,7 @@ env -u WAYLAND_DISPLAY -u DISPLAY -u HYPRLAND_INSTANCE_SIGNATURE -u NIRI_SOCKET 
     cat "$tmp/output"
     exit 1
 }
-if grep -q 'FAIL:' "$tmp/output" || ! grep -q 'PASS:' "$tmp/output"; then
+if grep -q 'FAIL:' "$tmp/output" || ! grep -q 'PASS: mpris widget no longer collapses on a browser track change' "$tmp/output"; then
     cat "$tmp/output"
     exit 1
 fi
