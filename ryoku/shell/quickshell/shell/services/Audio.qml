@@ -176,9 +176,7 @@ Singleton {
         var volume = Math.max(0, Math.min(1.5, Number(v)));
         if (!isFinite(volume))
             return;
-        volCtl.fallbackNode = node;
-        volCtl.fallbackVolume = volume;
-        volCtl.sent = false;
+        volCtl.pending = volCtl.pending.concat([{ node: node, volume: volume }]);
         volCtl.queued += "call audio.setNodeVolume " + JSON.stringify({
             name: String(node.name || ""),
             volume: volume
@@ -191,15 +189,14 @@ Singleton {
     }
 
     // The daemon socket is the same one Nightlight and the other services use.
-    // A slider that cannot reach it still moves the node directly, after a
-    // short wait so a slow connect is not also a direct write.
+    // Each call stays in `pending` until its reply. A failed reply, a dead
+    // socket, or a connect that is still down after a short wait writes those
+    // nodes directly, including a second slider moved before the first reply.
     Socket {
         id: volCtl
         path: (Quickshell.env("XDG_RUNTIME_DIR") || "/tmp") + "/ryoku-shell.sock"
         property string queued: ""
-        property var fallbackNode: null
-        property real fallbackVolume: 0
-        property bool sent: false
+        property var pending: []
 
         function flushQueued() {
             if (queued.length === 0)
@@ -207,22 +204,55 @@ Singleton {
             write(queued);
             flush();
             queued = "";
-            sent = true;
-            fallbackNode = null;
         }
 
-        onConnectionStateChanged: if (connected) flushQueued()
+        function writeDirect(items) {
+            for (var i = 0; i < items.length; i++) {
+                var item = items[i];
+                if (item && item.node && item.node.audio)
+                    item.node.audio.volume = item.volume;
+            }
+        }
+
+        function failAll() {
+            var items = pending;
+            pending = [];
+            queued = "";
+            writeDirect(items);
+        }
+
+        function onReply(line) {
+            var reply;
+            try {
+                reply = JSON.parse(line);
+            } catch (e) {
+                return;
+            }
+            if (!pending.length)
+                return;
+            var item = pending[0];
+            pending = pending.slice(1);
+            if (reply.ok === true)
+                return;
+            writeDirect([item]);
+        }
+
+        parser: SplitParser { onRead: line => volCtl.onReply(line) }
+        onConnectionStateChanged: {
+            if (connected)
+                flushQueued();
+            else if (pending.length > 0)
+                failAll();
+        }
     }
 
     Timer {
         id: volFallback
         interval: 200
         onTriggered: {
-            if (volCtl.sent || !volCtl.fallbackNode || !volCtl.fallbackNode.audio)
+            if (volCtl.connected || volCtl.pending.length === 0)
                 return;
-            volCtl.fallbackNode.audio.volume = volCtl.fallbackVolume;
-            volCtl.queued = "";
-            volCtl.fallbackNode = null;
+            volCtl.failAll();
         }
     }
 

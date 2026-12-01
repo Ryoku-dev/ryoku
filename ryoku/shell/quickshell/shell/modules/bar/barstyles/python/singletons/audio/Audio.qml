@@ -160,9 +160,7 @@ Singleton {
             node.audio.volume = volume;
             return;
         }
-        pyVolCtl.fallbackNode = node;
-        pyVolCtl.fallbackVolume = volume;
-        pyVolCtl.sent = false;
+        pyVolCtl.pending = pyVolCtl.pending.concat([{ node: node, volume: volume }]);
         pyVolCtl.queued += "call audio.setNodeVolume " + JSON.stringify({
             name: String(node.name || ""),
             volume: volume
@@ -178,9 +176,7 @@ Singleton {
         id: pyVolCtl
         path: (Quickshell.env("XDG_RUNTIME_DIR") || "/tmp") + "/ryoku-shell.sock"
         property string queued: ""
-        property var fallbackNode: null
-        property real fallbackVolume: 0
-        property bool sent: false
+        property var pending: []
 
         function flushQueued() {
             if (queued.length === 0)
@@ -188,22 +184,55 @@ Singleton {
             write(queued);
             flush();
             queued = "";
-            sent = true;
-            fallbackNode = null;
         }
 
-        onConnectionStateChanged: if (connected) flushQueued()
+        function writeDirect(items) {
+            for (var i = 0; i < items.length; i++) {
+                var item = items[i];
+                if (item && item.node && item.node.audio)
+                    item.node.audio.volume = item.volume;
+            }
+        }
+
+        function failAll() {
+            var items = pending;
+            pending = [];
+            queued = "";
+            writeDirect(items);
+        }
+
+        function onReply(line) {
+            var reply;
+            try {
+                reply = JSON.parse(line);
+            } catch (e) {
+                return;
+            }
+            if (!pending.length)
+                return;
+            var item = pending[0];
+            pending = pending.slice(1);
+            if (reply.ok === true)
+                return;
+            writeDirect([item]);
+        }
+
+        parser: SplitParser { onRead: line => pyVolCtl.onReply(line) }
+        onConnectionStateChanged: {
+            if (connected)
+                flushQueued();
+            else if (pending.length > 0)
+                failAll();
+        }
     }
 
     Timer {
         id: pyVolFallback
         interval: 200
         onTriggered: {
-            if (pyVolCtl.sent || !pyVolCtl.fallbackNode || !pyVolCtl.fallbackNode.audio)
+            if (pyVolCtl.connected || pyVolCtl.pending.length === 0)
                 return;
-            pyVolCtl.fallbackNode.audio.volume = pyVolCtl.fallbackVolume;
-            pyVolCtl.queued = "";
-            pyVolCtl.fallbackNode = null;
+            pyVolCtl.failAll();
         }
     }
 
