@@ -40,6 +40,8 @@ depends="
  slurp
  cava
  python3
+ python3-dbus
+ python3-gobject
  pipewire
  libspa-bluetooth
  pulseaudio-utils

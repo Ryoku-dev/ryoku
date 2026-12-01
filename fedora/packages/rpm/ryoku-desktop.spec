@@ -53,6 +53,8 @@ Requires:       papirus-icon-theme
 Requires:       kf6-syntax-highlighting
 Requires:       brightnessctl
 Requires:       playerctl
+Requires:       python3-dbus
+Requires:       python3-gobject
 Requires:       yt-dlp
 Requires:       wl-clipboard
 Requires:       grim

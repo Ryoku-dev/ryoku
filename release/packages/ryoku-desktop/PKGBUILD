@@ -104,6 +104,10 @@ depends=(
   # tools the shipped autostart, pill, ryoshot, and helper scripts call by name
   'brightnessctl'
   'playerctl'
+  # ryoku-avrcp-status exports a BlueZ player. python-dbus talks to
+  # bluetoothd and python-gobject runs the main loop.
+  'python-dbus'
+  'python-gobject'
   'yt-dlp'
   'wl-clipboard'
   'wl-clip-persist'
