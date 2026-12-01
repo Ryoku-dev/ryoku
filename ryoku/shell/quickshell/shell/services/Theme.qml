@@ -47,7 +47,10 @@ Singleton {
             return root.styleRoles[key];
         if (namedScheme && namedScheme[key] !== undefined)
             return namedScheme[key];
-        if (matchWallpaper)
+        // roles beyond the typed thirty (background, fixed roles, ...) live only in the map
+        if (matchWallpaper && Scheme.roles[key] !== undefined)
+            return Scheme.roles[key];
+        if (matchWallpaper && Scheme[key] !== undefined)
             return Scheme[key];
         return base;
     }

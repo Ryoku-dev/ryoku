@@ -56,6 +56,9 @@ Scope {
     }
 
     function toggle(mon) {
+        // the window may already be open from the subshell's own button: ask it first
+        if (root.entry !== "" && root.entry !== root.failedUrl && root.loadedUrl !== root.entry)
+            loader.setSource(root.entry, {});
         if (root.shown)
             root.hide();
         else
