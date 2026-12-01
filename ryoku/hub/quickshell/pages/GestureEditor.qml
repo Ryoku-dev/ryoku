@@ -368,7 +368,8 @@ Item {
             if (updates.action !== "special")
                 row.workspaceName = "";
         }
-        if (updates.direction !== undefined && row.action === "volume" && root.volumeKind(row) === "single")
+        if (updates.direction !== undefined && row.action === "volume" && root.volumeKind(row) === "single"
+                && row.mode !== "up" && row.mode !== "down")
             row.mode = root.preferredVolumeStep(row.direction, row.mode);
         if (root.zoomError(row)) {
             var hold = Object.assign({}, root.held);
