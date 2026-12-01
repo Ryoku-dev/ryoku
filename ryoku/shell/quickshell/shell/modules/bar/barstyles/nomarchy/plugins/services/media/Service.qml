@@ -5,6 +5,7 @@ import Quickshell.Services.Mpris
 import Quickshell.Services.Pipewire
 import "MediaModel.js" as MediaModel
 import qs.Commons
+import shell.services as Ryoku
 
 Item {
   id: root
@@ -487,7 +488,7 @@ Item {
       audio.muted = step.muted
     } else {
       audio.muted = false
-      audio.volume = step.percent / 100
+      Ryoku.Audio.setNodeVolume(volumeSink, step.percent / 100)
     }
 
     // The payload omarchy-osd builds, from the values just set: the node may

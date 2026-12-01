@@ -73,7 +73,7 @@ Column {
         var s = Audio.sink;
         if (!s || !s.audio) return;
         if (s.audio.muted && v > 0) s.audio.muted = false;
-        s.audio.volume = Math.max(0, Math.min(1, v));
+        Audio.setNodeVolume(s, Math.max(0, Math.min(1, v)));
     }
 
     // Weather: the full WMO set, day/night split, plus a mood tint (night cool

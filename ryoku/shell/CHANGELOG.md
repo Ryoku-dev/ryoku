@@ -1,6 +1,11 @@
 # Changelog: ryoku/shell/
 
 ## Unreleased
+- **Headset touch volume follows the volume step.** A Bluetooth headset's
+  touch controls send their own increment straight to PipeWire. One quiet
+  tap on the Bluetooth default sink is carried to the next `audio.volumeStep`
+  mark. A slider, a key, a drag, and any other sink stay where they were
+  (`ipc/volumegrid.go`).
 - **`ryoku update` on niri no longer prints a config reload error (#978).**
   The deploy's power cutover drops the compositor's "does not support
   config.reload" notice, which it already treats as success, and still shows

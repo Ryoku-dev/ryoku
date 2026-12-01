@@ -168,6 +168,95 @@ Singleton {
     function setOutput(n) { if (n) Pipewire.preferredDefaultAudioSink = n; }
     function setInput(n) { if (n) Pipewire.preferredDefaultAudioSource = n; }
 
+    // Shell sliders write through the daemon so a headset tap can be told
+    // apart from a finger on the fader. The daemon records the target first,
+    // then sets the node. A direct write is the fallback when it is not up.
+    function setNodeVolume(node, v) {
+        if (!node || !node.audio)
+            return;
+        var volume = Math.max(0, Math.min(1.5, Number(v)));
+        if (!isFinite(volume))
+            return;
+        volCtl.pending = volCtl.pending.concat([{ node: node, volume: volume }]);
+        volCtl.queued += "call audio.setNodeVolume " + JSON.stringify({
+            name: String(node.name || ""),
+            volume: volume
+        }) + "\n";
+        if (volCtl.connected)
+            volCtl.flushQueued();
+        else
+            volCtl.connected = true;
+        volFallback.restart();
+    }
+
+    // The daemon socket is the same one Nightlight and the other services use.
+    // Each call stays in `pending` until its reply. A failed reply, a dead
+    // socket, or a connect that is still down after a short wait writes those
+    // nodes directly, including a second slider moved before the first reply.
+    Socket {
+        id: volCtl
+        path: (Quickshell.env("XDG_RUNTIME_DIR") || "/tmp") + "/ryoku-shell.sock"
+        property string queued: ""
+        property var pending: []
+
+        function flushQueued() {
+            if (queued.length === 0)
+                return;
+            write(queued);
+            flush();
+            queued = "";
+        }
+
+        function writeDirect(items) {
+            for (var i = 0; i < items.length; i++) {
+                var item = items[i];
+                if (item && item.node && item.node.audio)
+                    item.node.audio.volume = item.volume;
+            }
+        }
+
+        function failAll() {
+            var items = pending;
+            pending = [];
+            queued = "";
+            writeDirect(items);
+        }
+
+        function onReply(line) {
+            var reply;
+            try {
+                reply = JSON.parse(line);
+            } catch (e) {
+                return;
+            }
+            if (!pending.length)
+                return;
+            var item = pending[0];
+            pending = pending.slice(1);
+            if (reply.ok === true)
+                return;
+            writeDirect([item]);
+        }
+
+        parser: SplitParser { onRead: line => volCtl.onReply(line) }
+        onConnectionStateChanged: {
+            if (connected)
+                flushQueued();
+            else if (pending.length > 0)
+                failAll();
+        }
+    }
+
+    Timer {
+        id: volFallback
+        interval: 200
+        onTriggered: {
+            if (volCtl.connected || volCtl.pending.length === 0)
+                return;
+            volCtl.failAll();
+        }
+    }
+
     // track every node we show so its properties (media/app/codec metadata) and
     // live audio (volume, mute) populate. classification above reads only the
     // node's constant flags, so this never deadlocks on untracked properties.

@@ -198,7 +198,7 @@ PanelWindow {
                     if (!s || !s.audio) return
                     var pct = Math.max(0, Math.min(volSlider.maxPct, mx / volSlider.width * volSlider.maxPct))
                     if (s.audio.muted && pct > 0) s.audio.muted = false
-                    s.audio.volume = pct / 100
+                    Audio.setNodeVolume(s, pct / 100)
                 }
 
                 UiText {
@@ -255,7 +255,7 @@ PanelWindow {
                         var s = audio.sink
                         if (!s || !s.audio) return
                         var step = (w.angleDelta.y > 0 ? 1 : -1) * Audio.volumeStep / 100
-                        s.audio.volume = Math.max(0, Math.min(volSlider.maxPct / 100, s.audio.volume + step))
+                        Audio.setNodeVolume(s, Math.max(0, Math.min(volSlider.maxPct / 100, s.audio.volume + step)))
                     }
                 }
             }
@@ -294,7 +294,7 @@ PanelWindow {
                         // dropping the cap while boosted pulls the sink back to 0 dB
                         if (!root.audioBoost && audio.sink && audio.sink.audio
                                 && audio.sink.audio.volume > 1)
-                            audio.sink.audio.volume = 1
+                            Audio.setNodeVolume(audio.sink, 1)
                     }
                 }
             }

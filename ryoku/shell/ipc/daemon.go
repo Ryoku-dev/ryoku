@@ -471,6 +471,7 @@ func (d *daemon) bootstrap() {
 	d.startNightlight()
 	go d.watchSunMode()
 	d.startOsd()
+	d.startVolumeGrid()
 	d.prompter = startKeyringPrompter()
 	if d.prompter != nil {
 		d.prompter.mon = d.activeMonitor

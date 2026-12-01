@@ -2,6 +2,7 @@ pragma Singleton
 import QtQuick
 import QtQml
 import Quickshell
+import Quickshell.Io
 import Quickshell.Services.Pipewire
 
 import "AudioCache.js" as AudioCache
@@ -150,7 +151,89 @@ Singleton {
     }
 
     function setVolume(node, pct) {
-        if (node && node.audio) node.audio.volume = Math.max(0, Math.min(1.5, pct / 100.0));
+        if (!node || !node.audio)
+            return;
+        var volume = Math.max(0, Math.min(1.5, pct / 100.0));
+        // Sources and per-app streams are not sink volumes. set-sink-volume
+        // would fail after the daemon had already stored a false level.
+        if (!node.isSink || node.isStream) {
+            node.audio.volume = volume;
+            return;
+        }
+        pyVolCtl.pending = pyVolCtl.pending.concat([{ node: node, volume: volume }]);
+        pyVolCtl.queued += "call audio.setNodeVolume " + JSON.stringify({
+            name: String(node.name || ""),
+            volume: volume
+        }) + "\n";
+        if (pyVolCtl.connected)
+            pyVolCtl.flushQueued();
+        else
+            pyVolCtl.connected = true;
+        pyVolFallback.restart();
+    }
+
+    Socket {
+        id: pyVolCtl
+        path: (Quickshell.env("XDG_RUNTIME_DIR") || "/tmp") + "/ryoku-shell.sock"
+        property string queued: ""
+        property var pending: []
+
+        function flushQueued() {
+            if (queued.length === 0)
+                return;
+            write(queued);
+            flush();
+            queued = "";
+        }
+
+        function writeDirect(items) {
+            for (var i = 0; i < items.length; i++) {
+                var item = items[i];
+                if (item && item.node && item.node.audio)
+                    item.node.audio.volume = item.volume;
+            }
+        }
+
+        function failAll() {
+            var items = pending;
+            pending = [];
+            queued = "";
+            writeDirect(items);
+        }
+
+        function onReply(line) {
+            var reply;
+            try {
+                reply = JSON.parse(line);
+            } catch (e) {
+                return;
+            }
+            if (!pending.length)
+                return;
+            var item = pending[0];
+            pending = pending.slice(1);
+            if (reply.ok === true)
+                return;
+            writeDirect([item]);
+        }
+
+        parser: SplitParser { onRead: line => pyVolCtl.onReply(line) }
+        onConnectionStateChanged: {
+            if (connected)
+                flushQueued();
+            else if (pending.length > 0)
+                failAll();
+        }
+    }
+
+    Timer {
+        id: pyVolFallback
+        interval: 200
+        onTriggered: {
+            if (pyVolCtl.connected || pyVolCtl.pending.length === 0)
+                return;
+            pyVolCtl.failAll();
+        }
     }
 
     function getNodeName(node) {

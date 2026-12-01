@@ -1009,6 +1009,23 @@ func (s *settingsStore) boolAt(path string) bool {
 	return b
 }
 
+// audioStep is audio.volumeStep for the headset quantiser: the same value
+// ryoku-volume reads, so a headset tap lands on the grid the keys walk.
+// A store that has not loaded, or a value outside the schema range, falls
+// back to the shipped step.
+func (s *settingsStore) audioStep() int {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.cur == nil {
+		return 5
+	}
+	step := s.cur.Audio.VolumeStep
+	if step < 1 || step > 20 {
+		return 5
+	}
+	return step
+}
+
 // deepCopyMap clones a decoded JSON object so a patch can be validated on a copy
 // and only committed if it holds together.
 func deepCopyMap(m map[string]any) map[string]any {

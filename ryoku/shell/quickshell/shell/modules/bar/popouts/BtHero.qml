@@ -286,7 +286,7 @@ Item {
                     function setAt(mx) {
                         if (!Audio.sink || !Audio.sink.audio)
                             return;
-                        Audio.sink.audio.volume = Math.max(0, Math.min(1, (mx - 7 * root.s) / volTrack.width));
+                        Audio.setNodeVolume(Audio.sink, Math.max(0, Math.min(1, (mx - 7 * root.s) / volTrack.width)));
                     }
                     onPressed: mouse => setAt(mouse.x)
                     onPositionChanged: mouse => { if (pressed) setAt(mouse.x); }
