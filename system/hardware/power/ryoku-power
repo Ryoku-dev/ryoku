@@ -967,8 +967,10 @@ cmd_apply() {
   if [[ -n $asp ]] && aspm_supported; then
     # priv_write exits on escalation/refusal; run in a subshell when not
     # escalated so a firmware refusal still locks ASPM and lets apply finish 0.
+    # Inside pkexec, || true ignores an invalid/unavailable policy return while
+    # priv_write's exit 3 still reaches the caller.
     if escalated; then
-      aspm_set "$asp"
+      aspm_set "$asp" || true
     else
       (aspm_set "$asp") || true
     fi

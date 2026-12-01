@@ -20,6 +20,9 @@ realcfg_state="absent"; [[ -e $realcfg ]] && realcfg_state="$(cksum <"$realcfg")
 
 noaspm="$tmp/no-aspm"                  # a policy file that does not exist
 nops="$tmp/no-ps"; mkdir -p "$nops"    # a power-supply dir with no battery
+# Pin sysfs/lock defaults for the whole test, including direct helper calls.
+export RYOKU_SYSFS_ROOT="$tmp/no-sys"
+export RYOKU_ASPM_LOCK_FILE="$tmp/aspm-lock-unused"
 shell_stub="$tmp/ryoku-shell"
 cat >"$shell_stub" <<'EOF'
 #!/usr/bin/env bash
@@ -515,7 +518,19 @@ EOF
   [[ $out == *firmware* ]] || fail "a refused escalated aspm write did not name the firmware: $out"
   [[ ! -e $aspm_lock ]] || fail "the escalated run wrote the caller's lock"
 
-  # apply hitting ASPM_REFUSED on a fresh lock must record the lock and exit 0.
+  # apply hitting ASPM_REFUSED on a fresh lock must record the lock and exit 0,
+  # while an escalated apply still propagates exit 3 to the caller and ignores
+  # an unknown policy without failing apply.
+  mk_aspm "$aspmE2" '[default] performance powersave'
+  printf '{"aspm":"powersave"}\n' >"$cfgF2"
+  out="$( (trap '' XFSZ; ulimit -f 0
+    PKEXEC_UID="$(id -u)" rp "$psF2" "$aspmE2" "$cfgF2" 1 apply 2>&1); echo "rc=$?")"
+  [[ $out == *"rc=3" ]] || fail "a refused escalated apply did not exit 3: $out"
+  mk_aspm "$aspmE2" '[default] performance powersave'
+  printf '{"aspm":"bogus"}\n' >"$cfgF2"
+  PKEXEC_UID="$(id -u)" rp "$psF2" "$aspmE2" "$cfgF2" 1 apply 2>/dev/null \
+    || fail "escalated apply errored on an unknown ASPM policy"
+
   : >"$pkexec_calls"
   rm -f "$aspm_lock"
   printf '{"aspm":"powersave"}\n' >"$cfgF2"
