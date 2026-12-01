@@ -116,7 +116,8 @@ Column {
                     id: row
                     required property var modelData
                     required property int index
-                    readonly property string action: sets.actionOf(modelData)
+                    // not "action": the row's button base already has a FINAL one
+                    readonly property string verb: sets.actionOf(modelData)
                     readonly property bool working: sets.isBusy(modelData)
                     width: parent.width
                     first: index === 0
@@ -126,13 +127,13 @@ Column {
                     unavailable: sets.blockedReason(modelData)
 
                     Plaque {
-                        visible: row.action !== "" || row.working
-                        kind: row.action === "remove" ? "quiet" : "line"
+                        visible: row.verb !== "" || row.working
+                        kind: row.verb === "remove" ? "quiet" : "line"
                         small: true
                         busy: row.working
-                        text: row.working ? sets.statusOf(row.modelData) : sets.actionText(row.action)
+                        text: row.working ? sets.statusOf(row.modelData) : sets.actionText(row.verb)
                         accessibleName: I18n.tr("%1: %2").arg(text).arg(row.modelData.name)
-                        onClicked: if (!row.working) root.act(row.modelData.id, row.action)
+                        onClicked: if (!row.working) root.act(row.modelData.id, row.verb)
                     }
                 }
             }

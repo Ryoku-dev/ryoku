@@ -14,7 +14,7 @@ PictureDialog {
 
     heading: card ? card.name : ""
     images: root.pictures
-    footerActions: root.footer
+    footerActions: root.choices
 
     readonly property var shots: card ? catalog.screenshots(card) : []
     readonly property var pictures: root.shots.length > 0 ? root.shots : root.card && root.card.art ? [root.card.art] : []
@@ -23,7 +23,8 @@ PictureDialog {
     readonly property string actionKind: action === "install" || action === "update" || action === "installbar" ? "line" : "tonal"
     // a second, quieter action a catalogue may offer beside the card's own, such as removing a part
     readonly property string extra: card && typeof catalog.extraActionOf === "function" ? catalog.extraActionOf(card) : ""
-    readonly property var footer: {
+    // not "footer": the dialog's own footer property is FINAL, and redeclaring it fails the whole file
+    readonly property var choices: {
         var out = [];
         if (root.action)
             out.push({ text: root.actionText, kind: root.actionKind, action: root.action });
@@ -35,7 +36,7 @@ PictureDialog {
     signal act(string id, string action)
 
     onFooterTriggered: index => {
-        var chosen = root.footer[index];
+        var chosen = root.choices[index];
         if (chosen)
             root.act(root.card.id, chosen.action);
     }
