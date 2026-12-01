@@ -1,6 +1,11 @@
 # Changelog: ryoku/shell/
 
 ## Unreleased
+- **Headset touch volume follows the volume step.** A Bluetooth headset's
+  touch controls send their own increment straight to PipeWire. One quiet
+  tap on a Bluetooth sink is carried to the next `audio.volumeStep` mark.
+  A drag, a key press, and any other sink stay where they were
+  (`ipc/audio.go`).
 - Settings separates Desktop > Subshells from Appearance > Bar, Dock and App
   launcher. A full subshell records its own identity and declared component
   preset; changing one part preserves the rest. Store implementations stay in

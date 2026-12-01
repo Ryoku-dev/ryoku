@@ -79,6 +79,111 @@ func TestVolumePercentFormat(t *testing.T) {
 	}
 }
 
+func TestAudioSinkChangeLine(t *testing.T) {
+	cases := []struct {
+		line string
+		want bool
+	}{
+		{"Event 'change' on sink #53761", true},
+		{"Event 'change' on sink 'bluez_output.58_18_62_8B_43_B1.1'", true},
+		{"Event 'change' on sink-input #61164", false},
+		{"Event 'change' on source #53990", false},
+		{"Event 'new' on sink #53761", false},
+		{"Event 'change' on server", false},
+		{"", false},
+	}
+	for _, c := range cases {
+		if got := audioSinkChangeLine(c.line); got != c.want {
+			t.Errorf("audioSinkChangeLine(%q) = %v, want %v", c.line, got, c.want)
+		}
+	}
+}
+
+func TestDeviceTapTarget(t *testing.T) {
+	cases := []struct {
+		name  string
+		base  float64
+		now   float64
+		step  int
+		boost bool
+		want  int
+		ok    bool
+	}{
+		{"headset tap up", 0.60, 0.63, 5, false, 65, true},
+		{"headset tap down", 0.75, 0.72, 5, false, 70, true},
+		{"second tap up", 0.65, 0.68, 5, false, 70, true},
+		{"key press is a full step", 0.60, 0.65, 5, false, 0, false},
+		{"wheel overshoot is not a tap", 0.60, 0.66, 5, false, 0, false},
+		{"step 3 leaves the tap alone", 0.60, 0.63, 3, false, 0, false},
+		{"on-grid result needs nothing", 0.62, 0.65, 5, false, 0, false},
+		{"boost headroom", 1.44, 1.47, 5, true, 150, true},
+		{"no boost means no headroom", 1.44, 1.47, 5, false, 0, false},
+		{"floor of the range", 0.03, 0.00, 5, false, 0, false},
+	}
+	for _, c := range cases {
+		got, ok := deviceTapTarget(c.base, c.now, c.step, c.boost)
+		if ok != c.ok || got != c.want {
+			t.Errorf("%s: deviceTapTarget(%v, %v, %d, %v) = %d, %v; want %d, %v",
+				c.name, c.base, c.now, c.step, c.boost, got, ok, c.want, c.ok)
+		}
+	}
+}
+
+// stubPactl replaces the pulse runner and records the calls it sees.
+func stubPactl(t *testing.T, sink, volume string) *[]string {
+	t.Helper()
+	var calls []string
+	old := runPactl
+	t.Cleanup(func() { runPactl = old })
+	runPactl = func(args ...string) (string, error) {
+		calls = append(calls, strings.Join(args, " "))
+		switch args[0] {
+		case "info":
+			return "Default Sink: " + sink + "\nDefault Source: bluez_input.58_18_62_8B_43_B1.0\n", nil
+		case "get-sink-volume":
+			return volume, nil
+		}
+		return "", nil
+	}
+	return &calls
+}
+
+func TestSettleSinkBurstQuantisesOneTap(t *testing.T) {
+	calls := stubPactl(t, "bluez_output.58_18_62_8B_43_B1.1",
+		"Volume: front-left: 41287 /  63% / -12.00 dB,   front-right: 41287 /  63% / -12.00 dB\n")
+	a := &audioState{base: 0.60, burst: 1, step: func() int { return 5 }}
+	a.settleSinkBurst()
+	want := "set-sink-volume @DEFAULT_SINK@ 65%"
+	for _, c := range *calls {
+		if c == want {
+			return
+		}
+	}
+	t.Fatalf("settleSinkBurst did not quantise the tap; calls: %v", *calls)
+}
+
+func TestSettleSinkBurstLeavesDragsAlone(t *testing.T) {
+	calls := stubPactl(t, "bluez_output.58_18_62_8B_43_B1.1",
+		"Volume: front-left: 41287 /  63% / -12.00 dB,   front-right: 41287 /  63% / -12.00 dB\n")
+	a := &audioState{base: 0.60, burst: 3, step: func() int { return 5 }}
+	a.settleSinkBurst()
+	if len(*calls) != 0 {
+		t.Fatalf("a burst of three events is a drag, got calls: %v", *calls)
+	}
+}
+
+func TestGridDeviceTapLeavesOtherSinksAlone(t *testing.T) {
+	calls := stubPactl(t, "alsa_output.pci-0000_65_00.6.analog-stereo",
+		"Volume: front-left: 41287 /  63% / -12.00 dB,   front-right: 41287 /  63% / -12.00 dB\n")
+	a := &audioState{base: 0.60, step: func() int { return 5 }}
+	a.gridDeviceTap(0.60)
+	for _, c := range *calls {
+		if strings.HasPrefix(c, "set-sink-volume") {
+			t.Fatalf("a non-Bluetooth sink has no device tap, got calls: %v", *calls)
+		}
+	}
+}
+
 func TestAudioStateReadsFrameFromServer(t *testing.T) {
 	outs := map[string]string{
 		"get-sink-volume @DEFAULT_SINK@":     "Volume: front-left: 28180 /  44% / -21.53 dB,   front-right: 28180 /  44% / -21.53 dB\n",

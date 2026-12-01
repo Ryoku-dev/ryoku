@@ -1327,6 +1327,23 @@ func (s *settingsStore) themeName() string {
 	return s.cur.Theme.Theme
 }
 
+// audioStep is audio.volumeStep for the device-volume quantiser: the same value
+// ryoku-volume reads, so a headset's own touch controls land on the grid the
+// keys walk. A store that has not loaded, or a value outside the range the
+// schema accepts, falls back to the shipped step.
+func (s *settingsStore) audioStep() int {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.cur == nil {
+		return 5
+	}
+	step := s.cur.Audio.VolumeStep
+	if step < 1 || step > 20 {
+		return 5
+	}
+	return step
+}
+
 func lockSettingsFile(path string) (func(), error) {
 	if path == "" {
 		return nil, fmt.Errorf("no config path")

@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"log"
+	"math"
 	"os/exec"
 	"regexp"
 	"strconv"
@@ -99,14 +100,56 @@ type audioState struct {
 
 	mu      sync.Mutex
 	pending *time.Timer
+	// last is the last level carried in a frame. base is that value frozen
+	// when a burst of sink events starts, so a publish landing mid-burst cannot
+	// flatten the comparison a device tap is measured against.
+	last     float64
+	base     float64
+	burst    int
+	tapTimer *time.Timer
+
+	// step reads audio.volumeStep and boost reads audio.boost. Both are nil on
+	// a bare store (tests) and on a box with no settings file yet.
+	step  func() int
+	boost func() bool
 }
+
+// A Bluetooth headset's own touch controls send AVRCP volume commands straight
+// to PipeWire, so no Ryoku helper is in the path and the level moves by the
+// headset's increment (3 points per touch on the WH-1000XM6) instead of
+// audio.volumeStep. The increment lives in the headset's firmware and no
+// PipeWire, WirePlumber or BlueZ knob changes it. The daemon already watches
+// every sink change for the OSD frame, so it puts the result back on the grid:
+// an isolated tap that moved less than one step is carried on to the next grid
+// point in that direction. A burst of events is a slider drag and is left
+// alone, and a change of a full step or more is Ryoku's own write (a key, the
+// bar's wheel, the daemon's setter) and needs nothing.
+const (
+	// deviceTapSettle is how long a sink must stay quiet before a burst of
+	// events counts as finished.
+	deviceTapSettle = 140 * time.Millisecond
+	// deviceTapMinStep is the smallest step the quantiser handles. A tap moves
+	// 3 points, so with a step of 3 or less the tap is already a full step and
+	// the direction test cannot tell it from a key press.
+	deviceTapMinStep = 4
+)
 
 // startAudio registers the topic and calls and starts the watcher. A box with
 // no PipeWire pulse socket leaves the topic empty; the QML facade keeps the
 // last frame and the OSD arms nothing.
 func (d *daemon) startAudio() {
-	a := &audioState{topic: d.registerTopic("audio")}
+	a := &audioState{topic: d.registerTopic("audio"), last: -1}
+	if d.settings != nil {
+		a.step = d.settings.audioStep
+		a.boost = func() bool { return d.settings.boolAt("audio.boost") }
+	}
 	d.audioLevels = a
+	// Seed last with the current sink level so the first device tap has a
+	// baseline to measure against. publish() (which keeps last fresh on every
+	// sink change) only runs after the first subscribe event.
+	if v := a.state().Volume; v >= 0 {
+		a.last = v
+	}
 	d.registerCall("audio.setVolume", func(raw json.RawMessage) (any, error) {
 		var args struct {
 			Volume float64 `json:"volume"`
@@ -189,6 +232,9 @@ func (a *audioState) watch(quit <-chan struct{}) {
 				if audioEventLine(line) {
 					a.kick()
 				}
+				if audioSinkChangeLine(line) {
+					a.noteSinkEvent()
+				}
 			}
 		}
 	reopen:
@@ -212,6 +258,116 @@ func audioEventLine(line string) bool {
 	return strings.Contains(line, " on sink") ||
 		strings.Contains(line, " on source") ||
 		strings.Contains(line, " on server")
+}
+
+// audioSinkChangeLine reports whether a subscribe line is a level change on a
+// sink. sink-input changes carry per-app volumes and must never be mistaken for
+// the device behind the default sink.
+func audioSinkChangeLine(line string) bool {
+	if !strings.HasPrefix(line, "Event 'change' on sink") || strings.Contains(line, "sink-input") {
+		return false
+	}
+	return strings.Contains(line, " on sink #") || strings.Contains(line, " on sink '")
+}
+
+// noteSinkEvent starts or extends the burst window a device tap is measured in.
+func (a *audioState) noteSinkEvent() {
+	a.mu.Lock()
+	if a.burst == 0 {
+		a.base = a.last
+	}
+	a.burst++
+	if a.tapTimer == nil {
+		a.tapTimer = time.AfterFunc(deviceTapSettle, a.settleSinkBurst)
+	} else {
+		a.tapTimer.Reset(deviceTapSettle)
+	}
+	a.mu.Unlock()
+}
+
+// settleSinkBurst runs once the sink has been quiet for deviceTapSettle. Only a
+// single event is a device tap; a longer burst is a drag (or a device switch)
+// and is left exactly where the pointer or the device put it.
+func (a *audioState) settleSinkBurst() {
+	a.mu.Lock()
+	events, base := a.burst, a.base
+	a.burst = 0
+	a.mu.Unlock()
+	if events == 1 {
+		a.gridDeviceTap(base)
+	}
+}
+
+// gridDeviceTap carries one Bluetooth device tap on to the configured grid.
+func (a *audioState) gridDeviceTap(base float64) {
+	if a.step == nil || base < 0 {
+		return
+	}
+	step := a.step()
+	if step < deviceTapMinStep {
+		return
+	}
+	// Only a Bluetooth sink is driven by its own buttons this way; the
+	// EasyEffects virtual sink and the internal card have no such control.
+	info, err := runPactl("info")
+	if err != nil {
+		return
+	}
+	if sink, _ := parseAudioDefaults(info); !strings.HasPrefix(sink, "bluez_output.") {
+		return
+	}
+	vol, err := runPactl("get-sink-volume", "@DEFAULT_SINK@")
+	if err != nil {
+		return
+	}
+	target, ok := deviceTapTarget(base, parseAudioPercent(vol), step, a.boost != nil && a.boost())
+	if !ok {
+		return
+	}
+	if _, err := runPactl("set-sink-volume", "@DEFAULT_SINK@", strconv.Itoa(target)+"%"); err != nil {
+		log.Printf("ryoku-shell: bluetooth volume tap: %v", err)
+		return
+	}
+	a.kick()
+}
+
+// deviceTapTarget is the grid level a device tap should land on, and whether
+// the change is a tap at all. A tap moves the level by less than one configured
+// step (the headset's own 3 points); a change of a full step or more is a key
+// press, a wheel or a jump and is left alone. A level already on the grid is
+// left alone too, which is also what keeps the daemon from chasing its own
+// write: the write lands on the grid, so the event it produces goes quiet.
+func deviceTapTarget(base, now float64, step int, boost bool) (int, bool) {
+	if step < deviceTapMinStep || base < 0 || now < 0 {
+		return 0, false
+	}
+	moved := int(math.Round(math.Abs(now-base) * 100))
+	if moved == 0 || moved >= step {
+		return 0, false
+	}
+	level := int(math.Round(now * 100))
+	if level < 0 || level%step == 0 {
+		return 0, false
+	}
+	target := (level/step + 1) * step
+	if now < base {
+		target = (level / step) * step
+	}
+	limit := 100
+	if boost {
+		limit = 150
+	}
+	if target > limit {
+		target = limit
+	}
+	if target < 0 {
+		target = 0
+	}
+	// A tap that cannot move a whole step (the end of the range) is not one.
+	if now > base && target <= level || now < base && target >= level {
+		return 0, false
+	}
+	return target, true
 }
 
 // kick coalesces the burst of events one device switch produces into one
@@ -259,11 +415,15 @@ func (a *audioState) publish() {
 	if a.topic == nil {
 		return
 	}
-	frame, err := json.Marshal(a.state())
+	frame := a.state()
+	a.mu.Lock()
+	a.last = frame.Volume
+	a.mu.Unlock()
+	b, err := json.Marshal(frame)
 	if err != nil {
 		return
 	}
-	a.topic.publish(frame)
+	a.topic.publish(b)
 }
 
 // parseAudioPercent takes the first channel's percentage out of a
