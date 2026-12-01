@@ -2,6 +2,7 @@ package main
 
 import (
 	"bufio"
+	"context"
 	"encoding/json"
 	"fmt"
 	"log"
@@ -40,14 +41,20 @@ import (
 // that is written. @DEFAULT_SINK@ is not used.
 
 const (
-	volumeGridSettle    = 140 * time.Millisecond
-	volumeGridEchoFor   = 400 * time.Millisecond
-	volumeGridDeviceFor = 200 * time.Millisecond
+	volumeGridSettle       = 140 * time.Millisecond
+	volumeGridEchoFor      = 400 * time.Millisecond
+	volumeGridDeviceFor    = 200 * time.Millisecond
+	volumeGridPactlTimeout = 2 * time.Second
 )
 
 // runVolumePactl is the pulse command runner. Tests replace it.
 var runVolumePactl = func(args ...string) (string, error) {
-	out, err := exec.Command("pactl", args...).CombinedOutput()
+	ctx, cancel := context.WithTimeout(context.Background(), volumeGridPactlTimeout)
+	defer cancel()
+	out, err := exec.CommandContext(ctx, "pactl", args...).CombinedOutput()
+	if ctx.Err() == context.DeadlineExceeded {
+		return string(out), fmt.Errorf("pactl %s: timed out", strings.Join(args, " "))
+	}
 	if err != nil {
 		return string(out), fmt.Errorf("pactl %s: %w: %s",
 			strings.Join(args, " "), err, strings.TrimSpace(string(out)))
@@ -91,7 +98,6 @@ func (d *daemon) startVolumeGrid() {
 		g.step = d.settings.audioStep
 		g.boost = func() bool { return d.settings.boolAt("audio.boost") }
 	}
-	g.seed()
 	d.registerCall("audio.setNodeVolume", g.setNodeVolume)
 	go g.watchDevice(d.quit)
 	go g.watch(d.quit)
@@ -172,6 +178,9 @@ func (g *volumeGrid) seed() {
 }
 
 func (g *volumeGrid) watch(quit <-chan struct{}) {
+	// Seeding reads pactl. It runs here, not on the daemon's startup path,
+	// and the command itself gives up after volumeGridPactlTimeout.
+	g.seed()
 	delay := 250 * time.Millisecond
 	for {
 		select {
