@@ -290,69 +290,149 @@ United States and other countries.
 
 **Store subshells**
 
-Each item carries its upstream's licence and its own NOTICE in
-[RyoStore](https://github.com/Ryoku-dev/ryostore-revamped/tree/main/subshells).
+Each item lives in
+[RyoStore](https://github.com/Ryoku-dev/ryostore-revamped/tree/main/subshells)
+with its upstream's licence unchanged, a NOTICE and a README that opens with its
+upstream credit. Ryoku Hub tags every item by provenance: **Upstream** when the
+store's bot keeps it in step with its upstream project, then **Official** when the
+Ryoku team made its Ryoku side or **Community** when someone outside the team did.
+The tags each item carries today are given after its licence.
 
-<!-- store-subshells: filled at release -->
-- **Caelestia** (`caelestia`), GPL-3.0-only. Based on Caelestia by caelestia-dots
-  (https://github.com/caelestia-dots/shell), port by lhen.
-- **Chroma** (`chroma`), MIT. Based on chroma-shell by aethctl
-  (https://github.com/aethctl/chroma-shell).
-- **Dynamic Island** (`dynamic-island`), MIT. Based on quickshell-DynamicIsland by
-  Alan Betty (https://github.com/Alan-Betty/quickshell-DynamicIsland), ports by
-  Alan-Betty and eduardoaugustolb.
-- **Gokko** (`gokko`), MIT. Based on MacShell by Rickky (0-ss)
-  (https://github.com/0-ss/MacShell), integration by aethctl. Fixes ported from
-  zSnowww's store pull requests.
-- **Imi** (`imi`), GPL-3.0-only. Based on P3DROVFX's fork of end-4's
-  illogical-impulse, adaptation and maintenance by dodo986.
-- **Shima** (`iris`), GPL-3.0-only with section 7 terms.
-  Based on iNiR by snowarch (https://github.com/snowarch/inir). iNiR is itself a fork of end-4's
-  illogical-impulse.
-- **Karuma** (`karuma`), MIT, by feelyourwarmth. A Ryoku original inspired by the
-  original Ma layout.
-- **Lumania** (`lumania`), MIT. Based on lumania-shell by rover
-  (https://github.com/rover-001/lumania-shell), port by dodo986.
-- **Nomarchy** (`nomarchy`), MIT. Based on the Omarchy quattro shell by 37signals
-  LLC and the Omarchy contributors (https://github.com/basecamp/omarchy), with
-  credit to Noctalia Shell and its contributors (https://github.com/noctalia-dev/noctalia).
-- **Orbit** (`orbit`), GPL-3.0-only, by aethctl. A Ryoku original.
-- **Python** (`python`), AGPL-3.0-or-later, based on Serpantinum by ilyamiro
-  (https://github.com/ilyamiro/serpantinum). Its desktop components and options
-  come from Ryoku and stay GPL-3.0-or-later. "Serpantinum" and its logo belong to
-  ilyamiro.
-- **QS Bar** (`qsbar`), MIT. Based on Quickshell Rise by HANCORE-linux
-  (https://github.com/HANCORE-linux/quickshell-dots).
-- **Ricelin** (`ricelin`), MIT. Based on Ricelin by Gakuseei
-  (https://github.com/Gakuseei/Ricelin), maintained in the store by
-  feelyourwarmth.
-- **Sukunabikona** (`sukunabikona`), GPL-3.0-only, by aethctl. A Ryoku original
-  from the 2026 showcase competition.
-- **Tansu** (`tansu`), GPL-3.0-only. Based on SekaiPop by Blapples
-  (https://github.com/Blapples/SekaiPop), port by dodo986. Its character themes
-  are fan references to Project SEKAI COLORFUL STAGE! and are unofficial.
-
-New items, entered from their upstreams and pending NOTICE review:
-- **ii-p3drovfx** (`ii-p3drovfx`), GPL-3.0. Based on ii-p3drovfx by P3DROVFX
-  (https://github.com/P3DROVFX/ii-p3drovfx), which builds on ii-vynx by
-  vaguesyntax and end-4's illogical-impulse.
-- **end-4-PC**, GPL-3.0. Based on end4-pC by pctrade
-  (https://github.com/pctrade/end4-pC). Its README credits end-4, gh0stzk (weather
-  API), StarS2112 and simeulinuxkaliaiwr (shaders).
-- **minflair** (`minflair`), GPL-3.0. Based on minflair by t4lentles5
-  (https://github.com/t4lentles5/minflair).
-- **hakuspace**, MIT, Copyright (c) 2026 Hakuimaku. Based on
-  hakuspace by Hakuimaku (https://github.com/hakuimaku/hakuspace).
-- **0xta**, AGPL-3.0. Based on Ambxst by Axenide
-  (https://github.com/Axenide/Ambxst). Ambxst's name, logo and icon are trademarks
-  of Adriano Tisera and are not used. Its README credits outfoxxed, end-4,
-  soramanew, tr1x_em, Darsh, Mario, Samouly, Brys, Zen and kh, and its warning tone
-  is Polite Warning Tone by nlux (CC BY 4.0).
-- **Gokko** (`gokko`), MIT. Rebuilt faithfully on MacShell by 0-ss (Rickky),
-  https://github.com/0-ss/MacShell.
-- **Tansu** (`tansu`), GPL-3.0. Rebuilt faithfully on SekaiPop by Blapples,
-  https://github.com/Blapples/SekaiPop.
-<!-- /store-subshells -->
+- **0xta** (`oxta`), AGPL-3.0-only, Upstream and Official.
+  0xta, based on Ambxst by Axenide (Adriano Tisera), https://github.com/Axenide/Ambxst,
+  pinned at 730f0f7b (Ambxst 1.4.1 plus seven commits). It combines with Ryoku's
+  GPL-3.0 under section 13 of the AGPL.
+  - Ambxst is a trademark of Adriano Tisera. 0xta is not affiliated with or
+    endorsed by Ambxst, ships none of its logos (CC BY-NC 4.0), and shows the
+    current Ryoku logo where upstream draws them.
+  - Polite Warning Tone by nlux (https://freesound.org/s/622773/), CC BY 4.0,
+    unmodified.
+  - Phosphor Icons 2.1.2 by Helena Zhang and Tobias Fried
+    (https://phosphoricons.com), MIT.
+  - Brightness.qml upstream came from Caelestia (caelestia-dots/shell, GPL-3.0),
+    replaced by a Ryoku adapter, and BarPopup.qml is inspired by end-4's
+    dots-hyprland (GPL-3.0).
+  - Ambxst's README credits outfoxxed (Quickshell), end-4, soramanew, tr1x_em,
+    Darsh (its-darsh, Fabric), Mario (mariokhz), Samouly, Brys (brys0), Zen
+    (wer-zen) and kh.
+- **Caelestia** (`caelestia`), GPL-3.0-only, Upstream and Community.
+  Based on the Caelestia shell by the caelestia-dots contributors
+  (https://github.com/caelestia-dots/shell), pinned at b51fdb35, ported by lhen.
+  - Its shape and wavy-line QML came from an earlier Ryoku port and from Imi by
+    dodo986 (GPL-3.0).
+- **Chroma** (`chroma`), MIT, Official.
+  Based on chroma-shell by aethctl (https://github.com/aethctl/chroma-shell).
+- **Dynamic Island** (`dynamic-island`), MIT, Community.
+  Based on quickshell-DynamicIsland by Alan Betty
+  (https://github.com/Alan-Betty/quickshell-DynamicIsland), ported by Alan-Betty
+  and eduardoaugustolb.
+- **end-4-PC** (`end-4-pc`), GPL-3.0-only, Upstream and Official.
+  Based on end-4-PC by pc trade (https://github.com/pctrade/end4-pC), pinned at
+  fdbcc083, a fork of end-4's illogical-impulse
+  (https://github.com/end-4/dots-hyprland). Ported by the Ryoku Team.
+  - Upstream credits gh0stzk (weather API), StarS2112 and simeulinuxkaliaiwr
+    (shaders).
+  - Handwriting fonts from Google Fonts (https://github.com/google/fonts): Caveat,
+    Dancing Script, Great Vibes, Indie Flower, Kalam, Pacifico and Patrick Hand
+    under OFL-1.1, and Permanent Marker under Apache-2.0.
+  - The MJW desktop-widget port Ryoku shipped earlier, from end-4-PC 0ff392b,
+    informed its widget host.
+- **Gokko** (`gokko`), MIT, Upstream and Official.
+  Based on MacShell by Rickky (0-ss) and contributors
+  (https://github.com/0-ss/MacShell), pinned at a4144b3d. Earlier Gokko releases
+  started from d4f8500c. Integration by aethctl and the Ryoku Team.
+  - The Bluetooth detection, Forget Network and Device, and monitor-unplug fixes
+    are ports of Ryoku-dev/ryostore#222 and #224 by zSnowww.
+  - The Open Runde fonts ship as MacShell bundles them, under their own licence.
+  - The credits avatars belong to the people shown.
+  - Apple's logo is not shipped. Its files hold the current Ryoku logo instead.
+- **HakuSpace** (`hakuspace`), MIT, Upstream and Official.
+  Based on HakuSpace by Hakuimaku (https://github.com/hakuimaku/hakuspace),
+  Copyright (c) 2026 Hakuimaku, pinned at 1cc1afbb. Only the Hikai (Quickshell)
+  mode is ported.
+  - The preview and screenshots are upstream's captures, re-encoded. The bar mark
+    is a Nerd Font (Material Design Icons) glyph.
+- **ii-p3drovfx** (`ii-p3drovfx`), GPL-3.0-only and Apache-2.0 and MIT, Upstream
+  and Official.
+  Based on ii-p3drovfx by P3DROVFX (https://github.com/P3DROVFX/ii-p3drovfx), with
+  Scrimas and contributors, pinned at dev 3086c28f. It is a fork of ii-vynx by
+  vaguesyntax (https://github.com/vaguesyntax/ii-vynx), based on end-4's
+  illogical-impulse (https://github.com/end-4/dots-hyprland).
+  - The morphing shapes are rounded-polygon-qmljs by end-4
+    (https://github.com/end-4/rounded-polygon-qmljs), Apache-2.0.
+  - fuzzysort by Stephen Kamenar (https://github.com/farzher/fuzzysort), MIT.
+  - Some icons carry their own MIT notices. Distribution, company and device
+    marks among the icons and device images belong to their owners.
+  - Apple's SF Pro Display, which upstream bundles, is not shipped.
+  - The Google weather icons in `qml/assets/icons/google-weather/` ship as upstream
+    carries them. Their origin and licence are still to confirm.
+- **Imi** (`imi`), GPL-3.0-only, Official.
+  Derived from ii-p3drovfx by P3DROVFX (https://github.com/P3DROVFX/ii-p3drovfx),
+  a fork of end-4's illogical-impulse. Adaptation and maintenance by dodo986. Its
+  dock moved here from Ryoku's ii dock.
+  - Google Sans Flex (OFL-1.1), JetBrains Mono Nerd Font and Material Symbols
+    Rounded, each with its licence beside it.
+- **Karuma** (`karuma`), MIT, Official.
+  By feelyourwarmth, a paper-and-ink layout inspired by the original Ma layout.
+  - Fraunces, Space Grotesk and Yuji Boku, each under OFL-1.1.
+- **Lumania** (`lumania`), MIT, Official.
+  Based on Lumania Shell by rover (https://github.com/rover-001/lumania-shell),
+  pinned at 8f1c07f7, ported by dodo986.
+- **Minflair** (`minflair`), GPL-3.0-only, Upstream and Official.
+  Based on Minflair by t4lentles5 (Omar Obregon)
+  (https://github.com/t4lentles5/minflair), pinned at 0410b148 (v2.4.0). Ported by
+  the Ryoku Team.
+  - Tabler Icons (https://tabler.io/icons), MIT, Copyright (c) 2020-2024 Paweł
+    Kuna.
+  - The GitHub and Neovim icons are from Simple Icons (https://simpleicons.org),
+    CC0 1.0. The marks belong to their owners.
+  - Upstream's Hyprland logo is replaced by the current Ryoku logo.
+  - The screenshots and preview are upstream's captures, resized.
+- **Nomarchy** (`nomarchy`), MIT, Upstream and Official.
+  Based on the Omarchy quattro shell by 37signals LLC and the Omarchy contributors
+  (https://github.com/basecamp/omarchy), pinned at d9b970dd.
+  - Its shared shell component lineage credits Noctalia Shell and its contributors
+    (https://github.com/noctalia-dev/noctalia).
+- **Orbit** (`orbit`), GPL-3.0-only, Official.
+  A Ryoku original by aethctl.
+- **Python** (`python`), AGPL-3.0-or-later, Upstream and Official.
+  Python is based on Serpantinum by ilyamiro and contributors
+  (https://github.com/ilyamiro/serpantinum), tracking 3619689 (2.3.1) plus later
+  master commits. Its desktop components and option pages come from Ryoku and stay
+  GPL-3.0-or-later, and the two combine under section 13 of the AGPL.
+  - "Serpantinum" and its logo belong to ilyamiro. Python does not carry its
+    identity.
+- **QS Bar** (`qsbar`), MIT, Official.
+  Based on Quickshell Rise (quickshell-dots) by HANCORE-linux
+  (https://github.com/HANCORE-linux/quickshell-dots). Ryoku integration by the
+  Ryoku Team.
+- **Ricelin** (`ricelin`), MIT, Official.
+  Ricelin, Copyright (c) 2026 Gakuseei (https://github.com/Gakuseei/Ricelin),
+  listed in the store under feelyourwarmth.
+- **Shima** (`iris`), GPL-3.0-only with section 7 terms, Upstream and Official.
+  Based on iNiR by snowarch (https://github.com/snowarch/inir). Pinned at
+  48cdcecb (2.33.0), with Ryoku integration by the Ryoku Team. iNiR is
+  itself a fork of end-4's illogical-impulse.
+  - Shima is a modified version. It is not iNiR or iRiS and uses none of their
+    names, logos or the Kira mascot as its own.
+  - Inter, Montserrat and Rubik, each under OFL-1.1.
+- **Sukunabikona** (`sukunabikona`), GPL-3.0-only, Official.
+  A Ryoku original by aethctl from the 2026 showcase competition. No third-party
+  artwork, code or remote assets.
+- **Tansu** (`tansu`), GPL-3.0-only, Upstream and Official.
+  Based on SekaiPop by Blapples (https://github.com/Blapples/SekaiPop), pinned at
+  5234432b (1.0.0). Tansu 1 and 2 were ported by dodo986 from da96f04b, and
+  Tansu 3 was re-adopted by the Ryoku Team.
+  - What SekaiPop credits: end-4's dots-hyprland (illogical-impulse, GPL-3.0) as
+    its foundation, pCtrade's end4-pC for the aurora, dots, mirror and ring
+    visualizers, P3DROVFX's illogical-impulse fork for the Discord voice service,
+    and ilyamiro's Serpantinum for the equalizer engine.
+  - emojibase (MIT) for the launcher's emoji data.
+  - Solar Icon Set by 480 Design, CC BY 4.0.
+  - Lyrics from LRCLIB, LyricsPlus, NetEase Cloud Music, QQ Music and Kugou, and
+    Wallhaven for the wallpaper search.
+  - Google Sans Flex, Copyright 2015 Google LLC, OFL-1.1.
+  - Project SEKAI COLORFUL STAGE! marks, character themes and names are not shown.
 
 ## Desktop widgets
 
@@ -584,9 +664,9 @@ eximora-private, Satirito, 5aranx, 77Darius77, Aaron2711-lol, LangerSword, Z3dan
 ## Store authors
 
 **Subshell authors** (RyoStore, `subshells/*/item.toml`)
-- aethctl: Chroma, Gokko, Orbit, Sukunabikona
-- dodo986: Imi, Tansu, and the Lumania port
-- feelyourwarmth: Karuma, Ricelin
+- aethctl: Chroma, Orbit, Sukunabikona, and the Gokko integration
+- dodo986: Imi, the Lumania port, and Tansu 1 and 2
+- feelyourwarmth: Karuma, and Ricelin in the store
 - lhen: Caelestia
 - Alan-Betty and eduardoaugustolb: Dynamic Island
 - rover: Lumania
@@ -595,8 +675,17 @@ eximora-private, Satirito, 5aranx, 77Darius77, Aaron2711-lol, LangerSword, Z3dan
 - snowarch and the iNiR contributors: Shima
 - 37signals LLC and the Omarchy contributors, and the Noctalia contributors:
   Nomarchy
-- Upstream authors whose work became store items: Rickky (0-ss, MacShell), Blapples
-  (SekaiPop), Gakuseei (Ricelin)
+- Axenide (Adriano Tisera): 0xta
+- P3DROVFX, Scrimas, vaguesyntax and end-4: ii-p3drovfx
+- pc trade and the end4-pC contributors, end-4 and the illogical-impulse
+  contributors: end-4-PC
+- t4lentles5 (Omar Obregon): Minflair
+- Hakuimaku: HakuSpace
+- Rickky (0-ss): Gokko
+- Blapples: Tansu
+- Gakuseei: Ricelin
+- The Ryoku Team: the ports of 0xta, end-4-PC, Gokko, HakuSpace, ii-p3drovfx,
+  Minflair, Nomarchy, Python, QS Bar, Shima and Tansu 3
 
 **Store contributors** (https://github.com/Ryoku-dev/ryostore, the community
 catalogue): aethctl, dodo986, eduardoaugustolb, klopster, feelyourwarmth,
@@ -657,24 +746,24 @@ These are credited above, but their licence or source is not recorded yet.
   PKGBUILD say GPL-3.0-or-later, and the upstream repos now show MIT.
 - **Hyprdrive upstream.** Ryoku's fork is BSD-3-Clause, and dragosol/Hyprdrive now
   shows GPL-3.0.
-- **Open Runde** in the Gokko store item. Its NOTICE says the font needs its own
-  check, and no licence file ships with it.
+- **Open Runde** in the Gokko store item. It ships as MacShell bundles it, under a
+  licence separate from MIT, and no licence file ships with it.
+- **LED Dot-Matrix, Ndot57 and nagasaki** in the ii-p3drovfx store item. Upstream
+  states no licence for them, and its NOTICE asks for a check before downloads are
+  enabled.
+- **Google weather icons** in the ii-p3drovfx store item
+  (`qml/assets/icons/google-weather/`). Origin and licence not recorded.
 - **Outfit** in the qylock orbital skin. The upstream is OFL-1.1, but no licence
   text ships beside the font.
 - **Mechvibes pack authors.** The packs are MIT through Mechvibes, the individual
   recordists are not named.
 - **Ricelin.** The store's `item.toml` lists feelyourwarmth as author and
-  `ryoku-original`, while its LICENSE and PROVENANCE name Gakuseei as the original
-  author.
+  `ryoku-original`, while its LICENSE names Gakuseei.
 - **Umbriel.** No upstream repo or licence in the tree.
 - **matteogini/dotfiles** and **dms-discord-widget** show no licence on GitHub.
 - **caelestia-firefox.** The browser theme mapping cites it, and no repo was found.
 - **Matugen templates** in `ryoku/shell/matugen/templates/`. Origin not recorded.
 - **awesome-fastfetch-collection.** Licence not found.
-- **Ambxst assets.** The 0xta item's brand logos and example wallpapers have
-  unknown terms upstream, and the Ambxst logo is CC BY-NC 4.0.
-- **ii-p3drovfx, end-4-PC, minflair, hakuspace, 0xta, Gokko and Tansu.** The new
-  store items are pending NOTICE review.
 - **Arch, CachyOS, Fedora and Void package licences** and the hardware helpers
   without a licence field (broadcom-bt-firmware, nvibrant, qmk_hid, quickemu,
   mise, zbar, KDE Connect) are not listed one by one here.
