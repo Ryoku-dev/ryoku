@@ -209,6 +209,77 @@ func TestUntrustedSinkIsNotSnapped(t *testing.T) {
 	}
 }
 
+func stopGridTimer(g *volumeGrid) {
+	g.mu.Lock()
+	if g.timer != nil {
+		g.timer.Stop()
+	}
+	g.deadline = time.Time{}
+	g.mu.Unlock()
+}
+
+func TestDiscoverySeedsTheNewDefault(t *testing.T) {
+	var sets int
+	old := runVolumePactl
+	t.Cleanup(func() { runVolumePactl = old })
+	runVolumePactl = func(args ...string) (string, error) {
+		if args[0] == "set-sink-volume" {
+			sets++
+		}
+		if args[0] == "info" {
+			return "Default Sink: bluez_output.AA.1\n", nil
+		}
+		if args[0] == "get-sink-volume" {
+			return "Volume: front-left: 39321 /  60% / -13.31 dB\n", nil
+		}
+		return "", nil
+	}
+	g := &volumeGrid{levels: map[string]float64{}}
+	g.noteLine("Event 'new' on sink #4")
+	stopGridTimer(g)
+	g.settle()
+	if sets != 0 {
+		t.Fatalf("seeding a new sink wrote a volume, sets = %d", sets)
+	}
+	if g.levels["bluez_output.AA.1"] != 0.60 {
+		t.Fatalf("a headset that becomes default should be seeded, levels = %v", g.levels)
+	}
+}
+
+func TestDiscoveryWithAChangeDoesNotUseThatChangeAsTheBaseline(t *testing.T) {
+	var sets int
+	old := runVolumePactl
+	t.Cleanup(func() { runVolumePactl = old })
+	runVolumePactl = func(args ...string) (string, error) {
+		if args[0] == "set-sink-volume" {
+			sets++
+		}
+		switch args[0] {
+		case "info":
+			return "Default Sink: bluez_output.AA.1\n", nil
+		case "list":
+			return "4\tbluez_output.AA.1\tPipeWire\n", nil
+		case "get-sink-volume":
+			return "Volume: front-left: 41287 /  63% / -12.00 dB\n", nil
+		}
+		return "", nil
+	}
+	g := &volumeGrid{levels: map[string]float64{}}
+	g.mu.Lock()
+	g.deviceUntil = time.Now().Add(time.Second)
+	g.mu.Unlock()
+	g.noteLine("Event 'new' on sink #4")
+	g.noteLine("Event 'change' on sink #4")
+	stopGridTimer(g)
+	g.settle()
+	if sets != 0 {
+		t.Fatalf("the first reading of a new sink was snapped, sets = %d", sets)
+	}
+	if g.levels["bluez_output.AA.1"] != 0.63 {
+		t.Fatalf("the first reading is the next baseline, levels = %v", g.levels)
+	}
+}
+
 func TestSetNodeVolumeCancelsAPendingTap(t *testing.T) {
 	var calls []string
 	old := runVolumePactl

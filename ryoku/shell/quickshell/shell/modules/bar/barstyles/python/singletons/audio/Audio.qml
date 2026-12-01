@@ -154,6 +154,12 @@ Singleton {
         if (!node || !node.audio)
             return;
         var volume = Math.max(0, Math.min(1.5, pct / 100.0));
+        // Sources and per-app streams are not sink volumes. set-sink-volume
+        // would fail after the daemon had already stored a false level.
+        if (!node.isSink || node.isStream) {
+            node.audio.volume = volume;
+            return;
+        }
         pyVolCtl.fallbackNode = node;
         pyVolCtl.fallbackVolume = volume;
         pyVolCtl.sent = false;
