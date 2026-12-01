@@ -4,7 +4,8 @@ import { InspectionQueue, inspectionRoute } from '../src/inspection-queue.js';
 import { canonical, encoded, openEnvelope, submission, certificate, approval } from '../src/inspection-protocol.js';
 import { base64, digest, message, unbase64 } from '../src/codec.js';
 import { cardContentSHA } from '../src/card-safety.js';
-import { setup, keys, now, code, call, cardBody, deviceRecord, wordedRecord } from './helpers.js';
+import { setup, keys, now, code, call, cardBody, deviceRecord, wordedRecord, deleteRequest, eraseRequest, jpeg } from './helpers.js';
+import { expireCards } from '../src/storage.js';
 
 class Storage {
   data = new Map();
@@ -24,7 +25,7 @@ async function envelope(key, domain, payload) {
 }
 async function fixture(t, overrides = {}) {
   const state = await setup(), inspector = await keys(), signer = await keys(), storage = new Storage();
-  Object.assign(state.env, { ACCOUNTS_URL: 'https://accounts.invalid', CARD_GATE_TOKEN: 'a'.repeat(40), CARD_GATE_AUDIENCE: 'ryoku-card-gate-v1', SUBMISSION_AUDIENCE: 'https://team.ryoku.dev', INSPECTOR_WORKER_TOKEN: 'w'.repeat(40), MIKA_REVIEW_TOKEN: 'm'.repeat(40), INSPECTOR_KEYS: JSON.stringify({ scanner: { publicKey: base64(inspector.raw), revoked: false } }), DESIGN_APPROVAL_KEYS: JSON.stringify({ owner: { publicKey: base64(signer.raw), revoked: false, role: 'owner' } }), INSPECTOR_PIPELINE_VERSION: 'test-pipeline-v1', INSPECTOR_POLICY_VERSION: 'test-policy-v1', MIKA_REVIEW_MODELS: '["local-test-model"]', ...overrides });
+  Object.assign(state.env, { ACCOUNTS_URL: 'https://accounts.invalid', CARD_GATE_TOKEN: 'a'.repeat(40), CARD_GATE_AUDIENCE: 'ryoku-card-gate-v1', SUBMISSION_AUDIENCE: 'https://cards.ryoku.dev', INSPECTOR_WORKER_TOKEN: 'w'.repeat(40), MIKA_REVIEW_TOKEN: 'm'.repeat(40), INSPECTOR_KEYS: JSON.stringify({ scanner: { publicKey: base64(inspector.raw), revoked: false } }), DESIGN_APPROVAL_KEYS: JSON.stringify({ owner: { publicKey: base64(signer.raw), revoked: false, role: 'owner' } }), INSPECTOR_PIPELINE_VERSION: 'test-pipeline-v1', INSPECTOR_POLICY_VERSION: 'test-policy-v1', MIKA_REVIEW_MODELS: '["local-test-model"]', ...overrides });
   const identities = { owner: { accountId: 'owner-account', reviewer: 'owner' }, user: { accountId: 'test-account', cardId: state.id, device: base64(state.device.raw), termsVersion: 'terms-v1', attestationVersion: 'attest-v1', eligible: true }, other: { accountId: 'other-account', cardId: state.id, device: base64(state.device.raw), termsVersion: 'terms-v1', attestationVersion: 'attest-v1', eligible: true } };
   t.mock.method(globalThis, 'fetch', async (url, options) => {
     assert.equal(new URL(url).hostname, 'accounts.invalid');
@@ -37,11 +38,11 @@ async function fixture(t, overrides = {}) {
   const queue = new InspectionQueue({ storage }, state.env);
   async function request(method, path, value, auth = 'user', headers = {}) {
     const raw = value === undefined ? undefined : value instanceof Uint8Array ? value : new TextEncoder().encode(JSON.stringify(value));
-    return queue.fetch(new Request(`https://team.ryoku.dev${path}`, { method, ...(raw ? { body: raw } : {}), headers: { ...(auth ? { Authorization: `Bearer ${auth}` } : {}), ...(raw ? { 'Content-Type': 'application/json', 'Content-Length': String(raw.length) } : {}), ...headers } }));
+    return queue.fetch(new Request(`https://cards.ryoku.dev${path}`, { method, ...(raw ? { body: raw } : {}), headers: { ...(auth ? { Authorization: `Bearer ${auth}` } : {}), ...(raw ? { 'Content-Type': 'application/json', 'Content-Length': String(raw.length) } : {}), ...headers } }));
   }
   async function manifest(overrides = {}) {
     const archive = new Uint8Array([80, 75, 3, 4]);
-    const payload = { v: 1, cardId: state.id, device: base64(state.device.raw), originalSha: await digest(archive), files: [{ name: 'design.json', sha: '01'.repeat(32), bytes: 10 }], termsVersion: 'terms-v1', attestationVersion: 'attest-v1', ownOrLicensed: true, policyAccepted: true, consentToReview: true, nonce: crypto.randomUUID().replaceAll('-', ''), submittedAt: now(), audience: 'https://team.ryoku.dev', kind: 'design', ...overrides };
+    const payload = { v: 1, cardId: state.id, device: base64(state.device.raw), originalSha: await digest(archive), files: [{ name: 'design.json', sha: '01'.repeat(32), bytes: 10 }], termsVersion: 'terms-v1', attestationVersion: 'attest-v1', ownOrLicensed: true, policyAccepted: true, consentToReview: true, nonce: crypto.randomUUID().replaceAll('-', ''), submittedAt: now(), audience: 'https://cards.ryoku.dev', kind: 'design', ...overrides };
     return { archive, payload, envelope: await envelope(state.device, 'ryoku-submit-v1', payload) };
   }
   async function reserve(overrides = {}) {
@@ -90,7 +91,7 @@ test('canonical protocol refuses ambiguity, unsafe integers, duplicate JSON and 
 
 test('admission fails closed for auth, current consent, device, eligibility and missing durable binding', async t => {
   const f = await fixture(t), m = await f.manifest();
-  assert.equal((await inspectionRoute(new Request('https://team.ryoku.dev/v1/submissions'), {})).status, 503);
+  assert.equal((await inspectionRoute(new Request('https://cards.ryoku.dev/v1/submissions'), {})).status, 503);
   assert.equal((await f.request('POST', '/v1/submissions', { manifest: m.envelope }, null)).status, 401);
   f.identities.user.device = base64((await keys()).raw);
   assert.equal((await f.request('POST', '/v1/submissions', { manifest: m.envelope })).status, 403);
@@ -114,7 +115,7 @@ test('owned immutable upload, nonce idempotency and serialized per-account admis
   const results = await Promise.all([a, b].map(m => f.request('POST', '/v1/submissions', { manifest: m.envelope })));
   assert.deepEqual(results.map(r => r.status).sort(), [201, 429]);
   const restarted = new InspectionQueue({ storage: f.storage }, f.env);
-  assert.equal((await restarted.fetch(new Request(`https://team.ryoku.dev/v1/submissions/${job.id}`, { headers: { Authorization: 'Bearer user' } }))).status, 200);
+  assert.equal((await restarted.fetch(new Request(`https://cards.ryoku.dev/v1/submissions/${job.id}`, { headers: { Authorization: 'Bearer user' } }))).status, 200);
 });
 
 test('worker identity, current secret lease, complete signed outputs, revoked keys and exact bytes are mandatory', async t => {
@@ -141,9 +142,9 @@ test('maximum 24-file detached manifest accepts a base64 envelope over 4KiB but 
   files.push({ name: 'design.json', sha: '34'.repeat(32), bytes: 100 });
   const manifest = await f.manifest({ files });
   assert.ok(manifest.envelope.payload.length > 4096);
-  assert.equal((await submission(manifest.envelope, 'https://team.ryoku.dev', now())).payload.files.length, 24);
+  assert.equal((await submission(manifest.envelope, 'https://cards.ryoku.dev', now())).payload.files.length, 24);
   const oversized = await f.manifest({ files: [...files, { name: 'z.png', sha: '56'.repeat(32), bytes: 100 }] });
-  await assert.rejects(submission(oversized.envelope, 'https://team.ryoku.dev', now()), /inventory/);
+  await assert.rejects(submission(oversized.envelope, 'https://cards.ryoku.dev', now()), /inventory/);
 });
 
 test('review claims, moderation and immutable decisions never publish without a real restricted signature', async t => {
@@ -203,7 +204,7 @@ test('global byte and retained-job backpressure is durable and carries Retry-Aft
 
 test('browser origins are explicit and pending originals remain issuer-authenticated', async t => {
   const f = await fixture(t);
-  const preflight = origin => new Request('https://team.ryoku.dev/v1/review/submissions', { method: 'OPTIONS', headers: { Origin: origin, 'Access-Control-Request-Headers': 'authorization,content-type' } });
+  const preflight = origin => new Request('https://cards.ryoku.dev/v1/review/submissions', { method: 'OPTIONS', headers: { Origin: origin, 'Access-Control-Request-Headers': 'authorization,content-type' } });
   assert.equal((await inspectionRoute(preflight('https://accounts.invalid'), f.env)).status, 403);
   f.env.ACCOUNT_WEB_ORIGINS = '[\"https://accounts.invalid\"]';
   assert.equal((await inspectionRoute(preflight('https://accounts.invalid'), f.env)).status, 204);
@@ -254,7 +255,7 @@ test('held unauthenticated body cannot block heartbeat or alarm, and deadline ca
   let started, cancelled = false;
   const reading = new Promise(resolve => { started = resolve; });
   const stream = new ReadableStream({ pull() { started(); }, cancel() { cancelled = true; } });
-  const stalled = f.queue.fetch(new Request('https://team.ryoku.dev/v1/submissions', { method: 'POST', body: stream, duplex: 'half', headers: { Authorization: 'Bearer not-a-user', 'Content-Type': 'application/json', 'Content-Length': '100' } }));
+  const stalled = f.queue.fetch(new Request('https://cards.ryoku.dev/v1/submissions', { method: 'POST', body: stream, duplex: 'half', headers: { Authorization: 'Bearer not-a-user', 'Content-Type': 'application/json', 'Content-Length': '100' } }));
   await reading;
   assert.equal((await f.request('POST', `/internal/inspection/${active.id}/heartbeat`, { lease: lease.lease }, f.env.INSPECTOR_WORKER_TOKEN)).status, 200);
   assert.equal((await f.request('GET', `/v1/submissions/${job.id}`)).status, 200);
@@ -662,4 +663,86 @@ test('a late snapshot batch cannot claim independently published post-closure co
   const live = await call(f.env, 'GET', `/v1/cards/${f.id}`);
   assert.equal(live.status, 200);
   assert.equal((await live.json()).sig, record.sig);
+});
+
+const jsonHeaders = { 'Content-Type': 'application/json' };
+async function shareWithPicture(f, fields = {}) {
+  const picture = jpeg(), record = await deviceRecord(f.device, { picture: await digest(picture), ...fields });
+  const response = await call(f.env, 'PUT', `/v1/cards/${f.id}`, JSON.stringify({ record, picture: base64(picture) }), jsonHeaders);
+  assert.equal(response.status, 200, await response.clone().text());
+  return record;
+}
+const pictures = (f, id = f.id) => [...f.env.BUCKET.data.keys()].filter(key => key.startsWith(`cards/${id}/`));
+async function pull(f, cards) {
+  const response = await call(f.env, 'POST', '/v1/cards/batch', JSON.stringify({ cards }), jsonHeaders);
+  assert.equal(response.status, 200);
+  return response.json();
+}
+const erase = async (f, body) => call(f.env, 'POST', `/v1/cards/${f.id}/erase`, JSON.stringify(body), jsonHeaders);
+
+test('erase needs the card device signature under its own domain, a withdraw signature never erases', async t => {
+  const f = await fixture(t);
+  await shareWithPicture(f);
+  const withdraw = await deleteRequest(f.device, f.id);
+  assert.equal((await erase(f, { ...withdraw, device: base64(f.device.raw) })).status, 400);
+  assert.equal((await erase(f, await eraseRequest(f.device, f.id, now(), 'ryoku-card-delete-v1'))).status, 400);
+  assert.equal((await erase(f, withdraw)).status, 400);
+  const stranger = await keys();
+  assert.equal((await erase(f, { ...await eraseRequest(stranger, f.id), id: f.id })).status, 400);
+  assert.equal((await erase(f, await eraseRequest(f.device, f.id, now() - 601))).status, 400);
+  assert.equal((await call(f.env, 'GET', `/v1/cards/${f.id}`)).status, 200);
+  assert.equal(pictures(f).length, 1);
+  assert.deepEqual((await pull(f, { [f.id]: 0 })).erased, []);
+});
+
+test('erase deletes the record, picture, published design and pending submissions, idempotently and for good', async t => {
+  const f = await fixture(t), job = await publishedFixture(f), pending = await f.reserve();
+  f.env.INSPECTION_QUEUE = { idFromName: name => name, get: () => f.queue };
+  const record = await shareWithPicture(f);
+  const first = await erase(f, await eraseRequest(f.device, f.id));
+  assert.equal(first.status, 200, await first.clone().text());
+  assert.deepEqual(await first.json(), { id: f.id, erased: true });
+  assert.equal((await f.storage.get(`job:${job.id}`)).state, 'withdrawn');
+  assert.equal((await f.storage.get(`job:${pending.id}`)).state, 'withdrawn');
+  assert.equal((await f.request('GET', `/v1/published-designs/${job.id}/poster`, undefined, null)).status, 404);
+  assert.deepEqual([...f.env.BUCKET.data.keys()].filter(key => key.startsWith(`private-inspection/${job.id}/`)), []);
+  assert.deepEqual(pictures(f), []);
+  assert.equal((await call(f.env, 'GET', `/v1/cards/${f.id}`)).status, 404);
+  const tombstone = JSON.parse(await (await f.env.BUCKET.get(`cards/${f.id}.json`)).text());
+  assert.deepEqual(Object.keys(tombstone).sort(), ['at', 'deleted', 'erased', 'id', 'updated']);
+  const pulled = await pull(f, { [f.id]: record.updated });
+  assert.deepEqual([pulled.gone, pulled.erased, pulled.records], [[f.id], [f.id], []]);
+  assert.equal((await erase(f, await eraseRequest(f.device, f.id))).status, 200);
+  assert.equal((await call(f.env, 'DELETE', `/v1/cards/${f.id}`, JSON.stringify(await deleteRequest(f.device, f.id)), jsonHeaders)).status, 404);
+  assert.equal((await call(f.env, 'PUT', `/v1/cards/${f.id}`, JSON.stringify({ record: await deviceRecord(f.device, { updated: record.updated }) }), jsonHeaders)).status, 400);
+  await expireCards(f.env, now() + 400 * 86400);
+  assert.deepEqual((await pull(f, { [f.id]: record.updated })).erased, [f.id]);
+  const again = await deviceRecord(f.device, { updated: now() + 1 });
+  assert.equal((await call(f.env, 'PUT', `/v1/cards/${f.id}`, JSON.stringify({ record: again }), jsonHeaders)).status, 200);
+  const republished = await pull(f, { [f.id]: 0 });
+  assert.deepEqual([republished.gone, republished.erased, republished.records.length], [[], [], 1]);
+});
+
+test('a card the gate no longer holds can still be erased, a plain withdraw stays gone without erased', async t => {
+  const f = await fixture(t), record = await shareWithPicture(f);
+  assert.equal((await call(f.env, 'DELETE', `/v1/cards/${f.id}`, JSON.stringify(await deleteRequest(f.device, f.id)), jsonHeaders)).status, 200);
+  const withdrawn = await pull(f, { [f.id]: record.updated });
+  assert.deepEqual([withdrawn.gone, withdrawn.erased], [[f.id], []]);
+  assert.equal((await erase(f, await eraseRequest(f.device, f.id))).status, 200);
+  const erased = await pull(f, { [f.id]: record.updated });
+  assert.deepEqual([erased.gone, erased.erased], [[f.id], [f.id]]);
+});
+
+test('account closure erases every snapshotted card, absent ones included, and binders see them erased', async t => {
+  const f = await fixture(t), absent = 'ab'.repeat(8), record = await shareWithPicture(f, { updated: now() - 10 });
+  const response = await f.request('POST', '/internal/inspection/accounts/close', { accountId: 'test-account', cardIds: [f.id, absent], idempotencyKey: 'erase-close' }, f.env.CARD_GATE_TOKEN, { 'X-Ryoku-Audience': f.env.CARD_GATE_AUDIENCE });
+  assert.equal(response.status, 200, await response.clone().text());
+  assert.deepEqual(pictures(f), []);
+  for (const id of [f.id, absent]) {
+    const tombstone = JSON.parse(await (await f.env.BUCKET.get(`cards/${id}.json`)).text());
+    assert.deepEqual([tombstone.id, tombstone.erased, Object.keys(tombstone).sort()], [id, true, ['at', 'deleted', 'erased', 'id', 'updated']]);
+  }
+  const pulled = await pull(f, { [f.id]: record.updated, [absent]: 1 });
+  assert.deepEqual([pulled.gone.sort(), pulled.erased.sort()], [[absent, f.id].sort(), [absent, f.id].sort()]);
+  assert.equal((await call(f.env, 'PUT', `/v1/cards/${f.id}`, JSON.stringify({ record }), jsonHeaders)).status, 400);
 });

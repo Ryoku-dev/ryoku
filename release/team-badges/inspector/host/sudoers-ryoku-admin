@@ -1,0 +1,4 @@
+# /etc/sudoers.d/ryoku-admin, root:root 0440, validate with visudo -cf.
+# Interactive administration. The account has no password (locked) and logs in
+# only with the owner's administrative ed25519 key, so sudo cannot prompt.
+ryoku-admin ALL=(ALL:ALL) NOPASSWD: ALL

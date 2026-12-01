@@ -1,0 +1,19 @@
+# Loads the inspector nftables table before networking. No ExecStop: stopping
+# the unit must not open the host; replace the file and restart to change it.
+[Unit]
+Description=Ryoku inspector firewall (inbound SSH only, supervisor egress allowlist)
+DefaultDependencies=no
+After=local-fs.target
+Wants=network-pre.target
+Before=network-pre.target shutdown.target
+Conflicts=shutdown.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStartPre=/usr/sbin/nft --check -f /etc/ryoku-inspector/firewall.nft
+ExecStart=/usr/sbin/nft -f /etc/ryoku-inspector/firewall.nft
+ExecReload=/usr/sbin/nft -f /etc/ryoku-inspector/firewall.nft
+
+[Install]
+WantedBy=sysinit.target

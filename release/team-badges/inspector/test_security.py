@@ -35,7 +35,7 @@ class ArchivePolicyTests(unittest.TestCase):
 
     def test_manifest_binds_every_original_byte(self):
         raw=self.inputs['valid-design'];envelope=signed_submission(raw,'design')
-        p,digest=manifest(envelope,'https://team.ryoku.dev')
+        p,digest=manifest(envelope,'https://cards.ryoku.dev')
         self.assertEqual(p['originalSha'],sha(raw))
         self.assertEqual(digest,sha(base64.b64decode(envelope['payload'])))
         inspect_pack(raw,inventory=p['files'])
@@ -51,15 +51,15 @@ class ArchivePolicyTests(unittest.TestCase):
 
     def test_shared_exact_protocol_vector(self):
         v=loads((Path(__file__).parent/'protocol-vectors.json').read_bytes())
-        p,digest=manifest({'payload':v['payload'],'sig':v['sig']},'https://team.ryoku.dev')
+        p,digest=manifest({'payload':v['payload'],'sig':v['sig']},'https://cards.ryoku.dev')
         self.assertEqual(canonical(p),v['canonicalUtf8'].encode())
         self.assertEqual(digest,v['payloadSha'])
         from cryptography.exceptions import InvalidSignature
         envelope={'payload':v['payload'],'sig':base64.b64encode(bytes(64)).decode()}
-        with self.assertRaises(InvalidSignature):manifest(envelope,'https://team.ryoku.dev')
+        with self.assertRaises(InvalidSignature):manifest(envelope,'https://cards.ryoku.dev')
         changed=json.loads(v['canonicalUtf8']);changed['consentToReview']=False
         envelope['payload']=base64.b64encode(canonical(changed)).decode()
-        with self.assertRaises(ValueError):manifest(envelope,'https://team.ryoku.dev')
+        with self.assertRaises(ValueError):manifest(envelope,'https://cards.ryoku.dev')
 
 
 class SyntheticCanonicalTests(unittest.TestCase):
@@ -170,7 +170,7 @@ class CompositionBoundaryTests(unittest.TestCase):
 
     def assert_rejected_before_signing(self,rendered):
         worker=Supervisor.__new__(Supervisor)
-        worker.config={'audience':'https://team.ryoku.dev','rendererManifestSha':'1'*64}
+        worker.config={'audience':'https://cards.ryoku.dev','rendererManifestSha':'1'*64}
         worker.stop=threading.Event();worker.key=mock.Mock();worker.gate=mock.Mock()
         worker.gate.request.return_value=self.original
         jobid='00000000-0000-4000-8000-000000000001'

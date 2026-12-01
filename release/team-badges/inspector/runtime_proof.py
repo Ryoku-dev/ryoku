@@ -53,7 +53,7 @@ def main():
     require(os.geteuid()==0,'proof requires fixed root-only containment launcher')
     os.umask(0o077);args.out.mkdir(parents=True,exist_ok=True,mode=0o700)
     state=Path('/var/lib/ryoku-inspector/incoming');require(state.is_dir(),'bootstrap incoming directory missing')
-    config={'launcher':'/usr/local/sbin/ryoku-inspector-run','image':args.image,'rendererManifestSha':args.renderer_manifest_sha,'audience':'https://team.ryoku.dev','keyId':'synthetic-runtime-proof'}
+    config={'launcher':'/usr/local/sbin/ryoku-inspector-run','image':args.image,'rendererManifestSha':args.renderer_manifest_sha,'audience':'https://cards.ryoku.dev','keyId':'synthetic-runtime-proof'}
     inputs=capacity_fixtures() if args.capacity else fixtures();evidence=[]
     from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
     for name in inputs if args.capacity else ('valid-design','valid-design-text-sentinel','valid-hero-gif','valid-hero-webp','valid-hero-partial-review'):

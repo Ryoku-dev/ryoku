@@ -1,0 +1,31 @@
+{
+  "data-root": "/var/lib/docker",
+  "log-driver": "local",
+  "log-opts": {
+    "max-size": "10m",
+    "max-file": "3"
+  },
+  "bridge": "none",
+  "ip-forward": false,
+  "iptables": false,
+  "ip6tables": false,
+  "userland-proxy": false,
+  "no-new-privileges": true,
+  "default-shm-size": "16m",
+  "max-concurrent-downloads": 2,
+  "max-concurrent-uploads": 1,
+  "default-runtime": "runsc",
+  "runtimes": {
+    "runsc": {
+      "path": "/usr/bin/runsc",
+      "runtimeArgs": [
+        "--platform=systrap",
+        "--network=none",
+        "--directfs=false",
+        "--oci-seccomp=true",
+        "--host-uds=none",
+        "--host-fifo=none"
+      ]
+    }
+  }
+}

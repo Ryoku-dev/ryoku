@@ -1,8 +1,9 @@
-import { CARD_ID, InputError, base64, cardId, cardPayload, digest, jpegDimensions, styleOwnedBy, unbase64, verifyCard, verifyCode, verifyDelete, verifyDeviceCard, verifyHolder, verifyUpload } from './codec.js';
-import { admitRecord, cardIndex, claimHolderRefresh, deleteRecord, dropStyledRecords, expireCards, objects, reconcileIndex, reserveBadge, storeDesign, storeRecord, storedRecord } from './storage.js';
+import { CARD_ID, InputError, base64, cardId, cardPayload, digest, jpegDimensions, styleOwnedBy, unbase64, verifyCard, verifyCode, verifyDelete, verifyDeviceCard, verifyErase, verifyHolder, verifyUpload } from './codec.js';
+import { admitRecord, cardIndex, claimHolderRefresh, deleteRecord, dropStyledRecords, eraseRecord, expireCards, objects, readCard, reconcileIndex, reserveBadge, storeDesign, storeRecord, storedRecord } from './storage.js';
 import { inspectionPath, inspectionRoute } from './inspection-queue.js';
 import { animatedPayload, authorizeAnimatedRecord, storeAnimatedRecord } from './animated-record.js';
-import { assertCardWriteAllowed, cardContentWithdrawn } from './card-safety.js';
+import { assertCardWriteAllowed, cardContentWithdrawn, eraseCardDesigns } from './card-safety.js';
+import { servedOn } from './hosts.js';
 export { InspectionQueue } from './inspection-queue.js';
 
 const TEXT_CAP = 2400; // At most 600 characters, including Unicode whitespace.
@@ -219,13 +220,24 @@ async function putCard(request, env, id) {
 async function deleteCard(request, env, id) {
   const input = await jsonBody(request, DELETE_CAP), now = seconds();
   if (input?.id !== id) fail('Invalid card id or timestamp');
-  const object = await env.BUCKET.get(`cards/${id}.json`), record = await storedRecord(object);
-  if (!object) return json({ error: 'Not found' }, 404);
+  const object = await env.BUCKET.get(`cards/${id}.json`), { record, erased } = await readCard(object);
+  // an erased card is gone for good; withdrawing it must not lift the tombstone friends still read
+  if (!object || erased) return json({ error: 'Not found' }, 404);
   const devices = (await inventory(env)).active.filter(b => b.cardId === id).map(b => b.device);
   try { if (record?.device !== undefined) devices.push(unbase64(record.device)); } catch { /* a malformed stored key verifies nothing */ }
   if (!await verifyDelete(input, devices, now)) fail('Invalid delete signature');
   await deleteRecord(env, id, object, record, now);
   return json({ id });
+}
+// erasing deletes the card and every design on it, and binders delete their copies when they see it
+// in `erased`; the designs go first so no publication can land after the tombstone
+async function eraseCard(request, env, id) {
+  const input = await jsonBody(request, DELETE_CAP), now = seconds();
+  if (!isMap(input) || input.id !== id) fail('Invalid card id or timestamp');
+  if (!await verifyErase(input, now)) fail('Invalid erase signature');
+  await eraseCardDesigns(env, id);
+  await eraseRecord(env, id, now);
+  return json({ id, erased: true });
 }
 async function limited(request, limiter) {
   if (typeof limiter?.limit !== 'function') return false;
@@ -256,7 +268,8 @@ async function pullCards(request, env) {
   // v5 authority can disappear without changing a record's timestamp. Inspect
   // every requested persisted v5, including unchanged records, before saying current.
   const resolved = await Promise.all(ids.map(async id => {
-    const stored = await env.BUCKET.get(`cards/${id}.json`), record = await storedRecord(stored);
+    const stored = await env.BUCKET.get(`cards/${id}.json`), { record, erased } = await readCard(stored);
+    if (erased) return { id, erased: true, trusted: null };
     if (record && await cardContentWithdrawn(env, record)) return { id, animated: record.v === 5, withdrawn: true, trusted: null };
     if (record?.v === 5) return { id, animated: true, trusted: await trustedRecord(env, id, active, listedBy) };
     return { id, animated: false, trusted: Object.hasOwn(index.cards, id) && index.cards[id] > known[id] ? await trustedRecord(env, id, active, listedBy) : null };
@@ -267,7 +280,9 @@ async function pullCards(request, env) {
   const now = seconds();
   return json({
     v: 1, now, next: early?.granted ? now : now + setting(env.PULL_SECONDS, 900), records,
-    gone: resolved.filter(entry => entry.withdrawn || (entry.animated ? !entry.trusted : !Object.hasOwn(index.cards, entry.id))).map(entry => entry.id),
+    gone: resolved.filter(entry => entry.erased || entry.withdrawn || (entry.animated ? !entry.trusted : !Object.hasOwn(index.cards, entry.id))).map(entry => entry.id),
+    // the owner deleted these: binders delete their copies, where plain `gone` keeps one
+    erased: resolved.filter(entry => entry.erased).map(entry => entry.id),
     badges: badges.map(b => b.code),
     designs: designs.filter(d => holders.has(d.login.toLowerCase())).map(d => d.code),
     ...(early ? { holderLeft: early.left } : {}),
@@ -280,6 +295,7 @@ async function serveObject(env, key, type) {
 async function route(request, env, ctx) {
   const url = new URL(request.url), path = url.pathname, method = request.method;
   if (url.protocol !== 'https:') fail('HTTPS required');
+  if (!servedOn(url.hostname, path)) return json({ error: 'Not found' }, 404);
   const batch = method === 'POST' && path === '/v1/cards/batch';
   // a batch takes its read limit once it knows whether a holder spent an early refresh on it
   if (!batch && await limited(request, method === 'GET' || method === 'HEAD' ? env.READ_LIMITER : env.WRITE_LIMITER)) return refused(false);
@@ -320,6 +336,8 @@ async function route(request, env, ctx) {
     const trusted = await trustedRecord(env, id, active);
     return trusted ? json(trusted.record, 200, { 'Cache-Control': 'no-store' }) : json({ error: 'Not found' }, 404, { 'Cache-Control': 'no-store' });
   }
+  const erase = /^\/v1\/cards\/([0-9a-f]{16})\/erase$/.exec(path);
+  if (method === 'POST' && erase) return eraseCard(request, env, erase[1]);
   const poster = /^\/v1\/cards\/([0-9a-f]{16})\/([0-9a-f]{64})\.png$/.exec(path);
   if (method === 'GET' && poster) {
     const trusted = await trustedRecord(env, poster[1], []);

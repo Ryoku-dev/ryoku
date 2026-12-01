@@ -1,0 +1,15 @@
+# /etc/audit/rules.d/50-ryoku-inspector.rules
+# Who changed the trust boundary, and what the supervisor user executed.
+-w /etc/sudoers -p wa -k ryoku-sudoers
+-w /etc/sudoers.d/ -p wa -k ryoku-sudoers
+-w /usr/local/sbin/ryoku-inspector-run -p wa -k ryoku-launcher
+-w /etc/ryoku-inspector/ -p wa -k ryoku-config
+-w /etc/docker/ -p wa -k ryoku-docker
+-w /etc/ssh/sshd_config -p wa -k ryoku-sshd
+-w /etc/ssh/sshd_config.d/ -p wa -k ryoku-sshd
+-w /root/.ssh/ -p wa -k ryoku-ssh-keys
+-w /home/ryoku-admin/.ssh/ -p wa -k ryoku-ssh-keys
+-w /etc/systemd/system/ -p wa -k ryoku-units
+-w /usr/bin/runsc -p wa -k ryoku-runtime
+-a always,exit -F arch=b64 -S execve -F uid=ryoku-supervisor -k ryoku-supervisor-exec
+-a always,exit -F arch=b64 -S execve -F auid>=1000 -F auid!=unset -F euid=0 -k ryoku-admin-root-exec

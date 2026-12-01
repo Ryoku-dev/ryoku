@@ -19,7 +19,7 @@ Private files must be regular, owned by the process user or root, and inaccessib
 
 ```sh
 /path/to/reviewer-venv/bin/python reviewer.py \
-  --gate https://team.ryoku.dev \
+  --gate https://cards.ryoku.dev \
   --token-file /etc/ryoku-card-reviewer/review-token \
   --inspector-keys /etc/ryoku-card-reviewer/inspector-public-keys.json \
   --approval-key /etc/ryoku-card-reviewer/review-seed \

@@ -1,5 +1,6 @@
 import { webcrypto } from 'node:crypto';
 import { base64, cardId, concat, crc16, digest, encodeCode, message, unhex } from '../src/codec.js';
+import { teamRoute } from '../src/hosts.js';
 if (!globalThis.crypto) globalThis.crypto = webcrypto;
 export const now = () => Math.floor(Date.now() / 1000);
 export async function keys() {
@@ -63,6 +64,9 @@ function u64(value) {
 export async function deleteRequest(device, id, at = now()) {
   return { id, at, sig: base64(await sign(device, 'ryoku-card-delete-v1', concat(unhex(id), u64(at)))) };
 }
+export async function eraseRequest(device, id, at = now(), domain = 'ryoku-card-erase-v1') {
+  return { id, at, device: base64(device.raw), sig: base64(await sign(device, domain, concat(unhex(id), u64(at)))) };
+}
 // a holder proof for exactly this batch of cards
 export async function holderProof(device, badge, badgeId, cards, at = now()) {
   const { batchBytes } = await import('../src/codec.js');
@@ -101,8 +105,12 @@ export class Bucket {
     return { objects: matches.slice(start, end).map(key => ({ key })), truncated: end < matches.length, cursor: end < matches.length ? String(end) : undefined };
   }
 }
+// each route on the hostname that serves it in production
+export function gateURL(path) {
+  return `https://${teamRoute(new URL(path, 'https://gate.invalid').pathname) ? 'team' : 'cards'}.ryoku.dev${path}`;
+}
 export async function call(env, method, path, body, headers = {}) {
   const { default: worker } = await import('../src/index.js');
   const bytes = body === undefined ? undefined : typeof body === 'string' ? new TextEncoder().encode(body) : body;
-  return worker.fetch(new Request(`https://team.ryoku.dev${path}`, { method, ...(bytes ? { body: bytes } : {}), headers: { ...(bytes ? { 'Content-Type': 'text/plain', 'Content-Length': String(bytes.length) } : {}), ...headers } }), env);
+  return worker.fetch(new Request(gateURL(path), { method, ...(bytes ? { body: bytes } : {}), headers: { ...(bytes ? { 'Content-Type': 'text/plain', 'Content-Length': String(bytes.length) } : {}), ...headers } }), env);
 }

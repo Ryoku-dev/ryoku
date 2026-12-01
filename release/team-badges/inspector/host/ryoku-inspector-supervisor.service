@@ -1,0 +1,55 @@
+# Card inspection supervisor. Installed but NOT enabled; production enablement
+# and key/token enrollment are separate owner-gated steps.
+#
+# Runs as the unprivileged ryoku-supervisor user (no shell, no docker group, no
+# general sudo). It reaches /usr/local/sbin/ryoku-inspector-run only through the
+# fixed rule in /etc/sudoers.d/ryoku-inspector, so NoNewPrivileges must stay off;
+# every other sandbox setting below is inherited by that root launcher too.
+# Network egress for this user is limited by ryoku-inspector-firewall.service.
+#
+# supervisor.py accepts only private files owned by its own UID, so the config,
+# gate token and inspection seed live in /etc/ryoku-inspector/private
+# (root:ryoku-supervisor 0750) as ryoku-supervisor-owned 0400 files. /etc is
+# read-only to the service (ProtectSystem=strict). supervisor.json must use:
+#   tokenFile       /etc/ryoku-inspector/private/gate-token
+#   signingKeyFile  /etc/ryoku-inspector/private/inspection-key
+#   launcher        /usr/local/sbin/ryoku-inspector-run
+#   stateDir        /var/lib/ryoku-inspector/incoming
+[Unit]
+Description=Ryoku card inspection supervisor
+Requires=ryoku-inspector-firewall.service var-lib-ryoku\x2dinspector-incoming.mount docker.service
+After=ryoku-inspector-firewall.service var-lib-ryoku\x2dinspector-incoming.mount docker.service network-online.target
+Wants=network-online.target
+ConditionPathExists=/etc/ryoku-inspector/private/supervisor.json
+
+[Service]
+Type=simple
+User=ryoku-supervisor
+Group=ryoku-supervisor
+WorkingDirectory=/var/lib/ryoku-inspector/incoming
+UMask=0077
+ExecStart=/opt/ryoku-inspector-supervisor/bin/python -I /opt/ryoku-inspector/supervisor.py --config /etc/ryoku-inspector/private/supervisor.json --loop
+Restart=on-failure
+RestartSec=30
+TimeoutStopSec=30
+KillMode=control-group
+TasksMax=128
+MemoryMax=1536M
+ProtectSystem=strict
+ReadWritePaths=/var/lib/ryoku-inspector/incoming /var/lib/ryoku-inspector/jobs /run/lock
+ProtectHome=yes
+PrivateTmp=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+RestrictRealtime=yes
+RestrictNamespaces=yes
+LockPersonality=yes
+SystemCallArchitectures=native
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6 AF_NETLINK
+
+[Install]
+WantedBy=multi-user.target

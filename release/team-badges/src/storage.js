@@ -24,12 +24,41 @@ export async function* objects(bucket, prefix) {
     if (page.truncated && !cursor) throw new Error('Invalid storage pagination');
   } while (cursor);
 }
+// a card key holds a record or a tombstone; an erased tombstone (id, times and `erased`, nothing
+// personal) stays for good, so binders that were offline still learn to delete their copy
+export async function readCard(object) {
+  let value = null;
+  try { value = object ? JSON.parse(await object.text()) : null; } catch { /* unreadable: neither a record nor erased */ }
+  if (!isMap(value)) return { record: null, erased: false };
+  const updated = Number.isSafeInteger(value.updated) ? value.updated : undefined;
+  if (value.deleted === true) return { record: null, erased: value.erased === true, updated };
+  return { record: updated === undefined ? null : value, erased: false, updated };
+}
 export async function storedRecord(object) {
-  if (!object) return null;
-  try {
-    const record = JSON.parse(await object.text());
-    return isMap(record) && record.deleted !== true && Number.isSafeInteger(record.updated) ? record : null;
-  } catch { return null; }
+  return (await readCard(object)).record;
+}
+// replaces exactly the generation `etag` names (null: only when there is no object) and remembers
+// the picture it replaced, so a retry can still delete it; false when something else got there first
+export async function putErased(env, id, etag, pictureKey, updated, now) {
+  return !!await env.BUCKET.put(`cards/${id}.json`, JSON.stringify({ id, updated, deleted: true, erased: true, at: now }), {
+    onlyIf: etag ? { etagMatches: etag } : { etagDoesNotMatch: '*' }, httpMetadata: { contentType: 'application/json' }, customMetadata: { pictureKey },
+  });
+}
+// The tombstone's time is at least the erase's, so no copy of the card from before it can be stored again.
+export async function eraseRecord(env, id, now) {
+  for (let attempt = 0; attempt < ATTEMPTS; attempt++) {
+    const stored = await env.BUCKET.get(`cards/${id}.json`), card = await readCard(stored);
+    const pictureKey = stored?.customMetadata?.pictureKey ?? '';
+    let updated = card.updated ?? 0;
+    if (!card.erased) {
+      updated = Math.max(updated, now);
+      if (!await putErased(env, id, stored?.etag, pictureKey, updated, now)) continue;
+    }
+    if (pictureKey) await env.BUCKET.delete(pictureKey);
+    await reconcileIndex(env, [id], now, { tombstones: { [id]: updated } });
+    return;
+  }
+  conflict('Card record changed concurrently');
 }
 async function removeRecord(env, id, object) {
   const pictureKey = object.customMetadata?.pictureKey;
@@ -116,8 +145,8 @@ export async function expireCards(env, now) {
   const cutoff = now - EXPIRY_SECONDS, loaded = await loadIndex(env);
   const stale = Object.keys(loaded.cards).filter(id => loaded.cards[id] < cutoff).slice(0, EXPIRY_BATCH);
   for (const id of stale) {
-    const object = await env.BUCKET.get(`cards/${id}.json`), record = await storedRecord(object);
-    if (object && !(record?.updated >= cutoff)) await removeRecord(env, id, object);
+    const object = await env.BUCKET.get(`cards/${id}.json`), { record, erased } = await readCard(object);
+    if (object && !erased && !(record?.updated >= cutoff)) await removeRecord(env, id, object);
   }
   await reconcileIndex(env, stale, now, { loaded });
 }

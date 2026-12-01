@@ -1,18 +1,30 @@
 # Team badges gate
 
-Cloudflare Worker for `https://team.ryoku.dev`. It publishes machine-bound Ed25519 badges, revocations, approved card designs, and device-signed system-card records for anyone who turns live cards on. Public issuer keys are in `wrangler.jsonc`; no issuer private key belongs in the Worker. The private candidate adds Account-authenticated intake and separately scoped inspector/reviewer credentials, without changing the deployed gate.
+Cloudflare Worker for `https://cards.ryoku.dev` and `https://team.ryoku.dev` (see Hostnames). It publishes machine-bound Ed25519 badges, revocations, approved card designs, and device-signed system-card records for anyone who turns live cards on. Public issuer keys are in `wrangler.jsonc`; no issuer private key belongs in the Worker. The inspection routes add Account-authenticated intake and separately scoped inspector/reviewer credentials.
 
 ## Layout
 
 - `src/codec.js`: Crockford text encoding, request CRC, signed-code (badge v2 and v3, revocation and design approval), card (classic v2, styled v3 and worded v4, with the style allowlist and the words rule), card-delete and holder-proof verification, upload authorization, JPEG frame limits.
 - `src/index.js`: HTTPS routes, bounded streaming reads, rate limits, the 60-second Cache API response for the list, and the daily cleanup entry point.
+- `src/hosts.js`: which hostname serves which route.
 - `src/storage.js`: conditional R2 writes for badges, designs, card records, the card index and badge holders' early-refresh counters, plus the cleanups (90-day expiry, styled or worded records without an active badge).
 - `src/inspection-protocol.js`: detached canonical device manifests, inspector certificates and restricted design approval v3 envelopes
 - `src/inspection-queue.js`: one Durable Object for private admission, immutable R2 objects, leases, review claims, decisions and design withdrawals
 - `test/*.test.js`: Node WebCrypto tests using fresh test-only signing keys. Optional `test/vectors.json` runs Go cross-language vectors too.
-- `wrangler.jsonc`: custom domain, public keys, `BUCKET` binding to `ryoku-team`, rate limiters, the cleanup cron, the card limits and the holders' early refreshes.
+- `wrangler.jsonc`: both custom domains, public keys, the submission audience, `BUCKET` binding to `ryoku-team`, rate limiters, the cleanup cron, the card limits and the holders' early refreshes.
 
 R2 keys: `badges/<id>.txt`, `revoked/<id>.txt`, `designs/<lowercase-login>.txt`, `cards/<fp>.json`, `cards/<fp>/<uuid>/<sha>.jpg`, `cards/index.json`, `holders/<badge id>.json`, `pending/<sha>.zip`, `packs/<sha>.zip`. Publishing a legacy design copies its authenticated pending pack into `packs/`. Pending reads now need an issuer-signed GET proof, they are not public. Private candidate originals and outputs use `private-inspection/<job-id>/...`, and exact-hash withdrawals use `design-revocations/<sha>.json`. These prefixes must never be exposed through a public R2 bucket or custom domain. Replacing a card picture deletes the old object. Revoked badges remain in the list alongside the signed revocations so clients can verify the history.
+
+## Hostnames
+
+| Hostname | Serves |
+| --- | --- |
+| `cards.ryoku.dev` | Everyone's live cards (`/v1/cards/<fp>`, its pictures, posters and erase, `/v1/cards/batch`), `/v1/submissions`, `/v1/published-designs`, `/v1/card-reports`, `/v1/card-safety`, `/v1/review/...`, `/v1/design-revocations`, and the inspector's `/internal/inspection/...` |
+| `team.ryoku.dev` | Org members holding signed badge certificates: `/v1/list`, `/v1/badges`, `/v1/revoke`, `/v1/designs`, `/v1/pending/...`, `/v1/packs/...`, plus the legacy live-card routes below |
+
+A route asked on the other hostname answers JSON 404, and so does every route on any other hostname. `localhost`, `127.0.0.1`, `[::1]` and `*.workers.dev` previews serve both sets, so local development needs one origin. Both hostnames are one Worker with one bucket, Durable Object and set of secrets: card pulls and writes read the badge inventory to mark a friend's card verified and to admit styled and worded records, so a batch on `cards.ryoku.dev` still returns `badges` and `designs`.
+
+Legacy live-card routes: released clients pull and publish live cards on `team.ryoku.dev`, so that host still serves exactly the card routes the Nov 18 gate had there: `POST /v1/cards/batch`, `GET`/`PUT`/`DELETE /v1/cards/<fp>` and `GET /v1/cards/<fp>/<sha>.jpg`. Everything newer (erase, `.png` posters, submissions, published designs, card reports and safety, review, design revocations and the inspector routes) is `cards.ryoku.dev` only. Remove the legacy set (`LEGACY_TEAM_CARD_ROUTE` in `src/hosts.js`) once the release carrying `cardsURL()` has reached users.
 
 ## Badge codes
 
@@ -46,7 +58,25 @@ wrangler r2 bucket create ryoku-team
 wrangler deploy
 ```
 
-The route is the custom domain `team.ryoku.dev`; `workers.dev` is disabled. Check that the configured issuer public keys match the actual issuers before deployment.
+The routes are the custom domains `cards.ryoku.dev` and `team.ryoku.dev`, never zone routes: a same-zone Worker such as Accounts can only `fetch` a custom domain. `workers.dev` is disabled. Check that the configured issuer public keys match the actual issuers before deployment. Never deploy a staging or smoke-test configuration against the `ryoku-team` bucket.
+
+Deploy the split in this order, each step only once the one before answers:
+
+1. This Worker, with both hostnames.
+2. `ryoku-hub` clients, which send card routes to `cards.ryoku.dev` (`RYOKU_CARDS_URL`) and badge routes to `team.ryoku.dev` (`RYOKU_TEAM_URL`).
+3. The inspector supervisor's `gateOrigin` and `audience`, and the reviewer's `--gate`, all `https://cards.ryoku.dev`.
+4. The account site, built with `NUXT_PUBLIC_CARD_GATE_BASE=https://cards.ryoku.dev`.
+5. The Accounts Worker's `CARD_GATE_URL`, `https://cards.ryoku.dev`.
+
+Production configuration:
+
+| Where | Names |
+| --- | --- |
+| `wrangler.jsonc` vars | `OWNER_KEY`, `MIKA_KEY`, `CARD_LIMIT`, `PULL_SECONDS`, `HOLDER_REFRESHES`, `SUBMISSION_AUDIENCE` |
+| Secrets (`wrangler secret put`) | `CARD_GATE_TOKEN`, `INSPECTOR_WORKER_TOKEN`, `MIKA_REVIEW_TOKEN`, optional `DESIGN_SIGNER_TOKEN` |
+| Dashboard vars | `ACCOUNTS_URL`, `CARD_GATE_AUDIENCE` (equal to the Accounts Worker's), `ACCOUNT_WEB_ORIGINS`, `INSPECTOR_KEYS`, `INSPECTOR_PIPELINE_VERSION`, `INSPECTOR_POLICY_VERSION`, `MIKA_REVIEW_MODELS`, `DESIGN_APPROVAL_KEYS`, optional `DESIGN_SIGNER_URL` |
+
+`keep_vars` is on, so a deploy keeps the dashboard vars; a name also set in `wrangler.jsonc` takes the file's value. Secrets survive every deploy. The meaning of each inspection setting is under Required configuration below.
 
 ## API
 
@@ -66,7 +96,7 @@ Workers rate-limit bindings allow approximately 120 reads and 20 writes per minu
 | --- | --- | --- |
 | `POST /v1/badges`, `/v1/revoke`, `/v1/designs` | `text/plain` | 600 characters (2,400-byte streaming ceiling) |
 | `PUT /v1/cards/<fp>` | `application/json` | 600 KiB JSON, 400 KiB decoded JPEG, 1120×780 maximum |
-| `DELETE /v1/cards/<fp>` | `application/json` | 1 KiB |
+| `DELETE /v1/cards/<fp>`, `POST /v1/cards/<fp>/erase` | `application/json` | 1 KiB |
 | `POST /v1/cards/batch` | `application/json` | 16 KiB, 1 to 200 ids |
 | `PUT /v1/pending/<sha>` | `application/zip` | 8 MiB, signed `X-Ryoku-Upload` header |
 
@@ -78,9 +108,11 @@ Read individual records at `/v1/cards/<fp>`, pictures at `/v1/cards/<fp>/<sha>.j
 
 A classic (`"v":2`) record that carries `device`, the base64 Ed25519 public key of the machine, needs no badge: it is accepted when the key derives the card id and signs the record. A record without `device` (older clients) still needs an active badge for its id, and a device record may not name a key other than the one an active badge already holds for that id. Device records stay live when a badge is revoked; only team status goes away. Styled `"v":3` and worded `"v":4` records always need the badge, see below.
 
-`DELETE /v1/cards/<fp>` takes `{"id","at","sig"}`, signed by the record's device (or the active badge's device) over `ryoku-card-delete-v1` NUL id | `at` u64, with `at` within 600 seconds. It removes the record, its picture and its index entry. The deleted record's timestamp is refused for an hour afterwards, so a copy someone fetched before the delete cannot put it back.
+`DELETE /v1/cards/<fp>` takes `{"id","at","sig"}`, signed by the record's device (or the active badge's device) over `ryoku-card-delete-v1` NUL id | `at` u64, with `at` within 600 seconds. It removes the record, its picture and its index entry. The deleted record's timestamp is refused for an hour afterwards, so a copy someone fetched before the delete cannot put it back. Binders see a withdrawn card in `gone` and keep their copy until it is 90 days past its last share (its `updated`), then delete it. An erased card answers 404.
 
-`POST /v1/cards/batch` takes `{"cards":{"<fp>":<known updated>}}` (0 for never seen) and returns `{"v":1,"now","next","records","gone","badges","designs"}`: records newer than what the binder holds, ids the server no longer has, active badge codes for the requested ids, and approved designs for the badge holders' logins among them. `next` is `now + PULL_SECONDS`. The response is `Cache-Control: no-store`. Signatures were checked when each record was stored and binders check them again, so a batch only checks what can change afterwards: a device record's key must still derive its id, and a record without `device` needs an active badge for its id, so it drops out once that badge is revoked.
+`POST /v1/cards/<fp>/erase` deletes the card and every design on it, and binders delete their copies. It takes `{"id","at","device","sig"}`: `device` is the base64 Ed25519 public key that derives the id, and `sig` signs `ryoku-card-erase-v1` NUL id (8 bytes) | `at` u64, with `at` within 600 seconds. The layout matches a withdraw but the domain differs, so a withdraw signature never erases. Because the key comes with the request, a card the gate no longer holds (withdrawn, expired or never shared) can still be erased. The gate first withdraws every inspection job for the card (pending submissions and approved animated publications, from any account, deleting their private objects), then replaces the record with an erased tombstone, deletes its picture and drops it from the index. It answers 200 `{"id","erased":true}`, also for a card already erased. The tombstone `{"id","updated","deleted":true,"erased":true,"at"}` holds no personal data and stays for good, so a friend who was offline still gets the signal; neither the cron nor a withdraw removes it. Its `updated` is at least the erase time, so no copy from before the erase can be stored again; the same device may publish a newer record later. Account closure (`POST /internal/inspection/accounts/close`) writes the same erased tombstone for every card id the Account service sends, absent ones included, and deletes their pictures; a card published after the closure started is left alone.
+
+`POST /v1/cards/batch` takes `{"cards":{"<fp>":<known updated>}}` (0 for never seen) and returns `{"v":1,"now","next","records","gone","erased","badges","designs"}`: records newer than what the binder holds, ids the server no longer has, the ids among `gone` whose owner erased them (always present, possibly empty; binders delete these, where plain `gone` keeps a copy), active badge codes for the requested ids, and approved designs for the badge holders' logins among them. `next` is `now + PULL_SECONDS`. The response is `Cache-Control: no-store`. Signatures were checked when each record was stored and binders check them again, so a batch only checks what can change afterwards: a device record's key must still derive its id, and a record without `device` needs an active badge for its id, so it drops out once that badge is revoked.
 
 ### Badge holders' early refreshes
 
@@ -88,9 +120,9 @@ A batch may also carry `"holder":{"badge":"RYB-...","at":<unix s>,"sig":"<base64
 
 `cards/index.json` maps every stored id to its record time. Card writes and deletes update it with etag-conditional writes, rebuilding each touched entry from the record read after the index, so racing writers cannot leave it behind the records. Batches read it once, memoised per isolate for 30 seconds and updated by writes in the same isolate. A missing index is rebuilt from the stored records on first use. `CARD_LIMIT` (20,000) caps the ids in the index: a new id over the cap gets 507 `Card service is full`, updates to existing ids still pass.
 
-A cron at 03:17 UTC deletes records not updated for 90 days, with their pictures and index entries, up to 300 per run so a run stays inside the R2 call budget of a free invocation, then looks at the record of every badge's card id (one R2 read each) and deletes styled and worded records that no active badge holds any more, and styled ones whose active badges' logins no longer own the style. Friends' binders keep their copies of expired cards.
+A cron at 03:17 UTC deletes records not updated for 90 days, with their pictures and index entries, up to 300 per run so a run stays inside the R2 call budget of a free invocation, then looks at the record of every badge's card id (one R2 read each) and deletes styled and worded records that no active badge holds any more, and styled ones whose active badges' logins no longer own the style. Erased tombstones are never swept. An expired card reaches binders as plain `gone`; they delete a `gone` copy whose `updated` is more than 90 days old, so a machine removed without the uninstaller or while offline drops out of friends' binders when its card expires.
 
-Cost: a binder makes one batch request per `PULL_SECONDS` (15 minutes) instead of one request per card, and a batch costs one index read (usually memoised) plus one record read per card that actually changed. Each accepted card write costs the record write, at most one picture write and one index write. Idle cards cost nothing and leave storage after 90 days, and `CARD_LIMIT` bounds the index and storage at roughly 20,000 records.
+Cost: a binder makes one batch request per `PULL_SECONDS` (15 minutes) instead of one request per card, and a batch costs one index read (usually memoised) plus one record read per card that actually changed. Each accepted card write costs the record write, at most one picture write and one index write. Idle cards cost nothing and leave storage after 90 days, and `CARD_LIMIT` bounds the index and storage at roughly 20,000 records. An erased card keeps only its tombstone of about 100 bytes, outside the index.
 
 ## Card styles belong to their owners
 
@@ -112,15 +144,15 @@ Words must be well-formed Unicode in NFC with no space (`\p{Zs}`) at either end,
 
 Only the badge decides, as for styles: `PUT /v1/cards/<fp>` stores a v4 record only for an active badge on that card id signed by that badge's device key, else 403 `Card words need an active team badge on this machine` (no badge) or 403 `Invalid card signature` (another key). Serving, revocation and the cron treat it as they treat a styled record: withheld at once once the badge is revoked, deleted by `POST /v1/revoke`, swept by the 03:17 cron. Deploy the Worker before clients that send v4: an older gate refuses v4 with 400 `Invalid record fields`. Binders from before v4 keep the last v2 or v3 copy they verified of a card that moved to v4.
 
-The existing live-card routes still accept only still JPEG pictures from non-holders. Legacy design approvals remain issuer-signed and badge-bound. The private candidate below also admits verified Account users with active Creator, but does not add animated live-record or binder transport.
+The existing live-card routes still accept only still JPEG pictures from non-holders. Legacy design approvals remain issuer-signed and badge-bound. Card inspection below also admits verified Account users with active Creator, but does not add animated live-record or binder transport.
 
 ## Bot Fight Mode stays off
 
 The ryoku.dev zone's Bot Fight Mode is off. It challenged Ryoku's own Go client (`Go-http-client`) from some networks with a browser page, so card sync and binder pulls failed; on the Free plan it can't be skipped for one hostname. The Worker does its own checking: signatures on every write, rate limiters, and size caps.
 
-## Private inspection candidate
+## Card inspection
 
-This source is not a deployment. Use a separate private bucket, Durable Object namespace and HTTPS staging hostname, never the production bucket for smoke tests. Existing card record v2/v3/v4 and legacy RYD v2 layouts are unchanged, including the owner-only Stand style.
+Production serves these routes on `cards.ryoku.dev`; until the configuration below is set they answer 503. Smoke tests use a separate private bucket, Durable Object namespace and HTTPS staging hostname, never the production bucket. Existing card record v2/v3/v4 and legacy RYD v2 layouts are unchanged, including the owner-only Stand style.
 
 ### Required configuration
 
@@ -131,7 +163,7 @@ This source is not a deployment. Use a separate private bucket, Durable Object n
 | `ACCOUNTS_URL` | HTTPS Account service origin, without path/query/userinfo |
 | `CARD_GATE_TOKEN` | Separate Account bridge secret, at least 32 characters |
 | `CARD_GATE_AUDIENCE` | Exact Account bridge audience sent as `X-Ryoku-Audience` |
-| `SUBMISSION_AUDIENCE` | Exact signed manifest audience, normally the staging team origin |
+| `SUBMISSION_AUDIENCE` | Exact signed manifest audience: `https://cards.ryoku.dev` in production, a staging deployment's own origin otherwise |
 | `ACCOUNT_WEB_ORIGINS` | JSON array of exact allowed HTTPS review app origins, empty denies browser origins |
 | `INSPECTOR_WORKER_TOKEN` | Separate worker-only secret, at least 32 characters |
 | `MIKA_REVIEW_TOKEN` | Separate restricted Mika review secret, never in the browser |

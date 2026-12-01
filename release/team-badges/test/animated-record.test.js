@@ -7,7 +7,7 @@ import { InspectionQueue } from '../src/inspection-queue.js';
 import { animatedPayload, verifyAnimatedRecord } from '../src/animated-record.js';
 import { encoded } from '../src/inspection-protocol.js';
 import { base64, digest, hex, message, unbase64, verifyCode } from '../src/codec.js';
-import { setup, keys, now, sign, cardBody, code, deviceRecord } from './helpers.js';
+import { setup, keys, now, sign, cardBody, code, deviceRecord, gateURL } from './helpers.js';
 
 class Storage {
   data = new Map();
@@ -25,7 +25,7 @@ async function envelope(key, domain, payload) {
 }
 async function fixture(t) {
   const f = await setup(), inspector = await keys(), signer = await keys(), storage = new Storage();
-  Object.assign(f.env, { ACCOUNTS_URL: 'https://accounts.invalid', CARD_GATE_TOKEN: 'a'.repeat(40), CARD_GATE_AUDIENCE: 'ryoku-card-gate-v1', SUBMISSION_AUDIENCE: 'https://team.ryoku.dev', INSPECTOR_WORKER_TOKEN: 'w'.repeat(40), MIKA_REVIEW_TOKEN: 'm'.repeat(40), INSPECTOR_KEYS: JSON.stringify({ scanner: { publicKey: base64(inspector.raw), revoked: false } }), DESIGN_APPROVAL_KEYS: JSON.stringify({ owner: { publicKey: base64(signer.raw), revoked: false, role: 'owner' } }), INSPECTOR_PIPELINE_VERSION: 'test-pipeline-v1', INSPECTOR_POLICY_VERSION: 'test-policy-v1' });
+  Object.assign(f.env, { ACCOUNTS_URL: 'https://accounts.invalid', CARD_GATE_TOKEN: 'a'.repeat(40), CARD_GATE_AUDIENCE: 'ryoku-card-gate-v1', SUBMISSION_AUDIENCE: 'https://cards.ryoku.dev', INSPECTOR_WORKER_TOKEN: 'w'.repeat(40), MIKA_REVIEW_TOKEN: 'm'.repeat(40), INSPECTOR_KEYS: JSON.stringify({ scanner: { publicKey: base64(inspector.raw), revoked: false } }), DESIGN_APPROVAL_KEYS: JSON.stringify({ owner: { publicKey: base64(signer.raw), revoked: false, role: 'owner' } }), INSPECTOR_PIPELINE_VERSION: 'test-pipeline-v1', INSPECTOR_POLICY_VERSION: 'test-policy-v1' });
   const identity = { accountId: 'account-one', cardId: f.id, device: base64(f.device.raw), termsVersion: 'terms-v1', attestationVersion: 'attest-v1', eligible: true };
   const eligibility = { accountId: identity.accountId, cardId: f.id, active: true, until: Date.now() + 86400000, reason: 'creator' };
   const authority = { bound: true, consent: true };
@@ -48,7 +48,7 @@ async function fixture(t) {
   f.env.INSPECTION_QUEUE = { idFromName(name) { assert.equal(name, 'private-cards-v1'); return name; }, get() { return queue; } };
   async function request(method, path, value, auth = null, headers = {}) {
     const raw = value === undefined ? undefined : value instanceof Uint8Array ? value : new TextEncoder().encode(JSON.stringify(value));
-    return worker.fetch(new Request(`https://team.ryoku.dev${path}`, { method, ...(raw ? { body: raw } : {}), headers: { ...(raw ? { 'Content-Type': 'application/json', 'Content-Length': String(raw.length) } : {}), ...(auth ? { Authorization: `Bearer ${auth}` } : {}), ...headers } }), f.env);
+    return worker.fetch(new Request(gateURL(path), { method, ...(raw ? { body: raw } : {}), headers: { ...(raw ? { 'Content-Type': 'application/json', 'Content-Length': String(raw.length) } : {}), ...(auth ? { Authorization: `Bearer ${auth}` } : {}), ...headers } }), f.env);
   }
   const archive = new Uint8Array([80, 75, 3, 4]);
   const manifest = { v: 1, cardId: f.id, device: base64(f.device.raw), originalSha: await digest(archive), files: [{ name: 'design.json', sha: '01'.repeat(32), bytes: 10 }], termsVersion: 'terms-v1', attestationVersion: 'attest-v1', ownOrLicensed: true, policyAccepted: true, consentToReview: true, nonce: crypto.randomUUID().replaceAll('-', ''), submittedAt: now(), audience: f.env.SUBMISSION_AUDIENCE, kind: 'design' };
@@ -201,9 +201,9 @@ test('ordinary static device records remain independent of Account configuration
   const f = await setup(), record = await deviceRecord(f.device);
   t.mock.method(globalThis, 'fetch', () => { throw new Error('Static sync must not call Account'); });
   const raw = JSON.stringify({ record });
-  const response = await worker.fetch(new Request(`https://team.ryoku.dev/v1/cards/${f.id}`, { method: 'PUT', headers: { 'Content-Type': 'application/json', 'Content-Length': String(new TextEncoder().encode(raw).length) }, body: raw }), f.env);
+  const response = await worker.fetch(new Request(`https://cards.ryoku.dev/v1/cards/${f.id}`, { method: 'PUT', headers: { 'Content-Type': 'application/json', 'Content-Length': String(new TextEncoder().encode(raw).length) }, body: raw }), f.env);
   assert.equal(response.status, 200);
-  assert.equal((await worker.fetch(new Request(`https://team.ryoku.dev/v1/cards/${f.id}`), f.env)).status, 200);
+  assert.equal((await worker.fetch(new Request(`https://cards.ryoku.dev/v1/cards/${f.id}`), f.env)).status, 200);
 });
 
 test('even an inspector-signed JPEG cannot stand in for the certified PNG poster', async t => {

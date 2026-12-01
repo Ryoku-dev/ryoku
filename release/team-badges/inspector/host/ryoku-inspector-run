@@ -1,0 +1,113 @@
+#!/bin/bash
+# Fixed containment runner for the private card inspector.
+# Exit status is the worker's, never a clean verdict.
+#
+# Root may call it directly (operator proofs). The unprivileged supervisor user
+# ryoku-supervisor reaches it only by calling this exact path, which re-enters
+# itself through the fixed sudoers rule in /etc/sudoers.d/ryoku-inspector. Under
+# sudo the arguments are re-checked here against the worker contract:
+#   --renderer <pinned image ID> /var/lib/ryoku-inspector/incoming/inspection-XXXXXXXX/{original,canonical}.zip
+#   /usr/local/bin/python /opt/ryoku-inspector/worker.py {decode,render} --kind {design,hero}
+#
+# Every job container runs under gVisor (runsc, systrap platform, no network,
+# gofer-mediated file access), with no capabilities, no new privileges, a
+# non-root UID, read-only root, size-capped tmpfs scratch, PID/memory/CPU caps,
+# and a wall-clock kill that survives this process (transient systemd timer).
+#
+# gVisor returns short writes (at most 64 KiB) on the donated host stdout FIFO
+# even though it is blocking, and the worker's single buffered Python write does
+# not retry, so the framed output would be truncated. The command therefore runs
+# as `"$@" | /bin/cat` under bash pipefail inside the sandbox: the worker writes
+# to a gVisor-internal pipe and cat loops until the host FIFO has every byte.
+# The exit status stays the worker's (or 128+signal). Pinned images must ship
+# /bin/bash and /bin/cat (Debian slim does).
+set -Eeuo pipefail
+export PATH=/usr/sbin:/usr/bin:/sbin:/bin
+export DOCKER_HOST=unix:///var/run/docker.sock DOCKER_CONFIG=/etc/ryoku-inspector/docker-cli
+unset DOCKER_CONTEXT DOCKER_TLS_VERIFY DOCKER_CERT_PATH
+umask 077
+self=/usr/local/sbin/ryoku-inspector-run
+if [[ $EUID -ne 0 ]]; then
+    exec /usr/bin/sudo -n -- "$self" "$@"
+fi
+incoming=/var/lib/ryoku-inspector/incoming
+supervisor_user=ryoku-supervisor
+runtime=runsc
+profile=media memory=512m deadline=120 scratch=128m
+if [[ ${1:-} == --renderer ]]; then
+    profile=renderer memory=1200m deadline=180 scratch=512m
+    shift
+fi
+[[ $# -ge 3 && $# -le 35 ]] || { echo 'Usage: ryoku-inspector-run [--renderer] IMMUTABLE_IMAGE /var/lib/ryoku-inspector/incoming/FILE /absolute/command [ARG...] (IMMUTABLE_IMAGE: repo@sha256:MANIFEST or sha256:CONFIG_ID)' >&2; exit 64; }
+image=$1 input=$2 command=$3
+shift 3
+[[ $image =~ ^[a-zA-Z0-9][a-zA-Z0-9._:/-]*@sha256:[a-f0-9]{64}$ || $image =~ ^sha256:[a-f0-9]{64}$ ]] || { echo 'A full registry manifest digest or immutable local SHA256 config ID is required; tags are forbidden.' >&2; exit 64; }
+[[ $command == /* && $command != *$'\n'* ]] || { echo 'Command must be an absolute container path.' >&2; exit 64; }
+[[ $input == "$incoming"/* && $input != *$'\n'* ]] || { echo 'Input must be in the dedicated incoming directory.' >&2; exit 64; }
+if [[ -n ${SUDO_UID:-} && $SUDO_UID != 0 ]]; then
+    # Delegated call: the caller is untrusted beyond the worker contract.
+    [[ ${SUDO_USER:-} == "$supervisor_user" && $SUDO_UID == "$(id -u "$supervisor_user")" ]] || { echo 'Only the supervisor user may delegate.' >&2; exit 77; }
+    [[ $profile == renderer ]] || { echo 'Delegated jobs use the renderer profile.' >&2; exit 64; }
+    grep -qxF -- "$image" /etc/ryoku-inspector/allowed-images || { echo 'Image is not in the root-owned allowlist.' >&2; exit 77; }
+    [[ $input =~ ^/var/lib/ryoku-inspector/incoming/inspection-[A-Za-z0-9_]{8}/(original|canonical)\.zip$ ]] || { echo 'Delegated input path is outside the job contract.' >&2; exit 64; }
+    [[ $command == /usr/local/bin/python && $# -eq 4 && $1 == /opt/ryoku-inspector/worker.py && $2 =~ ^(decode|render)$ && $3 == --kind && $4 =~ ^(design|hero)$ ]] || { echo 'Delegated command is outside the worker contract.' >&2; exit 64; }
+    mountpoint -q "$incoming" || { echo 'Incoming filesystem is not mounted.' >&2; exit 78; }
+    [[ $(stat -c '%u %d' -- "$input") == "$SUDO_UID $(stat -c %d -- "$incoming")" ]] || { echo 'Delegated input must be owned by the caller on the incoming filesystem.' >&2; exit 65; }
+fi
+canonical=$(realpath -e -- "$input")
+[[ $canonical == "$input" && -f $input && ! -L $input ]] || { echo 'Input must be a canonical regular non-symlink file.' >&2; exit 65; }
+[[ $(stat -c %s -- "$input") -le 67108864 ]] || { echo 'Input exceeds 64 MiB.' >&2; exit 65; }
+exec 9>/run/lock/ryoku-inspector-worker.lock
+flock -n 9 || { echo 'One worker is already active.' >&2; exit 75; }
+# Holding the single-worker lock: anything still labelled as ours is stale.
+docker ps --all --quiet --filter label=ryoku.inspector.managed=true | xargs -r docker rm --force --volumes >/dev/null
+find /var/lib/ryoku-inspector/jobs -mindepth 1 -maxdepth 1 -name 'job.*' -exec rm -rf -- {} +
+security=$(docker info --format '{{json .SecurityOptions}} {{json .Runtimes}}')
+[[ $security == *name=apparmor* && $security == *name=seccomp,profile=builtin* && $security == *'"runsc":'* ]] || { echo 'AppArmor, built-in Docker seccomp and the runsc runtime are required.' >&2; exit 78; }
+# A Docker config ID is not a registry manifest digest. Resolve the exact local
+# content-addressed ID without accepting aliases/tags or inventing RepoDigests.
+if [[ $image == sha256:* ]]; then
+    resolved_id=$(docker image inspect --format '{{.Id}}' "$image")
+    [[ $resolved_id == "$image" ]] || { echo 'Local image config ID does not exactly match the requested SHA256.' >&2; exit 78; }
+fi
+volumes=$(docker image inspect --format '{{json .Config.Volumes}}' "$image")
+[[ $volumes == null || $volumes == '{}' ]] || { echo 'Images declaring anonymous volumes are forbidden.' >&2; exit 78; }
+uid=$(id -u inspector)
+gid=$(id -g inspector)
+staging=$(mktemp -d /var/lib/ryoku-inspector/jobs/job.XXXXXXXXXXXX)
+name=ryoku-inspector-${staging##*.}
+reaper=$name-reaper
+cleanup() {
+    systemctl stop "$reaper.timer" >/dev/null 2>&1 || true
+    docker rm --force --volumes "$name" >/dev/null 2>&1 || true
+    rm -rf -- "$staging"
+}
+trap cleanup EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM HUP
+# Stage outside the caller-writable directory. --no-dereference keeps a racing
+# symlink a symlink (rejected below); fsize and timeout bound a growing source.
+before=$(stat -c '%d %i %s %Y' -- "$input")
+(ulimit -f 65536; timeout --signal=TERM --kill-after=2s 10s cp --no-dereference --reflink=auto -- "$input" "$staging/submission")
+[[ -f $staging/submission && ! -L $staging/submission && $(stat -c '%d %i %s %Y' -- "$input") == "$before" ]] || { echo 'Input changed while staging.' >&2; exit 65; }
+chmod 0444 "$staging/submission"
+docker create --name "$name" --label ryoku.inspector.managed=true --label "ryoku.inspector.profile=$profile" \
+    --runtime "$runtime" --pull=never --user "$uid:$gid" --network none --ipc private \
+    --cap-drop ALL --security-opt no-new-privileges=true \
+    --security-opt apparmor=docker-default --read-only --no-healthcheck \
+    --memory "$memory" --memory-swap "$memory" --cpus 2 --pids-limit 64 \
+    --shm-size 16m --ulimit nofile=1024:1024 --ulimit fsize=67108864:67108864 \
+    --ulimit core=0:0 --stop-timeout 5 --restart no \
+    --log-driver local --log-opt max-size=4m --log-opt max-file=2 \
+    --tmpfs /tmp:rw,noexec,nosuid,nodev,size=64m,mode=1777 \
+    --tmpfs "/work:rw,noexec,nosuid,nodev,size=$scratch,mode=1777" \
+    --mount "type=bind,src=$staging/submission,dst=/input/submission,readonly,bind-propagation=rprivate" \
+    --workdir /work --env HOME=/tmp --env TMPDIR=/tmp \
+    --entrypoint /bin/bash "$image" -c 'set -o pipefail; "$@" | /bin/cat' ryoku-inspector-relay "$command" "$@" >/dev/null
+[[ $(docker container inspect --format '{{.HostConfig.Runtime}} {{.HostConfig.NetworkMode}} {{.HostConfig.ReadonlyRootfs}} {{.HostConfig.Privileged}}' "$name") == "$runtime none true false" ]] || { echo 'Created container does not carry the required runtime/isolation.' >&2; exit 78; }
+# Independent hard kill: fires even if this launcher is SIGKILLed mid-job.
+systemd-run --quiet --collect --unit "$reaper" --on-active="$((deadline + 20))s" --timer-property=AccuracySec=1s \
+    /usr/bin/docker rm --force --volumes "$name" >/dev/null
+# GNU timeout bounds the attached client; EXIT removes only this exact container.
+# Codes 124/137 indicate timeout, not a scanner result. Other codes are worker errors.
+timeout --signal=TERM --kill-after=5s "${deadline}s" docker start --attach "$name"

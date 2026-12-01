@@ -90,7 +90,7 @@ export class InspectionQueue {
   async prepare(request) {
     const path = new URL(request.url).pathname;
     if (new URL(request.url).protocol !== 'https:') fail('HTTPS required');
-    if (['/internal/inspection/records/authorize', '/internal/inspection/accounts/close'].includes(path)) configuredToken(this.env, 'CARD_GATE_TOKEN', request);
+    if (['/internal/inspection/records/authorize', '/internal/inspection/accounts/close', '/internal/inspection/cards/erase'].includes(path)) configuredToken(this.env, 'CARD_GATE_TOKEN', request);
     else if (path.startsWith('/internal/inspection/')) configuredToken(this.env, 'INSPECTOR_WORKER_TOKEN', request);
     else if (path.startsWith('/v1/review/') || path === '/v1/design-revocations') await this.reviewer(request);
     else if (path === '/v1/submissions' && request.method === 'POST') {

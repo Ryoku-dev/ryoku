@@ -1,6 +1,6 @@
 import { CARD_ID, InputError, digest } from './codec.js';
 import { canonical, fail, fields, hex, text } from './inspection-protocol.js';
-import { reconcileIndex, storedRecord } from './storage.js';
+import { putErased, readCard, reconcileIndex, storedRecord } from './storage.js';
 
 const DAY = 86400, RETENTION = 90 * DAY, CASE_CAP = 256, OWN_CAP = 32, DAILY_CAP = 8;
 const uuid = value => typeof value === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(value);
@@ -163,21 +163,39 @@ async function restrict(queue, request, input) {
   current.pending = false; await queue.ctx.storage.put(key, history);
   return json({ target: { [kind === 'account' ? 'accountId' : 'cardId']: id }, blocked: current.blocked });
 }
-async function retireSnapshot(queue, id, snapshot, generation) {
-  const key = `cards/${id}.json`;
-  // R2 cannot conditionally delete: a CAS tombstone retires only the selected
-  // generation, without a delete racing a later independent device publication.
-  const retired = { id, updated: snapshot.updated, deleted: true, closure: generation };
-  const replaced = await queue.env.BUCKET.put(key, JSON.stringify(retired), { onlyIf: { etagMatches: snapshot.etag }, httpMetadata: { contentType: 'application/json' } });
-  if (!replaced) {
-    const current = await queue.env.BUCKET.get(key);
-    if (current) {
-      let value; try { value = JSON.parse(await current.text()); } catch { return; }
-      if (value.deleted !== true || value.closure !== generation) return;
-    }
+async function retireSnapshot(queue, id, snapshot) {
+  const now = seconds(), pictureKey = snapshot.pictureKey ?? '', updated = Math.max(snapshot.updated ?? 0, now);
+  // R2 cannot conditionally delete: a CAS tombstone retires only the selected generation (or an
+  // absent card), without a delete racing a later independent device publication. A tombstone
+  // already erased, by an earlier attempt or by the device, still gets its cleanup finished.
+  if (!await putErased(queue.env, id, snapshot.absent ? null : snapshot.etag, pictureKey, updated, now)) {
+    if (!(await readCard(await queue.env.BUCKET.get(`cards/${id}.json`))).erased) return;
   }
-  if (snapshot.pictureKey) await queue.env.BUCKET.delete(snapshot.pictureKey);
-  await reconcileIndex(queue.env, [id], seconds());
+  if (pictureKey) await queue.env.BUCKET.delete(pictureKey);
+  await reconcileIndex(queue.env, [id], now, { tombstones: { [id]: updated } });
+}
+// A device erasing its card takes every design submitted for it too, from any account: the
+// device key the erase proved is the one each submission was bound to.
+async function eraseCardJobs(queue, input) {
+  fields(input, ['cardId']);
+  if (!CARD_ID.test(input.cardId)) fail('Invalid card id');
+  for (const id of (await queue.index()).ids) {
+    const job = await queue.job(id);
+    if (job.manifest.cardId !== input.cardId) continue;
+    // only a terminal job carries terminalAt; an approved publication is withdrawn like a live one
+    if (!job.terminalAt) await queue.discard(job, 'withdrawn', 'Card erased by its device');
+    else if (job.bytes) await queue.discard(job, job.state, job.reason ?? 'Card erased by its device');
+  }
+  return json({ cardId: input.cardId, erased: true });
+}
+// The worker side of an erase: the publication authority withdraws the card's designs inside its
+// serialized chain before the record is tombstoned, so no approval can land between the two.
+export async function eraseCardDesigns(env, id) {
+  if (!env.INSPECTION_QUEUE) return;
+  if (typeof env.CARD_GATE_TOKEN !== 'string' || env.CARD_GATE_TOKEN.length < 32) fail('Card design authority unavailable', 503);
+  const body = JSON.stringify({ cardId: id });
+  const response = await env.INSPECTION_QUEUE.get(env.INSPECTION_QUEUE.idFromName('private-cards-v1')).fetch(new Request('https://team.ryoku.dev/internal/inspection/cards/erase', { method: 'POST', headers: { Authorization: `Bearer ${env.CARD_GATE_TOKEN}`, 'Content-Type': 'application/json', 'Content-Length': String(encode(body).length) }, body }));
+  if (!response.ok) throw new InputError('Card designs could not be erased', response.status === 503 ? 503 : 502);
 }
 
 async function closeAccount(queue, request, input) {
@@ -199,13 +217,15 @@ async function closeAccount(queue, request, input) {
   let remaining = 32;
   while (remaining && closure.snapshotCursor < closure.cardIds.length) {
     const cursor = closure.snapshotCursor, id = closure.cardIds[cursor], object = await queue.env.BUCKET.get(`cards/${id}.json`);
-    let snapshot = { skip: true };
+    // an absent card is still erased, so friends drop a copy of one withdrawn or expired before
+    let snapshot = { absent: true };
     if (object) {
       const uploaded = object.uploaded?.getTime();
       if (!Number.isFinite(uploaded)) fail('Card generation time unavailable', 503);
+      snapshot = { skip: true };
       if (uploaded <= closure.startedAt) {
-        const record = await storedRecord(object);
-        snapshot = { etag: object.etag, updated: record?.updated ?? Math.floor(uploaded / 1000), pictureKey: object.customMetadata?.pictureKey ?? '' };
+        const { updated } = await readCard(object);
+        snapshot = { etag: object.etag, updated: updated ?? Math.floor(uploaded / 1000), pictureKey: object.customMetadata?.pictureKey ?? '' };
       }
     }
     closure.snapshotCursor++; remaining--;
@@ -225,7 +245,7 @@ async function closeAccount(queue, request, input) {
     const cursor = closure.cardCursor, id = closure.cardIds[cursor], snapshotKey = `${key}:card:${cursor}`;
     const snapshot = await queue.ctx.storage.get(snapshotKey);
     if (!snapshot) fail('Card purge snapshot unavailable', 503);
-    if (!snapshot.skip) await retireSnapshot(queue, id, snapshot, closure.submitted);
+    if (!snapshot.skip) await retireSnapshot(queue, id, snapshot);
     closure.cardCursor++; remaining--;
     await queue.ctx.storage.transaction(async transaction => {
       await transaction.delete(snapshotKey);
@@ -255,6 +275,7 @@ export async function expireCardSafety(queue) {
 export async function handleCardSafety(queue, request, readBody) {
   const path = new URL(request.url).pathname, method = request.method;
   if (path === '/internal/inspection/accounts/close' && method === 'POST') return closeAccount(queue, request, await readBody(request));
+  if (path === '/internal/inspection/cards/erase' && method === 'POST') return eraseCardJobs(queue, await readBody(request));
   if (path === '/v1/card-reports' && method === 'POST') {
     const identity = await queue.account(request, 'own'), input = await readBody(request);
     fields(input, ['cardId', 'reason', 'idempotencyKey'], ['publicationId']);

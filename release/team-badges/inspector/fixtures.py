@@ -67,7 +67,7 @@ def capacity_fixtures():
 
 
 
-def signed_submission(raw,kind,audience='https://team.ryoku.dev'):
+def signed_submission(raw,kind,audience='https://cards.ryoku.dev'):
     from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
     from cryptography.hazmat.primitives.serialization import Encoding,PublicFormat
     # This seed is public fixture material, not a production identity

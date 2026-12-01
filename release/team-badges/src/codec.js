@@ -213,6 +213,16 @@ export async function verifyDelete(request, devices, now) {
   for (const device of devices) if (await verifySignature(device, signature, 'ryoku-card-delete-v1', payload)) return true;
   return false;
 }
+// erase carries the device key itself, so a card the gate no longer holds can still be erased; the
+// key proves ownership by deriving the id, and the separate domain keeps a withdraw from replaying
+// as an erase
+export async function verifyErase(request, now) {
+  requireThat(request && typeof request === 'object' && !Array.isArray(request) && Object.keys(request).sort().join(',') === 'at,device,id,sig', 'Invalid card erase');
+  requireThat(typeof request.id === 'string' && CARD_ID.test(request.id) && fresh(request.at, now), 'Invalid card id or timestamp');
+  const device = unbase64(request.device);
+  requireThat(device.length === 32 && await cardId(device) === request.id, 'Invalid card device');
+  return verifySignature(device, unbase64(request.sig), 'ryoku-card-erase-v1', concat(unhex(request.id), u64(request.at)));
+}
 // the cards of a batch as a holder proof signs them: in id order, each id's 8 bytes then the
 // version held as a u64
 export function batchBytes(cards) {

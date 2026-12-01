@@ -1,0 +1,66 @@
+#!/usr/sbin/nft -f
+# /etc/ryoku-inspector/firewall.nft, loaded by ryoku-inspector-firewall.service.
+# Own table only: never `flush ruleset` (UFW and Docker keep their iptables-nft tables).
+# A packet must be accepted by every base chain on its hook, so this table can
+# only narrow what UFW allows.
+#
+# Inbound: SSH 22 only (key-only sshd), plus established replies, loopback and ICMP.
+# Outbound, supervisor user only: the local resolver stub for DNS and TCP 443 to
+# Cloudflare's published ranges (https://www.cloudflare.com/ips-v4 and ips-v6,
+# fetched 2026-12-01; cards.ryoku.dev is a Cloudflare custom domain). Anything
+# else from that user is logged at a rate limit and dropped. Job containers run
+# under gVisor with --network none and have no interface to filter.
+
+table inet ryoku_inspector
+delete table inet ryoku_inspector
+
+table inet ryoku_inspector {
+    set cloudflare_v4 {
+        type ipv4_addr
+        flags interval
+        elements = {
+            173.245.48.0/20, 103.21.244.0/22, 103.22.200.0/22, 103.31.4.0/22,
+            141.101.64.0/18, 108.162.192.0/18, 190.93.240.0/20, 188.114.96.0/20,
+            197.234.240.0/22, 198.41.128.0/17, 162.158.0.0/15, 104.16.0.0/13,
+            104.24.0.0/14, 172.64.0.0/13, 131.0.72.0/22
+        }
+    }
+
+    set cloudflare_v6 {
+        type ipv6_addr
+        flags interval
+        elements = {
+            2400:cb00::/32, 2606:4700::/32, 2803:f800::/32, 2405:b500::/32,
+            2405:8100::/32, 2a06:98c0::/29, 2c0f:f248::/32
+        }
+    }
+
+    chain input {
+        type filter hook input priority filter + 10; policy drop;
+        iifname "lo" accept
+        ct state established,related accept
+        ct state invalid drop
+        meta l4proto icmp accept
+        meta l4proto ipv6-icmp accept
+        tcp dport 22 ct state new accept
+        limit rate 6/minute burst 10 packets log prefix "ryoku-in-drop " level info
+    }
+
+    chain forward {
+        type filter hook forward priority filter + 10; policy drop;
+    }
+
+    chain output {
+        type filter hook output priority filter + 10; policy accept;
+        meta skuid "ryoku-supervisor" jump supervisor_egress
+    }
+
+    chain supervisor_egress {
+        ct state established,related accept
+        ip daddr 127.0.0.53 meta l4proto { udp, tcp } th dport 53 accept
+        ip daddr @cloudflare_v4 tcp dport 443 accept
+        ip6 daddr @cloudflare_v6 tcp dport 443 accept
+        limit rate 6/minute burst 10 packets log prefix "ryoku-supervisor-egress-drop " level warn
+        counter drop
+    }
+}

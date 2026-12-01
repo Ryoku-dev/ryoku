@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import worker from '../src/index.js';
 import { base64, decodeCode, digest } from '../src/codec.js';
-import { call, code, holderProof, jpeg, keys, now, record, setup, uploadHeader } from './helpers.js';
+import { call, code, gateURL, holderProof, jpeg, keys, now, record, setup, uploadHeader } from './helpers.js';
 
 async function publish(state, fields = {}) {
   const text = await code('RYB', fields.issuer === 2 ? state.mika : state.owner, { device: state.device, ...fields });
@@ -178,7 +178,7 @@ test('rejects missing or oversize length before reading and caps dishonest strea
     for (const length of [undefined, String(cap + 1)]) {
       let read = false;
       const body = new ReadableStream({ pull() { read = true; throw new Error('Must not read'); } }, { highWaterMark: 0 });
-      const response = await worker.fetch(new Request(`https://team.ryoku.dev${path}`, { method: path.includes('badges') ? 'POST' : 'PUT', body, duplex: 'half', headers: { 'Content-Type': type, ...(length ? { 'Content-Length': length } : {}) } }), state.env);
+      const response = await worker.fetch(new Request(gateURL(path), { method: path.includes('badges') ? 'POST' : 'PUT', body, duplex: 'half', headers: { 'Content-Type': type, ...(length ? { 'Content-Length': length } : {}) } }), state.env);
       assert.equal(response.status, length ? 413 : 400);
       assert.equal(read, false);
     }

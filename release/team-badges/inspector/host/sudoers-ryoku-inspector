@@ -1,0 +1,9 @@
+# /etc/sudoers.d/ryoku-inspector, root:root 0440, validate with visudo -cf.
+# The supervisor user may run exactly the fixed launcher, with the renderer
+# profile, a full local image ID, one job file and one worker stage. The
+# launcher re-checks the image against /etc/ryoku-inspector/allowed-images,
+# the file owner/filesystem and the command. Nothing else is granted.
+Cmnd_Alias RYOKU_INSPECTOR_RUN = /usr/local/sbin/ryoku-inspector-run ^--renderer sha256\:[0-9a-f]{64} /var/lib/ryoku-inspector/incoming/inspection-[A-Za-z0-9_]{8}/(original|canonical)[.]zip /usr/local/bin/python /opt/ryoku-inspector/worker[.]py (decode|render) --kind (design|hero)$
+# Binary framed stdout must pass through untouched: no pty, no I/O logging.
+Defaults!RYOKU_INSPECTOR_RUN !use_pty, !log_output, !log_input, env_reset, !setenv
+ryoku-supervisor ALL=(root) NOPASSWD: RYOKU_INSPECTOR_RUN
