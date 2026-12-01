@@ -1,6 +1,15 @@
 # Changelog: ryoku/shell/
 
 ## Unreleased
+- **One colour family drives Ryoku and Ryogami.** The Hub and the picker both
+  write `theme.policy`, and `theme.colours` becomes a one-way mirror for file
+  readers. Under Ryoku colours, Ryoku UI and window borders wear Ryoku's
+  signature while terminals and apps still follow the wallpaper. A fixed palette
+  now names a scheme the shell can apply, so all surfaces wear it instead of
+  just the bar text. The old `off` value reads as Ryoku, and a one-time
+  migration carries the choice already in effect into the policy without
+  changing anyone's colours (`ryogami/daemon/theme_policy.go`, `ipc/daemon.go`,
+  `ipc/matugen.go`).
 - Settings separates Desktop > Subshells from Appearance > Bar, Dock and App
   launcher. A full subshell records its own identity and declared component
   preset; changing one part preserves the rest. Store implementations stay in

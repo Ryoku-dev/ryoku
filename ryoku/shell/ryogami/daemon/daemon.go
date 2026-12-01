@@ -72,6 +72,13 @@ type daemon struct {
 	scanMu   sync.Mutex // one rescan at a time; rescans are idempotent
 	scanning bool
 
+	themeMu            sync.Mutex // serializes and coalesces shell theme/colour policy writes
+	themePending       bool
+	themeMirrorPending bool
+	themeRunning       bool
+	themeIdle          chan struct{}
+	themeErr           error // the worker's last apply failure, read after waitThemePolicy
+
 	sources *sources
 	tasks   *taskRegistry
 
@@ -167,6 +174,7 @@ func runDaemon() error {
 	d.workshop = newWorkshopLib(d)
 	d.migrateLegacyConfig()
 	d.migratePickerState()
+	d.migrateColourPolicy()
 	cfg = d.config()
 	// Temps from transcodes a previous daemon lost mid-run would leak forever.
 	// Sweep synchronously, before any watcher, restore or rescan can start a

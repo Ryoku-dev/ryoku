@@ -21,6 +21,7 @@ broadcom-bt-firmware	broadcom-bt-firmware	desktop	Ryoku-owned RPM.
 btop	btop	desktop	
 btrfs-progs	btrfs-progs	system	
 bubblewrap	bubblewrap	desktop	
+cairo	cairo	hyprland	
 calf	lv2-calf-plugins	desktop	Python equalizer LV2 effects.
 catppuccin-cursors-mocha	catppuccin-cursors-mocha	extra	Ryoku-owned RPM.
 cava	cava	desktop	
@@ -47,6 +48,7 @@ ffmpeg	ffmpeg-free	desktop
 firefox	firefox	desktop	
 fish	fish	desktop	
 flatpak	flatpak	desktop	
+fontconfig	fontconfig	hyprland	
 freerdp	freerdp	optional	
 freetype2	freetype	desktop	
 fuzzel	fuzzel	desktop	
@@ -58,6 +60,7 @@ gcc	gcc	optional
 gcc-libs	libgcc libstdc++	desktop	
 git	git	desktop	
 github-cli	gh	desktop	
+glib2	glib2	hyprland	
 glibc	glibc	desktop	
 gnome-keyring	gnome-keyring	desktop	
 gnome-themes-extra	gtk3	desktop	
@@ -166,6 +169,7 @@ pacman	-	desktop	Pacman is not used on Fedora.
 pacman-contrib	-	desktop	Pacman-only tooling is not used on Fedora.
 pam-fprint-grosshack	-	extra	No Fedora package provides this Arch package.
 pam-u2f	pam-u2f	desktop	
+pango	pango	hyprland	
 papirus-icon-theme	papirus-icon-theme	desktop	
 pavucontrol	pavucontrol	optional	
 pciutils	pciutils	desktop	
@@ -243,6 +247,7 @@ steamcmd	-	optional	No Fedora package provides this Arch package.
 sudo	sudo	system	
 swtpm	swtpm	optional	
 syntax-highlighting	kf6-syntax-highlighting	desktop	
+systemd-libs	systemd-libs	hyprland	
 tesseract	tesseract	desktop	
 tesseract-data-ara	tesseract-langpack-ara	optional	
 tesseract-data-chi_sim	tesseract-langpack-chi_sim	optional	

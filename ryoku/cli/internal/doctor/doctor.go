@@ -325,6 +325,8 @@ func reconcilers() []reconciler {
 		{i18n.T("retired launcher weather unit"), reconcileRetiredLauncherWeatherUnit},
 		{i18n.T("retired temperature unit"), reconcileRetiredTemperatureUnit},
 		{i18n.T("retired shell palette settings"), reconcileRetiredShellMatugen},
+		{i18n.T("fixed colour scheme name"), reconcileFixedThemeName},
+		{i18n.T("colour family mirror"), reconcileThemeColoursPolicy},
 		{i18n.T("retired phone microphone switch"), reconcileRetiredPhoneMicSwitch},
 		{i18n.T("window width cycle"), reconcileWidthCycle},
 		{i18n.T("Ryogami user paths"), reconcileRyogamiHome},

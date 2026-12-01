@@ -211,6 +211,13 @@ jobs:
         with:
           go-version-file: ryoku/hub/backend/go.mod
 
+      # The media tests refuse to decode without a sandbox or an encoder.
+      - name: Install media sandbox tools
+        shell: bash
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y webp bubblewrap
+
       - name: Build, vet, and test
         shell: bash
         working-directory: ryoku/hub/backend

@@ -10,6 +10,7 @@ import (
 	"image/color"
 	"image/png"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"syscall"
@@ -495,7 +496,13 @@ func TestCardClipboardStripsMetadataWithoutLiveClipboard(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(bin, "wl-copy"), []byte(script), 0o700); err != nil {
 		t.Fatal(err)
 	}
-	t.Setenv("PATH", bin)
+	// Card media inspection still decodes through bubblewrap, which TestMain
+	// exposes on the suite PATH; keep it reachable beside the private stub.
+	path := bin
+	if bwrapPath, err := exec.LookPath("bwrap"); err == nil {
+		path += string(os.PathListSeparator) + filepath.Dir(bwrapPath)
+	}
+	t.Setenv("PATH", path)
 	t.Setenv("PROFILE_CAPTURE", captured)
 	rendered := filepath.Join(dir, "rendered.png")
 	if err := os.WriteFile(rendered, profilePNGWithMetadata(t), 0o600); err != nil {

@@ -627,6 +627,8 @@ var touchpadNotify = func(title, body string) {
 
 // eval, not keyword: under the Lua config provider a reload re-runs
 // decoration.lua and reverts col.active_border to the login value.
+// hypr-colors.lua is updated first so a simultaneous config reload picks up
+// the new colours rather than the previous values from decoration.lua.
 func setBorderColors(active, inactive string) error {
 	var parts []string
 	if rgb := hyprRGB(active); rgb != "" {
@@ -638,7 +640,42 @@ func setBorderColors(active, inactive string) error {
 	if len(parts) == 0 {
 		return fmt.Errorf("act %s: no usable colour in %q/%q", wm.ActionBorderColors, active, inactive)
 	}
+	if hyprRGB(active) != "" && hyprRGB(inactive) != "" {
+		// A full or unwritable cache directory must not leave the live borders
+		// stale; the config reload would pick the cache up on the next write.
+		if err := writeHyprColorsLua(active, inactive); err != nil {
+			fmt.Fprintf(os.Stderr, "ryoku-wm: %s: %v\n", wm.ActionBorderColors, err)
+		}
+	}
 	return evalLua("hl.config({general={" + strings.Join(parts, ",") + "}})")
+}
+
+// writeHyprColorsLua keeps ~/.cache/ryoku/hypr-colors.lua consistent with the
+// live border so a config reload (decoration.lua) picks up the right colours
+// rather than reverting to the previous session's values. The file is skipped
+// when its content already matches, to avoid unnecessary inotify churn.
+func writeHyprColorsLua(active, inactive string) error {
+	body := []byte(fmt.Sprintf("return {\n    active = %q,\n    inactive = %q,\n}\n", active, inactive))
+	path := hyprColorsPath()
+	if cur, err := os.ReadFile(path); err == nil && string(cur) == string(body) {
+		return nil
+	}
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		return fmt.Errorf("create hypr-colors cache dir: %w", err)
+	}
+	if err := atomicWrite(path, body, 0o644); err != nil {
+		return fmt.Errorf("write hypr-colors.lua: %w", err)
+	}
+	return nil
+}
+
+// hyprColorsPath returns the path to hypr-colors.lua inside the Ryoku cache.
+func hyprColorsPath() string {
+	cache, err := os.UserCacheDir()
+	if err != nil {
+		cache = filepath.Join(os.Getenv("HOME"), ".cache")
+	}
+	return filepath.Join(cache, "ryoku", "hypr-colors.lua")
 }
 
 // Empty for a non-hex value, so a missing role is skipped not mis-set.
