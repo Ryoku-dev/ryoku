@@ -46,6 +46,7 @@ type shellItemFile struct {
 		StandaloneBar    bool              `toml:"standaloneBar"`
 		Preset           map[string]string `toml:"preset"`
 		Entry            string            `toml:"entry"`
+		SettingsWindow   string            `toml:"settingsWindow"`
 		BarWindowManager string            `toml:"barWindowManager"`
 		BarPaths         []string          `toml:"barPaths"`
 		FrameHost        string            `toml:"frameHost"`
@@ -138,7 +139,7 @@ func (item shellItemFile) shellManifest() ShellManifest {
 		BarScreenshots: item.Shell.BarScreenshots,
 		BarEntry:       item.Shell.BarEntry, SubshellOwns: item.Shell.SubshellOwns,
 		ComponentsOnly: item.Shell.ComponentsOnly, StandaloneBar: item.Shell.StandaloneBar, Preset: item.Shell.Preset,
-		Entry: item.Shell.Entry, FrameHost: item.Shell.FrameHost,
+		Entry: item.Shell.Entry, SettingsWindow: item.Shell.SettingsWindow, FrameHost: item.Shell.FrameHost,
 		BarWindowManager: item.Shell.BarWindowManager, BarPaths: item.Shell.BarPaths,
 		Owns: nonNilStrings(item.Shell.Owns), OwnsSetting: nonNilSettings(item.Shell.OwnsSetting),
 		Modules:   nonNilStrings(item.Shell.Modules),

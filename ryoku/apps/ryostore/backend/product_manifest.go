@@ -83,6 +83,9 @@ type ShellManifest struct {
 	StandaloneBar  bool              `json:"standaloneBar,omitempty"`
 	Preset         map[string]string `json:"preset,omitempty"`
 	Entry          string            `json:"entry"`
+	// SettingsWindow is the item's own settings window (Super+.), part of
+	// its bar and full desktop; empty, the Hub's page stands in.
+	SettingsWindow string `json:"settingsWindow,omitempty"`
 	// BarWindowManager gates the item's bar and full desktop (Entry and
 	// BarEntry) alone, so its other parts still run on any window manager;
 	// BarPaths is for the catalogue's lint, like a contribution's Paths.
@@ -528,6 +531,9 @@ func validateShellManifest(label string, shell ShellManifest) error {
 	}
 	if !validProductPath(shell.Entry) {
 		return fmt.Errorf("%s: invalid shell entry %q", label, shell.Entry)
+	}
+	if shell.SettingsWindow != "" && (!validProductPath(shell.SettingsWindow) || !strings.HasPrefix(shell.SettingsWindow, "qml/")) {
+		return fmt.Errorf("%s: invalid settings window %q", label, shell.SettingsWindow)
 	}
 	if shell.FrameHost != "each" && shell.FrameHost != "primary" {
 		return fmt.Errorf("%s: invalid shell frame host %q", label, shell.FrameHost)

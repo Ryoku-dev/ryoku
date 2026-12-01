@@ -16,10 +16,20 @@ import Ryoku.Ui.Singletons
 // live audio state, and a stop button. Drag it anywhere; let go and it snaps to
 // the nearest screen edge, turning vertical on a side edge. Save + notify on stop
 // is the backend's job; this surface never opens an editor.
+//
+// The stop button must always be reachable, so the island sits on the overlay
+// layer -- the layer store docks use (0xta's is overlay), above Ryoku's own dock
+// (bottom, or top while autohiding) -- and it maps only when a capture starts,
+// so it stacks above any dock already mapped there. It also keeps out of the
+// dock's lane (`dockLane`), so it never covers the dock either.
 PanelWindow {
     id: win
 
     required property var modelData
+    // This output's dock window (UniversalDockHost.item: Ryoku's DockSurface or a
+    // store dock's `surface`), or null when the design draws inside a bigger
+    // window or a subshell owns the dock.
+    property var dockSurface: null
 
     // The work area on this output, in logical pixels. The layer surface respects
     // exclusive zones (exclusiveZone 0 below), so win.width/height already exclude
@@ -28,6 +38,45 @@ PanelWindow {
     // scale (1.0667 here) that pushes it under the bottom edge.
     readonly property real areaW: win.width
     readonly property real areaH: win.height
+
+    // ── the dock's lane: the edge a dock occupies and how far into this work
+    // area it reaches. Read from the dock's own layer surface: its single-edge
+    // anchor names the edge, its size across that edge the depth, minus what it
+    // already reserves (a reserved zone is outside this work area already). A
+    // dock with no readable window (drawn inside a full-screen panel, or by a
+    // subshell that owns the dock) gets a generous lane on the edge Ryoku
+    // resolves for docks. The resting size is used, not the reveal, so an
+    // autohiding dock that slides in never lands on the island.
+    readonly property real fallbackLane: 96
+    readonly property var dockLane: {
+        const none = { edge: "", size: 0 };
+        const subshellDock = Shells.owns("dock") && Shells.selected("dock") === null;
+        const ryokuDock = Dock.cfg("enabled", false) && Dock.design !== "none";
+        if (!subshellDock && !ryokuDock)
+            return none;
+        const fallback = { edge: Dock.resolvedEdge(), size: win.fallbackLane };
+        const s = subshellDock ? null : win.dockSurface;
+        if (!s || s.anchors === undefined)
+            return fallback;
+        if (s.visible === false)
+            return none;
+        const a = s.anchors;
+        const edge = (a.bottom && !a.top) ? "bottom" : (a.top && !a.bottom) ? "top"
+            : (a.left && !a.right) ? "left" : (a.right && !a.left) ? "right" : "";
+        const across = (edge === "top" || edge === "bottom");
+        const depth = across ? Number(s.height) : Number(s.width);
+        const span = across ? win.areaH : win.areaW;
+        if (edge === "" || !(depth > 0) || (span > 0 && depth > span / 2))
+            return fallback;
+        const reserved = s.exclusionMode === ExclusionMode.Auto ? depth
+            : s.exclusionMode === ExclusionMode.Normal ? Math.max(0, Number(s.exclusiveZone) || 0)
+            : 0;
+        return { edge: edge, size: Math.max(0, depth - reserved) };
+    }
+    readonly property real insetL: win.dockLane.edge === "left" ? win.dockLane.size : 0
+    readonly property real insetR: win.dockLane.edge === "right" ? win.dockLane.size : 0
+    readonly property real insetT: win.dockLane.edge === "top" ? win.dockLane.size : 0
+    readonly property real insetB: win.dockLane.edge === "bottom" ? win.dockLane.size : 0
 
     readonly property bool shown: Recorder.anyActive || Recorder.countingDown
     readonly property bool counting: Recorder.countingDown && !Recorder.anyActive
@@ -45,7 +94,10 @@ PanelWindow {
     visible: win.shown || win.reveal > 0.01
     color: "transparent"
     exclusiveZone: 0
-    WlrLayershell.layer: WlrLayer.Top
+    // Overlay, above every dock; only under a fullscreen window does it drop to
+    // the top layer, as before, so it never draws over a fullscreen capture.
+    WlrLayershell.layer: Wm.outputHasFullscreen(win.modelData ? win.modelData.name : "")
+        ? WlrLayer.Top : WlrLayer.Overlay
     WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
     WlrLayershell.namespace: "ryoku-record-island"
 
@@ -79,33 +131,33 @@ PanelWindow {
     property bool placed: false
     property bool dragging: false
 
-    function clampX(x) { return Math.max(win.margin, Math.min(win.areaW - card.width - win.margin, x)); }
-    function clampY(y) { return Math.max(win.margin, Math.min(win.areaH - card.height - win.margin, y)); }
+    function clampX(x) { return Math.max(win.margin + win.insetL, Math.min(win.areaW - win.insetR - card.width - win.margin, x)); }
+    function clampY(y) { return Math.max(win.margin + win.insetT, Math.min(win.areaH - win.insetB - card.height - win.margin, y)); }
 
-    readonly property real defaultX: (win.areaW > 0 && card.width > 0) ? Math.max(win.margin, (win.areaW - card.width) / 2) : win.margin
-    readonly property real defaultY: (win.areaH > 0 && card.height > 0) ? Math.max(win.margin, win.areaH - card.height - win.margin) : win.margin
+    readonly property real defaultX: win.clampX((win.areaW + win.insetL - win.insetR - card.width) / 2)
+    readonly property real defaultY: win.clampY(win.areaH - win.insetB - card.height - win.margin)
     readonly property real cx: win.placed ? win.clampX(win.px) : win.defaultX
     readonly property real cy: win.placed ? win.clampY(win.py) : win.defaultY
 
-    // snap to the nearest work-area edge on release, then clamp along it.
+    // snap to the nearest edge of the dock-free area on release, then clamp along it.
     function snap() {
         const centerX = win.px + card.width / 2;
         const centerY = win.py + card.height / 2;
-        const dl = centerX;
-        const dr = win.areaW - centerX;
-        const dt = centerY;
-        const db = win.areaH - centerY;
+        const dl = centerX - win.insetL;
+        const dr = win.areaW - win.insetR - centerX;
+        const dt = centerY - win.insetT;
+        const db = win.areaH - win.insetB - centerY;
         const m = Math.min(dl, dr, dt, db);
         win.edge = m === dl ? "left" : m === dr ? "right" : m === dt ? "top" : "bottom";
         Qt.callLater(function () {
             if (win.edge === "left")
-                win.px = win.margin;
+                win.px = win.margin + win.insetL;
             else if (win.edge === "right")
-                win.px = win.areaW - card.width - win.margin;
+                win.px = win.areaW - win.insetR - card.width - win.margin;
             else if (win.edge === "top")
-                win.py = win.margin;
+                win.py = win.margin + win.insetT;
             else
-                win.py = win.areaH - card.height - win.margin;
+                win.py = win.areaH - win.insetB - card.height - win.margin;
             win.px = win.clampX(win.px);
             win.py = win.clampY(win.py);
         });

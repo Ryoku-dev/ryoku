@@ -261,6 +261,10 @@ Scope {
     Kit.CheatsheetHost {
         id: cheatsheetHost
     }
+    // Super+.: the settings window of the subshell in use, else its Settings page
+    Subshell.SettingsWindowHost {
+        id: subshellSettingsHost
+    }
 
     // One per-monitor surface stack. Each screen gets a Scope carrying its
     // ShellState slice (st); every resident surface binds its screen and its
@@ -609,6 +613,7 @@ Scope {
                 onOpenChanged: if (!open && active) recordIslandHold.restart()
                 RecordingHost {
                     modelData: perScreen.modelData
+                    dockHost: dockLoader
                 }
             }
             Timer { id: recordIslandHold; interval: 20000 }
@@ -707,6 +712,9 @@ Scope {
         case "settings":
             Bus.run("hub open");
             break;
+        case "subshell-settings":
+            subshellSettingsHost.toggle(mon);
+            break;
         case "cheatsheet":
             cheatsheetHost.toggle(mon);
             break;
@@ -747,6 +755,9 @@ Scope {
                 break;
             case "wallpaper-picker":
                 wallpaperPickerHost.toggle(mon);
+                break;
+            case "subshell-settings":
+                subshellSettingsHost.toggle(mon);
                 break;
             case "barToggle":
             case "overview":

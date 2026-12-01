@@ -185,6 +185,7 @@ func TestDisplayKeys(t *testing.T) {
 		{"SUPER + Next", []string{"Super", "Page Down"}},
 		{"SUPER + grave", []string{"Super", "`"}},
 		{"SUPER + comma", []string{"Super", ","}},
+		{"SUPER + period", []string{"Super", "."}},
 		{"SUPER + minus", []string{"Super", "-"}},
 		{"SUPER + equal", []string{"Super", "="}},
 		{"SUPER + bracketleft", []string{"Super", "["}},
@@ -326,5 +327,17 @@ func TestSettingsBindCannotBeDisabled(t *testing.T) {
 	}
 	if set := DisabledSet([]string{"SUPER + comma", "SUPER + Q"}); set["SUPER + comma"] || !set["SUPER + Q"] {
 		t.Errorf("DisabledSet = %v", set)
+	}
+}
+
+// Super+. opens the settings of the subshell in use beside Super+, for Ryoku
+// Hub: it can move but is never switched off either.
+func TestSubshellSettingsBindCannotBeDisabled(t *testing.T) {
+	b := find(t, "shell.subshellSettings")
+	if !b.NoDisable || b.Chord != "SUPER + period" || b.Kind != BindShell {
+		t.Fatalf("shell.subshellSettings = %+v", b)
+	}
+	if got := DisabledChords([]string{"SUPER+period", " SUPER + period "}); len(got) != 0 {
+		t.Errorf("DisabledChords = %q, want none", got)
 	}
 }

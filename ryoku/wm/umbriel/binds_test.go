@@ -77,3 +77,21 @@ func TestSettingsBindIgnoresDisable(t *testing.T) {
 		t.Fatalf("Super+, missing from the table:\n%s", table)
 	}
 }
+
+// Super+. runs ryoku-shell subshell-settings on Umbriel too, and a disabled
+// entry for it is ignored like the Settings one.
+func TestSubshellSettingsBindIgnoresDisable(t *testing.T) {
+	store := `{"desktop": {"keybindDisabled": ["SUPER + period"]}}`
+	if r := legendRows(t, store)["shell.subshellSettings"]; r.Disabled || !r.NoDisable || r.Chord != "SUPER + period" || r.Unhonored != "" {
+		t.Fatalf("subshell settings row: %+v", r)
+	}
+	var parsed map[string]any
+	if err := json.Unmarshal([]byte(store), &parsed); err != nil {
+		t.Fatal(err)
+	}
+	rebinds, disabled, _ := storeBinds(parsed)
+	table, _ := renderBinds(rebinds, disabled)
+	if !strings.Contains(table, `"Mod+Period" = "spawn:ryoku-shell subshell-settings"`) {
+		t.Fatalf("Super+. missing from the table:\n%s", table)
+	}
+}

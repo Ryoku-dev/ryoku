@@ -1273,6 +1273,7 @@ var surfaceCommands = map[string]string{
 	"power":               "power",
 	"wallpaper-picker":    "wallpaper-picker",
 	"tools":               "tools",
+	"subshell-settings":   "subshell-settings",
 	"screenshot":          "screenshot",
 	"ask":                 "ask",
 	"ask web":             "ask#web",
@@ -1309,6 +1310,7 @@ func (d *daemon) dispatch(line string) string {
 	}
 	cmd, args := fields[0], fields[1:]
 	routeCmd := cmd
+	monitor := ""
 	switch cmd {
 	case "menu":
 		// menu close clears every open menu. App launcher and dedicated surface
@@ -1341,10 +1343,23 @@ func (d *daemon) dispatch(line string) string {
 		// Super+, opens Ryoku Hub under every shell and every mix, so it is
 		// run here in Go and never waits on the shell's QML
 		return d.hub(append([]string{"open"}, args...))
+	case "subshell-settings":
+		// Super+. toggles the settings of the subshell in use; the shell picks
+		// its own window, the Hub page or the Subshells page. An optional monitor
+		// names the screen, else the focused one.
+		if len(args) > 1 {
+			return "err subshell-settings: expected at most one monitor"
+		}
+		if len(args) == 1 {
+			monitor = args[0]
+		}
 	}
 	if id, ok := route(routeCmd); ok {
 		d.ensure("shell")
-		return shellIpc("openSurface", d.activeMonitor(), id)
+		if monitor == "" {
+			monitor = d.activeMonitor()
+		}
+		return shellIpc("openSurface", monitor, id)
 	}
 
 	switch cmd {

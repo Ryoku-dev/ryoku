@@ -1,6 +1,9 @@
 package main
 
-import "testing"
+import (
+	"strings"
+	"testing"
+)
 
 // route = the single source of truth for which panel a keybind toggles; a wrong
 // entry silently opens the wrong surface, so pin every command.
@@ -30,6 +33,7 @@ func TestRoute(t *testing.T) {
 		{"power", "power"},
 		{"wallpaper-picker", "wallpaper-picker"},
 		{"screenshot", "screenshot"},
+		{"subshell-settings", "subshell-settings"},
 	}
 	for _, c := range cases {
 		id, ok := route(c.cmd)
@@ -174,6 +178,7 @@ func TestDispatchSurfaceVerbs(t *testing.T) {
 		"power":              "openSurface DP-1 power",
 		"wallpaper-picker":   "openSurface DP-1 wallpaper-picker",
 		"ask":                "openSurface DP-1 ask",
+		"subshell-settings":  "openSurface DP-1 subshell-settings",
 	}
 	calls := make(chan string, 1)
 	stubShellIpc(t, calls)
@@ -185,5 +190,22 @@ func TestDispatchSurfaceVerbs(t *testing.T) {
 		if got := <-calls; got != expect {
 			t.Fatalf("dispatch(%q) shell IPC = %q, want %q", verb, got, expect)
 		}
+	}
+}
+
+// Super+. may name the screen: subshell-settings takes one optional monitor and
+// opens there instead of the focused output; more words are refused.
+func TestDispatchSubshellSettingsMonitor(t *testing.T) {
+	calls := make(chan string, 1)
+	stubShellIpc(t, calls)
+	d := &daemon{sup: map[string]bool{"shell": true}, activeMon: "DP-1"}
+	if got := d.dispatch("subshell-settings HDMI-A-1"); got != "ok" {
+		t.Fatalf("dispatch with monitor = %q, want ok", got)
+	}
+	if got, want := <-calls, "openSurface HDMI-A-1 subshell-settings"; got != want {
+		t.Fatalf("shell IPC = %q, want %q", got, want)
+	}
+	if got := d.dispatch("subshell-settings DP-1 extra"); !strings.HasPrefix(got, "err ") {
+		t.Fatalf("dispatch with two words = %q, want an error", got)
 	}
 }

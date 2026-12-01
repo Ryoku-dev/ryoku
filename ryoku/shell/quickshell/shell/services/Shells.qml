@@ -133,6 +133,22 @@ Singleton {
         && activeItem.frameHost === "primary"
     property string activeBarEdge: "top"
 
+    // Super+. (`ryoku-shell subshell-settings`) opens the settings of the subshell
+    // in use: the one shell.json names, else the item whose bar is worn.
+    readonly property string settingsSubshell: root.subshell !== "" ? root.subshell : root.active
+    readonly property var settingsSubshellItem: root.item(root.settingsSubshell)
+    // its own settings window (store item.toml `[shell] settingsWindow`), "" when it
+    // has none, is not prepared, or neither its bar nor its desktop part is installed
+    readonly property url settingsWindowEntry: root.indexRead && root.settingsSubshellItem
+        && root.settingsSubshellItem.prepared !== false
+        ? root.url(root.settingsSubshellItem, root.settingsSubshellItem.settingsWindow) : ""
+    // the Hub page that stands in without one: a store subshell's own Subshell
+    // settings page, else (Orpheus, Kairos, a store bar alone) the Subshells page
+    readonly property string settingsHubPage: root.settingsSubshellItem
+        && root.settingsSubshellItem.source === "store"
+        && root.settingsSubshellItem.category === "subshells"
+        ? "subshell-settings/item:" + root.settingsSubshell : "subshells"
+
     // Hand-offs the active item may set with its own Bindings while it runs;
     // they return to these defaults when it unloads.
     // desktopCanvas: an item that owns "widgets" gives the Desktop one canvas.

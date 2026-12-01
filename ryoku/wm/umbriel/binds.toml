@@ -57,7 +57,7 @@
 "Mod+R" = "window-cycle-primary-extent"
 "Mod+Shift+R" = "window-cycle-secondary-extent"
 "Mod+Comma" = "spawn:ryoku-shell hub open"
-"Mod+Period" = "window-consume-right"
+"Mod+Period" = "spawn:ryoku-shell subshell-settings"
 "Mod+Ctrl+Period" = "window-consume-from-right"
 "Mod+W" = "spawn:ryogami wallpaper ui"
 "Mod+Ctrl+Tab" = "column-focus-tab-next"

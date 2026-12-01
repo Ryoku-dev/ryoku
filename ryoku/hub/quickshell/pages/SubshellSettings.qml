@@ -113,10 +113,28 @@ Item {
         root.openItem = "";
     }
 
-    // a row of an item's page opens that page and lands there; anything else lands on the list
+    // a row of an item's page opens that page and lands there; "item:<id>" alone (Super+. for a
+    // subshell without a window of its own) opens that item's page, or lands on its section when
+    // it brings no page; anything else lands on the list
     function focusRow(rowId) {
         if (!rowId)
             return;
+        var named = /^item:([^/]+)$/.exec(rowId);
+        if (named) {
+            var wanted = named[1];
+            if (root.itemSchemas.some(s => s.item === wanted)) {
+                root.pendingRow = "";
+                landWait.stop();
+                root.openItem = wanted;
+                return;
+            }
+            if (!ShellIndex.item(root.index, wanted)) {
+                // not read yet: it opens once the index lists it, or the list shows after a moment
+                root.pendingRow = rowId;
+                landWait.restart();
+                return;
+            }
+        }
         var owner = ItemSchemas.owner(root.index, rowId);
         if (owner === "" && rowId.indexOf("item:") !== 0 && rowId !== "browse-store" && rowId !== "more") {
             // the index has not loaded yet; it lands once it has, or on the list after a moment

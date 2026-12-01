@@ -53,6 +53,9 @@ type shellIndexItem struct {
 	// absent, the whole item is installed. Entry and SubshellEntry are empty
 	// for a bar or desktop that is not installed.
 	Parts []string `json:"parts,omitempty"`
+	// SettingsWindow is the item's own settings window, resolved like Entry;
+	// empty when it has none or neither its bar nor its desktop is installed.
+	SettingsWindow string `json:"settingsWindow,omitempty"`
 	// BarWindowManager is the window manager the bar and full desktop are
 	// written for, empty for any; the shell falls back on another one.
 	BarWindowManager string                              `json:"barWindowManager,omitempty"`
@@ -637,11 +640,16 @@ func shellIndexRecord(item shellInventoryItem) shellIndexItem {
 	if !item.barInstalled() {
 		barEntry = ""
 	}
+	settingsWindow := ""
+	if item.barInstalled() || item.desktopInstalled() {
+		settingsWindow = itemPath(item.Shell.SettingsWindow)
+	}
 	return shellIndexItem{
 		SubshellEntry: subshellEntry, SubshellOwns: item.Shell.SubshellOwns,
 		ComponentsOnly: item.Shell.ComponentsOnly, StandaloneBar: item.Shell.StandaloneBar, Preset: item.Shell.Preset,
 		ID: item.ID, Category: item.Category, Source: item.Source, Name: item.Name,
 		Version: item.Version, Summary: item.Summary, Dir: dir, Entry: itemPath(barEntry), Parts: item.Parts,
+		SettingsWindow:   settingsWindow,
 		BarWindowManager: item.Shell.BarWindowManager,
 		InUse:            item.InUse, RuntimeInUse: item.RuntimeInUse, Prepared: item.Prepared, FrameHost: item.Shell.FrameHost,
 		Retired: retiredOffering(item.Category, item.ID),

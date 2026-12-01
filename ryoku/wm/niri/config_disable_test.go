@@ -79,6 +79,34 @@ func TestSettingsBindIgnoresDisable(t *testing.T) {
 	t.Fatal("shell.settings row missing")
 }
 
+// Super+. runs ryoku-shell subshell-settings and, like Settings, ignores a
+// disabled-list entry.
+func TestSubshellSettingsBindIgnoresDisable(t *testing.T) {
+	s := niriStore{KeybindDisabled: []string{"SUPER + period"}}
+	out, _ := resolveBinds(s)
+	found := false
+	for _, o := range out {
+		if o.chord == "Super+period" {
+			found = true
+			if want := spawnArgs("ryoku-shell", "subshell-settings"); o.action != want {
+				t.Errorf("Super+period runs %q, want %q", o.action, want)
+			}
+		}
+	}
+	if !found {
+		t.Fatal("Super+period was switched off")
+	}
+	for _, row := range bindRows(s) {
+		if row.ID == "shell.subshellSettings" {
+			if row.Disabled || !row.NoDisable || row.Chord != "SUPER + period" || row.Unhonored != "" {
+				t.Fatalf("subshell settings row: %+v", row)
+			}
+			return
+		}
+	}
+	t.Fatal("shell.subshellSettings row missing")
+}
+
 // Super+Tab goes through ryoku-shell so a selected overview component opens;
 // the shell falls back to niri's own overview.
 func TestOverviewRoutesThroughShell(t *testing.T) {
