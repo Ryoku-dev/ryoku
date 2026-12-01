@@ -10,6 +10,7 @@ import (
 	"os"
 	"path/filepath"
 	"sort"
+	"time"
 )
 
 // Validate the complete existing data-only schema, canonicalize every asset
@@ -20,6 +21,22 @@ func canonicalDesignPack(p designPack, materialize bool) (designPack, error) {
 	spec, err := designValidate(checked)
 	if err != nil {
 		return p, err
+	}
+	if materialize {
+		// A pack byte-identical to one this backend already canonicalized is canonical: its media
+		// need no second isolated decode. A worn design is read on every badge status.
+		if target, base, e := canonicalDesignTarget(p); e == nil {
+			if same, e := canonicalDesignMatches(target, p); e == nil && same {
+				// reuse counts as use, so eviction takes the designs nobody reads
+				now := time.Now()
+				_ = os.Chtimes(target, now, now)
+				if err = pruneCanonicalDesigns(base, target); err != nil {
+					return p, err
+				}
+				p.root = target
+				return p, nil
+			}
+		}
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), mediaDeadline)
 	defer cancel()
@@ -90,46 +107,13 @@ func canonicalDesignPack(p designPack, materialize bool) (designPack, error) {
 	if !materialize {
 		return p, nil
 	}
-	base, err := os.UserCacheDir()
+	target, base, err := canonicalDesignTarget(p)
 	if err != nil {
 		return p, err
 	}
-	base = filepath.Join(base, "ryoku", "card-media-v1")
-	if err = os.MkdirAll(base, 0700); err != nil {
-		return p, err
-	}
-	if st, e := os.Lstat(base); e != nil || !st.IsDir() || st.Mode()&os.ModeSymlink != 0 {
-		return p, fmt.Errorf("unsafe canonical media cache")
-	}
-	hash := sha256.New()
-	hash.Write([]byte("ryoku-local-design-canonical-v1\x00"))
-	for _, name := range p.names {
-		hash.Write([]byte(name))
-		hash.Write([]byte{0})
-		sum := sha256.Sum256(p.files[name])
-		hash.Write(sum[:])
-	}
-	target := filepath.Join(base, hex.EncodeToString(hash.Sum(nil)))
-	if st, e := os.Lstat(target); e == nil {
-		if !st.IsDir() || st.Mode()&os.ModeSymlink != 0 {
-			return p, fmt.Errorf("unsafe canonical design cache")
-		}
-		entries, e := os.ReadDir(target)
-		if e != nil {
-			return p, e
-		}
-		if len(entries) != len(p.names) {
-			return p, fmt.Errorf("canonical design cache differs")
-		}
-		for _, name := range p.names {
-			b, e := readBoundedFile(filepath.Join(target, name), int64(len(p.files[name])))
-			if e != nil || !bytes.Equal(b, p.files[name]) {
-				return p, fmt.Errorf("canonical design cache differs")
-			}
-		}
-	} else if !os.IsNotExist(e) {
+	if exists, e := canonicalDesignMatches(target, p); e != nil {
 		return p, e
-	} else {
+	} else if !exists {
 		tmp, e := os.MkdirTemp(base, ".canonical-")
 		if e != nil {
 			return p, e
@@ -149,6 +133,61 @@ func canonicalDesignPack(p designPack, materialize bool) (designPack, error) {
 	}
 	p.root = target
 	return p, nil
+}
+
+// canonicalDesignTarget names the cache folder a canonical pack lives in, from its inventory
+func canonicalDesignTarget(p designPack) (target, base string, err error) {
+	base, err = os.UserCacheDir()
+	if err != nil {
+		return "", "", err
+	}
+	base = filepath.Join(base, "ryoku", "card-media-v1")
+	if err = os.MkdirAll(base, 0700); err != nil {
+		return "", "", err
+	}
+	if st, e := os.Lstat(base); e != nil || !st.IsDir() || st.Mode()&os.ModeSymlink != 0 {
+		return "", "", fmt.Errorf("unsafe canonical media cache")
+	}
+	names := append([]string(nil), p.names...)
+	sort.Strings(names)
+	hash := sha256.New()
+	hash.Write([]byte("ryoku-local-design-canonical-v1\x00"))
+	for _, name := range names {
+		hash.Write([]byte(name))
+		hash.Write([]byte{0})
+		sum := sha256.Sum256(p.files[name])
+		hash.Write(sum[:])
+	}
+	return filepath.Join(base, hex.EncodeToString(hash.Sum(nil))), base, nil
+}
+
+// canonicalDesignMatches reports whether the cache folder already holds exactly this pack; a
+// folder holding anything else is an error, never overwritten
+func canonicalDesignMatches(target string, p designPack) (bool, error) {
+	st, e := os.Lstat(target)
+	if os.IsNotExist(e) {
+		return false, nil
+	}
+	if e != nil {
+		return false, e
+	}
+	if !st.IsDir() || st.Mode()&os.ModeSymlink != 0 {
+		return false, fmt.Errorf("unsafe canonical design cache")
+	}
+	entries, e := os.ReadDir(target)
+	if e != nil {
+		return false, e
+	}
+	if len(entries) != len(p.names) {
+		return false, fmt.Errorf("canonical design cache differs")
+	}
+	for _, name := range p.names {
+		b, e := readBoundedFile(filepath.Join(target, name), int64(len(p.files[name])))
+		if e != nil || !bytes.Equal(b, p.files[name]) {
+			return false, fmt.Errorf("canonical design cache differs")
+		}
+	}
+	return true, nil
 }
 
 // Cache eviction applies only to this backend's exact digest directories and

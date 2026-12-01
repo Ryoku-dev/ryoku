@@ -397,6 +397,35 @@ func TestMediaDesignCanonicalizesUnusedAssetsAndReferences(t *testing.T) {
 	}
 }
 
+// A worn design is read back on every badge status: an exact canonical copy must not pay the
+// isolated decode again, and any changed byte must.
+func TestMediaDesignCanonicalCacheSkipsOnlyExactCopies(t *testing.T) {
+	t.Setenv("XDG_CACHE_HOME", t.TempDir())
+	clean, err := canonicalDesignPack(designTestPack(t), true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	worn := designPack{files: map[string][]byte{}, names: append([]string(nil), clean.names...), bytes: clean.bytes}
+	for name, data := range clean.files {
+		worn.files[name] = append([]byte(nil), data...)
+	}
+	// without the sandbox's tools any decode fails, so success proves the decode was skipped
+	t.Setenv("PATH", t.TempDir())
+	again, err := canonicalDesignPack(worn, true)
+	if err != nil || again.root != clean.root {
+		t.Fatal("an exact canonical copy was decoded again", err)
+	}
+	for _, name := range worn.names {
+		if name != "design.json" {
+			worn.files[name][len(worn.files[name])-1] ^= 1
+			break
+		}
+	}
+	if _, err = canonicalDesignPack(worn, true); err == nil {
+		t.Fatal("a changed copy skipped the isolated decode")
+	}
+}
+
 func TestMediaTradeRulersSurviveWebPRecompression(t *testing.T) {
 	levels, err := encodeLevels(codedDesign{name: "Friend", tagline: "Shared pixels", epithet: "Ryoku"})
 	if err != nil {

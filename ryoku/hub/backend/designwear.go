@@ -61,7 +61,8 @@ func designWear(path string) error {
 	if e != nil {
 		return e
 	}
-	p, e = canonicalDesignPack(p, false)
+	// materialized, so the badge status that reads the worn design back finds it already canonical
+	p, e = canonicalDesignPack(p, true)
 	if e != nil {
 		return e
 	}
