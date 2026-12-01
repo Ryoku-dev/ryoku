@@ -343,8 +343,10 @@ launched="$(status_now)"
 has_fields "$launched" '"target":"HDMI-A-1"' '"requestedAudioMode":"system"' '"paused":false' '"stopping":false' \
   || fail "the live status lacks its target or state: $launched"
 
+[[ $(run_recorder status) == recording ]] || fail "status did not report a live capture as recording"
 run_recorder pause >/dev/null || fail "pause failed"
 first="$(status_now)"
+[[ $(run_recorder status) == paused ]] || fail "status did not report a paused capture as paused"
 [[ $(field "$first" paused) == true && $(field "$first" pausedAt) =~ ^[0-9]+\.[0-9]{6}$ ]] \
   || fail "pause did not record when it paused: $first"
 sleep 0.3
@@ -356,6 +358,7 @@ resumed="$(status_now)"
 run_recorder resume >/dev/null || fail "a second resume failed"
 [[ $(status_now) == "$resumed" ]] || fail "a resume without a pause changed the status: $(status_now)"
 [[ $(field "$resumed" paused) == false && $(field "$resumed" pausedAt) == 0 ]] || fail "resume left the capture paused: $resumed"
+[[ $(run_recorder status) == recording ]] || fail "status still reported a resumed capture as paused"
 paused_ms="$(ms "$(field "$resumed" pausedTotal)")"
 ((paused_ms >= 650 && paused_ms < 2000)) || fail "the paused time is not the pause's length (~0.7 s): ${paused_ms} ms"
 [[ $(grep -c '^set-paused true$' "$events") == 1 && $(grep -c '^set-paused false$' "$events") == 1 ]] \
@@ -388,5 +391,6 @@ run_recorder stop >/dev/null 2>&1 || true
 notified "No active recording found" || fail "a stop with nothing recording said nothing"
 ! run_recorder pause >/dev/null 2>&1 || fail "a pause with nothing recording claimed success"
 status_gone || fail "a pause with nothing recording wrote a status file"
+[[ $(run_recorder status) == idle ]] || fail "status did not report idle with nothing recording"
 
 echo "screen-recorder: codec fallback, probe failures, region target, failure reasons, live status and results hold"

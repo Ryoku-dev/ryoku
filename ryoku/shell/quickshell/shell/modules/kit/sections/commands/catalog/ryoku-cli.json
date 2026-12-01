@@ -3088,7 +3088,7 @@
       "group": "ryoku-capture",
       "title": "Check recording status",
       "command": "ryoku-shell record status",
-      "description": "Reports whether a Ryoku screen recording is active.",
+      "description": "Reports whether a Ryoku screen recording is recording, paused or idle.",
       "tool": "ryoku-shell",
       "level": "advanced",
       "compositors": [

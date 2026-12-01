@@ -420,7 +420,7 @@
       "group": "ryoku-capture",
       "title": "Check recording state",
       "command": "ryoku-cmd-record status",
-      "description": "Prints whether the screen recorder is recording or idle.",
+      "description": "Prints whether the screen recorder is recording, paused or idle.",
       "tool": "ryoku-cmd-record",
       "level": "basic"
     },
