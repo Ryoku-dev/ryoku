@@ -21,6 +21,11 @@ func colourPolicyMarker() string {
 	return filepath.Join(stateHome(), "ryoku", "migrations", "colour-policy-family")
 }
 
+// migrateFlagKey marks a settings save as carrying a completed colour-policy
+// migration. It rides the same atomic write as the migrated policy, so its
+// presence proves that save happened even when the marker file was lost.
+func migrateFlagKey() string { return "theme.policyMigrated" }
+
 func loadRyogamiTreeChecked() (tree map[string]interface{}, ok bool) {
 	b, err := os.ReadFile(configPath())
 	if err != nil {
@@ -109,6 +114,25 @@ func (d *daemon) migrateColourPolicy() {
 		return
 	}
 
+	// A previous run that saved its settings but lost the marker rename is
+	// recovered from the flag written in that same save: commit the marker
+	// and never re-derive, so choices made since survive. Legacy files carry
+	// no flag, so a first upgrade still infers from the visible family.
+	if cur, exists := lookupDotted(tree, migrateFlagKey()); exists {
+		if flag, ok := cur.(bool); ok && flag {
+			tmpMarker, err := stageColourPolicyMarker(marker)
+			if err != nil {
+				fmt.Fprintf(os.Stderr, "ryogami: could not stage colour-policy migration marker: %v\n", err)
+				return
+			}
+			if err := os.Rename(tmpMarker, marker); err != nil {
+				_ = os.Remove(tmpMarker)
+				fmt.Fprintf(os.Stderr, "ryogami: could not commit colour-policy migration marker: %v\n", err)
+			}
+			return
+		}
+	}
+
 	// Stage the marker before writing ryogami.json so an unwritable or full state
 	// directory aborts before mutating settings rather than saving a migrated
 	// policy without a marker (which could re-run and overwrite later choices).
@@ -116,19 +140,6 @@ func (d *daemon) migrateColourPolicy() {
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "ryogami: could not stage colour-policy migration marker: %v\n", err)
 		return
-	}
-
-	// A policy already saved in the new spelling proves a previous migration
-	// wrote its settings and only the marker commit is missing. Re-deriving
-	// could overwrite choices made since, so just finish the marker commit.
-	if cur, exists := lookupDotted(tree, "theme.policy"); exists {
-		if policy, ok := cur.(string); ok && (policy == "wallpaper" || policy == "ryoku") {
-			if err := os.Rename(tmpMarker, marker); err != nil {
-				_ = os.Remove(tmpMarker)
-				fmt.Fprintf(os.Stderr, "ryogami: could not commit colour-policy migration marker: %v\n", err)
-			}
-			return
-		}
 	}
 
 	family := resolveMigratedColourPolicy(tree)
@@ -145,6 +156,7 @@ func (d *daemon) migrateColourPolicy() {
 	}
 	if tree != nil {
 		setDotted(tree, "theme.policy", family)
+		setDotted(tree, migrateFlagKey(), true)
 		if !d.saveMigratedTree(tree) {
 			_ = os.Remove(tmpMarker)
 			return
