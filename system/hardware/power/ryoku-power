@@ -295,7 +295,24 @@ cmd_charge_limit() {
 
 # ── PCIe ASPM policy ──────────────────────────────────────────────────────────
 
-aspm_supported() { [[ -r $ASPM_FILE ]] && ! aspm_locked; }
+aspm_supported() { [[ -r $ASPM_FILE ]] && ! aspm_locked && ! aspm_sysfs_disabled; }
+
+# Firmware that keeps ASPM (FADT or _OSC) makes the kernel set aspm_disabled=1:
+# policy still reads while writes return EPERM, and aspm_ctrl_attr_group
+# hides every link/*_aspm, *_pcipm and clkpm attribute. Only treat missing
+# attributes as disabled when PCI link groups exist, so minimal test sysfs
+# roots keep working.
+aspm_sysfs_disabled() {
+  local has_link=0 d f
+  for d in "$SYSFS_ROOT"/bus/pci/devices/*/link; do
+    [[ -d $d ]] || continue
+    has_link=1
+    for f in "$d"/*_aspm "$d"/*_pcipm "$d"/clkpm; do
+      [[ -e $f ]] && return 1
+    done
+  done
+  (( has_link ))
+}
 
 # Firmware that keeps ASPM to itself (FADT or _OSC) makes the kernel refuse every
 # policy write with EPERM, root included, while the file still reads. Only a
@@ -948,7 +965,13 @@ cmd_apply() {
     fi
   fi
   if [[ -n $asp ]] && aspm_supported; then
-    aspm_set "$asp" || true
+    # priv_write exits on escalation/refusal; run in a subshell when not
+    # escalated so a firmware refusal still locks ASPM and lets apply finish 0.
+    if escalated; then
+      aspm_set "$asp"
+    else
+      (aspm_set "$asp") || true
+    fi
   fi
   exit 0
 }

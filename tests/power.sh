@@ -42,10 +42,11 @@ mk_batt() { # <ps-dir> [value]: <dir>/BAT0/charge_control_end_threshold
 batt_file() { printf '%s/BAT0/charge_control_end_threshold' "$1"; }
 mk_aspm() { mkdir -p "$(dirname "$1")"; printf '%s\n' "$2" >"$1"; }  # <file> <content>
 
-# run the helper with all four seams pinned, so nothing leaks to real hardware.
+# run the helper with all seams pinned, so nothing leaks to real hardware.
 rp() { # <ps> <aspm> <cfg> <laptop:1|0> [args...]
   local ps="$1" aspm="$2" cfg="$3" lap="$4"; shift 4
-  RYOKU_POWER_SUPPLY_DIR="$ps" RYOKU_ASPM_POLICY_FILE="$aspm" \
+  RYOKU_SYSFS_ROOT="${sysfs_root:-$tmp/no-sys}" \
+    RYOKU_POWER_SUPPLY_DIR="$ps" RYOKU_ASPM_POLICY_FILE="$aspm" \
     RYOKU_ASPM_LOCK_FILE="${aspm_lock:-$tmp/aspm-lock-unused}" \
     RYOKU_POWER_CONFIG="$cfg" RYOKU_ASSUME_LAPTOP="$lap" \
     RYOKU_CPU_DIR="$tmp/no-cpu" RYOKU_PLATFORM_PROFILE_FILE="$tmp/no-pp/platform_profile" \
@@ -56,6 +57,8 @@ rp_root() { # <fake-sysfs-root> <cfg> [args...]
   local root="$1" cfg="$2"; shift 2
   mkdir -p "$root/class/power_supply"
   RYOKU_SYSFS_ROOT="$root" RYOKU_POWER_SUPPLY_DIR="$root/class/power_supply" \
+    RYOKU_ASPM_POLICY_FILE="${aspm_policy:-$root/module/pcie_aspm/parameters/policy}" \
+    RYOKU_ASPM_LOCK_FILE="${aspm_lock:-$tmp/aspm-lock-unused}" \
     RYOKU_POWER_CONFIG="$cfg" RYOKU_ASSUME_LAPTOP=1 \
     RYOKU_SHELL_BIN="$shell_stub" "$helper" "$@"
 }
@@ -85,7 +88,9 @@ mk_cpu() {
 # run the helper with the CPU seams pinned and battery/aspm neutralised.
 rpc() { # <cpu-dir> <pp-file|absent> <cfg> [args...]
   local cpu="$1" pp="$2" cfg="$3"; shift 3
-  RYOKU_CPU_DIR="$cpu" RYOKU_PLATFORM_PROFILE_FILE="$pp" RYOKU_POWER_CONFIG="$cfg" \
+  RYOKU_SYSFS_ROOT="${sysfs_root:-$tmp/no-sys}" \
+    RYOKU_ASPM_LOCK_FILE="${aspm_lock:-$tmp/aspm-lock-unused}" \
+    RYOKU_CPU_DIR="$cpu" RYOKU_PLATFORM_PROFILE_FILE="$pp" RYOKU_POWER_CONFIG="$cfg" \
     RYOKU_POWER_SUPPLY_DIR="$nops" RYOKU_ASPM_POLICY_FILE="$noaspm" \
     RYOKU_SHELL_BIN="$shell_stub" "$helper" "$@"
 }
@@ -509,7 +514,39 @@ EOF
   [[ $out == *"rc=3" ]] || fail "a refused escalated aspm write did not exit 3: $out"
   [[ $out == *firmware* ]] || fail "a refused escalated aspm write did not name the firmware: $out"
   [[ ! -e $aspm_lock ]] || fail "the escalated run wrote the caller's lock"
-  unset aspm_lock
+
+  # apply hitting ASPM_REFUSED on a fresh lock must record the lock and exit 0.
+  : >"$pkexec_calls"
+  rm -f "$aspm_lock"
+  printf '{"aspm":"powersave"}\n' >"$cfgF2"
+  PATH="$stubF:$PATH" rp "$psF2" "$aspmF2" "$cfgF2" 1 apply 2>/dev/null \
+    || fail "apply did not exit 0 when firmware refused ASPM"
+  [[ -s $aspm_lock ]] || fail "apply did not record the firmware lock on refusal"
+  [[ $(wc -l <"$pkexec_calls") == 1 ]] || fail "apply did not invoke pkexec once before locking"
+
+  # proactive sysfs detection (#1013): empty PCIe link/ groups mean aspm_disabled=1,
+  # so ASPM is hidden before any click or pkexec attempt, and stays hidden across
+  # kernel updates without relying on a stale lock file.
+  rm -f "$aspm_lock"
+  : >"$pkexec_calls"
+  sysfs_root="$tmp/sys-aspm-disabled"
+  mkdir -p "$sysfs_root/bus/pci/devices/0000:00:01.0/link"
+  json="$(PATH="$stubF:$PATH" rp "$psF2" "$aspmF2" "$cfgF2" 1 status --json)"
+  [[ $(jq -r .aspm_supported <<<"$json") == false ]] || fail "empty PCIe link groups still offered ASPM"
+  PATH="$stubF:$PATH" rp "$psF2" "$aspmF2" "$cfgF2" 1 capabilities | jq -e 'has("aspm") | not' >/dev/null \
+    || fail "capabilities offered ASPM despite empty PCIe link groups"
+  if PATH="$stubF:$PATH" rp "$psF2" "$aspmF2" "$cfgF2" 1 aspm set powersave >/dev/null 2>&1; then
+    fail "aspm set succeeded despite empty PCIe link groups"
+  fi
+  PATH="$stubF:$PATH" rp "$psF2" "$aspmF2" "$cfgF2" 1 apply || fail "apply errored with disabled ASPM sysfs"
+  [[ ! -s $pkexec_calls ]] || fail "proactively hidden ASPM still called pkexec"
+
+  # When the kernel exposes an ASPM attribute (OS-controlled or pcie_aspm=force),
+  # ASPM is offered again.
+  : >"$sysfs_root/bus/pci/devices/0000:00:01.0/link/l1_aspm"
+  json="$(PATH="$stubF:$PATH" rp "$psF2" "$aspmF2" "$cfgF2" 1 status --json)"
+  [[ $(jq -r .aspm_supported <<<"$json") == true ]] || fail "PCIe link with l1_aspm hid ASPM"
+  unset sysfs_root aspm_lock
 fi
 
 # --- the real user config was never created or modified -----------------------

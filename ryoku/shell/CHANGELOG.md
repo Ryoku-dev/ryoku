@@ -1,6 +1,10 @@
 # Changelog: ryoku/shell/
 
 ## Unreleased
+- **`ryoku deploy` keeps `/usr/bin/ryoku-power` and its polkit rule current on
+  checkout systems (#1013).** `ryoku-power` escalates only `/usr/bin/ryoku-power`
+  under `47-ryoku-power.rules`, so `deploy.sh` now installs both there via
+  `_priv_install`, matching `ryoku-game-tune` (`deploy.sh`).
 - **`ryoku update` on niri no longer prints a config reload error (#978).**
   The deploy's power cutover drops the compositor's "does not support
   config.reload" notice, which it already treats as success, and still shows

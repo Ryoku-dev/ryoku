@@ -52,6 +52,14 @@
   headless one exits at once.
 
 ### Fixed
+- `power/ryoku-power`: **firmware-held PCIe power saving is hidden before any
+  click fails (#1013).** When `aspm_disabled` is active, Linux leaves
+  `/sys/module/pcie_aspm/parameters/policy` readable while `aspm_ctrl_attr_group`
+  exposes no `link/*_aspm`, `*_pcipm` or `clkpm` attributes under
+  `/sys/bus/pci/devices/*/link`. `aspm_supported` now treats empty PCI link
+  groups as firmware-held right away so Settings hides the option proactively
+  even on a fresh install or after a kernel update, and `apply` catches an
+  escalated exit-3 refusal in a subshell so `apply` still exits 0.
 - `power/ryoku-power`: **PCIe power saving no longer fails over and over on
   firmware that keeps it (#1013).** When the firmware does not hand ASPM to
   Linux, the kernel refuses every policy change, even from root, yet the policy

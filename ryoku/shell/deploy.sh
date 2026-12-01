@@ -888,6 +888,10 @@ if command -v sudo >/dev/null 2>&1; then
   _priv_install "$here/../../system/hardware/power/ryoku-game-tune" /usr/bin/ryoku-game-tune 755
   _priv_install "$here/../../system/hardware/power/53-ryoku-game-tune.rules" \
     /usr/share/polkit-1/rules.d/53-ryoku-game-tune.rules 644
+  # ryoku-power also pkexecs only /usr/bin/ryoku-power per 47-ryoku-power.rules.
+  _priv_install "$here/../../system/hardware/power/ryoku-power" /usr/bin/ryoku-power 755
+  _priv_install "$here/../../system/hardware/power/47-ryoku-power.rules" \
+    /usr/share/polkit-1/rules.d/47-ryoku-power.rules 644
   _priv_install "$netdir/ryoku-network-kill" /usr/bin/ryoku-network-kill 755
   _priv_install "$netdir/55-ryoku-network-kill.rules" /usr/share/polkit-1/rules.d/55-ryoku-network-kill.rules 644
   if [ -d /run/systemd/system ]; then
