@@ -314,6 +314,45 @@ func TestRunCatalogRebuildsOfflineSnapshot(t *testing.T) {
 	}
 }
 
+// A snapshot written while a category failed (an older binary refusing a new
+// registry field) must not be served on: the next launch rebuilds it live, so
+// the category comes back after an update without a manual refresh.
+func TestRunCatalogRebuildsSnapshotWithFailedCategory(t *testing.T) {
+	t.Setenv("XDG_CACHE_HOME", t.TempDir())
+	snapshot := filepath.Join(extrasCacheDir(), "catalog.json")
+	if err := os.MkdirAll(filepath.Dir(snapshot), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	// a snapshot healthy in every other way (same machine), so only the failed category forces the rebuild
+	machine, err := json.Marshal(probeMachine())
+	if err != nil {
+		t.Fatal(err)
+	}
+	seed := []byte(`{"machine":` + string(machine) + `,"categories":[{"id":"rices","name":"Rices","error":"rices/registry.json: invalid rices collection"}],"items":[{"id":"stale","category":"rices"}]}` + "\n")
+	if err := os.WriteFile(snapshot, seed, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	var loads int32
+	healthy := []Provider{countingProvider{
+		fakeProvider{category: Category{ID: "rices", Name: "Rices", Group: "wear"}, items: []Item{{ID: "demo", Category: "rices"}}},
+		&loads,
+	}}
+	var buf bytes.Buffer
+	if err := runCatalog(&buf, healthy, nil); err != nil {
+		t.Fatalf("relaunch: %v", err)
+	}
+	if got := atomic.LoadInt32(&loads); got != 1 {
+		t.Fatalf("snapshot with a failed category served instead of rebuilt: loads = %d, want 1", got)
+	}
+	var cat Catalog
+	if err := json.Unmarshal(buf.Bytes(), &cat); err != nil {
+		t.Fatalf("parse: %v", err)
+	}
+	if len(cat.Items) != 1 || cat.Items[0].ID != "demo" || cat.Categories[0].Error != "" {
+		t.Fatalf("catalogue after rebuild = %#v", cat)
+	}
+}
+
 // TestDispatchErrors covers the argument and category errors the CLI must
 // surface: every one returns a non-nil error carrying a useful phrase.
 func TestDispatchErrors(t *testing.T) {

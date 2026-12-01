@@ -143,7 +143,7 @@ func runCatalog(w io.Writer, provs []Provider, args []string) error {
 		// which products run here, and after a compositor switch that answer is
 		// the old one.
 		// the tier advice is per machine too, so a memory or GPU change rebuilds it
-		if data, err := os.ReadFile(snapshot); err == nil && len(data) > 0 && !snapshotOffline(data) && !snapshotForeignWindowManager(data) && !snapshotMachineChanged(data) && !snapshotProviderMismatch(data, provs) && !snapshotFlatpakRemoteMismatch(data, provs) {
+		if data, err := os.ReadFile(snapshot); err == nil && len(data) > 0 && !snapshotOffline(data) && !snapshotCategoryFailed(data) && !snapshotForeignWindowManager(data) && !snapshotMachineChanged(data) && !snapshotProviderMismatch(data, provs) && !snapshotFlatpakRemoteMismatch(data, provs) {
 			_, err := w.Write(data)
 			return err
 		}
@@ -249,6 +249,28 @@ func snapshotOffline(data []byte) bool {
 		Offline bool `json:"offline"`
 	}
 	return json.Unmarshal(data, &s) == nil && s.Offline
+}
+
+// snapshotCategoryFailed reports whether a cached catalogue holds a category
+// that failed to load. Like an offline snapshot it is rebuilt live: the failure
+// may be gone (a source fixed, or this binary now reading a field an older one
+// refused), and serving it again would keep that category empty until the user
+// pressed refresh.
+func snapshotCategoryFailed(data []byte) bool {
+	var s struct {
+		Categories []struct {
+			Error string `json:"error"`
+		} `json:"categories"`
+	}
+	if json.Unmarshal(data, &s) != nil {
+		return false
+	}
+	for _, category := range s.Categories {
+		if category.Error != "" {
+			return true
+		}
+	}
+	return false
 }
 
 // snapshotForeignWindowManager reports whether a cached catalogue was built
