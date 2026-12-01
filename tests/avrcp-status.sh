@@ -20,6 +20,9 @@ done
 
 grep -q '^ExecStart=/usr/bin/ryoku-avrcp-status$' "$unit" || fail "unit ExecStart drifted"
 grep -q '^ConditionUser=!@system$' "$unit" || fail "unit can start for a system account"
+grep -q 'bluetooth.service' "$unit" && fail "unit orders against system bluetooth.service"
+grep -q 'ConditionPathExists' "$unit" && fail "unit skips startup when no adapter is present"
 grep -qF 'ryoku-avrcp-status' "$run" || fail "runit service does not exec the helper"
+grep -q 'sv down' "$run" && fail "runit service parks when no adapter is present"
 
 echo "avrcp-status checks passed"

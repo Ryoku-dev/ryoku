@@ -1,17 +1,9 @@
 #!/bin/sh
 # Tell BlueZ whether MPRIS playback is playing, paused, or stopped.
+# Stay up with no adapter: the helper registers one when BlueZ adds it.
 exec 2>&1
 
 . "${RYOKU_INIT_LIB:-/usr/lib/ryoku/runit}/wait-for"
 load_session_env
-
-_btsys=${RYOKU_BT_SYS:-/sys}
-_found=0
-for _hci in "$_btsys"/class/bluetooth/*; do
-	[ -e "$_hci" ] && _found=1 && break
-done
-[ "$_found" -eq 1 ] || exec sv down .
-
-wait_service bluetoothd "${RYOKU_WAIT_BLUETOOTHD:-60}" || exec sv down .
 
 exec ryoku-avrcp-status

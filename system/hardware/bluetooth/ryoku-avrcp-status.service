@@ -1,12 +1,6 @@
 [Unit]
 Description=Publish MPRIS playback status to BlueZ AVRCP
 ConditionUser=!@system
-# A machine with no radio has nothing to tell. The helper is useless until
-# bluetoothd is up, and a bluetooth restart drops the registration.
-ConditionPathExistsGlob=/sys/class/bluetooth/*
-After=bluetooth.service
-Wants=bluetooth.service
-PartOf=bluetooth.service
 
 [Service]
 Type=simple

@@ -10,12 +10,11 @@ actor. A gesture that emits both keys still collapses in ryoku-media.
 """
 
 import sys
-import subprocess
 
 import dbus
 import dbus.mainloop.glib
 import dbus.service
-from gi.repository import GLib
+from gi.repository import Gio, GLib
 
 PLAYER_PATH = "/org/ryoku/AvrcpStatus"
 PLAYER_IFACE = "org.mpris.MediaPlayer2.Player"
@@ -54,12 +53,18 @@ class StatusPlayer(dbus.service.Object):
         dbus.PROPERTIES_IFACE, in_signature="ss", out_signature="v"
     )
     def Get(self, interface, name):
-        if interface != PLAYER_IFACE or name != "PlaybackStatus":
+        if interface != PLAYER_IFACE:
+            raise dbus.exceptions.DBusException(
+                "org.freedesktop.DBus.Error.InvalidArgs",
+                f"No such interface {interface}",
+            )
+        props = self.props()
+        if name not in props:
             raise dbus.exceptions.DBusException(
                 "org.freedesktop.DBus.Error.InvalidArgs",
                 f"No such property {name}",
             )
-        return dbus.String(self.status)
+        return props[name]
 
     @dbus.service.method(
         dbus.PROPERTIES_IFACE, in_signature="s", out_signature="a{sv}"
@@ -96,16 +101,6 @@ class StatusPlayer(dbus.service.Object):
         )
 
 
-def playerctl_status():
-    try:
-        out = subprocess.check_output(
-            ["playerctl", "status"], text=True, stderr=subprocess.DEVNULL
-        )
-    except (subprocess.CalledProcessError, FileNotFoundError):
-        return "Stopped"
-    return normalize_status(out)
-
-
 def already_registered(err):
     text = str(err)
     return "Already Exists" in text or "AlreadyExists" in text
@@ -136,14 +131,56 @@ def register_all(bus, player):
         register_one(bus, player, path)
 
 
+POLL_MS = 400
+PLAYERCTL_MS = 1000
+
+
+def watch_playerctl(player, on_first):
+    """Read playerctl off the D-Bus loop. A hung player cannot stall BlueZ."""
+    started = {"done": False}
+
+    def start():
+        try:
+            proc = Gio.Subprocess.new(
+                ["playerctl", "status"],
+                Gio.SubprocessFlags.STDOUT_PIPE
+                | Gio.SubprocessFlags.STDERR_SILENCE,
+            )
+        except GLib.Error:
+            GLib.timeout_add(POLL_MS, start)
+            return False
+        state = {"done": False}
+
+        def kill_if_hung():
+            if not state["done"]:
+                proc.force_exit()
+            return False
+
+        def finished(proc, result):
+            state["done"] = True
+            ok = False
+            stdout = ""
+            try:
+                ok, stdout, _stderr = proc.communicate_utf8_finish(result)
+            except GLib.Error:
+                ok = False
+            if ok:
+                player.set_status(stdout or "")
+            if not started["done"] and on_first():
+                started["done"] = True
+            GLib.timeout_add(POLL_MS, start)
+
+        GLib.timeout_add(PLAYERCTL_MS, kill_if_hung)
+        proc.communicate_utf8_async(None, None, finished)
+        return False
+
+    GLib.idle_add(start)
+
+
 def main():
     dbus.mainloop.glib.DBusGMainLoop(set_as_default=True)
     bus = dbus.SystemBus()
     player = StatusPlayer(bus)
-
-    def publish():
-        player.set_status(playerctl_status())
-        return True
 
     def interfaces_added(path, ifaces):
         if MEDIA not in ifaces:
@@ -173,12 +210,19 @@ def main():
         dbus_interface="org.freedesktop.DBus",
         path="/org/freedesktop/DBus",
     )
-    publish()
-    GLib.timeout_add(400, publish)
-    try:
-        register_all(bus, player)
-    except dbus.exceptions.DBusException as err:
-        print(f"register: {err}", flush=True)
+    warned = {"done": False}
+
+    def registered_once():
+        try:
+            register_all(bus, player)
+        except dbus.exceptions.DBusException as err:
+            if not warned["done"]:
+                warned["done"] = True
+                print(f"register: {err}", flush=True)
+            return False
+        return True
+
+    watch_playerctl(player, registered_once)
     GLib.MainLoop().run()
 
 
