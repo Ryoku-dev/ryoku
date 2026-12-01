@@ -65,38 +65,6 @@ func readMigratedStaticTheme(t *testing.T) (string, bool) {
 	return name, exists
 }
 
-func TestMigrateColourPolicyKeepsVisibleFamily(t *testing.T) {
-	d := setupColourMigrationTest(t, `{"theme":{"colours":"ryoku"}}`, `{"theme":{"policy":"wallpaper"}}`)
-
-	d.migrateColourPolicy()
-
-	if got := readMigratedPolicy(t); got != "ryoku" {
-		t.Fatalf("theme.policy = %v, want the colour family already in effect", got)
-	}
-	if _, err := os.Stat(colourPolicyMarker()); err != nil {
-		t.Fatalf("migration marker missing: %v", err)
-	}
-
-	// A later choice is authoritative; the marker stops the migration running again.
-	tree := readJSONFile(t, configPath())
-	setDotted(tree, "theme.policy", "fixed")
-	if out, err := json.MarshalIndent(tree, "", "  "); err != nil {
-		t.Fatal(err)
-	} else if err := settingsAtomicWrite(configPath(), out); err != nil {
-		t.Fatal(err)
-	}
-	settingsMu.Lock()
-	settingsPending = map[string]interface{}{"theme.policy": "fixed"}
-	settingsMu.Unlock()
-	d.migrateColourPolicy()
-	settingsMu.Lock()
-	settingsPending = map[string]interface{}{}
-	settingsMu.Unlock()
-	if got := readMigratedPolicy(t); got != "fixed" {
-		t.Fatalf("a second migration overwrote a later choice: %v", got)
-	}
-}
-
 func TestMigrateColourPolicyEdgeCases(t *testing.T) {
 	for _, tc := range []struct {
 		name            string
@@ -202,6 +170,43 @@ func TestMigrateColourPolicyEdgeCases(t *testing.T) {
 				t.Fatalf("theme.staticTheme = %q (exists=%v), want %q", got, exists, tc.wantStaticTheme)
 			}
 		})
+	}
+}
+
+// A migration whose marker never landed must not re-derive the policy: the
+// saved new-spelling choice stands, even if the mirror moved on in the
+// meantime, and only the marker gets committed.
+func TestMigrateColourPolicyRecoversLostMarker(t *testing.T) {
+	d := setupColourMigrationTest(t,
+		`{"theme":{"theme":"Wallpaper","colours":"ryoku"}}`,
+		`{"theme":{"policy":"wallpaper"}}`)
+
+	d.migrateColourPolicy()
+
+	if got := readMigratedPolicy(t); got != "wallpaper" {
+		t.Fatalf("theme.policy = %v, want the saved wallpaper choice", got)
+	}
+	if _, err := os.Stat(colourPolicyMarker()); err != nil {
+		t.Fatalf("migration marker missing after recovery: %v", err)
+	}
+
+	// A later choice is authoritative; the marker stops the migration running again.
+	tree := readJSONFile(t, configPath())
+	setDotted(tree, "theme.policy", "fixed")
+	if out, err := json.MarshalIndent(tree, "", "  "); err != nil {
+		t.Fatal(err)
+	} else if err := settingsAtomicWrite(configPath(), out); err != nil {
+		t.Fatal(err)
+	}
+	settingsMu.Lock()
+	settingsPending = map[string]interface{}{"theme.policy": "fixed"}
+	settingsMu.Unlock()
+	d.migrateColourPolicy()
+	settingsMu.Lock()
+	settingsPending = map[string]interface{}{}
+	settingsMu.Unlock()
+	if got := readMigratedPolicy(t); got != "fixed" {
+		t.Fatalf("a second migration overwrote a later choice: %v", got)
 	}
 }
 

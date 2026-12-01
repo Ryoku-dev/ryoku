@@ -118,6 +118,19 @@ func (d *daemon) migrateColourPolicy() {
 		return
 	}
 
+	// A policy already saved in the new spelling proves a previous migration
+	// wrote its settings and only the marker commit is missing. Re-deriving
+	// could overwrite choices made since, so just finish the marker commit.
+	if cur, exists := lookupDotted(tree, "theme.policy"); exists {
+		if policy, ok := cur.(string); ok && (policy == "wallpaper" || policy == "ryoku") {
+			if err := os.Rename(tmpMarker, marker); err != nil {
+				_ = os.Remove(tmpMarker)
+				fmt.Fprintf(os.Stderr, "ryogami: could not commit colour-policy migration marker: %v\n", err)
+			}
+			return
+		}
+	}
+
 	family := resolveMigratedColourPolicy(tree)
 	if family == "fixed" && tree != nil {
 		// The scheme the desktop actually wears becomes the authoritative
