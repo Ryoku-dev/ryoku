@@ -46,6 +46,12 @@ type Receipt struct {
 	Name    string         `json:"name,omitempty"`
 	Summary string         `json:"summary,omitempty"`
 	Shell   *ShellManifest `json:"shell,omitempty"`
+	// Parts lists the installed part keys of a subshell installed in parts;
+	// absent, the whole item is installed. PartFiles is the part table of the
+	// manifest the install came from, kept so a part is removed offline and
+	// against the files actually installed.
+	Parts     []string               `json:"parts,omitempty"`
+	PartFiles map[string]ProductPart `json:"partFiles,omitempty"`
 }
 
 // StoreRevision is the last committed Store change. Revision increases once for
@@ -181,7 +187,10 @@ func validateReceipt(category, id string, receipt Receipt) error {
 				return err
 			}
 		}
-	} else if receipt.Shell != nil || bundleCount != 0 || archiveMemberCount != 0 {
+		if err := validateReceiptParts(label, receipt); err != nil {
+			return err
+		}
+	} else if receipt.Shell != nil || bundleCount != 0 || archiveMemberCount != 0 || receipt.Parts != nil || receipt.PartFiles != nil {
 		return fmt.Errorf("receipt %s has unexpected shell bundle metadata", label)
 	}
 	if category == vesktopThemesCategory {
@@ -198,6 +207,50 @@ func receiptOwnsFile(receipt Receipt, destination string) bool {
 		}
 	}
 	return false
+}
+
+// validateReceiptParts checks a split install: a recorded part set needs its
+// table, names only parts of it other than core and desktop, and every packed
+// member belongs to core or one of those parts.
+func validateReceiptParts(label string, receipt Receipt) error {
+	if receipt.PartFiles == nil {
+		if receipt.Parts != nil {
+			return fmt.Errorf("receipt %s records parts without a part table", label)
+		}
+		return nil
+	}
+	if receipt.Shell == nil {
+		return fmt.Errorf("receipt %s has a part table but no shell bundle", label)
+	}
+	if _, ok := receipt.PartFiles[partCore]; !ok {
+		return fmt.Errorf("receipt %s part table has no core", label)
+	}
+	for key := range receipt.PartFiles {
+		if !validPartKeyShape(key) {
+			return fmt.Errorf("receipt %s has invalid part %q", label, key)
+		}
+	}
+	if receipt.Parts == nil {
+		return nil
+	}
+	if len(receipt.Parts) == 0 {
+		return fmt.Errorf("receipt %s records an empty part set", label)
+	}
+	seen := map[string]bool{}
+	for _, key := range receipt.Parts {
+		if _, ok := receipt.PartFiles[key]; !ok || key == partCore || key == partDesktop || seen[key] {
+			return fmt.Errorf("receipt %s records invalid part %q", label, key)
+		}
+		seen[key] = true
+	}
+	wanted := partFileSet(receipt.PartFiles, receipt.Parts)
+	members := shellBundleMembers(receipt)
+	for _, member := range members {
+		if !wanted[member.Source] {
+			return fmt.Errorf("receipt %s member %q is in none of its parts", label, member.Source)
+		}
+	}
+	return nil
 }
 
 func writeStoreRevision(change StoreRevision) error {

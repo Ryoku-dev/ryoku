@@ -11,6 +11,8 @@ import (
 // installed. Category and ID name the catalogue item that provides it, empty
 // when no item does; Available says that item can be installed here now.
 // Paused marks a part whose item is listed but paused: its selection is kept.
+// Part is the part key that serves the selection, empty for an item that
+// installs whole.
 type shellRequirement struct {
 	Selection string `json:"selection"`
 	Value     string `json:"value"`
@@ -18,6 +20,7 @@ type shellRequirement struct {
 	ID        string `json:"id"`
 	Available bool   `json:"available"`
 	Paused    bool   `json:"paused,omitempty"`
+	Part      string `json:"part,omitempty"`
 }
 
 // shellsRequireResult is one shells-require run. Kept lists the parts whose
@@ -103,11 +106,13 @@ func shellEntryInstallable(entry ProductEntry) bool {
 }
 
 // servedShellSelections is everything this machine can serve right now:
-// the bars of shipped and installed items, and their contributions by kind.
-// What an item has but is written for another window manager is in
-// gatedBars and gatedParts instead: installed, yet never served here.
+// the installed bars of shipped and installed items, their installed full
+// desktops, and their contributions by kind. What an item has but is written
+// for another window manager is in gatedBars and gatedParts instead:
+// installed, yet never served here.
 type servedShellSelections struct {
 	items      map[string]bool
+	desktops   map[string]bool
 	parts      map[string]map[string]bool
 	gatedBars  map[string]bool
 	gatedParts map[string]map[string]ShellContribution
@@ -115,7 +120,7 @@ type servedShellSelections struct {
 
 func loadServedShellSelections() (servedShellSelections, error) {
 	served := servedShellSelections{
-		items: map[string]bool{}, parts: map[string]map[string]bool{},
+		items: map[string]bool{}, desktops: map[string]bool{}, parts: map[string]map[string]bool{},
 		gatedBars: map[string]bool{}, gatedParts: map[string]map[string]ShellContribution{},
 	}
 	items, _, err := shellInventory()
@@ -123,9 +128,13 @@ func loadServedShellSelections() (servedShellSelections, error) {
 		return served, err
 	}
 	for _, item := range items {
-		if partWindowManagerGate(item.Shell.BarWindowManager) {
-			served.items[item.ID] = true
-		} else {
+		switch {
+		case !item.barInstalled() && !item.desktopInstalled():
+			// a split install without its bar serves only its contributions
+		case partWindowManagerGate(item.Shell.BarWindowManager):
+			served.items[item.ID] = served.items[item.ID] || item.barInstalled()
+			served.desktops[item.ID] = served.desktops[item.ID] || item.desktopInstalled()
+		default:
 			served.gatedBars[item.ID] = true
 		}
 		for kind, contributions := range item.Shell.Provides {
@@ -183,12 +192,13 @@ func findMissingShellSelections(ctx context.Context, cache *Cache, catalogue she
 	// runsHere is false for a part written for another window manager: it is
 	// neither installable for this selection nor kept like a paused part, so
 	// the selection falls back.
-	add := func(selection, value string, offer shellOffer, offered, runsHere bool) {
+	add := func(selection, value, part string, offer shellOffer, offered, runsHere bool) {
 		requirement := shellRequirement{Selection: selection, Value: value}
 		if offered {
 			requirement.Category, requirement.ID = offer.Category, offer.Entry.ID
 			requirement.Available = offer.Installable && runsHere
 			requirement.Paused = runsHere && pausedPart(selection, offer, offered)
+			requirement.Part = offeredPart(offer.Entry, part)
 		}
 		missing = append(missing, requirement)
 	}
@@ -204,11 +214,11 @@ func findMissingShellSelections(ctx context.Context, cache *Cache, catalogue she
 	}
 	if !served.items[selections.BarStyle] {
 		offer, offered := catalogue.byID[selections.BarStyle]
-		add("barStyle", selections.BarStyle, offer, offered, barRuns(selections.BarStyle, offer, offered))
+		add("barStyle", selections.BarStyle, partBar, offer, offered, barRuns(selections.BarStyle, offer, offered))
 	}
-	if selections.Subshell != "" && !served.items[selections.Subshell] {
+	if selections.Subshell != "" && !served.desktops[selections.Subshell] {
 		offer, offered := catalogue.byID[selections.Subshell]
-		add("subshell", selections.Subshell, offer, offered, barRuns(selections.Subshell, offer, offered))
+		add("subshell", selections.Subshell, partDesktop, offer, offered, barRuns(selections.Subshell, offer, offered))
 	}
 	for _, kind := range selections.Kinds {
 		switch {
@@ -238,7 +248,7 @@ func findMissingShellSelections(ctx context.Context, cache *Cache, catalogue she
 				if !widgetSetEnabled(selections.Widgets, contribution) {
 					continue
 				}
-				add(kind.requirementName(), setID, offer, offered, partWindowManagerGate(contribution.WindowManager))
+				add(kind.requirementName(), setID, contributionPartKey(kind.ID, setID), offer, offered, partWindowManagerGate(contribution.WindowManager))
 			}
 		case kind.Family != "bar":
 			if value := selections.Parts[kind.ID]; !served.servesPart(kind, value) {
@@ -251,11 +261,25 @@ func findMissingShellSelections(ctx context.Context, cache *Cache, catalogue she
 						runsHere = partWindowManagerGate(contribution.WindowManager)
 					}
 				}
-				add(kind.requirementName(), value, offer, offered, runsHere)
+				add(kind.requirementName(), value, contributionPartKey(kind.ID, value), offer, offered, runsHere)
 			}
 		}
 	}
 	return missing, nil
+}
+
+// offeredPart is the part of a catalogue item that serves a selection: the
+// part itself when the item lists it, the full desktop when it is split but
+// has no such part (a bar that is the desktop's own entry), and "" for an
+// item that installs whole.
+func offeredPart(entry ProductEntry, key string) string {
+	if len(entry.Parts) == 0 {
+		return ""
+	}
+	if _, ok := entry.Parts[key]; ok {
+		return key
+	}
+	return partDesktop
 }
 
 // productInstalled reports an install of category/id from any store.
@@ -308,15 +332,37 @@ func runShellsRequire(install, fallback bool) (shellsRequireResult, error) {
 	}
 	result.Missing = missing
 	if install {
-		attempted := map[string]bool{}
+		// One install per item covers every missing selection it serves: the
+		// parts they name, or the whole item when one of them needs it.
+		order := []string{}
+		first := map[string]shellRequirement{}
+		parts := map[string][]string{}
+		whole := map[string]bool{}
 		for _, requirement := range missing {
 			key := requirement.Category + "/" + requirement.ID
-			if !requirement.Available || attempted[key] {
+			if !requirement.Available {
 				continue
 			}
-			attempted[key] = true
+			if _, seen := first[key]; !seen {
+				order = append(order, key)
+				first[key] = requirement
+			}
+			if requirement.Part == "" {
+				whole[key] = true
+			} else {
+				parts[key] = append(parts[key], requirement.Part)
+			}
+		}
+		for _, key := range order {
+			requirement := first[key]
 			offer := catalogue.products[key]
-			if err := installProduct(ctx, cache, requirement.Category, offer.Entry); err != nil {
+			var err error
+			if whole[key] {
+				err = installProduct(ctx, cache, requirement.Category, offer.Entry)
+			} else {
+				err = installProductParts(ctx, cache, requirement.Category, offer.Entry, parts[key])
+			}
+			if err != nil {
 				failures = append(failures, fmt.Errorf("install %s: %w", key, err))
 				continue
 			}

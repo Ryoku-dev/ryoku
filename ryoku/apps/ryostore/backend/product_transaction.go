@@ -47,20 +47,41 @@ type productTransactionJournal struct {
 	PluginPlacementCaptured bool            `json:"pluginPlacementCaptured,omitempty"`
 }
 
+// productPartRequest names the parts of a subshell an install changes: add
+// installs parts beside what is already there, remove drops parts and keeps
+// every file another installed part still needs. Both empty is a plain install.
+type productPartRequest struct {
+	add    []string
+	remove []string
+}
+
 // installProduct runs the install transaction fetching the manifest and file
 // bytes from the cache.
 func installProduct(ctx context.Context, cache *Cache, category string, entry ProductEntry) error {
-	return installProductTransaction(ctx, cache, category, entry, nil, false)
+	return installProductTransaction(ctx, cache, category, entry, nil, false, productPartRequest{})
+}
+
+// installProductParts installs parts of a subshell, adding them to an install
+// that already holds other parts.
+func installProductParts(ctx context.Context, cache *Cache, category string, entry ProductEntry, parts []string) error {
+	return installProductTransaction(ctx, cache, category, entry, nil, false, productPartRequest{add: parts})
+}
+
+// removeProductParts drops parts from one source's install of a subshell. The
+// bundle is rebuilt from the installed one, so it needs no network and works
+// for a store the user removed or turned off.
+func removeProductParts(ctx context.Context, source, category, id string, parts []string) error {
+	return installProductTransaction(ctx, &Cache{source: source}, category, ProductEntry{ID: id}, nil, true, productPartRequest{remove: parts})
 }
 
 // migrateProduct is installProduct for a migration that replaces something the
 // user already has: a paused download does not stop it.
 func migrateProduct(ctx context.Context, cache *Cache, category string, entry ProductEntry) error {
-	return installProductTransaction(ctx, cache, category, entry, nil, true)
+	return installProductTransaction(ctx, cache, category, entry, nil, true, productPartRequest{})
 }
 
 func installProductFrom(ctx context.Context, cache *Cache, category string, entry ProductEntry, local *localProductSource) error {
-	return installProductTransaction(ctx, cache, category, entry, local, false)
+	return installProductTransaction(ctx, cache, category, entry, local, false, productPartRequest{})
 }
 
 // installProductTransaction is the install transaction. With local nil it fetches the
@@ -69,9 +90,14 @@ func installProductFrom(ctx context.Context, cache *Cache, category string, entr
 // identical either way: destination allowlist, symlink rejection, per-file hash
 // verification, receipt, journal, setPluginPlacementEnabled, and syncProductDerivedState.
 // The cache's source decides where the product lands: a store the user added
-// installs under its own namespaced folder and receipt.
-func installProductTransaction(ctx context.Context, cache *Cache, category string, entry ProductEntry, local *localProductSource, allowPaused bool) error {
-	if shellCategory(category) && retiredOffering(category, entry.ID) {
+// installs under its own namespaced folder and receipt. Removing parts takes
+// the manifest from the installed receipt instead, so it reads no registry.
+func installProductTransaction(ctx context.Context, cache *Cache, category string, entry ProductEntry, local *localProductSource, allowPaused bool, parts productPartRequest) error {
+	removingParts := len(parts.remove) > 0
+	if (removingParts || len(parts.add) > 0) && !shellCategory(category) {
+		return fmt.Errorf("%s/%s has no parts", category, entry.ID)
+	}
+	if shellCategory(category) && retiredOffering(category, entry.ID) && !removingParts {
 		return fmt.Errorf("%s/%s has been retired from RyoStore", category, entry.ID)
 	}
 	source := ""
@@ -89,25 +115,29 @@ func installProductTransaction(ctx context.Context, cache *Cache, category strin
 	// written for another window manager, without delisting it. Re-read the
 	// authoritative registry (never the provider's cached listing, never a
 	// client-supplied field) and refuse before any manifest or payload byte is
-	// fetched. A local install carries no registry and skips it.
-	if local == nil {
+	// fetched. A local install carries no registry and skips it, and removing
+	// parts downloads nothing.
+	if local == nil && !removingParts {
 		if err := assertProductInstallable(ctx, cache, category, entry.ID, allowPaused); err != nil {
 			return err
 		}
 	}
 	var manifest ProductManifest
-	if local != nil {
+	switch {
+	case removingParts:
+		// read from the receipt once the item is locked
+	case local != nil:
 		manifest = local.manifest
 		if err := validateProductManifest(category, entry, manifest); err != nil {
 			return err
 		}
-	} else {
+	default:
 		manifest, err = loadProductManifest(ctx, cache, category, entry)
 		if err != nil {
 			return err
 		}
 	}
-	if manifest.Destination != canonicalProductDestination(category, entry.ID) {
+	if !removingParts && manifest.Destination != canonicalProductDestination(category, entry.ID) {
 		return fmt.Errorf("%s/%s: destination %q is outside the category allowlist", category, entry.ID, manifest.Destination)
 	}
 	vesktopThemeFile, vesktopThemeSHA256 := "", ""
@@ -185,6 +215,46 @@ func installProductTransaction(ctx context.Context, cache *Cache, category strin
 		return err
 	}
 
+	// A subshell split into parts installs core plus the resolved part set.
+	// Its files already in the installed bundle are taken from there, so adding
+	// a part fetches only what is new and removing one fetches nothing.
+	label := category + "/" + entry.ID
+	var partKeys []string
+	if removingParts {
+		if !hadReceipt || prior.Shell == nil {
+			return fmt.Errorf("%s is not installed", label)
+		}
+		manifest = receiptManifest(prior)
+		entry.Version, entry.Name, entry.Summary = prior.Version, prior.Name, prior.Summary
+		if partKeys, err = resolveRemainingParts(label, prior, parts.remove); err != nil {
+			return err
+		}
+		if len(partKeys) == 0 {
+			return fmt.Errorf("%s: removing every part removes the item; remove it whole", label)
+		}
+	} else if shellCategory(category) {
+		var installed *Receipt
+		if hadReceipt {
+			installed = &prior
+		}
+		if partKeys, err = resolveInstallParts(label, manifest, installed, parts.add); err != nil {
+			return err
+		}
+	}
+	installManifest := manifestForParts(manifest, partKeys)
+	var reuse map[string]string
+	if shellCategory(category) && len(manifest.Parts) > 0 && hadReceipt && hadDestination && prior.Shell != nil {
+		priorDir, err := os.MkdirTemp(filepath.Dir(dst), ".ryostore-stage-"+entry.ID+"-prior-*")
+		if err != nil {
+			return err
+		}
+		defer os.RemoveAll(priorDir)
+		reuse, err = installedShellFiles(dst, prior, priorDir)
+		if err != nil && removingParts {
+			return fmt.Errorf("%s: installed files: %w", label, err)
+		}
+	}
+
 	if err := os.MkdirAll(filepath.Dir(dst), 0o755); err != nil {
 		return err
 	}
@@ -196,12 +266,14 @@ func installProductTransaction(ctx context.Context, cache *Cache, category strin
 
 	installFileCount := 0
 	downloadTotal := int64(0)
-	for _, file := range manifest.Files {
+	for _, file := range installManifest.Files {
 		if !file.Install {
 			continue
 		}
 		installFileCount++
-		downloadTotal += file.Size
+		if _, reused := reuse[shellReuseKey(file)]; !reused {
+			downloadTotal += file.Size
+		}
 	}
 	if installFileCount == 0 {
 		return fmt.Errorf("%s/%s: manifest has no installable files", category, entry.ID)
@@ -212,7 +284,7 @@ func installProductTransaction(ctx context.Context, cache *Cache, category strin
 
 	var receiptFiles []ReceiptFile
 	if shellCategory(category) {
-		receiptFiles, err = stageShellBundle(ctx, stage, cache, entry, manifest, local, downloadTotal)
+		receiptFiles, err = stageShellBundle(ctx, stage, cache, entry, installManifest, local, downloadTotal, reuse, removingParts)
 	} else {
 		receiptFiles, err = stageProductFiles(ctx, stage, cache, category, entry, manifest, local, installFileCount, downloadTotal)
 	}
@@ -232,6 +304,9 @@ func installProductTransaction(ctx context.Context, cache *Cache, category strin
 		receipt.Name = entry.Name
 		receipt.Summary = entry.Summary
 		receipt.Shell = manifest.Shell
+		if len(manifest.Parts) > 0 {
+			receipt.PartFiles, receipt.Parts = manifest.Parts, partKeys
+		}
 	}
 	if err := verifyProductStage(ctx, stage, receipt); err != nil {
 		return err

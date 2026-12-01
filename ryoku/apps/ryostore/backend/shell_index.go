@@ -49,6 +49,10 @@ type shellIndexItem struct {
 	Summary        string            `json:"summary"`
 	Dir            string            `json:"dir"`
 	Entry          string            `json:"entry"`
+	// Parts lists the installed part keys of a store item installed in parts;
+	// absent, the whole item is installed. Entry and SubshellEntry are empty
+	// for a bar or desktop that is not installed.
+	Parts []string `json:"parts,omitempty"`
 	// BarWindowManager is the window manager the bar and full desktop are
 	// written for, empty for any; the shell falls back on another one.
 	BarWindowManager string                              `json:"barWindowManager,omitempty"`
@@ -149,8 +153,8 @@ func installedShellItems() ([]shellInventoryItem, []string, error) {
 			stored := receipt
 			items = append(items, shellInventoryItem{
 				ID: receipt.ID, Category: category, Source: "store", Name: receipt.Name,
-				Version: receipt.Version, Summary: receipt.Summary, Shell: cloneShellManifest(*receipt.Shell),
-				Receipt: &stored, Digest: shellReceiptDigest(receipt),
+				Version: receipt.Version, Summary: receipt.Summary, Shell: installedShellManifest(receipt),
+				Receipt: &stored, Digest: shellReceiptDigest(receipt), Parts: receipt.Parts,
 			})
 		}
 	}
@@ -234,7 +238,8 @@ func markShellsInUse(items []shellInventoryItem, selections shellSelections) {
 	for index := range items {
 		item := &items[index]
 		item.InUse = partWindowManagerGate(item.Shell.BarWindowManager) &&
-			(item.ID == selections.BarStyle || (item.Shell.BarEntry != "" && item.ID == selections.Subshell))
+			((item.ID == selections.BarStyle && item.barInstalled()) ||
+				(item.Shell.BarEntry != "" && item.ID == selections.Subshell && item.desktopInstalled()))
 		item.RuntimeInUse = false
 		for _, kind := range selections.Kinds {
 			for _, contribution := range item.Shell.Provides[kind.ID] {
@@ -371,13 +376,14 @@ func runShellsSync(prune bool) (shellsSyncResult, error) {
 	}
 	activeFound := false
 	for _, item := range items {
-		// a bar written for another window manager is not drawn, so owns nothing
+		// a bar written for another window manager, or not installed, is not
+		// drawn, so owns nothing
 		barRuns := item.Prepared && partWindowManagerGate(item.Shell.BarWindowManager)
-		if !activeFound && item.ID == selections.BarStyle && barRuns {
+		if !activeFound && item.ID == selections.BarStyle && barRuns && item.barInstalled() {
 			index.ActiveOwns = append(index.ActiveOwns, item.Shell.Owns...)
 			activeFound = true
 		}
-		if item.ID == selections.Subshell && item.Shell.BarEntry != "" && barRuns {
+		if item.ID == selections.Subshell && item.Shell.BarEntry != "" && barRuns && item.desktopInstalled() {
 			index.ActiveOwns = append(index.ActiveOwns, item.Shell.SubshellOwns...)
 		}
 		if item.Prepared {
@@ -618,17 +624,24 @@ func shellIndexRecord(item shellInventoryItem) shellIndexItem {
 	}
 	settings := item.Shell.Settings
 	settings.Args = nonNilStrings(settings.Args)
+	// A split install draws no bar without its bar part and no full desktop
+	// at all; their entries stay empty like a packed item's.
 	barEntry := item.Shell.Entry
 	subshellEntry := ""
 	if item.Shell.BarEntry != "" {
 		barEntry = item.Shell.BarEntry
-		subshellEntry = itemPath(item.Shell.Entry)
+		if item.desktopInstalled() {
+			subshellEntry = itemPath(item.Shell.Entry)
+		}
+	}
+	if !item.barInstalled() {
+		barEntry = ""
 	}
 	return shellIndexItem{
 		SubshellEntry: subshellEntry, SubshellOwns: item.Shell.SubshellOwns,
 		ComponentsOnly: item.Shell.ComponentsOnly, StandaloneBar: item.Shell.StandaloneBar, Preset: item.Shell.Preset,
 		ID: item.ID, Category: item.Category, Source: item.Source, Name: item.Name,
-		Version: item.Version, Summary: item.Summary, Dir: dir, Entry: itemPath(barEntry),
+		Version: item.Version, Summary: item.Summary, Dir: dir, Entry: itemPath(barEntry), Parts: item.Parts,
 		BarWindowManager: item.Shell.BarWindowManager,
 		InUse:            item.InUse, RuntimeInUse: item.RuntimeInUse, Prepared: item.Prepared, FrameHost: item.Shell.FrameHost,
 		Retired: retiredOffering(item.Category, item.ID),

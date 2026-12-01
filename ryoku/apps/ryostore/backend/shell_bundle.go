@@ -14,7 +14,11 @@ import (
 	"time"
 )
 
-func stageShellBundle(ctx context.Context, stage string, cache *Cache, entry ProductEntry, manifest ProductManifest, local *localProductSource, downloadTotal int64) ([]ReceiptFile, error) {
+// stageShellBundle packs the manifest's installable files into one bundle.
+// reuse maps a file (shellReuseKey) to a verified copy from the installed
+// bundle, read instead of fetched; offline refuses any other file, for a part
+// removal that must not touch the network.
+func stageShellBundle(ctx context.Context, stage string, cache *Cache, entry ProductEntry, manifest ProductManifest, local *localProductSource, downloadTotal int64, reuse map[string]string, offline bool) ([]ReceiptFile, error) {
 	files := append([]ProductFile(nil), manifest.Files...)
 	sort.Slice(files, func(i, j int) bool { return files[i].Destination < files[j].Destination })
 	bundlePath := filepath.Join(stage, shellBundleName)
@@ -35,9 +39,15 @@ func stageShellBundle(ctx context.Context, stage string, cache *Cache, entry Pro
 			continue
 		}
 		var data []byte
-		if local != nil {
+		reused, fromInstall := reuse[shellReuseKey(file)]
+		switch {
+		case fromInstall:
+			data, err = readReusedShellFile(reused, file)
+		case offline:
+			err = fmt.Errorf("not in the installed bundle")
+		case local != nil:
 			data, err = readLocalProductFile(local.root, file.Source, file.Size, file.SHA256)
-		} else {
+		default:
 			data, err = fetchProductFileProgress(ctx, cache, path.Join(entry.Path, file.Source), file.Size, file.SHA256, downloadDone, downloadTotal)
 		}
 		if err != nil {
@@ -46,8 +56,10 @@ func stageShellBundle(ctx context.Context, stage string, cache *Cache, entry Pro
 			_ = handle.Close()
 			return nil, fmt.Errorf("%s/%s: files[%d] %s: %w", manifest.Category, entry.ID, index, file.Source, err)
 		}
-		downloadDone += int64(len(data))
-		reportProgress(ctx, "download", downloadDone, downloadTotal)
+		if !fromInstall {
+			downloadDone += int64(len(data))
+			reportProgress(ctx, "download", downloadDone, downloadTotal)
+		}
 		mode := int64(0o644)
 		if file.Mode == "0755" {
 			mode = 0o755
@@ -99,6 +111,39 @@ func stageShellBundle(ctx context.Context, stage string, cache *Cache, entry Pro
 	reportProgressNow(ctx, "download", downloadDone, downloadTotal)
 	reportProgressNow(ctx, "extract", int64(len(members)), int64(len(members)))
 	return append([]ReceiptFile{bundle}, members...), nil
+}
+
+// shellReuseKey names a file by its path and content, so an installed copy is
+// reused only when it is byte for byte the file the manifest asks for.
+func shellReuseKey(file ProductFile) string {
+	return file.Destination + "\x00" + file.SHA256
+}
+
+// installedShellFiles unpacks an installed bundle into root, verifying every
+// member against the receipt, and maps each member to its unpacked copy.
+func installedShellFiles(dst string, receipt Receipt, root string) (map[string]string, error) {
+	if err := verifyShellBundle(filepath.Join(dst, shellBundleName), receipt, root); err != nil {
+		return nil, err
+	}
+	files := map[string]string{}
+	for _, member := range shellBundleMembers(receipt) {
+		key := shellReuseKey(ProductFile{Destination: member.Destination, SHA256: member.SHA256})
+		files[key] = filepath.Join(root, filepath.FromSlash(member.Destination))
+	}
+	return files, nil
+}
+
+// readReusedShellFile reads one unpacked installed file, checked again against
+// the manifest row it stands in for.
+func readReusedShellFile(filePath string, file ProductFile) ([]byte, error) {
+	data, err := os.ReadFile(filePath)
+	if err != nil {
+		return nil, err
+	}
+	if err := validateProductPayload(data, file.Size, file.SHA256); err != nil {
+		return nil, err
+	}
+	return data, nil
 }
 
 func receiptPhysicalFiles(receipt Receipt) []ReceiptFile {

@@ -82,6 +82,22 @@ type shellInventoryItem struct {
 	RuntimeInUse bool
 	Prepared     bool
 	Digest       string
+	// Parts is a store item's installed part keys, nil when the whole item is
+	// installed (always for a shipped one); Shell already holds only their
+	// contributions.
+	Parts []string
+}
+
+// barInstalled reports whether the item's bar is on disk: the whole item, or
+// its bar part.
+func (item shellInventoryItem) barInstalled() bool {
+	return partsHave(item.Parts, partBar)
+}
+
+// desktopInstalled reports whether the full desktop is on disk; installing it
+// installs the whole item, so a split install never has it.
+func (item shellInventoryItem) desktopInstalled() bool {
+	return item.Parts == nil
 }
 
 func shellConfigRoot() string {

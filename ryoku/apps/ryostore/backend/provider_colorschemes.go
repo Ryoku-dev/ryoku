@@ -317,7 +317,8 @@ func syncShellColorschemes(journal productTransactionJournal) error {
 	}
 	if err == nil && receipt.Shell != nil {
 		provider = receipt.Name
-		for _, scheme := range receipt.Shell.Provides[colorschemeKind] {
+		// a split install offers only the schemes of its installed parts
+		for _, scheme := range installedShellManifest(receipt).Provides[colorschemeKind] {
 			if palette, ok := scheme.Data.(map[string]any); ok && validComponent(scheme.ID) && (palette["dark"] != nil || palette["light"] != nil) {
 				wanted[scheme.ID] = scheme
 			}

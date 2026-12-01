@@ -351,7 +351,7 @@ func runInstall(provs []Provider, args []string) error {
 	dither := false
 	from := ""
 	source := ""
-	var only []string
+	var only, parts []string
 	rest := make([]string, 0, len(args))
 	i := 0
 	for i < len(args) {
@@ -379,6 +379,12 @@ func runInstall(provs []Provider, args []string) error {
 				}
 				i++
 			}
+		case "--part":
+			if i >= len(args) {
+				return fmt.Errorf("--part needs a part key")
+			}
+			parts = append(parts, args[i])
+			i++
 		default:
 			rest = append(rest, a)
 		}
@@ -394,6 +400,9 @@ func runInstall(provs []Provider, args []string) error {
 	if !ok {
 		return fmt.Errorf("unknown category %q", category)
 	}
+	if len(parts) > 0 && (from != "" || len(only) > 0 || dither) {
+		return fmt.Errorf("--part cannot be combined with --from, --only or --dither")
+	}
 	if userSourceFlag(source) {
 		if from != "" || len(only) > 0 || dither {
 			return fmt.Errorf("--source cannot be combined with --from, --only or --dither")
@@ -406,7 +415,7 @@ func runInstall(provs []Provider, args []string) error {
 		if err != nil {
 			return err
 		}
-		if err := up.Install(ctx, id); err != nil {
+		if err := installWithParts(ctx, up, id, parts); err != nil {
 			return err
 		}
 		reportProgressNow(ctx, "apply", 1, 1)
@@ -436,7 +445,20 @@ func runInstall(provs []Provider, args []string) error {
 			return finish(vi.InstallVariant(ctx, id, true))
 		}
 	}
-	return finish(p.Install(ctx, id))
+	return finish(installWithParts(ctx, p, id, parts))
+}
+
+// installWithParts installs the named parts through a provider that splits
+// its items, or the whole item when no part is named.
+func installWithParts(ctx context.Context, p Provider, id string, parts []string) error {
+	if len(parts) == 0 {
+		return p.Install(ctx, id)
+	}
+	installer, ok := p.(partInstaller)
+	if !ok {
+		return fmt.Errorf("category %q has no parts", p.Category().ID)
+	}
+	return installer.InstallParts(ctx, id, parts)
 }
 
 // localInstaller is a provider that can install a product from a local
@@ -458,18 +480,30 @@ type componentInstaller interface {
 	InstallComponents(ctx context.Context, id string, only []string) error
 }
 
+// partInstaller is a provider whose items install and remove in parts (store
+// subshells): `--part <key>`, repeatable, on install and remove.
+type partInstaller interface {
+	InstallParts(ctx context.Context, id string, parts []string) error
+	RemoveParts(ctx context.Context, id string, parts []string) error
+}
+
 // runRemove removes one install. --source picks a store; without it the store
 // whose copy is installed is found from its receipt, so an install from a
 // store the user removed or turned off still goes.
 func runRemove(provs []Provider, args []string) error {
 	source := ""
+	var parts []string
 	rest := make([]string, 0, len(args))
 	for i := 0; i < len(args); i++ {
-		if args[i] == "--source" {
+		if args[i] == "--source" || args[i] == "--part" {
 			if i+1 >= len(args) {
-				return fmt.Errorf("--source needs a source id")
+				return fmt.Errorf("%s needs a value", args[i])
 			}
-			source = args[i+1]
+			if args[i] == "--source" {
+				source = args[i+1]
+			} else {
+				parts = append(parts, args[i+1])
+			}
 			i++
 			continue
 		}
@@ -485,7 +519,7 @@ func runRemove(provs []Provider, args []string) error {
 		return err
 	}
 	p, ok := providerFor(provs, category)
-	if !ok && (retiredCategory(category) || category == "barstyles") {
+	if !ok && (retiredCategory(category) || category == "barstyles") && len(parts) == 0 {
 		if source == "" {
 			if owners := productOwners(category, id); len(owners) == 1 {
 				source = owners[0]
@@ -501,11 +535,25 @@ func runRemove(provs []Provider, args []string) error {
 			source = owners[0]
 		}
 	}
+	if len(parts) > 0 {
+		if _, splits := p.(partInstaller); !splits {
+			return fmt.Errorf("category %q has no parts", category)
+		}
+	}
 	if userSourceFlag(source) {
 		if !validUserSourceID(source) {
 			return fmt.Errorf("invalid store source %q", source)
 		}
+		if len(parts) > 0 {
+			whole, err := removeShellParts(context.Background(), source, category, id, parts)
+			if err != nil || !whole {
+				return err
+			}
+		}
 		return removeUserSourceProduct(context.Background(), source, category, id)
+	}
+	if installer, splits := p.(partInstaller); splits && len(parts) > 0 {
+		return installer.RemoveParts(context.Background(), id, parts)
 	}
 	return p.Remove(context.Background(), id)
 }

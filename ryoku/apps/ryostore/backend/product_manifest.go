@@ -167,8 +167,36 @@ type ProductEntry struct {
 	// RequiresQmlModules is accepted from the registry and not used here.
 	Provides           *ProductProvides `json:"provides,omitempty"`
 	RequiresQmlModules []string         `json:"requiresQmlModules,omitempty"`
+	// Parts summarises each part a subshell installs on its own (every key but
+	// core), and Widgets carries each desktop widget set's roster labels, so the
+	// Hub and the Add catalogue describe a part before it is installed.
+	Parts   map[string]ProductPartSummary   `json:"parts,omitempty"`
+	Widgets map[string][]ProductWidgetLabel `json:"widgets,omitempty"`
 	// optional, measured against Orpheus by the catalogue
 	Metadata *ProductMetadata `json:"metadata,omitempty"`
+}
+
+// ProductPartSummary is one part in a registry entry: its download size and
+// file count with core included, and the name its row shows.
+type ProductPartSummary struct {
+	Bytes int64  `json:"bytes"`
+	Files int    `json:"files"`
+	Name  string `json:"name"`
+}
+
+// ProductWidgetLabel is one roster record of a desktop widget set, as the Add
+// catalogue lists it.
+type ProductWidgetLabel struct {
+	ID    string `json:"id"`
+	Label string `json:"label"`
+	Icon  string `json:"icon"`
+}
+
+// ProductPart is one part in a subshell manifest: the manifest file paths it
+// adds over core, and its size with core.
+type ProductPart struct {
+	Files []string `json:"files"`
+	Bytes int64    `json:"bytes"`
 }
 
 func (entry *ProductEntry) UnmarshalJSON(data []byte) error {
@@ -180,7 +208,7 @@ func (entry *ProductEntry) UnmarshalJSON(data []byte) error {
 		"icon": true, "hosts": true, "lastUpdated": true, "downloadPaused": true,
 		"downloadPauseReason": true, "windowManager": true, "windowManagerReason": true,
 		"packageManagers": true, "packageManagersReason": true, "upstream": true,
-		"discord": true, "provides": true, "requiresQmlModules": true, "metadata": true,
+		"discord": true, "provides": true, "requiresQmlModules": true, "parts": true, "widgets": true, "metadata": true,
 	}
 	if err := strictJSONFields(data, allowed); err != nil {
 		return err
@@ -213,12 +241,15 @@ type ProductManifest struct {
 	Destination string         `json:"destination"`
 	Files       []ProductFile  `json:"files"`
 	Shell       *ShellManifest `json:"shell,omitempty"`
+	// Parts splits a subshell into separately installable parts; absent, the
+	// item installs whole.
+	Parts map[string]ProductPart `json:"parts,omitempty"`
 }
 
 func (manifest *ProductManifest) UnmarshalJSON(data []byte) error {
 	if err := strictJSONFields(data, map[string]bool{
 		"schema": true, "id": true, "category": true, "version": true,
-		"destination": true, "files": true, "shell": true,
+		"destination": true, "files": true, "shell": true, "parts": true,
 	}); err != nil {
 		return err
 	}
@@ -376,6 +407,9 @@ func validateProductEntry(category string, entry ProductEntry) error {
 	if err := validateProductMetadata(category, entry.Metadata); err != nil {
 		return fmt.Errorf("%s: %w", label, err)
 	}
+	if err := validateProductPartSummaries(label, category, entry); err != nil {
+		return err
+	}
 	if !productHashPattern.MatchString(entry.ManifestSHA256) {
 		return fmt.Errorf("%s: invalid manifest SHA-256", label)
 	}
@@ -456,6 +490,9 @@ func validateProductManifest(category string, entry ProductEntry, manifest Produ
 		total += file.Size
 		sources[file.Source] = struct{}{}
 		destinations[file.Destination] = struct{}{}
+	}
+	if err := validateManifestParts(label, category, manifest); err != nil {
+		return err
 	}
 	if category == vesktopThemesCategory {
 		_, err := vesktopThemeManifestFile(manifest.Files)

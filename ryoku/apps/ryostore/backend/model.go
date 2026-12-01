@@ -119,6 +119,13 @@ type Item struct {
 	// item's own id, as its previews name it. The item stays installable; a part
 	// marked unavailable cannot be selected here.
 	PartGates []PartGate `json:"partGates,omitempty"`
+	// Parts is the registry's summary of each part a subshell installs on its
+	// own, Widgets each desktop widget set's roster labels by row id, and
+	// InstalledParts the installed part keys of an item installed in parts
+	// (absent while installed means the whole item).
+	Parts          map[string]ProductPartSummary   `json:"parts,omitempty"`
+	Widgets        map[string][]ProductWidgetLabel `json:"widgets,omitempty"`
+	InstalledParts []string                        `json:"installedParts,omitempty"`
 	// advice only, install and apply still work
 	NotRecommended bool `json:"notRecommended,omitempty"`
 }

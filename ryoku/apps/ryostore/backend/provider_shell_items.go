@@ -78,10 +78,12 @@ func (p shellItemProvider) Load(ctx context.Context, refresh bool) ([]Item, Sour
 			return nil, state, fmt.Errorf("%s/%s: installed state: %w", p.category, entry.ID, err)
 		}
 		item.Provides = entry.Provides
+		item.Parts, item.Widgets = entry.Parts, entry.Widgets
 		item.Active = item.Installed && p.category == "barstyles" && entry.ID == selections.BarStyle
 		if item.Installed {
 			if receipt, err := readSourceReceipt(p.cache.source, p.category, entry.ID); err == nil && receipt.Shell != nil {
-				item.Active = shellItemActive(p.category, entry.ID, *receipt.Shell, selections)
+				item.InstalledParts = receipt.Parts
+				item.Active = installedShellItemActive(p.category, entry.ID, *receipt.Shell, receipt.Parts, selections)
 				item.PartGates = shellPartGates(entry.ID, *receipt.Shell)
 				setShellComponentMetadata(&item, *receipt.Shell)
 			}
@@ -93,7 +95,7 @@ func (p shellItemProvider) Load(ctx context.Context, refresh bool) ([]Item, Sour
 			item.Provides, item.Settings = &provides, &settings
 			item.PartGates = shellPartGates(item.ID, *manifest.Shell)
 			setShellComponentMetadata(&item, *manifest.Shell)
-			item.Active = item.Installed && shellItemActive(p.category, entry.ID, *manifest.Shell, selections)
+			item.Active = item.Installed && installedShellItemActive(p.category, entry.ID, *manifest.Shell, item.InstalledParts, selections)
 		}
 		items = append(items, item)
 		seen[entry.ID] = true
@@ -113,8 +115,8 @@ func (p shellItemProvider) Load(ctx context.Context, refresh bool) ([]Item, Sour
 		item := Item{
 			ID: shell.ID, Category: shell.Category, Name: shell.Name,
 			Summary: shell.Summary, Version: shell.Version, InstalledVersion: shell.Version,
-			Installed: true, Active: shellItemActive(shell.Category, shell.ID, shell.Shell, selections), Provides: &provides, Settings: &settings,
-			PartGates: shellPartGates(shell.ID, shell.Shell),
+			Installed: true, Active: installedShellItemActive(shell.Category, shell.ID, shell.Shell, shell.Parts, selections), Provides: &provides, Settings: &settings,
+			PartGates: shellPartGates(shell.ID, shell.Shell), InstalledParts: shell.Parts,
 		}
 		setShellComponentMetadata(&item, shell.Shell)
 		items = append(items, item)
@@ -202,12 +204,47 @@ func shellItemActive(category, id string, shell ShellManifest, selections shellS
 	return presetSelected(components, selections)
 }
 
+// installedShellItemActive is shellItemActive for what is on disk: a split
+// install has no full desktop, so it is active only as a selected standalone
+// bar whose bar part is installed.
+func installedShellItemActive(category, id string, shell ShellManifest, parts []string, selections shellSelections) bool {
+	if parts == nil {
+		return shellItemActive(category, id, shell, selections)
+	}
+	return partsHave(parts, partBar) && (shell.ComponentsOnly || category == "barstyles") && shellItemActive(category, id, shell, selections)
+}
+
+// installShellDesktop installs the full desktop of an item installed in parts,
+// from the store its receipt names, as `ryostore install` would.
+func installShellDesktop(item shellInventoryItem) error {
+	ctx := context.Background()
+	var provider Provider = newShellItemProvider(item.Category, nil)
+	if item.Receipt != nil && item.Receipt.Source != "" {
+		var err error
+		if provider, err = userSourceInstallProvider(ctx, item.Receipt.Source, item.Category); err != nil {
+			return err
+		}
+	}
+	installer, ok := provider.(partInstaller)
+	if !ok {
+		return fmt.Errorf("%s/%s cannot install its full desktop", item.Category, item.ID)
+	}
+	return installer.InstallParts(ctx, item.ID, []string{partDesktop})
+}
+
 func fileExists(path string) bool {
 	info, err := os.Stat(path)
 	return err == nil && info.Mode().IsRegular()
 }
 
 func (p shellItemProvider) Install(ctx context.Context, id string) error {
+	return p.InstallParts(ctx, id, nil)
+}
+
+// InstallParts installs the named parts of an item with core, beside any part
+// already installed; no parts is a plain install. A manifest without parts
+// installs whole.
+func (p shellItemProvider) InstallParts(ctx context.Context, id string, parts []string) error {
 	if p.category == "subshells" && len(productOwners("barstyles", id)) != 0 {
 		return fmt.Errorf("%s still has a legacy installation; migrate or remove it before installing another copy", id)
 	}
@@ -225,7 +262,7 @@ func (p shellItemProvider) Install(ctx context.Context, id string) error {
 	if err != nil {
 		return err
 	}
-	if err := installProduct(ctx, p.cache, p.category, entry); err != nil {
+	if err := installProductParts(ctx, p.cache, p.category, entry, parts); err != nil {
 		return err
 	}
 	if _, err := runShellsSync(false); err != nil {
@@ -235,8 +272,21 @@ func (p shellItemProvider) Install(ctx context.Context, id string) error {
 }
 
 func (p shellItemProvider) Remove(ctx context.Context, id string) error {
+	return p.RemoveParts(ctx, id, nil)
+}
+
+// RemoveParts drops the named parts of an installed item, keeping every file
+// another installed part needs; dropping the last part, or no parts named,
+// removes the whole item.
+func (p shellItemProvider) RemoveParts(ctx context.Context, id string, parts []string) error {
 	if p.category == "subshells" && shippedShellIDs()[id] {
 		return fmt.Errorf("the %s subshell ships with Ryoku and cannot be removed", id)
+	}
+	if len(parts) > 0 {
+		whole, err := removeShellParts(ctx, p.cache.source, p.category, id, parts)
+		if err != nil || !whole {
+			return err
+		}
 	}
 	if err := removeProduct(ctx, p.category, id); err != nil {
 		return err
@@ -246,6 +296,89 @@ func (p shellItemProvider) Remove(ctx context.Context, id string) error {
 	}
 	if _, err := runShellsSync(false); err != nil {
 		return fmt.Errorf("%s/%s is removed, but the shells index was not rebuilt: %w", p.category, id, err)
+	}
+	return nil
+}
+
+// removeShellParts drops parts from one source's install and rebuilds the
+// shells index. whole reports that nothing but core would stay, so the caller
+// removes the item instead. Selections the dropped parts served fall back
+// after the change commits, so shells-require does not install them again.
+func removeShellParts(ctx context.Context, source, category, id string, parts []string) (bool, error) {
+	prior, err := readSourceReceipt(source, category, id)
+	if err != nil {
+		return false, err
+	}
+	label := category + "/" + id
+	remaining, err := resolveRemainingParts(label, prior, parts)
+	if err != nil {
+		return false, err
+	}
+	if len(remaining) == 0 {
+		return true, nil
+	}
+	if err := removeProductParts(ctx, source, category, id, parts); err != nil {
+		return false, err
+	}
+	if err := fallBackRemovedParts(category, id, prior, remaining); err != nil {
+		return false, fmt.Errorf("%s: parts removed, but their selections were not reset: %w", label, err)
+	}
+	if _, err := runShellsSync(false); err != nil {
+		return false, fmt.Errorf("%s: parts removed, but the shells index was not rebuilt: %w", label, err)
+	}
+	return false, nil
+}
+
+// fallBackRemovedParts resets every selection a removed part served: the bar
+// style, the full subshell, each kind's chosen contribution, and the widgets
+// of a removed widget set.
+func fallBackRemovedParts(category, id string, prior Receipt, remaining []string) error {
+	if !partsHave(remaining, partBar) {
+		selection, _ := selectionFor(category)
+		if err := selection.reset(id); err != nil {
+			return err
+		}
+	}
+	if prior.Parts == nil {
+		if err := mutateConfigState(defaultShellConfigPath(), func(state map[string]any) bool {
+			if state["subshell"] != id {
+				return false
+			}
+			state["subshell"] = ""
+			return true
+		}); err != nil {
+			return err
+		}
+	}
+	kinds, err := loadComponentKinds()
+	if err != nil {
+		return err
+	}
+	for _, kind := range kinds {
+		for _, contribution := range prior.Shell.Provides[kind.ID] {
+			if partsHave(remaining, contributionPartKey(kind.ID, contribution.ID)) {
+				continue
+			}
+			if kind.Family == "widgets" {
+				if err := mutateConfigState(widgetsConfigPath(), func(state map[string]any) bool {
+					changed := false
+					for _, record := range contribution.RosterRecords {
+						if prefix, ok := record["prefix"].(string); ok && prefix != "" {
+							changed = disableConfigBoolAnywhere(state, prefix+"Enabled") || changed
+						}
+					}
+					return changed
+				}); err != nil {
+					return err
+				}
+				continue
+			}
+			if setting, ok := kind.selection(); ok && kind.Family != "bar" {
+				if err := setting.reset(contribution.ID); err != nil {
+					return err
+				}
+			}
+		}
 	}
 	return nil
 }

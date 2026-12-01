@@ -699,7 +699,8 @@ func (p sourcedProvider) Load(ctx context.Context, refresh bool) ([]Item, Source
 			provides := shellProvidesSummary(receipt.Shell.Provides)
 			settings := receipt.Shell.Settings
 			item.Provides, item.Settings = &provides, &settings
-			item.Active = shellItemActive(category, receipt.ID, *receipt.Shell, readShellSelections())
+			item.InstalledParts = receipt.Parts
+			item.Active = installedShellItemActive(category, receipt.ID, *receipt.Shell, receipt.Parts, readShellSelections())
 		}
 		items = append(items, item)
 	}

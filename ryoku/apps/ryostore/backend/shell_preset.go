@@ -66,6 +66,8 @@ func presetSelected(components map[string]string, selections shellSelections) bo
 
 // applySubshellPreset changes only the selections declared by one installed
 // subshell. The caller commits the reload after the complete preset is ready.
+// An item installed in parts gets its full desktop first, the same install
+// the Hub runs, from the store it came from.
 func applySubshellPreset(id string) error {
 	items, _, err := shellInventory()
 	if err != nil {
@@ -75,6 +77,12 @@ func applySubshellPreset(id string) error {
 		if item.ID == id && item.Category == "subshells" {
 			if item.Shell.ComponentsOnly {
 				return fmt.Errorf("%s supplies independent components, not a full subshell preset", id)
+			}
+			if !item.desktopInstalled() {
+				if err := installShellDesktop(item); err != nil {
+					return err
+				}
+				return applySubshellPreset(id)
 			}
 			if err := validateShellManifest("subshells/"+id, item.Shell); err != nil {
 				return err
