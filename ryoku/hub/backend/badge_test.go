@@ -294,7 +294,7 @@ func TestRecordPictureAndSyncSkipsUnchanged(t *testing.T) {
 		http.NotFound(w, r)
 	}))
 	defer srv.Close()
-	t.Setenv("RYOKU_TEAM_URL", srv.URL)
+	t.Setenv("RYOKU_CARDS_URL", srv.URL)
 	// a badge alone does not put the card online: its owner turns it on
 	if ok, e := recordSync([]string{"--threads", "16", "--picture", picturePath}); e != nil || ok || writes != 0 {
 		t.Fatal("published before being turned on", ok, e, writes)
@@ -361,7 +361,7 @@ func TestRecordSyncRecoversFromGateRefusals(t *testing.T) {
 		}
 	}))
 	defer srv.Close()
-	t.Setenv("RYOKU_TEAM_URL", srv.URL)
+	t.Setenv("RYOKU_CARDS_URL", srv.URL)
 	if e := recordSetOnline(true); e != nil {
 		t.Fatal(e)
 	}
@@ -458,8 +458,12 @@ func TestTeamHTTPBoundariesAndCache(t *testing.T) {
 	setCardMachine(t)
 	for _, url := range []string{"http://example.com", "https://u:p@example.com", "https://example.com/path", "file:///tmp/a"} {
 		t.Setenv("RYOKU_TEAM_URL", url)
+		t.Setenv("RYOKU_CARDS_URL", url)
 		if _, e := teamURL(); e == nil {
-			t.Fatal("unsafe URL", url)
+			t.Fatal("unsafe team URL", url)
+		}
+		if _, e := cardsURL(); e == nil {
+			t.Fatal("unsafe cards URL", url)
 		}
 	}
 	requests := 0

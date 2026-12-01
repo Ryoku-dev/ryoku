@@ -225,7 +225,7 @@ func TestCardAnimationRealHeroCacheAndTampering(t *testing.T) {
 		}
 	}))
 	defer server.Close()
-	t.Setenv("RYOKU_TEAM_URL", server.URL)
+	t.Setenv("RYOKU_CARDS_URL", server.URL)
 	if e = pullStoreRecord(r, teamVerifiedList{}); e != nil {
 		t.Fatal(e)
 	}

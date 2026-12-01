@@ -248,7 +248,7 @@ func TestCardReviewImportAndCommandBoundaries(t *testing.T) {
 		t.Fatal(e)
 	}
 	t.Setenv("RYOKU_CARD_AUTHORITY_FILE", path)
-	t.Setenv("RYOKU_TEAM_URL", "https://gate.example")
+	t.Setenv("RYOKU_CARDS_URL", "https://gate.example")
 	t.Setenv("RYOKU_ACCOUNTS_URL", "https://account.example")
 	// None of these may reach a keyring store; only a matching owner key can.
 	for _, candidate := range []struct{ id, input string }{
@@ -261,7 +261,7 @@ func TestCardReviewImportAndCommandBoundaries(t *testing.T) {
 			t.Fatal("unsafe seed import accepted")
 		}
 	}
-	t.Setenv("RYOKU_TEAM_URL", "http://127.0.0.1:4444")
+	t.Setenv("RYOKU_CARDS_URL", "http://127.0.0.1:4444")
 	if _, e := cardReviewImport(context.Background(), "owner-test", strings.NewReader(base64.StdEncoding.EncodeToString(seed))); e == nil {
 		t.Fatal("non-HTTPS key scope accepted")
 	}

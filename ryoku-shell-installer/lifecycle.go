@@ -7,6 +7,7 @@ package main
 
 import (
 	"bufio"
+	"context"
 	"encoding/json"
 	"fmt"
 	"os"
@@ -184,6 +185,9 @@ func runUninstall(yes, dry bool) int {
 		return c.Run()
 	}
 
+	// 0. the card, while ryoku-hub is still here to sign its erase.
+	eraseCard(home, dry)
+
 	// 1. packages, one transaction. The package manager orders dependency
 	// removal itself.
 	packages := append([]string{}, ryokuPkgs...)
@@ -296,6 +300,34 @@ func runUninstall(yes, dry bool) int {
 	fmt.Println(i18n.T("kept: session packages (sddm, networkmanager, pipewire, ...) and the backups"))
 	fmt.Println(i18n.Tf("under %s; delete those directories once you are sure.", root))
 	return 0
+}
+
+// eraseCard deletes this computer's Ryoku card from the team service and so from friends'
+// binders, when it made one. The network never holds the uninstall up: offline or failing, an
+// online card leaves their binders three months after it was last shared anyway.
+func eraseCard(home string, dry bool) {
+	hub := (&engine{f: &facts{homeDir: home}}).ryokuTool("ryoku-hub")
+	if hub == "" {
+		return
+	}
+	args := []string{"badge", "erase", "--if-any"}
+	if dry {
+		fmt.Println("DRYRUN: " + shellJoin(hub, args))
+		return
+	}
+	// one request and its clock-skew retry, each capped at ten seconds by ryoku-hub
+	ctx, cancel := context.WithTimeout(context.Background(), 25*time.Second)
+	defer cancel()
+	out, err := exec.CommandContext(ctx, hub, args...).Output()
+	var answer struct {
+		Erased bool `json:"erased"`
+	}
+	switch {
+	case err != nil || json.Unmarshal(out, &answer) != nil:
+		fmt.Println(i18n.T("your Ryoku card could not be deleted now; it disappears from your friends' binders three months after it was last shared"))
+	case answer.Erased:
+		fmt.Println(i18n.T("your Ryoku card and its designs were deleted; they disappear from your friends' binders the next time their Ryoku checks for updates"))
+	}
 }
 
 // probeCommand runs a read-only query and returns its output.

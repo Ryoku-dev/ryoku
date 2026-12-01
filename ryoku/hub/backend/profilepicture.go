@@ -19,9 +19,11 @@ import (
 	"syscall"
 )
 
+// A worn or offline moving picture. Hosted submissions go through the card
+// inspector's tighter limits instead (submissionMovingMillis).
 const (
-	maxMovingBytes   = 10 << 20
-	maxMovingSeconds = 60
+	maxMovingBytes    = 10 << 20
+	wornMovingSeconds = 60
 )
 
 var errMovingNeedsBadge = errors.New("video pictures come with a team badge")
@@ -145,7 +147,7 @@ func mediaTool(ctx context.Context, name string, args ...string) ([]byte, error)
 }
 
 // probeVideo checks what the container holds: one picture stream, sound at most
-// beside it (never played), and no longer than maxMovingSeconds.
+// beside it (never played), and no longer than wornMovingSeconds.
 func probeVideo(ctx context.Context, path string, kind pictureKind) error {
 	out, err := mediaTool(ctx, "ffprobe", "-v", "error", "-max_alloc", "268435456", "-protocol_whitelist", "file", "-show_entries",
 		"format=format_name,duration:stream=codec_type,width,height", "-of", "json", "file:"+path)
@@ -190,12 +192,11 @@ func probeVideo(ctx context.Context, path string, kind pictureKind) error {
 	if err != nil || seconds <= 0 {
 		return fmt.Errorf("this video's length could not be read")
 	}
-	if seconds > maxMovingSeconds {
-		return fmt.Errorf("this video is %.0f seconds long; a moving picture can be up to %d seconds", seconds, maxMovingSeconds)
+	if seconds > wornMovingSeconds {
+		return fmt.Errorf("this video is %.0f seconds long; a moving picture can be up to %d seconds", seconds, wornMovingSeconds)
 	}
 	return nil
 }
-
 
 // readChosenFile reads the file the reader chose whole, naming its size when it is over limit;
 // what names the kind of file in that message, e.g. "a picture"

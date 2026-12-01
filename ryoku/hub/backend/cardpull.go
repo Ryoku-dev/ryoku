@@ -22,7 +22,7 @@ const pullBatchLimit = 200
 // pullClock is this computer's clock; the pull state corrects it by the gate's offset
 var pullClock = time.Now
 
-// pullState is the binder's view of the team service: when the gate last answered and when it
+// pullState is the binder's view of Ryoku's card service: when the gate last answered and when it
 // wants to be asked again (both in the gate's time), the badges and designs it vouched for, and
 // the cards it no longer holds. A badge holder's binder also keeps how many early refreshes the
 // gate said were left on which of its UTC days, and the last proof time it signed, which the
@@ -38,6 +38,9 @@ type pullState struct {
 	HolderLeft int      `json:"holderLeft"`
 	HolderDay  int64    `json:"holderDay"`
 	HolderAt   int64    `json:"holderAt"`
+	// Erased are the cards this pull deleted because their owners deleted them; the gate keeps
+	// saying so, so they need no keeping here
+	Erased []string `json:"-"`
 }
 
 type pullReply struct {
@@ -46,8 +49,10 @@ type pullReply struct {
 	Next    int64        `json:"next"`
 	Records []cardRecord `json:"records"`
 	Gone    []string     `json:"gone"`
-	Badges  []string     `json:"badges"`
-	Designs []string     `json:"designs"`
+	// Erased are the gone cards whose owners deleted them, which leave every binder
+	Erased  []string `json:"erased"`
+	Badges  []string `json:"badges"`
+	Designs []string `json:"designs"`
 	// HolderLeft answers a batch that carried a holder proof: the early refreshes left today
 	HolderLeft *int `json:"holderLeft"`
 }
@@ -179,10 +184,17 @@ func binderPullAdded(id string) (pullState, error) {
 func (s *pullState) pull(ids []string, holder bool) (pullReply, bool, error) {
 	list := s.team()
 	known := map[string]int64{}
+	// held is when each card's cached record was signed, verified now or not: it dates the last
+	// share even once the gate no longer vouches for the card
+	held := map[string]int64{}
 	for _, id := range ids {
 		known[id] = 0
-		if r, _, _, e := recordCached(id, list); e == nil {
+		r, _, _, e := recordCached(id, list)
+		if e == nil {
 			known[id] = r.Updated
+		}
+		if r.ID == id {
+			held[id] = r.Updated
 		}
 	}
 	request := struct {
@@ -200,7 +212,7 @@ func (s *pullState) pull(ids []string, holder bool) (pullReply, bool, error) {
 	if e != nil {
 		return pullReply{}, false, e
 	}
-	reply, e := teamExchange(http.MethodPost, "/v1/cards/batch", "application/json", body, nil, 2<<20)
+	reply, e := cardsExchange(http.MethodPost, "/v1/cards/batch", "application/json", body, nil, 2<<20)
 	local := pullClock().Unix()
 	if e != nil {
 		s.Paused = "offline"
@@ -218,6 +230,9 @@ func (s *pullState) pull(ids []string, holder bool) (pullReply, bool, error) {
 		s.Offset = answer.Now - local
 		s.heard(answer.HolderLeft, answer.Now)
 		s.fold(ids, answer, known)
+		if e := s.erase(ids, append(answer.Erased, recordExpired(answer, held)...)); e != nil {
+			return answer, false, e
+		}
 		return answer, true, nil
 	case http.StatusTooManyRequests, http.StatusServiceUnavailable:
 		var busy struct {
@@ -236,6 +251,55 @@ func (s *pullState) pull(ids []string, holder bool) (pullReply, bool, error) {
 	}
 	s.Paused = "offline"
 	return pullReply{}, false, nil
+}
+
+// recordShareLife is how long a card stays in friends' binders after it was last shared: the gate
+// lets an unchanged record go after it, and a withdrawn or abandoned card goes the same way
+const recordShareLife = 90 * 86400
+
+// recordExpired are the gone cards whose last record was signed more than recordShareLife ago in
+// the gate's time. A card the binder never held a record for was only ever a picture and stays.
+func recordExpired(answer pullReply, held map[string]int64) []string {
+	expired := []string{}
+	for _, id := range answer.Gone {
+		if held[id] > 0 && answer.Now-held[id] > recordShareLife {
+			expired = append(expired, id)
+		}
+	}
+	return expired
+}
+
+// erase deletes the asked-for cards whose owners deleted them or whose share ran out, with
+// every file the binder kept of them. This machine's own card is never one of them, whatever the
+// gate lists; while its device key can't be read nothing is deleted, and the gate says it again
+// next time.
+func (s *pullState) erase(ids, erased []string) error {
+	if len(erased) == 0 {
+		return nil
+	}
+	own := ""
+	seed, e := badgeExistingDeviceSeed()
+	if e == nil {
+		own = cardIDText(badgeDevicePublic(seed))
+		clear(seed)
+	} else if !os.IsNotExist(e) {
+		return nil
+	}
+	for _, id := range erased {
+		if id == own || !slices.Contains(ids, id) || slices.Contains(s.Erased, id) {
+			continue
+		}
+		if e := removeCard(id); e != nil {
+			return e
+		}
+		s.Erased = append(s.Erased, id)
+	}
+	s.Gone = slices.DeleteFunc(s.Gone, func(id string) bool { return slices.Contains(s.Erased, id) })
+	s.Badges = slices.DeleteFunc(s.Badges, func(code string) bool {
+		b, e := badgeParse(code)
+		return e != nil || slices.Contains(s.Erased, b.CardID)
+	})
+	return nil
 }
 
 // fold takes the gate's word for the cards it was asked about and keeps what it said of others
@@ -293,7 +357,7 @@ func pullStoreRecord(r cardRecord, list teamVerifiedList) error {
 			return e
 		}
 	} else if held, e := readBoundedFile(picturePath, recordPictureLimit); e != nil || pictureSHA(held) != r.Picture {
-		picture, status, e := teamGet("/v1/cards/"+r.ID+"/"+r.Picture+".jpg", recordPictureLimit)
+		picture, status, e := cardsGet("/v1/cards/"+r.ID+"/"+r.Picture+".jpg", recordPictureLimit)
 		if e != nil {
 			return e
 		}

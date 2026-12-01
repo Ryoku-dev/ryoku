@@ -48,14 +48,14 @@ Singleton {
     function words(err) {
         var s = String(err || "").trim().replace(/^ryoku-hub:\s*/, "");
         if (/timeout|deadline|timed out/i.test(s))
-            return I18n.tr("The team service took too long. Try again when you are online.");
+            return I18n.tr("Ryoku's servers took too long. Try again when you are online.");
         if (/network|connection|no such host|dial tcp|TLS/i.test(s))
-            return I18n.tr("The team service could not be reached. Check your connection and try again.");
+            return I18n.tr("Ryoku's servers could not be reached. Check your connection and try again.");
         if (/keyring|secret-tool|owner key/i.test(s))
             return I18n.tr("The owner's signing key is not available in the keyring.");
         var refused = /refused the card: (.*)$/i.exec(s);
         if (refused)
-            return I18n.tr("The team service refused your card: %1").replace("%1", refused[1]);
+            return I18n.tr("Ryoku's card service refused your card: %1").replace("%1", refused[1]);
         return s || I18n.tr("The badge tool could not finish. Update Ryoku and try again.");
     }
     function fail(from, err) {
@@ -123,6 +123,13 @@ Singleton {
     function setOnline(on) {
         root.run("online", ["ryoku-hub", "badge", "online", on ? "on" : "off"], function(result) {
             root.status = result;
+        });
+    }
+    // deletes this machine's card from Ryoku's card service and from every friend's binder; the
+    // card goes offline with it
+    function erase() {
+        root.run("erase", ["ryoku-hub", "badge", "erase"], function() {
+            root.message = I18n.tr("Your card was deleted. It disappears from your friends' binders the next time their Ryoku checks for updates.");
         });
     }
     function issue(fields) {

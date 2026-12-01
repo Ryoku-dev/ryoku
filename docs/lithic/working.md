@@ -287,6 +287,7 @@ daemon, and touches nothing on the reader's screen.
        XDG_RUNTIME_DIR="$rt" WAYLAND_DISPLAY="$rt/hubprobe-0" \
        QT_QPA_PLATFORM=wayland QT_WAYLAND_DISABLE_WINDOWDECORATION=1 \
        RYOKU_BUS_CLIENT=hub-probe RYOKU_TEAM_URL=http://127.0.0.1:1 \
+       RYOKU_CARDS_URL=http://127.0.0.1:1 \
        RYOKU_HUB_START=window-style LITHIC_MODE=dark \
        qs -p ryoku/hub/quickshell &
    ```
@@ -295,8 +296,8 @@ daemon, and touches nothing on the reader's screen.
    - `RYOKU_BUS_CLIENT` keeps the probe from registering as Settings, so the
      daemon still sends the reader's `hub open` to their own window
      (`ryoku/shell/plugin/busclient.cpp:63-67`).
-   - `RYOKU_TEAM_URL` points card updates at a dead port, so the probe makes
-     no network calls.
+   - `RYOKU_CARDS_URL` and `RYOKU_TEAM_URL` point card updates and badge
+     reads at a dead port, so the probe makes no network calls.
    - `LITHIC_MODE=dark|light` paints Ryoku's colours; `follow` paints the
      wallpaper's. `LITHIC_DESIGN=material|adwaita|fluent` renders another
      style.

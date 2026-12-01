@@ -14,6 +14,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"time"
 )
@@ -70,7 +71,7 @@ type binderCard struct {
 	Signed        bool             `json:"signed"`
 	Publication   string           `json:"publication,omitempty"`
 	ApprovalState string           `json:"approvalState,omitempty"`
-	// Record is "live" for the owner's verified record from the team service, "kept" for the
+	// Record is "live" for the owner's verified record from Ryoku's card service, "kept" for the
 	// last one verified after the service let it go, and empty for the shared picture alone
 	Record        string `json:"record"`
 	RecordUpdated int64  `json:"recordUpdated"`
@@ -179,6 +180,9 @@ func addCard(path string) (binderCard, error) {
 	if err != nil {
 		return binderCard{}, err
 	}
+	if slices.Contains(s.Erased, entry.ID) {
+		return binderCard{}, fmt.Errorf("its owner deleted this card, so it can't be added")
+	}
 	if s.Checked == 0 {
 		entry.BadgeCheck = "offline"
 	}
@@ -221,7 +225,7 @@ func entryForDesign(d codedDesign, levels [][]int) binderCard {
 	}
 }
 
-// storedCards reads the binder as shared, before any record from the team service
+// storedCards reads the binder as shared, before any record from Ryoku's card service
 func storedCards() ([]binderCard, error) {
 	cards := []binderCard{}
 	files, err := os.ReadDir(cardsDir())
@@ -275,18 +279,45 @@ func removeCard(id string) error {
 	if !validCardID(id) {
 		return fmt.Errorf("invalid card id: %s", id)
 	}
+	// the approved animation's hero files carry their digest, so every one of them goes
+	if err := removePrefixed(cardsDir(), id+"-approved-"); err != nil {
+		return err
+	}
 	for _, ext := range []string{".json", ".png", "-record.png"} {
 		if err := os.Remove(filepath.Join(cardsDir(), id+ext)); err != nil && !os.IsNotExist(err) {
 			return err
 		}
 	}
-	// the friend's record and picture leave with their card
+	// the friend's record, picture and approved animation leave with their card
 	cache, err := teamCacheDir()
 	if err != nil {
 		return err
 	}
+	if err := removePrefixed(cache, "animation-"+id+"-"); err != nil {
+		return err
+	}
 	for _, ext := range []string{".json", ".jpg"} {
 		if err := os.Remove(filepath.Join(cache, "record-"+id+ext)); err != nil && !os.IsNotExist(err) {
+			return err
+		}
+	}
+	return nil
+}
+
+// removePrefixed deletes the files in dir whose names start with prefix
+func removePrefixed(dir, prefix string) error {
+	files, err := os.ReadDir(dir)
+	if os.IsNotExist(err) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	for _, file := range files {
+		if !strings.HasPrefix(file.Name(), prefix) {
+			continue
+		}
+		if err := os.Remove(filepath.Join(dir, file.Name())); err != nil && !os.IsNotExist(err) {
 			return err
 		}
 	}

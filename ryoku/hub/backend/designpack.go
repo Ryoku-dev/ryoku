@@ -17,7 +17,7 @@ const designZipLimit int64 = 8 << 20
 const designTotalLimit int64 = 24 << 20
 const designJSONLimit int64 = 64 << 10
 
-var designFilePattern = regexp.MustCompile(`^[a-z0-9][a-z0-9_-]{0,31}\.(png|webp|jpg|jpeg)$`)
+var designFilePattern = regexp.MustCompile(`^[a-z0-9][a-z0-9_-]{0,31}\.(png|webp|jpg|jpeg|gif)$`)
 
 type designPack struct {
 	files map[string][]byte

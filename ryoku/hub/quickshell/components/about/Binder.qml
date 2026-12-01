@@ -20,10 +20,10 @@ Item {
     property bool inspecting: false
     property string error: ""
     property string message: ""
-    // the last pull of friends' card records, in the team service's epoch seconds
+    // the last pull of friends' card records, in the card service's epoch seconds
     property real checked: 0
     property real next: 0
-    // "", "busy", "daily" or "offline": why the last pull did not reach the team service
+    // "", "busy", "daily" or "offline": why the last pull did not reach the card service
     property string paused: ""
     // a badge holder's binder: the early refreshes the gate has left them today (-1 before it has
     // said), and when, at the gate's UTC midnight, they come back
@@ -107,10 +107,10 @@ Item {
     readonly property string pulse: {
         var line = "";
         if (root.paused === "daily")
-            line = root.early ? I18n.tr("The team service has used up today's requests, for badges too. Your cards stay as you last saw them; Refresh asks again.")
+            line = root.early ? I18n.tr("Ryoku's card service has used up today's requests, for badges too. Your cards stay as you last saw them; Refresh asks again.")
                 : I18n.tr("Card updates are paused for today. Your cards stay as you last saw them. They resume at %1.").replace("%1", root.clock(root.next));
         else if (root.paused === "busy")
-            line = root.early ? I18n.tr("The team service turned this check away as too many at once. Press Refresh to ask again.")
+            line = root.early ? I18n.tr("Ryoku's card service turned this check away as too many at once. Press Refresh to ask again.")
                 : I18n.tr("Too many checks at once. Try again in a minute.");
         else if (root.paused === "offline")
             line = I18n.tr("Card updates could not be checked. Your cards stay as you last saw them. Connect and press Refresh.");
@@ -142,7 +142,8 @@ Item {
         if (entry.record === "live")
             return I18n.tr("Live card: when they change it, your binder shows it.");
         if (entry.record === "kept")
-            return I18n.tr("This card is no longer online: its owner turned it off or hasn't changed it in 3 months. This is the last version you got.");
+            return I18n.tr("This card is no longer online: its owner turned it off. This is the last version you got. It leaves your binder on %1, three months after it was last shared.")
+                .replace("%1", new Date((Number(entry.recordUpdated || 0) + 90 * 86400) * 1000).toLocaleDateString(Qt.locale(), Locale.ShortFormat));
         return I18n.tr("This card is a picture. It changes only when they send you a new one.");
     }
 

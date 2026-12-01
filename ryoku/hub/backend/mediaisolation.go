@@ -23,7 +23,12 @@ import (
 const mediaOutputLimit = 32 << 20
 const mediaFrameLimit = 96
 const mediaPixelLimit int64 = 96_000_000
-const mediaDeadline = 30 * time.Second
+
+// Every asset gets its own decode budget, so one large animation in a pack cannot
+// starve the next. mediaDeadline is the whole-pack cap callers put around several
+// assets (designcanonical.go), the inspector's own 180-second container deadline.
+const mediaAssetDeadline = 30 * time.Second
+const mediaDeadline = 180 * time.Second
 
 type inspectedMedia struct {
 	Data      []byte `json:"data"`
@@ -198,7 +203,7 @@ func inspectMedia(ctx context.Context, raw []byte, allowVideo bool) (inspectedMe
 	if kind.video {
 		args = append(args, "video")
 	}
-	ctx, cancel := context.WithTimeout(ctx, mediaDeadline)
+	ctx, cancel := context.WithTimeout(ctx, mediaAssetDeadline)
 	defer cancel()
 	cmd := mediaCommand(ctx, bwrap, args)
 	cmd.Stdin = bytes.NewReader(raw)

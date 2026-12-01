@@ -58,7 +58,7 @@ type badgeStatusResult struct {
 	// WornError says why the worn design no longer passes the pack checks, so it is not drawn
 	WornError   string `json:"wornError,omitempty"`
 	DesignError string `json:"designError,omitempty"`
-	// Online is whether this machine keeps its card on the team service for friends' binders
+	// Online is whether this machine keeps its card on Ryoku's card service for friends' binders
 	Online bool `json:"online"`
 	// Styles are the built-in card styles this badge's login owns, and so the only ones the
 	// studio offers
@@ -292,6 +292,13 @@ func badgeCommand(args []string) error {
 			return e
 		}
 		out, e := badgeStatus(false)
+		if e != nil {
+			return e
+		}
+		return printJSON(out)
+	case "erase":
+		// Settings and the uninstaller only: deletes the card from friends' binders
+		out, e := badgeErase(args[1:])
 		if e != nil {
 			return e
 		}

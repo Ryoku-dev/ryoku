@@ -57,7 +57,7 @@ type cardAccountSelection struct {
 
 func cardAccountHash(raw []byte) string { s := sha256.Sum256(raw); return hex.EncodeToString(s[:]) }
 func cardAccountGate() (string, error) {
-	raw, e := teamURL()
+	raw, e := cardsURL()
 	if e != nil {
 		return "", e
 	}
@@ -219,6 +219,10 @@ func cardAccountPrepareSubmission(ctx context.Context, kind, path string) (any, 
 	} else {
 		return nil, errors.New("Submission kind must be design or hero")
 	}
+	// the exact bytes that will be uploaded, under the inspector's own input policy
+	if e = submissionPrecheck(kind, raw); e != nil {
+		return nil, e
+	}
 	if e = cardAccountOriginalInventory(raw, original); e != nil {
 		return nil, e
 	}
@@ -351,6 +355,10 @@ func cardAccountSubmit(ctx context.Context, expectedNonce, expectedSHA string, c
 		return nil, errors.New("Prepared archive changed; inspect it again")
 	}
 	if e = cardAccountCheckDraftArchive(raw, d); e != nil {
+		return nil, e
+	}
+	// a draft prepared by an older build has not passed the inspector's policy yet
+	if e = submissionPrecheck(d.Kind, raw); e != nil {
 		return nil, e
 	}
 	seed, e := badgeDeviceSeed()

@@ -14,17 +14,25 @@ import (
 	"time"
 )
 
+// The gate answers on two hostnames: team.ryoku.dev for org members' badges and team designs,
+// cards.ryoku.dev for everyone's live cards, Creator designs, submissions and card safety
 func teamURL() (string, error) {
-	s := os.Getenv("RYOKU_TEAM_URL")
+	return gateURL("RYOKU_TEAM_URL", "https://team.ryoku.dev")
+}
+func cardsURL() (string, error) {
+	return gateURL("RYOKU_CARDS_URL", "https://cards.ryoku.dev")
+}
+func gateURL(env, fallback string) (string, error) {
+	s := os.Getenv(env)
 	if s == "" {
-		return "https://team.ryoku.dev", nil
+		return fallback, nil
 	}
 	u, e := url.Parse(s)
 	if e != nil || u.Host == "" || u.User != nil || u.RawQuery != "" || u.Fragment != "" || (u.Path != "" && u.Path != "/") {
-		return "", errors.New("invalid team URL")
+		return "", fmt.Errorf("invalid %s", env)
 	}
 	if u.Scheme != "https" && (u.Scheme != "http" || (u.Hostname() != "127.0.0.1" && u.Hostname() != "localhost")) {
-		return "", errors.New("team URL requires HTTPS or loopback HTTP")
+		return "", fmt.Errorf("%s requires HTTPS or loopback HTTP", env)
 	}
 	return strings.TrimRight(s, "/"), nil
 }
@@ -35,6 +43,24 @@ func teamSend(method, path, contentType string, body []byte, header http.Header,
 	reply, e := teamExchange(method, path, contentType, body, header, limit)
 	return reply.body, reply.status, e
 }
+func teamExchange(method, path, contentType string, body []byte, header http.Header, limit int64) (teamReply, error) {
+	base, e := teamURL()
+	if e != nil {
+		return teamReply{}, e
+	}
+	return gateExchange(base, method, path, contentType, body, header, limit)
+}
+func cardsGet(path string, limit int64) ([]byte, int, error) {
+	reply, e := cardsExchange(http.MethodGet, path, "", nil, nil, limit)
+	return reply.body, reply.status, e
+}
+func cardsExchange(method, path, contentType string, body []byte, header http.Header, limit int64) (teamReply, error) {
+	base, e := cardsURL()
+	if e != nil {
+		return teamReply{}, e
+	}
+	return gateExchange(base, method, path, contentType, body, header, limit)
+}
 
 // teamReply carries the gate's clock with its answer, so a record can be stamped in the
 // gate's time when this computer's clock is off
@@ -44,14 +70,12 @@ type teamReply struct {
 	date   time.Time
 }
 
-func teamExchange(method, path, contentType string, body []byte, header http.Header, limit int64) (teamReply, error) {
-	base, e := teamURL()
-	if e != nil {
-		return teamReply{}, e
-	}
+func gateExchange(base, method, path, contentType string, body []byte, header http.Header, limit int64) (teamReply, error) {
 	if !strings.HasPrefix(path, "/") || strings.HasPrefix(path, "//") {
-		return teamReply{}, errors.New("invalid team path")
+		return teamReply{}, errors.New("invalid gate path")
 	}
+	// errors name the hostname that failed, so a reader can tell the card service from the team's
+	host := strings.TrimPrefix(strings.TrimPrefix(base, "https://"), "http://")
 	req, e := http.NewRequest(method, base+path, bytes.NewReader(body))
 	if e != nil {
 		return teamReply{}, e
@@ -73,7 +97,7 @@ func teamExchange(method, path, contentType string, body []byte, header http.Hea
 	reply.date, _ = http.ParseTime(resp.Header.Get("Date"))
 	// Cloudflare's bot check answers before the gate does, with a page meant for a browser
 	if resp.Header.Get("Cf-Mitigated") == "challenge" {
-		return reply, errTeamChallenged
+		return reply, fmt.Errorf("%s: %w: try again in a few minutes, and tell the Ryoku team if it keeps happening", host, errGateChallenged)
 	}
 	b, e := io.ReadAll(io.LimitReader(resp.Body, limit+1))
 	if e != nil {
@@ -82,15 +106,15 @@ func teamExchange(method, path, contentType string, body []byte, header http.Hea
 	if int64(len(b)) > limit {
 		// the gate's own answers are small; a large refusal is a page from in front of it
 		if resp.StatusCode < 200 || resp.StatusCode > 299 {
-			return reply, fmt.Errorf("team.ryoku.dev could not be reached (HTTP %d): try again later", resp.StatusCode)
+			return reply, fmt.Errorf("%s could not be reached (HTTP %d): try again later", host, resp.StatusCode)
 		}
-		return reply, fmt.Errorf("team response exceeds %d bytes", limit)
+		return reply, fmt.Errorf("%s response exceeds %d bytes", host, limit)
 	}
 	reply.body = b
 	return reply, nil
 }
 
-var errTeamChallenged = errors.New("team.ryoku.dev's protection held this request back: try again in a few minutes, and tell the Ryoku team if it keeps happening")
+var errGateChallenged = errors.New("protection held this request back")
 
 // teamRefusal is the gate's reason for refusing a request, or its HTTP status without one
 func teamRefusal(reply teamReply) string {

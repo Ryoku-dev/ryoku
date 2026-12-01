@@ -22,7 +22,7 @@ func cardAnimationFetch(id string) (cardAnimationPublication, int, error) {
 	if !cardAnimationUUID.MatchString(id) {
 		return p, 0, errors.New("invalid publication id")
 	}
-	raw, status, e := teamGet("/v1/published-designs/"+id, 64<<10)
+	raw, status, e := cardsGet("/v1/published-designs/"+id, 64<<10)
 	if e != nil {
 		return p, status, e
 	}
@@ -39,7 +39,7 @@ func cardAnimationSelectVerify(ctx context.Context, gate, publicationID string) 
 	if err := ctx.Err(); err != nil {
 		return err
 	}
-	configured, err := teamURL()
+	configured, err := cardsURL()
 	if err != nil {
 		return err
 	}
@@ -119,7 +119,7 @@ func cardAnimationSync(d codedDesign, picturePath string) (handled, synced bool,
 	if id == "" {
 		return false, false, nil
 	}
-	configured, e := teamURL()
+	configured, e := cardsURL()
 	if e != nil || strings.TrimRight(configured, "/") != strings.TrimRight(gate, "/") {
 		return true, false, errors.New("selected publication gate does not match configured gate")
 	}
@@ -173,7 +173,7 @@ func cardAnimationSync(d codedDesign, picturePath string) (handled, synced bool,
 	}
 	header := make(http.Header)
 	header.Set("Authorization", "Bearer "+token)
-	reply, e := teamExchange(http.MethodPut, "/v1/cards/"+r.ID, "application/json", raw, header, 4096)
+	reply, e := cardsExchange(http.MethodPut, "/v1/cards/"+r.ID, "application/json", raw, header, 4096)
 	if e != nil {
 		return true, false, e
 	}
@@ -201,14 +201,14 @@ func cardAnimationDownload(r cardRecord, p cardAnimationPublication) ([]byte, []
 	if _, _, e := cardAnimationProof(p, r); e != nil {
 		return nil, nil, e
 	}
-	raw, status, e := teamGet("/v1/published-designs/"+r.Publication+"/canonical", designZipLimit)
+	raw, status, e := cardsGet("/v1/published-designs/"+r.Publication+"/canonical", designZipLimit)
 	if e != nil {
 		return nil, nil, e
 	}
 	if status != http.StatusOK || pictureSHA(raw) != r.CanonicalSHA {
 		return nil, nil, errors.New("certified package unavailable or changed")
 	}
-	poster, status, e := teamGet("/v1/published-designs/"+r.Publication+"/poster", cardAnimationPosterLimit)
+	poster, status, e := cardsGet("/v1/published-designs/"+r.Publication+"/poster", cardAnimationPosterLimit)
 	if e != nil {
 		return nil, nil, e
 	}

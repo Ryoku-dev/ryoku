@@ -16,7 +16,7 @@ import (
 	"time"
 )
 
-// fakeGate answers like team.ryoku.dev: one batch for many cards, record pictures, and device
+// fakeGate answers like cards.ryoku.dev: one batch for many cards, record pictures, and device
 // signed publishing and withdrawal
 type fakeGate struct {
 	t        *testing.T
@@ -38,13 +38,16 @@ type fakeGate struct {
 	puts                 int
 	deletes              int
 	pictureGets          int
+	// erased holds the tombstones of cards their owners deleted; erases counts the erase calls
+	erased map[string]bool
+	erases int
 }
 
 func newFakeGate(t *testing.T) *fakeGate {
-	g := &fakeGate{t: t, now: time.Now().Unix(), records: map[string]cardRecord{}, pictures: map[string][]byte{}}
+	g := &fakeGate{t: t, now: time.Now().Unix(), records: map[string]cardRecord{}, pictures: map[string][]byte{}, erased: map[string]bool{}}
 	srv := httptest.NewServer(http.HandlerFunc(g.serve))
 	t.Cleanup(srv.Close)
-	t.Setenv("RYOKU_TEAM_URL", srv.URL)
+	t.Setenv("RYOKU_CARDS_URL", srv.URL)
 	return g
 }
 
@@ -82,17 +85,20 @@ func (g *fakeGate) serve(w http.ResponseWriter, r *http.Request) {
 			g.block(w)
 			return
 		}
-		records, gone := []any{}, []string{}
+		records, gone, erased := []any{}, []string{}, []string{}
 		for id, known := range ask.Cards {
 			record, ok := g.records[id]
 			if !ok {
 				gone = append(gone, id)
+				if g.erased[id] {
+					erased = append(erased, id)
+				}
 			} else if record.Updated > known {
 				records = append(records, record)
 			}
 		}
 		maps.Copy(reply, map[string]any{"v": 1, "now": g.now, "next": next, "records": append(records, g.extra...),
-			"gone": gone, "badges": append([]string{}, g.badges...), "designs": append([]string{}, g.designs...)})
+			"gone": gone, "erased": erased, "badges": append([]string{}, g.badges...), "designs": append([]string{}, g.designs...)})
 		json.NewEncoder(w).Encode(reply)
 	case r.Method == http.MethodGet && strings.HasSuffix(rest, ".jpg"):
 		g.pictureGets++
@@ -141,6 +147,30 @@ func (g *fakeGate) serve(w http.ResponseWriter, r *http.Request) {
 		g.deletes++
 		delete(g.records, id)
 		json.NewEncoder(w).Encode(map[string]string{"id": id})
+	case r.Method == http.MethodPost && rest == "erase":
+		var erase struct {
+			ID     string `json:"id"`
+			At     int64  `json:"at"`
+			Sig    string `json:"sig"`
+			Device string `json:"device"`
+		}
+		json.NewDecoder(r.Body).Decode(&erase)
+		device, _ := base64.StdEncoding.DecodeString(erase.Device)
+		payload, e := recordDeletePayload(erase.ID, erase.At)
+		sig, _ := base64.StdEncoding.DecodeString(erase.Sig)
+		if e != nil || erase.ID != id || len(device) != 32 || cardIDText(device) != id || r.Header.Get("Content-Type") != "application/json" ||
+			!verifyDomain(device, "ryoku-card-erase-v1", payload, sig) || erase.At > g.now+600 || erase.At < g.now-600 {
+			w.WriteHeader(http.StatusBadRequest)
+			json.NewEncoder(w).Encode(map[string]string{"error": "Invalid erase signature"})
+			return
+		}
+		if verifyDomain(device, "ryoku-card-delete-v1", payload, sig) {
+			g.t.Error("an erase signature also withdraws")
+		}
+		g.erases++
+		delete(g.records, id)
+		g.erased[id] = true
+		json.NewEncoder(w).Encode(map[string]any{"id": id, "erased": true})
 	default:
 		http.NotFound(w, r)
 	}
@@ -335,7 +365,9 @@ func TestBinderPullsEveryCardInOneBatch(t *testing.T) {
 		t.Fatal("an older record replaced a newer one, or a badge outlived the gate's word", c)
 	}
 
-	// the gate lets the live card go after three idle months: the binder keeps its last copy
+	// the owner takes the live card offline a day after its last share: the binder keeps its copy
+	// until three months after that share
+	g.now = 1001 + 86400
 	delete(g.records, liveID)
 	g.extra = nil
 	makeDue(t)
@@ -513,7 +545,7 @@ func TestBinderPullTimingComesFromTheGate(t *testing.T) {
 	}
 
 	g.now = midnight + 86400 + 1
-	t.Setenv("RYOKU_TEAM_URL", "http://127.0.0.1:1")
+	t.Setenv("RYOKU_CARDS_URL", "http://127.0.0.1:1")
 	if view = listed(t); view.Paused != "offline" || view.Next != midnight+86400 || view.Cards[0].Name != "record words" || view.Cards[0].Record != "live" {
 		t.Fatal("offline binder", view)
 	}

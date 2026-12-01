@@ -211,8 +211,9 @@ func TestCardCodeBodyBudgetAndClipping(t *testing.T) {
 
 func setCardMachine(t *testing.T) [8]byte {
 	t.Helper()
-	// Binder tests must never reach team.ryoku.dev or a real device key.
+	// Binder tests must never reach Ryoku's gate or a real device key.
 	t.Setenv("RYOKU_TEAM_URL", "http://127.0.0.1:1")
+	t.Setenv("RYOKU_CARDS_URL", "http://127.0.0.1:1")
 	t.Setenv("XDG_CACHE_HOME", t.TempDir())
 	t.Setenv("XDG_DATA_HOME", t.TempDir())
 	id, err := ownCardID()

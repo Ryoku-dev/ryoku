@@ -8,7 +8,7 @@ import (
 
 // cardStyleOwners says whose each built-in card style is: a style is one badge holder's own look,
 // never a choice for every holder, and other holders make theirs through a team design. Keys are
-// style ids, values lowercase GitHub logins. team.ryoku.dev keeps the same table
+// style ids, values lowercase GitHub logins. The card gate keeps the same table
 // (CARD_STYLE_OWNERS in release/team-badges/src/codec.js); the shared test vectors compare them.
 var cardStyleOwners = map[string][]string{
 	"stand": {"neur0map"},

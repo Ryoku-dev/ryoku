@@ -317,7 +317,7 @@ func recordSync(args []string) (bool, error) {
 		if e != nil {
 			return false, e
 		}
-		reply, e := teamExchange(http.MethodPut, "/v1/cards/"+record.ID, "application/json", raw, nil, 4096)
+		reply, e := cardsExchange(http.MethodPut, "/v1/cards/"+record.ID, "application/json", raw, nil, 4096)
 		if e != nil {
 			return false, e
 		}
@@ -347,7 +347,7 @@ func recordSync(args []string) (bool, error) {
 			time.Sleep(recordRetryWait)
 			continue
 		}
-		return false, fmt.Errorf("the team service refused the card: %s", reason)
+		return false, fmt.Errorf("Ryoku's card service refused the card: %s", reason)
 	}
 }
 func recordStorePicture(id string, raw []byte) (string, error) {

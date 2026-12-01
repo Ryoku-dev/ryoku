@@ -15,8 +15,8 @@ import (
 	"testing"
 )
 
-// designWearGate is a stand-in team service: its list, the approved packs it serves, and every
-// request body a machine sent it
+// designWearGate is a stand-in gate on both hostnames: the team's list and approved packs, the
+// card service's record writes, and every request body a machine sent either
 type designWearGate struct {
 	mu     sync.Mutex
 	wire   teamWireList
@@ -72,6 +72,7 @@ func designWearMachine(t *testing.T, role byte) (*designWearGate, badgeInfo, []b
 	}))
 	t.Cleanup(srv.Close)
 	t.Setenv("RYOKU_TEAM_URL", srv.URL)
+	t.Setenv("RYOKU_CARDS_URL", srv.URL)
 	if e = badgeActivate(code); e != nil {
 		t.Fatal(e)
 	}
@@ -306,7 +307,7 @@ func TestDesignWearNeverPublished(t *testing.T) {
 		}
 		if bytes.Contains(body, []byte("Private")) || bytes.Contains(body, []byte(designWornDir())) ||
 			bytes.Contains(body, design) || bytes.Contains(body, emblem) {
-			t.Fatal("the worn design reached the team service in", path)
+			t.Fatal("the worn design reached the gate in", path)
 		}
 	}
 	if !put {

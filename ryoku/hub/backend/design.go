@@ -111,10 +111,18 @@ func designLuminance(c string) float64 {
 	return rgb[0]*0.2126 + rgb[1]*0.7152 + rgb[2]*0.0722
 }
 func designImage(raw []byte, name string) (int, int, int64, error) {
-	if filepath.Ext(name) == ".webp" {
+	switch filepath.Ext(name) {
+	case ".webp":
 		info, err := parseWebP(raw)
 		// Partial animation updates still decode to full canvases for display.
 		return info.Width, info.Height, int64(len(info.Frames)) * int64(info.Width) * int64(info.Height), err
+	case ".gif":
+		// The card inspector accepts GIF art, and Qt plays it like WebP.
+		if kind, err := sniffPicture(raw); err != nil || kind.ext != "gif" {
+			return 0, 0, 0, fmt.Errorf("image kind does not match extension")
+		}
+		g, err := inspectGIF(raw)
+		return g.width, g.height, int64(len(g.frames)) * int64(g.width) * int64(g.height), err
 	}
 	cfg, kind, err := image.DecodeConfig(bytes.NewReader(raw))
 	if err != nil {

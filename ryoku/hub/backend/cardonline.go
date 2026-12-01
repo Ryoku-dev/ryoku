@@ -25,7 +25,7 @@ func recordStatePath() (string, error) {
 	return filepath.Join(dir, "record.sha256"), nil
 }
 
-// recordOnline is whether this machine keeps its card on the team service: only once its owner
+// recordOnline is whether this machine keeps its card on Ryoku's card service: only once its owner
 // turns it on, badge or not
 func recordOnline() (bool, error) {
 	dir, e := badgeDataDir()
@@ -62,7 +62,7 @@ func recordDeletePayload(id string, at int64) ([]byte, error) {
 	return binary.BigEndian.AppendUint64(raw, uint64(at)), nil
 }
 
-// recordWithdraw takes this machine's card off the team service; friends keep the copy they have
+// recordWithdraw takes this machine's card off Ryoku's card service; friends keep the copy they have
 func recordWithdraw() error {
 	seed, e := badgeDeviceSeed()
 	if e != nil {
@@ -80,7 +80,7 @@ func recordWithdraw() error {
 		if e != nil {
 			return e
 		}
-		reply, e := teamExchange(http.MethodDelete, "/v1/cards/"+id, "application/json", body, nil, 4096)
+		reply, e := cardsExchange(http.MethodDelete, "/v1/cards/"+id, "application/json", body, nil, 4096)
 		if e != nil {
 			return e
 		}
@@ -92,7 +92,7 @@ func recordWithdraw() error {
 			at = reply.date.Unix()
 			continue
 		}
-		return fmt.Errorf("the team service kept the card online: %s", teamRefusal(reply))
+		return fmt.Errorf("Ryoku's card service kept the card online: %s", teamRefusal(reply))
 	}
 }
 

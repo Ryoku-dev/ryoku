@@ -263,12 +263,12 @@ func TestCardAccountTransportNeverRedirectsSecrets(t *testing.T) {
 }
 func TestCardAccountSelectionAndStateIsolation(t *testing.T) {
 	t.Setenv("XDG_DATA_HOME", t.TempDir())
-	t.Setenv("RYOKU_TEAM_URL", "https://team.example")
+	t.Setenv("RYOKU_CARDS_URL", "https://cards.example")
 	gate, id, e := cardApprovedPublication(context.Background())
-	if e != nil || id != "" || gate != "https://team.example" {
+	if e != nil || id != "" || gate != "https://cards.example" {
 		t.Fatalf("empty selection: %q %q %v", gate, id, e)
 	}
-	good := cardAccountSelection{"https://team.example", "12345678-abcd-1234-abcd-123456789abc"}
+	good := cardAccountSelection{"https://cards.example", "12345678-abcd-1234-abcd-123456789abc"}
 	if e = cardAccountWrite("publication.json", good); e != nil {
 		t.Fatal(e)
 	}
@@ -276,7 +276,7 @@ func TestCardAccountSelectionAndStateIsolation(t *testing.T) {
 	if e != nil || id != good.ID {
 		t.Fatal("valid selection refused", e)
 	}
-	t.Setenv("RYOKU_TEAM_URL", "https://other.example")
+	t.Setenv("RYOKU_CARDS_URL", "https://other.example")
 	if _, _, e = cardApprovedPublication(context.Background()); e == nil {
 		t.Fatal("cross-origin selection accepted")
 	}

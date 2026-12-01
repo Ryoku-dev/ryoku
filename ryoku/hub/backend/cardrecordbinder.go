@@ -34,6 +34,8 @@ func listCards(refresh bool) (binderView, error) {
 	if e != nil {
 		return binderView{}, e
 	}
+	// cards their owners deleted left the binder in this pull
+	cards = slices.DeleteFunc(cards, func(c binderCard) bool { return slices.Contains(s.Erased, c.ID) })
 	list := s.team()
 	for i := range cards {
 		cards[i] = recordEnrichCard(cards[i], s, list)

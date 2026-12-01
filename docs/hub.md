@@ -56,16 +56,38 @@ over the design. `ryoku/ui` Tokens rounds the shell's own surfaces with the
 design. Settings once had colours of its own (`hub.colours`, `hub.contrast`,
 `hub.tint`, under Customise on Home); `ryoku doctor` carries them into these.
 
-## Card studio Account
+## Ryoku Account
 
-The card studio's **Account** tab handles browser sign-in, current online-card
-disclosures, linking this device, Creator status and signed submissions. The
-existing offline picture and design tools stay independent of it.
+**Ryoku Account** is the line under Home in the sidebar (`pages/RyokuAccount.qml`,
+`schema/ryoku-account.js`), the way a system's own account leads its settings. It
+says what the account is for and opens the website (`https://ai.ryoku.dev`) for
+the rest:
 
-Set `RYOKU_ACCOUNTS_URL` to the registered Account server origin, sign in through
-the system browser, then read and accept the current disclosures on the website.
-Linking shows the account, device card ID, service and expiry before asking for
-the exact `LINK <cardID>` confirmation, and unlinking leaves offline cards alone
+- **Your account**: the username signed in (never the email address), or Sign
+  in. Signing in opens the system browser on a code; the page polls for the
+  approval only while it shows. The `ra_` account ID stays hidden behind Show
+  ID, so a screenshot does not hand it to someone who would quote it to
+  support as theirs; it grants nothing on its own.
+- **Live cards**: your system card kept online and shown on friends' desktops,
+  live and animated. Only the sharer needs an account; Creator is $3 a month
+  before tax, sold through Link (Get Creator opens the website's Cards page).
+  **This computer** links this computer's card in one click once Creator is
+  active and the account and online-card terms are accepted on the website;
+  without Creator it reads Needs Creator, since a link only shows the card live
+  while Creator is active. Unlink asks first.
+- **Ryoku Ember**: the account holds Ember's credits. Ember is a service of its
+  own and works without Ryoku, so its credits are managed on its website.
+
+Settings signs in to Ryoku's own account service, `https://ai.ryoku.dev`;
+`RYOKU_ACCOUNTS_URL` points it at another one, such as a local test server. While
+signed out, **This computer** reads Sign in to link. Link asks the service for a
+challenge bound to this account, card and origin, and signs it with the exact
+`LINK <cardID>` confirmation the service discloses; the private seed never
+leaves the computer, and unlinking leaves offline cards alone.
+
+The card studio's **Submit** tab sends a design or picture for online review under
+the account, and leads to the Ryoku Account page while signed out. The offline
+picture and design tools stay independent of it.
 
 Submissions start with a local design folder or ZIP, or a PNG, JPEG, GIF or WebP.
 The local sandbox checks every asset before a preview is shown, then the separate
@@ -431,7 +453,7 @@ and export packs the first frame as `hero.png`.
 **Card styles are personal.** A built-in card style is one badge holder's own
 look, never a choice every holder gets: each belongs to GitHub logins in one
 table, `cardStyleOwners` in `backend/cardstyles.go` (`stand`: neur0map), which
-team.ryoku.dev keeps word for word as `CARD_STYLE_OWNERS`; the shared test
+the card gate keeps word for word as `CARD_STYLE_OWNERS`; the shared test
 vectors compare the two. Logins match without case. Nobody may wear or copy
 another holder's style. Every other badge holder makes their own look through a
 card design: wear it on their own machine at once, or send it with **Save for
@@ -583,7 +605,7 @@ added file or a broken picture stops it being drawn, and `wornError` says why.
 It shows on this machine's own card only: Home, the studio and the expanded
 card. Copy and Save make a picture of that card, so they show it, by your
 choice. It is never published: the live card record and its still are drawn
-without it, nothing of it goes to team.ryoku.dev, and friends' binders show the
+without it, nothing of it goes to Ryoku's servers, and friends' binders show the
 classic card. **Stop wearing** (`ryoku-hub design unwear`) removes it. A badge
 revoked or missing on this machine stops it too.
 
@@ -646,15 +668,25 @@ than ten minutes off, it is stamped again in the gate's time from its `Date`
 header; when a gate replica hasn't seen a badge published a moment ago, it is
 sent again six seconds later. Any other refusal is shown with the gate's
 reason. A sync or status error clears itself once the next one succeeds.
-team.ryoku.dev deletes a record nobody has changed in 90 days; binders keep the
+cards.ryoku.dev deletes a record nobody has changed in 90 days; binders keep the
 copy they have.
+
+**Two hostnames.** Ryoku's gate answers on two hostnames. `cards.ryoku.dev` is
+the card service: everyone's live cards, Creator designs, submissions, reviews
+and card safety. `team.ryoku.dev` serves only org members who hold a signed
+badge certificate: the badge list, issuing and revoking badges, and team design
+packs. The backend reaches them through `cardsURL()` and `teamURL()`
+(`backend/teamhttp.go`); `RYOKU_CARDS_URL` and `RYOKU_TEAM_URL` point them at
+another HTTPS origin, or a loopback gate for tests. A failed request names the
+hostname that failed. A submission and its approved publication are bound to
+the cards origin.
 
 A card with a style is published as a version 3 record (version 4 when it
 carries words too). It has the version 2 fields plus `style`, signed with the
 domain `ryoku-card-v3` over the version 2 payload, then the style's byte length
 as two big-endian bytes, then the style in UTF-8. Only a machine whose badge's
 login owns the style builds one. A classic card stays version 2 and never says
-`classic`. team.ryoku.dev refuses a styled record from a machine without an
+`classic`. cards.ryoku.dev refuses a styled record from a machine without an
 active badge, and from one whose badges' logins don't own the style ("This card
 style belongs to another badge holder"); it withholds and deletes a stored one
 once its badges stop owning the style. A binder draws a friend's style only when
@@ -676,8 +708,8 @@ name goes only with the Stand style. Words may not hold markup (`<`, `>`, `&`),
 control or format characters (bidi overrides and isolates, zero-width spaces
 and joiners, the soft hyphen), line or paragraph separators, private-use
 characters, non-characters, Hangul fillers, the replacement character or
-spaces at either end, and must be in NFC: team.ryoku.dev and the binder apply
-the same rule. Changing the words publishes the card again. team.ryoku.dev
+spaces at either end, and must be in NFC: cards.ryoku.dev and the binder apply
+the same rule. Changing the words publishes the card again. cards.ryoku.dev
 refuses a worded record from a machine without an active badge, and withholds
 and deletes it as it does a styled one. A friend's binder shows the words only
 when the gate vouches for an active badge on that card whose device signed the
@@ -696,7 +728,7 @@ clock change on the reader's machine buys no extra check, and the gate rate
 limits checks per address on its side. A badge holder's **Refresh** may check
 early: it asks at once, whatever the next check time or a pause says, with a
 proof signed by the badge's device over the badge id, the proof's time and the
-exact batch (`ryoku-pull-v2`). team.ryoku.dev gives each badge ten early
+exact batch (`ryoku-pull-v2`). cards.ryoku.dev gives each badge ten early
 refreshes per UTC day, counted on its side per badge id, so neither the clock,
 the time zone, a reinstall nor a second address buys more; an early refresh
 skips the schedule and the per-address limits, and the gate takes each proof

@@ -330,7 +330,7 @@ credentials that delete off-host backups.
 ### Owner and Mika review
 
 The existing Account frontend implements a restricted searchable review panel;
-the intended team origin is `team.ryoku.dev`, not an already-authorized public
+the intended card origin is `cards.ryoku.dev`, not an already-authorized public
 deployment. It presents certified full-card animation, source-frame evidence,
 asset inventory and inspection/attestation details. ZIP download is an explicit
 evidence action before decision, never automatic execution or rendering of a
@@ -434,9 +434,11 @@ authority immediately and prevents stale sessions from recreating the Account
 
 Durable cleanup purges Account-owned hosted content, cancels only separately
 bound future Creator/Ember renewals and deletes the configured Clerk identity,
-it preserves local cards/keys and billing/security receipts without inventing a
-refund, website 200 returns `{deleted:true,localCardsPreserved:true}` only when
-cleanup finishes, 202 explicitly means closed with retryable cleanup pending
+it erases every card ever linked to the Account, revoked devices included, so
+each card and its designs leave friends' binders, the closing machine keeps its
+own device key and billing/security receipts stay without inventing a refund,
+website 200 returns only when cleanup finishes, 202 explicitly means closed with
+retryable cleanup pending
 
 `POST /internal/inspection/accounts/close` uses the distinct Account-to-Gate
 bearer and exact audience, not worker or Mika credentials, the Gate snapshots
@@ -511,6 +513,34 @@ A new independent self-signed static card also uploaded after Account closure
 without Account authorization, Creator or Ember, the temporary real webhook
 endpoint was removed and its relay/proof credentials cleaned after recording
 the private delivery evidence, no active public/production endpoint is implied
+
+### Deleting a card from friends' binders
+
+Users are told: if you delete your Ryoku Account or uninstall Ryoku, your card
+and its designs are deleted and disappear from your friends' binders the next
+time their Ryoku checks for updates; if Ryoku is removed without its uninstaller
+or while offline, they are removed when the card expires, three months after it
+was last shared
+
+- `POST /v1/cards/<id>/erase` is device-signed like the withdrawal but under its
+  own `ryoku-card-erase-v1` domain, so a withdrawal signature never erases, and
+  carries the device public key so it works after a withdrawal or expiry; it
+  writes a tombstone holding only the id, `erased` and its time, purges the
+  card's picture, published designs and pending submissions, and repeats with 200
+- Account closure writes the same erased tombstones for every card it snapshots
+- The batch pull answers `erased`, a subset of `gone`; a binder deletes each
+  listed card with its record, picture, animation cache and approved hero, and
+  refuses to add it back, it never deletes this machine's own card whatever the
+  gate lists
+- A plain `gone` card whose held record was signed more than ninety days before
+  the gate's time is deleted the same way, which covers expiry, withdrawal and an
+  uninstall without network; a card the binder never held a record for was only
+  a picture and stays
+- Settings offers "Delete my card from friends" in the card's sharing controls,
+  and the uninstaller runs `ryoku-hub badge erase --if-any` as the desktop user
+  before removing packages, capped at 25 seconds; offline or failing it prints
+  that the card leaves friends' binders three months after it was last shared
+- Unlinking a computer from the Account deletes nothing
 
 ### Withdrawal, recovery and snapshots
 

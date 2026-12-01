@@ -152,7 +152,7 @@ Column {
             }
             Plaque { kind: "quiet"; text: I18n.tr("Stop wearing"); visible: !!Badge.worn; enabled: root.idle; busy: Badge.job === "unwear"; onClicked: Badge.unwear() }
         }
-        Note { visible: !Badge.design; text: I18n.tr("A worn design stays on this machine's card. It is never sent to friends or the team service.") }
+        Note { visible: !Badge.design; text: I18n.tr("A worn design stays on this machine's card. It is never sent to friends or Ryoku's servers.") }
         TextField {
             id: output
             width: parent.width

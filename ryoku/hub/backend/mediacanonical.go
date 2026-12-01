@@ -126,7 +126,7 @@ func inspectGIF(raw []byte) (gifLayout, error) {
 			total += p.delay
 			g.frames = append(g.frames, p)
 			control = nil
-			if len(g.frames) > mediaFrameLimit || int64(g.width)*int64(g.height)*int64(len(g.frames)) > mediaPixelLimit || total > maxMovingSeconds*1000 {
+			if len(g.frames) > mediaFrameLimit || int64(g.width)*int64(g.height)*int64(len(g.frames)) > mediaPixelLimit || total > wornMovingSeconds*1000 {
 				return g, fmt.Errorf("GIF: animation exceeds frame, composited-pixel or duration budget")
 			}
 		default:
@@ -156,7 +156,7 @@ func mediaPreflight(raw []byte, kind pictureKind) error {
 				total += webp24(c.body[12:15])
 			}
 		}
-		if total > maxMovingSeconds*1000 {
+		if total > wornMovingSeconds*1000 {
 			return fmt.Errorf("WebP: animation duration exceeds 60 seconds")
 		}
 	case "png", "jpg":
@@ -516,7 +516,7 @@ func canonicalMedia(raw []byte, allowVideo bool) (inspectedMedia, error) {
 			}
 			// Existing badge-only video remains local, but no original container is
 			// handed to Qt: strip audio/attachments/metadata and encode one bounded stream.
-			if err = workerTool("ffmpeg", "-nostdin", "-v", "error", "-y", "-threads", "1", "-filter_threads", "1", "-protocol_whitelist", "file", "-i", "/tmp/input", "-map", "0:v:0", "-an", "-sn", "-dn", "-map_metadata", "-1", "-t", strconv.Itoa(maxMovingSeconds), "-vf", "scale=w='min(1600,iw)':h='min(1600,ih)':force_original_aspect_ratio=decrease", "-c:v", "libvpx-vp9", "-threads", "1", "-b:v", "1M", "-frames:v", "1800", "-f", "webm", "/tmp/video.webm"); err != nil {
+			if err = workerTool("ffmpeg", "-nostdin", "-v", "error", "-y", "-threads", "1", "-filter_threads", "1", "-protocol_whitelist", "file", "-i", "/tmp/input", "-map", "0:v:0", "-an", "-sn", "-dn", "-map_metadata", "-1", "-t", strconv.Itoa(wornMovingSeconds), "-vf", "scale=w='min(1600,iw)':h='min(1600,ih)':force_original_aspect_ratio=decrease", "-c:v", "libvpx-vp9", "-threads", "1", "-b:v", "1M", "-frames:v", "1800", "-f", "webm", "/tmp/video.webm"); err != nil {
 				return out, err
 			}
 			out.Data, err = readBoundedFile("/tmp/video.webm", maxMovingBytes)

@@ -31,13 +31,13 @@ func TestTeamExchangeExplainsPagesFromInFrontOfTheGate(t *testing.T) {
 				_, _ = w.Write([]byte(page))
 			}))
 			defer srv.Close()
-			t.Setenv("RYOKU_TEAM_URL", strings.Replace(srv.URL, "127.0.0.1", "localhost", 1))
-			_, err := teamExchange(http.MethodPut, "/v1/cards/0123456789abcdef", "application/json", []byte("{}"), nil, 4096)
+			t.Setenv("RYOKU_CARDS_URL", strings.Replace(srv.URL, "127.0.0.1", "localhost", 1))
+			_, err := cardsExchange(http.MethodPut, "/v1/cards/0123456789abcdef", "application/json", []byte("{}"), nil, 4096)
 			if err == nil || !strings.Contains(err.Error(), c.want) || strings.Contains(err.Error(), "exceeds") {
 				t.Fatalf("error = %v, want one saying %q", err, c.want)
 			}
-			if c.challenge && !errors.Is(err, errTeamChallenged) {
-				t.Fatalf("a bot check is not errTeamChallenged: %v", err)
+			if c.challenge && !errors.Is(err, errGateChallenged) {
+				t.Fatalf("a bot check is not errGateChallenged: %v", err)
 			}
 		})
 	}
