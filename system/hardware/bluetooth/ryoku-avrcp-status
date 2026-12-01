@@ -127,8 +127,12 @@ def register_one(bus, player, adapter):
 
 
 def register_all(bus, player):
-    for path in adapters(bus):
+    paths = adapters(bus)
+    if not paths:
+        return False
+    for path in paths:
         register_one(bus, player, path)
+    return True
 
 
 POLL_MS = 400
@@ -137,7 +141,6 @@ PLAYERCTL_MS = 1000
 
 def watch_playerctl(player, on_first):
     """Read playerctl off the D-Bus loop. A hung player cannot stall BlueZ."""
-    started = {"done": False}
 
     def start():
         try:
@@ -166,8 +169,9 @@ def watch_playerctl(player, on_first):
                 ok = False
             if ok:
                 player.set_status(stdout or "")
-            if not started["done"] and on_first():
-                started["done"] = True
+            # Keep asking until an adapter is actually registered. An empty
+            # BlueZ object tree is not success, and a later failure clears it.
+            on_first()
             GLib.timeout_add(POLL_MS, start)
 
         GLib.timeout_add(PLAYERCTL_MS, kill_if_hung)
@@ -181,22 +185,35 @@ def main():
     dbus.mainloop.glib.DBusGMainLoop(set_as_default=True)
     bus = dbus.SystemBus()
     player = StatusPlayer(bus)
+    registered = {"ok": False, "warned": False}
+
+    def try_register():
+        if registered["ok"]:
+            return True
+        try:
+            registered["ok"] = register_all(bus, player)
+        except dbus.exceptions.DBusException as err:
+            registered["ok"] = False
+            if not registered["warned"]:
+                registered["warned"] = True
+                print(f"register: {err}", flush=True)
+        return registered["ok"]
 
     def interfaces_added(path, ifaces):
         if MEDIA not in ifaces:
             return
         try:
             register_one(bus, player, path)
+            registered["ok"] = True
         except dbus.exceptions.DBusException as err:
+            registered["ok"] = False
             print(f"register {path}: {err}", flush=True)
 
     def bluez_owner(name, old, new):
         if name != BLUEZ or not new:
             return
-        try:
-            register_all(bus, player)
-        except dbus.exceptions.DBusException as err:
-            print(f"register: {err}", flush=True)
+        registered["ok"] = False
+        try_register()
 
     bus.add_signal_receiver(
         interfaces_added,
@@ -210,19 +227,7 @@ def main():
         dbus_interface="org.freedesktop.DBus",
         path="/org/freedesktop/DBus",
     )
-    warned = {"done": False}
-
-    def registered_once():
-        try:
-            register_all(bus, player)
-        except dbus.exceptions.DBusException as err:
-            if not warned["done"]:
-                warned["done"] = True
-                print(f"register: {err}", flush=True)
-            return False
-        return True
-
-    watch_playerctl(player, registered_once)
+    watch_playerctl(player, try_register)
     GLib.MainLoop().run()
 
 
