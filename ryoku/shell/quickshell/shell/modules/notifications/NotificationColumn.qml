@@ -281,7 +281,11 @@ PanelWindow {
             id: popupDelegate
 
             required property var entry
+            // a card still leaving outlives its notification, which the server
+            // deletes once it is closed: it has no lifespan left to count
             readonly property int lifespanMs: {
+                if (!popupDelegate.entry)
+                    return 0;
                 const ttl = Notifs.popupTtl(popupDelegate.entry);
                 return ttl < 0 ? 0 : ttl;
             }

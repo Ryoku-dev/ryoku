@@ -11,79 +11,64 @@ Scope {
     property url retainedEntry: ""
     property string retainedId: ""
     property bool retainedPrimaryHosted: false
-    property int retries: 0
-    property bool retryReady: true
 
     readonly property bool primaryScreen: root.modelData
         && ShellState.screens.length > 0
         && ShellState.screens[0].name === root.modelData.name
     readonly property bool shouldHost: !root.retainedPrimaryHosted || root.primaryScreen
 
+    // Each scene field is set before retainedEntry: the entry change loads the
+    // scene at once, and a load that fails right away must already see the id
+    // it reports broken.
     function syncActiveScene() {
         if (Shells.activePending) {
             if (String(root.retainedEntry) !== "" || !Shells.pendingExpired || String(Shells.fallbackEntry) === "")
                 return;
-            root.retainedEntry = Shells.fallbackEntry;
             root.retainedId = Shells.fallbackId;
             root.retainedPrimaryHosted = Shells.fallbackItem.frameHost === "primary";
+            root.retainedEntry = Shells.fallbackEntry;
             return;
         }
-        root.retainedEntry = Shells.activeEntry;
         root.retainedId = Shells.active;
         root.retainedPrimaryHosted = Shells.primaryHosted;
+        root.retainedEntry = Shells.activeEntry;
     }
 
-    function injectModelData() {
-        if (sceneLoader.item)
-            sceneLoader.item.modelData = root.modelData;
+    // modelData goes in as an initial property, so a scene may declare it
+    // `required`. The same url again only refreshes that property, it does not
+    // reload.
+    function loadScene() {
+        sceneLoader.setSource(root.retainedEntry, { modelData: root.modelData });
     }
 
     Component.onCompleted: root.syncActiveScene()
-    onModelDataChanged: root.injectModelData()
+    onRetainedEntryChanged: root.loadScene()
+    onModelDataChanged: {
+        if (sceneLoader.item)
+            sceneLoader.item.modelData = root.modelData;
+        root.loadScene();
+    }
 
+    // A scene that fails is broken for this session: the Loader keeps the failed
+    // component and the engine its failed compile, so loading the same file again
+    // fails the same way. Its first error hands the screen to the fallback. An
+    // item still being prepared never gets here; Shells holds its entry back
+    // until it is.
     Loader {
         id: sceneLoader
 
-        active: root.retryReady && root.shouldHost && root.retainedEntry !== ""
-        source: root.retainedEntry
+        active: root.shouldHost && root.retainedEntry !== ""
 
-        onLoaded: {
-            root.retries = 0;
-            root.injectModelData();
-        }
         onStatusChanged: {
-            if (status !== Loader.Error || root.retainedId === "")
-                return;
-            if (root.retries < 10) {
-                root.retries++;
-                retryTimer.restart();
-                return;
-            }
-            const brokenId = root.retainedId;
-            root.retries = 0;
-            Qt.callLater(Shells.markBroken, brokenId);
-        }
-    }
-
-    Timer {
-        id: retryTimer
-
-        interval: 800
-        onTriggered: {
-            root.retryReady = false;
-            Qt.callLater(() => root.retryReady = true);
+            if (status === Loader.Error && root.retainedId !== "")
+                Qt.callLater(Shells.markBroken, root.retainedId);
         }
     }
 
     Connections {
         target: Shells
 
-        function onActiveChanged() {
-            root.retries = 0;
-            retryTimer.stop();
-            root.retryReady = true;
-            root.syncActiveScene();
-        }
+        function onActiveChanged() { root.syncActiveScene(); }
         function onActiveEntryChanged() { root.syncActiveScene(); }
         function onActivePendingChanged() { root.syncActiveScene(); }
         function onPendingExpiredChanged() { root.syncActiveScene(); }

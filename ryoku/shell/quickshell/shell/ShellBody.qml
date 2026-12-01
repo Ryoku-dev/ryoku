@@ -984,12 +984,14 @@ Scope {
                 root.toggleSurface(id);
                 return;
             }
+            // quicksettings is the left sidebar's key; its host listens for "sidebar-left", as toggleSurface routes it
+            const surface = id === "quicksettings" ? "sidebar-left" : id;
             if (mon && mon.length > 0)
-                ShellState.requestSurface(id, mon, undefined);
+                ShellState.requestSurface(surface, mon, undefined);
             else
-                ShellState.requestSurfaceActive(id, undefined);
+                ShellState.requestSurfaceActive(surface, undefined);
         }
-        function closeSurface(mon: string, id: string): void { ShellState.closeSurface(id, mon); }
+        function closeSurface(mon: string, id: string): void { ShellState.closeSurface(id === "quicksettings" ? "sidebar-left" : id, mon); }
         function keyringPrompt(payload: string): void {
             Keyring.apply(payload);
             ShellState.keyringPromptChanged(Keyring.promptId);

@@ -288,6 +288,14 @@ Singleton {
             root.brokenId = root.active;
     }
 
+    // Called a turn after a subshell's extras fail: a host's Loader fails inside
+    // subshellEntry's own change notification, and writing brokenSubshellId
+    // there re-enters the subshellEntry binding.
+    function markSubshellBroken(id) {
+        if (String(id || "") === root.subshell)
+            root.brokenSubshellId = root.subshell;
+    }
+
     function requestSync() {
         syncDebounce.restart();
     }

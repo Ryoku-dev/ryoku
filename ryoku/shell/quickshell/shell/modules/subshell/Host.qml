@@ -32,8 +32,9 @@ Scope {
                 id: surface
                 active: host.selected
                 onStatusChanged: if (status === Loader.Error) {
-                    console.warn("Subshell extras failed to load:", Shells.subshell);
-                    Shells.brokenSubshellId = Shells.subshell;
+                    const failed = Shells.subshell;
+                    console.warn("Subshell extras failed to load:", failed);
+                    Qt.callLater(Shells.markSubshellBroken, failed);
                 }
             }
         }

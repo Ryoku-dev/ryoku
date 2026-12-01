@@ -435,7 +435,7 @@ Item {
         if (pw <= 0 || ph <= 0)
             return Scheme.wallLstar;
         const l = Scheme.lstarAt(slot.x / pw, slot.y / ph, slot.width / pw, slot.height / ph);
-        return slot.bg === "none" ? l : Scheme.overLstar(l, backing.color);
+        return slot.bg === "none" ? l : Scheme.overLstar(l, backing.fill);
     }
     Binding {
         target: slot.item

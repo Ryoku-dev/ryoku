@@ -324,6 +324,13 @@ Singleton {
         }
 
         onNotification: function(n) {
+            // Another NotificationServer starting (Stage's, on first use)
+            // re-offers every live notification; one this shell already holds
+            // only needs tracking again, not a second banner and chime.
+            if (n.lastGeneration && root.arrivalMs[n.id] !== undefined) {
+                n.tracked = true;
+                return;
+            }
             const mirrored = root.isKdeConnectNotification(n)
             if (mirrored && Phone.KdeConnectService.considerTransferNotification(n)) {
                 n.tracked = false

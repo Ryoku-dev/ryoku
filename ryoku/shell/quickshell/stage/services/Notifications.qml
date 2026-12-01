@@ -415,7 +415,11 @@ Singleton {
         // The vendored Stage service stores image metadata but has no image
         // renderer. Current iRiS bridges to shell.services.Notifs instead.
         imageSupported: false
-        keepOnReload: false
+        // This server starts whenever Stage is first used, often after the
+        // shell's own has tracked notifications. Starting without keepOnReload
+        // deletes every live notification under that server, without a closed
+        // signal; keeping them re-offers each one to both servers instead.
+        keepOnReload: true
         persistenceSupported: true
 
         onNotification: (notification) => {
