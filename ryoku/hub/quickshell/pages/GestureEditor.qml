@@ -224,16 +224,19 @@ Item {
         return "";
     }
 
-    // A one-way direction starts on its own end. A two-way direction keeps both
-    // ends until one box is chosen. Anything else starts on Volume up, so a
-    // sideways flick is saved as one command instead of a row the writer skips.
+    // An explicit Volume up or Volume down stays put when the direction changes.
+    // A one-way direction starts on its own end only when no end is chosen yet.
+    // A two-way direction keeps both ends until one box is chosen. Anything else
+    // starts on Volume up, so a sideways flick is one command.
     function preferredVolumeStep(direction, mode) {
+        if (mode === "up" || mode === "down")
+            return mode;
         var one = root.oneWayStep(direction);
         if (one)
             return one;
         if (root.twoWayDirection(direction))
-            return mode === "up" || mode === "down" || mode === "both" ? mode : "both";
-        return mode === "down" ? "down" : "up";
+            return "both";
+        return "up";
     }
 
     function volumeError(g) {
