@@ -70,6 +70,10 @@ Item {
         exclude: root.focusKey ? [root.focusKey] : []
     }
     readonly property int railCount: railModel.count
+    // A running scan keeps the rail's space even before it finds anything, so
+    // the first result fills a window that is already there instead of
+    // growing the card.
+    readonly property bool railShown: root.adapterOn && (root.railCount > 0 || root.discovering)
 
     property string busyAddr: ""
     property string errorText: ""
@@ -334,7 +338,7 @@ Item {
         // rail label, only when a hero already leads.
         Text {
             width: parent.width
-            visible: root.adapterOn && root.focusDev !== null && root.railCount > 0
+            visible: root.focusDev !== null && root.railShown
             text: root.discovering ? I18n.tr("OTHER · SCANNING") : I18n.tr("OTHER DEVICES")
             color: root.inkDim
             font.family: Theme.mono
@@ -344,67 +348,80 @@ Item {
 
         // DEVICE RAIL. Its height is fixed while scanning so devices arriving
         // never grow the card; otherwise it fits its rows up to the same cap.
-        ListView {
-            id: railList
-            readonly property real cap: 196 * root.s
+        Item {
             width: parent.width
             height: root.discovering ? railList.cap : Math.min(railList.contentHeight, railList.cap)
-            visible: root.adapterOn && root.railCount > 0
-            clip: true
-            boundsBehavior: Flickable.StopAtBounds
-            model: railModel
-            section.property: "group"
-            section.delegate: Text {
-                required property string section
-                width: ListView.view ? ListView.view.width : 0
-                topPadding: 3 * root.s
-                bottomPadding: 4 * root.s
-                text: railModel.groupLabel(section).toUpperCase()
-                color: root.inkDim
-                font.family: Theme.mono
-                font.pixelSize: 8.5 * root.s
-                font.letterSpacing: 1.5
-            }
-            spacing: 5 * root.s
-            delegate: Item {
-                id: railRow
-                required property string key
-                required property int count
-                width: ListView.view ? ListView.view.width : 0
-                height: 24 * root.s
+            visible: root.railShown
 
-                DeviceChip {
-                    visible: railRow.key !== "unnamed:toggle"
-                    width: parent.width
-                    height: 24 * root.s
-                    dev: railRow.key !== "unnamed:toggle" ? railModel.device(railRow.key) : null
+            Text {
+                anchors.centerIn: parent
+                visible: railList.count === 0
+                text: I18n.tr("Looking for devices…")
+                color: root.inkDim
+                font.family: Theme.fontPrimary
+                font.pixelSize: 11 * root.s
+            }
+
+            ListView {
+                id: railList
+                readonly property real cap: 196 * root.s
+                anchors.fill: parent
+                clip: true
+                boundsBehavior: Flickable.StopAtBounds
+                model: railModel
+                section.property: "group"
+                section.delegate: Text {
+                    required property string section
+                    width: ListView.view ? ListView.view.width : 0
+                    topPadding: 3 * root.s
+                    bottomPadding: 4 * root.s
+                    text: railModel.groupLabel(section).toUpperCase()
+                    color: root.inkDim
+                    font.family: Theme.mono
+                    font.pixelSize: 8.5 * root.s
+                    font.letterSpacing: 1.5
                 }
-                // the unnamed devices' fold: the whole row is the button
-                Item {
-                    visible: railRow.key === "unnamed:toggle"
-                    width: parent.width
+                spacing: 5 * root.s
+                delegate: Item {
+                    id: railRow
+                    required property string key
+                    required property int count
+                    width: ListView.view ? ListView.view.width : 0
                     height: 24 * root.s
-                    Rectangle {
-                        anchors.fill: parent
-                        radius: 3 * root.s
-                        color: foldHover.hovered ? Qt.rgba(root.ink.r, root.ink.g, root.ink.b, 0.08) : "transparent"
-                        border.width: Theme.borderWidth
-                        border.color: root.line
+
+                    DeviceChip {
+                        visible: railRow.key !== "unnamed:toggle"
+                        width: parent.width
+                        height: 24 * root.s
+                        dev: railRow.key !== "unnamed:toggle" ? railModel.device(railRow.key) : null
                     }
-                    Text {
-                        anchors.fill: parent
-                        anchors.leftMargin: 7 * root.s
-                        anchors.rightMargin: 7 * root.s
-                        verticalAlignment: Text.AlignVCenter
-                        text: (railRow.count === 1 ? I18n.tr("1 unnamed device") : I18n.tr("%1 unnamed devices").arg(railRow.count))
-                            + " \u00b7 " + (root.showUnnamed ? I18n.tr("Hide") : I18n.tr("Show"))
-                        color: root.inkDim
-                        font.family: Theme.fontPrimary
-                        font.pixelSize: 11 * root.s
-                        elide: Text.ElideRight
+                    // the unnamed devices' fold: the whole row is the button
+                    Item {
+                        visible: railRow.key === "unnamed:toggle"
+                        width: parent.width
+                        height: 24 * root.s
+                        Rectangle {
+                            anchors.fill: parent
+                            radius: 3 * root.s
+                            color: foldHover.hovered ? Qt.rgba(root.ink.r, root.ink.g, root.ink.b, 0.08) : "transparent"
+                            border.width: Theme.borderWidth
+                            border.color: root.line
+                        }
+                        Text {
+                            anchors.fill: parent
+                            anchors.leftMargin: 7 * root.s
+                            anchors.rightMargin: 7 * root.s
+                            verticalAlignment: Text.AlignVCenter
+                            text: (railRow.count === 1 ? I18n.tr("1 unnamed device") : I18n.tr("%1 unnamed devices").arg(railRow.count))
+                                + " \u00b7 " + (root.showUnnamed ? I18n.tr("Hide") : I18n.tr("Show"))
+                            color: root.inkDim
+                            font.family: Theme.fontPrimary
+                            font.pixelSize: 11 * root.s
+                            elide: Text.ElideRight
+                        }
+                        HoverHandler { id: foldHover; cursorShape: Qt.PointingHandCursor }
+                        MouseArea { anchors.fill: parent; onClicked: root.showUnnamed = !root.showUnnamed }
                     }
-                    HoverHandler { id: foldHover; cursorShape: Qt.PointingHandCursor }
-                    MouseArea { anchors.fill: parent; onClicked: root.showUnnamed = !root.showUnnamed }
                 }
             }
         }
@@ -413,7 +430,7 @@ Item {
         Column {
             width: parent.width
             spacing: 7 * root.s
-            visible: root.adapterOn && root.focusDev === null && root.railCount === 0
+            visible: root.adapterOn && root.focusDev === null && !root.railShown
             topPadding: 6 * root.s
             bottomPadding: 4 * root.s
             GlyphIcon {
