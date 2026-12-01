@@ -104,6 +104,11 @@
   without a logout.
 
 ### Fixed
+- **Connections > Bluetooth stays put while it scans.** Devices are grouped
+  under headings (connected, paired, then nearby by kind), keep their place
+  and the list keeps its scroll as more are found, and the unnamed ones fold
+  behind one row you can open. Devices known only by their address no longer
+  sort in among the named ones (`pages/ConnectionsPage.qml`).
 - **Typing in the Keybinds search no longer flashes the shortcut cards.**
   The search rebuilds its cards on every keystroke, and the grid placed them
   a frame or two late, so each key showed every card stacked at the top left

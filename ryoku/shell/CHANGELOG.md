@@ -663,6 +663,23 @@
 - Clipboard history and Starred can be navigated and acted on from the keyboard. Tab switches panes; arrows, Page Up/Down, Home/End and Ctrl+J/K or Ctrl+N/P move the selection; Enter copies, Ctrl/Alt+S toggles a star, and Delete removes an item.
 
 ### Fixed
+- **The bar's Bluetooth card keeps its size while scanning.** The devices under
+  the hero sit in a list that holds a fixed height while a scan runs and
+  scrolls, instead of a chip grid that grew with every device found. They are
+  grouped by kind with full names, keep their place as more are found, and the
+  unnamed ones fold behind one row you can open; devices known only by their
+  address no longer pass for named ones (`modules/bar/popouts/BluetoothPopout.qml`).
+- **The frame bar's Bluetooth menu keeps its size while scanning.** Discovered
+  devices sit in a fixed window that scrolls instead of growing the menu with
+  every device found. They are grouped by kind, keep their place as more are
+  found, and the unnamed ones fold behind one row you can open; paired devices
+  list connected ones first (`modules/bar/framebars/menus/MenuBluetooth.qml`).
+- **The sidebar's Bluetooth page keeps its size while scanning.** Nearby
+  devices sit in a fixed window that scrolls instead of growing the page a row
+  at a time until it filled the screen. They are grouped by kind (audio, mice
+  and keyboards, phones, computers, other), stay in place as more are found,
+  and the unnamed ones fold behind one row you can open
+  (`modules/sidebar/cards/SystemBluetoothPage.qml`).
 - **Image notifications keep their full body, actions and bottom edge visible.**
   A thumbnail that finishes loading can no longer leave the popup surface at
   the card's shorter pre-image height

@@ -3,6 +3,7 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import Quickshell.Io
 import shell.services
+import Ryoku.Ui
 import Ryoku.Ui.Singletons
 import ".."
 
@@ -19,6 +20,8 @@ Item {
     readonly property bool scanning: root.adapter !== null && root.adapterEnabled && root.adapter.discovering
     property var discoveryAdapter: null
     property string busyAddress: ""
+    // list the unnamed nearby devices under their fold row; folded again each time the page opens
+    property bool showUnnamed: false
     property string errorText: ""
     readonly property bool busy: linkProcess.running
     readonly property bool motionAllowed: root.active && !Tokens.reduceMotion && !Motion.reduce
@@ -27,7 +30,6 @@ Item {
         ? BluetoothPower.devices.filter(device => !!device) : []
     readonly property var connectedDevices: root.devices.filter(device => device && device.connected)
     readonly property var pairedDevices: root.devices.filter(device => device && !device.connected && (device.paired || device.bonded))
-    readonly property var discoveredDevices: root.devices.filter(device => device && !device.connected && !device.paired && !device.bonded)
 
     implicitHeight: content.implicitHeight
     height: implicitHeight
@@ -90,7 +92,11 @@ Item {
         return status;
     }
 
-    onActiveChanged: root.syncDiscovery()
+    onActiveChanged: {
+        if (!root.active)
+            root.showUnnamed = false;
+        root.syncDiscovery();
+    }
     onAdapterChanged: root.syncDiscovery()
     onAdapterEnabledChanged: root.syncDiscovery()
     Component.onCompleted: root.syncDiscovery()
@@ -452,14 +458,69 @@ Item {
                 title: I18n.tr("Nearby devices")
                 status: root.scanning ? I18n.tr("Scanning…") : ""
             }
-            Repeater {
-                model: root.discoveredDevices
-                delegate: DeviceRow { required property var modelData; device: modelData }
-            }
-            EmptyState {
-                visible: root.discoveredDevices.length === 0
-                text: root.scanning ? I18n.tr("Looking for devices… Keep the device nearby and in pairing mode.")
-                    : I18n.tr("No nearby devices found.")
+            // A fixed window that scrolls: a scan in a crowded room used to
+            // grow the page a row at a time until it filled the screen. Rows
+            // are edited in place (BtDeviceModel), grouped by kind, and the
+            // unnamed devices fold behind one row.
+            Item {
+                width: parent.width
+                height: Math.round((72 * 4 + 40) * root.s + Tokens.s3 * root.s * 4)
+
+                ListView {
+                    id: nearbyList
+                    anchors.fill: parent
+                    clip: true
+                    spacing: Tokens.s3 * root.s
+                    boundsBehavior: Flickable.StopAtBounds
+                    model: BtDeviceModel {
+                        id: nearbyModel
+                        devices: root.devices
+                        groups: ["audio", "input", "phone", "computer", "other", "unnamed"]
+                        showUnnamed: root.showUnnamed
+                    }
+                    section.property: "group"
+                    section.delegate: Text {
+                        required property string section
+                        width: ListView.view ? ListView.view.width : 0
+                        topPadding: Tokens.s2 * root.s
+                        bottomPadding: Tokens.s2 * root.s
+                        text: nearbyModel.groupLabel(section).toUpperCase()
+                        color: Tokens.inkMuted
+                        font.family: Tokens.mono
+                        font.pixelSize: Tokens.fMicro * root.s
+                        font.letterSpacing: 1
+                    }
+                    delegate: Loader {
+                        id: nearbyRow
+                        required property string key
+                        required property int count
+                        width: ListView.view ? ListView.view.width : 0
+                        sourceComponent: nearbyRow.key === "unnamed:toggle" ? foldRow : deviceRow
+
+                        Component {
+                            id: deviceRow
+                            DeviceRow { device: nearbyModel.device(nearbyRow.key) }
+                        }
+                        Component {
+                            id: foldRow
+                            BluetoothUnnamedFold {
+                                s: root.s
+                                count: nearbyRow.count
+                                open: root.showUnnamed
+                                onToggled: root.showUnnamed = !root.showUnnamed
+                            }
+                        }
+                    }
+                }
+
+                EmptyState {
+                    anchors.centerIn: parent
+                    width: parent.width
+                    horizontalAlignment: Text.AlignHCenter
+                    visible: nearbyList.count === 0
+                    text: root.scanning ? I18n.tr("Looking for devices… Keep the device nearby and in pairing mode.")
+                        : I18n.tr("No nearby devices found.")
+                }
             }
             SidebarButton {
                 s: root.s

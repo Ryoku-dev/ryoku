@@ -1787,19 +1787,8 @@ Item {
             return n;
         }
 
-        // BlueZ hands the cache out unordered. connected first, then paired,
-        // then named, nameless MACs last; a scan shouldn't churn useful rows.
-        readonly property var devicesSorted: devices.slice().sort(function(a, b) {
-            function rank(d) {
-                if (!d) return 3;
-                if (d.connected) return 0;
-                if (d.paired) return 1;
-                return (d.name && d.name.length) ? 2 : 3;
-            }
-            var r = rank(a) - rank(b);
-            if (r !== 0) return r;
-            return String((a && a.name) || "").localeCompare(String((b && b.name) || ""));
-        })
+        // list the unnamed devices under their fold row; folded again on leaving the tab
+        property bool showUnnamed: false
 
         property string pairingAddress: ""
         property string failedAddress: ""
@@ -2118,32 +2107,95 @@ Item {
                     }
                 }
 
-                Flickable {
+                // Rows are edited in place (BtDeviceModel) rather than rebuilt
+                // and re-sorted on every BlueZ update, so a scan in a crowded
+                // room no longer shuffles the list or resets its scroll. Rows
+                // are grouped (connected, paired, nearby by kind) and the
+                // unnamed devices fold behind one row.
+                ListView {
                     id: devFlick
                     visible: bt.adapterOn && bt.devices.length > 0
                     anchors.top: parent.top
                     anchors.bottom: parent.bottom
                     anchors.left: parent.left
                     anchors.right: parent.right
-                    contentWidth: width
-                    contentHeight: devCol.implicitHeight + 8
                     clip: true
+                    spacing: Tokens.s2
                     boundsBehavior: Flickable.StopAtBounds
                     ScrollBar.vertical: ScrollRail { policy: ScrollBar.AsNeeded }
                     WheelScroll { }
 
-                    Column {
-                        id: devCol
-                        width: devFlick.width - Tokens.s3
-                        spacing: Tokens.s2
+                    model: BtDeviceModel {
+                        id: btModel
+                        devices: bt.devices
+                        showUnnamed: bt.showUnnamed
+                    }
+                    section.property: "group"
+                    section.delegate: Text {
+                        required property string section
+                        width: ListView.view ? ListView.view.width : 0
+                        topPadding: Tokens.s3
+                        bottomPadding: Tokens.s2
+                        text: btModel.groupLabel(section).toUpperCase()
+                        color: Tokens.inkMuted
+                        font.family: Tokens.mono
+                        font.pixelSize: Tokens.fMicro
+                        font.letterSpacing: 1
+                    }
 
-                        Repeater {
-                            model: bt.devicesSorted
+                    delegate: Loader {
+                        id: devSlot
+                        required property string key
+                        required property int count
+                        width: ListView.view ? ListView.view.width - Tokens.s3 : 0
+                        sourceComponent: devSlot.key === "unnamed:toggle" ? btFold : btDevice
 
-                            delegate: Column {
+                        Component {
+                            id: btFold
+                            Rectangle {
+                                width: devSlot.width
+                                height: 44
+                                radius: Tokens.radius
+                                color: foldHov.hovered ? Tokens.tint5 : "transparent"
+                                border.width: Tokens.border
+                                border.color: foldHov.hovered ? Tokens.lineStrong : Tokens.lineSoft
+
+                                HoverHandler { id: foldHov; cursorShape: Qt.PointingHandCursor }
+                                TapHandler { onTapped: bt.showUnnamed = !bt.showUnnamed }
+
+                                Text {
+                                    anchors.left: parent.left
+                                    anchors.leftMargin: Tokens.s3
+                                    anchors.right: foldPill.left
+                                    anchors.rightMargin: Tokens.s3
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    text: devSlot.count === 1 ? I18n.tr("1 unnamed device")
+                                        : I18n.tr("%1 unnamed devices").arg(devSlot.count)
+                                    color: Tokens.inkMuted
+                                    font.family: Tokens.ui
+                                    font.pixelSize: Tokens.fSmall
+                                    font.weight: Font.Medium
+                                    elide: Text.ElideRight
+                                }
+                                // the whole row is the button; a pill that
+                                // toggled too flipped it twice on one click
+                                MiniPill {
+                                    id: foldPill
+                                    anchors.right: parent.right
+                                    anchors.rightMargin: Tokens.s3
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    text: bt.showUnnamed ? I18n.tr("Hide") : I18n.tr("Show")
+                                }
+                            }
+                        }
+
+                        Component {
+                            id: btDevice
+
+                            Column {
                                 id: dev
 
-                                required property var modelData
+                                readonly property var modelData: btModel.device(devSlot.key)
                                 readonly property bool isConnected: modelData ? modelData.connected === true : false
                                 readonly property bool isPaired: modelData ? modelData.paired === true : false
                                 readonly property string addr: (modelData && modelData.address) ? modelData.address : ""
