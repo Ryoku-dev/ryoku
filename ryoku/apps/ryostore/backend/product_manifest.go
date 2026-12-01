@@ -146,7 +146,9 @@ type ProductEntry struct {
 	UpstreamTracked bool     `json:"upstreamTracked,omitempty"`
 	// Origin says where an item's code comes from ("upstream" for a port,
 	// "ryoku-original" for Ryoku's own); carried, not acted on.
-	Origin              string   `json:"origin,omitempty"`
+	Origin string `json:"origin,omitempty"`
+	// License is the item's SPDX licence as the catalogue states it; carried, not acted on.
+	License             string   `json:"license,omitempty"`
 	Tagline             string   `json:"tagline,omitempty"`
 	Icon                string   `json:"icon,omitempty"`
 	Hosts               []string `json:"hosts,omitempty"`
@@ -207,7 +209,7 @@ func (entry *ProductEntry) UnmarshalJSON(data []byte) error {
 		"id": true, "name": true, "version": true, "path": true, "author": true,
 		"summary": true, "description": true, "tags": true, "screenshots": true,
 		"accent": true, "surface": true, "preview": true, "previewRaw": true,
-		"manifest": true, "manifestSha256": true, "official": true, "upstreamTracked": true, "origin": true, "tagline": true,
+		"manifest": true, "manifestSha256": true, "official": true, "upstreamTracked": true, "origin": true, "license": true, "tagline": true,
 		"icon": true, "hosts": true, "lastUpdated": true, "downloadPaused": true,
 		"downloadPauseReason": true, "windowManager": true, "windowManagerReason": true,
 		"packageManagers": true, "packageManagersReason": true, "upstream": true,

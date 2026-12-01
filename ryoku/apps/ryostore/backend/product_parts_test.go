@@ -493,13 +493,15 @@ func contains(values []string, want string) bool {
 	return false
 }
 
-func TestRegistryEntryCarriesOriginAndParts(t *testing.T) {
-	raw := `{"id":"split","origin":"upstream","parts":{"bar":{"bytes":3,"files":2,"name":"Bar"}},"widgets":{"split-widgets":[{"id":"clock","label":"Clock","icon":""}]}}`
+// The old extras store states each row's licence; an unknown field would refuse
+// the whole category, so docks, launchers and the rest would read as empty.
+func TestRegistryEntryCarriesOriginLicenseAndParts(t *testing.T) {
+	raw := `{"id":"split","origin":"upstream","license":"GPL-3.0-only","parts":{"bar":{"bytes":3,"files":2,"name":"Bar"}},"widgets":{"split-widgets":[{"id":"clock","label":"Clock","icon":""}]}}`
 	var entry ProductEntry
 	if err := json.Unmarshal([]byte(raw), &entry); err != nil {
 		t.Fatal(err)
 	}
-	if entry.Origin != "upstream" || entry.Parts[partBar].Files != 2 || entry.Widgets["split-widgets"][0].Label != "Clock" {
+	if entry.Origin != "upstream" || entry.License != "GPL-3.0-only" || entry.Parts[partBar].Files != 2 || entry.Widgets["split-widgets"][0].Label != "Clock" {
 		t.Fatalf("entry = %#v", entry)
 	}
 }
