@@ -327,8 +327,9 @@ FocusScope {
         var c = Registry.categories[index];
         if (!c)
             return;
-        if (c.id === "updates") {
-            hub.navigate("updates", "");
+        // a category of one page (Ryoku Account, Updates) is that page
+        if (c.pages.length === 1) {
+            hub.navigate(c.pages[0], "");
             return;
         }
         var start = hub.categoryStart(c.id);

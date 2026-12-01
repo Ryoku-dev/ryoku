@@ -8,7 +8,6 @@ import Ryoku.Ui.Singletons
 Singleton {
     id: root
     property var status: ({ state: "unread" })
-    property var link: null
     property var draft: null
     property var submission: null
     property string job: ""
@@ -54,7 +53,7 @@ Singleton {
                 root.submission = value.job;
         });
     }
-    function signIn() { root.run(["signin"], function(value) { root.status = value; root.link = null; }); }
+    function signIn() { root.run(["signin"], function(value) { root.status = value; }); }
     function poll() {
         root.run(["poll"], function(value) {
             root.status = value;
@@ -66,18 +65,22 @@ Singleton {
     function signOut() {
         root.run(["signout"], function(value) {
             root.status = value;
-            root.link = null;
             root.draft = null;
             root.submission = null;
         });
     }
     function website() { root.run(["website"], function() { root.message = I18n.tr("Continue in your system browser, then refresh here."); }); }
-    function prepareLink() { root.run(["link"], function(value) { root.link = value; }); }
-    function confirmLink(text) {
-        if (root.link)
-            root.run(["link", root.link.challengeID, text], function() { root.link = null; root.refresh(); });
+    // links this computer's card in one step: the service's challenge is signed with the exact
+    // confirmation it discloses, so the reader's click is the consent
+    function linkNow() {
+        root.run(["link"], function(challenge) {
+            root.run(["link", challenge.challengeID, challenge.confirmation], function() {
+                root.message = I18n.tr("This computer is linked to your Ryoku Account.");
+                root.refresh();
+            });
+        });
     }
-    function unlink(accountID, cardID) { root.run(["unlink", accountID, cardID], function() { root.link = null; root.refresh(); }); }
+    function unlink(accountID, cardID) { root.run(["unlink", accountID, cardID], function() { root.refresh(); }); }
     function prepare(kind, path) {
         root.draft = null;
         root.run(["submission", "prepare", kind, path], function(value) { root.draft = value; });

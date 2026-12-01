@@ -55,7 +55,16 @@ func cardAccountOrigin(raw string) (string, error) {
 	}
 	return scheme + "://" + host, nil
 }
-func cardAccountServer() (string, error) { return cardAccountOrigin(os.Getenv("RYOKU_ACCOUNTS_URL")) }
+
+// Ryoku's own account service; RYOKU_ACCOUNTS_URL points Settings at another one, e.g. a local test server
+const cardAccountDefaultServer = "https://ai.ryoku.dev"
+
+func cardAccountServer() (string, error) {
+	if raw := os.Getenv("RYOKU_ACCOUNTS_URL"); raw != "" {
+		return cardAccountOrigin(raw)
+	}
+	return cardAccountOrigin(cardAccountDefaultServer)
+}
 func cardAccountScope(server string) string {
 	sum := sha256.Sum256([]byte(server))
 	return "ryoku-server-" + hex.EncodeToString(sum[:16])
@@ -329,9 +338,23 @@ type cardAccountToken struct {
 	Error   string `json:"error"`
 }
 type cardAccountIdentity struct {
+	// the email address the service also sends stays out of Settings; the username is shown
 	Account struct {
-		ID string `json:"id"`
+		ID       string `json:"id"`
+		Username string `json:"username"`
 	} `json:"account"`
+	Balance struct {
+		Available int64 `json:"available"`
+	} `json:"balance"`
+	UnitsPerCredit int64 `json:"units_per_credit"`
+}
+
+// credits is the Ember balance in whole credits, or nil when the server sent no unit size
+func (i cardAccountIdentity) credits() any {
+	if i.UnitsPerCredit <= 0 {
+		return nil
+	}
+	return float64(i.Balance.Available) / float64(i.UnitsPerCredit)
 }
 
 func cardAccountEndpoint(raw, issuer string) bool {

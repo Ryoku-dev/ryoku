@@ -24,7 +24,7 @@ Dialog {
     property var binderOpener: null
     // the tab to open on
     property string tab: "picture"
-    readonly property var tabs: ["picture", "adjust", "words", "layout", "share", "badge", "account"]
+    readonly property var tabs: ["picture", "adjust", "words", "layout", "share", "badge", "submit"]
     // what the preview shows; Share always shows the card it copies
     property string view: "card"
     readonly property string shownView: root.tab === "share" || root.tab === "badge" ? "card" : root.view
@@ -379,7 +379,7 @@ Dialog {
             Segmented {
                 id: tabChoice
                 width: parent.width
-                model: [I18n.tr("Picture"), I18n.tr("Adjust"), I18n.tr("Words"), I18n.tr("Layout"), I18n.tr("Share"), I18n.tr("Badge"), I18n.tr("Account")]
+                model: [I18n.tr("Picture"), I18n.tr("Adjust"), I18n.tr("Words"), I18n.tr("Layout"), I18n.tr("Share"), I18n.tr("Badge"), I18n.tr("Submit")]
                 Binding on currentIndex {
                     value: root.tabs.indexOf(root.tab)
                 }
@@ -410,11 +410,11 @@ Dialog {
                         hub: root.hub
                         live: root.opened && root.tab === "badge"
                     }
-                    CardAccountPanel {
-                        visible: root.tab === "account"
+                    CardSubmitTab {
+                        visible: root.tab === "submit"
                         width: parent.width
                         hub: root.hub
-                        live: root.opened && root.tab === "account"
+                        live: root.opened && root.tab === "submit"
                     }
 
                     // Picture: the figure

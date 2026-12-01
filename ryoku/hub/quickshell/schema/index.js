@@ -44,11 +44,13 @@
 .import "style.js" as Style
 .import "installed-apps.js" as InstalledApps
 .import "parts.js" as Parts
+.import "ryoku-account.js" as RyokuAccount
 .import "ItemSchemas.js" as ItemSchemas
 .import "../ShellIndex.js" as ShellIndex
 
 // each migrated page's schema by its registry `file`, so search reaches its rows
 var byFile = {
+    "RyokuAccount": RyokuAccount,
     "Dock": Dock,
     "Subshells": Subshells,
     "DesktopDock": DesktopDock,

@@ -2,7 +2,8 @@
 .import "registry.js" as Registry
 
 // the sheet's numbers, as ryoku.dev numbers its sections: Home is 00, each category its place
-// in the tree (01 Appearance .. 09 Updates), each page its place in its category (01.2)
+// in the tree (01 Ryoku Account, 02 Appearance .. 10 Updates), each page its place in its
+// category (02.2)
 
 function pad(n) {
     return n < 10 ? "0" + n : String(n);

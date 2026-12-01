@@ -2,8 +2,10 @@
 
 // the plate a category's pages carry in their head: a classical sculpture, set as a dither,
 // with the credit its licence asks for. The photographs are ryoku.dev's own plates
-// (ryoku-site shared/ryoku-art-classical.ts), regraded to grey for the dither
+// (ryoku-site shared/ryoku-art-classical.ts and ryoku-art-japan.ts), regraded to grey for the dither
 var plates = {
+    account: { file: "nandaimon-agyo.jpg", credit: "Kongō Rikishi (Agyō), Nandaimon, Tōdai-ji · photo Imaizumi Atsuo et al. · public domain",
+        source: "https://commons.wikimedia.org/wiki/File:Todaiji_Nandaimon_Agy%C5%8D.jpg" },
     appearance: { file: "laocoon.jpg", credit: "Laocoön, Vatican Museums · photo Marie-Lan Nguyen · CC BY 3.0",
         source: "https://commons.wikimedia.org/wiki/File:Laocoon_Pio-Clementino_Inv1059-1064-1067_n6.jpg" },
     desktop: { file: "farnese-atlas.jpg", credit: "Farnese Atlas, MANN Naples · photo Roberto De Martino · public domain",

@@ -311,7 +311,7 @@ func cardAccountStatus(ctx context.Context) (any, error) {
 	_ = cardAccountRead("publication.json", &selection)
 	var job cardAccountJob
 	_ = cardAccountRead("submission.json", &job)
-	return map[string]any{"state": "signed_in", "server": server, "accountID": identity.Account.ID, "cardID": localCardID, "consent": consent, "creator": creator, "devices": devices, "selection": selection.ID, "job": job}, nil
+	return map[string]any{"state": "signed_in", "server": server, "accountID": identity.Account.ID, "username": identity.Account.Username, "credits": identity.credits(), "cardID": localCardID, "consent": consent, "creator": creator, "devices": devices, "selection": selection.ID, "job": job}, nil
 }
 func cardAccountPrepareLink(ctx context.Context) (any, error) {
 	server, token, e := cardAccountAccess(ctx)

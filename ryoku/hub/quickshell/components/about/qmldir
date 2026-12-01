@@ -4,7 +4,7 @@ CardFigure 1.0 CardFigure.qml
 CardStore 1.0 CardStore.qml
 SystemCard 1.0 SystemCard.qml
 CardShare 1.0 CardShare.qml
-CardAccountPanel 1.0 CardAccountPanel.qml
+CardSubmitTab 1.0 CardSubmitTab.qml
 CardSubmissionPanel 1.0 CardSubmissionPanel.qml
 BadgeTab 1.0 BadgeTab.qml
 Binder 1.0 Binder.qml

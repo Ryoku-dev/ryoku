@@ -1,7 +1,9 @@
 .pragma library
 
-// rail order; pages in their list order
+// rail order; pages in their list order. Ryoku Account and Updates are single pages, each
+// drawn as a line of its own: the account under Home, Updates at the sidebar's foot
 var categories = [
+    { id: "account", label: "Ryoku Account", glyph: "account_circle", pages: ["ryoku-account"] },
     { id: "appearance", label: "Appearance", glyph: "palette",
       pages: ["style", "wallpaper-colours", "bar", "dock", "launcher", "window-style", "fonts-icons", "animations", "lock-screen"] },
     { id: "desktop", label: "Desktop", glyph: "dashboard",
@@ -25,6 +27,9 @@ var ryogamiTheme = ["ryogami", "wallpaper", "settings", "colours"];
 var ryogamiWallpaper = ["ryogami", "wallpaper", "settings"];
 
 var pages = {
+    "ryoku-account": { title: "Ryoku Account", category: "account", file: "RyokuAccount",
+        keywords: ["ryoku account", "account", "sign in", "online", "cards", "live card", "share card", "friends", "animated card",
+                   "creator", "subscription", "ember", "ember credits", "credits", "billing", "ai.ryoku.dev"] },
     "style": { title: "Style", category: "appearance", file: "Style",
         keywords: ["style", "design", "design language", "look", "material", "material you", "lithic", "adwaita", "gnome", "fluent", "windows 11", "rounded", "shape", "colour scheme"] },
     "wallpaper-colours": { title: "Wallpaper & colours", category: "appearance", handoff: ryogamiTheme,
@@ -146,7 +151,8 @@ var aliases = {
     "import": "backup-import", "addons": "add-ons", "appearance": "wallpaper-colours",
     "gamebar": "game-bar", "installed": "installed-apps", "uninstall": "installed-apps", "packages": "installed-apps",
     "gpk": "installed-apps", "ryoku-apps": "installed-apps", "defaults": "default-apps", "at-login": "startup-apps",
-    "desktop-add-ons": "add-ons", "at-sign-in": "startup-apps"
+    "desktop-add-ons": "add-ons", "at-sign-in": "startup-apps",
+    "account": "ryoku-account", "ryoku-accounts": "ryoku-account", "creator": "ryoku-account", "ember": "ryoku-account"
 };
 
 // ryogami's settings, offered by search as hand-offs
@@ -208,8 +214,8 @@ function page(id) {
 // Japanese glosses are on. Latin names the thing, the kanji is its seal; every gloss is the
 // real word, never decoration (the stable Hub's set where it had one)
 var kanji = {
-    "home": "表紙", "appearance": "外観", "desktop": "卓上", "windows": "窓", "devices": "機器",
-    "connections": "接続", "apps": "応用", "accounts": "利用者", "system": "系統",
+    "home": "表紙", "account": "会員", "appearance": "外観", "desktop": "卓上", "windows": "窓", "devices": "機器",
+    "connections": "接続", "apps": "応用", "accounts": "利用者", "system": "系統", "ryoku-account": "会員",
     "style": "様式", "wallpaper-colours": "壁紙", "window-style": "窓飾", "fonts-icons": "書体",
     "animations": "動き", "lock-screen": "施錠",
     "subshells": "副殻", "subshell-settings": "設定", "parts": "部品", "bar": "帯", "dock": "船渠", "desktop-dock": "卓上", "quick-settings": "早設", "notifications": "通知",
@@ -230,6 +236,7 @@ function gloss(id) {
 
 // each page's mark in the navigation tree (Material Symbols names)
 var glyphs = {
+    "ryoku-account": "account_circle",
     "style": "style", "wallpaper-colours": "wallpaper", "window-style": "rounded_corner", "fonts-icons": "match_case",
     "animations": "animation", "lock-screen": "lock",
     "subshells": "dashboard_customize", "subshell-settings": "tune", "parts": "widgets", "bar": "toolbar", "dock": "call_to_action", "desktop-dock": "dock_to_bottom", "quick-settings": "toggle_on",

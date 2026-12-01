@@ -19,6 +19,7 @@ function title(s) {
 function onOff(ctx, v) { return v === true ? ctx.tr("on") : ctx.tr("off"); }
 
 var still = {
+    "ryoku-account": "Your card live for friends, and Ember credits",
     "wallpaper-colours": "Opens the wallpaper picker",
     "fonts-icons": "Interface and monospace fonts, icons, pointer",
     "animations": "Motion speed, window open and close",
@@ -380,6 +381,8 @@ function joined(ctx, items) {
 
 function categorySentence(id, ctx) {
     switch (id) {
+    case "account":
+        return ctx.tr("One sign-in for your card, live on friends' desktops, and for Ryoku Ember's credits.");
     case "appearance":
         if (ctx.desktopReady && ctx.desktop("appearance.rounding") !== undefined) {
             var corners = ctx.desktop("appearance.rounding");

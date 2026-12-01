@@ -3,6 +3,7 @@ import Lithic
 import Ryoku.Ui.Singletons
 import "../../Singletons"
 import "../../registry/registry.js" as Registry
+import "../../registry/numbering.js" as Numbering
 
 // every category as a folder and every page as a leaf, the way a project tree shows a
 // codebase. Folders open and shut as the reader likes; the open page's folder always opens
@@ -52,7 +53,8 @@ Flickable {
     }
     onMovementStarted: root.peekShown = false
 
-    readonly property var folderCategories: Registry.categories.filter(c => c.id !== "updates")
+    // single pages drawn as lines of their own: the account under Home, Updates at the foot
+    readonly property var folderCategories: Registry.categories.filter(c => c.id !== "updates" && c.id !== "account")
 
     function pagesOf(categoryId) {
         return Registry.pagesOf(categoryId, root.hub.gate);
@@ -250,6 +252,23 @@ Flickable {
             implicitHeight: 34
             onClicked: root.hub.goHome()
             onStepped: direction => root.step(homeRow, direction)
+        }
+
+        // the Ryoku Account sits under Home, where a system's own account usually leads its settings
+        NavRow {
+            id: accountRow
+            readonly property var page: Registry.page("ryoku-account")
+            width: column.width
+            glyph: accountRow.page.glyph
+            numeral: Numbering.categoryNumber("account")
+            gloss: Registry.gloss("ryoku-account")
+            text: I18n.tr(accountRow.page.title)
+            selected: root.hub.pageId === "ryoku-account"
+            wash: selected
+            implicitHeight: 34
+            onClicked: root.hub.navigate("ryoku-account", "")
+            onStepped: direction => root.step(accountRow, direction)
+            onHoveredChanged: root.hover(accountRow, accountRow.page, accountRow.hovered)
         }
 
         Repeater {

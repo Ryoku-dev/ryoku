@@ -9,7 +9,7 @@ import ".."
 Column {
     id: root
     property var hub: null
-    required property var accountPanel
+    required property var host
     readonly property var draft: CardAccount.draft
     readonly property var submission: CardAccount.submission
     spacing: LithicTokens.space.s3
@@ -18,18 +18,18 @@ Column {
     Flow {
         width: parent.width
         spacing: LithicTokens.space.s2
-        Plaque { text: I18n.tr("Design folder"); kind: "line"; enabled: !CardAccount.busy; onClicked: root.accountPanel.chooseDesign() }
-        Plaque { text: I18n.tr("Image or animation"); kind: "line"; enabled: !CardAccount.busy; onClicked: root.accountPanel.chooseHero() }
+        Plaque { text: I18n.tr("Design folder"); kind: "line"; enabled: !CardAccount.busy; onClicked: root.host.chooseDesign() }
+        Plaque { text: I18n.tr("Image or animation"); kind: "line"; enabled: !CardAccount.busy; onClicked: root.host.chooseHero() }
     }
     TextField {
         width: parent.width
-        text: root.accountPanel.submissionPath
+        text: root.host.submissionPath
         placeholderText: I18n.tr("Local design folder or ZIP, or image path")
         Accessible.name: I18n.tr("Submission source path")
-        onTextEdited: { root.accountPanel.submissionPath = text; CardAccount.draft = null; }
+        onTextEdited: { root.host.submissionPath = text; CardAccount.draft = null; }
     }
-    Segmented { width: parent.width; model: [I18n.tr("Design pack"), I18n.tr("Hero image")]; currentIndex: root.accountPanel.submissionKind === "design" ? 0 : 1; accessibleName: I18n.tr("Submission kind"); onActivated: index => { root.accountPanel.submissionKind = index === 0 ? "design" : "hero"; CardAccount.draft = null; } }
-    Plaque { text: I18n.tr("Inspect exact submission"); kind: "line"; busy: CardAccount.job.indexOf("submission prepare") === 0; enabled: !CardAccount.busy && root.accountPanel.cardConsentReady && root.accountPanel.submissionPath !== ""; onClicked: CardAccount.prepare(root.accountPanel.submissionKind, root.accountPanel.submissionPath) }
+    Segmented { width: parent.width; model: [I18n.tr("Design pack"), I18n.tr("Hero image")]; currentIndex: root.host.submissionKind === "design" ? 0 : 1; accessibleName: I18n.tr("Submission kind"); onActivated: index => { root.host.submissionKind = index === 0 ? "design" : "hero"; CardAccount.draft = null; } }
+    Plaque { text: I18n.tr("Inspect exact submission"); kind: "line"; busy: CardAccount.job.indexOf("submission prepare") === 0; enabled: !CardAccount.busy && root.host.cardConsentReady && root.host.submissionPath !== ""; onClicked: CardAccount.prepare(root.host.submissionKind, root.host.submissionPath) }
     Column {
         width: parent.width
         visible: !!root.draft
@@ -41,7 +41,7 @@ Column {
             visible: !!root.draft && root.draft.kind === "hero"
             source: visible ? "file://" + root.draft.preview : ""
             fillMode: Image.PreserveAspectFit
-            playing: visible && root.accountPanel.live
+            playing: visible && root.host.live
             cache: false
         }
         Plaque { text: I18n.tr("Preview checked design on card"); kind: "line"; visible: !!root.draft && root.draft.kind === "design"; enabled: visible && !CardAccount.busy && Badge.job === ""; onClicked: Badge.previewFolder(root.draft.preview) }
@@ -53,21 +53,21 @@ Column {
             width: parent.width
             title: I18n.tr("I own this content or have permission to publish it")
             detail: I18n.tr("Including depicted people's consent and every bundled asset")
-            Toggle { checked: root.accountPanel.rights; Accessible.name: I18n.tr("Confirm content rights"); onToggled: root.accountPanel.rights = checked }
+            Toggle { checked: root.host.rights; Accessible.name: I18n.tr("Confirm content rights"); onToggled: root.host.rights = checked }
         }
         SettingRow {
             width: parent.width
             title: I18n.tr("I accept the disclosed current online-card policy")
             detail: I18n.tr("For this exact submission; no future signatures or payments")
-            Toggle { checked: root.accountPanel.policy; Accessible.name: I18n.tr("Confirm submission policy"); onToggled: root.accountPanel.policy = checked }
+            Toggle { checked: root.host.policy; Accessible.name: I18n.tr("Confirm submission policy"); onToggled: root.host.policy = checked }
         }
         SettingRow {
             width: parent.width
             title: I18n.tr("I reviewed the full intended animation and permit inspection")
             detail: I18n.tr("Private quarantine, technical inspection and authorized content review as disclosed")
-            Toggle { checked: root.accountPanel.review; Accessible.name: I18n.tr("Confirm inspection and review consent"); onToggled: root.accountPanel.review = checked }
+            Toggle { checked: root.host.review; Accessible.name: I18n.tr("Confirm inspection and review consent"); onToggled: root.host.review = checked }
         }
-        Plaque { text: I18n.tr("Sign exact bytes and submit"); kind: "gold"; enabled: !CardAccount.busy && root.accountPanel.rights && root.accountPanel.policy && root.accountPanel.review; onClicked: CardAccount.submit() }
+        Plaque { text: I18n.tr("Sign exact bytes and submit"); kind: "gold"; enabled: !CardAccount.busy && root.host.rights && root.host.policy && root.host.review; onClicked: CardAccount.submit() }
     }
     Column {
         width: parent.width

@@ -1,0 +1,217 @@
+import QtQuick
+import Lithic
+import Ryoku.Ui.Singletons
+import "../Singletons"
+import "../components"
+import "../components/ryoku-account"
+import "../schema/ryoku-account.js" as Schema
+
+// the Ryoku Account: who is signed in, the card it keeps live on friends' desktops, and Ryoku
+// Ember's credits. ryoku-hub reads the account service; this page reads it while it shows
+Item {
+    id: root
+
+    required property var hub
+
+    readonly property var status: CardAccount.status
+    readonly property string phase: String(root.status.state || "unread")
+    readonly property bool signedIn: CardAccount.signedIn
+    readonly property var creator: root.signedIn ? (root.status.creator || null) : null
+    readonly property bool hasCredits: root.signedIn && typeof root.status.credits === "number"
+    // the account and online-card terms both accepted on the website, which linking needs
+    readonly property bool cardTermsAccepted: root.signedIn && !!root.status.consent
+        && !!root.status.consent.account && root.status.consent.account.accepted === true
+        && !!root.status.consent.cards && root.status.consent.cards.accepted === true
+    readonly property bool linked: root.signedIn && String(root.status.cardID || "") !== ""
+        && !!root.status.devices && (root.status.devices.devices || []).some(d => d.cardID === root.status.cardID && d.revokedAt === null)
+
+    readonly property var schema: ({
+        title: Schema.title,
+        lead: Schema.lead,
+        sections: Schema.sections,
+        related: Schema.related,
+        rows: Schema.rows
+    })
+
+    readonly property string stateLine: root.phase === "signed_in"
+        ? (root.status.username ? I18n.tr("Signed in as %1").replace("%1", String(root.status.username)) : I18n.tr("Signed in"))
+        : root.phase === "pending" ? I18n.tr("Waiting for your browser")
+        : root.phase === "signed_out" ? I18n.tr("Not signed in")
+        : ""
+
+    function focusRow(rowId) {
+        page.focusRow(rowId);
+    }
+    function visit(path) {
+        Spawn.runApp(Schema.visit(path), { label: "browser" });
+    }
+    function credits(value) {
+        return Number(value).toLocaleString(Qt.locale(), "f", 2);
+    }
+
+    // the account is read when the page opens, when it comes back, and when the window is
+    // focused again (after buying Creator or linking in the browser); a sign-in waiting in the
+    // browser is polled only while the page shows
+    function revisited() {
+        if (root.visible && !CardAccount.busy && !CardAccount.pending)
+            CardAccount.refresh();
+    }
+    readonly property bool windowActive: root.Window.active
+    onWindowActiveChanged: if (root.windowActive) root.revisited()
+    onVisibleChanged: CardAccount.active = root.visible
+    Component.onCompleted: {
+        CardAccount.active = root.visible;
+        if (!CardAccount.busy)
+            CardAccount.refresh();
+    }
+    Component.onDestruction: CardAccount.active = false
+
+    SettingsPage {
+        id: page
+        anchors.fill: parent
+        hub: root.hub
+        pageId: "ryoku-account"
+        schema: root.schema
+        stateLine: root.stateLine
+        slabBodies: ({ account: statusBody })
+        controls: ({ "live-card": cardControl, creator: creatorControl, "this-computer": computerControl, "ember-credits": creditsControl })
+    }
+
+    Component {
+        id: statusBody
+        AccountStatus {}
+    }
+
+    Component {
+        id: cardControl
+        Plaque {
+            property var row: null
+            function activate() {
+                root.hub.customiseHome("share");
+            }
+            kind: "line"
+            small: true
+            glyph: "style"
+            text: I18n.tr("Your card")
+            onClicked: activate()
+        }
+    }
+
+    Component {
+        id: creatorControl
+        Row {
+            property var row: null
+            readonly property bool active: !!root.creator && root.creator.active === true
+            function activate() {
+                if (!active)
+                    root.visit("/account/cards");
+            }
+            spacing: LithicTokens.space.s3
+            Label {
+                anchors.verticalCenter: parent.verticalCenter
+                visible: root.signedIn
+                text: !root.creator ? I18n.tr("Reading")
+                    : !parent.active ? I18n.tr("Not active")
+                    : root.creator.until ? I18n.tr("Active until %1").replace("%1", new Date(Number(root.creator.until)).toLocaleDateString(Qt.locale(), Locale.ShortFormat))
+                    : I18n.tr("Active")
+                typeRole: "label"
+                inkRole: parent.active ? "fg" : "fg2"
+            }
+            Plaque {
+                anchors.verticalCenter: parent.verticalCenter
+                visible: !parent.active
+                kind: "line"
+                small: true
+                glyph: "open_in_new"
+                text: I18n.tr("Get Creator")
+                onClicked: parent.activate()
+            }
+        }
+    }
+
+    // this computer's card linked to the account in one click, signing in first when needed;
+    // a link only shows the card live while Creator is active, so it waits for Creator;
+    // unlinking asks first
+    Component {
+        id: computerControl
+        Row {
+            property var row: null
+            readonly property bool creatorActive: !!root.creator && root.creator.active === true
+            readonly property bool waitsForCreator: root.signedIn && !root.linked && !creatorActive
+            function activate() {
+                if (CardAccount.busy || CardAccount.pending)
+                    return;
+                if (!root.signedIn)
+                    CardAccount.signIn();
+                else if (waitsForCreator || !root.cardTermsAccepted)
+                    root.visit("/account/cards");
+                else if (!root.linked)
+                    CardAccount.linkNow();
+            }
+            spacing: LithicTokens.space.s3
+            Label {
+                anchors.verticalCenter: parent.verticalCenter
+                visible: root.signedIn && root.linked
+                text: I18n.tr("Linked")
+                typeRole: "label"
+            }
+            Label {
+                anchors.verticalCenter: parent.verticalCenter
+                visible: parent.waitsForCreator
+                text: I18n.tr("Needs Creator")
+                typeRole: "label"
+                inkRole: "fg2"
+            }
+            Plaque {
+                anchors.verticalCenter: parent.verticalCenter
+                visible: !root.linked && !parent.waitsForCreator
+                kind: !root.signedIn || root.cardTermsAccepted ? "gold" : "line"
+                small: true
+                glyph: !root.signedIn ? "login" : !root.cardTermsAccepted ? "open_in_new" : "link"
+                text: !root.signedIn ? I18n.tr("Sign in to link") : !root.cardTermsAccepted ? I18n.tr("Accept card terms") : I18n.tr("Link")
+                busy: CardAccount.job.indexOf("link") === 0 || CardAccount.job === "signin"
+                enabled: !CardAccount.busy && !CardAccount.pending
+                onClicked: parent.activate()
+            }
+            Plaque {
+                anchors.verticalCenter: parent.verticalCenter
+                visible: root.signedIn && root.linked
+                kind: "quiet"
+                small: true
+                text: I18n.tr("Unlink")
+                enabled: !CardAccount.busy
+                onClicked: root.hub.confirm({
+                    title: I18n.tr("Unlink this computer?"),
+                    text: I18n.tr("Its card stops updating for your friends until you link it again. Unlinking deletes nothing: the card stays on this computer and in your friends' binders. To remove it from their binders, delete your card from friends in the card studio, or delete your Ryoku Account."),
+                    actionText: I18n.tr("Unlink")
+                }, () => CardAccount.unlink(String(root.status.accountID || ""), String(root.status.cardID || "")))
+            }
+        }
+    }
+
+    Component {
+        id: creditsControl
+        Row {
+            property var row: null
+            function activate() {
+                root.visit("/ember/console/credits");
+            }
+            spacing: LithicTokens.space.s3
+            Label {
+                anchors.verticalCenter: parent.verticalCenter
+                visible: root.hasCredits
+                text: root.hasCredits ? I18n.tr("%1 credits").replace("%1", root.credits(root.status.credits)) : ""
+                typeRole: "label"
+                numeric: true
+            }
+            Plaque {
+                anchors.verticalCenter: parent.verticalCenter
+                kind: "line"
+                small: true
+                glyph: "open_in_new"
+                text: I18n.tr("Manage")
+                onClicked: parent.activate()
+            }
+        }
+    }
+}
