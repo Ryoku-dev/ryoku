@@ -54,10 +54,19 @@ QtObject {
         var st = store._writeState(settingKey);
         var seq = ++st.reconcileSeq;
         Changes.run(["ryogami", "settings", "get", settingKey], function (ok, out) {
-            if (!ok || store._writeBusy(settingKey) || st.reconcileSeq !== seq)
+            if (!ok) {
+                // Ryogami is the only writer of the settings file, so keep the
+                // acknowledged choice and retry rather than trusting the file.
+                console.warn("hub: could not read the colour setting from Ryogami");
+                return;
+            }
+            if (store._writeBusy(settingKey) || st.reconcileSeq !== seq)
                 return;
             var parsed = null;
-            try { parsed = JSON.parse(String(out || "").trim()); } catch (e) { return; }
+            try { parsed = JSON.parse(String(out || "").trim()); } catch (e) {
+                console.warn("hub: could not parse the colour setting value:", e);
+                return;
+            }
             var next = store._normalizeValue(localKey, parsed);
             // Keep guarding until disk matches the daemon's value, so a later
             // config notification cannot restore the pre-save file.
