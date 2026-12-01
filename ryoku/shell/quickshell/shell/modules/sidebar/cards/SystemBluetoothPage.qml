@@ -163,43 +163,6 @@ Item {
         bottomPadding: Tokens.s3 * root.s
     }
 
-    // the one row the unnamed nearby devices fold into
-    component UnnamedFold: Rectangle {
-        id: fold
-        required property int count
-        width: parent ? parent.width : implicitWidth
-        implicitHeight: 40 * root.s
-        radius: Tokens.radius * root.s * 1.5
-        color: foldHover.hovered ? Tokens.tint10 : "transparent"
-        border.width: Tokens.border
-        border.color: foldHover.hovered ? Tokens.lineStrong : Tokens.lineSoft
-        Text {
-            anchors.left: parent.left
-            anchors.right: foldAction.left
-            anchors.leftMargin: Tokens.s4 * root.s
-            anchors.rightMargin: Tokens.s3 * root.s
-            anchors.verticalCenter: parent.verticalCenter
-            text: fold.count === 1 ? I18n.tr("1 unnamed device") : I18n.tr("%1 unnamed devices").arg(fold.count)
-            color: Tokens.inkMuted
-            font.family: Tokens.ui
-            font.pixelSize: Tokens.fSmall * root.s
-            elide: Text.ElideRight
-        }
-        Text {
-            id: foldAction
-            anchors.right: parent.right
-            anchors.rightMargin: Tokens.s4 * root.s
-            anchors.verticalCenter: parent.verticalCenter
-            text: root.showUnnamed ? I18n.tr("Hide") : I18n.tr("Show")
-            color: Tokens.ink
-            font.family: Tokens.ui
-            font.pixelSize: Tokens.fSmall * root.s
-            font.weight: Font.Medium
-        }
-        HoverHandler { id: foldHover; cursorShape: Qt.PointingHandCursor }
-        TapHandler { onTapped: root.showUnnamed = !root.showUnnamed }
-    }
-
     component DeviceRow: Rectangle {
         id: deviceRow
         required property var device
@@ -540,7 +503,12 @@ Item {
                         }
                         Component {
                             id: foldRow
-                            UnnamedFold { count: nearbyRow.count }
+                            BluetoothUnnamedFold {
+                                s: root.s
+                                count: nearbyRow.count
+                                open: root.showUnnamed
+                                onToggled: root.showUnnamed = !root.showUnnamed
+                            }
                         }
                     }
                 }
