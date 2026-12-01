@@ -136,7 +136,7 @@ var lookRun = func(name string, args ...string) ([]byte, error) {
 }
 
 // lookFontInstalled reports whether fontconfig resolves family to itself, not
-// to a fallback face; tests replace it.
+// to a fallback face; tests replace it or fake fc-match.
 var lookFontInstalled = func(family string) bool {
 	escaped := strings.NewReplacer(`\`, `\\`, `-`, `\-`, `:`, `\:`, `,`, `\,`).Replace(family)
 	out, err := exec.Command("fc-match", "-f", "%{family}", escaped).Output()
@@ -159,6 +159,7 @@ type lookPlan struct {
 	mode      string
 	wallpaper string // the item file, absolute
 	scheme    *lookScheme
+	fonts     []lookFontInstall // families the item ships, installed on apply
 	notes     []string
 }
 
@@ -254,8 +255,13 @@ func planLookSystem(item shellInventoryItem, system presetSystem) (lookPlan, err
 				return plan, fmt.Errorf("%s: a font name is empty", owner)
 			}
 			if !lookFontInstalled(family) {
-				plan.notes = append(plan.notes, fmt.Sprintf("Kept your font: %s is not installed.", family))
-				continue
+				shipped, ships := findShellFont(item.Shell.Fonts, family)
+				// an install of some parts may not carry the family's files
+				if !ships || !itemCarriesFont(item, shipped) {
+					plan.notes = append(plan.notes, fmt.Sprintf("Kept your font: %s is not installed.", family))
+					continue
+				}
+				plan.fonts = append(plan.fonts, lookFontInstall{key: font.key, family: family, font: shipped})
 			}
 			plan.shell[font.key] = family
 		}
@@ -549,6 +555,9 @@ func applyLookPlan(item shellInventoryItem, presetID string, plan lookPlan, out 
 	for _, note := range plan.notes {
 		fmt.Fprintln(out, note)
 	}
+	// the item's fonts first: a family that does not install keeps the
+	// user's font, so it is not in the snapshot either
+	installLookFonts(item, &plan, out)
 	if plan.empty() {
 		return nil
 	}

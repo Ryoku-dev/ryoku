@@ -103,6 +103,9 @@ type ShellManifest struct {
 	Runtime     ShellRuntime      `json:"runtime"`
 	// Env is the item's [shell.env], kept unexpanded; the daemon expands it.
 	Env map[string]string `json:"env"`
+	// Fonts are font families the item ships for its themes; a family is
+	// installed for the user only when a preset that names it is applied.
+	Fonts []ShellFont `json:"fonts,omitempty"`
 }
 
 // shellOwnedSurfaces are the Ryoku surfaces an item may draw itself while active.
@@ -561,6 +564,9 @@ func validateShellManifest(label string, shell ShellManifest) error {
 		}
 	}
 	if err := validateShellContributions(label, shell); err != nil {
+		return err
+	}
+	if err := validateShellFonts(label, shell.Fonts); err != nil {
 		return err
 	}
 	for name, command := range map[string]string{

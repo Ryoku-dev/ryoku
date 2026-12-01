@@ -284,6 +284,19 @@ surface of every kind whose selected part is prepared.
   `lookRestore`. `ryostore internal look-apply <item> <preset>` applies one
   preset's system block, and `ryostore internal look-restore` puts the saved
   look back and deletes the file.
+- An item can bring the fonts its themes use, as `[[fonts]]` tables in
+  `item.toml` (`family`, `files`, `license`, optional `licenseFile`; files are
+  `.ttf` or `.otf` paths inside the item). Installing the item installs no font.
+  When you apply a theme that names a font your system doesn't have and the
+  item brings it, Ryoku copies that family into
+  `~/.local/share/fonts/ryostore/<item>/` (under `$XDG_DATA_HOME` when set),
+  refreshes the font cache for that folder, checks the font is found and then
+  uses it. Fonts you already have are left alone. If `fc-cache` is missing the
+  copy still happens and you get a note. A font whose files came with a part
+  you didn't install is skipped with a note. Updating the item refreshes the
+  copied files, removing the item (or the part that carried them) removes them,
+  and "Restore my previous look" puts your own font back but keeps the
+  installed ones.
 
 The Bar page's **Parts it brings** section lists them. Its rows open the
 the Dock or Widgets editor, or Ryoku Settings > Appearance > App launcher.

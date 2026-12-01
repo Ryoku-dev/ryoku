@@ -60,6 +60,7 @@ type shellItemFile struct {
 	// components.json does not list, and decoding rejects unknown row fields.
 	Provides  ShellProvides  `toml:"provides"`
 	Lifecycle ShellLifecycle `toml:"lifecycle"`
+	Fonts     []ShellFont    `toml:"fonts"`
 	Runtime   ShellRuntime   `toml:"runtime"`
 }
 
@@ -145,7 +146,7 @@ func (item shellItemFile) shellManifest() ShellManifest {
 		Modules:   nonNilStrings(item.Shell.Modules),
 		Settings:  item.Shell.Settings,
 		Provides:  nonNilProvides(item.Provides),
-		Lifecycle: item.Lifecycle, Runtime: item.Runtime, Env: nonNilSettings(item.Shell.Env),
+		Lifecycle: item.Lifecycle, Runtime: item.Runtime, Env: nonNilSettings(item.Shell.Env), Fonts: item.Fonts,
 	}
 }
 

@@ -52,6 +52,9 @@ type Receipt struct {
 	// against the files actually installed.
 	Parts     []string               `json:"parts,omitempty"`
 	PartFiles map[string]ProductPart `json:"partFiles,omitempty"`
+	// Fonts are the item's font families installed for the user when a theme
+	// that names them was applied; removing the item removes them.
+	Fonts []ReceiptFont `json:"fonts,omitempty"`
 }
 
 // StoreRevision is the last committed Store change. Revision increases once for
@@ -190,7 +193,10 @@ func validateReceipt(category, id string, receipt Receipt) error {
 		if err := validateReceiptParts(label, receipt); err != nil {
 			return err
 		}
-	} else if receipt.Shell != nil || bundleCount != 0 || archiveMemberCount != 0 || receipt.Parts != nil || receipt.PartFiles != nil {
+		if err := validateReceiptFonts(label, receipt.Fonts); err != nil {
+			return err
+		}
+	} else if receipt.Shell != nil || bundleCount != 0 || archiveMemberCount != 0 || receipt.Parts != nil || receipt.PartFiles != nil || receipt.Fonts != nil {
 		return fmt.Errorf("receipt %s has unexpected shell bundle metadata", label)
 	}
 	if category == vesktopThemesCategory {

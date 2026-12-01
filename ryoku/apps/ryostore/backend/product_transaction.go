@@ -307,6 +307,11 @@ func installProductTransaction(ctx context.Context, cache *Cache, category strin
 		if len(manifest.Parts) > 0 {
 			receipt.PartFiles, receipt.Parts = manifest.Parts, partKeys
 		}
+		// fonts the user's themes installed stay installed across an update
+		// and take the new version's files once it has committed
+		if hadReceipt {
+			receipt.Fonts = prior.Fonts
+		}
 	}
 	if err := verifyProductStage(ctx, stage, receipt); err != nil {
 		return err
@@ -424,6 +429,9 @@ func installProductTransaction(ctx context.Context, cache *Cache, category strin
 		return beginProductRollback(journal, err)
 	}
 	_ = cleanupCommittedProductJournal(journal)
+	if err := refreshInstalledFonts(receipt); err != nil {
+		fmt.Fprintf(os.Stderr, "ryostore: %s: its fonts were not updated: %v\n", label, err)
+	}
 	return nil
 }
 
@@ -652,6 +660,13 @@ func removeSourceProduct(_ context.Context, source, category, id string) error {
 		return beginProductRollback(journal, err)
 	}
 	_ = cleanupCommittedProductJournal(journal)
+	if _, err := os.Lstat(itemFontsDir(id)); len(receipt.Fonts) > 0 || err == nil {
+		if err := removeItemFonts(id); errors.Is(err, errFontCacheMissing) {
+			fmt.Fprintf(os.Stderr, "ryostore: %s/%s: fonts removed; fc-cache is not installed, so fontconfig's cache was not refreshed\n", category, id)
+		} else if err != nil {
+			fmt.Fprintf(os.Stderr, "ryostore: %s/%s: its fonts were not removed: %v\n", category, id, err)
+		}
+	}
 	return nil
 }
 
