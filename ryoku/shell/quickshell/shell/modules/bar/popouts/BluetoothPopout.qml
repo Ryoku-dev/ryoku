@@ -6,12 +6,16 @@ import Quickshell.Io
 import ".."
 import shell.services
 import "../../../components"
+import Ryoku.Ui
 import Ryoku.Ui.Singletons
 
 // Bluetooth popout: a frame-edge card (the shared PopoutCard skin, so it opens,
 // melts and dismisses exactly like the music card) leading with the hero for the
 // focused device, then a compact rail of hairline chips to switch, connect or
-// pair the rest; power and scan ride the head. Everything is live off
+// pair the rest; power and scan ride the head. The rail is a BtDeviceModel:
+// rows are edited in place, grouped by kind with the unnamed devices folded
+// behind one row, and while scanning it holds a fixed height and scrolls, so a
+// crowded room neither grows the card nor reshuffles it. Everything is live off
 // Quickshell.Bluetooth and the Audio graph; connecting a bonded device is
 // instant, pairing a fresh one shells the reliable bluetoothctl pair/trust/
 // connect chain. Material clarity, TUI density; never grabs the keyboard.
@@ -34,7 +38,6 @@ Item {
 
     readonly property var devices: (root.adapterOn && Bluetooth.devices) ? Bluetooth.devices.values : []
     readonly property var known: root.devices.filter(d => d && (d.paired || d.bonded))
-    readonly property var found: root.devices.filter(d => d && !(d.paired || d.bonded) && d.name && d.name.length > 0)
 
     property string focusAddr: ""
     readonly property var connectedDev: {
@@ -54,18 +57,19 @@ Item {
     readonly property var focusDev: root.deviceByAddr(root.focusAddr) || root.connectedDev
         || (root.known.length > 0 ? root.known[0] : null)
 
-    readonly property var railDevices: {
-        const fa = root.focusDev ? ((root.focusDev.address || "") + "").toUpperCase() : "";
-        const out = [];
-        for (let i = 0; i < root.known.length; i++)
-            if (((root.known[i].address || "") + "").toUpperCase() !== fa)
-                out.push(root.known[i]);
-        if (root.discovering)
-            for (let j = 0; j < root.found.length; j++)
-                if (((root.found[j].address || "") + "").toUpperCase() !== fa)
-                    out.push(root.found[j]);
-        return out;
+    // list the unnamed scanned devices under their fold row; folded again on close
+    property bool showUnnamed: false
+    readonly property string focusKey: root.focusDev ? ((root.focusDev.address || "") + "") : ""
+    BtDeviceModel {
+        id: railModel
+        devices: root.devices
+        // known devices always; what a scan found only while it runs
+        groups: root.discovering ? [] : ["connected", "paired"]
+        showUnnamed: root.showUnnamed
+        // the hero already shows its device
+        exclude: root.focusKey ? [root.focusKey] : []
     }
+    readonly property int railCount: railModel.count
 
     property string busyAddr: ""
     property string errorText: ""
@@ -77,6 +81,7 @@ Item {
         if (!root.open) {
             root.stopScan();
             root.focusAddr = "";
+            root.showUnnamed = false;
             root.busyAddr = "";
             root.errorText = "";
         }
@@ -167,7 +172,6 @@ Item {
         readonly property bool pend: chip.dev && (chip.dev.pairing
             || root.busyAddr === ((chip.dev.address || "") + ""))
         implicitHeight: 24 * root.s
-        implicitWidth: chipRow.implicitWidth + 14 * root.s
         Rectangle {
             anchors.fill: parent
             radius: 3 * root.s
@@ -179,7 +183,9 @@ Item {
         }
         Row {
             id: chipRow
-            anchors.centerIn: parent
+            anchors.left: parent.left
+            anchors.leftMargin: 7 * root.s
+            anchors.verticalCenter: parent.verticalCenter
             spacing: 5 * root.s
             GlyphIcon {
                 anchors.verticalCenter: parent.verticalCenter
@@ -198,7 +204,7 @@ Item {
                 font.weight: chip.conn ? Font.DemiBold : Font.Normal
                 elide: Text.ElideRight
                 maximumLineCount: 1
-                width: Math.min(implicitWidth, 104 * root.s)
+                width: Math.max(0, Math.min(implicitWidth, chip.width - 40 * root.s))
             }
             Rectangle {
                 anchors.verticalCenter: parent.verticalCenter
@@ -328,7 +334,7 @@ Item {
         // rail label, only when a hero already leads.
         Text {
             width: parent.width
-            visible: root.adapterOn && root.focusDev !== null && root.railDevices.length > 0
+            visible: root.adapterOn && root.focusDev !== null && root.railCount > 0
             text: root.discovering ? I18n.tr("OTHER · SCANNING") : I18n.tr("OTHER DEVICES")
             color: root.inkDim
             font.family: Theme.mono
@@ -336,16 +342,69 @@ Item {
             font.letterSpacing: 1.5
         }
 
-        // DEVICE RAIL.
-        Flow {
+        // DEVICE RAIL. Its height is fixed while scanning so devices arriving
+        // never grow the card; otherwise it fits its rows up to the same cap.
+        ListView {
+            id: railList
+            readonly property real cap: 196 * root.s
             width: parent.width
+            height: root.discovering ? railList.cap : Math.min(railList.contentHeight, railList.cap)
+            visible: root.adapterOn && root.railCount > 0
+            clip: true
+            boundsBehavior: Flickable.StopAtBounds
+            model: railModel
+            section.property: "group"
+            section.delegate: Text {
+                required property string section
+                width: ListView.view ? ListView.view.width : 0
+                topPadding: 3 * root.s
+                bottomPadding: 4 * root.s
+                text: railModel.groupLabel(section).toUpperCase()
+                color: root.inkDim
+                font.family: Theme.mono
+                font.pixelSize: 8.5 * root.s
+                font.letterSpacing: 1.5
+            }
             spacing: 5 * root.s
-            visible: root.adapterOn && root.railDevices.length > 0
-            Repeater {
-                model: root.railDevices
-                delegate: DeviceChip {
-                    required property var modelData
-                    dev: modelData
+            delegate: Item {
+                id: railRow
+                required property string key
+                required property int count
+                width: ListView.view ? ListView.view.width : 0
+                height: 24 * root.s
+
+                DeviceChip {
+                    visible: railRow.key !== "unnamed:toggle"
+                    width: parent.width
+                    height: 24 * root.s
+                    dev: railRow.key !== "unnamed:toggle" ? railModel.device(railRow.key) : null
+                }
+                // the unnamed devices' fold: the whole row is the button
+                Item {
+                    visible: railRow.key === "unnamed:toggle"
+                    width: parent.width
+                    height: 24 * root.s
+                    Rectangle {
+                        anchors.fill: parent
+                        radius: 3 * root.s
+                        color: foldHover.hovered ? Qt.rgba(root.ink.r, root.ink.g, root.ink.b, 0.08) : "transparent"
+                        border.width: Theme.borderWidth
+                        border.color: root.line
+                    }
+                    Text {
+                        anchors.fill: parent
+                        anchors.leftMargin: 7 * root.s
+                        anchors.rightMargin: 7 * root.s
+                        verticalAlignment: Text.AlignVCenter
+                        text: (railRow.count === 1 ? I18n.tr("1 unnamed device") : I18n.tr("%1 unnamed devices").arg(railRow.count))
+                            + " \u00b7 " + (root.showUnnamed ? I18n.tr("Hide") : I18n.tr("Show"))
+                        color: root.inkDim
+                        font.family: Theme.fontPrimary
+                        font.pixelSize: 11 * root.s
+                        elide: Text.ElideRight
+                    }
+                    HoverHandler { id: foldHover; cursorShape: Qt.PointingHandCursor }
+                    MouseArea { anchors.fill: parent; onClicked: root.showUnnamed = !root.showUnnamed }
                 }
             }
         }
@@ -354,7 +413,7 @@ Item {
         Column {
             width: parent.width
             spacing: 7 * root.s
-            visible: root.adapterOn && root.focusDev === null && root.railDevices.length === 0
+            visible: root.adapterOn && root.focusDev === null && root.railCount === 0
             topPadding: 6 * root.s
             bottomPadding: 4 * root.s
             GlyphIcon {
