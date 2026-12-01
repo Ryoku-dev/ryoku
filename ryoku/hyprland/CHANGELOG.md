@@ -1,6 +1,14 @@
 # Changelog: ryoku/hyprland/
 
 ## Unreleased
+- **Volume control touchpad gestures.** A `volume` row with mode `up` or `down`
+  runs that command when the gesture ends, on any direction. Mode `both`, or an
+  empty mode, registers a callback that raises on an upward swipe or pinch out
+  and lowers on the way back, and only for Up and down or Pinch. Mode
+  `speakers`, and an old `mute` action, run `ryoku-shell audio mute` when the
+  gesture ends. Mode `microphone` toggles the default source. Mode
+  `speakers+microphone` runs both commands from one gesture. The mode is not
+  written as Hyprland's `mode` (`../wm/hyprland/config_settings.go`).
 - **A hand-edited touchpad gesture cannot break the generated config.** Every
   field of a gesture row is written as a quoted Lua string
   (`../wm/hyprland/config_settings.go`).

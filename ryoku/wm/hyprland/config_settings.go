@@ -930,7 +930,7 @@ func gestureRows(o Overrides) []Gesture {
 func gesturesToEmit(gs []Gesture) []Gesture {
 	var out []Gesture
 	for _, g := range gs {
-		if !g.Enabled || g.Direction == "" || g.Action == "" || !zoomEmittable(g) {
+		if !g.Enabled || g.Direction == "" || g.Action == "" || !zoomEmittable(g) || !volumeEmittable(g) {
 			continue
 		}
 		drop := false
@@ -1008,9 +1008,101 @@ func zoomEmittable(g Gesture) bool {
 	return true
 }
 
+// volumeMode is the Volume control choice a row stores. An empty mode on a
+// volume row steps both ways, which is what older rows saved. A mute action
+// is the older speaker toggle. none and toggle-none are drafts with every
+// switch of that kind off, and they are not written.
+func volumeMode(g Gesture) string {
+	if g.Action == "mute" {
+		return "speakers"
+	}
+	switch g.Mode {
+	case "both", "up", "down", "none", "speakers", "microphone", "speakers+microphone", "toggle-none":
+		return g.Mode
+	default:
+		return "both"
+	}
+}
+
+// twoWayDirection is Up and down or Pinch. Those triggers report both ends,
+// so one gesture can raise on the way up and lower on the way back.
+func twoWayDirection(direction string) bool {
+	return direction == "vertical" || direction == "pinch"
+}
+
+// volumeEmittable reports whether a Volume control row can be written.
+// One end runs when the gesture ends, on any direction. Both ends need a
+// two-way trigger, because that callback tells the ends apart. A mute accepts
+// any direction. none and toggle-none are not written.
+func volumeEmittable(g Gesture) bool {
+	if g.Action != "volume" && g.Action != "mute" {
+		return true
+	}
+	switch volumeMode(g) {
+	case "none", "toggle-none":
+		return false
+	case "speakers", "microphone", "speakers+microphone", "up", "down":
+		return g.Direction != ""
+	case "both":
+		return twoWayDirection(g.Direction)
+	}
+	return false
+}
+
+// volumeGesture raises on an upward swipe or pinch out and lowers on the way
+// back. One row serves both directions because Hyprland keeps one gesture per
+// finger count and axis, and the start event carries the realized direction.
+const volumeGesture = `function(e) if e.direction == "UP" or e.direction == "PINCH_OUT" then hl.exec_cmd("ryoku-shell audio up") else hl.exec_cmd("ryoku-shell audio down") end end`
+
+// volumeUpOnce and volumeDownOnce run when the gesture ends, on whatever
+// direction started it. The selected end is the command. It does not wait
+// for the finger direction of the same name, which a one-way swipe never reports.
+const volumeUpOnce = `function() hl.exec_cmd("ryoku-shell audio up") end`
+const volumeDownOnce = `function() hl.exec_cmd("ryoku-shell audio down") end`
+
+// muteGesture toggles the default output once the gesture ends, like a bind.
+const muteGesture = `function() hl.exec_cmd("ryoku-shell audio mute") end`
+
+// micMuteGesture toggles the default source, the same command as the mic-mute key.
+const micMuteGesture = `function() hl.exec_cmd("wpctl set-mute @DEFAULT_AUDIO_SOURCE@ toggle") end`
+
+// bothMuteGesture runs the speaker mute and the microphone mute at the end of one gesture.
+const bothMuteGesture = `function() hl.exec_cmd("ryoku-shell audio mute"); hl.exec_cmd("wpctl set-mute @DEFAULT_AUDIO_SOURCE@ toggle") end`
+
+func volumeGestureLine(g Gesture) string {
+	var body string
+	var start bool
+	switch volumeMode(g) {
+	case "none", "toggle-none":
+		return ""
+	case "up":
+		body = volumeUpOnce
+	case "down":
+		body = volumeDownOnce
+	case "speakers":
+		body = muteGesture
+	case "microphone":
+		body = micMuteGesture
+	case "speakers+microphone":
+		body = bothMuteGesture
+	default:
+		body, start = volumeGesture, true
+	}
+	if start {
+		return fmt.Sprintf("hl.gesture({ fingers = %d, direction = %s, action = { start = %s } })\n", gestureFingers(g), luaStr(g.Direction), body)
+	}
+	return fmt.Sprintf("hl.gesture({ fingers = %d, direction = %s, action = %s })\n", gestureFingers(g), luaStr(g.Direction), body)
+}
+
 func gestureLine(g Gesture) string {
 	if !g.Enabled || g.Direction == "" || g.Action == "" {
 		return ""
+	}
+	if g.Action == "volume" || g.Action == "mute" {
+		if !volumeEmittable(g) {
+			return ""
+		}
+		return volumeGestureLine(g)
 	}
 	var extra string
 	switch g.Action {

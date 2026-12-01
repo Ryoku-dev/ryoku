@@ -253,3 +253,52 @@ func TestGestureLineQuotesEveryField(t *testing.T) {
 		t.Fatalf("gestureLine = %q, want %q", line, want)
 	}
 }
+
+// Volume control keeps one action. One end runs that command when the gesture
+// ends, on any direction. Both ends use the direction callback, and only on
+// Up and down or Pinch. The mute modes fire when the gesture ends. Hyprland
+// never sees the mode as mode =.
+func TestGenGestureVolumeControlModes(t *testing.T) {
+	o := defaultOverrides()
+	o.Input.Gestures = []Gesture{
+		{Enabled: true, Fingers: 3, Direction: "up", Action: "volume", Mode: "up"},
+		{Enabled: true, Fingers: 3, Direction: "down", Action: "volume", Mode: "down"},
+		{Enabled: true, Fingers: 3, Direction: "vertical", Action: "volume", Mode: "up"},
+		{Enabled: true, Fingers: 4, Direction: "left", Action: "volume", Mode: "speakers"},
+		{Enabled: true, Fingers: 4, Direction: "right", Action: "volume", Mode: "microphone"},
+		{Enabled: true, Fingers: 4, Direction: "down", Action: "volume", Mode: "speakers+microphone"},
+		{Enabled: true, Fingers: 4, Direction: "up", Action: "volume", Mode: "up"},
+		{Enabled: true, Fingers: 4, Direction: "horizontal", Action: "volume", Mode: "up"},
+		{Enabled: true, Fingers: 4, Direction: "pinchin", Action: "mute"},
+		{Enabled: true, Fingers: 4, Direction: "pinch", Action: "volume", Mode: "down"},
+		{Enabled: true, Fingers: 3, Direction: "pinch", Action: "volume"},
+		{Enabled: true, Fingers: 3, Direction: "left", Action: "volume", Mode: "both"},
+		{Enabled: true, Fingers: 4, Direction: "swipe", Action: "volume", Mode: "toggle-none"},
+	}
+	got := genGesture(o)
+	want := []string{
+		`hl.gesture({ fingers = 3, direction = "up", action = ` + volumeUpOnce + ` })`,
+		`hl.gesture({ fingers = 3, direction = "down", action = ` + volumeDownOnce + ` })`,
+		`hl.gesture({ fingers = 3, direction = "vertical", action = ` + volumeUpOnce + ` })`,
+		`hl.gesture({ fingers = 4, direction = "left", action = ` + muteGesture + ` })`,
+		`hl.gesture({ fingers = 4, direction = "right", action = ` + micMuteGesture + ` })`,
+		`hl.gesture({ fingers = 4, direction = "down", action = ` + bothMuteGesture + ` })`,
+		`hl.gesture({ fingers = 4, direction = "up", action = ` + volumeUpOnce + ` })`,
+		`hl.gesture({ fingers = 4, direction = "horizontal", action = ` + volumeUpOnce + ` })`,
+		`hl.gesture({ fingers = 4, direction = "pinchin", action = ` + muteGesture + ` })`,
+		`hl.gesture({ fingers = 4, direction = "pinch", action = ` + volumeDownOnce + ` })`,
+		`hl.gesture({ fingers = 3, direction = "pinch", action = { start = ` + volumeGesture + ` } })`,
+	}
+	lines := strings.Split(strings.TrimRight(got, "\n"), "\n")
+	if len(lines) != len(want) {
+		t.Fatalf("got %d lines, want %d:\n%s", len(lines), len(want), got)
+	}
+	for i := range want {
+		if lines[i] != want[i] {
+			t.Errorf("line %d:\n got: %s\nwant: %s", i, lines[i], want[i])
+		}
+	}
+	if strings.Contains(got, "mode =") {
+		t.Fatalf("volume control wrote its mode into the Hyprland gesture:\n%s", got)
+	}
+}

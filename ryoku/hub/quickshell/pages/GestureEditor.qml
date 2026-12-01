@@ -27,7 +27,7 @@ Item {
         pinchin: I18n.tr("Pinch in"),
         pinchout: I18n.tr("Pinch out")
     })
-    readonly property var actKeys: ["workspace", "special", "move", "resize", "close", "float", "fullscreen", "cursor_zoom", "scroll_move"]
+    readonly property var actKeys: ["workspace", "special", "move", "resize", "close", "float", "fullscreen", "cursor_zoom", "scroll_move", "volume"]
     readonly property var actLabels: ({
         workspace: I18n.tr("Switch workspace"),
         special: I18n.tr("Special workspace"),
@@ -37,7 +37,8 @@ Item {
         float: I18n.tr("Float window"),
         fullscreen: I18n.tr("Fullscreen window"),
         cursor_zoom: I18n.tr("Cursor zoom"),
-        scroll_move: I18n.tr("Scroll-drag window")
+        scroll_move: I18n.tr("Scroll-drag window"),
+        volume: I18n.tr("Volume control")
     })
     readonly property var modeKeys: ({
         float: ["toggle", "float", "tile"],
@@ -151,9 +152,15 @@ Item {
             return zoom;
         if (!g.direction || !g.action)
             return I18n.tr("Pick a direction and an action.");
+        var volume = root.volumeError(g);
+        if (volume)
+            return volume;
         for (var i = 0; i < index; i++) {
-            if (root.overshadows(root.shown[i], g))
+            if (root.overshadows(root.shown[i], g)) {
+                if (root.volumeKind(g) === "toggle" && root.volumeKind(root.shown[i]) === "toggle")
+                    return I18n.tr("A gesture above already uses this finger count and direction. Edit that one and turn on both mutes.");
                 return I18n.tr("A gesture above already uses this finger count and direction.");
+            }
         }
         if (g.action === "cursor_zoom" && g.mode === "mult" && g.direction === "pinch") {
             var level = parseFloat(g.zoomLevel);
@@ -177,6 +184,127 @@ Item {
         if (!root.otherFingerCountOnAxis(g))
             return "";
         return I18n.tr("A 3-finger and a 4-finger gesture share this direction. The touchpad locks onto the first count it sees, so a 4-finger swipe that starts at 3 fingers runs the 3-finger gesture.");
+    }
+
+    function volumeModeOf(g) {
+        if (!g)
+            return "";
+        if (g.action === "mute")
+            return "speakers";
+        if (g.action !== "volume")
+            return "";
+        var known = ["both", "up", "down", "none", "speakers", "microphone", "speakers+microphone", "toggle-none"];
+        if (known.indexOf(g.mode) >= 0)
+            return g.mode;
+        return "both";
+    }
+
+    function volumeKind(g) {
+        var mode = root.volumeModeOf(g);
+        if (mode === "speakers" || mode === "microphone" || mode === "speakers+microphone" || mode === "toggle-none")
+            return "toggle";
+        if (g && (g.action === "volume" || g.action === "mute"))
+            return "single";
+        return "";
+    }
+
+    function twoWayDirection(direction) {
+        return direction === "vertical" || direction === "pinch";
+    }
+
+    function sidewaysDirection(direction) {
+        return direction === "left" || direction === "right" || direction === "horizontal" || direction === "swipe";
+    }
+
+    function oneWayStep(direction) {
+        if (direction === "up" || direction === "pinchout")
+            return "up";
+        if (direction === "down" || direction === "pinchin")
+            return "down";
+        return "";
+    }
+
+    // A one-way direction starts on its own end. A two-way direction keeps both
+    // ends until one box is chosen. Anything else starts on Volume up, so a
+    // sideways flick is saved as one command instead of a row the writer skips.
+    function preferredVolumeStep(direction, mode) {
+        var one = root.oneWayStep(direction);
+        if (one)
+            return one;
+        if (root.twoWayDirection(direction))
+            return mode === "up" || mode === "down" || mode === "both" ? mode : "both";
+        return mode === "down" ? "down" : "up";
+    }
+
+    function volumeError(g) {
+        if (!g || (g.action !== "volume" && g.action !== "mute"))
+            return "";
+        var mode = root.volumeModeOf(g);
+        if (mode === "none")
+            return I18n.tr("Turn on Volume up, Volume down, or both.");
+        if (mode === "toggle-none")
+            return I18n.tr("Turn on Mute speakers, Mute microphone, or both.");
+        if (mode === "both" && root.sidewaysDirection(g.direction))
+            return I18n.tr("Both ends need Up and down or Pinch. A sideways flick can raise the volume or lower it, not both.");
+        if (mode === "both" && !root.twoWayDirection(g.direction))
+            return I18n.tr("Up and down needs the direction Up and down or Pinch.");
+        return "";
+    }
+
+    function volumeHint(g) {
+        if (root.volumeKind(g) === "single") {
+            var step = root.volumeModeOf(g);
+            if (step === "up")
+                return I18n.tr("Raises the volume one step when this gesture ends, using the Volume key step from Sounds.");
+            if (step === "down")
+                return I18n.tr("Lowers the volume one step when this gesture ends, using the Volume key step from Sounds.");
+            if (step === "both")
+                return I18n.tr("Swipe up or pinch out to raise the volume, down or pinch in to lower it. Choosing Volume up or Volume down keeps only that one.");
+        }
+        if (root.volumeKind(g) === "toggle") {
+            var mute = root.volumeModeOf(g);
+            if (mute === "microphone")
+                return I18n.tr("Each gesture toggles mute on the default microphone.");
+            if (mute === "speakers+microphone")
+                return I18n.tr("Each gesture toggles mute on the default output and the default microphone. Both run once, at the end.");
+            if (mute === "speakers")
+                return I18n.tr("Each gesture toggles mute on the default output.");
+        }
+        return "";
+    }
+
+    function muteMode(speakers, mic) {
+        if (speakers && mic)
+            return "speakers+microphone";
+        if (speakers)
+            return "speakers";
+        if (mic)
+            return "microphone";
+        return "toggle-none";
+    }
+
+    function speakersOn(g) {
+        var mode = root.volumeModeOf(g);
+        return mode === "speakers" || mode === "speakers+microphone";
+    }
+
+    function microphoneOn(g) {
+        var mode = root.volumeModeOf(g);
+        return mode === "microphone" || mode === "speakers+microphone";
+    }
+
+    // A later single-side mute can share the earlier row's gesture. Same fingers
+    // and direction stays an error, and 3 fingers beside 4 is a real choice.
+    function splitMute(g, index) {
+        var mode = root.volumeModeOf(g);
+        if (mode !== "speakers" && mode !== "microphone")
+            return false;
+        for (var i = 0; i < index; i++) {
+            var other = root.volumeModeOf(root.shown[i]);
+            if (root.shown[i] && root.shown[i].enabled && (other === "speakers" || other === "microphone") && other !== mode)
+                return true;
+        }
+        return false;
     }
 
     function defaultMode(action) {
@@ -210,13 +338,22 @@ Item {
         var next = root.copyRows();
         var source = root.shown[index] || next[index];
         var row = Object.assign({}, source, updates);
-        if (updates.action !== undefined) {
-            row.mode = root.defaultMode(updates.action);
+        if (row.action === "mute") {
+            row.action = "volume";
+            if (updates.mode === undefined)
+                row.mode = "speakers";
+        }
+        if (updates.action !== undefined && updates.mode === undefined) {
+            row.mode = updates.action === "volume"
+                    ? root.preferredVolumeStep(row.direction, "both")
+                    : root.defaultMode(updates.action);
             if (updates.action !== "cursor_zoom")
                 row.zoomLevel = "";
             if (updates.action !== "special")
                 row.workspaceName = "";
         }
+        if (updates.direction !== undefined && row.action === "volume" && root.volumeKind(row) === "single")
+            row.mode = root.preferredVolumeStep(row.direction, row.mode);
         if (root.zoomError(row)) {
             var hold = Object.assign({}, root.held);
             hold[String(index)] = row;
@@ -232,7 +369,7 @@ Item {
 
     function addGesture() {
         for (var i = 0; i < root.shown.length; i++) {
-            if (root.incomplete(root.shown[i]) || root.zoomError(root.shown[i]))
+            if (root.incomplete(root.shown[i]) || root.zoomError(root.shown[i]) || root.volumeError(root.shown[i]))
                 return;
         }
         root.held = {};
@@ -255,7 +392,7 @@ Item {
 
         GestureNote {
             noteWidth: root.width
-            text: I18n.tr("A 3-finger swipe left or right switches workspace. Any other finger count and direction can close, float, fullscreen, zoom, or open a special workspace.")
+            text: I18n.tr("A 3-finger swipe left or right switches workspace. Any other finger count and direction can close, float, fullscreen, zoom, change the volume, or open a special workspace.")
         }
 
         Repeater {
@@ -328,9 +465,88 @@ Item {
                             width: parent.width
                             options: root.actKeys
                             labels: root.actLabels
-                            current: modelData.action || ""
+                            current: modelData.action === "mute" ? "volume" : (modelData.action || "")
                             onChose: (key) => root.setGesture(index, { action: key })
                         }
+                    }
+                }
+                SettingRow {
+                    anchors.left: parent.left
+                    anchors.right: parent.right
+                    divider: true
+                    visible: modelData.action === "volume" || modelData.action === "mute"
+                    label: I18n.tr("Does")
+                    block: true
+                    Item {
+                        width: root.width - Tokens.s4 * 2
+                        implicitHeight: doesSeg.implicitHeight
+                        Seg {
+                            id: doesSeg
+                            width: parent.width
+                            options: ["single", "toggle"]
+                            labels: ({ single: I18n.tr("Single"), toggle: I18n.tr("Toggle") })
+                            current: root.volumeKind(modelData) === "toggle" ? "toggle" : "single"
+                            onChose: (key) => root.setGesture(index, {
+                                action: "volume",
+                                mode: key === "toggle" ? "speakers" : root.preferredVolumeStep(modelData.direction, "both")
+                            })
+                        }
+                    }
+                }
+                SettingRow {
+                    anchors.left: parent.left
+                    anchors.right: parent.right
+                    divider: true
+                    visible: root.volumeKind(modelData) === "single"
+                    label: I18n.tr("Volume up")
+                    controlWidth: 54
+                    Sw {
+                        anchors.right: parent.right
+                        anchors.verticalCenter: parent.verticalCenter
+                        on: root.volumeModeOf(modelData) === "up" || root.volumeModeOf(modelData) === "both"
+                        onToggled: () => root.setGesture(index, { action: "volume", mode: "up" })
+                    }
+                }
+                SettingRow {
+                    anchors.left: parent.left
+                    anchors.right: parent.right
+                    divider: true
+                    visible: root.volumeKind(modelData) === "single"
+                    label: I18n.tr("Volume down")
+                    controlWidth: 54
+                    Sw {
+                        anchors.right: parent.right
+                        anchors.verticalCenter: parent.verticalCenter
+                        on: root.volumeModeOf(modelData) === "down" || root.volumeModeOf(modelData) === "both"
+                        onToggled: () => root.setGesture(index, { action: "volume", mode: "down" })
+                    }
+                }
+                SettingRow {
+                    anchors.left: parent.left
+                    anchors.right: parent.right
+                    divider: true
+                    visible: root.volumeKind(modelData) === "toggle"
+                    label: I18n.tr("Mute speakers")
+                    controlWidth: 54
+                    Sw {
+                        anchors.right: parent.right
+                        anchors.verticalCenter: parent.verticalCenter
+                        on: root.speakersOn(modelData)
+                        onToggled: (v) => root.setGesture(index, { action: "volume", mode: root.muteMode(v, root.microphoneOn(modelData)) })
+                    }
+                }
+                SettingRow {
+                    anchors.left: parent.left
+                    anchors.right: parent.right
+                    divider: true
+                    visible: root.volumeKind(modelData) === "toggle"
+                    label: I18n.tr("Mute microphone")
+                    controlWidth: 54
+                    Sw {
+                        anchors.right: parent.right
+                        anchors.verticalCenter: parent.verticalCenter
+                        on: root.microphoneOn(modelData)
+                        onToggled: (v) => root.setGesture(index, { action: "volume", mode: root.muteMode(root.speakersOn(modelData), v) })
                     }
                 }
                 SettingRow {
@@ -396,6 +612,13 @@ Item {
                         width: parent.width
                         GestureNote { noteWidth: root.width; text: root.conflictHint(modelData) }
                         GestureNote { noteWidth: root.width; text: root.zoomHint(modelData) }
+                        GestureNote { noteWidth: root.width; text: root.volumeHint(modelData) }
+                        GestureNote {
+                            noteWidth: root.width
+                            text: root.splitMute(modelData, index)
+                                 ? I18n.tr("Mute speakers and mute microphone can both run from one gesture. Turn both on above, then remove this row.")
+                                 : ""
+                        }
                         GestureNote { noteWidth: root.width; text: root.slotError(modelData, index) }
                     }
                 }
