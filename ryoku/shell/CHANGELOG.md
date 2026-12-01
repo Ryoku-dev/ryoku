@@ -663,6 +663,11 @@
 - Clipboard history and Starred can be navigated and acted on from the keyboard. Tab switches panes; arrows, Page Up/Down, Home/End and Ctrl+J/K or Ctrl+N/P move the selection; Enter copies, Ctrl/Alt+S toggles a star, and Delete removes an item.
 
 ### Fixed
+- **The frame bar's Bluetooth menu keeps its size while scanning.** Discovered
+  devices sit in a fixed window that scrolls instead of growing the menu with
+  every device found. They are grouped by kind, keep their place as more are
+  found, and the unnamed ones fold behind one row you can open; paired devices
+  list connected ones first (`modules/bar/framebars/menus/MenuBluetooth.qml`).
 - **The sidebar's Bluetooth page keeps its size while scanning.** Nearby
   devices sit in a fixed window that scrolls instead of growing the page a row
   at a time until it filled the screen. They are grouped by kind (audio, mice

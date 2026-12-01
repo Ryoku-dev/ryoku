@@ -4,13 +4,17 @@ import QtQuick
 import Quickshell.Bluetooth
 import Quickshell.Io
 import shell.services
+import Ryoku.Ui
 import Ryoku.Ui.Singletons
 
 // Bluetooth entry (contract 06 sec 2.7): a RevealerRow whose inert action button
 // carries the adapter-state icon and whose label reports adapter presence and
-// power; the reveal opens two service-ordered device lists split by paired state,
-// and toggling the reveal drives adapter discovery. Devices and their live state
-// come straight from Quickshell.Bluetooth with no client-side sort. The
+// power; the reveal opens two device lists split by paired state, and toggling
+// the reveal drives adapter discovery. Both lists are BtDeviceModels: rows are
+// edited in place rather than rebuilt on each BlueZ update, paired devices read
+// connected first, and discovered ones are grouped by kind in a fixed window
+// with the unnamed ones folded behind one row, so a scan in a crowded room
+// neither grows the menu nor reshuffles it. The
 // reference "alias" is Quickshell's writable device name, "trust" is its writable
 // trusted property, and device/battery glyphs are translated to the nearest
 // Material Symbols.
@@ -24,13 +28,23 @@ Item {
     readonly property bool hasAdapter: root.adapter !== null
     readonly property bool adapterEnabled: root.hasAdapter && root.adapter.enabled
 
-    // The models are the live BluetoothDevice objects in service order so each
-    // row binds to its own state; only the split by paired is applied. Reading
-    // d.paired inside the filter keeps the split reactive when a device pairs or
-    // is forgotten without leaving the adapter's device set.
+    // The live BluetoothDevice objects; each row looks its device up by address
+    // so it binds to that device's own state.
     readonly property var devices: (root.open && Bluetooth.devices) ? Bluetooth.devices.values : []
-    readonly property var pairedDevices: root.devices.filter(d => d && d.paired)
-    readonly property var discoveredDevices: root.devices.filter(d => d && !d.paired)
+    // list the unnamed discovered devices under their fold row; folded again on close
+    property bool showUnnamed: false
+
+    BtDeviceModel {
+        id: pairedModel
+        devices: root.devices
+        groups: ["connected", "paired"]
+    }
+    BtDeviceModel {
+        id: foundModel
+        devices: root.devices
+        groups: ["audio", "input", "phone", "computer", "other", "unnamed"]
+        showUnnamed: root.showUnnamed
+    }
 
     implicitHeight: row.implicitHeight
 
@@ -39,6 +53,7 @@ Item {
     onOpenChanged: {
         if (!root.open) {
             row.revealed = false;
+            root.showUnnamed = false;
             BluetoothDiscovery.setDiscovering(root, root.adapter, false);
         }
     }
@@ -174,7 +189,7 @@ Item {
                 }
                 Text {
                     width: parent.width
-                    visible: root.pairedDevices.length === 0
+                    visible: pairedModel.count === 0
                     horizontalAlignment: Text.AlignHCenter
                     text: I18n.tr("No Paired Devices")
                     color: Theme.inkOn(Theme.effectiveSurface, Theme.onSurface)
@@ -186,10 +201,15 @@ Item {
                     height: count > 0 ? Math.min(Math.max(contentHeight, 64 * root.s), 320 * root.s) : 0
                     clip: true
                     spacing: 10
-                    model: root.pairedDevices
+                    model: pairedModel
                     cacheBuffer: Math.max(0, height)
                     boundsBehavior: Flickable.StopAtBounds
-                    delegate: deviceRowComponent
+                    delegate: Loader {
+                        required property string key
+                        width: ListView.view ? ListView.view.width : 0
+                        sourceComponent: deviceRowComponent
+                        onLoaded: item.dev = Qt.binding(() => pairedModel.device(key))
+                    }
                 }
             }
 
@@ -206,24 +226,56 @@ Item {
                     font.pixelSize: Theme.fontLg
                     font.weight: Font.Bold
                 }
-                Text {
+                // A fixed window that scrolls: it used to grow with every
+                // device a scan found, until the menu ran the height of the screen.
+                Item {
                     width: parent.width
-                    visible: root.discoveredDevices.length === 0
-                    horizontalAlignment: Text.AlignHCenter
-                    text: I18n.tr("No Devices Found")
-                    color: Theme.inkOn(Theme.effectiveSurface, Theme.onSurface)
-                    font.family: Theme.fontPrimary
-                    font.pixelSize: Theme.fontMd
-                }
-                ListView {
-                    width: parent.width
-                    height: count > 0 ? Math.min(Math.max(contentHeight, 64 * root.s), 400 * root.s) : 0
-                    clip: true
-                    spacing: 10
-                    model: root.discoveredDevices
-                    cacheBuffer: Math.max(0, height)
-                    boundsBehavior: Flickable.StopAtBounds
-                    delegate: deviceRowComponent
+                    height: 320 * root.s
+
+                    Text {
+                        anchors.centerIn: parent
+                        width: parent.width
+                        visible: foundList.count === 0
+                        horizontalAlignment: Text.AlignHCenter
+                        wrapMode: Text.WordWrap
+                        text: I18n.tr("No Devices Found")
+                        color: Theme.inkOn(Theme.effectiveSurface, Theme.onSurface)
+                        font.family: Theme.fontPrimary
+                        font.pixelSize: Theme.fontMd
+                    }
+                    ListView {
+                        id: foundList
+                        anchors.fill: parent
+                        clip: true
+                        spacing: 10
+                        model: foundModel
+                        boundsBehavior: Flickable.StopAtBounds
+                        section.property: "group"
+                        section.delegate: Text {
+                            required property string section
+                            width: ListView.view ? ListView.view.width : 0
+                            topPadding: 6
+                            bottomPadding: 4
+                            text: foundModel.groupLabel(section)
+                            color: Theme.inkOn(Theme.effectiveSurface, Theme.onSurfaceVariant, 3.0)
+                            font.family: Theme.fontPrimary
+                            font.pixelSize: Theme.fontSm
+                            font.weight: Font.Bold
+                        }
+                        delegate: Loader {
+                            id: foundRow
+                            required property string key
+                            required property int count
+                            width: ListView.view ? ListView.view.width : 0
+                            sourceComponent: foundRow.key === "unnamed:toggle" ? unnamedFoldComponent : deviceRowComponent
+                            onLoaded: {
+                                if (foundRow.key === "unnamed:toggle")
+                                    item.count = Qt.binding(() => foundRow.count);
+                                else
+                                    item.dev = Qt.binding(() => foundModel.device(foundRow.key));
+                            }
+                        }
+                    }
                 }
             }
         }
@@ -236,13 +288,12 @@ Item {
 
         RevealerButton {
             id: devRow
-            required property var modelData
-            readonly property var dev: devRow.modelData
+            property var dev: null
 
             width: parent.width
             iconName: root.deviceIcon(devRow.dev)
-            label: BtLink.label(devRow.dev)
-            secondaryIconName: (devRow.dev.connected && devRow.dev.batteryAvailable)
+            label: devRow.dev ? BtLink.label(devRow.dev) : ""
+            secondaryIconName: (devRow.dev && devRow.dev.connected && devRow.dev.batteryAvailable)
                 ? root.batteryIcon(devRow.dev.battery) : ""
 
             Column {
@@ -271,6 +322,31 @@ Item {
                         }
                     }
                 }
+            }
+        }
+    }
+
+    // The one row the unnamed discovered devices fold into; the whole row is
+    // the button.
+    Component {
+        id: unnamedFoldComponent
+
+        MenuButton {
+            id: fold
+            property int count: 0
+            width: parent ? parent.width : 0
+            minH: foldLabel.implicitHeight + fold.pad * 2
+            onClicked: root.showUnnamed = !root.showUnnamed
+            Text {
+                id: foldLabel
+                anchors.fill: parent
+                horizontalAlignment: Text.AlignHCenter
+                verticalAlignment: Text.AlignVCenter
+                text: (fold.count === 1 ? I18n.tr("1 unnamed device") : I18n.tr("%1 unnamed devices").arg(fold.count))
+                    + " \u00b7 " + (root.showUnnamed ? I18n.tr("Hide") : I18n.tr("Show"))
+                color: fold.contentColor
+                font.family: Theme.fontPrimary
+                font.pixelSize: Theme.fontMd
             }
         }
     }
