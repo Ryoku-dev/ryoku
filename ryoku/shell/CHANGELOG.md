@@ -663,6 +663,12 @@
 - Clipboard history and Starred can be navigated and acted on from the keyboard. Tab switches panes; arrows, Page Up/Down, Home/End and Ctrl+J/K or Ctrl+N/P move the selection; Enter copies, Ctrl/Alt+S toggles a star, and Delete removes an item.
 
 ### Fixed
+- **The sidebar's Bluetooth page keeps its size while scanning.** Nearby
+  devices sit in a fixed window that scrolls instead of growing the page a row
+  at a time until it filled the screen. They are grouped by kind (audio, mice
+  and keyboards, phones, computers, other), stay in place as more are found,
+  and the unnamed ones fold behind one row you can open
+  (`modules/sidebar/cards/SystemBluetoothPage.qml`).
 - **Image notifications keep their full body, actions and bottom edge visible.**
   A thumbnail that finishes loading can no longer leave the popup surface at
   the card's shorter pre-image height
