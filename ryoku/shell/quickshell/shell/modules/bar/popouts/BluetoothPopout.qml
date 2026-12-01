@@ -63,8 +63,9 @@ Item {
     BtDeviceModel {
         id: railModel
         devices: root.devices
-        // known devices always; what a scan found only while it runs
-        groups: root.discovering ? [] : ["connected", "paired"]
+        // known (paired or bonded) devices always, as before; everything a
+        // scan finds only while it runs
+        where: root.discovering ? null : (d => d.paired || d.bonded)
         showUnnamed: root.showUnnamed
         // the hero already shows its device
         exclude: root.focusKey ? [root.focusKey] : []
