@@ -258,6 +258,7 @@ check_parity "$ROOT/ryoku/rashin/systemd/ryoku-rashin.service" "$INIT/user/ryoku
 check_parity "$ROOT/ryoku/rashin/systemd/ryoku-prowl.service" "$INIT/user/ryoku-prowl"
 check_parity "$ROOT/ryoku/palette-bridge/packaging/systemd/ryoku-palette-bridge.service" "$INIT/user/ryoku-palette-bridge"
 check_parity "$ROOT/system/hardware/bluetooth/ryoku-bluetooth-reset.service" "$INIT/user/ryoku-bluetooth-reset"
+check_parity "$ROOT/ryoku/shell/systemd/user/ryoku-avrcp-status.service" "$INIT/user/ryoku-avrcp-status"
 # the loop runs the collector guard, which launches only the installed tools'
 # collectors; tests/void-init-runit.sh covers the guard's own choice
 grep -qF 'RYOKU_AI_USAGE_BIN_DIR="$BIN" "$BIN/ryoku-ai-usage"' \

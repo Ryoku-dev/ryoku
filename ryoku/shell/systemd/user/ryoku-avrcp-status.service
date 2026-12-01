@@ -1,0 +1,13 @@
+[Unit]
+Description=Publish MPRIS playback status to BlueZ AVRCP
+ConditionUser=!@system
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/ryoku-avrcp-status
+Restart=on-failure
+RestartSec=2
+Slice=session.slice
+
+[Install]
+WantedBy=default.target

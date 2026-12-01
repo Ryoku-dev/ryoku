@@ -177,8 +177,8 @@ polkit	polkit	desktop
 power-profiles-daemon	ppd-service	desktop	
 prowl	prowl	desktop	Ryoku-owned RPM.
 python	python3	desktop,dev	
-python-dbus	python3-dbus	optional	
-python-gobject	python3-gobject	optional	
+python-dbus	python3-dbus	desktop,optional	
+python-gobject	python3-gobject	desktop,optional	
 python-pillow	python3-pillow	optional	
 python-pip	python3-pip	dev	
 python-pipx	pipx	dev	

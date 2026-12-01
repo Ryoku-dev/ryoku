@@ -1517,6 +1517,7 @@ if [ -d /run/systemd/system ]; then
   dev_bin_dropin ryoku-clamshell.service
   dev_bin_dropin ryoku-ai-usage.service
   dev_bin_dropin ryoku-bt-agent.service
+  dev_bin_dropin ryoku-avrcp-status.service
   # Ryogami resolves the staged picker from XDG_DATA_HOME when it starts.
   dev_bin_dropin ryogami.service
   systemctl --user daemon-reload 2>/dev/null || true
@@ -1531,6 +1532,10 @@ if [ -d /run/systemd/system ]; then
   # the BlueZ pairing agent (#308): the unit rides the materialized config dir;
   # start it now so a converted dev box pairs BLE HID without a relogin.
   systemctl --user enable --now ryoku-bt-agent.service 2>/dev/null || true
+  # playback status for AVRCP: the helper is already in ~/.local/bin, and the
+  # drop-in above points the unit at it. Start it so a checkout reports the
+  # player without a relogin.
+  systemctl --user enable --now ryoku-avrcp-status.service 2>/dev/null || true
 else
   # Older deploys pinned the account's home here. The daemon now derives the
   # picker entry from the session's XDG data home on every start.

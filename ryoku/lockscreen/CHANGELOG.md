@@ -3,6 +3,11 @@
 ## Unreleased
 
 ### Fixed
+- **The login-screen guard's fast check after a restart has its own window.**
+  It no longer shares the missing-greeter grace, so a short grace cannot
+  retire the fast check before the guard is watching. The default window is
+  still that grace period (`sddm/ryoku-greeter-guard`).
+
 - **Optional FaceLock unlock stays enabled when Ryoku regenerates the lock screen.**
   If FaceLock cannot authenticate, password unlock is still available.
 - **The lock screen and sign-in screen show your keyboard layout and let you

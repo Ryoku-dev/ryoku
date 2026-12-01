@@ -1,6 +1,9 @@
 # Changelog: ryoku/shell/
 
 ## Unreleased
+- **A checkout reports playback to a Bluetooth headset.** `deploy.sh` starts
+  `ryoku-avrcp-status` from `~/.local/bin`, the same drop-in the pairing
+  agent uses, so the helper is running without a relogin.
 - **`ryoku update` on niri no longer prints a config reload error (#978).**
   The deploy's power cutover drops the compositor's "does not support
   config.reload" notice, which it already treats as success, and still shows

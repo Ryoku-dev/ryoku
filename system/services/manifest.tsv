@@ -31,6 +31,7 @@ ryoku-ai-usage	user	session-global	ryoku-ai-usage.timer	ryoku-ai-usage	none
 ryoku-bt-agent	user	session-global	ryoku-bt-agent.service	ryoku-bt-agent	none
 ryoku-rashin	user	session-global	ryoku-rashin.service	ryoku-rashin	none
 ryoku-bluetooth-reset	user	session-global	ryoku-bluetooth-reset.service	ryoku-bluetooth-reset	none
+ryoku-avrcp-status	user	session-global	ryoku-avrcp-status.service	ryoku-avrcp-status	none
 pipewire	user	session-core	pipewire.service	pipewire	none
 pipewire-pulse	user	session-core	pipewire-pulse.service	pipewire-pulse	none
 wireplumber	user	session-core	wireplumber.service	wireplumber	none

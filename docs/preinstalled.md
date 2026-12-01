@@ -133,6 +133,7 @@ The small daemons and utilities the desktop leans on every session.
 | `fuzzel` | A fallback launcher |
 | `grim`, `slurp` | Screenshot capture and region selection |
 | `playerctl` | Media playback control over MPRIS |
+| `python-dbus`, `python-gobject` | The Bluetooth playback-status helper (`ryoku-avrcp-status`) |
 | `wl-clipboard` | The Wayland clipboard |
 
 ## Everyday apps

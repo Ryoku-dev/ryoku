@@ -121,6 +121,12 @@ in the machine, and do not waste power doing it.
     `XF86AudioPause` (pause) keys, dropping any second call within 200 ms. Some
     headphones send play and pause together for one tap; without the window the
     second key would undo the first.
+- `bluetooth/`
+  - `ryoku-avrcp-status` Tells BlueZ whether MPRIS playback is playing, paused,
+    or stopped. Headphones that send Play or Pause from the status they were
+    last told then match the player on the first tap after connect. It does not
+    handle the keys: `CanPlay`, `CanPause`, and `CanControl` stay false, so
+    BlueZ still delivers them to `ryoku-media`.
 - `network/`
   - `ryoku-wifi-powersave` Disables, then restores, 802.11 power-save on every
     WiFi device for the shell's Game Mode, via `iw`, so the radio stays fully awake

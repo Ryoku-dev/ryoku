@@ -1,0 +1,248 @@
+#!/usr/bin/env python3
+"""Tell BlueZ the real MPRIS status without taking the play and pause keys.
+
+Headphones such as the WH-1000XM6 send KEY_PLAYCD or KEY_PAUSECD from the
+status BlueZ last reported. With no player registered, BlueZ says Stopped, so
+the first tap after connect is Play into a player that is already playing.
+This exports PlaybackStatus only. CanPlay, CanPause, and CanControl stay
+false, so BlueZ returns the key to uinput and ryoku-media remains the only
+actor. A gesture that emits both keys still collapses in ryoku-media.
+"""
+
+import sys
+
+import dbus
+import dbus.mainloop.glib
+import dbus.service
+from gi.repository import Gio, GLib
+
+PLAYER_PATH = "/org/ryoku/AvrcpStatus"
+PLAYER_IFACE = "org.mpris.MediaPlayer2.Player"
+BLUEZ = "org.bluez"
+MEDIA = "org.bluez.Media1"
+STATUSES = ("Playing", "Paused", "Stopped")
+
+
+def normalize_status(text):
+    status = text.strip()
+    if status not in STATUSES:
+        return "Stopped"
+    return status
+
+
+def self_check():
+    samples = (
+        ("Playing\n", "Playing"),
+        ("Paused", "Paused"),
+        ("Stopped", "Stopped"),
+        ("", "Stopped"),
+        ("No players found", "Stopped"),
+    )
+    for raw, want in samples:
+        got = normalize_status(raw)
+        if got != want:
+            raise SystemExit(f"{raw!r} normalized to {got}, want {want}")
+
+
+class StatusPlayer(dbus.service.Object):
+    def __init__(self, bus):
+        super().__init__(bus, PLAYER_PATH)
+        self.status = "Stopped"
+
+    @dbus.service.method(
+        dbus.PROPERTIES_IFACE, in_signature="ss", out_signature="v"
+    )
+    def Get(self, interface, name):
+        if interface != PLAYER_IFACE:
+            raise dbus.exceptions.DBusException(
+                "org.freedesktop.DBus.Error.InvalidArgs",
+                f"No such interface {interface}",
+            )
+        props = self.props()
+        if name not in props:
+            raise dbus.exceptions.DBusException(
+                "org.freedesktop.DBus.Error.InvalidArgs",
+                f"No such property {name}",
+            )
+        return props[name]
+
+    @dbus.service.method(
+        dbus.PROPERTIES_IFACE, in_signature="s", out_signature="a{sv}"
+    )
+    def GetAll(self, interface):
+        if interface != PLAYER_IFACE:
+            raise dbus.exceptions.DBusException(
+                "org.freedesktop.DBus.Error.InvalidArgs",
+                f"No such interface {interface}",
+            )
+        return self.props()
+
+    @dbus.service.signal(dbus.PROPERTIES_IFACE, signature="sa{sv}as")
+    def PropertiesChanged(self, interface, changed, invalidated):
+        pass
+
+    def props(self):
+        return {
+            "PlaybackStatus": dbus.String(self.status),
+            "Identity": dbus.String("ryoku-avrcp-status"),
+            "CanPlay": dbus.Boolean(False),
+            "CanPause": dbus.Boolean(False),
+            "CanControl": dbus.Boolean(False),
+        }
+
+    def set_status(self, status):
+        status = normalize_status(status)
+        if status == self.status:
+            return
+        self.status = status
+        print(f"playback {status}", flush=True)
+        self.PropertiesChanged(
+            PLAYER_IFACE, {"PlaybackStatus": dbus.String(status)}, []
+        )
+
+
+def already_registered(err):
+    text = str(err)
+    return "Already Exists" in text or "AlreadyExists" in text
+
+
+def adapters(bus):
+    manager = dbus.Interface(
+        bus.get_object(BLUEZ, "/"), "org.freedesktop.DBus.ObjectManager"
+    )
+    found = []
+    for path, ifaces in manager.GetManagedObjects().items():
+        if MEDIA in ifaces:
+            found.append(path)
+    return found
+
+
+def register_one(bus, player, adapter):
+    media = dbus.Interface(bus.get_object(BLUEZ, adapter), MEDIA)
+    try:
+        media.RegisterPlayer(PLAYER_PATH, player.props())
+    except dbus.exceptions.DBusException as err:
+        if not already_registered(err):
+            raise
+
+
+POLL_MS = 400
+PLAYERCTL_MS = 1000
+
+
+def watch_playerctl(player, on_first):
+    """Read playerctl off the D-Bus loop. A hung player cannot stall BlueZ."""
+
+    def start():
+        try:
+            # LC_ALL=C keeps the no-player message in English, so it is not
+            # confused with some other failure that also exits 1.
+            launcher = Gio.SubprocessLauncher.new(
+                Gio.SubprocessFlags.STDOUT_PIPE | Gio.SubprocessFlags.STDERR_PIPE
+            )
+            launcher.setenv("LC_ALL", "C", True)
+            proc = launcher.spawnv(["playerctl", "status"])
+        except GLib.Error:
+            GLib.timeout_add(POLL_MS, start)
+            return False
+        state = {"done": False}
+
+        def kill_if_hung():
+            if not state["done"]:
+                proc.force_exit()
+            return False
+
+        def finished(proc, result):
+            state["done"] = True
+            ok = False
+            stdout = ""
+            stderr = ""
+            try:
+                ok, stdout, stderr = proc.communicate_utf8_finish(result)
+            except GLib.Error:
+                ok = False
+            if ok and proc.get_if_exited():
+                code = proc.get_exit_status()
+                text = stdout or ""
+                err = stderr or ""
+                if code == 0:
+                    player.set_status(text)
+                elif code == 1 and "No players found" in err:
+                    player.set_status("Stopped")
+            on_first()
+            GLib.timeout_add(POLL_MS, start)
+
+        GLib.timeout_add(PLAYERCTL_MS, kill_if_hung)
+        proc.communicate_utf8_async(None, None, finished)
+        return False
+
+    GLib.idle_add(start)
+
+
+def main():
+    dbus.mainloop.glib.DBusGMainLoop(set_as_default=True)
+    bus = dbus.SystemBus()
+    player = StatusPlayer(bus)
+    logged = {}
+
+    def report(key, err):
+        text = str(err)
+        if logged.get(key) == text:
+            return
+        logged[key] = text
+        print(f"register {key}: {err}", flush=True)
+
+    def try_register():
+        # Register every current adapter on every pass. Remembering a path
+        # would skip an adapter BlueZ brought back at the same object path
+        # after its old player registration was dropped.
+        try:
+            paths = adapters(bus)
+        except dbus.exceptions.DBusException as err:
+            report("bluez", err)
+            return
+        for path in paths:
+            try:
+                register_one(bus, player, path)
+            except dbus.exceptions.DBusException as err:
+                report(str(path), err)
+            else:
+                logged.pop(str(path), None)
+
+    def interfaces_added(path, ifaces):
+        if MEDIA not in ifaces:
+            return
+        try:
+            register_one(bus, player, path)
+        except dbus.exceptions.DBusException as err:
+            report(str(path), err)
+            return
+        logged.pop(str(path), None)
+
+    def bluez_owner(name, old, new):
+        if name != BLUEZ or not new:
+            return
+        logged.clear()
+        try_register()
+
+    bus.add_signal_receiver(
+        interfaces_added,
+        signal_name="InterfacesAdded",
+        dbus_interface="org.freedesktop.DBus.ObjectManager",
+        bus_name=BLUEZ,
+    )
+    bus.add_signal_receiver(
+        bluez_owner,
+        signal_name="NameOwnerChanged",
+        dbus_interface="org.freedesktop.DBus",
+        path="/org/freedesktop/DBus",
+    )
+    watch_playerctl(player, try_register)
+    GLib.MainLoop().run()
+
+
+if __name__ == "__main__":
+    if len(sys.argv) > 1 and sys.argv[1] == "--self-check":
+        self_check()
+    else:
+        main()

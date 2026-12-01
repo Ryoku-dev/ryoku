@@ -526,6 +526,8 @@ EOF
 
     install -Dm644 "$_repo/ryoku/shell/systemd/user/ryoku-bt-agent.service" \
       "$pkgdir/usr/lib/systemd/user/ryoku-bt-agent.service"
+    install -Dm644 "$_repo/ryoku/shell/systemd/user/ryoku-avrcp-status.service" \
+      "$pkgdir/usr/lib/systemd/user/ryoku-avrcp-status.service"
   fi
 
   # Wi-Fi regulatory domain: the same one-click grant for ryoku-wifi-regdom
