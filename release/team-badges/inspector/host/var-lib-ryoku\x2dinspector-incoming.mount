@@ -1,0 +1,15 @@
+# Size-capped supervisor working directory (1 GiB ext4 loop image).
+# Separate filesystem: no hard links to host files, no devices, no setuid, no exec.
+[Unit]
+Description=Ryoku inspector supervisor scratch filesystem
+ConditionPathExists=/var/lib/ryoku-inspector/incoming.img
+
+[Mount]
+What=/var/lib/ryoku-inspector/incoming.img
+Where=/var/lib/ryoku-inspector/incoming
+Type=ext4
+Options=loop,nodev,nosuid,noexec,noatime
+DirectoryMode=0700
+
+[Install]
+WantedBy=local-fs.target
