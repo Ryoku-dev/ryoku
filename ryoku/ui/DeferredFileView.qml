@@ -18,7 +18,7 @@ FileView {
         } catch (error) {
             if (root._readAttempt < root.readRetryLimit) {
                 root._readAttempt++;
-                Qt.callLater(() => root._readText());
+                Qt.callLater(root._readText);
                 return;
             }
             console.warn("FileView text read failed for " + root.readLabel + ":", error);
@@ -27,7 +27,7 @@ FileView {
 
     onLoaded: {
         root._readAttempt = 0;
-        Qt.callLater(() => root._readText());
+        Qt.callLater(root._readText);
     }
 
 }
