@@ -135,11 +135,13 @@ def watch_playerctl(player, on_first):
 
     def start():
         try:
-            proc = Gio.Subprocess.new(
-                ["playerctl", "status"],
-                Gio.SubprocessFlags.STDOUT_PIPE
-                | Gio.SubprocessFlags.STDERR_SILENCE,
+            # LC_ALL=C keeps the no-player message in English, so it is not
+            # confused with some other failure that also exits 1.
+            launcher = Gio.SubprocessLauncher.new(
+                Gio.SubprocessFlags.STDOUT_PIPE | Gio.SubprocessFlags.STDERR_PIPE
             )
+            launcher.setenv("LC_ALL", "C", True)
+            proc = launcher.spawnv(["playerctl", "status"])
         except GLib.Error:
             GLib.timeout_add(POLL_MS, start)
             return False
@@ -154,17 +156,18 @@ def watch_playerctl(player, on_first):
             state["done"] = True
             ok = False
             stdout = ""
+            stderr = ""
             try:
-                ok, stdout, _stderr = proc.communicate_utf8_finish(result)
+                ok, stdout, stderr = proc.communicate_utf8_finish(result)
             except GLib.Error:
                 ok = False
             if ok and proc.get_if_exited():
                 code = proc.get_exit_status()
                 text = stdout or ""
+                err = stderr or ""
                 if code == 0:
                     player.set_status(text)
-                elif code == 1 and not text.strip():
-                    # playerctl says this when nothing is on the bus.
+                elif code == 1 and "No players found" in err:
                     player.set_status("Stopped")
             on_first()
             GLib.timeout_add(POLL_MS, start)
@@ -180,47 +183,46 @@ def main():
     dbus.mainloop.glib.DBusGMainLoop(set_as_default=True)
     bus = dbus.SystemBus()
     player = StatusPlayer(bus)
-    registered = {"paths": set(), "warned": False}
+    logged = {}
+
+    def report(key, err):
+        text = str(err)
+        if logged.get(key) == text:
+            return
+        logged[key] = text
+        print(f"register {key}: {err}", flush=True)
 
     def try_register():
+        # Register every current adapter on every pass. Remembering a path
+        # would skip an adapter BlueZ brought back at the same object path
+        # after its old player registration was dropped.
         try:
             paths = adapters(bus)
         except dbus.exceptions.DBusException as err:
-            if not registered["warned"]:
-                registered["warned"] = True
-                print(f"register: {err}", flush=True)
-            return False
-        failed = False
+            report("bluez", err)
+            return
         for path in paths:
-            key = str(path)
-            if key in registered["paths"]:
-                continue
             try:
                 register_one(bus, player, path)
             except dbus.exceptions.DBusException as err:
-                failed = True
-                print(f"register {path}: {err}", flush=True)
-                continue
-            registered["paths"].add(key)
-        return not failed and bool(paths)
+                report(str(path), err)
+            else:
+                logged.pop(str(path), None)
 
     def interfaces_added(path, ifaces):
         if MEDIA not in ifaces:
             return
-        key = str(path)
-        if key in registered["paths"]:
-            return
         try:
             register_one(bus, player, path)
         except dbus.exceptions.DBusException as err:
-            print(f"register {path}: {err}", flush=True)
+            report(str(path), err)
             return
-        registered["paths"].add(key)
+        logged.pop(str(path), None)
 
     def bluez_owner(name, old, new):
         if name != BLUEZ or not new:
             return
-        registered["paths"].clear()
+        logged.clear()
         try_register()
 
     bus.add_signal_receiver(
