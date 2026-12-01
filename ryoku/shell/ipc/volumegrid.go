@@ -128,11 +128,17 @@ func (g *volumeGrid) setNodeVolume(raw json.RawMessage) (any, error) {
 	g.expectSink = args.Name
 	g.expect = pct
 	g.expectUntil = time.Now().Add(volumeGridEchoFor)
-	g.levels[args.Name] = float64(pct) / 100
-	g.mu.Unlock()
-	if _, err := g.pactl("set-sink-volume", args.Name, strconv.Itoa(pct)+"%"); err != nil {
+	// The lock is held across the write so a tap correction cannot start
+	// its own set-sink-volume until this one has finished.
+	_, err := runVolumePactl("set-sink-volume", args.Name, strconv.Itoa(pct)+"%")
+	if err != nil {
+		g.expect = -1
+		g.expectUntil = time.Time{}
+		g.mu.Unlock()
 		return nil, err
 	}
+	g.levels[args.Name] = float64(pct) / 100
+	g.mu.Unlock()
 	return nil, nil
 }
 
@@ -369,18 +375,20 @@ func (g *volumeGrid) settle() {
 		return
 	}
 	g.mu.Lock()
-	moved := g.localGen != gen || g.events != 0 || g.clients != 0
-	g.mu.Unlock()
-	if moved {
+	if g.localGen != gen || g.events != 0 || g.clients != 0 {
+		g.mu.Unlock()
 		g.keep(name, now)
 		return
 	}
-	if _, err := g.pactl("set-sink-volume", name, strconv.Itoa(target)+"%"); err != nil {
+	// Still holding the lock, so setNodeVolume cannot pass its own write
+	// in between this check and the command.
+	_, err = runVolumePactl("set-sink-volume", name, strconv.Itoa(target)+"%")
+	if err != nil {
+		g.mu.Unlock()
 		log.Printf("ryoku-shell: bluetooth volume tap: %v", err)
 		g.keep(name, now)
 		return
 	}
-	g.mu.Lock()
 	g.levels[name] = float64(target) / 100
 	g.expectSink = name
 	g.expect = target
