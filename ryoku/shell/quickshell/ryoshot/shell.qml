@@ -836,9 +836,9 @@ ShellRoot {
             : ["notify-send", "-a", "ryoku", title]);
     }
 
-    /** A saved shot carries its own thumbnail, so the toast shows the result. */
+    /** A saved shot carries its own thumbnail and the actions that open it. */
     function notifyShot(title, path) {
-        Quickshell.execDetached(["notify-send", "-a", "ryoku", "-i", path, title, path]);
+        SavedShot.notify(title, path, path);
     }
 
     /**
@@ -885,8 +885,8 @@ ShellRoot {
             var reason = String(detail || "").trim();
             if (reason.length === 0) reason = I18n.tr("Clipboard command failed");
             if (savedPath.length > 0) {
-                root.notifySend(I18n.tr("Screenshot saved, but not copied"),
-                    I18n.tr("Saved to %1. %2").arg(savedPath).arg(reason));
+                SavedShot.notify(I18n.tr("Screenshot saved, but not copied"),
+                    I18n.tr("Saved to %1. %2").arg(savedPath).arg(reason), savedPath);
                 root.quitSoon();
             } else {
                 root.notifySend(I18n.tr("Could not copy to clipboard"), reason);

@@ -13,12 +13,12 @@ import "../../components"
 // the opt-in image setting adds a token-sized thumbnail row when an image,
 // application icon, or fallback glyph resolves.
 //
-// Popups pass `compact: true`: the body clamps to two lines and the actions
-// hide, so the toast stays a tidy glance; the expand chevron reveals the full
-// body and its action buttons. The open button surfaces the freedesktop
-// "default" action, which is otherwise unreachable from a toast. The history
-// panel leaves `compact` false, so it is unchanged bar the open button appearing
-// when an app sent a default action.
+// Popups pass `compact: true`: the body clamps to two lines and the actions stay
+// visible, because a toast that says it saved a file is useless if the only way
+// to open it is a chevron; expanding reveals the rest of the body. The open
+// button surfaces the freedesktop "default" action, which is otherwise
+// unreachable from a toast. The history panel leaves `compact` false, so it is
+// unchanged bar the open button appearing when an app sent a default action.
 Rectangle {
     id: card
 
@@ -106,12 +106,12 @@ Rectangle {
     }
 
     // Compact clamps the body to two lines; the chevron shows only when expand
-    // actually reveals something (a longer body or any action). `bodyOverflows`
-    // is measured off a hidden unclamped copy so it stays true once expanded.
+    // actually reveals a longer body. `bodyOverflows` is measured off a hidden
+    // unclamped copy so it stays true once expanded. Actions draw at every size.
     readonly property int compactLines: 2
     readonly property bool showFull: !card.compact || card.expanded
     readonly property bool bodyOverflows: bodyMeasure.lineCount > card.compactLines
-    readonly property bool expandable: card.compact && (card.visibleActions.length > 0 || card.bodyOverflows)
+    readonly property bool expandable: card.compact && card.bodyOverflows
 
     readonly property bool imagesEnabled: Config.notifications?.show_images === true
     function imageSource(value, themed) {
@@ -351,15 +351,13 @@ Rectangle {
         }
 
         // Actions: one primary button per action, full width (contract 07 sec
-        // 2.3). Hidden while a popup is compact and collapsed; the expand
-        // chevron brings them in with a short fade.
+        // 2.3). They show at every size, so a toast never hides the way to the
+        // thing it announced.
         Column {
             id: actionCol
             width: parent.width
             spacing: Theme.paddingSm * card.us
-            visible: card.visibleActions.length > 0 && card.showFull
-            opacity: card.showFull ? 1 : 0
-            Behavior on opacity { NumberAnimation { duration: Motion.rowFade; easing.type: Motion.easeType; easing.bezierCurve: Motion.easeCurve } }
+            visible: card.visibleActions.length > 0
 
             Repeater {
                 model: card.visibleActions

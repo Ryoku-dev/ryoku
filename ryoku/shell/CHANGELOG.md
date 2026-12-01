@@ -1,6 +1,14 @@
 # Changelog: ryoku/shell/
 
 ## Unreleased
+- **A saved screenshot's notification opens the file.** Print, Super+Shift+S
+  and the bar's capture popout announced the shot with a bare notification, so
+  the toast only showed its path. It now carries Open, Show in folder and Copy
+  path, the set a saved recording already has, from one helper shared by both
+  capture paths, including a shot that saved but failed to reach the clipboard
+  (`ryoku/ui/Singletons/SavedShot.qml`). The compact toast draws
+  its action buttons at every size, so the shot's actions no longer hide behind
+  the expand chevron (`modules/notifications/NotificationCard.qml`).
 - **`ryoku update` on niri no longer prints a config reload error (#978).**
   The deploy's power cutover drops the compositor's "does not support
   config.reload" notice, which it already treats as success, and still shows
