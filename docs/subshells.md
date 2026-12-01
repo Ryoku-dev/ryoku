@@ -38,6 +38,18 @@ A shipped subshell has the same layout as a catalogue item: `item.toml`,
 2. **Packed bundle.** `ryostore install <category> <id>` fetches the files the
    manifest lists, checks each hash, stores them as `bundle.tar.gz` and writes
    the receipt. Nothing is unpacked or loaded.
+   `--part <key>` (repeatable) fetches only that part and the item's core:
+   `bar`, `desktop` (every file) or `<kind>/<rowId>`, such as
+   `desktopWidgets/tansu-widgets`. The catalogue build computes each part's
+   files from its entry's imports plus the item's declared `include`,
+   `barInclude` and `shared` globs (`manifest.parts`). A part added later
+   reuses the files already installed; `ryostore remove <category> <id> --part
+   <key>` keeps whatever another installed part still needs. The receipt
+   records the installed parts, updates refetch only those, and the index
+   lists only their contributions and entries. The Hub's part shelves, the
+   Desktop & dock widget-set shelf and the Stage editor's "From RyoStore"
+   group all install a single part; picking a split item's bar or full
+   desktop installs that part first.
 3. **Unpacked folder.** When a selection names the item, `ryostore internal
    shells-sync` verifies the bundle, unpacks it under `unpacked/` and links each
    `[shell] modules` root into `store/qml/`.
