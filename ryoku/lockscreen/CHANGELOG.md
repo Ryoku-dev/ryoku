@@ -3,6 +3,12 @@
 ## Unreleased
 
 ### Fixed
+- **The fingerprint works right after you open the lid.** A scan left running
+  into suspend failed there and held the sensor, so on wake the lock ran a
+  few instant failed scans and parked the sensor before a finger could reach
+  it. The scan now stops when the machine goes to sleep, re-arms a second
+  after wake, and quietly retries while the sensor finishes waking
+  (`shim/SddmShim.qml`).
 - **Optional FaceLock unlock stays enabled when Ryoku regenerates the lock screen.**
   If FaceLock cannot authenticate, password unlock is still available.
 - **The lock screen and sign-in screen show your keyboard layout and let you
