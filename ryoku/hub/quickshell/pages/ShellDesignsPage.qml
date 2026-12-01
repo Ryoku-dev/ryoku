@@ -189,6 +189,13 @@ Item {
         }
     }
 
+    // the user's own look a theme apply kept, read while the presets can show it
+    Loader {
+        id: lookLoader
+        active: root.mode === "subshells"
+        sourceComponent: LookSnapshot {}
+    }
+
     Component {
         id: galleryBody
         ShellGallery {
@@ -260,6 +267,12 @@ Item {
         Column {
             spacing: LithicTokens.space.s4
 
+            LookRestore {
+                width: parent.width
+                look: lookLoader.item
+                index: choices.index
+            }
+
             Label {
                 width: parent.width
                 visible: root.presetItems.length === 0
@@ -277,6 +290,7 @@ Item {
                     width: parent.width
                     item: modelData
                     overlayParent: root.hub.overlayItem
+                    look: lookLoader.item
                 }
             }
         }

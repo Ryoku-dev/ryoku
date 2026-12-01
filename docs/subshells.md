@@ -270,6 +270,20 @@ surface of every kind whose selected part is prepared.
   light/dark, design and selection keys. An item without one falls back to
   `[shell.preset]`. Installing an item copies each `colorscheme` into the theme
   library (`$XDG_DATA_HOME/ryoku/themes/<id>`); removing it deletes them.
+- A preset may also carry a `system` block, the rest of an upstream theme:
+  `windows` (gaps, rounding, border size and colours, shadow, blur), `fonts`,
+  `mode` (`dark`, `light`, `oled`, which is dark), `colorscheme` (one of the
+  same item's) and `wallpaper` (a file of the item). An unknown key refuses the
+  whole preset. Window colours are palette roles or `#rrggbb`. Applying it first
+  keeps the values it replaces in `$XDG_STATE_HOME/ryoku/store/look-restore.json`
+  (a later theme keeps that first copy), then writes through Ryoku's own
+  writers: `ryoku-hub desktop save` for windows, `shell.json` for fonts and the
+  scheme, ryogami for light/dark and the wallpaper. A window key the compositor
+  cannot express and a font that is not installed are left as they were.
+  `shells.json` lists each preset's `systemParts` and a top-level
+  `lookRestore`. `ryostore internal look-apply <item> <preset>` applies one
+  preset's system block, and `ryostore internal look-restore` puts the saved
+  look back and deletes the file.
 
 The Bar page's **Parts it brings** section lists them. Its rows open the
 the Dock or Widgets editor, or Ryoku Settings > Appearance > App launcher.

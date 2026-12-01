@@ -94,6 +94,9 @@ func runDesktop(args []string) error {
 	case "schema":
 		return forwardSchema()
 	case "unhonored":
+		if len(args) > 1 {
+			return forwardDraftUnhonored(args[1])
+		}
 		return forwardUnhonored()
 	case "save":
 		if len(args) < 2 {
@@ -240,6 +243,43 @@ func forwardUnhonored() error {
 		return printJSON([]wm.Unhonored{})
 	}
 	rep, err := desktopClient().DryRun(desktopStorePath())
+	if err != nil {
+		return err
+	}
+	out := rep.Unhonored
+	if out == nil {
+		out = []wm.Unhonored{}
+	}
+	return printJSON(out)
+}
+
+// forwardDraftUnhonored is forwardUnhonored for a draft that is not saved: the
+// settings the active provider would drop were that document the store. A
+// preset apply asks it so a compositor that cannot express a key is never
+// handed one. Writes nothing.
+func forwardDraftUnhonored(raw string) error {
+	var m map[string]any
+	if err := json.Unmarshal([]byte(raw), &m); err != nil {
+		return fmt.Errorf("parse desktop JSON: %w", err)
+	}
+	if m == nil {
+		return fmt.Errorf("desktop settings must be a JSON object")
+	}
+	if !desktopClient().Available() {
+		return fmt.Errorf("no window manager provider answers")
+	}
+	f, err := os.CreateTemp("", "ryoku-desktop-draft-*.json")
+	if err != nil {
+		return err
+	}
+	tmp := f.Name()
+	defer os.Remove(tmp)
+	if _, err := f.Write(mustJSON(m)); err != nil {
+		f.Close()
+		return err
+	}
+	f.Close()
+	rep, err := desktopClient().DryRun(tmp)
 	if err != nil {
 		return err
 	}

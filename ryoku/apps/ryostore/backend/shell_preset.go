@@ -16,11 +16,29 @@ const presetKind = "preset"
 // the preset's components. Each kind's own setting is protected too.
 var presetProtectedSettings = []string{"theme", "themePalette", "designs", "barStyle", "subshell", "dock.design"}
 
-// subshellPreset is one preset contribution's data: a selection per kind and
-// dotted shell.json settings.
+// subshellPreset is one preset contribution's data: a selection per kind,
+// dotted shell.json settings, and the optional system look (windows, fonts,
+// light/dark, colours, wallpaper) a theme apply changes.
 type subshellPreset struct {
 	Components map[string]string `json:"components"`
 	Settings   map[string]any    `json:"settings"`
+	System     *presetSystem     `json:"system,omitempty"`
+}
+
+// decodeSubshellPreset reads one preset contribution strictly: an unknown key
+// anywhere, the system block included, is refused.
+func decodeSubshellPreset(contribution ShellContribution) (subshellPreset, error) {
+	raw, err := json.Marshal(contribution.Data)
+	if err != nil {
+		return subshellPreset{}, err
+	}
+	var preset subshellPreset
+	decoder := json.NewDecoder(bytes.NewReader(raw))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&preset); err != nil {
+		return subshellPreset{}, fmt.Errorf("preset %s: %w", contribution.ID, err)
+	}
+	return preset, nil
 }
 
 // defaultSubshellPreset is what applying the full subshell id writes: its
@@ -28,20 +46,9 @@ type subshellPreset struct {
 // dock choice also turns the dock on, as it always has.
 func defaultSubshellPreset(id string, shell ShellManifest) (subshellPreset, error) {
 	for _, contribution := range shell.Provides[presetKind] {
-		if contribution.ID != id+"-default" {
-			continue
+		if contribution.ID == id+"-default" {
+			return decodeSubshellPreset(contribution)
 		}
-		raw, err := json.Marshal(contribution.Data)
-		if err != nil {
-			return subshellPreset{}, err
-		}
-		var preset subshellPreset
-		decoder := json.NewDecoder(bytes.NewReader(raw))
-		decoder.DisallowUnknownFields()
-		if err := decoder.Decode(&preset); err != nil {
-			return subshellPreset{}, fmt.Errorf("preset %s: %w", contribution.ID, err)
-		}
-		return preset, nil
 	}
 	preset := subshellPreset{Components: shell.Preset, Settings: map[string]any{}}
 	if shell.Preset["dock"] != "" {
@@ -91,18 +98,33 @@ func applySubshellPreset(id string) error {
 				return fmt.Errorf("subshells/%s: written for %s, not %s",
 					id, item.Shell.BarWindowManager, runningWindowManager())
 			}
-			return writeSubshellSelections(item)
+			preset, err := defaultSubshellPreset(item.ID, item.Shell)
+			if err != nil {
+				return err
+			}
+			// the system look is checked before any selection moves, so a
+			// preset refused for its system block changes nothing
+			var plan lookPlan
+			if preset.System != nil {
+				if plan, err = planLookSystem(item, *preset.System); err != nil {
+					return err
+				}
+			}
+			if err := writeSubshellSelections(item, preset); err != nil {
+				return err
+			}
+			if preset.System == nil {
+				return nil
+			}
+			return applyLookPlan(item, id+"-default", plan, os.Stdout)
 		}
 	}
 	return fmt.Errorf("subshell %q is not installed", id)
 }
 
-func writeSubshellSelections(item shellInventoryItem) error {
-	preset, err := defaultSubshellPreset(item.ID, item.Shell)
-	if err != nil {
-		return err
-	}
+func writeSubshellSelections(item shellInventoryItem, preset subshellPreset) error {
 	var kinds []componentKind
+	var err error
 	if len(preset.Components) > 0 || len(preset.Settings) > 0 {
 		if kinds, err = loadComponentKinds(); err != nil {
 			return err

@@ -626,6 +626,21 @@ func runInternal(args []string) error {
 			return fmt.Errorf("internal shells-apply needs <id>")
 		}
 		return applySubshellPreset(args[1])
+	case "look-apply":
+		if len(args) != 3 {
+			return fmt.Errorf("internal look-apply needs <item> <preset>")
+		}
+		return applyLookPreset(args[1], args[2], os.Stdout)
+	case "look-restore":
+		if len(args) != 1 {
+			return fmt.Errorf("internal look-restore takes no arguments")
+		}
+		return restoreLook()
+	case "look-forget":
+		if len(args) != 1 {
+			return fmt.Errorf("internal look-forget takes no arguments")
+		}
+		return forgetLook()
 	case "shells-require":
 		return runShellsRequireCommand(os.Stdout, args[1:])
 	default:

@@ -6,11 +6,14 @@ import ".."
 import "../../Singletons"
 import "../../ShellIndex.js" as ShellIndex
 import "../../schema/ItemSchemas.js" as ItemSchemas
+import "presets.js" as Presets
 
-// An item's presets: each sets several desktop parts and settings at once. Apply writes them all
-// as one change (one notice, one Undo) and commits the desktop; a part that is not installed
-// comes through the usual install step (shells-require) first. The kinds table says where each
-// part's choice lives, so nothing here names a kind or an item.
+// An item's presets: each sets several desktop parts and settings at once, and a preset with a
+// system block also sets windows, fonts, light or dark, colours and wallpaper (ryostore
+// look-apply, which keeps the user's own look first). Apply writes the shell parts as one change
+// (one notice, one Undo) and commits the desktop; a part that is not installed comes through the
+// usual install step (shells-require) first. The kinds table says where each part's choice
+// lives, so nothing here names a kind or an item.
 Column {
     id: root
 
@@ -20,6 +23,8 @@ Column {
     // the item's catalogue previews ({ kind, id, screenshots }); read from the catalogue when not given
     property var previews: null
     property string pageId: "subshells"
+    // the snapshot of the user's own look; a preset with a system block is in use only while it exists
+    property LookSnapshot look: null
 
     readonly property var index: indexFile.index
     readonly property var presets: {
@@ -31,6 +36,8 @@ Column {
     }
     property string busyId: ""
     property string error: ""
+    // what the last system apply could not do (a font not installed, say), one line each
+    property string note: ""
     readonly property var life: ({ alive: true })
     Component.onDestruction: root.life.alive = false
 
@@ -98,6 +105,8 @@ Column {
     function inUse(p) {
         Changes.revision;
         var parts = root.plan(p).parts;
+        if (Presets.systemParts(p).length > 0 && !(root.look && root.look.present))
+            return false;
         return parts.length > 0 && parts.every(part => Changes.same(Changes.value(part.bind), part.after));
     }
 
@@ -105,7 +114,9 @@ Column {
         if (root.busyId !== "")
             return;
         root.error = "";
+        root.note = "";
         var pl = root.plan(p);
+        var system = Presets.systemParts(p).length > 0;
         var parts = pl.parts.filter(part => !Changes.same(Changes.value(part.bind), part.after));
         // the last shell setting commits the desktop once every write has landed, and so does its Undo
         for (var i = parts.length - 1; i >= 0; i--) {
@@ -115,18 +126,50 @@ Column {
             }
         }
         Changes.setMany(parts, root.pageId, p.name || p.id, I18n.tr("Now using %1").arg(p.name || p.id));
-        if (pl.missing.length === 0)
+        if (pl.missing.length === 0 && !system)
             return;
         root.busyId = p.id;
         var life = root.life;
-        Settings.flushWrites();
-        Settings.afterWrites(() => Changes.run(["ryostore", "internal", "shells-require", "--install"], function (ok, out, err) {
-            Bus.run("shells commit");
+        var look = root.look;
+        var itemId = String(root.item.id);
+        var failed = [];
+        function done() {
             if (!life.alive)
                 return;
             root.busyId = "";
-            root.error = ok ? "" : String(err || "").trim() || I18n.tr("A part of this preset could not be installed.");
-        }));
+            root.error = failed.join("\n");
+        }
+        // the system part goes through Ryoku's own writers once the shell's writes have landed;
+        // it keeps the user's own look first, so Restore my previous look can put it back
+        function applyLook() {
+            Changes.run(["ryostore", "internal", "look-apply", itemId, String(p.id)], function (ok, out, err) {
+                Changes.reloadDesktop();
+                Changes.touch();
+                if (!ok)
+                    failed.push(String(err || "").trim() || I18n.tr("The look of this preset could not be applied."));
+                if (look)
+                    look.reload();
+                if (life.alive)
+                    root.note = ok ? String(out || "").trim() : "";
+                done();
+            }, { timeout: 120000 });
+        }
+        Settings.flushWrites();
+        Settings.afterWrites(() => {
+            if (pl.missing.length === 0) {
+                applyLook();
+                return;
+            }
+            Changes.run(["ryostore", "internal", "shells-require", "--install"], function (ok, out, err) {
+                Bus.run("shells commit");
+                if (!ok)
+                    failed.push(String(err || "").trim() || I18n.tr("A part of this preset could not be installed."));
+                if (system)
+                    applyLook();
+                else
+                    done();
+            });
+        });
     }
 
     function screenshots(p) {
@@ -137,7 +180,7 @@ Column {
 
     function statusOf(p) {
         if (root.busyId === p.id)
-            return I18n.tr("Installing");
+            return root.plan(p).missing.length > 0 ? I18n.tr("Installing") : I18n.tr("Applying");
         if (root.inUse(p))
             return I18n.tr("In use");
         return root.isDefault(p) ? I18n.tr("Complete desktop") : "";
@@ -147,6 +190,9 @@ Column {
         var lines = [];
         if (p.description)
             lines.push(String(p.description));
+        var system = Presets.systemLine(p, s => I18n.tr(s));
+        if (system !== "")
+            lines.push(system);
         if (pl.missing.length > 0)
             lines.push(I18n.tr("Applying it installs %1 from RyoStore.").arg(pl.missing.join(", ")));
         if (pl.left.length > 0)
@@ -183,6 +229,7 @@ Column {
             readonly property var pl: root.plan(card.modelData)
             readonly property bool current: root.inUse(card.modelData)
             readonly property var pictures: root.screenshots(card.modelData)
+            readonly property bool system: Presets.systemParts(card.modelData).length > 0
             width: root.width
 
             Reveal {
@@ -245,7 +292,7 @@ Column {
                         small: true
                         text: card.pl.missing.length > 0 ? I18n.tr("Install and apply") : I18n.tr("Apply")
                         busy: root.busyId === card.modelData.id
-                        enabled: !card.current && root.busyId === "" && card.pl.parts.length > 0
+                        enabled: !card.current && root.busyId === "" && (card.pl.parts.length > 0 || card.system)
                         opacity: card.current ? 0 : 1
                         ChiselNumberBehavior on opacity { duration: LithicTokens.motion.select }
                         accessibleName: I18n.tr("Apply %1").arg(String(card.modelData.name || card.modelData.id))
@@ -285,6 +332,16 @@ Column {
         text: root.error
         typeRole: "detail"
         ink: Lithic.jasper
+        wrapMode: Text.Wrap
+        elide: Text.ElideNone
+    }
+
+    Label {
+        width: parent.width
+        visible: root.note !== ""
+        text: root.note
+        typeRole: "detail"
+        inkRole: "fg3"
         wrapMode: Text.Wrap
         elide: Text.ElideNone
     }

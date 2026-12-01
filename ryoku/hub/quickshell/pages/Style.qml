@@ -41,9 +41,21 @@ Item {
         hub: root.hub
         pageId: "style"
         schema: Schema
-        bodies: ({ design: gallery, scheme: palette })
+        // a theme that changed the look keeps the user's own; Restore puts it back, above the colours
+        bodies: lookFile.present ? ({ design: gallery, colours: restore, scheme: palette }) : ({ design: gallery, scheme: palette })
         // only Lithic tones its surfaces from the wallpaper, so Tint is Lithic's alone
         adaptRows: rows => rows.filter(r => r.id !== "tint" || root.chosen === "lithic")
+    }
+
+    // choosing colours or light or dark here by hand forgets the look a theme kept
+    LookSnapshot {
+        id: lookFile
+        takeoverPage: "style"
+    }
+
+    Component {
+        id: restore
+        LookRestore { look: lookFile }
     }
 
     Component {

@@ -36,6 +36,9 @@ Item {
         })
     }
 
+    // choosing a font or the text size here by hand forgets the look a theme kept
+    LookSnapshot { takeoverPage: "fonts-icons" }
+
     Component {
         id: interfaceFont
         ChoiceField {

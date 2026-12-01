@@ -64,7 +64,7 @@ Orpheus and Kairos appear here as installed and cannot be removed. See
   items are also verified and reclassified without changing their ids or
   overwriting locally modified payloads.
 
-Two internal verbs serve the shell, the daemon, doctor and Ryoku Settings:
+These internal verbs serve the shell, the daemon, doctor and Ryoku Settings:
 
 - `ryostore internal shells-sync [--prune] [--json]` works out what is in use
   from `subshell`, `barStyle`, `dock.design`, the launcher `variant` and the desktop widget
@@ -75,6 +75,12 @@ Two internal verbs serve the shell, the daemon, doctor and Ryoku Settings:
   selections that name an item that is neither shipped nor installed,
   `--install` installs the ones the catalogue offers, and `--fallback` moves the
   rest to safe defaults.
+- `ryostore internal look-apply <item> <preset>` applies a preset's `system`
+  block (windows, fonts, light/dark, colours, wallpaper) after keeping the
+  user's own look in `look-restore.json`; `ryostore internal look-restore`
+  puts that look back and deletes the file. `ryostore internal look-forget`
+  deletes it without restoring, which the Hub runs when you pick your own
+  colours or fonts in Appearance. See `docs/subshells.md`.
 
 ### Resource tiers
 

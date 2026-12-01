@@ -29,6 +29,9 @@ type shellsIndex struct {
 	ModuleRoot  string           `json:"moduleRoot"`
 	Kinds       []componentKind  `json:"kinds"`
 	Items       []shellIndexItem `json:"items"`
+	// LookRestore is whether a theme apply kept the user's own look in
+	// look-restore.json, so the Hub offers "Restore my previous look".
+	LookRestore bool `json:"lookRestore"`
 }
 
 // shellIndexItem is one item in shells.json. RuntimeInUse marks an item in use
@@ -88,6 +91,9 @@ type shellIndexContribution struct {
 	Roster          []map[string]any `json:"roster,omitempty"`
 	RequiresRuntime bool             `json:"requiresRuntime,omitempty"`
 	Data            any              `json:"data,omitempty"`
+	// SystemParts names what a preset's system block changes (windows, fonts,
+	// mode, colorscheme, wallpaper), in that order, for its card.
+	SystemParts []string `json:"systemParts,omitempty"`
 	// WindowManager is the window manager this part alone is written for,
 	// empty for any; the shell never selects it on another one.
 	WindowManager string `json:"windowManager,omitempty"`
@@ -373,6 +379,7 @@ func runShellsSync(prune bool) (shellsSyncResult, error) {
 		Schema:   1, GeneratedAt: time.Now().UTC().Format(time.RFC3339),
 		Active: selections.BarStyle, Fallback: shellFallbackID, ActiveOwns: []string{},
 		ModuleRoot: shellModuleRoot(), Kinds: selections.Kinds, Items: make([]shellIndexItem, 0, len(items)),
+		LookRestore: lookRestoreExists(),
 	}
 	if index.Kinds == nil {
 		index.Kinds = []componentKind{}
@@ -612,12 +619,16 @@ func shellIndexRecord(item shellInventoryItem) shellIndexItem {
 	for kind, rows := range item.Shell.Provides {
 		records := make([]shellIndexContribution, 0, len(rows))
 		for _, row := range rows {
-			records = append(records, shellIndexContribution{
+			record := shellIndexContribution{
 				ID: row.ID, Name: row.Name, Description: row.Description,
 				Entry: itemPath(row.Entry), Preview: itemPath(row.Preview), Options: itemPath(row.Options),
 				Widget: itemPath(row.Widget), Roster: row.RosterRecords,
 				RequiresRuntime: row.RequiresRuntime, Data: row.Data, WindowManager: row.WindowManager,
-			})
+			}
+			if kind == presetKind {
+				record.SystemParts = presetSystemParts(row.Data)
+			}
+			records = append(records, record)
 		}
 		provides[kind] = records
 	}

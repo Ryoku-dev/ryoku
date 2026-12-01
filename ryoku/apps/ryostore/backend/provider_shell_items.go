@@ -172,6 +172,10 @@ func setShellComponentMetadata(item *Item, shell ShellManifest) {
 	}
 	item.Metadata["standaloneBar"] = shell.StandaloneBar
 	item.Metadata["componentsOnly"] = shell.ComponentsOnly
+	// what each theme preset changes beyond the shell, for the preset cards
+	if parts := presetSystemPartsByID(shell); len(parts) > 0 {
+		item.Metadata["presetSystem"] = parts
+	}
 	if retiredOffering(item.Category, item.ID) {
 		item.Metadata["retired"] = true
 	}
