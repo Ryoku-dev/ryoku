@@ -8,6 +8,7 @@ singleton VizStyles VizStyles.qml
 singleton Ryodecors Ryodecors.qml
 singleton ProfileStore ProfileStore.qml
 singleton Spawn Spawn.qml
+singleton SavedShot SavedShot.qml
 singleton Version Version.qml
 singleton Wm Wm.qml
 singleton TimeFormat TimeFormat.qml

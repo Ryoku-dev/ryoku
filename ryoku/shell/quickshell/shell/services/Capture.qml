@@ -179,18 +179,18 @@ Singleton {
             var reason = String(detail || "").trim();
             if (reason.length === 0) reason = I18n.tr("Clipboard command failed");
             if (savedPath.length > 0)
-                root._notify(I18n.tr("Screenshot saved, but not copied"),
-                    I18n.tr("Saved to %1. %2").arg(savedPath).arg(reason));
+                SavedShot.notify(I18n.tr("Screenshot saved, but not copied"),
+                    I18n.tr("Saved to %1. %2").arg(savedPath).arg(reason), savedPath);
             else
                 root._notify(I18n.tr("Could not copy to clipboard"), reason);
         } else if (mode === "clipboard") {
             root._notify(I18n.tr("Screenshot copied to clipboard"), "");
         } else if (mode === "file") {
-            root._notify(I18n.tr("Screenshot saved"),
-                I18n.tr("Saved to %1").arg(outputPath));
+            SavedShot.notify(I18n.tr("Screenshot saved"),
+                I18n.tr("Saved to %1").arg(outputPath), outputPath);
         } else {
-            root._notify(I18n.tr("Screenshot saved & copied"),
-                I18n.tr("Saved to %1").arg(outputPath));
+            SavedShot.notify(I18n.tr("Screenshot saved & copied"),
+                I18n.tr("Saved to %1").arg(outputPath), outputPath);
         }
         if (beautify)
             Spawn.run(["env", "RYOSHOT_OPEN=" + outputPath, "ryoku-cmd-ryoshot"]);
