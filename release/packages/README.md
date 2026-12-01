@@ -102,10 +102,11 @@ keeps the tools in `libwebp`. Package metadata is not an installation or sandbox
 proof: check the packed Hub, all six executables, VP9 encoding,
 and real sandboxed imports on each supported edition and compositor.
 
-No public card-authority registry is installed by these recipes.
-`/usr/share/ryoku/card-authorities.json` remains absent until approved public
-keys are supplied, so online animation verification fails closed. Never fill
-it with test keys or enable a fallback.
+The card-authority registry (the production inspector and the owner and Mika
+review public keys) is built into `ryoku-hub` from
+`ryoku/hub/backend/card-authorities.json`, so source and packaged installs trust
+the same keys and a new key ships only with a new build. Never put test keys in
+that file; `RYOKU_CARD_AUTHORITY_FILE` points tests and operators at another one.
 
 ## Configs and materialize
 

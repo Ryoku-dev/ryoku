@@ -389,3 +389,23 @@ func TestCardAnimationRefusedReplacementIsNotCurrent(t *testing.T) {
 		t.Fatal("refused animated replacement left historical copy current")
 	}
 }
+
+// Every build carries the production registry: a broken or test-keyed file would leave
+// friends' approved designs unverifiable on every machine.
+func TestCardAnimationShipsProductionRegistry(t *testing.T) {
+	t.Setenv("RYOKU_CARD_AUTHORITY_FILE", "")
+	r, err := cardAnimationTrust()
+	if err != nil {
+		t.Fatal(err)
+	}
+	roles := map[string]bool{}
+	for _, a := range r.Approvals {
+		if a.Revoked == nil || *a.Revoked {
+			t.Fatal("shipped approval key revoked or unmarked")
+		}
+		roles[a.Role] = true
+	}
+	if !roles["owner"] || !roles["mika"] || len(r.Inspectors) == 0 {
+		t.Fatal("shipped registry lacks the owner, Mika or inspector key", r)
+	}
+}

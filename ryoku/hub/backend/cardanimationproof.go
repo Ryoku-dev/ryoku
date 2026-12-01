@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"crypto/ed25519"
+	_ "embed"
 	"encoding/base64"
 	"encoding/json"
 	"errors"
@@ -33,8 +34,9 @@ type cardAnimationAuthority struct {
 	Role      string `json:"role,omitempty"`
 }
 
-// This file is provisioned independently by the installation/operator. No
-// downloaded object or publication can add keys to this registry.
+// The registry ships inside ryoku-hub itself (card-authorities.json), so a source checkout and a
+// package trust the same keys and a new key arrives only with a new build. An operator or test may
+// point RYOKU_CARD_AUTHORITY_FILE at another file. No downloaded object or publication can add keys.
 type cardAnimationRegistry struct {
 	V                int                               `json:"v"`
 	Inspectors       map[string]cardAnimationAuthority `json:"inspectors"`
@@ -43,17 +45,19 @@ type cardAnimationRegistry struct {
 	PolicyVersions   []string                          `json:"policyVersions"`
 }
 
+//go:embed card-authorities.json
+var cardAnimationAuthorities []byte
+
 func cardAnimationTrust() (cardAnimationRegistry, error) {
-	path := os.Getenv("RYOKU_CARD_AUTHORITY_FILE")
-	if path == "" {
-		path = "/usr/share/ryoku/card-authorities.json"
-	}
-	raw, e := readBoundedFile(path, 64<<10)
-	if e != nil {
-		return cardAnimationRegistry{}, fmt.Errorf("card signing registry unavailable: %w", e)
+	raw := cardAnimationAuthorities
+	if path := os.Getenv("RYOKU_CARD_AUTHORITY_FILE"); path != "" {
+		var e error
+		if raw, e = readBoundedFile(path, 64<<10); e != nil {
+			return cardAnimationRegistry{}, fmt.Errorf("card signing registry unavailable: %w", e)
+		}
 	}
 	var r cardAnimationRegistry
-	e = cardAnimationJSON(raw, &r)
+	e := cardAnimationJSON(raw, &r)
 	if e != nil || r.V != 1 || len(r.Inspectors) == 0 || len(r.Approvals) == 0 || len(r.PipelineVersions) == 0 || len(r.PolicyVersions) == 0 {
 		return r, errors.New("card signing registry incomplete")
 	}
