@@ -67,8 +67,8 @@ export QML_XHR_ALLOW_FILE_READ=1
 # item declares QML modules, and the shell's config root so the entry can
 # `import shell.services`. The skin gets neither folder from here. Nothing found
 # means the skin; lock_shell.qml also brings the skin back when the entry fails
-# to load or draws no password field, and the loop below drops it for this
-# lock after a client failure.
+# to load or is not ready for input (no `lockReady`, no password field), and the
+# loop below drops it for this lock after a client failure.
 unset RYOKU_LOCK_COMPONENT_ID RYOKU_LOCK_COMPONENT_ENTRY
 resolve_lock_component() {
     command -v jq >/dev/null 2>&1 || return 0

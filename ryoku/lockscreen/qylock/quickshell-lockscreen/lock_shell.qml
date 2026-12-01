@@ -60,8 +60,8 @@ ShellRoot {
     // ── store lockscreen contribution ───────────────────────────────────────
     // lock.sh resolves the selected contribution to an entry file. It draws in
     // each lock surface in place of the skin and signs in only through
-    // `lockApi`; a load error or a missing password field brings the skin back
-    // on every surface at once.
+    // `lockApi`; a load error or an entry that is not ready for input brings
+    // the skin back on every surface at once.
     readonly property string componentId: Quickshell.env("RYOKU_LOCK_COMPONENT_ID") || ""
     readonly property string componentEntry: Quickshell.env("RYOKU_LOCK_COMPONENT_ENTRY") || ""
     property bool componentBroken: false
@@ -72,6 +72,14 @@ ShellRoot {
             return
         console.warn("lockscreen", componentId + ":", reason + "; using the skin")
         componentBroken = true
+    }
+
+    // An entry is ready when it says so (`lockReady`, for entries that read
+    // keys themselves) or when it holds a password field.
+    function entryReady(item) {
+        if (!item)
+            return false
+        return item.lockReady === true || hasPasswordField(item)
     }
 
     function hasPasswordField(item) {
@@ -452,8 +460,9 @@ ShellRoot {
                         color: "black"
 
                         // The selected store lockscreen, given this screen and
-                        // lockApi. It must hold a password field (a TextInput
-                        // with a password echo mode) once loaded.
+                        // lockApi. Once loaded it must set `lockReady` or hold
+                        // a password field (a TextInput with a password echo
+                        // mode) within 1.5s.
                         Component {
                             id: contributionComponent
                             Loader {
@@ -476,8 +485,8 @@ ShellRoot {
                                     id: promptCheck
                                     interval: 1500
                                     onTriggered: {
-                                        if (!shellRoot.hasPasswordField(contribution.item))
-                                            shellRoot.componentFailed("no password field");
+                                        if (!shellRoot.entryReady(contribution.item))
+                                            shellRoot.componentFailed("not ready for input (no lockReady, no password field)");
                                     }
                                 }
                             }

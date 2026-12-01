@@ -109,11 +109,22 @@ they are above any skin. A security key that asks for a PIN is not offered:
 only a skin draws the key's state. The session lock, the secure proof, unlock
 and the sleep block stay with `lock_shell.qml` and the daemon.
 
+The entry tells the host it can take a password in one of two ways. An entry
+that reads keys itself (a key buffer, a PIN pad, a custom field) declares
+`readonly property bool lockReady`, bound so it is true once its key handler
+is in place. The Loader holding the entry takes keyboard focus when it loads,
+so the item that reads keys sets `focus: true`, and `lockReady` can follow that
+item's `focus`. Do not bind it to `activeFocus`: with several outputs only the
+surface holding the keyboard has active focus, so the others would read false
+and every surface would drop to the skin. An entry without `lockReady` must
+hold a password field instead: a `TextInput` with a password echo mode,
+anywhere in its item tree.
+
 The lock never stays up without a working prompt. The skin comes back on
 every surface at once when the selection is not installed and prepared, the
-entry fails to load, or the entry holds no password field (a `TextInput` with
-a password echo mode) 1.5s after it loads. A lock client that fails while an
-entry is loaded runs the skin for the rest of that lock.
+entry fails to load, or 1.5s after it loads the entry neither has `lockReady`
+true nor holds a password field. A lock client that fails while an entry is
+loaded runs the skin for the rest of that lock.
 
 The entry runs inside the lock process, so it is trusted code, not a
 sandbox: it could reach anything the lock process can. Store review is the
