@@ -4,7 +4,7 @@ set -euo pipefail
 
 ROOT=${RYOKU_PATH:-$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)}
 helper="$ROOT/system/hardware/bluetooth/ryoku-avrcp-status"
-unit="$ROOT/system/hardware/bluetooth/ryoku-avrcp-status.service"
+unit="$ROOT/ryoku/shell/systemd/user/ryoku-avrcp-status.service"
 run="$ROOT/void/init/user/ryoku-avrcp-status/run"
 
 fail() { echo "avrcp-status: $*" >&2; exit 1; }

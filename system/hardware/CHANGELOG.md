@@ -18,8 +18,9 @@
   `PlaybackStatus` follows `playerctl`, and leaves `CanPlay`, `CanPause`, and
   `CanControl` false so the key still reaches `ryoku-media`. The service
   stays up with no adapter and registers one when it appears. `playerctl`
-  is read off the D-Bus loop, so a stuck player cannot block BlueZ. Covered
-  by `tests/avrcp-status.sh`.
+  is read off the D-Bus loop, so a stuck player cannot block BlueZ. A
+  checkout deploy starts the unit from `~/.local/bin`. Covered by
+  `tests/avrcp-status.sh`.
 - `audio/ryoku-volume`: **the shared output-volume step is configurable.** The
   helper reads the Hub's 1-20% setting, keeps the existing five-point curve by
   default, and saves changes through `ryoku-shell`. Covered by

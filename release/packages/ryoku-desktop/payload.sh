@@ -521,13 +521,13 @@ EOF
     # The systemd reset service needs a matching manage-units policy grant.
     install -Dm644 "$_repo/system/hardware/bluetooth/ryoku-bluetooth-reset.service" \
       "$pkgdir/usr/lib/systemd/user/ryoku-bluetooth-reset.service"
-    install -Dm644 "$_repo/system/hardware/bluetooth/ryoku-avrcp-status.service" \
-      "$pkgdir/usr/lib/systemd/user/ryoku-avrcp-status.service"
     install -Dm644 "$_repo/system/hardware/bluetooth/54-ryoku-bluetooth-a2dp.rules" \
       "$pkgdir/usr/share/polkit-1/rules.d/54-ryoku-bluetooth-a2dp.rules"
 
     install -Dm644 "$_repo/ryoku/shell/systemd/user/ryoku-bt-agent.service" \
       "$pkgdir/usr/lib/systemd/user/ryoku-bt-agent.service"
+    install -Dm644 "$_repo/ryoku/shell/systemd/user/ryoku-avrcp-status.service" \
+      "$pkgdir/usr/lib/systemd/user/ryoku-avrcp-status.service"
   fi
 
   # Wi-Fi regulatory domain: the same one-click grant for ryoku-wifi-regdom
