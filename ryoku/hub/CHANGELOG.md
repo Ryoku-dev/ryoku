@@ -2,7 +2,7 @@
 
 ## Unreleased
 - **A touchpad gesture can control the volume.** Volume control is one action.
-  Single chooses Volume up or Volume down, and choosing one clears the other.
+  Single is one choice: Volume up, Volume down, or Up and down when the swipe has both ends.
   That command runs when the gesture ends. Toggle mutes the speakers, the
   microphone, or both from the same gesture. An older row with both ends still
   raises on the way up and lowers on the way back (`pages/GestureEditor.qml`).

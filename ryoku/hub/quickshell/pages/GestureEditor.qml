@@ -286,6 +286,19 @@ Item {
         return "toggle-none";
     }
 
+    function volumeStepOptions(g) {
+        return root.twoWayDirection(g && g.direction) ? ["up", "down", "both"] : ["up", "down"];
+    }
+
+    function volumeStepChoice(g) {
+        var mode = root.volumeModeOf(g);
+        if (mode === "up" || mode === "down")
+            return mode;
+        if (mode === "both" && root.twoWayDirection(g && g.direction))
+            return "both";
+        return "up";
+    }
+
     function speakersOn(g) {
         var mode = root.volumeModeOf(g);
         return mode === "speakers" || mode === "speakers+microphone";
@@ -501,27 +514,23 @@ Item {
                     anchors.right: parent.right
                     divider: true
                     visible: root.volumeKind(modelData) === "single"
-                    label: I18n.tr("Volume up")
-                    controlWidth: 54
-                    Sw {
-                        anchors.right: parent.right
-                        anchors.verticalCenter: parent.verticalCenter
-                        on: root.volumeModeOf(modelData) === "up" || root.volumeModeOf(modelData) === "both"
-                        onToggled: () => root.setGesture(index, { action: "volume", mode: "up" })
-                    }
-                }
-                SettingRow {
-                    anchors.left: parent.left
-                    anchors.right: parent.right
-                    divider: true
-                    visible: root.volumeKind(modelData) === "single"
-                    label: I18n.tr("Volume down")
-                    controlWidth: 54
-                    Sw {
-                        anchors.right: parent.right
-                        anchors.verticalCenter: parent.verticalCenter
-                        on: root.volumeModeOf(modelData) === "down" || root.volumeModeOf(modelData) === "both"
-                        onToggled: () => root.setGesture(index, { action: "volume", mode: "down" })
+                    label: I18n.tr("Step")
+                    block: true
+                    Item {
+                        width: root.width - Tokens.s4 * 2
+                        implicitHeight: stepSeg.implicitHeight
+                        Seg {
+                            id: stepSeg
+                            width: parent.width
+                            options: root.volumeStepOptions(modelData)
+                            labels: ({
+                                up: I18n.tr("Volume up"),
+                                down: I18n.tr("Volume down"),
+                                both: I18n.tr("Up and down")
+                            })
+                            current: root.volumeStepChoice(modelData)
+                            onChose: (key) => root.setGesture(index, { action: "volume", mode: key })
+                        }
                     }
                 }
                 SettingRow {
