@@ -5,6 +5,7 @@ import Ryoku.Ui.Singletons
 import "../Singletons"
 import "../components"
 import "../components/desktop-dock"
+import "../components/shells"
 import "../schema/desktop-dock.js" as Schema
 import ".."
 
@@ -49,7 +50,8 @@ Item {
 
     function own(id) {
         var r = Schema.row(id);
-        return !!r && r.template === true;
+        // the reload rows wait under More options; the sets shelf lands as its section
+        return !!r && r.template === true && r.section === "reload";
     }
 
     function focusRow(rowId) {
@@ -108,7 +110,14 @@ Item {
         pageId: "desktop-dock"
         schema: root.schema
         stateLine: root.stateLine
-        bodies: ({ reload: reloadSection })
+        bodies: ({ sets: setsSection, reload: reloadSection })
+    }
+
+    Component {
+        id: setsSection
+        WidgetSetShelf {
+            editorCommand: Schema.editor("widgets")
+        }
     }
 
     Component {

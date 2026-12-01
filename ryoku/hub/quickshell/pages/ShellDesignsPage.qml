@@ -133,7 +133,8 @@ Item {
         var c = choices.card(id);
         if (!c)
             return;
-        if (action === "use")
+        // Install bar installs a split install's bar, then uses it
+        if (action === "use" || action === "installbar")
             choices.use(id);
         else if (action === "install" || action === "update")
             choices.install(id, action);

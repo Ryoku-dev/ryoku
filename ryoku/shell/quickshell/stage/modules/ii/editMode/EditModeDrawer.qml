@@ -413,6 +413,21 @@ Item {
         return rows;
     }
 
+    // RyoStore's sets this desktop does not have answer the same query, by
+    // their name and every widget they hold. The lock tab catalogues lock
+    // widgets, which a store set does not add.
+    readonly property var storeSearchSets: {
+        const provider = Config.widgetProvider;
+        if (root.section !== "widgets" || !root.searching || root.lockTab
+                || root.page === "desktopApps" || !provider)
+            return [];
+        const rows = (provider.storeSets ?? []).map(set => ({
+            "set": set,
+            "hay": root.prepared(`${set.name} ${set.widgets.join(" ")}`, set.owner)
+        }));
+        return root.fuzzyPick(rows).map(row => row.set);
+    }
+
     // What the widget list is showing: a query's answer, or the open category.
     readonly property var widgetItems: {
         if (root.searching)
@@ -1174,6 +1189,17 @@ Item {
                     anchors.topMargin: 10
                     spacing: 10
 
+                    // RyoStore's widget sets this desktop does not have, after
+                    // the ones it does. Loaded only on the desktop's catalogue
+                    // root, which is when the store is read at all.
+                    Loader {
+                        Layout.fillWidth: true
+                        active: !root.lockTab && !!Config.widgetProvider
+                        visible: active && item !== null && item.sets.length > 0
+                        sourceComponent: EditStoreWidgetSets {
+                            provider: Config.widgetProvider
+                        }
+                    }
                     EditPanelRow {
                         id: desktopAppsRow
                         Layout.fillWidth: true
@@ -1455,11 +1481,32 @@ Item {
                     }
                     onDragCancelled: root.dragMetadata = null
                 }
+
+                // A query's answer also names the store sets that hold a
+                // match, under the installed widgets that do. A footer gets no
+                // item spacing, hence the wrapper's own gutter.
+                footer: Item {
+                    width: widgetList.width
+                    height: storeMatches.item ? storeMatches.implicitHeight + storeMatches.anchors.topMargin + 3 : 0
+
+                    Loader {
+                        id: storeMatches
+                        anchors.left: parent.left
+                        anchors.right: parent.right
+                        anchors.top: parent.top
+                        anchors.topMargin: widgetList.count > 0 ? 10 : 0
+                        active: root.searching && root.storeSearchSets.length > 0
+                        sourceComponent: EditStoreWidgetSets {
+                            provider: Config.widgetProvider
+                            sets: root.storeSearchSets
+                        }
+                    }
+                }
             }
 
             StyledText {
                 anchors.centerIn: parent
-                visible: widgetList.count === 0
+                visible: widgetList.count === 0 && root.storeSearchSets.length === 0
                 text: Translation.tr("No matches")
                 font.pixelSize: Appearance.font.pixelSize.small
                 color: Appearance.colors.colOnSurfaceVariant

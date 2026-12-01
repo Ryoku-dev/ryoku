@@ -5,6 +5,7 @@ var lead = "What sits on your desktop and on which displays, and what shows whil
 
 var sections = [
     { id: "edit", title: "Edit the desktop" },
+    { id: "sets", title: "Widget sets from subshells" },
     { id: "widgets", title: "Show widgets on" },
     { id: "reload", title: "While the desktop reloads" }
 ];
@@ -43,6 +44,10 @@ var rows = [
       detail: "Cut the wallpaper into layers so widgets can sit behind its subject",
       keywords: ["layers", "parallax", "3d", "cutout", "subject", "depth effect"],
       control: "handoff", command: editor("depth"), actionText: "Edit" },
+
+    { id: "widget-sets", section: "sets", label: "Widget sets from subshells", template: true,
+      detail: "Install or remove the widget sets subshells offer, each without the rest of its subshell",
+      keywords: ["ryostore", "store widgets", "widget packs", "install widgets", "remove widgets", "subshell widgets"] },
 
     { id: "show-widgets", section: "widgets", label: "Show widgets on a display", template: true,
       detail: "Turn desktop widgets off on any connected display",

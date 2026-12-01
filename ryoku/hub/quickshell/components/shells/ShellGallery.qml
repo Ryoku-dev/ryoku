@@ -143,6 +143,9 @@ Column {
             parts.push(I18n.tr("Version %1 from RyoStore").arg(c.installedVersion));
         else if (c.version)
             parts.push(I18n.tr("Version %1 in RyoStore").arg(c.version));
+        var size = typeof root.catalog.sizeOf === "function" ? root.catalog.sizeOf(c) : "";
+        if (size !== "")
+            parts.push(I18n.tr("A %1 download").arg(size));
         return I18n.tr("%1: %2.").arg(c.name).arg(parts.filter(p => p.length > 0).map(p => p.replace(/[.\s]+$/, "")).join(". "));
     }
 
@@ -276,7 +279,9 @@ Column {
                 text: {
                     var c = root.catalog.card(root.catalog.busyId);
                     var name = c ? c.name : root.catalog.busyId;
-                    return root.catalog.busyVerb === "update" ? I18n.tr("Still updating %1").arg(name) : I18n.tr("Still installing %1").arg(name);
+                    var verb = root.catalog.busyVerb;
+                    return verb === "update" ? I18n.tr("Still updating %1").arg(name)
+                        : verb === "remove" ? I18n.tr("Still removing %1").arg(name) : I18n.tr("Still installing %1").arg(name);
                 }
                 typeRole: "detail"
                 inkRole: "fg2"
@@ -303,7 +308,10 @@ Column {
                 return "";
             var c = root.catalog.card(s.id);
             var name = c ? c.name : s.id;
-            return (s.verb === "update" ? I18n.tr("The update of %1 stopped before it finished.") : I18n.tr("The install of %1 stopped before it finished.")).arg(name)
+            var stoppedText = s.verb === "update" ? I18n.tr("The update of %1 stopped before it finished.")
+                : s.verb === "remove" ? I18n.tr("The removal of %1 stopped before it finished.")
+                : I18n.tr("The install of %1 stopped before it finished.");
+            return stoppedText.arg(name)
                 + " " + I18n.tr("The catalog above show what is on this computer now.");
         }
         typeRole: "detail"
@@ -329,6 +337,9 @@ Column {
                 var c = root.catalog.card(f.id);
                 var name = c ? c.name : f.id;
                 var why = f.message ? f.message.replace(/^ryostore:\s*/, "").replace(/[.\s]+$/, "") : "";
+                // removing reads no network, so its failure never blames the connection
+                if (f.verb === "remove")
+                    return why === "" ? I18n.tr("Could not remove %1.").arg(name) : I18n.tr("Could not remove %1: %2.").arg(name).arg(why);
                 // a missing ryostore already says what to do next
                 if (f.missing && why !== "")
                     return (f.verb === "update" ? I18n.tr("Could not update %1. %2.") : I18n.tr("Could not install %1. %2.")).arg(name).arg(why);
@@ -349,7 +360,7 @@ Column {
             small: true
             glyph: "refresh"
             text: I18n.tr("Retry")
-            onClicked: root.catalog.install(root.catalog.failed.id, root.catalog.failed.verb)
+            onClicked: root.catalog.retry()
         }
     }
 

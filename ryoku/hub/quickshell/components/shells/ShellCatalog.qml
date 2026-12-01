@@ -8,6 +8,7 @@ import "running.js" as Running
 import "gallery.js" as Gallery
 import "components.js" as Parts
 import "media.js" as Media
+import "../installed-apps/apps.js" as Sizes
 
 // One catalogue supplies full presets and their independently selectable parts.
 Item {
@@ -22,8 +23,13 @@ Item {
     readonly property bool loading: subshellsRead.running
     property string busyId: ""
     property string busyVerb: ""
+    // the one part the running install or removal names, "" for the whole item
+    property string busyPart: ""
+    // the running install is a pick waiting on its part: a bar or full desktop used once installed
+    property bool busyPick: false
+    // { id, verb, part, pick, message, missing }
     property var failed: null
-    // the install or update Cancel stopped: { id, verb }
+    // the install, update or removal Cancel stopped: { id, verb, part }
     property var stopped: null
     property bool cancelling: false
     // a slow install shows its progress and a way to stop it
@@ -40,6 +46,8 @@ Item {
             return;
         root.busyId = run.id;
         root.busyVerb = run.verb;
+        root.busyPart = run.part || "";
+        root.busyPick = !!run.then;
         root.installProc = run.proc;
         var life = root.life;
         run.proc.finished.connect(function (ok, out, err, code) {
@@ -94,6 +102,10 @@ Item {
                 previews: item.previews || [],
                 provides: item.provides || ({}),
                 partGates: item.partGates || [],
+                // what each part costs to download, and which of them the receipt holds (null: whole)
+                parts: item.parts || ({}),
+                installedParts: Array.isArray(item.installedParts) ? item.installedParts : null,
+                widgets: item.widgets || ({}),
                 installed: item.installed === true,
                 version: item.version || "",
                 installedVersion: item.installedVersion || "",
@@ -148,6 +160,9 @@ Item {
             base.settings = entry.settings || base.settings || ({});
             base.standaloneBar = entry.standaloneBar === true;
             base.componentsOnly = entry.componentsOnly === true;
+            // the index is what is on disk: the parts a split install holds, and whether its bar is among them
+            base.installedParts = Array.isArray(entry.parts) ? entry.parts.slice() : null;
+            base.barMissing = Parts.barMissing(entry);
             (base.componentsOnly ? styles : desktops).push(base);
         }
         for (var j = 0; j < catalogue.length; j++) {
@@ -175,8 +190,11 @@ Item {
 
     function screenshots(card) { return Media.screenshots(card, root.mode); }
 
+    // the part a pick here has to install first, "" when it runs as installed
+    function missingPart(c) { return Parts.missingPart(c, root.mode); }
+
     function isCurrent(c) {
-        if (!c || c.id !== root.active || !root.wearable(c))
+        if (!c || c.id !== root.active || !root.wearable(c) || root.missingPart(c) !== "")
             return false;
         if (root.mode !== "subshells")
             return true;
@@ -228,15 +246,45 @@ Item {
         return "";
     }
 
+    // what Install or a pick downloads: the part a split install lacks, else the whole item
+    function sizeOf(c) {
+        if (!c || !c.parts)
+            return "";
+        var missing = root.missingPart(c);
+        if (c.installed && missing === "")
+            return "";
+        var part = c.parts[missing !== "" ? missing : "desktop"];
+        return root.sizeText(part ? part.bytes : 0);
+    }
+
+    function sizeText(bytes) {
+        var b = Math.max(0, Number(bytes) || 0);
+        return b > 0 ? Sizes.humanSize(b, s => I18n.tr(s)) : "";
+    }
+
+    function busyText(verb) {
+        switch (verb) {
+        case "apply": return I18n.tr("Applying");
+        case "update": return I18n.tr("Updating");
+        case "remove": return I18n.tr("Removing");
+        }
+        return I18n.tr("Installing");
+    }
+
     function statusOf(c) {
         var desktop = !c.componentsOnly;
         if (root.busyId === c.id)
-            return root.busyVerb === "apply" ? I18n.tr("Applying")
-                : root.busyVerb === "update" ? I18n.tr("Updating") : I18n.tr("Installing");
+            return root.busyText(root.busyVerb);
         if (root.isCurrent(c))
             return I18n.tr("In use");
         if (root.updatable(c))
             return I18n.tr("Update available");
+        // a split install picks its bar or full desktop only once that part is on disk
+        var missing = root.missingPart(c);
+        if (missing === "bar")
+            return I18n.tr("Bar not installed");
+        if (missing === "desktop")
+            return I18n.tr("Installed in parts");
         // a complete desktop says so; its plaque tells installed from offered
         if (desktop && root.mode === "subshells")
             return I18n.tr("Complete desktop");
@@ -254,16 +302,21 @@ Item {
                 return "options";
             return root.hasOwnWindow(c) ? "settings" : "";
         }
-        return c.installed ? "use" : "install";
+        if (!c.installed)
+            return "install";
+        // a bar not on disk installs first, then is used; a full desktop installs inside Use
+        return root.missingPart(c) === "bar" ? "installbar" : "use";
     }
 
     function actionText(action) {
         switch (action) {
         case "use": return I18n.tr("Use");
         case "install": return I18n.tr("Install");
+        case "installbar": return I18n.tr("Install bar");
         case "update": return I18n.tr("Update");
         case "options": return I18n.tr("Options");
         case "settings": return I18n.tr("Settings");
+        case "remove": return I18n.tr("Remove");
         }
         return "";
     }
@@ -287,21 +340,32 @@ Item {
             busy: root.busyId === c.id,
             action: action,
             actionText: root.actionText(action),
-            actionKind: action === "install" || action === "update" ? "line" : "tonal"
+            actionKind: action === "install" || action === "update" || action === "installbar" ? "line" : "tonal"
         };
     })
 
-    // switch the desktop the way the old studio committed it: barStyle, then shells commit
+    // a pick of a split install's missing bar or full desktop installs that part first and
+    // picks once it is on disk; otherwise it switches the way the old studio committed it
     function use(id) {
         var c = root.card(id);
-        if (!root.wearable(c) || root.isCurrent(c))
+        if (!root.wearable(c) || root.isCurrent(c) || root.busyId !== "")
             return;
+        var missing = root.missingPart(c);
+        if (missing !== "") {
+            root.store(id, "install", [missing], root.pickAfter(c));
+            return;
+        }
+        root.select(c);
+    }
+
+    // barStyle, then shells commit; a full desktop through shells apply
+    function select(c) {
         if (root.mode === "subshells" && !c.componentsOnly) {
             root.bundleError = "";
-            root.busyId = id;
+            root.busyId = c.id;
             root.busyVerb = "apply";
             var life = root.life;
-            Changes.run(["ryoku-shell", "shells", "apply", id], function (ok, out, err, code) {
+            Changes.run(["ryoku-shell", "shells", "apply", c.id], function (ok, out, err, code) {
                 if (life.alive) {
                     root.busyId = "";
                     root.busyVerb = "";
@@ -311,27 +375,73 @@ Item {
             });
             return;
         }
-        Changes.set(root.styleBind, id, "Bar style", "bar", I18n.tr("Now using %1").arg(c.name));
+        Changes.set(root.styleBind, c.id, "Bar style", "bar", I18n.tr("Now using %1").arg(c.name));
     }
 
-    function install(id, verb) {
+    // the pick that follows an install; it outlives the page, so it holds what it writes
+    // rather than reaching back into a page that may be gone
+    function pickAfter(c) {
+        var life = root.life, self = root, changes = Changes;
+        var desktop = root.mode === "subshells" && !c.componentsOnly;
+        var bind = root.styleBind, note = I18n.tr("Now using %1").arg(c.name);
+        return function () {
+            if (life.alive)
+                self.select(c);
+            else if (desktop)
+                changes.run(["ryoku-shell", "shells", "apply", c.id], function () {});
+            else
+                changes.set(bind, c.id, "Bar style", "bar", note);
+        };
+    }
+
+    // parts names the part keys to add alone; none installs the whole item, and an update
+    // of an item installed in parts refetches only those
+    function install(id, verb, parts) {
+        root.store(id, verb, parts);
+    }
+
+    // drops the named parts of an item installed in parts, keeping what its other parts need
+    function remove(id, parts) {
+        if (Array.isArray(parts) && parts.length > 0)
+            root.store(id, "remove", parts);
+    }
+
+    function retry() {
+        var f = root.failed;
+        if (!f)
+            return;
+        if (f.pick)
+            root.use(f.id);
+        else if (f.verb === "remove")
+            root.remove(f.id, f.part ? [f.part] : []);
+        else
+            root.install(f.id, f.verb, f.part ? [f.part] : []);
+    }
+
+    // then, when given, is the pick that waits on this install and runs once it succeeds
+    function store(id, verb, parts, then) {
         var c = root.card(id);
         if (!c || root.busyId !== "")
             return;
+        var named = Array.isArray(parts) ? parts : [];
         root.failed = null;
         root.stopped = null;
         root.cancelling = false;
         root.busyId = id;
         root.busyVerb = verb;
+        root.busyPart = named.length === 1 ? named[0] : "";
+        root.busyPick = !!then;
         var life = root.life;
         var finish = Running.finish;
-        var run = { id: id, verb: verb, proc: null, started: Date.now(), over: false };
+        var run = { id: id, verb: verb, part: root.busyPart, then: then || null, proc: null, started: Date.now(), over: false };
         // a missing ryostore ends in an error at once instead of a tile busy forever
-        run.proc = Changes.run(["ryostore", "install", c.category, c.id], function (ok, out, err, code) {
+        run.proc = Changes.run(Parts.storeCommand(verb, c.category, c.id, named, c.installedParts), function (ok, out, err, code) {
             run.over = true;
             finish(run);
             if (life.alive)
                 root.installed(ok, err, code);
+            if (ok && run.then)
+                run.then();
         });
         if (run.over)
             return;
@@ -344,14 +454,16 @@ Item {
     function installed(ok, err, code) {
         root.installProc = null;
         if (root.cancelling)
-            root.stopped = { id: root.busyId, verb: root.busyVerb };
+            root.stopped = { id: root.busyId, verb: root.busyVerb, part: root.busyPart };
         else if (!ok)
-            root.failed = { id: root.busyId, verb: root.busyVerb, message: err.trim(), missing: code === -1 };
+            root.failed = { id: root.busyId, verb: root.busyVerb, part: root.busyPart, pick: root.busyPick, message: err.trim(), missing: code === -1 };
         slowTimer.stop();
         root.slow = false;
         root.cancelling = false;
         root.busyId = "";
         root.busyVerb = "";
+        root.busyPart = "";
+        root.busyPick = false;
         root.refresh();
     }
 

@@ -14,17 +14,31 @@ PictureDialog {
 
     heading: card ? card.name : ""
     images: root.pictures
-    footerActions: root.action ? [{ text: root.actionText, kind: root.actionKind }] : []
+    footerActions: root.footer
 
     readonly property var shots: card ? catalog.screenshots(card) : []
     readonly property var pictures: root.shots.length > 0 ? root.shots : root.card && root.card.art ? [root.card.art] : []
     readonly property string action: card ? catalog.actionOf(card) : ""
     readonly property string actionText: catalog.actionText(action)
-    readonly property string actionKind: action === "install" || action === "update" ? "line" : "tonal"
+    readonly property string actionKind: action === "install" || action === "update" || action === "installbar" ? "line" : "tonal"
+    // a second, quieter action a catalogue may offer beside the card's own, such as removing a part
+    readonly property string extra: card && typeof catalog.extraActionOf === "function" ? catalog.extraActionOf(card) : ""
+    readonly property var footer: {
+        var out = [];
+        if (root.action)
+            out.push({ text: root.actionText, kind: root.actionKind, action: root.action });
+        if (root.extra)
+            out.push({ text: catalog.actionText(root.extra), kind: "quiet", action: root.extra });
+        return out;
+    }
 
     signal act(string id, string action)
 
-    onFooterTriggered: root.act(root.card.id, root.action)
+    onFooterTriggered: index => {
+        var chosen = root.footer[index];
+        if (chosen)
+            root.act(root.card.id, chosen.action);
+    }
 
     details: Component {
         Column {
@@ -128,6 +142,9 @@ PictureDialog {
             out.push({ key: I18n.tr("Version"), value: I18n.tr("%1 in RyoStore").arg(card.version) });
         if (card.resourceTier)
             out.push({ key: I18n.tr("Cost"), value: card.resourceTier === "light" ? I18n.tr("Light") : card.resourceTier === "heavy" ? I18n.tr("Heavy") : I18n.tr("Standard") });
+        var size = typeof catalog.sizeOf === "function" ? catalog.sizeOf(card) : "";
+        if (size !== "")
+            out.push({ key: I18n.tr("Download"), value: size });
         return out;
     }
 }

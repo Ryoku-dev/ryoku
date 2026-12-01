@@ -2124,7 +2124,9 @@ Scope {
     // The Stage Editor's store bridge, mounted while the chrome frames this
     // screen: the ported drawer then lists and edits Ryoku's real widgets
     // (widgets.json, plugins.json, the visualizer) instead of the island's own
-    // copy of the reference's store (docs/stage.md).
+    // copy of the reference's store (docs/stage.md). It also lists the RyoStore
+    // widget sets this desktop does not have yet, beside rather than inside
+    // addItems: those rows cannot be placed until their set is installed.
     Loader {
         id: stageProviderLoader
         active: root.stageComposing
@@ -2132,6 +2134,7 @@ Scope {
         sourceComponent: StageWidgetProvider {
             monitor: root.monitorName
             rows: root.addItems
+            installedSets: root.contributedWidgetSets
             placeTool: root.placeTool
             wallpaperPath: root.wallpaperPath
         }

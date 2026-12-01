@@ -30,3 +30,4 @@ EditWallpaperPage 1.0 EditWallpaperPage.qml
 EditWallpaperRootPage 1.0 EditWallpaperRootPage.qml
 EditWallpaperScreenMap 1.0 EditWallpaperScreenMap.qml
 EditDockDesignPicker 1.0 EditDockDesignPicker.qml
+EditStoreWidgetSets 1.0 EditStoreWidgetSets.qml

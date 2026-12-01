@@ -96,6 +96,13 @@ Singleton {
     readonly property url subshellEntry: !subshellPending && root.brokenSubshellId !== root.subshell
         && subshellItem && subshellItem.prepared !== false
         ? root.url(subshellItem, subshellItem.subshellEntry) : ""
+    // the selected full desktop is installed in parts (the index lists `parts`),
+    // without its desktop part: nothing to host, and nothing broken
+    readonly property bool subshellMissing: !root.subshellPending && root.subshellItem !== null
+        && root.subshellItem.prepared !== false && root.subshellItem.parts !== undefined
+        && String(root.url(root.subshellItem, root.subshellItem.subshellEntry)) === ""
+    onSubshellMissingChanged: if (subshellMissing)
+        console.info("Shells: " + root.subshell + " is installed without its full desktop; Ryoku's desktop stays");
     readonly property string fallbackId: "orpheus"
     readonly property var fallbackItem: item(fallbackId)
     readonly property url fallbackEntry: fallbackItem === null ? "" : url(fallbackItem, fallbackItem.entry)
@@ -106,10 +113,17 @@ Singleton {
     readonly property var selectedItem: root.runnable(item(active))
     readonly property bool activePending: !root.indexCurrent
         || (selectedItem !== null && selectedItem.prepared === false)
+    // The selected item is prepared but has no bar to draw: installed in parts
+    // without its bar part. The fallback draws, and nothing is marked broken, so
+    // the bar takes over as soon as its part is installed.
+    readonly property bool barMissing: !root.activePending && root.selectedItem !== null
+        && String(root.url(root.selectedItem, root.selectedItem.entry)) === ""
+    onBarMissingChanged: if (barMissing)
+        console.info("Shells: " + root.active + " has no bar installed; drawing " + root.fallbackId);
     readonly property var activeItem: {
         if (root.activePending)
             return root.selectedItem;
-        if (root.brokenId === root.active || root.selectedItem === null)
+        if (root.brokenId === root.active || root.selectedItem === null || root.barMissing)
             return root.item(root.fallbackId);
         return root.selectedItem;
     }

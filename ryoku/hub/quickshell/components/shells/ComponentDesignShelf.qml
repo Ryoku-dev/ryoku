@@ -20,6 +20,7 @@ Column {
     function act(id, action) {
         if (action === "use") choices.use(id);
         else if (action === "install" || action === "update") choices.install(id, action);
+        else if (action === "remove") choices.remove(id);
     }
 
     // a page kept hidden and shown again reads what the store offers now
@@ -37,8 +38,8 @@ Column {
     }
     Label {
         width: parent.width
-        text: !choices.bind ? I18n.tr("Install a package to add what it brings. Nothing else on your desktop changes.")
-            : I18n.tr("Install a package to get its designs, then choose one on its own. Your other desktop choices stay as they are.")
+        text: !choices.bind ? I18n.tr("Install one to add just that part, not the whole subshell. Nothing else on your desktop changes.")
+            : I18n.tr("Install one to get just that part, not the whole subshell, then choose it on its own. Your other desktop choices stay as they are.")
         typeRole: "detail"
         inkRole: "fg2"
         wrapMode: Text.Wrap

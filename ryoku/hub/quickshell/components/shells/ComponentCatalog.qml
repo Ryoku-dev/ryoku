@@ -30,7 +30,7 @@ Item {
         return current ? current.id : "";
     }
     readonly property var activeCard: root.card(root.active)
-    readonly property string busyId: root.packages ? componentForOwner(root.packages.busyId) : ""
+    readonly property string busyId: root.packages ? componentForOwner(root.packages.busyId, root.packages.busyPart) : ""
     readonly property string busyVerb: root.packages ? root.packages.busyVerb : ""
     readonly property bool slow: !!root.packages && root.packages.slow
     readonly property var failed: root.packages ? mappedRun(root.packages.failed) : null
@@ -41,17 +41,23 @@ Item {
     readonly property var tiles: cards.map(c => {
         var action = root.actionOf(c);
         return {id:c.id, title:c.name, status:root.statusOf(c), source:c.art, resource:c.resourceTier || "",
-            current:root.isCurrent(c), unavailable:root.blockedReason(c), busy:!!root.packages && c.ownerId === root.packages.busyId,
+            current:root.isCurrent(c), unavailable:root.blockedReason(c), busy:root.isBusy(c),
             action:action, actionText:root.actionText(action), actionKind:action === "use" ? "tonal" : "line"};
     })
 
     function card(id) { return cards.find(c => c.id === id) || null; }
-    function componentForOwner(id) {
-        var c = cards.find(c => c.ownerId === id);
+    // the card a run stands for: its own part when it named one, else the owner's first
+    function componentForOwner(id, part) {
+        var c = cards.find(c => c.ownerId === id && !!part && c.partKey === part) || cards.find(c => c.ownerId === id);
         return c ? c.id : "";
     }
     function mappedRun(run) {
-        return run ? Object.assign({}, run, {id:componentForOwner(run.id)}) : null;
+        return run ? Object.assign({}, run, {id:componentForOwner(run.id, run.part)}) : null;
+    }
+    // a run that names a part keeps the owner's other parts idle
+    function isBusy(c) {
+        var p = root.packages;
+        return !!p && !!c && c.ownerId === p.busyId && (!p.busyPart || p.busyPart === c.partKey);
     }
     function wearable(c) { return !!c && c.componentInstalled && !c.unavailable; }
     function updatable(c) { return !!root.packages && root.packages.updatable(c); }
@@ -59,18 +65,21 @@ Item {
     function blockedReason(c) {
         return c && root.packages ? root.packages.blockedReason(Object.assign({}, c, {installed:c.componentInstalled})) : "";
     }
-    function actionOf(c) {
-        if (!c || !root.packages || root.packages.busyId || blockedReason(c)) return "";
-        if (updatable(c)) return "update";
-        if (wearable(c)) return !bind || isCurrent(c) ? "" : "use";
-        return c.installed ? "" : "install";
+    function removable(c) { return Parts.partRemovable(c) && !isCurrent(c); }
+    function stateOf(c) {
+        return {busy:!root.packages || !!root.packages.busyId, blocked:blockedReason(c) !== "", updatable:updatable(c),
+            wearable:wearable(c), bound:!!bind, current:isCurrent(c)};
     }
+    function actionOf(c) { return c ? Parts.partAction(c, stateOf(c)) : ""; }
+    function extraActionOf(c) { return c ? Parts.extraPartAction(c, stateOf(c)) : ""; }
     function statusOf(c) {
-        if (root.packages && root.packages.busyId === c.ownerId) return root.packages.busyVerb === "update" ? I18n.tr("Updating") : I18n.tr("Installing");
+        if (isBusy(c)) return root.packages.busyText(root.packages.busyVerb);
         if (isCurrent(c)) return I18n.tr("In use");
         if (updatable(c)) return I18n.tr("Update available");
         return wearable(c) ? I18n.tr("Installed") : I18n.tr("Available in RyoStore");
     }
+    // what this part alone would download, from the catalogue's parts summary
+    function sizeOf(c) { return c && !c.componentInstalled && root.packages ? root.packages.sizeText(c.partBytes) : ""; }
     function actionText(action) { return root.packages ? root.packages.actionText(action) : ""; }
     function applyNote(error) {
         return I18n.tr("%1 did not change: %2. Your choice is saved.").arg(I18n.tr(root.title)).arg(String(error).replace(/[.\s]+$/, ""));
@@ -78,8 +87,15 @@ Item {
     function screenshots(c) { return c ? c.screenshots || [] : []; }
     function install(id, verb) {
         var c = card(id);
-        if (c && root.packages && !blockedReason(c)) root.packages.install(c.ownerId, verb);
+        if (!c || !root.packages || blockedReason(c)) return;
+        // an update refetches what the item has installed; an install adds this part alone
+        root.packages.install(c.ownerId, verb, verb === "update" ? [] : [c.partKey]);
     }
+    function remove(id) {
+        var c = card(id);
+        if (root.packages && removable(c)) root.packages.remove(c.ownerId, [c.partKey]);
+    }
+    function retry() { if (root.packages) root.packages.retry(); }
     function use(id) {
         var c = card(id);
         if (bind && wearable(c))
