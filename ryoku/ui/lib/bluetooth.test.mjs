@@ -113,6 +113,15 @@ test("an excluded device is left out, with its group when it was the only one", 
     assert.equal(list.some((r) => r.group === "connected"), false);
 });
 
+test("where keeps a connected device that never paired with the unpaired ones", () => {
+    const linked = room.concat([dev("00:00:00:00:00:0B", { deviceName: "Beacon", icon: "audio-card", connected: true })]);
+    const unpaired = (d) => !(d.paired || d.bonded);
+    const paired = rows(linked, { where: (d) => !unpaired(d) });
+    const found = rows(linked, { where: unpaired });
+    assert.equal(paired.some((r) => r.key === "00:00:00:00:00:0B"), false);
+    assert.deepEqual(found.filter((r) => r.group === "connected").map((r) => r.key), ["00:00:00:00:00:0B"]);
+});
+
 // A stand-in for a QML ListModel that records every edit.
 function fakeModel(initial) {
     const items = (initial || []).map((r) => Object.assign({}, r));

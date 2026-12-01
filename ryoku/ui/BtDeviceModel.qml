@@ -19,10 +19,12 @@ ListModel {
     property bool showUnnamed: false
     // addresses to leave out of the list
     property var exclude: []
+    // keep only the devices this returns true for (null keeps them all)
+    property var where: null
 
     readonly property var rows: BtName.rows(model.devices,
         { showUnnamed: model.showUnnamed, groups: model.groups.length > 0 ? model.groups : undefined,
-          exclude: model.exclude })
+          exclude: model.exclude, where: model.where })
     readonly property var byAddress: {
         var map = {};
         var list = model.devices || [];

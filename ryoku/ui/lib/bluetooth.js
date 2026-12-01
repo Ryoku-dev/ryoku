@@ -80,6 +80,10 @@ function byLabel(a, b) {
 // `showUnnamed` is set. `groups` limits the list to some groups (the
 // sidebar shows its nearby devices on their own), and `exclude` leaves out
 // devices by address (the bar card's hero, already shown above its list).
+// `where` keeps only the devices it returns true for, for a surface that
+// splits its lists on something other than the groups (the frame bar's menu
+// splits paired from unpaired, so a connected device that never paired stays
+// with the discovered ones).
 function rows(devices, opts) {
     opts = opts || {};
     var only = opts.groups || GROUPS;
@@ -94,6 +98,8 @@ function rows(devices, opts) {
     for (var i = 0; i < list.length; i++) {
         var d = list[i];
         if (!d || !d.address || skip[String(d.address).toUpperCase()])
+            continue;
+        if (opts.where && !opts.where(d))
             continue;
         var grp = group(d);
         if (only.indexOf(grp) !== -1)

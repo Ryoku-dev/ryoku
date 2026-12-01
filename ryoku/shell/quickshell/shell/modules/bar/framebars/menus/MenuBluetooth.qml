@@ -34,15 +34,17 @@ Item {
     // list the unnamed discovered devices under their fold row; folded again on close
     property bool showUnnamed: false
 
+    // Split on paired state as the menu always has, so a device that connected
+    // without pairing stays with the discovered ones (under a Connected heading).
     BtDeviceModel {
         id: pairedModel
         devices: root.devices
-        groups: ["connected", "paired"]
+        where: d => d.paired
     }
     BtDeviceModel {
         id: foundModel
         devices: root.devices
-        groups: ["audio", "input", "phone", "computer", "other", "unnamed"]
+        where: d => !d.paired
         showUnnamed: root.showUnnamed
     }
 
