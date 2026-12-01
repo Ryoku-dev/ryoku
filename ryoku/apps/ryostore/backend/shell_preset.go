@@ -140,8 +140,9 @@ func writeSubshellSelections(item shellInventoryItem) error {
 	byID := componentKindsByID(kinds)
 	launcherChanged := false
 	for kindID, value := range preset.Components {
-		setting, selectable := byID[kindID].selection()
-		if !selectable || byID[kindID].Family == "bar" {
+		kind := byID[kindID]
+		setting, selectable := kind.selection()
+		if !selectable {
 			return fmt.Errorf("%s: preset component %q cannot be selected", item.ID, kindID)
 		}
 		// a part of the item written for another window manager keeps the

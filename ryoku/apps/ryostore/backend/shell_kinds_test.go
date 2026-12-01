@@ -222,8 +222,9 @@ func TestSubshellDefaultPresetAppliesComponentsAndSettings(t *testing.T) {
 	f := newShellFixture(t)
 	f.addShipped("orpheus", shippedTOML("orpheus"))
 	f.addShipped("demo", defaultPresetTOML("demo", ""))
+	// store presets name their own bar like any other part; applying must accept it
 	writeShellTestFile(t, filepath.Join(f.shipped, "subshells", "demo", "data", "presets", "demo-default.json"),
-		`{"components":{"launcher":"demo-search","clipboard":"demo-clip","dock":"ryoku"},"settings":{"demo.panel.compact":true}}`, 0o644)
+		`{"components":{"bar":"demo","launcher":"demo-search","clipboard":"demo-clip","dock":"ryoku"},"settings":{"demo.panel.compact":true}}`, 0o644)
 	f.writeConfig("shell.json", map[string]any{"barStyle": "orpheus", "designs": map[string]any{"osd": "ryoku"}, "unrelated": "keep"})
 	f.writeConfig("launcher.json", map[string]any{"variant": "orpheus"})
 
