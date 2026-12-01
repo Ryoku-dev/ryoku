@@ -178,7 +178,7 @@ Item {
         implicitHeight: 24 * root.s
         Rectangle {
             anchors.fill: parent
-            radius: 3 * root.s
+            radius: Theme.radiusWidget
             color: cTap.pressed ? Qt.rgba(root.ink.r, root.ink.g, root.ink.b, 0.16)
                 : (cHover.hovered ? Qt.rgba(root.ink.r, root.ink.g, root.ink.b, 0.08) : "transparent")
             border.width: Theme.borderWidth
@@ -402,7 +402,7 @@ Item {
                         height: 24 * root.s
                         Rectangle {
                             anchors.fill: parent
-                            radius: 3 * root.s
+                            radius: Theme.radiusWidget
                             color: foldHover.hovered ? Qt.rgba(root.ink.r, root.ink.g, root.ink.b, 0.08) : "transparent"
                             border.width: Theme.borderWidth
                             border.color: root.line
