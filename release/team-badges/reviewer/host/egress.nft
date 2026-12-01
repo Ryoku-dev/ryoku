@@ -1,0 +1,33 @@
+# Loaded by ryoku-card-reviewer.service (ExecStartPre, as root) before every pass.
+# Touches only its own table; other tables (Docker, Tailscale, UFW) are untouched.
+# Reviewer UID may reach: Tailscale MagicDNS, the loopback local model on 11435, and
+# HTTPS to Cloudflare's published ranges (cards.ryoku.dev). Everything else is dropped.
+# Refresh the Cloudflare sets from https://www.cloudflare.com/ips-v4 and ips-v6.
+table inet ryoku_card_reviewer
+delete table inet ryoku_card_reviewer
+table inet ryoku_card_reviewer {
+	set cloudflare_v4 {
+		type ipv4_addr
+		flags interval
+		elements = { 173.245.48.0/20, 103.21.244.0/22, 103.22.200.0/22, 103.31.4.0/22, 141.101.64.0/18, 108.162.192.0/18, 190.93.240.0/20, 188.114.96.0/20, 197.234.240.0/22, 198.41.128.0/17, 162.158.0.0/15, 104.16.0.0/13, 104.24.0.0/14, 172.64.0.0/13, 131.0.72.0/22 }
+	}
+	set cloudflare_v6 {
+		type ipv6_addr
+		flags interval
+		elements = { 2400:cb00::/32, 2606:4700::/32, 2803:f800::/32, 2405:b500::/32, 2405:8100::/32, 2a06:98c0::/29, 2c0f:f248::/32 }
+	}
+	chain output {
+		type filter hook output priority filter + 10; policy accept;
+		meta skuid "ryoku-card-reviewer" jump reviewer_egress
+	}
+	chain reviewer_egress {
+		ct state established,related accept
+		ip daddr 100.100.100.100 meta l4proto { tcp, udp } th dport 53 accept
+		ip6 daddr fd7a:115c:a1e0::53 meta l4proto { tcp, udp } th dport 53 accept
+		ip daddr 127.0.0.1 tcp dport 11435 accept
+		ip daddr @cloudflare_v4 tcp dport 443 accept
+		ip6 daddr @cloudflare_v6 tcp dport 443 accept
+		limit rate 6/minute burst 10 packets log prefix "ryoku-reviewer-egress-drop "
+		counter drop
+	}
+}

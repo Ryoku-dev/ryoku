@@ -58,7 +58,8 @@ class Gate:
 
     def request(self,method,path,body=None,lease=None,limit=256*1024,mime='application/json'):
         require(path.startswith('/internal/inspection/') and '?' not in path and '#' not in path,'internal fixed path required')
-        headers={'Authorization':'Bearer '+self.token,'Accept':'application/json'}
+        # Cloudflare's browser integrity check refuses urllib's default signature (error 1010)
+        headers={'Authorization':'Bearer '+self.token,'Accept':'application/json','User-Agent':'ryoku-inspector-supervisor/'+VERSION}
         if body is not None:headers['Content-Type']=mime;headers['Content-Length']=str(len(body))
         if lease is not None:headers['X-Ryoku-Lease']=lease
         request=urllib.request.Request(self.url+path,data=body,headers=headers,method=method)

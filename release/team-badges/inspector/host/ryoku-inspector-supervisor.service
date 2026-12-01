@@ -28,7 +28,8 @@ User=ryoku-supervisor
 Group=ryoku-supervisor
 WorkingDirectory=/var/lib/ryoku-inspector/incoming
 UMask=0077
-ExecStart=/opt/ryoku-inspector-supervisor/bin/python -I /opt/ryoku-inspector/supervisor.py --config /etc/ryoku-inspector/private/supervisor.json --loop
+# -E -s, not -I: isolated mode drops the script's own folder, and supervisor.py imports policy.py from it
+ExecStart=/opt/ryoku-inspector-supervisor/bin/python -E -s /opt/ryoku-inspector/supervisor.py --config /etc/ryoku-inspector/private/supervisor.json --loop
 Restart=on-failure
 RestartSec=30
 TimeoutStopSec=30

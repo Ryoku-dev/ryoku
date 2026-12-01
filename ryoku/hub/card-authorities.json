@@ -1,0 +1,27 @@
+{
+  "v": 1,
+  "inspectors": {
+    "inspector-prod-20261201": {
+      "publicKey": "mT/Slgx/wnYuXoWX8TIecEQ0dQLQoVxFF/Iy01n1ebo=",
+      "revoked": false
+    }
+  },
+  "approvals": {
+    "owner-review-prod-20261201": {
+      "publicKey": "DN9dIs1xHSLiKfQEeZJfg1uewW/R1qJh2Ba5Ui9aXbA=",
+      "revoked": false,
+      "role": "owner"
+    },
+    "mika-review-prod-20261201": {
+      "publicKey": "6HdsnrzDujEz/vq84nX38f4qIg4sj3OlDhFOQbUju0o=",
+      "revoked": false,
+      "role": "mika"
+    }
+  },
+  "pipelineVersions": [
+    "card-inspector-1"
+  ],
+  "policyVersions": [
+    "card-data-1"
+  ]
+}

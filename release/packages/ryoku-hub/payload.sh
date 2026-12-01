@@ -25,6 +25,8 @@ install)
 	*) printf 'payload.sh: unsupported init system: %s\n' "$init" >&2; exit 2 ;;
 	esac
 	install -Dm755 "$RYOKU_BUILD_DIR/ryoku-hub" "$destdir/usr/bin/ryoku-hub"
+	# the public keys that vouch for inspected and approved online card designs
+	install -Dm644 "$RYOKU_SRC/ryoku/hub/card-authorities.json" "$destdir/usr/share/ryoku/card-authorities.json"
 	;;
 *)
 	printf 'usage: payload.sh build | install DESTDIR systemd|runit\n' >&2
