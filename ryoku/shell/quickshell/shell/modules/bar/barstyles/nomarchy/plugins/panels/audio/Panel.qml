@@ -441,7 +441,7 @@ Panel {
   function setOutputVolume(v) {
     if (!volumeSink || !volumeSink.audio) return outputVolume
     var volume = Math.max(0, Math.min(1, v))
-    volumeSink.audio.volume = volume
+    Ryoku.Audio.setNodeVolume(volumeSink, volume)
     return volume
   }
 

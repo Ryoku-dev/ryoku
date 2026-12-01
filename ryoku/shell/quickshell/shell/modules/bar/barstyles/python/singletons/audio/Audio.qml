@@ -3,6 +3,7 @@ import QtQuick
 import QtQml
 import Quickshell
 import Quickshell.Services.Pipewire
+import Ryoku.Ui
 
 import "AudioCache.js" as AudioCache
 
@@ -150,7 +151,13 @@ Singleton {
     }
 
     function setVolume(node, pct) {
-        if (node && node.audio) node.audio.volume = Math.max(0, Math.min(1.5, pct / 100.0));
+        if (!node || !node.audio)
+            return;
+        var volume = Math.max(0, Math.min(1.5, pct / 100.0));
+        Bus.call("audio.setNodeVolume", { name: String(node.name || ""), volume: volume }, (ok) => {
+            if (ok !== true && node.audio)
+                node.audio.volume = volume;
+        });
     }
 
     function getNodeName(node) {

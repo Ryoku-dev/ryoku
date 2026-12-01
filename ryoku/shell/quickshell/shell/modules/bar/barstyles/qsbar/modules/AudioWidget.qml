@@ -71,7 +71,7 @@ Item {
                 ? (cur === 65 ? 67 : cur === 67 ? 70 : Math.floor(cur / 5) * 5 + 5)
                 : (cur === 70 ? 67 : cur === 67 ? 65 : Math.ceil(cur / 5) * 5 - 5))
             : cur + (up ? step : -step)
-        s.audio.volume = Math.max(0, Math.min(max, next / 100))
+        Audio.setNodeVolume(s, Math.max(0, Math.min(max, next / 100)))
     }
     function toggleMute() {
         var s = audio.sink

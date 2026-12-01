@@ -4,6 +4,7 @@ import Quickshell
 import Quickshell.Io
 import Quickshell.Bluetooth
 import Quickshell.Services.Pipewire
+import Ryoku.Ui
 import Ryoku.Ui.Singletons
 import shell.services
 import "lib/audiosink.js" as AudioSink
@@ -167,6 +168,21 @@ Singleton {
 
     function setOutput(n) { if (n) Pipewire.preferredDefaultAudioSink = n; }
     function setInput(n) { if (n) Pipewire.preferredDefaultAudioSource = n; }
+
+    // Shell sliders write through the daemon so a headset tap can be told
+    // apart from a finger on the fader. The daemon records the target first,
+    // then sets the node. A direct write is the fallback when it is not up.
+    function setNodeVolume(node, v) {
+        if (!node || !node.audio)
+            return;
+        var volume = Math.max(0, Math.min(1.5, Number(v)));
+        if (!isFinite(volume))
+            return;
+        Bus.call("audio.setNodeVolume", { name: String(node.name || ""), volume: volume }, (ok) => {
+            if (ok !== true && node && node.audio)
+                node.audio.volume = volume;
+        });
+    }
 
     // track every node we show so its properties (media/app/codec metadata) and
     // live audio (volume, mute) populate. classification above reads only the
