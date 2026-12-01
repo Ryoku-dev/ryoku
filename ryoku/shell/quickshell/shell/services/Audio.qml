@@ -4,6 +4,7 @@ import Quickshell
 import Quickshell.Io
 import Quickshell.Bluetooth
 import Quickshell.Services.Pipewire
+import Ryoku.Ui.Singletons
 import shell.services
 import "lib/audiosink.js" as AudioSink
 

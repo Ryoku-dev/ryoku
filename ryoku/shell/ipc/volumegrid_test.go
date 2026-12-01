@@ -280,6 +280,57 @@ func TestDiscoveryWithAChangeDoesNotUseThatChangeAsTheBaseline(t *testing.T) {
 	}
 }
 
+func TestOwnVolumeReadDoesNotCancelTheTap(t *testing.T) {
+	var wrote string
+	old := runVolumePactl
+	t.Cleanup(func() { runVolumePactl = old })
+	g := &volumeGrid{
+		levels:  map[string]float64{"bluez_output.AA.1": 0.60},
+		step:    func() int { return 5 },
+		events:  1,
+		sinkID:  "4",
+		trusted: true,
+	}
+	runVolumePactl = func(args ...string) (string, error) {
+		if args[0] == "get-sink-volume" {
+			g.noteLine("Event 'new' on client #9")
+			stopGridTimer(g)
+		}
+		if args[0] == "set-sink-volume" {
+			wrote = strings.Join(args, " ")
+		}
+		switch args[0] {
+		case "info":
+			return "Default Sink: bluez_output.AA.1\n", nil
+		case "list":
+			return "4\tbluez_output.AA.1\tPipeWire\n", nil
+		case "get-sink-volume":
+			return "Volume: front-left: 41287 /  63% / -12.00 dB\n", nil
+		}
+		return "", nil
+	}
+	g.settle()
+	if wrote != "set-sink-volume bluez_output.AA.1 65%" {
+		t.Fatalf("our own pactl client cancelled the tap, wrote %q", wrote)
+	}
+}
+
+func TestNextTapStillCountsDuringTheEchoWindow(t *testing.T) {
+	g := &volumeGrid{expectUntil: time.Now().Add(time.Second)}
+	g.noteDevice()
+	if !time.Now().Before(g.deviceUntil) {
+		t.Fatal("a headset signal during the echo window is the next tap")
+	}
+	g.mu.Lock()
+	g.deviceIgnoreUntil = time.Now().Add(time.Second)
+	g.deviceUntil = time.Time{}
+	g.mu.Unlock()
+	g.noteDevice()
+	if !g.deviceUntil.IsZero() {
+		t.Fatal("the confirmation of our own write is not a new tap")
+	}
+}
+
 func TestSetNodeVolumeCancelsAPendingTap(t *testing.T) {
 	var calls []string
 	old := runVolumePactl

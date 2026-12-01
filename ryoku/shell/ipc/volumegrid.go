@@ -80,7 +80,10 @@ type volumeGrid struct {
 	// cleared when the next sink event consumes it. A sink event with the
 	// flag still in the future started at the headset.
 	deviceUntil time.Time
-	localGen    uint64
+	// deviceIgnoreUntil swallows the BlueZ confirmation of our own write.
+	// It is the settle window, not the echo window, so the next tap still counts.
+	deviceIgnoreUntil time.Time
+	localGen          uint64
 
 	expectSink  string
 	expect      int
@@ -262,7 +265,7 @@ func (g *volumeGrid) watchDevice(quit <-chan struct{}) {
 func (g *volumeGrid) noteDevice() {
 	g.mu.Lock()
 	defer g.mu.Unlock()
-	if time.Now().Before(g.expectUntil) {
+	if time.Now().Before(g.deviceIgnoreUntil) {
 		return
 	}
 	g.deviceUntil = time.Now().Add(volumeGridDeviceFor)
@@ -384,7 +387,10 @@ func (g *volumeGrid) settle() {
 		return
 	}
 	g.mu.Lock()
-	if g.localGen != gen || g.events != 0 || g.clients != 0 {
+	// g.clients is not consulted here. The reads above open pactl clients,
+	// and those events are not another program changing the volume. A real
+	// write during the reads shows up as g.events or localGen.
+	if g.localGen != gen || g.events != 0 {
 		g.mu.Unlock()
 		g.keep(name, now)
 		return
@@ -403,6 +409,7 @@ func (g *volumeGrid) settle() {
 	g.expect = target
 	g.expectUntil = time.Now().Add(volumeGridEchoFor)
 	g.deviceUntil = time.Time{}
+	g.deviceIgnoreUntil = time.Now().Add(volumeGridSettle)
 	g.mu.Unlock()
 }
 
