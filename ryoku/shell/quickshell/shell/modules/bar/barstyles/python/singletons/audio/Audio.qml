@@ -2,8 +2,8 @@ pragma Singleton
 import QtQuick
 import QtQml
 import Quickshell
+import Quickshell.Io
 import Quickshell.Services.Pipewire
-import Ryoku.Ui
 
 import "AudioCache.js" as AudioCache
 
@@ -154,10 +154,51 @@ Singleton {
         if (!node || !node.audio)
             return;
         var volume = Math.max(0, Math.min(1.5, pct / 100.0));
-        Bus.call("audio.setNodeVolume", { name: String(node.name || ""), volume: volume }, (ok) => {
-            if (ok !== true && node.audio)
-                node.audio.volume = volume;
-        });
+        pyVolCtl.fallbackNode = node;
+        pyVolCtl.fallbackVolume = volume;
+        pyVolCtl.sent = false;
+        pyVolCtl.queued += "call audio.setNodeVolume " + JSON.stringify({
+            name: String(node.name || ""),
+            volume: volume
+        }) + "\n";
+        if (pyVolCtl.connected)
+            pyVolCtl.flushQueued();
+        else
+            pyVolCtl.connected = true;
+        pyVolFallback.restart();
+    }
+
+    Socket {
+        id: pyVolCtl
+        path: (Quickshell.env("XDG_RUNTIME_DIR") || "/tmp") + "/ryoku-shell.sock"
+        property string queued: ""
+        property var fallbackNode: null
+        property real fallbackVolume: 0
+        property bool sent: false
+
+        function flushQueued() {
+            if (queued.length === 0)
+                return;
+            write(queued);
+            flush();
+            queued = "";
+            sent = true;
+            fallbackNode = null;
+        }
+
+        onConnectionStateChanged: if (connected) flushQueued()
+    }
+
+    Timer {
+        id: pyVolFallback
+        interval: 200
+        onTriggered: {
+            if (pyVolCtl.sent || !pyVolCtl.fallbackNode || !pyVolCtl.fallbackNode.audio)
+                return;
+            pyVolCtl.fallbackNode.audio.volume = pyVolCtl.fallbackVolume;
+            pyVolCtl.queued = "";
+            pyVolCtl.fallbackNode = null;
+        }
     }
 
     function getNodeName(node) {

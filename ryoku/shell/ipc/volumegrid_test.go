@@ -1,6 +1,7 @@
 package main
 
 import (
+	"encoding/json"
 	"strings"
 	"testing"
 	"time"
@@ -206,4 +207,44 @@ func TestUntrustedSinkIsNotSnapped(t *testing.T) {
 	if g.levels["bluez_output.AA.1"] != 0.63 {
 		t.Fatalf("untrusted level should be kept for the next tap, levels = %v", g.levels)
 	}
+}
+
+func TestSetNodeVolumeCancelsAPendingTap(t *testing.T) {
+	var calls []string
+	old := runVolumePactl
+	t.Cleanup(func() { runVolumePactl = old })
+	runVolumePactl = func(args ...string) (string, error) {
+		calls = append(calls, strings.Join(args, " "))
+		switch args[0] {
+		case "info":
+			return "Default Sink: bluez_output.AA.1\n", nil
+		case "list":
+			return "4\tbluez_output.AA.1\tPipeWire\n", nil
+		case "get-sink-volume":
+			return "Volume: front-left: 41287 /  63% / -12.00 dB\n", nil
+		}
+		return "", nil
+	}
+	g := &volumeGrid{
+		levels:  map[string]float64{"bluez_output.AA.1": 0.60},
+		step:    func() int { return 5 },
+		events:  1,
+		sinkID:  "4",
+		trusted: true,
+	}
+	if _, err := g.setNodeVolume(json.RawMessage(`{"name":"bluez_output.AA.1","volume":0.62}`)); err != nil {
+		t.Fatal(err)
+	}
+	g.settle()
+	for _, c := range calls {
+		if c == "set-sink-volume bluez_output.AA.1 65%" {
+			t.Fatalf("the pending tap wrote after the slider, calls: %v", calls)
+		}
+	}
+	for _, c := range calls {
+		if c == "set-sink-volume bluez_output.AA.1 62%" {
+			return
+		}
+	}
+	t.Fatalf("the slider write did not happen, calls: %v", calls)
 }

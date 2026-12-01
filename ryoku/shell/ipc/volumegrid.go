@@ -116,6 +116,14 @@ func (g *volumeGrid) setNodeVolume(raw json.RawMessage) (any, error) {
 	pct := int(math.Round(args.Volume * 100))
 	g.mu.Lock()
 	g.localGen++
+	// Drop a tap that is still waiting. settle also compares localGen, so a
+	// correction that already copied its inputs still will not write.
+	g.events = 0
+	g.clients = 0
+	g.mixed = false
+	g.trusted = false
+	g.seedWait = false
+	g.sinkID = ""
 	g.deviceUntil = time.Time{}
 	g.expectSink = args.Name
 	g.expect = pct

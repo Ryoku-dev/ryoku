@@ -4,8 +4,6 @@ import Quickshell
 import Quickshell.Io
 import Quickshell.Bluetooth
 import Quickshell.Services.Pipewire
-import Ryoku.Ui
-import Ryoku.Ui.Singletons
 import shell.services
 import "lib/audiosink.js" as AudioSink
 
@@ -178,10 +176,54 @@ Singleton {
         var volume = Math.max(0, Math.min(1.5, Number(v)));
         if (!isFinite(volume))
             return;
-        Bus.call("audio.setNodeVolume", { name: String(node.name || ""), volume: volume }, (ok) => {
-            if (ok !== true && node && node.audio)
-                node.audio.volume = volume;
-        });
+        volCtl.fallbackNode = node;
+        volCtl.fallbackVolume = volume;
+        volCtl.sent = false;
+        volCtl.queued += "call audio.setNodeVolume " + JSON.stringify({
+            name: String(node.name || ""),
+            volume: volume
+        }) + "\n";
+        if (volCtl.connected)
+            volCtl.flushQueued();
+        else
+            volCtl.connected = true;
+        volFallback.restart();
+    }
+
+    // The daemon socket is the same one Nightlight and the other services use.
+    // A slider that cannot reach it still moves the node directly, after a
+    // short wait so a slow connect is not also a direct write.
+    Socket {
+        id: volCtl
+        path: (Quickshell.env("XDG_RUNTIME_DIR") || "/tmp") + "/ryoku-shell.sock"
+        property string queued: ""
+        property var fallbackNode: null
+        property real fallbackVolume: 0
+        property bool sent: false
+
+        function flushQueued() {
+            if (queued.length === 0)
+                return;
+            write(queued);
+            flush();
+            queued = "";
+            sent = true;
+            fallbackNode = null;
+        }
+
+        onConnectionStateChanged: if (connected) flushQueued()
+    }
+
+    Timer {
+        id: volFallback
+        interval: 200
+        onTriggered: {
+            if (volCtl.sent || !volCtl.fallbackNode || !volCtl.fallbackNode.audio)
+                return;
+            volCtl.fallbackNode.audio.volume = volCtl.fallbackVolume;
+            volCtl.queued = "";
+            volCtl.fallbackNode = null;
+        }
     }
 
     // track every node we show so its properties (media/app/codec metadata) and
