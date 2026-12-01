@@ -854,7 +854,16 @@ fi
 case "$ACTION" in
 start) start_recording ;;
 stop) stop_recording ;;
-status) recorder_running && echo recording || echo idle ;;
+status)
+  # paused is still a live capture; a caller toggling pause reads it here
+  if ! recorder_running; then
+    echo idle
+  elif read_status && [[ $ST_PAUSED == true ]]; then
+    echo paused
+  else
+    echo recording
+  fi
+  ;;
 info) info_recording ;;
 pause) set_paused true ;;
 resume) set_paused false ;;
