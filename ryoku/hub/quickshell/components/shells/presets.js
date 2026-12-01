@@ -7,8 +7,25 @@
 // the order the store applies them in, and the order a card names them in
 var SYSTEM_PARTS = ["windows", "fonts", "mode", "colorscheme", "wallpaper"];
 
+// a list that came through a view's model is no longer an Array, only something with a length
+function isListLike(v) {
+    return Array.isArray(v) || (!!v && typeof v === "object" && typeof v.length === "number");
+}
+
 function isObject(v) {
-    return !!v && typeof v === "object" && !Array.isArray(v);
+    return !!v && typeof v === "object" && !isListLike(v);
+}
+
+// any list as an Array, [] for anything else
+function list(v) {
+    if (Array.isArray(v))
+        return v;
+    if (!isListLike(v))
+        return [];
+    var out = [];
+    for (var i = 0; i < v.length; i++)
+        out.push(v[i]);
+    return out;
 }
 
 // the system parts a preset row sets: the index's systemParts when it carries them, else
@@ -16,7 +33,7 @@ function isObject(v) {
 function systemParts(preset) {
     if (!isObject(preset))
         return [];
-    var listed = Array.isArray(preset.systemParts) ? preset.systemParts
+    var listed = isListLike(preset.systemParts) ? list(preset.systemParts)
         : isObject(preset.data) && isObject(preset.data.system) ? Object.keys(preset.data.system)
         : [];
     return SYSTEM_PARTS.filter(function (k) { return listed.indexOf(k) >= 0; });
@@ -70,8 +87,8 @@ function restoreShown(snap) {
 function presetName(record, presetId) {
     if (!isObject(record) || !presetId)
         return "";
-    var list = isObject(record.provides) && Array.isArray(record.provides.preset) ? record.provides.preset : [];
-    var p = list.find(function (x) { return isObject(x) && x.id === presetId; });
+    var presets = isObject(record.provides) ? list(record.provides.preset) : [];
+    var p = presets.find(function (x) { return isObject(x) && x.id === presetId; });
     return p ? String(p.name || p.id) : "";
 }
 
@@ -95,4 +112,101 @@ function takesOver(page, keys) {
     var mine = TAKEOVER[String(page || "")];
     var list = Array.isArray(keys) ? keys : [keys];
     return Array.isArray(mine) && list.some(function (k) { return mine.indexOf(String(k || "")) >= 0; });
+}
+
+// ---- many presets: looks and colour themes ----
+
+function systemOf(preset) {
+    return isObject(preset) && isObject(preset.data) && isObject(preset.data.system) ? preset.data.system : {};
+}
+
+// a colour theme only changes light or dark and the colours: it sets no settings, chooses no
+// part the item's complete desktop does not already choose, and its system block holds only
+// mode and colorscheme. Everything else is a look
+function isColourTheme(preset, defaults) {
+    if (!isObject(preset) || !isObject(preset.data))
+        return false;
+    var parts = systemParts(preset);
+    if (parts.length === 0 || parts.some(function (k) { return k !== "mode" && k !== "colorscheme"; }))
+        return false;
+    var settings = isObject(preset.data.settings) ? preset.data.settings : {};
+    if (Object.keys(settings).length > 0)
+        return false;
+    var components = isObject(preset.data.components) ? preset.data.components : {};
+    var base = isObject(defaults) && isObject(defaults.data) && isObject(defaults.data.components) ? defaults.data.components : {};
+    return Object.keys(components).every(function (k) { return base[k] === components[k]; });
+}
+
+// an item's presets as { looks, themes }, each in the item's own order with its complete
+// desktop (<id>-default) first
+function grouped(presets, itemId) {
+    var all = list(presets);
+    var first = String(itemId || "") + "-default";
+    var defaults = all.find(function (p) { return isObject(p) && p.id === first; }) || null;
+    var looks = [], themes = [];
+    all.forEach(function (p) {
+        if (p !== defaults && isColourTheme(p, defaults))
+            themes.push(p);
+        else
+            looks.push(p);
+    });
+    return { looks: looks, themes: themes };
+}
+
+// a preset matches a filter on its name, id or description, every word somewhere
+function matches(preset, query) {
+    var words = String(query || "").toLowerCase().split(/\s+/).filter(function (w) { return w !== ""; });
+    if (words.length === 0)
+        return true;
+    var hay = [preset && preset.name, preset && preset.id, preset && preset.description].join(" ").toLowerCase();
+    return words.every(function (w) { return hay.indexOf(w) >= 0; });
+}
+
+var SWATCH_ROLES = ["Surface", "Primary", "Secondary", "Tertiary", "Error"];
+
+// the colours a preset's colour scheme shows on its card: surface, then the accents, from the
+// item's own colorscheme contribution in the preset's light or dark. [] when it has none
+function swatches(record, preset) {
+    var id = String(systemOf(preset).colorscheme || "");
+    if (id === "" || !isObject(record) || !isObject(record.provides))
+        return [];
+    var scheme = list(record.provides.colorscheme).find(function (c) { return isObject(c) && c.id === id; });
+    var data = scheme && isObject(scheme.data) ? scheme.data : null;
+    if (!data)
+        return [];
+    var light = systemOf(preset).mode === "light";
+    var variant = light ? data.light || data.dark : data.dark || data.light;
+    if (!isObject(variant))
+        variant = data;
+    var out = [];
+    SWATCH_ROLES.forEach(function (role) {
+        var lower = role.charAt(0).toLowerCase() + role.slice(1);
+        var v = variant["m" + role] !== undefined ? variant["m" + role] : variant[lower];
+        if (typeof v === "string" && /^#[0-9a-fA-F]{6}([0-9a-fA-F]{2})?$/.test(v))
+            out.push(v);
+    });
+    return out;
+}
+
+// the line a colour themes group carries once, for every theme in it
+function themesLine(themes, tr) {
+    var seen = [];
+    list(themes).forEach(function (p) {
+        systemParts(p).forEach(function (k) {
+            if (seen.indexOf(k) < 0)
+                seen.push(k);
+        });
+    });
+    var names = SYSTEM_PARTS.filter(function (k) { return seen.indexOf(k) >= 0; }).map(function (k) { return partName(k, tr); });
+    return names.length === 0 ? "" : tr("Each changes your %1.").replace("%1", names.join(", "));
+}
+
+// whether a preset with a system part is the one in use: the index's lookApplied names the preset
+// a theme apply put on last (any item's); an index without it (an older store) cannot say, so the
+// kept look alone counts
+function appliedMatches(index, itemId, presetId) {
+    var a = isObject(index) && isObject(index.lookApplied) ? index.lookApplied : null;
+    if (!a)
+        return true;
+    return a.item === itemId && a.preset === presetId;
 }

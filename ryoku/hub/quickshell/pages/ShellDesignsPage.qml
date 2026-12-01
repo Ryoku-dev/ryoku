@@ -291,6 +291,8 @@ Item {
                     item: modelData
                     overlayParent: root.hub.overlayItem
                     look: lookLoader.item
+                    viewport: page.flickable
+                    givenIndex: choices.index
                 }
             }
         }
