@@ -4,6 +4,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/godbus/dbus/v5"
 )
 
 func TestVolumeSinkAndClientLines(t *testing.T) {
@@ -40,7 +42,8 @@ func TestVolumeGridTarget(t *testing.T) {
 		{"second tap up", 0.65, 0.68, 5, false, 70, true},
 		{"key press is a full step", 0.60, 0.65, 5, false, 0, false},
 		{"two point move still has a grid point", 0.60, 0.62, 5, false, 65, true},
-		{"step 3 leaves the tap alone", 0.60, 0.63, 3, false, 0, false},
+		{"step 3 leaves a full step alone", 0.60, 0.63, 3, false, 0, false},
+		{"step 3 corrects a shorter tap", 0.60, 0.62, 3, false, 63, true},
 		{"on-grid result needs nothing", 0.62, 0.65, 5, false, 0, false},
 		{"boost headroom", 1.44, 1.47, 5, true, 150, true},
 		{"no boost means no headroom", 1.44, 1.47, 5, false, 0, false},
@@ -57,32 +60,31 @@ func TestVolumeGridTarget(t *testing.T) {
 
 func TestGridEchoIgnoresOwnWrite(t *testing.T) {
 	g := &volumeGrid{
-		levels:      map[string]float64{},
 		expectSink:  "bluez_output.AA.1",
 		expect:      65,
 		expectUntil: time.Now().Add(time.Second),
 	}
-	g.observe("bluez_output.AA.1", 0.66)
-	if g.events != 0 {
-		t.Fatalf("a readback one point off the write is an echo, events = %d", g.events)
+	if !g.echoLocked("bluez_output.AA.1", 0.66) {
+		t.Fatal("a readback one point off the write is an echo")
 	}
-	if g.levels["bluez_output.AA.1"] != 0.66 {
-		t.Fatalf("echo should keep the readback, levels = %v", g.levels)
+	if g.echoLocked("bluez_output.AA.1", 0.63) {
+		t.Fatal("a three point move is not the echo of a write to 65")
 	}
 }
 
-func TestObserveForeignClientKeepsTheLevel(t *testing.T) {
-	g := &volumeGrid{
-		levels:       map[string]float64{"bluez_output.AA.1": 0.60},
-		foreignUntil: time.Now().Add(time.Second),
-		step:         func() int { return 5 },
+func TestTransportVolumeSignal(t *testing.T) {
+	sig := &dbus.Signal{
+		Name: propertiesInterface + ".PropertiesChanged",
+		Body: []any{"org.bluez.MediaTransport1", map[string]dbus.Variant{
+			"Volume": dbus.MakeVariant(uint16(40)),
+		}, []string{}},
 	}
-	g.observe("bluez_output.AA.1", 0.62)
-	if g.events != 0 {
-		t.Fatalf("a pulse client in the window is an explicit set, events = %d", g.events)
+	if !transportVolumeChanged(sig) {
+		t.Fatal("a transport Volume change is the headset signal")
 	}
-	if g.levels["bluez_output.AA.1"] != 0.62 {
-		t.Fatalf("explicit 62%% was overwritten, levels = %v", g.levels)
+	sig.Body[1] = map[string]dbus.Variant{"State": dbus.MakeVariant("active")}
+	if transportVolumeChanged(sig) {
+		t.Fatal("a transport state change is not a volume tap")
 	}
 }
 
@@ -92,19 +94,22 @@ func TestSettleWritesTheNamedSink(t *testing.T) {
 	t.Cleanup(func() { runVolumePactl = old })
 	runVolumePactl = func(args ...string) (string, error) {
 		calls = append(calls, strings.Join(args, " "))
-		if args[0] == "info" {
+		switch args[0] {
+		case "info":
 			return "Default Sink: bluez_output.AA.1\n", nil
+		case "list":
+			return "4\tbluez_output.AA.1\tPipeWire\ts16le 2ch 48000Hz\n", nil
+		case "get-sink-volume":
+			return "Volume: front-left: 41287 /  63% / -12.00 dB\n", nil
 		}
 		return "", nil
 	}
 	g := &volumeGrid{
-		levels: map[string]float64{},
-		step:   func() int { return 5 },
-		events: 1,
-		sink:   "bluez_output.AA.1",
-		base:   0.60,
-		baseOK: true,
-		now:    0.63,
+		levels:  map[string]float64{"bluez_output.AA.1": 0.60},
+		step:    func() int { return 5 },
+		events:  1,
+		sinkID:  "4",
+		trusted: true,
 	}
 	g.settle()
 	want := "set-sink-volume bluez_output.AA.1 65%"
@@ -124,19 +129,20 @@ func TestSettleLeavesAnotherDefaultAlone(t *testing.T) {
 		if args[0] == "set-sink-volume" {
 			sets++
 		}
-		if args[0] == "info" {
+		switch args[0] {
+		case "info":
 			return "Default Sink: alsa_output.pci-0000_65_00.6.analog-stereo\n", nil
+		case "list":
+			return "4\tbluez_output.AA.1\tPipeWire\n", nil
 		}
 		return "", nil
 	}
 	g := &volumeGrid{
-		levels: map[string]float64{},
-		step:   func() int { return 5 },
-		events: 1,
-		sink:   "bluez_output.AA.1",
-		base:   0.60,
-		baseOK: true,
-		now:    0.63,
+		levels:  map[string]float64{"bluez_output.AA.1": 0.60},
+		step:    func() int { return 5 },
+		events:  1,
+		sinkID:  "4",
+		trusted: true,
 	}
 	g.settle()
 	if sets != 0 {
@@ -151,17 +157,53 @@ func TestSettleBurstIsNotATap(t *testing.T) {
 		if args[0] == "set-sink-volume" {
 			t.Fatalf("a burst must not write, args %v", args)
 		}
+		if args[0] == "list" {
+			return "4\tbluez_output.AA.1\tPipeWire\n", nil
+		}
+		if args[0] == "info" {
+			return "Default Sink: bluez_output.AA.1\n", nil
+		}
+		if args[0] == "get-sink-volume" {
+			return "Volume: front-left: 41287 /  63% / -12.00 dB\n", nil
+		}
 		return "", nil
 	}
 	g := &volumeGrid{
-		levels: map[string]float64{},
-		step:   func() int { return 5 },
-		events: 3,
-		sink:   "bluez_output.AA.1",
-		base:   0.60,
-		baseOK: true,
-		now:    0.63,
-		skip:   true,
+		levels:  map[string]float64{"bluez_output.AA.1": 0.60},
+		step:    func() int { return 5 },
+		events:  3,
+		sinkID:  "4",
+		trusted: true,
 	}
 	g.settle()
+}
+
+func TestUntrustedSinkIsNotSnapped(t *testing.T) {
+	old := runVolumePactl
+	t.Cleanup(func() { runVolumePactl = old })
+	runVolumePactl = func(args ...string) (string, error) {
+		if args[0] == "set-sink-volume" {
+			t.Fatalf("a sink change with no headset signal must not write, args %v", args)
+		}
+		if args[0] == "list" {
+			return "4\tbluez_output.AA.1\tPipeWire\n", nil
+		}
+		if args[0] == "info" {
+			return "Default Sink: bluez_output.AA.1\n", nil
+		}
+		if args[0] == "get-sink-volume" {
+			return "Volume: front-left: 41287 /  63% / -12.00 dB\n", nil
+		}
+		return "", nil
+	}
+	g := &volumeGrid{
+		levels: map[string]float64{"bluez_output.AA.1": 0.60},
+		step:   func() int { return 5 },
+		events: 1,
+		sinkID: "4",
+	}
+	g.settle()
+	if g.levels["bluez_output.AA.1"] != 0.63 {
+		t.Fatalf("untrusted level should be kept for the next tap, levels = %v", g.levels)
+	}
 }
