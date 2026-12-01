@@ -2,7 +2,8 @@
 
 // widgets.json keys are <widget prefix><suffix>. Ryoku's own widgets are
 // adapter properties; widgets an installed item provides are not, so their
-// keys are recognised by suffix and fall back to the defaults below.
+// keys are recognised by suffix and fall back to their roster record's own
+// defaults (rosterDefaults), else to the defaults below.
 
 var perMonitorSuffixes = ["Enabled", "Anchor", "X", "Y", "Scale", "Locked",
     "Size", "Width", "Height", "Depth"];
@@ -37,7 +38,32 @@ function split(key) {
     return match ? { prefix: match[1], suffix: match[2] } : null;
 }
 
-function fallback(key) {
+// The defaults a set's roster records ask for, by prefix: a record's `style`
+// ("ryoku" or "original") is what <prefix>Style reads until the user sets it.
+// Original is stored as the set's id, as the widget menu and inspector write it.
+function rosterDefaults(sets) {
+    const out = {};
+    const source = Array.isArray(sets) ? sets : [];
+    for (let i = 0; i < source.length; i++) {
+        const set = source[i];
+        const roster = set && Array.isArray(set.roster) ? set.roster : [];
+        for (let j = 0; j < roster.length; j++) {
+            const record = roster[j];
+            const prefix = record ? String(record.prefix || "") : "";
+            if (prefix === "" || (record.style !== "ryoku" && record.style !== "original"))
+                continue;
+            out[prefix] = { Style: record.style === "ryoku" ? "ryoku" : String(set.id || "") };
+        }
+    }
+    return out;
+}
+
+function fallback(key, defaults) {
     const parts = split(key);
-    return parts ? _fallback[parts.suffix] : undefined;
+    if (!parts)
+        return undefined;
+    const own = defaults ? defaults[parts.prefix] : undefined;
+    if (own && own[parts.suffix] !== undefined)
+        return own[parts.suffix];
+    return _fallback[parts.suffix];
 }

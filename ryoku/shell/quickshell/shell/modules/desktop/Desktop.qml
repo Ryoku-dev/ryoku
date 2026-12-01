@@ -1411,7 +1411,12 @@ Scope {
                             mouseNX: StageCfg.StageBackend.cursorNXFor(root.screen.name)
                             mouseNY: StageCfg.StageBackend.cursorNYFor(root.screen.name)
                             z: root.widgetZ(contributedLoader.prefix)
-                            visible: true
+                            // A face may leave on its own (slotHidden); the slot fades
+                            // out with it, and stays while the desktop is being
+                            // arranged so it can still be moved.
+                            faceHidden: contributedWidget.item?.slotHidden === true
+                                && !root.stageComposing && !root.stageEditing
+                            visible: !contributedSlot.faceHidden || contributedSlot.opacity > 0
                             anchor: root.widgetValue(contributedLoader.prefix, "Anchor")
                             freeX: root.widgetValue(contributedLoader.prefix, "X")
                             freeY: root.widgetValue(contributedLoader.prefix, "Y")

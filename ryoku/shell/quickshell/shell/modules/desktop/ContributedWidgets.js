@@ -1,7 +1,7 @@
 .pragma library
 
 // Helpers over Shells.contributions("desktopWidgets"): every installed item's
-// widget sets, each with its roster of {id, prefix, label, icon, gloss, kind, sizes}.
+// widget sets, each with its roster of {id, prefix, label, icon, gloss, kind, sizes, style}.
 
 function find(sets, prefix) {
     const source = Array.isArray(sets) ? sets : [];

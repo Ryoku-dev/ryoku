@@ -39,6 +39,9 @@ Item {
     property real borderWidth: -1
     property real borderOpacity: -1
     property bool composing: false
+    // the hosted face asked to leave (a store face's slotHidden): the whole slot
+    // fades out, plate and shadow with it. The host keeps it false while editing.
+    property bool faceHidden: false
     property var stageController: null
     property real depthV: 0.5
     property bool spatial: false             // desktop's stageSpatial gate
@@ -420,6 +423,7 @@ Item {
 
     opacity: Math.max(0.2, Math.min(1, Config.get(slot.widget + "Opacity")))
         * (1 - 0.75 * slot.stageFramingDim) * (slot._hovered ? 0.85 : 1)
+        * (slot.faceHidden ? 0 : 1)
     Behavior on opacity { NumberAnimation { duration: 240; easing.type: Easing.OutCubic } }
 
     Timer { id: guard; interval: 90 }

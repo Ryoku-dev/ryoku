@@ -56,7 +56,10 @@ import "modules/subshell" as Subshell
 
 Scope {
     id: root
-    Subshell.Host {}
+    // A store desktop starts once every screen's desktop layer has drawn.
+    Subshell.Host {
+        desktopPainted: root.docksMayMount
+    }
     property var desktopLayersReady: ({})
     function markDesktopLayerReady(name) {
         const next = Object.assign({}, desktopLayersReady);

@@ -3,6 +3,7 @@ import QtQuick
 import Ryoku.Ui.Singletons
 import Quickshell
 import Quickshell.Io
+import shell.services as Services
 import "WidgetKeys.js" as WidgetKeys
 
 // Live desktop widget config. The legacy top-level values remain the fallback;
@@ -172,6 +173,9 @@ Singleton {
     // so that reload cannot erase an edit made after the write it is returning.
     property var _monitorState: ({})
     property var _contributedState: ({})
+    // what each installed set's roster records ask their unset keys to read
+    readonly property var _rosterDefaults: WidgetKeys.rosterDefaults(
+        Services.Shells.contributions("desktopWidgets"))
     property int _stateRevision: 0
     property int _flushedStateRevision: 0
     property int _loadingStateRevision: 0
@@ -268,7 +272,7 @@ Singleton {
         if (root._isAdapterKey(key))
             return adapter[key];
         const stored = root._contributedState[key];
-        return stored !== undefined ? stored : WidgetKeys.fallback(key);
+        return stored !== undefined ? stored : WidgetKeys.fallback(key, root._rosterDefaults);
     }
 
     // Depth predates output forks, so an output without its own key keeps
