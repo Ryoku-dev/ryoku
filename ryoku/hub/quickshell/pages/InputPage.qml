@@ -1623,8 +1623,9 @@ Item {
                         item.width = Qt.binding(() => gestureEditor.width);
                         item.hub = Qt.binding(() => pg.hub);
                     }
-                    implicitHeight: item ? item.implicitHeight : 0
-                    height: implicitHeight
+                    // A Loader's implicitHeight is read-only (it follows the
+                    // item's), and assigning it fails the whole page.
+                    height: item ? item.implicitHeight : 0
                 }
                 Setting {
                     path: "desktop.input.swipeInvert"
