@@ -102,6 +102,10 @@ touches PAM; unlocking goes through `lock` alone. Each singleton is created
 only when the entry first refers to it, so an entry pays only for the
 services it reads, and the built-in lock loads none of them.
 
+Qt modules resolve to Qt's own: `import QtMultimedia` gives the full Qt 6
+module (`AudioOutput`, `SoundEffect` and the rest). qylock's Qt 5 media
+stand-in answers only `import QtMultimedia 5.x`.
+
 `lock.authenticate()` answers the same password conversation the skins use,
 and the fingerprint and security-key (touch) conversations keep running beside
 it, with the fingerprint overlay and layout badge drawn above the entry as

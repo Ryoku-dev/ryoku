@@ -13,7 +13,7 @@ The vendored core skin carries `themes/clockwork/orbital/preview.gif`, the
 dark-mode segment of upstream `Assets/clockwork.gif`. Optional skins and their
 catalogue previews are owned by `ryostore`; they are not duplicated here.
 
-The in-session shim diverges from upstream in four places:
+The in-session shim diverges from upstream in five places:
 
 1. **Skin compatibility** — `quickshell-lockscreen/shim/SddmShim.qml` (plus the
    matching `keyboard` export in `lock_shell.qml`). Upstream omits
@@ -53,6 +53,15 @@ The in-session shim diverges from upstream in four places:
    contribution in place of the skin and hands it a `lock` object backed by
    the conversations above; `SddmShim.cancelFingerprint()` parks the sensor
    for it until the next reset. See "Store lock screens" in `../README.md`.
+
+5. **Qt 5 media shim scope**: upstream's `imports/QtMultimedia` (a `Video`,
+   `MediaPlayer` and `VideoOutput` stand-in for Qt 5-era skins) lives in
+   `imports/QtMultimedia.5`, so only an `import QtMultimedia 5.x` reaches it.
+   Under its upstream name it shadowed Qt's own module for unversioned
+   imports whenever `QML_IMPORT_PATH` was also set, as it is in a Ryoku
+   session, and Qt 6 code lost `AudioOutput`, `SoundEffect`, `MediaDevices`
+   and the rest. Upstream's skins import `QtMultimedia` unversioned and use
+   only types Qt's module has.
 
 ## Optional authentication retry
 
