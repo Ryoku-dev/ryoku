@@ -54,17 +54,22 @@ QtObject {
         var st = store._writeState(settingKey);
         var seq = ++st.reconcileSeq;
         Changes.run(["ryogami", "settings", "get", settingKey], function (ok, out) {
-            if (!ok) {
-                // Ryogami is the only writer of the settings file, so keep the
-                // acknowledged choice and retry rather than trusting the file.
-                console.warn("hub: could not read the colour setting from Ryogami");
-                return;
-            }
             if (store._writeBusy(settingKey) || st.reconcileSeq !== seq)
                 return;
+            if (!ok) {
+                // A failed read means Ryogami cannot be consulted and its
+                // queued save may never land, so the file is the best
+                // available truth and must not stay ignored.
+                console.warn("hub: could not read the colour setting from Ryogami");
+                st.awaitingValue = null;
+                store.syncFromConfig();
+                return;
+            }
             var parsed = null;
             try { parsed = JSON.parse(String(out || "").trim()); } catch (e) {
                 console.warn("hub: could not parse the colour setting value:", e);
+                st.awaitingValue = null;
+                store.syncFromConfig();
                 return;
             }
             var next = store._normalizeValue(localKey, parsed);
