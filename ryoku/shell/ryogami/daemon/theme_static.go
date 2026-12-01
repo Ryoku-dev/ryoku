@@ -75,17 +75,6 @@ func shellColoursName() string {
 	return colours
 }
 
-func setThemeFollow(follow bool) {
-	path := filepath.Join(ryokuConfigDir(), "theme.json")
-	doc := map[string]interface{}{}
-	loadJSON(path, &doc)
-	if cur, ok := doc["followWallpaper"].(bool); ok && cur == follow {
-		return
-	}
-	doc["followWallpaper"] = follow
-	saveJSON(path, doc)
-}
-
 func shellThemeName() string {
 	_, theme := readShellTheme()
 	return theme
