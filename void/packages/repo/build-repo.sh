@@ -259,6 +259,10 @@ fi
 	printf 'export RYOKU_NAME=%q\n' "$RYOKU_NAME"
 } >> "$VP/etc/conf"
 # xbps-src needs etc/virtual even when the provider is built in the same run.
+# A non-empty etc/virtual replaces etc/defaults.virtual outright, so it starts
+# as a copy of the defaults: written alone, the Ryoku line hid every stock
+# provider and a source build of pipewire failed on pipewire-session-manager.
+cp "$VP/etc/defaults.virtual" "$VP/etc/virtual"
 printf '%s\n' 'ryoku-desktop-compositor ryoku-desktop-niri' >> "$VP/etc/virtual"
 log "Bootstrapping the pinned xbps-src masterdir"
 (

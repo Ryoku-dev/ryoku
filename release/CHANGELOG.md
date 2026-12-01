@@ -1,6 +1,13 @@
 # Release / Packaging Changelog
 
 ## Unreleased
+- **The Void XBPS repository builds again (#1019).** `build-repo.sh` wrote
+  `etc/virtual` with only Ryoku's compositor line, and a non-empty
+  `etc/virtual` replaces xbps-src's `etc/defaults.virtual` outright, so every
+  stock virtual provider vanished. Once easyeffects pulled pipewire into a
+  source build, its `virtual?pipewire-session-manager` dependency could not
+  resolve and the publish failed. `etc/virtual` now starts as a copy of the
+  defaults (`void/packages/repo/build-repo.sh`).
 - **Title bars and the other Hyprland plugins publish again on Hyprland
   0.57 (#1014).** Upstream's hyprpm.toml has no 0.57 pin, so
   `ryoku-hypr-plugins` built hyprland-plugins HEAD, which already targets
