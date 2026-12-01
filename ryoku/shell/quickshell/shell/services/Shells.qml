@@ -88,7 +88,7 @@ Singleton {
         || String(root.index.active || "") === root.active)
     readonly property string active: Config.barStyle
     readonly property string subshell: Config.subshell
-    readonly property var subshellItem: root.item(root.subshell)
+    readonly property var subshellItem: root.runnable(root.item(root.subshell))
     property string brokenSubshellId: ""
     onSubshellChanged: brokenSubshellId = ""
     readonly property bool subshellPending: !root.indexRead
@@ -103,7 +103,7 @@ Singleton {
     // already drawn stays, and a shell with none draws the fallback
     property bool pendingExpired: false
     property string brokenId: ""
-    readonly property var selectedItem: item(active)
+    readonly property var selectedItem: root.runnable(item(active))
     readonly property bool activePending: !root.indexCurrent
         || (selectedItem !== null && selectedItem.prepared === false)
     readonly property var activeItem: {
@@ -161,6 +161,20 @@ Singleton {
         return root.listed(root.index, wanted) || root.listed(root.builtInIndex, wanted);
     }
 
+    // A part written for one window manager (a contribution's windowManager,
+    // an item's barWindowManager) is unavailable on another. An unreported
+    // provider gates nothing, as in RyoStore.
+    function runsHere(windowManager) {
+        const wanted = String(windowManager || "").toLowerCase();
+        const running = String(Wm.provider || "").toLowerCase();
+        return wanted === "" || running === "" || wanted === running;
+    }
+
+    // the item when its bar and full desktop run here, else null: the fallback draws
+    function runnable(record) {
+        return record && root.runsHere(record.barWindowManager) ? record : null;
+    }
+
     function url(record, relPath) {
         if (!record)
             return "";
@@ -184,6 +198,8 @@ Singleton {
                 ? record.provides[kind] : [];
             for (let j = 0; j < rows.length; ++j) {
                 const contribution = rows[j] || {};
+                if (!root.runsHere(contribution.windowManager))
+                    continue;
                 const prepared = record.prepared !== false;
                 result.push({
                     itemId: String(record.id || ""),

@@ -67,3 +67,35 @@ func productWindowManagerGate(required string) (ok bool, running string) {
 	}
 	return false, running
 }
+
+// partWindowManagerGate is productWindowManagerGate for one part of an item: a
+// contribution, or the item's bar and full desktop. The item stays installable
+// either way; only the gated part is unavailable, never selected, and never
+// loaded on another window manager.
+func partWindowManagerGate(required string) bool {
+	ok, _ := productWindowManagerGate(required)
+	return ok
+}
+
+// partUnavailableReason is the catalogue's note for a part written for another
+// window manager, in the style of an item-level gate.
+func partUnavailableReason(required string) string {
+	return "Written for " + strings.TrimSpace(required) + "."
+}
+
+// validPartGate checks a part's window manager gate: a provider name, and
+// lint paths only beside one.
+func validPartGate(windowManager string, paths []string) bool {
+	if windowManager != "" && !productIDPattern.MatchString(windowManager) {
+		return false
+	}
+	if len(paths) != 0 && windowManager == "" {
+		return false
+	}
+	for _, glob := range paths {
+		if !validProductPath(glob) {
+			return false
+		}
+	}
+	return true
+}

@@ -103,27 +103,56 @@ func shellEntryInstallable(entry ProductEntry) bool {
 }
 
 // servedShellSelections is everything this machine can serve right now:
-// shipped and installed items, and their contributions by kind.
+// the bars of shipped and installed items, and their contributions by kind.
+// What an item has but is written for another window manager is in
+// gatedBars and gatedParts instead: installed, yet never served here.
 type servedShellSelections struct {
-	items map[string]bool
-	parts map[string]map[string]bool
+	items      map[string]bool
+	parts      map[string]map[string]bool
+	gatedBars  map[string]bool
+	gatedParts map[string]map[string]ShellContribution
 }
 
 func loadServedShellSelections() (servedShellSelections, error) {
-	served := servedShellSelections{items: map[string]bool{}, parts: map[string]map[string]bool{}}
+	served := servedShellSelections{
+		items: map[string]bool{}, parts: map[string]map[string]bool{},
+		gatedBars: map[string]bool{}, gatedParts: map[string]map[string]ShellContribution{},
+	}
 	items, _, err := shellInventory()
 	if err != nil {
 		return served, err
 	}
 	for _, item := range items {
-		served.items[item.ID] = true
+		if partWindowManagerGate(item.Shell.BarWindowManager) {
+			served.items[item.ID] = true
+		} else {
+			served.gatedBars[item.ID] = true
+		}
 		for kind, contributions := range item.Shell.Provides {
 			if served.parts[kind] == nil {
 				served.parts[kind] = map[string]bool{}
+				served.gatedParts[kind] = map[string]ShellContribution{}
 			}
 			for _, contribution := range contributions {
-				served.parts[kind][contribution.ID] = true
+				if partWindowManagerGate(contribution.WindowManager) {
+					served.parts[kind][contribution.ID] = true
+				} else {
+					served.gatedParts[kind][contribution.ID] = contribution
+				}
 			}
+		}
+	}
+	// a part some item serves here is served, whichever other item gates it
+	for kind, gated := range served.gatedParts {
+		for id := range gated {
+			if served.parts[kind][id] {
+				delete(gated, id)
+			}
+		}
+	}
+	for id := range served.gatedBars {
+		if served.items[id] {
+			delete(served.gatedBars, id)
 		}
 	}
 	return served, nil
@@ -151,46 +180,78 @@ func findMissingShellSelections(ctx context.Context, cache *Cache, catalogue she
 	}
 	selections := readShellSelections()
 	missing := []shellRequirement{}
-	add := func(selection, value string, offer shellOffer, offered bool) {
+	// runsHere is false for a part written for another window manager: it is
+	// neither installable for this selection nor kept like a paused part, so
+	// the selection falls back.
+	add := func(selection, value string, offer shellOffer, offered, runsHere bool) {
 		requirement := shellRequirement{Selection: selection, Value: value}
 		if offered {
 			requirement.Category, requirement.ID = offer.Category, offer.Entry.ID
-			requirement.Available = offer.Installable
-			requirement.Paused = pausedPart(selection, offer, offered)
+			requirement.Available = offer.Installable && runsHere
+			requirement.Paused = runsHere && pausedPart(selection, offer, offered)
 		}
 		missing = append(missing, requirement)
 	}
+	barRuns := func(id string, offer shellOffer, offered bool) bool {
+		if served.gatedBars[id] {
+			return false
+		}
+		if !offered {
+			return true
+		}
+		manifest, err := loadProductManifestFrom(ctx, cache, offer.Category, offer.Entry, false)
+		return err != nil || manifest.Shell == nil || partWindowManagerGate(manifest.Shell.BarWindowManager)
+	}
 	if !served.items[selections.BarStyle] {
 		offer, offered := catalogue.byID[selections.BarStyle]
-		add("barStyle", selections.BarStyle, offer, offered)
+		add("barStyle", selections.BarStyle, offer, offered, barRuns(selections.BarStyle, offer, offered))
 	}
 	if selections.Subshell != "" && !served.items[selections.Subshell] {
 		offer, offered := catalogue.byID[selections.Subshell]
-		add("subshell", selections.Subshell, offer, offered)
+		add("subshell", selections.Subshell, offer, offered, barRuns(selections.Subshell, offer, offered))
 	}
 	for _, kind := range selections.Kinds {
 		switch {
 		case kind.Family == "widgets":
-			setIDs := make([]string, 0, len(catalogue.parts[kind.ID]))
+			setIDs := make([]string, 0, len(catalogue.parts[kind.ID])+len(served.gatedParts[kind.ID]))
 			for setID := range catalogue.parts[kind.ID] {
 				setIDs = append(setIDs, setID)
+			}
+			for setID := range served.gatedParts[kind.ID] {
+				if _, listed := catalogue.parts[kind.ID][setID]; !listed {
+					setIDs = append(setIDs, setID)
+				}
 			}
 			sort.Strings(setIDs)
 			for _, setID := range setIDs {
 				if served.parts[kind.ID][setID] {
 					continue
 				}
-				offer := catalogue.parts[kind.ID][setID]
-				contribution, err := offeredContribution(ctx, cache, offer, kind.ID, setID)
-				if err != nil || !widgetSetEnabled(selections.Widgets, contribution) {
+				offer, offered := catalogue.parts[kind.ID][setID]
+				contribution, installed := served.gatedParts[kind.ID][setID]
+				if !installed {
+					var err error
+					if contribution, err = offeredContribution(ctx, cache, offer, kind.ID, setID); err != nil {
+						continue
+					}
+				}
+				if !widgetSetEnabled(selections.Widgets, contribution) {
 					continue
 				}
-				add(kind.requirementName(), setID, offer, true)
+				add(kind.requirementName(), setID, offer, offered, partWindowManagerGate(contribution.WindowManager))
 			}
 		case kind.Family != "bar":
 			if value := selections.Parts[kind.ID]; !served.servesPart(kind, value) {
 				offer, offered := catalogue.parts[kind.ID][value]
-				add(kind.requirementName(), value, offer, offered)
+				runsHere := true
+				if _, gated := served.gatedParts[kind.ID][value]; gated {
+					runsHere = false
+				} else if offered {
+					if contribution, err := offeredContribution(ctx, cache, offer, kind.ID, value); err == nil {
+						runsHere = partWindowManagerGate(contribution.WindowManager)
+					}
+				}
+				add(kind.requirementName(), value, offer, offered, runsHere)
 			}
 		}
 	}
@@ -318,13 +379,21 @@ func fallBackShellSelection(ctx context.Context, cache *Cache, catalogue shellCa
 			}
 			return setting.reset(requirement.Value)
 		}
-		offer, offered := catalogue.parts[kind.ID][requirement.Value]
-		if !offered {
-			return nil
-		}
-		contribution, err := offeredContribution(ctx, cache, offer, kind.ID, requirement.Value)
+		// an installed set written for another window manager is switched off
+		// from its own roster, which the catalogue may no longer list
+		served, err := loadServedShellSelections()
 		if err != nil {
 			return err
+		}
+		contribution, installed := served.gatedParts[kind.ID][requirement.Value]
+		if !installed {
+			offer, offered := catalogue.parts[kind.ID][requirement.Value]
+			if !offered {
+				return nil
+			}
+			if contribution, err = offeredContribution(ctx, cache, offer, kind.ID, requirement.Value); err != nil {
+				return err
+			}
 		}
 		return mutateConfigState(widgetsConfigPath(), func(state map[string]any) bool {
 			changed := false

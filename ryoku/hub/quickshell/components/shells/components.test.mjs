@@ -34,3 +34,21 @@ test("offline installed contributions remain visible without a remote catalogue"
     assert.equal(cards[0].componentInstalled, true);
     assert.equal(cards[0].installed, true);
 });
+
+test("a part written for another window manager is unavailable while its siblings stay offered", () => {
+    const item = {id:"port", category:"subshells", name:"Port", standaloneBar:true, provides:{dock:["portdock","other"]},
+        partGates:[{kind:"bar",id:"port",requiredWindowManager:"wm-one",unavailable:true,unavailableReason:"Written for wm-one."},
+            {kind:"dock",id:"portdock",requiredWindowManager:"wm-one",unavailable:true}]};
+    const cards = context.cards([item], [], "dock");
+    const gated = cards.find(c => c.componentId === "portdock");
+    const free = cards.find(c => c.componentId === "other");
+    assert.equal(gated.unavailable, true);
+    assert.equal(gated.requiredWindowManager, "wm-one");
+    assert.ok(!free.unavailable);
+    const bar = context.barGated(item);
+    assert.equal(bar.unavailable, true);
+    assert.equal(bar.unavailableReason, "Written for wm-one.");
+    assert.ok(!item.unavailable, "the owner itself stays installable for its parts");
+    const open = {id:"free", partGates:[{kind:"bar",id:"free",requiredWindowManager:"wm-one",unavailable:false}]};
+    assert.equal(context.barGated(open), open);
+});

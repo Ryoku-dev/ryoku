@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"sort"
 	"strings"
 )
 
@@ -81,6 +82,7 @@ func (p shellItemProvider) Load(ctx context.Context, refresh bool) ([]Item, Sour
 		if item.Installed {
 			if receipt, err := readSourceReceipt(p.cache.source, p.category, entry.ID); err == nil && receipt.Shell != nil {
 				item.Active = shellItemActive(p.category, entry.ID, *receipt.Shell, selections)
+				item.PartGates = shellPartGates(entry.ID, *receipt.Shell)
 				setShellComponentMetadata(&item, *receipt.Shell)
 			}
 		}
@@ -89,6 +91,7 @@ func (p shellItemProvider) Load(ctx context.Context, refresh bool) ([]Item, Sour
 			settings := manifest.Shell.Settings
 			item.Previews = shellComponentPreviews(*manifest.Shell, item.ID, item.Name, func(paths []string) []string { return resolveAssets(p.cache.base, entry.Path, paths) })
 			item.Provides, item.Settings = &provides, &settings
+			item.PartGates = shellPartGates(item.ID, *manifest.Shell)
 			setShellComponentMetadata(&item, *manifest.Shell)
 			item.Active = item.Installed && shellItemActive(p.category, entry.ID, *manifest.Shell, selections)
 		}
@@ -111,6 +114,7 @@ func (p shellItemProvider) Load(ctx context.Context, refresh bool) ([]Item, Sour
 			ID: shell.ID, Category: shell.Category, Name: shell.Name,
 			Summary: shell.Summary, Version: shell.Version, InstalledVersion: shell.Version,
 			Installed: true, Active: shellItemActive(shell.Category, shell.ID, shell.Shell, selections), Provides: &provides, Settings: &settings,
+			PartGates: shellPartGates(shell.ID, shell.Shell),
 		}
 		setShellComponentMetadata(&item, shell.Shell)
 		items = append(items, item)
@@ -136,6 +140,7 @@ func shippedShellCatalogItem(shell shellInventoryItem, selections shellSelection
 		ID: shell.ID, Category: "subshells", Name: shell.Name, Summary: shell.Summary,
 		Version: shell.Version, InstalledVersion: shell.Version, Installed: true,
 		Active: shellItemActive(shell.Category, shell.ID, shell.Shell, selections), Provides: &provides, Settings: &settings,
+		PartGates: shellPartGates(shell.ID, shell.Shell),
 		// core marks an item that ships with Ryoku: always installed, never removable.
 		Metadata: map[string]any{"core": true},
 	}
@@ -171,7 +176,7 @@ func setShellComponentMetadata(item *Item, shell ShellManifest) {
 }
 
 func shellItemActive(category, id string, shell ShellManifest, selections shellSelections) bool {
-	if selections.BarStyle != id {
+	if selections.BarStyle != id || !partWindowManagerGate(shell.BarWindowManager) {
 		return false
 	}
 	if shell.ComponentsOnly || category == "barstyles" {
@@ -184,7 +189,17 @@ func shellItemActive(category, id string, shell ShellManifest, selections shellS
 		}
 	}
 	preset, err := defaultSubshellPreset(id, shell)
-	return err == nil && presetSelected(preset.Components, selections)
+	if err != nil {
+		return false
+	}
+	// applying skips a part written for another window manager, so does this
+	components := map[string]string{}
+	for kindID, value := range preset.Components {
+		if itemPartRunsHere(shell, kindID, value) {
+			components[kindID] = value
+		}
+	}
+	return presetSelected(components, selections)
 }
 
 func fileExists(path string) bool {
@@ -248,4 +263,32 @@ func shellProvidesSummary(provides ShellProvides) ProductProvides {
 		summary[kind] = ids
 	}
 	return summary
+}
+
+// shellPartGates lists every part of an item written for one window manager,
+// the bar first, then each kind's contributions by kind id.
+func shellPartGates(id string, shell ShellManifest) []PartGate {
+	var gates []PartGate
+	add := func(kind, partID, required string) {
+		if required = strings.TrimSpace(required); required == "" {
+			return
+		}
+		gate := PartGate{Kind: kind, ID: partID, RequiredWindowManager: required}
+		if !partWindowManagerGate(required) {
+			gate.Unavailable, gate.UnavailableReason = true, partUnavailableReason(required)
+		}
+		gates = append(gates, gate)
+	}
+	add("bar", id, shell.BarWindowManager)
+	kinds := make([]string, 0, len(shell.Provides))
+	for kind := range shell.Provides {
+		kinds = append(kinds, kind)
+	}
+	sort.Strings(kinds)
+	for _, kind := range kinds {
+		for _, row := range shell.Provides[kind] {
+			add(kind, row.ID, row.WindowManager)
+		}
+	}
+	return gates
 }

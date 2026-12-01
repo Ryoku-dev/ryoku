@@ -53,6 +53,11 @@ type ShellContribution struct {
 	Roster          string           `json:"roster,omitempty" toml:"roster"`
 	RosterRecords   []map[string]any `json:"rosterRecords,omitempty" toml:"-"`
 	Data            any              `json:"data,omitempty" toml:"-"`
+	// WindowManager gates this part alone, with the provider names an item's
+	// `windowManager` takes; Paths are the item files only this part reaches,
+	// which the catalogue's compositor lint reads and Ryoku does not.
+	WindowManager string   `json:"windowManager,omitempty" toml:"windowManager"`
+	Paths         []string `json:"paths,omitempty" toml:"paths"`
 }
 
 // ShellProvides maps a kind from components.json to the item's contributions.
@@ -78,8 +83,13 @@ type ShellManifest struct {
 	StandaloneBar  bool              `json:"standaloneBar,omitempty"`
 	Preset         map[string]string `json:"preset,omitempty"`
 	Entry          string            `json:"entry"`
-	FrameHost      string            `json:"frameHost"`
-	Owns           []string          `json:"owns"`
+	// BarWindowManager gates the item's bar and full desktop (Entry and
+	// BarEntry) alone, so its other parts still run on any window manager;
+	// BarPaths is for the catalogue's lint, like a contribution's Paths.
+	BarWindowManager string   `json:"barWindowManager,omitempty"`
+	BarPaths         []string `json:"barPaths,omitempty"`
+	FrameHost        string   `json:"frameHost"`
+	Owns             []string `json:"owns"`
 	// OwnsSetting maps an owned surface to the dotted shell.json key that
 	// switches the item's own version of it on or off.
 	OwnsSetting map[string]string `json:"ownsSetting"`
@@ -463,6 +473,9 @@ func validateShellManifest(label string, shell ShellManifest) error {
 	}
 	if shell.BarEntry != "" && (!validProductPath(shell.BarEntry) || !strings.HasPrefix(shell.BarEntry, "qml/") || shell.BarEntry == shell.Entry) {
 		return fmt.Errorf("%s: invalid bar entry %q", label, shell.BarEntry)
+	}
+	if !validPartGate(shell.BarWindowManager, shell.BarPaths) {
+		return fmt.Errorf("%s: invalid bar window manager gate", label)
 	}
 	subshellOwned := map[string]bool{}
 	for _, surface := range shell.SubshellOwns {

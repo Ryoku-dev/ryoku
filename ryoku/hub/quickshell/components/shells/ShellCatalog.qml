@@ -6,6 +6,7 @@ import "../../Singletons"
 import "../../ShellIndex.js" as ShellIndex
 import "running.js" as Running
 import "gallery.js" as Gallery
+import "components.js" as Parts
 import "media.js" as Media
 
 // One catalogue supplies full presets and their independently selectable parts.
@@ -66,7 +67,8 @@ Item {
     readonly property var styleBind: ({ store: "settings", key: "barStyle", fallback: root.index.fallback, after: "shells commit" })
     readonly property string applyError: root.bundleError || Changes.error(root.styleBind)
     readonly property var allCards: root.cardModel()
-    readonly property var cards: Gallery.forMode(root.allCards, root.mode)
+    // a bar written for another window manager reads as unavailable; its parts stay offered
+    readonly property var cards: Gallery.forMode(root.allCards, root.mode).map(Parts.barGated)
     readonly property var activeCard: root.card(root.active)
 
     function tierOf(value) {
@@ -91,6 +93,7 @@ Item {
                 screenshots: item.screenshots || [],
                 previews: item.previews || [],
                 provides: item.provides || ({}),
+                partGates: item.partGates || [],
                 installed: item.installed === true,
                 version: item.version || "",
                 installedVersion: item.installedVersion || "",
@@ -159,7 +162,11 @@ Item {
         return styles.sort(byName).concat(desktops.sort(byName)).concat(offered.sort(byKind)).concat(blocked.sort(byKind));
     }
 
+    // the gallery's own card first, which carries its bar's gate; an owner installed for its parts is in allCards
     function card(id) {
+        for (var j = 0; j < root.cards.length; j++)
+            if (root.cards[j].id === id)
+                return root.cards[j];
         for (var i = 0; i < root.allCards.length; i++)
             if (root.allCards[i].id === id)
                 return root.allCards[i];

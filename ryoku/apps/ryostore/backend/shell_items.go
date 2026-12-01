@@ -39,19 +39,21 @@ type shellItemFile struct {
 	Listed      *bool             `toml:"listed"`
 	Requires    shellItemRequires `toml:"requires"`
 	Shell       struct {
-		BarScreenshots []string          `toml:"barScreenshots"`
-		BarEntry       string            `toml:"barEntry"`
-		SubshellOwns   []string          `toml:"subshellOwns"`
-		ComponentsOnly bool              `toml:"componentsOnly"`
-		StandaloneBar  bool              `toml:"standaloneBar"`
-		Preset         map[string]string `toml:"preset"`
-		Entry          string            `toml:"entry"`
-		FrameHost      string            `toml:"frameHost"`
-		Owns           []string          `toml:"owns"`
-		OwnsSetting    map[string]string `toml:"ownsSetting"`
-		Modules        []string          `toml:"modules"`
-		Settings       ShellSettings     `toml:"settings"`
-		Env            map[string]string `toml:"env"`
+		BarScreenshots   []string          `toml:"barScreenshots"`
+		BarEntry         string            `toml:"barEntry"`
+		SubshellOwns     []string          `toml:"subshellOwns"`
+		ComponentsOnly   bool              `toml:"componentsOnly"`
+		StandaloneBar    bool              `toml:"standaloneBar"`
+		Preset           map[string]string `toml:"preset"`
+		Entry            string            `toml:"entry"`
+		BarWindowManager string            `toml:"barWindowManager"`
+		BarPaths         []string          `toml:"barPaths"`
+		FrameHost        string            `toml:"frameHost"`
+		Owns             []string          `toml:"owns"`
+		OwnsSetting      map[string]string `toml:"ownsSetting"`
+		Modules          []string          `toml:"modules"`
+		Settings         ShellSettings     `toml:"settings"`
+		Env              map[string]string `toml:"env"`
 	} `toml:"shell"`
 	// Provides is keyed by kind; validateShellManifest rejects a kind
 	// components.json does not list, and decoding rejects unknown row fields.
@@ -121,6 +123,7 @@ func (item shellItemFile) shellManifest() ShellManifest {
 		BarEntry:       item.Shell.BarEntry, SubshellOwns: item.Shell.SubshellOwns,
 		ComponentsOnly: item.Shell.ComponentsOnly, StandaloneBar: item.Shell.StandaloneBar, Preset: item.Shell.Preset,
 		Entry: item.Shell.Entry, FrameHost: item.Shell.FrameHost,
+		BarWindowManager: item.Shell.BarWindowManager, BarPaths: item.Shell.BarPaths,
 		Owns: nonNilStrings(item.Shell.Owns), OwnsSetting: nonNilSettings(item.Shell.OwnsSetting),
 		Modules:   nonNilStrings(item.Shell.Modules),
 		Settings:  item.Shell.Settings,

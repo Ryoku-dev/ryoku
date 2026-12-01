@@ -152,7 +152,7 @@ func validateShellContributions(label string, shell ShellManifest) error {
 
 func validShellContribution(kind componentKind, row ShellContribution) bool {
 	optional := func(value string) bool { return value == "" || validProductPath(value) }
-	if !optional(row.Preview) || !optional(row.Options) || !optional(row.Roster) {
+	if !optional(row.Preview) || !optional(row.Options) || !optional(row.Roster) || !validPartGate(row.WindowManager, row.Paths) {
 		return false
 	}
 	switch kind.Family {

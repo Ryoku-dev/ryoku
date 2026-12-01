@@ -79,6 +79,10 @@ func applySubshellPreset(id string) error {
 			if err := validateShellManifest("subshells/"+id, item.Shell); err != nil {
 				return err
 			}
+			if !partWindowManagerGate(item.Shell.BarWindowManager) {
+				return fmt.Errorf("subshells/%s: written for %s, not %s",
+					id, item.Shell.BarWindowManager, runningWindowManager())
+			}
 			return writeSubshellSelections(item)
 		}
 	}
@@ -131,6 +135,11 @@ func writeSubshellSelections(item shellInventoryItem) error {
 		setting, selectable := byID[kindID].selection()
 		if !selectable || byID[kindID].Family == "bar" {
 			return fmt.Errorf("%s: preset component %q cannot be selected", item.ID, kindID)
+		}
+		// a part of the item written for another window manager keeps the
+		// current selection, as if the preset did not name it
+		if !itemPartRunsHere(item.Shell, kindID, value) {
+			continue
 		}
 		state := states[setting.path()]
 		holder := setting.holder(state)
@@ -209,4 +218,16 @@ func restorePresetConfig(path string, old []byte, readErr, cause error) error {
 		return fmt.Errorf("%w; restore previous selection: %v", cause, err)
 	}
 	return cause
+}
+
+// itemPartRunsHere reports whether the item's own kindID contribution id may
+// be selected on this window manager; a part the item does not provide is
+// left to shells-require.
+func itemPartRunsHere(shell ShellManifest, kindID, id string) bool {
+	for _, row := range shell.Provides[kindID] {
+		if row.ID == id {
+			return partWindowManagerGate(row.WindowManager)
+		}
+	}
+	return true
 }

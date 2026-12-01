@@ -36,32 +36,35 @@ type shellsIndex struct {
 // hooks run like the active item's. Retired marks an installed item RyoStore
 // no longer offers, so the Hub can hide it.
 type shellIndexItem struct {
-	ComponentsOnly bool                                `json:"componentsOnly,omitempty"`
-	SubshellEntry  string                              `json:"subshellEntry,omitempty"`
-	SubshellOwns   []string                            `json:"subshellOwns,omitempty"`
-	StandaloneBar  bool                                `json:"standaloneBar,omitempty"`
-	Preset         map[string]string                   `json:"preset,omitempty"`
-	ID             string                              `json:"id"`
-	Category       string                              `json:"category"`
-	Source         string                              `json:"source"`
-	Name           string                              `json:"name"`
-	Version        string                              `json:"version"`
-	Summary        string                              `json:"summary"`
-	Dir            string                              `json:"dir"`
-	Entry          string                              `json:"entry"`
-	InUse          bool                                `json:"inUse"`
-	RuntimeInUse   bool                                `json:"runtimeInUse,omitempty"`
-	Prepared       bool                                `json:"prepared"`
-	Retired        bool                                `json:"retired,omitempty"`
-	FrameHost      string                              `json:"frameHost"`
-	Owns           []string                            `json:"owns"`
-	OwnsSetting    map[string]string                   `json:"ownsSetting"`
-	Modules        []string                            `json:"modules"`
-	Settings       ShellSettings                       `json:"settings"`
-	Provides       map[string][]shellIndexContribution `json:"provides"`
-	Lifecycle      ShellLifecycle                      `json:"lifecycle"`
-	Runtime        ShellRuntime                        `json:"runtime"`
-	Env            map[string]string                   `json:"env"`
+	ComponentsOnly bool              `json:"componentsOnly,omitempty"`
+	SubshellEntry  string            `json:"subshellEntry,omitempty"`
+	SubshellOwns   []string          `json:"subshellOwns,omitempty"`
+	StandaloneBar  bool              `json:"standaloneBar,omitempty"`
+	Preset         map[string]string `json:"preset,omitempty"`
+	ID             string            `json:"id"`
+	Category       string            `json:"category"`
+	Source         string            `json:"source"`
+	Name           string            `json:"name"`
+	Version        string            `json:"version"`
+	Summary        string            `json:"summary"`
+	Dir            string            `json:"dir"`
+	Entry          string            `json:"entry"`
+	// BarWindowManager is the window manager the bar and full desktop are
+	// written for, empty for any; the shell falls back on another one.
+	BarWindowManager string                              `json:"barWindowManager,omitempty"`
+	InUse            bool                                `json:"inUse"`
+	RuntimeInUse     bool                                `json:"runtimeInUse,omitempty"`
+	Prepared         bool                                `json:"prepared"`
+	Retired          bool                                `json:"retired,omitempty"`
+	FrameHost        string                              `json:"frameHost"`
+	Owns             []string                            `json:"owns"`
+	OwnsSetting      map[string]string                   `json:"ownsSetting"`
+	Modules          []string                            `json:"modules"`
+	Settings         ShellSettings                       `json:"settings"`
+	Provides         map[string][]shellIndexContribution `json:"provides"`
+	Lifecycle        ShellLifecycle                      `json:"lifecycle"`
+	Runtime          ShellRuntime                        `json:"runtime"`
+	Env              map[string]string                   `json:"env"`
 }
 
 // shellIndexContribution is one contribution with its paths resolved by the
@@ -78,6 +81,9 @@ type shellIndexContribution struct {
 	Roster          []map[string]any `json:"roster,omitempty"`
 	RequiresRuntime bool             `json:"requiresRuntime,omitempty"`
 	Data            any              `json:"data,omitempty"`
+	// WindowManager is the window manager this part alone is written for,
+	// empty for any; the shell never selects it on another one.
+	WindowManager string `json:"windowManager,omitempty"`
 }
 
 type shellsSyncResult struct {
@@ -210,7 +216,11 @@ func readShellSelections() shellSelections {
 
 // contributionSelected reports whether the user selected one contribution:
 // its kind's setting names it, or, for a widget set, one of its widgets is on.
+// A part written for another window manager is never selected here.
 func contributionSelected(kind componentKind, contribution ShellContribution, selections shellSelections) bool {
+	if !partWindowManagerGate(contribution.WindowManager) {
+		return false
+	}
 	if kind.Family == "widgets" {
 		return widgetSetEnabled(selections.Widgets, contribution)
 	}
@@ -219,11 +229,12 @@ func contributionSelected(kind componentKind, contribution ShellContribution, se
 }
 
 // markShellsInUse puts an item in use when its bar or full subshell is
-// selected, or any of its contributions is.
+// selected and runs here, or any of its contributions is.
 func markShellsInUse(items []shellInventoryItem, selections shellSelections) {
 	for index := range items {
 		item := &items[index]
-		item.InUse = item.ID == selections.BarStyle || (item.Shell.BarEntry != "" && item.ID == selections.Subshell)
+		item.InUse = partWindowManagerGate(item.Shell.BarWindowManager) &&
+			(item.ID == selections.BarStyle || (item.Shell.BarEntry != "" && item.ID == selections.Subshell))
 		item.RuntimeInUse = false
 		for _, kind := range selections.Kinds {
 			for _, contribution := range item.Shell.Provides[kind.ID] {
@@ -360,11 +371,13 @@ func runShellsSync(prune bool) (shellsSyncResult, error) {
 	}
 	activeFound := false
 	for _, item := range items {
-		if !activeFound && item.ID == selections.BarStyle && item.Prepared {
+		// a bar written for another window manager is not drawn, so owns nothing
+		barRuns := item.Prepared && partWindowManagerGate(item.Shell.BarWindowManager)
+		if !activeFound && item.ID == selections.BarStyle && barRuns {
 			index.ActiveOwns = append(index.ActiveOwns, item.Shell.Owns...)
 			activeFound = true
 		}
-		if item.ID == selections.Subshell && item.Shell.BarEntry != "" && item.Prepared {
+		if item.ID == selections.Subshell && item.Shell.BarEntry != "" && barRuns {
 			index.ActiveOwns = append(index.ActiveOwns, item.Shell.SubshellOwns...)
 		}
 		if item.Prepared {
@@ -594,7 +607,7 @@ func shellIndexRecord(item shellInventoryItem) shellIndexItem {
 				ID: row.ID, Name: row.Name, Description: row.Description,
 				Entry: itemPath(row.Entry), Preview: itemPath(row.Preview), Options: itemPath(row.Options),
 				Widget: itemPath(row.Widget), Roster: row.RosterRecords,
-				RequiresRuntime: row.RequiresRuntime, Data: row.Data,
+				RequiresRuntime: row.RequiresRuntime, Data: row.Data, WindowManager: row.WindowManager,
 			})
 		}
 		provides[kind] = records
@@ -616,7 +629,8 @@ func shellIndexRecord(item shellInventoryItem) shellIndexItem {
 		ComponentsOnly: item.Shell.ComponentsOnly, StandaloneBar: item.Shell.StandaloneBar, Preset: item.Shell.Preset,
 		ID: item.ID, Category: item.Category, Source: item.Source, Name: item.Name,
 		Version: item.Version, Summary: item.Summary, Dir: dir, Entry: itemPath(barEntry),
-		InUse: item.InUse, RuntimeInUse: item.RuntimeInUse, Prepared: item.Prepared, FrameHost: item.Shell.FrameHost,
+		BarWindowManager: item.Shell.BarWindowManager,
+		InUse:            item.InUse, RuntimeInUse: item.RuntimeInUse, Prepared: item.Prepared, FrameHost: item.Shell.FrameHost,
 		Retired: retiredOffering(item.Category, item.ID),
 		Owns:    nonNilStrings(item.Shell.Owns), OwnsSetting: nonNilSettings(item.Shell.OwnsSetting),
 		Env:      nonNilSettings(item.Shell.Env),

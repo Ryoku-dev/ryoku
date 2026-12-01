@@ -114,8 +114,22 @@ type Item struct {
 	Metadata                map[string]any   `json:"metadata,omitempty"`
 	Provides                *ProductProvides `json:"provides,omitempty"`
 	Settings                *ShellSettings   `json:"settings,omitempty"`
+	// PartGates lists each part written for one window manager: a contribution
+	// by its kind and id, or the bar and full desktop as kind "bar" under the
+	// item's own id, as its previews name it. The item stays installable; a part
+	// marked unavailable cannot be selected here.
+	PartGates []PartGate `json:"partGates,omitempty"`
 	// advice only, install and apply still work
 	NotRecommended bool `json:"notRecommended,omitempty"`
+}
+
+// PartGate is one gated part's availability, read like the item's own.
+type PartGate struct {
+	Kind                  string `json:"kind"`
+	ID                    string `json:"id"`
+	RequiredWindowManager string `json:"requiredWindowManager"`
+	Unavailable           bool   `json:"unavailable"`
+	UnavailableReason     string `json:"unavailableReason,omitempty"`
 }
 
 // SourceState is a provider's fetch outcome: whether it fell back to cached data
