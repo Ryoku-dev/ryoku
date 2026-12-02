@@ -482,8 +482,6 @@ func runCardAccount(args []string) error {
 		e = cardAccountAPI(ctx, server, token, "DELETE", "/v1/card-devices", map[string]string{"cardID": id}, &out)
 	case "submission":
 		out, e = cardAccountSubmission(ctx, args[1:])
-	case "review":
-		out, e = cardAccountReview(ctx, args[1:])
 	default:
 		e = errors.New("Unknown Account command")
 	}
