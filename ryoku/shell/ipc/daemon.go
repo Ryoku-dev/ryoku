@@ -1505,6 +1505,8 @@ func (d *daemon) dispatch(line string) string {
 		return d.brightness(args[0])
 	case "hub":
 		return d.hub(args)
+	case "studio":
+		return d.studio(args)
 	case "stage":
 		stageLine, wall, scoped := splitStageWall(line)
 		stageFields := strings.Fields(stageLine)

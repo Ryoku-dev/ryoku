@@ -1144,10 +1144,13 @@ for appdir in "$here"/../apps/*/; do
 done
 
 # Ryoku Hub (hub/): the surface is deployed above; ship a launcher entry so it
-# shows in the app launcher search too, next to the Super+comma keybind.
+# shows in the app launcher search too, next to the Super+comma keybind. Card
+# Studio rides inside the Hub tree (hub/studio) and gets its own entry.
 install -Dm644 "$here/../hub/ryoku-hub.desktop" "$appshare/applications/ryoku-hub.desktop"
 install -Dm644 "$here/../assets/brand/logo.svg" "$appshare/icons/hicolor/scalable/apps/ryoku-hub.svg"
-say "installed ryoku-hub launcher entry"
+install -Dm644 "$here/../hub/ryoku-card-studio.desktop" "$appshare/applications/ryoku-card-studio.desktop"
+install -Dm644 "$here/../assets/brand/logo.svg" "$appshare/icons/hicolor/scalable/apps/ryoku-card-studio.svg"
+say "installed ryoku-hub and ryoku-card-studio launcher entries"
 
 # In-session lockscreen (qylock). Every deploy stages the complete replacement
 # beside the running client. ryoku-shell.service promotes it only after the old

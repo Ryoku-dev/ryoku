@@ -10,12 +10,15 @@ Item {
     id: root
     property string role: "tester"
     property var spec: null
+    // a square Item drawn live as the centre mark instead of the spec's picture (Card Studio)
+    property Item mark: null
     property bool live: false
     property real size: 256
     property bool showText: true
 
     readonly property bool founder: root.role === "founder"
     readonly property bool customMark: !!(root.spec && root.spec.emblem)
+    readonly property bool ownMark: root.customMark || !!root.mark
     readonly property bool ready: !root.customMark || centreArt.status === Image.Ready
     readonly property bool moving: root.live && root.visible && !Lithic.reduceMotion
     // a seal is an object, not part of the theme: each role keeps the ink its Discord role wears, on the
@@ -245,7 +248,7 @@ Item {
     // the centre: a team design's own mark, the Ryoku mark for the founder, else the role's kanji
     Image {
         id: centreArt
-        visible: root.customMark
+        visible: root.customMark && !root.mark
         anchors.centerIn: parent
         width: root.size * 0.27
         height: width
@@ -257,8 +260,16 @@ Item {
         mipmap: true
         asynchronous: true
     }
+    ShaderEffectSource {
+        visible: !!root.mark
+        anchors.centerIn: parent
+        width: root.size * 0.27
+        height: width
+        sourceItem: root.mark
+        smooth: true
+    }
     CutRect {
-        visible: !root.customMark && root.founder
+        visible: !root.ownMark && root.founder
         anchors.centerIn: parent
         width: root.size * 0.26
         height: width
@@ -274,7 +285,7 @@ Item {
     }
     // a hanko: the role's kanji knocked out of a cut plate in the role's ink
     CutRect {
-        visible: !root.customMark && !root.founder
+        visible: !root.ownMark && !root.founder
         anchors.centerIn: parent
         width: root.size * 0.24
         height: width

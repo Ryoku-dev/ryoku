@@ -14,7 +14,7 @@ import (
 var testUtilities = []string{
 	"sh", "bash", "env", "cat", "cp", "mv", "rm", "mkdir", "install", "chmod", "ln",
 	"touch", "dirname", "basename", "awk", "sed", "grep", "sleep", "luac", "ffmpeg", "ffprobe",
-	"bwrap", "cwebp", "dwebp",
+	"bwrap", "cwebp", "dwebp", "img2webp",
 }
 
 // TestMain keeps the suite off this machine: PATH holds only testUtilities, so no

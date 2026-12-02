@@ -387,9 +387,16 @@ with no slab:
   read-out is in; the button says Copied, and a copy that failed says why on
   the bar, left of the buttons.
 
-Customise opens the **card studio** (`components/about/CardEditor.qml`), where
-everything about the reader's look and system card lives. Its preview shows
-the card or Home's plate as they will be; its tabs are:
+Customise opens **Card Studio**, the card's own app (its own window,
+`quickshell/studio/`). It opens from Settings Home › Customise, from the
+launcher as **Card Studio**, or with
+`ryoku-shell studio open [design|picture|adjust|words|layout|badge|submit|share]`.
+The Customise button opens it on Design; search and the other ways in open it
+on their own section. Its sections are Design (the layer editor), then the card
+editor's tabs Picture, Adjust, Words, Layout, Badge, Submit and Share
+(`components/about/CardEditor.qml`), which moved out of Settings. Everything
+about the reader's look and system card lives there. Their preview shows the
+card or Home's plate as they will be; the tabs are:
 
 - **Picture**: the stock Caracalla, the reader's own picture, chosen by eye in
   `components/ImageChooser.qml` (a folder's pictures as thumbnails with a large
@@ -410,12 +417,39 @@ the card or Home's plate as they will be; its tabs are:
   holder's own words" below).
 - **Layout**: whether Home shows the plate or the card (`homeView`), the
   plate's parts and the figure's side. There is no choice of card style here.
-- **Share**: the card's rarity, the tier ladder (resting on a tier shows its
-  look on the preview), Copy, Save, Binder and Back to stock
-  (`components/about/CardShare.qml`). Binder closes the studio and opens the collection.
 - **Badge**: the badge and certificate, request code, activation, and your own
   card design (check, preview, wear on this machine, save for Mika), with
   issuing and revocation tools for the owner.
+- **Submit**: sends a design or picture for online review under the Ryoku
+  account (see above).
+- **Share**: the card's rarity, the tier ladder (resting on a tier shows its
+  look on the preview), Copy, Save and Back to stock
+  (`components/about/CardShare.qml`). The studio's Share tab has no Binder
+  button; the binder stays on Settings Home.
+
+**Design.** Design is a layer editor in the spirit of a game's emblem editor,
+with no code to write. Its layers are shapes, icons, your own pictures (moving
+GIFs too) and text. The icon library is open and holds 962 items: Ryoku's own
+shapes, Tabler Icons (MIT) and game-icons.net (CC BY 3.0), with ready-made
+animated icons beside them. Each layer sits on a plane: Background, Art 1 to
+Art 4, Frame or Emblem. Move, scale, turn, slant, flip, mirror, colour and
+outline each layer, and give it a motion preset (spin, sway, pulse, bob, drift,
+orbit, wobble, flicker, blink, shimmer, bounce or float) that loops seamlessly
+over 1 to 6 seconds. The **Motion budget** meter shows what the motion costs:
+every moving plane costs pixels in every frame. Moving planes are baked at the
+card's scale and still ones at double. The studio turns the result into an
+ordinary card design, the same pack the Badge tab checks, so everything after
+it works as before. Projects are kept in `~/.local/share/ryoku/card-studio/`
+(one folder each under `projects/`).
+
+Anyone can wear their design on their own card: **Use on my card** needs no
+badge and no plan, and it shows on your card at once. The Emblem plane shows
+in the badge seal, which only badge holders' cards draw. Friends see your
+design as the still picture you share (Share › Copy or Save in the studio, or
+Share on Settings Home), and it does not update for them. With the Creator
+plan, **Publish** sends the design for review; once it is approved and
+published, friends see it moving and kept up to date. Ryoku's card service
+enforces this; the studio only explains it.
 
 Search reaches the studio on its tabs: Customise Home, Adjust your card's
 picture, System card, Badge and Show the card on Home. Card binder opens the collection
@@ -459,10 +493,11 @@ look, never a choice every holder gets: each belongs to GitHub logins in one
 table, `cardStyleOwners` in `backend/cardstyles.go` (`stand`: neur0map), which
 the card gate keeps word for word as `CARD_STYLE_OWNERS`; the shared test
 vectors compare the two. Logins match without case. Nobody may wear or copy
-another holder's style. Every other badge holder makes their own look through a
-card design: wear it on their own machine at once, or send it with **Save for
-Mika** and `/card submit` for the owner's approval so friends see it too (see
-Badges and card designs below). A style is set up for its
+another holder's style. Everyone else makes their own look through a card
+design in Card Studio: wear it on their own card at once, with no badge or
+plan, or have friends see it moving through Creator publishing or a badge's
+**Save for Mika** and `/card submit` (see Badges and card designs below). A
+style is set up for its
 owner rather than picked: Settings has no switch for it. `style` in
 `profile.json` is `classic` (the trading card, the default) or a style the
 badge's login owns, written on that owner's machines by hand or with
@@ -599,19 +634,22 @@ draws the seal, the name, the hardware and the code itself. In the studio's
 Badge tab, **Load design folder** checks it (`ryoku-hub design check`) and lists
 what needs changing; **Preview on my card** shows it while the studio is open.
 
-**Wear it now.** **Wear on this machine** keeps a checked design on this
-machine's card at once, with no approval: `ryoku-hub design wear
+**Wear it now.** **Wear on this machine** here, or **Use on my card** in the
+studio's Design section, keeps a checked design on this machine's card at
+once, with no approval, badge or plan: `ryoku-hub design wear
 <folder-or-zip>` (`backend/designwear.go`) copies it to
-`$XDG_CONFIG_HOME/ryoku/profile/design/`. It needs this machine's own active
-badge. Every `ryoku-hub badge status` reads the copy back through the checks
-and limits of a submitted pack and reports it as `worn`; a link in its place, an
-added file or a broken picture stops it being drawn, and `wornError` says why.
-It shows on this machine's own card only: Home, the studio and the expanded
-card. Copy and Save make a picture of that card, so they show it, by your
-choice. It is never published: the live card record and its still are drawn
-without it, nothing of it goes to Ryoku's servers, and friends' binders show the
-classic card. **Stop wearing** (`ryoku-hub design unwear`) removes it. A badge
-revoked or missing on this machine stops it too.
+`$XDG_CONFIG_HOME/ryoku/profile/design/`. Every `ryoku-hub badge status` reads
+the copy back through the checks and limits of a submitted pack and reports it
+as `worn`; a link in its place, an added file or a broken picture stops it
+being drawn, and `wornError` says why. It shows on this machine's own card
+only: Home, the studio and the expanded card. A studio design's Emblem plane
+shows in the badge seal, which only badge holders' cards draw. Copy and Save make a picture
+of that card, so they show it, by your choice: its code marks the figure as
+your own picture, so a friend who adds that picture keeps the design's art as a
+still that does not update. It is never published: the live card record and
+its still are drawn without it, nothing of it goes to Ryoku's servers, and
+friends' binders show the classic card on the live record. **Stop wearing**
+(`ryoku-hub design unwear`) removes it.
 
 **Have friends see it.** **Save for Mika** packs the checked folder to the
 chosen path, initially `~/Downloads/ryoku-design-<name>.zip`. Run `/card submit`
@@ -810,7 +848,10 @@ before that from such a display have ticks snapped to 5 or 6 pixels, so when
 the ink alone does not decode, the reader divides each tick's ink by its own
 width along the first unit, which every tick covers, and tries again; the CRC
 and parity accept only a clean read. An own picture comes back lifted from the
-card's window. No hidden profile or full-size picture is attached to a share.
+card's window. A card that wears a design is coded as an own picture too
+(`ryoku-hub profile code --design`, passed by `CardCode` while `Badge.ownDesign`
+is set), so the design's art still comes back instead of a stock or gallery
+figure. No hidden profile or full-size picture is attached to a share.
 
 **Binder** (`components/about/Binder.qml`) collects friends' cards. Ask a friend
 to press Share on their Home and send the picture, then **Paste a card** or

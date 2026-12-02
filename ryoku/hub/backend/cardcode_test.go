@@ -278,6 +278,33 @@ func TestProfileCodeFlags(t *testing.T) {
 	}
 }
 
+// A card wearing a design shares the design's art in its window: the code must say own picture,
+// so a friend's binder keeps that art instead of drawing the saved gallery figure.
+func TestProfileCodeDesignSharesOwnPicture(t *testing.T) {
+	owner := setCardMachine(t)
+	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+	if err := atomicWrite(profileConfigPath(), []byte(`{"hero":{"kind":"gallery","source":"hawk.png"},"text":{"name":"nero"}}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	out := captureStdout(t, func() {
+		if err := runProfile([]string{"code", "--threads", "16", "--design"}); err != nil {
+			t.Fatal(err)
+		}
+	})
+	var code cardCode
+	if err := json.Unmarshal([]byte(out), &code); err != nil {
+		t.Fatal(err)
+	}
+	want := codedDesign{kind: 2, name: "nero", threads: 16, cardID: owner}
+	if got, err := decodeLevels(code.Levels); err != nil || got != want {
+		t.Fatalf("decoded %+v (%v), want %+v", got, err, want)
+	}
+	_, read, err := readCard(drawCard(code.Levels, 1, color.RGBA{18, 12, 0, 255}, color.RGBA{226, 214, 196, 255}))
+	if err != nil || read != want {
+		t.Fatalf("read back %+v (%v), want %+v", read, err, want)
+	}
+}
+
 // A crop is not a card; a whole card shrunk below the code's resolution says it is too small,
 // so the reader knows to open the full picture rather than ask for another.
 func TestCardCodeRefusesWhatItCannotRead(t *testing.T) {

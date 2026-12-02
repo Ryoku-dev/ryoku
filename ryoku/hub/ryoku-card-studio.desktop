@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Card Studio
+GenericName=Card designer
+Comment=Design and personalise your Ryoku system card
+Exec=ryoku-shell studio open
+Terminal=false
+Icon=ryoku-card-studio
+Categories=Graphics;Settings;
+Keywords=card;emblem;badge;design;studio;ryoku;

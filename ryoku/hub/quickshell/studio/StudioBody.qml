@@ -1,0 +1,85 @@
+import QtQuick
+import Quickshell
+import Quickshell.Io
+import Lithic
+import Ryoku.Ui.Singletons
+import "../Singletons"
+
+// the Card Studio window and its wiring; shell.qml loads it by file URL
+Scope {
+    id: root
+
+    readonly property string configHome: Quickshell.env("XDG_CONFIG_HOME") || (Quickshell.env("HOME") + "/.config")
+    readonly property string cacheHome: Quickshell.env("XDG_CACHE_HOME") || (Quickshell.env("HOME") + "/.cache")
+
+    Component.onCompleted: {
+        Quickshell.watchFiles = !Quickshell.shellDir.startsWith(root.configHome + "/quickshell/");
+        Lithic.translator = s => I18n.tr(s);
+        // Ctrl+Z inside a dialog undoes what Ctrl+Z in the section would
+        Lithic.undo = () => studio.undo();
+    }
+
+    // reduce motion has one home, the desktop-wide setting
+    Binding {
+        target: Lithic
+        property: "reduceMotion"
+        value: Settings.get("theme.motion.reduce") === true
+    }
+
+    FloatingWindow {
+        id: win
+        title: I18n.tr("Card Studio")
+        implicitWidth: 1400
+        implicitHeight: 900
+        minimumSize: Qt.size(1100, 720)
+        color: Lithic.ground
+
+        // closed, the studio is gone: nothing of it runs until it opens again
+        onClosed: studio.requestQuit()
+
+        StudioWindow {
+            id: studio
+            anchors.fill: parent
+            focus: true
+            LayoutMirroring.enabled: I18n.rtl
+            LayoutMirroring.childrenInherit: true
+        }
+    }
+
+    // the look follows the files Lithic resolves it from, as Settings' does: the desktop's
+    // colours, light or dark, contrast, tint and design (Appearance > Style)
+    FileView {
+        path: root.configHome + "/ryoku/shell.json"
+        watchChanges: true
+        printErrors: false
+        onFileChanged: Lithic.reload()
+    }
+    FileView {
+        path: root.configHome + "/ryoku/theme.json"
+        watchChanges: true
+        printErrors: false
+        onFileChanged: Lithic.reload()
+    }
+    FileView {
+        path: root.cacheHome + "/ryoku/colors.json"
+        watchChanges: true
+        printErrors: false
+        onFileChanged: Lithic.reload()
+    }
+    FileView {
+        path: root.configHome + "/ryoku/matugen.json"
+        watchChanges: true
+        printErrors: false
+        onFileChanged: Lithic.reload()
+    }
+
+    // `ryoku-shell studio open [section]` reaches a running studio here and raises its window
+    // through the window manager; an empty section keeps the one on show
+    IpcHandler {
+        target: "studio"
+        function open(section: string): void {
+            if (studio.known(section))
+                studio.section = section;
+        }
+    }
+}

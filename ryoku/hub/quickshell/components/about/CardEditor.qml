@@ -10,11 +10,13 @@ import ".."
 import "../../registry/rarity.js" as Rarity
 import "../../registry/stand.js" as Stand
 
-// the card studio: everything about the system card in one place, beside a live copy of it.
+// the card editor: everything about the system card in one place, beside a live copy of it.
 // Picture chooses the figure; Adjust frames and tunes your own picture (drag it on the
 // preview, scroll to zoom); Words and Layout set the rest and whether Home shows the plate
 // or the card; Share holds the card's rarity, Copy, Save and the binder. Every change
-// applies at once through Changes, with Undo
+// applies at once through Changes, with Undo. Settings opens it as a dialog; Card Studio
+// hosts it (hosted): the body then fills the item the editor is declared in, never opens as
+// a dialog, and follows the tab the studio's rail sets
 Dialog {
     id: root
 
@@ -24,6 +26,9 @@ Dialog {
     property var binderOpener: null
     // the tab to open on
     property string tab: "picture"
+    property bool hosted: false
+    // what the editor's live parts run on: a dialog while it is open, a hosted body always
+    readonly property bool showing: root.hosted || root.opened
     readonly property var tabs: ["picture", "adjust", "words", "layout", "share", "badge", "submit"]
     // what the preview shows; Share always shows the card it copies
     property string view: "card"
@@ -203,8 +208,20 @@ Dialog {
             try { root.wallpaper = ok ? JSON.parse(out) || ({}) : ({}); } catch (e) { root.wallpaper = ({}); }
         });
     }
-    onTabChanged: if (root.opened && root.tab === "picture" && root.movingAllowed) root.readWallpaper()
-    onOpenedChanged: if (root.opened && root.tab === "picture" && root.movingAllowed) root.readWallpaper()
+    onTabChanged: {
+        root.previewTier = -1;
+        if (root.showing && root.tab === "picture" && root.movingAllowed)
+            root.readWallpaper();
+    }
+    onShowingChanged: if (root.showing && root.tab === "picture" && root.movingAllowed) root.readWallpaper()
+
+    // Card Studio's Publish hands its baked pack to Submit, chosen as if picked there
+    function submitDesign(path) {
+        submitTab.submissionKind = "design";
+        submitTab.submissionPath = path;
+        CardAccount.draft = null;
+        root.tab = "submit";
+    }
 
     // the body takes its size from its first child, so the choosers live beside it
     ImageChooser {
@@ -234,8 +251,19 @@ Dialog {
     }
 
     Item {
-        width: parent.width
+        id: body
+        width: parent ? parent.width : 0
+        height: root.hosted && parent ? parent.height : implicitHeight
         implicitHeight: root.bodyHeight
+
+        // hosted, the body leaves the dialog for the item the editor is declared in
+        Binding {
+            target: body
+            property: "parent"
+            value: root.parent
+            when: root.hosted
+            restoreMode: Binding.RestoreBindingOrValue
+        }
 
         // the preview: the card, or Home's plate, as it will be
         Item {
@@ -290,7 +318,7 @@ Dialog {
                         transformOrigin: Item.TopLeft
                         scale: cardHolder.scaleTo
                         foil: Qt.vector2d(tiltX.value, tiltY.value)
-                        live: root.opened && (cardHolder.pointed || root.previewTier >= 0)
+                        live: root.showing && (cardHolder.pointed || root.previewTier >= 0)
                         showLevel: root.previewTier
                     }
                 }
@@ -380,22 +408,20 @@ Dialog {
 
             Segmented {
                 id: tabChoice
+                visible: !root.hosted
                 width: parent.width
                 model: [I18n.tr("Picture"), I18n.tr("Adjust"), I18n.tr("Words"), I18n.tr("Layout"), I18n.tr("Share"), I18n.tr("Badge"), I18n.tr("Submit")]
                 Binding on currentIndex {
                     value: root.tabs.indexOf(root.tab)
                 }
                 accessibleName: I18n.tr("Studio")
-                onActivated: index => {
-                    root.tab = root.tabs[index];
-                    root.previewTier = -1;
-                }
+                onActivated: index => root.tab = root.tabs[index]
             }
 
             Flickable {
                 id: flick
-                anchors.top: tabChoice.bottom
-                anchors.topMargin: LithicTokens.space.s5
+                anchors.top: root.hosted ? parent.top : tabChoice.bottom
+                anchors.topMargin: root.hosted ? 0 : LithicTokens.space.s5
                 anchors.bottom: parent.bottom
                 width: parent.width
                 contentHeight: page.implicitHeight
@@ -410,13 +436,14 @@ Dialog {
                         visible: root.tab === "badge"
                         width: parent.width
                         hub: root.hub
-                        live: root.opened && root.tab === "badge"
+                        live: root.showing && root.tab === "badge"
                     }
                     CardSubmitTab {
+                        id: submitTab
                         visible: root.tab === "submit"
                         width: parent.width
                         hub: root.hub
-                        live: root.opened && root.tab === "submit"
+                        live: root.showing && root.tab === "submit"
                     }
 
                     // Picture: the figure
@@ -934,6 +961,7 @@ Dialog {
                                 onClicked: if (share.job === "") share.take("save", root.shareStill)
                             }
                             Plaque {
+                                visible: !root.hosted
                                 kind: "quiet"
                                 glyph: "collections_bookmark"
                                 text: I18n.tr("Binder")

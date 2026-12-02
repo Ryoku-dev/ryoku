@@ -152,6 +152,36 @@ the wallpaper picker, and a result lands on its page with the row in view. The
 ranking is `HubSearchIndex` from `Ryoku.Text`, with a synonym table in
 `Hub.qml`.
 
+## Card Studio
+
+Card Studio is the system card's own app, where the card is personalised with
+no code. Settings Home › Customise opens it, and so does the launcher entry
+**Card Studio** or `ryoku-shell studio open [section]`, with `section` one of
+design, picture, adjust, words, layout, badge, submit or share. Design is a
+layer editor like a game's emblem editor: shapes, icons from an open 962-item
+library (Ryoku shapes, Tabler Icons under MIT, game-icons.net under CC BY 3.0),
+your own pictures and GIFs, and text, laid on the card's planes (Background,
+Art 1 to 4, Frame, Emblem). Each layer moves, scales, turns, slants, flips,
+mirrors and takes colour and an outline, and a motion preset (spin, sway,
+pulse, bob, drift, orbit, wobble, flicker, blink, shimmer, bounce, float) loops
+it over 1 to 6 seconds; ready-made animated icons are there too. A Motion
+budget meter shows what the moving planes cost in pixels per frame: moving
+planes are baked at card scale, still ones at double. The other sections are
+the card editor's tabs Picture, Adjust, Words, Layout, Badge, Submit and Share,
+moved out of Settings; the studio's Share tab has no Binder button, and the
+binder stays on Settings Home. Projects are kept in
+`~/.local/share/ryoku/card-studio/`. The studio lives in `quickshell/studio/`
+(deployed to `~/.config/quickshell/hub/studio`), with its backend under
+`ryoku-hub studio`.
+
+Anyone can wear their design on their own card with **Use on my card**: no
+badge or plan is needed. The Emblem plane shows in the badge seal, which only
+badge holders' cards draw. Friends see the design as the still picture you
+share (Share › Copy or Save, or Share on Settings Home), and it does not update
+for them. With the Creator plan, **Publish** sends the design for review; once
+approved and published, friends see it moving and kept up to date. How it works
+is in `docs/hub.md`.
+
 ## Deploy
 
 `ryoku/shell/deploy.sh` builds `ryoku-hub` onto `PATH` and copies the quickshell

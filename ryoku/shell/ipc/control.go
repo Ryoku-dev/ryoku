@@ -17,7 +17,7 @@ import (
 )
 
 // control.go adds the reference control surface to the CLI over the existing
-// socket transport: the menu, audio, brightness, lock-status, and hub verbs.
+// socket transport: the menu, audio, brightness, lock-status, hub and studio verbs.
 // Each mirrors one reference control method (menu <name> / close-all, audio
 // volume-up/down/mute, brightness up/down, lock check, settings open/close).
 // The volume and brightness steps are Ryoku Settings choices in shell.json
@@ -119,27 +119,29 @@ func (d *daemon) menuClose() string {
 
 var hubStartWait = 10 * time.Second
 
-// hubLockBusy is flock's exit code when another open already holds the Hub's lock
-const hubLockBusy = 75
+// qsLockBusy is flock's exit code when another open already holds an app's lock
+const qsLockBusy = 75
 
 // errHubStarting: this launch found another open already starting the one Hub
 var errHubStarting = errors.New("another open is already starting Settings")
 
-// a package var so tests start a fake Hub instead of qs; start is the page a cold
-// launch opens first (RYOKU_HUB_START), so Home is never built for a deep link
-var hubLaunch = func(screenScales, start string) (func() error, error) {
-	// -o, or the Hub's own children inherit the locked descriptor: one
-	// detached grandchild (ryostore, a kitty, xdg-open) then held
-	// /tmp/ryoku-hub.lock for the rest of the session and every later open
-	// silently did nothing.
-	argv := append([]string{"-n", "-E", strconv.Itoa(hubLockBusy), "-o", "/tmp/ryoku-hub.lock", "qs"}, qsSelect("hub")...)
+// errStudioStarting: this launch found another open already starting Card Studio
+var errStudioStarting = errors.New("another open is already starting Card Studio")
+
+// qsLaunch starts the one flock-guarded instance of a Quickshell app; start
+// goes to it in startVar so a cold launch builds that page first.
+func qsLaunch(lock, config, startVar, screenScales, start string, busy error) (func() error, error) {
+	// -o, or the app's own children inherit the locked descriptor: one
+	// detached grandchild (ryostore, a kitty, xdg-open) then held the lock for
+	// the rest of the session and every later open silently did nothing.
+	argv := append([]string{"-n", "-E", strconv.Itoa(qsLockBusy), "-o", lock, "qs"}, qsSelect(config)...)
 	cmd := exec.Command("flock", argv...)
 	cmd.Env = os.Environ()
 	if screenScales != "" {
 		cmd.Env = append(cmd.Env, "QT_SCREEN_SCALE_FACTORS="+screenScales)
 	}
 	if start != "" {
-		cmd.Env = append(cmd.Env, "RYOKU_HUB_START="+start)
+		cmd.Env = append(cmd.Env, startVar+"="+start)
 	}
 	if err := cmd.Start(); err != nil {
 		return nil, err
@@ -147,11 +149,17 @@ var hubLaunch = func(screenScales, start string) (func() error, error) {
 	return func() error {
 		err := cmd.Wait()
 		var exit *exec.ExitError
-		if errors.As(err, &exit) && exit.ExitCode() == hubLockBusy {
-			return errHubStarting
+		if errors.As(err, &exit) && exit.ExitCode() == qsLockBusy {
+			return busy
 		}
 		return err
 	}, nil
+}
+
+// a package var so tests start a fake Hub instead of qs; start is the page a cold
+// launch opens first (RYOKU_HUB_START), so Home is never built for a deep link
+var hubLaunch = func(screenScales, start string) (func() error, error) {
+	return qsLaunch("/tmp/ryoku-hub.lock", "hub", "RYOKU_HUB_START", screenScales, start, errHubStarting)
 }
 
 // hubScreenScales turns displays.ui_scale into Qt's per-screen factors: the
@@ -317,5 +325,103 @@ func directHub(args []string) error {
 	}
 	raw, _, _ := loadSettingsFile(filepath.Join(ryokuConfigDir(), "shell.json"))
 	_, err := hubLaunch(hubScreenScales(raw), section)
+	return err
+}
+
+var studioStartWait = 10 * time.Second
+
+// a package var so tests start a fake Card Studio instead of qs; start is the
+// section a cold launch opens first (RYOKU_STUDIO_START)
+var studioLaunch = func(screenScales, start string) (func() error, error) {
+	return qsLaunch("/tmp/ryoku-card-studio.lock", "studio", "RYOKU_STUDIO_START", screenScales, start, errStudioStarting)
+}
+
+// studioSection keeps a named Card Studio section; "" (no section) stays empty
+// so a running studio keeps the one it shows, anything unknown is Design.
+func studioSection(name string) string {
+	switch name {
+	case "", "design", "picture", "adjust", "words", "layout", "badge", "submit", "share":
+		return name
+	}
+	return "design"
+}
+
+// studioOpen points a running Card Studio at a section ("" keeps its own);
+// true when an instance answered. One attempt, so a cold open launches at
+// once instead of retrying a studio that is not there. Raising the window is
+// the compositor's job (ActionAppFocus), which Quickshell cannot do itself.
+func studioOpen(section string) bool {
+	if busServing("studio", "studio") {
+		_, err := ipcInvoke("studio", "studio", "open", "", []string{section})
+		return err == nil
+	}
+	_, err := qsIpcOnce(ipcArgv("studio", "studio", "open", section))
+	return err == nil
+}
+
+// studioAwait hands a section to the studio another open is starting, once it answers.
+func studioAwait(section string) bool {
+	deadline := time.Now().Add(studioStartWait)
+	for time.Now().Before(deadline) {
+		if studioOpen(section) {
+			return true
+		}
+		time.Sleep(150 * time.Millisecond)
+	}
+	return false
+}
+
+func studioStart(section string) string {
+	if section == "" {
+		return "design"
+	}
+	return section
+}
+
+// studioArgs parses `studio open [section]`.
+func studioArgs(args []string) (string, bool) {
+	if len(args) == 0 || len(args) > 2 || args[0] != "open" {
+		return "", false
+	}
+	if len(args) == 2 {
+		return studioSection(args[1]), true
+	}
+	return "", true
+}
+
+// studio opens Ryoku Card Studio, its own app beside Settings: a running one
+// switches to the section and comes forward, a cold one starts on it.
+func (d *daemon) studio(args []string) string {
+	section, ok := studioArgs(args)
+	if !ok {
+		return "err studio: expected open [design|picture|adjust|words|layout|badge|submit|share]"
+	}
+	go func() {
+		if studioOpen(section) {
+			_ = d.wmc.Act(wm.ActionAppFocus, "ryoku-card-studio")
+			return
+		}
+		wait, err := studioLaunch(hubScreenScales(d.settingsFrame()), studioStart(section))
+		if err != nil {
+			return
+		}
+		if errors.Is(wait(), errStudioStarting) && studioAwait(section) {
+			_ = d.wmc.Act(wm.ActionAppFocus, "ryoku-card-studio")
+		}
+	}()
+	return "ok"
+}
+
+// directStudio runs `studio open` with the daemon down, like directHub.
+func directStudio(args []string) error {
+	section, ok := studioArgs(args)
+	if !ok {
+		return fmt.Errorf("studio: expected open [section]")
+	}
+	if studioOpen(section) {
+		return nil
+	}
+	raw, _, _ := loadSettingsFile(filepath.Join(ryokuConfigDir(), "shell.json"))
+	_, err := studioLaunch(hubScreenScales(raw), studioStart(section))
 	return err
 }

@@ -133,6 +133,9 @@ func sendCommand(line string) error {
 		if len(fields) > 0 && fields[0] == "settings" {
 			return directHub(append([]string{"open"}, fields[1:]...))
 		}
+		if len(fields) > 0 && fields[0] == "studio" {
+			return directStudio(fields[1:])
+		}
 	}
 	if err != nil {
 		return err
@@ -177,6 +180,7 @@ func usage() {
 	fmt.Fprintln(os.Stderr, "usage:")
 	fmt.Fprintln(os.Stderr, "  ryoku-shell daemon")
 	fmt.Fprintln(os.Stderr, "  ryoku-shell <launcher|clipboard|settings|cheatsheet|tools>")
+	fmt.Fprintln(os.Stderr, "  ryoku-shell studio open [design|picture|adjust|words|layout|badge|submit|share]")
 	fmt.Fprintln(os.Stderr, "  ryoku-shell subshell-settings [monitor]")
 	fmt.Fprintln(os.Stderr, "  ryoku-shell <overview|power|wallpaper-picker>")
 	fmt.Fprintln(os.Stderr, "  ryoku-shell plugin <id>")

@@ -499,6 +499,12 @@ The tags each item carries today are given after its licence.
 - **Material Symbols**, https://github.com/google/material-design-icons,
   Apache-2.0, by Google. The Lithic Gio icons (Sharp, weight 400, converted to
   IconVG) and the variable icon font the shell uses.
+- **Tabler Icons**, https://github.com/tabler/tabler-icons, MIT, by Paweł Kuna.
+  Outline and filled icons in Card Studio's shape library, recoloured white for
+  tinting (`ryoku/hub/quickshell/studio/library/`).
+- **game-icons.net**, https://game-icons.net, CC BY 3.0, by Lorc, Delapouite and
+  contributors. Emblem icons in Card Studio's shape library, recoloured white with
+  their backgrounds removed; each icon keeps its author in the library manifest.
 - **Roboto Condensed Bold**, Apache-2.0. The UI subset embedded in the wallpaper
   picker, from skwd-wall.
 - **Nerd Fonts**, https://github.com/ryanoasis/nerd-fonts, by ryanoasis. Symbols Nerd

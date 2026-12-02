@@ -51,6 +51,11 @@ Singleton {
         "--igpu=" + String(root.builtInBeside),
         "--gpu", root.gpu, "--distro", root.distro, "--wm", Settings.provider || ""]
     onArgvChanged: { root.refresh(); Badge.scheduleSync(); }
+    // a card wearing a design shows the design's art in its window, so its code says own
+    // picture and a friend's binder keeps that art from the shared picture. Only the rulers
+    // carry it: the published record (Badge's sync, argv's hardware flags) stays as it was
+    readonly property bool designed: !!Badge.ownDesign
+    onDesignedChanged: root.refresh()
 
     function refresh() { settle.restart(); }
     Connections {
@@ -81,7 +86,7 @@ Singleton {
     }
     Process {
         id: reader
-        command: root.argv
+        command: root.designed ? root.argv.concat(["--design"]) : root.argv
         stdout: StdioCollector {
             onStreamFinished: {
                 try { root.code = JSON.parse(text); }

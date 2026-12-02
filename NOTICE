@@ -280,6 +280,14 @@ palette-bridge (ryoku/palette-bridge/), which carries wallpaper colours into
 other apps, is Copyright (c) 2026 Rayyan and released under the MIT License,
 whose text is in that folder.
 
+Card Studio's shape library (ryoku/hub/quickshell/studio/library/) includes
+modified icons from Tabler Icons (https://github.com/tabler/tabler-icons),
+Copyright (c) 2020-2026 Paweł Kuna, released under the MIT License, and from
+game-icons.net (https://game-icons.net) by Lorc, Delapouite and contributors,
+released under the Creative Commons Attribution 3.0 Unported license. Both were
+recoloured for tinting, and the game icons had their backgrounds removed. The
+license texts and per-author credits are in that folder's LICENSES/.
+
 The Stage cutout and depth models are not shipped. Each one downloads when a
 user picks it, and docs/stage.md lists them with their licenses: U-2-Net
 (https://github.com/xuebinqin/U-2-Net, Apache-2.0), Silueta (MIT), BiRefNet

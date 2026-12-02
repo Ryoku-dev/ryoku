@@ -136,6 +136,11 @@ func main() {
 			fmt.Fprintln(os.Stderr, "ryoku-hub:", err)
 			os.Exit(1)
 		}
+	case "studio":
+		if err := runStudio(args[1:]); err != nil {
+			fmt.Fprintln(os.Stderr, "ryoku-hub:", err)
+			os.Exit(1)
+		}
 	case "matugen":
 		if err := runMatugenCmd(args[1:]); err != nil {
 			fmt.Fprintln(os.Stderr, "ryoku-hub:", err)
@@ -273,10 +278,14 @@ func usage() {
 	fmt.Fprintln(os.Stderr, "  ryoku-hub profile picture <path>")
 	fmt.Fprintln(os.Stderr, "  ryoku-hub profile cutout <path>|--clear")
 	fmt.Fprintln(os.Stderr, "  ryoku-hub profile wallpaper")
-	fmt.Fprintln(os.Stderr, "  ryoku-hub profile code [--threads N --ram GB --refresh HZ --width PX --gpu-class N --gpu NAME --distro ID --wm ID]")
+	fmt.Fprintln(os.Stderr, "  ryoku-hub profile code [--threads N --ram GB --refresh HZ --width PX --gpu-class N --gpu NAME --distro ID --wm ID --design]")
 	fmt.Fprintln(os.Stderr, "  ryoku-hub cards add <path>|--clipboard")
 	fmt.Fprintln(os.Stderr, "  ryoku-hub cards list|refresh")
 	fmt.Fprintln(os.Stderr, "  ryoku-hub cards remove <id>")
+	fmt.Fprintln(os.Stderr, "  ryoku-hub studio list|create [--name N] [--from-worn]")
+	fmt.Fprintln(os.Stderr, "  ryoku-hub studio load|save|duplicate|delete|frames|bake <id>")
+	fmt.Fprintln(os.Stderr, "  ryoku-hub studio rename <id> <name>")
+	fmt.Fprintln(os.Stderr, "  ryoku-hub studio import <id> <file>")
 	fmt.Fprintln(os.Stderr, "  ryoku-hub import scan <path|url>")
 	fmt.Fprintln(os.Stderr, "  ryoku-hub import apply <decisions.json|->")
 	fmt.Fprintln(os.Stderr, "  ryoku-hub import undo [<ts>]")

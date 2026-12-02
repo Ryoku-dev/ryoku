@@ -12,6 +12,26 @@
 - **Hyakki is not a Settings page.** Apps no longer installs, turns on or
   removes it, and a finished update no longer offers to open it.
 ### Added
+- **Card Studio is its own app.** The launcher entry Card Studio, Settings
+  Home › Customise and `ryoku-shell studio open
+  [design|picture|adjust|words|layout|badge|submit|share]` open it. Design is
+  a layer editor: shapes, icons from an open 962-item library (Ryoku shapes,
+  Tabler Icons under MIT, game-icons.net under CC BY 3.0), your own pictures
+  and GIFs, and text, on the Background, Art 1 to 4, Frame and Emblem planes,
+  each moved, scaled, turned, slanted, flipped, mirrored, coloured and
+  outlined, with motion presets (spin, sway, pulse, bob, drift, orbit, wobble,
+  flicker, blink, shimmer, bounce, float) looped over 1 to 6 seconds,
+  ready-made animated icons, and a Motion budget meter (moving planes cost
+  pixels per frame and bake at card scale, still ones at double). The card
+  editor's tabs Picture, Adjust, Words, Layout, Badge, Submit and Share moved
+  out of Settings into it; its Share tab has no Binder button, and the binder
+  stays on Settings Home. Anyone can wear their design with **Use on my
+  card**, with no badge or plan; the Emblem plane shows in the badge seal,
+  which only badge holders' cards draw. Friends see the still picture you
+  share, which does not update; with Creator, **Publish** sends the design
+  for review, and once approved and published friends see it moving and kept
+  up to date. Projects are kept in `~/.local/share/ryoku/card-studio/`
+  (`quickshell/studio/`, `backend/studio.go`, `backend/studiobake.go`).
 - **Mouse & touchpad binds any touchpad gesture (#979).** Where the window
   manager keeps a gesture list (Hyprland), Gestures lists each finger count
   and direction with its action: switch workspace, special workspace, move,

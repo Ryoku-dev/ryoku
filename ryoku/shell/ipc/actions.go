@@ -45,13 +45,20 @@ func menuID(cmd string) (string, bool) {
 }
 
 // qsSelect: qs config selector for a component. by repo path in dev, by config
-// name when deployed. The Hub lives outside the shell's quickshell tree.
+// name when deployed. The Hub lives outside the shell's quickshell tree, and
+// Card Studio inside the Hub's, where -c cannot reach a nested config.
 func qsSelect(name string) []string {
 	if shellDir != "" {
-		if name == "hub" {
+		switch name {
+		case "hub":
 			return []string{"-p", filepath.Join(shellDir, "..", "hub", "quickshell")}
+		case "studio":
+			return []string{"-p", filepath.Join(shellDir, "..", "hub", "quickshell", "studio")}
 		}
 		return []string{"-p", filepath.Join(shellDir, "quickshell", name)}
+	}
+	if name == "studio" {
+		return []string{"-p", filepath.Join(filepath.Dir(ryokuConfigDir()), "quickshell", "hub", "studio")}
 	}
 	return []string{"-c", name}
 }

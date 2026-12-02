@@ -455,12 +455,15 @@ func printCardCode(args []string) error {
 }
 
 // cardDesignArgs builds the card's coded design from the hardware flags Settings passes and the saved
-// profile; the rulers and a badge holder's published record both carry exactly this.
+// profile; the rulers and a badge holder's published record both carry exactly this. --design marks
+// a card that wears a design: its art window is the design's, so the code says own picture and a
+// friend's binder keeps the art from the shared picture instead of drawing a stock or gallery figure.
 func cardDesignArgs(args []string) (codedDesign, error) {
 	flags := flag.NewFlagSet("profile code", flag.ContinueOnError)
 	flags.SetOutput(io.Discard)
 	var d codedDesign
 	var distro, wm string
+	var design bool
 	flags.IntVar(&d.threads, "threads", 0, "")
 	flags.IntVar(&d.ramGb, "ram", 0, "")
 	flags.IntVar(&d.refresh, "refresh", 0, "")
@@ -470,6 +473,7 @@ func cardDesignArgs(args []string) (codedDesign, error) {
 	flags.StringVar(&d.gpu, "gpu", "", "")
 	flags.StringVar(&distro, "distro", "", "")
 	flags.StringVar(&wm, "wm", "", "")
+	flags.BoolVar(&design, "design", false, "")
 	if err := flags.Parse(args); err != nil {
 		return d, err
 	}
@@ -495,5 +499,8 @@ func cardDesignArgs(args []string) (codedDesign, error) {
 		return d, fmt.Errorf("profile.json is not valid JSON: %w", err)
 	}
 	d.kind, d.name, d.tagline, d.epithet, d.gallerySrc = profile.kind, profile.name, profile.tagline, profile.epithet, profile.gallerySrc
+	if design {
+		d.kind, d.gallerySrc = 2, ""
+	}
 	return d, nil
 }

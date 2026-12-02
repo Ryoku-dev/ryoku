@@ -67,19 +67,10 @@ Item {
 
     function focusRow(rowId) {}
 
-    // the look's editor, made the first time it is asked for; the loader builds
-    // it on a later frame, so the open waits for it
-    // the card studio opens on a tab: "picture", "adjust", "words", "layout" or "share"
-    property string wantCustomise: ""
+    // the look is personalised in Card Studio, its own window, opened on a section: "design"
+    // (the emblem editor), "picture", "adjust", "words", "layout", "badge", "submit" or "share"
     function customise(tab) {
-        Changes.ensureStore("card", Qt.resolvedUrl("about/CardStore.qml"));
-        if (editorLoader.item) {
-            editorLoader.item.opener = customisePlaque;
-            editorLoader.item.openOn(tab || "picture");
-            return;
-        }
-        wantCustomise = tab || "picture";
-        editorLoader.active = true;
+        Quickshell.execDetached(["ryoku-shell", "studio", "open", tab || "design"]);
     }
 
     // Share on the top bar copies the system card as a picture that carries its design. A card
@@ -151,26 +142,6 @@ Item {
         anchors.fill: parent
         sourceComponent: Binder { hub: root.hub }
         onLoaded: item.open()
-    }
-
-    Loader {
-        id: editorLoader
-        active: false
-        // loaded by URL, not imported: the editor draws this plate, so a static
-        // import here would be a cycle
-        source: Qt.resolvedUrl("about/CardEditor.qml")
-        onLoaded: {
-            item.parent = root.hub.overlayItem;
-            item.hub = root.hub;
-            item.pageId = "";
-            item.binderOpener = () => root.openBinder();
-            if (root.wantCustomise !== "") {
-                var tab = root.wantCustomise;
-                root.wantCustomise = "";
-                item.opener = customisePlaque;
-                item.openOn(tab);
-            }
-        }
     }
 
     // the clock in the profile line; the text changes once a minute

@@ -1,0 +1,1023 @@
+package main
+
+// Card Studio keeps each emblem project as plain data under the user's data home: the layer
+// stack in project.json, the pictures it uses in assets/, and the last baked design pack in
+// pack/. The studio's own window draws and renders the layers; this file stores, checks and
+// imports, and studiobake.go turns rendered planes into a design pack.
+
+import (
+	"bytes"
+	"context"
+	"crypto/rand"
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
+	"errors"
+	"flag"
+	"fmt"
+	"image"
+	"image/draw"
+	"image/gif"
+	"image/png"
+	"io"
+	"math"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"regexp"
+	"sort"
+	"strconv"
+	"unicode/utf8"
+)
+
+const (
+	studioFPS          = 12
+	studioLayerLimit   = 64
+	studioAssetLimit   = 64
+	studioProjectLimit = 256 << 10
+	studioAssetSide    = 1024
+)
+
+var (
+	studioIDPattern      = regexp.MustCompile(`^[0-9a-f]{12}$`)
+	studioLibraryPattern = regexp.MustCompile(`^[a-z0-9-]+/[a-z0-9-]+$`)
+	studioAssetPattern   = regexp.MustCompile(`^[0-9a-f]{16}\.(png|webp)$`)
+	studioLayerIDPattern = regexp.MustCompile(`^[A-Za-z0-9_-]{1,32}$`)
+	studioGroupPattern   = regexp.MustCompile(`^[A-Za-z0-9_-]{0,32}$`)
+	studioKinds          = map[string]bool{"shape": true, "icon": true, "image": true, "text": true}
+	studioFonts          = map[string]bool{"display": true, "text": true, "mono": true}
+	studioBlends         = map[string]bool{"normal": true, "screen": true, "add": true}
+	studioPresets        = map[string]bool{"spin": true, "sway": true, "pulse": true, "bob": true, "drift": true, "orbit": true, "wobble": true, "flicker": true, "blink": true, "shimmer": true, "bounce": true, "float": true}
+	studioDefaultPalette = designPalette{Ink: "#f5efe6", Accent: "#ff7a1a", Plate: "#14110f", Rim: "#3a2f27"}
+)
+
+type studioProject struct {
+	Version int                    `json:"version"`
+	Name    string                 `json:"name"`
+	Loop    float64                `json:"loop"`
+	Card    studioCard             `json:"card"`
+	Planes  studioPlanes           `json:"planes"`
+	Layers  []studioLayer          `json:"layers"`
+	Assets  map[string]studioAsset `json:"assets,omitempty"`
+}
+type studioCard struct {
+	Palette designPalette  `json:"palette"`
+	Effects []designEffect `json:"effects"`
+	Words   designWords    `json:"words"`
+	Badge   studioBadge    `json:"badge"`
+}
+type studioBadge struct {
+	Title  string `json:"title"`
+	Kanji  string `json:"kanji"`
+	Accent string `json:"accent"`
+}
+type studioPlanes struct {
+	Background struct{}       `json:"background"`
+	Frame      struct{}       `json:"frame"`
+	Emblem     struct{}       `json:"emblem"`
+	Art0       studioArtPlane `json:"art0"`
+	Art1       studioArtPlane `json:"art1"`
+	Art2       studioArtPlane `json:"art2"`
+	Art3       studioArtPlane `json:"art3"`
+}
+type studioArtPlane struct {
+	Depth float64 `json:"depth"`
+	Blend string  `json:"blend"`
+}
+type studioLayer struct {
+	ID       string         `json:"id"`
+	Name     string         `json:"name"`
+	Plane    string         `json:"plane"`
+	Kind     string         `json:"kind"`
+	Src      string         `json:"src"`
+	Text     string         `json:"text"`
+	Font     string         `json:"font"`
+	X        float64        `json:"x"`
+	Y        float64        `json:"y"`
+	W        float64        `json:"w"`
+	H        float64        `json:"h"`
+	Rotation float64        `json:"rotation"`
+	SkewX    float64        `json:"skewX"`
+	FlipX    bool           `json:"flipX"`
+	FlipY    bool           `json:"flipY"`
+	Opacity  float64        `json:"opacity"`
+	Color    string         `json:"color"`
+	Outline  studioOutline  `json:"outline"`
+	Mirror   bool           `json:"mirror"`
+	Visible  bool           `json:"visible"`
+	Locked   bool           `json:"locked"`
+	Group    string         `json:"group"`
+	Motion   []studioMotion `json:"motion"`
+}
+type studioOutline struct {
+	Width float64 `json:"width"`
+	Color string  `json:"color"`
+}
+type studioMotion struct {
+	Preset string  `json:"preset"`
+	Amount float64 `json:"amount"`
+	Speed  float64 `json:"speed"`
+	Phase  float64 `json:"phase"`
+}
+type studioAsset struct {
+	Width     int   `json:"width"`
+	Height    int   `json:"height"`
+	Frames    int   `json:"frames"`
+	Durations []int `json:"durations"`
+}
+type studioImported struct {
+	Asset string `json:"asset"`
+	studioAsset
+}
+type studioListed struct {
+	ID      string `json:"id"`
+	Name    string `json:"name"`
+	Updated int64  `json:"updated"`
+	Dir     string `json:"dir"`
+	Thumb   string `json:"thumb"`
+}
+
+func (p *studioPlanes) art() []*studioArtPlane {
+	return []*studioArtPlane{&p.Art0, &p.Art1, &p.Art2, &p.Art3}
+}
+
+func studioRoot() string { return filepath.Join(dataHome(), "ryoku", "card-studio", "projects") }
+
+// studioDir names an existing project's folder; an id is never a path and the folder is never a link
+func studioDir(id string) (string, error) {
+	if !studioIDPattern.MatchString(id) {
+		return "", fmt.Errorf("invalid project id %q", id)
+	}
+	dir := filepath.Join(studioRoot(), id)
+	st, err := os.Lstat(dir)
+	if os.IsNotExist(err) {
+		return "", errors.New("this project no longer exists")
+	}
+	if err != nil {
+		return "", err
+	}
+	if !st.IsDir() {
+		return "", errors.New("unsafe project folder")
+	}
+	return dir, nil
+}
+
+func studioClamp(v, lo, hi float64) float64 { return math.Max(lo, math.Min(hi, v)) }
+
+func studioClip(s string, n int) string {
+	if utf8.RuneCountInString(s) <= n {
+		return s
+	}
+	return string([]rune(s)[:n])
+}
+
+func studioNewProject(name string) studioProject {
+	p := studioProject{Version: 1, Name: name, Loop: 2, Layers: []studioLayer{}}
+	p.Card = studioCard{Palette: studioDefaultPalette, Effects: []designEffect{}, Badge: studioBadge{Accent: studioDefaultPalette.Accent}}
+	for i, plane := range p.Planes.art() {
+		plane.Depth = float64(i) / 3
+		plane.Blend = "normal"
+	}
+	p.Planes.Art3.Blend = "screen"
+	return p
+}
+
+// studioValidate checks a project against the schema and normalizes it in place: text cleaned,
+// colours lower case, numbers held to their ranges
+func studioValidate(p *studioProject, dir string) error {
+	if p.Version != 1 {
+		return errors.New("unsupported project version")
+	}
+	if err := designText(&p.Name, 1, 24); err != nil {
+		return fmt.Errorf("name: %w", err)
+	}
+	if p.Loop < 1-1e-9 || p.Loop > 6+1e-9 {
+		return errors.New("the loop must last 1 to 6 seconds")
+	}
+	p.Loop = studioClamp(p.Loop, 1, 6)
+	c := &p.Card
+	for _, s := range []*string{&c.Palette.Ink, &c.Palette.Accent, &c.Palette.Plate, &c.Palette.Rim, &c.Badge.Accent} {
+		if err := designColor(s); err != nil {
+			return err
+		}
+	}
+	a, b := designLuminance(c.Palette.Ink), designLuminance(c.Palette.Plate)
+	if a < b {
+		a, b = b, a
+	}
+	if (a+0.05)/(b+0.05) < 4.5 {
+		return errors.New("ink and plate contrast is below 4.5")
+	}
+	if len(c.Effects) > 6 {
+		return errors.New("a card can have at most 6 effects")
+	}
+	seen := map[string]bool{}
+	for i := range c.Effects {
+		e := &c.Effects[i]
+		if !submissionEffects[e.ID] || seen[e.ID] {
+			return fmt.Errorf("invalid or duplicate card effect %q", e.ID)
+		}
+		seen[e.ID] = true
+		if err := designColor(&e.Color); err != nil {
+			return err
+		}
+		e.Strength = designClamp(e.Strength)
+		e.Speed = designClamp(e.Speed)
+	}
+	if c.Effects == nil {
+		c.Effects = []designEffect{}
+	}
+	for _, t := range []struct {
+		s    *string
+		max  int
+		what string
+	}{{&c.Words.Tagline, 36, "tagline"}, {&c.Words.Epithet, 12, "epithet"}, {&c.Badge.Title, 12, "badge title"}, {&c.Badge.Kanji, 4, "badge kanji"}} {
+		if err := designText(t.s, 0, t.max); err != nil {
+			return fmt.Errorf("%s: %w", t.what, err)
+		}
+	}
+	for _, plane := range p.Planes.art() {
+		if plane.Blend == "" {
+			plane.Blend = "normal"
+		}
+		if !studioBlends[plane.Blend] {
+			return fmt.Errorf("invalid art blend %q", plane.Blend)
+		}
+		plane.Depth = designClamp(plane.Depth)
+	}
+	if len(p.Assets) > studioAssetLimit {
+		return fmt.Errorf("a project can describe at most %d pictures", studioAssetLimit)
+	}
+	for name, asset := range p.Assets {
+		if !studioAssetPattern.MatchString(name) || !studioHasAsset(dir, name) {
+			return fmt.Errorf("unknown picture %q", name)
+		}
+		if asset.Width < 1 || asset.Height < 1 || asset.Width > studioAssetSide || asset.Height > studioAssetSide || asset.Frames < 1 || asset.Frames > mediaFrameLimit || len(asset.Durations) != asset.Frames {
+			return fmt.Errorf("picture %q has an invalid description", name)
+		}
+		for _, ms := range asset.Durations {
+			// a still's single frame has no duration
+			if (asset.Frames > 1 || ms != 0) && (ms < 10 || ms > 10000) {
+				return fmt.Errorf("picture %q has an invalid frame duration", name)
+			}
+		}
+	}
+	if len(p.Layers) > studioLayerLimit {
+		return fmt.Errorf("a project can have at most %d layers", studioLayerLimit)
+	}
+	ids := map[string]bool{}
+	for i := range p.Layers {
+		if err := studioValidateLayer(&p.Layers[i], dir); err != nil {
+			return fmt.Errorf("layer %d: %w", i+1, err)
+		}
+		if ids[p.Layers[i].ID] {
+			return fmt.Errorf("layer id %q is used twice", p.Layers[i].ID)
+		}
+		ids[p.Layers[i].ID] = true
+	}
+	if p.Layers == nil {
+		p.Layers = []studioLayer{}
+	}
+	return nil
+}
+
+func studioValidateLayer(l *studioLayer, dir string) error {
+	if !studioLayerIDPattern.MatchString(l.ID) || !studioGroupPattern.MatchString(l.Group) {
+		return errors.New("invalid layer or group id")
+	}
+	if _, ok := studioPlaneSizes[l.Plane]; !ok {
+		return fmt.Errorf("unknown plane %q", l.Plane)
+	}
+	if !studioKinds[l.Kind] {
+		return fmt.Errorf("unknown layer kind %q", l.Kind)
+	}
+	if err := designText(&l.Name, 0, 32); err != nil {
+		return fmt.Errorf("name: %w", err)
+	}
+	if err := designText(&l.Text, 0, 64); err != nil {
+		return fmt.Errorf("text: %w", err)
+	}
+	if l.Font == "" {
+		l.Font = "display"
+	}
+	if !studioFonts[l.Font] {
+		return fmt.Errorf("unknown font %q", l.Font)
+	}
+	switch l.Kind {
+	case "shape", "icon":
+		if !studioLibraryPattern.MatchString(l.Src) {
+			return fmt.Errorf("unknown library item %q", l.Src)
+		}
+	case "image":
+		if !studioAssetPattern.MatchString(l.Src) || !studioHasAsset(dir, l.Src) {
+			return fmt.Errorf("picture %q is not in this project", l.Src)
+		}
+	case "text":
+		if l.Src != "" {
+			return errors.New("a text layer names no source")
+		}
+	}
+	if l.Color != "" || l.Kind != "image" {
+		if err := designColor(&l.Color); err != nil {
+			return err
+		}
+	}
+	if err := designColor(&l.Outline.Color); err != nil {
+		return err
+	}
+	l.X = studioClamp(l.X, -4, 5)
+	l.Y = studioClamp(l.Y, -4, 5)
+	l.W = studioClamp(l.W, 0.01, 4)
+	l.H = studioClamp(l.H, 0.01, 4)
+	l.Rotation = studioClamp(l.Rotation, -3600, 3600)
+	l.SkewX = studioClamp(l.SkewX, -60, 60)
+	l.Opacity = designClamp(l.Opacity)
+	l.Outline.Width = studioClamp(l.Outline.Width, 0, 0.2)
+	if len(l.Motion) > 3 {
+		return errors.New("a layer can have at most 3 motions")
+	}
+	for i := range l.Motion {
+		m := &l.Motion[i]
+		if !studioPresets[m.Preset] {
+			return fmt.Errorf("unknown motion %q", m.Preset)
+		}
+		m.Amount = studioClamp(m.Amount, 0, 2)
+		// whole cycles per loop keep the loop seamless
+		m.Speed = studioClamp(math.Round(m.Speed), 1, 4)
+		m.Phase = designClamp(m.Phase)
+	}
+	if l.Motion == nil {
+		l.Motion = []studioMotion{}
+	}
+	return nil
+}
+
+func studioHasAsset(dir, name string) bool {
+	st, err := os.Lstat(filepath.Join(dir, "assets", name))
+	return err == nil && st.Mode().IsRegular()
+}
+
+func studioDecode(raw []byte, dir string) (studioProject, error) {
+	var p studioProject
+	if len(raw) > studioProjectLimit {
+		return p, errors.New("project.json exceeds 256 KB")
+	}
+	dec := json.NewDecoder(bytes.NewReader(raw))
+	dec.DisallowUnknownFields()
+	if err := dec.Decode(&p); err != nil {
+		return p, fmt.Errorf("project.json: %w", err)
+	}
+	if dec.More() {
+		return p, errors.New("project.json: trailing data")
+	}
+	return p, studioValidate(&p, dir)
+}
+
+func studioLoad(id string) (studioProject, string, error) {
+	dir, err := studioDir(id)
+	if err != nil {
+		return studioProject{}, "", err
+	}
+	raw, err := readBoundedFile(filepath.Join(dir, "project.json"), studioProjectLimit)
+	if err != nil {
+		return studioProject{}, "", err
+	}
+	p, err := studioDecode(raw, dir)
+	return p, dir, err
+}
+
+func studioWrite(dir string, p studioProject) error {
+	if err := studioValidate(&p, dir); err != nil {
+		return err
+	}
+	raw, err := json.Marshal(p)
+	if err != nil {
+		return err
+	}
+	if len(raw) > studioProjectLimit {
+		return errors.New("project.json exceeds 256 KB")
+	}
+	return atomicWrite(filepath.Join(dir, "project.json"), raw, 0o600)
+}
+
+func studioList() ([]studioListed, error) {
+	out := []studioListed{}
+	entries, err := os.ReadDir(studioRoot())
+	if os.IsNotExist(err) {
+		return out, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	for _, entry := range entries {
+		if !entry.IsDir() || !studioIDPattern.MatchString(entry.Name()) {
+			continue
+		}
+		dir := filepath.Join(studioRoot(), entry.Name())
+		path := filepath.Join(dir, "project.json")
+		st, err := os.Lstat(path)
+		if err != nil || !st.Mode().IsRegular() {
+			continue
+		}
+		raw, err := readBoundedFile(path, studioProjectLimit)
+		if err != nil {
+			continue
+		}
+		var head struct {
+			Name string `json:"name"`
+		}
+		if json.Unmarshal(raw, &head) != nil {
+			continue
+		}
+		item := studioListed{ID: entry.Name(), Name: head.Name, Updated: st.ModTime().Unix(), Dir: dir}
+		if thumb := filepath.Join(dir, "thumb.png"); studioRegular(thumb) {
+			item.Thumb = thumb
+		}
+		out = append(out, item)
+	}
+	sort.SliceStable(out, func(i, j int) bool {
+		if out[i].Updated != out[j].Updated {
+			return out[i].Updated > out[j].Updated
+		}
+		return out[i].ID < out[j].ID
+	})
+	return out, nil
+}
+
+func studioRegular(path string) bool {
+	st, err := os.Lstat(path)
+	return err == nil && st.Mode().IsRegular()
+}
+
+func studioNewID() (string, error) {
+	for range 8 {
+		b := make([]byte, 6)
+		if _, err := rand.Read(b); err != nil {
+			return "", err
+		}
+		id := hex.EncodeToString(b)
+		if _, err := os.Lstat(filepath.Join(studioRoot(), id)); os.IsNotExist(err) {
+			return id, nil
+		}
+	}
+	return "", errors.New("no free project id")
+}
+
+func studioMakeRoot() error {
+	root := studioRoot()
+	if err := os.MkdirAll(root, 0o700); err != nil {
+		return err
+	}
+	if st, err := os.Lstat(root); err != nil || !st.IsDir() {
+		return errors.New("unsafe card studio folder")
+	}
+	return nil
+}
+
+// studioInstall lays a project folder built in a temporary folder at its id, so a project is
+// either whole or absent
+func studioInstall(build func(tmp string) error) (string, string, error) {
+	if err := studioMakeRoot(); err != nil {
+		return "", "", err
+	}
+	tmp, err := os.MkdirTemp(studioRoot(), ".new-")
+	if err != nil {
+		return "", "", err
+	}
+	defer os.RemoveAll(tmp)
+	if err = os.Mkdir(filepath.Join(tmp, "assets"), 0o700); err != nil {
+		return "", "", err
+	}
+	if err = build(tmp); err != nil {
+		return "", "", err
+	}
+	id, err := studioNewID()
+	if err != nil {
+		return "", "", err
+	}
+	dir := filepath.Join(studioRoot(), id)
+	return id, dir, os.Rename(tmp, dir)
+}
+
+func studioCreate(name string, fromWorn bool) (string, string, error) {
+	if name == "" {
+		name = "Untitled"
+	}
+	p := studioNewProject(name)
+	if fromWorn {
+		studioSeed(&p)
+	}
+	return studioInstall(func(tmp string) error { return studioWrite(tmp, p) })
+}
+
+// studioSeed starts a project from the card as it is worn: the worn design's palette, effects,
+// words and badge, else the profile's own words on Ryoku's colours
+func studioSeed(p *studioProject) {
+	if worn, err := designWorn(); err == nil && worn != nil {
+		s := worn.Spec
+		p.Card.Palette = s.Card.Palette
+		p.Card.Effects = append([]designEffect{}, s.Card.Effects...)
+		p.Card.Words = s.Card.Words
+		p.Card.Badge = studioBadge{Title: s.Badge.Title, Kanji: s.Badge.Kanji, Accent: s.Badge.Accent}
+		return
+	}
+	raw, err := readProfileFile(profileConfigPath(), maxProfileBytes)
+	if err != nil {
+		return
+	}
+	var profile struct {
+		Text struct {
+			Tagline  string   `json:"tagline"`
+			Epithets []string `json:"epithets"`
+		} `json:"text"`
+	}
+	if json.Unmarshal(raw, &profile) != nil {
+		return
+	}
+	p.Card.Words.Tagline = studioClip(cleanCardText(profile.Text.Tagline), 36)
+	if len(profile.Text.Epithets) > 0 {
+		p.Card.Words.Epithet = studioClip(cleanCardText(profile.Text.Epithets[0]), 12)
+	}
+}
+
+func studioRename(id, name string) error {
+	p, dir, err := studioLoad(id)
+	if err != nil {
+		return err
+	}
+	p.Name = name
+	return studioWrite(dir, p)
+}
+
+func studioDuplicate(id string) (string, error) {
+	p, dir, err := studioLoad(id)
+	if err != nil {
+		return "", err
+	}
+	p.Name = studioClip(p.Name, 19) + " copy"
+	newID, _, err := studioInstall(func(tmp string) error {
+		entries, err := os.ReadDir(filepath.Join(dir, "assets"))
+		if err != nil && !os.IsNotExist(err) {
+			return err
+		}
+		for _, entry := range entries {
+			if !entry.Type().IsRegular() || !studioAssetPattern.MatchString(entry.Name()) {
+				continue
+			}
+			if err = studioCopy(filepath.Join(dir, "assets", entry.Name()), filepath.Join(tmp, "assets", entry.Name()), maxPictureBytes); err != nil {
+				return err
+			}
+		}
+		if studioRegular(filepath.Join(dir, "thumb.png")) {
+			if err = studioCopy(filepath.Join(dir, "thumb.png"), filepath.Join(tmp, "thumb.png"), maxPictureBytes); err != nil {
+				return err
+			}
+		}
+		return studioWrite(tmp, p)
+	})
+	return newID, err
+}
+
+func studioCopy(src, dst string, limit int64) error {
+	raw, err := readBoundedFile(src, limit)
+	if err != nil {
+		return err
+	}
+	return os.WriteFile(dst, raw, 0o600)
+}
+
+// studioDiscard moves a folder aside before removing it, so nothing reads a half-deleted one
+func studioDiscard(path string) error {
+	if _, err := os.Lstat(path); os.IsNotExist(err) {
+		return nil
+	}
+	trash, err := os.MkdirTemp(filepath.Dir(path), ".trash-")
+	if err != nil {
+		return err
+	}
+	defer os.RemoveAll(trash)
+	return os.Rename(path, filepath.Join(trash, filepath.Base(path)))
+}
+
+func studioDelete(id string) error {
+	dir, err := studioDir(id)
+	if err != nil {
+		return err
+	}
+	return studioDiscard(dir)
+}
+
+func studioFrames(id string) (string, error) {
+	dir, err := studioDir(id)
+	if err != nil {
+		return "", err
+	}
+	frames := filepath.Join(dir, "frames")
+	if err = studioDiscard(frames); err != nil {
+		return "", err
+	}
+	return frames, os.Mkdir(frames, 0o700)
+}
+
+var errStudioNotPicture = errors.New("Pick a picture or a GIF")
+
+// studioImport passes the file through the media sandbox once, then works only on the sandbox's
+// canonical output: it plays every frame onto a full canvas, scales it to fit 1024 px, and keeps
+// a still as PNG and an animation as lossless animated WebP, named by their content
+func studioImport(id, path string) (studioImported, error) {
+	var out studioImported
+	dir, err := studioDir(id)
+	if err != nil {
+		return out, err
+	}
+	raw, err := readChosenFile(path, maxPictureBytes, "a picture")
+	if err != nil {
+		return out, err
+	}
+	kind, err := sniffPicture(raw)
+	if err != nil || kind.video || (kind.ext != "png" && kind.ext != "jpg" && kind.ext != "gif" && kind.ext != "webp") {
+		return out, errStudioNotPicture
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), mediaDeadline)
+	defer cancel()
+	media, err := inspectMedia(ctx, raw, false)
+	if err != nil {
+		return out, err
+	}
+	scratch, err := os.MkdirTemp("", "ryoku-studio-import-")
+	if err != nil {
+		return out, err
+	}
+	defer os.RemoveAll(scratch)
+	w, h := studioFit(media.Width, media.Height, studioAssetSide)
+	var files []string
+	var durations []int
+	var still *image.NRGBA
+	emit := func(frame *image.NRGBA, ms int) error {
+		scaled := studioScale(frame, w, h)
+		if media.Frames == 1 {
+			still = scaled
+			return nil
+		}
+		file := filepath.Join(scratch, fmt.Sprintf("%04d.png", len(files)))
+		if err := studioWritePNG(file, scaled, png.BestSpeed); err != nil {
+			return err
+		}
+		files = append(files, file)
+		// browsers play a near-zero delay as 100 ms, and so does the card
+		if ms < 20 {
+			ms = 100
+		}
+		durations = append(durations, min(ms, 10000))
+		return nil
+	}
+	switch {
+	case media.Frames == 1:
+		img, e := decodePictureLocal(media.Poster)
+		if e != nil {
+			return out, e
+		}
+		err = emit(studioNRGBA(img), 0)
+	case media.Extension == "gif":
+		err = studioGIFFrames(media.Data, emit)
+	case media.Extension == "webp":
+		err = studioWebPFrames(ctx, media.Data, scratch, emit)
+	default:
+		err = errStudioNotPicture
+	}
+	if err != nil {
+		return out, err
+	}
+	var data []byte
+	ext := "png"
+	if still != nil {
+		data, err = studioPNG(still, png.BestCompression)
+		out.studioAsset = studioAsset{Width: w, Height: h, Frames: 1, Durations: []int{0}}
+	} else {
+		ext = "webp"
+		data, err = studioAnimatedWebP(ctx, files, durations, filepath.Join(scratch, "out.webp"), maxPictureBytes)
+		if err == nil {
+			out.studioAsset, err = studioWebPAsset(data)
+		}
+	}
+	if err != nil {
+		return out, err
+	}
+	sum := sha256.Sum256(data)
+	out.Asset = hex.EncodeToString(sum[:8]) + "." + ext
+	target := filepath.Join(dir, "assets", out.Asset)
+	if studioRegular(target) {
+		return out, nil
+	}
+	if err = os.MkdirAll(filepath.Dir(target), 0o700); err != nil {
+		return out, err
+	}
+	return out, atomicWrite(target, data, 0o600)
+}
+
+func studioFit(w, h, side int) (int, int) {
+	if w <= side && h <= side {
+		return w, h
+	}
+	if w >= h {
+		return side, max(1, int(math.Round(float64(h)*float64(side)/float64(w))))
+	}
+	return max(1, int(math.Round(float64(w)*float64(side)/float64(h)))), side
+}
+
+func studioNRGBA(img image.Image) *image.NRGBA {
+	if n, ok := img.(*image.NRGBA); ok && n.Rect.Min == (image.Point{}) {
+		return n
+	}
+	b := img.Bounds()
+	out := image.NewNRGBA(image.Rect(0, 0, b.Dx(), b.Dy()))
+	draw.Draw(out, out.Rect, img, b.Min, draw.Src)
+	return out
+}
+
+// studioScale shrinks by averaging every source pixel a target pixel covers, weighting colour
+// by alpha so transparent edges don't darken
+func studioScale(src *image.NRGBA, w, h int) *image.NRGBA {
+	sw, sh := src.Rect.Dx(), src.Rect.Dy()
+	if sw == w && sh == h {
+		return src
+	}
+	dst := image.NewNRGBA(image.Rect(0, 0, w, h))
+	for y := range h {
+		y0 := y * sh / h
+		y1 := max((y+1)*sh/h, y0+1)
+		for x := range w {
+			x0 := x * sw / w
+			x1 := max((x+1)*sw/w, x0+1)
+			var r, g, b, a, n uint64
+			for sy := y0; sy < y1; sy++ {
+				i := src.PixOffset(src.Rect.Min.X+x0, src.Rect.Min.Y+sy)
+				for sx := x0; sx < x1; sx++ {
+					pa := uint64(src.Pix[i+3])
+					r += uint64(src.Pix[i]) * pa
+					g += uint64(src.Pix[i+1]) * pa
+					b += uint64(src.Pix[i+2]) * pa
+					a += pa
+					n++
+					i += 4
+				}
+			}
+			if a == 0 {
+				continue
+			}
+			o := dst.PixOffset(x, y)
+			dst.Pix[o] = uint8(r / a)
+			dst.Pix[o+1] = uint8(g / a)
+			dst.Pix[o+2] = uint8(b / a)
+			dst.Pix[o+3] = uint8(a / n)
+		}
+	}
+	return dst
+}
+
+func studioPNG(img image.Image, level png.CompressionLevel) ([]byte, error) {
+	var b mediaBuffer
+	err := (&png.Encoder{CompressionLevel: level}).Encode(&b, img)
+	return b.Bytes(), err
+}
+
+func studioWritePNG(path string, img image.Image, level png.CompressionLevel) error {
+	raw, err := studioPNG(img, level)
+	if err != nil {
+		return err
+	}
+	return os.WriteFile(path, raw, 0o600)
+}
+
+// studioGIFFrames plays the sandbox's canonical GIF frame by frame onto one canvas
+func studioGIFFrames(data []byte, emit func(*image.NRGBA, int) error) error {
+	g, err := gif.DecodeAll(bytes.NewReader(data))
+	if err != nil {
+		return err
+	}
+	canvas := image.NewNRGBA(image.Rect(0, 0, g.Config.Width, g.Config.Height))
+	for i, frame := range g.Image {
+		var saved []byte
+		disposal := byte(0)
+		if i < len(g.Disposal) {
+			disposal = g.Disposal[i]
+		}
+		if disposal == gif.DisposalPrevious {
+			saved = append([]byte(nil), canvas.Pix...)
+		}
+		draw.Draw(canvas, frame.Bounds(), frame, frame.Bounds().Min, draw.Over)
+		if err = emit(canvas, g.Delay[i]*10); err != nil {
+			return err
+		}
+		switch disposal {
+		case gif.DisposalBackground:
+			draw.Draw(canvas, frame.Bounds(), image.Transparent, image.Point{}, draw.Src)
+		case gif.DisposalPrevious:
+			copy(canvas.Pix, saved)
+		}
+	}
+	return nil
+}
+
+// studioWebPFrames plays the sandbox's canonical WebP frame by frame onto one canvas. Its frames
+// are the sandbox's own lossless re-encodes, the same bytes Qt decodes when the card shows them.
+func studioWebPFrames(ctx context.Context, data []byte, scratch string, emit func(*image.NRGBA, int) error) error {
+	info, err := parseWebP(data)
+	if err != nil {
+		return err
+	}
+	chunks, err := webpChunks(data[12:])
+	if err != nil {
+		return err
+	}
+	tool, err := exec.LookPath("dwebp")
+	if err != nil {
+		return errors.New("Card Studio needs dwebp; update Ryoku")
+	}
+	canvas := image.NewNRGBA(image.Rect(0, 0, info.Width, info.Height))
+	index := 0
+	for _, c := range chunks {
+		if c.kind != "ANMF" {
+			continue
+		}
+		rect := info.Frames[index]
+		index++
+		src, dst := filepath.Join(scratch, "frame.webp"), filepath.Join(scratch, "frame.png")
+		if err = os.WriteFile(src, webpContainer(append(webpExtended(rect.Dx(), rect.Dy(), 0x10), c.body[16:]...)), 0o600); err != nil {
+			return err
+		}
+		if msg, e := exec.CommandContext(ctx, tool, "-quiet", src, "-o", dst).CombinedOutput(); e != nil {
+			return fmt.Errorf("dwebp: %v: %s", e, bytes.TrimSpace(msg))
+		}
+		raw, err := readBoundedFile(dst, mediaOutputLimit)
+		if err != nil {
+			return err
+		}
+		img, err := decodePictureLocal(raw)
+		if err != nil {
+			return err
+		}
+		if img.Bounds().Dx() != rect.Dx() || img.Bounds().Dy() != rect.Dy() {
+			return errors.New("WebP frame changed size")
+		}
+		op := draw.Over
+		if c.body[15]&2 != 0 {
+			op = draw.Src
+		}
+		draw.Draw(canvas, rect, img, img.Bounds().Min, op)
+		if err = emit(canvas, webp24(c.body[12:15])); err != nil {
+			return err
+		}
+		if c.body[15]&1 != 0 {
+			draw.Draw(canvas, rect, image.Transparent, image.Point{}, draw.Src)
+		}
+	}
+	return nil
+}
+
+// studioAnimatedWebP encodes our own PNG frames as one lossless animated WebP; img2webp also
+// stores only what changed between frames and merges frames that repeat
+func studioAnimatedWebP(ctx context.Context, files []string, durations []int, out string, limit int64) ([]byte, error) {
+	tool, err := exec.LookPath("img2webp")
+	if err != nil {
+		return nil, errors.New("Card Studio needs img2webp; update Ryoku")
+	}
+	args := []string{"-loop", "0", "-lossless"}
+	for i, file := range files {
+		args = append(args, "-d", strconv.Itoa(durations[i]), file)
+	}
+	args = append(args, "-o", out)
+	if msg, e := exec.CommandContext(ctx, tool, args...).CombinedOutput(); e != nil {
+		return nil, fmt.Errorf("img2webp: %v: %s", e, bytes.TrimSpace(msg))
+	}
+	data, err := readBoundedFile(out, limit)
+	if err != nil {
+		return nil, err
+	}
+	if _, err = parseWebP(data); err != nil {
+		return nil, err
+	}
+	return data, nil
+}
+
+// studioWebPAsset describes an animated WebP from its own chunks: frames and their durations
+func studioWebPAsset(data []byte) (studioAsset, error) {
+	info, err := parseWebP(data)
+	if err != nil {
+		return studioAsset{}, err
+	}
+	a := studioAsset{Width: info.Width, Height: info.Height, Durations: []int{}}
+	chunks, _ := webpChunks(data[12:])
+	for _, c := range chunks {
+		if c.kind == "ANMF" {
+			a.Durations = append(a.Durations, webp24(c.body[12:15]))
+		}
+	}
+	a.Frames = len(a.Durations)
+	if a.Frames == 0 {
+		a.Frames, a.Durations = 1, []int{0}
+	}
+	return a, nil
+}
+
+func runStudio(args []string) error {
+	out, err := studioCommand(args, os.Stdin)
+	enc := json.NewEncoder(os.Stdout)
+	if err != nil {
+		_ = enc.Encode(map[string]string{"error": err.Error()})
+		return err
+	}
+	return enc.Encode(out)
+}
+
+func studioCommand(args []string, stdin io.Reader) (any, error) {
+	if len(args) == 0 {
+		return nil, errors.New("usage: studio list|create|load|save|rename|duplicate|delete|import|frames|bake")
+	}
+	need := func(n int, usage string) error {
+		if len(args) != n {
+			return errors.New("usage: studio " + usage)
+		}
+		return nil
+	}
+	ok := map[string]bool{"ok": true}
+	switch args[0] {
+	case "list":
+		if err := need(1, "list"); err != nil {
+			return nil, err
+		}
+		return studioList()
+	case "create":
+		fs := flag.NewFlagSet("studio create", flag.ContinueOnError)
+		fs.SetOutput(io.Discard)
+		name := fs.String("name", "", "")
+		fromWorn := fs.Bool("from-worn", false, "")
+		if err := fs.Parse(args[1:]); err != nil {
+			return nil, err
+		}
+		if fs.NArg() != 0 {
+			return nil, errors.New("usage: studio create [--name N] [--from-worn]")
+		}
+		id, dir, err := studioCreate(*name, *fromWorn)
+		if err != nil {
+			return nil, err
+		}
+		return map[string]string{"id": id, "dir": dir}, nil
+	case "load":
+		if err := need(2, "load <id>"); err != nil {
+			return nil, err
+		}
+		p, _, err := studioLoad(args[1])
+		return p, err
+	case "save":
+		if err := need(2, "save <id>"); err != nil {
+			return nil, err
+		}
+		dir, err := studioDir(args[1])
+		if err != nil {
+			return nil, err
+		}
+		raw, err := readBounded(stdin, studioProjectLimit)
+		if err != nil {
+			return nil, err
+		}
+		p, err := studioDecode(raw, dir)
+		if err != nil {
+			return nil, err
+		}
+		return ok, studioWrite(dir, p)
+	case "rename":
+		if err := need(3, "rename <id> <name>"); err != nil {
+			return nil, err
+		}
+		return ok, studioRename(args[1], args[2])
+	case "duplicate":
+		if err := need(2, "duplicate <id>"); err != nil {
+			return nil, err
+		}
+		id, err := studioDuplicate(args[1])
+		return map[string]string{"id": id}, err
+	case "delete":
+		if err := need(2, "delete <id>"); err != nil {
+			return nil, err
+		}
+		return ok, studioDelete(args[1])
+	case "import":
+		if err := need(3, "import <id> <file>"); err != nil {
+			return nil, err
+		}
+		return studioImport(args[1], args[2])
+	case "frames":
+		if err := need(2, "frames <id>"); err != nil {
+			return nil, err
+		}
+		dir, err := studioFrames(args[1])
+		return map[string]string{"dir": dir}, err
+	case "bake":
+		if err := need(2, "bake <id>"); err != nil {
+			return nil, err
+		}
+		return studioBake(args[1])
+	}
+	return nil, fmt.Errorf("unknown studio command %q", args[0])
+}

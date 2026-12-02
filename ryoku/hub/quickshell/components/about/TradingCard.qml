@@ -37,8 +37,20 @@ Item {
     // the seal overlaps the figure's corner: the still a record's picture is cut from leaves it
     // off, or a friend's binder shows a clipped copy under (or, unverified, instead of) the seal
     property bool sealed: true
+    // the seal, and with it the emblem plane, is on badge holders' cards only
+    readonly property bool sealShown: card.sealed && !!card.badge
     property var design: card.traded ? (card.badgeVerified || card.approvedPublication ? card.traded.design || null : null) : Badge.ownDesign
-    readonly property var designSpec: card.design ? card.design.spec || card.design : null
+    // Card Studio's design while it is being made: {name, palette, effects, words, badge,
+    // background, art: [{name, item, depth, blend}], frame, emblem}, the planes as Items drawn
+    // live where a baked pack's pictures would be. Null for every finished card
+    property var liveDesign: null
+    readonly property var liveSpec: card.liveDesign ? {
+        name: card.liveDesign.name,
+        card: { palette: card.liveDesign.palette, effects: card.liveDesign.effects, words: card.liveDesign.words },
+        badge: card.liveDesign.badge
+    } : null
+    readonly property bool liveEmblem: !!(card.liveDesign && card.liveDesign.emblem)
+    readonly property var designSpec: card.liveSpec || (card.design ? card.design.spec || card.design : null)
     readonly property var cardSpec: card.designSpec && card.designSpec.card ? card.designSpec.card : null
     readonly property var palette: card.cardSpec ? card.cardSpec.palette : null
     readonly property color ink: card.palette ? card.palette.ink : Lithic.fg
@@ -50,7 +62,8 @@ Item {
     // a card style is one badge holder's own look: "stand" draws it as a Stand card
     // (styles/StandCard.qml). Your card wears it only while your badge's login owns it; a friend's
     // only from their verified live record, which the binder vouches for the same way
-    readonly property string style: card.traded ? (card.badgeVerified && card.traded.style === "stand" ? "stand" : "classic")
+    readonly property string style: card.liveDesign ? "classic"
+        : card.traded ? (card.badgeVerified && card.traded.style === "stand" ? "stand" : "classic")
         : (Badge.ownStyles.indexOf("stand") >= 0 && card.f("style", "classic") === "stand" ? "stand" : "classic")
     readonly property bool classic: card.style === "classic"
     // the classic face's own motion; under another style it stays still and unseen
@@ -114,6 +127,22 @@ Item {
     height: card.designHeight
 
     function f(path, def) { return ProfileStore.get(path, def); }
+    // where Card Studio's plane `name` (a picture of this aspect) is drawn on this card, in card
+    // units: background and frame cover their boxes, art planes sit in the window at their
+    // depth, the emblem in the seal's centre
+    function livePlaneRect(name, aspect, depth) {
+        if (name === "emblem")
+            return badgeSeal.mapToItem(card, Qt.rect(badgeSeal.size * 0.365, badgeSeal.size * 0.365, badgeSeal.size * 0.27, badgeSeal.size * 0.27));
+        var box = name === "background" ? liveBackground : name === "frame" ? liveFrame : null;
+        return box ? box.mapToItem(card, box.rectFor(aspect)) : artLayers.mapToItem(card, artLayers.planeRect(aspect, depth));
+    }
+    // the box that clips plane `name` on this card, in card units
+    function livePlaneBox(name) {
+        if (name === "emblem")
+            return card.livePlaneRect(name, 1, 0);
+        var box = name === "background" ? liveBackground : name === "frame" ? liveFrame : artLayers;
+        return box.mapToItem(card, Qt.rect(0, 0, box.width, box.height));
+    }
     function known(v) { return v !== undefined && v !== null && String(v).length > 0 && String(v) !== "-"; }
     function num(re, s) { var m = re.exec(String(s || "")); return m ? parseInt(m[1]) : 0; }
 
@@ -250,6 +279,11 @@ Item {
                 live: card.classicMoving
                 at: card.capturing ? card.captureAt : -1
             }
+            LivePlane {
+                id: liveBackground
+                anchors.fill: parent
+                plane: card.liveDesign ? card.liveDesign.background || null : null
+            }
             // the face's own foil, from Rare up; a Secret rare's is every mineral, etched
             ShaderEffect {
                 visible: card.faceFoil > 0 && !card.cardSpec
@@ -273,6 +307,11 @@ Item {
             source: card.cardSpec && card.cardSpec.frame ? "file://" + card.cardSpec.frame : ""
             live: card.classicMoving
             at: card.capturing ? card.captureAt : -1
+        }
+        LivePlane {
+            id: liveFrame
+            anchors.fill: parent
+            plane: card.liveDesign ? card.liveDesign.frame || null : null
         }
         CutRect {
             visible: !!card.cardSpec
@@ -409,6 +448,7 @@ Item {
                 anchors.fill: parent
                 anchors.margins: 3
                 layers: card.cardSpec ? card.cardSpec.art || [] : []
+                planes: card.liveDesign ? card.liveDesign.art || [] : []
                 epithet: card.cardSpec && card.cardSpec.words ? card.cardSpec.words.epithet || "" : ""
                 ink: card.ink
                 live: card.classicMoving
@@ -429,11 +469,12 @@ Item {
         }
         Emblem {
             id: badgeSeal
-            visible: card.sealed && !!card.badge
+            visible: card.sealShown
             x: 502; y: 78
             size: 104
             role: card.badge ? card.badge.role : "tester"
             spec: card.designSpec ? card.designSpec.badge : null
+            mark: card.liveEmblem ? card.liveDesign.emblem : null
             live: card.classicMoving
             layer.enabled: visible
             layer.effect: MultiEffect {

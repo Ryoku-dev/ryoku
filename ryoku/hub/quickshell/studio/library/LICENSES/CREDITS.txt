@@ -1,0 +1,18 @@
+Ryoku Card Studio library credits
+
+Tabler Icons 3.55.0 by Paweł Kuna, MIT licence (tabler-MIT.txt): 486 files.
+https://tabler.io/icons
+
+game-icons.net (commit 82d948812bfe3f269ef8f731dcdb07b08160edc4), CC BY 3.0 (game-icons-CC-BY-3.0.txt).
+https://game-icons.net. Icons made by:
+  Lorc: 310
+  Delapouite: 76
+  Skoll: 7
+  Caro Asercion: 5
+  Sbed: 5
+  DarkZaitzev: 4
+  Carl Olsen: 2
+  Faithtoken: 1
+Changes: recoloured to single-colour white, black backdrop removed, markup minified.
+
+Ryoku shapes by Ryoku, GPL-3.0-or-later (ryoku-GPL-3.0.txt): 66 files.

@@ -285,11 +285,16 @@ EOF
   install -Dm644 "$_repo/ryoku/apps/nvim/ryoku-nvim.desktop" \
     "$pkgdir/usr/share/applications/ryoku-nvim.desktop"
   # Ryoku Hub: a launcher-searchable entry for the settings surface, so it shows
-  # in the app launcher alongside its Super+comma keybind.
+  # in the app launcher alongside its Super+comma keybind. Card Studio ships in
+  # the Hub's quickshell tree and gets its own entry.
   install -Dm644 "$_repo/ryoku/hub/ryoku-hub.desktop" \
     "$pkgdir/usr/share/applications/ryoku-hub.desktop"
   install -Dm644 "$_repo/ryoku/assets/brand/logo.svg" \
     "$pkgdir/usr/share/icons/hicolor/scalable/apps/ryoku-hub.svg"
+  install -Dm644 "$_repo/ryoku/hub/ryoku-card-studio.desktop" \
+    "$pkgdir/usr/share/applications/ryoku-card-studio.desktop"
+  install -Dm644 "$_repo/ryoku/assets/brand/logo.svg" \
+    "$pkgdir/usr/share/icons/hicolor/scalable/apps/ryoku-card-studio.svg"
   # Default apps: the site layer, NOT ~/.config/mimeapps.list. That file is
   # where "Set as default" (GNOME, Firefox, xdg-mime) writes, and materializing
   # over it threw a user's choices away on every update. /usr/local/share is

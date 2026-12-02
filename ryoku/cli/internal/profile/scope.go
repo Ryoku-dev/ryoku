@@ -103,7 +103,7 @@ func Essentials() []string {
 	return []string{
 		"kitty.desktop", "nemo.desktop", "org.gnome.Nautilus.desktop", "org.kde.dolphin.desktop",
 		"pcmanfm.desktop", "pcmanfm-qt.desktop", "ryogami.desktop",
-		"ryoku-hub.desktop", "ryoku-nvim.desktop", "ryomanager.desktop", "ryostore.desktop",
+		"ryoku-card-studio.desktop", "ryoku-hub.desktop", "ryoku-nvim.desktop", "ryomanager.desktop", "ryostore.desktop",
 		"dev.ryoku.ryoport.desktop", "thunar.desktop",
 	}
 }

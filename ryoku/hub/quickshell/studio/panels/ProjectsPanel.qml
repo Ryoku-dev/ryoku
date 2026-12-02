@@ -1,0 +1,333 @@
+pragma ComponentBehavior: Bound
+
+import QtQuick
+import Quickshell
+import Quickshell.Io
+import Lithic
+import Ryoku.Ui.Singletons
+import "../../Singletons"
+
+// the studio's designs: each one a project ryoku-hub keeps under card-studio/projects. Opens the
+// last one edited when the studio starts, and makes a first one when there is none
+Dialog {
+    id: root
+
+    property var project: null
+    property var canvas: null
+    // the studio's host, for its confirmations
+    property var host: null
+
+    property var projects: []
+    property string error: ""
+    property string working: ""
+    property string renaming: ""
+
+    readonly property string studioDir: (Quickshell.env("XDG_DATA_HOME") || (Quickshell.env("HOME") + "/.local/share")) + "/ryoku/card-studio"
+
+    title: I18n.tr("Your designs")
+    dialogWidth: 960
+    actions: [{ text: I18n.tr("Close"), kind: "quiet" }]
+    onAboutToShow: {
+        root.renaming = "";
+        root.keepThumbnail();
+        root.refresh();
+    }
+
+    // ryoku-hub's answer, or null with the error set in the reader's words
+    function parsed(ok, out, err) {
+        var answer = null;
+        try { answer = JSON.parse(out); } catch (e) { answer = null; }
+        if (ok && answer && !answer.error)
+            return answer;
+        var said = answer && answer.error ? answer.error : String(err || "").trim().replace(/^ryoku-hub:\s*/, "");
+        root.error = said !== "" ? I18n.tr("Card Studio could not finish: %1").replace("%1", said)
+                                 : I18n.tr("Card Studio could not finish. Try again.");
+        return null;
+    }
+    function studio(args, done) {
+        root.working = args[0];
+        root.error = "";
+        Changes.run(["ryoku-hub", "studio"].concat(args), function (ok, out, err) {
+            root.working = "";
+            var answer = root.parsed(ok, out, err);
+            if (answer && done)
+                done(answer);
+        }, { timeout: 30000 });
+    }
+    function refresh(then) {
+        root.studio(["list"], function (list) {
+            root.projects = Array.isArray(list) ? list : [];
+            if (then)
+                then();
+        });
+    }
+
+    // the design the studio last had open, else the newest, else a new blank one
+    function start() {
+        root.refresh(function () {
+            var last = state.lastProject;
+            var known = root.projects.some(p => p.id === last);
+            if (known)
+                root.openProject(last);
+            else if (root.projects.length > 0)
+                root.openProject(root.projects[0].id);
+            else
+                root.create(false);
+        });
+    }
+    function openProject(id) {
+        root.switchTo(id);
+        root.close();
+    }
+    // the open design is on disk before another one opens; then() runs once it has
+    function switchTo(id, then) {
+        if (root.project.projectId === id) {
+            if (then)
+                then();
+            return;
+        }
+        root.keepThumbnail();
+        root.project.flush(function () {
+            root.project.load(id);
+            state.lastProject = id;
+            stateFile.writeAdapter();
+            if (then)
+                then();
+        });
+    }
+    function create(fromWorn, then) {
+        root.studio(["create", "--name", I18n.tr("My emblem")].concat(fromWorn ? ["--from-worn"] : []), function (made) {
+            root.refresh();
+            root.switchTo(made.id, then);
+            root.close();
+        });
+    }
+    // the open design is named through the editor, so an autosave never writes the old name back
+    function rename(id, name) {
+        root.renaming = "";
+        var n = String(name).trim().slice(0, 24);
+        if (n === "")
+            return;
+        if (root.project.projectId === id) {
+            root.project.setName(n);
+            root.project.flush(function () { root.refresh(); });
+        } else {
+            root.studio(["rename", id, n], function () { root.refresh(); });
+        }
+    }
+    function duplicate(id) {
+        root.studio(["duplicate", id], function () { root.refresh(); });
+    }
+    // the open design is left for another before it goes, so no autosave brings it back
+    function remove(entry) {
+        root.host.confirm({
+            title: I18n.tr("Delete %1?").replace("%1", entry.name),
+            text: I18n.tr("The design and the pictures you added to it are deleted from this computer. A design you wear or published stays as it is."),
+            actionText: I18n.tr("Delete")
+        }, function () {
+            var gone = () => root.studio(["delete", entry.id], function () { root.refresh(); });
+            if (root.project.projectId !== entry.id) {
+                gone();
+                return;
+            }
+            var other = root.projects.find(p => p.id !== entry.id);
+            if (other)
+                root.switchTo(other.id, gone);
+            else
+                root.create(false, gone);
+        });
+    }
+    // the open design's tile shows it as it is now
+    function keepThumbnail() {
+        if (root.project.projectId !== "" && root.canvas)
+            root.canvas.thumbnail(root.studioDir + "/projects/" + root.project.projectId + "/thumb.png");
+    }
+
+    FileView {
+        id: stateFile
+        path: root.studioDir + "/state.json"
+        blockLoading: true
+        printErrors: false
+        JsonAdapter {
+            id: state
+            property string lastProject: ""
+        }
+    }
+
+    Column {
+        width: parent.width
+        spacing: LithicTokens.space.s4
+
+        Flow {
+            width: parent.width
+            spacing: LithicTokens.space.s2
+            Plaque {
+                kind: "gold"
+                glyph: "add"
+                text: I18n.tr("New blank design")
+                busy: root.working === "create"
+                enabled: root.working === ""
+                onClicked: root.create(false)
+            }
+            Plaque {
+                kind: "line"
+                glyph: "style"
+                text: I18n.tr("Start from my card")
+                enabled: root.working === ""
+                onClicked: root.create(true)
+            }
+        }
+        Label {
+            width: parent.width
+            visible: root.error !== ""
+            text: root.error
+            typeRole: "detail"
+            ink: Lithic.jasper
+            textFormat: Text.PlainText
+            wrapMode: Text.Wrap
+            elide: Text.ElideNone
+        }
+
+        Item {
+            width: parent.width
+            height: shelf.height
+
+            Flickable {
+                id: shelf
+                width: parent.width
+                height: Math.min(contentHeight, 520)
+                contentHeight: tiles.implicitHeight
+                boundsBehavior: Flickable.StopAtBounds
+                clip: true
+
+                Flow {
+                    id: tiles
+                    width: shelf.width - LithicTokens.space.s4
+                    spacing: LithicTokens.space.s4
+                    Repeater {
+                        model: root.projects
+                        delegate: Column {
+                            id: tile
+                            required property var modelData
+                            readonly property bool current: root.project && root.project.projectId === tile.modelData.id
+                            width: 150
+                            spacing: LithicTokens.space.s1
+
+                            Item {
+                                width: tile.width
+                                height: Math.round(tile.width * 440 / 315)
+                                Accessible.role: Accessible.Button
+                                Accessible.name: I18n.tr("Open %1").replace("%1", tile.modelData.name)
+                                activeFocusOnTab: true
+                                Keys.onReturnPressed: root.openProject(tile.modelData.id)
+                                Keys.onSpacePressed: root.openProject(tile.modelData.id)
+
+                                FocusRing {
+                                    x: -outset
+                                    y: -outset
+                                    width: parent.width + outset * 2
+                                    height: parent.height + outset * 2
+                                    cut: LithicTokens.cut.small
+                                    keyboardFocusVisible: parent.activeFocus
+                                }
+                                CutRect {
+                                    anchors.fill: parent
+                                    cut: LithicTokens.cut.small
+                                    fill: tile.current ? Lithic.sel : open.hovered ? Lithic.hoverPlane(Lithic.field) : Lithic.field
+                                    strokeColor: Lithic.vein
+                                    strokeWidth: tile.current ? 0 : LithicTokens.size.hairline
+                                    Image {
+                                        anchors.fill: parent
+                                        anchors.margins: LithicTokens.space.s1
+                                        visible: tile.modelData.thumb !== ""
+                                        source: tile.modelData.thumb !== "" ? "file://" + tile.modelData.thumb + "?v=" + tile.modelData.updated : ""
+                                        sourceSize.width: 315
+                                        sourceSize.height: 440
+                                        fillMode: Image.PreserveAspectFit
+                                        asynchronous: true
+                                        cache: false
+                                    }
+                                    Glyph {
+                                        anchors.centerIn: parent
+                                        visible: tile.modelData.thumb === ""
+                                        name: "style"
+                                        size: 28
+                                        ink: tile.current ? Lithic.onSel : Lithic.fg3
+                                    }
+                                }
+                                HoverHandler {
+                                    id: open
+                                    cursorShape: Qt.PointingHandCursor
+                                }
+                                TapHandler {
+                                    onTapped: root.openProject(tile.modelData.id)
+                                }
+                            }
+
+                            Label {
+                                width: tile.width
+                                visible: root.renaming !== tile.modelData.id
+                                text: tile.modelData.name
+                                typeRole: "label"
+                                textFormat: Text.PlainText
+                                elide: Text.ElideRight
+                            }
+                            TextField {
+                                id: nameField
+                                width: tile.width
+                                visible: root.renaming === tile.modelData.id
+                                text: tile.modelData.name
+                                maximumLength: 24
+                                Accessible.name: I18n.tr("Design name")
+                                onVisibleChanged: if (visible) { forceActiveFocus(); selectAll(); }
+                                onAccepted: root.rename(tile.modelData.id, text)
+                                Keys.onEscapePressed: root.renaming = ""
+                            }
+                            Label {
+                                width: tile.width
+                                text: new Date(tile.modelData.updated * 1000).toLocaleDateString(Qt.locale(), Locale.ShortFormat)
+                                typeRole: "caption"
+                                inkRole: "fg3"
+                                elide: Text.ElideRight
+                            }
+                            Row {
+                                spacing: LithicTokens.space.s1
+                                IconPlaque {
+                                    small: true
+                                    kind: "quiet"
+                                    glyph: "edit"
+                                    accessibleName: I18n.tr("Rename")
+                                    enabled: root.working === ""
+                                    onClicked: root.renaming = tile.modelData.id
+                                }
+                                IconPlaque {
+                                    small: true
+                                    kind: "quiet"
+                                    glyph: "content_copy"
+                                    accessibleName: I18n.tr("Duplicate")
+                                    enabled: root.working === ""
+                                    onClicked: root.duplicate(tile.modelData.id)
+                                }
+                                IconPlaque {
+                                    small: true
+                                    kind: "quiet"
+                                    glyph: "delete"
+                                    accessibleName: I18n.tr("Delete")
+                                    enabled: root.working === "" && !!root.host
+                                    onClicked: root.remove(tile.modelData)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            ScrollRail {
+                flickable: shelf
+                anchors.top: shelf.top
+                anchors.bottom: shelf.bottom
+                anchors.right: shelf.right
+            }
+        }
+    }
+}

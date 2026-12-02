@@ -119,6 +119,9 @@ func TestDispatchControlErrors(t *testing.T) {
 		"hub open display users":          "err hub",
 		"hub close now":                   "err hub",
 		"hub open users a b":              "err hub",
+		"studio":                          "err studio",
+		"studio close":                    "err studio",
+		"studio open picture now":         "err studio",
 		"lock-quiesce now":                "err lock-quiesce",
 		"sleep-ready":                     "err sleep-ready",
 		"sleep-ready now":                 "err sleep-ready",
@@ -336,12 +339,17 @@ func TestHubOpenWithoutTheDaemonNavigatesARunningHub(t *testing.T) {
 
 func fakeHubLaunch(t *testing.T, start func()) (func() int, func() []string) {
 	t.Helper()
-	prev := hubLaunch
+	return fakeLaunch(t, &hubLaunch, start)
+}
+
+func fakeLaunch(t *testing.T, launch *func(string, string) (func() error, error), start func()) (func() int, func() []string) {
+	t.Helper()
+	prev := *launch
 	done := make(chan struct{})
 	var mu sync.Mutex
 	n := 0
 	var pages []string
-	hubLaunch = func(_, page string) (func() error, error) {
+	*launch = func(_, page string) (func() error, error) {
 		mu.Lock()
 		n++
 		pages = append(pages, page)
@@ -353,7 +361,7 @@ func fakeHubLaunch(t *testing.T, start func()) (func() int, func() []string) {
 	}
 	t.Cleanup(func() {
 		close(done)
-		hubLaunch = prev
+		*launch = prev
 	})
 	launches := func() int {
 		mu.Lock()
@@ -366,6 +374,96 @@ func fakeHubLaunch(t *testing.T, start func()) (func() int, func() []string) {
 		return append([]string(nil), pages...)
 	}
 	return launches, starts
+}
+
+// Card Studio lives inside the Hub's tree, which `qs -c` cannot name
+func TestQsSelectStudio(t *testing.T) {
+	prev := shellDir
+	t.Cleanup(func() { shellDir = prev })
+	t.Setenv("XDG_CONFIG_HOME", "/cfg")
+	shellDir = ""
+	if got, want := qsSelect("studio"), []string{"-p", "/cfg/quickshell/hub/studio"}; !reflect.DeepEqual(got, want) {
+		t.Fatalf("packaged qsSelect(studio) = %q, want %q", got, want)
+	}
+	shellDir = "/src/ryoku/shell"
+	if got, want := qsSelect("studio"), []string{"-p", "/src/ryoku/hub/quickshell/studio"}; !reflect.DeepEqual(got, want) {
+		t.Fatalf("dev qsSelect(studio) = %q, want %q", got, want)
+	}
+}
+
+// a running studio switches section over its own ipc and is never launched twice;
+// no section keeps the one it shows, an unknown one opens Design
+func TestStudioOpenWarmCallsItsIpc(t *testing.T) {
+	t.Setenv("XDG_CONFIG_HOME", "/cfg")
+	calls := fakeQs(t, func(context.Context, int) ([]byte, []byte, error) { return nil, nil, nil })
+	launches, _ := fakeLaunch(t, &studioLaunch, nil)
+	d := &daemon{wmc: wm.OpenNamed("does-not-exist")}
+	for _, tc := range []struct{ line, section string }{
+		{"studio open picture", "picture"},
+		{"studio open", ""},
+		{"studio open emblem", "design"},
+	} {
+		before := len(calls())
+		if got := d.dispatch(tc.line); got != "ok" {
+			t.Fatalf("dispatch %q = %q, want ok", tc.line, got)
+		}
+		hubWaitFor(t, func() bool { return len(calls()) > before })
+		time.Sleep(50 * time.Millisecond)
+		want := [][]string{{"-p", "/cfg/quickshell/hub/studio", "ipc", "call", "studio", "open", tc.section}}
+		if got := calls()[before:]; !reflect.DeepEqual(got, want) {
+			t.Fatalf("%s: qs calls = %q, want %q", tc.line, got, want)
+		}
+	}
+	if n := launches(); n != 0 {
+		t.Fatalf("a running studio was launched again (%d)", n)
+	}
+}
+
+// a cold open starts the one studio on its section, Design when none is named
+func TestStudioOpenColdStartsOnTheSection(t *testing.T) {
+	for _, tc := range []struct{ line, start string }{
+		{"studio open words", "words"},
+		{"studio open", "design"},
+		{"studio open nonsense", "design"},
+	} {
+		t.Run(tc.line, func(t *testing.T) {
+			t.Setenv("XDG_CONFIG_HOME", "/cfg")
+			calls := fakeQs(t, func(context.Context, int) ([]byte, []byte, error) {
+				return nil, []byte("No running instances for this config.\n"), nil
+			})
+			launches, starts := fakeLaunch(t, &studioLaunch, nil)
+			d := &daemon{wmc: wm.OpenNamed("does-not-exist")}
+			if got := d.dispatch(tc.line); got != "ok" {
+				t.Fatalf("dispatch = %q, want ok", got)
+			}
+			hubWaitFor(t, func() bool { return launches() == 1 })
+			time.Sleep(50 * time.Millisecond)
+			if got := starts(); !reflect.DeepEqual(got, []string{tc.start}) {
+				t.Fatalf("launch start sections = %q, want [%s]", got, tc.start)
+			}
+			if got := calls(); len(got) != 1 {
+				t.Fatalf("qs calls = %q, want only the one probe", got)
+			}
+		})
+	}
+}
+
+// with the daemon down, `studio open` still starts the studio on the section
+func TestStudioOpenWithoutTheDaemonLaunchesOnTheSection(t *testing.T) {
+	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+	fakeQs(t, func(context.Context, int) ([]byte, []byte, error) {
+		return nil, []byte("No running instances for this config.\n"), nil
+	})
+	launches, starts := fakeLaunch(t, &studioLaunch, nil)
+	if err := sendCommand("studio open badge"); err != nil {
+		t.Fatalf("studio open with the daemon down: %v", err)
+	}
+	if n := launches(); n != 1 {
+		t.Fatalf("launches = %d, want 1", n)
+	}
+	if got := starts(); !reflect.DeepEqual(got, []string{"badge"}) {
+		t.Fatalf("launch start sections = %q, want [badge]", got)
+	}
 }
 
 func TestHubScreenScales(t *testing.T) {
