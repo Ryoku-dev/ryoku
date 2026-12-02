@@ -68,6 +68,12 @@ Item {
             if (id === "screenshot") continue;
             out.push(Object.assign({ id: id, kind: "menu" }, src[id]));
         }
+        // The rail bell's notification history. Not a frameBars.menus entry:
+        // like the other rail cards it always exists, so a config never has to
+        // carry it. 450 gives MenuNotifications its 410 width inside the
+        // column's 20 px margins.
+        out.push({ id: "notifications", kind: "menu", anchor: "left", minWidth: 450,
+            expansion: "never", widgets: ["notifications"] });
         return out;
     }
     readonly property var surfaces: {
