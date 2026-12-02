@@ -4,6 +4,7 @@ on:
   pull_request:
     paths:
       - 'ryoku/hyprland/modules/window_rules.lua'
+      - 'ryoku/hyprland/modules/tearing.lua'
       - 'tests/hyprland-window-rules.lua'
       - '.github/workflows/hyprland-window-rules.yml'
   push:
@@ -12,6 +13,7 @@ on:
       - unstable-dev
     paths:
       - 'ryoku/hyprland/modules/window_rules.lua'
+      - 'ryoku/hyprland/modules/tearing.lua'
       - 'tests/hyprland-window-rules.lua'
       - '.github/workflows/hyprland-window-rules.yml'
   workflow_dispatch:
@@ -28,5 +30,5 @@ jobs:
         run: sudo apt-get update && sudo apt-get install -y lua5.4
       - name: Window rule regression
         run: |
-          luac5.4 -p ryoku/hyprland/modules/window_rules.lua tests/hyprland-window-rules.lua
+          luac5.4 -p ryoku/hyprland/modules/window_rules.lua ryoku/hyprland/modules/tearing.lua tests/hyprland-window-rules.lua
           lua5.4 tests/hyprland-window-rules.lua

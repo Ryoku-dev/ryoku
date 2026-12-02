@@ -79,6 +79,19 @@
   1024x768. Each display now claims its own output, the connector breaking the
   tie; Apply adopts a changed identity; a login before any output is up keeps
   `monitors.lua`; and a recalled layout re-asserts its modes like the DPI path.
+- **Unreal Engine windows are never see-through.** Every UE window (the
+  editor, its pop-ups, Play In Editor, `-game` and Standalone games, the crash
+  reporter) is tagged `unreal-engine` by process (the window class of a UE
+  pop-up is often empty) and drawn opaque, without blur, shadow, animation or
+  dim, with idle inhibited while fullscreen. Only its game windows tear: a UE
+  process run with `-game` and the Play In Editor window; the editor UI never
+  does, Game Mode included (`modules/window_rules.lua`, `modules/tearing.lua`,
+  `modules/game_mode.lua`, `modules/process_tag.lua`).
+- **Parsec gets the editor's treatment.** Parsec windows (class `parsecd`,
+  under XWayland) are tagged `parsec` by process and drawn opaque, without
+  blur or shadow, with idle inhibited while fullscreen and no tearing, even
+  under Game Mode, so a remote desktop never turns see-through, tears or dims
+  mid-session (`modules/window_rules.lua`, `modules/tearing.lua`).
 - **Unplugging the external monitor no longer leaves an invalid layout.** A
   panel turned off in Displays was saved with the 0x0 at -1x-1 placeholder
   Hyprland reports for a disabled output, and the hotplug fallback woke it with
