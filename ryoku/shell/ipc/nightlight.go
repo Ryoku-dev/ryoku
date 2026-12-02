@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"log"
@@ -77,7 +78,20 @@ type nightlightState struct {
 	schedStopMin    int
 	schedFile       string
 	schedLastDesire bool
-	schedKick       chan struct{}
+	// schedArmed counts schedule changes that still owe the backend one
+	// reconciliation. A tick snapshots the counter and only clears it when
+	// the counter still matches, so a setSchedule racing the tick cannot
+	// have its arm cleared or a stale desire recorded by the older pass.
+	schedArmed uint64
+	schedKick  chan struct{}
+
+	// schedActionMu serializes a whole tick's snapshot, decision, backend
+	// action and bookkeeping with setSchedule. It is separate from schedMu
+	// because intent() publishes, and publish() takes schedMu: holding schedMu
+	// across the action would deadlock. Without it a setSchedule landing after
+	// a tick's snapshot but before its command can be overtaken by a stale
+	// desire that should no longer be applied.
+	schedActionMu sync.Mutex
 
 	// rearmMu guards the hotplug bookkeeping: outputsSeen says the wm watcher
 	// has reported a connector set at least once (the first set only primes, it
@@ -219,16 +233,84 @@ func (n *nightlightState) intent(args ...string) error {
 	return err
 }
 
+// nlLookPath finds the backend and the systemd tools; tests replace it.
+var nlLookPath = exec.LookPath
+
+// nlProbeTimeout bounds the synchronous user-manager probe: a wedged systemctl
+// must never stall a toggle. A var so tests shorten the wait instead of sitting
+// through the deadline.
+var nlProbeTimeout = 1500 * time.Millisecond
+
+// nlProbe runs the user-manager probe with the caller's deadline. It is a seam
+// so tests can simulate a session whose manager has gone away (or hangs) without
+// needing to stop one.
+var nlProbe = func(ctx context.Context, name string, args ...string) ([]byte, error) {
+	return exec.CommandContext(ctx, name, args...).CombinedOutput()
+}
+
+// nightlightUserManager reports whether the daemon has a user systemd manager
+// to scope into. `systemd-run --user` finds the user bus through XDG_RUNTIME_DIR
+// on its own, so a missing DBUS_SESSION_BUS_ADDRESS does not rule a manager out;
+// only the manager's own answer is proof. The probe is bounded by
+// nlProbeTimeout: a timeout or a failed probe means the manager is unavailable
+// and the backend must be spawned directly instead of losing the toggle. A
+// known state is accepted even when is-system-running exits nonzero, as it
+// does for degraded and starting managers.
+func nightlightUserManager() bool {
+	systemctl, err := nlLookPath("systemctl")
+	if err != nil {
+		return false
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), nlProbeTimeout)
+	defer cancel()
+	out, err := nlProbe(ctx, systemctl, "--user", "is-system-running")
+	if ctx.Err() != nil {
+		return false
+	}
+	switch strings.TrimSpace(string(out)) {
+	case "running", "degraded", "starting":
+		// is-system-running exits nonzero for degraded and starting even
+		// though the manager can still run a scope. A command that ran and
+		// reported one of those states answered the probe; only a failure
+		// before the command ran (or a deadline) rules the manager out.
+		var exitErr *exec.ExitError
+		return err == nil || errors.As(err, &exitErr)
+	}
+	return false
+}
+
+// nightlightCommand wraps the backend in a transient user scope when systemd is
+// available, so the gamma process belongs to app.slice instead of the shell
+// service. The backend must survive a shell restart; without a scope it inherits
+// the daemon's cgroup and doctor reports it as a shell child.
+func nightlightCommand(bin string, args ...string) (string, []string) {
+	runner, err := nlLookPath("systemd-run")
+	if err != nil || !nightlightUserManager() {
+		return bin, args
+	}
+	scoped := []string{
+		"--user",
+		"--scope",
+		"--collect",
+		"--quiet",
+		"--slice=app.slice",
+		"--",
+		bin,
+	}
+	return runner, append(scoped, args...)
+}
+
 // run execs ryoku-cmd-nightlight with the verb and waits, so the caller's reply
 // reflects a completed toggle. The script republishes nothing itself; the
 // marker and temp writes land in the state dir, which wakes the watcher to push
 // the new frame.
 func (n *nightlightState) run(args ...string) error {
-	bin, err := exec.LookPath("ryoku-cmd-nightlight")
+	bin, err := nlLookPath("ryoku-cmd-nightlight")
 	if err != nil {
 		return err
 	}
-	cmd := exec.Command(bin, args...)
+	name, scopedArgs := nightlightCommand(bin, args...)
+	cmd := exec.Command(name, scopedArgs...)
 	cmd.SysProcAttr = &syscall.SysProcAttr{Pdeathsig: syscall.SIGKILL}
 	out, err := cmd.CombinedOutput()
 	if err != nil {

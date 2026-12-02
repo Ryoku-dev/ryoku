@@ -1026,12 +1026,16 @@ Item {
     // may appear rather than forcing an empty chip into the row. Persisted through
     // the shell.json bridge only - the legacy widgets cache is a positional record
     // and this set has no field there.
-    readonly property var aiToolOptions: ["claude", "codex", "opencode"]
-    property var aiTools: ["claude", "codex", "opencode"]
+    readonly property var aiToolOptions: ["claude", "codex", "opencode", "grok"]
+    property var aiTools: ["claude", "codex", "opencode", "grok"]
     // Lifts the safe 100% cap to 150% for quiet hardware. It has to live in
     // shell.json rather than the in-memory adapter, because the media-key binding
     // reads `.qsbar.audioBoost` from that file to decide wpctl's limit.
     property bool audioBoost: false
+    // Lets the Codex collector read limits through OpenCode's ChatGPT login when
+    // Codex's own answers nothing. Off by default; the collector reads
+    // `.qsbar.aiCodexOpencode` from shell.json, so it lives there too.
+    property bool aiCodexOpencode: false
     function aiToolShown(id) { return (aiTools || []).indexOf(id) >= 0 }
     // A provider with no collected usage can never draw a chip, so Settings shows
     // it dimmed rather than as a switch that appears to do nothing. OpenCode, for
@@ -1040,6 +1044,7 @@ Item {
         if (id === "claude")   return aiClHas
         if (id === "codex")    return aiCxHas
         if (id === "opencode") return aiOcHas
+        if (id === "grok")     return aiGkHas
         return false
     }
     function aiToolsUnavailable() {
@@ -1119,6 +1124,22 @@ Item {
     readonly property int aiOcToday: aiOcData.today
     readonly property var aiOcRecent: aiOcData.recent
     readonly property var aiOcModels: aiOcData.models
+
+    readonly property var aiGkData: AiUsage.tool("grok")
+    readonly property bool aiGkHas: aiGkData.has
+    readonly property bool aiGkFresh: aiGkData.fresh
+    readonly property bool aiGkHas7d: aiGkData.has7d
+    readonly property int aiGkPct7d: aiGkData.pct7d
+    readonly property int aiGkReset7dTs: aiGkData.reset7d
+    readonly property string aiGkPlan: aiGkData.plan
+    readonly property int aiGkLimitCheckedAt: aiGkData.limitCheckedAt
+    readonly property string aiGkModel: aiGkData.model
+    readonly property int aiGkToday: aiGkData.today
+    readonly property int aiGkTokens7d: aiGkData.tokens7d
+    readonly property real aiGkCostToday: aiGkData.costToday
+    readonly property real aiGkCost7d: aiGkData.cost7d
+    readonly property var aiGkRecent: aiGkData.recent
+    readonly property var aiGkModels: aiGkData.models
     property int aiClockTick: 0
     readonly property bool aiRefreshing: AiUsage.refreshing
 
@@ -1220,6 +1241,15 @@ Item {
         for (var i = 0; i < list.length; i++) p = Math.max(p, aiDayTokens(list[i]))
         return p
     }
+    // A past time, with its weekday unless it was today ("Mon 15:11").
+    function aiFmtClock(ts) {
+        if (!(ts > 0)) return ""
+        var d = new Date(ts * 1000)
+        var time = TimeFormat.format(d)
+        if (d.toDateString() === new Date().toDateString()) return time
+        return ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"][d.getDay()] + " " + time
+    }
+    function aiUsd(v) { return "$" + (Number(v) || 0).toFixed(2) }
     function aiTokenCount(v) {
         var a = Math.max(0, v || 0)
         if (a >= 1e9) return (a / 1e9).toFixed(a >= 1e10 ? 0 : 1).replace(/\.0$/, "") + "B"
@@ -2342,7 +2372,42 @@ Item {
     property string workspaceMode: "active"   // "10", "5", "active"
     // ── workspace display style (orthogonal to mode; persisted) ──
     // "rings" is the stable cache token for the user-facing Frame style.
-    property string workspaceStyle: "default"   // default, numbers, magic, kanji, rings, aurora
+    property string workspaceStyle: "default"   // default, numbers, magic, kanji, rings, aurora, pacman, icons
+    // The icons marker's glyphs: comma-separated Material Symbols names, entry N
+    // for workspace N. An empty or missing entry shows the workspace number.
+    property string workspaceIcons: "terminal,language,sticky_note_2,forum,music_note"
+    readonly property var workspaceIconList: workspaceIcons === ""
+        ? [] : workspaceIcons.split(",").map(s => s.trim())
+    function workspaceIcon(name) {
+        if (!/^\d+$/.test(String(name))) return ""
+        var n = Number(name)
+        return n >= 1 && n <= workspaceIconList.length ? workspaceIconList[n - 1] : ""
+    }
+    // Symbol names are [a-z0-9_], so a typed space or hyphen becomes "_" and
+    // anything else (a comma above all, which would shift every later
+    // workspace's entry) is dropped.
+    function workspaceIconName(name) {
+        return String(name || "").trim().toLowerCase()
+            .replace(/[\s-]+/g, "_").replace(/[^a-z0-9_]/g, "")
+    }
+    // Trailing empty entries are dropped.
+    function setWorkspaceIcon(n, name) {
+        if (!(n >= 1)) return
+        var icons = workspaceIconList.slice()
+        while (icons.length < n) icons.push("")
+        icons[n - 1] = workspaceIconName(name)
+        while (icons.length > 0 && icons[icons.length - 1] === "") icons.pop()
+        workspaceIcons = icons.join(",")
+    }
+    // The symbols the workspace icon picker offers; any other Material Symbols name can
+    // still be typed in.
+    readonly property var workspaceIconOptions: [
+        "terminal", "code", "data_object", "bug_report", "language", "mail", "chat", "forum",
+        "sms", "call", "videocam", "groups", "smart_toy", "music_note", "headphones", "movie",
+        "play_circle", "photo", "palette", "brush", "edit_note", "sticky_note_2", "description", "folder",
+        "menu_book", "school", "work", "calendar_month", "task_alt", "sports_esports", "shopping_cart", "build",
+        "settings", "monitoring", "cloud", "home", "favorite", "star", "bolt"
+    ]
     property bool isolateMonitors: false
     // The marker styles this variant offers (continuous V2 adds Kanji, Frame,
     // Aurora; "rings" is the persisted cache token for the Frame style).
@@ -2353,7 +2418,8 @@ Item {
         { key: "kanji",   label: I18n.tr("Kanji") },
         { key: "rings",   label: I18n.tr("Frame") },
         { key: "aurora",  label: I18n.tr("Aurora") },
-        { key: "pacman",  label: I18n.tr("Pacman") }
+        { key: "pacman",  label: I18n.tr("Pacman") },
+        { key: "icons",   label: I18n.tr("Icons") }
     ]
 
     // ── bar screen position (persisted) ──
@@ -2708,6 +2774,7 @@ Item {
     onAiToolsChanged:       if (_widgetsLoaded) saveWidgets()
     // straight to the daemon: this key is not in the positional widgets record
     onAudioBoostChanged:    if (_widgetsLoaded) persistWidgetsToConfig()
+    onAiCodexOpencodeChanged: if (_widgetsLoaded) persistWidgetsToConfig()
     onWorkspaceModeChanged: if (_widgetsLoaded) saveWidgets()
     onPickerStyleChanged:   if (_widgetsLoaded) saveWidgets()
     onLauncherLogoModeChanged: if (_widgetsLoaded) saveWidgets()
@@ -2716,6 +2783,7 @@ Item {
     onWeatherImperialChanged: if (_widgetsLoaded) saveWidgets()
     onWorkspaceStyleChanged:   if (_widgetsLoaded) saveWidgets()
     onIsolateMonitorsChanged:  if (_widgetsLoaded) persistWidgetsToConfig()
+    onWorkspaceIconsChanged:   if (_widgetsLoaded) persistWidgetsToConfig()
     onBarPositionChanged:      if (_widgetsLoaded) saveWidgets()
     onBarScaleChanged:         if (_widgetsLoaded) saveWidgets()
     onBarShellStyleChanged:    if (_widgetsLoaded) saveWidgets()
@@ -2910,8 +2978,7 @@ Item {
                     // cache layouts keep stable offsets.
                     if (parts.length > wsField + 8) {
                         var wss = parts[wsField + 8]
-                        if (wss === "numbers" || wss === "magic" || wss === "kanji"
-                                || wss === "rings" || wss === "aurora" || wss === "default")
+                        if (theme.workspaceStyleOptions.some(o => o.key === wss))
                             theme.workspaceStyle = wss
                     }
                     if (parts.length > wsField + 9) {
@@ -3013,6 +3080,7 @@ Item {
         q.barPosition = barPosition
         q.workspaceMode = workspaceMode
         q.workspaceStyle = workspaceStyle
+        q.workspaceIcons = workspaceIcons
         q.isolateMonitors = isolateMonitors
         q.pickerStyle = pickerStyle
         q.launcherLogoMode = launcherLogoMode
@@ -3020,6 +3088,7 @@ Item {
         q.mprisBarStyle = mprisBarStyle
         q.mprisTitleWidth = mprisTitleWidth
         q.audioBoost = audioBoost
+        q.aiCodexOpencode = aiCodexOpencode
         q.barTemperatureSource = barTemperatureSource
         q.barShellStyle = barShellStyle
         q.barScale = barScale
@@ -3083,6 +3152,7 @@ Item {
         if (q.barPosition === "top" || q.barPosition === "bottom") barPosition = q.barPosition
         if (q.workspaceMode !== undefined) workspaceMode = q.workspaceMode
         if (q.workspaceStyle  !== undefined) workspaceStyle  = q.workspaceStyle
+        if (typeof q.workspaceIcons === "string") workspaceIcons = q.workspaceIcons
         if (q.isolateMonitors !== undefined) isolateMonitors = q.isolateMonitors === true
         if (q.pickerStyle     !== undefined) pickerStyle     = q.pickerStyle
         if (q.launcherLogoMode !== undefined) launcherLogoMode = q.launcherLogoMode
@@ -3095,6 +3165,7 @@ Item {
                 mprisTitleWidth = Math.max(88, Math.min(400, Math.round(titleWidth)))
         }
         if (q.audioBoost !== undefined) audioBoost = q.audioBoost === true
+        if (q.aiCodexOpencode !== undefined) aiCodexOpencode = q.aiCodexOpencode === true
         if (q.barTemperatureSource !== undefined && barTemperatureSourceValid(q.barTemperatureSource)) barTemperatureSource = q.barTemperatureSource
         if (q.barShellStyle !== undefined && barShellStyleValid(q.barShellStyle)) barShellStyle = q.barShellStyle
         if (q.barScale !== undefined) barScale = clampBarScale(q.barScale)

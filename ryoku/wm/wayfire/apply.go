@@ -241,7 +241,7 @@ func renderStoreIni(s wayfireStore) iniDoc {
 	d.set("input", "kb_numlock_default_state", boolText(in.NumlockByDefault))
 	d.set("input", "mouse_cursor_speed", numText(in.Sensitivity))
 	d.set("input", "mouse_accel_profile", accelText(in.AccelProfile))
-	d.set("input", "touchpad_cursor_speed", numText(in.Sensitivity))
+	d.set("input", "touchpad_cursor_speed", numText(touchSpeed(in)))
 	d.set("input", "touchpad_accel_profile", accelText(in.AccelProfile))
 	d.set("input", "left_handed_mode", boolText(in.LeftHanded))
 	d.set("input", "mouse_natural_scroll", boolText(in.MouseNaturalScroll))
@@ -505,6 +505,15 @@ func boolText(b bool) string {
 	return "false"
 }
 
+// touchSpeed is the touchpad's pointer speed: its own when one is stored,
+// else the mouse's, so a store from before the split keeps one speed.
+func touchSpeed(in Input) float64 {
+	if in.TouchSensitivity != nil {
+		return *in.TouchSensitivity
+	}
+	return in.Sensitivity
+}
+
 func numText(f float64) string {
 	return strconv.FormatFloat(f, 'f', -1, 64)
 }
@@ -614,7 +623,7 @@ var inputEmitted = map[string]bool{
 	"kbLayout": true, "kbVariant": true, "kbOptions": true, "numlockByDefault": true,
 	"sensitivity": true, "accelProfile": true, "leftHanded": true,
 	"mouseNaturalScroll": true, "mouseScrollFactor": true, "naturalScroll": true,
-	"touchScrollFactor": true, "tapToClick": true,
+	"touchScrollFactor": true, "touchSensitivity": true, "tapToClick": true,
 	"tapAndDrag": true, "clickfinger": true, "middleEmulation": true,
 	"disableWhileTyping": true, "repeatRate": true, "repeatDelay": true,
 	"workspaceSwipe": true, "swipeFingers": true,
@@ -626,8 +635,8 @@ func inputReason(leaf string) string {
 		return "Wayfire core supports click-to-focus, but has no focus-follows-pointer mode."
 	case "middleClickPaste":
 		return "Wayfire has no primary-selection switch."
-	case "swipeInvert", "swipeCreateNew", "swipeDistance":
-		return "wayfire's workspace swipe has no inversion, create-new or distance setting."
+	case "swipeInvert", "swipeCreateNew", "swipeDistance", "gestures":
+		return "wayfire's workspace swipe has no inversion, create-new, distance, or per-gesture action."
 	}
 	return "wayfire has no matching input control."
 }

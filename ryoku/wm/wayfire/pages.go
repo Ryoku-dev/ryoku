@@ -4,12 +4,12 @@ import (
 	"encoding/json"
 )
 
-// pageTitles are the full-page windows fitted to the work area on open, as
+// pageAppIDs are the full-page windows fitted to the work area on open, as
 // Hyprland's window.open hook fits them. Their window rule maximizes them
 // first, so without this verb they still open inside the work area.
-var pageTitles = map[string]bool{"Ryoku Settings": true}
+var pageAppIDs = map[string]bool{"ryoku-hub": true}
 
-// runPages fits each page window once when it maps or takes its title, then
+// runPages fits each page window once when it maps or takes its app id, then
 // exits with the compositor that autostarted it.
 func runPages() error {
 	conn, err := dialWatch()
@@ -34,8 +34,8 @@ func runPages() error {
 		switch e.Event {
 		case "view-unmapped":
 			delete(fitted, e.View.ID)
-		case "view-mapped", "view-title-changed":
-			if !e.View.isWindow() || fitted[e.View.ID] || !pageTitles[e.View.Title] {
+		case "view-mapped", "view-app-id-changed":
+			if !e.View.isWindow() || fitted[e.View.ID] || !pageAppIDs[e.View.AppID] {
 				continue
 			}
 			fitted[e.View.ID] = true

@@ -78,7 +78,7 @@ func writeWindowRules(b *strings.Builder, a Appearance, settingsWindow SettingsW
 	}
 	writeOpacityRules(b, a)
 	if props := settingsWindowRuleProps(settingsWindow); len(props) > 0 {
-		writeRuleBlock(b, "", "^Ryoku Settings$", props)
+		writeRuleBlock(b, "^ryoku-hub$", "", props)
 	}
 	for _, r := range builtinWindowRules {
 		writeRuleBlock(b, r.class, r.title, r.props)
@@ -120,7 +120,9 @@ func settingsWindowRuleProps(v SettingsWindow) []string {
 var builtinWindowRules = []builtinRule{
 	// Floating windows open centred. Their own screen-fit maximums clamp these
 	// designed sizes before niri places them on smaller outputs.
-	{class: "", title: "^Welcome to Ryoku$", props: []string{"open-floating true", "default-column-width { fixed 1180; }", "default-window-height { fixed 760; }"}},
+	{class: "^ryoku-welcome$", title: "", props: []string{"open-floating true", "default-column-width { fixed 1180; }", "default-window-height { fixed 760; }"}},
+	{class: "^ryostore$", title: "", props: []string{"open-floating true", "default-column-width { fixed 1180; }", "default-window-height { fixed 760; }"}},
+	{class: "^ryovm$", title: "", props: []string{"open-floating true", "default-column-width { fixed 1180; }", "default-window-height { fixed 760; }"}},
 	{class: "", title: "^Rashin$", props: []string{"open-floating true", "default-column-width { fixed 1280; }", "default-window-height { fixed 820; }"}},
 	{class: "", title: "^ryoku-phone-.*$", props: []string{"open-floating true", "default-column-width { fixed 520; }", "default-window-height { fixed 860; }"}},
 	// ryoport's GUI console clients (RDP, VNC): FreeRDP is asked to carry the

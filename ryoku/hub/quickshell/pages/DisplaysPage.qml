@@ -96,6 +96,12 @@ Item {
         pg.tick++;
     }
 
+    readonly property int brightnessStep: {
+        Settings.revision;
+        var v = Settings.get("display.brightnessStep");
+        return typeof v === "number" ? Math.max(1, Math.min(25, Math.round(v))) : 5;
+    }
+
     property var barLive: ({})
     property var widgetLive: ({})
 
@@ -1777,6 +1783,26 @@ Item {
                             from: 0; to: 180; stepBy: 15
                             value: pg.nightMargin
                             onModified: (v) => pg.setNightMargin(v)
+                        }
+                    }
+                }
+
+                SettingCard {
+                    width: ctlCol.width
+                    title: I18n.tr("BRIGHTNESS KEYS")
+
+                    SettingRow {
+                        anchors.left: parent.left; anchors.right: parent.right
+                        label: I18n.tr("STEP")
+                        desc: I18n.tr("How far each press of the brightness keys moves the screen.")
+                        value: pg.brightnessStep + "%"
+                        source: "shell.json"
+                        controlWidth: 58
+                        Step {
+                            anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter
+                            from: 1; to: 25; stepBy: 1
+                            value: pg.brightnessStep
+                            onModified: (v) => Settings.patch("display.brightnessStep", Math.round(v))
                         }
                     }
                 }

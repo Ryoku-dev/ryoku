@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 import colorsys
+import ctypes
 import fcntl
 import json
 import os
@@ -16,6 +17,7 @@ INSTALL = HOME / ".local/share/icons"
 CFG = HOME / ".config/ryoku/desktop.json"
 COLORS = HOME / ".cache/ryoku/colors.json"
 LOCK = Path(os.environ.get("XDG_CACHE_HOME", str(HOME / ".cache"))) / "ryoku" / "cursor-material.lock"
+PUBLISH_LOCK = LOCK.with_name("cursor-material-publish.lock")
 INDEX = ("[Icon Theme]\nName=Material Bibata Cursor Ryoku\n"
          "Comment=Material Bibata Cursor, wallpaper accent\nInherits=Adwaita\n")
 
@@ -87,20 +89,50 @@ def compile_theme(flags, body, primary, watch):
     return work, work / "out" / theme
 
 
+def link_into(src, dst):
+    if src.is_dir() and not src.is_symlink():
+        shutil.copytree(src, dst, symlinks=True, copy_function=os.link)
+    else:
+        os.link(src, dst, follow_symlinks=False)
+
+
+def exchange(a, b):
+    try:
+        libc = ctypes.CDLL(None, use_errno=True)
+        return libc.renameat2(-100, os.fsencode(a), -100, os.fsencode(b), 2) == 0
+    except (AttributeError, OSError):
+        return False
+
+
 def install_parts(compiled, parts):
+    """Publish the theme with the named parts replaced in one rename, so a
+    compositor loading it mid-update never reads a half-written manifest. The
+    untouched parts are hard-linked across, so a hypr-only pass keeps the
+    existing X11 cursors/ and vice versa."""
+    INSTALL.mkdir(parents=True, exist_ok=True)
+    PUBLISH_LOCK.parent.mkdir(parents=True, exist_ok=True)
     final = INSTALL / THEME
-    final.mkdir(parents=True, exist_ok=True)
-    (final / "index.theme").write_text(INDEX)
-    for name in parts:
-        source = compiled / name
-        if not source.exists():
-            continue
-        destination = final / name
-        if destination.is_dir():
-            shutil.rmtree(destination, ignore_errors=True)
-        elif destination.exists():
-            destination.unlink()
-        shutil.move(str(source), str(destination))
+    with open(PUBLISH_LOCK, "w") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        stage = Path(tempfile.mkdtemp(prefix=f".{THEME}.", dir=INSTALL))
+        try:
+            stage.chmod(0o755)
+            fresh = {name for name in parts if (compiled / name).exists()}
+            if final.is_dir():
+                for entry in final.iterdir():
+                    if entry.name not in fresh and entry.name != "index.theme":
+                        link_into(entry, stage / entry.name)
+            (stage / "index.theme").write_text(INDEX)
+            for name in fresh:
+                shutil.move(str(compiled / name), str(stage / name))
+            if not exchange(stage, final):
+                old = stage.with_name(stage.name + ".old")
+                if final.exists():
+                    os.rename(final, old)
+                os.rename(stage, final)
+                stage = old
+        finally:
+            shutil.rmtree(stage, ignore_errors=True)
 
 
 def build_hypr(body, primary, watch):

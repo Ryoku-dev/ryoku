@@ -5,7 +5,7 @@
     "desc": "The workspace row. Its count and marker are set in Identity.",
     "settings": [
       { "key": "workspaceMode",   "type": "choice", "label": "Shown",            "options": ["active", "5", "10"] },
-      { "key": "workspaceStyle",  "type": "choice", "label": "Marker",           "options": ["default", "numbers", "magic", "kanji", "rings", "aurora", "pacman"] },
+      { "key": "workspaceStyle",  "type": "choice", "label": "Marker",           "options": ["default", "numbers", "magic", "kanji", "rings", "aurora", "pacman", "icons"] },
       { "key": "isolateMonitors", "type": "toggle", "label": "Isolate monitors" } ] },
   { "id": "status",     "gid": "G3",  "label": "Status",          "visKey": "status",   "desc": "Arch update, tray, notifications" },
   { "id": "memory",     "gid": "G4",  "label": "Memory",          "visKey": "memory" },
@@ -13,7 +13,8 @@
   { "id": "volume",     "gid": "G6",  "label": "Volume",          "visKey": "volume",
     "settings": [ { "key": "audioBoost", "type": "toggle", "label": "Allow over 100%" } ] },
   { "id": "ai",         "gid": "G7",  "label": "AI usage",        "visKey": "claude",
-    "settings": [ { "key": "aiTools", "type": "multi", "label": "Tools", "options": ["claude", "codex", "opencode"] } ] },
+    "settings": [ { "key": "aiTools", "type": "multi", "label": "Tools", "options": ["claude", "codex", "opencode", "grok"] },
+                  { "key": "aiCodexOpencode", "type": "toggle", "label": "Codex limits from OpenCode" } ] },
   { "id": "clock",      "gid": "G8",  "label": "Clock",           "desc": "weather, clock, date, indicators",
     "settings": [ { "key": "clock12h", "type": "toggle", "label": "12-hour" },
                   { "key": "weatherImperial", "type": "toggle", "label": "Fahrenheit" },

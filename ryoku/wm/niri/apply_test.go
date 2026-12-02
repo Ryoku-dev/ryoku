@@ -730,7 +730,7 @@ func TestApplySettingsWindowSize(t *testing.T) {
 		store := writeStore(t, `{}`)
 		capApply(t, store)
 		settings := readGen(t, dir, "settings.kdl")
-		if strings.Contains(settings, `match title="^Ryoku Settings$"`) {
+		if strings.Contains(settings, `match app-id="^ryoku-hub$"`) {
 			t.Fatalf("default settings must keep niri's normal column:\n%s", settings)
 		}
 		validateGen(t, dir, "settings.kdl", "rebinds.kdl")
@@ -742,7 +742,7 @@ func TestApplySettingsWindowSize(t *testing.T) {
 		capApply(t, store)
 		settings := readGen(t, dir, "settings.kdl")
 		want := "window-rule {\n" +
-			"    match title=\"^Ryoku Settings$\"\n" +
+			"    match app-id=\"^ryoku-hub$\"\n" +
 			"    open-floating true\n" +
 			"    default-column-width { proportion 0.5; }\n" +
 			"    default-window-height { proportion 0.5; }\n" +

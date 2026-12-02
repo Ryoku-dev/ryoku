@@ -35,7 +35,7 @@ end
 -- page or custom fraction inside the work area with the same gaps and border a
 -- tiled window gets.
 local function fit_page_to_work_area(win)
-    if not win or win.title ~= "Ryoku Settings" then return end
+    if not win or win.class ~= "ryoku-hub" then return end
     local mon = win.monitor
     if not mon then return end
     local scale = mon.scale or 1
@@ -122,7 +122,7 @@ hl.window_rule({
 
 hl.window_rule({
 	name   = "float-ryoku-settings",
-	match  = { title = "^(Ryoku Settings)$" },
+	match  = { class = "^(ryoku-hub)$" },
 	float  = true,
 	size   = page(),
 	center = true,
@@ -160,16 +160,8 @@ hl.window_rule({
 })
 
 hl.window_rule({
-    name   = "float-ryostore",
-    match  = { title = "^(Ryostore)$" },
-    float  = true,
-    size   = fit(1180, 760),
-    center = true,
-})
-
-hl.window_rule({
     name   = "float-ryovm",
-    match  = { title = "^(ryovm)$" },
+    match  = { class = "^(ryovm)$" },
     float  = true,
     size   = fit(1180, 760),
     center = true,
@@ -210,9 +202,9 @@ hl.window_rule({
 
 hl.window_rule({
     name   = "float-ryostore",
-    match  = { class = "ryostore" },
+    match  = { class = "^(ryostore)$" },
     float  = true,
-    size   = fit(900, 600),
+    size   = fit(1180, 760),
     center = true,
 })
 
@@ -242,7 +234,7 @@ hl.window_rule({
 
 hl.window_rule({
     name   = "float-ryoku-welcome",
-    match  = { title = "^(Welcome to Ryoku)$" },
+    match  = { class = "^(ryoku-welcome)$" },
     float  = true,
     size   = fit(1180, 760),
     center = true,
@@ -255,9 +247,7 @@ hl.window_rule({
 -- Strip that chrome and force them opaque so they read like a native fullscreen
 -- app, and inhibit idle while fullscreen so controller-only play never dims or
 -- locks (hypridle has no fullscreen exception). steamwebhelper stays untouched.
-hl.window_rule({
-    name         = "steam-native",
-    match        = { class = "^(steam|steam_app_.*|gamescope)$" },
+local steam_native = {
     no_blur      = true,
     no_shadow    = true,
     opaque       = true,
@@ -267,21 +257,43 @@ hl.window_rule({
     -- hit when the Steam overlay composites on top. Pairs with
     -- general.allow_tearing; Game Mode already forces this path at runtime.
     immediate    = true,
-})
+}
+local function steam_native_rule(name, match)
+    local rule = { name = name, match = match }
+    for k, v in pairs(steam_native) do rule[k] = v end
+    hl.window_rule(rule)
+end
+steam_native_rule("steam-native", { class = "^(steam|steam_app_.*|gamescope)$" })
+
+-- Plenty of games never map as steam_app_<id>: a native Linux build keeps its
+-- engine's class. Every game Steam starts runs under its reaper
+-- (`reaper SteamLaunch AppId=<id> -- ...`), however many wrappers sit between
+-- it and the window (steam-launch-wrapper, sh, pressure-vessel, bwrap, proton,
+-- wine), so the ancestry names them all. The
+-- client and steamwebhelper never pass a reaper: the walk ends at steam. A
+-- terminal started from a game is not a game either.
+local not_a_game = {
+    steam = true, systemd = true,
+    kitty = true, foot = true, alacritty = true, ghostty = true, ["wezterm-gui"] = true,
+}
+local process_tag = require("modules.process_tag")
+steam_native_rule("steam-native-launched", { tag = "steam-game" })
+process_tag.add("steam-game", function(pid)
+    return process_tag.walk(pid, function(p, comm)
+        if comm == "reaper" and process_tag.cmdline(p):find("SteamLaunch", 1, true) then
+            return true
+        end
+        if not_a_game[comm] then return false end
+    end)
+end)
 
 -- Ryotunes, the music app ([ryoku] package, ryoku-dev/ryotunes). Float it like
 -- the other music players (Spotify above); the app sizes and centres its own
--- floating window. The Tauri app maps with class "ryotunes"; the native
--- Quickshell client (ryotunes-qml) maps with Quickshell's class and the title
--- "Ryotunes" (its mini player is "Ryotunes Mini", which stays tiled).
+-- floating window. Its mini player, "Ryotunes Mini", shares the app id and
+-- stays tiled.
 hl.window_rule({
     name  = "float-ryotunes",
-    match = { class = "^ryotunes$" },
-    float = true,
-})
-hl.window_rule({
-    name  = "float-ryotunes-qml",
-    match = { class = "^org\\.quickshell$", title = "^Ryotunes$" },
+    match = { class = "^ryotunes$", title = "^Ryotunes$" },
     float = true,
 })
 

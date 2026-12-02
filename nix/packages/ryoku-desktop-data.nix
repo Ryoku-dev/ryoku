@@ -313,7 +313,8 @@ pkgs.stdenv.mkDerivation {
     for helper in \
       ryoku/rashin/usage/claude-usage \
       ryoku/rashin/usage/codex-usage \
-      ryoku/rashin/usage/opencode-usage
+      ryoku/rashin/usage/opencode-usage \
+      ryoku/rashin/usage/grok-usage
     do
       install -Dm755 \
         "$helper" \
@@ -367,6 +368,10 @@ user chmod -R u+w "$QYLOCK_DIR/themes/clockwork/orbital"'
     install -Dm644 \
       ryoku/apps/nautilus/ryoku-stash-menu.py \
       "$out/share/ryoku/nautilus/ryoku-stash-menu.py"
+
+    install -Dm644 \
+      ryoku/apps/dolphin/ryoku-set-wallpaper.desktop \
+      "$out/share/kio/servicemenus/ryoku-set-wallpaper.desktop"
 
     # ── Browser integration ────────────────────────────────────
 

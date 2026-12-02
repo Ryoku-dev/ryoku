@@ -746,16 +746,22 @@ func pickBestMime(offered []string) string {
 // outlive the client that made it.
 const clipPersistBin = "wl-clip-persist"
 
+// clipPersistMimes limits the keeper to selections offering only text and
+// images. Re-owning a rich selection takes it from XWayland apps such as WPS
+// Office, which serve their own formats only while they own the clipboard.
+const clipPersistMimes = `^(text/.*|image/.*|UTF8_STRING|STRING|TEXT|COMPOUND_TEXT|TIMESTAMP|TARGETS|MULTIPLE|SAVE_TARGETS)$`
+
 // keepSelection runs the selection keeper for the daemon's life, re-attaching if
 // it drops. A Wayland clipboard is owned by the client that set it, so closing
 // the window -- or the browser tab -- that copied drops the content and the next
-// paste finds nothing; the keeper holds every offered mime type and re-claims the
+// paste finds nothing; the keeper holds a text or image copy and re-claims the
 // selection when its owner exits. Without it installed the copy keeps the old
 // lifetime: still in the history, but gone from the selection.
 func (s *clipState) keepSelection() {
 	reapStrayClipPersist()
 	for {
-		cmd := exec.Command(clipPersistBin, "--clipboard", "regular")
+		cmd := exec.Command(clipPersistBin, "--clipboard", "regular",
+			"--all-mime-type-regex", clipPersistMimes, "--selection-size-limit", "8388608")
 		// Marker for the stray reaper: it must never kill a keeper the user runs
 		// themselves, and it must recognise ours across daemon restarts.
 		cmd.Env = append(os.Environ(), clipPersistEnv+"=1")

@@ -32,11 +32,14 @@ var (
 	gpuPinPersist = func() error {
 		return exec.Command("ryoku-gpu", "persist").Run()
 	}
+	gpuPinRefresh = func() error {
+		return exec.Command("ryoku-gpu", "refresh").Run()
+	}
 )
 
 // planGpuPin turns the tool's verdict into a result. pure over its inputs, so
 // every branch is unit-testable without a real config or GPU.
-func planGpuPin(verdict string, verdictErr error, checkOnly bool, disable, persist func() error) recResult {
+func planGpuPin(verdict string, verdictErr error, checkOnly bool, disable, persist, refresh func() error) recResult {
 	if verdictErr != nil {
 		// No ryoku-gpu on PATH (partial install) or the probe failed: there is
 		// nothing this check can safely audit, and inventing a fault helps no
@@ -74,6 +77,15 @@ func planGpuPin(verdict string, verdictErr error, checkOnly bool, disable, persi
 			return failRes(i18n.T("could not clear the stale GPU render pin: %v (clear it by hand with `ryoku-gpu disable`)"), err)
 		}
 		return fixedRes(i18n.T("cleared the GPU render pin on %s; the discrete GPU can runtime-suspend after the next Hyprland login (switch back with `ryoku-gpu mode performance`)"), slot)
+	case strings.HasPrefix(verdict, "old-cursor"):
+		slot := strings.TrimSpace(strings.TrimPrefix(verdict, "old-cursor"))
+		if checkOnly {
+			return wouldRes(i18n.T("gpu.lua pins %s but still forces software cursors with no monitor on another GPU, so screenshots and screen shares can carry the pointer. `ryoku-gpu refresh` rewrites it to force them only across GPUs, keeping the pin"), slot)
+		}
+		if err := refresh(); err != nil {
+			return failRes(i18n.T("could not rewrite the GPU render pin: %v (rewrite it by hand with `ryoku-gpu refresh`)"), err)
+		}
+		return fixedRes(i18n.T("rewrote the GPU render pin on %s to force software cursors only while a monitor is on another GPU (takes effect on the next Hyprland reload)"), slot)
 	default:
 		return warnRes(i18n.T("ryoku-gpu check-pin answered %q, which this ryoku version does not understand; update ryoku or run `ryoku-gpu status`"), verdict)
 	}
@@ -84,5 +96,5 @@ func reconcileGpuPin(checkOnly bool) recResult {
 		return okRes(i18n.T("the active window manager has no render-pin capability"))
 	}
 	verdict, err := gpuPinVerdict()
-	return planGpuPin(verdict, err, checkOnly, gpuPinDisable, gpuPinPersist)
+	return planGpuPin(verdict, err, checkOnly, gpuPinDisable, gpuPinPersist, gpuPinRefresh)
 }

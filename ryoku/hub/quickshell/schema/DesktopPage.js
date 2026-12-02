@@ -17,6 +17,14 @@ var rows = [{
         "ctl": "sw",
         "src": "shell"
     },{
+        "tab": "Notifications",
+        "group": "DO NOT DISTURB",
+        "key": "notifications.critical_bypass_dnd",
+        "label": "Critical alerts break through",
+        "desc": "Shows notifications an app marks critical, like a pairing request or a dying battery, while Do Not Disturb is on. Game Mode still holds them back",
+        "ctl": "sw",
+        "src": "shell"
+    },{
         "tab": "Clipboard",
         "group": "LAYOUT",
         "key": "clipboard.widthPercent",

@@ -1,6 +1,49 @@
 # Changelog: system/
 
 ## Unreleased
+- **A pairing code shown twice in a row is shown both times.** The agent
+  dropped a display code it had just shown, even after the first request was
+  canceled; a cancel or a new request now starts fresh
+  (`hardware/bluetooth/ryoku-bt-agent`).
+- **Pairing a phone, earbuds or another computer no longer hangs.** Devices that
+  ask the user to compare a passkey (numeric comparison) were never answered:
+  the pairing agent printed the question where nothing could read it, so
+  bluetoothd canceled the pairing after about 30 seconds. The agent now shows a
+  notification with the code and Pair and Cancel buttons,
+  types the answer back, closes the notification when the request is canceled,
+  and shows the code to type on the device when the device asks for one
+  (`hardware/bluetooth/ryoku-bt-agent`, `../tests/bt-agent-confirm.sh`).
+- **Laptops whose lid only shows up under ACPI are recognized on NixOS.**
+  The `/proc/acpi/button/lid` fallback checked with `compgen`, which the bash
+  Nix runs scripts with does not have, so it never matched
+  (`hardware/power/ryoku-hw-laptop`).
+- **The ASUS backlight fix leaves working AMD backlights alone on NixOS.**
+  Its "amdgpu_bl already present" check used `compgen`, which the bash Nix runs
+  scripts with does not have, so it never matched and the boot parameter was
+  added anyway (`hardware/display/ryoku-hw-backlight-fix`).
+- **Switching Wi-Fi to wpa_supplicant keeps Wi-Fi working on NixOS.** The
+  interface checks used `compgen`, which the bash Nix runs scripts with does not
+  have, so no radio got a managed interface back after iwd stopped
+  (`hardware/network/ryoku-wifi-backend`).
+- **GPU detection finds the graphics cards on NixOS.** Its render-node and
+  ACPI lid checks used `compgen`, which the bash Nix runs scripts with does not
+  have, so every GPU was skipped as display-only
+  (`hardware/gpu/ryoku-gpu-detect`).
+- **niri logins no longer log a false config-reload failure.** The session
+  start drops the compositor's "does not support config.reload" notice, which
+  it already treats as success, and still shows the compositor's own error when
+  a reload really fails (`hardware/power/ryoku-power-cutover`,
+  `../tests/power-cutover.sh`).
+- **Game Mode is one click again on boxes with home copies of its helpers.**
+  A `~/.local/bin` copy of `ryoku-game-tune` or `ryoku-wifi-powersave` no
+  longer shadows the packaged one: Game Mode and the helpers' own escalation
+  always run the root-owned `/usr/bin` copy that polkit authorizes, never a
+  user-writable one. `ryoku-dns`, `ryoku-gpu-mux` and `ryoku-docker` escalate
+  the same way, and the dev deploy installs the game tune helper and its rule
+  to `/usr/bin`
+  (`hardware/power/ryoku-game-tune`, `hardware/network/ryoku-dns`,
+  `hardware/gpu/ryoku-gpu-mux`, `containers/ryoku-docker`,
+  `../ryoku/shell/scripts/ryoku-cmd-game-mode`, `../tests/game-mode.sh`).
 - **Bluetooth can turn back on after a legacy rfkill block.** Power-off now
   records the user's choice through BlueZ without soft-blocking platform radio
   switches, while power-on clears old blocks and waits for the controller to

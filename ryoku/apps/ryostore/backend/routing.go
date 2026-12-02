@@ -57,7 +57,10 @@ func runOpen(args []string) error {
 	if len(args) != 1 || !storeSection(args[0]) {
 		return fmt.Errorf("open needs a valid section")
 	}
-	return openConfig("ryostore", "/tmp/ryostore.lock", args[0])
+	// Per-uid lock: a shared /tmp file is created 0644 by the first account
+	// that touched the app and every other account then fails the open with
+	// EACCES, silently. Same-uid stale files reopen fine.
+	return openConfig("ryostore", fmt.Sprintf("/tmp/ryostore-%d.lock", os.Getuid()), args[0])
 }
 
 func runSettings(args []string) error {
@@ -77,7 +80,10 @@ func runSettings(args []string) error {
 	if !ok {
 		return fmt.Errorf("unknown settings category %q", args[0])
 	}
-	return openConfig("hub", "/tmp/ryoku-hub.lock", section)
+	// Same per-uid rule as runOpen: the Hub instance the store opens shares
+	// its single-instance lock with the keybind path, and the name must
+	// carry the uid or a second account opens it EACCES-blind.
+	return openConfig("hub", fmt.Sprintf("/tmp/ryoku-hub-%d.lock", os.Getuid()), section)
 }
 
 // openEditorSection opens the Stage Editor on one catalogue of the focused

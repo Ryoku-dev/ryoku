@@ -477,6 +477,18 @@ restart_shell() {
   return 1
 }
 
+reload_wm_config() {
+  local rc=0 err
+  # rc 4 is a compositor that watches its own config; its notice is not news.
+  err=$("$bindir/ryoku" wm act config.reload 2>&1 >/dev/null) || rc=$?
+  if (( rc == 0 || rc == 4 )); then
+    return 0
+  fi
+  [[ -z $err ]] || printf '%s\n' "$err" >&2
+  say "window-manager config reload failed with exit $rc" >&2
+  return "$rc"
+}
+
 start_session_power_units() {
   local status
   if [ -d /run/systemd/system ]; then
@@ -773,7 +785,7 @@ install -m755 "$here/quickshell/plugins/ryoku-plugins-place" "$bindir/ryoku-plug
 # dev loop puts the current copies on PATH.
 for s in "$here/../rashin/usage"/ryoku-ai-usage \
   "$here/../rashin/usage"/claude-usage "$here/../rashin/usage"/codex-usage \
-  "$here/../rashin/usage"/opencode-usage; do
+  "$here/../rashin/usage"/opencode-usage "$here/../rashin/usage"/grok-usage; do
   install -m755 "$s" "$bindir/${s##*/}"
 done
 say "installed the AI-usage guard and collectors to $bindir"
@@ -871,6 +883,11 @@ if command -v sudo >/dev/null 2>&1; then
   _priv_install "$netdir/50-ryoku-dns.rules" /usr/share/polkit-1/rules.d/50-ryoku-dns.rules 644
   _priv_install "$netdir/ryoku-wifi-powersave" /usr/bin/ryoku-wifi-powersave 755
   _priv_install "$netdir/49-ryoku-wifi-powersave.rules" /usr/share/polkit-1/rules.d/49-ryoku-wifi-powersave.rules 644
+  # Game Mode pkexecs only the root-owned /usr/bin copy, so the dev box needs it
+  # there too; the ~/.local/bin copy is never what polkit authorizes.
+  _priv_install "$here/../../system/hardware/power/ryoku-game-tune" /usr/bin/ryoku-game-tune 755
+  _priv_install "$here/../../system/hardware/power/53-ryoku-game-tune.rules" \
+    /usr/share/polkit-1/rules.d/53-ryoku-game-tune.rules 644
   _priv_install "$netdir/ryoku-network-kill" /usr/bin/ryoku-network-kill 755
   _priv_install "$netdir/55-ryoku-network-kill.rules" /usr/share/polkit-1/rules.d/55-ryoku-network-kill.rules 644
   if [ -d /run/systemd/system ]; then
@@ -1267,6 +1284,12 @@ install -Dm644 "$here/../apps/nautilus/ryoku-stash-menu.py" \
   "$appshare/nautilus-python/extensions/ryoku-stash-menu.py"
 say "installed nautilus stash menu -> $appshare/nautilus-python/extensions"
 
+# Dolphin's Set as Ryoku Wallpaper through ryogami. A user service menu only loads when
+# it is executable; the package's system copy needs no exec bit.
+install -Dm755 "$here/../apps/dolphin/ryoku-set-wallpaper.desktop" \
+  "$appshare/kio/servicemenus/ryoku-set-wallpaper.desktop"
+say "installed dolphin wallpaper menu -> $appshare/kio/servicemenus"
+
 # The compositor config comes from the ACTIVE provider's payload, so a checkout
 # on niri deploys ryoku/niri exactly the way one on Hyprland deploys
 # ryoku/hyprland. `ryoku wm config` is the single source for the config dir name
@@ -1640,9 +1663,8 @@ if (( wm_live && reload )); then
     "$bindir/ryoku-power-cutover" session-bind
     restart_shell
     wm_reload_rc=0
-    "$bindir/ryoku" wm act config.reload >/dev/null || wm_reload_rc=$?
-    if (( wm_reload_rc != 0 && wm_reload_rc != 4 )); then
-      say "window-manager config reload failed with exit $wm_reload_rc" >&2
+    reload_wm_config || wm_reload_rc=$?
+    if (( wm_reload_rc != 0 )); then
       piece_end failed
       exit "$wm_reload_rc"
     fi
@@ -1681,9 +1703,8 @@ if (( wm_live && reload )); then
     "$bindir/ryoku-power-cutover" session-bind
     restart_shell
     wm_reload_rc=0
-    "$bindir/ryoku" wm act config.reload >/dev/null || wm_reload_rc=$?
-    if (( wm_reload_rc != 0 && wm_reload_rc != 4 )); then
-      say "window-manager config reload failed with exit $wm_reload_rc" >&2
+    reload_wm_config || wm_reload_rc=$?
+    if (( wm_reload_rc != 0 )); then
       piece_end failed
       exit "$wm_reload_rc"
     fi

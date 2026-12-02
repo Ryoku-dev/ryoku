@@ -209,7 +209,7 @@ var rows = [
         "tab": "",
         "group": "POINTER",
         "key": "desktop.input.mouseScrollFactor",
-        "label": "Scroll speed",
+        "label": "Wheel scroll speed",
         "desc": "Multiplier on each wheel notch.",
         "ctl": "step",
         "src": "desktop.json",
@@ -283,12 +283,23 @@ var rows = [
         "tab": "",
         "group": "TOUCHPAD",
         "key": "desktop.input.touchScrollFactor",
-        "label": "Scroll speed",
+        "label": "Two-finger scroll speed",
         "desc": "Multiplier on two-finger scroll distance.",
         "ctl": "step",
         "src": "desktop.json",
         "lo": 0.2,
         "hi": 3.0
+    },
+    {
+        "tab": "",
+        "group": "TOUCHPAD",
+        "key": "desktop.input.touchSensitivity",
+        "label": "Touchpad speed",
+        "desc": "Pointer speed on the touchpad; it follows the mouse sensitivity until you set it.",
+        "ctl": "slid",
+        "src": "desktop.json",
+        "lo": -1.0,
+        "hi": 1.0
     },
     {
         "tab": "",
@@ -311,6 +322,15 @@ var rows = [
             "3",
             "4"
         ]
+    },
+    {
+        "tab": "",
+        "group": "TOUCHPAD",
+        "key": "desktop.input.gestures",
+        "label": "Touchpad gestures",
+        "desc": "A 3-finger swipe left or right switches workspace. Any other finger count and direction can close, float, fullscreen, zoom, or open a special workspace.",
+        "ctl": "custom",
+        "src": "desktop.json"
     },
     {
         "tab": "",

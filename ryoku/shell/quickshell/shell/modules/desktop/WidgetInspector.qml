@@ -27,6 +27,9 @@ Item {
     // In the Stage Editor the same inspector body belongs to the drawer. The
     // floating shell stays available for ordinary desktop customization.
     property bool embedded: false
+    // Where the video picker draws. A narrow host such as the Stage drawer
+    // hands its whole page so the chooser is not clipped to this column.
+    property Item pickerHost: insp
     implicitHeight: insp.embedded
         ? tabStrip.implicitHeight + insp.gap + sheet.bodyDesired : 0
     // The live WidgetSlot, so the dock geometry follows the widget as it resizes.
@@ -935,6 +938,7 @@ Item {
 
     MusicVideoPicker {
         id: videoPicker
+        parent: insp.pickerHost
         onChose: (url) => {
             Config.set("musicVideoFile", url);
             Config.set("musicVideo", "custom");

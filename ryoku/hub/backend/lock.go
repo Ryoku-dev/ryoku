@@ -2,15 +2,19 @@ package main
 
 import (
 	"bufio"
+	"context"
 	"encoding/json"
 	"fmt"
+	"maps"
 	"os"
 	"os/exec"
 	"os/user"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
+	"time"
 )
 
 // ryoku-hub lock manages installed qylock skins behind Ryoku Settings. Picking
@@ -149,16 +153,26 @@ func listLockSkinsIn(dir, active, receiptsDir string) LockResponse {
 	// receipt-owned tree (installed as/under a symlink, or nested deeper than it
 	// walks); the receipt is the authoritative record that the product is
 	// installed, so union it in when its Main.qml is actually on disk.
-	for _, slug := range receiptLockSlugs(dir, receiptsDir) {
+	storeIDs := receiptLockSlugs(dir, receiptsDir)
+	for _, slug := range slices.Sorted(maps.Keys(storeIDs)) {
 		if !seen[slug] {
 			seen[slug] = true
 			slugs = append(slugs, slug)
 		}
 	}
+	var storeArt map[string]string
 	skins := make([]LockSkin, 0, len(slugs))
 	for _, slug := range slugs {
 		s := lockSkinFor(dir, slug)
 		s.Active = slug == active
+		// The Store keeps a product's preview as catalogue art and never installs
+		// it, so a downloaded skin borrows the catalogue's copy.
+		if id, ok := storeIDs[slug]; ok && s.Preview == "" {
+			if storeArt == nil {
+				storeArt = lockStoreArt()
+			}
+			s.Preview = storeArt[id]
+		}
 		skins = append(skins, s)
 	}
 	sort.Slice(skins, func(i, j int) bool {
@@ -233,6 +247,7 @@ func lockReceiptsDir() string {
 // installed lockscreen: the destination under the data dir and the files laid
 // down, so the one that is Main.qml pins the slug.
 type lockReceipt struct {
+	ID          string `json:"id"`
 	Destination string `json:"destination"`
 	Files       []struct {
 		Destination string `json:"destination"`
@@ -241,62 +256,100 @@ type lockReceipt struct {
 
 // receiptLockSlugs reads the store's lockscreen receipts under receiptsDir and
 // returns, for each whose Main.qml is present under dir, the slug lock.sh
-// resolves (the directory holding Main.qml, relative to the themes dir). A
-// receipt is proof the product was installed; unioning it with the folder scan
-// keeps a receipt-owned skin listed even when the scan's heuristic misses it, as
-// long as its files are still on disk where the Hub can read them.
-func receiptLockSlugs(dir, receiptsDir string) []string {
+// resolves (the directory holding Main.qml, relative to the themes dir) mapped
+// to the store product id. A receipt is proof the product was installed;
+// unioning it with the folder scan keeps a receipt-owned skin listed even when
+// the scan's heuristic misses it, as long as its files are still on disk where
+// the Hub can read them.
+func receiptLockSlugs(dir, receiptsDir string) map[string]string {
+	slugs := map[string]string{}
 	if receiptsDir == "" {
-		return nil
+		return slugs
 	}
 	entries, err := os.ReadDir(receiptsDir)
 	if err != nil {
-		return nil
+		return slugs
 	}
-	var slugs []string
 	for _, e := range entries {
 		if e.IsDir() || !strings.HasSuffix(e.Name(), ".json") {
 			continue
 		}
-		slug := receiptLockSlug(filepath.Join(receiptsDir, e.Name()))
+		slug, id := receiptLockSkin(filepath.Join(receiptsDir, e.Name()))
 		if slug != "" && fileExists(filepath.Join(dir, filepath.FromSlash(slug), "Main.qml")) {
-			slugs = append(slugs, slug)
+			slugs[slug] = id
 		}
 	}
 	return slugs
 }
 
-// receiptLockSlug turns one receipt file into the slug of the skin it installed,
-// or "" if it is not a themes-dir lockscreen. The slug is the directory holding
-// Main.qml, taken relative to <data>/qylock/themes.
-func receiptLockSlug(receiptPath string) string {
+// receiptLockSkin reads one receipt into the slug of the skin it installed and
+// its product id. The slug is the directory holding Main.qml, taken relative to
+// <data>/qylock/themes; "" if it is not a themes-dir lockscreen.
+func receiptLockSkin(receiptPath string) (string, string) {
 	b, err := os.ReadFile(receiptPath)
 	if err != nil {
-		return ""
+		return "", ""
 	}
 	var r lockReceipt
 	if err := json.Unmarshal(b, &r); err != nil {
-		return ""
+		return "", ""
 	}
 	const prefix = "qylock/themes/"
 	base := filepath.ToSlash(r.Destination)
 	if !strings.HasPrefix(base, prefix) {
-		return ""
+		return "", ""
 	}
 	base = strings.TrimPrefix(base, prefix)
 	if base == "" {
-		return ""
+		return "", ""
 	}
 	for _, f := range r.Files {
 		d := filepath.ToSlash(f.Destination)
 		if d == "Main.qml" {
-			return base
+			return base, r.ID
 		}
 		if sub, ok := strings.CutSuffix(d, "/Main.qml"); ok {
-			return base + "/" + sub
+			return base + "/" + sub, r.ID
 		}
 	}
-	return base
+	return base, r.ID
+}
+
+// lockStoreArt maps each lockscreen product id in the Store's catalogue
+// snapshot to its preview art: a cached file:// copy, else the https source.
+// The Store owns where that snapshot lives, so ask it. A var so tests can stub it.
+var lockStoreArt = func() map[string]string {
+	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+	defer cancel()
+	out, err := exec.CommandContext(ctx, "ryostore", "internal", "snapshot").Output()
+	if err != nil {
+		return nil
+	}
+	b, err := os.ReadFile(strings.TrimSpace(string(out)))
+	if err != nil {
+		return nil
+	}
+	return lockArtFromCatalog(b)
+}
+
+func lockArtFromCatalog(b []byte) map[string]string {
+	var cat struct {
+		Items []struct {
+			ID       string `json:"id"`
+			Category string `json:"category"`
+			Art      string `json:"art"`
+		} `json:"items"`
+	}
+	if json.Unmarshal(b, &cat) != nil {
+		return nil
+	}
+	art := map[string]string{}
+	for _, it := range cat.Items {
+		if it.Category == "lockscreens" && (strings.HasPrefix(it.Art, "file://") || strings.HasPrefix(it.Art, "https://")) {
+			art[it.ID] = it.Art
+		}
+	}
+	return art
 }
 
 func lockSkinFor(dir, slug string) LockSkin {

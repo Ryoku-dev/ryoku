@@ -22,7 +22,7 @@ const catalogueFixture = `[
   { "id": "workspaces", "gid": "G2",  "label": "Workspaces",      "gloss": "間",   "category": "Bar",
     "settings": [
       { "key": "workspaceMode",     "type": "choice", "label": "Shown",            "options": ["active", "5", "10"] },
-      { "key": "workspaceStyle",    "type": "choice", "label": "Marker",           "options": ["default", "numbers", "magic", "kanji", "rings", "aurora", "pacman"] },
+      { "key": "workspaceStyle",    "type": "choice", "label": "Marker",           "options": ["default", "numbers", "magic", "kanji", "rings", "aurora", "pacman", "icons"] },
       { "key": "isolateMonitors",   "type": "toggle", "label": "Isolate monitors" } ] },
   { "id": "status",     "gid": "G3",  "label": "Status",          "visKey": "status",   "desc": "Arch update, tray, notifications" },
   { "id": "memory",     "gid": "G4",  "label": "Memory",          "visKey": "memory" },
@@ -470,6 +470,18 @@ func TestBarWorkspacesIsolateMonitors(t *testing.T) {
 	}
 }
 
+// TestBarWorkspacesIcons selects the icons marker through the catalogue.
+func TestBarWorkspacesIcons(t *testing.T) {
+	d := barTestDaemon(t)
+
+	if got := d.dispatch("bar set workspaces workspaceStyle icons"); got != "ok" {
+		t.Fatalf("bar set workspaceStyle icons: %s", got)
+	}
+	if qs, _ := d.frame(t)["qsbar"].(map[string]any); qs["workspaceStyle"] != "icons" {
+		t.Fatalf("qsbar.workspaceStyle = %v, want icons", qs["workspaceStyle"])
+	}
+}
+
 // TestDockVerbsThroughStore drives the dock verbs and checks the top-level dock
 // object round-trips, keeping the shipped fields the CLI does not touch.
 func TestDockVerbsThroughStore(t *testing.T) {
@@ -504,12 +516,6 @@ func TestDockVerbsThroughStore(t *testing.T) {
 		t.Fatalf("pinned = %v, want [org.kitty]", pinned)
 	}
 
-	// The shipped fields the CLI never sets survive the write.
-	dock, _ := d.frame(t)["dock"].(map[string]any)
-	if dock["magnify"] != true || dock["frost"] != true || dock["revealOnEmpty"] != true || dock["windowPreviews"] != true {
-		t.Fatalf("dock write dropped untouched fields: %+v", dock)
-	}
-
 	if got := d.dispatch("dock unpin org.kitty"); got != "ok" {
 		t.Fatalf("dock unpin: %s", got)
 	}
@@ -518,6 +524,32 @@ func TestDockVerbsThroughStore(t *testing.T) {
 	}
 	if got := d.dispatch("dock edge sideways"); !strings.HasPrefix(got, "err dock") {
 		t.Fatalf("bad edge should error, got %s", got)
+	}
+}
+
+// TestDockVerbKeepsNewerDiskEdits writes one dock key while shell.json on disk
+// holds a hand edit the store has not loaded yet; the edit must survive.
+func TestDockVerbKeepsNewerDiskEdits(t *testing.T) {
+	d := barTestDaemon(t)
+	edited := `{"dock":{"windowPreviews":false,"pinned":["org.kitty"],"magnify":true}}`
+	if err := os.WriteFile(d.settings.path, []byte(edited), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if got := d.dispatch("dock autohide on"); got != "ok" {
+		t.Fatalf("dock autohide: %s", got)
+	}
+	b, err := os.ReadFile(d.settings.path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var disk map[string]any
+	if err := json.Unmarshal(b, &disk); err != nil {
+		t.Fatal(err)
+	}
+	dock, _ := disk["dock"].(map[string]any)
+	pinned := toStringSlice(dock["pinned"])
+	if dock["autohide"] != true || dock["windowPreviews"] != false || dock["magnify"] != true || len(pinned) != 1 {
+		t.Fatalf("dock on disk = %+v, want the hand edit kept and autohide on", dock)
 	}
 }
 

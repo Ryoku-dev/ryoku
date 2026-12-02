@@ -44,7 +44,9 @@ changing a page's look.
     passphrase is rejected, which is how Connections reopens the password row,
     and 3 when the daemon did not run the join (it never answered, with
     nothing touched, or answered with any other error), so Connections joins
-    through nmcli instead.
+    through nmcli instead. An enterprise (802.1X) network adds its username as
+    a second stdin line, and `--eap peap|ttls`, `--phase2`, `--ca-cert` and
+    `--domain` as flags (PEAP with MSCHAPv2 when left out).
   - `ryoku-hub lock list|set|apply-greeter` manages installed qylock themes:
     `list` is the local inventory, `set` writes the in-session preference and
     applies the SDDM greeter, and `apply-greeter` carries the global 12/24-hour

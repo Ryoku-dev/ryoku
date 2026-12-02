@@ -55,6 +55,7 @@ var contractKeys = map[string]bool{
 	"phone":             true,
 	"controls":          true,
 	"batteryAlerts":     true,
+	"audio":             true,
 	"sounds":            true,
 	"gamebar":           true,
 }
@@ -138,6 +139,7 @@ type settings struct {
 	Phone             phoneSettings         `json:"phone"`
 	Controls          controlsSettings      `json:"controls"`
 	BatteryAlerts     batteryAlertsSettings `json:"batteryAlerts"`
+	Audio             audioSettings         `json:"audio"`
 	Sounds            soundsSettings        `json:"sounds"`
 	GameBar           gameBarSettings       `json:"gamebar"`
 }
@@ -174,6 +176,16 @@ type generalSettings struct {
 	ClockFormat24H       bool          `json:"clock_format_24_h"`
 	WeatherLocationQuery locationQuery `json:"weather_location_query"`
 	TemperatureUnit      string        `json:"temperature_unit"`
+}
+
+// audioSettings are global output controls shared by every shell surface and
+// compositor binding, rather than a preference owned by one bar style.
+type audioSettings struct {
+	VolumeStep int `json:"volumeStep"`
+}
+
+func (a *audioSettings) normalize(v *validator) {
+	v.rangeI("audio.volumeStep", &a.VolumeStep, 1, 20)
 }
 
 // locationQuery is the reference's tagged Coordinates|City union flattened to one
@@ -301,6 +313,7 @@ type notificationsSettings struct {
 	NotificationPosition string `json:"notification_position"`
 	PopupWindowMargins   int    `json:"popup_window_margins"`
 	ShowImages           bool   `json:"show_images"`
+	CriticalBypassDnd    bool   `json:"critical_bypass_dnd"`
 }
 
 type wallpaperSettings struct {
@@ -480,7 +493,7 @@ func defaultSettings() *settings {
 			LeftMenuExpansionType:  "AlwaysExpanded",
 			RightMenuExpansionType: "AlwaysExpanded",
 		},
-		Notifications: notificationsSettings{NotificationPosition: "Right", PopupWindowMargins: 0, ShowImages: false},
+		Notifications: notificationsSettings{NotificationPosition: "Right", PopupWindowMargins: 0, ShowImages: false, CriticalBypassDnd: true},
 		Wallpaper:     wallpaperSettings{ContentFit: "Cover", TransitionPreset: "random", VideoEngine: "ryogami", VideoEnabled: true, VideoTranscodeFps: 24, VideoTranscodeWidth: 1920},
 		Ask:           askSettings{Bubble: askBubbleSettings{Enabled: false, X: 0.94, Y: 0.68, Screen: ""}},
 		Phone: phoneSettings{
@@ -508,6 +521,7 @@ func defaultSettings() *settings {
 			Hidden:   []string{},
 		},
 		BatteryAlerts: batteryAlertsSettings{Enabled: true, WarningEnabled: true, CriticalEnabled: true, WarningPercent: 25, CriticalPercent: 10},
+		Audio:         audioSettings{VolumeStep: 5},
 		Sounds:        defaultSoundsSettings(),
 		GameBar: gameBarSettings{
 			Enabled:         true,
@@ -618,6 +632,7 @@ func (s *settings) normalize(strict bool) error {
 	s.Phone.normalize(v)
 	s.Controls.normalize(v)
 	s.BatteryAlerts.normalize(v)
+	s.Audio.normalize(v)
 	s.Sounds.normalize(v)
 	s.GameBar.normalize(v)
 	return v.err
@@ -1013,10 +1028,31 @@ func settingsToMap(s *settings) map[string]any {
 	return m
 }
 
+// openContractKeys are schema namespaces other writers share: their typed
+// fields are validated, and any other key in them is kept as written (the
+// audio object also holds audio.boost, which no schema here models).
+var openContractKeys = map[string]bool{
+	"audio": true,
+}
+
 // writeContract overlays the typed schema namespaces of ns onto full, so a
 // clamped or normalized value is what gets persisted.
 func writeContract(full map[string]any, ns *settings) {
 	for k, v := range settingsToMap(ns) {
+		if openContractKeys[k] {
+			cur, okCur := full[k].(map[string]any)
+			typed, okTyped := v.(map[string]any)
+			if okCur && okTyped {
+				merged := make(map[string]any, len(cur)+len(typed))
+				for kk, vv := range cur {
+					merged[kk] = vv
+				}
+				for kk, vv := range typed {
+					merged[kk] = vv
+				}
+				v = merged
+			}
+		}
 		full[k] = v
 	}
 }
@@ -1063,6 +1099,7 @@ func buildSettings(raw map[string]any, strict bool) (*settings, error) {
 		"phone":             &s.Phone,
 		"controls":          &s.Controls,
 		"batteryAlerts":     &s.BatteryAlerts,
+		"audio":             &s.Audio,
 		"sounds":            &s.Sounds,
 		"gamebar":           &s.GameBar,
 	}
@@ -1331,7 +1368,7 @@ func (s *settingsStore) patch(path string, value json.RawMessage) error {
 	}
 	full := deepCopyMap(diskRaw)
 	contract := contractKeys[segs[0]]
-	if err := setByPath(full, segs, value, !contract); err != nil {
+	if err := setByPath(full, segs, value, !contract || openContractKeys[segs[0]]); err != nil {
 		return err
 	}
 	if err := normalizeDockSettings(full, true); err != nil {

@@ -4,6 +4,7 @@ import (
 	"bufio"
 	"bytes"
 	"encoding/json"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -132,6 +133,8 @@ func TestComposeLastWins(t *testing.T) {
 	store := writeStore(t, `{"desktop":{"appearance":{"borderSize":4,"activeBorder":"#112233","inactiveBorder":"#445566","borderFollowsPalette":false,"animations":true,"blurEnabled":true},"input":{"kbLayout":"de"}}}`)
 
 	got := string(mustCompose(t, loadStore(store)))
+	rashinLock := fmt.Sprintf("rashin-app-%d.lock", os.Getuid())
+	ryovmLock := fmt.Sprintf("ryovm-%d.lock", os.Getuid())
 	want := wm.GeneratedConfigBaselineMarker(wm.ProviderWayfire, []byte(baseline)) + "\n" + generatedHeader + `
 [core]
 vwidth = 5
@@ -282,19 +285,18 @@ fingers = 3
 
 [window-rules]
 ryoku_builtin_nautilus = on created if app_id is "org.gnome.Nautilus" then set geometry_ppt 4 6 92 88
-ryoku_builtin_hub = on created if title is "Ryoku Settings" then maximize
+ryoku_builtin_hub = on created if app_id is "ryoku-hub" then maximize
 ryoku_builtin_rashin = on created if title is "Rashin" then set geometry_ppt 4 6 92 88
 ryoku_builtin_phone_tools = on created if title contains "ryoku-phone-" then set geometry_ppt 31 6 38 88
 ryoku_builtin_update = on created if app_id is "dev.ryoku.update" then set geometry_ppt 4 6 92 88
-ryoku_builtin_ryostore_title = on created if title is "Ryostore" then set geometry_ppt 4 6 92 88
-ryoku_builtin_ryovm = on created if title is "ryovm" then set geometry_ppt 4 6 92 88
+ryoku_builtin_ryovm = on created if app_id is "ryovm" then set geometry_ppt 4 6 92 88
 ryoku_builtin_ryoport_ssh = on created if app_id is "dev.ryoku.ryoport_ssh" then set geometry_ppt 20 24 60 52
-ryoku_builtin_ryostore_app = on created if app_id is "ryostore" then set geometry_ppt 15 17 70 66
+ryoku_builtin_ryostore_app = on created if app_id is "ryostore" then set geometry_ppt 4 6 92 88
 ryoku_builtin_rashin_setup = on created if app_id is "ryoku-rashin-setup" then set geometry_ppt 15 17 70 66
 ryoku_builtin_looking_glass = on created if app_id is "looking-glass-client" then set geometry_ppt 4 6 92 88
 ryoku_builtin_qemu_lower = on created if app_id is "qemu" then set geometry_ppt 4 6 92 88
 ryoku_builtin_qemu_upper = on created if app_id is "Qemu" then set geometry_ppt 4 6 92 88
-ryoku_builtin_welcome = on created if title is "Welcome to Ryoku" then set geometry_ppt 4 6 92 88
+ryoku_builtin_welcome = on created if app_id is "ryoku-welcome" then set geometry_ppt 4 6 92 88
 ryoku_builtin_chromium_sharebar = on created if app_id is "" & title contains "is sharing" then assign_workspace 4 1
 
 [animate]
@@ -428,7 +430,7 @@ command_shell_launcher = ryoku-shell launcher
 binding_shell_launcher = <super> KEY_SPACE
 command_shell_ask = ryoku-shell ask
 binding_shell_ask = <alt> KEY_SPACE
-command_shell_rashin = ryoku-summon Rashin flock -n -o /tmp/rashin-app.lock rashin-app
+command_shell_rashin = ryoku-summon Rashin flock -n -o /tmp/` + rashinLock + ` rashin-app
 binding_shell_rashin = <super> <alt> KEY_SPACE
 command_shell_cheatsheet = ryoku-shell cheatsheet
 binding_shell_cheatsheet = <super> KEY_K
@@ -442,7 +444,7 @@ command_shell_wallpaper = ryogami wallpaper ui
 binding_shell_wallpaper = <super> KEY_W
 command_shell_wallpaper_random = ryogami wallpaper random
 binding_shell_wallpaper_random = <super> <shift> KEY_W
-command_shell_ryovm = ryoku-summon ryovm env QML_IMPORT_PATH="$HOME/.local/lib/qt6/qml" QML2_IMPORT_PATH="$HOME/.local/lib/qt6/qml" flock -n -o /tmp/ryovm.lock qs -c ryovm
+command_shell_ryovm = ryoku-summon ryovm env QML_IMPORT_PATH="$HOME/.local/lib/qt6/qml" QML2_IMPORT_PATH="$HOME/.local/lib/qt6/qml" flock -n -o /tmp/` + ryovmLock + ` qs -c ryovm
 binding_shell_ryovm = <super> <shift> KEY_V
 command_shell_clipboard = ryoku-shell clipboard
 binding_shell_clipboard = <super> KEY_V
@@ -484,9 +486,9 @@ command_media_next = playerctl next
 always_binding_media_next = KEY_NEXTSONG
 command_media_prev = playerctl previous
 always_binding_media_prev = KEY_PREVIOUSSONG
-command_hardware_brightness_up = ryoku-cmd-brightness +5
+command_hardware_brightness_up = ryoku-cmd-brightness up
 repeatable_binding_hardware_brightness_up = KEY_BRIGHTNESSUP
-command_hardware_brightness_down = ryoku-cmd-brightness -5
+command_hardware_brightness_down = ryoku-cmd-brightness down
 repeatable_binding_hardware_brightness_down = KEY_BRIGHTNESSDOWN
 command_hardware_touchpad_toggle = ryoku-wm-wayfire act input.touchpad toggle
 always_binding_hardware_touchpad_toggle = KEY_TOUCHPAD_TOGGLE
@@ -1006,7 +1008,7 @@ func TestStoreSectionsEmitted(t *testing.T) {
 	    "input": {
 	      "kbLayout": "br", "kbVariant": "nodeadkeys", "kbOptions": "ctrl:nocaps",
 	      "repeatRate": 31, "repeatDelay": 275,
-	      "sensitivity": 0.4, "accelProfile": "flat", "leftHanded": true,
+	      "sensitivity": 0.4, "touchSensitivity": -0.2, "accelProfile": "flat", "leftHanded": true,
 	      "mouseNaturalScroll": true, "mouseScrollFactor": 1.5,
 	      "naturalScroll": false, "touchScrollFactor": 1.25,
 	      "tapToClick": false, "tapAndDrag": false, "clickfinger": true,
@@ -1042,7 +1044,7 @@ func TestStoreSectionsEmitted(t *testing.T) {
 		"kb_repeat_delay = 275",
 		"mouse_cursor_speed = 0.4",
 		"mouse_accel_profile = flat",
-		"touchpad_cursor_speed = 0.4",
+		"touchpad_cursor_speed = -0.2",
 		"touchpad_accel_profile = flat",
 		"left_handed_mode = true",
 		"mouse_natural_scroll = true",
@@ -1236,7 +1238,7 @@ func TestApplyWritesCustomSettingsWindowRule(t *testing.T) {
 		t.Fatalf("written = %v, want wayfire.ini", rep.Written)
 	}
 	config := readGen(t, dir, "wayfire.ini")
-	want := `ryoku_builtin_hub = on created if title is "Ryoku Settings" then set geometry_ppt 25 25 50 50`
+	want := `ryoku_builtin_hub = on created if app_id is "ryoku-hub" then set geometry_ppt 25 25 50 50`
 	if !strings.Contains(config, want) {
 		t.Fatalf("custom settings window rule missing %q:\n%s", want, config)
 	}

@@ -179,7 +179,13 @@ Item {
     readonly property var animPresetLabels: pg.animPresets.map(p => p.label)
     function animPresetLabel(id) { for (var i = 0; i < pg.animPresets.length; i++) if (pg.animPresets[i].id === id) return pg.animPresets[i].label; return "Ryoku"; }
     function animPresetId(label) { for (var i = 0; i < pg.animPresets.length; i++) if (pg.animPresets[i].label === label) return pg.animPresets[i].id; return "ryoku"; }
-    function setAnimPreset(id) { pg.animPreset = id; animPresetSet.command = ["ryoku-hub", "desktop", "anim-preset", id]; animPresetSet.running = true; }
+    function setAnimPreset(id) {
+        if (animPresetSet.running || id === pg.animPreset)
+            return;
+        pg.animPreset = id;
+        animPresetSet.command = ["ryoku-hub", "desktop", "anim-preset", id];
+        animPresetSet.running = true;
+    }
 
     Process {
         id: animPresetGet
@@ -187,7 +193,15 @@ Item {
         running: true
         stdout: StdioCollector { onStreamFinished: { try { var d = JSON.parse(this.text); if (d && d.preset) pg.animPreset = d.preset; } catch (e) {} } }
     }
-    Process { id: animPresetSet }
+    Process {
+        id: animPresetSet
+        onExited: function(code) {
+            if (code !== 0)
+                animPresetGet.running = true;
+            if (pg.hub)
+                pg.hub.refreshHyprDefaults();
+        }
+    }
 
     // ── curves model ────────────────────────────────────────────────────────
     function curvesArr() { var a = pg.hv("wm.hyprland.anim.curves"); return Array.isArray(a) ? a : []; }
@@ -284,6 +298,25 @@ Item {
             if (pg.liveAnims[j].leaf === leaf)
                 return { "leaf": leaf, "enabled": pg.liveAnims[j].enabled, "speed": pg.liveAnims[j].speed, "bezier": pg.liveAnims[j].bezier, "style": pg.liveAnims[j].style };
         return { "leaf": leaf, "enabled": true, "speed": 1, "bezier": "", "style": "" };
+    }
+    function overridden(leaf) { return pg.itemsArr().some(i => i.leaf === leaf); }
+    function resetItem(leaf) { pg.he("wm.hyprland.anim.items", pg.itemsArr().filter(i => i.leaf !== leaf)); }
+    readonly property var windowLeaves: pg.liveAnims.map(a => a.leaf).filter(l => l.indexOf("windows") === 0)
+    readonly property bool curveOnWindows: pg.windowLeaves.every(l => pg.itemOf(l).bezier === pg.selectedCurve)
+    // One draft write for every window animation; each keeps its speed, style
+    // and switch, so only the curve changes.
+    function applyCurve(name) {
+        const arr = pg.itemsArr().slice();
+        for (const leaf of pg.windowLeaves) {
+            const cur = pg.itemOf(leaf);
+            const next = { "leaf": leaf, "enabled": cur.enabled, "speed": cur.speed, "bezier": name, "style": cur.style };
+            const at = arr.findIndex(i => i.leaf === leaf);
+            if (at >= 0)
+                arr[at] = next;
+            else
+                arr.push(next);
+        }
+        pg.he("wm.hyprland.anim.items", arr);
     }
     function upsertItem(leaf, key, val) {
         var cur = pg.itemOf(leaf);
@@ -738,7 +771,7 @@ Item {
                     width: parent.width
                     leftPadding: Tokens.s4; rightPadding: Tokens.s4
                     topPadding: Tokens.s3; bottomPadding: Tokens.s1
-                    text: I18n.tr("The window animation personality: how windows, workspaces and layers move. Picking one reloads Hyprland; your curve tweaks below still apply on top.")
+                    text: I18n.tr("The window animation personality: how windows, workspaces and layers move. Picking one reloads Hyprland; animations you changed under Advanced keep your values on top.")
                     color: Tokens.inkMuted; font.family: Tokens.ui
                     font.pixelSize: Tokens.fSmall; wrapMode: Text.WordWrap
                 }
@@ -753,6 +786,17 @@ Item {
                         options: pg.animPresetLabels
                         current: pg.animPresetLabel(pg.animPreset)
                         onChose: (l) => pg.setAnimPreset(pg.animPresetId(l))
+                    }
+                }
+                SettingRow {
+                    anchors.left: parent.left; anchors.right: parent.right
+                    visible: pg.itemsArr().length > 0
+                    label: I18n.tr("Your animations")
+                    desc: I18n.tr("%1 kept over the preset").arg(pg.itemsArr().length)
+                    Btn {
+                        anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter
+                        text: I18n.tr("RESET ALL")
+                        onAct: pg.he("wm.hyprland.anim.items", [])
                     }
                 }
             }
@@ -810,13 +854,22 @@ Item {
                                 id: curveSel
                                 anchors.left: parent.left
                                 anchors.verticalCenter: parent.verticalCenter
-                                width: Math.max(180, parent.width - newBtn.width - delBtn.width - 2 * Tokens.s2)
+                                width: Math.max(180, parent.width - applyBtn.width - newBtn.width - delBtn.width - 3 * Tokens.s2)
                                 heading: I18n.tr("Curve")
                                 ph: I18n.tr("no curves")
                                 opts: pg.curveNames()
                                 current: pg.selectedCurve
                                 onActivated: pg.openPicker(I18n.tr("Curve"), curveSel.opts, curveSel.current, function (k) { curveSel.picked(k); })
                                 onPicked: (k) => pg.selectedCurve = k
+                            }
+                            Btn {
+                                id: applyBtn
+                                anchors.right: newBtn.left
+                                anchors.rightMargin: Tokens.s2
+                                anchors.verticalCenter: parent.verticalCenter
+                                text: I18n.tr("APPLY TO WINDOWS")
+                                armed: pg.selectedCurve !== "" && !pg.curveOnWindows
+                                onAct: pg.applyCurve(pg.selectedCurve)
                             }
                             Btn {
                                 id: newBtn
@@ -1084,11 +1137,13 @@ Item {
                         readonly property var it: pg.itemOf(ar.leaf)
                         readonly property var styleOpts: pg.styleOptionsFor(ar.leaf)
                         readonly property bool on: !!ar.it.enabled
+                        readonly property bool overridden: pg.overridden(ar.leaf)
                         readonly property real innerWidth: Math.max(0, width - 2 * Tokens.s4)
                         readonly property real minimumNameWidth: 6 * Tokens.s4
                         readonly property real minimumPickWidth: 6 * Tokens.s4
                         readonly property int pickerCount: ar.styleOpts.length > 0 ? 2 : 1
                         readonly property real fixedControlsWidth: animSwitch.implicitWidth + speedStep.implicitWidth
+                            + (ar.overridden ? resetLeaf.implicitWidth + Tokens.s3 : 0)
                         readonly property real pickWidth: Math.min(bezP.implicitWidth, Math.max(ar.minimumPickWidth,
                             Math.floor((ar.innerWidth - ar.fixedControlsWidth - (ar.pickerCount + 1) * Tokens.s3) / ar.pickerCount)))
                         readonly property bool stackControls: ctl.implicitWidth + ar.minimumNameWidth + Tokens.s3 > ar.innerWidth
@@ -1133,6 +1188,14 @@ Item {
                                 : Math.round((ar.height - height) / 2)
                             spacing: Tokens.s3
 
+                            Btn {
+                                id: resetLeaf
+                                anchors.verticalCenter: parent.verticalCenter
+                                visible: ar.overridden
+                                compact: true
+                                text: I18n.tr("RESET")
+                                onAct: pg.resetItem(ar.leaf)
+                            }
                             Sw {
                                 id: animSwitch
                                 anchors.verticalCenter: parent.verticalCenter

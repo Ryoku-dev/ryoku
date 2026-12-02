@@ -1,8 +1,117 @@
 # Changelog: ryoku/
 
 ## Unreleased
+- **Grok's weekly meter drops an old reading once a newer one says otherwise.**
+  A newer non-weekly or ended allowance in Grok's log let the collector fall
+  back to the last weekly reading it had kept, so a spent week could keep
+  showing as full; the meter's corners follow the style too
+  (`rashin/usage/grok-usage`).
+- **Codex limits come from OpenCode only when you turn it on.** The Codex CLI's
+  own login answers first, and reading through OpenCode's ChatGPT login is a
+  QS Bar switch (Widgets, AI usage, off by default); its token only ever goes
+  to ChatGPT (`rashin/usage/codex-usage`).
+
+### Added
+- **The AI usage Codex card reads its 5 h and weekly limits from OpenCode.**
+  When OpenCode is signed in to ChatGPT, the card shows both windows as bars
+  and does not need the Codex CLI; Codex's own login remains the fallback. The
+  Codex bar chip shows both percentages and their reset countdowns.
+### Changed
+- **The brightness keys move by the step Ryoku Settings names.** The media-key
+  binds on Hyprland, niri and Wayfire pass `up`/`down` instead of a literal 5,
+  so changing the step needs no compositor reload or config rewrite; the
+  explicit `+N`/`-N` forms still work for scripts
+  (`hyprland/modules/binds.lua`, `wm/niri/config_binds.go`,
+  `wm/wayfire/config_binds.go`).
+
+### Added
+- **The AI usage widget tracks Grok.** A new `grok-usage` collector sums the
+  Grok CLI's finished turns from its local session logs, once each, into the
+  same cache the other agents use, and reads the weekly plan limit (percent
+  used, reset and tier, as `/usage` shows it) from the last reading Grok's CLI
+  logged. Grok gets a bar chip ("Grok 5% · 5d 4h") and a panel card with the
+  weekly meter and pace, tokens and API value today, the last seven days and a
+  per-model breakdown. With no current reading the chip shows today's tokens
+  instead. Tick it under Widgets, AI usage, Tools (`rashin/usage/`,
+  `shell/services/AiUsage.qml`, `qsbar`, `orpheus`).
+
+### Added
+- **The touchpad has its own pointer speed (#945).** `desktop.input.touchSensitivity`
+  sets it apart from the mouse; unset, it follows the mouse sensitivity, so
+  nothing changes until it is moved. niri and Wayfire write it into their
+  touchpad block; Hyprland, which has only one global sensitivity, pushes it
+  to each touchpad as a per-device override at login and after every reload
+  (`wm/hyprland/act.go`, `hyprland/modules/touchpad.lua`).
 
 ### Fixed
+- **Ryotunes 1.2.8 opens floating again, and its mini player stays tiled.**
+  The app now maps with its own `ryotunes` app id instead of Quickshell's, so
+  the rule that matched Quickshell plus the title stopped firing; Hyprland and
+  Wayfire match the `ryotunes` app id with the `Ryotunes` title now
+  (`hyprland/modules/window_rules.lua`, `wm/wayfire/config_rules.go`).
+- **Ryoku Settings, Ryostore, Ryovm and the welcome window open at their size
+  in any language (#981).** Hyprland, niri and Wayfire placed them by their
+  window title, which the interface language translates, so on a non-English
+  desktop they opened tiled; the rules match each app's own app id now
+  (`hyprland/modules/window_rules.lua`, `wm/niri/config_rules.go`,
+  `wm/wayfire/config_rules.go`). niri also floats Ryostore and Ryovm at
+  1180x760, as Hyprland does.
+- **Opening the Ryogami wallpaper picker opts out of MangoHud (#903).**
+  MangoHud's Vulkan layer hooks into Qt Multimedia's FFmpeg device initialization
+  during card video previews and crashes; the picker now starts with `DISABLE_MANGOHUD=1`
+  (`shell/ryogami/daemon/process.go`).
+- **Dolphin's Ryoku entry reads "Set as Ryoku Wallpaper".** A Ryoku session
+  also lists Plasma's own "Set as Wallpaper", so the two had the same name; the
+  Ryoku one is told apart now, and a very long file name imports on drives
+  without hard links (`apps/dolphin/`, `shell/ryogami/daemon/library_import.go`).
+- **Dolphin's Set as Wallpaper sets the Ryoku wallpaper.** Plasma's own action
+  asks the Plasma shell over D-Bus, so on a Ryoku session it failed with "The
+  name is not activatable". A service menu now runs the new
+  `ryogami wallpaper import`, which copies the picture into the wallpaper
+  library so it shows up in the picker, then sets it. The menu entry is hidden
+  in a Plasma session, so Plasma's own action keeps working there
+  (`apps/dolphin/`, `shell/ryogami/`).
+- **Ryostore opens floating at the size it was designed for.** Its Hyprland
+  rules shared a name, so the title rule was replaced by a class rule that
+  matched nothing, and Wayfire's app-id rule carried a smaller geometry than
+  the title one; now that the store has a stable app id, both compositors float
+  it as designed (`hyprland/modules/window_rules.lua`,
+  `wm/wayfire/config_rules.go`).
+- **Displays names the screen a mirrored display copies.** Hyprland reports a
+  mirror's source as a monitor number, so the MIRROR OF field read "None" on a
+  display that was mirroring, and an Apply saved that number, which can point
+  at another screen after a replug. The Hyprland provider now reports the
+  source output's name (`wm/hyprland/watch.go`).
+- **A critical notification now shows through Do Not Disturb.** The shell held
+  back every popup and chime while Do Not Disturb was on, so a notification the
+  user has to act on, such as a Bluetooth pairing code or the critical battery
+  alert, never appeared and timed out unseen. Critical notifications pass
+  Do Not Disturb now; Game Mode, which turns it on to keep popups off a
+  fullscreen game, still holds back everything. Normal and low notifications
+  are held back as before, and the Python bar follows the same rule for its
+  popups and its sound. Nomarchy keeps its own, narrower rule for what passes
+  Do Not Disturb, and the shell's sound follows it (`shell/services/Notifs.qml`,
+  `shell/services/Config.qml`, the
+  Python bar's `Notification.qml` and `NotificationPopups.qml`,
+  `../tests/notification-sounds.qml`).
+- **The launcher draws fog as a cloud over mist lines, like Shima (#922).**
+  It showed three bare lines while Shima showed a fogged cloud for the same
+  weather; the launcher now uses the pill's fogged-cloud glyph.
+- **The Music widget's video and GIF chooser fits the Stage drawer (#1000).**
+  It opened at a fixed desktop size inside the narrow drawer and was cut
+  off; it now covers the drawer page and shrinks its card to fit.
+- **Section eyebrows stay inside their card in longer languages (#958).**
+  The now-playing popout and the weather card cut a long translated label
+  short with an ellipsis instead of letting it run over the next column.
+- **A missing profile picture no longer fills the shell log (#977).** The
+  avatar looks for each picture quietly before loading it, so an account
+  without one logs nothing, and a picture saved later as `~/.face` shows up
+  without a restart.
+- **AI translation and the language tools work from the installed package.**
+  `/usr/bin/ryoku-i18n` looked for its language table at `/usr/langs.json`
+  and crashed; an installed copy now reads `/usr/share/ryoku/i18n`, where the
+  package lays the table and the catalog, while a checkout keeps using its
+  own tree (`i18n/tools/sync.py`).
 - **The battery readout follows the real charge on two-battery laptops.** The
   bar widget, the battery popout and the low-battery alerts bound to the first
   battery UPower lists, which its controller can park at 99 % "Not charging"
@@ -198,8 +307,18 @@
 - **Vesktop keeps following wallpaper changes.** Palette updates preserve the
   QuickCSS file inode so Vencord's file watcher continues receiving changes
   after the first update (`palette-bridge/vesktop/quickcss.sh`).
+- **Rashin's agent pointer says whose notes folders it means.** The block it
+  writes into each agent's instructions named `memory/` and `journal/` without
+  saying they are the vault's, which read as the agent's own memory store; it
+  now names both as vault folders, and the docs example matches the block the
+  code writes (`rashin/backend/`).
 
 ### Added
+- **Critical alerts can stay behind Do Not Disturb.** Settings › Desktop ›
+  Notifications has a "Critical alerts break through" switch, on by default.
+  Turned off, Do Not Disturb holds back critical notifications too, as it did
+  before (`shell/services/Notifs.qml`, `hub/quickshell/schema/DesktopPage.js`,
+  `shell/ipc/settings.go`).
 - **Ryogami offers opt-in Spotify styling and palette bridge controls.**
   Integrations > Palette bridge adds neutral Spotify styling, accent strength,
   surface brightness, separate sidebar/player/card tint, independent button,

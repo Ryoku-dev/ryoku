@@ -139,7 +139,8 @@ symlink_path() {
 
 gpu_has_render_node() {
   # KMS-only devices can expose cardN and connectors but cannot render frames.
-  compgen -G "$1/device/drm/renderD[0-9]*" >/dev/null
+  local nodes=("$1"/device/drm/renderD[0-9]*)
+  [[ -e ${nodes[0]} ]]
 }
 
 classify() {
@@ -294,7 +295,8 @@ is_laptop() {
   if grep -qsi 'Lid Switch' /sys/class/input/event*/device/name 2>/dev/null; then
     return 0
   fi
-  [[ -d /proc/acpi/button/lid ]] && compgen -G '/proc/acpi/button/lid/*' >/dev/null && return 0
+  local lids=(/proc/acpi/button/lid/*)
+  [[ -e ${lids[0]} ]] && return 0
   return 1
 }
 
@@ -380,6 +382,20 @@ slot_drives_screen() {
   for conn in "$DRM_ROOT/$card"-*; do
     [[ -r $conn/status ]] || continue
     [[ "$(<"$conn/status")" == "connected" ]] && return 0
+  done
+  return 1
+}
+
+# A monitor connected to any GPU but the renderer gets its cursor across GPUs.
+other_slot_drives_screen() {
+  local path base slot
+  for path in "$DRM_ROOT"/card[0-9]*; do
+    [[ -d $path ]] || continue
+    base="$(basename "$path")"
+    [[ $base == *-* ]] && continue
+    slot="$(gpu_field "$path" PCI_SLOT_NAME)"
+    [[ -n $slot && $slot != "$1" ]] || continue
+    slot_drives_screen "$slot" && return 0
   done
   return 1
 }

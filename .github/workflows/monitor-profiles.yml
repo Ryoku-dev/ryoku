@@ -5,21 +5,24 @@ name: Monitor profiles
 # survives a connector rename, and display persistence across a reboot / a
 # power-cycled TV (absent output, drifting serial, renamed connector).
 # fixture mode -> no compositor needed.
-# tests/monitor-profiles.sh, tests/monitor-persist.sh.
+# tests/monitor-profiles.sh, tests/monitor-persist.sh,
+# tests/monitor-identical-edid.sh.
 
 on:
   pull_request:
     paths:
-      - 'system/hardware/display/ryoku-monitor'
+      - 'ryoku/hyprland/scripts/ryoku-monitor'
       - 'tests/monitor-profiles.sh'
       - 'tests/monitor-persist.sh'
+      - 'tests/monitor-identical-edid.sh'
   push:
     branches:
       - main
     paths:
-      - 'system/hardware/display/ryoku-monitor'
+      - 'ryoku/hyprland/scripts/ryoku-monitor'
       - 'tests/monitor-profiles.sh'
       - 'tests/monitor-persist.sh'
+      - 'tests/monitor-identical-edid.sh'
   workflow_dispatch:
 
 permissions:
@@ -47,3 +50,7 @@ jobs:
       - name: Run monitor-persist test
         shell: bash
         run: bash tests/monitor-persist.sh
+
+      - name: Run monitor-identical-edid test
+        shell: bash
+        run: bash tests/monitor-identical-edid.sh

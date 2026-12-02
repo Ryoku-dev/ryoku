@@ -1164,7 +1164,7 @@ ShellRoot {
             root.shutter();
             Spawn.run(["sh", "-c",
                 "mkdir -p \"$1\"; cp -- \"$2\" \"$3\"; date +%s%N > \"$1/.poke\"; "
-                + "flock -n -o /tmp/ryopin.lock qs -c ryopin >/dev/null 2>&1 &",
+                + "flock -n -o /tmp/ryopin-$(id -u).lock qs -c ryopin >/dev/null 2>&1 &",
                 "sh", root.pinDir, "/tmp/ryoshot-pin.png", path]);
             root.quitSoon();
         });

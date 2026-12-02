@@ -193,15 +193,15 @@ var inputEmitted = map[string]bool{
 	"kbLayout": true, "kbVariant": true, "kbOptions": true, "numlockByDefault": true,
 	"followMouse": true, "sensitivity": true, "accelProfile": true, "leftHanded": true,
 	"mouseNaturalScroll": true, "mouseScrollFactor": true, "naturalScroll": true,
-	"touchScrollFactor": true, "tapToClick": true, "middleClickPaste": true,
+	"touchScrollFactor": true, "touchSensitivity": true, "tapToClick": true, "middleClickPaste": true,
 	"tapAndDrag": true, "clickfinger": true, "middleEmulation": true,
 	"disableWhileTyping": true, "repeatRate": true, "repeatDelay": true,
 }
 
 func inputReason(leaf string) string {
 	switch leaf {
-	case "workspaceSwipe", "swipeFingers", "swipeInvert", "swipeCreateNew", "swipeDistance":
-		return "niri's touchpad workspace gesture is built in and takes no finger count, distance, inversion or create-new."
+	case "workspaceSwipe", "swipeFingers", "swipeInvert", "swipeCreateNew", "swipeDistance", "gestures":
+		return "niri's touchpad workspace gesture is built in and takes no finger count, distance, inversion or per-gesture action."
 	}
 	return "niri has no matching input control."
 }

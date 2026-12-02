@@ -1352,7 +1352,11 @@ Item {
         rect.width: 1
         rect.height: 1
 
-        onAnchoring: {
+      }
+
+      Connections {
+        target: tooltipWindow.anchor
+        function onAnchoring() {
           var target = root.tooltipTarget
           if (!root.targetBelongsToWindow(target, barWindow)) return
 

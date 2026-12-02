@@ -3,7 +3,7 @@
 
 Name:           ryoku-cursor-material
 Version:        1.0.0
-Release:        2%{?dist}
+Release:        3%{?dist}
 Summary:        Material Bibata cursor following the Ryoku accent
 License:        GPL-3.0-or-later AND MIT
 URL:            https://github.com/SakibShahariar/material-bibata-cursor

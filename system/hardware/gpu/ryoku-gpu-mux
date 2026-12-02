@@ -129,7 +129,7 @@ mux_write() {
     return 1
   fi
   if command -v pkexec >/dev/null 2>&1; then
-    exec pkexec "$(readlink -f "$0")" "${ORIG_ARGV[@]}"
+    exec pkexec /usr/bin/ryoku-gpu-mux "${ORIG_ARGV[@]}"
   fi
   printf '%s\n' "$val" | sudo tee "$_mux_value_file" >/dev/null
 }

@@ -2,7 +2,19 @@
 
 ## Unreleased
 
+### Changed
+- `audio/ryoku-volume`: **the volume keys step by a setting.** The grid comes
+  from `audio.volumeStep` in shell.json (1 to 20 percent, 5 shipped, the same
+  key and range as #927), so Ryoku Settings and the keys agree and one number
+  replaces the five-point literal. The old 65 to 67 detour before 70 is gone:
+  every press lands on the grid, and `qsbar.audioBoost` still caps the range at
+  150%.
+
 ### Added
+- `audio/ryoku-volume`: **the shared output-volume step is configurable.** The
+  helper reads the Hub's 1-20% setting, keeps the existing five-point curve by
+  default, and saves changes through `ryoku-shell`. Covered by
+  `tests/ryoku-volume.sh`.
 - `bluetooth/ryoku-bt-agent`: **the pairing agent no longer floods the journal
   (#869).** The agent unit ran an interactive `bluetoothctl`, so every
   advertising packet from every nearby device during a scan became a journal
@@ -14,6 +26,16 @@
   a microphone (the mic is then not offered), `mic on` goes back to the default,
   and plain `mic` prints the current choice. It is a saved WirePlumber setting,
   so it survives restarts and updates. Covered by `tests/bt-audio-codec.sh`.
+- `power/ryoku-clamshell`: **run on AC with the lid closed (#906).** With the
+  new `ryoku-power lid set keepRunningOnAc true` opt-in, a non-docked close on
+  AC locks the session through `ryoku-shell` and blanks the internal panel
+  through the window-manager seam's `output.power` action instead of
+  suspending; opening the lid restores it without changing the saved layout.
+  Battery always suspends, an unconfirmed lock falls back to the secure suspend
+  transaction, and unplugging AC while the lid is shut suspends at once.
+  `ryoku-clamshell lid sync` applies the same policy on a config reload with
+  the lid already shut. Covered by `tests/clamshell-policy.sh` and
+  `tests/power.sh`.
 - `audio/ryoku-media`: **one toggle per media tap.** Runs `playerctl` and drops
   a second call within 200 ms, for headphones that send play and pause together.
 - `display/ryoku-monitor`: **a hand-entered resolution is forced, not ignored.**
@@ -30,6 +52,32 @@
   headless one exits at once.
 
 ### Fixed
+- `power/ryoku-power`: **PCIe power saving no longer fails over and over on
+  firmware that keeps it (#1013).** When the firmware does not hand ASPM to
+  Linux, the kernel refuses every policy change, even from root, yet the policy
+  still reads, so Settings offered a choice that always failed with a raw
+  "write error: Operation not permitted". The refusal now says the firmware
+  keeps the setting, and the setting is hidden until the kernel, its command
+  line or the BIOS changes (`../tests/power.sh`).
+- `audio/ryoku-volume`: **a sink that reports a rounded level no longer stalls
+  the volume keys (#910).** Some sinks read back one point above what was set
+  (65 reports 66), so volume down computed the same level again and took extra
+  presses to move. A reported level within one point of the step grid now snaps
+  onto it before stepping, for steps of 4 and up; a value genuinely between
+  levels still moves one step in that direction, and the 100% cap and the 150%
+  boost limit are unchanged. Covered by `tests/key-steps.sh`.
+- `gpu/ryoku-gpu`: **a pinned desktop keeps hardware cursors.** Every pinned
+  multi-GPU box forced software cursors, for monitors wired to a GPU other than
+  the renderer, even with no such monitor. A software cursor is painted into
+  every captured frame, so screenshots could show it. `gpu.lua` now forces them
+  only while `ryoku-gpu other-screen` finds a monitor connected to another GPU,
+  once the config has loaded and on every hotplug: unplugging the last such
+  monitor restores the cursor setting the config chose (Hyprland's default or
+  a `user.lua` choice) without a restart. Covered by `tests/gpu-pin-policy.sh`.
+  Existing pins get it too: `ryoku-gpu check-pin` reports a pin that still
+  forces them as `old-cursor`, and `ryoku doctor` (run by `ryoku update`)
+  rewrites it with `ryoku-gpu refresh`, which keeps its devices, mode and any
+  `RYOKU_GPU_FORCE` override.
 - `network/ryoku-dns`: **the DNS picker changes DNS where systemd-resolved
   does the lookups.** NetworkManager stores `[global-dns]` but does not apply it
   with its systemd-resolved backend, so every connection kept the DNS its

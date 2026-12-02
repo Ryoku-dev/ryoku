@@ -79,6 +79,13 @@ Item {
     // settings draft, and re-read after a flip so the switch shows what the
     // compositor actually did. Only wired where the compositor can toggle a pad.
     property bool touchpadOn: true
+    // a laptop opens the touchpad card; a desktop keeps it folded
+    property bool hasTouchpad: false
+    Process {
+        running: true
+        command: ["grep", "-qi", "touchpad", "/proc/bus/input/devices"]
+        onExited: (code) => pg.hasTouchpad = code === 0
+    }
     Process {
         id: touchpadStatus
         running: false
@@ -765,7 +772,26 @@ Item {
             && JSON.stringify(pg.hv("desktop.input.kbOptions")) === JSON.stringify(pg.cv("desktop.input.kbOptions"));
     }
 
-    readonly property bool swipeOn: pg.hv("desktop.input.workspaceSwipe") === true
+    // The gesture list belongs to a provider whose defaults carry it. Wayfire
+    // still writes the swipe toggle and the finger count, and must keep those
+    // rows when this list is absent.
+    readonly property bool gestureListOn: {
+        var input = pg.hub && pg.hub.hyprDefaults && pg.hub.hyprDefaults.desktop
+            && pg.hub.hyprDefaults.desktop.input;
+        return !!(input && input.gestures !== undefined) && Settings.modelsKey("desktop.input.gestures");
+    }
+    readonly property bool swipeOn: {
+        if (pg.hv("desktop.input.workspaceSwipe") === true)
+            return true;
+        var g = pg.hv("desktop.input.gestures");
+        if (!Array.isArray(g))
+            return false;
+        for (var i = 0; i < g.length; i++) {
+            if (g[i] && g[i].enabled && g[i].action === "workspace")
+                return true;
+        }
+        return false;
+    }
 
     // ── the catalogue overlay (filtered pick over the runtime xkb lists) ─────
     property var catList: null            // [{ code, name }] while open, else null
@@ -822,10 +848,18 @@ Item {
         property int stepBy: 1
         property bool asInt: false
         property bool gate: true
+        // an unset value shows this path's instead, the one it follows
+        property string followPath: ""
 
+        function read(get) {
+            if (!pg.hub || !st.path)
+                return undefined;
+            var v = get(st.path);
+            return (v === undefined || v === null) && st.followPath ? get(st.followPath) : v;
+        }
         readonly property int optCount: st.opts.length
-        readonly property var rawV: (pg.hub && st.path) ? pg.hub.hyprVal(st.path) : undefined
-        readonly property var rawD: (pg.hub && st.path) ? pg.hub.hyprCommittedVal(st.path) : undefined
+        readonly property var rawV: st.read(pg.hub ? pg.hub.hyprVal : null)
+        readonly property var rawD: st.read(pg.hub ? pg.hub.hyprCommittedVal : null)
         readonly property real numV: Number(st.rawV) || 0
         readonly property real numD: Number(st.rawD) || 0
 
@@ -1290,12 +1324,12 @@ Item {
                     path: "desktop.input.sensitivity"
                     ctl: "slid"; lo: -1; hi: 1; sc: 100; dec: 2
                     label: I18n.tr("Sensitivity")
-                    desc: I18n.tr("Pointer speed offset; 0 is default.")
+                    desc: I18n.tr("Pointer speed offset; 0 is default. The touchpad has its own below.")
                 }
                 Setting {
                     path: "desktop.input.mouseScrollFactor"
                     ctl: "slid"; lo: 0.2; hi: 3; sc: 10; dec: 1; unit: "×"
-                    label: I18n.tr("Scroll speed")
+                    label: I18n.tr("Wheel scroll speed")
                     desc: I18n.tr("Multiplier on each wheel notch.")
                 }
                 Setting {
@@ -1489,8 +1523,8 @@ Item {
             SettingCard {
                 width: body.colWidth
                 title: I18n.tr("TOUCHPAD")
-                expanded: false
-                summary: I18n.tr("TAP, SCROLL, SWIPE")
+                expanded: pg.hasTouchpad
+                summary: I18n.tr("SPEED, TAP, SCROLL, SWIPE")
 
                 // The touchpad lock, the FN touchpad key's job, as a switch. A
                 // live seam action rather than a saved setting, so it applies at
@@ -1516,6 +1550,19 @@ Item {
                 }
                 Setting {
                     divider: true
+                    path: "desktop.input.touchSensitivity"
+                    followPath: "desktop.input.sensitivity"
+                    ctl: "slid"; lo: -1; hi: 1; sc: 100; dec: 2
+                    label: I18n.tr("Touchpad speed")
+                    desc: I18n.tr("Pointer speed on the touchpad; follows Sensitivity until you move it.")
+                }
+                Setting {
+                    path: "desktop.input.touchScrollFactor"
+                    ctl: "slid"; lo: 0.2; hi: 3; sc: 10; dec: 1; unit: "×"
+                    label: I18n.tr("Two-finger scroll speed")
+                    desc: I18n.tr("Multiplier on two-finger scroll.")
+                }
+                Setting {
                     path: "desktop.input.naturalScroll"
                     ctl: "sw"
                     label: I18n.tr("Natural scroll")
@@ -1552,23 +1599,32 @@ Item {
                     desc: I18n.tr("Press left and right together for a middle click.")
                 }
                 Setting {
-                    path: "desktop.input.touchScrollFactor"
-                    ctl: "slid"; lo: 0.2; hi: 3; sc: 10; dec: 1; unit: "×"
-                    label: I18n.tr("Scroll speed")
-                    desc: I18n.tr("Multiplier on two-finger scroll.")
-                }
-                Setting {
                     path: "desktop.input.workspaceSwipe"
                     ctl: "sw"
+                    gate: !pg.gestureListOn
                     label: I18n.tr("Swipe between workspaces")
                     desc: I18n.tr("A horizontal swipe slides to the next workspace.")
                 }
                 Setting {
                     path: "desktop.input.swipeFingers"
-                    ctl: "seg"; asInt: true; gate: pg.swipeOn
+                    ctl: "seg"; asInt: true; gate: !pg.gestureListOn && pg.swipeOn
                     opts: [{ "key": 3, "label": "3" }, { "key": 4, "label": "4" }]
                     label: I18n.tr("Swipe fingers")
                     desc: I18n.tr("How many fingers count as a workspace swipe.")
+                }
+                Loader {
+                    id: gestureEditor
+                    width: parent.width
+                    visible: pg.gestureListOn
+                    source: visible ? "GestureEditor.qml" : ""
+                    onLoaded: {
+                        if (!item)
+                            return;
+                        item.width = Qt.binding(() => gestureEditor.width);
+                        item.hub = Qt.binding(() => pg.hub);
+                    }
+                    implicitHeight: item ? item.implicitHeight : 0
+                    height: implicitHeight
                 }
                 Setting {
                     path: "desktop.input.swipeInvert"

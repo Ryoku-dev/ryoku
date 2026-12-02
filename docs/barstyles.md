@@ -173,7 +173,7 @@ Its settings use the `orpheus` namespace in `shell.json`:
 | `actions` | subset of `launcher`, `ask`, `overview`, `clipboard`, `capture`, `wallpaper`, `hub` | `["launcher","capture","clipboard"]` | Choose shortcut actions. |
 | `trayLimit` | `3` to `12` | `6` | Set the visible tray item limit. |
 | `statusItems` | subset of `wifi`, `bluetooth`, `volume`, `mic` | all four | Choose the icons in the Controls module. |
-| `aiTools` | subset of `claude`, `codex`, `opencode` | all three | Choose which coding agents the AI usage module counts. Modules page, AI usage. An empty list hides the module. |
+| `aiTools` | subset of `claude`, `codex`, `opencode`, `grok` | all four | Choose which coding agents the AI usage module counts. Modules page, AI usage. An empty list hides the module. Grok's weekly limit is the last reading its CLI logged (open `grok` to refresh it); tokens and API value come from its local sessions. |
 | `aiAlertAt` | `50` to `100` | `80` | Share of a window at which the AI usage icon turns to the alert colour. |
 
 The name is Orpheus, the musician of Greek myth whose lyre moved rivers and
@@ -838,6 +838,11 @@ over the same `Ryoku.Ui` form kit the rest of Ryoku Settings uses.
 | Dock | 台 | the app dock: enabled, edge, autohide, magnify, labels, frost, pinned apps |
 | Community | 有志 | installed third-party bar widgets and adding from git or Ryostore |
 
+In QS Bar, the Codex card shows the 5-hour and weekly limits as two bars, and
+the Codex chip shows both percentages and their reset countdowns. The Codex
+CLI's own login answers first; with Codex limits from OpenCode turned on (off by
+default), OpenCode's ChatGPT login answers when the CLI has nothing.
+
 Open it from the bar logo, or from a terminal or a keybind with `ryoku-shell bar
 settings [route]`. Picker style lives on the Bar route; desktop widgets are
 edited in place from the wallpaper's right-click menu (Widgets). Session and
@@ -893,6 +898,18 @@ includes Serpantinum's clock variants, calculator, unit and currency
 converters, launcher web search, notes, app-limit views, widget undo and redo,
 shared media watchers and the 2.3.1 media, lyrics and blue-light fixes.
 Existing `python.*` settings remain valid.
+
+Ryoku adds an **Agent usage** module (`agents`) that Serpantinum does not have.
+It reads `AiUsage`, the same caches the QS Bar's AI widget uses, and shows each
+agent with data as its mark and the percentages of its general limit windows,
+coloured by how close the limit is and dimmed when stale. A click opens the
+`agents` popup (`agents/AgentsPopup.qml`): per agent, a bar for every window of
+every bucket with its reset countdown and clock time, a pace marker and line
+when `AiUsage.pace` has one, today's tokens and rate, the per-model totals a
+collector reports, and a Monday-first chart of the current week. A middle click
+refreshes. Shared formatting lives in the `AgentsFormat` singleton, strings
+under `agents` in the language catalogs, and the module hides itself when no
+agent has data. It is not in the default layout.
 
 The media module carries Serpantinum's later **Hide when nothing is playing**
 option (`python.bar.mediaHideWhenIdle`, upstream `b4e470a`). Ryoku adds two

@@ -3,6 +3,7 @@ package main
 import (
 	"encoding/json"
 	"fmt"
+	"os"
 	"strconv"
 	"strings"
 
@@ -165,14 +166,14 @@ func shippedBinds() map[string]niriBind {
 		// Shell
 		"shell.launcher":          {action: spawnArgs("ryoku-shell", "launcher")},
 		"shell.ask":               {action: spawnArgs("ryoku-shell", "ask")},
-		"shell.rashin":            {action: spawnSh("ryoku-summon Rashin flock -n -o /tmp/rashin-app.lock rashin-app")},
+		"shell.rashin":            {action: spawnSh(fmt.Sprintf("ryoku-summon Rashin flock -n -o /tmp/rashin-app-%d.lock rashin-app", os.Getuid()))},
 		"shell.cheatsheet":        {action: spawnArgs("ryoku-shell", "cheatsheet")},
 		"shell.gamebar":           {action: spawnArgs("ryoku-shell", "gamebar"), ignoreInhibitor: true},
 		"shell.lock":              {action: spawnArgs("ryoku-shell", "lock")},
 		"shell.quicksettings":     {action: spawnArgs("ryoku-shell", "quicksettings"), ignoreInhibitor: true},
 		"shell.wallpaper":         {action: spawnArgs("ryogami", "wallpaper", "ui")},
 		"shell.wallpaperRandom":   {action: spawnArgs("ryogami", "wallpaper", "random")},
-		"shell.ryovm":             {action: spawnSh("ryoku-summon ryovm " + wm.QmlEnv + " flock -n -o /tmp/ryovm.lock qs -c ryovm")},
+		"shell.ryovm":             {action: spawnSh(fmt.Sprintf("ryoku-summon ryovm "+wm.QmlEnv+" flock -n -o /tmp/ryovm-%d.lock qs -c ryovm", os.Getuid()))},
 		"shell.clipboard":         {action: spawnArgs("ryoku-shell", "clipboard")},
 		"shell.visualizer":        {action: spawnArgs("ryoku-shell", "visualizer")},
 		"shell.visualizerOverlay": {action: spawnArgs("ryoku-shell", "visualizer-overlay")},
@@ -198,8 +199,8 @@ func shippedBinds() map[string]niriBind {
 		"media.prev":       {action: spawnArgs("playerctl", "previous")},
 
 		// Hardware
-		"hardware.brightnessUp":   {action: spawnArgs("ryoku-cmd-brightness", "+5")},
-		"hardware.brightnessDown": {action: spawnArgs("ryoku-cmd-brightness", "-5")},
+		"hardware.brightnessUp":   {action: spawnArgs("ryoku-cmd-brightness", "up")},
+		"hardware.brightnessDown": {action: spawnArgs("ryoku-cmd-brightness", "down")},
 		"hardware.touchpadToggle": {action: spawnArgs("ryoku-wm-niri", "act", "input.touchpad", "toggle")},
 		"hardware.touchpadOn":     {action: spawnArgs("ryoku-wm-niri", "act", "input.touchpad", "on")},
 		"hardware.touchpadOff":    {action: spawnArgs("ryoku-wm-niri", "act", "input.touchpad", "off")},

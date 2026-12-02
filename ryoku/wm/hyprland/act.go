@@ -437,6 +437,12 @@ func touchpad(args []string) error {
 		// Login and reload re-enable every pad (the state is a runtime override,
 		// not config), so a stored off is pushed back. A reload stays silent; at
 		// login the lock is named once, so a pad left off is never a mystery.
+		// The pads' own speed is a runtime override too, so it is pushed back first.
+		if names, err := touchpadNames(); err == nil {
+			if lua := padSpeedLua(loadStore(desktopStorePath()).Input, names); lua != "" {
+				_ = evalLua(lua)
+			}
+		}
 		if !touchpadOff() {
 			return nil
 		}
@@ -489,6 +495,20 @@ func setPads(enable bool) (found bool, err error) {
 		found = true
 	}
 	return found, nil
+}
+
+// padSpeedLua gives every touchpad its own pointer speed. Hyprland has only the
+// global input:sensitivity, so a touchpad speed is a per-device override, which
+// needs each pad's name; with none stored the pads follow the global value.
+func padSpeedLua(in Input, pads []string) string {
+	if in.TouchSensitivity == nil {
+		return ""
+	}
+	var b strings.Builder
+	for _, name := range pads {
+		fmt.Fprintf(&b, "hl.device({ name = %s, sensitivity = %s })\n", luaStr(name), luaNum(*in.TouchSensitivity))
+	}
+	return b.String()
 }
 
 // touchpadNames lists every touchpad libinput exposes. Its device name carries

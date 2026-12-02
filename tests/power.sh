@@ -46,6 +46,7 @@ mk_aspm() { mkdir -p "$(dirname "$1")"; printf '%s\n' "$2" >"$1"; }  # <file> <c
 rp() { # <ps> <aspm> <cfg> <laptop:1|0> [args...]
   local ps="$1" aspm="$2" cfg="$3" lap="$4"; shift 4
   RYOKU_POWER_SUPPLY_DIR="$ps" RYOKU_ASPM_POLICY_FILE="$aspm" \
+    RYOKU_ASPM_LOCK_FILE="${aspm_lock:-$tmp/aspm-lock-unused}" \
     RYOKU_POWER_CONFIG="$cfg" RYOKU_ASSUME_LAPTOP="$lap" \
     RYOKU_CPU_DIR="$tmp/no-cpu" RYOKU_PLATFORM_PROFILE_FILE="$tmp/no-pp/platform_profile" \
     RYOKU_SHELL_BIN="$shell_stub" "$helper" "$@"
@@ -254,6 +255,57 @@ jq -e '.cpu.maxFreqPct == {min:20,max:100,current:100}' <<<"$capsJ" >/dev/null \
 jq -e '(has("battery")|not) and (has("aspm")|not)' <<<"$capsJ" >/dev/null \
   || fail "capabilities emitted battery/aspm whose sources were absent"
 
+# --- closed-lid policy: off by default, boolean, one key, siblings kept -------
+cfgP="$tmp/cfgP/power.json"; mkdir -p "$(dirname "$cfgP")"
+printf '{"chargeLimit":80}\n' >"$cfgP"
+# A false value is still a successful read: `jq -e` would treat it as failure.
+lid_get() { # <key>
+  local out
+  out="$(rp "$nops" "$noaspm" "$cfgP" 1 lid get "$1")" ||
+    fail "lid get $1 exited nonzero"
+  printf '%s\n' "$out"
+}
+[[ "$(lid_get keepRunningOnAc)" == false ]] \
+  || fail "lid keepRunningOnAc did not default to false"
+jq -e '.keepRunningOnAc == false' <(rp "$nops" "$noaspm" "$cfgP" 1 lid get) >/dev/null \
+  || fail "lid get did not print the default policy object"
+rp "$nops" "$noaspm" "$cfgP" 1 lid set keepRunningOnAc true \
+  || fail "lid set rejected true"
+jq -e '.lid.keepRunningOnAc == true and .chargeLimit == 80' "$cfgP" >/dev/null \
+  || fail "lid set did not persist true or dropped a sibling key"
+[[ "$(lid_get keepRunningOnAc)" == true ]] \
+  || fail "lid get did not read back true"
+# A stored false must survive a merge: jq `//` would flip it back to the default.
+rp "$nops" "$noaspm" "$cfgP" 1 lid set keepRunningOnAc false \
+  || fail "lid set rejected false"
+[[ "$(lid_get keepRunningOnAc)" == false ]] \
+  || fail "a stored false was merged back to the default"
+if rp "$nops" "$noaspm" "$cfgP" 1 lid set keepRunningOnAc yes >/dev/null 2>&1; then
+  fail "lid set accepted a non-boolean value"
+fi
+if rp "$nops" "$noaspm" "$cfgP" 1 lid set bogus true >/dev/null 2>&1; then
+  fail "lid set accepted an unknown key"
+fi
+[[ "$(lid_get keepRunningOnAc)" == false ]] \
+  || fail "a rejected lid set still wrote the config"
+
+# Malformed JSON must not be clobbered by a failed lid set.
+cfgCorrupt="$tmp/cfgCorrupt/power.json"; mkdir -p "$(dirname "$cfgCorrupt")"
+printf 'not valid json\n' >"$cfgCorrupt"
+if rp "$nops" "$noaspm" "$cfgCorrupt" 1 lid set keepRunningOnAc true >/dev/null 2>&1; then
+  fail "lid set succeeded on malformed json config"
+fi
+[[ "$(<"$cfgCorrupt")" == "not valid json" ]] \
+  || fail "lid set corrupted malformed config on jq failure"
+
+# A desktop has no lid, so capabilities omit the policy entirely.
+capsP="$(rp "$nops" "$noaspm" "$cfgP" 1 capabilities --json)"
+jq -e '.lid == {"keepRunningOnAc":false}' <<<"$capsP" >/dev/null \
+  || fail "capabilities did not report the closed-lid policy on a laptop"
+capsP="$(rp "$nops" "$noaspm" "$cfgP" 0 capabilities --json)"
+jq -e '(has("lid")|not)' <<<"$capsP" >/dev/null \
+  || fail "capabilities emitted a closed-lid policy on a desktop"
+
 # --- profile set: validates against live caps, persists, preserves siblings ---
 cpuK="$tmp/cpuK"; mk_cpu "$cpuK" 2
 ppK="$tmp/ppK/platform_profile"; mkdir -p "$(dirname "$ppK")"
@@ -412,6 +464,53 @@ PATH="$stubN:$PATH" RYOKU_CPU_DIR="$cpuO" \
   "$helper" apply-profile balanced \
   || fail "converged apply-profile did not exit 0"
 [[ ! -e $markerO ]] || fail "converged apply-profile invoked pkexec"
+
+# --- firmware-held ASPM (#1013): a refusal hides the setting, never retries ----
+# The kernel answers EPERM to every policy write, root included, when the
+# firmware keeps ASPM. The escalated run reports that as exit 3; the caller then
+# reports the policy unsupported for this kernel and firmware.
+if (( EUID != 0 )); then
+  stubF="$tmp/stubF"; mkdir -p "$stubF"; pkexec_calls="$tmp/pkexec-calls-F"
+  cat >"$stubF/pkexec" <<EOF
+#!/usr/bin/env bash
+echo x >>"$pkexec_calls"
+echo "ryoku-power: this computer's firmware keeps PCIe power saving under its own control" >&2
+exit 3
+EOF
+  chmod +x "$stubF/pkexec"
+  aspmF2="$tmp/aspmF2/policy"; mk_aspm "$aspmF2" '[default] performance powersave powersupersave'
+  chmod 0444 "$aspmF2"
+  psF2="$tmp/psF2"; mk_batt "$psF2" 80
+  cfgF2="$tmp/cfgF2/power.json"; mkdir -p "$(dirname "$cfgF2")"
+  aspm_lock="$tmp/stateF/ryoku/aspm-firmware-locked"
+  json="$(PATH="$stubF:$PATH" rp "$psF2" "$aspmF2" "$cfgF2" 1 status --json)"
+  [[ $(jq -r .aspm_supported <<<"$json") == true ]] || fail "a fresh machine hid ASPM"
+  rc=0; PATH="$stubF:$PATH" rp "$psF2" "$aspmF2" "$cfgF2" 1 aspm set powersave 2>"$tmp/errF" || rc=$?
+  (( rc == 3 )) || fail "a firmware-refused aspm set exited $rc, not 3"
+  grep -q firmware "$tmp/errF" || fail "the refusal did not say the firmware holds ASPM"
+  [[ -s $aspm_lock ]] || fail "a firmware refusal was not remembered"
+  json="$(PATH="$stubF:$PATH" rp "$psF2" "$aspmF2" "$cfgF2" 1 status --json)"
+  [[ $(jq -r .aspm_supported <<<"$json") == false ]] || fail "status still offers firmware-held ASPM"
+  PATH="$stubF:$PATH" rp "$psF2" "$aspmF2" "$cfgF2" 1 capabilities | jq -e 'has("aspm") | not' >/dev/null \
+    || fail "capabilities still offer firmware-held ASPM"
+  printf '{"aspm":"powersave"}\n' >"$cfgF2"
+  PATH="$stubF:$PATH" rp "$psF2" "$aspmF2" "$cfgF2" 1 apply || fail "apply failed on firmware-held ASPM"
+  [[ $(wc -l <"$pkexec_calls") == 1 ]] || fail "firmware-held ASPM was escalated again"
+  printf 'an older kernel\n' >"$aspm_lock"
+  json="$(PATH="$stubF:$PATH" rp "$psF2" "$aspmF2" "$cfgF2" 1 status --json)"
+  [[ $(jq -r .aspm_supported <<<"$json") == true ]] || fail "a lock from another kernel or firmware still hid ASPM"
+
+  # the escalated side: a write the kernel refuses exits 3 and leaves no lock as
+  # root. A zero file-size limit stands in for EPERM; reads still work.
+  aspmE2="$tmp/aspmE2/policy"; mk_aspm "$aspmE2" '[default] performance powersave'
+  rm -f "$aspm_lock"
+  out="$( (trap '' XFSZ; ulimit -f 0
+    PKEXEC_UID="$(id -u)" rp "$psF2" "$aspmE2" "$cfgF2" 1 aspm set powersave 2>&1); echo "rc=$?")"
+  [[ $out == *"rc=3" ]] || fail "a refused escalated aspm write did not exit 3: $out"
+  [[ $out == *firmware* ]] || fail "a refused escalated aspm write did not name the firmware: $out"
+  [[ ! -e $aspm_lock ]] || fail "the escalated run wrote the caller's lock"
+  unset aspm_lock
+fi
 
 # --- the real user config was never created or modified -----------------------
 now="absent"; [[ -e $realcfg ]] && now="$(cksum <"$realcfg")"

@@ -2,7 +2,7 @@
 set -uo pipefail
 
 if [[ ${1:-} != --wrapper-locked ]]; then
-  exec flock -n -o /tmp/ryoshot.lock "$0" --wrapper-locked "$@"
+  exec flock -n -o "/tmp/ryoshot-$(id -u).lock" "$0" --wrapper-locked "$@"
 fi
 shift
 

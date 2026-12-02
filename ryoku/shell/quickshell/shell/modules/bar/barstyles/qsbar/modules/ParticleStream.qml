@@ -167,7 +167,7 @@ Item {
             var wsn7 = ws7 ? Number(ws7.name) : -1
             lastWsId = isFinite(wsn7) && wsn7 > 0 ? wsn7 : -1
             root.setReactorFastTick7()
-            Qt.callLater(function() { root.announceReactorArmed7() })
+            Qt.callLater(function() { if (root) root.announceReactorArmed7() })
         }
         if (mode === 8) {
             animating8 = true
@@ -209,7 +209,7 @@ Item {
             animating7 = ambientField7
             canvas.paintTick = ambientField7 ? ambientIdleTick7 : reactorFrameTick7
             root.requestFrame()
-            Qt.callLater(function() { root.announceReactorArmed7() })
+            Qt.callLater(function() { if (root) root.announceReactorArmed7() })
         } else if (mode === 8) {
             animating8 = true
             quoteWake8.stop()

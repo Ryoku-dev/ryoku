@@ -116,9 +116,19 @@ must also verify with the Ryoku release key and pass a
 container. A missing or changed input digest, missing binary, untrusted
 signature, or incompatible dependency rebuilds the whole upstream spec.
 
-Ryoku-tree specs always rebuild because their source and release metadata follow
-the current Ryoku commit. Reused RPM bytes are copied unchanged and are not
-signed again. The build log lists reused upstream packages and packages built
+Ryoku-tree specs are recorded the same way. A new Ryoku commit changes their
+version, so they rebuild on every push; a rerun of the same release tag reuses
+them. Reused RPM bytes are copied unchanged and are not signed again.
+
+## Hyprland plugins
+
+Plugin specs require the exact Hyprland build they compiled against, and carry
+it in their Release (`1.hyprland0.57.2_3.fc45`), so a rebuild for a new
+Hyprland is a new, newer package rather than new bytes under an old name.
+`fedora-hyprland-rebuild.yml` compares the published plugins with the
+`sdegler/hyprland` COPR every six hours and republishes a channel whose plugins
+pin an older build: the stable release tag with `force_release`, or
+`unstable-dev`. The build log lists reused upstream packages and packages built
 in the current run.
 
 ## Repository build

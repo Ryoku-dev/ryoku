@@ -172,7 +172,7 @@ phinger-cursors	phinger-cursors	extra	repo=ryoku
 picocom	picocom	optional	
 pipewire	pipewire	desktop	
 pipewire-alsa	alsa-pipewire	desktop	
-pipewire-audio	-	desktop	Included in Void pipewire.
+pipewire-audio	libspa-bluetooth	desktop	
 pipewire-pulse	-	desktop	Included in Void pipewire.
 plasma-integration	plasma-integration	optional	
 playerctl	playerctl	desktop	

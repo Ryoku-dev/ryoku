@@ -317,11 +317,13 @@ supervise_restart() {
 }
 
 reload_wm_config() {
-  local rc=0
-  ryoku wm act config.reload >/dev/null || rc=$?
+  local rc=0 err
+  # rc 4 is a compositor that watches its own config; its notice is not news.
+  err=$(ryoku wm act config.reload 2>&1 >/dev/null) || rc=$?
   if (( rc == 0 || rc == 4 )); then
     return 0
   fi
+  [[ -z $err ]] || printf '%s\n' "$err" >&2
   log "window-manager config reload failed with exit $rc" >&2
   return "$rc"
 }
