@@ -39,9 +39,12 @@ delivered() {
 }
 
 # A compositor payload file is delivered when a package/installer/deploy names it
-# (or its tree), or when the dev deploy's generic active-provider swap covers it:
-# deploy.sh copies ../$wm_name/. for whichever provider `ryoku wm config` reports,
-# so every provider registered in the seam's delivery map rides that one path.
+# (or its tree), or when it is part of the committed payload the dev deploy's
+# generic active-provider swap ships: deploy.sh copies ../$wm_name/. for whichever
+# provider `ryoku wm config` reports, and a clean-checkout package copies the same
+# committed tree. The credit is limited to git-tracked files so an untracked file
+# planted in the working tree, which no clean-checkout package would carry, is
+# reported as an orphan instead of riding the wholesale swap.
 wm_delivered() {
 	local p="umbriel/${1#*/umbriel/}"
 	while :; do
@@ -49,7 +52,8 @@ wm_delivered() {
 		[[ $p == umbriel/* ]] || break
 		p="$(dirname "$p")"
 	done
-	grep -Fq 'cp -a "$here/../$wm_name/." "$staging/"' ryoku/shell/deploy.sh &&
+	git ls-files --error-unmatch "$1" >/dev/null 2>&1 &&
+		grep -Fq 'cp -a "$here/../$wm_name/." "$staging/"' ryoku/shell/deploy.sh &&
 		grep -Fq 'ProviderUmbriel:' ryoku/wm/detect.go
 }
 
