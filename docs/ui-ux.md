@@ -647,7 +647,8 @@ type.*
   the region's own dominant colours rather than a downscale, so nothing under it
   can be reconstructed; press its key again for a solid block. Spotlight dims the
   rest of the shot and magnifies its lens. Copy text runs the region through
-  `ryoku-cmd-ocr`. `?` lists every key.
+  `ryoku-cmd-ocr` in the session language, so a Chinese capture copies Chinese
+  instead of Latin noise. `?` lists every key.
 - **ryopin** the pinned shot: `Ctrl+P` in ryoshot lifts the finished image onto
   the desktop as a floating always-on-top card that outlives ryoshot. Drag it,
   scroll to resize, hover it for edit, copy, path and close.

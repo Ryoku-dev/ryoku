@@ -2,25 +2,97 @@
 # Select a screen region, OCR it with tesseract, and copy the recognized text to
 # the clipboard. Self-contained: grim + slurp + tesseract + wl-copy. Optional
 # --file IMAGE skips the region grab and recognizes an existing image.
+# --lang LANG (or RYOKU_OCR_LANG) picks the tesseract language; otherwise the
+# session locale decides and English is the fallback.
 set -euo pipefail
 
 app="OCR"
 need() { command -v "$1" >/dev/null 2>&1 || { notify-send -u normal "$app" "$1 is not installed"; exit 1; }; }
 
-input_file=""
-if [[ ${1:-} == "--file" ]]; then
-  [[ -n ${2:-} ]] || { notify-send -u critical "$app" "Missing image path"; exit 2; }
-  input_file="$2"; shift 2
-fi
-(( $# == 0 )) || { notify-send -u critical "$app" "Usage: ryoku-cmd-ocr [--file IMAGE]"; exit 2; }
+cleanup=()
+trap 'for f in "${cleanup[@]}"; do rm -rf "$f"; done' EXIT
+
+input_file=""; lang=""
+while (( $# )); do
+  case "$1" in
+    --file)
+      [[ -n ${2:-} ]] || { notify-send -u critical "$app" "Missing image path"; exit 2; }
+      input_file="$2"; shift 2 ;;
+    --lang)
+      [[ -n ${2:-} ]] || { notify-send -u critical "$app" "Missing language"; exit 2; }
+      lang="$2"; shift 2 ;;
+    *)
+      notify-send -u critical "$app" "Usage: ryoku-cmd-ocr [--file IMAGE] [--lang LANG]"; exit 2 ;;
+  esac
+done
 
 for c in tesseract wl-copy notify-send; do need "$c"; done
 
+# tesseract has no locale of its own: without -l it always runs the eng model, and
+# Chinese text comes back as Latin-looking garbage instead of an error.
+if [[ -z $lang ]]; then
+  lang="${RYOKU_OCR_LANG:-}"
+fi
+if [[ -z $lang ]]; then
+  case "${LC_ALL:-${LC_CTYPE:-${LANG:-}}}" in
+    zh_TW*|zh_HK*|zh_MO*) lang="chi_tra" ;;
+    zh*)                  lang="chi_sim" ;;
+    ja*)                  lang="jpn" ;;
+    ko*)                  lang="kor" ;;
+    *)                    lang="eng" ;;
+  esac
+fi
+# Keep eng in the list: captures are usually mixed, and the primary model wins
+# only for the glyphs it knows.
+[[ +$lang+ == *+eng+* ]] || lang="$lang+eng"
+
+IFS='+' read -r -a wanted <<<"$lang"
+
+# A model lives in the system tessdata or in a user-level pack, so resolve each
+# one where it exists. tesseract reads a single directory, so models from both
+# places are linked into one private directory below.
+tessdata="${RYOKU_OCR_TESSDATA:-${XDG_DATA_HOME:-$HOME/.local/share}/ryoku-ocr/tessdata}"
+# The models are linked from here, and a link is resolved from the directory that
+# holds it, so a relative override has to become absolute first.
+[[ $tessdata == /* ]] || tessdata="$PWD/$tessdata"
+langs_out="$(tesseract --list-langs 2>/dev/null || true)"
+sysdir="$(printf '%s\n' "$langs_out" | head -n1 | cut -d'"' -f2)"
+[[ -d $sysdir ]] || sysdir=""
+kept=(); missing=(); srcs=(); from_user=0
+for l in "${wanted[@]}"; do
+  if [[ -n $tessdata && -r $tessdata/$l.traineddata ]]; then
+    kept+=("$l"); srcs+=("$tessdata/$l.traineddata"); from_user=1
+  elif [[ -n $sysdir && -r $sysdir/$l.traineddata ]]; then
+    kept+=("$l"); srcs+=("$sysdir/$l.traineddata")
+  else
+    missing+=("$l")
+  fi
+done
+
+# A missing primary model is reported, not replaced by eng: running the English model
+# over Chinese used to look like a bad capture instead of a missing package.
+if (( ${#kept[@]} == 0 )) || [[ ${kept[0]} != "${wanted[0]}" ]]; then
+  notify-send -u normal "$app" "No OCR data for ${wanted[0]}; install its tesseract language data"
+  exit 0
+fi
+langs="$(IFS=+; printf '%s' "${kept[*]}")"
+
+tess_args=()
+if (( from_user )); then
+  tessdir="$(mktemp -d "${XDG_RUNTIME_DIR:-/tmp}/ryoku-ocr-tessdata.XXXXXX")"
+  cleanup+=("$tessdir")
+  for i in "${!kept[@]}"; do ln -s "${srcs[$i]}" "$tessdir/${kept[$i]}.traineddata"; done
+  tess_args=(--tessdata-dir "$tessdir")
+fi
+
+if (( ${#missing[@]} )); then
+  notify-send -u normal "$app" "No OCR data for ${missing[*]}, using $langs"
+fi
 tmp="$input_file"
 if [[ -z $tmp ]]; then
   for c in grim slurp; do need "$c"; done
   tmp="$(mktemp "${XDG_RUNTIME_DIR:-/tmp}/ryoku-ocr.XXXXXX.png")"
-  trap 'rm -f "$tmp"' EXIT
+  cleanup+=("$tmp")
 fi
 
 if [[ -n $input_file ]]; then
@@ -33,7 +105,23 @@ else
 fi
 
 # Command substitution trims trailing newlines.
-text="$(tesseract "$tmp" - 2>/dev/null || true)"
+text="$(tesseract "$tmp" - -l "$langs" "${tess_args[@]}" 2>/dev/null || true)"
+
+# The Chinese models separate every character with a space, which makes the copied
+# text unusable; drop whitespace inside Han runs and before CJK punctuation, but
+# keep the space in "PDF 文件".
+if [[ $langs == *chi_sim* || $langs == *chi_tra* ]]; then
+  text="$(printf '%s' "$text" | python3 -c '
+import re, sys
+han = "[\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff\U00020000-\U0002ffff]"
+pun = "[\u3001\u3002\u300a-\u300f\uff01\uff08\uff09\uff0c\uff1a\uff1b\uff1f\u201c\u201d]"
+t = sys.stdin.read()
+t = re.sub(r"(?<=%s)[ \t]+(?=%s)" % (han, han), "", t)
+t = re.sub(r"[ \t]+(?=%s)" % pun, "", t)
+sys.stdout.write(t)
+')"
+fi
+
 if [[ -z ${text//[[:space:]]/} ]]; then
   notify-send -u normal "$app" "No text recognized in the selected region"
   exit 0

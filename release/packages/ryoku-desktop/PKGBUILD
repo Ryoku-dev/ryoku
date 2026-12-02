@@ -263,7 +263,14 @@ optdepends=(
   'freerdp: RDP berths in ryoport'
   'tigervnc: VNC berths in ryoport'
   'asusctl: ASUS laptop Aura keyboard lighting'
-  'qmk-hid: QMK/VIA keyboard lighting (Framework 16, custom boards)'
+    'qmk-hid: QMK/VIA keyboard lighting (Framework 16, custom boards)'
+  # OCR language packs stay optional: the script asks for the session language and
+  # names the package to install when the model is missing, so nobody pulls every
+  # language up front.
+  'tesseract-data-chi_sim: Simplified Chinese OCR'
+  'tesseract-data-chi_tra: Traditional Chinese OCR'
+  'tesseract-data-jpn: Japanese OCR'
+  'tesseract-data-kor: Korean OCR'
 )
 install="$pkgname.install"
 source=()
