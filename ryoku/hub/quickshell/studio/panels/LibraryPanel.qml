@@ -113,7 +113,7 @@ Item {
 
         Segmented {
             width: parent.width
-            model: [I18n.tr("Library"), I18n.tr("Animated"), I18n.tr("My pictures")]
+            model: [I18n.tr("Library"), I18n.tr("Animated"), I18n.tr("Yours")]
             Binding on currentIndex {
                 value: root.tabs.indexOf(root.tab)
             }
