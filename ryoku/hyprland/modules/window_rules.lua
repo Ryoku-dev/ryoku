@@ -129,12 +129,11 @@ hl.window_rule({
 })
 
 hl.window_rule({
-    name   = "float-ryoport",
-    match  = { class = "^dev\\.ryoku\\.ryoport$" },
-    float  = true,
-    size   = fit(1180, 760),
-    center = true,
-    no_anim = true,
+    -- Ryoport is a dashboard: it opens maximized, tiled inside the gaps.
+    name     = "maximize-ryoport",
+    match    = { class = "^dev\\.ryoku\\.ryoport$" },
+    maximize = true,
+    no_anim  = true,
 })
 
 hl.window_rule({

@@ -111,7 +111,9 @@ var builtinWindowRules = []builtinRule{
 	{class: "^ryoku-hub$", title: "", props: []string{"open-floating true", "default-column-width { fixed 1280; }", "default-window-height { fixed 800; }"}},
 	{class: "^ryostore$", title: "", props: []string{"open-floating true", "default-column-width { fixed 1180; }", "default-window-height { fixed 760; }"}},
 	{class: "", title: "^ryoku-phone-.*$", props: []string{"open-floating true", "default-column-width { fixed 520; }", "default-window-height { fixed 860; }"}},
-	{class: "^dev\\.ryoku\\.ryoport$", title: "", props: []string{"open-floating true", "default-column-width { fixed 1180; }", "default-window-height { fixed 760; }"}},
+	// Ryoport is a dashboard: it opens as a maximized column, inside the gaps,
+	// which the open-maximize tamer leaves alone (it only resets edge to edge).
+	{class: "^dev\\.ryoku\\.ryoport$", title: "", props: []string{"open-maximized true"}},
 	// ryoport's GUI console clients (RDP, VNC): FreeRDP is asked to carry the
 	// class below via /wm-class, and xwayland-satellite folds the X11 class
 	// into the Wayland app-id, so the patterns match anywhere. Serial and

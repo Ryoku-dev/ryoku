@@ -480,9 +480,7 @@ func TestRyoportAndRyotunesBuiltinWindowRules(t *testing.T) {
 	out := string(genSettings(defaultStore()))
 	ryoport := "window-rule {\n" +
 		"    match app-id=\"^dev\\\\.ryoku\\\\.ryoport$\"\n" +
-		"    open-floating true\n" +
-		"    default-column-width { fixed 1180; }\n" +
-		"    default-window-height { fixed 760; }\n" +
+		"    open-maximized true\n" +
 		"}\n"
 	if !strings.Contains(out, ryoport) {
 		t.Errorf("Ryoport builtin window rule missing\n%s", out)
