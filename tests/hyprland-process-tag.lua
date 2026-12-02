@@ -218,6 +218,19 @@ end
 assert(rules["unreal-game"] and rules["unreal-game"].immediate == true, "UE game windows must tear")
 assert(rules["unreal-play-in-editor"] and rules["unreal-play-in-editor"].immediate == true
     and rules["unreal-play-in-editor"].match.tag == "unreal-engine", "the PIE window must tear")
+-- The PIE title is UE's PlayInEditor_WindowTitleFormat; this escape is the only
+-- RE2 syntax the pattern uses that differs in a Lua pattern.
+local pie_title = rules["unreal-play-in-editor"].match.title:gsub("\\%[", "%%[")
+for _, title in ipairs({
+    "Lyra Preview [NetMode: Standalone 0]  (64-bit/Vulkan SM6)",
+    "Lyra Preview [NetMode: Client 1]  (64-bit/Vulkan SM6)",
+    "Lyra Preview [NetMode: Server 0] Fixed 60fps (64-bit/Vulkan SM6)",
+}) do
+    assert(title:find(pie_title), "the PIE title rule misses " .. title)
+end
+for _, title in ipairs({ "Lyra - Unreal Editor", "Message Log", "Preview", "Lyra Preview" }) do
+    assert(not title:find(pie_title), "the PIE title rule tears the editor window " .. title)
+end
 expect(open(500, "ue"), "+unreal-engine", "the editor")
 expect(open(501, "ue-popup"), "+unreal-engine", "an editor child process")
 expect(open(502, "ue-path"), "+unreal-engine", "a binary under Engine/Binaries")
