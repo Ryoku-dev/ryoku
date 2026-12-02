@@ -7,6 +7,8 @@ import { cardContentSHA } from '../src/card-safety.js';
 import { setup, keys, now, code, call, cardBody, deviceRecord, wordedRecord, deleteRequest, eraseRequest, jpeg } from './helpers.js';
 import { expireCards } from '../src/storage.js';
 
+const OWNER = 'o'.repeat(40);
+
 class Storage {
   data = new Map();
   async get(key) { return structuredClone(this.data.get(key)); }
@@ -25,8 +27,9 @@ async function envelope(key, domain, payload) {
 }
 async function fixture(t, overrides = {}) {
   const state = await setup(), inspector = await keys(), signer = await keys(), storage = new Storage();
-  Object.assign(state.env, { ACCOUNTS_URL: 'https://accounts.invalid', CARD_GATE_TOKEN: 'a'.repeat(40), CARD_GATE_AUDIENCE: 'ryoku-card-gate-v1', SUBMISSION_AUDIENCE: 'https://cards.ryoku.dev', INSPECTOR_WORKER_TOKEN: 'w'.repeat(40), MIKA_REVIEW_TOKEN: 'm'.repeat(40), INSPECTOR_KEYS: JSON.stringify({ scanner: { publicKey: base64(inspector.raw), revoked: false } }), DESIGN_APPROVAL_KEYS: JSON.stringify({ owner: { publicKey: base64(signer.raw), revoked: false, role: 'owner' } }), INSPECTOR_PIPELINE_VERSION: 'test-pipeline-v1', INSPECTOR_POLICY_VERSION: 'test-policy-v1', MIKA_REVIEW_MODELS: '["local-test-model"]', ...overrides });
-  const identities = { owner: { accountId: 'owner-account', reviewer: 'owner' }, user: { accountId: 'test-account', cardId: state.id, device: base64(state.device.raw), termsVersion: 'terms-v1', attestationVersion: 'attest-v1', eligible: true }, other: { accountId: 'other-account', cardId: state.id, device: base64(state.device.raw), termsVersion: 'terms-v1', attestationVersion: 'attest-v1', eligible: true } };
+  Object.assign(state.env, { ACCOUNTS_URL: 'https://accounts.invalid', CARD_GATE_TOKEN: 'a'.repeat(40), CARD_GATE_AUDIENCE: 'ryoku-card-gate-v1', SUBMISSION_AUDIENCE: 'https://cards.ryoku.dev', INSPECTOR_WORKER_TOKEN: 'w'.repeat(40), MIKA_REVIEW_TOKEN: 'm'.repeat(40), OWNER_REVIEW_TOKEN: OWNER, OWNER_REVIEW_ACCOUNT: 'ra_owneraccount', INSPECTOR_KEYS: JSON.stringify({ scanner: { publicKey: base64(inspector.raw), revoked: false } }), DESIGN_APPROVAL_KEYS: JSON.stringify({ owner: { publicKey: base64(signer.raw), revoked: false, role: 'owner' } }), INSPECTOR_PIPELINE_VERSION: 'test-pipeline-v1', INSPECTOR_POLICY_VERSION: 'test-policy-v1', MIKA_REVIEW_MODELS: '["local-test-model"]', ...overrides });
+  // signedInOwner is an Account session the Account service vouches for as the owner: it must not review
+  const identities = { signedInOwner: { accountId: 'ra_owneraccount', reviewer: 'owner' }, user: { accountId: 'test-account', cardId: state.id, device: base64(state.device.raw), termsVersion: 'terms-v1', attestationVersion: 'attest-v1', eligible: true }, other: { accountId: 'other-account', cardId: state.id, device: base64(state.device.raw), termsVersion: 'terms-v1', attestationVersion: 'attest-v1', eligible: true } };
   t.mock.method(globalThis, 'fetch', async (url, options) => {
     assert.equal(new URL(url).hostname, 'accounts.invalid');
     assert.equal(options.headers['X-Ryoku-Audience'], 'ryoku-card-gate-v1');
@@ -154,24 +157,24 @@ test('review claims, moderation and immutable decisions never publish without a 
   assert.equal((await f.request('POST', `${base}/claim`, {}, f.env.MIKA_REVIEW_TOKEN)).status, 200);
   const decision = { verdict: 'approve', reason: 'Reviewed complete preview', idempotencyKey: 'decision-one' };
   assert.equal((await f.request('POST', `${base}/decision`, decision, f.env.MIKA_REVIEW_TOKEN)).status, 403);
-  assert.equal((await f.request('POST', `${base}/claim`, {}, 'owner')).status, 409);
+  assert.equal((await f.request('POST', `${base}/claim`, {}, OWNER)).status, 409);
   let stored = await f.storage.get(`job:${job.id}`); stored.reviewClaim.expiresAt = now() - 1; await f.storage.put(`job:${job.id}`, stored);
-  assert.equal((await f.request('POST', `${base}/claim`, {}, 'owner')).status, 200);
+  assert.equal((await f.request('POST', `${base}/claim`, {}, OWNER)).status, 200);
   const review = { verdict: 'clear', reason: 'Owner inspected all canonical frames', idempotencyKey: 'content-one', model: 'manual', coverage: { frames: [0], totalFrames: 1, durationMs: 0 }, policyVersion: 'test-policy-v1', reviewVersion: 'review-v1', canonicalSha: job.cert.canonicalSha, previewSha: job.cert.previewSha, reportSha: job.cert.reportSha, certificateSha: await digest(encoded(job.cert)) };
-  assert.equal((await f.request('POST', `${base}/content-review`, review, 'owner')).status, 200);
+  assert.equal((await f.request('POST', `${base}/content-review`, review, OWNER)).status, 200);
   const [accepted, conflicting] = await Promise.all([
-    f.request('POST', `${base}/decision`, decision, 'owner'),
-    f.request('POST', `${base}/decision`, { ...decision, verdict: 'reject', idempotencyKey: 'racing-decision' }, 'owner'),
+    f.request('POST', `${base}/decision`, decision, OWNER),
+    f.request('POST', `${base}/decision`, { ...decision, verdict: 'reject', idempotencyKey: 'racing-decision' }, OWNER),
   ]);
   assert.equal(accepted.status, 200); assert.equal(conflicting.status, 409);
   assert.equal((await accepted.json()).state, 'awaiting_signature');
   assert.equal((await f.request('GET', `/v1/published-designs/${job.id}/canonical`, undefined, null)).status, 404);
-  assert.equal((await f.request('POST', `${base}/signature`, {}, 'owner')).status, 200);
+  assert.equal((await f.request('POST', `${base}/signature`, {}, OWNER)).status, 200);
   stored = await f.storage.get(`job:${job.id}`); assert.equal(stored.state, 'awaiting_signature');
   const signed = await envelope(f.signer, 'ryoku-design-approval-v3', { ...stored.approvalPayload, keyId: 'owner' });
-  assert.equal((await f.request('POST', `${base}/signature`, { approval: signed }, 'owner')).status, 200);
+  assert.equal((await f.request('POST', `${base}/signature`, { approval: signed }, OWNER)).status, 200);
   assert.equal((await f.request('GET', `/v1/published-designs/${job.id}/canonical`, undefined, null)).status, 200);
-  assert.equal((await f.request('POST', `${base}/decision`, { ...decision, verdict: 'reject' }, 'owner')).status, 409);
+  assert.equal((await f.request('POST', `${base}/decision`, { ...decision, verdict: 'reject' }, OWNER)).status, 409);
   assert.equal((await f.request('POST', `/v1/submissions/${job.id}/withdraw`, { reason: 'Author withdrawal', idempotencyKey: 'withdraw-one' })).status, 200);
   assert.equal((await f.request('GET', `/v1/published-designs/${job.id}/canonical`, undefined, null)).status, 404);
 });
@@ -305,10 +308,10 @@ test('Mika cannot discard a submission or reclaim an escalated owner review', as
   const stored = await f.storage.get(`job:${job.id}`);
   assert.equal(stored.state, 'needs_review');
   assert.equal(stored.contentReviews.at(-1).submitted.verdict, 'uncertain');
-  assert.equal(await digest(new Uint8Array(await (await f.request('GET', `${base}/input`, undefined, 'owner')).arrayBuffer())), job.payload.originalSha);
-  assert.equal(await digest(new Uint8Array(await (await f.request('GET', `${base}/report`, undefined, 'owner')).arrayBuffer())), job.cert.reportSha);
-  assert.equal((await f.request('POST', `${base}/claim`, {}, 'owner')).status, 200);
-  assert.equal((await f.request('POST', `${base}/decision`, { verdict: 'reject', reason: 'Explicit owner decision', idempotencyKey: 'owner-reject' }, 'owner')).status, 200);
+  assert.equal(await digest(new Uint8Array(await (await f.request('GET', `${base}/input`, undefined, OWNER)).arrayBuffer())), job.payload.originalSha);
+  assert.equal(await digest(new Uint8Array(await (await f.request('GET', `${base}/report`, undefined, OWNER)).arrayBuffer())), job.cert.reportSha);
+  assert.equal((await f.request('POST', `${base}/claim`, {}, OWNER)).status, 200);
+  assert.equal((await f.request('POST', `${base}/decision`, { verdict: 'reject', reason: 'Explicit owner decision', idempotencyKey: 'owner-reject' }, OWNER)).status, 200);
   assert.equal((await f.storage.get(`job:${job.id}`)).bytes, 0);
 });
 
@@ -336,7 +339,7 @@ test('author withdrawal is idempotent and cannot revoke another identical public
   assert.equal(removed.withdrawal.idempotencyKey, withdrawal.idempotencyKey);
   assert.equal(await f.env.BUCKET.head(`design-revocations/${copy.cert.canonicalSha}.json`), null);
   assert.equal((await f.request('POST', '/v1/design-revocations', { sha: copy.cert.canonicalSha, reason: 'Ordinary author', idempotencyKey: 'blocked-global' })).status, 403);
-  assert.equal((await f.request('POST', '/v1/design-revocations', { sha: copy.cert.canonicalSha, reason: 'Explicit global owner action', idempotencyKey: 'owner-global' }, 'owner')).status, 200);
+  assert.equal((await f.request('POST', '/v1/design-revocations', { sha: copy.cert.canonicalSha, reason: 'Explicit global owner action', idempotencyKey: 'owner-global' }, OWNER)).status, 200);
   assert.ok([403, 404].includes((await f.request('GET', publicPath, undefined, null)).status));
 });
 
@@ -425,7 +428,7 @@ test('Mika legacy or composition-omitting clear cannot enter or cross any public
     const signed = await envelope(f.signer, 'ryoku-design-approval-v3', { ...stored.approvalPayload, keyId: 'mika' });
     await f.storage.put(`job:${job.id}`, stored);
     assert.ok([400, 403].includes((await f.request('POST', `${base}/signature`, { approval: signed }, f.env.MIKA_REVIEW_TOKEN)).status));
-    assert.ok([400, 403].includes((await f.request('POST', `${base}/signature`, {}, 'owner')).status));
+    assert.ok([400, 403].includes((await f.request('POST', `${base}/signature`, {}, OWNER)).status));
     stored.state = 'approved'; stored.approval = signed; await f.storage.put(`job:${job.id}`, stored);
     assert.ok([400, 403].includes((await f.request('GET', `/v1/published-designs/${job.id}`, undefined, null)).status));
     // Release a held slot without discarding the immutable test evidence.
@@ -448,10 +451,10 @@ test('Mika may append non-clear escalation after its own clear but never clear a
   assert.equal((await f.request('POST', `${base}/decision`, { verdict: 'approve', reason: 'Held', idempotencyKey: 'held' }, f.env.MIKA_REVIEW_TOKEN)).status, 409);
   let held = await f.storage.get(`job:${job.id}`);
   assert.deepEqual(held.decisionHistory, [{ decision: before.decision, approvalPayload: before.approvalPayload }]);
-  assert.equal((await f.request('POST', `${base}/claim`, {}, 'owner')).status, 200);
+  assert.equal((await f.request('POST', `${base}/claim`, {}, OWNER)).status, 200);
   const manual = { ...review, model: 'manual', idempotencyKey: 'owner-manual', reviewVersion: 'manual-v1' };
-  assert.equal((await f.request('POST', `${base}/content-review`, manual, 'owner')).status, 200);
-  assert.equal((await f.request('POST', `${base}/decision`, { verdict: 'approve', reason: 'Independent owner review', idempotencyKey: 'owner-new' }, 'owner')).status, 200);
+  assert.equal((await f.request('POST', `${base}/content-review`, manual, OWNER)).status, 200);
+  assert.equal((await f.request('POST', `${base}/decision`, { verdict: 'approve', reason: 'Independent owner review', idempotencyKey: 'owner-new' }, OWNER)).status, 200);
   assert.equal((await f.storage.get(`job:${job.id}`)).contentReviews.length, 3);
 });
 
@@ -459,8 +462,8 @@ test('rejected and changes-requested originals and outputs are deleted while bou
   const f = await fixture(t);
   for (const verdict of ['reject', 'changes']) {
     const job = await f.inspected(), base = `/v1/review/submissions/${job.id}`;
-    assert.equal((await f.request('POST', `${base}/claim`, {}, 'owner')).status, 200);
-    assert.equal((await f.request('POST', `${base}/decision`, { verdict, reason: 'Terminal review', idempotencyKey: verdict }, 'owner')).status, 200);
+    assert.equal((await f.request('POST', `${base}/claim`, {}, OWNER)).status, 200);
+    assert.equal((await f.request('POST', `${base}/decision`, { verdict, reason: 'Terminal review', idempotencyKey: verdict }, OWNER)).status, 200);
     const stored = await f.storage.get(`job:${job.id}`);
     assert.equal(stored.bytes, 0);
     assert.ok(stored.audit.some(entry => entry.event === 'review_decision'));
@@ -496,8 +499,8 @@ test('reports enter private owner triage without takedown or Mika authority', as
   assert.equal((await f.request('GET', '/v1/review/safety', undefined, f.env.MIKA_REVIEW_TOKEN)).status, 403);
   const decision = { action: 'withdraw', reason: 'Owner confirmed the exact report', idempotencyKey: 'withdraw-report' };
   assert.equal((await f.request('POST', `/v1/review/safety/${item.id}/decision`, decision, f.env.MIKA_REVIEW_TOKEN)).status, 403);
-  assert.equal((await f.request('POST', `/v1/review/safety/${item.id}/decision`, decision, 'owner')).status, 200);
-  assert.equal((await f.request('POST', `/v1/review/safety/${item.id}/decision`, decision, 'owner')).status, 200);
+  assert.equal((await f.request('POST', `/v1/review/safety/${item.id}/decision`, decision, OWNER)).status, 200);
+  assert.equal((await f.request('POST', `/v1/review/safety/${item.id}/decision`, decision, OWNER)).status, 200);
   assert.equal((await f.request('GET', `/v1/published-designs/${job.id}/canonical`, undefined, null)).status, 404);
   assert.equal((await (await f.request('GET', '/v1/card-safety', undefined, 'other')).json()).items[0].state, 'resolved');
 });
@@ -505,18 +508,18 @@ test('reports enter private owner triage without takedown or Mika authority', as
 test('an appeal can invite only a new inspected submission, never restore failed output', async t => {
   const f = await fixture(t), job = await f.inspected();
   const base = `/v1/review/submissions/${job.id}`;
-  assert.equal((await f.request('POST', `${base}/claim`, {}, 'owner')).status, 200);
-  assert.equal((await f.request('POST', `${base}/decision`, { verdict: 'changes', reason: 'Change the submitted artwork', idempotencyKey: 'changes' }, 'owner')).status, 200);
+  assert.equal((await f.request('POST', `${base}/claim`, {}, OWNER)).status, 200);
+  assert.equal((await f.request('POST', `${base}/decision`, { verdict: 'changes', reason: 'Change the submitted artwork', idempotencyKey: 'changes' }, OWNER)).status, 200);
   const input = { reason: 'I can provide a corrected original ZIP', idempotencyKey: 'appeal' };
   assert.equal((await f.request('POST', `/v1/submissions/${job.id}/appeals`, input, 'other')).status, 403);
   const response = await f.request('POST', `/v1/submissions/${job.id}/appeals`, input);
   assert.equal(response.status, 201, await response.clone().text());
   const item = await response.json();
   const decision = { action: 'resubmit', reason: 'Submit a fresh ZIP through all ordinary checks', idempotencyKey: 'allow-new' };
-  assert.equal((await f.request('POST', `/v1/review/safety/${item.id}/decision`, decision, 'owner')).status, 200);
+  assert.equal((await f.request('POST', `/v1/review/safety/${item.id}/decision`, decision, OWNER)).status, 200);
   assert.equal((await f.storage.get(`job:${job.id}`)).state, 'changes_requested');
   assert.equal((await f.request('GET', `/v1/published-designs/${job.id}`, undefined, null)).status, 404);
-  assert.equal((await f.request('POST', `${base}/signature`, {}, 'owner')).status, 409);
+  assert.equal((await f.request('POST', `${base}/signature`, {}, OWNER)).status, 409);
   assert.equal((await f.reserve()).state, 'uploading');
 });
 
@@ -524,15 +527,15 @@ test('card publishing pauses preserve reads and stale unblock replay cannot lift
   const f = await fixture(t), job = await publishedFixture(f);
   const pause = { accountId: 'test-account', blocked: true, reason: 'Pause new card submissions', idempotencyKey: 'pause-one' };
   assert.equal((await f.request('POST', '/v1/review/card-restrictions', pause)).status, 403);
-  assert.equal((await f.request('POST', '/v1/review/card-restrictions', pause, 'owner')).status, 200);
+  assert.equal((await f.request('POST', '/v1/review/card-restrictions', pause, OWNER)).status, 200);
   const candidate = await f.manifest();
   assert.equal((await f.request('POST', '/v1/submissions', { manifest: candidate.envelope })).status, 403);
   assert.equal((await f.request('GET', `/v1/submissions/${job.id}`)).status, 200);
   assert.equal((await f.request('GET', `/v1/published-designs/${job.id}`, undefined, null)).status, 200);
   const lift = { ...pause, blocked: false, reason: 'Lift the card-only pause', idempotencyKey: 'lift' };
-  assert.equal((await f.request('POST', '/v1/review/card-restrictions', lift, 'owner')).status, 200);
-  assert.equal((await f.request('POST', '/v1/review/card-restrictions', { ...pause, idempotencyKey: 'pause-two' }, 'owner')).status, 200);
-  const replay = await f.request('POST', '/v1/review/card-restrictions', lift, 'owner');
+  assert.equal((await f.request('POST', '/v1/review/card-restrictions', lift, OWNER)).status, 200);
+  assert.equal((await f.request('POST', '/v1/review/card-restrictions', { ...pause, idempotencyKey: 'pause-two' }, OWNER)).status, 200);
+  const replay = await f.request('POST', '/v1/review/card-restrictions', lift, OWNER);
   assert.equal((await replay.json()).blocked, true);
   assert.equal((await f.request('POST', '/v1/submissions', { manifest: candidate.envelope })).status, 403);
 });
@@ -594,7 +597,7 @@ test('approved hosted media expires after ninety days and an old signature canno
   await f.queue.alarm();
   assert.equal((await f.storage.get(`job:${job.id}`)).state, 'expired');
   assert.equal((await f.request('GET', `/v1/published-designs/${job.id}/canonical`, undefined, null)).status, 404);
-  assert.equal((await f.request('POST', `/v1/review/submissions/${job.id}/signature`, { approval: saved.approval }, 'owner')).status, 409);
+  assert.equal((await f.request('POST', `/v1/review/submissions/${job.id}/signature`, { approval: saved.approval }, OWNER)).status, 409);
   assert.equal((await f.storage.get('index')).bytes, 0);
 });
 
@@ -615,7 +618,7 @@ test('withdrawn unchanged static cards are gone in binder batches, not silently 
   const response = await f.request('POST', '/v1/card-reports', { cardId: f.id, reason: 'Review exact static content', idempotencyKey: 'static-report' }, 'other');
   assert.equal(response.status, 201);
   const item = await response.json();
-  assert.equal((await f.request('POST', `/v1/review/safety/${item.id}/decision`, { action: 'withdraw', reason: 'Exact static content withdrawn', idempotencyKey: 'static-withdraw' }, 'owner')).status, 200);
+  assert.equal((await f.request('POST', `/v1/review/safety/${item.id}/decision`, { action: 'withdraw', reason: 'Exact static content withdrawn', idempotencyKey: 'static-withdraw' }, OWNER)).status, 200);
   const batch = await call(f.env, 'POST', '/v1/cards/batch', JSON.stringify({ cards: { [f.id]: record.updated } }), { 'Content-Type': 'application/json' });
   assert.equal(batch.status, 200);
   const pulled = await batch.json();
@@ -745,4 +748,21 @@ test('account closure erases every snapshotted card, absent ones included, and b
   const pulled = await pull(f, { [f.id]: record.updated, [absent]: 1 });
   assert.deepEqual([pulled.gone.sort(), pulled.erased.sort()], [[absent, f.id].sort(), [absent, f.id].sort()]);
   assert.equal((await call(f.env, 'PUT', `/v1/cards/${f.id}`, JSON.stringify({ record }), jsonHeaders)).status, 400);
+});
+
+test('owner review takes the control centre credential, never an Account sign-in', async t => {
+  const f = await fixture(t), job = await f.inspected(), base = `/v1/review/submissions/${job.id}`;
+  for (const [auth, status] of [['signedInOwner', 403], ['user', 403], [null, 401]]) {
+    assert.equal((await f.request('GET', '/v1/review/submissions', undefined, auth)).status, status);
+    assert.equal((await f.request('POST', `${base}/claim`, {}, auth)).status, status);
+  }
+  const listed = await (await f.request('GET', '/v1/review/submissions', undefined, OWNER)).json();
+  assert.ok(listed.items.some(item => item.id === job.id));
+  assert.equal((await f.request('POST', `${base}/claim`, {}, OWNER)).status, 200);
+  const claimed = await (await f.request('GET', base, undefined, OWNER)).json();
+  assert.equal(claimed.id, job.id);
+  f.env.OWNER_REVIEW_TOKEN = f.env.MIKA_REVIEW_TOKEN;
+  assert.equal((await f.request('GET', '/v1/review/submissions', undefined, f.env.MIKA_REVIEW_TOKEN)).status, 503);
+  f.env.OWNER_REVIEW_TOKEN = OWNER; f.env.OWNER_REVIEW_ACCOUNT = 'owner';
+  assert.equal((await f.request('GET', '/v1/review/submissions', undefined, OWNER)).status, 503);
 });

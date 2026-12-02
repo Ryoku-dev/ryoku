@@ -18,7 +18,7 @@ async function sameSecret(supplied, secret) {
 export async function assertAccountBridge(request, env) {
   const secret = env.CARD_GATE_TOKEN, audience = env.CARD_GATE_AUDIENCE;
   if (typeof secret !== 'string' || secret.length < 32 || typeof audience !== 'string' || !audience) fail('Service authority unavailable', 503);
-  if ([env.INSPECTOR_WORKER_TOKEN, env.MIKA_REVIEW_TOKEN, env.DESIGN_SIGNER_TOKEN, env.CARD_GATE_TOKEN].filter(Boolean).filter(t => t === secret).length !== 1) fail('Service credentials must be distinct', 503);
+  if ([env.INSPECTOR_WORKER_TOKEN, env.MIKA_REVIEW_TOKEN, env.OWNER_REVIEW_TOKEN, env.DESIGN_SIGNER_TOKEN, env.CARD_GATE_TOKEN].filter(Boolean).filter(t => t === secret).length !== 1) fail('Service credentials must be distinct', 503);
   const supplied = bearer(request), suppliedAudience = request.headers.get('X-Ryoku-Audience');
   // both comparisons always run, so a wrong audience and a wrong token take the same time
   const [token, scope] = await Promise.all([sameSecret(supplied ?? '', secret), sameSecret(suppliedAudience ?? '', audience)]);

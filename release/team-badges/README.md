@@ -74,8 +74,8 @@ Production configuration:
 | Where | Names |
 | --- | --- |
 | `wrangler.jsonc` vars | `OWNER_KEY`, `MIKA_KEY`, `CARD_LIMIT`, `PULL_SECONDS`, `HOLDER_REFRESHES`, `SUBMISSION_AUDIENCE` |
-| Secrets (`wrangler secret put`) | `CARD_GATE_TOKEN`, `INSPECTOR_WORKER_TOKEN`, `MIKA_REVIEW_TOKEN`, optional `DESIGN_SIGNER_TOKEN` |
-| Dashboard vars | `ACCOUNTS_URL`, `CARD_GATE_AUDIENCE` (equal to the Accounts Worker's), `ACCOUNT_WEB_ORIGINS`, `INSPECTOR_KEYS`, `INSPECTOR_PIPELINE_VERSION`, `INSPECTOR_POLICY_VERSION`, `MIKA_REVIEW_MODELS`, `DESIGN_APPROVAL_KEYS`, optional `DESIGN_SIGNER_URL` |
+| Secrets (`wrangler secret put`) | `CARD_GATE_TOKEN`, `INSPECTOR_WORKER_TOKEN`, `MIKA_REVIEW_TOKEN`, `OWNER_REVIEW_TOKEN`, optional `DESIGN_SIGNER_TOKEN` |
+| Dashboard vars | `ACCOUNTS_URL`, `CARD_GATE_AUDIENCE` (equal to the Accounts Worker's), `ACCOUNT_WEB_ORIGINS`, `INSPECTOR_KEYS`, `INSPECTOR_PIPELINE_VERSION`, `INSPECTOR_POLICY_VERSION`, `MIKA_REVIEW_MODELS`, `DESIGN_APPROVAL_KEYS`, `OWNER_REVIEW_ACCOUNT`, optional `DESIGN_SIGNER_URL` |
 
 `keep_vars` is on, so a deploy keeps the dashboard vars; a name also set in `wrangler.jsonc` takes the file's value. Secrets survive every deploy. The meaning of each inspection setting is under Required configuration below.
 
@@ -185,6 +185,8 @@ Production serves these routes on `cards.ryoku.dev`; until the configuration bel
 | `ACCOUNT_WEB_ORIGINS` | JSON array of exact allowed HTTPS review app origins, empty denies browser origins |
 | `INSPECTOR_WORKER_TOKEN` | Separate worker-only secret, at least 32 characters |
 | `MIKA_REVIEW_TOKEN` | Separate restricted Mika review secret, never in the browser |
+| `OWNER_REVIEW_TOKEN` | Separate owner review secret held only by the owner's control centre on ally, never in a browser |
+| `OWNER_REVIEW_ACCOUNT` | The owner's Ryoku Account id (`ra_...`), recorded as the actor of every owner review |
 | `INSPECTOR_KEYS` | JSON map `keyId -> {publicKey,revoked:false}`, base64 raw Ed25519 public keys |
 | `INSPECTOR_PIPELINE_VERSION` | Exact trusted pipeline version required in certificates |
 | `INSPECTOR_POLICY_VERSION` | Exact trusted inspection/content policy version |
@@ -194,7 +196,7 @@ Production serves these routes on `cards.ryoku.dev`; until the configuration bel
 
 All service credentials must differ. No general owner/Mika issuer seed belongs in the gate, inspector, web app or reviewer. Restricted approval keys only authorize the new exact-hash approval format. An absent signer leaves `awaiting_signature`; it does not approve anything.
 
-The Account bridge receives `POST /internal/cards/authorize` with `{token,action:"submit"|"own"|"review",cardId?}`. It verifies real account identity, linked device and current terms/attestation. Submit additionally requires active Creator or an independently verified active badge. The gate does not accept a caller-provided account id. Serving a new publication rechecks the badge or Account `/internal/cards/eligibility` for the linked account/card and `animated-share`.
+The Account bridge receives `POST /internal/cards/authorize` with `{token,action:"submit"|"own",cardId?}`. It verifies real account identity, linked device and current terms/attestation. Submit additionally requires active Creator or an independently verified active badge. The gate does not accept a caller-provided account id. Serving a new publication rechecks the badge or Account `/internal/cards/eligibility` for the linked account/card and `animated-share`.
 
 ### Submission and worker transport
 
@@ -231,7 +233,7 @@ The version 1 `ryoku-inspect-v1` certificate binds job, lease hash, manifest pay
 
 ### Content review, decision and signing
 
-Owner review uses Account-verified owner identity; Mika uses only the restricted review credential. List/search at `GET /v1/review/submissions?state=&q=&cursor=0&limit=25` returns `{items,nextCursor}`. Detail `/v1/review/submissions/<id>` includes manifest, certificate, payload digest `certificateSha`, report, content reviews, optional signing request and fixed authenticated asset paths. `/poster`, `/preview`, `/report`, `/canonical`, `/input` are authenticated object reads. ZIPs are explicit attachments, never auto-decoded by the review web page.
+Review takes a service credential, never an Account sign-in: the owner reviews from his control centre with `OWNER_REVIEW_TOKEN` (actor `OWNER_REVIEW_ACCOUNT`, role owner), and Mika uses only the restricted Mika credential. List/search at `GET /v1/review/submissions?state=&q=&cursor=0&limit=25` returns `{items,nextCursor}`. Detail `/v1/review/submissions/<id>` includes manifest, certificate, payload digest `certificateSha`, report, content reviews, optional signing request and fixed authenticated asset paths. `/poster`, `/preview`, `/report`, `/canonical`, `/input` are authenticated object reads.
 
 POST `/claim` with `{}` claims a job for that reviewer for 600 seconds, POST `/content-review` accepts `{verdict,reason,idempotencyKey,model,coverage:{frames,totalFrames,durationMs,composition?},policyVersion,reviewVersion,canonicalSha,previewSha,reportSha,certificateSha}`, verdict is `clear`, `flagged` or `uncertain` and each receipt binds the reviewer, model, actual coverage, policy and certified hashes without changing the technical certificate
 

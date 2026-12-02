@@ -9,6 +9,8 @@ import { encoded } from '../src/inspection-protocol.js';
 import { base64, digest, hex, message, unbase64, verifyCode } from '../src/codec.js';
 import { setup, keys, now, sign, cardBody, code, deviceRecord, gateURL } from './helpers.js';
 
+const OWNER = 'o'.repeat(40);
+
 class Storage {
   data = new Map();
   async get(key) { return structuredClone(this.data.get(key)); }
@@ -25,7 +27,7 @@ async function envelope(key, domain, payload) {
 }
 async function fixture(t) {
   const f = await setup(), inspector = await keys(), signer = await keys(), storage = new Storage();
-  Object.assign(f.env, { ACCOUNTS_URL: 'https://accounts.invalid', CARD_GATE_TOKEN: 'a'.repeat(40), CARD_GATE_AUDIENCE: 'ryoku-card-gate-v1', SUBMISSION_AUDIENCE: 'https://cards.ryoku.dev', INSPECTOR_WORKER_TOKEN: 'w'.repeat(40), MIKA_REVIEW_TOKEN: 'm'.repeat(40), INSPECTOR_KEYS: JSON.stringify({ scanner: { publicKey: base64(inspector.raw), revoked: false } }), DESIGN_APPROVAL_KEYS: JSON.stringify({ owner: { publicKey: base64(signer.raw), revoked: false, role: 'owner' } }), INSPECTOR_PIPELINE_VERSION: 'test-pipeline-v1', INSPECTOR_POLICY_VERSION: 'test-policy-v1' });
+  Object.assign(f.env, { ACCOUNTS_URL: 'https://accounts.invalid', CARD_GATE_TOKEN: 'a'.repeat(40), CARD_GATE_AUDIENCE: 'ryoku-card-gate-v1', SUBMISSION_AUDIENCE: 'https://cards.ryoku.dev', INSPECTOR_WORKER_TOKEN: 'w'.repeat(40), MIKA_REVIEW_TOKEN: 'm'.repeat(40), OWNER_REVIEW_TOKEN: OWNER, OWNER_REVIEW_ACCOUNT: 'ra_owneraccount', INSPECTOR_KEYS: JSON.stringify({ scanner: { publicKey: base64(inspector.raw), revoked: false } }), DESIGN_APPROVAL_KEYS: JSON.stringify({ owner: { publicKey: base64(signer.raw), revoked: false, role: 'owner' } }), INSPECTOR_PIPELINE_VERSION: 'test-pipeline-v1', INSPECTOR_POLICY_VERSION: 'test-policy-v1' });
   const identity = { accountId: 'account-one', cardId: f.id, device: base64(f.device.raw), termsVersion: 'terms-v1', attestationVersion: 'attest-v1', eligible: true };
   const eligibility = { accountId: identity.accountId, cardId: f.id, active: true, until: Date.now() + 86400000, reason: 'creator' };
   const authority = { bound: true, consent: true };
@@ -40,7 +42,6 @@ async function fixture(t) {
       return Response.json(authority.consent ? eligibility : { ...eligibility, active: false, reason: 'policy_required' });
     }
     assert.equal(new URL(url).pathname, '/internal/cards/authorize');
-    if (input.token === 'owner' && input.action === 'review') return Response.json({ accountId: 'owner-account', reviewer: 'owner' });
     if (input.token !== 'user' || !authority.bound || (input.action === 'submit' && !authority.consent)) return Response.json({ error: 'Denied' }, { status: 403 });
     return Response.json(identity);
   });
@@ -67,12 +68,12 @@ async function fixture(t) {
   const certificate = await envelope(inspector, 'ryoku-inspect-v1', cert);
   assert.equal((await request('POST', `/internal/inspection/${job.id}/result`, { lease: claim.lease, certificate }, f.env.INSPECTOR_WORKER_TOKEN)).status, 200);
   const base = `/v1/review/submissions/${job.id}`;
-  assert.equal((await request('POST', `${base}/claim`, {}, 'owner')).status, 200);
-  assert.equal((await request('POST', `${base}/content-review`, { verdict: 'clear', reason: 'All canonical frames inspected', idempotencyKey: 'content-one', model: 'manual', coverage: { frames: [0], totalFrames: 1, durationMs: 0 }, policyVersion: cert.policyVersion, reviewVersion: 'manual-v1', canonicalSha: cert.canonicalSha, previewSha: cert.previewSha, reportSha: cert.reportSha, certificateSha: await digest(encoded(cert)) }, 'owner')).status, 200);
-  assert.equal((await request('POST', `${base}/decision`, { verdict: 'approve', reason: 'Approved exact canonical output', idempotencyKey: 'decision-one' }, 'owner')).status, 200);
+  assert.equal((await request('POST', `${base}/claim`, {}, OWNER)).status, 200);
+  assert.equal((await request('POST', `${base}/content-review`, { verdict: 'clear', reason: 'All canonical frames inspected', idempotencyKey: 'content-one', model: 'manual', coverage: { frames: [0], totalFrames: 1, durationMs: 0 }, policyVersion: cert.policyVersion, reviewVersion: 'manual-v1', canonicalSha: cert.canonicalSha, previewSha: cert.previewSha, reportSha: cert.reportSha, certificateSha: await digest(encoded(cert)) }, OWNER)).status, 200);
+  assert.equal((await request('POST', `${base}/decision`, { verdict: 'approve', reason: 'Approved exact canonical output', idempotencyKey: 'decision-one' }, OWNER)).status, 200);
   const stored = await storage.get(`job:${job.id}`);
   const approval = await envelope(signer, 'ryoku-design-approval-v3', { ...stored.approvalPayload, keyId: 'owner' });
-  assert.equal((await request('POST', `${base}/signature`, { approval }, 'owner')).status, 200);
+  assert.equal((await request('POST', `${base}/signature`, { approval }, OWNER)).status, 200);
   async function signedRecord(fields = {}) {
     const record = { v: 5, id: f.id, updated: now(), body: base64(cardBody(f.id)), picture: cert.posterSha, sig: '', device: base64(f.device.raw), publication: job.id, canonicalSha: cert.canonicalSha, approvalSha: await digest(unbase64(approval.payload)), certificateSha: await digest(unbase64(certificate.payload)), ...fields };
     record.sig = base64(await sign(f.device, 'ryoku-card-v5', animatedPayload(record)));

@@ -18,7 +18,7 @@ const token = request => /^Bearer ([^\s]+)$/.exec(request.headers.get('Authoriza
 function configuredToken(env, name, request) {
   const secret = env[name], supplied = token(request);
   if (typeof secret !== 'string' || secret.length < 32) fail('Service authority unavailable', 503);
-  if ([env.INSPECTOR_WORKER_TOKEN, env.MIKA_REVIEW_TOKEN, env.DESIGN_SIGNER_TOKEN, env.CARD_GATE_TOKEN].filter(Boolean).filter(t => t === secret).length !== 1) fail('Service credentials must be distinct', 503);
+  if ([env.INSPECTOR_WORKER_TOKEN, env.MIKA_REVIEW_TOKEN, env.OWNER_REVIEW_TOKEN, env.DESIGN_SIGNER_TOKEN, env.CARD_GATE_TOKEN].filter(Boolean).filter(t => t === secret).length !== 1) fail('Service credentials must be distinct', 503);
   if (!supplied || supplied !== secret) fail('Service authentication required', 401);
 }
 function inspectorConfigured(env) {
@@ -223,7 +223,7 @@ export class InspectionQueue {
     const env = this.env, userToken = token(request);
     if (!userToken) fail('Account authentication required', 401);
     if (!env.ACCOUNTS_URL || !env.CARD_GATE_AUDIENCE || !env.CARD_GATE_TOKEN || env.CARD_GATE_TOKEN.length < 32) fail('Account authority unavailable', 503);
-    if ([env.INSPECTOR_WORKER_TOKEN, env.MIKA_REVIEW_TOKEN, env.DESIGN_SIGNER_TOKEN].includes(env.CARD_GATE_TOKEN)) fail('Account service credential must be distinct', 503);
+    if ([env.INSPECTOR_WORKER_TOKEN, env.MIKA_REVIEW_TOKEN, env.OWNER_REVIEW_TOKEN, env.DESIGN_SIGNER_TOKEN].includes(env.CARD_GATE_TOKEN)) fail('Account service credential must be distinct', 503);
     const origin = new URL(env.ACCOUNTS_URL);
     if (origin.protocol !== 'https:' || origin.pathname !== '/' || origin.search || origin.username || origin.password) fail('Invalid account authority configuration', 503);
     const response = await fetch(new URL('/internal/cards/authorize', origin), { method: 'POST', redirect: 'manual', signal: AbortSignal.timeout(10000), headers: { Authorization: `Bearer ${env.CARD_GATE_TOKEN}`, 'X-Ryoku-Audience': env.CARD_GATE_AUDIENCE, 'Content-Type': 'application/json' }, body: JSON.stringify({ token: userToken, action, ...(cardId ? { cardId } : {}) }) });
@@ -235,11 +235,18 @@ export class InspectionQueue {
     cache.set(cacheKey, identity); authenticated.set(request, cache);
     return identity;
   }
+  // The owner reviews from his private control centre, which holds its own service credential;
+  // no Account sign-in carries review authority.
   async reviewer(request) {
-    if (this.env.MIKA_REVIEW_TOKEN && token(request) === this.env.MIKA_REVIEW_TOKEN) { configuredToken(this.env, 'MIKA_REVIEW_TOKEN', request); return { actor: 'service:mika', role: 'mika' }; }
-    const account = await this.account(request, 'review');
-    if (account.reviewer !== 'owner') fail('Owner review authority required', 403);
-    return { actor: account.accountId, role: 'owner' };
+    const supplied = token(request);
+    if (this.env.MIKA_REVIEW_TOKEN && supplied === this.env.MIKA_REVIEW_TOKEN) { configuredToken(this.env, 'MIKA_REVIEW_TOKEN', request); return { actor: 'service:mika', role: 'mika' }; }
+    if (this.env.OWNER_REVIEW_TOKEN && supplied === this.env.OWNER_REVIEW_TOKEN) {
+      configuredToken(this.env, 'OWNER_REVIEW_TOKEN', request);
+      const actor = this.env.OWNER_REVIEW_ACCOUNT;
+      if (typeof actor !== 'string' || !/^ra_[a-z0-9]{8,64}$/.test(actor)) fail('Owner review authority unavailable', 503);
+      return { actor, role: 'owner' };
+    }
+    fail('Review authority required', supplied ? 403 : 401);
   }
   async own(request, job) {
     const identity = await this.account(request, 'own', job.manifest.cardId);
@@ -378,7 +385,7 @@ export class InspectionQueue {
     // Badge entitlement replaces only Creator billing, never the Account binding
     // or current consent. In particular, policy_required must fail for badge holders.
     const env = this.env;
-    if (!env.ACCOUNTS_URL || !env.CARD_GATE_TOKEN || env.CARD_GATE_TOKEN.length < 32 || !env.CARD_GATE_AUDIENCE || [env.INSPECTOR_WORKER_TOKEN, env.MIKA_REVIEW_TOKEN, env.DESIGN_SIGNER_TOKEN].includes(env.CARD_GATE_TOKEN)) fail('Eligibility authority unavailable', 503);
+    if (!env.ACCOUNTS_URL || !env.CARD_GATE_TOKEN || env.CARD_GATE_TOKEN.length < 32 || !env.CARD_GATE_AUDIENCE || [env.INSPECTOR_WORKER_TOKEN, env.MIKA_REVIEW_TOKEN, env.OWNER_REVIEW_TOKEN, env.DESIGN_SIGNER_TOKEN].includes(env.CARD_GATE_TOKEN)) fail('Eligibility authority unavailable', 503);
     const origin = new URL(env.ACCOUNTS_URL);
     if (origin.protocol !== 'https:' || origin.pathname !== '/' || origin.search || origin.username || origin.password) fail('Invalid eligibility authority', 503);
     const response = await fetch(new URL('/internal/cards/eligibility', origin), { method: 'POST', redirect: 'manual', signal: AbortSignal.timeout(10000), headers: { Authorization: `Bearer ${env.CARD_GATE_TOKEN}`, 'X-Ryoku-Audience': env.CARD_GATE_AUDIENCE, 'Content-Type': 'application/json' }, body: JSON.stringify({ cardId: job.manifest.cardId, action: 'animated-share' }) });
