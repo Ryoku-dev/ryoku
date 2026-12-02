@@ -1,0 +1,31 @@
+#!/usr/bin/env bash
+# Validate the shipped Umbriel config tree offline, the way a deploy would read
+# it. config.toml includes two generated files (settings.toml, rebinds.toml) that
+# `ryoku-wm-umbriel apply` always writes, even when empty; a checkout has none, so
+# stage the tree with empty placeholders before validating. Skips when the
+# compositor binary is absent so CI without umbriel still passes.
+#
+#   ryoku-dev-verify-umbriel-config   exit 1 on a config diagnostic, 0 otherwise
+set -euo pipefail
+
+repo="$(git rev-parse --show-toplevel)"
+command -v umbriel >/dev/null 2>&1 || {
+	echo "umbriel-config: umbriel not installed; skipped"
+	exit 0
+}
+
+stage="$(mktemp -d)"
+trap 'rm -rf "$stage"' EXIT
+cp -a "$repo/ryoku/umbriel/." "$stage/"
+for gen in settings.toml rebinds.toml; do
+	[[ -f $stage/$gen ]] || : > "$stage/$gen"
+done
+
+out="$(umbriel config validate -c "$stage/config.toml" --json 2>&1)" || true
+if [[ "$(jq -r '.valid // false' <<<"$out" 2>/dev/null)" == true ]]; then
+	echo "umbriel-config: the shipped ryoku/umbriel tree validates"
+	exit 0
+fi
+echo "umbriel-config: the shipped ryoku/umbriel tree fails validation" >&2
+printf '%s\n' "$out" >&2
+exit 1
