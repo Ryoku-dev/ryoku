@@ -17,6 +17,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"strconv"
 	"strings"
 	"unicode"
 	"unicode/utf8"
@@ -494,6 +495,14 @@ func runProfile(args []string) error {
 	case "code":
 		return printCardCode(args[1:])
 	case "card":
+		// profile card --frames DIR --delay MS --name NAME (PATH|--copy): a moving card as a GIF
+		if len(args) == 8 && args[1] == "--frames" && args[3] == "--delay" && args[5] == "--name" {
+			delay, err := strconv.Atoi(args[4])
+			if err != nil {
+				return fmt.Errorf("profile card --delay takes milliseconds")
+			}
+			return writeMovingCard(args[2], delay, args[6], args[7])
+		}
 		if len(args) < 3 {
 			return fmt.Errorf("profile card needs the rendered picture and a path or --copy")
 		}

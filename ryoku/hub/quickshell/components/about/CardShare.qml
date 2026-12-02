@@ -100,10 +100,14 @@ Item {
     }
 
     function draw(job) {
+        var card = stillLoader.item;
+        if (job !== "sync" && card.animates) {
+            root.drawMoving(job);
+            return;
+        }
         var rendered = job === "sync" ? root.syncPath : (Quickshell.env("XDG_RUNTIME_DIR") || "/tmp") + "/ryoku-card-render.png";
         var name = String(SysInfo.sysUser || "card").replace(/[^A-Za-z0-9._-]/g, "") || "card";
         var dst = job === "copy" ? "--copy" : Paths.picturesDir + "/ryoku-card-" + name + "-" + Qt.formatDateTime(new Date(), "yyyyMMdd-HHmmss") + ".png";
-        var card = stillLoader.item;
         var ok = card.grabToImage(function (result) {
             if (!result.saveToFile(rendered)) {
                 root.fail(I18n.tr("The card could not be drawn into a picture. Try again."));
@@ -123,6 +127,100 @@ Item {
         }
     }
 
+    // A moving card leaves as a GIF chat apps play: frames a tenth of a second apart, a
+    // 2.4 second loop that tilts the card once around, the first frame the still card so the
+    // card's code reads from it as from any shared picture
+    readonly property int movingFrames: 24
+    readonly property int movingDelay: 100
+    property string framesDir: ""
+    property int frame: 0
+    function drawMoving(job) {
+        Changes.run(["mktemp", "-d", (Quickshell.env("XDG_RUNTIME_DIR") || "/tmp") + "/ryoku-card-frames-XXXXXXXX"], function(ok, out) {
+            if (!ok) {
+                root.fail(I18n.tr("A temporary folder for the moving card could not be created. Check the free space and try again."));
+                return;
+            }
+            root.framesDir = out.trim();
+            root.frame = 0;
+            root.pose(0);
+            settle.tries = 0;
+            settle.restart();
+        });
+    }
+    function pose(i) {
+        var card = stillLoader.item;
+        var turn = 2 * Math.PI * i / root.movingFrames;
+        card.foil = Qt.vector2d(0.5 * Math.sin(turn), 0.3 * Math.sin(2 * turn));
+        card.captureAt = i * root.movingDelay / 1000;
+    }
+    // a frame is grabbed once its pictures have stepped to it and the scene has drawn it
+    Timer {
+        id: settle
+        property int tries: 0
+        interval: 60
+        onTriggered: {
+            var card = stillLoader.item;
+            if (!card.captureReady && ++settle.tries < 40) {
+                settle.restart();
+                return;
+            }
+            if (!card.captureReady) {
+                root.dropFrames();
+                root.fail(I18n.tr("The moving card's pictures could not be loaded. Try again."));
+                return;
+            }
+            var path = root.framesDir + "/frame-" + ("00" + root.frame).slice(-3) + ".png";
+            var ok = card.grabToImage(function (result) {
+                if (!result.saveToFile(path)) {
+                    root.dropFrames();
+                    root.fail(I18n.tr("The moving card could not be drawn. Try again."));
+                    return;
+                }
+                if (++root.frame < root.movingFrames) {
+                    root.pose(root.frame);
+                    settle.tries = 0;
+                    settle.restart();
+                    return;
+                }
+                root.finishMoving();
+            }, Qt.size(card.designWidth, card.designHeight));
+            if (!ok) {
+                root.dropFrames();
+                root.fail(I18n.tr("The moving card could not be drawn. Try again."));
+            }
+        }
+    }
+    function finishMoving() {
+        var job = root.job;
+        var name = "ryoku-card-" + (String(SysInfo.sysUser || "card").replace(/[^A-Za-z0-9._-]/g, "") || "card");
+        var dst = job === "copy" ? "--copy" : Paths.picturesDir + "/" + name + "-" + Qt.formatDateTime(new Date(), "yyyyMMdd-HHmmss") + ".gif";
+        var argv = ["ryoku-hub", "profile", "card", "--frames", root.framesDir, "--delay", String(root.movingDelay), "--name", name, dst];
+        Changes.run(argv, function (ok, out, err, code) {
+            root.dropFrames();
+            root.job = "";
+            stillLoader.active = false;
+            if (code === -1) {
+                root.error = err === Changes.missingText(argv[0])
+                    ? I18n.tr("The card tool is missing from this Ryoku install. Update Ryoku, then try again.")
+                    : I18n.tr("That took too long, so Settings stopped waiting. Try again.");
+                return;
+            }
+            if (!ok) {
+                root.error = root.refusal(job, err);
+                return;
+            }
+            if (job === "copy")
+                root.message = I18n.tr("Copied, moving. Paste it into a chat; friends can paste it into their binder.");
+            else
+                root.message = I18n.tr("Saved to %1").replace("%1", root.tilde(dst));
+        }, { timeout: 120000 });
+    }
+    function dropFrames() {
+        if (root.framesDir !== "")
+            Changes.run(["rm", "-rf", "--", root.framesDir]);
+        root.framesDir = "";
+    }
+
 
     function reset() {
         root.hub.confirm({
@@ -139,6 +237,12 @@ Item {
             return I18n.tr("The disk is full, so the card could not be saved. Free some space, then press Retry.");
         if (job === "copy" && /wl-copy/i.test(e))
             return I18n.tr("The card could not be put on the clipboard. Save it instead, or press Retry.");
+        if (/too large to send in a chat/i.test(e))
+            return I18n.tr("The moving card came out too large to send in a chat, so it was not shared.");
+        if (/could not be read back|read back as another card/i.test(e))
+            return I18n.tr("The moving card's code did not come out readable, so it was not shared. Press Retry.");
+        if (/needs ffmpeg/i.test(e))
+            return I18n.tr("Sharing a moving card needs ffmpeg, which this Ryoku install is missing. Update Ryoku, then try again.");
         if (/permission denied|read-only file system|operation not permitted/i.test(e))
             return I18n.tr("Settings is not allowed to write in %1. Check the folder's permissions, then press Retry.").replace("%1", root.tilde(Paths.picturesDir));
         if (/no such file|not a directory/i.test(e))

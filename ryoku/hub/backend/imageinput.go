@@ -93,6 +93,17 @@ func decodePicture(raw []byte) (image.Image, error) {
 	return decodePictureLocal(canonical.Poster)
 }
 
+// decodeCardPicture reads a shared card's first frame. Chat apps such as Telegram and WhatsApp
+// turn a GIF into a short video, so a friend's card may arrive as one; only its first frame,
+// decoded in the media sandbox, is read.
+func decodeCardPicture(raw []byte) (image.Image, error) {
+	canonical, err := inspectMedia(context.Background(), raw, true)
+	if err != nil {
+		return nil, err
+	}
+	return decodePictureLocal(canonical.Poster)
+}
+
 // decodePictureLocal is restricted to the isolated worker or canonical output
 // received from our own worker pipe, never an imported stream.
 func decodePictureLocal(raw []byte) (image.Image, error) {

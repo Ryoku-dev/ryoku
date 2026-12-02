@@ -26,6 +26,9 @@ Item {
     property bool soft: false
     // the card is pointed at, so a moving picture may play
     property bool live: false
+    // seconds into a shared moving card's loop, or -1 (see design/DesignImage.qml). A video
+    // picture cannot be stepped frame by frame, so it stays still in a shared card
+    property real at: -1
     readonly property string configDir: (Quickshell.env("XDG_CONFIG_HOME") || (Quickshell.env("HOME") + "/.config")) + "/ryoku"
     readonly property var config: hero.override ? (hero.override.kind === "custom"
         ? { kind: "custom", file: hero.override.file, rev: hero.override.rev, style: "photo", focalX: 0.5, focalY: 0.5 } : hero.override)
@@ -52,7 +55,10 @@ Item {
     readonly property bool video: /\.(mp4|webm|mkv)$/.test(hero.ownFile)
     readonly property string stillFile: !hero.override && hero.kind === "custom" ? CardMedia.poster : ""
     readonly property bool mayMove: /\.(gif|webp)$/.test(hero.ownFile) || (hero.video && !!Badge.ownBadge)
-    readonly property bool playing: hero.mayMove && hero.live && hero.visible && Ambient.on
+    readonly property bool sharesMotion: /\.(gif|webp)$/.test(hero.ownFile)
+    readonly property bool playing: hero.mayMove && ((hero.live && hero.visible && Ambient.on) || (hero.at >= 0 && hero.sharesMotion))
+    // the moving picture is up, so a shared card's frame shows it
+    readonly property bool motionReady: !hero.playing || (motion.status === Loader.Ready && motion.item.ready)
     readonly property string customSource: {
         if (hero.kind !== "custom")
             return "";
@@ -152,6 +158,12 @@ Item {
             target: motion.item
             property: "fit"
             value: hero.fit
+        }
+        Binding {
+            when: motion.status === Loader.Ready
+            target: motion.item
+            property: "at"
+            value: hero.at
         }
     }
     // and adjusted; shown as it is for a photo, or handed to the dither

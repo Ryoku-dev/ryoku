@@ -9,6 +9,8 @@ Item {
 
     property url url
     property bool fit: false
+    // seconds into a shared moving card's loop, or -1 to play (see design/DesignImage.qml)
+    property real at: -1
     readonly property bool video: /\.(mp4|webm|mkv)$/.test(String(motion.url))
     // a frame is up, so the still beneath can step aside
     readonly property bool ready: motion.video
@@ -25,6 +27,13 @@ Item {
         smooth: true
         mipmap: true
         asynchronous: true
+        playing: motion.at < 0
+    }
+    Binding {
+        when: motion.at >= 0 && animated.frameCount > 1
+        target: animated
+        property: "currentFrame"
+        value: Math.floor(motion.at * 10) % Math.max(1, animated.frameCount)
     }
 
     // no audio output: the picture is silent, and its sound is never decoded

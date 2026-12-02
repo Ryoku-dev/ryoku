@@ -2,9 +2,19 @@ package main
 
 import (
 	"bytes"
+	"context"
+	"errors"
 	"fmt"
+	"image"
+	"image/draw"
 	"image/png"
+	"net/url"
+	"os"
 	"os/exec"
+	"path/filepath"
+	"regexp"
+	"strconv"
+	"time"
 )
 
 // writeCard shares only the rendered pixels. The original picture and private
@@ -37,4 +47,174 @@ func writeCard(rendered, dst string) error {
 		return fmt.Errorf("wl-copy: %v: %s", err, bytes.TrimSpace(out))
 	}
 	return nil
+}
+
+const (
+	movingCardFrames = 48
+	// Discord's free upload limit is 10 MB; a moving card has to fit under it with room to spare
+	movingCardBytes = 9 << 20
+)
+
+var (
+	movingFrameName = regexp.MustCompile(`^frame-[0-9]{3}\.png$`)
+	movingCardName  = regexp.MustCompile(`^[A-Za-z0-9._-]{1,64}$`)
+)
+
+// writeMovingCard turns the frames Settings rendered of a moving card into one GIF, which chat
+// apps play. Every frame carries the card's code, and the GIF is read back as a friend's binder
+// would before it is handed out, so a card that would not open is never shared.
+func writeMovingCard(dir string, delay int, name, dst string) error {
+	if delay < 20 || delay > 1000 {
+		return fmt.Errorf("frame delay must be 20 to 1000 ms")
+	}
+	if !movingCardName.MatchString(name) {
+		return fmt.Errorf("invalid card file name")
+	}
+	frames, w, h, err := readMovingFrames(dir)
+	if err != nil {
+		return err
+	}
+	var gif []byte
+	// fewer colours first only when the full palette would not fit a chat upload
+	for _, colours := range []int{256, 128, 64} {
+		gif, err = encodeMovingCard(frames, w, h, delay, colours)
+		if err != nil {
+			return err
+		}
+		if len(gif) <= movingCardBytes {
+			break
+		}
+	}
+	if len(gif) > movingCardBytes {
+		return fmt.Errorf("the moving card is too large to send in a chat; share the still card instead")
+	}
+	if err = checkMovingCard(gif); err != nil {
+		return err
+	}
+	if dst != "--copy" {
+		return atomicWrite(dst, gif, 0o644)
+	}
+	// a chat app plays a GIF only when it receives the file: an image on the clipboard pastes
+	// as one still frame, so the clipboard names the file instead
+	path, err := movingCardShareFile(name)
+	if err != nil {
+		return err
+	}
+	if err = atomicWrite(path, gif, 0o600); err != nil {
+		return err
+	}
+	cmd := exec.Command("wl-copy", "--type", "text/uri-list")
+	cmd.Stdin = bytes.NewReader([]byte((&url.URL{Scheme: "file", Path: path}).String() + "\r\n"))
+	if out, err := readLimitedCommand(cmd, 64<<10); err != nil {
+		return fmt.Errorf("wl-copy: %v: %s", err, bytes.TrimSpace(out))
+	}
+	return nil
+}
+
+// readMovingFrames reads Settings' own renders, frame-000.png on. They are decoded here by
+// Go's memory-safe PNG reader, bounded first by their headers; only their pixels go on.
+func readMovingFrames(dir string) ([][]byte, int, int, error) {
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		return nil, 0, 0, err
+	}
+	if len(entries) < 2 || len(entries) > movingCardFrames {
+		return nil, 0, 0, fmt.Errorf("a moving card needs 2 to %d frames", movingCardFrames)
+	}
+	frames := make([][]byte, 0, len(entries))
+	w, h := 0, 0
+	for i, entry := range entries {
+		if !entry.Type().IsRegular() || !movingFrameName.MatchString(entry.Name()) || entry.Name() != fmt.Sprintf("frame-%03d.png", i) {
+			return nil, 0, 0, fmt.Errorf("unexpected file in the card frames: %s", entry.Name())
+		}
+		raw, err := readPictureFile(filepath.Join(dir, entry.Name()))
+		if err != nil {
+			return nil, 0, 0, err
+		}
+		config, err := png.DecodeConfig(bytes.NewReader(raw))
+		if err != nil {
+			return nil, 0, 0, fmt.Errorf("card frame %d: %w", i, err)
+		}
+		if i == 0 {
+			w, h = config.Width, config.Height
+			if w < 560 || w > 1260 || h < 1 || h > 1760 {
+				return nil, 0, 0, fmt.Errorf("card frames must be 560 to 1260 pixels wide")
+			}
+		} else if config.Width != w || config.Height != h {
+			return nil, 0, 0, fmt.Errorf("card frames differ in size")
+		}
+		img, err := png.Decode(bytes.NewReader(raw))
+		if err != nil {
+			return nil, 0, 0, fmt.Errorf("card frame %d: %w", i, err)
+		}
+		rgba := image.NewRGBA(image.Rect(0, 0, w, h))
+		draw.Draw(rgba, rgba.Bounds(), img, img.Bounds().Min, draw.Src)
+		frames = append(frames, rgba.Pix)
+	}
+	return frames, w, h, nil
+}
+
+// encodeMovingCard has ffmpeg build the GIF from raw pixels on its stdin, so it parses no file:
+// one palette for the whole loop, and each frame stores only what changed.
+func encodeMovingCard(frames [][]byte, w, h, delay, colours int) ([]byte, error) {
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
+	defer cancel()
+	filter := "[0:v]split[a][b];[a]palettegen=max_colors=" + strconv.Itoa(colours) + ":stats_mode=diff[p];[b][p]paletteuse=dither=bayer:bayer_scale=5:diff_mode=rectangle"
+	cmd := exec.CommandContext(ctx, "ffmpeg", "-hide_banner", "-loglevel", "error",
+		"-f", "rawvideo", "-pix_fmt", "rgba", "-s", fmt.Sprintf("%dx%d", w, h), "-framerate", fmt.Sprintf("1000/%d", delay), "-i", "pipe:0",
+		"-filter_complex", filter, "-loop", "0", "-map_metadata", "-1", "-f", "gif", "pipe:1")
+	cmd.Stdin = bytes.NewReader(bytes.Join(frames, nil))
+	var stderr bytes.Buffer
+	cmd.Stderr = &stderr
+	gif, err := readLimitedCommand(cmd, maxPictureBytes)
+	if errors.Is(err, exec.ErrNotFound) {
+		return nil, errors.New("sharing a moving card needs ffmpeg; update Ryoku")
+	}
+	if err != nil {
+		return nil, fmt.Errorf("ffmpeg: %v: %s", err, bytes.TrimSpace(stderr.Bytes()))
+	}
+	return gif, nil
+}
+
+// checkMovingCard opens the GIF the way Paste a card does and expects this machine's card
+func checkMovingCard(gif []byte) error {
+	img, err := decodeCardPicture(gif)
+	if err != nil {
+		return fmt.Errorf("the moving card could not be read back: %w", err)
+	}
+	_, d, err := readCard(img)
+	if err != nil {
+		return fmt.Errorf("the moving card's code could not be read back; share the still card instead")
+	}
+	own, err := ownCardID()
+	if err != nil {
+		return err
+	}
+	if d.cardID != own {
+		return errors.New("the moving card read back as another card")
+	}
+	return nil
+}
+
+// movingCardShareFile is where a copied moving card waits for the chat app to read it; it is
+// replaced by the next copy, so only the last one is kept
+func movingCardShareFile(name string) (string, error) {
+	base, err := os.UserCacheDir()
+	if err != nil {
+		return "", err
+	}
+	dir := filepath.Join(base, "ryoku", "card-share")
+	if err = os.MkdirAll(dir, 0o700); err != nil {
+		return "", err
+	}
+	if st, err := os.Lstat(dir); err != nil || !st.IsDir() || st.Mode()&os.ModeSymlink != 0 {
+		return "", errors.New("unsafe card share folder")
+	}
+	stale, _ := filepath.Glob(filepath.Join(dir, "*.gif"))
+	for _, old := range stale {
+		if filepath.Base(old) != name+".gif" {
+			_ = os.Remove(old)
+		}
+	}
+	return filepath.Join(dir, name+".gif"), nil
 }

@@ -295,6 +295,8 @@ Item {
     ImageChooser {
         id: chooser
         inspectImages: true
+        // Telegram and WhatsApp save a shared moving card as a short video
+        videos: true
         overlayParent: root.parent
         title: I18n.tr("Open a card")
         onAccepted: root.add(chooser.localPath(chooser.selectedFile))

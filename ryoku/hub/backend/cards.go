@@ -11,6 +11,7 @@ import (
 	_ "image/gif"
 	_ "image/jpeg"
 	"image/png"
+	"net/url"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -102,7 +103,7 @@ func cardPicture(path string) ([]byte, error) {
 	if path != "--clipboard" {
 		return readPictureFile(path)
 	}
-	for _, kind := range []string{"image/png", "image/jpeg"} {
+	for _, kind := range []string{"image/png", "image/jpeg", "image/gif"} {
 		raw, err := readLimitedCommand(exec.Command("wl-paste", "--no-newline", "--type", kind), maxPictureBytes)
 		if err == nil && len(raw) > 0 {
 			return raw, nil
@@ -111,7 +112,34 @@ func cardPicture(path string) ([]byte, error) {
 			return nil, err
 		}
 	}
+	// a moving card is copied as its file, since chat apps play only a file they receive
+	list, err := readLimitedCommand(exec.Command("wl-paste", "--no-newline", "--type", "text/uri-list"), 64<<10)
+	if err == nil {
+		if path, ok := clipboardFile(string(list)); ok {
+			return readPictureFile(path)
+		}
+	}
 	return nil, fmt.Errorf("the clipboard holds no picture: %w", errNoCardCode)
+}
+
+// clipboardFile is the one local file a copied text/uri-list names
+func clipboardFile(list string) (string, bool) {
+	var files []string
+	for _, line := range strings.Split(list, "\n") {
+		line = strings.TrimSpace(line)
+		if line == "" || strings.HasPrefix(line, "#") {
+			continue
+		}
+		u, err := url.Parse(line)
+		if err != nil || u.Scheme != "file" || (u.Host != "" && u.Host != "localhost") || !filepath.IsAbs(u.Path) {
+			return "", false
+		}
+		files = append(files, filepath.Clean(u.Path))
+	}
+	if len(files) != 1 {
+		return "", false
+	}
+	return files[0], true
 }
 
 func addCard(path string) (binderCard, error) {
@@ -120,7 +148,7 @@ func addCard(path string) (binderCard, error) {
 	if err != nil {
 		return entry, err
 	}
-	img, err := decodePicture(raw)
+	img, err := decodeCardPicture(raw)
 	if err != nil {
 		return entry, errors.Join(errNoCardCode, err)
 	}

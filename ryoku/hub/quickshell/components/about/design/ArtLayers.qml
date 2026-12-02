@@ -10,15 +10,18 @@ Item {
     property real glitch: 0
     property string epithet: ""
     property color ink: Lithic.fg
+    // seconds into a shared moving card's loop, or -1 (see DesignImage)
+    property real at: -1
     readonly property bool ready: image0.ready && image1.ready && image2.ready && image3.ready
+    readonly property bool moves: image0.moves || image1.moves || image2.moves || image3.moves
     function file(index) { return root.layers[index] ? "file://" + root.layers[index].image : ""; }
     function depth(index) { return root.layers[index] ? root.layers[index].depth : 0; }
     function blend(index) { var b = root.layers[index] ? root.layers[index].blend : "normal"; return b === "screen" ? 1 : b === "add" ? 2 : 0; }
     function aspect(image) { return image.sourceSize.height > 0 ? image.sourceSize.width / image.sourceSize.height : 1; }
-    DesignImage { id: image0; width: root.width; height: root.height; opacity: 0; source: root.file(0); live: root.live && root.visible }
-    DesignImage { id: image1; width: root.width; height: root.height; opacity: 0; source: root.file(1); live: root.live && root.visible }
-    DesignImage { id: image2; width: root.width; height: root.height; opacity: 0; source: root.file(2); live: root.live && root.visible }
-    DesignImage { id: image3; width: root.width; height: root.height; opacity: 0; source: root.file(3); live: root.live && root.visible }
+    DesignImage { id: image0; width: root.width; height: root.height; opacity: 0; source: root.file(0); live: root.live && root.visible; at: root.at }
+    DesignImage { id: image1; width: root.width; height: root.height; opacity: 0; source: root.file(1); live: root.live && root.visible; at: root.at }
+    DesignImage { id: image2; width: root.width; height: root.height; opacity: 0; source: root.file(2); live: root.live && root.visible; at: root.at }
+    DesignImage { id: image3; width: root.width; height: root.height; opacity: 0; source: root.file(3); live: root.live && root.visible; at: root.at }
     Item {
         id: inscription
         anchors.fill: parent
@@ -58,7 +61,7 @@ Item {
         property real aspect: width / Math.max(1, height)
         property real count: root.layers.length
         property real time: root.time
-        property real glitch: root.live ? root.glitch : 0
+        property real glitch: root.live || root.at >= 0 ? root.glitch : 0
         fragmentShader: Qt.resolvedUrl("../../../shaders/design-art.frag.qsb")
     }
 }

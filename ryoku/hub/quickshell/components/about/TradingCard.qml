@@ -55,10 +55,19 @@ Item {
     readonly property bool classic: card.style === "classic"
     // the classic face's own motion; under another style it stays still and unseen
     readonly property bool classicMoving: card.classic && card.moving
-    readonly property vector2d tilt: card.classicMoving ? card.foil : Qt.vector2d(0, 0)
+    // seconds into a shared moving card's loop, or -1. Share draws the card frame by frame at
+    // these moments, the effects on their clock and the layers on the frame shown then, with
+    // `foil` tilting it; at 0 with no tilt a frame is the still card
+    property real captureAt: -1
+    readonly property bool capturing: card.classic && card.captureAt >= 0
+    readonly property vector2d tilt: card.classicMoving || card.capturing ? card.foil : Qt.vector2d(0, 0)
     readonly property bool imagesReady: card.classic
         ? background.ready && artLayers.ready && frameOverlay.ready && (card.cardSpec || cardFigure.ready) && (!card.badge || badgeSeal.ready)
         : !!standFace.item && standFace.item.ready
+    // something on the card moves, so Share sends it moving
+    readonly property bool animates: card.classic && (card.secret || card.designEffects.length > 0 || artLayers.moves
+        || background.moves || frameOverlay.moves || (!card.cardSpec && cardFigure.sharesMotion))
+    readonly property bool captureReady: card.imagesReady && (!!card.cardSpec || cardFigure.motionReady)
     readonly property var designEffects: card.cardSpec ? card.cardSpec.effects || [] : []
     readonly property real glitchStrength: {
         for (var i = 0; i < card.designEffects.length; ++i)
@@ -80,7 +89,7 @@ Item {
     readonly property bool master: card.level === 8
     // One clock drives all live effects. Still renders always read phase zero.
     property real elapsed: 0
-    readonly property real clock: card.classicMoving ? card.elapsed : 0
+    readonly property real clock: card.capturing ? card.captureAt : card.classicMoving ? card.elapsed : 0
     NumberAnimation on elapsed {
         from: 0
         to: 3600
@@ -239,6 +248,7 @@ Item {
                 anchors.fill: parent
                 source: card.cardSpec && card.cardSpec.background ? "file://" + card.cardSpec.background : ""
                 live: card.classicMoving
+                at: card.capturing ? card.captureAt : -1
             }
             // the face's own foil, from Rare up; a Secret rare's is every mineral, etched
             ShaderEffect {
@@ -262,6 +272,7 @@ Item {
             anchors.fill: parent
             source: card.cardSpec && card.cardSpec.frame ? "file://" + card.cardSpec.frame : ""
             live: card.classicMoving
+            at: card.capturing ? card.captureAt : -1
         }
         CutRect {
             visible: !!card.cardSpec
@@ -381,6 +392,7 @@ Item {
                 tradedId: card.traded ? String(card.traded.id || "") : ""
                 recordPicture: card.recordPicture
                 live: card.classicMoving
+                at: card.capturing ? card.captureAt : -1
                 readonly property real aspect: card.heroKind === "default" ? stockAspect : 900 / 1157
                 anchors.horizontalCenter: parent.horizontalCenter
                 anchors.bottom: parent.bottom
@@ -400,6 +412,7 @@ Item {
                 epithet: card.cardSpec && card.cardSpec.words ? card.cardSpec.words.epithet || "" : ""
                 ink: card.ink
                 live: card.classicMoving
+                at: card.capturing ? card.captureAt : -1
                 tilt: card.tilt
                 time: card.clock * card.glitchSpeed
                 glitch: card.glitchStrength
