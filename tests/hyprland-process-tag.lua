@@ -208,6 +208,13 @@ for _, prop in ipairs({ "no_blur", "no_shadow", "opaque", "idle_inhibit" }) do
     assert(ue_rule[prop] == rules["steam-native"][prop], "unreal-engine rule differs on " .. prop)
 end
 assert(ue_rule.immediate == false, "the editor UI must not tear, even when Steam launched it")
+assert(ue_rule.no_anim == true and ue_rule.no_dim == true, "no UE window may animate or dim")
+for _, name in ipairs({ "unreal-game", "unreal-play-in-editor" }) do
+    for key in pairs(rules[name]) do
+        assert(key == "name" or key == "match" or key == "immediate",
+            name .. " sets " .. key .. ": UE game windows differ from the editor on tearing only")
+    end
+end
 assert(rules["unreal-game"] and rules["unreal-game"].immediate == true, "UE game windows must tear")
 assert(rules["unreal-play-in-editor"] and rules["unreal-play-in-editor"].immediate == true
     and rules["unreal-play-in-editor"].match.tag == "unreal-engine", "the PIE window must tear")
@@ -228,6 +235,10 @@ proc(521, "Game.exe", 1, 91, "/games/Game.exe -game")
 expect(open(521, "not-ue"), "", "-game on a binary that is not Unreal")
 proc(522, "UnrealEditor", 1, 92, "/opt/ue/Engine/Binaries/Linux/UnrealEditor /p/Game.uproject -gamepad")
 expect(open(522, "ue-gamepad"), "+unreal-engine", "an option that only starts with -game")
+proc(523, "UnrealEditor", 500, 94, "/opt/ue/Engine/Binaries/Linux/UnrealEditor /p/Game.uproject /Game/Map -game -PIEVIACONSOLE")
+expect(open(523, "ue-standalone"), "+unreal-engine,+unreal-game", "a Standalone Game the editor started")
+proc(524, "CrashReportClie", 520, 95)
+expect(open(524, "ue-game-crash"), "+unreal-engine", "the crash reporter of a -game process")
 
 -- An exec can keep the pid, the start time and even the comm while argv
 -- changes, so a "no" from before the exec must not stick to the program after.

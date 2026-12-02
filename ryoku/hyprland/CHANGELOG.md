@@ -79,12 +79,13 @@
   1024x768. Each display now claims its own output, the connector breaking the
   tie; Apply adopts a changed identity; a login before any output is up keeps
   `monitors.lua`; and a recalled layout re-asserts its modes like the DPI path.
-- **Unreal Engine gets the steam-native treatment.** The editor, its pop-ups
-  and the crash reporter are tagged `unreal-engine` by process (the window
-  class of a UE pop-up is often empty) and drawn opaque, without blur or
-  shadow, with idle inhibited while fullscreen. Only its game windows tear: a
-  UE process run with `-game` and the Play In Editor window; the editor UI
-  never does (`modules/window_rules.lua`, `modules/process_tag.lua`).
+- **Unreal Engine windows are never see-through.** Every UE window (the
+  editor, its pop-ups, Play In Editor, `-game` and Standalone games, the crash
+  reporter) is tagged `unreal-engine` by process (the window class of a UE
+  pop-up is often empty) and drawn opaque, without blur, shadow, animation or
+  dim, with idle inhibited while fullscreen. Only its game windows tear: a UE
+  process run with `-game` and the Play In Editor window; the editor UI never
+  does (`modules/window_rules.lua`, `modules/process_tag.lua`).
 - **Parsec gets the editor's treatment.** Parsec windows (class `parsecd`,
   under XWayland) are tagged `parsec` by process and drawn opaque, without
   blur or shadow, with idle inhibited while fullscreen and no tearing, so a
