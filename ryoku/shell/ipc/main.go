@@ -98,7 +98,12 @@ func roundTrip(line string) (string, error) {
 	defer conn.Close()
 	// Generous: a reload waits for the surface to come back and report, and a
 	// client that times out first turns a real failure into a silent success.
-	_ = conn.SetDeadline(time.Now().Add(45 * time.Second))
+	// A preset apply may install parts and fonts first.
+	deadline := 45 * time.Second
+	if strings.HasPrefix(line, "shells apply ") {
+		deadline = shellsApplyDeadline
+	}
+	_ = conn.SetDeadline(time.Now().Add(deadline))
 	if _, err := fmt.Fprintln(conn, line); err != nil {
 		return "", err
 	}
@@ -183,7 +188,7 @@ func usage() {
 	fmt.Fprintln(os.Stderr, "  ryoku-shell voice")
 	fmt.Fprintln(os.Stderr, "  ryoku-shell dock <show|hide|edge|autohide|pin|unpin|list>")
 	fmt.Fprintln(os.Stderr, "  ryoku-shell barstyle <id>")
-	fmt.Fprintln(os.Stderr, "  ryoku-shell shells apply <id>    apply a complete subshell preset")
+	fmt.Fprintln(os.Stderr, "  ryoku-shell shells apply <id> [preset]    apply a complete subshell, or one of an item's presets whole")
 	fmt.Fprintln(os.Stderr, "  ryoku-shell shells <sync|commit>")
 	fmt.Fprintln(os.Stderr, "  ryoku-shell powerprofiles <state|set PROFILE>")
 	fmt.Fprintln(os.Stderr, "  ryoku-shell ipc call <target> <function> [args...]")

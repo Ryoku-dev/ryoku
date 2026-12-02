@@ -63,17 +63,63 @@ func TestSubshellApplyReloadsSelectionsBeforeDecidingToRestart(t *testing.T) {
 	d.settings.path = filepath.Join(t.TempDir(), "shell.json")
 	oldApply := runRyostoreShellPreset
 	t.Cleanup(func() { runRyostoreShellPreset = oldApply })
-	runRyostoreShellPreset = func(id string) error {
-		if id != "extra" {
-			t.Fatalf("wrong subshell %q", id)
+	runRyostoreShellPreset = func(args ...string) error {
+		if !reflect.DeepEqual(args, []string{"extra"}) {
+			t.Fatalf("wrong subshell %q", args)
 		}
 		return os.WriteFile(d.settings.path, []byte(`{"barStyle":"extra"}`), 0o600)
 	}
-	if reply := d.applySubshell("extra"); reply != "ok" {
+	if reply := d.dispatch("shells apply extra"); reply != "ok" {
 		t.Fatal(reply)
 	}
 	if !reflect.DeepEqual(events, []string{"sync", "reload", "prune"}) {
 		t.Fatalf("preset was committed using stale selections: %v", events)
+	}
+}
+
+func TestShellsApplyPassesANamedPresetAndCommits(t *testing.T) {
+	events := []string{}
+	started := shellsTestIndex(true)
+	next := shellsTestIndex(true)
+	next.Active = "extra"
+	d := commitTestDaemon(t, started, &next, &events)
+	d.settings.path = filepath.Join(t.TempDir(), "shell.json")
+	oldApply := runRyostoreShellPreset
+	t.Cleanup(func() { runRyostoreShellPreset = oldApply })
+	var got []string
+	runRyostoreShellPreset = func(args ...string) error {
+		got = args
+		return os.WriteFile(d.settings.path, []byte(`{"barStyle":"extra"}`), 0o600)
+	}
+	if reply := d.dispatch("shells apply extra extra-manga"); reply != "ok" {
+		t.Fatal(reply)
+	}
+	if !reflect.DeepEqual(got, []string{"extra", "extra-manga"}) {
+		t.Fatalf("ryostore got %q, want the item and its preset", got)
+	}
+	if !reflect.DeepEqual(events, []string{"sync", "reload", "prune"}) {
+		t.Fatalf("named preset was not committed: %v", events)
+	}
+}
+
+func TestShellsApplyRefusesBadArgumentsWithoutRunningRyostore(t *testing.T) {
+	events := []string{}
+	started := shellsTestIndex(true)
+	next := shellsTestIndex(true)
+	d := commitTestDaemon(t, started, &next, &events)
+	oldApply := runRyostoreShellPreset
+	t.Cleanup(func() { runRyostoreShellPreset = oldApply })
+	runRyostoreShellPreset = func(args ...string) error {
+		t.Fatalf("ran ryostore for %q", args)
+		return nil
+	}
+	for _, line := range []string{"shells apply", "shells apply a b c", "shells apply Extra", "shells apply extra ../preset"} {
+		if reply := d.dispatch(line); !strings.HasPrefix(reply, "err shells apply:") {
+			t.Fatalf("%q = %q, want an apply error", line, reply)
+		}
+	}
+	if len(events) != 0 {
+		t.Fatalf("a refused apply committed: %v", events)
 	}
 }
 

@@ -1252,6 +1252,9 @@ func (d *daemon) handle(conn net.Conn) {
 		fmt.Fprintln(conn, ipcRequest(strings.TrimPrefix(cmd, "ipc ")))
 		return
 	}
+	if strings.HasPrefix(cmd, "shells apply ") {
+		_ = conn.SetDeadline(time.Now().Add(shellsApplyDeadline))
+	}
 	fmt.Fprintln(conn, d.dispatch(cmd))
 }
 
@@ -1366,8 +1369,8 @@ func (d *daemon) dispatch(line string) string {
 	case "voice":
 		return d.voice()
 	case "shells":
-		if len(args) == 2 && args[0] == "apply" {
-			return d.applySubshell(args[1])
+		if len(args) > 0 && args[0] == "apply" {
+			return d.applySubshell(args[1:])
 		}
 		if len(args) != 1 {
 			return "err shells: expected sync or commit"

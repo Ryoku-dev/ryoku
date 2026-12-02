@@ -83,6 +83,11 @@ changes.
   applies a full bundle with `ryoku-shell shells apply <id>`. It records the
   subshell identity, selects its bar and applies its default preset. The same
   page lists every `preset` an installed item brings, to apply on its own.
+- `ryoku-shell shells apply <id> <preset>` applies one of those presets whole,
+  as its card's Apply does: the parts and settings it names, any part that is
+  not installed yet (through `shells-require`), then its `system` block, which
+  keeps your own look first. Only `<id>-default` also records the subshell; an
+  unknown item or preset changes nothing.
 - Appearance > **Bar** chooses the bar. Its gallery includes bar styles,
   shipped designs and subshells that opt into `standaloneBar` after their bar
   has been separated and tested.
@@ -280,8 +285,9 @@ surface of every kind whose selected part is prepared.
   writers: `ryoku-hub desktop save` for windows, `shell.json` for fonts and the
   scheme, ryogami for light/dark and the wallpaper. A window key the compositor
   cannot express and a font that is not installed are left as they were.
-  `shells.json` lists each preset's `systemParts` and a top-level
-  `lookRestore`. `ryostore internal look-apply <item> <preset>` applies one
+  `shells.json` lists each preset's `systemParts`, a top-level `lookRestore`,
+  and `lookApplied` (`item`, `category`, `preset`), the theme applied last while
+  the saved look is kept. `ryostore internal look-apply <item> <preset>` applies one
   preset's system block, and `ryostore internal look-restore` puts the saved
   look back and deletes the file.
 - An item can bring the fonts its themes use, as `[[fonts]]` tables in

@@ -95,19 +95,32 @@ var runRyostoreShellsSync = func(prune bool) error {
 	return err
 }
 
-var runRyostoreShellPreset = func(id string) error {
-	out, err := exec.Command(ryostoreCommand(), "internal", "shells-apply", id).CombinedOutput()
+// shellsApplyDeadline bounds a `shells apply` round trip on both ends of the
+// socket: the apply may install parts and fonts before it answers.
+const shellsApplyDeadline = 3 * time.Minute
+
+// runRyostoreShellPreset applies an installed item's preset through ryostore:
+// args is the item id, then the preset id when one is named.
+var runRyostoreShellPreset = func(args ...string) error {
+	out, err := exec.Command(ryostoreCommand(), append([]string{"internal", "shells-apply"}, args...)...).CombinedOutput()
 	if err != nil {
 		return fmt.Errorf("%w: %s", err, strings.TrimSpace(string(out)))
 	}
 	return nil
 }
 
-func (d *daemon) applySubshell(id string) string {
-	if !validShellItemID(id) || d.settings == nil {
-		return "err shells apply: expected an installed subshell id and ready settings"
+// applySubshell is `shells apply <item> [preset]`: the item's complete
+// subshell preset, or the named preset of the item, applied whole.
+func (d *daemon) applySubshell(args []string) string {
+	if len(args) < 1 || len(args) > 2 || d.settings == nil {
+		return "err shells apply: expected an installed item id, an optional preset id, and ready settings"
 	}
-	if err := runRyostoreShellPreset(id); err != nil {
+	for _, id := range args {
+		if !validShellItemID(id) {
+			return fmt.Sprintf("err shells apply: invalid id %q", id)
+		}
+	}
+	if err := runRyostoreShellPreset(args...); err != nil {
 		return "err shells apply: " + err.Error()
 	}
 	d.settings.reload()

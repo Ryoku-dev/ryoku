@@ -32,6 +32,9 @@ type shellsIndex struct {
 	// LookRestore is whether a theme apply kept the user's own look in
 	// look-restore.json, so the Hub offers "Restore my previous look".
 	LookRestore bool `json:"lookRestore"`
+	// LookApplied is the theme preset applied last while that look is kept;
+	// absent once it is restored or forgotten.
+	LookApplied *lookApplied `json:"lookApplied,omitempty"`
 }
 
 // shellIndexItem is one item in shells.json. RuntimeInUse marks an item in use
@@ -379,7 +382,7 @@ func runShellsSync(prune bool) (shellsSyncResult, error) {
 		Schema:   1, GeneratedAt: time.Now().UTC().Format(time.RFC3339),
 		Active: selections.BarStyle, Fallback: shellFallbackID, ActiveOwns: []string{},
 		ModuleRoot: shellModuleRoot(), Kinds: selections.Kinds, Items: make([]shellIndexItem, 0, len(items)),
-		LookRestore: lookRestoreExists(),
+		LookRestore: lookRestoreExists(), LookApplied: currentLook(),
 	}
 	if index.Kinds == nil {
 		index.Kinds = []componentKind{}

@@ -439,12 +439,31 @@ func lookUnhonored(appearance map[string]any) ([]string, error) {
 // lookSnapshot is look-restore.json: the user's own values of everything a
 // theme apply changed. Values are keyed "desktop.<path in desktop.json>",
 // "shell.<dotted shell.json key>", "mode" and "wallpaper"; null is a key that
-// was not set.
+// was not set. Item and Preset name the theme that took the snapshot; Current
+// is the theme applied last, which is the one in use.
 type lookSnapshot struct {
 	TakenAt string                     `json:"takenAt"`
 	Item    string                     `json:"item"`
 	Preset  string                     `json:"preset"`
+	Current *lookApplied               `json:"current,omitempty"`
 	Values  map[string]json.RawMessage `json:"values"`
+}
+
+// lookApplied is the theme preset applied last: the item id and category, and
+// the preset contribution id.
+type lookApplied struct {
+	Item     string `json:"item"`
+	Category string `json:"category"`
+	Preset   string `json:"preset"`
+}
+
+// currentLook is the theme preset applied last, nil when no snapshot is kept.
+func currentLook() *lookApplied {
+	snapshot, exists, err := readLookSnapshot()
+	if err != nil || !exists {
+		return nil
+	}
+	return snapshot.Current
 }
 
 func readLookSnapshot() (lookSnapshot, bool, error) {
@@ -480,6 +499,7 @@ func snapshotLook(item shellInventoryItem, presetID string, plan lookPlan) error
 			Values: map[string]json.RawMessage{},
 		}
 	}
+	snapshot.Current = &lookApplied{Item: item.ID, Category: item.Category, Preset: presetID}
 	add := func(key string, value any) error {
 		if _, kept := snapshot.Values[key]; kept {
 			return nil
@@ -720,40 +740,19 @@ func deleteDottedConfig(state map[string]any, key string) {
 // applyLookPreset is the Hub's preset apply: the components and settings are
 // the Hub's own writes, and this applies the preset's system block.
 func applyLookPreset(itemID, presetID string, out io.Writer) error {
-	items, _, err := shellInventory()
+	item, err := installedPresetItem(itemID)
 	if err != nil {
 		return err
 	}
-	var item *shellInventoryItem
-	for index := range items {
-		if items[index].ID != itemID {
-			continue
-		}
-		if item == nil || items[index].Category == "subshells" {
-			item = &items[index]
-		}
+	preset, err := itemPreset(item, presetID)
+	if err != nil || preset.System == nil {
+		return err
 	}
-	if item == nil {
-		return fmt.Errorf("%q is not installed", itemID)
+	plan, err := planLookSystem(item, *preset.System)
+	if err != nil {
+		return err
 	}
-	for _, row := range item.Shell.Provides[presetKind] {
-		if row.ID != presetID {
-			continue
-		}
-		preset, err := decodeSubshellPreset(row)
-		if err != nil {
-			return err
-		}
-		if preset.System == nil {
-			return nil
-		}
-		plan, err := planLookSystem(*item, *preset.System)
-		if err != nil {
-			return err
-		}
-		return applyLookPlan(*item, presetID, plan, out)
-	}
-	return fmt.Errorf("%s has no preset %q", itemID, presetID)
+	return applyLookPlan(item, presetID, plan, out)
 }
 
 // restoreLook writes the snapshot back through the same writers and deletes

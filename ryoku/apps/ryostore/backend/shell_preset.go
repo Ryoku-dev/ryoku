@@ -3,7 +3,9 @@ package main
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
 	"fmt"
+	"io"
 	"os"
 	"strings"
 )
@@ -102,27 +104,140 @@ func applySubshellPreset(id string) error {
 			if err != nil {
 				return err
 			}
-			// the system look is checked before any selection moves, so a
-			// preset refused for its system block changes nothing
-			var plan lookPlan
-			if preset.System != nil {
-				if plan, err = planLookSystem(item, *preset.System); err != nil {
-					return err
-				}
-			}
-			if err := writeSubshellSelections(item, preset); err != nil {
-				return err
-			}
-			if preset.System == nil {
-				return nil
-			}
-			return applyLookPlan(item, id+"-default", plan, os.Stdout)
+			return applyPresetToItem(item, id+"-default", preset, true, false, os.Stdout)
 		}
 	}
 	return fmt.Errorf("subshell %q is not installed", id)
 }
 
-func writeSubshellSelections(item shellInventoryItem, preset subshellPreset) error {
+// installedPresetItem is the installed item whose presets an apply reads; a
+// subshell wins over another category that shares its id.
+func installedPresetItem(itemID string) (shellInventoryItem, error) {
+	items, _, err := shellInventory()
+	if err != nil {
+		return shellInventoryItem{}, err
+	}
+	var item *shellInventoryItem
+	for index := range items {
+		if items[index].ID != itemID {
+			continue
+		}
+		if item == nil || items[index].Category == "subshells" {
+			item = &items[index]
+		}
+	}
+	if item == nil {
+		return shellInventoryItem{}, fmt.Errorf("%q is not installed", itemID)
+	}
+	return *item, nil
+}
+
+// itemPreset decodes one of the item's preset contributions.
+func itemPreset(item shellInventoryItem, presetID string) (subshellPreset, error) {
+	for _, row := range item.Shell.Provides[presetKind] {
+		if row.ID == presetID {
+			return decodeSubshellPreset(row)
+		}
+	}
+	return subshellPreset{}, fmt.Errorf("%s has no preset %q", item.ID, presetID)
+}
+
+// applyItemPreset is `shells-apply <item> <preset>`: one preset of an
+// installed item, applied whole the way the Hub's preset Apply does it. The
+// full subshell's `<id>-default` also records the subshell, as applying the
+// subshell does; any other preset changes only the parts and settings it
+// names. Parts that are not installed come through shells-require, then the
+// system block goes through the look plan. The caller commits the reload.
+func applyItemPreset(itemID, presetID string, out io.Writer) error {
+	item, err := installedPresetItem(itemID)
+	if err != nil {
+		return err
+	}
+	preset, err := itemPreset(item, presetID)
+	if err != nil {
+		return err
+	}
+	if presetID == item.ID+"-default" && item.Category == "subshells" && !item.Shell.ComponentsOnly && !item.Shell.StandaloneBar {
+		return applySubshellPreset(item.ID)
+	}
+	if err := validateShellManifest(item.Category+"/"+item.ID, item.Shell); err != nil {
+		return err
+	}
+	if !partWindowManagerGate(item.Shell.BarWindowManager) {
+		return fmt.Errorf("%s/%s: written for %s, not %s",
+			item.Category, item.ID, item.Shell.BarWindowManager, runningWindowManager())
+	}
+	missing, err := presetMissesParts(preset)
+	if err != nil {
+		return err
+	}
+	return applyPresetToItem(item, presetID, preset, false, missing, out)
+}
+
+// presetMissesParts reports whether a preset names a part neither shipped nor
+// installed, which the apply then installs through shells-require.
+func presetMissesParts(preset subshellPreset) (bool, error) {
+	if len(preset.Components) == 0 {
+		return false, nil
+	}
+	kinds, err := loadComponentKinds()
+	if err != nil {
+		return false, err
+	}
+	served, err := loadServedShellSelections()
+	if err != nil {
+		return false, err
+	}
+	byID := componentKindsByID(kinds)
+	for kindID, value := range preset.Components {
+		kind, known := byID[kindID]
+		if !known {
+			continue
+		}
+		if kind.Family == "bar" {
+			if value != "" && value != kind.Builtin && !served.items[value] {
+				return true, nil
+			}
+			continue
+		}
+		if !served.servesPart(kind, value) {
+			return true, nil
+		}
+	}
+	return false, nil
+}
+
+// applyPresetToItem is the one preset apply: the system block is checked
+// before any selection moves, so a preset refused for it changes nothing; then
+// the parts and settings, the missing parts, and the system look, which keeps
+// the user's own look first. whole also records the item as the subshell and
+// its bar.
+func applyPresetToItem(item shellInventoryItem, presetID string, preset subshellPreset, whole, missing bool, out io.Writer) error {
+	var plan lookPlan
+	if preset.System != nil {
+		var err error
+		if plan, err = planLookSystem(item, *preset.System); err != nil {
+			return err
+		}
+	}
+	if err := writeSubshellSelections(item, preset, whole); err != nil {
+		return err
+	}
+	var failures []error
+	if missing {
+		if _, err := runShellsRequire(true, false); err != nil {
+			failures = append(failures, fmt.Errorf("install the preset's parts: %w", err))
+		}
+	}
+	if preset.System != nil {
+		if err := applyLookPlan(item, presetID, plan, out); err != nil {
+			failures = append(failures, err)
+		}
+	}
+	return errors.Join(failures...)
+}
+
+func writeSubshellSelections(item shellInventoryItem, preset subshellPreset, whole bool) error {
 	var kinds []componentKind
 	var err error
 	if len(preset.Components) > 0 || len(preset.Settings) > 0 {
@@ -157,8 +272,10 @@ func writeSubshellSelections(item shellInventoryItem, preset subshellPreset) err
 		}
 	}
 
-	shell["subshell"] = item.ID
-	shell["barStyle"] = item.ID
+	if whole {
+		shell["subshell"] = item.ID
+		shell["barStyle"] = item.ID
+	}
 	byID := componentKindsByID(kinds)
 	launcherChanged := false
 	for kindID, value := range preset.Components {

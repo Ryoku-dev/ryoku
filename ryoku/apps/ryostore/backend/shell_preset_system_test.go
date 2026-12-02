@@ -212,6 +212,10 @@ func TestPresetSystemSecondApplyKeepsFirstSnapshotAndRestoreReturnsEverything(t 
 	if string(snapshot.Values["shell.terminalFontFamily"]) != "null" {
 		t.Fatalf("second apply did not keep the user's own value of a newly touched key: %s", snapshot.Values["shell.terminalFontFamily"])
 	}
+	// the snapshot keeps the first theme, the index names the last one applied
+	if got, want := f.readIndex().LookApplied, (&lookApplied{Item: "demo", Category: "subshells", Preset: "demo-night"}); got == nil || *got != *want {
+		t.Fatalf("lookApplied = %+v, want %+v", got, want)
+	}
 
 	if err := runInternal([]string{"look-restore"}); err != nil {
 		t.Fatal(err)
@@ -242,7 +246,7 @@ func TestPresetSystemSecondApplyKeepsFirstSnapshotAndRestoreReturnsEverything(t 
 	if lookRestoreExists() {
 		t.Fatal("restore kept the snapshot")
 	}
-	if f.readIndex().LookRestore {
+	if index := f.readIndex(); index.LookRestore || index.LookApplied != nil {
 		t.Fatal("index still reports a snapshot")
 	}
 	if err := restoreLook(); err == nil {
@@ -303,7 +307,7 @@ func TestLookForgetDropsTheSnapshotWithoutRestoring(t *testing.T) {
 	if err := runInternal([]string{"look-forget"}); err != nil {
 		t.Fatal(err)
 	}
-	if lookRestoreExists() || f.readIndex().LookRestore || fake.mode != "light" {
+	if index := f.readIndex(); lookRestoreExists() || index.LookRestore || index.LookApplied != nil || fake.mode != "light" {
 		t.Fatalf("forget restored or kept the snapshot: mode=%s", fake.mode)
 	}
 	if err := runInternal([]string{"look-forget"}); err != nil {

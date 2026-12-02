@@ -622,10 +622,13 @@ func runInternal(args []string) error {
 	case "shells-sync":
 		return runShellsSyncCommand(os.Stdout, args[1:])
 	case "shells-apply":
-		if len(args) != 2 {
-			return fmt.Errorf("internal shells-apply needs <id>")
+		switch len(args) {
+		case 2:
+			return applySubshellPreset(args[1])
+		case 3:
+			return applyItemPreset(args[1], args[2], os.Stdout)
 		}
-		return applySubshellPreset(args[1])
+		return fmt.Errorf("internal shells-apply needs <id> [preset]")
 	case "look-apply":
 		if len(args) != 3 {
 			return fmt.Errorf("internal look-apply needs <item> <preset>")
