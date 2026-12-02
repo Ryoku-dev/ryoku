@@ -952,13 +952,20 @@ Singleton {
 
     function flush(callback) {
         root.flushCallback = callback;
+        // armed first: whatever a store does below, the callback (the quit) still comes
+        flushCap.restart();
         Settings.flushWrites();
         previewThrottle.stop();
         root.saveDesktop();
-        for (var n in root.stores)
-            if (root.stores[n] && typeof root.stores[n].flush === "function")
+        for (var n in root.stores) {
+            if (!root.stores[n] || typeof root.stores[n].flush !== "function")
+                continue;
+            try {
                 root.stores[n].flush();
-        flushCap.restart();
+            } catch (e) {
+                console.warn("Changes: the " + n + " store did not flush: " + e);
+            }
+        }
         root.checkFlushed();
     }
 

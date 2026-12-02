@@ -240,8 +240,14 @@ func applyPresetToItem(item shellInventoryItem, presetID string, preset subshell
 func writeSubshellSelections(item shellInventoryItem, preset subshellPreset, whole bool) error {
 	var kinds []componentKind
 	var err error
-	if len(preset.Components) > 0 || len(preset.Settings) > 0 {
+	if whole || len(preset.Components) > 0 || len(preset.Settings) > 0 {
 		if kinds, err = loadComponentKinds(); err != nil {
+			return err
+		}
+	}
+	var leftovers map[string]map[string]bool
+	if whole {
+		if leftovers, err = otherSubshellParts(item.ID); err != nil {
 			return err
 		}
 	}
@@ -298,6 +304,32 @@ func writeSubshellSelections(item shellInventoryItem, preset subshellPreset, who
 		holder[setting.key] = value
 		launcherChanged = launcherChanged || setting.path() == defaultLauncherConfigPath()
 	}
+	// a whole switch leaves nothing of the subshell it replaces: a kind the default
+	// preset names nothing for, still on another store subshell's part, goes back
+	// to Ryoku's own. A part from anywhere else stays the user's pick.
+	for _, kind := range kinds {
+		if kind.Family == "bar" || len(leftovers[kind.ID]) == 0 {
+			continue
+		}
+		if _, named := preset.Components[kind.ID]; named {
+			continue
+		}
+		setting, selectable := kind.selection()
+		if !selectable {
+			continue
+		}
+		holder := setting.holder(states[setting.path()])
+		current, _ := holder[setting.key].(string)
+		if !leftovers[kind.ID][current] {
+			continue
+		}
+		if kind.Builtin != "" {
+			holder[setting.key] = kind.Builtin
+		} else {
+			delete(holder, setting.key)
+		}
+		launcherChanged = launcherChanged || setting.path() == defaultLauncherConfigPath()
+	}
 	for key, value := range preset.Settings {
 		if presetSettingProtected(key, kinds) {
 			return fmt.Errorf("%s: a preset may not set %q", item.ID, key)
@@ -317,6 +349,36 @@ func writeSubshellSelections(item shellInventoryItem, preset subshellPreset, who
 		return restorePresetConfig(defaultLauncherConfigPath(), oldLauncher, launcherErr, err)
 	}
 	return nil
+}
+
+// otherSubshellParts maps each kind to the contribution ids other store
+// subshells than itemID provide: what a whole switch to itemID hands back to
+// Ryoku's own when its default preset names nothing in their place. Orpheus and
+// Kairos ship with Ryoku, so their parts are Ryoku's own; an item of
+// independent components is a source of parts, not a subshell.
+func otherSubshellParts(itemID string) (map[string]map[string]bool, error) {
+	items, _, err := shellInventory()
+	if err != nil {
+		return nil, err
+	}
+	parts := map[string]map[string]bool{}
+	for _, other := range items {
+		if other.Category != "subshells" || other.Source != "store" || other.ID == itemID || other.Shell.ComponentsOnly {
+			continue
+		}
+		for kind, contributions := range other.Shell.Provides {
+			for _, contribution := range contributions {
+				if contribution.ID == "" {
+					continue
+				}
+				if parts[kind] == nil {
+					parts[kind] = map[string]bool{}
+				}
+				parts[kind][contribution.ID] = true
+			}
+		}
+	}
+	return parts, nil
 }
 
 func presetSettingProtected(key string, kinds []componentKind) bool {

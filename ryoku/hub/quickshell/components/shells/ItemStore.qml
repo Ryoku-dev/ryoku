@@ -16,6 +16,9 @@ QtObject {
     property var data: ({})
     // item -> { view, jobs, queued, saving, changed }; bookkeeping only, never bound
     property var files: ({})
+    // saves queued or in flight, over every item; the quit waits for them (Changes.unsettled)
+    property int pending: 0
+    readonly property bool unsettled: store.pending > 0
 
     function valid(item) {
         return /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/.test(item) && item.indexOf("..") < 0;
@@ -88,20 +91,34 @@ QtObject {
         file.jobs.push(done);
         if (!file.queued) {
             file.queued = true;
-            Qt.callLater(store.flush, k.item);
+            store.pending++;
+            // one call for every item written this tick: Qt.callLater keeps only the
+            // last arguments of a function queued twice, so it carries none
+            Qt.callLater(store.flush);
         }
     }
 
-    function flush(item) {
+    // sends every item with writes waiting; the quit path (Changes.flush) calls it too
+    function flush() {
+        for (var item in store.files) {
+            if (store.files[item].queued)
+                store.save(item);
+        }
+    }
+
+    function save(item) {
         var file = store.files[item];
         file.queued = false;
         var jobs = file.jobs;
         file.jobs = [];
-        if (jobs.length === 0)
+        if (jobs.length === 0) {
+            store.pending--;
             return;
+        }
         file.saving++;
         Changes.writeText(file.view, JSON.stringify(store.data[item] || {}, null, 2) + "\n", function (ok, error) {
             file.saving--;
+            store.pending--;
             var why = ok ? "" : I18n.tr("Could not save this subshell's settings. Check that your settings folder can be written, then try again.");
             jobs.forEach(done => done(ok, why));
             store.reloadIfChanged(item);

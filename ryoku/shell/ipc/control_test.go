@@ -194,6 +194,39 @@ func TestHubOpenWarmBusSendsOneCmd(t *testing.T) {
 	}
 }
 
+// Super+, right after Settings was closed: the closing Hub still holds the lock while
+// its saves land but answers nothing, so the open waits for it to let go and starts the
+// next one on the page instead of finding the lock held and doing nothing
+func TestHubOpenColdPastAQuittingHub(t *testing.T) {
+	fakeQs(t, func(context.Context, int) ([]byte, []byte, error) {
+		return nil, []byte("No running instances for this config.\n"), nil
+	})
+	registered := make(chan *fakeBus, 1)
+	launches, starts := fakeQuittingHubLaunch(t, 2, func() {
+		registered <- fakeBusClient(t, "hub", 4646, "nav", "users", "hub")
+	})
+	d := &daemon{wmc: wm.OpenNamed("does-not-exist")}
+	if got := d.dispatch("hub open displays"); got != "ok" {
+		t.Fatalf("dispatch = %q, want ok", got)
+	}
+	var fb *fakeBus
+	select {
+	case fb = <-registered:
+	case <-time.After(5 * time.Second):
+		t.Fatal("the open never started a Hub after the quitting one let go")
+	}
+	time.Sleep(100 * time.Millisecond)
+	if n := launches(); n != 3 {
+		t.Fatalf("launches = %d, want 3 (two refused while the old Hub quit, then one)", n)
+	}
+	if got := starts(); !reflect.DeepEqual(got, []string{"displays", "displays", "displays"}) {
+		t.Fatalf("launch start pages = %q, want displays each time", got)
+	}
+	if cmds := fb.cmds(); len(cmds) != 0 {
+		t.Fatalf("bus cmds = %+v, want none: the page goes with the launch", cmds)
+	}
+}
+
 // a cold open names its page in the launch itself, so the Hub never builds Home first
 // and nothing waits on the bus for it
 func TestHubOpenColdPassesStartPage(t *testing.T) {
@@ -335,6 +368,63 @@ func TestHubOpenWithoutTheDaemonNavigatesARunningHub(t *testing.T) {
 	if n := launches(); n != 0 {
 		t.Fatalf("a running Hub was launched again (%d)", n)
 	}
+}
+
+// with the daemon down, an open right after Settings was closed waits out the quitting
+// Hub the same way
+func TestHubOpenWithoutTheDaemonPastAQuittingHub(t *testing.T) {
+	fakeQs(t, func(context.Context, int) ([]byte, []byte, error) {
+		return nil, []byte("No running instances for this config.\n"), nil
+	})
+	launches, starts := fakeQuittingHubLaunch(t, 1, nil)
+	if err := sendCommand("hub open power"); err != nil {
+		t.Fatalf("hub open with the daemon down: %v", err)
+	}
+	if n := launches(); n != 2 {
+		t.Fatalf("launches = %d, want 2", n)
+	}
+	if got := starts(); !reflect.DeepEqual(got, []string{"power", "power"}) {
+		t.Fatalf("launch start pages = %q, want power both times", got)
+	}
+}
+
+// fakeQuittingHubLaunch: the first held launches find the lock taken by a Hub on its way
+// out (refused at once); the later ones start a Hub that runs until the test ends
+func fakeQuittingHubLaunch(t *testing.T, held int, start func()) (func() int, func() []string) {
+	t.Helper()
+	prev, prevRetry := hubLaunch, hubRetryWait
+	done := make(chan struct{})
+	var mu sync.Mutex
+	var pages []string
+	hubLaunch = func(_, page string) (func() error, error) {
+		mu.Lock()
+		pages = append(pages, page)
+		busy := len(pages) <= held
+		mu.Unlock()
+		if busy {
+			return func() error { return errHubStarting }, nil
+		}
+		if start != nil {
+			go start()
+		}
+		return func() error { <-done; return nil }, nil
+	}
+	hubRetryWait = 20 * time.Millisecond
+	t.Cleanup(func() {
+		close(done)
+		hubLaunch, hubRetryWait = prev, prevRetry
+	})
+	launches := func() int {
+		mu.Lock()
+		defer mu.Unlock()
+		return len(pages)
+	}
+	starts := func() []string {
+		mu.Lock()
+		defer mu.Unlock()
+		return append([]string(nil), pages...)
+	}
+	return launches, starts
 }
 
 func fakeHubLaunch(t *testing.T, start func()) (func() int, func() []string) {

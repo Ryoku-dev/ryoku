@@ -161,3 +161,35 @@ test('lists that came through a view model (array-likes) still read as lists', (
     const record = { provides: { colorscheme: { length: 1, 0: { id: 's', data: { dark: { mPrimary: '#112233' } } } } } };
     assert.deepEqual(plain(presets.swatches(record, { data: { system: { colorscheme: 's' } } })), ['#112233']);
 });
+
+test('a complete subshell hands back what another store subshell left chosen, and nothing else', () => {
+    const kinds = [
+        { id: 'bar', family: 'bar', select: { file: 'shell', key: 'barStyle' }, builtin: 'orpheus' },
+        { id: 'dock', family: 'surface', select: { file: 'shell', key: 'dock.design' }, builtin: 'ryoku' },
+        { id: 'launcher', family: 'controller', select: { file: 'launcher', key: 'variant' }, builtin: '' },
+        { id: 'clipboard', family: 'controller', select: { file: 'shell', key: 'designs.clipboard' }, builtin: 'ryoku' },
+        { id: 'recording', family: 'surface', select: { file: 'shell', key: 'designs.recording' }, builtin: 'ryoku' },
+        { id: 'osd', family: 'surface', select: { file: 'shell', key: 'designs.osd' }, builtin: 'ryoku' },
+        { id: 'notification', family: 'surface', select: { file: 'shell', key: 'designs.notification' }, builtin: 'ryoku' },
+        { id: 'polkit', family: 'surface', select: { file: 'shell', key: 'designs.polkit' }, builtin: 'ryoku' },
+        { id: 'desktopWidgets', family: 'widgets', select: { file: 'widgets', key: '' } },
+    ];
+    const items = [
+        { id: 'end-4-pc', category: 'subshells', source: 'store', provides: { clipboard: [{ id: 'end-4-pc-clipboard' }] } },
+        { id: 'oxta', category: 'subshells', source: 'store', provides: {
+            bar: [{ id: 'oxta' }], dock: [{ id: 'oxta-dock' }], launcher: [{ id: 'oxta-launcher' }],
+            clipboard: [{ id: 'oxta-clipboard' }], recording: [{ id: 'oxta-recording' }] } },
+        { id: 'kit', category: 'subshells', source: 'store', componentsOnly: true, provides: { osd: [{ id: 'kit-osd' }] } },
+        { id: 'kairos', category: 'subshells', source: 'shipped', provides: { launcher: [{ id: 'kairos' }], notification: [{ id: 'kairos-card' }] } },
+    ];
+    const now = { barStyle: 'oxta', 'dock.design': 'oxta-dock', variant: 'oxta-launcher', 'designs.clipboard': 'oxta-clipboard',
+                  'designs.recording': 'oxta-recording', 'designs.osd': 'kit-osd', 'designs.notification': 'kairos-card', 'designs.polkit': 'glass' };
+    const ids = (components, current) => plain(presets.leftoverKinds({ kinds, items }, 'end-4-pc', components, k => current[k.select.key])).map(k => k.id);
+    // the preset names the clipboard; the bar is the subshell's own; osd, notification and polkit are not a subshell's
+    assert.deepEqual(ids({ clipboard: 'end-4-pc-clipboard' }, now), ['dock', 'launcher', 'recording']);
+    // a kind on Ryoku's own, or on nothing, has nothing to hand back
+    assert.deepEqual(ids({}, { 'designs.recording': 'ryoku', variant: '', 'dock.design': undefined }), []);
+    // a part the subshell itself brings is its own, not a leftover
+    assert.deepEqual(ids({}, { 'designs.clipboard': 'end-4-pc-clipboard' }), []);
+    assert.deepEqual(plain(presets.leftoverKinds(null, 'end-4-pc', null, () => 'x')), []);
+});

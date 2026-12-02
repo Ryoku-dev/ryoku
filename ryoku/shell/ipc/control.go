@@ -217,7 +217,8 @@ func hubEditorSection(section string) string {
 	return ""
 }
 
-// hubAlive: a running Hub answers its nav ipc.
+// hubAlive: a running Hub answers its nav ipc. A quitting Hub has stopped
+// answering, so it never counts.
 func hubAlive() bool {
 	if busServing("hub", "nav") {
 		return true
@@ -225,6 +226,14 @@ func hubAlive() bool {
 	_, err := qsIpcOnce(ipcArgv("hub", "nav", "section"))
 	return err == nil
 }
+
+// hubRetryWait is how long an open that found the Hub's lock held waits for the
+// holder to serve before it tries the lock again.
+var hubRetryWait = 500 * time.Millisecond
+
+// hubBusyWait: flock -n refuses a held lock at once; a launch still running
+// after this has the lock.
+var hubBusyWait = time.Second
 
 // hubRaise brings the Hub window to the focused workspace. The Hub carries its
 // own app id (`//@ pragma AppId ryoku-hub`), so app-id targeting is unambiguous.
@@ -275,20 +284,34 @@ func (d *daemon) hub(args []string) string {
 			if target == "nav" {
 				start = section
 			}
-			wait, err := hubLaunch(hubScreenScales(d.settingsFrame()), start)
-			if err != nil {
-				return
-			}
-			// a Hub that never joins the bus still gets the call through qs ipc
-			if target != "nav" && section != "" {
-				busAwaitServing("hub", target, hubStartWait)
-				navigate()
-			}
-			// an open racing another cold open loses the lock; its page goes to the
-			// instance the other one started, once that serves
-			if errors.Is(wait(), errHubStarting) && target == "nav" && busAwaitServing("hub", "nav", hubStartWait) {
-				navigate()
-				d.hubRaise()
+			// another open can hold the lock: a cold open racing this one, whose
+			// instance serves in a moment and takes this page, or a Hub on its way
+			// out (its window closed; a quitting Hub answers no more), which lets go
+			// once its saves land: then this open starts the next instance
+			deadline := time.Now().Add(hubStartWait)
+			for {
+				wait, err := hubLaunch(hubScreenScales(d.settingsFrame()), start)
+				if err != nil {
+					return
+				}
+				// a Hub that never joins the bus still gets the call through qs ipc
+				if target != "nav" && section != "" {
+					busAwaitServing("hub", target, hubStartWait)
+					navigate()
+				}
+				if !errors.Is(wait(), errHubStarting) {
+					return
+				}
+				if busAwaitServing("hub", "nav", hubRetryWait) {
+					if target == "nav" {
+						navigate()
+						d.hubRaise()
+					}
+					return
+				}
+				if time.Now().After(deadline) {
+					return
+				}
 			}
 		}()
 		return "ok"
@@ -324,8 +347,36 @@ func directHub(args []string) error {
 		return nil
 	}
 	raw, _, _ := loadSettingsFile(filepath.Join(ryokuConfigDir(), "shell.json"))
-	_, err := hubLaunch(hubScreenScales(raw), section)
-	return err
+	// as the daemon's open: a held lock is a racing open, whose instance takes the
+	// page, or a quitting Hub, after which this open starts the next one
+	deadline := time.Now().Add(hubStartWait)
+	for {
+		wait, err := hubLaunch(hubScreenScales(raw), section)
+		if err != nil {
+			return err
+		}
+		busy := make(chan bool, 1)
+		go func() { busy <- errors.Is(wait(), errHubStarting) }()
+		select {
+		case held := <-busy:
+			if !held {
+				return nil
+			}
+		case <-time.After(hubBusyWait):
+			// the launch holds the lock and runs on
+			return nil
+		}
+		if hubAlive() {
+			if section != "" {
+				hubNav(section)
+			}
+			return nil
+		}
+		if time.Now().After(deadline) {
+			return errHubStarting
+		}
+		time.Sleep(hubRetryWait)
+	}
 }
 
 var studioStartWait = 10 * time.Second

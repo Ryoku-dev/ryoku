@@ -210,3 +210,28 @@ function appliedMatches(index, itemId, presetId) {
         return true;
     return a.item === itemId && a.preset === presetId;
 }
+
+// the kinds a complete subshell's default preset hands back to Ryoku's own: a whole switch
+// leaves nothing of the subshell it replaces, so a kind the preset names nothing for that is
+// still on another store subshell's part goes back (the store's shells apply does the same).
+// A part of Orpheus or Kairos (they ship with Ryoku), of an item of independent components,
+// or of no item stays the user's pick; the bar is the subshell's own. value(kind) is the
+// kind's selection now
+function leftoverKinds(index, itemId, components, value) {
+    var named = isObject(components) ? components : {};
+    var owners = list(isObject(index) ? index.items : null).filter(function (it) {
+        return isObject(it) && it.category === "subshells" && it.source === "store" && it.id !== itemId && it.componentsOnly !== true;
+    });
+    return list(isObject(index) ? index.kinds : null).filter(function (k) {
+        if (!isObject(k) || !isObject(k.select) || !k.select.key || k.family === "bar")
+            return false;
+        if ((k.select.file !== "shell" && k.select.file !== "launcher") || Object.prototype.hasOwnProperty.call(named, k.id))
+            return false;
+        var id = String(value(k) || "");
+        if (id === "" || id === String(k.builtin || ""))
+            return false;
+        return owners.some(function (it) {
+            return isObject(it.provides) && list(it.provides[k.id]).some(function (c) { return isObject(c) && c.id === id; });
+        });
+    });
+}

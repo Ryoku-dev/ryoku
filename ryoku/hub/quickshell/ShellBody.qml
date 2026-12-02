@@ -78,18 +78,24 @@ Scope {
     }
 
     // the daemon and CLI drive navigation through the bus; a BusIpcHandler is also a
-    // Quickshell IpcHandler, so `qs ipc call nav open <page>` drives one instance directly
+    // Quickshell IpcHandler, so `qs ipc call nav open <page>` drives one instance directly.
+    // A quitting Hub answers no more: its window is already gone (a compositor close
+    // quits), so an open in those last moments starts the next instance instead of
+    // navigating one that is leaving
     RyokuUi.BusIpcHandler {
         target: "nav"
+        enabled: !hub.quitting
         function open(section: string): void { hub.navigate(section, ""); }
         function section(): string { return hub.pageId; }
     }
     RyokuUi.BusIpcHandler {
         target: "users"
+        enabled: !hub.quitting
         function fromProfile(id: string): void { hub.openUsersProfile(id); }
     }
     RyokuUi.BusIpcHandler {
         target: "hub"
+        enabled: !hub.quitting
         function close(): void { hub.requestQuit(); }
     }
 }

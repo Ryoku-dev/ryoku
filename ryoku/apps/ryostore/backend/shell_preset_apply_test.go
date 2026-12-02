@@ -161,3 +161,83 @@ func TestPresetMissesPartsOnlyForPartsNothingServes(t *testing.T) {
 		}
 	}
 }
+
+// switching the whole desktop leaves nothing of the subshell it replaces: a kind
+// the new default preset names nothing for, still on another store subshell's
+// part (0xta's recording island under end-4-PC), goes back to Ryoku's own, in
+// shell.json and launcher.json alike. A part of a store item of independent
+// components, a part of a subshell shipped with Ryoku, a flat design no item
+// provides, and the new subshell's own picks stay.
+func TestShellsApplyWholeHandsOtherSubshellsPartsBack(t *testing.T) {
+	f := newShellFixture(t)
+	f.addShipped("orpheus", shippedTOML("orpheus")+`
+[[provides.notification]]
+id = "orpheus-card"
+name = "Card"
+entry = "qml/Scene.qml"
+`)
+	f.addShipped("demo", defaultPresetTOML("demo", `
+[[provides.recording]]
+id = "demo-rec"
+name = "Rec"
+entry = "qml/rec/Main.qml"
+`))
+	writeShellTestFile(t, filepath.Join(f.shipped, "subshells", "demo", "data", "presets", "demo-default.json"),
+		`{"components":{"clipboard":"demo-clip"}}`, 0o644)
+	rival := testShellManifest()
+	for kind, id := range map[string]string{"launcher": "rival-search", "clipboard": "rival-clip", "recording": "rival-rec", "dock": "rival-dock"} {
+		rival.Provides[kind] = []ShellContribution{{ID: id, Name: id, Entry: "qml/Scene.qml"}}
+	}
+	f.addCatalogueItem("subshells", "rival", rival, defaultShellFiles(), nil)
+	kit := testShellManifest()
+	kit.ComponentsOnly, kit.StandaloneBar = true, true
+	kit.Provides["osd"] = []ShellContribution{{ID: "kit-osd", Name: "OSD", Entry: "qml/Scene.qml"}}
+	f.addCatalogueItem("subshells", "kit", kit, defaultShellFiles(), nil)
+	provs := []Provider{newShellItemProvider("subshells", f.cache())}
+	for _, id := range []string{"rival", "kit"} {
+		if err := runInstall(provs, []string{"subshells", id}); err != nil {
+			t.Fatalf("install %s: %v", id, err)
+		}
+	}
+	f.writeConfig("shell.json", map[string]any{
+		"subshell": "rival", "barStyle": "rival", "unrelated": "keep",
+		"designs": map[string]any{"clipboard": "rival-clip", "recording": "rival-rec", "osd": "kit-osd", "notification": "orpheus-card", "polkit": "glass"},
+		"dock":    map[string]any{"design": "rival-dock", "enabled": true},
+	})
+	f.writeConfig("launcher.json", map[string]any{"variant": "rival-search", "columns": float64(8)})
+	if err := runInternal([]string{"shells-apply", "demo"}); err != nil {
+		t.Fatal(err)
+	}
+	shell, launcher := f.readConfig("shell.json"), f.readConfig("launcher.json")
+	designs, _ := shell["designs"].(map[string]any)
+	wantDesigns := map[string]any{"clipboard": "demo-clip", "recording": "ryoku", "osd": "kit-osd", "notification": "orpheus-card", "polkit": "glass"}
+	if !reflect.DeepEqual(designs, wantDesigns) {
+		t.Fatalf("designs = %v, want %v", designs, wantDesigns)
+	}
+	if dock, _ := shell["dock"].(map[string]any); dock["design"] != "ryoku" || dock["enabled"] != true {
+		t.Fatalf("dock = %v, want Ryoku's design and the switch kept", shell["dock"])
+	}
+	if _, kept := launcher["variant"]; kept || launcher["columns"] != float64(8) {
+		t.Fatalf("launcher = %v, want the rival's variant gone and the rest kept", launcher)
+	}
+	if shell["subshell"] != "demo" || shell["barStyle"] != "demo" || shell["unrelated"] != "keep" {
+		t.Fatalf("shell = %v", shell)
+	}
+
+	// a named preset is not a switch: it changes only what it names
+	f.writeConfig("shell.json", map[string]any{"designs": map[string]any{"recording": "rival-rec"}})
+	writeShellTestFile(t, filepath.Join(f.shipped, "subshells", "demo", "data", "presets", "demo-manga.json"),
+		`{"components":{"clipboard":"demo-clip"}}`, 0o644)
+	f.addShipped("demo", defaultPresetTOML("demo", `
+[[provides.preset]]
+id = "demo-manga"
+name = "Manga"
+file = "data/presets/demo-manga.json"
+`))
+	if err := runInternal([]string{"shells-apply", "demo", "demo-manga"}); err != nil {
+		t.Fatal(err)
+	}
+	if designs, _ := f.readConfig("shell.json")["designs"].(map[string]any); designs["recording"] != "rival-rec" {
+		t.Fatalf("a named preset reset a part it does not name: %v", designs)
+	}
+}

@@ -116,7 +116,8 @@ Column {
         var components = p.data.components && typeof p.data.components === "object" ? p.data.components : {};
         var settings = p.data.settings && typeof p.data.settings === "object" ? p.data.settings : {};
         var parts = [], missing = [], left = [];
-        if (root.isDefault(p) && !root.item.componentsOnly && !root.item.standaloneBar)
+        var whole = root.isDefault(p) && !root.item.componentsOnly && !root.item.standaloneBar;
+        if (whole)
             parts.push({ bind: { store: "settings", key: "subshell" }, after: root.item.id, label: "Subshell" });
         Object.keys(components).forEach(kindId => {
             var k = root.kind(kindId);
@@ -130,6 +131,12 @@ Column {
             if (!root.installed(kindId, id, k))
                 missing.push(String(k.title || k.id));
         });
+        // the complete desktop leaves nothing of the subshell it replaces (as shells apply does)
+        if (whole) {
+            Presets.leftoverKinds(root.index, String(root.item.id), components, k => Changes.value(root.bindOf(k))).forEach(k => {
+                parts.push({ bind: root.bindOf(k), after: String(k.builtin || ""), label: String(k.title || k.id) });
+            });
+        }
         Object.keys(settings).forEach(key => {
             if (ItemSchemas.writableKey(root.index, key))
                 parts.push({ bind: { store: "settings", key: key }, after: settings[key], label: key });
