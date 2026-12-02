@@ -211,7 +211,11 @@ func (d *daemon) hub(sub, section string) string {
 			// one detached grandchild (ryostore, a kitty, xdg-open) then held
 			// /tmp/ryoku-hub.lock for the rest of the session and every later
 			// open silently did nothing.
-			argv := append([]string{"-n", "-o", "/tmp/ryoku-hub.lock", "qs"}, hubSelect()...)
+			// The path carries the uid: a shared /tmp single-instance lock is
+			// created 0644 by whichever account first touched it, and every
+			// other account's open() then fails EACCES before flock runs, so
+			// their keybind silently no-ops. Same-uid stale files reopen fine.
+			argv := append([]string{"-n", "-o", "/tmp/ryoku-hub-" + strconv.Itoa(os.Getuid()) + ".lock", "qs"}, hubSelect()...)
 			cmd := exec.Command("flock", argv...)
 			if err := cmd.Start(); err != nil {
 				return

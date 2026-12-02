@@ -4,6 +4,7 @@ import (
 	"bufio"
 	"bytes"
 	"encoding/json"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -132,6 +133,8 @@ func TestComposeLastWins(t *testing.T) {
 	store := writeStore(t, `{"desktop":{"appearance":{"borderSize":4,"activeBorder":"#112233","inactiveBorder":"#445566","borderFollowsPalette":false,"animations":true,"blurEnabled":true},"input":{"kbLayout":"de"}}}`)
 
 	got := string(mustCompose(t, loadStore(store)))
+	rashinLock := fmt.Sprintf("rashin-app-%d.lock", os.Getuid())
+	ryovmLock := fmt.Sprintf("ryovm-%d.lock", os.Getuid())
 	want := wm.GeneratedConfigBaselineMarker(wm.ProviderWayfire, []byte(baseline)) + "\n" + generatedHeader + `
 [core]
 vwidth = 5
@@ -427,7 +430,7 @@ command_shell_launcher = ryoku-shell launcher
 binding_shell_launcher = <super> KEY_SPACE
 command_shell_ask = ryoku-shell ask
 binding_shell_ask = <alt> KEY_SPACE
-command_shell_rashin = ryoku-summon Rashin flock -n -o /tmp/rashin-app.lock rashin-app
+command_shell_rashin = ryoku-summon Rashin flock -n -o /tmp/` + rashinLock + ` rashin-app
 binding_shell_rashin = <super> <alt> KEY_SPACE
 command_shell_cheatsheet = ryoku-shell cheatsheet
 binding_shell_cheatsheet = <super> KEY_K
@@ -441,7 +444,7 @@ command_shell_wallpaper = ryogami wallpaper ui
 binding_shell_wallpaper = <super> KEY_W
 command_shell_wallpaper_random = ryogami wallpaper random
 binding_shell_wallpaper_random = <super> <shift> KEY_W
-command_shell_ryovm = ryoku-summon ryovm env QML_IMPORT_PATH="$HOME/.local/lib/qt6/qml" QML2_IMPORT_PATH="$HOME/.local/lib/qt6/qml" flock -n -o /tmp/ryovm.lock qs -c ryovm
+command_shell_ryovm = ryoku-summon ryovm env QML_IMPORT_PATH="$HOME/.local/lib/qt6/qml" QML2_IMPORT_PATH="$HOME/.local/lib/qt6/qml" flock -n -o /tmp/` + ryovmLock + ` qs -c ryovm
 binding_shell_ryovm = <super> <shift> KEY_V
 command_shell_clipboard = ryoku-shell clipboard
 binding_shell_clipboard = <super> KEY_V

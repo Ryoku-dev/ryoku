@@ -187,7 +187,7 @@ case $name in
   omarchy-capture-screenshot) exec ryoku-shell screenshot ;;
   omarchy-capture-screenrecording) if (($#)); then exec ryoku-shell record "$@"; else exec ryoku-shell screenshot; fi ;;
   omarchy-menu-emoji|omarchy-menu-emoji-insert) exec omarchy-shell nomarchy toggle omarchy.emojis '{}' ;;
-  omarchy-menu-keybindings) exec sh -c "pkill -x -f 'qs -c keys' 2>/dev/null || flock -n -o /tmp/ryoku-keys.lock qs -c keys" ;;
+  omarchy-menu-keybindings) exec sh -c "pkill -x -f 'qs -c keys' 2>/dev/null || flock -n -o /tmp/ryoku-keys-$(id -u).lock qs -c keys" ;;
   omarchy-menu-plugin)
     action=${1:-}; [[ $action =~ ^(enable|disable|remove)$ ]] || { echo 'Usage: omarchy-menu-plugin <enable|disable|remove>' >&2; exit 2; }
     plugins=$(omarchy-plugin-list --json)

@@ -554,7 +554,7 @@ Rectangle {
                     // full app. The same summon the keybind drives: raise the
                     // open window, or flock-guard a cold start.
                     Spawn.runApp(["sh", "-c",
-                        "ryoku-summon Rashin flock -n -o /tmp/rashin-app.lock rashin-app"], { label: "rashin-app" });
+                        "ryoku-summon Rashin flock -n -o /tmp/rashin-app-$(id -u).lock rashin-app"], { label: "rashin-app" });
                     root.requestClose();
                 }
                 onRecentLoaded: question => root.query = question

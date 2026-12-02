@@ -1,6 +1,15 @@
 # Changelog: ryoku/shell/
 
 ## Unreleased
+- **Cold-start locks are per-account.** The Hub, the keybind legend, Ryostore,
+  the screenshot pin surface and the Rashin app guarded their single instance
+  with a shared `/tmp/*.lock`; whichever account first touched an app created
+  that file 0644 and every other account's `open()` then failed EACCES before
+  `flock` ran, so its keybind silently no-oped. Each path now carries the uid —
+  e.g. `/tmp/ryoku-hub-$(id -u).lock` (`shell/ipc/control.go:214`,
+  `quickshell/shell/shell.qml`, the launcher actions catalog, `ryoshot/shell.qml`,
+  `modules/ask/AskSurface.qml`, `scripts/ryoku-kit`, `scripts/ryoku-cmd-ryoshot`
+  and the omarchy agents).
 - **`ryoku update` on niri no longer prints a config reload error (#978).**
   The deploy's power cutover drops the compositor's "does not support
   config.reload" notice, which it already treats as success, and still shows

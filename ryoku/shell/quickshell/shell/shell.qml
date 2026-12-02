@@ -648,7 +648,7 @@ ShellRoot {
             Spawn.run(["ryoku-shell", "hub", "open"]);
             break;
         case "cheatsheet":
-            Quickshell.execDetached(["sh", "-c", "pkill -x -f 'qs -c keys' 2>/dev/null || flock -n -o /tmp/ryoku-keys.lock qs -c keys"]);
+            Quickshell.execDetached(["sh", "-c", "pkill -x -f 'qs -c keys' 2>/dev/null || flock -n -o /tmp/ryoku-keys-$(id -u).lock qs -c keys"]);
             break;
         case "screenshot":
             Quickshell.execDetached(["ryoku-cmd-ryoshot"]);

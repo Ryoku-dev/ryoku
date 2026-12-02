@@ -3,6 +3,7 @@ package main
 import (
 	"encoding/json"
 	"fmt"
+	"os"
 	"strconv"
 	"strings"
 
@@ -301,14 +302,14 @@ func shippedBinds() map[string]wayfireBind {
 		// Shell
 		"shell.launcher":          {key: "shell_launcher", cmd: "ryoku-shell launcher"},
 		"shell.ask":               {key: "shell_ask", cmd: "ryoku-shell ask"},
-		"shell.rashin":            {key: "shell_rashin", cmd: "ryoku-summon Rashin flock -n -o /tmp/rashin-app.lock rashin-app"},
+		"shell.rashin":            {key: "shell_rashin", cmd: fmt.Sprintf("ryoku-summon Rashin flock -n -o /tmp/rashin-app-%d.lock rashin-app", os.Getuid())},
 		"shell.cheatsheet":        {key: "shell_cheatsheet", cmd: "ryoku-shell cheatsheet"},
 		"shell.gamebar":           {key: "shell_gamebar", cmd: "ryoku-shell gamebar"},
 		"shell.lock":              {key: "shell_lock", cmd: "ryoku-shell lock"},
 		"shell.quicksettings":     {key: "shell_quicksettings", cmd: "ryoku-shell quicksettings"},
 		"shell.wallpaper":         {key: "shell_wallpaper", cmd: "ryogami wallpaper ui"},
 		"shell.wallpaperRandom":   {key: "shell_wallpaper_random", cmd: "ryogami wallpaper random"},
-		"shell.ryovm":             {key: "shell_ryovm", cmd: "ryoku-summon ryovm " + wm.QmlEnv + " flock -n -o /tmp/ryovm.lock qs -c ryovm"},
+		"shell.ryovm":             {key: "shell_ryovm", cmd: fmt.Sprintf("ryoku-summon ryovm "+wm.QmlEnv+" flock -n -o /tmp/ryovm-%d.lock qs -c ryovm", os.Getuid())},
 		"shell.clipboard":         {key: "shell_clipboard", cmd: "ryoku-shell clipboard"},
 		"shell.visualizer":        {key: "shell_visualizer", cmd: "ryoku-shell visualizer"},
 		"shell.visualizerOverlay": {key: "shell_visualizer_overlay", cmd: "ryoku-shell visualizer-overlay"},

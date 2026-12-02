@@ -30,4 +30,4 @@ if qs -c keys ipc call kit open "$tab" "$rail" >/dev/null 2>&1; then
 fi
 
 exec env RYOKU_KIT_TAB="$tab" RYOKU_KIT_RAIL="$rail" \
-  flock -n -o /tmp/ryoku-keys.lock qs -c keys
+  flock -n -o /tmp/ryoku-keys-$(id -u).lock qs -c keys

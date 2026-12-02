@@ -1,6 +1,11 @@
 # Changelog: ryoku/hyprland/
 
 ## Unreleased
+- **Cold-start locks are per-account.** The rashin and ryovm summon keybinds
+  guarded their app with a shared `/tmp/*.lock`; the first account to open the
+  app created it 0644 and every other account silently failed EACCES. The
+  `flock` paths in `modules/binds.lua` now carry the uid
+  (`/tmp/rashin-app-$(id -u).lock`).
 - **A hand-edited touchpad gesture cannot break the generated config.** Every
   field of a gesture row is written as a quoted Lua string
   (`../wm/hyprland/config_settings.go`).
