@@ -23,6 +23,12 @@ for finer detail.
   user is no longer in a mango session.
 
 ### Fixed
+- OCR reads the text in front of the user instead of always running the English
+  model. `ryoku-cmd-ocr` now takes `--lang`, follows `RYOKU_OCR_LANG` or the
+  session locale when it is not given, keeps `eng` alongside for mixed captures,
+  names the missing package instead of copying Latin garbage, and strips the
+  spaces tesseract puts between Han characters before the text reaches the
+  clipboard.
 - **Failed VM downloads clear their new partial folder so trying again keeps the real error**
 - **Dictation shows the current speech model, or Custom when it was set outside the Hub**
 - **The Italian translation keeps the Fish shell name unchanged after the next catalog sync**
