@@ -373,6 +373,40 @@ func TestSubmissionPrecheckListsEveryFinding(t *testing.T) {
 	}
 }
 
+// Sizes are this computer's canonical copies of the Menacing pack: the inspector refused the first
+// (its archive came to 9,585,517 bytes) and kept the second (7,435,601 bytes).
+func TestSubmissionStoredPrecheckCatchesInspectorRefusal(t *testing.T) {
+	webp := func(size int, animated bool) []byte {
+		data := make([]byte, size)
+		copy(data, "RIFF\x00\x00\x00\x00WEBPVP8L")
+		if animated {
+			copy(data[12:], "VP8X\x0a\x00\x00\x00\x12")
+		}
+		return data
+	}
+	pack := func(stills, moving []int) designPack {
+		p := designPack{files: map[string][]byte{"design.json": make([]byte, 964), "emblem.png": make([]byte, 156503)}}
+		for i, size := range stills {
+			p.files[string(rune('a'+i))+".webp"] = webp(size, false)
+		}
+		for i, size := range moving {
+			p.files[string(rune('m'+i))+".webp"] = webp(size, true)
+		}
+		for name := range p.files {
+			p.names = append(p.names, name)
+		}
+		return p
+	}
+	refused := pack([]int{949966, 438550, 17094, 225712, 1536858}, []int{3035034, 1646354})
+	if err := submissionStoredPrecheck(refused); err == nil || !strings.Contains(err.Error(), "must fit in 8 MB") {
+		t.Fatalf("pack the inspector refused passed: %v", err)
+	}
+	kept := pack([]int{752782, 438550, 17094, 225712, 1391164}, []int{1897320, 1292692})
+	if err := submissionStoredPrecheck(kept); err != nil {
+		t.Fatalf("pack the inspector kept refused: %v", err)
+	}
+}
+
 // The submission manifest the client signs is the one the inspector verifies:
 // same canonical JSON, signing domain and card id derivation.
 func TestSubmissionManifestMatchesInspectorVector(t *testing.T) {

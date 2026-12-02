@@ -170,6 +170,9 @@ func cardAccountPrepareSubmission(ctx context.Context, kind, path string) (any, 
 		if err != nil {
 			return nil, err
 		}
+		if err = submissionStoredPrecheck(canonical); err != nil {
+			return nil, err
+		}
 		preview = canonical.root
 		// upload the user's ZIP unchanged, not the local preview pack
 		if st.IsDir() {

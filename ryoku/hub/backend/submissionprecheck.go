@@ -20,6 +20,7 @@ const (
 	submissionFrameLimit   = 96         // image_info(): frames per picture
 	submissionMovingMillis = 20_000     // image_info(): animation duration
 	submissionPixelLimit   = 64_000_000 // inspect_pack(): every frame of every picture
+	submissionStoredLimit  = 8 << 20    // pack(): the lossless archive the inspector keeps
 )
 
 // submissionFinding names one refused rule. Reason is policy.py's own reason (or
@@ -63,6 +64,30 @@ func submissionPrecheck(kind string, raw []byte) error {
 		return findings
 	}
 	return nil
+}
+
+// submissionStoredPrecheck weighs the lossless archive the inspector would keep for a design,
+// from this computer's own canonical pack. It can't be exact: the inspector stores a still as PNG,
+// about one and a half times our lossless WebP, and an animation as lossless WebP frames close to
+// ours. Each factor leans high, so a pack the inspector would refuse for size is refused here.
+func submissionStoredPrecheck(canonical designPack) error {
+	var stored float64
+	for _, name := range canonical.names {
+		data := canonical.files[name]
+		factor := 1.05
+		if strings.HasSuffix(name, ".webp") && !submissionAnimatedWebP(data) {
+			factor = 1.6
+		}
+		stored += float64(len(data))*factor + 128 // each file's ZIP headers
+	}
+	if stored > submissionStoredLimit {
+		return submissionFindings{submissionFail("", "", "canonical archive budget")}
+	}
+	return nil
+}
+
+func submissionAnimatedWebP(data []byte) bool {
+	return len(data) > 20 && string(data[12:16]) == "VP8X" && data[20]&0x02 != 0
 }
 
 // submissionInspect follows inspect_pack(): archive, then every picture, then the
@@ -176,6 +201,7 @@ var submissionRules = map[string]string{
 	"total decoded pixel budget":      "all pictures together, counting every frame, must stay within 64 million pixels",
 	"hero requires exactly one image": "a hero submission holds exactly one picture and no design.json",
 	"design JSON missing/budget":      "a design needs a design.json of at most 64 KB",
+	"canonical archive budget":        "after inspection a design is kept lossless and must fit in 8 MB, where a still picture weighs about one and a half times its lossless WebP: use fewer frames or smaller moving layers, or flatten what Ryoku's plates cover",
 
 	"invalid JSON":                 "design.json must be valid UTF-8 JSON",
 	"duplicate JSON key":           "design.json repeats a key",
