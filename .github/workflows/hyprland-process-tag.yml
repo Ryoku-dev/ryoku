@@ -5,6 +5,8 @@ on:
     paths:
       - 'ryoku/hyprland/modules/process_tag.lua'
       - 'ryoku/hyprland/modules/window_rules.lua'
+      - 'ryoku/hyprland/modules/tearing.lua'
+      - 'ryoku/hyprland/modules/game_mode.lua'
       - 'tests/hyprland-process-tag.lua'
       - '.github/workflows/hyprland-process-tag.yml'
   push:
@@ -14,6 +16,8 @@ on:
     paths:
       - 'ryoku/hyprland/modules/process_tag.lua'
       - 'ryoku/hyprland/modules/window_rules.lua'
+      - 'ryoku/hyprland/modules/tearing.lua'
+      - 'ryoku/hyprland/modules/game_mode.lua'
       - 'tests/hyprland-process-tag.lua'
       - '.github/workflows/hyprland-process-tag.yml'
   workflow_dispatch:
@@ -30,5 +34,6 @@ jobs:
         run: sudo apt-get update && sudo apt-get install -y lua5.4
       - name: Process tag regression
         run: |
-          luac5.4 -p ryoku/hyprland/modules/process_tag.lua ryoku/hyprland/modules/window_rules.lua tests/hyprland-process-tag.lua
+          luac5.4 -p ryoku/hyprland/modules/process_tag.lua ryoku/hyprland/modules/window_rules.lua \
+            ryoku/hyprland/modules/tearing.lua ryoku/hyprland/modules/game_mode.lua tests/hyprland-process-tag.lua
           lua5.4 tests/hyprland-process-tag.lua

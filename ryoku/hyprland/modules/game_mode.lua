@@ -15,4 +15,7 @@ hl.config({
   misc = { vrr = 2 },
 })
 hl.window_rule({ name = "game-mode-immediate", match = { class = ".*" }, immediate = true })
+-- The Unreal editor and Parsec stay untorn under Game Mode too, and Unreal game
+-- windows keep tearing: the same exceptions, registered after the rule above.
+require("modules.tearing").apply("game-mode-")
 hl.window_rule({ name = "game-mode-render-unfocused", match = { fullscreen = true }, render_unfocused = true })

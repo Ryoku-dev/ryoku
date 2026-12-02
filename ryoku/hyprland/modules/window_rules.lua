@@ -292,28 +292,18 @@ end)
 -- opacity made the editor see-through whenever a pop-up took focus, and it is
 -- a tool you watch while you work in another window. Every UE window (editor,
 -- pop-ups, Play In Editor, -game and Standalone, crash reporter) gets the
--- steam-native props plus no animation and no dim, so none is ever
--- see-through or dressed up. Tearing is the one split: Hyprland tears only a
--- fullscreen window, and a fullscreened editor UI that tears looks broken.
--- Its game windows tear like any game: a process run with -game, and the Play
--- In Editor window. The game window rules set immediate only.
--- immediate = false, not left out: an editor Steam launched also carries the
--- steam-game tag, and this later rule has to win over its tearing. The game
--- window rules below come later still.
-local function steam_native_untorn_rule(name, match, extra)
+-- steam-native look plus no animation and no dim, so none is ever
+-- see-through or dressed up. Tearing is the one split, and modules/tearing.lua
+-- owns it: Hyprland tears only a fullscreen window, and a fullscreened editor
+-- UI that tears looks broken, while its game windows tear like any game.
+local function steam_native_look_rule(name, match, extra)
     local rule = { name = name, match = match }
     for k, v in pairs(steam_native) do rule[k] = v end
     for k, v in pairs(extra or {}) do rule[k] = v end
-    rule.immediate = false
+    rule.immediate = nil
     hl.window_rule(rule)
 end
-steam_native_untorn_rule("unreal-engine", { tag = "unreal-engine" }, { no_anim = true, no_dim = true })
-hl.window_rule({ name = "unreal-game", match = { tag = "unreal-game" }, immediate = true })
-hl.window_rule({
-    name      = "unreal-play-in-editor",
-    match     = { tag = "unreal-engine", title = "^.* Preview \\[NetMode: .*$" },
-    immediate = true,
-})
+steam_native_look_rule("unreal-engine", { tag = "unreal-engine" }, { no_anim = true, no_dim = true })
 local unreal = process_tag.runs({ "^Unreal", "^UE[45]", "^CrashReportClie", "/Engine/Binaries/" })
 process_tag.add("unreal-engine", unreal)
 process_tag.add("unreal-game", function(pid)
@@ -322,11 +312,14 @@ end)
 
 -- Parsec (class parsecd, under XWayland) shows another machine's screen: a
 -- see-through remote desktop is hard to read, and a stream that dims or
--- locks mid-session is broken. It gets the editor's untorn props, tagged by
--- process like the editor; immediate = false also wins over steam-game when
--- Parsec was added to Steam.
-steam_native_untorn_rule("parsec", { tag = "parsec" })
+-- locks mid-session is broken. It gets the steam-native look, tagged by
+-- process like the editor, and never tears.
+steam_native_look_rule("parsec", { tag = "parsec" })
 process_tag.add("parsec", process_tag.runs({ "^parsecd$" }))
+
+-- After every rule above that turns tearing on (steam-native-launched), so an
+-- editor or a Parsec that Steam launched stays untorn.
+require("modules.tearing").apply()
 
 -- Ryotunes, the music app ([ryoku] package, ryoku-dev/ryotunes). Float it like
 -- the other music players (Spotify above); the app sizes and centres its own
