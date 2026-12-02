@@ -24,6 +24,10 @@ Item {
         && !!root.status.consent.cards && root.status.consent.cards.accepted === true
     readonly property bool linked: root.signedIn && String(root.status.cardID || "") !== ""
         && !!root.status.devices && (root.status.devices.devices || []).some(d => d.cardID === root.status.cardID && d.revokedAt === null)
+    readonly property bool creatorActive: !!root.creator && root.creator.active === true
+    // a team badge on a linked computer includes Creator, so this machine's own badge is how it
+    // starts: until the link, Creator reads inactive and buying it would be pointless
+    readonly property bool teamPending: !!Badge.ownBadge && !root.linked && !root.creatorActive
 
     readonly property var schema: ({
         title: Schema.title,
@@ -101,25 +105,30 @@ Item {
         id: creatorControl
         Row {
             property var row: null
-            readonly property bool active: !!root.creator && root.creator.active === true
+            readonly property bool team: root.creatorActive && root.creator.source === "team"
             function activate() {
-                if (!active)
+                if (root.teamPending)
+                    root.focusRow("this-computer");
+                else if (!root.creatorActive)
                     root.visit("/account/cards");
             }
             spacing: LithicTokens.space.s3
             Label {
                 anchors.verticalCenter: parent.verticalCenter
-                visible: root.signedIn
-                text: !root.creator ? I18n.tr("Reading")
-                    : !parent.active ? I18n.tr("Not active")
-                    : root.creator.until ? I18n.tr("Active until %1").replace("%1", new Date(Number(root.creator.until)).toLocaleDateString(Qt.locale(), Locale.ShortFormat))
-                    : I18n.tr("Active")
+                visible: root.signedIn || root.teamPending
+                readonly property string until: root.creatorActive && root.creator.until ? new Date(Number(root.creator.until)).toLocaleDateString(Qt.locale(), Locale.ShortFormat) : ""
+                text: parent.team ? I18n.tr("Included with your team badge")
+                    : root.creatorActive && root.creator.granted === true ? (until ? I18n.tr("Included until %1").replace("%1", until) : I18n.tr("Included"))
+                    : root.creatorActive ? (until ? I18n.tr("Active until %1").replace("%1", until) : I18n.tr("Active"))
+                    : root.teamPending ? I18n.tr("Included once this computer is linked")
+                    : !root.creator ? I18n.tr("Reading")
+                    : I18n.tr("Not active")
                 typeRole: "label"
-                inkRole: parent.active ? "fg" : "fg2"
+                inkRole: root.creatorActive ? "fg" : "fg2"
             }
             Plaque {
                 anchors.verticalCenter: parent.verticalCenter
-                visible: !parent.active
+                visible: !root.creatorActive && !root.teamPending
                 kind: "line"
                 small: true
                 glyph: "open_in_new"
@@ -130,14 +139,13 @@ Item {
     }
 
     // this computer's card linked to the account in one click, signing in first when needed;
-    // a link only shows the card live while Creator is active, so it waits for Creator;
-    // unlinking asks first
+    // a link only shows the card live while Creator is active, so it waits for Creator, except
+    // on a computer with a team badge, whose link is what turns Creator on; unlinking asks first
     Component {
         id: computerControl
         Row {
             property var row: null
-            readonly property bool creatorActive: !!root.creator && root.creator.active === true
-            readonly property bool waitsForCreator: root.signedIn && !root.linked && !creatorActive
+            readonly property bool waitsForCreator: root.signedIn && !root.linked && !root.creatorActive && !Badge.ownBadge
             function activate() {
                 if (CardAccount.busy || CardAccount.pending)
                     return;

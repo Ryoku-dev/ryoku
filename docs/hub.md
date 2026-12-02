@@ -71,10 +71,14 @@ the rest:
 - **Live cards**: your system card kept online and shown on friends' desktops,
   live and animated. Only the sharer needs an account; Creator is $3 a month
   before tax, sold through Link (Get Creator opens the website's Cards page).
-  **This computer** links this computer's card in one click once Creator is
-  active and the account and online-card terms are accepted on the website;
-  without Creator it reads Needs Creator, since a link only shows the card live
-  while Creator is active. Unlink asks first.
+  Ryoku team members get it included: while a linked computer holds an active
+  team badge, Creator reads Included with your team badge and offers no
+  purchase. **This computer** links this computer's card in one click once
+  Creator is active, or at once on a computer with its own team badge (the link
+  is what turns team Creator on; until then Creator reads Included once this
+  computer is linked), and the account and online-card terms are accepted on
+  the website. Without either it reads Needs Creator, since a link only shows
+  the card live while Creator is active. Unlink asks first.
 - **Ryoku Ember**: the account holds Ember's credits. Ember is a service of its
   own and works without Ryoku, so its credits are managed on its website.
 

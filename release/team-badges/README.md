@@ -7,6 +7,7 @@ Cloudflare Worker for `https://cards.ryoku.dev` and `https://team.ryoku.dev` (se
 - `src/codec.js`: Crockford text encoding, request CRC, signed-code (badge v2 and v3, revocation and design approval), card (classic v2, styled v3 and worded v4, with the style allowlist and the words rule), card-delete and holder-proof verification, upload authorization, JPEG frame limits.
 - `src/index.js`: HTTPS routes, bounded streaming reads, rate limits, the 60-second Cache API response for the list, and the daily cleanup entry point.
 - `src/hosts.js`: which hostname serves which route.
+- `src/badge-holder.js`: the Account bridge's authentication and the badge holder lookup behind team Creator.
 - `src/storage.js`: conditional R2 writes for badges, designs, card records, the card index and badge holders' early-refresh counters, plus the cleanups (90-day expiry, styled or worded records without an active badge).
 - `src/inspection-protocol.js`: detached canonical device manifests, inspector certificates and restricted design approval v3 envelopes
 - `src/inspection-queue.js`: one Durable Object for private admission, immutable R2 objects, leases, review claims, decisions and design withdrawals
@@ -19,7 +20,7 @@ R2 keys: `badges/<id>.txt`, `revoked/<id>.txt`, `designs/<lowercase-login>.txt`,
 
 | Hostname | Serves |
 | --- | --- |
-| `cards.ryoku.dev` | Everyone's live cards (`/v1/cards/<fp>`, its pictures, posters and erase, `/v1/cards/batch`), `/v1/submissions`, `/v1/published-designs`, `/v1/card-reports`, `/v1/card-safety`, `/v1/review/...`, `/v1/design-revocations`, and the inspector's `/internal/inspection/...` |
+| `cards.ryoku.dev` | Everyone's live cards (`/v1/cards/<fp>`, its pictures, posters and erase, `/v1/cards/batch`), `/v1/submissions`, `/v1/published-designs`, `/v1/card-reports`, `/v1/card-safety`, `/v1/review/...`, `/v1/design-revocations`, the inspector's `/internal/inspection/...` and the Account service's `/internal/badges/holder` |
 | `team.ryoku.dev` | Org members holding signed badge certificates: `/v1/list`, `/v1/badges`, `/v1/revoke`, `/v1/designs`, `/v1/pending/...`, `/v1/packs/...`, plus the legacy live-card routes below |
 
 A route asked on the other hostname answers JSON 404, and so does every route on any other hostname. `localhost`, `127.0.0.1`, `[::1]` and `*.workers.dev` previews serve both sets, so local development needs one origin. Both hostnames are one Worker with one bucket, Durable Object and set of secrets: card pulls and writes read the badge inventory to mark a friend's card verified and to admit styled and worded records, so a batch on `cards.ryoku.dev` still returns `badges` and `designs`.
@@ -98,11 +99,28 @@ Workers rate-limit bindings allow approximately 120 reads and 20 writes per minu
 | `PUT /v1/cards/<fp>` | `application/json` | 600 KiB JSON, 400 KiB decoded JPEG, 1120×780 maximum |
 | `DELETE /v1/cards/<fp>`, `POST /v1/cards/<fp>/erase` | `application/json` | 1 KiB |
 | `POST /v1/cards/batch` | `application/json` | 16 KiB, 1 to 200 ids |
+| `POST /internal/badges/holder` | `application/json` | 256 bytes, Account bridge credentials |
 | `PUT /v1/pending/<sha>` | `application/zip` | 8 MiB, signed `X-Ryoku-Upload` header |
 
 Every write needs an explicit `Content-Length`; chunked-only uploads are rejected before consuming their bodies. Card records must be within 600 seconds of server time and strictly newer than stored records. Upload authorization allows a 300-second clock difference and signs the method, exact path, time and body hash. ZIP structure/design-schema validation is performed by the signing `ryoku-hub` CLI before uploading; this gate authenticates issuers and pack digests, and never executes pack contents.
 
 Read individual records at `/v1/cards/<fp>`, pictures at `/v1/cards/<fp>/<sha>.jpg`, and published legacy packs at `/v1/packs/<sha>.zip`. Review packs at `/v1/pending/<sha>.zip` require `X-Ryoku-Upload` signed for `GET`, the exact `.zip` path, current time and pack hash, using the existing `ryoku-upload-v1` domain. An unauthenticated pending read is refused. Explicit design withdrawal blocks direct pending/published pack URLs too. Fingerprints and SHA-256 hashes are lowercase hexadecimal, 16 and 64 characters respectively. Other paths return JSON 404 errors.
+
+## Badge holder lookup
+
+A Ryoku Account gets Creator free while one of its linked machines holds an active team badge. The Account service asks the gate about one machine at a time:
+
+```http
+POST /internal/badges/holder
+Authorization: Bearer <CARD_GATE_TOKEN>
+X-Ryoku-Audience: <CARD_GATE_AUDIENCE>
+Content-Type: application/json
+Content-Length: 57
+
+{"device":"<standard base64 of the 32-byte Ed25519 device public key>"}
+```
+
+It answers `{"active":true,"role":"<role>","login":"<github login>"}` when a verified, unrevoked badge in the memoized inventory names that device key (role is `tester`, `contributor`, `nixos`, `core` or `founder`; a machine with several active badges answers with the highest role), otherwise `{"active":false}`, always `Cache-Control: no-store`. A revocation through this isolate counts at once, through another within the 30-second memo. A missing or wrong token or audience is 401, compared in constant time before the body is read; an unset bridge token or audience is 503. The Content-Type must be exactly `application/json` (415 otherwise) with an explicit `Content-Length`. A body that is not exactly one `device` key holding canonical, padded standard base64 of 32 bytes is 400. The route is `cards.ryoku.dev` and loopback only (404 on `team.ryoku.dev`) and skips the per-address rate limits, because every Account lookup leaves from the same few addresses; the token gates it instead.
 
 ## Live cards
 

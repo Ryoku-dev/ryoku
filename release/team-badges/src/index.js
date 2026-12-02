@@ -4,6 +4,7 @@ import { inspectionPath, inspectionRoute } from './inspection-queue.js';
 import { animatedPayload, authorizeAnimatedRecord, storeAnimatedRecord } from './animated-record.js';
 import { assertCardWriteAllowed, cardContentWithdrawn, eraseCardDesigns } from './card-safety.js';
 import { servedOn } from './hosts.js';
+import { assertAccountBridge, badgeHolder } from './badge-holder.js';
 export { InspectionQueue } from './inspection-queue.js';
 
 const TEXT_CAP = 2400; // At most 600 characters, including Unicode whitespace.
@@ -13,6 +14,7 @@ const PACK_CAP = 8 * 1024 * 1024;
 const DELETE_CAP = 1024;
 const BATCH_CAP = 16 * 1024;
 const BATCH_IDS = 200;
+const HOLDER_CAP = 256;
 const json = (value, status = 200, headers = {}) => new Response(JSON.stringify(value), { status, headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', ...headers } });
 const fail = (message, status = 400) => { throw new InputError(message, status); };
 const seconds = () => Math.floor(Date.now() / 1000);
@@ -296,6 +298,12 @@ async function route(request, env, ctx) {
   const url = new URL(request.url), path = url.pathname, method = request.method;
   if (url.protocol !== 'https:') fail('HTTPS required');
   if (!servedOn(url.hostname, path)) return json({ error: 'Not found' }, 404);
+  // every Accounts lookup leaves from the same few addresses, so a per-address limit would deny
+  // team Creator at random; the bridge token, checked before the body is read, gates it instead
+  if (method === 'POST' && path === '/internal/badges/holder') {
+    await assertAccountBridge(request, env);
+    return json(badgeHolder(await jsonBody(request, HOLDER_CAP), (await inventory(env)).active));
+  }
   const batch = method === 'POST' && path === '/v1/cards/batch';
   // a batch takes its read limit once it knows whether a holder spent an early refresh on it
   if (!batch && await limited(request, method === 'GET' || method === 'HEAD' ? env.READ_LIMITER : env.WRITE_LIMITER)) return refused(false);
