@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bytes"
 	"crypto/sha256"
 	"encoding/base64"
 	"encoding/hex"
@@ -51,16 +52,6 @@ func designFetch(sha string, pending bool, issuer, keyFile string) (designResult
 		payload := []byte(http.MethodGet + "\n" + path + "\n" + seconds + "\n" + sha)
 		header.Set("X-Ryoku-Upload", strconv.Itoa(id)+"."+seconds+"."+base64.StdEncoding.EncodeToString(signDomain(seed, "ryoku-upload-v1", payload)))
 	}
-	raw, status, err := teamSend(http.MethodGet, path, "", nil, header, designZipLimit)
-	if err != nil {
-		return out, err
-	}
-	if status != http.StatusOK {
-		return out, fmt.Errorf("design fetch HTTP %d", status)
-	}
-	if sha256.Sum256(raw) != sum {
-		return out, fmt.Errorf("design sha256 mismatch")
-	}
 	cache, err := teamCacheDir()
 	if err != nil {
 		return out, err
@@ -79,6 +70,23 @@ func designFetch(sha string, pending bool, issuer, keyFile string) (designResult
 		return out, fmt.Errorf("unsafe design cache directory")
 	}
 	target := filepath.Join(root, sha)
+	// an approved pack is content-addressed and was fully checked when it was laid here, so the
+	// binder, which reads every friend's design each time it opens, takes it from the cache
+	if !pending {
+		if cached, ok := designFetchCached(target); ok {
+			return cached, nil
+		}
+	}
+	raw, status, err := teamSend(http.MethodGet, path, "", nil, header, designZipLimit)
+	if err != nil {
+		return out, err
+	}
+	if status != http.StatusOK {
+		return out, fmt.Errorf("design fetch HTTP %d", status)
+	}
+	if sha256.Sum256(raw) != sum {
+		return out, fmt.Errorf("design sha256 mismatch")
+	}
 	p, err := designReadZip(raw, target)
 	if err != nil {
 		return out, err
@@ -143,6 +151,49 @@ func designFetch(sha string, pending bool, issuer, keyFile string) (designResult
 		return out, err
 	}
 	return designResult{Dir: target, Design: spec}, nil
+}
+
+// designFetchCached reads back a design an earlier fetch laid at target: only the files a fetch
+// writes, every one regular, and a design that still validates to the spec it recorded
+func designFetchCached(target string) (designResult, bool) {
+	info, e := os.Lstat(target)
+	if e != nil || !info.IsDir() || info.Mode()&os.ModeSymlink != 0 {
+		return designResult{}, false
+	}
+	entries, e := os.ReadDir(target)
+	if e != nil {
+		return designResult{}, false
+	}
+	p := designPack{files: map[string][]byte{}, names: []string{}, root: target}
+	var recorded []byte
+	for _, entry := range entries {
+		if !entry.Type().IsRegular() {
+			return designResult{}, false
+		}
+		raw, e := readBoundedFile(filepath.Join(target, entry.Name()), designTotalLimit)
+		if e != nil {
+			return designResult{}, false
+		}
+		if entry.Name() == "normalized.json" {
+			recorded = raw
+			continue
+		}
+		if !designNameOK(entry.Name()) {
+			return designResult{}, false
+		}
+		p.files[entry.Name()] = raw
+		p.names = append(p.names, entry.Name())
+		p.bytes += int64(len(raw))
+	}
+	spec, e := designValidate(p)
+	if e != nil || recorded == nil {
+		return designResult{}, false
+	}
+	normalized, e := json.Marshal(spec)
+	if e != nil || !bytes.Equal(normalized, recorded) {
+		return designResult{}, false
+	}
+	return designResult{Dir: target, Design: spec}, true
 }
 
 func designCommand(args []string) error {

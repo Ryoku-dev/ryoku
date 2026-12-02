@@ -327,11 +327,12 @@ func TestDesignFetch(t *testing.T) {
 	}
 	digest := sha256.Sum256(raw)
 	sha := hex.EncodeToString(digest[:])
-	body := raw
+	body, requests := raw, 0
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path != "/v1/packs/"+sha+".zip" && r.URL.Path != "/v1/pending/"+sha+".zip" {
 			t.Errorf("wrong path %s", r.URL.Path)
 		}
+		requests++
 		w.Write(body)
 	}))
 	defer server.Close()
@@ -361,6 +362,19 @@ func TestDesignFetch(t *testing.T) {
 		t.Fatal("pending fetch accepted without issuer proof")
 	}
 	body = []byte("wrong sha")
+	// the binder reads every friend's design each time it opens: a checked copy is not fetched again
+	if again, err := designFetch(sha, false, "", ""); err != nil || requests != 1 || !reflect.DeepEqual(again, result) {
+		t.Fatal("cached design not reused", requests, err)
+	}
+	if err = os.WriteFile(filepath.Join(expected, "normalized.json"), []byte("{}"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err = designFetch(sha, false, "", ""); err == nil || requests != 2 {
+		t.Fatal("altered cache reused", requests)
+	}
+	if err = os.RemoveAll(expected); err != nil {
+		t.Fatal(err)
+	}
 	if _, err = designFetch(sha, false, "", ""); err == nil {
 		t.Fatal("accepted sha mismatch")
 	}

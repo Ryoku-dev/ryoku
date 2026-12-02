@@ -125,6 +125,18 @@ func TestStoredCardCannotOverridePictureOrWords(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	other, err := addCard(sharedCard(t, codedDesign{kind: 2, cardID: [8]byte{4, 5, 6}, name: "other"}, "png"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	// an untrusted saved card is left out, and the rest of the binder still opens
+	only := func(why string) {
+		t.Helper()
+		view, err := listCards(false)
+		if err != nil || len(view.Cards) != 1 || view.Cards[0].ID != other.ID {
+			t.Fatalf("%s: %+v (%v)", why, view.Cards, err)
+		}
+	}
 	entry.Name = "\u202eevil"
 	raw, _ := json.Marshal(entry)
 	path := filepath.Join(cardsDir(), entry.ID+".json")
@@ -133,7 +145,7 @@ func TestStoredCardCannotOverridePictureOrWords(t *testing.T) {
 	}
 	view, err := listCards(false)
 	cards := view.Cards
-	if err != nil || len(cards) != 1 || cards[0].Name != "friend" {
+	if err != nil || len(cards) != 2 || cards[0].Name != "friend" && cards[1].Name != "friend" || cards[0].Name == "\u202eevil" || cards[1].Name == "\u202eevil" {
 		t.Fatalf("unsafe stored words: %+v (%v)", cards, err)
 	}
 	entry.Hero.File = "/etc/passwd"
@@ -141,9 +153,7 @@ func TestStoredCardCannotOverridePictureOrWords(t *testing.T) {
 	if err := os.WriteFile(path, raw, 0600); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := listCards(false); err == nil {
-		t.Fatal("outside-store picture accepted")
-	}
+	only("outside-store picture accepted")
 	entry.Hero.File = filepath.Join(cardsDir(), entry.ID+".png")
 	raw, _ = json.Marshal(entry)
 	if err := os.WriteFile(path, raw, 0600); err != nil {
@@ -155,9 +165,7 @@ func TestStoredCardCannotOverridePictureOrWords(t *testing.T) {
 	if err := os.Symlink("/etc/passwd", entry.Hero.File); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := listCards(false); err == nil {
-		t.Fatal("symlinked picture accepted")
-	}
+	only("symlinked picture accepted")
 }
 
 func TestDecodeRejectsMalformedLevelShape(t *testing.T) {

@@ -350,9 +350,24 @@ func recordSync(args []string) (bool, error) {
 		return false, fmt.Errorf("Ryoku's card service refused the card: %s", reason)
 	}
 }
+
+// recordStorePicture lays a friend's record picture beside their card as a decoded PNG. The
+// isolated decode costs a sandbox launch per picture, and the binder lists every card each time it
+// opens, so a picture whose digest matches the one the PNG was made from is not decoded again.
 func recordStorePicture(id string, raw []byte) (string, error) {
 	if !validCardID(id) {
 		return "", errors.New("invalid card id")
+	}
+	path, e := filepath.Abs(filepath.Join(cardsDir(), id+"-record.png"))
+	if e != nil {
+		return "", e
+	}
+	source := path[:len(path)-len(".png")] + ".sha"
+	digest := pictureSHA(raw)
+	if made, e := readBoundedFile(source, 64); e == nil && string(made) == digest {
+		if st, e := os.Lstat(path); e == nil && st.Mode().IsRegular() {
+			return path, nil
+		}
 	}
 	img, e := decodePicture(raw)
 	if e != nil {
@@ -362,12 +377,11 @@ func recordStorePicture(id string, raw []byte) (string, error) {
 	if e = png.Encode(&out, img); e != nil {
 		return "", e
 	}
-	path, e := filepath.Abs(filepath.Join(cardsDir(), id+"-record.png"))
-	if e != nil {
-		return "", e
-	}
 	if e = os.MkdirAll(cardsDir(), 0755); e != nil {
 		return "", e
 	}
-	return path, atomicWrite(path, out.Bytes(), 0644)
+	if e = atomicWrite(path, out.Bytes(), 0644); e != nil {
+		return "", e
+	}
+	return path, atomicWrite(source, []byte(digest), 0644)
 }

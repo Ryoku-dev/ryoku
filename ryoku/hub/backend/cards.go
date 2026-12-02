@@ -235,21 +235,22 @@ func storedCards() ([]binderCard, error) {
 	if err != nil {
 		return nil, err
 	}
+	// a saved card that can't be trusted is left out on its own: the rest of the binder still opens
 	for _, file := range files {
 		if !file.Type().IsRegular() || !strings.HasSuffix(file.Name(), ".json") || !validCardID(strings.TrimSuffix(file.Name(), ".json")) {
 			continue
 		}
 		raw, err := readBoundedFile(filepath.Join(cardsDir(), file.Name()), 64<<10)
 		if err != nil {
-			return nil, err
+			continue
 		}
 		var entry binderCard
 		if err := json.Unmarshal(raw, &entry); err != nil {
-			return nil, err
+			continue
 		}
 		d, err := decodeLevels(entry.Levels)
 		if err != nil || entry.ID != strings.TrimSuffix(file.Name(), ".json") || entry.ID != hex.EncodeToString(d.cardID[:]) {
-			return nil, fmt.Errorf("invalid stored card")
+			continue
 		}
 		safe := entryForDesign(d, entry.Levels)
 		safe.Added = entry.Added
@@ -259,11 +260,11 @@ func storedCards() ([]binderCard, error) {
 		if d.kind == 2 {
 			expected, err := filepath.Abs(filepath.Join(cardsDir(), entry.ID+".png"))
 			if err != nil || entry.Hero.File != expected {
-				return nil, fmt.Errorf("invalid stored card picture")
+				continue
 			}
 			info, err := os.Lstat(expected)
 			if err != nil || !info.Mode().IsRegular() {
-				return nil, fmt.Errorf("invalid stored card picture")
+				continue
 			}
 			safe.Hero = cardHero{Kind: "custom", File: expected}
 			if validPictureRev(entry.Hero.Rev) {
@@ -283,7 +284,7 @@ func removeCard(id string) error {
 	if err := removePrefixed(cardsDir(), id+"-approved-"); err != nil {
 		return err
 	}
-	for _, ext := range []string{".json", ".png", "-record.png"} {
+	for _, ext := range []string{".json", ".png", "-record.png", "-record.sha"} {
 		if err := os.Remove(filepath.Join(cardsDir(), id+ext)); err != nil && !os.IsNotExist(err) {
 			return err
 		}
