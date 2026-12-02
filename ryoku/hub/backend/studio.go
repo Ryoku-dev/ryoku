@@ -41,7 +41,7 @@ const (
 var (
 	studioIDPattern      = regexp.MustCompile(`^[0-9a-f]{12}$`)
 	studioLibraryPattern = regexp.MustCompile(`^[a-z0-9-]+/[a-z0-9-]+$`)
-	studioAssetPattern   = regexp.MustCompile(`^[0-9a-f]{16}\.(png|webp)$`)
+	studioAssetPattern   = regexp.MustCompile(`^[0-9a-f]{16}\.(png|webp|svg)$`)
 	studioLayerIDPattern = regexp.MustCompile(`^[A-Za-z0-9_-]{1,32}$`)
 	studioGroupPattern   = regexp.MustCompile(`^[A-Za-z0-9_-]{0,32}$`)
 	studioKinds          = map[string]bool{"shape": true, "icon": true, "image": true, "text": true}
@@ -625,15 +625,19 @@ var errStudioNotPicture = errors.New("Pick a picture or a GIF")
 // canonical output: it plays every frame onto a full canvas, scales it to fit 1024 px, and keeps
 // a still as PNG and an animation as lossless animated WebP, named by their content
 func studioImport(id, path string) (studioImported, error) {
-	var out studioImported
 	dir, err := studioDir(id)
 	if err != nil {
-		return out, err
+		return studioImported{}, err
 	}
 	raw, err := readChosenFile(path, maxPictureBytes, "a picture")
 	if err != nil {
-		return out, err
+		return studioImported{}, err
 	}
+	return studioImportBytes(dir, raw)
+}
+
+func studioImportBytes(dir string, raw []byte) (studioImported, error) {
+	var out studioImported
 	kind, err := sniffPicture(raw)
 	if err != nil || kind.video || (kind.ext != "png" && kind.ext != "jpg" && kind.ext != "gif" && kind.ext != "webp") {
 		return out, errStudioNotPicture
@@ -703,16 +707,22 @@ func studioImport(id, path string) (studioImported, error) {
 	if err != nil {
 		return out, err
 	}
+	out.Asset, err = studioKeepAsset(dir, data, ext)
+	return out, err
+}
+
+// studioKeepAsset stores a picture in the project under the name of its content
+func studioKeepAsset(dir string, data []byte, ext string) (string, error) {
 	sum := sha256.Sum256(data)
-	out.Asset = hex.EncodeToString(sum[:8]) + "." + ext
-	target := filepath.Join(dir, "assets", out.Asset)
+	name := hex.EncodeToString(sum[:8]) + "." + ext
+	target := filepath.Join(dir, "assets", name)
 	if studioRegular(target) {
-		return out, nil
+		return name, nil
 	}
-	if err = os.MkdirAll(filepath.Dir(target), 0o700); err != nil {
-		return out, err
+	if err := os.MkdirAll(filepath.Dir(target), 0o700); err != nil {
+		return "", err
 	}
-	return out, atomicWrite(target, data, 0o600)
+	return name, atomicWrite(target, data, 0o600)
 }
 
 func studioFit(w, h, side int) (int, int) {
@@ -932,7 +942,7 @@ func runStudio(args []string) error {
 
 func studioCommand(args []string, stdin io.Reader) (any, error) {
 	if len(args) == 0 {
-		return nil, errors.New("usage: studio list|create|load|save|rename|duplicate|delete|import|frames|bake")
+		return nil, errors.New("usage: studio list|create|load|save|rename|duplicate|delete|import|paste|frames|bake")
 	}
 	need := func(n int, usage string) error {
 		if len(args) != n {
@@ -1007,6 +1017,21 @@ func studioCommand(args []string, stdin io.Reader) (any, error) {
 			return nil, err
 		}
 		return studioImport(args[1], args[2])
+	case "paste":
+		if len(args) < 2 {
+			return nil, errors.New("usage: studio paste <id> [--plane NAME] [--mode auto|layers|picture]")
+		}
+		fs := flag.NewFlagSet("studio paste", flag.ContinueOnError)
+		fs.SetOutput(io.Discard)
+		plane := fs.String("plane", "art0", "")
+		mode := fs.String("mode", "auto", "")
+		if err := fs.Parse(args[2:]); err != nil {
+			return nil, err
+		}
+		if fs.NArg() != 0 {
+			return nil, errors.New("usage: studio paste <id> [--plane NAME] [--mode auto|layers|picture]")
+		}
+		return studioPaste(args[1], *plane, *mode, stdin)
 	case "frames":
 		if err := need(2, "frames <id>"); err != nil {
 			return nil, err

@@ -286,6 +286,7 @@ func usage() {
 	fmt.Fprintln(os.Stderr, "  ryoku-hub studio load|save|duplicate|delete|frames|bake <id>")
 	fmt.Fprintln(os.Stderr, "  ryoku-hub studio rename <id> <name>")
 	fmt.Fprintln(os.Stderr, "  ryoku-hub studio import <id> <file>")
+	fmt.Fprintln(os.Stderr, "  ryoku-hub studio paste <id> [--plane NAME] [--mode auto|layers|picture] < pasted text")
 	fmt.Fprintln(os.Stderr, "  ryoku-hub import scan <path|url>")
 	fmt.Fprintln(os.Stderr, "  ryoku-hub import apply <decisions.json|->")
 	fmt.Fprintln(os.Stderr, "  ryoku-hub import undo [<ts>]")

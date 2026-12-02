@@ -157,7 +157,7 @@ ranking is `HubSearchIndex` from `Ryoku.Text`, with a synonym table in
 Card Studio is the system card's own app, where the card is personalised with
 no code. Settings Home › Customise opens it, and so does the launcher entry
 **Card Studio** or `ryoku-shell studio open [section]`, with `section` one of
-design, picture, adjust, words, layout, badge, submit or share. Design is a
+design, resources, picture, adjust, words, layout, badge, submit or share. Design is a
 layer editor like a game's emblem editor: shapes, icons from an open 962-item
 library (Ryoku shapes, Tabler Icons under MIT, game-icons.net under CC BY 3.0),
 your own pictures and GIFs, and text, laid on the card's planes (Background,
@@ -173,6 +173,20 @@ binder stays on Settings Home. Projects are kept in
 `~/.local/share/ryoku/card-studio/`. The studio lives in `quickshell/studio/`
 (deployed to `~/.config/quickshell/hub/studio`), with its backend under
 `ryoku-hub studio`.
+
+Resources brings designs from outside sites into your design: press a site's
+Copy to clipboard button, paste what it copied into the studio and press
+**Add to my design**. emblemsbf.com's Battlefield emblems come in as editable
+layers with the same position, size, turn, flip, colour and opacity; since
+Battlefield's own shapes are EA's artwork, Ryoku draws each with the closest
+library item (exact for plain geometry, a Ryoku stand-in otherwise), or brings
+in the exact picture when you paste the emblem's page link. gtalogo.com's GTA
+emblems come in as a vector picture, and so does code from Iconify or any SVG.
+The section warns that designs on outside sites are other people's work and
+may hold game or brand artwork, so only use what you're allowed to; pasted
+code is read as data and never run, and anything you publish still goes
+through review. `ryoku-shell studio open resources` opens it, and the backend
+is `ryoku-hub studio paste`.
 
 Anyone can wear their design on their own card with **Use on my card**: no
 badge or plan is needed. The Emblem plane shows in the badge seal, which only

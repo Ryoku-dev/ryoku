@@ -12,6 +12,20 @@
 - **Hyakki is not a Settings page.** Apps no longer installs, turns on or
   removes it, and a finished update no longer offers to open it.
 ### Added
+- **Card Studio brings in designs from outside sites.** A new Resources
+  section, after Design (`ryoku-shell studio open resources`), takes what a
+  site's Copy to clipboard button copies. Battlefield emblems from
+  emblemsbf.com come in as editable layers with the same position, size, turn,
+  flip, colour and opacity; Battlefield's own shapes are EA's artwork, so each
+  is drawn with the closest Ryoku library item (exact for plain geometry, a
+  Ryoku stand-in otherwise), or the emblem's page link brings in its exact
+  picture. GTA emblems from gtalogo.com, and Iconify or any SVG code, come in
+  as a vector picture. A warning says designs on outside sites are other
+  people's work and may hold game or brand artwork, so only use what you're
+  allowed to; pasted code is read as data and never run, and anything you
+  publish still goes through review. Everything pasted is added as one Undo
+  step (`quickshell/studio/panels/ResourcesPanel.qml`, `ryoku-hub studio
+  paste`).
 - **Card Studio is its own app.** The launcher entry Card Studio, Settings
   Home › Customise and `ryoku-shell studio open
   [design|picture|adjust|words|layout|badge|submit|share]` open it. Design is

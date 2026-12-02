@@ -484,6 +484,95 @@ QtObject {
         }, { timeout: 120000 });
     }
 
+    // brings what an outside site's Copy gave (or an emblem's page link) into the design: the
+    // backend only parses the text and writes the pictures it holds, and the layers it answers
+    // with land here as one undo step, grouped and selected. callback(result) gets the
+    // backend's answer, or { ok: false, error, tooMany } in plain words
+    function paste(text, plane, mode, callback) {
+        var done = callback || function () {};
+        var target = Studio.plane(plane) ? plane : "art0";
+        if (!root.data || root.projectId === "") {
+            done({ ok: false, error: I18n.tr("Open a design first."), tooMany: false });
+            return;
+        }
+        if (root.full(root.data.layers.length)) {
+            done({ ok: false, error: root.error, tooMany: true });
+            return;
+        }
+        var id = root.projectId;
+        root.jobs++;
+        var p = root.writer.createObject(root, {
+            command: ["ryoku-hub", "studio", "paste", id, "--plane", target, "--mode", mode || "auto"],
+            input: String(text || "")
+        });
+        p.finished.connect(function (ok, out, err) {
+            p.destroy();
+            root.jobs--;
+            var res = null;
+            if (ok) {
+                try {
+                    res = JSON.parse(out);
+                } catch (e) {
+                    res = null;
+                }
+            }
+            if (!root.plainObject(res) || res.ok !== true || !Array.isArray(res.layers)) {
+                done({ ok: false, error: root.explain(I18n.tr("That could not be brought in."), out, err), tooMany: false });
+                return;
+            }
+            if (id !== root.projectId || !root.data) {
+                done({ ok: false, error: I18n.tr("The design changed before this arrived. Try again."), tooMany: false });
+                return;
+            }
+            var count = root.data.layers.length + res.layers.length;
+            if (count > Studio.LIMITS.layers) {
+                done({
+                    ok: false,
+                    error: I18n.tr("This brings %1 layers and a design holds up to %2. Bring it in as one picture instead, or remove some layers first.")
+                        .replace("%1", res.layers.length).replace("%2", Studio.LIMITS.layers),
+                    tooMany: true
+                });
+                return;
+            }
+            var assets = Object.assign({}, root.data.assets || {});
+            var given = root.plainObject(res.assets) ? res.assets : {};
+            for (var name in given) {
+                var info = given[name];
+                if (!/^[0-9a-f]{16}\.(png|webp|svg)$/.test(name) || !root.plainObject(info) || !(info.width > 0) || !(info.height > 0))
+                    continue;
+                assets[name] = {
+                    width: info.width,
+                    height: info.height,
+                    frames: info.frames > 0 ? info.frames : 1,
+                    durations: Array.isArray(info.durations) ? info.durations : [0]
+                };
+            }
+            var work = root.withFields(root.data, { assets: assets });
+            var gid = res.layers.length > 1 ? Studio.newId(root.data.layers.map(l => l.group), "g") : "";
+            var fresh = [];
+            for (var i = 0; i < res.layers.length; i++) {
+                if (!root.plainObject(res.layers[i]))
+                    continue;
+                var spec = Object.assign({}, res.layers[i]);
+                if (spec.kind === "image" && !assets[spec.src])
+                    continue;
+                spec.plane = Studio.plane(spec.plane) ? spec.plane : target;
+                spec.group = gid;
+                var made = root.makeLayer(spec, work);
+                work = root.withFields(work, { layers: work.layers.concat([made]) });
+                fresh.push(made.id);
+            }
+            if (fresh.length === 0) {
+                done({ ok: false, error: I18n.tr("Nothing in it could be drawn on the card."), tooMany: false });
+                return;
+            }
+            root.commit(work, "");
+            root.selected = fresh;
+            done(res);
+        });
+        p.running = true;
+    }
+
     // studio save reads the project on stdin; stdin closes once it is written
     property Component writer: Component {
         Process {

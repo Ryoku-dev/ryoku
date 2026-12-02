@@ -340,7 +340,7 @@ var studioLaunch = func(screenScales, start string) (func() error, error) {
 // so a running studio keeps the one it shows, anything unknown is Design.
 func studioSection(name string) string {
 	switch name {
-	case "", "design", "picture", "adjust", "words", "layout", "badge", "submit", "share":
+	case "", "design", "resources", "picture", "adjust", "words", "layout", "badge", "submit", "share":
 		return name
 	}
 	return "design"
@@ -394,7 +394,7 @@ func studioArgs(args []string) (string, bool) {
 func (d *daemon) studio(args []string) string {
 	section, ok := studioArgs(args)
 	if !ok {
-		return "err studio: expected open [design|picture|adjust|words|layout|badge|submit|share]"
+		return "err studio: expected open [design|resources|picture|adjust|words|layout|badge|submit|share]"
 	}
 	go func() {
 		if studioOpen(section) {

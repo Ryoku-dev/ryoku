@@ -16,6 +16,9 @@ Item {
     property var assetInfo: null
     // the imported picture's file URL, for an image layer
     property string assetSource: ""
+    // a picture brought in as a vector draws like a library item, crisp at any size, and
+    // keeps its own colours until the layer is tinted
+    readonly property bool vectorPicture: root.kind === "image" && /\.svg$/.test(root.spec.src || "")
     // the layer's mirror copy, reflected across the plane's vertical centre
     property bool mirrored: false
 
@@ -40,7 +43,7 @@ Item {
     }
     readonly property bool tinted: root.kind === "shape" || root.kind === "icon" || (root.kind === "image" && !!root.spec.color)
     readonly property real outlineWidth: root.pose && root.spec.outline ? root.spec.outline.width * Math.min(root.pose.w, root.pose.h) : 0
-    readonly property bool ready: root.kind === "image" ? raster.status !== Image.Loading
+    readonly property bool ready: root.kind === "image" && !root.vectorPicture ? raster.status !== Image.Loading
         : root.kind === "text" || vector.status !== Image.Loading
 
     // a vector is rasterised at twice its drawn size, in steps, so scaling it does not reload
@@ -73,8 +76,9 @@ Item {
             Image {
                 id: vector
                 anchors.fill: parent
-                visible: root.kind === "shape" || root.kind === "icon"
-                source: vector.visible && root.library && root.spec.src ? root.library.url(root.spec.src) : ""
+                visible: root.kind === "shape" || root.kind === "icon" || root.vectorPicture
+                source: !vector.visible ? "" : root.vectorPicture ? root.assetSource
+                    : root.library && root.spec.src ? root.library.url(root.spec.src) : ""
                 sourceSize.width: root.texels(box.width)
                 sourceSize.height: root.texels(box.height)
                 fillMode: Image.Stretch
@@ -84,7 +88,7 @@ Item {
             AnimatedImage {
                 id: raster
                 anchors.fill: parent
-                visible: root.kind === "image"
+                visible: root.kind === "image" && !root.vectorPicture
                 source: raster.visible ? root.assetSource : ""
                 // frames follow the studio's clock, never their own playback
                 playing: false

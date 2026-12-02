@@ -103,7 +103,7 @@ Item {
             Slab {
                 visible: root.locked
                 width: parent.width
-                tone: "amber"
+                tone: "attention"
                 SettingRow {
                     width: parent.width
                     first: true

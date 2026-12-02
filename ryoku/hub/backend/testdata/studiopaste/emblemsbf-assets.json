@@ -1,0 +1,550 @@
+{
+ "site": "en.emblemsbf.com",
+ "sampled": "2026-12-01",
+ "method": "emblem pages read one every 1.2 s: the 60 most popular (top.html), the 40 newest (front page) and the rest spread at random over emblem numbers 1 to 130000",
+ "pagesRequested": 144,
+ "notFound": 10,
+ "emblems": 122,
+ "assets": [
+  {
+   "name": "Circle",
+   "count": 577
+  },
+  {
+   "name": "Stroke",
+   "count": 375
+  },
+  {
+   "name": "StrokeBent",
+   "count": 372
+  },
+  {
+   "name": "Square",
+   "count": 326
+  },
+  {
+   "name": "Wingpart",
+   "count": 200
+  },
+  {
+   "name": "Eye2",
+   "count": 200
+  },
+  {
+   "name": "Triangle",
+   "count": 160
+  },
+  {
+   "name": "Wing4",
+   "count": 112
+  },
+  {
+   "name": "Dogtag",
+   "count": 105
+  },
+  {
+   "name": "Shield4",
+   "count": 84
+  },
+  {
+   "name": "Shield",
+   "count": 61
+  },
+  {
+   "name": "Shield2",
+   "count": 60
+  },
+  {
+   "name": "Emblem120",
+   "count": 59
+  },
+  {
+   "name": "Heart",
+   "count": 46
+  },
+  {
+   "name": "ArrowBent",
+   "count": 46
+  },
+  {
+   "name": "PlayerMarker",
+   "count": 45
+  },
+  {
+   "name": "Banner",
+   "count": 44
+  },
+  {
+   "name": "Number0",
+   "count": 37
+  },
+  {
+   "name": "Wreath",
+   "count": 35
+  },
+  {
+   "name": "Romb",
+   "count": 33
+  },
+  {
+   "name": "Wing1",
+   "count": 33
+  },
+  {
+   "name": "CrescentMoon",
+   "count": 31
+  },
+  {
+   "name": "holiday_Tophat_detail",
+   "count": 31
+  },
+  {
+   "name": "Star",
+   "count": 30
+  },
+  {
+   "name": "MedalPart2",
+   "count": 26
+  },
+  {
+   "name": "Pentagon",
+   "count": 24
+  },
+  {
+   "name": "Explosion",
+   "count": 24
+  },
+  {
+   "name": "Shield6",
+   "count": 23
+  },
+  {
+   "name": "Comma",
+   "count": 22
+  },
+  {
+   "name": "Wing2",
+   "count": 21
+  },
+  {
+   "name": "Flames",
+   "count": 21
+  },
+  {
+   "name": "WeaponHandgun",
+   "count": 18
+  },
+  {
+   "name": "KitSupport",
+   "count": 17
+  },
+  {
+   "name": "Flag",
+   "count": 16
+  },
+  {
+   "name": "Shield7",
+   "count": 14
+  },
+  {
+   "name": "Emblem71",
+   "count": 13
+  },
+  {
+   "name": "Drop",
+   "count": 12
+  },
+  {
+   "name": "Star3",
+   "count": 11
+  },
+  {
+   "name": "Number1",
+   "count": 11
+  },
+  {
+   "name": "Wing3",
+   "count": 11
+  },
+  {
+   "name": "Wreath2",
+   "count": 11
+  },
+  {
+   "name": "KitCommander",
+   "count": 10
+  },
+  {
+   "name": "holiday_Tophat_rim",
+   "count": 10
+  },
+  {
+   "name": "Eagle",
+   "count": 10
+  },
+  {
+   "name": "Bolt",
+   "count": 9
+  },
+  {
+   "name": "Shield10",
+   "count": 9
+  },
+  {
+   "name": "Lightning1",
+   "count": 8
+  },
+  {
+   "name": "MedalPart",
+   "count": 8
+  },
+  {
+   "name": "Skull2",
+   "count": 8
+  },
+  {
+   "name": "Soviet",
+   "count": 8
+  },
+  {
+   "name": "Line",
+   "count": 8
+  },
+  {
+   "name": "Number7",
+   "count": 7
+  },
+  {
+   "name": "Number6",
+   "count": 7
+  },
+  {
+   "name": "MedalRing4",
+   "count": 6
+  },
+  {
+   "name": "Number8",
+   "count": 6
+  },
+  {
+   "name": "Crown1",
+   "count": 6
+  },
+  {
+   "name": "WeaponKnife",
+   "count": 6
+  },
+  {
+   "name": "Shield5",
+   "count": 6
+  },
+  {
+   "name": "Emblem130",
+   "count": 6
+  },
+  {
+   "name": "Soundwaves",
+   "count": 6
+  },
+  {
+   "name": "Emblem117",
+   "count": 6
+  },
+  {
+   "name": "Tower",
+   "count": 6
+  },
+  {
+   "name": "Emblem107",
+   "count": 5
+  },
+  {
+   "name": "KitAssault",
+   "count": 5
+  },
+  {
+   "name": "MedalPart3",
+   "count": 5
+  },
+  {
+   "name": "KitEngineer",
+   "count": 5
+  },
+  {
+   "name": "Bullets",
+   "count": 5
+  },
+  {
+   "name": "Questionmark",
+   "count": 5
+  },
+  {
+   "name": "Wheel2",
+   "count": 5
+  },
+  {
+   "name": "Wreath3",
+   "count": 4
+  },
+  {
+   "name": "Sword",
+   "count": 4
+  },
+  {
+   "name": "WeaponShotgun",
+   "count": 4
+  },
+  {
+   "name": "holiday_scarf_fill",
+   "count": 4
+  },
+  {
+   "name": "Emblem127",
+   "count": 4
+  },
+  {
+   "name": "RightTriangle",
+   "count": 4
+  },
+  {
+   "name": "Emblem88",
+   "count": 4
+  },
+  {
+   "name": "Marker",
+   "count": 4
+  },
+  {
+   "name": "Lightning",
+   "count": 4
+  },
+  {
+   "name": "Number9",
+   "count": 3
+  },
+  {
+   "name": "Number3",
+   "count": 3
+  },
+  {
+   "name": "Hooah",
+   "count": 3
+  },
+  {
+   "name": "DinoTriceratops",
+   "count": 3
+  },
+  {
+   "name": "WeaponAssaultRifle",
+   "count": 3
+  },
+  {
+   "name": "Star2",
+   "count": 3
+  },
+  {
+   "name": "Clubs",
+   "count": 3
+  },
+  {
+   "name": "Emblem77",
+   "count": 3
+  },
+  {
+   "name": "SnakeSticks",
+   "count": 3
+  },
+  {
+   "name": "Number5",
+   "count": 2
+  },
+  {
+   "name": "Time",
+   "count": 2
+  },
+  {
+   "name": "Crown2",
+   "count": 2
+  },
+  {
+   "name": "WeaponPDW",
+   "count": 2
+  },
+  {
+   "name": "Emblem128",
+   "count": 2
+  },
+  {
+   "name": "Lion",
+   "count": 2
+  },
+  {
+   "name": "SnakeStickWings",
+   "count": 2
+  },
+  {
+   "name": "Emblem114",
+   "count": 2
+  },
+  {
+   "name": "WaterAAV",
+   "count": 2
+  },
+  {
+   "name": "holiday_Christmas_tree",
+   "count": 2
+  },
+  {
+   "name": "holiday_Tophat_base",
+   "count": 2
+  },
+  {
+   "name": "HalfCircle",
+   "count": 2
+  },
+  {
+   "name": "AirGroundAttackJet",
+   "count": 2
+  },
+  {
+   "name": "Emblem81",
+   "count": 2
+  },
+  {
+   "name": "Emblem118",
+   "count": 2
+  },
+  {
+   "name": "Shield3",
+   "count": 2
+  },
+  {
+   "name": "MedalFrame",
+   "count": 2
+  },
+  {
+   "name": "Emblem124",
+   "count": 2
+  },
+  {
+   "name": "Star4",
+   "count": 1
+  },
+  {
+   "name": "Number4",
+   "count": 1
+  },
+  {
+   "name": "Emblem104",
+   "count": 1
+  },
+  {
+   "name": "Gear",
+   "count": 1
+  },
+  {
+   "name": "free_gadget_mag",
+   "count": 1
+  },
+  {
+   "name": "WeaponSniper",
+   "count": 1
+  },
+  {
+   "name": "Emblem109",
+   "count": 1
+  },
+  {
+   "name": "FleurDeLis",
+   "count": 1
+  },
+  {
+   "name": "DinoRaptor",
+   "count": 1
+  },
+  {
+   "name": "Medalshape3",
+   "count": 1
+  },
+  {
+   "name": "Crown3",
+   "count": 1
+  },
+  {
+   "name": "Eye",
+   "count": 1
+  },
+  {
+   "name": "Sheild9",
+   "count": 1
+  },
+  {
+   "name": "free_bling_dollar",
+   "count": 1
+  },
+  {
+   "name": "free_bling_interstate",
+   "count": 1
+  },
+  {
+   "name": "Emblem119",
+   "count": 1
+  },
+  {
+   "name": "free_bling_zoom",
+   "count": 1
+  },
+  {
+   "name": "holiday_snowman_arm",
+   "count": 1
+  },
+  {
+   "name": "free_gadget_bullet",
+   "count": 1
+  },
+  {
+   "name": "Spider",
+   "count": 1
+  },
+  {
+   "name": "Shield8",
+   "count": 1
+  },
+  {
+   "name": "Tailfeathers",
+   "count": 1
+  },
+  {
+   "name": "Forbidden",
+   "count": 1
+  },
+  {
+   "name": "WaterJetski",
+   "count": 1
+  },
+  {
+   "name": "OpenPill",
+   "count": 1
+  },
+  {
+   "name": "Bouy",
+   "count": 1
+  },
+  {
+   "name": "Arrow",
+   "count": 1
+  },
+  {
+   "name": "Percent",
+   "count": 1
+  },
+  {
+   "name": "WeaponCarbine",
+   "count": 1
+  },
+  {
+   "name": "Emblem121",
+   "count": 1
+  }
+ ]
+}

@@ -180,7 +180,7 @@ func usage() {
 	fmt.Fprintln(os.Stderr, "usage:")
 	fmt.Fprintln(os.Stderr, "  ryoku-shell daemon")
 	fmt.Fprintln(os.Stderr, "  ryoku-shell <launcher|clipboard|settings|cheatsheet|tools>")
-	fmt.Fprintln(os.Stderr, "  ryoku-shell studio open [design|picture|adjust|words|layout|badge|submit|share]")
+	fmt.Fprintln(os.Stderr, "  ryoku-shell studio open [design|resources|picture|adjust|words|layout|badge|submit|share]")
 	fmt.Fprintln(os.Stderr, "  ryoku-shell subshell-settings [monitor]")
 	fmt.Fprintln(os.Stderr, "  ryoku-shell <overview|power|wallpaper-picker>")
 	fmt.Fprintln(os.Stderr, "  ryoku-shell plugin <id>")

@@ -13,11 +13,14 @@ import "editor/Studio.js" as Studio
 import "panels/PlaneNames.js" as PlaneNames
 
 // the studio: a rail of sections beside the one on show. Design is the emblem editor (library,
-// the card being drawn, its layers and their properties); the others are the card editor's tabs
+// the card being drawn, its layers and their properties), Resources brings designs in from
+// other sites; the others are the card editor's tabs
 FocusScope {
     id: root
 
-    readonly property var sections: ["design", "picture", "adjust", "words", "layout", "badge", "submit", "share"]
+    readonly property var sections: ["design", "resources", "picture", "adjust", "words", "layout", "badge", "submit", "share"]
+    // the sections that work on the design itself; every other one is a card editor tab
+    readonly property var designSections: ["design", "resources"]
     property string section: root.known(Quickshell.env("RYOKU_STUDIO_START")) ? Quickshell.env("RYOKU_STUDIO_START") : "design"
     // the card editor is built the first time one of its sections shows
     property bool editorWanted: false
@@ -28,11 +31,14 @@ FocusScope {
     function known(name) {
         return root.sections.indexOf(name) >= 0;
     }
+    function cardSection(name) {
+        return root.known(name) && root.designSections.indexOf(name) < 0;
+    }
     function undo() {
-        if (root.section === "design")
-            studioProject.undo();
-        else
+        if (root.cardSection(root.section))
             Changes.undo("");
+        else
+            studioProject.undo();
     }
     // the design and every card change are on disk before the process goes
     function requestQuit() {
@@ -55,9 +61,9 @@ FocusScope {
         editorLoader.item.editor.submitDesign(pack);
     }
 
-    onSectionChanged: if (root.section !== "design") root.editorWanted = true
+    onSectionChanged: if (root.cardSection(root.section)) root.editorWanted = true
     Component.onCompleted: {
-        root.editorWanted = root.section !== "design";
+        root.editorWanted = root.cardSection(root.section);
         projects.start();
     }
 
@@ -74,7 +80,7 @@ FocusScope {
     }
     Shortcut {
         sequences: [StandardKey.Redo]
-        enabled: root.section === "design"
+        enabled: !root.cardSection(root.section)
         onActivated: studioProject.redo()
     }
     Shortcut {
@@ -93,6 +99,7 @@ FocusScope {
         overlayParent: studioHost
         destinations: [
             { label: I18n.tr("Design"), glyph: "brush" },
+            { label: I18n.tr("Resources"), glyph: "travel_explore" },
             { label: I18n.tr("Picture"), glyph: "image" },
             { label: I18n.tr("Adjust"), glyph: "tune" },
             { label: I18n.tr("Words"), glyph: "title" },
@@ -398,13 +405,29 @@ FocusScope {
             }
         }
 
+        // Resources: designs from other sites, pasted into the one being drawn
+        Pane {
+            anchors.fill: parent
+            anchors.margins: LithicTokens.space.s4
+            visible: root.section === "resources"
+            inset: LithicTokens.space.s4
+            ResourcesPanel {
+                anchors.fill: parent
+                project: studioProject
+                library: studioLibrary
+                canvas: stage
+                overlayParent: studioHost
+                onDesignRequested: root.section = "design"
+            }
+        }
+
         // the card editor's tabs, hosted: its body fills this item and follows the rail
         Loader {
             id: editorLoader
             anchors.fill: parent
             anchors.margins: LithicTokens.space.s5
             active: root.editorWanted
-            visible: root.section !== "design"
+            visible: root.cardSection(root.section)
             sourceComponent: Component {
                 Item {
                     property alias editor: hostedEditor
@@ -413,10 +436,10 @@ FocusScope {
                         hosted: true
                         hub: studioHost
                         // the editor moves on by itself too (a new picture opens Adjust)
-                        onTabChanged: if (root.section !== "design" && hostedEditor.tab !== root.section) root.section = hostedEditor.tab
+                        onTabChanged: if (root.cardSection(root.section) && hostedEditor.tab !== root.section) root.section = hostedEditor.tab
                         Binding on tab {
                             value: root.section
-                            when: root.section !== "design"
+                            when: root.cardSection(root.section)
                         }
                     }
                 }

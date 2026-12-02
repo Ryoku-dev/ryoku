@@ -390,10 +390,11 @@ with no slab:
 Customise opens **Card Studio**, the card's own app (its own window,
 `quickshell/studio/`). It opens from Settings Home › Customise, from the
 launcher as **Card Studio**, or with
-`ryoku-shell studio open [design|picture|adjust|words|layout|badge|submit|share]`.
+`ryoku-shell studio open [design|resources|picture|adjust|words|layout|badge|submit|share]`.
 The Customise button opens it on Design; search and the other ways in open it
-on their own section. Its sections are Design (the layer editor), then the card
-editor's tabs Picture, Adjust, Words, Layout, Badge, Submit and Share
+on their own section. Its sections are Design (the layer editor), Resources
+(designs brought in from outside sites), then the card editor's tabs Picture,
+Adjust, Words, Layout, Badge, Submit and Share
 (`components/about/CardEditor.qml`), which moved out of Settings. Everything
 about the reader's look and system card lives there. Their preview shows the
 card or Home's plate as they will be; the tabs are:
@@ -441,6 +442,43 @@ card's scale and still ones at double. The studio turns the result into an
 ordinary card design, the same pack the Badge tab checks, so everything after
 it works as before. Projects are kept in `~/.local/share/ryoku/card-studio/`
 (one folder each under `projects/`).
+
+**Resources.** Resources brings designs from outside sites into your design:
+press the site's Copy to clipboard button on an emblem or icon, then paste
+what it copied (Paste from clipboard, or straight into the field), pick the
+plane, and press **Add to my design**. Each source has a card with what it is
+for and **Open site**:
+
+- **emblemsbf.com** (Battlefield 1, 4, Hardline, 5, 2042 and 6 emblems). The
+  copied code holds the emblem's layer list, and each of its layers becomes an
+  editable studio layer with the same position, size, turn, flip, colour and
+  opacity. Battlefield's own shapes are EA's artwork, which Ryoku cannot ship,
+  so each one is drawn with the closest item from Ryoku's library: plain
+  geometry (circles, squares, triangles, lines, stars and the like) matches
+  exactly, anything else gets a Ryoku stand-in. For the exact look, switch to
+  **Picture** and paste the emblem's page link instead; Ryoku fetches only
+  that emblem's picture from the same site.
+- **gtalogo.com** (GTA V crew emblems). The copied code carries the emblem as
+  vector art, which comes in as one picture layer; the emblem's page link
+  works too.
+- **Iconify, or any SVG code.** Code from icon-sets.iconify.design, or any
+  `<svg>` markup, comes in as one vector picture layer. Each Iconify set has
+  its own licence, shown on the site.
+
+A warning stays at the top of the section: designs on outside sites belong to
+the people who made them and may contain game or brand artwork you have no
+right to reuse, so only use what you're allowed to. Ryoku reads pasted code as
+data and never runs it: SVG keeps only plain drawing (paths, shapes,
+gradients), and anything that could load or run something else is refused.
+Anything you publish to friends still goes through review. What came in is
+added as one step, grouped and selected, so Undo takes it back, and a line
+says how many layers came in and how many are Ryoku stand-ins; **Show in
+Design** goes to them. A design keeps at most 64 layers, and an emblem that
+would go over is refused (bring it in as a picture instead). Open it with
+`ryoku-shell studio open resources`; the backend is
+`ryoku-hub studio paste <id> [--plane NAME] [--mode auto|layers|picture]`,
+which reads the pasted text on stdin and writes only the picture files; the
+studio adds the layers itself (`quickshell/studio/panels/ResourcesPanel.qml`).
 
 Anyone can wear their design on their own card: **Use on my card** needs no
 badge and no plan, and it shows on your card at once. The Emblem plane shows
