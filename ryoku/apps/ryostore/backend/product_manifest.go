@@ -13,7 +13,7 @@ import (
 )
 
 const (
-	maxProductFiles    = 4096
+	maxProductFiles    = 8192
 	maxProductFileSize = int64(256 << 20)
 	maxProductSize     = int64(512 << 20)
 )

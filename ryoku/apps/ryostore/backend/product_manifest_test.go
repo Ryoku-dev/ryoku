@@ -264,13 +264,13 @@ func TestProductManifestLimitBoundaries(t *testing.T) {
 		return files
 	}
 
-	manifest.Files = makeFiles(4096, 0)
+	manifest.Files = makeFiles(8192, 0)
 	if err := validateProductManifest("rices", entry, manifest); err != nil {
-		t.Fatalf("4,096 files rejected: %v", err)
+		t.Fatalf("8,192 files rejected: %v", err)
 	}
-	manifest.Files = makeFiles(4097, 0)
+	manifest.Files = makeFiles(8193, 0)
 	if err := validateProductManifest("rices", entry, manifest); err == nil {
-		t.Fatal("4,097 files accepted")
+		t.Fatal("8,193 files accepted")
 	}
 	manifest.Files = makeFiles(1, 256<<20)
 	if err := validateProductManifest("rices", entry, manifest); err != nil {
