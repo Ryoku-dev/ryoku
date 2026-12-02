@@ -155,11 +155,13 @@ func readMovingFrames(dir string) ([][]byte, int, int, error) {
 }
 
 // encodeMovingCard has ffmpeg build the GIF from raw pixels on its stdin, so it parses no file:
-// one palette for the whole loop, and each frame stores only what changed.
+// one palette for the whole loop, and each frame stores only what changed. The palette is
+// counted on every other frame at half size: the full count took most of the share's time
+// and gave the same colours.
 func encodeMovingCard(frames [][]byte, w, h, delay, colours int) ([]byte, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
 	defer cancel()
-	filter := "[0:v]split[a][b];[a]palettegen=max_colors=" + strconv.Itoa(colours) + ":stats_mode=diff[p];[b][p]paletteuse=dither=bayer:bayer_scale=5:diff_mode=rectangle"
+	filter := "[0:v]split[a][b];[a]scale=iw/2:-1:flags=neighbor,select='not(mod(n\\,2))',palettegen=max_colors=" + strconv.Itoa(colours) + ":stats_mode=diff[p];[b][p]paletteuse=dither=bayer:bayer_scale=5:diff_mode=rectangle"
 	cmd := exec.CommandContext(ctx, "ffmpeg", "-hide_banner", "-loglevel", "error",
 		"-f", "rawvideo", "-pix_fmt", "rgba", "-s", fmt.Sprintf("%dx%d", w, h), "-framerate", fmt.Sprintf("1000/%d", delay), "-i", "pipe:0",
 		"-filter_complex", filter, "-loop", "0", "-map_metadata", "-1", "-f", "gif", "pipe:1")

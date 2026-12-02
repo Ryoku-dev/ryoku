@@ -18,6 +18,11 @@ Item {
     property string job: ""
     property string last: ""
     property string syncPath: ""
+    // the card goes out still even when it moves: some chats refuse GIFs
+    property bool still: false
+    // the card may move (a design, or a moving picture), so the reader is offered both forms;
+    // a Secret rare's shine moves too but is only known once the card is drawn, and goes moving
+    readonly property bool mayMove: !!Badge.ownDesign || /\.(gif|webp)$/.test(CardMedia.file)
     signal captured(string path)
     signal captureFailed(string reason)
 
@@ -46,12 +51,13 @@ Item {
     }
 
     // the card is drawn once the machine's full read-out and the card's code are in
-    function take(job) {
+    function take(job, still) {
         if (root.job !== "")
             return;
         root.error = "";
         root.message = "";
         root.last = job;
+        root.still = still === true;
         root.job = job;
         if (job === "sync") {
             Changes.run(["mktemp", "--suffix=.png", (Quickshell.env("XDG_RUNTIME_DIR") || "/tmp") + "/ryoku-card-sync-XXXXXXXX"], function(ok, out) {
@@ -101,7 +107,7 @@ Item {
 
     function draw(job) {
         var card = stillLoader.item;
-        if (job !== "sync" && card.animates) {
+        if (job !== "sync" && !root.still && card.animates) {
             root.drawMoving(job);
             return;
         }
@@ -153,11 +159,12 @@ Item {
         card.foil = Qt.vector2d(0.5 * Math.sin(turn), 0.3 * Math.sin(2 * turn));
         card.captureAt = i * root.movingDelay / 1000;
     }
-    // a frame is grabbed once its pictures have stepped to it and the scene has drawn it
+    // a frame is grabbed once its pictures have stepped to it and the scene has drawn it; only
+    // the first waits for pictures to load, the rest step synchronously and grab at once
     Timer {
         id: settle
         property int tries: 0
-        interval: 60
+        interval: root.frame === 0 ? 60 : 0
         onTriggered: {
             var card = stillLoader.item;
             if (!card.captureReady && ++settle.tries < 40) {
@@ -278,7 +285,7 @@ Item {
 
     function retry() {
         if (root.last === "copy" || root.last === "save")
-            root.take(root.last);
+            root.take(root.last, root.still);
     }
 
 }

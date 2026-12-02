@@ -82,11 +82,28 @@ Item {
         editorLoader.active = true;
     }
 
-    // Share on the top bar copies the system card as a picture that carries its design
+    // Share on the top bar copies the system card as a picture that carries its design. A card
+    // that may move asks which: a moving GIF, or a still picture for chats that refuse GIFs
     property bool shareDone: false
-    function shareCard() {
+    function shareCard(still) {
         root.shareDone = false;
-        homeShare.take("copy");
+        homeShare.take("copy", still);
+    }
+    Popover {
+        id: shareForms
+        parent: root.hub ? root.hub.overlayItem : root
+        Menu {
+            id: shareFormMenu
+            focus: true
+            items: [
+                { label: I18n.tr("Moving card (GIF)"), glyph: "gif_box" },
+                { label: I18n.tr("Still card (picture)"), glyph: "image" }
+            ]
+            onTriggered: index => {
+                shareForms.close();
+                root.shareCard(index === 1);
+            }
+        }
     }
     CardShare {
         id: homeShare
@@ -674,7 +691,18 @@ Item {
                     text: topBar.width < 420 ? "" : root.shareDone ? I18n.tr("Copied") : I18n.tr("Share")
                     accessibleName: I18n.tr("Copy your system card to share it")
                     busy: homeShare.job === "copy"
-                    onClicked: root.shareCard()
+                    onClicked: {
+                        if (homeShare.job !== "")
+                            return;
+                        if (!homeShare.mayMove) {
+                            root.shareCard(false);
+                            return;
+                        }
+                        shareFormMenu.focusedIndex = -1;
+                        shareForms.anchorItem = sharePlaque;
+                        shareForms.opener = sharePlaque;
+                        shareForms.open();
+                    }
                 }
                 // a copy that failed says why on the bar itself, in the room left of the buttons;
                 // one that worked says so on its button

@@ -34,6 +34,8 @@ Dialog {
     property string imageError: ""
     // a tier the Share tab's ladder previews on the card, or -1
     property int previewTier: -1
+    // Copy and Save send the card still even when it moves: some chats refuse GIFs
+    property bool shareStill: false
 
     function openOn(tab) {
         root.tab = root.tabs.indexOf(tab) >= 0 ? tab : "picture";
@@ -894,6 +896,26 @@ Dialog {
                             }
                         }
 
+                        // a moving card can go out as a GIF or as a still picture
+                        Slab {
+                            visible: share.mayMove || liveCard.animates
+                            width: parent.width
+                            SettingRow {
+                                width: parent.width
+                                first: true
+                                title: I18n.tr("Send as")
+                                detail: root.shareStill ? I18n.tr("A still picture, for chats that don't take GIFs") : I18n.tr("A moving GIF that plays in chat apps")
+                                Segmented {
+                                    model: [I18n.tr("Moving"), I18n.tr("Still")]
+                                    Binding on currentIndex {
+                                        value: root.shareStill ? 1 : 0
+                                    }
+                                    accessibleName: I18n.tr("Send as")
+                                    onActivated: index => root.shareStill = index === 1
+                                }
+                            }
+                        }
+
                         Flow {
                             width: parent.width
                             spacing: LithicTokens.space.s2
@@ -902,14 +924,14 @@ Dialog {
                                 glyph: "content_copy"
                                 text: I18n.tr("Copy")
                                 busy: share.job === "copy"
-                                onClicked: if (share.job === "") share.take("copy")
+                                onClicked: if (share.job === "") share.take("copy", root.shareStill)
                             }
                             Plaque {
                                 kind: "line"
                                 glyph: "image"
                                 text: I18n.tr("Save")
                                 busy: share.job === "save"
-                                onClicked: if (share.job === "") share.take("save")
+                                onClicked: if (share.job === "") share.take("save", root.shareStill)
                             }
                             Plaque {
                                 kind: "quiet"
