@@ -1,6 +1,11 @@
 # Changelog: ryoku/shell/
 
 ## Unreleased
+- **The Sumi rail's bell opens the notification history again.** It asked
+  the left sidebar for a `notices` tab that no longer exists, so it fell
+  through to Controls. It now opens the notification history menu
+  (`MenuNotifications`) welded to the rail, like the other rail cards
+  (`RailStatus.qml`, `FrameMenuManager.qml`).
 - **`ryoku update` on niri no longer prints a config reload error (#978).**
   The deploy's power cutover drops the compositor's "does not support
   config.reload" notice, which it already treats as success, and still shows
