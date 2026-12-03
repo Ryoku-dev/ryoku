@@ -59,7 +59,6 @@ wm_delivered() {
 	git ls-files --error-unmatch "$1" >/dev/null 2>&1 || return 1
 	grep -Fq 'ryoku/umbriel/.' "${sources[@]}" && return 0
 	grep -Fq 'cp -a "$here/../$wm_name/." "$staging/"' ryoku/shell/deploy.sh &&
-		grep -Fq 'cp -a "$here/../$wm_name/." "$staging/"' ryoku/shell/deploy.sh &&
 		grep -Fq 'ProviderUmbriel:' ryoku/wm/detect.go
 }
 
