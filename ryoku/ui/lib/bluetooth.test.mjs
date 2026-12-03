@@ -3,7 +3,7 @@ import test from "node:test";
 import { createRequire } from "node:module";
 
 const require = createRequire(import.meta.url);
-const { looksLikeAddress, label } = require("./bluetooth.js");
+const { looksLikeAddress, label, saved } = require("./bluetooth.js");
 
 // The bug these pin: BlueZ defaults a device's alias to its own address, so the
 // name slot filled with a MAC while the real name sat unused in `deviceName`.
@@ -51,4 +51,28 @@ test("nothing to name reads as empty, and address detection is exact", () => {
     assert.ok(looksLikeAddress("73:EC:EF:CD:48:8C"));
     assert.ok(!looksLikeAddress("WH-1000XM6"));
     assert.ok(!looksLikeAddress("Washer"));
+});
+
+// The bug these pin: BlueZ reports Paired=yes, Bonded=no after a failed or
+// half-finished pairing, and treating that pair as saved listed a device that
+// could not reconnect and hid the Pair action that would fix it.
+
+test("a bond is the saved device", () => {
+    assert.equal(saved({ paired: true, bonded: true }), true);
+});
+
+test("a bond without a pair flag still counts", () => {
+    assert.equal(saved({ paired: false, bonded: true }), true);
+});
+
+test("a pair without a bond is a half-pair, not saved", () => {
+    assert.equal(saved({ paired: true, bonded: false }), false);
+});
+
+test("neither flag is not saved", () => {
+    assert.equal(saved({ paired: false, bonded: false }), false);
+});
+
+test("no device is not saved", () => {
+    assert.equal(saved(null), false);
 });

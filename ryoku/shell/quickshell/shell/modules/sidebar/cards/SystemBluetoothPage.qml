@@ -26,8 +26,8 @@ Item {
     readonly property var devices: root.adapterEnabled
         ? BluetoothPower.devices.filter(device => !!device) : []
     readonly property var connectedDevices: root.devices.filter(device => device && device.connected)
-    readonly property var pairedDevices: root.devices.filter(device => device && !device.connected && (device.paired || device.bonded))
-    readonly property var discoveredDevices: root.devices.filter(device => device && !device.connected && !device.paired && !device.bonded)
+    readonly property var pairedDevices: root.devices.filter(device => device && !device.connected && BtLink.isSaved(device))
+    readonly property var discoveredDevices: root.devices.filter(device => device && !device.connected && !BtLink.isSaved(device))
 
     implicitHeight: content.implicitHeight
     height: implicitHeight
@@ -62,7 +62,7 @@ Item {
         }
         root.errorText = "";
         root.busyAddress = address;
-        linkProcess.command = BtLink.linkCommand(address);
+        linkProcess.command = BtLink.linkCommand(address, root.adapter);
         linkProcess.running = false;
         linkProcess.running = true;
     }
@@ -81,7 +81,7 @@ Item {
             return "";
         const battery = BtLink.batteryLevel(device);
         let status = device.connected ? I18n.tr("Connected")
-            : (device.paired || device.bonded) ? I18n.tr("Paired")
+            : BtLink.isSaved(device) ? I18n.tr("Paired")
             : BtLink.typeLabel(device);
         if (device.connected && battery >= 0)
             status += " · " + I18n.tr("%1% battery").arg(battery);
@@ -234,7 +234,7 @@ Item {
             SidebarButton {
                 s: root.s
                 compact: true
-                visible: !!deviceRow.device && (deviceRow.device.paired || deviceRow.device.bonded)
+                visible: !!deviceRow.device && BtLink.isSaved(deviceRow.device)
                 glyph: deviceRow.device && deviceRow.device.trusted ? "verified" : "verified_off"
                 text: ""
                 Accessible.name: deviceRow.device && deviceRow.device.trusted ? I18n.tr("Untrust") : I18n.tr("Trust")
@@ -244,7 +244,7 @@ Item {
             SidebarButton {
                 s: root.s
                 compact: true
-                visible: !!deviceRow.device && (deviceRow.device.paired || deviceRow.device.bonded) && !deviceRow.device.connected
+                visible: !!deviceRow.device && BtLink.isSaved(deviceRow.device) && !deviceRow.device.connected
                 glyph: "delete"
                 text: ""
                 Accessible.name: I18n.tr("Forget")
@@ -256,7 +256,7 @@ Item {
                 compact: true
                 text: deviceRow.connecting ? I18n.tr("Connecting…")
                     : deviceRow.device && deviceRow.device.connected ? I18n.tr("Disconnect")
-                    : deviceRow.device && (deviceRow.device.paired || deviceRow.device.bonded) ? I18n.tr("Connect")
+                    : deviceRow.device && BtLink.isSaved(deviceRow.device) ? I18n.tr("Connect")
                     : I18n.tr("Pair")
                 primary: !!deviceRow.device && deviceRow.device.connected
                 armed: !root.busy
