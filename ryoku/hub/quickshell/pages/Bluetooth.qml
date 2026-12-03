@@ -19,15 +19,19 @@ Item {
 
     readonly property var store: Changes.stores["bluetooth"] || null
     readonly property var powerBind: ({ store: "bluetooth", key: "power" })
-    readonly property var adapter: Bluetooth.defaultAdapter
-    readonly property bool hasAdapter: root.adapter !== null
-    readonly property bool powered: root.hasAdapter && root.adapter.enabled === true
-    readonly property bool discovering: root.hasAdapter && root.adapter.discovering === true
-    readonly property var devices: Bluetooth.devices ? Bluetooth.devices.values : []
+    // the store resolves Quickshell's adapter against the daemon frame, so a
+    // bluetoothd restart does not read as a powered-off radio
+    readonly property var adapter: root.store ? root.store.adapter : Bluetooth.defaultAdapter
+    readonly property bool hasAdapter: root.store ? root.store.view.present : root.adapter !== null
+    readonly property bool powered: root.store ? root.store.view.enabled
+        : (root.adapter !== null && root.adapter.enabled === true)
+    readonly property bool discovering: root.adapter !== null && root.adapter.discovering === true
+    readonly property var devices: root.store ? root.store.devices
+        : (Bluetooth.devices ? Bluetooth.devices.values : [])
     property bool softBlocked: false
     property bool hardBlocked: false
     readonly property bool blocked: root.softBlocked || root.hardBlocked
-        || (root.hasAdapter && root.adapter.state === BluetoothAdapterState.Blocked)
+        || (root.adapter !== null && root.adapter.state === BluetoothAdapterState.Blocked)
 
     // address -> device
     readonly property var byAddress: {
@@ -40,7 +44,7 @@ Item {
         return out;
     }
     readonly property int connectedCount: root.devices.filter(d => d && d.connected).length
-    readonly property int pairedCount: root.devices.filter(d => d && d.paired).length
+    readonly property int pairedCount: root.devices.filter(d => d && RU.BtName.saved(d)).length
 
     // connected, then paired, then named, nameless addresses last; a scan does not churn useful rows
     readonly property var order: Object.keys(root.byAddress).sort(function (a, b) {
@@ -113,7 +117,7 @@ Item {
             return 3;
         if (d.connected)
             return 0;
-        if (d.paired)
+        if (RU.BtName.saved(d))
             return 1;
         return RU.BtName.looksLikeAddress(RU.BtName.label(d)) ? 3 : 2;
     }
@@ -170,7 +174,7 @@ Item {
                        : root.busyKind === "pair" ? I18n.tr("pairing…") : I18n.tr("connecting…"));
         else if (d.connected)
             parts.push(I18n.tr("connected"));
-        else if (d.paired)
+        else if (RU.BtName.saved(d))
             parts.push(I18n.tr("paired"));
         else
             parts.push(I18n.tr("not paired"));
@@ -224,7 +228,7 @@ Item {
     // it bounds every step itself, so 150 s only catches a helper that hangs
     function link(d) {
         root.stopScan();
-        var addr = d.address, paired = d.paired;
+        var addr = d.address, paired = RU.BtName.saved(d);
         root.busyAddress = addr;
         root.busyKind = paired ? "connect" : "pair";
         root.setError(addr, "");
@@ -635,7 +639,7 @@ Item {
                 kind: devItem.dev && devItem.dev.connected ? "quiet" : "tonal"
                 small: true
                 text: !devItem.dev ? "" : devItem.dev.connected ? I18n.tr("Disconnect")
-                    : devItem.dev.paired ? I18n.tr("Connect") : I18n.tr("Pair")
+                    : RU.BtName.saved(devItem.dev) ? I18n.tr("Connect") : I18n.tr("Pair")
                 accessibleName: text + " " + root.label(devItem.dev)
                 onClicked: root.act(devItem.dev)
             }

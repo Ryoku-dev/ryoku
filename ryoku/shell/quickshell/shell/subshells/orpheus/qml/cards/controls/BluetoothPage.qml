@@ -4,6 +4,7 @@ import QtQuick
 import Quickshell.Bluetooth
 import Quickshell.Io
 import Ryoku.Ui as RU
+import Ryoku.Ui.Singletons
 import shell.services
 import "../../kit" as K
 import "btrows.js" as Rows
@@ -20,15 +21,18 @@ Item {
     implicitWidth: 320
     implicitHeight: content.implicitHeight
 
-    readonly property var adapter: Bluetooth.defaultAdapter
-    readonly property bool powered: !!adapter && adapter.enabled
-    readonly property bool scanning: powered && adapter.discovering
+    readonly property var adapter: BluetoothPower.adapter
+    readonly property bool powered: BluetoothPower.enabled
+    readonly property bool scanning: powered && adapter !== null && adapter.discovering
     readonly property bool busy: pairProcess.running
     readonly property var byAddress: {
         const out = ({});
-        if (!powered || !Bluetooth.devices)
+        if (!powered)
             return out;
-        for (const device of (Bluetooth.devices.values || []))
+        const fromQuickshell = adapter !== null && Bluetooth.devices ? (Bluetooth.devices.values || []) : null;
+        const list = fromQuickshell !== null ? fromQuickshell
+            : ((BluetoothPower.feed && BluetoothPower.feed.devices) || []);
+        for (const device of list)
             if (device && device.address)
                 out[device.address] = device;
         return out;
@@ -38,7 +42,7 @@ Item {
         const out = [];
         for (const address in page.byAddress) {
             const device = page.byAddress[address];
-            const saved = device.paired || device.bonded;
+            const saved = RU.BtName.saved(device);
             const label = RU.BtName.label(device);
             if (device.connected || saved || !RU.BtName.looksLikeAddress(label))
                 out.push({ address: address, label: label,
@@ -82,7 +86,14 @@ Item {
         if (!device || busy)
             return;
         if (device.connected) {
-            device.disconnect();
+            if (device.disconnect) {
+                device.disconnect();
+                return;
+            }
+            pairError = "";
+            pairProcess.command = ["bluetoothctl", "disconnect", String(device.address || "")];
+            pairProcess.running = false;
+            pairProcess.running = true;
             return;
         }
         const address = String(device.address || "");
@@ -98,8 +109,8 @@ Item {
     function subtitle(device) {
         if (!device)
             return "";
-        return device.connected ? "Connected"
-            : ((device.paired || device.bonded) ? "Saved" : BtLink.typeLabel(device));
+        return device.connected ? I18n.tr("Connected")
+            : RU.BtName.saved(device) ? I18n.tr("Saved") : BtLink.typeLabel(device);
     }
 
     onShownChanged: updateDiscovery()
@@ -115,14 +126,20 @@ Item {
         id: pairProcess
         command: []
         stdout: StdioCollector { id: pairOutput }
+        // the helper's own failure only ever lands here, and losing it is what
+        // left the card with a generic message and no way to tell why
+        stderr: StdioCollector { id: pairErrorOutput }
         onExited: code => {
             page.pairingAddress = "";
             if (code === 0) {
                 page.pairError = "";
+            } else if (code === 127) {
+                page.pairError = I18n.tr("The Bluetooth helper is not installed.");
             } else {
-                const lines = String(pairOutput.text || "").trim().split("\n");
-                page.pairError = lines.length > 0 && lines[lines.length - 1].length > 0
-                    ? lines[lines.length - 1] : "Could not connect";
+                const lines = String(pairOutput.text + "\n" + pairErrorOutput.text)
+                    .split("\n").map(line => line.trim()).filter(line => line.length > 0);
+                page.pairError = lines.length > 0 ? lines[lines.length - 1]
+                    : I18n.tr("Could not connect.");
             }
             Qt.callLater(page.updateDiscovery);
         }
@@ -147,8 +164,8 @@ Item {
             visible: !page.powered
             width: parent.width
             text: page.adapter
-                ? "Turn Bluetooth on to see nearby devices."
-                : "No Bluetooth adapter found."
+                ? I18n.tr("Turn Bluetooth on to see nearby devices.")
+                : I18n.tr("No Bluetooth adapter found.")
             role: "body"
             tone: "variant"
             wrapMode: Text.WrapAtWordBoundaryOrAnywhere
@@ -175,7 +192,7 @@ Item {
                     width: parent.width
                     icon: BtLink.glyphFor(device)
                     title: BtLink.label(device)
-                    subtitle: pairing ? "Connecting…" : page.subtitle(device)
+                    subtitle: pairing ? I18n.tr("Connecting…") : page.subtitle(device)
                     selected: !!device && device.connected
                     enabled: !page.busy
                     divider: index > 0
@@ -191,9 +208,9 @@ Item {
 
                     K.Button {
                         z: 2
-                        text: deviceRow.pairing ? "Connecting…"
+                        text: deviceRow.pairing ? I18n.tr("Connecting…")
                             : (deviceRow.device && deviceRow.device.connected
-                                ? "Disconnect" : "Connect")
+                                ? I18n.tr("Disconnect") : I18n.tr("Connect"))
                         variant: deviceRow.selected ? "filled" : "outline"
                         enabled: !page.busy
                         onClicked: page.activate(deviceRow.device)
@@ -205,8 +222,8 @@ Item {
                 visible: deviceRows.count === 0
                 width: parent.width
                 text: page.scanning
-                    ? "Put a device in pairing mode."
-                    : "No Bluetooth devices found."
+                    ? I18n.tr("Put a device in pairing mode.")
+                    : I18n.tr("No Bluetooth devices found.")
                 role: "body"
                 tone: "variant"
             }

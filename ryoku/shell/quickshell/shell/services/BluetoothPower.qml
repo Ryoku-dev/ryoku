@@ -8,7 +8,6 @@ import Quickshell.Io
 import Ryoku.Ui
 import Ryoku.Ui.Singletons
 import "BluetoothRfkill.js" as Rfkill
-import "BluetoothFeed.js" as Feed
 
 Singleton {
     id: root
@@ -22,8 +21,12 @@ Singleton {
     }
     // covers what Quickshell's BlueZ client misses, bluetoothd starting late or gone while the adapter stays
     property var feed: null
-    readonly property var view: Feed.resolve(root.quickshellAdapter !== null,
+    readonly property var view: BtFeed.resolve(root.quickshellAdapter !== null,
         root.quickshellAdapter?.enabled ?? false, root.feed)
+    // The live BlueZ adapter object, or null when Quickshell's BlueZ client has
+    // not answered yet. Power and device state fall back to the CLI feed, but a
+    // scan cannot be requested without a writable adapter object: when the
+    // client is dead the surfaces show the right state and cannot start a scan.
     readonly property var adapter: root.view.useQuickshell ? root.quickshellAdapter : null
     readonly property var devices: root.adapter !== null && Bluetooth.devices
         ? Bluetooth.devices.values : []
@@ -76,7 +79,7 @@ Singleton {
     onFeedChanged: root.rescanRfkill()
 
     function applyFeed(data: var): void {
-        const frame = Feed.frameFrom(data);
+        const frame = BtFeed.frameFrom(data);
         if (frame !== null && JSON.stringify(frame) !== JSON.stringify(root.feed))
             root.feed = frame;
     }
