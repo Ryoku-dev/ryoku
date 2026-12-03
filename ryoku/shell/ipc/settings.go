@@ -1794,6 +1794,7 @@ func (d *daemon) startSettings() {
 	lastFontSig := fontSig(frame)
 	lastShellSelectionSig := shellSelectionSig(frame)
 	store.onChange = func(f []byte) {
+		d.syncOniHold(f)
 		t.publish(f)
 		if sig := shellSelectionSig(f); sig != lastShellSelectionSig {
 			lastShellSelectionSig = sig

@@ -30,6 +30,7 @@ import "modules/capture"
 import "modules/ask"
 import "modules/gamebar"
 import "modules/confirm"
+import "modules/oni"
 import Ryoku.Ui
 import Ryoku.Ui.Singletons
 import stage.modules.common as StageIsland
@@ -56,6 +57,44 @@ import "modules/subshell" as Subshell
 
 Scope {
     id: root
+    OniActions { id: oniActions }
+    OniScreen { id: oniScreen }
+    readonly property bool oniEnabled: ShellSettings.get("oni.on", false) === true
+    onOniEnabledChanged: {
+        if (!oniEnabled) {
+            oniActions.close();
+            oniScreen.close();
+        }
+    }
+    BusIpcHandler {
+        target: "oni"
+        function open(): void {
+            if (!root.oniEnabled) return;
+            const active = ShellState.forActive();
+            oniActions.open(active ? active.modelData : null);
+        }
+        function point(): void {
+            const active = ShellState.forActive();
+            if (!root.oniEnabled) return;
+            oniActions.openPoint(active ? active.modelData : null);
+        }
+        function image(path: string): void {
+            const active = ShellState.forActive();
+            if (!root.oniEnabled) return;
+            oniActions.openImage(active ? active.modelData : null, path);
+        }
+        function tap(): void {
+            const active = ShellState.forActive();
+            if (!root.oniEnabled) return;
+            oniActions.tap(active ? active.modelData : null);
+        }
+        function screen(): void {
+            const active = ShellState.forActive();
+            if (!root.oniEnabled) return;
+            if (oniScreen.active) oniScreen.close();
+            else oniScreen.open(active ? active.modelData : null);
+        }
+    }
     // A store desktop starts once every screen's desktop layer has drawn.
     Subshell.Host {
         desktopPainted: root.docksMayMount

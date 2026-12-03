@@ -14,7 +14,7 @@
   the Hub's work-area fit match it (`hyprland/modules/window_rules.lua`,
   `wm/niri/config_rules.go`); niri also floats Ryostore at 1180x760, as
   Hyprland does.
-- **Hyakki, Oni and Rashin no longer ship with Ryoku.** They live in their
+- **Hyakki and Rashin no longer ship with Ryoku.** They live in their
   own repository now. The Alt+Space bar keeps web search, quick sums and
   downloads; its ask view, recent asks and the pinned answer bubble are gone,
   and doctor strips the retired `ask.bubble` keys from `shell.json` and removes

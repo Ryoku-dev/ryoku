@@ -69,8 +69,8 @@ the rest:
   ID, so a screenshot does not hand it to someone who would quote it to
   support as theirs; it grants nothing on its own.
 - **Live cards**: your system card kept online and shown on friends' desktops,
-  live and animated. Only the sharer needs an account; Creator is $3 a month
-  before tax, sold through Link (Get Creator opens the website's Cards page).
+  live and animated. Only the sharer needs an account; Creator is included in
+  Ryoku Ember, managed on the website.
   Ryoku team members get it included: while a linked computer holds an active
   team badge, Creator reads Included with your team badge and offers no
   purchase. **This computer** links this computer's card in one click once
@@ -79,8 +79,8 @@ the rest:
   computer is linked), and the account and online-card terms are accepted on
   the website. Without either it reads Needs Creator, since a link only shows
   the card live while Creator is active. Unlink asks first.
-- **Ryoku Ember**: the account holds Ember's credits. Ember is a service of its
-  own and works without Ryoku, so its credits are managed on its website.
+- **Ryoku Ember**: one subscription for Creator and Oni System. Settings shows
+  its status and usage; manage the subscription at `https://ai.ryoku.dev`.
 
 Settings signs in to Ryoku's own account service, `https://ai.ryoku.dev`;
 `RYOKU_ACCOUNTS_URL` points it at another one, such as a local test server. While

@@ -136,6 +136,9 @@ hl.bind(K(mod .. " + W"),         hl.dsp.exec_cmd("ryogami wallpaper ui"))     -
 hl.bind(K(mod .. " + SHIFT + W"), hl.dsp.exec_cmd("ryogami wallpaper random")) -- random wallpaper, random transition
 hl.bind(K(mod .. " + SHIFT + V"), hl.dsp.exec_cmd("ryoku-summon --app-id dev.ryoku.ryoport ryoport")) -- Ryoport fleet dashboard
 hl.bind(K(mod .. " + V"),         hl.dsp.global("ryoku:clipboard")) -- clipboard (sidebar deep link)
+hl.bind(K(mod .. " + SHIFT + O"), hl.dsp.exec_cmd("ryoku-shell ipc call oni open"))
+hl.bind(K("ALT + mouse:273"),     hl.dsp.exec_cmd("ryoku-shell ipc call oni point"))
+hl.bind(K("ALT + Alt_R"),         hl.dsp.exec_cmd("ryoku-shell ipc call oni tap"), { release = true, non_consuming = true })
 hl.bind(K(mod .. " + Tab"),       hl.dsp.global("ryoku:overview")) -- workspace overview (expo: live previews, drag windows between workspaces, cycle)
 hl.bind(K(mod .. " + ALT + Tab"), hl.dsp.global("ryoku:overview")) -- workspace overview, stepping desktops (Alt+Tab again inside cycles desktops)
 hl.bind(K(mod .. " + M"),         hl.dsp.global("ryoku:visualizer"))        -- toggle the desktop audio visualiser

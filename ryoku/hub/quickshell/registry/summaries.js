@@ -32,6 +32,7 @@ var still = {
     "sounds": "Desktop and key sounds",
     "launcher": "Style, results and greeting",
     "clipboard": "Panel and history",
+    "oni-system": "Help with selected text and images",
     "game-bar": "Overlay, snapping and voice",
     "window-behaviour": "Tiling, gaps, focus and workspaces",
     "shortcuts": "Every shortcut and your own",

@@ -7,6 +7,7 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 import Quickshell.Wayland
+import Ryoku.Ui
 import Ryoku.Ui.Singletons
 import "Singletons"
 import "look"
@@ -186,6 +187,48 @@ ShellRoot {
     readonly property string pinDir: (Quickshell.env("XDG_RUNTIME_DIR") || "/tmp") + "/ryoku/pins"
     readonly property string runtimeDir: Quickshell.env("XDG_RUNTIME_DIR") || ""
     readonly property string phoneTempDir: runtimeDir.length > 0 ? runtimeDir + "/ryoshot" : ""
+    property bool oniCapturing: false
+
+    BusIpcHandler {
+        target: "ryoshot-oni"
+        function analyze(): string {
+            if (root.phase !== "editing" || !root.globalSel || root.oniCapturing || root.runtimeDir.length === 0)
+                return "unavailable";
+            root.oniCapturing = true;
+            oniTemp.running = true;
+            return "started";
+        }
+    }
+    Process {
+        id: oniTemp
+        command: ["mktemp", "--tmpdir=" + root.runtimeDir, "oni-shot-XXXXXXXX.png"]
+        stdout: StdioCollector { id: oniTempOutput }
+        onExited: code => {
+            const path = oniTempOutput.text.trim();
+            if (code !== 0 || !path) {
+                root.oniCapturing = false;
+                root.notifySend(I18n.tr("Oni could not capture the selection"), I18n.tr("Private temporary storage is unavailable."));
+                return;
+            }
+            root.grabTo(path, ok => {
+                if (!ok) {
+                    Quickshell.execDetached(["rm", "-f", "--", path]);
+                    root.oniCapturing = false;
+                    root.notifySend(I18n.tr("Oni could not capture the selection"), "");
+                    return;
+                }
+                Bus.ipc("oni", "image", [path], (sent) => {
+                    if (!sent) {
+                        Quickshell.execDetached(["rm", "-f", "--", path]);
+                        root.oniCapturing = false;
+                        root.notifySend(I18n.tr("Oni is unavailable"), I18n.tr("Open Oni and try again."));
+                        return;
+                    }
+                    root.quitSoon();
+                });
+            });
+        }
+    }
 
     /**
      * Canonical tool list. The toolbar renders it, the key handler derives its

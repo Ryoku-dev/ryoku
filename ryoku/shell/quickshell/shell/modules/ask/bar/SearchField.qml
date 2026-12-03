@@ -16,6 +16,7 @@ Item {
     readonly property alias cursorPosition: input.cursorPosition
     property string token: ""
     property string placeholder: ""
+    property bool readOnly: false
     property Component accessory: null
     readonly property bool pushed: root.token.length > 0
     // Material's search pill, Adwaita's entry and Fluent's text box are planes
@@ -177,6 +178,7 @@ Item {
             anchors.verticalCenter: parent.verticalCenter
             width: Math.max(0, parent.width - input.lead - root.side - (slot.item ? slot.width + Math.round(10 * root.s) : 0))
             focus: true
+            readOnly: root.readOnly
             clip: true
             color: Lithic.fg
             selectionColor: Lithic.sel

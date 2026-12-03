@@ -14,17 +14,12 @@ needs bounded parsing, isolated decoding and defensive rendering whether it
 arrived from the gate, a clipboard, a chat app or a USB drive.
 
 **Online:** Ryoku Account provides shared sign-in, account security and purchase
-access. Ryoku Ember is a separate optional hosted AI provider for curated
-open-weight models; its planned OpenAI-compatible `ai.ryoku.dev/v1` API is not
-publicly activated by this work, and it is not a desktop-installation
-requirement. Creator is a separate $2/month online-card
-subscription on the same account and Stripe customer. Card publication and sync
-never spend Ember credits; monthly Ember refills are finite, not unlimited.
+access. Ryoku Ember includes Creator and Oni System. Ordinary card creation and
+still-image sharing remain offline. The account service is at `ai.ryoku.dev`.
 
-Share the account ID, not authorization. Future inference-only Ember keys must
-not authorize binders, subscriptions or account management. This candidate has
-Account sessions/OAuth, not an external Ember key issuer; relabeling those
-sessions as API keys would grant the wrong authority.
+Share the account ID, not authorization. Account sessions and device proofs
+are scoped to their server and must not be exposed as general-purpose keys.
+Preserve existing server-bound credentials and subscription rights.
 
 The selected product shape is:
 
@@ -55,7 +50,7 @@ until the complete candidate is exercised and accepted.
 | Card gate | `release/team-badges/` | Private signed intake, bounded durable queue, scoped review, certified publication, withdrawal and v5 record enforcement |
 | Local backend | `ryoku/hub/backend/` | Device provenance, bounded media sandbox, offline imports, Account linking/submission and recipient verification |
 | Studio and binder | `ryoku/hub/quickshell/components/about/` | Canonical-media presentation, explicit consent/checklist controls and default-off live sync |
-| Account service | separate `ryoku-accounts` project | Clerk identity, independent Account/card consent receipts, device proofs and separate Creator/Ember billing families |
+| Account service | separate `ryoku-accounts` project | Clerk identity, Account/card consent receipts, device proofs and existing Creator entitlement |
 | Inspector | `release/team-badges/inspector/` | Credential-free disposable decoder/real-renderer containers and a separate trusted supervisor/signer |
 | Review console | existing `ryoku-account-web` project | Restricted searchable submissions, certified previews, evidence and audited decisions |
 | Local reviewer | `release/team-badges/reviewer/` | Bounded certified PNG/text review with the existing local model and restricted publication signatures |

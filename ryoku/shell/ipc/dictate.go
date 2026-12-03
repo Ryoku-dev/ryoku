@@ -100,7 +100,7 @@ func (c *dictateConn) exchange(line string) ([]string, error) {
 		return nil, err
 	}
 	timeout := 2 * time.Second
-	if line == "start" || line == "toggle" {
+	if line == "start" || strings.HasPrefix(line, "start ") || line == "toggle" {
 		timeout = time.Minute
 	}
 	_ = conn.SetReadDeadline(time.Now().Add(timeout))

@@ -1,6 +1,8 @@
 # Changelog: ryoku/shell/
 
 ## Unreleased
+- **Oni helps with text, images and the screen.** Ask about the machine from
+  Alt+Space and review commands before they run.
 - **One right-click menu for the desktop and its widgets.** Bare wallpaper,
   widgets, visualizers and store widgets open a short Lithic menu at the
   pointer that wears the chosen style and takes the keyboard. The desktop menu

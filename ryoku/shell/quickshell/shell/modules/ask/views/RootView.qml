@@ -61,15 +61,19 @@ Item {
     property string calcExpr: ""
     property string calcResult: ""
 
-    readonly property var commands: [
+    readonly property bool oniEnabled: ShellSettings.get("oni.on", false) === true
+    readonly property var commands: (root.oniEnabled ? [
+        { id: "machine", title: I18n.tr("Ask Oni about this machine"), glyph: "auto_awesome", hint: "", keywords: [I18n.tr("system"), I18n.tr("assistant")], subtitle: "" }
+    ] : []).concat([
         { id: "web", title: I18n.tr("Search the web"), glyph: "language", hint: "?", keywords: [I18n.tr("internet"), I18n.tr("find"), I18n.tr("look up")], subtitle: "" },
         { id: "downloads", title: I18n.tr("Downloads"), glyph: "download", hint: "/", keywords: [I18n.tr("torrent"), I18n.tr("video"), I18n.tr("queue"), I18n.tr("files")], subtitle: "" }
-    ]
+    ])
 
     readonly property var sections: {
         const built = RootLogic.sections({
             query: root.text,
             commands: root.commands,
+            oni: root.oniEnabled,
             link: root.link,
             many: root.many,
             calc: root.calcExpr.length > 0 ? { expr: root.calcExpr, result: root.calcResult } : null,
@@ -99,7 +103,7 @@ Item {
         if (row.kind === "task")
             return { label: row.task.state === "done" ? I18n.tr("Open file") : I18n.tr("Show in Downloads") };
         if (row.kind === "fallback")
-            return { label: I18n.tr("Search the web") };
+            return { label: row.target === "machine" ? I18n.tr("Ask Oni") : I18n.tr("Search the web") };
         return null;
     }
     readonly property var secondaryAction: !root.current ? null
@@ -258,8 +262,8 @@ Item {
         if (row.kind === "fallback") {
             return {
                 id: row.id, kind: "fallback", target: row.target, text: row.text, size: "one",
-                glyph: "language",
-                title: I18n.tr("Search the web for \u201c%1\u201d").arg(RootLogic.quote(row.text, 44)),
+                glyph: row.target === "machine" ? "auto_awesome" : "language",
+                title: row.target === "machine" ? I18n.tr("Ask Oni \u201c%1\u201d").arg(RootLogic.quote(row.text, 44)) : I18n.tr("Search the web for \u201c%1\u201d").arg(RootLogic.quote(row.text, 44)),
                 subtitle: "", hint: ""
             };
         }
@@ -387,7 +391,7 @@ Item {
                 root.pushRequested("downloads", { task: String(row.task.id) });
             }
         } else if (row.kind === "fallback") {
-            root.pushRequested("web", { query: row.text });
+            root.pushRequested(row.target, { query: row.text, autoSubmit: row.target === "machine" });
         }
     }
 

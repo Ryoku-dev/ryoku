@@ -31,7 +31,7 @@ FocusScope {
     property var stack: [{ view: "root", args: ({}), query: "" }]
     property int direction: 1
     readonly property string topView: root.stack[root.stack.length - 1].view
-    readonly property ViewSlot slot: root.topView === "web" ? webSlot : rootSlot
+    readonly property ViewSlot slot: root.topView === "web" ? webSlot : root.topView === "machine" ? machineSlot : rootSlot
     readonly property var view: root.slot.view
     readonly property string outward: root.topView === "web" ? "web" : "ask"
 
@@ -109,7 +109,7 @@ FocusScope {
             ShellState.openKitDownloads(root.screenName, handoff);
             return;
         }
-        if (name !== "web")
+        if (name !== "web" && name !== "machine")
             return;
         panel.open = false;
         var next = root.stack.slice();
@@ -241,6 +241,8 @@ FocusScope {
     onActiveChanged: {
         if (!root.active) {
             panel.open = false;
+            if (root.topView === "machine")
+                root.resetTo("ask");
             return;
         }
         root.applyMode();
@@ -256,6 +258,7 @@ FocusScope {
         s: root.s
         token: root.view && root.topView !== "root" ? String(root.view.title || "") : ""
         placeholder: root.view ? String(root.view.placeholder || "") : ""
+        readOnly: root.view && "inputReadOnly" in root.view && root.view.inputReadOnly === true
         accessory: root.view && root.view.accessory ? root.view.accessory : null
         onKeyPressed: event => root.handleKey(event)
         onBackRequested: root.pop()
@@ -322,6 +325,20 @@ FocusScope {
                 downloads: root.downloads
             }
         }
+        ViewSlot {
+            id: machineSlot
+            s: root.s
+            name: "machine"
+            live: root.inStack("machine")
+            current: root.topView === "machine"
+            direction: root.direction
+            barActive: root.active
+            fieldText: field.text
+            heldText: root.entryFor("machine").query
+            args: root.entryFor("machine").args
+            maximumHeight: root.stageBudget
+            sourceComponent: MachineView { s: root.s }
+        }
     }
 
     Connections {
@@ -333,6 +350,7 @@ FocusScope {
         function onAlert(text) { foot.flash(text, true); }
         function onMenuRequested() { root.openPanel(); }
         function onQueryRequested(text) { field.text = String(text || ""); }
+        function onPopRequested() { root.pop(); }
     }
 
     Rectangle {

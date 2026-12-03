@@ -271,9 +271,11 @@ function sections(input) {
         out.push({ id: "results", title: labels.results || "", rows: matched.map(function(command) {
             return { id: "cmd:" + command.id, kind: "command", command: command };
         }) });
-    out.push({ id: "fallbacks", title: labels.fallbacks || "", rows: [
-        { id: "fallback:web", kind: "fallback", target: "web", text: query }
-    ] });
+    var fallbacks = [];
+    if (input.oni)
+        fallbacks.push({ id: "fallback:machine", kind: "fallback", target: "machine", text: query });
+    fallbacks.push({ id: "fallback:web", kind: "fallback", target: "web", text: query });
+    out.push({ id: "fallbacks", title: labels.fallbacks || "", rows: fallbacks });
     return out;
 }
 

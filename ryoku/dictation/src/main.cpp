@@ -81,6 +81,8 @@ struct Session {
     ryoku::Capture capture;
     ryoku::Inserter inserter;
     std::mutex mutex;
+    std::mutex resultMutex;
+    bool cancelled = false;
     std::string state = "idle";
     std::string error;
     std::string model;
@@ -89,6 +91,7 @@ struct Session {
     Clock::time_point lastUse = Clock::now();
     Clock::time_point recordingAt{};
     bool hadSpeech = false;
+    bool transcriptionOnly = false;
     Clock::time_point lastSpeech = Clock::now();
 
     void publish(const std::string& next) {
@@ -144,12 +147,13 @@ struct Session {
         std::fprintf(stderr, "ryoku-dictate: %s\n", text.c_str());
     }
 
-    void start() {
+    void start(bool onlyTranscribe = false) {
         if (!config.enabled) {
             fail("dictation is turned off");
             return;
         }
-        if (currentState() == "recording")
+        const auto state = currentState();
+        if (state != "idle" && state != "error")
             return;
         if (!ensureModel())
             return;
@@ -160,6 +164,7 @@ struct Session {
             publish("error");
             return;
         }
+        transcriptionOnly = onlyTranscribe;
         recordingAt = Clock::now();
         lastSpeech = recordingAt;
         hadSpeech = false;
@@ -170,11 +175,17 @@ struct Session {
     void stop();
 
     void cancel() {
-        engine.abort();
+        {
+            std::lock_guard guard(resultMutex);
+            cancelled = true;
+            engine.abort();
+        }
         if (capture.running()) {
             capture.stop();
             capture.take();
         }
+        if (worker.joinable())
+            worker.join();
         if (currentState() == "recording" || currentState() == "transcribing")
             publish("idle");
     }
@@ -204,12 +215,17 @@ struct Session {
         }
     }
 
-    void transcribe(std::vector<float> pcm) {
-        publish("transcribing");
+    void transcribe(std::vector<float> pcm, bool onlyTranscribe) {
         const auto began = Clock::now();
         std::string text;
         std::string errorText;
-        if (!engine.run(pcm, config.language, text, errorText)) {
+        const bool ok = engine.run(pcm, config.language, text, errorText);
+        std::lock_guard guard(resultMutex);
+        if (cancelled) {
+            publish("idle");
+            return;
+        }
+        if (!ok) {
             if (!engine.aborted())
                 fail(errorText);
             publish("idle");
@@ -226,7 +242,7 @@ struct Session {
 
         broadcast("final " + escapeText(text));
         broadcast("took " + std::to_string(spent));
-        if (!text.empty()) {
+        if (!text.empty() && !onlyTranscribe) {
             publish("inserting");
             insert(text);
         }
@@ -288,7 +304,13 @@ void Session::stop() {
     }
     if (worker.joinable())
         worker.join();
-    worker = std::thread([this, pcm = std::move(pcm)] { transcribe(pcm); });
+    {
+        std::lock_guard guard(resultMutex);
+        cancelled = false;
+    }
+    publish("transcribing");
+    const bool onlyTranscribe = transcriptionOnly;
+    worker = std::thread([this, pcm = std::move(pcm), onlyTranscribe] { transcribe(pcm, onlyTranscribe); });
 }
 
 // ── command handling ────────────────────────────────────────────────────────
@@ -335,9 +357,27 @@ void handleCommand(Session& session, int fd, const std::string& line) {
         command = line.substr(0, space);
         args = line.substr(space + 1);
     }
-    if (command == "start") {
+    if (command == "start" && args == "capture") {
+        const auto state = session.currentState();
+        if (state != "idle" && state != "error") {
+            reply(fd, "error voice typing is already in use");
+        } else {
+            session.start(true);
+            reply(fd, session.currentState() == "recording" ? "ok" : "error could not start voice capture");
+        }
+    } else if (command == "start") {
         session.start();
         reply(fd, "ok");
+    } else if ((command == "stop" || command == "cancel") && args == "capture") {
+        if (!session.transcriptionOnly || session.currentState() == "idle") {
+            reply(fd, "error voice capture is not active");
+        } else {
+            if (command == "stop")
+                session.stop();
+            else
+                session.cancel();
+            reply(fd, "ok");
+        }
     } else if (command == "stop") {
         session.stop();
         reply(fd, "ok");

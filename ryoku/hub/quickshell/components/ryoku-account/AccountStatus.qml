@@ -27,11 +27,13 @@ Column {
         title: root.phase === "signed_in" ? (root.shownName || I18n.tr("Signed in"))
             : root.phase === "pending" ? I18n.tr("Waiting for your browser")
             : root.phase === "unconfigured" ? I18n.tr("The account service address is not valid")
+            : root.phase === "unavailable" ? I18n.tr("Could not reach your account")
             : root.phase === "unread" ? I18n.tr("Checking your account")
             : I18n.tr("Not signed in")
         detail: root.phase === "signed_in" ? (root.idShown ? I18n.tr("Ryoku Account %1").replace("%1", String(root.status.accountID || "")) : I18n.tr("Account ID hidden"))
             : root.phase === "pending" ? I18n.tr("Approve the code below in the browser before %1.").replace("%1", root.expiry)
             : root.phase === "unconfigured" ? I18n.tr("RYOKU_ACCOUNTS_URL must be an https:// origin, or unset to use ai.ryoku.dev.")
+            : root.phase === "unavailable" ? I18n.tr("Check your connection and try again.")
             : root.phase === "unread" ? ""
             : I18n.tr("Sign in with your browser. This computer keeps the sign-in in your keyring.")
 
@@ -42,6 +44,15 @@ Column {
                 anchors.verticalCenter: parent.verticalCenter
                 visible: CardAccount.busy
                 active: visible
+            }
+            Plaque {
+                anchors.verticalCenter: parent.verticalCenter
+                visible: root.phase === "unavailable"
+                kind: "line"
+                small: true
+                text: I18n.tr("Retry")
+                enabled: !CardAccount.busy
+                onClicked: CardAccount.refresh()
             }
             Plaque {
                 anchors.verticalCenter: parent.verticalCenter
