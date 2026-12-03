@@ -65,10 +65,11 @@ Item {
         return Network.wifiRadio ? "network-wireless-offline" : "network-wireless-disabled";
     }
     function bluetoothGlyph() {
-        const a = Bluetooth.defaultAdapter;
-        if (!a)
+        if (BluetoothPower.blocked)
+            return "bluetooth-disabled";
+        if (!BluetoothPower.available)
             return "bluetooth-hardware-disabled";
-        return a.enabled ? "bluetooth-active" : "bluetooth-disabled";
+        return BluetoothPower.enabled ? "bluetooth-active" : "bluetooth-disabled";
     }
 
     readonly property bool hasNotifs: Notifs.tracked.length > 0

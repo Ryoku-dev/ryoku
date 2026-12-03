@@ -7,6 +7,7 @@ import Quickshell.Services.Pipewire
 import Ryoku.Ui.Singletons
 import shell.services
 import "lib/audiosink.js" as AudioSink
+import "lib/btcard.js" as BtCard
 
 // audio graph for the mixer: classifies Pipewire nodes into output devices,
 // input devices, and per-app playback streams; switches the default sink/source
@@ -225,10 +226,10 @@ Singleton {
             || ((n.name || "").indexOf("bluez") >= 0);
     }
 
-    // bluez sinks: codec + active profile live on the bluez CARD, not the sink
-    // node, so they are scanned from `pactl list cards` whenever the default
-    // sink becomes bluez or a profile is toggled. all degrade to empty (chip
-    // hidden) without a bluez card.
+    // a bluez sink carries its codec and active profile in its own Pipewire
+    // properties, so the chip reads the node and never shells out. the card
+    // name is only needed for the profile write. all degrade to empty without
+    // a bluez sink.
     property string btCard: ""
     property string btProfile: ""
     property string btCodec: ""
@@ -248,41 +249,26 @@ Singleton {
     }
 
     function refreshBtCard() {
-        if (!root.sinkIsBluez) {
+        if (!root.sinkIsBluez || !root.sink) {
             root.btCard = ""; root.btProfile = ""; root.btCodec = "";
             return;
         }
-        cardScan.running = false;
-        cardScan.running = true;
+        var props = root.sink.properties || ({});
+        root.btCard = BtCard.cardFor(root.btMac(root.sink));
+        root.btProfile = BtCard.profileOf(props);
+        root.btCodec = BtCard.codecOf(props);
     }
 
-    function parseCards(text) {
-        var blocks = ("\n" + text).split(/\nCard #\d+/);
-        var mac = root.btMac(root.sink).replace(/:/g, "_");
-        var card = "", prof = "", codec = "";
-        for (var i = 0; i < blocks.length; i++) {
-            var nm = /Name:\s*(bluez_card\.\S+)/.exec(blocks[i]);
-            if (!nm)
-                continue;
-            var match = mac.length > 0 && nm[1].toUpperCase().indexOf(mac) >= 0;
-            if (match || card.length === 0) {
-                var pr = /Active Profile:\s*(\S+)/.exec(blocks[i]);
-                var cd = /api\.bluez5\.codec\s*=\s*"?([A-Za-z0-9._-]+)"?/.exec(blocks[i]);
-                card = nm[1];
-                prof = pr ? pr[1] : "";
-                codec = cd ? cd[1] : "";
-                if (match)
-                    break;
-            }
-        }
-        root.btCard = card;
-        root.btProfile = prof.toLowerCase();
-        root.btCodec = codec.toUpperCase();
+    // the node's property map updates in place when the codec or profile
+    // switches, so re-read then and the chip follows the graph, not a timer.
+    Connections {
+        target: root.sink
+        ignoreUnknownSignals: true
+        function onPropertiesChanged() { root.refreshBtCard(); }
     }
 
     function isHeadset() {
-        var p = root.btProfile;
-        return p.indexOf("headset") >= 0 || p.indexOf("hfp") >= 0 || p.indexOf("hsp") >= 0;
+        return BtCard.isHeadsetProfile(root.btProfile);
     }
 
     // headset (HSP/HFP) trades fidelity for a mic; a2dp is high-fidelity playback.
@@ -294,12 +280,25 @@ Singleton {
         return root.btProfile.indexOf("a2dp") >= 0 ? I18n.tr("Hi-Fi") : root.btProfile;
     }
 
-    // flip the active bluez card between a2dp playback and headset mode.
+    // flip the active bluez card between a2dp playback and headset mode. the
+    // target name depends on the card's profile list, the one thing the node
+    // does not carry, so it is read on demand for this press.
     function toggleProfile() {
         if (!root.btCard.length)
             return;
-        var target = root.isHeadset() ? "a2dp-sink" : "headset-head-unit";
-        profileProc.command = ["pactl", "set-card-profile", root.btCard, target];
+        // the card the press was for, so a default-sink change while the list is
+        // read cannot apply the change to a different headset
+        profileList.card = root.btCard;
+        profileList.wanted = root.isHeadset() ? "a2dp" : "headset";
+        profileList.running = false;
+        profileList.running = true;
+    }
+
+    function applyProfile(profiles, wanted, card) {
+        var target = BtCard.profileTarget(profiles, wanted);
+        if (!target.length || !card.length)
+            return;
+        profileProc.command = ["pactl", "set-card-profile", card, target];
         profileProc.running = false;
         profileProc.running = true;
     }
@@ -361,15 +360,22 @@ Singleton {
     }
 
     Process {
+        id: profileList
+        property string wanted: ""
+        property string card: ""
+        command: ["pactl", "list", "cards"]
+        // profilesOf reads the English field names, so the lookup must not inherit
+        // a translated locale or the chip silently does nothing
+        environment: ({ LC_ALL: "C", LANG: "C" })
+        stdout: StdioCollector {
+            onStreamFinished: root.applyProfile(BtCard.profilesOf(this.text, profileList.card), profileList.wanted, profileList.card)
+        }
+    }
+
+    Process {
         id: profileProc
         stdout: StdioCollector {}
         stderr: StdioCollector {}
         onExited: root.refreshBtCard()
-    }
-
-    Process {
-        id: cardScan
-        command: ["pactl", "list", "cards"]
-        stdout: StdioCollector { onStreamFinished: root.parseCards(this.text) }
     }
 }

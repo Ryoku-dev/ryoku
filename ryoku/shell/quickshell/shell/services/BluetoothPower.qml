@@ -8,6 +8,10 @@ import Quickshell.Io
 Singleton {
     id: root
 
+    // The live BlueZ adapter object, or null when Quickshell's BlueZ client has
+    // not answered yet. Power and device state fall back to the CLI feed, but a
+    // scan cannot be requested without a writable adapter object: when the
+    // client is dead the surfaces show the right state and cannot start a scan.
     readonly property var adapter: {
         if (!root.cliAvailable)
             return null;

@@ -26,5 +26,12 @@ function label(device) {
     return String(device.address || "");
 }
 
+// A saved device is one BlueZ holds a bond for. A pair without a bond is a
+// half-pair: the device forgot its key (or never stored it), so it cannot
+// reconnect on its own and every surface should offer Pair again.
+function saved(device) {
+    return !!device && device.bonded === true;
+}
+
 if (typeof module !== "undefined" && module.exports)
-    module.exports = { looksLikeAddress, label };
+    module.exports = { looksLikeAddress, label, saved };
