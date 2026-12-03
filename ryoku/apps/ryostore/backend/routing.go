@@ -5,14 +5,13 @@ import (
 	"os"
 	"os/exec"
 	"strings"
-	"time"
 )
 
 var storeSections = map[string]struct{}{
 	"discover": {}, "library": {}, "lockscreens": {}, "colorschemes": {},
 	"subshells": {}, "docks": {}, "launchers": {}, "osds": {}, "notifications": {}, "sidebars": {},
 	"fastfetch": {}, "plugins": {}, "decor": {}, "fastfetch-emblems": {},
-	"vesktop-themes": {}, "sources": {},
+	"vesktop-themes": {}, "sources": {}, "profiles": {}, "barstyles": {},
 }
 
 func storeSection(section string) bool {
@@ -65,7 +64,12 @@ func runOpen(args []string) error {
 	if len(args) != 1 || !storeSection(args[0]) {
 		return fmt.Errorf("open needs a valid section")
 	}
-	return openConfig("ryostore", "/tmp/ryostore.lock", args[0])
+	cmd := exec.Command("ryomarket", "--open", args[0])
+	cmd.Stderr = os.Stderr
+	if err := cmd.Start(); err != nil {
+		return fmt.Errorf("start ryomarket: %w", err)
+	}
+	return cmd.Process.Release()
 }
 
 // the shell daemon owns the Hub's single instance, so every route goes through it
@@ -111,36 +115,4 @@ func runReporting(name string, args ...string) error {
 		return fmt.Errorf("%s %s: %w", name, strings.Join(args, " "), err)
 	}
 	return nil
-}
-
-func openConfig(config, lock, section string) error {
-	start := exec.Command("flock", "-n", "-o", lock, "qs", "-c", config)
-	if config == "ryostore" {
-		// MangoHud's Vulkan layer can crash Qt Multimedia during startup
-		start.Env = append(os.Environ(), "DISABLE_MANGOHUD=1")
-	}
-	if err := start.Start(); err != nil {
-		return fmt.Errorf("start %s: %w", config, err)
-	}
-	_ = start.Process.Release()
-
-	if err := retryConfigCall(config, "nav", "open", section); err != nil {
-		return fmt.Errorf("open %s section %q: %w", config, section, err)
-	}
-	return nil
-}
-
-func retryConfigCall(config string, args ...string) error {
-	var last error
-	command := append([]string{"-c", config, "ipc", "call"}, args...)
-	for range 30 {
-		call := exec.Command("qs", command...)
-		if err := call.Run(); err == nil {
-			return nil
-		} else {
-			last = err
-		}
-		time.Sleep(100 * time.Millisecond)
-	}
-	return last
 }

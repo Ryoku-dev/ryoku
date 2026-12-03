@@ -59,6 +59,14 @@ type model struct {
 	confirm  bool
 	ackInput string // typed acknowledgement on gated distros (manjaro)
 
+	guided             bool
+	wizardPage         int
+	wizardGroup        int
+	wizardAnim         int
+	wizardEpoch        int
+	wizardReviewScroll int
+	wizardReviewPage   int
+
 	eng     *engine
 	events  chan any
 	stepIdx int
@@ -81,7 +89,7 @@ type model struct {
 
 func newTUIModel(dry bool, ref, payload, compositor string, overrides planOverrides, editionCompositors editionCompositorPlan) model {
 	return model{
-		state: "scan", dry: dry, ref: ref, payload: payload, compositor: compositor,
+		state: "scan", guided: true, dry: dry, ref: ref, payload: payload, compositor: compositor,
 		overrides: overrides, editionCompositors: editionCompositors,
 	}
 }
@@ -170,7 +178,7 @@ func buildItems(f *facts, p *plan, editionPlans ...editionCompositorPlan) []plan
 			detail = i18n.T("requires a network connection and x86-64-v3; installs the CachyOS kernel, tuning, sched-ext, Steam and Proton-CachyOS; the Arch kernel stays as a boot fallback")
 		}
 		it = append(it, planItem{
-			label: i18n.T(component.Label), detail: detail,
+			label: i18n.T(component.Label), detail: detail, group: i18n.T("Gaming"),
 			on: p.components[component.ID], locked: availability.Locked,
 		})
 	}
@@ -362,6 +370,14 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case tea.WindowSizeMsg:
 		m.w, m.h = msg.Width, msg.Height
 		return m, nil
+	case wizardTickMsg:
+		if msg.epoch == m.wizardEpoch && m.wizardAnim < 6 {
+			m.wizardAnim++
+			if m.wizardAnim < 6 {
+				return m, m.wizardTick()
+			}
+		}
+		return m, nil
 	case frameMsg:
 		m.frame++
 		if m.state == "scan" || m.state == "install" {
@@ -458,6 +474,9 @@ func (m model) onKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 		}
 		return m, nil
 	case "plan":
+		if m.guided && !m.confirm {
+			return m, m.wizardKey(key)
+		}
 		if m.confirm {
 			switch {
 			case plain && key.Code == tea.KeyEnter || (textInput && strings.EqualFold(key.Text, "y")):
@@ -501,7 +520,7 @@ func (m model) onKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 		}
 	case "done":
 		switch {
-		case plain && key.Code == 'r':
+		case plain && key.Code == 'r' && !m.dry:
 			m.exitReboot = true
 			return m, tea.Quit
 		case plain && (key.Code == 'q' || key.Code == tea.KeyEnter):
@@ -545,7 +564,11 @@ func (m model) View() tea.View {
 	case "ack":
 		body = m.viewAck()
 	case "plan":
-		body = m.viewPlan()
+		if m.guided {
+			body = m.viewWizardWizard()
+		} else {
+			body = m.viewPlan()
+		}
 	case "install":
 		body = m.viewInstall()
 	case "done":
@@ -575,6 +598,9 @@ func (m model) footer() string {
 	case "ack":
 		return keyHint(i18n.T("type manjaro + enter"), i18n.T("accept the risk")) + hintSep() + keyHint("esc", i18n.T("quit"))
 	case "plan":
+		if m.guided {
+			return m.wizardFooter()
+		}
 		if m.confirm {
 			return keyHint("y", i18n.T("install")) + hintSep() + keyHint("n", i18n.T("back"))
 		}
@@ -591,6 +617,9 @@ func (m model) footer() string {
 		}
 		return fg(cDim, i18n.T("installing, do not interrupt")) + hintSep() + fg(cDim, i18n.T("a bounded live log is shown above"))
 	case "done":
+		if m.dry {
+			return keyHint("q", i18n.T("quit"))
+		}
 		return keyHint("r", i18n.T("reboot now")) + hintSep() + keyHint("q", i18n.T("quit"))
 	case "failed":
 		if m.failCount >= maxStepRetries {
@@ -999,6 +1028,11 @@ func (m model) viewInstall() string {
 }
 
 func (m model) viewDone() string {
+	if m.dry {
+		return m.header(bold(cText, i18n.T("Dry run complete")) + "\n\n" +
+			fg(cText, i18n.T("No packages, configuration or services were changed.")) + "\n" +
+			fg(cSub, i18n.T("Press q or Enter to exit.")))
+	}
 	iw := clamp(m.w-8, 64, 104)
 	labelW := 19
 	valueW := iw - 3 - labelW
@@ -1122,7 +1156,11 @@ func runHeadless(dry bool, ref, payload, compositor string, overrides planOverri
 				fmt.Println(i18n.Tf("log: %s", e.logPath))
 				return 1
 			}
-			fmt.Println(bold(cGreen, i18n.T("the Ryoku desktop is installed; reboot to use it")))
+			if dry {
+				fmt.Println(bold(cGreen, i18n.T("Dry run complete; no changes were made.")))
+			} else {
+				fmt.Println(bold(cGreen, i18n.T("the Ryoku desktop is installed; reboot to use it")))
+			}
 			if e.backupDir != "" {
 				fmt.Println(i18n.Tf("old configs: %s (restore.sh inside)", e.backupDir))
 			}
@@ -1205,6 +1243,7 @@ func stdoutIsTTY() bool {
 }
 
 func main() {
+	initWizardTheme()
 	// this binary lands on a stranger's distro with no Ryoku catalog on disk,
 	// so the catalogs are compiled in; point the loader at them before Use.
 	i18n.SetFS(catalog.FS)
@@ -1301,7 +1340,7 @@ func main() {
 	if err != nil {
 		die(err.Error())
 	}
-	if m, ok := fm.(model); ok && m.exitReboot {
+	if m, ok := fm.(model); ok && m.exitReboot && !*dry {
 		if hostInit() == initRunit {
 			_ = exec.Command("loginctl", "reboot").Run()
 		} else {

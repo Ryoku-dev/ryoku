@@ -1,6 +1,9 @@
 package main
 
-import "fmt"
+import (
+	"encoding/json"
+	"fmt"
+)
 
 const daemonVersion = "0.3.0"
 
@@ -50,6 +53,30 @@ func (d *daemon) dispatchRequest(req *request) response {
 			d.store.stateSet(key, &v)
 		} else {
 			d.store.stateSet(key, nil)
+		}
+		return ok(req.ID, map[string]interface{}{"ok": true})
+
+	case "wall.layout.get":
+		output := strParam(p, "output", "")
+		d.surface.mu.Lock()
+		layout, exists := d.surface.layouts[output]
+		d.surface.mu.Unlock()
+		if !exists {
+			layout = wallpaperLayout{Mode: "off"}
+		}
+		return ok(req.ID, map[string]interface{}{"layout": layout})
+
+	case "wall.layout.set":
+		raw, err := json.Marshal(p["layout"])
+		if err != nil {
+			return errResp(req.ID, 1, "invalid layout")
+		}
+		var layout wallpaperLayout
+		if err := json.Unmarshal(raw, &layout); err != nil {
+			return errResp(req.ID, 1, "invalid layout")
+		}
+		if err := d.surface.setLayout(strParam(p, "output", ""), layout); err != nil {
+			return errResp(req.ID, 1, err.Error())
 		}
 		return ok(req.ID, map[string]interface{}{"ok": true})
 

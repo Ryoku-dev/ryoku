@@ -2,7 +2,7 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import Quickshell.Widgets
 import shell.services
-import "../Singletons"
+import shell.modules.desktop.Singletons
 import "../../../components"
 import Ryoku.Ui.Singletons
 

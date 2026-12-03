@@ -624,6 +624,16 @@ func (s *clipState) ingest(mime string, data []byte) {
 	s.publish()
 }
 
+// wl-copy buffers selections in TMPDIR; keep them in the private session
+// directory rather than a potentially full shared /tmp.
+func clipboardCopyCommand(mime string) *exec.Cmd {
+	cmd := exec.Command("wl-copy", "--type", mime)
+	if runtimeDir := os.Getenv("XDG_RUNTIME_DIR"); runtimeDir != "" {
+		cmd.Env = append(cmd.Environ(), "TMPDIR="+runtimeDir)
+	}
+	return cmd
+}
+
 // copy re-sets the Wayland selection from its persisted payload and promotes it.
 func (s *clipState) copy(id uint64) error {
 	s.mu.Lock()
@@ -650,7 +660,7 @@ func (s *clipState) copy(id uint64) error {
 	defer payload.Close()
 
 	s.publish()
-	cmd := exec.Command("wl-copy", "--type", mime)
+	cmd := clipboardCopyCommand(mime)
 	cmd.Stdin = payload
 	return cmd.Run()
 }
@@ -670,7 +680,7 @@ func (s *clipState) copyFile(mime, path string) error {
 		payload.Close()
 		return fmt.Errorf("clip-copy: empty file %s", path)
 	}
-	cmd := exec.Command("wl-copy", "--type", mime)
+	cmd := clipboardCopyCommand(mime)
 	cmd.Stdin = payload
 	runErr := cmd.Run()
 	closeErr := payload.Close()

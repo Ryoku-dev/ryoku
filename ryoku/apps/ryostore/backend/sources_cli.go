@@ -111,26 +111,20 @@ func removedNote(installed int) string {
 	}
 }
 
-// listSources describes the two official stores, every store the user added,
-// and every removed store that still owns installs. Stores are read in
-// parallel within one deadline.
+// listSources describes the official store and stores the user added.
 func listSources(ctx context.Context) []sourceEntry {
 	config, configErr := readSourcesConfig()
-	entries := make([]sourceEntry, 2+len(config.Sources))
+	entries := make([]sourceEntry, 1+len(config.Sources))
 	var wg sync.WaitGroup
 	wg.Add(len(entries))
 	go func() {
 		defer wg.Done()
-		entries[0] = describeOfficialSource(ctx, officialExtrasSourceID, "Ryostore", extrasBase(), "plugins/registry.json", officialExtrasCategories())
-	}()
-	go func() {
-		defer wg.Done()
-		entries[1] = describeOfficialSource(ctx, officialRevampedSourceID, "Ryostore shells", revampedBase(), "subshells/registry.json", []string{"subshells"})
+		entries[0] = describeOfficialSource(ctx, officialRevampedSourceID, "Ryostore", revampedBase(), "subshells/registry.json", []string{"subshells"})
 	}()
 	for i, source := range config.Sources {
 		go func() {
 			defer wg.Done()
-			entries[2+i] = describeUserSource(ctx, source)
+			entries[1+i] = describeUserSource(ctx, source)
 		}()
 	}
 	wg.Wait()
@@ -157,18 +151,6 @@ func listSources(ctx context.Context) []sourceEntry {
 	return entries
 }
 
-// officialExtrasCategories are the categories the extras store serves.
-func officialExtrasCategories() []string {
-	categories := []string{}
-	for _, provider := range providers() {
-		switch id := provider.Category().ID; id {
-		case "subshells", flatpakCategory, "omarchy-plugins":
-		default:
-			categories = append(categories, id)
-		}
-	}
-	return categories
-}
 
 // describeOfficialSource reads one registry of an official store to tell
 // whether it answers now.
@@ -362,7 +344,7 @@ func setSourceEnabled(id string, enabled bool) (storeSource, error) {
 // dropCatalogSnapshots forgets every launch snapshot after the source set
 // changes, so the next open rebuilds with the stores and installs as they are.
 func dropCatalogSnapshots() {
-	matches, _ := filepath.Glob(filepath.Join(extrasCacheDir(), "catalog*.json"))
+	matches, _ := filepath.Glob(filepath.Join(revampedCacheDir(), "catalog*.json"))
 	for _, match := range matches {
 		_ = os.Remove(match)
 	}

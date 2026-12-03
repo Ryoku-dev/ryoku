@@ -1,7 +1,7 @@
 import QtQuick
 import QtQuick.Effects
 import Quickshell.Widgets
-import "Singletons"
+import shell.modules.desktop.Singletons
 
 // Frosted plate for a desktop widget that draws its own card: the exact patch of
 // wallpaper behind the widget, blurred and dimmed inside the rounded shape, with

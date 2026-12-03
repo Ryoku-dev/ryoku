@@ -36,6 +36,8 @@ Item {
     // lets the editor follow the same per-output source that this surface paints.
     property string screenName: ""
     property string wallpaperPath: ""
+    property var layout: null
+    property bool locked: false
     readonly property string framingKey: WallpaperLayout.cleanPath(view.wallpaperPath)
     property string registeredScreen: ""
 
@@ -606,7 +608,8 @@ Item {
                 id: player
                 source: view.videoUrl
                 loops: MediaPlayer.Infinite
-                videoOutput: vout
+                videoOutput: layoutPlane.item && layoutPlane.item.centeredVisible
+                    ? layoutPlane.item.videoOutput : vout
                 audioOutput: AudioOutput {
                     muted: view.videoMuted
                     volume: view.videoVolume / 100
@@ -631,5 +634,18 @@ Item {
             }
         }
     }
+    Loader {
+        id: layoutPlane
+        anchors.fill: parent
+        active: view.layout !== null && view.layout.mode !== "off" && !view.live
+        sourceComponent: WallpaperLayoutPlane {
+            layout: view.layout
+            wallpaperUrl: view.url
+            dpr: view.dpr
+            videoActive: view.videoOn && view.videoUrl !== ""
+            locked: view.locked
+        }
+    }
+
 
 }

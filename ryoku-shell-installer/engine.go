@@ -307,7 +307,7 @@ var devPkgs = []string{"go", "nodejs", "npm", "python", "python-pip", "python-pi
 var sparsePaths = []string{
 	"ryoku/lockscreen", "ryoku/assets", "ryoku/apps",
 	"system/hardware/drivers", "system/hardware/input",
-	"system/packages", "release/packages/ryoku-keyring",
+	"system/packages", "release/packages/ryoku-keyring", "installation/installerplan",
 }
 
 type plan struct {
@@ -623,11 +623,15 @@ func newEngine(f *facts, p *plan, dry bool, ref, payloadOverride string) *engine
 		{"aur", i18n.T("Building the AUR extras"), stepAUR},
 		{"shell", i18n.T("Setting your browser and login shell"), stepLoginShell},
 		{"doctor", i18n.T("Converging the system (ryoku doctor)"), stepDoctor},
+		{"optional-downloads", i18n.T("Installing optional apps"), stepOptionalDownloads},
 		{"verify", i18n.T("Verifying the install"), stepVerify},
 	}
 	src := f.distro != nil && f.distro.fromSource
 	arch := f.distro == nil || f.distro.id == "arch"
 	for _, s := range all {
+		if s.id == "optional-downloads" && len(p.choiceEdition().SelectedDownloads(p.componentSelections())) == 0 {
+			continue
+		}
 		if s.id == "cachyos-layer" && !p.componentOn("cachyos-layer") {
 			continue
 		}
@@ -690,7 +694,7 @@ func (e *engine) runFrom(idx int) chan any {
 			s := e.steps[i]
 			e.events <- evStep{idx: i, title: s.title}
 			e.log("==== step " + s.id + " ====")
-			if e.p.resume && e.state != nil && e.state.has(s.id) {
+			if e.p.resume && e.state != nil && e.state.has(s.id) && s.id != "optional-downloads" {
 				e.say(i18n.T("finished in the previous run, resuming past it"))
 				continue
 			}
@@ -3303,7 +3307,31 @@ func stepLoginShell(e *engine) error {
 	return nil
 }
 
+func stepOptionalDownloads(e *engine) error {
+	ids := e.p.choiceEdition().SelectedDownloads(e.p.componentSelections())
+	if len(ids) == 0 {
+		return nil
+	}
+	if e.p.componentOn("hyakki") && !e.dry {
+		if err := markHyakkiRetained(e.f.homeDir); err != nil {
+			return err
+		}
+	}
+	script := filepath.Join(e.payload, "installation/installerplan/install-downloads.sh")
+	return e.cmd("", nil, "bash", append([]string{script}, ids...)...)
+}
+
 func stepDoctor(e *engine) error {
+	// Selecting standalone Hyakki must preserve existing data even if a later
+	// download fails or doctor runs before the app has been installed.
+	if e.p.componentOn("hyakki") {
+		if e.dry {
+			e.say("DRYRUN: preserve standalone Hyakki before running doctor")
+		} else if err := markHyakkiRetained(e.f.homeDir); err != nil {
+			return err
+		}
+	}
+
 	// doctor converges snapper (btrfs only), NVIDIA modeset, greeter perms,
 	// session components. findings are advice, not failure.
 	ryoku := e.ryokuBin()

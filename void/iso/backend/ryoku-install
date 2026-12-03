@@ -47,6 +47,8 @@ source "$SHARED_LIB_DIR/deploy.sh"
 source "$SHARED_LIB_DIR/lanes.sh"
 # shellcheck source=installation/backend/lib/dracut.sh
 source "$SHARED_LIB_DIR/dracut.sh"
+# shellcheck source=installation/backend/lib/downloads.sh
+source "$SHARED_LIB_DIR/downloads.sh"
 source "$BACKEND_DIR/lib/common.sh"
 source "$BACKEND_DIR/lib/base.sh"
 source "$BACKEND_DIR/lib/configure.sh"
@@ -153,6 +155,7 @@ main() {
   ryoku_preflight
   void_offline_verify
   ryoku_ensure_dns
+  ryoku_downloads_preflight
 
   step partition
   ryoku_carve
@@ -182,6 +185,7 @@ main() {
   step bootloader
   void_bootloader
   void_repo_finalize
+  ryoku_install_downloads
 
   log "flushing the target to disk"
   run sync

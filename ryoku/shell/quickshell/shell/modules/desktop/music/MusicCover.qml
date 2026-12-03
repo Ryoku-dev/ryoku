@@ -1,6 +1,6 @@
 import QtQuick
 import Quickshell.Widgets
-import "../Singletons"
+import shell.modules.desktop.Singletons
 import "../../../components"
 
 // The sleeve: one square plate that crossfades to the next cover instead of

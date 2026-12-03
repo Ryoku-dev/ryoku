@@ -1,6 +1,6 @@
 import QtQuick
 import Quickshell.Widgets
-import "../Singletons"
+import shell.modules.desktop.Singletons
 
 // The record's own card: the sleeve bled across the plate and washed out until
 // only its colour is left, so the widget wears whatever is playing. The bleed is

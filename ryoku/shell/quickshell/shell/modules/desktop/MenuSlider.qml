@@ -1,6 +1,6 @@
 pragma ComponentBehavior: Bound
 import QtQuick
-import "Singletons"
+import shell.modules.desktop.Singletons
 import Ryoku.Ui.Singletons
 
 // Stage sheets can be narrower than desktop menus, so the label and readout

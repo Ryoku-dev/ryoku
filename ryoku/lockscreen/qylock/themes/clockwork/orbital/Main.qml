@@ -16,7 +16,9 @@ Rectangle {
     readonly property real s: Screen.height / 768
     width: Screen.width
     height: Screen.height
-    color: root.bgColor
+    color: root.wallpaperBackground ? "transparent" : root.bgColor
+    // Set only by the secure session-lock host after its backdrop is ready.
+    property bool wallpaperBackground: false
 
     property bool isQuickshell: typeof sddm === "undefined" || sddm.hostName === undefined
     readonly property bool isSessionLock: (typeof sddm !== "undefined") && sddm.fingerprintHint === true

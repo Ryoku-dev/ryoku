@@ -1,6 +1,6 @@
 pragma ComponentBehavior: Bound
 import QtQuick
-import "../Singletons"
+import shell.modules.desktop.Singletons
 import "lib/clock.js" as Clk
 import "lib/kana.js" as Kana
 import shell.services as Svc

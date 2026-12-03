@@ -1,9 +1,9 @@
 [Desktop Entry]
 Type=Application
-Name=Ryostore
+Name=RyoMarket
 GenericName=Ryoku Store
-Comment=Discover and install Ryoku lockscreens, rices, bar styles, plugins and bundles
-Exec=env DISABLE_MANGOHUD=1 flock -n -o /tmp/ryostore.lock qs -c ryostore
+Comment=Discover and install applications and Ryoku desktop additions
+Exec=ryomarket
 Terminal=false
 Icon=ryostore
 Categories=Utility;Settings;

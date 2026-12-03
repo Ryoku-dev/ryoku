@@ -458,6 +458,60 @@ ShellRoot {
                     WlSessionLockSurface {
                         id: lockSurface
                         color: "black"
+                        // The lock surface remains opaque black and owns all input.
+                        // Wallpaper data supplies pixels only; it never receives keys or pointer events.
+                        readonly property string shellConfigRoot: {
+                            const override = Quickshell.env("RYOKU_SHELL_DIR")
+                            const config = Quickshell.env("XDG_CONFIG_HOME") || ((Quickshell.env("HOME") || "") + "/.config")
+                            return override ? override + "/quickshell" : config + "/quickshell"
+                        }
+                        readonly property var skin: themeSurface.item && themeSurface.item.item ? themeSurface.item.item : null
+                        readonly property bool skinSupportsWallpaper: !shellRoot.componentActive && skin && skin.wallpaperBackground !== undefined
+                        readonly property bool wallpaperReady: skinSupportsWallpaper && lockWallpaper.status === Loader.Ready
+                        property string wallpaperLayoutStamp: ""
+                        function syncWallpaper() {
+                            const feed = lockWallpaperFeed.item
+                            const layout = feed ? feed.layout : null
+                            const usable = skinSupportsWallpaper && layout && layout.mode === "centered" && layout.onlyWhenLocked === true
+                            const stamp = usable ? JSON.stringify(layout) : ""
+                            if (stamp === wallpaperLayoutStamp) return
+                            wallpaperLayoutStamp = stamp
+                            if (!usable) {
+                                lockWallpaper.source = ""
+                                return
+                            }
+                            lockWallpaper.setSource("file://" + shellConfigRoot + "/shell/modules/wallpaper/WallpaperLayoutPlane.qml",
+                                { layout: layout, wallpaperUrl: feed.wallpaperUrl, locked: true,
+                                  dpr: lockSurface.screen ? lockSurface.screen.devicePixelRatio : 1 })
+                        }
+                        onSkinSupportsWallpaperChanged: syncWallpaper()
+                        onScreenChanged: {
+                            lockWallpaperFeed.setSource("file://" + shellConfigRoot + "/shell/modules/wallpaper/Wallpaper.qml",
+                                { screen: lockSurface.screen })
+                            focusTheme()
+                        }
+                        Loader {
+                            id: lockWallpaperFeed
+                            Component.onCompleted: setSource("file://" + lockSurface.shellConfigRoot + "/shell/modules/wallpaper/Wallpaper.qml",
+                                { screen: lockSurface.screen })
+                        }
+                        Connections {
+                            target: lockWallpaperFeed.item
+                            function onLayoutChanged() { lockSurface.syncWallpaper() }
+                            function onWallpaperUrlChanged() {
+                                if (lockWallpaper.item) lockWallpaper.item.wallpaperUrl = lockWallpaperFeed.item.wallpaperUrl
+                            }
+                        }
+                        Loader {
+                            id: lockWallpaper
+                            anchors.fill: parent
+                        }
+                        Binding {
+                            target: lockSurface.skin
+                            property: "wallpaperBackground"
+                            value: lockSurface.wallpaperReady
+                            when: lockSurface.skinSupportsWallpaper
+                        }
 
                         // The selected store lockscreen, given this screen and
                         // lockApi. Once loaded it must set `lockReady` or hold
@@ -504,7 +558,6 @@ ShellRoot {
                                 focusTheme();
                         }
 
-                        onScreenChanged: focusTheme()
                         Component.onCompleted: focusTheme()
 
                         // Absorb unhandled gestures (scroll, pinch) so they

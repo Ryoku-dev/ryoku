@@ -262,6 +262,42 @@ sha256sum "$CLIP_COPY_STDIN" > "$CLIP_COPY_HASH"`)
 	}
 }
 
+func TestClipboardCopyUsesSessionTemporaryDirectory(t *testing.T) {
+	bin := t.TempDir()
+	runtimeDir := t.TempDir()
+	blocked := filepath.Join(t.TempDir(), "not-a-directory")
+	if err := os.WriteFile(blocked, []byte("full"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	out := filepath.Join(t.TempDir(), "selection")
+	dataDir := t.TempDir()
+	writeCommandStub(t, bin, "wl-copy", `cat > "$TMPDIR/clipboard-buffer" || exit 1
+cp "$TMPDIR/clipboard-buffer" "$CLIP_COPY_OUTPUT"`)
+	t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
+	t.Setenv("TMPDIR", blocked)
+	t.Setenv("XDG_RUNTIME_DIR", runtimeDir)
+	t.Setenv("CLIP_COPY_OUTPUT", out)
+
+	s := &clipState{dataDir: dataDir}
+	path := filepath.Join(dataDir, "image.png")
+	data := tinyPNG(t, 8, 8)
+	if err := os.WriteFile(path, data, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.copyFile("image/png", path); err != nil {
+		t.Fatalf("copy screenshot with unavailable TMPDIR: %v", err)
+	}
+	if got, err := os.ReadFile(out); err != nil || !bytes.Equal(got, data) {
+		t.Fatalf("copied screenshot differs: %v", err)
+	}
+	if err := s.copy(s.entries[0].ID); err != nil {
+		t.Fatalf("copy history with unavailable TMPDIR: %v", err)
+	}
+	if got, err := os.ReadFile(out); err != nil || !bytes.Equal(got, data) {
+		t.Fatalf("copied history differs: %v", err)
+	}
+}
+
 func TestClipLoadDropsCapLengthImage(t *testing.T) {
 	stateDir := t.TempDir()
 	dataDir := filepath.Join(stateDir, "data")

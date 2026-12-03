@@ -3,7 +3,7 @@ import QtQuick
 import QtQuick.Shapes
 import QtQuick.Effects
 import shell.services
-import "../Singletons"
+import shell.modules.desktop.Singletons
 
 // The no-lyrics backdrop: a live cava spectrum in the sleeve's colour, so a
 // track with no words still moves instead of showing a dead "no lyrics" panel.

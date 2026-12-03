@@ -52,12 +52,16 @@ prepare_prebuilt() {
       fake_binary "$dir/ryoku-hub"
       ;;
     ryoku-desktop)
+      for helper in ryomarket ryomarket-portable ryomarket-nix; do
+        fake_binary "$dir/$helper"
+      done
       shopt -s nullglob
       for appdir in "$root"/ryoku/apps/*/; do
         if [[ -f ${appdir}CMakeLists.txt ]]; then
           fake_binary "$dir/$(basename "$appdir")"
         fi
         for gomod in "${appdir}"*/go.mod; do
+          [[ $gomod != "${appdir}market/go.mod" ]] || continue
           helper=$(awk '/^module[[:space:]]+/ { print $2; exit }' "$gomod")
           [[ -n $helper ]] && fake_binary "$dir/$helper"
         done

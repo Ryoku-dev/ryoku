@@ -71,8 +71,11 @@ Singleton {
 
     function stopProbes(owner) {
         root.probeOwners = root.probeOwners.filter(candidate => candidate !== owner);
-        if (!root.probesWanted)
+        if (!root.probesWanted) {
             root.forgetLevels();
+            root.appleLevels = ({});
+            root.appleReads = ({});
+        }
         // ddcDetect keeps running: killing the walk left the answer unknown, so
         // the next open started it again, and every open after that.
     }
@@ -252,6 +255,76 @@ Singleton {
     function parseBrightness(text) {
         var m = text.match(/C\s+(\d+)\s+/);
         return m ? parseInt(m[1], 10) : -1;
+    }
+
+    // Studio Display uses HID rather than DDC. A read is requested only by an
+    // open brightness surface; serials keep writes tied to the selected output.
+    property var appleLevels: ({})
+    property var appleReads: ({})
+    property var appleWrites: ({})
+    property bool appleBusy: false
+
+    function readAppleBrightness(serial) {
+        if (!root.probesWanted)
+            return;
+        root.appleReads[String(serial)] = true;
+        root.pumpApple();
+    }
+
+    function setAppleBrightness(serial, pct) {
+        var key = String(serial);
+        if (!root.probesWanted || root.appleLevels[key] === undefined)
+            return;
+        var level = Math.max(0, Math.min(100, Math.round(pct)));
+        var next = Object.assign({}, root.appleLevels);
+        next[key] = level;
+        root.appleLevels = next;
+        root.appleWrites[key] = level;
+        root.pumpApple();
+    }
+
+    function pumpApple() {
+        if (root.appleBusy)
+            return;
+        var key;
+        for (key in root.appleWrites) {
+            var level = root.appleWrites[key];
+            delete root.appleWrites[key];
+            root.appleBusy = true;
+            root.runApple(key, true, level);
+            return;
+        }
+        for (key in root.appleReads) {
+            delete root.appleReads[key];
+            root.appleBusy = true;
+            root.runApple(key, false, 0);
+            return;
+        }
+    }
+
+    function appleDone(serial, write, ok, result) {
+        var next = Object.assign({}, root.appleLevels);
+        if (write) {
+            if (!ok) {
+                delete next[serial];
+                if (root.probesWanted)
+                    root.appleReads[serial] = true;
+            }
+        } else if (root.probesWanted && root.appleWrites[serial] === undefined) {
+            if (ok && result && typeof result.pct === "number")
+                next[serial] = result.pct;
+            else
+                delete next[serial];
+        }
+        root.appleLevels = next;
+        root.appleBusy = false;
+        root.pumpApple();
+    }
+
+    function runApple(serial, write, level) {
+        var method = write ? "apple-display.set" : "apple-display.get";
+        var params = write ? { serial: serial, pct: level } : { serial: serial };
+        Bus.call(method, params, (ok, result) => root.appleDone(serial, write, ok, result));
     }
 
     // --- internal backlight: the laptop panel, distinct from the external ddc

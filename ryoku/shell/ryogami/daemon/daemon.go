@@ -157,6 +157,7 @@ func runDaemon() error {
 		lastTransition: -1,
 		video:          newVideoPlayer(),
 	}
+	d.surface.layouts = loadLayouts()
 	d.workspaces = newWorkspaceManager(d)
 	d.ui = newPickerProcess(d.pickerGpuEnv, d.pickerIdleGrace)
 	d.tasks = newTaskRegistry(d)

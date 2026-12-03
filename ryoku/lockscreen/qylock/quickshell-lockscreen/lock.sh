@@ -109,6 +109,13 @@ resolve_lock_component() {
     export QML2_IMPORT_PATH
 }
 resolve_lock_component
+# The built-in skin can render Ryogami's passive lock backdrop too.
+shell_root="${XDG_CONFIG_HOME:-$HOME/.config}/quickshell"
+[[ -z ${RYOKU_SHELL_DIR:-} ]] || shell_root="$RYOKU_SHELL_DIR/quickshell"
+if [[ -f $shell_root/stage/modules/common/widgets/qmldir ]]; then
+    QML2_IMPORT_PATH="${QML2_IMPORT_PATH%:}:$shell_root"
+    export QML2_IMPORT_PATH
+fi
 
 # Read the opt-in before the client starts its first PAM conversation. This
 # lives outside both the live and staged trees replaced by the installer.

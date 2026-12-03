@@ -68,6 +68,7 @@ libinput
 libxkbcommon
 libxkbcommon-x11
 libx11
+libxcb
 libxcursor
 libxfixes
 wayland

@@ -632,13 +632,32 @@ func (m model) accountsEnv() ([]string, error) {
 		env = append(env, "RYOKU_HOME_LIMIT_BYTES="+strconv.FormatUint(m.accounts.defaultHomeLimit, 10))
 	}
 	if len(m.accounts.people) == 0 {
-		_ = os.Remove(filepath.Join(accountsRuntimeDir, "extra-users.tsv"))
+		if !m.dry {
+			_ = os.Remove(filepath.Join(accountsRuntimeDir, "extra-users.tsv"))
+		}
 		return env, nil
 	}
 
 	data, err := extraUsersTSV(username, m.accounts.people)
 	if err != nil {
 		return nil, err
+	}
+	if m.dry {
+		file, err := os.CreateTemp("", "ryoku-dryrun-accounts-*.tsv")
+		if err != nil {
+			return nil, err
+		}
+		path := file.Name()
+		if _, err = file.Write(data); err != nil {
+			file.Close()
+			os.Remove(path)
+			return nil, err
+		}
+		if err = file.Close(); err != nil {
+			os.Remove(path)
+			return nil, err
+		}
+		return append(env, "RYOKU_EXTRA_USERS_FILE="+path), nil
 	}
 	path, err := writeExtraUsersTSV(data)
 	if err != nil {

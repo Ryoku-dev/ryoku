@@ -59,6 +59,8 @@ source "$LIB_DIR/snapshots.sh"
 source "$LIB_DIR/offline.sh"
 # shellcheck source=lib/cachyos.sh
 source "$LIB_DIR/cachyos.sh"
+# shellcheck source=lib/downloads.sh
+source "$LIB_DIR/downloads.sh"
 
 # probe: read-only disk inspection for the TUI. no RYOKU_* contract, no disk
 # writes, so it runs BEFORE the install-answer validation below (which dies on a
@@ -177,6 +179,7 @@ main() {
   # here rather than after the wipe (see lib/offline.sh:ryoku_offline_verify).
   ryoku_offline_verify
   ryoku_ensure_dns
+  ryoku_downloads_preflight
   ryoku_ensure_mirrors
 
   # build/verify the pacman keyring BEFORE the disk is touched: a broken keyring
@@ -249,6 +252,7 @@ main() {
 
   ryoku_snapshots
   ryoku_hooks_restore
+  ryoku_install_downloads
 
   log "flushing the target to disk"
   run sync

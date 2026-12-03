@@ -125,6 +125,28 @@ func (c countingProvider) Load(ctx context.Context, refresh bool) ([]Item, Sourc
 	return c.fakeProvider.Load(ctx, refresh)
 }
 
+func TestBrowseProvidersDoNotLoadLegacyCatalogue(t *testing.T) {
+	t.Setenv("XDG_CACHE_HOME", t.TempDir())
+	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+	t.Setenv("XDG_STATE_HOME", t.TempDir())
+	var legacyLoads, revampedLoads int32
+	provs := browseProviders([]Provider{
+		countingProvider{fakeProvider{category: Category{ID: "plugins"}, items: []Item{{ID: "old", Category: "plugins"}}}, &legacyLoads},
+		countingProvider{fakeProvider{category: Category{ID: "subshells"}, items: []Item{{ID: "new", Category: "subshells"}}}, &revampedLoads},
+	})
+	var out bytes.Buffer
+	if err := runCatalog(&out, provs, []string{"--refresh"}); err != nil {
+		t.Fatal(err)
+	}
+	var cat Catalog
+	if err := json.Unmarshal(out.Bytes(), &cat); err != nil {
+		t.Fatal(err)
+	}
+	if legacyLoads != 0 || revampedLoads != 1 || len(cat.Items) != 1 || cat.Items[0].ID != "new" {
+		t.Fatalf("legacy=%d revamped=%d items=%+v", legacyLoads, revampedLoads, cat.Items)
+	}
+}
+
 type failWriter struct{}
 
 func (failWriter) Write([]byte) (int, error) { return 0, errors.New("write failed") }
@@ -285,7 +307,7 @@ func TestRunCatalogRebuildsOfflineSnapshot(t *testing.T) {
 	// A snapshot flagged offline (however it arose) must not be served forever:
 	// the next non-refresh launch rebuilds live and comes back online, so the
 	// store self-heals instead of pinning "offline" until a manual refresh.
-	snapshot := filepath.Join(extrasCacheDir(), "catalog.json")
+	snapshot := snapshotPath()
 	if err := os.MkdirAll(filepath.Dir(snapshot), 0o755); err != nil {
 		t.Fatal(err)
 	}
@@ -319,7 +341,7 @@ func TestRunCatalogRebuildsOfflineSnapshot(t *testing.T) {
 // the category comes back after an update without a manual refresh.
 func TestRunCatalogRebuildsSnapshotWithFailedCategory(t *testing.T) {
 	t.Setenv("XDG_CACHE_HOME", t.TempDir())
-	snapshot := filepath.Join(extrasCacheDir(), "catalog.json")
+	snapshot := snapshotPath()
 	if err := os.MkdirAll(filepath.Dir(snapshot), 0o755); err != nil {
 		t.Fatal(err)
 	}

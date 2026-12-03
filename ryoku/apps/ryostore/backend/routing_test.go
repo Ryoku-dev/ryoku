@@ -5,6 +5,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 )
 
 func TestSettingsSectionRoutesStoreCategories(t *testing.T) {
@@ -142,7 +143,7 @@ func TestRiceSettingsOpenRyogami(t *testing.T) {
 }
 
 func TestStoreSectionIncludesShowroomRoutesAndEveryCategory(t *testing.T) {
-	sections := []string{"discover", "library"}
+	sections := []string{"discover", "library", "profiles", "barstyles"}
 	for _, p := range providers() {
 		sections = append(sections, p.Category().ID)
 	}
@@ -187,16 +188,8 @@ func TestAddOnSettingsOpenTheItem(t *testing.T) {
 
 func TestDispatchRoutesHandoffCommands(t *testing.T) {
 	fakeRyokuShell(t, "")
-	dir := t.TempDir()
-	for _, name := range []string{"qs", "flock"} {
-		if err := os.WriteFile(filepath.Join(dir, name), []byte("#!/bin/sh\nexit 0\n"), 0o755); err != nil {
-			t.Fatal(err)
-		}
-	}
-	t.Setenv("PATH", dir+string(os.PathListSeparator)+os.Getenv("PATH"))
-	if err := os.WriteFile(filepath.Join(dir, "ryogami"), []byte("#!/bin/sh\nexit 0\n"), 0o755); err != nil {
-		t.Fatal(err)
-	}
+	fakeCommand(t, "ryomarket", "")
+	fakeCommand(t, "ryogami", "")
 
 	for name, args := range map[string][]string{
 		"open":     {"open", "library"},
@@ -205,6 +198,35 @@ func TestDispatchRoutesHandoffCommands(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			if err := dispatch(args); err != nil {
 				t.Fatalf("dispatch(%q): %v", args, err)
+			}
+		})
+	}
+}
+
+func TestOpenReportsMissingRyoMarket(t *testing.T) {
+	t.Setenv("PATH", t.TempDir())
+	if err := runOpen([]string{"library"}); err == nil {
+		t.Fatal("runOpen succeeded without ryomarket")
+	}
+}
+
+func TestOpenPassesSectionToMarket(t *testing.T) {
+	for _, section := range []string{"profiles", "barstyles", "subshells", "library"} {
+		t.Run(section, func(t *testing.T) {
+			log := fakeCommand(t, "ryomarket", "")
+			if err := runOpen([]string{section}); err != nil {
+				t.Fatal(err)
+			}
+			deadline := time.Now().Add(2 * time.Second)
+			for {
+				raw, err := os.ReadFile(log)
+				if err == nil && strings.TrimSpace(string(raw)) == "[--open]["+section+"]" {
+					break
+				}
+				if time.Now().After(deadline) {
+					t.Fatalf("market arguments = %q, error = %v", raw, err)
+				}
+				time.Sleep(time.Millisecond)
 			}
 		})
 	}

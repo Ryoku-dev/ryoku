@@ -1,6 +1,6 @@
 pragma ComponentBehavior: Bound
 import QtQuick
-import "../Singletons"
+import shell.modules.desktop.Singletons
 
 Item {
     id: root

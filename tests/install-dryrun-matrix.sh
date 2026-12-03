@@ -170,11 +170,11 @@ done
 
 # Dropping two base-set apps removes exactly two packages from the transaction.
 out="$(RYOKU_DRYRUN=1 RYOKU_REPO="$root" RYOKU_DISK=/dev/vda \
-  RYOKU_PASSWORD_HASH='$6$fake$hash' RYOKU_DISK_STRATEGY=whole RYOKU_DROP_PACKAGES=docker,flatpak \
+  RYOKU_PASSWORD_HASH='$6$fake$hash' RYOKU_DISK_STRATEGY=whole RYOKU_DROP_PACKAGES=openrgb,flatpak \
   bash "$root/installation/backend/ryoku-install" 2>&1)" || fail "drop dry run exited nonzero: $out"
 drop_n=$(pcount "$out")
 [[ $drop_n -eq $((base_n - 2)) ]] \
-  || fail "RYOKU_DROP_PACKAGES=docker,flatpak did not remove exactly 2 packages ($base_n -> $drop_n)"
+  || fail "RYOKU_DROP_PACKAGES=openrgb,flatpak did not remove exactly 2 packages ($base_n -> $drop_n)"
 
 # Unknown choices are refused before anything runs.
 out="$(RYOKU_DRYRUN=1 RYOKU_REPO="$root" RYOKU_DISK=/dev/vda \

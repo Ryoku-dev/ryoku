@@ -150,6 +150,15 @@ followed) beats niri beats sway, then KDE (`kxkbrc`,
 `kwinoutputconfig.json`), then GNOME (gsettings input-sources,
 `monitors.xml`), then `localectl`.
 
+The guided app selection offers Hyakki alongside the Ryoku apps and a
+Recommended additionals group with Valen, OMP, Claude Code, Codex, Pi and
+OpenCode. These downloads start off and require internet. Valen is an alpha
+release. Chosen downloads use pinned, checksum-verified upstream releases and
+install into the current user's data directory, with terminal launchers in
+`~/.local/bin`. An existing launcher is left untouched. Selecting Hyakki also
+preserves its existing data from the older retirement migration. Agent tools
+may require their own sign-in or provider configuration after installation.
+
 Safety gates: Arch, Debian and Fedora require systemd. Fedora must be a mutable
 installation; rpm-ostree systems are refused. Void requires its native runit
 boot and the x86_64 glibc package set. With Secure Boot enforcing, the NVIDIA

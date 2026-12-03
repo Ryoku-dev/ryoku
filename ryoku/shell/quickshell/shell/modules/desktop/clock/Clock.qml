@@ -1,6 +1,6 @@
 pragma ComponentBehavior: Bound
 import QtQuick
-import "../Singletons"
+import shell.modules.desktop.Singletons
 
 // Clock widget. Faces keep their global appearance settings, while the host
 // forwards this output's scale so two desktops can size the same design

@@ -4,7 +4,7 @@ import Quickshell
 import shell.services
 import "../../../services/lib/calendar.js" as CalendarModel
 import ".."
-import "../Singletons"
+import shell.modules.desktop.Singletons
 import shell.services as Svc
 import Ryoku.Ui.Singletons
 

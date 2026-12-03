@@ -40,7 +40,7 @@ func dispatch(args []string) error {
 	}
 	switch args[0] {
 	case "catalog":
-		return runCatalog(os.Stdout, providers(), args[1:])
+		return runCatalog(os.Stdout, browseProviders(providers()), args[1:])
 	case "install":
 		return runInstall(providers(), args[1:])
 	case "remove":
@@ -48,7 +48,7 @@ func dispatch(args []string) error {
 	case "warm":
 		return runWarm(args[1:])
 	case "check":
-		return runCheck(os.Stdout, providers())
+		return runCheck(os.Stdout, browseProviders(providers()))
 	case "sources":
 		return runSources(os.Stdout, args[1:])
 	case "open":
@@ -71,9 +71,9 @@ func snapshotPath() string {
 		key = enabledSourcesKey(config)
 	}
 	if key == "" {
-		return filepath.Join(extrasCacheDir(), "catalog.json")
+		return filepath.Join(revampedCacheDir(), "catalog.json")
 	}
-	return filepath.Join(extrasCacheDir(), "catalog-"+key+".json")
+	return filepath.Join(revampedCacheDir(), "catalog-"+key+".json")
 }
 
 // encodeSnapshot renders a catalogue for the store: previews already in the

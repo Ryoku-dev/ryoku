@@ -128,6 +128,9 @@ pkgs.stdenv.mkDerivation {
     for appdir in ryoku/apps/*/; do
       appname="$(basename "$appdir")"
       has_ui=0
+      if [ -f "$appdir/market/go.mod" ]; then
+        has_ui=1
+      fi
 
       if [ -d "$appdir/quickshell" ]; then
         has_ui=1
@@ -168,7 +171,7 @@ pkgs.stdenv.mkDerivation {
       done
 
       if [ "$has_ui" -eq 1 ]; then
-        icon="$appdir/quickshell/logo.svg"
+        if [ -f "$appdir/market/go.mod" ]; then icon="$appdir/logo.svg"; else icon="$appdir/quickshell/logo.svg"; fi
         [ -f "$icon" ] || icon="$appdir/logo.svg"
         [ -f "$icon" ] || icon="ryoku/assets/brand/logo-mark.svg"
 

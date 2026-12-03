@@ -1,6 +1,6 @@
 pragma ComponentBehavior: Bound
 import QtQuick
-import "Singletons"
+import shell.modules.desktop.Singletons
 
 // A compact HSV colour picker for a set of named ink roles, in the desktop-menu
 // idiom and sharing MenuColorPicker's anatomy (an SV square, a hue rail, a hex

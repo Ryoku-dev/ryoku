@@ -41,6 +41,26 @@ func providers() []Provider {
 	)
 }
 
+// browseProviders keeps legacy providers available for receipt removal, without
+// loading their retired catalogue. Added stores can still supply their categories.
+func browseProviders(provs []Provider) []Provider {
+	result := make([]Provider, len(provs))
+	for i, provider := range provs {
+		if provider.Category().ID == "subshells" {
+			result[i] = provider
+		} else {
+			result[i] = unlistedProvider{Provider: provider}
+		}
+	}
+	return result
+}
+
+type unlistedProvider struct{ Provider }
+
+func (p unlistedProvider) Load(context.Context, bool) ([]Item, SourceState, error) {
+	return nil, SourceState{}, nil
+}
+
 // owned reports whether the item is present on the machine: fully installed, or
 // a partially installed bundle. A category's InstalledCount tallies its owned
 // items.

@@ -15,6 +15,7 @@
 #
 #   ryoku-eq get                 state as JSON (bands, preset, on, running)
 #   ryoku-eq set-band <1-10> <dB>  one band, -12..12 dB, live
+#   ryoku-eq set-curve <10 gains>  replace all bands in one graph update
 #   ryoku-eq preset <name>       Flat|Bass|Treble|Vocal|Pop|Rock|Jazz|Classic
 #   ryoku-eq on | off            start/stop the filter
 #   ryoku-eq apply               make the graph match the saved state
@@ -247,6 +248,11 @@ preset_gains() {
 # ── commands ──────────────────────────────────────────────────────────────────
 
 cmd=${1:-get}
+if [[ $cmd != get ]]; then
+  mkdir -p "$state_dir"
+  exec {state_lock}>"$state_dir/equalizer.lock"
+  flock -x "$state_lock"
+fi
 case $cmd in
   get)
     state=$(read_state)
@@ -268,6 +274,23 @@ case $cmd in
     # A slider is a request to hear the change, so it also arms the equalizer.
     state=$(jq -c --arg k "b$idx" --argjson v "$db" \
       '.[$k] = $v | .preset = "Custom" | .on = true' <<<"$state")
+    commit "$state"
+    ;;
+
+  set-curve)
+    (( $# == 11 )) || die "set-curve needs exactly ten gains"
+    shift
+    curve=()
+    for db in "$@"; do
+      [[ $db =~ ^-?[0-9]+$ ]] || die "gain must be a whole number of dB"
+      (( db > 12 )) && db=12
+      (( db < -12 )) && db=-12
+      curve+=("$db")
+    done
+    values=$(printf '%s\n' "${curve[@]}" | jq -sc .)
+    state=$(read_state)
+    state=$(jq -c --argjson values "$values" \
+      'reduce range(0; 10) as $i (. ; .["b" + (($i + 1) | tostring)] = $values[$i]) | .preset = "Custom" | .on = true' <<<"$state")
     commit "$state"
     ;;
 

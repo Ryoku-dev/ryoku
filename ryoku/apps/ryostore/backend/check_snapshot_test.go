@@ -4,7 +4,6 @@ import (
 	"encoding/json"
 	"io"
 	"os"
-	"path/filepath"
 	"testing"
 )
 
@@ -35,7 +34,7 @@ func TestRunCheckRefreshesTheLaunchSnapshot(t *testing.T) {
 		}}
 	}
 	snapshot := func() Item {
-		data, err := os.ReadFile(filepath.Join(extrasCacheDir(), "catalog.json"))
+		data, err := os.ReadFile(snapshotPath())
 		if err != nil {
 			t.Fatalf("launch snapshot not written: %v", err)
 		}

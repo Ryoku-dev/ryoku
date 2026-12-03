@@ -89,13 +89,13 @@ EOF
   install -d "$cfg/quickshell/hub"
   cp -a "$_repo/ryoku/hub/quickshell/." "$cfg/quickshell/hub/"
 
-  # First-party GUI apps with a quickshell tree or CMake build are installed
-  # from ryoku/apps. External app packages do not live in this payload.
-  local appdir appname icon gomod helperdir helper b d has_qs has_cmake app_build
+  # First-party GUI apps and their helpers live under ryoku/apps.
+  local appdir appname icon gomod helperdir helper b d has_qs has_cmake has_market app_build license
   for appdir in "$_repo"/ryoku/apps/*/; do
     has_qs=0; [ -d "${appdir}quickshell" ] && has_qs=1
     has_cmake=0; [ -f "${appdir}CMakeLists.txt" ] && has_cmake=1
-    [ "$has_qs" = 1 ] || [ "$has_cmake" = 1 ] || continue
+    has_market=0; [ -f "${appdir}market/go.mod" ] && has_market=1
+    [ "$has_qs" = 1 ] || [ "$has_cmake" = 1 ] || [ "$has_market" = 1 ] || continue
     appname="$(basename "$appdir")"
     if [ "$has_qs" = 1 ]; then
       install -d "$cfg/quickshell/$appname"
@@ -124,6 +124,7 @@ EOF
     # Go helper(s): a subdir with go.mod builds to a bin named for the module.
     for gomod in "${appdir}"*/go.mod; do
       [ -f "$gomod" ] || continue
+      [ "$gomod" != "${appdir}market/go.mod" ] || continue
       helperdir="$(dirname "$gomod")"
       helper="$(sed -n -E 's/^module[[:space:]]+//p' "$gomod" | head -1)"
       [ -n "$helper" ] || continue
@@ -139,10 +140,28 @@ EOF
     for d in "${appdir}"*.desktop; do
       [ -f "$d" ] && install -Dm644 "$d" "$pkgdir/usr/share/applications/$(basename "$d")"
     done
-    icon="${appdir}quickshell/logo.svg"
+    if [ "$has_market" = 1 ]; then icon="${appdir}logo.svg"; else icon="${appdir}quickshell/logo.svg"; fi
     [ -f "$icon" ] || icon="${appdir}logo.svg"
     [ -f "$icon" ] || icon="$_repo/ryoku/assets/brand/logo-mark.svg"
     install -Dm644 "$icon" "$pkgdir/usr/share/icons/hicolor/scalable/apps/$appname.svg"
+  done
+
+  # The market is a separate Go module; keep its backend under the existing
+  # ryostore name and build the three Gio-side commands from vendored modules.
+  local market="$_repo/ryoku/apps/ryostore/market" market_bin market_build
+  market_build="${RYOKU_BUILD_DIR:?set RYOKU_BUILD_DIR to a scratch directory}/market"
+  install -d "$market_build"
+  for market_bin in ryomarket ryomarket-portable ryomarket-nix; do
+    if [[ -n ${RYOKU_PREBUILT_DIR:-} ]]; then
+      install -Dm755 "$RYOKU_PREBUILT_DIR/$market_bin" "$pkgdir/usr/bin/$market_bin"
+    else
+      ( cd "$market" && GOPROXY=off go build -mod=vendor -trimpath -o "$market_build/$market_bin" "./cmd/$market_bin" )
+      install -Dm755 "$market_build/$market_bin" "$pkgdir/usr/bin/$market_bin"
+    fi
+  done
+  install -Dm644 "$market/LICENSE" "$pkgdir/usr/share/licenses/ryomarket/LICENSE"
+  for license in "$_repo"/docs/lithic/library/go/fonts/*-OFL.txt; do
+    install -Dm644 "$license" "$pkgdir/usr/share/licenses/ryomarket/$(basename "$license")"
   done
 
   # Ryoku.PluginKit: the signature QML kit a shell plugin imports for its

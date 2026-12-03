@@ -2,7 +2,7 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import "../../../services/lib/weather.js" as Wx
 import "../../../components"
-import "../Singletons"
+import shell.modules.desktop.Singletons
 import shell.services as Svc
 import Ryoku.Ui.Singletons
 

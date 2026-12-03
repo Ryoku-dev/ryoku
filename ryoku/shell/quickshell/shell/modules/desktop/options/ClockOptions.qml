@@ -1,7 +1,7 @@
 pragma ComponentBehavior: Bound
 import QtQuick
 import ".."
-import "../Singletons"
+import shell.modules.desktop.Singletons
 import Ryoku.Ui.Singletons
 
 // Right-click options for Ryoku's native Clock, holding the settings the removed

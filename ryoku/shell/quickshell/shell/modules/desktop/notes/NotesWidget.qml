@@ -2,7 +2,7 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import Quickshell
 import Quickshell.Io
-import "../Singletons"
+import shell.modules.desktop.Singletons
 import Ryoku.Ui.Singletons
 
 // A scratch pad that rides the wallpaper: a wrapping TextEdit over a faint

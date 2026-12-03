@@ -1,6 +1,6 @@
 pragma ComponentBehavior: Bound
 import QtQuick
-import "../Singletons"
+import shell.modules.desktop.Singletons
 import "lib/clock.js" as Clk
 
 // flip face: split-flap cards, one per digit. fold edge-on, swap, fold back

@@ -1,7 +1,6 @@
 package main
 
-// Store sources. The two official stores (ryoku-dev/ryostore and
-// ryoku-dev/ryostore-revamped) are always present. A user may add more: a
+// The official store is ryoku-dev/ryostore-revamped. A user may add more: a
 // static tree with a ryostore.json index and one canonical registry per
 // category, exactly the official product format. A store the user added may
 // only serve the categories in userSourceCategories, every one of which installs
@@ -565,7 +564,7 @@ func officialItemSource(item Item) (string, string) {
 	}
 	switch item.Category {
 	case "subshells", "barstyles", profilesCategory:
-		return officialRevampedSourceID, "Ryostore shells"
+		return officialRevampedSourceID, "Ryostore"
 	case flatpakCategory:
 		return "flathub", "Flathub"
 	case "omarchy-plugins":

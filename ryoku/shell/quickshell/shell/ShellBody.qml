@@ -336,6 +336,7 @@ Scope {
                 wallpaperPath: wallpaper.wallpaperPath
                 wallpaperFit: wallpaper.fit
                 wallpaperTransition: wallpaper.transition
+                wallpaperLayout: wallpaper.layout
                 videoUrl: wallpaper.videoUrl
                 wallpaperLive: wallpaper.live
                 scenePointer: wallpaper.scenePointer

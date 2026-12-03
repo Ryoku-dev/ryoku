@@ -16,6 +16,13 @@ set -euo pipefail
 main() {
   local ref="${RYOKU_SHELL_REF:-main}"
   local raw="https://raw.githubusercontent.com/ryoku-dev/ryoku/${ref}/ryoku-shell-installer"
+  local dry_run=0 arg
+  for arg in "$@"; do
+    case "$arg" in
+      --dry-run|-dry-run|--dry-run=true|-dry-run=true) dry_run=1 ;;
+      --dry-run=false|-dry-run=false) dry_run=0 ;;
+    esac
+  done
 
   # English on purpose: this bootstrap runs before any Ryoku catalog exists on
   # the box to translate from; the ryoku-shell-install binary it fetches does that.
@@ -56,11 +63,19 @@ main() {
     die "this installer needs systemd on Arch, Debian and Fedora; Void uses runit"
   fi
   if [[ $ryoku_family == void ]] && { ! command -v curl > /dev/null 2>&1 || ! command -v git > /dev/null 2>&1; }; then
-    say "installing bootstrap tools (curl, git)"
-    sudo xbps-install -Sy curl git
+    if ((dry_run)); then
+      say "dry run: would install bootstrap tools (curl, git)"
+    else
+      say "installing bootstrap tools (curl, git)"
+      sudo xbps-install -Sy curl git
+    fi
   elif [[ $ryoku_family == fedora ]] && { ! command -v curl > /dev/null 2>&1 || ! command -v git > /dev/null 2>&1; }; then
-    say "installing bootstrap tools (curl, git)"
-    sudo "$dnf_cmd" install -y curl git
+    if ((dry_run)); then
+      say "dry run: would install bootstrap tools (curl, git)"
+    else
+      say "installing bootstrap tools (curl, git)"
+      sudo "$dnf_cmd" install -y curl git
+    fi
   fi
   command -v curl > /dev/null 2>&1 || die "curl is required"
 

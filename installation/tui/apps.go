@@ -239,16 +239,29 @@ func appsSummary(keep map[string]bool) string {
 }
 
 func appsSummaryForVariant(variant string, keep map[string]bool) string {
-	var names []string
-	for _, r := range appRowsForVariant(variant) {
-		if r.Req == "" && !keep[r.ID] {
-			names = append(names, r.ID)
+	var removed, added []string
+	for _, row := range appRowsForVariant(variant) {
+		if row.Req != "" {
+			continue
+		}
+		if row.Def && !keep[row.ID] {
+			removed = append(removed, row.ID)
+		}
+		if !row.Def && keep[row.ID] {
+			added = append(added, row.ID)
 		}
 	}
-	if len(names) == 0 {
+	var parts []string
+	if len(removed) > 0 {
+		parts = append(parts, i18n.Tf("minus %s", strings.Join(removed, ", ")))
+	}
+	if len(added) > 0 {
+		parts = append(parts, i18n.Tf("plus %s", strings.Join(added, ", ")))
+	}
+	if len(parts) == 0 {
 		return i18n.T("all")
 	}
-	return i18n.Tf("minus %s", strings.Join(names, ", "))
+	return strings.Join(parts, " · ")
 }
 
 // appsReviewCell is the Review row for the app choice. The keep map is nil

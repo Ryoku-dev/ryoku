@@ -37,6 +37,7 @@ Item {
         ? "file://" + frame.path + "?v=" + frame.revision : ""
     readonly property string wallpaperPath: frame.path
     readonly property string fit: frame.fit
+    readonly property var layout: frame.layout
     // The reveal preset for the current revision (null = plain crossfade).
     readonly property var transition: frame.transition
     // The video clip for a live wallpaper ("" for a still).

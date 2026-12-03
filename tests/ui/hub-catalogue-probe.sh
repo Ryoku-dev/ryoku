@@ -11,7 +11,9 @@ ln -s "$repo/docs/lithic/library/qml/Lithic" "$work/qml/Lithic"
 ln -s "$repo/docs/lithic/library/go" "$work/go"
 cp -a "$repo/ryoku/hub/quickshell" "$work/hub"
 cp "$here/hub-catalogue-probe.qml" "$work/hub/probe.qml"
-cp "$repo/ryoku/apps/ryostore/quickshell/logo.svg" "$work/preview.svg"
+cat > "$work/preview.svg" <<'SVG'
+<svg xmlns="http://www.w3.org/2000/svg" width="320" height="180" viewBox="0 0 320 180"><rect width="320" height="180" fill="#1a1a1a"/><circle cx="160" cy="90" r="48" fill="#e86a2b"/></svg>
+SVG
 cat > "$work/config/ryoku/shell.json" <<'JSON'
 {"barStyle":"orpheus","subshell":"","dock":{"design":"ryoku"},"theme":{"design":"lithic"}}
 JSON

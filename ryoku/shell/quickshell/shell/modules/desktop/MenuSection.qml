@@ -1,5 +1,5 @@
 import QtQuick
-import "Singletons"
+import shell.modules.desktop.Singletons
 import Ryoku.Ui.Singletons as Ui
 
 // The rule yields all available width to the section name before collapsing,

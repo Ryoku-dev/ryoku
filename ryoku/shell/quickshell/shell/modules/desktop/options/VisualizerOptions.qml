@@ -1,7 +1,7 @@
 pragma ComponentBehavior: Bound
 import QtQuick
 import ".."
-import "../Singletons"
+import shell.modules.desktop.Singletons
 import Ryoku.Ui
 import Ryoku.Ui.Singletons
 import "../../visualizer/Singletons" as VizCfg

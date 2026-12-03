@@ -7,7 +7,7 @@ import Ryoku.Ui.Singletons
 import stage
 import stage.modules.common as StageIsland
 import "../desktop"
-import "../desktop/Singletons" as WidgetStore
+import shell.modules.desktop.Singletons as WidgetStore
 import "../visualizer/Singletons" as VizCfg
 import "Singletons" as StageCfg
 
