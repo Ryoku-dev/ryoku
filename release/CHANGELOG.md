@@ -1,6 +1,11 @@
 # Release / Packaging Changelog
 
 ## Unreleased
+- **The Umbriel desktop variant is packaged again.** The withdrawn
+  `ryoku-desktop-umbriel` recipe returns, providing `ryoku-desktop-compositor`
+  and shipping the `ryoku-wm-umbriel` provider, the `ryoku/umbriel` config
+  tree, the portals conf and the three `umbriel.service.d` session drop-ins,
+  pinned to `umbriel` `0.1.0.r1737.a5acdbc-2` from [ryoku].
 - **Umbriel and its portal come from [ryoku] on Arch and CachyOS.** The
   compositor and its xdg-desktop-portal backend were only carried by the CachyOS
   repository, so a plain Arch box could not resolve them and the [ryoku] publish
