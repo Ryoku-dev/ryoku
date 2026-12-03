@@ -54,5 +54,6 @@ SpectrumMath 1.0 lib/spectrum.js
 PlaceMath 1.0 lib/place.js
 KeypressMath 1.0 lib/keypress.js
 BtName 1.0 lib/bluetooth.js
+BtFeed 1.0 lib/bluetoothfeed.js
 AuraMath 1.0 lib/aura.js
 JobEvents 1.0 lib/jobevents.js

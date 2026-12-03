@@ -51,6 +51,11 @@ for finer detail.
   user is no longer in a mango session.
 
 ### Fixed
+- The Hub's Bluetooth page, the sidebar card, Orpheus and Kairos read the
+  radio and its devices from the daemon's BlueZ frame as well as Quickshell, so
+  a `bluetoothd` restart no longer reads as a powered-off radio, a half-paired
+  device lists as discovered and offers Pair again, and a failed pairing says
+  why instead of failing silently.
 - The Game Bar's Audio card grows to show every playing app (up to most of the
   screen height) and can be resized by its bottom-right grip.
 - The wallpaper-following pointer now recolours on niri within a few seconds
