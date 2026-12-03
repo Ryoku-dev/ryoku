@@ -1,6 +1,7 @@
 import QtQuick
 import Quickshell.Io
 import Quickshell.Bluetooth
+import Ryoku.Ui as RU
 import Ryoku.Ui.Singletons
 import "../../Singletons"
 
@@ -14,11 +15,28 @@ QtObject {
     property bool busy: false
     property bool micKnown: false
     property bool micOn: true
-    readonly property var adapter: Bluetooth.defaultAdapter
+    // the adapter Quickshell sees, preferring the default, exactly as BluetoothPower does
+    readonly property var adapter: {
+        const adapters = Bluetooth.adapters.values;
+        if (adapters.length === 0)
+            return null;
+        const preferred = Bluetooth.defaultAdapter;
+        return preferred && adapters.indexOf(preferred) >= 0 ? preferred : adapters[0];
+    }
+    // the daemon frame covers bluetoothd starting after the shell or restarting
+    // under it, where Quickshell's BlueZ client never reattaches
+    property var feedFrame: null
+    readonly property var view: RU.BtFeed.resolve(store.adapter !== null,
+        store.adapter?.enabled ?? false, store.feedFrame)
+    // Quickshell's client never reattaches after bluetoothd restarts, so the
+    // daemon frame is the device list until that client has an adapter again
+    readonly property var devices: store.view.useQuickshell && Bluetooth.devices
+        ? Bluetooth.devices.values
+        : (store.feedFrame && store.feedFrame.devices ? store.feedFrame.devices : [])
 
     function read(key) {
         if (key === "power")
-            return !!store.adapter && store.adapter.enabled === true;
+            return store.view.enabled;
         if (key === "headsetMic")
             return store.micKnown ? store.micOn : undefined;
         return undefined;
@@ -87,13 +105,30 @@ QtObject {
         }, { timeout: 20000 });
     }
 
-    property Connections feed: Connections {
+    property Connections adapterConnections: Connections {
         target: store.adapter
         ignoreUnknownSignals: true
         function onEnabledChanged() { Changes.touch(); }
     }
 
+    property QtObject topicFeed: RU.BusTopic {
+        topic: "bluetooth"
+        onUpdated: {
+            var frame = RU.BtFeed.frameFrom(store.topicFeed.data);
+            if (frame !== null && JSON.stringify(frame) !== JSON.stringify(store.feedFrame))
+                store.feedFrame = frame;
+        }
+    }
+    property Connections busConnections: Connections {
+        target: Bus
+        function onConnectedChanged() {
+            if (!Bus.connected)
+                store.feedFrame = null;
+        }
+    }
+
     onAdapterChanged: Changes.touch()
+    onFeedFrameChanged: Changes.touch()
 
     Component.onCompleted: Changes.registerStore("bluetooth", store)
 }

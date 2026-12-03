@@ -27,8 +27,8 @@ Item {
     readonly property var devices: root.adapterEnabled
         ? BluetoothPower.devices.filter(device => !!device) : []
     readonly property var connectedDevices: root.devices.filter(device => device && device.connected)
-    readonly property var pairedDevices: root.devices.filter(device => device && !device.connected && (device.paired || device.bonded))
-    readonly property var discoveredDevices: root.devices.filter(device => device && !device.connected && !device.paired && !device.bonded)
+    readonly property var pairedDevices: root.devices.filter(device => device && !device.connected && BtLink.isSaved(device))
+    readonly property var discoveredDevices: root.devices.filter(device => device && !device.connected && !BtLink.isSaved(device))
 
     implicitHeight: content.implicitHeight
     height: implicitHeight
@@ -53,28 +53,68 @@ Item {
         root.discoveryAdapter = null;
     }
 
+    function validMac(device): string {
+        const address = String(device ? device.address || "" : "");
+        return /^([0-9A-Fa-f]{2}:){5}[0-9A-Fa-f]{2}$/.test(address) ? address : "";
+    }
+
+    function runCtl(address: string, args: var): void {
+        root.errorText = "";
+        root.busyAddress = address;
+        linkProcess.command = args;
+        linkProcess.running = false;
+        linkProcess.running = true;
+    }
+
     function link(device): void {
         if (!device || root.busy)
             return;
-        const address = String(device.address || "");
-        if (!/^([0-9A-Fa-f]{2}:){5}[0-9A-Fa-f]{2}$/.test(address)) {
+        const address = root.validMac(device);
+        if (address === "") {
             root.errorText = I18n.tr("This device did not provide a usable Bluetooth address.");
             return;
         }
-        root.errorText = "";
-        root.busyAddress = address;
-        linkProcess.command = BtLink.linkCommand(address);
-        linkProcess.running = false;
-        linkProcess.running = true;
+        root.runCtl(address, BtLink.linkCommand(address, root.adapter));
     }
 
     function primaryAction(device): void {
         if (!device || root.busy)
             return;
-        if (device.connected)
-            device.disconnect();
-        else
+        if (!device.connected) {
             root.link(device);
+            return;
+        }
+        if (typeof device.disconnect === "function") {
+            device.disconnect();
+            return;
+        }
+        const address = root.validMac(device);
+        if (address !== "")
+            root.runCtl(address, ["bluetoothctl", "disconnect", address]);
+    }
+
+    function toggleTrust(device): void {
+        if (!device || root.busy)
+            return;
+        if (typeof device.forget === "function") {
+            device.trusted = !device.trusted;
+            return;
+        }
+        const address = root.validMac(device);
+        if (address !== "")
+            root.runCtl(address, ["bluetoothctl", device.trusted ? "untrust" : "trust", address]);
+    }
+
+    function forget(device): void {
+        if (!device || root.busy)
+            return;
+        if (typeof device.forget === "function") {
+            device.forget();
+            return;
+        }
+        const address = root.validMac(device);
+        if (address !== "")
+            root.runCtl(address, ["bluetoothctl", "remove", address]);
     }
 
     function deviceStatus(device): string {
@@ -82,7 +122,7 @@ Item {
             return "";
         const battery = BtLink.batteryLevel(device);
         let status = device.connected ? I18n.tr("Connected")
-            : (device.paired || device.bonded) ? I18n.tr("Paired")
+            : BtLink.isSaved(device) ? I18n.tr("Paired")
             : BtLink.typeLabel(device);
         if (device.connected && battery >= 0)
             status += " · " + I18n.tr("%1% battery").arg(battery);
@@ -118,7 +158,7 @@ Item {
     component DeviceRow: PageRow {
         id: deviceRow
         required property var device
-        readonly property bool known: !!deviceRow.device && (deviceRow.device.paired || deviceRow.device.bonded)
+        readonly property bool known: !!deviceRow.device && BtLink.isSaved(deviceRow.device)
         readonly property bool linked: !!deviceRow.device && deviceRow.device.connected
         readonly property bool connecting: root.busy
             && root.busyAddress === String(deviceRow.device ? deviceRow.device.address : "")
@@ -138,7 +178,7 @@ Item {
             glyph: deviceRow.device && deviceRow.device.trusted ? "verified" : "verified_off"
             Accessible.name: deviceRow.device && deviceRow.device.trusted ? I18n.tr("Untrust") : I18n.tr("Trust")
             enabled: !root.busy
-            onClicked: if (deviceRow.device) deviceRow.device.trusted = !deviceRow.device.trusted
+            onClicked: root.toggleTrust(deviceRow.device)
         }
         CornerButton {
             anchors.verticalCenter: parent.verticalCenter
@@ -148,7 +188,7 @@ Item {
             glyph: "delete"
             Accessible.name: I18n.tr("Forget")
             enabled: !root.busy
-            onClicked: if (deviceRow.device) deviceRow.device.forget()
+            onClicked: root.forget(deviceRow.device)
         }
         SidebarButton {
             anchors.verticalCenter: parent.verticalCenter
