@@ -21,26 +21,26 @@ Column {
     readonly property color accent: Theme.primary
     function dim(a) { return Qt.rgba(page.ink.r, page.ink.g, page.ink.b, a) }
 
-    readonly property var adapter: Bluetooth.defaultAdapter
-    readonly property bool btOn: page.adapter !== null && page.adapter.enabled
-    readonly property bool scanning: page.btOn && page.adapter.discovering
+    readonly property var adapter: BluetoothPower.adapter
+    readonly property bool btOn: BluetoothPower.enabled
+    readonly property bool scanning: page.btOn && page.adapter !== null && page.adapter.discovering
 
     readonly property var devices: {
-        if (!page.btOn || !Bluetooth.devices) return [];
+        if (!page.btOn || page.adapter === null || !Bluetooth.devices) return [];
         var vals = Bluetooth.devices.values;
         var out = [];
         for (var i = 0; i < vals.length; i++) {
             var d = vals[i];
             if (!d) continue;
-            if (d.connected || d.paired || d.bonded
+            if (d.connected || BtLink.isSaved(d)
                     || (d.name && d.name.length > 0)
                     || (d.deviceName && d.deviceName.length > 0)) out.push(d);
         }
         return out;
     }
     readonly property var connectedList: page.devices.filter(function (d) { return d.connected; })
-    readonly property var savedList: page.devices.filter(function (d) { return (d.paired || d.bonded) && !d.connected; })
-    readonly property var nearbyList: page.devices.filter(function (d) { return !d.paired && !d.bonded && !d.connected; })
+    readonly property var savedList: page.devices.filter(function (d) { return BtLink.isSaved(d) && !d.connected; })
+    readonly property var nearbyList: page.devices.filter(function (d) { return !BtLink.isSaved(d) && !d.connected; })
 
     readonly property var rows: {
         var out = [];
@@ -68,7 +68,7 @@ Column {
     function statusOf(d) {
         if (!d) return "";
         if (d.connected) return I18n.tr("Connected");
-        if (d.paired || d.bonded) return I18n.tr("Saved");
+        if (BtLink.isSaved(d)) return I18n.tr("Saved");
         return BtLink.typeLabel(d);
     }
     function link(d) {
@@ -77,7 +77,7 @@ Column {
         if (!/^([0-9A-Fa-f]{2}:){5}[0-9A-Fa-f]{2}$/.test(mac)) return;
         page.pairError = "";
         page.pairingAddr = mac;
-        pairProc.command = BtLink.linkCommand(mac);
+        pairProc.command = BtLink.linkCommand(mac, page.adapter);
         pairProc.running = false;
         pairProc.running = true;
     }
@@ -99,18 +99,27 @@ Column {
         id: pairProc
         command: []
         stdout: StdioCollector { id: pairOut }
+        stderr: StdioCollector { id: pairErr }
         onExited: (code) => {
             page.pairingAddr = "";
             if (code === 0) return;
-            var lines = String(pairOut.text || "").trim().split("\n");
-            page.pairError = lines.length > 0 && lines[lines.length - 1].length > 0
-                ? lines[lines.length - 1] : I18n.tr("Could not connect");
+            if (code === 127) {
+                page.pairError = I18n.tr("The Bluetooth helper is not installed.");
+                return;
+            }
+            var lines = String(pairOut.text + "\n" + pairErr.text).split("\n")
+                .map(line => line.trim()).filter(line => line.length > 0);
+            page.pairError = lines.length > 0 ? lines[lines.length - 1]
+                : I18n.tr("Could not connect");
         }
     }
 
     Component.onCompleted: BluetoothDiscovery.setDiscovering(page, page.adapter, true)
     Component.onDestruction: BluetoothDiscovery.setDiscovering(page, page.adapter, false)
     onBtOnChanged: BluetoothDiscovery.setDiscovering(page, page.adapter, page.btOn)
+    // a bluetoothd restart can keep the radio on through the CLI feed while the
+    // adapter object is replaced; scan again on the new one
+    onAdapterChanged: BluetoothDiscovery.setDiscovering(page, page.adapter, page.btOn)
 
     Item {
         width: parent.width
@@ -132,7 +141,7 @@ Column {
         K.QsSwitch {
             anchors { right: parent.right; verticalCenter: parent.verticalCenter }
             visible: BluetoothPower.available
-            value: page.adapter ? page.adapter.enabled : false
+            value: BluetoothPower.enabled
             onToggled: v => BluetoothPower.setEnabled(v)
         }
     }
@@ -253,7 +262,7 @@ Column {
                         K.QsAction {
                             // Only a device the adapter has actually saved can be forgotten; one
                             // merely seen nearby has no pairing to drop.
-                            visible: !!devRow.dev && (devRow.dev.paired || devRow.dev.bonded)
+                            visible: !!devRow.dev && BtLink.isSaved(devRow.dev)
                             enabled: !page.busy
                             destructive: true
                             text: I18n.tr("Forget")

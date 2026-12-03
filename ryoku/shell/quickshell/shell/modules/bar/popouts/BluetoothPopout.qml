@@ -26,15 +26,19 @@ Item {
     readonly property color inkDim: Theme.inkOn(Theme.effectiveSurface, Theme.onSurfaceVariant, 3.0)
     readonly property color line: Qt.rgba(root.ink.r, root.ink.g, root.ink.b, 0.14)
 
-    readonly property var adapter: Bluetooth.defaultAdapter
-    readonly property bool hasAdapter: root.adapter !== null
-    readonly property bool adapterOn: root.hasAdapter && root.adapter.enabled
+    readonly property var adapter: BluetoothPower.adapter
+    readonly property bool hasAdapter: BluetoothPower.available
+    readonly property bool adapterOn: BluetoothPower.enabled
     readonly property bool blocked: BluetoothPower.blocked
-    readonly property bool discovering: root.adapterOn && root.adapter.discovering
+    // a stopped service, a missing adapter and a powered-off radio are three
+    // different states; only a stopped service is repaired by Retry.
+    readonly property bool serviceDown: BluetoothPower.serviceDown
+    readonly property bool noAdapter: BluetoothPower.noAdapter
+    readonly property bool discovering: root.adapterOn && root.adapter !== null && root.adapter.discovering
 
-    readonly property var devices: (root.adapterOn && Bluetooth.devices) ? Bluetooth.devices.values : []
-    readonly property var known: root.devices.filter(d => d && (d.paired || d.bonded))
-    readonly property var found: root.devices.filter(d => d && !(d.paired || d.bonded) && d.name && d.name.length > 0)
+    readonly property var devices: root.adapterOn ? BluetoothPower.devices : []
+    readonly property var known: root.devices.filter(d => d && BtLink.isSaved(d))
+    readonly property var found: root.devices.filter(d => d && !BtLink.isSaved(d) && d.name && d.name.length > 0)
 
     property string focusAddr: ""
     readonly property var connectedDev: {
@@ -118,7 +122,7 @@ Item {
             return;
         root.busyAddr = d.address;
         root.errorText = "";
-        linkProc.command = BtLink.linkCommand(d.address);
+        linkProc.command = BtLink.linkCommand(d.address, root.adapter);
         linkProc.running = false;
         linkProc.running = true;
     }
@@ -283,7 +287,10 @@ Item {
             Text {
                 width: parent.width
                 horizontalAlignment: Text.AlignHCenter
-                text: root.blocked ? I18n.tr("Bluetooth is blocked") : I18n.tr("Bluetooth is off")
+                text: root.blocked ? I18n.tr("Bluetooth is blocked")
+                    : root.serviceDown ? I18n.tr("Bluetooth service is not running")
+                    : root.noAdapter ? I18n.tr("No Bluetooth adapter found")
+                    : I18n.tr("Bluetooth is off")
                 color: root.ink
                 font.family: Theme.fontPrimary
                 font.pixelSize: 12 * root.s
@@ -292,7 +299,10 @@ Item {
             PopoutAction {
                 anchors.horizontalCenter: parent.horizontalCenter
                 s: root.s
-                label: root.blocked ? I18n.tr("Unblock") : I18n.tr("Turn on")
+                visible: !root.noAdapter
+                label: root.blocked ? I18n.tr("Unblock")
+                    : root.serviceDown ? I18n.tr("Retry")
+                    : I18n.tr("Turn on")
                 onClicked: root.toggleAdapter()
             }
         }

@@ -8,6 +8,10 @@ import Quickshell.Io
 Singleton {
     id: root
 
+    // The live BlueZ adapter object, or null when Quickshell's BlueZ client has
+    // not answered yet. Power and device state fall back to the CLI feed, but a
+    // scan cannot be requested without a writable adapter object: when the
+    // client is dead the surfaces show the right state and cannot start a scan.
     readonly property var adapter: {
         if (!root.cliAvailable)
             return null;
@@ -23,6 +27,14 @@ Singleton {
     readonly property bool available: root.adapter !== null || root.cliAvailable || root.blocked
     readonly property bool blocked: root.softBlocked || root.hardBlocked
         || root.adapter?.state === BluetoothAdapterState.Blocked
+    // A machine can run bluetoothd with no adapter, so "no adapter" is not "no
+    // service". The existing bluetoothctl probe already separates the two: a
+    // live service without hardware answers "No default controller available",
+    // while a stopped service answers nothing at all. Keep service health on
+    // that probe instead of adding a second system read.
+    property bool serviceRunning: true
+    readonly property bool serviceDown: !root.serviceRunning && !root.blocked
+    readonly property bool noAdapter: root.serviceRunning && !root.available
     property bool cliAvailable: false
     property bool cliEnabled: false
     property bool softBlocked: false
@@ -71,6 +83,10 @@ Singleton {
                 root.cliAvailable = text.indexOf("Controller") >= 0
                     && text.indexOf("No default controller") < 0;
                 root.cliEnabled = /Powered:[^\\n]*yes/i.test(text);
+                // "No default controller" is a live service with no hardware;
+                // anything less than that is a service that did not answer.
+                root.serviceRunning = root.cliAvailable
+                    || text.indexOf("No default controller") >= 0;
             }
         }
     }

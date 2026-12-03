@@ -30,7 +30,7 @@ Item {
     readonly property bool connecting: root.present && (root.busy || root.pairing
         || root.device.state === BluetoothDeviceState.Connecting)
     readonly property bool disconnecting: root.present && root.device.state === BluetoothDeviceState.Disconnecting
-    readonly property bool paired: root.present && (root.device.paired || root.device.bonded)
+    readonly property bool paired: root.present && BtLink.isSaved(root.device)
     readonly property int battery: BtLink.batteryLevel(root.device)
     readonly property bool lowBattery: root.battery >= 0 && root.battery <= 20
 
