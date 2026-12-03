@@ -47,12 +47,18 @@ delivered() {
 # reported as an orphan instead of riding the wholesale swap.
 wm_delivered() {
 	local p="umbriel/${1#*/umbriel/}"
-	while :; do
+	# Walk named subpaths only. The bare "umbriel" ancestor is not a delivery
+	# reference: it matches pkgname=umbriel in the recipes and would credit an
+	# untracked file. The whole-tree copy is matched separately below.
+	while [[ $p == umbriel/* ]]; do
 		grep -Fq -e "$p" -e "ryoku/$p" "${sources[@]}" && return 0
-		[[ $p == umbriel/* ]] || break
 		p="$(dirname "$p")"
 	done
-	git ls-files --error-unmatch "$1" >/dev/null 2>&1 &&
+	# The whole-tree package copy only reaches a clean checkout, so a tracked
+	# file may ride it; an untracked file must not.
+	git ls-files --error-unmatch "$1" >/dev/null 2>&1 || return 1
+	grep -Fq 'ryoku/umbriel/.' "${sources[@]}" && return 0
+	grep -Fq 'cp -a "$here/../$wm_name/." "$staging/"' ryoku/shell/deploy.sh &&
 		grep -Fq 'cp -a "$here/../$wm_name/." "$staging/"' ryoku/shell/deploy.sh &&
 		grep -Fq 'ProviderUmbriel:' ryoku/wm/detect.go
 }

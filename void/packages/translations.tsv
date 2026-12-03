@@ -326,3 +326,6 @@ zsh	zsh	desktop
 zsh-autosuggestions	zsh-autosuggestions	desktop	
 zsh-history-substring-search	zsh-history-substring-search	desktop	
 zsh-syntax-highlighting	zsh-syntax-highlighting	desktop	
+umbriel	-	desktop	The Umbriel port ships on Arch and CachyOS only; Fedora and Void are out of scope.
+xdg-desktop-portal-umbriel	-	desktop	The Umbriel port ships on Arch and CachyOS only; Fedora and Void are out of scope.
+ryoku-desktop-umbriel	-	desktop	The Umbriel port ships on Arch and CachyOS only; Fedora and Void are out of scope.
