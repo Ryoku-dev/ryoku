@@ -27,6 +27,12 @@ BuildRequires:  libXcursor-devel
 BuildRequires:  libXfixes-devel
 BuildRequires:  mesa-libEGL-devel
 BuildRequires:  vulkan-headers
+# stage-package.sh builds ryomarket with cgo; these provide the C compiler and
+# the pkg-config modules its vendored Gio backend links against (egl,
+# xkbcommon-x11).
+BuildRequires:  gcc
+BuildRequires:  libglvnd-devel
+BuildRequires:  libxkbcommon-x11-devel
 Requires:       ryoku = %{epoch}:%{version}-%{release}
 Requires(post): ryoku = %{epoch}:%{version}-%{release}
 Requires:       ryoku-shell = %{epoch}:%{version}-%{release}
