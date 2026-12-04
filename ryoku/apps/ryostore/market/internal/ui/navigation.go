@@ -19,6 +19,7 @@ var navigationIcons = func() map[string]*widget.Icon {
 	for name, data := range map[string][]byte{
 		viewBrowse:   icons.ActionViewModule,
 		viewRyostore: icons.ActionExtension, viewPreferences: icons.ActionSettings,
+		viewInstalled: icons.ActionCheckCircle, viewUpdates: icons.ActionAutorenew,
 		"search": icons.ActionSearch, "collapse": icons.NavigationChevronLeft, "expand": icons.NavigationChevronRight,
 		"tree-open": icons.NavigationExpandMore, "tree-closed": icons.NavigationChevronRight,
 	} {
@@ -57,7 +58,7 @@ func (a *App) navigation(gtx layout.Context, compact bool) layout.Dimensions {
 					layout.Rigid(layout.Spacer{Width: 10}.Layout),
 					layout.Flexed(1, func(gtx layout.Context) layout.Dimensions {
 						gtx.Constraints.Min.Y = 0
-						return mediumLabel(a.theme, 11, "R Y O S T O R E", colors.subtle).Layout(gtx)
+						return mediumLabel(a.theme, 11, "R Y O M A R K E T", colors.subtle).Layout(gtx)
 					}),
 					layout.Rigid(func(gtx layout.Context) layout.Dimensions {
 						return a.navHeaderButton(gtx, "collapse", "Collapse navigation")
@@ -80,7 +81,7 @@ func (a *App) navigation(gtx layout.Context, compact bool) layout.Dimensions {
 				}
 				if a.navSearchFocus {
 					a.navSearchFocus = false
-					if a.view == viewBrowse && a.state.Data.ShowFlatpakSearch {
+					if a.view == viewBrowse && a.applicationsAvailable() {
 						a.query.Focus(gtx)
 					} else {
 						a.ryostoreView.query.Focus(gtx)
@@ -88,7 +89,7 @@ func (a *App) navigation(gtx layout.Context, compact bool) layout.Dimensions {
 				}
 				gtx.Constraints.Min.Y = gtx.Dp(36)
 				gtx.Constraints.Max.Y = gtx.Constraints.Min.Y
-				if a.view == viewBrowse && a.state.Data.ShowFlatpakSearch {
+				if a.view == viewBrowse && a.applicationsAvailable() {
 					return a.searchBox(gtx)
 				}
 				return a.ryostoreView.query.Layout(gtx, shapeTheme)
@@ -147,8 +148,13 @@ func (a *App) railAction(gtx layout.Context, click *widget.Clickable, id, name s
 				}
 				defer op.Offset(image.Pt(gtx.Dp(unit.Dp(2*hover)), 0)).Push(gtx.Ops).Pop()
 				number, title := "02", "P R E F E R E N C E S"
-				if id == viewBrowse {
-					number, title = "01", "F L A T P A K  A P P S"
+				switch id {
+				case viewBrowse:
+					number, title = "01", "A P P L I C A T I O N S"
+				case viewInstalled:
+					number, title = "", "Installed"
+				case viewUpdates:
+					number, title = "", "Updates"
 				}
 				return layout.Flex{Axis: layout.Horizontal, Alignment: layout.Middle}.Layout(gtx,
 					layout.Rigid(label(a.theme, 10, number, colors.dim).Layout),
@@ -161,6 +167,9 @@ func (a *App) railAction(gtx layout.Context, click *widget.Clickable, id, name s
 }
 
 func (a *App) shortcuts(gtx layout.Context) {
+	if a.welcome {
+		return
+	}
 	for {
 		e, ok := gtx.Event(key.Filter{Name: "1", Required: key.ModCtrl}, key.Filter{Name: "2", Required: key.ModCtrl}, key.Filter{Name: "F", Required: key.ModCtrl}, key.Filter{Name: "F", Required: key.ModCtrl | key.ModShift}, key.Filter{Name: key.NameReturn, Required: key.ModCtrl}, key.Filter{Name: ",", Required: key.ModCtrl}, key.Filter{Name: "\\", Required: key.ModCtrl}, key.Filter{Name: key.NameEscape}, key.Filter{Name: key.NameLeftArrow, Required: key.ModAlt}, key.Filter{Name: key.NameRightArrow, Required: key.ModAlt})
 		if !ok {
@@ -174,7 +183,7 @@ func (a *App) shortcuts(gtx layout.Context) {
 		case "1":
 			a.navigate(viewRyostore)
 		case "2":
-			if a.state.Data.ShowFlatpakSearch {
+			if a.applicationsAvailable() {
 				a.navigate(viewBrowse)
 			}
 		case key.NameReturn:
@@ -187,7 +196,7 @@ func (a *App) shortcuts(gtx layout.Context) {
 				}
 			}
 		case "F":
-			if a.view == viewBrowse && a.state.Data.ShowFlatpakSearch {
+			if a.view == viewBrowse && a.applicationsAvailable() {
 				a.collapsed = false
 				a.navigationExpanded = true
 				a.query.Focus(gtx)

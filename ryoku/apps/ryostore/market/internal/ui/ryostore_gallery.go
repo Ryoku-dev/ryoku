@@ -200,6 +200,9 @@ func (v *RyostoreView) catalogTile(gtx layout.Context, th *material.Theme, item 
 			width := gtx.Constraints.Max.X
 			return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
 				layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+					if marketCategory(v.category) == "colorschemes" && storeCover(item) == "" {
+						return layout.Dimensions{}
+					}
 					return v.previewIn(gtx, th, storeCover(item), image.Pt(width, max(gtx.Dp(110), width*9/16)), true)
 				}),
 				layout.Rigid(func(gtx layout.Context) layout.Dimensions {

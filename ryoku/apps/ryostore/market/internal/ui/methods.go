@@ -49,6 +49,9 @@ func methodDescription(kind model.ProviderKind) string {
 }
 
 func (a *App) methodAvailable(variant model.Variant) bool {
+	if !a.marketProviderAllowed(variant.Kind) {
+		return false
+	}
 	if variant.Kind == model.ProviderNixConfig {
 		return a.selected == model.DistroNixOS
 	}
@@ -58,6 +61,9 @@ func (a *App) methodAvailable(variant model.Variant) bool {
 func (a *App) preferenceAvailable(kind model.ProviderKind) bool {
 	if kind == "" {
 		return true
+	}
+	if !a.marketProviderAllowed(kind) {
+		return false
 	}
 	if kind == model.ProviderNixConfig {
 		return a.selected == model.DistroNixOS

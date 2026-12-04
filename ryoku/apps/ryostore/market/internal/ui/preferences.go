@@ -14,9 +14,21 @@ func (a *App) preferences(gtx layout.Context) layout.Dimensions {
 		layout.Flexed(1, func(gtx layout.Context) layout.Dimensions {
 			sections := []layout.Widget{
 				func(gtx layout.Context) layout.Dimensions {
+					return a.settingsGroup(gtx, "Marketplace setup", func(gtx layout.Context) layout.Dimensions {
+						click := a.storeNavButton("setup:reset")
+						if click.Clicked(gtx) && !a.busy && !a.scanBusy && !a.catalogLoading && (a.ryostoreView == nil || !a.ryostoreView.busy) {
+							a.beginMarketSetup()
+						}
+						return button(a.theme, click, "Change marketplace choices", false).Layout(gtx)
+					})
+				},
+				func(gtx layout.Context) layout.Dimensions {
 					return a.settingsGroup(gtx, "Appearance", label(a.theme, unit.Sp(12), "RyoMarket follows your Ryoku desktop appearance. Change the design and colours in Settings.", colors.subtle).Layout)
 				},
 				func(gtx layout.Context) layout.Dimensions {
+					if !a.nixMarket() {
+						return layout.Dimensions{}
+					}
 					return a.settingsGroup(gtx, "Optional Flatpak catalogue", func(gtx layout.Context) layout.Dimensions {
 						a.flatpakSearch.Label = "Show Flatpak apps"
 						return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
@@ -33,6 +45,9 @@ func (a *App) preferences(gtx layout.Context) layout.Dimensions {
 					})
 				},
 				func(gtx layout.Context) layout.Dimensions {
+					if !a.applicationsAvailable() {
+						return layout.Dimensions{}
+					}
 					return a.settingsGroup(gtx, "Installation", a.providerPreferences)
 				},
 			}
@@ -175,47 +190,6 @@ func (a *App) skipOnboarding() {
 	a.navigate(viewRyostore)
 }
 
-func (a *App) onboarding(gtx layout.Context) layout.Dimensions {
-	return layout.UniformInset(unit.Dp(28)).Layout(gtx, func(gtx layout.Context) layout.Dimensions {
-		return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
-			layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-				if a.skipWelcome.Clicked(gtx) {
-					a.skipOnboarding()
-				}
-				return layout.Flex{Axis: layout.Horizontal, Alignment: layout.Middle}.Layout(gtx, layout.Flexed(1, func(gtx layout.Context) layout.Dimensions { return a.brand(gtx, false) }), layout.Rigid(button(a.theme, &a.skipWelcome, "Skip setup", false).Layout))
-			}),
-			layout.Flexed(1, func(gtx layout.Context) layout.Dimensions {
-				return layout.Center.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
-					gtx.Constraints.Max.X = min(gtx.Constraints.Max.X, gtx.Dp(unit.Dp(850)))
-					gtx.Constraints.Min.X = gtx.Constraints.Max.X
-					return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
-						layout.Rigid(label(a.theme, unit.Sp(12), "Installation", colors.subtle).Layout),
-						layout.Rigid(layout.Spacer{Height: unit.Dp(12)}.Layout),
-						layout.Rigid(heading(a.theme, unit.Sp(29), "Choose your preferred method", colors.bright).Layout),
-						layout.Rigid(layout.Spacer{Height: unit.Dp(20)}.Layout),
-						layout.Rigid(a.providerPreferences),
-						layout.Rigid(layout.Spacer{Height: unit.Dp(16)}.Layout),
-						layout.Rigid(label(a.theme, unit.Sp(12), "The selected method is used where supported. Nothing is installed during setup. Appearance follows your Ryoku desktop.", colors.subtle).Layout),
-						layout.Rigid(layout.Spacer{Height: unit.Dp(22)}.Layout),
-						layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-							if a.welcomeContinue.Clicked(gtx) {
-								a.advanceOnboarding()
-							}
-							return button(a.theme, &a.welcomeContinue, "Start exploring", true).Layout(gtx)
-						}),
-						layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-							if !a.statusBad {
-								return layout.Dimensions{}
-							}
-							return label(a.theme, unit.Sp(12), a.status, colors.bad).Layout(gtx)
-						}),
-					)
-				})
-			}),
-		)
-	})
-}
-
 func (a *App) advanceOnboarding() {
-	a.saveAppearance()
+	a.advanceMarketSetup()
 }

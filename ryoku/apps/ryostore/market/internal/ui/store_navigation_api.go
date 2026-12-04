@@ -18,11 +18,16 @@ import (
 	"gioui.org/widget"
 )
 
-// openStoreCategory returns to the single subshell catalogue view.
-func (a *App) openStoreCategory() {
+// openStoreCategory returns to the default desktop catalogue.
+func (a *App) openStoreCategory() { a.selectStoreCategory("subshells") }
+
+func (a *App) selectStoreCategory(category string) {
 	v := a.ryostoreView
 	query, installed := v.query.Text(), v.installedOnly.Value
-	v.Open("")
+	if v.busy {
+		return
+	}
+	v.Open(category)
 	v.query.SetText(query)
 	v.installedOnly.Value = installed
 	v.batchPending = false
@@ -42,15 +47,31 @@ func (a *App) storeNavButton(id string) *widget.Clickable {
 }
 
 func (a *App) storeNavigation(gtx layout.Context, compact bool) layout.Dimensions {
+	if !a.customisationsAvailable() {
+		return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
+			layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+				return a.softwareNavRow(gtx, compact, viewBrowse, "Applications")
+			}),
+			layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+				return a.softwareNavRow(gtx, compact, viewInstalled, "Installed")
+			}),
+			layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+				return a.softwareNavRow(gtx, compact, viewUpdates, "Updates")
+			}),
+		)
+	}
 	v := a.ryostoreView
 	opened := !compact && !a.storeTreeClosed
 	unfold := a.navMotion.Value(gtx, "store:unfold", opened, 260*time.Millisecond, a.reducedMotion.Value)
 	count := 1
 	if !compact && unfold > 0 {
-		count++
+		count += len(marketCategories)
 	}
-	if a.state.Data.ShowFlatpakSearch {
+	if a.applicationsAvailable() {
 		count++
+		if a.applicationsAvailable() && !compact && a.view != viewRyostore && a.view != viewPreferences {
+			count += 2
+		}
 	}
 	return a.navigationScroll.Layout(gtx, &a.navigationList, count, func(gtx layout.Context, index int) layout.Dimensions {
 		if index == 0 {
@@ -86,11 +107,12 @@ func (a *App) storeNavigation(gtx layout.Context, compact bool) layout.Dimension
 			}
 			return a.storeFolderRow(gtx, click, compact, opened)
 		}
-		if !compact && unfold > 0 && index == 1 {
-			id, name, n := "subshells", "Subshells", len(v.catalog.Items)
+		if !compact && unfold > 0 && index <= len(marketCategories) {
+			category := marketCategories[index-1]
+			id, name, n := category.id, category.label, len(marketItems(v.catalog.Items, category.id))
 			click := a.storeNavButton("store:category:" + id)
 			if click.Clicked(gtx) {
-				a.openStoreCategory()
+				a.selectStoreCategory(id)
 				gtx.Execute(op.InvalidateCmd{})
 			}
 			for {
@@ -104,7 +126,7 @@ func (a *App) storeNavigation(gtx layout.Context, compact bool) layout.Dimension
 					gtx.Execute(op.InvalidateCmd{})
 				}
 			}
-			selected := a.view == viewRyostore && !v.showingSources
+			selected := a.view == viewRyostore && !v.showingSources && marketCategory(v.category) == id
 			height := int(float32(gtx.Dp(30)) * unfold)
 			if height == 0 {
 				return layout.Dimensions{}
@@ -114,12 +136,23 @@ func (a *App) storeNavigation(gtx layout.Context, compact bool) layout.Dimension
 			a.storeCategoryRow(gtx, click, id, name, n, selected)
 			return layout.Dimensions{Size: image.Pt(gtx.Constraints.Max.X, height)}
 		}
-		click := a.storeNavButton(viewBrowse)
+		appIndex := index - 1
+		if !compact && unfold > 0 {
+			appIndex -= len(marketCategories)
+		}
+		view, title := viewBrowse, "Applications"
+		if appIndex == 1 {
+			view, title = viewInstalled, "Installed"
+		}
+		if appIndex == 2 {
+			view, title = viewUpdates, "Updates"
+		}
+		click := a.storeNavButton(view)
 		if click.Clicked(gtx) {
-			a.navigate(viewBrowse)
+			a.navigate(view)
 			gtx.Execute(op.InvalidateCmd{})
 		}
-		return a.railAction(gtx, click, viewBrowse, "Flatpak apps", compact, a.view == viewBrowse)
+		return a.railAction(gtx, click, view, title, compact, a.view == view)
 	})
 }
 
@@ -171,7 +204,7 @@ func (a *App) storeFolderRow(gtx layout.Context, click *widget.Clickable, compac
 						return layout.Dimensions{Size: image.Pt(gtx.Constraints.Max.X, y)}
 					}),
 					layout.Rigid(layout.Spacer{Width: 8}.Layout),
-					layout.Rigid(label(a.theme, 10, "1", colors.dim).Layout),
+					layout.Rigid(label(a.theme, 10, fmt.Sprint(len(marketCategories)), colors.dim).Layout),
 				)
 			})
 		})
