@@ -434,6 +434,28 @@ func TestRebindsKdlValidates(t *testing.T) {
 
 // copyNiriTree copies the flat shipped niri config tree so the test can drop its
 // own settings.kdl and rebinds.kdl beside the real includes.
+func TestOniMouseAndKeyboardBindings(t *testing.T) {
+	chord, ok := toNiriChord("ALT + mouse:273")
+	if !ok || chord != "Alt+MouseRight" {
+		t.Fatalf("Oni mouse chord: %q, %t", chord, ok)
+	}
+	for id, method := range map[string]string{"shell.oni": "open", "shell.oniMouse": "point"} {
+		if shippedBinds()[id].action != `spawn "ryoku-shell" "ipc" "call" "oni" "`+method+`"` {
+			t.Fatalf("missing Oni action for %s", id)
+		}
+	}
+}
+
+func TestOniRightAltBinding(t *testing.T) {
+	chord, ok := toNiriChord("ALT + Alt_R")
+	if !ok || chord != "Alt+Alt_R" {
+		t.Fatalf("Oni tap chord: %q, %t", chord, ok)
+	}
+	if got := shippedBinds()["shell.oniTap"].action; got != `spawn "ryoku-shell" "ipc" "call" "oni" "tap"` {
+		t.Fatalf("Oni tap action: %q", got)
+	}
+}
+
 func copyNiriTree(t *testing.T, src, dst string) {
 	t.Helper()
 	if err := os.MkdirAll(dst, 0o755); err != nil {

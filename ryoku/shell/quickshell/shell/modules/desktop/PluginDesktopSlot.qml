@@ -3,7 +3,7 @@ import QtQuick
 import QtQuick.Effects
 import Lithic as L
 import Ryoku.PluginKit.Singletons
-import "Singletons"
+import shell.modules.desktop.Singletons
 import "../stage/Singletons" as StageCfg
 import "../stage/StageGesture.js" as Gesture
 

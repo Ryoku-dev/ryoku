@@ -285,6 +285,9 @@ func cardAccountStatus(ctx context.Context) (any, error) {
 	}
 	server, token, e := cardAccountAccess(ctx)
 	if e != nil {
+		if errors.Is(e, cardAccountUnavailable) {
+			return map[string]any{"state": "unavailable", "message": e.Error()}, nil
+		}
 		return map[string]any{"state": "signed_out", "server": server, "message": e.Error()}, nil
 	}
 	var identity cardAccountIdentity

@@ -34,8 +34,9 @@ type frameEntry struct {
 }
 
 type wallFrame struct {
-	Default frameEntry            `json:"default"`
-	Outputs map[string]frameEntry `json:"outputs"`
+	Default frameEntry                 `json:"default"`
+	Outputs map[string]frameEntry      `json:"outputs"`
+	Layouts map[string]wallpaperLayout `json:"layouts,omitempty"`
 }
 
 type wallSurface struct {
@@ -43,6 +44,7 @@ type wallSurface struct {
 	seq     int64
 	def     frameEntry
 	outputs map[string]frameEntry
+	layouts map[string]wallpaperLayout
 	topic   *stateTopic
 }
 
@@ -51,7 +53,7 @@ func newWallSurface() *wallSurface {
 }
 
 func (w *wallSurface) publishLocked() {
-	f := wallFrame{Default: w.def, Outputs: map[string]frameEntry{}}
+	f := wallFrame{Default: w.def, Outputs: map[string]frameEntry{}, Layouts: w.layouts}
 	for k, v := range w.outputs {
 		f.Outputs[k] = v
 	}

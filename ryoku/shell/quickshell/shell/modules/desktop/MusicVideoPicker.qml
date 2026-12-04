@@ -2,7 +2,7 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import Qt.labs.folderlistmodel
 import Quickshell
-import "Singletons"
+import shell.modules.desktop.Singletons
 import "music"
 import Ryoku.Ui.Singletons
 

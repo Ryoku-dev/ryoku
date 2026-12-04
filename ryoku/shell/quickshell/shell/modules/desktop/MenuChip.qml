@@ -1,6 +1,6 @@
 pragma ComponentBehavior: Bound
 import QtQuick
-import "Singletons"
+import shell.modules.desktop.Singletons
 import Ryoku.Ui.Singletons
 
 // A choice keeps the ryogami inversion language while allowing its label to

@@ -26,6 +26,7 @@ import (
 const cardAccountGrant = "urn:ietf:params:oauth:grant-type:device_code"
 
 var cardAccountHTTP = &http.Client{Timeout: 20 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
+var cardAccountUnavailable = errors.New("The Account service could not be reached")
 
 func cardAccountOrigin(raw string) (string, error) {
 	u, e := url.Parse(raw)
@@ -262,7 +263,7 @@ func cardAccountRequest(ctx context.Context, method, endpoint, token, contentTyp
 	req.Header.Set("Accept", "application/json")
 	res, e := cardAccountHTTP.Do(req)
 	if e != nil {
-		return 0, errors.New("The Account service could not be reached")
+		return 0, cardAccountUnavailable
 	}
 	defer res.Body.Close()
 	raw, e := readBounded(res.Body, 256<<10)
@@ -440,6 +441,9 @@ func cardAccountAccess(ctx context.Context) (string, string, error) {
 		defer stop()
 		var answer cardAccountToken
 		status, err := cardAccountForm(renewCtx, r.Endpoint, url.Values{"grant_type": {"refresh_token"}, "refresh_token": {r.Refresh}, "client_id": {r.ClientID}}, &answer)
+		if errors.Is(err, cardAccountUnavailable) {
+			return err
+		}
 		if err != nil || status != 200 || answer.Access == "" || cardAccountTTL(answer.Expires) == 0 {
 			if answer.Error == "invalid_grant" || answer.Error == "invalid_client" {
 				_ = cardAccountSecret(renewCtx, server, "clear", "tokens", nil, nil)

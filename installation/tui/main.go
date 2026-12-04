@@ -930,17 +930,19 @@ type model struct {
 	variant  string
 
 	state string // intro|transition|wizard|install|done|failed
+	dry   bool
 	phase int
 	frame int
 	help  bool
 
-	hwOK         bool   // hardware detected & classified
-	hwHybrid     bool   // hybrid iGPU+dGPU present → ask GPU mode
-	hwBIOS       bool   // legacy BIOS boot; Void supports whole-disk BIOS installs
-	hwSecureBoot bool   // Secure Boot on → block Review where Limine boots (it is unsigned)
-	diskHint     string // set when no installable disk was found (VMD / generic message)
-	doneSel      int    // reboot / poweroff / shell
-	exitAction   string // done screen choice: "reboot" | "poweroff" | "" (exit to shell)
+	hwOK                     bool   // hardware detected & classified
+	hwHybrid                 bool   // hybrid iGPU+dGPU present → ask GPU mode
+	hwBIOS                   bool   // legacy BIOS boot; Void supports whole-disk BIOS installs
+	hwSecureBoot             bool   // Secure Boot on → block Review where Limine boots (it is unsigned)
+	diskHint                 string // set when no installable disk was found (VMD / generic message)
+	reviewPage, reviewScroll int
+	doneSel                  int    // reboot / poweroff / shell
+	exitAction               string // done screen choice: "reboot" | "poweroff" | "" (exit to shell)
 
 	diskDev                                      string // chosen target disk
 	diskTotal                                    int    // its size in GiB (layout math)
@@ -1052,6 +1054,7 @@ func newModel() model {
 		flow:     stepsForVariant(variant),
 		picks:    map[string]string{},
 		state:    "intro",
+		dry:      os.Getenv("RYOKU_DRYRUN") != "",
 		introSpr: harmonica.NewSpring(harmonica.FPS(30), 3.4, 1.0),
 		transSpr: harmonica.NewSpring(harmonica.FPS(30), 5.5, 0.85),
 		enterSpr: harmonica.NewSpring(harmonica.FPS(30), 7.0, 0.9),
@@ -1352,6 +1355,13 @@ func (m model) onKey(k string) (tea.Model, tea.Cmd) {
 	case "install":
 		return m, nil
 	case "done":
+		if m.dry {
+			if k == "enter" || k == "q" {
+				m.exitAction = "shell"
+				return m, tea.Quit
+			}
+			return m, nil
+		}
 		switch k {
 		case "up", "k":
 			m.doneSel = clamp(m.doneSel-1, 0, 2)
@@ -1494,6 +1504,9 @@ func (m model) onKey(k string) (tea.Model, tea.Cmd) {
 					m.advance()
 				} else {
 					m.input, m.netErr = "", i18n.T("could not connect (wrong passphrase?)")
+					if m.dry {
+						m.netErr = i18n.T("Wi-Fi connections are disabled during a dry run.")
+					}
 				}
 			default:
 				m.netErr = ""
@@ -1538,6 +1551,24 @@ func (m model) onKey(k string) (tea.Model, tea.Cmd) {
 			m.editInput(k, &m.input)
 		}
 	case kConfirm:
+		if s.key == "review" && m.wipeStage == 0 {
+			switch k {
+			case "[", "pgup":
+				m.reviewPage = (m.reviewPage + 2) % 3
+				m.reviewScroll = 0
+				return m, nil
+			case "]", "pgdown":
+				m.reviewPage = (m.reviewPage + 1) % 3
+				m.reviewScroll = 0
+				return m, nil
+			case "up", "k":
+				m.reviewScroll = max(0, m.reviewScroll-1)
+				return m, nil
+			case "down", "j":
+				m.reviewScroll = min(m.reviewScroll+1, max(0, len(m.reviewSectionRows())-m.reviewSectionVisible()))
+				return m, nil
+			}
+		}
 		if s.key == "gaming" && m.gamingUnavailableReason() != "" {
 			m.yes = false
 			if k == "enter" {
@@ -2266,7 +2297,7 @@ func (m *model) appsKey(k string) {
 // appsFixScroll keeps the cursor inside the visible window, oldest-style:
 // pull the offset up when the cursor escapes above, slide it down below.
 func (m *model) appsFixScroll() {
-	vis := m.listRows() - 2 // the step keeps two intro lines above the list
+	vis := m.listRows() - 6 // leave room for the selected description
 	if vis < 3 {
 		vis = 3
 	}
@@ -2283,8 +2314,9 @@ func (m *model) appsFixScroll() {
 
 func (m model) appsBody(inner int) string {
 	var b strings.Builder
+	b.WriteString(bold(cBrand, i18n.T("Choose your apps")) + "\n" + fg(cSub, i18n.T("Space selects · required tools stay on")) + "\n\n")
 	rows := m.appsRows()
-	vis := m.listRows() - 2
+	vis := m.listRows() - 6
 	if vis < 3 {
 		vis = 3
 	}
@@ -2316,11 +2348,11 @@ func (m model) appsBody(inner int) string {
 		case on:
 			box = fg(cGreen, "[x] ")
 			name = fg(cText, ar.Name)
-			tag = fg(cDim, i18n.T("keep"))
+			tag = fg(cDim, i18n.T("selected"))
 		default:
 			box = fg(cDim, "[ ] ")
 			name = fg(cSub, ar.Name)
-			tag = fg(cRed, i18n.T("remove"))
+			tag = fg(cDim, i18n.T("skip"))
 		}
 		gut := 2 + 4 + labelW + 1 + dw(tag)
 		sub := ""
@@ -2332,6 +2364,11 @@ func (m model) appsBody(inner int) string {
 			sub = "  " + fg(cDim, truncW(text, avail))
 		}
 		b.WriteString(prefix + box + padTo(name, labelW) + " " + padTo(tag, dw(i18n.T("REQUIRED"))) + sub + "\n")
+	}
+	if m.alsel >= 0 && m.alsel < len(rows) && rows[m.alsel].kind == "app" {
+		if selected, ok := appRowByIDForVariant(m.variant, rows[m.alsel].id); ok && selected.Sub != "" {
+			b.WriteString("\n" + sty().Foreground(cSub).Width(inner).Render(selected.Sub) + "\n")
+		}
 	}
 	if m.inputErr != "" {
 		b.WriteString(fg(cYell, "⚠ "+m.inputErr) + "\n")
@@ -2348,7 +2385,7 @@ func (m model) appsBody(inner int) string {
 			removable++
 		}
 	}
-	b.WriteString("\n" + fg(cDim, i18n.Tf("%d of %d apps removed", dropped, removable)))
+	b.WriteString("\n" + fg(cDim, i18n.Tf("%d selected · %d skipped", removable-dropped, dropped)))
 	return strings.TrimRight(b.String(), "\n")
 }
 
@@ -2363,6 +2400,9 @@ func (m model) appsBody(inner int) string {
 func (m model) reviewBlockReason() string {
 	if m.secureBootBlocked() {
 		return i18n.T("Secure Boot is enabled -- disable Secure Boot in firmware setup (Limine is unsigned), then reboot the installer.")
+	}
+	if !m.netOnline && len(installerChoicesForVariant(m.variant).SelectedDownloads(m.componentSelections())) > 0 {
+		return i18n.T("Selected optional downloads need an internet connection. Connect or deselect them.")
 	}
 	if !m.netOnline && !m.hasOfflineRepo() {
 		return i18n.T("No internet connection, and this image has no offline package set. Go back to the Network step to connect.")
@@ -2741,7 +2781,11 @@ func (m model) frameWithFooter(body, footer string) string {
 			}
 			foot = lipgloss.PlaceHorizontal(m.w, lipgloss.Center, msg)
 		case "done":
-			foot = lipgloss.PlaceHorizontal(m.w, lipgloss.Center, keyHint("↑↓", i18n.T("choose"))+fg(cDim, "    ")+keyHint("enter", i18n.T("confirm"))+fg(cDim, "    ")+keyHint("q", i18n.T("quit")))
+			if m.dry {
+				foot = lipgloss.PlaceHorizontal(m.w, lipgloss.Center, keyHint("enter / q", i18n.T("exit")))
+			} else {
+				foot = lipgloss.PlaceHorizontal(m.w, lipgloss.Center, keyHint("↑↓", i18n.T("choose"))+fg(cDim, "    ")+keyHint("enter", i18n.T("confirm"))+fg(cDim, "    ")+keyHint("q", i18n.T("quit")))
+			}
 		case "failed":
 			foot = lipgloss.PlaceHorizontal(m.w, lipgloss.Center, keyHint("r", i18n.T("retry"))+fg(cDim, "    ")+keyHint("q", i18n.T("quit")))
 		}
@@ -2767,6 +2811,9 @@ func (m model) header() string {
 	var b string
 	if m.fit.smallHeader {
 		b = wordmark(false)
+		if m.dry {
+			b += "  " + i18n.T("[dry run]")
+		}
 		if m.state == "wizard" {
 			b += "  " + m.headerProgress()
 		}
@@ -2774,7 +2821,11 @@ func (m model) header() string {
 	}
 	b = lipgloss.JoinVertical(lipgloss.Center, smallBanner(m.phase)...)
 	if !m.fit.noTagline {
-		b = lipgloss.JoinVertical(lipgloss.Center, b, fg(cSub, i18n.T("for the sake of power & beauty")))
+		tagline := i18n.T("for the sake of power & beauty")
+		if m.dry {
+			tagline = i18n.T("Dry run")
+		}
+		b = lipgloss.JoinVertical(lipgloss.Center, b, fg(cSub, tagline))
 	}
 	if m.state == "wizard" {
 		b = lipgloss.JoinVertical(lipgloss.Center, b, m.headerProgress())
@@ -2890,16 +2941,7 @@ func (m model) viewWizard() string {
 			c.WriteString(sty().Foreground(cSub).Width(inner).Render(d) + "\n")
 		}
 	case s.kind == kConfirm && s.key == "review":
-		// The step numbers live in the rail, so the hint only promises them when the
-		// rail is actually on screen; a tight grid drops the hint altogether.
-		hint := "\n" + fg(cDim, i18n.T("press 1-9 to edit a step (numbered in the rail)"))
-		switch {
-		case m.fit.tightCard:
-			hint = ""
-		case m.fit.noRail:
-			hint = "\n" + fg(cDim, i18n.T("press 1-9 to edit a step"))
-		}
-		c.WriteString(m.reviewBody(inner) + "\n\n" + m.confirmButtons() + hint)
+		c.WriteString(m.reviewSectionBody(inner) + "\n" + m.confirmButtons())
 	case s.kind == kPartition:
 		c.WriteString(m.partBody(inner))
 	case s.kind == kApps:
@@ -3761,6 +3803,12 @@ func (m model) viewCentered() string {
 }
 
 func (m model) viewDone() string {
+	if m.dry {
+		return lipgloss.JoinVertical(lipgloss.Center,
+			bold(cGreen, i18n.T("Dry run complete")), "",
+			fg(cText, i18n.T("No installation was performed.")), "",
+			fg(cSub, i18n.T("Press Enter or q to exit.")))
+	}
 	user := m.picks["username"]
 	if user == "" {
 		user = "you"
@@ -3868,6 +3916,8 @@ func (m model) footer() string {
 		parts = append(parts, keyHint("enter", i18n.T("select")), keyHint("?", i18n.T("help")), keyHint("esc", i18n.T("back")), keyHint("q", i18n.T("quit")))
 	case s.kind == kInput:
 		parts = []string{keyHint("type", i18n.T("edit")), keyHint("enter", i18n.T("accept")), keyHint("esc", i18n.T("back")), keyHint("q", i18n.T("quit"))}
+	case s.kind == kConfirm && s.key == "review":
+		parts = []string{keyHint("[ ]", i18n.T("section")), keyHint("↑↓", i18n.T("scroll")), keyHint("←→", i18n.T("choose")), keyHint("enter", i18n.T("confirm")), keyHint("esc", i18n.T("back"))}
 	case s.kind == kConfirm && s.key == "encryption" && m.encStage > 0:
 		parts = []string{keyHint("type", i18n.T("passphrase")), keyHint("enter", i18n.T("next")), keyHint("esc", i18n.T("cancel"))}
 	case s.kind == kConfirm:

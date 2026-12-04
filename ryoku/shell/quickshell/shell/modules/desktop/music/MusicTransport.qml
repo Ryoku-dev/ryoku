@@ -1,6 +1,6 @@
 pragma ComponentBehavior: Bound
 import QtQuick
-import "../Singletons"
+import shell.modules.desktop.Singletons
 import "../../../components"
 
 // The three moves: reverse, play or pause, skip. Play/pause wears the sleeve's

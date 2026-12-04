@@ -1,7 +1,8 @@
 # The store
 
-RyoStore discovers and installs optional desktop content. Ryoku Settings selects
-and configures it. Installing a subshell or component never activates it.
+RyoMarket brings desktop content and software into one store. The desktop
+catalogue uses the `ryostore` backend; Ryoku Settings selects and configures
+installed designs. Installing a subshell or component never activates it.
 The core ships Orpheus and Kairos; optional designs belong to their Store
 packages and load through generic hosts.
 
@@ -14,9 +15,9 @@ packages and load through generic hosts.
   plugins, Fastfetch presets/emblems and Vesktop themes. Each category has a
   registry and an owning provider.
 - Nacre, Obi, Sumi, old rices, Ryotunes skins, decor/launcher artwork and
-  application/tool installation offerings and account profiles are retired. Their new browse and
-  install routes are removed. Old receipt-owned products remain removable;
-  package-manager-owned applications are removed through their package manager.
+  account profiles are retired from the desktop catalogue. Old receipt-owned
+  products remain removable; package-manager-owned applications are removed
+  through their package manager.
 - **Decor** groups Fastfetch presets and emblems. Developer tools inside the
   repositories remain source tooling, not products to install.
 

@@ -11,6 +11,7 @@ PanelWindow {
     readonly property bool busy: Settings.busy || riceShare.busy || riceWorkshop.busy
     property var _screen: null
     property bool _showPending: false
+    property bool layoutEditorOpen: false
     property int _showRequest: 0
 
     screen: picker._screen
@@ -52,6 +53,7 @@ PanelWindow {
         ++picker._showRequest
         picker._showPending = false
         picker.shown = false
+        picker.layoutEditorOpen = false
     }
     function toggle() {
         if (picker.shown || picker._showPending)
@@ -133,7 +135,7 @@ PanelWindow {
         id: content
         anchors.fill: parent
         focus: true
-        Keys.onPressed: (event) => keymap.handleKey(event)
+        Keys.onPressed: (event) => { if (!picker.layoutEditorOpen) keymap.handleKey(event) }
 
         Rectangle {
             anchors.fill: parent
@@ -195,6 +197,42 @@ PanelWindow {
         Multipicker { anchors.fill: parent; state: pickerState }
         SceneBackdrop { anchors.fill: parent; state: pickerState }
         SheetHost { anchors.fill: parent; state: pickerState }
+        Rectangle {
+            anchors.right: parent.right
+            anchors.bottom: parent.bottom
+            anchors.margins: 24 * Theme.scale
+            width: layoutButton.implicitWidth + 28 * Theme.scale
+            height: 42 * Theme.scale
+            radius: height / 2
+            color: Theme.surface
+            border.color: Theme.outline
+            visible: picker.shown && pickerState.sheet === "" && !picker.layoutEditorOpen
+            Text {
+                id: layoutButton
+                anchors.centerIn: parent
+                text: I18n.tr("Wallpaper layout")
+                color: Theme.surfaceText
+                font.family: Theme.sans
+                font.pixelSize: Theme.fontBase
+            }
+            MouseArea { anchors.fill: parent; onClicked: picker.layoutEditorOpen = true }
+        }
+        Item {
+            anchors.fill: parent
+            visible: picker.layoutEditorOpen
+            Rectangle { anchors.fill: parent; color: "#99000000" }
+            MouseArea { anchors.fill: parent; onClicked: picker.layoutEditorOpen = false }
+            Loader {
+                anchors.centerIn: parent
+                width: Math.min(parent.width - 40, 720 * Theme.scale)
+                height: Math.min(parent.height - 40, 660 * Theme.scale)
+                active: picker.layoutEditorOpen
+                sourceComponent: LayoutEditor {
+                    initialOutput: pickerState.monitor
+                    onCloseRequested: picker.layoutEditorOpen = false
+                }
+            }
+        }
         ToastLayer { id: toastLayer; anchors.fill: parent; state: pickerState }
 
         Keymap { id: keymap; state: pickerState }

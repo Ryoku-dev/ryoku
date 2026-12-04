@@ -34,6 +34,7 @@ Item {
 
     signal copyRequested(string path)
     signal saveRequested(string path)
+    signal exportFailed()
     signal pickImageRequested()
     signal closeRequested()
 
@@ -258,8 +259,8 @@ Item {
     }
 
     // ---- export ----
-    readonly property string exportTmp: "/tmp/ryoshot-beautified.png"
-    readonly property string rawTmp: "/tmp/ryoshot-beautified-raw.png"
+    readonly property string exportTmp: (Quickshell.env("XDG_RUNTIME_DIR") || "/tmp") + "/ryoshot-beautified.png"
+    readonly property string rawTmp: (Quickshell.env("XDG_RUNTIME_DIR") || "/tmp") + "/ryoshot-beautified-raw.png"
     property var exportStyle: ({})
     property var exportDone: null
     property string exportPath: ""
@@ -285,6 +286,7 @@ Item {
         studio.busy = false;
         var cb = studio.exportDone;
         studio.exportDone = null;
+        if (!ok) studio.exportFailed();
         if (cb) cb(ok);
     }
     function exportAttempt() {

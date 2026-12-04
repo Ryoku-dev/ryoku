@@ -84,6 +84,10 @@ equal(R.sections({ query: "", commands, downloads: [], labels }).map(s => s.id),
 const typed = R.sections({ query: "down", commands, labels });
 equal(typed.map(s => s.id), ["results", "fallbacks"], "typing filters commands and closes with the fallback");
 equal(typed[1].rows.map(r => [r.target, r.text]), [["web", "down"]], "the fallback carries the text");
+const oniTyped = R.sections({ query: "what uses disk space", commands: [], oni: true, labels });
+equal(oniTyped[0].rows.map(r => [r.target, r.text]), [["machine", "what uses disk space"], ["web", "what uses disk space"]], "Oni is the direct action while web remains available");
+equal(R.sections({ query: "2+2", commands: [], oni: true, calc: { expr: "2+2", result: "4" }, labels })[0].rows[0].kind, "calc", "a calculation still leads when Oni is enabled");
+equal(R.sections({ query: "example.com/file", commands: [], oni: true, link: R.detectLink("example.com/file"), labels })[0].rows[0].kind, "link", "a download still leads when Oni is enabled");
 
 const linked = R.sections({ query: "https://example.com/a.zip", commands, link: R.detectLink("https://example.com/a.zip"), labels });
 equal([linked[0].id, linked[0].title, linked[0].rows[0].kind], ["top", "Link", "link"], "a link leads the list");

@@ -1,5 +1,5 @@
 import QtQuick
-import "../Singletons"
+import shell.modules.desktop.Singletons
 
 Rectangle {
     id: root

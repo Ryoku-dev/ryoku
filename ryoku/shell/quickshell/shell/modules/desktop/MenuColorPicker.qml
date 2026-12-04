@@ -1,6 +1,6 @@
 pragma ComponentBehavior: Bound
 import QtQuick
-import "Singletons"
+import shell.modules.desktop.Singletons
 
 // A compact HSV colour picker for the widget context menu, in the desktop-menu
 // idiom and mirroring the visualiser's picker (an SV square, a hue rail, a hex

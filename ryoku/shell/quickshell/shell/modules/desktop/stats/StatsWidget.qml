@@ -3,7 +3,7 @@ import QtQuick
 import shell.services
 import Ryoku.Ui.Singletons as Ui
 import Lithic as L
-import "../Singletons"
+import shell.modules.desktop.Singletons
 
 // System stats panel for the wallpaper: a CPU area chart, ticked metric rows, a
 // dual-line network chart, a disk-usage bar and a block of temps/battery. It is

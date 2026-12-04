@@ -43,6 +43,8 @@ var rows = [
 
     { id: "credit-caracalla", section: "credits", label: "Caracalla Farnese", detail: "The statue on Home and the system card: photograph by Marie-Lan Nguyen, CC BY 2.5, cut from its background",
       control: "handoff", command: link("https://commons.wikimedia.org/wiki/File:Caracalla_MAN_Napoli_Inv6033_n01.jpg"), actionText: "Visit", keywords: ["credits", "thanks", "statue", "photo", "licence"] },
+    { id: "credit-ryomarket", section: "credits", label: "RyoMarket", detail: "Store application (GPL-3.0), by Aether",
+      control: "handoff", command: link("https://github.com/Ryoku-dev/ryomarket"), actionText: "Visit", keywords: ["credits", "thanks", "store"] },
     { id: "credit-qylock", section: "credits", label: "qylock", detail: "Login and lock screens, and the store's lock screen skins (GPL-3.0), by Darkkal44",
       control: "handoff", command: link("https://github.com/Darkkal44/qylock"), actionText: "Visit", keywords: ["credits", "thanks", "lock screen", "greeter"] },
     { id: "credit-caelestia", section: "credits", label: "caelestia", detail: "Quickshell craft, motion and browser theming, by caelestia-dots",

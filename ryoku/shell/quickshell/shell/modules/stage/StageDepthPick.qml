@@ -5,7 +5,7 @@ import Quickshell
 import Quickshell.Io
 import Ryoku.Ui
 import Ryoku.Ui.Singletons
-import "../desktop/Singletons" as WidgetStore
+import shell.modules.desktop.Singletons as WidgetStore
 import "Singletons"
 
 // The widget depth-pick overlay: an edit mode, not a look. While

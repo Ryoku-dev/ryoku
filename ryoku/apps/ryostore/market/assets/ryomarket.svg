@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
+  <defs>
+    <linearGradient id="tile" x1="0" y1="0" x2="1" y2="1">
+      <stop stop-color="#41464f"/>
+      <stop offset="1" stop-color="#171a20"/>
+    </linearGradient>
+    <linearGradient id="bag" x1="0" y1="0" x2="0" y2="1">
+      <stop stop-color="#ffffff"/>
+      <stop offset="1" stop-color="#cdd2da"/>
+    </linearGradient>
+  </defs>
+  <rect x="8" y="8" width="240" height="240" rx="55" fill="url(#tile)"/>
+  <rect x="9" y="9" width="238" height="238" rx="54" fill="none" stroke="#ffffff" stroke-opacity=".14" stroke-width="2"/>
+  <path d="M96 96V78a32 32 0 0 1 64 0v18" fill="none" stroke="#0d1015" stroke-opacity=".3" stroke-width="13" stroke-linecap="round" transform="translate(0 3)"/>
+  <path d="M96 96V78a32 32 0 0 1 64 0v18" fill="none" stroke="#eef1f5" stroke-width="11" stroke-linecap="round"/>
+  <path d="M69 91h118l10 106a13 13 0 0 1-13 14H72a13 13 0 0 1-13-14z" fill="#080b10" fill-opacity=".25" transform="translate(0 5)"/>
+  <path d="M69 88h118l10 106a13 13 0 0 1-13 14H72a13 13 0 0 1-13-14z" fill="url(#bag)"/>
+  <path d="M78 89h100" fill="none" stroke="#ffffff" stroke-opacity=".8" stroke-width="2" stroke-linecap="round"/>
+  <path d="M103 124h49l-5 42q-1 12-14 9M125 112q-1 45-28 64" fill="none" stroke="#2c313a" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

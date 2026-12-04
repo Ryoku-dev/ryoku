@@ -12,6 +12,8 @@
 - **Hyakki is not a Settings page.** Apps no longer installs, turns on or
   removes it, and a finished update no longer offers to open it.
 ### Added
+- **Oni System has its own settings.** Turn it on or off, choose command
+  permissions and see Ember usage in Settings.
 - **Card Studio brings in designs from outside sites.** A new Resources
   section, after Design (`ryoku-shell studio open resources`), takes what a
   site's Copy to clipboard button copies. Battlefield emblems from

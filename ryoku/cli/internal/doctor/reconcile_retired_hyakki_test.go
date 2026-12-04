@@ -199,3 +199,20 @@ func TestMoveRetiredCopiesWhenRenameCannot(t *testing.T) {
 		t.Fatalf("copied link = %q, %v", link, err)
 	}
 }
+
+func TestStandaloneHyakkiIsNotRetired(t *testing.T) {
+	box := newRetiredHyakkiBox(t)
+	box.write(t, ".local/state/ryoku/hyakki-standalone", "installed\n")
+	box.write(t, ".config/hyakki/settings.json", "{\"keep\":true}")
+	box.installed["hyakki"] = true
+	result := reconcileRetiredHyakki(false)
+	if result.status != recOK {
+		t.Fatalf("standalone Hyakki was not preserved: %+v", result)
+	}
+	if len(box.killed) > 0 || len(box.removed) > 0 {
+		t.Fatalf("standalone Hyakki was stopped or removed: %+v", box)
+	}
+	if _, err := os.Stat(filepath.Join(box.home, ".config/hyakki/settings.json")); err != nil {
+		t.Fatalf("user data moved: %v", err)
+	}
+}

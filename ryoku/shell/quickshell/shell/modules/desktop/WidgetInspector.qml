@@ -2,7 +2,7 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Effects
 import Quickshell.Io
-import "Singletons"
+import shell.modules.desktop.Singletons
 import Ryoku.Ui.Singletons
 import shell.services as Services
 import "ContributedWidgets.js" as ContributedWidgets

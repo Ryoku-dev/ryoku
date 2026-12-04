@@ -22,6 +22,11 @@ func main() {
 	}
 
 	switch args[0] {
+	case "oni":
+		if err := oniSetupCommand(args[1:], os.Stdin, os.Stdout); err != nil {
+			fmt.Fprintln(os.Stderr, "ryoku-hub:", err)
+			os.Exit(1)
+		}
 	case "account":
 		if err := runCardAccount(args[1:]); err != nil {
 			fmt.Fprintln(os.Stderr, "ryoku-hub:", err)

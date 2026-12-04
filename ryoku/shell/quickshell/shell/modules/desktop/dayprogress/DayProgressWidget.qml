@@ -2,7 +2,7 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import Ryoku.Ui.Singletons
 import QtQuick.Shapes
-import "../Singletons"
+import shell.modules.desktop.Singletons
 
 // Day Progress: a ring that fills with the fraction of the day elapsed, the
 // current time and percent at its centre, the date beneath. Ported from the

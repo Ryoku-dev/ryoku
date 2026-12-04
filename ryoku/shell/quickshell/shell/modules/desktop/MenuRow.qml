@@ -1,6 +1,6 @@
 pragma ComponentBehavior: Bound
 import QtQuick
-import "Singletons"
+import shell.modules.desktop.Singletons
 import Ryoku.Ui.Singletons
 
 // The row keeps its trailing state readable without letting translated labels

@@ -1,5 +1,5 @@
 import QtQuick
-import "../Singletons"
+import shell.modules.desktop.Singletons
 
 // The seek rail: the part already played is a travelling wave in the sleeve's
 // colour, the rest a flat hairline, with a handle where the two meet. Drag or

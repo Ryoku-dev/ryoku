@@ -972,7 +972,11 @@ func summarizeGPU(lines []string) string {
 
 // applyKeymap loads the chosen console keymap so the rest of the wizard is typed
 // in that layout. Best effort. WIRE target.
-func applyKeymap(code string) { _ = exec.Command("loadkeys", code).Run() }
+func applyKeymap(code string) {
+	if os.Getenv("RYOKU_DRYRUN") == "" {
+		_ = exec.Command("loadkeys", code).Run()
+	}
+}
 
 // validXkbLayout reports whether l is a real X11/XKB layout, from
 // `localectl list-x11-keymap-layouts` (probed once, cached). A bogus layout would
@@ -1091,6 +1095,9 @@ func xkbFromKeymap(code string) (layout, variant string) {
 // and the wizard resumes past the keyboard step (RYOKU_KB_PRESET). Console path
 // (no cage): loadkeys already applies to the VT, so this is a no-op.
 func keymapRelaunch(code string) bool {
+	if os.Getenv("RYOKU_DRYRUN") != "" {
+		return false
+	}
 	if os.Getenv("RYOKU_SESSION") != "graphical" {
 		return false
 	}
@@ -1116,6 +1123,9 @@ var exitCommand = exec.Command
 // runit-init. Anything else just returns so the live session ends and drops to
 // a shell.
 func applyExit(action string) {
+	if os.Getenv("RYOKU_DRYRUN") != "" {
+		return
+	}
 	if action != "reboot" && action != "poweroff" {
 		return
 	}
@@ -1204,6 +1214,9 @@ func restartWifiStack(leaving, keeping string) bool {
 // networks work during install. Whichever backend succeeds is left in place for
 // the installer to carry into the target.
 func wifiConnect(ssid, pass string) bool {
+	if os.Getenv("RYOKU_DRYRUN") != "" {
+		return false
+	}
 	if nmWifiConnect(ssid, pass) {
 		return true
 	}
@@ -1299,6 +1312,9 @@ func (m model) installEnvChecked() ([]string, error) {
 	fm := def(m.picks["file-manager"], installerplan.FreshDefault(installerplan.FileManager))
 	plan := installerChoicesForVariant(m.variant)
 	selected := m.componentSelections()
+	if downloads := plan.SelectedDownloads(selected); len(downloads) > 0 {
+		env = append(env, "RYOKU_OPTIONAL_DOWNLOADS="+strings.Join(downloads, ","))
+	}
 	drop := plan.DropComponentPackages(selected)
 	drop = append(drop, installerplan.DropPackages(br, sh)...)
 	drop = append(drop, installerplan.DropPackagesFor(installerplan.FileManager, fm)...)
@@ -1469,6 +1485,19 @@ func (m *model) startInstall() tea.Cmd {
 		st.ch <- installDoneMsg{err}
 		return st.wait()
 	}
+	var dryAccountFile string
+	if m.dry {
+		for _, value := range installEnv {
+			if path, ok := strings.CutPrefix(value, "RYOKU_EXTRA_USERS_FILE="); ok {
+				dryAccountFile = path
+			}
+		}
+	}
+	cleanupDryAccounts := func() {
+		if dryAccountFile != "" {
+			_ = os.Remove(dryAccountFile)
+		}
+	}
 	env := append(os.Environ(), installEnv...)
 	bin := os.Getenv("RYOKU_BACKEND")
 	if bin == "" {
@@ -1486,13 +1515,14 @@ func (m *model) startInstall() tea.Cmd {
 	// Start synchronously: st.cmd.Process is then set before any ctrl+c abort can
 	// read it (no data race with kill), and a spawn failure surfaces at once.
 	if err := cmd.Start(); err != nil {
+		cleanupDryAccounts()
 		close(st.procDone)
 		st.ch <- installDoneMsg{err} // buffered channel: never blocks
 		return st.wait()
 	}
 	go func() {
 		done := make(chan error, 1)
-		go func() { done <- cmd.Wait(); pw.Close(); close(st.procDone) }()
+		go func() { done <- cmd.Wait(); cleanupDryAccounts(); pw.Close(); close(st.procDone) }()
 		sc := bufio.NewScanner(pr)
 		sc.Buffer(make([]byte, 1<<20), 1<<20)
 		for sc.Scan() {

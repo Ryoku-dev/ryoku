@@ -22,6 +22,13 @@ test("desktop exposes a real subshell page and every page occurs once", () => {
     for (const id of ids) assert.ok(registry.pages[id], id);
 });
 
+test("Oni System is a native Desktop settings page", () => {
+    const desktop = registry.categories.find(c => c.id === "desktop");
+    assert.ok(desktop.pages.includes("oni-system"));
+    assert.equal(registry.page("oni-system").file, "OniSystem");
+    assert.equal(registry.page("oni-system").category, "desktop");
+});
+
 test("the new pages carry their header gloss and navigation mark", () => {
     for (const id of ["dock", "subshells"]) {
         assert.ok(registry.gloss(id), id + " gloss");

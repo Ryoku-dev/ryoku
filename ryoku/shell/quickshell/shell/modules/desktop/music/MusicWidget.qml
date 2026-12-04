@@ -4,7 +4,7 @@ import Quickshell
 import Quickshell.Widgets
 import shell.services
 import ".."
-import "../Singletons"
+import shell.modules.desktop.Singletons
 import "../../../components"
 import "../../../utils/artcolor.js" as ArtColor
 import Ryoku.Ui.Singletons

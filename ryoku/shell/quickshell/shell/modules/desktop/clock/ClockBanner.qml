@@ -1,7 +1,7 @@
 pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Effects
-import "../Singletons"
+import shell.modules.desktop.Singletons
 import "lib/clock.js" as Clk
 
 /**

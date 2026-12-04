@@ -18,9 +18,9 @@ arch=('x86_64')
 url="https://ryoku.dev"
 # The Ryoku Discord theme for Vesktop is MIT and the Geologica and Martian Mono
 # faces inside the Lithic module are OFL-1.1; the rest is GPL-3.0-or-later.
-license=('GPL-3.0-or-later' 'MIT' 'OFL-1.1')
-# go builds the app helpers, cmake and Qt6 the compiled apps, Ryoku.Ui and Lithic
-makedepends=('go' 'cmake' 'ninja' 'qt6-declarative')
+license=('GPL-3.0-only' 'GPL-3.0-or-later' 'MIT' 'OFL-1.1')
+# Gio needs the Wayland, X11, EGL and Vulkan development headers.
+makedepends=('go' 'cmake' 'ninja' 'qt6-declarative' 'pkgconf' 'wayland' 'libxkbcommon' 'libx11' 'libxcb' 'libxcursor' 'libxfixes' 'mesa' 'vulkan-headers')
 depends=(
   # Ryoku. the monorepo components are pinned to this build's own version:
   # every publish rebuilds them all with one shared RYOKU_PKGVER, and the shell
@@ -40,6 +40,14 @@ depends=(
   # provider (ryoku-desktop-hyprland) on the next -Syu with no user action.
   'ryoku-desktop-compositor'
   'xorg-xwayland'
+  'wayland'
+  'libxkbcommon'
+  'libx11'
+  'libxcb'
+  'libxcursor'
+  'libxfixes'
+  'libglvnd'
+  'vulkan-icd-loader'
   # CachyOS's SDDM greeter is still Qt5; QPA plugins are ABI-specific, so the
   # Qt6 plugin cannot provide the native Wayland platform to that greeter.
   'qt6-wayland'

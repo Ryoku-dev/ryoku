@@ -723,6 +723,15 @@ piece_end
 install -m755 "$here/../apps/ryostore/backend/ryostore" "$bindir/ryostore"
 say "installed $bindir/ryostore"
 
+piece ryomarket "RyoMarket, the store app"
+market="$here/../apps/ryostore/market"
+mkdir -p "$market/build"
+for market_bin in ryomarket ryomarket-portable ryomarket-nix; do
+  GOPROXY=off build_go "$market" "build/$market_bin" "./cmd/$market_bin" -mod=vendor
+  install -m755 "$market/build/$market_bin" "$bindir/$market_bin"
+done
+piece_end
+
 piece ryoget "ryoget, downloads"
 CGO_ENABLED=0 build_go "$here/ryoget" ryoget . -trimpath -mod=vendor \
   -tags nosqlite,purego_utp
@@ -1133,10 +1142,10 @@ for appdir in "$here"/../apps/*/; do
   if [[ -f "${appdir}CMakeLists.txt" ]] && command -v cmake >/dev/null 2>&1; then
     install -m755 "${appdir}build/$appname" "$bindir/$appname"
   fi
-  [[ -d "${appdir}quickshell" || -f "${appdir}CMakeLists.txt" ]] || continue
+  [[ -d "${appdir}quickshell" || -f "${appdir}CMakeLists.txt" || -f "${appdir}market/go.mod" ]] || continue
   for b in "${appdir}bin/"*; do [[ -f "$b" ]] && install -m755 "$b" "$bindir/$(basename "$b")"; done
   for d in "${appdir}"*.desktop; do [[ -f "$d" ]] && install -Dm644 "$d" "$appshare/applications/$(basename "$d")"; done
-  icon="${appdir}quickshell/logo.svg"
+  if [[ -f "${appdir}market/go.mod" ]]; then icon="${appdir}logo.svg"; else icon="${appdir}quickshell/logo.svg"; fi
   [[ -f "$icon" ]] || icon="${appdir}logo.svg"
   [[ -f "$icon" ]] || icon="$here/../assets/brand/logo-mark.svg"
   install -Dm644 "$icon" "$appshare/icons/hicolor/scalable/apps/$appname.svg"

@@ -159,6 +159,7 @@ func (d *daemon) startOsd() {
 		}
 		return nil, setPanelBrightness(*args.Pct)
 	})
+	d.registerAppleDisplayCalls()
 	if dev := backlightDevice(); dev != "" {
 		go o.watchBacklight(dev)
 	}

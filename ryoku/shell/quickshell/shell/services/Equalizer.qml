@@ -56,11 +56,32 @@ Singleton {
         return name;
     }
 
+    property var writes: []
+
     function run(args) {
-        eqProc.running = false;
+        // Keep graph mutations ordered. Only adjacent pending writes for the
+        // same band (or whole curve) may be coalesced; presets and on/off are
+        // ordering barriers.
+        getProc.running = false;
+        var q = root.writes.slice();
+        var last = q.length ? q[q.length - 1] : null;
+        if (last && ((args[0] === "set-band" && last[0] === "set-band" && args[1] === last[1])
+                     || (args[0] === "set-curve" && last[0] === "set-curve")))
+            q[q.length - 1] = args;
+        else
+            q.push(args);
+        root.writes = q;
+        root.pump();
+    }
+
+    function pump() {
+        if (eqProc.running || root.writes.length === 0)
+            return;
+        var q = root.writes.slice();
+        var args = q.shift();
+        root.writes = q;
         eqProc.command = [root.bin].concat(args);
         eqProc.running = true;
-        reload.restart();
     }
 
     function setBand(i, db) {
@@ -71,6 +92,24 @@ Singleton {
         root.preset = "Custom";
         root.on = true;
         root.run(["set-band", "" + (i + 1), "" + v]);
+    }
+
+    // One command persists and pushes the entire curve in a single graph update.
+    function setCurve(values) {
+        if (!values || values.length !== root.bandCount)
+            return false;
+        var next = [];
+        for (var i = 0; i < root.bandCount; i++) {
+            var value = Number(values[i]);
+            if (!isFinite(value))
+                return false;
+            next.push(Math.max(-root.range, Math.min(root.range, Math.round(value))));
+        }
+        root.gains = next;
+        root.preset = "Custom";
+        root.on = true;
+        root.run(["set-curve"].concat(next.map(value => String(value))));
+        return true;
     }
 
     function applyPreset(name) {
@@ -86,6 +125,8 @@ Singleton {
     // --- reading the script's state ------------------------------------------
 
     function ingest(text) {
+        if (eqProc.running || root.writes.length > 0)
+            return;
         var s = ("" + text).trim();
         if (!s.length)
             return;
@@ -109,8 +150,14 @@ Singleton {
 
     Process {
         id: eqProc
-        stdout: StdioCollector { onStreamFinished: root.ingest(this.text) }
         stderr: StdioCollector {}
+        onExited: (code, status) => {
+            if (code !== 0)
+                console.warn("equalizer: command failed (" + code + ")");
+            root.pump();
+            if (!eqProc.running && root.writes.length === 0)
+                reload.restart();
+        }
     }
 
     Process {
@@ -121,6 +168,8 @@ Singleton {
     }
 
     function refresh() {
+        if (eqProc.running || root.writes.length > 0)
+            return;
         getProc.running = false;
         getProc.running = true;
     }

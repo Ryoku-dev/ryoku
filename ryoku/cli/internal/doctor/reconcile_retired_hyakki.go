@@ -107,6 +107,9 @@ func retiredHyakkiPaths() []string {
 }
 
 func reconcileRetiredHyakki(checkOnly bool) recResult {
+	if sys.Exists(filepath.Join(sys.Xdg("XDG_STATE_HOME", ".local/state"), "ryoku", "hyakki-standalone")) {
+		return okRes(i18n.T("Standalone Hyakki is installed"))
+	}
 	if sys.Exists(retiredHyakkiMarker()) {
 		return okRes(i18n.T("Hyakki and Rashin were already moved aside"))
 	}

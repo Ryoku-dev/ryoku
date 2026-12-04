@@ -3,7 +3,7 @@ import QtQuick
 import QtQuick.Effects
 import Qt5Compat.GraphicalEffects
 import Lithic as L
-import "Singletons"
+import shell.modules.desktop.Singletons
 import "../stage/Singletons" as StageCfg
 import "../stage/StageGesture.js" as Gesture
 

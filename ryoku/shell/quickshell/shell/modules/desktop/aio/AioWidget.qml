@@ -5,7 +5,7 @@ import Ryoku.Ui.Singletons
 import QtQuick.Shapes
 import shell.services
 import shell.services as Svc
-import "../Singletons"
+import shell.modules.desktop.Singletons
 import "../../../services/lib/weather.js" as Wx
 
 // The all-in-one desktop face: one card that fuses the weather cluster, the day

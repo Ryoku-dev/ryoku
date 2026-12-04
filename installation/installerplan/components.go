@@ -28,6 +28,7 @@ type Component struct {
 	LockEditions []string
 	LockReason   string
 	Detail       string
+	Delivery     string
 }
 
 type ComponentAvailability struct {
@@ -64,13 +65,13 @@ func parseComponents(data []byte) ([]Component, error) {
 		fields := strings.Split(line, "\t")
 		if !header {
 			header = true
-			if len(fields) != 13 || fields[0] != "id" || fields[1] != "label" || fields[2] != "group" {
+			if len(fields) != 14 || fields[0] != "id" || fields[1] != "label" || fields[2] != "group" {
 				return nil, fmt.Errorf("installer components line %d has an invalid header", lineNo+1)
 			}
 			continue
 		}
-		if len(fields) != 13 {
-			return nil, fmt.Errorf("installer components line %d must have thirteen tab-separated columns", lineNo+1)
+		if len(fields) != 14 {
+			return nil, fmt.Errorf("installer components line %d must have fourteen tab-separated columns", lineNo+1)
 		}
 		component := Component{
 			ID: fields[0], Label: fields[1], Group: fields[2], GroupLabel: fields[3],
@@ -78,7 +79,7 @@ func parseComponents(data []byte) ([]Component, error) {
 			DefaultOn: fields[6] == "on", Step: ComponentStep(fields[7]),
 			NeedsNetwork: fields[8] == "true", Editions: splitList(fields[9]),
 			LockEditions: splitList(fields[10]), LockReason: dashEmpty(fields[11]),
-			Detail: dashEmpty(fields[12]),
+			Detail: dashEmpty(fields[12]), Delivery: dashEmpty(fields[13]),
 		}
 		if component.ID == "" || component.Label == "" || component.Group == "" || component.GroupLabel == "" {
 			return nil, fmt.Errorf("installer components line %d is incomplete", lineNo+1)
@@ -95,7 +96,13 @@ func parseComponents(data []byte) ([]Component, error) {
 		if len(component.Editions) == 0 {
 			return nil, fmt.Errorf("installer components line %d has no editions", lineNo+1)
 		}
-		if len(component.Packages) == 0 && len(component.DesktopIDs) == 0 {
+		if component.Delivery != "" && component.Delivery != "download" {
+			return nil, fmt.Errorf("installer components line %d has unknown delivery %q", lineNo+1, component.Delivery)
+		}
+		if component.Delivery == "download" && (component.DefaultOn || !component.NeedsNetwork || len(component.Packages) > 0) {
+			return nil, fmt.Errorf("installer components line %d has invalid optional download", lineNo+1)
+		}
+		if len(component.Packages) == 0 && len(component.DesktopIDs) == 0 && component.Delivery == "" {
 			return nil, fmt.Errorf("installer components line %d has no package or desktop id", lineNo+1)
 		}
 		if len(component.LockEditions) > 0 && component.LockReason == "" {

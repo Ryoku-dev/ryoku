@@ -1,6 +1,6 @@
 pragma ComponentBehavior: Bound
 import QtQuick
-import "../Singletons"
+import shell.modules.desktop.Singletons
 
 // Shape: a single decorative mark on the wallpaper, ported from the iRiS
 // desktop-widget family and kept deliberately quiet for Ryoku — one form, a

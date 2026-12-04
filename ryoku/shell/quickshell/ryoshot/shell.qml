@@ -7,6 +7,7 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 import Quickshell.Wayland
+import Ryoku.Ui
 import Ryoku.Ui.Singletons
 import "Singletons"
 import "look"
@@ -185,7 +186,51 @@ ShellRoot {
     readonly property string shotsDir: (Quickshell.env("XDG_PICTURES_DIR") || (homeDir + "/Pictures")) + "/Screenshots"
     readonly property string pinDir: (Quickshell.env("XDG_RUNTIME_DIR") || "/tmp") + "/ryoku/pins"
     readonly property string runtimeDir: Quickshell.env("XDG_RUNTIME_DIR") || ""
+    readonly property string scratchDir: runtimeDir || "/tmp"
+    readonly property string beautifySource: scratchDir + "/ryoshot-beautify-src.png"
     readonly property string phoneTempDir: runtimeDir.length > 0 ? runtimeDir + "/ryoshot" : ""
+    property bool oniCapturing: false
+
+    BusIpcHandler {
+        target: "ryoshot-oni"
+        function analyze(): string {
+            if (root.phase !== "editing" || !root.globalSel || root.oniCapturing || root.runtimeDir.length === 0)
+                return "unavailable";
+            root.oniCapturing = true;
+            oniTemp.running = true;
+            return "started";
+        }
+    }
+    Process {
+        id: oniTemp
+        command: ["mktemp", "--tmpdir=" + root.runtimeDir, "oni-shot-XXXXXXXX.png"]
+        stdout: StdioCollector { id: oniTempOutput }
+        onExited: code => {
+            const path = oniTempOutput.text.trim();
+            if (code !== 0 || !path) {
+                root.oniCapturing = false;
+                root.notifySend(I18n.tr("Oni could not capture the selection"), I18n.tr("Private temporary storage is unavailable."));
+                return;
+            }
+            root.grabTo(path, ok => {
+                if (!ok) {
+                    Quickshell.execDetached(["rm", "-f", "--", path]);
+                    root.oniCapturing = false;
+                    root.notifySend(I18n.tr("Oni could not capture the selection"), "");
+                    return;
+                }
+                Bus.ipc("oni", "image", [path], (sent) => {
+                    if (!sent) {
+                        Quickshell.execDetached(["rm", "-f", "--", path]);
+                        root.oniCapturing = false;
+                        root.notifySend(I18n.tr("Oni is unavailable"), I18n.tr("Open Oni and try again."));
+                        return;
+                    }
+                    root.quitSoon();
+                });
+            });
+        }
+    }
 
     /**
      * Canonical tool list. The toolbar renders it, the key handler derives its
@@ -870,7 +915,7 @@ ShellRoot {
         var parts = [], done = 0, okAll = true;
         for (var j = 0; j < plan.slices.length; j++) {
             (function (sl, idx) {
-                var tmp = "/tmp/ryoshot-seam-" + idx + ".png";
+                var tmp = root.scratchDir + "/ryoshot-seam-" + idx + ".png";
                 parts.push({ tmp: tmp, ox: sl.ox, oy: sl.oy });
                 overlays[sl.screen].grabExport(tmp, function (ok) {
                     if (!ok) okAll = false;
@@ -1037,7 +1082,7 @@ ShellRoot {
             notice = notice_;
             savedPath = savedPath_;
             successValue = value_;
-            tempFile = "/tmp/ryoshot-clip-" + Date.now() + "-"
+            tempFile = root.scratchDir + "/ryoshot-clip-" + Date.now() + "-"
                 + Math.floor(Math.random() * 1000000000) + ".txt";
             command = ["sh", "-c", "umask 077; printf %s \"$2\" > \"$1\"",
                 "sh", tempFile, text];
@@ -1134,7 +1179,7 @@ ShellRoot {
     }
 
     function doUpload() {
-        var tmp = "/tmp/ryoshot-upload.png";
+        var tmp = root.scratchDir + "/ryoshot-upload.png";
         grabTo(tmp, function (ok) {
             if (ok) { root.shutter(); uploadProc.run(tmp); }
             else Qt.quit();
@@ -1238,15 +1283,16 @@ ShellRoot {
         if (root.exported) return;
         var id = String(Date.now()) + "-" + String(Math.floor(Math.random() * 100000));
         var path = root.pinDir + "/pin-" + id + ".png";
+        var tmp = root.scratchDir + "/ryoshot-pin.png";
         Quickshell.execDetached(["mkdir", "-p", root.pinDir]);
-        grabTo("/tmp/ryoshot-pin.png", function (ok) {
+        grabTo(tmp, function (ok) {
             if (!ok) { Qt.quit(); return; }
             root.exported = true;
             root.shutter();
             Spawn.run(["sh", "-c",
                 "mkdir -p \"$1\"; cp -- \"$2\" \"$3\"; date +%s%N > \"$1/.poke\"; "
                 + "flock -n -o /tmp/ryopin.lock qs -c ryopin >/dev/null 2>&1 &",
-                "sh", root.pinDir, "/tmp/ryoshot-pin.png", path]);
+                "sh", root.pinDir, tmp, path]);
             root.quitSoon();
         });
     }
@@ -1262,7 +1308,7 @@ ShellRoot {
         var ov = overlayAt(gx, gy);
         if (!ov) { bumpAnn(); return; }
         var s = ov.modelData;
-        var tmp = "/tmp/ryoshot-ocr.png";
+        var tmp = root.scratchDir + "/ryoshot-ocr.png";
         ov.grabRegion({ x: gx - s.x, y: gy - s.y, w: w, h: h }, tmp, function (ok) {
             if (!ok) { root.notifySend(I18n.tr("Could not read that region"), ""); return; }
             root.exported = true;
@@ -1284,7 +1330,7 @@ ShellRoot {
         var ov = overlayAt(gx, gy);
         if (!ov) return;
         var s = ov.modelData;
-        var tmp = "/tmp/ryoshot-redact.png";
+        var tmp = root.scratchDir + "/ryoshot-redact.png";
         a.seed = Redact.seedFor({ x: Math.round(gx), y: Math.round(gy), w: Math.round(w), h: Math.round(h) });
         ov.grabPlate({ x: gx - s.x, y: gy - s.y, w: w, h: h }, tmp, function (ok) {
             if (ok) palProc.read(index, tmp);
@@ -1322,13 +1368,16 @@ ShellRoot {
         if (root.textEditing) root.commitText();
         root.clearSelection();
         root.beautifySrc = "";
-        root.grabTo("/tmp/ryoshot-beautify-src.png", function (ok) {
-            if (!ok) return;
+        root.grabTo(root.beautifySource, function (ok) {
+            if (!ok) {
+                root.notifySend(I18n.tr("Screenshot failed"), I18n.tr("Could not write the image. Check available storage."));
+                return;
+            }
             root.shutter();
             root.composeMode = mode;
             root.composeActive = true;
             root.studioMade = true;
-            root.beautifySrc = "/tmp/ryoshot-beautify-src.png";
+            root.beautifySrc = root.beautifySource;
         });
     }
     function exportCopyOrStyled() { if (root.beautifyHasDefault) styledExport("copy"); else root.doCopy(); }
@@ -1344,9 +1393,13 @@ ShellRoot {
         root.studioEntryRect = w ? w.dockBeautifyRect() : null;
         root.beautifyOpening = true;
         root.beautifySrc = "";
-        root.grabTo("/tmp/ryoshot-beautify-src.png", function (ok) {
-            if (!ok) { root.beautifyOpening = false; return; }
-            root.beautifySrc = "/tmp/ryoshot-beautify-src.png";
+        root.grabTo(root.beautifySource, function (ok) {
+            if (!ok) {
+                root.beautifyOpening = false;
+                root.notifySend(I18n.tr("Screenshot failed"), I18n.tr("Could not write the image. Check available storage."));
+                return;
+            }
+            root.beautifySrc = root.beautifySource;
             root.studioMade = true;
             root.noteBeautifySeen();
             root.phase = "beautify";
@@ -2050,6 +2103,7 @@ ShellRoot {
                         open: root.phase === "beautify"
                         onCopyRequested: (p) => root.copyImageAndQuit(p)
                         onSaveRequested: (p) => root.saveToScreenshots(p)
+                        onExportFailed: root.notifySend(I18n.tr("Screenshot failed"), I18n.tr("Could not write the image. Check available storage."))
                         onPickImageRequested: { root.dialogMode = true; bgDialog.open(); }
                         onCloseRequested: {
                             root.composeActive = false;

@@ -1,6 +1,6 @@
 pragma ComponentBehavior: Bound
 import QtQuick
-import "../Singletons"
+import shell.modules.desktop.Singletons
 import "lib/clock.js" as Clk
 
 // analog face. clean dial with twelve ticks (quarters bright), bright ink

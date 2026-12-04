@@ -6,7 +6,7 @@ import Quickshell.Io
 import stage
 import stage.modules.common as StageIsland
 import "Singletons" as StageCfg
-import "../desktop/Singletons" as WidgetStore
+import shell.modules.desktop.Singletons as WidgetStore
 import "../visualizer/Singletons" as VizCfg
 import Ryoku.Ui.Singletons
 import shell.services as Services

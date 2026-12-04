@@ -5,7 +5,7 @@ import Quickshell
 import Quickshell.Wayland
 import shell.services
 import Ryoku.Ui.Singletons
-import "../desktop/Singletons" as Desktop
+import shell.modules.desktop.Singletons as Desktop
 
 // Shared confirmation for desktop and bar session actions.
 PanelWindow {

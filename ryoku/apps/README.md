@@ -59,8 +59,8 @@ A shell *surface* is a fourth thing and does not live here. `ryoshot` and
 
 - Wallpaper browsing, grading, sources and the theme surface now live in the
   shell's wallpaper picker (Super+W), not here; ryowalls was sunset.
-- `ryostore/` The store: discover and install lockscreens, rices, subshells, bar styles,
-  plugins and bundles. Engine: the `ryostore` Go backend.
+- `ryostore/` The store: RyoMarket's Gio client and the `ryostore` backend
+  for desktop designs and other optional content.
 
 ## Single-instance launch
 

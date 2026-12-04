@@ -4,7 +4,7 @@ import QtQuick
 import stage
 import stage.modules.common.functions as StageFunctions
 import "Singletons" as StageCfg
-import "../desktop/Singletons" as WidgetStore
+import shell.modules.desktop.Singletons as WidgetStore
 
 // Selection stays on the live Ryoku canvas: this controller borrows the
 // island's geometry arithmetic while the desktop supplies the real slots.

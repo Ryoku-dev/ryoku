@@ -6,7 +6,7 @@ import Quickshell.Io
 import Quickshell.Widgets
 import Ryoku.Ui.Singletons
 import Lithic as L
-import "Singletons"
+import shell.modules.desktop.Singletons
 import "clock"
 import "calendar"
 import "music"
@@ -56,6 +56,7 @@ Scope {
     property string wallpaperPath: ""
     property string wallpaperFit: "Cover"
     property var wallpaperTransition: null
+    property var wallpaperLayout: null
     property string videoUrl: ""
     // The in-shell clip's audio, threaded from the wallpaper bridge to the
     // backdrop's player: muted by default, volume 0-100.
@@ -69,7 +70,10 @@ Scope {
 
     // Stage z-ordering (docs/stage.md): behind-layers sit below the widgets
     // while front layers and explicit lifts sit above; video and live walls have no artifacts.
-    readonly property string stageMode: (root.videoUrl === "" && !root.wallpaperLive)
+    readonly property string stageMode: (root.videoUrl === "" && !root.wallpaperLive
+        && (!root.wallpaperLayout || root.wallpaperLayout.mode === "off"
+            || (root.wallpaperLayout.mode === "centered" && root.wallpaperLayout.onlyWhenLocked
+                && !Services.Presence.locked)))
         ? StageCfg.StageBackend.effectFor(root.wallpaperPath) : "off"
     readonly property bool stageOn: root.stageMode !== "off"
     readonly property bool stageCut: root.stageMode === "depth"
@@ -772,6 +776,8 @@ Scope {
             url: root.wallpaperUrl
             fit: root.wallpaperFit
             transition: root.wallpaperTransition
+            layout: root.wallpaperLayout
+            locked: Services.Presence.locked
             videoUrl: root.videoUrl
             live: root.wallpaperLive
             videoMuted: root.videoMuted

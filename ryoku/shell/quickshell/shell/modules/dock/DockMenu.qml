@@ -5,7 +5,7 @@ import QtQuick.Effects
 import shell.services as Svc
 import Ryoku.Ui.Singletons
 import "../desktop"
-import "../desktop/Singletons"
+import shell.modules.desktop.Singletons
 
 // Right-click context menu for a dock item, on the shared desktop-menu family:
 // open / new window, pin or unpin (reflecting the current pin state), and close

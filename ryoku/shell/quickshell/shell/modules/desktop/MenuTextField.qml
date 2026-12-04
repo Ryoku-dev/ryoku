@@ -1,6 +1,6 @@
 pragma ComponentBehavior: Bound
 import QtQuick
-import "Singletons"
+import shell.modules.desktop.Singletons
 import Ryoku.Ui.Singletons
 
 // A single-line text entry for the desktop context menu, filling the gap the

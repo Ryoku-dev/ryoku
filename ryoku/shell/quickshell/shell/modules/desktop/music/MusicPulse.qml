@@ -1,5 +1,5 @@
 import QtQuick
-import "../Singletons"
+import shell.modules.desktop.Singletons
 
 // The now-playing pulse: a few bars that bounce while sound is moving, the small
 // living sign a track is actually playing. Each bar's height is a function of the

@@ -4,10 +4,10 @@ import Ryoku.Ui.Singletons
 import "../Singletons"
 import "../components"
 import "../components/ryoku-account"
+import "../components/oni"
 import "../schema/ryoku-account.js" as Schema
 
-// the Ryoku Account: who is signed in, the card it keeps live on friends' desktops, and Ryoku
-// Ember's credits. ryoku-hub reads the account service; this page reads it while it shows
+// the account owns identity and card linking; Ember status comes from the same signed-in account
 Item {
     id: root
 
@@ -17,7 +17,7 @@ Item {
     readonly property string phase: String(root.status.state || "unread")
     readonly property bool signedIn: CardAccount.signedIn
     readonly property var creator: root.signedIn ? (root.status.creator || null) : null
-    readonly property bool hasCredits: root.signedIn && typeof root.status.credits === "number"
+    OniStore { id: oniStore }
     // the account and online-card terms both accepted on the website, which linking needs
     readonly property bool cardTermsAccepted: root.signedIn && !!root.status.consent
         && !!root.status.consent.account && root.status.consent.account.accepted === true
@@ -49,16 +49,16 @@ Item {
     function visit(path) {
         Spawn.runApp(Schema.visit(path), { label: "browser" });
     }
-    function credits(value) {
-        return Number(value).toLocaleString(Qt.locale(), "f", 2);
+    function refreshEmber() {
+        if (root.visible)
+            oniStore.refresh();
     }
 
-    // the account is read when the page opens, when it comes back, and when the window is
-    // focused again (after buying Creator or linking in the browser); a sign-in waiting in the
-    // browser is polled only while the page shows
+    // refresh after returning from sign-in, billing, or card linking
     function revisited() {
         if (root.visible && !CardAccount.busy && !CardAccount.pending)
             CardAccount.refresh();
+        root.refreshEmber();
     }
     readonly property bool windowActive: root.Window.active
     onWindowActiveChanged: if (root.windowActive) root.revisited()
@@ -69,6 +69,16 @@ Item {
             CardAccount.refresh();
     }
     Component.onDestruction: CardAccount.active = false
+    Connections {
+        target: CardAccount
+        function onStatusChanged() { root.refreshEmber(); }
+    }
+    Timer {
+        interval: 15000
+        repeat: true
+        running: root.visible && root.signedIn
+        onTriggered: root.refreshEmber()
+    }
 
     SettingsPage {
         id: page
@@ -78,7 +88,7 @@ Item {
         schema: root.schema
         stateLine: root.stateLine
         slabBodies: ({ account: statusBody })
-        controls: ({ "live-card": cardControl, creator: creatorControl, "this-computer": computerControl, "ember-credits": creditsControl })
+        controls: ({ "live-card": cardControl, creator: creatorControl, "this-computer": computerControl, "ember-subscription": emberControl })
     }
 
     Component {
@@ -110,7 +120,7 @@ Item {
                 if (root.teamPending)
                     root.focusRow("this-computer");
                 else if (!root.creatorActive)
-                    root.visit("/account/cards");
+                    root.visit("/account/billing");
             }
             spacing: LithicTokens.space.s3
             Label {
@@ -132,7 +142,7 @@ Item {
                 kind: "line"
                 small: true
                 glyph: "open_in_new"
-                text: I18n.tr("Get Creator")
+                text: I18n.tr("Explore Ember")
                 onClicked: parent.activate()
             }
         }
@@ -198,26 +208,29 @@ Item {
     }
 
     Component {
-        id: creditsControl
+        id: emberControl
         Row {
             property var row: null
-            function activate() {
-                root.visit("/ember/console/credits");
-            }
+            function activate() { root.visit("/account/billing"); }
             spacing: LithicTokens.space.s3
             Label {
                 anchors.verticalCenter: parent.verticalCenter
-                visible: root.hasCredits
-                text: root.hasCredits ? I18n.tr("%1 credits").replace("%1", root.credits(root.status.credits)) : ""
+                text: oniStore.state === "ready" ? I18n.tr("Active · %1% used").arg(Number(oniStore.usage).toFixed(1)) :
+                      oniStore.state === "limit" ? I18n.tr("Limit reached") :
+                      oniStore.state === "consent_required" ? I18n.tr("Terms need review") :
+                      oniStore.state === "account_on_hold" ? I18n.tr("On hold") :
+                      oniStore.state === "not_entitled" ? I18n.tr("Not active") :
+                      oniStore.state === "account" ? I18n.tr("Sign in to check") :
+                      oniStore.state === "unavailable" ? I18n.tr("Unavailable") : I18n.tr("Checking…")
                 typeRole: "label"
-                numeric: true
+                inkRole: "fg2"
             }
             Plaque {
                 anchors.verticalCenter: parent.verticalCenter
                 kind: "line"
                 small: true
                 glyph: "open_in_new"
-                text: I18n.tr("Manage")
+                text: oniStore.state === "not_entitled" ? I18n.tr("Subscribe") : I18n.tr("Manage")
                 onClicked: parent.activate()
             }
         }

@@ -8,6 +8,10 @@
   commands stay intact with or without the Xfce preferred-app helper.
 
 ### Changed
+- `ryostore/`: **Browse designs in an image gallery and choose whether Flatpak
+  apps appear in search.**
+- `ryostore/`: **RyoMarket replaces the old store window.** Browse desktop
+  designs and software in one app, with the desktop's selected appearance.
 - `ryostore/`: **Reduce motion follows Animations.** The store reads
   `theme.motion.reduce` from `shell.json` instead of the retired
   `performance.json` `reduceMotion` (`quickshell/App.qml`).

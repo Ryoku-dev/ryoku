@@ -307,3 +307,9 @@ the optional agent app, is an unofficial fork of T3 Code
 (https://github.com/pingdotgg/t3code) by T3 Tools, Inc. and the T3 Code
 contributors, released under the MIT License. Hyakki is not affiliated with or
 endorsed by T3 Tools, Inc. and uses none of its marks as its own branding.
+
+RyoStore's market client (ryoku/apps/ryostore/market/) is adapted from
+RyoMarket by Aether (https://github.com/Ryoku-dev/ryomarket), revision
+7ca1aa29283c09af0050492c059364c99ccb517b, released under GNU GPL version 3.
+The modified client follows Ryoku's appearance and uses the RyoStore backend.
+Its license is in that folder.

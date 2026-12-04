@@ -147,3 +147,29 @@ func accountEnvValue(env []string, key string) string {
 	}
 	return ""
 }
+
+func TestDryRunAccountPlanDoesNotOverwriteExistingPlan(t *testing.T) {
+	oldRuntime := accountsRuntimeDir
+	accountsRuntimeDir = t.TempDir()
+	t.Cleanup(func() { accountsRuntimeDir = oldRuntime })
+	original := filepath.Join(accountsRuntimeDir, "extra-users.tsv")
+	if err := os.WriteFile(original, []byte("keep"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	m := model{dry: true, picks: map[string]string{"username": "owner"}, pwHash: sha512Crypt("password", "ownersalt"), accounts: accountsState{people: []installerAccount{{Name: "alex", Role: accountRoleStandard, PasswordHash: sha512Crypt("password", "alexsalt")}}}}
+	env, err := m.accountsEnv()
+	if err != nil {
+		t.Fatal(err)
+	}
+	path := accountEnvValue(env, "RYOKU_EXTRA_USERS_FILE")
+	t.Cleanup(func() { _ = os.Remove(path) })
+	if path == original || path == "" {
+		t.Fatalf("dry run reused existing plan: %q", path)
+	}
+	if got, _ := os.ReadFile(original); string(got) != "keep" {
+		t.Fatalf("existing plan overwritten: %q", got)
+	}
+	if info, err := os.Stat(path); err != nil || info.Mode().Perm() != 0600 {
+		t.Fatalf("temporary plan permissions: %v %v", info, err)
+	}
+}

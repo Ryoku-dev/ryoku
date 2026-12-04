@@ -3,7 +3,7 @@ Version:        0.1
 Epoch:          1
 Release:        1%{?dist}
 Summary:        ryoku-desktop desktop component
-License:        GPL-3.0-or-later AND MIT AND OFL-1.1
+License:        GPL-3.0-only AND GPL-3.0-or-later AND MIT AND OFL-1.1
 URL:            https://ryoku.dev
 Source0:        ryoku-%{version}.tar.gz
 %global debug_package %{nil}
@@ -18,6 +18,15 @@ BuildRequires:  ninja-build
 BuildRequires:  gcc-c++
 BuildRequires:  qt6-qtbase-devel
 BuildRequires:  qt6-qtdeclarative-devel
+BuildRequires:  pkgconfig
+BuildRequires:  wayland-devel
+BuildRequires:  libxkbcommon-devel
+BuildRequires:  libX11-devel
+BuildRequires:  libxcb-devel
+BuildRequires:  libXcursor-devel
+BuildRequires:  libXfixes-devel
+BuildRequires:  mesa-libEGL-devel
+BuildRequires:  vulkan-headers
 Requires:       ryoku = %{epoch}:%{version}-%{release}
 Requires(post): ryoku = %{epoch}:%{version}-%{release}
 Requires:       ryoku-shell = %{epoch}:%{version}-%{release}
@@ -37,6 +46,14 @@ Requires:       gpu-screen-recorder
 Requires:       wl-clip-persist
 Requires:       ryoku-cursor-material
 Requires:       xorg-x11-server-Xwayland
+Requires:       wayland
+Requires:       libxkbcommon
+Requires:       libX11
+Requires:       libxcb
+Requires:       libXcursor
+Requires:       libXfixes
+Requires:       libglvnd-egl
+Requires:       vulkan-loader
 Requires:       qt6-qtwayland
 Requires:       qt5-qtwayland
 Requires:       qt6-qt5compat
