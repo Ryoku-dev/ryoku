@@ -1,0 +1,25 @@
+# Template file for 'umbriel'
+pkgname=umbriel
+version=0.1.0.r1737.a5acdbc
+revision=1
+_commit=a5acdbc91027b209d11acdf87d8b7a9d3f09fe46
+build_style=meson
+# tests, harness and localed are meson feature options, so they take disabled.
+# Void has no systemd-localed, and libudev comes from eudev instead.
+configure_args="-Dtests=disabled -Dharness=disabled -Dlocaled=disabled"
+hostmakedepends="meson ninja pkg-config wayland-devel"
+makedepends="cairo-devel eudev-libudev-devel jemalloc-devel lcms2-devel
+ libdisplay-info-devel libdrm-devel libei-devel libgbm-devel libglvnd-devel
+ libinput-devel libxcb-devel libxkbcommon-devel nlohmann-json pango-devel
+ pixman-devel tomlplusplus-devel wayland-devel wayland-protocols
+ wlroots0.20-devel xcb-util-wm-devel"
+depends="cairo glibc jemalloc lcms2 libdisplay-info libdrm libei libgcc libglvnd
+ libinput libxcb libxkbcommon mesa-dri mesa-vaapi pango pixman tomlplusplus wayland
+ wlroots0.20 xcb-util-wm xdg-desktop-portal-umbriel xorg-server-xwayland"
+short_desc="A Wayland compositor built on wlroots"
+maintainer="Ryoku <releases@ryoku.dev>"
+license="MIT"
+homepage="https://github.com/noctalia-dev/umbriel"
+distfiles="https://github.com/noctalia-dev/umbriel/archive/${_commit}.tar.gz"
+checksum=222da3b83d9fe4c956875ca52553b95c6ddf39da8625326ebe7532f175d9ab9d
+wrksrc="umbriel-${_commit}"

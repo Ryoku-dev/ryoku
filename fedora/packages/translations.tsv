@@ -21,6 +21,7 @@ broadcom-bt-firmware	broadcom-bt-firmware	desktop	Ryoku-owned RPM.
 btop	btop	desktop	
 btrfs-progs	btrfs-progs	system	
 bubblewrap	bubblewrap	desktop	
+cairo	cairo	desktop,hyprland	
 calf	lv2-calf-plugins	desktop	Python equalizer LV2 effects.
 catppuccin-cursors-mocha	catppuccin-cursors-mocha	extra	Ryoku-owned RPM.
 cava	cava	desktop	
@@ -47,6 +48,7 @@ ffmpeg	ffmpeg-free	desktop
 firefox	firefox	desktop	
 fish	fish	desktop	
 flatpak	flatpak	desktop	
+fontconfig	fontconfig	desktop,hyprland	
 freerdp	freerdp	optional	
 freetype2	freetype	desktop	
 fuzzel	fuzzel	desktop	
@@ -58,6 +60,7 @@ gcc	gcc	optional
 gcc-libs	libgcc libstdc++	desktop	
 git	git	desktop	
 github-cli	gh	desktop	
+glib2	glib2	desktop,hyprland	
 glibc	glibc	desktop	
 gnome-keyring	gnome-keyring	desktop	
 gnome-themes-extra	gtk3	desktop	
@@ -74,6 +77,7 @@ gtk3	gtk3	desktop
 gtk4	gtk4	hyprland	
 gtk4-layer-shell	gtk4-layer-shell	hyprland	
 gum	gum	desktop	
+harfbuzz	harfbuzz	desktop	
 hidapi	hidapi	optional	
 hypr-dynamic-cursors	hypr-dynamic-cursors	hyprland	Ryoku-owned RPM.
 hyprglass	hyprglass	hyprland	Ryoku-owned RPM.
@@ -96,12 +100,14 @@ intel-ucode	microcode_ctl	hardware:intel
 inter-font	rsms-inter-fonts	desktop	
 iw	iw	desktop	
 iwd	iwd	desktop	
+jemalloc	jemalloc	desktop	
 jq	jq	desktop	
 kdialog	kdialog	optional	
 kdeconnect	kde-connect	optional	
 khal	khal	desktop	
 kitty	kitty	desktop	
 lazygit	lazygit	desktop	Provided by a restricted COPR.
+lcms2	lcms2	desktop	
 lib32-mesa	mesa-dri-drivers.i686 mesa-libGL.i686	optional	
 lib32-nvidia-utils	-	hardware:nvidia	Fedora NVIDIA drivers require RPM Fusion and hardware-specific selection.
 lib32-vulkan-icd-loader	vulkan-loader.i686	optional	
@@ -110,11 +116,15 @@ lib32-vulkan-nouveau	mesa-vulkan-drivers.i686	optional
 lib32-vulkan-radeon	mesa-vulkan-drivers.i686	hardware:amd	
 lib32-vulkan-swrast	mesa-vulkan-drivers.i686	hardware:vm	
 libcanberra	libcanberra	optional	
+libdisplay-info	libdisplay-info	desktop	
 libdrm	libdrm	desktop	
+libei	libei	desktop	
 libgcc	libgcc	desktop	
 libglvnd	libglvnd	desktop	
+libinput	libinput	desktop	
 libisoburn	libisoburn	optional	
 libnotify	libnotify	desktop	
+libpipewire	pipewire-libs	desktop	
 libpulse	pulseaudio-libs pulseaudio-utils	desktop	
 libqalculate	libqalculate	desktop	
 librsvg	librsvg2-tools	desktop	
@@ -124,7 +134,10 @@ libusb	libusb1	optional
 libva	libva	desktop	
 libvirt	libvirt	optional	
 libwebp-utils	libwebp-tools	desktop	
+libx11	libX11	desktop	
 libxcb	libxcb	desktop	
+libxcursor	libXcursor	desktop	
+libxfixes	libXfixes	desktop	
 libxkbcommon	libxkbcommon	desktop	
 libyuv	libyuv	desktop	
 limine	-	system	Fedora boots Ryoku through GRUB, not Limine.
@@ -166,6 +179,7 @@ pacman	-	desktop	Pacman is not used on Fedora.
 pacman-contrib	-	desktop	Pacman-only tooling is not used on Fedora.
 pam-fprint-grosshack	-	extra	No Fedora package provides this Arch package.
 pam-u2f	pam-u2f	desktop	
+pango	pango	desktop,hyprland	
 papirus-icon-theme	papirus-icon-theme	desktop	
 pavucontrol	pavucontrol	optional	
 pciutils	pciutils	desktop	
@@ -175,6 +189,7 @@ pipewire	pipewire	desktop
 pipewire-alsa	pipewire-alsa	desktop	
 pipewire-audio	pipewire	desktop	
 pipewire-pulse	pipewire-pulseaudio	desktop	
+pixman	pixman	desktop	
 plasma-integration	plasma-integration	optional	
 playerctl	playerctl	desktop	
 plymouth	plymouth	system	
@@ -214,6 +229,7 @@ ryoku-desktop	ryoku-desktop	desktop	Ryoku-owned RPM.
 ryoku-desktop-compositor	-	desktop	Virtual dependency provided by a Fedora compositor RPM.
 ryoku-desktop-hyprland	ryoku-desktop-hyprland	hyprland	Ryoku-owned RPM.
 ryoku-desktop-niri	ryoku-desktop-niri	desktop	Ryoku-owned RPM.
+ryoku-desktop-umbriel	ryoku-desktop-umbriel	desktop	Ryoku-owned RPM.
 ryoku-dictation	ryoku-dictation	desktop	Ryoku-owned RPM.
 ryoku-hub	ryoku-hub	desktop	Ryoku-owned RPM.
 ryoku-hypr-plugins	ryoku-hypr-plugins	hyprland	Ryoku-owned RPM.
@@ -228,7 +244,7 @@ ryomanager	ryomanager	optional	Ryoku-owned RPM.
 ryoport	ryoport	optional	Ryoku-owned RPM.
 ryotunes	ryotunes	optional	Ryoku-owned RPM.
 scrcpy	scrcpy	optional	Provided by a restricted COPR.
-sdbus-cpp	sdbus-cpp	hyprland	
+sdbus-cpp	sdbus-cpp	desktop,hyprland	
 sddm	sddm	desktop	
 shaderc	glslc	desktop	
 skwd-paper-bin	skwd-paper-bin	desktop	Ryoku-owned RPM.
@@ -243,6 +259,7 @@ steamcmd	-	optional	No Fedora package provides this Arch package.
 sudo	sudo	system	
 swtpm	swtpm	optional	
 syntax-highlighting	kf6-syntax-highlighting	desktop	
+systemd-libs	systemd-libs	desktop,hyprland	
 tesseract	tesseract	desktop	
 tesseract-data-ara	tesseract-langpack-ara	optional	
 tesseract-data-chi_sim	tesseract-langpack-chi_sim	optional	
@@ -265,6 +282,7 @@ tesseract-data-ukr	tesseract-langpack-ukr	optional
 tesseract-data-vie	tesseract-langpack-vie	optional	
 thunar	thunar	optional	
 tigervnc	tigervnc	optional	
+tomlplusplus	tomlplusplus	desktop	
 translate-shell	translate-shell	desktop	
 ttf-firacode-nerd	ttf-firacode-nerd	desktop	Ryoku-owned RPM.
 ttf-fraunces-variable	ttf-fraunces-variable	extra	Ryoku-owned RPM.
@@ -275,6 +293,7 @@ ttf-material-symbols-variable	ryoku-extras	desktop	Bundled by the Ryoku extras R
 ttf-readex-pro	ttf-readex-pro	desktop	Ryoku-owned RPM.
 ttf-rubik-vf	google-rubik-fonts	desktop	
 udev	systemd-udev	desktop	
+umbriel	umbriel	desktop	Ryoku-owned RPM.
 upower	upower	desktop	
 util-linux-libs	-	hyprland	Fedora splits these libraries; RPM soname dependencies install the required providers.
 uv	uv	desktop	
@@ -294,14 +313,17 @@ wireless-regdb	wireless-regdb	desktop
 wireplumber	wireplumber	desktop	
 wl-clip-persist	wl-clip-persist	desktop	Ryoku-owned RPM.
 wl-clipboard	wl-clipboard	desktop	
+wlroots0.20	wlroots	desktop	
 wlsunset	wlsunset	desktop	
 wpa_supplicant	wpa_supplicant	desktop	
 wtype	wtype	desktop	
 xcb-util-cursor	xcb-util-cursor	desktop	
-xdg-desktop-portal	xdg-desktop-portal	hyprland	
+xcb-util-wm	xcb-util-wm	desktop	
+xdg-desktop-portal	xdg-desktop-portal	desktop,hyprland	
 xdg-desktop-portal-gnome	xdg-desktop-portal-gnome	desktop	
 xdg-desktop-portal-gtk	xdg-desktop-portal-gtk	desktop	
 xdg-desktop-portal-hyprland	xdg-desktop-portal-hyprland	hyprland	Provided by a restricted COPR.
+xdg-desktop-portal-umbriel	xdg-desktop-portal-umbriel	desktop	Ryoku-owned RPM.
 xdg-user-dirs	xdg-user-dirs	desktop	
 xdg-utils	xdg-utils	desktop	
 xorg-xcursorgen	xcursorgen	desktop	

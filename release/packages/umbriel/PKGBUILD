@@ -1,0 +1,49 @@
+# Maintainer: Ryoku <releases@ryoku.dev>
+#
+# umbriel: the Umbriel Wayland compositor (Noctalia's wlroots-based compositor),
+# built for [ryoku] so an Arch or CachyOS box resolves it from Ryoku's own
+# repository rather than relying on the CachyOS repository to carry it. The
+# ryoku-desktop-umbriel variant depends on this package, and the desktop reaches
+# the compositor only through the ryoku-wm-umbriel provider.
+#
+# Upstream publishes no tags, so the source is pinned to the exact commit the
+# installed reference build came from (a5acdbc91027, revision 1737). A pin bump
+# is deliberate and re-validates the config schema through the provider's
+# ryoku-dev-verify-umbriel-config gate. pkgrel 2 supersedes the CachyOS -1 build
+# on a CachyOS box, so -Syu moves the compositor to [ryoku] without a downgrade
+# prompt.
+pkgname=umbriel
+pkgver=0.1.0.r1737.a5acdbc
+pkgrel=2
+pkgdesc="A Wayland compositor built on wlroots"
+arch=('x86_64')
+url="https://github.com/noctalia-dev/umbriel"
+license=('MIT')
+depends=(
+  'cairo' 'gcc-libs' 'glibc' 'jemalloc' 'lcms2' 'libdisplay-info' 'libdrm'
+  'libei' 'libglvnd' 'libinput' 'libxcb' 'libxkbcommon' 'mesa' 'pango'
+  'pixman' 'systemd-libs' 'tomlplusplus' 'wayland' 'xcb-util-wm'
+  'xdg-desktop-portal-umbriel' 'xorg-xwayland' 'wlroots0.20>=0.20.1'
+)
+# wayland-protocols and nlohmann-json are build-only (compiled in, not linked at
+# runtime); git feeds the vcs_tag revision header. The runtime libraries above
+# also supply their headers at build time.
+makedepends=('meson' 'ninja' 'gcc' 'pkgconf' 'git' 'wayland-protocols' 'nlohmann-json')
+source=("$pkgname::git+https://github.com/noctalia-dev/umbriel.git#commit=a5acdbc91027b209d11acdf87d8b7a9d3f09fe46")
+sha256sums=('SKIP')
+
+build() {
+  cd "$srcdir/$pkgname"
+  # A release buildtype keeps the upstream 'auto' features at their release
+  # resolution: the test and harness targets stay compiled out, so a shipped
+  # compositor never exposes the harness-only settle/clock IPC. libexecdir=lib
+  # matches the Arch layout the installed reference uses.
+  meson setup build --prefix=/usr --libexecdir=lib --buildtype=release
+  meson compile -C build
+}
+
+package() {
+  cd "$srcdir/$pkgname"
+  meson install -C build --destdir "$pkgdir"
+  install -Dm644 LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+}

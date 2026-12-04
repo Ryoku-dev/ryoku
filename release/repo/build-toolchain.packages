@@ -78,6 +78,22 @@ gtk4
 gtk4-layer-shell
 glm
 
+# Umbriel and its portal compile against wlroots 0.20 and the headers below.
+# build-repo.sh builds with makepkg --nodeps, so every header must be on the
+# host; the recipes' makedepends do not install themselves.
+wlroots0.20
+libdisplay-info
+libei
+libglvnd
+libxcb
+xcb-util-wm
+jemalloc
+lcms2
+systemd-libs
+tomlplusplus
+nlohmann-json
+stb
+
 # xdg-desktop-portal-hyprland builds its portal and HyprToolkit picker against
 # the stable Hyprland libraries. The protocol source is pinned by the recipe,
 # but keeping its package here also covers CMake's system lookup in CI.
