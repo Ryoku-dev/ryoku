@@ -21,6 +21,7 @@ broadcom-bt-firmware	broadcom-bt-firmware	desktop
 btop	btop	desktop	
 btrfs-progs	btrfs-progs	system	
 bubblewrap	bubblewrap	desktop	
+cairo	cairo	desktop,hyprland	
 calf	calf	desktop	
 catppuccin-cursors-mocha	catppuccin-cursors-mocha	extra	repo=ryoku
 cava	cava	desktop	
@@ -47,6 +48,7 @@ ffmpeg	ffmpeg6	desktop
 firefox	firefox	desktop	
 fish	fish-shell	desktop	
 flatpak	flatpak	desktop	
+fontconfig	fontconfig	desktop,hyprland	
 freerdp	freerdp	optional	
 freetype2	freetype	desktop	
 fuzzel	fuzzel	desktop	
@@ -58,6 +60,7 @@ gcc	gcc	optional
 gcc-libs	libgcc	desktop	
 git	git	desktop	
 github-cli	github-cli	desktop	
+glib2	glib	desktop,hyprland	
 glibc	glibc	desktop	
 gnome-keyring	gnome-keyring	desktop	
 gnome-themes-extra	gnome-themes-extra	desktop	
@@ -74,6 +77,7 @@ gtk3	gtk+3	desktop
 gtk4	-	hyprland	Hyprland is not packaged on Void.
 gtk4-layer-shell	-	hyprland	Hyprland is not packaged on Void.
 gum	gum	desktop	
+harfbuzz	harfbuzz	desktop	
 hidapi	hidapi	optional	
 hypr-dynamic-cursors	-	hyprland	Hyprland is not packaged on Void.
 hyprglass	-	hyprland	Hyprland is not packaged on Void.
@@ -96,12 +100,14 @@ intel-ucode	intel-ucode	hardware:intel	repo=nonfree
 inter-font	font-inter	desktop	
 iw	iw	desktop	
 iwd	iwd	desktop	
+jemalloc	jemalloc	desktop	
 jq	jq	desktop	
 kdialog	kdialog	optional	
 kdeconnect	kdeconnect	optional	
 khal	khal	desktop	
 kitty	kitty	desktop	
 lazygit	lazygit	desktop	
+lcms2	lcms2	desktop	
 lib32-gcc-libs	libgcc-32bit libstdc++-32bit	desktop	repo=multilib
 lib32-libdrm	libdrm-32bit	desktop	repo=multilib
 lib32-libglvnd	libglvnd-32bit	desktop	repo=multilib
@@ -114,11 +120,15 @@ lib32-vulkan-nouveau	mesa-vulkan-nouveau-32bit	optional	repo=multilib
 lib32-vulkan-radeon	mesa-vulkan-radeon-32bit	hardware:amd	repo=multilib
 lib32-vulkan-swrast	mesa-vulkan-lavapipe-32bit	hardware:vm	repo=multilib
 libcanberra	libcanberra	optional	
+libdisplay-info	libdisplay-info	desktop	
 libdrm	libdrm	desktop	
+libei	libei	desktop	
 libgcc	libgcc	desktop	
 libglvnd	libglvnd	desktop	
+libinput	libinput	desktop	
 libisoburn	xorriso	optional	
 libnotify	libnotify	desktop	
+libpipewire	libpipewire	desktop	
 libpulse	libpulseaudio pulseaudio-utils	desktop	
 libqalculate	libqalculate	desktop	
 librsvg	librsvg	desktop	
@@ -173,6 +183,7 @@ pacman	-	desktop	Replaced by the ryoku-host XBPS backend.
 pacman-contrib	-	desktop	Pacman-only tooling; the XBPS backend does not use it.
 pam-fprint-grosshack	-	extra	No Void repository package.
 pam-u2f	pam-u2f	desktop	
+pango	pango	desktop,hyprland	
 papirus-icon-theme	papirus-icon-theme	desktop	
 pavucontrol	pavucontrol	optional	
 pciutils	pciutils	desktop	
@@ -182,6 +193,7 @@ pipewire	pipewire	desktop
 pipewire-alsa	alsa-pipewire	desktop	
 pipewire-audio	libspa-bluetooth	desktop	
 pipewire-pulse	-	desktop	Included in Void pipewire.
+pixman	pixman	desktop	
 plasma-integration	plasma-integration	optional	
 playerctl	playerctl	desktop	
 plymouth	plymouth	system	
@@ -221,6 +233,7 @@ ryoku-desktop	@repo	desktop	Ryoku-owned package built from the checkout.
 ryoku-desktop-compositor	-	desktop	Virtual dependency provided by a compositor meta-package.
 ryoku-desktop-hyprland	-	hyprland	Ryoku's Hyprland needs GCC 15 and Void still ships GCC 14.
 ryoku-desktop-niri	@repo	desktop	Ryoku-owned package built from the checkout.
+ryoku-desktop-umbriel	@repo	desktop	Ryoku-owned package built from the checkout.
 ryoku-dictation	@repo	desktop	Ryoku-owned package built from the checkout.
 ryoku-hub	@repo	desktop	Ryoku-owned package built from the checkout.
 ryoku-hypr-plugins	-	hyprland	Hyprland is not packaged on Void.
@@ -235,7 +248,7 @@ ryomanager	@repo	optional	Ryoku-owned package built from the checkout.
 ryoport	ryoport	optional	repo=ryoku
 ryotunes	ryotunes	optional	repo=ryoku
 scrcpy	scrcpy	optional	
-sdbus-cpp	-	hyprland	Hyprland is not packaged on Void.
+sdbus-cpp	sdbus-c++	desktop,hyprland	
 sddm	sddm	desktop	
 shaderc	shaderc	desktop	
 skwd-paper-bin	skwd-paper-bin	desktop	repo=ryoku
@@ -251,6 +264,7 @@ steamcmd	-	optional	No Void repository package.
 sudo	sudo	system	
 swtpm	swtpm	optional	
 syntax-highlighting	syntax-highlighting	desktop	
+systemd-libs	-	desktop,hyprland	Void has no libsystemd; Umbriel builds with localed disabled and libudev comes from eudev-libudev.
 tesseract	tesseract-ocr	desktop	
 tesseract-data-ara	tesseract-ocr-ara	optional	
 tesseract-data-chi_sim	tesseract-ocr-chi_sim	optional	
@@ -273,6 +287,7 @@ tesseract-data-ukr	tesseract-ocr-ukr	optional
 tesseract-data-vie	tesseract-ocr-vie	optional	
 thunar	Thunar	optional	
 tigervnc	tigervnc	optional	
+tomlplusplus	tomlplusplus	desktop	
 translate-shell	translate-shell	desktop	
 ttf-firacode-nerd	ttf-firacode-nerd	desktop	repo=ryoku
 ttf-fraunces-variable	ttf-fraunces-variable	extra	repo=ryoku
@@ -283,6 +298,7 @@ ttf-material-symbols-variable	ttf-material-symbols-variable	desktop	repo=ryoku
 ttf-readex-pro	ttf-readex-pro	desktop	repo=ryoku
 ttf-rubik-vf	ttf-rubik-vf	desktop	repo=ryoku
 udev	eudev	desktop	
+umbriel	@repo	desktop	Ryoku-owned package built from the checkout.
 upower	upower	desktop	
 util-linux-libs	-	hyprland	Hyprland is not packaged on Void.
 uv	uv	desktop	
@@ -302,14 +318,17 @@ wireless-regdb	wireless-regdb	desktop
 wireplumber	wireplumber	desktop	
 wl-clip-persist	wl-clip-persist	desktop	
 wl-clipboard	wl-clipboard	desktop	
+wlroots0.20	wlroots0.20	desktop	
 wlsunset	wlsunset	desktop	
 wpa_supplicant	wpa_supplicant	desktop	
 wtype	wtype	desktop	
 xcb-util-cursor	xcb-util-cursor	desktop	
-xdg-desktop-portal	-	hyprland	Hyprland is not packaged on Void.
+xcb-util-wm	xcb-util-wm	desktop	
+xdg-desktop-portal	xdg-desktop-portal	desktop,hyprland	
 xdg-desktop-portal-gnome	xdg-desktop-portal-gnome	desktop	
 xdg-desktop-portal-gtk	xdg-desktop-portal-gtk	desktop	
 xdg-desktop-portal-hyprland	-	hyprland	Hyprland is not packaged on Void.
+xdg-desktop-portal-umbriel	@repo	desktop	Ryoku-owned package built from the checkout.
 xdg-user-dirs	xdg-user-dirs	desktop	
 xdg-utils	xdg-utils	desktop	
 xorg-xcursorgen	xcursorgen	desktop	
@@ -329,6 +348,3 @@ zsh	zsh	desktop
 zsh-autosuggestions	zsh-autosuggestions	desktop	
 zsh-history-substring-search	zsh-history-substring-search	desktop	
 zsh-syntax-highlighting	zsh-syntax-highlighting	desktop	
-umbriel	-	desktop	The Umbriel port ships on Arch and CachyOS only; Fedora and Void are out of scope.
-xdg-desktop-portal-umbriel	-	desktop	The Umbriel port ships on Arch and CachyOS only; Fedora and Void are out of scope.
-ryoku-desktop-umbriel	-	desktop	The Umbriel port ships on Arch and CachyOS only; Fedora and Void are out of scope.
