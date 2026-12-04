@@ -24,7 +24,7 @@ depends=(
 # wayland-protocols and nlohmann-json are build-only; stb supplies the
 # stb_image_resize2.h header the share picker (lib/) hard-requires. The runtime
 # libraries above also supply their headers at build time.
-makedepends=('meson' 'ninja' 'gcc' 'pkgconf' 'wayland-protocols' 'nlohmann-json' 'stb')
+makedepends=('meson' 'ninja' 'gcc' 'pkgconf' 'git' 'wayland-protocols' 'nlohmann-json' 'stb')
 source=("$pkgname::git+https://github.com/noctalia-dev/xdg-desktop-portal-umbriel.git#commit=12a0bdca2d3bfdd0ba837d6e4aaed8d9840ec93a")
 sha256sums=('SKIP')
 
