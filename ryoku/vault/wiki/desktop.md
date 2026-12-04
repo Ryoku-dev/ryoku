@@ -9,7 +9,7 @@ helps when you want to change something.
 - **Shell:** Quickshell draws the desktop surfaces on every monitor. Go daemons
   provide state and own validated settings.
 - **Bar:** the edge instrument for workspaces, time, media, network, audio,
-  power, and installed bar plugins. QS Bar is the default style.
+  power, and installed bar plugins.
 - **Dock:** a separate app surface that works with every bar style. It can pin
   apps, show running windows, magnify on hover, and hide to a peek strip.
 - **Launcher:** press Super+Space to search apps, open windows, files, actions,
@@ -23,11 +23,10 @@ helps when you want to change something.
   place.
 - **Controls:** press Super+Escape for activity, connections, levels, extensions,
   and hold-to-activate session actions.
-- **Hyakki bar:** press Alt+Space to ask Hyakki (optional, read-only), search
-  the web and start downloads. The Ryoku vault, wiki, skill, and source map
-  belong to the desktop and remain when Hyakki is off.
-- **Hyakki app:** press Super+Alt+Space for the native app and its Oni settings.
-  Ryoku Settings > Apps > Hyakki manages lifecycle and links into those settings.
+- **Alt+Space bar:** search the web and start downloads from the desktop.
+- **Oni:** when enabled, connects selected agent harnesses to Ryoku tools and
+  local knowledge without replacing their model or provider. Manage its switch
+  and harness connections in Ryoku Settings.
 - **Kit:** press Super+K for the download manager, every shortcut, a command
   library, your phone, dev tools and a typing test, one tab each.
 
@@ -44,22 +43,34 @@ helps when you want to change something.
 | Super+V | Clipboard history |
 | Super+Shift+S | Screenshot and recording action bar |
 | Super+L | Lockscreen |
-| Alt+Space | Hyakki bar |
-| Super+Alt+Space | Hyakki native app (`dev.ryoku.Hyakki`) |
+| Alt+Space | Search and downloads |
 | Super+K | Kit: keys, commands, phone, developer tools, and typing test |
 
 Ryoku Settings > Windows > Keyboard shortcuts is the source to use when a chord should change.
 Kit is the quickest way to discover the rest: Keys, Commands, Phone, Dev tools,
 and Typing test share the same search field.
 
+## Open an application
+
+Press Super+Space, search for an installed application and select it. When Oni
+is enabled, `ryoku-oni tool apps list` lists applications,
+`ryoku-oni tool apps find <query>` searches them, and
+`ryoku-oni tool apps open <desktop-id>` launches a selected desktop entry.
+`ryoku-oni tool browser open [--browser <desktop-id>] <http-or-https-url>`
+opens a web address; the optional browser argument selects a browser.
+
 ## Settings have clear homes
 
 Use Ryoku Settings for the window manager (Windows), displays and input
 (Devices), power and graphics (System), the lock screen (Appearance), the
 launcher (Desktop), screen capture (Apps), and the rest of the system settings.
-Use QS Bar Settings for the bar layout, widgets,
-and dock. Use the Super+W picker for wallpaper and theme. Those surfaces call the
-same owners that command-line tools use, so they do not compete over config.
+
+Choose a bar style or subshell in **Ryoku Settings > Desktop > Bar**. The active
+bar's own settings control its layout and widgets; QS Bar Settings applies only
+when QS Bar is active. Configure the dock in **Stage Editor > Dock**.
+
+Use the Super+W picker for wallpaper and theme. Those surfaces call the same
+owners that command-line tools use, so they do not compete over config.
 
 To learn which compositor backs the desktop and what it can do:
 

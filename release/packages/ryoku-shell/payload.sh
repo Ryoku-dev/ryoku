@@ -16,6 +16,8 @@ build)
 	mkdir -p "$RYOKU_BUILD_DIR"
 	cd "$RYOKU_SRC/ryoku/shell/ipc"
 	CGO_ENABLED=0 go build -trimpath -mod=vendor -o "$RYOKU_BUILD_DIR/ryoku-shell" .
+	cd "$RYOKU_SRC/ryoku/oni"
+	CGO_ENABLED=0 go build -trimpath -mod=vendor -o "$RYOKU_BUILD_DIR/ryoku-oni" .
 	"$RYOKU_SRC/ryoku/shell/livewall/build.sh" "$RYOKU_BUILD_DIR/ryoku-livewall"
 	cd "$RYOKU_SRC/ryoku/shell/ryoget"
 	CGO_ENABLED=0 go build -trimpath -mod=vendor -tags nosqlite,purego_utp \
@@ -31,6 +33,7 @@ install)
 	*) printf 'payload.sh: unsupported init system: %s\n' "$init" >&2; exit 2 ;;
 	esac
 	install -Dm755 "$RYOKU_BUILD_DIR/ryoku-shell" "$destdir/usr/bin/ryoku-shell"
+	install -Dm755 "$RYOKU_BUILD_DIR/ryoku-oni" "$destdir/usr/bin/ryoku-oni"
 	install -Dm755 "$RYOKU_BUILD_DIR/ryoku-livewall" "$destdir/usr/bin/ryoku-livewall"
 	install -Dm755 "$RYOKU_BUILD_DIR/ryoget" "$destdir/usr/bin/ryoget"
 	install -Dm755 "$RYOKU_BUILD_DIR/ryoseek" "$destdir/usr/bin/ryoseek"

@@ -15,7 +15,7 @@ let
   qmlRoot = "lib/qt-6/qml";
 
   shell = import ./ryoku-shell.nix {
-    inherit pkgs src;
+    inherit pkgs src desktopData;
   };
 
   desktopData = import ./ryoku-desktop-data.nix {

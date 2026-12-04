@@ -606,6 +606,11 @@ piece_end
 mkdir -p "$bindir"
 install -m755 "$here/ipc/ryoku-shell" "$bindir/ryoku-shell"
 say "installed $bindir/ryoku-shell"
+piece oni "ryoku-oni, harness integration"
+CGO_ENABLED=0 build_go "$here/../oni" ryoku-oni . -trimpath -mod=vendor
+piece_end
+install -m755 "$here/../oni/ryoku-oni" "$bindir/ryoku-oni"
+say "installed $bindir/ryoku-oni"
 # Build every window-manager provider the repo carries, not just the running
 # one: a checkout must be able to deploy, then switch compositors and find the
 # other provider already on PATH. deploy routes the config-swap pause and reload

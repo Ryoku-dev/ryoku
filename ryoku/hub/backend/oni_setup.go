@@ -21,10 +21,13 @@ func oniCurrentAccount(ctx context.Context) (oniAccount, error) {
 
 func oniSetupCommand(args []string, input io.Reader, output io.Writer) error {
 	if len(args) != 1 {
-		return errors.New("oni needs status or action")
+		return errors.New("oni needs status, action or route")
 	}
 	if args[0] == "action" {
 		return oniActionCommand(input, output)
+	}
+	if args[0] == "route" {
+		return oniRouteCommand(input, output)
 	}
 	if args[0] != "status" {
 		return errors.New("Unknown Oni command")

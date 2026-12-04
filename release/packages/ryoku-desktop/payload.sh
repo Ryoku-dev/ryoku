@@ -61,6 +61,8 @@ package() {
     "$pkgdir/usr/share/ryoku/vault/skills/ryoku"
   cp -a "$_repo/ryoku/vault/wiki/." \
     "$pkgdir/usr/share/ryoku/vault/wiki/"
+  install -Dm644 "$_repo/ryoku/vault/semantic-index.json" \
+    "$pkgdir/usr/share/ryoku/vault/semantic-index.json"
   cp -a "$_repo/ryoku/vault/skills/ryoku/." \
     "$pkgdir/usr/share/ryoku/vault/skills/ryoku/"
   "$_repo/ryoku/vault/repo-index" --packaged "$_repo" \

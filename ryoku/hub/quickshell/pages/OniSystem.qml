@@ -14,14 +14,15 @@ Item {
 
     readonly property var schema: ({ title: Schema.title, lead: Schema.lead, sections: Schema.sections, rows: Schema.rows, related: Schema.related })
 
-    OniStore { id: oniStore }
+    OniStore { id: oniStore; active: root.visible }
     function refresh() {
         if (root.visible && !CardAccount.busy)
             CardAccount.refresh();
         if (root.visible)
             oniStore.refresh();
     }
-    function revisited() { root.refresh(); }
+    signal refreshHarnesses()
+    function revisited() { root.refresh(); root.refreshHarnesses(); }
     function focusRow(rowId) { page.focusRow(rowId); }
 
     onVisibleChanged: {
@@ -54,9 +55,9 @@ Item {
         hub: root.hub
         pageId: "oni-system"
         schema: root.schema
-        slabBodies: ({ how: example, connection: connection, privacy: privacy })
+        slabBodies: ({ harnesses: harnesses, connection: connection, privacy: privacy })
     }
-    Component { id: example; OniExample {} }
+    Component { id: harnesses; OniHarnesses { host: root } }
     Component { id: connection; OniConnection { store: oniStore } }
     Component {
         id: privacy
@@ -65,14 +66,14 @@ Item {
             spacing: LithicTokens.space.s3
             Label {
                 width: parent.width
-                text: I18n.tr("When you choose an action, Oni sends the selected text or image to Ryoku's AI service. Machine questions also send command output, which can include file names and other private information.")
+                text: I18n.tr("When a connected harness requests context, Oni sends the relevant text through your Ryoku Account for classification and, when available, semantic search. Your harness continues to use its own model and credentials.")
                 typeRole: "body"
                 wrapMode: Text.Wrap
                 elide: Text.ElideNone
             }
             Label {
                 width: parent.width
-                text: I18n.tr("Oni is included with Ryoku Ember. Usage is limited each billing period; there are no extra usage charges.")
+                text: I18n.tr("Context requests require eligible Ryoku Ember access and count toward its usage limit.")
                 typeRole: "detail"
                 inkRole: "fg2"
                 wrapMode: Text.Wrap

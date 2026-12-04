@@ -11,9 +11,13 @@ QtObject {
     property var periodEndsAt: null
     property bool busy: false
     property string accountID: ""
+    property bool active: false
+    onActiveChanged: if (!active) refreshAgain = false
     property bool refreshAgain: false
 
     function refresh() {
+        if (!store.active)
+            return;
         if (!CardAccount.signedIn) {
             store.state = CardAccount.status.state === "unavailable" ? "unavailable" : "account";
             store.periodEndsAt = null;
@@ -46,9 +50,9 @@ QtObject {
                 if (typeof value.periodEndsAt === "number") store.periodEndsAt = value.periodEndsAt;
             } catch (e) { store.state = "unavailable"; }
         }
-        if (store.refreshAgain) {
+        if (store.refreshAgain && store.active) {
             store.refreshAgain = false;
-            Qt.callLater(store.refresh);
+            Qt.callLater(function() { if (store.active) store.refresh(); });
         }
     }
     property Component worker: Component {

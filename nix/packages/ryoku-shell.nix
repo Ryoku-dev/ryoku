@@ -1,4 +1,4 @@
-{ pkgs, src }:
+{ pkgs, src, desktopData }:
 
 let
   # polkit is a multi-output package:
@@ -11,7 +11,7 @@ pkgs.stdenv.mkDerivation {
   pname = "ryoku-shell";
   version = "unstable";
 
-  src = src + "/ryoku/shell/ipc";
+  inherit src;
 
   nativeBuildInputs = [
     pkgs.go
@@ -24,7 +24,7 @@ pkgs.stdenv.mkDerivation {
 
     # Upstream targets the normal Arch/FHS location. NixOS keeps the
     # helper inside polkit's immutable `out` output instead.
-    substituteInPlace polkit.go \
+    substituteInPlace ryoku/shell/ipc/polkit.go \
       --replace-fail \
         'var polkitHelperPath = "/usr/lib/polkit-1/polkit-agent-helper-1"' \
         'var polkitHelperPath = "${polkitOut}/lib/polkit-1/polkit-agent-helper-1"'
@@ -37,11 +37,23 @@ pkgs.stdenv.mkDerivation {
     export GOCACHE="$TMPDIR/go-cache"
     export GOTOOLCHAIN=local
 
-    go build \
-      -mod=vendor \
-      -trimpath \
-      -o ryoku-shell \
-      .
+    (
+      cd ryoku/shell/ipc
+      go build \
+        -mod=vendor \
+        -trimpath \
+        -o "$TMPDIR/ryoku-shell" \
+        .
+    )
+    (
+      cd ryoku/oni
+      GOPROXY=off go build \
+        -mod=readonly \
+        -trimpath \
+        -ldflags "-X main.shippedKnowledgeRoot=${desktopData}/share/ryoku/vault" \
+        -o "$TMPDIR/ryoku-oni" \
+        .
+    )
 
     runHook postBuild
   '';
@@ -50,13 +62,14 @@ pkgs.stdenv.mkDerivation {
     runHook preInstall
 
     mkdir -p "$out/bin"
-    install -Dm755 ryoku-shell "$out/bin/ryoku-shell"
+    install -Dm755 "$TMPDIR/ryoku-shell" "$out/bin/ryoku-shell"
+    install -Dm755 "$TMPDIR/ryoku-oni" "$out/bin/ryoku-oni"
 
     runHook postInstall
   '';
 
   meta = {
-    description = "Ryoku desktop shell IPC daemon";
+    description = "Ryoku desktop shell IPC daemon and Oni integration service";
     homepage = "https://github.com/Ryoku-dev/ryoku-arch";
     license = pkgs.lib.licenses.gpl3Only;
     platforms = [ "x86_64-linux" ];

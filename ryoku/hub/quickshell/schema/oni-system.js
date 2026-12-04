@@ -1,26 +1,22 @@
 .pragma library
 
 var title = "Oni System";
-var lead = "Oni is Ryoku's built-in AI assistant.";
+var lead = "Connect your own harnesses to Ryoku's system integration.";
 var sections = [
-    { id: "how", title: "Oni Actions" },
-    { id: "screen", title: "Screen assistant" },
+    { id: "how", title: "Oni System" },
+    { id: "harnesses", title: "Your harnesses" },
     { id: "connection", title: "Connection" },
-    { id: "privacy", title: "What Oni sends" }
+    { id: "privacy", title: "Context and privacy" }
 ];
 var rows = [
     { id: "oni-on", section: "how", label: "Oni System",
-      detail: "Ask Oni about this machine from Alt+Space. Turn it off to stop active Oni work.",
+      detail: "Enable Oni for connected harnesses. Turn it off to stop active Oni work.",
       keywords: ["enable", "disable", "off", "kill switch"],
       control: "toggle", bind: { store: "settings", key: "oni.on", fallback: false }, "default": false },
     { id: "oni-full-access", section: "how", label: "Full access",
-      detail: "Let Oni run AI-generated commands as your user without asking each time. Commands can read or change your files and use the network. Off asks before every command.",
+      detail: "For the Alt+Space machine assistant, run its proposed commands without asking each time. Off requires approval for each command. This does not change an external harness's own tool permissions.",
       keywords: ["permission", "commands", "approval", "access"],
       control: "toggle", bind: { store: "settings", key: "oni.fullAccess", fallback: false }, "default": false },
-    { id: "oni-screen", section: "screen", label: "Ask about your screen",
-      detail: "Hold Alt and Ctrl for one second to open Oni. Ask sends the screen; Guide also sends accessible control names.",
-      keywords: ["screen", "hold", "alt", "control", "voice", "assistant"],
-      control: "toggle", bind: { store: "settings", key: "oni.screenAssistant", fallback: false }, "default": false },
     { id: "oni-account", section: "connection", label: "Ryoku Account", template: true,
       keywords: ["sign in", "account", "link"] },
     { id: "oni-ember", section: "connection", label: "Ryoku Ember", template: true,

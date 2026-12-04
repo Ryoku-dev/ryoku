@@ -1,6 +1,8 @@
 # Changelog: ryoku/
 
 ## Unreleased
+- **Oni connects agent harnesses to Ryoku tools and knowledge.** Choose a
+  harness in Settings and use your Ryoku Account for context requests.
 - **The touchpad has its own pointer speed (#945).** `desktop.input.touchSensitivity`
   sets it apart from the mouse; unset, it follows the mouse sensitivity, so
   nothing changes until it is moved. niri writes it into its touchpad block;

@@ -41,6 +41,7 @@ prepare_prebuilt() {
       ;;
     ryoku-shell)
       fake_binary "$dir/ryoku-shell"
+      fake_binary "$dir/ryoku-oni"
       fake_binary "$dir/ryoku-livewall"
       fake_binary "$dir/ryoget"
       fake_binary "$dir/ryoseek"
