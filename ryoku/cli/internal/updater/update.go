@@ -2389,7 +2389,7 @@ func pendingUpdates() []updateItem {
 	scanner := bufio.NewScanner(strings.NewReader(string(out)))
 	for scanner.Scan() {
 		fields := strings.Fields(scanner.Text())
-		if len(fields) >= 4 && fields[2] == "->" && !externalReleasePkgs[fields[0]] {
+		if len(fields) >= 4 && fields[2] == "->" && !externalRelease(fields[0]) {
 			updates = append(updates, updateItem{Name: fields[0], Old: fields[1], New: fields[3]})
 		}
 	}

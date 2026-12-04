@@ -19,11 +19,6 @@ import (
 // name that also exists in core/extra, whatever the section order is.
 const ryokuRepo = "ryoku"
 
-// externalReleasePkgs update from their own release channel on Arch after
-// initial installation. Void serves and updates them through XBPS, so this
-// exclusion is applied only to pacman.
-var externalReleasePkgs = map[string]bool{"ryotunes": true}
-
 // installedRyokuSet reads the box: the installed packages the [ryoku] repo
 // serves, repo-qualified, and how many of them were held back. An error means
 // the question could not be answered (no [ryoku] section, an unsynced db, no
@@ -150,7 +145,7 @@ func systemLanePending(ryokuTargets []string) []updateItem {
 	var updates []updateItem
 	for _, line := range lines(out) {
 		fields := strings.Fields(line)
-		if len(fields) < 4 || fields[2] != "->" || ours[fields[0]] || externalReleasePkgs[fields[0]] {
+		if len(fields) < 4 || fields[2] != "->" || ours[fields[0]] || externalRelease(fields[0]) {
 			continue
 		}
 		updates = append(updates, updateItem{Name: fields[0], Old: fields[1], New: fields[3]})
