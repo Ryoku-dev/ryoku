@@ -185,6 +185,9 @@ func (a *App) installationPanel(gtx layout.Context, item model.Application, sele
 	variants := item.Variants[a.selected]
 	children := []layout.FlexChild{layout.Rigid(heading(a.theme, unit.Sp(18), "Installation", colors.bright).Layout), layout.Rigid(layout.Spacer{Height: unit.Dp(12)}.Layout)}
 	for i := range variants {
+		if !a.marketProviderAllowed(variants[i].Kind) {
+			continue
+		}
 		i := i
 		children = append(children, layout.Rigid(func(gtx layout.Context) layout.Dimensions { return a.methodOption(gtx, item, i, i == selected) }))
 	}

@@ -116,6 +116,14 @@ type App struct {
 	flatpakCancel        context.CancelFunc
 	flatpakGeneration    uint64
 	flatpakPending       bool
+	nativePending        bool
+	portablePending      bool
+	softwareStarted      bool
+	setupCustom          kit.Toggle
+	setupSoftware        kit.Toggle
+	setupInstall         chan error
+	setupInstalling      bool
+	setupSection         string
 	flatpakFetch         func(context.Context) ([]metadata.FlathubSearchApp, int, error)
 	preference           widget.Enum
 	preferencesButton    widget.Clickable
@@ -208,13 +216,22 @@ func Run(sections <-chan string) error {
 	if err != nil {
 		return err
 	}
-	if st.Data.ShowFlatpakSearch {
+	if st.Data.ShowFlatpakSearch && st.Data.SoftwareMode != "desktop" {
 		if cachedApps, _, ok := catalog.LoadFlathubCache(); ok {
 			c.Merge(cachedApps)
 		}
 	}
 	host := platform.Detect()
+	platform.DiscoverNix()
 	selected := host.Distro
+	if st.Data.SoftwareMode == "nix" && catalog.NixAvailable() {
+		if apps, ok := catalog.LoadNixCache(); ok {
+			c.Merge(apps)
+		}
+		if apps, ok := catalog.LoadAppImageCache(); ok {
+			c.Merge(apps)
+		}
+	}
 
 	win := new(app.Window)
 	win.Option(
@@ -277,16 +294,25 @@ func Run(sections <-chan string) error {
 	setDesktop(lithicPalette.ReadDesktop())
 	a.reducedMotion.Value = desktop.ReduceMotion
 	a.theme = newTheme()
+	if st.Data.SoftwareMode == "" {
+		a.beginMarketSetup()
+	} else if st.Data.HideCustomisations {
+		a.view = viewBrowse
+	}
 	a.refreshCatalogStats()
 	a.desktopChanges = make(chan lithicPalette.Desktop, 1)
 	a.query.SingleLine = true
 	for _, key := range []string{viewDiscover, viewBrowse, viewRyostore, viewInstalled, viewUpdates} {
 		a.navButtons[key] = new(widget.Clickable)
 	}
-	if selected != model.DistroUnknown {
+	if !a.welcome && a.applicationsAvailable() {
 		a.startScan(false)
+		a.startCatalogRefresh()
+		if a.nixMarket() && a.view == viewBrowse {
+			a.softwareStarted = true
+			a.startNixCatalogRefresh()
+		}
 	}
-	a.startCatalogRefresh()
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	if sections != nil {
@@ -329,6 +355,20 @@ func (a *App) consumeSections() {
 	for {
 		select {
 		case section := <-a.sectionCh:
+			if a.welcome {
+				if section != "" {
+					a.setupSection = section
+				}
+				continue
+			}
+			if !a.customisationsAvailable() {
+				a.navigate(viewBrowse)
+				continue
+			}
+			if section == "applications" && a.applicationsAvailable() {
+				a.navigate(viewBrowse)
+				continue
+			}
 			a.ryostoreView.Open(section)
 			a.storeTreeClosed = false
 			a.navigate(viewRyostore)
@@ -371,6 +411,7 @@ func (a *App) setWayland(wayland bool) {
 }
 
 func (a *App) consumeAsync() {
+	a.consumeSetupInstall()
 	for {
 		select {
 		case err := <-a.launchErrors:
@@ -455,12 +496,25 @@ scans:
 	for {
 		select {
 		case result := <-a.scanCh:
-			a.installed = result.installed
-			a.installedApps = uniqueApplicationsFromInstalled(result.installed)
-			a.updates = result.updates
-			a.updateApps = uniqueApplicationsFromUpdates(result.updates)
+			a.installed = nil
+			for _, entry := range result.installed {
+				variants := entry.App.Variants[a.selected]
+				if entry.VariantIndex >= 0 && entry.VariantIndex < len(variants) && a.marketProviderAllowed(variants[entry.VariantIndex].Kind) {
+					a.installed = append(a.installed, entry)
+				}
+			}
+			a.updates = nil
+			for _, update := range result.updates {
+				entry := update.Installed
+				variants := entry.App.Variants[a.selected]
+				if entry.VariantIndex >= 0 && entry.VariantIndex < len(variants) && a.marketProviderAllowed(variants[entry.VariantIndex].Kind) {
+					a.updates = append(a.updates, update)
+				}
+			}
+			a.installedApps = uniqueApplicationsFromInstalled(a.installed)
+			a.updateApps = uniqueApplicationsFromUpdates(a.updates)
 			a.installedIDs = make(map[string]struct{}, len(result.installed))
-			for _, installed := range result.installed {
+			for _, installed := range a.installed {
 				a.installedIDs[installed.App.ID] = struct{}{}
 			}
 			a.scanBusy = false
@@ -516,12 +570,12 @@ func (a *App) layout(gtx layout.Context) layout.Dimensions {
 }
 
 func (a *App) searchBox(gtx layout.Context) layout.Dimensions {
-	a.query.Placeholder = "Search Flatpak apps"
+	a.query.Placeholder = "Search applications"
 	return a.query.Layout(gtx, shapeTheme)
 }
 
 func (a *App) content(gtx layout.Context) layout.Dimensions {
-	if a.state.Data.ShowFlatpakSearch && a.query.Text() != a.lastQuery && strings.TrimSpace(a.query.Text()) != "" && a.view == viewDiscover {
+	if a.applicationsAvailable() && a.query.Text() != a.lastQuery && strings.TrimSpace(a.query.Text()) != "" && a.view == viewDiscover {
 		a.view = viewBrowse
 		a.selectedID = ""
 		a.list.Position = layout.Position{}
@@ -532,6 +586,7 @@ func (a *App) content(gtx layout.Context) layout.Dimensions {
 	}
 	return layout.Inset{Top: unit.Dp(26), Left: inset, Right: inset, Bottom: unit.Dp(12)}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
 		return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
+			layout.Rigid(a.marketTabs),
 			layout.Rigid(a.header),
 			layout.Flexed(1, func(gtx layout.Context) layout.Dimensions { return a.navigationMotion(gtx, a.body) }),
 			layout.Rigid(a.footer),
@@ -548,7 +603,7 @@ func (a *App) header(gtx layout.Context) layout.Dimensions {
 	case viewRyostore:
 		return layout.Dimensions{}
 	case viewBrowse:
-		title, sub = "Flatpak apps", fmt.Sprintf("%s %s", formatCount(a.headerCount()), choose(a.headerCount() == 1, "application", "applications"))
+		title, sub = "Applications", fmt.Sprintf("%s %s", formatCount(a.headerCount()), choose(a.headerCount() == 1, "application", "applications"))
 	case viewInstalled:
 		title, sub = "Installed", fmt.Sprintf("%d applications", len(a.installedApps))
 	case viewUpdates:
@@ -581,7 +636,24 @@ func (a *App) header(gtx layout.Context) layout.Dimensions {
 				if a.filtersButton.Clicked(gtx) {
 					a.sourcesOpen = !a.sourcesOpen
 				}
-				return button(a.theme, &a.filtersButton, "Sources & categories", false).Layout(gtx)
+				return layout.Flex{Axis: layout.Horizontal, Alignment: layout.Middle}.Layout(gtx,
+					layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+						if !a.nixMarket() {
+							return layout.Dimensions{}
+						}
+						click := a.storeNavButton("applications:refresh")
+						if click.Clicked(gtx) && !a.catalogLoading {
+							a.startNixCatalogRefresh()
+							a.startFlatpakRefresh()
+						}
+						if a.catalogLoading {
+							gtx = gtx.Disabled()
+						}
+						return button(a.theme, click, choose(a.catalogLoading, "Syncing…", "Refresh"), false).Layout(gtx)
+					}),
+					layout.Rigid(layout.Spacer{Width: 8}.Layout),
+					layout.Rigid(button(a.theme, &a.filtersButton, "Sources & categories", false).Layout),
+				)
 			}),
 		)
 	})
@@ -593,14 +665,25 @@ func (a *App) ensureDiscoverCache() {
 		return
 	}
 	providers := a.browseProviders()
-	if a.source != sourceAll && a.source != "flatpak" {
-		providers = []model.ProviderKind{"unavailable"}
+	if a.source != sourceAll {
+		var filtered []model.ProviderKind
+		for _, kind := range sourceKinds(a.source) {
+			for _, allowed := range providers {
+				if kind == allowed {
+					filtered = append(filtered, kind)
+				}
+			}
+		}
+		providers = filtered
+		if len(providers) == 0 {
+			providers = []model.ProviderKind{"unavailable"}
+		}
 	}
 	curated := a.view != viewBrowse && strings.TrimSpace(a.query.Text()) == "" && a.source == sourceAll && a.category == "All"
 	result := a.catalog.BrowseFor(a.selected, a.query.Text(), a.category, providers, curated)
 	a.discoverCacheKey = key
 	a.discoverApps = result.Apps
-	if q := strings.ToLower(strings.TrimSpace(a.query.Text())); q != "" && a.source == sourceAll && a.category == "All" {
+	if q := strings.ToLower(strings.TrimSpace(a.query.Text())); q != "" && a.source == sourceAll && a.category == "All" && a.state.Data.SoftwareMode != "flatpak" {
 		var official []model.Application
 		for _, item := range catalog.RyokuApplications() {
 			if strings.Contains(strings.ToLower(item.Name), q) {
@@ -642,7 +725,7 @@ func (a *App) headerCount() int {
 }
 
 func (a *App) body(gtx layout.Context) layout.Dimensions {
-	if !a.state.Data.ShowFlatpakSearch && (a.view == viewBrowse || a.view == viewDiscover) {
+	if !a.applicationsAvailable() && (a.view == viewBrowse || a.view == viewDiscover) {
 		a.view = viewRyostore
 		a.selectedID = ""
 	}
@@ -859,6 +942,9 @@ func (a *App) actionArea(gtx layout.Context, item model.Application, selected in
 		return a.compactActionButton(gtx, "WORKING…", false)
 	}
 	variant := item.Variants[a.selected][selected]
+	if !a.marketProviderAllowed(variant.Kind) {
+		return a.empty(gtx, "SOURCE DISABLED", "Change your marketplace choices in Preferences.")
+	}
 	if variant.Kind == model.ProviderNixConfig && a.host.Distro == model.DistroNixOS {
 		if a.actionButton.Clicked(gtx) {
 			a.showConfig = !a.showConfig
@@ -975,7 +1061,7 @@ func (a *App) defaultVariant(item model.Application) int {
 	variants := item.Variants[a.selected]
 	if kinds := sourceKinds(a.source); len(kinds) == 1 {
 		for i, variant := range variants {
-			if variant.Kind == kinds[0] {
+			if variant.Kind == kinds[0] && a.marketProviderAllowed(variant.Kind) {
 				return i
 			}
 		}
@@ -996,7 +1082,10 @@ func (a *App) defaultVariant(item model.Application) int {
 			return i
 		}
 	}
-	return recommended
+	if recommended >= 0 && recommended < len(variants) && a.marketProviderAllowed(variants[recommended].Kind) {
+		return recommended
+	}
+	return -1
 }
 
 func (a *App) planPanel(gtx layout.Context, plan provider.Plan) layout.Dimensions {
@@ -1103,7 +1192,7 @@ func (a *App) inspect(item model.Application) {
 }
 
 func (a *App) execute(plan provider.Plan) {
-	if a.busy {
+	if a.busy || !a.marketProviderAllowed(plan.Variant.Kind) {
 		return
 	}
 	a.busy = true
@@ -1162,6 +1251,35 @@ func (a *App) startFlatpakRefresh() {
 }
 
 func (a *App) consumeCatalogResult(result catalogResult) {
+	if result.source == "Nixpkgs" || result.source == "AppImage" {
+		if result.source == "Nixpkgs" {
+			if !a.nativePending {
+				return
+			}
+			a.nativePending = false
+		} else {
+			if !a.portablePending {
+				return
+			}
+			a.portablePending = false
+		}
+		if a.catalogPending > 0 {
+			a.catalogPending--
+		}
+		a.catalogLoading = a.catalogPending > 0
+		if result.err != nil {
+			a.status, a.statusBad = result.source+" catalogue unavailable: "+result.err.Error(), true
+			return
+		}
+		a.mergeCatalog(result.apps)
+		a.catalogEpoch++
+		a.invalidateDiscoverCache()
+		a.refreshCatalogStats()
+		if !a.scanBusy && a.win != nil {
+			a.startScan(false)
+		}
+		return
+	}
 	if result.source != "Flathub" || result.generation != a.flatpakGeneration || !a.state.Data.ShowFlatpakSearch || !a.flatpakPending {
 		return
 	}
@@ -1189,6 +1307,10 @@ func (a *App) consumeCatalogResult(result catalogResult) {
 }
 
 func (a *App) setFlatpakSearch(enabled bool) {
+	if a.state.Data.SoftwareMode == "desktop" || (a.state.Data.SoftwareMode == "flatpak" && !enabled) {
+		a.flatpakSearch.Value = a.state.Data.ShowFlatpakSearch
+		return
+	}
 	previous := a.state.Data.ShowFlatpakSearch
 	if enabled == previous {
 		return
@@ -1219,7 +1341,7 @@ func (a *App) setFlatpakSearch(enabled bool) {
 			a.catalogPending--
 			a.catalogLoading = a.catalogPending > 0
 		}
-		if a.view == viewBrowse || a.view == viewDiscover {
+		if !a.nixMarket() && (a.view == viewBrowse || a.view == viewDiscover) {
 			a.view = viewRyostore
 			a.selectedID = ""
 		}
@@ -1233,13 +1355,16 @@ func (a *App) setFlatpakSearch(enabled bool) {
 }
 
 func (a *App) startCatalogRefresh() {
+	if a.welcome || !a.applicationsAvailable() {
+		return
+	}
 	if a.state.Data.ShowFlatpakSearch {
 		a.startFlatpakRefresh()
 	}
 }
 
 func (a *App) startScan(checkUpdates bool) {
-	if a.host.Distro == model.DistroUnknown {
+	if !a.applicationsAvailable() || a.welcome || a.win == nil {
 		return
 	}
 	if a.scanBusy {

@@ -40,7 +40,7 @@ func TestStoreFolderClickSchedulesUpdatedTree(t *testing.T) {
 		}
 		t.Run(name, func(t *testing.T) {
 			v := NewRyostoreView(nil, nil)
-			v.catalog.Items = make([]ryostore.Item, 3)
+			v.catalog.Items = []ryostore.Item{{Category: "subshells"}, {Category: "subshells"}, {Category: "subshells"}}
 			a := &App{view: viewRyostore, ryostoreView: v, state: &state.Store{}, theme: newTheme()}
 			a.reducedMotion.Value = reduced
 			a.navigationList.Axis = layout.Vertical

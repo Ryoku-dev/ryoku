@@ -36,6 +36,7 @@ type RyostoreView struct {
 	invalidate                   func()
 	results                      chan storeResult
 	catalog                      ryostore.Catalog
+	category                     string
 	sources                      ryostore.SourceList
 	loaded, busy, showingSources bool
 	sourcesLoaded                bool
@@ -95,6 +96,7 @@ func NewRyostoreView(client *ryostore.Client, invalidate func()) *RyostoreView {
 		client = ryostore.New("")
 	}
 	v := &RyostoreView{client: client, invalidate: invalidate, results: make(chan storeResult, 1), progress: make(chan storeProgress, 32), previewResults: make(chan storePreviewResult, 4), previewCache: make(map[string]storeCachedPreview), previewPending: make(map[string]bool), clicks: make(map[string]*widget.Clickable)}
+	v.category = "subshells"
 	v.list.Axis = layout.Vertical
 	v.galleryGroups.Axis = layout.Horizontal
 	v.query.Placeholder = "Search store items"
@@ -111,8 +113,12 @@ func (v *RyostoreView) SetWayland(wayland bool) {
 }
 
 // Open selects a deep-linked store section. Call on the Gio event goroutine.
-// Legacy category links open the subshell catalogue.
+// Legacy category links resolve to the corresponding market category.
 func (v *RyostoreView) Open(section string) {
+	if v.busy {
+		return
+	}
+	v.category = marketCategory(section)
 	v.showingSources = section == "sources"
 	v.installedOnly.Value = section == "library"
 	v.selected, v.pending, v.pendingSource, v.errorText = "", "", "", ""
@@ -181,14 +187,6 @@ func (v *RyostoreView) consume() {
 		}
 		if result.catalog != nil {
 			v.catalog = *result.catalog
-			items := v.catalog.Items[:0]
-			for _, item := range v.catalog.Items {
-				componentsOnly, _ := item.Metadata["componentsOnly"].(bool)
-				if item.Category == "subshells" && !componentsOnly {
-					items = append(items, item)
-				}
-			}
-			v.catalog.Items = items
 			v.loaded = true
 		}
 		if result.sources != nil {
@@ -314,12 +312,12 @@ func (v *RyostoreView) control(key string) *widget.Clickable {
 	return v.clicks[key]
 }
 func storeKey(item ryostore.Item) string {
-	return item.Source + "\x00" + item.Category + "\x00" + item.ID
+	return item.Source + "\x00" + item.Category + "\x00" + item.ID + "\x00" + item.MarketPart
 }
 func (v *RyostoreView) selectedItem() *ryostore.Item {
-	for i := range v.catalog.Items {
-		if storeKey(v.catalog.Items[i]) == v.selected {
-			return &v.catalog.Items[i]
+	for _, item := range marketItems(v.catalog.Items, v.category) {
+		if storeKey(item) == v.selected {
+			return &item
 		}
 	}
 	return nil
@@ -329,6 +327,12 @@ func storeInstalled(item ryostore.Item) bool {
 }
 
 func storeCanInstallWhole(item ryostore.Item) bool {
+	if item.MarketReadOnly {
+		return false
+	}
+	if item.MarketPart != "" {
+		return true
+	}
 	if len(item.InstalledParts) == 0 {
 		return true
 	}
@@ -355,16 +359,21 @@ func (v *RyostoreView) runInstall(ctx context.Context, item ryostore.Item, remov
 	if remove {
 		verb = "remove"
 	}
-	args := []string{verb, "subshells", item.ID}
+	if item.MarketReadOnly {
+		return fmt.Errorf("component is not independently installable")
+	}
+	args := []string{verb, item.Category, item.ID}
 	if item.Source != "" && item.Source != "ryostore" && item.Source != "ryostore-revamped" {
 		args = append(args, "--source", item.Source)
 	}
-	if !remove && len(item.InstalledParts) > 0 {
+	if item.MarketPart != "" {
+		args = append(args, "--part", item.MarketPart)
+	} else if !remove && item.Category == "subshells" && len(item.InstalledParts) > 0 {
 		if _, offered := item.Parts["desktop"]; offered {
 			args = append(args, "--part", "desktop")
 		}
 	}
-	if dither && !remove && !item.UserSource {
+	if dither && !remove && !item.UserSource && item.MarketPart == "" {
 		args = append(args, "--dither")
 	}
 	cmd := exec.CommandContext(ctx, program, args...)
@@ -541,7 +550,7 @@ progressDone:
 							v.list.Position = layout.Position{}
 						})
 					}
-					return storeTitle(th, "RyoStore")(gtx)
+					return storeTitle(th, marketCategoryLabel(v.category))(gtx)
 				}),
 				layout.Rigid(layout.Spacer{Width: shapeTheme.Sp.S2}.Layout),
 				layout.Flexed(1, layout.Spacer{}.Layout),
@@ -583,7 +592,7 @@ progressDone:
 			}
 			if !v.showingSources {
 				for _, cat := range v.catalog.Categories {
-					if cat.ID == "subshells" && cat.Error != "" {
+					if (cat.ID == "subshells" || cat.ID == v.category) && cat.Error != "" {
 						return storeText(th, cat.Error)(gtx)
 					}
 				}
@@ -656,11 +665,11 @@ func (v *RyostoreView) gallery(gtx layout.Context, th *material.Theme, item ryos
 func (v *RyostoreView) catalogView(gtx layout.Context, th *material.Theme) layout.Dimensions {
 	query := strings.ToLower(strings.TrimSpace(v.query.Text()))
 	var items []ryostore.Item
-	for _, item := range v.catalog.Items {
+	for _, item := range marketItems(v.catalog.Items, v.category) {
 		if v.installedOnly.Value && !storeInstalled(item) {
 			continue
 		}
-		if query != "" && !strings.Contains(strings.ToLower(item.Name+" "+item.Summary+" "+item.Author+" "+strings.Join(item.Tags, " ")), query) {
+		if query != "" && !strings.Contains(strings.ToLower(item.Name+" "+item.Summary+" "+item.Author+" "+item.ID+" "+item.MarketPart+" "+strings.Join(item.Tags, " ")), query) {
 			continue
 		}
 		items = append(items, item)
@@ -697,6 +706,9 @@ func (v *RyostoreView) catalogView(gtx layout.Context, th *material.Theme) layou
 			toggle := func(gtx layout.Context) layout.Dimensions {
 				gtx.Constraints.Min.X = 0
 				return v.installedOnly.Layout(gtx, shapeTheme)
+			}
+			if marketCategory(v.category) != "subshells" {
+				return toggle(gtx)
 			}
 			if gtx.Constraints.Max.X < gtx.Dp(620) || v.batchPending {
 				return layout.Flex{Axis: layout.Vertical}.Layout(gtx, layout.Rigid(toggle), storeGap(shapeTheme.Sp.S1), layout.Rigid(bulk))
@@ -803,12 +815,12 @@ func (v *RyostoreView) detailView(gtx layout.Context, th *material.Theme, item r
 	} else {
 		canInstall := (!storeInstalled(item) || item.UpdateAvailable || len(item.InstalledParts) > 0) && storeCanInstallWhole(item)
 		core, _ := item.Metadata["core"].(bool)
-		if storeInstalled(item) && !core {
+		if storeInstalled(item) && !core && !item.MarketReadOnly && !item.MarketWholeDesktop {
 			actions = append(actions, func(gtx layout.Context) layout.Dimensions {
 				return v.button(gtx, th, "remove", "Remove", false, !v.busy, func() { v.pending = "remove" })
 			})
 		}
-		if storeInstalled(item) && len(item.InstalledParts) == 0 {
+		if storeInstalled(item) && len(item.InstalledParts) == 0 && item.MarketPart == "" && item.Category == "subshells" && marketCategory(v.category) == "subshells" {
 			actions = append(actions, func(gtx layout.Context) layout.Dimensions {
 				return v.button(gtx, th, "apply", choose(item.Active, "Active", "Apply"), !canInstall, !v.busy && !item.Unavailable && !item.Active, func() { v.apply(item) })
 			})
@@ -838,7 +850,11 @@ func (v *RyostoreView) detailView(gtx layout.Context, th *material.Theme, item r
 		} else if item.UpdateAvailable {
 			verb = "Update"
 		}
-		intro = append(intro, storeGap(shapeTheme.Sp.S3), layout.Rigid(storeText(th, detailConfirmation(verb, item.Name))))
+		confirmation := detailConfirmation(verb, item.Name)
+		if item.MarketPart != "" {
+			confirmation = fmt.Sprintf("%s only %s from this subshell?", verb, item.Name)
+		}
+		intro = append(intro, storeGap(shapeTheme.Sp.S3), layout.Rigid(storeText(th, confirmation)))
 	}
 	intro = append(intro, storeGap(shapeTheme.Sp.S2), layout.Rigid(func(gtx layout.Context) layout.Dimensions {
 		return detailActions(gtx, func(layout.Context) layout.Dimensions { return layout.Dimensions{} }, actions)
@@ -916,7 +932,13 @@ func (v *RyostoreView) detailView(gtx layout.Context, th *material.Theme, item r
 	if item.DownloadPaused {
 		addInfo("Downloads paused: " + item.DownloadPauseReason)
 	}
-	if len(item.InstalledParts) > 0 && !storeCanInstallWhole(item) {
+	if item.MarketReadOnly {
+		addInfo("This component is managed by Ryoku Hub or is not available as an independent download.")
+	}
+	if item.MarketWholeDesktop {
+		addInfo("Installed with the full subshell. Remove the whole desktop before removing individual components.")
+	}
+	if len(item.InstalledParts) > 0 && !storeCanInstallWhole(item) && !item.MarketReadOnly {
 		addInfo("Whole-desktop installation is unavailable because this source does not advertise a desktop part. Manage installed parts in Ryoku Hub.")
 	}
 	for _, gate := range item.PartGates {
@@ -945,7 +967,7 @@ func (v *RyostoreView) detailView(gtx layout.Context, th *material.Theme, item r
 			)
 		})
 	}
-	if item.ArtRaw != "" && !item.UserSource && len(item.Parts) == 0 {
+	if item.ArtRaw != "" && !item.UserSource && len(item.Parts) == 0 && item.MarketPart == "" && !item.MarketReadOnly {
 		rows = append(rows, func(gtx layout.Context) layout.Dimensions { return v.dither.Layout(gtx, shapeTheme) })
 	}
 	if storeInstalled(item) {
