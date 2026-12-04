@@ -7,8 +7,8 @@
 #
 # Upstream publishes no tags; pinned to the installed reference commit
 # (12a0bdca2, revision 101). pkgrel 2 supersedes the CachyOS -1 build. The share
-# picker and its assets are part of the installed layout, so the upstream
-# default build options (picker on) are kept.
+# picker and its assets are part of the installed layout, so the picker keeps
+# its upstream default.
 pkgname=xdg-desktop-portal-umbriel
 pkgver=0.1.0.r101.12a0bdc
 pkgrel=2
@@ -31,8 +31,8 @@ sha256sums=('SKIP')
 build() {
   cd "$srcdir/$pkgname"
   # libexecdir=lib places the daemon and share picker under /usr/lib, matching
-  # the installed reference. Upstream default options are kept (picker on).
-  meson setup build --prefix=/usr --libexecdir=lib --buildtype=release
+  # the installed reference. The recipe has no check(), so the tests never run.
+  meson setup build --prefix=/usr --libexecdir=lib --buildtype=release -Dtests=false
   meson compile -C build
 }
 
