@@ -31,6 +31,7 @@ Item {
     property bool peakCaps: false
     property real glow: 0.6
     property real spin: 0                // degrees, integrated by the caller
+    property real phase: 0               // elapsed animation phase in seconds, for animated edge looks
 
     // The box the look lives in, as fractions of this surface: move it and size
     // it anywhere. Bands grow from the box edge named by `grow`; a polar look
@@ -50,11 +51,12 @@ Item {
     property real tiltY: 0               // degrees, lean one side back
 
     readonly property var styles: ["bars", "split", "dots", "segments", "wave",
-                                   "ribbon", "curtain", "line", "frame", "radial", "orb", "spiral"]
+                                   "ribbon", "curtain", "line", "helix", "sparks",
+                                   "frame", "radial", "orb", "spiral", "petals"]
     // An unknown look falls back to bars rather than painting nothing.
     readonly property int styleIndex: Math.max(0, root.styles.indexOf(root.style))
-    // The polar three sit at the tail; the frame is a whole-screen edge look.
-    readonly property bool polar: root.styleIndex >= 9
+    // The polar looks sit at the tail; the frame is a whole-screen edge look.
+    readonly property bool polar: root.styleIndex >= 11
     readonly property bool frame: root.style === "frame"
     readonly property bool vertical: root.grow === "left" || root.grow === "right"
     readonly property bool centred: (root.grow === "center" && root.style !== "curtain")
@@ -178,6 +180,7 @@ Item {
             property real energy: Math.max(0, Math.min(1, root.energy))
             property real fade: Math.max(0, Math.min(1, root.fade))
             property real aa: 0.85
+            property real phase: root.phase
             property vector2d res: Qt.vector2d(width, height)
             property vector2d origin: Qt.vector2d(root.margin + root.bw / 2,
                                                   root.margin + root.bh / 2)
@@ -234,23 +237,26 @@ Item {
     // four assignments a frame rather than sixty-four. A folded ring averages
     // its groups first, so quiet bands still pull their bar down instead of
     // being dropped.
+    readonly property bool needPeaks: root.peakCaps || root.style === "sparks"
+
     function push() {
         var lv = root.levels;
         var pk = root.peaks;
         if (root.drawBands < root.bands) {
             lv = SpectrumMath.resample(lv, root.drawBands);
-            if (root.peakCaps)
+            if (root.needPeaks)
                 pk = SpectrumMath.resample(pk, root.drawBands);
         }
         var n = Math.ceil(root.drawBands / 16);
         for (var i = 0; i < n; i++)
             fx["lv" + i] = root.chunk(lv, i * 16);
-        if (root.peakCaps)
+        if (root.needPeaks)
             for (var j = 0; j < n; j++)
                 fx["pk" + j] = root.chunk(pk, j * 16);
     }
 
     onLevelsChanged: root.push()
-    onPeaksChanged: if (root.peakCaps) root.push()
+    onPeaksChanged: if (root.needPeaks) root.push()
+    onStyleChanged: root.push()
     Component.onCompleted: root.push()
 }

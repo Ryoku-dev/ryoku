@@ -655,7 +655,7 @@ Singleton {
         var depth = typeof o.height === "number" ? o.height : 0.42;
         var span = typeof o.span === "number" ? o.span : 1;
         var align = o.align || "center";
-        var polar = ["radial", "orb", "spiral", "circle"].indexOf(o.style) >= 0;
+        var polar = ["radial", "orb", "spiral", "petals", "circle"].indexOf(o.style) >= 0;
         if (polar) {
             var r = (typeof o.size === "number" ? o.size : 0.3);
             var ox = typeof o.originX === "number" ? o.originX : 0.5;

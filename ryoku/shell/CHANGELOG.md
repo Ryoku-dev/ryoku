@@ -1,6 +1,12 @@
 # Changelog: ryoku/shell/
 
 ## Unreleased
+- **The visualizer gains three looks: Helix, Sparks and Petals.** Helix draws
+  two intertwined strands joined by beat-lit rungs, Sparks raises drifting
+  embers toward a glowing peak per band, and Petals blooms layered starburst
+  petals around a pulsing core. All three appear in the gallery and the Stage
+  Editor (`ui/shaders/spectrum.frag`, `ui/Singletons/VizStyles.qml`,
+  `quickshell/shell/modules/visualizer/`).
 - **`ryoku update` on niri no longer prints a config reload error (#978).**
   The deploy's power cutover drops the compositor's "does not support
   config.reload" notice, which it already treats as success, and still shows

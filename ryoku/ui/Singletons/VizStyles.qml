@@ -26,10 +26,13 @@ Singleton {
         { key: "ribbon",   kind: "edge",  what: I18n.tr("Three phase-offset translucent waves, an aurora") },
         { key: "curtain",  kind: "edge",  what: I18n.tr("A short wave hanging from the bar's edge, lit where it meets it") },
         { key: "line",     kind: "edge",  what: I18n.tr("An oscilloscope trace with a bright core and windowed edges") },
+        { key: "helix",    kind: "edge",  what: I18n.tr("Two intertwined sine strands connected by beat-lit rungs") },
+        { key: "sparks",   kind: "edge",  what: I18n.tr("Drifting embers rising toward glowing peak sparks per band") },
         { key: "frame",    kind: "frame", what: I18n.tr("Bars around the whole screen's edge, growing inward as one body") },
         { key: "radial",   kind: "polar", what: I18n.tr("Rounded bars around a placeable ring with a bass-pulsed centre") },
         { key: "orb",      kind: "polar", what: I18n.tr("A filled orb with a crisp lit rim and a pulsing pupil ring") },
         { key: "spiral",   kind: "polar", what: I18n.tr("Bands laid along an Archimedean spiral over one and a half turns") },
+        { key: "petals",   kind: "polar", what: I18n.tr("Layered starburst petals blooming around a pulsing core") },
         { key: "aura",     kind: "field", what: I18n.tr("An organic current of light flowing along the screen's edges") }
     ]
 
@@ -167,6 +170,40 @@ Singleton {
                 if (lx === 0) c.moveTo(lx, ly); else c.lineTo(lx, ly);
             }
             c.stroke();
+        } else if (key === "helix") {
+            // two intertwined sine waves bridged by rungs
+            var hamp = H * 0.28, hcyc = Math.PI * 3.0;
+            c.strokeStyle = faint; c.lineWidth = 1;
+            for (i = 1; i < 8; i++) {
+                var hx = (i / 8) * W;
+                var hy = Math.sin((hx / W) * hcyc) * hamp;
+                c.beginPath(); c.moveTo(hx, cy - hy); c.lineTo(hx, cy + hy); c.stroke();
+            }
+            c.strokeStyle = dim; c.lineWidth = 1.5;
+            c.beginPath();
+            for (var h1 = 0; h1 <= W; h1 += 2) {
+                var hy1 = cy + Math.sin((h1 / W) * hcyc) * hamp;
+                if (h1 === 0) c.moveTo(h1, hy1); else c.lineTo(h1, hy1);
+            }
+            c.stroke();
+            c.strokeStyle = fg; c.lineWidth = 1.6;
+            c.beginPath();
+            for (var h2 = 0; h2 <= W; h2 += 2) {
+                var hy2 = cy - Math.sin((h2 / W) * hcyc) * hamp;
+                if (h2 === 0) c.moveTo(h2, hy2); else c.lineTo(h2, hy2);
+            }
+            c.stroke();
+        } else if (key === "sparks") {
+            // glowing peak sparks with trailing embers underneath
+            var spn = 8, spw = W / spn, spbase = H - 3;
+            var splv = [0.45, 0.78, 0.38, 1.0, 0.62, 0.86, 0.34, 0.68];
+            for (i = 0; i < spn; i++) {
+                var spx = i * spw + spw / 2;
+                var spy = spbase - (5 + splv[i] * (H - 11));
+                c.fillStyle = fg; dot(c, spx, spy, 2.2); c.fill();
+                c.fillStyle = dim; dot(c, spx - 1.2, spy + 5, 1.3); c.fill();
+                c.fillStyle = faint; dot(c, spx + 1.2, spy + 10, 1.0); c.fill();
+            }
         } else if (key === "frame") {
             // a rail hugging the tile edge with little bars growing inward off
             // all four sides, so it reads as one body around the display
@@ -229,6 +266,27 @@ Singleton {
                 else c.lineTo(cx + Math.cos(sang) * srr, cy + Math.sin(sang) * srr);
             }
             c.stroke();
+        } else if (key === "petals") {
+            // symmetric starburst petals around a glowing centre ring
+            var pn = 8, prIn = 5, prOut = 14.5;
+            c.strokeStyle = fg; c.fillStyle = dim; c.lineWidth = 1.3;
+            for (i = 0; i < pn; i++) {
+                var pa0 = (i / pn) * Math.PI * 2;
+                var plenP = (i % 2 === 0) ? prOut : prOut * 0.78;
+                var spread = 0.24;
+                c.beginPath();
+                c.moveTo(cx + Math.cos(pa0) * prIn, cy + Math.sin(pa0) * prIn);
+                c.quadraticCurveTo(cx + Math.cos(pa0 - spread) * (prIn + plenP) * 0.65,
+                                   cy + Math.sin(pa0 - spread) * (prIn + plenP) * 0.65,
+                                   cx + Math.cos(pa0) * plenP, cy + Math.sin(pa0) * plenP);
+                c.quadraticCurveTo(cx + Math.cos(pa0 + spread) * (prIn + plenP) * 0.65,
+                                   cy + Math.sin(pa0 + spread) * (prIn + plenP) * 0.65,
+                                   cx + Math.cos(pa0) * prIn, cy + Math.sin(pa0) * prIn);
+                c.fill();
+                c.stroke();
+            }
+            c.strokeStyle = fg; c.lineWidth = 1.4;
+            c.beginPath(); c.arc(cx, cy, prIn - 1, 0, 2 * Math.PI); c.stroke();
         } else if (key === "aura") {
             // a screen outline with a wavy field flowing down both side rails
             c.strokeStyle = faint; c.lineWidth = 1;

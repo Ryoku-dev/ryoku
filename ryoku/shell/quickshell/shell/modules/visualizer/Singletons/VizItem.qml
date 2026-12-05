@@ -25,14 +25,14 @@ QtObject {
     // decides the family, `frame` is the whole-screen bar ring, and `aura` is the
     // whole-screen edge field drawn by its own shader rather than the SDF one.
     readonly property var knownStyles: ["bars", "split", "dots", "segments", "wave",
-                                        "ribbon", "curtain", "line", "frame", "radial",
-                                        "orb", "spiral", "aura"]
+                                        "ribbon", "curtain", "line", "helix", "sparks",
+                                        "frame", "radial", "orb", "spiral", "petals", "aura"]
 
     readonly property string rawStyle: "" + item.val("style", "bars")
     readonly property string styleId: item.knownStyles.indexOf(item.rawStyle) >= 0 ? item.rawStyle
         : (item.rawStyle === "circle" ? "orb" : "bars")
     readonly property bool isPolar: item.styleId === "radial" || item.styleId === "orb"
-        || item.styleId === "spiral"
+        || item.styleId === "spiral" || item.styleId === "petals"
     readonly property bool isAura: item.styleId === "aura"
     readonly property bool peaksApply: item.styleId === "bars" || item.styleId === "segments"
         || item.styleId === "frame"

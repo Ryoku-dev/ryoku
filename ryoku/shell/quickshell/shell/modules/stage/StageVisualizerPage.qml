@@ -15,9 +15,9 @@ Item {
     readonly property var provider: StageIsland.Config.widgetProvider
     readonly property string sid: page.cfg.styleId
     readonly property bool aura: page.cfg.isAura
-    readonly property bool shapeSet: ["bars", "split", "dots", "segments", "frame", "radial", "spiral"].indexOf(page.sid) >= 0
-    readonly property bool growSet: ["bars", "split", "dots", "segments", "wave", "ribbon", "curtain", "line"].indexOf(page.sid) >= 0
-    readonly property bool polarSet: ["radial", "orb", "spiral"].indexOf(page.sid) >= 0
+    readonly property bool shapeSet: ["bars", "split", "dots", "segments", "helix", "sparks", "frame", "radial", "spiral", "petals"].indexOf(page.sid) >= 0
+    readonly property bool growSet: ["bars", "split", "dots", "segments", "wave", "ribbon", "curtain", "line", "helix", "sparks"].indexOf(page.sid) >= 0
+    readonly property bool polarSet: ["radial", "orb", "spiral", "petals"].indexOf(page.sid) >= 0
     readonly property bool bloomSet: page.sid !== "aura"
     readonly property bool segSet: page.sid === "segments"
     readonly property bool reflSet: page.growSet && page.inst.grow === "up"
