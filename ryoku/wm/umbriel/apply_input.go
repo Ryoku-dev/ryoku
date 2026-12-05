@@ -150,11 +150,30 @@ func storeGet(store map[string]any, key string) (any, bool) {
 
 func renderInputToml(sections map[string]map[string]string) string {
 	var b strings.Builder
-	for _, table := range []string{"input", "input.keyboard", "input.mouse", "input.touchpad", "input.cursor", "input.focus", "input.drag_edge_scroll", "general", "workspaces"} {
-		values := sections[table]
-		if len(values) == 0 {
-			continue
+	// The known tables come first in the order the config reads best. Anything
+	// a writer adds later follows in sorted order rather than being dropped:
+	// a table missing from this list would be reported honoured while nothing
+	// was written for it.
+	known := []string{"input", "input.keyboard", "input.mouse", "input.touchpad", "input.cursor", "input.focus", "input.drag_edge_scroll", "general", "workspaces"}
+	seen := map[string]bool{}
+	tables := make([]string, 0, len(sections))
+	for _, table := range known {
+		if len(sections[table]) > 0 {
+			tables = append(tables, table)
+			seen[table] = true
 		}
+	}
+	extra := make([]string, 0, len(sections))
+	for table := range sections {
+		if !seen[table] && len(sections[table]) > 0 {
+			extra = append(extra, table)
+		}
+	}
+	sort.Strings(extra)
+	tables = append(tables, extra...)
+
+	for _, table := range tables {
+		values := sections[table]
 		fmt.Fprintf(&b, "[%s]\n", table)
 		keys := make([]string, 0, len(values))
 		for k := range values {

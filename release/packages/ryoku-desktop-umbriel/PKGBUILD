@@ -16,6 +16,9 @@ depends=(
   'umbriel=0.1.0.r1737.a5acdbc-2'
   'xorg-xwayland'
   'xdg-desktop-portal-umbriel'
+  # night-light backend: ryoku-wm-umbriel caps claims nightLight and reports
+  # wlsunset as its process, over wlr-gamma-control on this wlroots compositor.
+  'wlsunset'
 )
 provides=('ryoku-desktop-compositor')
 source=()

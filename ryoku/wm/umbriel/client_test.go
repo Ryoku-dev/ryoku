@@ -7,6 +7,8 @@ import (
 	"io"
 	"net"
 	"path/filepath"
+	"reflect"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -101,6 +103,9 @@ func TestSubscribeCarriesTheNineEventFamilies(t *testing.T) {
 		"theme", "overview", "keyboard_layout", "windows", "workspaces",
 		"submap", "screencast", "layers", "outputs",
 	}
+	if !reflect.DeepEqual(eventFamilies, families) {
+		t.Fatalf("runWatch subscribes to %v, want the nine ipc.h families %v", eventFamilies, families)
+	}
 	ln := listenUmbriel(t)
 	requests := make(chan string, 1)
 	go serveOne(ln, requests, "{\"ok\":null}\n")
@@ -180,5 +185,47 @@ func TestWatchReplacesSnapshots(t *testing.T) {
 	}
 	if len(lastWindows) != 1 || lastWindows[0].ID != "c" {
 		t.Fatalf("final windows = %+v, want the second snapshot [c] replacing the first", lastWindows)
+	}
+}
+
+// The liveness probe is a real connection, so resolving the socket per call
+// doubled the compositor's accept load. One process resolves it once.
+func TestSocketProbeHappensOncePerProcess(t *testing.T) {
+	sock := filepath.Join(t.TempDir(), "u.sock")
+	ln, err := net.Listen("unix", sock)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer ln.Close()
+	t.Setenv("UMBRIEL_SOCKET", sock)
+
+	var accepted int64
+	go func() {
+		for {
+			conn, err := ln.Accept()
+			if err != nil {
+				return
+			}
+			atomic.AddInt64(&accepted, 1)
+			go func(conn net.Conn) {
+				defer conn.Close()
+				_ = conn.SetReadDeadline(time.Now().Add(2 * time.Second))
+				line, err := bufio.NewReader(conn).ReadBytes('\n')
+				if err != nil || len(line) == 0 {
+					return // liveness probe
+				}
+				_, _ = io.WriteString(conn, "{\"ok\":null}\n")
+			}(conn)
+		}
+	}()
+
+	for i := 0; i < 3; i++ {
+		if err := action("window-close", ""); err != nil {
+			t.Fatal(err)
+		}
+	}
+	// one probe plus one connection per request, not a probe per request
+	if got := atomic.LoadInt64(&accepted); got != 4 {
+		t.Fatalf("accepted %d connections, want 4", got)
 	}
 }

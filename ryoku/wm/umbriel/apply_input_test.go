@@ -99,3 +99,18 @@ func TestAccelProfileOfTheWrongTypeIsReported(t *testing.T) {
 		t.Fatalf("accelProfile 5: unhonored %+v", unh)
 	}
 }
+
+// A table the renderer does not know must still be written, or a setting would
+// be reported honoured while nothing reached the compositor.
+func TestRenderInputTomlKeepsAnUnknownTable(t *testing.T) {
+	toml := renderInputToml(map[string]map[string]string{
+		"input.mouse":      {"sensitivity": "0.2"},
+		"appearance.blur":  {"radius": "3"},
+		"input.drag_edge":  {"delay_ms": "100"},
+	})
+	for _, want := range []string{"[input.mouse]", "[appearance.blur]", "[input.drag_edge]"} {
+		if !strings.Contains(toml, want) {
+			t.Fatalf("rendered config missing %q:\n%s", want, toml)
+		}
+	}
+}

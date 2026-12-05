@@ -5,7 +5,10 @@ revision=1
 archs="x86_64"
 hostmakedepends="go"
 # Depending back on ryoku-desktop would create an xbps-src cycle.
-depends="umbriel xdg-desktop-portal-umbriel xorg-server-xwayland"
+# The provider speaks 0.1.0's JSON-lines msg dialect, which the newer typed action
+# request replaces, so a build below the validated one is refused.
+# wlsunset is the night-light backend ryoku-wm-umbriel caps reports.
+depends="umbriel>=0.1.0.r1737.a5acdbc xdg-desktop-portal-umbriel xorg-server-xwayland wlsunset"
 provides="ryoku-desktop-compositor-${version}_${revision}"
 short_desc="Ryoku Umbriel compositor, portal, X11 bridge, and WM provider"
 maintainer="Ryoku <releases@ryoku.dev>"
