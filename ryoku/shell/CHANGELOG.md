@@ -1,6 +1,13 @@
 # Changelog: ryoku/shell/
 
 ## Unreleased
+- **Zed's dynamic theme now highlights enums, attributes, labels, and markdown structure (#1063).**
+  The matugen template styled 27 tree-sitter captures; it now styles 38,
+  adding `attribute`, `constant.builtin`, `embedded`, `enum`, `label`,
+  `link_text`, `link_uri`, `preproc`, `title`, `type.builtin`, and `variant`,
+  each mapped to the Material role of its nearest sibling so the theme
+  generator's hue distribution and contrast floor apply unchanged
+  (`matugen/templates/zed.json`).
 - **`ryoku update` on niri no longer prints a config reload error (#978).**
   The deploy's power cutover drops the compositor's "does not support
   config.reload" notice, which it already treats as success, and still shows
