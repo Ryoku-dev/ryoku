@@ -23,25 +23,25 @@ func runAct(args []string) error {
 		if len(rest) < 1 {
 			return fmt.Errorf("window.focus: missing window id")
 		}
-		return action("window-focus", rest[0])
+		return action("window-focus", windowField(rest[0]))
 
 	case wm.ActionWindowClose:
 		if len(rest) < 1 {
 			return fmt.Errorf("window.close: missing window id")
 		}
-		return action("window-close", rest[0])
+		return action("window-close", windowField(rest[0]))
 
 	case wm.ActionWindowFullscreen:
 		if len(rest) < 1 {
 			return fmt.Errorf("window.fullscreen: missing window id")
 		}
-		return action("window-toggle-fullscreen", rest[0])
+		return action("window-toggle-fullscreen", windowField(rest[0]))
 
 	case wm.ActionWindowFloat:
 		if len(rest) < 1 {
 			return fmt.Errorf("window.float: missing window id")
 		}
-		return action("window-toggle-floating", rest[0])
+		return action("window-toggle-floating", windowField(rest[0]))
 
 	case wm.ActionWorkspaceFocus:
 		if len(rest) < 1 {
@@ -104,15 +104,10 @@ func runAct(args []string) error {
 		if n < -at || n >= len(mine)-at {
 			return fmt.Errorf("workspace.cycle: no workspace %d steps away", n)
 		}
-		target := mine[at+n]
-		value := target.Name
-		if target.Output != "" {
-			value += "/" + target.Output
-		}
-		return action("workspace-switch", value)
+		return action("workspace-switch", workspaceField(mine[at+n]))
 
 	case wm.ActionSessionExit:
-		return action("session-quit", "skip-confirmation")
+		return action("session-quit", map[string]any{"skip_confirmation": true})
 
 	case wm.ActionOutputPower:
 		if len(rest) < 1 || (rest[0] != "on" && rest[0] != "off") {
@@ -122,32 +117,32 @@ func runAct(args []string) error {
 		if rest[0] == "off" {
 			name = "dpms-off"
 		}
-		value := ""
+		var fields map[string]any
 		if len(rest) > 1 {
-			value = rest[1]
+			fields = outputField(rest[1])
 		}
-		return action(name, value)
+		return action(name, fields)
 
 	case wm.ActionOutputFocusDirection:
 		dir, err := direction(id, rest)
 		if err != nil {
 			return err
 		}
-		return action("output-focus-"+dir, "")
+		return action("output-focus-"+dir, nil)
 
 	case wm.ActionWindowFocusDirection:
 		dir, err := direction(id, rest)
 		if err != nil {
 			return err
 		}
-		return action("window-focus-"+dir, "")
+		return action("window-focus-"+dir, nil)
 
 	case wm.ActionWindowMoveToOutputBy:
 		dir, err := direction(id, rest)
 		if err != nil {
 			return err
 		}
-		return action("window-move-to-output-"+dir, "")
+		return action("window-move-to-output-"+dir, nil)
 
 	case wm.ActionWindowSummon:
 		if len(rest) < 1 {
@@ -156,7 +151,7 @@ func runAct(args []string) error {
 		return summon(rest[0])
 
 	case wm.ActionOverviewToggle:
-		return action("overview-toggle", "")
+		return action("overview-toggle", nil)
 
 	case wm.ActionOutputEnable:
 		if len(rest) != 2 || (rest[1] != "on" && rest[1] != "off") {
@@ -166,13 +161,13 @@ func runAct(args []string) error {
 		if rest[1] == "off" {
 			name = "output-disable"
 		}
-		return action(name, rest[0])
+		return action(name, outputField(rest[0]))
 
 	case wm.ActionOutputCycle:
 		return cycleOutputs()
 
 	case wm.ActionKeyboardCycleLayout:
-		return action("keyboard-layout-next", "")
+		return action("keyboard-layout-next", nil)
 
 	case wm.ActionWindowMoveToWorkspace:
 		if len(rest) < 2 {
@@ -183,10 +178,10 @@ func runAct(args []string) error {
 			return fmt.Errorf("window.moveToWorkspace: %w", err)
 		}
 		// Umbriel moves the focused window only, so focus the target first.
-		if err := action("window-focus", rest[0]); err != nil {
+		if err := action("window-focus", windowField(rest[0])); err != nil {
 			return err
 		}
-		return action("window-move-to-workspace", target)
+		return action("window-move-to-workspace", workspaceField(target))
 
 	case wm.ActionOutputRefresh:
 		return refreshOutput(rest)
@@ -209,8 +204,8 @@ func runAct(args []string) error {
 }
 
 // directions are the only values the directional actions accept. The action
-// name is built by concatenation, so an unknown direction would send a msg the
-// compositor ignores and a colon would inject an argument into it.
+// name is built by concatenation, so an unknown direction would name an action
+// the compositor does not have.
 var directions = map[string]bool{"left": true, "right": true, "up": true, "down": true}
 
 func direction(id wm.Action, rest []string) (string, error) {
@@ -224,48 +219,63 @@ func direction(id wm.Action, rest []string) (string, error) {
 	return dir, nil
 }
 
-// workspaceRef is the "name/output" form Umbriel's workspace actions take. A
-// state id is an opaque handle that is not the name, so every action naming a
-// workspace resolves it here rather than passing the id straight through.
-func workspaceRef(id string) (string, error) {
+// windowField, outputField and workspaceField are the request fields the
+// actions take: Umbriel's action_request names each a caller passes its own
+// window, output or workspace, never a packed string.
+func windowField(id string) map[string]any { return map[string]any{"window": id} }
+
+func outputField(name string) map[string]any { return map[string]any{"output": name} }
+
+// workspaceField selects a workspace by the one-based index Umbriel reports,
+// scoped to its output so a window moves to that output's workspace and not to
+// the same index on whichever output happens to be focused. A bare string is
+// read as a workspace name, and the default numbered workspaces have none.
+func workspaceField(w uWorkspace) map[string]any {
+	fields := map[string]any{"workspace": w.Index}
+	if w.Output != "" {
+		fields["output"] = w.Output
+	}
+	return fields
+}
+
+// workspaceRef resolves the opaque state id to the workspace itself. An action
+// takes a selector, not the handle, so every action naming a workspace resolves
+// it here rather than passing the id straight through.
+func workspaceRef(id string) (uWorkspace, error) {
 	raw, err := query("workspaces")
 	if err != nil {
-		return "", err
+		return uWorkspace{}, err
 	}
 	var ws []uWorkspace
 	if err := json.Unmarshal(raw, &ws); err != nil {
-		return "", err
+		return uWorkspace{}, err
 	}
 	for _, w := range ws {
 		if w.ID == id {
-			value := w.Name
-			if w.Output != "" {
-				value += "/" + w.Output
-			}
-			return value, nil
+			return w, nil
 		}
 	}
-	return "", fmt.Errorf("unknown workspace %q", id)
+	return uWorkspace{}, fmt.Errorf("unknown workspace %q", id)
 }
 
 // focusedWorkspaceRef is the active workspace on the focused output, the place
 // window.summon raises a window onto.
-func focusedWorkspaceRef() (string, error) {
+func focusedWorkspaceRef() (uWorkspace, error) {
 	raw, err := query("workspaces")
 	if err != nil {
-		return "", err
+		return uWorkspace{}, err
 	}
 	var ws []uWorkspace
 	if err := json.Unmarshal(raw, &ws); err != nil {
-		return "", err
+		return uWorkspace{}, err
 	}
 	rawOut, err := query("outputs")
 	if err != nil {
-		return "", err
+		return uWorkspace{}, err
 	}
 	var outs []uOutput
 	if err := json.Unmarshal(rawOut, &outs); err != nil {
-		return "", err
+		return uWorkspace{}, err
 	}
 	focus := ""
 	for _, o := range outs {
@@ -275,22 +285,22 @@ func focusedWorkspaceRef() (string, error) {
 		}
 	}
 	if focus == "" {
-		return "", fmt.Errorf("no focused output")
+		return uWorkspace{}, fmt.Errorf("no focused output")
 	}
 	for _, w := range ws {
 		if w.Active && w.Output == focus {
-			return w.Name + "/" + w.Output, nil
+			return w, nil
 		}
 	}
-	return "", fmt.Errorf("no active workspace on the focused output")
+	return uWorkspace{}, fmt.Errorf("no active workspace on the focused output")
 }
 
 func focusWorkspace(id string) error {
-	value, err := workspaceRef(id)
+	target, err := workspaceRef(id)
 	if err != nil {
 		return fmt.Errorf("workspace.focus: %w", err)
 	}
-	return action("workspace-switch", value)
+	return action("workspace-switch", workspaceField(target))
 }
 
 // touchpadAction implements the Fn touchpad keys and the Hub toggle. Umbriel
@@ -401,7 +411,7 @@ func cycleOutputs() error {
 	if enabled <= 1 {
 		for _, o := range outs {
 			if !o.Enabled {
-				if err := action("output-enable", o.Name); err != nil {
+				if err := action("output-enable", outputField(o.Name)); err != nil {
 					return err
 				}
 			}
@@ -410,7 +420,7 @@ func cycleOutputs() error {
 	}
 	for _, o := range outs {
 		if o.Enabled && o.Name != keep {
-			if err := action("output-disable", o.Name); err != nil {
+			if err := action("output-disable", outputField(o.Name)); err != nil {
 				return err
 			}
 		}
@@ -463,13 +473,13 @@ func summon(selector string) error {
 	}
 	// Umbriel moves the focused window only, and the move can land it without
 	// focus, so it is focused on both sides.
-	if err := action("window-focus", id); err != nil {
+	if err := action("window-focus", windowField(id)); err != nil {
 		return err
 	}
-	if err := action("window-move-to-workspace", target); err != nil {
+	if err := action("window-move-to-workspace", workspaceField(target)); err != nil {
 		return err
 	}
-	return action("window-focus", id)
+	return action("window-focus", windowField(id))
 }
 
 // refreshOutput picks the advertised mode closest to the requested refresh and

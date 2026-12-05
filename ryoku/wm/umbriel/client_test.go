@@ -58,10 +58,10 @@ func TestClientPinsInstalledWireBytes(t *testing.T) {
 		send func() error
 		want string
 	}{
-		{"action no arg", func() error { return action("window-close", "") },
-			"{\"arg\":\"window-close\",\"cmd\":\"msg\"}\n"},
-		{"action with arg", func() error { return action("workspace-set-layout", "scrolling") },
-			"{\"arg\":\"workspace-set-layout:scrolling\",\"cmd\":\"msg\"}\n"},
+		{"action no arg", func() error { return action("window-close", nil) },
+			"{\"action\":\"window-close\",\"cmd\":\"action\"}\n"},
+		{"action with a field", func() error { return action("output-enable", map[string]any{"output": "eDP-1"}) },
+			"{\"action\":\"output-enable\",\"cmd\":\"action\",\"output\":\"eDP-1\"}\n"},
 		{"query", func() error { _, err := query("windows"); return err },
 			"{\"cmd\":\"windows\"}\n"},
 		{"subscribe", func() error { _, err := subscribe([]string{"windows"}); return err },
@@ -86,7 +86,7 @@ func TestClientReplyEnvelope(t *testing.T) {
 	ln := listenUmbriel(t)
 	requests := make(chan string, 1)
 	go serveOne(ln, requests, "{\"err\":\"boom\"}\n")
-	err := action("window-close", "")
+	err := action("window-close", nil)
 	if err == nil {
 		t.Fatal("an err reply must surface as an error")
 	}
@@ -220,7 +220,7 @@ func TestSocketProbeHappensOncePerProcess(t *testing.T) {
 	}()
 
 	for i := 0; i < 3; i++ {
-		if err := action("window-close", ""); err != nil {
+		if err := action("window-close", nil); err != nil {
 			t.Fatal(err)
 		}
 	}

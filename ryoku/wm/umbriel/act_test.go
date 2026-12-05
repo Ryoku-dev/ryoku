@@ -6,42 +6,40 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
 )
 
-// act pins the exact dialect this Umbriel build accepts: {"cmd":"msg",
-// "arg":"action:args"}, not the typed action request from newer docs. A wrong
-// action name fails silently on a live compositor, so these strings matter.
-func TestActMsgDialect(t *testing.T) {
+// act pins the dialect this Umbriel build accepts: {"cmd":"action",
+// "action":<name>} with the action's own fields. 0.1.0 answers the older
+// {"cmd":"msg"} envelope with "unknown command: msg", and a wrong action name
+// fails silently on a live compositor, so these requests matter.
+func TestActTypedRequest(t *testing.T) {
 	cases := []struct {
-		name string
-		argv []string
-		want string
+		name   string
+		argv   []string
+		action string
+		fields map[string]any
 	}{
-		{"focus", []string{"window.focus", "abc"}, "window-focus:abc"},
-		{"close", []string{"window.close", "abc"}, "window-close:abc"},
-		{"overview", []string{"overview.toggle"}, "overview-toggle"},
-		{"output on", []string{"output.enable", "eDP-1", "on"}, "output-enable:eDP-1"},
-		{"output off", []string{"output.enable", "eDP-1", "off"}, "output-disable:eDP-1"},
+		{"focus", []string{"window.focus", "abc"}, "window-focus", map[string]any{"window": "abc"}},
+		{"close", []string{"window.close", "abc"}, "window-close", map[string]any{"window": "abc"}},
+		{"overview", []string{"overview.toggle"}, "overview-toggle", nil},
+		{"output on", []string{"output.enable", "eDP-1", "on"}, "output-enable", map[string]any{"output": "eDP-1"}},
+		{"output off", []string{"output.enable", "eDP-1", "off"}, "output-disable", map[string]any{"output": "eDP-1"}},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			var got string
+			var got map[string]any
 			old := request
 			request = func(req any) (json.RawMessage, error) {
 				b, err := json.Marshal(req)
 				if err != nil {
 					t.Fatal(err)
 				}
-				var m map[string]any
-				if err := json.Unmarshal(b, &m); err != nil {
+				if err := json.Unmarshal(b, &got); err != nil {
 					t.Fatal(err)
 				}
-				if m["cmd"] != "msg" {
-					t.Fatalf("cmd = %v, want msg", m["cmd"])
-				}
-				got, _ = m["arg"].(string)
 				return json.RawMessage(`null`), nil
 			}
 			defer func() { request = old }()
@@ -49,8 +47,8 @@ func TestActMsgDialect(t *testing.T) {
 			if err := runAct(tc.argv); err != nil {
 				t.Fatal(err)
 			}
-			if got != tc.want {
-				t.Fatalf("arg = %q, want %q", got, tc.want)
+			if want := wantAction(tc.action, tc.fields); !reflect.DeepEqual(got, want) {
+				t.Fatalf("request = %v, want %v", got, want)
 			}
 		})
 	}
@@ -66,11 +64,11 @@ func TestTouchpadRestoreAtLoginKeepsTheSavedState(t *testing.T) {
 	}
 }
 
-// stubIPC answers queries from a table and records every msg the provider sent,
-// so an action's whole conversation with the compositor can be asserted.
-func stubIPC(t *testing.T, replies map[string]string) *[]string {
+// stubIPC answers queries from a table and records every action request, so the
+// fields an action carries can be asserted rather than a packed string.
+func stubIPC(t *testing.T, replies map[string]string) *[]map[string]any {
 	t.Helper()
-	var sent []string
+	var sent []map[string]any
 	old := request
 	request = func(req any) (json.RawMessage, error) {
 		body, err := json.Marshal(req)
@@ -81,12 +79,11 @@ func stubIPC(t *testing.T, replies map[string]string) *[]string {
 		if err := json.Unmarshal(body, &m); err != nil {
 			t.Fatal(err)
 		}
-		if cmd, _ := m["cmd"].(string); cmd == "msg" {
-			arg, _ := m["arg"].(string)
-			sent = append(sent, arg)
+		cmd, _ := m["cmd"].(string)
+		if cmd == "action" {
+			sent = append(sent, m)
 			return json.RawMessage(`null`), nil
 		}
-		cmd, _ := m["cmd"].(string)
 		reply, ok := replies[cmd]
 		if !ok {
 			t.Fatalf("unexpected query %q", cmd)
@@ -97,6 +94,15 @@ func stubIPC(t *testing.T, replies map[string]string) *[]string {
 	return &sent
 }
 
+// wantAction is the request an action sends: the typed envelope and its fields.
+func wantAction(name string, fields map[string]any) map[string]any {
+	req := map[string]any{"cmd": "action", "action": name}
+	for k, v := range fields {
+		req[k] = v
+	}
+	return req
+}
+
 // ryoku-summon always prefixes its selector, so a provider that compared the
 // whole string against window titles would never match and the keybind would
 // silently fall through to launching a second instance.
@@ -105,31 +111,30 @@ func TestSummonHonoursPrefixedSelectors(t *testing.T) {
 		{"id":"2","app_id":"other","title":"Notes","focused":true}]`
 	cases := []struct {
 		selector string
-		want     string
+		window   string
 	}{
-		{"app-id:dev.ryoku.ryoport", "window-focus:1"},
-		{"title:Ryoport", "window-focus:1"},
-		{"Ryoport", "window-focus:1"},
-		{"app-id:other", "window-focus:2"},
+		{"app-id:dev.ryoku.ryoport", "1"},
+		{"title:Ryoport", "1"},
+		{"Ryoport", "1"},
+		{"app-id:other", "2"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.selector, func(t *testing.T) {
 			sent := stubIPC(t, map[string]string{
 				"windows":    windows,
-				"workspaces": `[{"id":"7","name":"3","output":"eDP-1","active":true}]`,
+				"workspaces": `[{"id":"7","name":"3","index":3,"output":"eDP-1","active":true}]`,
 				"outputs":    `[{"name":"eDP-1","focused":true}]`,
 			})
 			if err := runAct([]string{"window.summon", tc.selector}); err != nil {
 				t.Fatal(err)
 			}
-			want := []string{tc.want, "window-move-to-workspace:3/eDP-1", tc.want}
-			if len(*sent) != len(want) {
-				t.Fatalf("sent %v, want %v", *sent, want)
+			want := []map[string]any{
+				wantAction("window-focus", map[string]any{"window": tc.window}),
+				wantAction("window-move-to-workspace", map[string]any{"workspace": float64(3), "output": "eDP-1"}),
+				wantAction("window-focus", map[string]any{"window": tc.window}),
 			}
-			for i := range want {
-				if (*sent)[i] != want[i] {
-					t.Fatalf("sent %v, want %v", *sent, want)
-				}
+			if !reflect.DeepEqual(*sent, want) {
+				t.Fatalf("sent %v, want %v", *sent, want)
 			}
 		})
 	}
@@ -138,7 +143,7 @@ func TestSummonHonoursPrefixedSelectors(t *testing.T) {
 func TestSummonRejectsAnEmptyOrUnmatchedSelector(t *testing.T) {
 	stubIPC(t, map[string]string{
 		"windows":    `[{"id":"1","app_id":"a","title":"T"}]`,
-		"workspaces": `[{"id":"7","name":"3","output":"eDP-1","active":true}]`,
+		"workspaces": `[{"id":"7","name":"3","index":3,"output":"eDP-1","active":true}]`,
 		"outputs":    `[{"name":"eDP-1","focused":true}]`,
 	})
 	for _, selector := range []string{"", "app-id:", "title:", "app-id:missing"} {
@@ -148,8 +153,8 @@ func TestSummonRejectsAnEmptyOrUnmatchedSelector(t *testing.T) {
 	}
 }
 
-// The action name is built by concatenation, so an unknown direction would send
-// a msg the compositor ignores and a colon would inject an argument into it.
+// The action name is built by concatenation, so an unknown direction would name
+// an action the compositor does not have.
 func TestDirectionalActionsRefuseAnUnknownDirection(t *testing.T) {
 	stubIPC(t, nil)
 	for _, id := range []string{"output.focusDirection", "window.focusDirection", "window.moveToOutputBy"} {
@@ -168,16 +173,17 @@ func TestDirectionalActionsRefuseAnUnknownDirection(t *testing.T) {
 // take, so moving a window must resolve it the same way focusing one does.
 func TestMoveToWorkspaceResolvesTheWorkspaceHandle(t *testing.T) {
 	sent := stubIPC(t, map[string]string{
-		"workspaces": `[{"id":"abc","name":"4","output":"DP-1"}]`,
+		"workspaces": `[{"id":"abc","name":"4","index":4,"output":"DP-1"}]`,
 	})
 	if err := runAct([]string{"window.moveToWorkspace", "win-1", "abc"}); err != nil {
 		t.Fatal(err)
 	}
-	want := []string{"window-focus:win-1", "window-move-to-workspace:4/DP-1"}
-	for i := range want {
-		if (*sent)[i] != want[i] {
-			t.Fatalf("sent %v, want %v", *sent, want)
-		}
+	want := []map[string]any{
+		wantAction("window-focus", map[string]any{"window": "win-1"}),
+		wantAction("window-move-to-workspace", map[string]any{"workspace": float64(4), "output": "DP-1"}),
+	}
+	if !reflect.DeepEqual(*sent, want) {
+		t.Fatalf("sent %v, want %v", *sent, want)
 	}
 	if err := runAct([]string{"window.moveToWorkspace", "win-1", "nope"}); err == nil {
 		t.Fatal("an unknown workspace handle was accepted")

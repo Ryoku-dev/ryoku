@@ -148,16 +148,20 @@ func query(cmd string) (json.RawMessage, error) {
 	return request(map[string]any{"cmd": cmd})
 }
 
-// action sends the action form this Umbriel binary actually accepts. The newer
-// typed {"cmd":"action",...} request is not supported by 0.1.0: its `msg`
-// command sends {"cmd":"msg","arg":"<action>:<args>"} over the same socket.
-// Colon-separated args follow `umbriel msg --help` for each action.
-func action(name, value string) error {
-	arg := name
-	if value != "" {
-		arg = name + ":" + value
+// action sends one action as the typed request this build accepts: 0.1.0
+// answers a {"cmd":"msg"} envelope with "unknown command: msg" and takes
+// {"cmd":"action","action":<name>} with the action's own fields beside it.
+// Fields are named per action by Umbriel's action_request, so a caller passes
+// the window, output or workspace selector it means rather than a packed
+// string.
+func action(name string, fields map[string]any) error {
+	req := make(map[string]any, len(fields)+2)
+	for k, v := range fields {
+		req[k] = v
 	}
-	_, err := request(map[string]any{"cmd": "msg", "arg": arg})
+	req["cmd"] = "action"
+	req["action"] = name
+	_, err := request(req)
 	return err
 }
 
