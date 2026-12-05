@@ -604,8 +604,9 @@ Item {
                 kana: "形"
                 collapsible: false
                 StepRow {
-                    label: I18n.tr("Bands")
-                    desc: I18n.tr("Frequency detail")
+                    label: page.sid === "petals" ? I18n.tr("Petals") : I18n.tr("Bands")
+                    desc: page.sid === "petals" ? I18n.tr("Petal count")
+                                                 : I18n.tr("Frequency detail")
                     amount: page.inst.bars
                     minimum: 16
                     maximum: 128

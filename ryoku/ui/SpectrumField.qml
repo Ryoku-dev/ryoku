@@ -87,7 +87,11 @@ Item {
     // the spectrum down to what fits (about 14px a band, scaled with the screen)
     // and averages the rest in.
     readonly property int drawBands: root.polar
-        ? Math.max(10, Math.min(root.bands, Math.floor(2 * Math.PI * root.r0 / (14 * root.ui))))
+        ? (root.style === "petals"
+            // A petal is a wide cell, not a sliver, so it can use every band the
+            // Bands control asks for: the petal count then tracks that control.
+            ? Math.max(10, root.bands)
+            : Math.max(10, Math.min(root.bands, Math.floor(2 * Math.PI * root.r0 / (14 * root.ui)))))
         : root.bands
 
     // The bloom is sized to the shape it wraps, never to the screen: a skirt

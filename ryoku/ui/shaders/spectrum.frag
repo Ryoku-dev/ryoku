@@ -526,7 +526,7 @@ void main() {
         vec2 q = px - origin;
         float d = length(q);
         float a01 = fract((atan(q.y, q.x) + spinRad + PI * 0.5) / TAU + 1.0);
-        float P = clamp(bands, 12.0, 64.0);
+        float P = clamp(bands, 12.0, 128.0);
         bool roundedPetals = capR > shapeW * 0.25;
 
         float cell1 = a01 * P;
