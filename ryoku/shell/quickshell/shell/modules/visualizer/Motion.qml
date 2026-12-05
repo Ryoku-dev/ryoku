@@ -65,8 +65,12 @@ Item {
     readonly property bool animating: motion.sourceSounding || motion.activity > 0.02
         || (motion.wantIdleWave ? !motion.idleSettled : motion.maxLevel > 0.004)
 
-    function rawLevel(i) {
-        var l = Spectrum.levels;
+    // `src` is the band list, read once per tick by tick() rather than once per
+    // band. Spectrum.levels is a list<real> owned by C++: every read converts it
+    // to a fresh JS array, so reading it inside this per-band function cost
+    // O(bands^2) allocations a frame and ramped the GUI thread into the GC.
+    function rawLevel(i, src) {
+        var l = src !== undefined ? src : Spectrum.levels;
         var s = SpectrumMath.srcIndex(i, motion.bands, motion.cfg.mirror);
         var v = (l && s < l.length) ? l[s] : 0;
         return Math.min(1, Math.pow(v, 0.72) * motion.cfg.gain);
@@ -140,10 +144,13 @@ Item {
         var decay = 0.06 + 0.20 * motion.cfg.smoothing;
         var attack = 0.035 + 0.02 * motion.cfg.smoothing;
         var out = new Array(n);
+        // Read the C++ band list once for the whole frame; rawLevel(i, src)
+        // indexes this array rather than converting Spectrum.levels per band.
+        var src = Spectrum.levels;
         var mx = 0;
         var maxDelta = 0;
         for (var i = 0; i < n; i++) {
-            var target = motion.activity * motion.rawLevel(i) + idleAmt * motion.idleLevel(i);
+            var target = motion.activity * motion.rawLevel(i, src) + idleAmt * motion.idleLevel(i);
             var cur = (prev && i < prev.length) ? prev[i] : 0;
             out[i] = SpectrumMath.ease(cur, target, dt, attack, decay);
             maxDelta = Math.max(maxDelta, Math.abs(out[i] - target));

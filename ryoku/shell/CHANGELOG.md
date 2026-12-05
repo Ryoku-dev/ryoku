@@ -1,6 +1,15 @@
 # Changelog: ryoku/shell/
 
 ## Unreleased
+- **The desktop audio visualizer no longer drags the shell into the garbage
+  collector after a few minutes of music.** `Motion.rawLevel` read the C++
+  `list<real>` `Spectrum.levels` once per band, and every read converted the
+  whole list into a fresh JS array; at 128 bands and 60 fps that is 128 array
+  conversions a frame on the one GUI thread that also draws the bar and the
+  desktop surfaces, which ramped that thread to a full core and hitched the
+  desktop. The list is now read once a frame and passed down
+  (`modules/visualizer/Motion.qml`); with two 240 Hz panels the same visualizer
+  holds 5-6% of a core where it used to climb to 99%.
 - **`ryoku update` on niri no longer prints a config reload error (#978).**
   The deploy's power cutover drops the compositor's "does not support
   config.reload" notice, which it already treats as success, and still shows
