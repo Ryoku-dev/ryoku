@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"encoding/base64"
 	"errors"
 	"flag"
@@ -122,15 +123,34 @@ func badgeStatus(refresh bool) (badgeStatusResult, error) {
 		return out, e
 	}
 	out.Styles = []string{}
-	if b, held, published, list := ownBadge(refresh); held {
+	b, held, published, list := ownBadge(refresh)
+	if held {
 		out.Badge = badgeViewFor(b, true)
 		out.Styles = stylesOwnedBy(b.Login)
 		out.Published = published
-		if published {
-			out.Design, e = badgeDesignFor(list, b)
-			if e != nil {
-				out.DesignError = e.Error()
-			}
+	}
+	// Account publications and legacy team approvals are separate authorities.
+	// A selected publication must never be replaced by the older team design.
+	ctx, cancel := context.WithTimeout(context.Background(), 35*time.Second)
+	defer cancel()
+	gate, selection, e := cardApprovedPublication(ctx)
+	if e != nil {
+		out.DesignError = e.Error()
+		return out, nil
+	}
+	if selection != "" {
+		design, err := cardAnimationSelectionDesign(ctx, gate, selection)
+		if err != nil {
+			out.DesignError = err.Error()
+		} else if design != nil {
+			out.Design = &badgeDesign{SHA: design.SHA, Dir: design.Dir, Name: design.Name, Approved: true, Spec: design.Spec}
+		}
+		return out, nil
+	}
+	if held && published {
+		out.Design, e = badgeDesignFor(list, b)
+		if e != nil {
+			out.DesignError = e.Error()
 		}
 	}
 	if out.Design != nil {

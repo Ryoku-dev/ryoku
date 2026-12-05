@@ -33,45 +33,70 @@ func cardAnimationFetch(id string) (cardAnimationPublication, int, error) {
 	return p, status, e
 }
 
-// Selection checks the same restricted authority and actual package boundary
-// as publishing, without creating a record or enabling live sync.
-func cardAnimationSelectVerify(ctx context.Context, gate, publicationID string) error {
+// Resolve the selected publication against the same authority and media
+// boundary used by recipients, without publishing a record.
+func cardAnimationSelectionDesign(ctx context.Context, gate, publicationID string) (*badgeCardDesign, error) {
 	if err := ctx.Err(); err != nil {
-		return err
+		return nil, err
 	}
 	configured, err := cardsURL()
 	if err != nil {
-		return err
+		return nil, err
 	}
 	if strings.TrimRight(configured, "/") != strings.TrimRight(gate, "/") {
-		return errors.New("publication gate does not match configured gate")
+		return nil, errors.New("publication gate does not match configured gate")
 	}
 	publication, _, err := cardAnimationFetch(publicationID)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	seed, err := badgeDeviceSeed()
 	if err != nil {
-		return err
+		return nil, err
 	}
 	defer clear(seed)
 	raw, err := cardAnimationBase64(publication.Approval.Payload, -1)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	var approval cardAnimationApproval
 	if err = cardAnimationJSON(raw, &approval); err != nil {
-		return err
+		return nil, err
 	}
 	certificate, err := cardAnimationBase64(publication.Certificate.Payload, -1)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	binding := cardRecord{V: 5, ID: cardIDText(badgeDevicePublic(seed)), Device: base64.StdEncoding.EncodeToString(badgeDevicePublic(seed)), Publication: publicationID, CanonicalSHA: approval.CanonicalSHA, Picture: approval.PosterSHA, ApprovalSHA: pictureSHA(raw), CertificateSHA: pictureSHA(certificate)}
-	if _, _, err = cardAnimationDownload(binding, publication); err != nil {
-		return err
+	if _, _, err = cardAnimationProof(publication, binding); err != nil {
+		return nil, err
 	}
-	return ctx.Err()
+	// Reuse only media bound to the freshly fetched approval and exact device.
+	_, media, poster, err := cardAnimationCached(binding)
+	if err == nil {
+		design, err := cardAnimationMaterialize(binding, publication, media, poster)
+		if err != nil {
+			return nil, err
+		}
+		return design, ctx.Err()
+	}
+	media, poster, err = cardAnimationDownloadMedia(binding, publication)
+	if err != nil {
+		return nil, err
+	}
+	design, err := cardAnimationMaterialize(binding, publication, media, poster)
+	if err != nil {
+		return nil, err
+	}
+	if err = cardAnimationCacheMedia(binding, publication, media, poster); err != nil {
+		return nil, err
+	}
+	return design, ctx.Err()
+}
+
+func cardAnimationSelectVerify(ctx context.Context, gate, publicationID string) error {
+	_, err := cardAnimationSelectionDesign(ctx, gate, publicationID)
+	return err
 }
 func cardAnimationRecord(d codedDesign, p cardAnimationPublication, seed []byte, at int64) (cardRecord, error) {
 	r := cardRecord{V: 5, ID: hex.EncodeToString(d.cardID[:]), Updated: at, Body: base64.StdEncoding.EncodeToString(d.bytes()), Device: base64.StdEncoding.EncodeToString(badgeDevicePublic(seed)), Publication: p.ID}
@@ -197,7 +222,7 @@ func cardAnimationCache(r cardRecord, suffix string) (string, error) {
 	}
 	return filepath.Join(dir, "animation-"+r.ID+"-"+r.CanonicalSHA+suffix), nil
 }
-func cardAnimationDownload(r cardRecord, p cardAnimationPublication) ([]byte, []byte, error) {
+func cardAnimationDownloadMedia(r cardRecord, p cardAnimationPublication) ([]byte, []byte, error) {
 	if _, _, e := cardAnimationProof(p, r); e != nil {
 		return nil, nil, e
 	}
@@ -215,6 +240,14 @@ func cardAnimationDownload(r cardRecord, p cardAnimationPublication) ([]byte, []
 	if status != http.StatusOK || pictureSHA(poster) != r.Picture {
 		return nil, nil, errors.New("certified poster unavailable or changed")
 	}
+	return raw, poster, nil
+}
+
+func cardAnimationDownload(r cardRecord, p cardAnimationPublication) ([]byte, []byte, error) {
+	raw, poster, e := cardAnimationDownloadMedia(r, p)
+	if e != nil {
+		return nil, nil, e
+	}
 	if _, e = cardAnimationMaterialize(r, p, raw, poster); e != nil {
 		return nil, nil, e
 	}
@@ -229,6 +262,21 @@ func cardAnimationStore(r cardRecord) error {
 	if e != nil {
 		return e
 	}
+	if e = cardAnimationCacheMedia(r, p, raw, poster); e != nil {
+		return e
+	}
+	dir, e := teamCacheDir()
+	if e != nil {
+		return e
+	}
+	record, e := json.Marshal(r)
+	if e != nil {
+		return e
+	}
+	return atomicWrite(filepath.Join(dir, "record-"+r.ID+".json"), record, 0600)
+}
+
+func cardAnimationCacheMedia(r cardRecord, p cardAnimationPublication, raw, poster []byte) error {
 	for suffix, data := range map[string][]byte{".zip": raw, ".png": poster} {
 		path, e := cardAnimationCache(r, suffix)
 		if e != nil {
@@ -246,18 +294,7 @@ func cardAnimationStore(r cardRecord) error {
 	if e != nil {
 		return e
 	}
-	if e = atomicWrite(path, proof, 0600); e != nil {
-		return e
-	}
-	dir, e := teamCacheDir()
-	if e != nil {
-		return e
-	}
-	record, e := json.Marshal(r)
-	if e != nil {
-		return e
-	}
-	return atomicWrite(filepath.Join(dir, "record-"+r.ID+".json"), record, 0600)
+	return atomicWrite(path, proof, 0600)
 }
 func cardAnimationCached(r cardRecord) (cardAnimationPublication, []byte, []byte, error) {
 	var p cardAnimationPublication
