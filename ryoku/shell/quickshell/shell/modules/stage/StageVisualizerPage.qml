@@ -608,7 +608,7 @@ Item {
                     desc: page.sid === "petals" ? I18n.tr("Petal count")
                                                  : I18n.tr("Frequency detail")
                     amount: page.inst.bars
-                    minimum: 16
+                    minimum: page.sid === "petals" ? 4 : 16
                     maximum: 128
                     stride: 4
                     writeValue: value => page.cfg.setBars(value)

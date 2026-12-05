@@ -89,8 +89,8 @@ Item {
     readonly property int drawBands: root.polar
         ? (root.style === "petals"
             // A petal is a wide cell, not a sliver, so it can use every band the
-            // Bands control asks for: the petal count then tracks that control.
-            ? Math.max(10, root.bands)
+            // Petals control asks for: the petal count then tracks that control.
+            ? Math.max(4, root.bands)
             : Math.max(10, Math.min(root.bands, Math.floor(2 * Math.PI * root.r0 / (14 * root.ui)))))
         : root.bands
 

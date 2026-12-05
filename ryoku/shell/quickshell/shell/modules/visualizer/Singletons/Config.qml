@@ -228,6 +228,9 @@ Singleton {
         if (root.knownStyles.indexOf(k) < 0)
             return;
         root.poke("style", k);
+        // The petals look may sit on a band count no other look wants.
+        if (k !== "petals" && root.bars < 16)
+            root.poke("bars", 16);
     }
     // The aura look's vocabularies, canonical so the desktop editor and the Hub
     // cycle the same set rather than each hand-listing it.
@@ -245,7 +248,10 @@ Singleton {
         var n = root.knownStyles.length;
         root.setStyle(root.knownStyles[(i + by + n) % n]);
     }
-    function setBars(n) { root.poke("bars", Math.max(16, Math.min(128, Math.round(n)))); }
+    function setBars(n) {
+        var low = root.styleId === "petals" ? 4 : 16;
+        root.poke("bars", Math.max(low, Math.min(128, Math.round(n))));
+    }
     function toggleMirror() { root.poke("mirror", !root.mirror); }
     function togglePeaks() { root.poke("peaks", !root.peaks); }
     function setGain(v) { root.poke("gain", Math.max(0.5, Math.min(2, v))); }
