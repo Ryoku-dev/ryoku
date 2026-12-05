@@ -82,12 +82,10 @@ walk_closure() {
 # shellcheck disable=SC2034 # filled by walk_closure through namerefs
 declare -A neutral_hard=() neutral_opt=() neutral_seen=() \
 	niri_hard=() niri_opt=() niri_seen=() \
-	hypr_hard=() hypr_opt=() hypr_seen=() \
-	umbriel_hard=() umbriel_opt=() umbriel_seen=()
+	hypr_hard=() hypr_opt=() hypr_seen=()
 walk_closure ryoku-desktop neutral_hard neutral_opt neutral_seen
 walk_closure ryoku-desktop-niri niri_hard niri_opt niri_seen
 walk_closure ryoku-desktop-hyprland hypr_hard hypr_opt hypr_seen
-walk_closure ryoku-desktop-umbriel umbriel_hard umbriel_opt umbriel_seen
 
 declare -A closure=() expected_lanes=()
 lane_order=(desktop dev system extra optional hyprland hardware:amd hardware:intel hardware:nvidia hardware:vm)
@@ -119,12 +117,12 @@ done < <(awk '
 	}
 ' "$ROOT/system/packages/hardware.packages")
 
-for pkg in "${!neutral_hard[@]}" "${!niri_hard[@]}" "${!umbriel_hard[@]}"; do add_lane "$pkg" desktop; done
+for pkg in "${!neutral_hard[@]}" "${!niri_hard[@]}"; do add_lane "$pkg" desktop; done
 for pkg in "${!hypr_hard[@]}" "${!hypr_opt[@]}"; do
 	[[ -z ${neutral_hard[$pkg]:-}${neutral_opt[$pkg]:-}${niri_hard[$pkg]:-}${niri_opt[$pkg]:-} ]] \
 		&& add_lane "$pkg" hyprland
 done
-for pkg in "${!neutral_opt[@]}" "${!niri_opt[@]}" "${!hypr_opt[@]}" "${!umbriel_opt[@]}"; do
+for pkg in "${!neutral_opt[@]}" "${!niri_opt[@]}" "${!hypr_opt[@]}"; do
 	closure[$pkg]=1
 	[[ -n ${expected_lanes[$pkg]:-} ]] || add_lane "$pkg" optional
 done
@@ -197,14 +195,20 @@ END { exit failed ? 1 : 0 }
 ' "$TABLE" || fail "translation table is malformed"
 
 declare -A rows=() row_fedora=() mapped_rpms=()
-while IFS=$'\t' read -r arch fedora row_lanes _; do
+while IFS=$'\t' read -r arch fedora row_lanes notes; do
 	[[ $arch == arch || $arch == '#'* || -z $arch ]] && continue
+	if [[ -z ${closure[$arch]:-} ]]; then
+		# An explained exclusion records a package this edition does not ship,
+		# so it is not a translation and stays out of the closure row count.
+		[[ $fedora == - && -n $notes ]] \
+			|| fail "translation lies outside the Arch closure: $arch"
+		continue
+	fi
 	rows[$arch]=1
 	row_fedora[$arch]=$fedora
 	if [[ $fedora != - ]]; then
 		for pkg in $fedora; do mapped_rpms[$pkg]=1; done
 	fi
-	[[ -n ${closure[$arch]:-} ]] || fail "translation lies outside the Arch closure: $arch"
 	expected=$(canonical_lanes "${expected_lanes[$arch]}")
 	[[ $row_lanes == "$expected" ]] || fail "$arch lanes are '$row_lanes', expected '$expected'"
 done < "$TABLE"

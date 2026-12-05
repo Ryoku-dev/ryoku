@@ -12,6 +12,10 @@
   could not depend on them. Both now build in [ryoku] from pinned upstream
   commits (umbriel `a5acdbc91027`, portal `12a0bdca2`), `pkgrel` 2 superseding
   the CachyOS -1 build on a CachyOS box.
+- **The Fedora and Void editions are held until they can be built and proven.**
+  This change ships the Umbriel packages on Arch and CachyOS only; the Fedora
+  and Void Umbriel recipes and their build wiring are removed, and both editions
+  carry an explained exclusion until a clean build passes end to end.
 - **Title bars and the other Hyprland plugins publish again on Hyprland
   0.57 (#1014).** Upstream's hyprpm.toml has no 0.57 pin, so
   `ryoku-hypr-plugins` built hyprland-plugins HEAD, which already targets
