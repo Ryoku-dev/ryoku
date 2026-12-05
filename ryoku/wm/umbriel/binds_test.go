@@ -95,3 +95,73 @@ func TestSubshellSettingsBindIgnoresDisable(t *testing.T) {
 		t.Fatalf("Super+. missing from the table:\n%s", table)
 	}
 }
+
+// The legend used to re-derive the effective chord from the raw rebind map, so
+// it could present a rebind the writer rejected and vary between runs.
+func TestLegendAgreesWithTheGeneratedTable(t *testing.T) {
+	store := `{"desktop": {"keybindRebinds": {"SUPER + 1": "SUPER + Z", "SUPER + {n}": "CTRL + {n}"}}}`
+	first := legendRows(t, store)["workspace.focus"]
+	for i := 0; i < 40; i++ {
+		row := legendRows(t, store)["workspace.focus"]
+		if row.Chord != first.Chord {
+			t.Fatalf("legend chord varied between runs: %q then %q", first.Chord, row.Chord)
+		}
+	}
+	if first.Chord != "CTRL + {n}" {
+		t.Fatalf("chord = %q, want the accepted family rebind", first.Chord)
+	}
+	// A source naming one member of a family is refused, so it cannot move one
+	// of the ten keys the row stands for and leave the legend lying.
+	var parsed map[string]any
+	if err := json.Unmarshal([]byte(store), &parsed); err != nil {
+		t.Fatal(err)
+	}
+	rebinds, disabled, _ := storeBinds(parsed)
+	table, unhonored := renderBinds(rebinds, disabled)
+	if !strings.Contains(table, `"Ctrl+1" = "workspace-switch:1"`) {
+		t.Fatalf("the accepted family rebind is not in the table:\n%s", table)
+	}
+	if strings.Contains(table, `"Mod+Z"`) {
+		t.Fatalf("a refused member rebind reached the table:\n%s", table)
+	}
+	if len(unhonored) != 1 || !strings.Contains(unhonored[0].Key, "SUPER + 1") {
+		t.Fatalf("the refused member rebind was not reported: %+v", unhonored)
+	}
+}
+
+// A chord Umbriel has no key for is a different refusal from a chord it simply
+// does not bind, and the legend has to say which.
+func TestLegendSeparatesAnUnusableChordFromAnUnboundOne(t *testing.T) {
+	rows := legendRows(t, `{}`)
+	if got := rows["mouse.move"].Unhonored; got != "Umbriel has no key for this chord." {
+		t.Fatalf("mouse.move reason = %q", got)
+	}
+	if got := rows["workspace.reorderUp"].Unhonored; got != "Umbriel has no binding for this shortcut." {
+		t.Fatalf("workspace.reorderUp reason = %q", got)
+	}
+}
+
+// Oni System's keyboard chords reach the shell over the same ipc call the other
+// compositors use. Its mouse chord names a mouse button Umbriel's keybind table
+// cannot spell, and a wrong key name would fail config validation and take the
+// session down, so it stays unbound and says why.
+func TestOniBinds(t *testing.T) {
+	rows := legendRows(t, `{}`)
+	for _, id := range []string{"shell.oni", "shell.oniTap"} {
+		if r := rows[id]; r.Unhonored != "" || r.Disabled {
+			t.Fatalf("%s is not bound: %+v", id, r)
+		}
+	}
+	if got := rows["shell.oniMouse"].Unhonored; got != "Umbriel has no key for this chord." {
+		t.Fatalf("shell.oniMouse reason = %q", got)
+	}
+	table, _ := renderBinds(nil, nil)
+	for _, want := range []string{
+		`"Mod+Shift+O" = { action = "spawn:ryoku-shell ipc call oni open"`,
+		`"Alt+Alt_R" = { action = "spawn:ryoku-shell ipc call oni tap"`,
+	} {
+		if !strings.Contains(table, want) {
+			t.Fatalf("shipped table missing %q", want)
+		}
+	}
+}

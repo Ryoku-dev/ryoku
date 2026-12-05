@@ -307,6 +307,16 @@ func Providers() []string {
 	return names
 }
 
+// AllProviders is every provider this seam knows, offered or not. Delivery
+// reads it rather than Providers: a variant package can be installed by hand
+// while its provider is still hidden from the installers and the Hub switch, and
+// a config tree whose required includes are never rendered leaves that
+// compositor with no session at all. Offering a provider and delivering its
+// files are separate decisions, so they read separate lists.
+func AllProviders() []string {
+	return []string{ProviderHyprland, ProviderNiri, ProviderUmbriel}
+}
+
 // compositorBins is the executable each provider's session runs. Named in the
 // seam because nothing outside it may know a compositor's shape; its absence
 // means the greeter would offer a session that cannot start.

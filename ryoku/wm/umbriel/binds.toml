@@ -5,7 +5,9 @@
 # Super+Shift+P pins, matching the official legend; Settings is Super+comma.
 # Super+P cycles display layouts through the provider, not the shell.
 "Mod+Shift+P" = { action = "window-toggle-pinned", repeat = false }
-"Mod+P" = { action = "spawn:ryoku-wm-umbriel act output.cycle", repeat = false }
+# Super+P cycles display layouts through the seam, so a switch to another
+# compositor keeps the same key working.
+"Mod+P" = { action = "spawn:ryoku wm act output.cycle", repeat = false }
 "Mod+Q" = { action = "window-close", repeat = false }
 # Ryoku defaults: Super+Escape is quick settings, Super+L locks. Session quit
 # moves to Super+Alt+Escape so a stray Escape cannot end the session.
@@ -173,6 +175,8 @@
 "Mod+Shift+W" = "spawn:ryogami wallpaper random"
 "Mod+Shift+V" = "spawn:ryoku-summon --app-id dev.ryoku.ryoport ryoport"
 "Mod+V" = "spawn:ryoku-shell clipboard"
+"Mod+Shift+O" = { action = "spawn:ryoku-shell ipc call oni open", repeat = false }
+"Alt+Alt_R" = { action = "spawn:ryoku-shell ipc call oni tap", repeat = false }
 "Mod+Shift+M" = "spawn:ryoku-shell visualizer-overlay"
 "Mod+Alt+M" = "spawn:ryoku-shell visualizer-place"
 "Mod+grave" = { action = "spawn:ryoku-shell voice", repeat = false }
@@ -183,7 +187,10 @@
 # Media
 "XF86AudioPause" = { action = "spawn:ryoku-media pause", allow_when_locked = true, repeat = false }
 
-# Touchpad keys need CapTouchpadToggle and stay unbound until it is claimed.
+# The Oni mouse chord (ALT + mouse:273) is not bound: Umbriel 0.1.0's keybind
+# table has no mouse-button key this build can name, and a wrong key name would
+# fail config validation and take the whole session down. The legend reports it
+# as a chord Umbriel has no key for. Oni's keyboard chords are bound above.
 # Mouse drag/resize chords need pointer-modifier binds Umbriel does not expose.
 # Workspace reorder has no Umbriel equivalent.
 

@@ -9,12 +9,39 @@ import (
 	"path/filepath"
 	"sort"
 	"strings"
+	"sync"
 	"time"
 )
 
 const dialTimeout = 200 * time.Millisecond
 
+// The liveness probe is a real connection, so resolving the socket per call
+// doubled the compositor's accept load and cost a watch stream nine dials to
+// start. It is resolved once per process instead: a one-shot verb lives for one
+// call, and a watch stream's own subscription dies with the compositor anyway.
+var (
+	socketOnce  sync.Once
+	socketMemo  string
+	socketKey   string
+	socketMutex sync.Mutex
+)
+
 func socketPath() string {
+	socketMutex.Lock()
+	defer socketMutex.Unlock()
+	key := os.Getenv("UMBRIEL_SOCKET") + "\x00" + os.Getenv("XDG_RUNTIME_DIR")
+	if socketKey != key {
+		socketOnce = sync.Once{}
+		socketKey = key
+	}
+	socketOnce.Do(func() { socketMemo = resolveSocket() })
+	return socketMemo
+}
+
+// resolveSocket prefers the session's own handle, falls back to the newest live
+// socket in the runtime dir, and returns the handle as given when nothing
+// answers so the caller's dial reports the real error.
+func resolveSocket() string {
 	if p := os.Getenv("UMBRIEL_SOCKET"); p != "" && alive(p) {
 		return p
 	}
@@ -68,13 +95,12 @@ func alive(path string) bool {
 	return true
 }
 
-func live() bool { return alive(socketPath()) }
-
 func instanceHandle() string {
-	if !live() {
+	path := socketPath()
+	if !alive(path) {
 		return ""
 	}
-	return socketPath()
+	return path
 }
 
 type reply struct {

@@ -2,6 +2,7 @@ package main
 
 import (
 	"encoding/json"
+	"sort"
 	"strings"
 
 	wm "ryoku-wm"
@@ -34,12 +35,24 @@ func runBinds(args []string) error {
 		}
 		store = s
 	}
-	rebinds, disabled, _ := storeBinds(store)
-	_, effective, unhonored := resolvedBinds(rebinds, disabled)
+	rebinds, disabled, malformed := storeBinds(store)
+	_, effective, accepted, unhonored := resolvedBinds(rebinds, disabled)
+	// A rejected rebind is recorded under its own source chord and under the
+	// first Umbriel chord that source stands for, so a family member rejects
+	// with the reason the family row shows.
 	reason := map[string]string{}
-	for _, u := range unhonored {
-		reason[strings.TrimPrefix(u.Key, "desktop.keybindRebinds.")] = u.Reason
+	for _, u := range append(malformed, unhonored...) {
+		from := strings.TrimPrefix(u.Key, "desktop.keybindRebinds.")
+		reason[from] = u.Reason
+		if src := chordAliases(from); len(src) > 0 {
+			reason[src[0]] = u.Reason
+		}
 	}
+	acceptedFrom := make([]string, 0, len(accepted))
+	for from := range accepted {
+		acceptedFrom = append(acceptedFrom, from)
+	}
+	sort.Strings(acceptedFrom)
 
 	shipped := wm.ShippedBinds()
 	rows := make([]wm.BindRow, 0, len(shipped))
@@ -55,10 +68,13 @@ func runBinds(args []string) error {
 		}
 		// A family resolves as one row, so its first member speaks for all ten.
 		aliases := chordAliases(b.Chord)
-		eff, bound := "", false
-		if len(aliases) > 0 {
-			eff, bound = effective[aliases[0]]
+		if len(aliases) == 0 {
+			row.Rebindable = false
+			row.Unhonored = "Umbriel has no key for this chord."
+			rows = append(rows, row)
+			continue
 		}
+		eff, bound := effective[aliases[0]]
 		switch {
 		case !bound:
 			row.Rebindable = false
@@ -66,13 +82,17 @@ func runBinds(args []string) error {
 		case eff == "":
 			row.Keys, row.Chord, row.Disabled = nil, "", true
 		case eff != aliases[0]:
-			for from, to := range rebinds {
+			// Only an accepted rebind moves the row, so a rejected one can
+			// never be presented as effective.
+			for _, from := range acceptedFrom {
 				if src := chordAliases(from); len(src) > 0 && src[0] == aliases[0] {
-					row.Chord, row.Keys = to, wm.DisplayKeys(to)
+					row.Chord, row.Keys = accepted[from], wm.DisplayKeys(accepted[from])
 				}
 			}
 		}
 		if r, ok := reason[b.Chord]; ok {
+			row.Unhonored = r
+		} else if r, ok := reason[aliases[0]]; ok {
 			row.Unhonored = r
 		}
 		rows = append(rows, row)

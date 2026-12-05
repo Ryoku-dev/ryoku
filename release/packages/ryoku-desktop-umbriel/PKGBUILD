@@ -11,9 +11,15 @@ license=('GPL-3.0-or-later')
 makedepends=('go')
 depends=(
   "ryoku-desktop=$epoch:$pkgver"
+  # The provider speaks 0.1.0's JSON-lines msg dialect, which the newer typed
+  # action request replaces, so the compositor is pinned to the build this port
+  # was validated against.
   'umbriel=0.1.0.r1737.a5acdbc-2'
   'xorg-xwayland'
   'xdg-desktop-portal-umbriel'
+  # night-light backend: ryoku-wm-umbriel caps claims nightLight and reports
+  # wlsunset as its process, over wlr-gamma-control on this wlroots compositor.
+  'wlsunset'
 )
 provides=('ryoku-desktop-compositor')
 source=()

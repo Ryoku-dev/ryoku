@@ -23,14 +23,16 @@ or repair it. A live Umbriel session is still detected from `UMBRIEL_SOCKET`.
 
 Claimed capabilities: workspaces, focus history, window geometry, window
 float, output power, monitor config, session exit, native overview, overview
-state, touchpad toggle. Adaptive sync is deliberately not claimed: Umbriel
-reports `adaptive_sync: null` for every output here, so the row is hidden
-rather than offered as a control that does nothing.
+state, touchpad toggle, night light. Adaptive sync is deliberately not claimed:
+Umbriel reports `adaptive_sync: null` for every output here, so the row is hidden
+rather than offered as a control that does nothing. `windowPlace` is not claimed
+either: Umbriel 0.1.0 has no action that sets a floating window's rectangle or
+moves it to a named output, and `windowFloat` alone no longer promises one.
 
 Implemented:
 
-- provider verbs for caps, state, watch, act, apply, outputs, binds, defaults,
-  session, schema and environment
+- provider verbs for caps, state, watch, act, serve, apply, outputs, binds,
+  defaults, session, schema and environment
 - every official bind legend row in the config payload, following the niri
   scrolling layout on Ryoku; a chord-by-chord audit against
   the legend fixed the pin, display-cycle and wheel-workspace bindings
@@ -110,12 +112,18 @@ doctor so an installed machine receives it and a switch can be undone.
 - the compositor choice appears in the installer and in the switch flow
 - `ryoku-dev-verify-wm-isolation` and `ryoku-dev-verify-delivery` pass
 
-**Where it is:** the portal conf and session drop-ins exist. The package recipe
-is not in `release/packages/` yet: the publish builds every recipe there, and
-`umbriel` and `xdg-desktop-portal-umbriel` are in no repository, so it would
-fail the release. Registration across installers and distribution payloads
-remains, and `ryoku materialize` has no Umbriel branch, so a fresh install
-would not lay down the config tree before the compositor starts.
+**Where it is:** the portal conf and session drop-ins exist, and so does the
+package recipe. Delivery no longer depends on the provider being offered:
+`wm.AllProviders()` lists every provider the seam knows, so `ryoku materialize`
+seeds Umbriel's four machine files once and renders `settings.toml` and
+`rebinds.toml` for any laid-down tree whose provider binary is installed.
+Without that, a hand-installed `ryoku-desktop-umbriel` shipped a `config.toml`
+whose two required generated includes were never written, and Umbriel refuses to
+start on a missing include.
+
+Registration across the installers and the distribution payloads remains, and
+`wm.Providers()` still leaves Umbriel out unless `RYOKU_WM_EXPERIMENTAL=1`, so
+the installers, doctor and the Hub's compositor switch never offer or repair it.
 
 ## Phase 4: validation and release
 

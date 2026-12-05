@@ -12,9 +12,15 @@ BuildRequires:  coreutils
 BuildRequires:  findutils
 BuildRequires:  golang >= 1.26.4
 Requires:       ryoku-desktop = %{epoch}:%{version}-%{release}
-Requires:       umbriel
+# The provider speaks 0.1.0's JSON-lines msg dialect, which the newer typed
+# action request replaces, so a build below the validated one is refused. A bump
+# has to re-run ryoku-dev-verify-umbriel-config against the new build.
+Requires:       umbriel >= 0.1.0.r1737.a5acdbc
 Requires:       xdg-desktop-portal-umbriel
 Requires:       xorg-x11-server-Xwayland
+# night-light backend: ryoku-wm-umbriel caps claims nightLight and reports
+# wlsunset as its process.
+Requires:       wlsunset
 Provides:       ryoku-desktop-compositor
 
 %description

@@ -8,13 +8,12 @@
 #
 # 1. Ryoku's config tree is split the same way as niri's. The files listed under
 #    [include] are all required and must exist on a deployed box: autostart and
-#    lid policy, machine seeds, the two generated files (which
-#    ryoku-wm-umbriel apply always writes, even when empty), then defaults.toml
-#    and user.toml. Umbriel applies includes in list order and this file last,
-#    so all overridable values and the window and layer rules live in
-#    defaults.toml before user.toml, letting personal overrides win. Put them
-#    in user.toml or the user_edits overlay, never in the shipped files, which
-#    an update owns.
+#    lid policy, machine seeds, the shipped defaults, the two generated files
+#    (which ryoku-wm-umbriel apply always writes, even when empty), then
+#    user.toml. Umbriel applies includes in list order and this file last, so
+#    the chain is seeds, then shipped defaults, then the Hub's generated
+#    config, then your own file. Put personal overrides in user.toml or the
+#    user_edits overlay, never in the shipped files, which an update owns.
 # 2. Every setting here is Umbriel's own TOML. Ryoku never invents a format;
 #    the neutral settings store is written into settings.toml by the provider.
 #
@@ -34,9 +33,9 @@ files = [
   "keyboard.toml",
   "gpu.toml",
   "monitors.toml",
+  "defaults.toml",
   "settings.toml",
   "rebinds.toml",
-  "defaults.toml",
   "user.toml",
 ]
 

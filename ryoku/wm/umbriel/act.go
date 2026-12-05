@@ -129,22 +129,25 @@ func runAct(args []string) error {
 		return action(name, value)
 
 	case wm.ActionOutputFocusDirection:
-		if len(rest) < 1 {
-			return fmt.Errorf("output.focusDirection: missing direction")
+		dir, err := direction(id, rest)
+		if err != nil {
+			return err
 		}
-		return action("output-focus-"+rest[0], "")
+		return action("output-focus-"+dir, "")
 
 	case wm.ActionWindowFocusDirection:
-		if len(rest) < 1 {
-			return fmt.Errorf("window.focusDirection: missing direction")
+		dir, err := direction(id, rest)
+		if err != nil {
+			return err
 		}
-		return action("window-focus-"+rest[0], "")
+		return action("window-focus-"+dir, "")
 
 	case wm.ActionWindowMoveToOutputBy:
-		if len(rest) < 1 {
-			return fmt.Errorf("window.moveToOutputBy: missing direction")
+		dir, err := direction(id, rest)
+		if err != nil {
+			return err
 		}
-		return action("window-move-to-output-"+rest[0], "")
+		return action("window-move-to-output-"+dir, "")
 
 	case wm.ActionWindowSummon:
 		if len(rest) < 1 {
@@ -175,11 +178,15 @@ func runAct(args []string) error {
 		if len(rest) < 2 {
 			return fmt.Errorf("window.moveToWorkspace: missing window id or workspace")
 		}
+		target, err := workspaceRef(rest[1])
+		if err != nil {
+			return fmt.Errorf("window.moveToWorkspace: %w", err)
+		}
 		// Umbriel moves the focused window only, so focus the target first.
 		if err := action("window-focus", rest[0]); err != nil {
 			return err
 		}
-		return action("window-move-to-workspace", rest[1])
+		return action("window-move-to-workspace", target)
 
 	case wm.ActionOutputRefresh:
 		return refreshOutput(rest)
@@ -187,19 +194,47 @@ func runAct(args []string) error {
 	case wm.ActionInputTouchpad:
 		return touchpadAction(rest)
 
+	case wm.ActionNightLightOn:
+		// -T must sit strictly above -t or wlsunset refuses the config; the
+		// fixed high keeps the run pinned at the user's temperature.
+		return nightlightStart(nightLightBackend, "-t", strconv.Itoa(nightlightTemp(rest)), "-T", "30000")
+
+	case wm.ActionNightLightOff:
+		nightlightStop(nightLightBackend)
+		return nil
+
 	default:
 		return fmt.Errorf("act %s: not supported by the experimental Umbriel provider", id)
 	}
 }
 
-func focusWorkspace(id string) error {
+// directions are the only values the directional actions accept. The action
+// name is built by concatenation, so an unknown direction would send a msg the
+// compositor ignores and a colon would inject an argument into it.
+var directions = map[string]bool{"left": true, "right": true, "up": true, "down": true}
+
+func direction(id wm.Action, rest []string) (string, error) {
+	if len(rest) < 1 {
+		return "", fmt.Errorf("%s: missing direction", id)
+	}
+	dir := strings.TrimSpace(rest[0])
+	if !directions[dir] {
+		return "", fmt.Errorf("%s: direction must be left|right|up|down, got %q", id, rest[0])
+	}
+	return dir, nil
+}
+
+// workspaceRef is the "name/output" form Umbriel's workspace actions take. A
+// state id is an opaque handle that is not the name, so every action naming a
+// workspace resolves it here rather than passing the id straight through.
+func workspaceRef(id string) (string, error) {
 	raw, err := query("workspaces")
 	if err != nil {
-		return err
+		return "", err
 	}
 	var ws []uWorkspace
 	if err := json.Unmarshal(raw, &ws); err != nil {
-		return err
+		return "", err
 	}
 	for _, w := range ws {
 		if w.ID == id {
@@ -207,10 +242,55 @@ func focusWorkspace(id string) error {
 			if w.Output != "" {
 				value += "/" + w.Output
 			}
-			return action("workspace-switch", value)
+			return value, nil
 		}
 	}
-	return fmt.Errorf("workspace.focus: unknown workspace %q", id)
+	return "", fmt.Errorf("unknown workspace %q", id)
+}
+
+// focusedWorkspaceRef is the active workspace on the focused output, the place
+// window.summon raises a window onto.
+func focusedWorkspaceRef() (string, error) {
+	raw, err := query("workspaces")
+	if err != nil {
+		return "", err
+	}
+	var ws []uWorkspace
+	if err := json.Unmarshal(raw, &ws); err != nil {
+		return "", err
+	}
+	rawOut, err := query("outputs")
+	if err != nil {
+		return "", err
+	}
+	var outs []uOutput
+	if err := json.Unmarshal(rawOut, &outs); err != nil {
+		return "", err
+	}
+	focus := ""
+	for _, o := range outs {
+		if o.Focused {
+			focus = o.Name
+			break
+		}
+	}
+	if focus == "" {
+		return "", fmt.Errorf("no focused output")
+	}
+	for _, w := range ws {
+		if w.Active && w.Output == focus {
+			return w.Name + "/" + w.Output, nil
+		}
+	}
+	return "", fmt.Errorf("no active workspace on the focused output")
+}
+
+func focusWorkspace(id string) error {
+	value, err := workspaceRef(id)
+	if err != nil {
+		return fmt.Errorf("workspace.focus: %w", err)
+	}
+	return action("workspace-switch", value)
 }
 
 // touchpadAction implements the Fn touchpad keys and the Hub toggle. Umbriel
@@ -225,10 +305,13 @@ func touchpadAction(args []string) error {
 	if dir == "" {
 		return fmt.Errorf("input.touchpad: no Umbriel config dir")
 	}
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		return err
+	}
 	path := filepath.Join(dir, "touchpad.toml")
 	current := true
-	if body, err := os.ReadFile(path); err == nil && strings.Contains(string(body), "enabled = false") {
-		current = false
+	if body, err := os.ReadFile(path); err == nil {
+		current = !touchpadDisabled(body)
 	}
 	switch args[0] {
 	case "status":
@@ -253,8 +336,7 @@ func touchpadAction(args []string) error {
 			default:
 				return fmt.Errorf("input.touchpad: restore state must be on|off, got %q", args[1])
 			}
-			body := fmt.Sprintf("# Written by ryoku wm act input.touchpad. Do not edit.\n[input.touchpad]\nenabled = %t\n", current)
-			return os.WriteFile(path, []byte(body), 0o644)
+			return writeTouchpad(path, current)
 		}
 		return nil
 	case "on":
@@ -266,8 +348,29 @@ func touchpadAction(args []string) error {
 	default:
 		return fmt.Errorf("input.touchpad: unknown action %q", args[0])
 	}
-	body := fmt.Sprintf("# Written by ryoku wm act input.touchpad. Do not edit.\n[input.touchpad]\nenabled = %t\n", current)
+	return writeTouchpad(path, current)
+}
+
+func writeTouchpad(path string, enabled bool) error {
+	body := fmt.Sprintf("# Written by ryoku wm act input.touchpad. Do not edit.\n[input.touchpad]\nenabled = %t\n", enabled)
 	return os.WriteFile(path, []byte(body), 0o644)
+}
+
+// touchpadDisabled reads the recorded intent instead of matching a substring,
+// so a comment or a differently spaced line cannot decide the pad's state. A
+// file with no enabled key means Umbriel's own default, which is on.
+func touchpadDisabled(body []byte) bool {
+	for _, line := range strings.Split(string(body), "\n") {
+		trimmed := strings.TrimSpace(line)
+		if trimmed == "" || strings.HasPrefix(trimmed, "#") {
+			continue
+		}
+		key, value, ok := strings.Cut(trimmed, "=")
+		if ok && strings.TrimSpace(key) == "enabled" {
+			return strings.TrimSpace(value) == "false"
+		}
+	}
+	return false
 }
 
 // cycleOutputs steps between "all outputs" and "one output", the display
@@ -281,6 +384,9 @@ func cycleOutputs() error {
 	var outs []uOutput
 	if err := json.Unmarshal(raw, &outs); err != nil {
 		return err
+	}
+	if len(outs) == 0 {
+		return fmt.Errorf("output.cycle: the compositor reports no outputs")
 	}
 	enabled := 0
 	keep := ""
@@ -312,7 +418,22 @@ func cycleOutputs() error {
 	return nil
 }
 
-func summon(title string) error {
+// summon raises an already-open window to the current workspace and focuses it.
+// ryoku-summon always passes a title: or app-id: selector, and an unprefixed
+// one is a title, so all three are honoured here. A selector that reaches the
+// compositor verbatim never matches a window and the keybind silently falls
+// through to launching a second instance.
+func summon(selector string) error {
+	value := strings.TrimSpace(selector)
+	byAppID := false
+	if appID, ok := strings.CutPrefix(value, "app-id:"); ok {
+		value, byAppID = appID, true
+	} else if title, ok := strings.CutPrefix(value, "title:"); ok {
+		value = title
+	}
+	if value == "" {
+		return fmt.Errorf("window.summon: empty window selector")
+	}
 	raw, err := query("windows")
 	if err != nil {
 		return err
@@ -321,12 +442,34 @@ func summon(title string) error {
 	if err := json.Unmarshal(raw, &wins); err != nil {
 		return err
 	}
+	id := ""
 	for _, w := range wins {
-		if w.Title == title {
-			return action("window-focus", w.ID)
+		match := w.Title == value
+		if byAppID {
+			match = w.AppID == value
+		}
+		// Umbriel keeps no focus history, so the focused match is the closest
+		// thing to the most recent one.
+		if match && (id == "" || w.Focused) {
+			id = w.ID
 		}
 	}
-	return fmt.Errorf("window.summon: no window titled %q", title)
+	if id == "" {
+		return fmt.Errorf("window.summon: no window matches %q", selector)
+	}
+	target, err := focusedWorkspaceRef()
+	if err != nil {
+		return fmt.Errorf("window.summon: %w", err)
+	}
+	// Umbriel moves the focused window only, and the move can land it without
+	// focus, so it is focused on both sides.
+	if err := action("window-focus", id); err != nil {
+		return err
+	}
+	if err := action("window-move-to-workspace", target); err != nil {
+		return err
+	}
+	return action("window-focus", id)
 }
 
 // refreshOutput picks the advertised mode closest to the requested refresh and

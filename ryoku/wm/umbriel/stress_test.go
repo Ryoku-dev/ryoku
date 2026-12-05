@@ -236,7 +236,7 @@ func TestPreviewDoesNotWrite(t *testing.T) {
 
 func TestResolvedBindsDisabledRebindStaysDisabled(t *testing.T) {
 	// The Hub records a disabled chord under its shipped key even after a rebind.
-	lines, _, _ := resolvedBinds(
+	lines, _, _, _ := resolvedBinds(
 		map[string]string{"SUPER + Q": "SUPER + Z"},
 		[]string{"SUPER + Q"},
 	)
@@ -276,5 +276,30 @@ func TestFlippedTransformNotWritten(t *testing.T) {
 	body := string(monitorsToml([]wm.OutputLayout{{Name: "x", Enabled: true, Transform: 5}}))
 	if strings.Contains(body, "transform") {
 		t.Fatalf("flipped transform written:\n%s", body)
+	}
+}
+
+// A hand-edited store can carry an empty section name, and slicing it crashed
+// the whole apply, so a compositor switch could not be previewed.
+func TestUnconsumedLeavesSurvivesAnEmptySectionName(t *testing.T) {
+	store := map[string]any{"wm": map[string]any{"": map[string]any{"a": 1.0}}}
+	rows := unconsumedLeaves(store, map[string]bool{})
+	if len(rows) != 1 || rows[0].Key != "wm." {
+		t.Fatalf("rows = %+v, want one row for the empty section", rows)
+	}
+	if rows[0].Reason == "" {
+		t.Fatal("the empty section was reported without a reason")
+	}
+}
+
+// A literal null decodes to a nil map without an error, which reported every
+// setting honoured while writing the shipped defaults over the user's.
+func TestReadStoreRejectsANullStore(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "desktop.json")
+	if err := os.WriteFile(path, []byte("null"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := readStore(path); err == nil {
+		t.Fatal("a null store was accepted")
 	}
 }
