@@ -491,11 +491,11 @@ func TestCardClipboardStripsMetadataWithoutLiveClipboard(t *testing.T) {
 	}
 	captured := filepath.Join(dir, "captured.png")
 	// This private wl-copy replacement never reaches the user's clipboard.
-	script := "#!/bin/sh\n[ \"$1\" = --type ] && [ \"$2\" = image/png ] || exit 1\nexec /usr/bin/cat > \"$PROFILE_CAPTURE\"\n"
+	script := "#!/bin/sh\n[ \"$1\" = --type ] && [ \"$2\" = image/png ] || exit 1\nexec cat > \"$PROFILE_CAPTURE\"\n"
 	if err := os.WriteFile(filepath.Join(bin, "wl-copy"), []byte(script), 0o700); err != nil {
 		t.Fatal(err)
 	}
-	t.Setenv("PATH", bin)
+	t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
 	t.Setenv("PROFILE_CAPTURE", captured)
 	rendered := filepath.Join(dir, "rendered.png")
 	if err := os.WriteFile(rendered, profilePNGWithMetadata(t), 0o600); err != nil {
