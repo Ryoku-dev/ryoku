@@ -11,7 +11,7 @@ license=('GPL-3.0-or-later')
 makedepends=('go')
 depends=(
   "ryoku-desktop=$epoch:$pkgver"
-  'umbriel=0.1.0.r1737.a5acdbc-2'
+  'umbriel'
   'xorg-xwayland'
   'xdg-desktop-portal-umbriel'
 )
