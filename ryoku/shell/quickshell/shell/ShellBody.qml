@@ -13,6 +13,7 @@ import "modules/desktop"
 import "modules/visualizer" as Viz
 import "modules/bar"
 import "modules/dictation"
+import "modules/voice"
 import "modules/polkit"
 import "modules/sidebar"
 import "modules/dock"
@@ -277,6 +278,12 @@ Scope {
     LazyLoader {
         activeAsync: Dictation.active
         DictationSurface {}
+    }
+
+    // The Alt+Ctrl hold voice-command light along the bottom edge.
+    LazyLoader {
+        activeAsync: OniVoice.active
+        VoiceCommandSurface {}
     }
 
     // The administrator password card: the selected polkit contribution, else

@@ -13,6 +13,9 @@ Column {
     spacing: LithicTokens.space.s2
 
     readonly property bool oniEnabled: Settings.ready && Settings.get("oni.on") === true
+    readonly property string selectedHarness: String(Settings.get("oni.harness") || "")
+    property bool selecting: false
+    property string selectionError: ""
     property var harnesses: []
     property bool loaded: false
     property bool busy: false
@@ -21,6 +24,36 @@ Column {
     property bool refreshPending: false
     property bool statusFresh: false
     property bool preserveErrorOnList: false
+
+    function selectionDetail() {
+        if (!Settings.ready)
+            return I18n.tr("Waiting for settings…");
+        if (!root.selectedHarness)
+            return I18n.tr("No harness selected. Connect an installed harness, then select it below.");
+        if (!root.statusFresh)
+            return I18n.tr("Selected: %1. Refresh the harness list to check its connection.").replace("%1", root.selectedHarness);
+        for (var i = 0; i < root.harnesses.length; i++) {
+            var harness = root.harnesses[i];
+            if (String(harness.id) === root.selectedHarness) {
+                var name = String(harness.name || harness.id);
+                if (harness.installed && harness.connected)
+                    return I18n.tr("%1 powers the Alt+Space assistant.").replace("%1", name);
+                return I18n.tr("%1 is selected but unavailable. Install or reconnect it, or select another connected harness below.").replace("%1", name);
+            }
+        }
+        return I18n.tr("%1 is selected but was not found. Select a connected harness below.").replace("%1", root.selectedHarness);
+    }
+    function selectHarness(id) {
+        if (!root.visible || root.selecting || !Settings.ready || !root.statusFresh)
+            return;
+        root.selectionError = "";
+        root.selecting = true;
+        Settings.patch("oni.harness", id, function(ok, why) {
+            root.selecting = false;
+            if (!ok)
+                root.selectionError = String(why || I18n.tr("Could not save the selected harness. Try again."));
+        });
+    }
 
     function refresh() {
         if (!root.visible)
@@ -59,7 +92,9 @@ Column {
                 var result = JSON.parse(out);
                 if (!result || !Array.isArray(result.harnesses))
                     throw new Error("invalid response");
-                root.harnesses = result.harnesses;
+                root.harnesses = (result.harnesses || []).slice().sort(function (a, b) {
+                    return (b.recommended === true ? 1 : 0) - (a.recommended === true ? 1 : 0);
+                });
                 root.loaded = true;
                 root.statusFresh = true;
                 if (!root.preserveErrorOnList)
@@ -139,11 +174,25 @@ Column {
     }
     SettingRow {
         width: parent.width
+        title: I18n.tr("Alt+Space assistant")
+        detail: root.selectionDetail()
+    }
+    Label {
+        width: parent.width
+        visible: root.selectionError !== ""
+        text: root.selectionError
+        textFormat: Text.PlainText
+        typeRole: "detail"
+        wrapMode: Text.Wrap
+        elide: Text.ElideNone
+    }
+    SettingRow {
+        width: parent.width
         title: I18n.tr("Harnesses")
         detail: root.busy && !root.loaded ? I18n.tr("Checking installed harnesses…") :
                 !root.loaded ? I18n.tr("Harness status is unavailable.") :
                 !root.statusFresh ? I18n.tr("Showing the last known status; refresh to try again.") :
-                root.harnesses.length === 0 ? I18n.tr("No harnesses were found.") : I18n.tr("Choose which installed harnesses can use Oni.")
+                root.harnesses.length === 0 ? I18n.tr("No harnesses were found.") : I18n.tr("Connect an installed harness, then choose which one powers the assistant.")
         Plaque {
             small: true
             kind: "line"
@@ -158,7 +207,7 @@ Column {
             id: row
             required property var modelData
             width: root.width
-            title: String(modelData.name || modelData.id || "")
+            title: String(modelData.name || modelData.id || "") + (modelData.recommended === true ? " · " + I18n.tr("Recommended") : "")
             detail: (modelData.status === "connected" ? I18n.tr("Connected") :
                      modelData.status === "needs_action" ? I18n.tr("Action needed") :
                      modelData.status === "available" ? I18n.tr("Available") :
@@ -168,15 +217,35 @@ Column {
                      modelData.status === "update" ? I18n.tr("Update available · Disconnect and reconnect to install the current Ryoku integration.") :
                      I18n.tr("Status unavailable")) +
                     (modelData.detail ? " · " + String(modelData.detail) : "")
-            Plaque {
-                small: true
-                kind: "line"
-                text: row.modelData.status === "connected" || row.modelData.status === "update" || row.modelData.status === "needs_action"
-                      ? I18n.tr("Disconnect") : I18n.tr("Connect")
-                enabled: !root.busy && root.statusFresh &&
-                         (row.modelData.status === "connected" || row.modelData.status === "available" || row.modelData.status === "update" || row.modelData.status === "needs_action")
-                onClicked: root.change(String(row.modelData.id), row.modelData.status === "connected" || row.modelData.status === "update" || row.modelData.status === "needs_action")
+            Row {
+                spacing: LithicTokens.space.s2
+                Plaque {
+                    small: true
+                    kind: "line"
+                    text: root.selectedHarness === String(row.modelData.id) ? I18n.tr("Selected") : I18n.tr("Select")
+                    enabled: Settings.ready && !root.busy && !root.selecting && root.statusFresh &&
+                             row.modelData.installed === true && row.modelData.connected === true &&
+                             root.selectedHarness !== String(row.modelData.id)
+                    onClicked: root.selectHarness(String(row.modelData.id))
+                }
+                Plaque {
+                    small: true
+                    kind: "line"
+                    text: row.modelData.status === "connected" || row.modelData.status === "update" || row.modelData.status === "needs_action"
+                          ? I18n.tr("Disconnect") : I18n.tr("Connect")
+                    enabled: !root.busy && !root.selecting && root.statusFresh &&
+                             (row.modelData.status === "connected" || row.modelData.status === "available" || row.modelData.status === "update" || row.modelData.status === "needs_action")
+                    onClicked: root.change(String(row.modelData.id), row.modelData.status === "connected" || row.modelData.status === "update" || row.modelData.status === "needs_action")
+                }
             }
         }
+    }
+
+    OniModel {
+        width: parent.width
+    }
+
+    OniSetup {
+        width: parent.width
     }
 }

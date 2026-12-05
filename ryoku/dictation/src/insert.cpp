@@ -125,11 +125,9 @@ std::string buildKeymap(const std::vector<std::pair<unsigned, std::string>>& key
     return out;
 }
 
-bool keyStrokeFor(xkb_keymap* keymap, uint32_t codepoint, KeyStroke& stroke) {
-    if (!keymap)
+static bool keyStrokeForSymbol(xkb_keymap* keymap, xkb_keysym_t symbol, KeyStroke& stroke) {
+    if (!keymap || symbol == XKB_KEY_NoSymbol)
         return false;
-    const auto symbol = codepoint == '\n' ? XKB_KEY_Return
-        : codepoint == '\t' ? XKB_KEY_Tab : xkb_utf32_to_keysym(codepoint);
     uint32_t allowed = 0;
     for (const auto* name : {XKB_MOD_NAME_SHIFT, "Mod5"}) {
         const auto index = xkb_keymap_mod_get_index(keymap, name);
@@ -158,6 +156,12 @@ bool keyStrokeFor(xkb_keymap* keymap, uint32_t codepoint, KeyStroke& stroke) {
         }
     }
     return false;
+}
+
+bool keyStrokeFor(xkb_keymap* keymap, uint32_t codepoint, KeyStroke& stroke) {
+    const auto symbol = codepoint == '\n' ? XKB_KEY_Return
+        : codepoint == '\t' ? XKB_KEY_Tab : xkb_utf32_to_keysym(codepoint);
+    return keyStrokeForSymbol(keymap, symbol, stroke);
 }
 
 Inserter::~Inserter() { close(); }
@@ -355,6 +359,14 @@ bool displayHealthy(wl_display* display, std::string& err) {
 } // namespace
 
 bool Inserter::type(const std::string& utf8, int delayMs, std::string& err) {
+    return typeImpl(utf8, delayMs, false, err);
+}
+
+bool Inserter::typeFast(const std::string& utf8, std::string& err) {
+    return typeImpl(utf8, 0, true, err);
+}
+
+bool Inserter::typeImpl(const std::string& utf8, int delayMs, bool batch, std::string& err) {
     if (!ready()) {
         err = "no virtual keyboard";
         return false;
@@ -380,6 +392,7 @@ bool Inserter::type(const std::string& utf8, int delayMs, std::string& err) {
                                       seatKeymapFd, seatKeymapSize);
         sync();
         uint32_t modifiers = UINT32_MAX, group = UINT32_MAX;
+        size_t sent = 0;
         for (const auto cp : codepoints) {
             const auto& stroke = strokes.at(cp);
             if (modifiers != stroke.modifiers || group != stroke.group) {
@@ -388,12 +401,18 @@ bool Inserter::type(const std::string& utf8, int delayMs, std::string& err) {
                 zwp_virtual_keyboard_v1_modifiers(keyboard, modifiers, 0, 0, group);
             }
             sendKey(stroke.evdev, true);
-            sync();
-            if (delayMs > 0)
-                usleep(static_cast<useconds_t>(delayMs) * 1000);
+            if (!batch) {
+                sync();
+                if (delayMs > 0)
+                    usleep(static_cast<useconds_t>(delayMs) * 1000);
+            }
             sendKey(stroke.evdev, false);
-            sync();
-            usleep(1500);
+            if (!batch) {
+                sync();
+                usleep(1500);
+            } else if (++sent % 32 == 0) {
+                sync();
+            }
         }
         zwp_virtual_keyboard_v1_modifiers(keyboard, 0, 0, 0, 0);
         sync();
@@ -402,6 +421,7 @@ bool Inserter::type(const std::string& utf8, int delayMs, std::string& err) {
 
     constexpr size_t slots = sizeof(textCodes) / sizeof(textCodes[0]);
     size_t at = 0;
+    size_t sent = 0;
     while (at < codepoints.size()) {
         // One keymap per distinct-symbol batch: a layout that can carry every
         // character in front of us costs one upload, not one per character.
@@ -423,14 +443,74 @@ bool Inserter::type(const std::string& utf8, int delayMs, std::string& err) {
         for (; at < end; at++) {
             const unsigned code = assigned[codepoints[at]];
             sendKey(code, true);
-            sync();
-            if (delayMs > 0)
-                usleep(static_cast<useconds_t>(delayMs) * 1000);
+            if (!batch) {
+                sync();
+                if (delayMs > 0)
+                    usleep(static_cast<useconds_t>(delayMs) * 1000);
+            }
             sendKey(code, false);
-            sync();
-            usleep(1500);
+            if (!batch) {
+                sync();
+                usleep(1500);
+            } else if (++sent % 32 == 0) {
+                sync();
+            }
         }
     }
+    if (batch)
+        sync();
+    return displayHealthy(display, err);
+}
+
+bool Inserter::key(const std::string& name, const std::vector<std::string>& requested,
+                   std::string& err) {
+    if (!ready()) {
+        err = "no virtual keyboard";
+        return false;
+    }
+    const std::string keyName = name == "Enter" ? "Return" : name;
+    const auto symbol = keyName.size() == 1 && static_cast<unsigned char>(keyName[0]) >= 32
+        && static_cast<unsigned char>(keyName[0]) <= 126
+        ? xkb_utf32_to_keysym(static_cast<unsigned char>(keyName[0]))
+        : xkb_keysym_from_name(keyName.c_str(), XKB_KEYSYM_NO_FLAGS);
+    char canonical[128];
+    if (symbol == XKB_KEY_NoSymbol || xkb_keysym_get_name(symbol, canonical, sizeof(canonical)) <= 0) {
+        err = "unknown key";
+        return false;
+    }
+    KeyStroke stroke{};
+    const bool mapped = seatKeymapFd >= 0 && keyStrokeForSymbol(seatKeymap, symbol, stroke);
+    uint32_t modifiers = stroke.modifiers;
+    for (const auto& mod : requested) {
+        const char* xkbName = nullptr;
+        unsigned fallback = 0;
+        if (mod == "shift") { xkbName = XKB_MOD_NAME_SHIFT; fallback = 0; }
+        else if (mod == "ctrl") { xkbName = XKB_MOD_NAME_CTRL; fallback = 2; }
+        else if (mod == "alt") { xkbName = "Mod1"; fallback = 3; }
+        else if (mod == "logo") { xkbName = "Mod4"; fallback = 6; }
+        else { err = "unknown modifier"; return false; }
+        const auto index = mapped ? xkb_keymap_mod_get_index(seatKeymap, xkbName) : fallback;
+        if (index == XKB_MOD_INVALID || index >= 32) { err = "modifier unavailable"; return false; }
+        modifiers |= 1u << index;
+    }
+    if (mapped) {
+        zwp_virtual_keyboard_v1_keymap(keyboard, WL_KEYBOARD_KEYMAP_FORMAT_XKB_V1,
+                                      seatKeymapFd, seatKeymapSize);
+    } else {
+        stroke = {30, 0, 0};
+        if (!upload({{stroke.evdev, canonical}}, err))
+            return false;
+    }
+    sync();
+    zwp_virtual_keyboard_v1_modifiers(keyboard, modifiers, 0, 0, stroke.group);
+    sync();
+    sendKey(stroke.evdev, true);
+    sync();
+    usleep(2000);
+    sendKey(stroke.evdev, false);
+    sync();
+    zwp_virtual_keyboard_v1_modifiers(keyboard, 0, 0, 0, 0);
+    sync();
     return displayHealthy(display, err);
 }
 

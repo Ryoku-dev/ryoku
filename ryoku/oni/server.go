@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bufio"
 	"bytes"
 	"context"
 	"encoding/binary"
@@ -10,9 +11,9 @@ import (
 	"io"
 	"net"
 	"os"
-	"os/exec"
 	"os/signal"
 	"path/filepath"
+	"strings"
 	"sync"
 	"syscall"
 	"time"
@@ -20,10 +21,14 @@ import (
 
 const idleTimeout = 60 * time.Second
 const requestTimeout = 100 * time.Second
+const assistantTimeout = 5 * time.Minute
 
-// Account refresh has a 40-second deadline and must persist a rotated token
-// before the Hub exits. Allow time for persistence before killing its group.
-const routeShutdownGrace = 45 * time.Second
+func operationTimeout(op string) time.Duration {
+	if op == "ask" {
+		return assistantTimeout
+	}
+	return requestTimeout
+}
 
 func oniEnabled() bool {
 	dir, err := os.UserConfigDir()
@@ -124,36 +129,54 @@ func callDaemon(req request) (json.RawMessage, error) {
 	if err != nil {
 		return nil, err
 	}
-	path := filepath.Join(dir, "oni.sock")
+	path := filepath.Join(dir, "daemon.sock")
 	var conn net.Conn
 	deadline := time.Now().Add(4 * time.Second)
+	var startErr error
 	for {
+		if !oniEnabled() {
+			return nil, errDisabled
+		}
+		if time.Now().After(deadline) {
+			if startErr != nil {
+				return nil, fmt.Errorf("could not start Oni through the Ryoku shell: %w", startErr)
+			}
+			return nil, errors.New("could not start Oni service")
+		}
+		status, e := requestDaemonStart(dir)
+		if e != nil {
+			startErr = e
+			time.Sleep(100 * time.Millisecond)
+			continue
+		}
+		if status == "disabled" {
+			return nil, errDisabled
+		}
+		if status == "error" {
+			return nil, errors.New("Oni startup was not accepted by the Ryoku shell")
+		}
+		if status == "wait" {
+			startErr = nil
+			time.Sleep(100 * time.Millisecond)
+			continue
+		}
+		startErr = nil
 		conn, err = net.DialTimeout("unix", path, 200*time.Millisecond)
 		if err == nil {
-			_ = conn.SetDeadline(time.Now().Add(requestTimeout))
+			_ = conn.SetReadDeadline(time.Now().Add(500 * time.Millisecond))
 			var ready [1]byte
 			if _, err = io.ReadFull(conn, ready[:]); err == nil && ready[0] == 1 {
+				timeout := operationTimeout(req.Op)
+				if req.Op == "ask" {
+					timeout += 5 * time.Second
+				}
+				_ = conn.SetDeadline(time.Now().Add(timeout))
 				break
 			}
 			conn.Close()
 		}
 		// No request bytes have been sent, so retrying cannot repeat an action.
-		if !oniEnabled() {
-			return nil, errDisabled
-		}
-		if time.Now().After(deadline) {
-			return nil, errors.New("could not start Oni service")
-		}
-		exe, e := os.Executable()
-		if e != nil {
-			return nil, e
-		}
-		cmd := exec.Command(exe, "_serve")
-		if e = cmd.Start(); e != nil {
-			return nil, e
-		}
-		go cmd.Wait()
-		time.Sleep(25 * time.Millisecond)
+		time.Sleep(100 * time.Millisecond)
 	}
 	defer conn.Close()
 	var header [4]byte
@@ -177,15 +200,49 @@ func callDaemon(req request) (json.RawMessage, error) {
 	return reply.Result, nil
 }
 
+func requestDaemonStart(dir string) (string, error) {
+	conn, err := net.DialTimeout("unix", filepath.Join(dir, "start.sock"), 500*time.Millisecond)
+	if err != nil {
+		return "", err
+	}
+	defer conn.Close()
+	_ = conn.SetDeadline(time.Now().Add(time.Second))
+	if _, err := io.WriteString(conn, "start\n"); err != nil {
+		return "", err
+	}
+	line, err := bufio.NewReaderSize(conn, 64).ReadSlice('\n')
+	if err != nil {
+		return "", err
+	}
+	switch string(line) {
+	case "ok\n", "wait\n", "disabled\n", "error\n":
+		return strings.TrimSpace(string(line)), nil
+	default:
+		return "", errors.New("invalid Oni startup response")
+	}
+}
+
 func serve() error {
 	if !oniEnabled() {
 		return errDisabled
+	}
+	if os.Getenv("RYOKU_ONI_LIFELINE_FD") != "3" {
+		return errors.New("Oni must be started by the Ryoku shell")
+	}
+	lifeline := os.NewFile(3, "Oni shell lifeline")
+	if lifeline == nil {
+		return errors.New("Oni shell lifeline is unavailable")
+	}
+	defer lifeline.Close()
+	info, err := lifeline.Stat()
+	if err != nil || info.Mode()&(os.ModeNamedPipe|os.ModeSocket) == 0 {
+		return errors.New("Oni shell lifeline is invalid")
 	}
 	dir, err := runtimeDir()
 	if err != nil {
 		return err
 	}
-	lock, err := os.OpenFile(filepath.Join(dir, "oni.lock"), os.O_CREATE|os.O_RDWR, 0600)
+	lock, err := os.OpenFile(filepath.Join(dir, "daemon.lock"), os.O_CREATE|os.O_RDWR, 0600)
 	if err != nil {
 		return err
 	}
@@ -209,7 +266,7 @@ func serve() error {
 	if !oniEnabled() {
 		return errDisabled
 	}
-	path := filepath.Join(dir, "oni.sock")
+	path := filepath.Join(dir, "daemon.sock")
 	if err = os.Remove(path); err != nil && !os.IsNotExist(err) {
 		return err
 	}
@@ -223,7 +280,28 @@ func serve() error {
 	}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
-	return serveListener(ctx, listener, oniEnabled, idleTimeout, changes)
+	go func() {
+		var b [1]byte
+		_, _ = lifeline.Read(b[:])
+		stop()
+	}()
+	err = serveListener(ctx, listener, func() bool { return oniEnabled() && lifelineActive(lifeline) }, idleTimeout, changes)
+	if cleanupErr := desktopVisualCleanup(); cleanupErr != nil {
+		return errors.Join(err, fmt.Errorf("remove desktop captures: %w", cleanupErr))
+	}
+	return err
+}
+
+func lifelineActive(f *os.File) bool {
+	fd := int(f.Fd())
+	if fd != 3 {
+		return false
+	}
+	var read syscall.FdSet
+	read.Bits[0] |= 1 << uint(fd)
+	timeout := syscall.Timeval{}
+	n, err := syscall.Select(fd+1, &read, nil, nil, &timeout)
+	return err == nil && n == 0
 }
 
 func serveListener(parent context.Context, listener net.Listener, enabled func() bool, idle time.Duration, changes <-chan struct{}) error {
@@ -350,7 +428,9 @@ func serveListener(parent context.Context, listener net.Listener, enabled func()
 				_ = writeJSON(conn, response{Error: errDisabled.Error()})
 				return
 			}
-			job, finish := context.WithTimeout(ctx, requestTimeout)
+			timeout := operationTimeout(req.Op)
+			_ = conn.SetDeadline(time.Now().Add(timeout))
+			job, finish := context.WithTimeout(ctx, timeout)
 			defer finish()
 			go func() {
 				var extra [1]byte
@@ -379,15 +459,12 @@ func serveListener(parent context.Context, listener net.Listener, enabled func()
 	return nil
 }
 
-type classification struct {
-	Area      string              `json:"area"`
-	Intent    string              `json:"intent"`
-	Embedding *knowledgeEmbedding `json:"embedding,omitempty"`
-}
 type contextResult struct {
-	Area      string         `json:"area"`
-	Intent    string         `json:"intent"`
-	Knowledge []knowledgeHit `json:"knowledge"`
+	ClassificationStatus string         `json:"classification_status"`
+	KnowledgeStatus      string         `json:"knowledge_status"`
+	Machine              machineContext `json:"machine"`
+	Knowledge            []knowledgeHit `json:"knowledge"`
+	Guidance             []string       `json:"guidance"`
 }
 
 func dispatch(ctx context.Context, req request) (any, error) {
@@ -397,99 +474,16 @@ func dispatch(ctx context.Context, req request) (any, error) {
 			return nil, errors.New("invalid tool request")
 		}
 		return executeTool(ctx, req.Args)
+	case "ask":
+		if len(req.Args) != 0 || req.Text == "" {
+			return nil, errors.New("invalid ask request")
+		}
+		return runAssistant(ctx, req.Text)
 	case "context":
 		if len(req.Args) != 0 || req.Text == "" {
 			return nil, errors.New("invalid context request")
 		}
-		payload, err := json.Marshal(struct {
-			Text string `json:"text"`
-		}{req.Text})
-		if err != nil {
-			return nil, err
-		}
-		cmd := exec.CommandContext(ctx, "ryoku-hub", "oni", "route")
-		cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
-		var killTimer *time.Timer
-		killDone := make(chan struct{})
-		cmd.Cancel = func() error {
-			err := cmd.Process.Signal(syscall.SIGTERM)
-			if errors.Is(err, os.ErrProcessDone) || errors.Is(err, syscall.ESRCH) {
-				return os.ErrProcessDone
-			}
-			killTimer = time.AfterFunc(routeShutdownGrace, func() {
-				_ = syscall.Kill(-cmd.Process.Pid, syscall.SIGKILL)
-				close(killDone)
-			})
-			return err
-		}
-		cmd.Stdin = bytes.NewReader(payload)
-		// Use an explicit pipe so Wait observes the Hub's exit without waiting
-		// for descendants that inherited stdout. They are cleaned up below.
-		readOutput, writeOutput, err := os.Pipe()
-		if err != nil {
-			return nil, errors.New("Oni classification is unavailable")
-		}
-		cmd.Stdout = writeOutput
-		var output limitedBuffer
-		outputDone := make(chan struct{})
-		go func() {
-			_, _ = io.Copy(&output, readOutput)
-			close(outputDone)
-		}()
-		err = cmd.Start()
-		_ = writeOutput.Close()
-		if err == nil {
-			err = cmd.Wait()
-		}
-		if killTimer != nil {
-			if !killTimer.Stop() {
-				<-killDone
-			}
-		}
-		select {
-		case <-ctx.Done():
-			if cmd.Process != nil {
-				// Kill any group members that outlived the Hub.
-				_ = syscall.Kill(-cmd.Process.Pid, syscall.SIGKILL)
-			}
-			<-outputDone
-		case <-outputDone:
-			if cmd.Process != nil && ctx.Err() != nil {
-				_ = syscall.Kill(-cmd.Process.Pid, syscall.SIGKILL)
-			}
-		}
-		_ = readOutput.Close()
-		if ctx.Err() != nil {
-			return nil, ctx.Err()
-		}
-		if err != nil {
-			return nil, errors.New("Oni classification is unavailable")
-		}
-		if output.overflow {
-			return nil, errors.New("invalid classification response")
-		}
-		var c classification
-		if err := decodeBounded(bytes.NewReader(output.Bytes()), maxOutput, &c); err != nil {
-			return nil, errors.New("invalid classification response")
-		}
-		switch c.Area {
-		case "applications", "browser", "system", "desktop", "ryoku", "other":
-		default:
-			return nil, errors.New("invalid classification response")
-		}
-		switch c.Intent {
-		case "query", "open", "change":
-		default:
-			return nil, errors.New("invalid classification response")
-		}
-		hits, err := searchKnowledgeSemantic(req.Text, c.Embedding)
-		if err != nil {
-			return nil, err
-		}
-		if hits == nil {
-			hits = []knowledgeHit{}
-		}
-		return contextResult{Area: c.Area, Intent: c.Intent, Knowledge: hits}, nil
+		return localContext(ctx, req.Text)
 	default:
 		return nil, errors.New("unknown Oni operation")
 	}

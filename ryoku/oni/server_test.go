@@ -122,15 +122,10 @@ func TestDisableClosesIncompleteRequest(t *testing.T) {
 	}
 }
 
-func TestDisableCancelsClassification(t *testing.T) {
+func TestDisableCancelsAssistant(t *testing.T) {
 	dir := t.TempDir()
 	marker := filepath.Join(dir, "started")
-	helper := filepath.Join(dir, "ryoku-hub")
-	if err := os.WriteFile(helper, []byte("#!/bin/sh\nprintf x > \"$ONI_TEST_MARKER\"\nexec /bin/sleep 30\n"), 0700); err != nil {
-		t.Fatal(err)
-	}
-	t.Setenv("PATH", dir)
-	t.Setenv("ONI_TEST_MARKER", marker)
+	assistantFixture(t, "omp", "printf x > \""+marker+"\"\nexec /bin/sleep 30\n")
 	var on atomic.Bool
 	on.Store(true)
 	changes := make(chan struct{}, 1)
@@ -140,17 +135,8 @@ func TestDisableCancelsClassification(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer conn.Close()
-	sendRequest(t, conn, request{Op: "context", Text: "find settings"})
-	deadline := time.Now().Add(2 * time.Second)
-	for {
-		if _, err := os.Stat(marker); err == nil {
-			break
-		}
-		if time.Now().After(deadline) {
-			t.Fatal("classification did not start")
-		}
-		time.Sleep(10 * time.Millisecond)
-	}
+	sendRequest(t, conn, request{Op: "ask", Text: "hello"})
+	waitForFile(t, marker)
 	on.Store(false)
 	changes <- struct{}{}
 	awaitStop(t, done)
@@ -194,129 +180,28 @@ func TestDisconnectCancelsHelperGroup(t *testing.T) {
 	dir := t.TempDir()
 	started := filepath.Join(dir, "started")
 	finished := filepath.Join(dir, "finished")
-	helper := "#!/bin/sh\n(/bin/sleep 0.5; printf x > \"$ONI_TEST_FINISHED\") &\nprintf x > \"$ONI_TEST_STARTED\"\nwait\n"
-	if err := os.WriteFile(filepath.Join(dir, "ryoku-hub"), []byte(helper), 0700); err != nil {
-		t.Fatal(err)
-	}
-	t.Setenv("PATH", dir)
-	t.Setenv("ONI_TEST_STARTED", started)
-	t.Setenv("ONI_TEST_FINISHED", finished)
+	script := "(/bin/sleep 0.5; printf x > \"" + finished + "\") &\nprintf x > \"" + started + "\"\nwait\n"
+	assistantFixture(t, "omp", script)
 	path, _ := testListener(t, func() bool { return true }, time.Minute, nil)
 	conn, err := net.Dial("unix", path)
 	if err != nil {
 		t.Fatal(err)
 	}
-	sendRequest(t, conn, request{Op: "context", Text: "settings"})
+	sendRequest(t, conn, request{Op: "ask", Text: "hello"})
 	waitForFile(t, started)
 	conn.Close()
 	time.Sleep(800 * time.Millisecond)
 	if _, err := os.Stat(finished); !os.IsNotExist(err) {
-		t.Fatal("helper child survived client disconnect")
-	}
-}
-
-func TestCancellationFinishesTokenRotation(t *testing.T) {
-	for _, mode := range []string{"disable", "disconnect"} {
-		t.Run(mode, func(t *testing.T) {
-			dir := t.TempDir()
-			started := filepath.Join(dir, "started")
-			terminated := filepath.Join(dir, "terminated")
-			release := filepath.Join(dir, "release")
-			rotated := filepath.Join(dir, "rotated")
-			childReady := filepath.Join(dir, "child-ready")
-			childTerminated := filepath.Join(dir, "child-terminated")
-			aiFinished := filepath.Join(dir, "ai-finished")
-			helper := `#!/bin/sh
-trap 'printf x > "$ONI_TEST_TERMINATED"; wait "$child"; exit 0' TERM
-(
-	trap 'printf x > "$ONI_TEST_CHILD_TERMINATED"; exit 1' TERM
-	printf x > "$ONI_TEST_CHILD_READY"
-	while [ ! -f "$ONI_TEST_RELEASE" ]; do /bin/sleep 0.01; done
-	printf rotated > "$ONI_TEST_ROTATED"
-) &
-child=$!
-while [ ! -f "$ONI_TEST_CHILD_READY" ]; do /bin/sleep 0.01; done
-printf x > "$ONI_TEST_STARTED"
-wait "$child"
-printf x > "$ONI_TEST_AI_FINISHED"
-`
-			if err := os.WriteFile(filepath.Join(dir, "ryoku-hub"), []byte(helper), 0700); err != nil {
-				t.Fatal(err)
-			}
-			t.Setenv("PATH", dir)
-			t.Setenv("ONI_TEST_STARTED", started)
-			t.Setenv("ONI_TEST_TERMINATED", terminated)
-			t.Setenv("ONI_TEST_RELEASE", release)
-			t.Setenv("ONI_TEST_ROTATED", rotated)
-			t.Setenv("ONI_TEST_AI_FINISHED", aiFinished)
-			t.Setenv("ONI_TEST_CHILD_READY", childReady)
-			t.Setenv("ONI_TEST_CHILD_TERMINATED", childTerminated)
-			t.Cleanup(func() { _ = os.WriteFile(release, nil, 0600) })
-			var on atomic.Bool
-			on.Store(true)
-			changes := make(chan struct{}, 1)
-			path, done := testListener(t, on.Load, time.Minute, changes)
-			conn, err := net.Dial("unix", path)
-			if err != nil {
-				t.Fatal(err)
-			}
-			defer conn.Close()
-			sendRequest(t, conn, request{Op: "context", Text: "settings"})
-			waitForFile(t, started)
-			if mode == "disable" {
-				on.Store(false)
-				changes <- struct{}{}
-			} else {
-				conn.Close()
-			}
-			waitForFile(t, terminated)
-			if _, err := os.Stat(rotated); !os.IsNotExist(err) {
-				t.Fatal("rotation completed before refresh was released")
-			}
-			if mode == "disable" {
-				select {
-				case <-done:
-					t.Fatal("service exited before token rotation completed")
-				default:
-				}
-			}
-			if err := os.WriteFile(release, nil, 0600); err != nil {
-				t.Fatal(err)
-			}
-			waitForFile(t, rotated)
-			if mode == "disconnect" {
-				changes <- struct{}{}
-			}
-			awaitStop(t, done)
-			if _, err := os.Stat(childTerminated); !os.IsNotExist(err) {
-				t.Fatal("token persistence child received SIGTERM")
-			}
-			if _, err := os.Stat(aiFinished); !os.IsNotExist(err) {
-				t.Fatal("classification continued after cancellation")
-			}
-		})
+		t.Fatal("harness child survived client disconnect")
 	}
 }
 
 func TestSettingsReplacementCancelsEvenWhenEnabled(t *testing.T) {
 	dir := t.TempDir()
 	marker := filepath.Join(dir, "started")
-	helper := "#!/bin/sh\nprintf x > \"$ONI_TEST_MARKER\"\nexec /bin/sleep 30\n"
-	if err := os.WriteFile(filepath.Join(dir, "ryoku-hub"), []byte(helper), 0700); err != nil {
-		t.Fatal(err)
-	}
-	t.Setenv("PATH", dir)
-	t.Setenv("ONI_TEST_MARKER", marker)
-	config := t.TempDir()
-	t.Setenv("XDG_CONFIG_HOME", config)
-	settingsDir := filepath.Join(config, "ryoku")
-	if err := os.Mkdir(settingsDir, 0700); err != nil {
-		t.Fatal(err)
-	}
+	home := assistantFixture(t, "omp", "printf x > \""+marker+"\"\nexec /bin/sleep 30\n")
+	settingsDir := filepath.Join(home, "config", "ryoku")
 	settings := filepath.Join(settingsDir, "shell.json")
-	if err := os.WriteFile(settings, []byte(`{"oni":{"on":true}}`), 0600); err != nil {
-		t.Fatal(err)
-	}
 	changes, closeWatch, err := watchSettings(settingsDir)
 	if err != nil {
 		t.Fatal(err)
@@ -328,13 +213,13 @@ func TestSettingsReplacementCancelsEvenWhenEnabled(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer conn.Close()
-	sendRequest(t, conn, request{Op: "context", Text: "settings"})
+	sendRequest(t, conn, request{Op: "ask", Text: "hello"})
 	waitForFile(t, marker)
 	for _, on := range []bool{false, true} {
 		temp := filepath.Join(settingsDir, "replacement")
-		data := []byte(`{"oni":{"on":false}}`)
+		data := []byte(`{"oni":{"on":false,"harness":"omp"}}`)
 		if on {
-			data = []byte(`{"oni":{"on":true}}`)
+			data = []byte(`{"oni":{"on":true,"harness":"omp"}}`)
 		}
 		if err := os.WriteFile(temp, data, 0600); err != nil {
 			t.Fatal(err)

@@ -313,3 +313,13 @@ RyoMarket by Aether (https://github.com/Ryoku-dev/ryomarket), revision
 7ca1aa29283c09af0050492c059364c99ccb517b, released under GNU GPL version 3.
 The modified client follows Ryoku's appearance and uses the RyoStore backend.
 Its license is in that folder.
+
+Oni's pointer helper uses the wlr virtual pointer protocol
+(ryoku/oni/wayland/wlr-virtual-pointer-unstable-v1.xml), Copyright (c) 2019
+Josef Gajdusek, released under the MIT License. The license is in that file and
+ships with ryoku-shell.
+
+Oni's keyboard helper also uses the virtual keyboard protocol in
+ryoku/dictation/proto/virtual-keyboard-unstable-v1.xml, released under the MIT
+License by Kristian Høgsberg, Intel, Collabora and Purism. Its license ships
+with ryoku-shell.

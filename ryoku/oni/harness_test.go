@@ -61,7 +61,7 @@ func TestHarnessConnectDisconnectPreservesUserData(t *testing.T) {
 	if err := os.WriteFile(config, []byte(`{"model":"mine","apiKey":"private"}`), 0600); err != nil {
 		t.Fatal(err)
 	}
-	for _, h := range oniHarnesses {
+	for _, h := range seedDefinitions() {
 		if h.id == "codex" {
 			continue
 		}
@@ -87,7 +87,7 @@ func TestHarnessConnectDisconnectPreservesUserData(t *testing.T) {
 			t.Errorf("not connected: %+v", s)
 		}
 	}
-	for _, h := range oniHarnesses {
+	for _, h := range seedDefinitions() {
 		if h.id == "codex" {
 			continue
 		}
@@ -125,7 +125,7 @@ func TestHarnessConnectDisconnectPreservesUserData(t *testing.T) {
 
 func TestHarnessPreservesConflictingAndModifiedFiles(t *testing.T) {
 	home := isolatedHarnessHome(t)
-	h := oniHarnesses[0]
+	h := seedDefinitions()[0]
 	files := harnessFiles(home, h)
 	if err := os.MkdirAll(filepath.Dir(files[1].path), 0700); err != nil {
 		t.Fatal(err)
@@ -162,7 +162,7 @@ func TestHarnessPreservesConflictingAndModifiedFiles(t *testing.T) {
 
 func TestHarnessRefusesSymlinkAndMissingExecutable(t *testing.T) {
 	home := isolatedHarnessHome(t)
-	h := oniHarnesses[0]
+	h := seedDefinitions()[0]
 	file := harnessFiles(home, h)[0].path
 	if err := os.MkdirAll(filepath.Dir(file), 0700); err != nil {
 		t.Fatal(err)
@@ -253,7 +253,7 @@ func TestHarnessReceiptSupportsUpgradesAndOldVersionRemoval(t *testing.T) {
 		if id == "codex" {
 			skill = codexSkillFile(home)
 		} else {
-			skill = harnessFiles(home, oniHarnesses[0])[0]
+			skill = harnessFiles(home, seedDefinitions()[0])[0]
 		}
 		old := []byte("old Ryoku guidance\n")
 		for range 2 {
@@ -307,7 +307,7 @@ func TestHarnessReceiptRefusesEditedOrUnownedFiles(t *testing.T) {
 	if _, err := harnessCommand([]string{"connect", "claude"}); err != nil {
 		t.Fatal(err)
 	}
-	skill := harnessFiles(home, oniHarnesses[3])[0]
+	skill := harnessFiles(home, seedDefinitions()[3])[0]
 	if err := os.WriteFile(skill.path, []byte("user change"), 0600); err != nil {
 		t.Fatal(err)
 	}
@@ -401,7 +401,7 @@ func TestInstallFailurePreservesConflictingReceipt(t *testing.T) {
 
 func TestConnectRollsBackFirstFileOnLaterUpdateConflict(t *testing.T) {
 	home := isolatedHarnessHome(t)
-	files := harnessFiles(home, oniHarnesses[0])
+	files := harnessFiles(home, seedDefinitions()[0])
 	old := []byte("old hook")
 	if err := os.MkdirAll(filepath.Dir(files[1].path), 0700); err != nil {
 		t.Fatal(err)

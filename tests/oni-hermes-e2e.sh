@@ -13,7 +13,7 @@ if [[ ${1:-} != --isolated ]]; then
     if ! unshare --user --map-root-user --net --mount --pid --fork --mount-proc sh -c 'ip link set lo up && mount --make-rprivate /' 2>/dev/null; then
         skip 'private user, network, mount and PID namespaces with loopback are required'
     fi
-    exec unshare --user --map-root-user --net --mount --pid --fork --mount-proc env -i PATH=/usr/bin:/bin ONI_BIN="$oni" HERMES_PROOF_BIN="$hermes" bash "$0" --isolated
+    exec unshare --user --map-root-user --net --mount --pid --fork --mount-proc env -i PATH=/usr/bin:/bin ONI_BIN="$oni" HERMES_PROOF_BIN="$hermes" UV_CACHE_DIR="${UV_CACHE_DIR:-}" bash "$0" --isolated
 fi
 ip link set lo up || fail 'cannot enable isolated loopback'
 mount --make-rprivate / || fail 'cannot isolate mounts'
@@ -27,7 +27,16 @@ trap cleanup EXIT
 mkdir -p "$tmp/home/.config/ryoku" "$tmp/hermes" "$tmp/bin" "$tmp/runtime" "$tmp/data/applications" "$tmp/system-data" "$tmp/work"
 chmod 700 "$tmp/runtime"
 ln -s "$ONI_BIN" "$tmp/bin/ryoku-oni"
-ln -s "$HERMES_PROOF_BIN" "$tmp/bin/hermes"
+cat > "$tmp/bin/hermes" <<'STUB'
+#!/bin/bash
+if [[ ${1:-} == acp ]]; then
+    set -o pipefail
+    "$HERMES_PROOF_BIN" "$@" | tee "$PROOF_DIR/acp.stdout"
+else
+    exec "$HERMES_PROOF_BIN" "$@"
+fi
+STUB
+chmod 700 "$tmp/bin/hermes"
 cat > "$tmp/bin/ryoku-hub" <<'STUB'
 #!/bin/sh
 [ "$#" -eq 2 ] && [ "$1" = oni ] && [ "$2" = route ] || exit 2
@@ -46,7 +55,11 @@ Name=Oni Fixture App
 Exec=/nonexistent/oni-fixture
 DESKTOP
 export HOME="$tmp/home" HERMES_HOME="$tmp/hermes" XDG_CONFIG_HOME="$tmp/home/.config" XDG_DATA_HOME="$tmp/data" XDG_DATA_DIRS="$tmp/system-data" XDG_RUNTIME_DIR="$tmp/runtime" XDG_CACHE_HOME="$tmp/home/.cache" PROOF_DIR="$tmp" PATH="$tmp/bin:/usr/bin:/bin" OPENAI_API_KEY=fixture-only
-printf '{"oni":{"on":true,"fullAccess":true}}\n' > "$XDG_CONFIG_HOME/ryoku/shell.json"
+if [[ -n ${UV_CACHE_DIR:-} ]]; then
+    mkdir -p "$HERMES_HOME/cache"
+    ln -s "$UV_CACHE_DIR" "$HERMES_HOME/cache/uv"
+fi
+printf '{"oni":{"on":true,"fullAccess":true,"harness":"hermes"}}\n' > "$XDG_CONFIG_HOME/ryoku/shell.json"
 cd "$tmp/work"
 node "$root/tests/fixtures/oni-hermes-model-server.mjs" "$tmp" >"$tmp/server.out" 2>"$tmp/server.err" &
 server_pid=$!
@@ -87,6 +100,24 @@ if ! hermes plugins enable ryoku-oni > "$tmp/enable.out" 2>&1; then
 fi
 run_case connected 'Inspect fixture applications and perform the requested safe fixture operations.'
 [[ -s $tmp/account.log && -s $tmp/launcher.log ]] || fail 'classification and launcher stubs were not called'
+account_before_ask=$(wc -l < "$tmp/account.log")
+printf 'ask' > "$tmp/scenario"
+if ! printf '%s\n' '{"text":"Find the fixture app through Oni."}' | timeout 90 ryoku-oni ask > "$tmp/ask.out" 2> "$tmp/ask.err"; then
+    cat "$tmp/ask.err" "$tmp/ask.out" >&2
+    if [[ -f $tmp/acp.stdout ]]; then
+        printf '%s\n' 'Hermes ACP stdout (isolated fixture):' >&2
+        cat "$tmp/acp.stdout" >&2
+    fi
+    [[ ! -f $tmp/fixture-errors.log ]] || cat "$tmp/fixture-errors.log" >&2
+    fail 'Oni could not complete a request with the connected Hermes ACP harness'
+fi
+[[ -f $tmp/ask.ok ]] || fail 'Hermes did not complete the Oni tool loop'
+if [[ -s $tmp/fixture-errors.log ]]; then
+    cat "$tmp/fixture-errors.log" >&2
+    fail 'Hermes sent an unexpected request or tool result'
+fi
+node -e 'const fs=require("fs");const x=JSON.parse(fs.readFileSync(process.argv[1],"utf8"));if(Object.keys(x).join()!=="text"||x.text!=="Fixture Oni answer: Oni Fixture App is available.")process.exit(1)' "$tmp/ask.out" || fail 'Oni did not return the Hermes final answer'
+[[ $(wc -l < "$tmp/account.log") = "$account_before_ask" ]] || fail 'local Oni context unexpectedly contacted classification'
 account_before=$(wc -l < "$tmp/account.log")
 launch_before=$(wc -l < "$tmp/launcher.log")
 printf '{"oni":{"on":false}}\n' > "$XDG_CONFIG_HOME/ryoku/shell.json"

@@ -55,15 +55,15 @@ Name=Oni Fixture App
 Exec=/nonexistent/oni-fixture
 DESKTOP
 export HOME="$tmp/home" CLAUDE_CONFIG_DIR="$tmp/claude" XDG_CONFIG_HOME="$tmp/home/.config" XDG_DATA_HOME="$tmp/data" XDG_DATA_DIRS="$tmp/system-data" XDG_RUNTIME_DIR="$tmp/runtime" XDG_CACHE_HOME="$tmp/home/.cache" PROOF_DIR="$tmp" PATH="$tmp/bin:/usr/bin:/bin"
-export ANTHROPIC_API_KEY=fixture-only CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1 DISABLE_TELEMETRY=1 DISABLE_ERROR_REPORTING=1 DISABLE_AUTOUPDATER=1
+export ANTHROPIC_API_KEY=fixture-only ANTHROPIC_MODEL=fixture CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1 DISABLE_TELEMETRY=1 DISABLE_ERROR_REPORTING=1 DISABLE_AUTOUPDATER=1
 printf '{"hasCompletedOnboarding":true,"theme":"dark"}\n' > "$HOME/.claude.json"
 printf '{"hasCompletedOnboarding":true,"theme":"dark"}\n' > "$CLAUDE_CONFIG_DIR/.claude.json"
 printf '%s\n' 'unrelated skill' > "$CLAUDE_CONFIG_DIR/skills/other/SKILL.md"
 cat > "$CLAUDE_CONFIG_DIR/settings.json" <<'SETTINGS'
-{"env":{"ONI_FIXTURE_UNRELATED":"keep"},"permissions":{"deny":["Bash(rm -rf *)"]},"hooks":{"UserPromptSubmit":[{"hooks":[{"type":"command","command":"fixture-user-hook"}]}],"Stop":[{"hooks":[{"type":"command","command":"true"}]}]}}
+{"env":{"ONI_FIXTURE_UNRELATED":"keep"},"permissions":{"allow":["Bash(ryoku-oni tool apps find *)"],"deny":["Bash(rm -rf *)"]},"hooks":{"UserPromptSubmit":[{"hooks":[{"type":"command","command":"fixture-user-hook"}]}],"Stop":[{"hooks":[{"type":"command","command":"true"}]}]}}
 SETTINGS
 cp "$CLAUDE_CONFIG_DIR/settings.json" "$tmp/original-settings.json"
-printf '{"oni":{"on":true,"fullAccess":true}}\n' > "$XDG_CONFIG_HOME/ryoku/shell.json"
+printf '{"oni":{"on":true,"fullAccess":true,"harness":"claude"}}\n' > "$XDG_CONFIG_HOME/ryoku/shell.json"
 cd "$tmp/work"
 node "$root/tests/fixtures/oni-claude-model-server.mjs" "$tmp" >"$tmp/server.out" 2>"$tmp/server.err" &
 server_pid=$!
@@ -71,6 +71,7 @@ for _ in {1..100}; do [[ -s $tmp/port ]] && break; kill -0 "$server_pid" 2>/dev/
 [[ -s $tmp/port ]] || fail 'model fixture did not become ready'
 port=$(<"$tmp/port")
 export ANTHROPIC_BASE_URL="http://127.0.0.1:$port"
+printf '{"ANTHROPIC_BASE_URL":"%s"}\n' "$ANTHROPIC_BASE_URL" > "$tmp/broker-env.json"
 status() {
     ryoku-oni harness list | node -e 'let s="";process.stdin.on("data",x=>s+=x);process.stdin.on("end",()=>{let h=JSON.parse(s).harnesses.find(x=>x.id==="claude");if(!h||!h.installed||!h.supported||h.connected!==(process.argv[1]==="true"))process.exit(1)})' "$1" || fail "unexpected Claude harness state (connected=$1)"
 }
@@ -111,6 +112,16 @@ status true
 settings_preserved true
 run_case connected 'Inspect fixture applications and perform the requested safe fixture operations.'
 [[ -s $tmp/account.log && -s $tmp/launcher.log && -s $tmp/browser.log ]] || fail 'expected account and launcher stubs were not called'
+account_before_ask=$(wc -l < "$tmp/account.log")
+printf 'ask' > "$tmp/scenario"
+if ! printf '%s\n' '{"text":"Find the fixture app through Oni."}' | timeout 90 ryoku-oni ask > "$tmp/ask.out" 2> "$tmp/ask.err"; then
+    cat "$tmp/ask.err" "$tmp/ask.out" >&2
+    [[ ! -f $tmp/fixture-errors.log ]] || cat "$tmp/fixture-errors.log" >&2
+    fail 'Oni could not complete a request with the connected Claude harness'
+fi
+[[ -f $tmp/ask.ok ]] || fail 'Claude did not complete the Oni tool loop'
+node -e 'const fs=require("fs");const x=JSON.parse(fs.readFileSync(process.argv[1],"utf8"));if(Object.keys(x).join()!=="text"||x.text!=="Fixture Oni answer: Oni Fixture App is available.")process.exit(1)' "$tmp/ask.out" || fail 'Oni did not return the Claude final answer'
+[[ $(wc -l < "$tmp/account.log") = "$account_before_ask" ]] || fail 'local Oni context unexpectedly contacted classification'
 account_before=$(wc -l < "$tmp/account.log")
 launch_before=$(wc -l < "$tmp/launcher.log")
 browser_before=$(wc -l < "$tmp/browser.log")

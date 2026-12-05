@@ -30,6 +30,7 @@ type toolApp struct {
 	Name    string `json:"name"`
 	Comment string `json:"comment,omitempty"`
 	path    string
+	command string
 }
 
 type toolApps struct {
@@ -37,16 +38,23 @@ type toolApps struct {
 	Truncated bool      `json:"truncated"`
 }
 
-// executeTool exposes only named, unprivileged operations. Callers enforce the
-// Oni switch and cancel ctx when it is turned off.
+// Callers enforce the Oni switch and cancel ctx when it is turned off.
 func executeTool(ctx context.Context, args []string) (any, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
 	if len(args) < 2 {
-		return nil, errors.New("expected apps, browser, system, or desktop operation")
+		return nil, errors.New("expected apps, browser, system, desktop, or exec operation")
+	}
+	if ((args[0] == "apps" && (args[1] == "open" || args[1] == "close")) || (args[0] == "browser" && args[1] == "open") || (args[0] == "desktop" && desktopActionMutates(args[1:]))) && !toolFullAccess() {
+		approvalArgs := append([]string{"tool"}, args...)
+		if err := authorizeToolExec(ctx, "ryoku-oni", approvalArgs); err != nil {
+			return nil, err
+		}
 	}
 	switch args[0] {
+	case "exec":
+		return toolExec(ctx, args[1], args[2:])
 	case "apps":
 		switch args[1] {
 		case "list":
@@ -63,6 +71,11 @@ func executeTool(ctx context.Context, args []string) (any, error) {
 				return nil, errors.New("invalid app search query")
 			}
 			return listToolApps(ctx, query)
+		case "inspect":
+			if len(args) != 3 {
+				return nil, errors.New("usage: apps inspect <desktop-id>")
+			}
+			return inspectAppInterfaces(ctx, args[2])
 		case "open":
 			if len(args) != 3 || !validToolAppID(args[2]) {
 				return nil, errors.New("usage: apps open <desktop-id>")
@@ -79,6 +92,11 @@ func executeTool(ctx context.Context, args []string) (any, error) {
 				return nil, fmt.Errorf("open app %q: %w", id, err)
 			}
 			return map[string]any{"launch_started": id}, nil
+		case "close":
+			if len(args) != 3 || strings.TrimSpace(args[2]) == "" {
+				return nil, errors.New("usage: apps close <name-or-desktop-id>")
+			}
+			return closeToolApp(ctx, args[2])
 		}
 	case "browser":
 		if args[1] == "open" {
@@ -147,6 +165,10 @@ func executeTool(ctx context.Context, args []string) (any, error) {
 		if args[1] == "status" && len(args) == 2 {
 			return map[string]any{"desktop": os.Getenv("XDG_CURRENT_DESKTOP"), "session_type": os.Getenv("XDG_SESSION_TYPE"), "wayland": os.Getenv("WAYLAND_DISPLAY") != "", "x11": os.Getenv("DISPLAY") != ""}, nil
 		}
+		if desktopVisualHandles(args[1:]) {
+			return desktopVisualAction(ctx, args[1:])
+		}
+		return desktopAction(ctx, args[1:])
 	}
 	return nil, fmt.Errorf("unsupported tool operation: %s", strings.Join(args[:2], " "))
 }
@@ -297,6 +319,8 @@ func readToolDesktop(path, id string) (toolApp, bool) {
 			app.Name = value
 		case "Comment":
 			app.Comment = value
+		case "Exec":
+			app.command = value
 		case "Type":
 			appType = value
 		case "Hidden":

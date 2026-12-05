@@ -1,17 +1,21 @@
 import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
+import {askCommand, askAnswer, askResult, checkAskPrompt} from './oni-ask-proof.mjs';
+import './oni-shell-broker.mjs';
 
 const dir = process.argv[2];
 if (!dir) throw new Error('fixture directory required');
-const guidance = 'For Ryoku or PC tasks, read the Ryoku Oni skill at ';
+const guidance = 'This is Ryoku Linux. For desktop and system requests, use the Ryoku Oni skill at ';
 const skillPath = path.join(dir, 'codex', 'ryoku-oni', 'skill', 'SKILL.md');
 const connected = [
-  ['cat "$CODEX_HOME/ryoku-oni/skill/SKILL.md"', s => s.includes('ryoku-oni context') && s.includes('ryoku-oni tool')],
-  ['printf \'%s\\n\' \'{"text":"Inspect fixture applications"}\' | ryoku-oni context', s => s.includes('"area":"applications"') && s.includes('"intent":"query"')],
+  ['cat "$CODEX_HOME/ryoku-oni/skill/SKILL.md"', s => s.includes('ryoku-oni context') && s.includes('ryoku-oni tool') && s.includes('apps close <name-or-desktop-id>')],
+  ['printf \'%s\\n\' \'{"text":"Inspect fixture applications"}\' | ryoku-oni context', s => s.includes('"classification_status":"not_requested"') && s.includes('"architecture":') && s.includes('"kernel":') && s.includes('"guidance":')],
+  ['printf \'%s\\n\' \'{"text":"Inspect fixture applications"}\' | ryoku-oni classify', s => s.includes('"area":"applications"') && s.includes('"intent":"query"')],
   ['ryoku-oni tool apps find "Oni Fixture"', s => s.includes('oni-fixture.desktop') && s.includes('Oni Fixture App')],
   ['ryoku-oni tool apps open oni-fixture.desktop', s => s.includes('"launch_started":"oni-fixture.desktop"')],
 ];
+const ask = [[askCommand, askResult]];
 const disabled = [
   ['printf \'%s\\n\' \'{"text":"Inspect fixture applications"}\' | ryoku-oni context 2>&1 || true', s => /disabled/i.test(s)],
 ];
@@ -40,13 +44,15 @@ const server = http.createServer(async (req, res) => {
   try {
     const request = JSON.parse(body);
     const scenario = fs.readFileSync(path.join(dir, 'scenario'), 'utf8');
-    if (!['connected', 'disabled', 'disconnected'].includes(scenario)) return fail(res, 'unknown scenario');
+    if (!['connected', 'disabled', 'disconnected', 'ask'].includes(scenario)) return fail(res, 'unknown scenario');
     if (!Array.isArray(request.input)) return fail(res, 'missing Responses input');
     const step = state.get(scenario) ?? 0;
-    const steps = scenario === 'connected' ? connected : scenario === 'disabled' ? disabled : [];
+    const steps = scenario === 'connected' ? connected : scenario === 'disabled' ? disabled : scenario === 'ask' ? ask : [];
     if (step === 0) {
       const initial = text(request.input);
-      if (scenario === 'connected') {
+      if (scenario === 'ask') {
+        if (!checkAskPrompt(initial)) return fail(res, 'Oni omitted actual machine context or user request');
+      } else if (scenario === 'connected') {
         if (!initial.includes(guidance) || !initial.includes(skillPath)) return fail(res, 'Codex did not receive the connected hook guidance and private skill path');
       } else if (initial.includes(guidance) || initial.includes(skillPath)) {
         return fail(res, `${scenario} Codex received Oni guidance`);
@@ -69,7 +75,7 @@ const server = http.createServer(async (req, res) => {
       state.set(scenario, step + 1);
     } else {
       fs.writeFileSync(path.join(dir, `${scenario}.ok`), 'observed\n');
-      item = {id: `msg_${scenario}`, type: 'message', status: 'completed', role: 'assistant', content: [{type: 'output_text', text: 'Fixture observations received.', annotations: []}]};
+      item = {id: `msg_${scenario}`, type: 'message', status: 'completed', role: 'assistant', content: [{type: 'output_text', text: scenario === 'ask' ? askAnswer : 'Fixture observations received.', annotations: []}]};
     }
     const response = {id, object: 'response', created_at: 1, status: 'completed', model: 'fixture', output: [item], parallel_tool_calls: false, usage: {input_tokens: 1, output_tokens: 1, total_tokens: 2, input_tokens_details: {cached_tokens: 0}, output_tokens_details: {reasoning_tokens: 0}}};
     res.writeHead(200, {'content-type': 'text/event-stream', 'cache-control': 'no-cache'});

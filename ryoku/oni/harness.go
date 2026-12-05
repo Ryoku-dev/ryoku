@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"context"
 	"crypto/sha256"
 	"encoding/json"
 	"errors"
@@ -18,28 +19,32 @@ import (
 )
 
 type harnessStatus struct {
-	ID        string `json:"id"`
-	Name      string `json:"name"`
-	Status    string `json:"status"`
-	Installed bool   `json:"installed"`
-	Connected bool   `json:"connected"`
-	Supported bool   `json:"supported"`
-	Detail    string `json:"detail"`
+	ID          string `json:"id"`
+	Name        string `json:"name"`
+	Status      string `json:"status"`
+	Installed   bool   `json:"installed"`
+	Connected   bool   `json:"connected"`
+	Supported   bool   `json:"supported"`
+	Recommended bool   `json:"recommended"`
+	Detail      string `json:"detail"`
 }
 
 type harnessDefinition struct {
 	id, name, command, skillDir, hookFile string
+	// acp: the harness speaks ACP, so Oni reads models and runs it over ACP.
+	// modelArgs: token template with {model}/{thinking} placeholders.
+	// modelCommand: a command that lists the harness's models when not ACP.
+	acp          bool
+	runACP       bool
+	modelArgs    string
+	modelCommand string
+	runArgs      string
+	recommended  bool
 }
 
-// Codex's user skill directory is shared with other Agent Skills clients.
-// The other harnesses have dedicated installation paths.
-var oniHarnesses = []harnessDefinition{
-	{"omp", "omp", "omp", ".omp/agent/skills", ".omp/agent/extensions/ryoku-oni.ts"},
-	{"pi", "pi", "pi", ".pi/agent/skills", ".pi/agent/extensions/ryoku-oni.ts"},
-	{"codex", "Codex", "codex", ".agents/skills", ""},
-	{"claude", "Claude Code", "claude", ".claude/skills", ""},
-	{"hermes", "Hermes", "hermes", ".hermes/skills", ""},
-}
+// The harness list is no longer compiled in: it lives in the settings-backed
+// registry (registry.go), seeded once and then owned by the user and by
+// harnesses that register themselves through Oni's setup prompt.
 
 type integrationFile struct {
 	path, content string
@@ -382,7 +387,42 @@ func removeIntegration(f integrationFile) error {
 
 func harnessCommand(args []string) (any, error) {
 	if len(args) == 0 {
-		return nil, errors.New("usage: harness list | connect <id> | disconnect <id>")
+		return nil, errors.New("usage: harness list | register | unregister <id> | select <id> | connect <id> | disconnect <id>")
+	}
+	switch args[0] {
+	case "register":
+		rec, err := parseRegister(args[1:])
+		if err != nil {
+			return nil, err
+		}
+		if err := registerHarness(rec); err != nil {
+			return nil, err
+		}
+		return map[string]any{"id": rec.ID, "registered": true}, nil
+	case "unregister":
+		if len(args) != 2 {
+			return nil, errors.New("usage: harness unregister <id>")
+		}
+		if err := unregisterHarness(args[1]); err != nil {
+			return nil, err
+		}
+		return map[string]any{"id": args[1], "registered": false}, nil
+	case "select":
+		if len(args) != 2 {
+			return nil, errors.New("usage: harness select <id>")
+		}
+		if _, ok := registryLookup(args[1]); !ok {
+			return nil, fmt.Errorf("unknown harness %q", args[1])
+		}
+		doc, err := readOniSettings()
+		if err != nil {
+			return nil, err
+		}
+		doc.Oni.Harness = args[1]
+		if err := writeOniSettings(doc); err != nil {
+			return nil, err
+		}
+		return map[string]any{"id": args[1], "selected": true}, nil
 	}
 	home, err := os.UserHomeDir()
 	if err != nil || home == "" {
@@ -392,10 +432,11 @@ func harnessCommand(args []string) (any, error) {
 		if len(args) != 1 {
 			return nil, errors.New("usage: harness list")
 		}
-		statuses := make([]harnessStatus, 0, len(oniHarnesses))
-		for _, h := range oniHarnesses {
+		regs := registry()
+		statuses := make([]harnessStatus, 0, len(regs))
+		for _, h := range regs {
 			_, lookupErr := exec.LookPath(h.command)
-			s := harnessStatus{ID: h.id, Name: h.name, Installed: lookupErr == nil, Connected: true, Supported: true}
+			s := harnessStatus{ID: h.id, Name: h.name, Installed: lookupErr == nil, Connected: true, Supported: true, Recommended: h.recommended}
 			s.Status = "available"
 			s.Detail = "Skill only; no automatic hook installed. Skills can be disabled in harness settings."
 			if h.id == "codex" {
@@ -436,19 +477,26 @@ func harnessCommand(args []string) (any, error) {
 					}
 				} else {
 					s.Detail = "Adds a Ryoku plugin and skill to Hermes."
-					present, err = HermesIntegrationState(home)
 					s.Connected = false
+					present, err = HermesIntegrationState(home)
+					if err == nil && present && s.Installed {
+						s.Connected, _ = assistantHermesEnabled(context.Background())
+					}
 				}
 				if err != nil {
+					s.Connected = false
 					s.Status = "conflict"
 					s.Detail = err.Error()
 					if errors.Is(err, errIntegrationUpdate) {
 						s.Status = "update"
 					}
-				} else if h.id == "hermes" && present {
+				} else if h.id == "hermes" && present && !s.Connected {
 					s.Detail = HermesIntegrationDetail
 					s.Status = "needs_action"
 				} else if s.Connected {
+					if h.id == "hermes" {
+						s.Detail = "Ryoku plugin is enabled and its integration files are intact."
+					}
 					s.Status = "connected"
 				} else if !s.Installed {
 					s.Status = "missing"
@@ -495,16 +543,11 @@ func harnessCommand(args []string) (any, error) {
 		return nil, err
 	}
 	defer lock.Close()
-	var selected *harnessDefinition
-	for i := range oniHarnesses {
-		if oniHarnesses[i].id == args[1] {
-			selected = &oniHarnesses[i]
-			break
-		}
-	}
-	if selected == nil {
+	found, ok := registryLookup(args[1])
+	if !ok {
 		return nil, fmt.Errorf("unknown harness %q", args[1])
 	}
+	selected := &found
 	if selected.id == "codex" {
 		if args[0] == "connect" {
 			if _, err := exec.LookPath(selected.command); err != nil {

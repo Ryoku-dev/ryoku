@@ -272,6 +272,10 @@ let
       "$out/${qmlRoot}/Ryoku/"
   '';
 
+  prowl = import ./prowl.nix {
+    inherit pkgs;
+  };
+
   bundle = pkgs.symlinkJoin {
     name = "ryoku-desktop-bundle";
 
@@ -295,6 +299,7 @@ let
       livewall
       ryogami
       skwdPaper
+      prowl
       ryotunes
       ryomanager
       qmkHid
@@ -324,6 +329,7 @@ in
     livewall
     ryogami
     skwdPaper
+    prowl
     ryotunes
     ryomanager
     ryotunesUnwrapped

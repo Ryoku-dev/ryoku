@@ -246,6 +246,8 @@ FocusScope {
             return;
         }
         root.applyMode();
+        if (OniVoice.state === "approval")
+            root.push("machine", {}, "");
         Qt.callLater(root.focusField);
     }
     Component.onCompleted: root.applyMode()

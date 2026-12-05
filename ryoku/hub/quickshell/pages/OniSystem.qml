@@ -14,12 +14,9 @@ Item {
 
     readonly property var schema: ({ title: Schema.title, lead: Schema.lead, sections: Schema.sections, rows: Schema.rows, related: Schema.related })
 
-    OniStore { id: oniStore; active: root.visible }
     function refresh() {
         if (root.visible && !CardAccount.busy)
             CardAccount.refresh();
-        if (root.visible)
-            oniStore.refresh();
     }
     signal refreshHarnesses()
     function revisited() { root.refresh(); root.refreshHarnesses(); }
@@ -38,16 +35,6 @@ Item {
             root.refresh();
     }
     Component.onDestruction: CardAccount.active = false
-    Connections {
-        target: CardAccount
-        function onStatusChanged() { if (root.visible) oniStore.refresh(); }
-    }
-    Timer {
-        interval: 15000
-        repeat: true
-        running: root.visible && CardAccount.signedIn
-        onTriggered: oniStore.refresh()
-    }
 
     SettingsPage {
         id: page
@@ -55,10 +42,11 @@ Item {
         hub: root.hub
         pageId: "oni-system"
         schema: root.schema
-        slabBodies: ({ harnesses: harnesses, connection: connection, privacy: privacy })
+        slabBodies: ({ harnesses: harnesses, intelligence: intelligence, connection: connection, privacy: privacy })
     }
     Component { id: harnesses; OniHarnesses { host: root } }
-    Component { id: connection; OniConnection { store: oniStore } }
+    Component { id: intelligence; OniProwl {} }
+    Component { id: connection; OniConnection {} }
     Component {
         id: privacy
         Column {
@@ -66,14 +54,14 @@ Item {
             spacing: LithicTokens.space.s3
             Label {
                 width: parent.width
-                text: I18n.tr("When a connected harness requests context, Oni sends the relevant text through your Ryoku Account for classification and, when available, semantic search. Your harness continues to use its own model and credentials.")
+                text: I18n.tr("Oni gathers context locally. The selected harness sends your requests and any context it receives to its configured model or provider.")
                 typeRole: "body"
                 wrapMode: Text.Wrap
                 elide: Text.ElideNone
             }
             Label {
                 width: parent.width
-                text: I18n.tr("Context requests require eligible Ryoku Ember access and count toward its usage limit.")
+                text: I18n.tr("Desktop control can capture the visible screen and send its contents to your harness. It can also type, click and operate other applications as your user.")
                 typeRole: "detail"
                 inkRole: "fg2"
                 wrapMode: Text.Wrap

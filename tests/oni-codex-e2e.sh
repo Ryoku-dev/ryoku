@@ -51,7 +51,7 @@ Name=Oni Fixture App
 Exec=/nonexistent/oni-fixture
 DESKTOP
 export HOME="$tmp/home" CODEX_HOME="$tmp/codex" XDG_CONFIG_HOME="$tmp/home/.config" XDG_DATA_HOME="$tmp/data" XDG_DATA_DIRS="$tmp/system-data" XDG_RUNTIME_DIR="$tmp/runtime" PROOF_DIR="$tmp" PATH="$tmp/bin:/usr/bin:/bin" ONI_TEST_KEY=fixture-only
-printf '{"oni":{"on":true,"fullAccess":true}}\n' > "$XDG_CONFIG_HOME/ryoku/shell.json"
+printf '{"oni":{"on":true,"fullAccess":true,"harness":"codex"}}\n' > "$XDG_CONFIG_HOME/ryoku/shell.json"
 cd "$tmp/work"
 node "$root/tests/fixtures/oni-codex-model-server.mjs" "$tmp" >"$tmp/server.out" 2>"$tmp/server.err" &
 server_pid=$!
@@ -62,6 +62,8 @@ cat > "$CODEX_HOME/config.toml" <<CONFIG
 model = "fixture"
 model_provider = "oni-proof"
 model_reasoning_effort = "low"
+approval_policy = "never"
+sandbox_mode = "danger-full-access"
 [model_providers.oni-proof]
 name = "Oni fixture"
 base_url = "http://127.0.0.1:$port/v1"
@@ -94,6 +96,16 @@ ryoku-oni harness connect codex >/dev/null
 status true
 run_case connected 'Inspect fixture applications and perform the requested safe fixture operations.'
 [[ -s $tmp/account.log && -s $tmp/launcher.log ]] || fail 'expected account and launcher stubs were not called'
+account_before_ask=$(wc -l < "$tmp/account.log")
+printf 'ask' > "$tmp/scenario"
+if ! printf '%s\n' '{"text":"Find the fixture app through Oni."}' | timeout 90 ryoku-oni ask > "$tmp/ask.out" 2> "$tmp/ask.err"; then
+    cat "$tmp/ask.err" "$tmp/ask.out" >&2
+    [[ ! -f $tmp/fixture-errors.log ]] || cat "$tmp/fixture-errors.log" >&2
+    fail 'Oni could not complete a request with the connected Codex harness'
+fi
+[[ -f $tmp/ask.ok ]] || fail 'Codex did not complete the Oni tool loop'
+node -e 'const fs=require("fs");const x=JSON.parse(fs.readFileSync(process.argv[1],"utf8"));if(Object.keys(x).join()!=="text"||x.text!=="Fixture Oni answer: Oni Fixture App is available.")process.exit(1)' "$tmp/ask.out" || fail 'Oni did not return the Codex final answer'
+[[ $(wc -l < "$tmp/account.log") = "$account_before_ask" ]] || fail 'local Oni context unexpectedly contacted classification'
 account_before=$(wc -l < "$tmp/account.log")
 launch_before=$(wc -l < "$tmp/launcher.log")
 printf '{"oni":{"on":false}}\n' > "$XDG_CONFIG_HOME/ryoku/shell.json"

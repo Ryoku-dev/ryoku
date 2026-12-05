@@ -7,6 +7,7 @@ amd-ucode	linux-firmware-amd	hardware:amd
 android-tools	android-tools	optional	
 apple_cursor	apple_cursor	extra	repo=ryoku
 asusctl	-	optional	No faithful runit shutdown integration is available.
+at-spi2-core	at-spi2-core	desktop	
 avahi	avahi	optional	
 base	base-system	system	
 base-devel	base-devel	system	
@@ -186,7 +187,7 @@ polkit	polkit	desktop
 power-profiles-daemon	power-profiles-daemon	desktop	
 python	python3	desktop,dev	
 python-dbus	python3-dbus	optional	
-python-gobject	python3-gobject	optional	
+python-gobject	python3-gobject	desktop,optional	
 python-pillow	python3-Pillow	optional	
 python-pip	python3-pip	dev	
 python-pipx	python3-pipx	dev	

@@ -99,7 +99,7 @@ func TestOniSelectionDoesNotInvokeInference(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(dir, "wl-paste"), []byte("#!/bin/sh\nprintf 'selected text'\n"), 0700); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(dir, "ryoku-hub"), []byte("#!/bin/sh\n: > '"+marker+"'\n"), 0700); err != nil {
+	if err := os.WriteFile(filepath.Join(dir, "ryoku-oni"), []byte("#!/bin/sh\n: > '"+marker+"'\n"), 0700); err != nil {
 		t.Fatal(err)
 	}
 	t.Setenv("PATH", dir)
@@ -148,7 +148,7 @@ func TestOniDoesNotReadOldPrimaryWhenFocusedContextIsUnavailable(t *testing.T) {
 func TestOniBusCancelRunsDuringAction(t *testing.T) {
 	dir := t.TempDir()
 	marker := filepath.Join(dir, "started")
-	if err := os.WriteFile(filepath.Join(dir, "ryoku-hub"), []byte("#!/bin/sh\n: > '"+marker+"'\nexec /bin/sleep 10\n"), 0700); err != nil {
+	if err := os.WriteFile(filepath.Join(dir, "ryoku-oni"), []byte("#!/bin/sh\n: > '"+marker+"'\nexec /bin/sleep 10\n"), 0700); err != nil {
 		t.Fatal(err)
 	}
 	t.Setenv("PATH", dir)

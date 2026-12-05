@@ -9,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"time"
 	"unicode/utf8"
 )
 
@@ -51,9 +52,9 @@ func decodeBounded(r io.Reader, limit int, dst any) error {
 }
 
 func usage(w io.Writer) {
-	fmt.Fprintln(w, "Usage: ryoku-oni context | tool <operation> [args...] | harness list | harness connect <id> | harness disconnect <id>")
-	fmt.Fprintln(w, "context reads a JSON object containing text on stdin. Harness setup is available while Oni is off; context and tools require Oni to be enabled.")
-	fmt.Fprintln(w, "Tools: apps list, apps find <query>, apps open <desktop-id>, browser open [--browser <desktop-id>] <url>, system memory, system disk, system disk-usage [path], desktop status.")
+	fmt.Fprintln(w, "Usage: ryoku-oni context | ask | tool <operation> [args...] | harness list | harness connect <id> | harness disconnect <id> | prowl [index <dir>] | action | models [harness] | log [n]")
+	fmt.Fprintln(w, "context and ask read a JSON object containing text on stdin; action reads an action object. Harness setup and prowl are available while Oni is off; other commands require Oni to be enabled.")
+	fmt.Fprintln(w, "Tools: apps list, apps find <query>, apps open <desktop-id>, apps close <name-or-desktop-id>, browser open [--browser <desktop-id>] <url>, system memory, system disk, system disk-usage [path], desktop status, exec <program> [args...].")
 }
 
 func run(args []string, in io.Reader, out io.Writer) error {
@@ -82,9 +83,16 @@ func run(args []string, in io.Reader, out io.Writer) error {
 			if err != nil {
 				return nil
 			}
+			if cwd, err := os.Getwd(); err == nil {
+				ensureProwlIndex(cwd)
+			}
+			hint := ""
+			if prowlAvailable() {
+				hint = prowlHint
+			}
 			return writeJSON(out, map[string]any{"hookSpecificOutput": map[string]string{
 				"hookEventName":     "UserPromptSubmit",
-				"additionalContext": "For Ryoku or PC tasks, read the Ryoku Oni skill at " + skill + ". No prompt data is uploaded automatically. Context is not permission; respect the user's authorization and Oni access setting. Do not send credentials or unrelated private data.",
+				"additionalContext": "This is Ryoku Linux. For desktop and system requests, use the Ryoku Oni skill at " + skill + " and `ryoku-oni context` for fast local context. Respect the user's authorization and harness permissions; never send credentials or unrelated private data." + hint,
 			}})
 		}
 		if len(args) != 1 {
@@ -109,9 +117,16 @@ func run(args []string, in io.Reader, out io.Writer) error {
 		if err != nil {
 			return writeJSON(out, struct{}{})
 		}
+		if cwd, err := os.Getwd(); err == nil {
+			ensureProwlIndex(cwd)
+		}
+		hint := ""
+		if prowlAvailable() {
+			hint = prowlHint
+		}
 		return writeJSON(out, map[string]any{"hookSpecificOutput": map[string]string{
 			"hookEventName":     "UserPromptSubmit",
-			"additionalContext": "For Ryoku or PC tasks, read the Ryoku Oni skill at " + skill + ". No prompt data is uploaded automatically. Send only necessary request text as JSON {text: ...} on stdin to ryoku-oni context; use ryoku-oni tool apps list|find|open, browser open [--browser <desktop-id>] <url>, system memory, system disk, system disk-usage [path] or desktop status as appropriate. Context is not permission; respect the user's authorization and Oni access setting. Do not send credentials or unrelated private data.",
+			"additionalContext": "This is Ryoku Linux. For desktop and system requests, use the Ryoku Oni skill at " + skill + " and `ryoku-oni context` for fast local context. Use `ryoku-oni tool apps close <name-or-desktop-id>` to close an app; `ryoku-oni tool exec <program> [args...]` runs as the user after approval or when full access is enabled. Respect the user's authorization and harness permissions; never send credentials or unrelated private data." + hint,
 		}})
 	}
 	if args[0] == "_serve" {
@@ -119,6 +134,36 @@ func run(args []string, in io.Reader, out io.Writer) error {
 			return errors.New("invalid daemon arguments")
 		}
 		return serve()
+	}
+	if args[0] == "prowl" {
+		return prowlCommand(args[1:], out)
+	}
+	if args[0] == "models" {
+		return modelsCommand(args[1:], out)
+	}
+	if args[0] == "log" {
+		return oniLogCommand(args[1:], out)
+	}
+	if args[0] == "skill" {
+		fmt.Fprint(out, oniSkill)
+		return nil
+	}
+	if args[0] == "setup-prompt" {
+		id := ""
+		if len(args) > 1 {
+			id = strings.TrimSpace(args[1])
+		}
+		fmt.Fprint(out, setupPrompt(id))
+		return nil
+	}
+	if args[0] == "model" {
+		return modelCommand(args[1:], out)
+	}
+	if args[0] == "action" {
+		if !oniEnabled() {
+			return errDisabled
+		}
+		return actionCommand(in, out)
 	}
 	if args[0] == "harness" {
 		if len(args) < 2 {
@@ -132,9 +177,9 @@ func run(args []string, in io.Reader, out io.Writer) error {
 	}
 	var req request
 	switch args[0] {
-	case "context":
+	case "context", "ask":
 		if len(args) != 1 {
-			return errors.New("context takes no arguments")
+			return fmt.Errorf("%s takes no arguments", args[0])
 		}
 		if !oniEnabled() {
 			return errDisabled
@@ -148,7 +193,7 @@ func run(args []string, in io.Reader, out io.Writer) error {
 		if strings.TrimSpace(input.Text) == "" {
 			return errors.New("text is required")
 		}
-		req = request{Op: "context", Text: input.Text}
+		req = request{Op: args[0], Text: input.Text}
 	case "tool":
 		if len(args) < 2 {
 			return errors.New("tool operation is required")
@@ -216,7 +261,13 @@ func writeJSON(w io.Writer, value any) error {
 }
 
 func main() {
-	if err := run(os.Args[1:], os.Stdin, os.Stdout); err != nil {
+	start := time.Now()
+	var inCap cappedTee
+	var outCap cappedTee
+	outCap.w = os.Stdout
+	err := run(os.Args[1:], io.TeeReader(os.Stdin, &inCap), &outCap)
+	logOniInvocation(os.Args[1:], start, inCap.String(), outCap.String(), err)
+	if err != nil {
 		fmt.Fprintln(os.Stderr, "ryoku-oni:", err)
 		os.Exit(1)
 	}

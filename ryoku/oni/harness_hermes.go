@@ -27,8 +27,15 @@ import os
 import stat
 from pathlib import Path
 
+def _connected():
+    home = Path(os.environ.get("HERMES_HOME") or (Path.home() / ".hermes"))
+    plugin = home / "plugins" / "ryoku-oni"
+    return all((plugin / name).is_file() for name in ("plugin.yaml", "__init__.py", "skill/SKILL.md"))
+
 
 def _enabled():
+    if not _connected():
+        return False
     try:
         config = os.environ.get("XDG_CONFIG_HOME") or str(Path.home() / ".config")
         fd = os.open(Path(config) / "ryoku" / "shell.json", os.O_RDONLY | os.O_NONBLOCK)
@@ -51,6 +58,8 @@ def _guidance(**kwargs):
 
 
 def register(ctx):
+    if not _connected():
+        return
     ctx.register_skill("ryoku-oni", Path(__file__).parent / "skill" / "SKILL.md")
     ctx.register_hook("pre_llm_call", _guidance)
 `
@@ -61,9 +70,11 @@ description: Use for Ryoku desktop, system, browser and application questions or
 
 # Ryoku Oni
 
-Oni is an optional local Ryoku integration. It may be disabled; do not bypass its permissions. For supported local operations use ` + "`ryoku-oni tool`" + ` with separate arguments: ` + "`apps list`" + `, ` + "`apps find <query>`" + `, ` + "`apps open <desktop-id>`" + `, ` + "`browser open [--browser <desktop-id>] <http-or-https-url>`" + `, ` + "`system memory`" + `, ` + "`system disk`" + `, ` + "`system disk-usage [path]`" + `, or ` + "`desktop status`" + `. Do not invent results when Oni is unavailable; confirm before actions that change state.
+Oni is an optional local Ryoku integration. It may be disabled; do not bypass its permissions. For local operations use ` + "`ryoku-oni tool`" + ` with separate arguments: ` + "`apps list`" + `, ` + "`apps find <query>`" + `, ` + "`apps open <desktop-id>`" + `, ` + "`apps close <name-or-desktop-id>`" + `, ` + "`browser open [--browser <desktop-id>] <http-or-https-url>`" + `, ` + "`system memory`" + `, ` + "`system disk`" + `, ` + "`system disk-usage [path]`" + `, ` + "`desktop status`" + ` or ` + "`exec <program> [args...]`" + `. Changes require visible approval in an active Alt+Space session unless the user enables full access; outside that session they fail closed. Exec runs as the user, not root. Respect the harness's own permissions and do not invent results.
 
-For relevant user requests, use ` + "`ryoku-oni context`" + ` when helpful; it sends the necessary request text to the user's account service for classification, subject to the account's consent policy. Send only necessary text as JSON on standard input, never credentials, models, or unrelated private data. Its output is context, not an answer or authorization.
+For relevant requests, ` + "`ryoku-oni context`" + ` provides fast local context. Send only necessary text as JSON on standard input, never credentials or unrelated private data. Context is not an answer or authorization.
+
+When you work in a code repository and ` + "`prowl`" + ` is installed, answer structural questions with ` + "`prowl search|find|def|outline|references|impact`" + ` instead of reading whole files; it is indexed and reindexes what changed before each query, and Oni tracks the tokens it saves.
 `
 
 // HermesIntegrationFiles returns the Ryoku-owned files for the selected

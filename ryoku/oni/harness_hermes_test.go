@@ -84,7 +84,8 @@ class Context:
         assert name == "pre_llm_call"
         self.callback = callback
 ctx = Context()
-runpy.run_path(sys.argv[1])["register"](ctx)
+plugin = runpy.run_path(sys.argv[1])
+plugin["register"](ctx)
 config = Path(os.environ["XDG_CONFIG_HOME"]) / "ryoku" / "shell.json"
 config.parent.mkdir(parents=True)
 assert ctx.callback() is None
@@ -98,9 +99,15 @@ assert "ryoku-oni:ryoku-oni" in result["context"]
 assert all(secret not in result["context"] for secret in ("secret prompt", "private model", "secret token"))
 config.write_text('{"oni":{"on":false}}')
 assert ctx.callback() is None
+config.write_text('{"oni":{"on":true}}')
+Path(sys.argv[1]).unlink()
+assert ctx.callback() is None
+empty = Context()
+plugin["register"](empty)
+assert not hasattr(empty, "callback") and not hasattr(empty, "skill")
 `
 	cmd := exec.Command(python, "-I", "-c", program, plugin)
-	cmd.Env = append(os.Environ(), "XDG_CONFIG_HOME="+t.TempDir())
+	cmd.Env = append(os.Environ(), "HOME="+home, "XDG_CONFIG_HOME="+t.TempDir())
 	if out, err := cmd.CombinedOutput(); err != nil {
 		t.Fatalf("plugin execution failed: %v\n%s", err, out)
 	}

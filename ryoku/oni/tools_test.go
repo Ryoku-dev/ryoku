@@ -33,9 +33,16 @@ func toolTestWaitFile(t *testing.T, path, want string) {
 		time.Sleep(10 * time.Millisecond)
 	}
 }
+func toolTestFullAccess(t *testing.T) {
+	t.Helper()
+	config := t.TempDir()
+	t.Setenv("XDG_CONFIG_HOME", config)
+	toolTestFile(t, filepath.Join(config, "ryoku", "shell.json"), `{"oni":{"fullAccess":true}}`, 0600)
+}
 
 func toolTestEnvironment(t *testing.T) (string, string) {
 	t.Helper()
+	toolTestFullAccess(t)
 	root := t.TempDir()
 	user := filepath.Join(root, "user")
 	system := filepath.Join(root, "system")
@@ -203,6 +210,7 @@ func TestToolLaunchArgumentsAndValidation(t *testing.T) {
 }
 
 func TestToolLaunchSurvivesCancellation(t *testing.T) {
+	toolTestFullAccess(t)
 	bin := t.TempDir()
 	log := filepath.Join(t.TempDir(), "finished")
 	t.Setenv("PATH", bin)

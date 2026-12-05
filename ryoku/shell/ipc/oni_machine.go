@@ -5,19 +5,13 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"fmt"
-	"os"
 	"os/exec"
-	"path/filepath"
+	"strconv"
 	"strings"
 	"sync"
-	"syscall"
 	"time"
-	"unicode"
 	"unicode/utf8"
 )
-
-var errOniContainment = errors.New("Oni cannot safely contain commands on this system")
 
 type oniMachineFrame struct {
 	State   string `json:"state"`
@@ -29,19 +23,15 @@ type oniMachineFrame struct {
 type oniMachine struct {
 	mu       sync.Mutex
 	enabled  bool
-	full     bool
 	id       uint64
 	approval uint64
-	steps    int
-	question string
-	history  string
-	pending  string
 	ctx      context.Context
 	stop     context.CancelFunc
+	pending  chan bool
 	frame    oniMachineFrame
 	topic    *stateTopic
+	watch    func(oniMachineFrame)
 	run      func(context.Context, json.RawMessage) (json.RawMessage, error)
-	execute  func(context.Context, string) (string, error)
 }
 
 func (m *oniMachine) publishLocked(frame oniMachineFrame) {
@@ -50,24 +40,30 @@ func (m *oniMachine) publishLocked(frame oniMachineFrame) {
 		data, _ := json.Marshal(frame)
 		m.topic.publish(data)
 	}
+	if m.watch != nil {
+		go m.watch(frame)
+	}
 }
 
-func (m *oniMachine) configure(enabled, full bool) {
+func (m *oniMachine) configure(enabled bool) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	m.enabled, m.full = enabled, full
+	m.enabled = enabled
 	if !enabled {
 		m.cancelLocked()
 	}
 }
 
 func (m *oniMachine) cancelLocked() {
+	if m.pending != nil {
+		m.pending <- false
+		m.pending = nil
+	}
 	if m.stop != nil {
 		m.stop()
 		m.stop = nil
 	}
 	m.id++
-	m.pending, m.question, m.history = "", "", ""
 	m.publishLocked(oniMachineFrame{State: "idle"})
 }
 
@@ -88,190 +84,148 @@ func (m *oniMachine) start(question string) error {
 		return errors.New("Turn on Oni in Settings")
 	}
 	m.cancelLocked()
-	m.ctx, m.stop = context.WithTimeout(context.Background(), 3*time.Minute)
-	m.question, m.steps = question, 0
+	ctx, stop := context.WithTimeout(context.Background(), 310*time.Second)
+	m.ctx, m.stop = ctx, stop
 	id := m.id
 	m.publishLocked(oniMachineFrame{State: "thinking", ID: id})
-	go m.plan(m.ctx, id)
+	go m.ask(ctx, id, question)
 	return nil
 }
 
-func (m *oniMachine) plan(ctx context.Context, id uint64) {
+func (m *oniMachine) authorize(argv []string) error {
+	if len(argv) == 0 || len(argv) > 256 {
+		return errors.New("Invalid command")
+	}
+	parts := make([]string, len(argv))
+	size := 0
+	for i, arg := range argv {
+		size += len(arg)
+		if size > 60*1024 || !utf8.ValidString(arg) || strings.IndexByte(arg, 0) >= 0 {
+			return errors.New("Invalid command")
+		}
+		parts[i] = strconv.Quote(arg)
+	}
+	if argv[0] == "" {
+		return errors.New("Invalid command")
+	}
 	m.mu.Lock()
-	if !m.enabled || m.id != id || ctx.Err() != nil {
+	if !m.enabled || m.stop == nil || m.ctx == nil || m.ctx.Err() != nil || m.frame.State != "thinking" || m.pending != nil {
 		m.mu.Unlock()
-		return
+		return errors.New("Open the Oni assistant to approve this command, or enable full access in Settings")
 	}
-	question, history := m.question, m.history
+	m.approval++
+	id, ctx := m.approval, m.ctx
+	pending := make(chan bool, 1)
+	m.pending = pending
+	m.publishLocked(oniMachineFrame{
+		State: "approval", ID: id,
+		Text:    "Your selected harness wants to run a command as your user.",
+		Command: strings.Join(parts, " "),
+	})
 	m.mu.Unlock()
-	input, _ := json.Marshal(map[string]string{"action": "machine", "text": question, "context": history})
-	run := m.run
-	if run == nil {
-		run = oniRunBackend
-	}
-	response, err := run(ctx, input)
-	var envelope struct {
-		Result string `json:"result"`
-	}
-	var step struct {
-		Kind    string `json:"kind"`
-		Text    string `json:"text"`
-		Command string `json:"command"`
-	}
-	if err == nil {
-		err = json.Unmarshal(response, &envelope)
-	}
-	if err == nil {
-		err = json.Unmarshal([]byte(envelope.Result), &step)
-	}
-	if err == nil && (len(step.Text) == 0 || len(step.Text) > 6000 || !utf8.ValidString(step.Text) || (step.Kind != "answer" && step.Kind != "command") || (step.Kind == "command" && (strings.TrimSpace(step.Command) == "" || len(step.Command) > 2000 || !utf8.ValidString(step.Command) || strings.IndexFunc(step.Command, unicode.IsControl) >= 0))) {
-		err = errors.New("Oni returned an invalid machine step")
+
+	timer := time.NewTimer(90 * time.Second)
+	defer timer.Stop()
+	allowed := false
+	select {
+	case allowed = <-pending:
+	case <-ctx.Done():
+	case <-timer.C:
 	}
 	m.mu.Lock()
-	defer m.mu.Unlock()
-	if !m.enabled || m.id != id || ctx.Err() != nil {
-		return
+	if m.pending == pending {
+		m.pending = nil
+		if m.enabled && m.ctx == ctx && ctx.Err() == nil {
+			m.publishLocked(oniMachineFrame{State: "thinking", ID: m.id})
+		}
 	}
-	if err != nil {
-		m.publishLocked(oniMachineFrame{State: "error", Text: err.Error(), ID: id})
-		return
+	m.mu.Unlock()
+	if !allowed || ctx.Err() != nil {
+		return errors.New("Command was not approved")
 	}
-	if step.Kind == "answer" {
-		m.pending = ""
-		m.publishLocked(oniMachineFrame{State: "done", Text: step.Text, ID: id})
-		return
-	}
-	if m.steps >= 6 {
-		m.publishLocked(oniMachineFrame{State: "error", Text: "Oni reached the step limit. Ask again to continue.", ID: id})
-		return
-	}
-	m.pending = step.Command
-	m.approval++
-	if m.full {
-		m.executeLocked(ctx, id)
-	} else {
-		m.publishLocked(oniMachineFrame{State: "approval", Text: step.Text, Command: step.Command, ID: m.approval})
-	}
+	return nil
 }
 
 func (m *oniMachine) approve(id uint64) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	if !m.enabled || m.approval != id || m.pending == "" || m.frame.State != "approval" || m.ctx == nil || m.ctx.Err() != nil {
+	if !m.enabled || m.pending == nil || m.approval != id || m.frame.State != "approval" || m.ctx == nil || m.ctx.Err() != nil {
 		return errors.New("This action is no longer available")
 	}
-	m.executeLocked(m.ctx, m.id)
+	pending := m.pending
+	m.pending = nil
+	m.publishLocked(oniMachineFrame{State: "thinking", ID: m.id})
+	pending <- true
 	return nil
 }
 
-func (m *oniMachine) executeLocked(ctx context.Context, id uint64) {
-	command := m.pending
-	m.pending = ""
-	m.steps++
-	m.publishLocked(oniMachineFrame{State: "running", Text: "Running the approved command…", Command: command, ID: id})
-	go func() {
-		run := m.execute
-		if run == nil {
-			run = oniMachineCommand
-		}
-		output, err := run(ctx, command)
-		m.mu.Lock()
-		if !m.enabled || m.id != id || ctx.Err() != nil {
-			m.mu.Unlock()
-			return
-		}
-		if errors.Is(err, errOniContainment) {
-			m.publishLocked(oniMachineFrame{State: "error", Text: err.Error(), ID: id})
-			m.mu.Unlock()
-			return
-		}
-		if err != nil {
-			output += "\nCommand failed: " + err.Error()
-		}
-		output = strings.Map(func(r rune) rune {
-			if unicode.IsControl(r) && r != '\n' && r != '\t' {
-				return -1
-			}
-			return r
-		}, output)
-		if len(output) > 5500 {
-			output = output[:5500]
-			for !utf8.ValidString(output) {
-				output = output[:len(output)-1]
-			}
-		}
-		if m.history != "" {
-			m.history += "\n\n"
-		}
-		m.history += fmt.Sprintf("Command: %s\nOutput: %s", command, output)
-		if len(m.history) > 8000 {
-			m.history = m.history[len(m.history)-8000:]
-			for !utf8.ValidString(m.history) {
-				m.history = m.history[1:]
-			}
-		}
-		m.publishLocked(oniMachineFrame{State: "thinking", ID: id})
-		m.mu.Unlock()
-		m.plan(ctx, id)
-	}()
+func (m *oniMachine) ask(ctx context.Context, id uint64, question string) {
+	input, _ := json.Marshal(map[string]string{"text": question})
+	run := m.run
+	if run == nil {
+		run = oniRunSelectedHarness
+	}
+	response, err := run(ctx, input)
+	var answer struct {
+		Text string `json:"text"`
+	}
+	if err == nil {
+		err = json.Unmarshal(response, &answer)
+	}
+	if err == nil && (strings.TrimSpace(answer.Text) == "" || len(answer.Text) > 128*1024 || !utf8.ValidString(answer.Text)) {
+		err = errors.New("The selected harness returned an invalid answer")
+	}
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if !m.enabled || m.id != id || ctx.Err() != nil {
+		return
+	}
+	if m.stop != nil {
+		m.stop()
+		m.stop = nil
+	}
+	if err != nil {
+		m.publishLocked(oniMachineFrame{State: "error", Text: err.Error(), ID: id})
+		return
+	}
+	m.publishLocked(oniMachineFrame{State: "done", Text: answer.Text, ID: id})
 }
 
-type oniBoundedOutput struct{ bytes.Buffer }
+type oniMachineOutput struct {
+	bytes.Buffer
+	overflow bool
+}
 
-func (b *oniBoundedOutput) Write(p []byte) (int, error) {
+func (b *oniMachineOutput) Write(p []byte) (int, error) {
 	n := len(p)
-	if left := 6000 - b.Len(); left > 0 {
-		if len(p) > left {
-			p = p[:left]
+	if remaining := 256*1024 - b.Len(); remaining < len(p) {
+		b.overflow = true
+		if remaining > 0 {
+			_, _ = b.Buffer.Write(p[:remaining])
 		}
+	} else {
 		_, _ = b.Buffer.Write(p)
 	}
 	return n, nil
 }
 
-func oniMachineCommand(parent context.Context, command string) (string, error) {
-	ctx, cancel := context.WithTimeout(parent, 30*time.Second)
-	defer cancel()
-	data, err := os.ReadFile("/proc/self/cgroup")
-	if err != nil {
-		return "", errOniContainment
-	}
-	var group string
-	for _, line := range strings.Split(string(data), "\n") {
-		if strings.HasPrefix(line, "0::/") {
-			group = filepath.Join("/sys/fs/cgroup", strings.TrimPrefix(line, "0::/"))
-			break
+func oniRunSelectedHarness(ctx context.Context, input json.RawMessage) (json.RawMessage, error) {
+	cmd := exec.CommandContext(ctx, "ryoku-oni", "ask")
+	cmd.Stdin = bytes.NewReader(input)
+	var stdout, stderr oniMachineOutput
+	cmd.Stdout, cmd.Stderr = &stdout, &stderr
+	if err := cmd.Run(); err != nil {
+		if ctx.Err() != nil {
+			return nil, ctx.Err()
 		}
+		message := strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(stderr.String()), "ryoku-oni:"))
+		if message == "" {
+			message = "Could not start the selected harness"
+		}
+		return nil, errors.New(message)
 	}
-	if group == "" {
-		return "", errOniContainment
+	if stdout.overflow || !json.Valid(stdout.Bytes()) {
+		return nil, errors.New("The selected harness returned an invalid response")
 	}
-	dir, err := os.MkdirTemp(group, "oni-")
-	if err != nil {
-		return "", errOniContainment
-	}
-	defer os.Remove(dir)
-	handle, err := os.Open(dir)
-	if err != nil {
-		return "", errOniContainment
-	}
-	defer handle.Close()
-	kill := func() error { return os.WriteFile(filepath.Join(dir, "cgroup.kill"), []byte("1"), 0200) }
-	killHandle, err := os.OpenFile(filepath.Join(dir, "cgroup.kill"), os.O_WRONLY, 0)
-	if err != nil {
-		return "", errOniContainment
-	}
-	_ = killHandle.Close()
-	defer kill()
-	cmd := exec.CommandContext(ctx, "/usr/bin/setpriv", "--no-new-privs", "--", "/bin/sh", "-c", command)
-	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true, UseCgroupFD: true, CgroupFD: int(handle.Fd())}
-	cmd.Cancel = kill
-	cmd.WaitDelay = time.Second
-	var out oniBoundedOutput
-	cmd.Stdout, cmd.Stderr = &out, &out
-	err = cmd.Run()
-	if ctx.Err() != nil {
-		return out.String(), ctx.Err()
-	}
-	return out.String(), err
+	return append(json.RawMessage(nil), stdout.Bytes()...), nil
 }

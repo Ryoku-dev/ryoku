@@ -1,18 +1,22 @@
 import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
+import {askCommand, askAnswer, askResult, checkAskPrompt} from './oni-ask-proof.mjs';
+import './oni-shell-broker.mjs';
 
 const dir = process.argv[2];
 if (!dir) throw new Error('fixture directory required');
-const guidance = 'For Ryoku or PC tasks, read the Ryoku Oni skill at ';
+const guidance = 'This is Ryoku Linux. For desktop and system requests, use the Ryoku Oni skill at ';
 const skillPath = path.join(dir, 'claude', 'skills', 'ryoku-oni', 'SKILL.md');
 const connected = [
-  ['cat "$CLAUDE_CONFIG_DIR/skills/ryoku-oni/SKILL.md"', s => s.includes('ryoku-oni context') && s.includes('ryoku-oni tool')],
-  ['printf \'%s\\n\' \'{"text":"Inspect fixture applications"}\' | ryoku-oni context', s => s.includes('"area":"applications"') && s.includes('"intent":"query"')],
+  ['cat "$CLAUDE_CONFIG_DIR/skills/ryoku-oni/SKILL.md"', s => s.includes('ryoku-oni context') && s.includes('ryoku-oni tool') && s.includes('apps close <name-or-desktop-id>')],
+  ['printf \'%s\\n\' \'{"text":"Inspect fixture applications"}\' | ryoku-oni context', s => s.includes('"classification_status":"not_requested"') && s.includes('"architecture":') && s.includes('"kernel":') && s.includes('"guidance":')],
+  ['printf \'%s\\n\' \'{"text":"Inspect fixture applications"}\' | ryoku-oni classify', s => s.includes('"area":"applications"') && s.includes('"intent":"query"')],
   ['ryoku-oni tool apps find "Oni Fixture"', s => s.includes('oni-fixture.desktop') && s.includes('Oni Fixture App')],
   ['ryoku-oni tool apps open oni-fixture.desktop', s => s.includes('"launch_started":"oni-fixture.desktop"')],
   ['ryoku-oni tool browser open https://example.invalid/oni-proof', s => s.includes('"launch_started":"https://example.invalid/oni-proof"')],
 ];
+const ask = [[askCommand, askResult]];
 const disabled = [['printf \'%s\\n\' \'{"text":"Inspect fixture applications"}\' | ryoku-oni context 2>&1 || true', s => /disabled/i.test(s)]];
 const state = new Map();
 function fail(res, message) {
@@ -39,12 +43,14 @@ const server = http.createServer(async (req, res) => {
   try {
     const request = JSON.parse(body);
     const scenario = fs.readFileSync(path.join(dir, 'scenario'), 'utf8');
-    if (!['connected', 'disabled', 'disconnected'].includes(scenario) || !Array.isArray(request.messages)) return fail(res, 'invalid scenario or messages');
+    if (!['connected', 'disabled', 'disconnected', 'ask'].includes(scenario) || !Array.isArray(request.messages)) return fail(res, 'invalid scenario or messages');
     const step = state.get(scenario) ?? 0;
-    const steps = scenario === 'connected' ? connected : scenario === 'disabled' ? disabled : [];
+    const steps = scenario === 'connected' ? connected : scenario === 'disabled' ? disabled : scenario === 'ask' ? ask : [];
     if (step === 0) {
       const initial = text([request.system, request.messages]);
-      if (scenario === 'connected') {
+      if (scenario === 'ask') {
+        if (!checkAskPrompt(initial)) return fail(res, 'Oni omitted actual machine context or user request');
+      } else if (scenario === 'connected') {
         if (!initial.includes(guidance) || !initial.includes(skillPath)) return fail(res, 'Claude did not receive the UserPromptSubmit guidance and skill path');
       } else if (initial.includes(guidance) || (scenario === 'disconnected' && initial.includes(skillPath))) {
         return fail(res, `${scenario} Claude received Oni hook guidance`);
@@ -63,7 +69,7 @@ const server = http.createServer(async (req, res) => {
       state.set(scenario, step + 1);
     } else {
       fs.writeFileSync(path.join(dir, `${scenario}.ok`), 'observed\n');
-      content = {type: 'text', text: 'Fixture observations received.'};
+      content = {type: 'text', text: scenario === 'ask' ? askAnswer : 'Fixture observations received.'};
       reason = 'end_turn';
     }
     const message = {id: `msg_${scenario}_${step}`, type: 'message', role: 'assistant', model: request.model, content: [content], stop_reason: reason, stop_sequence: null, usage: {input_tokens: 10, output_tokens: 10}};

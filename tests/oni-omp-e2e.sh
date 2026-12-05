@@ -59,7 +59,7 @@ Exec=/nonexistent/oni-fixture
 EOF
 export HOME="$tmp/home" XDG_CONFIG_HOME="$tmp/home/.config" XDG_DATA_HOME="$tmp/data" XDG_DATA_DIRS="$tmp/system-data" XDG_RUNTIME_DIR="$tmp/runtime" XDG_CACHE_HOME="$tmp/home/.cache" PROOF_DIR="$tmp" PATH="$tmp/bin:/usr/bin:/bin" PI_CODING_AGENT_DIR="$tmp/home/.omp/agent" ONI_TEST_KEY=fixture-only
 unset DISPLAY WAYLAND_DISPLAY DBUS_SESSION_BUS_ADDRESS
-printf '{"oni":{"on":true}}\n' > "$XDG_CONFIG_HOME/ryoku/shell.json"
+printf '{"oni":{"on":true,"fullAccess":true,"harness":"omp"}}\n' > "$XDG_CONFIG_HOME/ryoku/shell.json"
 cd "$tmp/work"
 node "$root/tests/fixtures/oni-omp-model-server.mjs" "$tmp" >"$tmp/server.out" 2>"$tmp/server.err" &
 server_pid=$!
@@ -81,6 +81,9 @@ providers:
         maxTokens: 2048
         cost: {input: 0, output: 0, cacheRead: 0, cacheWrite: 0}
 EOF
+# These choices apply only to the fresh fixture profile, not the user's OMP.
+omp config set modelRoles '{"default":"oni-proof/fixture"}' >/dev/null
+omp config set tools.approvalMode yolo >/dev/null
 status() {
     ryoku-oni harness list | node -e 'let s="";process.stdin.on("data",x=>s+=x);process.stdin.on("end",()=>{let h=JSON.parse(s).harnesses.find(x=>x.id==="omp");if(!h||!h.installed||!h.supported||h.connected!==(process.argv[1]==="true"))process.exit(1)})' "$1" || fail "unexpected omp harness state (connected=$1)"
 }
@@ -102,7 +105,18 @@ status false
 ryoku-oni harness connect omp >/dev/null
 status true
 run_case connected 'Inspect fixture applications and perform the requested safe fixture operations.'
+[[ -s $tmp/broker.log ]] || fail 'the first Oni request did not start through the desktop broker'
 [[ -s $tmp/account.log && -s $tmp/launcher.log && -s $tmp/browser.log ]] || fail 'expected classification and launcher stubs were not called'
+account_before_ask=$(wc -l < "$tmp/account.log")
+printf 'ask' > "$tmp/scenario"
+if ! printf '%s\n' '{"text":"Find the fixture app through Oni."}' | timeout 90 ryoku-oni ask > "$tmp/ask.out" 2> "$tmp/ask.err"; then
+    cat "$tmp/ask.err" "$tmp/ask.out" >&2
+    [[ ! -f $tmp/fixture-errors.log ]] || cat "$tmp/fixture-errors.log" >&2
+    fail 'Oni could not complete a request with the connected OMP harness'
+fi
+[[ -f $tmp/ask.ok ]] || fail 'OMP did not complete the Oni tool loop'
+node -e 'const fs=require("fs");const x=JSON.parse(fs.readFileSync(process.argv[1],"utf8"));if(Object.keys(x).join()!=="text"||x.text!=="Fixture Oni answer: Oni Fixture App is available.")process.exit(1)' "$tmp/ask.out" || fail 'Oni did not return the OMP final answer'
+[[ $(wc -l < "$tmp/account.log") = "$account_before_ask" ]] || fail 'local Oni context unexpectedly contacted classification'
 account_before=$(wc -l < "$tmp/account.log")
 launch_before=$(wc -l < "$tmp/launcher.log")
 browser_before=$(wc -l < "$tmp/browser.log")
@@ -113,5 +127,6 @@ status false
 printf '{"oni":{"on":true}}\n' > "$XDG_CONFIG_HOME/ryoku/shell.json"
 run_case disconnected 'Say hello.'
 [[ $(wc -l < "$tmp/account.log") = "$account_before" && $(wc -l < "$tmp/launcher.log") = "$launch_before" && $(wc -l < "$tmp/browser.log") = "$browser_before" ]] || fail 'disabled or disconnected session invoked a boundary'
+[[ ! -s $tmp/fixture-errors.log ]] || { cat "$tmp/fixture-errors.log" >&2; fail 'model fixture rejected a request'; }
 printf '%s\n' 'PASS: real omp received the connected hook and skill, executed Oni CLI context and tools, and returned their results to the local model fixture.'
 printf '%s\n' 'PASS: with Oni disabled, a connected omp session received no Oni hook guidance and its CLI context call was rejected; a disconnected session received no integration. Classification and launchers were stubbed; external networking was isolated.'

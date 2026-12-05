@@ -12,12 +12,18 @@ stage_prebuilt() {
 
 case "${1:-}" in
 build)
-	stage_prebuilt && exit 0
+	if stage_prebuilt; then
+		if [ ! -x "$RYOKU_BUILD_DIR/ryoku-oni-pointer" ] || [ ! -x "$RYOKU_BUILD_DIR/ryoku-oni-keyboard" ]; then
+			"$RYOKU_SRC/ryoku/oni/wayland/build.sh" "$RYOKU_BUILD_DIR/ryoku-oni-pointer" "$RYOKU_BUILD_DIR/ryoku-oni-keyboard"
+		fi
+		exit 0
+	fi
 	mkdir -p "$RYOKU_BUILD_DIR"
 	cd "$RYOKU_SRC/ryoku/shell/ipc"
 	CGO_ENABLED=0 go build -trimpath -mod=vendor -o "$RYOKU_BUILD_DIR/ryoku-shell" .
 	cd "$RYOKU_SRC/ryoku/oni"
 	CGO_ENABLED=0 go build -trimpath -mod=vendor -o "$RYOKU_BUILD_DIR/ryoku-oni" .
+	"$RYOKU_SRC/ryoku/oni/wayland/build.sh" "$RYOKU_BUILD_DIR/ryoku-oni-pointer" "$RYOKU_BUILD_DIR/ryoku-oni-keyboard"
 	"$RYOKU_SRC/ryoku/shell/livewall/build.sh" "$RYOKU_BUILD_DIR/ryoku-livewall"
 	cd "$RYOKU_SRC/ryoku/shell/ryoget"
 	CGO_ENABLED=0 go build -trimpath -mod=vendor -tags nosqlite,purego_utp \
@@ -34,6 +40,10 @@ install)
 	esac
 	install -Dm755 "$RYOKU_BUILD_DIR/ryoku-shell" "$destdir/usr/bin/ryoku-shell"
 	install -Dm755 "$RYOKU_BUILD_DIR/ryoku-oni" "$destdir/usr/bin/ryoku-oni"
+	install -Dm755 "$RYOKU_BUILD_DIR/ryoku-oni-pointer" "$destdir/usr/bin/ryoku-oni-pointer"
+	install -Dm755 "$RYOKU_BUILD_DIR/ryoku-oni-keyboard" "$destdir/usr/bin/ryoku-oni-keyboard"
+	install -Dm644 "$RYOKU_SRC/ryoku/oni/wayland/wlr-virtual-pointer-unstable-v1.xml" "$destdir/usr/share/licenses/ryoku-shell/LICENSE.virtual-pointer.xml"
+	install -Dm644 "$RYOKU_SRC/ryoku/dictation/proto/virtual-keyboard-unstable-v1.xml" "$destdir/usr/share/licenses/ryoku-shell/LICENSE.virtual-keyboard.xml"
 	install -Dm755 "$RYOKU_BUILD_DIR/ryoku-livewall" "$destdir/usr/bin/ryoku-livewall"
 	install -Dm755 "$RYOKU_BUILD_DIR/ryoget" "$destdir/usr/bin/ryoget"
 	install -Dm755 "$RYOKU_BUILD_DIR/ryoseek" "$destdir/usr/bin/ryoseek"

@@ -3,6 +3,8 @@
 ## Unreleased
 - **Oni helps with text, images and the screen.** Ask about the machine from
   Alt+Space and review commands before they run.
+- **Voice commands.** Hold Alt+Ctrl, speak and release to send a request to
+  your selected Oni harness. Answers appear along the bottom of the screen.
 - **One right-click menu for the desktop and its widgets.** Bare wallpaper,
   widgets, visualizers and store widgets open a short Lithic menu at the
   pointer that wears the chosen style and takes the keyboard. The desktop menu

@@ -32,10 +32,13 @@ public:
     bool ready() const { return keyboard != nullptr; }
 
     bool type(const std::string& utf8, int delayMs, std::string& err);
+    bool typeFast(const std::string& utf8, std::string& err);
+    bool key(const std::string& name, const std::vector<std::string>& modifiers, std::string& err);
     // Sends Ctrl+V. The caller puts the text on the clipboard first.
     bool pasteShortcut(std::string& err);
 
 private:
+    bool typeImpl(const std::string& utf8, int delayMs, bool batch, std::string& err);
     bool upload(const std::vector<std::pair<unsigned, std::string>>& keys, std::string& err);
     bool sendKey(unsigned evdev, bool down);
     void sync();
