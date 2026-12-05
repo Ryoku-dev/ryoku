@@ -82,7 +82,10 @@ func newOwnerEnv() ownerEnv {
 	for _, rel := range readManifest(materializeStatePath()) {
 		e.manifest[rel] = true
 	}
-	for _, name := range wm.Providers() {
+	// Delivery follows wm.AllProviders, so ownership does too: a variant
+	// installed by hand is rendered by materialize while its provider stays
+	// unoffered, and a file the provider rewrites must never read as the user's.
+	for _, name := range wm.AllProviders() {
 		for _, rel := range wm.GeneratedConfig(name) {
 			// The overlay copies the provider keeps are forks, not generated
 			// state a user should edit through the Hub; only the live generated
@@ -473,7 +476,7 @@ type overrideFile struct {
 func (e ownerEnv) overrideFileList() []overrideFile {
 	var out []overrideFile
 	seen := map[string]bool{}
-	for _, name := range wm.Providers() {
+	for _, name := range wm.AllProviders() {
 		for _, rel := range wm.ConfigFiles(name) {
 			if seen[rel] || !strings.Contains(filepath.Base(rel), ".") {
 				continue // skip a directory escape hatch like <wm>/modules

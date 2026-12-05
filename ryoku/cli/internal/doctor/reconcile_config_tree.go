@@ -45,10 +45,12 @@ var startSession = func() error {
 // shippedProviders lists the providers whose tree the packaged base carries, i.e.
 // the ones whose variant package is installed. Reading the base rather than
 // pacman keeps a checkout box honest: there the base is the repository and every
-// provider counts as shipped.
+// provider counts as shipped. It reads AllProviders because delivery does: a
+// variant installed by hand gets its tree laid and its drifts repaired even
+// while the installers and the Hub switch still leave it unoffered.
 func shippedProviders() []string {
 	var out []string
-	for _, name := range wm.Providers() {
+	for _, name := range wm.AllProviders() {
 		if dir := wm.ConfigDir(name); dir != "" && sys.Exists(filepath.Join(sys.BaseConfigDir(), dir)) {
 			out = append(out, name)
 		}
