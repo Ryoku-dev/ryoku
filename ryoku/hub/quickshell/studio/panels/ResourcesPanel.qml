@@ -31,6 +31,8 @@ Item {
     // the last answer from project.paste, and the plane it went to
     property var outcome: null
     property string sentPlane: ""
+    // the design guide page, shown over the paste half
+    property bool guideOpen: false
 
     readonly property string pasted: root.held !== "" ? root.held : field.text
     readonly property bool battlefield: Resources.looksBattlefield(root.pasted)
@@ -131,12 +133,18 @@ Item {
         return line;
     }
 
-    // a fresh visit starts on the plane the canvas was focused on
-    onVisibleChanged: if (root.visible && root.canvas && root.canvas.focusPlane !== "") root.targetPlane = root.canvas.focusPlane
+    // a fresh visit starts on the plane the canvas was focused on, and closes the guide
+    onVisibleChanged: {
+        if (root.visible && root.canvas && root.canvas.focusPlane !== "")
+            root.targetPlane = root.canvas.focusPlane;
+        else if (!root.visible)
+            root.guideOpen = false;
+    }
 
     Flickable {
         id: flick
         anchors.fill: parent
+        visible: !root.guideOpen
         contentHeight: page.implicitHeight
         boundsBehavior: Flickable.StopAtBounds
         clip: true
@@ -161,6 +169,48 @@ Item {
                     inkRole: "fg2"
                     wrapMode: Text.Wrap
                     elide: Text.ElideNone
+                }
+            }
+
+            Slab {
+                width: parent.width
+                Row {
+                    width: parent.width
+                    spacing: LithicTokens.space.s3
+                    Glyph {
+                        id: guideGlyph
+                        name: "auto_awesome"
+                        size: LithicTokens.size.plaqueIcon
+                        ink: Lithic.amber
+                    }
+                    Column {
+                        width: parent.width - guideGlyph.width - guideBtn.width - parent.spacing * 2
+                        spacing: LithicTokens.space.s1
+                        Label {
+                            width: parent.width
+                            text: I18n.tr("Maximum eye candy, under the ceilings")
+                            typeRole: "label"
+                            wrapMode: Text.Wrap
+                            elide: Text.ElideNone
+                        }
+                        Label {
+                            width: parent.width
+                            text: I18n.tr("What a pack may hold, which motion is free, what a moving layer costs, and how to stay under review's lossless ceiling.")
+                            typeRole: "detail"
+                            inkRole: "fg2"
+                            wrapMode: Text.Wrap
+                            elide: Text.ElideNone
+                        }
+                    }
+                    Plaque {
+                        id: guideBtn
+                        anchors.verticalCenter: parent.verticalCenter
+                        kind: "line"
+                        glyph: "arrow_forward"
+                        text: I18n.tr("Guide")
+                        accessibleName: I18n.tr("Open the design guide")
+                        onClicked: root.guideOpen = true
+                    }
                 }
             }
 
@@ -469,8 +519,15 @@ Item {
     }
     ScrollRail {
         flickable: flick
+        visible: !root.guideOpen
         anchors.top: flick.top
         anchors.bottom: flick.bottom
         anchors.right: parent.right
+    }
+
+    GuidePanel {
+        anchors.fill: parent
+        visible: root.guideOpen
+        onBack: root.guideOpen = false
     }
 }

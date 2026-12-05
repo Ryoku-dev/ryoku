@@ -16,6 +16,8 @@ on:
     paths:
       - 'ryoku/cli/**'
       - 'ryoku/shell/ipc/**'
+      - 'ryoku/oni/**'
+      - 'ryoku/vault/**'
       - 'ryoku/shell/ryoget/**'
       - 'ryoku/wm/**'
       - 'ryoku-shell-installer/**'
@@ -30,6 +32,8 @@ on:
     paths:
       - 'ryoku/cli/**'
       - 'ryoku/shell/ipc/**'
+      - 'ryoku/oni/**'
+      - 'ryoku/vault/**'
       - 'ryoku/shell/ryoget/**'
       - 'ryoku/wm/**'
       - 'ryoku-shell-installer/**'
@@ -82,6 +86,32 @@ jobs:
           go build ./...
           go vet ./...
           go test -short ./...
+
+  oni:
+    name: Oni integration service
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: ryoku/oni/go.mod
+
+      - name: Build, vet, and test
+        shell: bash
+        working-directory: ryoku/oni
+        run: |
+          go build ./...
+          go vet ./...
+          go test ./...
+
+      - name: Verify shipped knowledge
+        run: |
+          python3 ryoku/vault/commands/check_coverage.py
+          python3 ryoku/vault/semantic/index.py check
+          python3 -m unittest discover -s ryoku/vault/semantic -p 'test_*.py'
 
   ryoget:
     name: ryoget download engine

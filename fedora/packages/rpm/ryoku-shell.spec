@@ -12,9 +12,11 @@ BuildRequires:  coreutils
 BuildRequires:  findutils
 BuildRequires:  golang >= 1.26.4
 BuildRequires:  gcc
+BuildRequires:  gcc-c++
 BuildRequires:  pkgconf-pkg-config
 BuildRequires:  wayland-devel
 BuildRequires:  wayland-protocols-devel
+BuildRequires:  libxkbcommon-devel
 BuildRequires:  ffmpeg-free-devel
 Requires:       quickshell >= 0.3.0
 Requires:       /usr/bin/ffmpeg
@@ -22,8 +24,12 @@ Requires:       libwayland-client
 Requires:       libwayland-cursor
 Requires:       libwayland-egl
 Requires:       libwayland-server
+Requires:       libxkbcommon
 Requires:       jq
 Requires:       python3
+Requires:       python3-gobject
+Requires:       at-spi2-core
+Requires:       grim
 Requires:       uv
 Requires:       socat
 Requires:       gum

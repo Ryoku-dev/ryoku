@@ -18,8 +18,12 @@ license=('GPL-3.0-or-later' 'MIT')
 # uv provisions the ryostage engine's Python 3.13 venv (ryostage install); the
 # system python rolls ahead of onnxruntime's wheels, so the engine can't use it.
 # Python's built-in equalizer needs the processor and its LV2 effects at runtime.
-depends=('quickshell' 'ffmpeg' 'wayland' 'jq' 'python' 'uv' 'socat' 'gum' 'qrencode' 'upower' 'brightnessctl' 'ddcutil' 'wtype' 'wl-clipboard' 'zenity' 'power-profiles-daemon' 'networkmanager' 'curl' 'libnotify' 'inotify-tools' 'easyeffects' 'lsp-plugins-lv2' 'calf')
-makedepends=('go' 'wayland' 'wayland-protocols' 'ffmpeg')
+# prowl-bin: the code-intelligence engine the Oni daemon (installed by this
+# package) drives to index projects and report tokens saved. A hard depend so it
+# ships with Oni across the ISO, `ryoku update` and the shell installer; Oni only
+# invokes it while Oni is on.
+depends=('quickshell' 'ffmpeg' 'wayland' 'libxkbcommon' 'jq' 'python' 'python-gobject' 'at-spi2-core' 'uv' 'socat' 'gum' 'qrencode' 'upower' 'brightnessctl' 'ddcutil' 'wtype' 'grim' 'wl-clipboard' 'zenity' 'power-profiles-daemon' 'networkmanager' 'curl' 'libnotify' 'inotify-tools' 'easyeffects' 'lsp-plugins-lv2' 'calf' 'prowl-bin')
+makedepends=('go' 'wayland' 'wayland-protocols' 'libxkbcommon' 'ffmpeg')
 optdepends=(
   'kdeconnect: send ryoshot captures to paired devices'
   'yt-dlp: download media from sites the native resolvers do not cover'

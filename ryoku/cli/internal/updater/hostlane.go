@@ -117,9 +117,9 @@ func repoSync(force bool) error {
 }
 
 func repoInstalledSet(allowDowngrade bool) ([]string, int, error) {
-	excluded := map[string]bool(nil)
-	if updatePackageManager() == host.Pacman {
-		excluded = externalReleasePkgs
+	var excluded map[string]bool
+	if ryotunesHidden() {
+		excluded = map[string]bool{"ryotunes": true}
 	}
 	return repositoryHost().RepoInstalledSet(allowDowngrade, excluded)
 }

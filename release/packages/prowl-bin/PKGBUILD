@@ -1,0 +1,27 @@
+# Maintainer: Ryoku <releases@ryoku.dev>
+#
+# Prowl: the local code-intelligence engine Ryoku Oni shells out to, to index a
+# user's projects and report the tokens it saves. Repackaged from the upstream
+# prebuilt release binary: prowl needs CGO and sqlite-vec, so it is not built in
+# the Ryoku pipeline. Pinned: bump pkgver and sha256sums to follow a release,
+# pkgrel alone for a recipe change.
+pkgname=prowl-bin
+pkgver=0.17.3
+pkgrel=1
+pkgdesc="Prowl: local code-intelligence engine that Ryoku Oni drives for project indexing"
+arch=('x86_64')
+url="https://github.com/neur0map/prowl"
+license=('MIT')
+# The release binary is statically linked except for the C runtime.
+depends=('glibc')
+provides=('prowl')
+conflicts=('prowl')
+# Prebuilt and stripped upstream.
+options=('!strip' '!debug')
+_tag="v${pkgver}"
+source=("prowl-linux-amd64::https://github.com/neur0map/prowl/releases/download/${_tag}/prowl-linux-amd64")
+sha256sums=('fad56b4182889a55d072d00bad2ff238fbc4a23ff9c13546be43fe7d1198e6b8')
+
+package() {
+  install -Dm755 "$srcdir/prowl-linux-amd64" "$pkgdir/usr/bin/prowl"
+}

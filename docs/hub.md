@@ -129,6 +129,26 @@ the Gate bridge and its inspection/restricted approval keys must be configured
 separately before submissions can run, and these private-test sources do not
 authorize a public launch or live billing
 
+## Oni and agent harnesses
+
+Oni connects supported agent harnesses to Ryoku tools and local knowledge.
+Each harness keeps its own model, provider and credentials. In Settings, enable
+Oni and connect the harnesses you want to use.
+
+The master switch defaults to off. Turning it off rejects new requests, cancels
+active work and stops the on-demand daemon. The existing full-access setting
+applies to the Alt+Space machine assistant, not the harness's permissions.
+
+`ryoku-oni harness list` shows available harnesses; `connect <id>` and
+`disconnect <id>` manage their Ryoku integration. `ryoku-oni tool` offers
+bounded system operations, while `ryoku-oni context` reads a JSON object with a
+`text` field and returns relevant knowledge and a classification.
+
+Context requests require an eligible Ryoku Ember subscription and current
+Account terms. The relevant text is sent through Ryoku Account for
+classification and, when available, semantic search. Requests count toward the
+period usage limit; the harness uses its own model to answer.
+
 ## How it opens
 
 Everything opens Settings through the shell daemon, which keeps one instance.

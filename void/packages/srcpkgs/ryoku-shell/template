@@ -8,9 +8,9 @@ maintainer="Ryoku <releases@ryoku.dev>"
 license="GPL-3.0-or-later, MIT"
 homepage="https://ryoku.dev"
 hostmakedepends="go pkg-config wayland-devel wayland-protocols"
-makedepends="wayland-devel ffmpeg6-devel"
-depends="quickshell ffmpeg6 wayland jq python3 uv socat gum qrencode upower
- brightnessctl ddcutil wtype wl-clipboard zenity power-profiles-daemon
+makedepends="wayland-devel libxkbcommon-devel ffmpeg6-devel"
+depends="quickshell ffmpeg6 wayland libxkbcommon jq python3 python3-gobject at-spi2-core uv socat gum qrencode upower
+ brightnessctl ddcutil wtype grim wl-clipboard zenity power-profiles-daemon
  NetworkManager curl libnotify inotify-tools easyeffects lsp-plugins-lv2 calf yt-dlp"
 distfiles="https://repo.ryoku.dev/sources/ryoku-${version}.tar.gz"
 checksum=SKIP

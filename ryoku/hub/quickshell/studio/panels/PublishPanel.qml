@@ -51,6 +51,10 @@ Dialog {
         baker.bake();
     }
     function wear() {
+        // Badge.wear does nothing while another job runs; say so instead of waiting for
+        // that job to clear and reading it as the wear's own answer
+        if (Badge.job !== "" || !root.outcome || !root.outcome.pack)
+            return;
         root.worn = false;
         root.wearing = true;
         Badge.wear(root.outcome.pack);

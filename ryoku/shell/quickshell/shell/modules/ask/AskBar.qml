@@ -60,12 +60,14 @@ Scope {
         WlrLayershell.keyboardFocus: !root.active ? WlrKeyboardFocus.None
             : surface.yieldsKeyboard ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.Exclusive
         mask: Region {
-            width: panel.width
-            height: panel.height
-            Region { intersection: Intersection.Subtract; width: panel.width; height: root.clearances.top }
-            Region { intersection: Intersection.Subtract; y: panel.height - root.clearances.bottom; width: panel.width; height: root.clearances.bottom }
-            Region { intersection: Intersection.Subtract; width: root.clearances.left; height: panel.height }
-            Region { intersection: Intersection.Subtract; x: panel.width - root.clearances.right; width: root.clearances.right; height: panel.height }
+            x: surface.yieldsPointer ? holder.x : 0
+            y: surface.yieldsPointer ? holder.y : 0
+            width: surface.yieldsPointer ? holder.width : panel.width
+            height: surface.yieldsPointer ? holder.height : panel.height
+            Region { intersection: Intersection.Subtract; width: panel.width; height: surface.yieldsPointer ? 0 : root.clearances.top }
+            Region { intersection: Intersection.Subtract; y: panel.height - root.clearances.bottom; width: panel.width; height: surface.yieldsPointer ? 0 : root.clearances.bottom }
+            Region { intersection: Intersection.Subtract; width: surface.yieldsPointer ? 0 : root.clearances.left; height: panel.height }
+            Region { intersection: Intersection.Subtract; x: panel.width - root.clearances.right; width: surface.yieldsPointer ? 0 : root.clearances.right; height: panel.height }
         }
 
         MouseArea {
@@ -134,6 +136,7 @@ Scope {
                     id: surface
 
                     readonly property bool yieldsKeyboard: surface.view !== null && surface.view !== undefined && surface.view.yieldsKeyboard === true
+                    readonly property bool yieldsPointer: surface.view !== null && surface.view !== undefined && surface.view.yieldsPointer === true
 
                     width: holder.width
                     height: holder.height

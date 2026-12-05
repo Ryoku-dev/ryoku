@@ -7,6 +7,7 @@ amd-ucode	amd-ucode-firmware	hardware:amd
 android-tools	android-tools	optional	
 apple_cursor	apple_cursor	extra	Ryoku-owned RPM.
 asusctl	asusctl	optional	Ryoku-owned RPM.
+at-spi2-core	at-spi2-core	desktop	
 avahi	avahi-tools	optional	
 base	-	system	Fedora has no Arch base metapackage; the existing host supplies the base system.
 base-devel	gcc gcc-c++ make cmake meson ninja-build pkgconf-pkg-config git	system	
@@ -189,7 +190,7 @@ polkit	polkit	desktop
 power-profiles-daemon	ppd-service	desktop	
 python	python3	desktop,dev	
 python-dbus	python3-dbus	optional	
-python-gobject	python3-gobject	optional	
+python-gobject	python3-gobject	desktop,optional	
 python-pillow	python3-pillow	optional	
 python-pip	python3-pip	dev	
 python-pipx	pipx	dev	

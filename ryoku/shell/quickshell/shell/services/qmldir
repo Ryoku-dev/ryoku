@@ -64,4 +64,5 @@ singleton Icons Icons.qml
 singleton BatteryAlerts BatteryAlerts.qml
 singleton Visualizer Visualizer.qml
 singleton Dictation Dictation.qml
+singleton OniVoice OniVoice.qml
 singleton WallpaperApply WallpaperApply.qml

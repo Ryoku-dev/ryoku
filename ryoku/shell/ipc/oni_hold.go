@@ -3,7 +3,6 @@ package main
 import (
 	"context"
 	"encoding/json"
-	"os/exec"
 	"sync"
 	"time"
 )
@@ -15,9 +14,11 @@ type oniHold struct {
 	keys       map[uint64]map[uint16]bool
 	timer      *time.Timer
 	blocked    bool
+	fired      bool
 	closed     bool
 	delay      time.Duration
 	fire       func()
+	release    func()
 }
 
 func (h *oniHold) update(source uint64, code uint16, value int32) {
@@ -67,7 +68,12 @@ func (h *oniHold) reconcile() {
 	if !alt && !ctrl {
 		h.blocked = false
 	}
-	if !alt || !ctrl || other || h.blocked || h.closed {
+	held := alt && ctrl && !other
+	releasing := h.fired && !held
+	if releasing {
+		h.fired = false
+	}
+	if !held || h.blocked || h.closed {
 		if h.timer != nil {
 			h.timer.Stop()
 			h.timer = nil
@@ -76,9 +82,7 @@ func (h *oniHold) reconcile() {
 		if alt && ctrl && other {
 			h.blocked = true
 		}
-		return
-	}
-	if h.timer == nil {
+	} else if h.timer == nil {
 		h.generation++
 		generation := h.generation
 		h.timer = time.AfterFunc(h.delay, func() {
@@ -89,12 +93,17 @@ func (h *oniHold) reconcile() {
 			}
 			h.timer = nil
 			h.blocked = true
+			h.fired = true
 			fire := h.fire
 			h.mu.Unlock()
 			if fire != nil {
 				fire()
 			}
 		})
+	}
+	if releasing && h.release != nil {
+		release := h.release
+		go release()
 	}
 }
 
@@ -138,21 +147,28 @@ func (m *oniHoldManager) configure(enabled bool, quit <-chan struct{}) {
 	}()
 	run := m.run
 	if run == nil {
-		run = runOniHold
+		m.mu.Unlock()
+		return
 	}
 	go run(ctx)
 }
 
-func runOniHold(ctx context.Context) {
+func (d *daemon) runOniHold(ctx context.Context) {
+	// push to talk: the chord starting captures speech, releasing it stops the
+	// capture so the transcript finalises and goes straight to the harness.
 	watchOniHold(ctx, "/sys/class/input", "/dev/input", time.Second, func() {
 		if ctx.Err() == nil && !isLocked() {
-			_ = exec.CommandContext(ctx, "qs", "-c", "shell", "ipc", "call", "oni", "screen").Run()
+			_ = d.oniVoice.start()
+		}
+	}, func() {
+		if ctx.Err() == nil {
+			d.oniVoice.stop()
 		}
 	})
 }
 
-func watchOniHold(ctx context.Context, sysRoot, devRoot string, delay time.Duration, fire func()) {
-	h := &oniHold{delay: delay, fire: fire}
+func watchOniHold(ctx context.Context, sysRoot, devRoot string, delay time.Duration, fire, release func()) {
+	h := &oniHold{delay: delay, fire: fire, release: release}
 	defer h.close()
 	runKeyboardReader(ctx, sysRoot, devRoot, func(message keyDeviceMessage, _ int) {
 		if message.hasEvent {
@@ -169,22 +185,26 @@ func (d *daemon) syncOniHold(frame []byte) {
 	}
 	var settings struct {
 		Oni struct {
-			On              bool `json:"on"`
-			FullAccess      bool `json:"fullAccess"`
-			ScreenAssistant bool `json:"screenAssistant"`
+			On              bool  `json:"on"`
+			ScreenAssistant bool  `json:"screenAssistant"`
+			VoiceCommand    *bool `json:"voiceCommand"`
 		} `json:"oni"`
 	}
 	if json.Unmarshal(frame, &settings) != nil {
 		settings.Oni.On = false
 		settings.Oni.ScreenAssistant = false
 	}
+	voice := true
+	if settings.Oni.VoiceCommand != nil {
+		voice = *settings.Oni.VoiceCommand
+	}
 	if d.oni != nil {
 		d.oni.setEnabled(settings.Oni.On, d)
 	}
 	if d.oniMachine != nil {
-		d.oniMachine.configure(settings.Oni.On, settings.Oni.FullAccess)
+		d.oniMachine.configure(settings.Oni.On)
 	}
 	if d.oniHold != nil {
-		d.oniHold.configure(settings.Oni.On && settings.Oni.ScreenAssistant, d.quit)
+		d.oniHold.configure(settings.Oni.On && voice, d.quit)
 	}
 }

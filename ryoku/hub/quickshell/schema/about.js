@@ -55,6 +55,8 @@ var rows = [
       control: "handoff", command: link("https://github.com/JohnOberhauser/OkShell/tree/87a9d09d923163cd03f396a395be3bb02b335b6e"), actionText: "Visit", keywords: ["credits", "thanks"] },
     { id: "credit-rishot", section: "credits", label: "rishot", detail: "Ryoshot, the screenshot flow (MIT), by Gakuseei",
       control: "handoff", command: link("https://github.com/Gakuseei/rishot"), actionText: "Visit", keywords: ["credits", "thanks", "screenshot", "ryoshot"] },
+    { id: "credit-wlr-pointer", section: "credits", label: "wlr virtual pointer", detail: "Wayland pointer protocol (MIT), by Josef Gajdusek",
+      control: "handoff", command: link("https://wayland.app/protocols/wlr-virtual-pointer-unstable-v1"), actionText: "Visit", keywords: ["credits", "thanks", "oni", "pointer"] },
     { id: "credit-cava-bg", section: "credits", label: "cava-bg", detail: "Audio-reactive wallpapers, by leriart",
       control: "handoff", command: link("https://github.com/leriart/cava-bg"), actionText: "Visit", keywords: ["credits", "thanks"] },
     { id: "credit-brain-shell", section: "credits", label: "Brain_Shell", detail: "Shell craft, by Brainitech",

@@ -14,14 +14,12 @@ Item {
 
     readonly property var schema: ({ title: Schema.title, lead: Schema.lead, sections: Schema.sections, rows: Schema.rows, related: Schema.related })
 
-    OniStore { id: oniStore }
     function refresh() {
         if (root.visible && !CardAccount.busy)
             CardAccount.refresh();
-        if (root.visible)
-            oniStore.refresh();
     }
-    function revisited() { root.refresh(); }
+    signal refreshHarnesses()
+    function revisited() { root.refresh(); root.refreshHarnesses(); }
     function focusRow(rowId) { page.focusRow(rowId); }
 
     onVisibleChanged: {
@@ -37,16 +35,6 @@ Item {
             root.refresh();
     }
     Component.onDestruction: CardAccount.active = false
-    Connections {
-        target: CardAccount
-        function onStatusChanged() { if (root.visible) oniStore.refresh(); }
-    }
-    Timer {
-        interval: 15000
-        repeat: true
-        running: root.visible && CardAccount.signedIn
-        onTriggered: oniStore.refresh()
-    }
 
     SettingsPage {
         id: page
@@ -54,10 +42,11 @@ Item {
         hub: root.hub
         pageId: "oni-system"
         schema: root.schema
-        slabBodies: ({ how: example, connection: connection, privacy: privacy })
+        slabBodies: ({ harnesses: harnesses, intelligence: intelligence, connection: connection, privacy: privacy })
     }
-    Component { id: example; OniExample {} }
-    Component { id: connection; OniConnection { store: oniStore } }
+    Component { id: harnesses; OniHarnesses { host: root } }
+    Component { id: intelligence; OniProwl {} }
+    Component { id: connection; OniConnection {} }
     Component {
         id: privacy
         Column {
@@ -65,14 +54,14 @@ Item {
             spacing: LithicTokens.space.s3
             Label {
                 width: parent.width
-                text: I18n.tr("When you choose an action, Oni sends the selected text or image to Ryoku's AI service. Machine questions also send command output, which can include file names and other private information.")
+                text: I18n.tr("Oni gathers context locally. The selected harness sends your requests and any context it receives to its configured model or provider.")
                 typeRole: "body"
                 wrapMode: Text.Wrap
                 elide: Text.ElideNone
             }
             Label {
                 width: parent.width
-                text: I18n.tr("Oni is included with Ryoku Ember. Usage is limited each billing period; there are no extra usage charges.")
+                text: I18n.tr("Desktop control can capture the visible screen and send its contents to your harness. It can also type, click and operate other applications as your user.")
                 typeRole: "detail"
                 inkRole: "fg2"
                 wrapMode: Text.Wrap

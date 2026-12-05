@@ -41,6 +41,9 @@ func TestMain(m *testing.M) {
 		holdLockForever(path)
 		return
 	}
+	if os.Getenv("ONI_START_HELPER") == "1" && len(os.Args) == 2 && os.Args[1] == "-test.run=^TestOniStartHelper$" {
+		os.Exit(m.Run())
+	}
 	os.Exit(runIsolated(m))
 }
 

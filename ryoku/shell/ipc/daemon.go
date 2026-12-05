@@ -182,6 +182,7 @@ type daemon struct {
 	oniHold         *oniHoldManager        // opt-in screen-assistant hold gesture
 	oni             *oniService            // active Oni requests and opt-in state
 	oniMachine      *oniMachine            // on-demand system assistant
+	oniVoice        *oniVoice              // Alt+Ctrl hold voice-command session
 	mousemap        *mouseMapManager       // per-mouse evdev grab + uinput clone remapper
 	sun             *sunState              // latest weather sunrise/sunset window
 	sleepMu         sync.RWMutex
@@ -464,7 +465,7 @@ func setupQmlImportPath() {
 // wallpaper surface and the first wallpaper, then the persistent Quickshell
 // components.
 func (d *daemon) bootstrap() {
-	d.oniHold = &oniHoldManager{}
+	d.oniHold = &oniHoldManager{run: d.runOniHold}
 	d.oni = &oniService{run: oniRunBackend}
 	d.oniMachine = &oniMachine{}
 	d.startSettings()
@@ -477,6 +478,7 @@ func (d *daemon) bootstrap() {
 	d.startMouseMap()
 	d.startClipboard()
 	d.startOni()
+	d.oni.activateBroker()
 	d.startTray()
 	d.startWeather()
 	d.startMusic()
@@ -1192,6 +1194,9 @@ func (d *daemon) signalQuit() {
 // running. SIGTERM first so Quickshell can bow out cleanly, SIGKILL if it will
 // not.
 func (d *daemon) shutdown() {
+	if d.oni != nil {
+		d.oni.stopBroker()
+	}
 	if d.keypress != nil {
 		d.keypress.configure(false, "all")
 	}

@@ -3,6 +3,7 @@ pragma ComponentBehavior: Bound
 
 import QtQuick
 import Quickshell
+import Ryoku.Ui
 import Ryoku.Ui.Singletons
 import "lib/screens.js" as Screens
 import "../modules/kit/lib/route.js" as KitRoute
@@ -135,6 +136,22 @@ Singleton {
         if (!slice)
             return;
         slice.askMode = mode;
+    }
+
+    // A voice-command run whose harness needs command approval moves to the Oni
+    // bar, where the reader allows or denies it; the bottom light steps aside.
+    BusTopic {
+        topic: "oni_voice"
+        active: true
+        onUpdated: {
+            if (!data || data.state !== "approval")
+                return;
+            const slice = root.forActive();
+            if (slice) {
+                slice.askOpen = true;
+                slice.askMode = "ask";
+            }
+        }
     }
 
     function closeTransientSurfaces(mon) {

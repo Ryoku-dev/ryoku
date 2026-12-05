@@ -124,7 +124,8 @@ func TestOniHoldDeviceReader(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	fired := make(chan struct{}, 1)
-	go watchOniHold(ctx, sysRoot, devRoot, time.Second, func() { fired <- struct{}{} })
+	released := make(chan struct{}, 1)
+	go watchOniHold(ctx, sysRoot, devRoot, time.Second, func() { fired <- struct{}{} }, func() { released <- struct{}{} })
 	time.Sleep(100 * time.Millisecond)
 	for _, code := range []uint16{29, 56} {
 		raw := make([]byte, linuxInputEventSize)
@@ -144,5 +145,19 @@ func TestOniHoldDeviceReader(t *testing.T) {
 	case <-fired:
 	case <-time.After(time.Second):
 		t.Fatal("device hold did not activate")
+	}
+	for _, code := range []uint16{29, 56} {
+		raw := make([]byte, linuxInputEventSize)
+		binary.NativeEndian.PutUint16(raw[16:18], evKey)
+		binary.NativeEndian.PutUint16(raw[18:20], code)
+		binary.NativeEndian.PutUint32(raw[20:24], 0)
+		if _, err := writer.Write(raw); err != nil {
+			t.Fatal(err)
+		}
+	}
+	select {
+	case <-released:
+	case <-time.After(time.Second):
+		t.Fatal("releasing the chord did not stop the hold")
 	}
 }

@@ -606,6 +606,15 @@ piece_end
 mkdir -p "$bindir"
 install -m755 "$here/ipc/ryoku-shell" "$bindir/ryoku-shell"
 say "installed $bindir/ryoku-shell"
+piece oni "ryoku-oni, harness integration"
+CGO_ENABLED=0 build_go "$here/../oni" ryoku-oni . -trimpath -mod=vendor
+"$here/../oni/wayland/build.sh" "$bindir/.ryoku-oni-pointer.new" "$bindir/.ryoku-oni-keyboard.new"
+chmod 755 "$bindir/.ryoku-oni-pointer.new" "$bindir/.ryoku-oni-keyboard.new"
+mv -f "$bindir/.ryoku-oni-pointer.new" "$bindir/ryoku-oni-pointer"
+mv -f "$bindir/.ryoku-oni-keyboard.new" "$bindir/ryoku-oni-keyboard"
+piece_end
+install -m755 "$here/../oni/ryoku-oni" "$bindir/ryoku-oni"
+say "installed $bindir/ryoku-oni"
 # Build every window-manager provider the repo carries, not just the running
 # one: a checkout must be able to deploy, then switch compositors and find the
 # other provider already on PATH. deploy routes the config-swap pause and reload
@@ -849,6 +858,7 @@ if command -v sudo >/dev/null 2>&1; then
   source "$here/deploy-assets.sh"
   _deploy_asset "$package_manager" "$repo_root/ryoku/apps/npm/npmrc" /usr/share/ryoku/npmrc 644
   _deploy_assets "$package_manager" "$repo_root/ryoku/assets/brand" /usr/share/ryoku/brand
+  _deploy_assets "$package_manager" "$repo_root/ryoku/assets/harness" /usr/share/ryoku/harness
   # `ryoku-host svc` and the doctor read the manifest ryoku-desktop ships; a
   # Fedora checkout box has no such package. Void lays it with its runit tree.
   if [[ $package_manager == dnf ]]; then

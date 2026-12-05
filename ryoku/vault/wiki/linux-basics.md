@@ -1,20 +1,13 @@
 # Linux Basics on Ryoku
 
-Ryoku is Arch Linux underneath the desktop. Arch manages the base system;
-Ryoku manages the desktop packages and config layered on top. Keeping those two
-lanes clear makes updates and recovery much easier to understand.
+Ryoku runs on several Linux editions, including Arch, CachyOS, Fedora and Void.
+The host edition manages the base system; Ryoku manages its desktop packages
+and configuration. Use tools appropriate to your edition.
 
 ## Packages
 
-`pacman` is Arch's package manager:
-
-```bash
-pacman -Ss firefox          # search the repositories
-pacman -Q firefox           # ask whether a package is installed
-sudo pacman -S firefox      # install one package
-sudo pacman -Rns firefox    # remove it and unneeded dependencies
-sudo pacman -Syu            # update the Arch system and kernel
-```
+Package managers differ by edition: Arch and CachyOS use `pacman`, Fedora uses
+`dnf`, and Void uses `xbps`. Check your edition before using package commands.
 
 Read the proposed package list before accepting a transaction. Use
 `ryoku update` for the Ryoku lane:
@@ -24,10 +17,9 @@ ryoku status
 ryoku update
 ```
 
-`ryoku update` snapshots first when Snapper is available, updates Ryoku's signed
-package set or checkout channel, materializes config, reloads the desktop, and
-runs the doctor. It does not move the kernel. `ryoku update --system` runs both
-the Ryoku and distribution lanes when you deliberately want one combined run.
+`ryoku update` updates the Ryoku lane. Update and snapshot support depend on
+the edition and system configuration; read the command output before accepting
+changes.
 
 ## Snapshots and rollback
 
@@ -38,29 +30,26 @@ ryoku snapshots
 ryoku rollback
 ```
 
-Bare `ryoku rollback` lists releases and snapshots. To return only the Ryoku
-package set to a named release, use `ryoku rollback --to <tag>`. If the machine
-cannot boot normally, choose a previous snapshot from the Limine boot menu, boot
-it, and follow `ryoku rollback`'s restore guidance. A rollback of Ryoku packages
-does not roll Arch or its kernel backward.
+Bare `ryoku rollback` lists available releases and snapshots where supported.
+Recovery options depend on the edition and its snapshot and boot configuration.
 
 ## User services and logs
 
-Desktop daemons run as systemd user services. They belong to your login, so use
-`--user` and do not add `sudo`:
+Service management and logs depend on the edition and its init system. Start
+with `ryoku status` and the relevant application's own diagnostics; do not
+assume that every Ryoku installation uses systemd.
 
-```bash
-systemctl --user status ryoku-shell
-systemctl --user list-units
-systemctl --user status oni.socket
-journalctl --user -u ryoku-shell -e
-journalctl --user -u oni.service --since today
-```
+## Inspect disk space and memory
 
-`status` tells you whether a service is active and shows its newest log lines.
-`journalctl --user -u ... -e` opens the journal at the end. Restart only after
-you understand the error. The vault's `logs.md` gives the exact command for
-each desktop subsystem without requiring Hyakki.
+When Oni is enabled, `ryoku-oni tool system disk` reports disk information and
+`ryoku-oni tool system memory` reports memory and swap. These are current
+readings, not a diagnosis: cache can be reclaimable and memory use alone does
+not prove pressure.
+
+`ryoku-oni tool system disk-usage [path]` inspects logical file sizes, using
+your home directory when no path is given. Use `--` before a path starting with
+a dash. The inspection is bounded and can return a partial result when its time
+or other limits are reached; it is not a complete filesystem accounting.
 
 ## Where config and state live
 

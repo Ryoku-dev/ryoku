@@ -98,15 +98,18 @@ Singleton {
         root.errorFrom = "";
         root.message = "";
         Changes.run(argv, function(ok, out, err) {
-            // the action is over, so the next one (Wear after Load, Save after Wear) may run
-            root.job = "";
             if (!ok) {
                 if (action === "check") {
                     try { root.checked = JSON.parse(out); } catch (e) { root.checked = null; }
                 }
                 root.error = root.words(err);
                 root.errorFrom = action;
-            } else {
+            }
+            // the action is over, so the next one (Wear after Load, Save after Wear) may run;
+            // a failure is fully stated before the job clears, so listeners that answer the
+            // clear (the studio's Wear) see the real outcome, not a success by default
+            root.job = "";
+            if (ok) {
                 try { done(out.trim() === "" ? ({}) : JSON.parse(out)); }
                 catch (e) { root.error = I18n.tr("The badge tool returned an unreadable answer. Try again."); }
             }
