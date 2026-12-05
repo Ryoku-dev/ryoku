@@ -39,6 +39,16 @@ package() {
     install -Dm644 "$_repo/ryoku/shell/systemd/user/umbriel.service.d/ryoku-wm-env.conf" \
       "$unit/ryoku-wm-env.conf"
   fi
+
+  if [[ $RYOKU_INIT_MODE == runit ]]; then
+    # The shipped autostart is empty because systemd user units own the session;
+    # this lane has none, so Umbriel is what starts it.
+    cat > "$cfg/umbriel/autostart.toml" <<'EOF'
+# Ryoku's session has no systemd user units on this lane, so Umbriel starts it.
+[general]
+autostart = ["ryoku-host session start"]
+EOF
+  fi
 }
 
 case "${1:-}" in
