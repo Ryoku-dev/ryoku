@@ -104,9 +104,9 @@ func TestAccelProfileOfTheWrongTypeIsReported(t *testing.T) {
 // be reported honoured while nothing reached the compositor.
 func TestRenderInputTomlKeepsAnUnknownTable(t *testing.T) {
 	toml := renderInputToml(map[string]map[string]string{
-		"input.mouse":      {"sensitivity": "0.2"},
-		"appearance.blur":  {"radius": "3"},
-		"input.drag_edge":  {"delay_ms": "100"},
+		"input.mouse":     {"sensitivity": "0.2"},
+		"appearance.blur": {"radius": "3"},
+		"input.drag_edge": {"delay_ms": "100"},
 	})
 	for _, want := range []string{"[input.mouse]", "[appearance.blur]", "[input.drag_edge]"} {
 		if !strings.Contains(toml, want) {

@@ -64,7 +64,7 @@ const (
 	// offering any way to position or size one: claiming windowFloat alone
 	// would promise a placement the desktop then fails.
 	CapWindowPlace Capability = "windowPlace"
-	CapTiledLayout  Capability = "tiledLayout"
+	CapTiledLayout Capability = "tiledLayout"
 	// CapPerWorkspaceLayout is set when the provider can give each workspace its
 	// own tiling layout live, so one output can differ from the rest. Without it
 	// the layout is one global choice and per-output layout is not offered.
