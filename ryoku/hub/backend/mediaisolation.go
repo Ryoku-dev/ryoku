@@ -58,6 +58,10 @@ func init() {
 // runtimeELF binds individual resolved executables/libraries, never /usr, /etc,
 // a host root, library directory, home, /run, or the host's loader cache.
 func runtimeELF(path string, files map[string]string) error {
+	return runtimeELFWithInterpreter(path, files, "")
+}
+
+func runtimeELFWithInterpreter(path string, files map[string]string, interpreterDir string) error {
 	if _, exists := files[path]; exists {
 		return nil
 	}
@@ -81,7 +85,9 @@ func runtimeELF(path string, files map[string]string) error {
 			if e != nil {
 				return e
 			}
-			if e = runtimeELF(strings.TrimRight(string(b), "\x00"), files); e != nil {
+			interpreter := strings.TrimRight(string(b), "\x00")
+			interpreterDir = filepath.Dir(interpreter)
+			if e = runtimeELFWithInterpreter(interpreter, files, interpreterDir); e != nil {
 				return e
 			}
 		}
@@ -105,6 +111,10 @@ func runtimeELF(path string, files map[string]string) error {
 			}
 		}
 	}
+	// The loader directory is also needed by transitive libraries without a RUNPATH.
+	if filepath.IsAbs(interpreterDir) {
+		dirs = append(dirs, interpreterDir)
+	}
 	dirs = append(dirs, filepath.Dir(resolved), "/usr/lib", "/lib", "/lib64", "/usr/lib64", "/lib/x86_64-linux-gnu", "/usr/lib/x86_64-linux-gnu")
 	for _, name := range libs {
 		if filepath.Base(name) != name {
@@ -114,7 +124,7 @@ func runtimeELF(path string, files map[string]string) error {
 		for _, dir := range dirs {
 			candidate := filepath.Join(dir, name)
 			if _, e := os.Stat(candidate); e == nil {
-				if e = runtimeELF(candidate, files); e != nil {
+				if e = runtimeELFWithInterpreter(candidate, files, interpreterDir); e != nil {
 					return e
 				}
 				found = true
