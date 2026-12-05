@@ -241,6 +241,11 @@ jobs:
         with:
           go-version-file: ryoku/hub/backend/go.mod
 
+      - name: Install card media test dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y bubblewrap webp ffmpeg
+
       - name: Build, vet, and test
         shell: bash
         working-directory: ryoku/hub/backend
