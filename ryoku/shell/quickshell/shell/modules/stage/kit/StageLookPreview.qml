@@ -79,6 +79,7 @@ Item {
         boxH: 0.8
         grow: preview.look === "curtain" ? "down" : "up"
         spin: preview.spin
+        phase: preview.time
     }
 
     AuraField {

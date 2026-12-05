@@ -146,6 +146,7 @@ Item {
         tiltX: root.cfg.tiltX
         tiltY: root.cfg.tiltY
         spin: motion.spinDeg
+        phase: motion.phase
         flipped: root.cfg.mirror
     }
 

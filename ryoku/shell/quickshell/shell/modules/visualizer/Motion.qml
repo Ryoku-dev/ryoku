@@ -40,6 +40,7 @@ Item {
     readonly property real fade: motion.wantIdleWave ? 1
         : Math.max(0, Math.min(1, (motion.activity - 0.02) / 0.25))
     property real spinDeg: 0
+    property real phase: 0
 
     property real activity: 0
     property real idlePhase: 0
@@ -64,8 +65,8 @@ Item {
     property real demoTime: 0
     readonly property bool wantIdleWave: motion.cfg.idleWave && !motion.hardFrozen
     readonly property bool wantSpin: motion.cfg.spin !== 0 && !motion.hardFrozen
-    readonly property bool wantPeaks: motion.cfg.peaks
-        && (motion.style === "bars" || motion.style === "segments")
+    readonly property bool wantPeaks: motion.style === "sparks"
+        || (motion.cfg.peaks && (motion.style === "bars" || motion.style === "segments" || motion.style === "frame"))
     property bool idleSettled: false
     readonly property bool animating: motion.sourceSounding || motion.demoing || motion.activity > 0.02
         || (motion.wantIdleWave ? !motion.idleSettled : motion.maxLevel > 0.004)
@@ -148,6 +149,8 @@ Item {
             * (1 - Math.exp(-dt / (goal > motion.activity ? 0.05 : 1.1)));
         if (motion.wantIdleWave && motion.sourceSounding)
             motion.idlePhase += dt * (Math.PI * 2 / 6);
+        if (motion.sourceSounding || motion.demoing || motion.activity > 0.02)
+            motion.phase += dt;
         if (motion.wantSpin && (motion.sourceSounding || motion.demoing))
             motion.spinDeg = (motion.spinDeg + dt * motion.cfg.spin) % 360;
 

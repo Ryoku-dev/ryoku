@@ -31,10 +31,10 @@ Column {
     readonly property var inst: VizCfg.Config.instance
     readonly property string sid: VizCfg.Config.styleId
     readonly property bool aura: VizCfg.Config.isAura
-    readonly property bool shapeSet: ["bars", "split", "dots", "segments", "frame", "radial", "spiral"].indexOf(opts.sid) >= 0
-    readonly property bool growSet: ["bars", "split", "dots", "segments", "wave", "ribbon", "curtain", "line"].indexOf(opts.sid) >= 0
-    readonly property bool polarSet: ["radial", "orb", "spiral"].indexOf(opts.sid) >= 0
-    readonly property bool bloomSet: ["bars", "split", "dots", "segments", "wave", "ribbon", "curtain", "line", "frame", "radial", "orb", "spiral"].indexOf(opts.sid) >= 0
+    readonly property bool shapeSet: ["bars", "split", "dots", "segments", "helix", "sparks", "frame", "radial", "spiral", "petals"].indexOf(opts.sid) >= 0
+    readonly property bool growSet: ["bars", "split", "dots", "segments", "wave", "ribbon", "curtain", "line", "helix", "sparks"].indexOf(opts.sid) >= 0
+    readonly property bool polarSet: ["radial", "orb", "spiral", "petals"].indexOf(opts.sid) >= 0
+    readonly property bool bloomSet: ["bars", "split", "dots", "segments", "wave", "ribbon", "curtain", "line", "helix", "sparks", "frame", "radial", "orb", "spiral", "petals"].indexOf(opts.sid) >= 0
     readonly property bool segSet: opts.sid === "segments"
     readonly property bool reflSet: opts.growSet && opts.inst.grow === "up"
     // The framed screen's proportions while the Stage Editor is open, else
