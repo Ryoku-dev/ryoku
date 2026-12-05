@@ -271,7 +271,12 @@ stamp_standalone_release \
 	printf 'export RYOKU_NAME=%q\n' "$RYOKU_NAME"
 } >> "$VP/etc/conf"
 # xbps-src needs etc/virtual even when the provider is built in the same run.
-printf '%s\n' 'ryoku-desktop-compositor ryoku-desktop-niri' >> "$VP/etc/virtual"
+# It reads etc/virtual only when that file is non-empty and falls back to
+# etc/defaults.virtual otherwise, so seed the defaults before appending: a
+# one-line file would hide every default and break the rest of the cascade.
+[[ -s "$VP/etc/virtual" ]] || cp "$VP/etc/defaults.virtual" "$VP/etc/virtual"
+grep -qxF 'ryoku-desktop-compositor ryoku-desktop-niri' "$VP/etc/virtual" \
+	|| printf '%s\n' 'ryoku-desktop-compositor ryoku-desktop-niri' >> "$VP/etc/virtual"
 log "Bootstrapping the pinned xbps-src masterdir"
 (
 	cd "$VP"
