@@ -369,8 +369,11 @@ void main() {
         int i = bandAt(along);
         float lvv = lvAt(i);
         float pkv = max(lvv, pkAt(i));
-        float len = max(minLen, maxLen * lvv);
-        float peakY = max(len, maxLen * pkv);
+        // across is a distance from the middle when centred, so only half the
+        // box is available in that direction.
+        float room = centred ? maxLen * 0.5 : maxLen;
+        float len = max(minLen, room * lvv);
+        float peakY = max(len, room * pkv);
         float ci = (float(i) + 0.5) * slot;
         float dx = alongPx - ci;
         tRamp = float(i) / max(bands - 1.0, 1.0);
