@@ -28,7 +28,7 @@ func FlathubApplications(items []metadata.FlathubSearchApp) []model.Application 
 			continue
 		}
 		variants := make(map[model.Distro][]model.Variant, len(model.SupportedDistros()))
-		for _, distro := range model.SupportedDistros() {
+		for _, distro := range append(model.SupportedDistros(), model.DistroUnknown) {
 			variants[distro] = []model.Variant{{
 				Kind:        model.ProviderFlatpak,
 				Package:     appID,
@@ -61,6 +61,11 @@ func LoadFlathubCache() ([]model.Application, int, bool) {
 	var cache flathubCache
 	if json.Unmarshal(data, &cache) != nil || cache.Version != flathubCacheVersion || len(cache.Apps) == 0 {
 		return nil, 0, false
+	}
+	for i := range cache.Apps {
+		if len(cache.Apps[i].Variants[model.DistroUnknown]) == 0 && len(cache.Apps[i].Variants[model.DistroArch]) > 0 {
+			cache.Apps[i].Variants[model.DistroUnknown] = cache.Apps[i].Variants[model.DistroArch]
+		}
 	}
 	return cache.Apps, cache.Total, true
 }

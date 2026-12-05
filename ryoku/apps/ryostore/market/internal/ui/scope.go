@@ -240,6 +240,24 @@ func providerMatchesHost(d model.Distro, kind model.ProviderKind) bool {
 }
 
 func (a *App) visibleSources() []sourceFilter {
+	if a.nixMarket() {
+		var out []sourceFilter
+		for _, source := range sourceFilters {
+			switch source.ID {
+			case "all", "nix-profile", "nix-flake":
+				out = append(out, source)
+			case "nix-config", "appimage", "upstream":
+				if a.host.Distro == model.DistroNixOS {
+					out = append(out, source)
+				}
+			case "flatpak":
+				if a.state.Data.ShowFlatpakSearch {
+					out = append(out, source)
+				}
+			}
+		}
+		return out
+	}
 	if a.state.Data.ShowFlatpakSearch {
 		return []sourceFilter{sourceFilters[0], sourceFilters[4]}
 	}
@@ -247,6 +265,19 @@ func (a *App) visibleSources() []sourceFilter {
 }
 
 func (a *App) browseProviders() []model.ProviderKind {
+	if a.state != nil && a.state.Data.SoftwareMode == "desktop" {
+		return []model.ProviderKind{"unavailable"}
+	}
+	if a.nixMarket() {
+		kinds := []model.ProviderKind{model.ProviderNixProfile, model.ProviderNixFlake}
+		if a.host.Distro == model.DistroNixOS {
+			kinds = append(kinds, model.ProviderNixConfig, model.ProviderAppImage, model.ProviderUpstream)
+		}
+		if a.state.Data.ShowFlatpakSearch {
+			kinds = append(kinds, model.ProviderFlatpak)
+		}
+		return kinds
+	}
 	if a.state.Data.ShowFlatpakSearch {
 		return []model.ProviderKind{model.ProviderFlatpak}
 	}

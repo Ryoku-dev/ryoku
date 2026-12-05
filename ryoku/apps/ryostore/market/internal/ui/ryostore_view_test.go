@@ -95,7 +95,8 @@ func TestStoreCatalogueOnlyShowsFullSubshells(t *testing.T) {
 	}}
 	v.results <- storeResult{catalog: &catalog}
 	v.consume()
-	if len(v.catalog.Items) != 2 || v.catalog.Items[0].ID != "desktop" || v.catalog.Items[1].ID != "custom" {
+	visible := marketItems(v.catalog.Items, "subshells")
+	if len(visible) != 2 || visible[0].ID != "desktop" || visible[1].ID != "custom" {
 		t.Fatalf("visible items: %#v", v.catalog.Items)
 	}
 	for _, section := range []string{"docks", "barstyles", "decor", "launchers", "unknown"} {

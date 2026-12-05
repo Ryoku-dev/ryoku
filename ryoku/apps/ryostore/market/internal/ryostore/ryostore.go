@@ -37,6 +37,9 @@ type Category struct {
 	Error          string `json:"error,omitempty"`
 }
 type Item struct {
+	MarketPart              string                   `json:"-"`
+	MarketReadOnly          bool                     `json:"-"`
+	MarketWholeDesktop      bool                     `json:"-"`
 	ID                      string                   `json:"id"`
 	Category                string                   `json:"category"`
 	Source                  string                   `json:"source"`

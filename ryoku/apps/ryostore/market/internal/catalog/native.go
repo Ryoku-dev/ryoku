@@ -329,7 +329,7 @@ func nixPackagesToApps(packages []repoPackage) []model.Application {
 	apps := make([]model.Application, 0, len(ranked))
 	for _, pkg := range ranked {
 		variants := make(map[model.Distro][]model.Variant, len(model.SupportedDistros()))
-		for _, distro := range model.SupportedDistros() {
+		for _, distro := range append(model.SupportedDistros(), model.DistroUnknown) {
 			profile := model.Variant{
 				Kind: model.ProviderNixProfile, Package: pkg.Package, ProfileName: pkg.Name, Label: "Nixpkgs",
 				Version: pkg.Version, Official: true,

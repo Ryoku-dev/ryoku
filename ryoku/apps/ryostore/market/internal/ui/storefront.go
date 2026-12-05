@@ -48,9 +48,9 @@ func (a *App) curatedApps(ids []string) []model.Application {
 	apps := make([]model.Application, 0, len(ids))
 	for _, id := range ids {
 		if item, ok := a.catalog.App(id); ok {
-			visible := item.Ecosystem != nil
+			visible := item.Ecosystem != nil && (a.state == nil || a.state.Data.SoftwareMode != "flatpak")
 			for _, variant := range item.Variants[a.selected] {
-				if variant.Kind != model.ProviderFlatpak || a.state.Data.ShowFlatpakSearch {
+				if a.marketProviderAllowed(variant.Kind) && (variant.Kind != model.ProviderFlatpak || a.state.Data.ShowFlatpakSearch) {
 					visible = true
 					break
 				}
@@ -339,8 +339,24 @@ func (a *App) softwareRow(gtx layout.Context, item model.Application) layout.Dim
 }
 
 func (a *App) navigate(view string) {
-	if view == viewBrowse && !a.state.Data.ShowFlatpakSearch {
+	if a.welcome && view != viewWelcome {
+		return
+	}
+	if !a.customisationsAvailable() && view == viewRyostore {
+		view = viewBrowse
+	}
+	if !a.applicationsAvailable() && (view == viewInstalled || view == viewUpdates || view == viewDiscover) {
 		view = viewRyostore
+	}
+	if view == viewBrowse && !a.applicationsAvailable() {
+		view = viewRyostore
+	}
+	if a.view == viewRyostore && a.ryostoreView != nil && a.ryostoreView.busy && view != viewRyostore {
+		return
+	}
+	if a.win != nil && a.nixMarket() && view == viewBrowse && !a.softwareStarted {
+		a.softwareStarted = true
+		a.startNixCatalogRefresh()
 	}
 	a.motionFrom = a.view
 	a.motionStart = time.Now()

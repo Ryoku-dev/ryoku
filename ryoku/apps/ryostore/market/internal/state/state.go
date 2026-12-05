@@ -31,11 +31,13 @@ type Appearance struct {
 }
 
 type Data struct {
-	WelcomeDone       bool               `json:"welcome_done,omitempty"`
-	Appearance        Appearance         `json:"appearance,omitempty"`
-	PreferredProvider model.ProviderKind `json:"preferred_provider,omitempty"`
-	ShowFlatpakSearch bool               `json:"show_flatpak_search,omitempty"`
-	Transactions      []Transaction      `json:"transactions,omitempty"`
+	SoftwareMode       string             `json:"software_mode,omitempty"`
+	HideCustomisations bool               `json:"hide_customisations,omitempty"`
+	WelcomeDone        bool               `json:"welcome_done,omitempty"`
+	Appearance         Appearance         `json:"appearance,omitempty"`
+	PreferredProvider  model.ProviderKind `json:"preferred_provider,omitempty"`
+	ShowFlatpakSearch  bool               `json:"show_flatpak_search,omitempty"`
+	Transactions       []Transaction      `json:"transactions,omitempty"`
 }
 
 type Store struct {
