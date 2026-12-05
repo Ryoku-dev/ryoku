@@ -125,7 +125,10 @@ libusb	libusb1	optional
 libva	libva	desktop	
 libvirt	libvirt	optional	
 libwebp-utils	libwebp-tools	desktop	
+libx11	libX11	desktop	Existing desktop runtime dependency.
 libxcb	libxcb	desktop	
+libxcursor	libXcursor	desktop	Existing desktop runtime dependency.
+libxfixes	libXfixes	desktop	Existing desktop runtime dependency.
 libxkbcommon	libxkbcommon	desktop	
 libyuv	libyuv	desktop	
 limine	-	system	Fedora boots Ryoku through GRUB, not Limine.
