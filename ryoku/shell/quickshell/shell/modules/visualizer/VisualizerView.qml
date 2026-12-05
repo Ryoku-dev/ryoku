@@ -142,6 +142,7 @@ Item {
         tiltX: root.cfg.tiltX
         tiltY: root.cfg.tiltY
         spin: motion.spinDeg
+        phase: motion.phase
     }
 
     // The edge field: one pass over the whole screen, lit by the same wallpaper

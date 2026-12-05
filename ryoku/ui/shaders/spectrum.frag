@@ -32,7 +32,8 @@ layout(std140, binding = 0) uniform buf {
     vec2 origin;
 
     float style;     // 0 bars 1 split 2 dots 3 segments 4 wave 5 ribbon
-                     // 6 curtain 7 line 8 frame 9 radial 10 orb 11 spiral
+                     // 6 curtain 7 line 8 helix 9 sparks 10 frame
+                     // 11 radial 12 orb 13 spiral 14 petals
     float posMode;   // 0 bottom 1 top 2 center 3 left 4 right
     float bands;
     float maxLen;
@@ -54,6 +55,7 @@ layout(std140, binding = 0) uniform buf {
     float energy;
     float fade;
     float aa;
+    float phase;
 };
 
 const float TAU = 6.28318530718;
@@ -173,8 +175,8 @@ void main() {
         axisLen = cw;
     }
 
-    bool polar = st >= 9;
-    bool frame = st == 8;
+    bool polar = st >= 11;
+    bool frame = st == 10;
     bool centred = (pm == 2 && st != 6) || st == 1;
     float signedAcross = polar ? 0.0
         : ((pm == 3 || pm == 4) ? cpx.x - cw * 0.5 : ch * 0.5 - cpx.y);
@@ -319,6 +321,90 @@ void main() {
         float bl = abs(p.y - base) - max(0.6, aa * 0.7);
         extraA += (1.0 - smoothstep(-aa, aa, bl)) * 0.16 * energy;
     } else if (st == 8) {
+        // dual helix: two intertwined phase-shifted strands with beat-lit rungs
+        float yMid = centred ? 0.0 : maxLen * 0.5;
+        vec2 p = vec2(alongPx, centred ? signedAcross : across);
+        float cycles = 2.5;
+        float phShift = phase * 1.6;
+        float dt = 1.0 / max(axisLen * 0.25, 16.0);
+        float l0 = lvSmooth(along - dt);
+        float l1 = lvSmooth(along);
+        float l2 = lvSmooth(along + dt);
+        float a0 = max(minLen * 0.6, maxLen * 0.44 * (0.20 + 0.80 * l0));
+        float a1 = max(minLen * 0.6, maxLen * 0.44 * (0.20 + 0.80 * l1));
+        float a2 = max(minLen * 0.6, maxLen * 0.44 * (0.20 + 0.80 * l2));
+        float t0 = (along - dt) * TAU * cycles + phShift;
+        float t1 = along * TAU * cycles + phShift;
+        float t2 = (along + dt) * TAU * cycles + phShift;
+        float wStrand = max(1.4, maxLen * (0.012 + 0.022 * thickness));
+        float x0 = (along - dt) * axisLen;
+        float x2 = (along + dt) * axisLen;
+        float dA = min(segDist(p, vec2(x0, yMid + a0 * sin(t0)), vec2(alongPx, yMid + a1 * sin(t1))),
+                       segDist(p, vec2(alongPx, yMid + a1 * sin(t1)), vec2(x2, yMid + a2 * sin(t2)))) - wStrand;
+        float dB = min(segDist(p, vec2(x0, yMid - a0 * sin(t0)), vec2(alongPx, yMid - a1 * sin(t1))),
+                       segDist(p, vec2(alongPx, yMid - a1 * sin(t1)), vec2(x2, yMid - a2 * sin(t2)))) - wStrand;
+        float rungs = clamp(floor(bands * 0.5), 8.0, 64.0);
+        float ri = clamp(floor(along * rungs), 0.0, rungs - 1.0);
+        float xr = (ri + 0.5) / rungs;
+        float lvR = lvAt(bandAt(xr));
+        float ampR = max(minLen * 0.6, maxLen * 0.44 * (0.20 + 0.80 * lvR));
+        float thR = xr * TAU * cycles + phShift;
+        float yRA = yMid + ampR * sin(thR);
+        float yRB = yMid - ampR * sin(thR);
+        float rungW = max(0.9, wStrand * 0.62);
+        float dRung = segDist(p, vec2(xr * axisLen, yRA), vec2(xr * axisLen, yRB)) - rungW;
+        extraA += (1.0 - smoothstep(-aa, aa, dRung)) * (0.24 + 0.52 * lvR);
+        if (capR > wStrand * 0.8) {
+            float nodeR = wStrand * 1.35;
+            float dNodes = min(length(p - vec2(xr * axisLen, yRA)), length(p - vec2(xr * axisLen, yRB))) - nodeR;
+            extraA += (1.0 - smoothstep(-aa, aa, dNodes)) * (0.35 + 0.45 * lvR);
+        }
+        float frontA = cos(t1);
+        sd = min(dA, dB);
+        fillA = (dA < dB) ? (0.76 + 0.24 * frontA) : (0.76 - 0.24 * frontA);
+        lift = clamp(abs(p.y - yMid) / max(a1, 1.0), 0.0, 1.0);
+        hot = l1;
+    } else if (st == 9) {
+        // sparks: rising embers drifting toward a glowing peak spark per band
+        int i = bandAt(along);
+        float lvv = lvAt(i);
+        float pkv = max(lvv, pkAt(i));
+        // across is a distance from the middle when centred, so only half the
+        // box is available in that direction.
+        float room = centred ? maxLen * 0.5 : maxLen;
+        float len = max(minLen, room * lvv);
+        float peakY = max(len, room * pkv);
+        float ci = (float(i) + 0.5) * slot;
+        float dx = alongPx - ci;
+        tRamp = float(i) / max(bands - 1.0, 1.0);
+        hot = pkv;
+        float rPeak = max(1.6, barW * (0.28 + 0.24 * pkv));
+        bool roundSpark = capR > barW * 0.25;
+        sd = roundSpark
+            ? (length(vec2(dx, across - peakY)) - rPeak)
+            : ((abs(dx) + abs(across - peakY)) * 0.7071 - rPeak);
+        lift = 1.0;
+        float wakeW = max(1.0, barW * 0.22);
+        float inSpan = smoothstep(0.0, max(2.0, minLen), across)
+                     * (1.0 - smoothstep(peakY - 2.0, peakY + 1.0, across));
+        extraA += exp(-abs(dx) / wakeW) * inSpan
+                * clamp(across / max(peakY, 1.0), 0.0, 1.0) * (0.14 + 0.28 * pkv);
+        for (int k = 0; k < 4; k++) {
+            float h1 = hash12(vec2(float(i) + 1.0, float(k) + 0.5));
+            float h2 = hash12(vec2(float(i) * 3.1, float(k) * 7.3 + 2.1));
+            float life = fract(phase * (0.55 + 0.45 * h1) + h2);
+            float ey = mix(minLen * 0.5, max(peakY, len + 2.0), life);
+            float ex = ci + (h1 - 0.5) * barW * 0.75 * sin(life * PI + h2 * TAU);
+            float er = max(1.0, rPeak * (0.58 - 0.30 * life) * (0.4 + 0.6 * lvv));
+            float de = roundSpark
+                ? (length(vec2(alongPx - ex, across - ey)) - er)
+                : ((abs(alongPx - ex) + abs(across - ey)) * 0.7071 - er);
+            float fadeLife = sin(PI * life) * (0.35 + 0.65 * max(lvv, pkv));
+            extraA += (1.0 - smoothstep(-aa, aa, de)) * fadeLife * 0.85;
+            if (glowAmt > 0.0)
+                extraA += exp(-max(de, 0.0) / max(glowPx * 0.4, 1.0)) * 0.20 * glowAmt * fadeLife;
+        }
+    } else if (st == 10) {
         // the frame: a full ring of bars around the whole screen's edge, packed
         // with a small gap and each grown inward to its own height, so it reads
         // as a bar spectrum wrapped around the display.
@@ -356,7 +442,7 @@ void main() {
                                  vec2(barWp * 0.46, capH * 0.5), capH * 0.5);
             extraA += (1.0 - smoothstep(-aa, aa, sdp)) * 0.85;
         }
-    } else if (st == 9) {
+    } else if (st == 11) {
         vec2 q = px - origin;
         float d = length(q);
         float a01 = fract((atan(q.y, q.x) + spinRad + PI * 0.5) / TAU + 1.0);
@@ -377,7 +463,7 @@ void main() {
         float ringW = max(1.2, shapeW * 0.22);
         float ring = abs(d - r0 * (1.0 + 0.08 * energy)) - ringW;
         extraA += (1.0 - smoothstep(-aa, aa, ring)) * 0.45;
-    } else if (st == 10) {
+    } else if (st == 12) {
         vec2 q = px - origin;
         float d = length(q);
         float a01 = fract((atan(q.y, q.x) + spinRad + PI * 0.5) / TAU + 1.0);
@@ -405,7 +491,7 @@ void main() {
             extraA += (1.0 - smoothstep(-aa, aa, ripple)) * (0.30 - 0.08 * float(rg));
         }
         extraA += exp(-d / max(r0 * 0.30, 2.0)) * (0.10 + 0.25 * energy);
-    } else {
+    } else if (st == 13) {
         vec2 q = px - origin;
         float d = length(q);
         float a01 = fract((atan(q.y, q.x) + spinRad + PI * 0.5) / TAU + 1.0);
@@ -435,6 +521,61 @@ void main() {
         tRamp = bestT;
         hot = bestL;
         lift = clamp((d - r0) / max(rMax, 1.0), 0.0, 1.0);
+    } else {
+        // starburst / petals: two alternating symmetric petal layers around a pulsing core
+        vec2 q = px - origin;
+        float d = length(q);
+        float a01 = fract((atan(q.y, q.x) + spinRad + PI * 0.5) / TAU + 1.0);
+        // Two alternating rings, so each ring carries half the chosen count:
+        // the control value is the total petals the flower shows.
+        float P = clamp(floor(bands * 0.5), 1.0, 64.0);
+        bool roundedPetals = capR > shapeW * 0.25;
+
+        float cell1 = a01 * P;
+        float pi1 = floor(cell1);
+        float pf1 = (fract(cell1) - 0.5) * 2.0;
+        float ac1 = (pi1 + 0.5) / P;
+        float lv1 = lvSmooth(ac1);
+        float pLen1 = max(minLen * 2.0, rMax * (0.28 + 0.72 * lv1));
+        float t1 = clamp((d - r0) / max(pLen1, 1.0), 0.0, 1.0);
+        float prof1 = roundedPetals
+            ? pow(max(0.0, sin(PI * t1)), 0.65) * (0.55 + 0.42 * thickness)
+            : (1.0 - t1) * (0.45 + 0.45 * thickness);
+        float halfArc1 = 0.5 * TAU * max(d, r0) / P;
+        float arcOff1 = abs(pf1) * halfArc1;
+        float sdOuter = (d < r0) ? (r0 - d)
+            : ((d > r0 + pLen1) ? length(vec2(arcOff1, d - (r0 + pLen1)))
+                                : max(arcOff1 - prof1 * halfArc1, d - (r0 + pLen1)));
+
+        float rBase2 = r0 * 0.85;
+        float cell2 = fract(a01 + 0.5 / P) * P;
+        float pi2 = floor(cell2);
+        float pf2 = (fract(cell2) - 0.5) * 2.0;
+        float ac2 = fract((pi2 + 0.5) / P);
+        float lv2 = lvSmooth(ac2);
+        float pLen2 = max(minLen * 1.5, rMax * 0.64 * (0.24 + 0.76 * lv2));
+        float t2 = clamp((d - rBase2) / max(pLen2, 1.0), 0.0, 1.0);
+        float prof2 = roundedPetals
+            ? pow(max(0.0, sin(PI * t2)), 0.65) * (0.48 + 0.38 * thickness)
+            : (1.0 - t2) * (0.40 + 0.38 * thickness);
+        float halfArc2 = 0.5 * TAU * max(d, rBase2) / P;
+        float arcOff2 = abs(pf2) * halfArc2;
+        float sdInner = (d < rBase2) ? (rBase2 - d)
+            : ((d > rBase2 + pLen2) ? length(vec2(arcOff2, d - (rBase2 + pLen2)))
+                                    : max(arcOff2 - prof2 * halfArc2, d - (rBase2 + pLen2)));
+
+        sd = min(sdOuter, sdInner);
+        tRamp = a01;
+        hot = max(lv1, lv2);
+        lift = clamp((d - rBase2) / max(rMax, 1.0), 0.0, 1.0);
+        fillA = 0.32 + 0.30 * hot;
+        float rimOuter = abs(sdOuter) - max(1.1, aa * 1.3);
+        float rimInner = abs(sdInner) - max(0.9, aa * 1.1);
+        extraA += (1.0 - smoothstep(-aa, aa, rimOuter)) * 0.82;
+        extraA += (1.0 - smoothstep(-aa, aa, rimInner)) * 0.48;
+        float ring = abs(d - rBase2 * (1.0 + 0.08 * energy)) - max(1.1, aa * 1.2);
+        extraA += (1.0 - smoothstep(-aa, aa, ring)) * 0.55;
+        extraA += exp(-d / max(r0 * 0.32, 2.0)) * (0.14 + 0.30 * energy);
     }
 
     float body = 1.0 - smoothstep(-aa, aa, sd);
