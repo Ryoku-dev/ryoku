@@ -39,7 +39,12 @@ QtObject {
     readonly property bool mirrorApplies: !item.isPolar && !item.isAura && item.styleId !== "frame"
 
     readonly property string shape:  "" + item.val("shape", "rounded")
-    readonly property int bars:      Math.max(16, Math.min(128, Math.round(item.val("bars", 64))))
+    // Petals may be sparse where a band look cannot: the petal count is free to
+    // fall to four, so the editor and Motion read back the value they set.
+    readonly property int bars: {
+        var low = item.styleId === "petals" ? 4 : 16;
+        return Math.max(low, Math.min(128, Math.round(item.val("bars", 64))));
+    }
     readonly property real thickness: item.val("thickness", 0.58)
     readonly property real bloom:    item.val("bloom", 0.6)
     readonly property real reflection: item.val("reflection", 0.1)
