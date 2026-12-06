@@ -23,7 +23,16 @@ type uOutput struct {
 	Enabled         bool    `json:"enabled"`
 	Transform       string  `json:"transform"`
 	VRR             *bool   `json:"adaptive_sync"`
-	Modes           []struct {
+	// EDID identity and physical size. Without them doctor reads every
+	// external output as a phantom, since an empty EDID and a zero size are
+	// exactly what a ghost connector reports.
+	Make     string `json:"make"`
+	Model    string `json:"model"`
+	Physical struct {
+		Width  int `json:"width"`
+		Height int `json:"height"`
+	} `json:"physical_size"`
+	Modes []struct {
 		Width      int  `json:"width"`
 		Height     int  `json:"height"`
 		RefreshMHz int  `json:"refresh_mhz"`
@@ -38,23 +47,21 @@ type uWorkspace struct {
 	Index       int    `json:"index"`
 	Active      bool   `json:"active"`
 	WindowCount int    `json:"window_count"`
-	Layout      string `json:"layout"`
 }
 
 type uWindow struct {
-	ID         string `json:"id"`
-	AppID      string `json:"app_id"`
-	Title      string `json:"title"`
-	Workspace  string `json:"workspace"`
-	Output     string `json:"output"`
-	Pid        int    `json:"pid"`
-	X          int    `json:"x"`
-	Y          int    `json:"y"`
-	W          int    `json:"w"`
-	H          int    `json:"h"`
-	Floating   bool   `json:"floating"`
-	Focused    bool   `json:"focused"`
-	Fullscreen bool   `json:"fullscreen"`
+	ID        string `json:"id"`
+	AppID     string `json:"app_id"`
+	Title     string `json:"title"`
+	Workspace string `json:"workspace"`
+	Output    string `json:"output"`
+	Pid       int    `json:"pid"`
+	X         int    `json:"x"`
+	Y         int    `json:"y"`
+	W         int    `json:"w"`
+	H         int    `json:"h"`
+	Floating  bool   `json:"floating"`
+	Focused   bool   `json:"focused"`
 }
 
 type uState struct {
@@ -63,14 +70,18 @@ type uState struct {
 	Windows    []uWindow    `json:"windows"`
 }
 
-func outputsOf(s uState) []wm.Output {
+// outputsOf renders the output list. full adds rotation, VRR and the physical
+// modes the display editor sizes tiles from; a watch frame leaves them out, as
+// the seam requires, so a frame never carries editor detail a consumer would
+// then treat as a full read.
+func outputsOf(s uState, full bool) []wm.Output {
 	out := make([]wm.Output, 0, len(s.Outputs))
 	for _, o := range s.Outputs {
 		v := wm.Output{
 			Name: o.Name, Width: o.LogicalSize.Width, Height: o.LogicalSize.Height,
 			Scale: o.Scale, Focused: o.Focused, ActiveWorkspace: o.ActiveWorkspace,
 			X: o.Position.X, Y: o.Position.Y, Disabled: !o.Enabled,
-			Transform: transformOf(o.Transform),
+			Make: o.Make, Model: o.Model, PhysicalWidth: o.Physical.Width,
 		}
 		// A workspaces event is newer than the last outputs event.
 		for _, w := range s.Workspaces {
@@ -78,6 +89,11 @@ func outputsOf(s uState) []wm.Output {
 				v.ActiveWorkspace = w.ID
 			}
 		}
+		if !full {
+			out = append(out, v)
+			continue
+		}
+		v.Transform = transformOf(o.Transform)
 		if o.VRR != nil {
 			v.VRR = *o.VRR
 		}
@@ -112,9 +128,11 @@ func transformOf(name string) int {
 func workspacesOf(s uState) []wm.Workspace {
 	out := make([]wm.Workspace, 0, len(s.Workspaces))
 	for _, w := range s.Workspaces {
+		// Layout stays empty: this provider does not claim CapTiledLayout, so
+		// a consumer gating on it must not read a value it cannot act on.
 		out = append(out, wm.Workspace{
 			ID: w.ID, Name: w.Name, Output: w.Output, Index: w.Index,
-			Active: w.Active, Windows: w.WindowCount, Layout: w.Layout,
+			Active: w.Active, Windows: w.WindowCount,
 		})
 	}
 	return out
@@ -175,7 +193,7 @@ func runState() error {
 		return err
 	}
 	return json.NewEncoder(stdout).Encode(wm.Snapshot{
-		FocusedOutput: focusedOutput(s), Outputs: outputsOf(s),
+		FocusedOutput: focusedOutput(s), Outputs: outputsOf(s, true),
 		Workspaces: workspacesOf(s), Windows: windowsOf(s),
 	})
 }

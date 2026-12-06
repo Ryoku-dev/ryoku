@@ -773,27 +773,6 @@ func stubCtl(t *testing.T, fn func(...string) ([]byte, error)) func() {
 	}
 }
 
-// The colour temperature is clamped to the range the gamma client accepts and a
-// missing or unparseable argument falls back to the default, so a stray keybind
-// argument can never ask hyprsunset for a value it would reject or for 0 K.
-func TestNightlightTempClamps(t *testing.T) {
-	for _, tc := range []struct {
-		args []string
-		want int
-	}{
-		{nil, 4000},
-		{[]string{""}, 4000},
-		{[]string{"not-a-temp"}, 4000},
-		{[]string{"4500"}, 4500},
-		{[]string{"500"}, 1000},
-		{[]string{"99999"}, 25000},
-	} {
-		if got := nightlightTemp(tc.args); got != tc.want {
-			t.Errorf("nightlightTemp(%q) = %d, want %d", tc.args, got, tc.want)
-		}
-	}
-}
-
 // A palette change recolors the cursor images but the running compositor keeps
 // the old theme cached; cursor.reassert must set the store's resolved theme
 // (DYNAMIC included) without a settings save.

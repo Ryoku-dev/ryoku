@@ -15,8 +15,17 @@ type event struct {
 	Data  json.RawMessage `json:"data"`
 }
 
+// eventFamilies are the nine subscribable families the compositor's ipc.h
+// defines, in bit order. All are requested so the stream matches the
+// compositor's own contract surface; the switch below maps the five the seam
+// has a frame for, and ignores the rest until one exists.
+var eventFamilies = []string{
+	"theme", "overview", "keyboard_layout", "windows", "workspaces",
+	"submap", "screencast", "layers", "outputs",
+}
+
 func runWatch() error {
-	conn, err := subscribe([]string{"windows", "workspaces", "outputs", "overview", "keyboard_layout"})
+	conn, err := subscribe(eventFamilies)
 	if err != nil {
 		return err
 	}
@@ -29,7 +38,7 @@ func runWatch() error {
 	haveOutputs := err == nil
 	if haveOutputs {
 		frames := []wm.Frame{
-			{Kind: wm.FrameOutputs, Outputs: outputsOf(state)},
+			{Kind: wm.FrameOutputs, Outputs: outputsOf(state, false)},
 			{Kind: wm.FrameWorkspaces, Workspaces: workspacesOf(state)},
 			{Kind: wm.FrameWindows, Windows: windowsOf(state)},
 		}
@@ -68,7 +77,7 @@ func runWatch() error {
 		case "outputs":
 			if json.Unmarshal(ev.Data, &state.Outputs) == nil {
 				haveOutputs = true
-				if err := emit(wm.Frame{Kind: wm.FrameOutputs, Outputs: outputsOf(state)}); err != nil {
+				if err := emit(wm.Frame{Kind: wm.FrameOutputs, Outputs: outputsOf(state, false)}); err != nil {
 					return err
 				}
 				if focus := focusedOutput(state); focus != "" {
@@ -92,7 +101,7 @@ func runWatch() error {
 				// workspace-first stream would publish an empty frame that tells
 				// consumers all outputs disappeared.
 				if haveOutputs {
-					if err := emit(wm.Frame{Kind: wm.FrameOutputs, Outputs: outputsOf(state)}); err != nil {
+					if err := emit(wm.Frame{Kind: wm.FrameOutputs, Outputs: outputsOf(state, false)}); err != nil {
 						return err
 					}
 				}
