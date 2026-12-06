@@ -46,12 +46,16 @@ Requires:       gpu-screen-recorder
 Requires:       wl-clip-persist
 Requires:       ryoku-cursor-material
 Requires:       xorg-x11-server-Xwayland
-Requires:       wayland
+Requires:       libwayland-client
+Requires:       libwayland-cursor
+Requires:       libwayland-egl
+Requires:       libwayland-server
 Requires:       libxkbcommon
 Requires:       libX11
 Requires:       libxcb
 Requires:       libXcursor
 Requires:       libXfixes
+Requires:       libglvnd
 Requires:       libglvnd-egl
 Requires:       vulkan-loader
 Requires:       qt6-qtwayland
