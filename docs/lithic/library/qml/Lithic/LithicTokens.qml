@@ -204,7 +204,7 @@ QtObject {
         readonly property int placardRise: 8
         readonly property int placardStackCount: 3
         readonly property int placardStackGap: 8
-        readonly property real placardSwell: 0.26
+        readonly property real placardSwellRatio: 0.26
         readonly property int placardTrailingInset: 8
         readonly property int placardWidthMax: 560
         readonly property int plaqueGap: 8

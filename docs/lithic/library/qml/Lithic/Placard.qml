@@ -25,7 +25,7 @@ T.Popup {
     readonly property bool _moving: visible && !previewOpen && _t < 1
     readonly property real _rise: _moving ? _swell.rise : 0
     readonly property real _shownFrom: _moving
-        ? _swell.hidden * height + Math.max(0, -_swell.bow) * LithicTokens.size.placardSwell * height / 2
+        ? _swell.hidden * height + Math.max(0, -_swell.bow) * LithicTokens.size.placardSwellRatio * height / 2
         : 0
 
     signal actionTriggered()
@@ -119,7 +119,7 @@ T.Popup {
             fill: Lithic.sel
             path: root._moving
                   ? Spatial.swell(width, height, LithicTokens.cut.placard * plane._scale, root._swell.hidden,
-                                  root._swell.bow * LithicTokens.size.placardSwell)
+                                  root._swell.bow * LithicTokens.size.placardSwellRatio)
                   : ""
         }
     }

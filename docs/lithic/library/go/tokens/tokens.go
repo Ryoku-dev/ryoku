@@ -165,7 +165,7 @@ const (
 	SizePlacardRise                = 8
 	SizePlacardStackCount          = 3
 	SizePlacardStackGap            = 8
-	SizePlacardSwell               = 0.26
+	SizePlacardSwellRatio          = 0.26
 	SizePlacardTrailingInset       = 8
 	SizePlacardWidthMax            = 560
 	SizePlaqueGap                  = 8

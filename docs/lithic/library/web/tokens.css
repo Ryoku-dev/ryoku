@@ -148,7 +148,7 @@
   --lithic-size-placard-rise: 8px;
   --lithic-size-placard-stack-count: 3;
   --lithic-size-placard-stack-gap: 8px;
-  --lithic-size-placard-swell: 0.26px;
+  --lithic-size-placard-swell-ratio: 0.26;
   --lithic-size-placard-trailing-inset: 8px;
   --lithic-size-placard-width-max: 560px;
   --lithic-size-plaque-gap: 8px;

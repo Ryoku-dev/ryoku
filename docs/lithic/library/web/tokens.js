@@ -391,7 +391,7 @@ export default {
     "placardRise": 8,
     "placardStackCount": 3,
     "placardStackGap": 8,
-    "placardSwell": 0.26,
+    "placardSwellRatio": 0.26,
     "placardTrailingInset": 8,
     "placardWidthMax": 560,
     "plaqueGap": 8,
