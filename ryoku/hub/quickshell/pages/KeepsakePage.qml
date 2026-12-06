@@ -217,15 +217,15 @@ Item {
                 spacing: LithicTokens.space.s2
                 Repeater {
                     model: pg.earlyAdopters
-                    delegate: Rectangle {
+                    delegate: CutRect {
                         id: adopter
                         required property var modelData
-                        radius: 4
                         width: adopterLabel.implicitWidth + 26
                         height: 34
-                        color: Lithic.mix(Lithic.ground, Lithic.fg, 0.055)
-                        border.width: 1
-                        border.color: Lithic.mix(Lithic.ground, Lithic.fg, 0.22)
+                        cut: LithicTokens.cut.small
+                        fill: Lithic.mix(Lithic.ground, Lithic.fg, 0.055)
+                        strokeColor: Lithic.mix(Lithic.ground, Lithic.fg, 0.22)
+                        strokeWidth: LithicTokens.size.hairline
                         Label {
                             id: adopterLabel
                             anchors.centerIn: parent

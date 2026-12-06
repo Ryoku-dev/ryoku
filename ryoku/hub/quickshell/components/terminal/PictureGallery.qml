@@ -114,7 +114,8 @@ Column {
                 anchors.top: parent.top
                 anchors.topMargin: -tile.topPadding
                 anchors.rightMargin: -tile.rightPadding
-                visible: tile.removable && (tile.hovered || tile.activeFocus || activeFocus)
+                // a routine action, so it stays in reach without hovering
+                visible: tile.removable
                 small: true
                 kind: "quiet"
                 glyph: "delete"

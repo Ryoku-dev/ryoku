@@ -114,13 +114,13 @@ Column {
             onClicked: root.load()
         }
     }
-    Rectangle {
+    CutRect {
         width: parent.width
         height: 34
-        radius: LithicTokens.cut.small
-        color: Lithic.alpha(Lithic.fg, 0.04)
-        border.color: Lithic.alpha(Lithic.fg, 0.08)
-        border.width: LithicTokens.size.hairline
+        cut: LithicTokens.cut.small
+        fill: Lithic.field
+        strokeColor: Lithic.edge
+        strokeWidth: LithicTokens.size.hairline
         TextInput {
             anchors.fill: parent
             anchors.leftMargin: LithicTokens.space.s2
@@ -161,10 +161,10 @@ Column {
             readonly property string id: String(modelData.id || modelData.name || "")
             readonly property bool isCurrent: row.id === root.current
 
-            Rectangle {
+            CutRect {
                 anchors.fill: parent
-                radius: LithicTokens.cut.small
-                color: row.isCurrent ? Lithic.alpha(Lithic.sel, 0.12) : rowHover.hovered ? Lithic.alpha(Lithic.fg, 0.04) : "transparent"
+                cut: LithicTokens.cut.small
+                fill: row.isCurrent ? Lithic.container : rowHover.hovered ? Lithic.hoverInk(Lithic.fg2) : "transparent"
             }
             Text {
                 anchors.left: parent.left
@@ -174,7 +174,7 @@ Column {
                 anchors.verticalCenter: parent.verticalCenter
                 elide: Text.ElideRight
                 text: (row.isCurrent ? "✓ " : "") + String(modelData.name || modelData.id || "") + (String(modelData.provider || "").length > 0 ? "  ·  " + String(modelData.provider) : "")
-                color: row.isCurrent ? Lithic.fg : Lithic.fg2
+                color: row.isCurrent ? Lithic.containerInk : Lithic.fg2
                 font.family: Lithic.font.sans
                 font.pixelSize: 13
                 renderType: Text.NativeRendering

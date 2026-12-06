@@ -64,14 +64,14 @@ Column {
         wrapMode: Text.Wrap
         elide: Text.ElideNone
     }
-    Rectangle {
+    CutRect {
         width: parent.width
         height: 220
         visible: root.loaded
-        radius: 6
-        color: Lithic.alpha(Lithic.fg, 0.04)
-        border.color: Lithic.alpha(Lithic.fg, 0.08)
-        border.width: 1
+        cut: LithicTokens.cut.small
+        fill: Lithic.field
+        strokeColor: Lithic.edge
+        strokeWidth: LithicTokens.size.hairline
 
         Flickable {
             anchors.fill: parent

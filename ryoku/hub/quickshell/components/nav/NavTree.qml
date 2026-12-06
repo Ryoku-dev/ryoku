@@ -67,9 +67,9 @@ Flickable {
     function setExpanded(id, value) {
         if (root.followed === id)
             root.followed = "";
-        if (id === root.shownCategory)
-            mark.travel();
         root.place(id, value);
+        if (id === root.shownCategory)
+            root.markTravel();
     }
     function place(id, value) {
         if (root.isOpen(id) === value)
@@ -156,14 +156,32 @@ Flickable {
         function onPageIdChanged() {
             var p = Registry.page(root.hub.pageId);
             var category = p ? p.category : "";
-            if (category !== "" && category === root.shownCategory)
-                mark.travel();
-            else
-                mark.arrive();
+            var within = category !== "" && category === root.shownCategory;
             root.shownCategory = category;
             root.follow(category);
+            if (within)
+                root.markTravel();
+            else
+                root.markArrive();
             keepShown.restart();
         }
+    }
+    // read from the page and the open folders, the lines' own bindings may not have caught up yet
+    function markPlace() {
+        var p = Registry.page(root.hub.pageId);
+        var category = p ? p.category : "";
+        if (root.folderCategories.every(c => c.id !== category))
+            return "";
+        return root.isOpen(category) ? "page:" + root.hub.pageId : "folder:" + category;
+    }
+    function markTravel() {
+        mark.key = root.markPlace();
+    }
+    function markArrive() {
+        mark.key = root.markPlace();
+        mark.jump();
+        if (root.animate)
+            land.restart();
     }
     // the open page's line comes into view once its folder has unfolded
     Timer {
@@ -179,6 +197,8 @@ Flickable {
         var p = Registry.page(root.hub.pageId);
         root.shownCategory = p ? p.category : "";
         root.follow(root.shownCategory);
+        mark.key = root.markPlace();
+        mark.jump();
         Qt.callLater(() => root.animate = true);
     }
 
@@ -188,44 +208,25 @@ Flickable {
     clip: true
 
     // the open page's mark: a wash under its line, or under its shut folder
-    CutRect {
+    LiquidMark {
         id: mark
-        property bool moving: false
-        function travel() {
-            mark.moving = root.animate;
-            settle.restart();
-        }
-        function arrive() {
-            mark.moving = false;
-            if (root.animate)
-                land.restart();
-        }
+        readonly property real lead: root.onLeaf ? 26 : 4
         visible: !!root.activeFolder
-        // anchored, so a right-to-left language mirrors it with the lines it marks
-        anchors.left: parent.left
-        anchors.leftMargin: root.onLeaf ? 26 : 4
-        anchors.right: parent.right
-        anchors.rightMargin: 4
-        y: root.onLeaf ? root.activeLeaf.treeY : root.activeFolder ? root.activeFolder.treeY : 0
-        height: root.onLeaf ? root.activeLeaf.lineHeight : root.activeFolder ? root.activeFolder.header.height : 0
+        animate: root.animate
+        // a right-to-left language mirrors it with the lines it marks
+        targetX: root.LayoutMirroring.enabled ? 4 : mark.lead
+        targetWidth: Math.max(0, root.width - mark.lead - 4)
+        targetY: root.onLeaf ? root.activeLeaf.treeY : root.activeFolder ? root.activeFolder.treeY : 0
+        targetHeight: root.onLeaf ? root.activeLeaf.lineHeight : root.activeFolder ? root.activeFolder.header.height : 0
         cut: Tone.rowCut
         fill: Tone.select
-        Behavior on y {
-            enabled: mark.moving
-            NumberAnimation { duration: Tone.move; easing.type: Easing.OutCubic }
-        }
-        Behavior on anchors.leftMargin {
+        Behavior on targetX {
             enabled: root.animate
             NumberAnimation { duration: Tone.move; easing.type: Easing.OutCubic }
         }
-        Behavior on height {
-            enabled: mark.moving
+        Behavior on targetWidth {
+            enabled: root.animate
             NumberAnimation { duration: Tone.move; easing.type: Easing.OutCubic }
-        }
-        Timer {
-            id: settle
-            interval: Tone.move + 40
-            onTriggered: mark.moving = false
         }
         // set down at a new folder: it grows out from the line's start as the folder opens
         ParallelAnimation {

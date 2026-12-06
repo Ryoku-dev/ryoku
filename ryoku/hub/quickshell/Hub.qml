@@ -409,11 +409,32 @@ FocusScope {
         d.requiredName = options.requiredName || "";
         d.yes = yes || null;
         d.no = no || null;
+        d.opener = options.opener || hub.pointerOpener();
         d.remaining = options.timeout > 0 ? Math.round(options.timeout) : 0;
         d.reset();
         d.open();
         if (d.remaining > 0)
             countdown.restart();
+    }
+
+    // icon buttons take no focus, so the pointer tells which control asked for a dialog
+    HoverHandler {
+        id: pointer
+    }
+    function pointerOpener() {
+        var focused = hub.Window.activeFocusItem;
+        if (!pointer.hovered || (focused && focused.visualFocus === true))
+            return null;
+        var item = hub, x = pointer.point.position.x, y = pointer.point.position.y, found = null;
+        for (var next = item.childAt(x, y); next; next = item.childAt(x, y)) {
+            var local = item.mapToItem(next, x, y);
+            item = next;
+            x = local.x;
+            y = local.y;
+            if (typeof item.clicked === "function" && item.pressed !== undefined && item.hovered === true)
+                found = item;
+        }
+        return found;
     }
 
     // how much of the work pane's foot the newest notice covers, so pages keep controls above it
