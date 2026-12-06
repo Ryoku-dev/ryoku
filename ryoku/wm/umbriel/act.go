@@ -11,6 +11,10 @@ import (
 	wm "ryoku-wm"
 )
 
+// nightLightBackend is the gamma client the night light drives; the capability
+// manifest names the same process so a consumer can tell the light is on.
+const nightLightBackend = "wlsunset"
+
 func runAct(args []string) error {
 	if len(args) == 0 {
 		return fmt.Errorf("act: missing action id")
@@ -192,10 +196,10 @@ func runAct(args []string) error {
 	case wm.ActionNightLightOn:
 		// -T must sit strictly above -t or wlsunset refuses the config; the
 		// fixed high keeps the run pinned at the user's temperature.
-		return nightlightStart(nightLightBackend, "-t", strconv.Itoa(nightlightTemp(rest)), "-T", "30000")
+		return wm.NightlightStart(nightLightBackend, "-t", strconv.Itoa(wm.NightlightTemp(rest)), "-T", "30000")
 
 	case wm.ActionNightLightOff:
-		nightlightStop(nightLightBackend)
+		wm.NightlightStop(nightLightBackend)
 		return nil
 
 	default:

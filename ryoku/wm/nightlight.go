@@ -1,4 +1,4 @@
-package main
+package wm
 
 import (
 	"os"
@@ -8,16 +8,10 @@ import (
 	"syscall"
 )
 
-// The night light holds its warm gamma in wlsunset, a wlr-gamma-control client
-// Umbriel serves like any other wlroots compositor. The backend is detached so
-// it outlives this invocation, and Umbriel restores the gamma when it goes away.
-
-const nightLightBackend = "wlsunset"
-
-// nightlightTemp parses the colour temperature, defaulting to 4000 K and
+// NightlightTemp parses the colour temperature, defaulting to 4000 K and
 // clamping to the range the gamma client accepts, so a stray keybind argument
 // can never ask for a value it would reject.
-func nightlightTemp(args []string) int {
+func NightlightTemp(args []string) int {
 	t := 4000
 	if len(args) > 0 {
 		if v, err := strconv.Atoi(strings.TrimSpace(args[0])); err == nil {
@@ -33,13 +27,13 @@ func nightlightTemp(args []string) int {
 	return t
 }
 
-// nightlightStart replaces any running backend with a fresh one warmed to the
-// temperature. wlsunset with no location computes a polar-night trajectory and
-// sits at its low temperature (-t) until killed, so the night light is exactly
-// as warm as the user set, day or night; the fixed high (-T) only satisfies
-// the validation that high must exceed low.
-func nightlightStart(argv ...string) error {
-	nightlightStop(argv[0])
+// NightlightStart replaces any running backend with a fresh one warmed to the
+// temperature. The backend is detached (its own session, stdio to /dev/null)
+// so it outlives this invocation and holds the gamma until it is killed; the
+// compositor restores the gamma when it goes away. Each provider names its own
+// backend and arguments, so only the process handling is shared.
+func NightlightStart(argv ...string) error {
+	NightlightStop(argv[0])
 	null, err := os.OpenFile(os.DevNull, os.O_RDWR, 0)
 	if err != nil {
 		return err
@@ -56,10 +50,10 @@ func nightlightStart(argv ...string) error {
 	return nil
 }
 
-// nightlightStop signals every process of this uid whose comm is name, which is
+// NightlightStop signals every process of this uid whose comm is name, which is
 // how nightlight.off stops the backend without a pkill fork. comm truncates at
 // 15 characters; the backend name fits, so an exact compare is right.
-func nightlightStop(name string) {
+func NightlightStop(name string) {
 	ents, err := os.ReadDir("/proc")
 	if err != nil {
 		return
