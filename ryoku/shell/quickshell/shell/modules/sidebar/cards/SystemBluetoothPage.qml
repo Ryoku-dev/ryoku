@@ -27,8 +27,8 @@ Item {
     readonly property var devices: root.adapterEnabled
         ? BluetoothPower.devices.filter(device => !!device) : []
     readonly property var connectedDevices: root.devices.filter(device => device && device.connected)
-    readonly property var pairedDevices: root.devices.filter(device => device && !device.connected && (device.paired || device.bonded))
-    readonly property var discoveredDevices: root.devices.filter(device => device && !device.connected && !device.paired && !device.bonded)
+    readonly property var pairedDevices: root.devices.filter(device => device && !device.connected && BtLink.isSaved(device))
+    readonly property var discoveredDevices: root.devices.filter(device => device && !device.connected && !BtLink.isSaved(device))
 
     implicitHeight: content.implicitHeight
     height: implicitHeight
@@ -63,7 +63,7 @@ Item {
         }
         root.errorText = "";
         root.busyAddress = address;
-        linkProcess.command = BtLink.linkCommand(address);
+        linkProcess.command = BtLink.linkCommand(address, root.adapter);
         linkProcess.running = false;
         linkProcess.running = true;
     }
@@ -82,7 +82,7 @@ Item {
             return "";
         const battery = BtLink.batteryLevel(device);
         let status = device.connected ? I18n.tr("Connected")
-            : (device.paired || device.bonded) ? I18n.tr("Paired")
+            : BtLink.isSaved(device) ? I18n.tr("Paired")
             : BtLink.typeLabel(device);
         if (device.connected && battery >= 0)
             status += " · " + I18n.tr("%1% battery").arg(battery);
@@ -118,7 +118,7 @@ Item {
     component DeviceRow: PageRow {
         id: deviceRow
         required property var device
-        readonly property bool known: !!deviceRow.device && (deviceRow.device.paired || deviceRow.device.bonded)
+        readonly property bool known: !!deviceRow.device && BtLink.isSaved(deviceRow.device)
         readonly property bool linked: !!deviceRow.device && deviceRow.device.connected
         readonly property bool connecting: root.busy
             && root.busyAddress === String(deviceRow.device ? deviceRow.device.address : "")

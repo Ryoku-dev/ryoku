@@ -127,12 +127,20 @@ Singleton {
         return BtName.label(d) || I18n.tr("Unknown");
     }
 
+    // A saved device is one BlueZ holds a bond for; a pair without a bond is a
+    // half-pair that cannot reconnect, so it reads as discovered and offers Pair
+    // again. The rule lives in BtName so the Hub reads the same answer.
+    function isSaved(d) {
+        return BtName.saved(d);
+    }
+
     // Pairing and connecting share one system helper across every shell surface
     // and the Hub. Clearing the shared ownership set matters as much as writing
     // Discovering=false: otherwise a menu that started the scan can silently
-    // turn it back on while BlueZ is negotiating the link.
-    function linkCommand(mac) {
-        BluetoothDiscovery.stopAll(Bluetooth.defaultAdapter);
+    // turn it back on while BlueZ is negotiating the link. The adapter is the
+    // one the caller is displaying, so the stop lands on the radio it read.
+    function linkCommand(mac, adapter) {
+        BluetoothDiscovery.stopAll(adapter || Bluetooth.defaultAdapter);
         return ["ryoku-bluetooth-link", String(mac || "")];
     }
 }
