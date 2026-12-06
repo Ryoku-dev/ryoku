@@ -1,9 +1,7 @@
 import '../../library/web/lithic.css';
-import '../../library/web/spatial-controls.css';
 import './preview.css';
 import Lithic from '../../library/web/lithic.js';
 import {applyRoles, rolesFromPalette} from '../../library/web/palette.js';
-import selectionURL from '../../library/web/spatial-selection.js?url';
 import {entries} from './specimens.js';
 
 const query = new URLSearchParams(location.search);
@@ -18,7 +16,7 @@ await Lithic.init();
 for (const script of stage.querySelectorAll('script')) {
   const executable = document.createElement('script');
   executable.type = 'module';
-  executable.textContent = script.textContent.replace('/library/web/spatial-selection.js', new URL(selectionURL, location.href).href);
+  executable.textContent = script.textContent;
   script.replaceWith(executable);
 }
 addEventListener('message', ({source, origin, data}) => {

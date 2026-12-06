@@ -6,7 +6,6 @@
 <meta name="color-scheme" content="dark light">
 <link rel="icon" href="data:,">
 <link rel="stylesheet" href="../../library/web/lithic.css">
-<link rel="stylesheet" href="../../library/web/spatial-motion.css">
 <title>Lithic | Fleet comparison</title>
 <style>
   :root { --spatial: linear(0, .35 12%, .78 30%, 1.025 55%, 1.014 74%, 1); --effects: cubic-bezier(.2,0,0,1); --hover: color-mix(in srgb, var(--lithic-fg) 9%, transparent); }
@@ -63,20 +62,13 @@
   .machine .marker { opacity: 0; margin-inline-start: auto; }
   .after .machine[aria-pressed="true"] .marker { opacity: 1; color: var(--lithic-fg); }
   .machine-list { position: relative; isolation: isolate; }
-  @property --liquid { syntax: "<number>"; inherits: false; initial-value: 0; }
   .selection-ink {
-    --left: calc(6px * var(--liquid));
-    --top: calc(4px * var(--liquid));
-    --right: calc(100% - var(--left));
-    --bottom: calc(100% - var(--top));
-    --cut: calc(var(--lithic-cut-small) + 5px * var(--liquid));
-    --bow: calc(11px * var(--liquid));
+    --l-cut: var(--lithic-cut-small);
+    --l-fill: color-mix(in oklab, var(--lithic-stone4) 90%, var(--lithic-sel));
     position: absolute; inset: 0 0 auto; z-index: -1; height: 58px; pointer-events: none;
-    background: color-mix(in oklab, var(--lithic-stone4) 90%, var(--lithic-sel));
-    transition: background-color 130ms var(--effects);
   }
-  .machine-list:not([data-gliding]):has(.machine[aria-pressed="true"]:hover) .selection-ink {
-    background: color-mix(in oklab, var(--lithic-stone4) 82%, var(--lithic-sel));
+  .machine-list:has(.machine[aria-pressed="true"]:hover) .selection-ink:not([data-l-shape]) {
+    --l-fill: color-mix(in oklab, var(--lithic-stone4) 82%, var(--lithic-sel));
   }
   .machine svg { width: 15px; height: 15px; }
   .incident { --l-cut: var(--lithic-cut-menu); --l-fill: color-mix(in oklab, var(--lithic-stone4) 79%, var(--lithic-amber)); padding: 16px; margin-top: 19px; }
@@ -202,7 +194,7 @@
 </div></dialog>
 <script type="module">
 import Lithic from '../../library/web/lithic.js';
-import { createSpatialSelection } from '../../library/web/spatial-selection.js';
+import { liquidMark } from '../../library/web/spatial.js';
 const $ = id => document.getElementById(id);
 const icon = path => `<svg aria-hidden="true" viewBox="0 0 24 24"><path d="${path}"/></svg>`;
 const warning = icon('M12 3 2 20h20L12 3Zm0 6v4m0 3v.2');
@@ -222,13 +214,14 @@ const dialog = $('review-dialog');
 $('samples').innerHTML = ['before','after'].map((side,i) => `<section class="${side}" aria-label="${i ? 'Expressive study' : 'Current treatment'}">
   <header class="variant-heading"><h2>${i ? 'After: expressive study' : 'Before: current treatment'}</h2><p>${i ? 'Tonal priority and clear actions' : 'Uniform outlines and density'}</p></header>
   <div class="sample l-cut"><header class="sample-head">${server}<h3>Fleet</h3><span>4 machines</span></header>
-    <div class="work"><nav class="machines" aria-label="${i ? 'After' : 'Before'} machines"><p>Machines</p><div class="machine-list">${i ? '<div class="selection-ink l-spatial-shape" aria-hidden="true"></div>' : ''}${machines.map((m,n) => `<button class="machine l-cut" type="button" data-machine="${n}" aria-pressed="${n===selected}">${m.alert ? warning : server}<span><strong>${m.name}</strong><small>${m.state}</small></span><span class="marker">${check}</span></button>`).join('')}</div></nav><div class="detail${i ? ' l-cut' : ''}"></div></div>
+    <div class="work"><nav class="machines" aria-label="${i ? 'After' : 'Before'} machines"><p>Machines</p><div class="machine-list">${i ? '<div class="selection-ink" aria-hidden="true"></div>' : ''}${machines.map((m,n) => `<button class="machine l-cut" type="button" data-machine="${n}" aria-pressed="${n===selected}">${m.alert ? warning : server}<span><strong>${m.name}</strong><small>${m.state}</small></span><span class="marker">${check}</span></button>`).join('')}</div></nav><div class="detail${i ? ' l-cut' : ''}"></div></div>
   </div></section>`).join('');
 const list = document.querySelector('.after .machine-list');
 const selectionInk = list.querySelector('.selection-ink');
-const { select, settle: settleSelection } = createSpatialSelection(list, selectionInk, reduced);
-function moveSelection() {
-  select(list.querySelector(`[data-machine="${selected}"]`));
+const { place, settle: settleSelection } = liquidMark(selectionInk, { reduced });
+function moveSelection(animate = true) {
+  const row = list.querySelector(`[data-machine="${selected}"]`);
+  place({ x: row.offsetLeft, y: row.offsetTop, width: row.offsetWidth, height: row.offsetHeight }, row, { animate });
 }
 function showDetails() {
   const item = machines[selected];
@@ -350,6 +343,7 @@ Lithic.init();
 Lithic.setMode('dark');
 syncMotion();
 showDetails();
+moveSelection(false);
 </script>
 </body>
 </html>

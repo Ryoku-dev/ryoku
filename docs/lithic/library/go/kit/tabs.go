@@ -3,13 +3,10 @@ package kit
 import (
 	"image"
 
-	"gioui.org/f32"
 	"gioui.org/io/key"
 	"gioui.org/io/semantic"
 	"gioui.org/layout"
 	"gioui.org/op"
-	"gioui.org/op/clip"
-	"gioui.org/op/paint"
 	"gioui.org/unit"
 
 	"github.com/ryoku-dev/ryoku/docs/lithic/library/go/anim"
@@ -27,8 +24,7 @@ type Tabs struct {
 	hover    []anim.Tween
 	focus    []anim.Tween
 	widths   []int
-	x        anim.Tween
-	width    anim.Tween
+	blade    liquidMark
 	changed  int
 	pending  bool
 }
@@ -102,19 +98,13 @@ func (t *Tabs) Layout(gtx layout.Context, th *theme.Theme) layout.Dimensions {
 	for i := range t.Selected {
 		targetX += t.widths[i]
 	}
-	t.x.Duration, t.width.Duration = th.Motion.Select, th.Motion.Select
-	t.x.Ease, t.width.Ease = anim.EaseChisel, anim.EaseChisel
-	t.x.Set(gtx, float32(targetX))
-	t.width.Set(gtx, float32(t.widths[t.Selected]))
-	indicatorX := int(t.x.Value(gtx) + .5)
-	indicatorWidth := int(t.width.Value(gtx) + .5)
 
 	baseline := max(1, gtx.Dp(unit.Dp(tokens.SizeTabsBaseline)))
 	FillCut(gtx.Ops, image.Rect(0, height-baseline, total, height), 0, disabledInk(gtx, th, th.R.Vein))
 	bladeHeight := max(1, gtx.Dp(unit.Dp(tokens.SizeTabsBlade)))
-	bladeBounds := image.Rect(indicatorX, height-bladeHeight, indicatorX+indicatorWidth, height)
-	points := tabBladePoints(bladeBounds)
-	paint.FillShape(gtx.Ops, disabledInk(gtx, th, th.R.Fg), clip.Outline{Path: pathFromPoints(gtx.Ops, points[:])}.Op())
+	blade := image.Rect(targetX, height-bladeHeight, targetX+t.widths[t.Selected], height)
+	t.blade.step(gtx, t.Selected, float64(blade.Min.X), float64(blade.Max.X), true)
+	t.blade.fill(gtx, th, blade, false, bladeHeight, disabledInk(gtx, th, th.R.Fg))
 
 	x := 0
 	for i, label := range t.Labels[:count] {
@@ -137,12 +127,12 @@ func (t *Tabs) Layout(gtx layout.Context, th *theme.Theme) layout.Dimensions {
 				ink = palette.Mix(th.R.Fg3, th.R.Fg2, hover)
 			}
 			if itemPreview == StatePressed || t.tabs[i].Pressed() {
-				FillCut(gtx.Ops, image.Rect(0, 0, width, height), 0, faintInk(gtx, th, th.R.Fg, th.R.Ground, tokens.AlphaPressRow))
+				Fill(gtx, th, image.Rect(0, 0, width, height), gtx.Dp(th.Cut.Token), faintInk(gtx, th, th.R.Fg, th.R.Ground, tokens.AlphaPressRow))
 			}
 			return layout.Center.Layout(gtx, rawText(th, th.T.Label, disabledInk(gtx, th, ink), label))
 		})
 		focus := previewTransition(gtx, &t.focus[i], itemPreview, StateFocus, gtx.Focused(&t.tabs[i].Clickable), th.Motion.FocusIn, th.Motion.FocusOut)
-		FocusRingAlpha(gtx, th, image.Rectangle{Max: dims.Size}, 0, focus)
+		FocusRingAlpha(gtx, th, image.Rectangle{Max: dims.Size}, gtx.Dp(th.Cut.Token), focus)
 		offset.Pop()
 		x += width
 	}
@@ -162,15 +152,5 @@ func (t *Tabs) ensure(count int) {
 		t.widths = make([]int, count)
 	} else {
 		t.widths = t.widths[:count]
-	}
-}
-
-func tabBladePoints(bounds image.Rectangle) [4]f32.Point {
-	cut := min(max(0, bounds.Dy()), max(0, bounds.Dx()/2))
-	return [4]f32.Point{
-		f32.Pt(float32(bounds.Min.X+cut), float32(bounds.Min.Y)),
-		f32.Pt(float32(bounds.Max.X), float32(bounds.Min.Y)),
-		f32.Pt(float32(bounds.Max.X-cut), float32(bounds.Max.Y)),
-		f32.Pt(float32(bounds.Min.X), float32(bounds.Max.Y)),
 	}
 }

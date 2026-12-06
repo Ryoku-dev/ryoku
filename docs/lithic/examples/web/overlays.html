@@ -169,6 +169,61 @@
       </div>
     </section>
 
+    <section class="section" aria-labelledby="motion-heading">
+      <h2 class="l-type-section" id="motion-heading">In motion</h2>
+      <div class="component-grid">
+        <article class="component-frame l-cut">
+          <header><h3 class="l-type-title">Dialog and drawer</h3><span class="l-type-caption">The card grows out of the plaque that asked; the drawer unfolds from the edge</span></header>
+          <div class="preview-stage">
+            <div class="anchor-row">
+              <button class="l-plaque l-line" type="button" id="motion-dialog-opener" data-l-dialog="motion-dialog">Remove scratch-arch</button>
+              <button class="l-plaque l-quiet" type="button" data-l-dialog="motion-drawer">Inspect ally</button>
+            </div>
+          </div>
+        </article>
+
+        <article class="component-frame l-cut">
+          <header><h3 class="l-type-title">Picker and placard</h3><span class="l-type-caption">The list unfolds from its trigger; the notice swells up from the foot</span></header>
+          <div class="preview-stage">
+            <div class="anchor-row">
+              <button class="l-picker l-cut" type="button" id="motion-picker" data-l-popover="motion-menu">
+                <span class="l-picker-label">Machine image</span>
+                <span class="l-picker-value">fedora-43</span>
+                <span class="l-glyph" aria-hidden="true">expand_more</span>
+              </button>
+              <button class="l-plaque l-quiet" type="button" id="motion-placard-trigger">Stop alpine-instant</button>
+            </div>
+          </div>
+        </article>
+      </div>
+      <div class="l-popover l-menu l-cut" id="motion-menu" role="listbox" aria-label="Machine image">
+        <button class="l-menu-item" type="button" role="option" data-value="ubuntu-24.04" aria-selected="false"><span class="l-menu-item-label">ubuntu-24.04</span></button>
+        <button class="l-menu-item" type="button" role="option" data-value="fedora-43" aria-selected="true"><span class="l-menu-item-label">fedora-43</span></button>
+        <button class="l-menu-item" type="button" role="option" data-value="alpine-instant" aria-selected="false"><span class="l-menu-item-label">alpine-instant</span></button>
+        <button class="l-menu-item" type="button" role="option" data-value="windows-11" aria-selected="false"><span class="l-menu-item-label">windows-11</span></button>
+      </div>
+      <dialog class="l-dialog l-cut" id="motion-dialog" aria-labelledby="motion-dialog-title">
+        <h4 class="l-dialog-title" id="motion-dialog-title">Remove scratch-arch</h4>
+        <div class="l-dialog-body"><p>This stops the machine on ally at 192.0.2.18 and removes its disk.</p></div>
+        <div class="l-dialog-actions">
+          <button class="l-plaque l-quiet" type="button" data-l-dialog-close="cancel">Cancel</button>
+          <button class="l-plaque l-danger" type="button" data-l-dialog-close="remove">Remove machine</button>
+        </div>
+      </dialog>
+      <dialog class="l-dialog l-cut l-drawer" id="motion-drawer" aria-labelledby="motion-drawer-title">
+        <h4 class="l-dialog-title" id="motion-drawer-title">ally</h4>
+        <div class="l-dialog-body"><p>ops@192.0.2.18 runs four machines.</p></div>
+        <div class="l-dialog-actions"><button class="l-plaque l-quiet" type="button" data-l-dialog-close="done">Done</button></div>
+      </dialog>
+      <div class="l-placard-stack">
+        <div class="l-placard l-cut" id="motion-placard" data-l-autoclose hidden>
+          <span class="l-placard-message">alpine-instant was stopped</span>
+          <button class="l-placard-action l-cut" type="button" data-l-placard-close="undo">Undo</button>
+          <span class="l-placard-blade" aria-hidden="true"></span>
+        </div>
+      </div>
+    </section>
+
     <section class="section" aria-labelledby="navigation-heading">
       <h2 class="l-type-section" id="navigation-heading">Navigation</h2>
       <div class="component-grid">
@@ -371,6 +426,10 @@
     const query = new URLSearchParams(location.search);
     const back = document.querySelector('.back');
     back.search = query.toString();
+    const placardTrigger = document.querySelector('#motion-placard-trigger');
+    placardTrigger.addEventListener('click', () => {
+      placardTrigger.dispatchEvent(new CustomEvent('lithic:placard-show', {bubbles: true, detail: {target: 'motion-placard'}}));
+    });
   </script>
 </body>
 </html>

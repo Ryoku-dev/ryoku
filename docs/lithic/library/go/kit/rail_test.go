@@ -91,7 +91,10 @@ func TestRailSelectionFillsInPlaceAfterNoSelection(t *testing.T) {
 			ops.Reset()
 			gtx := layout.Context{Ops: &ops, Now: start.Add(at), Metric: unit.Metric{PxPerDp: 1, PxPerSp: 1}, Constraints: layout.Exact(size)}
 			rail.Layout(gtx, th, destinations, selected, class)
-			return rail.selection.Value(gtx)
+			if class == FrameCompact {
+				return float32(rail.compactSelection.painted.Start)
+			}
+			return float32(rail.selection.painted.Start)
 		}
 		first := frame(0, 0)
 		frame(time.Second, -1)

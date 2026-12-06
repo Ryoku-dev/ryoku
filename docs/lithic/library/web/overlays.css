@@ -15,20 +15,15 @@
   --l-stroke-width: var(--lithic-size-hairline);
   position: fixed;
   z-index: 1000;
-  transform: translateY(calc(-1 * var(--lithic-size-popover-enter-travel)));
-  transition:
-    opacity var(--lithic-motion-menu-out) var(--lithic-motion-curve),
-    transform var(--lithic-motion-menu-out) var(--lithic-motion-curve);
 }
 
+/* overlays.js unfolds it from the trigger edge with a clip path; there is no fade or slide */
 .l-popover:popover-open,
 .l-popover[data-l-open],
 .l-popover[data-l-static-open] {
   display: block;
   opacity: 1;
   pointer-events: auto;
-  transform: translateY(0);
-  transition-duration: var(--lithic-motion-menu-in);
 }
 
 .l-menu:is([data-l-open], [data-l-static-open]) {
@@ -36,23 +31,8 @@
   pointer-events: auto;
 }
 
-.l-popover[data-l-side="above"] {
-  transform: translateY(var(--lithic-size-popover-enter-travel));
-}
-
-.l-popover[data-l-side="above"]:is(:popover-open, [data-l-open], [data-l-static-open]) {
-  transform: translateY(0);
-}
-
 .l-popover[data-l-closing] {
-  opacity: 0;
   pointer-events: none;
-  transform: translateY(calc(-1 * var(--lithic-size-popover-exit-travel)));
-  transition-duration: var(--lithic-motion-menu-out);
-}
-
-.l-popover[data-l-closing][data-l-side="above"] {
-  transform: translateY(var(--lithic-size-popover-exit-travel));
 }
 
 @supports (position-area: bottom) and (position-anchor: --lithic-anchor) {
@@ -112,7 +92,14 @@
   pointer-events: auto;
 }
 
+/* hover, press, focus and the checked row are planes cut inside the menu; ::before holds the
+   plane and its ring as three contours, so the trailing check keeps ::after */
 .l-menu-item {
+  --l-menu-container: color-mix(in srgb, var(--lithic-sel) 16%, transparent);
+  --l-plane-fill: transparent;
+  --l-ring-color: transparent;
+  position: relative;
+  isolation: isolate;
   width: 100%;
   min-height: var(--lithic-size-menu-item);
   display: grid;
@@ -123,24 +110,99 @@
   border: 0;
   background: transparent;
   color: var(--lithic-fg);
+  outline: none;
   text-align: start;
   cursor: pointer;
   font: var(--lithic-type-label-weight) var(--lithic-type-label-size)/var(--lithic-type-label-line) var(--lithic-type-label-family);
-  transition: background-color var(--lithic-motion-hover-out) var(--lithic-motion-curve);
+  transition: --l-plane-fill var(--lithic-motion-hover-out) var(--lithic-motion-curve), --l-ring-color var(--lithic-motion-focus-out) var(--lithic-motion-curve);
 }
 
-.l-menu-item:hover,
-.l-menu-item:focus-visible,
-.l-menu-item[data-l-state="hover"],
+:root[data-l-mode="light"] .l-menu-item {
+  --l-menu-container: color-mix(in srgb, var(--lithic-sel) 14%, transparent);
+}
+
+.l-menu-item::before {
+  --l-ring-width: var(--lithic-size-focus-ring-width);
+  --l-ring-gap: var(--lithic-size-focus-ring-gap);
+  --l-ring-cut: var(--lithic-cut-small);
+  --l-ring-grown: calc(var(--l-ring-cut) + min(var(--l-ring-cut), var(--lithic-size-focus-cut-grow)));
+  --l-ring-outer: calc(var(--l-ring-grown) + var(--l-ring-width) + var(--l-ring-gap));
+  --l-ring-inner: calc(var(--l-ring-width) + var(--l-ring-grown) + var(--l-ring-gap));
+  --l-row-out: calc(var(--l-ring-width) + var(--l-ring-gap));
+  --l-row-cut: var(--lithic-cut-small);
+  --l-row-mid: calc(var(--l-ring-width) + var(--l-ring-gap) / 2);
+  --l-row-leg: calc(var(--l-row-cut) + var(--l-ring-gap) * 0.292893);
+  content: "";
+  position: absolute;
+  inset: calc(-1 * var(--l-row-out)) calc(var(--lithic-space-s1) - var(--l-row-out));
+  z-index: -1;
+  pointer-events: none;
+  background:
+    linear-gradient(var(--l-plane-fill), var(--l-plane-fill)) var(--l-row-mid) calc(var(--l-row-mid) + var(--l-row-leg)) / calc(100% - 2 * var(--l-row-mid)) calc(100% - 2 * var(--l-row-mid) - 2 * var(--l-row-leg)) no-repeat,
+    linear-gradient(var(--l-plane-fill), var(--l-plane-fill)) calc(var(--l-row-mid) + var(--l-row-leg)) var(--l-row-mid) / calc(100% - 2 * var(--l-row-mid) - 2 * var(--l-row-leg)) calc(100% - 2 * var(--l-row-mid)) no-repeat,
+    linear-gradient(135deg, transparent 50%, var(--l-plane-fill) 50%) left var(--l-row-mid) top var(--l-row-mid) / var(--l-row-leg) var(--l-row-leg) no-repeat,
+    linear-gradient(225deg, transparent 50%, var(--l-plane-fill) 50%) right var(--l-row-mid) top var(--l-row-mid) / var(--l-row-leg) var(--l-row-leg) no-repeat,
+    linear-gradient(315deg, transparent 50%, var(--l-plane-fill) 50%) right var(--l-row-mid) bottom var(--l-row-mid) / var(--l-row-leg) var(--l-row-leg) no-repeat,
+    linear-gradient(45deg, transparent 50%, var(--l-plane-fill) 50%) left var(--l-row-mid) bottom var(--l-row-mid) / var(--l-row-leg) var(--l-row-leg) no-repeat,
+    var(--l-ring-color);
+  clip-path: polygon(evenodd,
+    var(--l-ring-outer) 0,
+    calc(100% - var(--l-ring-outer)) 0,
+    100% var(--l-ring-outer),
+    100% calc(100% - var(--l-ring-outer)),
+    calc(100% - var(--l-ring-outer)) 100%,
+    var(--l-ring-outer) 100%,
+    0 calc(100% - var(--l-ring-outer)),
+    0 var(--l-ring-outer),
+    var(--l-ring-outer) 0,
+    var(--l-ring-inner) var(--l-ring-width),
+    var(--l-ring-width) var(--l-ring-inner),
+    var(--l-ring-width) calc(100% - var(--l-ring-inner)),
+    var(--l-ring-inner) calc(100% - var(--l-ring-width)),
+    calc(100% - var(--l-ring-inner)) calc(100% - var(--l-ring-width)),
+    calc(100% - var(--l-ring-width)) calc(100% - var(--l-ring-inner)),
+    calc(100% - var(--l-ring-width)) var(--l-ring-inner),
+    calc(100% - var(--l-ring-inner)) var(--l-ring-width),
+    var(--l-ring-inner) var(--l-ring-width),
+    calc(var(--l-row-out) + var(--l-row-cut)) var(--l-row-out),
+    calc(100% - var(--l-row-out) - var(--l-row-cut)) var(--l-row-out),
+    calc(100% - var(--l-row-out)) calc(var(--l-row-out) + var(--l-row-cut)),
+    calc(100% - var(--l-row-out)) calc(100% - var(--l-row-out) - var(--l-row-cut)),
+    calc(100% - var(--l-row-out) - var(--l-row-cut)) calc(100% - var(--l-row-out)),
+    calc(var(--l-row-out) + var(--l-row-cut)) calc(100% - var(--l-row-out)),
+    var(--l-row-out) calc(100% - var(--l-row-out) - var(--l-row-cut)),
+    var(--l-row-out) calc(var(--l-row-out) + var(--l-row-cut)),
+    calc(var(--l-row-out) + var(--l-row-cut)) var(--l-row-out),
+    var(--l-ring-inner) var(--l-ring-width),
+    var(--l-ring-outer) 0
+  );
+}
+
+.l-menu-item:is([aria-checked="true"], [role="option"][aria-selected="true"]) {
+  --l-plane-fill: var(--l-menu-container);
+}
+
+.l-menu-item:is(:hover, [data-l-state="hover"]) {
+  --l-plane-fill: color-mix(in srgb, var(--lithic-fg) calc(var(--lithic-alpha-hover-plane) * 100%), var(--lithic-stone4));
+  transition-duration: var(--lithic-motion-hover-in), var(--lithic-motion-focus-out);
+}
+
+.l-menu-item:is([aria-checked="true"], [role="option"][aria-selected="true"]):is(:hover, [data-l-state="hover"]) {
+  --l-plane-fill: color-mix(in srgb, var(--lithic-fg) calc(var(--lithic-alpha-hover-plane) * 100%), var(--l-menu-container));
+}
+
+.l-menu-item:is(:active, [data-l-state="pressed"]) {
+  --l-plane-fill: color-mix(in srgb, var(--lithic-fg) calc(var(--lithic-alpha-press-row) * 100%), var(--lithic-stone4));
+}
+
+.l-menu-item:is([aria-checked="true"], [role="option"][aria-selected="true"]):is(:active, [data-l-state="pressed"]) {
+  --l-plane-fill: color-mix(in srgb, var(--lithic-fg) calc(var(--lithic-alpha-press-row) * 100%), var(--l-menu-container));
+}
+
+[data-l-keyboard] .l-menu-item:focus-visible,
 .l-menu-item[data-l-state="focus"] {
-  background: color-mix(in srgb, var(--lithic-fg) calc(var(--lithic-alpha-hover-plane) * 100%), var(--lithic-stone4));
-  outline: none;
-  transition-duration: var(--lithic-motion-hover-in);
-}
-
-.l-menu-item:active,
-.l-menu-item[data-l-state="pressed"] {
-  background: color-mix(in srgb, var(--lithic-fg) calc(var(--lithic-alpha-press-row) * 100%), var(--lithic-stone4));
+  --l-ring-color: var(--lithic-fg2);
+  transition-duration: var(--lithic-motion-hover-out), var(--lithic-motion-focus-in);
 }
 
 .l-menu-item > .l-glyph {
@@ -183,7 +245,7 @@
   justify-self: end;
   width: var(--lithic-size-menu-icon);
   height: var(--lithic-size-menu-icon);
-  color: var(--lithic-fg2);
+  color: var(--lithic-fg);
   font-family: var(--lithic-font-icons);
   font-size: var(--lithic-size-menu-icon);
   font-style: normal;
@@ -304,6 +366,49 @@
 
 .l-dialog::backdrop {
   background: var(--lithic-scrim);
+  opacity: var(--l-scrim-amount, 1);
+}
+
+/* .l-cut makes a plane relative; a modal card stays in the viewport, so opening it never scrolls the page */
+.l-dialog:modal {
+  position: fixed;
+}
+
+/* while the card grows out of its opener, overlays.js draws the one silhouette and clips the content */
+.l-dialog[data-l-morph],
+.l-dialog[data-l-morph][data-l-closing] {
+  overflow: visible;
+  opacity: 1;
+  transform: none;
+  transition: none;
+}
+
+.l-dialog-opener {
+  position: absolute;
+  inset: auto;
+  margin: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+/* a side drawer: the seam on the window edge stays straight, the free edge unfolds */
+.l-dialog.l-drawer {
+  --l-cut: var(--lithic-cut-large);
+  --l-cut-tr: 0px;
+  --l-cut-br: 0px;
+  position: fixed;
+  inset: 0 0 0 auto;
+  margin: 0;
+  width: min(26rem, 100%);
+  max-width: 100%;
+  height: 100%;
+  max-height: 100%;
+  transition: none;
+}
+
+.l-dialog.l-drawer:is([open], [data-l-closing]) {
+  opacity: 1;
+  transform: none;
 }
 
 .l-dialog-title {
@@ -389,16 +494,17 @@
   color: var(--lithic-on-sel);
   pointer-events: auto;
   opacity: 0;
-  transform: translateY(var(--lithic-size-placard-rise));
-  transition:
-    opacity var(--lithic-motion-placard-in) var(--lithic-motion-curve),
-    transform var(--lithic-motion-placard-in) var(--lithic-motion-curve);
 }
 
+/* overlays.js swells it in from the foot and curls it out; the words stay at full contrast */
 .l-placard[data-l-open],
+.l-placard[data-l-leaving],
 .l-placard[data-l-static-open] {
   opacity: 1;
-  transform: translateY(0);
+}
+
+.l-placard[data-l-leaving] {
+  pointer-events: none;
 }
 
 .l-placard-message {
@@ -469,6 +575,7 @@
   z-index: 1;
 }
 
+/* overlays.js glides it as a liquid mark and writes its box */
 .l-rail-selection {
   --l-cut: var(--lithic-cut-mid);
   --l-fill: var(--lithic-sel);
@@ -477,10 +584,10 @@
   inset: 0 auto auto 0;
   z-index: 0;
   pointer-events: none;
-  transition:
-    width var(--lithic-motion-select) var(--lithic-motion-curve),
-    height var(--lithic-motion-select) var(--lithic-motion-curve),
-    transform var(--lithic-motion-select) var(--lithic-motion-curve);
+}
+
+.l-app-frame[data-l-size-class="compact"] .l-rail-selection {
+  --l-cut: var(--lithic-cut-small);
 }
 
 .l-rail-home,
@@ -714,6 +821,24 @@
 .l-section-index > :is(a, button)[aria-current="true"] {
   --l-fill: var(--lithic-sel);
   color: var(--lithic-on-sel);
+}
+
+/* overlays.js glides one plane under the current section; the link itself stays clear */
+.l-section-index__mark {
+  --l-cut: var(--lithic-cut-small);
+  position: absolute;
+  inset: 0 auto auto 0;
+  z-index: 0;
+  pointer-events: none;
+}
+
+.l-section-index[data-l-selection-ready] > :is(a, button)[aria-current="true"] {
+  --l-fill: transparent;
+}
+
+.l-section-index:is([data-l-size-class="medium"], [data-l-size-class="compact"]) > .l-section-index__mark,
+.l-app-frame:is([data-l-size-class="medium"], [data-l-size-class="compact"]) .l-section-index > .l-section-index__mark {
+  display: none;
 }
 
 .l-section-index > :is(a, button):is(:active, [data-l-state="pressed"]) {

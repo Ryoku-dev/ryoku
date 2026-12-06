@@ -94,9 +94,10 @@ Measurable progress uses a cut blade whose shoulders flex and settle
 without passing the reported value.
 Under reduced motion, keep the same status text and show a still waiting
 mark or snap to the reported value.
-The QML library draws them (`Slider`, `Working`, `BladeProgress`); other kits
-may still draw the older forms. Keep the value and accessible status
-independent of paint.
+The QML (`Slider`, `Working`, `BladeProgress`), web (`.l-slider`, `.l-working`,
+`.l-blade-progress`) and Gio (`kit.Slider`, `kit.Working`, `kit.BladeProgress`)
+libraries draw them; the terminal kit has no motion. Keep the value and
+accessible status independent of paint.
 
 ## Checking the motion
 

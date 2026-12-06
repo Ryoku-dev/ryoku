@@ -9,7 +9,6 @@ const groups = ['Surfaces', 'Controls'];
 const readEntry = () => entries.find(item => '#' + item.id === location.hash) ?? entries[0];
 const webHead = `<!-- Serve the Lithic web library at /library/web/. -->
 <link rel="stylesheet" href="/library/web/lithic.css">
-<link rel="stylesheet" href="/library/web/spatial-controls.css">
 <script type="module">
 import Lithic from '/library/web/lithic.js';
 Lithic.init();

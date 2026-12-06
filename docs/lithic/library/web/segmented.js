@@ -1,6 +1,9 @@
 import {register} from './core.js';
+import {liquidMark} from './spatial.js';
+import tokens from './tokens.js';
 
 const KEYS = new Set(['ArrowLeft', 'ArrowUp', 'ArrowRight', 'ArrowDown', 'Home', 'End']);
+const marks = new WeakMap();
 
 function all(root, selector) {
   const matches = [...root.querySelectorAll(selector)];
@@ -24,12 +27,35 @@ function blocked(group) {
   return group.matches('[aria-disabled="true"], [data-disabled="true"]');
 }
 
-function ensureThumb(group) {
-  if (group.querySelector(':scope > .l-segmented-thumb')) return;
-  const thumb = group.ownerDocument.createElement('span');
-  thumb.className = 'l-segmented-thumb l-cut l-place-chip';
-  thumb.setAttribute('aria-hidden', 'true');
-  group.prepend(thumb);
+// two inks split at the plane's edge, so every label stays readable while it glides
+function splitInks(group, box) {
+  for (const segment of segmentsOf(group)) {
+    const from = Math.max(0, Math.min(segment.offsetWidth, box.x - segment.offsetLeft));
+    const to = Math.max(from, Math.min(segment.offsetWidth, box.x + box.width - segment.offsetLeft));
+    segment.style.setProperty('--l-ink-from', `${from}px`);
+    segment.style.setProperty('--l-ink-to', `${to}px`);
+  }
+}
+
+function markOf(group) {
+  let mark = marks.get(group);
+  if (mark) return mark;
+  let thumb = group.querySelector(':scope > .l-segmented-thumb');
+  if (!thumb) {
+    thumb = group.ownerDocument.createElement('span');
+    thumb.className = 'l-segmented-thumb l-cut l-place-chip';
+    thumb.setAttribute('aria-hidden', 'true');
+    group.prepend(thumb);
+  }
+  mark = liquidMark(thumb, {vertical: false, cut: tokens.cut.segment, paint: box => splitInks(group, box)});
+  marks.set(group, mark);
+  return mark;
+}
+
+function placeThumb(group, animate = true) {
+  const segment = group.querySelector(':scope > .l-segment[aria-checked="true"]');
+  if (!segment || !segment.offsetWidth) return;
+  markOf(group).place({x: segment.offsetLeft, y: segment.offsetTop, width: segment.offsetWidth, height: segment.offsetHeight}, segment, {animate});
 }
 
 export function selectSegment(group, segment, {notify = true, focus = false} = {}) {
@@ -43,6 +69,7 @@ export function selectSegment(group, segment, {notify = true, focus = false} = {
   group.style.setProperty('--l-segment-count', String(segments.length));
   group.style.setProperty('--l-segment-index', String(index));
   group.dataset.value = segment.dataset.value || segment.textContent.trim();
+  placeThumb(group, notify);
   if (focus) segment.focus();
   if (!notify) return;
   group.dataset.lSelectionReady = 'true';
@@ -61,16 +88,26 @@ function nextSegment(group, current, key) {
 }
 
 register('segmented', root => {
-  all(root, '.l-segmented').forEach(group => {
+  const groups = all(root, '.l-segmented');
+  groups.forEach(group => {
     if (!group.hasAttribute('role')) group.setAttribute('role', 'radiogroup');
     segmentsOf(group).forEach(segment => {
       if (!segment.hasAttribute('role')) segment.setAttribute('role', 'radio');
     });
-    ensureThumb(group);
+    markOf(group);
     const segments = segmentsOf(group);
     const initial = segments.find(segment => segment.getAttribute('aria-checked') === 'true') || segments[0];
     if (initial) selectSegment(group, initial, {notify: false});
   });
+
+  // a segment's width is only true once the faces have loaded and the group has its size
+  const documentRoot = root.nodeType === Node.DOCUMENT_NODE ? root : root.ownerDocument;
+  const Resize = documentRoot.defaultView?.ResizeObserver;
+  if (Resize) {
+    const observer = new Resize(entries => entries.forEach(entry => placeThumb(entry.target)));
+    groups.forEach(group => observer.observe(group));
+  }
+  documentRoot.fonts?.ready.then(() => groups.forEach(group => placeThumb(group)));
 
   root.addEventListener('click', event => {
     const segment = event.target.closest('.l-segment');

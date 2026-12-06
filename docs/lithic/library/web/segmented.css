@@ -27,6 +27,7 @@
   transition-duration: var(--lithic-motion-focus-in);
 }
 
+/* segmented.js places it on the selected segment and glides it; this is where it rests without the script */
 .l-segmented-thumb {
   --l-cut: var(--lithic-cut-segment);
   position: absolute;
@@ -39,21 +40,38 @@
   pointer-events: none;
 }
 
-.l-segmented[data-l-selection-ready="true"] .l-segmented-thumb {
-  transition: transform var(--lithic-motion-select) var(--lithic-motion-curve);
-}
-
+/* the label is two inks, onSel under the selection plane and fg2 beside it; segmented.js moves the split with the plane */
 .l-segment {
+  --l-ink-from: 0px;
+  --l-ink-to: 0px;
   position: relative;
   z-index: 1;
+  isolation: isolate;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   min-width: 0;
   padding: 0 var(--lithic-space-s4);
   border: 0;
-  background: transparent;
-  color: var(--lithic-fg2);
+  background: linear-gradient(90deg,
+    var(--lithic-fg2) var(--l-ink-from),
+    var(--lithic-on-sel) var(--l-ink-from) var(--l-ink-to),
+    var(--lithic-fg2) var(--l-ink-to));
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  font: var(--lithic-type-label-weight) var(--lithic-type-label-size)/var(--lithic-type-label-line) var(--lithic-type-label-family);
+  white-space: nowrap;
+  outline: none;
+  cursor: pointer;
+}
+
+.l-segment::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: var(--l-segment-plane, transparent);
   clip-path: polygon(
     var(--lithic-cut-segment) 0,
     calc(100% - var(--lithic-cut-segment)) 0,
@@ -64,20 +82,17 @@
     0 calc(100% - var(--lithic-cut-segment)),
     0 var(--lithic-cut-segment)
   );
-  font: var(--lithic-type-label-weight) var(--lithic-type-label-size)/var(--lithic-type-label-line) var(--lithic-type-label-family);
-  white-space: nowrap;
-  outline: none;
-  cursor: pointer;
-  transition: color var(--lithic-motion-select) var(--lithic-motion-curve), background-color var(--lithic-motion-hover-out) var(--lithic-motion-curve);
+  pointer-events: none;
+  transition: background-color var(--lithic-motion-hover-out) var(--lithic-motion-curve);
 }
 
-.l-segment:is(:hover, [data-l-state="hover"]):not([aria-checked="true"]):not(:disabled):not([aria-disabled="true"]) {
-  background: color-mix(in srgb, var(--lithic-fg2) calc(var(--lithic-alpha-hover-fill) * 100%), transparent);
-  transition-duration: var(--lithic-motion-select), var(--lithic-motion-hover-in);
+.l-segment:is(:hover, [data-l-state="hover"]):not([aria-checked="true"]):not(:disabled):not([aria-disabled="true"])::before {
+  --l-segment-plane: color-mix(in srgb, var(--lithic-fg2) calc(var(--lithic-alpha-hover-fill) * 100%), transparent);
+  transition-duration: var(--lithic-motion-hover-in);
 }
 
 .l-segment[aria-checked="true"] {
-  color: var(--lithic-on-sel);
+  --l-ink-to: 100%;
   cursor: default;
 }
 

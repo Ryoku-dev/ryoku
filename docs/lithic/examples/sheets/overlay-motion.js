@@ -1,5 +1,6 @@
 import {applyRoles, rolesFromPalette} from '../../library/web/palette.js';
-import {createSpatialSelection} from '../../library/web/spatial-selection.js';
+import {liquidMark} from '../../library/web/spatial.js';
+import tokens from '../../library/web/tokens.js';
 import {mountReview} from './motion-review.js';
 
 const mode = document.querySelector('#mode');
@@ -39,16 +40,15 @@ function motionRate() {
 
 function mountList() {
   const list = document.querySelector('#after .study-list');
-  listSelection = createSpatialSelection(list, list.querySelector('.list-ink'), () => reduce.checked, {
-    rate: motionRate,
-    duration: distance => Math.min(420, 320 + distance * .7),
-    sticky: true,
-  });
+  const mark = liquidMark(list.querySelector('.list-ink'), {cut: tokens.cut.overlay, rate: motionRate, reduced: () => reduce.checked});
+  const place = (row, animate = true) => mark.place({x: row.offsetLeft, y: row.offsetTop, width: row.offsetWidth, height: row.offsetHeight}, row, {animate});
+  listSelection = {settle: mark.settle, pace: mark.pace};
   const groups = [...document.querySelectorAll('.study-list')].map(group => [...group.querySelectorAll('.list-row')]);
+  place(groups[1][selectedRow], false);
   function select(index) {
     selectedRow = index;
     for (const rows of groups) rows.forEach((row, i) => row.setAttribute('aria-pressed', String(i === index)));
-    listSelection.select(groups[1][index]);
+    place(groups[1][index]);
   }
   for (const rows of groups) rows.forEach((row, i) => {
     row.addEventListener('click', () => { if (i !== selectedRow) select(i); });

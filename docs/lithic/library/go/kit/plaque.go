@@ -103,7 +103,8 @@ func (p *Plaque) Layout(gtx layout.Context, th *theme.Theme) layout.Dimensions {
 			count := 0
 			if p.Busy {
 				children[count] = layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-					return Flake(gtx, th, palette.Becoming, float64(tokens.AlphaWorkingBase), iconSize)
+					lobe, body := workingInks(th, colors.ink, colors.fill)
+					return Working{Active: true, Size: iconSize, Ink: lobe, Body: body}.Layout(gtx, th)
 				})
 				count++
 				children[count] = layout.Rigid(layout.Spacer{Width: gap}.Layout)

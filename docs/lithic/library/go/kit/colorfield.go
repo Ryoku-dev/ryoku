@@ -309,7 +309,7 @@ func (f *ColorField) layoutSwatch(gtx layout.Context, th *theme.Theme, index int
 		press := transitionValue(gtx, &state.press, state.Pressed(), th.Motion.Press, th.Motion.Press)
 		if hover > 0 || press > 0 {
 			amount := max(tokens.AlphaHoverPlane*hover, tokens.AlphaPressRow*press)
-			FillCut(gtx.Ops, image.Rectangle{Max: gtx.Constraints.Min}, 0, palette.Mix(th.R.Stone4, th.R.Fg, amount))
+			Fill(gtx, th, menuRowPlane(gtx, gtx.Constraints.Min.X, gtx.Constraints.Min.Y), gtx.Dp(th.Cut.Small), palette.Mix(th.R.Stone4, th.R.Fg, amount))
 		}
 		return layout.Inset{Left: unit.Dp(tokens.SizeMenuInset), Right: unit.Dp(tokens.SizeMenuInset)}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
 			return centerY(gtx, func(gtx layout.Context) layout.Dimensions {
@@ -337,7 +337,7 @@ func (f *ColorField) layoutSwatch(gtx layout.Context, th *theme.Theme, index int
 		})
 	})
 	focus := focusValue(gtx, th, &state.focus, gtx.Focused(&state.Clickable))
-	FocusRingAlpha(gtx, th, image.Rectangle{Max: dims.Size}, 0, focus)
+	FocusRingAlpha(gtx, th, menuRowPlane(gtx, dims.Size.X, dims.Size.Y), gtx.Dp(th.Cut.Small), focus)
 	return dims
 }
 

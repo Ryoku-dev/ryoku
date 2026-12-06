@@ -8,4 +8,6 @@ import './lists.js';
 import './overlays.js';
 
 export * from './core.js';
+export {showDialog, hideDialog} from './overlays.js';
+export {liquidMark, reducedMotion} from './spatial.js';
 export default Lithic;

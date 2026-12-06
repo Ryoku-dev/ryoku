@@ -337,10 +337,20 @@ func (m *Menu) Layout(gtx layout.Context, th *theme.Theme, items []MenuItem) lay
 				pressed := m.clicks[index].Pressed() || preview == StatePressed
 				hover := hoverValue(gtx, th, &m.hover[index], hovered && !item.Disabled)
 				press := transitionValue(gtx, &m.press[index], pressed && !item.Disabled, th.Motion.Press, th.Motion.Press)
+				// inset inside the menu's cut, so nothing square sits behind a cut control
+				plane := menuRowPlane(gtx, gtx.Constraints.Max.X, height)
+				cut := gtx.Dp(th.Cut.Small)
+				wash, washInk, _ := selectionInks(th)
+				if item.Checked {
+					Fill(gtx, th, plane, cut, wash)
+				}
 				if hover > 0 || press > 0 {
 					amount := max(tokens.AlphaHoverPlane*hover, tokens.AlphaPressRow*press)
 					fill := palette.Mix(th.R.Stone4, th.R.Fg, amount)
-					FillCut(gtx.Ops, image.Rect(0, 0, gtx.Constraints.Max.X, height), 0, fill)
+					if item.Checked {
+						fill = faintInk(gtx, th, th.R.Fg, th.R.Stone4, amount)
+					}
+					Fill(gtx, th, plane, cut, fill)
 				}
 				semantic.Button.Add(gtx.Ops)
 				semantic.LabelOp(item.Label).Add(gtx.Ops)
@@ -354,6 +364,8 @@ func (m *Menu) Layout(gtx layout.Context, th *theme.Theme, items []MenuItem) lay
 						}
 						if item.Disabled {
 							ink = th.R.Fg3
+						} else if item.Checked && !item.Danger {
+							ink = washInk
 						}
 						children := make([]layout.FlexChild, 0, 4)
 						if item.Icon != nil {
@@ -374,7 +386,7 @@ func (m *Menu) Layout(gtx layout.Context, th *theme.Theme, items []MenuItem) lay
 								layout.Rigid(func(gtx layout.Context) layout.Dimensions {
 									size := gtx.Dp(tokens.SizeMenuIcon)
 									gtx.Constraints = layout.Exact(image.Pt(size, size))
-									return iconMenuCheck.Layout(gtx, th.R.Fg2)
+									return iconMenuCheck.Layout(gtx, ink)
 								}),
 							)
 						case item.Shortcut != "":
@@ -399,7 +411,7 @@ func (m *Menu) Layout(gtx layout.Context, th *theme.Theme, items []MenuItem) lay
 			}
 			focused := (gtx.Focused(&m.clicks[index].Clickable) && m.quiet != index+1) || preview == StateFocus
 			focus := focusValue(gtx, th, &m.focus[index], focused && !item.Disabled)
-			FocusRingAlpha(gtx, th, image.Rectangle{Max: dims.Size}, 0, focus)
+			FocusRingAlpha(gtx, th, menuRowPlane(gtx, dims.Size.X, dims.Size.Y), gtx.Dp(th.Cut.Small), focus)
 			return dims
 		})
 		m.rail.Layout(gtx, th, &m.list, len(items))
@@ -503,4 +515,10 @@ func centerY(gtx layout.Context, widget layout.Widget) layout.Dimensions {
 	call.Add(gtx.Ops)
 	offset.Pop()
 	return layout.Dimensions{Size: size, Baseline: dimensions.Baseline + size.Y - dimensions.Size.Y - y}
+}
+
+// menuRowPlane is a row's plane, inset s1 inside the menu
+func menuRowPlane(gtx layout.Context, width, height int) image.Rectangle {
+	inset := gtx.Dp(tokens.SpaceS1)
+	return image.Rect(inset, 0, max(inset, width-inset), height)
 }

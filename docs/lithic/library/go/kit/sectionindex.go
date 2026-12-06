@@ -25,6 +25,7 @@ type SectionIndex struct {
 	hover   []anim.Tween
 	focus   []anim.Tween
 	pending []bool
+	mark    liquidMark
 }
 
 func (index *SectionIndex) prepare(labels []string) {
@@ -74,6 +75,13 @@ func (index *SectionIndex) layoutRows(gtx layout.Context, th *theme.Theme, label
 	width := min(gtx.Constraints.Max.X, gtx.Dp(tokens.SizeSectionIndexWidth))
 	gtx.Constraints.Min.X = width
 	gtx.Constraints.Max.X = width
+	if len(labels) > 0 {
+		chosen := max(0, min(current, len(labels)-1))
+		row, gap := gtx.Dp(tokens.SizeSectionIndexRow), gtx.Dp(unit.Dp(tokens.SizeSectionIndexRowGap))
+		place := image.Rect(0, chosen*(row+gap), width, chosen*(row+gap)+row)
+		index.mark.step(gtx, chosen, float64(place.Min.Y), float64(place.Max.Y), true)
+		index.mark.fill(gtx, th, place, true, gtx.Dp(th.Cut.Small), th.R.Sel)
+	}
 	children := make([]layout.FlexChild, 0, max(0, len(labels)*2-1))
 	for item, label := range labels {
 		item, label := item, label
@@ -88,8 +96,6 @@ func (index *SectionIndex) layoutRows(gtx layout.Context, th *theme.Theme, label
 				selected := item == current
 				ink := th.R.Fg2
 				if selected {
-					Fill(gtx, th, bounds, cut, th.R.Sel)
-
 					ink = th.R.OnSel
 				} else {
 					hovered := index.rows[item].Hovered() || index.Preview == StateHover || index.Preview == StatePressed

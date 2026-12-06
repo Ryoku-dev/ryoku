@@ -11,7 +11,6 @@ import (
 	"gioui.org/widget"
 
 	"github.com/ryoku-dev/ryoku/docs/lithic/library/go/anim"
-	"github.com/ryoku-dev/ryoku/docs/lithic/library/go/palette"
 	"github.com/ryoku-dev/ryoku/docs/lithic/library/go/theme"
 	"github.com/ryoku-dev/ryoku/docs/lithic/library/go/tokens"
 )
@@ -76,7 +75,8 @@ func (p *IconPlaque) layoutWith(gtx layout.Context, th *theme.Theme, click *Clic
 		is := gtx.Dp(iconSize)
 		offset := op.Offset(image.Pt((bounds.Dx()-is)/2, (bounds.Dy()-is)/2+sink)).Push(gtx.Ops)
 		if p.Busy {
-			Flake(exactContext(gtx, image.Pt(is, is)), th, palette.Becoming, float64(tokens.AlphaWorkingBase), iconSize)
+			lobe, body := workingInks(th, ink, interactivePlaqueColors(original, th, p.Kind, hover).fill)
+			Working{Active: true, Size: iconSize, Ink: lobe, Body: body}.Layout(exactContext(gtx, image.Pt(is, is)), th)
 		} else if p.Icon != nil {
 			p.Icon.Layout(exactContext(gtx, image.Pt(is, is)), ink)
 		}

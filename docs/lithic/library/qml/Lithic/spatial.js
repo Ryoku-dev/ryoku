@@ -364,9 +364,6 @@ function liquidLook(liquid, crossLength, cut, insetPx, bowPx) {
     };
 }
 
-// a quarter circle's control distance, as a share of its radius
-const kappa = 0.5523;
-
 // `wakeX` and `energy` are 0..1, `direction` is the way the value went
 function wake(w, h, track, wakeX, energy, direction, reach, swellPx, round) {
     const mid = h / 2, half = track / 2;
@@ -391,8 +388,8 @@ function wake(w, h, track, wakeX, energy, direction, reach, swellPx, round) {
     }
     p.line(w - end, top);
     if (round) {
-        p.cubic(w - end + kappa * end, top, w, mid - kappa * end, w, mid)
-            .cubic(w, mid + kappa * end, w - end + kappa * end, bottom, w - end, bottom);
+        p.cubic(w - end + roundHandle * end, top, w, mid - roundHandle * end, w, mid)
+            .cubic(w, mid + roundHandle * end, w - end + roundHandle * end, bottom, w - end, bottom);
     } else {
         p.line(w, mid - 1).line(w, mid + 1).line(w - end, bottom);
     }
@@ -403,8 +400,8 @@ function wake(w, h, track, wakeX, energy, direction, reach, swellPx, round) {
     }
     p.line(end, bottom);
     if (round) {
-        p.cubic(end - kappa * end, bottom, 0, mid + kappa * end, 0, mid)
-            .cubic(0, mid - kappa * end, end - kappa * end, top, end, top);
+        p.cubic(end - roundHandle * end, bottom, 0, mid + roundHandle * end, 0, mid)
+            .cubic(0, mid - roundHandle * end, end - roundHandle * end, top, end, top);
     } else {
         p.line(0, mid + 1).line(0, mid - 1);
     }
@@ -426,11 +423,11 @@ function blade(width, height, flex, round) {
         const r = Math.max(0, Math.min(mid, width / 2));
         return pathOf()
             .move(r, 0).line(width - r, 0)
-            .cubic(width - r + kappa * r, 0, width, mid - kappa * r, width, mid)
-            .cubic(width, mid + kappa * r, width - r + kappa * r, height, width - r, height)
+            .cubic(width - r + roundHandle * r, 0, width, mid - roundHandle * r, width, mid)
+            .cubic(width, mid + roundHandle * r, width - r + roundHandle * r, height, width - r, height)
             .line(r, height)
-            .cubic(r - kappa * r, height, 0, mid + kappa * r, 0, mid)
-            .cubic(0, mid - kappa * r, r - kappa * r, 0, r, 0)
+            .cubic(r - roundHandle * r, height, 0, mid + roundHandle * r, 0, mid)
+            .cubic(0, mid - roundHandle * r, r - roundHandle * r, 0, r, 0)
             .close().text();
     }
     const endHalf = height * 0.1;

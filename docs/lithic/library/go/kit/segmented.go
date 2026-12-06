@@ -7,6 +7,7 @@ import (
 	"gioui.org/io/semantic"
 	"gioui.org/layout"
 	"gioui.org/op"
+	"gioui.org/op/clip"
 	"gioui.org/unit"
 
 	"github.com/ryoku-dev/ryoku/docs/lithic/library/go/anim"
@@ -23,14 +24,14 @@ type segmentState struct {
 }
 
 // Segmented is a single choice among two to five equal-width options on a
-// field track. The selection glides between options and carries the place
-// blade along its bottom.
+// field track. The selection glides between options as a liquid plane, and
+// the labels take onSel where it lies and fg2 elsewhere.
 type Segmented struct {
 	Labels   []string
 	Selected int
 	Preview  State
 	segments []segmentState
-	position anim.Tween
+	mark     liquidMark
 	changed  int
 	pending  bool
 }
@@ -117,12 +118,10 @@ func (s *Segmented) Layout(gtx layout.Context, th *theme.Theme) layout.Dimension
 	Fill(gtx, th, track, trackCut, disabledInk(gtx, th, th.R.Field))
 	Stroke(gtx, th, track, trackCut, max(1, gtx.Dp(unit.Dp(tokens.SizeHairline))), disabledInk(gtx, th, th.R.Vein))
 
-	s.position.Duration, s.position.Ease = th.Motion.Select, anim.EaseChisel
-	s.position.Set(gtx, float32(s.Selected))
-	x := inset + int(float32(inner)*s.position.Value(gtx)/float32(count)+.5)
 	segmentCut := gtx.Dp(th.Cut.Segment)
-	selection := image.Rect(x, inset, x+inner/count, size.Y-inset)
-	Fill(gtx, th, selection, segmentCut, disabledInk(gtx, th, th.R.Sel))
+	place := image.Rect(edge(s.Selected), inset, edge(s.Selected+1), size.Y-inset)
+	s.mark.step(gtx, s.Selected, float64(place.Min.X), float64(place.Max.X), true)
+	s.mark.fill(gtx, th, place, false, segmentCut, disabledInk(gtx, th, th.R.Sel))
 
 	for i, label := range s.Labels[:count] {
 		width := edge(i+1) - edge(i)
@@ -138,14 +137,11 @@ func (s *Segmented) Layout(gtx layout.Context, th *theme.Theme) layout.Dimension
 			semantic.SelectedOp(i == s.Selected).Add(gtx.Ops)
 			semantic.EnabledOp(gtx.Source.Enabled()).Add(gtx.Ops)
 			hover := previewTransition(gtx, &s.segments[i].hover, itemPreview, StateHover, s.segments[i].Hovered() && i != s.Selected, th.Motion.HoverIn, th.Motion.HoverOut)
-			ink := th.R.Fg2
-			if i == s.Selected {
-				ink = th.R.OnSel
-			} else if hover > 0 {
+			if i != s.Selected && hover > 0 {
 				Fill(gtx, th, face, segmentCut, faintInk(gtx, th, th.R.Fg2, th.R.Field, tokens.AlphaHoverFill*min(hover, 1)))
 			}
 			labelOffset := op.Offset(face.Min).Push(gtx.Ops)
-			layout.Center.Layout(exactContext(gtx, face.Size()), rawText(th, th.T.Label, disabledInk(gtx, th, ink), label))
+			layout.Center.Layout(exactContext(gtx, face.Size()), rawText(th, th.T.Label, disabledInk(gtx, th, th.R.Fg2), label))
 			labelOffset.Pop()
 			return layout.Dimensions{Size: gtx.Constraints.Min}
 		})
@@ -153,6 +149,15 @@ func (s *Segmented) Layout(gtx layout.Context, th *theme.Theme) layout.Dimension
 		FocusRingAlpha(gtx, th, face, segmentCut, focus)
 		offset.Pop()
 	}
+	// the labels split into two inks at the moving plane's edge
+	under := clip.Outline{Path: s.mark.path(gtx, th, place, false, segmentCut)}.Op().Push(gtx.Ops)
+	for i, label := range s.Labels[:count] {
+		face := image.Rect(edge(i), inset, edge(i+1), size.Y-inset)
+		offset := op.Offset(face.Min).Push(gtx.Ops)
+		layout.Center.Layout(exactContext(gtx, face.Size()), rawText(th, th.T.Label, disabledInk(gtx, th, th.R.OnSel), label))
+		offset.Pop()
+	}
+	under.Pop()
 	return layout.Dimensions{Size: size}
 }
 

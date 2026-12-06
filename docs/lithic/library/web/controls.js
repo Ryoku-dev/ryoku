@@ -1,4 +1,5 @@
 import {register} from './core.js';
+import {liquidMark, reducedMotion, timeline, wake} from './spatial.js';
 import tokens from './tokens.js';
 
 // key tokens follow ryoku/hub Combos.qtKeyName so a chord reads the way the store binds it
@@ -121,6 +122,16 @@ function syncSearch(search) {
   if (clear) clear.hidden = !hasValue;
 }
 
+const sliderShown = new WeakMap();
+const sliderWakes = new WeakMap();
+
+function sliderFraction(slider) {
+  const min = number(slider.min, 0);
+  const max = number(slider.max, 100);
+  const value = bounded(number(slider.value, min), min, max);
+  return max === min ? 0 : (value - min) / (max - min);
+}
+
 function syncSlider(slider) {
   const field = slider.closest('.l-slider-field');
   if (!field) return;
@@ -131,11 +142,63 @@ function syncSlider(slider) {
     if (keyboardStep > 0) slider.step = String(keyboardStep);
   }
   const value = bounded(number(slider.value, min), min, max);
-  const fraction = max === min ? 0 : (value - min) / (max - min);
+  const fraction = sliderFraction(slider);
+  sliderShown.set(slider, fraction);
   field.style.setProperty('--l-value', String(fraction));
   slider.setAttribute('aria-valuetext', slider.dataset.lValueText || String(value));
   const output = field.querySelector('[data-l-slider-value]');
   if (output) output.textContent = slider.dataset.lValueText || String(value);
+}
+
+function paintWake(rail, state, x, energy) {
+  const width = rail.clientWidth;
+  const height = rail.clientHeight;
+  const track = tokens.size.sliderTrack;
+  const hairline = tokens.size.hairline;
+  const band = (length, thickness) => wake(length, height, thickness, x, energy, state.direction,
+    tokens.size.wakeReach, tokens.size.wakeSwell);
+  rail.style.setProperty('--l-wake', `path("${band(width, track)}")`);
+  if (rail.closest('[data-l-plane="field"]')) {
+    rail.style.setProperty('--l-wake-inner', `path("${band(Math.max(0, width - 2 * hairline), Math.max(0, track - 2 * hairline))}")`);
+  }
+}
+
+function stillWake(rail) {
+  rail.style.removeProperty('--l-wake');
+  rail.style.removeProperty('--l-wake-inner');
+}
+
+// Only the user's own move raises the wake: the crest follows the value and the energy dies away,
+// both on frame time; a value the host sets lands still
+function raiseWake(slider, previous) {
+  const rail = slider.closest('.l-slider-field')?.querySelector('.l-slider-rail');
+  const target = sliderFraction(slider);
+  const delta = target - previous;
+  if (!rail || delta === 0 || reducedMotion(slider)) return;
+  const follow = tokens.motion.wakeFollow;
+  const settle = tokens.motion.wakeSettle;
+  const old = sliderWakes.get(slider);
+  let x = previous;
+  let energy = 0;
+  if (old?.run.running) {
+    const elapsed = old.run.progress() * old.span;
+    x = old.target + (old.x - old.target) * Math.exp(-elapsed / follow);
+    energy = old.energy * Math.exp(-elapsed / settle);
+    old.run.stop();
+  }
+  energy = Math.min(1, energy + Math.abs(delta) * 5);
+  const span = Math.max(1, settle * Math.log(energy / 0.008), follow * Math.log(Math.max(1, Math.abs(x - target) / 0.001)));
+  const state = {x, energy, target, span, direction: delta > 0 ? 1 : -1};
+  state.run = timeline(rail, {
+    id: 'lithic-wake',
+    duration: span,
+    frame: t => {
+      const elapsed = t * span;
+      paintWake(rail, state, target + (x - target) * Math.exp(-elapsed / follow), energy * Math.exp(-elapsed / settle));
+    },
+    done: () => stillWake(rail),
+  });
+  sliderWakes.set(slider, state);
 }
 
 function stepperParts(stepper) {
@@ -228,7 +291,9 @@ function selectedButton(group, selector, attribute) {
   return group.querySelector(`${selector}[${attribute}="true"]`) || group.querySelector(selector);
 }
 
-function syncGlider(group, selector, attribute) {
+const gliders = new WeakMap();
+
+function syncGlider(group, selector, attribute, animate = true) {
   const selected = selectedButton(group, selector, attribute);
   if (!selected) return;
   const groupRect = group.getBoundingClientRect();
@@ -240,6 +305,18 @@ function syncGlider(group, selector, attribute) {
   const nextWidth = `${selectedRect.width}px`;
   if (oldX !== nextX) group.style.setProperty('--l-active-x', nextX);
   if (oldWidth !== nextWidth) group.style.setProperty('--l-active-width', nextWidth);
+  const plane = group.querySelector(':scope > :is(.l-filter-slab, .l-tabs-blade)');
+  if (!plane) return;
+  const blade = plane.classList.contains('l-tabs-blade');
+  let mark = gliders.get(group);
+  if (!mark) {
+    mark = liquidMark(plane, {vertical: false, cut: blade ? tokens.size.tabsBlade / 2 : tokens.cut.small});
+    gliders.set(group, mark);
+  }
+  const box = blade
+    ? {x, y: group.clientHeight + tokens.size.tabsBaseline - tokens.size.tabsBlade, width: selectedRect.width, height: tokens.size.tabsBlade}
+    : {x, y: 0, width: selectedRect.width, height: group.clientHeight};
+  mark.place(box, selected, {animate});
 }
 
 function selectFilter(group, button, notify = true) {
@@ -250,7 +327,7 @@ function selectFilter(group, button, notify = true) {
     candidate.tabIndex = selected ? 0 : -1;
   });
   group.dataset.value = button.dataset.value || button.textContent.trim();
-  syncGlider(group, '.l-filter', 'aria-pressed');
+  syncGlider(group, '.l-filter', 'aria-pressed', notify);
   if (notify) {
     emit(group, 'input');
     emit(group, 'change');
@@ -274,7 +351,7 @@ function selectTab(root, list, tab, notify = true) {
     if (panel) panel.hidden = !selected;
   });
   list.dataset.value = tab.dataset.value || tab.textContent.trim();
-  syncGlider(list, '.l-tab', 'aria-selected');
+  syncGlider(list, '.l-tab', 'aria-selected', notify);
   if (notify) {
     emit(list, 'input');
     emit(list, 'change');
@@ -574,6 +651,7 @@ export function syncColorField(field) {
     const output = slider.closest('.l-color-field__alpha')?.querySelector('[data-l-slider-value]');
     if (output) output.textContent = `${percent}%`;
     slider.closest('.l-slider-field')?.style.setProperty('--l-value', String(percent / 100));
+    sliderShown.set(slider, percent / 100);
   }
   return value;
 }
@@ -823,7 +901,11 @@ register('controls', root => {
   });
 
   root.addEventListener('input', event => {
-    if (event.target.matches('.l-slider')) syncSlider(event.target);
+    if (event.target.matches('.l-slider')) {
+      const previous = sliderShown.get(event.target) ?? sliderFraction(event.target);
+      syncSlider(event.target);
+      raiseWake(event.target, previous);
+    }
     if (event.target.matches('.l-search input')) syncSearch(event.target.closest('.l-search'));
   });
 
@@ -907,11 +989,16 @@ register('controls', root => {
   });
 
   const documentRoot = root.nodeType === Node.DOCUMENT_NODE ? root : root.ownerDocument;
-  documentRoot.defaultView?.addEventListener('resize', () => {
+  const reglide = () => {
     all(root, '.l-filters').forEach(group => syncGlider(group, '.l-filter', 'aria-pressed'));
     all(root, '.l-tabs[role="tablist"]').forEach(list => syncGlider(list, '.l-tab', 'aria-selected'));
+  };
+  documentRoot.defaultView?.addEventListener('resize', () => {
+    reglide();
     all(root, '.l-disclosure[data-l-open]').forEach(disclosure => setDisclosure(disclosure, true, false));
   });
+  // a label's width is only true once the faces have loaded
+  documentRoot.fonts?.ready.then(reglide);
 
   initChordFields(root);
   initColorFields(root);

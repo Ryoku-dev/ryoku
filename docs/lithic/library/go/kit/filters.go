@@ -34,8 +34,7 @@ type Filters struct {
 	widths   []int
 	plates   []op.CallOp
 	children []layout.FlexChild
-	x        anim.Tween
-	width    anim.Tween
+	mark     liquidMark
 	changed  int
 	pending  bool
 }
@@ -145,15 +144,9 @@ func (f *Filters) Layout(gtx layout.Context, th *theme.Theme) layout.Dimensions 
 		offset.Pop()
 		plateX += f.widths[i] + gap
 	}
-	f.x.Duration, f.width.Duration = th.Motion.Select, th.Motion.Select
-	f.x.Ease, f.width.Ease = anim.EaseChisel, anim.EaseChisel
-	f.x.Set(gtx, float32(targetX))
-	f.width.Set(gtx, float32(f.widths[f.Selected]))
-	x := int(f.x.Value(gtx) + .5)
-	width := int(f.width.Value(gtx) + .5)
-	selection := image.Rect(x, (dims.Size.Y-height)/2, x+width, (dims.Size.Y+height)/2)
-	selectionCut := gtx.Dp(th.Cut.Small)
-	Fill(gtx, th, selection, selectionCut, disabledInk(gtx, th, th.R.Sel))
+	selection := image.Rect(targetX, (dims.Size.Y-height)/2, targetX+f.widths[f.Selected], (dims.Size.Y+height)/2)
+	f.mark.step(gtx, f.Selected, float64(selection.Min.X), float64(selection.Max.X), true)
+	f.mark.fill(gtx, th, selection, false, gtx.Dp(th.Cut.Small), disabledInk(gtx, th, th.R.Sel))
 
 	content.Add(gtx.Ops)
 	return dims

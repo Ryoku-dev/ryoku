@@ -493,7 +493,10 @@ that asked or the one named as `opener`, it grows out of that control over
 560 ms as one bowed silhouette, the title, body and actions revealed in turn
 at full contrast, and closes back along the same frames to the opener. The
 Hub names the button under the pointer when the control that asked takes no
-focus. Without an opener it enters over 300 ms rising 12 and leaves over
+focus. The web names it with `data-l-opener` or `showDialog(dialog, {opener})`,
+else the clicked or focused button; Gio sets `Dialog.Origin` from a
+`kit.DialogOrigin` laid out around the opener. Without an opener it enters
+over 300 ms rising 12 and leaves over
 160 ms dropping 8. The Hub opens dialogs for choosers and editors as well as
 decisions (23 files); the card studio is one 1280 wide
 (`CardEditor.qml:93-95`).

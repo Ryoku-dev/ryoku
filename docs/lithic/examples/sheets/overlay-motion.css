@@ -143,11 +143,6 @@ main { max-width: 1230px; margin: auto; padding: clamp(16px, 4vw, 55px); }
 .footnote { margin-top: var(--lithic-space-s4); color: var(--lithic-fg2); }
 #study-note { margin-top: var(--lithic-space-s3); }
 
-@property --liquid {
-  syntax: "<number>";
-  inherits: false;
-  initial-value: 0;
-}
 .study-list { display: grid; gap: 4px; position: relative; isolation: isolate; }
 .list-row {
   --l-cut: var(--study-cut);
@@ -161,18 +156,11 @@ main { max-width: 1230px; margin: auto; padding: clamp(16px, 4vw, 55px); }
 .list-row:hover { --l-fill: var(--lithic-field); }
 #before .list-row[aria-pressed="true"] { --l-fill: var(--lithic-field); }
 #before .list-ink { display: none; }
-#after .study-list:not([data-gliding]):has(.list-row[aria-pressed="true"]:hover) .list-ink { background: var(--lithic-stone4); }
+#after .study-list:has(.list-row[aria-pressed="true"]:hover) .list-ink:not([data-l-shape]) { --l-fill: var(--lithic-stone4); }
 .list-ink {
-  --soften: var(--liquid);
-  --cut: calc(var(--study-cut) * (1 - .5 * var(--liquid)));
-  --left: calc(10px * var(--liquid));
-  --right: calc(100% - var(--left));
-  --top: 0px;
-  --bottom: 100%;
-  --bow: calc(2px * var(--liquid));
+  --l-cut: var(--study-cut);
+  --l-fill: color-mix(in oklab, var(--lithic-field), var(--lithic-sel) 8%);
   position: absolute; inset: 0 0 auto; height: 48px; z-index: -1;
-  transform-origin: top left;
-  background: color-mix(in oklab, var(--lithic-field), var(--lithic-sel) 8%);
   pointer-events: none;
 }
 
