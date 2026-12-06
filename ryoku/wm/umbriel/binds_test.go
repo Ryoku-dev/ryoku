@@ -110,6 +110,9 @@ func TestLegendAgreesWithTheGeneratedTable(t *testing.T) {
 	if first.Chord != "CTRL + {n}" {
 		t.Fatalf("chord = %q, want the accepted family rebind", first.Chord)
 	}
+	if first.Unhonored != "" {
+		t.Fatalf("an accepted family rebind must not mark the row unhonored: %+v", first)
+	}
 	// A source naming one member of a family is refused, so it cannot move one
 	// of the ten keys the row stands for and leave the legend lying.
 	var parsed map[string]any

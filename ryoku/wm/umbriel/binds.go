@@ -75,6 +75,13 @@ func runBinds(args []string) error {
 			continue
 		}
 		eff, bound := effective[aliases[0]]
+		acceptedHere := false
+		for _, from := range acceptedFrom {
+			if src := chordAliases(from); len(src) > 0 && src[0] == aliases[0] {
+				acceptedHere = true
+				break
+			}
+		}
 		switch {
 		case !bound:
 			row.Rebindable = false
@@ -90,10 +97,12 @@ func runBinds(args []string) error {
 				}
 			}
 		}
-		if r, ok := reason[b.Chord]; ok {
-			row.Unhonored = r
-		} else if r, ok := reason[aliases[0]]; ok {
-			row.Unhonored = r
+		if !acceptedHere {
+			if r, ok := reason[b.Chord]; ok {
+				row.Unhonored = r
+			} else if r, ok := reason[aliases[0]]; ok {
+				row.Unhonored = r
+			}
 		}
 		rows = append(rows, row)
 	}
