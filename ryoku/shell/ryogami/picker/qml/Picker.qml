@@ -22,7 +22,8 @@ PanelWindow {
     visible: picker.shown || picker._closing
     mask: picker._closing ? picker._passThrough : null
     color: "transparent"
-    exclusionMode: ExclusionMode.Ignore
+    // Inside the space shell bars reserve, so the picker's own bar sits below them, not on them.
+    exclusionMode: ExclusionMode.Normal
     WlrLayershell.layer: WlrLayer.Overlay
     WlrLayershell.namespace: "ryogami-picker"
     WlrLayershell.keyboardFocus: picker.shown ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None

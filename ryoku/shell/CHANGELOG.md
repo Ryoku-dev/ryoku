@@ -11,6 +11,13 @@
 - **Applying a wallpaper from Discover closes Ryogami.**
 - **The wallpaper-changed notification is off by default.** Turn it on in
   Ryogami's settings under Startup and notifications.
+- **Ryogami's bar sits below the shell bar.** The picker now keeps clear of
+  space other bars reserve instead of drawing over them.
+- **A wallpaper's name is part of its card.** The name strip and badges lift on
+  hover, bloom in and out and roll in with the card, cut to its corners; the
+  in-use wallpaper shows an Applied badge instead of a side bar.
+- **Workshop scene names sit on their cards.** Scenes without a preview are no
+  longer drawn oversized when page wobble is on.
 - **Voice commands.** Hold Alt+Ctrl, speak and release to send a request to
   your selected Oni harness. Answers appear along the bottom of the screen.
 - **One right-click menu for the desktop and its widgets.** Bare wallpaper,

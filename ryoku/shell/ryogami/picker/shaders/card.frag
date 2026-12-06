@@ -416,7 +416,9 @@ void main()
         else
             d = sdHexagonFlat(v_local, v_half.x);
     } else {
-        d = sdShearedRoundedBox(cardP, v_half, v_radii, skew, v_shape.x);
+        // A page bend pads the quad; a card with nothing to bend yet keeps its true box.
+        vec2 he = (v_misc.w & PAGE_BEND) != 0u ? v_half / max(v_flip.z, 1.0) : v_half;
+        d = sdShearedRoundedBox(cardP, he, v_radii, skew, v_shape.x);
     }
     if ((v_misc.w & PROJECTED) != 0u)
         d = max(d, ribbonCut());
