@@ -6,7 +6,8 @@ import (
 	"os"
 	"path/filepath"
 	"sort"
-	"strings"
+	"unicode"
+	"unicode/utf8"
 
 	wm "ryoku-wm"
 )
@@ -137,7 +138,7 @@ func unconsumedLeaves(store map[string]any, mapped map[string]bool) []wm.Unhonor
 			// niri, so the losses that matter are not buried under its keys.
 			if ok && group == "wm" && section != "umbriel" {
 				if len(leaves) > 0 {
-					out = append(out, wm.Unhonored{Key: "wm." + section, Reason: fmt.Sprintf("These %s settings have no Umbriel equivalent. They stay saved and come back if you switch back.", strings.ToUpper(section[:1])+section[1:])})
+					out = append(out, wm.Unhonored{Key: "wm." + section, Reason: fmt.Sprintf("These %s settings have no Umbriel equivalent. They stay saved and come back if you switch back.", capitalise(section))})
 				}
 				continue
 			}
@@ -218,5 +219,20 @@ func readStore(path string) (map[string]any, error) {
 	if err := json.Unmarshal(body, &store); err != nil {
 		return nil, err
 	}
+	// A literal null decodes to a nil map without an error, which would report
+	// every setting honoured while writing the shipped defaults over the user's.
+	if store == nil {
+		return nil, fmt.Errorf("read %s: the store holds no settings", path)
+	}
 	return store, nil
+}
+
+// capitalise upper-cases the first rune for a sentence. A section name can be
+// empty in a hand-edited store, and slicing it would crash the whole apply.
+func capitalise(s string) string {
+	r, size := utf8.DecodeRuneInString(s)
+	if size == 0 {
+		return s
+	}
+	return string(unicode.ToUpper(r)) + s[size:]
 }

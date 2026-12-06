@@ -2,6 +2,7 @@
 # Umbriel's own pick is wrong. Empty means Umbriel discovers devices itself,
 # which is right on a single-GPU box.
 #
-# If you add [drm] here, also declare an empty [drm] in config.toml: Umbriel
-# refuses a partial GPU exclusion policy loaded from an unavailable include.
-# Hand edits are lost on the next GPU reset; put lasting ones in user.toml.
+# A [drm] table here needs an empty [drm] declared in config.toml as well:
+# Umbriel refuses a partial GPU exclusion policy loaded from an include. Adding
+# one without the other breaks the session, so prefer user.toml for a lasting
+# pin. Hand edits are lost on the next GPU reset.

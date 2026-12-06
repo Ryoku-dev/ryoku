@@ -1,0 +1,43 @@
+# Maintainer: Ryoku <releases@ryoku.dev>
+#
+# xdg-desktop-portal-umbriel: the xdg-desktop-portal backend for the Umbriel
+# compositor (screencast, screenshot, input capture, global shortcuts) and its
+# share picker, built for [ryoku] beside umbriel so screen sharing works on an
+# Arch or CachyOS box without the CachyOS repository. umbriel depends on it.
+#
+# Upstream publishes no tags; pinned to the installed reference commit
+# (12a0bdca2, revision 101). pkgrel 2 supersedes the CachyOS -1 build. The share
+# picker and its assets are part of the installed layout, so the picker keeps
+# its upstream default.
+pkgname=xdg-desktop-portal-umbriel
+pkgver=0.1.0.r101.12a0bdc
+pkgrel=2
+pkgdesc="xdg-desktop-portal backend for the Umbriel compositor"
+arch=('x86_64')
+url="https://github.com/noctalia-dev/xdg-desktop-portal-umbriel"
+license=('MIT')
+depends=(
+  'cairo' 'fontconfig' 'freetype2' 'gcc-libs' 'glib2' 'glibc' 'harfbuzz'
+  'libdrm' 'libglvnd' 'libpipewire' 'libxkbcommon' 'mesa' 'pango' 'sdbus-cpp'
+  'tomlplusplus' 'wayland' 'xdg-desktop-portal'
+)
+# wayland-protocols and nlohmann-json are build-only; stb supplies the
+# stb_image_resize2.h header the share picker (lib/) hard-requires. The runtime
+# libraries above also supply their headers at build time.
+makedepends=('meson' 'ninja' 'gcc' 'pkgconf' 'git' 'wayland-protocols' 'nlohmann-json' 'stb')
+source=("$pkgname::git+https://github.com/noctalia-dev/xdg-desktop-portal-umbriel.git#commit=12a0bdca2d3bfdd0ba837d6e4aaed8d9840ec93a")
+sha256sums=('SKIP')
+
+build() {
+  cd "$srcdir/$pkgname"
+  # libexecdir=lib places the daemon and share picker under /usr/lib, matching
+  # the installed reference. The recipe has no check(), so the tests never run.
+  meson setup build --prefix=/usr --libexecdir=lib --buildtype=release -Dtests=false
+  meson compile -C build
+}
+
+package() {
+  cd "$srcdir/$pkgname"
+  meson install -C build --destdir "$pkgdir"
+  install -Dm644 LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+}

@@ -23,6 +23,8 @@ func main() {
 		err = runCaps()
 	case "act":
 		err = runAct(os.Args[2:])
+	case "serve":
+		err = runServe(os.Stdin, os.Stdout)
 	case "watch":
 		err = runWatch()
 	case "state":
@@ -61,6 +63,7 @@ func usage() {
 
   caps             capability manifest (JSON)
   act <id> [args]  perform a neutral action
+  serve            act and caps as JSON lines on stdin, one reply line each
   state            one state snapshot (JSON)
   watch            stream state frames (newline-delimited JSON)
   apply <store>    writes settings.toml and rebinds.toml from the neutral store

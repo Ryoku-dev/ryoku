@@ -1,6 +1,9 @@
 package main
 
-import "testing"
+import (
+	"encoding/json"
+	"testing"
+)
 
 func TestNormalizeMode(t *testing.T) {
 	cases := map[string]string{
@@ -27,7 +30,42 @@ func TestStateMarksOnlyTheFocusedWindowMostRecent(t *testing.T) {
 	if wins[0].FocusOrder == 0 || wins[1].FocusOrder != 0 {
 		t.Fatalf("focus order = %d, %d; want only the focused window at 0", wins[0].FocusOrder, wins[1].FocusOrder)
 	}
-	if got := outputsOf(s)[0].ActiveWorkspace; got != "2" {
+	if got := outputsOf(s, true)[0].ActiveWorkspace; got != "2" {
 		t.Fatalf("active workspace = %q, want the one the workspace list marks active", got)
+	}
+}
+
+// A watch frame must not carry the editor detail a full state read does, or a
+// consumer would treat a frame as a complete output description.
+func TestWatchFramesOmitEditorDetail(t *testing.T) {
+	s := uState{Outputs: []uOutput{{Name: "DP-1", Transform: "90", VRR: new(bool)}}}
+	s.Outputs[0].Modes = append(s.Outputs[0].Modes, struct {
+		Width      int  `json:"width"`
+		Height     int  `json:"height"`
+		RefreshMHz int  `json:"refresh_mhz"`
+		Current    bool `json:"current"`
+	}{Width: 1920, Height: 1080, RefreshMHz: 60000, Current: true})
+
+	full := outputsOf(s, true)[0]
+	if full.Mode == "" || len(full.Modes) == 0 || full.Transform == 0 {
+		t.Fatalf("a full read lost its editor detail: %+v", full)
+	}
+	frame := outputsOf(s, false)[0]
+	if frame.Mode != "" || frame.Modes != nil || frame.Transform != 0 || frame.VRR {
+		t.Fatalf("a watch frame carried editor detail: %+v", frame)
+	}
+}
+
+// Without an EDID and a physical size, doctor reads every external output as a
+// phantom connector and offers a Hyprland rule to pin it off.
+func TestOutputsCarryEDIDIdentity(t *testing.T) {
+	var s uState
+	raw := `[{"name":"DP-1","make":"Dell","model":"U2720Q","physical_size":{"width":600,"height":340}}]`
+	if err := json.Unmarshal([]byte(raw), &s.Outputs); err != nil {
+		t.Fatal(err)
+	}
+	got := outputsOf(s, false)[0]
+	if got.Make != "Dell" || got.Model != "U2720Q" || got.PhysicalWidth != 600 {
+		t.Fatalf("EDID identity was dropped: %+v", got)
 	}
 }

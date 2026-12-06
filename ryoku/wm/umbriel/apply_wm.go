@@ -59,10 +59,13 @@ func wmSettings(store map[string]any) (map[string]map[string]string, []wm.Unhono
 	}
 
 	// 1 follows the pointer; 0 and 2 are click focus, as on niri. Umbriel has
-	// no mode where focus never moves on click, so 3 is reported.
+	// no mode where focus never moves on click, so 3 is reported. A value of
+	// the wrong type is reported too: a failed assertion yields 0, which would
+	// otherwise be read as click focus and written silently.
 	if v, ok := storeGet(store, "desktop.input.followMouse"); ok {
-		switch f, _ := v.(float64); f {
-		case 0, 1, 2:
+		f, isNum := v.(float64)
+		switch {
+		case isNum && (f == 0 || f == 1 || f == 2):
 			put("input.focus", "follows_mouse", strconv.FormatBool(f == 1))
 		default:
 			unhonored = append(unhonored, wm.Unhonored{Key: "desktop.input.followMouse", Reason: "Umbriel's focus either follows the pointer or moves to a window you click."})

@@ -182,6 +182,35 @@ grep -qF 'ryoku-host session start xdg-desktop-portal-gnome.service xdg-desktop-
 grep -qF 'ryoku-host session start xdg-desktop-portal-hyprland.service xdg-desktop-portal-gtk.service' "$ROOT/ryoku/hyprland/modules/autostart.lua" \
 	|| fail "Hyprland autostart does not use the host session entrypoint"
 
+# Umbriel's autostart entry is written by the variant payload at install time,
+# not shipped in the tree, so this stages both init modes and reads what each
+# installed: runit has no user units to start the session, systemd does.
+umbriel_payload="$ROOT/release/packages/ryoku-desktop-umbriel/payload.sh"
+[[ -x $umbriel_payload ]] || fail "Umbriel variant payload is missing or not executable: $umbriel_payload"
+umbriel_work=$(mktemp -d)
+trap 'rm -rf "$umbriel_work"' EXIT
+# the payload stages a prebuilt provider binary; a stand-in keeps this offline
+install -Dm755 /bin/true "$umbriel_work/build/ryoku-wm-umbriel"
+
+stage_umbriel() {
+	local init=$1 dest="$umbriel_work/$1"
+	rm -rf "$dest"
+	mkdir -p "$dest"
+	RYOKU_SRC="$ROOT" RYOKU_PKGVER=0.1.0 RYOKU_BUILD_DIR="$umbriel_work/build" \
+		"$umbriel_payload" install "$dest" "$init" \
+		|| fail "Umbriel payload install ($init) failed"
+	printf '%s\n' "$dest/usr/share/ryoku/config/umbriel/autostart.toml"
+}
+
+runit_autostart=$(stage_umbriel runit)
+[[ -f $runit_autostart ]] || fail "runit payload installed no Umbriel autostart.toml"
+grep -qF 'ryoku-host session start' "$runit_autostart" \
+	|| fail "runit Umbriel autostart does not use the host session entrypoint"
+systemd_autostart=$(stage_umbriel systemd)
+[[ -f $systemd_autostart ]] || fail "systemd payload installed no Umbriel autostart.toml"
+grep -qxF 'autostart = []' "$systemd_autostart" \
+	|| fail "systemd Umbriel autostart must stay empty: the user units start the session"
+
 # --- 4. roster integrity: session order and on-demand policy come only from
 # the activation manifest. The reconciler writes the per-user roster.
 [[ ! -e $INIT/session-services ]] || fail "copied session roster still exists"

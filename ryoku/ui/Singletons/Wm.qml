@@ -52,6 +52,7 @@ Singleton {
         outputVrr: false,
         outputHdr: false,
         windowFloat: false,
+        windowPlace: false,
         tiledLayout: false,
         columnFill: false,
         sessionExit: false,
@@ -395,7 +396,7 @@ Singleton {
     // provider validates the opaque id and output rather than silently falling
     // back to the focused window or output. cb(success, error) is optional.
     function placeWindow(id, x, y, width, height, output, cb) {
-        root._actStatus("window.place", "windowFloat", [
+        root._actStatus("window.place", "windowPlace", [
             String(id), String(Math.round(x)), String(Math.round(y)),
             String(Math.round(width)), String(Math.round(height)), String(output)
         ], cb);
