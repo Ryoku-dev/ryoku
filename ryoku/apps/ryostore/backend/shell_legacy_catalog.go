@@ -53,7 +53,26 @@ func includeLegacyShellItems(items []Item, source *string) ([]Item, error) {
 			item.UnavailableReason = "This legacy installation must migrate before it can load. It can still be removed."
 		}
 		if found >= 0 {
-			items[found] = item
+			// Keep the upstream offering and its release metadata. The local
+			// receipt only describes what is installed, not what is available.
+			offered := &items[found]
+			offered.Installed = true
+			offered.InstalledVersion = receipt.Version
+			offered.UpdateAvailable = productUpdateAvailable(receipt.Version, offered.Version)
+			if offered.Metadata == nil {
+				offered.Metadata = map[string]any{}
+			}
+			offered.Metadata["legacyLayout"] = true
+			// The explicit update action verifies the old payload before
+			// migrating it. Do not mark a live offering as globally paused.
+			offered.Active = false
+			if receipt.Source != "" {
+				offered.Unavailable = true
+				if offered.UnavailableReason != "" {
+					offered.UnavailableReason += " "
+				}
+				offered.UnavailableReason += "Legacy installations from added stores must be removed before reinstalling."
+			}
 		} else {
 			items = append(items, item)
 		}

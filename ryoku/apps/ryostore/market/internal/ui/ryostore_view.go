@@ -38,6 +38,7 @@ type RyostoreView struct {
 	catalog                      ryostore.Catalog
 	sources                      ryostore.SourceList
 	loaded, busy, showingSources bool
+	nextCatalogRefresh           time.Time
 	sourcesLoaded                bool
 	previewIndex                 int
 	previewGroup                 int
@@ -145,7 +146,13 @@ func (v *RyostoreView) start(fn func() storeResult) {
 }
 
 // Load refreshes the store snapshot when refresh is true.
+const storeRefreshInterval = 2 * time.Minute
+
 func (v *RyostoreView) Load(refresh bool) {
+	if v.busy {
+		return
+	}
+	v.nextCatalogRefresh = time.Now().Add(storeRefreshInterval)
 	if refresh {
 		for key, entry := range v.previewCache {
 			if entry.err != nil {
@@ -183,8 +190,7 @@ func (v *RyostoreView) consume() {
 			v.catalog = *result.catalog
 			items := v.catalog.Items[:0]
 			for _, item := range v.catalog.Items {
-				componentsOnly, _ := item.Metadata["componentsOnly"].(bool)
-				if item.Category == "subshells" && !componentsOnly {
+				if item.Category == "subshells" {
 					items = append(items, item)
 				}
 			}
@@ -328,12 +334,47 @@ func storeInstalled(item ryostore.Item) bool {
 	return item.Installed || item.Active || item.Enabled || item.InstalledCount > 0
 }
 
+func storeComponentsOnly(item ryostore.Item) bool {
+	if components, known := item.Metadata["componentsOnly"].(bool); known {
+		return components
+	}
+	if len(item.Parts) > 0 {
+		_, desktop := item.Parts["desktop"]
+		return !desktop
+	}
+	return false
+}
+
+func storeLegacy(item ryostore.Item) bool {
+	legacy, _ := item.Metadata["legacyLayout"].(bool)
+	return legacy
+}
+
 func storeCanInstallWhole(item ryostore.Item) bool {
+	if storeComponentsOnly(item) {
+		return false
+	}
 	if len(item.InstalledParts) == 0 {
 		return true
 	}
 	_, offered := item.Parts["desktop"]
 	return offered
+}
+
+func storeCanInstallBar(item ryostore.Item) bool {
+	if !storeComponentsOnly(item) {
+		return false
+	}
+	_, offered := item.Parts["bar"]
+	if !offered {
+		return false
+	}
+	for _, gate := range item.PartGates {
+		if gate.Kind == "bar" && gate.Unavailable {
+			return false
+		}
+	}
+	return true
 }
 
 func (v *RyostoreView) apply(item ryostore.Item) {
@@ -359,7 +400,13 @@ func (v *RyostoreView) runInstall(ctx context.Context, item ryostore.Item, remov
 	if item.Source != "" && item.Source != "ryostore" && item.Source != "ryostore-revamped" {
 		args = append(args, "--source", item.Source)
 	}
-	if !remove && len(item.InstalledParts) > 0 {
+	if !remove && storeComponentsOnly(item) {
+		if !storeCanInstallBar(item) {
+			return fmt.Errorf("%s: manage the individual components in Ryoku Hub", item.Name)
+		}
+		args = append(args, "--part", "bar")
+		dither = false
+	} else if !remove && len(item.InstalledParts) > 0 {
 		if _, offered := item.Parts["desktop"]; offered {
 			args = append(args, "--part", "desktop")
 		}
@@ -522,6 +569,14 @@ progressDone:
 			v.loadSources()
 		} else if !v.showingSources && !v.loaded {
 			v.Load(false)
+		}
+	}
+	if !v.showingSources && v.loaded && !v.previewFull && v.pending == "" && !v.batchPending {
+		if !v.busy && !gtx.Now.Before(v.nextCatalogRefresh) {
+			v.Load(true)
+		}
+		if !v.busy {
+			gtx.Execute(op.InvalidateCmd{At: v.nextCatalogRefresh})
 		}
 	}
 	if v.previewFull {
@@ -801,21 +856,29 @@ func (v *RyostoreView) detailView(gtx layout.Context, th *material.Theme, item r
 			return v.button(gtx, th, "confirm", choose(action == "remove", "Confirm removal", "Confirm"), action != "remove", !v.busy, func() { v.action(item, action == "remove") })
 		})
 	} else {
-		canInstall := (!storeInstalled(item) || item.UpdateAvailable || len(item.InstalledParts) > 0) && storeCanInstallWhole(item)
+		componentBar := storeCanInstallBar(item)
+		canInstall := (!storeInstalled(item) || item.UpdateAvailable || storeLegacy(item) || len(item.InstalledParts) > 0) && (storeCanInstallWhole(item) || componentBar)
 		core, _ := item.Metadata["core"].(bool)
 		if storeInstalled(item) && !core {
 			actions = append(actions, func(gtx layout.Context) layout.Dimensions {
 				return v.button(gtx, th, "remove", "Remove", false, !v.busy, func() { v.pending = "remove" })
 			})
 		}
-		if storeInstalled(item) && len(item.InstalledParts) == 0 {
+		if storeInstalled(item) && len(item.InstalledParts) == 0 && !storeComponentsOnly(item) && !storeLegacy(item) {
 			actions = append(actions, func(gtx layout.Context) layout.Dimensions {
 				return v.button(gtx, th, "apply", choose(item.Active, "Active", "Apply"), !canInstall, !v.busy && !item.Unavailable && !item.Active, func() { v.apply(item) })
 			})
 		}
 		if canInstall {
 			actions = append(actions, func(gtx layout.Context) layout.Dimensions {
-				return v.button(gtx, th, "install", choose(item.UpdateAvailable, "Update", "Install"), true, !v.busy && !item.Unavailable && !item.DownloadPaused && item.InstalledFrom == "", func() { v.pending = "install" })
+				title := choose(item.UpdateAvailable, "Update", "Install")
+				if componentBar {
+					title = choose(item.UpdateAvailable, "Update bar", "Install bar")
+				}
+				if storeLegacy(item) {
+					title = "Migrate and update"
+				}
+				return v.button(gtx, th, "install", title, true, !v.busy && !item.Unavailable && !item.DownloadPaused && item.InstalledFrom == "", func() { v.pending = "install" })
 			})
 		}
 	}
@@ -915,6 +978,15 @@ func (v *RyostoreView) detailView(gtx layout.Context, th *material.Theme, item r
 	}
 	if item.DownloadPaused {
 		addInfo("Downloads paused: " + item.DownloadPauseReason)
+	}
+	if item.InstalledVersion != "" && item.InstalledVersion != item.Version {
+		addInfo("Installed version: " + item.InstalledVersion)
+	}
+	if storeLegacy(item) {
+		addInfo("Legacy installation: updating verifies and migrates the old files. Modified files are left in place; back up local changes before removing an old installation.")
+	}
+	if storeComponentsOnly(item) {
+		addInfo("Component collection. Install the bar here when offered; manage and activate individual components in Ryoku Hub.")
 	}
 	if len(item.InstalledParts) > 0 && !storeCanInstallWhole(item) {
 		addInfo("Whole-desktop installation is unavailable because this source does not advertise a desktop part. Manage installed parts in Ryoku Hub.")

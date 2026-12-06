@@ -575,3 +575,39 @@ func TestCatalogJSONZeroStateContract(t *testing.T) {
 		}
 	}
 }
+
+func TestExpiredSnapshotFindsNewRelease(t *testing.T) {
+	t.Setenv("XDG_CACHE_HOME", t.TempDir())
+	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+	category := Category{ID: "rices", Name: "Rices"}
+	old := []Provider{fakeProvider{category: category, items: []Item{{ID: "arcane", Version: "1"}}}}
+	if err := runCatalog(io.Discard, old, nil); err != nil {
+		t.Fatal(err)
+	}
+	raw, err := os.ReadFile(snapshotPath())
+	if err != nil {
+		t.Fatal(err)
+	}
+	var snapshot Catalog
+	if err := json.Unmarshal(raw, &snapshot); err != nil {
+		t.Fatal(err)
+	}
+	snapshot.GeneratedAt = time.Now().Add(-catalogSnapshotMaxAge - time.Second).UTC().Format(time.RFC3339)
+	raw, err = json.Marshal(snapshot)
+	if err != nil {
+		t.Fatal(err)
+	}
+	writeSnapshot(raw)
+	fresh := []Provider{fakeProvider{category: category, items: []Item{{ID: "arcane", Version: "2"}, {ID: "glasspane", Version: "1"}}}}
+	var out bytes.Buffer
+	if err := runCatalog(&out, fresh, nil); err != nil {
+		t.Fatal(err)
+	}
+	var got Catalog
+	if err := json.Unmarshal(out.Bytes(), &got); err != nil {
+		t.Fatal(err)
+	}
+	if len(got.Items) != 2 || got.Items[0].Version != "2" {
+		t.Fatalf("stale catalogue: %+v", got.Items)
+	}
+}

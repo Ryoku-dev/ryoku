@@ -85,7 +85,7 @@ func TestPartialSubshellOperationsTargetWholeDesktop(t *testing.T) {
 	}
 }
 
-func TestStoreCatalogueOnlyShowsFullSubshells(t *testing.T) {
+func TestStoreCatalogueShowsSubshellsAndComponentCollections(t *testing.T) {
 	v := NewRyostoreView(nil, nil)
 	catalog := ryostore.Catalog{Items: []ryostore.Item{
 		{ID: "desktop", Category: "subshells"},
@@ -95,7 +95,7 @@ func TestStoreCatalogueOnlyShowsFullSubshells(t *testing.T) {
 	}}
 	v.results <- storeResult{catalog: &catalog}
 	v.consume()
-	if len(v.catalog.Items) != 2 || v.catalog.Items[0].ID != "desktop" || v.catalog.Items[1].ID != "custom" {
+	if len(v.catalog.Items) != 3 || v.catalog.Items[0].ID != "desktop" || v.catalog.Items[1].ID != "bar-only" || v.catalog.Items[2].ID != "custom" {
 		t.Fatalf("visible items: %#v", v.catalog.Items)
 	}
 	for _, section := range []string{"docks", "barstyles", "decor", "launchers", "unknown"} {
@@ -103,5 +103,27 @@ func TestStoreCatalogueOnlyShowsFullSubshells(t *testing.T) {
 		if v.showingSources || v.installedOnly.Value {
 			t.Fatalf("legacy link %q did not open subshells", section)
 		}
+	}
+}
+
+func TestComponentCollectionInstallsBarNotDesktop(t *testing.T) {
+	dir := t.TempDir()
+	program := filepath.Join(dir, "ryostore")
+	args := filepath.Join(dir, "args")
+	if err := os.WriteFile(program, []byte("#!/bin/sh\nprintf '%s\\n' \"$@\" > \"$STORE_TEST_ARGS\"\n"), 0700); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("STORE_TEST_ARGS", args)
+	v := NewRyostoreView(ryostore.New(program), nil)
+	item := ryostore.Item{ID: "arcane", Category: "subshells", Metadata: map[string]any{"componentsOnly": true}, Parts: map[string]ryostore.PartSummary{"bar": {}}}
+	if storeCanInstallWhole(item) || !storeCanInstallBar(item) {
+		t.Fatal("component collection treated as a desktop")
+	}
+	if err := v.runInstall(context.Background(), item, false, true); err != nil {
+		t.Fatal(err)
+	}
+	got, err := os.ReadFile(args)
+	if err != nil || string(got) != "install\nsubshells\narcane\n--part\nbar\n" {
+		t.Fatalf("bar install arguments: %q, %v", got, err)
 	}
 }
