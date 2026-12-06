@@ -22,7 +22,7 @@ func TestWmSettingsMapping(t *testing.T) {
 	toml := renderInputToml(sections)
 	for _, want := range []string{
 		"[input.cursor]", "follows_focus = true",
-		"[input.focus]", "follows_mouse = true", "follows_mouse_max_scroll = 0.5",
+		"[input.focus]", `follows_mouse = "sloppy"`, "follows_mouse_max_scroll = 0.5",
 		"[input.drag_edge_scroll]", "trigger_zone = 40", "delay_ms = 150", "max_speed = 1500",
 		"[general]", `mod_key = "Alt"`,
 		"[workspaces]", "back_and_forth = true",
@@ -43,7 +43,7 @@ func TestWmSettingsReportsWhatUmbrielCannotWrite(t *testing.T) {
 	for _, tc := range []struct {
 		follow  float64
 		written string
-	}{{0, "follows_mouse = false"}, {1, "follows_mouse = true"}, {2, "follows_mouse = false"}} {
+	}{{0, `follows_mouse = "off"`}, {1, `follows_mouse = "sloppy"`}, {2, `follows_mouse = "off"`}} {
 		sections, unhonored, _ := wmSettings(map[string]any{"desktop": map[string]any{"input": map[string]any{"followMouse": tc.follow}}})
 		if toml := renderInputToml(sections); !strings.Contains(toml, tc.written) || len(unhonored) != 0 {
 			t.Fatalf("followMouse %v: %q, unhonored %+v", tc.follow, toml, unhonored)

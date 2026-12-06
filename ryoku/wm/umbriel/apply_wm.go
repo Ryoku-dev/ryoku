@@ -58,12 +58,17 @@ func wmSettings(store map[string]any) (map[string]map[string]string, []wm.Unhono
 		value("wm.umbriel.dndEdgeViewScrollMaxSpeed", "input.drag_edge_scroll", "max_speed", boundedNumber(v, 1, 100000))
 	}
 
-	// 1 follows the pointer; 0 and 2 are click focus, as on niri. Umbriel has
-	// no mode where focus never moves on click, so 3 is reported.
+	// 1 follows the pointer, which is Umbriel's "sloppy"; 0 and 2 are click
+	// focus, as on niri. Umbriel has no mode where focus never moves on click,
+	// so 3 is reported.
 	if v, ok := storeGet(store, "desktop.input.followMouse"); ok {
 		switch f, _ := v.(float64); f {
 		case 0, 1, 2:
-			put("input.focus", "follows_mouse", strconv.FormatBool(f == 1))
+			mode := "off"
+			if f == 1 {
+				mode = "sloppy"
+			}
+			put("input.focus", "follows_mouse", strconv.Quote(mode))
 		default:
 			unhonored = append(unhonored, wm.Unhonored{Key: "desktop.input.followMouse", Reason: "Umbriel's focus either follows the pointer or moves to a window you click."})
 		}
