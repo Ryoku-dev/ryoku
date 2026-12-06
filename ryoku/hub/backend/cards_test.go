@@ -258,10 +258,10 @@ func TestCardsClipboardFallsBackToJPEG(t *testing.T) {
 	path := sharedCard(t, d, "jpg")
 	bin := t.TempDir()
 	// A private wl-paste substitute leaves the real clipboard untouched.
-	if err := os.WriteFile(filepath.Join(bin, "wl-paste"), []byte("#!/bin/sh\n[ \"$3\" = image/jpeg ] || exit 1\nexec /usr/bin/cat \"$CARD_CLIPBOARD_TEST\"\n"), 0o755); err != nil {
+	if err := os.WriteFile(filepath.Join(bin, "wl-paste"), []byte("#!/bin/sh\n[ \"$3\" = image/jpeg ] || exit 1\nexec cat \"$CARD_CLIPBOARD_TEST\"\n"), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	t.Setenv("PATH", bin)
+	t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
 	t.Setenv("CARD_CLIPBOARD_TEST", path)
 	entry, err := addCard("--clipboard")
 	if err != nil || entry.ID != hex.EncodeToString(d.cardID[:]) || entry.Hero != (cardHero{Kind: "default"}) {

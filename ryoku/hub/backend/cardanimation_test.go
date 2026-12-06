@@ -14,6 +14,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 )
@@ -407,5 +408,98 @@ func TestCardAnimationShipsProductionRegistry(t *testing.T) {
 	}
 	if !roles["owner"] || !roles["mika"] || len(r.Inspectors) == 0 {
 		t.Fatal("shipped registry lacks the owner, Mika or inspector key", r)
+	}
+}
+
+func TestBadgeStatusSelectedPublicationTakesPrecedence(t *testing.T) {
+	gate, _, owner := designWearMachine(t, 1)
+	designWearApprove(t, gate, owner, "Legacy")
+	if status := designWearStatus(t); status.Design == nil || status.Design.Name != "Legacy" {
+		t.Fatal("legacy fixture did not load")
+	}
+	pack := designTestPack(t)
+	spec := designTestSpec()
+	spec.Name = "Selected"
+	manifest, err := json.Marshal(spec)
+	if err != nil {
+		t.Fatal(err)
+	}
+	pack.files["design.json"] = manifest
+	raw, err := designZip(pack)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var poster bytes.Buffer
+	if err = png.Encode(&poster, image.NewNRGBA(image.Rect(0, 0, 256, 256))); err != nil {
+		t.Fatal(err)
+	}
+	publication, _ := cardAnimationTestPublication(t, raw, poster.Bytes())
+	var approval cardAnimationApproval
+	if err = cardAnimationJSON(mustAnimation64(t, publication.Approval.Payload), &approval); err != nil {
+		t.Fatal(err)
+	}
+	seed, err := badgeDeviceSeed()
+	if err != nil {
+		t.Fatal(err)
+	}
+	approval.CardID = cardIDText(badgeDevicePublic(seed))
+	clear(seed)
+	publication.Approval = cardAnimationTestEnvelope(t, approval, "ryoku-design-approval-v3", bytes.Repeat([]byte{3}, 32))
+	var available atomic.Bool
+	available.Store(true)
+	var downloads atomic.Int32
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
+		if !available.Load() {
+			http.NotFound(w, req)
+			return
+		}
+		switch req.URL.Path {
+		case "/v1/published-designs/" + publication.ID:
+			json.NewEncoder(w).Encode(publication)
+		case "/v1/published-designs/" + publication.ID + "/canonical":
+			downloads.Add(1)
+			w.Write(raw)
+		case "/v1/published-designs/" + publication.ID + "/poster":
+			w.Write(poster.Bytes())
+		default:
+			http.NotFound(w, req)
+		}
+	}))
+	defer server.Close()
+	t.Setenv("RYOKU_CARDS_URL", server.URL)
+	if err = cardAccountWrite("publication.json", cardAccountSelection{server.URL, publication.ID}); err != nil {
+		t.Fatal(err)
+	}
+	for range 2 {
+		status := designWearStatus(t)
+		if status.Design == nil || status.Design.Name != "Selected" || !status.Design.Approved || status.DesignError != "" {
+			t.Fatalf("selected design not authoritative: %+v", status)
+		}
+	}
+	if downloads.Load() != 1 {
+		t.Fatalf("expected verified cache reuse, got %d downloads", downloads.Load())
+	}
+	available.Store(false)
+	status := designWearStatus(t)
+	if status.Design != nil || status.DesignError == "" {
+		t.Fatal("withdrawn selection silently fell back to legacy")
+	}
+	if err = cardAccountWrite("publication.json", cardAccountSelection{server.URL, "invalid"}); err != nil {
+		t.Fatal(err)
+	}
+	status = designWearStatus(t)
+	if status.Design != nil || status.DesignError == "" {
+		t.Fatal("invalid selection silently fell back to legacy")
+	}
+	dir, err := cardAccountDir()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err = os.Remove(filepath.Join(dir, "publication.json")); err != nil {
+		t.Fatal(err)
+	}
+	status = designWearStatus(t)
+	if status.Design == nil || status.Design.Name != "Legacy" {
+		t.Fatal("clearing selection did not restore legacy approval")
 	}
 }
