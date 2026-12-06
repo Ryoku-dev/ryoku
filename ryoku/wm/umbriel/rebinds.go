@@ -136,10 +136,11 @@ type bindLine struct {
 
 // resolvedBinds applies the store's rebinds and disabled list to the shipped
 // bind template and returns the effective table, each shipped chord's
-// effective chord ("" when disabled) and the rows Umbriel cannot honour. Both
-// the generated rebinds.toml and the keybind legend are built from this one
-// resolution, so a rejected rebind never shows as effective in the Hub.
-func resolvedBinds(rebinds map[string]string, disabled []string) ([]bindLine, map[string]string, []wm.Unhonored) {
+// effective chord ("" when disabled), the rebinds it accepted, and the rows
+// Umbriel cannot honour. Both the generated rebinds.toml and the keybind legend
+// are built from this one resolution, so a rejected rebind never shows as
+// effective in the Hub.
+func resolvedBinds(rebinds map[string]string, disabled []string) ([]bindLine, map[string]string, map[string]string, []wm.Unhonored) {
 	// Parse the shipped table first so a rebind onto an existing chord is
 	// rejected before it can produce two bindings for the same key.
 	var shipped []bindLine
@@ -160,7 +161,16 @@ func resolvedBinds(rebinds map[string]string, disabled []string) ([]bindLine, ma
 
 	remap := map[string]string{}
 	claimed := map[string]bool{}
+	accepted := map[string]string{}
 	var unhonored []wm.Unhonored
+	// The Hub records a rebind over a chord the catalogue ships, which is the
+	// only key a legend row is keyed by. A source naming one member of a family
+	// would move one of ten keys the row stands for, leaving the legend unable
+	// to show what the compositor does, so it is refused rather than applied.
+	catalogueChords := map[string]bool{}
+	for _, b := range wm.ShippedBinds() {
+		catalogueChords[wm.NormChord(b.Chord)] = true
+	}
 	// Go map order is random; resolve sources in a stable order so two rebinds
 	// competing for one target always produce the same winner.
 	sources := make([]string, 0, len(rebinds))
@@ -173,6 +183,10 @@ func resolvedBinds(rebinds map[string]string, disabled []string) ([]bindLine, ma
 		froms, tos := chordAliases(from), chordAliases(to)
 		if len(froms) == 0 || len(tos) == 0 || len(froms) != len(tos) {
 			unhonored = append(unhonored, wm.Unhonored{Key: "desktop.keybindRebinds." + from, Reason: "Umbriel cannot express this chord, or the new chord does not match the old one's key."})
+			continue
+		}
+		if !catalogueChords[wm.NormChord(from)] {
+			unhonored = append(unhonored, wm.Unhonored{Key: "desktop.keybindRebinds." + from, Reason: "A shortcut is rebound as a whole, and this is not one the desktop ships."})
 			continue
 		}
 		// A source that is not shipped cannot be rebound; reject it so it does
@@ -209,6 +223,7 @@ func resolvedBinds(rebinds map[string]string, disabled []string) ([]bindLine, ma
 			remap[froms[i]] = tos[i]
 			claimed[tos[i]] = true
 		}
+		accepted[from] = to
 	}
 	off := map[string]bool{}
 	for _, chord := range disabled {
@@ -238,12 +253,12 @@ func resolvedBinds(rebinds map[string]string, disabled []string) ([]bindLine, ma
 		lines = append(lines, l)
 	}
 	sort.Slice(lines, func(i, j int) bool { return lines[i].chord < lines[j].chord })
-	return lines, effective, unhonored
+	return lines, effective, accepted, unhonored
 }
 
 // renderBinds renders the resolved table as a TOML keybind section.
 func renderBinds(rebinds map[string]string, disabled []string) (string, []wm.Unhonored) {
-	lines, _, unhonored := resolvedBinds(rebinds, disabled)
+	lines, _, _, unhonored := resolvedBinds(rebinds, disabled)
 	var b strings.Builder
 	b.WriteString("[keybinds]\n")
 	for _, l := range lines {
