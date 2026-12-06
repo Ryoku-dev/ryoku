@@ -20,23 +20,27 @@ Item {
     property real s: 1
     required property bool open
 
-    readonly property var adapter: Bluetooth.defaultAdapter
-    readonly property bool hasAdapter: root.adapter !== null
-    readonly property bool adapterEnabled: root.hasAdapter && root.adapter.enabled
+    // a failed link, shown above the lists until the next action or reopen.
+    property string errorText: ""
+
+    readonly property var adapter: BluetoothPower.adapter
+    readonly property bool hasAdapter: BluetoothPower.available
+    readonly property bool adapterEnabled: BluetoothPower.enabled
 
     // The models are the live BluetoothDevice objects in service order so each
-    // row binds to its own state; only the split by paired is applied. Reading
-    // d.paired inside the filter keeps the split reactive when a device pairs or
-    // is forgotten without leaving the adapter's device set.
-    readonly property var devices: (root.open && Bluetooth.devices) ? Bluetooth.devices.values : []
-    readonly property var pairedDevices: root.devices.filter(d => d && d.paired)
-    readonly property var discoveredDevices: root.devices.filter(d => d && !d.paired)
+    // row binds to its own state; only the split by saved state is applied.
+    // Reading BtLink.isSaved(d) inside the filter keeps the split reactive when
+    // a device pairs or is forgotten without leaving the adapter's device set.
+    readonly property var devices: BluetoothPower.devices
+    readonly property var pairedDevices: root.devices.filter(d => d && BtLink.isSaved(d))
+    readonly property var discoveredDevices: root.devices.filter(d => d && !BtLink.isSaved(d))
 
     implicitHeight: row.implicitHeight
 
     // Discovery is tied to the reveal edge (contract 06 sec 4). Closing the menu
     // collapses the panel and ends discovery; destruction releases ownership.
     onOpenChanged: {
+        root.errorText = "";
         if (!root.open) {
             row.revealed = false;
             BluetoothDiscovery.setDiscovering(root, root.adapter, false);
@@ -100,17 +104,20 @@ Item {
         var a = [];
         if (!d)
             return a;
-        if (d.paired && !d.connected)
-            a.push({ label: I18n.tr("Connect"), act: "connect" });
-        if (d.paired && d.connected)
+        var saved = BtLink.isSaved(d);
+        // a connected device is disconnectable whether or not the bond survived;
+        // a half-pair that is up still needs a way to drop the link
+        if (d.connected)
             a.push({ label: I18n.tr("Disconnect"), act: "disconnect" });
-        if (d.paired && !d.trusted)
-            a.push({ label: I18n.tr("Trust"), act: "trust" });
-        if (d.paired && d.trusted)
-            a.push({ label: I18n.tr("Untrust"), act: "untrust" });
-        if (!d.paired)
+        else if (saved)
+            a.push({ label: I18n.tr("Connect"), act: "connect" });
+        else
             a.push({ label: I18n.tr("Pair"), act: "pair" });
-        if (d.paired)
+        if (saved && !d.trusted)
+            a.push({ label: I18n.tr("Trust"), act: "trust" });
+        if (saved && d.trusted)
+            a.push({ label: I18n.tr("Untrust"), act: "untrust" });
+        if (saved)
             a.push({ label: I18n.tr("Forget"), act: "forget" });
         return a;
     }
@@ -124,6 +131,7 @@ Item {
     function runDeviceAction(d, act) {
         if (!d)
             return;
+        root.errorText = "";
         switch (act) {
         case "connect":
         case "pair": root.link(d); break;
@@ -136,11 +144,32 @@ Item {
     function link(d) {
         if (!d || linkProc.running)
             return;
-        linkProc.command = BtLink.linkCommand(d.address);
+        root.errorText = "";
+        linkProc.command = BtLink.linkCommand(d.address, root.adapter);
         linkProc.running = false;
         linkProc.running = true;
     }
-    Process { id: linkProc }
+    Process {
+        id: linkProc
+        property string collected: ""
+        // stderr as well as stdout: the script redirects bluetoothctl's own
+        // stderr, but a failure in the script itself (no bash, no
+        // bluetoothctl) only ever lands here, and losing it is what left the
+        // user with a silent no-op.
+        stdout: StdioCollector { onStreamFinished: linkProc.collected += this.text }
+        stderr: StdioCollector { onStreamFinished: linkProc.collected += this.text }
+        onExited: code => {
+            if (code !== 0) {
+                const lines = linkProc.collected.trim().split("\n");
+                const msg = lines.length ? lines[lines.length - 1].trim() : "";
+                root.errorText = msg.length ? msg
+                    : I18n.tr("Could not connect. Put the device in pairing mode and try again.");
+            } else {
+                root.errorText = "";
+            }
+            linkProc.collected = "";
+        }
+    }
 
     RevealerRow {
         id: row
@@ -158,6 +187,18 @@ Item {
         Column {
             width: parent.width
             spacing: 10
+
+            // a failed link, above the lists so it cannot be missed.
+            Text {
+                width: parent.width
+                visible: root.errorText.length > 0
+                horizontalAlignment: Text.AlignHCenter
+                text: root.errorText
+                color: Theme.error
+                wrapMode: Text.WordWrap
+                font.family: Theme.fontPrimary
+                font.pixelSize: Theme.fontMd
+            }
 
             Column {
                 width: parent.width
@@ -263,7 +304,7 @@ Item {
                             anchors.fill: parent
                             horizontalAlignment: Text.AlignHCenter
                             verticalAlignment: Text.AlignVCenter
-                            text: I18n.tr(actionButton.modelData.label)
+                            text: actionButton.modelData.label
                             color: actionButton.contentColor
                             font.family: Theme.fontPrimary
                             font.pixelSize: Theme.fontMd
