@@ -1,6 +1,17 @@
 # Release / Packaging Changelog
 
 ## Unreleased
+- **The Umbriel desktop variant is packaged again.** The withdrawn
+  `ryoku-desktop-umbriel` recipe returns, providing `ryoku-desktop-compositor`
+  and shipping the `ryoku-wm-umbriel` provider, the `ryoku/umbriel` config
+  tree, the portals conf and the three `umbriel.service.d` session drop-ins,
+  pinned to `umbriel` `0.1.0.r1737.a5acdbc-2` from [ryoku].
+- **Umbriel and its portal come from [ryoku] on Arch and CachyOS.** The
+  compositor and its xdg-desktop-portal backend were only carried by the CachyOS
+  repository, so a plain Arch box could not resolve them and the [ryoku] publish
+  could not depend on them. Both now build in [ryoku] from pinned upstream
+  commits (umbriel `a5acdbc91027`, portal `12a0bdca2`), `pkgrel` 2 superseding
+  the CachyOS -1 build on a CachyOS box.
 - **Title bars and the other Hyprland plugins publish again on Hyprland
   0.57 (#1014).** Upstream's hyprpm.toml has no 0.57 pin, so
   `ryoku-hypr-plugins` built hyprland-plugins HEAD, which already targets
