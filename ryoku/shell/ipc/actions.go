@@ -396,18 +396,52 @@ func ensureSessionLocked(deadline time.Time) error {
 // spawnLocker starts the long-lived qylock wrapper. The wrapper handles client
 // crashes while it lives; the daemon watchdog relaunches this wrapper if the
 // whole launcher disappears before an authenticated unlock.
+//
+// The wrapper is moved into its own scope before it runs (see lockscope.go):
+// left in the shell's unit, an OOM kill of the shell made systemd stop the
+// whole unit and the lock client with it, leaving niri locked with nothing
+// drawing the lock. A small sh gate holds the launcher until the move is done
+// so none of its children are forked into the shell's cgroup first. Without sh
+// the launcher starts directly, as before.
 func spawnLocker(_ int) error {
 	launcher, err := exec.LookPath("ryoku-qylock-lock")
 	if err != nil {
 		return err
 	}
-	cmd := exec.Command(launcher)
-	if err := cmd.Start(); err != nil {
+	sh, err := exec.LookPath("sh")
+	if err != nil {
+		cmd := exec.Command(launcher)
+		if err := cmd.Start(); err != nil {
+			return err
+		}
+		go func() { _ = cmd.Wait() }()
+		return nil
+	}
+	gate, release, err := os.Pipe()
+	if err != nil {
 		return err
 	}
+	cmd := exec.Command(sh, "-c", lockerGateScript, launcher)
+	cmd.ExtraFiles = []*os.File{gate}
+	if err := cmd.Start(); err != nil {
+		gate.Close()
+		release.Close()
+		return err
+	}
+	gate.Close()
 	go func() { _ = cmd.Wait() }()
+	// The gate opens whatever the move returns: a locker left in the shell's
+	// cgroup still locks, it is only exposed to the old failure.
+	if err := lockerDetach(cmd.Process.Pid); err != nil {
+		lockerDetachFailed(err)
+	}
+	release.Close()
 	return nil
 }
+
+// lockerGateScript waits for the gate pipe (fd 3) to close, then drops it and
+// becomes the launcher, so the wrapper keeps its own argv and process.
+const lockerGateScript = `read -r _ <&3; exec 3<&-; exec "$0" "$@"`
 
 // voxtypeRecord starts or stops dictation on the running Voxtype daemon (the
 // Super+` tap). Voxtype is an optional AUR app (voxtype-bin); absent, this is a

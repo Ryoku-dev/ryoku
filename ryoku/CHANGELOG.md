@@ -1,6 +1,12 @@
 # Changelog: ryoku/
 
 ## Unreleased
+- **A lock screen survives the shell being killed.** The qylock wrapper ran
+  inside `ryoku-shell.service`, so when the kernel OOM killer took the shell,
+  systemd stopped the whole unit and the lock client with it. niri stayed locked
+  with nothing drawing the lock, which shows as a solid dark red screen. The
+  wrapper now moves into its own `ryoku-qylock-<pid>.scope` before it runs, and
+  starts as before when no user manager answers (`shell/ipc`).
 - **Grok's weekly meter drops an old reading once a newer one says otherwise.**
   A newer non-weekly or ended allowance in Grok's log let the collector fall
   back to the last weekly reading it had kept, so a spent week could keep
