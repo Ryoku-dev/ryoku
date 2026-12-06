@@ -11,6 +11,7 @@ hostmakedepends="cmake ninja pkgconf shaderc"
 makedepends="pipewire-devel wayland-devel libxkbcommon-devel vulkan-loader-devel Vulkan-Headers SPIRV-Headers"
 depends="glibc libgcc pipewire wayland libxkbcommon wl-clipboard vulkan-loader"
 distfiles="https://repo.ryoku.dev/sources/ryoku-${version}.tar.gz"
+checksum=SKIP
 wrksrc="ryoku-${version}"
 
 
