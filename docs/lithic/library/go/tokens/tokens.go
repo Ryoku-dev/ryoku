@@ -20,14 +20,14 @@ const (
 )
 
 const (
-	CutLarge       = 16
+	CutLarge       = 8
 	CutMenu        = 8
-	CutMid         = 7
+	CutMid         = 8
 	CutNotch       = 12
 	CutOverlay     = 8
 	CutPlacard     = 8
 	CutSegment     = 5
-	CutSmall       = 6
+	CutSmall       = 8
 	CutToggleKnob  = 2
 	CutToggleTrack = 4
 	CutToken       = 3

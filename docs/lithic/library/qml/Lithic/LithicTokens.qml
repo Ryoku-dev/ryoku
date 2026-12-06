@@ -13,14 +13,14 @@ QtObject {
         readonly property real minimum: 4.5
     }
     readonly property QtObject cut: QtObject {
-        readonly property int large: 16
+        readonly property int large: 8
         readonly property int menu: 8
-        readonly property int mid: 7
+        readonly property int mid: 8
         readonly property int notch: 12
         readonly property int overlay: 8
         readonly property int placard: 8
         readonly property int segment: 5
-        readonly property int small: 6
+        readonly property int small: 8
         readonly property int toggleKnob: 2
         readonly property int toggleTrack: 4
         readonly property int token: 3

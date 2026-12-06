@@ -1,6 +1,6 @@
 # Applying a palette
 
-Ryoku has no colour rules of its own, only **roles**. A role says what a
+Lithic assigns jobs to colours, not fixed values. A **role** says what a
 colour is for (the paper, the ink, the accent, a failed state); the palette
 the reader chose fills it in. The reader chooses once, for the whole desktop,
 in Settings › Appearance › Style: Ryoku's own colours (the ryoku.dev palette
@@ -196,6 +196,31 @@ everything else with a line:
 - **What floats** (a dialog, a popover, a menu) is `stone4` with a `vein`
   hairline over its scrim.
 
+### Layering and interaction states
+
+A tonal step says something about a surface's job, not its distance above
+the screen. In Lithic, ordinary panes and groups still share one paper. Use
+space and a `vein` hairline to group; reserve `field` for inputs and the
+library's control fills, `stone3` for a step off the paper on interaction,
+and `stone4` for what opens over it. Do not tint every nested block or stack
+accent overlays to simulate elevation.
+
+| State | Treatment |
+|---|---|
+| Selected or on | Use the style's current-row treatment (`container` / `containerInk` in the Hub) or the component's `sel` / `onSel` fill. Keep a second cue, such as a check, knob position or the current page heading. |
+| Hovered | Use the component's wash on its existing plane. Hover must not look like selection or erase it. |
+| Pressed | Deepen the wash or cut briefly. Do not change the control's width, text position in the layout or accessible state just for a press. |
+| Keyboard focus | Draw a distinct `fg2` ring or cut stroke that stays visible on a selected or hovered control. Never use the hover wash as its only cue. |
+| Disabled or failed | Distinguish a control that cannot act from one that tried and failed. State the reason where it matters; use the mineral with a word for failure. |
+
+Read important text in `fg` or `fg2`, with `fg3` for quiet metadata that still
+passes contrast. Compare actual ink against the final, composited surface in
+each state, including selection plus focus. The
+[contrast floors](#contrast-targets) cover the role pairs, not every custom
+wash over them. If a label disappears on hover in one palette, fix its role
+or state recipe rather than introducing a second palette. Palette changes
+snap; only interaction feedback animates.
+
 ### Fixed minerals
 
 `jade` (alive), `lapis` (becoming) and `amber` (needs you) never come from a
@@ -352,6 +377,13 @@ A surface is wired correctly when, on a Ryoku desktop:
 
 `library/parity/check.sh` proves the QML, Go and web resolvers paint the same
 roles for every case ([parity guide](library/parity/README.md)).
+
+The [catalog sampler](examples/catalog/) selects a wallpaper hue by area
+with a capped chroma weight, then runs the existing web resolver. A tiny
+vivid patch should not replace a broad wash; a nearly neutral image gets
+the signature fallback. This is a browser study, not the desktop extraction
+path. Desktop evaluation also needs the visible crop, cross-stack parity
+and a live check that the cursor recolours without resizing.
 
 ### Contrast targets
 

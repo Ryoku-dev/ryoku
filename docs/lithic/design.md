@@ -96,6 +96,34 @@ Read this page first. The companion pages go deeper on one subject each:
 11. **Copy is the product's voice.** Plain sentences addressed to you, in
     sentence case, with no em-dash and no exclamation mark ([copy.md](copy.md)).
 
+### What Lithic takes from Material 3
+
+Borrow the behaviour, not the Android chrome. The cut, paper, type,
+desktop frame and reader's palette stay Lithic. Material is still a
+separate choice in Style, not a change to the default skin.
+
+- **Give emphasis a job.** Let grouping, type and contrast tell the reader
+  what belongs together and what needs their attention. Reserve bigger
+  movement or stronger tone for a state worth noticing. Google's
+  [Expressive design research](https://design.google/library/expressive-material-design-google-research)
+  also found that taking away familiar labels and affordances could make
+  designs harder to use.
+- **Give each state its own cue.** Borrow
+  [tone-based surfaces](https://m3.material.io/blog/tone-based-surface-color-m3)
+  and [state layers](https://m3.material.io/foundations/interaction/states/state-layers)
+  as separate jobs, mapped to [our existing roles](palette.md#layering-and-interaction-states).
+- **Move the part that changed.** Google's
+  [motion schemes](https://developer.android.com/reference/kotlin/androidx/compose/material3/MotionScheme)
+  separate colour and opacity from position and shape, and routine actions
+  from expressive moments. Use [Lithic's curves and timings](motion.md#choosing-motion),
+  not Android's component shapes or spring constants.
+
+Google's [Android skills](https://github.com/android/skills) help implement
+patterns on Android. [Stitch's design extraction skill](https://github.com/google-labs-code/stitch-skills/tree/main/plugins/stitch-design/skills/extract-design-md)
+helps read a reference's source; one rendered screen cannot establish its
+interaction rules. Community [Compose recipes](https://github.com/sanikantv/m3-expressive-skill/tree/main/skills/m3-expressive-compose)
+are examples, not Lithic standards.
+
 ## 2. Vocabulary
 
 These are the names every Lithic page uses. Use them in code, comments and
@@ -130,7 +158,7 @@ reviews.
 |---|---|---|
 | **paper** | The one tone the sidebar, the page and a slab lie on in Lithic. | `Lithic.planes()`, `Singletons/Tone.qml:16-22` |
 | **plane** | Any surface with a role and a cut: side, pane, card (slab), overlay. | `Tone.qml` |
-| **page pane** | The cut plane that holds the page, 16 at the top and 7 at the foot, drawn by its hairline. | `Hub.qml:912-924` |
+| **page pane** | The cut plane that holds the page, with an 8 px chamfer and a hairline. | `Hub.qml:912-924` |
 | **stage** | The clipped region between the masthead and the colophon where a page draws. | `Hub.qml:954-974` |
 | **sidebar tree** | The always-shown 272 px project tree: Home, numbered folders, leaves, the open page's outline, Activity, Updates. | `components/nav/` |
 | **folder** | A category line: chevron, numeral, name in spaced capitals, leader, gloss, page count. | `components/nav/NavRow.qml`, `NavFolder.qml` |
@@ -153,7 +181,7 @@ reviews.
 |---|---|---|
 | **page head** | Title, lead, state line, note, spec strip, and at the right a live preview or the plate, plus Tategaki. | `components/PageHeader.qml` |
 | **section** | A ruled head (`section` title, hairline, section ordinal) over its content. | `Lithic/Section.qml` |
-| **slab** | The cut plane that holds a section's rows: the paper in Lithic, drawn by a vein hairline, cut 7, inset 21. | `Lithic/Slab.qml` |
+| **slab** | The cut plane that holds a section's rows: the paper in Lithic, drawn by a vein hairline, cut 8, inset 21. | `Lithic/Slab.qml` |
 | **toned slab** | A slab on a mineral field; Home's "Needs you" is the one in the Hub. | `components/Home.qml:798-815` |
 | **setting row** | Title and detail beside a short right-aligned control, top-aligned beside a taller single control, or above a full-width group or list with a 13 px gap; rows are 13 apart with a hairline between. | `Lithic/SettingRow.qml` |
 | **Changed tag** | The word "Changed" beside a row title whose value differs from its default. | `SettingRow.qml:169-224` |
@@ -170,7 +198,7 @@ reviews.
 | **plaque** | A button: a cut slab you can press. A press deepens its cut by 4 and sinks its content 1 px. | `Lithic/Plaque.qml` |
 | **tier** | A plaque's fill recipe: `quiet`, `line`, `gold`, `tonal`, `danger`, `dangerLine`, `on`. | `Lithic/PlaqueRecipe.qml` |
 | **small plaque** | The 32 px plaque; nearly every plaque in the Hub is small. | `Plaque.qml` |
-| **icon button** | The Hub's 34 x 34 cut-6 glyph button (close, menu, info). | `components/IconButton.qml` |
+| **icon button** | The Hub's 34 x 34 cut-8 glyph button (close, menu, info). | `components/IconButton.qml` |
 | **placard** | The notice every change raises: an accent plane with the message and an Undo plaque, draining over 5 s. | `Lithic/Placard.qml`, `Hub.qml:1104-1158` |
 | **confirm** | The Hub's protected question: a dialog with Cancel and the verb, optionally a typed name or a countdown. | `Hub.qml:381-399`, `Lithic/Confirm.qml` |
 | **info button** | An icon button that opens a popover with an explanation. | `components/about/CardOnlineSwitch.qml:25-82` |
@@ -382,6 +410,15 @@ Each corner may take its own cut. A surface writes cuts only, never a
 radius: the library turns the cut into each style's corner
 (`Lithic.qml:48-69`; [styles.md](styles.md#the-four-styles)):
 
+Use the 8 px standard cut on full surfaces regardless of width. Start with
+equal corners on free-standing surfaces. A docked drawer keeps the seam
+against its owning edge straight and cuts the two corners facing the work.
+Use the small inset roles below for knobs and segments, or the stroke inset
+for concentric outlines. Clamp cuts to the available edge length. Hover,
+selection and focus use the same outline, never a square behind a cut
+control. Motion can bow the edges in transit; the token cut is the resting
+shape.
+
 | Style | Corner |
 |---|---|
 | Lithic | the cut |
@@ -396,12 +433,12 @@ radius: the library turns the cut into each style's corner
 | `token` | 3 | small tokens |
 | `toggleTrack` / `tooltip` | 4 | the toggle track |
 | `toggleKnob` | 2 | the toggle knob |
-| `segment` | 5 | the selected segment, 4 inside a 7 track |
-| `small` | 6 | tree rows, the selection mark, outline rows, icon buttons, search hits, page rows, small plaques |
-| `mid` | 7 | plaques, fields, slabs, the peek card, the page pane's foot |
+| `segment` | 5 | the selected segment; an inset shape, not a standard surface |
+| `small` | 8 | tree rows, the selection mark, outline rows, icon buttons, search hits, page rows, small plaques |
+| `mid` | 8 | plaques, fields, slabs, the peek card, the page pane's foot |
 | `menu` / `overlay` / `placard` | 8 | popovers, menus, placards |
-| `notch` | 12 | none; the library's [notch](components.md#notch) serves other app shapes |
-| `large` | 16 | the page pane's top corners, dialogs, the binder panel |
+| `notch` | 12 | none; the library's [notch](components.md#tonemark-and-notch) serves other app shapes |
+| `large` | 8 | the page pane's top corners, dialogs, the binder panel |
 
 Cards keep their own cuts: the system card 22 outside and 14 on its face, the
 holo window 8, the certificate 32, its verification plaque 10.
@@ -411,9 +448,8 @@ holo window 8, the certificate 32, its verification plaque 10.
 
 **Hairlines** are 1 px, drawn inside the outline. When a cut outline is
 stroked, the inner cut shrinks by `width x (2 - √2)` so the stroke stays even
-around the chamfer (`Lithic/CutRect.qml:37`). A cut nested inside another is
-concentric by the same correction: the segment sits 4 inside a 7 track and
-cuts 5.
+around the chamfer (`Lithic/CutRect.qml:37`). Use the same correction for
+concentric outlines. Selected segments use their own small inset token.
 
 **Where hairlines go:** the pane, every plain slab, between setting rows
 (centred in their 13 px gap, none above the first), section rules, the
@@ -456,7 +492,7 @@ not a surface's.
 - **A desktop window**, 1280 x 800 and never smaller, not phone-shaped
   (`ShellBody.qml:33-37`).
 - **The frame**: the sidebar tree at 272 px on the paper; the page pane beside
-  it, 8 from the top, right and foot, cut 16 at the top and 7 at the foot; the
+  it, 8 from the top, right and foot, with an 8 px resting cut;
   masthead over the stage, the colophon under it, the close icon button at the
   pane's top right (`Hub.qml:901-1002`).
 - **A settings page**: a centred column of `min(usable, 960)`, the page head,
@@ -486,13 +522,13 @@ tablets, tabs, tooltips and the list-and-detail frame) are in
 
 | Component | Role and ink | Cut | Height |
 |---|---|---|---|
-| plaque, `quiet` | no fill or edge, `fg2` ink; cut shows on hover | 7 (small 6) | 40 (small 32) |
-| plaque, `line` | `goldInk` ink and hairline | 7 / 6 | 40 / 32 |
-| plaque, `gold` | `gold` fill, `onGold` ink | 7 / 6 | 40 / 32 |
-| plaque, `tonal` | `field` fill, `fg` ink | 7 / 6 | 40 / 32 |
-| plaque, `danger` / `dangerLine` | `jasper` fill / `jasper` ink and hairline | 7 / 6 | 40 / 32 |
-| plaque, `on` | `sel` fill, `onSel` ink; only the placard's Undo | 6 | 32 |
-| icon button | wash on hover, `fg2` glyph | 6 | 34 |
+| plaque, `quiet` | no fill or edge, `fg2` ink; cut shows on hover | 8 | 40 (small 32) |
+| plaque, `line` | `goldInk` ink and hairline | 8 | 40 / 32 |
+| plaque, `gold` | `gold` fill, `onGold` ink | 8 | 40 / 32 |
+| plaque, `tonal` | `field` fill, `fg` ink | 8 | 40 / 32 |
+| plaque, `danger` / `dangerLine` | `jasper` fill / `jasper` ink and hairline | 8 | 40 / 32 |
+| plaque, `on` | `sel` fill, `onSel` ink; only the placard's Undo | 8 | 32 |
+| icon button | wash on hover, `fg2` glyph | 8 | 34 |
 | setting row | `row` title, `detail` in `fg2`; short control at most 320 wide, groups and lists stacked at full width | none | at least 44 |
 | toggle | track and knob; on is `sel` | 4, knob 2 | 22 x 40 |
 | segmented (also the Hub's tabs) | `field` track with vein, `sel` segment | 7, segment 5 | 36 |

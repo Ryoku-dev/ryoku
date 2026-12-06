@@ -1,0 +1,180 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Slider and loader motion · Lithic</title>
+<link rel="stylesheet" href="../../library/web/lithic.css">
+<style>
+body { margin: 0; background: var(--lithic-ground); color: var(--lithic-fg); font: 14px/1.5 var(--lithic-font-sans); }
+main { max-width: 960px; margin: auto; padding: var(--lithic-space-s5); }
+section { margin-block: var(--lithic-space-s5); }
+.pair { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,240px),1fr)); gap: var(--lithic-space-s3); }
+.sample { --l-cut: var(--lithic-cut-mid); --l-fill: var(--lithic-stone2); --l-stroke: var(--lithic-vein); --l-stroke-width: 1px; padding: var(--lithic-space-s4); }
+h3 { margin-top: 0; } p { color: var(--lithic-fg2); }
+.settings-line { display: flex; justify-content: space-between; gap: var(--lithic-space-s2); }
+.value { font-variant-numeric: tabular-nums; }
+.actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--lithic-space-s3); margin-bottom: var(--lithic-space-s3); }
+.progress-track { fill: var(--lithic-field); }
+.progress-meter { width: 100%; height: 32px; display: block; }
+.range { position: relative; display: grid; align-items: center; min-height: 44px; }
+.range input { box-sizing: border-box; display: block; width: 100%; min-height: 44px; margin: 0; accent-color: var(--lithic-sel); }
+.range:has(svg) input { appearance: none; background: transparent; opacity: 0; }
+.range:has(svg) input::-webkit-slider-thumb { appearance: none; width: 20px; height: 20px; }
+.range:has(svg) input::-moz-range-thumb { width: 20px; height: 20px; border: 0; }
+.range:focus-within { outline: 2px solid var(--lithic-fg2); outline-offset: 2px; }
+.range svg { position: absolute; width: 100%; height: 44px; pointer-events: none; overflow: visible; }
+.track { fill: var(--lithic-field); } .ink { fill: var(--lithic-sel); }
+.indicator-slot { height: 48px; display: grid; align-items: center; }
+.indicator {
+  width: 40px; aspect-ratio: 1; position: relative;
+  background: var(--lithic-field);
+  --seal: polygon(20% 0,80% 0,100% 20%,100% 80%,80% 100%,20% 100%,0 80%,0 20%);
+  clip-path: var(--seal);
+}
+.indicator::before {
+  content: ""; position: absolute; inset: 0;
+  background: var(--lithic-sel);
+  mask: radial-gradient(ellipse 60% 38% at 50% 50%, black 96%, transparent 100%);
+}
+.indicator:not([hidden]) { animation: fold 1480ms cubic-bezier(.2,0,0,1) infinite; }
+.indicator:not([hidden])::before { animation: wrap 1480ms ease-in-out infinite; }
+main:has(#slow:checked) .indicator, main:has(#slow:checked) .indicator::before { animation-duration: 4440ms; }
+:root[data-paused] .indicator, :root[data-paused] .indicator::before { animation-play-state: paused; }
+@keyframes fold {
+  0% { clip-path: var(--seal); transform: rotate(0); }
+  34% { clip-path: polygon(42% 3%,78% 7%,95% 42%,97% 78%,58% 97%,22% 93%,5% 58%,3% 22%); transform: rotate(45deg); }
+  68% { clip-path: polygon(12% 9%,69% 0,100% 27%,91% 60%,86% 91%,31% 100%,0 73%,9% 40%); transform: rotate(135deg); }
+  100% { clip-path: var(--seal); transform: rotate(180deg); }
+}
+@keyframes wrap {
+  0% { transform: rotate(0) scale(1); }
+  36% { transform: rotate(80deg) scale(.8,1.45); }
+  70% { transform: rotate(135deg) scale(1.3,.88); }
+  100% { transform: rotate(180deg) scale(1); }
+}
+progress { accent-color: var(--lithic-sel); width: min(100%, 156px); height: 48px; }
+#slow, #slow-slider { accent-color: var(--lithic-sel); }
+@media (prefers-reduced-motion: reduce) {
+  .indicator:not([hidden]), .indicator:not([hidden])::before { animation: none; }
+  .indicator::before { inset: 9px; clip-path: var(--seal); mask: none; }
+  #indeterminate { appearance: none; background: var(--lithic-field); height: 8px; }
+  #indeterminate::-webkit-progress-bar { background: var(--lithic-field); }
+  #indeterminate::-webkit-progress-value { background: var(--lithic-sel); }
+}
+</style>
+<main>
+<a href="overlay-motion.html">Overlay motion study</a>
+<h1>Slider and loader</h1>
+<p>Use the slider by pointer or keyboard. Start the loader to compare the two treatments.</p>
+<section aria-labelledby="slider"><h2 id="slider">Slider</h2>
+<div class="actions"><label><input id="slow-slider" type="checkbox"> Slow slider motion</label></div>
+<div class="pair">
+<div class="sample l-cut"><h3>Before · Native thumb</h3><div class="settings-line"><label for="plain">Volume</label><output class="value" data-volume for="plain">40%</output></div><div class="range"><input id="plain" type="range" value="40"></div></div>
+<div class="sample l-cut"><h3>After · Continuous wake</h3><div class="settings-line"><label for="elastic">Volume</label><output class="value" data-volume for="elastic">40%</output></div><div class="range"><input id="elastic" type="range" value="40"><svg aria-hidden="true"><defs><path id="wake"/><clipPath id="volume-ink"><rect id="volume-cut" height="44"/></clipPath></defs><use href="#wake" class="track"/><use href="#wake" class="ink" clip-path="url(#volume-ink)"/></svg></div></div>
+</div></section>
+<section aria-labelledby="loader"><h2 id="loader">Waiting for work</h2>
+<p>Use an indeterminate loader when there is no honest percentage to show.</p>
+<div class="actions"><button class="l-plaque l-line l-cut" id="toggle" type="button" aria-pressed="false">Run loaders</button><label><input id="slow" type="checkbox"> Slow motion</label></div>
+<div class="pair">
+<div class="sample l-cut"><h3>Before · Native progress</h3><progress id="indeterminate" aria-label="Loading" hidden></progress></div>
+<div class="sample l-cut"><h3>After · Wrapping seal</h3><div class="indicator-slot"><span id="seal" class="indicator" aria-hidden="true" hidden></span></div></div>
+</div><p id="status" role="status">Idle</p></section>
+<section aria-labelledby="progress-title"><h2 id="progress-title">Measurable progress</h2>
+<p>The front flexes as progress advances, then settles to a straight chamfer.</p>
+<div class="actions"><button class="l-plaque l-line l-cut" id="advance" type="button">Advance progress</button><output id="percent">0%</output></div>
+<div class="pair">
+<div class="sample l-cut"><h3>Before · Native progress</h3><progress id="measured" aria-label="Measurable progress" value="0" max="100"></progress></div>
+<div class="sample l-cut"><h3>After · Cut blade</h3><svg class="progress-meter" aria-hidden="true"><path id="meter-track" class="progress-track"/><path id="meter-fill" class="ink"/></svg></div>
+</div></section>
+</main>
+<script type="module">
+import Lithic from '../../library/web/lithic.js';
+Lithic.init();
+const $ = id => document.getElementById(id);
+const reduce = matchMedia('(prefers-reduced-motion: reduce)');
+const input = $('elastic'), range = input.parentElement;
+const wake = $('wake'), volumeCut = $('volume-cut');
+const slowSlider = $('slow-slider');
+const volumes = document.querySelectorAll('[data-volume]');
+let wakeX = Number(input.value)/100, energy = 0, direction = 1, previous = wakeX, sliderFrame = 0, last = 0;
+function draw() {
+  const width = range.clientWidth, value = Number(input.value)/100;
+  volumeCut.setAttribute('width', width*value);
+  const crest = Math.max(0, Math.min(width, 10 + wakeX*(width-20)));
+  const behind = Math.min(120, width*.38), ahead = behind*.42;
+  const left = Math.max(0, crest-(direction>0 ? behind : ahead));
+  const right = Math.min(width, crest+(direction>0 ? ahead : behind));
+  const y = 16 - 14*energy, cut = Math.min(5, width/2);
+  const a = (left+crest)/2, b = (right+crest)/2;
+  const upper = `M0 21 L${cut} 16 H${Math.max(cut,left)} C${Math.max(cut,a)} 16 ${crest} ${y} ${crest} ${y} S${b} 16 ${Math.min(width-cut,right)} 16 H${width-cut} L${width} 21 V23 L${width-cut} 28`;
+  const lower = `H${Math.min(width-cut,right)} C${b} 28 ${crest} ${44-y} ${crest} ${44-y} S${a} 28 ${Math.max(cut,left)} 28 H${cut} L0 23 Z`;
+  wake.setAttribute('d',energy ? upper+lower : `M0 21L${cut} 16H${width-cut}L${width} 21V23L${width-cut} 28H${cut}L0 23Z`);
+}
+function spring(time) {
+  const dt = Math.max(0,Math.min(32,time-last))/(slowSlider.checked ? 3 : 1); last = time;
+  const target = Number(input.value)/100;
+  wakeX += (target-wakeX)*(1-Math.exp(-dt/75));
+  energy *= Math.exp(-dt/155);
+  if (energy<.008 && Math.abs(wakeX-target)<.001) { wakeX=target; energy=sliderFrame=0; draw(); return; }
+  draw(); sliderFrame = requestAnimationFrame(spring);
+}
+for (const slider of [$('plain'),input]) slider.addEventListener('input', () => {
+  const value = Number(slider.value); $('plain').value = input.value = value;
+  for (const out of volumes) out.value = `${value}%`;
+  const next = value/100, delta = next-previous;
+  if (!reduce.matches && delta) {
+    if (!sliderFrame) { wakeX=previous; last=performance.now(); sliderFrame=requestAnimationFrame(spring); }
+    direction = Math.sign(delta);
+    energy = Math.min(1,energy+Math.abs(delta)*5);
+  }
+  previous=next; draw();
+});
+new ResizeObserver(draw).observe(range);
+const toggle=$('toggle'), progress=$('indeterminate'), slow=$('slow'), seal=$('seal');
+toggle.addEventListener('click',()=>{
+  const running = seal.hidden;
+  seal.hidden = progress.hidden = !running;
+  toggle.textContent = running ? 'Stop loaders' : 'Run loaders';
+  toggle.setAttribute('aria-pressed',String(running)); $('status').textContent=running?'Loading…':'Idle';
+});
+function syncWaiting() {
+  if (reduce.matches) progress.value=.5; else progress.removeAttribute('value');
+}
+syncWaiting();
+const measured = $('measured'), meter = $('meter-fill');
+let shown = 0, progressFrame = 0;
+function blade(width, flex=0) {
+  const cut = Math.min(8,width/2);
+  const shoulder = width-cut;
+  const waist = Math.max(cut,shoulder-30*flex);
+  return `M0 14L${cut} 6H${waist}Q${shoulder} ${6+5*flex} ${shoulder} 6L${width} 14V18L${shoulder} 26Q${shoulder} ${26-5*flex} ${waist} 26H${cut}L0 18Z`;
+}
+const meterTrack=$('meter-track');
+function drawProgress(end, flex) {
+  const width=meter.ownerSVGElement.clientWidth;
+  meterTrack.setAttribute('d',blade(width));
+  if (end <= 0) { meter.removeAttribute('d'); return; }
+  meter.setAttribute('d',blade(end/100*width,flex));
+}
+$('advance').addEventListener('click', () => {
+  const target = measured.value === 100 ? 0 : measured.value + 25;
+  measured.value = target; $('percent').value = `${target}%`;
+  cancelAnimationFrame(progressFrame);
+  if (reduce.matches || target === 0) { drawProgress(shown=target, 0); return; }
+  const from=shown, started=performance.now(), duration=slow.checked ? 840 : 280;
+  function paint(time) {
+    const p=Math.min(1,(time-started)/duration);
+    shown=from+(target-from)*(1-(1-p)**3);
+    drawProgress(shown, Math.sin(Math.PI*p));
+    if (p<1) progressFrame=requestAnimationFrame(paint);
+  }
+  progressFrame=requestAnimationFrame(paint);
+});
+new ResizeObserver(()=>drawProgress(shown,0)).observe(meter.ownerSVGElement);
+document.addEventListener('visibilitychange',()=>document.documentElement.toggleAttribute('data-paused',document.hidden));
+reduce.addEventListener('change',()=>{
+  cancelAnimationFrame(sliderFrame); sliderFrame=energy=0; wakeX=previous; draw(); syncWaiting();
+  cancelAnimationFrame(progressFrame); drawProgress(shown=measured.value, 0);
+});
+</script>
+</html>

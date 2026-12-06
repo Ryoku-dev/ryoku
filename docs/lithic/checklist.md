@@ -52,20 +52,20 @@ The rule is [styles.md](styles.md).
       amber needs you, jasper failed; errors are `jasper` detail text.
 - [ ] Hover and press washes are alphas of `fg` from `Tone` or the library;
       disabled controls draw at `Lithic.disabledOpacity`.
-- [ ] Text, hairlines and the selection read at both Contrast settings and
-      every Tint, in dark and light ([palette.md](palette.md#contrast-targets)).
+- [ ] Text, hairlines and controls read in both colour sources, dark and
+      light, including when selected, hovered, pressed or focused. Read
+      contrast against the actual composite, not only the base roles
+      ([palette.md](palette.md#contrast-targets)).
 
 ## Shape
 
 - [ ] Every plane and control is drawn with the library's cut (`CutRect`,
       `Plaque`, `Slab`, ...); no `radius` is set by hand. In Lithic there is
       no rounded corner and no pill.
-- [ ] Cuts come from the scale (2, 3, 4, 5, 6, 7, 8, 16; cards keep their
-      own) and match the Hub's use: rows and icon buttons 6, plaques, fields
-      and slabs 7, popovers and placards 8, the page pane 16 at the top and
-      7 at the foot, dialogs 16.
+- [ ] Standard surfaces use an 8 px resting chamfer. Small nested controls
+      and specialty art use their own tokens from the cut scale.
 - [ ] A press deepens a plaque's cut by 4 and sinks its content 1 px.
-- [ ] Nested cuts are concentric (the segment cuts 5 inside a 7 track).
+- [ ] Inset cuts follow the outer contour rather than competing with it.
 - [ ] Hairlines are 1 px, inside the outline: pane, slab, between setting
       rows, section rules.
 - [ ] A quiet plaque shows no edge or fill at rest.
@@ -136,7 +136,7 @@ For a surface with pages of settings or facts:
 - [ ] Setting rows are at least 44 tall with the control right-aligned, at
       most 320 wide, 21 from the text; text wraps and never elides.
 - [ ] Plaques are small (32) unless the view needs a normal one (40).
-- [ ] Dialogs are `stone4`, cut 16, 520 wide by default, 34 padding, on the
+- [ ] Dialogs are `stone4`, cut 8, 520 wide by default, 34 padding, on the
       scrim; they close on Escape or a press outside, and any open overlay
       closes when the surface navigates away.
 - [ ] An overview presents its live data with engraved charts, as Home's
@@ -160,27 +160,32 @@ For a surface with pages of settings or facts:
 - [ ] Search opens on `/`, Ctrl+K or Ctrl+F; results are grouped by page,
       the matched words underlined, with a "Category › Page › Section" crumb;
       no results offer nearby pages.
+- [ ] Settings opens one page at a time, with common controls visible and
+      only secondary rows folded. Routine actions are not hover-only.
 - [ ] Tab reaches every control; keyboard focus shows the focus ring (or a
       1 px `fg2` stroke on Hub-drawn rows), pointer focus does not.
 - [ ] An open dialog takes Escape first; otherwise Escape and Alt+Left step
       back one level at a time: search results, the search field, a
       sub-view, the page, Home, then the window (`Hub.qml:460-461`).
+- [ ] A modal takes focus, keeps background controls out of the tab order,
+      and returns focus to its opener when dismissed.
 - [ ] Polling and sampling run only for what is on screen and stop when it
       is hidden.
 
 ## Motion
 
-The values are in [motion.md](motion.md).
+See [Choosing motion](motion.md#choosing-motion) and the Hub's tokens below it.
 
 - [ ] Hover, press and selection use the Hub's durations: hover 160 in and
       100 out, press 90, Tone's quick 120, move 240, unfold 260, stagger 18.
 - [ ] The Hub's curves: OutCubic for the frame's own motion, chisel inside
       library components; overshoot only where the Hub has it.
-- [ ] Pointer follow uses an exponential chase that never overshoots and
-      looks the same at 60 Hz and 165 Hz; nothing feels like 30 fps on a
-      high-refresh screen.
-- [ ] Page changes rise (fade with a 14 px slide); sections reveal in turn,
-      the first five only, 40 ms apart.
+- [ ] Pointer follow never moves the native cursor or changes hit targets.
+      Ordinary hover has no per-pointer layout work or continuous redraw.
+- [ ] Page changes keep the frame and index still. The Hub's page sheet
+      rises 14 px; its first five sections reveal 40 ms apart, once.
+- [ ] Reversing a move mid-flight starts from where it is. Rapid input
+      neither queues animation nor delays the value change.
 - [ ] At rest, motion runs only inside the Ambient gate: the window is
       focused and motion is allowed. Unfocused, nothing ticks, scans or
       samples, and between beats no frames are drawn
@@ -214,3 +219,7 @@ gloss off, and beside the matching `media/hub-*.png`; the output of the
 palette hookup check ([palette.md](palette.md#8-verifying-the-hookup)); a
 note that an unfocused window draws no frames; and a note of any item above
 that was deliberately not met and why.
+
+For a changed interaction, attach a short capture showing idle, input,
+settled and reduced-motion states. A recording explains the movement; it
+does not prove latency or frame pacing.

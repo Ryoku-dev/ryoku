@@ -1,0 +1,121 @@
+@import './spatial-motion.css';
+
+.l-spatial-placard[hidden] { display: none; }
+.l-spatial-placard[data-l-open] { animation: lithic-placard-swell 300ms cubic-bezier(.2, 0, 0, 1); }
+.l-spatial-popover[data-l-open] { animation: lithic-unfold 240ms cubic-bezier(.2, 0, 0, 1); }
+.l-spatial-popover[data-l-open][data-l-side="above"] { animation-name: lithic-unfold-up; }
+.l-spatial-drawer.l-dialog {
+  position: fixed;
+  inset: 0 0 0 auto;
+  margin: 0;
+  width: min(26rem, 100%);
+  max-width: 100%;
+  height: 100%;
+  max-height: 100%;
+  --l-cut: var(--lithic-cut-large);
+  --l-cut-tr: 0px;
+  --l-cut-br: 0px;
+  transition: none;
+}
+.l-spatial-drawer.l-dialog[open] { animation: lithic-drawer 300ms cubic-bezier(.2, 0, 0, 1); }
+.l-spatial-drawer.l-dialog[data-l-closing] {
+  opacity: 1;
+  animation: lithic-drawer var(--lithic-motion-dialog-out) cubic-bezier(.4, 0, 1, 1) reverse both;
+}
+@property --l-placard-reveal { syntax: '<percentage>'; inherits: false; initial-value: 0%; }
+@property --l-placard-bow { syntax: '<percentage>'; inherits: false; initial-value: 0%; }
+.l-spatial-placard[data-l-open] {
+  clip-path: inset(var(--l-placard-reveal) 0 0);
+  clip-path: shape(from 0 var(--l-placard-reveal), curve to 100% var(--l-placard-reveal) with 50% calc(var(--l-placard-reveal) - var(--l-placard-bow)), line to 100% 100%, line to 0 100%, close);
+}
+@keyframes lithic-placard-swell {
+  from { --l-placard-reveal: 100%; transform: translateY(10px); }
+  45% { --l-placard-bow: 26%; }
+  72% { --l-placard-reveal: 0%; transform: translateY(-2px); }
+  to { transform: translateY(0); }
+}
+@keyframes lithic-unfold { from { clip-path: inset(0 3% 100%); } to { clip-path: inset(0); } }
+@keyframes lithic-unfold-up { from { clip-path: inset(100% 3% 0); } to { clip-path: inset(0); } }
+@keyframes lithic-drawer {
+  from { transform: translateX(100%); --l-drawer-edge: 0px; }
+  45% { --l-drawer-edge: 20px; }
+  to { transform: translateX(0); --l-drawer-edge: 0px; }
+}
+@property --l-drawer-edge { syntax: '<length>'; inherits: false; initial-value: 0px; }
+@supports (clip-path: shape(from 0 0, line to 100% 100%, close)) {
+  .l-spatial-drawer.l-dialog {
+    clip-path: shape(from var(--l-drawer-edge) 0, line to 100% 0, line to 100% 100%,
+      line to var(--l-drawer-edge) 100%, curve to var(--l-drawer-edge) 0 with 0 50%, close);
+  }
+}
+
+.l-spatial-list { position: relative; isolation: isolate; width: min(18rem, 100%); }
+.l-spatial-list > button {
+  display: block;
+  position: relative;
+  width: 100%;
+  height: 42px;
+  padding: 0 var(--lithic-space-s3);
+  text-align: start;
+  font: inherit;
+  border: 0;
+  background: transparent;
+  color: var(--lithic-fg);
+  cursor: pointer;
+}
+.l-spatial-list > button:hover::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: color-mix(in srgb, var(--lithic-fg) 9%, transparent);
+  clip-path: polygon(var(--lithic-cut-small) 0, calc(100% - var(--lithic-cut-small)) 0, 100% var(--lithic-cut-small), 100% calc(100% - var(--lithic-cut-small)), calc(100% - var(--lithic-cut-small)) 100%, var(--lithic-cut-small) 100%, 0 calc(100% - var(--lithic-cut-small)), 0 var(--lithic-cut-small));
+}
+@property --liquid { syntax: '<number>'; inherits: false; initial-value: 0; }
+.l-spatial-selection {
+  position: absolute;
+  inset: 0 0 auto;
+  height: 42px;
+  pointer-events: none;
+  background: var(--lithic-stone4);
+  --left: 0%; --top: 0%; --right: 100%; --bottom: 100%;
+  --cut: var(--lithic-cut-small); --bow: calc(12px * var(--liquid));
+}
+.l-spatial-radio { border: 0; padding: 0; display: grid; gap: var(--lithic-space-s2); }
+.l-spatial-radio legend { margin-bottom: var(--lithic-space-s2); color: var(--lithic-fg2); }
+.l-spatial-radio label { display: flex; align-items: center; gap: var(--lithic-space-s2); min-height: 36px; cursor: pointer; }
+.l-spatial-radio input { accent-color: var(--lithic-gold); margin: 0; width: 20px; height: 20px; }
+.l-spatial-radio input:checked { animation: lithic-mark-settle 180ms cubic-bezier(.2, 0, 0, 1); }
+@keyframes lithic-mark-settle { 0%, 100% { transform: scale(1); } 34% { transform: scale(.83); } }
+.l-spatial-value { display: grid; grid-template-columns: 1fr auto; gap: var(--lithic-space-s2); width: min(19rem, 100%); }
+.l-spatial-value output { font-variant-numeric: tabular-nums; color: var(--lithic-fg2); }
+.l-spatial-value input { grid-column: 1 / -1; width: 100%; margin: 0; min-height: 32px; accent-color: var(--lithic-gold); cursor: ew-resize; }
+.l-spatial-value input::-webkit-slider-thumb { transition: scale 120ms; }
+.l-spatial-value input::-moz-range-thumb { transition: scale 120ms; }
+.l-spatial-value input:active::-webkit-slider-thumb { scale: 1.26; }
+.l-spatial-value input:active::-moz-range-thumb { scale: 1.26; }
+.l-spatial-dial {
+  grid-column: 1 / -1;
+  display: grid;
+  place-items: center;
+  justify-self: center;
+  width: 88px;
+  aspect-ratio: 1;
+  margin-bottom: var(--lithic-space-s2);
+  background: var(--lithic-stone4);
+  clip-path: polygon(29% 0, 71% 0, 100% 29%, 100% 71%, 71% 100%, 29% 100%, 0 71%, 0 29%);
+}
+.l-spatial-dial span { width: 4px; height: 64px; background: linear-gradient(var(--lithic-gold) 12px, transparent 12px); transform: rotate(var(--angle, 0deg)); }
+.l-spatial-loader { display: grid; gap: var(--lithic-space-s2); width: min(18rem, 100%); color: var(--lithic-fg2); }
+.l-spatial-loader::after { content: ''; display: block; height: 4px; background: var(--lithic-vein); }
+.l-spatial-loader[data-working]::after {
+  background: linear-gradient(90deg, transparent 37%, var(--lithic-gold) 37% 63%, transparent 63%) 100% / 180% 100%;
+  animation: lithic-loading 1s linear infinite;
+}
+@keyframes lithic-loading { to { background-position: 0; } }
+@media (prefers-reduced-motion: reduce) {
+  .l-spatial-placard[data-l-open], .l-spatial-popover[data-l-open], .l-spatial-drawer.l-dialog[open],
+  .l-spatial-radio input:checked, .l-spatial-loader[data-working]::after { animation: none; }
+  .l-spatial-value input::-webkit-slider-thumb { transition: none; }
+  .l-spatial-value input::-moz-range-thumb { transition: none; }
+}

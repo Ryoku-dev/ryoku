@@ -1,0 +1,43 @@
+.l-spatial-shape {
+  --x0: calc(var(--left) + var(--cut));
+  --x1: calc(var(--right) - var(--cut));
+  --y0: calc(var(--top) + var(--cut));
+  --y1: calc(var(--bottom) - var(--cut));
+  --mx: calc((var(--left) + var(--right)) / 2);
+  --my: calc((var(--top) + var(--bottom)) / 2);
+  clip-path: polygon(var(--x0) var(--top), var(--x1) var(--top), var(--right) var(--y0), var(--right) var(--y1), var(--x1) var(--bottom), var(--x0) var(--bottom), var(--left) var(--y1), var(--left) var(--y0));
+  clip-path: shape(from var(--x0) var(--top),
+    curve to var(--x1) var(--top) with var(--mx) calc(var(--top) - var(--bow)),
+    line to var(--right) var(--y0),
+    curve to var(--right) var(--y1) with calc(var(--right) + var(--bow)) var(--my),
+    line to var(--x1) var(--bottom),
+    curve to var(--x0) var(--bottom) with var(--mx) calc(var(--bottom) + var(--bow)),
+    line to var(--left) var(--y1),
+    curve to var(--left) var(--y0) with calc(var(--left) - var(--bow)) var(--my),
+    close);
+}
+
+.l-spatial-shape.l-soft-shoulders {
+  --s: calc(var(--cut) * .32 * var(--soften, 0));
+  clip-path: shape(from calc(var(--x0) + var(--s)) var(--top),
+    curve to var(--mx) calc(var(--top) - var(--bow)) with calc(var(--x0) + 3 * var(--s)) var(--top) / calc(var(--mx) - (var(--mx) - var(--x0)) * .54) calc(var(--top) - var(--bow)),
+    curve to calc(var(--x1) - var(--s)) var(--top) with calc(var(--mx) + (var(--x1) - var(--mx)) * .54) calc(var(--top) - var(--bow)) / calc(var(--x1) - 3 * var(--s)) var(--top),
+    curve to calc(var(--x1) + var(--s)) calc(var(--top) + var(--s)) with var(--x1) var(--top),
+    line to calc(var(--right) - var(--s)) calc(var(--y0) - var(--s)),
+    curve to var(--right) calc(var(--y0) + var(--s)) with var(--right) var(--y0),
+    curve to calc(var(--right) + var(--bow)) var(--my) with var(--right) calc(var(--y0) + 3 * var(--s)) / calc(var(--right) + var(--bow)) calc(var(--my) - (var(--my) - var(--y0)) * .54),
+    curve to var(--right) calc(var(--y1) - var(--s)) with calc(var(--right) + var(--bow)) calc(var(--my) + (var(--y1) - var(--my)) * .54) / var(--right) calc(var(--y1) - 3 * var(--s)),
+    curve to calc(var(--right) - var(--s)) calc(var(--y1) + var(--s)) with var(--right) var(--y1),
+    line to calc(var(--x1) + var(--s)) calc(var(--bottom) - var(--s)),
+    curve to calc(var(--x1) - var(--s)) var(--bottom) with var(--x1) var(--bottom),
+    curve to var(--mx) calc(var(--bottom) + var(--bow)) with calc(var(--x1) - 3 * var(--s)) var(--bottom) / calc(var(--mx) + (var(--x1) - var(--mx)) * .54) calc(var(--bottom) + var(--bow)),
+    curve to calc(var(--x0) + var(--s)) var(--bottom) with calc(var(--mx) - (var(--mx) - var(--x0)) * .54) calc(var(--bottom) + var(--bow)) / calc(var(--x0) + 3 * var(--s)) var(--bottom),
+    curve to calc(var(--x0) - var(--s)) calc(var(--bottom) - var(--s)) with var(--x0) var(--bottom),
+    line to calc(var(--left) + var(--s)) calc(var(--y1) + var(--s)),
+    curve to var(--left) calc(var(--y1) - var(--s)) with var(--left) var(--y1),
+    curve to calc(var(--left) - var(--bow)) var(--my) with var(--left) calc(var(--y1) - 3 * var(--s)) / calc(var(--left) - var(--bow)) calc(var(--my) + (var(--y1) - var(--my)) * .54),
+    curve to var(--left) calc(var(--y0) + var(--s)) with calc(var(--left) - var(--bow)) calc(var(--my) - (var(--my) - var(--y0)) * .54) / var(--left) calc(var(--y0) + 3 * var(--s)),
+    curve to calc(var(--left) + var(--s)) calc(var(--y0) - var(--s)) with var(--left) var(--y0),
+    line to calc(var(--x0) - var(--s)) calc(var(--top) + var(--s)),
+    curve to calc(var(--x0) + var(--s)) var(--top) with var(--x0) var(--top), close);
+}
