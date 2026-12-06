@@ -7,6 +7,8 @@ URL:            https://github.com/neur0map/prowl
 Source0:        %{url}/releases/download/v%{version}/prowl-linux-amd64
 Source1:        %{url}/raw/v%{version}/LICENSE#/prowl-LICENSE
 Provides:       prowl = %{version}
+Obsoletes:      prowl < %{version}
+Replaces:       prowl
 Conflicts:      prowl
 Requires:       glibc
 ExclusiveArch:  x86_64
