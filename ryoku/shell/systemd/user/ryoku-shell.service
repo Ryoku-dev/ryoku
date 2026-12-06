@@ -45,6 +45,10 @@ KillMode=process
 OOMPolicy=continue
 ManagedOOMPreference=avoid
 Slice=session.slice
+# the shell is the UI thread; it must win scheduling against batch work
+# (AI triage, docker builds) or the launcher and bar starve. cgroup weight,
+# not Nice: a user manager holds no CAP_SYS_NICE, so negative nice is a no-op.
+CPUWeight=500
 
 [Install]
 WantedBy=ryoku-session.target
