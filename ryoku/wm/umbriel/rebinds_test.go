@@ -35,7 +35,7 @@ func TestRenderBindsRebindMovesChord(t *testing.T) {
 
 func TestRenderBindsFamilyRebind(t *testing.T) {
 	body, unh := renderBinds(map[string]string{"SUPER + {n}": "CTRL + {n}"}, nil)
-	if !strings.Contains(body, `"Ctrl+1" = "workspace-switch:1"`) {
+	if !strings.Contains(body, `"Ctrl+1" = "workspace-switch 1"`) {
 		t.Fatalf("family rebind not rendered:\n%s", body[:400])
 	}
 	if strings.Contains(body, `"Mod+1" =`) {
@@ -111,5 +111,38 @@ func TestUmbrielChord(t *testing.T) {
 	}
 	if _, ok := umbrielChord("SUPER + mouse:272"); ok {
 		t.Fatal("mouse drag chord should be unsupported")
+	}
+}
+
+// Umbriel dispatches an action as space-separated words ("spawn kitty"); a
+// verb glued to its argument with a colon is an unknown action, and the
+// compositor drops the bind with a warning instead of failing the config, so
+// a table in the wrong dialect reads as bound while every chord is deaf.
+func TestRenderBindsUsesUmbrielActionDialect(t *testing.T) {
+	body, _ := renderBinds(nil, nil)
+	if !strings.Contains(body, `"Mod+1" = "workspace-switch 1"`) {
+		t.Fatalf("workspace switch not in Umbriel's word dialect:\n%s", body)
+	}
+	if !strings.Contains(body, `"Mod+Return" = { action = "spawn kitty"`) {
+		t.Fatalf("spawn not in Umbriel's word dialect:\n%s", body)
+	}
+	for _, line := range strings.Split(strings.TrimSpace(body), "\n") {
+		at := strings.Index(line, `" = `)
+		if !strings.HasPrefix(line, `"`) || at < 0 {
+			continue
+		}
+		value := line[at+4:]
+		action := strings.Trim(value, `"`)
+		if strings.HasPrefix(value, "{") {
+			quoted := strings.Index(value, `action = "`)
+			if quoted < 0 {
+				t.Fatalf("table value without an action: %s", line)
+			}
+			rest := value[quoted+len(`action = "`):]
+			action = rest[:strings.Index(rest, `"`)]
+		}
+		if verb, _, _ := strings.Cut(action, " "); strings.Contains(verb, ":") {
+			t.Fatalf("action %q is not a verb Umbriel dispatches: %s", action, line)
+		}
 	}
 }
