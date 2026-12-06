@@ -50,6 +50,7 @@ Requires:       easyeffects
 Requires:       lsp-plugins-lv2
 Requires:       lv2-calf-plugins
 Requires:       yt-dlp
+Requires:       prowl-bin
 Suggests:       kde-connect
 Suggests:       git
 Suggests:       qt6-qtimageformats
