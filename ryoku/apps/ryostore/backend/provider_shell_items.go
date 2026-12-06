@@ -38,10 +38,7 @@ func (p shellItemProvider) Category() Category {
 
 func (p shellItemProvider) Load(ctx context.Context, refresh bool) ([]Item, SourceState, error) {
 	official := p.cache.source == ""
-	if official {
-		// A failed migration is retried on the next load; shells-require reports it.
-		_ = migrateLegacyShellProducts(ctx, p.cache)
-	}
+
 	selections := readShellSelections()
 	items := []Item{}
 	seen := map[string]bool{}
@@ -249,9 +246,6 @@ func (p shellItemProvider) Install(ctx context.Context, id string) error {
 // already installed; no parts is a plain install. A manifest without parts
 // installs whole.
 func (p shellItemProvider) InstallParts(ctx context.Context, id string, parts []string) error {
-	if p.category == "subshells" && len(productOwners("barstyles", id)) != 0 {
-		return fmt.Errorf("%s still has a legacy installation; migrate or remove it before installing another copy", id)
-	}
 	if retiredOffering(p.category, id) {
 		return fmt.Errorf("%s/%s has been retired from RyoStore", p.category, id)
 	}
@@ -265,6 +259,24 @@ func (p shellItemProvider) InstallParts(ctx context.Context, id string, parts []
 	entry, err := findProductEntry(entries, id)
 	if err != nil {
 		return err
+	}
+	if p.category == "subshells" && len(productOwners("barstyles", id)) != 0 {
+		if p.cache.source != "" || !receiptExists("", "barstyles", id) || len(productOwners("barstyles", id)) != 1 {
+			return fmt.Errorf("%s still has a legacy installation from another source; migrate or remove it first", id)
+		}
+		if entry.DownloadPaused {
+			return fmt.Errorf("%s downloads are paused: %s", id, entry.DownloadPauseReason)
+		}
+		if err := migrateRequestedLegacyShell(ctx, p.cache, entry, parts); err != nil {
+			return fmt.Errorf("%s: legacy migration failed; original installation retained: %w", id, err)
+		}
+		if len(productOwners("barstyles", id)) != 0 {
+			return fmt.Errorf("%s still has a legacy installation; migrate or remove it before installing another copy", id)
+		}
+		if _, err := runShellsSync(false); err != nil {
+			return fmt.Errorf("%s is migrated, but the shells index was not rebuilt: %w", id, err)
+		}
+		return nil
 	}
 	if err := installProductParts(ctx, p.cache, p.category, entry, parts); err != nil {
 		return err

@@ -209,6 +209,9 @@ func (v *RyostoreView) catalogTile(gtx layout.Context, th *material.Theme, item 
 						summary := label(th, unit.Sp(13), item.Summary, colors.subtle)
 						summary.MaxLines = 2
 						status := item.SourceName
+						if storeComponentsOnly(item) {
+							status += " · Components"
+						}
 						if storeInstalled(item) {
 							status += " · Installed"
 						}

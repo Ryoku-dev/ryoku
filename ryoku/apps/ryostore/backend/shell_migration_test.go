@@ -4,6 +4,7 @@ import (
 	"context"
 	"os"
 	"path/filepath"
+	"reflect"
 	"testing"
 )
 
@@ -174,4 +175,85 @@ func mustReadReceipt(t *testing.T, category, id string) Receipt {
 		t.Fatal(err)
 	}
 	return receipt
+}
+
+func TestRetainedLegacyReceiptPreservesCurrentOffering(t *testing.T) {
+	f := newShellFixture(t)
+	entry := f.addCatalogueItem("subshells", "tansu", testShellManifest(), defaultShellFiles(), nil)
+	old := writeLegacyInstall(t, "tansu")
+	writeShellTestFile(t, filepath.Join(old, "Scene.qml"), "local edits", 0644)
+	items, _, err := newShellItemProvider("subshells", f.cache()).Load(context.Background(), true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, item := range items {
+		if item.ID != "tansu" {
+			continue
+		}
+		if item.Version != entry.Version || item.InstalledVersion != "0.9.0" || item.ManifestSHA256 != entry.ManifestSHA256 || !item.Installed || !item.UpdateAvailable || item.Unavailable || item.DownloadPaused || item.Metadata["legacyLayout"] != true {
+			t.Fatalf("legacy receipt masked upstream metadata: %+v", item)
+		}
+		if _, err := readReceipt("barstyles", "tansu"); err != nil {
+			t.Fatal(err)
+		}
+		if err := newShellItemProvider("subshells", f.cache()).Install(context.Background(), "tansu"); err == nil {
+			t.Fatal("modified legacy payload was accepted")
+		}
+		if data, err := os.ReadFile(filepath.Join(old, "Scene.qml")); err != nil || string(data) != "local edits" {
+			t.Fatalf("modified file lost: %q %v", data, err)
+		}
+		return
+	}
+	t.Fatal("current offering missing")
+}
+
+func TestExplicitLegacyUpdateMigratesVerifiedPayload(t *testing.T) {
+	f := newShellFixture(t)
+	entry := f.addCatalogueItem("subshells", "tansu", testShellManifest(), defaultShellFiles(), nil)
+	old := writeLegacyInstall(t, "tansu")
+	provider := newShellItemProvider("subshells", f.cache())
+	if _, _, err := provider.Load(context.Background(), true); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(old); err != nil {
+		t.Fatal("browsing unexpectedly migrated legacy files")
+	}
+	if err := provider.Install(context.Background(), "tansu"); err != nil {
+		t.Fatal(err)
+	}
+	current, err := readReceipt("subshells", "tansu")
+	if err != nil || current.Version != entry.Version {
+		t.Fatalf("current receipt: %+v %v", current, err)
+	}
+	if _, err := readReceipt("barstyles", "tansu"); !os.IsNotExist(err) {
+		t.Fatalf("legacy receipt remains: %v", err)
+	}
+}
+
+func TestExplicitLegacyUpdateRespectsPause(t *testing.T) {
+	f := newShellFixture(t)
+	f.addCatalogueItem("subshells", "tansu", testShellManifest(), defaultShellFiles(), func(entry *ProductEntry) { entry.DownloadPaused = true })
+	old := writeLegacyInstall(t, "tansu")
+	if err := newShellItemProvider("subshells", f.cache()).Install(context.Background(), "tansu"); err == nil {
+		t.Fatal("paused release accepted")
+	}
+	if _, err := os.Stat(old); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := readReceipt("subshells", "tansu"); !os.IsNotExist(err) {
+		t.Fatalf("unexpected current receipt: %v", err)
+	}
+}
+
+func TestExplicitLegacyPartUpdatePreservesBar(t *testing.T) {
+	f := newShellFixture(t)
+	f.addSplitItem("split", "2.0.0", splitShell(), splitFiles(), splitParts(), nil)
+	writeLegacyInstall(t, "split")
+	if err := newShellItemProvider("subshells", f.cache()).InstallParts(context.Background(), "split", []string{splitDockPart}); err != nil {
+		t.Fatal(err)
+	}
+	current, err := readReceipt("subshells", "split")
+	if err != nil || !reflect.DeepEqual(current.Parts, []string{partBar, splitDockPart}) {
+		t.Fatalf("unexpected installed parts: %v %v", current.Parts, err)
+	}
 }
