@@ -122,16 +122,39 @@ func query(cmd string) (json.RawMessage, error) {
 	return request(map[string]any{"cmd": cmd})
 }
 
-// action sends the action form this Umbriel binary actually accepts. The newer
-// typed {"cmd":"action",...} request is not supported by 0.1.0: its `msg`
-// command sends {"cmd":"msg","arg":"<action>:<args>"} over the same socket.
-// Colon-separated args follow `umbriel msg --help` for each action.
+// actionArgFields names the typed field that carries each action's value.
+// Umbriel 0.1.0's action request names its arguments, and rejects the older
+// {"cmd":"msg","arg":"<action>:<value>"} form as "unknown command: msg".
+var actionArgFields = map[string]string{
+	"window-focus":             "window",
+	"window-close":             "window",
+	"window-toggle-fullscreen": "window",
+	"window-toggle-floating":   "window",
+	"workspace-switch":         "workspace",
+	"output-enable":            "output",
+	"output-disable":           "output",
+	"window-move-to-workspace": "workspace",
+	"dpms-on":                  "output",
+	"dpms-off":                 "output",
+}
+
+// action sends the typed request this Umbriel build accepts:
+// {"cmd":"action","action":"<name>",<field>:<value>}. `umbriel msg` translates
+// its positional arguments onto the same per-action fields.
 func action(name, value string) error {
-	arg := name
-	if value != "" {
-		arg = name + ":" + value
+	req := map[string]any{"cmd": "action", "action": name}
+	switch {
+	case value == "":
+	case name == "session-quit" && value == "skip-confirmation":
+		req["skip_confirmation"] = true
+	default:
+		field, ok := actionArgFields[name]
+		if !ok {
+			return fmt.Errorf("action %s: no request field for %q", name, value)
+		}
+		req[field] = value
 	}
-	_, err := request(map[string]any{"cmd": "msg", "arg": arg})
+	_, err := request(req)
 	return err
 }
 

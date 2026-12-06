@@ -22,6 +22,7 @@ broadcom-bt-firmware	broadcom-bt-firmware	desktop
 btop	btop	desktop	
 btrfs-progs	btrfs-progs	system	
 bubblewrap	bubblewrap	desktop	
+cairo	-	hyprland	Hyprland is not packaged on Void.
 calf	calf	desktop	
 catppuccin-cursors-mocha	catppuccin-cursors-mocha	extra	repo=ryoku
 cava	cava	desktop	
@@ -48,6 +49,7 @@ ffmpeg	ffmpeg6	desktop
 firefox	firefox	desktop	
 fish	fish-shell	desktop	
 flatpak	flatpak	desktop	
+fontconfig	-	hyprland	Hyprland is not packaged on Void.
 freerdp	freerdp	optional	
 freetype2	freetype	desktop	
 fuzzel	fuzzel	desktop	
@@ -59,6 +61,7 @@ gcc	gcc	optional
 gcc-libs	libgcc	desktop	
 git	git	desktop	
 github-cli	github-cli	desktop	
+glib2	-	hyprland	Hyprland is not packaged on Void.
 glibc	glibc	desktop	
 gnome-keyring	gnome-keyring	desktop	
 gnome-themes-extra	gnome-themes-extra	desktop	
@@ -129,10 +132,10 @@ libusb	libusb	optional
 libva	libva	desktop	
 libvirt	libvirt	optional	
 libwebp-utils	libwebp-tools	desktop	
-libx11	libX11	desktop	Existing desktop runtime dependency.
+libx11	libX11	desktop	
 libxcb	libxcb	desktop	
-libxcursor	libXcursor	desktop	Existing desktop runtime dependency.
-libxfixes	libXfixes	desktop	Existing desktop runtime dependency.
+libxcursor	libXcursor	desktop	
+libxfixes	libXfixes	desktop	
 libxkbcommon	libxkbcommon	desktop	
 libyuv	libyuv	desktop	
 limine	limine	system	
@@ -174,6 +177,7 @@ pacman	-	desktop	Replaced by the ryoku-host XBPS backend.
 pacman-contrib	-	desktop	Pacman-only tooling; the XBPS backend does not use it.
 pam-fprint-grosshack	-	extra	No Void repository package.
 pam-u2f	pam-u2f	desktop	
+pango	-	hyprland	Hyprland is not packaged on Void.
 papirus-icon-theme	papirus-icon-theme	desktop	
 pavucontrol	pavucontrol	optional	
 pciutils	pciutils	desktop	
@@ -188,6 +192,7 @@ playerctl	playerctl	desktop
 plymouth	plymouth	system	
 polkit	polkit	desktop	
 power-profiles-daemon	power-profiles-daemon	desktop	
+prowl-bin	prowl-bin	desktop	repo=ryoku
 python	python3	desktop,dev	
 python-dbus	python3-dbus	optional	
 python-gobject	python3-gobject	desktop,optional	
@@ -252,6 +257,7 @@ steamcmd	-	optional	No Void repository package.
 sudo	sudo	system	
 swtpm	swtpm	optional	
 syntax-highlighting	syntax-highlighting	desktop	
+systemd-libs	-	hyprland	Hyprland is not packaged on Void.
 tesseract	tesseract-ocr	desktop	
 tesseract-data-ara	tesseract-ocr-ara	optional	
 tesseract-data-chi_sim	tesseract-ocr-chi_sim	optional	

@@ -29,6 +29,15 @@ BuildRequires:  glib2-devel
 BuildRequires:  lua-devel
 BuildRequires:  libxcb-devel
 Requires:       hyprland%{?_isa} = %{hyprland_evr}
+Requires:       glib2
+Requires:       systemd-libs
+Requires:       fontconfig
+Requires:       libxcb
+Requires:       pango
+Requires:       cairo
+Suggests:       python3
+Suggests:       ffmpeg-free
+Suggests:       curl
 
 %description
 Hyprdrive for Ryoku: a mission-control overview of every window, Mosaic
