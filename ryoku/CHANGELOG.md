@@ -1,6 +1,11 @@
 # Changelog: ryoku/
 
 ## Unreleased
+- **The overview keybind works on Umbriel.** The provider sent actions over
+  Umbriel's socket in a retired `msg` form, which the compositor rejected, so
+  Super+Tab opened nothing. It now sends the typed `action` request Umbriel
+  accepts and names each argument the way the compositor expects
+  (`wm/umbriel/client.go`).
 - **Umbriel's shortcuts keep working after a settings save (#1071).** The
   generated bind table wrote every action with its argument glued on by a
   colon ("spawn:kitty"), which Umbriel reads as one unknown action name, so
