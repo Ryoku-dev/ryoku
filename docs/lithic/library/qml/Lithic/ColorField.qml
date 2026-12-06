@@ -278,22 +278,27 @@ T.Control {
                         Keys.onDownPressed: nextItemInFocusChain(true).forceActiveFocus(Qt.TabFocusReason)
                         Keys.onUpPressed: nextItemInFocusChain(false).forceActiveFocus(Qt.BacktabFocusReason)
 
+                        // inset inside the menu's cut, so nothing square sits behind a cut control
                         background: Item {
                             CutRect {
+                                id: swatchPlane
                                 anchors.fill: parent
+                                anchors.leftMargin: LithicTokens.space.s1
+                                anchors.rightMargin: LithicTokens.space.s1
                                 fill: swatchRow.down ? Lithic.pressRow(Lithic.stone4)
                                     : swatchRow.hovered ? Lithic.hoverPlane(Lithic.stone4) : "transparent"
+                                cut: LithicTokens.cut.small
                                 ChiselColorBehavior on fill {
                                     duration: swatchRow.hovered ? LithicTokens.motion.hoverIn : LithicTokens.motion.hoverOut
                                 }
                             }
                             FocusRing {
-                                x: -outset
+                                x: swatchPlane.x - outset
                                 y: -outset
-                                width: parent.width + outset * 2
+                                width: swatchPlane.width + outset * 2
                                 height: parent.height + outset * 2
                                 keyboardFocusVisible: swatchRow.visualFocus
-                                cut: 0
+                                cut: LithicTokens.cut.small
                             }
                         }
 

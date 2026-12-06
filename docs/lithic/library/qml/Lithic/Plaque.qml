@@ -21,6 +21,8 @@ T.AbstractButton {
     readonly property bool _focusActive: enabled && (visualFocus || previewState === "focus")
     readonly property PlaqueRecipe _recipe: PlaqueRecipe { kind: root.kind }
     readonly property color ink: _recipe.ink
+    // what a dialog it opens grows out of
+    readonly property color plate: _recipe.base
 
     hoverEnabled: true
     focusPolicy: Qt.StrongFocus
@@ -100,6 +102,8 @@ T.AbstractButton {
                 // the glyph's slot, so a busy plaque keeps its width
                 width: root.glyphSize * root._scale
                 size: root.glyphSize * root._scale
+                ink: root.ink
+                body: Lithic.hoverInk(root.ink)
             }
 
             Glyph {

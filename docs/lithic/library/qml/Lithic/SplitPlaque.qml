@@ -105,6 +105,8 @@ T.Control {
                     // the glyph's slot, so a busy segment keeps its width
                     width: size
                     size: root.small ? LithicTokens.size.plaqueIconSmall : LithicTokens.size.plaqueIcon
+                    ink: root.ink
+                    body: Lithic.hoverInk(root.ink)
                 }
 
                 Glyph {

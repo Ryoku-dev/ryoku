@@ -219,8 +219,10 @@ studio's Picture, Adjust, Words, Layout, Share and Badge, and its preview's
 - **Segments:** equal width, `label` text; the natural width is the widest
   label plus 21 each side, times the count. In a row it is at most 320
   (`RowControl.qml:169-185`).
-- **Selected:** inset 4, cut 5, a `sel` fill and `onSel` label; it glides to
-  a new segment over 240 ms. Other labels are `fg2`.
+- **Selected:** inset 4, cut 5, a `sel` fill; it glides to a new segment
+  front first, its tail catching up, over 320 to 420 ms by distance. Each
+  label takes `onSel` exactly where the plane lies under it and `fg2`
+  elsewhere, so every label reads at full contrast during the glide.
 - **Keys:** the arrows move the selection, Home and End jump to the ends.
 
 Library: QML `Segmented`, web `.l-segmented`, Go `kit.Segmented`, terminal -
@@ -229,9 +231,13 @@ Library: QML `Segmented`, web `.l-segmented`, Go `kit.Segmented`, terminal -
 
 For a bounded quantity set by feel. In a row the Hub sets it 200 wide, with
 its value 13 to its right in a 72-wide right-aligned `label` `fg2` with
-tabular figures (`RowControl.qml:232-262`). The slider is 32 tall, its
-`field` track 6, the completed part an `fg2` blade, the `sel` handle 8 × 20.
-Arrow keys step it, Home and End jump to its ends.
+tabular figures (`RowControl.qml:232-262`). The slider is 32 tall: one
+continuous `field` band 6 thick with tapered ends and no thumb, its `sel`
+ink ending exactly at the value. Moving it raises a wake, a swell of up to
+7 each side that trails the value and dies away (`wakeFollow` 75,
+`wakeSettle` 155); a value set from outside lands still. On a `field` plane
+the band carries an `edge` hairline. Arrow keys step it, Home and End jump
+to its ends; keyboard focus shows a cut ring.
 
 Library: QML `Slider`, web `.l-slider`, Go `kit.Slider`, terminal -
 
@@ -379,7 +385,8 @@ Library: QML `Facts`, web `.l-facts`, Go `kit.Facts`, terminal `term.RenderFacts
 ### RowList
 
 A navigable list with one selected-row wash (`Roles.Select()` in Go) that
-glides between rows over 240 ms; rows 4 apart; a 3-wide `vein` scroll thumb.
+glides between rows front first, over 320 to 420 ms by distance; rows 4
+apart; a 3-wide `vein` scroll thumb.
 The Hub's choosers use it:
 folders, fonts and icons, keyboard layouts, launcher apps
 (`components/FolderChooser.qml`; `components/keyboard/LayoutChooser.qml`).
@@ -462,7 +469,9 @@ Every change the Hub makes is announced by a **placard** with Undo
 - a 2 px `onSel` blade drains across its 5 s life; the life stands still
   while the pointer rests on it or it holds focus; under reduced motion a
   timer counts the life with the blade held whole;
-- it enters over 300 ms on the chisel curve, rising 8.
+- it arrives over 300 ms with a short swell at its leading edge, rising 2
+  past its place once before it settles into the cut, and leaves over
+  220 ms curling back toward its foot; its words show only inside the face.
 
 A drag or a held key on one setting updates its own placard; changes with a
 notice of their own each get one (`Hub.qml:1109-1129`). Ctrl Z undoes the
@@ -479,14 +488,15 @@ Library: QML `Placard`, web `.l-placard`, Go `kit.Placard`, terminal `term.Rende
 hairline, 520 wide by default and at least 16 from the window, padding 34; the
 title in `sentence` with 21 below it; the actions 34 below the body, 8 apart,
 from the start edge. It stands over `Lithic.scrim`, which swallows a press
-outside; Escape or that press closes it. It enters over 300 ms rising 12 and
-leaves over 160 ms dropping 8. The Hub opens dialogs for choosers and editors
-as well as decisions (23 files); the card studio is one 1280 wide
+outside; Escape or that press closes it. With a visible opener, the control
+that asked or the one named as `opener`, it grows out of that control over
+560 ms as one bowed silhouette, the title, body and actions revealed in turn
+at full contrast, and closes back along the same frames to the opener. The
+Hub names the button under the pointer when the control that asked takes no
+focus. Without an opener it enters over 300 ms rising 12 and leaves over
+160 ms dropping 8. The Hub opens dialogs for choosers and editors as well as
+decisions (23 files); the card studio is one 1280 wide
 (`CardEditor.qml:93-95`).
-
-For a new dialog with a visible opener, use the [anchored morph](motion.md#anchored-dialogs-and-liquid-selection).
-The rise and drop above describe the current QML component and the fallback
-for a dialog without a visible opener.
 
 **Confirm** is the Hub's one way to ask (`Hub.qml:381-399`;
 `Lithic/Confirm.qml`): `hub.confirm({title, text, actionText, cancelText,
@@ -514,9 +524,10 @@ Library: QML `Dialog` and `Confirm`, web `.l-dialog` and `.l-confirm`, Go `kit.D
 inside the window. It opens below when its content fits, otherwise above
 when that fits. When neither fits, it uses the side with more room and
 shrinks to that room, never across the control that opened it. A press
-outside closes it and is swallowed. It enters over 160 ms sliding the last
-6, and leaves over 100 ms sliding 4. Closing hands focus back to the control
-that opened it.
+outside closes it and is swallowed. It unfolds from the edge at its control
+over 440 ms, the free edge swelling away, and folds back over 380 ms curling
+inward; its content is clipped to the face at full opacity. Closing hands
+focus back to the control that opened it.
 
 Go hosts drawing an anchor away from the window origin pass the window
 rectangle in anchor-local coordinates through `Popover.Viewport` or
@@ -525,10 +536,12 @@ it never invents space above the anchor.
 
 **Menu** (`Lithic/Menu.qml`): `stone4`, cut 8, 220 to 360 wide, 6 above and
 below; items 40 tall, inset 16, a 20 icon, 12 gap, `label` text, a shortcut 13
-after in `fg3`; a checked item shows `check` in `fg2` at its end, never a `sel`
-fill; dividers are 1 px `vein` inset 8. A menu shows at most ten and a half
-items (`menuVisibleItemsCount`): the part of the next item makes the overflow
-readable. Available room inside the window can make it shorter. Overflow
+after in `fg3`; hover, press and focus are planes cut 8 inset 4 inside the
+menu; a checked item is the selected row, a `container` plane with its ink,
+with `check` at its end as a second cue; dividers are 1 px `vein` inset 8.
+A menu shows at most ten and a half items (`menuVisibleItemsCount`): the
+part of the next item makes the overflow readable. Available room inside
+the window can make it shorter. Overflow
 scrolls inside the cut shape with wheel, touchpad, drag, and a ScrollRail
 thumb. Wheel events stop here, including at either end, never on the page
 behind it. Items are created as they enter view, not all at open.
@@ -571,12 +584,14 @@ Library: QML `Popover` and `Menu`, web `.l-popover` and `.l-menu`, Go `kit.Popov
 2. then `Working` with a word for what is happening;
 3. past 10 s, a `BladeProgress` with Cancel.
 
-**Working** is three flakes, each a fifth of its size wide and half high, a
-tenth apart, filling with `lapis` in turn over 900 ms on a `vein` base at 0.55;
-reduced motion holds them full. **BladeProgress** is a `lapis` blade on a 6
-`field` track with a 2-wide `gold` marker at its leading edge while active;
-indeterminate, a quarter-width segment sweeps over 1280 ms, still under
-reduced motion. Both run only while a job is live.
+**Working** is the waiting seal: a chamfered `field` seal that turns while a
+`sel` lobe wraps inside it, one loop every 1480 ms; in a plaque it takes the
+plaque's ink. Reduced motion, and work that has ended, hold a still seal.
+**BladeProgress** is a `sel` blade on a 6 `field` blade track, chamfered at
+both ends (half circles in the round designs); each new value eases in over
+280 ms without passing it while the front shoulders flex once, and a reset
+lands at once. Indeterminate, a quarter-width blade sweeps over 1280 ms,
+still under reduced motion. Both run only while a job is live.
 
 Library: QML `Empty`, `Working`, `BladeProgress`; web `.l-empty`, `.l-working`, `.l-blade-progress`; Go `kit.Empty`, `kit.Working`, `kit.BladeProgress`; terminal `term.RenderEmpty`, `term.RenderWorking`, `term.RenderBladeProgress`
 
@@ -761,8 +776,8 @@ Library: QML `Blade`, web `.l-blade`, Go `kit.FillBlade`, `kit.Blade`, terminal 
 ### Tabs
 
 Views of one resource: a 44 strip over a 1 px `vein` baseline, each label its
-text plus 24, the current one `fg` with a 3 px `fg` blade that moves and
-resizes over 240 ms, others `fg3`. At most five. Hyakki's and Ryotunes's pages
+text plus 24, the current one `fg` with a 3 px `fg` blade that glides to the
+new tab front first, others `fg3`. At most five. Hyakki's and Ryotunes's pages
 use them; the Hub uses a Segmented instead.
 
 Library: QML `Tabs`, web `.l-tabs`, Go `kit.Tabs`, terminal `term.RenderTabs`
@@ -770,9 +785,9 @@ Library: QML `Tabs`, web `.l-tabs`, Go `kit.Tabs`, terminal `term.RenderTabs`
 ### Filters
 
 Chips that narrow a list, with live counts: 32 tall, inset 13, cut 8, 4
-apart, `label` type; the selected chip is a `sel` fill that glides over
-240 ms; the count follows by 6 in `caption`. Hyakki, Ryotunes and Ryoport
-narrow their lists with them.
+apart, `label` type; the selected chip is a `sel` fill that glides front
+first, over 320 to 420 ms by distance; the count follows by 6 in `caption`.
+Hyakki, Ryotunes and Ryoport narrow their lists with them.
 
 Library: QML `Filters`, web `.l-filters`, Go `kit.Filters`, terminal `term.RenderFilters`
 

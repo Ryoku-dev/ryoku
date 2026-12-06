@@ -83,6 +83,8 @@ const (
 	SizeDraftAsideMin              = 300
 	SizeDraftFormMax               = 600
 	SizeDraftWideAt                = 820
+	SizeDrawerCrest                = 60
+	SizeDropdownCrest              = 29
 	SizeEmptyBodyMax               = 420
 	SizeEmptyFrame                 = 72
 	SizeEmptyIcon                  = 30
@@ -119,6 +121,8 @@ const (
 	SizeIconPlaqueIcon             = 20
 	SizeIconPlaqueIconSmall        = 18
 	SizeIconPlaqueSmall            = 32
+	SizeLiquidBow                  = 2
+	SizeLiquidInset                = 10
 	SizeListExpanded               = 384
 	SizeListInset                  = 10
 	SizeListMedium                 = 320
@@ -132,6 +136,7 @@ const (
 	SizeMenuVisibleItemsCount      = 10.5
 	SizeMenuWidthMax               = 360
 	SizeMenuWidthMin               = 220
+	SizeMorphBow                   = 19
 	SizeNewPlaqueHeight            = 52
 	SizeNewPlaqueHeightCompact     = 40
 	SizeNewPlaqueIcon              = 21
@@ -156,9 +161,11 @@ const (
 	SizePlacardBottom              = 24
 	SizePlacardHeight              = 48
 	SizePlacardInset               = 16
+	SizePlacardOvershoot           = 2
 	SizePlacardRise                = 8
 	SizePlacardStackCount          = 3
 	SizePlacardStackGap            = 8
+	SizePlacardSwell               = 0.26
 	SizePlacardTrailingInset       = 8
 	SizePlacardWidthMax            = 560
 	SizePlaqueGap                  = 8
@@ -267,6 +274,8 @@ const (
 	SizeTooltipPaddingVertical     = 6
 	SizeTooltipTravel              = 8
 	SizeTooltipWidthMax            = 320
+	SizeWakeReach                  = 120
+	SizeWakeSwell                  = 7
 	SizeWindowDefaultHeight        = 800
 	SizeWindowDefaultWidth         = 1280
 	SizeWindowMinHeight            = 520
@@ -280,33 +289,51 @@ const (
 )
 
 const (
+	MotionBladeFlex     time.Duration = 280 * time.Millisecond
 	MotionCountUp       time.Duration = 640 * time.Millisecond
 	MotionDialogIn      time.Duration = 300 * time.Millisecond
 	MotionDialogOut     time.Duration = 160 * time.Millisecond
+	MotionDrawerIn      time.Duration = 540 * time.Millisecond
+	MotionDrawerOut     time.Duration = 480 * time.Millisecond
+	MotionDropdownIn    time.Duration = 440 * time.Millisecond
+	MotionDropdownOut   time.Duration = 380 * time.Millisecond
 	MotionField         time.Duration = 320 * time.Millisecond
 	MotionFocusIn       time.Duration = 120 * time.Millisecond
 	MotionFocusOut      time.Duration = 100 * time.Millisecond
+	MotionGlide         time.Duration = 320 * time.Millisecond
+	MotionGlideMax      time.Duration = 420 * time.Millisecond
 	MotionHighlight     time.Duration = 1600 * time.Millisecond
 	MotionHoverIn       time.Duration = 160 * time.Millisecond
 	MotionHoverOut      time.Duration = 100 * time.Millisecond
 	MotionMenuIn        time.Duration = 160 * time.Millisecond
 	MotionMenuOut       time.Duration = 100 * time.Millisecond
+	MotionMorph         time.Duration = 560 * time.Millisecond
 	MotionNavigate      time.Duration = 200 * time.Millisecond
 	MotionNotch         time.Duration = 200 * time.Millisecond
 	MotionPlacardIn     time.Duration = 300 * time.Millisecond
 	MotionPlacardLife   time.Duration = 5000 * time.Millisecond
+	MotionPlacardOut    time.Duration = 220 * time.Millisecond
 	MotionPress         time.Duration = 90 * time.Millisecond
 	MotionRevealStagger time.Duration = 40 * time.Millisecond
+	MotionSeal          time.Duration = 1480 * time.Millisecond
 	MotionSelect        time.Duration = 240 * time.Millisecond
 	MotionSweep         time.Duration = 1280 * time.Millisecond
 	MotionTooltipDelay  time.Duration = 600 * time.Millisecond
 	MotionTooltipIn     time.Duration = 300 * time.Millisecond
 	MotionUnfold        time.Duration = 200 * time.Millisecond
+	MotionWakeFollow    time.Duration = 75 * time.Millisecond
+	MotionWakeSettle    time.Duration = 155 * time.Millisecond
 	MotionWheel         time.Duration = 140 * time.Millisecond
 	MotionWorking       time.Duration = 900 * time.Millisecond
 )
 
 var MotionCurve = [4]float32{0.2, 0, 0, 1}
+
+var MotionCurveClose = [4]float32{0.55, 0.02, 0.72, 0.55}
+
+var MotionCurveMorph = [4]float32{0.28, 0.11, 0.22, 1}
+
+var MotionCurveOpen = [4]float32{0.23, 0.72, 0.28, 1}
 
 const (
 	AlphaDisabled    float32 = 0.5

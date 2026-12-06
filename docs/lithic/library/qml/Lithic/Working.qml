@@ -1,54 +1,53 @@
 import QtQuick
+import "spatial.js" as Spatial
 
 Item {
     id: root
 
     property bool active: false
     property real size: LithicTokens.size.iconPlaqueIcon
+    // a plaque passes its own ink
+    property color body: Lithic.field
+    property color ink: Lithic.sel
     property real _phase: 0
 
-    // the flakes are taller than wide, so each slanted bar reaches past its own box; the box is the band they draw
-    implicitWidth: size * ((LithicTokens.size.workingFlakeCount - 1)
-                           * (LithicTokens.size.workingFlakeWidthRatio + LithicTokens.size.workingFlakeGapRatio)
-                           + 2 * LithicTokens.size.workingFlakeHeightRatio - LithicTokens.size.workingFlakeWidthRatio)
-    implicitHeight: size * LithicTokens.size.workingFlakeHeightRatio
+    implicitWidth: size
+    implicitHeight: size
 
-    // the flakes exist only while the spinner shows, so an idle control carries none
+    // the seal exists only while it shows, so an idle control carries none
     Loader {
         anchors.centerIn: parent
+        width: root.size
+        height: root.size
         active: root.visible
         sourceComponent: Component {
-            Row {
-                spacing: root.size * LithicTokens.size.workingFlakeGapRatio
+            Item {
+                readonly property var seal: root._turning ? Spatial.seal(root._phase, width) : Spatial.stillSeal(width)
 
-                Repeater {
-                    model: LithicTokens.size.workingFlakeCount
-                    delegate: Flake {
-                        required property int index
-                        width: root.size * LithicTokens.size.workingFlakeWidthRatio
-                        height: root.size * LithicTokens.size.workingFlakeHeightRatio
-                        size: height / LithicTokens.size.flakeHeightRatio
-                        tone: "becoming"
-                        outline: Lithic.alpha(Lithic.vein, LithicTokens.alpha.workingBase)
-                        fill: Lithic.lapis
-                        fillFraction: !root.active
-                            ? 0
-                            : Lithic.reduceMotion
-                              ? 1
-                              : Math.max(0, Math.min(1, root._phase - index))
-                    }
+                rotation: seal.turn
+
+                SpatialShape {
+                    anchors.fill: parent
+                    fill: root.body
+                    path: parent.seal.outline
+                }
+
+                SpatialShape {
+                    anchors.fill: parent
+                    fill: root.ink
+                    path: parent.seal.lobe
                 }
             }
         }
     }
 
+    readonly property bool _turning: active && visible && !Lithic.reduceMotion
+
     NumberAnimation on _phase {
         from: 0
-        to: LithicTokens.size.workingFlakeCount
-        duration: Lithic.duration(LithicTokens.motion.working)
-        easing.type: Easing.BezierSpline
-        easing.bezierCurve: Lithic.curve
+        to: 1
+        duration: LithicTokens.motion.seal
         loops: Animation.Infinite
-        running: root.active && !Lithic.reduceMotion && root.visible
+        running: root._turning
     }
 }

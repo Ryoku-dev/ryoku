@@ -572,14 +572,14 @@ tablets. They lie flat on the pane, 36 high for one line and 48 for a name
 over one facts line, 2 apart. Hover has its own wash and the current row
 uses the selected wash. In a round style the wash can be opaque; preserve
 the title's contrast through its `OnContainer` ink.
-The trailing 44 of a row holds what the row claims (the Working flakes, a
+The trailing 44 of a row holds what the row claims (the Working mark, a
 count, a time); under the pointer or the list cursor the claim gives way to
 the row's one action, as on a tablet.
 
 **A row says a state only when it has one.** A session that needs the reader
 carries an amber `ToneMark` (a notch in Lithic and a dot in round styles)
 and stands under a Needs you group header; one at work shows the Working
-flakes; one at rest shows no mark and no word. A list never repeats a state
+mark; one at rest shows no mark and no word. A list never repeats a state
 word on every row.
 
 **The reading column.** Everything said sits in one column: the question, the
@@ -619,7 +619,7 @@ slab, and its output arrives under one work line. A window opened elsewhere
 that shows nothing until the command ends reads as a button that did nothing.
 A second, small icon plaque opens a terminal for the reader who wants one,
 and it is the only action when the command needs a keyboard. A running line
-carries the Working flakes and, from three seconds on, the time it has taken
+carries the Working mark and, from three seconds on, the time it has taken
 in `caption` with tabular figures; while it runs its unfolded output shows
 its end, not its start, since that is where the news is.
 
@@ -636,8 +636,8 @@ what was done in `label`, the literal part in `monoSm`, and its claim only
 while it runs or when it failed. Steps that ran back to back fold into one
 line with a count once the last of them has finished. A line unfolds in place
 to what went in and what came out, on a slab cut 8. While a turn runs and
-nothing in the column shows it, the Working flakes stand at the column's
-foot; a step that is running already carries them, so the foot never repeats
+nothing in the column shows it, the Working mark stands at the column's
+foot; a step that is running already carries it, so the foot never repeats
 it.
 
 **A request for permission** is a mineral field in amber, cut 8, in the

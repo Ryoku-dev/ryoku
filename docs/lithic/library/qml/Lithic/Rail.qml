@@ -302,17 +302,17 @@ T.Control {
             anchors.fill: parent
             visible: !root.compact
 
-            CutRect {
+            LiquidMark {
                 id: verticalSelection
                 visible: root._shownIndex >= 0
-                x: (parent.width - root.tileWidth) / 2
-                y: root.destinationY(root._selectionIndex)
-                width: root.tileWidth
-                height: root.tileHeight(root._selectionIndex)
+                key: root._shownIndex
+                animate: root._glide
+                targetX: (parent.width - root.tileWidth) / 2
+                targetY: root.destinationY(root._selectionIndex)
+                targetWidth: root.tileWidth
+                targetHeight: root.tileHeight(root._selectionIndex)
                 fill: Lithic.sel
                 cut: LithicTokens.cut.mid
-                ChiselNumberBehavior on y { enabled: root._glide; duration: LithicTokens.motion.select }
-                ChiselNumberBehavior on height { enabled: root._glide; duration: LithicTokens.motion.select }
             }
 
             BrandMark {
@@ -373,15 +373,17 @@ T.Control {
             visible: root.compact
             readonly property real columnWidth: width / root.compactColumns
 
-            CutRect {
+            LiquidMark {
                 visible: root._shownIndex >= 0
-                x: root.compactColumn(root._selectionIndex) * bottomRail.columnWidth
-                y: (parent.height - LithicTokens.size.railDestinationCompact) / 2
-                width: bottomRail.columnWidth
-                height: LithicTokens.size.railDestinationCompact
+                key: root._shownIndex
+                animate: root._glide
+                vertical: false
+                targetX: root.compactColumn(root._selectionIndex) * bottomRail.columnWidth
+                targetY: (parent.height - LithicTokens.size.railDestinationCompact) / 2
+                targetWidth: bottomRail.columnWidth
+                targetHeight: LithicTokens.size.railDestinationCompact
                 fill: Lithic.sel
                 cut: LithicTokens.cut.small
-                ChiselNumberBehavior on x { enabled: root._glide; duration: LithicTokens.motion.select }
             }
 
             BrandMark {

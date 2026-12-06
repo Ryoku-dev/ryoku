@@ -11,7 +11,9 @@ T.Control {
 
     signal activated(int index)
 
-    readonly property Item _selectedItem: currentIndex >= 0 ? tabRepeater.itemAt(currentIndex) : null
+    // count makes this read again once the tabs exist, itemAt alone never updates
+    readonly property Item _selectedItem: currentIndex >= 0 && currentIndex < tabRepeater.count
+                                          ? tabRepeater.itemAt(currentIndex) : null
     readonly property real _scale: Lithic.scaleOf(root)
 
     focusPolicy: Qt.StrongFocus
@@ -127,18 +129,16 @@ T.Control {
             }
         }
 
-        CutRect {
-            x: root._selectedItem ? root._selectedItem.x : 0
-            y: parent.height - LithicTokens.size.tabsBlade * root._scale
-            width: root._selectedItem ? root._selectedItem.width : 0
-            height: LithicTokens.size.tabsBlade * root._scale
-            fill: Lithic.fg
-            cutTopLeft: LithicTokens.size.tabsBlade
-            cutTopRight: LithicTokens.size.tabsBlade
+        LiquidMark {
             visible: root._selectedItem !== null
-
-            ChiselNumberBehavior on x { duration: LithicTokens.motion.select }
-            ChiselNumberBehavior on width { duration: LithicTokens.motion.select }
+            key: root.currentIndex
+            vertical: false
+            targetX: root._selectedItem ? root._selectedItem.x : 0
+            targetY: parent.height - LithicTokens.size.tabsBlade * root._scale
+            targetWidth: root._selectedItem ? root._selectedItem.width : 0
+            targetHeight: LithicTokens.size.tabsBlade * root._scale
+            fill: Lithic.fg
+            cut: LithicTokens.size.tabsBlade
         }
     }
 }

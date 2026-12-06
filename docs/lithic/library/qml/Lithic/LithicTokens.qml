@@ -35,29 +35,44 @@ QtObject {
     }
     readonly property var minerals: ({"dark":{"amber":"#d8ad52","jade":"#7ab8a0","lapis":"#8aa2d6"},"light":{"amber":"#855d00","jade":"#25715c","lapis":"#3d5f99"}})
     readonly property QtObject motion: QtObject {
+        readonly property int bladeFlex: 280
         readonly property int countUp: 640
         readonly property var curve: [0.2,0,0,1]
+        readonly property var curveClose: [0.55,0.02,0.72,0.55]
+        readonly property var curveMorph: [0.28,0.11,0.22,1]
+        readonly property var curveOpen: [0.23,0.72,0.28,1]
         readonly property int dialogIn: 300
         readonly property int dialogOut: 160
+        readonly property int drawerIn: 540
+        readonly property int drawerOut: 480
+        readonly property int dropdownIn: 440
+        readonly property int dropdownOut: 380
         readonly property int field: 320
         readonly property int focusIn: 120
         readonly property int focusOut: 100
+        readonly property int glide: 320
+        readonly property int glideMax: 420
         readonly property int highlight: 1600
         readonly property int hoverIn: 160
         readonly property int hoverOut: 100
         readonly property int menuIn: 160
         readonly property int menuOut: 100
+        readonly property int morph: 560
         readonly property int navigate: 200
         readonly property int notch: 200
         readonly property int placardIn: 300
         readonly property int placardLife: 5000
+        readonly property int placardOut: 220
         readonly property int press: 90
         readonly property int revealStagger: 40
+        readonly property int seal: 1480
         readonly property int select: 240
         readonly property int sweep: 1280
         readonly property int tooltipDelay: 600
         readonly property int tooltipIn: 300
         readonly property int unfold: 200
+        readonly property int wakeFollow: 75
+        readonly property int wakeSettle: 155
         readonly property int wheel: 140
         readonly property int working: 900
     }
@@ -107,6 +122,8 @@ QtObject {
         readonly property int draftAsideMin: 300
         readonly property int draftFormMax: 600
         readonly property int draftWideAt: 820
+        readonly property int drawerCrest: 60
+        readonly property int dropdownCrest: 29
         readonly property int emptyBodyMax: 420
         readonly property int emptyFrame: 72
         readonly property int emptyIcon: 30
@@ -143,6 +160,8 @@ QtObject {
         readonly property int iconPlaqueIcon: 20
         readonly property int iconPlaqueIconSmall: 18
         readonly property int iconPlaqueSmall: 32
+        readonly property int liquidBow: 2
+        readonly property int liquidInset: 10
         readonly property int listExpanded: 384
         readonly property int listInset: 10
         readonly property int listMedium: 320
@@ -156,6 +175,7 @@ QtObject {
         readonly property real menuVisibleItemsCount: 10.5
         readonly property int menuWidthMax: 360
         readonly property int menuWidthMin: 220
+        readonly property int morphBow: 19
         readonly property int newPlaqueHeight: 52
         readonly property int newPlaqueHeightCompact: 40
         readonly property int newPlaqueIcon: 21
@@ -180,9 +200,11 @@ QtObject {
         readonly property int placardBottom: 24
         readonly property int placardHeight: 48
         readonly property int placardInset: 16
+        readonly property int placardOvershoot: 2
         readonly property int placardRise: 8
         readonly property int placardStackCount: 3
         readonly property int placardStackGap: 8
+        readonly property real placardSwell: 0.26
         readonly property int placardTrailingInset: 8
         readonly property int placardWidthMax: 560
         readonly property int plaqueGap: 8
@@ -291,6 +313,8 @@ QtObject {
         readonly property int tooltipPaddingVertical: 6
         readonly property int tooltipTravel: 8
         readonly property int tooltipWidthMax: 320
+        readonly property int wakeReach: 120
+        readonly property int wakeSwell: 7
         readonly property int windowDefaultHeight: 800
         readonly property int windowDefaultWidth: 1280
         readonly property int windowMinHeight: 520

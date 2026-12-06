@@ -50,6 +50,14 @@ foreach(entry IN LISTS entries)
     list(APPEND files "${path}")
 endforeach()
 
+# imported by a relative path and not types, so qmldir leaves them out
+file(GLOB scripts CONFIGURE_DEPENDS "${module_dir}/*.js")
+foreach(script IN LISTS scripts)
+    get_filename_component(name "${script}" NAME)
+    set_source_files_properties("Lithic/${name}" PROPERTIES QT_RESOURCE_ALIAS "${name}")
+    list(APPEND files "Lithic/${name}")
+endforeach()
+
 qt_add_qml_module(lithic
     URI Lithic
     VERSION 1.0

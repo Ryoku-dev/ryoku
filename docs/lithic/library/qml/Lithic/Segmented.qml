@@ -11,6 +11,30 @@ T.Control {
 
     signal activated(int index)
 
+    component SegmentText: Item {
+        property real from: 0
+        property real to: 0
+        property alias text: glyphs.text
+        property alias ink: glyphs.ink
+
+        x: from
+        width: Math.max(0, to - from)
+        height: parent ? parent.height : 0
+        clip: true
+        // a clip of no width clips nothing in Qt
+        visible: width >= 0.5
+
+        Label {
+            id: glyphs
+            x: -parent.x
+            width: parent.parent ? parent.parent.width : 0
+            height: parent.height
+            typeRole: "label"
+            horizontalAlignment: Text.AlignHCenter
+            verticalAlignment: Text.AlignVCenter
+        }
+    }
+
     readonly property var _labels: {
         const result = [];
         for (let index = 0; index < model.length; ++index) {
@@ -29,7 +53,6 @@ T.Control {
     readonly property real _inset: LithicTokens.size.segmentInset * root._scale
     readonly property real _segmentWidth: _labels.length > 0 ? Math.max(0, width - _inset * 2) / _labels.length : 0
     readonly property int _previewIndex: currentIndex === 0 ? 1 : 0
-    property real _shownIndex: currentIndex
 
     focusPolicy: Qt.StrongFocus
     implicitWidth: _labels.length * (_widest + LithicTokens.space.s4 * 2 * root._scale) + _inset * 2
@@ -38,10 +61,6 @@ T.Control {
 
     Accessible.role: Accessible.List
     Accessible.name: accessibleName
-
-    ChiselNumberBehavior on _shownIndex {
-        duration: LithicTokens.motion.select
-    }
 
     function select(index) {
         if (!enabled || _labels.length === 0)
@@ -94,12 +113,15 @@ T.Control {
     }
 
     contentItem: Item {
-        CutRect {
+        LiquidMark {
+            id: mark
             visible: root.currentIndex >= 0 && root.currentIndex < root._labels.length
-            x: root._inset + Math.max(0, Math.min(root._labels.length - 1, root._shownIndex)) * root._segmentWidth
-            y: root._inset
-            width: root._segmentWidth
-            height: Math.max(0, root.height - root._inset * 2)
+            key: root.currentIndex
+            vertical: false
+            targetX: root._inset + Math.max(0, Math.min(root._labels.length - 1, root.currentIndex)) * root._segmentWidth
+            targetY: root._inset
+            targetWidth: root._segmentWidth
+            targetHeight: Math.max(0, root.height - root._inset * 2)
             fill: Lithic.sel
             cut: LithicTokens.cut.segment
         }
@@ -146,21 +168,21 @@ T.Control {
                     ChiselNumberBehavior on cut { duration: LithicTokens.motion.press }
                 }
 
-                contentItem: Label {
-                    text: segment.modelData
-                    typeRole: "label"
-                    ink: segment.selected ? Lithic.onSel : Lithic.fg2
-                    horizontalAlignment: Text.AlignHCenter
-                    verticalAlignment: Text.AlignVCenter
+                // two inks split at the plane's edge, so every label stays readable mid-glide
+                contentItem: Item {
+                    readonly property real _planeFrom: mark.visible ? Math.max(0, Math.min(width, mark.x - segment.x)) : 0
+                    readonly property real _planeTo: mark.visible
+                                                     ? Math.max(_planeFrom, Math.min(width, mark.x + mark.width - segment.x))
+                                                     : _planeFrom
 
                     transform: Translate {
                         y: segment._pressActive ? Lithic.pressSink * root._scale : 0
                         ChiselNumberBehavior on y { duration: LithicTokens.motion.press }
                     }
 
-                    ChiselColorBehavior on ink {
-                        duration: LithicTokens.motion.select
-                    }
+                    SegmentText { from: 0; to: parent._planeFrom; text: segment.modelData; ink: Lithic.fg2 }
+                    SegmentText { from: parent._planeFrom; to: parent._planeTo; text: segment.modelData; ink: Lithic.onSel }
+                    SegmentText { from: parent._planeTo; to: parent.width; text: segment.modelData; ink: Lithic.fg2 }
                 }
             }
         }

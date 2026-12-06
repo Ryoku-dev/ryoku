@@ -662,7 +662,7 @@ Item {
                 }
             }
             State {
-                stateName: "Active with edge marker"
+                stateName: "Active"
                 specimenWidth: LithicTokens.size.listMedium
                 specimenHeight: LithicTokens.size.plaqueHeight
                 BladeProgress {

@@ -204,7 +204,8 @@ reviews.
 | **info button** | An icon button that opens a popover with an explanation. | `components/about/CardOnlineSwitch.qml:25-82` |
 | **claim and proof** | A state word and the fact under it: "Up to date" over "Ryoku %1, %2". | `Lithic/Claim.qml`, `Home.qml:769-786` |
 | **mineral** | A state's colour: jade alive, lapis becoming, amber needs you, jasper failed. | `Lithic.qml` |
-| **flake** | The small slanted state token; three of them make `Working`. | `Lithic/Flake.qml`, `Lithic/Working.qml` |
+| **flake** | The small slanted state token. | `Lithic/Flake.qml` |
+| **seal** | The waiting mark: a lobe that wraps inside a turning, chamfered seal while work with no honest percentage runs; `Working`. | `Lithic/Working.qml` |
 | **blade** | A bar with a cut leading edge: progress (`BladeProgress`), a meter (`BladeMeter`), the placard's drain, the scroll thumb. | `Lithic/BladeProgress.qml`, `Lithic/ScrollRail.qml` |
 | **engraved chart** | A 1.5 px line over a 45 degree hatch on a vein baseline. | `Lithic/EngravedChart.qml` |
 
@@ -531,17 +532,17 @@ tablets, tabs, tooltips and the list-and-detail frame) are in
 | icon button | wash on hover, `fg2` glyph | 8 | 34 |
 | setting row | `row` title, `detail` in `fg2`; short control at most 320 wide, groups and lists stacked at full width | none | at least 44 |
 | toggle | track and knob; on is `sel` | 4, knob 2 | 22 x 40 |
-| segmented (also the Hub's tabs) | `field` track with vein, `sel` segment | 7, segment 5 | 36 |
-| slider | 6 px track, `sel` handle 8 x 20, value in `label` | | 32 |
-| stepper, picker, text field | `field` with an `edge` hairline | 7 | 44 (text field) |
-| search | `field`, hint "/" | 7 | 36 in the sidebar |
-| slab | the paper, vein hairline, 21 inset | 7 | content |
-| dialog | `stone4`, vein hairline, 520 wide, 34 padding, on `scrim` | 16 | content |
+| segmented (also the Hub's tabs) | `field` track with vein, `sel` segment | 8, segment 5 | 36 |
+| slider | one 6 px band, no thumb, `sel` ink to the value, a wake while it moves; value in `label` | | 32 |
+| stepper, picker, text field | `field` with an `edge` hairline | 8 | 44 (text field) |
+| search | `field`, hint "/" | 8 | 36 in the sidebar |
+| slab | the paper, vein hairline, 21 inset | 8 | content |
+| dialog | `stone4`, vein hairline, 520 wide, 34 padding, on `scrim` | 8 | content |
 | popover | `stone4`, vein hairline, at most 360 wide | 8 | content |
 | placard | `sel` plane, `onSel` text, Undo, 2 px drain blade | 8 | 48 |
-| peek | paper, vein hairline, a hard offset shadow | 7 | content |
+| peek | paper, vein hairline, a hard offset shadow | 8 | content |
 | engraved chart | 1.5 px `fg` line over a hatch at 0.3, vein baseline | none | 44 on Home |
-| Working / BladeProgress | three flakes / a blade with Cancel | | |
+| Working / BladeProgress | the waiting seal / a blade with Cancel | | |
 
 ## 9. Motion, briefly
 

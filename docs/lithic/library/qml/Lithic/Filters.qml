@@ -79,16 +79,15 @@ T.Control {
             }
         }
 
-        CutRect {
-            x: root._selectedItem ? root._selectedItem.x : 0
-            width: root._selectedItem ? root._selectedItem.width : 0
-            height: LithicTokens.size.filterHeight
+        LiquidMark {
+            visible: root._selectedItem !== null
+            key: root.currentIndex
+            vertical: false
+            targetX: root._selectedItem ? root._selectedItem.x : 0
+            targetWidth: root._selectedItem ? root._selectedItem.width : 0
+            targetHeight: LithicTokens.size.filterHeight
             fill: Lithic.sel
             cut: LithicTokens.cut.small
-            visible: root._selectedItem !== null
-
-            ChiselNumberBehavior on x { duration: LithicTokens.motion.select }
-            ChiselNumberBehavior on width { duration: LithicTokens.motion.select }
         }
 
         Row {

@@ -140,6 +140,8 @@ reports a stale `symbols.go`); add a name to the list to use a new icon.
 | Popover | Place an anchored overlay and keep it inside the window. | [Popovers, menus and info buttons](components.md#popovers-menus-and-info-buttons) | `Popover` | `l-popover` | `kit.Popover` | `-` | `components/about/CardOnlineSwitch.qml` |
 | Menu | Present a short list of actions or choices. | [Popovers, menus and info buttons](components.md#popovers-menus-and-info-buttons) | `Menu` | `l-menu` | `kit.Menu` | `term.RenderMenu` | `components/app-rules/ChooserPopover.qml` |
 | Search | Narrow a collection with a clearable query. | [Search](components.md#search) | `Search` | `l-search` | `kit.Search` | `term.RenderSearch` | `components/nav/HubSidebar.qml` |
+| LiquidMark | Move one selection between choices like a drop: the front first, the tail catching up. | [Anchored dialogs and liquid selection](motion.md#anchored-dialogs-and-liquid-selection) | `LiquidMark` | `-` | `-` | `-` | `components/nav/NavTree.qml` |
+| SpatialShape | Draw a surface's silhouette in flight: a cut outline whose edges bow and whose shoulders soften. | [The cut in motion](motion.md#the-cut-in-motion) | `SpatialShape` | `-` | `-` | `-` | through Dialog, Popover and Placard |
 
 ### Parts for other app shapes
 

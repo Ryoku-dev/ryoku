@@ -26,6 +26,8 @@ Plaque {
             visible: root.busy
             active: root.busy
             size: parent.icon
+            ink: root.ink
+            body: Lithic.hoverInk(root.ink)
         }
 
         Glyph {

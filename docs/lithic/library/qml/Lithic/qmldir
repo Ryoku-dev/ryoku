@@ -12,10 +12,12 @@ Glyph 1.0 Glyph.qml
 Hatch 1.0 Hatch.qml
 Label 1.0 Label.qml
 Notch 1.0 Notch.qml
+SpatialShape 1.0 SpatialShape.qml
 internal ColorSwatch ColorSwatch.qml
 internal CutClip CutClip.qml
 internal FieldSurface FieldSurface.qml
 internal PlaqueRecipe PlaqueRecipe.qml
+internal RevealBand RevealBand.qml
 
 # components
 AppFrame 1.0 AppFrame.qml
@@ -40,6 +42,7 @@ Filters 1.0 Filters.qml
 GroupHeader 1.0 GroupHeader.qml
 Header 1.0 Header.qml
 IconPlaque 1.0 IconPlaque.qml
+LiquidMark 1.0 LiquidMark.qml
 ListEditor 1.0 ListEditor.qml
 Marks 1.0 Marks.qml
 Menu 1.0 Menu.qml

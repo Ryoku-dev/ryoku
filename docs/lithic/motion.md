@@ -94,8 +94,9 @@ Measurable progress uses a cut blade whose shoulders flex and settle
 without passing the reported value.
 Under reduced motion, keep the same status text and show a still waiting
 mark or snap to the reported value.
-These treatments are reference patterns, not a claim that every kit already
-implements them. Keep the value and accessible status independent of paint.
+The QML library draws them (`Slider`, `Working`, `BladeProgress`); other kits
+may still draw the older forms. Keep the value and accessible status
+independent of paint.
 
 ## Checking the motion
 
@@ -105,8 +106,8 @@ frames in the target renderer; also check interrupted selection, keyboard
 focus, light and dark, and narrow widths.
 
 The [motion study](examples/sheets/overlay-motion.html) compares all four
-patterns in one place. The Hub timings below describe its existing QML
-implementation, not timings for these studies.
+patterns in one place. The QML library implements them with the timings
+below.
 
 ## Feedback on smaller surfaces
 
@@ -160,9 +161,10 @@ The study interpolates continuously on display frames: 540 ms in / 480 ms
 out for the drawer, 440 ms in / 380 ms out for the dropdown, and 560 ms
 in either direction for the dialog. A list glide takes 320 to 420 ms
 depending on distance. **Slow motion** plays the studies at one-third speed.
-These timings are for comparison, not new defaults for the Hub. Without
-curved clips, keep the anchored reveal and omit the bow. A longer study
-provides more visible steps; it does not raise the display's refresh rate.
+The QML library takes these timings as its tokens: `drawerIn`/`drawerOut`,
+`dropdownIn`/`dropdownOut`, `morph`, `glide`/`glideMax`. Without curved
+clips, keep the anchored reveal and omit the bow. A longer study provides
+more visible steps; it does not raise the display's refresh rate.
 
 ## The curves
 
@@ -196,7 +198,7 @@ The Hub's own vocabulary (`ryoku/hub/quickshell/Singletons/Tone.qml:39-43`):
 | `Tone.unfold` | 260 | a folder or the section outline opening |
 | `Tone.stagger` | 18 | between tree leaves sliding in (0 under reduced motion) |
 
-The Lithic tokens the Hub uses (`tokens.json` `motion`; `LithicTokens.qml:37-63`):
+The Lithic tokens the Hub uses (`tokens.json` `motion`; `LithicTokens.qml:37-78`):
 
 | Token | ms | Used for |
 |---|---:|---|
@@ -204,12 +206,17 @@ The Lithic tokens the Hub uses (`tokens.json` `motion`; `LithicTokens.qml:37-63`
 | `hoverIn` / `hoverOut` | 160 / 100 | plaque fills, setting rows, search hits, page rows |
 | `navigate` | 200 | a section's rise, page scroll jumps |
 | `revealStagger` | 40 | between sections rising |
-| `dialogIn` / `dialogOut` | 300 / 160 | a dialog rising 12 and dropping 8 |
-| `placardIn` | 300 | a placard rising 8 |
+| `dialogIn` / `dialogOut` | 300 / 160 | a dialog with no visible opener rising 12 and dropping 8 |
+| `morph` | 560 | a dialog growing out of its opener and closing back into it |
+| `dropdownIn` / `dropdownOut` | 440 / 380 | a popover unfolding from its control and folding back |
+| `glide` / `glideMax` | 320 / 420 | the liquid selection in lists, segments, tabs, filters and the tree, by distance |
+| `placardIn` / `placardOut` | 300 / 220 | a placard's swell in and its curl back |
 | `placardLife` | 5000 | the Undo window and its draining blade |
 | `highlight` | 1600 | a found setting row's highlight fading |
 | `countUp` | 640 | Home's readings counting up |
-| `working`, `sweep` | 900, 1280 | `Working` and indeterminate `BladeProgress`, while a job runs |
+| `wakeFollow` / `wakeSettle` | 75 / 155 | a slider's wake closing on its value and dying away |
+| `bladeFlex` | 280 | `BladeProgress` easing to a new value |
+| `seal`, `sweep` | 1480, 1280 | the waiting seal and indeterminate `BladeProgress`, while a job runs |
 
 ## Hover and press
 
@@ -238,9 +245,10 @@ The Lithic tokens the Hub uses (`tokens.json` `motion`; `LithicTokens.qml:37-63`
   640.
 - **The tree**: a folder unfolds its height over 260 OutCubic; its leaves
   slide in from 8 px to the side, 18 ms apart, over 240
-  (`components/nav/NavFolder.qml:72, 111-157`); the selection mark slides over
-  240 within a folder, or lands at a new folder by fading in over 240 while
-  it widens from 0.6 over 320 (`components/nav/NavTree.qml:213-232`); the
+  (`components/nav/NavFolder.qml:72, 111-157`); within a folder the
+  selection mark glides front first, its tail catching up, over 320 to 420
+  by distance, or lands at a new folder by fading in over 240 while it
+  widens from 0.6 over 320 (`components/nav/NavTree.qml:212-241`); the
   section outline unfolds over 260 (`components/nav/NavOutline.qml:20-26`).
 - **The sheet**: the folio numeral rolls over 480
   (`components/sheet/Folio.qml:38`), a plate develops over 1100
@@ -251,19 +259,22 @@ The Lithic tokens the Hub uses (`tokens.json` `motion`; `LithicTokens.qml:37-63`
   over 160 and slides over 240 (`components/nav/HubSidebar.qml:105-139,
   196-200`); in a narrow window the drawer slides over 240 with its scrim
   (`Hub.qml:1024-1048`).
-- **Overlays**: a dialog rises 12 over 300 and drops 8 over 160
-  (`Dialog.qml:269-303`); a placard rises 8 over 300 (`Placard.qml:191-202`);
-  the binder, card viewer and certificate shades fade over 240; the binder's
-  detail card grows from 0.94 while fading in from 0.5 over 260.
+- **Overlays**: a dialog grows out of its opener over 560 and closes back
+  along the same frames, or without one rises 12 over 300 and drops 8 over
+  160 (`Dialog.qml`); a popover unfolds over 440 and folds over 380
+  (`Popover.qml`); a placard swells in over 300 and curls back over 220
+  (`Placard.qml`); the binder, card viewer and certificate shades fade over
+  240; the binder's detail card grows from 0.94 while fading in from 0.5
+  over 260.
 - **The style preview** fades in from 0.35 over 240 when the style it shows
   changes (`pages/Style.qml:119-130`).
 
 ## Finite loops
 
 - **The Updates dot** pulses three times when it appears (scale 1 to 1.5 over
-  420, back over 520), then rests (`components/nav/NavRow.qml:237-242`).
-- **`Working`** cycles every 900 ms and indeterminate **`BladeProgress`**
-  sweeps every 1280 ms, only while a job is live.
+  420, back over 520), then rests (`components/nav/NavRow.qml:238-243`).
+- **`Working`**'s seal turns every 1480 ms and indeterminate
+  **`BladeProgress`** sweeps every 1280 ms, only while a job is live.
 
 ## Motion at rest
 

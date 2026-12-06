@@ -42,15 +42,14 @@ T.Control {
             anchors.fill: parent
             visible: root.expanded
 
-            CutRect {
-                y: Math.max(0, Math.min(root.currentIndex, root.sections.length - 1))
-                   * (LithicTokens.size.sectionIndexRow
-                      + LithicTokens.size.sectionIndexRowGap)
-                width: parent.width
-                height: LithicTokens.size.sectionIndexRow
+            LiquidMark {
+                key: Math.max(0, Math.min(root.currentIndex, root.sections.length - 1))
+                targetY: key * (LithicTokens.size.sectionIndexRow
+                                + LithicTokens.size.sectionIndexRowGap)
+                targetWidth: parent.width
+                targetHeight: LithicTokens.size.sectionIndexRow
                 fill: Lithic.sel
                 cut: LithicTokens.cut.small
-                ChiselNumberBehavior on y { duration: LithicTokens.motion.select }
             }
 
             Repeater {
