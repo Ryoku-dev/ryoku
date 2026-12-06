@@ -52,7 +52,7 @@ Item {
     readonly property bool obscured: root.state !== null && root.state.sheet !== "" && !root.state.sceneThrough && !root.drawerSheet
     // a see-through design sheet keeps the bar's room so the preview stays true, but not the bar itself
     readonly property bool behindSheet: root.state !== null && root.state.sheet !== "" && root.state.sceneThrough && !root.drawerSheet
-    readonly property bool shown: root.revealed && !root.obscured && !root.behindSheet
+    readonly property bool shown: root.state !== null && root.state.shown && root.revealed && !root.obscured && !root.behindSheet
     readonly property real s: Theme.scale
     readonly property real edge: 18 * Theme.scale
     readonly property real gap: 14 * Theme.scale
@@ -210,28 +210,40 @@ Item {
     readonly property rect midRect: Qt.rect(root.x0 + root.leftW + root.islandGap, root.edge, root.midW, root.islandH)
     readonly property rect rightRect: Qt.rect(root.midRect.x + root.midW + root.islandGap, root.edge, root.rightW, root.islandH)
 
-    property real reveal: root.shown ? 1 : 0
-    Behavior on reveal {
-        enabled: !Lithic.reduceMotion
-        NumberAnimation { duration: Theme.slow; easing.type: root.shown ? Easing.OutBack : Easing.InCubic; easing.overshoot: 1.15 }
-    }
+    Unfold { id: barUnfold; open: root.shown }
+    readonly property alias reveal: barUnfold.value
     property real weld: root.shown && root.reveal > 0.9 ? 1 : 0
     Behavior on weld {
         enabled: !Lithic.reduceMotion
         NumberAnimation { duration: Theme.standard; easing.type: Easing.OutCubic }
     }
-    readonly property real lift: (1 - root.reveal) * -(root.islandH + 40 * root.s)
+
+    // Each island buds out of the top edge as a drop, spreads to its width and lands; closing runs it back.
+    function _step(a, b, t) { t = Math.max(0, Math.min(1, (t - a) / (b - a))); return t * t * (3 - 2 * t) }
+    function budRect(r, p) {
+        if (p >= 1)
+            return r
+        var drop = Math.min(r.width, r.height)
+        var h = r.height * (0.6 + 0.4 * root._step(0, 0.6, p))
+        var w = drop + (r.width - drop) * root._step(0.25, 1, p)
+        return Qt.rect(r.x + (r.width - w) / 2, -h + (r.y + h) * root._step(0, 0.75, p), w, h)
+    }
+    readonly property real midBud: Math.min(1, root.reveal / 0.85)
+    readonly property real sideBud: Math.max(0, (root.reveal - 0.15) / 0.85)
+    readonly property rect leftNow: root.budRect(root.leftRect, root.sideBud)
+    readonly property rect midNow: root.budRect(root.midRect, root.midBud)
+    readonly property rect rightNow: root.budRect(root.rightRect, root.sideBud)
 
     Binding { target: root.state; property: "chromeBottom"; value: root.edge + root.islandH; when: root.state !== null }
     Binding { target: root.state; property: "searchIsland"; value: root.midRect; when: root.state !== null }
     Binding { target: root.state; property: "chromeRight"; value: root.rightRect.x + root.rightRect.width; when: root.state !== null }
     Binding {
         target: root.state; property: "settingsAnchorX"; when: root.state !== null
-        value: rightContent.x + rightIsland.settingsButton.x + rightIsland.settingsButton.width / 2
+        value: root.rightRect.x + rightIsland.x + rightIsland.settingsButton.x + rightIsland.settingsButton.width / 2
     }
     Binding {
         target: root.state; property: "downloadAnchorX"; when: root.state !== null
-        value: rightContent.x + rightIsland.downloadButton.x + rightIsland.downloadButton.width / 2
+        value: root.rightRect.x + rightIsland.x + rightIsland.downloadButton.x + rightIsland.downloadButton.width / 2
     }
 
     readonly property bool walls: root.collection === "wallpapers" || root.collection === "workshop"
@@ -242,12 +254,9 @@ Item {
         target: root.state
         function onSheetChanged() { if (root.state.sheet !== "") root.state.filtersOpen = false }
     }
-    property real sheetProgress: root.sheetWanted ? 1 : 0
-    Behavior on sheetProgress {
-        enabled: !Lithic.reduceMotion
-        NumberAnimation { duration: Theme.standard * 1.5; easing.type: Easing.OutCubic }
-    }
-    readonly property real sheetAnchorX: midContent.x + searchIsland.tuneCenterX
+    Unfold { id: sheetUnfold; open: root.sheetWanted }
+    readonly property alias sheetProgress: sheetUnfold.value
+    readonly property real sheetAnchorX: root.midRect.x + searchIsland.tuneCenterX
     readonly property real sheetW: Math.min(900 * root.s, root.width - 48 * root.s)
     readonly property rect sheetTarget: Qt.rect(
         Math.max(24 * root.s, Math.min(root.width - root.sheetW - 24 * root.s, root.sheetAnchorX - root.sheetW + 140 * root.s)),
@@ -282,9 +291,9 @@ Item {
     IslandLiquid {
         anchors.fill: parent
         state: root.state
-        leftRect: root.leftRect
-        midRect: root.midRect
-        rightRect: root.rightRect
+        leftRect: root.leftNow
+        midRect: root.midNow
+        rightRect: root.rightNow
         reveal: root.reveal
         weld: root.weld
         readonly property bool searching: root.state !== null && root.state.searchProgress > root.sheetProgress
@@ -296,36 +305,47 @@ Item {
     // An empty click on the scene closes the picker, and hover there previews a palette.
     component Catch: MouseArea {
         property rect r
-        x: r.x; y: r.y + root.lift; width: r.width; height: r.height
+        x: r.x; y: r.y; width: r.width; height: r.height
         hoverEnabled: true
         visible: root.reveal > 0.01
     }
-    Catch { r: root.leftRect }
-    Catch { r: root.midRect }
-    Catch { r: root.rightRect }
+    Catch { r: root.leftNow }
+    Catch { r: root.midNow }
+    Catch { r: root.rightNow }
 
-    Item {
-        id: leftContent
-        x: root.leftRect.x + 8 * root.s
-        y: root.leftRect.y + root.lift
-        width: root.leftRect.width - 16 * root.s
-        height: root.islandH
-        opacity: Math.min(1, root.reveal * 1.4)
-        visible: opacity > 0.01
+    // The drop uncovers the island's words at full contrast instead of fading them in.
+    component Bud: Item {
+        id: bud
+        property rect now
+        property rect home
+        default property alias content: inner.data
+        x: bud.now.x
+        y: bud.now.y
+        width: bud.now.width
+        height: bud.now.height
+        clip: root.reveal < 0.999
+        visible: root.reveal > 0.001
+        Item {
+            id: inner
+            x: bud.home.x - bud.now.x
+            y: bud.home.y - bud.now.y
+            width: bud.home.width
+            height: bud.home.height
+        }
+    }
+    Bud {
+        now: root.leftNow
+        home: root.leftRect
         LibraryIsland {
             id: leftIsland
+            x: 8 * root.s
             anchors.verticalCenter: parent.verticalCenter
             state: root.state
         }
     }
-    Item {
-        id: midContent
-        x: root.midRect.x
-        y: root.midRect.y + root.lift
-        width: root.midRect.width
-        height: root.islandH
-        opacity: Math.min(1, root.reveal * 1.4)
-        visible: opacity > 0.01
+    Bud {
+        now: root.midNow
+        home: root.midRect
         SearchIsland {
             id: searchIsland
             anchors.fill: parent
@@ -333,16 +353,12 @@ Item {
             bar: root
         }
     }
-    Item {
-        id: rightContent
-        x: root.rightRect.x + 8 * root.s
-        y: root.rightRect.y + root.lift
-        width: root.rightRect.width - 16 * root.s
-        height: root.islandH
-        opacity: Math.min(1, root.reveal * 1.4)
-        visible: opacity > 0.01
+    Bud {
+        now: root.rightNow
+        home: root.rightRect
         ActionIsland {
             id: rightIsland
+            x: 8 * root.s
             anchors.verticalCenter: parent.verticalCenter
             state: root.state
             bar: root
@@ -362,7 +378,6 @@ Item {
             x: root.sheetTarget.x - root.sheetNow.x
             width: root.sheetTarget.width
             active: root.sheetWanted || root.sheetProgress > 0.001
-            opacity: Math.max(0, (root.sheetProgress - 0.5) * 2)
             sourceComponent: FilterSheet {
                 state: root.state
                 bar: root

@@ -136,7 +136,7 @@ Item {
                     font.weight: Font.Bold
                     font.pixelSize: Theme.fs(28)
                     lineHeight: 1.0
-                    color: Theme.withAlpha(Theme.surfaceText, page._reveal)
+                    color: Theme.surfaceText
                     wrapMode: Text.WordWrap
                     renderType: Text.NativeRendering
                 }
@@ -158,25 +158,25 @@ Item {
                 font.family: Theme.sans
                 font.weight: Font.Medium
                 font.pixelSize: Theme.fontBase
-                color: Theme.withAlpha(Theme.surfaceText, 0.56 * page._reveal)
+                color: Theme.withAlpha(Theme.surfaceText, 0.56)
                 lineHeight: 1.4
                 wrapMode: Text.WordWrap
                 renderType: Text.NativeRendering
             }
-            Rectangle { width: parent.width; height: 1; color: Lithic.vein; opacity: page._reveal }
+            Rectangle { width: parent.width; height: 1; color: Lithic.vein }
         }
     }
 
+    // A new page is uncovered from the top at full contrast as its viewport opens.
     Flickable {
         id: flick
         anchors.top: head.bottom
         anchors.topMargin: 18 * Theme.scale
         anchors.left: parent.left
         anchors.right: parent.right
-        anchors.bottom: parent.bottom
         anchors.leftMargin: 32 * Theme.scale
         anchors.rightMargin: 32 * Theme.scale
-        anchors.bottomMargin: 20 * Theme.scale
+        height: Math.max(0, page.height - head.height - 64 * Theme.scale) * page._reveal
         contentWidth: width
         contentHeight: body.height
         clip: true
@@ -187,8 +187,6 @@ Item {
             id: body
             width: flick.width
             spacing: 22 * Theme.scale
-            opacity: page._reveal
-            y: (1 - page._reveal) * 10 * Theme.scale
 
             Repeater {
                 id: bodyRepeater

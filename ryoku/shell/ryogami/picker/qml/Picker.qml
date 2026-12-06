@@ -1,6 +1,7 @@
 import QtQuick
 import Quickshell
 import Quickshell.Wayland
+import Lithic
 import Ryoku.Ui.Singletons
 
 PanelWindow {
@@ -13,9 +14,13 @@ PanelWindow {
     property bool _showPending: false
     property bool layoutEditorOpen: false
     property int _showRequest: 0
+    // Mapped until the chrome and cards have folded away; keys and clicks are already elsewhere.
+    property bool _closing: false
+    property Region _passThrough: Region {}
 
     screen: picker._screen
-    visible: picker.shown
+    visible: picker.shown || picker._closing
+    mask: picker._closing ? picker._passThrough : null
     color: "transparent"
     exclusionMode: ExclusionMode.Ignore
     WlrLayershell.layer: WlrLayer.Overlay
@@ -46,12 +51,14 @@ PanelWindow {
             if (request !== picker._showRequest)
                 return
             picker.shown = true
+            picker._closing = false
             picker._showPending = false
         })
     }
     function hide() {
         ++picker._showRequest
         picker._showPending = false
+        picker._closing = picker.shown && !Lithic.reduceMotion
         picker.shown = false
         picker.layoutEditorOpen = false
     }
@@ -96,6 +103,21 @@ PanelWindow {
             pickerState.monitor = n
             done()
         })
+    }
+
+    Timer {
+        id: foldWatch
+        interval: 50
+        repeat: true
+        running: picker._closing
+        property int ticks: 0
+        onRunningChanged: foldWatch.ticks = 0
+        onTriggered: {
+            foldWatch.ticks++
+            var settled = filterBar.reveal <= 0.001 && !cardField.moving && foldWatch.ticks > 2
+            if (settled || foldWatch.ticks * foldWatch.interval > Theme.slow + 500)
+                picker._closing = false
+        }
     }
 
     function _restoreFocus() {
@@ -186,7 +208,7 @@ PanelWindow {
         CardChrome { anchors.fill: parent; state: pickerState }
         EmptyState { anchors.fill: parent; state: pickerState }
 
-        FilterBar { anchors.fill: parent; state: pickerState }
+        FilterBar { id: filterBar; anchors.fill: parent; state: pickerState }
         SearchPanel { anchors.fill: parent; state: pickerState }
         HelpOverlay { anchors.fill: parent; state: pickerState }
         ThemeBar { anchors.fill: parent; state: pickerState }
@@ -197,15 +219,16 @@ PanelWindow {
         Multipicker { anchors.fill: parent; state: pickerState }
         SceneBackdrop { anchors.fill: parent; state: pickerState }
         SheetHost { anchors.fill: parent; state: pickerState }
-        Rectangle {
+        CutRect {
             anchors.right: parent.right
             anchors.bottom: parent.bottom
             anchors.margins: 24 * Theme.scale
             width: layoutButton.implicitWidth + 28 * Theme.scale
             height: 42 * Theme.scale
-            radius: height / 2
-            color: Theme.surface
-            border.color: Theme.outline
+            cut: LithicTokens.cut.small * Theme.scale
+            fill: Theme.surface
+            strokeColor: Theme.outline
+            strokeWidth: 1
             visible: picker.shown && pickerState.sheet === "" && !picker.layoutEditorOpen
             Text {
                 id: layoutButton
@@ -220,7 +243,7 @@ PanelWindow {
         Item {
             anchors.fill: parent
             visible: picker.layoutEditorOpen
-            Rectangle { anchors.fill: parent; color: "#99000000" }
+            Rectangle { anchors.fill: parent; color: Lithic.scrim }
             MouseArea { anchors.fill: parent; onClicked: picker.layoutEditorOpen = false }
             Loader {
                 anchors.centerIn: parent
