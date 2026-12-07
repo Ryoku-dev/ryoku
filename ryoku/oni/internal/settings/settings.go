@@ -24,13 +24,12 @@ type Gate struct {
 
 // Oni is the oni object of shell.json.
 type Oni struct {
-	On           bool   `json:"on"`
-	FullAccess   bool   `json:"fullAccess"`
-	VoiceCommand bool   `json:"voiceCommand"`
-	Harness      string `json:"harness"`
-	Model        string `json:"model"`
-	Provider     string `json:"provider"`
-	Thinking     string `json:"thinking"`
+	On         bool   `json:"on"`
+	FullAccess bool   `json:"fullAccess"`
+	Harness    string `json:"harness"`
+	Model      string `json:"model"`
+	Provider   string `json:"provider"`
+	Thinking   string `json:"thinking"`
 	// Harnesses is the registry array as stored, with keys sorted and spacing
 	// removed so two reads of the same registry compare equal.
 	Harnesses json.RawMessage `json:"harnesses"`
@@ -65,11 +64,10 @@ type Chat struct {
 // Defaults is what Oni uses for every key the file leaves out.
 func Defaults() Oni {
 	return Oni{
-		VoiceCommand: true,
-		Shield:       true,
-		Gate:         Gate{Port: DefaultGatePort},
-		LogText:      true,
-		Chat:         Chat{History: true, IdleStopMinutes: DefaultChatIdleStop},
+		Shield:  true,
+		Gate:    Gate{Port: DefaultGatePort},
+		LogText: true,
+		Chat:    Chat{History: true, IdleStopMinutes: DefaultChatIdleStop},
 	}
 }
 
@@ -106,7 +104,6 @@ func decode(b []byte) (Oni, error) {
 	}
 	field(fields, "on", &out.On)
 	field(fields, "fullAccess", &out.FullAccess)
-	field(fields, "voiceCommand", &out.VoiceCommand)
 	field(fields, "harness", &out.Harness)
 	field(fields, "model", &out.Model)
 	field(fields, "provider", &out.Provider)

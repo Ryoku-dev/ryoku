@@ -39,7 +39,6 @@ type oniMachine struct {
 	stop    context.CancelFunc
 	frame   oniMachineFrame
 	topic   *stateTopic
-	watch   func(oniMachineFrame)
 	run     func(context.Context, json.RawMessage) (json.RawMessage, error)
 }
 
@@ -48,9 +47,6 @@ func (m *oniMachine) publishLocked(frame oniMachineFrame) {
 	if m.topic != nil {
 		data, _ := json.Marshal(frame)
 		m.topic.publish(data)
-	}
-	if m.watch != nil {
-		go m.watch(frame)
 	}
 }
 

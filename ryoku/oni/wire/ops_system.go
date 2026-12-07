@@ -114,17 +114,16 @@ type GateBrief struct {
 
 // Status is the whole of Oni at a glance.
 type Status struct {
-	On           bool         `json:"on"`
-	Version      string       `json:"version"`
-	FullAccess   bool         `json:"fullAccess"`
-	VoiceCommand bool         `json:"voiceCommand"`
-	LogText      bool         `json:"logText"`
-	Thinking     string       `json:"thinking"`
-	Harness      HarnessBrief `json:"harness"`
-	Shield       ShieldState  `json:"shield"`
-	Gate         GateBrief    `json:"gate"`
-	Kura         KuraState    `json:"kura"`
-	Pending      int          `json:"pending"`
+	On         bool         `json:"on"`
+	Version    string       `json:"version"`
+	FullAccess bool         `json:"fullAccess"`
+	LogText    bool         `json:"logText"`
+	Thinking   string       `json:"thinking"`
+	Harness    HarnessBrief `json:"harness"`
+	Shield     ShieldState  `json:"shield"`
+	Gate       GateBrief    `json:"gate"`
+	Kura       KuraState    `json:"kura"`
+	Pending    int          `json:"pending"`
 }
 
 // Topics a subscription may name; each event is named by its topic.
@@ -156,12 +155,11 @@ type HarnessEvent struct {
 
 // SettingsGetResult is Oni's desktop settings.
 type SettingsGetResult struct {
-	FullAccess   bool     `json:"fullAccess"`
-	VoiceCommand bool     `json:"voiceCommand"`
-	Shield       bool     `json:"shield"`
-	LogText      bool     `json:"logText"`
-	Thinking     string   `json:"thinking"`
-	ShieldHide   []string `json:"shieldHide"`
+	FullAccess bool     `json:"fullAccess"`
+	Shield     bool     `json:"shield"`
+	LogText    bool     `json:"logText"`
+	Thinking   string   `json:"thinking"`
+	ShieldHide []string `json:"shieldHide"`
 	// Browser is the browser use switch.
 	Browser bool `json:"browser"`
 	// ChatHistory and ChatIdleStopMinutes are oni.chat: whether chat
@@ -172,13 +170,12 @@ type SettingsGetResult struct {
 
 // Keys settings.patch accepts.
 const (
-	SettingOn           = "on"
-	SettingFullAccess   = "fullAccess"
-	SettingVoiceCommand = "voiceCommand"
-	SettingShield       = "shield"
-	SettingLogText      = "logText"
-	SettingThinking     = "thinking"
-	SettingShieldHide   = "shieldHide"
+	SettingOn         = "on"
+	SettingFullAccess = "fullAccess"
+	SettingShield     = "shield"
+	SettingLogText    = "logText"
+	SettingThinking   = "thinking"
+	SettingShieldHide = "shieldHide"
 )
 
 // SettingsPatchArgs sets one key to a JSON value.

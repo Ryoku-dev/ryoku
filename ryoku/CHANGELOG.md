@@ -91,7 +91,7 @@
   Ryoni app answer them; `ryoni` and the program that asked cannot. Reading
   another app's window asks once per app, like a screenshot.
 - **Doctor moves Oni to its new layout once.** The ask history leaves
-  `shell.json`, the retired `oni.screenAssistant` key goes, the request log
+  `shell.json`, the retired `oni.screenAssistant` and `oni.voiceCommand` keys go, the request log
   becomes private, harness skills and hooks that still call `ryoku-oni` are
   refreshed while Oni is on, and old `ryoku-oni` binaries in `~/.local/bin`
   are removed (`cli/internal/doctor/reconcile_oni_layout.go`).

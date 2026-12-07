@@ -88,7 +88,8 @@ func reconcileOniLayout(checkOnly bool) recResult {
 }
 
 // oniLayoutSettings moves oni.history into history.json and drops
-// oni.screenAssistant, under the lock the shell daemon takes for shell.json.
+// the retired oni.screenAssistant and oni.voiceCommand, under the lock the
+// shell daemon takes for shell.json.
 // It returns the oni object as it stands afterwards, nil when there is none.
 func oniLayoutSettings(checkOnly bool, f *oniLayoutFindings) map[string]json.RawMessage {
 	path := oniShellPath()
@@ -116,7 +117,8 @@ func oniLayoutSettings(checkOnly bool, f *oniLayoutFindings) map[string]json.Raw
 	}
 	rawHistory, hasHistory := oni["history"]
 	_, hasScreen := oni["screenAssistant"]
-	if !hasHistory && !hasScreen {
+	_, hasVoice := oni["voiceCommand"]
+	if !hasHistory && !hasScreen && !hasVoice {
 		return oni
 	}
 	historyPath := filepath.Join(oniStateDir(), "history.json")
@@ -126,6 +128,9 @@ func oniLayoutSettings(checkOnly bool, f *oniLayoutFindings) map[string]json.Raw
 		}
 		if hasScreen {
 			f.would = append(f.would, i18n.T("the retired oni.screenAssistant setting is dropped"))
+		}
+		if hasVoice {
+			f.would = append(f.would, i18n.T("the retired oni.voiceCommand setting is dropped"))
 		}
 		return oni
 	}
@@ -146,6 +151,10 @@ func oniLayoutSettings(checkOnly bool, f *oniLayoutFindings) map[string]json.Raw
 	if hasScreen {
 		delete(oni, "screenAssistant")
 		done = append(done, i18n.T("dropped the retired oni.screenAssistant setting"))
+	}
+	if hasVoice {
+		delete(oni, "voiceCommand")
+		done = append(done, i18n.T("dropped the retired oni.voiceCommand setting"))
 	}
 	b, err := json.Marshal(oni)
 	if err == nil {

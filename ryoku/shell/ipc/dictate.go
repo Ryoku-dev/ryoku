@@ -375,9 +375,6 @@ func (d *daemon) streamDictation(conn net.Conn) {
 			frame.Text = unescapeDictation(value)
 			frame.Elapsed = 0
 			d.publishDictation(frame)
-			if d.oniVoice != nil {
-				d.oniVoice.final(frame.Text)
-			}
 		case "took":
 			frame.TookMs, _ = strconv.ParseInt(value, 10, 64)
 			d.publishDictation(frame)

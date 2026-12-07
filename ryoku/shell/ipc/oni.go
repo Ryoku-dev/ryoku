@@ -647,10 +647,6 @@ func (d *daemon) startOni() {
 	machine.topic = d.registerTopic("oni_machine")
 	machine.publishLocked(oniMachineFrame{State: "idle"})
 	machine.mu.Unlock()
-	d.startOniVoice()
-	machine.mu.Lock()
-	machine.watch = d.oniVoice.machineFrame
-	machine.mu.Unlock()
 	s := d.oni
 	s.mu.Lock()
 	s.d = d
@@ -679,7 +675,7 @@ func (d *daemon) startOni() {
 		d.settings.mu.Lock()
 		frame := d.settings.frameLocked()
 		d.settings.mu.Unlock()
-		d.syncOniHold(frame)
+		d.syncOni(frame)
 	}
 	register("oni.machine.start", func(raw json.RawMessage) (any, error) {
 		var request struct {
@@ -959,4 +955,39 @@ func (s *oniService) wakeFire() time.Duration {
 		}
 	}
 	return 5 * time.Second
+}
+
+func (d *daemon) syncOni(frame []byte) {
+	if d.oni == nil && d.oniMachine == nil {
+		return
+	}
+	var settings struct {
+		Oni struct {
+			On   bool            `json:"on"`
+			Gate json.RawMessage `json:"gate"`
+		} `json:"oni"`
+	}
+	if json.Unmarshal(frame, &settings) != nil {
+		settings.Oni.On = false
+	}
+	if d.oni != nil {
+		var whole struct {
+			Oni json.RawMessage `json:"oni"`
+		}
+		_ = json.Unmarshal(frame, &whole)
+		d.oni.noteSettings(whole.Oni)
+		d.oni.setEnabled(settings.Oni.On, d)
+		var gate struct {
+			On   bool     `json:"on"`
+			Port *float64 `json:"port"`
+		}
+		if len(settings.Oni.Gate) > 0 && json.Unmarshal(settings.Oni.Gate, &gate) != nil {
+			gate.On = false
+		}
+		port, portOK := oniGatePort(gate.Port)
+		d.oni.configureGate(settings.Oni.On, gate.On, port, portOK)
+	}
+	if d.oniMachine != nil {
+		d.oniMachine.configure(settings.Oni.On)
+	}
 }

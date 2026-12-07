@@ -58,16 +58,6 @@ func TestEveryChangeComesToRest(t *testing.T) {
 		t.Errorf("the page asked for %d frames after a row arrived and its light should have gone", frames)
 	}
 
-	// the switch travels and holds its value until the daemon's status follows
-	s.click("Voice command", semantic.Switch)
-	s.await("the switch is off", func() bool {
-		node, _ := s.control("Voice command", semantic.Switch)
-		return !node.Desc.Selected
-	})
-	if frames := s.idleFrames(settleFor+200*time.Millisecond, 30*time.Second); frames != 0 {
-		t.Errorf("the page asked for %d frames after the voice switch settled", frames)
-	}
-
 	// the list folds away
 	s.click("Clear", semantic.Button)
 	s.click("Clear the asks", semantic.Button)

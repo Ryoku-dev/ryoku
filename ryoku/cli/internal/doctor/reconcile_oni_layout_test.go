@@ -119,7 +119,7 @@ func TestOniLayoutMovesHistory(t *testing.T) {
 		history = append(history, fmt.Sprintf("ask %d", i))
 	}
 	seed, _ := json.Marshal(map[string]any{
-		"oni":   map[string]any{"on": true, "harness": "omp", "history": history, "screenAssistant": true},
+		"oni":   map[string]any{"on": true, "harness": "omp", "history": history, "screenAssistant": true, "voiceCommand": false},
 		"theme": map[string]any{"theme": "Default"},
 	})
 	writeOniFile(t, h.shell, string(seed), 0o640)
@@ -156,6 +156,9 @@ func TestOniLayoutMovesHistory(t *testing.T) {
 	}
 	if _, ok := cfg.Oni["screenAssistant"]; ok {
 		t.Error("oni.screenAssistant is still in shell.json")
+	}
+	if _, ok := cfg.Oni["voiceCommand"]; ok {
+		t.Error("oni.voiceCommand is still in shell.json")
 	}
 	if string(cfg.Oni["on"]) != "true" || string(cfg.Oni["harness"]) != `"omp"` || cfg.Theme["theme"] != "Default" {
 		t.Errorf("unrelated settings were lost: %s", readOniFile(t, h.shell))
@@ -338,7 +341,7 @@ func TestOniLayoutRemovesRetiredBinaries(t *testing.T) {
 // Check-only reports every step and changes nothing at all.
 func TestOniLayoutCheckOnlyChangesNothing(t *testing.T) {
 	h := newOniLayoutHome(t)
-	shell := `{"oni":{"on":true,"history":["a"],"screenAssistant":false,"harnesses":` + ompHarnesses + `}}`
+	shell := `{"oni":{"on":true,"history":["a"],"screenAssistant":false,"voiceCommand":true,"harnesses":` + ompHarnesses + `}}`
 	writeOniFile(t, h.shell, shell, 0o644)
 	log := filepath.Join(h.state, "requests.jsonl")
 	writeOniFile(t, log, "{}\n", 0o644)
@@ -353,7 +356,7 @@ func TestOniLayoutCheckOnlyChangesNothing(t *testing.T) {
 
 	res := reconcileOniLayout(true)
 	wantStatus(t, "check-only", res, recWouldFix)
-	for _, want := range []string{"history", "screenAssistant", "requests.jsonl", "ryoni", residue} {
+	for _, want := range []string{"history", "screenAssistant", "voiceCommand", "requests.jsonl", "ryoni", residue} {
 		if !strings.Contains(res.detail, want) {
 			t.Errorf("check-only report does not mention %q: %s", want, res.detail)
 		}

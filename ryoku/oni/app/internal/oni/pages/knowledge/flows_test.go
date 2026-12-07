@@ -281,57 +281,6 @@ func TestASkillThatCannotBeRead(t *testing.T) {
 	s.await("the skill is read", func() bool { return s.shows("ryoku-oni/SKILL.md") })
 }
 
-func TestTheVoiceSwitchFollowsTheDaemon(t *testing.T) {
-	s := newStage(t, stageOptions{})
-	status := func() wire.Status { return ask[wire.Status](s, wire.OpStatus, wire.Empty{}) }
-	on := func() bool {
-		node, ok := s.control("Voice command", semantic.Switch)
-		if !ok {
-			t.Fatal("the page has no voice switch")
-		}
-		return node.Desc.Selected
-	}
-	if !on() || !status().VoiceCommand {
-		t.Fatal("the voice command does not start on")
-	}
-	s.click("Voice command", semantic.Switch)
-	s.await("the daemon switches it off", func() bool { return !status().VoiceCommand })
-	if on() {
-		t.Error("the switch still reads on after the daemon switched the command off")
-	}
-	s.want("While this is off, holding Alt and Ctrl does nothing for Oni.")
-
-	// back on from the keyboard
-	s.focusOn("voice")
-	s.press(key.NameSpace, 0)
-	s.await("the daemon switches it on", func() bool { return status().VoiceCommand })
-	if !on() {
-		t.Error("the switch reads off after the daemon switched the command on")
-	}
-
-	// a change made elsewhere reaches the switch without a press
-	ask[wire.SettingsGetResult](s, wire.OpSettingsPatch, wire.SettingsPatchArgs{Key: wire.SettingVoiceCommand, Value: []byte("false")})
-	s.await("the switch follows", func() bool { return !on() })
-}
-
-func TestAVoiceSwitchTheDaemonRefuses(t *testing.T) {
-	s := newStage(t, stageOptions{})
-	s.daemon.FailSystem(wire.OpSettingsPatch, "The desktop settings file could not be written.")
-	s.click("Voice command", semantic.Switch)
-	s.await("the refusal shows", func() bool { return s.shows("The desktop settings file could not be written.") })
-	if node, _ := s.control("Voice command", semantic.Switch); !node.Desc.Selected {
-		t.Error("the switch reads off though the daemon refused to switch the command off")
-	}
-	if !ask[wire.Status](s, wire.OpStatus, wire.Empty{}).VoiceCommand {
-		t.Error("the daemon switched the command off though it said it would not")
-	}
-	// the next press that works takes the sentence away
-	s.daemon.FailSystem(wire.OpSettingsPatch, "")
-	s.click("Voice command", semantic.Switch)
-	s.await("the command is off", func() bool { return !ask[wire.Status](s, wire.OpStatus, wire.Empty{}).VoiceCommand })
-	s.wantNot("The desktop settings file could not be written.")
-}
-
 func TestClearingTheRecentAsks(t *testing.T) {
 	s := newStage(t, stageOptions{})
 	history := func() []string { return ask[wire.HistoryListResult](s, wire.OpHistoryList, wire.Empty{}).Entries }
@@ -439,8 +388,5 @@ func TestEveryControlStaysInsideANarrowWindow(t *testing.T) {
 		if bounds.Min.X < 0 || bounds.Max.X > s.size.X {
 			t.Errorf("%q is drawn at %v, outside a window %d wide", name, bounds, s.size.X)
 		}
-	}
-	if bounds := s.reach("Voice command", semantic.Switch).Desc.Bounds; bounds.Max.X > s.size.X {
-		t.Errorf("the voice switch is drawn at %v, outside the window", bounds)
 	}
 }

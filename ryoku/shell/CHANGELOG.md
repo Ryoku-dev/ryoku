@@ -43,8 +43,6 @@
   in-use wallpaper shows an Applied badge instead of a side bar.
 - **Workshop scene names sit on their cards.** Scenes without a preview are no
   longer drawn oversized when page wobble is on.
-- **Voice commands.** Hold Alt+Ctrl, speak and release to send a request to
-  your selected Oni harness. Answers appear along the bottom of the screen.
 - **One right-click menu for the desktop and its widgets.** Bare wallpaper,
   widgets, visualizers and store widgets open a short Lithic menu at the
   pointer that wears the chosen style and takes the keyboard. The desktop menu

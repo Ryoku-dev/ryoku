@@ -138,22 +138,6 @@ Singleton {
         slice.askMode = mode;
     }
 
-    // A voice-command run whose harness needs command approval moves to the Oni
-    // bar, where the reader allows or denies it; the bottom light steps aside.
-    BusTopic {
-        topic: "oni_voice"
-        active: true
-        onUpdated: {
-            if (!data || data.state !== "approval")
-                return;
-            const slice = root.forActive();
-            if (slice) {
-                slice.askOpen = true;
-                slice.askMode = "ask";
-            }
-        }
-    }
-
     function closeTransientSurfaces(mon) {
         const slice = root.sliceForMonitor(mon);
         if (!slice)

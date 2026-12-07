@@ -50,7 +50,7 @@ func TestOniMasterSwitchStopsRequests(t *testing.T) {
 		done <- err
 	}()
 	<-started
-	d.syncOniHold([]byte(`{"oni":{"on":false}}`))
+	d.syncOni([]byte(`{"oni":{"on":false}}`))
 	select {
 	case err := <-done:
 		if err == nil {
@@ -64,7 +64,7 @@ func TestOniMasterSwitchStopsRequests(t *testing.T) {
 			t.Fatalf("%s was not disabled: %v", name, err)
 		}
 	}
-	d.syncOniHold([]byte(`{"oni":{"on":true}}`))
+	d.syncOni([]byte(`{"oni":{"on":true}}`))
 	if !s.isEnabled() {
 		t.Fatal("Oni did not turn back on")
 	}
@@ -85,8 +85,8 @@ func TestOniOffOnDiscardsOldResult(t *testing.T) {
 		done <- err
 	}()
 	<-started
-	d.syncOniHold([]byte(`{"oni":{"on":false}}`))
-	d.syncOniHold([]byte(`{"oni":{"on":true}}`))
+	d.syncOni([]byte(`{"oni":{"on":false}}`))
+	d.syncOni([]byte(`{"oni":{"on":true}}`))
 	close(release)
 	if err := <-done; err == nil {
 		t.Fatal("delivered result from before kill switch")
@@ -203,7 +203,7 @@ func TestOniHistoryReadsAndClearsThroughRyoni(t *testing.T) {
 	if got, _ := os.ReadFile(calls); string(got) != "history\nhistory clear\nhistory clear\n" {
 		t.Fatalf("ryoni ran as %q", got)
 	}
-	d.syncOniHold([]byte(`{"oni":{"on":false}}`))
+	d.syncOni([]byte(`{"oni":{"on":false}}`))
 	for _, name := range []string{"oni.history", "oni.history.clear"} {
 		if _, err := d.callHandler(name)(json.RawMessage(`{}`)); err == nil || err.Error() != "Turn on Oni in Settings" {
 			t.Fatalf("%s ran while Oni is off: %v", name, err)

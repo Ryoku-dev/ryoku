@@ -13,7 +13,6 @@ import "modules/desktop"
 import "modules/visualizer" as Viz
 import "modules/bar"
 import "modules/dictation"
-import "modules/voice"
 import "modules/polkit"
 import "modules/sidebar"
 import "modules/dock"
@@ -278,12 +277,6 @@ Scope {
     LazyLoader {
         activeAsync: Dictation.active
         DictationSurface {}
-    }
-
-    // The Alt+Ctrl hold voice-command light along the bottom edge.
-    LazyLoader {
-        activeAsync: OniVoice.active
-        VoiceCommandSurface {}
     }
 
     // What onid waits for the reader to approve, whenever the Alt+Space bar is

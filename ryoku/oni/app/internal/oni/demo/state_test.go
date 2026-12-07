@@ -355,7 +355,7 @@ func TestSettingsPatchAnswersAsTheDaemonDoes(t *testing.T) {
 	}
 	// the reply is every setting as it now stands
 	result, err := patch(wire.SettingShieldHide, `["~/Documents/Tax","/srv/backups"]`)
-	if err != nil || len(result.ShieldHide) != 2 || result.ShieldHide[1] != "/srv/backups" || !result.VoiceCommand {
+	if err != nil || len(result.ShieldHide) != 2 || result.ShieldHide[1] != "/srv/backups" {
 		t.Fatalf("two good paths answered %+v, %v", result, err)
 	}
 	for value, want := range map[string]string{

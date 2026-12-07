@@ -30,15 +30,10 @@ PanelWindow {
         value: Motion.reduce
     }
 
-    Component.onCompleted: reveal = Dictation.present && !OniVoice.active ? 1 : 0
+    Component.onCompleted: reveal = Dictation.present ? 1 : 0
     Connections {
         target: Dictation
-        function onPresentChanged() { root.reveal = Dictation.present && !OniVoice.active ? 1 : 0; }
-    }
-    Connections {
-        target: OniVoice
-        // a voice command owns the microphone; the typing card stays out of it
-        function onActiveChanged() { root.reveal = Dictation.present && !OniVoice.active ? 1 : 0; }
+        function onPresentChanged() { root.reveal = Dictation.present ? 1 : 0; }
     }
     Behavior on reveal {
         NumberAnimation {

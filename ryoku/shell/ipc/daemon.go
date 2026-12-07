@@ -179,10 +179,8 @@ type daemon struct {
 	battery         *batteryState          // UPower battery readout (nil when no system bus)
 	audioLevels     *audioState            // default-device volume readout (PipeWire via pactl)
 	keypress        *keypressManager       // evdev key stream while the overlay is enabled
-	oniHold         *oniHoldManager        // opt-in screen-assistant hold gesture
 	oni             *oniService            // active Oni requests and opt-in state
 	oniMachine      *oniMachine            // on-demand system assistant
-	oniVoice        *oniVoice              // Alt+Ctrl hold voice-command session
 	mousemap        *mouseMapManager       // per-mouse evdev grab + uinput clone remapper
 	sun             *sunState              // latest weather sunrise/sunset window
 	sleepMu         sync.RWMutex
@@ -465,7 +463,6 @@ func setupQmlImportPath() {
 // wallpaper surface and the first wallpaper, then the persistent Quickshell
 // components.
 func (d *daemon) bootstrap() {
-	d.oniHold = &oniHoldManager{run: d.runOniHold}
 	d.oni = &oniService{run: oniRunBackend}
 	d.oniMachine = &oniMachine{}
 	d.startSettings()

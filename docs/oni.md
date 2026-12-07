@@ -86,8 +86,7 @@ Connections and Knowledge:
   logins, and say where each may be used.
 - **Browser**: the browser Oni drives, apart from yours.
 - **Knowledge** (`knowledge`): Prowl's indexed projects, the skill text Oni
-  gives a harness, the voice command switch, and your recent asks. Its row also
-  holds Skills and Search.
+  gives a harness, and your recent asks. Its row also holds Skills and Search.
 
 Memory and Learning follow under What Ryoni knows, and Appearance (design,
 colours, zoom and keyboard shortcuts) and About under App.
@@ -160,8 +159,7 @@ folders Oni created go once they are empty.
 Chats need the harness to speak ACP; see Chats.
 
 The harness Oni uses for its own asks (the Alt+Space bar, Oni Actions on
-selected text with Super+Shift+O, and the Alt+Ctrl voice command) is the one
-marked "Use this harness for Oni".
+selected text with Super+Shift+O) is the one marked "Use this harness for Oni".
 
 ### What Oni writes into a harness's config
 
@@ -1358,7 +1356,7 @@ reason to start it by hand.
 
 | Path | Holds |
 |---|---|
-| `~/.config/ryoku/shell.json`, object `oni` | The switches: `on`, `gate.on`, `gate.port`, `shield`, `fullAccess`, `voiceCommand`, `logText`, `browser`, `chat.history`, `chat.idleStopMinutes`, the harness registry and the selected harness and model |
+| `~/.config/ryoku/shell.json`, object `oni` | The switches: `on`, `gate.on`, `gate.port`, `shield`, `fullAccess`, `logText`, `browser`, `chat.history`, `chat.idleStopMinutes`, the harness registry and the selected harness and model |
 | `~/.config/ryoku/oni/gate.json` | Endpoints you added, listed llama.cpp servers, routes, decider settings, favourites, client token hashes, savers (0600) |
 | `~/.config/ryoku/oni/rules.json` | Tool rules and lasting grants (0600) |
 | `~/.local/state/ryoku/oni/requests.jsonl` | The request log (0600) |

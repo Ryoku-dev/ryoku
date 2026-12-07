@@ -70,7 +70,7 @@ func TestLifecycle(t *testing.T) {
 	t.Run("another settings key leaves it running; oni.on false ends it", func(t *testing.T) {
 		cmd, _ := sh.running()
 		s := h.settings()
-		s["oni"].(map[string]any)["voiceCommand"] = false
+		s["oni"].(map[string]any)["logText"] = false
 		s["unrelated"] = map[string]any{"x": 1}
 		h.writeSettings(s)
 		if _, ended := sh.waitExit(3 * time.Second); ended {

@@ -246,21 +246,9 @@ FocusScope {
             return;
         }
         root.applyMode();
-        if (OniVoice.state === "approval")
-            root.push("machine", {}, "");
         Qt.callLater(root.focusField);
     }
     Component.onCompleted: root.applyMode()
-
-    // A voice run can reach its approval while the bar is already up, or in
-    // the same frame that opens it, before OniVoice has heard of it.
-    Connections {
-        target: OniVoice
-        function onStateChanged() {
-            if (root.active && OniVoice.state === "approval" && root.topView !== "machine")
-                root.push("machine", {}, "");
-        }
-    }
 
     SearchField {
         id: field

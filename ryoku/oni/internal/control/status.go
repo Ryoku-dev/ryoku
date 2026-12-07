@@ -54,13 +54,12 @@ func (d *daemon) statusNow() wire.Status {
 	}
 	g := d.gate.Status()
 	st := wire.Status{
-		On:           oni.On,
-		Version:      Version(),
-		FullAccess:   oni.FullAccess,
-		VoiceCommand: oni.VoiceCommand,
-		LogText:      oni.LogText,
-		Thinking:     oni.Thinking,
-		Shield:       wire.ShieldState{Default: oni.Shield, Level: level.Name, Reasons: reasons, Hidden: hidden},
+		On:         oni.On,
+		Version:    Version(),
+		FullAccess: oni.FullAccess,
+		LogText:    oni.LogText,
+		Thinking:   oni.Thinking,
+		Shield:     wire.ShieldState{Default: oni.Shield, Level: level.Name, Reasons: reasons, Hidden: hidden},
 		Gate: wire.GateBrief{
 			On: g.On, Listening: g.Listening, Port: g.Port, Providers: g.Providers,
 			Clients: g.Clients, Wired: len(g.Wired), Savers: g.Savers,

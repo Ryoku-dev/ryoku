@@ -17,7 +17,7 @@ var rows = [
     { id: "open-oni", section: "oni", label: "Open Ryoni",
       detail: "Chat, agents and teams, with Oni's harnesses, models, Kura, approvals and activity",
       keywords: ["app", "ryoni", "oni", "chat", "agents", "teams", "harness", "harnesses", "models", "gate", "kura", "keys",
-                 "variables", "logins", "approvals", "full access", "voice command", "activity", "log", "knowledge", "privacy"],
+                 "variables", "logins", "approvals", "full access", "activity", "log", "knowledge", "privacy"],
       control: "handoff", command: ["ryoni", "app", "overview"], actionText: "Open" }
 ];
 

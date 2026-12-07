@@ -349,7 +349,7 @@ func (s *stage) controls() map[string]any {
 	p := s.page
 	return map[string]any{
 		"refresh": &p.prowl.refresh.Clickable, "folder": &p.prowl.field.Editor, "index": &p.prowl.index.Clickable,
-		"copy": &p.skill.copy.Clickable, "read": &p.skill.read.Clickable, "voice": &p.voice.toggle.Clickable,
+		"copy": &p.skill.copy.Clickable, "read": &p.skill.read.Clickable,
 		"clear": &p.asks.clear.Clickable, "back": &p.reader.back.Clickable, "sheet copy": &p.reader.copy.Clickable,
 	}
 }

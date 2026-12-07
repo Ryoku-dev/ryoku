@@ -26,7 +26,7 @@ func settingsResult(oni settings.Oni) wire.SettingsGetResult {
 		hide = []string{}
 	}
 	return wire.SettingsGetResult{
-		FullAccess: oni.FullAccess, VoiceCommand: oni.VoiceCommand, Shield: oni.Shield,
+		FullAccess: oni.FullAccess, Shield: oni.Shield,
 		LogText: oni.LogText, Thinking: oni.Thinking, ShieldHide: hide, Browser: oni.Browser,
 		ChatHistory: oni.Chat.History, ChatIdleStopMinutes: oni.Chat.IdleStopMinutes,
 	}
@@ -41,7 +41,7 @@ func (d *daemon) patchSetting(c opmux.Call) (any, error) {
 	}
 	var value any
 	switch args.Key {
-	case wire.SettingOn, wire.SettingFullAccess, wire.SettingVoiceCommand, wire.SettingShield, wire.SettingLogText,
+	case wire.SettingOn, wire.SettingFullAccess, wire.SettingShield, wire.SettingLogText,
 		wire.SettingBrowser, wire.SettingChatHistory:
 		var b bool
 		if err := wire.DecodeArgs(args.Value, &b); err != nil {

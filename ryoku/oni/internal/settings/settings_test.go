@@ -90,11 +90,11 @@ func TestDefaultsFillWhatTheFileLeavesOut(t *testing.T) {
 		t.Fatal("Oni is on with no settings file")
 	}
 	want := Defaults()
-	if want.On || want.FullAccess || !want.VoiceCommand || !want.Shield || !want.LogText || want.Gate.On || want.Gate.Port != 4102 {
+	if want.On || want.FullAccess || !want.Shield || !want.LogText || want.Gate.On || want.Gate.Port != 4102 {
 		t.Fatalf("defaults differ from the contract: %+v", want)
 	}
 
-	write(t, path, `{"oni":{"on":true,"voiceCommand":"yes","shield":null,"model":"m","gate":{"on":true,"port":99999},"harnesses":[{"id":"omp","b":1, "a":2}]}}`)
+	write(t, path, `{"oni":{"on":true,"fullAccess":"yes","shield":null,"model":"m","gate":{"on":true,"port":99999},"harnesses":[{"id":"omp","b":1, "a":2}]}}`)
 	got, err = Read()
 	if err != nil {
 		t.Fatal(err)

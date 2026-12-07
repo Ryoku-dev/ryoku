@@ -14,9 +14,9 @@ import (
 
 // settings is Oni's part of shell.json as the demo holds it.
 type settings struct {
-	FullAccess, VoiceCommand, Shield, LogText bool
-	Thinking                                  string
-	ShieldHide                                []string
+	FullAccess, Shield, LogText bool
+	Thinking                    string
+	ShieldHide                  []string
 	// Browser is the browser use switch; ChatHistory keeps chat transcripts
 	// and ChatIdleStop is the minutes an idle chat's harness may run.
 	Browser, ChatHistory bool
@@ -36,7 +36,7 @@ type systemState struct {
 
 func (d *Daemon) seedSystem() {
 	d.settings = settings{
-		VoiceCommand: true, Shield: true, LogText: true, Thinking: "medium", ShieldHide: []string{"~/Documents/Tax", "~/.config/rclone"},
+		Shield: true, LogText: true, Thinking: "medium", ShieldHide: []string{"~/Documents/Tax", "~/.config/rclone"},
 		ChatHistory: true, ChatIdleStop: defaultChatIdleStop,
 	}
 	d.history = []string{
@@ -69,7 +69,7 @@ const (
 func (d *Daemon) settingsResult() wire.SettingsGetResult {
 	s := d.settings
 	return wire.SettingsGetResult{
-		FullAccess: s.FullAccess, VoiceCommand: s.VoiceCommand, Shield: s.Shield, LogText: s.LogText,
+		FullAccess: s.FullAccess, Shield: s.Shield, LogText: s.LogText,
 		Thinking: s.Thinking, ShieldHide: append([]string{}, s.ShieldHide...),
 		Browser: s.Browser, ChatHistory: s.ChatHistory, ChatIdleStopMinutes: s.ChatIdleStop,
 	}
@@ -89,7 +89,7 @@ func hidePath(p string) bool {
 // status is the whole of Oni at a glance. Call it with the lock held.
 func (d *Daemon) status() wire.Status {
 	st := wire.Status{
-		On: true, Version: "2.0.0", FullAccess: d.settings.FullAccess, VoiceCommand: d.settings.VoiceCommand,
+		On: true, Version: "2.0.0", FullAccess: d.settings.FullAccess,
 		LogText: d.settings.LogText, Thinking: d.settings.Thinking,
 		Shield:  d.shieldState(),
 		Kura:    d.kuraPublic(),
@@ -140,8 +140,6 @@ func init() {
 			return d.settingsResult(), nil
 		case wire.SettingFullAccess:
 			err = flag(&d.settings.FullAccess)
-		case wire.SettingVoiceCommand:
-			err = flag(&d.settings.VoiceCommand)
 		case wire.SettingShield:
 			err = flag(&d.settings.Shield)
 		case wire.SettingLogText:

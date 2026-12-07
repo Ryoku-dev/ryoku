@@ -1,6 +1,6 @@
 // Package knowledge is the page of what Oni draws on and hands out: the
-// code index Prowl keeps, the text every harness is told, the voice command
-// and the asks made lately.
+// code index Prowl keeps, the text every harness is told and the asks made
+// lately.
 package knowledge
 
 import (
@@ -41,10 +41,9 @@ type Page struct {
 
 	prowl  prowl
 	skill  skill
-	voice  voice
 	asks   asks
 	reader reader
-	rise   [4]anim.Reveal
+	rise   [3]anim.Reveal
 
 	// link is the connection whose facts the page has read: a new one, after
 	// a loss or after Oni was off, is read whole.
@@ -153,8 +152,8 @@ func (p *Page) Layout(gtx layout.Context, env *pages.Env) layout.Dimensions {
 }
 
 // board is the page itself. Where there is room the code index stands
-// beside the voice command and the asks, and the skill text lies under all
-// three as one band; in a narrow window the four follow one another. On a
+// beside the asks, and the skill text lies under both as one band; in a
+// narrow window the three follow one another. On a
 // machine without Prowl the index has two sentences to say, so the skill
 // text moves up under them rather than leave half the page bare.
 func (p *Page) board(gtx layout.Context, env *pages.Env) layout.Dimensions {
@@ -165,15 +164,14 @@ func (p *Page) board(gtx layout.Context, env *pages.Env) layout.Dimensions {
 	banded := wide && !absent
 	// the heads count the parts in the order they are read: down the left,
 	// down the right, then the band; the parts arrive in that order too
-	at := struct{ index, told, voice, asked int }{1, 2, 3, 4}
+	at := struct{ index, told, asked int }{1, 2, 3}
 	if banded {
-		at.voice, at.asked, at.told = 2, 3, 4
+		at.asked, at.told = 2, 3
 	}
 	stagger := func(n int, section layout.Widget) layout.Widget {
 		return p.risen(n-1, th.Motion.Navigate, th.Motion.RevealStagger, section)
 	}
 	index := stagger(at.index, func(gtx layout.Context) layout.Dimensions { return p.prowl.Layout(gtx, env, at.index) })
-	voice := stagger(at.voice, func(gtx layout.Context) layout.Dimensions { return p.voice.Layout(gtx, env, at.voice) })
 	asked := stagger(at.asked, func(gtx layout.Context) layout.Dimensions { return p.asks.Layout(gtx, env, at.asked) })
 	told := stagger(at.told, func(gtx layout.Context) layout.Dimensions {
 		dims, open := p.skill.Layout(gtx, env, at.told)
@@ -187,7 +185,7 @@ func (p *Page) board(gtx layout.Context, env *pages.Env) layout.Dimensions {
 	// parts that stand open on the pane from reading as one
 	between := th.Sp.S2
 	if !wide {
-		return stack(gtx, between, index, told, voice, asked)
+		return stack(gtx, between, index, told, asked)
 	}
 	gap := gtx.Dp(th.Sp.S6)
 	right := (width - gap) * 37 / 100
@@ -200,10 +198,10 @@ func (p *Page) board(gtx layout.Context, env *pages.Env) layout.Dimensions {
 		return stack(inner, between, parts...).Size.Y
 	}
 	if !banded {
-		height := max(column(0, left, index, told), column(left+gap, right, voice, asked))
+		height := max(column(0, left, index, told), column(left+gap, right, asked))
 		return layout.Dimensions{Size: image.Pt(width, height)}
 	}
-	height := max(column(0, left, index), column(left+gap, right, voice, asked)) + gtx.Dp(between)
+	height := max(column(0, left, index), column(left+gap, right, asked)) + gtx.Dp(between)
 	offset := op.Offset(image.Pt(0, height)).Push(gtx.Ops)
 	height += told(gtx).Size.Y
 	offset.Pop()

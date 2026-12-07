@@ -60,8 +60,7 @@ func TestPictures(t *testing.T) {
 			s.typeText("/home/ana/Work/notes")
 			s.click("Index", semantic.Button)
 		})
-		shot("voice-off-no-asks-"+name, stageOptions{choice: choice}, func(s *stage) {
-			s.click("Voice command", semantic.Switch)
+		shot("no-asks-"+name, stageOptions{choice: choice}, func(s *stage) {
 			ask[wire.Empty](s, wire.OpHistoryClear, wire.Empty{})
 			// the rail brings the reader back to the page, which reads the history again
 			s.open("")

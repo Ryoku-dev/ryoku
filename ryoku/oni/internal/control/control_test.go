@@ -570,7 +570,7 @@ func TestGateServesOnInheritedListeners(t *testing.T) {
 func TestSettingsChangesAndSwitchOff(t *testing.T) {
 	home(t, nil)
 	r := start(t, nil)
-	if err := settings.Patch("voiceCommand", false); err != nil {
+	if err := settings.Patch("logText", false); err != nil {
 		t.Fatal(err)
 	}
 	time.Sleep(500 * time.Millisecond)
@@ -578,7 +578,7 @@ func TestSettingsChangesAndSwitchOff(t *testing.T) {
 		t.Fatal("another key's change ended the daemon")
 	}
 	var got wire.SettingsGetResult
-	if err := do(t, dial(t, wire.SideAdmin), wire.OpSettingsGet, wire.Empty{}, &got); err != nil || got.VoiceCommand {
+	if err := do(t, dial(t, wire.SideAdmin), wire.OpSettingsGet, wire.Empty{}, &got); err != nil || got.LogText {
 		t.Fatalf("settings.get after the change: %v %+v", err, got)
 	}
 	if err := settings.Patch("on", false); err != nil {
