@@ -35,7 +35,7 @@ Item {
 
     readonly property int ryokuCount: Updates.ryokuPending
     readonly property int systemCount: Updates.systemPending
-    readonly property int totalCount: Updates.pending
+    readonly property int totalCount: ryokuCount + systemCount
     readonly property bool hasUpdates: totalCount > 0
 
     function runUpdate() {
@@ -96,7 +96,7 @@ Item {
                     font.pixelSize: s(10)
                     Layout.fillWidth: true
                     Layout.preferredHeight: s(30)
-                    enabled: !root.updating && (!Updates.checkState || Updates.checkState === "" || Updates.checkState === "idle" || Updates.checkState === "done")
+                    enabled: !root.updating
                     onClicked: Updates.check()
                 }
 
@@ -117,7 +117,7 @@ Item {
                                 : updateButton.hovered ? Qt.lighter(ThemeBackend.mauve, 1.08)
                                 : ThemeBackend.mauve)
                             : ThemeBackend.surface0
-                        radius: s(8)
+                        radius: ThemeBackend.borderRadius
                     }
 
                     contentItem: Text {
@@ -138,9 +138,11 @@ Item {
     Process {
         id: updateProc
         // The updater needs a TTY to ask for sudo's password. A background
-        // Process has none, so run it in a kitty window instead; the panel only
-        // reports that the window was opened.
-        command: ["/bin/sh", "-c", "/usr/bin/setsid /usr/bin/kitty --hold -e /usr/bin/ryoku update --system >/dev/null 2>&1 < /dev/null &"]
+        // Process has none, so run it in the user's terminal (ryoku-terminal
+        // resolves the Default Apps terminal choice) instead; the panel only
+        // reports that the window was opened. The inner sh holds the window
+        // open after the update so its output stays readable.
+        command: ["sh", "-c", "ryoku-terminal -- sh -c 'ryoku update --system; echo Press any key to close; read -n 1 -s' >/dev/null 2>&1 < /dev/null &"]
 
         onStarted: root.updating = true
 
