@@ -126,6 +126,7 @@ var helpLines = [][2]string{
 	{"bot start <bot> [--schedule=ID] [-- text|-]", "Start a run now; a schedule's precheck is skipped."},
 	{"bot runs [bot] [--status=S] | run <bot> <run>", "List runs with status, duration, tokens and chat, or show one with its report."},
 	{"bot tasks <bot> | give <bot> --title=T [-- brief]", "List a bot's tasks, or give it one."},
+	{"bot clear <bot>", "Remove a bot's finished tasks (done or stopped); their runs stay."},
 	{"bot schedules [bot] | schedule add|set <bot> < schedule.json | schedule remove <bot> <id>", "List, add, change or remove schedules."},
 	{"bot schedule preview <cron>", "Say a schedule in words with its next five fires."},
 	{"bot inbox | accept <card> | dismiss <card>", "List the bots' Inbox cards, accept a proposal or mark a card read."},

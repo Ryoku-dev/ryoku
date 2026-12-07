@@ -14,7 +14,6 @@ type changes struct {
 	askModel, askApprovals, habits, resume                                          bool
 	agentModel, plan, agentApprovals, idle, notices                                 bool
 	system, semantic                                                                bool
-	paused, wake, teamApprovals, teamNotify, keep                                   bool
 	memoryUse, memoryLearn, sessions, agents, sensitive, suggestions, learner, fade bool
 	apiEnabled, port, zoom                                                          bool
 }
@@ -34,12 +33,6 @@ func changesOf(now, stock protocol.Settings, e *env.Env) changes {
 
 		system:   now.Index.System != stock.Index.System,
 		semantic: now.Index.Semantic != stock.Index.Semantic,
-
-		paused:        now.Teams.Paused != stock.Teams.Paused,
-		wake:          now.Teams.RoutinesWake != stock.Teams.RoutinesWake,
-		teamApprovals: now.Teams.Defaults.Approvals != stock.Teams.Defaults.Approvals,
-		teamNotify:    now.Teams.Defaults.Notify != stock.Teams.Defaults.Notify,
-		keep:          now.Teams.KeepDays != stock.Teams.KeepDays,
 
 		memoryUse:   now.Memory.Use != stock.Memory.Use || now.Memory.Asked != stock.Memory.Asked,
 		memoryLearn: now.Memory.Learn != stock.Memory.Learn,

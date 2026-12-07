@@ -120,7 +120,6 @@ func (s *server) call(method string, raw json.RawMessage) (any, error) {
 		return protocol.HelloResult{Daemon: "ryoni-demo", Version: "2.0.0-demo", Protocol: protocol.Version, Enabled: true}, nil
 	case protocol.MSubscribe:
 		snapshot := s.data.snapshot
-		s.fillTeamsSnapshot(&snapshot)
 		snapshot.Memory = s.memoryStatus()
 		return snapshot, nil
 	case protocol.MStatus:
@@ -341,7 +340,6 @@ func (s *server) call(method string, raw json.RawMessage) (any, error) {
 		if err := decode(raw, &params); err != nil {
 			return nil, err
 		}
-		paused := s.data.snapshot.Settings.Teams.Paused
 		if err := mergeInto(params.Patch, &s.data.snapshot.Settings); err != nil {
 			return nil, err
 		}
@@ -349,9 +347,6 @@ func (s *server) call(method string, raw json.RawMessage) (any, error) {
 			return nil, err
 		}
 		config.Validate(&s.data.snapshot.Settings)
-		if s.data.snapshot.Settings.Teams.Paused != paused {
-			s.holdEveryTeam(!paused)
-		}
 		return s.data.snapshot.Settings, nil
 	case protocol.MProvidersLimits:
 		return protocol.Empty{}, nil
@@ -836,15 +831,11 @@ func (s *server) call(method string, raw json.RawMessage) (any, error) {
 		if answer, handled, err := s.callCollections(method, raw); handled {
 			return answer, err
 		}
-		if answer, handled, err := s.callDreams(method, raw); handled {
-			return answer, err
-		}
-		if teamsMethod(method) {
-			return s.callTeams(method, raw)
-		}
 		return nil, protocol.Errorf(protocol.CodeUnsupported, "demo method %s is not implemented", method)
 	}
 }
+
+func badRequest(text string) error { return protocol.Errorf(protocol.CodeBadRequest, "%s", text) }
 
 func decode(raw json.RawMessage, target any) error {
 	if len(raw) == 0 || string(raw) == "null" {
@@ -902,22 +893,10 @@ func (s *server) session(id string) (protocol.SessionInfo, bool) {
 			return info, true
 		}
 	}
-	if index := s.data.teams.sessionIndex(id); index >= 0 {
-		return s.data.teams.sessions[index], true
-	}
 	return protocol.SessionInfo{}, false
 }
 
-// team sessions stay out of the snapshot's list, as the daemon leaves them out of the sessions it lists
 func (s *server) replaceSession(info protocol.SessionInfo) {
-	if info.Team != "" {
-		if index := s.data.teams.sessionIndex(info.ID); index >= 0 {
-			s.data.teams.sessions[index] = info
-		} else {
-			s.data.teams.sessions = append([]protocol.SessionInfo{info}, s.data.teams.sessions...)
-		}
-		return
-	}
 	for index := range s.data.snapshot.Sessions {
 		if s.data.snapshot.Sessions[index].ID == info.ID {
 			s.data.snapshot.Sessions[index] = info
@@ -934,9 +913,6 @@ func (s *server) deleteSession(id string) {
 		}
 	}
 	s.data.snapshot.Sessions = kept
-	if index := s.data.teams.sessionIndex(id); index >= 0 {
-		s.data.teams.sessions = append(s.data.teams.sessions[:index:index], s.data.teams.sessions[index+1:]...)
-	}
 	delete(s.data.events, id)
 	delete(s.data.options, id)
 }

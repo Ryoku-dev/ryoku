@@ -28,8 +28,6 @@ type AppPreferences struct {
 	MuteNotices bool `json:"muteNotices,omitempty"`
 	// where the window stood when it closed
 	Last LastPlace `json:"last,omitzero"`
-	// next steps hidden on a team's Overview, step keys by team id
-	HiddenSteps map[string][]string `json:"hiddenSteps,omitempty"`
 }
 
 // the work the window had open when it closed
@@ -39,10 +37,11 @@ type LastPlace struct {
 	Project  string `json:"project,omitempty"`
 	View     string `json:"view,omitempty"`
 	Worktree string `json:"worktree,omitempty"`
-	// a Teams place, whose View is a team page's tab
-	Team    string `json:"team,omitempty"`
-	Task    string `json:"task,omitempty"`
-	Routine string `json:"routine,omitempty"`
+	// a Bots place, whose View is a bot page's tab
+	Bot      string `json:"bot,omitempty"`
+	Task     string `json:"task,omitempty"`
+	Schedule string `json:"schedule,omitempty"`
+	Run      string `json:"run,omitempty"`
 	// a place inside the Oni area, "page" or "page/sub"
 	Oni string `json:"oni,omitempty"`
 }

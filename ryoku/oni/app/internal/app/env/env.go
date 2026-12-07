@@ -20,7 +20,7 @@ import (
 
 type Navigate func(tab, session string)
 type WorkNavigate func(project, tab, worktree string)
-type TeamsNavigate func(place TeamsPlace)
+type BotsNavigate func(place BotsPlace)
 
 // Env is what the frame hands a page each frame: the theme, the store, the
 // daemon client, and the few frame facilities a page may use.
@@ -35,11 +35,9 @@ type Env struct {
 	Overlays     *look.Overlays
 	Navigate     Navigate
 	NavigateWork WorkNavigate
-	// NavigateTeams opens a place in Teams mode, pushing it on the history.
-	NavigateTeams TeamsNavigate
-	// NewTeamTask opens the dialog that gives a team a task, with team picked
-	// when it is not empty.
-	NewTeamTask func(team string)
+	// NavigateBots opens a place of the Bots destination, pushing it on the
+	// history.
+	NavigateBots BotsNavigate
 	// OpenSettings shows one section of Settings, named as in its index.
 	OpenSettings func(section string)
 	// OpenMemory shows the Memory page at a filter, with a memory's editor
@@ -67,10 +65,6 @@ type Env struct {
 	SetNotices func(bool)
 	// Desktop runs and asks the desktop: launches, file choosers.
 	Desktop Desktop
-	// HiddenSteps are the next steps the user hid on each team's Overview,
-	// step keys by team id; HideStep hides one more.
-	HiddenSteps map[string][]string
-	HideStep    func(team, step string)
 }
 
 func (e *Env) Snapshot() state.Snapshot { return e.Store.Snapshot() }
@@ -124,20 +118,6 @@ func (e *Env) LoadWorktrees(project string, done func(error)) {
 	e.Call(protocol.MWorktreesList, protocol.ProjectRef{Project: project}, &result, func(err error) {
 		if err == nil {
 			e.Store.SetWorktrees(result)
-		}
-		if done != nil {
-			done(err)
-		}
-	})
-}
-
-// LoadTeamTasks loads a team's tasks, or every team's when team is empty,
-// older than before when it is set, into the store.
-func (e *Env) LoadTeamTasks(team, before string, done func(error)) {
-	var result protocol.TeamTasksResult
-	e.Call(protocol.MTeamsTasks, protocol.TeamTasksParams{Team: team, Before: before, Limit: 50}, &result, func(err error) {
-		if err == nil {
-			e.Store.SetTeamTasks(result)
 		}
 		if done != nil {
 			done(err)

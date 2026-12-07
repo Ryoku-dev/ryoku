@@ -55,6 +55,9 @@ const (
 	OpBotTaskList = "bot.task.list"
 	OpBotTaskAdd  = "bot.task.add"
 	OpBotTaskSet  = "bot.task.set"
+	// OpBotTaskClear removes a bot's finished tasks (done or stopped);
+	// their runs stay.
+	OpBotTaskClear = "bot.task.clear"
 	// The schedule ops. Preview says a schedule in words with its next
 	// five fires and writes nothing.
 	OpBotScheduleList    = "bot.schedule.list"
@@ -122,6 +125,11 @@ const (
 	// BotApprovalHours is how long a parked question or approval waits
 	// before it counts as no.
 	BotApprovalHours = 24
+	// BotWarnPercent is a budget's warning level unless the bot sets one.
+	BotWarnPercent = 80
+	// BotRunningMax bounds the tasks a bot works at once; a bot works one
+	// unless it says more.
+	BotRunningMax = 4
 	// BotHiresMax bounds the helpers a dream's manager has hired at once.
 	BotHiresMax = 8
 	// BotSkillsMax bounds a bot's skills; BotSkillBytes one skill folder.
@@ -170,6 +178,9 @@ type Bot struct {
 	Budget        BotBudget   `json:"budget"`
 	Helpers       []string    `json:"helpers"`
 	ApprovalHours int         `json:"approvalHours"`
+	// Running is how many tasks the bot works at once, 1 to 4; a run
+	// over it waits as queued until one ends. 0 reads as 1.
+	Running int `json:"running"`
 	// Home is the bot's own chat; it forks like any chat.
 	Home string `json:"home,omitempty"`
 	// Template is the template the bot started from, if any.
@@ -217,8 +228,11 @@ type BotSecret struct {
 // BotBudget are onid's caps; zero means no cap of that kind.
 type BotBudget struct {
 	MonthTokens int64 `json:"monthTokens,omitempty"`
-	TaskTurns   int   `json:"taskTurns,omitempty"`
-	TaskMinutes int   `json:"taskMinutes,omitempty"`
+	// WarnPercent is how much of MonthTokens is used when an Inbox limit
+	// card says so, 1 to 100; 0 reads as BotWarnPercent.
+	WarnPercent int `json:"warnPercent,omitempty"`
+	TaskTurns   int `json:"taskTurns,omitempty"`
+	TaskMinutes int `json:"taskMinutes,omitempty"`
 }
 
 // BotSummary is a bot as a list shows it.
@@ -259,6 +273,11 @@ type BotDetail struct {
 	Runs      []BotRun       `json:"runs"`
 	// MonthTokens is what the bot's runs used this calendar month.
 	MonthTokens int64 `json:"monthTokens"`
+	// Spend is this month's tokens by schedule and by task.
+	Spend BotSpend `json:"spend"`
+	// Steps are what the bot lacks to work, most blocking first, at most
+	// four.
+	Steps []BotStep `json:"steps"`
 }
 
 // BotMemoryLog is one change of MEMORY.md. By is "bot" (its run's verb or
@@ -330,6 +349,7 @@ type BotUpdateArgs struct {
 	Budget        *BotBudget         `json:"budget,omitempty"`
 	Helpers       *[]string          `json:"helpers,omitempty"`
 	ApprovalHours *int               `json:"approvalHours,omitempty"`
+	Running       *int               `json:"running,omitempty"`
 	Soul          *string            `json:"soul,omitempty"`
 	Memory        *string            `json:"memory,omitempty"`
 	// Quiet sets quiet hours; one with an empty From and To clears them.
@@ -418,6 +438,9 @@ const (
 	BotRunBlocked = "blocked"
 	BotRunFailed  = "failed"
 	BotRunStopped = "stopped"
+	// BotRunQueued is a run that waits for one of its bot's runs to end,
+	// since the bot works only Running tasks at once.
+	BotRunQueued = "queued"
 )
 
 // BotReport is what a run says it did.
@@ -931,4 +954,54 @@ type BotDreamAnswerArgs struct {
 type BotTaskRef struct {
 	ID   string `json:"id"`
 	Task string `json:"task"`
+}
+
+// BotSpend is a calendar month of a bot's tokens against its cap: Cap and
+// WarnPercent are the limit that holds the bot (a dream's for its manager
+// and hires, where Tokens counts them all), Schedules and Tasks the bot's
+// own runs, heaviest first. A schedule ID of "" is the runs no schedule
+// started.
+type BotSpend struct {
+	Month       string          `json:"month"`
+	Tokens      int64           `json:"tokens"`
+	Cap         int64           `json:"cap"`
+	WarnPercent int             `json:"warnPercent"`
+	Schedules   []BotNamedSpend `json:"schedules"`
+	Tasks       []BotNamedSpend `json:"tasks"`
+}
+
+// BotNamedSpend is the tokens and runs of one schedule or task.
+type BotNamedSpend struct {
+	ID     string `json:"id"`
+	Name   string `json:"name"`
+	Tokens int64  `json:"tokens"`
+	Runs   int    `json:"runs"`
+}
+
+// BotStep is one thing a bot lacks to work, in a line, with the one
+// action that gives it. Key names it for as long as it stands (so the app
+// can keep a hidden step hidden); Subject is the schedule or folder it is
+// about.
+type BotStep struct {
+	Key     string `json:"key"`
+	Kind    string `json:"kind"`
+	Line    string `json:"line"`
+	Action  string `json:"action"`
+	Subject string `json:"subject,omitempty"`
+}
+
+// Kinds of next step.
+const (
+	BotStepHarness  = "harness"
+	BotStepKura     = "kura"
+	BotStepFolder   = "folder"
+	BotStepPaused   = "paused"
+	BotStepBudget   = "budget"
+	BotStepFirst    = "first"
+	BotStepSchedule = "schedule"
+)
+
+// BotTaskClearResult says how many finished tasks went.
+type BotTaskClearResult struct {
+	Removed int `json:"removed"`
 }

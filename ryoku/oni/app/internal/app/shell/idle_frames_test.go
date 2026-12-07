@@ -75,18 +75,6 @@ func (s *stage) finishDemoWork(except string) {
 			})
 		}
 	}
-	for _, task := range snapshot.TeamTasks {
-		if task.Status == protocol.TaskWorking {
-			task.Status = protocol.TaskDone
-			apply(protocol.EvtTeamTask, task)
-		}
-	}
-	for _, team := range snapshot.Teams {
-		if team.Stats.Working > 0 {
-			team.Stats.Working = 0
-			apply(protocol.EvtTeam, team)
-		}
-	}
 	s.frame()
 }
 
@@ -94,7 +82,7 @@ func TestMainRoutesRequestNoFramesAtRest(t *testing.T) {
 	for _, route := range []string{
 		"ask/new", "ask/ask-20261110-094200-a17c",
 		"agent", "agent/agent-20261110-101500-b82d", "agent/agent-working", "agent/agent-done",
-		"settings/models", "learning", "teams", "memory",
+		"settings/models", "learning", "bots", "memory",
 	} {
 		t.Run(route, func(t *testing.T) {
 			s := newMovingStage(t, image.Pt(1440, 900))
@@ -124,7 +112,7 @@ func TestWaitingAgentDoesNotAnimateWhileAwaitingPermission(t *testing.T) {
 }
 
 func TestWorkingMarksAreBoundedAndStopWithWork(t *testing.T) {
-	for _, route := range []string{"agent/agent-working", "teams"} {
+	for _, route := range []string{"agent/agent-working"} {
 		t.Run(route, func(t *testing.T) {
 			s := newMovingStage(t, image.Pt(1440, 900))
 			s.open(route)

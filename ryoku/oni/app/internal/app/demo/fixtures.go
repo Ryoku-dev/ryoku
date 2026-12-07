@@ -43,7 +43,6 @@ type fixtures struct {
 	ports     map[string]protocol.PortsResult
 	setups    map[string]protocol.SetupResult
 	activity  map[string]protocol.ActivityResult
-	teams     teamsFixtures
 	memory    memoryFixtures
 	learning  learningFixtures
 }
@@ -204,7 +203,6 @@ func makeFixtures(features ...string) fixtures {
 		Daemon:    protocol.DaemonSettings{IdleExitMinutes: 5},
 		Index:     protocol.IndexSettings{System: true, Semantic: true},
 		API:       protocol.APISettings{Enabled: true, Port: protocol.DefaultAPIPort},
-		Teams:     demoTeamsSettings(),
 		Providers: protocol.ProvidersSettings{Local: protocol.DefaultLocalAddresses(), Models: protocol.LocalModelsSettings{IdleMinutes: 5}},
 		Memory: protocol.MemorySettings{
 			Asked: true, Use: true, Learn: true, Sessions: true, Agents: true,
@@ -656,13 +654,6 @@ func makeFixtures(features ...string) fixtures {
 	result.events[done.ID] = append(result.events[done.ID], event(int64(len(result.events[done.ID])+1), protocol.EvTurnEnd, protocol.TurnEndData{Turn: 1, Stop: protocol.StopEnd}))
 	result.events[idle.ID] = agentEvents(idle, nil, false)
 	result.events[failed.ID] = agentEvents(failed, nil, false)
-	result.teams = demoTeams(now, settings, result.events)
-	addDemoDreams(&result, now, settings)
-	for _, task := range result.teams.tasks {
-		if task.Session != "" {
-			result.options[task.Session] = task.Options
-		}
-	}
 	for index := range result.snapshot.Sessions {
 		info := &result.snapshot.Sessions[index]
 		if info.Kind == protocol.KindAgent {

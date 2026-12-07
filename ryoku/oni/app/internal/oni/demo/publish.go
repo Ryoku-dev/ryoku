@@ -66,7 +66,7 @@ func init() {
 		}
 		known := map[string]bool{
 			wire.TopicStatus: true, wire.TopicApprovals: true, wire.TopicActivity: true, wire.TopicUsage: true,
-			wire.TopicHarness: true, wire.TopicGate: true, wire.TopicKura: true,
+			wire.TopicHarness: true, wire.TopicGate: true, wire.TopicKura: true, wire.TopicBots: true,
 		}
 		sub := &subscriber{topics: map[string]bool{}, events: make(chan topicEvent, 256)}
 		for _, topic := range a.Topics {

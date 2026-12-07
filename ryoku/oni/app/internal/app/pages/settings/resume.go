@@ -41,5 +41,5 @@ func (p *Page) resumeBlocks(gtx layout.Context, e *env.Env, blocks []layout.Widg
 			return dimensions
 		},
 	}}
-	return spacedBlocks(th, blocks, teamsGroup(th, i18n.T("Pick up where you left off"), "", rows, nil))
+	return spacedBlocks(th, blocks, group(th, i18n.T("Pick up where you left off"), "", rows, nil))
 }

@@ -50,7 +50,7 @@ type card struct {
 	// the height the open card took last time it was drawn, and the height it was drawn at
 	full, drawn int
 
-	quick   [3]kit.Plaque
+	quick   [6]kit.Plaque
 	deny    kit.Plaque
 	split   kit.SplitPlaque
 	menu    kit.Menu
@@ -61,7 +61,7 @@ type card struct {
 	send    kit.Plaque
 	rule    kit.Click
 	source  kit.Click
-	answers [3]kit.Plaque
+	answers [6]kit.Plaque
 }
 
 // layoutCard draws one item at the width it is given, folded or open by
@@ -192,10 +192,13 @@ func (p *Page) layoutCard(gtx layout.Context, e *env.Env, c *card, it item, open
 // it asked, which opens it, and how long ago.
 func (p *Page) layoutSource(gtx layout.Context, e *env.Env, c *card, it item) layout.Dimensions {
 	th := e.Theme
-	glyph := look.Icon.Teams
-	if it.fromChat {
+	glyph := look.Icon.Memory
+	switch {
+	case it.fromChat:
 		glyph = look.Icon.Ask
-	} else if it.kind == kindApproval {
+	case it.bot != "":
+		glyph = look.Icon.Agents
+	case it.kind == kindApproval:
 		glyph = look.Icon.Oni
 	}
 	age := look.Ago(gtx.Now, it.asked)
@@ -283,8 +286,8 @@ func (p *Page) answersOf(e *env.Env, c *card, it item, folded bool) []answer {
 			deny.plaque, allow.plaque = &c.quick[0], &c.quick[1]
 		}
 		return []answer{deny, allow}
-	case it.kind == kindTeam && p.ownBody(it):
-		return p.teamAnswers(e, c, it)
+	case it.kind == kindBot:
+		return p.botAnswers(e, c, it, folded)
 	}
 	return nil
 }
@@ -364,21 +367,29 @@ func (p *Page) layoutOpen(gtx layout.Context, e *env.Env, c *card, it item) layo
 		place(gtx, image.Pt(width-pad-replyDims.Size.X, y), replyCall)
 		y += max(rowDims.Size.Y, replyDims.Size.Y) + gtx.Dp(th.Sp.S2)
 		y += put(pad, kit.RawText(th.Theme, th.T.Caption, th.R.Fg3, i18n.T("The harness keeps waiting; this one never times out."))).Size.Y
-	case p.ownBody(it):
+	case it.kind == kindBot:
 		if it.exact != "" {
 			y += put(pad, func(gtx layout.Context) layout.Dimensions {
 				return wordsBox(gtx, th, it.exact, inner)
 			}).Size.Y + gtx.Dp(th.Sp.S3)
 		}
+		if it.notes != "" {
+			y += put(pad, func(gtx layout.Context) layout.Dimensions {
+				gtx.Constraints.Max.X = inner
+				return kit.Label{Style: th.T.Detail, Color: th.R.Fg, MaxLines: 4}.Layout(gtx, th.Theme, it.notes)
+			}).Size.Y + gtx.Dp(th.Sp.S3)
+		}
 		answers := p.answersOf(e, c, it, false)
 		row, rowDims := measure(gtx, func(gtx layout.Context) layout.Dimensions { return answerRow(gtx, th, answers, false) })
 		place(gtx, image.Pt(width-pad-rowDims.Size.X, y), row)
-		caption := teamCaption(it.need.Approval)
-		captionCall, captionDims := measure(gtx, kit.RawText(th.Theme, th.T.Caption, th.R.Fg2, caption))
+		captionCall, captionDims := measure(gtx, func(gtx layout.Context) layout.Dimensions {
+			gtx.Constraints.Max.X = max(0, width-2*pad-rowDims.Size.X-gtx.Dp(th.Sp.S3))
+			return kit.Label{Style: th.T.Caption, Color: th.R.Fg2, MaxLines: 2}.Layout(gtx, th.Theme, botCaption(it))
+		})
 		place(gtx, image.Pt(pad, y+(rowDims.Size.Y-captionDims.Size.Y)/2), captionCall)
-		y += rowDims.Size.Y
+		y += max(rowDims.Size.Y, captionDims.Size.Y)
 	default:
-		// what a team asks that is not a plain yes or no keeps its own decision card
+		// memory's suggestions keep their own decision card
 		y += put(pad, func(gtx layout.Context) layout.Dimensions {
 			gtx.Constraints.Max.X = inner
 			p.needs.HeadWidth = width - pad - gtx.Dp(cardText)
@@ -388,65 +399,66 @@ func (p *Page) layoutOpen(gtx layout.Context, e *env.Env, c *card, it item) layo
 	return layout.Dimensions{Size: image.Pt(width, y+pad)}
 }
 
-// ownBody says whether a team's request is an approval this card decides
-// itself; a proposed team, a suggested memory and a stopped task keep the
-// team's own decision card.
-func (p *Page) ownBody(it item) bool {
-	return it.need != nil && it.need.Approval != nil && it.need.Approval.Proposal == nil
-}
-
-// teamAnswers are what a team's approval lets the reader say, the likely
-// one last and filled: a choice's options, a raise of a limit, a key that
-// is typed in Kura, or a yes to words that go out.
-func (p *Page) teamAnswers(e *env.Env, c *card, it item) []answer {
-	a := it.need.Approval
-	decide := func(decision, line string) func() {
-		return func() { p.decideTeam(e, it, decision, line) }
+// botAnswers are what a bot's question or card lets the reader say, the
+// likely one filled and last: a question's options, a proposal's Create, a
+// limit's raise, a report's Open.
+func (p *Page) botAnswers(e *env.Env, c *card, it item, folded bool) []answer {
+	plaques := c.answers[:]
+	if folded {
+		plaques = c.quick[:]
 	}
-	switch {
-	case len(a.Options) > 0:
+	if it.botCard == nil {
 		var list []answer
-		for index, option := range a.Options[:min(len(a.Options), len(c.answers))] {
-			option := option
-			list = append(list, answer{label: option, plaque: &c.answers[index], gold: index == 0, act: func() {
-				p.chooseTeam(e, it, option)
-			}})
+		for index, option := range it.choices[:min(len(it.choices), len(plaques))] {
+			n := index + 1
+			list = append(list, answer{label: option, plaque: &plaques[index], gold: n == it.recommended, act: func() { p.chooseBot(e, it, n) }})
 		}
 		return list
-	case a.Kind == protocol.ApprovalBudget:
-		return []answer{
-			{label: i18n.T("Keep it paused"), plaque: &c.decline, act: decide(protocol.DecideDeny, i18n.Tf("Kept paused: %s", it.title))},
-			{label: i18n.T("Raise the limit by half"), plaque: &c.send, gold: true, act: decide(protocol.DecideOnce, i18n.Tf("Raised the limit: %s", it.title))},
+	}
+	dismiss := func(line string) func() { return func() { p.dismissBot(e, it, line) } }
+	open := func() {
+		p.dismissBot(e, it, i18n.Tf("Opened: %s", it.title))
+		p.openSource(e, it)
+	}
+	switch it.botCard.Kind {
+	case wire.BotCardProposal:
+		create := i18n.T("Create schedule")
+		if it.botCard.Proposal != nil && it.botCard.Proposal.Bot != nil {
+			create = i18n.T("Create bot")
 		}
-	case a.Kind == protocol.ApprovalRequest:
 		return []answer{
-			{label: i18n.T("Deny"), plaque: &c.decline, act: decide(protocol.DecideDeny, i18n.Tf("Denied: %s", it.title))},
-			{label: i18n.T("It is in Kura"), plaque: &c.edit, act: decide(protocol.DecideOnce, i18n.Tf("Added in Kura: %s", it.title))},
-			{label: i18n.T("Open Kura"), plaque: &c.send, gold: true, act: func() {
-				if e.OpenOni != nil {
-					e.OpenOni("kura/keys/new")
-				}
-			}},
+			{label: i18n.T("Decline"), plaque: &plaques[0], act: dismiss(i18n.Tf("Declined: %s", it.title))},
+			{label: create, plaque: &plaques[1], gold: true, act: func() { p.acceptProposal(e, it) }},
+		}
+	case wire.BotCardLimit:
+		return []answer{
+			{label: i18n.T("Keep it paused"), plaque: &plaques[0], act: dismiss(i18n.Tf("Kept paused: %s", it.title))},
+			{label: i18n.T("Raise the limit by half"), plaque: &plaques[1], gold: true, act: func() { p.raiseLimit(e, it) }},
 		}
 	}
 	return []answer{
-		{label: i18n.T("Decline"), plaque: &c.decline, act: decide(protocol.DecideDeny, i18n.Tf("Declined: %s", it.title))},
-		{label: i18n.T("Edit first"), plaque: &c.edit, act: func() { p.openSource(e, it) }},
-		{label: i18n.T("Approve and send"), plaque: &c.send, gold: true, act: decide(protocol.DecideOnce, i18n.Tf("Approved and sent: %s", it.title))},
+		{label: i18n.T("Dismiss"), plaque: &plaques[0], act: dismiss(i18n.Tf("Read: %s", it.title))},
+		{label: i18n.T("Open"), plaque: &plaques[1], gold: true, act: open},
 	}
 }
 
-// teamCaption says what answering a team's approval does.
-func teamCaption(a *protocol.Approval) string {
-	switch {
-	case len(a.Options) > 0:
-		return i18n.T("Pick one; the team hears your choice.")
-	case a.Kind == protocol.ApprovalBudget:
-		return i18n.T("The team waits at its limit until you answer.")
-	case a.Kind == protocol.ApprovalRequest:
-		return i18n.T("Its value is typed in Kura, never here.")
+// botCaption says what answering a bot does.
+func botCaption(it item) string {
+	if it.botCard == nil {
+		if !it.expires.IsZero() {
+			return i18n.Tf("%s waits until %s; no answer counts as no.", it.from, it.expires.Local().Format("Mon 15:04"))
+		}
+		return i18n.Tf("%s waits for your choice.", it.from)
 	}
-	return i18n.T("Goes out once you approve it.")
+	switch it.botCard.Kind {
+	case wire.BotCardProposal:
+		return i18n.T("Nothing is made until you press Create.")
+	case wire.BotCardLimit:
+		return i18n.T("It waits at its limit until you answer.")
+	case wire.BotCardBlocked:
+		return i18n.T("Said once; it is not repeated.")
+	}
+	return i18n.T("Reading it clears it.")
 }
 
 // decisionRow is the open approval's answer: Deny, then Allow once with

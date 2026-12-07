@@ -221,15 +221,48 @@ func defaultKeyItem(id string) string {
 
 // keyState is what Kura holds for a provider right now.
 func (d *Daemon) keyState(p *wire.Provider) string {
-	switch {
-	case p.Keyless:
+	if p.Keyless {
 		return "none"
-	case d.kura.item(p.Key) == nil:
+	}
+	return d.kura.gateKeyState(p.Key, p.BaseURL)
+}
+
+// gateKeyState is what the Gate hears of item for a request to address, as
+// the daemon says it: missing, locked, unbound when the key or variable is
+// not bound to the address's host, or stored.
+func (k *kuraState) gateKeyState(item, address string) string {
+	it := k.item(item)
+	switch {
+	case it == nil || it.Kind == "login" || it.Kind == "variable" && it.Set != "":
 		return "missing"
-	case d.kura.locked:
+	case k.locked:
 		return "locked"
+	case !boundAt(it.Bindings, address):
+		return "unbound"
 	}
 	return "stored"
+}
+
+// boundAt reports a host binding that takes address's host.
+func boundAt(bindings []wire.Binding, address string) bool {
+	u, err := url.Parse(address)
+	if err != nil || u.Hostname() == "" {
+		return false
+	}
+	host := strings.ToLower(u.Host)
+	if p := u.Port(); u.Scheme == "https" && p == "443" || u.Scheme == "http" && p == "80" {
+		host = strings.ToLower(u.Hostname())
+	}
+	for _, b := range bindings {
+		if b.Kind != "host" {
+			continue
+		}
+		suffix, wildcard := strings.CutPrefix(b.Host, "*")
+		if b.Host == host || wildcard && strings.HasSuffix(host, suffix) && len(host) > len(suffix) {
+			return true
+		}
+	}
+	return false
 }
 
 // resting reports whether a provider still waits out a refusal.
@@ -252,6 +285,8 @@ func (d *Daemon) block(p *wire.Provider) string {
 	switch d.keyState(p) {
 	case "missing":
 		return "it needs a key in Kura"
+	case "unbound":
+		return "its key in Kura is not bound to its host"
 	case "locked":
 		return "Kura is locked"
 	}
@@ -284,6 +319,8 @@ func (d *Daemon) providerView(p wire.Provider) wire.Provider {
 		p.Health = "locked"
 	case p.KeyState == "missing":
 		p.Health = "no key"
+	case p.KeyState == "unbound":
+		p.Health = "unbound"
 	case d.resting(&p):
 		p.Health = "resting"
 	default:

@@ -146,14 +146,7 @@ func (d *Daemon) deciderView() wire.GateDecider {
 		Endpoints: slices.Clone(deciderEndpoints), Presets: []wire.GateDeciderModelFile{},
 	}
 	if key := settings.Key; key != "" {
-		switch {
-		case d.kura.item(key) == nil:
-			out.KeyState = "missing"
-		case d.kura.locked:
-			out.KeyState = "locked"
-		default:
-			out.KeyState = "stored"
-		}
+		out.KeyState = d.kura.gateKeyState(key, settings.URL)
 	}
 	if s.running {
 		out.Runtime = wire.GateDeciderRuntime{Running: true, PID: s.pid, RSS: s.rss, Server: "/usr/bin/llama-server", Model: settings.ModelFile}

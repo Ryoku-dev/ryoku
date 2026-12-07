@@ -16,8 +16,6 @@ func (s *server) announce(out *outbox, method string) {
 		events[protocol.EvtSettingsChanged] = s.data.snapshot.Settings
 		// a local provider's address lives in the settings and shows on its row
 		events[protocol.EvtProvidersChanged] = protocol.ProvidersResult{Providers: append([]protocol.ProviderInfo(nil), s.data.snapshot.Providers...)}
-		// pausing every team stops what works, and the pages hear each task stop
-		teams = s.takeTeamsEvents()
 	case protocol.MProjectsAdd, protocol.MProjectsRemove, protocol.MProjectsSettings:
 		projects := append([]protocol.ProjectInfo(nil), s.data.snapshot.Projects...)
 		events[protocol.EvtProjectsChanged] = protocol.ProjectsResult{Projects: projects}
@@ -29,13 +27,6 @@ func (s *server) announce(out *outbox, method string) {
 	case protocol.MLearningSkillDelete, protocol.MLearningDecisionDelete, protocol.MLearningRuleSave,
 		protocol.MLearningRuleDelete, protocol.MLearningGrievancesClear:
 		// Learning methods name the part they changed.
-	case protocol.MTeamsCreate, protocol.MTeamsUpdate, protocol.MTeamsDelete, protocol.MTeamsPause, protocol.MTeamsImport,
-		protocol.MTeamsTaskCreate, protocol.MTeamsTaskStop, protocol.MTeamsTaskRetry, protocol.MTeamsTaskRead, protocol.MTeamsTaskDelete,
-		protocol.MTeamsRoutineCreate, protocol.MTeamsRoutineUpdate, protocol.MTeamsRoutineDelete, protocol.MTeamsRoutineRun,
-		protocol.MTeamsApprovalDecide, protocol.MTeamsPrune,
-		protocol.MTeamsDreamCreate, protocol.MTeamsDreamAnswer:
-		// each change queued the team, task, approval, routine and session events the daemon would broadcast, in order
-		teams = s.takeTeamsEvents()
 	}
 	// memory writes and settings that moved memory are heard after the response
 	teams = append(teams, s.takeMemoryEvents()...)

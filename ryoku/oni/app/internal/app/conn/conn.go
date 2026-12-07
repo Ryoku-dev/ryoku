@@ -26,10 +26,11 @@ type Client struct {
 	wake    chan struct{}
 	watchMu sync.Mutex
 	watches map[string]int
-	// chats, when set, serves the session methods of onid's chats, and
-	// work the work methods of the projects onid reads
+	// chats, when set, serves the session methods of onid's chats, work
+	// the work methods of the projects onid reads, and bots onid's bots
 	chats *Chats
 	work  *Work
+	bots  *Bots
 }
 
 // NewOptions starts a client with caller-selected dial options for demos and tests.
@@ -108,9 +109,9 @@ func (c *Client) Attach(ctx context.Context, id string) error {
 // SetChats hands the session methods of onid's chats to chats.
 func (c *Client) SetChats(chats *Chats) {
 	c.mu.Lock()
-	c.chats, c.work = chats, nil
+	c.chats, c.work, c.bots = chats, nil, nil
 	if chats != nil {
-		c.work = NewWork(chats, c.store)
+		c.work, c.bots = NewWork(chats, c.store), NewBots(chats)
 	}
 	c.mu.Unlock()
 }

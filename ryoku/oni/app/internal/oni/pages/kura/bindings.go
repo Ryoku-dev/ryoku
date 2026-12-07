@@ -58,7 +58,9 @@ type places struct {
 }
 
 // saveBindings sends an item's bindings to the keeper, with everything
-// else the keeper would otherwise clear left as it stands.
+// else the keeper would otherwise clear left as it stands. When Kura closed
+// in this window while the save was out, the page that asked is gone, so a
+// failure is said where it is still seen.
 func (p *Page) saveBindings(item wire.Item, bindings []wire.Binding, done func(error)) {
 	env := p.env
 	gen := p.d.gen
@@ -66,6 +68,9 @@ func (p *Page) saveBindings(item wire.Item, bindings []wire.Binding, done func(e
 		ID: item.ID, Kind: item.Kind, Set: item.Set, Provider: item.Provider, Note: item.Note, Bindings: bindings,
 	}, func(saved wire.Item, err error) {
 		if gen != p.d.gen {
+			if err != nil {
+				env.Toast(i18n.Tf("Kura closed in this window before the places of %s were saved, so they did not change: %s", item.Name, sentence(err)))
+			}
 			return
 		}
 		if err == nil {
@@ -290,7 +295,8 @@ func (d *bindDialog) binding() wire.Binding {
 		b.Mode = wire.ModeAsk
 		b.AppID, b.Title = strings.TrimSpace(d.appID.Text()), strings.TrimSpace(d.title.Text())
 	default:
-		b.Host, b.PathPrefix = strings.TrimSpace(d.host.Text()), strings.TrimSpace(d.path.Text())
+		host, plain := placeOf(d.host.Text())
+		b.Host, b.PathPrefix = host, strings.TrimSpace(d.path.Text())
 		b.Attach.Type = attachTypes[d.attach.Selected]
 		switch b.Attach.Type {
 		case "header":
@@ -303,9 +309,31 @@ func (d *bindDialog) binding() wire.Binding {
 				b.Methods = append(b.Methods, name)
 			}
 		}
-		b.AllowHTTP, b.AllowPrivate = d.plain.Value, d.private.Value
+		b.AllowHTTP, b.AllowPrivate = d.plain.Value || plain, d.private.Value
 	}
 	return b
+}
+
+// placeOf reads the host field: a host as Kura writes it, or a whole
+// address pasted from a provider's settings, which gives its host and says
+// whether it is plain http. The path stays the person's to limit.
+func placeOf(text string) (host string, plain bool) {
+	text = strings.TrimSpace(text)
+	scheme, rest, found := strings.Cut(text, "://")
+	if !found {
+		return strings.ToLower(text), false
+	}
+	scheme = strings.ToLower(scheme)
+	if scheme != "http" && scheme != "https" {
+		return strings.ToLower(text), false
+	}
+	host, _, _ = strings.Cut(rest, "/")
+	host, _, _ = strings.Cut(host, "?")
+	host = strings.ToLower(host)
+	if _, port, ok := strings.Cut(host, ":"); ok && (scheme == "https" && port == "443" || scheme == "http" && port == "80") {
+		host = strings.TrimSuffix(host, ":"+port)
+	}
+	return host, scheme == "http"
 }
 
 func (d *bindDialog) submit(p *Page) {
@@ -336,6 +364,7 @@ func (d *bindDialog) submit(p *Page) {
 		next = append(next, b)
 	}
 	d.busy, d.problem = true, ""
+	editing := d.editing != ""
 	p.saveBindings(item, next, func(err error) {
 		d.busy = false
 		if err != nil {
@@ -343,6 +372,11 @@ func (d *bindDialog) submit(p *Page) {
 			return
 		}
 		d.close()
+		said := i18n.Tf("%s may be used at %s now.", item.Name, bindingTitle(b))
+		if editing {
+			said = i18n.Tf("The place %s of %s is changed.", bindingTitle(b), item.Name)
+		}
+		p.env.Toast(said)
 	})
 }
 
@@ -396,13 +430,17 @@ func (d *bindDialog) Layout(gtx layout.Context, p *Page) layout.Dimensions {
 	d.cancel.Kind, d.cancel.Label = kit.PlaqueQuiet, i18n.T("Cancel")
 	return d.dialog.Layout(gtx, th, title,
 		func(gtx layout.Context) layout.Dimensions {
-			// a short window scrolls the form instead of cutting it; the title and the actions stay
-			gtx.Constraints.Max.Y = max(gtx.Dp(120), gtx.Constraints.Max.Y-gtx.Dp(150))
+			// a short window scrolls the form instead of cutting it; the title,
+			// the problem and the actions stay
+			said, saidDims := record(gtx, problem(th, d.problem))
+			gtx.Constraints.Max.Y = max(gtx.Dp(120), gtx.Constraints.Max.Y-gtx.Dp(150)-saidDims.Size.Y)
 			gtx.Constraints.Min.Y = 0
 			d.scroll.Axis = layout.Vertical
-			return d.scroll.Layout(gtx, 1, func(gtx layout.Context, _ int) layout.Dimensions {
+			form := d.scroll.Layout(gtx, 1, func(gtx layout.Context, _ int) layout.Dimensions {
 				return d.layoutForm(gtx, th)
 			})
+			place(gtx, image.Pt(0, form.Size.Y), said)
+			return layout.Dimensions{Size: image.Pt(max(form.Size.X, saidDims.Size.X), form.Size.Y+saidDims.Size.Y)}
 		},
 		func(gtx layout.Context) layout.Dimensions { return d.cancel.Layout(gtx, th) },
 		func(gtx layout.Context) layout.Dimensions { return d.ok.Layout(gtx, th) },
@@ -464,7 +502,7 @@ func (d *bindDialog) layoutForm(gtx layout.Context, th *theme.Theme) layout.Dime
 		parts = append(parts, func(gtx layout.Context) layout.Dimensions { return d.title.Layout(gtx, th) })
 	default:
 		d.host.Label, d.host.Mono, d.host.Placeholder = i18n.T("Host"), true, "api.example.com"
-		d.host.Help = i18n.T("One name, or *.example.com for every name under it.")
+		d.host.Help = i18n.T("One name, or *.example.com for every name under it. A whole address, such as https://api.example.com/v1, gives its host.")
 		parts = append(parts, func(gtx layout.Context) layout.Dimensions { return d.host.Layout(gtx, th) })
 		gap(13)
 		if d.item.Kind == kindLogin {
@@ -529,7 +567,6 @@ func (d *bindDialog) layoutForm(gtx layout.Context, th *theme.Theme) layout.Dime
 			},
 		)
 	}
-	parts = append(parts, problem(th, d.problem))
 	return stack(gtx, parts...)
 }
 

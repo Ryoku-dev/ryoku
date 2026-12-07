@@ -189,11 +189,9 @@ func Restore(e *env.Env, id string, version int) {
 	})
 }
 
-// OpenSource opens the conversation, task or run a memory came from.
+// OpenSource opens the conversation a memory came from.
 func OpenSource(e *env.Env, source protocol.MemorySource) {
 	switch {
-	case source.Task != "" && e.NavigateTeams != nil:
-		e.NavigateTeams(env.TeamsPlace{Tab: protocol.TabWork, Task: source.Task})
 	case source.Session != "" && source.Kind == protocol.MemoryFromAgent:
 		e.Navigate(protocol.TabAgent, source.Session)
 	case source.Session != "":
@@ -203,7 +201,7 @@ func OpenSource(e *env.Env, source protocol.MemorySource) {
 
 // OpensSource says whether a memory's source can be opened.
 func OpensSource(source protocol.MemorySource) bool {
-	return source.Task != "" || source.Session != ""
+	return source.Session != ""
 }
 
 // Layout draws the row and reports what it asks of its list.

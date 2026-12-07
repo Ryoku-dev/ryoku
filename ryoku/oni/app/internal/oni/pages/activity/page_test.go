@@ -161,6 +161,10 @@ func TestADeniedApprovalJoinsTheTimelineAsTheCallThatWasRefused(t *testing.T) {
 		"Oni wants to read what is on screen in zen.": "Was not allowed to read the desktop",
 	}
 	for _, a := range s.store.Snapshot().Pending {
+		if a.Kind == "bot" {
+			// a bot's question resumes its task; it is no refused call
+			continue
+		}
 		title, known := want[a.Title]
 		if !known {
 			t.Fatalf("the demo waits on an approval this test does not know: %q", a.Title)

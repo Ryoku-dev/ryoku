@@ -10,9 +10,9 @@ import (
 func TestTheFeedIsOrderedByCareThenByExpiry(t *testing.T) {
 	at := time.Date(2026, 12, 7, 10, 0, 0, 0, time.UTC)
 	items := []item{
-		{key: "team-old", kind: kindTeam, asked: at.Add(-3 * time.Hour)},
+		{key: "bot-old", kind: kindBot, asked: at.Add(-3 * time.Hour)},
 		{key: "question", kind: kindQuestion, asked: at.Add(-time.Hour)},
-		{key: "team-new", kind: kindTeam, asked: at.Add(-time.Minute)},
+		{key: "bot-new", kind: kindBot, asked: at.Add(-time.Minute)},
 		{key: "later", kind: kindApproval, asked: at, expires: at.Add(80 * time.Second)},
 		{key: "high-later", kind: kindApproval, high: true, asked: at, expires: at.Add(90 * time.Second)},
 		{key: "sooner", kind: kindApproval, asked: at.Add(time.Second), expires: at.Add(30 * time.Second)},
@@ -24,7 +24,7 @@ func TestTheFeedIsOrderedByCareThenByExpiry(t *testing.T) {
 	for _, it := range items {
 		got = append(got, it.key)
 	}
-	want := []string{"high-sooner", "high-later", "sooner", "later", "no-expiry", "question", "team-old", "team-new"}
+	want := []string{"high-sooner", "high-later", "sooner", "later", "no-expiry", "question", "bot-old", "bot-new"}
 	for index := range want {
 		if got[index] != want[index] {
 			t.Fatalf("the feed stands %v, want %v", got, want)
@@ -37,17 +37,18 @@ func TestOnlyALowRiskApprovalOrAQuestionAnswersFromItsFoldedRow(t *testing.T) {
 		it    item
 		quick bool
 	}{
-		"low risk":  {item{kind: kindApproval}, true},
-		"high risk": {item{kind: kindApproval, high: true}, false},
-		"question":  {item{kind: kindQuestion}, true},
-		"team":      {item{kind: kindTeam}, false},
+		"low risk":     {item{kind: kindApproval}, true},
+		"high risk":    {item{kind: kindApproval, high: true}, false},
+		"question":     {item{kind: kindQuestion}, true},
+		"bot question": {item{kind: kindBot}, true},
+		"bot sends":    {item{kind: kindBot, exact: "Hi Ana"}, false},
 	} {
 		if check.it.quick() != check.quick {
 			t.Errorf("%s: quick is %v, want %v", name, check.it.quick(), check.quick)
 		}
 	}
-	if !(item{kind: kindTeam}).sendsWords() {
-		t.Error("a team's request does not have its words read first")
+	if !(item{kind: kindBot, exact: "Hi Ana"}).sendsWords() {
+		t.Error("a bot's question that carries what would go out does not have its words read first")
 	}
 }
 
@@ -74,9 +75,9 @@ func TestAFoldedHighRiskRowOffersOnlyReview(t *testing.T) {
 	if len(answers) != 2 {
 		t.Fatalf("the folded low-risk row offers %d answers, want Deny and Allow once", len(answers))
 	}
-	// a team's own request reads first too, whatever it asks
-	team := item{kind: kindTeam, need: nil}
-	if answers := p.quickAnswers(layout.Context{}, nil, c, team); len(answers) != 1 || answers[0].label != "Review" {
-		t.Fatalf("the folded team request offers %+v", answers)
+	// what a bot would send reads first, whatever it asks
+	sends := item{kind: kindBot, exact: "Hi Ana"}
+	if answers := p.quickAnswers(layout.Context{}, nil, c, sends); len(answers) != 1 || answers[0].label != "Review" {
+		t.Fatalf("the folded bot request that sends offers %+v", answers)
 	}
 }

@@ -135,46 +135,6 @@ const (
 
 	MActivityList = "activity.list"
 
-	MTeamsList           = "teams.list"
-	MTeamsTemplates      = "teams.templates"
-	MTeamsCreate         = "teams.create"
-	MTeamsPropose        = "teams.propose"
-	MTeamsUpdate         = "teams.update"
-	MTeamsDelete         = "teams.delete"
-	MTeamsPause          = "teams.pause"
-	MTeamsExport         = "teams.export"
-	MTeamsImport         = "teams.import"
-	MTeamsTasks          = "teams.tasks"
-	MTeamsTaskCreate     = "teams.task_create"
-	MTeamsTaskStop       = "teams.task_stop"
-	MTeamsTaskRetry      = "teams.task_retry"
-	MTeamsTaskRead       = "teams.task_read"
-	MTeamsTaskDelete     = "teams.task_delete"
-	MTeamsRoutines       = "teams.routines"
-	MTeamsRoutineCreate  = "teams.routine_create"
-	MTeamsRoutineUpdate  = "teams.routine_update"
-	MTeamsRoutineDelete  = "teams.routine_delete"
-	MTeamsRoutineRun     = "teams.routine_run"
-	MTeamsRoutinePreview = "teams.routine_preview"
-	MTeamsApprovals      = "teams.approvals"
-	MTeamsApprovalDecide = "teams.approval_decide"
-	MTeamsActivity       = "teams.activity"
-	MTeamsSpend          = "teams.spend"
-	MTeamsPrune          = "teams.prune"
-	MTeamsDreamCreate    = "teams.dream_create"
-	MTeamsDreamAnswer    = "teams.dream_answer"
-
-	MTeamsAgentReport   = "teams.agent_report"
-	MTeamsAgentDelegate = "teams.agent_delegate"
-	MTeamsAgentStatus   = "teams.agent_status"
-	MTeamsAgentAsk      = "teams.agent_ask"
-	MTeamsAgentHTTP     = "teams.agent_http"
-	MTeamsAgentRequest  = "teams.agent_request"
-	MTeamsAgentHire     = "teams.agent_hire"
-	MTeamsAgentRelease  = "teams.agent_release"
-	MTeamsAgentDream    = "teams.agent_dream"
-	MTeamsAgentPresent  = "teams.agent_present"
-
 	MSessionSetMemory = "session.set_memory"
 
 	MMemoryStatus      = "memory.status"
@@ -238,8 +198,6 @@ const (
 	MCollectionsRemove  = "collections.remove"
 	MCollectionsCheck   = "collections.check"
 	MCollectionsChat    = "collections.chat"
-	MTeamsRoutineRuns   = "teams.routine_runs"
-	MTeamsAgentSetup    = "teams.agent_setup"
 )
 
 // Event names.
@@ -262,13 +220,6 @@ const (
 	EvtGitChanged       = "git.changed"       // GitChanged, watchers of the project
 	EvtReviewChanged    = "review.changed"    // ReviewResult
 	EvtScreen           = "screen"            // ScreenState
-	EvtTeam             = "team"              // Team
-	EvtTeamRemoved      = "team.removed"      // TeamRemoved
-	EvtTeamTask         = "team.task"         // TeamTask
-	EvtTeamTaskRemoved  = "team.task.removed" // TeamRemoved
-	EvtApproval         = "team.approval"     // Approval
-	EvtRoutine          = "routine"           // Routine
-	EvtRoutineRemoved   = "routine.removed"   // TeamRemoved
 	EvtMemoryChanged    = "memory.changed"    // MemoryChanged
 	EvtMemorySetup      = "memory.setup"      // MemorySetupProgress
 )
@@ -419,46 +370,6 @@ var Methods = []Method{
 
 	m(MActivityList, ActivityParams{}, ActivityResult{}, "A project's action ledger, newest first."),
 
-	m(MTeamsList, Empty{}, TeamsResult{}, "Teams by name."),
-	m(MTeamsTemplates, Empty{}, TeamTemplatesResult{}, "The ready-made teams a new one can start from."),
-	m(MTeamsCreate, TeamCreateParams{}, Team{}, "Create a team, with its routines."),
-	m(MTeamsPropose, TeamProposeParams{}, Approval{}, "Propose a team; the user approves it in the Inbox, which creates it."),
-	m(MTeamsUpdate, TeamUpdateParams{}, Team{}, "Apply a JSON merge patch to a team."),
-	m(MTeamsDelete, TeamRef{}, Empty{}, "Delete a team, its tasks, routines and grants; its folder stays."),
-	m(MTeamsPause, TeamPauseParams{}, Team{}, "Pause a team, or let it work again."),
-	m(MTeamsExport, TeamRef{}, TeamExportResult{}, "Write a team's definition into its folder, without history or secret values."),
-	m(MTeamsImport, TeamImportParams{}, Team{}, "Create a paused team from an exported definition."),
-	m(MTeamsTasks, TeamTasksParams{}, TeamTasksResult{}, "Team tasks, newest first."),
-	m(MTeamsTaskCreate, TeamTaskCreateParams{}, TeamTask{}, "Give a team a task; it starts when the team has room."),
-	m(MTeamsTaskStop, TeamTaskRef{}, TeamTask{}, "Stop a task and the tasks it delegated."),
-	m(MTeamsTaskRetry, TeamTaskRetryParams{}, TeamTask{}, "Run a finished, blocked or stopped task again."),
-	m(MTeamsTaskRead, TeamTaskRef{}, TeamTask{}, "Mark a task's report as read."),
-	m(MTeamsTaskDelete, TeamTaskRef{}, Empty{}, "Delete a task and its record; its sessions stay."),
-	m(MTeamsRoutines, TeamRef{}, RoutinesResult{}, "Routines of a team, or of every team when the id is empty."),
-	m(MTeamsRoutineCreate, RoutineCreateParams{}, Routine{}, "Create a routine."),
-	m(MTeamsRoutineUpdate, RoutineUpdateParams{}, Routine{}, "Apply a JSON merge patch to a routine."),
-	m(MTeamsRoutineDelete, RoutineRef{}, Empty{}, "Delete a routine; the tasks it made stay."),
-	m(MTeamsRoutineRun, RoutineRef{}, TeamTask{}, "Run a routine once now."),
-	m(MTeamsRoutinePreview, RoutinePreviewParams{}, RoutinePreview{}, "A schedule in words and its next times."),
-	m(MTeamsApprovals, ApprovalsParams{}, ApprovalsResult{}, "Approvals, newest first."),
-	m(MTeamsApprovalDecide, ApprovalDecideParams{}, Approval{}, "Answer an approval; an approved action runs once."),
-	m(MTeamsActivity, TeamActivityParams{}, ActivityResult{}, "The teams' ledger, newest first."),
-	m(MTeamsSpend, TeamSpendParams{}, TeamSpend{}, "A month of tokens by day, member, routine and engine."),
-	m(MTeamsPrune, TeamPruneParams{}, Empty{}, "Delete finished tasks with their sessions: past the kept days, or all of them."),
-	m(MTeamsDreamCreate, DreamCreateParams{}, Team{}, "Start a dream: a team whose manager hires and works until the objective is built and accepted."),
-	m(MTeamsDreamAnswer, DreamAnswerParams{}, Team{}, "Accept a dream's presentation, or send notes that keep its team working."),
-
-	m(MTeamsAgentReport, AgentReportParams{}, AgentAnswer{}, "For a team task's agent: hand back the report and end the task."),
-	m(MTeamsAgentDelegate, AgentDelegateParams{}, AgentAnswer{}, "For a lead's agent: give a member a piece of the task."),
-	m(MTeamsAgentStatus, AgentRef{}, AgentStatusResult{}, "For a lead's agent: the work it delegated."),
-	m(MTeamsAgentAsk, AgentAskParams{}, AgentAnswer{}, "For a team task's agent: ask the user to decide."),
-	m(MTeamsAgentHTTP, AgentHTTPParams{}, AgentHTTPResult{}, "For a team task's agent: an HTTPS request Kura attaches a key to, a key the agent never sees."),
-	m(MTeamsAgentRequest, AgentKeyRequestParams{}, AgentAnswer{}, "For a team task's agent: ask the user to add a key in Kura."),
-	m(MTeamsAgentHire, AgentHireParams{}, Member{}, "For a dream's manager: add a member to the team."),
-	m(MTeamsAgentRelease, AgentReleaseParams{}, AgentAnswer{}, "For a dream's manager: let a member go once its work is done."),
-	m(MTeamsAgentDream, AgentDreamParams{}, AgentAnswer{}, "For a dream's manager: say where the dream stands."),
-	m(MTeamsAgentPresent, AgentPresentParams{}, AgentAnswer{}, "For a dream's manager: present the finished dream to the user."),
-
 	m(MSessionSetMemory, SetMemoryParams{}, SessionInfo{}, "Set what a conversation does with memory; after its first message only narrower."),
 
 	m(MMemoryStatus, Empty{}, MemoryStatus{}, "Memory as a whole: engine, counts, chart, learner and card."),
@@ -522,8 +433,6 @@ var Methods = []Method{
 	m(MCollectionsRemove, CollectionRemoveParams{}, Empty{}, "Remove a saved collection item."),
 	m(MCollectionsCheck, CollectionCheckParams{}, CollectionItem{}, "Check whether a saved source changed."),
 	m(MCollectionsChat, CollectionChatParams{}, AskResult{}, "Ask about a whole collection."),
-	m(MTeamsRoutineRuns, RoutineRunsParams{}, RoutineRunsResult{}, "Read a routine's run history."),
-	m(MTeamsAgentSetup, AgentSetupParams{}, AgentAnswer{}, "Ask the user to complete setup steps."),
 }
 
 var methodIndex = func() map[string]Method {

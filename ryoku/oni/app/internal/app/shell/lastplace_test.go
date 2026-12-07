@@ -1,6 +1,7 @@
 package shell
 
 import (
+	"ryoku/oni/app/internal/app/env"
 	"testing"
 
 	"ryoku/oni/app/internal/app/state"
@@ -34,14 +35,14 @@ func TestALaunchThatNamesAPlaceGoesThere(t *testing.T) {
 	}
 }
 
-func TestTheWindowReopensOnATeamsPlace(t *testing.T) {
-	team := lastPlace(Place{Tab: protocol.TabTeams, Team: "team-research", TeamView: "spend"})
-	resumed := resume(Options{Preferences: state.AppPreferences{Last: team}})
-	if resumed.Teams.Tab != protocol.TabTeams || resumed.Teams.Team != "team-research" || resumed.Teams.View != "spend" || resumed.Session != "" {
-		t.Fatalf("reopened at %+v, want the team's spend", resumed)
+func TestTheWindowReopensOnABotsPlace(t *testing.T) {
+	bot := lastPlace(Place{Tab: env.TabBots, Bot: "mail-desk", BotView: env.BotMind})
+	resumed := resume(Options{Preferences: state.AppPreferences{Last: bot}})
+	if resumed.Bots.Tab != env.TabBots || resumed.Bots.Bot != "mail-desk" || resumed.Bots.View != env.BotMind || resumed.Session != "" {
+		t.Fatalf("reopened at %+v, want the bot's mind", resumed)
 	}
-	draft := lastPlace(Place{Tab: protocol.TabRoutines, Draft: "routine", Team: "team-research"})
-	if draft.Tab != protocol.TabRoutines || draft.Team != "" {
+	draft := lastPlace(Place{Tab: env.TabSchedules, Draft: env.DraftSchedule, Bot: "mail-desk"})
+	if draft.Tab != env.TabSchedules || draft.Bot != "" {
 		t.Fatalf("a draft was kept to come back to: %+v", draft)
 	}
 }

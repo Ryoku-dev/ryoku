@@ -27,6 +27,7 @@ const (
 	healthLocked  = "locked"
 	healthNoKey   = "no key"
 	healthResting = "resting"
+	healthUnbound = "unbound"
 	// healthFound is a server on this machine that answers and is not switched on
 	healthFound = "found"
 
@@ -54,6 +55,8 @@ type providersTab struct {
 	shown    []wire.Provider
 	work     providerWork
 	key      keyDialog
+	bind     gateBind
+	rebind   recheck
 	form     providerForm
 
 	// deep is the rest of a route, kept until the providers are read
@@ -95,7 +98,7 @@ func (t *providersTab) follow(gtx layout.Context, d *data) {
 
 func (t *providersTab) choose(id string) {
 	if id != t.selected {
-		t.selected = id
+		t.selected, t.bind.err = id, ""
 		t.work.changed()
 	}
 	t.split.open = true
@@ -119,6 +122,8 @@ func providerClaim(p wire.Provider, now time.Time) (string, palette.Tone) {
 		return i18n.T("Not running"), palette.Idle
 	case healthNoKey:
 		return i18n.T("Needs a key"), palette.Attention
+	case healthUnbound:
+		return i18n.Tf("Key not bound to %s", hostOf(p.BaseURL)), palette.Attention
 	case healthResting:
 		return i18n.Tf("Rests until %s", clock(p.CoolUntil, now)), palette.Idle
 	}
@@ -161,6 +166,22 @@ func groupName(group int) string {
 	return []string{i18n.T("On"), i18n.T("Found on this machine"), i18n.T("Off"), i18n.T("Not found on this machine")}[group]
 }
 
+// unbound reports a provider whose key Kura holds but has not bound to the
+// provider's host, so the Gate may not send it there.
+func unbound(p wire.Provider) bool {
+	return !p.Keyless && p.Kind != kindLocal && p.KeyState == keyUnbound
+}
+
+// bindKey binds the provider's key item to its host, for the Gate, and
+// reads the providers again once the daemon sees the binding.
+func (t *providersTab) bindKey(gtx layout.Context, env *pages.Env, d *data, p wire.Provider, opener any, from *widgets.Anchor) {
+	item := itemName(p)
+	t.bind.press(gtx, env, item, keyBinding(p), opener, from, func() {
+		d.providers.stale = true
+		t.rebind.after(env.Now())
+	})
+}
+
 // needsKey reports a provider that cannot be turned on before Kura holds
 // its key.
 func needsKey(p wire.Provider) bool {
@@ -182,22 +203,41 @@ func (t *providersTab) Layout(gtx layout.Context, env *pages.Env, d *data) layou
 	if t.key.stored() {
 		d.providers.stale = true
 	}
-	// a row's own button turns its provider on, or asks for the key that does
+	if t.rebind.due(gtx) {
+		d.providers.stale = true
+	}
+	// a row's own button turns its provider on, asks for the key that does,
+	// or binds the key Kura holds to the provider's host
 	for _, p := range t.shown {
 		if quick := t.quick[p.ID]; quick != nil && quick.Clicked(gtx) {
 			current, ok := d.provider(p.ID)
-			if !ok || current.Enabled {
+			if !ok {
 				continue
 			}
 			t.choose(current.ID)
-			if needsKey(current) {
+			switch {
+			case unbound(current):
+				t.bindKey(gtx, env, d, current, &quick.Clickable, quick.Anchor())
+			case current.Enabled:
+			case needsKey(current):
 				t.key.open(gtx, current, &quick.Clickable, quick.Anchor())
-			} else {
+			default:
 				t.work.setEnabled(env, d, current, true)
 			}
 		}
 	}
+	t.work.bindAct.Busy = t.bind.busy
+	if !t.bind.dialog.Open {
+		// the dialog says its own problem; a press that needed none says it in the pane
+		t.work.bindErr = t.bind.err
+	}
+	if t.work.bindAct.Clicked(gtx) {
+		if current, ok := d.provider(t.selected); ok && unbound(current) {
+			t.bindKey(gtx, env, d, current, &t.work.bindAct.Clickable, t.work.bindAct.Anchor())
+		}
+	}
 	t.key.Layout(gtx, env)
+	t.bind.Layout(gtx, env)
 	t.form.Layout(gtx, env)
 
 	if !d.providers.loaded {
@@ -338,13 +378,14 @@ func (t *providersTab) listPane(gtx layout.Context, env *pages.Env, selected int
 		return t.list.Layout(gtx, th, len(t.shown), selected, 52, func(gtx layout.Context, index int, chosen bool) layout.Dimensions {
 			p := t.shown[index]
 			var quick *widgets.Opener
-			// a server Oni will not trust has nothing to turn on
-			if !p.Enabled && p.Refused == "" {
+			// a server Oni will not trust has nothing to turn on; a key not
+			// bound to the provider's host has its one press here too
+			if !p.Enabled && p.Refused == "" || unbound(p) {
 				if t.quick[p.ID] == nil {
 					t.quick[p.ID] = &widgets.Opener{}
 				}
 				quick = t.quick[p.ID]
-				quick.Busy = t.work.pending && t.selected == p.ID
+				quick.Busy = t.work.pending && t.selected == p.ID || t.bind.busy && t.selected == p.ID
 			}
 			return providerRow(gtx, th, p, chosen, now, quick)
 		})
@@ -368,7 +409,10 @@ func providerRow(gtx layout.Context, th *theme.Theme, p wire.Provider, chosen bo
 	var endDims layout.Dimensions
 	if quick != nil {
 		quick.Kind, quick.Small, quick.Label = kit.PlaqueTonal, true, i18n.T("Turn on")
-		if needsKey(p) {
+		switch {
+		case unbound(p):
+			quick.Kind, quick.Label = kit.PlaqueGold, bindOffer(itemName(p), p.BaseURL)
+		case needsKey(p):
 			quick.Label = i18n.T("Add key")
 		}
 		endCall, endDims = rec(free, func(gtx layout.Context) layout.Dimensions { return quick.Layout(gtx, th) })
@@ -393,7 +437,12 @@ func providerRow(gtx layout.Context, th *theme.Theme, p wire.Provider, chosen bo
 		}
 		facts = "llama.cpp · " + reach + " · " + modelsWord(p.Models)
 	}
-	factsCall, factsDims := rec(text, func(gtx layout.Context) layout.Dimensions { return line(gtx, th, th.T.Mono, quietInk, facts) })
+	factsInk := quietInk
+	if quick != nil && unbound(p) {
+		// the button says what one press does; the line under the name says why
+		facts, factsInk = word, th.R.Stone(tone)
+	}
+	factsCall, factsDims := rec(text, func(gtx layout.Context) layout.Dimensions { return line(gtx, th, th.T.Mono, factsInk, facts) })
 	top := (size.Y - titleDims.Size.Y - gtx.Dp(2) - factsDims.Size.Y) / 2
 	at(gtx, image.Pt(pad, top), titleCall)
 	at(gtx, image.Pt(pad, top+titleDims.Size.Y+gtx.Dp(2)), factsCall)

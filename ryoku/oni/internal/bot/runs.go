@@ -48,6 +48,39 @@ type runFile struct {
 	// TaskWas is the status the run's task had before the run took it,
 	// which a stop by the person puts back.
 	TaskWas string `json:"taskWas,omitempty"`
+	// Queue is what a queued run starts with once its bot has room.
+	Queue *queuedSpec `json:"queue,omitempty"`
+}
+
+// queuedSpec is a startSpec kept on disk while its run waits its turn.
+type queuedSpec struct {
+	Schedule *wire.BotSchedule `json:"schedule,omitempty"`
+	Title    string            `json:"title,omitempty"`
+	Brief    string            `json:"brief,omitempty"`
+	Task     string            `json:"task,omitempty"`
+	Origin   string            `json:"origin,omitempty"`
+	Parent   string            `json:"parent,omitempty"`
+	Hops     int               `json:"hops,omitempty"`
+	Precheck bool              `json:"precheck,omitempty"`
+	Payload  string            `json:"payload,omitempty"`
+	// Seq orders the bot's queued runs; the first queued starts first.
+	Seq int `json:"seq"`
+}
+
+func (s startSpec) queued() *queuedSpec {
+	return &queuedSpec{Schedule: s.schedule, Title: s.title, Brief: s.brief, Task: s.task, Origin: s.origin,
+		Parent: s.parent, Hops: s.hops, Precheck: s.precheck, Payload: s.payload}
+}
+
+// spec is the queued run's startSpec again.
+func (f runFile) spec() startSpec {
+	q := f.Queue
+	if q == nil {
+		q = &queuedSpec{}
+	}
+	return startSpec{bot: f.Bot, schedule: q.Schedule, instant: f.Instant, trigger: f.Trigger, title: q.Title,
+		brief: q.Brief, task: q.Task, origin: q.Origin, parent: q.Parent, hops: q.Hops, precheck: q.Precheck,
+		event: f.Event, payload: q.Payload}
 }
 
 // parked is the question or permission a parked run waits on, kept so a
@@ -199,7 +232,7 @@ func (b *Bots) monthTokens(id string) int64 {
 func (b *Bots) pruneRuns(id string) {
 	runs := b.runsOf(id, 0, "")
 	for _, r := range runs[min(len(runs), runsKeep):] {
-		if r.Status != wire.BotRunRunning && r.Status != wire.BotRunParked {
+		if r.Status != wire.BotRunRunning && r.Status != wire.BotRunParked && r.Status != wire.BotRunQueued {
 			_ = os.RemoveAll(b.runDir(id, r.ID))
 		}
 	}
@@ -252,6 +285,10 @@ func (b *Bots) restore() {
 			b.mu.Unlock()
 		case f.Status == wire.BotRunRunning:
 			stopped = append(stopped, l)
+		case f.Status == wire.BotRunQueued && f.Queue != nil:
+			b.mu.Lock()
+			b.live[f.ID] = l
+			b.mu.Unlock()
 		}
 	}
 	b.mu.Lock()
@@ -263,6 +300,13 @@ func (b *Bots) restore() {
 	for _, l := range stopped {
 		b.live[l.file.ID] = l
 		after = append(after, b.finishLocked(l, wire.BotRunStopped, "Oni stopped while it ran.", nil)...)
+	}
+	bots := map[string]bool{}
+	for _, l := range b.live {
+		if l.file.Status == wire.BotRunQueued && !bots[l.file.Bot] {
+			bots[l.file.Bot] = true
+			after = append(after, b.drainLocked(l.file.Bot)...)
+		}
 	}
 	b.saveLiveLocked()
 	b.mu.Unlock()
@@ -297,12 +341,8 @@ func (b *Bots) validate(rec wire.Bot) string {
 	if rec.Paused {
 		return "The bot is paused."
 	}
-	h, err := harness.Lookup(rec.Harness)
-	if err != nil {
-		return "Its harness " + rec.Harness + " is not registered."
-	}
-	if _, err := harness.ACPCommand(h); err != nil {
-		return h.Name + " cannot run a bot: " + strings.TrimSpace(err.Error())
+	if reason := harnessReason(rec); reason != "" {
+		return reason
 	}
 	for _, f := range rec.Folders {
 		if info, err := os.Stat(f.Path); err != nil || !info.IsDir() {
@@ -387,8 +427,120 @@ func (b *Bots) start(ctx context.Context, spec startSpec) (wire.BotRun, error) {
 	if spec.schedule != nil {
 		l.file.Schedule = spec.schedule.ID
 	}
+	return b.proceed(ctx, rec, l, spec, false)
+}
+
+// workingLocked counts the runs bot works now: running, or past its
+// Running check and on their way; the caller holds b.mu.
+func (b *Bots) workingLocked(bot string) int {
+	n := b.reserved[bot]
+	for _, l := range b.live {
+		if l.file.Bot == bot && l.file.Status == wire.BotRunRunning {
+			n++
+		}
+	}
+	return n
+}
+
+// drainLocked starts the queued runs of bot that fit under its Running,
+// oldest first; the caller holds b.mu and runs what it returns.
+func (b *Bots) drainLocked(bot string) []func() {
+	rec, err := b.load(bot)
+	if err != nil || rec.Paused {
+		return nil
+	}
+	var queued []*live
+	for _, l := range b.live {
+		if l.file.Bot == bot && l.file.Status == wire.BotRunQueued {
+			queued = append(queued, l)
+		}
+	}
+	slices.SortFunc(queued, func(x, y *live) int { return cmp.Compare(x.file.Queue.Seq, y.file.Queue.Seq) })
+	var after []func()
+	for _, l := range queued {
+		if b.workingLocked(bot) >= max(rec.Running, 1) {
+			break
+		}
+		delete(b.live, l.file.ID)
+		spec, seq := l.file.spec(), l.file.Queue.Seq
+		l.file.Status, l.file.Queue, l.file.Started = wire.BotRunRunning, nil, b.now().UTC()
+		b.reserved[bot]++
+		b.starting++
+		after = append(after, func() {
+			ok := b.spawn(func(ctx context.Context) {
+				defer func() {
+					b.mu.Lock()
+					b.starting--
+					b.mu.Unlock()
+				}()
+				r, err := b.load(bot)
+				if err != nil {
+					b.mu.Lock()
+					b.reserved[bot]--
+					b.mu.Unlock()
+					b.end(l, wire.BotRunFailed, sentence(err), nil)
+					return
+				}
+				_, _ = b.proceed(ctx, r, l, spec, true)
+			})
+			if !ok {
+				b.mu.Lock()
+				b.starting--
+				b.reserved[bot]--
+				b.live[l.file.ID] = l
+				l.file.Status = wire.BotRunQueued
+				l.file.Queue = spec.queued()
+				l.file.Queue.Seq = seq
+				b.saveLiveLocked()
+				b.mu.Unlock()
+			}
+		})
+	}
+	if len(after) > 0 {
+		b.saveLiveLocked()
+	}
+	return after
+}
+
+// proceed takes run l on from validation; held says it already counts
+// among the bot's working runs (a queued run let through).
+func (b *Bots) proceed(ctx context.Context, rec wire.Bot, l *live, spec startSpec, held bool) (wire.BotRun, error) {
+	release := func() {
+		if held {
+			b.mu.Lock()
+			b.reserved[rec.ID]--
+			b.mu.Unlock()
+			held = false
+		}
+	}
+	defer release()
 	if reason := b.validate(rec); reason != "" {
+		release()
 		return b.end(l, wire.BotRunBlocked, reason, nil), nil
+	}
+	if !held {
+		b.mu.Lock()
+		if b.workingLocked(rec.ID) >= max(rec.Running, 1) {
+			l.file.Status, l.file.Queue = wire.BotRunQueued, spec.queued()
+			for _, o := range b.live {
+				if o.file.Bot == rec.ID && o.file.Queue != nil {
+					l.file.Queue.Seq = max(l.file.Queue.Seq, o.file.Queue.Seq+1)
+				}
+			}
+			b.live[l.file.ID] = l
+			b.saveRun(l.file)
+			b.saveLiveLocked()
+			if spec.schedule != nil {
+				b.editSchedule(rec.ID, spec.schedule.ID, func(s *wire.BotSchedule) { s.LastRun, s.LastStatus = l.file.ID, wire.BotRunQueued })
+			}
+			run := l.file.BotRun
+			b.mu.Unlock()
+			b.changed(rec.ID)
+			return run, nil
+		}
+		b.reserved[rec.ID]++
+		held = true
+		b.mu.Unlock()
 	}
 	if spec.precheck && spec.schedule != nil && spec.schedule.Precheck != nil {
 		timeout := precheckDefault
@@ -399,11 +551,13 @@ func (b *Bots) start(ctx context.Context, spec startSpec) (wire.BotRun, error) {
 		err := b.o.Precheck(pctx, rec, b.Profile(rec), spec.schedule.Precheck.Command)
 		cancel()
 		if err != nil {
+			release()
 			return b.end(l, wire.BotRunSkipped, "Its precheck found nothing to do: "+err.Error()+".", nil), nil
 		}
 	}
 	chatID, err := b.chatFor(rec, spec)
 	if err != nil {
+		release()
 		return b.end(l, wire.BotRunFailed, "Oni could not open its chat: "+sentence(err), nil), nil
 	}
 	b.mu.Lock()
@@ -411,6 +565,10 @@ func (b *Bots) start(ctx context.Context, spec startSpec) (wire.BotRun, error) {
 	if tid == "" {
 		t, err := b.newTask(rec.ID, wire.BotTask{Title: spec.title, Brief: spec.brief, Origin: spec.origin, Parent: spec.parent, Hops: spec.hops})
 		if err != nil {
+			if held {
+				b.reserved[rec.ID]--
+				held = false
+			}
 			b.mu.Unlock()
 			return b.end(l, wire.BotRunFailed, sentence(err), nil), nil
 		}
@@ -426,6 +584,10 @@ func (b *Bots) start(ctx context.Context, spec startSpec) (wire.BotRun, error) {
 	})
 	task, _ := b.task(rec.ID, tid)
 	b.live[l.file.ID] = l
+	if held {
+		b.reserved[rec.ID]--
+		held = false
+	}
 	l.memory, l.memorySet = readText(b.file(rec.ID, fileMemory)), true
 	l.dream, l.parent = task.Kind == "dream" && task.Dream != nil, spec.parent
 	b.saveRun(l.file)
@@ -562,7 +724,7 @@ func (b *Bots) finishLocked(l *live, status, reason string, report *wire.BotRepo
 	f.Status, f.Reason = status, reason
 	f.Ended = now
 	f.Duration = now.Sub(f.Started).Milliseconds()
-	f.Approval, f.Expires, f.Park = "", nil, nil
+	f.Approval, f.Expires, f.Park, f.Queue = "", nil, nil, nil
 	if report != nil {
 		r := *report
 		r.Title, r.Body = oneLine(redact.Text(r.Title), 200), redact.Text(r.Body)
@@ -702,9 +864,52 @@ func (b *Bots) finishLocked(l *live, status, reason string, report *wire.BotRepo
 			b.spawn(func(ctx context.Context) { _, _ = b.start(ctx, spec) })
 		})
 	}
+	after = append(after, b.limitCardLocked(rec, f.Tokens)...)
+	after = append(after, b.drainLocked(f.Bot)...)
 	bot := f.Bot
 	after = append(after, func() { b.changed(bot) })
 	return after
+}
+
+// limitCardLocked tells the person, once a month each, when the runs of
+// the limit that holds rec cross its warning level or reach it; tokens
+// is what the run that just ended used. The caller holds b.mu.
+func (b *Bots) limitCardLocked(rec wire.Bot, tokens int64) []func() {
+	limit, used, _ := b.monthUse(rec)
+	if limit <= 0 || tokens <= 0 {
+		return nil
+	}
+	holder := b.limitHolder(rec)
+	warn := limit * int64(cmp.Or(holder.Budget.WarnPercent, wire.BotWarnPercent)) / 100
+	before := used - tokens
+	card := wire.BotCard{Bot: holder.ID, Name: holder.Name, Kind: wire.BotCardLimit}
+	switch {
+	case before < limit && used >= limit:
+		card.Title = fmt.Sprintf("%s used its %d tokens for this month", holder.Name, limit)
+		card.Body = "Its runs wait until next month or a higher limit."
+	case before < warn && used >= warn:
+		card.Title = fmt.Sprintf("%s used %d%% of its tokens for this month", holder.Name, used*100/limit)
+		card.Body = fmt.Sprintf("It used %d of %d tokens. At the limit its runs wait until next month.", used, limit)
+	default:
+		return nil
+	}
+	card = b.cardLocked(card)
+	if holder.Notify == wire.BotNotifyNone {
+		return nil
+	}
+	title, body := holder.Name+": "+card.Title, card.Body
+	return []func(){func() { b.notify(holder, "warn", title, body) }}
+}
+
+// limitHolder is the bot whose month limit holds rec: a dream's manager
+// for its hires, else rec.
+func (b *Bots) limitHolder(rec wire.Bot) wire.Bot {
+	if rec.HiredBy != "" {
+		if m, err := b.load(rec.HiredBy); err == nil && m.Manager {
+			return m
+		}
+	}
+	return rec
 }
 
 // editSchedule changes one schedule on disk; the caller holds b.mu.
@@ -1308,4 +1513,16 @@ func (b *Bots) RunStop(ref wire.BotRunRef) (wire.BotRun, error) {
 	b.stopRun(ref.Run, wire.BotRunStopped, "You stopped it.")
 	f, _ = b.readRun(ref.ID, ref.Run)
 	return f.BotRun, nil
+}
+
+// harnessReason says why rec's harness cannot run it, or "".
+func harnessReason(rec wire.Bot) string {
+	h, err := harness.Lookup(rec.Harness)
+	if err != nil {
+		return "Its harness " + rec.Harness + " is not registered."
+	}
+	if _, err := harness.ACPCommand(h); err != nil {
+		return h.Name + " cannot run a bot: " + strings.TrimSpace(err.Error())
+	}
+	return ""
 }

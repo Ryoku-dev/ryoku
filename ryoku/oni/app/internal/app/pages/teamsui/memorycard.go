@@ -60,7 +60,7 @@ func (c *NeedCards) memoryField(gtx layout.Context, e *env.Env, snapshot state.S
 		children = append(children,
 			layout.Rigid(layout.Spacer{Height: th.Sp.S2}.Layout),
 			layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-				return c.layoutWhere(gtx, e, snapshot, card, first.Source.Team, snapshot.TeamTasks[first.Source.Task].Member, first.Source.Task)
+				return c.layoutWhere(gtx, e, card, first.Source)
 			}),
 		)
 	}
@@ -338,7 +338,7 @@ func SuggestedBy(snapshot state.Snapshot, memory protocol.Memory) string {
 	source := memory.Source
 	switch {
 	case source.Team != "":
-		return i18n.Tf("%s suggests remembering", TeamName(snapshot.Teams, source.Team))
+		return i18n.T("A team suggests remembering")
 	case source.Kind == protocol.MemoryFromImport && source.From != "":
 		return i18n.Tf("Imported from %s", source.From)
 	case source.Kind == protocol.MemoryFromImport:
@@ -349,12 +349,9 @@ func SuggestedBy(snapshot state.Snapshot, memory protocol.Memory) string {
 	return i18n.T("Suggested for your memory")
 }
 
-// a task's title reads better than a session id, so it wins when the task is known
+// a session's title reads better than its id
 func SuggestedFrom(snapshot state.Snapshot, memory protocol.Memory) string {
 	source := memory.Source
-	if task, ok := snapshot.TeamTasks[source.Task]; ok {
-		return task.Title
-	}
 	if info, ok := snapshot.Sessions[source.Session]; ok && info.Title != "" {
 		return info.Title
 	}

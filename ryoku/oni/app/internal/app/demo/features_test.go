@@ -36,37 +36,15 @@ func TestTheDemoEnablesOnlyRequestedFeatures(t *testing.T) {
 				}
 			}
 			for id, enabled := range map[string]bool{
-				"ask-compare":           feature == "compare",
-				"ask-artifacts":         feature == "artifacts" || feature == "mindmap",
-				"ask-searchsteps-live":  feature == "searchsteps",
-				"ask-searchsteps-done":  feature == "searchsteps",
-				"ask-scheduled-morning": feature == "schedules",
+				"ask-compare":          feature == "compare",
+				"ask-artifacts":        feature == "artifacts" || feature == "mindmap",
+				"ask-searchsteps-live": feature == "searchsteps",
+				"ask-searchsteps-done": feature == "searchsteps",
 			} {
 				if _, exists := fixtures.events[id]; exists != enabled {
 					t.Errorf("fixture %s present = %v, want %v", id, exists, enabled)
 				}
 			}
-			if feature == "research" && !hasDemoTeam(fixtures, "dream-research") {
-				t.Fatal("research has no dream fixture")
-			}
-			if feature == "schedules" {
-				found := false
-				for _, routine := range fixtures.teams.routines {
-					found = found || routine.ID == "routine-personal-ask"
-				}
-				if !found {
-					t.Fatal("schedules has no personal Ask fixture")
-				}
-			}
 		})
 	}
-}
-
-func hasDemoTeam(fixtures fixtures, id string) bool {
-	for _, team := range fixtures.teams.teams {
-		if team.ID == id {
-			return true
-		}
-	}
-	return false
 }

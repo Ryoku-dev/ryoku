@@ -15,8 +15,8 @@ type Target struct {
 	SettingsSection                          string
 	// what the Memory page shows, when the route names it
 	Memory env.MemoryPlace
-	// a Teams place, when the route names one
-	Teams env.TeamsPlace
+	// a place of the Bots destination or the Inbox, when the route names one
+	Bots env.BotsPlace
 	// Oni is the place inside the Oni area, "page" or "page/sub"; empty is
 	// the page it showed last
 	Oni string
@@ -27,8 +27,9 @@ type Target struct {
 //
 //	chat, ask[/<session>], agent[/<session>], projects/<id>[/<view>[/<worktree>]],
 //	index[/collections/...], settings[/<section>], learning[/<section>],
-//	memory[/<filter>|/<id>], inbox, teams[/...], work[/<task>], routines[/...],
-//	dreams[/...], ledger,
+//	memory[/<filter>|/<id>], inbox, bots[/...], schedules[/...], runs[/...],
+//	work (the projects), and the old teams, dreams, routines and ledger,
+//	which open the Bots destination,
 //	oni, oni/<page>[/<sub>], or an Oni page alone: overview, harnesses,
 //	models, kura, approvals, activity or knowledge.
 //
@@ -46,13 +47,16 @@ func ParseRoute(value string) Target {
 	case slices.Contains(host.Pages(), parts[0]):
 		return Target{Tab: env.TabOni, Oni: path}
 	}
-	if place, ok := TeamsRoute(value); ok {
-		return Target{Tab: place.Tab, Teams: place}
+	if place, ok := BotsRoute(path); ok {
+		return Target{Tab: place.Tab, Bots: place}
 	}
 	target := Target{Tab: parts[0]}
 	switch target.Tab {
 	case "agents", "chat", "chats":
 		target.Tab = protocol.TabAgent
+	case "work":
+		// the Work place holds the projects; a team's work is a bot's now
+		return Target{Tab: protocol.TabProjects}
 	}
 	switch target.Tab {
 	case protocol.TabAsk, protocol.TabAgent:
@@ -144,7 +148,7 @@ func LaunchRoute(route, session, project, view, worktree string) string {
 func (options *Options) SetTarget(target Target) {
 	options.Route, options.Session, options.Project = target.Tab, target.Session, target.Project
 	options.WorkTab, options.Worktree, options.SettingsSection = target.WorkTab, target.Worktree, target.SettingsSection
-	options.Memory, options.Teams, options.Oni = target.Memory, target.Teams, target.Oni
+	options.Memory, options.Bots, options.Oni = target.Memory, target.Bots, target.Oni
 }
 
 // openRoute shows the place a route names, on the window's history. A
@@ -157,8 +161,8 @@ func (s *uiShell) openRoute(route string) {
 		s.openOni(target.Oni)
 	case target.Project != "":
 		s.navigateWork(target.Project, target.WorkTab, target.Worktree)
-	case target.Teams.Tab != "":
-		s.navigateTeams(target.Teams)
+	case target.Bots.Tab != "":
+		s.navigateBots(target.Bots)
 	case target.Tab == protocol.TabSettings:
 		s.openSettings(target.SettingsSection)
 	case target.Tab == protocol.TabLearning:

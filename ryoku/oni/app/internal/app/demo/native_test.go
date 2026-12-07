@@ -24,18 +24,6 @@ func TestDemoModelsUseNativeIDsAndOfferLocalFirst(t *testing.T) {
 			t.Errorf("agent %s last sequence %d, transcript ends at %d", info.ID, info.LastSeq, events[len(events)-1].Seq)
 		}
 	}
-	for _, team := range fx.teams.teams {
-		for _, member := range team.Members {
-			if !protocol.ValidModel(member.Model) {
-				t.Errorf("team %s member %s model %q", team.ID, member.ID, member.Model)
-			}
-		}
-	}
-	for _, task := range fx.teams.tasks {
-		if !protocol.ValidModel(task.Model) {
-			t.Errorf("team task %s model %q", task.ID, task.Model)
-		}
-	}
 	for _, tasks := range fx.tasks {
 		for _, task := range tasks.Tasks {
 			if !protocol.ValidModel(task.Model) {
@@ -143,4 +131,17 @@ func TestDemoNativeAgentTranscriptShowsPlanTaskQuestionAndCompaction(t *testing.
 	if !plan || !agents || !question || !notice {
 		t.Fatalf("missing native transcript: plan=%t task=%t question=%t compaction=%t", plan, agents, question, notice)
 	}
+}
+
+func call(t *testing.T, s *server, method string, params any) any {
+	t.Helper()
+	raw, err := json.Marshal(params)
+	if err != nil {
+		t.Fatal(err)
+	}
+	result, err := s.call(method, raw)
+	if err != nil {
+		t.Fatalf("%s: %v", method, err)
+	}
+	return result
 }

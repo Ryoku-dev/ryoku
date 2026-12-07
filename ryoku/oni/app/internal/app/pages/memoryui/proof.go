@@ -104,20 +104,13 @@ func On(now, at time.Time) string {
 
 // StateWords are the claim and proof of a row that has a state: a suggestion
 // waiting for the reader, or a memory a newer one replaced. Ordinary
-// memories have none. Teams name the team a suggestion came from.
-func StateWords(now time.Time, memory protocol.Memory, teams []protocol.Team) (claim, proof string) {
+// memories have none.
+func StateWords(now time.Time, memory protocol.Memory) (claim, proof string) {
 	switch memory.Status {
 	case protocol.MemorySuggested:
 		by := ""
-		switch {
-		case memory.Source.Kind == protocol.MemoryFromImport:
+		if memory.Source.Kind == protocol.MemoryFromImport {
 			by = i18n.T("an import")
-		case memory.Source.Team != "":
-			for _, team := range teams {
-				if team.ID == memory.Source.Team {
-					by = team.Name
-				}
-			}
 		}
 		if by == "" {
 			return i18n.T("Needs you"), i18n.Tf("suggested %s", look.Ago(now, memory.Created))

@@ -795,6 +795,16 @@ check and switch Oni.
   those runs as one plain command with its text quoted, which every mode lets
   through; anything more in the command waits for you. `ryoni bot stop <id>
   <run>` stops a running or parked run and puts its task back as it was.
+  A bot works one task at a time unless its `running` says up to four; a run
+  over that waits as `queued`, kept across restarts, and starts, first queued
+  first, when one ends. `ryoni bot clear <id>` removes its finished tasks (done
+  or stopped) and keeps their runs. `ryoni bot show <id>` gives this month's
+  tokens by schedule and by task against its `monthTokens`, and up to four next
+  steps, the thing it lacks most first (a harness that cannot run it, a locked
+  Kura it needs, a missing folder, a pause, its month near the limit, never
+  having run, a schedule that is off). When its month crosses `warnPercent`
+  of `monthTokens` (80 unless set), and again when it reaches the limit, the
+  Inbox gets one limit card; a dream's manager holds the limit for its hires.
 - `ryoni bot templates` lists the bots to start from (System caretaker, Morning
   brief, Repo caretaker, Research desk, Look around, Memory upkeep, Page
   watcher, Release notes) and `ryoni bot new --template=<id>` makes one; its

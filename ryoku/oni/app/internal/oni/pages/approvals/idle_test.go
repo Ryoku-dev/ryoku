@@ -34,11 +34,11 @@ func TestMotionEndsAfterEveryChange(t *testing.T) {
 	s.rest("three approvals waiting")
 
 	s.demo.Arrive()
-	s.await("an approval arrives", func() bool { return len(s.page.waiting.asks) == 4 })
+	s.await("an approval arrives", func() bool { return len(s.page.waiting.asks) == s.seeded+1 })
 	s.rest("after an approval slid in")
 
 	s.clickWithin(s.page.waiting.asks[1].name(), "Deny")
-	s.await("the approval has closed", func() bool { return len(s.page.waiting.asks) == 3 })
+	s.await("the approval has closed", func() bool { return len(s.page.waiting.asks) == s.seeded })
 	s.rest("after an approval left")
 
 	s.click("Rules", semantic.Button)
@@ -68,14 +68,14 @@ func TestAnArrivingApprovalOpensOverTimeAndALeavingOneCloses(t *testing.T) {
 	s := newStage(t, stageOptions{moving: true})
 	s.demo.Arrive()
 	deadline := time.Now().Add(5 * time.Second)
-	for len(s.page.waiting.asks) < 4 {
+	for len(s.page.waiting.asks) < s.seeded+1 {
 		if time.Now().After(deadline) {
 			t.Fatal("the approval never arrived")
 		}
 		time.Sleep(2 * time.Millisecond)
 		s.frame()
 	}
-	arrived := s.page.waiting.asks[3]
+	arrived := s.page.waiting.asks[s.seeded]
 	if open := arrived.open.Value(s.gtx()); open >= 1 {
 		t.Fatalf("a new approval stands whole at once (open %v) instead of opening", open)
 	}
@@ -91,11 +91,11 @@ func TestAnArrivingApprovalOpensOverTimeAndALeavingOneCloses(t *testing.T) {
 		time.Sleep(2 * time.Millisecond)
 		s.frame()
 	}
-	if len(s.page.waiting.asks) != 4 {
+	if len(s.page.waiting.asks) != s.seeded+1 {
 		t.Fatal("an answered approval vanished at once instead of closing")
 	}
 	s.run(time.Second)
-	if len(s.page.waiting.asks) != 3 {
+	if len(s.page.waiting.asks) != s.seeded {
 		t.Errorf("a second later %d groups stand", len(s.page.waiting.asks))
 	}
 }

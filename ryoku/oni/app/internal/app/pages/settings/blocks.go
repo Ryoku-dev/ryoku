@@ -34,8 +34,7 @@ func (p *Page) sectionBlocks(gtx layout.Context, e *env.Env, section int) []layo
 			blocks = p.mcpBlocks(gtx, e, blocks)
 		}
 		blocks = p.featureBlocks(gtx, e, blocks, featuresAsk, featuresAnswers)
-	case sectionTeams:
-		blocks = p.teamsBlocks(gtx, e, blocks)
+	case sectionWork:
 		if e.Feature("diskcare") {
 			blocks = p.diskBlocks(gtx, e, blocks)
 		}

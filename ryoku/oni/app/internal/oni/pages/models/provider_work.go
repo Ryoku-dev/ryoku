@@ -35,8 +35,12 @@ type providerWork struct {
 	pending bool
 	err     string
 
-	keyAct    widgets.Opener
-	kura      kit.Plaque
+	keyAct widgets.Opener
+	kura   kit.Plaque
+	// bindAct binds the key Kura holds to the provider's host, and bindErr
+	// is why the last press did not
+	bindAct   widgets.Opener
+	bindErr   string
 	editAct   widgets.Opener
 	removeAct widgets.Opener
 	unlistAct widgets.Opener
@@ -301,11 +305,21 @@ func (w *providerWork) keySection(gtx layout.Context, th *theme.Theme, p wire.Pr
 	case keyMissing:
 		words = i18n.T("Oni has no key for this provider, so it cannot answer.")
 		w.keyAct.Kind, w.keyAct.Label = kit.PlaqueGold, i18n.T("Add key")
+	case keyUnbound:
+		words = i18n.Tf("Kura holds %s, but it is not bound to %s, so the Gate may not send it there and this provider cannot answer.", itemName(p), hostOf(p.BaseURL))
 	}
 	w.keyAct.Icon, w.keyAct.Small = iconKey, true
-	where := p.Key
-	if host := hostOf(p.BaseURL); host != "" {
-		where = i18n.Tf("%s, used only at %s", p.Key, host)
+	where := itemName(p)
+	if host := hostOf(p.BaseURL); host != "" && p.KeyState != keyUnbound {
+		where = i18n.Tf("%s, used only at %s", itemName(p), host)
+	}
+	bind := func(gtx layout.Context) layout.Dimensions { return layout.Dimensions{} }
+	if p.KeyState == keyUnbound {
+		w.bindAct.Kind, w.bindAct.Small, w.bindAct.Icon, w.bindAct.Label = kit.PlaqueGold, true, iconKey, bindOffer(itemName(p), p.BaseURL)
+		bind = func(gtx layout.Context) layout.Dimensions {
+			gtx.Constraints.Min = image.Point{}
+			return w.bindAct.Layout(gtx, th)
+		}
 	}
 	return column(gtx, th.Sp.S3,
 		func(gtx layout.Context) layout.Dimensions {
@@ -319,6 +333,8 @@ func (w *providerWork) keySection(gtx layout.Context, th *theme.Theme, p wire.Pr
 				func(gtx layout.Context) layout.Dimensions { return w.keyAct.Layout(gtx, th) },
 			)
 		},
+		bind,
+		func(gtx layout.Context) layout.Dimensions { return problem(gtx, th, w.bindErr) },
 		func(gtx layout.Context) layout.Dimensions {
 			w.kura.Kind, w.kura.Small, w.kura.Icon, w.kura.Label = kit.PlaqueQuiet, true, iconLock, i18n.T("Open Kura")
 			return spread(gtx, th,

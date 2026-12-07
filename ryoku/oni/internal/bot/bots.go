@@ -90,6 +90,9 @@ type Bots struct {
 	live map[string]*live
 	// starting counts runs being validated or prechecked.
 	starting int
+	// reserved counts, by bot, the runs past its Running check that are
+	// not in live yet.
+	reserved map[string]int
 	closed   bool
 
 	// wakeMu orders working out the next wake with telling it, so the
@@ -137,7 +140,7 @@ func Open(o Options) *Bots {
 	if o.Log == nil {
 		o.Log = os.Stderr
 	}
-	b := &Bots{o: o, root: o.Dir, live: map[string]*live{}}
+	b := &Bots{o: o, root: o.Dir, live: map[string]*live{}, reserved: map[string]int{}}
 	b.ctx, b.cancel = context.WithCancel(context.Background())
 	if o.Precheck == nil {
 		b.o.Precheck = b.shieldedPrecheck
@@ -335,6 +338,8 @@ func (b *Bots) Get(id string) (wire.BotDetail, error) {
 	}
 	d.Next = b.nextFires(id, 3)
 	d.MonthTokens = b.monthTokens(id)
+	d.Spend = b.spend(rec, d.Tasks)
+	d.Steps = b.steps(rec, d)
 	return d, nil
 }
 
@@ -471,6 +476,9 @@ func (b *Bots) Update(args wire.BotUpdateArgs) (wire.Bot, error) {
 	if args.ApprovalHours != nil {
 		rec.ApprovalHours = *args.ApprovalHours
 	}
+	if args.Running != nil {
+		rec.Running = *args.Running
+	}
 	if args.Quiet != nil {
 		q := *args.Quiet
 		rec.Quiet = &q
@@ -503,9 +511,16 @@ func (b *Bots) Update(args wire.BotUpdateArgs) (wire.Bot, error) {
 	}
 	rec.Updated = b.now().UTC()
 	err = b.save(rec)
+	var after []func()
+	if err == nil && args.Running != nil {
+		after = b.drainLocked(rec.ID)
+	}
 	b.mu.Unlock()
 	if err != nil {
 		return wire.Bot{}, err
+	}
+	for _, fn := range after {
+		fn()
 	}
 	b.changed(rec.ID)
 	if args.Quiet != nil {
@@ -531,14 +546,21 @@ func (b *Bots) SetPaused(id string, paused bool) (wire.Bot, error) {
 	var stop []string
 	if paused {
 		for runID, l := range b.live {
-			if l.file.Bot == id && l.file.Status == wire.BotRunRunning {
+			if l.file.Bot == id && (l.file.Status == wire.BotRunRunning || l.file.Status == wire.BotRunQueued) {
 				stop = append(stop, runID)
 			}
 		}
 	}
+	var after []func()
+	if !paused {
+		after = b.drainLocked(id)
+	}
 	b.mu.Unlock()
 	for _, runID := range stop {
 		b.stopRun(runID, wire.BotRunStopped, "The bot was paused.")
+	}
+	for _, fn := range after {
+		fn()
 	}
 	b.changed(id)
 	return rec, nil

@@ -1,7 +1,6 @@
 package shell
 
 import (
-	"maps"
 	"slices"
 	"strconv"
 	"strings"
@@ -42,13 +41,10 @@ var (
 	// every page the window shows; the rail groups them into places
 	pageTabs = []string{
 		protocol.TabAsk, protocol.TabAgent, protocol.TabProjects, protocol.TabIndex,
-		protocol.TabInbox, protocol.TabTeams, protocol.TabWork, protocol.TabRoutines, protocol.TabDreams,
-		protocol.TabActivity, env.TabOni, protocol.TabMemory, protocol.TabLearning, protocol.TabSettings,
+		protocol.TabInbox, env.TabBots, env.TabSchedules, env.TabRuns,
+		env.TabOni, protocol.TabMemory, protocol.TabLearning, protocol.TabSettings,
 	}
-	teamsTabs = []string{protocol.TabInbox, protocol.TabTeams, protocol.TabDreams, protocol.TabWork, protocol.TabRoutines, protocol.TabActivity}
 )
-
-func teamsTab(tab string) bool { return slices.Contains(teamsTabs, tab) }
 
 type Place struct {
 	Tab             string
@@ -62,33 +58,24 @@ type Place struct {
 	MemoryScope  string
 	Memory       string
 	MemoryCard   bool
-	// what a Teams destination has open, as env.TeamsPlace names it
-	Team       string
-	TeamView   string
-	TeamTask   string
-	Routine    string
-	Draft      string
-	Template   string
-	DreamDraft *protocol.DreamCreateParams
+	// what the Bots destination has open, as env.BotsPlace names it
+	Bot      string
+	BotView  string
+	BotTask  string
+	Schedule string
+	Run      string
+	Draft    string
+	Template string
+	Sentence string
 	// Oni is the place inside the Oni area, "page" or "page/sub"
 	Oni string
 }
 
-// a project's tabs share one key, and so do a team's
+// a project's tabs share one key, and so do a bot's
 func (place Place) key() string {
-	draft := ""
-	if place.DreamDraft != nil {
-		d := place.DreamDraft
-		parts := []string{d.Statement, d.Preset, d.Name, d.Folder, d.Model, strconv.FormatInt(d.MonthTokens, 10)}
-		for _, option := range slices.Sorted(maps.Keys(d.Options)) {
-			parts = append(parts, option+"="+d.Options[option])
-		}
-		draft = strings.Join(parts, "\x00")
-	}
 	return strings.Join([]string{
-		place.Tab, place.Session, place.Project, place.Team, place.TeamTask, place.Routine, place.Draft, place.Template, place.Oni,
+		place.Tab, place.Session, place.Project, place.Bot, place.BotTask, place.Schedule, place.Run, place.Draft, place.Template, place.Sentence, place.Oni,
 		place.MemoryFilter, place.MemoryScope, place.Memory, strconv.FormatBool(place.MemoryCard),
-		draft,
 	}, "\x00")
 }
 
@@ -100,7 +87,7 @@ func (place Place) arrival() string {
 	}
 	// the Oni area's pages arrive as pages, a place inside one does not
 	oni, _, _ := strings.Cut(place.Oni, "/")
-	return strings.Join([]string{place.Tab, place.Project, place.Team, place.TeamTask, place.Routine, place.Draft, oni, part}, "\x00")
+	return strings.Join([]string{place.Tab, place.Project, place.Bot, place.BotTask, place.Schedule, place.Run, place.Draft, oni, part}, "\x00")
 }
 
 type Router struct {
@@ -162,7 +149,7 @@ func (r *Router) remember(place Place) {
 func (r *Router) Navigate(tab, session string) {
 	place := r.Current()
 	if validTab(tab) && tab != place.Tab {
-		place.Team, place.TeamView, place.TeamTask, place.Routine, place.Draft, place.Template, place.Oni = "", "", "", "", "", "", ""
+		place.Bot, place.BotView, place.BotTask, place.Schedule, place.Run, place.Draft, place.Template, place.Sentence, place.Oni = "", "", "", "", "", "", "", "", ""
 		place.MemoryFilter, place.MemoryScope, place.Memory, place.MemoryCard = "", "", "", false
 		place.Tab = tab
 	}

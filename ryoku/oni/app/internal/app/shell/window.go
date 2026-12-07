@@ -20,18 +20,14 @@ import (
 
 	"ryoku/oni/app/internal/app/env"
 	"ryoku/oni/app/internal/app/look"
-	activitypage "ryoku/oni/app/internal/app/pages/activity"
+	botspage "ryoku/oni/app/internal/app/pages/bots"
 	"ryoku/oni/app/internal/app/pages/chats"
-	dreamspage "ryoku/oni/app/internal/app/pages/dreams"
 	inboxpage "ryoku/oni/app/internal/app/pages/inbox"
 	indexpage "ryoku/oni/app/internal/app/pages/index"
 	learningpage "ryoku/oni/app/internal/app/pages/learning"
 	memorypage "ryoku/oni/app/internal/app/pages/memory"
 	projectspage "ryoku/oni/app/internal/app/pages/projects"
-	routinespage "ryoku/oni/app/internal/app/pages/routines"
 	settingspage "ryoku/oni/app/internal/app/pages/settings"
-	teamspage "ryoku/oni/app/internal/app/pages/teams"
-	workpage "ryoku/oni/app/internal/app/pages/work"
 	"ryoku/oni/app/internal/app/state"
 	"ryoku/oni/app/internal/oni/host"
 	"ryoku/oni/app/internal/oni/pages"
@@ -79,11 +75,9 @@ type uiShell struct {
 	memory   *memorypage.Page
 	learning *learningpage.Page
 	inbox    *inboxpage.Page
-	teams    *teamspage.Page
-	dreams   *dreamspage.Page
-	work     *workpage.Page
-	routines *routinespage.Page
-	activity *activitypage.Page
+	// bots, schedules and runs are the Bots destination's tabs, which share
+	// their state
+	bots, schedules, runs *botspage.Page
 	// oni is the Oni area: Oni's own pages on its own daemon
 	oni     *host.Area
 	palette commandPalette
@@ -133,8 +127,8 @@ type uiShell struct {
 func newShell(r *runtime, options Options) *uiShell {
 	preferences := options.Preferences.Normalize()
 	route := options.Route
-	if options.Teams.Tab != "" {
-		route = options.Teams.Tab
+	if options.Bots.Tab != "" {
+		route = options.Bots.Tab
 	}
 	if !validTab(route) {
 		route = protocol.TabAsk
@@ -146,9 +140,9 @@ func newShell(r *runtime, options Options) *uiShell {
 		runtime: r, router: NewRouter(route, options.Session, r.hub.Invalidate), preferences: preferences,
 		chats: chats.New(), projects: projectspage.New(),
 		index: indexpage.New(), settings: settingspage.New(), memory: memorypage.New(), learning: learningpage.New(),
-		inbox: inboxpage.New(), teams: teamspage.New(), dreams: dreamspage.New(), work: workpage.New(),
-		routines: routinespage.New(), activity: activitypage.New(),
+		inbox: inboxpage.New(),
 	}
+	s.bots, s.schedules, s.runs = botspage.New(r.oni)
 	s.oni = host.New(r.oni, s.openOni)
 	s.inbox.Oni = r.oni
 	s.settings.State = s.settingsState
@@ -187,8 +181,8 @@ func newShell(r *runtime, options Options) *uiShell {
 		s.router.Replace(Place{Tab: env.TabOni, Oni: options.Oni})
 	case options.Project != "":
 		s.navigateWork(options.Project, options.WorkTab, options.Worktree)
-	case options.Teams.Tab != "":
-		s.router.Replace(teamsPlace(options.Teams))
+	case options.Bots.Tab != "":
+		s.router.Replace(botsPlace(options.Bots))
 	case route == protocol.TabSettings:
 		s.router.Replace(settingsPlace(settingspage.Resolve(options.SettingsSection)))
 	case route == protocol.TabLearning:
@@ -308,7 +302,6 @@ func (s *uiShell) persistedPreferences(preferences state.AppPreferences) state.A
 	preferences.SidebarFolded = s.preferences.SidebarFolded
 	preferences.SidePanelOpen = s.preferences.SidePanelOpen
 	preferences.MuteNotices = s.preferences.MuteNotices
-	preferences.HiddenSteps = s.preferences.HiddenSteps
 	preferences.Last = lastPlace(s.router.last)
 	return preferences
 }
@@ -316,7 +309,7 @@ func (s *uiShell) persistedPreferences(preferences state.AppPreferences) state.A
 func (s *uiShell) environment() *env.Env {
 	e := &env.Env{
 		Theme: s.runtime.Theme(), Store: s.runtime.store, Client: s.runtime.client, Overlays: &s.overlay,
-		Navigate: s.navigate, NavigateWork: s.navigateWork, NavigateTeams: s.navigateTeams,
+		Navigate: s.navigate, NavigateWork: s.navigateWork, NavigateBots: s.navigateBots,
 		OpenSettings: s.openSettings, OpenMemory: s.openMemory, OpenOni: s.openOni, Post: s.posts.Post,
 		Class: s.class, PanelOpen: s.preferences.SidePanelOpen, TogglePanel: s.togglePanel,
 		Notify:       func(text string) { s.placards.Push(s.now, text, "") },
@@ -325,15 +318,12 @@ func (s *uiShell) environment() *env.Env {
 		Notices: !s.preferences.MuteNotices, SetNotices: s.setNotices,
 		Desktop: s.desktop,
 	}
-	e.HiddenSteps, e.HideStep = s.preferences.HiddenSteps, s.hideStep
-	// the work page owns the dialog, any page may open it
-	e.NewTeamTask = func(team string) { s.work.Ask(e, team) }
 	return e
 }
 
 func (s *uiShell) page(tab string) env.Page {
-	if teamsTab(tab) {
-		return s.teamsPage(tab)
+	if botsTab(tab) {
+		return s.botsPage(tab)
 	}
 	switch tab {
 	case protocol.TabAsk, protocol.TabAgent:
@@ -504,8 +494,8 @@ func (s *uiShell) applyPlace(place Place) {
 	case env.TabOni:
 		s.oni.Open(place.Oni)
 	default:
-		if teamsTab(place.Tab) {
-			s.teamsPage(place.Tab).Select(e, place.teams())
+		if botsTab(place.Tab) {
+			s.botsPage(place.Tab).Select(e, place.bots())
 		}
 	}
 }
@@ -532,9 +522,9 @@ func normalizeProjectView(view string) string {
 }
 
 // newCurrent runs the key action of the place shown, the rail's button:
-// a new chat, project or team; where a place has none it starts a chat.
+// a new chat, project or bot; where a place has none it starts a chat.
 // keyAction names the rail's key action where the reader is: the page's own
-// new thing on Work and Teams (a project, a dream, a routine), the place's
+// new thing on Work and Bots (a project, a bot, a schedule), the place's
 // otherwise, and nothing on a place without one.
 func (s *uiShell) keyAction() string {
 	current := s.router.Current()
@@ -543,7 +533,7 @@ func (s *uiShell) keyAction() string {
 	if label == "" {
 		return ""
 	}
-	if place == placeWork || place == placeTeams {
+	if place == placeWork || place == placeBots {
 		if own := s.page(current.Tab).NewLabel(); own != "" {
 			return own
 		}
@@ -553,7 +543,7 @@ func (s *uiShell) keyAction() string {
 
 func (s *uiShell) newCurrent(e *env.Env) {
 	current := s.router.Current()
-	if place := placeOf(current); (place == placeWork || place == placeTeams) && s.page(current.Tab).NewLabel() != "" {
+	if place := placeOf(current); (place == placeWork || place == placeBots) && s.page(current.Tab).NewLabel() != "" {
 		s.page(current.Tab).New(e)
 		return
 	}
@@ -565,8 +555,8 @@ func (s *uiShell) newCurrent(e *env.Env) {
 			s.openDestination(protocol.TabProjects)
 		}
 		s.projects.New(e)
-	case placeTeams:
-		s.navigateTeams(env.TeamsPlace{Tab: protocol.TabTeams, Draft: env.DraftTeam})
+	case placeBots:
+		s.navigateBots(env.BotsPlace{Tab: env.TabBots, Draft: env.DraftBot})
 	default:
 		s.chats.New(e)
 	}
@@ -633,24 +623,6 @@ func (s *uiShell) setNotices(on bool) {
 	s.runtime.hub.Invalidate()
 }
 
-// a next step hidden on a team's Overview stays hidden; teams that went take their hidden steps with them
-func (s *uiShell) hideStep(team, step string) {
-	kept := make(map[string][]string, len(s.preferences.HiddenSteps)+1)
-	for _, known := range s.runtime.store.Snapshot().Teams {
-		if steps, ok := s.preferences.HiddenSteps[known.ID]; ok {
-			kept[known.ID] = steps
-		}
-	}
-	for _, hidden := range kept[team] {
-		if hidden == step {
-			return
-		}
-	}
-	kept[team] = append(kept[team], step)
-	s.preferences.HiddenSteps = kept
-	s.runtime.hub.Invalidate()
-}
-
 // ui.open from the daemon, a second launch, the bar or the command line asking the running app to show something
 func (s *uiShell) applyFocus(e *env.Env) {
 	focus := e.Snapshot().Focus
@@ -666,8 +638,8 @@ func (s *uiShell) applyFocus(e *env.Env) {
 		s.navigateWork(focus.Project, focus.View, focus.Worktree)
 		return
 	}
-	if place, ok := focusedTeams(focus); ok {
-		s.navigateTeams(place)
+	if place, ok := focusedBots(focus); ok {
+		s.navigateBots(place)
 		return
 	}
 	if focus.Tab == protocol.TabSettings {

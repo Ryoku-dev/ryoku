@@ -51,6 +51,13 @@ func kuraOutcome(word string) bool {
 	return false
 }
 
+// choiceVerdict also takes the answer to a bot's question: its option's number.
+func choiceVerdict(word string) bool {
+	rest, ok := strings.CutPrefix(word, wire.VerdictChoice)
+	n, err := strconv.Atoi(rest)
+	return ok && err == nil && n >= 1 && n <= wire.BotOptionsMax
+}
+
 var vocabularies = map[string]vocabulary{
 	"activity kind":         {words: []string{"ask", "context", "action", "tool", "use", "control", "model", "kura"}, from: []string{"internal/logbook/activity.go"}},
 	"activity outcome":      {words: []string{"ok", "failed"}, from: []string{"internal/logbook/activity.go"}},
@@ -85,8 +92,8 @@ var vocabularies = map[string]vocabulary{
 		name, ok := strings.CutPrefix(word, "header:")
 		return ok && name != ""
 	}},
-	"provider key state": {words: []string{"none", "stored", "missing", "locked"}, from: []string{"internal/gate/catalog/catalog.go"}},
-	"provider health":    {words: []string{"found", "off", "stopped", "locked", "no key", "resting", "ok"}, from: []string{"internal/gate/providers.go"}},
+	"provider key state": {words: []string{"none", "stored", "missing", "locked", "unbound"}, from: []string{"internal/gate/catalog/catalog.go"}},
+	"provider health":    {words: []string{"found", "off", "stopped", "locked", "no key", "unbound", "resting", "ok"}, from: []string{"internal/gate/providers.go"}},
 	"protocol":           {words: speaks, from: []string{"internal/gate/proto/proto.go"}},
 	"limit span":         {words: []string{"minute", "day", "month"}, from: []string{"internal/gate/ledger/limits.go"}},
 	"limit unit":         {words: []string{"requests", "tokens"}, from: []string{"internal/gate/ledger/limits.go"}},
@@ -96,10 +103,10 @@ var vocabularies = map[string]vocabulary{
 
 	"shield level": {words: []string{wire.ShieldFull, wire.ShieldPartial, wire.ShieldNone}},
 
-	"approval kind":   {words: []string{"tool", "use", "agent"}, from: []string{"internal/approve/broker.go"}},
+	"approval kind":   {words: []string{"tool", "use", "agent", "bot"}, from: []string{"internal/approve/broker.go"}},
 	"approval class":  {words: classes},
 	"approval risk":   {words: []string{"normal", "high"}, from: []string{"internal/approve/broker.go"}},
-	"approval option": {words: verdicts},
+	"approval option": {words: verdicts, also: choiceVerdict},
 	// the broker lists a grant under the class of tool it lets through
 	"grant kind":  {words: classes},
 	"grant scope": {words: []string{wire.VerdictSession, wire.VerdictAlways}},

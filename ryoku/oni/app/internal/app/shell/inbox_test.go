@@ -8,7 +8,6 @@ import (
 	"gioui.org/io/key"
 	"gioui.org/io/semantic"
 
-	"ryoku/oni/app/internal/protocol"
 	"ryoku/oni/wire"
 )
 
@@ -45,12 +44,12 @@ func (s *stage) buttonsIn(bounds image.Rectangle) []string {
 func TestTheInboxFeedStandsInTheOrderOfCare(t *testing.T) {
 	stage := newStage(t, image.Pt(1440, 3000))
 	stage.open("inbox")
-	stage.await("the team's cards arrive", func() bool {
-		_, ok := stage.named(mailRequest)
+	stage.await("the approvals arrive", func() bool {
+		_, ok := stage.named(highRisk)
 		return ok
 	})
 	var order []string
-	for _, title := range []string{highRisk, "Oni wants to read what is on screen in zen.", "Edit settings page", mailRequest, "Breaking alerts"} {
+	for _, title := range []string{highRisk, "Oni wants to read what is on screen in zen.", "Edit settings page"} {
 		order = append(order, title)
 	}
 	y := func(title string) int { return stage.head(title).Min.Y }
@@ -130,49 +129,6 @@ func (s *stage) showsPrefix(prefix string) bool {
 		}
 	}
 	return false
-}
-
-// the words a team would send are shown before it is let go, and no number or folded row sends them
-func TestATeamsMessageIsReadBeforeItIsSent(t *testing.T) {
-	stage := newStage(t, image.Pt(1440, 3000))
-	stage.open("inbox")
-	var words string
-	for _, approval := range stage.runtime.store.Snapshot().Approvals {
-		if approval.Title == mailRequest {
-			words = approval.Detail
-		}
-	}
-	if words == "" {
-		t.Fatal("the demo's mail request carries no words")
-	}
-	stage.await("the request arrives", func() bool {
-		_, ok := stage.named(mailRequest)
-		return ok
-	})
-	folded := stage.head(mailRequest)
-	for _, name := range stage.buttonsIn(folded.Inset(-1)) {
-		if name == "Approve and send" {
-			t.Fatalf("the folded request offers to send; its row holds %v", stage.buttonsIn(folded.Inset(-1)))
-		}
-	}
-	if _, ok := stage.named(words); ok {
-		t.Fatal("the words are on screen before the card is opened")
-	}
-	// a number on a request that sends something opens it instead
-	stage.click(mailRequest)
-	stage.click(mailRequest)
-	stage.press("3", key.Modifiers(0))
-	for _, approval := range stage.runtime.store.Snapshot().Approvals {
-		if approval.Title == mailRequest && approval.Status != protocol.ApprovalPending {
-			t.Fatalf("a number sent the folded request: %+v", approval)
-		}
-	}
-	if _, ok := stage.named(words); !ok {
-		t.Fatalf("the opened request does not show what it would send; on screen: %v", stage.names())
-	}
-	if _, ok := stage.named("Approve and send"); !ok {
-		t.Fatalf("the opened request offers no Approve and send; on screen: %v", stage.names())
-	}
 }
 
 // Always allow leaves a standing grant and a snackbar whose Undo takes it back, with no dialog asked first

@@ -594,15 +594,6 @@ type TeamMemory struct {
 // nothing of the user.
 var DefaultTeamMemory = TeamMemory{Remember: true, CarryReport: true, Suggest: true}
 
-// TeamMemory returns what the team keeps, DefaultTeamMemory for a team made
-// before memory.
-func (t Team) TeamMemory() TeamMemory {
-	if t.Memory == nil {
-		return DefaultTeamMemory
-	}
-	return *t.Memory
-}
-
 // ValidHonchoID reports whether id may name a Honcho workspace, peer or
 // session: letters, digits, - and _, at most 512 of them.
 func ValidHonchoID(id string) bool {

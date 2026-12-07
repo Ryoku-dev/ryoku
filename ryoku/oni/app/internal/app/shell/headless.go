@@ -36,6 +36,12 @@ func (r *runtime) renderPNG(options Options) error {
 	defer anim.SetReduce(r.Theme().Desktop.ReduceMotion)
 
 	shell := newShell(r, options)
+	// the bots live in onid, whose demo stands at the Oni area's moment, so
+	// a picture of them is taken then: today's runs read as today's
+	epoch := storyboardEpoch
+	if options.Bots.Tab != "" {
+		epoch = oniRenderTime
+	}
 	var dirty atomic.Bool
 	dirty.Store(true)
 	remove := r.hub.Add(func() { dirty.Store(true) })
@@ -73,7 +79,7 @@ func (r *runtime) renderPNG(options Options) error {
 	deadline := time.Now().Add(3 * time.Second)
 	for time.Now().Before(deadline) {
 		if dirty.Swap(false) || r.store.Snapshot().Connection != state.Ready {
-			if err := render(storyboardEpoch); err != nil {
+			if err := render(epoch); err != nil {
 				return err
 			}
 		}
@@ -104,7 +110,7 @@ func (r *runtime) renderPNG(options Options) error {
 		return render(now)
 	}
 	if options.Script == "" {
-		if err := settle(storyboardEpoch); err != nil {
+		if err := settle(epoch); err != nil {
 			return err
 		}
 		frame, err := screenshot(window, options.Width, options.Height)
@@ -113,7 +119,7 @@ func (r *runtime) renderPNG(options Options) error {
 		}
 		return writePNG(options.PNG, frame)
 	}
-	if err := settle(storyboardEpoch); err != nil {
+	if err := settle(epoch); err != nil {
 		return err
 	}
 
@@ -136,7 +142,7 @@ func (r *runtime) renderPNG(options Options) error {
 		if rest := elapsed - time.Since(started); rest > 0 {
 			time.Sleep(rest)
 		}
-		now := storyboardEpoch.Add(elapsed)
+		now := epoch.Add(elapsed)
 		if err := render(now); err != nil || !again {
 			return err
 		}

@@ -49,7 +49,7 @@ type Options struct {
 	Worktree        string
 	SettingsSection string
 	Memory          env.MemoryPlace
-	Teams           env.TeamsPlace
+	Bots            env.BotsPlace
 	// Oni is the place inside the Oni area when Route is the area
 	Oni         string
 	ZoomPercent int
@@ -214,6 +214,9 @@ func startRuntime(options Options) (*runtime, error) {
 		if options.PNG != "" && (options.Route == protocol.TabAsk || options.Route == protocol.TabAgent) {
 			r.awaitChats()
 		}
+		if options.PNG != "" && options.Bots.Tab != "" {
+			r.awaitBots(options.Bots)
+		}
 	}
 	// a PNG is one look at one moment; a window follows the desktop for its whole life
 	if options.PNG == "" {
@@ -305,6 +308,26 @@ func (r *runtime) awaitChats() {
 	}
 }
 
+// awaitBots lets a still of the Bots destination or the Inbox picture
+// onid's bots: it waits for the chats link, then for the bots to be read
+// and, when the place names a bot, for that bot in full.
+func (r *runtime) awaitBots(place env.BotsPlace) {
+	r.awaitChats()
+	bots := r.client.Bots()
+	bots.Want(place.Bot)
+	deadline := time.Now().Add(5 * time.Second)
+	for time.Now().Before(deadline) {
+		snap := bots.Snapshot()
+		if snap.Loaded && (!snap.Live || place.Bot == "") {
+			return
+		}
+		if _, ok := snap.Detail(place.Bot); ok && snap.Live {
+			return
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+}
+
 func demoFeatures(options Options) []string {
 	switch options.Route {
 	case protocol.TabAsk:
@@ -326,21 +349,13 @@ func demoFeatures(options Options) []string {
 			return []string{"prompts", "history"}
 		case "agents":
 			return []string{"mcp"}
-		case "teams":
+		case "work":
 			return []string{"diskcare"}
 		case "memory":
 			return []string{"profile"}
 		}
 	case protocol.TabLearning:
 		return []string{protocol.FeatureAutolearn, protocol.FeatureDecisions, protocol.FeatureRules}
-	case protocol.TabDreams:
-		if options.Teams.Team == "dream-research" {
-			return []string{"research"}
-		}
-	case protocol.TabRoutines:
-		if options.Teams.Routine == "routine-personal-ask" {
-			return []string{"schedules"}
-		}
 	}
 	return nil
 }

@@ -11,8 +11,6 @@ import (
 	"time"
 
 	i18n "ryoku-i18n"
-
-	"ryoku/oni/app/internal/protocol"
 )
 
 // Preview counts: how many next runs a preview lists unless asked, and at
@@ -282,19 +280,27 @@ func (s *Schedule) MinInterval() time.Duration {
 	return time.Duration(shortest) * time.Minute
 }
 
+// Forecast is a schedule in words and when it next fires, or why it is not
+// a schedule.
+type Forecast struct {
+	Sentence string
+	Next     []time.Time
+	Error    string
+}
+
 // Preview says a schedule in words and lists its next count runs after
 // from (PreviewCount when count is 0, at most PreviewMax), or says why it is
 // not a schedule.
-func Preview(expr string, from time.Time, count int) protocol.RoutinePreview {
+func Preview(expr string, from time.Time, count int) Forecast {
 	s, err := Parse(expr)
 	if err != nil {
-		return protocol.RoutinePreview{Error: err.Error()}
+		return Forecast{Error: err.Error()}
 	}
 	if count <= 0 {
 		count = PreviewCount
 	}
 	count = min(count, PreviewMax)
-	preview := protocol.RoutinePreview{Sentence: s.Sentence()}
+	preview := Forecast{Sentence: s.Sentence()}
 	at := from
 	for range count {
 		if at = s.Next(at); at.IsZero() {

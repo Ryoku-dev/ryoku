@@ -100,3 +100,18 @@ func TestAPIPortBelowWhatAUserCanBindIsRefused(t *testing.T) {
 		}
 	}
 }
+
+// roundTrip sends settings over the wire and reads them back validated.
+func roundTrip(t *testing.T, s protocol.Settings) protocol.Settings {
+	t.Helper()
+	data, err := json.Marshal(s)
+	if err != nil {
+		t.Fatal(err)
+	}
+	loaded := Defaults()
+	if err := json.Unmarshal(data, &loaded); err != nil {
+		t.Fatal(err)
+	}
+	Validate(&loaded)
+	return loaded
+}

@@ -39,6 +39,8 @@ func TestBotVerbs(t *testing.T) {
 			want: wire.BotAgentArgs{Verb: "present", Args: []string{"--title", "The site", "--file", "index.html"}, Text: "It is built."}, result: agent},
 		{args: []string{"bot", "hire", "Painter", "--why", "drawings", "--", "-"}, stdin: "Draw the pages.", side: wire.SideAgent, op: wire.OpBotAgent,
 			want: wire.BotAgentArgs{Verb: "hire", Args: []string{"Painter", "--why", "drawings"}, Text: "Draw the pages."}, result: agent},
+		{args: []string{"bot", "clear", "morning"}, side: wire.SideAdmin, op: wire.OpBotTaskClear,
+			want: wire.IDArgs{ID: "morning"}, result: wire.BotTaskClearResult{Removed: 2}},
 		{args: []string{"bot", "stop", "morning", "r-1"}, side: wire.SideAdmin, op: wire.OpBotRunStop,
 			want: wire.BotRunRef{ID: "morning", Run: "r-1"}, result: wire.BotRun{ID: "r-1"}},
 		{args: []string{"bot", "templates"}, side: wire.SideAdmin, op: wire.OpBotTemplates, want: wire.Empty{}, result: wire.BotTemplatesResult{}},

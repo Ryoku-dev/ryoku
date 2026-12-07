@@ -52,8 +52,6 @@ type Page struct {
 
 	empty emptyActs
 	panel panel
-	// the teams a suggestion names, read once a frame
-	teams []protocol.Team
 
 	forgetAll memoryui.ForgetAll
 	importing memoryui.Import
@@ -165,7 +163,6 @@ func (p *Page) Content(gtx layout.Context, e *env.Env) layout.Dimensions {
 	th := e.Theme
 	snapshot := e.Snapshot()
 	status := memoryStatus(e)
-	p.teams = snapshot.Teams
 	if p.visit.arrive() {
 		p.rise.Reset()
 	}

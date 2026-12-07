@@ -142,6 +142,7 @@ var Ops = map[string]OpSpec{
 	OpBotInboxDismiss:    {adminOp, DefaultCap},
 	OpBotProposalAccept:  {adminOp, DefaultCap},
 	OpBotTemplates:       {adminOp, DefaultCap},
+	OpBotTaskClear:       {adminOp, DefaultCap},
 	OpBotRunStop:         {adminOp, DefaultCap},
 	OpBotMemoryAdd:       {adminOp, DefaultCap},
 	OpBotMemoryForget:    {adminOp, DefaultCap},

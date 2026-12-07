@@ -116,7 +116,7 @@ func (m *memoryPanel) storedGroup(th *look.Theme, proof string) layout.Widget {
 			return look.Named(gtx, name, func(gtx layout.Context) layout.Dimensions { return button.Layout(gtx, th.Theme) })
 		}
 	}
-	return teamsGroup(th, i18n.T("Stored memories"), "", []look.Setting{
+	return group(th, i18n.T("Stored memories"), "", []look.Setting{
 		{Title: i18n.T("What Ryoni remembers"), Detail: proof, Control: plaque(&m.open, i18n.T("Open memory"))},
 		{
 			Title:   i18n.T("Import from another assistant"),
@@ -301,7 +301,7 @@ func (m *memoryPanel) usingGroup(e *env.Env, settings, stock protocol.MemorySett
 			Control: toggle(i18n.T("Keep sensitive topics"), &m.sensitive, "sensitive"),
 		},
 	}
-	return teamsGroup(th, i18n.T("Using and learning"), "", rows, nil)
+	return group(th, i18n.T("Using and learning"), "", rows, nil)
 }
 
 var learners = []string{protocol.LearnLocal, protocol.LearnLocalFirst, protocol.LearnAny}
@@ -349,7 +349,7 @@ func (m *memoryPanel) modelGroup(e *env.Env, now time.Time, settings protocol.Me
 			},
 		})
 	}
-	return teamsGroup(th, i18n.T("Learning model"), "", rows, nil)
+	return group(th, i18n.T("Learning model"), "", rows, nil)
 }
 
 // what the learner is doing now, as a claim and its proof
@@ -408,7 +408,7 @@ func (m *memoryPanel) fadingGroup(e *env.Env, settings protocol.MemorySettings, 
 			return dimensions
 		},
 	}}
-	return teamsGroup(th, i18n.T("Fading"), "", rows, nil)
+	return group(th, i18n.T("Fading"), "", rows, nil)
 }
 
 func humanBytes(size int64) string {

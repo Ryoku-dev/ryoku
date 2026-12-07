@@ -92,5 +92,5 @@ func (p *Page) profileBlocks(gtx layout.Context, e *env.Env, blocks []layout.Wid
 		}
 		return groupSave(th, &b.save, changed)(gtx)
 	}
-	return spacedBlocks(th, blocks, teamsGroup(th, i18n.T("About you"), "", rows, save))
+	return spacedBlocks(th, blocks, group(th, i18n.T("About you"), "", rows, save))
 }

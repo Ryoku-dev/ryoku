@@ -57,12 +57,6 @@ type Snapshot struct {
 	Notices  []protocol.Notice
 	// Screens are the agent screens that are up, by session.
 	Screens map[string]protocol.ScreenState
-	// Teams are by name, TeamTasks by id, Approvals newest first, Routines by
-	// team then title.
-	Teams     []protocol.Team
-	TeamTasks map[string]protocol.TeamTask
-	Approvals []protocol.Approval
-	Routines  []protocol.Routine
 	// Memory is memory's status, nil when the daemon runs without it;
 	// MemoryChanges are the changes seen so far by id, and MemoryRevision
 	// moves with every memory.changed, so a page showing memories knows to
@@ -114,7 +108,6 @@ type Store struct {
 	focus         protocol.UIOpenParams
 	notices       []protocol.Notice
 	screens       map[string]protocol.ScreenState
-	teamsState    teamsState
 	memoryState   memoryState
 	localState    localState
 	learningState learningState
@@ -138,7 +131,6 @@ func New(invalidate func()) *Store {
 		tasks:       make(map[string][]protocol.TaskInfo),
 		reviews:     make(map[string][]protocol.ReviewComment),
 		gitChanged:  make(map[string]map[uint64]func()),
-		teamsState:  newTeamsState(),
 		memoryState: newMemoryState(),
 		localState:  newLocalState(),
 		invalidate:  invalidate,
@@ -195,7 +187,6 @@ func (s *Store) ApplySnapshot(snapshot protocol.Snapshot) {
 	s.indexes = cloneIndexes(snapshot.Indexes)
 	s.projects = cloneProjects(snapshot.Projects)
 	s.tasks = groupTasks(snapshot.Tasks)
-	s.teamsState.applySnapshotLocked(snapshot)
 	s.memoryState.applySnapshotLocked(snapshot)
 	s.localState.applySnapshotLocked(snapshot)
 	s.screens = make(map[string]protocol.ScreenState, len(snapshot.Screens))
@@ -340,9 +331,6 @@ func (s *Store) Apply(event protocol.Event) error {
 	s.mu.Lock()
 	var err error
 	var listeners []func()
-	if handled, teamsErr := s.teamsState.applyLocked(event); handled {
-		err = teamsErr
-	}
 	if handled, memoryErr := s.memoryState.applyLocked(event); handled {
 		err = memoryErr
 	}
@@ -519,7 +507,6 @@ func (s *Store) Snapshot() Snapshot {
 		result.Screens[id] = screen
 	}
 	s.work.snapshotLocked(&result, s.projects)
-	s.teamsState.snapshotLocked(&result)
 	s.memoryState.snapshotLocked(&result)
 	s.localState.snapshotLocked(&result)
 	for id, progress := range s.progress {

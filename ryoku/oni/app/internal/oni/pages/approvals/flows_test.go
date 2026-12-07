@@ -4,6 +4,7 @@ import (
 	"context"
 	"image"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -99,8 +100,8 @@ func TestAnApprovalOffersOnlyTheAnswersTheDaemonSends(t *testing.T) {
 		Kind: "use", Title: "omp wants to type the password of GitHub into zen", Subject: "Type the password of GitHub into zen",
 		Risk: "normal", Detail: []string{"Window: zen"}, Options: []string{wire.VerdictOnce, wire.VerdictSession, wire.VerdictDeny},
 	})
-	s.await("the approval arrives", func() bool { return len(s.page.waiting.asks) == 4 })
-	group := s.page.waiting.asks[3].name()
+	s.await("the approval arrives", func() bool { return len(s.page.waiting.asks) == s.seeded+1 })
+	group := s.page.waiting.asks[s.seeded].name()
 	s.reach("the new approval", func() (node, bool) { return s.within(group, "Deny", semantic.Button) })
 	if _, ok := s.within(group, "Always allow", semantic.Button); ok {
 		t.Error("an approval that does not offer always shows a plaque for it")
@@ -116,8 +117,8 @@ func TestACallerOutsideASessionIsNotOfferedTheSession(t *testing.T) {
 		Kind: "tool", Class: wire.ClassExec, Title: "Oni wants to run a program.", Subject: "uptime", Risk: "normal",
 		Requester: wire.Requester{Exe: "/usr/bin/ryoni", Pid: 61420},
 	})
-	s.await("the approval arrives", func() bool { return len(s.page.waiting.asks) == 4 })
-	group := s.page.waiting.asks[3].name()
+	s.await("the approval arrives", func() bool { return len(s.page.waiting.asks) == s.seeded+1 })
+	group := s.page.waiting.asks[s.seeded].name()
 	s.reach("the new approval", func() (node, bool) { return s.within(group, "Deny", semantic.Button) })
 	if _, ok := s.within(group, "For this session", semantic.Button); ok {
 		t.Error("a caller with no session is offered an answer for the session")
@@ -136,7 +137,7 @@ func TestWhereAProgramRunsIsSaidWholeHoweverNarrowThePane(t *testing.T) {
 		Kind: "tool", Class: wire.ClassExec, Title: "Oni wants to run a program.", Subject: "pnpm test", Risk: "normal",
 		Detail: []string{where},
 	})
-	s.await("the approval arrives", func() bool { return len(s.page.waiting.asks) == 4 })
+	s.await("the approval arrives", func() bool { return len(s.page.waiting.asks) == s.seeded+1 })
 	line := s.reach("where it runs", func() (node, bool) { return s.control(where, semantic.Unknown) })
 	// a sentence wider than the pane takes the lines it needs: one line's height would mean it was cut
 	one := s.reach("a one-line note", func() (node, bool) { return s.control("The text may be sent to the model.", semantic.Unknown) })
@@ -181,12 +182,14 @@ func TestAnsweringByPointerSendsTheVerdictAndTheApprovalLeaves(t *testing.T) {
 	s := newStage(t, stageOptions{})
 	target := s.store.Snapshot().Pending[1]
 	s.clickWithin(s.page.waiting.asks[1].name(), "Deny")
-	s.await("the approval leaves", func() bool { return !slices.Contains(s.pendingIDs(), target.ID) && len(s.page.waiting.asks) == 2 })
+	s.await("the approval leaves", func() bool {
+		return !slices.Contains(s.pendingIDs(), target.ID) && len(s.page.waiting.asks) == s.seeded-1
+	})
 	if s.shows(target.Subject) {
 		t.Error("the answered approval is still drawn")
 	}
-	if got := s.said("Waiting now"); got != "2" {
-		t.Errorf("the index says %q wait, want 2", got)
+	if got, want := s.said("Waiting now"), strconv.Itoa(s.seeded-1); got != want {
+		t.Errorf("the index says %q wait, want %s", got, want)
 	}
 	if len(s.daemonGrants()) != 5 {
 		t.Error("a denied approval left a grant")
@@ -242,13 +245,13 @@ func TestAnApprovalAnsweredOnTheDesktopLeavesAndANewOneArrives(t *testing.T) {
 	if err := s.admin().Call(bg, wire.OpApprovalsAnswer, wire.ApprovalsAnswerArgs{ID: target.ID, Verdict: wire.VerdictOnce}, nil); err != nil {
 		t.Fatal(err)
 	}
-	s.await("the approval leaves", func() bool { return len(s.page.waiting.asks) == 2 })
+	s.await("the approval leaves", func() bool { return len(s.page.waiting.asks) == s.seeded-1 })
 	s.demo.Arrive()
-	s.await("a new approval arrives", func() bool { return len(s.page.waiting.asks) == 3 })
-	newest := s.store.Snapshot().Pending[2]
+	s.await("a new approval arrives", func() bool { return len(s.page.waiting.asks) == s.seeded })
+	newest := s.store.Snapshot().Pending[s.seeded-1]
 	s.reach("the new approval", func() (node, bool) { return s.control(newest.Subject, semantic.Unknown) })
 	// the oldest keeps the page's one gold action
-	if s.page.waiting.asks[0].choices[0].plaque.Kind == s.page.waiting.asks[2].choices[0].plaque.Kind {
+	if s.page.waiting.asks[0].choices[0].plaque.Kind == s.page.waiting.asks[s.seeded-1].choices[0].plaque.Kind {
 		t.Error("the newest approval took the gold action as well")
 	}
 }
@@ -328,8 +331,8 @@ func TestALongCommandKeepsHeadAndTailInViewAndOpensInPlace(t *testing.T) {
 		s.demo.ArriveWith(wire.Approval{
 			Kind: "tool", Class: wire.ClassExec, Title: "Oni wants to run a program.", Subject: subject, Risk: "high",
 		})
-		s.await("the approval arrives", func() bool { return len(s.page.waiting.asks) == 4 })
-		ask := s.page.waiting.asks[3]
+		s.await("the approval arrives", func() bool { return len(s.page.waiting.asks) == s.seeded+1 })
+		ask := s.page.waiting.asks[s.seeded]
 		group := ask.name()
 		if ask.subject.hidden == 0 {
 			t.Fatalf("at %v a command of %d characters was not folded", size, len(subject))
@@ -420,7 +423,7 @@ func TestANarrowPaneTurnsTheIndexIntoTabs(t *testing.T) {
 		switch {
 		case n.Desc.Class == semantic.Button && strings.HasPrefix(n.Desc.Label, "Waiting now"):
 			tab = n
-		case n.Desc.Label == "3 waiting":
+		case n.Desc.Label == strconv.Itoa(s.seeded)+" waiting":
 			chip = n
 		}
 	}
@@ -602,15 +605,16 @@ func TestKurasGrantsAreListedOnlyWhileKuraIsOpenHere(t *testing.T) {
 		t.Errorf("the plaque asked the window for %v", s.went)
 	}
 	s.store.KuraUnlock(demo.Passphrase, "", nil)
-	s.await("Kura's grants are read", func() bool { return len(s.page.grants.kura) == 3 })
+	s.await("Kura's grants are read", func() bool { return len(s.page.grants.kura) > 0 })
+	kept := len(s.page.grants.kura)
 	if !s.shows("GITHUB_TOKEN at api.github.com") || s.shows("Kura keeps the grants for its own items inside its seal. Unlock Kura to list them here.") {
 		t.Fatalf("an open Kura's grants are not listed: %s", strings.Join(s.names(), " | "))
 	}
-	if got := s.said("Standing grants"); got != "8" {
+	if got, want := s.said("Standing grants"), strconv.Itoa(len(s.daemonGrants())+kept); got != want {
 		t.Errorf("the index says %q grants stand", got)
 	}
 	s.clickBeside("GITHUB_TOKEN at api.github.com", "Take back", semantic.Button)
-	s.await("Kura's grant leaves", func() bool { return len(s.page.grants.kura) == 2 })
+	s.await("Kura's grant leaves", func() bool { return len(s.page.grants.kura) == kept-1 })
 	if s.shows("GITHUB_TOKEN at api.github.com") {
 		t.Error("the grant taken back is still drawn")
 	}
@@ -625,14 +629,16 @@ func TestAKuraGrantSaysWhoItIsFor(t *testing.T) {
 	s := newStage(t, stageOptions{})
 	s.store.KuraUnlock(demo.Passphrase, "", nil)
 	s.await("Kura opens", func() bool { return s.store.Snapshot().KuraOpen })
+	s.await("Kura's grants are read", func() bool { return len(s.page.grants.kura) > 0 })
+	kept := len(s.page.grants.kura)
 	use := s.page.waiting.asks[1]
 	if use.approval.Kind != "use" {
 		t.Fatalf("the second approval is a %s", use.approval.Kind)
 	}
 	s.clickWithin(use.name(), "For this session")
-	s.await("the use is answered", func() bool { return len(s.page.waiting.asks) == 2 })
+	s.await("the use is answered", func() bool { return len(s.page.waiting.asks) == s.seeded-1 })
 	s.click("Standing grants", semantic.Button)
-	s.await("Kura's new grant is read", func() bool { return len(s.page.grants.kura) == 4 })
+	s.await("Kura's new grant is read", func() bool { return len(s.page.grants.kura) == kept+1 })
 	if got := s.said("CLOUDFLARE_API_TOKEN at api.cloudflare.com"); !strings.Contains(got, "for omp") {
 		t.Errorf("the grant says %q and not who it is for", got)
 	}

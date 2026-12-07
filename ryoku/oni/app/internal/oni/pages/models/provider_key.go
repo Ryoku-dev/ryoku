@@ -1,7 +1,6 @@
 package models
 
 import (
-	"net/url"
 	"slices"
 	"strings"
 
@@ -65,22 +64,10 @@ func itemName(p wire.Provider) string {
 	return strings.ToUpper(strings.NewReplacer("-", "_", ".", "_").Replace(p.ID)) + "_API_KEY"
 }
 
-// keyBinding is what lets the Gate use the key: the provider's host and how
-// the key goes onto a request there. It asks first, which the Gate's own
-// requests never wait for, so only an agent that names the key is asked.
+// keyBinding is what lets the Gate use a provider's key: the provider's
+// host and how the key goes onto a request there.
 func keyBinding(p wire.Provider) wire.Binding {
-	binding := wire.Binding{Kind: "host", Host: hostOf(p.BaseURL), Mode: wire.ModeAsk, Methods: []string{}, Attach: wire.Attach{Type: "bearer"}}
-	switch {
-	case p.Auth == "cloudflare":
-		binding.Attach.Type = "cloudflare"
-	case strings.HasPrefix(p.Auth, "header:"):
-		binding.Attach = wire.Attach{Type: "header", Name: strings.TrimPrefix(p.Auth, "header:")}
-	}
-	if u, err := url.Parse(p.BaseURL); err == nil {
-		binding.AllowHTTP = u.Scheme == "http"
-		binding.AllowPrivate = p.AllowPrivate || privateAddress(p.BaseURL)
-	}
-	return binding
+	return gateBinding(p.BaseURL, p.Auth, p.AllowPrivate)
 }
 
 func (k *keyDialog) fail(err error) {
@@ -93,15 +80,20 @@ func (k *keyDialog) store(env *pages.Env, value string) {
 	k.saving, k.err = true, ""
 	p := k.provider
 	name := itemName(p)
-	env.Conn.KuraItems(wire.KuraItemsArgs{Kind: "key"}, func(held wire.KuraItemsResult, err error) {
+	env.Conn.KuraItems(wire.KuraItemsArgs{}, func(held wire.KuraItemsResult, err error) {
 		if err != nil {
 			k.fail(err)
 			return
 		}
 		item := wire.ItemInput{Kind: "key", Name: name, Provider: p.ID, Value: &value, Bindings: []wire.Binding{}}
+		// a variable outside a set answers to the same bare name, and keeps
+		// its kind: a key and such a variable never share a name
 		for _, had := range held.Items {
-			if had.Name == name {
-				item.ID, item.Note, item.Bindings = had.ID, had.Note, had.Bindings
+			if had.Name == name && (had.Kind == "key" || had.Kind == "variable" && had.Set == "") {
+				item.ID, item.Kind, item.Note, item.Bindings = had.ID, had.Kind, had.Note, had.Bindings
+				if had.Kind == "variable" {
+					item.Provider = ""
+				}
 			}
 		}
 		bound := keyBinding(p)

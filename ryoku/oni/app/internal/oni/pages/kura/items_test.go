@@ -455,3 +455,35 @@ func TestARouteOpensATabAnItemOrKuraItself(t *testing.T) {
 	}
 	s.want("Locking")
 }
+
+// A variable takes a host binding as a key does, from an address pasted
+// whole, and the page says what was stored; a refusal stays on screen.
+func TestAVariableIsBoundToAPastedAddressAndThePageSaysSo(t *testing.T) {
+	s := newStage(t, stageOptions{})
+	s.unlock()
+	s.button("DATABASE_URL")
+	bindings := func() []wire.Binding { return s.item(kindVariable, "DATABASE_URL").Bindings }
+	before := len(bindings())
+	s.scrollTo("Where it may be used")
+	s.button("Add a place")
+	s.want("Add a place")
+	s.typeText("https://API.free.ai:443/v1")
+	s.button("Allow")
+	s.button("Add this place")
+	s.await("the place is stored", func() bool { return len(bindings()) == before+1 })
+	added := bindings()[before]
+	if added.Kind != bindHost || added.Host != "api.free.ai" || added.PathPrefix != "" || added.AllowHTTP || added.Mode != wire.ModeAllow || added.Attach.Type != "bearer" {
+		t.Fatalf("the place stored from a pasted address is %+v", added)
+	}
+	if !s.toasted("DATABASE_URL may be used at api.free.ai now.") {
+		t.Fatalf("the page did not say what it stored: %q", s.toasts)
+	}
+
+	s.button("Add a place")
+	s.typeText("not a host!")
+	s.button("Add this place")
+	s.await("the keeper refuses", func() bool { return !s.page.bind.busy && s.page.bind.problem != "" })
+	if !s.shows(s.page.bind.problem) || !s.page.bind.dialog.Open || len(bindings()) != before+1 {
+		t.Fatalf("a refused place is not said on screen, closed the dialog or was stored; there is: %s", strings.Join(s.names(), " | "))
+	}
+}

@@ -212,6 +212,12 @@ func (s *Store) KuraGrantRevoke(id string, done func(error)) {
 	s.kuraDo(wire.OpKuraGrantRevoke, wire.IDArgs{ID: id}, done)
 }
 
+// KuraGrantAdd gives a bot, ahead of its runs, the use of an item for its
+// bindings of one kind.
+func (s *Store) KuraGrantAdd(args wire.KuraGrantAddArgs, done func(wire.KuraGrantsResult, error)) {
+	KuraCall(s, wire.OpKuraGrantAdd, args, done)
+}
+
 func (s *Store) KuraEvents(args wire.EventsArgs, done func(wire.KuraEventsResult, error)) {
 	KuraCall(s, wire.OpKuraEvents, args, done)
 }

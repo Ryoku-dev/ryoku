@@ -25,8 +25,6 @@ const (
 // FeatureIDs lists the optional features stored in Settings.Features.
 var FeatureIDs = []string{
 	"compare",
-	"research",
-	"schedules",
 	"prompts",
 	"enhance",
 	"askwriting",
@@ -41,7 +39,6 @@ var FeatureIDs = []string{
 	"artifacts",
 	"collections",
 	"profile",
-	"setupcards",
 	FeatureMCP,
 	"diskcare",
 	FeatureAutolearn,

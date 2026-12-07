@@ -15,7 +15,7 @@ import (
 )
 
 const (
-	botUsage      = "bot list | show | new | set | pause | resume | copy | delete | restore | export | import | start | runs | run | stop | tasks | give | schedules | schedule | inbox | accept | dismiss | templates | memory | skills | skill | grants | grant | dreams, or from a bot's run: report | ask | task | remember | forget | propose | handoff | dream | hire | release | present"
+	botUsage      = "bot list | show | new | set | pause | resume | copy | delete | restore | export | import | start | runs | run | stop | tasks | clear | give | schedules | schedule | inbox | accept | dismiss | templates | memory | skills | skill | grants | grant | dreams, or from a bot's run: report | ask | task | remember | forget | propose | handoff | dream | hire | release | present"
 	botNewUsage   = "bot new <name> [--template=ID] [--harness=ID] [--model=M] [--mode=read-only|ask|auto] [--soul=-|TEXT]"
 	botMemUsage   = "bot memory add <bot> -- <fact> | memory forget <bot> -- <words> | memory undo <bot> <change>"
 	botSkillUsage = "bot skills <bot> | skill add <bot> <folder> [--name=N] | skill on|off|remove <bot> <name>"
@@ -59,13 +59,13 @@ func botVerb(c *cli, args []string) error {
 			return err
 		}
 		return admin(wire.OpBotList, wire.Empty{})
-	case "show", "pause", "resume", "delete", "restore", "tasks":
+	case "show", "pause", "resume", "delete", "restore", "tasks", "clear":
 		id, err := one("bot " + verb + " <bot>")
 		if err != nil {
 			return err
 		}
 		op := map[string]string{"show": wire.OpBotGet, "pause": wire.OpBotPause, "resume": wire.OpBotResume,
-			"delete": wire.OpBotDelete, "restore": wire.OpBotRestore, "tasks": wire.OpBotTaskList}[verb]
+			"delete": wire.OpBotDelete, "restore": wire.OpBotRestore, "tasks": wire.OpBotTaskList, "clear": wire.OpBotTaskClear}[verb]
 		return admin(op, wire.IDArgs{ID: id})
 	case "new":
 		var a wire.BotCreateArgs

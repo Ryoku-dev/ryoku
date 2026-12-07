@@ -248,11 +248,10 @@ func TestQuietHoursHoldNotices(t *testing.T) {
 		t.Fatalf("cards during quiet hours = %+v", cards)
 	}
 	title := "Night: " + f.cards(wire.BotCardReport)[0].Title
+	// the notice is held after the run's ending, off the lock
+	f.waitFor("a wake at the end of quiet hours", func() bool { return f.lastWake().Equal(at(7, 10, 0, 0)) })
 	if f.noticed(title) {
 		t.Fatal("a notice came during quiet hours")
-	}
-	if w := f.lastWake(); !w.Equal(at(7, 10, 0, 0)) {
-		t.Fatalf("wake = %v, want the end of quiet hours", w)
 	}
 	f.clock.set(at(7, 10, 0, 5))
 	f.bots.Fire()

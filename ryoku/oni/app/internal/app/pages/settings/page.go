@@ -28,7 +28,7 @@ import (
 const (
 	sectionAppearance = iota
 	sectionChats
-	sectionTeams
+	sectionWork
 	sectionMemory
 	sectionSkills
 	sectionSearch
@@ -78,7 +78,6 @@ type Page struct {
 	approvals  look.Select
 	idle       kit.Stepper
 	notices    kit.Toggle
-	teams      teamsPanel
 	memory     memoryPanel
 	skills     skillsPanel
 	prompts    promptsBlock
@@ -153,7 +152,7 @@ func sections() [sectionCount]section {
 	return [sectionCount]section{
 		{"appearance", i18n.T("Appearance"), look.Icon.Show},
 		{"chats", i18n.T("Chats"), look.Icon.Ask},
-		{"teams", i18n.T("Teams"), look.Icon.Teams},
+		{"work", i18n.T("Work"), look.Icon.FolderOpen},
 		{"memory", i18n.T("Memory"), look.Icon.Memory},
 		{"skills", i18n.T("Skills"), look.Icon.Skills},
 		{"search", i18n.T("Search"), look.Icon.Index},

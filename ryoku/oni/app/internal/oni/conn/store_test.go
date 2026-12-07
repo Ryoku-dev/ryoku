@@ -97,7 +97,7 @@ func TestTheStoreFillsFromTheDaemonOnceReady(t *testing.T) {
 	if !snap.Kura.Exists || !snap.Kura.Locked || snap.KuraOpen {
 		t.Fatalf("Kura reads %+v, open %v", snap.Kura, snap.KuraOpen)
 	}
-	if len(snap.Pending) != 3 || len(snap.Activity) == 0 || len(snap.Requests) == 0 {
+	if len(snap.Pending) != 6 || len(snap.Activity) == 0 || len(snap.Requests) == 0 {
 		t.Fatalf("%d approvals wait, %d activity entries, %d requests", len(snap.Pending), len(snap.Activity), len(snap.Requests))
 	}
 	for i := 1; i < len(snap.Activity); i++ {
@@ -115,7 +115,7 @@ func TestEventsKeepTheStoreCurrent(t *testing.T) {
 		t.Fatal(err)
 	}
 	// nobody fetched the list again: the daemon's event is what removes it
-	after := p.until("the answered approval leaves", func(s Snapshot) bool { return len(s.Pending) == 2 })
+	after := p.until("the answered approval leaves", func(s Snapshot) bool { return len(s.Pending) == len(snap.Pending)-1 })
 	for _, approval := range after.Pending {
 		if approval.ID == target {
 			t.Fatal("the answered approval still waits")

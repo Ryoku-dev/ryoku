@@ -439,7 +439,7 @@ func (c *Chats) Serves(method string, params any) bool {
 		if !recast(params, &p) {
 			return false
 		}
-		return p.Project == "" && p.Worktree == "" && p.Team == "" && p.TeamTask == "" && p.Member == "" && p.Task == ""
+		return p.Project == "" && p.Worktree == "" && p.Task == ""
 	case protocol.MSessionList:
 		return false
 	}

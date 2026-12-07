@@ -205,7 +205,7 @@ func (pn *panel) layoutMemory(gtx layout.Context, e *env.Env, status protocol.Me
 	if memory.Status == protocol.MemoryActive {
 		facts = append(facts, look.FactRow{Label: i18n.T("Used"), Value: memoryui.Used(gtx.Now, memory)})
 	}
-	if claim, proof := memoryui.StateWords(gtx.Now, memory, e.Snapshot().Teams); claim != "" {
+	if claim, proof := memoryui.StateWords(gtx.Now, memory); claim != "" {
 		facts = append(facts, look.FactRow{Label: claim, Value: proof})
 	}
 	return layout.Flex{Axis: layout.Vertical}.Layout(gtx,

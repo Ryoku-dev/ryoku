@@ -175,7 +175,7 @@ func (p *Page) mcpBlocks(gtx layout.Context, e *env.Env, blocks []layout.Widget)
 			)
 		}})
 	}
-	return spacedBlocks(th, blocks, teamsGroup(th, i18n.T("MCP servers"), m.err, rows, nil))
+	return spacedBlocks(th, blocks, group(th, i18n.T("MCP servers"), m.err, rows, nil))
 }
 
 func (m *mcpBlock) edit(server protocol.MCPServerInfo) {

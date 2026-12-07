@@ -163,8 +163,8 @@ func searchHint(place railPlace) string {
 		return i18n.T("Search Oni, chats and commands")
 	case placeSettings:
 		return i18n.T("Search settings, chats and commands")
-	case placeTeams:
-		return i18n.T("Search teams, tasks and commands")
+	case placeBots:
+		return i18n.T("Search bots, schedules and commands")
 	}
 	return i18n.T("Search chats, projects and commands")
 }

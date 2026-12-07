@@ -12,15 +12,15 @@ import (
 )
 
 type featuresPanel struct {
-	toggles [24]kit.Toggle
+	toggles [21]kit.Toggle
 }
 
 type appFeature struct {
 	id, name, detail string
 }
 
-func appFeatures() [24]appFeature {
-	return [24]appFeature{
+func appFeatures() [21]appFeature {
+	return [21]appFeature{
 		{"prompts", i18n.T("Prompt library"), i18n.T("Prompts, templates and snippets a slash away in Ask")},
 		{"enhance", i18n.T("Improve my prompt"), i18n.T("Rewrite a draft so it gets a better answer")},
 		{"askwriting", i18n.T("Writing tools in Ask"), i18n.T("Fix, rewrite or change the tone of what you send")},
@@ -34,9 +34,6 @@ func appFeatures() [24]appFeature {
 		{"quote", i18n.T("Ask again about a picture"), i18n.T("Put a picture from a conversation back into your question")},
 		{"mindmap", i18n.T("Mind maps"), i18n.T("Explore and save a mind map drawn in an answer")},
 		{"artifacts", i18n.T("Artifacts"), i18n.T("Preview pages agents make and let them fix what breaks")},
-		{"research", i18n.T("Deep research"), i18n.T("A research dream that ends in a cited report")},
-		{"schedules", i18n.T("Scheduled runs"), i18n.T("Questions, tasks or research on a schedule")},
-		{"setupcards", i18n.T("Setup cards"), i18n.T("Agents pause with clear steps when they need you")},
 		{"mcp", i18n.T("MCP servers"), i18n.T("Your own tool servers, with sign-in and a health check")},
 		{"diskcare", i18n.T("Disk care"), i18n.T("See what agents keep on disk and clear it")},
 		{"profile", i18n.T("About me"), i18n.T("Your name, your work and how you like answers")},
@@ -66,9 +63,9 @@ func featureGroups() [5]featureGroup {
 	return [5]featureGroup{
 		{i18n.T("Ask, optional"), 0, 8},
 		{i18n.T("Answers, optional"), 8, 13},
-		{i18n.T("Agents and teams, optional"), 13, 18},
-		{i18n.T("Memory and search, optional"), 18, 20},
-		{i18n.T("What Ryoni learns"), 20, 24},
+		{i18n.T("Agents, optional"), 13, 15},
+		{i18n.T("Memory and search, optional"), 15, 17},
+		{i18n.T("What Ryoni learns"), 17, 21},
 	}
 }
 

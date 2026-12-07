@@ -79,12 +79,6 @@ type Snapshot struct {
 	Tasks    []TaskInfo    `json:"tasks"`
 	// Screens are the agent screens that are up.
 	Screens []ScreenState `json:"screens,omitempty"`
-	// Teams, their open and recent tasks, pending and recent approvals and
-	// routines.
-	Teams     []Team     `json:"teams,omitempty"`
-	TeamTasks []TeamTask `json:"teamTasks,omitempty"`
-	Approvals []Approval `json:"approvals,omitempty"`
-	Routines  []Routine  `json:"routines,omitempty"`
 	// Memory is memory's status; nil when the daemon runs without memory.
 	Memory *MemoryStatus `json:"memory,omitempty"`
 }
@@ -129,12 +123,6 @@ type SessionNewParams struct {
 	Branch   string `json:"branch,omitempty"`
 	Name     string `json:"name,omitempty"`
 	Task     string `json:"task,omitempty"`
-	// Team, TeamTask and Member bind an Agent session to the team task it
-	// works; Approvals overrides the agent approvals setting for it.
-	Team      string `json:"team,omitempty"`
-	TeamTask  string `json:"teamTask,omitempty"`
-	Member    string `json:"member,omitempty"`
-	Approvals string `json:"approvals,omitempty"`
 	// Temporary keeps the session in memory only: it is never written to
 	// disk, searched or learned from, and ends when it is closed.
 	Temporary bool `json:"temporary,omitempty"`
@@ -720,56 +708,6 @@ type APISettings struct {
 // DefaultAPIPort is where the local API listens unless the setting says otherwise.
 const DefaultAPIPort = 3600
 
-// TeamsSettings are the defaults and limits every team shares.
-type TeamsSettings struct {
-	// MaxRunning is how many team tasks run at once across all teams, 1 to
-	// TeamsMaxRunningMax.
-	MaxRunning int `json:"maxRunning"`
-	// PerTeam is how many tasks one team runs at once unless the team sets
-	// its own Running, 1 to TeamsPerTeamMax and never above MaxRunning.
-	PerTeam int `json:"perTeam"`
-	// Paused holds every team: no task starts and no routine fires while it
-	// is set, whatever each team's own pause says.
-	Paused bool `json:"paused,omitempty"`
-	// RoutinesWake lets a timer start Ryoni at login and while a routine is
-	// on. It is true unless the user turned it off, so it is always written.
-	RoutinesWake bool `json:"routinesWake"`
-	// Defaults are what a new team starts with when it names nothing else.
-	// A member that names no model keeps following Defaults.Model and
-	// Options.
-	Defaults TeamDefaults `json:"defaults"`
-	// ApprovalHours is how long a question waits for the user before it
-	// counts as no, 1 to TeamsApprovalHoursMax.
-	ApprovalHours int `json:"approvalHours"`
-	// QuietHours, when set, holds desktop notifications back between From
-	// and To; what needs the user still waits in the Inbox.
-	QuietHours *QuietHours `json:"quietHours,omitempty"`
-	// Hidden are the user's own paths every team agent sees as empty, written
-	// as given ("~/Private" or absolute), beside what Ryoni always hides:
-	// TeamsAlwaysHidden.
-	Hidden []string `json:"hidden"`
-	// KeepDays is how long finished tasks and their sessions are kept: one
-	// of TeamsKeepDays, 0 keeping them forever.
-	KeepDays int `json:"keepDays"`
-}
-
-// TeamDefaults are what a new team starts with, and the engine of every
-// member that names no model.
-type TeamDefaults struct {
-	// Model is a route or provider/model; empty follows the Agents model
-	// (AgentSettings.Model), else RouteAuto. Options are that model's knobs;
-	// empty follows the Agents options. See ResolveEngine.
-	Model   string            `json:"model,omitempty"`
-	Options map[string]string `json:"options,omitempty"`
-	// Approvals is an Approvals value.
-	Approvals string     `json:"approvals"`
-	Budget    TeamBudget `json:"budget"`
-	// Notify is NotifyAll, NotifyNeeds or NotifyNone.
-	Notify string `json:"notify"`
-	// Memory is what a new team keeps between runs and may know of the user.
-	Memory TeamMemory `json:"memory"`
-}
-
 // QuietHours is a daily window in local time, "HH:MM" each way. To before
 // From crosses midnight.
 type QuietHours struct {
@@ -804,30 +742,6 @@ func ParseClock(value string) (int, bool) {
 	}
 	return clock.Hour()*60 + clock.Minute(), true
 }
-
-// Teams settings defaults and limits.
-const (
-	// DefaultTeamsMaxRunning is how many team tasks run at once by default.
-	DefaultTeamsMaxRunning = 3
-	// TeamsMaxRunningMax keeps team tasks from starving the desktop they
-	// share.
-	TeamsMaxRunningMax = 6
-	// DefaultTeamsPerTeam is how many tasks one team runs at once by default.
-	DefaultTeamsPerTeam = 2
-	// TeamsPerTeamMax is the most tasks one team may run at once.
-	TeamsPerTeamMax = 4
-	// DefaultApprovalHours is how long a question waits by default.
-	DefaultApprovalHours = 24
-	// TeamsApprovalHoursMax is a week.
-	TeamsApprovalHoursMax = 168
-	// TeamsHiddenMax is the most paths the teams settings or one team may
-	// hide.
-	TeamsHiddenMax = 64
-)
-
-// TeamsKeepDays are the values KeepDays may take; 0 keeps every finished
-// task.
-var TeamsKeepDays = []int{0, 30, 90, 365}
 
 // Kinds of secrets every team sandbox hides.
 const (
@@ -935,7 +849,6 @@ type Settings struct {
 	Daemon    DaemonSettings    `json:"daemon"`
 	Index     IndexSettings     `json:"index"`
 	API       APISettings       `json:"api"`
-	Teams     TeamsSettings     `json:"teams"`
 	Providers ProvidersSettings `json:"providers"`
 	Memory    MemorySettings    `json:"memory"`
 	Skills    SkillsSettings    `json:"skills"`
@@ -1014,12 +927,9 @@ type UIOpenParams struct {
 	Project  string `json:"project,omitempty"`
 	View     string `json:"view,omitempty"`
 	Worktree string `json:"worktree,omitempty"`
-	// Team, TeamTask and Routine open Teams mode on one of them; View then
-	// names a team page tab.
-	Team       string             `json:"team,omitempty"`
-	TeamTask   string             `json:"teamTask,omitempty"`
-	Routine    string             `json:"routine,omitempty"`
-	DreamDraft *DreamCreateParams `json:"dreamDraft,omitempty"`
+	// Bot opens the Bots destination on one bot; View then names a tab of
+	// its page.
+	Bot string `json:"bot,omitempty"`
 }
 
 // UIOpenResult reports whether a running app received the request.

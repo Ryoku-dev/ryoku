@@ -48,7 +48,7 @@ func TestThePageShowsAPlanItsStepsAndAHarnessPermission(t *testing.T) {
 		Kind: "tool", Class: wire.ClassInput, Title: "Oni wants to run a plan of 2 steps in zen.", Subject: "ryoni tool plan (2 steps, 4fa1c07b)", Risk: "normal",
 		Detail: []string{"1. Read the window in zen.", "2. Click element 14 in zen.", "Each step reads the window again, and that text may be sent to the model."},
 	})
-	s.await("the plan arrives", func() bool { return len(s.page.waiting.asks) == 4 })
+	s.await("the plan arrives", func() bool { return len(s.page.waiting.asks) == s.seeded+1 })
 	wants(s, "A plan, one answer for every step")
 	wants(s, "1. Read the window in zen.")
 	wants(s, "2. Click element 14 in zen.")
@@ -58,8 +58,8 @@ func TestThePageShowsAPlanItsStepsAndAHarnessPermission(t *testing.T) {
 		Detail:  []string{"Run the build", "/home/ana/Work/ryoku-site"},
 		Options: []string{wire.VerdictOnce, wire.VerdictSession, wire.VerdictAlways, wire.VerdictDeny},
 	})
-	s.await("the permission arrives", func() bool { return len(s.page.waiting.asks) == 5 })
-	group := s.page.waiting.asks[4].name()
+	s.await("the permission arrives", func() bool { return len(s.page.waiting.asks) == s.seeded+2 })
+	group := s.page.waiting.asks[s.seeded+1].name()
 	s.reach("the permission", func() (node, bool) { return s.within(group, "Deny", semantic.Button) })
 	wants(s, "A harness's permission")
 	wants(s, "Oni does not judge a harness's own commands.")

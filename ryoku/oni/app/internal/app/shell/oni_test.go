@@ -18,7 +18,6 @@ import (
 	onidemo "ryoku/oni/app/internal/oni/demo"
 	"ryoku/oni/app/internal/oni/launch"
 	"ryoku/oni/app/internal/oni/pages"
-	"ryoku/oni/app/internal/protocol"
 )
 
 // oniStage is the window open on the Oni area at a route, on the Oni demo.
@@ -207,9 +206,9 @@ func TestARouteOpensItsOniPageAndPlace(t *testing.T) {
 	s.open("ask")
 	s.open("oni")
 	s.onOni("approvals/grants")
-	// the ledger is Ryoni's team record, not Oni's activity
+	// the ledger is the bots' runs now, not Oni's activity
 	s.open("ledger")
-	if s.workspaceTab() != protocol.TabActivity {
+	if s.workspaceTab() != env.TabRuns {
 		t.Fatalf("ledger opened %q", s.workspaceTab())
 	}
 }

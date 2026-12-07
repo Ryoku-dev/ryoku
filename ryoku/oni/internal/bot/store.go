@@ -4,6 +4,7 @@ import (
 	"crypto/rand"
 	"encoding/hex"
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"slices"
@@ -192,6 +193,12 @@ func normalize(rec *wire.Bot) {
 	if rec.ApprovalHours <= 0 {
 		rec.ApprovalHours = wire.BotApprovalHours
 	}
+	if rec.Running == 0 {
+		rec.Running = 1
+	}
+	if rec.Budget.WarnPercent == 0 {
+		rec.Budget.WarnPercent = wire.BotWarnPercent
+	}
 	if rec.Tools == nil {
 		rec.Tools = map[string]string{}
 	}
@@ -245,6 +252,12 @@ func (b *Bots) check(rec *wire.Bot) error {
 	}
 	if b := rec.Budget; b.MonthTokens < 0 || b.TaskTurns < 0 || b.TaskTurns > 200 || b.TaskMinutes < 0 || b.TaskMinutes > 1440 {
 		return invalid("A bot's limits are at most 200 turns and 1440 minutes a task, and none is negative.")
+	}
+	if w := rec.Budget.WarnPercent; w < 1 || w > 100 {
+		return invalid("A bot is told of its spend at 1 to 100 percent of its month.")
+	}
+	if rec.Running < 1 || rec.Running > wire.BotRunningMax {
+		return invalid(fmt.Sprintf("A bot works 1 to %d tasks at once.", wire.BotRunningMax))
 	}
 	if err := b.checkFolders(rec); err != nil {
 		return err

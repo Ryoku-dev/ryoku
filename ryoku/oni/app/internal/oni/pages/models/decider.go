@@ -47,15 +47,19 @@ type deciderPane struct {
 	// filled is the settings the form fields were last filled from
 	filled *wire.GateDeciderSettings
 
-	mode      kit.Segmented
-	kind      kit.Segmented
-	url       kit.TextField
-	model     kit.TextField
-	key       kit.TextField
-	server    kit.TextField
-	file      kit.TextField
-	typesafe  kit.Plaque
-	kura      kit.Plaque
+	mode     kit.Segmented
+	kind     kit.Segmented
+	url      kit.TextField
+	model    kit.TextField
+	key      kit.TextField
+	server   kit.TextField
+	file     kit.TextField
+	typesafe kit.Plaque
+	kura     kit.Plaque
+	// bindAct lets the Gate send the decider's key to its host
+	bindAct   widgets.Opener
+	bind      gateBind
+	rebind    recheck
 	save      widgets.Opener
 	saving    bool
 	saveErr   string
@@ -86,6 +90,9 @@ func (p *deciderPane) want(gtx layout.Context, env *pages.Env, d *data) {
 	busy := p.loaded && (p.value.Runtime.Starting || p.downloading != "")
 	if busy && !p.loading {
 		gtx.Execute(op.InvalidateCmd{At: gtx.Now.Add(time.Second)})
+	}
+	if p.rebind.due(gtx) {
+		p.seen = ""
 	}
 	if p.loading || p.loaded && p.seen == d.seen && !busy {
 		return
@@ -270,6 +277,15 @@ func (p *deciderPane) update(gtx layout.Context, env *pages.Env) {
 	if p.kura.Clicked(gtx) {
 		env.Navigate(pages.Kura, "")
 	}
+	p.bindAct.Busy = p.bind.busy
+	if p.bindAct.Clicked(gtx) && p.value.KeyState == keyUnbound {
+		s := p.value.Settings
+		p.bind.press(gtx, env, s.Key, gateBinding(s.URL, "bearer", false), &p.bindAct.Clickable, p.bindAct.Anchor(), func() {
+			p.seen = ""
+			p.rebind.after(env.Now())
+		})
+	}
+	p.bind.Layout(gtx, env)
 	missing, focus := p.waiting()
 	if p.save.Clicked(gtx) && !p.saving && !p.need.holds(gtx, missing, focus) {
 		p.submit(env)
@@ -409,6 +425,22 @@ func (p *deciderPane) kindSection(gtx layout.Context, env *pages.Env) layout.Dim
 		parts = append(parts, func(gtx layout.Context) layout.Dimensions {
 			return spread(gtx, th, say(i18n.Tf("Kura holds no item called %s yet.", k)), func(gtx layout.Context) layout.Dimensions { return p.kura.Layout(gtx, th) })
 		})
+	}
+	if s := p.value.Settings; s.Key != "" && p.form().Key == s.Key && p.form().URL == s.URL && p.value.KeyState == keyUnbound {
+		p.bindAct.Kind, p.bindAct.Small, p.bindAct.Icon, p.bindAct.Label = kit.PlaqueGold, true, iconKey, bindOffer(s.Key, s.URL)
+		parts = append(parts,
+			say(i18n.Tf("Kura holds %s, but it is not bound to %s, so the Gate may not send it to the decider.", s.Key, hostOf(s.URL))),
+			func(gtx layout.Context) layout.Dimensions {
+				gtx.Constraints.Min = image.Point{}
+				return p.bindAct.Layout(gtx, th)
+			},
+			func(gtx layout.Context) layout.Dimensions {
+				if p.bind.dialog.Open {
+					return layout.Dimensions{}
+				}
+				return problem(gtx, th, p.bind.err)
+			},
+		)
 	}
 	parts = append(parts,
 		func(gtx layout.Context) layout.Dimensions { return wanted(gtx, th, p.need.said(missing)) },

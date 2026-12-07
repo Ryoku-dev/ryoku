@@ -2,6 +2,7 @@ package shell
 
 import (
 	"image"
+	"ryoku/oni/app/internal/app/env"
 	"slices"
 	"testing"
 	"time"
@@ -99,11 +100,11 @@ func TestPaneArrivesForAnotherDestinationProjectOrSection(t *testing.T) {
 	if overview.arrival() != changes.arrival() || overview.arrival() == other.arrival() {
 		t.Fatal("a project's views must share an arrival that another project does not")
 	}
-	crew := Place{Tab: protocol.TabTeams, Team: "team-research", TeamView: "overview"}
-	spend := Place{Tab: protocol.TabTeams, Team: "team-research", TeamView: "spend"}
-	mail := Place{Tab: protocol.TabTeams, Team: "team-mail"}
-	if crew.arrival() != spend.arrival() || crew.arrival() == mail.arrival() || crew.key() == mail.key() {
-		t.Fatal("a team's views must share an arrival and a key that another team does not")
+	overviewOf := Place{Tab: env.TabBots, Bot: "research-desk", BotView: env.BotOverview}
+	mind := Place{Tab: env.TabBots, Bot: "research-desk", BotView: env.BotMind}
+	mail := Place{Tab: env.TabBots, Bot: "mail-desk"}
+	if overviewOf.arrival() != mind.arrival() || overviewOf.arrival() == mail.arrival() || overviewOf.key() == mail.key() {
+		t.Fatal("a bot's views must share an arrival and a key that another bot does not")
 	}
 	skills := Place{Tab: protocol.TabLearning, SettingsSection: "skills"}
 	rules := Place{Tab: protocol.TabLearning, SettingsSection: "rules"}

@@ -13,6 +13,7 @@ import (
 	"ryoku/oni/app/internal/app/desktop"
 	"ryoku/oni/app/internal/app/pages/chats"
 	"ryoku/oni/app/internal/app/state"
+	"ryoku/oni/app/internal/protocol"
 )
 
 // follows the store, not the frames: a window nobody looks at draws none
@@ -24,8 +25,6 @@ type attention struct {
 	mu     sync.Mutex
 	last   map[string]chats.Standing
 	primed bool
-	// pending approvals and unread reports already seen, by id
-	asked, reported map[string]bool
 }
 
 // the first call only takes stock, what was already so when the app started is not news
@@ -35,9 +34,6 @@ func (a *attention) notices(snapshot state.Snapshot) []desktop.Notice {
 	now := chats.Standings(snapshot)
 	before, primed := a.last, a.primed
 	a.last, a.primed = now, snapshot.Connection == state.Ready
-	asked, reported := teamsStanding(snapshot)
-	askedBefore, reportedBefore := a.asked, a.reported
-	a.asked, a.reported = asked, reported
 	if !primed {
 		return nil
 	}
@@ -61,7 +57,13 @@ func (a *attention) notices(snapshot state.Snapshot) []desktop.Notice {
 		}
 		notices = append(notices, notice)
 	}
-	return append(notices, teamsNotices(snapshot, askedBefore, reportedBefore)...)
+	return notices
+}
+
+// a press on a notice opens the chat it told about; a bot's notices are
+// onid's own and open what they name themselves
+func (s *uiShell) openNotice(key string) {
+	s.navigate(protocol.TabAgent, key)
 }
 
 // runs on the connection goroutine after every change

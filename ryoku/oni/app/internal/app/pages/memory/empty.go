@@ -35,8 +35,8 @@ func (acts *emptyActs) handle(gtx layout.Context, e *env.Env, p *Page) {
 	if acts.projects.Clicked(gtx) {
 		e.Navigate(protocol.TabProjects, "")
 	}
-	if acts.teams.Clicked(gtx) && e.NavigateTeams != nil {
-		e.NavigateTeams(env.TeamsPlace{Tab: protocol.TabTeams})
+	if acts.teams.Clicked(gtx) && e.NavigateBots != nil {
+		e.NavigateBots(env.BotsPlace{Tab: env.TabBots})
 	}
 	if acts.clear.Clicked(gtx) {
 		p.search.SetText("")
@@ -146,7 +146,7 @@ func (p *Page) layoutListEmpty(gtx layout.Context, e *env.Env) layout.Dimensions
 	case p.place.Filter == env.MemoryTeams:
 		empty.Title = i18n.T("No team memories yet")
 		empty.Body = i18n.T("What a team learns between its runs shows here.")
-		empty.Actions = []*kit.Plaque{acts.plaque(&acts.teams, kit.PlaqueTonal, i18n.T("Open Teams"))}
+		empty.Actions = []*kit.Plaque{acts.plaque(&acts.teams, kit.PlaqueTonal, i18n.T("Open Bots"))}
 	case p.place.Filter == env.MemorySuggested:
 		empty.Title = i18n.T("Nothing waiting")
 		empty.Body = i18n.T("Suggestions from teams and imports wait here for you.")

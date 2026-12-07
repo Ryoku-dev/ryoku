@@ -26,7 +26,7 @@ func TestProjectFlagsOpenTheProject(t *testing.T) {
 		t.Fatalf("default project launch = %#v", got)
 	}
 	got = target("work/task-6f1c2a9e", "", "", "hyperion", "", "")
-	if got.Tab != protocol.TabProjects || got.Teams.Task != "" {
+	if got.Tab != protocol.TabProjects || got.Bots.Task != "" {
 		t.Fatalf("a named project kept the Teams place: %#v", got)
 	}
 }
@@ -67,17 +67,23 @@ func TestASessionNamedAloneOpensInItsOwnDestination(t *testing.T) {
 	}
 }
 
-func TestTeamsRoutesOpenTheirPlace(t *testing.T) {
-	got := target("teams/team-research/spend", "", "", "", "", "")
-	if got.Tab != protocol.TabTeams || got.Teams.Team != "team-research" || got.Teams.View != "spend" {
+// The Teams routes it replaced open the Bots destination; work still opens
+// the Work place's projects.
+func TestOldTeamsRoutesOpenTheBots(t *testing.T) {
+	got := target("teams/mail-desk/mind", "", "", "", "", "")
+	if got.Tab != env.TabBots || got.Bots.Bot != "mail-desk" || got.Bots.View != env.BotMind {
 		t.Fatalf("team route = %#v", got)
 	}
-	if got := target("work/task-6f1c2a9e", "", "", "", "", ""); got.Tab != protocol.TabWork || got.Teams.Task != "task-6f1c2a9e" {
+	for route, tab := range map[string]string{"routines": env.TabSchedules, "ledger": env.TabRuns, "dreams": env.TabBots, "bots": env.TabBots} {
+		if got := target(route, "", "", "", "", ""); got.Tab != tab || got.Bots.Tab != tab {
+			t.Errorf("route %q = %#v, want the %s tab", route, got, tab)
+		}
+	}
+	if got := target("work/task-6f1c2a9e", "", "", "", "", ""); got.Tab != protocol.TabProjects {
 		t.Fatalf("work route = %#v", got)
 	}
-	// the team ledger is Ryoni's; Activity alone is Oni's
-	if got := target("ledger", "", "", "", "", ""); got.Tab != protocol.TabActivity || got.Teams.Tab != protocol.TabActivity {
-		t.Fatalf("ledger route = %#v", got)
+	if got := target("runs/mail-desk/run-1", "", "", "", "", ""); got.Bots.Bot != "mail-desk" || got.Bots.Run != "run-1" {
+		t.Fatalf("run route = %#v", got)
 	}
 }
 

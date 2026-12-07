@@ -241,10 +241,10 @@ func (s *uiShell) commands(e *env.Env) []paletteAction {
 		action(look.Icon.Undo, i18n.T("Reset zoom"), "Ctrl 0", func() { s.changeZoom(0) }),
 	}
 	// the first four are what an empty search offers, so the commands of where the reader is lead
-	if placeOf(s.router.Current()) == placeTeams {
-		return slices.Concat(s.teamsCommands(e), ryoni, shared)
+	if placeOf(s.router.Current()) == placeBots {
+		return slices.Concat(s.botsCommands(), ryoni, shared)
 	}
-	return slices.Concat(ryoni, s.teamsCommands(e), shared)
+	return slices.Concat(ryoni, s.botsCommands(), shared)
 }
 
 func (s *uiShell) recentPlaces(e *env.Env) []paletteAction {
@@ -287,8 +287,8 @@ func (s *uiShell) placeAction(e *env.Env, place Place) (paletteAction, bool) {
 		return paletteAction{icon: look.Icon.Settings, label: title, kind: i18n.T("Page"),
 			group: placeSettings.label(), crumb: look.Crumb(placeSettings.label(), title), run: func() { s.router.Push(place) }}, true
 	}
-	if teamsTab(place.Tab) {
-		return s.teamsPlaceAction(snapshot, place)
+	if botsTab(place.Tab) {
+		return s.botsPlaceAction(e, place)
 	}
 	if place.Tab == env.TabOni && place.Oni != "" {
 		page, _, _ := strings.Cut(place.Oni, "/")
@@ -332,8 +332,7 @@ func (s *uiShell) places(e *env.Env) []paletteAction {
 	actions := make([]paletteAction, 0, len(snapshot.Order)+len(snapshot.Projects)*4+14)
 	actions = append(actions, s.pageActions()...)
 	for _, id := range snapshot.Order {
-		// a team's sessions are reached through its tasks
-		if info, ok := snapshot.Sessions[id]; ok && info.Team == "" {
+		if info, ok := snapshot.Sessions[id]; ok {
 			actions = append(actions, s.sessionAction(info))
 		}
 	}
@@ -353,5 +352,5 @@ func (s *uiShell) places(e *env.Env) []paletteAction {
 			})
 		}
 	}
-	return append(actions, s.teamsPlaces(snapshot)...)
+	return append(actions, s.botsPlaces(e)...)
 }

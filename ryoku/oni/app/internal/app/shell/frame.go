@@ -248,7 +248,7 @@ func (s *uiShell) layoutHead(gtx layout.Context, e *env.Env, place Place) int {
 	th := e.Theme
 	at := placeOf(place)
 	switch {
-	case at == placeWork || at == placeTeams:
+	case at == placeWork || at == placeBots:
 		tabs := at.tabs()
 		if index, ok := s.placeBar.Changed(); ok && index < len(tabs) {
 			s.openTab(tabs[index])

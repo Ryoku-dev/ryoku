@@ -1,11 +1,13 @@
 // Package inbox is the one place that says what is blocked on the reader:
-// the approvals Oni waits on, the questions harnesses ask in chats and what
-// teams ask, in one feed of cards of one shape. The answer goes straight to
-// whoever asked.
+// the approvals Oni waits on, the questions harnesses ask in chats, what
+// bots ask and tell, and what memory suggests keeping, in one feed of cards
+// of one shape. The answer goes straight to whoever asked.
 package inbox
 
 import (
+	"context"
 	"image"
+	"strconv"
 	"time"
 
 	"gioui.org/io/event"
@@ -55,7 +57,7 @@ type Page struct {
 
 	needs       teamsui.NeedCards
 	suggestions teamsui.Suggestions
-	teamNeeds   []teamsui.Need
+	memoryNeeds []teamsui.Need
 	attached    map[string]bool
 
 	receipts []receipt
@@ -64,7 +66,7 @@ type Page struct {
 	rules   map[string]string
 	rulesAt bool
 
-	// reveal is a team task whose request opens on the next frame
+	// reveal is a bot whose cards open on the next frame
 	reveal string
 
 	empty kit.Plaque
@@ -86,11 +88,12 @@ type receipt struct {
 
 func New() *Page { return &Page{needs: teamsui.NeedCards{Quiet: true, Bare: true}} }
 
-// Select opens what a Teams place names: the request a task waits on.
-func (p *Page) Select(e *env.Env, place env.TeamsPlace) {
+// Select opens the feed, with a bot's cards open when the place names one.
+func (p *Page) Select(e *env.Env, place env.BotsPlace) {
 	p.arrive = true
-	if place.Task != "" {
-		p.reveal = place.Task
+	if place.Bot != "" {
+		p.reveal = place.Bot
+		p.filter.Selected = filterBots
 	}
 }
 
@@ -156,7 +159,7 @@ func (p *Page) Content(gtx layout.Context, e *env.Env) layout.Dimensions {
 	items := p.collect(e)
 	if p.reveal != "" {
 		for _, it := range items {
-			if it.need != nil && it.need.Approval != nil && it.need.Approval.Task == p.reveal || it.need != nil && it.need.Task != nil && it.need.Task.ID == p.reveal {
+			if it.bot == p.reveal {
 				p.setOpen(it.key, true)
 			}
 		}
@@ -169,13 +172,10 @@ func (p *Page) Content(gtx layout.Context, e *env.Env) layout.Dimensions {
 
 	counts := [4]int{len(items)}
 	for _, it := range items {
-		switch it.kind {
-		case kindApproval:
-			counts[filterApprovals]++
-		case kindQuestion:
-			counts[filterQuestions]++
-		case kindTeam:
-			counts[filterTeam]++
+		for filter := filterApprovals; filter <= filterBots; filter++ {
+			if it.matches(filter) {
+				counts[filter]++
+			}
 		}
 	}
 	if index, ok := p.filter.Changed(); ok {
@@ -206,7 +206,7 @@ func (p *Page) Content(gtx layout.Context, e *env.Env) layout.Dimensions {
 	foot := gtx.Dp(34)
 	look.Place(gtx, image.Rect(inset, size.Y-foot, size.X-inset, size.Y), func(gtx layout.Context) layout.Dimensions {
 		return layout.W.Layout(gtx, kit.RawText(th.Theme, th.T.Caption, th.R.Fg3,
-			i18n.T("J K  move     1 2 3  answer     Enter  open where it came from     An approval nobody answers counts as denied after 90 s.")))
+			i18n.T("J K  move     1 2 3  answer     Enter  open where it came from     An approval nobody answers counts as denied after 90 s; a bot's waits its own hours.")))
 	})
 
 	feed := image.Rect(0, top, size.X, size.Y-foot)
@@ -229,7 +229,7 @@ func (p *Page) layoutHead(gtx layout.Context, e *env.Env, counts [4]int, total i
 	width := gtx.Constraints.Max.X
 	p.filter.Labels = []string{
 		i18n.Tf("All %d", counts[filterAll]), i18n.Tf("Approvals %d", counts[filterApprovals]),
-		i18n.Tf("Questions %d", counts[filterQuestions]), i18n.Tf("Team %d", counts[filterTeam]),
+		i18n.Tf("Questions %d", counts[filterQuestions]), i18n.Tf("Bots %d", counts[filterBots]),
 	}
 	filterCall, filterDims := measure(gtx, func(gtx layout.Context) layout.Dimensions {
 		gtx.Constraints.Max.X = min(gtx.Dp(420), width/2)
@@ -352,7 +352,7 @@ func (p *Page) layoutReceipt(gtx layout.Context, e *env.Env, r *receipt) layout.
 
 func (p *Page) layoutEmpty(gtx layout.Context, e *env.Env, filtered bool) layout.Dimensions {
 	empty := kit.Empty{Icon: look.Icon.Inbox, Title: i18n.T("Nothing is waiting"),
-		Body: i18n.T("When Oni, a harness in a chat or a team needs your answer, it shows here and in the rail.")}
+		Body: i18n.T("When Oni, a harness in a chat or a bot needs your answer, it shows here and in the rail.")}
 	if filtered {
 		p.empty.Kind, p.empty.Label = kit.PlaqueTonal, i18n.T("Show everything")
 		if p.empty.Clicked(gtx) {
@@ -576,29 +576,76 @@ func (p *Page) answerChat(e *env.Env, it item, option protocol.PermissionOption,
 	})
 }
 
-func (p *Page) decideTeam(e *env.Env, it item, decision, line string) {
-	if it.need == nil || it.need.Approval == nil {
+// chooseBot answers a bot's question with its option n, from 1; the bot's
+// parked run goes on with that choice.
+func (p *Page) chooseBot(e *env.Env, it item, n int) {
+	if n < 1 || n > len(it.choices) {
+		return
+	}
+	p.answerOni(e, it, wire.VerdictChoice+strconv.Itoa(n), i18n.Tf("You chose %s: %s", it.choices[n-1], it.title))
+}
+
+// botsCall runs one bot op away from the frame; a refusal is said at the
+// foot of the pane.
+func botsCall(e *env.Env, op string, args any, done func()) {
+	bots := e.Client.Bots()
+	go func() {
+		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+		defer cancel()
+		err := bots.Call(ctx, op, args, nil)
+		e.Post(func() {
+			if err != nil {
+				e.Notify(err.Error())
+			} else if done != nil {
+				done()
+			}
+		})
+	}()
+}
+
+// dismissBot marks a bot's card read; it leaves the feed.
+func (p *Page) dismissBot(e *env.Env, it item, line string) {
+	if it.botCard == nil {
 		return
 	}
 	p.answered(it, line)
-	params := protocol.ApprovalDecideParams{ID: it.need.Approval.ID, Decision: decision}
-	e.Call(protocol.MTeamsApprovalDecide, params, new(protocol.Approval), func(err error) {
-		if err != nil {
-			e.Notify(err.Error())
-		}
+	botsCall(e, wire.OpBotInboxDismiss, wire.IDArgs{ID: it.botCard.ID}, nil)
+}
+
+// acceptProposal makes what a bot proposed: a schedule arrives switched
+// off, a bot arrives paused.
+func (p *Page) acceptProposal(e *env.Env, it item) {
+	if it.botCard == nil || it.botCard.Proposal == nil {
+		return
+	}
+	p.answered(it, i18n.Tf("Created: %s", it.title))
+	botsCall(e, wire.OpBotProposalAccept, wire.IDArgs{ID: it.botCard.ID}, func() {
+		e.Notify(i18n.T("Created. It stays off until you turn it on."))
 	})
 }
 
-func (p *Page) chooseTeam(e *env.Env, it item, option string) {
-	if it.need == nil || it.need.Approval == nil {
+// limitStep rounds a raised limit up to a figure that reads at a glance.
+const limitStep = 100_000
+
+// raiseLimit lets a bot that stopped at its monthly limit work again with
+// half as much more.
+func (p *Page) raiseLimit(e *env.Env, it item) {
+	if it.botCard == nil {
 		return
 	}
-	p.answered(it, i18n.Tf("You chose %s", option))
-	params := protocol.ApprovalDecideParams{ID: it.need.Approval.ID, Decision: protocol.DecideChoose, Choice: option}
-	e.Call(protocol.MTeamsApprovalDecide, params, new(protocol.Approval), func(err error) {
-		if err != nil {
-			e.Notify(err.Error())
-		}
+	bot, ok := e.Client.Bots().Snapshot().Bot(it.bot)
+	if !ok {
+		return
+	}
+	base := max(bot.Budget.MonthTokens, limitStep)
+	budget := bot.Budget
+	budget.MonthTokens = (base + (base+1)/2 + limitStep - 1) / limitStep * limitStep
+	p.answered(it, i18n.Tf("Raised the limit: %s", it.title))
+	card := it.botCard.ID
+	botsCall(e, wire.OpBotUpdate, wire.BotUpdateArgs{ID: bot.ID, Budget: &budget}, func() {
+		botsCall(e, wire.OpBotResume, wire.IDArgs{ID: bot.ID}, func() {
+			botsCall(e, wire.OpBotInboxDismiss, wire.IDArgs{ID: card}, nil)
+		})
 	})
 }
 
@@ -609,6 +656,10 @@ func (p *Page) openSource(e *env.Env, it item) {
 		session = it.oni.Requester.Session
 	}
 	switch {
+	case it.botCard != nil && it.botCard.Run != "":
+		e.NavigateBots(env.BotsPlace{Tab: env.TabRuns, Bot: it.bot, Run: it.botCard.Run})
+	case it.bot != "":
+		e.NavigateBots(env.BotsPlace{Tab: env.TabBots, Bot: it.bot, View: env.BotOverview})
 	case session != "" && e.Snapshot().Sessions[session].ID != "":
 		tab := protocol.TabAgent
 		if kind, ok := protocol.KindOfSession(session); ok && kind == protocol.KindAsk {
@@ -617,11 +668,65 @@ func (p *Page) openSource(e *env.Env, it item) {
 		e.Navigate(tab, session)
 	case it.oni != nil && e.OpenOni != nil:
 		e.OpenOni("activity")
-	case it.need != nil && it.need.Approval != nil && it.need.Approval.Task != "":
-		teamsui.OpenTask(e, it.need.Approval.Task)
-	case it.need != nil && it.need.Task != nil:
-		teamsui.OpenTask(e, it.need.Task.ID)
-	case it.need != nil && it.need.Approval != nil && it.need.Approval.Team != "":
-		e.NavigateTeams(env.TeamsPlace{Tab: protocol.TabTeams, Team: it.need.Approval.Team})
+	case it.need != nil && len(it.need.Memories) > 0 && e.OpenMemory != nil:
+		e.OpenMemory(env.MemoryPlace{Filter: env.MemorySuggested})
 	}
+}
+
+// BotWaits says how many cards one bot has waiting on the reader.
+func (p *Page) BotWaits(e *env.Env, bot string) int { return len(p.botItems(e, bot)) }
+
+// LayoutBot draws what one bot waits on the reader for, open: the same
+// cards the feed shows, answered here or there. It draws nothing when the
+// bot waits on nothing.
+func (p *Page) LayoutBot(gtx layout.Context, e *env.Env, bot string) layout.Dimensions {
+	items := p.botItems(e, bot)
+	// an answer's receipt only stands in the feed; here the card simply goes
+	kept := p.receipts[:0]
+	for _, r := range p.receipts {
+		if gtx.Now.Sub(r.at) < 2*receiptLife || !r.set {
+			kept = append(kept, r)
+		}
+	}
+	p.receipts = kept
+	width := gtx.Constraints.Max.X
+	y, gap := 0, gtx.Dp(8)
+	for _, it := range items {
+		if p.answering(it.key) {
+			continue
+		}
+		child := gtx
+		child.Constraints = layout.Constraints{Max: image.Pt(width, 1<<16)}
+		call, dims := measure(child, func(gtx layout.Context) layout.Dimensions {
+			return p.layoutCard(gtx, e, p.card(it.key), it, p.isOpen(it.key, true), false)
+		})
+		if y > 0 {
+			y += gap
+		}
+		place(gtx, image.Pt(0, y), call)
+		y += dims.Size.Y
+	}
+	return layout.Dimensions{Size: image.Pt(width, y)}
+}
+
+// botItems are one bot's questions and unread cards, as the feed orders them.
+func (p *Page) botItems(e *env.Env, bot string) []item {
+	known, cards := botsKnown(e)
+	var items []item
+	if p.Oni != nil {
+		if oni := p.Oni.Snapshot(); oni.Phase == conn.Ready || oni.Phase == conn.Lost {
+			for _, a := range oni.Pending {
+				if a.Requester.Bot == bot {
+					items = append(items, oniItem(e.Snapshot(), nil, known, a))
+				}
+			}
+		}
+	}
+	for index := range cards {
+		if cards[index].Bot == bot && waitingCard(cards[index]) {
+			items = append(items, botCardItem(&cards[index]))
+		}
+	}
+	sortItems(items)
+	return items
 }

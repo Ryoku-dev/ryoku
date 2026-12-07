@@ -23,7 +23,7 @@ const (
 	placeChat railPlace = iota
 	placeInbox
 	placeWork
-	placeTeams
+	placeBots
 	placeOni
 	placeSettings
 	placeCount
@@ -31,7 +31,7 @@ const (
 
 // railPlaces are the destinations above the foot, in the rail's order; Ctrl
 // 1 to 5 reach them.
-var railPlaces = [...]railPlace{placeChat, placeInbox, placeWork, placeTeams, placeOni}
+var railPlaces = [...]railPlace{placeChat, placeInbox, placeWork, placeBots, placeOni}
 
 func (place railPlace) label() string {
 	switch place {
@@ -41,8 +41,8 @@ func (place railPlace) label() string {
 		return i18n.T("Inbox")
 	case placeWork:
 		return i18n.T("Work")
-	case placeTeams:
-		return i18n.T("Teams")
+	case placeBots:
+		return i18n.T("Bots")
 	case placeOni:
 		return i18n.T("Oni")
 	}
@@ -65,8 +65,8 @@ func (place railPlace) glyph(current bool) (*widget.Icon, string) {
 		return pick(look.Icon.Inbox, look.IconFill.Inbox), ""
 	case placeWork:
 		return pick(look.Icon.FolderOpen, look.IconFill.Projects), ""
-	case placeTeams:
-		return pick(look.Icon.Teams, look.IconFill.Teams), ""
+	case placeBots:
+		return pick(look.Icon.Agents, look.IconFill.Agents), ""
 	case placeOni:
 		return look.Icon.Oni, look.OniSign
 	}
@@ -81,7 +81,7 @@ func (place railPlace) shortcut() string {
 		return "Ctrl 2"
 	case placeWork:
 		return "Ctrl 3"
-	case placeTeams:
+	case placeBots:
 		return "Ctrl 4"
 	case placeOni:
 		return "Ctrl 5"
@@ -101,13 +101,11 @@ func (place railPlace) tabs() []placeTab {
 	switch place {
 	case placeWork:
 		return []placeTab{{tab: protocol.TabProjects, label: i18n.T("Projects")}, {tab: protocol.TabIndex, label: i18n.T("Index")}}
-	case placeTeams:
+	case placeBots:
 		return []placeTab{
-			{tab: protocol.TabTeams, label: i18n.T("Teams")},
-			{tab: protocol.TabWork, label: i18n.T("Tasks")},
-			{tab: protocol.TabRoutines, label: i18n.T("Routines")},
-			{tab: protocol.TabDreams, label: i18n.T("Dreams")},
-			{tab: protocol.TabActivity, label: i18n.T("Ledger")},
+			{tab: env.TabBots, label: i18n.T("Bots")},
+			{tab: env.TabSchedules, label: i18n.T("Schedules")},
+			{tab: env.TabRuns, label: i18n.T("Runs")},
 		}
 	case placeOni:
 		return []placeTab{
@@ -135,8 +133,8 @@ func (place railPlace) home() Place {
 		return Place{Tab: protocol.TabInbox}
 	case placeWork:
 		return Place{Tab: protocol.TabProjects}
-	case placeTeams:
-		return Place{Tab: protocol.TabTeams}
+	case placeBots:
+		return Place{Tab: env.TabBots}
 	case placeOni:
 		return Place{Tab: env.TabOni, Oni: pages.Overview}
 	}
@@ -151,8 +149,8 @@ func (place railPlace) newAction() string {
 		return i18n.T("New chat")
 	case placeWork:
 		return i18n.T("New project")
-	case placeTeams:
-		return i18n.T("New team")
+	case placeBots:
+		return i18n.T("New bot")
 	}
 	return ""
 }
@@ -186,8 +184,8 @@ func placeOf(at Place) railPlace {
 		return placeInbox
 	case protocol.TabProjects, protocol.TabIndex:
 		return placeWork
-	case protocol.TabTeams, protocol.TabWork, protocol.TabRoutines, protocol.TabDreams, protocol.TabActivity:
-		return placeTeams
+	case env.TabBots, env.TabSchedules, env.TabRuns:
+		return placeBots
 	case env.TabOni:
 		if settingsOni(at.Oni) {
 			return placeSettings
@@ -198,7 +196,7 @@ func placeOf(at Place) railPlace {
 }
 
 // listedTabs are the pages that keep a list of what they open beside it.
-var listedTabs = []string{protocol.TabAsk, protocol.TabAgent, protocol.TabProjects, protocol.TabIndex, protocol.TabTeams, protocol.TabDreams}
+var listedTabs = []string{protocol.TabAsk, protocol.TabAgent, protocol.TabProjects, protocol.TabIndex, env.TabBots, env.TabSchedules}
 
 func listedTab(tab string) bool { return slices.Contains(listedTabs, tab) }
 
@@ -227,7 +225,7 @@ func (s *uiShell) pageActions() []paletteAction {
 		action(placeChat, i18n.T("Ask"), look.Icon.Ask, func() { s.navigate(protocol.TabAsk, "") }),
 		action(placeInbox, placeInbox.label(), look.Icon.Inbox, func() { s.openPlace(placeInbox) }),
 	}
-	for _, place := range []railPlace{placeWork, placeTeams, placeOni} {
+	for _, place := range []railPlace{placeWork, placeBots, placeOni} {
 		for _, tab := range place.tabs() {
 			tab := tab
 			icon, _ := place.glyph(false)

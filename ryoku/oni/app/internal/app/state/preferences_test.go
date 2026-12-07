@@ -14,7 +14,7 @@ func TestAppPreferencesPersistTheFrame(t *testing.T) {
 	t.Setenv("XDG_STATE_HOME", filepath.Join(root, "state"))
 	want := AppPreferences{
 		Width: 1612, Height: 1043, ZoomPercent: 110, SidebarFolded: true, SidePanelOpen: true,
-		HiddenSteps: map[string][]string{"team-a": {"mail", "routine:r1"}},
+		Last: LastPlace{Tab: "bots", Bot: "mail-desk", View: "mind"},
 	}
 	if err := SaveAppPreferences(want); err != nil {
 		t.Fatal(err)

@@ -22,13 +22,14 @@ import (
 )
 
 // kind is what asked: Oni or a chat wanting to do something, a harness
-// asking a question, or a team.
+// asking a question, a bot, or memory suggesting what to keep.
 type kind uint8
 
 const (
 	kindApproval kind = iota
 	kindQuestion
-	kindTeam
+	kindBot
+	kindMemory
 )
 
 // filters of the feed, as its segmented control lists them
@@ -36,7 +37,7 @@ const (
 	filterAll = iota
 	filterApprovals
 	filterQuestions
-	filterTeam
+	filterBots
 )
 
 // item is one thing waiting for the reader, whoever asked, in the shape
@@ -65,8 +66,14 @@ type item struct {
 	// a chat's open permission or question
 	session    string
 	permission *protocol.PermissionData
-	// a team's request
+	// memory's suggestions
 	need *teamsui.Need
+	// a bot that asks or tells: the bot, a question's choices and the one
+	// it recommends, or one of its cards
+	bot         string
+	choices     []string
+	recommended int
+	botCard     *wire.BotCard
 }
 
 // tile is the item's leading glyph and the tone it stands on.
@@ -78,22 +85,41 @@ func (it item) tile() (*widget.Icon, palette.Tone) {
 		return look.Icon.Lock, palette.Attention
 	case it.kind == kindQuestion:
 		return look.Icon.Ask, palette.Attention
-	case it.need != nil && len(it.need.Memories) > 0:
+	case it.kind == kindMemory:
 		return look.Icon.Memory, palette.Becoming
-	case it.need != nil && it.need.Task != nil:
+	case it.botCard != nil:
+		switch it.botCard.Kind {
+		case wire.BotCardReport:
+			return look.Icon.Report, palette.Alive
+		case wire.BotCardProposal:
+			return look.Icon.Add, palette.Becoming
+		case wire.BotCardLimit:
+			return look.Icon.Spend, palette.Attention
+		}
 		return look.Icon.Error, palette.Failed
 	}
-	return look.Icon.Teams, palette.Becoming
+	return look.Icon.Ask, palette.Attention
 }
 
-// sendsWords says whether answering yes sends something out, so its words
-// must be read before: a team's request for an action.
-func (it item) sendsWords() bool { return it.kind == kindTeam }
+// sendsWords says whether its words must be read before it is answered: a
+// bot's question that carries what would go out, and a bot's proposal.
+func (it item) sendsWords() bool {
+	return it.kind == kindBot && (it.exact != "" && it.botCard == nil || it.botCard != nil && it.botCard.Kind == wire.BotCardProposal)
+}
 
 // quick says whether the item may be answered from its folded row: never a
-// high-risk approval, never a team's request.
+// high-risk approval, never what must be read first, never memory's
+// suggestions, which keep their own card.
 func (it item) quick() bool {
-	return it.kind == kindQuestion || it.kind == kindApproval && !it.high
+	switch it.kind {
+	case kindQuestion:
+		return true
+	case kindApproval:
+		return !it.high
+	case kindBot:
+		return !it.sendsWords()
+	}
+	return false
 }
 
 // matches says whether the item stands under a filter.
@@ -102,9 +128,9 @@ func (it item) matches(filter int) bool {
 	case filterApprovals:
 		return it.kind == kindApproval
 	case filterQuestions:
-		return it.kind == kindQuestion
-	case filterTeam:
-		return it.kind == kindTeam
+		return it.kind == kindQuestion || it.kind == kindMemory
+	case filterBots:
+		return it.kind == kindBot || it.bot != ""
 	}
 	return true
 }
@@ -116,11 +142,20 @@ const sourceDot = "  ·  "
 // risky; that line is the approval's risk, said once.
 const riskyPrefix = "Looks risky: "
 
-// oniItem reads an approval Oni waits on.
-func oniItem(snapshot state.Snapshot, names map[string]string, a wire.Approval) item {
+// oniItem reads an approval Oni waits on; a bot's question becomes the
+// bot's card, with its choices.
+func oniItem(snapshot state.Snapshot, names map[string]string, bots botNames, a wire.Approval) item {
 	it := item{
 		key: "oni:" + a.ID, kind: kindApproval, high: a.Risk == "high", title: a.Title, exact: a.Subject, class: a.Class,
 		asked: time.UnixMilli(a.Created), expires: time.UnixMilli(a.Expires), oni: &a,
+	}
+	if a.Requester.Bot != "" {
+		it.bot, it.fromKind, it.from = a.Requester.Bot, i18n.T("Bot"), bots.name(a.Requester.Bot)
+		if len(a.Choices) > 0 {
+			it.kind, it.choices, it.recommended = kindBot, a.Choices, bots.recommended(a.ID, len(a.Choices))
+			// a parked question waits its hours; the card says the time, not a countdown
+			return it
+		}
 	}
 	var notes []string
 	for _, detail := range a.Detail {
@@ -138,10 +173,61 @@ func oniItem(snapshot state.Snapshot, names map[string]string, a wire.Approval) 
 		it.risk = i18n.T("Nothing flagged.")
 	}
 	it.notes = strings.Join(notes, " ")
-	if info, ok := snapshot.Sessions[a.Requester.Session]; ok && info.Title != "" {
-		it.fromChat, it.fromKind, it.from = true, i18n.T("Chat"), info.Title
-	} else {
+	switch {
+	case it.bot != "":
+	case snapshot.Sessions[a.Requester.Session].Title != "":
+		it.fromChat, it.fromKind, it.from = true, i18n.T("Chat"), snapshot.Sessions[a.Requester.Session].Title
+	default:
 		it.fromKind, it.from = i18n.T("Oni"), pages.AskerName(a.Requester, names)
+	}
+	return it
+}
+
+// botNames reads what the bots know of a question: who asked, and which
+// option its task recommends.
+type botNames struct {
+	list  []wire.BotSummary
+	runs  []wire.BotRun
+	tasks map[string]wire.BotQuestion
+}
+
+func (b botNames) name(id string) string {
+	for _, bot := range b.list {
+		if bot.ID == id {
+			return bot.Name
+		}
+	}
+	return id
+}
+
+// recommended is the option, from 1, the bot's task recommends for the
+// question an approval asks; the last when it names none.
+func (b botNames) recommended(approval string, count int) int {
+	for _, r := range b.runs {
+		if r.Approval == approval {
+			if q, ok := b.tasks[r.Bot+"/"+r.Task]; ok && q.Recommended >= 1 && q.Recommended <= count {
+				return q.Recommended
+			}
+		}
+	}
+	return count
+}
+
+// botCardItem reads one card a bot left: a report, a proposal, a limit or
+// a run that could not go on.
+func botCardItem(card *wire.BotCard) item {
+	it := item{
+		key: "bot:" + card.ID, kind: kindBot, title: card.Title, exact: card.Body, asked: card.Time,
+		bot: card.Bot, fromKind: i18n.T("Bot"), from: card.Name, botCard: card,
+	}
+	if p := card.Proposal; p != nil && p.Schedule != nil {
+		when := p.Schedule.Sentence
+		if when == "" {
+			when = p.Schedule.When.Cron
+		}
+		it.notes = i18n.Tf("Schedule «%s»: %s. %s It arrives switched off.", p.Schedule.Title, when, p.Schedule.Brief)
+	} else if p != nil && p.Bot != nil {
+		it.notes = i18n.Tf("A bot called %s. It arrives paused.", p.Bot.Name)
 	}
 	return it
 }
@@ -178,40 +264,21 @@ func chatItems(info protocol.SessionInfo, open []protocol.PermissionData, harnes
 	return items
 }
 
-// teamItem reads one thing a team asks of the reader.
-func teamItem(snapshot state.Snapshot, need *teamsui.Need) item {
-	it := item{key: "team:" + teamsui.NeedKey(*need), kind: kindTeam, need: need, asked: need.At, fromKind: i18n.T("Team")}
-	approval := need.Approval
-	switch {
-	case len(need.Memories) == 1:
+// memoryItem reads what memory suggests keeping.
+func memoryItem(snapshot state.Snapshot, need *teamsui.Need) item {
+	it := item{key: "memory:" + teamsui.NeedKey(*need), kind: kindMemory, need: need, asked: need.At, fromKind: i18n.T("Memory")}
+	if len(need.Memories) == 1 {
 		it.title, it.from = env.PlainMemory(need.Memories[0].Text), teamsui.SuggestedBy(snapshot, need.Memories[0])
-		it.fromKind = i18n.T("Memory")
-	case len(need.Memories) > 1:
+	} else if len(need.Memories) > 1 {
 		it.title = i18n.Tf("%d suggestions from %s", len(need.Memories), teamsui.SuggestedFrom(snapshot, need.Memories[0]))
-		it.from, it.fromKind = teamsui.SuggestedBy(snapshot, need.Memories[0]), i18n.T("Memory")
-	case approval != nil:
-		it.title, it.exact = approval.Title, approval.Detail
-		it.from = teamsui.ApprovalWord(approval.Kind)
-		if approval.Team != "" {
-			it.from = teamsui.TeamName(snapshot.Teams, approval.Team)
-			if member := teamsui.MemberOf(snapshot, approval.Team, approval.Member); member != "" {
-				it.from += sourceDot + member
-			}
-		}
-		if !approval.Expires.IsZero() {
-			it.expires = approval.Expires
-		}
-	case need.Task != nil:
-		word, _, _ := teamsui.TaskStanding(*need.Task)
-		it.title = need.Task.Title
-		it.from = teamsui.TeamName(snapshot.Teams, need.Task.Team) + sourceDot + word
+		it.from = teamsui.SuggestedBy(snapshot, need.Memories[0])
 	}
 	return it
 }
 
 // bucket orders the kinds by how soon they run out and how much care they
 // need: a risky approval first, then the approvals that expire in a minute
-// or two, the questions that wait, and what teams ask.
+// or two, the questions that wait, what bots ask and tell, and memory.
 func (it item) bucket() int {
 	switch {
 	case it.kind == kindApproval && it.high:
@@ -220,8 +287,12 @@ func (it item) bucket() int {
 		return 1
 	case it.kind == kindQuestion:
 		return 2
+	case it.kind == kindBot && it.botCard == nil:
+		return 3
+	case it.kind == kindBot:
+		return 4
 	}
-	return 3
+	return 5
 }
 
 // sortItems puts what needs the most care and runs out first on top: the
@@ -247,19 +318,48 @@ func waits(info protocol.SessionInfo) bool {
 	return info.Pending > 0 || info.State == protocol.StateWaiting
 }
 
-// collect gathers everything waiting: Oni's approvals, the chats' open
-// requests, and the teams' needs. It asks a chat with an open request for
-// its record once, to know what the request says.
+// waitingCard says whether a bot's card still waits on the reader.
+func waitingCard(card wire.BotCard) bool {
+	return !card.Read && (card.Proposal == nil || card.Proposal.Accepted == "")
+}
+
+// botsKnown is what the bots say of their questions and cards.
+func botsKnown(e *env.Env) (botNames, []wire.BotCard) {
+	bots := e.Client.Bots().Snapshot()
+	known := botNames{list: bots.Bots, runs: bots.Runs, tasks: map[string]wire.BotQuestion{}}
+	for _, bot := range bots.Bots {
+		detail, ok := bots.Detail(bot.ID)
+		if !ok {
+			continue
+		}
+		for _, task := range detail.Tasks {
+			if task.Question != nil {
+				known.tasks[bot.ID+"/"+task.ID] = *task.Question
+			}
+		}
+	}
+	return known, bots.Cards
+}
+
+// collect gathers everything waiting: Oni's approvals and the bots'
+// questions, the chats' open requests, the bots' cards and memory's
+// suggestions. It asks a chat with an open request for its record once, to
+// know what the request says.
 func (p *Page) collect(e *env.Env) []item {
 	snapshot := e.Snapshot()
 	var items []item
 	var names map[string]string
+	known, cards := botsKnown(e)
 	if p.Oni != nil {
 		oni := p.Oni.Snapshot()
 		if oni.Phase == conn.Ready || oni.Phase == conn.Lost {
 			names = pages.HarnessNames(oni.Harnesses)
 			for _, a := range oni.Pending {
-				items = append(items, oniItem(snapshot, names, a))
+				// a bot's question names the option its task recommends, which its bot's record says
+				if a.Requester.Bot != "" {
+					e.Client.Bots().Want(a.Requester.Bot)
+				}
+				items = append(items, oniItem(snapshot, names, known, a))
 			}
 		}
 	}
@@ -279,11 +379,15 @@ func (p *Page) collect(e *env.Env) []item {
 		}
 		items = append(items, chatItems(info, attached.Model.Pending(), harness)...)
 	}
+	for index := range cards {
+		if waitingCard(cards[index]) {
+			items = append(items, botCardItem(&cards[index]))
+		}
+	}
 	p.suggestions.Want(e)
-	needs := p.needs.Shown(teamsui.WithSuggestions(teamsui.Needs(snapshot), p.suggestions.Needs()))
-	p.teamNeeds = needs
-	for index := range p.teamNeeds {
-		items = append(items, teamItem(snapshot, &p.teamNeeds[index]))
+	p.memoryNeeds = p.needs.Shown(p.suggestions.Needs())
+	for index := range p.memoryNeeds {
+		items = append(items, memoryItem(snapshot, &p.memoryNeeds[index]))
 	}
 	sortItems(items)
 	return items
@@ -320,7 +424,11 @@ func (p *Page) waiting(e *env.Env) int {
 			count += max(info.Pending, 1)
 		}
 	}
+	for _, card := range e.Client.Bots().Snapshot().Cards {
+		if waitingCard(card) {
+			count++
+		}
+	}
 	p.suggestions.Want(e)
-	needs := teamsui.WithSuggestions(teamsui.Needs(snapshot), p.suggestions.Needs())
-	return count + p.needs.Open(p.needs.Shown(needs))
+	return count + p.needs.Open(p.needs.Shown(p.suggestions.Needs()))
 }

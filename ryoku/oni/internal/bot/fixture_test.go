@@ -209,6 +209,10 @@ func (f *fixture) waitRun(id string, ok func(wire.BotRun) bool) wire.BotRun {
 		}
 		for _, r := range res.Runs {
 			if ok(r) {
+				// a run's file is written before the rest of its ending
+				// (task, cards, schedule), all under the lock
+				f.bots.mu.Lock()
+				f.bots.mu.Unlock() //nolint:staticcheck // waits out the ending
 				return r
 			}
 		}

@@ -55,6 +55,9 @@ type stage struct {
 	size   image.Point
 	now    time.Time
 	dirty  atomic.Bool
+	// seeded is how many approvals the demo had waiting when the stage
+	// opened: Oni's own and the bots' questions, all of which the page lists
+	seeded int
 
 	// went is where the page asked the window to go, newest last.
 	went []string
@@ -117,6 +120,26 @@ func newStage(t *testing.T, options stageOptions) *stage {
 	s.await("the rules, the grants and the paths are read", func() bool {
 		return s.page.rules.loaded && s.page.grants.loaded && s.page.shield.hide.loaded
 	})
+	// the page is Oni's gate: the bots' questions it also lists are the
+	// Inbox's business, and the demo's are answered so the tests read
+	// Oni's own approvals
+	for _, approval := range s.store.Snapshot().Pending {
+		if approval.Kind == "bot" {
+			if err := s.admin().Call(bg, wire.OpApprovalsAnswer, wire.ApprovalsAnswerArgs{ID: approval.ID, Verdict: wire.VerdictDeny}, nil); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	s.await("only Oni's approvals wait", func() bool {
+		for _, approval := range s.store.Snapshot().Pending {
+			if approval.Kind == "bot" {
+				return false
+			}
+		}
+		return true
+	})
+	s.seeded = len(s.store.Snapshot().Pending)
+	s.await("the waiting approvals are drawn", func() bool { return len(s.page.waiting.asks) == s.seeded })
 	return s
 }
 

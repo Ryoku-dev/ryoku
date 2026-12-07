@@ -20,6 +20,9 @@ import (
 const (
 	demoMemoryHyperion = protocol.MemoryProjectPrefix + "3f9c2a71b0d4"
 	demoMemoryRyotunes = protocol.MemoryProjectPrefix + "8e1d05c7a9b2"
+	// the memory scopes of two teams the preview kept memories for
+	demoTeamRepo       = "team-repo"
+	demoTeamResearch   = "team-research"
 	demoMemoryRepo     = protocol.MemoryTeamPrefix + demoTeamRepo
 	demoMemoryResearch = protocol.MemoryTeamPrefix + demoTeamResearch
 	demoMemorySession  = "ask-20261110-094200-a17c"
@@ -80,7 +83,7 @@ func makeMemoryFixtures() memoryFixtures {
 	buildTitle, niriTitle, keysTitle := i18n.T("Why did my build slow down?"), i18n.T("How do I switch to niri?"), i18n.T("Where are provider keys stored?")
 	panelTitle := i18n.T("Add the settings panel")
 	coverageTitle, duplicatesTitle := i18n.T("Find this week's coverage of Ryoku"), i18n.T("Group the duplicate install failure issues")
-	morningTitle := demoTemplate("repo").Routines[0].Title
+	morningTitle := i18n.T("Morning review")
 	ask := func(session, title string, turn int) protocol.MemorySource {
 		return protocol.MemorySource{Kind: protocol.MemoryFromAsk, Session: session, Turn: turn, Title: title, Model: demoLocalID}
 	}
@@ -235,15 +238,7 @@ func memoryScopeName(scope string) string {
 	return strings.TrimPrefix(strings.TrimPrefix(scope, protocol.MemoryProjectPrefix), protocol.MemoryTeamPrefix)
 }
 
-// a team made in the demo after the fixtures still shows by its name
-func (s *server) memoryScopeName(scope string) string {
-	if id, ok := strings.CutPrefix(scope, protocol.MemoryTeamPrefix); ok && scope != demoMemoryRepo && scope != demoMemoryResearch {
-		if index := s.data.teams.teamIndex(id); index >= 0 {
-			return s.data.teams.teams[index].Name
-		}
-	}
-	return memoryScopeName(scope)
-}
+func (s *server) memoryScopeName(scope string) string { return memoryScopeName(scope) }
 
 func cloneMemory(memory protocol.Memory) *protocol.Memory {
 	memory.Versions = slices.Clone(memory.Versions)

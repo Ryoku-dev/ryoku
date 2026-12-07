@@ -21,7 +21,6 @@ func Defaults() protocol.Settings {
 		Daemon: protocol.DaemonSettings{IdleExitMinutes: 5},
 		Index:  protocol.IndexSettings{System: true, Semantic: true},
 		API:    protocol.APISettings{Port: protocol.DefaultAPIPort},
-		Teams:  defaultTeams(),
 		Providers: protocol.ProvidersSettings{
 			Local:  protocol.DefaultLocalAddresses(),
 			Models: protocol.LocalModelsSettings{IdleMinutes: protocol.DefaultLocalIdleMinutes},
@@ -69,7 +68,6 @@ func Validate(s *protocol.Settings) {
 	if !validPort(s.API.Port) {
 		s.API.Port = d.API.Port
 	}
-	validateTeams(&s.Teams, d.Teams)
 	validateLocal(&s.Providers, d.Providers)
 	validateMemory(&s.Memory, d.Memory)
 	s.Skills.Off = cleanIDs(s.Skills.Off)
@@ -144,10 +142,7 @@ func validatePatch(s, cur protocol.Settings) error {
 	if err := checkLocal(s.Providers, cur.Providers); err != nil {
 		return err
 	}
-	if err := checkMemory(s.Memory); err != nil {
-		return err
-	}
-	return checkTeams(s.Teams)
+	return checkMemory(s.Memory)
 }
 
 func mergePatch(target, patch any) any {

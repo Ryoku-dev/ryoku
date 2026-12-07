@@ -126,6 +126,13 @@ func Register(r opmux.Registrar, b *Bots) {
 		}
 		return b.AddTask(a)
 	})
+	handle(wire.OpBotTaskClear, func(c opmux.Call) (any, error) {
+		var a wire.IDArgs
+		if err := c.Decode(&a); err != nil {
+			return nil, err
+		}
+		return b.ClearTasks(a.ID)
+	})
 	handle(wire.OpBotTaskSet, func(c opmux.Call) (any, error) {
 		var a wire.BotTaskSetArgs
 		if err := c.Decode(&a); err != nil {

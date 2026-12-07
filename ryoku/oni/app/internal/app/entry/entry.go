@@ -30,7 +30,7 @@ func Run(arguments []string) (int, error) {
 	promptMode := flags.Bool("prompt", false, i18n.T("Run as Kura's passphrase window; the keeper starts this"))
 	pngPath := flags.String("png", "", i18n.T("Render one frame or contact sheet to a PNG and exit"))
 	size := flags.String("size", "", i18n.T("Window or PNG size as WIDTHxHEIGHT"))
-	route := flags.String("route", "", i18n.T("Open this place: ask, agent, projects, index, memory, learning, settings, inbox, teams, work, routines, dreams, ledger, or oni[/<page>[/<sub>]]"))
+	route := flags.String("route", "", i18n.T("Open this place: ask, agent, projects, index, memory, learning, settings, inbox, bots, schedules, runs, or oni[/<page>[/<sub>]]"))
 	open := flags.String("open", "", i18n.T("Show this Oni page in the window that is already open, or open one on it"))
 	session := flags.String("session", "", i18n.T("Open this session"))
 	project := flags.String("project", "", i18n.T("Open this project"))

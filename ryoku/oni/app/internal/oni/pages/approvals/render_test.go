@@ -137,5 +137,5 @@ func arriveKinds(s *stage) {
 		Kind: "tool", Class: wire.ClassBrowser, Title: "Oni wants to use pages of docs.ryoku.dev in its own browser.", Subject: "docs.ryoku.dev", Risk: "normal",
 		Detail: []string{"What is on these pages may be sent to the model, and Oni may click and type on them.", "Oni's browser has its own profile: your browser, its logins and its history are not used."},
 	})
-	s.await("the new kinds arrive", func() bool { return len(s.page.waiting.asks) == 3 })
+	s.await("the new kinds arrive", func() bool { return len(s.page.waiting.asks) == s.seeded+3 })
 }

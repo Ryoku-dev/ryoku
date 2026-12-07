@@ -510,4 +510,5 @@ func (d *Daemon) seed() {
 	d.seedApprovals()
 	d.seedActivity()
 	d.seedBrowser()
+	d.seedBots()
 }

@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"os"
 	"path/filepath"
@@ -177,6 +178,154 @@ func TestEveryAdminAndKuraAdminOpIsAnswered(t *testing.T) {
 		wire.OpHarnessModels:  func(t *testing.T, c *client.Conn) error { return run(c, wire.OpHarnessModels, wire.IDArgs{ID: "omp"}) },
 		wire.OpChatNew: func(t *testing.T, c *client.Conn) error {
 			return run(c, wire.OpChatNew, wire.ChatNewArgs{Harness: "omp", Title: "Ops"})
+		},
+		wire.OpBotList: func(t *testing.T, c *client.Conn) error { return run(c, wire.OpBotList, wire.Empty{}) },
+		wire.OpBotGet:  func(t *testing.T, c *client.Conn) error { return run(c, wire.OpBotGet, wire.IDArgs{ID: "mail-desk"}) },
+		wire.OpBotCreate: func(t *testing.T, c *client.Conn) error {
+			return run(c, wire.OpBotCreate, wire.BotCreateArgs{Name: "Ops bot"})
+		},
+		wire.OpBotUpdate: func(t *testing.T, c *client.Conn) error {
+			notify := wire.BotNotifyAll
+			return run(c, wire.OpBotUpdate, wire.BotUpdateArgs{ID: "news-digest", Notify: &notify})
+		},
+		wire.OpBotPause: func(t *testing.T, c *client.Conn) error {
+			return run(c, wire.OpBotPause, wire.IDArgs{ID: "system-care"})
+		},
+		wire.OpBotResume: func(t *testing.T, c *client.Conn) error {
+			return run(c, wire.OpBotResume, wire.IDArgs{ID: "release-notes"})
+		},
+		wire.OpBotDuplicate: func(t *testing.T, c *client.Conn) error {
+			return run(c, wire.OpBotDuplicate, wire.BotDuplicateArgs{ID: "mail-desk"})
+		},
+		wire.OpBotDelete: func(t *testing.T, c *client.Conn) error {
+			var made wire.Bot
+			if err := c.Call(context.Background(), wire.OpBotCreate, wire.BotCreateArgs{Name: "Ops gone"}, &made); err != nil {
+				return err
+			}
+			return run(c, wire.OpBotDelete, wire.IDArgs{ID: made.ID})
+		},
+		wire.OpBotAgent: func(t *testing.T, c *client.Conn) error {
+			// the person's connection is not a bot's run, which is what the op answers
+			err := run(c, wire.OpBotAgent, wire.BotAgentArgs{Verb: "task", Args: []string{"list"}})
+			if wire.CodeOf(err) == wire.CodeDenied {
+				return nil
+			}
+			return fmt.Errorf("bot.agent from the person's side said %v, not a refusal", err)
+		},
+		wire.OpBotRestore: func(t *testing.T, c *client.Conn) error {
+			if err := c.Call(context.Background(), wire.OpBotDelete, wire.IDArgs{ID: "system-care"}, nil); err != nil {
+				return err
+			}
+			return run(c, wire.OpBotRestore, wire.IDArgs{ID: "system-care"})
+		},
+		wire.OpBotExport: func(t *testing.T, c *client.Conn) error {
+			return run(c, wire.OpBotExport, wire.BotExportArgs{ID: "mail-desk", Dir: "/tmp/ops-mail-desk"})
+		},
+		wire.OpBotImport: func(t *testing.T, c *client.Conn) error {
+			return run(c, wire.OpBotImport, wire.BotImportArgs{Dir: "/tmp/ops-mail-desk"})
+		},
+		wire.OpBotRun: func(t *testing.T, c *client.Conn) error {
+			return run(c, wire.OpBotRun, wire.BotRunArgs{ID: "mail-desk", Schedule: "evening-digest"})
+		},
+		wire.OpBotRuns: func(t *testing.T, c *client.Conn) error { return run(c, wire.OpBotRuns, wire.BotRunsArgs{Limit: 5}) },
+		wire.OpBotRunGet: func(t *testing.T, c *client.Conn) error {
+			return run(c, wire.OpBotRunGet, wire.BotRunRef{ID: "mail-desk", Run: "run-mail-yest"})
+		},
+		wire.OpBotTaskList: func(t *testing.T, c *client.Conn) error {
+			return run(c, wire.OpBotTaskList, wire.IDArgs{ID: "mail-desk"})
+		},
+		wire.OpBotTaskAdd: func(t *testing.T, c *client.Conn) error {
+			return run(c, wire.OpBotTaskAdd, wire.BotTaskAddArgs{ID: "mail-desk", Title: "Ops task"})
+		},
+		wire.OpBotTaskSet: func(t *testing.T, c *client.Conn) error {
+			status := wire.BotTaskReady
+			return run(c, wire.OpBotTaskSet, wire.BotTaskSetArgs{ID: "mail-desk", Task: "task-invoice", Version: 2, Status: &status, Note: "Try ~/Mail/inbox-files"})
+		},
+		wire.OpBotScheduleList: func(t *testing.T, c *client.Conn) error {
+			return run(c, wire.OpBotScheduleList, wire.BotScheduleListArgs{})
+		},
+		wire.OpBotScheduleCreate: func(t *testing.T, c *client.Conn) error {
+			return run(c, wire.OpBotScheduleCreate, wire.BotSchedulePutArgs{ID: "news-digest", Schedule: wire.BotSchedule{Title: "Weekend page", Brief: "A longer page.", When: wire.BotWhen{Kind: wire.BotWhenCron, Cron: "0 10 * * 6"}}})
+		},
+		wire.OpBotScheduleUpdate: func(t *testing.T, c *client.Conn) error {
+			return run(c, wire.OpBotScheduleUpdate, wire.BotSchedulePutArgs{ID: "system-care", Schedule: wire.BotSchedule{ID: "look-around", Title: "Look around", When: wire.BotWhen{Kind: wire.BotWhenCron, Cron: "0 9 * * 1-5"}}})
+		},
+		wire.OpBotScheduleDelete: func(t *testing.T, c *client.Conn) error {
+			return run(c, wire.OpBotScheduleDelete, wire.BotScheduleRef{ID: "mail-desk", Schedule: "evening-digest"})
+		},
+		wire.OpBotSchedulePreview: func(t *testing.T, c *client.Conn) error {
+			return run(c, wire.OpBotSchedulePreview, wire.BotPreviewArgs{When: wire.BotWhen{Kind: wire.BotWhenCron, Cron: "0 9 * * 1-5"}})
+		},
+		wire.OpBotInbox: func(t *testing.T, c *client.Conn) error { return run(c, wire.OpBotInbox, wire.Empty{}) },
+		wire.OpBotInboxDismiss: func(t *testing.T, c *client.Conn) error {
+			return run(c, wire.OpBotInboxDismiss, wire.IDArgs{ID: "card-news"})
+		},
+		wire.OpBotProposalAccept: func(t *testing.T, c *client.Conn) error {
+			return run(c, wire.OpBotProposalAccept, wire.IDArgs{ID: "card-proposal"})
+		},
+		wire.OpBotTaskClear: func(t *testing.T, c *client.Conn) error {
+			var result wire.BotTaskClearResult
+			if err := c.Call(context.Background(), wire.OpBotTaskClear, wire.IDArgs{ID: "mail-desk"}, &result); err != nil {
+				return err
+			}
+			if result.Removed == 0 {
+				t.Error("the mail desk's finished tasks were not cleared")
+			}
+			return nil
+		},
+		wire.OpBotRunStop: func(t *testing.T, c *client.Conn) error {
+			return run(c, wire.OpBotRunStop, wire.BotRunRef{ID: "repo-watch", Run: "run-ci-now"})
+		},
+		wire.OpBotTemplates: func(t *testing.T, c *client.Conn) error { return run(c, wire.OpBotTemplates, wire.Empty{}) },
+		wire.OpBotMemoryAdd: func(t *testing.T, c *client.Conn) error {
+			return run(c, wire.OpBotMemoryAdd, wire.BotMemoryArgs{ID: "news-digest", Text: "Skip the sports feed"})
+		},
+		wire.OpBotMemoryForget: func(t *testing.T, c *client.Conn) error {
+			return run(c, wire.OpBotMemoryForget, wire.BotMemoryArgs{ID: "mail-desk", Text: "Ana prefers Thursday evenings"})
+		},
+		wire.OpBotMemoryUndo: func(t *testing.T, c *client.Conn) error {
+			return run(c, wire.OpBotMemoryUndo, wire.BotMemoryUndoArgs{ID: "mail-desk", Entry: "mem-sign"})
+		},
+		wire.OpBotSkillList: func(t *testing.T, c *client.Conn) error {
+			return run(c, wire.OpBotSkillList, wire.IDArgs{ID: "mail-desk"})
+		},
+		wire.OpBotSkillSet: func(t *testing.T, c *client.Conn) error {
+			return run(c, wire.OpBotSkillSet, wire.BotSkillSetArgs{ID: "mail-desk", Name: "Invoice reader", Enabled: true})
+		},
+		wire.OpBotSkillAdd: func(t *testing.T, c *client.Conn) error {
+			return run(c, wire.OpBotSkillAdd, wire.BotSkillAddArgs{ID: "news-digest", Dir: "/tmp/ops-skill"})
+		},
+		wire.OpBotSkillRemove: func(t *testing.T, c *client.Conn) error {
+			return run(c, wire.OpBotSkillRemove, wire.BotSkillRef{ID: "mail-desk", Name: "Calendar notes"})
+		},
+		wire.OpBotGrants: func(t *testing.T, c *client.Conn) error {
+			return run(c, wire.OpBotGrants, wire.IDArgs{ID: "repo-watch"})
+		},
+		wire.OpBotGrantRevoke: func(t *testing.T, c *client.Conn) error {
+			var grants wire.BotGrantsResult
+			if err := c.Call(context.Background(), wire.OpBotGrants, wire.IDArgs{ID: "repo-watch"}, &grants); err != nil {
+				return err
+			}
+			return run(c, wire.OpBotGrantRevoke, wire.BotGrantRef{ID: "repo-watch", Grant: grants.Grants[0].ID})
+		},
+		wire.OpBotScheduleSecret: func(t *testing.T, c *client.Conn) error {
+			return run(c, wire.OpBotScheduleSecret, wire.BotScheduleRef{ID: "repo-watch", Schedule: "ci-hook"})
+		},
+		wire.OpBotDreamCreate: func(t *testing.T, c *client.Conn) error {
+			return run(c, wire.OpBotDreamCreate, wire.BotDreamCreateArgs{Statement: "A tiny game for the kids"})
+		},
+		wire.OpBotDreamAnswer: func(t *testing.T, c *client.Conn) error {
+			return run(c, wire.OpBotDreamAnswer, wire.BotDreamAnswerArgs{ID: "site-dream", Task: "task-dream", Verdict: wire.BotDreamNotes, Note: "The docs' first page reads stiffly."})
+		},
+		wire.OpBotDreamResume: func(t *testing.T, c *client.Conn) error {
+			var made wire.BotDreamResult
+			if err := c.Call(context.Background(), wire.OpBotDreamCreate, wire.BotDreamCreateArgs{Statement: "A resumed dream"}, &made); err != nil {
+				return err
+			}
+			if err := c.Call(context.Background(), wire.OpBotRunStop, wire.BotRunRef{ID: made.Bot.ID, Run: made.Run.ID}, nil); err != nil {
+				return err
+			}
+			return run(c, wire.OpBotDreamResume, wire.BotTaskRef{ID: made.Bot.ID, Task: made.Task.ID})
 		},
 		wire.OpWorkProjects: func(t *testing.T, c *client.Conn) error { return run(c, wire.OpWorkProjects, wire.Empty{}) },
 		wire.OpWorkProjectAdd: func(t *testing.T, c *client.Conn) error {
@@ -482,6 +631,9 @@ func TestEveryAdminAndKuraAdminOpIsAnswered(t *testing.T) {
 			return run(c, wire.OpKuraGrantRevoke, wire.IDArgs{ID: grants.Grants[0].ID})
 		},
 		wire.OpKuraEvents: func(t *testing.T, c *client.Conn) error { return run(c, wire.OpKuraEvents, wire.EventsArgs{Limit: 5}) },
+		wire.OpKuraGrantAdd: func(t *testing.T, c *client.Conn) error {
+			return run(c, wire.OpKuraGrantAdd, wire.KuraGrantAddArgs{Item: "GITHUB_TOKEN", Kind: "http", Requester: "bot:mail-desk"})
+		},
 	}
 
 	ops := make([]string, 0, len(wire.Ops))

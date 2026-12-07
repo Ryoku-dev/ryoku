@@ -2,25 +2,17 @@ package teamsui
 
 import (
 	"image"
-	"slices"
 	"sort"
-	"strings"
 
-	"gioui.org/io/event"
-	"gioui.org/io/key"
-	"gioui.org/io/pointer"
 	"gioui.org/layout"
 	"gioui.org/op"
-	"gioui.org/op/clip"
 
-	"github.com/ryoku-dev/ryoku/docs/lithic/library/go/anim"
 	"github.com/ryoku-dev/ryoku/docs/lithic/library/go/kit"
 	"github.com/ryoku-dev/ryoku/docs/lithic/library/go/palette"
 	"ryoku-i18n"
 
 	"ryoku/oni/app/internal/app/env"
 	"ryoku/oni/app/internal/app/look"
-	"ryoku/oni/app/internal/app/state"
 	"ryoku/oni/app/internal/protocol"
 )
 
@@ -42,27 +34,16 @@ type NeedCards struct {
 	answers map[string]answer
 	// the oldest open need owns the hero card even if another action owns the gold
 	urgent string
-	// on a task page, the oldest open choice, which takes its keys while nothing else holds the keyboard
-	keyed string
-	// the schedules of proposed teams' routines, read once
-	schedules Schedules
 }
 
 type needCard struct {
 	tablet, record kit.Disclosure
 
-	approve, always, deny, open kit.Plaque
-	// a key request leads to Kura, then says the key is there
-	added                kit.Plaque
-	note                 kit.TextField
-	more                 kit.Plaque
-	team, task, proposer kit.Click
-	// the options of a choice question, and whether the card holds the keys that pick them
-	choices     [protocol.ApprovalOptionsMax]kit.Click
-	choiceHover [protocol.ApprovalOptionsMax]anim.Tween
-	choicePress [protocol.ApprovalOptionsMax]anim.Tween
-	focused     bool
-	// the whole detail is shown
+	approve, always, deny kit.Plaque
+	note                  kit.TextField
+	more                  kit.Plaque
+	team                  kit.Click
+	// the whole text is shown
 	all bool
 	// a suggestion's text is being edited before it is kept
 	editing bool
@@ -71,36 +52,17 @@ type needCard struct {
 	answered map[string]bool
 }
 
-// the key each option of a choice question answers to, by letter or by number
-const (
-	choiceLetters = "ABCDEF"
-	choiceDigits  = "123456"
-)
-
 type answer struct {
 	line string
 	need Need
 }
 
-// "Chose B: beta": the letter it was picked by and the option
-func choseLine(options []string, choice string) string {
-	index := slices.Index(options, choice)
-	if index < 0 || index >= len(choiceLetters) {
-		return i18n.Tf("Chose %s", choice)
-	}
-	return i18n.Tf("Chose %s: %s", choiceLetters[index:index+1], choice)
-}
-
-// NeedKey names a need: its approval, its task when the task itself waits, or
-// the place its suggested memories came from.
+// NeedKey names a need by the place its suggested memories came from.
 func NeedKey(need Need) string {
-	switch {
-	case need.Approval != nil:
-		return need.Approval.ID
-	case len(need.Memories) > 0:
+	if len(need.Memories) > 0 {
 		return suggestionKey(need.Memories[0])
 	}
-	return need.Task.ID
+	return ""
 }
 
 // Shown returns the needs given and the ones answered here, oldest first so an
@@ -127,7 +89,7 @@ func (c *NeedCards) Shown(needs []Need) []Need {
 		}
 	}
 	sort.SliceStable(shown, func(i, j int) bool { return shown[i].At.Before(shown[j].At) })
-	c.urgent, c.keyed = "", ""
+	c.urgent = ""
 	for _, need := range shown {
 		key := NeedKey(need)
 		if _, done := c.answers[key]; done {
@@ -135,9 +97,6 @@ func (c *NeedCards) Shown(needs []Need) []Need {
 		}
 		if c.urgent == "" {
 			c.urgent = key
-		}
-		if c.keyed == "" && c.Task != "" && need.Approval != nil && len(need.Approval.Options) > 0 {
-			c.keyed = key
 		}
 	}
 	return shown
@@ -197,17 +156,7 @@ func (c *NeedCards) layoutTablet(gtx layout.Context, e *env.Env, card *needCard,
 	gold := c.Bare || NeedKey(need) == c.urgent && !c.Quiet
 	tone := palette.Attention
 	var children []layout.FlexChild
-	switch {
-	case need.Approval != nil && need.Approval.Kind == protocol.ApprovalTeam && need.Approval.Proposal != nil:
-		children = c.proposalField(gtx, e, snapshot, card, need, gold)
-	case need.Approval != nil:
-		children = c.approvalField(gtx, e, snapshot, card, need, gold)
-	case len(need.Memories) > 0:
-		children = c.memoryField(gtx, e, snapshot, card, need, gold)
-	default:
-		_, tone, _ = TaskStanding(*need.Task)
-		children = c.blockedField(gtx, e, snapshot, card, need, gold)
-	}
+	children = c.memoryField(gtx, e, snapshot, card, need, gold)
 	body := func(gtx layout.Context) layout.Dimensions {
 		return layout.Flex{Axis: layout.Vertical}.Layout(gtx, children...)
 	}
@@ -219,192 +168,7 @@ func (c *NeedCards) layoutTablet(gtx layout.Context, e *env.Env, card *needCard,
 	} else {
 		dimensions = NotchedSlab(gtx, th, tone, th.Sp.S4, body)
 	}
-	if need.Approval != nil && len(need.Approval.Options) > 0 {
-		holdKeys(gtx, th, card, dimensions.Size)
-	}
 	return dimensions
-}
-
-func (c *NeedCards) approvalField(gtx layout.Context, e *env.Env, snapshot state.Snapshot, card *needCard, need Need, gold bool) []layout.FlexChild {
-	th := e.Theme
-	approval := *need.Approval
-	request := approval.Kind == protocol.ApprovalRequest
-	note := strings.TrimSpace(card.note.Text())
-	options := approval.Options[:min(len(approval.Options), protocol.ApprovalOptionsMax)]
-	choice := len(options) > 0
-	plaques := []*kit.Plaque{&card.approve}
-	card.approve.Kind, card.deny.Kind, card.always.Kind, card.added.Kind = kit.PlaqueTonal, kit.PlaqueQuiet, kit.PlaqueQuiet, kit.PlaqueQuiet
-	if gold {
-		card.approve.Kind = kit.PlaqueGold
-	}
-	card.approve.Small, card.deny.Small, card.always.Small, card.added.Small = true, true, true, true
-	card.deny.Label = i18n.T("Deny")
-	switch {
-	case choice:
-		// the options are the answers, so only a refusal of them all stays a plaque
-		plaques = plaques[:0]
-		card.deny.Label = i18n.T("None of these")
-	case approval.Kind == protocol.ApprovalBudget:
-		card.approve.Label, card.deny.Label = i18n.T("Raise the limit by half"), i18n.T("Keep it paused")
-	case request:
-		// the value is typed in Kura's own place, never into this page
-		card.approve.Label, card.added.Label = i18n.T("Open Kura"), i18n.T("It is in Kura")
-		plaques = append(plaques, &card.added)
-	default:
-		card.approve.Label = i18n.T("Approve")
-		if approval.Always != "" {
-			card.always.Label = approval.Always
-			plaques = append(plaques, &card.always)
-		}
-	}
-	plaques = append(plaques, &card.deny)
-	if choice {
-		if index, ok := pickedChoice(gtx, card, len(options), NeedKey(need) == c.keyed); ok {
-			line := choseLine(options, options[index])
-			params := protocol.ApprovalDecideParams{ID: approval.ID, Decision: protocol.DecideChoose, Note: note, Choice: options[index]}
-			c.send(e, need, params, line)
-			// the folded card no longer answers to keys
-			card.focused = false
-			gtx.Execute(key.FocusCmd{})
-		}
-	}
-	if card.approve.Clicked(gtx) {
-		switch approval.Kind {
-		case protocol.ApprovalBudget:
-			c.decide(e, need, protocol.DecideOnce, "", i18n.Tf("Raised the limit: %s", approval.Title))
-		case protocol.ApprovalRequest:
-			if e.OpenOni != nil {
-				e.OpenOni("kura/keys/new")
-			}
-		default:
-			c.decide(e, need, protocol.DecideOnce, note, i18n.Tf("Approved: %s", approval.Title))
-		}
-	}
-	if request && card.added.Clicked(gtx) {
-		c.decide(e, need, protocol.DecideOnce, note, i18n.Tf("Added in Kura: %s", approval.Title))
-	}
-	if approval.Always != "" && card.always.Clicked(gtx) {
-		c.decide(e, need, protocol.DecideAlways, note, i18n.Tf("Allowed from now on: %s", approval.Always))
-	}
-	if card.deny.Clicked(gtx) {
-		line := i18n.Tf("Denied: %s", approval.Title)
-		switch {
-		case choice:
-			line = i18n.Tf("Chose none: %s", approval.Title)
-		case approval.Kind == protocol.ApprovalBudget:
-			line = i18n.Tf("Kept paused: %s", approval.Title)
-		}
-		c.decide(e, need, protocol.DecideDeny, note, line)
-	}
-
-	word := ApprovalWord(approval.Kind)
-	children := []layout.FlexChild{
-		layout.Rigid(claimRow(th, palette.Attention, word, look.Ago(gtx.Now, approval.Created))),
-		layout.Rigid(layout.Spacer{Height: th.Sp.S2}.Layout),
-		layout.Rigid(look.Paragraph(th, th.T.Title, th.R.Fg, approval.Title)),
-	}
-	if approval.Detail != "" {
-		children = append(children,
-			layout.Rigid(layout.Spacer{Height: th.Sp.S2}.Layout),
-			layout.Rigid(func(gtx layout.Context) layout.Dimensions { return layoutDetail(gtx, th, card, approval) }),
-		)
-	}
-	children = append(children,
-		layout.Rigid(layout.Spacer{Height: th.Sp.S2}.Layout),
-		layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-			return c.layoutWhere(gtx, e, snapshot, card, approval.Team, approval.Member, approval.Task)
-		}),
-	)
-	if choice {
-		children = append(children, layout.Rigid(layout.Spacer{Height: th.Sp.S3}.Layout))
-		for index, option := range options {
-			if index > 0 {
-				children = append(children, layout.Rigid(layout.Spacer{Height: th.Sp.S1}.Layout))
-			}
-			click, letter := &card.choices[index], choiceLetters[index:index+1]
-			hover, press := &card.choiceHover[index], &card.choicePress[index]
-			children = append(children, layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-				return layoutChoice(gtx, th, click, hover, press, letter, option)
-			}))
-		}
-	}
-	if request {
-		children = append(children,
-			layout.Rigid(layout.Spacer{Height: th.Sp.S2}.Layout),
-			layout.Rigid(look.Paragraph(th, th.T.Detail, th.R.Fg2, i18n.T("Add the key in Kura under that name, bound to the host it names. Its value is typed in Kura, never here."))),
-		)
-	}
-	// a raised limit is the user's own business, the other answers reach an agent that can read a note
-	withNote := approval.Kind != protocol.ApprovalBudget
-	card.note.Placeholder = i18n.T("A note for the team (optional)")
-	children = append(children,
-		layout.Rigid(layout.Spacer{Height: th.Sp.S3}.Layout),
-		layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-			count := len(plaques)
-			if withNote {
-				count++
-			}
-			return look.Flow{Gap: th.Sp.S2, LineGap: th.Sp.S2}.Layout(gtx, count, func(gtx layout.Context, index int) layout.Dimensions {
-				if index == len(plaques) {
-					gtx.Constraints.Max.X = min(gtx.Constraints.Max.X, gtx.Dp(280))
-					return card.note.Layout(gtx, th.Theme)
-				}
-				return plaques[index].Layout(gtx, th.Theme)
-			})
-		}),
-	)
-	return children
-}
-
-// a blocked task offers a retry and a way to inspect the work that stopped
-func (c *NeedCards) blockedField(gtx layout.Context, e *env.Env, snapshot state.Snapshot, card *needCard, need Need, gold bool) []layout.FlexChild {
-	th := e.Theme
-	task := *need.Task
-	card.approve.Kind, card.approve.Small, card.approve.Label = kit.PlaqueTonal, true, i18n.T("Run it again")
-	if gold {
-		card.approve.Kind = kit.PlaqueGold
-	}
-	// the card's one filled action is the retry, so the way to the task stays quiet
-	card.open.Kind, card.open.Small, card.open.Label = kit.PlaqueQuiet, true, i18n.T("Open the task")
-	if card.approve.Clicked(gtx) {
-		key := NeedKey(need)
-		c.fold(key, need, i18n.Tf("Running again: %s", task.Title))
-		e.Call(protocol.MTeamsTaskRetry, protocol.TeamTaskRetryParams{ID: task.ID}, new(protocol.TeamTask), c.undo(e, key))
-	}
-	if card.open.Clicked(gtx) {
-		OpenTask(e, task.ID)
-	}
-	word, tone, _ := TaskStanding(task)
-	reason := task.Reason
-	if reason == "" {
-		reason = i18n.T("It stopped before it finished and said nothing more.")
-	}
-	plaques := []*kit.Plaque{&card.approve}
-	if c.Task != task.ID {
-		plaques = append(plaques, &card.open)
-	}
-	var lead []layout.FlexChild
-	if !c.Bare {
-		lead = []layout.FlexChild{
-			layout.Rigid(claimRow(th, tone, word, look.Ago(gtx.Now, task.Updated))),
-			layout.Rigid(layout.Spacer{Height: th.Sp.S2}.Layout),
-			layout.Rigid(look.Paragraph(th, th.T.Title, th.R.Fg, task.Title)),
-			layout.Rigid(layout.Spacer{Height: th.Sp.S2}.Layout),
-		}
-	}
-	return append(lead, []layout.FlexChild{
-		layout.Rigid(look.Paragraph(th, th.T.Proof, th.R.Fg2, reason)),
-		layout.Rigid(layout.Spacer{Height: th.Sp.S2}.Layout),
-		layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-			return c.layoutWhere(gtx, e, snapshot, card, task.Team, task.Member, "")
-		}),
-		layout.Rigid(layout.Spacer{Height: th.Sp.S3}.Layout),
-		layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-			return look.Flow{Gap: th.Sp.S2, LineGap: th.Sp.S2}.Layout(gtx, len(plaques), func(gtx layout.Context, index int) layout.Dimensions {
-				return plaques[index].Layout(gtx, th.Theme)
-			})
-		}),
-	}...)
 }
 
 // the claim word in its tone's ink, the notch already marks the corner
@@ -424,62 +188,17 @@ func claimRow(th *look.Theme, tone palette.Tone, word, ago string) layout.Widget
 	}
 }
 
-// what exactly would happen, in full once asked for; what an agent asks or a limit says is prose
-func layoutDetail(gtx layout.Context, th *look.Theme, card *needCard, approval protocol.Approval) layout.Dimensions {
-	lines := strings.Split(strings.TrimRight(approval.Detail, "\n"), "\n")
-	shown := strings.Join(lines, "\n")
-	long := len(lines) > detailLines
-	if long && !card.all {
-		shown = strings.Join(lines[:detailLines], "\n")
-	}
-	style := th.T.Detail
-	children := []layout.FlexChild{
-		layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-			return kit.Label{Style: style, Color: th.R.Fg2}.Layout(gtx, th.Theme, shown)
-		}),
-	}
-	if long {
-		card.more.Kind, card.more.Small = kit.PlaqueQuiet, true
-		card.more.Label = i18n.Tf("Show all %d lines", len(lines))
-		if card.all {
-			card.more.Label = i18n.T("Show less")
-		}
-		if card.more.Clicked(gtx) {
-			card.all = !card.all
-		}
-		children = append(children,
-			layout.Rigid(layout.Spacer{Height: th.Sp.S1}.Layout),
-			layout.Rigid(func(gtx layout.Context) layout.Dimensions { return card.more.Layout(gtx, th.Theme) }),
-		)
-	}
-	return layout.Flex{Axis: layout.Vertical}.Layout(gtx, children...)
-}
-
-// the team, member and task a need belongs to; the team and the task open where they live
-func (c *NeedCards) layoutWhere(gtx layout.Context, e *env.Env, snapshot state.Snapshot, card *needCard, teamID, member, taskID string) layout.Dimensions {
+// where a suggestion came from: a team's suggestions now live with the bots
+func (c *NeedCards) layoutWhere(gtx layout.Context, e *env.Env, card *needCard, source protocol.MemorySource) layout.Dimensions {
 	th := e.Theme
-	if card.team.Clicked(gtx) {
-		e.NavigateTeams(env.TeamsPlace{Tab: protocol.TabTeams, Team: teamID})
+	if card.team.Clicked(gtx) && e.NavigateBots != nil {
+		e.NavigateBots(env.BotsPlace{Tab: env.TabBots})
 	}
-	children := []layout.FlexChild{
-		layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-			return look.Link(gtx, th, &card.team, TeamName(snapshot.Teams, teamID))
-		}),
+	title := source.Title
+	if title == "" {
+		title = i18n.T("Bots")
 	}
-	// facts are set apart by space, never a dot
-	gap := layout.Rigid(layout.Spacer{Width: th.Sp.S3}.Layout)
-	if name := MemberOf(snapshot, teamID, member); name != "" {
-		children = append(children, gap, layout.Rigid(kit.Text(th.Theme, th.T.Detail, th.R.Fg2, name)))
-	}
-	if task, ok := snapshot.TeamTasks[taskID]; ok && taskID != c.Task {
-		if card.task.Clicked(gtx) {
-			OpenTask(e, task.ID)
-		}
-		children = append(children, gap, layout.Flexed(1, func(gtx layout.Context) layout.Dimensions {
-			return look.Link(gtx, th, &card.task, task.Title)
-		}))
-	}
-	return layout.Flex{Axis: layout.Horizontal, Alignment: layout.Baseline}.Layout(gtx, children...)
+	return look.Link(gtx, th, &card.team, title)
 }
 
 // what the user answered, folded to one line on the slab the card stood on
@@ -500,103 +219,6 @@ func layoutRecord(gtx layout.Context, th *look.Theme, line string) layout.Dimens
 	kit.SlabSurface(gtx, th.Theme, bounds, cut, th.R.Slab)
 	call.Add(gtx.Ops)
 	return dimensions
-}
-
-// one option of a choice question: its key, then what it says; a click picks it
-func layoutChoice(gtx layout.Context, th *look.Theme, click *kit.Click, hover, press *anim.Tween, letter, option string) layout.Dimensions {
-	lit := look.Transition(gtx, hover, click.Hovered(), th.Motion.HoverIn, th.Motion.HoverOut)
-	down := look.Transition(gtx, press, click.Pressed(), th.Motion.Press, th.Motion.Press)
-	return click.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
-		record := op.Record(gtx.Ops)
-		gtx.Constraints.Min.X = gtx.Constraints.Max.X
-		dimensions := layout.Inset{Top: th.Sp.S2, Bottom: th.Sp.S2, Left: th.Sp.S3, Right: th.Sp.S3}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
-			return layout.Flex{Axis: layout.Horizontal, Alignment: layout.Baseline}.Layout(gtx,
-				layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-					gtx.Constraints.Min.X = gtx.Dp(th.Sp.S4)
-					return kit.Label{Style: th.T.Mono, Color: th.R.Fg2}.Layout(gtx, th.Theme, letter)
-				}),
-				layout.Flexed(1, func(gtx layout.Context) layout.Dimensions {
-					return kit.Label{Style: th.T.Body, Color: th.R.Fg}.Layout(gtx, th.Theme, option)
-				}),
-			)
-		})
-		call := record.Stop()
-		bounds := image.Rectangle{Max: dimensions.Size}
-		look.RowWash(gtx, th, bounds, lit, down, false)
-		call.Add(gtx.Ops)
-		if gtx.Focused(&click.Clickable) {
-			kit.FocusRing(gtx, th.Theme, image.Rectangle{Max: dimensions.Size}, gtx.Dp(th.Cut.Small))
-		}
-		return dimensions
-	})
-}
-
-// the option a click on its row picked, or its letter or number while the card holds the keys or, free on a task page, while nothing does
-func pickedChoice(gtx layout.Context, card *needCard, count int, free bool) (int, bool) {
-	picked, ok := 0, false
-	for index := range count {
-		if card.choices[index].Clicked(gtx) && !ok {
-			picked, ok = index, true
-		}
-	}
-	tag := &card.focused
-	keys := event.Tag(tag)
-	if free && gtx.Focused(nil) {
-		keys = nil
-	}
-	filters := make([]event.Filter, 0, 2+2*count)
-	filters = append(filters, key.FocusFilter{Target: tag}, pointer.Filter{Target: tag, Kinds: pointer.Press})
-	for index := range count {
-		filters = append(filters,
-			key.Filter{Focus: keys, Name: key.Name(choiceLetters[index : index+1]), Optional: key.ModShift},
-			key.Filter{Focus: keys, Name: key.Name(choiceDigits[index : index+1])},
-		)
-	}
-	for {
-		raw, more := gtx.Event(filters...)
-		if !more {
-			break
-		}
-		switch event := raw.(type) {
-		case key.FocusEvent:
-			card.focused = event.Focus
-		case pointer.Event:
-			// a press anywhere on the card gives it the keys; a field pressed takes them back after
-			gtx.Execute(key.FocusCmd{Tag: tag})
-		case key.Event:
-			index := strings.Index(choiceLetters, string(event.Name))
-			if index < 0 {
-				index = strings.Index(choiceDigits, string(event.Name))
-			}
-			if event.State == key.Press && index >= 0 && !ok {
-				picked, ok = index, true
-			}
-		}
-	}
-	return picked, ok
-}
-
-// a choice question's card takes the keys that pick its options, and shows when it holds them
-func holdKeys(gtx layout.Context, th *look.Theme, card *needCard, size image.Point) {
-	pass := pointer.PassOp{}.Push(gtx.Ops)
-	area := clip.Rect(image.Rectangle{Max: size}).Push(gtx.Ops)
-	event.Op(gtx.Ops, &card.focused)
-	area.Pop()
-	pass.Pop()
-	if card.focused {
-		kit.FocusRing(gtx, th.Theme, image.Rectangle{Max: size}, gtx.Dp(th.Cut.Mid))
-	}
-}
-
-// the card folds at once, and comes back with the reason if the daemon refused
-func (c *NeedCards) decide(e *env.Env, need Need, decision, note, line string) {
-	c.send(e, need, protocol.ApprovalDecideParams{ID: need.Approval.ID, Decision: decision, Note: note}, line)
-}
-
-func (c *NeedCards) send(e *env.Env, need Need, params protocol.ApprovalDecideParams, line string) {
-	key := NeedKey(need)
-	c.fold(key, need, line)
-	e.Call(protocol.MTeamsApprovalDecide, params, new(protocol.Approval), c.undo(e, key))
 }
 
 // the card folds to one line that records the answer for the rest of the session

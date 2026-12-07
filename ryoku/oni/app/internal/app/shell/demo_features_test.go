@@ -8,7 +8,6 @@ import (
 
 	"gioui.org/io/key"
 
-	"ryoku/oni/app/internal/app/env"
 	"ryoku/oni/app/internal/protocol"
 )
 
@@ -25,12 +24,10 @@ func TestDemoStartupEnablesOnlyTheFeatureBeingShown(t *testing.T) {
 		{"artifacts", Options{Route: protocol.TabAsk, Session: "ask-artifacts"}, []string{"artifacts", "mindmap"}},
 		{"search progress", Options{Route: protocol.TabAsk, Session: "ask-searchsteps-live"}, []string{"searchsteps"}},
 		{"agent settings", Options{Route: protocol.TabSettings, SettingsSection: "agents"}, []string{"mcp"}},
-		{"team settings", Options{Route: protocol.TabSettings, SettingsSection: "teams"}, []string{"diskcare"}},
+		{"work settings", Options{Route: protocol.TabSettings, SettingsSection: "work"}, []string{"diskcare"}},
 		{"memory settings", Options{Route: protocol.TabSettings, SettingsSection: "memory"}, []string{"profile"}},
 		{"learning", Options{Route: protocol.TabLearning}, []string{protocol.FeatureAutolearn, protocol.FeatureDecisions, protocol.FeatureRules}},
 		{"collections", Options{Route: protocol.TabIndex, Session: "collections/saved"}, []string{"collections"}},
-		{"research", Options{Route: protocol.TabDreams, Teams: env.TeamsPlace{Team: "dream-research"}}, []string{"research"}},
-		{"scheduled Ask", Options{Route: protocol.TabRoutines, Teams: env.TeamsPlace{Routine: "routine-personal-ask"}}, []string{"schedules"}},
 	} {
 		t.Run(check.name, func(t *testing.T) {
 			stage := newStage(t, image.Pt(1440, 900), check.options)

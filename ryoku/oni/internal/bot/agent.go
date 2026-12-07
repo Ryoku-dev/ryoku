@@ -398,7 +398,7 @@ func (b *Bots) agentHandoff(ctx context.Context, rec wire.Bot, l *live, args wir
 		bot: helper, trigger: wire.BotTriggerHandoff, title: title, brief: a.text,
 		origin: wire.BotOriginHelper, parent: rec.ID + "/" + task, hops: parent.Hops + 1,
 	})
-	if err == nil && run.Status != wire.BotRunRunning && run.Status != wire.BotRunDone {
+	if err == nil && run.Status != wire.BotRunRunning && run.Status != wire.BotRunQueued && run.Status != wire.BotRunDone {
 		err = wire.NewError(wire.CodeUnavailable, hrec.Name+" could not start: "+run.Reason)
 	}
 	if err != nil {
