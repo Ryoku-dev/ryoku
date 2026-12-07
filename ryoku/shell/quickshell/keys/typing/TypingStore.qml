@@ -24,6 +24,7 @@ QtObject {
     property bool blindMode: false
     property bool quickRestart: false
     property bool finishOnLastWord: true
+    property bool stopOnError: false
     property bool keyboardEnabled: true
     property string keyboardLayout: "qwerty"
     property bool highlightNextKey: true
@@ -72,6 +73,7 @@ QtObject {
         store.blindMode = Boolean(value("blindMode", false));
         store.quickRestart = Boolean(value("quickRestart", false));
         store.finishOnLastWord = Boolean(value("finishOnLastWord", true));
+        store.stopOnError = Boolean(value("stopOnError", false));
         store.keyboardEnabled = Boolean(value("keyboard.enabled", true));
         store.keyboardLayout = String(value("keyboard.layout", "qwerty"));
         store.highlightNextKey = Boolean(value("keyboard.highlightNextKey", true));
@@ -181,6 +183,7 @@ QtObject {
     onBlindModeChanged: put("blindMode", blindMode)
     onQuickRestartChanged: put("quickRestart", quickRestart)
     onFinishOnLastWordChanged: put("finishOnLastWord", finishOnLastWord)
+    onStopOnErrorChanged: put("stopOnError", stopOnError)
     onKeyboardEnabledChanged: put("keyboard.enabled", keyboardEnabled)
     onKeyboardLayoutChanged: put("keyboard.layout", keyboardLayout)
     onHighlightNextKeyChanged: put("keyboard.highlightNextKey", highlightNextKey)

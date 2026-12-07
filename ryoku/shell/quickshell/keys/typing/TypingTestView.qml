@@ -53,6 +53,7 @@ Item {
         punctuation: test.store.punctuation
         numbers: test.store.numbers
         finishOnLastWord: test.store.finishOnLastWord
+        stopOnError: test.store.stopOnError
         languagePack: test.languages.currentPack
         onStarted: test.store.registerStart()
         onCharTyped: (character, correct) => {
@@ -69,6 +70,7 @@ Item {
         onResetRequested: {
             if (input.text !== "") input.text = "";
         }
+        onInputRejected: input.text = testEngine.inputText
     }
 
     TypingSounds {

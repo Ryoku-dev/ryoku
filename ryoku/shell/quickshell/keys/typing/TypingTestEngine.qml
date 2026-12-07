@@ -19,15 +19,14 @@ QtObject {
     property bool punctuation: false
     property bool numbers: false
     property bool finishOnLastWord: true
+    /** A wrong keystroke is counted but never enters the text. */
+    property bool stopOnError: false
     property var languagePack: null
 
     property int seed: 1
     property int _randomState: 1
     property var targetWords: []
     property string targetText: ""
-    // The target as code points, kept alongside the string so the per-key path
-    // never re-splits a 1500-character target on every insertion.
-    property var targetChars: []
     property string inputText: ""
     property string previousInputText: ""
     property int currentWordIndex: 0
@@ -84,8 +83,13 @@ QtObject {
     readonly property string nextExpectedChar: {
         if (!root.hasTarget)
             return "";
-        const index = root.codePointCount(root.inputText);
-        return index < root.targetChars.length ? root.targetChars[index] : "";
+        const words = root.inputText.split(" ");
+        const index = words.length - 1;
+        if (index >= root.targetWords.length)
+            return "";
+        const target = root.codePoints(root.targetWords[index]);
+        const typed = root.codePointCount(words[index]);
+        return typed < target.length ? target[typed] : " ";
     }
     /** How far a finite test has come, 0–1. Time mode uses the clock instead. */
     readonly property real progress: {
@@ -108,6 +112,11 @@ QtObject {
      */
     signal charTyped(string character, bool correct)
     signal charDeleted
+    /**
+     * Stop on error cut the last edit short, so the text field holds more than
+     * `inputText`; whoever owns the field puts `inputText` back into it.
+     */
+    signal inputRejected
 
     onLanguagePackChanged: {
         if (languagePack?.words?.length > 0)
@@ -197,7 +206,6 @@ QtObject {
     function applyTarget(words) {
         root.targetWords = words;
         root.targetText = words.join(" ");
-        root.targetChars = root.codePoints(root.targetText);
     }
 
     function reset(reuseSeed) {
@@ -258,26 +266,59 @@ QtObject {
                 && before[before.length - suffix - 1] === after[after.length - suffix - 1])
             suffix++;
         const inserted = after.slice(prefix, after.length - suffix);
+        let accepted = inserted.length;
+        let wordIndex = 0;
+        let wordStart = 0;
+        if (root.hasTarget) {
+            for (let index = 0; index < prefix; index++) {
+                if (after[index] === " ") {
+                    wordIndex++;
+                    wordStart = index + 1;
+                }
+            }
+        }
+        let targetWord = null;
         for (let offset = 0; offset < inserted.length; offset++) {
-            const correct = !root.hasTarget || inserted[offset] === root.targetChars[prefix + offset];
+            const index = prefix + offset;
+            let correct = true;
+            // Scored against the word it lands in rather than the flat target,
+            // so a dropped or doubled letter costs only the word it is in.
+            if (root.hasTarget && inserted[offset] === " ") {
+                correct = after.slice(wordStart, index).join("") === root.targetWords[wordIndex];
+                wordIndex++;
+                wordStart = index + 1;
+                targetWord = null;
+            } else if (root.hasTarget) {
+                targetWord = targetWord ?? root.codePoints(root.targetWords[wordIndex] ?? "");
+                correct = inserted[offset] === targetWord[index - wordStart];
+            }
             if (correct)
                 root.correctInputEvents++;
             else
                 root.incorrectInputEvents++;
             root.charTyped(inserted[offset], correct);
+            if (!correct && root.stopOnError) {
+                accepted = offset;
+                break;
+            }
         }
         if (inserted.length === 0 && after.length < before.length)
             root.charDeleted();
 
-        root.inputText = next;
-        root.previousInputText = next;
+        const committed = accepted < inserted.length
+            ? after.slice(0, prefix + accepted).concat(after.slice(after.length - suffix)).join("")
+            : next;
+        root.inputText = committed;
+        root.previousInputText = committed;
         root.currentWordIndex = root.hasTarget ? Math.min(Math.max(0, root.targetWords.length - 1),
-            Math.max(0, next.split(" ").length - 1)) : 0;
+            Math.max(0, committed.split(" ").length - 1)) : 0;
+        if (committed !== next)
+            root.inputRejected();
         root.tick();
         if (root.isFinished)
             return;
         root.extendTargetIfNeeded();
-        if (root.mode === "words" && root.reachedWordLimit(next))
+        if (root.mode === "words" && root.reachedWordLimit(committed))
             root.finish();
     }
 
