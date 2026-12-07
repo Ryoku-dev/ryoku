@@ -109,10 +109,6 @@ Item {
             enabled: !Tokens.reduceMotion
             NumberAnimation { duration: Tokens.durSmall; easing.type: Easing.OutCubic }
         }
-        onRequestInputFocus: {
-            content.section = "test";
-            Qt.callLater(testView.focusInput);
-        }
     }
 
     onSectionChanged: Qt.callLater(activate)

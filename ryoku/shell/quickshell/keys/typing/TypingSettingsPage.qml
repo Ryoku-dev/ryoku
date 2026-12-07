@@ -12,7 +12,6 @@ Item {
     required property var store
     required property var languages
     required property var soundPacks
-    signal requestInputFocus()
 
     readonly property var baseLanguages: Array.from(languages.catalogue)
         .filter(entry => !String(entry.id).endsWith("_extended"))
@@ -287,7 +286,6 @@ Item {
                         width: parent.width
                         store: settings.store
                         nextChar: "f"
-                        onRequestInputFocus: settings.requestInputFocus()
                     }
                 }
             }
