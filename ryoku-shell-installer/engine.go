@@ -3276,6 +3276,9 @@ func stepPreferences(e *engine) error {
 	if err := e.setDefaultFileManager(); err != nil {
 		return err
 	}
+	if err := e.writeFirstLoginMarkers(); err != nil {
+		return err
+	}
 	return e.writeDefaultRiceMarker()
 }
 
@@ -3312,26 +3315,11 @@ func stepOptionalDownloads(e *engine) error {
 	if len(ids) == 0 {
 		return nil
 	}
-	if e.p.componentOn("hyakki") && !e.dry {
-		if err := markHyakkiRetained(e.f.homeDir); err != nil {
-			return err
-		}
-	}
 	script := filepath.Join(e.payload, "installation/installerplan/install-downloads.sh")
 	return e.cmd("", nil, "bash", append([]string{script}, ids...)...)
 }
 
 func stepDoctor(e *engine) error {
-	// Selecting standalone Hyakki must preserve existing data even if a later
-	// download fails or doctor runs before the app has been installed.
-	if e.p.componentOn("hyakki") {
-		if e.dry {
-			e.say("DRYRUN: preserve standalone Hyakki before running doctor")
-		} else if err := markHyakkiRetained(e.f.homeDir); err != nil {
-			return err
-		}
-	}
-
 	// doctor converges snapper (btrfs only), NVIDIA modeset, greeter perms,
 	// session components. findings are advice, not failure.
 	ryoku := e.ryokuBin()

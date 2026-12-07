@@ -96,11 +96,23 @@ func parseComponents(data []byte) ([]Component, error) {
 		if len(component.Editions) == 0 {
 			return nil, fmt.Errorf("installer components line %d has no editions", lineNo+1)
 		}
-		if component.Delivery != "" && component.Delivery != "download" {
+		switch component.Delivery {
+		case "", DeliveryDownload, DeliveryFirstLogin:
+		default:
 			return nil, fmt.Errorf("installer components line %d has unknown delivery %q", lineNo+1, component.Delivery)
 		}
-		if component.Delivery == "download" && (component.DefaultOn || !component.NeedsNetwork || len(component.Packages) > 0) {
+		if component.Delivery == DeliveryDownload && (component.DefaultOn || !component.NeedsNetwork || len(component.Packages) > 0) {
 			return nil, fmt.Errorf("installer components line %d has invalid optional download", lineNo+1)
+		}
+		if component.Delivery == DeliveryFirstLogin {
+			switch {
+			case len(component.Packages) > 0 || len(component.DesktopIDs) > 0:
+				return nil, fmt.Errorf("installer components line %d is a first-login choice with packages or desktop ids", lineNo+1)
+			case component.DefaultOn:
+				return nil, fmt.Errorf("installer components line %d is a first-login choice that defaults on", lineNo+1)
+			case component.NeedsNetwork:
+				return nil, fmt.Errorf("installer components line %d is a first-login choice that needs the network", lineNo+1)
+			}
 		}
 		if len(component.Packages) == 0 && len(component.DesktopIDs) == 0 && component.Delivery == "" {
 			return nil, fmt.Errorf("installer components line %d has no package or desktop id", lineNo+1)
