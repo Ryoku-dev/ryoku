@@ -170,6 +170,9 @@ func (m *mux) requester(c *conn, token string) (wire.Requester, *assist.Session,
 	}
 	who.Session, who.Harness = s.ID, s.Harness
 	who.Shielded = who.Shielded || s.Shielded
+	if _, bot := m.d.chats.ChatOfSession(s.ID); bot != "" {
+		who.Bot = bot
+	}
 	m.d.remember(s)
 	return who, &s, nil
 }

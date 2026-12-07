@@ -71,6 +71,9 @@ func (h handler) Permission(p *acp.PermissionCall) {
 			Text: "The chat is read-only, so Oni refused: " + data.Title + "."})
 		return
 	}
+	if c.botPermissionLocked(req, p, data) {
+		return
+	}
 	rec, err := harness.Lookup(c.info.Harness)
 	if err != nil || c.sess == nil || c.client == nil {
 		c.resolveLocked(req, p, "", wire.ChatByUser)

@@ -21,20 +21,26 @@ const (
 	VerdictSession = "session"
 	VerdictAlways  = "always"
 	VerdictDeny    = "deny"
+	// VerdictChoice starts the answer to a bot's question, followed by the
+	// number of the option chosen, from 1: "choice:2".
+	VerdictChoice = "choice:"
 )
 
 // Approval is a question waiting for the person at the desktop. Class is
 // the tool class a tool approval falls under, the same word the rules use,
 // and empty for every other kind.
 type Approval struct {
-	ID        string    `json:"id"`
-	Kind      string    `json:"kind"`
-	Class     string    `json:"class,omitempty"`
-	Title     string    `json:"title"`
-	Subject   string    `json:"subject"`
-	Risk      string    `json:"risk"`
-	Detail    []string  `json:"detail"`
-	Options   []string  `json:"options"`
+	ID      string   `json:"id"`
+	Kind    string   `json:"kind"`
+	Class   string   `json:"class,omitempty"`
+	Title   string   `json:"title"`
+	Subject string   `json:"subject"`
+	Risk    string   `json:"risk"`
+	Detail  []string `json:"detail"`
+	Options []string `json:"options"`
+	// Choices are the options of a bot's question, in the order the
+	// choice verdicts number them.
+	Choices   []string  `json:"choices,omitempty"`
 	Requester Requester `json:"requester"`
 	Created   int64     `json:"created"`
 	Expires   int64     `json:"expires"`

@@ -34,8 +34,10 @@ type oniLinkSession struct {
 // lives exactly as long as that onid: when either side closes it, every
 // approval it carried is gone.
 type oniLink struct {
-	conn      net.Conn
-	board     *oniApprovals
+	conn  net.Conn
+	board *oniApprovals
+	// wake hears the moment onid's bots next need it; nil ignores it.
+	wake      func(time.Time)
 	writeMu   sync.Mutex
 	done      chan struct{}
 	closeOnce sync.Once
@@ -59,8 +61,8 @@ var oniNotify = func(level, title, body string) {
 
 // startOniLink greets onid and serves the link until it closes. A nil board
 // leaves approvals and status unshown, for a service the daemon never wired.
-func startOniLink(conn net.Conn, board *oniApprovals, presence *stateTopic, sleeping func() bool) *oniLink {
-	l := &oniLink{conn: conn, board: board, done: make(chan struct{})}
+func startOniLink(conn net.Conn, board *oniApprovals, presence *stateTopic, sleeping func() bool, wake func(time.Time)) *oniLink {
+	l := &oniLink{conn: conn, board: board, wake: wake, done: make(chan struct{})}
 	if board != nil {
 		board.linkStarted()
 	}
@@ -225,8 +227,29 @@ func (l *oniLink) handle(line []byte) bool {
 			return false
 		}
 		go oniNotify(notice.Level, notice.Title, notice.Body)
+	case "wake":
+		var wake struct {
+			At *int64 `json:"at"`
+		}
+		if json.Unmarshal(line, &wake) != nil || wake.At == nil || *wake.At < 0 {
+			return false
+		}
+		if l.wake != nil {
+			at := time.Time{}
+			if *wake.At > 0 {
+				at = time.UnixMilli(*wake.At)
+			}
+			l.wake(at)
+		}
 	}
 	return true
+}
+
+// sendFire tells onid that the moment its bots asked for has come.
+func (l *oniLink) sendFire() error {
+	return l.send(struct {
+		T string `json:"t"`
+	}{T: "fire"})
 }
 
 // watchSession tells onid when the screen locks, unlocks or locks for a

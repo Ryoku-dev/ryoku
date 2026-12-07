@@ -10,7 +10,7 @@ import (
 	"ryoku/oni/wire"
 )
 
-const shieldedOnly = "This command is for the person at the desktop. Inside a shielded session only the agent commands work: context, ask, tool, http, run, fill, kura, saved."
+const shieldedOnly = "This command is for the person at the desktop. Inside a shielded session only the agent commands work: context, ask, tool, http, run, fill, kura, saved, bot."
 
 // TestUserVerbsInsideAShieldFailAtOnce plays a shield: a session token in
 // the environment and only the agent socket in the runtime directory.

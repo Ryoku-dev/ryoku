@@ -74,6 +74,8 @@ type Host struct {
 	// mirrored maps an Oni tool approval shown in a chat to that chat.
 	mirrored map[string]*chat
 	closed   bool
+	// bots are the hooks of the bots' chats.
+	bots BotHooks
 }
 
 // Open returns a Host with the chats kept in o.Dir, every one stopped: no

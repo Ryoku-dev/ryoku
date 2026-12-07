@@ -17,7 +17,7 @@ import (
 // argv for s: the workspace and the harness's own state read-write, the
 // other harnesses' state and the user's extra paths hidden, and only
 // onid's agent socket reachable.
-func (t *Sessions) shieldedCommand(rec harness.Record, s *Session, argv, caller, names, sessionEnv []string) ([]string, []string, error) {
+func (t *Sessions) shieldedCommand(rec harness.Record, s *Session, argv, caller, names, sessionEnv, readWrite, hide []string) ([]string, []string, error) {
 	home, err := os.UserHomeDir()
 	if err != nil || !filepath.IsAbs(home) {
 		return nil, nil, wire.NewError(wire.CodeUnavailable, "Oni cannot find the home folder to shield the harness.")
@@ -35,10 +35,10 @@ func (t *Sessions) shieldedCommand(rec harness.Record, s *Session, argv, caller,
 	p := shield.Profile{
 		Home:      home,
 		Workspace: s.Workspace,
-		ReadWrite: own,
+		ReadWrite: slices.Concat(own, existing(readWrite)),
 		// every chat's folder is hidden; a chat's own work folder is its
 		// workspace, which the shield binds back over the hidden one
-		Hide:       slices.Concat(otherStateDirs(rec, home, own), expandHome(extra, home), []string{paths.ChatFolders()}),
+		Hide:       slices.Concat(otherStateDirs(rec, home, own), expandHome(extra, home), []string{paths.ChatFolders()}, hide),
 		Env:        shieldEnv(caller, slices.Concat(rec.Env, names), sessionEnv, s.Token),
 		Sockets:    agentSocket(),
 		RuntimeDir: runtimeBase(),

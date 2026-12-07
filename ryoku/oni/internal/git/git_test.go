@@ -692,3 +692,44 @@ func TestSlowGitIsStopped(t *testing.T) {
 	_, err := call{dir: t.TempDir(), args: []string{"status"}, timeout: 100 * time.Millisecond}.run(context.Background())
 	code(t, failed("read the status", err), wire.CodeTimeout)
 }
+
+// After a worktree switches to a new branch, the branch it left is free
+// and only the new one is current there.
+func TestBranchesFollowASwitchInAWorktree(t *testing.T) {
+	isolate(t)
+	dir := repo(t)
+	s := service(t, nil)
+	ctx := t.Context()
+	p := addProject(t, s, dir)
+	made, err := s.CreateWorktree(ctx, wire.WorkWorktreeCreateArgs{Project: p.ID, Name: "w1"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	wt := made.Worktree.Path
+	if _, err := s.Branches(ctx, wire.WorkBranchesArgs{Path: wt, Remote: true}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.Switch(ctx, wire.WorkSwitchArgs{Path: wt, Branch: "topic", Create: true}); err != nil {
+		t.Fatal(err)
+	}
+	got, err := s.Branches(ctx, wire.WorkBranchesArgs{Path: wt})
+	if err != nil {
+		t.Fatal(err)
+	}
+	byName := map[string]wire.WorkBranch{}
+	for _, b := range got.Branches {
+		byName[b.Name] = b
+	}
+	if len(byName) != 3 {
+		t.Fatalf("branches %+v", got.Branches)
+	}
+	if b := byName["ryoni/w1"]; b.Current || b.Worktree != "" {
+		t.Fatalf("the branch left behind %+v", b)
+	}
+	if b := byName["topic"]; !b.Current || b.Worktree != wt {
+		t.Fatalf("the new branch %+v", b)
+	}
+	if b := byName["main"]; b.Current || b.Worktree != dir {
+		t.Fatalf("main %+v", b)
+	}
+}

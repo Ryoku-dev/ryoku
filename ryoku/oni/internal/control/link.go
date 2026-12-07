@@ -77,6 +77,10 @@ type link struct {
 
 	statusMu sync.Mutex
 	last     *linkStatus
+	// wakeAt is the last wake the bots asked for; started says hello went.
+	wakeAt  time.Time
+	wakeSet bool
+	started bool
 }
 
 type linkStatus struct {
@@ -116,6 +120,13 @@ func (l *link) start() {
 		V   int    `json:"v"`
 		Pid int    `json:"pid"`
 	}{"hello", 1, os.Getpid()})
+	l.statusMu.Lock()
+	l.started = true
+	at, set := l.wakeAt, l.wakeSet
+	l.statusMu.Unlock()
+	if set {
+		l.sendWake(at)
+	}
 }
 
 func (l *link) close() {
@@ -286,6 +297,11 @@ func (l *link) handle(line []byte, fds []int) bool {
 			return false
 		}
 		l.d.desktopSession(msg.State)
+	case "fire":
+		// the shell's timer for the bots came due
+		if l.d.bots != nil {
+			go l.d.bots.Fire()
+		}
 	}
 	return true
 }
@@ -328,8 +344,12 @@ func (l *link) gate(on bool, port, count int, fds []int) bool {
 	return true
 }
 
-// Show puts an approval on the desktop.
+// Show puts an approval on the desktop. A bot's parked approval is never
+// shown there: it waits in the Inbox.
 func (l *link) Show(a wire.Approval) error {
+	if a.Kind == approve.KindBot {
+		return nil
+	}
 	kind := linkKind(a)
 	detail := a.Detail
 	keep := approvalDetails

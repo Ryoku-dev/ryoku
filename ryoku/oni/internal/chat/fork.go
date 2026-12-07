@@ -78,6 +78,10 @@ func (h *Host) Fork(ctx context.Context, args wire.ChatForkArgs) (wire.ChatInfo,
 		c.info.ForkSeq, c.info.ForkTurn = events[cut].Seq, turn
 		c.forkTitle = info.Title
 		c.wantModel = info.Model
+		// a fork of a bot's chat in its work folder stays the bot's
+		if cwd == info.Cwd {
+			c.info.Bot = info.Bot
+		}
 		c.seedLocked(copied, turn)
 	})
 	if err != nil {

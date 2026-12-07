@@ -701,8 +701,9 @@ verbs, what each does and where Oni keeps its files is in `docs/oni.md`.
 ### `ryoni`
 
 The Oni command line, a thin client of `onid`. A harness uses its agent verbs
-(`context`, `ask`, `tool`, `http`, `run`, `fill`, `kura`, `saved`), which also
-work inside the Shield; you use the rest to check and switch Oni.
+(`context`, `ask`, `tool`, `http`, `run`, `fill`, `kura`, `saved`, and `bot`
+from a bot's own run), which also work inside the Shield; you use the rest to
+check and switch Oni.
 
 - `ryoni status` shows Oni, its harness, the Shield, the Gate and Kura.
 - `ryoni on` / `ryoni off` flip the master switch in `shell.json`.
@@ -759,6 +760,38 @@ work inside the Shield; you use the rest to check and switch Oni.
   commits. Folders default to the current one, and only checkouts of projects
   you added are read. `onid` runs your `git` with hooks off.
   `ryoni work new 3f2a9c1d0b4e fix-footer --copy-env`
+- `ryoni bot list|show|new|set|pause|resume|copy|delete|restore` keeps your
+  bots: persistent agents, each a folder under
+  `~/.local/share/ryoku/oni/bots/<id>/` with `bot.json`, `SOUL.md` (who it is),
+  `MEMORY.md` and `memory/` (plain Markdown), `skills/`, `tasks.json`,
+  `schedules.json`, `runs/` and `work/`, its home inside the Shield. Nothing
+  exists until `ryoni bot new <name>`; `ryoni bot set <id>` takes the changes as
+  JSON on stdin (folders it may read or change, at most 16 writable and never
+  `/`, your home or another bot's; hidden paths; tool classes `ask`, `allow` or
+  `off`; the Kura items it may use; limits; helpers). A deleted bot can be
+  restored for ten minutes. `ryoni bot export <id> <folder>` and `ryoni bot
+  import <folder>` move one between computers without runs, tasks or secrets;
+  it arrives paused with its schedules off.
+- `ryoni bot schedule add|set <id> < schedule.json`, `schedule remove` and
+  `ryoni bot schedules` keep schedules: cron (every 15 minutes at most), once
+  or manual; a missed fire is skipped or run once within its grace, an overlap
+  skipped or queued, at most 20 on at once, and five failures in a row switch
+  one off. `ryoni bot schedule preview <cron>` says it in words with its next
+  five fires. Nothing polls: `onid` tells the shell daemon the next fire, the
+  shell holds one timer, re-armed when the clock jumps, and starts `onid` for
+  it; there is no systemd or runit unit. `ryoni bot start <id> [--schedule=S]
+  [-- text]` runs one now, skipping the precheck.
+  `ryoni bot schedule preview 0 9 * * 1-5`
+- A run is an ordinary chat in the bot's work folder with its soul and memory
+  as instructions. When it needs you (a question, or a permission its mode would
+  ask about) it parks: its harness stops, its task shows `needs-you` and the
+  question waits in the Inbox (approvals of kind `bot`) for the bot's approval
+  hours, 24 by default; your answer resumes the same chat, and no answer counts
+  as no. `ryoni bot runs [id]` lists runs with status, duration, tokens, report
+  and chat, `ryoni bot run <id> <run>` shows one, and `ryoni bot inbox`,
+  `accept` and `dismiss` handle reports, proposals and blocked lines. From
+  inside its run a bot uses `ryoni bot report|ask|task|remember|forget|propose|
+  handoff`; it can propose a schedule or a bot but never make one.
 - `ryoni tool desktop <verb>` reads and drives other apps (`list`, `windows`,
   `state`, `wait`, `click`, `move`, `action`, `set-value`, `type`, `paste`,
   `scroll`, `key`, `screenshot`), `ryoni tool plan < plan.json` runs typed

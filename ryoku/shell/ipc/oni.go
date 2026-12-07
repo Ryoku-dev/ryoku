@@ -53,6 +53,8 @@ type oniService struct {
 	brokerActive  bool
 	brokerConns   *oniBrokerConnections
 	brokerStopped bool
+	// wake is the one timer that brings onid back for its bots.
+	wake *oniWake
 }
 
 type oniBrokerConnections struct {
@@ -325,7 +327,7 @@ func (s *oniService) startChildLocked() bool {
 			return cycle != nil && cycle.sleepInProgress()
 		}
 	}
-	link := startOniLink(conn, s.board, presence, sleeping)
+	link := startOniLink(conn, s.board, presence, sleeping, s.setWake)
 	exit := make(chan struct{})
 	s.child, s.lifeline, s.link, s.childExit = cmd, writer, link, exit
 	started := time.Now()
@@ -469,6 +471,9 @@ func (s *oniService) activateBroker() {
 		if err := s.startBroker(); err != nil {
 			fmt.Fprintf(os.Stderr, "Oni start socket: %v\n", err)
 		}
+		if s.wake != nil {
+			s.wake.resume()
+		}
 	}
 }
 
@@ -480,6 +485,9 @@ func (s *oniService) stopBroker() {
 		s.lifeline = nil
 	}
 	s.stopBrokerLocked()
+	if s.wake != nil {
+		s.wake.pause()
+	}
 	drop := s.syncGateLocked()
 	s.mu.Unlock()
 	if drop != nil {
@@ -507,6 +515,13 @@ func (s *oniService) setEnabled(enabled bool, d *daemon) {
 		s.voice = false
 	}
 	if s.brokerActive && !s.brokerStopped && wasEnabled != enabled {
+		if s.wake != nil {
+			if enabled {
+				s.wake.resume()
+			} else {
+				s.wake.pause()
+			}
+		}
 		if enabled {
 			if err := s.startBroker(); err != nil {
 				fmt.Fprintf(os.Stderr, "Oni start socket: %v\n", err)
@@ -624,6 +639,9 @@ func (d *daemon) startOni() {
 	s := d.oni
 	s.mu.Lock()
 	s.d = d
+	if s.wake == nil {
+		s.wake = newOniWake(oniRealClock{}, oniWakeFile(), s.wakeFire)
+	}
 	s.mu.Unlock()
 	d.startOniApprovals(s)
 	register := func(name string, fn callFunc) {
@@ -867,4 +885,38 @@ func (d *daemon) startOni() {
 		}
 		return nil, nil
 	})
+}
+
+// setWake is onid naming the moment its bots next need it.
+func (s *oniService) setWake(at time.Time) {
+	s.mu.Lock()
+	w := s.wake
+	s.mu.Unlock()
+	if w != nil {
+		w.set(at)
+	}
+}
+
+// wakeFire starts onid as the start socket would and sends it the fire.
+// It returns how long to wait before trying again when onid could not
+// take it yet, and zero when it did or Oni is off.
+func (s *oniService) wakeFire() time.Duration {
+	switch s.ensureDaemon() {
+	case "disabled\n":
+		return 0
+	case "error\n":
+		return time.Minute
+	}
+	s.mu.Lock()
+	link, child, retry := s.link, s.child, s.retryAfter
+	s.mu.Unlock()
+	if link != nil && link.sendFire() == nil {
+		return 0
+	}
+	if child == nil {
+		if wait := time.Until(retry); wait > 0 {
+			return wait + 100*time.Millisecond
+		}
+	}
+	return 5 * time.Second
 }

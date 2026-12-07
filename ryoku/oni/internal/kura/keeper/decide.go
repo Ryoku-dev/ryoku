@@ -78,6 +78,8 @@ type involved struct {
 // else the harness it runs under, else its program.
 func requesterLabel(r wire.Requester) string {
 	switch {
+	case r.Bot != "":
+		return "bot " + shownText(r.Bot, 80)
 	case r.Harness != "":
 		return shownText(r.Harness, 80)
 	case r.Via != "":
@@ -90,12 +92,15 @@ func requesterLabel(r wire.Requester) string {
 	return "an unnamed program"
 }
 
-// grantRequester is the caller as a grant remembers it: the harness of its
-// session, else the full program path, which a label would make ambiguous.
-// Via is never used: it is only the name a program's parents run under,
-// which any program can borrow.
+// grantRequester is the caller as a grant remembers it: the bot whose run
+// the session is, else the harness of its session, else the full program
+// path, which a label would make ambiguous. Via is never used: it is only
+// the name a program's parents run under, which any program can borrow.
+// Bot is set by onid from its own run table, never by the caller.
 func grantRequester(r wire.Requester) string {
 	switch {
+	case r.Bot != "":
+		return "bot:" + r.Bot
 	case r.Harness != "":
 		return r.Harness
 	case r.Exe != "":

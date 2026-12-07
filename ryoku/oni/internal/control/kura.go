@@ -86,6 +86,9 @@ func (d *daemon) registerKura() {
 		if err := c.Decode(&args); err != nil {
 			return nil, err
 		}
+		if err := d.botUses(c.Requester(), "http", args.Item); err != nil {
+			return nil, err
+		}
 		link := wire.LinkUseHTTPArgs{
 			Item: args.Item, Method: args.Method, URL: args.URL, Header: args.Header, Body: args.Body,
 			Role: wire.RoleAgent, Requester: c.Requester(),
@@ -96,6 +99,16 @@ func (d *daemon) registerKura() {
 	d.mux.Handle(wire.OpUseRun, func(c opmux.Call) (any, error) {
 		var args wire.UseRunArgs
 		if err := c.Decode(&args); err != nil {
+			return nil, err
+		}
+		if c.Requester().Bot != "" && (args.Set != "" || args.EnvText != "") {
+			return nil, wire.NewError(wire.CodeDenied, "A bot names each Kura item it runs with; sets and env files are not for bots.")
+		}
+		items := make([]string, 0, len(args.Env))
+		for _, e := range args.Env {
+			items = append(items, cmpItem(e))
+		}
+		if err := d.botUses(c.Requester(), "run", items...); err != nil {
 			return nil, err
 		}
 		cl := c.(*call)
@@ -127,6 +140,9 @@ func (d *daemon) registerKura() {
 	d.mux.Handle(wire.OpUseFill, func(c opmux.Call) (any, error) {
 		var args wire.UseFillArgs
 		if err := c.Decode(&args); err != nil {
+			return nil, err
+		}
+		if err := d.botUses(c.Requester(), "fill", args.Login); err != nil {
 			return nil, err
 		}
 		link := wire.LinkUseFillArgs{Login: args.Login, Field: args.Field, Requester: c.Requester()}

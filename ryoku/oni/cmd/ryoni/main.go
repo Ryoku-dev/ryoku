@@ -51,6 +51,7 @@ func init() {
 		{"fill", agentVerb, fillVerb},
 		{"kura", agentVerb, kuraVerb},
 		{"saved", agentVerb, savedVerb},
+		{"bot", agentVerb, botVerb},
 		{"status", userVerb, statusVerb},
 		{"on", userVerb, switchVerb(true)},
 		{"off", userVerb, switchVerb(false)},

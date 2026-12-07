@@ -7,7 +7,7 @@ import "testing"
 func TestAgentSideServesOnlyAgentOps(t *testing.T) {
 	agent := map[string]bool{
 		OpTool: true, OpContext: true, OpAsk: true, OpKuraNames: true,
-		OpUseHTTP: true, OpUseRun: true, OpUseFill: true, OpSavedGet: true,
+		OpUseHTTP: true, OpUseRun: true, OpUseFill: true, OpSavedGet: true, OpBotAgent: true,
 	}
 	for op := range Ops {
 		if Accepts(SideAgent, op) != agent[op] {

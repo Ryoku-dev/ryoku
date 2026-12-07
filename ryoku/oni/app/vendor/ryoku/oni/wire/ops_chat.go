@@ -157,6 +157,8 @@ type ChatInfo struct {
 	ForkMode      string     `json:"forkMode,omitempty"`
 	StartedBy     string     `json:"startedBy,omitempty"`
 	Children      []string   `json:"children,omitempty"`
+	// Bot is the bot whose chat this is: its own chat or one of its runs.
+	Bot string `json:"bot,omitempty"`
 }
 
 // Lineage of a chat: ChatInfo.Rel, ForkMode and StartedBy.

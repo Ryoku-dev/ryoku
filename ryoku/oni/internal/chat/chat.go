@@ -73,6 +73,8 @@ type chat struct {
 	links []string
 	// watchers are told when the summary next changes.
 	watchers []chan struct{}
+	// turnText is what a bot chat's running turn wrote, for its report.
+	turnText strings.Builder
 }
 
 // newChatID is <kind>-<yyyymmdd>-<hhmmss>-<4 hex>, Ryoni's session id form.
@@ -171,6 +173,10 @@ func (h *Host) create(args wire.ChatNewArgs, setup func(*chat)) (*chat, error) {
 		setup(c)
 	}
 	c.mu.Unlock()
+	// a bot's chat is kept whatever the history setting says
+	if !c.info.Temporary && c.store == nil {
+		c.store = h.openStore(id)
+	}
 	h.mu.Lock()
 	if h.closed {
 		h.mu.Unlock()
@@ -261,6 +267,9 @@ func (c *chat) fold(kind string, data any, now time.Time) {
 				c.previewRaw, c.previewMsg = "", d.Message
 			}
 			c.previewRaw, c.info.Preview = preview(c.previewRaw, d.Delta)
+			if c.info.Bot != "" && c.turnText.Len() < turnTextMax {
+				c.turnText.WriteString(d.Delta)
+			}
 		}
 	case wire.ChatToolData:
 		if d.Title != "" {

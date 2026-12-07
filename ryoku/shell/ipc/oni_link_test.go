@@ -32,7 +32,7 @@ func oniTestLink(t *testing.T, board *oniApprovals, presence *stateTopic, sleepi
 		}
 		conns[i] = conn
 	}
-	link := startOniLink(conns[0], board, presence, sleeping)
+	link := startOniLink(conns[0], board, presence, sleeping, nil)
 	t.Cleanup(func() {
 		link.close()
 		_ = conns[1].Close()

@@ -77,6 +77,11 @@ type OpenOptions struct {
 	// environment beside the record's Env names. Neither carries a secret.
 	Env      []string
 	EnvNames []string
+	// ReadWrite are more folders a shielded session may change, and Hide
+	// more paths it never sees, on top of what every session gets: a bot's
+	// granted folders and hidden paths. Both must be absolute and clean.
+	ReadWrite []string
+	Hide      []string
 }
 
 // Sessions is the table of running harness sessions.
@@ -139,7 +144,7 @@ func (t *Sessions) Open(harnessID string, opts OpenOptions) (Session, error) {
 		s.Token = newSessionToken()
 	}
 	if s.Shielded {
-		s.Argv, s.Env, err = t.shieldedCommand(rec, s, argv, caller, opts.EnvNames, sessionEnv)
+		s.Argv, s.Env, err = t.shieldedCommand(rec, s, argv, caller, opts.EnvNames, sessionEnv, opts.ReadWrite, opts.Hide)
 		if err != nil {
 			t.endGate(s)
 			return Session{}, err

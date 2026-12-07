@@ -31,7 +31,7 @@ provides_hooks:
 // The hook ignores the whole event payload: it never reads, stores or
 // forwards the prompt, the model or any credential.
 const hermesPluginCode = `"""Ryoku Oni guidance, installed only at the user's request."""
-# ryoku-oni integration 3
+# ryoku-oni integration 4
 import json
 import os
 import stat

@@ -60,6 +60,7 @@ var Ops = map[string]OpSpec{
 	OpUseHTTP:   {agentOp, DefaultCap},
 	OpUseRun:    {agentOp, DefaultCap},
 	OpUseFill:   {agentOp, DefaultCap},
+	OpBotAgent:  {agentOp, 128 << 10},
 
 	OpStatus:        {adminOp, DefaultCap},
 	OpSubscribe:     {adminOp, DefaultCap},
@@ -114,6 +115,32 @@ var Ops = map[string]OpSpec{
 	OpWorkLog:            {adminOp, DefaultCap},
 
 	OpBrowserStatus: {adminOp, DefaultCap},
+
+	OpBotList:            {adminOp, DefaultCap},
+	OpBotGet:             {adminOp, DefaultCap},
+	OpBotCreate:          {adminOp, DefaultCap},
+	OpBotUpdate:          {adminOp, 512 << 10},
+	OpBotPause:           {adminOp, DefaultCap},
+	OpBotResume:          {adminOp, DefaultCap},
+	OpBotDuplicate:       {adminOp, DefaultCap},
+	OpBotDelete:          {adminOp, DefaultCap},
+	OpBotRestore:         {adminOp, DefaultCap},
+	OpBotExport:          {adminOp, DefaultCap},
+	OpBotImport:          {adminOp, DefaultCap},
+	OpBotRun:             {adminOp, DefaultCap},
+	OpBotRuns:            {adminOp, DefaultCap},
+	OpBotRunGet:          {adminOp, DefaultCap},
+	OpBotTaskList:        {adminOp, DefaultCap},
+	OpBotTaskAdd:         {adminOp, DefaultCap},
+	OpBotTaskSet:         {adminOp, DefaultCap},
+	OpBotScheduleList:    {adminOp, DefaultCap},
+	OpBotScheduleCreate:  {adminOp, DefaultCap},
+	OpBotScheduleUpdate:  {adminOp, DefaultCap},
+	OpBotScheduleDelete:  {adminOp, DefaultCap},
+	OpBotSchedulePreview: {adminOp, DefaultCap},
+	OpBotInbox:           {adminOp, DefaultCap},
+	OpBotInboxDismiss:    {adminOp, DefaultCap},
+	OpBotProposalAccept:  {adminOp, DefaultCap},
 
 	OpGateStatus:               {adminOp, DefaultCap},
 	OpGateSet:                  {adminOp, DefaultCap},
@@ -220,6 +247,9 @@ type Requester struct {
 	Exe      string `json:"exe"`
 	Pid      int    `json:"pid"`
 	Shielded bool   `json:"shielded"`
+	// Bot is the bot whose run the session is, as onid knows its runs;
+	// Kura's grants for a bot's run name the bot.
+	Bot string `json:"bot,omitempty"`
 	// Via is the registered harness the caller runs under, read from the
 	// names its parent processes run as, when it named no session. It is a
 	// label for the person and the log, never a ground for trust: any

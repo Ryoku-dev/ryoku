@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"ryoku/oni/internal/approve"
+	"ryoku/oni/internal/bot"
 	"ryoku/oni/internal/browser"
 	"ryoku/oni/internal/chat"
 	"ryoku/oni/internal/gate"
@@ -39,6 +40,7 @@ type daemon struct {
 	keeper   *keeper
 	browser  *browser.Manager
 	chats    *chat.Host
+	bots     *bot.Bots
 	link     *link
 	status   *statusBoard
 	servers  []*server
@@ -127,6 +129,8 @@ func Run(ctx context.Context, opts Options) error {
 		}
 	}()
 	d.startGate(oni)
+	// fires that came due while onid was not running
+	go d.bots.Fire()
 	return d.loop(changes)
 }
 
@@ -144,6 +148,9 @@ func (d *daemon) open() error {
 		Resolved: func(a wire.Approval, verdict string, answered bool) {
 			if d.chats != nil {
 				d.chats.ApprovalResolved(a, verdict, answered)
+			}
+			if d.bots != nil {
+				d.bots.ApprovalResolved(a, verdict, answered)
 			}
 		},
 	})
@@ -198,6 +205,7 @@ func (d *daemon) open() error {
 		Log:      d.opts.Log,
 		Changed:  d.status.kick,
 	})
+	d.openBots()
 	d.register()
 	d.link.start()
 	d.status.start()
@@ -262,7 +270,7 @@ func (d *daemon) busy() bool {
 	d.mu.Lock()
 	working := d.conns > 0 || d.calls > 0
 	d.mu.Unlock()
-	return working || d.sessions.Len() > 0 || d.gate.Busy() || d.keeper.holdsUnlock()
+	return working || d.sessions.Len() > 0 || d.gate.Busy() || d.keeper.holdsUnlock() || d.bots.Busy()
 }
 
 // close ends everything the daemon started, in the order that lets each
@@ -275,6 +283,10 @@ func (d *daemon) close() {
 	}
 	if d.chats != nil {
 		d.chats.Close()
+	}
+	if d.bots != nil {
+		// its last word tells the shell when to bring onid back
+		d.bots.Close()
 	}
 	if d.sessions != nil {
 		d.sessions.CloseAll()

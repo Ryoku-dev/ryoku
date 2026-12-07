@@ -42,7 +42,7 @@ func (c *chat) ensure(ctx context.Context) error {
 		c.mu.Unlock()
 		return nil
 	}
-	harnessID, workspace, previous, owned, forkFrom := c.info.Harness, c.workspace, c.acpSession, c.ownedWork, c.forkFrom
+	harnessID, workspace, previous, owned, forkFrom, bot := c.info.Harness, c.workspace, c.acpSession, c.ownedWork, c.forkFrom, c.info.Bot
 	c.mu.Unlock()
 	rec, err := harness.Lookup(harnessID)
 	if err != nil {
@@ -60,8 +60,13 @@ func (c *chat) ensure(ctx context.Context) error {
 			return wire.NewError(wire.CodeUnavailable, err.Error())
 		}
 	}
+	profile, err := c.botProfile(bot, workspace)
+	if err != nil {
+		return err
+	}
 	s, err := c.h.o.Sessions.Open(rec.ID, assist.OpenOptions{
 		Argv: launch.Argv, Workspace: workspace, Gate: true, Env: launch.Env, EnvNames: launch.Names,
+		ReadWrite: profile.ReadWrite, Hide: profile.Hide,
 	})
 	if err != nil {
 		return harness.AsWire(err)
@@ -275,6 +280,7 @@ func (h *Host) prompt(args wire.ChatPromptArgs, from string) (wire.ChatPromptRes
 	c.info.Steps = 0
 	c.info.Unread = false
 	c.calls = nil
+	c.turnText.Reset()
 	if grown := addLinks(c.links, links); len(grown) != len(c.links) {
 		c.links = grown
 		c.saveMetaLocked()
@@ -404,6 +410,7 @@ func (c *chat) endTurnLocked(n int, stop string, usage *wire.ChatTokenUsage, err
 	c.info.TurnStarted = nil
 	c.info.Unread = true
 	c.info.Activity = ""
+	c.botTurnEndedLocked(n, stop, usage, err)
 	if err != nil && c.client == nil {
 		c.info.Error = sentence(err)
 		c.setStateLocked(wire.ChatFailed)

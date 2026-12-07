@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"ryoku/oni/internal/approve"
+	"ryoku/oni/internal/bot"
 	"ryoku/oni/internal/chat"
 	"ryoku/oni/internal/gate"
 	"ryoku/oni/internal/harness"
@@ -26,9 +27,10 @@ import (
 
 // register hangs every package's ops, and this package's own, on the mux.
 func (d *daemon) register() {
-	tools.Register(d.mux, tools.Deps{Authorizer: toolAuthorizer{d.broker}, Hidden: d.hiddenPaths, Browser: d.browser, Chats: d.chats})
+	tools.Register(d.mux, tools.Deps{Authorizer: toolAuthorizer{d.broker, d.bots}, Hidden: d.hiddenPaths, Browser: d.browser, Chats: d.chats})
 	d.browser.Register(d.mux)
 	chat.Register(d.mux, d.chats)
+	bot.Register(d.mux, d.bots)
 	knowledge.Register(d.mux)
 	assist.Register(d.mux, assist.Deps{
 		Sessions: d.sessions,
@@ -99,10 +101,19 @@ func prowlResult(report prowl.Report) (wire.ProwlResult, error) {
 	return wire.ProwlResult{Report: raw}, nil
 }
 
-// toolAuthorizer hands tool approvals to the broker.
-type toolAuthorizer struct{ b *approve.Broker }
+// toolAuthorizer hands tool approvals to the broker, after a bot's own
+// tool classes have had their say for a bot's session.
+type toolAuthorizer struct {
+	b    *approve.Broker
+	bots *bot.Bots
+}
 
 func (a toolAuthorizer) Authorize(ctx context.Context, ask tools.Ask) error {
+	if a.bots != nil && !ask.Explicit {
+		if handled, err := a.bots.Tool(ask.Requester, ask.Class, ask.Title, ask.Subject, ask.Detail, ask.Risk, ask.Key); handled {
+			return err
+		}
+	}
 	return a.b.Authorize(ctx, ask.Class, ask.Title, ask.Subject, ask.Detail, ask.Risk, ask.Key, ask.Requester, ask.Explicit)
 }
 
