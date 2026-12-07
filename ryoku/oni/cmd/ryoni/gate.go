@@ -10,7 +10,9 @@ import (
 )
 
 const gateUsage = "gate status | on | off | providers | routes | clients | usage | test [model] | " +
+	"provider put (provider JSON on stdin) | provider remove <id> | " +
 	"model set <provider/model> [class=light|standard|strong] [tools=yes|no] | model test-tools <provider/model> | " +
+	"model favourite <provider/model> on|off | " +
 	"decider | decider set (settings JSON on stdin) | decider test [text] | " +
 	"local add <address> | local move <id> <address> | local remove <id> | local start | local stop | local download <preset>"
 
@@ -35,6 +37,8 @@ func gateVerb(c *cli, args []string) error {
 		return gateDeciderVerb(c, rest)
 	case "local":
 		return gateLocalVerb(c, rest)
+	case "provider":
+		return gateProviderVerb(c, rest)
 	}
 	if err := noArgs(rest, gateUsage); err != nil {
 		return err
@@ -83,8 +87,48 @@ func gateModelVerb(c *cli, args []string) error {
 			return err
 		}
 		return show[wire.GateToolsTestResult](c, wire.SideAdmin, wire.OpGateModelTestTools, wire.GateModelTestToolsArgs{ID: args[1]})
+	case "favourite":
+		if len(args) != 3 || (args[2] != "on" && args[2] != "off") {
+			return usagef(gateUsage, "gate model favourite takes a provider/model and on or off.")
+		}
+		return show[wire.Empty](c, wire.SideAdmin, wire.OpGateModelFavourite, wire.GateModelFavouriteArgs{ID: args[1], On: args[2] == "on"})
 	}
 	return usagef(gateUsage, "%q is not a model verb.", args[0])
+}
+
+// gateProviderVerb saves a provider the person adds, read as one JSON
+// object on stdin (its key is the name of a Kura item, never a value), or
+// removes one.
+func gateProviderVerb(c *cli, args []string) error {
+	if len(args) == 0 {
+		return usagef(gateUsage, "Name a provider verb.")
+	}
+	switch args[0] {
+	case "put":
+		if err := noArgs(args[1:], gateUsage); err != nil {
+			return err
+		}
+		data, err := io.ReadAll(io.LimitReader(c.stdin, maxTextInput+1))
+		if err != nil {
+			return err
+		}
+		if len(data) > maxTextInput {
+			return errors.New("The input is larger than 64 KiB.")
+		}
+		var provider wire.Provider
+		dec := json.NewDecoder(strings.NewReader(string(data)))
+		dec.DisallowUnknownFields()
+		if dec.Decode(&provider) != nil || dec.Decode(new(any)) != io.EOF {
+			return errors.New(`The input must be one JSON object for a provider, such as {"name": "FreeAI", "baseUrl": "https://api.example.com/v1", "protocol": "chat", "auth": "bearer", "key": "EXAMPLE_KEY"}.`)
+		}
+		return show[wire.Provider](c, wire.SideAdmin, wire.OpGateProviderPut, wire.GateProviderPutArgs{Provider: provider})
+	case "remove":
+		if len(args) != 2 {
+			return usagef(gateUsage, "gate provider remove takes one provider id.")
+		}
+		return show[wire.Empty](c, wire.SideAdmin, wire.OpGateProviderRemove, wire.IDArgs{ID: args[1]})
+	}
+	return usagef(gateUsage, "%q is not a provider verb.", args[0])
 }
 
 // gateDeciderVerb shows, saves or tests the decider.

@@ -710,9 +710,12 @@ work inside the Shield; you use the rest to check and switch Oni.
 - `ryoni harness connect <id>` installs Oni's skill and hook into a harness.
   `ryoni harness connect claude`
 - `ryoni gate on` / `ryoni gate off` switch the Gate.
-  `ryoni gate model set|test-tools` saves a model's class and tool support or
-  tests it, `ryoni gate decider [set|test]` shows, saves (JSON on stdin) or
-  tries the optional decision model, and `ryoni gate local add|move|remove|
+  `ryoni gate provider put` saves a provider you add (one JSON object on
+  stdin; its `key` names a Kura item) and `ryoni gate provider remove <id>`
+  removes it. `ryoni gate model set|test-tools|favourite` saves a model's
+  class and tool support, tests it, or marks it for automatic routing,
+  `ryoni gate decider [set|test]` shows, saves (JSON on stdin) or tries the
+  optional decision model, and `ryoni gate local add|move|remove|
   start|stop|download` lists llama.cpp servers and runs the local decider.
 - `ryoni chat new|send|log|list|stop|cancel|delete|mode|model` drives the harness
   chats `onid` hosts. `ryoni chat send <id> <message>` prints the turn as JSON

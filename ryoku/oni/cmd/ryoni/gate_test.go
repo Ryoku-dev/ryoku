@@ -33,6 +33,12 @@ func TestGateRoutingVerbs(t *testing.T) {
 		{args: []string{"gate", "local", "start"}, op: wire.OpGateLocalDeciderStart, want: wire.Empty{}, result: decider},
 		{args: []string{"gate", "local", "stop"}, op: wire.OpGateLocalDeciderStop, want: wire.Empty{}, result: decider},
 		{args: []string{"gate", "local", "download", "julia-1-q8"}, op: wire.OpGateLocalDeciderDownload, want: wire.GateLocalDownloadArgs{Preset: "julia-1-q8"}, result: decider},
+		{args: []string{"gate", "provider", "put"}, stdin: `{"name":"FreeAI","baseUrl":"https://api.example.com/v1","protocol":"chat","auth":"bearer","key":"FREE_KEY"}`,
+			op: wire.OpGateProviderPut, want: wire.GateProviderPutArgs{Provider: wire.Provider{Name: "FreeAI", BaseURL: "https://api.example.com/v1", Protocol: "chat", Auth: "bearer", Key: "FREE_KEY"}},
+			result: wire.Provider{ID: "freeai", Name: "FreeAI"}},
+		{args: []string{"gate", "provider", "remove", "freeai"}, op: wire.OpGateProviderRemove, want: wire.IDArgs{ID: "freeai"}, result: wire.Empty{}},
+		{args: []string{"gate", "model", "favourite", "freeai/qwen7b", "on"}, op: wire.OpGateModelFavourite,
+			want: wire.GateModelFavouriteArgs{ID: "freeai/qwen7b", On: true}, result: wire.Empty{}},
 	} {
 		t.Run(strings.Join(tc.args, " "), func(t *testing.T) {
 			isolate(t)
