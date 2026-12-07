@@ -78,7 +78,10 @@ type keeper struct {
 	state   *wire.KuraState
 	last    *wire.KuraState // the last state seen, kept after the keeper ends
 	started time.Time
-	names   map[string]bool
+	// names are the open Kura's items as agents may see them, read at
+	// namesAt; a change of the keeper's state drops them
+	names   map[string]wire.NameEntry
+	namesAt time.Time
 	asks    map[uint64]context.CancelFunc
 }
 

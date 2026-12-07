@@ -126,6 +126,10 @@ type instance struct {
 	// during this run.
 	visited map[string]map[string]bool
 	shots   []string
+	// profile is the bot whose profile the browser runs with, "" for
+	// Oni's own; lay is where that profile's files are.
+	profile string
+	lay     layout
 }
 
 func (i *instance) alive() bool {
@@ -223,7 +227,7 @@ func (m *Manager) shutdown(inst *instance) {
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
 	m.agentCall(ctx, inst, false, []string{"close"}, false)
-	inst.proc.stop(m.lay)
+	inst.proc.stop(inst.lay)
 	m.killDaemon(inst.agent)
 	os.RemoveAll(m.lay.shots())
 	os.RemoveAll(m.lay.sockets())
@@ -273,6 +277,52 @@ type Request struct {
 	// Visit asks the person whether Oni may use pages of site; nil means
 	// yes. Each site is asked about once per scope while the browser runs.
 	Visit func(ctx context.Context, site string) error
+	// Profile is the bot the verb is for: each bot's browser has a
+	// profile of its own (its logins, cookies and downloads), kept under
+	// bots/<id> in the browser's folder. Empty is Oni's own profile.
+	Profile string
+}
+
+// validProfile is a bot's id: lower-case letters, digits and dashes.
+func validProfile(p string) bool {
+	if p == "" || len(p) > 40 || p[0] == '-' {
+		return false
+	}
+	for _, r := range p {
+		if !(r >= 'a' && r <= 'z' || r >= '0' && r <= '9' || r == '-') {
+			return false
+		}
+	}
+	return true
+}
+
+// layFor is where profile's files are: Oni's own folder for "", and
+// bots/<profile> in it for a bot. The runtime folder is shared, since one
+// browser runs at a time.
+func (m *Manager) layFor(profile string) layout {
+	if profile == "" {
+		return m.lay
+	}
+	return layout{dir: filepath.Join(m.opts.Dir, "bots", profile), run: m.opts.Run}
+}
+
+// Forget stops the browser when it runs with bot profile's profile and
+// removes that profile: the bot is gone for good.
+func (m *Manager) Forget(profile string) {
+	if !validProfile(profile) {
+		return
+	}
+	m.mu.Lock()
+	running := m.cur != nil && m.cur.profile == profile
+	m.mu.Unlock()
+	if running {
+		m.Stop()
+	}
+	m.calls.Lock()
+	defer m.calls.Unlock()
+	if err := os.RemoveAll(m.layFor(profile).dir); err != nil {
+		m.logf("could not remove the browser profile of %s: %v", profile, err)
+	}
 }
 
 // Run starts the engine the verb runs on (see Manager) if it is not
@@ -282,6 +332,9 @@ func (m *Manager) Run(ctx context.Context, req Request) (any, error) {
 	c := req.Command
 	if err := c.Validate(); err != nil {
 		return nil, err
+	}
+	if req.Profile != "" && !validProfile(req.Profile) {
+		return nil, wire.NewError(wire.CodeInvalid, "That is not a bot's browser profile.")
 	}
 	m.calls.Lock()
 	defer m.calls.Unlock()
@@ -296,7 +349,7 @@ func (m *Manager) Run(ctx context.Context, req Request) (any, error) {
 // runOn runs the verb on the engine want ("" for the one running or the
 // default). With handOver the light engine may answer errNeedsFull.
 func (m *Manager) runOn(ctx context.Context, req Request, want string, handOver bool) (any, error) {
-	inst, err := m.ensure(ctx, want)
+	inst, err := m.ensure(ctx, want, req.Profile)
 	if err != nil {
 		return nil, err
 	}
@@ -369,10 +422,11 @@ func (p programs) full() bool  { return p.agent != "" && p.chromium != "" && p.n
 // fullPresent reports whether the full engine could start.
 func (m *Manager) fullPresent() bool { return m.find().full() }
 
-// ensure returns the running engine of kind want, starting it after
-// checking the switch; another engine running is stopped first. want ""
-// keeps the engine running, or picks the default.
-func (m *Manager) ensure(ctx context.Context, want string) (*instance, error) {
+// ensure returns the running engine of kind want with profile's profile,
+// starting it after checking the switch; another engine, or the same one
+// with another profile, is stopped first. want "" keeps the engine
+// running, or picks the default.
+func (m *Manager) ensure(ctx context.Context, want, profile string) (*instance, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	if m.closed {
@@ -394,13 +448,16 @@ func (m *Manager) ensure(ctx context.Context, want string) (*instance, error) {
 	}
 	visited := map[string]map[string]bool{}
 	if m.cur != nil {
-		if m.cur.kind == kind && m.cur.alive() {
+		if m.cur.kind == kind && m.cur.profile == profile && m.cur.alive() {
 			return m.cur, nil
 		}
 		old := m.cur
-		if old.kind == kind {
+		switch {
+		case old.profile != profile:
+			// another profile's pages and approvals are not this one's
+		case old.kind == kind:
 			m.logf("the browser had exited; starting it again: %s", old.tail())
-		} else {
+		default:
 			// the person's approvals belong to this browser use, not to
 			// one engine
 			visited = old.visited
@@ -418,16 +475,17 @@ func (m *Manager) ensure(ctx context.Context, want string) (*instance, error) {
 	}
 	var inst *instance
 	var err error
+	lay := m.layFor(profile)
 	if kind == wire.BrowserEngineLight {
 		inst, err = m.startLight(ctx, progs)
 	} else {
-		inst, err = m.startFull(ctx, progs)
+		inst, err = m.startFull(ctx, progs, lay)
 	}
 	if err != nil {
 		return nil, err
 	}
 	inst.ctx, inst.cancel = context.WithCancel(context.Background())
-	inst.kind, inst.visited = kind, visited
+	inst.kind, inst.visited, inst.profile, inst.lay = kind, visited, profile, lay
 	m.cur = inst
 	return inst, nil
 }
@@ -454,8 +512,9 @@ func (m *Manager) startLight(ctx context.Context, progs programs) (*instance, er
 	return &instance{light: proc}, nil
 }
 
-// startFull starts the Chromium-family browser and its bridge.
-func (m *Manager) startFull(ctx context.Context, progs programs) (*instance, error) {
+// startFull starts the Chromium-family browser and its bridge with the
+// profile in lay.
+func (m *Manager) startFull(ctx context.Context, progs programs, lay layout) (*instance, error) {
 	if progs.agent == "" {
 		if !progs.light() && progs.chromium == "" {
 			return nil, errNoBoth
@@ -479,13 +538,13 @@ func (m *Manager) startFull(ctx context.Context, progs programs) (*instance, err
 			return nil, err
 		}
 	}
-	if err := os.MkdirAll(m.lay.dir, 0o700); err != nil {
+	if err := os.MkdirAll(lay.dir, 0o700); err != nil {
 		return nil, err
 	}
-	if err := os.WriteFile(m.lay.config(), []byte("{}\n"), 0o600); err != nil {
+	if err := os.WriteFile(lay.config(), []byte("{}\n"), 0o600); err != nil {
 		return nil, err
 	}
-	proc, err := startEngine(ctx, engine{exe: progs.chromium}, m.lay, m.opts.Bridge, startTimeout)
+	proc, err := startEngine(ctx, engine{exe: progs.chromium}, lay, m.opts.Bridge, startTimeout)
 	if err != nil {
 		if ctx.Err() != nil {
 			return nil, ctx.Err()
@@ -506,10 +565,10 @@ func (m *Manager) agentCall(ctx context.Context, inst *instance, attach bool, wo
 	ctx, cancel := context.WithTimeout(ctx, callTimeout)
 	defer cancel()
 	args := []string{
-		"--config", m.lay.config(),
+		"--config", inst.lay.config(),
 		"--session", session,
 		"--json",
-		"--download-path", m.lay.downloads(),
+		"--download-path", inst.lay.downloads(),
 		"--max-output", strconv.Itoa(maxOutput),
 		"--idle-timeout", strconv.FormatInt((m.opts.Idle + time.Minute).Milliseconds(), 10),
 	}
@@ -522,8 +581,8 @@ func (m *Manager) agentCall(ctx context.Context, inst *instance, attach bool, wo
 	args = append(args, words...)
 	enter := []string{"--target", strconv.Itoa(inst.proc.ns), "--user", "--net", "--preserve-credentials", "--", inst.agent}
 	cmd := exec.CommandContext(ctx, inst.nsenter, append(enter, args...)...)
-	cmd.Dir = m.lay.dir
-	cmd.Env = m.agentEnv()
+	cmd.Dir = inst.lay.dir
+	cmd.Env = m.agentEnv(inst.lay)
 	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
 	cmd.WaitDelay = 2 * time.Second
 	var out bytes.Buffer
@@ -557,8 +616,8 @@ func (m *Manager) agentCall(ctx context.Context, inst *instance, attach bool, wo
 
 // agentEnv is agent-browser's whole environment: its own home, sockets in
 // Oni's runtime folder, no update or version checks.
-func (m *Manager) agentEnv() []string {
-	home := m.lay.home()
+func (m *Manager) agentEnv(lay layout) []string {
+	home := lay.home()
 	return []string{
 		"HOME=" + home,
 		"XDG_CONFIG_HOME=" + filepath.Join(home, ".config"),

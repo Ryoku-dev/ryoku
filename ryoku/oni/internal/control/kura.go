@@ -5,13 +5,16 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
+	"net"
 	"net/http"
+	"net/url"
 	"os"
 	"path/filepath"
 	"strconv"
 	"strings"
 	"time"
 
+	"ryoku/oni/internal/hostrule"
 	"ryoku/oni/internal/opmux"
 	"ryoku/oni/wire"
 )
@@ -21,6 +24,7 @@ const (
 	keyStored  = "stored"
 	keyLocked  = "locked"
 	keyMissing = "missing"
+	keyUnbound = "unbound"
 )
 
 // registerKura hangs the Kura ops of both sides on the mux. Every use and
@@ -227,8 +231,11 @@ func (k *keeper) relay(c opmux.Call, op string, args any, input bool, result any
 
 // KeyState tells the Gate whether Kura holds item without starting the
 // keeper: a stopped or locked keeper says locked, unless Kura unlocks at
-// login, when a use will unlock it on the way.
-func (k *keeper) KeyState(item string) string {
+// login, when a use will unlock it on the way. An open Kura that holds item
+// as a key or a variable says unbound when none of its hosts takes address,
+// which the person can fix with one binding; the keeper still decides each
+// use, so this only says what the person sees.
+func (k *keeper) KeyState(item, address string) string {
 	st := k.known()
 	if !st.Exists {
 		return keyMissing
@@ -243,18 +250,57 @@ func (k *keeper) KeyState(item string) string {
 	if !ok {
 		return keyLocked
 	}
-	if names[item] {
-		return keyStored
+	entry, ok := names[item]
+	if !ok {
+		return keyMissing
 	}
-	return keyMissing
+	if address != "" && !boundTo(entry.Hosts, address) {
+		return keyUnbound
+	}
+	return keyStored
 }
 
-// itemNames are the names of the items of an open Kura, read once per state.
-func (k *keeper) itemNames() (map[string]bool, bool) {
+// boundTo reports whether a host binding, as kura.names writes it (the host
+// and the path prefix together), takes a request to address.
+func boundTo(hosts []string, address string) bool {
+	u, err := url.Parse(address)
+	if err != nil || (u.Scheme != "https" && u.Scheme != "http") || u.Hostname() == "" {
+		return false
+	}
+	target := strings.TrimSuffix(strings.ToLower(u.Hostname()), ".")
+	if p := u.Port(); p != "" && !(u.Scheme == "https" && p == "443") && !(u.Scheme == "http" && p == "80") {
+		target = net.JoinHostPort(target, p)
+	}
+	path := u.Path
+	if path == "" {
+		path = "/"
+	}
+	for _, bound := range hosts {
+		host, rest, hasPath := strings.Cut(bound, "/")
+		if !hostrule.Allows([]string{host}, target) {
+			continue
+		}
+		prefix := "/" + rest
+		if !hasPath || strings.HasSuffix(prefix, "/") && strings.HasPrefix(path, prefix) ||
+			path == prefix || strings.HasPrefix(path, prefix+"/") {
+			return true
+		}
+	}
+	return false
+}
+
+// namesFresh is how long a read of the item names stands: a binding added
+// in Kura moves no state the keeper publishes, so a read is not kept long.
+const namesFresh = 2 * time.Second
+
+// itemNames are the keys and the variables outside a set of an open Kura,
+// by the bare name the Gate names them with; a key and such a variable
+// never share one.
+func (k *keeper) itemNames() (map[string]wire.NameEntry, bool) {
 	k.mu.Lock()
-	cached := k.names
+	cached, at := k.names, k.namesAt
 	k.mu.Unlock()
-	if cached != nil {
+	if cached != nil && time.Since(at) < namesFresh {
 		return cached, true
 	}
 	ctx, cancel := context.WithTimeout(k.d.ctx, 2*time.Second)
@@ -263,12 +309,14 @@ func (k *keeper) itemNames() (map[string]bool, bool) {
 	if k.linkCall(ctx, wire.OpLinkNames, wire.Empty{}, &out) != nil || out.Locked {
 		return nil, false
 	}
-	names := make(map[string]bool, len(out.Items))
+	names := make(map[string]wire.NameEntry, len(out.Items))
 	for _, it := range out.Items {
-		names[it.Name] = true
+		if it.Kind == "key" || it.Kind == "variable" && it.Set == "" {
+			names[it.Name] = it
+		}
 	}
 	k.mu.Lock()
-	k.names = names
+	k.names, k.namesAt = names, time.Now()
 	k.mu.Unlock()
 	return names, true
 }

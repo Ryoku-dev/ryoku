@@ -10,6 +10,8 @@
 //	"oni tool"    asks to run `ryoni tool exec /bin/echo approved`, then runs it
 //	"secret"      answers with a secret-looking key
 //	"slow"        streams until it is cancelled
+//	"hold till go" waits until a file named go appears in Dir, removes it
+//	              and ends the turn as finished
 //	"remember"    lists the earlier prompts of its session
 //
 // and anything else is echoed back in three deltas. Sessions are kept as
@@ -346,6 +348,21 @@ func (a *Agent) prompt(m message) {
 	}
 	lower := strings.ToLower(text)
 	switch {
+	case strings.Contains(lower, "hold till go"):
+		gate := filepath.Join(a.Dir, "go")
+		for {
+			select {
+			case <-cancel:
+				end("cancelled")
+				return
+			case <-time.After(20 * time.Millisecond):
+				if os.Remove(gate) == nil {
+					say("went on")
+					end("end_turn")
+					return
+				}
+			}
+		}
 	case strings.Contains(lower, "slow"):
 		for i := 0; ; i++ {
 			select {

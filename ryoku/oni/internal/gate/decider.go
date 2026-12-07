@@ -251,7 +251,7 @@ func (g *Gate) Decider() wire.GateDecider {
 		out.Settings.Floor = route.DefaultFloor
 	}
 	if c.Key != "" && g.opts.Kura != nil {
-		out.KeyState = g.opts.Kura.KeyState(c.Key)
+		out.KeyState = g.opts.Kura.KeyState(c.Key, c.URL)
 	}
 	st := g.runtime.Status()
 	out.Runtime = wire.GateDeciderRuntime{Running: st.Running, Starting: st.Starting, PID: st.PID, RSS: st.RSS, Server: st.Binary, Model: st.Model, Error: st.Error}

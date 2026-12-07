@@ -49,6 +49,8 @@ func browserTool(ctx context.Context, args []string, env Env, hidden []string) (
 	return env.Browser.Run(ctx, browser.Request{
 		Command: cmd,
 		Scope:   browserScope(env.Requester),
+		// a bot's browser keeps a profile of its own
+		Profile: env.Requester.Bot,
 		Visit: func(ctx context.Context, site string) error {
 			ask := browserSiteAsk(site)
 			ask.Requester = env.Requester

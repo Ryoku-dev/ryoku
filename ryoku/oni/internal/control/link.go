@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"net"
 	"os"
 	"slices"
@@ -16,6 +17,7 @@ import (
 	"golang.org/x/sys/unix"
 
 	"ryoku/oni/internal/approve"
+	"ryoku/oni/internal/bot"
 	"ryoku/oni/internal/system/tools"
 	"ryoku/oni/wire"
 )
@@ -81,6 +83,9 @@ type link struct {
 	wakeAt  time.Time
 	wakeSet bool
 	started bool
+	// trig is what the shell watches for the bots' event schedules.
+	trig    bot.Triggers
+	trigSet bool
 }
 
 type linkStatus struct {
@@ -123,9 +128,13 @@ func (l *link) start() {
 	l.statusMu.Lock()
 	l.started = true
 	at, set := l.wakeAt, l.wakeSet
+	trig, trigSet := l.trig, l.trigSet
 	l.statusMu.Unlock()
 	if set {
 		l.sendWake(at)
+	}
+	if trigSet {
+		l.sendTriggers(trig)
 	}
 }
 
@@ -272,6 +281,12 @@ func (l *link) handle(line []byte, fds []int) bool {
 		On        bool   `json:"on"`
 		Port      int    `json:"port"`
 		Listeners int    `json:"listeners"`
+		// an event or a webhook call for the bots
+		Source string `json:"source"`
+		Change string `json:"change"`
+		Below  int    `json:"below"`
+		Data   string `json:"data"`
+		File   string `json:"file"`
 	}
 	if line[0] != '{' || json.Unmarshal(line, &msg) != nil {
 		closeAll()
@@ -302,6 +317,29 @@ func (l *link) handle(line []byte, fds []int) bool {
 		if l.d.bots != nil {
 			go l.d.bots.Fire()
 		}
+	case "event":
+		// a change the shell watches for the bots' event schedules
+		if msg.Source == "" || msg.Change == "" || len(msg.Data) > wire.BotHookBytes {
+			return false
+		}
+		if l.d.bots != nil {
+			go l.d.bots.Event(msg.Source, msg.Change, msg.Below, msg.Data)
+		}
+	case "hook":
+		// a webhook call the shell took; its payload waits in a file
+		if msg.ID == "" || msg.File == "" {
+			return false
+		}
+		go func() {
+			payload, err := hookPayload(msg.File)
+			if err != nil {
+				fmt.Fprintf(l.d.opts.Log, "onid: bots: could not read a webhook payload: %v\n", err)
+				return
+			}
+			if l.d.bots != nil {
+				l.d.bots.Hook(msg.ID, payload)
+			}
+		}()
 	}
 	return true
 }

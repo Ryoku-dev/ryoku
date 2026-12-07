@@ -23,6 +23,10 @@ const (
 	OpLinkEvents = "link.events"
 	// OpLinkUnlockPrompt asks the keeper to open its unlock window for a named caller.
 	OpLinkUnlockPrompt = "link.unlockPrompt"
+	// OpLinkGrants asks the keeper for the grants one requester holds.
+	OpLinkGrants = "link.grants"
+	// OpLinkGrantRevoke takes back one grant of one requester.
+	OpLinkGrantRevoke = "link.grant.revoke"
 
 	// OpSoftApprove asks control for a one-click approval of a use inside a binding.
 	OpSoftApprove = "soft.approve"

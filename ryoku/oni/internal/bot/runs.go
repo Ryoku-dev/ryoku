@@ -41,6 +41,13 @@ const (
 type runFile struct {
 	wire.BotRun
 	Park *parked `json:"park,omitempty"`
+	// Waiting is a dream run that waits, its harness stopped, for its
+	// hires; Pending is what they reported that it has not heard yet.
+	Waiting bool     `json:"waiting,omitempty"`
+	Pending []string `json:"pending,omitempty"`
+	// TaskWas is the status the run's task had before the run took it,
+	// which a stop by the person puts back.
+	TaskWas string `json:"taskWas,omitempty"`
 }
 
 // parked is the question or permission a parked run waits on, kept so a
@@ -74,6 +81,19 @@ type live struct {
 	limit    *time.Timer
 	// allow are one-shot allowances the person gave this run's retries.
 	allow []string
+	// memory is MEMORY.md as onid last knew it while this run lived; a
+	// run's own writes to the file are checked against it.
+	memory    string
+	memorySet bool
+	// dream marks a dream's run; nudges counts its turns in a row that
+	// ended without a dream verb. parent is the task a handed-off run
+	// works for, as bot/task.
+	dream  bool
+	nudges int
+	parent string
+	// keepTask leaves the task as it was when the run ends: the person
+	// stopped the run to retry it.
+	keepTask bool
 }
 
 func (b *Bots) runDir(bot, run string) string { return filepath.Join(b.root, bot, dirRuns, run) }
@@ -216,12 +236,20 @@ func (b *Bots) restore() {
 		case f.Status == wire.BotRunParked && f.Park != nil && f.Expires != nil && f.Expires.After(now):
 			b.mu.Lock()
 			b.live[f.ID] = l
+			l.memory, l.memorySet = readText(b.file(f.Bot, fileMemory)), true
 			b.mu.Unlock()
 			if err := b.raise(l, *f.Expires); err != nil {
 				b.logf("could not ask again for run %s: %v", f.ID, err)
 			}
 		case f.Status == wire.BotRunParked:
 			expired = append(expired, l)
+		case f.Status == wire.BotRunRunning && f.Waiting:
+			// a dream run waiting for its hires waits on
+			b.mu.Lock()
+			l.dream = true
+			b.live[f.ID] = l
+			l.memory, l.memorySet = readText(b.file(f.Bot, fileMemory)), true
+			b.mu.Unlock()
 		case f.Status == wire.BotRunRunning:
 			stopped = append(stopped, l)
 		}
@@ -256,6 +284,10 @@ type startSpec struct {
 	parent   string
 	hops     int
 	precheck bool
+	// event names what started an event run and payload is what came
+	// with it, given to the run as untrusted data.
+	event   string
+	payload string
 }
 
 // validate is pre-dispatch validation: everything a run needs that can be
@@ -283,8 +315,11 @@ func (b *Bots) validate(rec wire.Bot) string {
 	if len(rec.Kura) > 0 && b.o.KuraLocked() {
 		return "Kura is locked; unlock it so the bot can use its stored items."
 	}
-	if rec.Budget.MonthTokens > 0 && b.monthTokens(rec.ID) >= rec.Budget.MonthTokens {
-		return fmt.Sprintf("It used its %d tokens for this month.", rec.Budget.MonthTokens)
+	if limit, used, dream := b.monthUse(rec); limit > 0 && used >= limit {
+		if dream {
+			return fmt.Sprintf("The dream used its %d tokens for this month.", limit)
+		}
+		return fmt.Sprintf("It used its %d tokens for this month.", limit)
 	}
 	return ""
 }
@@ -347,7 +382,7 @@ func (b *Bots) start(ctx context.Context, spec startSpec) (wire.BotRun, error) {
 	now := b.now().UTC()
 	l := &live{file: runFile{BotRun: wire.BotRun{
 		ID: newRunID(now), Bot: rec.ID, Instant: spec.instant, Trigger: spec.trigger,
-		Status: wire.BotRunRunning, Started: now,
+		Status: wire.BotRunRunning, Started: now, Event: spec.event,
 	}}}
 	if spec.schedule != nil {
 		l.file.Schedule = spec.schedule.ID
@@ -382,12 +417,17 @@ func (b *Bots) start(ctx context.Context, spec startSpec) (wire.BotRun, error) {
 		tid = t.ID
 	}
 	l.file.Task, l.file.Chat = tid, chatID
+	if was, ok := b.task(rec.ID, tid); ok {
+		l.file.TaskWas = was.Status
+	}
 	b.setTaskLocked(rec.ID, tid, func(t *wire.BotTask) {
 		t.Status, t.Question, t.Waiting = wire.BotTaskWorking, nil, nil
 		t.Runs = append(t.Runs, l.file.ID)
 	})
 	task, _ := b.task(rec.ID, tid)
 	b.live[l.file.ID] = l
+	l.memory, l.memorySet = readText(b.file(rec.ID, fileMemory)), true
+	l.dream, l.parent = task.Kind == "dream" && task.Dream != nil, spec.parent
 	b.saveRun(l.file)
 	b.saveLiveLocked()
 	if spec.schedule != nil {
@@ -465,6 +505,10 @@ func runPrompt(rec wire.Bot, spec startSpec, task wire.BotTask, run wire.BotRun)
 		fmt.Fprintf(&sb, "Your schedule %q fired (run %s).\n\n", spec.schedule.Title, run.ID)
 	case wire.BotTriggerHandoff:
 		fmt.Fprintf(&sb, "Another bot handed you a task (run %s).\n\n", run.ID)
+	case wire.BotTriggerEvent:
+		fmt.Fprintf(&sb, "Your schedule %q started on an event: %s (run %s).\n\n", spec.schedule.Title, spec.event, run.ID)
+	case wire.BotTriggerDream:
+		return dreamPrompt(task, run, spec.payload)
 	default:
 		fmt.Fprintf(&sb, "The person started a run (%s).\n\n", run.ID)
 	}
@@ -474,6 +518,9 @@ func runPrompt(rec wire.Bot, spec startSpec, task wire.BotTask, run wire.BotRun)
 	}
 	if b := strings.TrimSpace(task.Brief); b != "" {
 		sb.WriteString("\n" + b + "\n")
+	}
+	if spec.trigger == wire.BotTriggerEvent {
+		sb.WriteString("\n" + fencePayload(spec.event, spec.payload))
 	}
 	sb.WriteString("\nWhen you have finished, run `ryoni bot report -- <what you did>` (with --quiet when nothing changed). If you need the person, run `ryoni bot ask` and end your turn.")
 	return sb.String()
@@ -504,6 +551,9 @@ func (b *Bots) stopRun(id, status, reason string) {
 // fire, its parent told. The caller holds b.mu.
 func (b *Bots) finishLocked(l *live, status, reason string, report *wire.BotReport) []func() {
 	f := &l.file
+	if l.memorySet {
+		b.reconcileMemoryLocked(l)
+	}
 	delete(b.live, f.ID)
 	if l.limit != nil {
 		l.limit.Stop()
@@ -532,6 +582,13 @@ func (b *Bots) finishLocked(l *live, status, reason string, report *wire.BotRepo
 		after = append(after, func() { _, _ = b.o.Chats.Stop(chatID) })
 	}
 	b.setTaskLocked(f.Bot, f.Task, func(t *wire.BotTask) {
+		if l.keepTask {
+			t.Status = cmp.Or(f.TaskWas, wire.BotTaskReady)
+			t.Waiting = nil
+			note(t, "you", "Stopped run "+f.ID+".", now)
+			t.Question = nil
+			return
+		}
 		switch f.Status {
 		case wire.BotRunDone, wire.BotRunQuiet:
 			t.Status = wire.BotTaskDone
@@ -616,7 +673,7 @@ func (b *Bots) finishLocked(l *live, status, reason string, report *wire.BotRepo
 				level = "warn"
 			}
 			title, body := rec.Name+": "+card.Title, firstLine(card.Body)
-			after = append(after, func() { b.o.Notice(level, title, body) })
+			after = append(after, func() { b.notify(rec, level, title, body) })
 		}
 	}
 	if parent, ptask, ok := strings.Cut(task.Parent, "/"); ok && (f.Status != wire.BotRunRunning) {
@@ -630,11 +687,17 @@ func (b *Bots) finishLocked(l *live, status, reason string, report *wire.BotRepo
 				t.Status, t.Waiting = wire.BotTaskReady, nil
 			}
 		})
+		after = append(after, b.helperDoneLocked(parent, ptask, f.BotRun, rec.Name, task.Title)...)
 	}
 	if sch != nil && sch.Queued != nil && sch.Enabled && !rec.Paused {
 		at := *sch.Queued
 		b.editSchedule(f.Bot, sch.ID, func(s *wire.BotSchedule) { s.Queued = nil })
 		spec := startSpec{bot: f.Bot, schedule: sch, instant: at, trigger: wire.BotTriggerSchedule, title: sch.Title, brief: sch.Brief, origin: wire.BotOriginSchedule, precheck: true}
+		if sch.When.Kind == wire.BotWhenEvent {
+			q, _ := b.takeQueued(f.Bot, sch.ID)
+			spec.instant, spec.trigger, spec.origin = time.Time{}, wire.BotTriggerEvent, wire.BotOriginTrigger
+			spec.event, spec.payload = q.Event, q.Payload
+		}
 		after = append(after, func() {
 			b.spawn(func(ctx context.Context) { _, _ = b.start(ctx, spec) })
 		})
@@ -685,7 +748,7 @@ func (b *Bots) raise(l *live, expires time.Time) error {
 		return err
 	}
 	title := p.Title
-	if p.Kind != parkQuestion {
+	if p.Kind == parkPermission || p.Kind == parkTool {
 		title = rec.Name + " wants to: " + p.Title
 	}
 	ended := false
@@ -737,7 +800,7 @@ func (b *Bots) park(l *live) {
 	})
 	b.mu.Unlock()
 	if rec.Notify != wire.BotNotifyNone && p != nil {
-		b.o.Notice("info", rec.Name+" needs you", oneLine(p.Title, 200))
+		b.notify(rec, "info", rec.Name+" needs you", oneLine(p.Title, 200))
 	}
 	b.changed(rec.ID)
 }
@@ -856,6 +919,9 @@ func (b *Bots) BotTurnEnded(chatID, _ string, turn chat.BotTurn) {
 		return
 	}
 	l.file.Turns++
+	if l.memorySet {
+		b.reconcileMemoryLocked(l)
+	}
 	if turn.Usage != nil {
 		l.file.Tokens += int64(turn.Usage.Input + turn.Usage.Output)
 	}
@@ -877,6 +943,15 @@ func (b *Bots) BotTurnEnded(chatID, _ string, turn chat.BotTurn) {
 		b.mu.Unlock()
 		b.parked(l)
 		return
+	case l.dream && turn.Error == "" && turn.Stop != wire.ChatStopError && turn.Stop != wire.ChatStopCancelled:
+		rec, _ := b.load(l.file.Bot)
+		next, fns := b.dreamTurnLocked(l, rec)
+		if next != "" {
+			b.mu.Unlock()
+			b.prompt(l, next)
+			return
+		}
+		after = fns
 	case l.report != nil:
 		after = b.finishLocked(l, wire.BotRunDone, "", l.report)
 	case turn.Error != "" || turn.Stop == wire.ChatStopError:
@@ -967,6 +1042,23 @@ func (b *Bots) ApprovalResolved(a wire.Approval, verdict string, answered bool) 
 		}
 		return
 	}
+	if p.Kind == parkPresent {
+		// the run's presentation answered from the card: accept, or notes
+		// without words
+		text, after, err := b.dreamAnswerLocked(l, rec, l.file.Task, presentAnswer(verdict), "")
+		b.mu.Unlock()
+		if err != nil {
+			b.logf("could not record the answer to a presentation of %s: %v", rec.ID, err)
+		}
+		for _, fn := range after {
+			fn()
+		}
+		if text != "" {
+			b.prompt(l, text)
+		}
+		b.changed(rec.ID)
+		return
+	}
 	var text, answer string
 	switch p.Kind {
 	case parkQuestion:
@@ -985,16 +1077,7 @@ func (b *Bots) ApprovalResolved(a wire.Approval, verdict string, answered bool) 
 			text = "The person allowed: " + p.Title + ". Go ahead and do it now."
 		}
 	}
-	var stop string
-	switch {
-	case rec.Paused:
-		stop = "The bot was paused."
-	case rec.Budget.TaskTurns > 0 && l.file.Turns >= rec.Budget.TaskTurns:
-		stop = fmt.Sprintf("It reached its limit of %d turns.", rec.Budget.TaskTurns)
-	case rec.Budget.MonthTokens > 0 && b.monthTokens(rec.ID) >= rec.Budget.MonthTokens:
-		stop = fmt.Sprintf("It used its %d tokens for this month.", rec.Budget.MonthTokens)
-	}
-	if stop != "" {
+	if stop := b.budgetStop(rec, l.file.Turns); stop != "" {
 		after := b.finishLocked(l, wire.BotRunBlocked, stop, nil)
 		b.mu.Unlock()
 		for _, fn := range after {
@@ -1043,10 +1126,12 @@ func (b *Bots) expire(now time.Time) {
 
 // Fire is the shell's timer firing: every schedule's due occurrence
 // starts, missed ones are skipped or run once by their policy, overlaps
-// are skipped or queued, and parked questions past their wait end.
+// are skipped or queued, parked questions past their wait end and the
+// notices quiet hours held come out.
 func (b *Bots) Fire() {
 	now := b.now()
 	b.expire(now)
+	b.releaseHeld()
 	var starts []startSpec
 	var skips []*live
 	b.mu.Lock()
@@ -1058,44 +1143,8 @@ func (b *Bots) Fire() {
 		list := b.schedules(id)
 		dirty := false
 		for i := range list {
-			s := list[i]
-			if !s.Enabled || s.When.Kind == wire.BotWhenManual {
-				continue
-			}
-			run, skipped := due(s, now)
-			if run.IsZero() && len(skipped) == 0 {
-				continue
-			}
-			list[i].Checked, dirty = now.UTC(), true
-			if rec.Paused {
-				continue
-			}
-			if s.When.Kind == wire.BotWhenOnce {
-				list[i].Enabled = false
-			}
-			for _, at := range skipped {
-				b.claim(id, s.ID, at, "")
-			}
-			if run.IsZero() {
-				last := skipped[len(skipped)-1]
-				skips = append(skips, b.skipped(rec, s, last, "Missed while Oni could not run it."))
-				continue
-			}
-			if !b.claim(id, s.ID, run, "") {
-				continue
-			}
-			if b.activeLocked(id, s.ID) {
-				if s.Overlap == wire.BotOverlapQueue {
-					at := run.UTC()
-					list[i].Queued = &at
-				} else {
-					skips = append(skips, b.skipped(rec, s, run, "The last run was still going."))
-				}
-				continue
-			}
-			sch := list[i]
-			starts = append(starts, startSpec{bot: id, schedule: &sch, instant: run.UTC(), trigger: wire.BotTriggerSchedule,
-				title: s.Title, brief: s.Brief, origin: wire.BotOriginSchedule, precheck: true})
+			st, sk, ok := b.dueLocked(rec, list, i, now)
+			starts, skips, dirty = append(starts, st...), append(skips, sk...), dirty || ok
 		}
 		if dirty {
 			if err := b.saveSchedules(id, list); err != nil {
@@ -1104,6 +1153,57 @@ func (b *Bots) Fire() {
 		}
 	}
 	b.mu.Unlock()
+	b.dispatch(starts, skips)
+	b.rewake()
+}
+
+// dueLocked is what a fire at now does for schedule list[i] of bot rec:
+// the occurrences it uses are claimed in the ledger, list[i] is marked
+// checked (switched off when it ran once, or holding a queued occurrence),
+// and the runs to start and the skipped ones are returned. ok reports
+// that list[i] changed. The caller holds b.mu and saves list.
+func (b *Bots) dueLocked(rec wire.Bot, list []wire.BotSchedule, i int, now time.Time) (starts []startSpec, skips []*live, ok bool) {
+	s := list[i]
+	if !s.Enabled || s.When.Kind == wire.BotWhenManual || s.When.Kind == wire.BotWhenEvent {
+		return nil, nil, false
+	}
+	run, skipped := due(s, now)
+	if run.IsZero() && len(skipped) == 0 {
+		return nil, nil, false
+	}
+	list[i].Checked = now.UTC()
+	if rec.Paused {
+		return nil, nil, true
+	}
+	if s.When.Kind == wire.BotWhenOnce {
+		list[i].Enabled = false
+	}
+	for _, at := range skipped {
+		b.claim(rec.ID, s.ID, at, "")
+	}
+	if run.IsZero() {
+		last := skipped[len(skipped)-1]
+		return nil, []*live{b.skipped(rec, s, last, "Missed while Oni could not run it.")}, true
+	}
+	if !b.claim(rec.ID, s.ID, run, "") {
+		return nil, nil, true
+	}
+	if b.activeLocked(rec.ID, s.ID) {
+		if s.Overlap == wire.BotOverlapQueue {
+			at := run.UTC()
+			list[i].Queued = &at
+			return nil, nil, true
+		}
+		return nil, []*live{b.skipped(rec, s, run, "The last run was still going.")}, true
+	}
+	sch := list[i]
+	return []startSpec{{bot: rec.ID, schedule: &sch, instant: run.UTC(), trigger: wire.BotTriggerSchedule,
+		title: s.Title, brief: s.Brief, origin: wire.BotOriginSchedule, precheck: true}}, nil, true
+}
+
+// dispatch ends the skipped runs and starts the others, each on its own
+// goroutine; the caller does not hold b.mu.
+func (b *Bots) dispatch(starts []startSpec, skips []*live) {
 	for _, l := range skips {
 		b.end(l, wire.BotRunSkipped, l.reason, nil)
 	}
@@ -1118,7 +1218,7 @@ func (b *Bots) Fire() {
 				b.mu.Unlock()
 			}()
 			if _, err := b.start(ctx, spec); err != nil {
-				b.logf("could not start %s of %s: %v", spec.schedule.ID, spec.bot, err)
+				b.logf("could not start a run of %s: %v", spec.bot, err)
 			}
 		})
 		if !ok {
@@ -1127,7 +1227,6 @@ func (b *Bots) Fire() {
 			b.mu.Unlock()
 		}
 	}
-	b.rewake()
 }
 
 // skipped is a run that a fire skips; the caller holds b.mu.
@@ -1187,4 +1286,26 @@ func (b *Bots) Run(ctx context.Context, args wire.BotRunArgs) (wire.BotRun, erro
 		spec.title, spec.brief = oneLine(text, 80), text
 	}
 	return b.start(ctx, spec)
+}
+
+// RunStop is the person stopping a running or parked run: its turn is
+// cancelled and its harness stopped, a waiting question withdrawn, and the
+// run ends stopped. Its task goes back to how it was before the run, so
+// it can be run again.
+func (b *Bots) RunStop(ref wire.BotRunRef) (wire.BotRun, error) {
+	f, ok := b.readRun(ref.ID, ref.Run)
+	if !ok || !validID(ref.ID) {
+		return wire.BotRun{}, wire.NewError(wire.CodeNotFound, "That bot has no such run.")
+	}
+	b.mu.Lock()
+	l := b.live[ref.Run]
+	if l == nil || l.file.Bot != ref.ID {
+		b.mu.Unlock()
+		return f.BotRun, wire.NewError(wire.CodeBusy, "That run is not going; it ended "+f.Status+".")
+	}
+	l.keepTask = true
+	b.mu.Unlock()
+	b.stopRun(ref.Run, wire.BotRunStopped, "You stopped it.")
+	f, _ = b.readRun(ref.ID, ref.Run)
+	return f.BotRun, nil
 }

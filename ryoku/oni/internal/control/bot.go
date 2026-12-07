@@ -1,10 +1,17 @@
 package control
 
 import (
+	"context"
+	"errors"
+	"io"
+	"os"
+	"path/filepath"
 	"slices"
+	"syscall"
 	"time"
 
 	"ryoku/oni/internal/bot"
+	"ryoku/oni/internal/paths"
 	"ryoku/oni/wire"
 )
 
@@ -17,6 +24,9 @@ func init() {
 		wire.OpBotDelete, wire.OpBotRestore, wire.OpBotExport, wire.OpBotImport, wire.OpBotRun,
 		wire.OpBotTaskAdd, wire.OpBotTaskSet, wire.OpBotScheduleCreate, wire.OpBotScheduleUpdate,
 		wire.OpBotScheduleDelete, wire.OpBotProposalAccept, wire.OpBotAgent,
+		wire.OpBotMemoryAdd, wire.OpBotMemoryForget, wire.OpBotMemoryUndo, wire.OpBotSkillSet,
+		wire.OpBotSkillAdd, wire.OpBotSkillRemove, wire.OpBotGrantRevoke, wire.OpBotScheduleSecret,
+		wire.OpBotDreamCreate, wire.OpBotDreamAnswer, wire.OpBotDreamResume, wire.OpBotRunStop,
 	} {
 		recorded[op] = true
 	}
@@ -31,7 +41,14 @@ func (d *daemon) openBots() {
 		Sessions: d.sessions,
 		Changed:  func(ev wire.BotsEvent) { d.hub.publish(wire.TopicBots, ev) },
 		Wake:     d.link.wake,
+		Triggers: d.link.triggers,
 		Notice:   d.link.notice,
+		Grants:   botGrants{d.keeper},
+		Forgotten: func(id string) {
+			if d.browser != nil {
+				d.browser.Forget(id)
+			}
+		},
 		KuraLocked: func() bool {
 			st := d.keeper.known()
 			return st.Exists && st.Locked && !st.AutoUnlock
@@ -92,4 +109,74 @@ func cmpItem(e wire.EnvRef) string {
 		return e.Item
 	}
 	return e.Name
+}
+
+// botGrants reads and takes back a bot's Kura grants over the keeper's
+// link. Without a Kura there are none; a locked Kura says so.
+type botGrants struct{ k *keeper }
+
+func (g botGrants) Grants(ctx context.Context, requester string) (wire.BotGrantsResult, error) {
+	if st := g.k.known(); !st.Exists {
+		return wire.BotGrantsResult{Grants: []wire.KuraGrant{}}, nil
+	}
+	if err := g.k.ensure(ctx); err != nil {
+		return wire.BotGrantsResult{}, err
+	}
+	var out wire.BotGrantsResult
+	err := g.k.linkCall(ctx, wire.OpLinkGrants, wire.LinkGrantsArgs{Requester: requester}, &out)
+	return out, err
+}
+
+func (g botGrants) RevokeGrant(ctx context.Context, requester, id string) error {
+	if err := g.k.ensure(ctx); err != nil {
+		return err
+	}
+	return g.k.linkCall(ctx, wire.OpLinkGrantRevoke, wire.LinkGrantRevokeArgs{ID: id, Requester: requester}, &wire.Empty{})
+}
+
+// triggers tells the shell what to watch for the bots' event schedules;
+// the link sends it again whenever it starts.
+func (l *link) triggers(t bot.Triggers) {
+	l.statusMu.Lock()
+	l.trig, l.trigSet = t, true
+	started := l.started
+	l.statusMu.Unlock()
+	if started {
+		l.sendTriggers(t)
+	}
+}
+
+func (l *link) sendTriggers(t bot.Triggers) {
+	_ = l.send(struct {
+		T string `json:"t"`
+		bot.Triggers
+	}{"triggers", t})
+}
+
+// hookPayload reads and removes the payload the shell left for a webhook
+// call: a private file of at most 200 KiB in Oni's runtime folder's
+// hooks/, which nothing else names.
+func hookPayload(file string) ([]byte, error) {
+	run, err := paths.Runtime()
+	if err != nil {
+		return nil, err
+	}
+	if filepath.Dir(file) != filepath.Join(run, "hooks") || !filepath.IsAbs(file) {
+		return nil, errors.New("the payload is not in the hooks folder")
+	}
+	defer os.Remove(file)
+	f, err := os.OpenFile(file, os.O_RDONLY|syscall.O_NOFOLLOW, 0)
+	if err != nil {
+		return nil, err
+	}
+	defer f.Close()
+	info, err := f.Stat()
+	if err != nil {
+		return nil, err
+	}
+	st, ok := info.Sys().(*syscall.Stat_t)
+	if !info.Mode().IsRegular() || !ok || st.Uid != uint32(os.Getuid()) || info.Size() > wire.BotHookBytes {
+		return nil, errors.New("the payload is not a private file of at most 200 KiB")
+	}
+	return io.ReadAll(io.LimitReader(f, wire.BotHookBytes+1))
 }

@@ -53,8 +53,10 @@ type oniService struct {
 	brokerActive  bool
 	brokerConns   *oniBrokerConnections
 	brokerStopped bool
-	// wake is the one timer that brings onid back for its bots.
-	wake *oniWake
+	// wake is the one timer that brings onid back for its bots; triggers
+	// watch for their event schedules.
+	wake     *oniWake
+	triggers *oniTriggers
 }
 
 type oniBrokerConnections struct {
@@ -327,7 +329,7 @@ func (s *oniService) startChildLocked() bool {
 			return cycle != nil && cycle.sleepInProgress()
 		}
 	}
-	link := startOniLink(conn, s.board, presence, sleeping, s.setWake)
+	link := startOniLink(conn, s.board, presence, sleeping, s.setWake, s.setTriggers)
 	exit := make(chan struct{})
 	s.child, s.lifeline, s.link, s.childExit = cmd, writer, link, exit
 	started := time.Now()
@@ -474,6 +476,9 @@ func (s *oniService) activateBroker() {
 		if s.wake != nil {
 			s.wake.resume()
 		}
+		if s.triggers != nil {
+			s.triggers.resume()
+		}
 	}
 }
 
@@ -487,6 +492,9 @@ func (s *oniService) stopBroker() {
 	s.stopBrokerLocked()
 	if s.wake != nil {
 		s.wake.pause()
+	}
+	if s.triggers != nil {
+		s.triggers.pause()
 	}
 	drop := s.syncGateLocked()
 	s.mu.Unlock()
@@ -520,6 +528,13 @@ func (s *oniService) setEnabled(enabled bool, d *daemon) {
 				s.wake.resume()
 			} else {
 				s.wake.pause()
+			}
+		}
+		if s.triggers != nil {
+			if enabled {
+				s.triggers.resume()
+			} else {
+				s.triggers.pause()
 			}
 		}
 		if enabled {
@@ -641,6 +656,9 @@ func (d *daemon) startOni() {
 	s.d = d
 	if s.wake == nil {
 		s.wake = newOniWake(oniRealClock{}, oniWakeFile(), s.wakeFire)
+	}
+	if s.triggers == nil {
+		s.triggers = newOniTriggers(oniTriggersFile(), s.deliverLine, d.topic)
 	}
 	s.mu.Unlock()
 	d.startOniApprovals(s)
@@ -895,6 +913,28 @@ func (s *oniService) setWake(at time.Time) {
 	if w != nil {
 		w.set(at)
 	}
+}
+
+// setTriggers is onid naming what to watch for its bots' event schedules.
+func (s *oniService) setTriggers(set oniTriggerSet) {
+	s.mu.Lock()
+	t := s.triggers
+	s.mu.Unlock()
+	if t != nil {
+		t.update(set)
+	}
+}
+
+// deliverLine starts onid as the start socket would and sends it one
+// line; false means onid is off or could not take it yet.
+func (s *oniService) deliverLine(message any) bool {
+	if s.ensureDaemon() == "disabled\n" {
+		return false
+	}
+	s.mu.Lock()
+	link := s.link
+	s.mu.Unlock()
+	return link != nil && link.send(message) == nil
 }
 
 // wakeFire starts onid as the start socket would and sends it the fire.

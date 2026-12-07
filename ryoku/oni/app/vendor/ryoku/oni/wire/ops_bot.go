@@ -47,6 +47,9 @@ const (
 	// report.
 	OpBotRuns   = "bot.runs"
 	OpBotRunGet = "bot.run.get"
+	// OpBotRunStop stops a running or parked run and its harness; the run
+	// ends stopped and its task goes back to how it was, to be retried.
+	OpBotRunStop = "bot.run.stop"
 	// OpBotTaskList, OpBotTaskAdd and OpBotTaskSet read and change a bot's
 	// tasks; a change names the version it read.
 	OpBotTaskList = "bot.task.list"
@@ -65,6 +68,37 @@ const (
 	OpBotInbox          = "bot.inbox"
 	OpBotInboxDismiss   = "bot.inbox.dismiss"
 	OpBotProposalAccept = "bot.proposal.accept"
+	// OpBotTemplates lists the bots Oni offers to start from; a template
+	// names its schedules, which arrive switched off.
+	OpBotTemplates = "bot.templates"
+	// OpBotMemoryAdd and OpBotMemoryForget are the person adding or
+	// removing one fact; OpBotMemoryUndo undoes one listed change of
+	// MEMORY.md, a bot's own included.
+	OpBotMemoryAdd    = "bot.memory.add"
+	OpBotMemoryForget = "bot.memory.forget"
+	OpBotMemoryUndo   = "bot.memory.undo"
+	// The skill ops list a bot's skills, switch one on or off, add one
+	// from a folder (copied, never linked) and remove one.
+	OpBotSkillList   = "bot.skill.list"
+	OpBotSkillSet    = "bot.skill.set"
+	OpBotSkillAdd    = "bot.skill.add"
+	OpBotSkillRemove = "bot.skill.remove"
+	// OpBotGrants lists the Kura grants whose requester is the bot, made
+	// ahead by the person in Kura or left by an answer; OpBotGrantRevoke
+	// takes one back.
+	OpBotGrants      = "bot.grants.list"
+	OpBotGrantRevoke = "bot.grants.revoke"
+	// OpBotScheduleSecret gives a webhook schedule a new secret, shown
+	// once; the old one stops working.
+	OpBotScheduleSecret = "bot.schedule.secret"
+	// OpBotDreamCreate starts a dream: a manager bot with a dream task
+	// that hires the helpers it needs inside the dream's folder and
+	// budget and presents what it built. OpBotDreamAnswer accepts the
+	// presentation or sends notes; OpBotDreamResume starts its manager
+	// again on a dream whose run ended.
+	OpBotDreamCreate = "bot.dream.create"
+	OpBotDreamAnswer = "bot.dream.answer"
+	OpBotDreamResume = "bot.dream.resume"
 	// OpBotAgent is a bot's own run using `ryoni bot <verb>`.
 	OpBotAgent = "bot.agent"
 )
@@ -88,6 +122,21 @@ const (
 	// BotApprovalHours is how long a parked question or approval waits
 	// before it counts as no.
 	BotApprovalHours = 24
+	// BotHiresMax bounds the helpers a dream's manager has hired at once.
+	BotHiresMax = 8
+	// BotSkillsMax bounds a bot's skills; BotSkillBytes one skill folder.
+	BotSkillsMax  = 64
+	BotSkillBytes = 1 << 20
+	// BotHookPort is the loopback port the shell listens on while a
+	// webhook schedule is on; BotHookBytes bounds one payload and
+	// BotHookHeader names the header that carries its secret.
+	BotHookPort   = 47615
+	BotHookBytes  = 200 << 10
+	BotHookHeader = "X-Oni-Secret"
+	// BotJitterMax is how far after the hour a schedule that fires on the
+	// hour actually starts: a fixed spread per schedule, so that bots do
+	// not all start in the same second.
+	BotJitterMax = 60 * time.Second
 )
 
 // What a bot's tool class may do: ask the person, go ahead, or never.
@@ -122,9 +171,27 @@ type Bot struct {
 	Helpers       []string    `json:"helpers"`
 	ApprovalHours int         `json:"approvalHours"`
 	// Home is the bot's own chat; it forks like any chat.
-	Home    string    `json:"home,omitempty"`
+	Home string `json:"home,omitempty"`
+	// Template is the template the bot started from, if any.
+	Template string `json:"template,omitempty"`
+	// Manager marks a bot that runs dreams; HiredBy names the manager
+	// that hired this bot for a dream, which also releases it.
+	Manager bool   `json:"manager,omitempty"`
+	HiredBy string `json:"hiredBy,omitempty"`
+	// SkillsOff are the skills in skills/ the person switched off.
+	SkillsOff []string `json:"skillsOff"`
+	// Quiet holds the bot's desktop notifications during these hours;
+	// runs go on, and what was held is shown when they end.
+	Quiet   *BotQuiet `json:"quiet,omitempty"`
 	Created time.Time `json:"created"`
 	Updated time.Time `json:"updated"`
+}
+
+// BotQuiet are quiet hours, From to To in the computer's zone as HH:MM; a
+// From after To runs over midnight.
+type BotQuiet struct {
+	From string `json:"from"`
+	To   string `json:"to"`
 }
 
 // Notification levels of a bot.
@@ -194,22 +261,56 @@ type BotDetail struct {
 	MonthTokens int64 `json:"monthTokens"`
 }
 
-// BotMemoryLog is one change of MEMORY.md.
+// BotMemoryLog is one change of MEMORY.md. By is "bot" (its run's verb or
+// a change its run made to the file itself, which Oni lists), "you" or
+// "oni" (a line a run took out without `bot forget`, put back). A change
+// that names a Line can be undone once.
 type BotMemoryLog struct {
+	ID   string    `json:"id"`
 	Time time.Time `json:"time"`
-	Kind string    `json:"kind"` // added, forgot or edited
-	Line string    `json:"line,omitempty"`
-	Run  string    `json:"run,omitempty"`
+	// Kind is added, forgot, edited, restored or undone.
+	Kind string `json:"kind"`
+	By   string `json:"by,omitempty"`
+	Line string `json:"line,omitempty"`
+	// Raw is the whole line as MEMORY.md has it, date and mark included.
+	Raw  string `json:"raw,omitempty"`
+	Run  string `json:"run,omitempty"`
+	Undo bool   `json:"undo,omitempty"`
+	// Undone is when the change was undone; Of names the change an undone
+	// entry undid.
+	Undone *time.Time `json:"undone,omitempty"`
+	Of     string     `json:"of,omitempty"`
+}
+
+// BotMemoryArgs add or remove one fact of bot ID's memory.
+type BotMemoryArgs struct {
+	ID   string `json:"id"`
+	Text string `json:"text"`
+}
+
+// BotMemoryUndoArgs undo change Entry of bot ID's memory.
+type BotMemoryUndoArgs struct {
+	ID    string `json:"id"`
+	Entry string `json:"entry"`
+}
+
+// BotMemoryResult is a bot's memory and its changes, newest first.
+type BotMemoryResult struct {
+	Memory  string         `json:"memory"`
+	History []BotMemoryLog `json:"history"`
 }
 
 // BotCreateArgs make a bot. Name is required; Soul is SOUL.md's text.
+// Template starts from one of bot.templates: its soul, mode and tool
+// classes where the args leave them empty, and its schedules, off.
 type BotCreateArgs struct {
-	Name    string `json:"name"`
-	Harness string `json:"harness,omitempty"`
-	Model   string `json:"model,omitempty"`
-	Mode    string `json:"mode,omitempty"`
-	Avatar  string `json:"avatar,omitempty"`
-	Soul    string `json:"soul,omitempty"`
+	Name     string `json:"name"`
+	Harness  string `json:"harness,omitempty"`
+	Model    string `json:"model,omitempty"`
+	Mode     string `json:"mode,omitempty"`
+	Avatar   string `json:"avatar,omitempty"`
+	Soul     string `json:"soul,omitempty"`
+	Template string `json:"template,omitempty"`
 }
 
 // BotUpdateArgs change what they set.
@@ -231,6 +332,8 @@ type BotUpdateArgs struct {
 	ApprovalHours *int               `json:"approvalHours,omitempty"`
 	Soul          *string            `json:"soul,omitempty"`
 	Memory        *string            `json:"memory,omitempty"`
+	// Quiet sets quiet hours; one with an empty From and To clears them.
+	Quiet *BotQuiet `json:"quiet,omitempty"`
 }
 
 // BotDuplicateArgs copy bot ID as Name.
@@ -294,6 +397,9 @@ type BotRun struct {
 	// Expires is when it counts as no.
 	Approval string     `json:"approval,omitempty"`
 	Expires  *time.Time `json:"expires,omitempty"`
+	// Event names what started an event run: webhook, or a source and
+	// its change such as "battery low".
+	Event string `json:"event,omitempty"`
 }
 
 // Run triggers and statuses.
@@ -301,6 +407,8 @@ const (
 	BotTriggerSchedule = "schedule"
 	BotTriggerManual   = "manual"
 	BotTriggerHandoff  = "handoff"
+	BotTriggerEvent    = "event"
+	BotTriggerDream    = "dream"
 
 	BotRunRunning = "running"
 	BotRunParked  = "parked"
@@ -340,21 +448,24 @@ type BotRunRef struct {
 
 // BotTask is one deliverable or decision of a bot.
 type BotTask struct {
-	ID        string       `json:"id"`
-	Title     string       `json:"title"`
-	Brief     string       `json:"brief,omitempty"`
-	DoneMeans string       `json:"doneMeans,omitempty"`
-	Status    string       `json:"status"`
-	Origin    string       `json:"origin"`
-	Parent    string       `json:"parent,omitempty"`
-	Hops      int          `json:"hops,omitempty"`
-	Question  *BotQuestion `json:"question,omitempty"`
-	Waiting   *BotWaiting  `json:"waiting,omitempty"`
-	Notes     []BotNote    `json:"notes,omitempty"`
-	Runs      []string     `json:"runs,omitempty"`
-	Version   int          `json:"version"`
-	Created   time.Time    `json:"created"`
-	Updated   time.Time    `json:"updated"`
+	ID        string `json:"id"`
+	Title     string `json:"title"`
+	Brief     string `json:"brief,omitempty"`
+	DoneMeans string `json:"doneMeans,omitempty"`
+	Status    string `json:"status"`
+	Origin    string `json:"origin"`
+	Parent    string `json:"parent,omitempty"`
+	Hops      int    `json:"hops,omitempty"`
+	// Kind is "" for a task and dream for a dream, which Dream describes.
+	Kind     string       `json:"kind,omitempty"`
+	Dream    *BotDream    `json:"dream,omitempty"`
+	Question *BotQuestion `json:"question,omitempty"`
+	Waiting  *BotWaiting  `json:"waiting,omitempty"`
+	Notes    []BotNote    `json:"notes,omitempty"`
+	Runs     []string     `json:"runs,omitempty"`
+	Version  int          `json:"version"`
+	Created  time.Time    `json:"created"`
+	Updated  time.Time    `json:"updated"`
 }
 
 // Task statuses and origins.
@@ -371,6 +482,8 @@ const (
 	BotOriginSchedule = "schedule"
 	BotOriginBot      = "bot"
 	BotOriginHelper   = "helper"
+	BotOriginTrigger  = "trigger"
+	BotOriginDream    = "dream"
 )
 
 // BotQuestion is what a task waits on the person for.
@@ -452,19 +565,75 @@ type BotSchedule struct {
 	Created    time.Time `json:"created"`
 }
 
-// BotWhen is when a schedule fires: Kind cron (Cron, five fields), once (At)
-// or manual (only Run now).
+// BotWhen is when a schedule fires: Kind cron (Cron, five fields), once
+// (At), manual (only Run now) or event (Event).
 type BotWhen struct {
-	Kind string    `json:"kind"`
-	Cron string    `json:"cron,omitempty"`
-	At   time.Time `json:"at,omitzero"`
+	Kind  string    `json:"kind"`
+	Cron  string    `json:"cron,omitempty"`
+	At    time.Time `json:"at,omitzero"`
+	Event *BotEvent `json:"event,omitempty"`
 }
+
+// BotEvent is what starts an event schedule: a webhook call, or a change
+// the shell sees on this computer.
+//
+//	webhook  a POST to URL with the schedule's secret in the X-Oni-Secret
+//	         header; Match, when set, is a regular expression the payload
+//	         must match
+//	battery  On plugged, unplugged or low (the charge falls below Below
+//	         percent, 20 when unset, while on battery)
+//	network  On online or offline
+//	usb      On added or removed
+//	session  On locked, unlocked or login (the first start of the shell
+//	         in a login)
+//
+// What came with the event goes into the run as data, marked untrusted.
+// An event run starts at most every 15 minutes per schedule; events in
+// between are dropped.
+type BotEvent struct {
+	Source string `json:"source"`
+	On     string `json:"on,omitempty"`
+	Below  int    `json:"below,omitempty"`
+	Match  string `json:"match,omitempty"`
+	// Hook and URL are Oni's for a webhook schedule; SecretHash is the
+	// SHA-256 of its secret, which Oni never keeps. Secret is filled
+	// only in the answer that made the secret.
+	Hook       string `json:"hook,omitempty"`
+	URL        string `json:"url,omitempty"`
+	SecretHash string `json:"secretHash,omitempty"`
+	Secret     string `json:"secret,omitempty"`
+}
+
+// Event sources and changes.
+const (
+	BotEventWebhook = "webhook"
+	BotEventBattery = "battery"
+	BotEventNetwork = "network"
+	BotEventUSB     = "usb"
+	BotEventSession = "session"
+
+	BotOnPlugged   = "plugged"
+	BotOnUnplugged = "unplugged"
+	BotOnLow       = "low"
+	BotOnOnline    = "online"
+	BotOnOffline   = "offline"
+	BotOnAdded     = "added"
+	BotOnRemoved   = "removed"
+	BotOnLocked    = "locked"
+	BotOnUnlocked  = "unlocked"
+	BotOnLogin     = "login"
+
+	// BotLowDefault is the battery level a low event fires under when
+	// Below is unset.
+	BotLowDefault = 20
+)
 
 // Schedule kinds and policies.
 const (
 	BotWhenCron   = "cron"
 	BotWhenOnce   = "once"
 	BotWhenManual = "manual"
+	BotWhenEvent  = "event"
 
 	BotMissedSkip = "skip"
 	BotMissedOnce = "once"
@@ -586,4 +755,180 @@ type BotAgentResult struct {
 	Tasks []BotTask `json:"tasks,omitempty"`
 	Card  *BotCard  `json:"card,omitempty"`
 	Run   *BotRun   `json:"run,omitempty"`
+}
+
+// BotTemplate is a bot to start from, in Ryoni's own words. Its schedules
+// arrive switched off; nothing runs until the person turns one on.
+type BotTemplate struct {
+	ID    string `json:"id"`
+	Name  string `json:"name"`
+	About string `json:"about"`
+	Soul  string `json:"soul"`
+	Mode  string `json:"mode"`
+	// Tools are the tool classes it needs; the others ask.
+	Tools     map[string]string `json:"tools"`
+	Schedules []BotSchedule     `json:"schedules"`
+	// Needs says what the person gives it after creating it, such as a
+	// folder to watch; empty when it needs nothing.
+	Needs string `json:"needs,omitempty"`
+}
+
+// BotTemplatesResult is every template.
+type BotTemplatesResult struct {
+	Templates []BotTemplate `json:"templates"`
+}
+
+// BotSkill is one folder of a bot's skills/.
+type BotSkill struct {
+	Name    string `json:"name"`
+	About   string `json:"about,omitempty"`
+	Enabled bool   `json:"enabled"`
+	Bytes   int64  `json:"bytes"`
+}
+
+// BotSkillListResult is a bot's skills by name.
+type BotSkillListResult struct {
+	Skills []BotSkill `json:"skills"`
+}
+
+// BotSkillSetArgs switch skill Name of bot ID on or off.
+type BotSkillSetArgs struct {
+	ID      string `json:"id"`
+	Name    string `json:"name"`
+	Enabled bool   `json:"enabled"`
+}
+
+// BotSkillAddArgs copy the skill in folder Dir (a SKILL.md and what it
+// uses) into bot ID's skills, as Name or the folder's own name.
+type BotSkillAddArgs struct {
+	ID   string `json:"id"`
+	Dir  string `json:"dir"`
+	Name string `json:"name,omitempty"`
+}
+
+// BotSkillRef names one skill of one bot.
+type BotSkillRef struct {
+	ID   string `json:"id"`
+	Name string `json:"name"`
+}
+
+// BotGrantsResult is the Kura grants a bot holds; Locked says Kura is
+// locked, so they cannot be read now.
+type BotGrantsResult struct {
+	Locked bool        `json:"locked"`
+	Grants []KuraGrant `json:"grants"`
+}
+
+// BotGrantRef names one grant of one bot.
+type BotGrantRef struct {
+	ID    string `json:"id"`
+	Grant string `json:"grant"`
+}
+
+// BotHookSecret is a webhook schedule's new secret, shown this once, with
+// where and how to send to it.
+type BotHookSecret struct {
+	URL    string `json:"url"`
+	Header string `json:"header"`
+	Secret string `json:"secret"`
+}
+
+// Dream phases, in the order a dream usually moves through them; the
+// manager says which one it is in, presenting waits for the person and
+// done is set only when the person accepts.
+const (
+	BotDreamInterviewing = "interviewing"
+	BotDreamDesigning    = "designing"
+	BotDreamPlanning     = "planning"
+	BotDreamBuilding     = "building"
+	BotDreamTesting      = "testing"
+	BotDreamPresenting   = "presenting"
+	BotDreamDone         = "done"
+
+	BotDreamAccepted = "accepted"
+	BotDreamNotes    = "notes"
+)
+
+// BotDream is what makes a task a dream: a standing objective the person
+// gave a manager bot, which hires the helpers it needs inside the dream's
+// folder and budget, without asking, and works until what it built is
+// presented and accepted. A dream asks the person only about the design
+// and the task.
+type BotDream struct {
+	Statement string `json:"statement"`
+	Brief     string `json:"brief,omitempty"`
+	Phase     string `json:"phase"`
+	Summary   string `json:"summary,omitempty"`
+	// Folder is the dream's own folder: the manager and its hires change
+	// files there and nowhere else they were not given.
+	Folder       string           `json:"folder"`
+	Hires        []BotHire        `json:"hires"`
+	Rounds       int              `json:"rounds,omitempty"`
+	Presentation *BotPresentation `json:"presentation,omitempty"`
+	Started      time.Time        `json:"started"`
+	Done         *time.Time       `json:"done,omitempty"`
+}
+
+// BotHire is a helper a dream's manager hired: a bot the person listed as
+// its helper, or a new one made for the dream (New), which is removed
+// when released.
+type BotHire struct {
+	Bot      string     `json:"bot"`
+	Name     string     `json:"name"`
+	Title    string     `json:"title,omitempty"`
+	Why      string     `json:"why"`
+	New      bool       `json:"new,omitempty"`
+	Hired    time.Time  `json:"hired"`
+	Released *time.Time `json:"released,omitempty"`
+}
+
+// BotPresentation is the manager's hand-over: what was built, how to use
+// it, the evidence it works and the files to look at. Verdict and Note
+// are the person's answer.
+type BotPresentation struct {
+	Title   string    `json:"title"`
+	Body    string    `json:"body"`
+	Tests   string    `json:"tests,omitempty"`
+	Files   []string  `json:"files,omitempty"`
+	Sources []string  `json:"sources,omitempty"`
+	At      time.Time `json:"at"`
+	Verdict string    `json:"verdict,omitempty"`
+	Note    string    `json:"note,omitempty"`
+}
+
+// BotDreamCreateArgs start a dream. Bot names an existing bot to manage
+// it; otherwise a manager bot called Name (or after the statement) is
+// made on Harness and Model. Folder is the dream's folder, a new one
+// under ~/Dreams when empty; MonthTokens caps the manager and its hires
+// together, 0 for no cap.
+type BotDreamCreateArgs struct {
+	Statement   string `json:"statement"`
+	Bot         string `json:"bot,omitempty"`
+	Name        string `json:"name,omitempty"`
+	Harness     string `json:"harness,omitempty"`
+	Model       string `json:"model,omitempty"`
+	Folder      string `json:"folder,omitempty"`
+	MonthTokens int64  `json:"monthTokens,omitempty"`
+}
+
+// BotDreamResult is a started dream: its manager, its task and the run.
+type BotDreamResult struct {
+	Bot  Bot     `json:"bot"`
+	Task BotTask `json:"task"`
+	Run  BotRun  `json:"run"`
+}
+
+// BotDreamAnswerArgs answer the presentation of dream Task of bot ID:
+// accepted ends it, notes send the manager back to work with Note.
+type BotDreamAnswerArgs struct {
+	ID      string `json:"id"`
+	Task    string `json:"task"`
+	Verdict string `json:"verdict"`
+	Note    string `json:"note,omitempty"`
+}
+
+// BotTaskRef names one task of one bot.
+type BotTaskRef struct {
+	ID   string `json:"id"`
+	Task string `json:"task"`
 }

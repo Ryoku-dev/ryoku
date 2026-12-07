@@ -47,7 +47,7 @@ type recordingKura struct {
 	items []string
 }
 
-func (k *recordingKura) KeyState(string) string { return "stored" }
+func (k *recordingKura) KeyState(string, string) string { return "stored" }
 
 func (k *recordingKura) Do(_ context.Context, item string, req *http.Request) (*http.Response, error) {
 	k.mu.Lock()

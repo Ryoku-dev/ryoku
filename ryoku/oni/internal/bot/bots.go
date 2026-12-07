@@ -57,6 +57,19 @@ type Options struct {
 	Wake func(at time.Time)
 	// Notice shows the person something on the desktop.
 	Notice func(level, title, body string)
+	// DreamsHome is where a new dream's folder goes unless the person
+	// names one; empty is ~/Dreams.
+	DreamsHome string
+	// Forgotten is told a bot's id once the bot is gone for good, its
+	// undo window passed, so what is kept for it elsewhere (its browser
+	// profile) goes too.
+	Forgotten func(id string)
+	// Grants reads and takes back the Kura grants that name a bot as
+	// their requester; nil leaves bot.grants unavailable.
+	Grants Grants
+	// Triggers is told what the shell watches for the bots' event
+	// schedules, whenever it changes.
+	Triggers func(Triggers)
 	// KuraLocked reports whether Kura is locked, so a run that needs it
 	// is blocked before its harness starts.
 	KuraLocked func() bool
@@ -84,6 +97,14 @@ type Bots struct {
 	wakeMu sync.Mutex
 	wake   time.Time
 	woke   bool
+
+	// heldMu guards held.json, the notices quiet hours hold.
+	heldMu sync.Mutex
+
+	// trigMu orders working out what the shell watches with telling it.
+	trigMu   sync.Mutex
+	trig     Triggers
+	trigSent bool
 }
 
 // Open reads the bots in o.Dir. Parked runs are parked again under new
@@ -100,6 +121,12 @@ func Open(o Options) *Bots {
 	}
 	if o.Wake == nil {
 		o.Wake = func(time.Time) {}
+	}
+	if o.Forgotten == nil {
+		o.Forgotten = func(string) {}
+	}
+	if o.Triggers == nil {
+		o.Triggers = func(Triggers) {}
 	}
 	if o.Notice == nil {
 		o.Notice = func(string, string, string) {}
@@ -119,6 +146,7 @@ func Open(o Options) *Bots {
 	b.purge(b.now())
 	b.restore()
 	b.rewake()
+	b.retrigger()
 	return b
 }
 
@@ -174,6 +202,7 @@ func (b *Bots) spawn(fn func(ctx context.Context)) bool {
 func (b *Bots) changed(id string) {
 	b.o.Changed(wire.BotsEvent{Bot: id, Unread: b.unread()})
 	b.rewake()
+	b.retrigger()
 }
 
 // NextWake is the earliest moment a bot needs onid: a schedule's next
@@ -204,6 +233,7 @@ func (b *Bots) NextWake() time.Time {
 		}
 	}
 	b.mu.Unlock()
+	earlier(b.heldWake())
 	return at
 }
 
@@ -298,11 +328,7 @@ func (b *Bots) Get(id string) (wire.BotDetail, error) {
 	}
 	now := b.now()
 	for _, s := range b.schedules(id) {
-		s.Sentence = sentenceOf(s.When)
-		if t := nextFire(s, now); !t.IsZero() {
-			s.NextRun = &t
-		}
-		d.Schedules = append(d.Schedules, s)
+		d.Schedules = append(d.Schedules, shown(s, now))
 	}
 	if d.Schedules == nil {
 		d.Schedules = []wire.BotSchedule{}
@@ -324,36 +350,78 @@ func (b *Bots) Create(args wire.BotCreateArgs) (wire.Bot, error) {
 	}
 	now := b.now().UTC()
 	rec := wire.Bot{Name: args.Name, Harness: h, Model: strings.TrimSpace(args.Model), Mode: args.Mode, Avatar: args.Avatar, Created: now, Updated: now}
-	normalize(&rec)
+	soul := args.Soul
+	var schedules []wire.BotSchedule
+	if args.Template != "" {
+		t, ok := template(args.Template)
+		if !ok {
+			return wire.Bot{}, wire.NewError(wire.CodeNotFound, "Oni has no template called "+args.Template+".")
+		}
+		rec.Template, rec.Tools = t.ID, toolsOf(t)
+		if rec.Mode == "" {
+			rec.Mode = t.Mode
+		}
+		if strings.TrimSpace(soul) == "" {
+			soul = t.Soul
+		}
+		if strings.TrimSpace(rec.Name) == "" {
+			rec.Name = t.Name
+		}
+		schedules = offCopies(t.Schedules, now)
+	}
 	b.mu.Lock()
 	defer b.mu.Unlock()
-	rec.ID = b.slug(args.Name)
+	rec, err := b.createLocked(rec, soul, schedules)
+	if err != nil {
+		return wire.Bot{}, err
+	}
+	go b.changed(rec.ID)
+	return rec, nil
+}
+
+// createLocked makes bot rec with its soul and schedules; nothing of it
+// exists before. The caller holds b.mu.
+func (b *Bots) createLocked(rec wire.Bot, soul string, schedules []wire.BotSchedule) (wire.Bot, error) {
+	normalize(&rec)
+	rec.ID = b.slug(rec.Name)
 	if err := b.check(&rec); err != nil {
 		return wire.Bot{}, err
 	}
-	soul := args.Soul
 	if strings.TrimSpace(soul) == "" {
 		soul = "Describe " + rec.Name + " here: what it is for, how it talks, and what it must never do.\n"
 	}
 	if len(soul) > soulBytes {
 		return wire.Bot{}, invalid("SOUL.md is longer than 64 KiB.")
 	}
+	valid := make([]wire.BotSchedule, 0, len(schedules))
+	for _, s := range schedules {
+		if err := checkSchedule(&s); err != nil {
+			return wire.Bot{}, err
+		}
+		valid = append(valid, s)
+	}
 	for _, d := range []string{dirMemory, dirSkills, dirRuns, dirWork} {
 		if err := os.MkdirAll(b.file(rec.ID, d), 0o700); err != nil {
+			_ = os.RemoveAll(b.dir(rec.ID))
 			return wire.Bot{}, wire.NewError(wire.CodeUnavailable, "Oni could not make the bot's folder.")
 		}
 	}
 	if err := writeText(b.file(rec.ID, fileSoul), soul); err != nil {
+		_ = os.RemoveAll(b.dir(rec.ID))
 		return wire.Bot{}, err
 	}
 	if err := writeText(b.file(rec.ID, fileMemory), ""); err != nil {
+		_ = os.RemoveAll(b.dir(rec.ID))
+		return wire.Bot{}, err
+	}
+	if err := b.saveSchedules(rec.ID, valid); err != nil {
+		_ = os.RemoveAll(b.dir(rec.ID))
 		return wire.Bot{}, err
 	}
 	if err := b.save(rec); err != nil {
 		_ = os.RemoveAll(b.dir(rec.ID))
 		return wire.Bot{}, err
 	}
-	go b.changed(rec.ID)
 	return rec, nil
 }
 
@@ -403,6 +471,10 @@ func (b *Bots) Update(args wire.BotUpdateArgs) (wire.Bot, error) {
 	if args.ApprovalHours != nil {
 		rec.ApprovalHours = *args.ApprovalHours
 	}
+	if args.Quiet != nil {
+		q := *args.Quiet
+		rec.Quiet = &q
+	}
 	normalize(&rec)
 	if err := b.check(&rec); err != nil {
 		b.mu.Unlock()
@@ -423,11 +495,11 @@ func (b *Bots) Update(args wire.BotUpdateArgs) (wire.Bot, error) {
 			b.mu.Unlock()
 			return wire.Bot{}, invalid("MEMORY.md is longer than 64 KiB.")
 		}
-		if err := writeText(b.file(rec.ID, fileMemory), *args.Memory); err != nil {
+		if err := b.writeMemoryLocked(rec.ID, *args.Memory); err != nil {
 			b.mu.Unlock()
 			return wire.Bot{}, err
 		}
-		b.logMemory(rec.ID, wire.BotMemoryLog{Kind: "edited"})
+		b.logMemory(rec.ID, wire.BotMemoryLog{Kind: memEdited, By: byYou})
 	}
 	rec.Updated = b.now().UTC()
 	err = b.save(rec)
@@ -436,6 +508,9 @@ func (b *Bots) Update(args wire.BotUpdateArgs) (wire.Bot, error) {
 		return wire.Bot{}, err
 	}
 	b.changed(rec.ID)
+	if args.Quiet != nil {
+		b.releaseHeld()
+	}
 	return rec, nil
 }
 
@@ -526,8 +601,13 @@ func (b *Bots) Duplicate(args wire.BotDuplicateArgs) (wire.Bot, error) {
 func offCopies(list []wire.BotSchedule, now time.Time) []wire.BotSchedule {
 	out := make([]wire.BotSchedule, 0, len(list))
 	for _, s := range list {
+		when := s.When
+		if e := when.Event; e != nil {
+			// a copy gets a hook and secret of its own when switched on
+			when.Event = &wire.BotEvent{Source: e.Source, On: e.On, Below: e.Below, Match: e.Match}
+		}
 		out = append(out, wire.BotSchedule{
-			ID: "s-" + randomHex(4), Title: s.Title, Brief: s.Brief, When: s.When, Precheck: s.Precheck,
+			ID: "s-" + randomHex(4), Title: s.Title, Brief: s.Brief, When: when, Precheck: s.Precheck,
 			Missed: s.Missed, GraceMinutes: s.GraceMinutes, Overlap: s.Overlap, RunsIn: s.RunsIn, Report: s.Report,
 			Created: now.UTC(),
 		})
@@ -563,6 +643,12 @@ func (b *Bots) Delete(id string) (wire.BotDeleted, error) {
 		return wire.BotDeleted{}, wire.NewError(wire.CodeUnavailable, "Oni could not delete the bot.")
 	}
 	b.changed(id)
+	// the helpers a manager hired for its dreams go with it
+	for _, h := range b.ids() {
+		if r, err := b.load(h); err == nil && r.HiredBy == id {
+			b.trash(h)
+		}
+	}
 	return wire.BotDeleted{ID: id, Purge: now.Add(UndoWindow)}, nil
 }
 

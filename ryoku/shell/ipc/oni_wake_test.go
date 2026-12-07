@@ -226,7 +226,7 @@ func TestOniLinkCarriesWakeAndFire(t *testing.T) {
 		}
 	}
 	got := make(chan time.Time, 4)
-	link := startOniLink(conns[0], nil, nil, nil, func(at time.Time) { got <- at })
+	link := startOniLink(conns[0], nil, nil, nil, func(at time.Time) { got <- at }, nil)
 	t.Cleanup(func() {
 		link.close()
 		_ = conns[1].Close()

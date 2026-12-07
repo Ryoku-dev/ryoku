@@ -36,8 +36,10 @@ type oniLinkSession struct {
 type oniLink struct {
 	conn  net.Conn
 	board *oniApprovals
-	// wake hears the moment onid's bots next need it; nil ignores it.
+	// wake hears the moment onid's bots next need it, and triggers what
+	// to watch for their event schedules; nil ignores them.
 	wake      func(time.Time)
+	triggers  func(oniTriggerSet)
 	writeMu   sync.Mutex
 	done      chan struct{}
 	closeOnce sync.Once
@@ -61,8 +63,8 @@ var oniNotify = func(level, title, body string) {
 
 // startOniLink greets onid and serves the link until it closes. A nil board
 // leaves approvals and status unshown, for a service the daemon never wired.
-func startOniLink(conn net.Conn, board *oniApprovals, presence *stateTopic, sleeping func() bool, wake func(time.Time)) *oniLink {
-	l := &oniLink{conn: conn, board: board, wake: wake, done: make(chan struct{})}
+func startOniLink(conn net.Conn, board *oniApprovals, presence *stateTopic, sleeping func() bool, wake func(time.Time), triggers func(oniTriggerSet)) *oniLink {
+	l := &oniLink{conn: conn, board: board, wake: wake, triggers: triggers, done: make(chan struct{})}
 	if board != nil {
 		board.linkStarted()
 	}
@@ -240,6 +242,20 @@ func (l *oniLink) handle(line []byte) bool {
 				at = time.UnixMilli(*wake.At)
 			}
 			l.wake(at)
+		}
+	case "triggers":
+		var set oniTriggerSet
+		if json.Unmarshal(line, &set) != nil || !set.valid() {
+			return false
+		}
+		if set.Hooks == nil {
+			set.Hooks = []oniHookWatch{}
+		}
+		if set.Events == nil {
+			set.Events = []oniEventWatch{}
+		}
+		if l.triggers != nil {
+			l.triggers(set)
 		}
 	}
 	return true

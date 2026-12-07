@@ -16,7 +16,7 @@ import (
 )
 
 // AgentUsage is every `ryoni bot` verb a bot's run uses.
-const AgentUsage = "bot report [--title T] [--quiet] [--file PATH]... -- <text> | ask --option A --option B [--recommended N] [--task ID] -- <question> | task list | task add --title T [--done-means D] [-- brief] | task set <id> --expected-version N [--status S] [--waiting-on X --wakes Y] [-- note] | remember -- <fact> | forget -- <words> | propose schedule|bot -- <JSON> | handoff <helper> [--title T] -- <task>"
+const AgentUsage = "bot report [--title T] [--quiet] [--file PATH]... -- <text> | ask --option A --option B [--recommended N] [--task ID] -- <question> | task list | task add --title T [--done-means D] [-- brief] | task set <id> --expected-version N [--status S] [--waiting-on X --wakes Y] [-- note] | remember -- <fact> | forget -- <words> | propose schedule|bot -- <JSON> | handoff <helper> [--title T] -- <task> | dream [--phase P] [--summary S] [-- brief] | hire <name|helper> --why W [--title T] [-- instructions] | release <hire> [--why W] | present --title T [--tests T] [--file F]... [--source S]... -- <what was built>"
 
 // questionRunes bounds a question.
 const questionRunes = 300
@@ -136,9 +136,9 @@ func (b *Bots) Agent(ctx context.Context, who wire.Requester, args wire.BotAgent
 		}
 		text := strings.TrimSpace(strings.Join(append(a.words, a.text), " "))
 		if args.Verb == "remember" {
-			err = b.remember(rec.ID, run, text)
+			err = b.remember(rec.ID, run, text, byBot)
 		} else {
-			err = b.forget(rec.ID, run, text)
+			err = b.forget(rec.ID, run, text, byBot)
 		}
 		if err != nil {
 			return wire.BotAgentResult{}, err
@@ -151,7 +151,15 @@ func (b *Bots) Agent(ctx context.Context, who wire.Requester, args wire.BotAgent
 		if err := needRun(); err != nil {
 			return wire.BotAgentResult{}, err
 		}
-		return b.agentHandoff(ctx, rec, l, args)
+		res, err := b.agentHandoff(ctx, rec, l, args)
+		if err == nil {
+			b.mu.Lock()
+			l.nudges = 0
+			b.mu.Unlock()
+		}
+		return res, err
+	case "dream", "hire", "release", "present":
+		return b.agentDream(ctx, rec, l, args)
 	}
 	return wire.BotAgentResult{}, agentUsage(fmt.Sprintf("%q is not a bot verb.", args.Verb))
 }
@@ -334,7 +342,7 @@ func (b *Bots) agentPropose(rec wire.Bot, run string, args wire.BotAgentArgs) (w
 	card = b.cardLocked(card)
 	b.mu.Unlock()
 	if rec.Notify != wire.BotNotifyNone {
-		b.o.Notice("info", card.Title, "Open it in the Inbox to review.")
+		b.notify(rec, "info", card.Title, "Open it in the Inbox to review.")
 	}
 	b.changed(rec.ID)
 	return wire.BotAgentResult{OK: true, Card: &card, Next: "Proposed. The person decides; nothing is made until they accept it."}, nil
@@ -377,10 +385,12 @@ func (b *Bots) agentHandoff(ctx context.Context, rec wire.Bot, l *live, args wir
 		title = oneLine(a.text, 80)
 	}
 	// the task waits before the helper starts, so a quick report finds it
-	// waiting
+	// waiting; a dream stays working, its run waiting for every hire
 	b.mu.Lock()
 	b.setTaskLocked(rec.ID, task, func(t *wire.BotTask) {
-		t.Status, t.Waiting = wire.BotTaskWaiting, &wire.BotWaiting{On: helper, Wakes: hrec.Name + "'s report"}
+		if t.Kind != "dream" {
+			t.Status, t.Waiting = wire.BotTaskWaiting, &wire.BotWaiting{On: helper, Wakes: hrec.Name + "'s report"}
+		}
 		note(t, "bot", "Handed to "+hrec.Name+": "+title, b.now())
 	})
 	b.mu.Unlock()

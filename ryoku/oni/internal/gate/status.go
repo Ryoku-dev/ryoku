@@ -53,7 +53,7 @@ func (g *Gate) kuraLocked() bool {
 	}
 	for _, p := range g.table().Providers() {
 		if !p.Keyless {
-			return catalog.KeyState(g.opts.Kura.KeyState(g.keyItem(p.ID))) == catalog.KeyLocked
+			return catalog.KeyState(g.opts.Kura.KeyState(g.keyItem(p.ID), p.BaseURL)) == catalog.KeyLocked
 		}
 	}
 	return false

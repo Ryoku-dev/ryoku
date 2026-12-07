@@ -53,6 +53,10 @@ func lockedProblem() *proto.Problem {
 
 const phraseLocked = "Kura is locked"
 
+// phraseUnbound is a provider whose key Kura holds but has not bound to the
+// provider's host.
+const phraseUnbound = "its key in Kura is not bound to its host"
+
 // selection is the candidates of one request, tried in order, why the
 // first one is first, and the class the request needs when the order is
 // by class.
@@ -130,6 +134,8 @@ func (r *Router) candidates(ctx context.Context, req llm.Request, plan Plan) (se
 			switch r.keyState(&e.p) {
 			case catalog.KeyMissing:
 				why = "it needs a key in Kura"
+			case catalog.KeyUnbound:
+				why = phraseUnbound
 			case catalog.KeyLocked:
 				why, locked = phraseLocked, true
 			}

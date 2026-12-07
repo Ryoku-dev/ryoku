@@ -115,6 +115,8 @@ func health(v route.ProviderView) string {
 		return "locked"
 	case v.KeyState == catalog.KeyMissing:
 		return "no key"
+	case v.KeyState == catalog.KeyUnbound:
+		return "unbound"
 	case v.CooldownUntil != nil:
 		return "resting"
 	}

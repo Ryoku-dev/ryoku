@@ -94,7 +94,11 @@ func toWireEvent(e store.Event) wire.KuraEvent {
 }
 
 func toWireGrant(g store.Grant) wire.KuraGrant {
-	return wire.KuraGrant{ID: g.ID, Item: g.Item, Kind: g.Kind, Target: g.Target, Scope: g.Scope, Requester: g.Requester, Created: millis(g.Created)}
+	out := wire.KuraGrant{ID: g.ID, Item: g.Item, Kind: g.Kind, Target: g.Target, Scope: g.Scope, Requester: g.Requester, Created: millis(g.Created)}
+	if g.Expires != nil {
+		out.Expires = millis(*g.Expires)
+	}
+	return out
 }
 
 func toWireSet(s store.Set) wire.Set {

@@ -2,10 +2,12 @@ package bot
 
 import (
 	"context"
+	"encoding/json"
 	"io"
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -65,6 +67,9 @@ type fixture struct {
 	notices []string
 	events  []wire.BotsEvent
 	prechk  func(command string) error
+	trig    []Triggers
+	grants  *fakeGrants
+	gone    []string
 }
 
 // newFixture registers the scripted agent as harness "stub", unshielded,
@@ -111,8 +116,22 @@ func newFixture(t *testing.T) *fixture {
 
 // open opens the bots, as a starting onid does.
 func (f *fixture) open() {
+	if f.grants == nil {
+		f.grants = &fakeGrants{}
+	}
 	f.bots = Open(Options{
 		Chats: f.host, Broker: f.broker, Sessions: f.sessions, Now: f.clock.Now, Log: io.Discard,
+		DreamsHome: filepath.Join(f.home, "Dreams"), Grants: f.grants,
+		Triggers: func(t Triggers) {
+			f.mu.Lock()
+			f.trig = append(f.trig, t)
+			f.mu.Unlock()
+		},
+		Forgotten: func(id string) {
+			f.mu.Lock()
+			f.gone = append(f.gone, id)
+			f.mu.Unlock()
+		},
 		Changed: func(ev wire.BotsEvent) {
 			f.mu.Lock()
 			f.events = append(f.events, ev)
@@ -250,4 +269,85 @@ func (f *fixture) noticed(title string) bool {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	return slices.Contains(f.notices, title)
+}
+
+// onTheHour reports a wake for a fire on the hour: at most a minute late,
+// the spread each schedule gets.
+func onTheHour(got, want time.Time) bool {
+	return !got.Before(want) && !got.After(want.Add(wire.BotJitterMax))
+}
+
+// lastTriggers is what the shell was last told to watch.
+func (f *fixture) lastTriggers() Triggers {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if len(f.trig) == 0 {
+		return Triggers{}
+	}
+	return f.trig[len(f.trig)-1]
+}
+
+// prompts are every prompt the scripted agent took, in every session.
+func (f *fixture) prompts() string {
+	entries, _ := os.ReadDir(filepath.Join(f.home, "agent"))
+	var sb strings.Builder
+	for _, e := range entries {
+		var s struct {
+			Prompts []string `json:"prompts"`
+		}
+		if data, err := os.ReadFile(filepath.Join(f.home, "agent", e.Name())); err == nil && json.Unmarshal(data, &s) == nil {
+			sb.WriteString(strings.Join(s.Prompts, "\n---\n"))
+		}
+	}
+	return sb.String()
+}
+
+// waitFor waits until ok holds.
+func (f *fixture) waitFor(what string, ok func() bool) {
+	f.t.Helper()
+	deadline := time.Now().Add(30 * time.Second)
+	for !ok() {
+		if time.Now().After(deadline) {
+			f.t.Fatalf("timed out waiting for %s", what)
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
+}
+
+// release lets a turn that holds till go end.
+func (f *fixture) release() {
+	f.t.Helper()
+	if err := os.WriteFile(filepath.Join(f.home, "agent", "go"), nil, 0o600); err != nil {
+		f.t.Fatal(err)
+	}
+}
+
+// fakeGrants is Kura's side of the bots' grants.
+type fakeGrants struct {
+	mu     sync.Mutex
+	grants []wire.KuraGrant
+}
+
+func (g *fakeGrants) Grants(_ context.Context, requester string) (wire.BotGrantsResult, error) {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	out := wire.BotGrantsResult{}
+	for _, x := range g.grants {
+		if x.Requester == requester {
+			out.Grants = append(out.Grants, x)
+		}
+	}
+	return out, nil
+}
+
+func (g *fakeGrants) RevokeGrant(_ context.Context, requester, id string) error {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	for i, x := range g.grants {
+		if x.ID == id && x.Requester == requester {
+			g.grants = slices.Delete(g.grants, i, i+1)
+			return nil
+		}
+	}
+	return wire.NewError(wire.CodeNotFound, "There is no such grant.")
 }

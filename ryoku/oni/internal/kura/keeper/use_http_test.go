@@ -251,12 +251,12 @@ func TestLockedKuraUnlocksSilentlyWithAKeyringSlot(t *testing.T) {
 	}
 }
 
-func TestGateUsesNeedABoundKeyAndRecordNoEvent(t *testing.T) {
+func TestGateUsesNeedABoundKeyOrVariableAndRecordNoEvent(t *testing.T) {
 	h := newHarness(t, func(c *config) { c.flushEvery = 50 * time.Millisecond })
 	admin := h.unlock()
 	link := h.mustDial(wire.SideLink)
 	before := len(h.events(admin))
-	for _, item := range []string{"API_KEY", "ASK_KEY"} {
+	for _, item := range []string{"API_KEY", "ASK_KEY", "VAR_HOSTED"} {
 		if code := h.httpUse(link, item, wire.RoleGate, ""); code.code() != "" {
 			t.Fatalf("the Gate's use of %s answered %q", item, code.code())
 		}
@@ -264,19 +264,25 @@ func TestGateUsesNeedABoundKeyAndRecordNoEvent(t *testing.T) {
 	if h.control.approvalCount() != 0 {
 		t.Fatal("a Gate use asked for approval")
 	}
-	for _, item := range []string{"LOOSE_KEY", "VAR_HOSTED", "UNBOUND_VAR"} {
-		if code := h.httpUse(link, item, wire.RoleGate, "").code(); code != wire.CodeDenied {
-			t.Fatalf("the Gate's use of %s answered %q", item, code)
+	refusals := map[string]string{
+		"LOOSE_KEY":   "LOOSE_KEY is not bound to example.com, so the Gate may not send it there. Ryoni offers to bind it in Models and routing.",
+		"UNBOUND_VAR": "UNBOUND_VAR is not bound to example.com, so the Gate may not send it there. Ryoni offers to bind it in Models and routing.",
+		loginLabel:    "Kura holds no key or variable called " + loginLabel + " for the Gate to send.",
+	}
+	for item, want := range refusals {
+		a := h.httpUse(link, item, wire.RoleGate, "")
+		if a.code() != wire.CodeDenied || a.reply.Error.Message != want {
+			t.Fatalf("the Gate's use of %s answered %q: %+v", item, a.code(), a.reply.Error)
 		}
 	}
-	if h.prompts() != nil || h.hits.Load() != 2 {
+	if h.prompts() != nil || h.hits.Load() != 3 {
 		t.Fatalf("a refused Gate use went on: %d hits", h.hits.Load())
 	}
 	if after := len(h.events(admin)); after != before {
 		t.Fatalf("Gate uses wrote %d events", after-before)
 	}
 	h.waitFor("the Gate's counters to be written", func() bool {
-		return h.item(admin, "API_KEY").Uses == 1 && h.item(admin, "ASK_KEY").Uses == 1
+		return h.item(admin, "API_KEY").Uses == 1 && h.item(admin, "ASK_KEY").Uses == 1 && h.item(admin, "VAR_HOSTED").Uses == 1
 	})
 }
 

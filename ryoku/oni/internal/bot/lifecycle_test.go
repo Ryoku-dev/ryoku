@@ -25,10 +25,10 @@ func TestScheduleFireRunsAndReports(t *testing.T) {
 	f := newFixture(t)
 	rec := f.bot("Tidy")
 	s := f.daily(rec.ID, "Look at the logs and say what you saw.")
-	if got := f.lastWake(); !got.Equal(at(7, 9, 0, 0)) {
+	if got := f.lastWake(); !onTheHour(got, at(7, 9, 0, 0)) {
 		t.Fatalf("wake after the schedule = %v, want 09:00 today", got)
 	}
-	f.clock.set(at(7, 9, 0, 30))
+	f.clock.set(at(7, 9, 1, 30))
 	f.bots.Fire()
 	run := f.waitRun(rec.ID, status(wire.BotRunDone))
 	if run.Trigger != wire.BotTriggerSchedule || run.Schedule != s.ID || !run.Instant.Equal(at(7, 9, 0, 0)) || run.Chat == "" {
@@ -61,7 +61,7 @@ func TestScheduleFireRunsAndReports(t *testing.T) {
 	if res, _ := f.bots.Runs(wire.BotRunsArgs{ID: rec.ID}); len(res.Runs) != 1 {
 		t.Fatalf("runs after a second fire: %+v", res.Runs)
 	}
-	if got := f.lastWake(); !got.Equal(at(8, 9, 0, 0)) {
+	if got := f.lastWake(); !onTheHour(got, at(8, 9, 0, 0)) {
 		t.Fatalf("wake after the run = %v, want 09:00 tomorrow", got)
 	}
 	d, _ := f.bots.Get(rec.ID)
@@ -77,7 +77,7 @@ func TestPermissionParksAndAnswerResumesSameChat(t *testing.T) {
 	f := newFixture(t)
 	rec := f.bot("Builder")
 	f.daily(rec.ID, "Run the permission check.")
-	f.clock.set(at(7, 9, 0, 30))
+	f.clock.set(at(7, 9, 1, 30))
 	f.bots.Fire()
 	parked := f.waitRun(rec.ID, status(wire.BotRunParked))
 	a := f.waitApproval()
@@ -224,14 +224,14 @@ func TestOverlapSkipAndQueueWithQuietReports(t *testing.T) {
 	queuer := f.bot("Queuer")
 	f.daily(skipper.ID, "slow scan")
 	f.daily(queuer.ID, "slow scan", func(s *wire.BotSchedule) { s.Overlap = wire.BotOverlapQueue })
-	f.clock.set(at(7, 9, 0, 30))
+	f.clock.set(at(7, 9, 1, 30))
 	f.bots.Fire()
 	first := map[string]wire.BotRun{}
 	for _, id := range []string{skipper.ID, queuer.ID} {
 		first[id] = f.waitRun(id, status(wire.BotRunRunning))
 		f.waitSession(first[id].Chat)
 	}
-	f.clock.set(at(8, 9, 0, 30))
+	f.clock.set(at(8, 9, 1, 30))
 	f.bots.Fire()
 	skipped := f.waitRun(skipper.ID, status(wire.BotRunSkipped))
 	if skipped.Reason != "The last run was still going." || skipped.Chat != "" || !skipped.Instant.Equal(at(8, 9, 0, 0)) {
@@ -317,7 +317,7 @@ func TestPreDispatchBlocksWithoutHarness(t *testing.T) {
 	}
 	f.daily(rec.ID, "Check the issues.")
 	for day := 7; day < 12; day++ {
-		f.clock.set(at(day, 9, 0, 30))
+		f.clock.set(at(day, 9, 1, 30))
 		f.bots.Fire()
 		f.waitRun(rec.ID, func(r wire.BotRun) bool { return r.Instant.Equal(at(day, 9, 0, 0)) && r.Status == wire.BotRunBlocked })
 	}
@@ -347,7 +347,7 @@ func TestPrecheckSkips(t *testing.T) {
 	}
 	f.mu.Unlock()
 	f.daily(rec.ID, "Say what changed.", func(s *wire.BotSchedule) { s.Precheck = &wire.BotPrecheck{Command: "test -e /nothing"} })
-	f.clock.set(at(7, 9, 0, 30))
+	f.clock.set(at(7, 9, 1, 30))
 	f.bots.Fire()
 	r := f.waitRun(rec.ID, status(wire.BotRunSkipped))
 	if !strings.Contains(r.Reason, "precheck") || r.Chat != "" {
@@ -482,7 +482,7 @@ func TestHomeChatChangedReportsAndMonthBudget(t *testing.T) {
 	})
 	var chats []string
 	for day := 7; day <= 9; day++ {
-		f.clock.set(at(day, 9, 0, 30))
+		f.clock.set(at(day, 9, 1, 30))
 		f.bots.Fire()
 		run := f.waitRun(rec.ID, func(r wire.BotRun) bool { return r.Instant.Equal(at(day, 9, 0, 0)) && r.Status == wire.BotRunRunning })
 		chats = append(chats, run.Chat)

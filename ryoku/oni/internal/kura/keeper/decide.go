@@ -147,7 +147,7 @@ func (k *Keeper) decide(ctx context.Context, v *store.Vault, u *use) (string, er
 	unbound := slices.IndexFunc(u.items, func(in involved) bool { return in.binding == nil })
 	if unbound >= 0 {
 		if u.gate {
-			return "", denied("The Gate may use only a key bound to the host it calls.")
+			return "", denied("The Gate may use only a key or variable bound to the host it calls.")
 		}
 		return k.askPassphrase(ctx, v, u, u.items[unbound].item)
 	}

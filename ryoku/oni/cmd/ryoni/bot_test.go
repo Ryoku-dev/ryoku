@@ -1,6 +1,7 @@
 package main
 
 import (
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -34,6 +35,33 @@ func TestBotVerbs(t *testing.T) {
 		{args: []string{"bot", "schedule", "preview", "0", "9", "*", "*", "1-5"}, side: wire.SideAdmin, op: wire.OpBotSchedulePreview,
 			want: wire.BotPreviewArgs{When: wire.BotWhen{Kind: wire.BotWhenCron, Cron: "0 9 * * 1-5"}}, result: wire.BotPreview{Sentence: "Every weekday at 09:00"}},
 		{args: []string{"bot", "accept", "c-1"}, side: wire.SideAdmin, op: wire.OpBotProposalAccept, want: wire.IDArgs{ID: "c-1"}, result: wire.BotCard{ID: "c-1"}},
+		{args: []string{"bot", "present", "--title", "The site", "--file", "index.html", "--", "It", "is", "built."}, side: wire.SideAgent, op: wire.OpBotAgent,
+			want: wire.BotAgentArgs{Verb: "present", Args: []string{"--title", "The site", "--file", "index.html"}, Text: "It is built."}, result: agent},
+		{args: []string{"bot", "hire", "Painter", "--why", "drawings", "--", "-"}, stdin: "Draw the pages.", side: wire.SideAgent, op: wire.OpBotAgent,
+			want: wire.BotAgentArgs{Verb: "hire", Args: []string{"Painter", "--why", "drawings"}, Text: "Draw the pages."}, result: agent},
+		{args: []string{"bot", "stop", "morning", "r-1"}, side: wire.SideAdmin, op: wire.OpBotRunStop,
+			want: wire.BotRunRef{ID: "morning", Run: "r-1"}, result: wire.BotRun{ID: "r-1"}},
+		{args: []string{"bot", "templates"}, side: wire.SideAdmin, op: wire.OpBotTemplates, want: wire.Empty{}, result: wire.BotTemplatesResult{}},
+		{args: []string{"bot", "new", "--template=morning-brief"}, side: wire.SideAdmin, op: wire.OpBotCreate,
+			want: wire.BotCreateArgs{Template: "morning-brief"}, result: wire.Bot{ID: "morning-brief"}},
+		{args: []string{"bot", "memory", "add", "morning", "--", "The", "office", "opens", "at", "nine."}, side: wire.SideAdmin, op: wire.OpBotMemoryAdd,
+			want: wire.BotMemoryArgs{ID: "morning", Text: "The office opens at nine."}, result: wire.BotMemoryResult{}},
+		{args: []string{"bot", "memory", "undo", "morning", "m-1"}, side: wire.SideAdmin, op: wire.OpBotMemoryUndo,
+			want: wire.BotMemoryUndoArgs{ID: "morning", Entry: "m-1"}, result: wire.BotMemoryResult{}},
+		{args: []string{"bot", "skill", "add", "morning", "skills/tidy", "--name=tidy"}, side: wire.SideAdmin, op: wire.OpBotSkillAdd,
+			want: wire.BotSkillAddArgs{ID: "morning", Dir: filepath.Join(cwd, "skills/tidy"), Name: "tidy"}, result: wire.BotSkill{Name: "tidy"}},
+		{args: []string{"bot", "skill", "off", "morning", "tidy"}, side: wire.SideAdmin, op: wire.OpBotSkillSet,
+			want: wire.BotSkillSetArgs{ID: "morning", Name: "tidy", Enabled: false}, result: wire.BotSkill{Name: "tidy"}},
+		{args: []string{"bot", "grant", "revoke", "morning", "g-1"}, side: wire.SideAdmin, op: wire.OpBotGrantRevoke,
+			want: wire.BotGrantRef{ID: "morning", Grant: "g-1"}, result: wire.Empty{}},
+		{args: []string{"bot", "schedule", "secret", "morning", "s-1"}, side: wire.SideAdmin, op: wire.OpBotScheduleSecret,
+			want: wire.BotScheduleRef{ID: "morning", Schedule: "s-1"}, result: wire.BotHookSecret{}},
+		{args: []string{"bot", "dreams", "new", "--month-tokens=5000", "--", "A", "site", "for", "the", "bakery"}, side: wire.SideAdmin, op: wire.OpBotDreamCreate,
+			want: wire.BotDreamCreateArgs{Statement: "A site for the bakery", MonthTokens: 5000}, result: wire.BotDreamResult{}},
+		{args: []string{"bot", "dreams", "notes", "baker", "t-1", "--", "Make", "it", "blue."}, side: wire.SideAdmin, op: wire.OpBotDreamAnswer,
+			want: wire.BotDreamAnswerArgs{ID: "baker", Task: "t-1", Verdict: wire.BotDreamNotes, Note: "Make it blue."}, result: wire.BotTask{}},
+		{args: []string{"bot", "dreams", "accept", "baker", "t-1"}, side: wire.SideAdmin, op: wire.OpBotDreamAnswer,
+			want: wire.BotDreamAnswerArgs{ID: "baker", Task: "t-1", Verdict: wire.BotDreamAccepted}, result: wire.BotTask{}},
 	} {
 		t.Run(strings.Join(tc.args, " "), func(t *testing.T) {
 			isolate(t)

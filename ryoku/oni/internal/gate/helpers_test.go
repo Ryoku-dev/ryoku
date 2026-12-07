@@ -27,13 +27,19 @@ type fakeKura struct {
 	states map[string]string
 	locked bool
 	used   []string
+	// asked is the address each item's state was last asked for
+	asked map[string]string
 }
 
 func secretOf(item string) string { return "sk-secret-" + strings.ToLower(item) }
 
-func (k *fakeKura) KeyState(item string) string {
+func (k *fakeKura) KeyState(item, address string) string {
 	k.mu.Lock()
 	defer k.mu.Unlock()
+	if k.asked == nil {
+		k.asked = map[string]string{}
+	}
+	k.asked[item] = address
 	if k.locked {
 		return "locked"
 	}

@@ -75,6 +75,7 @@ func (k *Keeper) registerAdmin(r opmux.Registrar) {
 	r.Handle(wire.OpKuraExportRefs, admin(k.adminExportRefs))
 	r.Handle(wire.OpKuraGrants, admin(k.adminGrants))
 	r.Handle(wire.OpKuraGrantRevoke, admin(k.adminGrantRevoke))
+	r.Handle(wire.OpKuraGrantAdd, admin(k.adminGrantAdd))
 	r.Handle(wire.OpKuraEvents, admin(k.adminEvents))
 }
 

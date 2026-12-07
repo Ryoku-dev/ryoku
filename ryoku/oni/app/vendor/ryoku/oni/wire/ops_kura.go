@@ -55,6 +55,10 @@ const (
 	OpKuraGrants = "kura.grants"
 	// OpKuraGrantRevoke takes back one permission a use approval gave.
 	OpKuraGrantRevoke = "kura.grant.revoke"
+	// OpKuraGrantAdd gives a bot, ahead of its runs, the use of an item
+	// for its bindings of one kind; only the person, on a connection that
+	// proved the passphrase, can.
+	OpKuraGrantAdd = "kura.grant.add"
 	// OpKuraEvents returns the record of every use, unlock and change.
 	OpKuraEvents = "kura.events"
 )
@@ -343,6 +347,32 @@ type KuraGrant struct {
 	Scope     string `json:"scope"`
 	Requester string `json:"requester"`
 	Created   int64  `json:"created"`
+	// Expires is when the grant ends, in Unix milliseconds; 0 is never.
+	Expires int64 `json:"expires,omitempty"`
+}
+
+// KuraGrantAddArgs give Requester (a bot, "bot:<id>") the use of Item (its
+// id or name) for Kind http or run at Target, one of the item's bindings
+// for that kind as kura.grants names it, or at each of them when Target
+// is empty. Expires is Unix milliseconds, 0 for no end. A fill is approved
+// for the window it types into, so it is never granted ahead.
+type KuraGrantAddArgs struct {
+	Item      string `json:"item"`
+	Kind      string `json:"kind"`
+	Requester string `json:"requester"`
+	Target    string `json:"target,omitempty"`
+	Expires   int64  `json:"expires,omitempty"`
+}
+
+// LinkGrantsArgs name the requester whose grants are listed.
+type LinkGrantsArgs struct {
+	Requester string `json:"requester"`
+}
+
+// LinkGrantRevokeArgs take back grant ID, which must be Requester's.
+type LinkGrantRevokeArgs struct {
+	ID        string `json:"id"`
+	Requester string `json:"requester"`
 }
 
 // KuraGrantsResult is every grant.

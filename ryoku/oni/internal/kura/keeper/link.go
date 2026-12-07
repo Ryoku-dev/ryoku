@@ -37,6 +37,8 @@ func (k *Keeper) registerLink(r opmux.Registrar) {
 	r.Handle(wire.OpLinkScrub, k.linkScrub)
 	r.Handle(wire.OpLinkEvents, k.linkEvents)
 	r.Handle(wire.OpLinkUnlockPrompt, k.linkUnlockPrompt)
+	r.Handle(wire.OpLinkGrants, k.linkGrants)
+	r.Handle(wire.OpLinkGrantRevoke, k.linkGrantRevoke)
 }
 
 // linkSessionEnd ends the grants made for one harness session and nothing

@@ -791,7 +791,55 @@ check and switch Oni.
   and chat, `ryoni bot run <id> <run>` shows one, and `ryoni bot inbox`,
   `accept` and `dismiss` handle reports, proposals and blocked lines. From
   inside its run a bot uses `ryoni bot report|ask|task|remember|forget|propose|
-  handoff`; it can propose a schedule or a bot but never make one.
+  handoff`; it can propose a schedule or a bot but never make one. Each of
+  those runs as one plain command with its text quoted, which every mode lets
+  through; anything more in the command waits for you. `ryoni bot stop <id>
+  <run>` stops a running or parked run and puts its task back as it was.
+- `ryoni bot templates` lists the bots to start from (System caretaker, Morning
+  brief, Repo caretaker, Research desk, Look around, Memory upkeep, Page
+  watcher, Release notes) and `ryoni bot new --template=<id>` makes one; its
+  schedules arrive switched off. A bot's quiet hours (`"quiet":{"from":"22:00",
+  "to":"07:00"}` in `bot set`) hold its desktop notices, never its runs, until
+  they end. A schedule on the hour starts up to a minute late, by a spread
+  fixed for that schedule. Editing a schedule never drops a fire that was due:
+  one that keeps its timing still runs, under the edit, and one that changes
+  its timing first runs or skips what was due by its missed and overlap rules.
+- Event schedules (`"when":{"kind":"event","event":{...}}`) run when something
+  happens: `webhook` (a POST to `http://127.0.0.1:47615/hook/<hook>` with the
+  schedule's secret in the `X-Oni-Secret` header, never in the address, at
+  most 200 KiB of text, refused from browser pages, and only when it matches
+  the optional `match` pattern), `battery` (`plugged`, `unplugged`, or `low`
+  below `below` percent), `network` (`online`, `offline`), `usb` (`added`,
+  `removed`) or `session` (`locked`, `unlocked`, `login`). The secret is shown
+  once, when the schedule is made or by `ryoni bot schedule secret <id> <s>`,
+  and Oni keeps only its hash. The shell watches for them: it listens on the
+  port only while a webhook schedule is on and reads USB events only while a
+  USB schedule is on. What came with the event goes into the run as untrusted
+  data between `<fire-payload>` marks, and one schedule starts an event run at
+  most every 15 minutes.
+- `ryoni bot memory add|forget <id> -- <fact>` changes memory a fact at a time
+  and `ryoni bot memory undo <id> <change>` undoes one listed change, the
+  bot's own included. A bot changes `MEMORY.md` only through `bot remember`
+  and `bot forget`: when a run writes the file itself, a line it took out is
+  put back, a line it added is listed as its change, and a line that looks
+  like a secret is taken out. `ryoni bot skills <id>` and `ryoni bot skill
+  add <id> <folder> | on | off | remove` keep its skills, copied from a folder
+  with `SKILL.md` and without links or secret-looking files. `ryoni bot grants
+  <id>` lists the Kura grants a bot holds and `ryoni bot grant revoke <id>
+  <grant>` takes one back; you give a bot the use of an item ahead in Kura
+  (`kura.grant.add`, which needs the passphrase), for its `http` or `run`
+  bindings. Each bot's browser keeps a profile of its own, removed with it.
+- `ryoni bot dreams new [--bot=ID] [--folder=F] [--month-tokens=N] --
+  <statement>` starts a dream: a manager bot works through interviewing,
+  designing, planning, building and testing in the dream's folder (a new one
+  under `~/Dreams` by default). It hires the helpers it needs without asking,
+  a bot listed as its helper or a new one that can change files only in the
+  dream's folder, inside the dream's month of tokens, and releases them; it
+  asks you only about the design and the task. It presents what it built and
+  waits: `ryoni bot dreams accept <id> <task>` ends the dream and removes its
+  new hires, `ryoni bot dreams notes <id> <task> -- <notes>` sends it back to
+  work, and `ryoni bot dreams resume <id> <task>` starts its manager again. In
+  its run the manager uses `ryoni bot dream|hire|release|present`.
 - `ryoni tool desktop <verb>` reads and drives other apps (`list`, `windows`,
   `state`, `wait`, `click`, `move`, `action`, `set-value`, `type`, `paste`,
   `scroll`, `key`, `screenshot`), `ryoni tool plan < plan.json` runs typed

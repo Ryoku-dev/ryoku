@@ -44,6 +44,9 @@ const (
 	KeyMissing KeyState = "missing"
 	// KeyLocked is a key Kura holds while it is locked.
 	KeyLocked KeyState = "locked"
+	// KeyUnbound is a key Kura holds that is not bound to the provider's
+	// host, so the Gate may not send it there until the person binds it.
+	KeyUnbound KeyState = "unbound"
 )
 
 // Provider is one model provider.

@@ -61,6 +61,11 @@ func (h handler) Permission(p *acp.PermissionCall) {
 		data.Options = append(data.Options, wire.ChatPermissionOption{ID: o.OptionID, Label: o.Name, Kind: o.Kind})
 	}
 	c.emitLocked(wire.ChatEvPermission, data)
+	if c.info.Bot != "" && botVerbCall(p.ToolCall) {
+		// a bot's own verbs reach only its own run, in every mode
+		c.resolveLocked(req, p, wire.VerdictOnce, wire.ChatByPolicy)
+		return
+	}
 	switch decide(c.info.Mode, p.ToolCall, c.workspace) {
 	case allow:
 		c.resolveLocked(req, p, wire.VerdictOnce, wire.ChatByPolicy)

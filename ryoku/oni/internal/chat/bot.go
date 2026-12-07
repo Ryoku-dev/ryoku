@@ -2,6 +2,7 @@ package chat
 
 import (
 	"context"
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"strings"
@@ -198,4 +199,72 @@ func (c *chat) botTurnEndedLocked(n int, stop string, usage *wire.ChatTokenUsage
 	c.turnText.Reset()
 	id, bot := c.info.ID, c.info.Bot
 	c.h.spawn(func(context.Context) { hooks.BotTurnEnded(id, bot, t) })
+}
+
+// botVerbCall reports a harness command that is exactly one call of
+// `ryoni bot`: plain words, quoted or not, with nothing the shell would
+// run or expand besides it. Those verbs reach only the bot's own run, so
+// a bot chat lets them go in every mode; anything more goes by the mode.
+func botVerbCall(call acp.ToolCall) bool {
+	if acp.ToolKind(call.Kind) != "execute" {
+		return false
+	}
+	var in struct {
+		Command string `json:"command"`
+	}
+	if json.Unmarshal(call.RawInput, &in) != nil {
+		return false
+	}
+	words, ok := plainWords(in.Command)
+	return ok && len(words) >= 3 && words[0] == "ryoni" && words[1] == "bot"
+}
+
+// plainWords splits a shell command into its words when it is one simple
+// command of literal words: single quotes keep everything, double quotes
+// keep everything but $, ` and \, and outside quotes only letters,
+// digits and harmless marks may stand. Anything else is not plain.
+func plainWords(cmd string) ([]string, bool) {
+	var words []string
+	var cur strings.Builder
+	in := false
+	for i := 0; i < len(cmd); i++ {
+		c := cmd[i]
+		switch {
+		case c == '\'':
+			j := strings.IndexByte(cmd[i+1:], '\'')
+			if j < 0 {
+				return nil, false
+			}
+			cur.WriteString(cmd[i+1 : i+1+j])
+			i += j + 1
+			in = true
+		case c == '"':
+			j := strings.IndexByte(cmd[i+1:], '"')
+			if j < 0 {
+				return nil, false
+			}
+			part := cmd[i+1 : i+1+j]
+			if strings.ContainsAny(part, "$`\\") {
+				return nil, false
+			}
+			cur.WriteString(part)
+			i += j + 1
+			in = true
+		case c == ' ' || c == '\t':
+			if in {
+				words = append(words, cur.String())
+				cur.Reset()
+				in = false
+			}
+		case strings.IndexByte(";&|<>(){}$`\\\n\r*?[]~#!", c) >= 0:
+			return nil, false
+		default:
+			cur.WriteByte(c)
+			in = true
+		}
+	}
+	if in {
+		words = append(words, cur.String())
+	}
+	return words, len(words) > 0
 }

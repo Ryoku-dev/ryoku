@@ -77,8 +77,10 @@ func (g *Gate) send(ctx context.Context, p catalog.Provider, item string, req *h
 	if p.Keyless || g.opts.Kura == nil || item == "" {
 		return g.plain.Do(req)
 	}
-	switch catalog.KeyState(g.opts.Kura.KeyState(item)) {
-	case catalog.KeyStored:
+	switch catalog.KeyState(g.opts.Kura.KeyState(item, req.URL.String())) {
+	case catalog.KeyStored, catalog.KeyUnbound:
+		// an unbound key goes to Kura too: Kura alone decides, and its
+		// refusal names the item and the host
 		resp, err := g.opts.Kura.Do(ctx, item, req)
 		if wire.CodeOf(err) == wire.CodeLocked {
 			return nil, lockedProblem()
@@ -96,8 +98,12 @@ func (g *Gate) keyState(providerID string) catalog.KeyState {
 	if g.opts.Kura == nil {
 		return catalog.KeyMissing
 	}
-	switch state := catalog.KeyState(g.opts.Kura.KeyState(g.keyItem(providerID))); state {
-	case catalog.KeyStored, catalog.KeyLocked:
+	address := ""
+	if p, ok := g.table().Find(providerID); ok {
+		address = p.BaseURL
+	}
+	switch state := catalog.KeyState(g.opts.Kura.KeyState(g.keyItem(providerID), address)); state {
+	case catalog.KeyStored, catalog.KeyLocked, catalog.KeyUnbound:
 		return state
 	}
 	return catalog.KeyMissing

@@ -27,11 +27,12 @@ import (
 )
 
 // Kura is how the Gate reaches stored keys without ever holding one.
-// KeyState says "stored", "locked" or "missing" for an item; Do sends req
-// with the item's value attached the way the item's binding says, and
-// streams the answer back.
+// KeyState says "stored", "locked", "missing" or "unbound" for an item the
+// Gate would send to address: unbound when Kura holds it but it is not
+// bound to that host. Do sends req with the item's value attached the way
+// the item's binding says, and streams the answer back.
 type Kura interface {
-	KeyState(item string) string
+	KeyState(item, address string) string
 	Do(ctx context.Context, item string, req *http.Request) (*http.Response, error)
 }
 

@@ -15,15 +15,19 @@ import (
 )
 
 const (
-	botUsage      = "bot list | show | new | set | pause | resume | copy | delete | restore | export | import | start | runs | run | tasks | give | schedules | schedule | inbox | accept | dismiss, or from a bot's run: report | ask | task | remember | forget | propose | handoff"
-	botNewUsage   = "bot new <name> [--harness=ID] [--model=M] [--mode=read-only|ask|auto] [--soul=-|TEXT]"
+	botUsage      = "bot list | show | new | set | pause | resume | copy | delete | restore | export | import | start | runs | run | stop | tasks | give | schedules | schedule | inbox | accept | dismiss | templates | memory | skills | skill | grants | grant | dreams, or from a bot's run: report | ask | task | remember | forget | propose | handoff | dream | hire | release | present"
+	botNewUsage   = "bot new <name> [--template=ID] [--harness=ID] [--model=M] [--mode=read-only|ask|auto] [--soul=-|TEXT]"
+	botMemUsage   = "bot memory add <bot> -- <fact> | memory forget <bot> -- <words> | memory undo <bot> <change>"
+	botSkillUsage = "bot skills <bot> | skill add <bot> <folder> [--name=N] | skill on|off|remove <bot> <name>"
+	botGrantUsage = "bot grants <bot> | grant revoke <bot> <grant>"
+	botDreamUsage = "bot dreams new [--bot=ID] [--name=N] [--folder=F] [--harness=H] [--model=M] [--month-tokens=N] -- <statement> | dreams accept|resume <bot> <task> | dreams notes <bot> <task> [-- notes]"
 	botStartUsage = "bot start <bot> [--schedule=ID] [-- text|-]"
 	botRunsUsage  = "bot runs [bot] [--status=S] [--limit=N]"
-	botSchedUsage = "bot schedule add|set <bot> < schedule.json | schedule remove <bot> <id> | schedule preview <cron>"
+	botSchedUsage = "bot schedule add|set <bot> < schedule.json | schedule remove <bot> <id> | schedule secret <bot> <id> | schedule preview <cron>"
 )
 
 // botAgentVerbs reach onid's agent side: a bot's own run uses them.
-var botAgentVerbs = []string{"report", "ask", "task", "remember", "forget", "propose", "handoff"}
+var botAgentVerbs = []string{"report", "ask", "task", "remember", "forget", "propose", "handoff", "dream", "hire", "release", "present"}
 
 // maxBotText bounds what a bot verb reads from standard input.
 const maxBotText = 64 << 10
@@ -65,12 +69,12 @@ func botVerb(c *cli, args []string) error {
 		return admin(op, wire.IDArgs{ID: id})
 	case "new":
 		var a wire.BotCreateArgs
-		words, err := workFlags(rest, botNewUsage, map[string]*string{"--harness": &a.Harness, "--model": &a.Model, "--mode": &a.Mode, "--soul": &a.Soul}, nil)
+		words, err := workFlags(rest, botNewUsage, map[string]*string{"--harness": &a.Harness, "--model": &a.Model, "--mode": &a.Mode, "--soul": &a.Soul, "--template": &a.Template}, nil)
 		if err != nil {
 			return err
 		}
-		if len(words) == 0 {
-			return usagef(botNewUsage, "Name the bot.")
+		if len(words) == 0 && a.Template == "" {
+			return usagef(botNewUsage, "Name the bot, or start from a template.")
 		}
 		a.Name = strings.Join(words, " ")
 		if a.Soul == "-" {
@@ -156,11 +160,15 @@ func botVerb(c *cli, args []string) error {
 			a.ID = words[0]
 		}
 		return admin(wire.OpBotRuns, a)
-	case "run":
+	case "run", "stop":
 		if len(rest) != 2 {
-			return usagef("bot run <bot> <run>", "Name the bot and the run.")
+			return usagef("bot "+verb+" <bot> <run>", "Name the bot and the run.")
 		}
-		return admin(wire.OpBotRunGet, wire.BotRunRef{ID: rest[0], Run: rest[1]})
+		op := wire.OpBotRunGet
+		if verb == "stop" {
+			op = wire.OpBotRunStop
+		}
+		return admin(op, wire.BotRunRef{ID: rest[0], Run: rest[1]})
 	case "give":
 		var a wire.BotTaskAddArgs
 		words, text, err := botText(c, rest)
@@ -200,8 +208,151 @@ func botVerb(c *cli, args []string) error {
 			op = wire.OpBotInboxDismiss
 		}
 		return admin(op, wire.IDArgs{ID: rest[0]})
+	case "templates":
+		if err := noArgs(rest, "bot templates"); err != nil {
+			return err
+		}
+		return admin(wire.OpBotTemplates, wire.Empty{})
+	case "memory":
+		return botMemory(c, rest, admin)
+	case "skills":
+		id, err := one("bot skills <bot>")
+		if err != nil {
+			return err
+		}
+		return admin(wire.OpBotSkillList, wire.IDArgs{ID: id})
+	case "skill":
+		return botSkill(rest, admin)
+	case "grants":
+		id, err := one("bot grants <bot>")
+		if err != nil {
+			return err
+		}
+		return admin(wire.OpBotGrants, wire.IDArgs{ID: id})
+	case "grant":
+		if len(rest) != 3 || rest[0] != "revoke" {
+			return usagef(botGrantUsage, "Revoke one grant of one bot.")
+		}
+		return admin(wire.OpBotGrantRevoke, wire.BotGrantRef{ID: rest[1], Grant: rest[2]})
+	case "dreams":
+		return botDreams(c, rest, admin)
 	}
 	return usagef(botUsage, "%q is not a bot verb.", verb)
+}
+
+// botMemory is the person changing a bot's memory one fact at a time, or
+// undoing one listed change.
+func botMemory(c *cli, rest []string, admin func(string, any) error) error {
+	if len(rest) == 0 {
+		return usagef(botMemUsage, "Name a memory verb.")
+	}
+	sub, rest := rest[0], rest[1:]
+	if sub == "undo" {
+		if len(rest) != 2 {
+			return usagef(botMemUsage, "Name the bot and the change.")
+		}
+		return admin(wire.OpBotMemoryUndo, wire.BotMemoryUndoArgs{ID: rest[0], Entry: rest[1]})
+	}
+	words, text, err := botText(c, rest)
+	if err != nil {
+		return err
+	}
+	if len(words) != 1 || strings.TrimSpace(text) == "" {
+		return usagef(botMemUsage, "Name one bot and give the fact after --.")
+	}
+	switch sub {
+	case "add":
+		return admin(wire.OpBotMemoryAdd, wire.BotMemoryArgs{ID: words[0], Text: text})
+	case "forget":
+		return admin(wire.OpBotMemoryForget, wire.BotMemoryArgs{ID: words[0], Text: text})
+	}
+	return usagef(botMemUsage, "%q is not a memory verb.", sub)
+}
+
+// botSkill adds, switches and removes a bot's skills.
+func botSkill(rest []string, admin func(string, any) error) error {
+	if len(rest) == 0 {
+		return usagef(botSkillUsage, "Name a skill verb.")
+	}
+	switch rest[0] {
+	case "add":
+		var a wire.BotSkillAddArgs
+		words, err := workFlags(rest[1:], botSkillUsage, map[string]*string{"--name": &a.Name}, nil)
+		if err != nil {
+			return err
+		}
+		if len(words) != 2 {
+			return usagef(botSkillUsage, "Name the bot and the skill's folder.")
+		}
+		if a.Dir, err = filepath.Abs(words[1]); err != nil {
+			return err
+		}
+		a.ID = words[0]
+		return admin(wire.OpBotSkillAdd, a)
+	case "on", "off":
+		if len(rest) != 3 {
+			return usagef(botSkillUsage, "Name the bot and the skill.")
+		}
+		return admin(wire.OpBotSkillSet, wire.BotSkillSetArgs{ID: rest[1], Name: rest[2], Enabled: rest[0] == "on"})
+	case "remove":
+		if len(rest) != 3 {
+			return usagef(botSkillUsage, "Name the bot and the skill.")
+		}
+		return admin(wire.OpBotSkillRemove, wire.BotSkillRef{ID: rest[1], Name: rest[2]})
+	}
+	return usagef(botSkillUsage, "%q is not a skill verb.", rest[0])
+}
+
+// botDreams starts a dream and answers or resumes one.
+func botDreams(c *cli, rest []string, admin func(string, any) error) error {
+	if len(rest) == 0 {
+		return usagef(botDreamUsage, "Name a dreams verb.")
+	}
+	sub := rest[0]
+	words, text, err := botText(c, rest[1:])
+	if err != nil {
+		return err
+	}
+	switch sub {
+	case "new":
+		var a wire.BotDreamCreateArgs
+		var tokens string
+		words, err := workFlags(words, botDreamUsage, map[string]*string{"--bot": &a.Bot, "--name": &a.Name, "--folder": &a.Folder,
+			"--harness": &a.Harness, "--model": &a.Model, "--month-tokens": &tokens}, nil)
+		if err != nil {
+			return err
+		}
+		if len(words) != 0 || strings.TrimSpace(text) == "" {
+			return usagef(botDreamUsage, "Say the dream after --.")
+		}
+		if tokens != "" {
+			if a.MonthTokens, err = strconv.ParseInt(tokens, 10, 64); err != nil || a.MonthTokens < 0 {
+				return usagef(botDreamUsage, "--month-tokens is a number of 0 or more.")
+			}
+		}
+		if a.Folder != "" {
+			if a.Folder, err = filepath.Abs(a.Folder); err != nil {
+				return err
+			}
+		}
+		a.Statement = text
+		return admin(wire.OpBotDreamCreate, a)
+	case "accept", "notes":
+		if len(words) != 2 {
+			return usagef(botDreamUsage, "Name the bot and the dream's task.")
+		}
+		verdict := wire.BotDreamAccepted
+		if sub == "notes" {
+			verdict = wire.BotDreamNotes
+		}
+		return admin(wire.OpBotDreamAnswer, wire.BotDreamAnswerArgs{ID: words[0], Task: words[1], Verdict: verdict, Note: text})
+	case "resume":
+		if len(words) != 2 {
+			return usagef(botDreamUsage, "Name the bot and the dream's task.")
+		}
+		return admin(wire.OpBotDreamResume, wire.BotTaskRef{ID: words[0], Task: words[1]})
+	}
+	return usagef(botDreamUsage, "%q is not a dreams verb.", sub)
 }
 
 func botSchedule(c *cli, rest []string, admin func(string, any) error) error {
@@ -222,9 +373,12 @@ func botSchedule(c *cli, rest []string, admin func(string, any) error) error {
 			op = wire.OpBotScheduleUpdate
 		}
 		return admin(op, wire.BotSchedulePutArgs{ID: rest[1], Schedule: s})
-	case "remove":
+	case "remove", "secret":
 		if len(rest) != 3 {
 			return usagef(botSchedUsage, "Name the bot and the schedule.")
+		}
+		if rest[0] == "secret" {
+			return admin(wire.OpBotScheduleSecret, wire.BotScheduleRef{ID: rest[1], Schedule: rest[2]})
 		}
 		return admin(wire.OpBotScheduleDelete, wire.BotScheduleRef{ID: rest[1], Schedule: rest[2]})
 	case "preview":

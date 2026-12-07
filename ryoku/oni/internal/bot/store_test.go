@@ -137,7 +137,7 @@ func TestPauseResume(t *testing.T) {
 	if _, err := f.bots.Run(context.Background(), wire.BotRunArgs{ID: rec.ID, Text: "hi"}); wire.CodeOf(err) != wire.CodeBusy {
 		t.Fatalf("run while paused: %v", err)
 	}
-	f.clock.set(at(7, 9, 0, 30))
+	f.clock.set(at(7, 9, 1, 30))
 	f.bots.Fire()
 	if res, _ := f.bots.Runs(wire.BotRunsArgs{ID: rec.ID}); len(res.Runs) != 0 {
 		t.Fatalf("a paused bot ran: %+v", res.Runs)
@@ -146,7 +146,7 @@ func TestPauseResume(t *testing.T) {
 		t.Fatal(err)
 	}
 	// the fire it slept through is not replayed
-	if got := f.lastWake(); !got.Equal(at(8, 9, 0, 0)) {
+	if got := f.lastWake(); !onTheHour(got, at(8, 9, 0, 0)) {
 		t.Fatalf("wake after resume = %v", got)
 	}
 }
@@ -157,7 +157,7 @@ func TestDuplicateExportImport(t *testing.T) {
 	f := newFixture(t)
 	rec := f.bot("Original")
 	f.daily(rec.ID, "Say hello.")
-	if err := f.bots.remember(rec.ID, "", "The printer is on the second floor."); err != nil {
+	if err := f.bots.remember(rec.ID, "", "The printer is on the second floor.", byYou); err != nil {
 		t.Fatal(err)
 	}
 	skill := filepath.Join(f.bots.file(rec.ID, dirSkills), "deploy")

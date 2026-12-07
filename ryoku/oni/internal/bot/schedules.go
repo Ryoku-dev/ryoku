@@ -2,6 +2,7 @@ package bot
 
 import (
 	"errors"
+	"hash/fnv"
 	"os"
 	"slices"
 	"strings"
@@ -55,6 +56,10 @@ func sentenceOf(w wire.BotWhen) string {
 		return "Once at " + w.At.In(time.Local).Format("Mon 2 Jan 2006 15:04")
 	case wire.BotWhenManual:
 		return "Only when you run it"
+	case wire.BotWhenEvent:
+		if w.Event != nil {
+			return eventSentence(*w.Event)
+		}
 	}
 	return ""
 }
@@ -83,16 +88,23 @@ func checkSchedule(s *wire.BotSchedule) error {
 		if c.MinInterval() < wire.BotScheduleMin {
 			return invalid("A schedule fires at most every 15 minutes.")
 		}
-		s.When.At = time.Time{}
+		s.When.At, s.When.Event = time.Time{}, nil
 	case wire.BotWhenOnce:
 		if s.When.At.IsZero() {
 			return invalid("Say when the schedule runs.")
 		}
-		s.When.Cron = ""
+		s.When.Cron, s.When.Event = "", nil
 	case wire.BotWhenManual:
+		s.When.Cron, s.When.At, s.When.Event = "", time.Time{}, nil
+	case wire.BotWhenEvent:
+		if err := checkEvent(s.When.Event); err != nil {
+			return err
+		}
 		s.When.Cron, s.When.At = "", time.Time{}
+		// an event is never missed: it either comes or it does not
+		s.Missed, s.GraceMinutes = wire.BotMissedSkip, 0
 	default:
-		return invalid("A schedule repeats (cron), runs once, or runs only when you start it.")
+		return invalid("A schedule repeats (cron), runs once, runs when something happens, or runs only when you start it.")
 	}
 	def := func(v *string, d string, ok ...string) error {
 		if *v == "" {
@@ -143,15 +155,28 @@ func (b *Bots) enabledCount(skipBot, skipID string) int {
 	return n
 }
 
-// PutSchedule creates or replaces one of bot id's schedules. The person's
-// change starts the schedule's clock afresh: fires before now are not
-// missed ones.
+// PutSchedule creates or replaces one of bot id's schedules.
+//
+// A schedule switched on afresh starts its clock now: fires while it was
+// off are not missed ones. An edit that keeps the timing keeps the clock,
+// so a fire that came due and was not handled yet still runs, under the
+// edit. An edit that changes the timing first handles what is due under
+// the old timing, by its missed and overlap rules, then starts the new
+// timing now; editing a schedule never drops a fire that was due.
+//
+// A webhook schedule gets its hook and secret here when it has none; the
+// answer then carries the secret, the one time Oni shows it.
 func (b *Bots) PutSchedule(id string, s wire.BotSchedule, create bool) (wire.BotSchedule, error) {
 	if err := checkSchedule(&s); err != nil {
 		return wire.BotSchedule{}, err
 	}
+	if e := s.When.Event; e != nil {
+		// the hook and its secret are Oni's, never the caller's
+		e.Hook, e.URL, e.SecretHash, e.Secret = "", "", "", ""
+	}
 	b.mu.Lock()
-	if _, err := b.load(id); err != nil {
+	rec, err := b.load(id)
+	if err != nil {
 		b.mu.Unlock()
 		return wire.BotSchedule{}, err
 	}
@@ -171,6 +196,9 @@ func (b *Bots) PutSchedule(id string, s wire.BotSchedule, create bool) (wire.Bot
 		if s.Enabled && !old.Enabled {
 			s.Failures = 0
 		}
+		if isWebhook(s.When) && isWebhook(old.When) {
+			s.When.Event.Hook, s.When.Event.SecretHash = old.When.Event.Hook, old.When.Event.SecretHash
+		}
 	}
 	if s.When.Kind == wire.BotWhenOnce && s.Enabled && !s.When.At.After(now) {
 		b.mu.Unlock()
@@ -180,23 +208,80 @@ func (b *Bots) PutSchedule(id string, s wire.BotSchedule, create bool) (wire.Bot
 		b.mu.Unlock()
 		return wire.BotSchedule{}, invalid("At most 20 schedules can be on at once; switch another off first.")
 	}
-	s.Checked = now
+	var starts []startSpec
+	var skips []*live
+	switch {
+	case i < 0 || !s.Enabled || !list[i].Enabled:
+		s.Checked = freshClock(s, now)
+	case sameWhen(list[i].When, s.When):
+		s.Checked = list[i].Checked
+	default:
+		if starts, skips, _ = b.dueLocked(rec, list, i, now); list[i].Queued != nil {
+			s.Queued = list[i].Queued
+		}
+		s.Checked = freshClock(s, now)
+	}
+	secret := ""
+	if isWebhook(s.When) && s.When.Event.Hook == "" {
+		secret = newSecret()
+		s.When.Event.Hook, s.When.Event.SecretHash = "h-"+randomHex(8), secretHash(secret)
+	}
 	s.NextRun = nil
 	if i < 0 {
 		list = append(list, s)
 	} else {
 		list[i] = s
 	}
-	err := b.saveSchedules(id, list)
+	err = b.saveSchedules(id, list)
 	b.mu.Unlock()
 	if err != nil {
 		return wire.BotSchedule{}, err
 	}
+	b.dispatch(starts, skips)
 	b.changed(id)
 	if t := nextFire(s, b.now()); !t.IsZero() {
 		s.NextRun = &t
 	}
+	if e := s.When.Event; e != nil {
+		e.URL = hookURL(e.Hook)
+		e.Secret = secret
+	}
 	return s, nil
+}
+
+// shown is a schedule as a list shows it: in words, with its next fire
+// and, for a webhook, where to call it.
+func shown(s wire.BotSchedule, now time.Time) wire.BotSchedule {
+	s.Sentence = sentenceOf(s.When)
+	s.NextRun = nil
+	if t := nextFire(s, now); !t.IsZero() {
+		s.NextRun = &t
+	}
+	if e := s.When.Event; e != nil {
+		e.URL, e.Secret = hookURL(e.Hook), ""
+	}
+	return s
+}
+
+// freshClock is where a schedule's clock starts now: a timed schedule's
+// at now, an event schedule's with no event run behind it.
+func freshClock(s wire.BotSchedule, now time.Time) time.Time {
+	if s.When.Kind == wire.BotWhenEvent {
+		return time.Time{}
+	}
+	return now
+}
+
+// sameWhen reports whether two schedules fire at the same moments.
+func sameWhen(a, b wire.BotWhen) bool {
+	if a.Kind != b.Kind || a.Cron != b.Cron || !a.At.Equal(b.At) {
+		return false
+	}
+	if a.Event == nil || b.Event == nil {
+		return a.Event == nil && b.Event == nil
+	}
+	x, y := *a.Event, *b.Event
+	return x.Source == y.Source && x.On == y.On && x.Below == y.Below && x.Match == y.Match
 }
 
 // DeleteSchedule removes one of bot id's schedules.
@@ -229,11 +314,7 @@ func (b *Bots) ListSchedules(id string) (wire.BotScheduleListResult, error) {
 	now := b.now()
 	for _, bid := range ids {
 		for _, s := range b.schedules(bid) {
-			s.Sentence = sentenceOf(s.When)
-			if t := nextFire(s, now); !t.IsZero() {
-				s.NextRun = &t
-			}
-			out.Schedules = append(out.Schedules, wire.BotScheduleOf{Bot: bid, BotSchedule: s})
+			out.Schedules = append(out.Schedules, wire.BotScheduleOf{Bot: bid, BotSchedule: shown(s, now)})
 		}
 	}
 	return out, nil
@@ -270,7 +351,8 @@ func Preview(w wire.BotWhen, from time.Time) wire.BotPreview {
 }
 
 // nextFire is when a switched-on schedule next fires, zero for none; a
-// fire not yet handled is in the past.
+// fire not yet handled is in the past. A fire on the hour comes up to a
+// minute late, by a spread fixed for each schedule.
 func nextFire(s wire.BotSchedule, now time.Time) time.Time {
 	if !s.Enabled {
 		return time.Time{}
@@ -286,13 +368,30 @@ func nextFire(s wire.BotSchedule, now time.Time) time.Time {
 			return time.Time{}
 		}
 		// a fire not yet handled is due now, however long ago it was
-		return c.Next(from)
+		at := c.Next(from)
+		if at.IsZero() {
+			return at
+		}
+		return at.Add(jitter(s, at))
 	case wire.BotWhenOnce:
 		if s.When.At.After(from) {
 			return s.When.At
 		}
 	}
 	return time.Time{}
+}
+
+// jitter is how long after occurrence at a cron schedule starts: for a
+// fire on the hour a spread of up to a minute fixed by the schedule's id,
+// so that bots on the same hour do not all start in the same second; none
+// for any other fire.
+func jitter(s wire.BotSchedule, at time.Time) time.Duration {
+	if s.When.Kind != wire.BotWhenCron || at.In(time.Local).Minute() != 0 {
+		return 0
+	}
+	h := fnv.New32a()
+	_, _ = h.Write([]byte(s.ID))
+	return time.Duration(h.Sum32()%uint32(wire.BotJitterMax/time.Second+1)) * time.Second
 }
 
 func later(a, b time.Time) time.Time {
@@ -336,7 +435,7 @@ func due(s wire.BotSchedule, now time.Time) (run time.Time, skipped []time.Time)
 		if err != nil {
 			return time.Time{}, nil
 		}
-		for at := c.Next(from); !at.IsZero() && !at.After(now) && len(list) < dueScanLimit; at = c.Next(at) {
+		for at := c.Next(from); !at.IsZero() && !at.Add(jitter(s, at)).After(now) && len(list) < dueScanLimit; at = c.Next(at) {
 			list = append(list, at)
 		}
 	case wire.BotWhenOnce:
@@ -349,7 +448,7 @@ func due(s wire.BotSchedule, now time.Time) (run time.Time, skipped []time.Time)
 	}
 	latest := list[len(list)-1]
 	skipped = list[:len(list)-1]
-	late := now.Sub(latest)
+	late := now.Sub(latest.Add(jitter(s, latest)))
 	if late <= onTime || (s.Missed == wire.BotMissedOnce && late <= grace(s)) {
 		return latest, skipped
 	}

@@ -219,6 +219,8 @@ func (r *Router) availability(e *entry, rests restBook) string {
 	switch r.keyState(&e.p) {
 	case catalog.KeyMissing:
 		return "it needs a key in Kura"
+	case catalog.KeyUnbound:
+		return phraseUnbound
 	case catalog.KeyLocked:
 		return phraseLocked
 	}

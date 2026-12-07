@@ -31,6 +31,7 @@ func (b *Bots) preamble(rec wire.Bot) string {
 	w(". Oni keeps this file; what you write in it is replaced.\n\n")
 
 	w("## Tools\n\n")
+	w("Run each `ryoni bot` command on its own, with its text quoted: `ryoni bot report -- 'what you did'`, or in double quotes when the text has an apostrophe (then without `$`, backquotes or backslashes). A command with anything more in it (a pipe, `;`, `$(...)`) waits for the person.\n\n")
 	w("- `ryoni bot report [--title T] [--quiet] [--file PATH]... -- <what you did>` ends this run with a report. Use `--quiet` when nothing changed and nobody needs to hear.\n")
 	w("- `ryoni bot ask --option A --option B [--recommended N] [--task ID] -- <question>` asks the person, with two to six options; then end your turn. The run goes on here with their answer.\n")
 	w("- `ryoni bot task list`, `ryoni bot task add --title T [--done-means D] [-- brief]` and `ryoni bot task set <id> --expected-version N [--status ready|working|waiting|done|blocked|stopped] [--waiting-on X --wakes Y] [-- note]` keep your tasks.\n")
@@ -38,6 +39,12 @@ func (b *Bots) preamble(rec wire.Bot) string {
 	w("- `ryoni bot propose schedule|bot -- <JSON>` proposes a schedule or a new bot to the person, who decides.\n")
 	if len(rec.Helpers) > 0 {
 		w("- `ryoni bot handoff <helper> [--title T] -- <task>` hands a task to a helper: ", strings.Join(rec.Helpers, ", "), ".\n")
+	}
+	if rec.Manager {
+		w("- You manage dreams. `ryoni bot dream --phase P --summary S [-- brief]` says where a dream stands; `ryoni bot hire <name> --why W [--title T] -- <instructions>` hires a helper (one of your helpers by its name, or a new bot that works only in the dream's folder); `ryoni bot release <hire> --why W` lets one go when its part is done; `ryoni bot present --title T [--tests T] [--file F]... [--source S]... -- <what was built and how to use it>` presents the dream; then end your turn. A dream runs without asking for confirmation: ask the person only about the design and the task.\n")
+	}
+	if rec.HiredBy != "" {
+		w("- You were hired for a dream by ", rec.HiredBy, ": do the task you are handed, in the dream's folder, and report to it with `ryoni bot report`. You do not hand work on.\n")
 	}
 	w("- `ryoni tool desktop|browser|apps|exec ...` use this computer as the Oni skill describes; what may go ahead without the person depends on what they allowed for you.\n")
 	if len(rec.Kura) > 0 {
@@ -68,7 +75,7 @@ func (b *Bots) preamble(rec wire.Bot) string {
 	} else {
 		w("(nothing yet)\n\n")
 	}
-	if skills := b.skills(rec.ID); skills != "" {
+	if skills := b.skills(rec); skills != "" {
 		w("## Skills\n\n", skills, "\n")
 	}
 
@@ -86,19 +93,19 @@ func hasWrite(rec wire.Bot) bool {
 	return slices.ContainsFunc(rec.Folders, func(f wire.BotFolder) bool { return f.Write })
 }
 
-// skills is the text of the bot's skills, each skills/<name>/SKILL.md, in
-// name order, up to the preamble's bound.
-func (b *Bots) skills(id string) string {
-	entries, err := os.ReadDir(b.file(id, dirSkills))
+// skills is the text of the bot's skills that are on, each
+// skills/<name>/SKILL.md, in name order, up to the preamble's bound.
+func (b *Bots) skills(rec wire.Bot) string {
+	entries, err := os.ReadDir(b.file(rec.ID, dirSkills))
 	if err != nil {
 		return ""
 	}
 	var sb strings.Builder
 	for _, e := range entries {
-		if !e.IsDir() {
+		if !e.IsDir() || slices.Contains(rec.SkillsOff, e.Name()) {
 			continue
 		}
-		text := strings.TrimSpace(readText(filepath.Join(b.file(id, dirSkills), e.Name(), "SKILL.md")))
+		text := strings.TrimSpace(readText(filepath.Join(b.file(rec.ID, dirSkills), e.Name(), "SKILL.md")))
 		if text == "" {
 			continue
 		}

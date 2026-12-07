@@ -212,6 +212,9 @@ func normalize(rec *wire.Bot) {
 	if rec.Helpers == nil {
 		rec.Helpers = []string{}
 	}
+	if rec.SkillsOff == nil {
+		rec.SkillsOff = []string{}
+	}
 }
 
 // check refuses a record Oni would not run: every rule of a bot's Shield
@@ -267,6 +270,11 @@ func (b *Bots) check(rec *wire.Bot) error {
 		}
 		rec.Kura[i] = k
 	}
+	q, err := checkQuiet(rec.Quiet)
+	if err != nil {
+		return err
+	}
+	rec.Quiet = q
 	if len(rec.Helpers) > wire.BotHelpersMax {
 		return invalid("A bot has at most 16 helpers.")
 	}
@@ -434,6 +442,9 @@ func (b *Bots) purge(now time.Time) {
 		dir := filepath.Join(b.root, dirTrash, e.Name())
 		if at, ok := deletedAt(dir); !ok || now.Sub(at) >= UndoWindow {
 			_ = os.RemoveAll(dir)
+			if id, _, ok := strings.Cut(e.Name(), "@"); ok && validID(id) && !b.taken(id) {
+				b.o.Forgotten(id)
+			}
 		}
 	}
 }

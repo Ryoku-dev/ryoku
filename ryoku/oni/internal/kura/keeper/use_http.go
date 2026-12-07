@@ -2,6 +2,7 @@ package keeper
 
 import (
 	"bytes"
+	"errors"
 	"io"
 	"net/http"
 	"net/url"
@@ -42,14 +43,17 @@ func (k *Keeper) useHTTP(c opmux.Call) (any, error) {
 	ctx, done := bound(c.Context(), gen)
 	defer done()
 
+	// The Gate sends a key or a variable, never a login, and only to a host
+	// the item is bound to: the person bound it there, which is the choice
+	// that lets the Gate use it without asking.
 	kinds := []store.Kind{store.KindKey, store.KindVariable, store.KindLogin}
 	if a.Role == wire.RoleGate {
-		kinds = []store.Kind{store.KindKey}
+		kinds = []store.Kind{store.KindKey, store.KindVariable}
 	}
 	item, err := findItem(v, a.Item, kinds...)
 	if err != nil {
-		if a.Role == wire.RoleGate {
-			return nil, denied("The Gate may use only a key bound to the host it calls.")
+		if a.Role == wire.RoleGate && errors.Is(err, store.ErrNotFound) {
+			return nil, denied("Kura holds no key or variable called " + shownText(a.Item, 80) + " for the Gate to send.")
 		}
 		return nil, storeError(err)
 	}
@@ -62,10 +66,7 @@ func (k *Keeper) useHTTP(c opmux.Call) (any, error) {
 		options:   []string{wire.VerdictOnce, wire.VerdictSession, wire.VerdictAlways, wire.VerdictDeny},
 		bindTo: func(it store.Item) (store.Binding, error) {
 			parsed, _ := url.Parse(a.URL)
-			host := strings.ToLower(parsed.Host)
-			if p := parsed.Port(); (parsed.Scheme == "https" && p == "443") || (parsed.Scheme == "http" && p == "80") {
-				host = strings.ToLower(parsed.Hostname())
-			}
+			host := hostOfURL(a.URL)
 			attach := defaultAttach(it)
 			return store.Binding{Kind: store.BindHost, Host: host, Methods: []string{method}, PathPrefix: "/", Attach: &attach, AllowHTTP: parsed.Scheme == "http"}, nil
 		},
@@ -73,6 +74,9 @@ func (k *Keeper) useHTTP(c opmux.Call) (any, error) {
 	in := involved{item: item}
 	if b, ok := store.MatchHost(item, method, a.URL); ok {
 		in.binding = &b
+	}
+	if u.gate && in.binding == nil {
+		return nil, denied(item.Name + " is not bound to " + shownText(hostOfURL(a.URL), 120) + ", so the Gate may not send it there. Ryoni offers to bind it in Models and routing.")
 	}
 	u.items = []involved{in}
 	verdict, err := k.decide(ctx, v, u)
@@ -126,6 +130,20 @@ func httpTarget(method, raw string) (string, error) {
 		path = "/"
 	}
 	return shownText(method+" "+u.Scheme+"://"+strings.ToLower(u.Host)+path, 300), nil
+}
+
+// hostOfURL is the host a URL names as a binding writes it: lower case,
+// with :port only when the port is not the scheme's own.
+func hostOfURL(raw string) string {
+	u, err := url.Parse(raw)
+	if err != nil {
+		return ""
+	}
+	host := strings.ToLower(u.Host)
+	if p := u.Port(); (u.Scheme == "https" && p == "443") || (u.Scheme == "http" && p == "80") {
+		host = strings.ToLower(u.Hostname())
+	}
+	return host
 }
 
 // defaultAttach is how a value goes on a request to a host the item is not
