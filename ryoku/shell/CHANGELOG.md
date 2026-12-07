@@ -1,6 +1,13 @@
 # Changelog: ryoku/shell/
 
 ## Unreleased
+- **The Python bar's quick actions gain an Updates tab.** It shows pending
+  Ryoku and system updates with the first package names, a secondary
+  "Check for updates" button and a primary full-width "Update now" that
+  runs the system update in a terminal (for its password prompt). The
+  buttons stack full width instead of sharing one row at equal width, so
+  the primary action reads first and neither label is cramped
+  (`modules/bar/barstyles/python/quickactions/actions/Updates.qml`).
 - **`ryoku update` on niri no longer prints a config reload error (#978).**
   The deploy's power cutover drops the compositor's "does not support
   config.reload" notice, which it already treats as success, and still shows
