@@ -20,6 +20,7 @@ libglvnd-devel
 libX11-devel
 libXcursor-devel
 libXfixes-devel
+libffi-devel
 ffmpeg6-devel
 gtk+3-devel
 libwebkit2gtk41-devel

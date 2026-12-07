@@ -21,12 +21,15 @@ BuildRequires:  qt6-qtdeclarative-devel
 BuildRequires:  pkgconfig
 BuildRequires:  wayland-devel
 BuildRequires:  libxkbcommon-devel
+BuildRequires:  libxkbcommon-x11-devel
 BuildRequires:  libX11-devel
 BuildRequires:  libxcb-devel
 BuildRequires:  libXcursor-devel
 BuildRequires:  libXfixes-devel
 BuildRequires:  mesa-libEGL-devel
 BuildRequires:  vulkan-headers
+BuildRequires:  libffi-devel
+BuildRequires:  python3
 Requires:       ryoku = %{epoch}:%{version}-%{release}
 Requires(post): ryoku = %{epoch}:%{version}-%{release}
 Requires:       ryoku-shell = %{epoch}:%{version}-%{release}
@@ -51,6 +54,8 @@ Requires:       libwayland-cursor
 Requires:       libwayland-egl
 Requires:       libwayland-server
 Requires:       libxkbcommon
+Requires:       libxkbcommon-x11
+Requires:       libX11-xcb
 Requires:       libX11
 Requires:       libxcb
 Requires:       libXcursor
