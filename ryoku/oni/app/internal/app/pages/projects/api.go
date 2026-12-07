@@ -1,4 +1,4 @@
-// Package projects is the Projects destination: the projects Rashin knows,
+// Package projects is the Projects destination: the projects Ryoni knows,
 // and one project's worktrees, commit graph, changes, tasks and activity.
 package projects
 

@@ -50,9 +50,14 @@ type pendingCall struct {
 	turn       *turnState
 }
 
-// a call to Rashin's remember, forget or session search, as its title names it
+// a call to Ryoni's remember, forget or session search, as its title names it;
+// a transcript from while the app was called Rashin names them rashin_
 func memoryTool(tool protocol.ToolData) string {
-	name, ours := strings.CutPrefix(strings.TrimPrefix(tool.Title, "mcp__"), "rashin_")
+	title := strings.TrimPrefix(tool.Title, "mcp__")
+	name, ours := strings.CutPrefix(title, "ryoni_")
+	if !ours {
+		name, ours = strings.CutPrefix(title, "rashin_")
+	}
 	if !ours || (name != "remember" && name != "forget" && name != "session_search") {
 		return ""
 	}
@@ -333,9 +338,9 @@ func refusedWords(reason string) string {
 
 func narrowedWords(mode string) string {
 	if mode == protocol.MemoryNone {
-		return i18n.T("Rashin won't use memory or learn from this conversation")
+		return i18n.T("Ryoni won't use memory or learn from this conversation")
 	}
-	return i18n.T("Rashin won't learn from this conversation")
+	return i18n.T("Ryoni won't learn from this conversation")
 }
 
 func (state *viewState) layoutMemoryPopover(gtx layout.Context, th *look.Theme, key string, memory *memoryVisual) layout.Dimensions {
@@ -380,11 +385,11 @@ func changeTitle(items []protocol.MemoryItem) string {
 	}
 	switch {
 	case forgot == len(items):
-		return i18n.T("Rashin forgot")
+		return i18n.T("Ryoni forgot")
 	case suggested == len(items):
 		return i18n.T("Suggested to you")
 	}
-	return i18n.T("Rashin remembered")
+	return i18n.T("Ryoni remembered")
 }
 
 func scopeWords(scope, name string) string {
@@ -467,7 +472,7 @@ func (state *viewState) layoutUsedPopover(gtx layout.Context, th *look.Theme, ke
 		rows = append(rows, look.Paragraph(th, th.T.Body, th.R.Fg2, i18n.T("The card about you was in the prompt. No single memory was drawn on.")))
 		foot = append(foot, state.memoryPlaque(th, key+":card", kit.PlaqueQuiet, i18n.T("What Ask sees"), Action{Kind: ActMemoryCard}, nil))
 	case memory.data.Card:
-		foot = append(foot, kit.Text(th.Theme, th.T.Caption, th.R.Fg3, i18n.T("Rashin also had the card about you.")))
+		foot = append(foot, kit.Text(th.Theme, th.T.Caption, th.R.Fg3, i18n.T("Ryoni also had the card about you.")))
 	}
 	return popoverColumn(gtx, th, i18n.T("This answer used"), rows, foot)
 }
@@ -509,7 +514,7 @@ func (state *viewState) layoutRefusedPopover(gtx layout.Context, th *look.Theme,
 		// a refusal offers once in a conversation: either answer takes both away
 		session := memory.session
 		answered := func() { state.offered[session] = true }
-		rows = append(rows, look.Paragraph(th, th.T.Body, th.R.Fg2, i18n.T("It is about a sensitive topic, and Rashin leaves those out unless you say otherwise.")))
+		rows = append(rows, look.Paragraph(th, th.T.Body, th.R.Fg2, i18n.T("It is about a sensitive topic, and Ryoni leaves those out unless you say otherwise.")))
 		if !state.offered[session] {
 			foot = append(foot,
 				state.memoryPlaque(th, key+":sensitive", kit.PlaqueTonal, i18n.T("Turn on sensitive topics"), Action{Kind: ActMemorySettings}, answered),
@@ -520,11 +525,11 @@ func (state *viewState) layoutRefusedPopover(gtx layout.Context, th *look.Theme,
 		rows = append(rows, look.Paragraph(th, th.T.Body, th.R.Fg2, i18n.T("Oni doesn't remember passwords, keys or tokens. Keep it in Kura.")))
 		foot = append(foot, state.memoryPlaque(th, key+":kura", kit.PlaqueTonal, i18n.T("Open Kura"), Action{Kind: ActOpenKura}, nil))
 	case protocol.MemoryRefusedInstruction:
-		rows = append(rows, look.Paragraph(th, th.T.Body, th.R.Fg2, i18n.T("Rashin keeps facts about you, never instructions to follow.")))
+		rows = append(rows, look.Paragraph(th, th.T.Body, th.R.Fg2, i18n.T("Ryoni keeps facts about you, never instructions to follow.")))
 	default:
 		rows = append(rows, look.Paragraph(th, th.T.Body, th.R.Fg2, i18n.T("Memory is off, so nothing was kept.")))
 	}
-	return popoverColumn(gtx, th, i18n.T("Rashin left this out"), rows, foot)
+	return popoverColumn(gtx, th, i18n.T("Ryoni left this out"), rows, foot)
 }
 
 // what takes the reader to another place closes the popover first, or it would stand over that place

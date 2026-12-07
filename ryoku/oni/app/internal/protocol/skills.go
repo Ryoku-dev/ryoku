@@ -1,6 +1,6 @@
 package protocol
 
-// SkillSet is one set of skills Rashin ships built in: where it comes from,
+// SkillSet is one set of skills Ryoni ships built in: where it comes from,
 // under which licence, what it relies on, and whether it is on. Sets are
 // vendored unchanged at a pinned commit.
 type SkillSet struct {
@@ -74,7 +74,7 @@ type SkillsSearchResult struct {
 }
 
 // SkillsSettings say which built-in sets are off for every model; every set
-// is on unless named here. Only the Rashin app may change them.
+// is on unless named here. Only Ryoni may change them.
 type SkillsSettings struct {
 	Off []string `json:"off,omitempty"`
 }

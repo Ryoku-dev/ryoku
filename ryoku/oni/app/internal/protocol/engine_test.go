@@ -19,8 +19,8 @@ func TestTeamTaskEngineFollowsTheChain(t *testing.T) {
 	if model, options := ResolveEngine(Member{}, settings); model != RouteFast || options[OptionEffort] != "high" {
 		t.Fatalf("defaults = %q %v", model, options)
 	}
-	member := Member{Model: "rashin-models/lfm3-omni-2b"}
-	if model, options := ResolveEngine(member, settings); model != "rashin-models/lfm3-omni-2b" || options[OptionEffort] != "high" {
+	member := Member{Model: "ryoni-models/lfm3-omni-2b"}
+	if model, options := ResolveEngine(member, settings); model != "ryoni-models/lfm3-omni-2b" || options[OptionEffort] != "high" {
 		t.Fatalf("member = %q %v", model, options)
 	}
 }
@@ -28,16 +28,16 @@ func TestTeamTaskEngineFollowsTheChain(t *testing.T) {
 // A model id only an external harness understood is never a member's engine.
 func TestEngineModelIsARouteOrAProvidersModel(t *testing.T) {
 	for model, want := range map[string]bool{
-		"":                           true,
-		RouteAuto:                    true,
-		RouteSmart:                   true,
-		"rashin-models/lfm3-omni-2b": true,
-		"kilo/nvidia/nemotron:free":  true,
-		"haiku":                      false,
-		"gpt-5.6":                    false,
-		"/model":                     false,
-		"provider/":                  false,
-		"two words/x":                false,
+		"":                          true,
+		RouteAuto:                   true,
+		RouteSmart:                  true,
+		"ryoni-models/lfm3-omni-2b": true,
+		"kilo/nvidia/nemotron:free": true,
+		"haiku":                     false,
+		"gpt-5.6":                   false,
+		"/model":                    false,
+		"provider/":                 false,
+		"two words/x":               false,
 	} {
 		if got := ValidEngineModel(model); got != want {
 			t.Fatalf("ValidEngineModel(%q) = %v, want %v", model, got, want)

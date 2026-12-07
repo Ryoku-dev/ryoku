@@ -60,11 +60,11 @@ var engineName = memoryui.EngineName
 func engineDetail(engine string) string {
 	switch engine {
 	case protocol.MemoryHindsight:
-		return i18n.Tf("Runs %s on this computer with Rashin, using about 1.2 GB", engineName(engine))
+		return i18n.Tf("Runs %s on this computer with Ryoni, using about 1.2 GB", engineName(engine))
 	case protocol.MemoryHoncho:
 		return i18n.Tf("What you remember is sent to a %s server you run", engineName(engine))
 	}
-	return i18n.T("Plain files Rashin keeps and indexes; nothing else runs")
+	return i18n.T("Plain files Ryoni keeps and indexes; nothing else runs")
 }
 
 func memoryProof(settings protocol.MemorySettings, status *protocol.MemoryStatus) string {
@@ -72,7 +72,7 @@ func memoryProof(settings protocol.MemorySettings, status *protocol.MemoryStatus
 	case !settings.Asked:
 		return i18n.T("Memory has not been turned on")
 	case !settings.Use:
-		return i18n.T("Memory is off, Rashin keeps nothing between conversations")
+		return i18n.T("Memory is off, Ryoni keeps nothing between conversations")
 	case status == nil:
 		return i18n.T("Memory is on")
 	}
@@ -117,7 +117,7 @@ func (m *memoryPanel) storedGroup(th *look.Theme, proof string) layout.Widget {
 		}
 	}
 	return teamsGroup(th, i18n.T("Stored memories"), "", []look.Setting{
-		{Title: i18n.T("What Rashin remembers"), Detail: proof, Control: plaque(&m.open, i18n.T("Open memory"))},
+		{Title: i18n.T("What Ryoni remembers"), Detail: proof, Control: plaque(&m.open, i18n.T("Open memory"))},
 		{
 			Title:   i18n.T("Import from another assistant"),
 			Detail:  i18n.T("Each thing it remembers waits under Suggested until you keep it"),
@@ -226,7 +226,7 @@ func (m *memoryPanel) usingGroup(e *env.Env, settings, stock protocol.MemorySett
 			return namedSwitch(gtx, th, name, control, func(on bool) { set(e, "memory", map[string]any{key: on}) })
 		}
 	}
-	learnDetail := i18n.T("When a conversation goes quiet, Rashin keeps what will help later from what you wrote and its answers")
+	learnDetail := i18n.T("When a conversation goes quiet, Ryoni keeps what will help later from what you wrote and its answers")
 	if !using {
 		learnDetail = i18n.T("Turn on Use memory first")
 	}
@@ -241,7 +241,7 @@ func (m *memoryPanel) usingGroup(e *env.Env, settings, stock protocol.MemorySett
 	rows := []look.Setting{
 		{
 			Title:   i18n.T("Use memory"),
-			Detail:  i18n.T("Answers draw on what Rashin remembers; off keeps it all and uses none"),
+			Detail:  i18n.T("Answers draw on what Ryoni remembers; off keeps it all and uses none"),
 			Changed: diff.memoryUse,
 			Reset:   func() { set(e, "memory", map[string]any{"asked": stock.Asked, "use": stock.Use}) },
 			Control: func(gtx layout.Context) layout.Dimensions {
@@ -262,14 +262,14 @@ func (m *memoryPanel) usingGroup(e *env.Env, settings, stock protocol.MemorySett
 		},
 		{
 			Title:   i18n.T("Search past conversations"),
-			Detail:  i18n.T("Rashin may look through past asks and sessions, and shows which it opened"),
+			Detail:  i18n.T("Ryoni may look through past asks and sessions, and shows which it opened"),
 			Changed: diff.sessions,
 			Reset:   func() { set(e, "memory", map[string]any{"sessions": stock.Sessions}) },
 			Control: dependent(using, toggle(i18n.T("Search past conversations"), &m.sessions, "sessions")),
 		},
 		{
 			Title:   i18n.T("Memory in agent sessions"),
-			Detail:  i18n.T("Rashin's own agents read and remember through its memory tools"),
+			Detail:  i18n.T("Ryoni's own agents read and remember through its memory tools"),
 			Changed: diff.agents,
 			Reset:   func() { set(e, "memory", map[string]any{"agents": stock.Agents}) },
 			Control: dependent(using, toggle(i18n.T("Memory in agent sessions"), &m.agents, "agents")),
@@ -638,11 +638,11 @@ func (m *memoryPanel) overlay(gtx layout.Context, e *env.Env) bool {
 	var body string
 	switch {
 	case m.movingTo == protocol.MemoryBuiltin:
-		body = i18n.Tf("Rashin copies your %s memories back into its own files and uses them from now on. %s keeps its copy until you forget it there.", look.Count(count), from)
+		body = i18n.Tf("Ryoni copies your %s memories back into its own files and uses them from now on. %s keeps its copy until you forget it there.", look.Count(count), from)
 	case settings.Engine == protocol.MemoryBuiltin || settings.Engine == "":
-		body = i18n.Tf("Rashin copies your %s memories to %s and uses it from now on. The built-in files stay until you forget them.", look.Count(count), name)
+		body = i18n.Tf("Ryoni copies your %s memories to %s and uses it from now on. The built-in files stay until you forget them.", look.Count(count), name)
 	default:
-		body = i18n.Tf("Rashin copies your %s memories to %s and uses it from now on. %s keeps its copy until you forget it there.", look.Count(count), name, from)
+		body = i18n.Tf("Ryoni copies your %s memories to %s and uses it from now on. %s keeps its copy until you forget it there.", look.Count(count), name, from)
 	}
 	if leaves(settings, m.movingTo) {
 		address := settings.Honcho.URL

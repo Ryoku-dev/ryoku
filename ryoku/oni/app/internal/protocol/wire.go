@@ -1,4 +1,4 @@
-// Package protocol is the wire contract between rashind and its clients: the
+// Package protocol is the wire contract between the daemon and its clients: the
 // framing, every method with its params and result types, every event, and the
 // session event payloads. README.md in this directory is the reference.
 package protocol
@@ -63,7 +63,7 @@ func (f Frame) IsEvent() bool { return f.Event != "" }
 func (f Frame) IsResponse() bool { return f.Method == "" && f.Event == "" && f.ID != nil }
 
 // Error codes. CodeForbidden refuses a method the caller may not use, such as
-// one only the Rashin app may call.
+// one only Ryoni may call.
 const (
 	CodeBadRequest  = "bad_request"
 	CodeNotFound    = "not_found"

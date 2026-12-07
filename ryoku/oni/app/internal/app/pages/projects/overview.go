@@ -360,7 +360,7 @@ func (o *overviewState) openWorktreeMenu(gtx layout.Context, e *env.Env, page *p
 		e.Overlays.Close(tag)
 		switch item {
 		case 0:
-			params := protocol.WorktreeLockParams{Path: worktree.Path, Lock: !worktree.Locked, Reason: i18n.T("Locked in Rashin")}
+			params := protocol.WorktreeLockParams{Path: worktree.Path, Lock: !worktree.Locked, Reason: i18n.T("Locked in Ryoni")}
 			e.Call(protocol.MWorktreesLock, params, new(protocol.WorktreeInfo), func(err error) {
 				page.fail(err)
 				e.LoadWorktrees(page.project, nil)

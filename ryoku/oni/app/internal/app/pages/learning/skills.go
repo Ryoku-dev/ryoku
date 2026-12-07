@@ -90,7 +90,7 @@ func (s *skillsSection) layout(gtx layout.Context, e *env.Env) layout.Dimensions
 			)
 		})
 	}
-	return rowList(gtx, th, i18n.T("Skills Rashin writes from its work are listed here."), rows)
+	return rowList(gtx, th, i18n.T("Skills Ryoni writes from its work are listed here."), rows)
 }
 
 // a skill file opens with its frontmatter, which the row's name and line already say

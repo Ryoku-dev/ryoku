@@ -80,7 +80,7 @@ func demoTeamsClock(now time.Time) teamsClock {
 }
 
 // the teams settings of someone who set quiet hours, hid one folder of their own and keeps three months of finished tasks;
-// their list was saved before Rashin hid ~/.ssh by itself, which the app no longer shows as theirs
+// their list was saved before Ryoni hid ~/.ssh by itself, which the app no longer shows as theirs
 func demoTeamsSettings() protocol.TeamsSettings {
 	return protocol.TeamsSettings{
 		MaxRunning:   protocol.DefaultTeamsMaxRunning,
@@ -283,7 +283,7 @@ func demoTeams(now time.Time, settings protocol.Settings, events map[string][]pr
 		fx.addTask(settings, events, team, task, preview, activity, lines...)
 	}
 	ended := i18n.T("Your report is with the user. The task has ended.")
-	blocked := i18n.T("The task is blocked. Rashin tells the user what you need.")
+	blocked := i18n.T("The task is blocked. Ryoni tells the user what you need.")
 	routineBrief := func(routine protocol.RoutineDraft) string {
 		return i18n.Tf("%s\n\nThis run is from the routine \"%s\"; when nothing changed since the last run, say so in one line in your report.", routine.Brief, routine.Title)
 	}
@@ -300,8 +300,8 @@ func demoTeams(now time.Time, settings protocol.Settings, events map[string][]pr
 		Created: ago(26 * time.Minute), Started: at(ago(25 * time.Minute)), Updated: ago(22 * time.Minute),
 	}, i18n.T("Both pieces are with the Researcher."), "",
 		said(i18n.T("I'll split this in two: how Paperclip wakes its agents, and how cron and systemd timers treat runs they missed or that overlap. The Researcher takes both; I'll write the comparison from their notes.")),
-		did("delegate-docs", "delegate", protocol.ToolOther, protocol.ToolDone, i18n.T("Researcher: Read how Paperclip's heartbeat works"), i18n.T("Started \"Read how Paperclip's heartbeat works\" for Researcher. End your turn now; Rashin continues you with their report.")),
-		did("delegate-cron", "delegate", protocol.ToolOther, protocol.ToolDone, i18n.T("Researcher: Collect how cron and systemd timers treat missed runs"), i18n.T("Started \"Collect how cron and systemd timers treat missed runs\" for Researcher. End your turn now; Rashin continues you with their report.")),
+		did("delegate-docs", "delegate", protocol.ToolOther, protocol.ToolDone, i18n.T("Researcher: Read how Paperclip's heartbeat works"), i18n.T("Started \"Read how Paperclip's heartbeat works\" for Researcher. End your turn now; Ryoni continues you with their report.")),
+		did("delegate-cron", "delegate", protocol.ToolOther, protocol.ToolDone, i18n.T("Researcher: Collect how cron and systemd timers treat missed runs"), i18n.T("Started \"Collect how cron and systemd timers treat missed runs\" for Researcher. End your turn now; Ryoni continues you with their report.")),
 		said(i18n.T("Both pieces are with the Researcher. I'll pick the task up again when they report.")),
 	)
 	add(research, protocol.TeamTask{
@@ -344,7 +344,7 @@ func demoTeams(now time.Time, settings protocol.Settings, events map[string][]pr
 	}, i18n.T("The first request with NEWS_API_KEY waits for your answer."), "",
 		said(i18n.T("I'll search this week's news for Ryoku through the news API.")),
 		did("keys-coverage", "keys", protocol.ToolOther, protocol.ToolDone, "", i18n.T("NEWS_API_KEY reads headlines for the news digest and may go to newsapi.org.")),
-		did("http-coverage", "http_request", protocol.ToolFetch, protocol.ToolDone, "GET https://newsapi.org/v2/everything?q=Ryoku&sortBy=publishedAt", i18n.T("Waiting for the user: Let Research desk ask newsapi.org for this week's coverage of Ryoku. End your turn now; Rashin continues this task with their answer.")),
+		did("http-coverage", "http_request", protocol.ToolFetch, protocol.ToolDone, "GET https://newsapi.org/v2/everything?q=Ryoku&sortBy=publishedAt", i18n.T("Waiting for the user: Let Research desk ask newsapi.org for this week's coverage of Ryoku. End your turn now; Ryoni continues this task with their answer.")),
 		said(i18n.T("The first request with NEWS_API_KEY waits for your answer.")),
 	)
 	add(research, protocol.TeamTask{
@@ -373,7 +373,7 @@ func demoTeams(now time.Time, settings protocol.Settings, events map[string][]pr
 		Created: ago(9 * time.Minute), Started: at(ago(8 * time.Minute)), Updated: ago(6 * time.Minute),
 	}, i18n.T("The mail waits for your approval."), "",
 		said(i18n.T("I'll keep it short and in your voice, and send it once you approve.")),
-		did("mail-meetup", "send_mail", protocol.ToolOther, protocol.ToolDone, "ana.ribeiro@example.org", i18n.T("Waiting for the user: Send a mail to ana.ribeiro@example.org. End your turn now; Rashin continues you with the outcome.")),
+		did("mail-meetup", "send_mail", protocol.ToolOther, protocol.ToolDone, "ana.ribeiro@example.org", i18n.T("Waiting for the user: Send a mail to ana.ribeiro@example.org. End your turn now; Ryoni continues you with the outcome.")),
 		said(i18n.T("The mail waits for your approval.")),
 	)
 	add(mail, protocol.TeamTask{
@@ -390,7 +390,7 @@ func demoTeams(now time.Time, settings protocol.Settings, events map[string][]pr
 		Report:  &protocol.TeamReport{Title: i18n.T("Sent the thank-you mail to the print shop"), Body: thanksReport(), At: ago(19*time.Hour - 3*time.Minute)},
 		Created: ago(20 * time.Hour), Started: at(ago(20*time.Hour - time.Minute)), Ended: at(ago(19*time.Hour - 3*time.Minute)), Updated: ago(19*time.Hour - 3*time.Minute),
 	}, i18n.T("Sent after your approval."), "",
-		did("mail-print", "send_mail", protocol.ToolOther, protocol.ToolDone, "orders@riso.example.pt", i18n.T("Waiting for the user: Send a mail to orders@riso.example.pt. End your turn now; Rashin continues you with the outcome.")),
+		did("mail-print", "send_mail", protocol.ToolOther, protocol.ToolDone, "orders@riso.example.pt", i18n.T("Waiting for the user: Send a mail to orders@riso.example.pt. End your turn now; Ryoni continues you with the outcome.")),
 		continued(i18n.T("The user approved: Send a mail to orders@riso.example.pt. It was sent.")),
 		did("report-print", "report", protocol.ToolOther, protocol.ToolDone, i18n.T("Sent the thank-you mail to the print shop"), ended),
 	)
@@ -423,7 +423,7 @@ func demoTeams(now time.Time, settings protocol.Settings, events map[string][]pr
 		Created: clock.previousMorning, Started: at(clock.previousMorning.Add(time.Minute)), Ended: at(clock.previousMorning.Add(31 * time.Minute)), Updated: clock.previousMorning.Add(31 * time.Minute),
 	}, i18n.T("Two PRs need you."), "",
 		did("http-pulls-previous", "http_request", protocol.ToolFetch, protocol.ToolDone, "GET https://api.github.com/search/issues?q=org:Ryoku-dev+is:pr+is:open", i18n.T("200: 13 pull requests.")),
-		did("ask-rebase", "ask_user", protocol.ToolOther, protocol.ToolDone, i18n.T("Comment on PR #409 asking for a rebase"), i18n.T("Waiting for the user: Comment on PR #409 asking for a rebase. End your turn now; Rashin continues this task with their answer.")),
+		did("ask-rebase", "ask_user", protocol.ToolOther, protocol.ToolDone, i18n.T("Comment on PR #409 asking for a rebase"), i18n.T("Waiting for the user: Comment on PR #409 asking for a rebase. End your turn now; Ryoni continues this task with their answer.")),
 		continued(i18n.T("The user said no: Comment on PR #409 asking for a rebase. Their note: Never comment for me. Put it in the report instead.")),
 		said(i18n.T("Understood. The rebase ask goes in the report.")),
 		did("report-previous", "report", protocol.ToolOther, protocol.ToolDone, i18n.T("Two PRs need you"), ended),
@@ -498,7 +498,7 @@ func demoTeams(now time.Time, settings protocol.Settings, events map[string][]pr
 		Created: ago(42 * time.Minute), Started: at(ago(41 * time.Minute)), Updated: ago(40 * time.Minute),
 	}, i18n.T("Asked you for a Mastodon token."), "",
 		did("keys-mastodon", "keys", protocol.ToolOther, protocol.ToolDone, "", i18n.T("NEWS_API_KEY may go to newsapi.org. Kura has no Mastodon key.")),
-		did("request-mastodon", "request_key", protocol.ToolOther, protocol.ToolDone, "MASTODON_TOKEN, mastodon.social", i18n.T("Waiting for the user: News digest asks for a key: MASTODON_TOKEN. End your turn now; Rashin continues this task with their answer.")),
+		did("request-mastodon", "request_key", protocol.ToolOther, protocol.ToolDone, "MASTODON_TOKEN, mastodon.social", i18n.T("Waiting for the user: News digest asks for a key: MASTODON_TOKEN. End your turn now; Ryoni continues this task with their answer.")),
 		said(i18n.T("I asked you for a Mastodon token that can read your bookmarks.")),
 	)
 	add(news, protocol.TeamTask{
@@ -520,7 +520,7 @@ func demoTeams(now time.Time, settings protocol.Settings, events map[string][]pr
 	}, i18n.T("Asked you which angle the piece takes."), "",
 		did("fetch-colour", "Fetch the colour management protocol", protocol.ToolFetch, protocol.ToolDone, "https://wayland.app/protocols/color-management-v1", i18n.T("An app can now say which colour space its pixels are in.")),
 		said(i18n.T("One page fits one good angle, and there are three. I'll ask which one you want.")),
-		did("ask-angle", "ask_user", protocol.ToolOther, protocol.ToolDone, i18n.T("Which angle should the piece take?"), i18n.T("Waiting for the user: Which angle should the piece take? End your turn now; Rashin continues this task with their answer.")),
+		did("ask-angle", "ask_user", protocol.ToolOther, protocol.ToolDone, i18n.T("Which angle should the piece take?"), i18n.T("Waiting for the user: Which angle should the piece take? End your turn now; Ryoni continues this task with their answer.")),
 		said(i18n.T("I asked you which angle the piece takes.")),
 	)
 

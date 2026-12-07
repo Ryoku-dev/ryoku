@@ -5,7 +5,7 @@ frames at the moments worth looking at. They are how a change to motion is
 checked without a screen: the frames come back side by side in one image.
 
 ```
-rashin --script search.story --shots 400,460,540 --png search.png
+ryoni-app --script search.story --shots 400,460,540 --png search.png
 ```
 
 A line is a time in milliseconds and an event: `route`, `move`, `click`,

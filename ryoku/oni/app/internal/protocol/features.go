@@ -1,7 +1,7 @@
 package protocol
 
 // Self-improvement features. Each is off until the user turns it on, runs
-// offline, and keeps everything under Rashin's own directories, where the
+// offline, and keeps everything under Ryoni's own directories, where the
 // Learning page shows it and removes it.
 const (
 	// FeatureAutolearn is managed skills: the manage_skill and learn tools

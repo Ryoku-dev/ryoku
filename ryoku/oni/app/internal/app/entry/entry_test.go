@@ -31,7 +31,7 @@ func TestProjectFlagsOpenTheProject(t *testing.T) {
 	}
 }
 
-func TestRoutesOfRashinsDestinations(t *testing.T) {
+func TestRoutesOfRyonisDestinations(t *testing.T) {
 	for route, want := range map[string]shell.Target{
 		"projects/hyperion/changes/settings-panel": {Tab: protocol.TabProjects, Project: "hyperion", WorkTab: "changes", Worktree: "settings-panel"},
 		"settings/agent":            {Tab: protocol.TabSettings, SettingsSection: "agent"},
@@ -75,7 +75,7 @@ func TestTeamsRoutesOpenTheirPlace(t *testing.T) {
 	if got := target("work/task-6f1c2a9e", "", "", "", "", ""); got.Tab != protocol.TabWork || got.Teams.Task != "task-6f1c2a9e" {
 		t.Fatalf("work route = %#v", got)
 	}
-	// the team ledger is Rashin's; Activity alone is Oni's
+	// the team ledger is Ryoni's; Activity alone is Oni's
 	if got := target("ledger", "", "", "", "", ""); got.Tab != protocol.TabActivity || got.Teams.Tab != protocol.TabActivity {
 		t.Fatalf("ledger route = %#v", got)
 	}

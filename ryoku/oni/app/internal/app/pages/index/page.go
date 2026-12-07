@@ -1,4 +1,4 @@
-// Package index is the Index destination: the folders Rashin has read, and
+// Package index is the Index destination: the folders Ryoni has read, and
 // search across what it found in them.
 package index
 
@@ -122,7 +122,7 @@ func (p *Page) List(gtx layout.Context, e *env.Env) look.ListDimensions {
 		}
 		rows = append(rows, row)
 	}
-	p.list.Empty = i18n.T("Folders Rashin has read are listed here.")
+	p.list.Empty = i18n.T("Folders Ryoni has read are listed here.")
 	groups := []look.SideGroup{{Title: i18n.T("Indexes"), Rows: rows}}
 	selectedID := selected.ID
 	if e.Feature("collections") {
@@ -617,7 +617,7 @@ func (d *removeDialog) layout(gtx layout.Context, e *env.Env, page *Page) {
 	if d.info.ID == "" {
 		return
 	}
-	body := i18n.Tf("What Rashin read from %s is deleted. The folder and its files stay.", d.info.Name)
+	body := i18n.Tf("What Ryoni read from %s is deleted. The folder and its files stay.", d.info.Name)
 	if d.confirm.Layout(gtx, e.Theme.Theme, i18n.T("Remove this index?"), body, i18n.T("Remove"), "") {
 		id := d.info.ID
 		e.Call(protocol.MIndexRemove, protocol.IndexRef{ID: id}, new(protocol.Empty), func(err error) {

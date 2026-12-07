@@ -24,7 +24,7 @@ func TestMemoryUpdatedLineUndoes(t *testing.T) {
 	stage.open("ask/" + memoryAsk)
 	stage.unfoldMemory()
 	stage.click("Memory updated")
-	if _, ok := stage.named("Rashin remembered"); !ok {
+	if _, ok := stage.named("Ryoni remembered"); !ok {
 		t.Fatalf("the line opened no popover; on screen: %v", stage.names())
 	}
 	stage.click("Undo")
@@ -57,12 +57,12 @@ func TestUsedMemoriesCanBeLeftOutHere(t *testing.T) {
 	if _, ok := stage.named("This answer used"); !ok {
 		t.Fatalf("the line opened no popover; on screen: %v", stage.names())
 	}
-	if _, ok := stage.named("Rashin also had the card about you."); !ok {
+	if _, ok := stage.named("Ryoni also had the card about you."); !ok {
 		t.Fatalf("the popover does not say the card was in the prompt; on screen: %v", stage.names())
 	}
 	stage.click("Not useful here")
 	// the placard is said only once the daemon answered memory.suppress
-	stage.await("the daemon took it", func() bool { _, ok := stage.named("Rashin won't use this here again."); return ok })
+	stage.await("the daemon took it", func() bool { _, ok := stage.named("Ryoni won't use this here again."); return ok })
 	if _, ok := stage.named("Not used here again"); !ok {
 		t.Fatalf("the row still offers to leave it out; on screen: %v", stage.names())
 	}
@@ -132,7 +132,7 @@ func TestFirstRunCardTurnsMemoryOn(t *testing.T) {
 		t.Fatal(err)
 	}
 	stage.open("ask/new")
-	if _, ok := stage.named("Rashin can remember"); !ok {
+	if _, ok := stage.named("Ryoni can remember"); !ok {
 		t.Fatalf("no first-run card; on screen: %v", stage.names())
 	}
 	stage.click("Turn on memory")
@@ -140,8 +140,8 @@ func TestFirstRunCardTurnsMemoryOn(t *testing.T) {
 		memory := stage.settings().Memory
 		return memory.Asked && memory.Use && memory.Learn
 	})
-	stage.await("the card is gone", func() bool { _, ok := stage.named("Rashin can remember"); return !ok })
-	if _, ok := stage.named("Memory is on. Rashin starts with your next conversation."); !ok {
+	stage.await("the card is gone", func() bool { _, ok := stage.named("Ryoni can remember"); return !ok })
+	if _, ok := stage.named("Memory is on. Ryoni starts with your next conversation."); !ok {
 		t.Fatalf("no placard; on screen: %v", stage.names())
 	}
 }
@@ -206,8 +206,8 @@ func TestTheBoardStartsATemporarySession(t *testing.T) {
 	if !started.Temporary {
 		t.Fatalf("the session started as %+v", started)
 	}
-	// the agent's own program may keep a log, so the field promises only what Rashin keeps
-	if _, ok := stage.named("Temporary: Rashin keeps and learns nothing. The agent's own program may keep its log."); !ok {
+	// the agent's own program may keep a log, so the field promises only what Ryoni keeps
+	if _, ok := stage.named("Temporary: Ryoni keeps and learns nothing. The agent's own program may keep its log."); !ok {
 		t.Fatalf("the temporary session does not say what is kept; on screen: %v", stage.names())
 	}
 	if _, ok := stage.named("Temporary"); !ok {
@@ -309,13 +309,13 @@ func TestOpenMemoryClosesThePopover(t *testing.T) {
 	stage.open("ask/" + memoryAsk)
 	stage.unfoldMemory()
 	stage.click("Memory updated")
-	if _, ok := stage.named("Rashin remembered"); !ok {
+	if _, ok := stage.named("Ryoni remembered"); !ok {
 		t.Fatalf("the line opened no popover; on screen: %v", stage.names())
 	}
 	stage.click("Open memory")
 	stage.await("the Memory page opens", func() bool { return stage.shell.router.Current().Tab == protocol.TabMemory })
 	stage.settle()
-	if _, ok := stage.named("Rashin remembered"); ok {
+	if _, ok := stage.named("Ryoni remembered"); ok {
 		t.Fatalf("the popover still stands over the Memory page; on screen: %v", stage.names())
 	}
 }

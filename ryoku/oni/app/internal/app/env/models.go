@@ -17,7 +17,7 @@ import (
 	"ryoku/oni/app/internal/protocol"
 )
 
-// the models Rashin can run and the rows of every select that picks one: the routes, then the models by where they run and what they cost, asked again when a provider changes
+// the models Ryoni can run and the rows of every select that picks one: the routes, then the models by where they run and what they cost, asked again when a provider changes
 type ModelMenu struct {
 	models    protocol.ModelsResult
 	providers []protocol.ProviderInfo
@@ -98,7 +98,7 @@ func (m *ModelMenu) Info(id string) (protocol.ModelInfo, bool) {
 	return info, ok
 }
 
-// the models served on this computer or the local network, Rashin's own first, then by name; nil until the list has loaded
+// the models served on this computer or the local network, Ryoni's own first, then by name; nil until the list has loaded
 func (m *ModelMenu) Local() []protocol.ModelInfo {
 	var local []protocol.ModelInfo
 	for _, model := range m.models.Models {
@@ -211,14 +211,14 @@ func modelRows(models protocol.ModelsResult, providers []protocol.ProviderInfo, 
 			option.Detail = look.Clauses(option.Detail, i18n.T("tools unknown"))
 		}
 		switch {
-		case model.Provider == protocol.ProviderRashinModels && (!model.Tools || model.Context < 8192 || model.Params < 500_000_000):
+		case model.Provider == protocol.ProviderRyoniModels && (!model.Tools || model.Context < 8192 || model.Params < 500_000_000):
 			option.Detail, option.Disabled = look.Clauses(option.Detail, i18n.T("Cannot serve Ask or Agents; use a model with tools, 8K context and at least 0.5B parameters")), true
 		case agents && model.ToolsKnown && !model.Tools && (model.Available || id == pin):
 			option.Detail, option.Disabled = look.Clauses(option.Detail, i18n.T("Cannot call tools, which agents need")), true
 		case model.Available:
-		// a provider's own listing of what a key would open is hundreds long, so only Rashin's picks stand for it
+		// a provider's own listing of what a key would open is hundreds long, so only Ryoni's picks stand for it
 		case group == groupPaid && !keyless[model.Provider] && !model.Listed:
-			option.Detail, option.Disabled = i18n.T("Add a key in Providers"), true
+			option.Detail, option.Disabled = i18n.T("Add its key in Kura"), true
 		case id == pin:
 			option.Detail, option.Disabled = i18n.Tf("%s is not available now", id), true
 		default:
@@ -292,7 +292,7 @@ func (m *ModelMenu) route(id string) (protocol.Choice, bool) {
 
 // where a model runs, for the line beside its name
 func (m *ModelMenu) where(model protocol.ModelInfo) string {
-	if model.Provider == protocol.ProviderRashinModels {
+	if model.Provider == protocol.ProviderRyoniModels {
 		return i18n.T("On this computer")
 	}
 	return m.names[model.Provider]
@@ -312,7 +312,7 @@ func (m *ModelMenu) Words(id string) string {
 	}
 	provider := m.names[model.Provider]
 	switch {
-	case model.Provider == protocol.ProviderRashinModels:
+	case model.Provider == protocol.ProviderRyoniModels:
 		return i18n.Tf("%s on this computer", model.Name)
 	case provider == "":
 		return model.Name
@@ -439,12 +439,12 @@ func (r *AgentReady) Ready(e *Env) bool { return Models(e).agentReady() }
 
 func (r *AgentReady) Layout(gtx layout.Context, e *Env) layout.Dimensions {
 	th := e.Theme
-	r.get.Kind, r.get.Label, r.get.Icon = kit.PlaqueGold, i18n.T("Get a local model"), iconDownload
+	r.get.Kind, r.get.Label, r.get.Icon = kit.PlaqueGold, i18n.T("Set up a model"), iconDownload
 	if r.Tonal {
 		r.get.Kind = kit.PlaqueTonal
 	}
-	if r.get.Clicked(gtx) && e.OpenSettings != nil {
-		e.OpenSettings("providers")
+	if r.get.Clicked(gtx) && e.OpenOni != nil {
+		e.OpenOni("models")
 	}
 	return kit.SlabContent(gtx, th.Theme, func(gtx layout.Context) layout.Dimensions {
 		gtx.Constraints.Min.X = gtx.Constraints.Max.X
@@ -452,7 +452,7 @@ func (r *AgentReady) Layout(gtx layout.Context, e *Env) layout.Dimensions {
 			layout.Rigid(look.Paragraph(th, th.T.Title, th.R.Fg, NoAgentModel())),
 			layout.Rigid(layout.Spacer{Height: th.Sp.S1}.Layout),
 			layout.Rigid(look.Paragraph(th, th.T.Detail, th.R.Fg2,
-				i18n.T("An agent runs on a model that can call tools. Rashin can download one and run it on this computer, or you can add a provider's key. Both are in Settings, under Providers."))),
+				i18n.T("An agent runs on a model that can call tools: one running on this computer, or a provider's with its key in Kura. Both are set up in the Oni area, under Models."))),
 			layout.Rigid(layout.Spacer{Height: th.Sp.S3}.Layout),
 			layout.Rigid(func(gtx layout.Context) layout.Dimensions {
 				gtx.Constraints.Min.X = 0

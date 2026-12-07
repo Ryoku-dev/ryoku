@@ -12,7 +12,7 @@ import (
 )
 
 // lastLaunch is what the app last asked the desktop to start, and whether it
-// asked for the window to arrive in front of a floating Rashin.
+// asked for the window to arrive in front of a floating Ryoni.
 func (s *stage) lastLaunch() (string, bool) {
 	s.t.Helper()
 	if len(s.launched) == 0 {
@@ -21,7 +21,7 @@ func (s *stage) lastLaunch() (string, bool) {
 	return s.launched[len(s.launched)-1], s.fronted[len(s.fronted)-1]
 }
 
-// A floating Rashin covers whatever it opens unless the window is asked to
+// A floating Ryoni covers whatever it opens unless the window is asked to
 // the front: a terminal that took the keyboard out of sight read as "does
 // nothing". Both go through the user's own app for the role.
 func TestATerminalAndAFolderAreAskedToTheFront(t *testing.T) {
@@ -68,10 +68,10 @@ func TestAProposedCommandShowsItselfRunsAndLeavesAShell(t *testing.T) {
 	}
 	home, tools := t.TempDir(), t.TempDir()
 	for _, check := range []struct{ stub, want string }{
-		{"#!/bin/sh\necho listed \"$@\"\n", "$ rashin index list\nlisted index list\n" + home + "\n"},
-		{"#!/bin/sh\nexit 3\n", "$ rashin index list\n[exit 3]\n" + home + "\n"},
+		{"#!/bin/sh\necho listed \"$@\"\n", "$ ryoni index list\nlisted index list\n" + home + "\n"},
+		{"#!/bin/sh\nexit 3\n", "$ ryoni index list\n[exit 3]\n" + home + "\n"},
 	} {
-		if err := os.WriteFile(filepath.Join(tools, "rashin"), []byte(check.stub), 0o755); err != nil {
+		if err := os.WriteFile(filepath.Join(tools, "ryoni"), []byte(check.stub), 0o755); err != nil {
 			t.Fatal(err)
 		}
 		run := exec.Command(argv[3], argv[4:]...)
@@ -96,7 +96,7 @@ func TestRunPutsAProposedCommandInTheConversation(t *testing.T) {
 	stage.open("ask/ask-20261110-094200-a17c")
 	stage.click("Run")
 	stage.await("the command stands in the conversation", func() bool {
-		_, shown := stage.named("$ rashin index list")
+		_, shown := stage.named("$ ryoni index list")
 		return shown
 	})
 	if len(stage.launched) != 0 {
@@ -109,7 +109,7 @@ func TestRunPutsAProposedCommandInTheConversation(t *testing.T) {
 	})
 	ran := 0
 	for _, name := range stage.names() {
-		if name == "$ rashin index list" {
+		if name == "$ ryoni index list" {
 			ran++
 		}
 	}

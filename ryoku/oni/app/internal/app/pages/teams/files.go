@@ -182,7 +182,7 @@ func reportFiles(snapshot appstate.Snapshot, team string) map[string]protocol.Te
 }
 
 // the newest files under folder, at most filesDepth folders down and filesRead entries in all;
-// hidden names, such as what Rashin keeps for the team, are left out
+// hidden names, such as what Ryoni keeps for the team, are left out
 func scanFiles(folder string) []teamFile {
 	var found []teamFile
 	budget := filesRead

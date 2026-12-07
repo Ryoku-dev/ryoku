@@ -221,7 +221,7 @@ func (s *uiShell) commands(e *env.Env) []paletteAction {
 	if s.listTab != protocol.TabAsk {
 		newAsk = command
 	}
-	rashin := []paletteAction{
+	ryoni := []paletteAction{
 		action(look.Icon.Add, i18n.T("New ask"), newAsk, func() { s.ask.New(e) }),
 		action(look.Icon.Add, i18n.T("New agent session"), command, func() { s.openDestination(protocol.TabAgent); s.agent.New(e) }),
 		action(look.Icon.Add, i18n.T("Add project"), command, func() { s.openDestination(protocol.TabProjects); s.projects.New(e) }),
@@ -245,9 +245,9 @@ func (s *uiShell) commands(e *env.Env) []paletteAction {
 	}
 	// the first four are what an empty search offers, so the commands of where the reader is lead
 	if teamsTab(s.listTab) {
-		return slices.Concat(s.teamsCommands(e), rashin, shared)
+		return slices.Concat(s.teamsCommands(e), ryoni, shared)
 	}
-	return slices.Concat(rashin, s.teamsCommands(e), shared)
+	return slices.Concat(ryoni, s.teamsCommands(e), shared)
 }
 
 func (s *uiShell) recentPlaces(e *env.Env) []paletteAction {
@@ -280,7 +280,7 @@ func (s *uiShell) placeAction(e *env.Env, place Place) (paletteAction, bool) {
 			if project.ID == place.Project {
 				run := func() { s.router.Push(place) }
 				return paletteAction{icon: look.Icon.Projects, label: project.Name, kind: i18n.T("Project"),
-					group: i18n.T("Projects"), crumb: look.Crumb(i18n.T("Rashin"), i18n.T("Projects"), project.Name), run: run}, true
+					group: i18n.T("Projects"), crumb: look.Crumb(i18n.T("Ryoni"), i18n.T("Projects"), project.Name), run: run}, true
 			}
 		}
 		return paletteAction{}, false
@@ -295,7 +295,7 @@ func (s *uiShell) placeAction(e *env.Env, place Place) (paletteAction, bool) {
 			icon = look.Icon.Skills
 		}
 		return paletteAction{icon: icon, label: title, kind: i18n.T("Page"),
-			group: title, crumb: look.Crumb(i18n.T("Rashin"), title), run: func() { s.router.Push(place) }}, true
+			group: title, crumb: look.Crumb(i18n.T("Ryoni"), title), run: func() { s.router.Push(place) }}, true
 	}
 	if teamsTab(place.Tab) {
 		return s.teamsPlaceAction(snapshot, place)
@@ -325,7 +325,7 @@ func (s *uiShell) sessionAction(info protocol.SessionInfo) paletteAction {
 		title = i18n.T("Untitled")
 	}
 	return paletteAction{icon: icon, label: title, kind: kind, group: kind,
-		crumb: look.Crumb(i18n.T("Rashin"), kind, title), run: func() { s.navigate(tab, info.ID) }}
+		crumb: look.Crumb(i18n.T("Ryoni"), kind, title), run: func() { s.navigate(tab, info.ID) }}
 }
 
 func (s *uiShell) places(e *env.Env) []paletteAction {
@@ -356,14 +356,14 @@ func (s *uiShell) places(e *env.Env) []paletteAction {
 		id := project.ID
 		actions = append(actions, paletteAction{
 			icon: look.Icon.Projects, label: project.Name, kind: i18n.T("Project"), group: i18n.T("Projects"),
-			crumb: look.Crumb(i18n.T("Rashin"), i18n.T("Projects"), project.Name),
+			crumb: look.Crumb(i18n.T("Ryoni"), i18n.T("Projects"), project.Name),
 			run:   func() { s.navigateWork(id, projectspage.TabOverview, "") },
 		})
 		for _, worktree := range snapshot.Worktrees[id] {
 			path := worktree.Path
 			actions = append(actions, paletteAction{
 				icon: look.Icon.Branch, label: worktree.Name, kind: i18n.T("Worktree"), group: i18n.T("Projects"),
-				crumb: look.Crumb(i18n.T("Rashin"), i18n.T("Projects"), project.Name, worktree.Name),
+				crumb: look.Crumb(i18n.T("Ryoni"), i18n.T("Projects"), project.Name, worktree.Name),
 				run:   func() { s.navigateWork(id, projectspage.TabOverview, path) },
 			})
 		}

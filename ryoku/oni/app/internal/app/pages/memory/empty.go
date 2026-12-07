@@ -26,7 +26,7 @@ func (acts *emptyActs) handle(gtx layout.Context, e *env.Env, p *Page) {
 				e.Report(err)
 				return
 			}
-			e.Notify(i18n.T("Memory is on. Rashin starts with your next conversation."))
+			e.Notify(i18n.T("Memory is on. Ryoni starts with your next conversation."))
 		})
 	}
 	if acts.add.Clicked(gtx) {
@@ -89,9 +89,9 @@ func (p *Page) pageEmpty(e *env.Env, status protocol.MemoryStatus) (layout.Widge
 		if status.Engine == protocol.MemoryHindsight {
 			address = settings.Hindsight.URL
 		}
-		body := i18n.Tf("Rashin couldn't reach %s: %s. Start it, or switch back to Built in in Settings.", name, status.EngineDetail)
+		body := i18n.Tf("Ryoni couldn't reach %s: %s. Start it, or switch back to Built in in Settings.", name, status.EngineDetail)
 		if address != "" {
-			body = i18n.Tf("Rashin couldn't reach %s at %s: %s. Start it, or switch back to Built in in Settings.", name, address, status.EngineDetail)
+			body = i18n.Tf("Ryoni couldn't reach %s at %s: %s. Start it, or switch back to Built in in Settings.", name, address, status.EngineDetail)
 		}
 		if acts.failed != "" {
 			body += " " + i18n.Tf("It still doesn't answer: %s", acts.failed)
@@ -109,14 +109,14 @@ func (p *Page) pageEmpty(e *env.Env, status protocol.MemoryStatus) (layout.Widge
 		empty = kit.Empty{
 			Icon:    look.Icon.Memory,
 			Title:   i18n.T("Memory is off"),
-			Body:    i18n.T("Turn it on and Rashin remembers what helps, on this computer."),
+			Body:    i18n.T("Turn it on and Ryoni remembers what helps, on this computer."),
 			Actions: []*kit.Plaque{acts.plaque(&acts.turnOn, kit.PlaqueGold, i18n.T("Turn on memory"))},
 		}
 	default:
 		empty = kit.Empty{
 			Icon:    look.Icon.Memory,
 			Title:   i18n.T("Nothing remembered yet"),
-			Body:    i18n.T("Rashin remembers after a conversation goes quiet, or when you add something here."),
+			Body:    i18n.T("Ryoni remembers after a conversation goes quiet, or when you add something here."),
 			Actions: []*kit.Plaque{acts.plaque(&acts.add, kit.PlaqueGold, i18n.T("Add memory"))},
 		}
 	}
@@ -137,11 +137,11 @@ func (p *Page) layoutListEmpty(gtx layout.Context, e *env.Env) layout.Dimensions
 		empty.Actions = []*kit.Plaque{acts.plaque(&acts.clear, kit.PlaqueQuiet, i18n.T("Clear search"))}
 	case p.place.Filter == env.MemoryAbout:
 		empty.Title = i18n.T("Nothing about you yet")
-		empty.Body = i18n.T("What you tell Rashin about yourself shows here.")
+		empty.Body = i18n.T("What you tell Ryoni about yourself shows here.")
 		empty.Actions = []*kit.Plaque{acts.plaque(&acts.add, kit.PlaqueTonal, i18n.T("Add memory"))}
 	case p.place.Filter == env.MemoryProjects:
 		empty.Title = i18n.T("No project memories yet")
-		empty.Body = i18n.T("What Rashin learns in a project stays with that project.")
+		empty.Body = i18n.T("What Ryoni learns in a project stays with that project.")
 		empty.Actions = []*kit.Plaque{acts.plaque(&acts.projects, kit.PlaqueTonal, i18n.T("Open Projects"))}
 	case p.place.Filter == env.MemoryTeams:
 		empty.Title = i18n.T("No team memories yet")
@@ -155,7 +155,7 @@ func (p *Page) layoutListEmpty(gtx layout.Context, e *env.Env) layout.Dimensions
 		empty.Body = i18n.Tf("A fact a newer one replaced waits here for %d days.", protocol.MemoryReplacedDays)
 	default:
 		empty.Title = i18n.T("Nothing remembered yet")
-		empty.Body = i18n.T("Rashin remembers after a conversation goes quiet.")
+		empty.Body = i18n.T("Ryoni remembers after a conversation goes quiet.")
 	}
 	return layout.Inset{Top: th.Sp.S4}.Layout(gtx, func(gtx layout.Context) layout.Dimensions { return empty.Layout(gtx, th.Theme) })
 }

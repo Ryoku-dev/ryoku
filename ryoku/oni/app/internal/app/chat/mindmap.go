@@ -385,7 +385,7 @@ func (m *mindmapVisual) save(th *look.Theme) (string, error) {
 	if err := window.Screenshot(picture); err != nil {
 		return "", err
 	}
-	folder := filepath.Join(paths.Home(), "Pictures", "Rashin")
+	folder := filepath.Join(paths.Home(), "Pictures", "Ryoni")
 	if err := os.MkdirAll(folder, 0o700); err != nil {
 		return "", err
 	}

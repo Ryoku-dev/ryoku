@@ -19,7 +19,7 @@ func installed(runtime string, loaded ...string) protocol.LocalResult {
 func TestANewAskSpeaksOnlyWhenNothingWillAnswer(t *testing.T) {
 	free := protocol.ProviderInfo{ID: "groq", Name: "Groq", Enabled: true, Available: 3}
 	ollama := protocol.ProviderInfo{ID: protocol.ProviderOllamaLocal, Name: "Ollama", Enabled: true, Local: true, Running: true, Available: 2}
-	own := protocol.ProviderInfo{ID: protocol.ProviderRashinModels, Name: "Rashin models", Enabled: true, Local: true, OnDemand: true}
+	own := protocol.ProviderInfo{ID: protocol.ProviderRyoniModels, Name: "Ryoni models", Enabled: true, Local: true, OnDemand: true}
 	cases := []struct {
 		name        string
 		local       protocol.LocalResult
@@ -37,9 +37,9 @@ func TestANewAskSpeaksOnlyWhenNothingWillAnswer(t *testing.T) {
 		{"remote first leaves a failed local model unsaid", installed(protocol.RuntimeFailed), []protocol.ProviderInfo{free}, true, protocol.RouteAuto, "", 0},
 		{"nothing at all asks for a model or a key", protocol.LocalResult{}, nil, false, protocol.RouteAuto, "Nothing can answer", palette.Attention},
 		{"a picked model that is offered", protocol.LocalResult{}, []protocol.ProviderInfo{free}, false, "groq/llama", "", 0},
-		{"a picked local model rests until asked", installed(protocol.RuntimeStopped), []protocol.ProviderInfo{own}, false, protocol.ProviderRashinModels + "/lfm3", "", 0},
-		{"a picked local model without llama.cpp cannot answer", installed(protocol.RuntimeMissing), []protocol.ProviderInfo{own}, false, protocol.ProviderRashinModels + "/lfm3", "Cannot answer now", palette.Attention},
-		{"a local model that is not downloaded cannot answer", protocol.LocalResult{}, []protocol.ProviderInfo{own}, false, protocol.ProviderRashinModels + "/missing", "Cannot answer now", palette.Attention},
+		{"a picked local model rests until asked", installed(protocol.RuntimeStopped), []protocol.ProviderInfo{own}, false, protocol.ProviderRyoniModels + "/lfm3", "", 0},
+		{"a picked local model without llama.cpp cannot answer", installed(protocol.RuntimeMissing), []protocol.ProviderInfo{own}, false, protocol.ProviderRyoniModels + "/lfm3", "Cannot answer now", palette.Attention},
+		{"a local model that is not downloaded cannot answer", protocol.LocalResult{}, []protocol.ProviderInfo{own}, false, protocol.ProviderRyoniModels + "/missing", "Cannot answer now", palette.Attention},
 		{"a stopped external local server cannot answer", protocol.LocalResult{}, []protocol.ProviderInfo{{ID: protocol.ProviderOllamaLocal, Enabled: true, Local: true, Available: 1}}, false, protocol.ProviderOllamaLocal + "/model", "Cannot answer now", palette.Attention},
 		{"a picked model nothing offers", installed(protocol.RuntimeReady, "lfm3"), []protocol.ProviderInfo{free}, false, "openai/gpt", "Cannot answer now", palette.Attention},
 	}

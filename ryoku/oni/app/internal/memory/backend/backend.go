@@ -17,7 +17,7 @@ import (
 )
 
 // Caps are what an engine can do. MemoryCaps is what the app greys out;
-// Learns says the engine extracts facts from Observe by itself, so Rashin's
+// Learns says the engine extracts facts from Observe by itself, so Ryoni's
 // own learner stands aside, and Card says it writes its own card about the
 // user.
 type Caps struct {
@@ -46,7 +46,7 @@ type Turn struct {
 	Answers []string
 }
 
-// Transcript is what Rashin hands an engine that learns: the new turns of
+// Transcript is what Ryoni hands an engine that learns: the new turns of
 // one conversation. Kind is protocol.MemoryFromAsk or MemoryFromAgent and
 // Scope the scope what is learned belongs to.
 type Transcript struct {
@@ -55,7 +55,7 @@ type Transcript struct {
 	Title   string
 	Scope   string
 	// Model is the provider/model that answered the conversation, for an
-	// engine that learns through Rashin's own model choice.
+	// engine that learns through Ryoni's own model choice.
 	Model string
 	Turns []Turn
 }

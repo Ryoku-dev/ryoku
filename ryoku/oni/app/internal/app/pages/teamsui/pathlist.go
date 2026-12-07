@@ -113,7 +113,7 @@ func HiddenKindName(kind string) string {
 	case protocol.HiddenHistories:
 		return i18n.T("Shell histories")
 	case protocol.HiddenRyoku:
-		return i18n.T("Rashin and Ryoku private state")
+		return i18n.T("Ryoni and Ryoku private state")
 	case protocol.HiddenAgents:
 		return i18n.T("Other AI tools' logins and state")
 	case protocol.HiddenHost:

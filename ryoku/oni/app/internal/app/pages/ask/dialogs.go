@@ -169,7 +169,7 @@ func (d *keepDialog) layout(gtx layout.Context, e *env.Env, page *Page) {
 	if d.info.ID == "" {
 		return
 	}
-	body := i18n.T("It moves to your Ask history. Rashin still won't learn from it.")
+	body := i18n.T("It moves to your Ask history. Ryoni still won't learn from it.")
 	if d.confirm.Layout(gtx, e.Theme.Theme, i18n.T("Keep this conversation?"), body, i18n.T("Keep"), "") {
 		temporary := d.info.ID
 		e.KeepTemporary(d.info, func(kept protocol.SessionInfo) {

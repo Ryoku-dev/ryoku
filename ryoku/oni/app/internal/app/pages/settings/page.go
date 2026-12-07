@@ -99,7 +99,7 @@ func New() *Page {
 func (p *Page) OpenSection(name string) {
 	p.skills.list.Forget()
 	// the older names still lead to their section: providers and the local API moved to the Oni area
-	aliases := map[string]string{"rashin": "about", "providers": "models", "api": "models", "agent": "agents", "keyboard": "keys"}
+	aliases := map[string]string{"ryoni": "about", "providers": "models", "api": "models", "agent": "agents", "keyboard": "keys"}
 	if alias, ok := aliases[name]; ok {
 		name = alias
 	}
@@ -222,7 +222,7 @@ func sections() [sectionCount]section {
 	return [sectionCount]section{
 		{"appearance", i18n.T("Appearance"), look.Icon.Show, i18n.T("look style design lithic material adwaita fluent theme colours colors wallpaper dark light contrast tint motion gloss zoom desktop Ryoku Settings")},
 		{"keys", i18n.T("Keyboard"), look.Icon.Key, i18n.T("keys shortcuts keybinds")},
-		{"features", i18n.T("Features"), look.Icon.Features, i18n.T("optional on off compare research schedules prompts enhance writing analyze audio video share quote history search steps mind maps artifacts collections profile setup cards mcp disk care learn skills decisions rules reports tools learning Theia desktop")},
+		{"features", i18n.T("Features"), look.Icon.Features, i18n.T("optional on off compare research schedules prompts enhance writing analyze audio video share quote history search steps mind maps artifacts collections profile setup cards mcp disk care learn skills decisions rules reports tools learning")},
 		{"ask", i18n.T("Ask"), look.Icon.Ask, i18n.T("answers model auto memory habits shell approvals changes resume history minutes pick up prompts library templates snippets variables")},
 		{"agents", i18n.T("Agents"), look.Icon.Agents, i18n.T("model default thinking effort plan first approvals asking notices idle stop mcp servers tools connections")},
 		{"teams", i18n.T("Teams"), look.Icon.Teams, i18n.T("model default ledger budget spend members sandbox mail hidden secrets quiet hours notifications disk care usage storage clean free space")},

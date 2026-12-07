@@ -175,7 +175,7 @@ func (f *ModelForm) Ready(e *Env) bool {
 	}
 	info, ok := menu.Info(model)
 	return ok && info.Available && (!f.Agents || info.Tools) &&
-		(info.Provider != protocol.ProviderRashinModels || info.Tools && info.Context >= 8192 && info.Params >= 500_000_000)
+		(info.Provider != protocol.ProviderRyoniModels || info.Tools && info.Context >= 8192 && info.Params >= 500_000_000)
 }
 
 func (f *ModelForm) modelChoices(e *Env) ([]look.SelectOption, []string, int) {

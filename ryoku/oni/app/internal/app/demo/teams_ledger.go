@@ -14,7 +14,7 @@ import (
 func demoActivity(clock teamsClock) []protocol.Activity {
 	now := clock.now
 	ago := func(d time.Duration) time.Time { return now.Add(-d) }
-	you, agent, routine, rashin := protocol.InitiatorYou, protocol.InitiatorAgent, protocol.InitiatorRoutine, protocol.InitiatorRashin
+	you, agent, routine, ryoni := protocol.InitiatorYou, protocol.InitiatorAgent, protocol.InitiatorRoutine, protocol.InitiatorRyoni
 	heartbeat, coverage := i18n.T("Compare Paperclip's heartbeat with cron"), i18n.T("Find this week's coverage of Ryoku")
 	duplicates, testers := i18n.T("Group the duplicate install failure issues"), i18n.T("Draft the monthly update to the testers")
 	morning, evening, weekly, breaking := i18n.T("Morning review"), i18n.T("Evening check"), i18n.T("Weekly digest"), i18n.T("Breaking alerts")
@@ -24,29 +24,29 @@ func demoActivity(clock teamsClock) []protocol.Activity {
 	activity := []protocol.Activity{
 		{Time: ago(3 * time.Minute), Actor: "you", Action: "task.create", Target: testers, OK: true, Team: demoTeamMail, Task: "task-testers", Initiator: you, Detail: i18n.T("It waits for a free slot.")},
 		{Time: ago(13 * time.Minute), Actor: i18n.T("Curator"), Action: "approval.ask", Target: colourPiece, OK: true, Team: demoTeamNews, Task: "task-colour-piece", Initiator: agent, Detail: i18n.T("Which angle should the piece take?")},
-		{Time: ago(17 * time.Minute), Actor: "Rashin", Action: "task.start", Target: colourPiece, OK: true, Team: demoTeamNews, Task: "task-colour-piece", Initiator: rashin, Detail: i18n.Tf("%s started work on it with %s.", i18n.T("Curator"), demoPaidID)},
+		{Time: ago(17 * time.Minute), Actor: "Ryoni", Action: "task.start", Target: colourPiece, OK: true, Team: demoTeamNews, Task: "task-colour-piece", Initiator: ryoni, Detail: i18n.Tf("%s started work on it with %s.", i18n.T("Curator"), demoPaidID)},
 		{Time: ago(18 * time.Minute), Actor: "you", Action: "task.create", Target: colourPiece, OK: true, Team: demoTeamNews, Task: "task-colour-piece", Initiator: you},
 		{Time: ago(5 * time.Hour), Actor: "you", Action: "team.create", Target: i18n.T("Reading list"), OK: true, Team: demoTeamReading, Initiator: you},
-		{Time: ago(7 * time.Hour), Actor: "Rashin", Action: "task.prune", Target: i18n.T("Research desk"), OK: true, Team: demoTeamResearch, Initiator: rashin, Detail: i18n.Tf("Deleted %d finished tasks and their conversations.", 3)},
+		{Time: ago(7 * time.Hour), Actor: "Ryoni", Action: "task.prune", Target: i18n.T("Research desk"), OK: true, Team: demoTeamResearch, Initiator: ryoni, Detail: i18n.Tf("Deleted %d finished tasks and their conversations.", 3)},
 		{Time: ago(6 * time.Minute), Actor: i18n.T("Writer"), Action: "approval.ask", Target: i18n.T("Reply to Ana about the Lisbon meetup"), OK: true, Team: demoTeamMail, Task: "task-meetup", Initiator: agent, Detail: i18n.T("Send a mail to ana.ribeiro@example.org")},
-		{Time: ago(8 * time.Minute), Actor: "Rashin", Action: "task.start", Target: i18n.T("Reply to Ana about the Lisbon meetup"), OK: true, Team: demoTeamMail, Task: "task-meetup", Initiator: rashin},
+		{Time: ago(8 * time.Minute), Actor: "Ryoni", Action: "task.start", Target: i18n.T("Reply to Ana about the Lisbon meetup"), OK: true, Team: demoTeamMail, Task: "task-meetup", Initiator: ryoni},
 		{Time: ago(9 * time.Minute), Actor: i18n.T("Researcher"), Action: "task.report", Target: i18n.T("Collect how cron and systemd timers treat missed runs"), OK: true, Team: demoTeamResearch, Task: "task-heartbeat-cron", Initiator: agent, Detail: i18n.T("How cron and systemd timers treat missed runs")},
 		{Time: ago(11 * time.Minute), Actor: i18n.T("Editor"), Action: "approval.ask", Target: coverage, OK: true, Team: demoTeamResearch, Task: "task-coverage", Initiator: agent, Detail: i18n.T("Let Research desk send NEWS_API_KEY to newsapi.org")},
-		{Time: ago(14 * time.Minute), Actor: "Rashin", Action: "task.start", Target: coverage, OK: true, Team: demoTeamResearch, Task: "task-coverage", Initiator: rashin},
+		{Time: ago(14 * time.Minute), Actor: "Ryoni", Action: "task.start", Target: coverage, OK: true, Team: demoTeamResearch, Task: "task-coverage", Initiator: ryoni},
 		{Time: ago(15 * time.Minute), Actor: "you", Action: "task.create", Target: coverage, OK: true, Team: demoTeamResearch, Task: "task-coverage", Initiator: you},
 		{Time: ago(22 * time.Minute), Actor: i18n.T("Editor"), Action: "task.delegate", Target: i18n.T("Read how Paperclip's heartbeat works"), OK: true, Team: demoTeamResearch, Task: "task-heartbeat", Initiator: agent, Detail: i18n.T("Handed to the Researcher.")},
 		{Time: ago(23 * time.Minute), Actor: i18n.T("Editor"), Action: "task.delegate", Target: i18n.T("Collect how cron and systemd timers treat missed runs"), OK: true, Team: demoTeamResearch, Task: "task-heartbeat", Initiator: agent, Detail: i18n.T("Handed to the Researcher.")},
-		{Time: ago(25 * time.Minute), Actor: "Rashin", Action: "task.start", Target: heartbeat, OK: true, Team: demoTeamResearch, Task: "task-heartbeat", Initiator: rashin},
+		{Time: ago(25 * time.Minute), Actor: "Ryoni", Action: "task.start", Target: heartbeat, OK: true, Team: demoTeamResearch, Task: "task-heartbeat", Initiator: ryoni},
 		{Time: ago(26 * time.Minute), Actor: "you", Action: "task.create", Target: heartbeat, OK: true, Team: demoTeamResearch, Task: "task-heartbeat", Initiator: you},
-		{Time: ago(35 * time.Minute), Actor: "Rashin", Action: "task.start", Target: duplicates, OK: true, Team: demoTeamRepo, Task: "task-duplicates", Initiator: rashin},
+		{Time: ago(35 * time.Minute), Actor: "Ryoni", Action: "task.start", Target: duplicates, OK: true, Team: demoTeamRepo, Task: "task-duplicates", Initiator: ryoni},
 		{Time: ago(36 * time.Minute), Actor: "you", Action: "task.create", Target: duplicates, OK: true, Team: demoTeamRepo, Task: "task-duplicates", Initiator: you},
 		{Time: ago(40 * time.Minute), Actor: i18n.T("Curator"), Action: "key.request", Target: "MASTODON_TOKEN", OK: true, Team: demoTeamNews, Task: "task-mastodon", Initiator: agent, Unwatched: true, Detail: i18n.T("Asked for a token that reads your bookmarks at mastodon.social.")},
-		{Time: ago(2 * time.Hour), Actor: "Rashin", Action: "budget.stop", Target: i18n.T("Release notes"), OK: true, Team: demoTeamRelease, Initiator: rashin, Unwatched: true, Detail: i18n.T("It reached its limit of 1,000,000 tokens this month and paused.")},
-		{Time: ago(2*time.Hour - time.Second), Actor: "Rashin", Action: "task.stop", Target: release, OK: true, Team: demoTeamRelease, Task: "task-release", Initiator: rashin, Unwatched: true, Detail: i18n.T("The team reached its spending limit.")},
-		{Time: ago(2*time.Hour - 2*time.Second), Actor: "Rashin", Action: "approval.ask", Target: i18n.T("Release notes"), OK: true, Team: demoTeamRelease, Initiator: rashin, Unwatched: true, Detail: i18n.T("Release notes reached its spending limit")},
+		{Time: ago(2 * time.Hour), Actor: "Ryoni", Action: "budget.stop", Target: i18n.T("Release notes"), OK: true, Team: demoTeamRelease, Initiator: ryoni, Unwatched: true, Detail: i18n.T("It reached its limit of 1,000,000 tokens this month and paused.")},
+		{Time: ago(2*time.Hour - time.Second), Actor: "Ryoni", Action: "task.stop", Target: release, OK: true, Team: demoTeamRelease, Task: "task-release", Initiator: ryoni, Unwatched: true, Detail: i18n.T("The team reached its spending limit.")},
+		{Time: ago(2*time.Hour - 2*time.Second), Actor: "Ryoni", Action: "approval.ask", Target: i18n.T("Release notes"), OK: true, Team: demoTeamRelease, Initiator: ryoni, Unwatched: true, Detail: i18n.T("Release notes reached its spending limit")},
 		{Time: ago(3 * time.Hour), Actor: "you", Action: "task.create", Target: release, OK: true, Team: demoTeamRelease, Task: "task-release", Initiator: you},
-		{Time: ago(4*time.Hour + 10*time.Minute), Actor: "Rashin", Action: "budget.warn", Target: i18n.T("News digest"), OK: true, Team: demoTeamNews, Initiator: rashin, Unwatched: true, Detail: i18n.T("It used 80 percent of its 1,500,000 tokens this month.")},
-		{Time: clock.breaking.Add(3*time.Minute + time.Second), Actor: "Rashin", Action: "routine.off", Target: breaking, Team: demoTeamNews, Task: "task-breaking", Initiator: rashin, Unwatched: true, Detail: i18n.T("Turned off after five failed runs in a row.")},
+		{Time: ago(4*time.Hour + 10*time.Minute), Actor: "Ryoni", Action: "budget.warn", Target: i18n.T("News digest"), OK: true, Team: demoTeamNews, Initiator: ryoni, Unwatched: true, Detail: i18n.T("It used 80 percent of its 1,500,000 tokens this month.")},
+		{Time: clock.breaking.Add(3*time.Minute + time.Second), Actor: "Ryoni", Action: "routine.off", Target: breaking, Team: demoTeamNews, Task: "task-breaking", Initiator: ryoni, Unwatched: true, Detail: i18n.T("Turned off after five failed runs in a row.")},
 		{Time: clock.breaking.Add(3 * time.Minute), Actor: i18n.T("Reader"), Action: "task.block", Target: breaking, Team: demoTeamNews, Task: "task-breaking", Initiator: agent, Unwatched: true, Detail: i18n.T("newsapi.org answered 429 Too Many Requests.")},
 		{Time: clock.breaking.Add(2 * time.Minute), Actor: i18n.T("Reader"), Action: "key.use", Target: "NEWS_API_KEY", Team: demoTeamNews, Task: "task-breaking", Initiator: agent, Unwatched: true, Detail: i18n.T("Sent NEWS_API_KEY to newsapi.org; it answered 429.")},
 		{Time: clock.breaking, Actor: breaking, Action: "routine.fire", Target: breaking, OK: true, Team: demoTeamNews, Task: "task-breaking", Initiator: routine, Unwatched: true},
@@ -69,7 +69,7 @@ func demoActivity(clock teamsClock) []protocol.Activity {
 		{Time: clock.previousMorning.Add(8 * time.Minute), Actor: i18n.T("Reviewer"), Action: "approval.ask", Target: i18n.T("Comment on PR #409 asking for a rebase"), OK: true, Team: demoTeamRepo, Task: "task-review-previous", Initiator: agent, Unwatched: true},
 		{Time: clock.evening.Add(12 * time.Minute), Actor: i18n.T("Caretaker"), Action: "task.report", Target: evening, OK: true, Team: demoTeamSystem, Task: "task-evening", Initiator: agent, Unwatched: true, Detail: i18n.Tf("Nothing new: %s", i18n.T("Nothing needs you tonight"))},
 		{Time: clock.evening, Actor: evening, Action: "routine.fire", Target: evening, OK: true, Team: demoTeamSystem, Task: "task-evening", Initiator: routine, Unwatched: true},
-		{Time: ago(4 * 24 * time.Hour), Actor: "Rashin", Action: "approval.expire", Target: i18n.T("Send a mail to press@example.org"), OK: true, Team: demoTeamMail, Initiator: rashin, Unwatched: true, Detail: i18n.T("Nobody answered within a day.")},
+		{Time: ago(4 * 24 * time.Hour), Actor: "Ryoni", Action: "approval.expire", Target: i18n.T("Send a mail to press@example.org"), OK: true, Team: demoTeamMail, Initiator: ryoni, Unwatched: true, Detail: i18n.T("Nobody answered within a day.")},
 		{Time: ago(5 * 24 * time.Hour), Actor: "you", Action: "team.update", Target: i18n.T("Release notes"), OK: true, Team: demoTeamRelease, Initiator: you, Detail: i18n.T("Set its spending limit to 1,000,000 tokens a month.")},
 		{Time: ago(6 * 24 * time.Hour), Actor: "you", Action: "routine.create", Target: breaking, OK: true, Team: demoTeamNews, Initiator: you, Detail: i18n.T("Runs every hour at :15.")},
 	}

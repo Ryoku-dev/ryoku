@@ -1,9 +1,8 @@
-// Package conn keeps the Rashin app subscribed across daemon restarts.
+// Package conn keeps the app's pages subscribed across daemon restarts.
 package conn
 
 import (
 	"context"
-	"errors"
 	"sync"
 	"time"
 
@@ -27,11 +26,6 @@ type Client struct {
 	wake    chan struct{}
 	watchMu sync.Mutex
 	watches map[string]int
-}
-
-// New starts reconnecting immediately.
-func New(store *state.Store) *Client {
-	return NewOptions(store, client.Options{Client: protocol.ClientApp, Start: true})
 }
 
 // NewOptions starts a client with caller-selected dial options for demos and tests.
@@ -182,11 +176,7 @@ func (c *Client) run() {
 		connection, err := client.Dial(dialCtx, c.options)
 		cancel()
 		if err != nil {
-			if errors.Is(err, client.ErrDisabled) {
-				c.store.SetConnection(state.Off)
-			} else {
-				c.store.SetConnection(state.Unreachable)
-			}
+			c.store.SetConnection(state.Unreachable)
 			if !c.waitRetry() {
 				return
 			}

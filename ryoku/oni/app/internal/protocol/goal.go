@@ -3,13 +3,13 @@ package protocol
 import "time"
 
 // Goal is an objective an Agent session keeps working toward: after each
-// turn Rashin sends the agent on until it reports the goal done or blocked,
+// turn Ryoni sends the agent on until it reports the goal done or blocked,
 // the turn or token budget runs out, or the user pauses or stops it.
 type Goal struct {
 	Objective string `json:"objective"`
 	// Status is active, paused, done, blocked or stopped.
 	Status string `json:"status"`
-	// Reason is the agent's summary when it ended the goal, or why Rashin
+	// Reason is the agent's summary when it ended the goal, or why Ryoni
 	// paused or stopped it.
 	Reason string `json:"reason,omitempty"`
 	// Turns counts the turns run toward it, MaxTurns is the budget.

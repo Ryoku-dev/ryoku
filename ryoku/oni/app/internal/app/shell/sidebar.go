@@ -78,9 +78,6 @@ func (item destination) crumb() string {
 	return look.Crumb(item.group.label(), item.label)
 }
 
-// oniMark is Oni's sign, the kanji for oni, which its destination wears for an icon
-const oniMark = "鬼"
-
 const destinationCount = 11
 
 // every destination in navTabs' order, the ones Ctrl 1 to 9 reach first
@@ -96,7 +93,7 @@ func destinations() [destinationCount]destination {
 		{protocol.TabRoutines, i18n.T("Routines"), "Ctrl 8", groupTeams, look.Icon.Routine, look.IconFill.Routine, ""},
 		{protocol.TabDreams, i18n.T("Dreams"), "Ctrl 9", groupTeams, look.Icon.Dreams, look.IconFill.Dreams, ""},
 		{protocol.TabActivity, i18n.T("Ledger"), "", groupTeams, look.Icon.Activity, look.IconFill.Activity, ""},
-		{env.TabOni, i18n.T("Oni"), "", groupOni, look.Icon.Oni, look.Icon.Oni, oniMark},
+		{env.TabOni, i18n.T("Oni"), "", groupOni, look.Icon.Oni, look.Icon.Oni, look.OniSign},
 	}
 }
 
@@ -530,7 +527,7 @@ func drawNavRow(gtx layout.Context, th *look.Theme, row *navRow, fold float32, c
 	rail := gtx.Dp(look.SidebarRail) - 2*gtx.Dp(sideInset)
 	x := gtx.Dp(look.SideInset) + int(float32((rail-glyph)/2-gtx.Dp(look.SideInset))*fold+.5)
 	if content.mark != "" {
-		placeMark(gtx, th, content.mark, image.Rect(x, (size.Y-glyph)/2, x+glyph, (size.Y+glyph)/2), mark)
+		look.PlaceSign(gtx, th, content.mark, image.Rect(x, (size.Y-glyph)/2, x+glyph, (size.Y+glyph)/2), mark)
 	} else {
 		look.PlaceIcon(gtx, content.icon, image.Pt(x, (size.Y-glyph)/2), 20, mark)
 	}
@@ -572,18 +569,4 @@ func drawTrailingText(gtx layout.Context, th *look.Theme, width int, value strin
 	offset.Pop()
 	opacity.Pop()
 	return dimensions.Size.X + gtx.Dp(8)
-}
-
-// placeMark sets a sign in type, centred in the square an icon would take
-func placeMark(gtx layout.Context, th *look.Theme, mark string, box image.Rectangle, ink color.NRGBA) {
-	style := look.TextStyle{Face: th.T.Mono.Face, Size: unit.Sp(gtx.Metric.PxToSp(box.Dx()) * .9)}
-	style.Line = style.Size
-	record := op.Record(gtx.Ops)
-	measure := gtx
-	measure.Constraints = layout.Constraints{Max: image.Pt(box.Dx()*2, box.Dy()*2)}
-	drawn := kit.RawText(th.Theme, style, ink, mark)(measure)
-	call := record.Stop()
-	offset := op.Offset(image.Pt(box.Min.X+(box.Dx()-drawn.Size.X)/2, box.Min.Y+(box.Dy()-drawn.Size.Y)/2)).Push(gtx.Ops)
-	call.Add(gtx.Ops)
-	offset.Pop()
 }

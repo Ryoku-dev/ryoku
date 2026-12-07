@@ -187,7 +187,7 @@ func (d *forgetDialog) layout(gtx layout.Context, e *env.Env, page *pageState) {
 	if d.project.ID == "" {
 		return
 	}
-	body := i18n.Tf("Rashin stops tracking %s. Its files, its repository and its worktrees stay on disk.", d.project.Name)
+	body := i18n.Tf("Ryoni stops tracking %s. Its files, its repository and its worktrees stay on disk.", d.project.Name)
 	if d.confirm.Layout(gtx, e.Theme.Theme, i18n.T("Forget this project?"), body, i18n.T("Forget"), "") {
 		id := d.project.ID
 		e.Call(protocol.MProjectsRemove, protocol.ProjectRef{Project: id}, new(protocol.Empty), func(err error) {

@@ -12,8 +12,8 @@ import (
 
 // validateLocal keeps one usable address for every addressed local provider:
 // a missing or unusable one falls back to the default, and unknown ids are
-// dropped. Rashin's own models get sane values: a light model the gateway
-// cannot route and a binary path that is not absolute are cleared. Whether
+// dropped. Ryoni's own models get sane values: a light model the model
+// router cannot route and a binary path that is not absolute are cleared. Whether
 // the binary still runs is checked when the router starts, so a file that is
 // briefly gone does not lose the setting.
 func validateLocal(p *protocol.ProvidersSettings, d protocol.ProvidersSettings) {
@@ -53,14 +53,14 @@ func validateLocal(p *protocol.ProvidersSettings, d protocol.ProvidersSettings) 
 
 // checkLocal refuses a patch that names an unknown or unaddressed local
 // provider, gives one an address off this computer and the local network,
-// points Rashin's llama-server at something that is not an executable file,
-// or names a light model the gateway cannot route. The binary is checked only
+// points Ryoni's llama-server at something that is not an executable file,
+// or names a light model the model router cannot route. The binary is checked only
 // when the patch changes it from cur, so a binary that went away later does
 // not block every other setting.
 func checkLocal(p, cur protocol.ProvidersSettings) error {
 	for id, address := range p.Local {
 		if !slices.Contains(protocol.AddressedLocalProviders, id) {
-			return protocol.Errorf(protocol.CodeBadRequest, "%s", i18n.Tf("Rashin knows no local provider %s.", id))
+			return protocol.Errorf(protocol.CodeBadRequest, "%s", i18n.Tf("Ryoni knows no local provider %s.", id))
 		}
 		if _, ok := protocol.ParseLocalAddress(address); !ok {
 			return protocol.Errorf(protocol.CodeBadRequest, "%s", i18n.Tf("Use an address on this computer or your local network, such as %s.", protocol.DefaultLocalAddresses()[id]))

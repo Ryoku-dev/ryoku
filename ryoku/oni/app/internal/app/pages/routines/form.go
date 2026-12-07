@@ -25,7 +25,7 @@ func (ed *editor) layoutForm(gtx layout.Context, e *env.Env, snapshot state.Snap
 		switch ed.kindValue {
 		case protocol.RoutineAsk:
 			ed.brief.Label = i18n.T("Question")
-			ed.brief.Placeholder = i18n.T("What should Rashin answer each time?")
+			ed.brief.Placeholder = i18n.T("What should Ryoni answer each time?")
 			ed.brief.Help = i18n.T("Each run opens a new Ask conversation and tells you when it is ready.")
 		case protocol.RoutineDream:
 			ed.brief.Label = i18n.T("Dream statement")

@@ -114,7 +114,7 @@ func (s *decisionsSection) layout(gtx layout.Context, e *env.Env) layout.Dimensi
 			})
 		}
 	}
-	return rowList(gtx, th, i18n.T("Decisions Rashin learns from project work are listed here."), rows)
+	return rowList(gtx, th, i18n.T("Decisions Ryoni learns from project work are listed here."), rows)
 }
 
 func (s *decisionsSection) remove(e *env.Env, project string, item decision) {

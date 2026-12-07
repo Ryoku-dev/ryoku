@@ -12,7 +12,7 @@ import (
 	"ryoku/oni/app/internal/protocol"
 )
 
-// the sizes a window opened from here takes in front of a floating Rashin
+// the sizes a window opened from here takes in front of a floating Ryoni
 var (
 	terminalFront = image.Pt(900, 560)
 	filesFront    = image.Pt(1100, 700)
@@ -25,7 +25,7 @@ func (e *Env) Open(target string) {
 	}
 	request := desktop.LaunchRequest{Name: "xdg-open", Args: []string{target}}
 	if strings.Contains(target, "://") {
-		// a browser keeps its own window and place, so a floating Rashin only says the page went there
+		// a browser keeps its own window and place, so a floating Ryoni only says the page went there
 		request.Hidden = func() { e.Notify(i18n.T("Opened in your browser")) }
 	} else {
 		request.Front = filesFront

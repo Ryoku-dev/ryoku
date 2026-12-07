@@ -1,14 +1,11 @@
 package settings
 
 import (
-	"image"
-
 	"gioui.org/layout"
 
 	"github.com/ryoku-dev/ryoku/docs/lithic/library/go/kit"
 	"ryoku-i18n"
 
-	"ryoku/oni/app/internal/app/desktop"
 	"ryoku/oni/app/internal/app/env"
 	"ryoku/oni/app/internal/app/look"
 	"ryoku/oni/app/internal/protocol"
@@ -17,7 +14,6 @@ import (
 type featuresPanel struct {
 	toggles [24]kit.Toggle
 	on, off kit.Plaque
-	theia   kit.Plaque
 }
 
 type appFeature struct {
@@ -33,7 +29,7 @@ func appFeatures() [24]appFeature {
 		{"audio", i18n.T("Audio files"), i18n.T("A transcript and summary of a recording")},
 		{"video", i18n.T("Video links"), i18n.T("A summary of a video with its key moments")},
 		{"history", i18n.T("Star and archive"), i18n.T("Keep favourite conversations on top, tuck old ones away")},
-		{"searchsteps", i18n.T("Search steps"), i18n.T("What Rashin searched and read while it answers")},
+		{"searchsteps", i18n.T("Search steps"), i18n.T("What Ryoni searched and read while it answers")},
 		{"compare", i18n.T("Compare models"), i18n.T("Two or three models answer the same question side by side")},
 		{"share", i18n.T("Share as a picture"), i18n.T("Turn an answer into a picture to send anywhere")},
 		{"quote", i18n.T("Ask again about a picture"), i18n.T("Put a picture from a conversation back into your question")},
@@ -124,19 +120,5 @@ func (p *Page) featuresBlocks(gtx layout.Context, e *env.Env, blocks []layout.Wi
 		}
 		blocks = spacedBlocks(th, blocks, group(th, category.title, "", rows, nil))
 	}
-	b.theia.Kind, b.theia.Small, b.theia.Label, b.theia.Icon = kit.PlaqueQuiet, true, i18n.T("Open Theia settings"), look.Icon.OpenInNew
-	theia := []look.Setting{{
-		Title: i18n.T("Theia"), Detail: i18n.T("The tools that appear when you point at the screen or highlight text"),
-		Control: func(gtx layout.Context) layout.Dimensions {
-			if b.theia.Clicked(gtx) && e.Desktop.Launch != nil {
-				e.Desktop.Launch(desktop.LaunchRequest{Name: "ryoku-shell", Args: []string{"hub", "open", "rashin/theia-on"}, Front: image.Pt(1100, 820)}, func(err error) {
-					if err != nil {
-						e.Notify(err.Error())
-					}
-				})
-			}
-			return b.theia.Layout(gtx, th.Theme)
-		},
-	}}
-	return spacedBlocks(th, blocks, group(th, i18n.T("Desktop"), "", theia, nil))
+	return blocks
 }

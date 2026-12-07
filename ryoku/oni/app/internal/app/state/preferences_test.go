@@ -25,32 +25,41 @@ func TestAppPreferencesPersistTheFrame(t *testing.T) {
 	}
 }
 
-// A file written while Rashin kept its own look still opens the window where
-// it was; the old look and harness keys are dropped by the next save.
-func TestAppPreferencesFromBeforeTheDesktopLookStillOpen(t *testing.T) {
+// The file the app wrote while it was called Rashin, and kept its own look,
+// still opens the window where it was; the next save writes the app's own
+// file without the old look and harness keys, the old file stays, and from
+// then on the app's own file is the one read.
+func TestAppPreferencesUnderTheOldNameStillOpenTheWindow(t *testing.T) {
 	root := t.TempDir()
 	t.Setenv("XDG_STATE_HOME", filepath.Join(root, "state"))
-	path := paths.AppState()
-	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
+	legacy := paths.LegacyAppState()
+	if err := os.MkdirAll(filepath.Dir(legacy), 0o700); err != nil {
 		t.Fatal(err)
 	}
 	old := `{"width":1400,"height":900,"zoomPercent":120,"reduceMotion":true,"colours":"wallpaper","contrast":"high","tint":"medium","agentModels":{"codex":"gpt-5.6"}}`
-	if err := os.WriteFile(path, []byte(old), 0o600); err != nil {
+	if err := os.WriteFile(legacy, []byte(old), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	got := LoadAppPreferences()
 	if got.Width != 1400 || got.Height != 900 || got.ZoomPercent != 120 {
-		t.Fatalf("an old file opened at %dx%d zoom %d, want 1400x900 zoom 120", got.Width, got.Height, got.ZoomPercent)
+		t.Fatalf("the old file opened at %dx%d zoom %d, want 1400x900 zoom 120", got.Width, got.Height, got.ZoomPercent)
 	}
+	got.ZoomPercent = 90
 	if err := SaveAppPreferences(got); err != nil {
 		t.Fatal(err)
 	}
-	saved, err := os.ReadFile(path)
+	saved, err := os.ReadFile(paths.AppState())
 	if err != nil {
 		t.Fatal(err)
 	}
-	if want := `{"width":1400,"height":900,"zoomPercent":120}`; string(saved) != want {
+	if want := `{"width":1400,"height":900,"zoomPercent":90}`; string(saved) != want {
 		t.Fatalf("saved %s, want %s", saved, want)
+	}
+	if kept, err := os.ReadFile(legacy); err != nil || string(kept) != old {
+		t.Fatalf("the old file became %q, %v", kept, err)
+	}
+	if again := LoadAppPreferences(); again.ZoomPercent != 90 {
+		t.Fatalf("after a save the window opens at zoom %d, want the saved 90", again.ZoomPercent)
 	}
 }
 

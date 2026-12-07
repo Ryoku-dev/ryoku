@@ -79,7 +79,7 @@ func (k *skillsSection) layout(e *env.Env, snapshot appstate.Snapshot, team prot
 		body := func(gtx layout.Context) layout.Dimensions {
 			switch {
 			case k.list.Problem() != "":
-				return look.Paragraph(th, th.T.Detail, th.R.Jasper, i18n.Tf("Rashin could not list its skills: %s", k.list.Problem()))(gtx)
+				return look.Paragraph(th, th.T.Detail, th.R.Jasper, i18n.Tf("Ryoni could not list its skills: %s", k.list.Problem()))(gtx)
 			case !ready:
 				return look.SkeletonRows(gtx, th, 4, true)
 			default:

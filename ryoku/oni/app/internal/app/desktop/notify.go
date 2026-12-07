@@ -12,7 +12,7 @@ const (
 	notifyPath      = "/org/freedesktop/Notifications"
 	notifyInterface = "org.freedesktop.Notifications"
 	// the desktop file the notification service takes the app's name and icon from
-	desktopEntry = "dev.ryoku.rashin"
+	desktopEntry = "dev.ryoku.oni"
 )
 
 type Notice struct {
@@ -52,7 +52,7 @@ func (n *Notifier) Post(ctx context.Context, notice Notice) error {
 	hints := map[string]dbus.Variant{"desktop-entry": dbus.MakeVariant(desktopEntry)}
 	// -1 leaves how long it stays to the notification service
 	call := n.conn.Object(notifyName, notifyPath).CallWithContext(ctx, notifyInterface+".Notify", 0,
-		"Rashin", replaces, desktopEntry, notice.Title, notice.Body, []string{"default", "Open"}, hints, int32(-1))
+		"Ryoni", replaces, desktopEntry, notice.Title, notice.Body, []string{"default", "Open"}, hints, int32(-1))
 	var id uint32
 	if err := call.Store(&id); err != nil {
 		return err

@@ -23,15 +23,15 @@ func (s *server) callAgentInfra(method string, raw json.RawMessage) (any, bool, 
 		d.loaded = true
 		d.servers = []protocol.MCPServerInfo{
 			{ID: "demo-files", Name: "Project files", Type: "stdio", Command: "mcp-files", Args: []string{"serve"}, Enabled: true, State: "ready", Tools: 8},
-			{ID: "demo-notes", Name: "Notes", Type: "http", URL: "https://notes.example/mcp", Enabled: true, State: "needs-signin", HeaderNames: []string{"X-Workspace"}, OAuth: &protocol.MCPOAuth{ClientID: "rashin", AuthURL: "https://notes.example/authorize", TokenURL: "https://notes.example/token", Scopes: "notes.read"}},
+			{ID: "demo-notes", Name: "Notes", Type: "http", URL: "https://notes.example/mcp", Enabled: true, State: "needs-signin", HeaderNames: []string{"X-Workspace"}, OAuth: &protocol.MCPOAuth{ClientID: "ryoni", AuthURL: "https://notes.example/authorize", TokenURL: "https://notes.example/token", Scopes: "notes.read"}},
 			{ID: "demo-off", Name: "Reading list", Type: "sse", URL: "https://reading.example/sse", State: "off"},
 		}
 		const gib = 1024 * 1024 * 1024
 		d.usage = protocol.DiskUsage{Free: 4 * gib, Total: 512 * gib, Measured: time.Date(2026, 11, 18, 12, 0, 0, 0, time.UTC), Items: []protocol.DiskItem{
 			{ID: "teams", Name: "Team folders", Bytes: 3 * gib}, {ID: "dreams", Name: "Dream folders", Bytes: 2 * gib},
 			{ID: "models", Name: "Local models", Bytes: gib},
-			{ID: "logs", Name: "Ended session logs", Bytes: gib / 4, Cleanable: true, Plan: "demo-logs", Files: []protocol.DiskFile{{Path: "/home/demo/.local/state/ryoku/rashin/sessions/agent-finished/events.jsonl", Bytes: gib / 4}}},
-			{ID: "cache", Name: "Model cache", Bytes: gib / 8, Cleanable: true, Plan: "demo-cache", Files: []protocol.DiskFile{{Path: "/home/demo/.local/share/ryoku/rashin/models/partial.gguf", Bytes: gib / 8}}},
+			{ID: "logs", Name: "Ended session logs", Bytes: gib / 4, Cleanable: true, Plan: "demo-logs", Files: []protocol.DiskFile{{Path: "/home/demo/.local/state/ryoku/ryoni/sessions/agent-finished/events.jsonl", Bytes: gib / 4}}},
+			{ID: "cache", Name: "Model cache", Bytes: gib / 8, Cleanable: true, Plan: "demo-cache", Files: []protocol.DiskFile{{Path: "/home/demo/.local/share/ryoku/ryoni/models/partial.gguf", Bytes: gib / 8}}},
 		}}
 	}
 	switch method {

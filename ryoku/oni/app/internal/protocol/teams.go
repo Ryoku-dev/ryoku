@@ -105,13 +105,13 @@ const (
 	EngineOptionValueMax = 200
 )
 
-// IsRoute reports whether model is one of the routes the gateway always
+// IsRoute reports whether model is one of the routes the model router always
 // accepts: RouteAuto, RouteFast or RouteSmart.
 func IsRoute(model string) bool {
 	return model == RouteAuto || model == RouteFast || model == RouteSmart
 }
 
-// ValidModel reports whether model names something the gateway can route: a
+// ValidModel reports whether model names something the model router can route: a
 // route, or provider/model with both parts present. It is the one rule for
 // every model setting (Ask, Agents, light work, teams).
 func ValidModel(model string) bool {
@@ -177,7 +177,7 @@ func ResolveEngine(member Member, settings Settings) (model string, options map[
 	return model, options
 }
 
-// TeamTools are the abilities Rashin grants a team beyond file and shell
+// TeamTools are the abilities Ryoni grants a team beyond file and shell
 // work in its folder.
 type TeamTools struct {
 	// Screen lets its agents use a hidden screen of their own without being
@@ -708,7 +708,7 @@ type Approval struct {
 	Created  time.Time          `json:"created"`
 	Decided  *time.Time         `json:"decided,omitempty"`
 	Expires  time.Time          `json:"expires"`
-	// Unwatched marks an approval asked while no Rashin window was open.
+	// Unwatched marks an approval asked while no Ryoni window was open.
 	Unwatched bool `json:"unwatched,omitempty"`
 }
 
@@ -741,7 +741,7 @@ const (
 	InitiatorYou     = "you"
 	InitiatorRoutine = "routine"
 	InitiatorAgent   = "agent"
-	InitiatorRashin  = "rashin"
+	InitiatorRyoni   = "ryoni"
 )
 
 // Activity filters for teams.activity.
@@ -798,7 +798,7 @@ type TeamSpend struct {
 	Routines []NamedSpend `json:"routines,omitempty"`
 	Teams    []NamedSpend `json:"teams,omitempty"`
 	// Engines is the spend by the model tasks ran on: ID is the model id the
-	// gateway answered with (provider/model); Name is left for the app to
+	// model router answered with (provider/model); Name is left for the app to
 	// word.
 	Engines []NamedSpend `json:"engines,omitempty"`
 	// Estimated is set when a provider did not report some of its tokens.

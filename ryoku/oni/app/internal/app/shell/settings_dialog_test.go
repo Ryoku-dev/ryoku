@@ -54,7 +54,7 @@ func TestSettingsCategoriesScrollIndependently(t *testing.T) {
 		t.Fatal("Features content leaks into the About category")
 	}
 	s.click("Features")
-	s.scrollToFeatureControl("Open Theia settings")
+	s.scrollToFeatureControl("Tool reports")
 	s.click("Appearance")
 	if row, shown := s.named("Style"); !shown || row.Desc.Bounds.Min.Y < 0 || row.Desc.Bounds.Max.Y > s.size.Y {
 		t.Fatal("opening Appearance inherited the previous category's scroll position")

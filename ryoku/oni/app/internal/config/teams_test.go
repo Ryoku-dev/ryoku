@@ -3,7 +3,6 @@ package config
 import (
 	"encoding/json"
 	"errors"
-	"os"
 	"path/filepath"
 	"slices"
 	"testing"
@@ -12,35 +11,18 @@ import (
 	"ryoku/oni/app/internal/protocol"
 )
 
-func writeConfig(t *testing.T, text string) {
+// roundTrip is s as a reader of the wire takes it after it was sent
+func roundTrip(t *testing.T, s protocol.Settings) protocol.Settings {
 	t.Helper()
-	if err := os.MkdirAll(filepath.Dir(paths.ConfigFile()), 0o700); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(paths.ConfigFile(), []byte(text), 0o600); err != nil {
-		t.Fatal(err)
-	}
-}
-
-func saveAndLoad(t *testing.T, s protocol.Settings) protocol.Settings {
-	t.Helper()
-	if err := Save(s); err != nil {
-		t.Fatal(err)
-	}
-	loaded, err := Load()
+	data, err := json.Marshal(s)
 	if err != nil {
 		t.Fatal(err)
 	}
-	return loaded
+	return validated(t, string(data))
 }
 
-func TestTeamsSettingsAFileNeverNamedTakeTheirDefaults(t *testing.T) {
-	isolateConfig(t)
-	writeConfig(t, `{"version":2,"teams":{"maxRunning":4}}`)
-	settings, err := Load()
-	if err != nil {
-		t.Fatal(err)
-	}
+func TestTeamsSettingsSentWithoutAValueTakeTheirDefaults(t *testing.T) {
+	settings := validated(t, `{"teams":{"maxRunning":4}}`)
 	teams := settings.Teams
 	if teams.MaxRunning != 4 || teams.PerTeam != protocol.DefaultTeamsPerTeam || !teams.RoutinesWake || teams.ApprovalHours != protocol.DefaultApprovalHours {
 		t.Fatalf("teams = %+v", teams)
@@ -67,8 +49,8 @@ func TestRoutinesWakeTurnedOffStaysOff(t *testing.T) {
 	if next.Teams.RoutinesWake {
 		t.Fatal("the patch left routinesWake on")
 	}
-	if loaded := saveAndLoad(t, next); loaded.Teams.RoutinesWake {
-		t.Fatal("routinesWake came back on after a save and a load")
+	if loaded := roundTrip(t, next); loaded.Teams.RoutinesWake {
+		t.Fatal("routinesWake came back on after a trip over the wire")
 	}
 	again, err := Merge(next, json.RawMessage(`{"teams":{"maxRunning":2}}`))
 	if err != nil {
@@ -79,14 +61,14 @@ func TestRoutinesWakeTurnedOffStaysOff(t *testing.T) {
 	}
 }
 
-func TestNoTimeLimitForNewTeamsSurvivesASave(t *testing.T) {
+func TestNoTimeLimitForNewTeamsSurvivesTheWire(t *testing.T) {
 	isolateConfig(t)
 	next, err := Merge(Defaults(), json.RawMessage(`{"teams":{"defaults":{"budget":{"taskMinutes":0}}}}`))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if loaded := saveAndLoad(t, next); loaded.Teams.Defaults.Budget.TaskMinutes != 0 {
-		t.Fatalf("minutes per task after a save and a load = %d", loaded.Teams.Defaults.Budget.TaskMinutes)
+	if loaded := roundTrip(t, next); loaded.Teams.Defaults.Budget.TaskMinutes != 0 {
+		t.Fatalf("minutes per task after a trip over the wire = %d", loaded.Teams.Defaults.Budget.TaskMinutes)
 	}
 }
 
@@ -146,7 +128,7 @@ func TestHiddenPathsAreKeptShortAndAnEmptyListSurvives(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if loaded := saveAndLoad(t, empty); loaded.Teams.Hidden == nil || len(loaded.Teams.Hidden) != 0 {
+	if loaded := roundTrip(t, empty); loaded.Teams.Hidden == nil || len(loaded.Teams.Hidden) != 0 {
 		t.Fatalf("an emptied list came back as %#v", loaded.Teams.Hidden)
 	}
 	reset, err := Merge(empty, json.RawMessage(`{"teams":{"hidden":null}}`))

@@ -1,4 +1,4 @@
-// Package memory is the Memory page: everything Rashin remembers as a list,
+// Package memory is the Memory page: everything Ryoni remembers as a list,
 // with the memory picked open beside it to read, change, pin or forget.
 package memory
 

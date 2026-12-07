@@ -101,21 +101,21 @@ func released(actions []Action) bool {
 	return false
 }
 
-const styledLine = "Set the port with rashin api on and read /etc/rashin/api.conf."
+const styledLine = "Set the port with ryoni api on and read /etc/ryoni/api.conf."
 
 func styledAnswer(t *testing.T) *conversation {
-	return answered(t, "Set the **port** with `rashin api on` and read /etc/rashin/api.conf.\n\nA plain closing line.")
+	return answered(t, "Set the **port** with `ryoni api on` and read /etc/ryoni/api.conf.\n\nA plain closing line.")
 }
 
 // A paragraph with a mark in it used to be the one kind of text in an answer
 // that could not be selected.
 func TestDraggingOverAStyledParagraphMarksItsWordsForCopying(t *testing.T) {
 	c := styledAnswer(t)
-	c.drag(c.before(t, styledLine, 4), c.before(t, styledLine, 31))
-	if marked := c.view.state.markedText(); marked != "the port with rashin api on" {
+	c.drag(c.before(t, styledLine, 4), c.before(t, styledLine, 30))
+	if marked := c.view.state.markedText(); marked != "the port with ryoni api on" {
 		t.Fatalf("a drag over the paragraph marked %q", marked)
 	}
-	if copied := c.copied(); copied != "the port with rashin api on" {
+	if copied := c.copied(); copied != "the port with ryoni api on" {
 		t.Fatalf("Ctrl+C copied %q", copied)
 	}
 	if released(c.view.Actions()) {
@@ -126,11 +126,11 @@ func TestDraggingOverAStyledParagraphMarksItsWordsForCopying(t *testing.T) {
 func TestASecondPressTakesACommandWholeAndAPathWhole(t *testing.T) {
 	c := styledAnswer(t)
 	c.press(c.before(t, styledLine, 27), 2)
-	if marked := c.view.state.markedText(); marked != "rashin api on" {
+	if marked := c.view.state.markedText(); marked != "ryoni api on" {
 		t.Fatalf("a second press inside the code marked %q", marked)
 	}
 	c.press(c.before(t, styledLine, 50), 2)
-	if marked := c.view.state.markedText(); marked != "/etc/rashin/api.conf" {
+	if marked := c.view.state.markedText(); marked != "/etc/ryoni/api.conf" {
 		t.Fatalf("a second press inside the path marked %q", marked)
 	}
 }
@@ -213,9 +213,9 @@ func TestALinkOpensOnAPressButNotWhenItsWordsAreDraggedOver(t *testing.T) {
 		}
 		return ""
 	}
-	c := answered(t, "Read [the index notes](https://ryoku.dev/docs/rashin#index) first.")
+	c := answered(t, "Read [the index notes](https://ryoku.dev/docs/ryoni#index) first.")
 	c.press(c.before(t, line, 9), 1)
-	if url := opened(c.view.Actions()); url != "https://ryoku.dev/docs/rashin#index" {
+	if url := opened(c.view.Actions()); url != "https://ryoku.dev/docs/ryoni#index" {
 		t.Fatalf("a press on the link opened %q", url)
 	}
 	c.drag(c.before(t, line, 6), c.before(t, line, 14))

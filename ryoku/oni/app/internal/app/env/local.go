@@ -6,7 +6,7 @@ import (
 	"ryoku/oni/app/internal/protocol"
 )
 
-// what stands between a question and a model Rashin runs itself, worst first so pages can offer the one step that fixes it
+// what stands between a question and a model Ryoni runs itself, worst first so pages can offer the one step that fixes it
 type LocalStanding uint8
 
 const (

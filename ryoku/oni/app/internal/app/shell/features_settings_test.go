@@ -188,20 +188,3 @@ func TestLearningFeatureSwitchesPersistIndependently(t *testing.T) {
 	}
 	stage.wantFeatures(protocol.FeatureAutolearn, protocol.FeatureDecisions, protocol.FeatureRules, protocol.FeatureGrievances)
 }
-
-func TestFeatureSettingsOpensTheDesktopTheiaControls(t *testing.T) {
-	stage := newStage(t, image.Pt(1440, 900))
-	stage.open("settings/features")
-	stage.scrollToFeatureControl("Open Theia settings")
-	stage.click("Open Theia settings")
-	if len(stage.argv) != 1 {
-		t.Fatalf("the desktop was asked to start %v, want one Theia settings launch", stage.argv)
-	}
-	want := []string{"ryoku-shell", "hub", "open", "rashin/theia-on"}
-	if !slices.Equal(stage.argv[0], want) {
-		t.Fatalf("Theia settings argv = %q, want %q", stage.argv[0], want)
-	}
-	if _, fronted := stage.lastLaunch(); !fronted {
-		t.Fatal("Theia settings was not asked to arrive in front of Rashin")
-	}
-}

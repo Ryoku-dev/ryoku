@@ -9,7 +9,7 @@ import (
 	"ryoku/oni/app/internal/protocol"
 )
 
-// A local provider's address is one the gateway will call, so only this
+// A local provider's address is one the model router will call, so only this
 // computer and the local network are accepted.
 func TestLocalAddressesStayOnThisComputerOrTheNetwork(t *testing.T) {
 	cur := Defaults()
@@ -45,9 +45,10 @@ func TestLocalAddressesStayOnThisComputerOrTheNetwork(t *testing.T) {
 	}
 }
 
-// A hand-edited file cannot point the gateway off the network either.
-func TestLoadFallsBackToTheDefaultLocalAddress(t *testing.T) {
-	s := fromRaw(rawSettings(t, `{"version":2,"providers":{"local":{"llamacpp":"http://203.0.113.9:8080/v1","ollama-local":"http://10.0.0.5:11434/v1","other":"http://127.0.0.1/v1"}}}`))
+// Settings that arrive another way cannot point the model router off the
+// network either.
+func TestValidateFallsBackToTheDefaultLocalAddress(t *testing.T) {
+	s := validated(t, `{"providers":{"local":{"llamacpp":"http://203.0.113.9:8080/v1","ollama-local":"http://10.0.0.5:11434/v1","other":"http://127.0.0.1/v1"}}}`)
 	want := map[string]string{protocol.ProviderOllamaLocal: "http://10.0.0.5:11434/v1", protocol.ProviderLlamaCpp: "http://127.0.0.1:8080/v1"}
 	if len(s.Providers.Local) != len(want) {
 		t.Fatalf("local = %#v", s.Providers.Local)
@@ -59,13 +60,13 @@ func TestLoadFallsBackToTheDefaultLocalAddress(t *testing.T) {
 	}
 }
 
-// Rashin's own llama.cpp is never configured to stay up forever, never runs a
+// Ryoni's own llama.cpp is never configured to stay up forever, never runs a
 // program that is not there, and light work only goes to a routable model.
-func TestRashinModelsSettings(t *testing.T) {
+func TestRyoniModelsSettings(t *testing.T) {
 	if got := Defaults().Providers.Models.IdleMinutes; got != protocol.DefaultLocalIdleMinutes {
 		t.Fatalf("default idle minutes = %d", got)
 	}
-	s := fromRaw(rawSettings(t, `{"version":2,"providers":{"models":{"idleMinutes":9999,"binary":"bin/llama-server","light":"tiny"}}}`))
+	s := validated(t, `{"providers":{"models":{"idleMinutes":9999,"binary":"bin/llama-server","light":"tiny"}}}`)
 	if m := s.Providers.Models; m.IdleMinutes != protocol.LocalIdleMinutesMax || m.Binary != "" || m.Light != "" {
 		t.Fatalf("models = %#v", m)
 	}
@@ -73,12 +74,12 @@ func TestRashinModelsSettings(t *testing.T) {
 	if err := os.WriteFile(binary, []byte("#!/bin/sh\n"), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	patch, _ := json.Marshal(map[string]any{"providers": map[string]any{"models": map[string]any{"binary": binary, "light": "rashin-models/lfm3-omni-2b", "remoteFirst": true}}})
+	patch, _ := json.Marshal(map[string]any{"providers": map[string]any{"models": map[string]any{"binary": binary, "light": "ryoni-models/lfm3-omni-2b", "remoteFirst": true}}})
 	next, err := Merge(Defaults(), patch)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if m := next.Providers.Models; m.Binary != binary || m.Light != "rashin-models/lfm3-omni-2b" || !m.RemoteFirst {
+	if m := next.Providers.Models; m.Binary != binary || m.Light != "ryoni-models/lfm3-omni-2b" || !m.RemoteFirst {
 		t.Fatalf("models = %#v", m)
 	}
 	for _, bad := range []map[string]any{
@@ -91,8 +92,8 @@ func TestRashinModelsSettings(t *testing.T) {
 			t.Fatalf("%v was accepted", bad)
 		}
 	}
-	if _, err := Merge(Defaults(), json.RawMessage(`{"providers":{"local":{"rashin-models":"http://127.0.0.1:8080/v1"}}}`)); err == nil {
-		t.Fatal("rashin-models was given an address")
+	if _, err := Merge(Defaults(), json.RawMessage(`{"providers":{"local":{"ryoni-models":"http://127.0.0.1:8080/v1"}}}`)); err == nil {
+		t.Fatal("ryoni-models was given an address")
 	}
 }
 

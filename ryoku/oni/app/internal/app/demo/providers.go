@@ -15,7 +15,7 @@ import (
 func demoLocalProviders(settings protocol.ProvidersSettings) []protocol.ProviderInfo {
 	return []protocol.ProviderInfo{
 		{
-			ID: protocol.ProviderRashinModels, Name: i18n.T("Rashin models"), Tier: protocol.TierLocal,
+			ID: protocol.ProviderRyoniModels, Name: i18n.T("Ryoni models"), Tier: protocol.TierLocal,
 			Local: true, Keyless: true, Enabled: true, Configured: true, OnDemand: true, Models: 1, Available: 1,
 		},
 		{
@@ -55,7 +55,7 @@ func demoAskModels() []protocol.ModelInfo {
 		return protocol.ModelInfo{ID: provider + "/" + id, Provider: provider, Name: name, Tier: tier, Tools: true, ToolsKnown: true, Available: available, Reasoning: provider == "anthropic"}
 	}
 	models := []protocol.ModelInfo{
-		{ID: demoLocalID, Provider: protocol.ProviderRashinModels, Name: "LFM3 Omni 2B", Tier: protocol.TierLocal, Context: 32768, Params: 2_000_000_000, Tools: true, ToolsKnown: true, Vision: true, Audio: true, Light: true, Available: true},
+		{ID: demoLocalID, Provider: protocol.ProviderRyoniModels, Name: "LFM3 Omni 2B", Tier: protocol.TierLocal, Context: 32768, Params: 2_000_000_000, Tools: true, ToolsKnown: true, Vision: true, Audio: true, Light: true, Available: true},
 		{ID: "ollama-local/llama3.2", Provider: protocol.ProviderOllamaLocal, Name: "llama3.2", Tier: protocol.TierLocal, Context: 131072, Params: 3_000_000_000, Tools: true, ToolsKnown: true, Light: true, Available: true},
 		{ID: "ollama-local/qwen3:14b", Provider: protocol.ProviderOllamaLocal, Name: "qwen3:14b", Tier: protocol.TierLocal, Context: 40960, Params: 14_000_000_000, Tools: true, ToolsKnown: true, Reasoning: true, Available: true},
 		{ID: "ollama-local/gemma3:12b", Provider: protocol.ProviderOllamaLocal, Name: "gemma3:12b", Tier: protocol.TierLocal, Context: 8192, Params: 12_000_000_000, Tools: true, ToolsKnown: true, Vision: true, Available: true},

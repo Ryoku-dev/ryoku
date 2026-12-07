@@ -2,6 +2,8 @@ package state
 
 import (
 	"encoding/json"
+	"errors"
+	"io/fs"
 	"os"
 	"path/filepath"
 
@@ -53,8 +55,13 @@ func (p AppPreferences) Normalize() AppPreferences {
 	return p
 }
 
+// LoadAppPreferences reads the app's file; until the app has written one, the
+// file it kept while it was called Rashin stands in, read and left in place.
 func LoadAppPreferences() AppPreferences {
 	data, err := os.ReadFile(paths.AppState())
+	if errors.Is(err, fs.ErrNotExist) {
+		data, err = os.ReadFile(paths.LegacyAppState())
+	}
 	if err != nil {
 		return (AppPreferences{}).Normalize()
 	}

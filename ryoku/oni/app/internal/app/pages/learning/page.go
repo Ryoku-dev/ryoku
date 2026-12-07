@@ -1,4 +1,4 @@
-// Package learning shows everything Rashin learned and lets its owner remove it.
+// Package learning shows everything Ryoni learned and lets its owner remove it.
 package learning
 
 import (
@@ -183,7 +183,7 @@ func (p *Page) Content(gtx layout.Context, e *env.Env) layout.Dimensions {
 	)
 }
 
-// the one sentence of state: which kinds Rashin is not learning now
+// the one sentence of state: which kinds Ryoni is not learning now
 func offState(e *env.Env) string {
 	off := 0
 	for _, id := range sections {

@@ -7,14 +7,14 @@ import (
 	"ryoku/oni/app/internal/protocol"
 )
 
-// idPrefix starts every name Rashin gives a scope on an engine, so its own
+// idPrefix starts every name Ryoni gives a scope on an engine, so its own
 // banks and peers stand apart from anything else on a shared server.
-const idPrefix = "rashin-"
+const idPrefix = "ryoni-"
 
 // ScopeID names a scope on an engine in the characters every engine accepts
-// (letters, digits, - and _): rashin-you, rashin-project-<key> or
-// rashin-team-<id>. A key or id with other characters is written in hex
-// under rashin-projectx- or rashin-teamx-, so the name maps back exactly.
+// (letters, digits, - and _): ryoni-you, ryoni-project-<key> or
+// ryoni-team-<id>. A key or id with other characters is written in hex
+// under ryoni-projectx- or ryoni-teamx-, so the name maps back exactly.
 func ScopeID(scope string) string {
 	switch {
 	case scope == protocol.MemoryYou:
@@ -34,7 +34,7 @@ func named(kind, key string) string {
 	return idPrefix + kind + "x-" + hex.EncodeToString([]byte(key))
 }
 
-// ScopeOf is the inverse of ScopeID; ok is false for a name Rashin did not
+// ScopeOf is the inverse of ScopeID; ok is false for a name Ryoni did not
 // give.
 func ScopeOf(id string) (scope string, ok bool) {
 	rest, found := strings.CutPrefix(id, idPrefix)

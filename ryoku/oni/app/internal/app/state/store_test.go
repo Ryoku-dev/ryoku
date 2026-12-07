@@ -98,7 +98,7 @@ func TestStoreSnapshotAndEventsStayOrdered(t *testing.T) {
 	store := New(nil)
 	older := protocol.SessionInfo{ID: "ask-old", Kind: protocol.KindAsk, Title: "Older", Updated: time.Unix(10, 0)}
 	newer := protocol.SessionInfo{ID: "agent-new", Kind: protocol.KindAgent, Title: "Newer", Updated: time.Unix(20, 0)}
-	store.ApplySnapshot(protocol.Snapshot{Sessions: []protocol.SessionInfo{older, newer}, Settings: protocol.Settings{Enabled: true}})
+	store.ApplySnapshot(protocol.Snapshot{Sessions: []protocol.SessionInfo{older, newer}, Settings: protocol.Settings{}})
 	snapshot := store.Snapshot()
 	if len(snapshot.Order) != 2 || snapshot.Order[0] != newer.ID || snapshot.Order[1] != older.ID {
 		t.Fatalf("session order = %v, want newest first", snapshot.Order)

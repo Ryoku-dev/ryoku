@@ -179,7 +179,10 @@ func TestIndeterminateProgressStopsOnCompletionAndReducedMotion(t *testing.T) {
 			return kit.BladeProgress{Fraction: -1, Active: active}.Layout(gtx, s.shell.environment().Theme.Theme)
 		}
 		s.frame()
-		frames := s.idleFrames(0, 10*time.Second)
+		// Settings hands focus to its search when it opens, and Gio blinks a
+		// focused caret for ten seconds; the count starts after that finite
+		// blink, so it measures the sweep alone
+		frames := s.idleFrames(11*time.Second, 10*time.Second)
 		if moving {
 			t.Logf("active sweep: %d frames over ten seconds", frames)
 		}
@@ -190,6 +193,9 @@ func TestIndeterminateProgressStopsOnCompletionAndReducedMotion(t *testing.T) {
 		}
 		active = false
 		s.frame()
+		// the last sweep frame's wake was queued before completion and still
+		// lands once, within one 80 ms step; nothing may follow it
+		s.idleFrames(0, 100*time.Millisecond)
 		if frames := s.idleFrames(0, time.Second); frames != 0 {
 			t.Errorf("completed progress requested %d more frames", frames)
 		}

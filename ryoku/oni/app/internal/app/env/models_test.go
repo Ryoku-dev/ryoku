@@ -13,7 +13,7 @@ import (
 func offeredModels() (protocol.ModelsResult, []protocol.ProviderInfo) {
 	models := protocol.ModelsResult{
 		Routes: []protocol.Choice{{ID: protocol.RouteAuto, Name: "Auto"}, {ID: protocol.RouteFast, Name: "Fast"}, {ID: protocol.RouteSmart, Name: "Smart"}},
-		// the gateway's ids already carry the provider, as models.list sends them
+		// the model router's ids already carry the provider, as models.list sends them
 		Models: []protocol.ModelInfo{
 			{ID: "openai/gpt", Provider: "openai", Name: "GPT", Tier: protocol.TierPaid, Available: true},
 			{ID: "anthropic/claude", Provider: "anthropic", Name: "Claude", Tier: protocol.TierPaid},
@@ -58,13 +58,13 @@ func TestAskModelsAreGroupedLocalFreePaid(t *testing.T) {
 			t.Errorf("%s disabled = %v, want %v", ids[index], option.Disabled, wantDisabled)
 		}
 	}
-	if keyless := options[len(options)-1]; keyless.Detail != i18n.T("Add a key in Providers") {
+	if keyless := options[len(options)-1]; keyless.Detail != i18n.T("Add its key in Kura") {
 		t.Fatalf("a paid model without a key says %q", keyless.Detail)
 	}
 }
 
 // A provider's own listing joins its group: a free one that answers can be picked, and says when its
-// tool support is unknown; what a key would open is too long a list, so only Rashin's picks stand for it.
+// tool support is unknown; what a key would open is too long a list, so only Ryoni's picks stand for it.
 func TestAskModelsCarryTheListedModels(t *testing.T) {
 	models, providers := offeredModels()
 	models.Models = append(models.Models,

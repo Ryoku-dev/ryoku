@@ -130,7 +130,7 @@ func builtBy(th *look.Theme, snapshot state.Snapshot, dream protocol.Team) layou
 	widgets := []layout.Widget{
 		kit.Text(th.Theme, th.T.Label, th.R.Fg, i18n.T("Who built it")),
 		gap(th.Sp.S1),
-		look.Paragraph(th, th.T.Caption, th.R.Fg3, i18n.T("From Rashin's records of this round, not from the manager's words.")),
+		look.Paragraph(th, th.T.Caption, th.R.Fg3, i18n.T("From Ryoni's records of this round, not from the manager's words.")),
 	}
 	for _, each := range list {
 		widgets = append(widgets, gap(th.Sp.S3), builderRow(th, snapshot, each))

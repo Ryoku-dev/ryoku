@@ -4,7 +4,6 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
-	"time"
 )
 
 func isolateClient(t *testing.T) string {
@@ -33,31 +32,4 @@ func TestVerifySocketDirRequiresPrivateOwnedDirectory(t *testing.T) {
 	if err := verifySocketDir(dir); err == nil {
 		t.Fatal("public socket directory was accepted")
 	}
-}
-
-func TestSpawnDaemonStartsInHome(t *testing.T) {
-	root := isolateClient(t)
-	result := filepath.Join(root, "cwd")
-	script := filepath.Join(root, "rashind-test")
-	body := "#!/bin/sh\npwd > \"$RASHIN_TEST_CWD\"\n"
-	if err := os.WriteFile(script, []byte(body), 0o700); err != nil {
-		t.Fatal(err)
-	}
-	t.Setenv("RASHIN_DAEMON", script)
-	t.Setenv("RASHIN_TEST_CWD", result)
-	if err := spawnDaemon(); err != nil {
-		t.Fatal(err)
-	}
-	deadline := time.Now().Add(time.Second)
-	for time.Now().Before(deadline) {
-		content, err := os.ReadFile(result)
-		if err == nil {
-			if got := string(content); got != root+"\n" {
-				t.Fatalf("daemon cwd = %q", got)
-			}
-			return
-		}
-		time.Sleep(time.Millisecond)
-	}
-	t.Fatal("daemon test process did not write its cwd")
 }

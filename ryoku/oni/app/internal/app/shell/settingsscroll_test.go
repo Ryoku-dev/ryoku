@@ -37,7 +37,7 @@ func TestScrollingSettingsLaysOutOnlyWhatIsShown(t *testing.T) {
 					above, under = max(above, -bounds.Min.Y), max(under, bounds.Min.Y-size.Y)
 				}
 			}
-			if last, ok := stage.named("Open Theia settings"); ok && last.Desc.Bounds.Min.Y >= 0 && last.Desc.Bounds.Min.Y < size.Y {
+			if last, ok := stage.named("Tool reports"); ok && last.Desc.Bounds.Min.Y >= 0 && last.Desc.Bounds.Min.Y < size.Y {
 				far = true
 			}
 		}

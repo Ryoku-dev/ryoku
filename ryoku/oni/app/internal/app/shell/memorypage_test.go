@@ -48,7 +48,7 @@ func TestTheMemoryPageOpensFromSettingsAndFilters(t *testing.T) {
 		t.Fatalf("the Memory page has no Add memory: %v", stage.names())
 	}
 	if _, ok := stage.named("Uses fish as their login shell"); !ok {
-		t.Fatalf("All does not list what Rashin remembers about you: %v", stage.names())
+		t.Fatalf("All does not list what Ryoni remembers about you: %v", stage.names())
 	}
 	stage.click("Suggested")
 	stage.await("the Suggested filter", func() bool { return stage.memoryPlace().Filter == env.MemorySuggested })

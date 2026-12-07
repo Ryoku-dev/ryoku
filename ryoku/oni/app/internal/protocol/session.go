@@ -149,7 +149,7 @@ const (
 )
 
 // NoticeData is the data of a notice session event: one quiet line in the
-// transcript about what Rashin did to the session, never the global notice
+// transcript about what Ryoni did to the session, never the global notice
 // broadcast. Kind is one of the Notice kinds below, empty for another note.
 type NoticeData struct {
 	Kind string `json:"kind,omitempty"`
@@ -203,7 +203,7 @@ type UserData struct {
 	Handoff  *Handoff         `json:"handoff,omitempty"`
 	// Run is the command the user ran in this turn in place of a question.
 	Run string `json:"run,omitempty"`
-	// Goal marks a turn Rashin started itself to keep working toward the
+	// Goal marks a turn Ryoni started itself to keep working toward the
 	// session's goal; Text is what the agent was sent.
 	Goal bool `json:"goal,omitempty"`
 }

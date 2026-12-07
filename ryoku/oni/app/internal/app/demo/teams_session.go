@@ -6,11 +6,11 @@ import (
 	"ryoku/oni/app/internal/protocol"
 )
 
-// one thing a team agent did in its transcript: a tool call, a message, or the next turn Rashin started for it
+// one thing a team agent did in its transcript: a tool call, a message, or the next turn Ryoni started for it
 type line struct {
 	tool *protocol.ToolData
 	text string
-	// next is what Rashin sent to start another turn toward the goal
+	// next is what Ryoni sent to start another turn toward the goal
 	next string
 }
 
@@ -22,7 +22,7 @@ func said(text string) line { return line{text: text} }
 
 func continued(text string) line { return line{next: text} }
 
-// a team task's session as the daemon replays it: the goal Rashin set, the brief it sent, the agent's turns, and the end the task came to
+// a team task's session as the daemon replays it: the goal Ryoni set, the brief it sent, the agent's turns, and the end the task came to
 func teamTranscript(task protocol.TeamTask, lines []line) []protocol.SessionEvent {
 	var events []protocol.SessionEvent
 	seq := int64(0)

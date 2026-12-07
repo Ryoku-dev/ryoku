@@ -45,11 +45,11 @@ func ApprovalsNote(of int, value string) string {
 	if of == AskApprovals {
 		switch value {
 		case protocol.ApprovalsAsk:
-			return i18n.T("Rashin reads your system to answer, and asks before it changes anything.")
+			return i18n.T("Ryoni reads your system to answer, and asks before it changes anything.")
 		case protocol.ApprovalsAuto:
-			return i18n.T("Rashin reads your system to answer, and may change it without asking.")
+			return i18n.T("Ryoni reads your system to answer, and may change it without asking.")
 		}
-		return i18n.T("Rashin reads your system to answer. It never changes it.")
+		return i18n.T("Ryoni reads your system to answer. It never changes it.")
 	}
 	switch value {
 	case protocol.ApprovalsAuto:

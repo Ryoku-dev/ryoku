@@ -6,14 +6,17 @@ import (
 	"image/color"
 	"io/fs"
 	"os"
+	"slices"
 	"strings"
 	"testing"
 
 	"ryoku/oni/app/internal/protocol"
 )
 
+// every provider of Oni's catalogue, the one the Gate serves, and every local
+// provider has a line in list.txt
 func TestEveryProviderIsListed(t *testing.T) {
-	data, err := os.ReadFile("../../../gateway/catalog.json")
+	data, err := os.ReadFile("../../../../../internal/gate/catalog/catalog.json")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -23,7 +26,7 @@ func TestEveryProviderIsListed(t *testing.T) {
 	if err := json.Unmarshal(data, &catalogue); err != nil {
 		t.Fatal(err)
 	}
-	ids := []string{protocol.ProviderOllamaLocal, protocol.ProviderLlamaCpp, protocol.ProviderRashinModels}
+	ids := slices.Clone(protocol.LocalProviders)
 	for _, provider := range catalogue {
 		ids = append(ids, provider.ID)
 	}

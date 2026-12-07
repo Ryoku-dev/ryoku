@@ -27,7 +27,7 @@ func TestEveryRuneIsSetAndNoLineRunsPastTheEdge(t *testing.T) {
 	for name, source := range map[string]string{
 		"words":   "A **short** sentence that wraps over several lines because the column is `narrow` here.",
 		"address": "See **this** https://example.com/a/very/long/path/that/does/not/have/any/spaces/in/it/and/keeps/going/for/a/while/longer.html now",
-		"command": "Run `systemctl --user restart rashind && journalctl --user -u rashind -f --since yesterday --no-pager` and wait.",
+		"command": "Run `systemctl --user restart onid && journalctl --user -u onid -f --since yesterday --no-pager` and wait.",
 		"no gaps": "这是一个**没有空格**的很长的句子用来测试换行是否正常工作这是一个没有空格的很长的句子用来测试换行是否正常工作",
 		"breaks":  "one\ntwo **three**\n\nfour",
 	} {

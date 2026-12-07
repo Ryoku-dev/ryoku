@@ -167,12 +167,12 @@ func (t *teamsPanel) runningGroup(e *env.Env, settings, stock protocol.TeamsSett
 			Control: func(gtx layout.Context) layout.Dimensions { return t.perTeam.Layout(gtx, th.Theme) },
 		},
 		{
-			Title:   i18n.T("Wake Rashin for routines"),
-			Detail:  i18n.T("Starts Rashin at login and every 30 minutes while a routine is on"),
+			Title:   i18n.T("Wake Ryoni for routines"),
+			Detail:  i18n.T("Starts Ryoni at login and every 30 minutes while a routine is on"),
 			Changed: diff.wake,
 			Reset:   func() { set(e, "teams", map[string]any{"routinesWake": stock.RoutinesWake}) },
 			Control: func(gtx layout.Context) layout.Dimensions {
-				return namedSwitch(gtx, th, i18n.T("Wake Rashin for routines"), &t.wake, func(on bool) {
+				return namedSwitch(gtx, th, i18n.T("Wake Ryoni for routines"), &t.wake, func(on bool) {
 					set(e, "teams", map[string]any{"routinesWake": on})
 				})
 			},

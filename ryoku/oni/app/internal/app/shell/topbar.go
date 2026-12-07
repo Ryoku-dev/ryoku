@@ -93,7 +93,7 @@ func (bar *topBar) Layout(gtx layout.Context, s *uiShell, e *env.Env, state barS
 	return layout.Dimensions{Size: size}
 }
 
-// the seal, and the app's name beside it while the open sidebar is under them
+// the mark, and the app's name beside it while the open sidebar is under them
 func (bar *topBar) layoutMark(gtx layout.Context, th *look.Theme, state barState) int {
 	size := gtx.Constraints.Max
 	glyph := gtx.Dp(24)
@@ -103,7 +103,7 @@ func (bar *topBar) layoutMark(gtx layout.Context, th *look.Theme, state barState
 	} else if state.class == look.Compact {
 		x = gtx.Dp(13)
 	}
-	look.Place(gtx, image.Rect(x, (size.Y-glyph)/2, x+glyph, (size.Y+glyph)/2), look.RashinSeal(th, 24))
+	look.Place(gtx, image.Rect(x, (size.Y-glyph)/2, x+glyph, (size.Y+glyph)/2), look.RyoniMark(th, 24, th.R.Fg))
 	end := x + glyph
 	if state.ready && (state.class != look.Expanded || state.folded) {
 		return end

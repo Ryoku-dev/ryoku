@@ -34,13 +34,13 @@ func memoryValues(temporary bool) []string {
 func memoryOptions(temporary bool) []look.SelectOption {
 	if temporary {
 		return []look.SelectOption{
-			{Label: i18n.T("Use only"), Detail: i18n.T("Answers may draw on what Rashin knows about you.")},
-			{Label: i18n.T("No memory"), Detail: i18n.T("Answers draw on nothing Rashin remembers.")},
+			{Label: i18n.T("Use only"), Detail: i18n.T("Answers may draw on what Ryoni knows about you.")},
+			{Label: i18n.T("No memory"), Detail: i18n.T("Answers draw on nothing Ryoni remembers.")},
 		}
 	}
 	return []look.SelectOption{
-		{Label: i18n.T("Remember"), Detail: i18n.T("Answers draw on memory, and Rashin learns from this conversation.")},
-		{Label: i18n.T("Use only"), Detail: i18n.T("Answers draw on memory. Rashin learns nothing from it.")},
+		{Label: i18n.T("Remember"), Detail: i18n.T("Answers draw on memory, and Ryoni learns from this conversation.")},
+		{Label: i18n.T("Use only"), Detail: i18n.T("Answers draw on memory. Ryoni learns nothing from it.")},
 		{Label: i18n.T("No memory"), Detail: i18n.T("Neither draws on memory nor teaches it. It stays in your history.")},
 	}
 }
@@ -133,7 +133,7 @@ func (card *firstRun) layout(gtx layout.Context, e *env.Env) layout.Dimensions {
 	return kit.SlabRows(gtx, th.Theme,
 		func(gtx layout.Context) layout.Dimensions {
 			return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
-				layout.Rigid(kit.Text(th.Theme, th.T.Title, th.R.Fg, i18n.T("Rashin can remember"))),
+				layout.Rigid(kit.Text(th.Theme, th.T.Title, th.R.Fg, i18n.T("Ryoni can remember"))),
 				layout.Rigid(layout.Spacer{Height: th.Sp.S2}.Layout),
 				layout.Rigid(look.Paragraph(th, th.T.Body, th.R.Fg2, i18n.T("It keeps what helps next time on this computer, never passwords or keys, and each thing it keeps can be undone."))),
 			)
@@ -158,7 +158,7 @@ func answerFirstRun(e *env.Env, on bool) {
 			return
 		}
 		if on {
-			e.Notify(i18n.T("Memory is on. Rashin starts with your next conversation."))
+			e.Notify(i18n.T("Memory is on. Ryoni starts with your next conversation."))
 		}
 	})
 }

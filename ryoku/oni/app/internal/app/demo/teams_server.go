@@ -392,7 +392,7 @@ func (s *server) exportTeam(id string) (protocol.TeamExportResult, error) {
 		export.Keys = append(export.Keys, need.Name)
 	}
 	s.record(protocol.Activity{Action: "team.export", Target: team.Name, OK: true, Team: id})
-	return protocol.TeamExportResult{Export: export, Path: team.Folder + "/" + slugName(team.Name) + ".rashin.json"}, nil
+	return protocol.TeamExportResult{Export: export, Path: team.Folder + "/" + slugName(team.Name) + ".ryoni.json"}, nil
 }
 
 // reads the file the user picked, as the daemon does; the team arrives paused with its routines off
@@ -504,7 +504,7 @@ func (s *server) beginTeamTask(team protocol.Team, task protocol.TeamTask) proto
 	s.data.events[task.Session] = transcript
 	t.sessions = append([]protocol.SessionInfo{teamSession(team, task, transcript, i18n.T("Reading the brief."), i18n.T("Reading the brief"))}, t.sessions...)
 	s.record(protocol.Activity{
-		Actor: "Rashin", Initiator: protocol.InitiatorRashin, Action: "task.start", Target: task.Title, OK: true, Team: team.ID, Task: task.ID,
+		Actor: "Ryoni", Initiator: protocol.InitiatorRyoni, Action: "task.start", Target: task.Title, OK: true, Team: team.ID, Task: task.ID,
 		Detail: i18n.Tf("%s started work on it with %s.", member.Name, engineModel(task.Model)),
 	})
 	return task

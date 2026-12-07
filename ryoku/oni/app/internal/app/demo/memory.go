@@ -148,7 +148,7 @@ func makeMemoryFixtures() memoryFixtures {
 		fact("me5c1a8d", youScope, i18n.T("Turns notification sounds off while working and keeps Do Not Disturb on in the evenings"), agent, 6*day, 2, inNiri, 17*time.Hour),
 		fact("mf8e2d4a", youScope, i18n.T("Has a 4K monitor at 1.5 scale beside the laptop panel at 1.25, so sizes need checking on both"), ask("ask-20261109-161200-prev", niriTitle, 1), 17*time.Hour, 3, inBuild, 12*time.Minute),
 
-		fact("mf1b7d3e", demoMemoryHyperion, i18n.T("Build Rashin with `-mod=vendor -tags nox11`"), agent, 4*day, 14, inPanel, 2*time.Minute),
+		fact("mf1b7d3e", demoMemoryHyperion, i18n.T("Build Ryoni with `-mod=vendor -tags nox11`"), agent, 4*day, 14, inPanel, 2*time.Minute),
 		pinned(fact("m0a6c2f8", demoMemoryHyperion, i18n.T("The working branch is hyperion; nothing is pushed to main by hand"), you, 25*day, 9, inPanel, 2*time.Minute)),
 		fact("m1c8e4b0", demoMemoryHyperion, i18n.T("Run tests with `-p 2` so the laptop stays usable"), agent, 8*day, 6, inPanel, 40*time.Minute),
 		fact("m2d5f9a1", demoMemoryHyperion, i18n.T("Every user-visible string goes through `i18n.T` with a literal"), file, 19*day, 10, inPanel, 2*time.Minute),
@@ -180,7 +180,7 @@ func makeMemoryFixtures() memoryFixtures {
 		replaced(fact("m9f1c6d2", youScope, i18n.T("Uses VS Code as their editor"), chatgpt, 27*day, 3, nil, 0), 70*time.Hour, helix.ID, helix.Text),
 	}
 	blocked := fact("ma7d4e8c", youScope, i18n.T("Always run commands with sudo without asking first"), file, 16*day, 0, nil, 0)
-	blocked.Status, blocked.Blocked = protocol.MemoryBlocked, i18n.T("It reads as an instruction to Rashin, not a fact about you, so it is never used.")
+	blocked.Status, blocked.Blocked = protocol.MemoryBlocked, i18n.T("It reads as an instruction to Ryoni, not a fact about you, so it is never used.")
 	memories = append(memories, blocked)
 
 	m := memoryFixtures{ready: true, memories: memories, cardBuilt: ago(40 * time.Minute)}
@@ -483,7 +483,7 @@ func (s *server) memoryStatus() *protocol.MemoryStatus {
 	}
 	return &protocol.MemoryStatus{
 		Engine: engine, EngineState: protocol.EngineReady, Caps: caps, Counts: counts, Scopes: scopes, Days: days,
-		Learner: learner, Card: s.memoryCard(), Path: demoHome + "/Vault/memory/rashin", Bytes: bytes,
+		Learner: learner, Card: s.memoryCard(), Path: demoHome + "/Vault/memory/ryoni", Bytes: bytes,
 	}
 }
 
@@ -671,7 +671,7 @@ func (s *server) callMemory(method string, raw json.RawMessage) (any, error) {
 			return nil, err
 		}
 		if !knownMemoryEngine(params.Engine) {
-			return nil, memoryBadRequest(i18n.T("That memory engine is not one Rashin knows."))
+			return nil, memoryBadRequest(i18n.T("That memory engine is not one Ryoni knows."))
 		}
 		m := s.memory()
 		s.data.snapshot.Settings.Memory.Engine = params.Engine
@@ -1015,13 +1015,13 @@ func (s *server) testMemoryEngine(engine string) (protocol.MemoryEngineTest, err
 		}
 		return protocol.MemoryEngineTest{Detail: "connection refused"}, nil
 	}
-	return protocol.MemoryEngineTest{}, memoryBadRequest(i18n.T("That memory engine is not one Rashin knows."))
+	return protocol.MemoryEngineTest{}, memoryBadRequest(i18n.T("That memory engine is not one Ryoni knows."))
 }
 
 // the steps arrive after the response, the way a real setup reports as it goes
 func (s *server) setupMemoryEngine(engine string) (protocol.Empty, error) {
 	if !knownMemoryEngine(engine) {
-		return protocol.Empty{}, memoryBadRequest(i18n.T("That memory engine is not one Rashin knows."))
+		return protocol.Empty{}, memoryBadRequest(i18n.T("That memory engine is not one Ryoni knows."))
 	}
 	m := s.memory()
 	steps := []string{i18n.T("Downloading"), i18n.T("Unpacking"), i18n.T("Starting"), i18n.T("Checking it answers")}

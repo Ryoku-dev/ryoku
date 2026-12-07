@@ -46,7 +46,7 @@ type stage struct {
 
 	// programs the app asked the desktop to start; none is started
 	launched []string
-	// whether each of those was to arrive in front of a floating Rashin
+	// whether each of those was to arrive in front of a floating Ryoni
 	fronted []bool
 	// the same programs word by word, for a test that runs what a terminal is handed
 	argv [][]string

@@ -21,7 +21,7 @@ func privateSocket(t *testing.T) string {
 	if err := os.Chmod(dir, 0o700); err != nil {
 		t.Fatal(err)
 	}
-	return filepath.Join(dir, "rashind.sock")
+	return filepath.Join(dir, "daemon.sock")
 }
 
 func TestReconnectAttachesFromModelLastSeq(t *testing.T) {

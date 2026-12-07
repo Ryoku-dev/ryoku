@@ -56,7 +56,7 @@ func TestANoticeReachesTheDesktopAndAPressComesBack(t *testing.T) {
 		t.Fatal(err)
 	}
 	first := <-fake.posted
-	if first.app != "Rashin" || first.title != "Add the panel needs you" || first.body != "Run the tests?" || first.replaces != 0 {
+	if first.app != "Ryoni" || first.title != "Add the panel needs you" || first.body != "Run the tests?" || first.replaces != 0 {
 		t.Fatalf("the desktop was sent %+v", first)
 	}
 	if first.entry != desktopEntry || len(first.actions) != 2 || first.actions[0] != "default" {

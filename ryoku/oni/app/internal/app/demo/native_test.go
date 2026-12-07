@@ -10,7 +10,7 @@ import (
 
 func TestDemoModelsUseNativeIDsAndOfferLocalFirst(t *testing.T) {
 	fx := makeFixtures()
-	if got := fx.snapshot.Providers[0]; got.ID != protocol.ProviderRashinModels || !got.OnDemand || got.Running {
+	if got := fx.snapshot.Providers[0]; got.ID != protocol.ProviderRyoniModels || !got.OnDemand || got.Running {
 		t.Fatalf("first provider = %+v", got)
 	}
 	if got := fx.snapshot.Local.Models[0]; got.ID != "lfm3-omni-2b" || got.State != protocol.LocalInstalled || !got.Tools || !got.Vision || !got.Audio {

@@ -1,4 +1,4 @@
-// Package look contains the Rashin app's theme and window-coordinate UI helpers.
+// Package look contains Ryoni's theme and window-coordinate UI helpers.
 package look
 
 import (
@@ -11,7 +11,7 @@ import (
 type TextStyle = libtheme.TextStyle
 
 // Theme is the shared Lithic theme in the look the Ryoku desktop asks for.
-// Rashin adds no colours and keeps no copy of the choice: the design, colours,
+// Ryoni adds no colours and keeps no copy of the choice: the design, colours,
 // light or dark, contrast, tint, reduced motion and gloss are the desktop's
 // (docs/lithic/styles.md), and Desktop is that reading, for the pages that
 // show what the desktop chose.

@@ -252,9 +252,9 @@ func TestAutoSpanishUsesConfiguredModel(t *testing.T) {
 func TestAutoWithoutConfiguredProviderChecksLocally(t *testing.T) {
 	t.Setenv("XDG_DATA_HOME", t.TempDir())
 	client := &providerClient{}
-	for _, gateway := range []llm.Client{nil, client} {
+	for _, caller := range []llm.Client{nil, client} {
 		checked := false
-		out, err := checkWith(context.Background(), gateway, protocol.WritingCheckParams{Text: "Hola, ¿cómo estás?"}, func(context.Context, string, grammar.Options) ([]grammar.Issue, error) {
+		out, err := checkWith(context.Background(), caller, protocol.WritingCheckParams{Text: "Hola, ¿cómo estás?"}, func(context.Context, string, grammar.Options) ([]grammar.Issue, error) {
 			checked = true
 			return nil, nil
 		})

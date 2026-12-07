@@ -4,54 +4,40 @@ import (
 	"image"
 	"image/color"
 
-	"gioui.org/f32"
 	"gioui.org/layout"
-	"gioui.org/op/clip"
-	"gioui.org/op/paint"
+	"gioui.org/op"
 	"gioui.org/unit"
+
+	"github.com/ryoku-dev/ryoku/docs/lithic/library/go/kit"
 )
 
-const (
-	sealTile  = "M24 128 C24 48 48 24 128 24 C208 24 232 48 232 128 C232 208 208 232 128 232 C48 232 24 208 24 128 Z"
-	sealCut   = "M44 120 L44 136 L106.56 136 L128 216 L149.44 136 L212 136 L212 120 Z"
-	sealNorth = "M128 40 L151.58 128 L104.42 128 Z"
-	sealPivot = "M128 119 C133 119 137 123 137 128 C137 133 133 137 128 137 C123 137 119 133 119 128 C119 123 123 119 128 119 Z"
-	markNorth = "M128 40 L149 119 H107 Z"
-	markSouth = "M107 137 H149 L128 216 Z"
-	markWest  = "M44 119 H119 V137 H44 Z"
-	markEast  = "M137 119 H212 V137 H137 Z"
-)
+// OniSign is Oni's sign, the kanji for oni. Ryoni wears it as its mark, and
+// the Oni destination wears it for an icon.
+const OniSign = "鬼"
 
-var sealBox = f32.Pt(256, 256)
-
-func RashinSeal(th *Theme, size unit.Dp) layout.Widget {
+// RyoniMark sets OniSign in type, centred in a square of size, as the Oni
+// destination sets it in the sidebar.
+func RyoniMark(th *Theme, size unit.Dp, ink color.NRGBA) layout.Widget {
 	return func(gtx layout.Context) layout.Dimensions {
-		pixels := max(0, gtx.Dp(size))
-		box := image.Pt(pixels, pixels)
-		drawSealPath(gtx, sealTile+" "+sealCut, box, th.R.Fg)
-		drawSealPath(gtx, sealNorth, box, th.R.Sel)
-		drawSealPath(gtx, sealPivot, box, th.R.Fg)
+		box := image.Pt(max(0, gtx.Dp(size)), max(0, gtx.Dp(size)))
+		PlaceSign(gtx, th, OniSign, image.Rectangle{Max: box}, ink)
 		return layout.Dimensions{Size: box}
 	}
 }
 
-func RashinMark(size unit.Dp, ink color.NRGBA) layout.Widget {
-	return func(gtx layout.Context) layout.Dimensions {
-		pixels := max(0, gtx.Dp(size))
-		box := image.Pt(pixels, pixels)
-		drawSealPath(gtx, markNorth, box, ink)
-		drawSealPath(gtx, markSouth, box, ink)
-		drawSealPath(gtx, markWest, box, ink)
-		drawSealPath(gtx, markEast, box, ink)
-		return layout.Dimensions{Size: box}
-	}
-}
-
-func drawSealPath(gtx layout.Context, svg string, box image.Point, ink color.NRGBA) {
-	if box.X <= 0 {
+// PlaceSign sets a sign in type, centred in the square an icon would take.
+func PlaceSign(gtx layout.Context, th *Theme, sign string, box image.Rectangle, ink color.NRGBA) {
+	if box.Dx() <= 0 || box.Dy() <= 0 {
 		return
 	}
-	if path, err := buildSVGPath(gtx.Ops, svg, sealBox, box); err == nil {
-		paint.FillShape(gtx.Ops, ink, clip.Outline{Path: path}.Op())
-	}
+	style := TextStyle{Face: th.T.Mono.Face, Size: unit.Sp(gtx.Metric.PxToSp(box.Dx()) * .9)}
+	style.Line = style.Size
+	record := op.Record(gtx.Ops)
+	measure := gtx
+	measure.Constraints = layout.Constraints{Max: image.Pt(box.Dx()*2, box.Dy()*2)}
+	drawn := kit.RawText(th.Theme, style, ink, sign)(measure)
+	call := record.Stop()
+	offset := op.Offset(image.Pt(box.Min.X+(box.Dx()-drawn.Size.X)/2, box.Min.Y+(box.Dy()-drawn.Size.Y)/2)).Push(gtx.Ops)
+	call.Add(gtx.Ops)
+	offset.Pop()
 }

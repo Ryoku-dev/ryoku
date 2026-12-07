@@ -65,8 +65,8 @@ func (d *importDialog) layout(gtx layout.Context, e *env.Env) {
 		d.dialog.Dismiss(gtx)
 	}
 	d.path.Label, d.path.Mono = i18n.T("Team file"), true
-	d.path.Placeholder = "~/Teams/research/research-desk.rashin.json"
-	d.path.Help = i18n.T("No file chooser answered. Type the path of a .rashin.json file a team was exported to.")
+	d.path.Placeholder = "~/Teams/research/research-desk.ryoni.json"
+	d.path.Help = i18n.T("No file chooser answered. Type the path of a .ryoni.json file a team was exported to.")
 	d.dialog.Layout(gtx, th.Theme, i18n.T("Import a team"),
 		func(gtx layout.Context) layout.Dimensions { return d.path.Layout(gtx, th.Theme) },
 		func(gtx layout.Context) layout.Dimensions { return d.cancel.Layout(gtx, th.Theme) },

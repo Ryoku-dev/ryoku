@@ -126,10 +126,10 @@ func InitiatorWord(initiator string) string {
 	case protocol.InitiatorAgent:
 		return i18n.T("Started by an agent")
 	}
-	return i18n.T("Started by Rashin")
+	return i18n.T("Started by Ryoni")
 }
 
-// a small mark for who started it: you, a routine, an agent or Rashin itself
+// a small mark for who started it: you, a routine, an agent or Ryoni itself
 func InitiatorMark(th *look.Theme, initiator string) layout.Widget {
 	switch initiator {
 	case protocol.InitiatorYou:
@@ -139,7 +139,7 @@ func InitiatorMark(th *look.Theme, initiator string) layout.Widget {
 	case protocol.InitiatorAgent:
 		return look.IconWidget(look.Icon.Agents, 16, th.R.Fg3)
 	}
-	return look.RashinMark(14, th.R.Fg3)
+	return look.RyoniMark(th, 14, th.R.Fg3)
 }
 
 // one ledger entry as a row: when, in a column of whenWidth, who started it,

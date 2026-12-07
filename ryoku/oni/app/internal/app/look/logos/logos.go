@@ -6,12 +6,12 @@ import (
 	"sync"
 )
 
-// masks are written by bin/ryoku-dev-sync-provider-logos from list.txt
+// list.txt names a mask in masks/ for each provider or harness id
 //
 //go:embed list.txt masks/*.png
 var files embed.FS
 
-// a Rashin id to its mark's file name, "" for an id listed without one
+// a provider or harness id to its mark's file name, "" for an id listed without one
 var table = sync.OnceValue(func() map[string]string {
 	data, err := files.ReadFile("list.txt")
 	if err != nil {

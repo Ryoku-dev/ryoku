@@ -39,8 +39,8 @@ type SessionCounts struct {
 	Alive   int `json:"alive"`
 }
 
-// GatewayStatus summarises the model router.
-type GatewayStatus struct {
+// RoutingStatus summarises the model router.
+type RoutingStatus struct {
 	// Providers counts enabled providers with a usable key or no key needed.
 	Providers int `json:"providers"`
 	// Models counts models available right now.
@@ -57,7 +57,7 @@ type Status struct {
 	UptimeSec int64         `json:"uptimeSec,omitempty"`
 	Clients   int           `json:"clients"`
 	Sessions  SessionCounts `json:"sessions"`
-	Gateway   GatewayStatus `json:"gateway"`
+	Routing   RoutingStatus `json:"routing"`
 	Indexes   int           `json:"indexes"`
 	// Unscoped says this kernel cannot keep sandboxed programs from abstract
 	// Unix sockets and from signalling what runs outside them (Landlock ABI
@@ -71,7 +71,7 @@ type Snapshot struct {
 	Sessions  []SessionInfo  `json:"sessions"`
 	Settings  Settings       `json:"settings"`
 	Providers []ProviderInfo `json:"providers"`
-	// Local is the Rashin-managed model store and llama.cpp runtime, so the
+	// Local is the Ryoni-managed model store and llama.cpp runtime, so the
 	// app renders them at start without a local.models call.
 	Local    LocalResult   `json:"local"`
 	Indexes  []IndexInfo   `json:"indexes"`
@@ -309,23 +309,23 @@ type ProviderInfo struct {
 	Free      int `json:"free,omitempty"`
 	Available int `json:"available"`
 	// Listed is when the provider's own model listing was last read; nil
-	// while Rashin knows only its curated models.
+	// while Ryoni knows only its curated models.
 	Listed        *time.Time `json:"listed,omitempty"`
 	Signup        string     `json:"signup,omitempty"`
 	KeyHint       string     `json:"keyHint,omitempty"`
 	Note          string     `json:"note,omitempty"`
 	CooldownUntil *time.Time `json:"cooldownUntil,omitempty"`
 	// Local marks a model server on this computer or the local network.
-	// Address is where Rashin reaches its OpenAI-compatible API, and Running
-	// says it answered the last time Rashin asked for its models.
+	// Address is where Ryoni reaches its OpenAI-compatible API, and Running
+	// says it answered the last time Ryoni asked for its models.
 	Local   bool   `json:"local,omitempty"`
 	Address string `json:"address,omitempty"`
 	Running bool   `json:"running,omitempty"`
-	// OnDemand marks a local provider Rashin starts when a request needs it
-	// (rashin-models while it has installed models): not Running is then
+	// OnDemand marks a local provider Ryoni starts when a request needs it
+	// (ryoni-models while it has installed models): not Running is then
 	// resting, not down.
 	OnDemand bool `json:"onDemand,omitempty"`
-	// Limits is what Rashin knows of the provider's allowance and what it
+	// Limits is what Ryoni knows of the provider's allowance and what it
 	// sent there; nil for a local provider.
 	Limits *ProviderLimits `json:"limits,omitempty"`
 }
@@ -367,7 +367,7 @@ type ModelInfo struct {
 	Available     bool       `json:"available"`
 	CooldownUntil *time.Time `json:"cooldownUntil,omitempty"`
 	// Listed is a model only the provider's own listing names, not one of
-	// Rashin's curated models. ToolsKnown says whether Tools is known: Auto,
+	// Ryoni's curated models. ToolsKnown says whether Tools is known: Auto,
 	// Fast and Smart never send a model whose tool support is unknown, which
 	// still answers when it is picked by name.
 	Listed     bool `json:"listed,omitempty"`
@@ -391,7 +391,7 @@ type ModelsParams struct {
 	Fresh    bool   `json:"fresh,omitempty"`
 }
 
-// Routes the gateway always accepts as a model.
+// Routes the model router always accepts as a model.
 const (
 	RouteAuto  = "auto"
 	RouteFast  = "auto:fast"
@@ -413,7 +413,7 @@ type ModelProbeParams struct {
 }
 
 // ModelProbeResult is one small streamed request with a no-op tool through
-// the gateway, so it proves the route answers and calls tools. OK is false
+// the model router, so it proves the route answers and calls tools. OK is false
 // when it did not answer or refused an option; Message then says why. Model
 // is the model that answered (a route resolves to one) and Options are the
 // knobs that model offers, each with its current value.
@@ -725,7 +725,7 @@ type TeamsSettings struct {
 	// Paused holds every team: no task starts and no routine fires while it
 	// is set, whatever each team's own pause says.
 	Paused bool `json:"paused,omitempty"`
-	// RoutinesWake lets a timer start Rashin at login and while a routine is
+	// RoutinesWake lets a timer start Ryoni at login and while a routine is
 	// on. It is true unless the user turned it off, so it is always written.
 	RoutinesWake bool `json:"routinesWake"`
 	// Defaults are what a new team starts with when it names nothing else.
@@ -739,7 +739,7 @@ type TeamsSettings struct {
 	// and To; what needs the user still waits in the Inbox.
 	QuietHours *QuietHours `json:"quietHours,omitempty"`
 	// Hidden are the user's own paths every team agent sees as empty, written
-	// as given ("~/Private" or absolute), beside what Rashin always hides:
+	// as given ("~/Private" or absolute), beside what Ryoni always hides:
 	// TeamsAlwaysHidden.
 	Hidden []string `json:"hidden"`
 	// KeepDays is how long finished tasks and their sessions are kept: one
@@ -899,7 +899,7 @@ func TeamsAlwaysHidden() []HiddenGroup {
 			"~/.mysql_history", "~/.sqlite_history", "~/.lesshst",
 		}},
 		{Kind: HiddenRyoku, Paths: []string{
-			"~/.local/state/ryoku", "~/.local/share/ryoku/rashin", "~/.local/share/ryoku/vault", "~/.cache/ryoku/rashin",
+			"~/.local/state/ryoku", "~/.local/share/ryoku/ryoni", "~/.local/share/ryoku/vault", "~/.cache/ryoku/ryoni",
 			"~/Teams", "~/Dreams", "~/.config/dev.ryoku.ryotunes", "~/.local/share/dev.ryoku.ryotunes", "~/.local/state/ryotunes",
 		}},
 		{Kind: HiddenAgents, Paths: []string{
@@ -922,9 +922,8 @@ func TeamsAlwaysHiddenPaths() []string {
 	return out
 }
 
-// Settings is rashin.json. Enabled is changed only by rashin on and off.
+// Settings are Ryoni's settings, as settings.get returns them.
 type Settings struct {
-	Enabled   bool              `json:"enabled"`
 	Ask       AskSettings       `json:"ask"`
 	Agent     AgentSettings     `json:"agent"`
 	Daemon    DaemonSettings    `json:"daemon"`
@@ -939,18 +938,18 @@ type Settings struct {
 
 // ProvidersSettings are the providers' settings that are not keys. Local maps
 // an addressed local provider's id (AddressedLocalProviders) to the address
-// of its OpenAI-compatible API; only the Rashin app may change one, since the
-// gateway sends requests there. Models configures Rashin's own llama.cpp
-// (rashin-models) and local-first routing.
+// of its OpenAI-compatible API; only Ryoni may change one, since the
+// model router sends requests there. Models configures Ryoni's own llama.cpp
+// (ryoni-models) and local-first routing.
 type ProvidersSettings struct {
 	Local  map[string]string   `json:"local,omitempty"`
 	Models LocalModelsSettings `json:"models"`
 }
 
-// LocalModelsSettings configures the Rashin-managed llama.cpp router and how
+// LocalModelsSettings configures the Ryoni-managed llama.cpp router and how
 // the routes rank models on this computer.
 type LocalModelsSettings struct {
-	// Binary is an absolute llama-server path; "" uses Rashin's managed
+	// Binary is an absolute llama-server path; "" uses Ryoni's managed
 	// runtime, then llama-server on PATH.
 	Binary string `json:"binary,omitempty"`
 	// IdleMinutes stops the router this long after its last request, so it

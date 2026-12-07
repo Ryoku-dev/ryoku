@@ -19,7 +19,7 @@ import (
 
 func complete(ctx context.Context, client llm.Client, model string, local bool, instruction, input string) (string, string, error) {
 	if client == nil {
-		return "", "", errors.New("Choose a writing model in Rashin first.")
+		return "", "", errors.New("Choose a writing model in Ryoni first.")
 	}
 	ctx, cancel := context.WithTimeout(ctx, 2*time.Minute)
 	defer cancel()

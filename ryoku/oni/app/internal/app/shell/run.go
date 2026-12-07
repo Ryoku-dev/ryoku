@@ -1,5 +1,5 @@
 // Package shell owns the Ryoni window, navigation, overlays and application
-// lifetime: Rashin's destinations on their preview data and Oni's area on
+// lifetime: Ryoni's destinations on their preview data and Oni's area on
 // the real daemon.
 package shell
 
@@ -118,7 +118,7 @@ type runtime struct {
 	// the daemon is the in-process demo, so every figure on screen is sample data
 	sample bool
 
-	// oni is Oni's store, beside Rashin's; it dials the real onid unless
+	// oni is Oni's store, beside Ryoni's; it dials the real onid unless
 	// the demo runs, and only once oniLive is set
 	oni     *oniconn.Store
 	oniLive bool
@@ -171,13 +171,13 @@ func startRuntime(options Options) (*runtime, error) {
 		cancel()
 		return nil, err
 	}
-	directory, err := os.MkdirTemp("/dev/shm", "rashin-demo-")
+	directory, err := os.MkdirTemp("/dev/shm", "ryoni-demo-")
 	if err != nil {
 		cancel()
 		return nil, fmt.Errorf("create demo directory: %w", err)
 	}
 	r.tempDir = directory
-	socket := filepath.Join(directory, "rashin.sock")
+	socket := filepath.Join(directory, "ryoni.sock")
 	go func() { r.serveErr <- demo.Serve(ctx, socket, demoFeatures(options)...) }()
 	r.sample = true
 	deadline := time.Now().Add(time.Second)
@@ -206,7 +206,7 @@ func startRuntime(options Options) (*runtime, error) {
 }
 
 // startOni makes Oni's store, on the demo daemon when one is asked for. A
-// window and the demo dial at once; a still of a Rashin destination never
+// window and the demo dial at once; a still of a Ryoni destination never
 // dials Oni, which it does not show.
 func (r *runtime) startOni(options Options) error {
 	storeOptions := oniconn.Options{Invalidate: r.hub.Invalidate}

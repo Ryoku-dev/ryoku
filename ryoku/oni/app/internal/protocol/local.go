@@ -8,19 +8,19 @@ import (
 )
 
 // Local providers: model servers on this computer or the local network that
-// speak the OpenAI chat API. They need no key; Rashin finds their models by
-// asking the server. ProviderRashinModels is llama.cpp run by Rashin itself:
-// it has no address setting, since Rashin picks a loopback port each time it
+// speak the OpenAI chat API. They need no key; Ryoni finds their models by
+// asking the server. ProviderRyoniModels is llama.cpp run by Ryoni itself:
+// it has no address setting, since Ryoni picks a loopback port each time it
 // starts the server.
 const (
-	ProviderRashinModels = "rashin-models"
-	ProviderLlamaCpp     = "llamacpp"
-	ProviderOllamaLocal  = "ollama-local"
+	ProviderRyoniModels = "ryoni-models"
+	ProviderLlamaCpp    = "llamacpp"
+	ProviderOllamaLocal = "ollama-local"
 )
 
 // LocalProviders are the local providers' ids in routing and display order:
-// Rashin's own models first, then the user's llama.cpp, then Ollama.
-var LocalProviders = []string{ProviderRashinModels, ProviderLlamaCpp, ProviderOllamaLocal}
+// Ryoni's own models first, then the user's llama.cpp, then Ollama.
+var LocalProviders = []string{ProviderRyoniModels, ProviderLlamaCpp, ProviderOllamaLocal}
 
 // Equal includes each model's override when deciding whether to refresh routing.
 func (s LocalModelsSettings) Equal(other LocalModelsSettings) bool {
@@ -49,7 +49,7 @@ func DefaultLocalAddresses() map[string]string {
 // light: light work runs on it and the engine gives it the compact profile.
 const LightParams int64 = 4_500_000_000
 
-// Idle stop of Rashin's llama-server: LocalModelsSettings.IdleMinutes.
+// Idle stop of Ryoni's llama-server: LocalModelsSettings.IdleMinutes.
 const (
 	DefaultLocalIdleMinutes = 5
 	LocalIdleMinutesMax     = 120
@@ -88,7 +88,7 @@ const (
 	LocalBroken      = "broken"
 )
 
-// Runtime states: LocalRuntime.State. Missing means no llama-server Rashin
+// Runtime states: LocalRuntime.State. Missing means no llama-server Ryoni
 // may use; TooOld one below the model's MinBuild.
 const (
 	RuntimeMissing  = "missing"
@@ -107,7 +107,7 @@ const (
 	RuntimeSystem     = "system"
 )
 
-// Runtime backends Rashin can install: LocalRuntime.Offer and
+// Runtime backends Ryoni can install: LocalRuntime.Offer and
 // LocalRuntimeParams.Backend.
 const (
 	BackendVulkan = "vulkan"
@@ -160,9 +160,9 @@ type LocalLicense struct {
 	Note string `json:"note,omitempty"`
 }
 
-// LocalModel is one model Rashin can run itself: from its catalogue
+// LocalModel is one model Ryoni can run itself: from its catalogue
 // (Catalogue) or added from Hugging Face, pinned to Revision. ID is what it
-// is routed as, rashin-models/<ID>.
+// is routed as, ryoni-models/<ID>.
 type LocalModel struct {
 	ID        string       `json:"id"`
 	Name      string       `json:"name"`
@@ -219,9 +219,9 @@ type LocalModelOverride struct {
 	KVType  string `json:"kvType,omitempty"`
 }
 
-// LocalRuntime is the llama-server Rashin runs its models with. Address is
+// LocalRuntime is the llama-server Ryoni runs its models with. Address is
 // set while it runs; Loaded are the model ids in memory; Log is the path of
-// its log. Offer are the backends Rashin can install on this computer.
+// its log. Offer are the backends Ryoni can install on this computer.
 type LocalRuntime struct {
 	State       string               `json:"state"`
 	Source      string               `json:"source,omitempty"`

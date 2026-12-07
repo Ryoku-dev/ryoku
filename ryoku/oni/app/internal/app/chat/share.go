@@ -42,7 +42,7 @@ func pictureFolder() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	directory := filepath.Join(home, "Pictures", "Rashin")
+	directory := filepath.Join(home, "Pictures", "Ryoni")
 	return directory, os.MkdirAll(directory, 0o700)
 }
 
@@ -60,7 +60,7 @@ func (state *viewState) shareAnswer(gtx layout.Context, th *look.Theme, block bl
 		}
 		return
 	}
-	message := i18n.T("Picture copied and saved to Pictures/Rashin")
+	message := i18n.T("Picture copied and saved to Pictures/Ryoni")
 	if options.NotifyAction != nil && options.OpenFolder != nil {
 		options.NotifyAction(message, i18n.T("Open folder"), func() { options.OpenFolder(filepath.Dir(path)) })
 	} else if options.Notify != nil {
@@ -82,9 +82,9 @@ func renderAnswerPicture(th *look.Theme, question, answer string, date time.Time
 			return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
 				layout.Rigid(func(gtx layout.Context) layout.Dimensions {
 					return layout.Flex{Axis: layout.Horizontal, Alignment: layout.Middle}.Layout(gtx,
-						layout.Rigid(look.RashinMark(28, th.R.Fg)),
+						layout.Rigid(look.RyoniMark(th, 28, th.R.Fg)),
 						layout.Rigid(layout.Spacer{Width: 13}.Layout),
-						layout.Rigid(kit.Text(th.Theme, th.T.Section, th.R.Fg, i18n.T("Rashin"))),
+						layout.Rigid(kit.Text(th.Theme, th.T.Section, th.R.Fg, i18n.T("Ryoni"))),
 						layout.Flexed(1, func(gtx layout.Context) layout.Dimensions {
 							return layout.E.Layout(gtx, kit.Text(th.Theme, th.T.Caption, th.R.Fg3, date.Format("2 Jan 2006")))
 						}),
@@ -133,7 +133,7 @@ func renderAnswerPicture(th *look.Theme, question, answer string, date time.Time
 	if err != nil {
 		return "", err
 	}
-	file, err := os.CreateTemp(directory, "Rashin-"+date.Format("20060102-150405")+"-*.png")
+	file, err := os.CreateTemp(directory, "Ryoni-"+date.Format("20060102-150405")+"-*.png")
 	if err != nil {
 		return "", err
 	}

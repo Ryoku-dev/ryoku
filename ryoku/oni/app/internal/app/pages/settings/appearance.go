@@ -16,7 +16,7 @@ import (
 	"ryoku/oni/app/internal/app/state"
 )
 
-// the look is the desktop's: Rashin names what it wears and leads to Ryoku Settings › Style, only the zoom is its own
+// the look is the desktop's: Ryoni names what it wears and leads to Ryoku Settings › Style, only the zoom is its own
 type appearancePanel struct {
 	style kit.Plaque
 	zoom  kit.Stepper

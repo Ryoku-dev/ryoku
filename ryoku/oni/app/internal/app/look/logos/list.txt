@@ -1,8 +1,8 @@
 # Provider marks from lobe-icons, as an svg name or - when none exists
-# The built-in Rashin engine draws its own seal instead of an image mask
-# After editing, run bin/ryoku-dev-sync-provider-logos
+# Each named mark is masks/<name>.png, a 96 px grey mask of that svg
+# Ryoni's own models draw Oni's mark instead of an image mask
 
-# gateway catalogue
+# Oni's provider catalogue (ryoku/oni/internal/gate/catalog/catalog.json)
 openai openai
 anthropic anthropic
 ovh -
@@ -54,5 +54,5 @@ vercel vercel
 # local servers
 ollama-local ollama
 llamacpp -
-rashin-models -
+ryoni-models -
 

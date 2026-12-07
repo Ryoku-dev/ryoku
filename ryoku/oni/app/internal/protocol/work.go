@@ -5,7 +5,7 @@ import (
 	"time"
 )
 
-// Work is Rashin's coding control plane: projects, worktrees, Git, review,
+// Work is Ryoni's coding control plane: projects, worktrees, Git, review,
 // checkpoints and tasks. Everyday Ask never needs any of it.
 
 // ProjectInfo is a registered folder, usually a Git repository. Its id is the
@@ -32,7 +32,7 @@ const (
 	ProtectAny         = "any"         // untracked files block it too
 )
 
-// CleanupPolicy decides when Rashin-made worktrees may be removed without an
+// CleanupPolicy decides when Ryoni-made worktrees may be removed without an
 // explicit request. Auto is off unless the user turns it on; it runs only while
 // the daemon is already awake for other work.
 type CleanupPolicy struct {
@@ -54,7 +54,7 @@ type ProjectSettings struct {
 	Model   string        `json:"model,omitempty"`
 	Cleanup CleanupPolicy `json:"cleanup"`
 	// TrustedScripts are sha256 sums of repository setup scripts the user
-	// approved (.rashin/setup).
+	// approved (.ryoni/setup).
 	TrustedScripts []string `json:"trustedScripts,omitempty"`
 	// Memory is ProjectMemoryShared or ProjectMemoryKept.
 	Memory string `json:"memory,omitempty"`
@@ -247,7 +247,7 @@ type CleanupParams struct {
 	DryRun  bool   `json:"dryRun"`
 }
 
-// CleanupResult lists every Rashin-made worktree and what cleanup did.
+// CleanupResult lists every Ryoni-made worktree and what cleanup did.
 type CleanupResult struct {
 	Items []CleanupItem `json:"items"`
 }
@@ -688,7 +688,7 @@ type TaskPlanResult struct {
 
 // Activity is one state-changing action recorded in a project's or the
 // teams' ledger. Team, Task, Initiator and Unwatched are set for teams:
-// Initiator is who started it, Unwatched that no Rashin window was open.
+// Initiator is who started it, Unwatched that no Ryoni window was open.
 // Choice is the option the user picked when Action is approval.choose.
 type Activity struct {
 	Time      time.Time `json:"time"`

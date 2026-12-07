@@ -21,11 +21,12 @@ func shownCalls(m *Model) []string {
 }
 
 // A memory call stands as a tool line until the line that tells it arrives
-// in its turn, and a failed one stays: no line will ever tell it.
+// in its turn, and a failed one stays: no line will ever tell it. A
+// transcript kept from before the rename names the tools rashin_.
 func TestAMemoryCallStandsUntilItsLineArrives(t *testing.T) {
 	m := NewModel(protocol.SessionInfo{ID: "agent-1", Kind: protocol.KindAgent})
 	m.Apply(testEvent(t, 1, protocol.EvTurnStart, protocol.TurnStartData{Turn: 1}))
-	m.Apply(testEvent(t, 2, protocol.EvTool, protocol.ToolData{Call: "search", Title: "mcp__rashin_session_search", Status: protocol.ToolDone}))
+	m.Apply(testEvent(t, 2, protocol.EvTool, protocol.ToolData{Call: "search", Title: "mcp__ryoni_session_search", Status: protocol.ToolDone}))
 	if calls := shownCalls(m); len(calls) != 1 {
 		t.Fatalf("a search with no line yet shows %v", calls)
 	}

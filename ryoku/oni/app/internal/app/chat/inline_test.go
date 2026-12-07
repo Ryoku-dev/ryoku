@@ -50,8 +50,8 @@ func TestStylesNest(t *testing.T) {
 		inlineSpan{text: " and "},
 		inlineSpan{text: "both", style: inlineStrong | inlineEmphasis},
 	)
-	spansOf(t, "**`rashin api on`** turns it on",
-		inlineSpan{text: "rashin api on", style: inlineStrong | inlineCode},
+	spansOf(t, "**`ryoni api on`** turns it on",
+		inlineSpan{text: "ryoni api on", style: inlineStrong | inlineCode},
 		inlineSpan{text: " turns it on"},
 	)
 	spansOf(t, "**[the docs](https://ryoku.dev/docs)**",

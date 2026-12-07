@@ -450,11 +450,11 @@ func (s *settingsTab) runningSetting(e *env.Env, snapshot appstate.Snapshot, tea
 func notifySentence(value string) string {
 	switch value {
 	case protocol.NotifyNeeds:
-		return i18n.T("Only its questions reach the desktop while no Rashin window is open; reports wait in the Inbox.")
+		return i18n.T("Only its questions reach the desktop while no Ryoni window is open; reports wait in the Inbox.")
 	case protocol.NotifyNone:
 		return i18n.T("Nothing reaches the desktop; everything waits in the Inbox.")
 	}
-	return i18n.T("Every report and every question reaches the desktop while no Rashin window is open.")
+	return i18n.T("Every report and every question reaches the desktop while no Ryoni window is open.")
 }
 
 func (s *settingsTab) notifySection(e *env.Env, snapshot appstate.Snapshot, team protocol.Team) layout.Widget {

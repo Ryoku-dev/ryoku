@@ -103,7 +103,7 @@ func requestToken() (string, error) {
 	if _, err := rand.Read(raw); err != nil {
 		return "", err
 	}
-	return "rashin" + hex.EncodeToString(raw), nil
+	return "ryoni" + hex.EncodeToString(raw), nil
 }
 
 func chosenPaths(body []any) ([]string, error) {

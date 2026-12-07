@@ -44,7 +44,7 @@ func (m *projectMemory) layout(gtx layout.Context, e *env.Env, d *settingsDialog
 		d.dialog.Dismiss(gtx)
 		e.OpenMemory(env.MemoryPlace{Filter: env.MemoryProjects, Scope: scope})
 	}
-	detail := i18n.T("Ask and sessions here use what Rashin knows about you, and what it learns here can help elsewhere.")
+	detail := i18n.T("Ask and sessions here use what Ryoni knows about you, and what it learns here can help elsewhere.")
 	if projectMemoryValues[m.mode.Selected] == protocol.ProjectMemoryKept {
 		detail = i18n.T("Only this project's memories are used here, and nothing learned here leaves it.")
 	}

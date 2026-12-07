@@ -66,7 +66,7 @@ func (s *stage) clickControl(name string, class semantic.ClassOp) {
 }
 
 // awaitOni draws until Oni's demo has made something true; its link takes
-// longer than Rashin's to notice a daemon gone.
+// longer than Ryoni's to notice a daemon gone.
 func (s *stage) awaitOni(what string, ready func() bool) {
 	s.t.Helper()
 	deadline := time.Now().Add(10 * time.Second)
@@ -116,7 +116,7 @@ func TestTheOniDestinationListsOnisPagesAndEachOpensWithAPress(t *testing.T) {
 	}
 }
 
-func TestTheSampleMarkStandsOnlyOverRashinsDestinations(t *testing.T) {
+func TestTheSampleMarkStandsOnlyOverRyonisDestinations(t *testing.T) {
 	s := oniStage(t, "ask")
 	if !s.shows("Example data") {
 		t.Fatalf("Ask shows no sample mark; there is: %v", s.names())
@@ -211,7 +211,7 @@ func TestARouteOpensItsOniPageAndPlace(t *testing.T) {
 	s.open("ask")
 	s.open("oni")
 	s.onOni("approvals/grants")
-	// the ledger is Rashin's team record, not Oni's activity
+	// the ledger is Ryoni's team record, not Oni's activity
 	s.open("ledger")
 	if s.workspaceTab() != protocol.TabActivity {
 		t.Fatalf("ledger opened %q", s.workspaceTab())

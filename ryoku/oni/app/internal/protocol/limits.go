@@ -3,7 +3,7 @@ package protocol
 import "time"
 
 // Limit windows, units and sources. A window is the span a provider counts
-// over; the source says how Rashin learned the figure.
+// over; the source says how Ryoni learned the figure.
 const (
 	LimitSpanMinute = "minute"
 	LimitSpanDay    = "day"
@@ -18,12 +18,12 @@ const (
 	// LimitFromAccount is read from the provider's account endpoint.
 	LimitFromAccount = "account"
 	// LimitFromDocumented is the provider's published free limit, as the
-	// free-provider lists Rashin's catalogue comes from record it.
+	// free-provider lists Ryoni's catalogue comes from record it.
 	LimitFromDocumented = "documented"
 )
 
-// ProviderLimits is what Rashin knows of a provider's allowance: the windows
-// it counts over, the credits left, and Rashin's own count of what it sent
+// ProviderLimits is what Ryoni knows of a provider's allowance: the windows
+// it counts over, the credits left, and Ryoni's own count of what it sent
 // there today and this month (UTC).
 type ProviderLimits struct {
 	Windows []LimitWindow `json:"windows,omitempty"`
@@ -33,7 +33,7 @@ type ProviderLimits struct {
 }
 
 // LimitWindow is one allowance: Limit of Unit per Span. Remaining is nil
-// when only the limit is known, as for a documented one. Seen is when Rashin
+// when only the limit is known, as for a documented one. Seen is when Ryoni
 // read it, nil for a documented one.
 type LimitWindow struct {
 	Span      string     `json:"span"`
@@ -59,7 +59,7 @@ type LimitCredits struct {
 	Seen      time.Time `json:"seen"`
 }
 
-// LimitUse is what Rashin sent to a provider over a span.
+// LimitUse is what Ryoni sent to a provider over a span.
 type LimitUse struct {
 	Requests int   `json:"requests"`
 	Tokens   int64 `json:"tokens"`

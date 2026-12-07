@@ -109,7 +109,7 @@ func (s *reportsSection) layout(gtx layout.Context, e *env.Env) layout.Dimension
 			)
 		})
 	}
-	return rowList(gtx, th, i18n.T("If a tool misbehaves, Rashin keeps a private report here."), rows)
+	return rowList(gtx, th, i18n.T("If a tool misbehaves, Ryoni keeps a private report here."), rows)
 }
 
 // where a report came from, each fact only when the report has it

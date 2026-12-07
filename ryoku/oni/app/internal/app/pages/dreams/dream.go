@@ -118,14 +118,14 @@ func (v *dreamView) standingBody(gtx layout.Context, e *env.Env, snapshot state.
 	}
 	widgets := []layout.Widget{summary}
 	if !finished(dream) && managerMissing(snapshot, dream) {
-		v.providers.Kind, v.providers.Small, v.providers.Label = kit.PlaqueTonal, true, i18n.T("Open Providers")
-		if v.providers.Clicked(gtx) && e.OpenSettings != nil {
-			e.OpenSettings("providers")
+		v.providers.Kind, v.providers.Small, v.providers.Label = kit.PlaqueTonal, true, i18n.T("Open Models")
+		if v.providers.Clicked(gtx) && e.OpenOni != nil {
+			e.OpenOni("models")
 		}
 		lead, _ := teamsui.Lead(dream.Members)
 		widgets = append(widgets,
 			gap(th.Sp.S3),
-			look.Paragraph(th, th.T.Detail, th.R.Jasper, i18n.Tf("Nothing can run %s now. Start it or add its key in Providers, then resume the dream.", teamsui.MemberEngine(snapshot, lead).Place())),
+			look.Paragraph(th, th.T.Detail, th.R.Jasper, i18n.Tf("Nothing can run %s now. Start it or add its key in the Oni area, under Models, then resume the dream.", teamsui.MemberEngine(snapshot, lead).Place())),
 			gap(th.Sp.S2),
 			func(gtx layout.Context) layout.Dimensions { return v.providers.Layout(gtx, th.Theme) },
 		)

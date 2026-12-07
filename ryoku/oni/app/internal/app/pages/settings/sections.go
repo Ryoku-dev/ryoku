@@ -151,7 +151,7 @@ func (p *Page) layoutAgents(gtx layout.Context, e *env.Env) layout.Dimensions {
 		},
 		{
 			Title:   i18n.T("Tell me when an agent needs me"),
-			Detail:  i18n.T("A desktop notification when one asks, fails or finishes while Rashin is behind other windows"),
+			Detail:  i18n.T("A desktop notification when one asks, fails or finishes while Ryoni is behind other windows"),
 			Changed: p.changed.notices,
 			Reset:   func() { e.SetNotices(true) },
 			Control: func(gtx layout.Context) layout.Dimensions {

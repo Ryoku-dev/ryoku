@@ -81,7 +81,7 @@ func askedWith(t *testing.T, route string) ([]string, []string) {
 	if err := os.Chmod(dir, 0o700); err != nil {
 		t.Fatal(err)
 	}
-	socket := filepath.Join(dir, "rashind.sock")
+	socket := filepath.Join(dir, "daemon.sock")
 	listener, err := net.Listen("unix", socket)
 	if err != nil {
 		t.Fatal(err)

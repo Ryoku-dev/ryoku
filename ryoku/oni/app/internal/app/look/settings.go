@@ -36,7 +36,7 @@ type Setting struct {
 	Highlight float32
 }
 
-const settingsPageKey = "rashin.settingsPage"
+const settingsPageKey = "ryoni.settingsPage"
 
 // SettingsPageContext gives preference groups their edge-to-edge rows without
 // changing settings-style cards used in the rest of the workspace.

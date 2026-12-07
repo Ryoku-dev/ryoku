@@ -21,7 +21,7 @@ func TestModelFormStartsOnAutoAndReadOnly(t *testing.T) {
 func TestModelFormInheritsOnlyUnsetPartsAndKeepsPlanSeparate(t *testing.T) {
 	form := ModelForm{
 		Parts:   ModelOptions | ModelPlan,
-		Inherit: &ModelInherit{Label: "Teams default", Model: "rashin-models/lfm3-omni-2b", Options: map[string]string{protocol.OptionEffort: "medium", "format": "short"}},
+		Inherit: &ModelInherit{Label: "Teams default", Model: "ryoni-models/lfm3-omni-2b", Options: map[string]string{protocol.OptionEffort: "medium", "format": "short"}},
 	}
 	form.Set("", map[string]string{protocol.OptionEffort: "high", protocol.OptionPlan: protocol.OptionOn})
 	model, stored := form.Value()
@@ -29,7 +29,7 @@ func TestModelFormInheritsOnlyUnsetPartsAndKeepsPlanSeparate(t *testing.T) {
 		t.Fatalf("stored values changed: %q %v", model, stored)
 	}
 	model, effective := form.Effective()
-	if model != "rashin-models/lfm3-omni-2b" || !maps.Equal(effective, map[string]string{protocol.OptionEffort: "high", "format": "short"}) {
+	if model != "ryoni-models/lfm3-omni-2b" || !maps.Equal(effective, map[string]string{protocol.OptionEffort: "high", "format": "short"}) {
 		t.Fatalf("inheritance changed: %q %v", model, effective)
 	}
 	form.SetPlan(true)

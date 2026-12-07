@@ -22,7 +22,7 @@ func everywhereKeys() []keyRow {
 		{i18n.T("Start something new where you are"), [][]string{{"Ctrl", "N"}}},
 		{i18n.T("Make a new conversation temporary"), [][]string{{"Ctrl", "Shift", "N"}}},
 		{i18n.T("Ask, Agents, Projects, Index"), [][]string{{"Ctrl", "1"}, {"Ctrl", "2"}, {"Ctrl", "3"}, {"Ctrl", "4"}}},
-		{i18n.T("Switch between Rashin and Teams"), [][]string{{"Ctrl", "T"}}},
+		{i18n.T("Switch between Ryoni and Teams"), [][]string{{"Ctrl", "T"}}},
 		{
 			i18n.T("In Teams: Inbox, Teams, Dreams, Work, Routines, Ledger"),
 			[][]string{{"Ctrl", "1"}, {"Ctrl", "2"}, {"Ctrl", "3"}, {"Ctrl", "4"}, {"Ctrl", "5"}, {"Ctrl", "6"}},
@@ -42,7 +42,7 @@ func writingKeys() []keyRow {
 		{i18n.T("Start a new line"), [][]string{{"Shift", "Enter"}}},
 		{i18n.T("Steer the turn that is running"), [][]string{{"Ctrl", "Enter"}}},
 		{i18n.T("Bring back what you sent, from an empty field"), [][]string{{"↑"}, {"↓"}}},
-		{i18n.T("List Rashin's commands"), [][]string{{"/"}}},
+		{i18n.T("List Ryoni's commands"), [][]string{{"/"}}},
 		{i18n.T("Paste text, or an image as an attachment"), [][]string{{"Ctrl", "V"}}},
 	}
 }

@@ -33,8 +33,8 @@ func Logo(gtx layout.Context, th *Theme, mark Mark, size unit.Dp, ink color.NRGB
 	if !gtx.Source.Enabled() {
 		ink = palette.WithAlpha(ink, tokens.AlphaDisabled)
 	}
-	if mark.ID == protocol.ProviderRashinModels {
-		return RashinMark(size, ink)(gtx)
+	if mark.ID == protocol.ProviderRyoniModels {
+		return RyoniMark(th, size, ink)(gtx)
 	}
 	if drawn, ok := logos.Image(mark.ID, pixels, ink); ok {
 		area := clip.Rect{Max: box}.Push(gtx.Ops)

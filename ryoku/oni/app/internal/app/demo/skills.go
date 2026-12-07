@@ -24,7 +24,7 @@ type demoSkill struct {
 }
 
 func demoSkillsRoot() string {
-	return filepath.Join(paths.DataHome(), "ryoku", "rashin", "skills", "3c9e41a7d0b2")
+	return filepath.Join(paths.DataHome(), "ryoku", "ryoni", "skills", "3c9e41a7d0b2")
 }
 
 var demoSkillSets = []demoSkillSet{

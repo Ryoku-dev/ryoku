@@ -69,7 +69,7 @@ func (e *Env) memoryAction(id string, action chat.Action) {
 				e.Report(err)
 				return
 			}
-			e.Notify(i18n.T("Rashin won't use this here again."))
+			e.Notify(i18n.T("Ryoni won't use this here again."))
 		})
 	case chat.ActMemoryKeep, chat.ActMemoryDismiss:
 		e.AnswerSuggestions([]string{action.Value}, action.Kind == chat.ActMemoryKeep)

@@ -107,7 +107,7 @@ func makeFixtures(features ...string) fixtures {
 		Alive:       true,
 		Project:     demoProjectHyperion,
 		Worktree:    demoDirtyWorktree,
-		Branch:      "rashin/settings-panel",
+		Branch:      "ryoni/settings-panel",
 		Task:        "task-settings",
 		Activity:    i18n.T("Waiting for permission to edit settings"),
 		Queue:       []protocol.QueuedPrompt{{ID: "queue-1", Text: i18n.T("Then update the Agent settings copy.")}},
@@ -171,7 +171,7 @@ func makeFixtures(features ...string) fixtures {
 		Preview:  i18n.T("Ready when you want to continue."),
 		Project:  demoProjectHyperion,
 		Worktree: demoLockedWorktree,
-		Branch:   "rashin/docs-refresh",
+		Branch:   "ryoni/docs-refresh",
 	}
 	failed := protocol.SessionInfo{
 		ID:       "agent-conflict",
@@ -190,13 +190,12 @@ func makeFixtures(features ...string) fixtures {
 		Error:    i18n.T("Merge conflict in router.go"),
 		Project:  demoProjectHyperion,
 		Worktree: demoConflictWorktree,
-		Branch:   "rashin/merge-conflict",
+		Branch:   "ryoni/merge-conflict",
 		Task:     "task-conflict",
 	}
 
 	settings := protocol.Settings{
-		Enabled: true,
-		Ask:     protocol.AskSettings{Model: protocol.RouteAuto, Habits: true},
+		Ask: protocol.AskSettings{Model: protocol.RouteAuto, Habits: true},
 		Agent: protocol.AgentSettings{
 			Model:           demoLocalID,
 			Approvals:       protocol.ApprovalsReadOnly,
@@ -286,7 +285,7 @@ func makeFixtures(features ...string) fixtures {
 			Settings: protocol.ProjectSettings{
 				BaseRef:      "origin/hyperion",
 				WorktreeRoot: demoWorktrees + "/hyperion",
-				BranchPrefix: "rashin/",
+				BranchPrefix: "ryoni/",
 				Model:        demoLocalID,
 				Setup:        "go mod download",
 				CopyIgnored:  []string{".env"},
@@ -307,7 +306,7 @@ func makeFixtures(features ...string) fixtures {
 			Tasks:     1,
 			Settings: protocol.ProjectSettings{
 				BaseRef:      "origin/hyperion",
-				BranchPrefix: "rashin/",
+				BranchPrefix: "ryoni/",
 				Model:        demoLocalID,
 				Cleanup:      protocol.CleanupPolicy{Protect: protocol.ProtectUncommitted},
 			},
@@ -318,7 +317,7 @@ func makeFixtures(features ...string) fixtures {
 
 	clean := &protocol.WorktreeStatus{Upstream: "origin/hyperion", Ahead: 2, AheadBase: 2, Added: 438, Removed: 91, Checked: now}
 	dirtyStatus := &protocol.WorktreeStatus{
-		Upstream:   "origin/rashin/settings-panel",
+		Upstream:   "origin/ryoni/settings-panel",
 		Ahead:      3,
 		Behind:     1,
 		AheadBase:  3,
@@ -339,7 +338,7 @@ func makeFixtures(features ...string) fixtures {
 		Removed:    17,
 		Checked:    now,
 	}
-	lockedStatus := &protocol.WorktreeStatus{Upstream: "origin/rashin/docs-refresh", Behind: 2, BehindBase: 2, Checked: now}
+	lockedStatus := &protocol.WorktreeStatus{Upstream: "origin/ryoni/docs-refresh", Behind: 2, BehindBase: 2, Checked: now}
 	created := now.Add(-48 * time.Hour)
 	activityTime := now.Add(-2 * time.Minute)
 	hyperionWorktrees := []protocol.WorktreeInfo{
@@ -361,7 +360,7 @@ func makeFixtures(features ...string) fixtures {
 			Path:     demoDirtyWorktree,
 			Project:  demoProjectHyperion,
 			Name:     "settings-panel",
-			Branch:   "rashin/settings-panel",
+			Branch:   "ryoni/settings-panel",
 			Head:     "b7merge000000000000000000000000000000000",
 			Owned:    true,
 			Base:     "origin/hyperion",
@@ -377,7 +376,7 @@ func makeFixtures(features ...string) fixtures {
 			Path:     demoConflictWorktree,
 			Project:  demoProjectHyperion,
 			Name:     "merge-conflict",
-			Branch:   "rashin/merge-conflict",
+			Branch:   "ryoni/merge-conflict",
 			Head:     "e6index000000000000000000000000000000000",
 			Owned:    true,
 			Base:     "origin/hyperion",
@@ -393,7 +392,7 @@ func makeFixtures(features ...string) fixtures {
 			Path:       demoLockedWorktree,
 			Project:    demoProjectHyperion,
 			Name:       "docs-refresh",
-			Branch:     "rashin/docs-refresh",
+			Branch:     "ryoni/docs-refresh",
 			Head:       "f5docs0000000000000000000000000000000000",
 			Owned:      true,
 			Locked:     true,
@@ -432,7 +431,7 @@ func makeFixtures(features ...string) fixtures {
 		Wip: []protocol.WipRow{
 			{
 				Worktree:  demoDirtyWorktree,
-				Branch:    "rashin/settings-panel",
+				Branch:    "ryoni/settings-panel",
 				Head:      commits[1].Hash,
 				Staged:    2,
 				Modified:  3,
@@ -441,7 +440,7 @@ func makeFixtures(features ...string) fixtures {
 			},
 			{
 				Worktree:   demoConflictWorktree,
-				Branch:     "rashin/merge-conflict",
+				Branch:     "ryoni/merge-conflict",
 				Head:       commits[3].Hash,
 				Modified:   1,
 				Conflicted: 2,
@@ -457,7 +456,7 @@ func makeFixtures(features ...string) fixtures {
 			{
 				ID:       "review-1",
 				Worktree: demoDirtyWorktree,
-				Path:     "ryoku/rashin/internal/app/shell/router.go",
+				Path:     "ryoku/oni/app/internal/app/shell/router.go",
 				Line:     102,
 				Side:     "new",
 				Text:     i18n.T("Keep the Needs you count as a word and number."),
@@ -466,7 +465,7 @@ func makeFixtures(features ...string) fixtures {
 			{
 				ID:       "review-2",
 				Worktree: demoDirtyWorktree,
-				Path:     "docs/rashin.md",
+				Path:     "docs/oni.md",
 				Line:     602,
 				Side:     "new",
 				Text:     i18n.T("This matches the app contract."),
@@ -484,7 +483,7 @@ func makeFixtures(features ...string) fixtures {
 				Running:  true,
 				Clients:  1,
 				Sessions: protocol.SessionCounts{Ask: 1, Agent: 5, Working: 2, Alive: 2},
-				Gateway:  protocol.GatewayStatus{Providers: 4, Models: 16, Keyless: 2},
+				Routing:  protocol.RoutingStatus{Providers: 4, Models: 16, Keyless: 2},
 				Indexes:  2,
 			},
 			Sessions:  []protocol.SessionInfo{working, needs, failed, done, idle, ask},
@@ -536,7 +535,7 @@ func makeFixtures(features ...string) fixtures {
 				Path: demoDirtyWorktree,
 				Ports: []protocol.Port{
 					{Port: 5173, PID: 43120, Command: "vite", URL: "http://localhost:5173"},
-					{Port: 8080, PID: 43144, Command: "go run ./cmd/rashind", URL: "http://localhost:8080"},
+					{Port: 8080, PID: 43144, Command: "go run ./cmd/onid", URL: "http://localhost:8080"},
 				},
 			},
 		},
@@ -560,7 +559,7 @@ func makeFixtures(features ...string) fixtures {
 				Log:     "module download failed\n",
 				Exit:    intPointer(1),
 			},
-			demoLockedWorktree: {Path: demoLockedWorktree, State: protocol.SetupUntrusted, Script: ".rashin/setup", Hash: "d34db33f"},
+			demoLockedWorktree: {Path: demoLockedWorktree, State: protocol.SetupUntrusted, Script: ".ryoni/setup", Hash: "d34db33f"},
 		},
 		activity: map[string]protocol.ActivityResult{
 			demoProjectHyperion: {
@@ -590,7 +589,7 @@ func makeFixtures(features ...string) fixtures {
 	result.snapshot.Status.Sessions.Working = 3
 	result.snapshot.Status.Sessions.Alive = 3
 	result.snapshot.Providers = withDemoListings(withDemoLimits(append(result.snapshot.Providers, demoProviderCatalogue()...), now), result.models.Models, now)
-	result.snapshot.Status.Gateway = protocol.GatewayStatus{Providers: 6, Models: 25, Keyless: 3}
+	result.snapshot.Status.Routing = protocol.RoutingStatus{Providers: 6, Models: 25, Keyless: 3}
 	for _, commit := range commits {
 		result.commits[commit.Hash] = protocol.GitCommitDetail{
 			Commit: commit,
@@ -744,7 +743,7 @@ func demoTasks(now time.Time) map[string]protocol.TasksResult {
 	needs.Worktree, needs.Sessions, needs.Gates = demoDirtyWorktree, []string{"agent-20261110-101500-b82d"}, []protocol.Gate{gate}
 	review := makeTask("task-review", i18n.T("Review provider cards"), protocol.TaskReview, 4)
 	review.Model = demoPaidID
-	review.Products = protocol.TaskProducts{Branch: "rashin/providers", Commits: 2, Files: 8, Added: 210, Removed: 42}
+	review.Products = protocol.TaskProducts{Branch: "ryoni/providers", Commits: 2, Files: 8, Added: 210, Removed: 42}
 	done := makeTask("task-done", i18n.T("Seed demo sessions"), protocol.TaskDone, 5)
 	blocked := makeTask("task-conflict", i18n.T("Resolve navigation conflict"), protocol.TaskBlocked, 6)
 	blocked.Deps = []string{needs.ID}
@@ -818,7 +817,7 @@ func demoCommits(now time.Time) ([]protocol.GitCommit, []protocol.GitRef) {
 			Parents: []string{fmt.Sprintf("%040x", 1)},
 			Author:  "Ren",
 			Time:    now.Add(-24 * time.Hour),
-			Subject: i18n.T("Start Rashin Work"),
+			Subject: i18n.T("Start Ryoni Work"),
 		},
 	}
 	// how many of the older commits landed on each day before today, newest first: idle weekends, a quiet weekday and a busy day
@@ -868,11 +867,11 @@ func demoCommits(now time.Time) ([]protocol.GitCommit, []protocol.GitRef) {
 			Current:  true,
 			Upstream: "origin/hyperion",
 		},
-		{Name: "rashin/settings-panel", Kind: protocol.RefBranch, Target: commits[1].Hash, Worktree: demoDirtyWorktree},
-		{Name: "rashin/merge-conflict", Kind: protocol.RefBranch, Target: commits[3].Hash, Worktree: demoConflictWorktree},
+		{Name: "ryoni/settings-panel", Kind: protocol.RefBranch, Target: commits[1].Hash, Worktree: demoDirtyWorktree},
+		{Name: "ryoni/merge-conflict", Kind: protocol.RefBranch, Target: commits[3].Hash, Worktree: demoConflictWorktree},
 		{Name: "origin/hyperion", Kind: protocol.RefRemote, Target: commits[0].Hash},
 		{Name: "origin/main", Kind: protocol.RefRemote, Target: commits[5].Hash},
-		{Name: "origin/rashin/index", Kind: protocol.RefRemote, Target: commits[22].Hash},
+		{Name: "origin/ryoni/index", Kind: protocol.RefRemote, Target: commits[22].Hash},
 		{Name: "v2.0.0", Kind: protocol.RefTag, Target: commits[5].Hash},
 		{Name: "v1.8.0", Kind: protocol.RefTag, Target: commits[38].Hash},
 		{Name: "HEAD", Kind: protocol.RefHead, Target: commits[0].Hash, Current: true},
@@ -883,7 +882,7 @@ func demoCommits(now time.Time) ([]protocol.GitCommit, []protocol.GitRef) {
 func demoDiff() protocol.DiffResult {
 	return protocol.DiffResult{Files: []protocol.FileDiff{
 		{
-			Path: "ryoku/rashin/internal/app/shell/router.go", Status: protocol.ChangeModified, Added: 5, Removed: 2,
+			Path: "ryoku/oni/app/internal/app/shell/router.go", Status: protocol.ChangeModified, Added: 5, Removed: 2,
 			Hunks: []protocol.Hunk{{
 				Header: "@@ -98,6 +98,9 @@", OldStart: 98, OldLines: 6, NewStart: 98, NewLines: 9,
 				Lines: []protocol.DiffLine{
@@ -896,7 +895,7 @@ func demoDiff() protocol.DiffResult {
 			}},
 		},
 		{
-			Path: "docs/rashin.md", Status: protocol.ChangeModified, Added: 3, Removed: 1,
+			Path: "docs/oni.md", Status: protocol.ChangeModified, Added: 3, Removed: 1,
 			Hunks: []protocol.Hunk{{
 				Header: "@@ -600,3 +600,5 @@", OldStart: 600, OldLines: 3, NewStart: 600, NewLines: 5,
 				Lines: []protocol.DiffLine{
@@ -939,14 +938,14 @@ The **semantic index** is rebuilding after the palette update. The cache remains
 
 > Keep the project open so the incremental watcher can finish.
 
-` + "```sh\nrashin index list\nrashin doctor\n```\n\n" + `CPU use will settle when the project index finishes.`)
+` + "```sh\nryoni index list\nryoni doctor\n```\n\n" + `CPU use will settle when the project index finishes.`)
 	plan := &protocol.CommandPlan{
 		Summary: i18n.T("Inspect the index and choose the narrowest repair."),
 		Commands: []protocol.PlannedCommand{
-			{Command: "rashin index list", Why: i18n.T("Read index progress."), Tier: protocol.TierRead},
-			{Command: "rashin index refresh hyperion", Why: i18n.T("Refresh project data."), Tier: protocol.TierWrite},
+			{Command: "ryoni index list", Why: i18n.T("Read index progress."), Tier: protocol.TierRead},
+			{Command: "ryoni index refresh hyperion", Why: i18n.T("Refresh project data."), Tier: protocol.TierWrite},
 			{Command: "sudo systemctl restart sddm", Why: i18n.T("Restart the login screen."), Tier: protocol.TierSystem, Terminal: true},
-			{Command: "rm -rf ~/.cache/ryoku/rashin/index", Why: i18n.T("Delete cached index data."), Tier: protocol.TierDanger},
+			{Command: "rm -rf ~/.cache/ryoku/ryoni/index", Why: i18n.T("Delete cached index data."), Tier: protocol.TierDanger},
 		},
 	}
 	return []protocol.SessionEvent{
@@ -963,8 +962,8 @@ The **semantic index** is rebuilding after the palette update. The cache remains
 			Via: "openrouter/free", NeedsAgent: true,
 			Reason: i18n.T("An agent can inspect the build graph if the slowdown continues."),
 			Actions: []protocol.Action{
-				{Kind: protocol.ActCopy, Label: i18n.T("Copy command"), Value: "rashin index list"},
-				{Kind: protocol.ActFile, Label: i18n.T("Open index state"), Value: demoHome + "/.cache/ryoku/rashin/index"},
+				{Kind: protocol.ActCopy, Label: i18n.T("Copy command"), Value: "ryoni index list"},
+				{Kind: protocol.ActFile, Label: i18n.T("Open index state"), Value: demoHome + "/.cache/ryoku/ryoni/index"},
 			},
 			Plan: plan,
 		}),
@@ -995,7 +994,7 @@ func agentEvents(info protocol.SessionInfo, options map[string]string, permissio
 		}}),
 		event(6, protocol.EvTool, protocol.ToolData{
 			Call: "read-1", Title: i18n.T("Read the app contract"), Kind: protocol.ToolRead,
-			Status: protocol.ToolDone, Input: "docs/rashin.md", Output: i18n.T("Found the Work contract."),
+			Status: protocol.ToolDone, Input: "docs/oni.md", Output: i18n.T("Found the Work contract."),
 		}),
 		event(7, protocol.EvTool, protocol.ToolData{
 			Call: "read-2", Title: i18n.T("Read the Lithic layout"), Kind: protocol.ToolRead,

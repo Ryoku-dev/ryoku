@@ -66,7 +66,7 @@ type Snapshot struct {
 	// MemorySetup is the latest memory.setup progress, kept after its last
 	// step until the next setup starts or a snapshot replaces it.
 	MemorySetup *protocol.MemorySetupProgress
-	// Local is Rashin's own models and the llama.cpp runtime that serves
+	// Local is Ryoni's own models and the llama.cpp runtime that serves
 	// them; LocalProgress is the latest local.progress of each download
 	// still on its way, by model id or protocol.LocalRuntimeID.
 	Local         protocol.LocalResult

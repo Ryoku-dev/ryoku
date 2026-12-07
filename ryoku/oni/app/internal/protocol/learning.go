@@ -7,14 +7,14 @@ import "time"
 // (FeatureRules) and grievances (FeatureGrievances). Listing and deleting work
 // whether a feature is on or off, so what it kept stays visible and removable
 // after the user turns it off; learning.rule_forge needs FeatureRules and is
-// CodeDisabled without it. Everything lies under Rashin's own directories and
+// CodeDisabled without it. Everything lies under Ryoni's own directories and
 // never leaves this computer.
 
 // ManagedSkillSet is the Skill.Set of a managed skill, so skills.get reads one
 // as "managed/<name>".
 const ManagedSkillSet = "managed"
 
-// ManagedSkill is one skill Rashin wrote itself (manage_skill, learn or
+// ManagedSkill is one skill Ryoni wrote itself (manage_skill, learn or
 // auto-learn capture). Shadowed says a built-in or authored skill claims the
 // same name, so this one never reaches a model.
 type ManagedSkill struct {

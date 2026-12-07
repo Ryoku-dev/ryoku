@@ -108,7 +108,7 @@ const (
 	ProjectMemoryKept   = "kept"
 )
 
-// MemorySettings are memory's settings; only the Rashin app may change them.
+// MemorySettings are memory's settings; only Ryoni may change them.
 // Until Asked is set by the first-run card, memory is off whatever Use says.
 type MemorySettings struct {
 	Asked bool `json:"asked"`
@@ -148,7 +148,7 @@ type MemoryProfile struct {
 }
 
 // HindsightSettings say how Hindsight keeps memory: run on this computer by
-// Rashin (Local), or reached at URL with the Kura key named Key.
+// Ryoni (Local), or reached at URL with the Kura key named Key.
 type HindsightSettings struct {
 	Local bool   `json:"local"`
 	URL   string `json:"url,omitempty"`
@@ -156,7 +156,7 @@ type HindsightSettings struct {
 }
 
 // HonchoSettings point memory at a Honcho server: its address, the workspace
-// Rashin keeps to itself, and the name of the Kura key item holding its key.
+// Ryoni keeps to itself, and the name of the Kura key item holding its key.
 // A key's value never travels in settings.
 type HonchoSettings struct {
 	URL       string `json:"url,omitempty"`
@@ -193,7 +193,7 @@ type MemoryVersion struct {
 	By   string    `json:"by"`
 }
 
-// Memory is one fact Rashin remembers. Text may hold Markdown code spans for
+// Memory is one fact Ryoni remembers. Text may hold Markdown code spans for
 // paths and commands; nothing else in it is formatted.
 type Memory struct {
 	ID string `json:"id"`

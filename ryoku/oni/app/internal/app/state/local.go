@@ -6,7 +6,7 @@ import (
 	"ryoku/oni/app/internal/protocol"
 )
 
-// localState is the local models part of the store: Rashin's own models with
+// localState is the local models part of the store: Ryoni's own models with
 // the llama.cpp runtime that serves them, and the latest local.progress of
 // every download still on its way, by model id or protocol.LocalRuntimeID.
 type localState struct {

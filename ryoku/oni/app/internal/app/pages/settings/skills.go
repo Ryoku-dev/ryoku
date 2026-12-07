@@ -76,7 +76,7 @@ func (p *Page) skillsBlocks(gtx layout.Context, e *env.Env, blocks []layout.Widg
 	case k.list.Problem() != "":
 		children = append(children,
 			layout.Rigid(layout.Spacer{Height: th.Sp.S4}.Layout),
-			layout.Rigid(look.Paragraph(th, th.T.Detail, th.R.Jasper, i18n.Tf("Rashin could not list its skills: %s", k.list.Problem()))),
+			layout.Rigid(look.Paragraph(th, th.T.Detail, th.R.Jasper, i18n.Tf("Ryoni could not list its skills: %s", k.list.Problem()))),
 		)
 	case !ready:
 		children = append(children,
@@ -360,7 +360,7 @@ func (k *skillsPanel) layoutText(gtx layout.Context, e *env.Env) layout.Dimensio
 	th := e.Theme
 	switch {
 	case k.problem != "":
-		return look.Paragraph(th, th.T.Detail, th.R.Jasper, i18n.Tf("Rashin could not read this skill: %s", k.problem))(gtx)
+		return look.Paragraph(th, th.T.Detail, th.R.Jasper, i18n.Tf("Ryoni could not read this skill: %s", k.problem))(gtx)
 	case k.content == nil:
 		return look.SkeletonRows(gtx, th, 6, false)
 	}

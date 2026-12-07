@@ -1,4 +1,4 @@
-// Package diffview draws protocol diffs for the Rashin app: a row per file
+// Package diffview draws protocol diffs for Ryoni: a row per file
 // that unfolds to its hunks, lines with old and new numbers tinted by their
 // mineral, long files cut until asked for, review comments under the lines
 // they pin, and per-file stage, unstage, discard and open actions. The Changes

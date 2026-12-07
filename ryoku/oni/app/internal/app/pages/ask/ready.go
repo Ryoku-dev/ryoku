@@ -33,9 +33,9 @@ func (r *readiness) trouble(e *env.Env, model string) (answering, bool) {
 
 func (r *readiness) layout(gtx layout.Context, e *env.Env, state answering) layout.Dimensions {
 	th := e.Theme
-	r.act.Kind, r.act.Small, r.act.Label = kit.PlaqueTonal, true, i18n.T("Open providers")
-	if r.act.Clicked(gtx) && e.OpenSettings != nil {
-		e.OpenSettings("providers")
+	r.act.Kind, r.act.Small, r.act.Label = kit.PlaqueTonal, true, i18n.T("Open Models")
+	if r.act.Clicked(gtx) && e.OpenOni != nil {
+		e.OpenOni("models")
 	}
 	gtx.Constraints.Min.X = gtx.Constraints.Max.X
 	return layout.Flex{Axis: layout.Horizontal, Alignment: layout.Middle}.Layout(gtx,
@@ -47,7 +47,7 @@ func (r *readiness) layout(gtx layout.Context, e *env.Env, state answering) layo
 	)
 }
 
-// local comes first, as the routes do: Rashin's own model, then a server on this computer, then the free providers;
+// local comes first, as the routes do: Ryoni's own model, then a server on this computer, then the free providers;
 // the line speaks only when the one that would answer can't, a ready or resting model says nothing
 func whatFails(local protocol.LocalResult, providers []protocol.ProviderInfo, remoteFirst bool, model, name string) (answering, bool) {
 	if pinned(model) {
@@ -55,7 +55,7 @@ func whatFails(local protocol.LocalResult, providers []protocol.ProviderInfo, re
 	}
 	server, remote := false, 0
 	for _, provider := range providers {
-		if !provider.Enabled || provider.Available == 0 || provider.ID == protocol.ProviderRashinModels {
+		if !provider.Enabled || provider.Available == 0 || provider.ID == protocol.ProviderRyoniModels {
 			continue
 		}
 		switch {
@@ -79,9 +79,9 @@ func whatFails(local protocol.LocalResult, providers []protocol.ProviderInfo, re
 	case stand == env.LocalFailed && remote > 0:
 		return answering{word: i18n.T("The local model failed"), tone: palette.Failed, detail: i18n.T("Free providers answer meanwhile.")}, true
 	case stand == env.LocalFailed:
-		return answering{word: i18n.T("The local model failed"), tone: palette.Failed, detail: i18n.T("Providers shows why and how to start it again.")}, true
+		return answering{word: i18n.T("The local model failed"), tone: palette.Failed, detail: i18n.T("Oni's Models page shows why and how to start it again.")}, true
 	case remote == 0:
-		return answering{word: i18n.T("Nothing can answer"), tone: palette.Attention, detail: i18n.T("Get a local model, or add a free key.")}, true
+		return answering{word: i18n.T("Nothing can answer"), tone: palette.Attention, detail: i18n.T("Set up a model in the Oni area, under Models.")}, true
 	}
 	return answering{}, false
 }
@@ -97,7 +97,7 @@ func pinnedFails(local protocol.LocalResult, providers []protocol.ProviderInfo, 
 		if provider.ID != id || !provider.Enabled {
 			continue
 		}
-		if id == protocol.ProviderRashinModels {
+		if id == protocol.ProviderRyoniModels {
 			for _, own := range local.Models {
 				if own.ID != selected || own.State != protocol.LocalInstalled {
 					continue

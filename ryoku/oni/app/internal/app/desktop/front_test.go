@@ -12,7 +12,7 @@ func desk(own seamWindow, others ...seamWindow) seamState {
 	}
 }
 
-// Only a floating Rashin covers what it opens. Tiled, the new window lands
+// Only a floating Ryoni covers what it opens. Tiled, the new window lands
 // beside it and is left alone.
 func TestAWindowIsPlacedOnlyWhenThisAppFloats(t *testing.T) {
 	tiled := seamWindow{ID: "1", Pid: 42, Output: "right", Width: 1280, Height: 820}

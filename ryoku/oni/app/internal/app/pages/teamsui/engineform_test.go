@@ -10,7 +10,7 @@ import (
 func TestTeamModelFormFollowsAndOverridesTheDefault(t *testing.T) {
 	snapshot := state.Snapshot{}
 	snapshot.Settings.Agent.Model = protocol.RouteAuto
-	snapshot.Settings.Teams.Defaults.Model = "rashin-models/lfm3-omni-2b"
+	snapshot.Settings.Teams.Defaults.Model = "ryoni-models/lfm3-omni-2b"
 	snapshot.Settings.Teams.Defaults.Options = map[string]string{protocol.OptionEffort: "low", "context": "large"}
 
 	var form EngineForm

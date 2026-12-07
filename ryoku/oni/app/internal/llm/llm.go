@@ -1,5 +1,5 @@
-// Package llm holds the chat-completion types shared by the gateway, which
-// serves them, and the engine and Rashin's other model callers, which consume
+// Package llm holds the chat-completion types shared by the model router,
+// which serves them, and the engine and Ryoni's other model callers, which consume
 // them. Content stays the text body of every message, so callers that build
 // plain system and user messages ignore the fields an engine turn adds.
 package llm
@@ -48,7 +48,7 @@ type Message struct {
 	Role    Role
 	Content string
 	// Images ride on user messages, and on tool messages for a tool that
-	// returned pictures (a screenshot, an image read). The gateway sends a
+	// returned pictures (a screenshot, an image read). The model router sends a
 	// tool message's images the way the routed model can take them, or says
 	// they were left out.
 	Images []Image

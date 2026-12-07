@@ -31,9 +31,9 @@ func writeDesktopFile(t *testing.T, path, content string) {
 	}
 }
 
-// Rashin wears the look the desktop asks for and follows it while the window
+// Ryoni wears the look the desktop asks for and follows it while the window
 // is open: picking a style, the wallpaper's colours or reduced motion in Ryoku
-// Settings reshapes the window without a restart. Rashin used to keep its own
+// Settings reshapes the window without a restart. Ryoni used to keep its own
 // Colours, Contrast, Tint and Reduce motion and drew Lithic whatever the
 // desktop chose, so Material, Adwaita and Fluent never reached it.
 func TestTheWindowFollowsTheDesktopsLook(t *testing.T) {

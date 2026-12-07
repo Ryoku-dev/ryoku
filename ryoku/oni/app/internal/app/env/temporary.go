@@ -44,9 +44,9 @@ func TemporaryHint() string {
 	return i18n.T("Temporary: not saved, nothing remembered. It ends when you close it.")
 }
 
-// an agent's own program keeps its log wherever it does, so its hint promises only what Rashin keeps
+// an agent's own program keeps its log wherever it does, so its hint promises only what Ryoni keeps
 func TemporaryAgentHint() string {
-	return i18n.T("Temporary: Rashin keeps and learns nothing. The agent's own program may keep its log.")
+	return i18n.T("Temporary: Ryoni keeps and learns nothing. The agent's own program may keep its log.")
 }
 
 // nothing asks and nothing can bring it back; one that was kept has its copy to show instead of a word

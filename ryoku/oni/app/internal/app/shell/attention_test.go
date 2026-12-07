@@ -31,7 +31,7 @@ func TestAttentionSaysNothingAboutHowThingsStoodAtStart(t *testing.T) {
 	watch := new(attention)
 	waiting := protocol.SessionInfo{ID: "a", Title: "Add the panel", State: protocol.StateWaiting}
 	if said := titles(watch, agents(waiting)); said != "" {
-		t.Fatalf("a session that already needed the reader when Rashin started was announced: %s", said)
+		t.Fatalf("a session that already needed the reader when Ryoni started was announced: %s", said)
 	}
 	if said := titles(watch, agents(waiting)); said != "" {
 		t.Fatalf("nothing changed and it said: %s", said)

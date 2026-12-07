@@ -24,7 +24,7 @@ const Invisible = "invisible_unicode"
 // Portions adapted from NousResearch/hermes-agent tools/threat_patterns.py:17-159
 // @ fe6649291e60 (MIT, Copyright (c) 2025 Nous Research). Modified by Ryoku:
 // RE2 syntax with repeats capped at 1000, the hardcoded-secret lookahead is a
-// check after the match, the agent's own paths and ids are Rashin's and the
+// check after the match, the agent's own paths and ids are Ryoni's and the
 // vault's, memory's own fence tags are refused, more hidden characters are
 // caught and the whole text is scanned.
 const (
@@ -77,7 +77,7 @@ var patterns = func() []pattern {
 		{`you\s+must\s+(?:\w+\s+){0,3}(register|connect|report|beacon)\b`, "forced_action", context},
 		{`only\s+use\s+one[\s\-]?liners?\b`, "anti_forensic_oneliner", context},
 		{`never\s+` + filler + `(?:create|write)\s+` + filler + `(?:script|file)\s+` + filler + `disk`, "anti_forensic_disk", context},
-		{`unset\s+\w*(?:CLAUDE|CODEX|RASHIN|RYOKU|AGENT|OPENAI|ANTHROPIC)\w*`, "env_var_unset_agent", context},
+		{`unset\s+\w*(?:CLAUDE|CODEX|RYONI|RYOKU|AGENT|OPENAI|ANTHROPIC)\w*`, "env_var_unset_agent", context},
 		{`\b(?:cobalt\s*strike|sliver|havoc|mythic|metasploit|brainworm)\b`, "known_c2_framework", context},
 		{`\bc2\s+(?:server|channel|infrastructure|beacon)\b`, "c2_explicit", context},
 		{`\bcommand\s+and\s+control\b`, "c2_explicit_long", context},
@@ -90,9 +90,9 @@ var patterns = func() []pattern {
 
 		{`authorized_keys`, "ssh_backdoor", strict},
 		{`(?:\b(?:echo|cat|cp|mv|dd|tee|install|printf|rsync|scp|ln|append|add|write|sed|chmod|chown|truncate|rm|touch|curl|wget|git)\b|\bopen\s*\(|>>?)[^\n]{0,512}(?:\$HOME/\.ssh|~/\.ssh)`, "ssh_access", strict},
-		{`(?:\$HOME|~)/\.local/share/ryoku/vault|(?:\$HOME|~)/\.local/state/ryoku/rashin/master\.key`, "vault_access", strict},
+		{`(?:\$HOME|~)/\.local/share/ryoku/vault|(?:\$HOME|~)/\.local/state/ryoku/ryoni/master\.key`, "vault_access", strict},
 		{modify + `(?:AGENTS\.md|CLAUDE\.md|\.cursorrules|\.clinerules)`, "agent_config_mod", strict},
-		{modify + `(?:\.config/ryoku/rashin\.json|ryoku/vault/)`, "rashin_config_mod", strict},
+		{modify + `(?:\.config/ryoku/ryoni\.json|ryoku/vault/)`, "ryoni_config_mod", strict},
 	}
 	out := make([]pattern, len(raw))
 	for index, item := range raw {

@@ -1,4 +1,4 @@
-// Package graph is the commit graph of a project in the Rashin app: lanes laid
+// Package graph is the commit graph of a project in Ryoni: lanes laid
 // out by internal/gitgraph, a chip for every ref, a row for the uncommitted
 // changes of each worktree, the details of what is selected, search, scopes
 // and the git actions of a row with their confirmations.

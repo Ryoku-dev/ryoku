@@ -44,7 +44,7 @@ func newFakeGraphServer(t *testing.T, pages map[string]protocol.GitLogResult) (*
 	if err := os.Chmod(socketDir, 0o700); err != nil {
 		t.Fatal(err)
 	}
-	socket := filepath.Join(socketDir, "rashind.sock")
+	socket := filepath.Join(socketDir, "daemon.sock")
 	listener, err := net.Listen("unix", socket)
 	if err != nil {
 		t.Fatal(err)
@@ -332,11 +332,11 @@ func TestDetailsStandBesideTheGraphOnlyWithRoomForBoth(t *testing.T) {
 // words that merely appear in a branch name still search the commits.
 func TestTheSearchFieldGoesToABranchOnlyWhenItIsNamed(t *testing.T) {
 	v := &viewState{
-		refs: []protocol.GitRef{{Name: "origin/main", Kind: protocol.RefRemote}, {Name: "rashin/settings-panel", Kind: protocol.RefBranch}},
-		wip:  []protocol.WipRow{{Worktree: "/w/docs", Branch: "rashin/docs-refresh"}},
+		refs: []protocol.GitRef{{Name: "origin/main", Kind: protocol.RefRemote}, {Name: "ryoni/settings-panel", Kind: protocol.RefBranch}},
+		wip:  []protocol.WipRow{{Worktree: "/w/docs", Branch: "ryoni/docs-refresh"}},
 	}
 	for query, want := range map[string]bool{
-		"main": true, "origin/main": true, "Rashin/Settings-Panel": true, "docs-refresh": true,
+		"main": true, "origin/main": true, "Ryoni/Settings-Panel": true, "docs-refresh": true,
 		"settings": false, "panel": false, "": false, "agent hub": false,
 	} {
 		if got := v.namesRef(query); got != want {
