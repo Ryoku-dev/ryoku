@@ -1,13 +1,14 @@
 {
   "manifest_version": 3,
-  "name": "Ryoku Theme",
-  "version": "1.0.0",
-  "description": "Live-recolors the browser from the Ryoku desktop palette.",
-  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAqA8r6W6+xjUF6nEryKMzschgC8EVqZR+ao8OW/Ny6mSbhIqt6W0cUbpkN/hMk9+Byin4xo+vKcNW3dFscA+7z/8LbJpN7XrR+HAZG56YXEbEYgB9nf+/iRA7GuZB947M4oqLnfypU3kAr7hUrnmVO8/heNghSWXLqRrJjQkomehH0/Aas86IuzFYxWdCNicMNixwLir5cfHYrH3s3PvCjBce1K/g5ZQkKjU6PHtN+nV/8/m3NkwVFmsHl1LYko4oAMG7EVz2+FS2m0SbRClrpxk+u5MhPptne5bTfXW9qu+BjCtLHUn+mooC2wY8qoPhGoWJkJyZTFCgGganWcZo6QIDAQAB",
+  "name": "Ryoku",
+  "version": "1.1.0",
+  "description": "Ryoku desktop palette in the browser, and Oni Helper on selected text.",
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAvlAeNu3oH8qh0XdUy50e67G8Vfa7mABcFz0L2qxpdi9SwXDuMbEfLnqQZ6mmLOtxhAbEiHR2Arg2BL2rrUjt9PT1vHCdKhCwDPvZNIpCdwbHBhUzii6AGh++x0LsCGm9ltJ1arSJpYLVh36gm6odScv/2cRHS9hB6nQDKHS+biu5LUfpFmv1NR6vSbTCa3jgUomejwX7lb97Rkgeqvy6M6NwUeeZRaDtqSORDjZ/8FBFyidhQg20fFsAkosYbvIG8zSC0LVsMaCdA8GlPS9N4WJKKHRTc3bo3QD+nyKZDtlV/i48dmBX3cZMvBQV7FIE/T+lsrPSHnhdJM/2furONwIDAQAB",
   "permissions": [
     "nativeMessaging",
     "storage",
-    "tabs"
+    "tabs",
+    "scripting"
   ],
   "host_permissions": [
     "<all_urls>"
@@ -28,5 +29,6 @@
   ],
   "action": {
     "default_popup": "src/popup.html"
-  }
+  },
+  "minimum_chrome_version": "105"
 }

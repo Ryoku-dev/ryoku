@@ -1,6 +1,20 @@
 # Ryoku CLI Changelog
 
 ## Unreleased
+- **`ryoku-host oni-helper` adds the Ryoku browser extension for Oni Helper.**
+  `status` lists the browsers found with whether the extension is installed,
+  connected, can be added automatically, and the developer-mode path to add it
+  by hand. `install` and `remove` run as the person: Chromium gets a per-user
+  external-extension file, and the system part (a Firefox or LibreWolf
+  policy entry, Google Chrome's extension file) is asked of polkit
+  (`dev.ryoku.browser.manage`) and recorded, so removal takes back only what it
+  added. `ryoku doctor` keeps the browsers matching the switch
+  (`internal/browserext`, `internal/host/oni_helper.go`,
+  `internal/doctor/reconcile_oni_helper_browser.go`).
+- **The browser host reaches new Firefox and LibreWolf profiles.** Firefox 147
+  and later keep new profiles under `~/.config/mozilla`, and LibreWolf reads
+  `~/.mozilla/native-messaging-hosts`; `ryoku doctor` now finds both and writes
+  the host manifest where each reads it (`internal/doctor/reconcile_browser.go`).
 - **The vault pointer says whose notes folders it means (#890).** The block
   `ryoku vault` writes into each agent's instructions names `memory/` and
   `journal/` as the vault's folders, not the agent's own memory store

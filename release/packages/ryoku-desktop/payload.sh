@@ -206,12 +206,16 @@ EOF
   install -d "$cfg/matugen"
   cp -a "$_repo/ryoku/shell/matugen/." "$cfg/matugen/"
 
-  # browser extension (Ryoku Theme): source plus two assembled unpacked dirs the
-  # browser loads from. Native-messaging host is `ryoku-shell browser-host`; the
+  # browser extension (palette and Oni Helper): source plus two assembled
+  # unpacked dirs, the developer-mode path Ryoni shows. The signed
+  # ryoku-theme.crx / ryoku-theme.xpi ship beside them when a release signed
+  # them (sign.sh); `ryoku-host oni-helper` installs those when Oni Helper is
+  # turned on. Native-messaging host is `ryoku-shell browser-host`; the
   # per-user host manifests are laid by `ryoku doctor` (reconcileBrowserTheme).
   install -d "$pkgdir/usr/share/ryoku/browser"
   cp -a "$_repo/ryoku/browser/." "$pkgdir/usr/share/ryoku/browser/"
-  rm -rf "$pkgdir/usr/share/ryoku/browser/dist"
+  rm -rf "$pkgdir/usr/share/ryoku/browser/dist" "$pkgdir/usr/share/ryoku/browser/crx3" \
+    "$pkgdir/usr/share/ryoku/browser/test" "$pkgdir/usr/share/ryoku/browser/web-ext-artifacts"
   for eng in chromium firefox; do
     install -d "$pkgdir/usr/share/ryoku/browser/dist/$eng/src"
     cp "$_repo"/ryoku/browser/src/* "$pkgdir/usr/share/ryoku/browser/dist/$eng/src/"
@@ -624,6 +628,13 @@ EOF
     "$pkgdir/usr/share/polkit-1/actions/dev.ryoku.apps.policy"
   install -Dm644 "$_repo/system/policy/56-ryoku-apps.rules" \
     "$pkgdir/usr/share/polkit-1/rules.d/56-ryoku-apps.rules"
+
+  # Oni Helper's browser extension: the system part of `ryoku-host
+  # oni-helper` (Firefox-family policy, Google Chrome's extension file).
+  install -Dm644 "$_repo/system/policy/dev.ryoku.browser.policy" \
+    "$pkgdir/usr/share/polkit-1/actions/dev.ryoku.browser.policy"
+  install -Dm644 "$_repo/system/policy/57-ryoku-browser.rules" \
+    "$pkgdir/usr/share/polkit-1/rules.d/57-ryoku-browser.rules"
 
   install -Dm755 "$_repo/system/policy/ryoku-polkit-reload" \
     "$pkgdir/usr/bin/ryoku-polkit-reload"

@@ -360,6 +360,7 @@ func reconcilers() []reconciler {
 		{i18n.T("Shelly Flatpak support"), reconcileShellyFlatpak},
 		{i18n.T("browser theme host"), reconcileBrowserTheme},
 		{i18n.T("zen browser policy"), reconcileZen},
+		{i18n.T("Oni Helper browser extension"), reconcileOniHelperBrowser},
 		{i18n.T("zen browser animations"), reconcileZenUserChrome},
 		{i18n.T("launcher local-frost default"), reconcileLauncherLocalFrostDefault},
 		{i18n.T("launcher Orpheus default"), reconcileLauncherOrpheusDefault},

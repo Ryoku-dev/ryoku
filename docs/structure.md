@@ -256,7 +256,9 @@ System-level definition installed into the target.
   seams. Profile management and managed lab hosts use
   `dev.ryoku.profiles.manage`, `dev.ryoku.hosts.manage` and
   `55-ryoku-profiles.rules`; app installs and removals from Settings and
-  Ryostore use `dev.ryoku.apps.manage` and `56-ryoku-apps.rules`. Each requires
+  Ryostore use `dev.ryoku.apps.manage` and `56-ryoku-apps.rules`; adding the
+  browser extension for Oni Helper uses `dev.ryoku.browser.manage` and
+  `57-ryoku-browser.rules`. Each requires
   administrator authentication from a local active session, keeps it for the
   session, and permits only the matching `ryoku-host` verb.
 

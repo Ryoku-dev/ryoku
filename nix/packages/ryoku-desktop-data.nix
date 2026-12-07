@@ -366,6 +366,7 @@ user chmod -R u+w "$QYLOCK_DIR/themes/clockwork/orbital"'
     )
 
     cp -a ryoku/browser/. "$out/share/ryoku/browser/"
+    rm -rf "$out/share/ryoku/browser/crx3" "$out/share/ryoku/browser/test"
 
     # ── Wallpapers ─────────────────────────────────────────────
 

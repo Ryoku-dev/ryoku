@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"strings"
 
+	"ryoku-cli/internal/browserext"
 	"ryoku-cli/internal/sys"
 
 	i18n "ryoku-i18n"
@@ -141,7 +142,7 @@ func mergeDesktopStore(storePath string, legacyRaw []byte) ([]byte, error) {
 			return nil, err
 		}
 	}
-	deepMerge(legacy, stored)
+	browserext.DeepMerge(legacy, stored)
 	out, err := json.MarshalIndent(legacy, "", "  ")
 	if err != nil {
 		return nil, err

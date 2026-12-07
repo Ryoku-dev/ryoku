@@ -1,51 +1,70 @@
 #!/usr/bin/env sh
-# Sign the Ryoku theme extension for Zen / Firefox.
+# Sign the Ryoku browser extension for automatic installs.
 #
-# Zen is a branded release build (MOZ_REQUIRE_SIGNING on): it will not load an
-# unsigned extension, and xpinstall.signatures.required is honoured only in dev
-# builds. So the palette-follow theme can be auto-installed only after AMO has
-# signed it. Signing is a one-time, credentialed step a maintainer runs; the API
-# key never leaves this machine. Mint an unlisted-signing key at
+# Two independent outputs, each made only when its key is set:
 #
-#   https://addons.mozilla.org/developers/addon/api/key/
+#   Firefox family (Firefox, LibreWolf, Zen): release builds refuse unsigned
+#   extensions, so AMO signs the build as an unlisted add-on. Mint a key at
+#   https://addons.mozilla.org/developers/addon/api/key/ and export
+#     WEB_EXT_API_KEY='user:12345:67'  WEB_EXT_API_SECRET='...'
+#   -> ryoku-theme.xpi
 #
-# then export it and run this from a source checkout:
+#   Chromium family: a CRX3 signed with Ryoku's own key. The extension id is
+#   derived from that key, and manifest.chromium.json pins the public half in
+#   "key", so only the matching private key can sign. Point at it with
+#     RYOKU_CRX_KEY=/path/to/ryoku-browser-crx.pem
+#   -> ryoku-theme.crx
 #
-#   export WEB_EXT_API_KEY='user:12345:67'
-#   export WEB_EXT_API_SECRET='...'
-#   sh ryoku/browser/sign.sh
-#
-# It writes ryoku-theme.xpi next to this script. The ryoku-desktop package
-# installs that file to /usr/share/ryoku/browser/, and `ryoku doctor` then adds
-# the extension to Zen's enterprise policy automatically (see the reconcile_zen
-# reconciler). Without the xpi nothing breaks: the policy simply omits it.
+# Keys never leave the signing machine and are never committed. The
+# ryoku-desktop package installs whatever this wrote to /usr/share/ryoku/browser/,
+# and `ryoku-host oni-helper` installs from there when Oni Helper is turned on.
+# Without a signed file that browser family falls back to the manual
+# developer-mode path. Every version bump needs a fresh run.
 set -eu
 
 here=$(cd "$(dirname "$0")" && pwd)
 cd "$here"
 
-if [ -z "${WEB_EXT_API_KEY:-}" ] || [ -z "${WEB_EXT_API_SECRET:-}" ]; then
-	echo "sign.sh: set WEB_EXT_API_KEY and WEB_EXT_API_SECRET (an AMO unlisted key)." >&2
-	echo "         https://addons.mozilla.org/developers/addon/api/key/" >&2
+have_amo=0
+if [ -n "${WEB_EXT_API_KEY:-}" ] && [ -n "${WEB_EXT_API_SECRET:-}" ]; then have_amo=1; fi
+have_crx=0
+if [ -n "${RYOKU_CRX_KEY:-}" ]; then have_crx=1; fi
+if [ "$have_amo" = 0 ] && [ "$have_crx" = 0 ]; then
+	echo "sign.sh: set WEB_EXT_API_KEY and WEB_EXT_API_SECRET (an AMO unlisted key) for the xpi," >&2
+	echo "         and/or RYOKU_CRX_KEY (the Chromium signing key) for the crx." >&2
 	exit 2
 fi
 
-webext="web-ext"
-command -v web-ext >/dev/null 2>&1 || webext="npx --yes web-ext"
-
 sh build.sh
 
-rm -rf web-ext-artifacts
-# shellcheck disable=SC2086  # $webext may be "npx --yes web-ext", two words on purpose.
-$webext sign \
-	--channel=unlisted \
-	--source-dir=dist/firefox \
-	--artifacts-dir=web-ext-artifacts \
-	--api-key="$WEB_EXT_API_KEY" \
-	--api-secret="$WEB_EXT_API_SECRET"
+if [ "$have_crx" = 1 ]; then
+	[ -r "$RYOKU_CRX_KEY" ] || { echo "sign.sh: cannot read $RYOKU_CRX_KEY" >&2; exit 2; }
+	crx3() { (cd crx3 && GOFLAGS='' go run . "$@"); }
+	key=$(cd "$here" && realpath "$RYOKU_CRX_KEY")
+	want=$(sed -n 's/.*"key": *"\([^"]*\)".*/\1/p' manifest.chromium.json | base64 -d | sha256sum | cut -c1-32 | tr '0-9a-f' 'a-p')
+	got=$(crx3 -key "$key" -id)
+	if [ "$got" != "$want" ]; then
+		echo "sign.sh: $RYOKU_CRX_KEY signs id $got, but manifest.chromium.json pins $want" >&2
+		exit 1
+	fi
+	crx3 -key "$key" -dir "$here/dist/chromium" -out "$here/ryoku-theme.crx"
+	[ "$(crx3 -verify "$here/ryoku-theme.crx")" = "$want" ] || { echo "sign.sh: crx did not verify" >&2; exit 1; }
+	echo "sign.sh: wrote $here/ryoku-theme.crx (id $want)"
+fi
 
-signed=$(find web-ext-artifacts -maxdepth 1 -name '*.xpi' 2>/dev/null | head -1)
-[ -n "$signed" ] || { echo "sign.sh: AMO returned no signed xpi" >&2; exit 1; }
-cp "$signed" ryoku-theme.xpi
-echo "sign.sh: wrote $here/ryoku-theme.xpi"
-echo "sign.sh: ship it (ryoku-desktop installs it; doctor wires it into Zen)."
+if [ "$have_amo" = 1 ]; then
+	webext="web-ext"
+	command -v web-ext >/dev/null 2>&1 || webext="npx --yes web-ext"
+	rm -rf web-ext-artifacts
+	# shellcheck disable=SC2086  # $webext may be "npx --yes web-ext", two words on purpose.
+	$webext sign \
+		--channel=unlisted \
+		--source-dir=dist/firefox \
+		--artifacts-dir=web-ext-artifacts \
+		--api-key="$WEB_EXT_API_KEY" \
+		--api-secret="$WEB_EXT_API_SECRET"
+	signed=$(find web-ext-artifacts -maxdepth 1 -name '*.xpi' 2>/dev/null | head -1)
+	[ -n "$signed" ] || { echo "sign.sh: AMO returned no signed xpi" >&2; exit 1; }
+	cp "$signed" ryoku-theme.xpi
+	echo "sign.sh: wrote $here/ryoku-theme.xpi"
+fi

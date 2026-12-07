@@ -41,7 +41,7 @@ func TestReconcileBrowserTheme(t *testing.T) {
 		t.Fatalf("no browser: status=%s want ok", r.status.label())
 	}
 
-	browserMkdir(t, filepath.Join(home, ".mozilla"))
+	browserMkdir(t, filepath.Join(home, ".mozilla", "firefox"))
 	browserMkdir(t, filepath.Join(home, ".config", "chromium"))
 
 	r := reconcileBrowserTheme(false)
@@ -118,4 +118,27 @@ func TestReconcileBrowserThemeZen(t *testing.T) {
 	if r2 := reconcileBrowserTheme(false); r2.status != recOK {
 		t.Fatalf("zen second run: status=%s want ok (idempotent)", r2.status.label())
 	}
+}
+
+// TestReconcileBrowserThemeNewFirefoxAndLibreWolf covers the two probes that
+// used to miss: Firefox 147 and later create profiles under XDG_CONFIG_HOME
+// (the host manifest still belongs in ~/.mozilla), and LibreWolf reads
+// ~/.mozilla now while older builds read ~/.librewolf.
+func TestReconcileBrowserThemeNewFirefoxAndLibreWolf(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("XDG_DATA_HOME", filepath.Join(home, ".local", "share"))
+	t.Setenv("XDG_CONFIG_HOME", "")
+
+	browserMkdir(t, filepath.Join(home, ".config", "mozilla", "firefox"))
+	if r := reconcileBrowserTheme(false); r.status != recFixed {
+		t.Fatalf("XDG firefox: status=%s want fixed", r.status.label())
+	}
+	browserReadManifest(t, filepath.Join(home, ".mozilla", "native-messaging-hosts", "ryoku_theme.json"))
+
+	browserMkdir(t, filepath.Join(home, ".librewolf"))
+	if r := reconcileBrowserTheme(false); r.status != recFixed {
+		t.Fatalf("librewolf: status=%s want fixed", r.status.label())
+	}
+	browserReadManifest(t, filepath.Join(home, ".librewolf", "native-messaging-hosts", "ryoku_theme.json"))
 }

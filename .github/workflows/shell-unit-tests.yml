@@ -4,7 +4,7 @@ name: Shell unit tests
 # ryoshot coords/keymap/annotation libs, and the hub display-arrangement lib). no
 # display, no Quickshell dep, so unlike the advisory qmllint job this one is a
 # real blocking gate. the runner (tests/shell-unit-tests.sh) discovers every
-# ryoku/{shell,hub,ui,apps}/**/*.test.mjs; adding a test needs no change here. the
+# ryoku/{shell,hub,ui,apps,browser}/**/*.test.mjs; adding a test needs no change here. the
 # plugin discovery script that loads store plugins has its own bash test.
 
 on:
@@ -16,6 +16,8 @@ on:
       - 'ryoku/hub/**/*.js'
       - 'ryoku/apps/**/*.mjs'
       - 'ryoku/apps/**/*.js'
+      - 'ryoku/browser/**/*.mjs'
+      - 'ryoku/browser/**/*.js'
       - 'ryoku/shell/quickshell/plugins/discover.sh'
       - 'ryoku/shell/quickshell/plugins/discover.test.sh'
       - 'system/hardware/audio/ryoku-volume'
@@ -32,6 +34,8 @@ on:
       - 'ryoku/hub/**/*.js'
       - 'ryoku/apps/**/*.mjs'
       - 'ryoku/apps/**/*.js'
+      - 'ryoku/browser/**/*.mjs'
+      - 'ryoku/browser/**/*.js'
       - 'ryoku/shell/quickshell/plugins/discover.sh'
       - 'ryoku/shell/quickshell/plugins/discover.test.sh'
       - 'system/hardware/audio/ryoku-volume'

@@ -1,0 +1,11 @@
+// Oni Helper's switch adds the Ryoku extension to the person's browsers. The
+// argv1 annotation keeps this action on `ryoku-host oni-helper`, which writes
+// only fixed browser policy and extension files naming the package's own
+// extension; one administrator authentication is kept for the session.
+polkit.addRule(function (action, subject) {
+    if (action.id === "dev.ryoku.browser.manage" &&
+        action.lookup("program") === "/usr/bin/ryoku-host" &&
+        subject.local && subject.active) {
+        return polkit.Result.AUTH_ADMIN_KEEP;
+    }
+});

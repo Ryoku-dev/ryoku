@@ -866,6 +866,10 @@ if command -v sudo >/dev/null 2>&1; then
     /usr/share/polkit-1/actions/dev.ryoku.apps.policy 644
   _priv_install "$repo_root/system/policy/56-ryoku-apps.rules" \
     /usr/share/polkit-1/rules.d/56-ryoku-apps.rules 644
+  _priv_install "$repo_root/system/policy/dev.ryoku.browser.policy" \
+    /usr/share/polkit-1/actions/dev.ryoku.browser.policy 644
+  _priv_install "$repo_root/system/policy/57-ryoku-browser.rules" \
+    /usr/share/polkit-1/rules.d/57-ryoku-browser.rules 644
   source "$here/deploy-assets.sh"
   _deploy_asset "$package_manager" "$repo_root/ryoku/apps/npm/npmrc" /usr/share/ryoku/npmrc 644
   _deploy_assets "$package_manager" "$repo_root/ryoku/assets/brand" /usr/share/ryoku/brand

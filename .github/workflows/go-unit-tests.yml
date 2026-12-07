@@ -24,6 +24,7 @@ on:
       - 'ryoku/i18n/*'
       - 'ryoku/vault/**'
       - 'ryoku/shell/ryoget/**'
+      - 'ryoku/browser/crx3/**'
       - 'ryoku/wm/**'
       - 'ryoku-shell-installer/**'
       - 'installation/installerplan/**'
@@ -42,6 +43,7 @@ on:
       - 'ryoku/i18n/*'
       - 'ryoku/vault/**'
       - 'ryoku/shell/ryoget/**'
+      - 'ryoku/browser/crx3/**'
       - 'ryoku/wm/**'
       - 'ryoku-shell-installer/**'
       - 'installation/installerplan/**'
@@ -215,6 +217,25 @@ jobs:
           CGO_ENABLED=0 go build ./cmd/ryoseek
           CGO_ENABLED=0 go vet -tags nosqlite,purego_utp ./...
           CGO_ENABLED=0 go test -tags nosqlite,purego_utp ./...
+
+  crx3:
+    name: browser extension CRX3 packer
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: ryoku/browser/crx3/go.mod
+
+      - name: Build, vet, and test
+        shell: bash
+        working-directory: ryoku/browser/crx3
+        run: |
+          CGO_ENABLED=0 go vet ./...
+          CGO_ENABLED=0 go test ./...
 
   wm:
     name: window-manager seam (ryoku-wm)

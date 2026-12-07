@@ -5,10 +5,10 @@ import (
 	_ "embed"
 	"encoding/json"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strings"
 
+	"ryoku-cli/internal/browserext"
 	"ryoku-cli/internal/sys"
 
 	i18n "ryoku-i18n"
@@ -64,29 +64,13 @@ func zenPolicyBytes() []byte {
 	return out
 }
 
-// zenInstallRoots lists the directories a Zen install may live under. The policy
-// belongs in <root>/distribution/policies.json, where it applies to every
-// profile without touching the user's own settings. The list covers the AUR
-// package (zen-browser-bin), a plain /opt drop, a per-user tarball, and whatever
-// dir a zen binary on PATH resolves into.
+// zenInstallRoots lists the Zen installs, each holding application.ini. The
+// policy belongs in <root>/distribution/policies.json, where it applies to
+// every profile without touching the user's own settings. The browser table
+// covers the AUR package (zen-browser-bin), a plain /opt drop, a per-user
+// tarball, and whatever dir a zen binary on PATH resolves into.
 func zenInstallRoots() []string {
-	roots := []string{
-		"/usr/lib/zen-browser",
-		"/usr/lib64/zen-browser",
-		"/opt/zen-browser-bin",
-		"/opt/zen",
-	}
-	if home := homeDir(); home != "" {
-		roots = append(roots, filepath.Join(home, ".local", "opt", "zen"))
-	}
-	for _, name := range []string{"zen", "zen-browser", "zen-bin"} {
-		if p, err := exec.LookPath(name); err == nil {
-			if real, err := filepath.EvalSymlinks(p); err == nil {
-				roots = append(roots, filepath.Dir(real))
-			}
-		}
-	}
-	return roots
+	return doctorBrowserEnv().ZenRoots()
 }
 
 // reconcileZen merges the Ryoku Zen policy into every Zen install it finds. It
@@ -113,7 +97,7 @@ func reconcileZenInto(roots []string, checkOnly bool) recResult {
 		present = append(present, root)
 		dst := filepath.Join(root, "distribution", "policies.json")
 		cur, _ := os.ReadFile(dst)
-		merged, err := mergeZenPolicy(cur, want)
+		merged, err := browserext.MergePolicy(cur, want)
 		if err != nil {
 			return failRes(i18n.T("could not merge the Zen policy at %s: %v"), dst, err).
 				withFix(i18n.T("ryoku doctor"))
@@ -160,41 +144,4 @@ func writeZenPolicy(dst string, body []byte) error {
 		return err
 	}
 	return sys.WriteRootFile(dst, string(body), "0644")
-}
-
-// mergeZenPolicy folds the Ryoku policy (want) onto whatever policies.json the
-// Zen package already ships (existing), so keys the packager set survive instead
-// of being discarded. Nested objects (policies, Preferences, ExtensionSettings)
-// are merged key by key; a scalar Ryoku sets wins for the keys it names, and
-// every other key the file already had is kept. An empty or unparseable
-// existing file starts from an empty base, so the result is just the Ryoku
-// policy. Output is stable (indented, sorted keys) so a second run is a no-op.
-func mergeZenPolicy(existing, want []byte) ([]byte, error) {
-	base := map[string]any{}
-	if trimmed := bytes.TrimSpace(existing); len(trimmed) > 0 {
-		var cur map[string]any
-		if err := json.Unmarshal(trimmed, &cur); err == nil && cur != nil {
-			base = cur
-		}
-	}
-	var overlay map[string]any
-	if err := json.Unmarshal(bytes.TrimSpace(want), &overlay); err != nil {
-		return nil, err
-	}
-	deepMerge(base, overlay)
-	return json.MarshalIndent(base, "", "  ")
-}
-
-// deepMerge writes every key of src into dst, recursing where both sides hold a
-// JSON object so sibling keys are preserved, and overwriting otherwise.
-func deepMerge(dst, src map[string]any) {
-	for k, sv := range src {
-		if sm, ok := sv.(map[string]any); ok {
-			if dm, ok := dst[k].(map[string]any); ok {
-				deepMerge(dm, sm)
-				continue
-			}
-		}
-		dst[k] = sv
-	}
 }

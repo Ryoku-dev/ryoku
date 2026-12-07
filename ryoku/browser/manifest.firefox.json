@@ -1,17 +1,39 @@
 {
   "manifest_version": 2,
-  "name": "Ryoku Theme",
-  "version": "1.0.0",
-  "description": "Live-recolors the browser from the Ryoku desktop palette.",
-  "browser_specific_settings": { "gecko": { "id": "ryoku-theme@ryoku.arch" } },
-  "permissions": ["nativeMessaging", "storage", "tabs", "theme", "<all_urls>"],
-  "background": { "scripts": ["src/background.js"] },
+  "name": "Ryoku",
+  "version": "1.1.0",
+  "description": "Ryoku desktop palette in the browser, and Oni Helper on selected text.",
+  "browser_specific_settings": {
+    "gecko": {
+      "id": "ryoku-theme@ryoku.arch",
+      "strict_min_version": "109.0"
+    }
+  },
+  "permissions": [
+    "nativeMessaging",
+    "storage",
+    "tabs",
+    "theme",
+    "<all_urls>"
+  ],
+  "background": {
+    "scripts": [
+      "src/helper-core.js",
+      "src/background.js"
+    ]
+  },
   "content_scripts": [
     {
-      "matches": ["<all_urls>"],
-      "js": ["src/content.js"],
+      "matches": [
+        "<all_urls>"
+      ],
+      "js": [
+        "src/content.js"
+      ],
       "run_at": "document_start"
     }
   ],
-  "browser_action": { "default_popup": "src/popup.html" }
+  "browser_action": {
+    "default_popup": "src/popup.html"
+  }
 }
