@@ -48,7 +48,7 @@ QML running against a stale plugin.
 
 | Package | What it is |
 |---|---|
-| `ryoku-shell` | The Quickshell desktop: bar, pill, launcher, overview, wallpaper, visualizer, ryoshot capture, and the lock screen |
+| `ryoku-shell` | The Quickshell desktop: bar, pill, launcher, overview, wallpaper, visualizer, ryoshot capture, and the lock screen. It also carries Oni's daemon `onid` and CLI `ryoni`, and pulls in `bubblewrap` for the Shield; Oni stays off until you turn it on |
 | `ryoku-hub` | Ryoku Settings, the control center (Appearance, Desktop, Windows, Devices, Connections, Apps, Accounts, System, and Updates) |
 | `ryoku` | The `ryoku` CLI: `update`, `doctor`, `materialize`, rollback, snapshots |
 | `ryoku-blobs` | The shared `Ryoku.Blobs`, `Ryoku.Spatial3D`, `Ryoku.Bus` and `Ryoku.Text` QML plugins |
@@ -56,6 +56,7 @@ QML running against a stale plugin.
 | `ryogami` | The wallpaper daemon the shell drives: static, live, and shader transitions |
 | `ryomanager` | RyoManager, the system monitor and process manager. It is selected by default in the installer and can be removed without doctor putting it back |
 | `ryostore` (in `ryoku-desktop`) | RyoStore: the catalogue of rices, bundles, subshells and bar styles. It ships inside the desktop package, so it updates with Ryoku and is never removed on its own |
+| `ryoni-app` (in `ryoku-desktop`) | The Oni app, where Oni's harnesses, models, Kura and approvals are set up |
 | `ryotunes` | Ryotunes, the music player. It is selected by default in the installer and remains optional |
 | `ryoport` | Ryoport, the fleet dashboard for virtual machines, SSH servers, and remote consoles. It is selected by default in the installer and remains optional |
 | `ryoku-hypr-plugins`, `hyprglass`, `imgborders`, `hypr-dynamic-cursors` | Hyprland compositor plugins Ryoku Settings can toggle |

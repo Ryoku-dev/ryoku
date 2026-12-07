@@ -191,12 +191,15 @@ truth for the live desktop.
   that map available to installed agent tools, and keeps user-owned memory
   and journal files outside generated fences. Hyakki reads this vault as
   context but keeps its own app data separately. See `docs/vault.md`.
-- `oni/` the per-user Oni integration daemon and `ryoku-oni` CLI. It connects
-  selected agent harnesses to Ryoku tools and local knowledge without replacing
-  their model or provider. The daemon starts on demand and stops when idle,
-  without depending on a particular init system. Oni is off by default and its
-  master switch and harness connections are managed in Settings; see
-  `docs/hub.md`.
+- `oni/` Oni, two Go modules. The core module builds `onid` (`cmd/onid`, the
+  daemon: tools, asks, harnesses, approvals, the Gate in `internal/gate`, Kura
+  in `internal/kura`, the Shield in `internal/shield`, the log) and `ryoni`
+  (`cmd/ryoni`, the CLI); `wire/` is the protocol and `client/` the Go client
+  the app shares. `wayland/` holds the C and C++ helpers `onid-pointer` and
+  `onid-keyboard`, and `app/` is the Gio app `ryoni-app` with its desktop entry
+  and icon in `app/packaging/`. The shell daemon starts `onid` on demand and it
+  stops when idle, without depending on a particular init system. Oni is off
+  by default; see `docs/oni.md`.
 - `hub/` Ryoku Settings, the settings app (`Super + ,`): `backend/`
   (`ryoku-hub`, the Go program the pages call for anything outside the shell
   daemon: it saves the window manager's neutral store
