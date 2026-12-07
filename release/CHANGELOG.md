@@ -1,6 +1,11 @@
 # Release / Packaging Changelog
 
 ## Unreleased
+- **`ryoku-shell` ships the licences of what Oni's desktop tools adapt.**
+  `THIRD-PARTY-NOTICES` now carries the MIT licences of Orca and
+  typesafe-computer-use. agent-browser, Chrome for Testing, llama.cpp and the
+  Julia-1 and Laya models are not packaged: Oni downloads or uses them only
+  when the person asks.
 - **`ryoku-shell` ships Oni and the Ryoni app together.** It builds `onid`
   and `ryoni` from `ryoku/oni` with `CGO_ENABLED=0`, `ryoni-app` from
   `ryoku/oni/app` with cgo, and the input helpers `onid-pointer` and

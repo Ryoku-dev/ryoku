@@ -56,8 +56,10 @@ Press Super+Space, search for an installed application and select it. When Oni
 is enabled, `ryoni tool apps list` lists applications,
 `ryoni tool apps find <query>` searches them, and
 `ryoni tool apps open <desktop-id>` launches a selected desktop entry.
-`ryoni tool browser open [--browser <desktop-id>] <http-or-https-url>`
-opens a web address; the optional browser argument selects a browser. Opening
+`ryoni tool browser show [--browser <desktop-id>] <http-or-https-url>`
+opens a web address in the person's browser; the optional browser argument
+selects one. `ryoni tool browser open <url>` and the other `browser` verbs use
+Oni's own browser instead, only when browser use is on. Opening
 an app or a page asks the user first unless their Oni rules allow it.
 
 ## Settings have clear homes

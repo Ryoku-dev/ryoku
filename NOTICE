@@ -403,3 +403,29 @@ Atkinson and contributors; the dictionary's own notice, with the SCOWL, VarCon,
 WordNet and Ispell terms, is kept verbatim in THIRD-PARTY-NOTICES. The word
 hash in grammar/dict/word_id.go is a Go version of foldhash 0.2.0 by Orson
 Peters (https://github.com/orlp/foldhash, Zlib).
+
+Oni's desktop tools (ryoku/oni/internal/system/tools, including
+atspi/onid_atspi.py) are modified versions of parts of Orca by Stably AI
+(https://github.com/stablyai/orca, release 1.4.291, MIT, Copyright (c) 2026
+Lovecast Inc.): the accessibility tree rendering and noise control, element
+signatures, secure-field redaction, the password-manager blocklist, the
+snapshot store and tree diff, the error codes and recovery steps, the key
+chord grammar and blocked system shortcuts, wait, text insertion with
+readback and bounded window pictures. They are rewritten in Go and Python for
+AT-SPI, Wayland and the window-manager seam, add absolute pointer input, numbered
+marks and Oni's own approvals, and leave out Orca's Electron and macOS parts.
+The license text ships in THIRD-PARTY-NOTICES with ryoku-shell.
+
+The typed plans of `ryoni tool plan` (ryoku/oni/internal/system/tools/plan.go)
+follow the closed step set and stall rule of typesafe-computer-use by Aaron
+Levin (https://github.com/awlevin/typesafe-computer-use, MIT, Copyright (c)
+2026 Aaron Levin), as one plan checked and approved before anything runs. No
+code is copied; the license text is in THIRD-PARTY-NOTICES.
+
+Oni's browser use downloads, only when the person asks, agent-browser 0.45.0 by
+Vercel Labs (https://github.com/vercel-labs/agent-browser, Apache-2.0) and Chrome
+for Testing by Google. The local decider can download the Julia-1 and Laya GGUF
+models (Apache-2.0, ggml-org's builds on Hugging Face of Julia-1 by
+SupersonicLabs and Laya by Convai Innovations) and runs llama-server from
+llama.cpp (https://github.com/ggml-org/llama.cpp, MIT) when it is installed.
+Ryoku ships none of them; each keeps its own license.

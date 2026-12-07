@@ -145,6 +145,18 @@ United States and other countries.
   **qemu-desktop**. Virtual machines.
 - **bubblewrap**, https://github.com/containers/bubblewrap. Sandboxing, and Oni's
   Shield.
+- **Orca**, https://github.com/stablyai/orca, MIT, by Stably AI (Copyright Lovecast
+  Inc.). Oni's desktop tools: the accessibility tree rendering, snapshot diff, key
+  table and blocked shortcuts, error recovery and wait are ported from it.
+- **typesafe-computer-use**, https://github.com/awlevin/typesafe-computer-use, MIT,
+  by Aaron Levin. The closed step set and stall rule behind Oni's typed plans.
+- **agent-browser**, https://github.com/vercel-labs/agent-browser, Apache-2.0, by
+  Vercel Labs. Drives Oni's browser; downloaded on request, not shipped.
+- **Chrome for Testing**, https://googlechromelabs.github.io/chrome-for-testing/,
+  by Google. Oni's browser; downloaded on request, not shipped.
+- **llama.cpp**, https://github.com/ggml-org/llama.cpp, MIT, by the ggml authors.
+  `llama-server` runs Oni's local decider and is a model server the Gate can use;
+  used when installed, not shipped.
 - **mise**, https://github.com/jdx/mise. Developer tool versions.
 - **gamescope** (BSD-2-Clause and BSD-3-Clause), **gamemode**, **mangohud**.
   Gaming.
@@ -620,6 +632,11 @@ The tags each item carries today are given after its licence.
   (https://github.com/fabio-sim/Depth-Anything-ONNX, Apache-2.0, by fabio-sim).
   Spatial depth for parallax wallpapers, downloaded on demand. Small is Apache-2.0.
   Base and Large are CC-BY-NC-4.0 and non-commercial.
+
+- **Julia-1** (SupersonicLabs) and **Laya** (Convai Innovations), Apache-2.0, as
+  GGUF builds by ggml-org (https://huggingface.co/ggml-org/Julia-1-GGUF,
+  https://huggingface.co/ggml-org/Laya-GGUF). Decision models for Oni's local
+  decider, downloaded on request.
 
 ## Libraries
 

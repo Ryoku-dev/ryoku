@@ -9,14 +9,39 @@
   (`oni/`, `docs/oni.md`).
 - **The Gate gives your harnesses one model endpoint on this computer.** It
   speaks Anthropic Messages, OpenAI Responses and Chat Completions on
-  `127.0.0.1:4102`, routes across the providers you choose and the model
-  servers you run, and fails over before the first byte. It is off by
-  default, a built-in provider or local server stays off until you turn it on
-  (or save a provider's key), and a Claude Code sign-in passes through
-  untouched without Oni keeping it. Connecting a harness while the Gate is on
-  writes the Gate into its own config with a backup and a receipt, undone on
-  disconnect, Gate off, Oni off, `onid retire` and package removal (on NixOS,
-  run `onid retire` first).
+  `127.0.0.1:4102` and fails over before the first byte. It has no built-in
+  provider list: it uses only the OpenAI-compatible endpoints you add (their
+  key kept in Kura), the llama.cpp servers you list, and the sign-ins your
+  harnesses already hold, which pass through untouched without Oni keeping
+  them, Claude Code's and now Codex's. It is off by default. Connecting a
+  harness while the Gate is on writes the Gate into its own config with a
+  backup and a receipt, undone on disconnect, Gate off, Oni off, `onid retire`
+  and package removal (on NixOS, run `onid retire` first). Ollama support is
+  removed; local models come from llama.cpp (`oni/`, `docs/oni.md`).
+- **Smart routing works with no decision model.** Each request is sorted light,
+  standard or strong by rules, using the models' classes (your setting, size,
+  listing or name), and a one-request tools test tells which models call tools.
+  An optional decision model can refine the rules and never blocks an answer:
+  TypeSafe's Jev or another System One endpoint, a classifier URL, or a small
+  local `llama-server` with Julia-1 or Laya (under 600 MB, downloaded only when
+  you ask). A decider off this computer stays off until you confirm that your
+  last message goes to its host (`oni/internal/gate/`).
+- **Chats with your harness run in Oni and survive closing the window.** Oni
+  hosts each chat over ACP (omp and Hermes directly, Claude Code, Codex and pi
+  through an adapter you install), in read-only, ask or auto mode. A harness's
+  questions show as approvals on the desktop and in the chat, transcripts are
+  kept redacted unless you turn `chat.history` off, temporary chats leave
+  nothing behind, and a chat resumes after Oni restarts (`oni/internal/chat/`).
+- **Oni can use your apps by element or by position.** `ryoni tool desktop`
+  reads a window as an indexed tree, waits, clicks, sets fields, pastes, presses
+  keys and takes window pictures with numbered marks, and `ryoni tool plan`
+  runs a checked list of steps after one approval. Password managers are
+  refused and shortcuts that lock, close or end the session ask every time
+  (`oni/internal/system/tools/`).
+- **Browser use is opt-in.** Turn it on and Oni downloads a pinned
+  agent-browser and Chrome for Testing when you ask, drives a browser with its
+  own profile that opens no control port on this machine, asks once per site
+  and removes everything it downloaded when you do (`oni/internal/browser/`).
 - **Kura keeps keys, variables and logins sealed.** An agent uses an item
   through `ryoni http`, `ryoni run` or `ryoni fill` and never reads it. Each
   item is bound to hosts, programs or windows, a use outside them needs your

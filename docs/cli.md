@@ -710,6 +710,18 @@ work inside the Shield; you use the rest to check and switch Oni.
 - `ryoni harness connect <id>` installs Oni's skill and hook into a harness.
   `ryoni harness connect claude`
 - `ryoni gate on` / `ryoni gate off` switch the Gate.
+  `ryoni gate model set|test-tools` saves a model's class and tool support or
+  tests it, `ryoni gate decider [set|test]` shows, saves (JSON on stdin) or
+  tries the optional decision model, and `ryoni gate local add|move|remove|
+  start|stop|download` lists llama.cpp servers and runs the local decider.
+- `ryoni chat new|send|log|list|stop|cancel|delete|mode|model` drives the harness
+  chats `onid` hosts. `ryoni chat send <id> <message>` prints the turn as JSON
+  lines and exits 0, 3 if cancelled or 1 if it failed.
+- `ryoni tool desktop <verb>` reads and drives other apps (`list`, `windows`,
+  `state`, `wait`, `click`, `move`, `action`, `set-value`, `type`, `paste`,
+  `scroll`, `key`, `screenshot`), `ryoni tool plan < plan.json` runs typed
+  steps after one approval, and `ryoni tool browser <verb>` uses Oni's own
+  browser once browser use is on.
 - `ryoni help` prints every verb.
 
 Errors go to stderr as `ryoni: <sentence>` with exit status 1.

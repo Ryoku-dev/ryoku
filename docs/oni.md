@@ -2,8 +2,10 @@
 
 Oni connects your own agent harness and your own models to the Ryoku desktop.
 It runs nothing hosted: the harness is one you installed (Claude Code, Codex,
-omp, pi, Hermes or one you register), the models are the providers you pick or
-the model servers you run, and every key stays on this computer.
+omp, pi, Hermes or one you register), the models are the endpoints you add,
+the model servers you run or the sign-ins your harness already holds, and every
+key stays on this computer. It also hosts your chats with a harness, lets an
+agent use your apps, and, if you turn it on, a browser of its own.
 
 Oni is off by default, and nothing of it runs while it is off. Ryoku Settings >
 Oni System has the switch and an Open Ryoni row. Everything else is set up in
@@ -13,7 +15,7 @@ the Oni area of the Ryoni app.
 
 | Program | What it does |
 |---|---|
-| `onid` | The Oni daemon. It answers the harness and the desktop, runs tools and asks, holds the approvals, serves the Gate, keeps the log, and starts the Kura keeper and the Shield. The shell daemon starts it when something needs it, and it stops after a minute with nothing to do. |
+| `onid` | The Oni daemon. It answers the harness and the desktop, runs tools and asks, holds the approvals, serves the Gate, hosts chats with harnesses, runs desktop and browser tools, keeps the log, and starts the Kura keeper and the Shield. The shell daemon starts it when something needs it, and it stops after a minute with nothing to do. |
 | `ryoni` | The command line. A harness uses it for desktop tools and Kura items; you use it to check and switch things. |
 | `ryoni-app` | The Ryoni app, "Ryoni" in the launcher. It is one window: Ryoni's own pages for chat, agents and teams, and the Oni area where Oni is set up. It also draws Kura's passphrase prompt. |
 | `onid-pointer`, `onid-keyboard` | Small helpers that move the pointer and type for an approved tool or login fill. |
@@ -33,14 +35,16 @@ Open Ryoni row, the launcher, or `ryoni app`), go to the Oni area, pick a
 harness on Harnesses and connect it.
 
 The Gate is off until you turn it on, from the Models page or `ryoni gate on`.
-Kura is empty until you set a passphrase on the Kura page.
+Kura is empty until you set a passphrase on the Kura page. Browser use is off
+until you turn it on and install what it needs (see Browser use).
 
 ## The app
 
 Ryoni is one window. Its sidebar leads to Ryoni's own pages (chat, agents,
 projects, teams, memory and their settings) and to **Oni**, whose own list has
-seven pages. Ryoni's own pages show sample data for now, marked on the top bar;
-the Oni area always talks to the real `onid`. Ryoni keeps no keys of its own:
+seven pages. Ryoni's Ask and Agents pages are real chats hosted by `onid`;
+its projects, goals, memory, teams, dreams and routines show sample data for
+now, marked on the top bar. The Oni area always talks to the real `onid`. Ryoni keeps no keys of its own:
 every key an agent may use is set up in Kura, and a card that asks for one opens
 Kura's page to add it.
 
@@ -53,9 +57,9 @@ Kura's page to add it.
   installed, connected, wired to the Gate and shielded. Connect or disconnect
   one, pick its model, run a test, copy its setup prompt, and choose the one
   Oni uses for its own asks.
-- **Models** (`models`): the Gate. Its switch and address, the providers and
-  their keys, every model, the routes, the clients allowed in, and the token
-  savers.
+- **Models** (`models`): the Gate. Its switch and address, the endpoints and
+  llama.cpp servers, every model with its class, the routes, the clients
+  allowed in, the decision model and the token savers.
 - **Kura** (`kura`): set up, lock and unlock the store, add variables, keys and
   logins, and say where each may be used.
 - **Approvals** (`approvals`): what is waiting for an answer, the rule for each
@@ -86,6 +90,8 @@ alone. The hook says nothing while Oni is off. **Disconnecting** removes what
 Oni installed and still finds unchanged. A file you changed afterwards stays
 and Oni names it. Everything else Oni installed is still removed, and the
 folders Oni created go once they are empty.
+
+Chats need the harness to speak ACP; see Chats.
 
 The harness Oni uses for its own asks (the Alt+Space bar, Oni Actions on
 selected text with Super+Shift+O, and the Alt+Ctrl voice command) is the one
@@ -168,6 +174,70 @@ Each harness has a switch to run unshielded, and `ryoni harness run <id>
 --unshielded` does it for one session. An unshielded harness runs as you, with
 everything that means (see the limits below).
 
+## Chats
+
+A chat is a conversation with a harness that `onid` hosts over the Agent Client
+Protocol (ACP). `onid` is the only ACP client: it starts one harness process
+per chat, inside the Shield as the harness's record says, and keeps the chat
+when the Ryoni window closes. Ryoni's Ask and Agents pages and `ryoni chat`
+use the same chats.
+
+**Harnesses.** omp and Hermes speak ACP themselves (`<command> acp`; Oni runs
+omp with `--approval-mode always-ask`, so the chat's mode decides). Claude Code,
+Codex and pi need an adapter program on `PATH` that Oni names but never
+installs:
+
+| Harness | Adapter | Install |
+|---|---|---|
+| Claude Code | `claude-agent-acp` | `npm install -g @agentclientprotocol/claude-agent-acp` |
+| Codex | `codex-acp` | `npm install -g @agentclientprotocol/codex-acp` |
+| pi | `pi-acp` | `npm install -g pi-acp` |
+
+Another harness is registered with `--acp` or `--acp-command=CMD` and
+`--acp-args=ARGS` (`ryoni harness register`).
+
+**Kinds and modes.** An Ask chat works in a scratch folder Oni keeps for it,
+an Agent chat in a folder you name. A chat's mode says how far it goes before
+asking: `read-only` (the harness may read, search, think and fetch inside its
+folder, and Oni refuses the rest), `ask` (the default: only those reads and
+`ryoni tool` calls go ahead, the rest asks) or `auto` (everything the harness
+asks for). A harness's own permission requests are advisory; what keeps it in
+its folder is the Shield.
+
+**Permissions are approvals.** A question the harness asks (run a command, change
+a file) is an approval of the kind "agent": it shows on the desktop pop-up, on
+the Approvals page and in the chat, with the answers the harness offers.
+Only you answer. No answer in 10 minutes cancels it. A `ryoni tool` call the
+harness makes asks through Oni's own approvals and shows in the chat too.
+
+**Transcripts.** A chat is kept by default, one folder per chat under
+`~/.local/state/ryoku/oni/chats/` with its summary and its events. Every
+string is redacted and Kura-scrubbed before it is written, and the deltas of one
+message are merged, so a transcript has fewer, longer text events than the
+live feed. The `chat.history` setting (`oni.chat.history`) turns this off, and
+every new chat is then temporary. A **temporary chat** lives in memory only and
+leaves nothing behind when `onid` ends (`ryoni chat new --temporary`).
+Deleting a chat removes its transcript and an Ask chat's scratch folder.
+
+**Resume.** A chat outlives the window, not `onid`: when `onid` ends, the chat
+is left stopped and the next message starts its harness again and asks it to
+reopen its own session. If the harness cannot, the chat goes on in a fresh one
+and says so; the transcript stays. A chat's harness stops after 15 minutes
+with no turn and no open question (`oni.chat.idleStopMinutes`, 0 never,
+at most 1,440), and `onid` stays up while one runs.
+
+```sh
+ryoni chat new --agent --harness=omp --mode=ask   # Agent chat in this folder
+ryoni chat send <id> "what does this repo build?" # prints the turn as JSON lines
+ryoni chat log <id> [--since=SEQ]; ryoni chat list [--kind=ask|agent]
+ryoni chat mode <id> read-only; ryoni chat model <id> <model>
+ryoni chat cancel|stop|delete <id>
+```
+
+`chat send` exits 0 when the turn ended normally, 3 when it was cancelled and 1
+when it failed; `--no-wait` returns at once and `--image=PATH` attaches a
+picture.
+
 ## The Gate
 
 The Gate is a model endpoint on this computer. It listens on
@@ -199,7 +269,8 @@ A client names a model as:
 - `oni/<route>`: a route. `auto`, `fast`, `smart` and `local` are built in and
   you can make your own, each an ordered list of models, with a "local only"
   switch;
-- `<provider>/<model>`: that model alone;
+- `<provider>/<model>`: that model alone, named by the provider's id (an
+  endpoint you added, or `llamacpp` for a llama.cpp server);
 - a name the harness uses on its own (`claude-sonnet-...`), which the client's
   mapping sends to a route, a model or the harness's own provider. A new
   client sends every name to `oni/auto`.
@@ -212,35 +283,190 @@ only before the first byte reached the harness. Every answer carries
 
 ### Providers
 
-The Gate knows the providers in its built-in list and any you add (a base URL,
-a protocol, how the key is sent and which Kura key holds it). **A built-in
-remote provider stays off until you turn it on or save a key for it, and the
-Gate never contacts a provider you did not choose.** A provider's key is a
-Kura key item (`OPENROUTER_API_KEY` for `openrouter`, unless you name
-another); the Gate never sees it, Kura attaches it to the request. A provider
-you add on this computer or your local network must be marked as allowed to
-be private when you add it; without that the Gate refuses to connect to it.
+The Gate has no built-in list of providers. It knows three kinds, all of them
+yours, and never contacts anything else:
 
-Local model servers on this computer are found on their own: llama.cpp
-(`llamacpp`) at `127.0.0.1:8080` and Ollama (`ollama-local`) at
-`127.0.0.1:11434`. A server Oni finds is listed but stays off until you switch
-it on, and nothing is sent to it before that, since anything could be
-listening on its port. Before using one on this computer, Oni checks who
-listens at its address and refuses a program inside a shield or one running
-as another person; a server that fails the check is listed with the reason
-and never used. Either address can point at another machine on your local
-network.
+- **Endpoints you add.** An OpenAI-compatible address (or an Anthropic Messages
+  or an OpenAI Responses one) with a name, a base URL, how the key is sent
+  (bearer token, none, a named header, or Cloudflare's account id and token)
+  and the Kura key item that holds the key. The Gate never sees the key; Kura
+  attaches it to the request. Oni asks the endpoint for its models, and a
+  model it does not list can be added by name, with its own class and tool
+  settings. An endpoint on this computer or your local network must be marked
+  as allowed to be private when you add it; without that the Gate refuses to
+  connect to it. Add them on the Models page.
+- **llama.cpp servers.** Oni never installs llama.cpp and never starts a server
+  for your chats. It looks at the addresses you list, `127.0.0.1:8080` and
+  `127.0.0.1:9931` until you change the list (at most 16, with
+  `ryoni gate local add`, `move` and `remove` or on the Models page). A server
+  is listed but off until you switch it on, and nothing is sent to it before
+  that, since anything could be listening on its port. Before using one on
+  this computer, Oni checks who listens at its address and refuses a program
+  inside a shield or one running as another person; a server that fails the
+  check is listed with the reason and never used. A server on another machine
+  of your network cannot be checked, so it is used because you set its
+  address. There is no Ollama support: a model served by Ollama is reached as an
+  endpoint you add.
+- **Sign-ins your harnesses already hold**, passed through untouched (below).
+
+An endpoint has a tier, free, credits or paid. Left empty it is free for an
+address on this computer or a private network and paid otherwise. An automatic
+route never reaches a paid model: only a request that names it does.
 
 ### Subscriptions stay with their harness
 
-A subscription sign-in is never stored by Oni. It stays with its harness:
+A subscription sign-in is never stored by Oni. It stays with its harness, and
+a request passes through only for a client whose pass-through switch you turned
+on (Models > Clients) and only when its model name is mapped to "its own
+provider". Oni keeps nothing of the sign-in and sends it nowhere else.
 
-- **Claude Code**: turn on pass-through for its client on Models > Clients and
-  map its models to "its own provider". Claude Code's own request, with its own
-  sign-in, goes to Anthropic untouched; Oni keeps nothing of the sign-in and
-  sends it nowhere else.
-- **Codex**: its ChatGPT sign-in never passes through the Gate. Oni's `oni`
-  profile is used only when you pick a Gate model for Codex.
+- **Claude Code**: its own request, with its own sign-in, goes to
+  `https://api.anthropic.com` untouched.
+- **Codex**: with pass-through on, Oni writes this provider into Codex's Oni
+  profile (`~/.codex/oni.config.toml`, see below), and Codex attaches its own
+  sign-in, ChatGPT or an OpenAI API key, to the requests it sends there:
+
+  ```toml
+  model_providers.oni = { name = "Oni", base_url = "http://127.0.0.1:4102/s/<client token>/v1", wire_api = "responses", requires_openai_auth = true }
+  ```
+
+  `requires_openai_auth = true` is what makes Codex send its sign-in to a
+  provider other than its own. With pass-through off Oni leaves it out, since
+  it makes Codex show its login screen to a person who never signed in. The
+  provider's name stays Oni: only a provider named OpenAI gets Codex's
+  compressed bodies and ChatGPT routing headers, which the Gate cannot read.
+  A request made with a ChatGPT sign-in goes to
+  `https://chatgpt.com/backend-api/codex`, one made with an API key to
+  `https://api.openai.com/v1`; the hosts are fixed and no setting changes
+  them. The Gate carries on only the headers Codex needs there (the sign-in,
+  the body's shape and the ones that keep a turn on one backend), never
+  cookies, relays the answer byte for byte and counts the tokens of the
+  finished response. A ChatGPT sign-in's request for Codex's model list is
+  relayed the same way.
+
+A harness's model names that you do not map go to a route or a model instead,
+and a request that cannot pass through (pass-through off, or no sign-in on the
+request) is refused with a sentence that says what to change.
+
+### How a request is routed
+
+Every request that goes to `oni/auto` is sorted by the class of model it
+needs, **light**, **standard** or **strong**, and the models of that class are
+tried first, then the nearest class. This always works with no decision model:
+rules answer. `oni/fast` asks for light, `oni/smart` for strong, and
+`oni/local` keeps your order of llama.cpp servers and takes the largest model.
+
+**A model's class** comes from the first of these that says: your own setting
+for it (`ryoni gate model set <provider/model> class=light|standard|strong`, or
+on the Models page); its parameter count, the server's or the one written in
+its id (`7b`, `270m`), where up to 4.5 billion is light, up to 14 billion
+standard and more strong; what its listing says (a reasoning model is strong,
+a context window of 8,192 tokens or less light); words in its id (`mini`,
+`nano`, `lite`, `haiku`, `small`, `tiny`, `micro`, `instant`, `flash` are
+light, `opus`, `pro`, `max`, `ultra`, `sol`, `large`, `thinking`, `reasoner`,
+`r1`, `o1`, `o3` strong, light winning over strong); otherwise standard. The
+Models page shows what decided each one.
+
+**The rules** read the request's last message, its size, tools and reasoning
+effort, and the first that matches decides; each is "sure", "likely" or
+"unsure":
+
+1. The harness named a model whose name says a class, such as `haiku` or
+   `opus`: that class (sure).
+2. Housekeeping, such as a title or a summary, with no tools and a short
+   message or answer: light (sure).
+3. High reasoning effort: strong (sure).
+4. Low or no reasoning effort and no code, system or planning words: light for
+   200 characters or fewer with no tools, else standard (likely).
+5. A request over 60% of the largest window among the models that could take
+   it: strong (likely).
+6. Words that ask for weighing or planning (compare, trade-offs, strategy,
+   architecture and the like), or a question over 1,500 characters: strong
+   (likely).
+7. Code or system words, a code fence, or any tools: standard (likely).
+8. A short first message, 200 characters or fewer, no tools: light (unsure).
+9. Anything else: standard (unsure).
+
+A new message of yours decides anew; the tool steps that follow keep its class.
+A decision is kept for ten minutes per client and text.
+
+**Which models are tried.** Within a class, a model on this computer goes first,
+since it needs no account and has no quota; then by measured speed for light
+work and for `fast`, and by steadiness for the rest. A model is skipped when it
+is paid and was not named, when the request has tools and it does not call
+them or nobody knows whether it does, when its window is smaller than the
+request, or while it rests after failures. Each answer's reason in the ledger
+says why that model was first.
+
+**Does it call tools?** For a model whose listing does not say, run the tools
+test: `ryoni gate model test-tools <provider/model>` (or the button on the
+Models page) sends one request that forces one dummy tool and remembers for 24
+hours whether the model called it. A model that answered in text is marked as
+not calling tools. Your own setting, `tools=yes` or `tools=no` in
+`ryoni gate model set`, wins over the test.
+
+### The decision model
+
+A decision model is optional. When it is set, it can refine the rules'
+answer; it never blocks one. An error, a timeout, a busy slot or a confidence
+below the floor (0.55 unless you set another) leaves the rules' answer
+standing; three failures in a row make Oni leave it alone for two minutes.
+
+It must be a decision or classification model: a small model that answers a
+question about the request, never a chat model. Three kinds:
+
+- `systemone`: a System One endpoint, `POST /v1/systemone`. TypeSafe's hosted
+  Jev (`https://api.typesafe.ai`, model `jev-latest`) is offered in the form,
+  with its key in a Kura item; so is a llama-server you run yourself.
+- `openai`: an OpenAI-compatible classifier URL and model that Oni asks to
+  classify. It is marked experimental.
+- `local`: a `llama-server` that Oni starts on loopback with a decision model
+  file you pick or download. See below.
+
+Its **mode** is `ambiguous` (the default: ask only when the rules are not
+sure), `always` or `off`. It is shown only the last message you wrote, cut to
+4,000 characters: never the system prompt, earlier turns, tool output,
+pictures, headers or keys. Two decisions run at a time and a verdict is kept
+for ten minutes. The default budget is 1,500 ms for a host off this computer
+and 800 ms on it (0 to 5,000 ms).
+
+**Consent.** A remote decider is off until you confirm that the last message,
+up to 4,000 characters, goes to that host. The confirmation names the host
+and lapses when the host changes. A request that may only use local models
+never asks a remote decider.
+
+**Local decider.** Oni starts `llama-server` from `PATH`, or from the full
+path you give, only for this and only while the Gate is on. It binds to
+`127.0.0.1` on a free port with a 1,024-token window, one slot and at most
+four threads, and it frees the model after 120 seconds without a request.
+Oni refuses a model file over 600 MB. Oni never installs llama.cpp; if
+`llama-server` is not there, the decider says so and the rules route alone.
+Two presets can be downloaded on request, each pinned by address and SHA-256
+and kept under `~/.local/share/ryoku/oni/deciders/`:
+
+| Preset | File | Size | Memory loaded | Licence |
+|---|---|---|---|---|
+| `julia-1-q8` | Julia-1-Q8_0.gguf | 168 MB | about 320 MB | Apache-2.0 |
+| `laya-q8` | Laya-Q8_0.gguf | 449 MB | about 490 MB | Apache-2.0 |
+
+Both are ggml-org's GGUF builds from Hugging Face. The memory figures were
+measured with the decider's own flags on llama.cpp's CPU build.
+
+From the command line:
+
+```sh
+ryoni gate decider                        # settings, whether it is asked now, why not
+ryoni gate local download julia-1-q8      # fetch a preset on request
+echo '{"kind":"local","modelFile":"/home/me/.local/share/ryoku/oni/deciders/Julia-1-Q8_0.gguf"}' | ryoni gate decider set
+echo '{"kind":"systemone","url":"https://api.typesafe.ai","key":"TYPESAFE_API_KEY","model":"jev-latest","remoteConsent":true}' | ryoni gate decider set
+ryoni gate decider test "compare two designs"   # rules and decider, routes nothing
+ryoni gate local start                    # load the local decider now
+ryoni gate local stop
+```
+
+`gate decider set` takes the whole settings object (`kind`, `mode`, `url`,
+`key`, `model`, `timeoutMs`, `floor`, `remoteConsent`, `server`, `modelFile`)
+and refuses unknown fields.
 
 ### Token savers
 
@@ -271,6 +497,138 @@ attempts, tokens, duration, status and why that model was picked. Model and
 provider names in a row are cut to 256 bytes and the reason to one line of
 300. A usage report shows the 50 biggest groups and sums the rest as "other".
 The ledger never keeps the text of a request or an answer.
+
+## Desktop use
+
+`ryoni tool desktop <verb>` reads and drives other apps through AT-SPI
+(accessibility), with the pointer and keyboard only as a last step. It needs
+Python with PyGObject and AT-SPI 2 (the `ryoku-shell` package depends on them),
+`grim` for pictures and `wl-clipboard` for paste. Verbs that name an app take
+`--app <name | part of a title | pid:N>`; `--window N` picks a window.
+
+| Verb | What it does |
+|---|---|
+| `status`, `list` | Session facts; apps with accessible windows (up to 50). No approval. |
+| `windows --app A` | The app's windows, with size and, when the window manager says, position. |
+| `state --app A [--window N] [--element N] [--query T] [--max N] [--frames]` | The window as an indexed tree: `index role (states) name, Value: ..., Secondary Actions: ...`. |
+| `wait --app A (--text T \| --enabled T \| --window-title T) [--timeout MS]` | Poll every 250 ms (default 10 s, at most 120 s). |
+| `click`, `move --app A (--element N \| --x X --y Y) [--button] [--count 1-3]`, `scroll ... --direction D [--pages N]` | Act on an element, or on a point. |
+| `action --app A --element N --name ACTION`, `set-value --app A --element N -- VALUE` | Use an element's own action; set a field. |
+| `type [--app A [--element N]] -- TEXT`, `paste [--app A] [--chord C] -- TEXT`, `key [--app A] CHORD` | Text (at most 16,384 bytes) and keys. Paste gives the clipboard back. |
+| `screenshot [--app A [--annotate]]` | The whole screen, or one window with each actionable element boxed and numbered by its index. |
+
+**The tree.** An element keeps its index while it exists in that window; read a
+state again after the window changes and use indexes within two minutes (Oni
+keeps the last 32 states). Reads return at most 1,200 elements; a cut is marked
+at the parent, which `--element` reads on. Password fields show `[redacted]`. An
+action returns the window again, as only the changes since your last read when
+that is at most half the size of the whole tree. `--frames` adds window-local
+boxes `@x,y wxh`; coordinates are logical pixels from the window's top left.
+
+**Order of preference.** Accessible actions first (`click --element`,
+`set-value`, `type --element`), then the pointer and keys. Those reach only the
+focused window: they refuse otherwise (`window_not_focused`) unless `--focus`
+brings it to the front. The pointer also needs the window manager to say where
+the window is, which Oni asks `ryoku wm state` and `ryoku wm caps` (the
+window-manager seam); a window with no known place gives `window_not_placed`.
+Input goes through `onid-pointer` (absolute) and `onid-keyboard`.
+
+**Pictures.** A window picture is cut from the screen by the window's place and
+bounded to 1,280 pixels on its long edge and 900 kB. It is a private file;
+the eight newest are kept and they are removed when `onid` stops.
+
+**Result shape.** Every reply has `ok`. An action answers `action` (`path`:
+accessibility, pointer, keyboard or clipboard; `delivery`: background or
+foreground; `verification`: `verified` with what was read back, or `unverified`
+with why) and `state`. With `ok` false, `error` has `code`, `message` and
+`next`, and `state` shows the window as it is. Nothing was done unless the code is
+`verification_failed`. The codes: `app_not_found`, `app_blocked`,
+`window_not_found`, `window_not_focused`, `window_not_placed`,
+`element_not_found`, `element_not_enabled`, `element_not_clickable`,
+`action_not_supported`, `value_not_settable`, `text_not_insertable`,
+`verification_failed`, `wait_timeout`, `screenshot_failed`, `input_failed`,
+`clipboard_failed`, `stalled`. Arguments that do not parse, refused approvals
+and a missing accessibility service are plain errors instead.
+
+**What is refused.** Oni does not read or drive password managers (1Password,
+Bitwarden, Dashlane, LastPass, NordPass, Proton Pass, KeePass). A key chord
+that would end the session is a **blocked shortcut**: numeric key codes,
+power, sleep and logoff keys, text-console switches, `ctrl+alt+delete`,
+`ctrl+alt+backspace`, `ctrl+alt+l` and `super+l`, `alt+F4`, `ctrl+q`, and
+`super+shift+e`. It runs only after you approve that one press: it asks every
+time, with once or deny, even with full access on or a grant given, and
+never inside a plan.
+
+**Approvals.** `windows`, `state` and `wait` ask the way a screenshot does,
+once per app. Acting verbs ask for each exact command.
+
+### Plans
+
+`ryoni tool plan < plan.json` runs a JSON array of typed steps (at most 32,
+64 KiB) after one approval that lists every step. The step set is closed: `state`,
+`wait`, `click`, `move`, `action`, `set_value`, `type`, `paste`, `key`, `scroll`,
+`screenshot`. There is no `exec`, Kura or browser step. The whole plan is checked
+before anything runs.
+
+```json
+[{"op":"click","target":{"app":"Text Editor","element":4}},
+ {"op":"type","target":{"app":"Text Editor","element":7},"text":"hi","expect":{"text":"hi"}}]
+```
+
+Each step that names an element reads its window first, so a stale index stops
+the plan. `expect` (`text`, `enabled`, `window_title` or `changed`) is checked
+after a step that acts; a miss stops with `verification_failed`. Two acting
+steps in a row that leave the window unchanged and read nothing back stop the
+plan as `stalled`. Oni never retries a step. The reply lists each step and, on
+a stop, `stoppedAt`, the error and the window as it is.
+
+## Browser use
+
+Browser use lets an agent read and drive web pages in a browser of Oni's own,
+through `ryoni tool browser`. It is off (`oni.browser`) and downloads nothing
+until you turn it on and ask; nothing of it runs while it is off.
+
+**What is downloaded, on request.** `agent-browser` 0.45.0 (Vercel Labs,
+Apache-2.0), 23 MB on x86-64 and 20 MB on arm64, and Chrome for Testing 158
+(Google), a 132 MB headless shell with no Linux arm64 build. Each is pinned by
+address and SHA-256 and checked again before every start; one that no longer
+matches is never run. Without Chrome for Testing Oni uses a Chromium-family
+browser it finds on `PATH` (chromium, google-chrome, brave and similar). They live in
+`~/.local/share/ryoku/oni/browser/`. Neither ships with Ryoku.
+
+**Private profile, no open port.** Oni starts the browser with its own
+profile in that folder, never yours, and your browser, logins and history are
+not touched. The browser's controls run on a pipe, and a bridge in a user and
+network namespace of its own gives agent-browser the WebSocket it needs, so no
+control port exists on this machine's network. A system without unprivileged
+user namespaces or `nsenter` (util-linux) cannot use browser use; Oni says so
+rather than open a port. The browser stops after 10 minutes with nothing to
+do, and Oni stops it when browser use is turned off or Oni ends.
+
+**Verbs.** `open <url>`, `snapshot [--interactive] [--compact] [--urls]
+[--delta] [--depth N] [--selector CSS]`, `click|check|uncheck <@ref>`, `fill|type
+<@ref> <text>`, `press <key>`, `select <@ref> <option>...`, `scroll <direction>
+[pixels]`, `wait --text T | --url P | --load STATE`, `tab list|new|switch|close`,
+`screenshot [--annotate]` and `get text|url|title`. A snapshot lists
+accessible elements with `@e` refs. `ryoni tool browser show [--browser ID]
+<url>` is separate: it opens a page in your own browser after asking.
+
+**Approvals per site.** The first use of a site (its host, with a port when it
+is not the default) asks once for the requester's session while the browser
+runs: allow once, for the session, always, or deny. Every verb that reads or
+acts on a page checks the address the tab shows first, so a page a click led to
+asks too, and a page that redirects somewhere refused is replaced with a blank
+one. Pages other than http and https are refused. Rules for the "browser" kind
+and full access skip the ask.
+
+**Page content is data.** Everything a verb returns from a page carries an
+`untrusted` notice, and page text is cut to 60,000 characters. Pictures are
+private files, the eight newest kept.
+
+**Removal and memory.** Remove agent-browser, Chrome for Testing or everything
+in Ryoni (everything also deletes Oni's browser profile; pages the browser saved
+to its downloads folder stay). Browser use reports the resident memory of the
+browser and agent-browser together while it runs. Nothing runs at rest.
 
 ## Kura
 
@@ -413,8 +771,9 @@ It does not protect against everything:
    applies to agents.
 7. The risk label on a command is a hint from its name, not an analysis.
 8. A subscription harness passing through the Gate keeps its own sign-in; Oni
-   stores nothing of it, and that path was proved against a scripted provider,
-   not the live service.
+   stores nothing of it. Claude Code's path was proved against a scripted
+   provider, and Codex's against the real Codex program with a made-up sign-in
+   and a scripted host, not against the live services.
 9. A shielded harness can still change its own settings folder, so what it
    writes there (a hook, a plugin) runs the next time that harness starts,
    shielded or not.
@@ -440,9 +799,11 @@ It does not protect against everything:
 ## Approvals and rules
 
 A tool that acts on the desktop asks first: running a program, opening or
-closing an app, opening a web page, typing, clicking or moving the pointer,
-and taking a screenshot. Reading what is on screen in another app asks the way
-a screenshot does, once per app.
+closing an app, opening a web page, using Oni's browser (once per site),
+typing, clicking or moving the pointer, and taking a screenshot. Reading what
+is on screen in another app asks the way a screenshot does, once per app. A plan
+asks once for all its steps. A question a chat's harness asks is an approval
+too (see Chats).
 
 An approval shows on the desktop and on the Approvals page with what is asked,
 who asked, the exact command and a risk word. The answers are once, for this
@@ -454,7 +815,7 @@ access or the Shield switch only from the app.
 
 Approvals > Rules sets each kind of tool (apps, browser, commands, typing and
 clicking, screenshots) to "Ask first" or "Allow". Full access skips every tool
-approval. The grants you gave with "always" are listed there with revoke. A
+approval except a blocked system shortcut, which asks every time. The grants you gave with "always" are listed there with revoke. A
 Kura "Ask first" binding asks the same way.
 
 ## The log
@@ -483,7 +844,10 @@ desktop side.
 |---|---|
 | `ryoni context < input.json` | Local facts and knowledge for `{"text": ...}` on stdin |
 | `ryoni ask [--remember] < input.json` | Ask the selected harness; `--remember` adds the prompt to the recent asks |
-| `ryoni tool <operation> [args...]` | Run a desktop tool: apps, browser, system, desktop, exec |
+| `ryoni tool <operation> [args...]` | Run a tool: apps, browser, system, desktop, plan, exec |
+| `ryoni tool desktop <verb> ...` | Read and drive other apps (see Desktop use) |
+| `ryoni tool plan < plan.json` | Run typed desktop steps after one approval |
+| `ryoni tool browser <verb> ...` | Use Oni's own browser, or `show` a page in yours (see Browser use) |
 | `ryoni http [--auth ITEM] [-X M] [-H 'N: v']... [--data @file\|-\|text] URL` | Send an HTTP request with a Kura credential attached |
 | `ryoni run [--env NAME[=ITEM]]... [--env-set SET] [--env-file FILE] [--tty] -- program [args...]` | Run a bound program with Kura variables in its environment |
 | `ryoni fill <login> [--field username\|password\|code\|both]` | Type a Kura login into the focused window once approved |
@@ -503,6 +867,7 @@ desktop side.
 | `ryoni harness refresh [id]` | Check again what is installed and connected |
 | `ryoni harness test [id]` | Run a short prompt to prove a harness answers |
 | `ryoni harness run <id> [--unshielded] [-- args...]` | Run a harness in an Oni session on this terminal |
+| `ryoni chat new\|send\|log\|list\|stop\|cancel\|delete\|mode\|model` | Start and drive the chats `onid` hosts (see Chats) |
 | `ryoni models [harness]` | List the models a harness offers |
 | `ryoni model [set <id>]` | Show or set the model quick asks use |
 | `ryoni setup-prompt [id]` | Print the prompt that sets up a harness by hand |
@@ -513,6 +878,11 @@ desktop side.
 | `ryoni gate clients` | List the clients allowed to use the Gate |
 | `ryoni gate usage` | Show requests and tokens over the last day |
 | `ryoni gate test [model]` | Send a short prompt through the Gate |
+| `ryoni gate model set <provider/model> [class=light\|standard\|strong] [tools=yes\|no]` | Save a model's class and tool support; what is not given is cleared |
+| `ryoni gate model test-tools <provider/model>` | Send one request with a dummy tool and keep whether the model called it, for 24 hours |
+| `ryoni gate decider`, `gate decider set`, `gate decider test [text]` | Show, save (JSON on stdin) or try the decision model |
+| `ryoni gate local add <address>`, `move <id> <address>`, `remove <id>` | List, move or unlist a llama.cpp server |
+| `ryoni gate local start`, `stop`, `download <preset>` | Run, stop or fetch a model for the local decider (`julia-1-q8`, `laya-q8`) |
 | `ryoni kura status` | Show whether Kura exists and is locked |
 | `ryoni kura lock` | Lock Kura |
 | `ryoni kura unlock` | Open Kura's unlock window |
@@ -535,12 +905,16 @@ reason to start it by hand.
 
 | Path | Holds |
 |---|---|
-| `~/.config/ryoku/shell.json`, object `oni` | The switches: `on`, `gate.on`, `gate.port`, `shield`, `fullAccess`, `voiceCommand`, `logText`, the harness registry and the selected harness and model |
-| `~/.config/ryoku/oni/gate.json` | Providers, routes, favourites, client token hashes, savers (0600) |
+| `~/.config/ryoku/shell.json`, object `oni` | The switches: `on`, `gate.on`, `gate.port`, `shield`, `fullAccess`, `voiceCommand`, `logText`, `browser`, `chat.history`, `chat.idleStopMinutes`, the harness registry and the selected harness and model |
+| `~/.config/ryoku/oni/gate.json` | Endpoints you added, listed llama.cpp servers, routes, decider settings, favourites, client token hashes, savers (0600) |
 | `~/.config/ryoku/oni/rules.json` | Tool rules and lasting grants (0600) |
 | `~/.local/state/ryoku/oni/requests.jsonl` | The request log (0600) |
 | `~/.local/state/ryoku/oni/history.json` | Recent asks |
 | `~/.local/state/ryoku/oni/gate/ledger.db` | The Gate's ledger |
+| `~/.local/state/ryoku/oni/chats/<id>/` | A kept chat: `meta.json` and `events.jsonl` |
+| `~/.local/share/ryoku/oni/chats/<id>/work` | An Ask chat's scratch folder |
+| `~/.local/share/ryoku/oni/deciders/` | Decision models downloaded for the local decider |
+| `~/.local/share/ryoku/oni/browser/` | What browser use downloaded and Oni's browser profile |
 | `~/.local/state/ryoku/oni/saved/` | Tool results a saver cut, for 24 hours |
 | `~/.local/share/ryoku/oni/AGENTS.md` | What a harness reads for an Oni ask |
 | `~/.local/share/ryoku/oni/kura/kura.db` | Kura's sealed store, and `kura.db.bak`, the previous version |
@@ -553,14 +927,16 @@ folders are 0700.
 
 Turning Oni off, in Settings or with `ryoni off`:
 
-- stops what Oni is doing and ends `onid`, the Kura keeper and every shielded
-  session it started;
+- stops what Oni is doing and ends `onid`, the Kura keeper, every shielded
+  session it started, every chat's harness (the chats stay kept and resume on
+  their next message), Oni's browser and the local decider;
 - locks Kura;
 - undoes the Gate wiring in every harness config and lets go of the Gate's
   port;
 - leaves the skill and hook in connected harnesses, which stay silent until
   Oni is on again. Disconnect a harness to remove them.
 
-Your settings, Kura, the log and the ledger stay where they are. Turning the
+Your settings, Kura, the log, the ledger, kept chats and what browser use
+downloaded stay where they are. Turning the
 Gate alone off undoes the wiring and closes the port, and leaves the rest of
-Oni running.
+Oni running. Turning browser use off stops the browser and keeps its files.
