@@ -71,6 +71,8 @@ Requires:       obscura-bin
 Requires:       agent-browser-bin
 Requires:       claude-agent-acp-bin
 Requires:       codex-acp-bin
+Requires:       piper-tts-bin
+Requires:       piper-voice-en-us-ljspeech
 Suggests:       kde-connect
 Suggests:       git
 Suggests:       qt6-qtimageformats

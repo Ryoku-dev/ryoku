@@ -170,6 +170,8 @@ npm	nodejs24-npm	dev
 nvibrant-bin	nvibrant	extra	Ryoku-owned RPM.
 nvidia-utils	-	hardware:nvidia	Fedora NVIDIA drivers require RPM Fusion and hardware-specific selection.
 obscura-bin	obscura-bin	desktop	Ryoku-owned RPM.
+piper-tts-bin	piper-tts-bin	desktop	Ryoku-owned RPM.
+piper-voice-en-us-ljspeech	piper-voice-en-us-ljspeech	desktop	Ryoku-owned RPM.
 openrgb	openrgb	desktop	
 otf-space-grotesk	ryoku-extras	desktop	Bundled by the Ryoku extras RPM.
 ryoku-hyprdrive	ryoku-hyprdrive	hyprland	Ryoku-owned RPM.

@@ -1,0 +1,39 @@
+# Template file for 'piper-tts-bin'
+# Piper, the local text-to-speech engine Oni Helper reads aloud with,
+# repackaged from the last upstream prebuilt release of the C++ program. The
+# archive carries private copies of onnxruntime, espeak-ng and piper-phonemize
+# (found beside the program through RUNPATH $ORIGIN) and the espeak-ng data it
+# reads from beside itself, so it goes whole into /usr/lib/piper-tts and
+# provides none of those libraries to the system. Pinned: bump version and
+# checksum to follow a release, revision alone for a recipe change.
+pkgname=piper-tts-bin
+version=2023.11.14.2
+revision=1
+_tag=2023.11.14-2
+archs="x86_64"
+create_wrksrc=yes
+build_style=none
+skip_extraction="LICENSE.md"
+depends="glibc libgcc libstdc++"
+short_desc="Fast local text to speech that Ryoku Oni Helper reads aloud with"
+maintainer="Ryoku <releases@ryoku.dev>"
+license="MIT"
+homepage="https://github.com/rhasspy/piper"
+distfiles="${homepage}/releases/download/${_tag}/piper_linux_x86_64.tar.gz
+ https://raw.githubusercontent.com/rhasspy/piper/${_tag}/LICENSE.md"
+checksum="a50cb45f355b7af1f6d758c1b360717877ba0a398cc8cbe6d2a7a3a26e225992
+ 4cd71dece7037f1d6d93cce7570c57ab75ea9ac566fd4990be2f3ab08d15b47f"
+nostrip=yes
+noshlibprovides=yes
+noverifyrdeps=yes
+provides="piper-tts-${version}_${revision}"
+conflicts="piper-tts>=0"
+
+do_install() {
+	vmkdir usr/lib/piper-tts
+	vcopy "piper/*" usr/lib/piper-tts
+	rm -rf "${DESTDIR}/usr/lib/piper-tts/pkgconfig"
+	vmkdir usr/bin
+	ln -s ../lib/piper-tts/piper "${DESTDIR}/usr/bin/piper-tts"
+	vlicense "${XBPS_SRCDISTDIR}/${pkgname}-${version}/LICENSE.md" LICENSE
+}

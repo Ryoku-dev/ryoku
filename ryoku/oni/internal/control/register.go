@@ -51,6 +51,7 @@ func (d *daemon) register() {
 	})
 	d.registerKura()
 	d.registerWork()
+	d.registerHelper()
 	d.mux.Handle(wire.OpStatus, func(c opmux.Call) (any, error) {
 		if err := c.Decode(&wire.Empty{}); err != nil {
 			return nil, err

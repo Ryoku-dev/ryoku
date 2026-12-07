@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"unicode/utf8"
 
@@ -29,6 +30,7 @@ func settingsResult(oni settings.Oni) wire.SettingsGetResult {
 		FullAccess: oni.FullAccess, Shield: oni.Shield,
 		LogText: oni.LogText, Thinking: oni.Thinking, ShieldHide: hide, Browser: oni.Browser,
 		ChatHistory: oni.Chat.History, ChatIdleStopMinutes: oni.Chat.IdleStopMinutes,
+		Helper: helperSettingsResult(oni.Helper),
 	}
 }
 
@@ -75,7 +77,14 @@ func (d *daemon) patchSetting(c opmux.Call) (any, error) {
 		}
 		value = list
 	default:
-		return nil, wire.NewError(wire.CodeInvalid, fmt.Sprintf("%q is not a setting Oni can change here.", args.Key))
+		v, handled, err := helperSetting(args.Key, args.Value)
+		if !handled {
+			return nil, wire.NewError(wire.CodeInvalid, fmt.Sprintf("%q is not a setting Oni can change here.", args.Key))
+		}
+		if err != nil {
+			return nil, err
+		}
+		value = v
 	}
 	if err := settings.Patch(args.Key, value); err != nil {
 		return nil, wire.NewError(wire.CodeUnavailable, err.Error())
@@ -130,6 +139,9 @@ func (d *daemon) settingsChanged(oni settings.Oni) {
 	}
 	if prev.Harness != oni.Harness || !bytes.Equal(prev.Harnesses, oni.Harnesses) {
 		go d.publishHarness()
+	}
+	if !reflect.DeepEqual(prev.Helper, oni.Helper) {
+		d.publishHelperStatus()
 	}
 	d.status.kick()
 }

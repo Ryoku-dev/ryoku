@@ -300,6 +300,16 @@ let
     inherit pkgs;
   };
 
+  # The engine and default voice Oni Helper reads aloud with; Oni runs the
+  # engine only while it reads.
+  piperTts = import ./piper-tts.nix {
+    inherit pkgs;
+  };
+
+  piperVoice = import ./piper-voice.nix {
+    inherit pkgs;
+  };
+
   bundle = pkgs.symlinkJoin {
     name = "ryoku-desktop-bundle";
 
@@ -329,6 +339,8 @@ let
       agentBrowser
       claudeAgentAcp
       codexAcp
+      piperTts
+      piperVoice
       ryotunes
       ryomanager
       qmkHid
@@ -364,6 +376,8 @@ in
     agentBrowser
     claudeAgentAcp
     codexAcp
+    piperTts
+    piperVoice
     ryotunes
     ryomanager
     ryotunesUnwrapped

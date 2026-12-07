@@ -57,6 +57,7 @@ func init() {
 		{"off", userVerb, switchVerb(false)},
 		{"app", userVerb, appVerb},
 		{"action", userVerb, actionVerb},
+		{"helper", userVerb, helperVerb},
 		{"history", userVerb, historyVerb},
 		{"harness", userVerb, harnessVerb},
 		{"chat", userVerb, chatVerb},

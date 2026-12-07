@@ -16,6 +16,7 @@ import (
 	"ryoku/oni/internal/browser"
 	"ryoku/oni/internal/chat"
 	"ryoku/oni/internal/gate"
+	"ryoku/oni/internal/helper"
 	"ryoku/oni/internal/logbook"
 	"ryoku/oni/internal/paths"
 	"ryoku/oni/internal/settings"
@@ -41,6 +42,7 @@ type daemon struct {
 	browser  *browser.Manager
 	chats    *chat.Host
 	bots     *bot.Bots
+	helper   *helper.Service
 	link     *link
 	status   *statusBoard
 	servers  []*server
@@ -206,6 +208,7 @@ func (d *daemon) open() error {
 		Changed:  d.status.kick,
 	})
 	d.openBots()
+	d.openHelper()
 	d.register()
 	d.link.start()
 	d.status.start()
@@ -270,7 +273,7 @@ func (d *daemon) busy() bool {
 	d.mu.Lock()
 	working := d.conns > 0 || d.calls > 0
 	d.mu.Unlock()
-	return working || d.sessions.Len() > 0 || d.gate.Busy() || d.keeper.holdsUnlock() || d.bots.Busy()
+	return working || d.sessions.Len() > 0 || d.gate.Busy() || d.keeper.holdsUnlock() || d.bots.Busy() || d.helper.Busy()
 }
 
 // close ends everything the daemon started, in the order that lets each
@@ -280,6 +283,9 @@ func (d *daemon) close() {
 	d.cancel()
 	for _, s := range d.servers {
 		s.close()
+	}
+	if d.helper != nil {
+		d.helper.Close()
 	}
 	if d.chats != nil {
 		d.chats.Close()
@@ -323,6 +329,9 @@ func (d *daemon) notify(topic string, data any) {
 	d.hub.publish(topic, data)
 	if ev, ok := data.(wire.ApprovalsEvent); ok && topic == wire.TopicApprovals && d.chats != nil {
 		d.chats.ApprovalsChanged(ev.Pending)
+	}
+	if topic == wire.TopicGate {
+		d.publishHelperStatus()
 	}
 	if topic == wire.TopicUsage {
 		d.publishActivity()

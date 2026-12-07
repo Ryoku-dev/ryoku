@@ -1,0 +1,29 @@
+# Maintainer: Ryoku <releases@ryoku.dev>
+#
+# The default English voice Oni Helper reads aloud with: Piper's LJ Speech
+# voice at medium quality, a US English female voice trained on the public
+# domain LJ Speech recordings. Oni finds Piper voices in piper-voices under
+# the XDG data directories, so it goes into /usr/share/piper-voices with its
+# config beside it. Pinned to a tagged revision of the upstream voice
+# collection: bump pkgver and the sha256sums to follow one.
+pkgname=piper-voice-en-us-ljspeech
+pkgver=1.0.0
+pkgrel=1
+pkgdesc="Piper LJ Speech voice (US English, medium), the default Ryoku Oni Helper reading voice"
+arch=('any')
+url="https://huggingface.co/rhasspy/piper-voices"
+license=('MIT')
+_voice=en_US-ljspeech-medium
+_base="${url}/resolve/v${pkgver}/en/en_US/ljspeech/medium"
+source=("${_voice}-${pkgver}.onnx::${_base}/${_voice}.onnx"
+        "${_voice}-${pkgver}.onnx.json::${_base}/${_voice}.onnx.json"
+        "${_voice}-${pkgver}.MODEL_CARD::${_base}/MODEL_CARD")
+sha256sums=('6f52a751e2349abe7a76735eb09dc1875298c77ea2342ffd2fef79ff81b87f22'
+            '141d612cc0a95ed7efc1ca936b845c2364967f2e9217c5dbfcf69fc4d6c65860'
+            'fbee1529c89d36b3fe76d7e9f3f832dce17f44900a52d76a9bda735654766b4d')
+
+package() {
+  install -Dm644 "$srcdir/${_voice}-${pkgver}.onnx" "$pkgdir/usr/share/piper-voices/${_voice}.onnx"
+  install -Dm644 "$srcdir/${_voice}-${pkgver}.onnx.json" "$pkgdir/usr/share/piper-voices/${_voice}.onnx.json"
+  install -Dm644 "$srcdir/${_voice}-${pkgver}.MODEL_CARD" "$pkgdir/usr/share/licenses/$pkgname/MODEL_CARD"
+}

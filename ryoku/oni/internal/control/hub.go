@@ -13,6 +13,7 @@ import (
 var topics = []string{
 	wire.TopicStatus, wire.TopicApprovals, wire.TopicActivity, wire.TopicUsage,
 	wire.TopicHarness, wire.TopicGate, wire.TopicKura,
+	wire.TopicHelper, wire.TopicHelperStatus, wire.TopicHelperSpeak,
 }
 
 // subQueue is how many changes one subscriber may fall behind by before
@@ -138,6 +139,8 @@ func (d *daemon) snapshot(topic string) (any, bool) {
 		return d.keeper.known(), true
 	case wire.TopicGate:
 		return d.gate.Status(), true
+	case wire.TopicHelperStatus:
+		return d.helper.Status(d.ctx), true
 	case wire.TopicHarness:
 		if ev, err := harnessEvent(); err == nil {
 			return ev, true

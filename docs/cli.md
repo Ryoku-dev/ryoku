@@ -876,6 +876,31 @@ check and switch Oni.
   `scroll`, `key`, `screenshot`), `ryoni tool plan < plan.json` runs typed
   steps after one approval, and `ryoni tool browser <verb>` uses Oni's own
   browser once browser use is on.
+- `ryoni helper status|actions|run|cancel|continue|keep|excerpts|models` is
+  Oni Helper's side of `onid`, which the shell daemon drives. `ryoni helper
+  run` takes one JSON object on stdin (`action`, `text`, `language`, `tone`,
+  `prompt`, `thread`, `regenerate`, `model`, `context`, `images`), answers it
+  through the Gate with the helper's own model (Auto picks the fast, auto or
+  smart route by the action) and prints each event as a JSON line; it exits 0
+  when answered, 3 when stopped and 1 when it failed. A follow-up names the
+  run's `thread`. `ryoni helper continue <run>` goes on with the thread in a
+  Ryoni chat on your Oni harness and opens it (`--no-open` does not).
+  `ryoni helper status` says why Oni Helper cannot answer and what fixes it.
+  `printf '{"action":"translate","text":"Hello","language":"French"}' | ryoni helper run`
+- `ryoni helper speak [--voice=ID] [--speed=N] [text...]` reads text aloud
+  (the words, else stdin, or with `--json` one object `{text, voice, speed}`
+  on stdin) one sentence at a time, making the next sentence while one
+  plays, and prints each event (`start`, `sentence` with its UTF-16 span,
+  `done`, `error`) as a JSON line; it exits 0 when read to the end, 3 when
+  stopped and 1 when it failed. `--no-wait` prints the run and returns.
+  `ryoni helper speak stop [run]` stops it. `ryoni helper voices` lists the
+  voices: the Piper voices under `piper-voices` in the XDG data folders
+  (Ryoku ships `en_US-ljspeech-medium`), Piper `.onnx` files added with
+  `ryoni helper voice add <path>` (its `.onnx.json` beside it), ElevenLabs
+  voices and OpenAI-compatible `/v1/audio/speech` voices. Cloud keys stay in
+  Kura and are sent the way their host binding says, as the Gate's are. Piper
+  and the player (`pw-play`, else `paplay` or `aplay`) run only while
+  reading. The settings live under `oni.helper.tts`.
 - `ryoni help` prints every verb.
 
 Errors go to stderr as `ryoni: <sentence>` with exit status 1.

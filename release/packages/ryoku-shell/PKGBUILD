@@ -37,12 +37,15 @@ license=('GPL-3.0-or-later' 'MIT' 'BSD-3-Clause' 'BSD-2-Clause' 'Apache-2.0' 'OF
 # Oni runs for Claude Code and Codex chats, shipped for the same reason. pi's
 # adapter (pi-acp) is npm-only with an unbundled dependency tree, so it is not
 # packaged.
+# piper-tts-bin and piper-voice-en-us-ljspeech: the engine and default voice
+# Oni Helper reads aloud with; onid starts Piper for one sentence at a time
+# while it reads and never otherwise.
 # bubblewrap and libsecret: onid runs /usr/bin/bwrap for the shield and
 # /usr/bin/secret-tool to unlock Kura at login, both at fixed paths, never
 # through PATH, so the packages that own those paths are hard depends.
 # libx11, libxcb, libxcursor, libxfixes, libglvnd and vulkan-icd-loader: the
 # Ryoni app (Gio) loads Wayland, xkbcommon, X11, EGL and Vulkan at run time.
-depends=('quickshell' 'ffmpeg' 'wayland' 'libxkbcommon' 'libx11' 'libxcb' 'libxcursor' 'libxfixes' 'libglvnd' 'vulkan-icd-loader' 'jq' 'python' 'python-gobject' 'at-spi2-core' 'uv' 'socat' 'gum' 'qrencode' 'upower' 'brightnessctl' 'ddcutil' 'wtype' 'grim' 'wl-clipboard' 'zenity' 'power-profiles-daemon' 'networkmanager' 'curl' 'libnotify' 'inotify-tools' 'easyeffects' 'lsp-plugins-lv2' 'calf' 'prowl-bin' 'obscura-bin' 'agent-browser-bin' 'claude-agent-acp-bin' 'codex-acp-bin' 'bubblewrap' 'libsecret')
+depends=('quickshell' 'ffmpeg' 'wayland' 'libxkbcommon' 'libx11' 'libxcb' 'libxcursor' 'libxfixes' 'libglvnd' 'vulkan-icd-loader' 'jq' 'python' 'python-gobject' 'at-spi2-core' 'uv' 'socat' 'gum' 'qrencode' 'upower' 'brightnessctl' 'ddcutil' 'wtype' 'grim' 'wl-clipboard' 'zenity' 'power-profiles-daemon' 'networkmanager' 'curl' 'libnotify' 'inotify-tools' 'easyeffects' 'lsp-plugins-lv2' 'calf' 'prowl-bin' 'obscura-bin' 'agent-browser-bin' 'claude-agent-acp-bin' 'codex-acp-bin' 'piper-tts-bin' 'piper-voice-en-us-ljspeech' 'bubblewrap' 'libsecret')
 # Gio needs the Wayland, X11, EGL and Vulkan development headers.
 makedepends=('go' 'pkgconf' 'wayland' 'wayland-protocols' 'libxkbcommon' 'libxkbcommon-x11' 'libx11' 'libxcb' 'libxcursor' 'libxfixes' 'mesa' 'vulkan-headers' 'ffmpeg')
 optdepends=(

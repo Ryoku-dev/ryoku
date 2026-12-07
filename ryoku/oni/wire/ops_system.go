@@ -166,6 +166,8 @@ type SettingsGetResult struct {
 	// transcripts are kept and how long an idle chat's harness runs.
 	ChatHistory         bool `json:"chatHistory"`
 	ChatIdleStopMinutes int  `json:"chatIdleStopMinutes"`
+	// Helper is oni.helper: Oni Helper's switch and choices.
+	Helper HelperSettings `json:"helper"`
 }
 
 // Keys settings.patch accepts.

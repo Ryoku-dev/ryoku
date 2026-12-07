@@ -79,6 +79,9 @@ func (a *Assist) action(ctx context.Context, raw []byte) (string, error) {
 	if strings.TrimSpace(result) == "" {
 		return "", wire.NewError(wire.CodeUnavailable, "The harness returned no readable text")
 	}
+	if req.Action == "describe_image" && req.Mode == "guide_screen" {
+		return guideAnswer(result, req.Controls), nil
+	}
 	return result, nil
 }
 
@@ -241,7 +244,8 @@ func imageTask(mode, subject string, controls []oniActionControl, history []stri
 			b.WriteString("Steps already suggested (data): " + jsonQuote(strings.Join(history, "; ")) + ". ")
 		}
 		b.WriteString("Choose from these visible controls (id: label): " + strings.Join(labels, ", ") + ". ")
-		b.WriteString("Never suggest entering passwords, verification codes or payment details, or making a purchase, deletion, submission or send. If no safe step is clear, say what the user should look for without guessing.")
+		b.WriteString("Never suggest entering passwords, verification codes or payment details, or making a purchase, deletion, submission or send. If no safe step is clear, say what the user should look for without guessing, and use the target none. ")
+		b.WriteString(guideFormat)
 	default:
 		b.WriteString("Describe the visible content clearly and concisely.")
 	}

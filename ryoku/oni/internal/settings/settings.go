@@ -42,6 +42,8 @@ type Oni struct {
 	Browser bool `json:"browser"`
 	// Chat is oni.chat: how Oni keeps the harness chats it hosts.
 	Chat Chat `json:"chat"`
+	// Helper is oni.helper: Oni Helper, off by default.
+	Helper Helper `json:"helper"`
 }
 
 // DefaultChatIdleStop is how many minutes a chat's harness may sit idle
@@ -68,6 +70,7 @@ func Defaults() Oni {
 		Gate:    Gate{Port: DefaultGatePort},
 		LogText: true,
 		Chat:    Chat{History: true, IdleStopMinutes: DefaultChatIdleStop},
+		Helper:  helperDefaults(),
 	}
 }
 
@@ -120,6 +123,7 @@ func decode(b []byte) (Oni, error) {
 			out.Chat.IdleStopMinutes = idle
 		}
 	}
+	decodeHelper(fields["helper"], &out.Helper)
 	out.Harnesses = canonicalArray(fields["harnesses"])
 	var gate map[string]json.RawMessage
 	if json.Unmarshal(fields["gate"], &gate) == nil {
