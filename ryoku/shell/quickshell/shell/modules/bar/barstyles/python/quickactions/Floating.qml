@@ -419,7 +419,8 @@ Variants {
                 "actions/SystemUsage.qml",
                 "actions/Timer.qml",
                 "actions/Notes.qml",
-                "actions/Calculator.qml"
+                "actions/Calculator.qml",
+                "actions/Updates.qml"
             ]
 
             property int tabCount: Math.max(1, tabModules.length)
@@ -436,6 +437,8 @@ Variants {
                     return { name: I18n.t("quickactions.tabs.notes"), icon: "󰈙" };
                 } else if (mod.indexOf("Calculator") !== -1) {
                     return { name: I18n.t("quickactions.tabs.calculator"), icon: "󰃬" };
+                } else if (mod.indexOf("Updates") !== -1) {
+                    return { name: I18n.t("quickactions.tabs.updates"), icon: "󰓅" };
                 }
                 return { name: I18n.t("quickactions.tabs.tab"), icon: "󰍜" };
             }

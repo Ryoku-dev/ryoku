@@ -1242,6 +1242,17 @@
     }
   },
   "quickactions": {
+    "updates": {
+      "title": "Updates",
+      "available": "Available: {count} ({ryoku} Ryoku, {system} system)",
+      "up_to_date": "No updates available",
+      "check": "Check for updates",
+      "update_now": "Update now",
+      "updating": "Updating...",
+      "terminal_opened": "Opened terminal - update runs there.",
+      "update_done": "Update done",
+      "update_failed_code": "Update failed ({code})"
+    },
     "systemusage": {
       "cpu": "CPU",
       "ram": "RAM",
@@ -1362,6 +1373,7 @@
       "timer": "Timer",
       "notes": "Notes",
       "calculator": "Calculator",
+      "updates": "Updates",
       "tab": "Tab"
     }
   },
