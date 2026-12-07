@@ -405,6 +405,20 @@ func makeFixtures(features ...string) fixtures {
 			Created:    &created,
 			Activity:   &activityTime,
 		},
+		{
+			// clean, pushed, merged and with no chat: Work offers to remove it
+			Path:     demoWorktrees + "/hyperion/old-try",
+			Project:  demoProjectHyperion,
+			Name:     "old-try",
+			Branch:   "ryoni/old-try",
+			Head:     "a9oldtry00000000000000000000000000000000",
+			Owned:    true,
+			Base:     "origin/hyperion",
+			Status:   &protocol.WorktreeStatus{Upstream: "origin/ryoni/old-try", Checked: now},
+			Setup:    protocol.SetupNone,
+			Created:  &created,
+			Activity: &activityTime,
+		},
 	}
 	ryotunesWorktrees := []protocol.WorktreeInfo{
 		{

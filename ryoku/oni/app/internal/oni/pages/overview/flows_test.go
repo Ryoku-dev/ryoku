@@ -1,6 +1,7 @@
 package overview
 
 import (
+	"fmt"
 	"image"
 	"slices"
 	"strings"
@@ -121,7 +122,7 @@ func TestTheRangeTabsReadTheLedgerAgain(t *testing.T) {
 		t.Fatalf("the Requests figure says %q for %d", said, week.totals.Requests)
 	}
 	// by keyboard: the tabs follow the plaques, and End walks to the last of them
-	s.tabTo("the Kura plaque", func() any { return &s.page.tiles[2].click.Clickable })
+	s.tabTo("the Kura plaque's step", func() any { return &s.page.tiles[2].act.Clickable })
 	s.press(key.NameTab)
 	s.press(key.NameEnd)
 	s.await("the month is read", func() bool { return s.page.usage.now.span == 2 })
@@ -129,6 +130,7 @@ func TestTheRangeTabsReadTheLedgerAgain(t *testing.T) {
 		t.Fatalf("a month is drawn as %d daily columns", n)
 	}
 	// the ranking follows the range
+	s.click("Model", semantic.Button)
 	top := s.page.usage.now.models[0]
 	if s.said(top.key) == "" {
 		t.Fatalf("the month's first model %q is not ranked; there is: %s", top.key, strings.Join(s.names(), ", "))
@@ -203,16 +205,14 @@ func TestTheChartIsReadByTheKeyboardAlone(t *testing.T) {
 
 func TestTheKeyboardReachesWhatStandsBelowTheFold(t *testing.T) {
 	s := newStage(t, stageOptions{})
-	before := s.pending()
-	s.tabTo("the oldest approval's Deny", func() any { return &s.page.waiting.asks[0].deny.Clickable })
-	node, ok := s.control("Deny", semantic.Button)
+	s.tabTo("Open Activity", func() any { return &s.page.activity.Clickable })
+	node, ok := s.control("Open Activity", semantic.Button)
 	if !ok || node.Desc.Bounds.Max.Y > s.size.Y || node.Desc.Bounds.Min.Y < 0 {
-		t.Fatalf("the focused Deny is drawn at %v, outside the pane", node.Desc.Bounds)
+		t.Fatalf("the focused link is drawn at %v, outside the pane", node.Desc.Bounds)
 	}
 	s.press(key.NameReturn)
-	s.await("the approval is denied", func() bool { return !slices.Contains(s.pending(), before[0]) })
+	s.wentTo("activity")
 }
-
 func TestANewConnectionReadsTheLedgerAgain(t *testing.T) {
 	s := newStage(t, stageOptions{})
 	s.demo.FailGate(wire.OpGateUsage, "The ledger is busy.")
@@ -232,96 +232,40 @@ func TestANewConnectionReadsTheLedgerAgain(t *testing.T) {
 	}
 }
 
-func TestAnAnswerOverALostLinkSaysOniIsNotConnected(t *testing.T) {
+func TestTheWaitingApprovalsAreOneLineThatLeadsToTheInbox(t *testing.T) {
 	s := newStage(t, stageOptions{})
-	before := s.pending()
-	s.demo.Crash()
-	s.await("the link is lost", func() bool { return s.store.Snapshot().Phase == conn.Lost })
-	s.click("Deny", semantic.Button)
-	s.await("the loss is told", func() bool { return s.shows("Oni is not connected right now.") })
-	if err := s.demo.TurnOn(t.Context()); err != nil {
-		t.Fatal(err)
+	if len(s.pending()) == 0 {
+		t.Fatal("the demo starts with no approval waiting")
 	}
-	s.await("the link returns", func() bool { return s.store.Snapshot().Phase == conn.Ready })
-	s.click("Deny", semantic.Button)
-	s.await("the answer arrives", func() bool { return !slices.Contains(s.pending(), before[0]) })
-}
-
-func TestTheFailuresLeadToActivityFilteredToTheGate(t *testing.T) {
-	s := newStage(t, stageOptions{})
-	s.click("Show them in Activity", semantic.Button)
-	s.wentTo("activity/gate")
-}
-
-func TestAnApprovalIsAnsweredOnTheBoard(t *testing.T) {
-	s := newStage(t, stageOptions{})
-	before := s.pending()
-	if len(before) != 3 {
-		t.Fatalf("the demo starts with %d approvals waiting", len(before))
+	if !s.shows(fmt.Sprintf("%d approvals are waiting for you.", len(s.pending()))) {
+		t.Fatalf("the line does not count what waits; there is: %s", strings.Join(s.names(), ", "))
 	}
-	// by pointer: Deny on the oldest
-	s.click("Deny", semantic.Button)
-	s.await("the oldest approval is answered", func() bool { return !slices.Contains(s.pending(), before[0]) })
-	if got := s.pending(); !slices.Equal(got, before[1:]) {
-		t.Fatalf("after a Deny on the oldest, %v wait, want %v", got, before[1:])
+	if _, ok := s.control("Allow once", semantic.Button); ok {
+		t.Fatal("an approval is answered on the board; the Inbox answers them")
 	}
-	// by keyboard: Allow once on the next one
-	s.await("the answered row has closed", func() bool { return len(s.page.waiting.asks) == 2 })
-	s.tabTo("Allow once", func() any { return &s.page.waiting.asks[0].allow.Clickable })
-	s.press(key.NameReturn)
-	s.await("the second approval is answered", func() bool { return !slices.Contains(s.pending(), before[1]) })
-	if len(s.pending()) != 1 {
-		t.Fatalf("%d approvals wait after two answers", len(s.pending()))
-	}
-}
-
-func TestAnAnswerThatFailsSaysSoBesideItAndCanBeGivenAgain(t *testing.T) {
-	s := newStage(t, stageOptions{})
-	before := s.pending()
-	s.demo.FailApprovals(wire.OpApprovalsAnswer, "The answer could not be written down.")
-	s.click("Allow once", semantic.Button)
-	s.await("the failure is told", func() bool { return s.shows("The answer could not be written down.") })
-	if got := s.pending(); !slices.Equal(got, before) {
-		t.Fatalf("a failed answer changed what waits: %v", got)
-	}
-	s.demo.FailApprovals(wire.OpApprovalsAnswer, "")
-	s.click("Allow once", semantic.Button)
-	s.await("the answer arrives", func() bool { return !slices.Contains(s.pending(), before[0]) })
-	if s.shows("The answer could not be written down.") {
-		t.Fatal("the failure is still told after the answer went through")
-	}
-}
-
-func TestMoreApprovalsThanFitLeadToTheirPage(t *testing.T) {
-	s := newStage(t, stageOptions{})
-	s.demo.Arrive()
-	s.demo.Arrive()
-	s.await("two more arrive", func() bool { return len(s.pending()) == 5 })
-	if len(s.page.waiting.asks) != waitingShown {
-		t.Fatalf("the board lists %d approvals", len(s.page.waiting.asks))
-	}
-	s.click("2 more on the Approvals page", semantic.Button)
+	s.click("Open Inbox", semantic.Button)
 	s.wentTo("approvals")
 }
-
-func TestWithNothingWaitingTheBoardSaysSo(t *testing.T) {
+func TestWithNothingWaitingTheLineIsGone(t *testing.T) {
 	s := newStage(t, stageOptions{})
 	for _, id := range s.pending() {
 		s.store.ApprovalsAnswer(id, wire.VerdictDeny, nil)
 	}
-	s.await("everything is answered", func() bool { return len(s.pending()) == 0 && len(s.page.waiting.asks) == 0 })
-	s.reach("Approvals", semantic.Button)
-	if !s.shows("Nothing waits for an answer. When a harness asks before it acts, the question shows here.") {
-		t.Fatalf("an empty list says nothing; there is: %s", strings.Join(s.names(), ", "))
-	}
-	// one that arrives later opens into the list
+	s.await("everything is answered", func() bool { return len(s.pending()) == 0 && !s.shows("Open Inbox") })
 	s.demo.Arrive()
-	s.await("one arrives", func() bool { return len(s.page.waiting.asks) == 1 })
-	if _, ok := s.control("Allow once", semantic.Button); !ok {
-		t.Fatal("the approval that arrived cannot be answered on the board")
-	}
+	s.await("one arrives", func() bool { return s.shows("An approval is waiting for you.") })
 }
 
+func TestTheRankingSwitchesBetweenHarnessesAndModels(t *testing.T) {
+	s := newStage(t, stageOptions{})
+	s.await("the ledger is read", func() bool { return s.page.usage.shown() && s.page.usage.now.totals.Requests > 0 })
+	model := s.page.usage.now.models[0].key
+	if s.shows(model) {
+		t.Fatalf("the harness ranking already names the model %s", model)
+	}
+	s.click("Model", semantic.Button)
+	s.await("the models are ranked", func() bool { return s.shows(model) })
+}
 func TestWithTheGateOffTheBoardOffersItsSwitch(t *testing.T) {
 	s := newStage(t, stageOptions{})
 	off := false
@@ -435,7 +379,7 @@ func TestRequestsThatFinishShowOnTheBoard(t *testing.T) {
 
 func TestTheLatestRowsFollowTheTimelineWithoutModelRequests(t *testing.T) {
 	s := newStage(t, stageOptions{})
-	s.reach("Activity", semantic.Button)
+	s.reach("Open Activity", semantic.Button)
 	s.demo.Happen(1)
 	var newest wire.Entry
 	s.await("something happens", func() bool {
@@ -449,7 +393,7 @@ func TestTheLatestRowsFollowTheTimelineWithoutModelRequests(t *testing.T) {
 	if !s.shows(newest.Title) {
 		t.Fatalf("what just happened, %q, is not among the latest; there is: %s", newest.Title, strings.Join(s.names(), ", "))
 	}
-	s.click("Activity", semantic.Button)
+	s.click("Open Activity", semantic.Button)
 	s.wentTo("activity")
 }
 
@@ -463,15 +407,15 @@ func TestLatestSkipsModelRequests(t *testing.T) {
 	for _, entry := range newestActs(entries) {
 		got = append(got, entry.ID)
 	}
-	// one more than the six shown is kept, for the row that is leaving
-	if want := []string{"2", "4", "5", "7", "8", "9", "10"}; !slices.Equal(got, want) {
+	// one more than the three shown is kept, for the row that is leaving
+	if want := []string{"2", "4", "5", "7"}; !slices.Equal(got, want) {
 		t.Fatalf("the latest rows are %v, want %v", got, want)
 	}
 }
 
 func TestLatestSaysARefusedCallWasDenied(t *testing.T) {
 	s := newStage(t, stageOptions{})
-	s.reach("Activity", semantic.Button)
+	s.reach("Open Activity", semantic.Button)
 	if s.shows("Denied") {
 		t.Fatal("the board says Denied before anything was refused")
 	}

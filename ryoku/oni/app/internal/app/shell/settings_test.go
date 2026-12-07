@@ -58,6 +58,7 @@ func TestSettingsSteppersChangeWhatTheyName(t *testing.T) {
 	stage := newStage(t, image.Pt(1440, 900))
 	stage.open("settings/agents")
 	before := stage.runtime.store.Snapshot().Settings.Agent.IdleStopMinutes
+	stage.scrollToFeatureControl("Increase")
 	stage.click("Increase")
 	stage.await("the idle stop grows by a minute", func() bool {
 		return stage.runtime.store.Snapshot().Settings.Agent.IdleStopMinutes == before+1
@@ -69,16 +70,13 @@ func TestSettingsSteppersChangeWhatTheyName(t *testing.T) {
 func TestTheWheelMovesSettingsFromBesideItsColumn(t *testing.T) {
 	for _, size := range []image.Point{{1440, 900}, {700, 800}} {
 		stage := newStage(t, size)
-		stage.open("settings/features")
+		stage.open("settings/chats")
 		top, ok := stage.named("Prompt library")
 		if !ok {
-			t.Fatalf("at %v Settings does not open on its first switch: %v", size, stage.names())
+			t.Fatalf("at %v Settings does not show its first switch: %v", size, stage.names())
 		}
-		close, ok := stage.named("Close settings")
-		if !ok {
-			t.Fatal("Settings is not open")
-		}
-		beside := f32.Pt(float32(close.Desc.Bounds.Max.X-5), float32(size.Y/2))
+		// beside the column, near the window's far edge
+		beside := f32.Pt(float32(size.X-12), float32(size.Y/2))
 		stage.queue(
 			pointer.Event{Kind: pointer.Move, Position: beside},
 			pointer.Event{Kind: pointer.Scroll, Position: beside, Scroll: f32.Pt(0, 240)},

@@ -1,8 +1,6 @@
 package settings
 
 import (
-	"image"
-
 	"gioui.org/layout"
 
 	"github.com/ryoku-dev/ryoku/docs/lithic/library/go/design"
@@ -10,7 +8,6 @@ import (
 	"github.com/ryoku-dev/ryoku/docs/lithic/library/go/palette"
 	"ryoku-i18n"
 
-	"ryoku/oni/app/internal/app/desktop"
 	"ryoku/oni/app/internal/app/env"
 	"ryoku/oni/app/internal/app/look"
 	"ryoku/oni/app/internal/app/state"
@@ -49,13 +46,8 @@ func (p *Page) layoutAppearance(gtx layout.Context, e *env.Env) layout.Dimension
 	th := e.Theme
 	a := &p.appearance
 	a.style.Kind, a.style.Small, a.style.Label, a.style.Icon = kit.PlaqueQuiet, true, i18n.T("Open Style"), look.Icon.OpenInNew
-	if a.style.Clicked(gtx) && e.Desktop.Launch != nil {
-		request := desktop.LaunchRequest{Name: "ryoku-shell", Args: []string{"hub", "open", "style"}, Front: image.Pt(1100, 820)}
-		e.Desktop.Launch(request, func(err error) {
-			if err != nil {
-				e.Notify(i18n.T("Could not open Ryoku Settings"))
-			}
-		})
+	if a.style.Clicked(gtx) {
+		openStyle(e)
 	}
 	a.zoom.Value, a.zoom.Min, a.zoom.Max, a.zoom.Step, a.zoom.Unit = e.Zoom, state.MinZoom, state.MaxZoom, state.ZoomStep, i18n.T("%")
 	rows := []look.Setting{

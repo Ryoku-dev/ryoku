@@ -28,23 +28,22 @@ func (s *stage) choose(from, pick string) {
 	s.click(pick)
 }
 
-// What Ask may do is chosen in its composer. With no conversation open the
-// choice is what the next one starts with, and it is the setting, so it is
-// still the choice after a restart.
+// What a chat may do is chosen in its composer. With no chat open the choice is what the next one starts
+// with, and a chat started on Ask carries it as its own.
 func TestAskIsToldWhatItMayDoFromItsComposer(t *testing.T) {
 	stage := newStage(t, image.Pt(1440, 900))
-	stage.open("ask/new")
+	stage.open("chat")
+	stage.choose("Harness: Agent", "Ask")
 	if _, ok := stage.named("Asking: Read only"); !ok {
 		t.Fatalf("a new ask does not start read-only; on screen: %v", stage.names())
 	}
 
 	stage.choose("Asking: Read only", "YOLO")
-	stage.await("the setting follows the choice", func() bool { return stage.settings().Ask.Approvals == protocol.ApprovalsAuto })
 	if _, ok := stage.named("Asking: YOLO"); !ok {
 		t.Fatalf("the composer does not show the choice; on screen: %v", stage.names())
 	}
 	if !stage.typedArrives("what is using my disk") {
-		t.Fatal("picking what Ask may do did not hand the keyboard back to the composer")
+		t.Fatal("picking what a chat may do did not hand the keyboard back to the composer")
 	}
 
 	known := make(map[string]bool)
@@ -88,7 +87,7 @@ func TestAConversationKeepsItsOwnChoiceOfWhatAskMayDo(t *testing.T) {
 		t.Fatal(err)
 	}
 	stage.open("ask/" + other.ID)
-	if _, ok := stage.named("Ask a follow-up"); !ok {
+	if stage.shell.router.Current().Session != other.ID {
 		t.Fatalf("the other conversation did not open; on screen: %v", stage.names())
 	}
 	if _, ok := stage.named("Asking: Read only"); !ok {
@@ -96,27 +95,33 @@ func TestAConversationKeepsItsOwnChoiceOfWhatAskMayDo(t *testing.T) {
 	}
 }
 
-// For agents the choice is one setting every session follows, so it reads the
-// same on the board, in a session and in Settings, and YOLO is said in words
-// under the board's composer.
-func TestTheAgentsAskingChoiceIsOneEverywhere(t *testing.T) {
+// For agents too the choice is the chat's own: made on a session it moves that session and no other, and
+// the new chat's composer keeps starting from the default Settings names.
+func TestTheAgentsAskingChoiceIsTheSessionsOwn(t *testing.T) {
 	stage := newStage(t, image.Pt(1440, 900))
-	stage.open("agent")
-	stage.choose("Asking: Ask before changes", "YOLO")
-	stage.await("the setting follows the choice", func() bool { return stage.settings().Agent.Approvals == protocol.ApprovalsAuto })
-	if _, ok := stage.named("Asking: YOLO"); !ok {
-		t.Fatalf("the board does not show the choice; on screen: %v", stage.names())
-	}
-
 	stage.open("agent/agent-done")
+	before := stage.sessionInfo("agent-done").Mode
+	stage.click("Asking: " + modeWords(before))
+	stage.click("YOLO")
+	stage.await("the session takes the choice", func() bool { return stage.sessionInfo("agent-done").Mode == protocol.ApprovalsAuto })
 	if _, ok := stage.named("Asking: YOLO"); !ok {
-		t.Fatalf("a session does not show the board's choice; on screen: %v", stage.names())
+		t.Fatalf("the session does not show its choice; on screen: %v", stage.names())
 	}
-	stage.choose("Asking: YOLO", "Ask every time")
-	stage.await("a session's choice is the setting too", func() bool { return stage.settings().Agent.Approvals == protocol.ApprovalsAsk })
+	if stage.settings().Agent.Approvals == protocol.ApprovalsAuto {
+		t.Fatal("a session's choice became the default of every chat")
+	}
+	stage.open("chat")
+	if _, ok := stage.named("Asking: YOLO"); ok {
+		t.Fatalf("the new chat took the session's choice; on screen: %v", stage.names())
+	}
+}
 
-	stage.open("settings/agents")
-	if _, ok := stage.named("Before every action"); !ok {
-		t.Fatalf("Settings does not show the choice made in a session; on screen: %v", stage.names())
+func modeWords(mode string) string {
+	switch mode {
+	case protocol.ApprovalsAsk:
+		return "Ask first"
+	case protocol.ApprovalsAuto:
+		return "YOLO"
 	}
+	return "Read only"
 }

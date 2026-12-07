@@ -45,24 +45,39 @@ func TestEveryTeamsRouteParses(t *testing.T) {
 	}
 }
 
-func TestOneSidebarReachesEveryDestination(t *testing.T) {
+// The rail holds the five places and Settings; each page under a place is a
+// tab of that place, reached in two presses at most.
+func TestTheRailAndItsTabsReachEveryDestination(t *testing.T) {
 	stage := newStage(t, image.Pt(1440, 900))
-	for _, name := range []string{"Ask", "Agents", "Projects", "Index", "Inbox", "Work", "Routines", "Dreams", "Ledger", "Memory", "Learning", "Settings"} {
+	for _, name := range []string{"Chat", "Inbox", "Work", "Teams", "Oni", "Settings"} {
 		if _, ok := stage.named(name); !ok {
-			t.Errorf("the sidebar shows no %s", name)
+			t.Errorf("the rail shows no %s", name)
 		}
 	}
-	for _, check := range []struct{ name, tab string }{
-		{"Routines", protocol.TabRoutines}, {"Ledger", protocol.TabActivity}, {"Projects", protocol.TabProjects},
+	for _, check := range []struct{ place, tab, want string }{
+		{"Work", "Projects", protocol.TabProjects},
+		{"Work", "Index", protocol.TabIndex},
+		{"Teams", "Routines", protocol.TabRoutines},
+		{"Teams", "Dreams", protocol.TabDreams},
+		{"Teams", "Ledger", protocol.TabActivity},
 	} {
-		stage.click(check.name)
-		if stage.shell.router.Tab != check.tab {
-			t.Fatalf("%s went to %q", check.name, stage.shell.router.Tab)
+		stage.clickControl(check.place, semantic.Button)
+		stage.clickControl(check.tab, semantic.Button)
+		if stage.shell.router.Tab != check.want {
+			t.Fatalf("%s, %s went to %q", check.place, check.tab, stage.shell.router.Tab)
 		}
+	}
+	stage.clickControl("Inbox", semantic.Button)
+	if stage.shell.router.Tab != protocol.TabInbox {
+		t.Fatalf("Inbox went to %q", stage.shell.router.Tab)
 	}
 	stage.clickControl("Oni", semantic.Button)
 	if stage.shell.router.Tab != env.TabOni {
 		t.Fatalf("Oni went to %q", stage.shell.router.Tab)
+	}
+	stage.clickControl("Settings", semantic.Button)
+	if stage.shell.router.Tab != protocol.TabSettings {
+		t.Fatalf("Settings went to %q", stage.shell.router.Tab)
 	}
 }
 

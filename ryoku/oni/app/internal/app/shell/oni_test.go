@@ -18,7 +18,6 @@ import (
 	onidemo "ryoku/oni/app/internal/oni/demo"
 	"ryoku/oni/app/internal/oni/launch"
 	"ryoku/oni/app/internal/oni/pages"
-	"ryoku/oni/app/internal/oni/pages/registry"
 	"ryoku/oni/app/internal/protocol"
 )
 
@@ -98,24 +97,21 @@ func (s *stage) onOni(route string) {
 	}
 }
 
-func (s *stage) workspaceTab() string { return s.shell.workspacePlace().Tab }
+func (s *stage) workspaceTab() string { return s.shell.router.Current().Tab }
 
-func TestTheOniDestinationListsOnisPagesAndEachOpensWithAPress(t *testing.T) {
+// The Oni place opens on its overview; its other page is a tab of its head.
+func TestTheOniPlaceShowsItsPagesAsTabs(t *testing.T) {
 	s := oniStage(t, "ask")
 	s.clickControl("Oni", semantic.Button)
 	s.onOni(pages.Overview)
-	list := registry.Rail()
-	// last to first, so the overview the area opens on is reached by a press too
-	for index := len(list) - 1; index >= 0; index-- {
-		page := list[index]
-		s.clickControl(page.Title(), semantic.Button)
-		s.onOni(page.ID())
-		if node, ok := s.control(page.Title(), semantic.Button); !ok || !node.Desc.Selected {
-			t.Fatalf("the list does not mark %s as the page shown", page.Title())
+	for _, tab := range []struct{ name, page string }{{"Activity", pages.Activity}, {"Overview", pages.Overview}} {
+		s.clickControl(tab.name, semantic.Button)
+		s.onOni(tab.page)
+		if node, ok := s.control(tab.name, semantic.Button); !ok || !node.Desc.Selected {
+			t.Fatalf("the head does not mark %s as the page shown", tab.name)
 		}
 	}
 }
-
 func TestTheSampleMarkStandsOnlyOverRyonisDestinations(t *testing.T) {
 	s := oniStage(t, "ask")
 	if !s.shows("Example data") {
@@ -148,8 +144,8 @@ func TestTheMasterSwitchTurnsOniOffAndTheOffStateTurnsItOn(t *testing.T) {
 	if !s.shows("Oni is off") {
 		t.Fatalf("the off state is not on the stage; there is: %v", s.names())
 	}
-	// off is a state of every page, and the list still moves between them
-	s.clickControl("Kura", semantic.Button)
+	// off is a state of every page
+	s.open("oni/kura")
 	s.onOni(pages.Kura)
 	if !s.shows("Oni is off") {
 		t.Fatal("a page shows its content while Oni is off")
@@ -220,13 +216,15 @@ func TestARouteOpensItsOniPageAndPlace(t *testing.T) {
 
 func TestTheGalleryIsOffTheListAndNeedsNoDaemon(t *testing.T) {
 	s := oniStage(t, "oni/widgets", Options{DemoOff: true})
-	if !s.shows("Widgets") || s.shows("Oni is off") {
+	// the head still says Oni is off, which is true; what stays away is the off state that stands in for a listed page
+	if !s.shows("Requests by provider over one day") {
 		t.Fatalf("the gallery is not on the stage while Oni is off; there is: %v", s.names())
 	}
-	for _, page := range registry.Rail() {
-		if node, ok := s.control(page.Title(), semantic.Button); !ok || node.Desc.Selected {
-			t.Fatalf("the list marks %s though the gallery is on the stage", page.Title())
-		}
+	if _, ok := s.control("Turn Oni on", semantic.Button); ok {
+		t.Fatalf("the off state stands over the gallery; there is: %v", s.names())
+	}
+	if node, ok := s.control("Oni", semantic.Switch); !ok || node.Desc.Selected {
+		t.Fatalf("the head's switch does not stand at off beside the gallery (found %v)", ok)
 	}
 }
 
@@ -265,27 +263,29 @@ func TestOnlyTheOniPageInFrontOfTheReaderIsShown(t *testing.T) {
 	expect(pages.Kura, "on the page")
 	s.open("oni/kura/logins")
 	expect(pages.Kura, "a place inside the same page")
-	s.clickControl("Models", semantic.Button)
+	s.open("oni/models")
 	expect(pages.Models, "another Oni page chosen")
-	s.clickControl("Kura", semantic.Button)
+	s.open("oni/kura")
 	// search opens over the page, which is still there under it
 	s.press("K", key.ModShortcut)
 	expect(pages.Kura, "search open over the page")
 	s.press(key.NameEscape, 0)
-	s.clickControl("Ask", semantic.Button)
+	s.clickControl("Chat", semantic.Button)
 	expect("", "another destination chosen")
 	s.open("oni")
 	expect(pages.Kura, "back in the Oni area")
 	s.open("settings")
-	expect(pages.Kura, "Settings over the page")
-	s.open("oni/kura")
+	expect("", "Settings, a place of its own")
+	// the switch stands in the head of the Oni place; Kura is a setting page under Settings
+	s.open("oni/overview")
+	expect(pages.Overview, "the Oni place")
 
 	s.clickControl("Oni", semantic.Switch)
 	s.awaitOni("Oni switches off", func() bool { return s.runtime.oni.Snapshot().Phase == oniconn.Off })
 	expect("", "Oni switched off")
 	s.clickControl("Turn Oni on", semantic.Button)
 	s.awaitOni("Oni switches on", func() bool { return s.runtime.oni.Snapshot().Phase == oniconn.Ready })
-	expect(pages.Kura, "Oni back on")
+	expect(pages.Overview, "Oni back on")
 
 	s.runtime.oniDemo.Crash()
 	s.awaitOni("the link is lost", func() bool { return s.runtime.oni.Snapshot().Phase == oniconn.Lost })
@@ -294,13 +294,13 @@ func TestOnlyTheOniPageInFrontOfTheReaderIsShown(t *testing.T) {
 		t.Fatal(err)
 	}
 	s.awaitOni("the link returns", func() bool { return s.runtime.oni.Snapshot().Phase == oniconn.Ready })
-	expect(pages.Kura, "the link back")
+	expect(pages.Overview, "the link back")
 
 	// the window minimised or closed
 	s.shell.oni.Hide()
 	expect("", "the window hidden")
 	s.frame()
-	expect(pages.Kura, "the window shown again")
+	expect(pages.Overview, "the window shown again")
 }
 
 func TestAnOniQuestionStandsOverTheWindowAndGrowsOutOfItsButton(t *testing.T) {
@@ -345,7 +345,9 @@ func TestLeavingTheAreaPutsAQuestionAway(t *testing.T) {
 	}
 }
 
-func TestTheHeaderLeavesItsStateLineToTheOverview(t *testing.T) {
+// The head of the Oni place carries its tabs and the master switch; how
+// Oni stands is said by the overview's tiles, never repeated above them.
+func TestTheHeadCarriesTheSwitchAndLeavesTheStateToTheOverview(t *testing.T) {
 	s := oniStage(t, "oni/overview")
 	line := func() bool {
 		for _, node := range s.nodes() {
@@ -355,18 +357,16 @@ func TestTheHeaderLeavesItsStateLineToTheOverview(t *testing.T) {
 		}
 		return false
 	}
-	if line() {
-		t.Fatal("the header repeats the overview's own state")
-	}
-	if _, ok := s.control("Oni", semantic.Switch); !ok {
-		t.Fatal("the master switch left the overview's header with the state line")
-	}
-	s.clickControl("Activity", semantic.Button)
-	if !line() {
-		t.Fatalf("the header shows no state line on another page; there is: %v", s.names())
+	for _, tab := range []string{"Overview", "Activity"} {
+		s.clickControl(tab, semantic.Button)
+		if line() {
+			t.Fatalf("the head repeats the overview's state on %s", tab)
+		}
+		if _, ok := s.control("Oni", semantic.Switch); !ok {
+			t.Fatalf("the master switch left the head on %s", tab)
+		}
 	}
 }
-
 func TestTheStateLineLeavesANarrowPaneAlone(t *testing.T) {
 	s := oniStage(t, "oni/activity", Options{Width: MinWidth, Height: MinHeight})
 	for _, node := range s.nodes() {

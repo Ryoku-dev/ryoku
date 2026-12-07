@@ -103,7 +103,7 @@ func (c *chart) at(gtx layout.Context, i int) bucket {
 // plotHeights are the plot's height beside the figures and above them.
 const (
 	plotTall  = unit.Dp(204)
-	plotShort = unit.Dp(156)
+	plotShort = unit.Dp(126)
 )
 
 // layout draws the plot and the axis across the width it is given. The key

@@ -181,7 +181,7 @@ func (p *Page) layoutAgents(gtx layout.Context, e *env.Env) layout.Dimensions {
 	)
 }
 
-func (p *Page) layoutIndex(gtx layout.Context, e *env.Env) layout.Dimensions {
+func (p *Page) layoutSearch(gtx layout.Context, e *env.Env) layout.Dimensions {
 	th := e.Theme
 	settings := e.Snapshot().Settings.Index
 	stock := p.defaults.Index

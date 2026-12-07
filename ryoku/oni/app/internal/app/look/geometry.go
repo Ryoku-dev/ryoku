@@ -22,10 +22,10 @@ const (
 )
 
 const (
-	TopBar              unit.Dp = 56
+	TopBar              unit.Dp = 52
 	Margin              unit.Dp = 8
 	Gap                 unit.Dp = 8
-	SidebarExpanded     unit.Dp = 264
+	SidebarExpanded     unit.Dp = 232
 	SidebarRail         unit.Dp = 72
 	Panel               unit.Dp = 440
 	ContentMinWithPanel unit.Dp = 480

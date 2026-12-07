@@ -1,18 +1,16 @@
-// Package host sets Oni's pages in the Ryoni window: one destination whose
-// list is Oni's seven pages, each shown under Oni's switch and state, with
-// its dialogs drawn over the whole window.
+// Package host sets Oni's pages in the Ryoni window: the Oni place, its
+// Overview and Activity under Oni's switch, and Oni's setting pages that
+// open from Settings, with their dialogs drawn over the whole window.
 package host
 
 import (
 	"image"
-	"strconv"
 	"strings"
 	"time"
 
 	"gioui.org/layout"
 	"gioui.org/op"
 	"gioui.org/op/clip"
-	"gioui.org/op/paint"
 	"ryoku-i18n"
 
 	"github.com/ryoku-dev/ryoku/docs/lithic/library/go/anim"
@@ -48,14 +46,10 @@ type Area struct {
 	// leave is owed to when it stops being shown
 	present int
 
-	list look.SideList
-	// rail lists the pages in the pane while the sidebar cannot
-	rail      rail
-	inSidebar bool
-	header    header
-	turnOn    kit.Plaque
-	confirm   kit.Confirm
-	question  pages.Confirm
+	header   header
+	turnOn   kit.Plaque
+	confirm  kit.Confirm
+	question pages.Confirm
 	// the dialogs the page on the stage asked for this frame
 	dialogs []layout.Widget
 
@@ -194,68 +188,29 @@ func (a *Area) attend(now int) {
 	a.present = now
 }
 
-// List draws the area's pages in the sidebar.
-func (a *Area) List(gtx layout.Context, e *env.Env) look.ListDimensions {
-	for _, event := range a.list.Events() {
-		if event.Kind == look.SideOpen {
-			a.show(event.ID)
-		}
-	}
-	th := e.Theme
-	waiting := a.Waiting()
-	rows := make([]look.SideRow, a.listed)
-	for index, page := range a.pages[:a.listed] {
-		icon := page.Icon()
-		if filled, ok := page.(pages.Filled); ok && index == a.current {
-			icon = filled.IconFilled()
-		}
-		rows[index] = look.SideRow{ID: page.ID(), Title: page.Title(), Icon: icon}
-		if page.ID() == pages.Approvals && waiting > 0 {
-			count := strconv.Itoa(waiting)
-			rows[index].Trail = kit.RawText(th.Theme, th.T.Caption, th.R.Fg2, count)
-		}
-	}
-	selected := ""
-	if a.current < a.listed {
-		selected = a.pages[a.current].ID()
-	}
-	return a.list.Layout(gtx, th, e.Overlays, []look.SideGroup{{Rows: rows}}, selected)
+// List draws nothing: the Oni place's pages are tabs in its head and its
+// setting pages are rows of Settings.
+func (a *Area) List(gtx layout.Context, e *env.Env) look.ListDimensions { return look.ListDimensions{} }
+
+// InPlace says whether the page shown is one of the Oni place's own, shown
+// under its head, and not one of the setting pages that open from Settings.
+func (a *Area) InPlace() bool {
+	id := a.pages[a.current].ID()
+	return id == pages.Overview || id == pages.Activity || a.current >= a.listed
 }
 
-// ListShown hears, before Content, whether the sidebar lists the pages
-// this frame; when it does not, the pane carries the area's own rail.
-func (a *Area) ListShown(shown bool) { a.inSidebar = shown }
-
-// Content draws the pane: the rail when the sidebar has no room for the
-// list, Oni's header, then the page or the state that stands in for it.
+// Content draws the pane: the Oni place's head over its own pages, then the
+// page or the state that stands in for it.
 func (a *Area) Content(gtx layout.Context, e *env.Env) layout.Dimensions {
 	th := e.Theme.Theme
 	snap := a.store.Snapshot()
 	full := gtx.Constraints.Max
-	if index, ok := a.rail.Chosen(); ok {
-		a.show(a.pages[index].ID())
-	}
-	if !a.inSidebar {
-		selected, notch := -1, -1
-		if a.current < a.listed {
-			selected = a.current
-		}
-		if len(snap.Pending) > 0 {
-			notch = a.index(pages.Approvals)
-		}
-		width := gtx.Dp(railWidth)
-		at(gtx, image.Point{}, image.Pt(width, full.Y), func(gtx layout.Context) layout.Dimensions {
-			return a.rail.Layout(gtx, th, a.pages[:a.listed], selected, notch)
-		})
-		line := max(1, gtx.Dp(1))
-		paint.FillShape(gtx.Ops, th.R.Line(), clip.Rect(image.Rect(width, 0, width+line, full.Y)).Op())
-		shift := op.Offset(image.Pt(width+line, 0)).Push(gtx.Ops)
-		defer shift.Pop()
-		gtx.Constraints = layout.Exact(image.Pt(max(0, full.X-width-line), full.Y))
-	}
 	a.dialogs = a.dialogs[:0]
 	if on, changed := a.header.Toggled(); changed {
 		a.setOn(e, on)
+	}
+	if page, ok := a.header.Chosen(); ok {
+		a.show(page)
 	}
 	if a.turnOn.Clicked(gtx) {
 		a.setOn(e, true)
@@ -286,13 +241,11 @@ func (a *Area) Content(gtx layout.Context, e *env.Env) layout.Dimensions {
 	if snap.Switching {
 		on = !on
 	}
-	// the overview's own plaques say the state line's three things right under the header
-	state := page.ID() != pages.Overview && size.X >= gtx.Dp(stateLineMinPane)
-	head := a.header.Layout(gtx, th, page.Title(), snap, on, snap.Switching, state)
-	ruleX, ruleWidth := widgets.Column(gtx, size.X, 0)
-	paint.FillShape(gtx.Ops, th.R.Line(), clip.Rect(image.Rect(ruleX, head.Size.Y-1, ruleX+ruleWidth, head.Size.Y)).Op())
-
-	stage := image.Rect(0, head.Size.Y, size.X, size.Y)
+	head := 0
+	if a.InPlace() {
+		head = a.header.Layout(gtx, e.Theme, page.ID(), on, snap.Switching).Size.Y
+	}
+	stage := image.Rect(0, head, size.X, size.Y)
 	area := clip.Rect(stage).Push(gtx.Ops)
 	defer area.Pop()
 	offset := op.Offset(stage.Min).Push(gtx.Ops)

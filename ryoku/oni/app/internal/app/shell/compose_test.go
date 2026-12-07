@@ -69,12 +69,11 @@ func TestEveryComposerTakesTypingWhenItsPageOpens(t *testing.T) {
 func TestAPageReachedByShortcutTakesTypingWhileItArrives(t *testing.T) {
 	stage := newMovingStage(t, image.Pt(1440, 900))
 	stage.open("ask/new")
-	for name, destination := range map[string]key.Name{"Ask": "1", "Agents": "2"} {
-		stage.press(",", key.ModShortcut)
-		stage.press(destination, key.ModShortcut)
-		if !stage.typedArrives("what changed") {
-			t.Errorf("%s: typing after Ctrl %s went nowhere", name, destination)
-		}
+	// Ctrl 1 brings Chat back, at the conversation last open
+	stage.press(",", key.ModShortcut)
+	stage.press("1", key.ModShortcut)
+	if !stage.typedArrives("what changed") {
+		t.Error("typing after Ctrl 1 went nowhere")
 	}
 }
 
@@ -83,7 +82,7 @@ func TestPressingTheComposerPutsTheKeyboardInIt(t *testing.T) {
 		stage := newStage(t, image.Pt(1440, 900))
 		stage.open(route)
 		// somewhere that takes the keyboard away first
-		stage.click("Fold the sidebar  Ctrl B")
+		stage.press(key.NameTab, key.ModShift)
 		stage.clickAt(centre(stage.composerText()))
 		if !stage.typedArrives("what changed") {
 			t.Errorf("%s: pressing the composer and typing did not reach it", route)
@@ -94,12 +93,15 @@ func TestPressingTheComposerPutsTheKeyboardInIt(t *testing.T) {
 func TestChoosingInTheComposerRowLeavesTheKeyboardInTheText(t *testing.T) {
 	withAndWithoutMotion(t, func(t *testing.T, open func() *stage) {
 		for route, picks := range map[string][2]string{
-			"ask/new":          {"Model: Auto", "Smart"},
-			"agent/new":        {"Model: LFM3 Omni 2B", "Smart"},
-			"agent/agent-done": {"Asking: Ask before changes", "Ask every time"},
+			"chat":             {"Model: Auto", "Smart"},
+			"agent/agent-done": {"Asking: Read only", "Ask first"},
 		} {
 			stage := open()
 			stage.open(route)
+			if _, ok := stage.named(picks[0]); !ok {
+				// a session keeps the mode it has
+				picks[0] = "Asking: " + modeWords(stage.sessionInfo("agent-done").Mode)
+			}
 			stage.click(picks[0])
 			stage.click(picks[1])
 			if !stage.typedArrives("what changed") {
@@ -140,8 +142,9 @@ func TestPressingTheComposerWhileSearchIsOpenKeepsTheKeyboardThere(t *testing.T)
 func TestAClosedDialogGivesTheKeyboardBack(t *testing.T) {
 	withAndWithoutMotion(t, func(t *testing.T, open func() *stage) {
 		stage := open()
-		stage.open("agent/new")
-		stage.click("More options")
+		stage.open("ask/ask-20261110-094200-a17c")
+		stage.click("More for this chat")
+		stage.click("Rename")
 		stage.click("Cancel")
 		if !stage.typedArrives("what changed") {
 			t.Fatal("after the dialog closed the typing went nowhere")
@@ -149,17 +152,16 @@ func TestAClosedDialogGivesTheKeyboardBack(t *testing.T) {
 	})
 }
 
-func TestTheModelChosenForASessionIsTheOneSettingsShows(t *testing.T) {
+// the model picked in a chat is that chat's own, and the composer says it
+func TestTheModelChosenInAChatIsThatChatsOwn(t *testing.T) {
 	stage := newStage(t, image.Pt(1440, 900))
-	stage.open("agent/new")
-	stage.await("the model list loads", func() bool { return stage.anyNamed("Model: LFM3 Omni 2B") != "" })
-	stage.choose("Model: LFM3 Omni 2B", "Smart")
-	stage.await("the model becomes the setting", func() bool {
-		return stage.runtime.store.Snapshot().Settings.Agent.Model == "auto:smart"
-	})
-	stage.open("settings/agents")
-	if _, shown := stage.named("Smart"); !shown {
-		t.Fatalf("Settings does not show the model that was chosen; on screen: %v", stage.names())
+	const id = "ask-20261110-094200-a17c"
+	stage.open("ask/" + id)
+	stage.await("the model list loads", func() bool { return stage.anyNamed("Model: ") != "" })
+	stage.choose(stage.anyNamed("Model: "), "Smart")
+	stage.await("the chat takes the model", func() bool { return stage.sessionInfo(id).Model == "auto:smart" })
+	if _, shown := stage.named("Model: Smart"); !shown {
+		t.Fatalf("the composer does not show the model that was chosen; on screen: %v", stage.names())
 	}
 }
 
@@ -204,10 +206,13 @@ func TestAddProjectAsksTheSystemForAFolder(t *testing.T) {
 		asked = request
 		return []string{"/tmp/fresh-project"}
 	}
-	stage.click("Add project")
+	// the list's foot opens a field to type a folder into, with the system's chooser beside it
+	stage.click("Add a project")
+	stage.click("Choose a folder")
 	if !asked.Folder {
-		t.Fatalf("Add project asked the chooser for %+v, want a folder", asked)
+		t.Fatalf("Choose a folder asked the chooser for %+v, want a folder", asked)
 	}
+	stage.click("Add project")
 	stage.await("the chosen folder becomes a project", func() bool {
 		for _, project := range stage.runtime.store.Snapshot().Projects {
 			if project.Root == "/tmp/fresh-project" {

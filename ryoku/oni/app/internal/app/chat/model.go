@@ -53,6 +53,8 @@ type transcriptRow struct {
 type permissionState struct {
 	data     protocol.PermissionData
 	resolved *protocol.PermissionResolvedData
+	// when it was asked, from its event
+	asked time.Time
 }
 
 type terminalState struct {
@@ -104,6 +106,8 @@ type modelState struct {
 	// counts changes to the three above, so a composer rebuilds its lists only then
 	choices     uint64
 	comparisons map[int64]protocol.CompareStartResult
+	// when each call was first seen and when it finished, from its events' times
+	toolTimes map[string]*toolTime
 }
 
 func newModelState() *modelState {
@@ -117,6 +121,7 @@ func newModelState() *modelState {
 		childByID:      make(map[string]*protocol.ToolData),
 		memoryCalls:    make(map[string]bool),
 		turns:          make(map[int]*turnState),
+		toolTimes:      make(map[string]*toolTime),
 	}
 }
 
@@ -169,7 +174,7 @@ func (state *modelState) apply(model *Model, event protocol.SessionEvent) {
 		}
 		permission, ok := state.permissions[data.Request]
 		if !ok {
-			permission = &permissionState{}
+			permission = &permissionState{asked: event.TS}
 			state.permissions[data.Request] = permission
 			state.permissionOrder = append(state.permissionOrder, data.Request)
 			state.rows = append(state.rows, transcriptRow{kind: rowPermission, key: data.Request, permission: permission})
@@ -271,6 +276,7 @@ func (state *modelState) applyTool(event protocol.SessionEvent) {
 	if !decodeEvent(event, &incoming) || incoming.Call == "" || state.memoryCalls[incoming.Call] {
 		return
 	}
+	state.timeTool(incoming, event.TS)
 	if current := state.childByID[incoming.Call]; current != nil {
 		mergeTool(current, incoming, event.Data)
 		return

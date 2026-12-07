@@ -20,6 +20,8 @@ type SelectForm uint8
 const (
 	SelectField SelectForm = iota
 	SelectQuiet
+	// SelectChip is the quiet select with an outline, for a word of a sentence that is a choice
+	SelectChip
 )
 
 // detail is the second line; chips are short capability words beneath it;
@@ -122,7 +124,7 @@ func (selection *Select) LayoutOptions(
 			}
 			semantic.LabelOp(description).Add(gtx.Ops)
 			semantic.EnabledOp(gtx.Source.Enabled()).Add(gtx.Ops)
-			if selection.Form == SelectQuiet {
+			if selection.Form != SelectField {
 				return selection.layoutQuiet(gtx, th, label, open)
 			}
 			return selection.layoutField(gtx, th, label, open, focus)
@@ -131,7 +133,7 @@ func (selection *Select) LayoutOptions(
 		kit.FocusRingAlpha(original, th.Theme, image.Rectangle{Max: dimensions.Size}, gtx.Dp(selection.cut(th)), focus)
 		return dimensions
 	}
-	if selection.Label == "" || selection.Form == SelectQuiet {
+	if selection.Label == "" || selection.Form != SelectField {
 		return anchor(gtx)
 	}
 	return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
@@ -142,7 +144,7 @@ func (selection *Select) LayoutOptions(
 }
 
 func (selection *Select) cut(th *Theme) unit.Dp {
-	if selection.Form == SelectQuiet {
+	if selection.Form != SelectField {
 		return th.Cut.Small
 	}
 	return th.Cut.Mid
@@ -259,6 +261,9 @@ func (selection *Select) layoutQuiet(gtx layout.Context, th *Theme, label string
 	bounds := image.Rect(0, 0, dimensions.Size.X, height)
 	if hover > 0 {
 		kit.Fill(gtx, th.Theme, bounds, gtx.Dp(th.Cut.Small), palette.SRGBAlpha(th.R.Fg, th.Planes().Pane, tokens.AlphaHoverFill*hover))
+	}
+	if selection.Form == SelectChip {
+		kit.SlabOutline(gtx, th.Theme, bounds, gtx.Dp(th.Cut.Small))
 	}
 	offset := op.Offset(image.Pt(0, (height-dimensions.Size.Y)/2)).Push(gtx.Ops)
 	call.Add(gtx.Ops)

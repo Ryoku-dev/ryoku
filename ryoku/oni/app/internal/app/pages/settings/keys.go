@@ -18,17 +18,16 @@ type keyRow struct {
 
 func everywhereKeys() []keyRow {
 	return []keyRow{
-		{i18n.T("Search sessions, projects and commands"), [][]string{{"Ctrl", "K"}}},
+		{i18n.T("Search chats, projects, settings and commands"), [][]string{{"Ctrl", "K"}}},
 		{i18n.T("Start something new where you are"), [][]string{{"Ctrl", "N"}}},
 		{i18n.T("Make a new conversation temporary"), [][]string{{"Ctrl", "Shift", "N"}}},
-		{i18n.T("Ask, Agents, Projects, Index"), [][]string{{"Ctrl", "1"}, {"Ctrl", "2"}, {"Ctrl", "3"}, {"Ctrl", "4"}}},
-		{i18n.T("Switch between Ryoni and Teams"), [][]string{{"Ctrl", "T"}}},
 		{
-			i18n.T("In Teams: Inbox, Teams, Dreams, Work, Routines, Ledger"),
-			[][]string{{"Ctrl", "1"}, {"Ctrl", "2"}, {"Ctrl", "3"}, {"Ctrl", "4"}, {"Ctrl", "5"}, {"Ctrl", "6"}},
+			i18n.T("Chat, Inbox, Work, Teams, Oni"),
+			[][]string{{"Ctrl", "1"}, {"Ctrl", "2"}, {"Ctrl", "3"}, {"Ctrl", "4"}, {"Ctrl", "5"}},
 		},
 		{i18n.T("Settings"), [][]string{{"Ctrl", ","}}},
-		{i18n.T("Fold the sidebar"), [][]string{{"Ctrl", "B"}}},
+		{i18n.T("Fold the rail and its list"), [][]string{{"Ctrl", "B"}}},
+		{i18n.T("In the Inbox: move, answer, open where it came from"), [][]string{{"J"}, {"K"}, {"1"}, {"2"}, {"3"}, {"Enter"}}},
 		{i18n.T("Show the work beside a session"), [][]string{{"Ctrl", "\\"}}},
 		{i18n.T("Back and forward"), [][]string{{"Alt", "←"}, {"Alt", "→"}}},
 		{i18n.T("Zoom in, out and back"), [][]string{{"Ctrl", "+"}, {"Ctrl", "-"}, {"Ctrl", "0"}}},

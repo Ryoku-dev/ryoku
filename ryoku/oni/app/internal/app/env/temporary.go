@@ -4,6 +4,8 @@ import (
 	"gioui.org/io/key"
 	"gioui.org/layout"
 
+	"github.com/ryoku-dev/ryoku/docs/lithic/library/go/kit"
+	"github.com/ryoku-dev/ryoku/docs/lithic/library/go/theme"
 	"ryoku-i18n"
 
 	"ryoku/oni/app/internal/app/look"
@@ -37,6 +39,16 @@ func (temporary *Temporary) Action() look.HeaderAction {
 // amber because it will be destroyed, first among the header's facts
 func TemporaryMark() look.HeaderFact {
 	return look.HeaderFact{Text: i18n.T("Temporary"), Kind: look.FactMark}
+}
+
+// TemporaryMarkWidget draws the mark where a chat's title row has room for it.
+func TemporaryMarkWidget(th *theme.Theme) layout.Widget {
+	mark := kit.Marks(th, []kit.Mark{{Text: i18n.T("Temporary"), Attention: true}})
+	return func(gtx layout.Context) layout.Dimensions {
+		// the mark takes the height it is given, so a row that centres it needs it one line tall
+		gtx.Constraints.Min.Y, gtx.Constraints.Max.Y = 0, min(gtx.Constraints.Max.Y, gtx.Dp(20))
+		return mark(gtx)
+	}
 }
 
 // the composer's field says what the conversation is, where it always fits

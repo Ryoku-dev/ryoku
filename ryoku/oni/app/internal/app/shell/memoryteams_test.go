@@ -6,9 +6,6 @@ import (
 	"slices"
 	"testing"
 
-	"gioui.org/f32"
-	"gioui.org/io/pointer"
-
 	"ryoku/oni/app/internal/app/pages/teamsui"
 	"ryoku/oni/app/internal/protocol"
 )
@@ -58,7 +55,12 @@ func TestATeamsMemoryIsAddedAndForgottenFromItsOverview(t *testing.T) {
 		_, ok := stage.named("What the next run gets")
 		return ok
 	})
-	stage.click("Close")
+	// the sheet's own Close, not the window's in the title bar
+	stage.clickBelow("Close", 100)
+	stage.await("the brief closes", func() bool {
+		_, ok := stage.named("What the next run gets")
+		return !ok
+	})
 	scope := protocol.MemoryTeamPrefix + "team-repo"
 	stage.click("Open memory")
 	if current := stage.shell.router.Current(); current.Tab != protocol.TabMemory || current.MemoryScope != scope {
@@ -96,26 +98,49 @@ func TestCarryTheLastReportTurnsOffInATeamsSettings(t *testing.T) {
 	})
 }
 
-// a memory a team suggested waits in the Inbox's list; opened, Keep keeps it, and an item of several keeps them all
+// a memory a team suggested waits in the Inbox's feed; its card opened, Keep keeps it, and a card of several keeps them all
 func TestASuggestedMemoryIsKeptFromTheInbox(t *testing.T) {
-	stage := newStage(t, image.Pt(1440, 1000))
+	stage := newStage(t, image.Pt(1440, 3000))
 	stage.open("inbox")
-	stage.await("the suggestions arrive in the list", func() bool {
-		_, ok := stage.named("3 suggestions from Find this week's coverage of Ryoku")
+	const several = "3 suggestions from Find this week's coverage of Ryoku"
+	const single = "Most duplicate install issues trace back to the mirror list on fresh ISOs"
+	stage.await("the suggestions arrive in the feed", func() bool {
+		_, ok := stage.named(several)
 		return ok
 	})
-	stage.click("Most duplicate install issues trace back to the mirror list on fresh ISOs")
+	// the feed is on its folded rows: a suggestion offers only Review until its card is opened
+	if _, ok := stage.named("Edit and keep"); ok {
+		t.Fatalf("a folded suggestion offers Edit and keep; on screen: %v", stage.names())
+	}
+	stage.click(single)
 	if _, ok := stage.named("Edit and keep"); !ok {
 		t.Fatalf("the opened suggestion offers no Edit and keep; on screen: %v", stage.names())
 	}
-	stage.click("3 suggestions from Find this week's coverage of Ryoku")
-	for _, name := range []string{"Keep all", "Reads Phoronix most mornings"} {
+	stage.click(several)
+	for _, name := range []string{"Keep all", "Dismiss all", "Reads Phoronix most mornings"} {
 		if _, ok := stage.named(name); !ok {
 			t.Fatalf("the opened suggestions show no %q; on screen: %v", name, stage.names())
 		}
 	}
+	// the card names what asked once, in its head: no second title stands in its body
+	titles := 0
+	for _, name := range stage.names() {
+		if name == several {
+			titles++
+		}
+	}
+	if titles != 2 {
+		t.Fatalf("the suggestions' title is on screen %d times, want its head's button and label only; on screen: %v", titles, stage.names())
+	}
 	// three cards wait for the five suggestions: one task gave three, another one, and an import one
-	if count, want := stage.shell.router.Inbox, len(teamsui.Needs(stage.runtime.store.Snapshot()))+3; count != want {
+	snapshot := stage.runtime.store.Snapshot()
+	want := len(teamsui.Needs(snapshot)) + 3 + len(stage.runtime.oni.Snapshot().Pending)
+	for _, info := range snapshot.Sessions {
+		if info.Pending > 0 || info.State == protocol.StateWaiting {
+			want += max(info.Pending, 1)
+		}
+	}
+	if count := stage.shell.router.Inbox; count != want {
 		t.Fatalf("the Inbox count is %d, want %d with the three suggestion cards", count, want)
 	}
 	stage.click("Keep all")
@@ -131,33 +156,16 @@ func TestASuggestedMemoryIsKeptFromTheInbox(t *testing.T) {
 	if stage.memoryStatus("m4b2d6a8") != protocol.MemorySuggested {
 		t.Fatal("keeping one card's suggestions kept another card's too")
 	}
-	stage.click("Most duplicate install issues trace back to the mirror list on fresh ISOs")
 	stage.click("Keep")
 	stage.await("the daemon keeps the oldest single suggestion", func() bool {
 		return stage.memoryStatus("m4b2d6a8") == protocol.MemoryActive
 	})
 }
 
-// a project set to Kept here is saved at once, without the dialog's Save
+// a project set to Kept here on its Settings tab is saved at once
 func TestAProjectIsSetToKeepItsMemory(t *testing.T) {
 	stage := newStage(t, image.Pt(1440, 1200))
-	stage.open("projects/hyperion/overview")
-	stage.click("More")
-	stage.click("Project settings")
-	field, ok := stage.named("Base")
-	if !ok {
-		t.Fatalf("the settings dialog shows no Base field; on screen: %v", stage.names())
-	}
-	// the group stands at the foot of the dialog's scrolling body
-	at := field.Desc.Bounds.Min.Add(image.Pt(20, 10))
-	for range 6 {
-		if _, ok := stage.named("Kept here"); ok {
-			break
-		}
-		stage.queue(pointer.Event{Kind: pointer.Move, Position: f32.Pt(float32(at.X), float32(at.Y))},
-			pointer.Event{Kind: pointer.Scroll, Position: f32.Pt(float32(at.X), float32(at.Y)), Scroll: f32.Pt(0, 400)})
-		stage.settle()
-	}
+	stage.open("projects/hyperion/settings")
 	stage.click("Kept here")
 	stage.await("the daemon stores the project's memory", func() bool {
 		for _, project := range stage.runtime.store.Snapshot().Projects {

@@ -58,15 +58,20 @@ func TestAttentionTellsWhenAnAgentAsksFailsOrFinishes(t *testing.T) {
 	}
 }
 
-func TestAttentionIgnoresQuestions(t *testing.T) {
+// a question is a chat like the others: its answer is announced when it is ready, and a window the reader
+// has the keyboard in is never interrupted (storeChanged holds the notice back then)
+func TestAttentionTellsWhenAQuestionIsAnswered(t *testing.T) {
 	watch := new(attention)
 	ask := protocol.SessionInfo{ID: "q", Kind: protocol.KindAsk, Title: "What is using my disk?", State: protocol.StateWorking}
 	snapshot := state.Snapshot{Connection: state.Ready, Sessions: map[string]protocol.SessionInfo{"q": ask}}
 	watch.notices(snapshot)
 	ask.State = protocol.StateIdle
 	snapshot.Sessions["q"] = ask
-	if notices := watch.notices(snapshot); len(notices) != 0 {
-		t.Fatalf("an answer the reader is waiting in front of was announced: %+v", notices)
+	if said := titles(watch, snapshot); said != "q: What is using my disk? finished" {
+		t.Fatalf("said %q", said)
+	}
+	if said := titles(watch, snapshot); said != "" {
+		t.Fatalf("the same answer was announced twice: %s", said)
 	}
 }
 

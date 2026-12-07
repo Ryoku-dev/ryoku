@@ -2,7 +2,7 @@ package shell
 
 import (
 	"context"
-	"image"
+	"strings"
 	"sync"
 	"time"
 
@@ -21,8 +21,7 @@ import (
 	"ryoku/oni/app/internal/app/env"
 	"ryoku/oni/app/internal/app/look"
 	activitypage "ryoku/oni/app/internal/app/pages/activity"
-	agentpage "ryoku/oni/app/internal/app/pages/agent"
-	askpage "ryoku/oni/app/internal/app/pages/ask"
+	"ryoku/oni/app/internal/app/pages/chats"
 	dreamspage "ryoku/oni/app/internal/app/pages/dreams"
 	inboxpage "ryoku/oni/app/internal/app/pages/inbox"
 	indexpage "ryoku/oni/app/internal/app/pages/index"
@@ -35,6 +34,7 @@ import (
 	workpage "ryoku/oni/app/internal/app/pages/work"
 	"ryoku/oni/app/internal/app/state"
 	"ryoku/oni/app/internal/oni/host"
+	"ryoku/oni/app/internal/oni/pages"
 	"ryoku/oni/app/internal/oni/widgets"
 	"ryoku/oni/app/internal/protocol"
 )
@@ -72,8 +72,7 @@ type uiShell struct {
 	router   *Router
 	posts    postQueue
 	overlay  look.Overlays
-	ask      *askpage.Page
-	agent    *agentpage.Page
+	chats    *chats.Page
 	projects *projectspage.Page
 	index    *indexpage.Page
 	settings *settingspage.Page
@@ -92,23 +91,29 @@ type uiShell struct {
 	// area grows out of the control that opened it
 	origins widgets.Origins
 
-	topBar         topBar
-	sidebar        sidebar
-	sheetBar       sidebar
-	bottom         bottomBar
-	sheet          sideSheet
-	panelScrim     sideSheet
-	settingsDialog kit.Dialog
-	settingsClose  kit.IconPlaque
-	settingsChild  bool
-	fold           anim.Tween
-	panel          anim.Tween
-	rise           look.Rise
-	placards       look.Placards
+	topBar topBar
+	rail   rail
+	// the folded rail crosses the open one while the rail folds
+	foldedRail rail
+	bottom     bottomBar
+	sheet      sideSheet
+	panelScrim sideSheet
+	fold       anim.Tween
+	list       anim.Tween
+	listSlab   look.Selection
+	panel      anim.Tween
+	// sheeted says the page's wanted panel stands over it as a sheet this frame
+	sheeted  bool
+	placeBar look.PlaceBar
+	crumbBar look.PlaceBar
+	rise     look.Rise
+	placards look.Placards
 	// what each placard's action does, by the placard's id
 	placardActs map[int]func()
-	// whose list the sidebar shows, settings keeps the list of where you came from
-	listTab string
+	// the page each place showed last, which the rail reopens it at
+	visited [placeCount]Place
+	// Oni's browser as Settings says it
+	browser browserRead
 
 	preferences  state.AppPreferences
 	desktop      env.Desktop
@@ -137,18 +142,16 @@ func newShell(r *runtime, options Options) *uiShell {
 	if options.Project != "" {
 		route = protocol.TabProjects
 	}
-	listTab := route
-	if standaloneTab(route) {
-		listTab = protocol.TabAsk
-	}
 	s := &uiShell{
 		runtime: r, router: NewRouter(route, options.Session, r.hub.Invalidate), preferences: preferences,
-		ask: askpage.New(), agent: agentpage.New(), projects: projectspage.New(),
-		index: indexpage.New(), settings: settingspage.New(), memory: memorypage.New(), learning: learningpage.New(), listTab: listTab,
+		chats: chats.New(), projects: projectspage.New(),
+		index: indexpage.New(), settings: settingspage.New(), memory: memorypage.New(), learning: learningpage.New(),
 		inbox: inboxpage.New(), teams: teamspage.New(), dreams: dreamspage.New(), work: workpage.New(),
 		routines: routinespage.New(), activity: activitypage.New(),
 	}
 	s.oni = host.New(r.oni, s.openOni)
+	s.inbox.Oni = r.oni
+	s.settings.State = s.settingsState
 	if options.PNG != "" {
 		// a still shows the Oni demo at the moment its data was made for
 		s.oni.Clock = func() time.Time { return oniRenderTime }
@@ -170,18 +173,25 @@ func newShell(r *runtime, options Options) *uiShell {
 	}
 	s.router.OnEscape = s.escape
 	s.router.OnPlace = s.applyPlace
+	s.router.OnRail = func(index int) { s.openPlace(railPlaces[index]) }
 	s.posts.invalidate = r.hub.Invalidate
 	if route == protocol.TabMemory {
 		s.router.Replace(memoryPlace(options.Memory))
 	}
 	switch {
+	case route == env.TabOni && (oniPage(options.Oni) == pages.Approvals && !settingsOni(options.Oni)):
+		// the approvals waiting are the Inbox's
+		s.inbox.ShowApprovals()
+		s.router.Replace(Place{Tab: protocol.TabInbox})
 	case route == env.TabOni:
 		s.router.Replace(Place{Tab: env.TabOni, Oni: options.Oni})
 	case options.Project != "":
 		s.navigateWork(options.Project, options.WorkTab, options.Worktree)
 	case options.Teams.Tab != "":
 		s.router.Replace(teamsPlace(options.Teams))
-	case route == protocol.TabSettings || route == protocol.TabLearning:
+	case route == protocol.TabSettings:
+		s.router.Replace(settingsPlace(settingspage.Resolve(options.SettingsSection)))
+	case route == protocol.TabLearning:
 		s.router.Replace(Place{Tab: route, SettingsSection: options.SettingsSection})
 	}
 	// a window opened on a full page still reopens where it stood before
@@ -275,7 +285,7 @@ func (r *runtime) runWindow(options Options) error {
 			event.Frame(&operations)
 		case gioapp.DestroyEvent:
 			shell.oni.Hide()
-			if request := shell.ask.WritingRequest(); request != "" && r.client != nil {
+			if request := shell.chats.WritingRequest(); request != "" && r.client != nil {
 				ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
 				_ = r.client.Call(ctx, protocol.MWritingCancel, protocol.WritingCancelParams{Request: request}, new(protocol.Empty))
 				cancel()
@@ -326,8 +336,8 @@ func (s *uiShell) page(tab string) env.Page {
 		return s.teamsPage(tab)
 	}
 	switch tab {
-	case protocol.TabAgent:
-		return s.agent
+	case protocol.TabAsk, protocol.TabAgent:
+		return s.chats
 	case protocol.TabProjects:
 		return s.projects
 	case protocol.TabIndex:
@@ -341,14 +351,40 @@ func (s *uiShell) page(tab string) env.Page {
 	case env.TabOni:
 		return s.oni
 	default:
-		return s.ask
+		return s.chats
 	}
 }
 
 // openOni shows a place of the Oni area, "page" or "page/sub"; empty is the
-// page it showed last.
+// page it showed last. The approvals waiting are the Inbox's, so a route to
+// them opens the Inbox on its approvals.
 func (s *uiShell) openOni(route string) {
+	route = strings.Trim(route, "/")
+	if route == "" {
+		route = s.oni.Route()
+	}
+	if route == pages.Approvals || route == pages.Approvals+"/waiting" {
+		s.inbox.ShowApprovals()
+		s.openDestination(protocol.TabInbox)
+		return
+	}
 	s.router.Push(Place{Tab: env.TabOni, Oni: route})
+}
+
+// openPlace opens a destination of the rail at the page it showed last.
+func (s *uiShell) openPlace(place railPlace) {
+	switch {
+	case place == placeSettings:
+		s.openSettings("")
+		return
+	case place == placeInbox:
+		s.inbox.Arrive()
+	}
+	if last := s.visited[place]; last.Tab != "" {
+		s.router.Push(last)
+		return
+	}
+	s.router.Push(place.home())
 }
 
 // takeOpens shows the places later launches asked for, the newest last, and
@@ -377,8 +413,28 @@ func (s *uiShell) navigateWork(project, view, worktree string) {
 	})
 }
 
-func (s *uiShell) openSettings(section string) {
-	s.router.Push(Place{Tab: protocol.TabSettings, SettingsSection: section})
+// openSettings opens a row or a section of Settings by its name, or the
+// index for one it does not know.
+func (s *uiShell) openSettings(name string) {
+	s.openSettingsRoute(settingspage.Resolve(name))
+}
+
+// openSettingsRoute opens a page of the Settings place by the route its rows give it.
+func (s *uiShell) openSettingsRoute(route string) {
+	s.router.Push(settingsPlace(route))
+}
+
+// settingsPlace is the page a route of the Settings rows names.
+func settingsPlace(route string) Place {
+	switch {
+	case route == "memory":
+		return memoryPlace(env.MemoryPlace{})
+	case route == "learning":
+		return Place{Tab: protocol.TabLearning}
+	case strings.HasPrefix(route, "oni/"):
+		return Place{Tab: env.TabOni, Oni: strings.TrimPrefix(route, "oni/")}
+	}
+	return Place{Tab: protocol.TabSettings, SettingsSection: strings.TrimPrefix(strings.TrimPrefix(route, "settings"), "/")}
 }
 
 func (s *uiShell) openMemory(place env.MemoryPlace) {
@@ -423,28 +479,19 @@ func (s *uiShell) openDestination(tab string) {
 func (s *uiShell) applyPlace(place Place) {
 	e := s.environment()
 	s.sheet.open = false
+	s.visited[placeOf(place)] = place
 	if place.Tab == protocol.TabSettings {
-		section := place.SettingsSection
-		if section == "" && teamsTab(s.listTab) {
-			section = "teams"
-		}
-		s.settings.OpenSection(section)
-		return
-	}
-	if !standaloneTab(place.Tab) {
-		s.listTab = place.Tab
+		s.settings.OpenSection(place.SettingsSection)
 	}
 	if place.Tab != protocol.TabProjects {
 		s.projects.Hidden(e)
 	}
-	if place.Tab != protocol.TabAsk {
-		s.ask.Hidden(e)
+	if place.Tab != protocol.TabAsk && place.Tab != protocol.TabAgent {
+		s.chats.Hidden(e)
 	}
 	switch place.Tab {
-	case protocol.TabAgent:
-		s.agent.Select(e, place.Session)
-	case protocol.TabAsk:
-		s.ask.Select(e, place.Session)
+	case protocol.TabAgent, protocol.TabAsk:
+		s.chats.Select(e, place.Session)
 	case protocol.TabProjects:
 		place = s.projectsHome(e, place)
 		s.projects.Open(e, place.Project, normalizeProjectView(place.ProjectView), place.Worktree)
@@ -484,11 +531,45 @@ func normalizeProjectView(view string) string {
 	return view
 }
 
-func (s *uiShell) newCurrent(e *env.Env) {
-	if standaloneTab(s.router.Tab) {
-		s.openDestination(s.listTab)
+// newCurrent runs the key action of the place shown, the rail's button:
+// a new chat, project or team; where a place has none it starts a chat.
+// keyAction names the rail's key action where the reader is: the page's own
+// new thing on Work and Teams (a project, a dream, a routine), the place's
+// otherwise, and nothing on a place without one.
+func (s *uiShell) keyAction() string {
+	current := s.router.Current()
+	place := placeOf(current)
+	label := place.newAction()
+	if label == "" {
+		return ""
 	}
-	s.page(s.listTab).New(e)
+	if place == placeWork || place == placeTeams {
+		if own := s.page(current.Tab).NewLabel(); own != "" {
+			return own
+		}
+	}
+	return label
+}
+
+func (s *uiShell) newCurrent(e *env.Env) {
+	current := s.router.Current()
+	if place := placeOf(current); (place == placeWork || place == placeTeams) && s.page(current.Tab).NewLabel() != "" {
+		s.page(current.Tab).New(e)
+		return
+	}
+	switch placeOf(current) {
+	case placeChat:
+		s.page(current.Tab).New(e)
+	case placeWork:
+		if current.Tab != protocol.TabProjects {
+			s.openDestination(protocol.TabProjects)
+		}
+		s.projects.New(e)
+	case placeTeams:
+		s.navigateTeams(env.TeamsPlace{Tab: protocol.TabTeams, Draft: env.DraftTeam})
+	default:
+		s.chats.New(e)
+	}
 }
 
 func (s *uiShell) toggleSidebar() {
@@ -505,8 +586,15 @@ func (s *uiShell) togglePanel() {
 	s.runtime.hub.Invalidate()
 }
 
+// inSettingsPage says whether a page opened from Settings is shown, which
+// Escape leaves for the index.
+func (s *uiShell) inSettingsPage() bool {
+	current := s.router.Current()
+	return placeOf(current) == placeSettings && !(current.Tab == protocol.TabSettings && current.SettingsSection == "")
+}
+
 func (s *uiShell) canEscape() bool {
-	return s.sheet.open || (s.preferences.SidePanelOpen && s.panelSheet()) || (s.router.Tab == env.TabOni && s.oni.CanBack())
+	return s.sheet.open || (s.preferences.SidePanelOpen && s.panelSheet()) || (s.router.Tab == env.TabOni && s.oni.CanBack()) || s.inSettingsPage()
 }
 
 func (s *uiShell) escape() bool {
@@ -516,6 +604,8 @@ func (s *uiShell) escape() bool {
 	case s.preferences.SidePanelOpen && s.panelSheet():
 		s.preferences.SidePanelOpen = false
 	case s.router.Tab == env.TabOni && s.oni.Back():
+	case s.inSettingsPage():
+		s.openSettings("")
 	default:
 		return false
 	}
@@ -609,7 +699,7 @@ func (s *uiShell) Frame(gtx layout.Context) layout.Dimensions {
 	s.class = look.ClassFor(s.widthDp)
 	e := s.environment()
 	env.Models(e)
-	s.router.NeedsYou = s.agent.NeedsYou(e)
+	s.router.NeedsYou = s.chats.NeedsYou(e)
 	s.router.Inbox = s.inbox.Count(e)
 	s.router.Waiting = s.oni.Waiting()
 	// the project list can arrive after projects was opened without one
@@ -626,25 +716,16 @@ func (s *uiShell) Frame(gtx layout.Context) layout.Dimensions {
 
 	ready := e.Snapshot().Connection == state.Ready
 	// the page that stops being shown hears it before the frame that no longer shows it
-	s.oni.Attend(ready && s.workspacePlace().Tab == env.TabOni)
+	s.oni.Attend(ready && s.router.Tab == env.TabOni)
 	return s.origins.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
 		if ready {
-			workspace := gtx
-			if s.router.Tab == protocol.TabSettings {
-				workspace = workspace.Disabled()
-			}
-			s.layoutFrame(workspace, e)
+			s.layoutFrame(gtx, e)
 			s.layoutDialogs(gtx, e)
 		} else {
-			s.sidebar.updatePeek(gtx, s, e, "", "", "")
-			s.sheetBar.updatePeek(gtx, s, e, "", "", "")
+			s.rail.updatePeek(gtx, s, e, placeCount)
 			s.layoutNotReady(gtx, e)
 		}
 		s.overlay.Layout(gtx, e.Theme)
 		return layout.Dimensions{Size: gtx.Constraints.Max}
 	})
-}
-
-type frameRects struct {
-	sidebar, content, panel image.Rectangle
 }

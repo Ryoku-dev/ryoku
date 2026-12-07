@@ -13,10 +13,20 @@ func TestAProposedTeamIsMadeFromItsInboxCard(t *testing.T) {
 	stage := newStage(t, image.Pt(1440, 3000))
 	stage.open("inbox")
 	stage.click("Create the team Translations")
-	for _, name := range []string{"Translations", "Polish provider cards", "Translator", "Monday catalogue pass", "DEEPL_API_KEY", "Not now"} {
+	for _, name := range []string{"Polish provider cards", "Translator", "Monday catalogue pass", "DEEPL_API_KEY", "Not now"} {
 		if _, ok := stage.named(name); !ok {
 			t.Fatalf("the proposal card does not show %q; on screen: %v", name, stage.names())
 		}
+	}
+	// the head names the proposal; no second title stands in its body
+	titles := 0
+	for _, name := range stage.names() {
+		if name == "Create the team Translations" || name == "Translations" {
+			titles++
+		}
+	}
+	if titles != 2 {
+		t.Fatalf("the proposal's name is on screen %d times, want its head's button and label only; on screen: %v", titles, stage.names())
 	}
 	stage.click("Create team")
 	stage.await("the daemon makes the team", func() bool {

@@ -25,7 +25,7 @@ type Target struct {
 // ParseRoute reads a route, the one grammar of the window, of --route and
 // of what a later launch hands the running window:
 //
-//	ask[/<session>], agent[/<session>], projects/<id>[/<view>[/<worktree>]],
+//	chat, ask[/<session>], agent[/<session>], projects/<id>[/<view>[/<worktree>]],
 //	index[/collections/...], settings[/<section>], learning[/<section>],
 //	memory[/<filter>|/<id>], inbox, teams[/...], work[/<task>], routines[/...],
 //	dreams[/...], ledger,
@@ -50,7 +50,8 @@ func ParseRoute(value string) Target {
 		return Target{Tab: place.Tab, Teams: place}
 	}
 	target := Target{Tab: parts[0]}
-	if target.Tab == "agents" {
+	switch target.Tab {
+	case "agents", "chat", "chats":
 		target.Tab = protocol.TabAgent
 	}
 	switch target.Tab {
@@ -158,7 +159,9 @@ func (s *uiShell) openRoute(route string) {
 		s.navigateWork(target.Project, target.WorkTab, target.Worktree)
 	case target.Teams.Tab != "":
 		s.navigateTeams(target.Teams)
-	case target.Tab == protocol.TabSettings || target.Tab == protocol.TabLearning:
+	case target.Tab == protocol.TabSettings:
+		s.openSettings(target.SettingsSection)
+	case target.Tab == protocol.TabLearning:
 		s.router.Push(Place{Tab: target.Tab, SettingsSection: target.SettingsSection})
 	case target.Tab == protocol.TabMemory:
 		s.openMemory(target.Memory)

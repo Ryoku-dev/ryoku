@@ -13,14 +13,15 @@ import (
 	"ryoku/oni/app/internal/app/look"
 )
 
-// Only the active category builds blocks. Its long groups still use a virtual list.
+// Only the active section builds blocks. Its long groups still use a virtual list.
 func (p *Page) sectionBlocks(gtx layout.Context, e *env.Env, section int) []layout.Widget {
 	clear(p.blocks)
 	blocks := p.blocks[:0]
 	switch section {
-	case sectionFeatures:
-		blocks = p.featuresBlocks(gtx, e, blocks)
-	case sectionAsk:
+	case sectionAppearance:
+		blocks = append(blocks, func(gtx layout.Context) layout.Dimensions { return p.layoutAppearance(gtx, e) })
+		blocks = spacedBlocks(e.Theme, blocks, func(gtx layout.Context) layout.Dimensions { return p.layoutKeys(gtx, e) })
+	case sectionChats:
 		blocks = append(blocks, func(gtx layout.Context) layout.Dimensions { return p.layoutAsk(gtx, e) })
 		if e.Feature("history") {
 			blocks = p.resumeBlocks(gtx, e, blocks)
@@ -28,16 +29,17 @@ func (p *Page) sectionBlocks(gtx layout.Context, e *env.Env, section int) []layo
 		if e.Feature("prompts") {
 			blocks = p.promptsBlocks(gtx, e, blocks)
 		}
-	case sectionAgents:
-		blocks = append(blocks, func(gtx layout.Context) layout.Dimensions { return p.layoutAgents(gtx, e) })
+		blocks = spacedBlocks(e.Theme, blocks, func(gtx layout.Context) layout.Dimensions { return p.layoutAgents(gtx, e) })
 		if e.Feature("mcp") {
 			blocks = p.mcpBlocks(gtx, e, blocks)
 		}
+		blocks = p.featureBlocks(gtx, e, blocks, featuresAsk, featuresAnswers)
 	case sectionTeams:
 		blocks = p.teamsBlocks(gtx, e, blocks)
 		if e.Feature("diskcare") {
 			blocks = p.diskBlocks(gtx, e, blocks)
 		}
+		blocks = p.featureBlocks(gtx, e, blocks, featuresWork)
 	case sectionMemory:
 		blocks = p.memoryBlocks(gtx, e, blocks)
 		if e.Feature("profile") {
@@ -45,8 +47,13 @@ func (p *Page) sectionBlocks(gtx layout.Context, e *env.Env, section int) []layo
 		}
 	case sectionSkills:
 		blocks = p.skillsBlocks(gtx, e, blocks)
+	case sectionSearch:
+		blocks = append(blocks, func(gtx layout.Context) layout.Dimensions { return p.layoutSearch(gtx, e) })
+		blocks = p.featureBlocks(gtx, e, blocks, featuresKnowing)
+	case sectionLearn:
+		blocks = p.featureBlocks(gtx, e, blocks, featuresLearning)
 	default:
-		blocks = append(blocks, func(gtx layout.Context) layout.Dimensions { return p.layoutWhole(gtx, e, section) })
+		blocks = append(blocks, func(gtx layout.Context) layout.Dimensions { return p.layoutAbout(gtx, e) })
 	}
 	p.blocks = blocks
 	return blocks
@@ -111,21 +118,6 @@ func namedSwitch(gtx layout.Context, th *look.Theme, name string, toggle *kit.To
 		flipped(toggle.Value)
 	}
 	return dimensions
-}
-
-func (p *Page) layoutWhole(gtx layout.Context, e *env.Env, section int) layout.Dimensions {
-	switch section {
-	case sectionAbout:
-		return p.layoutAbout(gtx, e)
-	case sectionModels:
-		return p.layoutModels(gtx, e)
-	case sectionIndex:
-		return p.layoutIndex(gtx, e)
-	case sectionAppearance:
-		return p.layoutAppearance(gtx, e)
-	default:
-		return p.layoutKeys(gtx, e)
-	}
 }
 
 // The scroll hit area reaches the pane edge, even when the column is centered.

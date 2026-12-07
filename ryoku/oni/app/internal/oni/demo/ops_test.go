@@ -6,6 +6,7 @@ import (
 	"errors"
 	"io"
 	"os"
+	"path/filepath"
 	"sort"
 	"strings"
 	"testing"
@@ -177,6 +178,49 @@ func TestEveryAdminAndKuraAdminOpIsAnswered(t *testing.T) {
 		wire.OpChatNew: func(t *testing.T, c *client.Conn) error {
 			return run(c, wire.OpChatNew, wire.ChatNewArgs{Harness: "omp", Title: "Ops"})
 		},
+		wire.OpWorkProjects: func(t *testing.T, c *client.Conn) error { return run(c, wire.OpWorkProjects, wire.Empty{}) },
+		wire.OpWorkProjectAdd: func(t *testing.T, c *client.Conn) error {
+			return run(c, wire.OpWorkProjectAdd, wire.WorkProjectAddArgs{Path: "/tmp/ops-project"})
+		},
+		wire.OpWorkProjectRemove: func(t *testing.T, c *client.Conn) error {
+			var p wire.WorkProject
+			if err := c.Call(context.Background(), wire.OpWorkProjectAdd, wire.WorkProjectAddArgs{Path: "/tmp/ops-forget"}, &p); err != nil {
+				return err
+			}
+			return run(c, wire.OpWorkProjectRemove, wire.WorkProjectRef{Project: p.ID})
+		},
+		wire.OpWorkCheckouts: func(t *testing.T, c *client.Conn) error {
+			return run(c, wire.OpWorkCheckouts, wire.WorkProjectRef{Project: DemoWorkProject})
+		},
+		wire.OpWorkWorktreeCreate: func(t *testing.T, c *client.Conn) error {
+			return run(c, wire.OpWorkWorktreeCreate, wire.WorkWorktreeCreateArgs{Project: DemoWorkProject, Name: "ops", CopyEnv: true})
+		},
+		wire.OpWorkWorktreeRemove: func(t *testing.T, c *client.Conn) error {
+			var made wire.WorkWorktreeCreated
+			if err := c.Call(context.Background(), wire.OpWorkWorktreeCreate, wire.WorkWorktreeCreateArgs{Project: DemoWorkProject, Name: "ops-gone"}, &made); err != nil {
+				return err
+			}
+			return run(c, wire.OpWorkWorktreeRemove, wire.WorkWorktreeRemoveArgs{Path: made.Worktree.Path})
+		},
+		wire.OpWorkBranches: func(t *testing.T, c *client.Conn) error {
+			return run(c, wire.OpWorkBranches, wire.WorkBranchesArgs{Project: DemoWorkProject, Remote: true})
+		},
+		wire.OpWorkSwitch: func(t *testing.T, c *client.Conn) error {
+			var made wire.WorkWorktreeCreated
+			if err := c.Call(context.Background(), wire.OpWorkWorktreeCreate, wire.WorkWorktreeCreateArgs{Project: DemoWorkProject, Name: "ops-switch"}, &made); err != nil {
+				return err
+			}
+			return run(c, wire.OpWorkSwitch, wire.WorkSwitchArgs{Path: made.Worktree.Path, Branch: "feature/ci-cache"})
+		},
+		wire.OpWorkStatus: func(t *testing.T, c *client.Conn) error {
+			return run(c, wire.OpWorkStatus, wire.WorkStatusArgs{Path: workRoot, Base: "hyperion"})
+		},
+		wire.OpWorkDiff: func(t *testing.T, c *client.Conn) error {
+			return run(c, wire.OpWorkDiff, wire.WorkDiffArgs{Path: filepath.Join(workTreesRoot, "hyperion", "pnpm-ws"), File: "package.json"})
+		},
+		wire.OpWorkLog: func(t *testing.T, c *client.Conn) error {
+			return run(c, wire.OpWorkLog, wire.WorkLogArgs{Path: workRoot, Limit: 5})
+		},
 		wire.OpChatList: func(t *testing.T, c *client.Conn) error { return run(c, wire.OpChatList, wire.ChatListArgs{}) },
 		wire.OpChatAttach: func(t *testing.T, c *client.Conn) error {
 			return run(c, wire.OpChatAttach, wire.ChatAttachArgs{ID: SeededChat})
@@ -197,6 +241,9 @@ func TestEveryAdminAndKuraAdminOpIsAnswered(t *testing.T) {
 				return err
 			}
 			return run(c, wire.OpChatPrompt, wire.ChatPromptArgs{ID: info.ID, Text: "What is using my disk?"})
+		},
+		wire.OpChatFork: func(t *testing.T, c *client.Conn) error {
+			return run(c, wire.OpChatFork, wire.ChatForkArgs{ID: ThreadGraph})
 		},
 		wire.OpChatCancel: func(t *testing.T, c *client.Conn) error {
 			return run(c, wire.OpChatCancel, wire.IDArgs{ID: SeededChat})

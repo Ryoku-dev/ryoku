@@ -31,7 +31,8 @@ func TestATerminalAndAFolderAreAskedToTheFront(t *testing.T) {
 	stage := newStage(t, image.Pt(1440, 900))
 	stage.open("projects/hyperion/overview")
 
-	stage.click("Open a terminal here")
+	stage.click("More for this project")
+	stage.click("Open in terminal")
 	command, fronted := stage.lastLaunch()
 	if !strings.HasPrefix(command, "ryoku-app terminal -- sh -c ") || !strings.HasSuffix(command, " sh "+project) {
 		t.Errorf("the terminal was started as %q", command)
@@ -40,7 +41,8 @@ func TestATerminalAndAFolderAreAskedToTheFront(t *testing.T) {
 		t.Error("the terminal was not asked to the front")
 	}
 
-	stage.click("Open the folder")
+	stage.click("More for this project")
+	stage.click("Open folder")
 	command, fronted = stage.lastLaunch()
 	if command != "ryoku-app files -- "+project {
 		t.Errorf("the folder was opened as %q", command)

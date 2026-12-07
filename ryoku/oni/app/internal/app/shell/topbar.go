@@ -20,25 +20,25 @@ import (
 
 // its empty stretches move the window
 type topBar struct {
-	move                  kit.Click
-	toggle, back, forward kit.IconPlaque
-	search, settings      kit.IconPlaque
-	maximize, close       kit.IconPlaque
-	example               exampleChip
-	searchAnchor          image.Rectangle
-	searchShown           bool
-	searchFocused         bool
+	move                      kit.Click
+	list, back, forward       kit.IconPlaque
+	search, settings          kit.IconPlaque
+	minimize, maximize, close kit.IconPlaque
+	example                   exampleChip
+	searchAnchor              image.Rectangle
+	searchShown               bool
+	searchFocused             bool
 }
 
 type barState struct {
 	class look.Class
 	// false until the preview data answered, the bar then shows only the mark and the window controls
 	ready bool
-	// left edge of the content pane, where the frame controls start
-	content int
-	folded  bool
 }
 
+// Layout draws the bar over the panes: back and forward, the search that
+// reaches everything, and the window's controls. It starts where the rail
+// ends, the rail carrying the brand.
 func (bar *topBar) Layout(gtx layout.Context, s *uiShell, e *env.Env, state barState) layout.Dimensions {
 	size := image.Pt(gtx.Constraints.Max.X, gtx.Dp(look.TopBar))
 	gtx.Constraints = layout.Exact(size)
@@ -59,21 +59,24 @@ func (bar *topBar) Layout(gtx layout.Context, s *uiShell, e *env.Env, state barS
 		button.Kind, button.Small, button.Description = kit.PlaqueQuiet, true, description
 	}
 
-	mark := bar.layoutMark(gtx, th, state)
-	controls := size.X - gtx.Dp(13)
+	controls := size.X - gtx.Dp(8)
 	if !s.decorated {
+		set(&bar.close, i18n.T("Close"))
+		bar.close.Icon = look.Icon.Close
 		set(&bar.maximize, i18n.T("Maximise"))
 		bar.maximize.Icon = look.Icon.Fullscreen
 		if s.maximized {
 			bar.maximize.Icon, bar.maximize.Description = look.Icon.FullscreenExit, i18n.T("Restore")
 		}
-		set(&bar.close, i18n.T("Close"))
-		bar.close.Icon = look.Icon.Close
-		controls -= 2*plaque + gtx.Dp(4)
-		place(controls, &bar.maximize, true)
-		place(controls+plaque+gtx.Dp(4), &bar.close, true)
+		set(&bar.minimize, i18n.T("Minimise"))
+		bar.minimize.Icon = look.Icon.Minimize
+		step := plaque + gtx.Dp(2)
+		controls -= 3 * step
+		place(controls, &bar.minimize, true)
+		place(controls+step, &bar.maximize, true)
+		place(controls+2*step, &bar.close, true)
 	}
-	// the compact window's sidebar is put away, so its foot's Settings stands in the bar
+	// the compact window has no rail, so its foot's Settings stands in the bar
 	if state.ready && state.class == look.Compact {
 		set(&bar.settings, i18n.T("Settings"))
 		bar.settings.Icon = look.Icon.Settings
@@ -82,38 +85,23 @@ func (bar *topBar) Layout(gtx layout.Context, s *uiShell, e *env.Env, state barS
 	}
 	// the Oni area runs on Oni itself and says how its link stands on its own pages; Ask and Agents
 	// show onid's chats while Oni answers, and sample data only when it does not
-	if s.runtime.sample && state.ready && s.workspacePlace().Tab != env.TabOni && !s.chatsLive() {
+	if s.runtime.sample && state.ready && s.router.Tab != env.TabOni && !s.chatsLive() {
 		controls = bar.example.layout(gtx, s, e, controls-gtx.Dp(13))
 	}
 
-	leading, searchEnd := mark, mark
+	leading := gtx.Dp(8)
+	if state.class == look.Compact {
+		glyph := gtx.Dp(24)
+		look.Place(gtx, image.Rect(gtx.Dp(13), (size.Y-glyph)/2, gtx.Dp(13)+glyph, (size.Y+glyph)/2), look.RyoniMark(th, 24, th.R.Fg))
+		leading = gtx.Dp(13) + glyph + gtx.Dp(8)
+	}
+	searchEnd := leading
 	if state.ready {
-		leading, searchEnd = bar.layoutControls(gtx, s, e, state, place, set, controls)
+		leading, searchEnd = bar.layoutControls(gtx, s, e, state, place, set, leading, controls)
 	}
 	bar.moveRegion(gtx, image.Rect(0, 0, leading, size.Y))
 	bar.moveRegion(gtx, image.Rect(searchEnd, 0, controls-gtx.Dp(8), size.Y))
 	return layout.Dimensions{Size: size}
-}
-
-// the mark, and the app's name beside it while the open sidebar is under them
-func (bar *topBar) layoutMark(gtx layout.Context, th *look.Theme, state barState) int {
-	size := gtx.Constraints.Max
-	glyph := gtx.Dp(24)
-	x := gtx.Dp(21)
-	if state.ready && (state.class == look.Medium || state.folded) {
-		x = gtx.Dp(look.Margin) + (gtx.Dp(look.SidebarRail)-glyph)/2
-	} else if state.class == look.Compact {
-		x = gtx.Dp(13)
-	}
-	look.Place(gtx, image.Rect(x, (size.Y-glyph)/2, x+glyph, (size.Y+glyph)/2), look.RyoniMark(th, 24, th.R.Fg))
-	end := x + glyph
-	if state.ready && (state.class != look.Expanded || state.folded) {
-		return end
-	}
-	look.Place(gtx, image.Rect(end+gtx.Dp(13), 0, end+gtx.Dp(13)+gtx.Dp(160), size.Y), func(gtx layout.Context) layout.Dimensions {
-		return layout.W.Layout(gtx, kit.RawText(th.Theme, th.T.Title, th.R.Fg, i18n.T("Ryoni")))
-	})
-	return end
 }
 
 func (bar *topBar) layoutControls(
@@ -123,57 +111,69 @@ func (bar *topBar) layoutControls(
 	state barState,
 	place func(int, *kit.IconPlaque, bool),
 	set func(*kit.IconPlaque, string),
-	controls int,
+	x, controls int,
 ) (int, int) {
 	size := gtx.Constraints.Max
 	plaque, step := gtx.Dp(32), gtx.Dp(36)
-	if state.class == look.Compact {
-		// the list has no pane here, its toggle next to the mark raises it as a sheet
-		set(&bar.toggle, i18n.T("Open the sidebar")+"  Ctrl B")
-		bar.toggle.Icon = look.Icon.SidebarToggle
-		toggle := gtx.Dp(13) + gtx.Dp(24) + gtx.Dp(13)
-		place(toggle, &bar.toggle, true)
-		set(&bar.search, i18n.T("Search"))
-		bar.search.Icon = look.Icon.Search
-		if !bar.searchShown {
-			bar.searchFocused = false
-			x := controls - gtx.Dp(8) - plaque
-			place(x, &bar.search, true)
-			bar.searchAnchor = image.Rect(gtx.Dp(look.Margin), size.Y, size.X-gtx.Dp(look.Margin), size.Y)
-			bar.moveRegion(gtx, image.Rect(toggle+plaque, 0, x, size.Y))
-			return toggle, x + plaque
-		}
-		field := image.Rect(toggle+plaque+gtx.Dp(8), (size.Y-gtx.Dp(36))/2, controls-gtx.Dp(8), (size.Y+gtx.Dp(36))/2)
-		bar.layoutSearch(gtx, s, e, field)
-		return toggle, field.Max.X
-	}
-	x := state.content
-	set(&bar.toggle, i18n.T("Fold the sidebar")+"  Ctrl B")
-	bar.toggle.Icon = look.Icon.SidebarToggle
-	if state.folded || state.class == look.Medium {
-		bar.toggle.Description = i18n.T("Open the sidebar") + "  Ctrl B"
+	// the move region ends where the first control begins
+	lead := x
+	// a page whose list cannot stand beside it raises the list from here
+	if state.class != look.Expanded && listedTab(s.router.Tab) {
+		set(&bar.list, i18n.T("Show the list")+"  Ctrl B")
+		bar.list.Icon = look.Icon.SidebarToggle
+		place(x, &bar.list, true)
+		x += step
 	}
 	set(&bar.back, i18n.T("Back")+"  Alt Left")
 	bar.back.Icon = look.Icon.Back
 	set(&bar.forward, i18n.T("Forward")+"  Alt Right")
 	bar.forward.Icon = look.Icon.Forward
-	place(x, &bar.toggle, true)
-	place(x+step, &bar.back, s.router.CanBack())
-	place(x+2*step, &bar.forward, s.router.CanForward())
-	end := x + 2*step + plaque
-	field := image.Rect(end+gtx.Dp(13), (size.Y-gtx.Dp(36))/2, min(end+gtx.Dp(13)+gtx.Dp(520), controls-gtx.Dp(21)), (size.Y+gtx.Dp(36))/2)
+	if state.class == look.Compact {
+		set(&bar.search, i18n.T("Search"))
+		bar.search.Icon = look.Icon.Search
+		if !bar.searchShown {
+			bar.searchFocused = false
+			at := controls - gtx.Dp(8) - plaque
+			place(at, &bar.search, true)
+			bar.searchAnchor = image.Rect(gtx.Dp(look.Margin), size.Y, size.X-gtx.Dp(look.Margin), size.Y)
+			return lead, at + plaque
+		}
+		field := image.Rect(x, (size.Y-gtx.Dp(34))/2, controls-gtx.Dp(8), (size.Y+gtx.Dp(34))/2)
+		bar.layoutSearch(gtx, s, e, field)
+		return lead, field.Max.X
+	}
+	place(x, &bar.back, s.router.CanBack())
+	place(x+step, &bar.forward, s.router.CanForward())
+	start := x + step + plaque + gtx.Dp(12)
+	field := image.Rect(start, (size.Y-gtx.Dp(34))/2, min(start+gtx.Dp(420), controls-gtx.Dp(21)), (size.Y+gtx.Dp(34))/2)
+	end := start
 	if field.Dx() >= gtx.Dp(160) {
 		bar.layoutSearch(gtx, s, e, field)
 		end = field.Max.X
 	}
-	return state.content, end
+	return lead, end
+}
+
+// searchHint names what search reaches from where the reader is.
+func searchHint(place railPlace) string {
+	switch place {
+	case placeInbox:
+		return i18n.T("Search the inbox, chats and commands")
+	case placeOni:
+		return i18n.T("Search Oni, chats and commands")
+	case placeSettings:
+		return i18n.T("Search settings, chats and commands")
+	case placeTeams:
+		return i18n.T("Search teams, tasks and commands")
+	}
+	return i18n.T("Search chats, projects and commands")
 }
 
 func (bar *topBar) layoutSearch(gtx layout.Context, s *uiShell, e *env.Env, field image.Rectangle) {
 	bar.searchAnchor = field
 	look.Place(gtx, field, func(gtx layout.Context) layout.Dimensions {
-		s.palette.search.Placeholder = i18n.T("Search pages, sessions, projects and commands")
-		s.palette.search.Hint = i18n.T("/  Ctrl K")
+		s.palette.search.Placeholder = searchHint(placeOf(s.router.Current()))
+		s.palette.search.Hint = i18n.T("Ctrl K")
 		return s.palette.search.Layout(gtx, e.Theme.Theme)
 	})
 	// focus arriving opens the results, focus that's just still there after they closed doesn't
@@ -214,7 +214,7 @@ func (bar *topBar) handle(gtx layout.Context, s *uiShell) {
 			toggleMaximise()
 		}
 	}
-	if bar.toggle.Clicked(gtx) {
+	if bar.list.Clicked(gtx) {
 		s.toggleSidebar()
 	}
 	if bar.back.Clicked(gtx) {
@@ -230,6 +230,9 @@ func (bar *topBar) handle(gtx layout.Context, s *uiShell) {
 	}
 	if bar.settings.Clicked(gtx) {
 		s.openSettings("")
+	}
+	if bar.minimize.Clicked(gtx) && s.windowAction != nil {
+		s.windowAction(system.ActionMinimize)
 	}
 	if bar.maximize.Clicked(gtx) {
 		toggleMaximise()
@@ -299,6 +302,6 @@ func (chip *exampleChip) layout(gtx layout.Context, s *uiShell, e *env.Env, righ
 // chatsLive reports whether the destination shown is Ask or Agents and onid
 // answers for its chats, so what it shows is real.
 func (s *uiShell) chatsLive() bool {
-	tab := s.workspacePlace().Tab
+	tab := s.router.Tab
 	return (tab == protocol.TabAsk || tab == protocol.TabAgent) && s.runtime.store.ChatsLive()
 }

@@ -79,8 +79,19 @@ type SessionInfo struct {
 	Worktree string `json:"worktree,omitempty"`
 	Branch   string `json:"branch,omitempty"`
 	Task     string `json:"task,omitempty"`
-	// Parent is the session this one was forked or handed off from.
-	Parent string `json:"parent,omitempty"`
+	// Parent is the session this one was forked or handed off from, or the
+	// chat whose harness started it. Rel says which (RelFork or RelChild,
+	// empty for a hand-off); ForkSeq and ForkTurn are the parent's event and
+	// turn it goes on after; ForkMode says whether a fork got an exact copy
+	// or a recap; StartedBy is ByPerson or ByAgent. Children are the chats
+	// whose Parent is this one.
+	Parent    string   `json:"parent,omitempty"`
+	Rel       string   `json:"rel,omitempty"`
+	ForkSeq   int64    `json:"forkSeq,omitempty"`
+	ForkTurn  int      `json:"forkTurn,omitempty"`
+	ForkMode  string   `json:"forkMode,omitempty"`
+	StartedBy string   `json:"startedBy,omitempty"`
+	Children  []string `json:"children,omitempty"`
 	// Activity says what the agent is doing right now, from its latest tool.
 	Activity string `json:"activity,omitempty"`
 	// TurnStarted is when the running turn began; nil while no turn runs.
@@ -112,6 +123,21 @@ type SessionInfo struct {
 	// session of the preview daemon.
 	Harness string `json:"harness,omitempty"`
 }
+
+// Lineage of a session: SessionInfo.Rel, ForkMode and StartedBy.
+const (
+	RelFork     = "fork"
+	RelChild    = "child"
+	ForkExact   = "exact"
+	ForkRecap   = "recap"
+	ForkAuto    = "auto"
+	ByPerson    = "person"
+	ByAgent     = "agent"
+	NoticeChild = "child"
+	NoticeFork  = "fork"
+	// LinksMax is the most chats one message may link.
+	LinksMax = 3
+)
 
 // SessionEvent is one line of a session log and one session.event on the wire.
 type SessionEvent struct {
@@ -209,6 +235,11 @@ type UserData struct {
 	// Goal marks a turn Ryoni started itself to keep working toward the
 	// session's goal; Text is what the agent was sent.
 	Goal bool `json:"goal,omitempty"`
+	// Links are the chats linked into this message, whose summaries went
+	// with it; From names the chat whose harness sent it, empty when the
+	// person did.
+	Links []string `json:"links,omitempty"`
+	From  string   `json:"from,omitempty"`
 }
 
 // TextData is the data of text and thought events: a delta of one message.

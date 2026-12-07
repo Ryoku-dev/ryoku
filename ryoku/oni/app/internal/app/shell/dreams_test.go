@@ -34,7 +34,7 @@ func TestTheTeamsListLeavesDreamsOut(t *testing.T) {
 func TestADreamStartsFromTheNewDreamDialog(t *testing.T) {
 	stage := newStage(t, image.Pt(1440, 900))
 	stage.open("dreams")
-	stage.click("New dream")
+	stage.click("New dream  Ctrl N")
 	statement := "Make a tea timer that rings on my phone."
 	stage.click("Your dream")
 	stage.typeText(statement)
@@ -126,7 +126,7 @@ func TestADreamFocusOpensDreams(t *testing.T) {
 func TestADreamStartsWithoutAccountSetup(t *testing.T) {
 	stage := newStage(t, image.Pt(1440, 1400))
 	stage.open("dreams")
-	stage.click("New dream")
+	stage.click("New dream  Ctrl N")
 	stage.click("Your dream")
 	stage.typeText("Make a plant watering reminder.")
 	stage.click("Start")

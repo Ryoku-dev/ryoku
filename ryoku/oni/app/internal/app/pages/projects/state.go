@@ -1,8 +1,8 @@
 package projects
 
 import (
-	"encoding/json"
-	"strings"
+	"image"
+	"path/filepath"
 
 	"gioui.org/layout"
 
@@ -11,114 +11,145 @@ import (
 
 	"ryoku/oni/app/internal/app/env"
 	"ryoku/oni/app/internal/app/look"
-	"ryoku/oni/app/internal/app/pages/graph"
+	"ryoku/oni/app/internal/app/pages/projects/workview"
+	appstate "ryoku/oni/app/internal/app/state"
 	"ryoku/oni/app/internal/protocol"
 )
+
+var projectViews = [...]string{TabOverview, TabChanges, TabHistory, TabSettings}
 
 type pageState struct {
 	project  string
 	tab      string
 	worktree string
-	watching string
-	unlisten func()
-	notify   func(string)
 
-	worktreeLoads map[string]*projectLoad
-	taskLoads     map[string]*projectLoad
+	// shown is set from the first frame the page draws until it is hidden;
+	// live and epoch are what the page last read under
+	shown bool
+	live  bool
+	epoch int
+	// loading names the projects whose checkouts are being read
+	loading map[string]bool
+	// pending are worktrees being made, shown as cards until they exist
+	pending []pendingWorktree
 
 	list     look.SideList
 	listMenu kit.Menu
-	header   look.PaneHeader
+	addRow   kit.Plaque
+	header   projectHeader
 	tabs     kit.Tabs
 	rise     look.Rise
 	risen    string
 
-	add      addDialog
-	forget   forgetDialog
-	settings settingsDialog
+	add    addDialog
+	forget forgetDialog
+	create createDialog
+	remove removeDialog
 
-	graph    *graph.View
-	overview overviewState
-	changes  changesState
-	tasks    tasksState
-	activity activityState
+	checkouts checkoutsView
+	changes   changesView
+	history   historyView
+	settings  settingsView
+}
+
+type pendingWorktree struct {
+	project, name, branch, folder string
 }
 
 func (p *pageState) init() {
-	p.worktreeLoads = make(map[string]*projectLoad)
-	p.taskLoads = make(map[string]*projectLoad)
-	p.overview.init()
-	p.changes.init()
-	p.tasks.init()
-	p.graph = graph.New()
+	p.loading = make(map[string]bool)
 	p.tab = TabOverview
 }
 
-func (p *pageState) fail(err error) {
-	if err != nil && p.notify != nil {
-		p.notify(err.Error())
+// viewOf is the view a navigation name lands on.
+func viewOf(view string) string {
+	switch view {
+	case TabOverview, TabChanges, TabHistory, TabSettings:
+		return view
+	case env.ViewGraph:
+		return TabHistory
 	}
+	return TabOverview
 }
 
-func (p *pageState) report() func(error) { return p.fail }
-
-func (p *pageState) open(e projectEnvironment, project, tab, worktree string) {
-	if p.worktreeLoads == nil {
+func (p *pageState) open(e *env.Env, project, tab, worktree string) {
+	if p.loading == nil {
 		p.init()
 	}
 	if project == "" {
-		p.hidden(e)
 		return
 	}
-	switch tab {
-	case TabOverview, TabGraph, TabChanges, TabTasks, TabActivity:
-	default:
-		tab = TabOverview
-	}
 	changed := project != p.project
-	p.project, p.tab = project, tab
+	p.project, p.tab = project, viewOf(tab)
 	if changed {
 		p.worktree = ""
+		p.changes.reset()
+		p.history.loaded = ""
 	}
 	if worktree != "" {
 		p.worktree = worktree
 	}
-	if changed {
-		p.startWatch(e, project)
-		p.activity.loaded = ""
-		p.changes.loadedPath = ""
+	if p.shown {
+		p.loadWorktrees(e, project)
 	}
-	epoch := e.Snapshot().Epoch
-	p.allowFailedRetry(p.worktreeLoads, project, epoch)
-	p.allowFailedRetry(p.taskLoads, project, epoch)
-	p.requestProjectData(e, project)
 }
 
-func (p *pageState) startWatch(e projectEnvironment, project string) {
-	if p.watching == project {
+func (p *pageState) hidden(e *env.Env) {
+	p.shown = false
+	p.changes.menu.Close(e)
+}
+
+// visit reads what the page shows when it comes into view, and again when
+// Oni starts or stops answering, or the preview daemon is a new one.
+func (p *pageState) visit(e *env.Env) {
+	snapshot := e.Snapshot()
+	if p.shown && snapshot.ChatsLive == p.live && snapshot.Epoch == p.epoch {
 		return
 	}
-	p.hidden(e)
-	p.watching = project
-	e.WatchProject(project)
-	p.unlisten = e.OnGitChanged(project, func() {
-		p.requestLoad(e, project, p.worktreeLoads, true, e.LoadWorktrees)
-		p.graph.Refresh()
-		p.changes.loadedPath = ""
-		p.activity.loaded = ""
-		p.overview.commits.loaded = ""
+	if snapshot.Connection != appstate.Ready && !snapshot.ChatsLive {
+		return
+	}
+	p.shown, p.live, p.epoch = true, snapshot.ChatsLive, snapshot.Epoch
+	p.refresh(e)
+}
+
+// refresh reads the projects, then the checkouts of each, which the list
+// counts and the open project shows.
+func (p *pageState) refresh(e *env.Env) {
+	var result protocol.ProjectsResult
+	e.Call(protocol.MProjectsList, protocol.Empty{}, &result, func(err error) {
+		if err != nil {
+			e.Notify(err.Error())
+		}
+		for _, project := range e.Snapshot().Projects {
+			p.loadWorktrees(e, project.ID)
+		}
+	})
+	p.checkouts.forget()
+	p.changes.panel.Shown()
+	p.history.loaded = ""
+}
+
+// loadWorktrees reads one project's checkouts, once at a time.
+func (p *pageState) loadWorktrees(e *env.Env, project string) {
+	if project == "" || p.loading[project] {
+		return
+	}
+	p.loading[project] = true
+	e.LoadWorktrees(project, func(err error) {
+		delete(p.loading, project)
+		if err != nil && project == p.project {
+			e.Notify(err.Error())
+		}
 	})
 }
 
-func (p *pageState) hidden(e projectEnvironment) {
-	if p.unlisten != nil {
-		p.unlisten()
-		p.unlisten = nil
-	}
-	if p.watching != "" {
-		e.UnwatchProject(p.watching)
-		p.watching = ""
-	}
+// acted reads the open project again after something changed it.
+func (p *pageState) acted(e *env.Env) {
+	p.loadWorktrees(e, p.project)
+	p.checkouts.forget()
+	p.changes.panel.Shown()
+	p.history.loaded = ""
 }
 
 func (p *pageState) projectInfo(e *env.Env) (protocol.ProjectInfo, bool) {
@@ -130,11 +161,14 @@ func (p *pageState) projectInfo(e *env.Env) (protocol.ProjectInfo, bool) {
 	return protocol.ProjectInfo{}, false
 }
 
-func (p *pageState) selectedWorktree(e *env.Env) (protocol.WorktreeInfo, bool) {
-	worktrees := e.Snapshot().Worktrees[p.project]
+func (p *pageState) worktrees(e *env.Env) []protocol.WorktreeInfo {
+	return e.Snapshot().Worktrees[p.project]
+}
+
+// mainCheckout is the project's main checkout, the first listed.
+func mainCheckout(worktrees []protocol.WorktreeInfo) (protocol.WorktreeInfo, bool) {
 	for _, worktree := range worktrees {
-		// a launch can name the worktree instead of giving its path
-		if worktree.Path == p.worktree || worktree.Name == p.worktree {
+		if worktree.Main {
 			return worktree, true
 		}
 	}
@@ -144,12 +178,55 @@ func (p *pageState) selectedWorktree(e *env.Env) (protocol.WorktreeInfo, bool) {
 	return protocol.WorktreeInfo{}, false
 }
 
-func (p *pageState) newSession(e *env.Env, worktree string) {
+// selectedWorktree is the checkout the views show: the one named, or the main one.
+func (p *pageState) selectedWorktree(e *env.Env) (protocol.WorktreeInfo, bool) {
+	worktrees := p.worktrees(e)
+	for _, worktree := range worktrees {
+		// a launch can name the worktree instead of giving its path
+		if worktree.Path == p.worktree || worktree.Name == p.worktree {
+			return worktree, true
+		}
+	}
+	return mainCheckout(worktrees)
+}
+
+// baseBranch is what a checkout's branch is compared with: the main
+// checkout's branch.
+func (p *pageState) baseBranch(e *env.Env) string {
+	if main, ok := mainCheckout(p.worktrees(e)); ok && !main.Detached {
+		return main.Branch
+	}
+	return ""
+}
+
+// openChat opens the newest chat working in a checkout, or starts one there.
+func (p *pageState) openChat(e *env.Env, worktree protocol.WorktreeInfo) {
+	snapshot := e.Snapshot()
+	newest := ""
+	for _, id := range worktree.Sessions {
+		info, ok := snapshot.Sessions[id]
+		if ok && (newest == "" || info.Updated.After(snapshot.Sessions[newest].Updated)) {
+			newest = id
+		}
+	}
+	if newest != "" {
+		e.Navigate(protocol.TabAgent, newest)
+		return
+	}
+	p.newChat(e, worktree)
+}
+
+// newChat starts a chat in a checkout's folder.
+func (p *pageState) newChat(e *env.Env, worktree protocol.WorktreeInfo) {
 	var info protocol.SessionInfo
-	params := protocol.SessionNewParams{Kind: protocol.KindAgent, Origin: protocol.OriginApp, Project: p.project, Worktree: worktree}
+	params := protocol.SessionNewParams{Kind: protocol.KindAgent, Origin: protocol.OriginApp, Cwd: worktree.Path}
+	if !e.Snapshot().WorkLive {
+		// the preview's sessions belong to its worktrees, not to a folder
+		params.Project, params.Worktree, params.Cwd = p.project, worktree.Path, ""
+	}
 	e.Call(protocol.MSessionNew, params, &info, func(err error) {
 		if err != nil {
-			p.fail(err)
+			e.Notify(err.Error())
 			return
 		}
 		e.Attach(info.ID, nil)
@@ -157,58 +234,96 @@ func (p *pageState) newSession(e *env.Env, worktree string) {
 	})
 }
 
-func (p *pageState) loadTasks(e *env.Env) {
-	p.requestLoad(e, p.project, p.taskLoads, true, e.LoadTasks)
-}
-
-func rawPatch(value any) json.RawMessage {
-	raw, _ := json.Marshal(value)
-	return raw
-}
-
-func splitList(value string) []string {
-	fields := strings.FieldsFunc(value, func(separator rune) bool { return separator == ',' || separator == '\n' })
-	result := make([]string, 0, len(fields))
-	for _, field := range fields {
-		if field = strings.TrimSpace(field); field != "" {
-			result = append(result, field)
-		}
-	}
-	return result
-}
-
-func shortHash(hash string) string {
-	if len(hash) > 8 {
-		return hash[:8]
-	}
-	return hash
-}
-
 func (p *pageState) layout(gtx layout.Context, e *env.Env) layout.Dimensions {
-	p.notify = e.Notify
-	if _, ok := p.projectInfo(e); !ok {
+	p.visit(e)
+	info, ok := p.projectInfo(e)
+	if !ok {
 		return p.layoutEmpty(gtx, e)
 	}
-	p.ensureProjectData(e, p.project)
-	return p.layoutProject(gtx, e)
+	return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
+		layout.Rigid(func(gtx layout.Context) layout.Dimensions { return p.header.layout(gtx, e, p, info) }),
+		layout.Rigid(func(gtx layout.Context) layout.Dimensions { return p.layoutTabs(gtx, e) }),
+		layout.Flexed(1, func(gtx layout.Context) layout.Dimensions {
+			gtx.Constraints.Min = gtx.Constraints.Max
+			key := p.project + "\x00" + p.tab
+			if p.risen != p.project {
+				p.risen = p.project
+				return p.layoutView(gtx, e, info)
+			}
+			return p.rise.Layout(gtx, e.Theme, key, 14, func(gtx layout.Context) layout.Dimensions {
+				return p.layoutView(gtx, e, info)
+			})
+		}),
+	)
 }
 
 func (p *pageState) layoutEmpty(gtx layout.Context, e *env.Env) layout.Dimensions {
 	th := e.Theme
-	return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
-		layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-			return p.header.Layout(gtx, th, e.Overlays, look.PaneHeaderContent{Title: i18n.T("Projects")})
-		}),
-		layout.Flexed(1, func(gtx layout.Context) layout.Dimensions {
-			p.add.start.Kind, p.add.start.Label = kit.PlaqueGold, i18n.T("Add project")
-			if p.add.start.Clicked(gtx) {
-				p.add.ask(e)
-			}
-			return kit.Empty{
-				Icon: look.Icon.Projects, Title: i18n.T("No projects yet"),
-				Body:    i18n.T("Add a folder with a Git repository to work on it here."),
-				Actions: []*kit.Plaque{&p.add.start},
-			}.Layout(gtx, th.Theme)
-		}),
-	)
+	p.add.start.Kind, p.add.start.Label = kit.PlaqueGold, i18n.T("Add a project")
+	if p.add.start.Clicked(gtx) {
+		p.add.open()
+	}
+	return kit.Empty{
+		Icon: look.Icon.Projects, Title: i18n.T("No projects yet"),
+		Body:    i18n.T("Add a folder with a Git repository to see its checkouts, make worktrees and read its changes here."),
+		Actions: []*kit.Plaque{&p.add.start},
+	}.Layout(gtx, th.Theme)
+}
+
+// the project's views in a strip under its header
+func (p *pageState) layoutTabs(gtx layout.Context, e *env.Env) layout.Dimensions {
+	th := e.Theme
+	p.tabs.Labels = []string{i18n.T("Checkouts"), i18n.T("Changes"), i18n.T("History"), i18n.T("Settings")}
+	for index, view := range projectViews {
+		if view == p.tab {
+			p.tabs.Selected = index
+		}
+	}
+	dimensions := layout.Inset{Left: th.Sp.S4}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
+		return p.tabs.Layout(gtx, th.Theme)
+	})
+	if index, changed := p.tabs.Changed(); changed && index < len(projectViews) {
+		e.NavigateWork(p.project, projectViews[index], p.worktree)
+	}
+	line := max(1, gtx.Dp(1))
+	width := gtx.Constraints.Max.X
+	look.FillRect(gtx, image.Rect(0, dimensions.Size.Y-line, width, dimensions.Size.Y), th.R.Vein)
+	return layout.Dimensions{Size: image.Pt(width, dimensions.Size.Y)}
+}
+
+func (p *pageState) layoutView(gtx layout.Context, e *env.Env, info protocol.ProjectInfo) layout.Dimensions {
+	switch p.tab {
+	case TabChanges:
+		return p.changes.layout(gtx, e, p)
+	case TabHistory:
+		return p.history.layout(gtx, e, p)
+	case TabSettings:
+		return p.settings.layout(gtx, e, p, info)
+	default:
+		return p.checkouts.layout(gtx, e, p)
+	}
+}
+
+// sameFolder says whether two paths name one folder.
+func sameFolder(a, b string) bool { return a != "" && filepath.Clean(a) == filepath.Clean(b) }
+
+// a checkout picker for a view's bar
+func checkoutSelect(gtx layout.Context, e *env.Env, p *pageState, selection *look.Select, view string, current protocol.WorktreeInfo) layout.Dimensions {
+	worktrees := p.worktrees(e)
+	options, selected := make([]look.SelectOption, len(worktrees)), 0
+	for index, worktree := range worktrees {
+		options[index] = look.SelectOption{Label: worktree.Name, Detail: workview.BranchWords(worktree)}
+		if sameFolder(worktree.Path, current.Path) {
+			selected = index
+		}
+	}
+	selection.Form, selection.Icon = look.SelectQuiet, workview.IconWorktree
+	if current.Main {
+		selection.Icon = workview.IconHome
+	}
+	dimensions := selection.LayoutOptions(gtx, e.Theme, e.Overlays, options, selected)
+	if index, changed := selection.Changed(); changed && index < len(worktrees) {
+		e.NavigateWork(p.project, view, worktrees[index].Path)
+	}
+	return dimensions
 }

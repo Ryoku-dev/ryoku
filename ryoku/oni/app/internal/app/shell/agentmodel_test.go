@@ -19,23 +19,18 @@ func (s *stage) startedOn(model string) (protocol.SessionInfo, bool) {
 	return protocol.SessionInfo{}, false
 }
 
+// the model picked on the new chat is the one its session starts on, and the chat then shows it
 func TestTheBoardPicksTheModelASessionStartsOn(t *testing.T) {
 	stage := newStage(t, image.Pt(1440, 900))
-	stage.open("agent")
+	stage.open("chat")
 	stage.await("the native model list loads", func() bool {
-		_, shown := stage.named("Model: LFM3 Omni 2B")
+		_, shown := stage.named("Model: Auto")
 		return shown
 	})
-	stage.click("Model: LFM3 Omni 2B")
+	stage.click("Model: Auto")
 	stage.click("Smart")
 	if _, shown := stage.named("Model: Smart"); !shown {
-		t.Fatalf("the pick did not reach the board's model control; setting=%q, on screen: %v", stage.settings().Agent.Model, stage.names())
-	}
-	stage.await("the model is the new session default", func() bool {
-		return stage.settings().Agent.Model == protocol.RouteSmart
-	})
-	if _, shown := stage.named("Model: Smart"); !shown {
-		t.Fatalf("the board does not show the model; on screen: %v", stage.names())
+		t.Fatalf("the pick did not reach the composer's model control; on screen: %v", stage.names())
 	}
 	stage.typeText("fix the build")
 	stage.press(key.NameReturn, 0)

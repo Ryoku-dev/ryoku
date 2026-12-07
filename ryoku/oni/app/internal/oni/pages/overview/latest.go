@@ -21,7 +21,7 @@ import (
 )
 
 // latestShown is how many entries of the timeline the board repeats.
-const latestShown = 6
+const latestShown = 3
 
 // latest is the newest activity as plain rows: when, what, and how it
 // ended. A new entry pushes in at the top and the rest step down.

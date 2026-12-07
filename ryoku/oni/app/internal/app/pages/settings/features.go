@@ -13,7 +13,6 @@ import (
 
 type featuresPanel struct {
 	toggles [24]kit.Toggle
-	on, off kit.Plaque
 }
 
 type appFeature struct {
@@ -49,63 +48,39 @@ func appFeatures() [24]appFeature {
 	}
 }
 
-func featuresOn(features map[string]bool) int {
-	on := 0
-	for _, id := range protocol.FeatureIDs {
-		if features[id] {
-			on++
-		}
+// the groups of optional switches, each shown in the section it belongs to
+const (
+	featuresAsk = iota
+	featuresAnswers
+	featuresWork
+	featuresKnowing
+	featuresLearning
+)
+
+type featureGroup struct {
+	title      string
+	start, end int
+}
+
+func featureGroups() [5]featureGroup {
+	return [5]featureGroup{
+		{i18n.T("Ask, optional"), 0, 8},
+		{i18n.T("Answers, optional"), 8, 13},
+		{i18n.T("Agents and teams, optional"), 13, 18},
+		{i18n.T("Memory and search, optional"), 18, 20},
+		{i18n.T("What Ryoni learns"), 20, 24},
 	}
-	return on
 }
 
-func featuresCount(features map[string]bool) string {
-	return i18n.Tf("%d of %d on", featuresOn(features), len(protocol.FeatureIDs))
-}
-
-// one slab of switches for each area, under the count and the two acts that set them all
-func (p *Page) featuresBlocks(gtx layout.Context, e *env.Env, blocks []layout.Widget) []layout.Widget {
+// the switches of the given groups, each a slab under its head, after the section's own settings
+func (p *Page) featureBlocks(gtx layout.Context, e *env.Env, blocks []layout.Widget, which ...int) []layout.Widget {
 	th := e.Theme
 	b := &p.features
 	features := e.Snapshot().Settings.Features
-	bulk := func(button *kit.Plaque, label string, value bool) layout.Widget {
-		button.Kind, button.Small, button.Label = kit.PlaqueQuiet, true, label
-		return func(gtx layout.Context) layout.Dimensions {
-			if button.Clicked(gtx) {
-				patch := make(map[string]any, len(protocol.FeatureIDs))
-				for _, id := range protocol.FeatureIDs {
-					patch[id] = value
-				}
-				set(e, "features", patch)
-			}
-			return button.Layout(gtx, th.Theme)
-		}
-	}
-	blocks = append(blocks, func(gtx layout.Context) layout.Dimensions {
-		return look.SettingsSlab(gtx, th, []look.Setting{{
-			Title:  i18n.T("Optional features"),
-			Detail: featuresCount(features),
-			Control: func(gtx layout.Context) layout.Dimensions {
-				return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
-					layout.Rigid(bulk(&b.on, i18n.T("Turn all on"), true)),
-					layout.Rigid(layout.Spacer{Width: th.Sp.S1}.Layout),
-					layout.Rigid(bulk(&b.off, i18n.T("Turn all off"), false)),
-				)
-			},
-		}})
-	})
 	all := appFeatures()
-	groups := [...]struct {
-		title      string
-		start, end int
-	}{
-		{i18n.T("Ask"), 0, 8},
-		{i18n.T("Answers"), 8, 13},
-		{i18n.T("Agents and Teams"), 13, 18},
-		{i18n.T("Memory and Index"), 18, 20},
-		{i18n.T("Learning"), 20, 24},
-	}
-	for _, category := range groups {
+	groups := featureGroups()
+	for _, at := range which {
+		category := groups[at]
 		rows := make([]look.Setting, 0, category.end-category.start)
 		for index := category.start; index < category.end; index++ {
 			feature := all[index]
@@ -118,7 +93,24 @@ func (p *Page) featuresBlocks(gtx layout.Context, e *env.Env, blocks []layout.Wi
 				},
 			})
 		}
+		if len(blocks) == 0 {
+			blocks = append(blocks, group(th, category.title, "", rows, nil))
+			continue
+		}
 		blocks = spacedBlocks(th, blocks, group(th, category.title, "", rows, nil))
 	}
 	return blocks
+}
+
+// LearningOn counts what Ryoni may learn from how the person works, the
+// learning switches that are on.
+func LearningOn(features map[string]bool) int {
+	on := 0
+	all := appFeatures()
+	for _, feature := range all[featureGroups()[featuresLearning].start:] {
+		if features[feature.id] {
+			on++
+		}
+	}
+	return on
 }

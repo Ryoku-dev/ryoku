@@ -11,7 +11,7 @@ import (
 	"gioui.org/io/system"
 
 	"ryoku/oni/app/internal/app/desktop"
-	agentpage "ryoku/oni/app/internal/app/pages/agent"
+	"ryoku/oni/app/internal/app/pages/chats"
 	"ryoku/oni/app/internal/app/state"
 )
 
@@ -22,7 +22,7 @@ type attention struct {
 	focused, muted atomic.Bool
 
 	mu     sync.Mutex
-	last   map[string]agentpage.Standing
+	last   map[string]chats.Standing
 	primed bool
 	// pending approvals and unread reports already seen, by id
 	asked, reported map[string]bool
@@ -32,7 +32,7 @@ type attention struct {
 func (a *attention) notices(snapshot state.Snapshot) []desktop.Notice {
 	a.mu.Lock()
 	defer a.mu.Unlock()
-	now := agentpage.Standings(snapshot)
+	now := chats.Standings(snapshot)
 	before, primed := a.last, a.primed
 	a.last, a.primed = now, snapshot.Connection == state.Ready
 	asked, reported := teamsStanding(snapshot)

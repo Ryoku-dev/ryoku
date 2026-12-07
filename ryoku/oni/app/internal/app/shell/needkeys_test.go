@@ -73,29 +73,30 @@ func TestAFocusedNoteKeepsTheLetters(t *testing.T) {
 	}
 }
 
-// on the Inbox the keys go to the card that holds them, so a letter alone answers nothing
+// on the Inbox the keys answer the card that was chosen: a letter alone answers nothing, and a number answers
+// only the card opened last
 func TestTheInboxAnswersOnlyTheFocusedCard(t *testing.T) {
-	stage := newStage(t, image.Pt(1440, 1000))
+	stage := newStage(t, image.Pt(1440, 3000))
 	stage.open("inbox")
-	stage.click(choiceQuestion)
-	var title image.Rectangle
-	for _, node := range stage.nodes() {
-		// the list names the question too; the card is the one in the detail beside it
-		if nodeName(node) == choiceQuestion && node.Desc.Bounds.Min.X > title.Min.X {
-			title = node.Desc.Bounds
-		}
-	}
-	if title.Empty() {
-		t.Fatalf("the Inbox shows no choice card; on screen: %v", stage.names())
-	}
+	pending := len(stage.runtime.oni.Snapshot().Pending)
 	stage.press("B", 0)
 	stage.settle()
 	if approval := stage.approval(choiceApproval); approval.Status != protocol.ApprovalPending {
-		t.Fatalf("a letter with no card focused answered the choice: %+v", approval)
+		t.Fatalf("a letter with no card chosen answered the choice: %+v", approval)
 	}
-	stage.clickAt(title.Min.Add(image.Pt(12, 12)))
+	// a folded card does not answer to its number: the first card, open by default, is not this one
+	stage.click(choiceQuestion)
+	if _, ok := stage.named("Chose B: " + choiceB); ok {
+		t.Fatal("opening the card answered it")
+	}
+	if approval := stage.approval(choiceApproval); approval.Status != protocol.ApprovalPending {
+		t.Fatalf("opening the card answered the choice: %+v", approval)
+	}
 	stage.press("2", key.Modifiers(0))
-	stage.await("the focused card takes its number", func() bool {
+	stage.await("the card chosen takes its number", func() bool {
 		return stage.approval(choiceApproval).Choice == choiceB
 	})
+	if now := len(stage.runtime.oni.Snapshot().Pending); now != pending {
+		t.Fatalf("the number answered another card too: Oni's approvals went from %d to %d", pending, now)
+	}
 }

@@ -100,8 +100,10 @@ const (
 	OpBisect     = "bisect"
 )
 
-// WorktreeStatus is one worktree's Git state.
+// WorktreeStatus is one worktree's Git state. Changed counts changed files
+// once each, however many of Staged, Modified and Untracked they are in.
 type WorktreeStatus struct {
+	Changed    int       `json:"changed,omitempty"`
 	Upstream   string    `json:"upstream,omitempty"`
 	Ahead      int       `json:"ahead"`
 	Behind     int       `json:"behind"`
@@ -169,6 +171,9 @@ type WorktreeCreateParams struct {
 	Lock    bool   `json:"lock,omitempty"`
 	// Setup runs the project's setup after creation when trusted.
 	Setup bool `json:"setup,omitempty"`
+	// CopyEnv copies the main worktree's untracked environment files
+	// (.env, .env.*, .envrc) into the new one.
+	CopyEnv bool `json:"copyEnv,omitempty"`
 }
 
 // WorktreeRef names a worktree by path.
@@ -306,13 +311,17 @@ type FileChange struct {
 	Binary  bool   `json:"binary,omitempty"`
 }
 
-// GitStatusResult is a worktree's status with its files.
+// GitStatusResult is a worktree's status with its files: the uncommitted
+// ones, or everything since Base when it was asked for. Truncated says the
+// file list was cut.
 type GitStatusResult struct {
-	Path   string         `json:"path"`
-	Branch string         `json:"branch,omitempty"`
-	Head   string         `json:"head"`
-	Status WorktreeStatus `json:"status"`
-	Files  []FileChange   `json:"files"`
+	Path      string         `json:"path"`
+	Branch    string         `json:"branch,omitempty"`
+	Head      string         `json:"head"`
+	Base      string         `json:"base,omitempty"`
+	Status    WorktreeStatus `json:"status"`
+	Files     []FileChange   `json:"files"`
+	Truncated bool           `json:"truncated,omitempty"`
 }
 
 // Ref kinds.
@@ -324,7 +333,8 @@ const (
 )
 
 // GitRef is one ref decoration. Worktree is set when a branch is checked out
-// in a worktree.
+// in a worktree. Ahead and Behind count commits against Upstream; Gone marks
+// an upstream that no longer exists.
 type GitRef struct {
 	Name     string `json:"name"`
 	Kind     string `json:"kind"`
@@ -332,6 +342,9 @@ type GitRef struct {
 	Worktree string `json:"worktree,omitempty"`
 	Current  bool   `json:"current,omitempty"`
 	Upstream string `json:"upstream,omitempty"`
+	Ahead    int    `json:"ahead,omitempty"`
+	Behind   int    `json:"behind,omitempty"`
+	Gone     bool   `json:"gone,omitempty"`
 }
 
 // GitCommit is one commit of the graph.
@@ -410,7 +423,8 @@ const (
 	DiffCheckpoint = "checkpoint" // one agent turn: its checkpoint against the next
 )
 
-// DiffParams selects a diff.
+// DiffParams selects a diff. In DiffBase mode From names the base (a branch
+// or commit); empty uses the worktree's own base. Path narrows it to one file.
 type DiffParams struct {
 	Project  string `json:"project,omitempty"`
 	Worktree string `json:"worktree,omitempty"`
@@ -488,13 +502,48 @@ type GitPushParams struct {
 	ForceWithLease bool   `json:"forceWithLease,omitempty"`
 }
 
-// GitRefParams names a ref within a project or worktree.
+// GitRefParams names a ref within a project or worktree. With Create on
+// git.checkout, Ref is made as a new branch at the worktree's HEAD and
+// checked out.
 type GitRefParams struct {
 	Project string `json:"project,omitempty"`
 	Path    string `json:"path,omitempty"`
 	Ref     string `json:"ref"`
 	At      string `json:"at,omitempty"`
 	Force   bool   `json:"force,omitempty"`
+	Create  bool   `json:"create,omitempty"`
+}
+
+// GitBranchesParams lists the branches of the worktree at Path, or of a
+// project's main worktree. Remote adds the remote-tracking ones; Query keeps
+// the names that contain it.
+type GitBranchesParams struct {
+	Path    string `json:"path,omitempty"`
+	Project string `json:"project,omitempty"`
+	Remote  bool   `json:"remote,omitempty"`
+	Query   string `json:"query,omitempty"`
+}
+
+// GitBranchesResult lists branches, most recently committed first;
+// Truncated says the list was cut.
+type GitBranchesResult struct {
+	Branches  []GitRef `json:"branches"`
+	Truncated bool     `json:"truncated,omitempty"`
+}
+
+// GitStatusParams asks for a worktree's changes: the uncommitted ones, or
+// with Base everything since the worktree left Base, committed or not.
+type GitStatusParams struct {
+	Path string `json:"path"`
+	Base string `json:"base,omitempty"`
+}
+
+// WorktreeLocateResult is the project and worktree holding a folder, with
+// every worktree of that project, main first.
+type WorktreeLocateResult struct {
+	Project   ProjectInfo    `json:"project"`
+	Worktree  WorktreeInfo   `json:"worktree"`
+	Worktrees []WorktreeInfo `json:"worktrees"`
 }
 
 // GitApplyParams brings commits into the worktree at Path: merge Ref, cherry-pick
@@ -733,6 +782,7 @@ type QueueParams struct {
 	ID     string       `json:"id"`
 	Text   string       `json:"text"`
 	Images []Attachment `json:"images,omitempty"`
+	Links  []string     `json:"links,omitempty"`
 }
 
 // UnqueueParams removes a queued prompt.
@@ -746,12 +796,19 @@ type QueuedPrompt struct {
 	ID     string       `json:"id"`
 	Text   string       `json:"text"`
 	Images []Attachment `json:"images,omitempty"`
+	Links  []string     `json:"links,omitempty"`
 }
 
-// ForkParams copies a session's log up to Seq into a new session.
+// ForkParams copies a session's log up to Seq into a new session. Mode is
+// ForkAuto (empty), ForkExact or ForkRecap; Title empty names the fork
+// after its source; Cwd moves the fork to another checkout, which may take
+// a recap where the harness will not fork into it.
 type ForkParams struct {
-	ID  string `json:"id"`
-	Seq int64  `json:"seq"`
+	ID    string `json:"id"`
+	Seq   int64  `json:"seq"`
+	Mode  string `json:"mode,omitempty"`
+	Title string `json:"title,omitempty"`
+	Cwd   string `json:"cwd,omitempty"`
 }
 
 // TurnParams names one turn of a session.

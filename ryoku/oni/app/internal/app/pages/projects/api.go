@@ -1,5 +1,9 @@
-// Package projects is the Projects destination: the projects Ryoni knows,
-// and one project's worktrees, commit graph, changes, tasks and activity.
+// Package projects is Work: the Git projects the person added, every
+// checkout of each (the main one and its worktrees) with what happens in
+// it, the changes of a checkout with their diff, its recent commits, and the
+// project's settings. It reads through Ryoni's work methods, which onid
+// answers from the person's own repositories while it serves them; nothing
+// is read on a timer, only when the page is shown and after an action.
 package projects
 
 import (
@@ -11,16 +15,16 @@ import (
 	"ryoku/oni/app/internal/app/look"
 )
 
-// Project views, as navigation names them.
+// Project views, as navigation names them. Graph, Tasks and Activity were
+// views once; a link that names them lands on the nearest one now.
 const (
 	TabOverview = env.ViewOverview
-	TabGraph    = env.ViewGraph
 	TabChanges  = env.ViewChanges
-	TabTasks    = env.ViewTasks
-	TabActivity = env.ViewActivity
+	TabHistory  = env.ViewHistory
+	TabSettings = env.ViewSettings
 )
 
-// Page is the Projects destination.
+// Page is the Work destination.
 type Page struct {
 	state pageState
 }
@@ -32,14 +36,14 @@ func New() *Page {
 	return page
 }
 
-// Open shows a project's view, on a worktree when one is named. An empty
+// Open shows a project's view, on a checkout when one is named. An empty
 // project shows the page without one.
 func (p *Page) Open(e *env.Env, project, view, worktree string) {
 	p.state.open(e, project, view, worktree)
 }
 
 // Home is where the destination opens: the project last shown if it is still
-// here, otherwise the first one. Projects has no page of its own above them.
+// here, otherwise the first one. Work has no page of its own above them.
 func (p *Page) Home(e *env.Env) (project, view, worktree string, ok bool) {
 	projects := e.Snapshot().Projects
 	for _, info := range projects {
@@ -53,7 +57,8 @@ func (p *Page) Home(e *env.Env) (project, view, worktree string, ok bool) {
 	return projects[0].ID, TabOverview, "", true
 }
 
-// Hidden tells the page it left the screen, so it stops watching its project.
+// Hidden tells the page it left the screen; it reads everything again the
+// next time it is shown.
 func (p *Page) Hidden(e *env.Env) { p.state.hidden(e) }
 
 // Content draws the open project, or the way to add the first one.
@@ -62,31 +67,18 @@ func (p *Page) Content(gtx layout.Context, e *env.Env) layout.Dimensions {
 }
 
 // New asks for a folder to add as a project.
-func (p *Page) New(e *env.Env) { p.state.add.ask(e) }
+func (p *Page) New(e *env.Env) { p.state.add.open() }
 
 // NewLabel names the New action.
-func (p *Page) NewLabel() string { return i18n.T("Add project") }
+func (p *Page) NewLabel() string { return i18n.T("New project") }
 
-// Overlay draws the page's dialogs and those of its views over the whole
-// window, so a dialog dims everything it interrupts, and reports whether one
-// is open.
+// Overlay draws the page's dialogs over the whole window, so a dialog dims
+// everything it interrupts, and reports whether one is open.
 func (p *Page) Overlay(gtx layout.Context, e *env.Env) bool {
 	state := &p.state
-	state.add.layout(gtx, e)
+	state.add.layout(gtx, e, state)
 	state.forget.layout(gtx, e, state)
-	state.settings.layout(gtx, e, state)
-	modal := look.AnyOpen(&state.add.dialog, &state.forget.confirm.Dialog, &state.settings.dialog)
-	if state.project == "" {
-		return modal
-	}
-	overview, changes, tasks := &state.overview, &state.changes, &state.tasks
-	overview.layoutDialogs(gtx, e, state)
-	changes.layoutConfirms(gtx, e, state)
-	tasks.layoutDialogs(gtx, e, state)
-	return state.graph.Overlay(gtx, e) || modal || look.AnyOpen(
-		&overview.create.dialog, &overview.move.dialog, &overview.remove.dialog,
-		&overview.prune.confirm.Dialog, &overview.cleanup.confirm.Dialog,
-		&changes.discard.Dialog, &changes.force.Dialog,
-		&tasks.create.dialog, &tasks.planner.dialog, &tasks.question.dialog, &tasks.remove.confirm.Dialog,
-	)
+	state.create.layout(gtx, e, state)
+	state.remove.layout(gtx, e, state)
+	return look.AnyOpen(&state.add.dialog, &state.forget.confirm.Dialog, &state.create.dialog, &state.remove.dialog)
 }

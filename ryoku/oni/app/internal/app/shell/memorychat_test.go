@@ -2,16 +2,17 @@ package shell
 
 import (
 	"context"
-	"fmt"
 	"image"
 	"strings"
 	"testing"
+	"time"
 
 	"gioui.org/io/input"
 	"gioui.org/io/key"
 	"gioui.org/io/semantic"
 
 	"ryoku/oni/app/internal/app/env"
+	"ryoku/oni/app/internal/app/pages/chats"
 	"ryoku/oni/app/internal/protocol"
 )
 
@@ -73,6 +74,7 @@ func TestUsedMemoriesCanBeLeftOutHere(t *testing.T) {
 func TestATemporaryAskEndsWhenLeft(t *testing.T) {
 	stage := newStage(t, image.Pt(1440, 900))
 	stage.open("ask/new")
+	stage.choose("Harness: Agent", "Ask")
 	stage.press("N", key.ModShortcut|key.ModShift)
 	if _, ok := stage.named("Temporary"); !ok {
 		t.Fatalf("Ctrl Shift N did not make the conversation temporary; on screen: %v", stage.names())
@@ -146,23 +148,51 @@ func TestFirstRunCardTurnsMemoryOn(t *testing.T) {
 	}
 }
 
-// Deleting a conversation that taught memory forgets what it taught when the
-// toggle is on, which it is from the start.
+// Deleting a chat that taught memory forgets what it taught once the Undo
+// moment has passed; Undo within it keeps the chat and what it taught.
 func TestDeletingAnAskForgetsWhatItTaught(t *testing.T) {
+	hold := chats.UndoHold
+	chats.UndoHold = 150 * time.Millisecond
+	t.Cleanup(func() { chats.UndoHold = hold })
+
 	stage := newStage(t, image.Pt(1440, 900))
 	learned := stage.learnedFrom(memoryAsk)
+	if len(learned) == 0 {
+		t.Fatal("the demo chat taught nothing, so there is nothing to forget")
+	}
 	stage.open("ask/" + memoryAsk)
-	stage.click("More")
+	stage.click("More for this chat")
 	stage.click("Delete")
-	toggle := fmt.Sprintf("Also forget the %d memories learned from it.", len(learned))
-	stage.await("the dialog counts what was learned", func() bool { _, ok := stage.named(toggle); return ok })
-	stage.click("Delete")
-	stage.await("the conversation is deleted", func() bool {
+	if _, ok := stage.named("Undo"); !ok {
+		t.Fatalf("deleting offers no Undo; on screen: %v", stage.names())
+	}
+	stage.await("the chat is deleted", func() bool {
 		_, still := stage.runtime.store.Snapshot().Sessions[memoryAsk]
 		return !still
 	})
-	if left := stage.learnedFrom(memoryAsk); len(left) != 0 || len(learned) == 0 {
+	if left := stage.learnedFrom(memoryAsk); len(left) != 0 {
 		t.Fatalf("learned %v before and %v still remembered after", learned, left)
+	}
+}
+
+func TestUndoKeepsTheChatAndWhatItTaught(t *testing.T) {
+	hold := chats.UndoHold
+	chats.UndoHold = 300 * time.Millisecond
+	t.Cleanup(func() { chats.UndoHold = hold })
+
+	stage := newStage(t, image.Pt(1440, 900))
+	learned := stage.learnedFrom(memoryAsk)
+	stage.open("ask/" + memoryAsk)
+	stage.click("More for this chat")
+	stage.click("Delete")
+	stage.click("Undo")
+	time.Sleep(450 * time.Millisecond)
+	stage.settle()
+	if _, still := stage.runtime.store.Snapshot().Sessions[memoryAsk]; !still {
+		t.Fatal("the chat was deleted after Undo")
+	}
+	if left := stage.learnedFrom(memoryAsk); len(left) != len(learned) {
+		t.Fatalf("Undo left %v of %v learned memories", left, learned)
 	}
 }
 

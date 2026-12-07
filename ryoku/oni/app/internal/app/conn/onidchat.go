@@ -486,19 +486,19 @@ func (c *Chats) Call(ctx context.Context, method string, params, result any) err
 		}
 		if method == protocol.MSessionSteer {
 			if info, ok := c.store.Chat(p.ID); ok && busy(info) {
-				c.queue(p.ID, p.Text, p.Images, true)
+				c.queue(p.ID, protocol.QueuedPrompt{Text: p.Text, Images: p.Images, Links: p.Links}, true)
 				return errors.Join(c.command(ctx, wire.OpChatCancel, wire.IDArgs{ID: p.ID}, nil), deliver(result, protocol.PromptResult{}))
 			}
 		}
 		var out wire.ChatPromptResult
-		if err := c.command(ctx, wire.OpChatPrompt, wire.ChatPromptArgs{ID: p.ID, Text: p.Text, Images: chatAttachments(p.Images)}, &out); err != nil {
+		if err := c.command(ctx, wire.OpChatPrompt, wire.ChatPromptArgs{ID: p.ID, Text: p.Text, Images: chatAttachments(p.Images), Links: p.Links}, &out); err != nil {
 			return err
 		}
 		return deliver(result, protocol.PromptResult{Turn: out.Turn})
 	case protocol.MSessionQueue:
 		var p protocol.QueueParams
 		recast(params, &p)
-		info := c.queue(p.ID, p.Text, p.Images, false)
+		info := c.queue(p.ID, protocol.QueuedPrompt{Text: p.Text, Images: p.Images, Links: p.Links}, false)
 		if latest, ok := c.store.Chat(p.ID); ok && !busy(latest) {
 			c.sendQueued(wireInfo(latest))
 		}
@@ -579,6 +579,16 @@ func (c *Chats) Call(ctx context.Context, method string, params, result any) err
 		return wire.NewError(wire.CodeUnsupported, i18n.T("A harness chat cannot be starred or archived."))
 	case protocol.MSessionHandoff:
 		return wire.NewError(wire.CodeUnsupported, i18n.T("A harness chat stays where it is; start an Agent chat in the folder to hand work on."))
+	case protocol.MSessionFork:
+		var p protocol.ForkParams
+		recast(params, &p)
+		var info wire.ChatInfo
+		if err := c.command(ctx, wire.OpChatFork, wire.ChatForkArgs{ID: p.ID, Seq: p.Seq, Mode: p.Mode, Title: p.Title, Cwd: p.Cwd}, &info); err != nil {
+			return err
+		}
+		session := c.sessionInfo(info)
+		c.store.ApplyChatInfo(session)
+		return deliver(result, session)
 	}
 	return wire.NewError(wire.CodeUnsupported, i18n.T("A harness chat does not offer this."))
 }
@@ -599,10 +609,10 @@ func (c *Chats) idOp(ctx context.Context, op string, params, result any) error {
 
 // queue keeps a follow-up for when the chat's turn ends; first puts it
 // ahead of the others.
-func (c *Chats) queue(id, text string, images []protocol.Attachment, first bool) protocol.SessionInfo {
+func (c *Chats) queue(id string, q protocol.QueuedPrompt, first bool) protocol.SessionInfo {
 	c.mu.Lock()
 	c.nextQ++
-	q := protocol.QueuedPrompt{ID: "q" + strconv.Itoa(c.nextQ), Text: text, Images: images}
+	q.ID = "q" + strconv.Itoa(c.nextQ)
 	if first {
 		c.queues[id] = append([]protocol.QueuedPrompt{q}, c.queues[id]...)
 	} else {
@@ -634,7 +644,7 @@ func (c *Chats) sendQueued(info wire.ChatInfo) {
 	go func() {
 		ctx, cancel := context.WithTimeout(c.ctx, 30*time.Second)
 		defer cancel()
-		err := c.command(ctx, wire.OpChatPrompt, wire.ChatPromptArgs{ID: info.ID, Text: next.Text, Images: chatAttachments(next.Images)}, nil)
+		err := c.command(ctx, wire.OpChatPrompt, wire.ChatPromptArgs{ID: info.ID, Text: next.Text, Images: chatAttachments(next.Images), Links: next.Links}, nil)
 		c.mu.Lock()
 		delete(c.sending, info.ID)
 		if err != nil {
@@ -664,6 +674,8 @@ func (c *Chats) sessionInfo(info wire.ChatInfo) protocol.SessionInfo {
 		LastMessageAt: info.LastMessageAt, Preview: info.Preview, Pending: info.Pending, Alive: info.Alive,
 		Error: info.Error, Activity: info.Activity, TurnStarted: info.TurnStarted, Steps: info.Steps,
 		Unread: info.Unread, Temporary: info.Temporary,
+		Parent: info.Parent, Rel: info.Rel, ForkSeq: info.ForkSeq, ForkTurn: info.ForkTurn, ForkMode: info.ForkMode,
+		StartedBy: info.StartedBy, Children: info.Children,
 	}
 	// a chat whose harness is on its way is ready for a message, which waits for it
 	if info.State == wire.ChatStarting {

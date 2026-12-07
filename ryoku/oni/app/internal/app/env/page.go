@@ -58,4 +58,6 @@ const (
 	ViewChanges  = "changes"
 	ViewTasks    = "tasks"
 	ViewActivity = "activity"
+	ViewHistory  = "history"
+	ViewSettings = "settings"
 )

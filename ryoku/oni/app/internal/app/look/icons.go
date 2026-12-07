@@ -15,7 +15,7 @@ var Icon struct {
 	Diff, Graph, Tasks, Activity, Lock, Unlock, Check                *widget.Icon
 	Error, Warning, Fork, Undo, ArrowDown, Key, Link, Play, Filter   *widget.Icon
 	Thought, Steps, File, Remove, FolderOpen, Show, Hide             *widget.Icon
-	Features                                                         *widget.Icon
+	Features, Tune, Minimize                                         *widget.Icon
 	Quote, Goal, Pause, Screen                                       *widget.Icon
 	Teams, Inbox, Routine, Report, Approval, Member, Mail            *widget.Icon
 	Schedule, Spend, Import, Export, Lead                            *widget.Icon
@@ -34,6 +34,8 @@ func init() {
 	Icon.Search = kit.Icon(symbols.Search)
 	Icon.Add = kit.Icon(symbols.Add)
 	Icon.More = kit.Icon(symbols.MoreVert)
+	Icon.Tune = kit.Icon(symbols.Tune)
+	Icon.Minimize = kit.Icon(symbols.Remove)
 	Icon.Close = kit.Icon(symbols.Close)
 	Icon.Back = kit.Icon(symbols.ArrowBack)
 	Icon.Forward = kit.Icon(symbols.ArrowForward)

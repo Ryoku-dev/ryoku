@@ -6,7 +6,6 @@ import (
 
 	"gioui.org/layout"
 
-	"github.com/ryoku-dev/ryoku/docs/lithic/library/go/kit"
 	"ryoku-i18n"
 
 	"ryoku/oni/app/internal/app/env"
@@ -15,21 +14,6 @@ import (
 
 // the licence Ryoni ships under, as its package and NOTICE name it
 const licence = "GPL-3.0"
-
-// models, keys and the local endpoint are the Oni area's; Settings only leads there
-func (p *Page) layoutModels(gtx layout.Context, e *env.Env) layout.Dimensions {
-	th := e.Theme
-	p.oni.Kind, p.oni.Small, p.oni.Label, p.oni.Icon = kit.PlaqueTonal, true, i18n.T("Open"), look.Icon.Forward
-	if p.oni.Clicked(gtx) && e.OpenOni != nil {
-		e.OpenOni("models")
-	}
-	rows := []look.Setting{{
-		Title:   i18n.T("Set up in the Oni area"),
-		Detail:  i18n.T("Models, their keys and the local endpoint other programs use are set up on Oni's Models page; the keys are kept in Kura."),
-		Control: func(gtx layout.Context) layout.Dimensions { return p.oni.Layout(gtx, th.Theme) },
-	}}
-	return group(th, i18n.T("Models and keys"), "", rows, nil)(gtx)
-}
 
 func (p *Page) layoutAbout(gtx layout.Context, e *env.Env) layout.Dimensions {
 	th := e.Theme
@@ -49,6 +33,15 @@ func buildVersion() (version, detail string) {
 		return i18n.T("Development build"), ""
 	}
 	return versionOf(info)
+}
+
+// Version is the build in a few words, as the About row says it.
+func Version() string {
+	info, ok := debug.ReadBuildInfo()
+	if !ok || info.Main.Version == "" || info.Main.Version == "(devel)" {
+		return i18n.T("Development build")
+	}
+	return i18n.Tf("Ryoni %s", strings.TrimPrefix(info.Main.Version, "v"))
 }
 
 func versionOf(info *debug.BuildInfo) (version, detail string) {

@@ -50,8 +50,11 @@ type Snapshot struct {
 	// its chats then, and the preview daemon's sessions only where they are
 	// bound to a project or a team.
 	ChatsLive bool
-	Focus     protocol.UIOpenParams
-	Notices   []protocol.Notice
+	// WorkLive is set while onid answers for Work: Projects and Worktrees
+	// are then the person's own repositories as onid reads them.
+	WorkLive bool
+	Focus    protocol.UIOpenParams
+	Notices  []protocol.Notice
 	// Screens are the agent screens that are up, by session.
 	Screens map[string]protocol.ScreenState
 	// Teams are by name, TeamTasks by id, Approvals newest first, Routines by
@@ -99,10 +102,13 @@ type Store struct {
 	indexes   []protocol.IndexInfo
 	projects  []protocol.ProjectInfo
 	worktrees map[string][]protocol.WorktreeInfo
-	tasks     map[string][]protocol.TaskInfo
-	reviews   map[string][]protocol.ReviewComment
-	progress  map[string]protocol.IndexProgress
-	attached  map[string]*chat.Model
+	// work holds onid's projects and worktrees, shown in place of the
+	// preview daemon's while onid answers for Work
+	work     workState
+	tasks    map[string][]protocol.TaskInfo
+	reviews  map[string][]protocol.ReviewComment
+	progress map[string]protocol.IndexProgress
+	attached map[string]*chat.Model
 	// what a session streamed while the replay that opens it was still on its way
 	arriving      map[string]*arrival
 	focus         protocol.UIOpenParams
@@ -496,6 +502,7 @@ func (s *Store) Snapshot() Snapshot {
 		Indexes:    cloneIndexes(s.indexes),
 		Projects:   cloneProjects(s.projects),
 		Worktrees:  cloneWorktreeMap(s.worktrees),
+		WorkLive:   s.work.live,
 		Tasks:      cloneTaskMap(s.tasks),
 		Reviews:    cloneReviewMap(s.reviews),
 		Progress:   make(map[string]protocol.IndexProgress, len(s.progress)),
@@ -511,6 +518,7 @@ func (s *Store) Snapshot() Snapshot {
 	for id, screen := range s.screens {
 		result.Screens[id] = screen
 	}
+	s.work.snapshotLocked(&result, s.projects)
 	s.teamsState.snapshotLocked(&result)
 	s.memoryState.snapshotLocked(&result)
 	s.localState.snapshotLocked(&result)
@@ -528,7 +536,11 @@ func (s *Store) Snapshot() Snapshot {
 // later worktrees.changed event.
 func (s *Store) SetWorktrees(result protocol.WorktreesResult) {
 	s.mu.Lock()
-	s.worktrees[result.Project] = cloneWorktrees(result.Worktrees)
+	if s.work.live {
+		s.work.setWorktreesLocked(result)
+	} else {
+		s.worktrees[result.Project] = cloneWorktrees(result.Worktrees)
+	}
 	invalidate := s.changedLocked()
 	s.mu.Unlock()
 	if invalidate != nil {

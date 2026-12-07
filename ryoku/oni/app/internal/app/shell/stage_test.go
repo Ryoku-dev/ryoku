@@ -296,6 +296,27 @@ func (s *stage) click(name string) {
 	s.clickAt(at)
 }
 
+// clickBelow presses the control called name that stands lower than y, where a
+// control of the title bar is called the same
+func (s *stage) clickBelow(name string, y int) {
+	s.t.Helper()
+	var found input.SemanticNode
+	ok := false
+	for _, node := range s.nodes() {
+		if nodeName(node) != name || node.Desc.Bounds.Min.Y < y {
+			continue
+		}
+		size, best := node.Desc.Bounds.Size(), found.Desc.Bounds.Size()
+		if !ok || size.X*size.Y < best.X*best.Y {
+			found, ok = node, true
+		}
+	}
+	if !ok {
+		s.t.Fatalf("nothing below %d on screen is called %q; there is: %s", y, name, strings.Join(s.names(), ", "))
+	}
+	s.clickAt(centre(found.Desc.Bounds))
+}
+
 func (s *stage) names() []string {
 	var names []string
 	for _, node := range s.nodes() {
@@ -441,49 +462,5 @@ func TestLongMenusOnTheAppStageScrollAndKeepTheirCurrentItemVisible(t *testing.T
 				t.Fatal("choosing a row left its overlay open")
 			}
 		})
-	}
-}
-
-func TestSettingsSectionPickerKeepsItsLastSectionInsideTheWindow(t *testing.T) {
-	stage := newStage(t, image.Pt(700, 600))
-	stage.open("settings/keys")
-	var anchor image.Rectangle
-	stage.await("the section picker shows Keyboard", func() bool {
-		for _, node := range stage.nodes() {
-			if node.Desc.Class == semantic.Button && node.Desc.Label == "Keyboard" {
-				anchor = node.Desc.Bounds
-				return true
-			}
-		}
-		return false
-	})
-	stage.clickAt(centre(anchor))
-	window := image.Rect(8, 8, stage.size.X-8, stage.size.Y-8)
-	assertRow := func(label string) {
-		t.Helper()
-		for _, node := range stage.nodes() {
-			if node.Desc.Class != semantic.Button || node.Desc.Label != label || node.Desc.Bounds == anchor {
-				continue
-			}
-			if node.Desc.Bounds.Empty() || !node.Desc.Bounds.In(window) || node.Desc.Bounds.Overlaps(anchor) {
-				t.Fatalf("section %q is not contained clear of its opener: row=%v anchor=%v", label, node.Desc.Bounds, anchor)
-			}
-			return
-		}
-		t.Fatalf("section %q is not visible in the open menu", label)
-	}
-	assertRow("Keyboard")
-	stage.press(key.NameEscape, 0)
-	if _, open := stage.shell.environment().Overlays.Top(); open || !stage.shell.settingsDialog.Open {
-		t.Fatal("Escape should close the picker without dismissing Settings")
-	}
-	stage.clickAt(centre(anchor))
-	stage.press(key.NameHome, 0)
-	assertRow("Appearance")
-	stage.press(key.NameEnd, 0)
-	assertRow("About Ryoni")
-	stage.press(key.NameEnter, 0)
-	if _, open := stage.shell.environment().Overlays.Top(); open {
-		t.Fatal("choosing the section left its menu open")
 	}
 }

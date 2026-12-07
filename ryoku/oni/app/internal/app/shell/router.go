@@ -26,10 +26,6 @@ var shortcutKeys = []event.Filter{
 	key.Filter{Name: "3", Required: key.ModShortcut},
 	key.Filter{Name: "4", Required: key.ModShortcut},
 	key.Filter{Name: "5", Required: key.ModShortcut},
-	key.Filter{Name: "6", Required: key.ModShortcut},
-	key.Filter{Name: "7", Required: key.ModShortcut},
-	key.Filter{Name: "8", Required: key.ModShortcut},
-	key.Filter{Name: "9", Required: key.ModShortcut},
 	key.Filter{Name: ",", Required: key.ModShortcut},
 	key.Filter{Name: "\\", Required: key.ModShortcut},
 	key.Filter{Name: "+", Required: key.ModShortcut},
@@ -43,24 +39,16 @@ var shortcutKeys = []event.Filter{
 var escapeKey = key.Filter{Name: key.NameEscape}
 
 var (
-	// the sidebar's destinations in its order, Ctrl 1 to 9 reach the first nine
-	navTabs = []string{
+	// every page the window shows; the rail groups them into places
+	pageTabs = []string{
 		protocol.TabAsk, protocol.TabAgent, protocol.TabProjects, protocol.TabIndex,
 		protocol.TabInbox, protocol.TabTeams, protocol.TabWork, protocol.TabRoutines, protocol.TabDreams,
-		protocol.TabActivity, env.TabOni,
+		protocol.TabActivity, env.TabOni, protocol.TabMemory, protocol.TabLearning, protocol.TabSettings,
 	}
 	teamsTabs = []string{protocol.TabInbox, protocol.TabTeams, protocol.TabDreams, protocol.TabWork, protocol.TabRoutines, protocol.TabActivity}
-	// full pages in the tree's foot
-	standaloneTabs = []string{protocol.TabMemory, protocol.TabLearning, protocol.TabSettings}
 )
 
 func teamsTab(tab string) bool { return slices.Contains(teamsTabs, tab) }
-
-// every page, each draws the dialogs it owns whichever one is shown
-var pageTabs = slices.Concat(navTabs, standaloneTabs)
-
-// they keep the list of the destination they were opened from, and the New plaque goes on speaking for it
-func standaloneTab(tab string) bool { return slices.Contains(standaloneTabs, tab) }
 
 type Place struct {
 	Tab             string
@@ -134,7 +122,9 @@ type Router struct {
 	// the last destination shown, the place the window reopens at
 	last Place
 
-	OnPlace       func(Place)
+	OnPlace func(Place)
+	// OnRail opens a place of the rail by its order, as Ctrl 1 to 5 do
+	OnRail        func(int)
 	OnNew         func()
 	OnToggleFold  func()
 	OnTogglePanel func()
@@ -164,7 +154,7 @@ func (r *Router) Current() Place {
 }
 
 func (r *Router) remember(place Place) {
-	if !standaloneTab(place.Tab) {
+	if placeOf(place) != placeSettings {
 		r.last = place
 	}
 }
@@ -322,8 +312,8 @@ func (r *Router) HandleKeys(gtx layout.Context, overlays *look.Overlays) {
 			r.OnToggleFold()
 		case e.Name == "\\" && shortcut && r.OnTogglePanel != nil:
 			r.OnTogglePanel()
-		case shortcut && e.Name >= "1" && e.Name <= "9":
-			r.Navigate(navTabs[e.Name[0]-'1'], "")
+		case shortcut && e.Name >= "1" && e.Name <= "5" && r.OnRail != nil:
+			r.OnRail(int(e.Name[0] - '1'))
 		case e.Name == "," && shortcut:
 			r.Navigate(protocol.TabSettings, "")
 		case (e.Name == "+" || e.Name == "=") && shortcut && r.OnZoom != nil:
@@ -342,6 +332,4 @@ func (r *Router) HandleKeys(gtx layout.Context, overlays *look.Overlays) {
 	}
 }
 
-func validTab(tab string) bool {
-	return standaloneTab(tab) || slices.Contains(navTabs, tab)
-}
+func validTab(tab string) bool { return slices.Contains(pageTabs, tab) }

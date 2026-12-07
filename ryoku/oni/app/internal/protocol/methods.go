@@ -94,6 +94,7 @@ const (
 	MWorktreesSetup         = "worktrees.setup"
 	MWorktreesTrust         = "worktrees.trust"
 	MWorktreesPorts         = "worktrees.ports"
+	MWorktreesLocate        = "worktrees.locate"
 
 	MGitStatus       = "git.status"
 	MGitLog          = "git.log"
@@ -115,6 +116,7 @@ const (
 	MGitRebase       = "git.rebase"
 	MGitAbort        = "git.abort"
 	MGitContinue     = "git.continue"
+	MGitBranches     = "git.branches"
 
 	MReviewList    = "review.list"
 	MReviewAdd     = "review.add"
@@ -376,8 +378,9 @@ var Methods = []Method{
 	m(MWorktreesSetup, WorktreeSetupParams{}, SetupResult{}, "Show a worktree's setup; run it when it never ran or on rerun."),
 	m(MWorktreesTrust, TrustParams{}, SetupResult{}, "Trust a repository setup script and run it."),
 	m(MWorktreesPorts, WorktreeRef{}, PortsResult{}, "Ports listened on by processes in a worktree."),
+	m(MWorktreesLocate, WorktreeRef{}, WorktreeLocateResult{}, "The project and worktree holding a folder."),
 
-	m(MGitStatus, WorktreeRef{}, GitStatusResult{}, "A worktree's status and changed files."),
+	m(MGitStatus, GitStatusParams{}, GitStatusResult{}, "A worktree's status and changed files, uncommitted or since a base."),
 	m(MGitLog, GitLogParams{}, GitLogResult{}, "One page of the commit graph."),
 	m(MGitShow, GitCommitParams{}, GitCommitDetail{}, "One commit with its files."),
 	m(MGitDiff, DiffParams{}, DiffResult{}, "A diff with hunks and line numbers."),
@@ -390,13 +393,14 @@ var Methods = []Method{
 	m(MGitPull, WorktreeRef{}, GitOpResult{}, "Fast-forward a worktree's branch from its upstream."),
 	m(MGitBranchCreate, GitRefParams{}, GitOpResult{}, "Create a branch at a commit."),
 	m(MGitBranchDelete, GitRefParams{}, GitOpResult{}, "Delete a branch."),
-	m(MGitCheckout, GitRefParams{}, GitOpResult{}, "Switch a worktree to a branch or commit."),
+	m(MGitCheckout, GitRefParams{}, GitOpResult{}, "Switch a worktree to a branch or commit, or to a new branch with create."),
 	m(MGitMerge, GitApplyParams{}, GitOpResult{}, "Merge a ref into a worktree."),
 	m(MGitCherryPick, GitApplyParams{}, GitOpResult{}, "Cherry-pick commits into a worktree."),
 	m(MGitRevert, GitApplyParams{}, GitOpResult{}, "Revert commits in a worktree."),
 	m(MGitRebase, GitApplyParams{}, GitOpResult{}, "Rebase a worktree's branch onto a ref."),
 	m(MGitAbort, WorktreeRef{}, GitOpResult{}, "Abort the operation in progress."),
 	m(MGitContinue, WorktreeRef{}, GitOpResult{}, "Continue the operation in progress."),
+	m(MGitBranches, GitBranchesParams{}, GitBranchesResult{}, "A worktree's branches, local and remote."),
 
 	m(MReviewList, WorktreeRef{}, ReviewResult{}, "A worktree's review comments."),
 	m(MReviewAdd, ReviewAddParams{}, ReviewComment{}, "Pin a comment to a diff line."),

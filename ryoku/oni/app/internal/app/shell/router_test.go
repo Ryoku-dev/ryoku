@@ -2,6 +2,7 @@ package shell
 
 import (
 	"image"
+	"slices"
 	"testing"
 	"time"
 
@@ -118,6 +119,8 @@ func TestShortcutsReachTheirActions(t *testing.T) {
 	router.OnToggleFold = func() { foldCount++ }
 	router.OnTogglePanel = func() { panelCount++ }
 	router.OnZoom = func(delta int) { zoom = delta }
+	var rail []int
+	router.OnRail = func(index int) { rail = append(rail, index) }
 	board := newKeyboard(router)
 
 	board.press("K", key.ModShortcut)
@@ -141,14 +144,12 @@ func TestShortcutsReachTheirActions(t *testing.T) {
 	if newCount != 1 || foldCount != 1 || panelCount != 1 {
 		t.Fatalf("shortcut callbacks = new %d, fold %d, panel %d", newCount, foldCount, panelCount)
 	}
-	for index, tab := range []string{
-		protocol.TabAsk, protocol.TabAgent, protocol.TabProjects, protocol.TabIndex,
-		protocol.TabInbox, protocol.TabTeams, protocol.TabWork, protocol.TabRoutines, protocol.TabDreams,
-	} {
+	// Ctrl 1 to 5 open the rail's five places in its order
+	for index := range placeCount - 1 {
 		board.press(key.Name('1'+rune(index)), key.ModShortcut)
-		if router.Tab != tab {
-			t.Fatalf("Ctrl %d tab = %q, want %q", index+1, router.Tab, tab)
-		}
+	}
+	if !slices.Equal(rail, []int{0, 1, 2, 3, 4}) {
+		t.Fatalf("Ctrl 1 to 5 opened rail places %v", rail)
 	}
 	board.press(",", key.ModShortcut)
 	if router.Tab != protocol.TabSettings {

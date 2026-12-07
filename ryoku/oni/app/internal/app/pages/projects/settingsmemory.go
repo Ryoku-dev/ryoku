@@ -1,6 +1,7 @@
 package projects
 
 import (
+	"encoding/json"
 	"strings"
 
 	"gioui.org/layout"
@@ -15,7 +16,7 @@ import (
 
 var projectMemoryValues = [...]string{protocol.ProjectMemoryShared, protocol.ProjectMemoryKept}
 
-// unlike the rest of the dialog this saves the moment it is picked, as ux asks for project memory
+// where a project's memory goes; it saves the moment it is picked
 type projectMemory struct {
 	mode kit.Segmented
 	// a pick shows at once and stays until the daemon agrees
@@ -24,14 +25,8 @@ type projectMemory struct {
 	open   kit.Plaque
 }
 
-func (m *projectMemory) layout(gtx layout.Context, e *env.Env, d *settingsDialog) layout.Dimensions {
+func (m *projectMemory) layout(gtx layout.Context, e *env.Env, info protocol.ProjectInfo) layout.Dimensions {
 	th := e.Theme
-	info := d.project
-	for _, project := range e.Snapshot().Projects {
-		if project.ID == info.ID {
-			info = project
-		}
-	}
 	stored := info.Settings.Memory
 	if !m.filled || stored != m.seen {
 		m.seen, m.filled = stored, true
@@ -41,7 +36,6 @@ func (m *projectMemory) layout(gtx layout.Context, e *env.Env, d *settingsDialog
 	scope, count := projectScope(e, info.Name)
 	m.open.Kind, m.open.Small, m.open.Label = kit.PlaqueQuiet, true, i18n.T("Open")
 	if m.open.Clicked(gtx) && scope != "" {
-		d.dialog.Dismiss(gtx)
 		e.OpenMemory(env.MemoryPlace{Filter: env.MemoryProjects, Scope: scope})
 	}
 	detail := i18n.T("Ask and sessions here use what Ryoni knows about you, and what it learns here can help elsewhere.")
@@ -53,8 +47,6 @@ func (m *projectMemory) layout(gtx layout.Context, e *env.Env, d *settingsDialog
 		held = memoriesAbout(count, info.Name)
 	}
 	children := []layout.FlexChild{
-		layout.Rigid(kit.Text(th.Theme, th.T.Section, th.R.Fg, i18n.T("Memory"))),
-		layout.Rigid(layout.Spacer{Height: th.Sp.S2}.Layout),
 		layout.Rigid(kit.Text(th.Theme, th.T.Label, th.R.Fg, i18n.T("Project memory"))),
 		layout.Rigid(layout.Spacer{Height: th.Sp.S1}.Layout),
 		layout.Rigid(func(gtx layout.Context) layout.Dimensions {
@@ -92,6 +84,11 @@ func (m *projectMemory) save(e *env.Env, project, value string) {
 			e.Notify(err.Error())
 		}
 	})
+}
+
+func rawPatch(value any) json.RawMessage {
+	raw, _ := json.Marshal(value)
+	return raw
 }
 
 func projectMemoryIndex(value string) int {

@@ -37,7 +37,9 @@ func (s *stage) teamSkillsOff(id string) []string {
 // Settings, Skills turns a set off for every model, reads a skill in the side panel and copies a missing command's install line
 func TestSettingsSkillsTurnsASetOffReadsASkillAndCopiesTheInstall(t *testing.T) {
 	stage := newStage(t, image.Pt(1440, 900))
+	// Knowledge's Skills tab in Settings
 	stage.open("settings")
+	stage.click("Knowledge")
 	stage.click("Skills")
 	stage.await("the sets arrive", func() bool { _, ok := stage.named("Superpowers for every model"); return ok })
 

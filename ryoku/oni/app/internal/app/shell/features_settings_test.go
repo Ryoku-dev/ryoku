@@ -35,14 +35,13 @@ func (s *stage) wantFeatures(enabled ...string) {
 	}
 }
 
-// Reach the control by scrolling the active category through the input router.
+// Reach the control by scrolling the open section through the input router.
 func (s *stage) scrollToFeatureControl(name string) {
 	s.t.Helper()
-	close, ok := s.named("Close settings")
-	if !ok {
+	if s.shell.router.Tab != protocol.TabSettings {
 		s.t.Fatal("Settings is not open")
 	}
-	top, bottom := close.Desc.Bounds.Max.Y+32, s.size.Y-close.Desc.Bounds.Min.Y-16
+	top, bottom := s.size.Y/6, s.size.Y-32
 	for range 120 {
 		scroll := float32(40)
 		if node, ok := s.named(name); ok {
@@ -64,16 +63,22 @@ func (s *stage) scrollToFeatureControl(name string) {
 	s.t.Fatalf("could not scroll to %q; on screen: %v", name, s.names())
 }
 
-func TestFeaturesSettingsRouteOpensFromDemoStartupAndUIFocus(t *testing.T) {
+// The Features section went away; its old route still lands, on Learning's
+// list of what Ryoni learns, from the demo route, at startup and from ui.open.
+func TestTheOldFeaturesRouteLandsOnWhatRyoniLearns(t *testing.T) {
+	want := func(t *testing.T, stage *stage, how string) {
+		t.Helper()
+		if place := stage.shell.router.Current(); place.Tab != protocol.TabSettings || place.SettingsSection != "learn" {
+			t.Fatalf("%s opened %#v, want settings/learn", how, place)
+		}
+		if _, shown := stage.named("Learn skills from its work"); !shown {
+			t.Fatalf("%s did not show what Ryoni learns; on screen: %v", how, stage.names())
+		}
+	}
 	t.Run("demo route", func(t *testing.T) {
 		stage := newStage(t, image.Pt(1440, 900))
 		stage.open("settings/features")
-		if place := stage.shell.router.Current(); place.Tab != protocol.TabSettings || place.SettingsSection != "features" {
-			t.Fatalf("demo route opened %#v, want settings/features", place)
-		}
-		if _, shown := stage.named("0 of 24 on"); !shown {
-			t.Fatalf("the demo route did not show Features; on screen: %v", stage.names())
-		}
+		want(t, stage, "the demo route")
 		stage.wantFeatures()
 	})
 	t.Run("startup", func(t *testing.T) {
@@ -81,12 +86,7 @@ func TestFeaturesSettingsRouteOpensFromDemoStartupAndUIFocus(t *testing.T) {
 		stage.shell = newShell(stage.runtime, Options{Route: protocol.TabSettings, SettingsSection: "features"})
 		stage.frame()
 		stage.settle()
-		if place := stage.shell.router.Current(); place.Tab != protocol.TabSettings || place.SettingsSection != "features" {
-			t.Fatalf("startup opened %#v, want settings/features", place)
-		}
-		if _, shown := stage.named("0 of 24 on"); !shown {
-			t.Fatalf("startup lost the Features section after its first frame; on screen: %v", stage.names())
-		}
+		want(t, stage, "startup")
 	})
 	t.Run("running app", func(t *testing.T) {
 		stage := newStage(t, image.Pt(1440, 900))
@@ -100,12 +100,7 @@ func TestFeaturesSettingsRouteOpensFromDemoStartupAndUIFocus(t *testing.T) {
 		}
 		stage.frame()
 		stage.settle()
-		if place := stage.shell.router.Current(); place.Tab != protocol.TabSettings || place.SettingsSection != "features" {
-			t.Fatalf("ui.open focus opened %#v, want settings/features", place)
-		}
-		if _, shown := stage.named("0 of 24 on"); !shown {
-			t.Fatalf("ui.open focus did not show Features; on screen: %v", stage.names())
-		}
+		want(t, stage, "ui.open focus")
 	})
 }
 
@@ -118,19 +113,15 @@ func TestCompareModelsSwitchChangesTheDaemonAndAnswerSurface(t *testing.T) {
 		t.Fatal("an answer offers Compare while Compare models is off")
 	}
 
-	stage.open("settings/features")
+	stage.open("settings/chats")
 	stage.scrollToFeatureControl("Compare models")
 	stage.click("Compare models")
 	stage.await("Compare models reaches settings.features.compare", func() bool { return stage.settings().Features["compare"] })
 	stage.wantFeatures("compare")
-	stage.open("settings/features")
-	if _, shown := stage.named("1 of 24 on"); !shown {
-		t.Fatalf("the feature count did not follow the switch; on screen: %v", stage.names())
-	}
 
 	stage.open(answer)
 	stage.await("Compare appears on the answer", func() bool { _, shown := stage.named("Compare"); return shown })
-	stage.open("settings/features")
+	stage.open("settings/chats")
 	stage.scrollToFeatureControl("Compare models")
 	stage.click("Compare models")
 	stage.await("Compare models turns off again", func() bool { return !stage.settings().Features["compare"] })
@@ -141,40 +132,9 @@ func TestCompareModelsSwitchChangesTheDaemonAndAnswerSurface(t *testing.T) {
 	}
 }
 
-func TestFeatureBulkButtonsChangeAllTwentyFourFeatures(t *testing.T) {
-	stage := newStage(t, image.Pt(1440, 900))
-	stage.open("settings/features")
-	stage.wantFeatures()
-	stage.click("Turn all on")
-	stage.await("all twenty-four optional features turn on", func() bool {
-		for _, id := range discoverableFeatureIDs {
-			if !stage.settings().Features[id] {
-				return false
-			}
-		}
-		return true
-	})
-	stage.wantFeatures(discoverableFeatureIDs...)
-	if _, shown := stage.named("24 of 24 on"); !shown {
-		t.Fatalf("the count does not show every feature on; on screen: %v", stage.names())
-	}
-	stage.click("Turn all off")
-	stage.await("all twenty-four optional features turn off", func() bool {
-		for _, id := range discoverableFeatureIDs {
-			if stage.settings().Features[id] {
-				return false
-			}
-		}
-		return true
-	})
-	stage.wantFeatures()
-	if _, shown := stage.named("0 of 24 on"); !shown {
-		t.Fatalf("the count does not show every feature off; on screen: %v", stage.names())
-	}
-}
 func TestLearningFeatureSwitchesPersistIndependently(t *testing.T) {
 	stage := newStage(t, image.Pt(1440, 900))
-	stage.open("settings/features")
+	stage.open("settings/learn")
 	for _, feature := range []struct{ id, name string }{
 		{protocol.FeatureAutolearn, "Learn skills from its work"},
 		{protocol.FeatureDecisions, "Remember project decisions"},

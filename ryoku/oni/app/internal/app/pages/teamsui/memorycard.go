@@ -1,9 +1,11 @@
 package teamsui
 
 import (
+	"image"
 	"strings"
 
 	"gioui.org/layout"
+	"gioui.org/op"
 
 	"github.com/ryoku-dev/ryoku/docs/lithic/library/go/kit"
 	"github.com/ryoku-dev/ryoku/docs/lithic/library/go/palette"
@@ -39,14 +41,17 @@ func (card *needCard) suggestionRow(id string) *suggestionRow {
 func (c *NeedCards) memoryField(gtx layout.Context, e *env.Env, snapshot state.Snapshot, card *needCard, need Need, gold bool) []layout.FlexChild {
 	th := e.Theme
 	first := need.Memories[0]
-	children := []layout.FlexChild{
-		layout.Rigid(claimRow(th, palette.Attention, i18n.T("Needs you"), look.Ago(gtx.Now, need.At))),
-		layout.Rigid(layout.Spacer{Height: th.Sp.S1}.Layout),
-		layout.Rigid(look.Paragraph(th, th.T.Detail, th.R.Fg2, SuggestedBy(snapshot, first))),
-		layout.Rigid(layout.Spacer{Height: th.Sp.S2}.Layout),
+	var children []layout.FlexChild
+	if !c.Bare {
+		children = []layout.FlexChild{
+			layout.Rigid(claimRow(th, palette.Attention, i18n.T("Needs you"), look.Ago(gtx.Now, need.At))),
+			layout.Rigid(layout.Spacer{Height: th.Sp.S1}.Layout),
+			layout.Rigid(look.Paragraph(th, th.T.Detail, th.R.Fg2, SuggestedBy(snapshot, first))),
+			layout.Rigid(layout.Spacer{Height: th.Sp.S2}.Layout),
+		}
 	}
 	if len(need.Memories) == 1 {
-		children = append(children, c.oneSuggestion(e, card, need)...)
+		children = append(children, c.oneSuggestion(gtx, e, card, need)...)
 	} else {
 		children = append(children, c.severalSuggestions(gtx, e, snapshot, card, need)...)
 	}
@@ -59,8 +64,10 @@ func (c *NeedCards) memoryField(gtx layout.Context, e *env.Env, snapshot state.S
 			}),
 		)
 	}
+	if len(children) > 0 {
+		children = append(children, layout.Rigid(layout.Spacer{Height: th.Sp.S3}.Layout))
+	}
 	return append(children,
-		layout.Rigid(layout.Spacer{Height: th.Sp.S3}.Layout),
 		layout.Rigid(func(gtx layout.Context) layout.Dimensions {
 			plaques := c.memoryPlaques(gtx, e, card, need, gold)
 			return look.Flow{Gap: 8, LineGap: 8}.Layout(gtx, len(plaques), func(gtx layout.Context, index int) layout.Dimensions {
@@ -85,13 +92,32 @@ func layoutFact(th *look.Theme, memory protocol.Memory) layout.Widget {
 	}
 }
 
-func (c *NeedCards) oneSuggestion(e *env.Env, card *needCard, need Need) []layout.FlexChild {
+func (c *NeedCards) oneSuggestion(gtx layout.Context, e *env.Env, card *needCard, need Need) []layout.FlexChild {
 	th := e.Theme
 	if card.editing {
 		card.note.Label = i18n.T("Memory")
 		return []layout.FlexChild{layout.Rigid(func(gtx layout.Context) layout.Dimensions { return card.note.Layout(gtx, th.Theme) })}
 	}
-	return []layout.FlexChild{layout.Rigid(layoutFact(th, need.Memories[0]))}
+	memory := need.Memories[0]
+	if c.Bare && !c.headCuts(gtx, th, env.PlainMemory(memory.Text)) {
+		// the card's head already says the fact in full; this says where it would be kept
+		return []layout.FlexChild{layout.Rigid(kit.Text(th.Theme, th.T.Caption, th.R.Fg3, memory.ScopeName))}
+	}
+	return []layout.FlexChild{layout.Rigid(layoutFact(th, memory))}
+}
+
+// headCuts says whether the head of the card a bare need stands in cuts the
+// text short, so the body must say it in full: the head holds one line of
+// HeadWidth pixels.
+func (c *NeedCards) headCuts(gtx layout.Context, th *look.Theme, text string) bool {
+	height := func(lines int) int {
+		macro := op.Record(gtx.Ops)
+		gtx.Constraints = layout.Constraints{Max: image.Pt(max(1, c.HeadWidth), 1<<16)}
+		dims := kit.Label{Style: th.T.Row, Color: th.R.Fg, MaxLines: lines}.Layout(gtx, th.Theme, text)
+		macro.Stop()
+		return dims.Size.Y
+	}
+	return height(0) > height(1)
 }
 
 func (c *NeedCards) severalSuggestions(gtx layout.Context, e *env.Env, snapshot state.Snapshot, card *needCard, need Need) []layout.FlexChild {
@@ -102,10 +128,11 @@ func (c *NeedCards) severalSuggestions(gtx layout.Context, e *env.Env, snapshot 
 	if long && !card.all {
 		shown = waiting[:suggestionRows]
 	}
-	children := []layout.FlexChild{
-		layout.Rigid(look.Paragraph(th, th.T.Title, th.R.Fg, i18n.Tf("%d suggestions from %s", len(waiting), SuggestedFrom(snapshot, need.Memories[0])))),
+	var children []layout.FlexChild
+	if !c.Bare {
+		children = append(children, layout.Rigid(look.Paragraph(th, th.T.Title, th.R.Fg, i18n.Tf("%d suggestions from %s", len(waiting), SuggestedFrom(snapshot, need.Memories[0])))))
 	}
-	for _, memory := range shown {
+	for index, memory := range shown {
 		row := card.suggestionRow(memory.ID)
 		row.keep.Kind, row.keep.Small, row.keep.Label = kit.PlaqueTonal, true, i18n.T("Keep")
 		row.dismiss.Kind, row.dismiss.Small, row.dismiss.Label = kit.PlaqueQuiet, true, i18n.T("Dismiss")
@@ -115,8 +142,10 @@ func (c *NeedCards) severalSuggestions(gtx layout.Context, e *env.Env, snapshot 
 		if row.dismiss.Clicked(gtx) {
 			c.answerOne(e, card, memory, false)
 		}
+		if index > 0 || !c.Bare {
+			children = append(children, layout.Rigid(layout.Spacer{Height: th.Sp.S3}.Layout))
+		}
 		children = append(children,
-			layout.Rigid(layout.Spacer{Height: th.Sp.S3}.Layout),
 			layout.Rigid(func(gtx layout.Context) layout.Dimensions {
 				gtx.Constraints.Min.X = gtx.Constraints.Max.X
 				return layout.Flex{Axis: layout.Horizontal, Alignment: layout.Start}.Layout(gtx,

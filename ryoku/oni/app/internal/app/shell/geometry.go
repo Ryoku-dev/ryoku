@@ -1,9 +1,13 @@
 package shell
 
-import "ryoku/oni/app/internal/app/look"
+import (
+	"gioui.org/unit"
+
+	"ryoku/oni/app/internal/app/look"
+)
 
 // docks only while the content keeps its minimum width, otherwise it's raised as a sheet
-func panelDockEligible(widthDP float32, class look.Class, folded bool) bool {
+func panelDockEligible(widthDP float32, class look.Class, folded, list bool, panel unit.Dp) bool {
 	var sidebar float32
 	switch class {
 	case look.Expanded:
@@ -16,5 +20,8 @@ func panelDockEligible(widthDP float32, class look.Class, folded bool) bool {
 	default:
 		return false
 	}
-	return widthDP-sidebar-float32(look.Panel)-2*float32(look.Margin)-2*float32(look.Gap) >= float32(look.ContentMinWithPanel)
+	if list {
+		sidebar += float32(ListPane) + float32(look.Gap)
+	}
+	return widthDP-sidebar-float32(panel)-2*float32(look.Gap) >= float32(look.ContentMinWithPanel)
 }

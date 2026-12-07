@@ -79,7 +79,7 @@ func (t *tile) clicked(gtx layout.Context) bool {
 
 // tileHeight is the plaque's height in dp, with and without its spec strip.
 const (
-	tileHeight        = 118
+	tileHeight        = 108
 	tileHeightCompact = 96
 )
 
@@ -87,7 +87,7 @@ const (
 // offers a next step, in dp: the step's plaque takes the strip's place and
 // a plaque without a strip makes room for it.
 const (
-	tileStep        = 14
+	tileStep        = 24
 	tileStepCompact = 38
 )
 

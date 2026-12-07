@@ -31,6 +31,12 @@ const detailLines = 8
 type NeedCards struct {
 	Task  string
 	Quiet bool // another action on the page owns its one gold plaque
+	// Bare says the card stands in a card that already names what asks and
+	// says when: no slab of its own, no claim word, no repeated title
+	Bare bool
+	// HeadWidth is the width in pixels of the line the outer card's head says
+	// its title in; a bare card says in full what that line cuts short
+	HeadWidth int
 
 	cards   map[string]*needCard
 	answers map[string]answer
@@ -187,7 +193,8 @@ func (c *NeedCards) Layout(gtx layout.Context, e *env.Env, need Need) layout.Dim
 func (c *NeedCards) layoutTablet(gtx layout.Context, e *env.Env, card *needCard, need Need) layout.Dimensions {
 	th := e.Theme
 	snapshot := e.Snapshot()
-	gold := NeedKey(need) == c.urgent && !c.Quiet
+	// inside a card the likely answer is the one filled plaque; elsewhere only the oldest need holds the gold
+	gold := c.Bare || NeedKey(need) == c.urgent && !c.Quiet
 	tone := palette.Attention
 	var children []layout.FlexChild
 	switch {
@@ -205,7 +212,9 @@ func (c *NeedCards) layoutTablet(gtx layout.Context, e *env.Env, card *needCard,
 		return layout.Flex{Axis: layout.Vertical}.Layout(gtx, children...)
 	}
 	var dimensions layout.Dimensions
-	if NeedKey(need) == c.urgent {
+	if c.Bare {
+		dimensions = body(gtx)
+	} else if NeedKey(need) == c.urgent {
 		dimensions = HeroSlab(gtx, th, tone, body)
 	} else {
 		dimensions = NotchedSlab(gtx, th, tone, th.Sp.S4, body)
@@ -374,11 +383,16 @@ func (c *NeedCards) blockedField(gtx layout.Context, e *env.Env, snapshot state.
 	if c.Task != task.ID {
 		plaques = append(plaques, &card.open)
 	}
-	return []layout.FlexChild{
-		layout.Rigid(claimRow(th, tone, word, look.Ago(gtx.Now, task.Updated))),
-		layout.Rigid(layout.Spacer{Height: th.Sp.S2}.Layout),
-		layout.Rigid(look.Paragraph(th, th.T.Title, th.R.Fg, task.Title)),
-		layout.Rigid(layout.Spacer{Height: th.Sp.S2}.Layout),
+	var lead []layout.FlexChild
+	if !c.Bare {
+		lead = []layout.FlexChild{
+			layout.Rigid(claimRow(th, tone, word, look.Ago(gtx.Now, task.Updated))),
+			layout.Rigid(layout.Spacer{Height: th.Sp.S2}.Layout),
+			layout.Rigid(look.Paragraph(th, th.T.Title, th.R.Fg, task.Title)),
+			layout.Rigid(layout.Spacer{Height: th.Sp.S2}.Layout),
+		}
+	}
+	return append(lead, []layout.FlexChild{
 		layout.Rigid(look.Paragraph(th, th.T.Proof, th.R.Fg2, reason)),
 		layout.Rigid(layout.Spacer{Height: th.Sp.S2}.Layout),
 		layout.Rigid(func(gtx layout.Context) layout.Dimensions {
@@ -390,7 +404,7 @@ func (c *NeedCards) blockedField(gtx layout.Context, e *env.Env, snapshot state.
 				return plaques[index].Layout(gtx, th.Theme)
 			})
 		}),
-	}
+	}...)
 }
 
 // the claim word in its tone's ink, the notch already marks the corner

@@ -143,6 +143,9 @@ type turnAction struct {
 }
 
 func (state *viewState) layoutTurnActions(gtx layout.Context, th *look.Theme, block blockContext, key string) layout.Dimensions {
+	if state.thread.Harness != "" {
+		return state.layoutThreadActions(gtx, th, block, key)
+	}
 	number := block.row.turn.number
 	actions := []turnAction{{look.Icon.Copy, i18n.T("Copy answer"), Action{Kind: ActCopy, Value: answerText(block.model, block.index)}}}
 	switch {
@@ -170,6 +173,13 @@ func (state *viewState) layoutTurnActions(gtx layout.Context, th *look.Theme, bl
 			return dimensions
 		}))
 	}
+	children = append(children, state.layoutTurnPlaques(gtx, th, block, key)...)
+	return layout.Flex{Axis: layout.Horizontal, Alignment: layout.Middle}.Layout(gtx, children...)
+}
+
+// the plaques beside a turn's icons: Compare and Share for a question, and the rule that says an answer was wrong
+func (state *viewState) layoutTurnPlaques(gtx layout.Context, th *look.Theme, block blockContext, key string) []layout.FlexChild {
+	var children []layout.FlexChild
 	addPlaque := func(label, id string, action func()) {
 		children = append(children,
 			layout.Rigid(layout.Spacer{Width: th.Sp.S2}.Layout),
@@ -193,7 +203,7 @@ func (state *viewState) layoutTurnActions(gtx layout.Context, th *look.Theme, bl
 			}
 		})
 	}
-	return layout.Flex{Axis: layout.Horizontal, Alignment: layout.Middle}.Layout(gtx, children...)
+	return children
 }
 
 func answerText(model *modelState, index int) string {

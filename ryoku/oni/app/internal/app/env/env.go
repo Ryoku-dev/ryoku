@@ -234,12 +234,12 @@ func (e *Env) Submit(id string, busy bool, submission chat.Submission) {
 		images[index] = protocol.Attachment{Path: path}
 	}
 	if busy && !submission.Steer {
-		e.Call(protocol.MSessionQueue, protocol.QueueParams{ID: id, Text: submission.Text, Images: images}, new(protocol.SessionInfo), report)
+		e.Call(protocol.MSessionQueue, protocol.QueueParams{ID: id, Text: submission.Text, Images: images, Links: submission.Links}, new(protocol.SessionInfo), report)
 		return
 	}
 	method := protocol.MSessionPrompt
 	if submission.Steer {
 		method = protocol.MSessionSteer
 	}
-	e.Call(method, protocol.PromptParams{ID: id, Text: submission.Text, Images: images}, new(protocol.PromptResult), report)
+	e.Call(method, protocol.PromptParams{ID: id, Text: submission.Text, Images: images, Links: submission.Links}, new(protocol.PromptResult), report)
 }

@@ -26,8 +26,10 @@ type Client struct {
 	wake    chan struct{}
 	watchMu sync.Mutex
 	watches map[string]int
-	// chats, when set, serves the session methods of onid's chats
+	// chats, when set, serves the session methods of onid's chats, and
+	// work the work methods of the projects onid reads
 	chats *Chats
+	work  *Work
 }
 
 // NewOptions starts a client with caller-selected dial options for demos and tests.
@@ -71,6 +73,9 @@ func (c *Client) Call(ctx context.Context, method string, params, result any) er
 	if chats := c.Chats(); chats != nil && chats.Serves(method, params) {
 		return chats.Call(ctx, method, params, result)
 	}
+	if work := c.Work(); work != nil && work.Serves(ctx, method) {
+		return work.Call(ctx, method, params, result)
+	}
 	c.mu.RLock()
 	current := c.current
 	c.mu.RUnlock()
@@ -103,8 +108,18 @@ func (c *Client) Attach(ctx context.Context, id string) error {
 // SetChats hands the session methods of onid's chats to chats.
 func (c *Client) SetChats(chats *Chats) {
 	c.mu.Lock()
-	c.chats = chats
+	c.chats, c.work = chats, nil
+	if chats != nil {
+		c.work = NewWork(chats, c.store)
+	}
 	c.mu.Unlock()
+}
+
+// Work maps the work methods onto onid, nil when the window has no chats link.
+func (c *Client) Work() *Work {
+	c.mu.RLock()
+	defer c.mu.RUnlock()
+	return c.work
 }
 
 // Chats is the link to onid's chats, nil when the window has none.

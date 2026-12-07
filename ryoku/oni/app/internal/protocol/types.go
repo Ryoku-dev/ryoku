@@ -177,6 +177,9 @@ type PromptParams struct {
 	// question: it runs in the background, its output shows as it comes, and
 	// Ask answers from it.
 	Run string `json:"run,omitempty"`
+	// Links name other chats, at most LinksMax, whose summaries go with the
+	// message; only a chat on onid takes them.
+	Links []string `json:"links,omitempty"`
 }
 
 // PromptResult names the turn that started.

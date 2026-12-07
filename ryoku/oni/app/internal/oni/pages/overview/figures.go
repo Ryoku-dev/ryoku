@@ -28,7 +28,7 @@ type figure struct {
 // figures are the range's six totals in large mono, each counting to its
 // value when the reading changes.
 type figures struct {
-	rolls [6]widgets.Rolling
+	rolls [4]widgets.Rolling
 }
 
 func whole(v float64) string { return grouped(int64(v + .5)) }
@@ -42,32 +42,29 @@ func millis(v float64) string {
 	return fmt.Sprintf("%.0f ms", v)
 }
 
-// figuresOf reads the six totals out of a reading and the recent rows.
-func figuresOf(r reading, rec recent) [6]figure {
+// figuresOf reads the four totals out of a reading and the recent rows.
+func figuresOf(r reading, rec recent) [4]figure {
 	in := r.tokensIn()
 	cached := 0.0
 	if in > 0 {
 		cached = 100 * float64(r.totals.CacheRead) / float64(in)
 	}
-	first := figure{label: i18n.T("First token"), value: float64(rec.medianMs), write: millis, note: i18n.Tf("median of the last %d", rec.rows)}
-	if rec.rows == 0 {
-		first.none, first.note = true, i18n.T("no recent request")
+	first := i18n.T("no recent request")
+	if rec.rows > 0 {
+		first = i18n.Tf("%s to first", millis(float64(rec.medianMs)))
 	}
-	return [6]figure{
-		{label: i18n.T("Requests"), value: float64(r.totals.Requests), write: whole},
-		{label: i18n.T("Tokens in"), value: float64(in), write: widgets.Compact},
-		{label: i18n.T("Tokens out"), value: float64(r.totals.Output), write: widgets.Compact},
-		{label: i18n.T("Cached"), value: cached, write: percent, note: i18n.T("of tokens in")},
+	return [4]figure{
+		{label: i18n.T("Requests"), value: float64(r.totals.Requests), write: whole, note: i18n.Tf("%s failed", grouped(r.totals.Failures))},
+		{label: i18n.T("Tokens in"), value: float64(in), write: widgets.Compact, note: i18n.Tf("%s cached", percent(cached))},
+		{label: i18n.T("Tokens out"), value: float64(r.totals.Output), write: widgets.Compact, note: first},
 		{label: i18n.T("Saved"), value: float64(r.totals.Saved), write: widgets.Compact, note: i18n.T("an estimate")},
-		first,
 	}
 }
 
-// figureHeight is one cell's height in dp.
 const figureHeight = 68
 
 // layout sets the figures in a grid of the given columns.
-func (f *figures) layout(gtx layout.Context, th *theme.Theme, list [6]figure, columns int) layout.Dimensions {
+func (f *figures) layout(gtx layout.Context, th *theme.Theme, list [4]figure, columns int) layout.Dimensions {
 	width := gtx.Constraints.Max.X
 	gap := gtx.Dp(th.Sp.S4)
 	cell := (width - gap*(columns-1)) / columns

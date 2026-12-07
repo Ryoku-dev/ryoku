@@ -82,6 +82,7 @@ func (d *Daemon) seedChats(b *chatBook) {
 		d.emit(b, ch, step.kind, step.data, at.Add(time.Duration(i)*time.Second))
 	}
 	b.chats[ch.info.ID] = ch
+	d.seedThreads(b)
 }
 
 // chatStep is one event of the scripted turn and the paces before it.

@@ -25,6 +25,18 @@ import (
 // display-rate frames per mark.
 const workingStep = 75 * time.Millisecond
 
+// WorkingPhase is a looping zero-to-one phase on the shared working clock:
+// a sweep that moves while work runs costs one low-rate frame, as the seal
+// does, and not a frame per display refresh.
+func WorkingPhase(gtx layout.Context, period time.Duration) float32 {
+	if anim.Reduced() || period <= 0 {
+		return 0
+	}
+	tick := gtx.Now.Truncate(workingStep)
+	gtx.Execute(op.InvalidateCmd{At: tick.Add(workingStep)})
+	return float32(tick.UnixNano()%int64(period)) / float32(period)
+}
+
 // Working is Lithic's waiting seal (kit.Working) on the shared low-rate clock.
 // It stands still when inactive and under reduced motion.
 type Working struct {

@@ -1,7 +1,7 @@
 package projects
 
 import (
-	"strings"
+	"path/filepath"
 
 	"gioui.org/layout"
 
@@ -10,142 +10,84 @@ import (
 
 	"ryoku/oni/app/internal/app/env"
 	"ryoku/oni/app/internal/app/look"
+	"ryoku/oni/app/internal/paths"
 	"ryoku/oni/app/internal/protocol"
 )
 
-type settingsDialog struct {
-	project protocol.ProjectInfo
-	dialog  kit.Dialog
-	scroll  look.Scroller
-
-	base, prefix, setup, copyIgnored kit.TextField
-	root                             env.PathField
-	auto                             kit.Toggle
-	model                            env.ModelForm
-	inherit                          env.ModelInherit
-	mergeDays, inactiveDays          kit.Stepper
-	protect                          look.Select
-	protectSelected                  int
-	save, cancel                     kit.Plaque
-	memory                           projectMemory
+// settingsView is what Work knows of the project and where it keeps the
+// worktrees it makes, with the way to forget the project.
+type settingsView struct {
+	scroll       look.Scroller
+	folder, term kit.Plaque
+	forget       kit.Plaque
+	memory       projectMemory
 }
 
-func (d *settingsDialog) open(info protocol.ProjectInfo) {
-	d.project, d.dialog.Open, d.dialog.Width = info, true, 640
-	d.memory.filled = false
-	settings := info.Settings
-	d.base.SetText(settings.BaseRef)
-	d.root.SetText(settings.WorktreeRoot)
-	d.prefix.SetText(settings.BranchPrefix)
-	d.setup.SetText(settings.Setup)
-	d.copyIgnored.SetText(strings.Join(settings.CopyIgnored, ", "))
-	d.model.Set(settings.Model, nil)
-	d.auto.Value = settings.Cleanup.Auto
-	d.mergeDays.Value, d.inactiveDays.Value = settings.Cleanup.AfterMergeDays, settings.Cleanup.InactiveDays
-	d.protectSelected = 0
-	if settings.Cleanup.Protect == protocol.ProtectAny {
-		d.protectSelected = 1
-	}
-}
-
-func (d *settingsDialog) layout(gtx layout.Context, e *env.Env, page *pageState) {
-	if d.project.ID == "" {
-		return
-	}
+func (s *settingsView) layout(gtx layout.Context, e *env.Env, p *pageState, info protocol.ProjectInfo) layout.Dimensions {
 	th := e.Theme
-	d.cancel.Kind, d.cancel.Label = kit.PlaqueQuiet, i18n.T("Cancel")
-	d.save.Kind, d.save.Label = kit.PlaqueGold, i18n.T("Save")
-	if d.cancel.Clicked(gtx) {
-		d.dialog.Dismiss(gtx)
+	s.folder.Kind, s.folder.Small, s.folder.Icon, s.folder.Label = kit.PlaqueTonal, true, look.Icon.Folder, i18n.T("Open folder")
+	s.term.Kind, s.term.Small, s.term.Icon, s.term.Label = kit.PlaqueTonal, true, look.Icon.Terminal, i18n.T("Open in terminal")
+	s.forget.Kind, s.forget.Small, s.forget.Icon, s.forget.Label = kit.PlaqueDangerLine, true, look.Icon.Close, i18n.T("Forget project")
+	if s.folder.Clicked(gtx) {
+		e.OpenFolder(info.Root)
 	}
-	if d.save.Clicked(gtx) {
-		d.submit(e, page)
-		d.dialog.Dismiss(gtx)
+	if s.term.Clicked(gtx) {
+		e.OpenTerminal(info.Root)
 	}
-	d.dialog.Layout(gtx, th.Theme, i18n.Tf("%s settings", d.project.Name),
+	if s.forget.Clicked(gtx) {
+		p.forget.open(info)
+	}
+	main, _ := mainCheckout(p.worktrees(e))
+	project := []look.FactRow{
+		{Label: i18n.T("Name"), Value: info.Name},
+		{Label: i18n.T("Folder"), Value: paths.Short(info.Root), Mono: true},
+	}
+	if branch := p.baseBranch(e); branch != "" {
+		project = append(project, look.FactRow{Label: i18n.T("Main branch"), Value: branch, Mono: true})
+	}
+	if main.Status != nil && main.Status.Upstream != "" {
+		project = append(project, look.FactRow{Label: i18n.T("Follows"), Value: main.Status.Upstream, Mono: true})
+	}
+	worktrees := []look.FactRow{
+		{Label: i18n.T("Folder"), Value: paths.Short(filepath.Join(paths.DataHome(), "ryoku", "oni", "worktrees", info.Name)), Mono: true},
+		{Label: i18n.T("New branches"), Value: "ryoni/<name>", Mono: true},
+		{Label: i18n.T("Commit and push"), Value: i18n.T("In the terminal, for now")},
+	}
+	sections := []layout.Widget{
 		func(gtx layout.Context) layout.Dimensions {
-			// the body scrolls so the dialog fits a short window
-			gtx.Constraints.Max.Y = min(gtx.Constraints.Max.Y, gtx.Dp(520))
-			gtx.Constraints.Min.Y = 0
-			rows := d.rows(e)
-			return d.scroll.Layout(gtx, th, len(rows), func(gtx layout.Context, index int) layout.Dimensions {
-				return layout.Inset{Bottom: th.Sp.S3, Right: th.Sp.S3}.Layout(gtx, rows[index])
+			return look.Section(gtx, th, look.Head{Title: i18n.T("Project")}, func(gtx layout.Context) layout.Dimensions {
+				return look.Facts(gtx, th, project)
 			})
 		},
-		func(gtx layout.Context) layout.Dimensions { return d.cancel.Layout(gtx, th.Theme) },
-		func(gtx layout.Context) layout.Dimensions { return d.save.Layout(gtx, th.Theme) },
-	)
-	if d.dialog.Closed() {
-		d.project = protocol.ProjectInfo{}
-	}
-}
-
-func (d *settingsDialog) rows(e *env.Env) []layout.Widget {
-	th := e.Theme
-	d.model.Parts, d.model.Agents = 0, true
-	d.inherit.Label, d.inherit.Model = i18n.T("Agent default"), e.Snapshot().Settings.Agent.Model
-	d.model.Inherit = &d.inherit
-	field := func(input *kit.TextField, label, help string, mono bool) layout.Widget {
-		input.Label, input.Help, input.Mono = label, help, mono
-		return func(gtx layout.Context) layout.Dimensions { return input.Layout(gtx, th.Theme) }
-	}
-	d.auto.Label = i18n.T("Remove finished worktrees by themselves")
-	d.mergeDays.Min, d.mergeDays.Max, d.mergeDays.Step, d.mergeDays.Unit = 0, 365, 1, i18n.T("days after its branch merged")
-	d.inactiveDays.Min, d.inactiveDays.Max, d.inactiveDays.Step, d.inactiveDays.Unit = 0, 365, 1, i18n.T("days without activity")
-	d.protect.Label = i18n.T("Never remove a worktree that has")
-	protect := []string{i18n.T("Uncommitted changes"), i18n.T("Any file Git does not track")}
-	return []layout.Widget{
 		func(gtx layout.Context) layout.Dimensions {
-			gtx.Constraints.Min.X = gtx.Constraints.Max.X
-			return d.model.Layout(gtx, e)
+			return look.Section(gtx, th, look.Head{Title: i18n.T("Worktrees Work makes")}, func(gtx layout.Context) layout.Dimensions {
+				return look.Facts(gtx, th, worktrees)
+			})
 		},
-		field(&d.base, i18n.T("Base"), i18n.T("New worktrees start from this ref."), true),
 		func(gtx layout.Context) layout.Dimensions {
-			d.root.Title, d.root.Label = i18n.T("Worktree folder"), i18n.T("Worktree folder")
-			d.root.Help = i18n.T("Where new worktrees are made.")
-			return d.root.Layout(gtx, e)
+			return look.Section(gtx, th, look.Head{Title: i18n.T("Memory")}, func(gtx layout.Context) layout.Dimensions {
+				return s.memory.layout(gtx, e, info)
+			})
 		},
-		field(&d.prefix, i18n.T("Branch prefix"), i18n.T("Put before a new worktree's name to make its branch."), true),
-		field(&d.setup, i18n.T("Setup command"), i18n.T("Run in a new worktree before an agent starts."), true),
-		field(&d.copyIgnored, i18n.T("Files copied into new worktrees"), i18n.T("Ignored files a worktree needs, separated by commas."), true),
-		func(gtx layout.Context) layout.Dimensions { return d.auto.Layout(gtx, th.Theme) },
 		func(gtx layout.Context) layout.Dimensions {
-			if !d.auto.Value {
-				gtx = gtx.Disabled()
-			}
-			return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
-				layout.Rigid(func(gtx layout.Context) layout.Dimensions { return d.mergeDays.Layout(gtx, th.Theme) }),
-				layout.Rigid(layout.Spacer{Height: th.Sp.S2}.Layout),
-				layout.Rigid(func(gtx layout.Context) layout.Dimensions { return d.inactiveDays.Layout(gtx, th.Theme) }),
+			return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
+				layout.Rigid(func(gtx layout.Context) layout.Dimensions { return s.folder.Layout(gtx, th.Theme) }),
+				layout.Rigid(layout.Spacer{Width: th.Sp.S2}.Layout),
+				layout.Rigid(func(gtx layout.Context) layout.Dimensions { return s.term.Layout(gtx, th.Theme) }),
 			)
 		},
 		func(gtx layout.Context) layout.Dimensions {
-			gtx.Constraints.Min.X = gtx.Constraints.Max.X
-			dimensions := d.protect.Layout(gtx, th, e.Overlays, protect, d.protectSelected)
-			if index, changed := d.protect.Changed(); changed {
-				d.protectSelected = index
-			}
-			return dimensions
-		},
-		func(gtx layout.Context) layout.Dimensions {
-			return layout.Inset{Top: th.Sp.S3}.Layout(gtx, func(gtx layout.Context) layout.Dimensions { return d.memory.layout(gtx, e, d) })
+			return look.Section(gtx, th, look.Head{Title: i18n.T("Forget")}, func(gtx layout.Context) layout.Dimensions {
+				return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
+					layout.Rigid(kit.Text(th.Theme, th.T.Body, th.R.Fg2, i18n.T("Work stops listing the project. Its files, its repository and its worktrees stay on disk."))),
+					layout.Rigid(layout.Spacer{Height: th.Sp.S3}.Layout),
+					layout.Rigid(func(gtx layout.Context) layout.Dimensions { return s.forget.Layout(gtx, th.Theme) }),
+				)
+			})
 		},
 	}
-}
-
-func (d *settingsDialog) submit(e *env.Env, page *pageState) {
-	protect := protocol.ProtectUncommitted
-	if d.protectSelected == 1 {
-		protect = protocol.ProtectAny
-	}
-	model, _ := d.model.Value()
-	patch := protocol.ProjectSettings{
-		BaseRef: d.base.Text(), WorktreeRoot: d.root.Path(), BranchPrefix: d.prefix.Text(),
-		Setup: d.setup.Text(), CopyIgnored: splitList(d.copyIgnored.Text()), Model: model,
-		Cleanup: protocol.CleanupPolicy{
-			Auto: d.auto.Value, AfterMergeDays: d.mergeDays.Value, InactiveDays: d.inactiveDays.Value, Protect: protect,
-		},
-	}
-	params := protocol.ProjectSettingsParams{Project: d.project.ID, Patch: rawPatch(patch)}
-	e.Call(protocol.MProjectsSettings, params, new(protocol.ProjectInfo), page.report())
+	return s.scroll.Layout(gtx, th, len(sections), func(gtx layout.Context, index int) layout.Dimensions {
+		gtx.Constraints.Max.X = min(gtx.Constraints.Max.X, gtx.Dp(720))
+		return layout.Inset{Top: th.Sp.S4, Left: th.Sp.S5, Right: th.Sp.S5}.Layout(gtx, sections[index])
+	})
 }

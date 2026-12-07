@@ -1,21 +1,22 @@
-// Package settings is the Settings page: how Ask, the agents and teams
-// behave, memory, skills, what is indexed and how the app wears the
-// desktop's look. Models and keys are the Oni area's, and this page leads
-// there.
+// Package settings is the Settings place: an index of what can be
+// connected and set, each row with how it stands, and the sections this
+// package draws itself when a row opens one: how chats and teams behave,
+// memory, skills, search, what Ryoni learns, how the app wears the
+// desktop's look and what it is. Oni's own settings pages open from the
+// same index; the window draws them.
 package settings
 
 import (
 	"image"
 	"slices"
-	"strings"
 
 	"gioui.org/io/key"
 	"gioui.org/layout"
-	"gioui.org/op"
 	"gioui.org/unit"
 	"gioui.org/widget"
 
 	"github.com/ryoku-dev/ryoku/docs/lithic/library/go/kit"
+	"github.com/ryoku-dev/ryoku/docs/lithic/library/go/palette"
 	"ryoku-i18n"
 
 	"ryoku/oni/app/internal/app/env"
@@ -26,18 +27,18 @@ import (
 
 const (
 	sectionAppearance = iota
-	sectionKeys
-	sectionFeatures
-	sectionAsk
-	sectionAgents
+	sectionChats
 	sectionTeams
 	sectionMemory
-	sectionModels
 	sectionSkills
-	sectionIndex
+	sectionSearch
+	sectionLearn
 	sectionAbout
 	sectionCount
 )
+
+// sectionIndex is the index of rows, the page Settings opens on.
+const sectionIndex = -1
 
 // the least a select takes beside its row's words, so its value never wraps to a second line
 const selectWidth unit.Dp = 260
@@ -48,22 +49,23 @@ type Page struct {
 	askMoreOpen bool
 	scroll      look.Scroller
 	blocks      []layout.Widget
-	// the sections stand in the sidebar's list with a search over them, a picker tops the column while the sidebar can't show them
-	sections look.SideList
-	find     kit.Search
-	index    look.Select
-	listed   bool
-	current  int
-	jumped   bool
+	current     int
+	jumped      bool
+
+	// the index: its search and its rows
+	find      kit.Search
+	rows      []indexRow
+	indexList look.Scroller
+
+	// State says how a row stands, in a word and a tone; the window knows
+	// what the rows of Oni's pages say. Nil leaves the row without one.
+	State func(id string) (string, palette.Tone)
 
 	// what a machine that never changed a setting has, and what differs from it this frame
 	defaults protocol.Settings
 	changed  changes
 
 	features featuresPanel
-
-	// leads to the Oni area's Models page
-	oni kit.Plaque
 
 	askModel env.ModelForm
 	// the model the form was last filled from, so a pick stands until the daemon has it
@@ -92,114 +94,45 @@ type Page struct {
 }
 
 func New() *Page {
-	return &Page{defaults: config.Defaults()}
+	return &Page{defaults: config.Defaults(), current: sectionIndex}
 }
 
-// a name it doesn't know leaves the page where it is
+// OpenSection shows one of the sections this page draws; "" or a name it
+// does not know is the index.
 func (p *Page) OpenSection(name string) {
 	p.skills.list.Forget()
-	// the older names still lead to their section: providers and the local API moved to the Oni area
-	aliases := map[string]string{"ryoni": "about", "providers": "models", "api": "models", "agent": "agents", "keyboard": "keys"}
 	if alias, ok := aliases[name]; ok {
 		name = alias
 	}
 	all := sections()
-	if at := slices.IndexFunc(all[:], func(item section) bool { return item.name == name }); at >= 0 {
+	at := slices.IndexFunc(all[:], func(item section) bool { return item.name == name })
+	if at < 0 {
+		at = sectionIndex
+	}
+	if at != p.current {
 		p.jump(at)
 	}
+}
+
+// Section names the section shown, "" for the index.
+func (p *Page) Section() string {
+	if p.current < 0 || p.current >= sectionCount {
+		return ""
+	}
+	return sections()[p.current].name
 }
 
 func (p *Page) jump(section int) {
 	p.current, p.jumped = section, true
 }
 
-func (p *Page) ListShown(shown bool) { p.listed = shown }
-
-// settings lists its own sections while it is open, the New plaque still belongs to where it was opened from
-func (p *Page) List(gtx layout.Context, e *env.Env) look.ListDimensions {
-	th := e.Theme
-	all := sections()
-	p.find.Submit = true
-	p.find.Placeholder, p.find.Hint = i18n.T("Search settings"), "Ctrl F"
-	// down from the search walks the sections it left, asked before the editor takes the key
-	for {
-		event, ok := gtx.Event(key.Filter{Focus: &p.find.Editor, Name: key.NameDownArrow})
-		if !ok {
-			break
-		}
-		if pressed, ok := event.(key.Event); ok && pressed.State == key.Press {
-			p.sections.Focus(gtx)
-		}
-	}
-	for {
-		event, ok := p.find.Editor.Update(gtx)
-		if !ok {
-			break
-		}
-		if submitted, ok := event.(widget.SubmitEvent); ok {
-			if first := slices.IndexFunc(all[:], func(item section) bool { return item.matches(submitted.Text) }); first >= 0 {
-				p.jump(first)
-				p.find.SetText("")
-			}
-		}
-	}
-	query := p.find.Text()
-	size := gtx.Constraints.Max
-	field := look.Place(gtx, image.Rectangle{Max: size}, func(gtx layout.Context) layout.Dimensions {
-		gtx.Constraints.Min = image.Point{}
-		gtx.Constraints.Max.Y = min(gtx.Constraints.Max.Y, gtx.Dp(36))
-		return p.find.Layout(gtx, th.Theme)
-	})
-	top := field.Size.Y + gtx.Dp(th.Sp.S2)
-
-	groups := []look.SideGroup{
-		{},
-		{Title: i18n.T("Assistant")},
-		{Title: i18n.T("Tools and connections")},
-		{},
-	}
-	for _, index := range [...]int{sectionAppearance, sectionKeys, sectionFeatures, sectionAsk, sectionAgents, sectionTeams, sectionMemory, sectionModels, sectionSkills, sectionIndex, sectionAbout} {
-		item := all[index]
-		if !item.matches(query) {
-			continue
-		}
-		group := 0
-		switch index {
-		case sectionAsk, sectionAgents, sectionTeams, sectionMemory:
-			group = 1
-		case sectionModels, sectionSkills, sectionIndex:
-			group = 2
-		case sectionAbout:
-			group = 3
-		}
-		groups[group].Rows = append(groups[group].Rows, look.SideRow{ID: item.name, Title: item.label, Icon: item.icon})
-	}
-	p.sections.Empty = i18n.T("No settings found")
-	p.sections.LocalSelection = true
-	p.sections.RowHeight = 36
-	list := gtx
-	list.Constraints = layout.Exact(image.Pt(size.X, max(0, size.Y-top)))
-	offset := op.Offset(image.Pt(0, top)).Push(gtx.Ops)
-	dimensions := p.sections.Layout(list, th, e.Overlays,
-		slices.DeleteFunc(groups, func(group look.SideGroup) bool { return len(group.Rows) == 0 }), all[p.current].name)
-	offset.Pop()
-	for _, event := range p.sections.Events() {
-		if at := slices.IndexFunc(all[:], func(item section) bool { return item.name == event.ID }); event.Kind == look.SideOpen && at >= 0 {
-			p.jump(at)
-			p.find.SetText("")
-		}
-	}
-	dimensions.Selected = dimensions.Selected.Add(image.Pt(0, top))
-	dimensions.Size = size
-	return dimensions
-}
+// the index stands in the page itself, so the frame keeps no list for it
+func (p *Page) List(gtx layout.Context, e *env.Env) look.ListDimensions { return look.ListDimensions{} }
 
 // settings makes nothing new
 func (p *Page) New(*env.Env) {}
 
 func (p *Page) NewLabel() string { return "" }
-
-func (p *Page) SectionTitle() string { return sections()[p.current].label }
 
 func (p *Page) Overlay(gtx layout.Context, e *env.Env) bool {
 	p.skills.dialog.Layout(gtx, e.Theme.Theme, "", p.skills.detail(e))
@@ -214,86 +147,53 @@ type section struct {
 	name  string
 	label string
 	icon  *widget.Icon
-	// words beside its name that find it, translated as one line
-	keywords string
 }
 
 func sections() [sectionCount]section {
 	return [sectionCount]section{
-		{"appearance", i18n.T("Appearance"), look.Icon.Show, i18n.T("look style design lithic material adwaita fluent theme colours colors wallpaper dark light contrast tint motion gloss zoom desktop Ryoku Settings")},
-		{"keys", i18n.T("Keyboard"), look.Icon.Key, i18n.T("keys shortcuts keybinds")},
-		{"features", i18n.T("Features"), look.Icon.Features, i18n.T("optional on off compare research schedules prompts enhance writing analyze audio video share quote history search steps mind maps artifacts collections profile setup cards mcp disk care learn skills decisions rules reports tools learning")},
-		{"ask", i18n.T("Ask"), look.Icon.Ask, i18n.T("answers model auto memory habits shell approvals changes resume history minutes pick up prompts library templates snippets variables")},
-		{"agents", i18n.T("Agents"), look.Icon.Agents, i18n.T("model default thinking effort plan first approvals asking notices idle stop mcp servers tools connections")},
-		{"teams", i18n.T("Teams"), look.Icon.Teams, i18n.T("model default ledger budget spend members sandbox mail hidden secrets quiet hours notifications disk care usage storage clean free space")},
-		{"memory", i18n.T("Memory"), look.Icon.Memory, i18n.T("memory remember forget learn temporary privacy Honcho Hindsight profile about me you name work traits answers brief detailed plain technical warm direct examples step by step")},
-		{"models", i18n.T("Models and keys"), look.Icon.Graph, i18n.T("models providers routing keys local endpoint api ollama llama.cpp Oni Kura")},
-		{"skills", i18n.T("Skills"), look.Icon.Skills, i18n.T("skills built in sets specs plans designs reviews debugging tests teams")},
-		{"index", i18n.T("Index"), look.Icon.Index, i18n.T("search meaning semantic system folders hide code embeddings")},
-		{"about", i18n.T("About Ryoni"), look.Icon.Thought, i18n.T("about version licence license credits gpl")},
+		{"appearance", i18n.T("Appearance"), look.Icon.Show},
+		{"chats", i18n.T("Chats"), look.Icon.Ask},
+		{"teams", i18n.T("Teams"), look.Icon.Teams},
+		{"memory", i18n.T("Memory"), look.Icon.Memory},
+		{"skills", i18n.T("Skills"), look.Icon.Skills},
+		{"search", i18n.T("Search"), look.Icon.Index},
+		{"learn", i18n.T("What it learns"), look.Icon.Thought},
+		{"about", i18n.T("About Ryoni"), look.Icon.Thought},
 	}
-}
-
-// every word typed has to start a word of the section's name or keywords
-func (item section) matches(query string) bool {
-	words := strings.Fields(strings.ToLower(item.label + " " + item.keywords))
-	for _, typed := range strings.Fields(strings.ToLower(query)) {
-		if !slices.ContainsFunc(words, func(word string) bool { return strings.HasPrefix(word, typed) }) {
-			return false
-		}
-	}
-	return true
 }
 
 func (p *Page) Content(gtx layout.Context, e *env.Env) layout.Dimensions {
-	// The settings search owns Ctrl+F while the modal is open.
+	p.changed = changesOf(e.Snapshot().Settings, p.defaults, e)
+	if p.current == sectionIndex {
+		return p.layoutIndex(gtx, e)
+	}
+	// Ctrl F finds a setting from any section: it goes back to the index with the search in hand
 	for {
 		event, ok := gtx.Event(key.Filter{Name: "F", Required: key.ModShortcut})
 		if !ok {
 			break
 		}
-		if pressed, ok := event.(key.Event); ok && pressed.State == key.Press && p.listed {
+		if pressed, ok := event.(key.Event); ok && pressed.State == key.Press && e.OpenSettings != nil {
+			e.OpenSettings("")
 			p.find.Focus(gtx)
 		}
 	}
-	p.changed = changesOf(e.Snapshot().Settings, p.defaults, e)
 	return p.layoutBody(gtx, e)
 }
 
 func (p *Page) layoutBody(gtx layout.Context, e *env.Env) layout.Dimensions {
 	th := e.Theme
 	size := gtx.Constraints.Max
-	side := gtx.Dp(th.Sp.S5)
+	side := gtx.Dp(look.PlaceBarInset)
 	if size.X < gtx.Dp(600) {
 		side = gtx.Dp(th.Sp.S4)
 	}
 	width := min(gtx.Dp(848), max(0, size.X-2*side))
 	left := (size.X - width) / 2
-	top := 0
-	// the sections stand in the sidebar while it is open, otherwise a picker tops the column
-	if !p.listed {
-		all := sections()
-		labels := make([]string, 0, sectionCount)
-		for _, item := range all {
-			labels = append(labels, item.label)
-		}
-		gap := gtx.Dp(th.Sp.S2)
-		top = look.Place(gtx, image.Rect(left, gap, left+width, size.Y), func(gtx layout.Context) layout.Dimensions {
-			gtx.Constraints.Min = image.Pt(gtx.Constraints.Max.X, 0)
-			return p.index.Layout(gtx, th, e.Overlays, labels, p.current)
-		}).Size.Y + gap
-		p.choose()
-	}
-	look.Place(gtx, image.Rect(0, top, size.X, size.Y), func(gtx layout.Context) layout.Dimensions {
+	look.Place(gtx, image.Rectangle{Max: size}, func(gtx layout.Context) layout.Dimensions {
 		return p.layoutCategory(gtx, e, left, width)
 	})
 	return layout.Dimensions{Size: size}
-}
-
-func (p *Page) choose() {
-	if selected, ok := p.index.Changed(); ok && selected < sectionCount {
-		p.jump(selected)
-	}
 }
 
 func set(e *env.Env, section string, values map[string]any) {

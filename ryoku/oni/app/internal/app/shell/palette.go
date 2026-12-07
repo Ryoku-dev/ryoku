@@ -16,8 +16,6 @@ import (
 	"ryoku/oni/app/internal/app/env"
 	"ryoku/oni/app/internal/app/look"
 	projectspage "ryoku/oni/app/internal/app/pages/projects"
-	"ryoku/oni/app/internal/oni/host"
-	"ryoku/oni/app/internal/oni/pages"
 	"ryoku/oni/app/internal/protocol"
 )
 
@@ -178,13 +176,12 @@ func (s *uiShell) filteredPaletteActions(e *env.Env) []paletteAction {
 	if len(filtered) == 0 {
 		nearby := s.recentPlaces(e)
 		if len(nearby) == 0 {
-			for _, item := range destinations() {
-				if item.tab == s.router.Tab {
+			here := placeOf(s.router.Current()).label()
+			for _, action := range s.pageActions() {
+				if action.group == here {
 					continue
 				}
-				tab := item.tab
-				nearby = append(nearby, paletteAction{icon: item.icon, label: item.label, kind: i18n.T("Page"),
-					crumb: item.crumb(), run: func() { s.openDestination(tab) }})
+				nearby = append(nearby, action)
 				if len(nearby) == 4 {
 					break
 				}
@@ -218,18 +215,18 @@ func (s *uiShell) commands(e *env.Env) []paletteAction {
 	}
 	// Ctrl N starts what the current list makes, so it names an ask only beside the questions
 	newAsk := "Ctrl N"
-	if s.listTab != protocol.TabAsk {
+	if s.router.Tab != protocol.TabAsk {
 		newAsk = command
 	}
 	ryoni := []paletteAction{
-		action(look.Icon.Add, i18n.T("New ask"), newAsk, func() { s.ask.New(e) }),
-		action(look.Icon.Add, i18n.T("New agent session"), command, func() { s.openDestination(protocol.TabAgent); s.agent.New(e) }),
+		action(look.Icon.Add, i18n.T("New ask"), newAsk, func() { s.chats.New(e) }),
+		action(look.Icon.Add, i18n.T("New agent session"), command, func() { s.chats.New(e) }),
 		action(look.Icon.Add, i18n.T("Add project"), command, func() { s.openDestination(protocol.TabProjects); s.projects.New(e) }),
-		action(look.Icon.Settings, i18n.T("Open Settings"), "Ctrl ,", func() { s.openDestination(protocol.TabSettings) }),
+		action(look.Icon.Settings, i18n.T("Open Settings"), "Ctrl ,", func() { s.openSettings("") }),
 	}
 	shared := []paletteAction{
-		action(look.Icon.Key, i18n.T("Models, providers and keys"), command, func() { s.openOni(pages.Models) }),
-		action(look.Icon.Lock, i18n.T("Kura"), command, func() { s.openOni(pages.Kura) }),
+		action(look.Icon.Key, i18n.T("Models, providers and keys"), command, func() { s.openSettings("models") }),
+		action(look.Icon.Lock, i18n.T("Kura"), command, func() { s.openSettings("kura") }),
 		action(look.Icon.Memory, i18n.T("Memory"), command, func() { s.openMemory(env.MemoryPlace{}) }),
 		action(look.Icon.Add, i18n.T("Add memory"), command, func() {
 			s.openMemory(env.MemoryPlace{})
@@ -237,14 +234,14 @@ func (s *uiShell) commands(e *env.Env) []paletteAction {
 		}),
 		action(look.Icon.Skills, i18n.T("Built-in skills"), command, func() { s.openLearning("skills") }),
 		action(look.Icon.Skills, i18n.T("Learning"), command, func() { s.openLearning("") }),
-		action(look.Icon.Steps, i18n.T("Keyboard shortcuts"), command, func() { s.openSettings("keys") }),
-		action(look.Icon.SidebarToggle, i18n.T("Fold or open the sidebar"), "Ctrl B", s.toggleSidebar),
+		action(look.Icon.Steps, i18n.T("Keyboard shortcuts"), command, func() { s.openSettings("appearance") }),
+		action(look.Icon.SidebarToggle, i18n.T("Fold or open the rail"), "Ctrl B", s.toggleSidebar),
 		action(look.Icon.Search, i18n.T("Search the index"), command, func() { s.openDestination(protocol.TabIndex) }),
 		action(look.Icon.Add, i18n.T("Zoom in"), "Ctrl +", func() { s.changeZoom(10) }),
 		action(look.Icon.Undo, i18n.T("Reset zoom"), "Ctrl 0", func() { s.changeZoom(0) }),
 	}
 	// the first four are what an empty search offers, so the commands of where the reader is lead
-	if teamsTab(s.listTab) {
+	if placeOf(s.router.Current()) == placeTeams {
 		return slices.Concat(s.teamsCommands(e), ryoni, shared)
 	}
 	return slices.Concat(ryoni, s.teamsCommands(e), shared)
@@ -285,17 +282,10 @@ func (s *uiShell) placeAction(e *env.Env, place Place) (paletteAction, bool) {
 		}
 		return paletteAction{}, false
 	}
-	if standaloneTab(place.Tab) {
-		title := look.Title(place.Tab)
-		icon := look.Icon.Settings
-		switch place.Tab {
-		case protocol.TabMemory:
-			icon = look.Icon.Memory
-		case protocol.TabLearning:
-			icon = look.Icon.Skills
-		}
-		return paletteAction{icon: icon, label: title, kind: i18n.T("Page"),
-			group: title, crumb: look.Crumb(i18n.T("Ryoni"), title), run: func() { s.router.Push(place) }}, true
+	if placeOf(place) == placeSettings {
+		title := s.settingsTitle(place)
+		return paletteAction{icon: look.Icon.Settings, label: title, kind: i18n.T("Page"),
+			group: placeSettings.label(), crumb: look.Crumb(placeSettings.label(), title), run: func() { s.router.Push(place) }}, true
 	}
 	if teamsTab(place.Tab) {
 		return s.teamsPlaceAction(snapshot, place)
@@ -306,13 +296,22 @@ func (s *uiShell) placeAction(e *env.Env, place Place) (paletteAction, bool) {
 		return paletteAction{icon: look.Icon.Oni, label: title, kind: i18n.T("Page"), group: i18n.T("Oni"),
 			crumb: look.Crumb(i18n.T("Oni"), title), run: func() { s.router.Push(place) }}, title != ""
 	}
-	for _, item := range destinations() {
-		if item.tab == place.Tab {
-			return paletteAction{icon: item.icon, label: item.label, group: item.label,
-				crumb: item.crumb(), run: func() { s.openDestination(place.Tab) }}, true
-		}
+	return s.tabAction(place)
+}
+
+// tabAction names a page of a place for search, by its tab.
+func (s *uiShell) tabAction(place Place) (paletteAction, bool) {
+	at := placeOf(place)
+	label := look.Title(place.Tab)
+	if label == "" {
+		label = at.label()
 	}
-	return paletteAction{}, false
+	icon, _ := at.glyph(false)
+	crumb := at.label()
+	if label != crumb {
+		crumb = look.Crumb(at.label(), label)
+	}
+	return paletteAction{icon: icon, label: label, group: at.label(), crumb: crumb, run: func() { s.router.Push(place) }}, true
 }
 
 func (s *uiShell) sessionAction(info protocol.SessionInfo) paletteAction {
@@ -331,21 +330,7 @@ func (s *uiShell) sessionAction(info protocol.SessionInfo) paletteAction {
 func (s *uiShell) places(e *env.Env) []paletteAction {
 	snapshot := e.Snapshot()
 	actions := make([]paletteAction, 0, len(snapshot.Order)+len(snapshot.Projects)*4+14)
-	for _, item := range destinations() {
-		tab := item.tab
-		actions = append(actions, paletteAction{icon: item.icon, label: item.label, kind: i18n.T("Page"),
-			group: item.label, crumb: item.crumb(), run: func() { s.openDestination(tab) }})
-	}
-	for _, tab := range standaloneTabs {
-		if action, ok := s.placeAction(e, Place{Tab: tab}); ok {
-			actions = append(actions, action)
-		}
-	}
-	for _, page := range host.Pages() {
-		if action, ok := s.placeAction(e, Place{Tab: env.TabOni, Oni: page}); ok {
-			actions = append(actions, action)
-		}
-	}
+	actions = append(actions, s.pageActions()...)
 	for _, id := range snapshot.Order {
 		// a team's sessions are reached through its tasks
 		if info, ok := snapshot.Sessions[id]; ok && info.Team == "" {

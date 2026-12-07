@@ -88,6 +88,15 @@ const (
 	// ActOpenSession opens the past conversation named by Value; Option is
 	// its kind.
 	ActOpenSession
+	// ActOpenChat opens the chat named by Value, a child or a linked one.
+	ActOpenChat
+	// ActStopChat stops the running turn of the chat named by Value, a
+	// child of this one.
+	ActStopChat
+	// ActLink links the chat named by Value into the next message, as the
+	// composer's @ picker chose it; ActUnlink takes it out again.
+	ActLink
+	ActUnlink
 )
 
 // Action is one user request raised by the view.
@@ -174,6 +183,53 @@ func (m *Model) Pending() []protocol.PermissionData {
 		return nil
 	}
 	return m.state.pendingPermissions()
+}
+
+// PlanProgress counts the latest plan's finished steps and all its steps.
+func (m *Model) PlanProgress() (done, total int) {
+	m.mu.RLock()
+	defer m.mu.RUnlock()
+	if m.state == nil {
+		return 0, 0
+	}
+	for index := len(m.state.rows) - 1; index >= 0; index-- {
+		row := &m.state.rows[index]
+		if row.kind != rowPlan {
+			continue
+		}
+		for _, entry := range row.plan {
+			if entry.Status == "completed" {
+				done++
+			}
+		}
+		return done, len(row.plan)
+	}
+	return 0, 0
+}
+
+// Linked lists the chats the reader linked into this chat's messages, oldest
+// link first, each once.
+func (m *Model) Linked() []string {
+	m.mu.RLock()
+	defer m.mu.RUnlock()
+	if m.state == nil {
+		return nil
+	}
+	var out []string
+	seen := make(map[string]bool)
+	for index := range m.state.rows {
+		row := &m.state.rows[index]
+		if row.kind != rowUser {
+			continue
+		}
+		for _, id := range row.user.Links {
+			if !seen[id] {
+				seen[id] = true
+				out = append(out, id)
+			}
+		}
+	}
+	return out
 }
 
 // ModelChoice returns the latest model selection and available options.
@@ -383,6 +439,15 @@ type ComposerOptions struct {
 	// Commands returns the slash commands the session offers. Typing a slash
 	// lists them above the field. It is only called while a command is typed.
 	Commands func() []protocol.Command
+	// Links are the chats linked into the next message, drawn as chips
+	// above the text; a chip's cross raises ActUnlink.
+	Links []LinkChip
+	// Mentions lists the chats an @ typed at the end of the text may link,
+	// matching query; picking one raises ActLink and takes the @ word out.
+	Mentions func(query string) []Mention
+	// Target outlines the composer in the accent: something dragged over it
+	// will land in it.
+	Target bool
 }
 
 // Submission is what the user sent. Steer cancels the running turn and sends
@@ -391,6 +456,9 @@ type Submission struct {
 	Text   string
 	Images []string
 	Steer  bool
+	// Links are the chats linked into it; the page fills them, the composer
+	// only draws them.
+	Links []string
 }
 
 // Composer is the multi-line prompt editor: Enter sends, Shift+Enter breaks a

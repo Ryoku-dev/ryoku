@@ -58,8 +58,9 @@ type composerState struct {
 	remove      map[string]*kit.IconPlaque
 	unqueue     map[string]*kit.IconPlaque
 
-	recall recallState
-	slash  slashState
+	recall  recallState
+	slash   slashState
+	mention mentionState
 
 	ask       *askComposerState
 	submitted *Submission
@@ -107,6 +108,7 @@ func (state *composerState) layout(gtx layout.Context, th *theme.Theme, options 
 		state.wantFocus = false
 	}
 	// the first to ask for a key gets it, so these go before the editor
+	state.processMentions(gtx, options)
 	state.processSlash(gtx, options)
 	state.processRecall(gtx, options)
 	state.processAnswer(gtx, options)
@@ -138,6 +140,9 @@ func (state *composerState) layoutField(gtx layout.Context, th *theme.Theme, opt
 	y := top
 
 	record := op.Record(gtx.Ops)
+	if len(options.Links) > 0 {
+		y += state.at(gtx, side, y, inner, func(gtx layout.Context) layout.Dimensions { return state.layoutLinks(gtx, th, options.Links) }) + gap
+	}
 	if len(state.images) > 0 {
 		y += state.at(gtx, side, y, inner, func(gtx layout.Context) layout.Dimensions { return state.layoutAttachments(gtx, th) }) + gap
 	}
@@ -167,8 +172,12 @@ func (state *composerState) layoutField(gtx layout.Context, th *theme.Theme, opt
 	focused := gtx.Focused(&state.editor) && gtx.Source.Enabled()
 	focus := look.Transition(gtx, &state.focus, focused, th.Motion.FocusIn, th.Motion.FocusOut)
 	kit.FieldSurface(gtx, th, bounds, gtx.Dp(th.Cut.Mid), th.R.Field, focus, false)
+	if options.Target {
+		kit.Stroke(gtx, th, bounds, gtx.Dp(th.Cut.Mid), gtx.Dp(2), th.R.Gold)
+	}
 	content.Add(gtx.Ops)
 	state.layoutSlash(gtx, th, options, width)
+	state.layoutMentions(gtx, th, width)
 	return layout.Dimensions{Size: bounds.Max}
 }
 

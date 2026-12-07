@@ -30,7 +30,7 @@ func (s *uiShell) teamsCommands(e *env.Env) []paletteAction {
 			s.openDestination(protocol.TabDreams)
 			s.dreams.New(e)
 		}},
-		{icon: look.Icon.Dreams, label: i18n.T("Dreams"), kind: "Ctrl 9", run: func() { s.openDestination(protocol.TabDreams) }},
+		{icon: look.Icon.Dreams, label: i18n.T("Dreams"), kind: command, run: func() { s.openDestination(protocol.TabDreams) }},
 	}
 	for index := range actions {
 		actions[index].group = i18n.T("Commands")
@@ -120,11 +120,5 @@ func (s *uiShell) teamsPlaceAction(snapshot state.Snapshot, place Place) (palett
 		return paletteAction{icon: look.Icon.Teams, label: team.Name, kind: i18n.T("Team"), group: i18n.T("Teams"),
 			crumb: look.Crumb(i18n.T("Teams"), team.Name), run: run}, ok
 	}
-	for _, item := range destinations() {
-		if item.tab == place.Tab {
-			return paletteAction{icon: item.icon, label: item.label, group: item.label,
-				crumb: item.crumb(), run: func() { s.openDestination(place.Tab) }}, true
-		}
-	}
-	return paletteAction{}, false
+	return s.tabAction(place)
 }

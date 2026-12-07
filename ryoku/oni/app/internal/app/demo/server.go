@@ -812,6 +812,9 @@ func (s *server) call(method string, raw json.RawMessage) (any, error) {
 	case protocol.MShutdown:
 		return protocol.Empty{}, nil
 	default:
+		if answer, handled, err := s.callWork(method, raw); handled {
+			return answer, err
+		}
 		if answer, handled, err := s.callWriting(method, raw); handled {
 			return answer, err
 		}

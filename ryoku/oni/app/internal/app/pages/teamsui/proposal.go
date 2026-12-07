@@ -41,19 +41,24 @@ func (c *NeedCards) proposalField(gtx layout.Context, e *env.Env, snapshot state
 	}
 
 	gap := layout.Rigid(layout.Spacer{Height: th.Sp.S3}.Layout)
-	children := []layout.FlexChild{
-		layout.Rigid(claimRow(th, palette.Attention, ApprovalWord(approval.Kind), look.Ago(gtx.Now, approval.Created))),
-		layout.Rigid(layout.Spacer{Height: th.Sp.S2}.Layout),
-		layout.Rigid(look.Paragraph(th, th.T.Title, th.R.Fg, team.Name)),
+	var children []layout.FlexChild
+	if !c.Bare {
+		children = []layout.FlexChild{
+			layout.Rigid(claimRow(th, palette.Attention, ApprovalWord(approval.Kind), look.Ago(gtx.Now, approval.Created))),
+			layout.Rigid(layout.Spacer{Height: th.Sp.S2}.Layout),
+			layout.Rigid(look.Paragraph(th, th.T.Title, th.R.Fg, team.Name)),
+		}
 	}
 	if team.Purpose != "" {
-		children = append(children,
-			layout.Rigid(layout.Spacer{Height: th.Sp.S1}.Layout),
-			layout.Rigid(look.Paragraph(th, th.T.Body, th.R.Fg2, team.Purpose)),
-		)
+		if len(children) > 0 {
+			children = append(children, layout.Rigid(layout.Spacer{Height: th.Sp.S1}.Layout))
+		}
+		children = append(children, layout.Rigid(look.Paragraph(th, th.T.Body, th.R.Fg2, team.Purpose)))
+	}
+	if len(children) > 0 {
+		children = append(children, layout.Rigid(layout.Spacer{Height: th.Sp.S1}.Layout))
 	}
 	children = append(children,
-		layout.Rigid(layout.Spacer{Height: th.Sp.S1}.Layout),
 		layout.Rigid(proposalPowers(th, snapshot, team)),
 		gap,
 		layout.Rigid(func(gtx layout.Context) layout.Dimensions {

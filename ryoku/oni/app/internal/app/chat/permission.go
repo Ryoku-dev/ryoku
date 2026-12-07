@@ -42,6 +42,9 @@ func (state *viewState) layoutPermission(gtx layout.Context, th *look.Theme, per
 			visual.field.Open = open
 			return visual.field.Layout(gtx, th.Theme, func(gtx layout.Context) layout.Dimensions {
 				return state.rise("permission:"+request).Layout(gtx, th, request, 8, func(gtx layout.Context) layout.Dimensions {
+					if state.thread.Harness != "" {
+						return state.layoutQuestionCard(gtx, th, permission.data, permission.asked)
+					}
 					return state.layoutPermissionField(gtx, th, permission.data)
 				})
 			})
@@ -106,8 +109,12 @@ func (state *viewState) layoutPermissionActions(gtx layout.Context, th *look.The
 		default:
 			plaque.Kind = kit.PlaqueQuiet
 		}
-		if data.Kind == protocol.PermissionQuestion && index == 0 && data.Request == state.waiting {
-			plaque.Kind = kit.PlaqueGold
+		// a question has one likely answer, the first, and only it is filled
+		if data.Kind == protocol.PermissionQuestion {
+			plaque.Kind = kit.PlaqueTonal
+			if index == 0 && data.Request == state.waiting {
+				plaque.Kind = kit.PlaqueGold
+			}
 		}
 		if plaque.Clicked(gtx) {
 			state.act(Action{Kind: ActPermission, Request: data.Request, Option: option.ID})

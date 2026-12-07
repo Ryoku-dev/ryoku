@@ -93,6 +93,11 @@ type viewState struct {
 	newest bool
 	// the oldest request still open, the one a view's gold belongs to
 	waiting string
+	// what the page knows of a harness chat, the child each notice row tells, how many the notices told, and the tooltips of its fork buttons
+	thread        Thread
+	childAt       map[int]int
+	childrenShown int
+	tips          map[string]*kit.Tooltip
 }
 
 func (view *View) ensureState() *viewState {
@@ -124,6 +129,7 @@ func (state *viewState) ensure() {
 	state.tables = make(map[string]*tableState)
 	state.memory = make(map[string]*memoryVisual)
 	state.offered = make(map[string]bool)
+	state.tips = make(map[string]*kit.Tooltip)
 }
 
 func (state *viewState) takeActions() []Action {
@@ -219,6 +225,7 @@ func (state *viewState) buildVisible(model *modelState) {
 	state.turnOf = state.turnOf[:0]
 	state.folds = state.foldTurns(model)
 	state.memoryRuns = memoryRuns(model)
+	state.childAt = state.childNotices(model)
 	turn := 0
 	folded := false
 	memoryFolded := false
@@ -291,6 +298,9 @@ func (state *viewState) layoutRow(gtx layout.Context, th *look.Theme, block bloc
 		if row.user.Goal {
 			return state.layoutGoalTurn(gtx, th, row.user.Text)
 		}
+		if row.user.From != "" {
+			return state.layoutTaskCard(gtx, th, row.user, row.key)
+		}
 		return state.layoutMessage(gtx, th, "user:"+row.key, row.seq, row.user.Text+row.user.Run, block.info.Kind == protocol.KindAgent,
 			func(gtx layout.Context) layout.Dimensions { return state.layoutQuestion(gtx, th, row.user, row.key) })
 	case rowText:
@@ -319,6 +329,9 @@ func (state *viewState) layoutRow(gtx layout.Context, th *look.Theme, block bloc
 	case rowPlan:
 		return state.layoutPlan(gtx, th, row.plan, "plan:"+key, block.model.activeTurn != nil && row.turn == block.model.activeTurn)
 	case rowNotice:
+		if child, ok := state.childAt[block.index]; ok {
+			return state.layoutChildCard(gtx, th, state.thread.Children[child], "child:"+key)
+		}
 		return state.layoutNotice(gtx, th, row.notice, "notice:"+key)
 	case rowCompaction:
 		return state.layoutCompaction(gtx, th, row.tool, "compaction:"+row.key)
@@ -345,6 +358,18 @@ func (state *viewState) layoutRow(gtx layout.Context, th *look.Theme, block bloc
 }
 
 func (state *viewState) layoutTail(gtx layout.Context, th *look.Theme, model *modelState, class look.Class, busy bool) layout.Dimensions {
+	if state.childrenShown >= len(state.thread.Children) {
+		return state.layoutTailMark(gtx, th, model, class, busy)
+	}
+	return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
+		layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+			return look.ReadingColumn(gtx, class, func(gtx layout.Context) layout.Dimensions { return state.layoutUntoldChildren(gtx, th) })
+		}),
+		layout.Rigid(func(gtx layout.Context) layout.Dimensions { return state.layoutTailMark(gtx, th, model, class, busy) }),
+	)
+}
+
+func (state *viewState) layoutTailMark(gtx layout.Context, th *look.Theme, model *modelState, class look.Class, busy bool) layout.Dimensions {
 	if !busy {
 		return layout.Spacer{Height: th.Sp.S5}.Layout(gtx)
 	}

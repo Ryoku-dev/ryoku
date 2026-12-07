@@ -32,6 +32,8 @@ type workVisual struct {
 	hover  look.Hover
 	press  anim.Tween
 	unfold kit.Disclosure
+	// a step card unfolds on a spring
+	spring anim.Spring
 	morph  look.Morph
 	open   bool
 	seen   bool
@@ -267,6 +269,9 @@ func (state *viewState) layoutToolsBody(gtx layout.Context, th *look.Theme, mode
 	case running:
 		return state.layoutToolLines(gtx, th, model, live, key)
 	}
+	if state.steps() {
+		return state.layoutGroupStep(gtx, th, model, live, key)
+	}
 	visual := state.workVisual(key + ":group")
 	label, summary := groupSummary(live)
 	line := workLine{icon: look.Icon.Steps, label: label, prose: summary, failed: anyFailed(live), expandable: true}
@@ -326,6 +331,9 @@ func (state *viewState) layoutTool(gtx layout.Context, th *look.Theme, model *mo
 	if len(tool.Agents) > 0 {
 		return state.layoutAgents(gtx, th, model, tool, key)
 	}
+	if state.steps() {
+		return state.layoutToolStep(gtx, th, model, tool, key)
+	}
 	visual := state.workVisual(key)
 	running := toolRunning(tool)
 	// a diff or live output is worth watching, a read isn't, so only those open by themselves while running
@@ -364,6 +372,9 @@ func (state *viewState) layoutTool(gtx layout.Context, th *look.Theme, model *mo
 	}
 	return layout.Flex{Axis: layout.Vertical}.Layout(gtx, children...)
 }
+
+// a harness chat draws its steps as cards, except inside a card
+func (state *viewState) steps() bool { return state.thread.Harness != "" && state.nest == 0 }
 
 const waitedFrom = 3 * time.Second
 

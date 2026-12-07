@@ -134,11 +134,13 @@ func kuraStanding(snap conn.Snapshot) standing {
 		out.word, out.dormant = i18n.T("Not set up"), true
 		out.fact, out.brief = i18n.T("Set it up to keep keys out of config files."), i18n.T("No store yet.")
 		out.says = i18n.T("Kura is not set up.")
+		out.action = i18n.T("Set up")
 	case k.Locked:
 		out.word, out.dormant = i18n.T("Locked"), true
 		out.fact = i18n.T("Sealed until you unlock it.")
 		out.specs = []spec{{i18n.T("Unlock at login"), login}}
 		out.says = i18n.Tf("Kura is locked. Unlock at login is %s.", login)
+		out.action = i18n.T("Unlock")
 	default:
 		out.word, out.icon, out.tone = i18n.T("Unlocked"), iconUnsealed, palette.Alive
 		out.fact, out.brief = i18n.T("Keys, variables and logins can be used."), i18n.T("Open for use.")

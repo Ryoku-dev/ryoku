@@ -89,11 +89,10 @@ func TestANewSessionOptionsAreVisibleInTheComposer(t *testing.T) {
 
 func TestAShortListIsWalkedWithTheKeyboard(t *testing.T) {
 	stage := newStage(t, image.Pt(1440, 900))
-	stage.open("ask/new")
+	stage.open("chat")
 	stage.click("Asking: Read only")
 	stage.press(key.NameDownArrow, 0)
 	stage.press(key.NameReturn, 0)
-	stage.await("the next choice is taken", func() bool { return stage.settings().Ask.Approvals == protocol.ApprovalsAsk })
 	if _, ok := stage.named("Asking: Ask first"); !ok {
 		t.Fatalf("the composer does not show the choice; on screen: %v", stage.names())
 	}

@@ -47,7 +47,7 @@ func TestTheBoardAsksForNoFrameAtRest(t *testing.T) {
 	if frames := s.idleFrames(3*time.Second, 30*time.Second); frames != 0 {
 		t.Fatalf("the board asked for %d frames in thirty seconds at rest", frames)
 	}
-	// scrolled to its foot, with the approvals and the timeline drawn
+	// scrolled to its foot, with the ranking and the timeline drawn
 	s.wheel(image.Pt(s.size.X/2, s.size.Y/2), 4000)
 	if frames := s.idleFrames(3*time.Second, 30*time.Second); frames != 0 {
 		t.Fatalf("the board's foot asked for %d frames in thirty seconds at rest", frames)
@@ -71,17 +71,12 @@ func TestEveryChangeMovesOnceAndComesToRest(t *testing.T) {
 	s.queue(pointerMove(image.Pt(plot.Min.X+plot.Dx()/4, plot.Min.Y+plot.Dy()/2)))
 	s.rests("the read-out following the pointer")
 
-	// the foot, where the approvals and the timeline are
+	// the foot, where the ranking and the timeline are
 	s.wheel(image.Pt(s.size.X/2, s.size.Y/2), 4000)
-	before := s.pending()
-	deny, _ := s.control("Deny", semantic.Button)
-	s.tap(centre(deny.Desc.Bounds))
-	s.until("the approval is answered", func() bool { return s.page.waiting.asks[0].gone })
-	s.rests("an answered approval closing")
-
-	s.demo.Arrive()
-	s.until("an approval arrives", func() bool { return len(s.page.waiting.asks) == len(before) })
-	s.rests("an approval opening into the list")
+	model, _ := s.control("Model", semantic.Button)
+	s.tap(centre(model.Desc.Bounds))
+	s.until("the models are ranked", func() bool { return s.page.axis.Selected == 1 })
+	s.rests("the ranking turning to models")
 
 	head := s.page.latest.head
 	s.demo.Happen(1)
