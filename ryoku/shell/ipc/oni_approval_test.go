@@ -9,6 +9,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -167,5 +168,78 @@ func TestOniApprovalAnswerOnlyFromSupervisedShell(t *testing.T) {
 	}
 	if ids := oniPendingIDs(t, s.board); len(ids) != 0 {
 		t.Fatalf("answered approval still pending: %v", ids)
+	}
+}
+
+func oniKindLine(id, kind string, expires int64, options []string, detail []string) string {
+	body, _ := json.Marshal(map[string]any{
+		"t": "approval", "id": id, "kind": kind, "title": "Oni wants something", "subject": "x",
+		"detail": detail, "risk": "normal", "requester": "omp", "options": options, "expires": expires,
+	})
+	return string(body)
+}
+
+func TestOniApprovalKindsTheShellDraws(t *testing.T) {
+	s := &oniService{enabled: true}
+	d := &daemon{oni: s, proc: map[string]*exec.Cmd{}}
+	d.startOni()
+	link, onid, _ := oniTestLink(t, s.board, nil, nil)
+	expires := time.Now().Add(time.Minute).Unix()
+	all := []string{"once", "session", "always", "deny"}
+	steps := []string{"1. Click element 3 in Calculator", "2. Read the window in Calculator"}
+
+	for i, c := range []struct {
+		kind    string
+		options []string
+		detail  []string
+	}{
+		{"tool", all, nil},
+		{"use", all, nil},
+		{"agent", []string{"once", "always", "deny"}, []string{"Run make test", "/home/nero/Work"}},
+		{"plan", all, steps},
+		{"site", all, nil},
+		{"explicit", []string{"once", "deny"}, nil},
+		{"explicit", []string{"deny"}, nil},
+	} {
+		id := strings.Repeat(fmt.Sprint(i+1), 32)
+		oniSendLine(t, onid, oniKindLine(id, c.kind, expires, c.options, c.detail))
+		oniWait(t, func() bool { return slices.Contains(oniPendingIDs(t, s.board), id) })
+		if oniLinkClosed(link) {
+			t.Fatalf("a valid %s approval closed the link", c.kind)
+		}
+	}
+	var frame struct {
+		Pending []struct {
+			Kind   string   `json:"kind"`
+			Detail []string `json:"detail"`
+		} `json:"pending"`
+	}
+	if err := json.Unmarshal(oniTopicLast(s.board.topic), &frame); err != nil {
+		t.Fatal(err)
+	}
+	if len(frame.Pending) != 7 || frame.Pending[2].Kind != "agent" || frame.Pending[3].Kind != "plan" || len(frame.Pending[3].Detail) != 2 || frame.Pending[5].Kind != "explicit" {
+		t.Fatalf("the board relabelled or lost a kind: %+v", frame.Pending)
+	}
+}
+
+func TestOniApprovalRefusesWhatItDoesNotKnow(t *testing.T) {
+	expires := time.Now().Add(time.Minute).Unix()
+	for name, line := range map[string]string{
+		"unknown kind":             oniKindLine(strings.Repeat("a", 32), "browser", expires, []string{"once", "deny"}, nil),
+		"empty kind":               oniKindLine(strings.Repeat("a", 32), "", expires, []string{"once", "deny"}, nil),
+		"explicit with a grant":    oniKindLine(strings.Repeat("a", 32), "explicit", expires, []string{"once", "always", "deny"}, nil),
+		"explicit session":         oniKindLine(strings.Repeat("a", 32), "explicit", expires, []string{"session", "deny"}, nil),
+		"agent with an odd answer": oniKindLine(strings.Repeat("a", 32), "agent", expires, []string{"once", "maybe"}, nil),
+		"plan with too many steps": oniKindLine(strings.Repeat("a", 32), "plan", expires, []string{"once", "deny"}, make([]string, 65)),
+	} {
+		s := &oniService{enabled: true}
+		d := &daemon{oni: s, proc: map[string]*exec.Cmd{}}
+		d.startOni()
+		link, onid, _ := oniTestLink(t, s.board, nil, nil)
+		oniSendLine(t, onid, line)
+		oniWait(t, func() bool { return oniLinkClosed(link) })
+		if ids := oniPendingIDs(t, s.board); len(ids) != 0 {
+			t.Fatalf("%s: shown anyway: %v", name, ids)
+		}
 	}
 }

@@ -27,6 +27,41 @@ function choices(options) {
     return out;
 }
 
+// The kinds onid sends and what each asks of the reader. A tool, an agent's
+// permission and a question only the person may answer are about an exact
+// command or path, and a plan is about its steps: each must be read to its
+// end before it can be allowed. A use of a stored item or a site is short
+// enough to answer at once.
+function gated(kind) {
+    return kind !== "use" && kind !== "site";
+}
+
+// A plan approval's detail is its numbered steps, then the notes under them.
+// The apps it touches are named in its title ("... a plan of 3 steps in
+// Calculator, Firefox."), which is the only place onid says them.
+function planParts(approval) {
+    var detail = approval && approval.detail ? approval.detail : [];
+    var steps = [];
+    var notes = [];
+    for (var i = 0; i < detail.length; i++) {
+        var step = /^(\d+)\. ([\s\S]*)$/.exec(String(detail[i]));
+        if (step && notes.length === 0)
+            steps.push({ number: Number(step[1]), words: step[2] });
+        else
+            notes.push(String(detail[i]));
+    }
+    var apps = [];
+    var named = /\bsteps? in (.+)\.$/.exec(String(approval && approval.title ? approval.title : ""));
+    if (named) {
+        var parts = named[1].split(", ");
+        for (var j = 0; j < parts.length; j++) {
+            if (parts[j] !== "" && apps.indexOf(parts[j]) < 0)
+                apps.push(parts[j]);
+        }
+    }
+    return { steps: steps, notes: notes, apps: apps };
+}
+
 function heldBack(id, state, now) {
     if (state.sent[id] || state.holds[id] > 0)
         return -1;
@@ -95,4 +130,4 @@ function oneLine(text) {
 }
 
 if (typeof module !== 'undefined')
-    module.exports = { choices, waiting, nextWake, secondsLeft, countdown, plain, oneLine, settleMs, barGraceMs };
+    module.exports = { gated, planParts, choices, waiting, nextWake, secondsLeft, countdown, plain, oneLine, settleMs, barGraceMs };

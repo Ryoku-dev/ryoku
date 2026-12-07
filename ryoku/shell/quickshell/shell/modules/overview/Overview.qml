@@ -43,11 +43,12 @@ Item {
     signal requestClose()
 
     // ---- monitor geometry (logical layout coordinates) ------------------------
+    // The seam reports each output's logical rectangle, the space window
+    // geometry uses, so its size is the viewport as it is.
     readonly property var mon: Wm.outputByName(root.screenName)
     readonly property var monObj: root.mon
-    readonly property real monScale: (root.monObj && root.monObj.scale > 0) ? root.monObj.scale : 1
-    readonly property real monLW: (root.monObj && root.monObj.width  > 0) ? root.monObj.width  / root.monScale : 2560
-    readonly property real monLH: (root.monObj && root.monObj.height > 0) ? root.monObj.height / root.monScale : 1600
+    readonly property real monLW: (root.monObj && root.monObj.width  > 0) ? root.monObj.width  : 2560
+    readonly property real monLH: (root.monObj && root.monObj.height > 0) ? root.monObj.height : 1600
     // Window geometry is global layout coordinates, so the mini-map origin is the
     // output's own top-left, taken from its screen.
     readonly property var screen: {

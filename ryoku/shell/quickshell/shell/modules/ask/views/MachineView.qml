@@ -51,12 +51,17 @@ Item {
     readonly property var approval: ApprovalState.Approvals.find(root.approvalId)
     readonly property var offered: root.approval ? root.approval.options : (root.frame.options || [])
     readonly property string approvalTitle: String((root.approval ? root.approval.title : root.frame.text) || "")
-    readonly property string approvalSubject: String((root.approval ? root.approval.subject : root.frame.command) || "")
-    readonly property var approvalDetails: root.approval && root.approval.detail ? root.approval.detail : []
+    // a plan's steps are what the reader must go through, so they stand where
+    // a tool's command does and its notes are the detail
+    readonly property var approvalPlan: root.approval && root.approval.kind === "plan" ? ApprovalLogic.planParts(root.approval) : null
+    readonly property string approvalSubject: root.approvalPlan
+        ? root.approvalPlan.steps.map(step => step.number + ". " + step.words).join("\n")
+        : String((root.approval ? root.approval.subject : root.frame.command) || "")
+    readonly property var approvalDetails: root.approvalPlan ? root.approvalPlan.notes : (root.approval && root.approval.detail ? root.approval.detail : [])
     readonly property string approvalAsker: root.approval ? String(root.approval.requester || "").trim() : ""
     readonly property bool approvalRisky: root.approval !== null && root.approval.risk === "high"
-    // a command must be read to its end before it can be allowed
-    readonly property bool readThrough: (root.approval !== null && root.approval.kind !== "tool") || commandScroller.atYEnd
+    // a command, an agent's request or a plan must be read to its end before it can be allowed
+    readonly property bool readThrough: (root.approval !== null && !ApprovalLogic.gated(root.approval.kind)) || commandScroller.atYEnd
     readonly property bool answering: root.approvalId !== "" && ApprovalState.Approvals.sent[root.approvalId] === true
     readonly property bool mayAllowOnce: root.approvalId !== "" && root.readThrough && !root.answering
         && ApprovalLogic.choices(root.offered).indexOf("once") >= 0

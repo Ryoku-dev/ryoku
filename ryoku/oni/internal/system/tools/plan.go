@@ -247,6 +247,14 @@ func desktopBlockedName(app string) bool {
 	return false
 }
 
+// PlanSubjectPrefix starts the subject of every plan approval, and
+// SiteTitlePrefix the title of every browser site approval: the desktop
+// pop-up draws those two in their own shapes and tells them by these words.
+const (
+	PlanSubjectPrefix = "ryoni tool plan ("
+	SiteTitlePrefix   = "Oni wants to use pages of "
+)
+
 // planApprovalFor asks once for the whole plan, listing every step. The
 // class is input when any step acts, screenshot when every step only reads.
 func planApprovalFor(argv []string) (Ask, bool) {
@@ -274,7 +282,7 @@ func planApprovalFor(argv []string) (Ask, bool) {
 	return Ask{
 		Class:   class,
 		Title:   fmt.Sprintf("Oni wants to run a plan of %d steps in %s.", len(steps), strings.Join(apps, ", ")),
-		Subject: "ryoni tool plan (" + strconv.Itoa(len(steps)) + " steps, " + planDigest(canonical) + ")",
+		Subject: PlanSubjectPrefix + strconv.Itoa(len(steps)) + " steps, " + planDigest(canonical) + ")",
 		Detail:  detail,
 		Risk:    RiskNormal,
 		Key:     approvalKey(class, []string{"plan", string(canonical)}),

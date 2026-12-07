@@ -123,10 +123,31 @@ func fakeLiveToolsShape(t *testing.T, marker string, exitFast bool, shape string
 	write("pkill", "#!/bin/sh\nexit 0\n")
 	t.Setenv("PATH", dir+":"+os.Getenv("PATH"))
 	t.Setenv("XDG_CACHE_HOME", t.TempDir())
+	// The seam's logical widths: DP-1 is a 2560-pixel panel at 1.25.
 	seedOutputs(t, []wm.Output{
-		{Name: "DP-1", Width: 2560, Scale: 1.25},
+		{Name: "DP-1", Width: 2048, Scale: 1.25},
 		{Name: "DP-2", Width: 1920, Scale: 1.0},
 	})
+}
+
+// The seam reports logical widths. The live player decodes at the panel's
+// physical pixels (logical times scale) and the upscaler compares against the
+// logical width, so a 2560-pixel panel at 1.25 caps the player at 2560 and the
+// upscaler at 2048.
+func TestCapWidthsReadLogicalOutputs(t *testing.T) {
+	seedOutputs(t, []wm.Output{
+		{Name: "eDP-1", Width: 2048, Height: 1280, Scale: 1.25},
+		{Name: "HDMI-A-1", Width: 1920, Height: 1080, Scale: 1},
+	})
+	if got := liveCapWidth("high"); got != 2560 {
+		t.Errorf("liveCapWidth(high) = %d, want the panel's 2560 physical pixels", got)
+	}
+	if got := liveCapWidth("low"); got != 1920 {
+		t.Errorf("liveCapWidth(low) = %d, want the low tier's 1920 ceiling", got)
+	}
+	if got := (&Upscaler{}).screenCap(); got != 2048 {
+		t.Errorf("screenCap = %d, want the 2048 logical width", got)
+	}
 }
 
 // seedOutputs pins the output cache so liveSlots/liveCapWidth read a known
@@ -291,8 +312,8 @@ func TestVideoPlayExplicitOutputs(t *testing.T) {
 	got := readMarker(t, marker)
 	sort.Strings(got)
 	// A 1280-wide direct-playable clip: no transcode, source path verbatim,
-	// medium cap resolved from the fake monitors' physical width (2560; the
-	// compositor upscales to physical pixels, so scale never divides it).
+	// medium cap resolved from the fake monitors' physical width (2048 logical
+	// at 1.25 is a 2560-pixel panel; the player decodes at panel pixels).
 	want := []string{c + " 2560 fill DP-1", c + " 2560 fill DP-2"}
 	for i := range want {
 		if got[i] != want[i] {

@@ -13,9 +13,9 @@ import (
 )
 
 // Where a window sits on screen comes from the window-manager seam, never
-// from a compositor's own IPC: `ryoku wm state` lists outputs and windows,
-// and `ryoku wm caps` says whether every window carries its position or
-// only floating ones do.
+// from a compositor's own IPC: `ryoku wm state` lists outputs (their logical
+// rectangles) and windows, each marked placed when the seam knows its place,
+// and `ryoku wm caps` says whether every window carries its position.
 var wmProgram = "ryoku"
 
 const wmTimeout = 5 * time.Second
@@ -24,27 +24,12 @@ const wmTimeout = 5 * time.Second
 const wmStateLimit = 4 << 20
 
 type wmOutput struct {
-	Name     string  `json:"name"`
-	Width    int     `json:"width"`
-	Height   int     `json:"height"`
-	Scale    float64 `json:"scale"`
-	X        int     `json:"x"`
-	Y        int     `json:"y"`
-	Disabled bool    `json:"disabled"`
-	Mode     string  `json:"mode"`
-}
-
-// logical is the output's size in logical pixels. A provider may report the
-// mode's own size on a scaled output (Hyprland does); a size equal to the
-// mode, at a scale other than one, is divided by the scale.
-func (o wmOutput) logical() (int, int) {
-	if o.Scale > 0 && o.Scale != 1 {
-		var mw, mh int
-		if _, err := fmt.Sscanf(o.Mode, "%dx%d", &mw, &mh); err == nil && ((mw == o.Width && mh == o.Height) || (mw == o.Height && mh == o.Width)) {
-			return int(math.Round(float64(o.Width) / o.Scale)), int(math.Round(float64(o.Height) / o.Scale))
-		}
-	}
-	return o.Width, o.Height
+	Name     string `json:"name"`
+	Width    int    `json:"width"`
+	Height   int    `json:"height"`
+	X        int    `json:"x"`
+	Y        int    `json:"y"`
+	Disabled bool   `json:"disabled"`
 }
 
 type wmWindow struct {
@@ -54,6 +39,7 @@ type wmWindow struct {
 	Pid        int    `json:"pid"`
 	FocusOrder int    `json:"focusOrder"`
 	Floating   bool   `json:"floating"`
+	Placed     bool   `json:"placed"`
 	X          int    `json:"x"`
 	Y          int    `json:"y"`
 	Width      int    `json:"width"`
@@ -63,8 +49,9 @@ type wmWindow struct {
 type wmState struct {
 	Outputs []wmOutput `json:"outputs"`
 	Windows []wmWindow `json:"windows"`
-	// Geometry says every window carries its position; without it only
-	// floating windows do. FocusHistory says FocusOrder is meaningful.
+	// Geometry says every window carries its position; without it only the
+	// windows the seam marks placed, or floating ones, do. FocusHistory says
+	// FocusOrder is meaningful.
 	Geometry     bool `json:"-"`
 	FocusHistory bool `json:"-"`
 }
@@ -112,9 +99,11 @@ func readWM(ctx context.Context) (wmState, error) {
 	return st, nil
 }
 
-// placed reports whether the seam gave w a position, not only a size.
+// placed reports whether the seam gave w a position, not only a size. A
+// provider older than the placed mark still places every window under
+// Geometry and floating ones without it.
 func (st wmState) placed(w wmWindow) bool {
-	return w.Width > 0 && w.Height > 0 && (st.Geometry || w.Floating)
+	return w.Width > 0 && w.Height > 0 && (w.Placed || st.Geometry || w.Floating)
 }
 
 // layout is the box every enabled output covers, in global logical pixels,
@@ -123,7 +112,7 @@ func (st wmState) layout() (x, y, width, height int, ok bool) {
 	first := true
 	var x1, y1, x2, y2 int
 	for _, o := range st.Outputs {
-		w, h := o.logical()
+		w, h := o.Width, o.Height
 		if o.Disabled || w <= 0 || h <= 0 {
 			continue
 		}

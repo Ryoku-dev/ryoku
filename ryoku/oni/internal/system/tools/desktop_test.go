@@ -77,7 +77,7 @@ func (f *fakeDesktop) reply(name string, v any) {
 
 func (f *fakeDesktop) wm(geometry, focusHistory bool, windows ...wmWindow) {
 	f.t.Helper()
-	st := map[string]any{"outputs": []wmOutput{{Name: "left", X: -1920, Y: 0, Width: 1920, Height: 1080, Scale: 1}, {Name: "main", X: 0, Y: 0, Width: 1600, Height: 1000, Scale: 1}}, "windows": windows}
+	st := map[string]any{"outputs": []wmOutput{{Name: "left", X: -1920, Y: 0, Width: 1920, Height: 1080}, {Name: "main", X: 0, Y: 0, Width: 1600, Height: 1000}}, "windows": windows}
 	data, _ := json.Marshal(st)
 	toolTestFile(f.t, filepath.Join(f.dir, "wm-state.json"), string(data), 0o644)
 	var supports []string
@@ -312,12 +312,17 @@ func TestPlaceWindowUsesTheWindowManagerSize(t *testing.T) {
 	if _, err = placeWindow(st, editorApp, editorWindow(true)); !isDesktop(err, desktopWindowUnplaced) {
 		t.Fatalf("size mismatch: %v", err)
 	}
-	// Without general geometry only floating windows have a place.
+	// Without general geometry only the windows the seam places, or floating
+	// ones, have a place; a placed tiled window at the layout origin counts.
 	tiled := wmState{Windows: []wmWindow{{ID: "1", Title: "Editor", Pid: 4242, Width: 400, Height: 300}}}
 	if _, err = placeWindow(tiled, editorApp, editorWindow(true)); !isDesktop(err, desktopWindowUnplaced) {
 		t.Fatalf("tiled: %v", err)
 	}
-	tiled.Windows[0].Floating = true
+	tiled.Windows[0].Placed = true
+	if place, err = placeWindow(tiled, editorApp, editorWindow(true)); err != nil || place.X != 0 || place.Y != 0 {
+		t.Fatalf("placed tiled: %+v %v", place, err)
+	}
+	tiled.Windows[0].Placed, tiled.Windows[0].Floating = false, true
 	if _, err = placeWindow(tiled, editorApp, editorWindow(true)); err != nil {
 		t.Fatalf("floating: %v", err)
 	}
@@ -334,9 +339,9 @@ func isDesktop(err error, code string) bool {
 }
 
 func TestPointerTargetsStayInsideTheWindowAndLayout(t *testing.T) {
-	// The scaled output on the right is reported at its mode's size, as the
-	// Hyprland provider does: 1280x720 at scale 2 is 640 logical pixels wide.
-	st := wmState{Outputs: []wmOutput{{X: -1920, Width: 1920, Height: 1080}, {X: 0, Width: 1600, Height: 1000}, {X: 1600, Width: 1280, Height: 720, Scale: 2, Mode: "1280x720@60.00"}, {X: 5000, Width: 10, Height: 10, Disabled: true}}}
+	// The seam reports logical rectangles: the scaled output on the right is a
+	// 1280x720 panel at scale 2, 640 logical pixels wide.
+	st := wmState{Outputs: []wmOutput{{X: -1920, Width: 1920, Height: 1080}, {X: 0, Width: 1600, Height: 1000}, {X: 1600, Width: 640, Height: 360}, {X: 5000, Width: 10, Height: 10, Disabled: true}}}
 	place := screenPlace{X: 100, Y: 50, Width: 400, Height: 300}
 	p, err := pointerAt(st, place, desktopPoint{X: 10.6, Y: 20})
 	if err != nil || strings.Join(p.args(), " ") != "2030 70 4160 1080" {
@@ -411,6 +416,22 @@ func TestUnplacedWindowRefusesThePointer(t *testing.T) {
 	out := runDesktop(t, "click", "--app", "gedit", "--x", "10", "--y", "10")
 	if out["error"].(map[string]any)["code"] != desktopWindowUnplaced || f.read("input") != "" {
 		t.Fatalf("reply %v, input %q", out, f.read("input"))
+	}
+}
+
+// A tiled window the seam places takes the pointer even where not every
+// window has a place.
+func TestPlacedTiledWindowTakesThePointer(t *testing.T) {
+	f := newFakeDesktop(t)
+	f.wm(false, true, wmWindow{ID: "7", Title: "Editor", Pid: 4242, Placed: true, X: 100, Y: 50, Width: 400, Height: 300})
+	f.reply("focus", helperAct{App: editorApp, Window: editorWindow(true), WasActive: true})
+	f.reply("state", editorState(true, "Save"))
+	out := runDesktop(t, "click", "--app", "gedit", "--x", "10", "--y", "10")
+	if out["ok"] != true {
+		t.Fatalf("reply %v", out)
+	}
+	if got := f.read("input"); got != "onid-pointer click 2030 60 3520 1080 left 1\n" {
+		t.Fatalf("pointer got %q", got)
 	}
 }
 

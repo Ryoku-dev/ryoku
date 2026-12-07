@@ -6,6 +6,7 @@ import (
 	"errors"
 	"net"
 	"os"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -15,6 +16,7 @@ import (
 	"golang.org/x/sys/unix"
 
 	"ryoku/oni/internal/approve"
+	"ryoku/oni/internal/system/tools"
 	"ryoku/oni/wire"
 )
 
@@ -28,7 +30,38 @@ const (
 	approvalSubjectMax = 8 << 10
 	approvalDetailMax  = 1 << 10
 	approvalDetails    = 16
+	// a plan lists every step, up to the most a plan may hold, and a line
+	// the shell reads as the note under them
+	approvalPlanDetails = 40
 )
+
+// The kinds of approval the shell draws. Tool and use are the kinds onid
+// holds; the others tell the shell what shape the question has.
+const (
+	linkKindPlan     = "plan"
+	linkKindExplicit = "explicit"
+	linkKindSite     = "site"
+)
+
+// linkKind is the kind the shell draws an approval as: a harness's own
+// permission request as agent, a plan of steps, a browser site and a
+// question only the person may answer (it offers once and deny alone) each
+// in their own shape, every other approval as the kind onid holds.
+func linkKind(a wire.Approval) string {
+	switch {
+	case a.Kind == approve.KindAgent:
+		return approve.KindAgent
+	case a.Kind != approve.KindTool:
+		return a.Kind
+	case a.Class == wire.ClassBrowser && strings.HasPrefix(a.Title, tools.SiteTitlePrefix):
+		return linkKindSite
+	case (a.Class == wire.ClassInput || a.Class == wire.ClassScreenshot) && strings.HasPrefix(a.Subject, tools.PlanSubjectPrefix):
+		return linkKindPlan
+	case len(a.Options) == 2 && slices.Contains(a.Options, wire.VerdictOnce) && slices.Contains(a.Options, wire.VerdictDeny):
+		return linkKindExplicit
+	}
+	return a.Kind
+}
 
 // link is onid's end of the supervisor link to the shell. It shows
 // approvals on the desktop and takes the person's answers and the screen's
@@ -297,19 +330,18 @@ func (l *link) gate(on bool, port, count int, fds []int) bool {
 
 // Show puts an approval on the desktop.
 func (l *link) Show(a wire.Approval) error {
+	kind := linkKind(a)
 	detail := a.Detail
-	if len(detail) > approvalDetails {
-		detail = detail[:approvalDetails]
+	keep := approvalDetails
+	if kind == linkKindPlan {
+		keep = approvalPlanDetails
+	}
+	if len(detail) > keep {
+		detail = detail[:keep]
 	}
 	cut := make([]string, len(detail))
 	for i, line := range detail {
 		cut[i] = shorten(line, approvalDetailMax)
-	}
-	kind := a.Kind
-	if kind == approve.KindAgent {
-		// the shell's bar knows tool and use approvals; a harness's own
-		// question reads to the person as a tool approval
-		kind = approve.KindTool
 	}
 	return l.send(linkApproval{
 		T: "approval", ID: a.ID, Kind: kind,

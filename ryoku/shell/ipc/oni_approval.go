@@ -17,6 +17,23 @@ import (
 // oniApprovalVerdicts are the only answers onid understands.
 var oniApprovalVerdicts = []string{"once", "session", "always", "deny"}
 
+// The kinds of approval the shell draws, each in its own shape: a tool
+// action (its exact command), a use of a stored item, a harness's own
+// permission request in a chat, a plan of steps run after one yes, a
+// question only the person may answer (a blocked shortcut: once or deny,
+// never a grant) and a site Oni's browser may use.
+const (
+	oniKindTool     = "tool"
+	oniKindUse      = "use"
+	oniKindAgent    = "agent"
+	oniKindPlan     = "plan"
+	oniKindExplicit = "explicit"
+	oniKindSite     = "site"
+)
+
+// oniExplicitVerdicts are the only answers an explicit approval offers.
+var oniExplicitVerdicts = []string{"once", "deny"}
+
 // oniApprovalLongest bounds how long an approval may hold the bar, whatever
 // expiry onid sends.
 const oniApprovalLongest = 15 * time.Minute
@@ -44,7 +61,15 @@ func (a *oniApprovalRequest) valid() bool {
 	if len(a.ID) != 32 || strings.Trim(a.ID, "0123456789abcdef") != "" {
 		return false
 	}
-	if a.Kind != "tool" && a.Kind != "use" {
+	switch a.Kind {
+	case oniKindTool, oniKindUse, oniKindAgent, oniKindPlan, oniKindSite:
+	case oniKindExplicit:
+		for _, option := range a.Options {
+			if !slices.Contains(oniExplicitVerdicts, option) {
+				return false
+			}
+		}
+	default:
 		return false
 	}
 	if a.Risk != "" && a.Risk != "normal" && a.Risk != "high" {

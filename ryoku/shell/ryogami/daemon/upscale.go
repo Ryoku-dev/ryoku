@@ -613,24 +613,18 @@ func (u *Upscaler) videoFrameEstimate(ctx context.Context, f, fps string) int {
 }
 
 // screenCap is ryowalls' screen_cap: the widest monitor's logical width (physical
-// / fractional scale), clamped to 1280..2560, 1920 when no compositor answers. A
-// source already this wide gains nothing on screen, so it is skipped.
+// / fractional scale, which is the width the seam reports), clamped to
+// 1280..2560, 1920 when no compositor answers. A source already this wide gains
+// nothing on screen, so it is skipped.
 func (u *Upscaler) screenCap() int {
 	outs := outputs.list()
 	if len(outs) == 0 {
 		return 1920
 	}
-	best := 0.0
+	w := 0
 	for _, o := range outs {
-		s := o.Scale
-		if s <= 0 {
-			s = 1
-		}
-		if v := float64(o.Width) / s; v > best {
-			best = v
-		}
+		w = max(w, o.Width)
 	}
-	w := int(math.Floor(best))
 	if w < 1280 {
 		w = 1280
 	}

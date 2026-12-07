@@ -26,8 +26,12 @@ GameBarCard {
             return base.replace("x", " x ");
         if (card.monitorName.length === 0)
             return I18n.tr("n/a");
+        // The seam's size is logical; the panel's pixels are that times its scale.
         const out = Wm.outputByName(card.monitorName);
-        return out ? out.width + " x " + out.height : I18n.tr("n/a");
+        if (!out)
+            return I18n.tr("n/a");
+        const scale = out.scale > 0 ? out.scale : 1;
+        return Math.round(out.width * scale) + " x " + Math.round(out.height * scale);
     }
 
     function readMode(clear) {

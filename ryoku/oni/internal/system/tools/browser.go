@@ -70,7 +70,7 @@ func browserScope(who wire.Requester) string {
 func browserSiteAsk(site string) Ask {
 	return Ask{
 		Class:   wire.ClassBrowser,
-		Title:   "Oni wants to use pages of " + escapeControl(site) + " in its own browser.",
+		Title:   SiteTitlePrefix + escapeControl(site) + " in its own browser.",
 		Subject: escapeControl(site),
 		Detail: []string{
 			"What is on these pages may be sent to the model, and Oni may click and type on them.",

@@ -54,10 +54,26 @@ Item {
     property var held: ({})
     readonly property string heldId: String(root.held.id || "")
     readonly property bool risky: root.held.risk === "high"
-    // a command must be read to its end before it can be allowed
-    readonly property bool gated: root.held.kind === "tool"
-    readonly property bool ready: !root.gated || strip.read
-    readonly property var details: root.held.detail || []
+    readonly property string kind: String(root.held.kind || "")
+    readonly property bool plan: root.kind === "plan"
+    // always a value, so no binding meets a null while the kind is changing
+    readonly property var planned: Logic.planParts(root.held.kind === "plan" ? root.held : null)
+    // an exact command or path must be read to its end before it can be
+    // allowed, and so must the steps of a plan
+    readonly property bool gated: Logic.gated(root.kind)
+    readonly property bool ready: root.plan ? planBox.read : (!root.gated || strip.read)
+    // a plan's numbered steps have a list of their own; its notes are its detail
+    readonly property var details: root.plan ? root.planned.notes : (root.held.detail || [])
+    // what shape of question this is, for the kinds that are not a plain tool
+    readonly property int stepCount: root.plan ? root.planned.steps.length : 0
+    readonly property string tag: root.kind === "agent" ? I18n.tr("Agent permission")
+        : root.plan ? (root.stepCount === 1 ? I18n.tr("Plan of 1 step") : I18n.tr("Plan of %1 steps").arg(root.stepCount))
+        : root.kind === "explicit" ? I18n.tr("Asked every time")
+        : root.kind === "site" ? I18n.tr("Website") : ""
+    readonly property string tagGlyph: root.kind === "agent" ? "smart_toy"
+        : root.plan ? "checklist"
+        : root.kind === "explicit" ? "lock"
+        : root.kind === "site" ? "language" : ""
     readonly property int detailsShown: root.allDetails ? root.details.length : Math.min(3, root.details.length)
     property bool allDetails: false
 
@@ -145,6 +161,7 @@ Item {
     // left there: an Enter meant for one can never answer the next.
     onHeldIdChanged: {
         root.allDetails = false;
+        planBox.reset();
         choices.blur();
         keys.forceActiveFocus();
     }
@@ -194,11 +211,37 @@ Item {
         case Qt.Key_Right:
             strip.scrollBy(64 * root.u, false);
             break;
+        case Qt.Key_Up:
+            if (!root.plan)
+                return;
+            planBox.scrollBy(-40 * root.u);
+            break;
+        case Qt.Key_Down:
+            if (!root.plan)
+                return;
+            planBox.scrollBy(40 * root.u);
+            break;
+        case Qt.Key_PageUp:
+            if (!root.plan)
+                return;
+            planBox.scrollBy(-planBox.page);
+            break;
+        case Qt.Key_PageDown:
+            if (!root.plan)
+                return;
+            planBox.scrollBy(planBox.page);
+            break;
         case Qt.Key_Home:
-            strip.toStart();
+            if (root.plan)
+                planBox.scrollBy(-1e6);
+            else
+                strip.toStart();
             break;
         case Qt.Key_End:
-            strip.toEnd();
+            if (root.plan)
+                planBox.scrollBy(1e6);
+            else
+                strip.toEnd();
             break;
         case Qt.Key_Return:
         case Qt.Key_Enter:
@@ -357,6 +400,33 @@ Item {
 
                     Item { width: 1; height: Math.round(8 * root.u) }
 
+                    // what shape of question it is, when it is not a plain tool
+                    Item {
+                        width: parent.width
+                        height: root.tag !== "" ? Math.round(20 * root.u) : 0
+                        visible: root.tag !== ""
+
+                        Row {
+                            anchors.verticalCenter: parent.verticalCenter
+                            spacing: Math.round(6 * root.u)
+
+                            Glyph {
+                                height: tagLabel.height
+                                name: root.tagGlyph
+                                size: 16
+                                ink: root.kind === "explicit" ? Lithic.amber : Lithic.fg2
+                            }
+                            Label {
+                                id: tagLabel
+                                text: root.lithic ? root.tag.toUpperCase() : root.tag
+                                typeRole: root.lithic ? "mono" : "caption"
+                                inkRole: "fg2"
+                                font.letterSpacing: root.lithic ? 1.2 * root.u : 0
+                            }
+                        }
+                    }
+                    Item { width: 1; height: root.tag !== "" ? Math.round(4 * root.u) : 0 }
+
                     Label {
                         width: parent.width
                         text: String(root.held.title || "")
@@ -365,12 +435,158 @@ Item {
                         maximumLineCount: 3
                     }
 
-                    Item { width: 1; height: strip.visible ? Math.round(10 * root.u) : 0 }
+                    Item { width: 1; height: strip.visible || root.plan ? Math.round(10 * root.u) : 0 }
+
+                    // the steps of a plan and the apps they touch
+                    Column {
+                        id: planBox
+
+                        readonly property real maxHeight: Math.round(148 * root.u)
+                        readonly property real inset: Math.round(13 * root.u)
+                        readonly property real pad: Math.round(10 * root.u)
+                        readonly property real page: stepsView.height * 0.9
+                        readonly property bool overflow: stepsColumn.height > planBox.maxHeight + 0.5
+                        // Only a scroll the reader made counts; a list that is
+                        // shown from the top never starts at its end.
+                        property bool reached: false
+                        readonly property bool read: !planBox.overflow || planBox.reached
+                        readonly property bool hinting: planBox.overflow && !planBox.reached
+
+                        width: parent.width
+                        visible: root.plan
+                        height: root.plan ? implicitHeight : 0
+                        spacing: 0
+
+                        function reset() {
+                            stepsView.contentY = 0;
+                            planBox.reached = false;
+                        }
+                        function settle() {
+                            if (planBox.overflow && !planBox.reached && stepsView.contentY >= stepsView.contentHeight - stepsView.height - 0.5) {
+                                root.easeNext();
+                                planBox.reached = true;
+                            }
+                        }
+                        function scrollBy(distance) {
+                            const most = Math.max(0, stepsView.contentHeight - stepsView.height);
+                            stepsView.contentY = Math.max(0, Math.min(most, stepsView.contentY + distance));
+                            planBox.settle();
+                        }
+
+                        Flow {
+                            width: parent.width
+                            spacing: Math.round(6 * root.u)
+                            visible: root.plan && root.planned.apps.length > 0
+
+                            Repeater {
+                                model: root.plan ? root.planned.apps : []
+
+                                delegate: Item {
+                                    id: chip
+
+                                    required property string modelData
+
+                                    width: Math.min(chipText.implicitWidth + Math.round(20 * root.u), planBox.width)
+                                    height: Math.round(24 * root.u)
+
+                                    CutRect {
+                                        anchors.fill: parent
+                                        cut: LithicTokens.cut.token
+                                        fill: Lithic.alpha(Lithic.fg, Lithic.dark ? 0.08 : 0.06)
+                                        strokeColor: root.wellStroke
+                                        strokeWidth: Qt.colorEqual(root.wellStroke, "transparent") ? 0 : root.hairline
+                                    }
+                                    Label {
+                                        id: chipText
+                                        anchors.centerIn: parent
+                                        width: Math.min(implicitWidth, chip.width - Math.round(20 * root.u))
+                                        text: chip.modelData
+                                        typeRole: "caption"
+                                        inkRole: "fg"
+                                    }
+                                }
+                            }
+                        }
+                        Item { width: 1; height: root.plan && root.planned.apps.length > 0 ? Math.round(8 * root.u) : 0 }
+
+                        Item {
+                            width: parent.width
+                            height: stepsView.height + planBox.pad * 2
+
+                            CutRect {
+                                anchors.fill: parent
+                                cut: LithicTokens.cut.small
+                                fill: root.well
+                                strokeColor: root.wellStroke
+                                strokeWidth: Qt.colorEqual(root.wellStroke, "transparent") ? 0 : root.hairline
+                            }
+
+                            Flickable {
+                                id: stepsView
+
+                                x: planBox.inset
+                                y: planBox.pad
+                                width: parent.width - planBox.inset * 2
+                                height: Math.min(stepsColumn.height, planBox.maxHeight)
+                                contentWidth: width
+                                contentHeight: stepsColumn.height
+                                interactive: planBox.overflow
+                                boundsBehavior: Flickable.StopAtBounds
+                                clip: true
+                                onContentYChanged: planBox.settle()
+
+                                Column {
+                                    id: stepsColumn
+                                    width: stepsView.width
+                                    spacing: Math.round(6 * root.u)
+
+                                    Repeater {
+                                        model: root.plan ? root.planned.steps : []
+
+                                        delegate: Row {
+                                            id: stepRow
+
+                                            required property var modelData
+
+                                            width: stepsColumn.width
+                                            spacing: Math.round(8 * root.u)
+
+                                            Label {
+                                                id: stepNumber
+                                                width: Math.round(22 * root.u)
+                                                horizontalAlignment: Text.AlignRight
+                                                text: String(stepRow.modelData.number)
+                                                typeRole: "mono"
+                                                inkRole: "fg3"
+                                                numeric: true
+                                            }
+                                            Label {
+                                                width: stepRow.width - stepNumber.width - stepRow.spacing
+                                                text: Logic.plain(stepRow.modelData.words)
+                                                typeRole: "detail"
+                                                inkRole: "fg"
+                                                wrapMode: Text.WordWrap
+                                                maximumLineCount: 3
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                        Item { width: 1; height: planBox.hinting ? Math.round(6 * root.u) : 0 }
+                        Label {
+                            width: parent.width
+                            visible: planBox.hinting
+                            text: I18n.tr("Scroll to the end of the steps to allow the plan.")
+                            typeRole: "caption"
+                            inkRole: "fg2"
+                        }
+                    }
 
                     SubjectStrip {
                         id: strip
                         width: parent.width
-                        visible: String(root.held.subject || "") !== ""
+                        visible: String(root.held.subject || "") !== "" && !root.plan
                         text: String(root.held.subject || "")
                         hint: root.gated ? I18n.tr("Scroll to the end of the command to allow it.") : ""
                         well: root.well

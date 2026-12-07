@@ -1,6 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { choices, waiting, nextWake, secondsLeft, countdown, plain, oneLine, settleMs, barGraceMs } = require('./logic.js');
+const { gated, planParts, choices, waiting, nextWake, secondsLeft, countdown, plain, oneLine, settleMs, barGraceMs } = require('./logic.js');
 
 const state = over => Object.assign({ sent: {}, holds: {}, seen: {}, marked: "" }, over);
 const ids = list => list.map(entry => entry.id);
@@ -81,4 +81,25 @@ test('draws characters that hide or reorder text as visible marks', () => {
     assert.equal(plain("ls \u202e3pm.exe"), "ls \ufffd3pm.exe");
     assert.equal(plain("a\u0008b\u001b[2Kc\u200bd\u2066e"), "a\ufffdb\ufffd[2Kc\ufffdd\ufffde");
     assert.equal(plain("one\n\ttwo"), "one\n    two");
+});
+
+test('holds back what names an exact command or the steps of a plan, never a use or a site', () => {
+    for (const kind of ["tool", "agent", "explicit", "plan"])
+        assert.equal(gated(kind), true, kind);
+    for (const kind of ["use", "site"])
+        assert.equal(gated(kind), false, kind);
+});
+
+test('splits a plan into its steps, the notes under them and the apps in its title', () => {
+    const plan = planParts({
+        title: "Oni wants to run a plan of 3 steps in Calculator, Firefox.",
+        detail: ["1. Click element 3 in Calculator", "2. Type \"2. 5\" in Firefox", "Each step reads the window again, and that text may be sent to the model."]
+    });
+    assert.deepEqual(plan.steps, [{ number: 1, words: "Click element 3 in Calculator" }, { number: 2, words: "Type \"2. 5\" in Firefox" }]);
+    assert.deepEqual(plan.notes, ["Each step reads the window again, and that text may be sent to the model."]);
+    assert.deepEqual(plan.apps, ["Calculator", "Firefox"]);
+    // a line that merely starts like a step, under the notes, stays a note
+    assert.deepEqual(planParts({ title: "x", detail: ["Note", "4. late"] }).steps, []);
+    assert.deepEqual(planParts({ title: "Oni wants to run a plan of 1 steps in gedit.", detail: [] }).apps, ["gedit"]);
+    assert.deepEqual(planParts(null), { steps: [], notes: [], apps: [] });
 });
