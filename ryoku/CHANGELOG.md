@@ -44,6 +44,13 @@
   (`wm/hyprland/act.go`, `hyprland/modules/touchpad.lua`).
 
 ### Fixed
+- **A bar style other than sumi opens shell menus under its own buttons, and
+  a second click closes them (#1081).** The frame overlay is 0x0 until a menu
+  shows, so a request carrying the button's `ownerRect` was dropped as out of
+  bounds; it is measured against the monitor now. With a menu open, a press on
+  its button closes it and a press elsewhere on the bar dismisses it, instead
+  of the overlay swallowing both (`shell/modules/bar/FrameMenuManager.qml`,
+  `shell/modules/bar/Frame.qml`).
 - **Ryotunes 1.2.8 opens floating again, and its mini player stays tiled.**
   The app now maps with its own `ryotunes` app id instead of Quickshell's, so
   the rule that matched Quickshell plus the title stopped firing; Hyprland and

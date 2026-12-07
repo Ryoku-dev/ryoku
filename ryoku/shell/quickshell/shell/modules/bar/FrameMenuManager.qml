@@ -1,6 +1,7 @@
 pragma ComponentBehavior: Bound
 
 import QtQuick
+import Quickshell
 import "framebars/MenuState.js" as MenuState
 import Ryoku.FrameBars
 import shell.services
@@ -39,6 +40,12 @@ Item {
     // other rails, so frame menus fold to barEdge or its matching corner.
     property bool topBar: false
     property string barEdge: "top"   // the edge the folded bar sits on: top | bottom
+    // Under a non-sumi bar style the overlay window stays unmapped (0x0) until a
+    // surface shows, so a bar style's trigger is measured against the monitor;
+    // otherwise every welded open fell outside a 0x0 area and was dropped.
+    readonly property var monitorScreen: Quickshell.screens.find(sc => sc.name === root.monitorName) ?? null
+    readonly property real areaW: root.width > 0 ? root.width : (root.monitorScreen ? root.monitorScreen.width : 0)
+    readonly property real areaH: root.height > 0 ? root.height : (root.monitorScreen ? root.monitorScreen.height : 0)
     function mapAnchor(a) {
         if (!root.topBar || !a) return a;
         if (root.barEdge === "bottom") {
@@ -420,7 +427,7 @@ Item {
     // The screen edge (top/bottom/left/right) nearest a point, so a popout welds
     // to the rail edge its trigger widget hugs.
     function edgeNearest(x, y) {
-        const d = { top: y, bottom: root.height - y, left: x, right: root.width - x };
+        const d = { top: y, bottom: root.areaH - y, left: x, right: root.areaW - x };
         let best = "top";
         for (const e in d) if (d[e] < d[best]) best = e;
         return best;
@@ -442,9 +449,9 @@ Item {
         const c = root.railClearances || ({});
         const cl = c.left || 0, cr = c.right || 0, ct = c.top || 0, cb = c.bottom || 0;
         if (ct > 0 && y <= ct) return "top";
-        if (cb > 0 && root.height - y <= cb) return "bottom";
+        if (cb > 0 && root.areaH - y <= cb) return "bottom";
         if (cl > 0 && x <= cl) return "left";
-        if (cr > 0 && root.width - x <= cr) return "right";
+        if (cr > 0 && root.areaW - x <= cr) return "right";
         return root.edgeNearest(x, y);
     }
 
@@ -490,9 +497,9 @@ Item {
         let local;
         if (ownerRect && ownerRect.width > 0 && ownerRect.height > 0) {
             local = root.mapFromGlobal(ownerRect.x, ownerRect.y);
-            if (local.x < 0 || local.y < 0 || local.x >= root.width || local.y >= root.height) return;
+            if (local.x < 0 || local.y < 0 || local.x >= root.areaW || local.y >= root.areaH) return;
         } else {
-            local = { x: root.width / 2, y: root.height / 2 };
+            local = { x: root.areaW / 2, y: root.areaH / 2 };
             ownerRect = { width: 1, height: 1 };
         }
         // A surface opened from a rail widget grows out of THAT rail's edge, so
