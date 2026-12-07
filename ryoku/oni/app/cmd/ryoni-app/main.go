@@ -13,12 +13,12 @@ import (
 	gioapp "gioui.org/app"
 	"ryoku-i18n"
 
-	"ryoku/oni/app/internal/demo"
-	"ryoku/oni/app/internal/harden"
-	"ryoku/oni/app/internal/launch"
-	"ryoku/oni/app/internal/look"
-	"ryoku/oni/app/internal/prompt"
-	"ryoku/oni/app/internal/shell"
+	"ryoku/oni/app/internal/oni/demo"
+	"ryoku/oni/app/internal/oni/harden"
+	"ryoku/oni/app/internal/oni/launch"
+	"ryoku/oni/app/internal/oni/look"
+	"ryoku/oni/app/internal/oni/prompt"
+	"ryoku/oni/app/internal/oni/shell"
 )
 
 func main() {
