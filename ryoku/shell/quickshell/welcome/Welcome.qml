@@ -1,174 +1,402 @@
 pragma ComponentBehavior: Bound
 
 import QtQuick
-import Quickshell
-import Ryoku.Ui
+import Lithic
+import Ryoku.Ui as RyokuUi
 import Ryoku.Ui.Singletons
-import "Singletons"
 
-Rectangle {
+// the tour's frame and its host: masthead with the steps, the page stage, the footer with
+// Back and Next, and the one notice. Pages receive this item as `host`
+Item {
     id: root
 
-    color: Tokens.paper
     focus: true
     implicitWidth: 1180
     implicitHeight: 760
 
+    // the host contract the pages bind to
     property int step: 0
-    property string barStyle: "orpheus"
-    property real arrival: 0
-    readonly property int lastStep: steps.length - 1
-    readonly property var steps: [
-        { label: I18n.tr("Hello"), next: I18n.tr("Show me around") },
-        { label: I18n.tr("Your bar"), next: I18n.tr("Make it mine") },
-        { label: I18n.tr("Make it yours"), next: I18n.tr("Show the essentials") },
-        { label: I18n.tr("Essentials"), next: I18n.tr("Almost done") },
-        { label: I18n.tr("Done"), next: I18n.tr("Finish") }
-    ]
+    readonly property int count: 6
+    readonly property string subshell: String(barStyleSetting.value || "")
+    property string subshellBusy: ""
+    readonly property string design: Lithic.design
+    readonly property string colours: String(coloursSetting.value || "ryoku")
+    readonly property point pointer: pointerHover.hovered && root.width > 0 && root.height > 0
+        ? Qt.point(root._clamp((pointerHover.point.position.x - root.width / 2) / (root.width / 2)),
+                   root._clamp((pointerHover.point.position.y - root.height / 2) / (root.height / 2)))
+        : Qt.point(0, 0)
+    readonly property bool ambient: (Window.window ? Window.window.active : true) && !Lithic.reduceMotion
+    property real scan: -1
 
-    function advance() {
-        if (step < lastStep)
-            step++
+    readonly property var pageNames: ["Hello", "How", "Subshell", "Style", "Keys", "Ready"]
+    readonly property var steps: [
+        I18n.tr("Hello"), I18n.tr("How it works"), I18n.tr("Subshell"),
+        I18n.tr("Style"), I18n.tr("Keys"), I18n.tr("Ready")
+    ]
+    readonly property var nextLabels: [
+        I18n.tr("Begin"), I18n.tr("Next"), I18n.tr("Next"),
+        I18n.tr("Next"), I18n.tr("Next"), I18n.tr("Finish")
+    ]
+    readonly property var subshellNames: ({ kairos: "Kairos", orpheus: "Orpheus" })
+    readonly property var designNames: ({ lithic: "Lithic", material: "Material", adwaita: "Adwaita", fluent: "Fluent" })
+
+    // the window's own entrance: the chrome fades in, then the first page enters
+    property real chrome: 0
+    property bool _started: false
+    property int _shownStep: -1
+    property real _slideFrom: 0
+    property var _notice: null
+
+    function go(i) {
+        const target = Math.max(0, Math.min(root.count - 1, i));
+        if (target !== root.step)
+            root.step = target;
+    }
+
+    function next() {
+        if (root.step < root.count - 1)
+            root.step++;
         else
-            finish()
+            root.finish();
     }
 
     function back() {
-        if (step > 0)
-            step--
+        if (root.step > 0)
+            root.step--;
     }
 
-    // stays a detached CLI since the window quits at once and would drop a bus call
+    // the subshell switch already committed through the daemon; leaving keeps it
     function finish() {
-        Spawn.run(["ryoku-shell", "shells", "commit"])
-        Qt.quit()
+        Qt.quit();
     }
 
-    function runCommand(argv) {
+    function run(argv) {
         if (!argv || argv.length === 0)
-            return
+            return;
         if (argv[0] === "ryoku-shell")
-            Bus.run(argv.slice(1).join(" "))
-        else if (["ryostore", "ryoku-kit", "ryoku-app"].includes(argv[0]))
-            Spawn.runApp(argv, { label: argv[0] })
+            Bus.run(argv.slice(1).join(" "));
+        else if (argv[0] === "ryostore" || argv[0] === "ryoku-app")
+            Spawn.runApp(argv, { label: argv[0] });
         else
-            Spawn.run(argv)
+            Spawn.run(argv);
     }
 
-    function chooseBar(styleId) {
-        barStyle = styleId
-        ShellSettings.patch("barStyle", styleId)
+    function chooseSubshell(id) {
+        if (!id || id === root.subshell || root.subshellBusy !== "")
+            return;
+        const previous = root.subshell;
+        const name = root.subshellNames[id] || id;
+        root.subshellBusy = id;
+        Bus.run("barstyle " + id, (ok, output, error) => {
+            root.subshellBusy = "";
+            if (!ok) {
+                root.notify(I18n.tr("Could not switch the subshell"));
+                return;
+            }
+            root.notify(I18n.tr("%1 is your desktop now").arg(name),
+                        previous ? () => root.chooseSubshell(previous) : null);
+        });
     }
 
-    function applyLiveStyle(liveStyle) {
-        if (["kairos", "orpheus"].indexOf(liveStyle) >= 0)
-            barStyle = liveStyle
+    function chooseDesign(id) {
+        if (!id || id === Lithic.design)
+            return;
+        const previous = Lithic.design;
+        const label = root.designNames[id] || id;
+        ShellSettings.patch("theme.design", id);
+        root.notify(I18n.tr("Style set to %1").arg(label),
+                    () => ShellSettings.patch("theme.design", previous));
     }
 
-    ShellSetting {
+    function chooseColours(id) {
+        if (!id || id === root.colours)
+            return;
+        const previous = root.colours;
+        ShellSettings.patch("theme.colours", id);
+        root.notify(id === "wallpaper" ? I18n.tr("Colours follow your wallpaper") : I18n.tr("Ryoku's colours"),
+                    () => ShellSettings.patch("theme.colours", previous));
+    }
+
+    // one notice at a time: a new one swells in where the last one curls away
+    function notify(text, undoFn) {
+        const previous = root._notice;
+        const card = noticeComponent.createObject(noticeHost, {
+            parent: noticeHost,
+            message: text,
+            actionText: undoFn ? I18n.tr("Undo") : "",
+            undo: undoFn || null
+        });
+        root._notice = card;
+        if (previous)
+            previous.close();
+        card.open();
+    }
+
+    function _clamp(v) {
+        return Math.max(-1, Math.min(1, v));
+    }
+
+    function _show() {
+        const target = root.step;
+        root._slideFrom = Lithic.reduceMotion ? 0 : (target >= root._shownStep ? 14 : -14);
+        root._shownStep = target;
+        pageLoader.setSource(Qt.resolvedUrl("pages/" + root.pageNames[target] + ".qml"), { host: root });
+    }
+
+    onStepChanged: {
+        if (root._started)
+            swap.restart();
+    }
+
+    onAmbientChanged: {
+        if (!root.ambient) {
+            sweep.stop();
+            root.scan = -1;
+        }
+    }
+
+    Component.onCompleted: {
+        root.forceActiveFocus();
+        entrance.start();
+    }
+
+    Keys.onEscapePressed: root.finish()
+    Keys.onLeftPressed: root.back()
+    Keys.onRightPressed: root.next()
+    Keys.onReturnPressed: root.next()
+    Keys.onEnterPressed: root.next()
+
+    RyokuUi.ShellSetting {
+        id: barStyleSetting
         path: "barStyle"
         fallback: ""
-        onValueChanged: root.applyLiveStyle(value)
-        Component.onCompleted: root.applyLiveStyle(value)
     }
 
-    Keys.onEscapePressed: finish()
-    Keys.onLeftPressed: back()
-    Keys.onRightPressed: advance()
-    Keys.onReturnPressed: advance()
-    Keys.onEnterPressed: advance()
+    RyokuUi.ShellSetting {
+        id: coloursSetting
+        path: "theme.colours"
+        fallback: "ryoku"
+    }
 
+    HoverHandler {
+        id: pointerHover
+    }
+
+    // life at rest: every 11 s a scan crosses the figures, only while the tour is focused
+    // and motion is allowed; between scans nothing moves
+    Timer {
+        interval: 11000
+        repeat: true
+        running: root.ambient
+        onTriggered: sweep.restart()
+    }
+
+    SequentialAnimation {
+        id: sweep
+        NumberAnimation {
+            target: root
+            property: "scan"
+            from: 0
+            to: 1
+            duration: Lithic.duration(2200)
+            easing.type: Easing.InOutSine
+        }
+        PropertyAction {
+            target: root
+            property: "scan"
+            value: -1
+        }
+    }
+
+    SequentialAnimation {
+        id: entrance
+        NumberAnimation {
+            target: root
+            property: "chrome"
+            from: 0
+            to: 1
+            duration: Lithic.duration(300)
+            easing.type: Easing.BezierSpline
+            easing.bezierCurve: Lithic.curve
+        }
+        ScriptAction {
+            script: {
+                root._started = true;
+                root._show();
+            }
+        }
+    }
+
+    // the page leaving goes fast; the next one is chosen when it has gone, so a run of
+    // quick steps retargets to the last one
+    SequentialAnimation {
+        id: swap
+        ScriptAction { script: pageIn.stop() }
+        NumberAnimation {
+            target: pageLoader
+            property: "opacity"
+            to: 0
+            duration: Lithic.duration(120)
+            easing.type: Easing.OutCubic
+        }
+        ScriptAction { script: root._show() }
+    }
+
+    ParallelAnimation {
+        id: pageIn
+        NumberAnimation {
+            target: pageLoader
+            property: "opacity"
+            from: 0
+            to: 1
+            duration: Lithic.duration(240)
+            easing.type: Easing.OutCubic
+        }
+        NumberAnimation {
+            target: pageShift
+            property: "x"
+            from: root._slideFrom
+            to: 0
+            duration: Lithic.duration(300)
+            easing.type: Easing.OutCubic
+        }
+    }
+
+    component Tick: Item {
+        id: tick
+        property bool atRight: false
+        property bool atBottom: false
+        width: 10
+        height: 10
+
+        Rectangle {
+            y: tick.atBottom ? tick.height - 1 : 0
+            width: tick.width
+            height: 1
+            color: Lithic.edge
+        }
+        Rectangle {
+            x: tick.atRight ? tick.width - 1 : 0
+            width: 1
+            height: tick.height
+            color: Lithic.edge
+        }
+    }
+
+    // masthead
     Item {
-        id: topBar
+        id: masthead
         anchors.left: parent.left
         anchors.right: parent.right
         anchors.top: parent.top
-        height: 64
-        opacity: root.arrival
+        height: 56
+        opacity: root.chrome
 
         Row {
             anchors.left: parent.left
-            anchors.leftMargin: Tokens.s6
+            anchors.leftMargin: 28
             anchors.verticalCenter: parent.verticalCenter
-            spacing: Tokens.s3
+            spacing: 12
 
-            Image {
-                width: 32
-                height: 32
-                source: Qt.resolvedUrl("art/logo-mark.svg")
-                fillMode: Image.PreserveAspectFit
-                sourceSize: Qt.size(64, 64)
+            RyokuMark {
+                anchors.verticalCenter: parent.verticalCenter
+                height: 24
+                width: Math.round(24 * 556 / 482)
+                ink: Lithic.fg
+                accent: Lithic.sel
             }
 
             Column {
                 anchors.verticalCenter: parent.verticalCenter
-                spacing: 1
+                spacing: 2
 
-                Text {
+                Label {
                     text: I18n.tr("RYOKU")
-                    color: Tokens.ink
-                    font.family: Tokens.ui
-                    font.pixelSize: Tokens.fSmall
+                    typeRole: "mono"
+                    ink: Lithic.fg
+                    font.pixelSize: 11
                     font.weight: Font.DemiBold
-                    font.letterSpacing: Tokens.trackMark
+                    font.letterSpacing: 3.2
+                    lineHeight: 14
                 }
-                Text {
-                    text: I18n.tr("FIRST RUN")
-                    color: Tokens.inkFaint
-                    font.family: Tokens.mono
-                    font.pixelSize: Tokens.fTiny
-                    font.letterSpacing: Tokens.trackLabel
+                Label {
+                    text: I18n.tr("First run")
+                    typeRole: "monoSm"
+                    ink: Lithic.fg3
+                    font.pixelSize: 9
+                    font.letterSpacing: 1.2
+                    lineHeight: 12
                 }
             }
         }
 
         Row {
+            id: stepRow
             anchors.right: parent.right
-            anchors.rightMargin: Tokens.s6
+            anchors.rightMargin: 28
             anchors.verticalCenter: parent.verticalCenter
-            spacing: Tokens.s3
+            spacing: 22
 
             Repeater {
+                id: stepRepeater
                 model: root.steps
 
                 Item {
-                    id: progressItem
+                    id: stepItem
                     required property int index
-                    required property var modelData
-                    width: progressLabel.implicitWidth
-                    height: 34
+                    required property string modelData
+                    readonly property bool current: root.step === stepItem.index
+                    readonly property bool visited: stepItem.index < root.step
 
-                    readonly property bool active: root.step === index
-                    readonly property bool visited: index < root.step
+                    width: stepLabel.implicitWidth
+                    height: 24
 
-                    Text {
-                        id: progressLabel
+                    Label {
+                        id: stepLabel
                         anchors.top: parent.top
-                        text: ("0" + (progressItem.index + 1)).slice(-2)
-                            + "  " + progressItem.modelData.label
-                        color: progressItem.active ? Tokens.ink
-                            : (progressItem.visited ? Tokens.inkMuted : Tokens.inkFaint)
-                        font.family: Tokens.mono
-                        font.pixelSize: Tokens.fTiny
+                        text: ("0" + (stepItem.index + 1)).slice(-2) + "  " + stepItem.modelData
+                        typeRole: "monoSm"
+                        numeric: true
+                        font.pixelSize: 10
                         font.letterSpacing: 0.4
-                    }
+                        lineHeight: 14
+                        ink: stepItem.current ? Lithic.fg
+                            : stepItem.visited || stepHover.hovered ? Lithic.fg2 : Lithic.fg3
 
-                    Rectangle {
-                        anchors.left: parent.left
-                        anchors.right: parent.right
-                        anchors.bottom: parent.bottom
-                        height: progressItem.active ? 3 : 1
-                        color: progressItem.active ? Tokens.ink : Tokens.line
-                        Behavior on height {
-                            NumberAnimation { duration: Motion.snap; easing.type: Tokens.ease }
+                        ChiselColorBehavior on ink {
+                            duration: LithicTokens.motion.select
                         }
-                        Behavior on color { ColorAnimation { duration: Motion.snap } }
                     }
 
-                    HoverHandler { cursorShape: Qt.PointingHandCursor }
-                    TapHandler { onTapped: root.step = progressItem.index }
+                    HoverHandler {
+                        id: stepHover
+                        cursorShape: Qt.PointingHandCursor
+                    }
+                    TapHandler {
+                        onTapped: root.go(stepItem.index)
+                    }
                 }
             }
+        }
+
+        // the one mark under the current step, gliding front first to the next
+        LiquidMark {
+            key: root.step
+            vertical: false
+            cut: 0
+            fill: Lithic.sel
+            targetX: {
+                const count = stepRepeater.count;
+                const item = root.step < count ? stepRepeater.itemAt(root.step) : null;
+                return item ? stepRow.x + item.x : 0;
+            }
+            targetWidth: {
+                const count = stepRepeater.count;
+                const item = root.step < count ? stepRepeater.itemAt(root.step) : null;
+                return item ? item.width : 0;
+            }
+            targetY: stepRow.y + stepRow.height - 2
+            targetHeight: 2
         }
 
         Rectangle {
@@ -176,146 +404,130 @@ Rectangle {
             anchors.right: parent.right
             anchors.bottom: parent.bottom
             height: 1
-            color: Tokens.line
+            color: Lithic.vein
         }
     }
 
+    // stage
     Item {
-        id: pageFrame
+        id: stage
         anchors.left: parent.left
         anchors.right: parent.right
-        anchors.top: topBar.bottom
-        anchors.bottom: navigation.top
-        anchors.margins: Tokens.s6
-        anchors.topMargin: Tokens.s4
-        anchors.bottomMargin: Tokens.s4
-        clip: true
-        opacity: root.arrival
-        transform: Translate { y: (1 - root.arrival) * 12 }
+        anchors.top: masthead.bottom
+        anchors.bottom: footer.top
+        anchors.leftMargin: 40
+        anchors.rightMargin: 40
+        anchors.topMargin: 20
+        anchors.bottomMargin: 20
 
         Loader {
             id: pageLoader
             anchors.fill: parent
-            sourceComponent: root.pageFor(root.step)
-            opacity: 1
-            transform: Translate { id: pageShift; y: 0 }
+            opacity: 0
+            transform: Translate { id: pageShift }
+            onLoaded: {
+                pageIn.restart();
+                if (pageLoader.item && typeof pageLoader.item.enter === "function")
+                    pageLoader.item.enter();
+            }
         }
     }
 
+    // footer
     Item {
-        id: navigation
+        id: footer
         anchors.left: parent.left
         anchors.right: parent.right
         anchors.bottom: parent.bottom
-        height: 64
-        opacity: root.arrival
+        height: 72
+        opacity: root.chrome
 
         Rectangle {
             anchors.left: parent.left
             anchors.right: parent.right
             anchors.top: parent.top
             height: 1
-            color: Tokens.line
+            color: Lithic.vein
         }
 
-        Btn {
+        Plaque {
+            id: backPlaque
             anchors.left: parent.left
-            anchors.leftMargin: Tokens.s6
+            anchors.leftMargin: 28
             anchors.verticalCenter: parent.verticalCenter
+            kind: "quiet"
             text: root.step === 0 ? I18n.tr("Skip") : I18n.tr("Back")
-            onAct: root.step === 0 ? root.finish() : root.back()
+            onClicked: root.step === 0 ? root.finish() : root.back()
+        }
+
+        BladeProgress {
+            anchors.centerIn: parent
+            width: 280
+            value: (root.step + 1) / root.count
         }
 
         Row {
+            id: forwardRow
             anchors.right: parent.right
-            anchors.rightMargin: Tokens.s6
+            anchors.rightMargin: 28
             anchors.verticalCenter: parent.verticalCenter
-            spacing: Tokens.s3
+            spacing: 16
 
-            Text {
+            Label {
                 anchors.verticalCenter: parent.verticalCenter
-                text: ("0" + (root.step + 1)).slice(-2) + " / 0" + root.steps.length
-                color: Tokens.inkFaint
-                font.family: Tokens.mono
-                font.pixelSize: Tokens.fTiny
-                font.letterSpacing: Tokens.trackLabel
+                text: ("0" + (root.step + 1)).slice(-2) + " / " + ("0" + root.count).slice(-2)
+                typeRole: "monoSm"
+                ink: Lithic.fg3
+                numeric: true
             }
 
-            Btn {
-                visible: root.step < root.lastStep
-                text: root.steps[root.step].next
-                primary: true
-                onAct: root.advance()
+            Plaque {
+                anchors.verticalCenter: parent.verticalCenter
+                kind: "gold"
+                text: root.nextLabels[root.step] || I18n.tr("Next")
+                onClicked: root.next()
             }
         }
-    }
 
-    function pageFor(index) {
-        switch (index) {
-        case 0: return helloPage
-        case 1: return barsPage
-        case 2: return makePage
-        case 3: return essentialsPage
-        default: return donePage
+        // the notice lives in the footer band, between Back and the counter, over the
+        // progress blade, so it never covers the page
+        Item {
+            id: noticeHost
+            anchors.left: backPlaque.right
+            anchors.right: forwardRow.left
+            anchors.top: parent.top
+            anchors.bottom: parent.bottom
+            anchors.leftMargin: 16
+            anchors.rightMargin: 16
         }
     }
 
-    Component { id: helloPage; PageHello {} }
     Component {
-        id: barsPage
-        PageBars {
-            selectedStyle: root.barStyle
-            onChose: styleId => root.chooseBar(styleId)
-        }
-    }
-    Component {
-        id: makePage
-        PageMake { onRunCommand: argv => root.runCommand(argv) }
-    }
-    Component {
-        id: essentialsPage
-        PageEssentials { onRunCommand: argv => root.runCommand(argv) }
-    }
-    Component {
-        id: donePage
-        PageDone {
-            onRunCommand: argv => root.runCommand(argv)
-            onFinish: root.finish()
-        }
-    }
+        id: noticeComponent
 
-    SequentialAnimation {
-        id: pageReveal
-        PropertyAction { target: pageLoader; property: "opacity"; value: 0 }
-        PropertyAction { target: pageShift; property: "y"; value: 10 }
-        ParallelAnimation {
-            NumberAnimation {
-                target: pageLoader
-                property: "opacity"
-                to: 1
-                duration: Motion.swap
-                easing.type: Tokens.ease
+        Placard {
+            id: card
+            property var undo: null
+            autoDismiss: true
+            width: Math.max(0, Math.min(LithicTokens.size.placardWidthMax, noticeHost.width))
+            height: Math.max(0, Math.min(LithicTokens.size.placardHeight, noticeHost.height - 16))
+            x: Math.round((noticeHost.width - card.width) / 2)
+            y: Math.round((noticeHost.height - card.height) / 2)
+            onActionTriggered: {
+                if (card.undo)
+                    card.undo();
             }
-            NumberAnimation {
-                target: pageShift
-                property: "y"
-                to: 0
-                duration: Motion.swap
-                easing.type: Tokens.ease
+            onClosed: {
+                if (root._notice === card)
+                    root._notice = null;
+                card.destroy();
             }
         }
     }
 
-    NumberAnimation {
-        id: entrance
-        target: root
-        property: "arrival"
-        from: 0
-        to: 1
-        duration: Motion.reduce ? 0 : Tokens.durLarge
-        easing.type: Tokens.ease
-    }
-
-    onStepChanged: pageReveal.restart()
-    Component.onCompleted: entrance.start()
+    // registration ticks at the window's corners
+    Tick { x: 12; y: 12 }
+    Tick { x: root.width - width - 12; y: 12; atRight: true }
+    Tick { x: 12; y: root.height - height - 12; atBottom: true }
+    Tick { x: root.width - width - 12; y: root.height - height - 12; atRight: true; atBottom: true }
 }

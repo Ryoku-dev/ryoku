@@ -358,7 +358,7 @@ Role-aware text.
 
 ## Component reference
 
-This reference covers the 53 component types after the `# components` marker in `Lithic/qmldir`. Each API list names the properties, signals, and functions added by Lithic, plus the inherited template members used in normal calls. Standard Qt Quick properties remain available. A `previewState` accepts `""`, `hover`, `pressed`, or `focus`, plus the extra states a component names below. A component only responds to states it can draw.
+This reference covers the 57 component types after the `# components` marker in `Lithic/qmldir`. Each API list names the properties, signals, and functions added by Lithic, plus the inherited template members used in normal calls. Standard Qt Quick properties remain available. A `previewState` accepts `""`, `hover`, `pressed`, or `focus`, plus the extra states a component names below. A component only responds to states it can draw.
 
 Fields (`TextField`, `Search`, the `Picker` anchor and the `Stepper` value box) share one surface: `field` fill, a 1 dp `edge` hairline at rest, an `fg2` hairline with focus and `jasper` on error. Selected rows, chips and segments are a `sel` fill and nothing more.
 
@@ -877,6 +877,33 @@ A name reveal, stage label, progress blade, and log-line stack for a resource be
 - Properties: `name`, `stage`, `progress`, `lines`, and `active`
 - Preview: none
 
+### Motion helpers
+
+#### Chase
+
+A `QtObject` whose `value` follows `target` without overshoot. Each frame it closes a share of the gap that depends only on the time passed (at most 100 ms of it), so it looks the same at 60 Hz or 165 Hz. It runs only while a gap is open; with reduced motion `value` jumps to `target`. Use it for pointer follow, tilt and parallax.
+
+- Properties: `target`, `rate` (default 28 per second, 90% of a move in about 80 ms), `epsilon` (default 0.001), and `value`
+- Function: `snap(v)` stands at `v` at once, for a first placement
+- Preview: none
+
+#### Reveal
+
+A group's entrance, ryoku.dev's rise: `item` fades in and settles from `size.workPaneRise` below over `motion.navigate` on the chisel curve, `order × motion.revealStagger` after the first group. Only opacity and a `Translate` move, so nothing lays out again. The start state is written when it plays, so a group it never reaches simply stands, and with reduced motion `play()` does nothing.
+
+- Properties: `item` and `order`. `shift` (the `Translate` it sets on `item`) is read only.
+- Function: `play()`, ignored while running
+- Preview: none
+
+```qml
+Column {
+    id: group
+    Reveal { id: rise; item: group; order: 2 }
+}
+// on page entry
+rise.play()
+```
+
 ### Overlays, navigation, data and frame
 
 #### Popover
@@ -1016,6 +1043,13 @@ The interactive Home mark used by the rail.
 - `mark` (default null, which draws Ryoport's octagon and pointer): a `Component` for the host's own mark, sized to the `sel` square inset by its cut. Draw it in `Lithic.onSel` with at most one `Lithic.jasper` accent; the square, size, cut, Home role, hover, press and focus stay the library's.
 - Signal: inherited `clicked()`
 - Preview: `previewState`
+
+#### RyokuMark
+
+Ryoku's own mark, the current logo: the cut 力 strokes drawn with `QtQuick.Shapes` from `ryoku-site` `logos/mark.svg`. It keeps its 556 by 482 aspect inside any size, centred. `BrandMark` is the rail's Home control and not Ryoku's logo; to put Ryoku's logo on the rail, wrap a `RyokuMark` in a `Component` and pass it as `mark`.
+
+- Properties: `ink` and `accent` colours. Bind them to roles, for example `Lithic.fg` and the accent; the defaults are the ryoku.dev bone and orange. `fit` (the scale for the current size) is read only. Implicit size 556 by 482.
+- Preview: none
 
 #### NewPlaque
 
