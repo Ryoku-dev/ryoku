@@ -113,6 +113,10 @@ func approvalFor(argv []string, cwd string, shielded bool) (Ask, bool) {
 		default:
 			return Ask{}, false
 		}
+	case "chat":
+		// the chat host asks before a child chat starts (class chat); the
+		// other verbs stay inside the caller's own chats
+		return Ask{}, false
 	case "browser":
 		// browserTool asks itself: once per site for Oni's own browser,
 		// and for each exact request to show a page in the person's browser.

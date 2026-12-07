@@ -57,6 +57,12 @@ const (
 	// OpChatPermission answers a permission request shown in a chat. Only
 	// the person may call it.
 	OpChatPermission = "chat.permission"
+	// OpChatFork copies a chat up to a finished turn into a new chat that
+	// goes on from there. The copy is exact when the harness can fork its
+	// own session (ACP session/fork) at that point, else a recap: a new
+	// session whose first message carries a summary of the conversation.
+	// The new chat's ForkMode says which it got.
+	OpChatFork = "chat.fork"
 )
 
 // Events of a chat.feed stream.
@@ -114,6 +120,12 @@ const (
 
 // ChatInfo is one chat, in the shape of Ryoni's SessionInfo. onid fills
 // every field; Harness names the registered harness it runs on.
+//
+// Parent, Rel, ForkSeq, ForkTurn, ForkMode and StartedBy are the chat's
+// lineage: the chat it came from, how (a fork the person made, or a child
+// chat a harness started), the source's event and turn it goes on after,
+// whether a fork got an exact copy or a recap, and who started it.
+// Children are the chats whose Parent is this one, so a list can nest them.
 type ChatInfo struct {
 	ID            string     `json:"id"`
 	Kind          string     `json:"kind"`
@@ -138,7 +150,36 @@ type ChatInfo struct {
 	Steps         int        `json:"steps,omitempty"`
 	Unread        bool       `json:"unread,omitempty"`
 	Temporary     bool       `json:"temporary,omitempty"`
+	Parent        string     `json:"parent,omitempty"`
+	Rel           string     `json:"rel,omitempty"`
+	ForkSeq       int64      `json:"forkSeq,omitempty"`
+	ForkTurn      int        `json:"forkTurn,omitempty"`
+	ForkMode      string     `json:"forkMode,omitempty"`
+	StartedBy     string     `json:"startedBy,omitempty"`
+	Children      []string   `json:"children,omitempty"`
 }
+
+// Lineage of a chat: ChatInfo.Rel, ForkMode and StartedBy.
+const (
+	// ChatRelFork is a chat the person copied from another at a turn.
+	ChatRelFork = "fork"
+	// ChatRelChild is a chat a harness started from its own chat with
+	// `ryoni tool chat new`.
+	ChatRelChild = "child"
+
+	// ChatForkExact is a fork whose harness copied its own session.
+	ChatForkExact = "exact"
+	// ChatForkRecap is a fork in a new session whose first message carries
+	// a bounded recap of the conversation up to the fork.
+	ChatForkRecap = "recap"
+	// ChatForkAuto asks for an exact copy where the harness can make one
+	// and a recap otherwise.
+	ChatForkAuto = "auto"
+
+	// ChatByPerson and ChatByAgent say who started a chat.
+	ChatByPerson = "person"
+	ChatByAgent  = "agent"
+)
 
 // ChatEvent is one line of a chat's transcript, in the shape of Ryoni's
 // SessionEventData. Seq is onid's, one more than the event before it in
@@ -187,10 +228,14 @@ type ChatAttachment struct {
 	Mime string `json:"mime,omitempty"`
 }
 
-// ChatUserData is the data of a user event.
+// ChatUserData is the data of a user event. Links are the chats the person
+// linked into the message, whose summaries went with it; From names the
+// chat whose harness sent it, empty when the person did.
 type ChatUserData struct {
 	Text   string           `json:"text"`
 	Images []ChatAttachment `json:"images,omitempty"`
+	Links  []string         `json:"links,omitempty"`
+	From   string           `json:"from,omitempty"`
 }
 
 // ChatTextData is the data of text and thought events: a delta of one
@@ -368,6 +413,10 @@ const (
 	ChatNoticeFresh = "fresh"
 	// ChatNoticePolicy: the chat's mode refused a permission request.
 	ChatNoticePolicy = "policy"
+	// ChatNoticeFork: the chat goes on from another chat at a turn.
+	ChatNoticeFork = "fork"
+	// ChatNoticeChild: the chat's harness started a child chat.
+	ChatNoticeChild = "child"
 )
 
 // ChatNoticeData is the data of a notice event: one quiet line about what
@@ -426,11 +475,14 @@ type ChatFeedArgs struct {
 	Sessions []string `json:"sessions,omitempty"`
 }
 
-// ChatPromptArgs send Text, and pictures at Images, to chat ID.
+// ChatPromptArgs send Text, and pictures at Images, to chat ID. Links name
+// other chats (at most three) whose summaries go with the message; linking
+// a chat lets this chat's harness read it with `ryoni tool chat read`.
 type ChatPromptArgs struct {
 	ID     string           `json:"id"`
 	Text   string           `json:"text"`
 	Images []ChatAttachment `json:"images,omitempty"`
+	Links  []string         `json:"links,omitempty"`
 }
 
 // ChatPromptResult is the number of the turn the prompt started.
@@ -469,4 +521,101 @@ type ChatPermissionArgs struct {
 	ID      string `json:"id"`
 	Request string `json:"request"`
 	Option  string `json:"option"`
+}
+
+// ChatForkArgs copy chat ID up to the turn holding event Seq (0 means its
+// last finished turn) into a new chat. Mode is auto (the default), exact
+// (refused when the harness cannot copy its session there) or recap; Title
+// empty names the fork after its source; Cwd, for an agent chat, moves the
+// fork to another folder, which takes a recap where the harness will not
+// fork into it.
+type ChatForkArgs struct {
+	ID    string `json:"id"`
+	Seq   int64  `json:"seq,omitempty"`
+	Mode  string `json:"mode,omitempty"`
+	Title string `json:"title,omitempty"`
+	Cwd   string `json:"cwd,omitempty"`
+}
+
+// ChatToolSubjectPrefix starts the subject of every approval to start a
+// child chat, so the desktop pop-up and Ryoni can tell those apart.
+const ChatToolSubjectPrefix = "ryoni tool chat new ("
+
+// The agent's door to chats is `ryoni tool chat <verb>`, an OpTool argv
+// from a harness running in an Oni chat:
+//
+//	chat new [--title T] [--harness H] [--mode M] -- <task>
+//	chat list
+//	chat read <id> [--since SEQ] [--limit N]
+//	chat send <id> -- <text>
+//	chat wait <id> [--timeout SECONDS]
+//	chat stop <id>
+//
+// new asks the person first (tool class chat) and starts a child chat whose
+// mode is at most its parent's, with only the task as its first message.
+// read works on the chat itself, its parent, its children and the chats
+// the person linked into it; send, wait and stop on its children only.
+// Results are the types below.
+
+// ChatToolChat is a chat as the agent door shows it.
+type ChatToolChat struct {
+	ID      string `json:"id"`
+	Title   string `json:"title"`
+	State   string `json:"state"`
+	Mode    string `json:"mode"`
+	Harness string `json:"harness"`
+	Rel     string `json:"rel,omitempty"`
+	Parent  string `json:"parent,omitempty"`
+	Turns   int    `json:"turns"`
+	LastSeq int64  `json:"lastSeq"`
+	Error   string `json:"error,omitempty"`
+}
+
+// ChatToolListResult is the calling chat's family: its parent, its
+// children and the chats linked into it.
+type ChatToolListResult struct {
+	Self     ChatToolChat   `json:"self"`
+	Parent   *ChatToolChat  `json:"parent,omitempty"`
+	Children []ChatToolChat `json:"children"`
+	Linked   []ChatToolChat `json:"linked"`
+}
+
+// Who said a ChatToolMessage.
+const (
+	ChatToolFromPerson = "person"
+	ChatToolFromChat   = "chat"
+	ChatToolFromAgent  = "agent"
+	ChatToolFromOni    = "oni"
+)
+
+// ChatToolMessage is one message of a transcript: what the person (or the
+// parent chat's harness) sent, what the harness answered, or a line from
+// Oni (an error, a notice, how a turn ended). Seq is its last event.
+type ChatToolMessage struct {
+	Seq  int64  `json:"seq"`
+	From string `json:"from"`
+	Text string `json:"text"`
+}
+
+// ChatToolReadResult is a page of a chat's messages after the asked
+// sequence number; More says another page follows after the last Seq.
+type ChatToolReadResult struct {
+	Chat     ChatToolChat      `json:"chat"`
+	Messages []ChatToolMessage `json:"messages"`
+	More     bool              `json:"more"`
+}
+
+// ChatToolSendResult is the child and the turn a message started.
+type ChatToolSendResult struct {
+	Chat ChatToolChat `json:"chat"`
+	Turn int          `json:"turn"`
+}
+
+// ChatToolWaitResult is a child after a wait: Done when no turn runs and
+// no question waits, else the wait ran out; Last is its harness's latest
+// answer.
+type ChatToolWaitResult struct {
+	Chat ChatToolChat `json:"chat"`
+	Done bool         `json:"done"`
+	Last string       `json:"last,omitempty"`
 }

@@ -52,6 +52,9 @@ func toolVerb(c *cli, args []string) error {
 		return usagef("tool <operation> [args...]", "Name a tool operation.")
 	}
 	argv, err := tools.ClientArgs(args)
+	if args[0] == "chat" {
+		argv, err = chatToolArgs(c, args)
+	}
 	if err != nil {
 		return err
 	}

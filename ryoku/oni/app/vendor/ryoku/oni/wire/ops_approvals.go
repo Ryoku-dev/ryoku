@@ -65,10 +65,12 @@ type ApprovalsGrantsResult struct {
 	Grants []Grant `json:"grants"`
 }
 
-// Tool classes and the modes a rule gives them.
+// Tool classes and the modes a rule gives them. Chat is a harness starting
+// a child chat of its own with `ryoni tool chat new`.
 const (
 	ClassApps       = "apps"
 	ClassBrowser    = "browser"
+	ClassChat       = "chat"
 	ClassExec       = "exec"
 	ClassInput      = "input"
 	ClassScreenshot = "screenshot"

@@ -42,7 +42,7 @@ const TTL = 90 * time.Second
 const AgentTTL = 10 * time.Minute
 
 // Classes are the tool classes a rule can name.
-var Classes = []string{wire.ClassApps, wire.ClassBrowser, wire.ClassExec, wire.ClassInput, wire.ClassScreenshot}
+var Classes = []string{wire.ClassApps, wire.ClassBrowser, wire.ClassChat, wire.ClassExec, wire.ClassInput, wire.ClassScreenshot}
 
 // verdicts is every answer, in the order a desktop shows them.
 var verdicts = []string{wire.VerdictOnce, wire.VerdictSession, wire.VerdictAlways, wire.VerdictDeny}

@@ -717,9 +717,43 @@ work inside the Shield; you use the rest to check and switch Oni.
   `ryoni gate decider [set|test]` shows, saves (JSON on stdin) or tries the
   optional decision model, and `ryoni gate local add|move|remove|
   start|stop|download` lists llama.cpp servers and runs the local decider.
-- `ryoni chat new|send|log|list|stop|cancel|delete|mode|model` drives the harness
-  chats `onid` hosts. `ryoni chat send <id> <message>` prints the turn as JSON
-  lines and exits 0, 3 if cancelled or 1 if it failed.
+- `ryoni chat new|send|log|list|fork|stop|cancel|delete|mode|model` drives the
+  harness chats `onid` hosts. `ryoni chat send <id> <message>` prints the turn
+  as JSON lines and exits 0, 3 if cancelled or 1 if it failed; each
+  `--link=<chat>` (at most three) sends a short summary of that chat with the
+  message and lets this chat's harness read it.
+- `ryoni chat fork <id> [--seq=N] [--mode=auto|exact|recap]` copies a chat up
+  to a finished turn into a new chat. Its `forkMode` says what the harness got:
+  `exact` when it copied its own session (at the last finished turn, for a
+  harness that offers session forks, such as omp), `recap` when the new
+  session starts with a summary of the conversation. A fork keeps `parent`,
+  `forkTurn` and `forkSeq`, and `chat list` shows each chat's `children`.
+- `ryoni tool chat new [--title T] [--mode M] -- <task>` lets a harness
+  running in an Oni chat start a child chat once you allow it (tool class
+  `chat`). The child gets only the task, runs in a mode no wider than its
+  parent's, and its questions come to you. `ryoni tool chat list|read|send|
+  wait|stop` follows it; `read` reaches only the chat itself, its parent, its
+  children and the chats you linked into it.
+- `ryoni work projects|add|forget` lists, adds or forgets your Git projects
+  (`ryoni work add` adds the repository holding the current folder; forgetting
+  touches no file). `ryoni work checkouts <project>` lists the main checkout
+  and every worktree with its branch, ahead/behind its upstream, changed files
+  and the chats working there.
+  `ryoni work new <project> <name> [--branch=B] [--base=REF] [--copy-env]`
+  adds a worktree on a new branch (`ryoni/<name>` by default) under
+  `~/.local/share/ryoku/oni/worktrees/<project>/<name>`; `--copy-env` also
+  copies untracked `.env`, `.env.*` and `.envrc` files. `ryoni work remove
+  <folder> [--force]` removes a worktree and keeps its branch; changes, a lock
+  or a chat in it need `--force`, a chat working right now always refuses, and
+  the main checkout is never removed.
+  `ryoni work branches [--remote]` and `ryoni work switch <branch> [--create]`
+  list and switch branches; a switch that would overwrite changed files, or a
+  checkout a chat is working in, is refused with a sentence naming them.
+  `ryoni work status [--base=REF]`, `ryoni work diff <file>` and
+  `ryoni work log [--limit=N]` read changes, one file's hunks and recent
+  commits. Folders default to the current one, and only checkouts of projects
+  you added are read. `onid` runs your `git` with hooks off.
+  `ryoni work new 3f2a9c1d0b4e fix-footer --copy-env`
 - `ryoni tool desktop <verb>` reads and drives other apps (`list`, `windows`,
   `state`, `wait`, `click`, `move`, `action`, `set-value`, `type`, `paste`,
   `scroll`, `key`, `screenshot`), `ryoni tool plan < plan.json` runs typed

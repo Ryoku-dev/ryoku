@@ -48,7 +48,7 @@ func Execute(ctx context.Context, args []string, env Env) (any, error) {
 		return nil, err
 	}
 	if len(args) < 2 {
-		return nil, invalid("expected apps, browser, system, desktop, or exec operation")
+		return nil, invalid("expected apps, browser, chat, system, desktop, or exec operation")
 	}
 	cwd := ""
 	if filepath.IsAbs(env.Cwd) {
@@ -117,6 +117,12 @@ func Execute(ctx context.Context, args []string, env Env) (any, error) {
 			}
 			return closeToolApp(ctx, args[2], hidden)
 		}
+	case "chat":
+		// the chat host asks its own approval, for a new child chat only
+		if env.Chats == nil {
+			return nil, unavailable("Oni hosts no chats here.")
+		}
+		return env.Chats.ChatTool(ctx, env.Requester, args[1:])
 	case "browser":
 		return browserTool(ctx, args, env, hidden)
 	case "system":

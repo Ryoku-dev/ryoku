@@ -225,6 +225,24 @@ func (c *Client) SetConfigOption(ctx context.Context, id, option string, value a
 	return res.ConfigOptions, err
 }
 
+// ErrNoFork is an agent that does not serve session/fork.
+var ErrNoFork = errors.New("the agent cannot fork a session")
+
+// ForkSession copies the whole of session id into a new session working in
+// cwd and returns the new one, which is open at once. The agent must have
+// named session/fork among its capabilities.
+func (c *Client) ForkSession(ctx context.Context, id, cwd string) (SessionResult, error) {
+	if !c.Info.AgentCapabilities.SessionCapabilities.CanFork() {
+		return SessionResult{}, ErrNoFork
+	}
+	var res SessionResult
+	err := c.call(ctx, MethodSessionFork, SessionParams{SessionID: id, Cwd: cwd, McpServers: []any{}}, &res)
+	if err == nil && res.SessionID == "" {
+		err = errors.New("the agent forked a session without a name")
+	}
+	return res, err
+}
+
 // CloseSession ends session id where the agent serves session/close.
 func (c *Client) CloseSession(ctx context.Context, id string) error {
 	if !c.Info.AgentCapabilities.SessionCapabilities.CanClose() {

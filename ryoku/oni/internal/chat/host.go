@@ -111,6 +111,7 @@ func Open(o Options) *Host {
 	for _, c := range h.loadKept() {
 		h.chats[c.info.ID] = c
 	}
+	h.linkFamilies()
 	return h
 }
 
@@ -223,12 +224,12 @@ func (h *Host) List(args wire.ChatListArgs) (wire.ChatListResult, error) {
 }
 
 // spawn runs fn on the Host's own context, never a request's, and Close
-// waits for it.
-func (h *Host) spawn(fn func(ctx context.Context)) {
+// waits for it; false says the Host is closing and fn will not run.
+func (h *Host) spawn(fn func(ctx context.Context)) bool {
 	h.mu.Lock()
 	if h.closed {
 		h.mu.Unlock()
-		return
+		return false
 	}
 	h.wg.Add(1)
 	h.mu.Unlock()
@@ -236,6 +237,7 @@ func (h *Host) spawn(fn func(ctx context.Context)) {
 		defer h.wg.Done()
 		fn(h.ctx)
 	}()
+	return true
 }
 
 // remove forgets chat c.

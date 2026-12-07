@@ -4,6 +4,7 @@ import (
 	"bufio"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"os"
 	"os/exec"
@@ -60,9 +61,13 @@ func fakeAgent() {
 			permAnswer <- m.Result
 		case m.Method == "initialize":
 			reply(map[string]any{"protocolVersion": 1, "agentInfo": map[string]any{"name": "fake"},
-				"agentCapabilities": map[string]any{"loadSession": true, "sessionCapabilities": map[string]any{"resume": map[string]any{}}}})
+				"agentCapabilities": map[string]any{"loadSession": true, "sessionCapabilities": map[string]any{"resume": map[string]any{}, "fork": map[string]any{}}}})
 		case m.Method == "session/new":
 			reply(map[string]any{"sessionId": "s1", "configOptions": []any{model}})
+		case m.Method == "session/fork":
+			var p SessionParams
+			_ = json.Unmarshal(m.Params, &p)
+			reply(map[string]any{"sessionId": p.SessionID + "-fork-" + p.Cwd, "configOptions": []any{model}})
 		case m.Method == "session/resume":
 			reply(map[string]any{"configOptions": []any{model}})
 		case m.Method == "session/set_config_option":
@@ -241,5 +246,22 @@ func TestClientSaysWhyAnAgentRefusesAnUnknownMethod(t *testing.T) {
 	_, err = c.LoadSession(context.Background(), "s1", "/w")
 	if !IsCode(err, CodeMethodNotFound) {
 		t.Fatalf("load: %v", err)
+	}
+}
+
+func TestClientForksASessionOnlyWhenTheAgentCan(t *testing.T) {
+	c, _ := startFake(t)
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	if !c.Info.AgentCapabilities.SessionCapabilities.CanFork() {
+		t.Fatalf("capabilities: %+v", c.Info.AgentCapabilities)
+	}
+	res, err := c.ForkSession(ctx, "s1", "/w2")
+	if err != nil || res.SessionID != "s1-fork-/w2" || len(res.ConfigOptions) != 1 {
+		t.Fatalf("fork: %+v, %v", res, err)
+	}
+	c.Info.AgentCapabilities.SessionCapabilities.Fork = nil
+	if _, err := c.ForkSession(ctx, "s1", "/w2"); !errors.Is(err, ErrNoFork) {
+		t.Fatalf("a fork the agent never offered: %v", err)
 	}
 }

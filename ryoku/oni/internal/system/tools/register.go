@@ -31,6 +31,14 @@ type Env struct {
 	Hidden []string
 	// Browser is Oni's own browser; nil when this Oni has none.
 	Browser *browser.Manager
+	// Chats serves `chat` verbs; nil when this Oni hosts no chats.
+	Chats ChatDoor
+}
+
+// ChatDoor serves `ryoni tool chat <verb>` (argv after "chat") for a
+// harness that runs in one of Oni's chats. It asks its own approvals.
+type ChatDoor interface {
+	ChatTool(ctx context.Context, who wire.Requester, argv []string) (any, error)
 }
 
 // Deps is what the tool op needs from the control role.
@@ -42,11 +50,13 @@ type Deps struct {
 	Hidden func(requester wire.Requester) []string
 	// Browser drives Oni's own browser for `browser` verbs.
 	Browser *browser.Manager
+	// Chats serves `chat` verbs.
+	Chats ChatDoor
 }
 
 // env is what Execute needs to know about the caller of one request.
 func (d Deps) env(who wire.Requester, cwd string) Env {
-	e := Env{Authorizer: d.Authorizer, Requester: who, Cwd: cwd, Browser: d.Browser}
+	e := Env{Authorizer: d.Authorizer, Requester: who, Cwd: cwd, Browser: d.Browser, Chats: d.Chats}
 	if who.Shielded && d.Hidden != nil {
 		e.Hidden = d.Hidden(who)
 	}

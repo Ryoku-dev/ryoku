@@ -64,6 +64,15 @@ type chat struct {
 	idle        *time.Timer
 	idleSince   time.Time
 	cancelTimer *time.Timer
+	// forkFrom is the harness session an exact fork copies when its own
+	// harness first starts; forkTitle names the chat it was forked from.
+	forkFrom  string
+	forkTitle string
+	// links are the chats the person linked into this one, which its
+	// harness may read.
+	links []string
+	// watchers are told when the summary next changes.
+	watchers []chan struct{}
 }
 
 // newChatID is <kind>-<yyyymmdd>-<hhmmss>-<4 hex>, Ryoni's session id form.
@@ -76,13 +85,36 @@ func newChatID(kind string, now time.Time) string {
 // New starts a chat and returns it in the starting state; the harness
 // starts in the background.
 func (h *Host) New(args wire.ChatNewArgs) (wire.ChatInfo, error) {
+	c, err := h.create(args, nil)
+	if err != nil {
+		return wire.ChatInfo{}, err
+	}
+	info := c.snapshot()
+	h.start(c)
+	return info, nil
+}
+
+// start opens the chat's harness in the background.
+func (h *Host) start(c *chat) {
+	h.spawn(func(ctx context.Context) {
+		if err := c.ensure(ctx); err != nil {
+			c.mu.Lock()
+			c.failLocked(err)
+			c.mu.Unlock()
+		}
+	})
+}
+
+// create makes a chat in the starting state and lists it; setup, when
+// given, shapes it before anyone else can see it. No harness runs yet.
+func (h *Host) create(args wire.ChatNewArgs, setup func(*chat)) (*chat, error) {
 	kind := cmpOr(args.Kind, wire.ChatKindAsk)
 	if kind != wire.ChatKindAsk && kind != wire.ChatKindAgent {
-		return wire.ChatInfo{}, wire.NewError(wire.CodeInvalid, "A chat is an ask or an agent chat.")
+		return nil, wire.NewError(wire.CodeInvalid, "A chat is an ask or an agent chat.")
 	}
 	mode := cmpOr(args.Mode, wire.ChatModeAsk)
 	if !validMode(mode) {
-		return wire.ChatInfo{}, wire.NewError(wire.CodeInvalid, "A chat's mode is read-only, ask or auto.")
+		return nil, wire.NewError(wire.CodeInvalid, "A chat's mode is read-only, ask or auto.")
 	}
 	var rec harness.Record
 	var err error
@@ -92,10 +124,10 @@ func (h *Host) New(args wire.ChatNewArgs) (wire.ChatInfo, error) {
 		rec, err = harness.Lookup(strings.TrimSpace(args.Harness))
 	}
 	if err != nil {
-		return wire.ChatInfo{}, harness.AsWire(err)
+		return nil, harness.AsWire(err)
 	}
 	if _, err := harness.ACPCommand(rec); err != nil {
-		return wire.ChatInfo{}, harness.AsWire(err)
+		return nil, harness.AsWire(err)
 	}
 	now := h.o.Now().UTC()
 	id := newChatID(kind, now)
@@ -104,16 +136,16 @@ func (h *Host) New(args wire.ChatNewArgs) (wire.ChatInfo, error) {
 	case wire.ChatKindAgent:
 		cwd := filepath.Clean(args.Cwd)
 		if !filepath.IsAbs(args.Cwd) {
-			return wire.ChatInfo{}, wire.NewError(wire.CodeInvalid, "An agent chat needs the full path of the folder it works in.")
+			return nil, wire.NewError(wire.CodeInvalid, "An agent chat needs the full path of the folder it works in.")
 		}
 		if info, err := os.Stat(cwd); err != nil || !info.IsDir() {
-			return wire.ChatInfo{}, wire.NewError(wire.CodeInvalid, cwd+" is not a folder.")
+			return nil, wire.NewError(wire.CodeInvalid, cwd+" is not a folder.")
 		}
 		workspace = cwd
 	default:
 		workspace, owned = h.o.WorkDir(id), true
 		if err := os.MkdirAll(workspace, 0o700); err != nil {
-			return wire.ChatInfo{}, wire.NewError(wire.CodeUnavailable, "Oni could not make a folder for this chat.")
+			return nil, wire.NewError(wire.CodeUnavailable, "Oni could not make a folder for this chat.")
 		}
 	}
 	title := strings.TrimSpace(args.Title)
@@ -134,26 +166,29 @@ func (h *Host) New(args wire.ChatNewArgs) (wire.ChatInfo, error) {
 	if !c.info.Temporary {
 		c.store = h.openStore(id)
 	}
+	c.mu.Lock()
+	if setup != nil {
+		setup(c)
+	}
+	c.mu.Unlock()
 	h.mu.Lock()
 	if h.closed {
 		h.mu.Unlock()
-		return wire.ChatInfo{}, wire.NewError(wire.CodeUnavailable, "Oni is stopping.")
+		if c.store != nil {
+			c.store.remove()
+		}
+		if owned {
+			_ = os.RemoveAll(filepath.Dir(workspace))
+		}
+		return nil, wire.NewError(wire.CodeUnavailable, "Oni is stopping.")
 	}
 	h.chats[id] = c
 	h.mu.Unlock()
 	c.mu.Lock()
 	c.emitLocked(wire.ChatEvMode, modeData(mode))
 	c.saveMetaLocked()
-	info := c.info
 	c.mu.Unlock()
-	h.spawn(func(ctx context.Context) {
-		if err := c.ensure(ctx); err != nil {
-			c.mu.Lock()
-			c.failLocked(err)
-			c.mu.Unlock()
-		}
-	})
-	return info, nil
+	return c, nil
 }
 
 func cmpOr(s, fallback string) string {
@@ -290,6 +325,17 @@ func (c *chat) publishInfoLocked() {
 	c.published = c.info
 	c.h.publish(c.info.ID, wire.EventChatInfo, c.info)
 	c.saveMetaLocked()
+	for _, w := range c.watchers {
+		close(w)
+	}
+	c.watchers = nil
+}
+
+// watchLocked returns a channel closed when the summary next changes.
+func (c *chat) watchLocked() <-chan struct{} {
+	w := make(chan struct{})
+	c.watchers = append(c.watchers, w)
+	return w
 }
 
 func equalInfo(a, b wire.ChatInfo) bool {

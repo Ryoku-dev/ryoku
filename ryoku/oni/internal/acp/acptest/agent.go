@@ -13,7 +13,8 @@
 //	"remember"    lists the earlier prompts of its session
 //
 // and anything else is echoed back in three deltas. Sessions are kept as
-// files in Dir, so a new process resumes them as a real harness does.
+// files in Dir, so a new process resumes them as a real harness does; with
+// Fork set, session/fork copies one (its prompts and model) as a new one.
 package acptest
 
 import (
@@ -38,6 +39,8 @@ const SecretText = "sk-" + "acpstub-9f8e7d6c5b4a39281706f5e4" // rashin-reviewer
 type Agent struct {
 	// Dir keeps the sessions; empty keeps them in memory only.
 	Dir string
+	// Fork names session/fork among the capabilities and serves it.
+	Fork bool
 	// NoResume leaves session/resume out of the capabilities, so a client
 	// reopens with session/load.
 	NoResume bool
@@ -148,7 +151,25 @@ func (a *Agent) handle(m message) {
 		if !a.NoResume {
 			caps["sessionCapabilities"].(map[string]any)["resume"] = map[string]any{}
 		}
+		if a.Fork {
+			caps["sessionCapabilities"].(map[string]any)["fork"] = map[string]any{}
+		}
 		a.reply(m.ID, map[string]any{"protocolVersion": 1, "agentInfo": map[string]any{"name": "acpstub"}, "agentCapabilities": caps})
+	case "session/fork":
+		src := a.load(p.SessionID)
+		if src == nil || !a.Fork {
+			a.fail(m.ID, -32002, "Resource not found: "+p.SessionID)
+			return
+		}
+		a.mu.Lock()
+		a.next++
+		var b [6]byte
+		_, _ = rand.Read(b[:])
+		s := &session{ID: fmt.Sprintf("stub-%x-%d", b, a.next), Cwd: p.Cwd, Model: src.Model, Prompts: append([]string(nil), src.Prompts...)}
+		a.sessions[s.ID] = s
+		a.mu.Unlock()
+		a.save(s)
+		a.reply(m.ID, map[string]any{"sessionId": s.ID, "configOptions": configOptions(s)})
 	case "session/new":
 		a.mu.Lock()
 		a.next++

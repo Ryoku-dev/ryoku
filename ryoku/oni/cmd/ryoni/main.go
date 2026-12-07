@@ -59,6 +59,7 @@ func init() {
 		{"history", userVerb, historyVerb},
 		{"harness", userVerb, harnessVerb},
 		{"chat", userVerb, chatVerb},
+		{"work", userVerb, workVerb},
 		{"models", userVerb, modelsVerb},
 		{"model", userVerb, modelVerb},
 		{"setup-prompt", userVerb, setupPromptVerb},

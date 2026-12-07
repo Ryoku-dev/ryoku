@@ -30,7 +30,9 @@ import (
 // written.
 const flushAfter = 250 * time.Millisecond
 
-// meta is meta.json.
+// meta is meta.json. Info carries the chat's lineage; Links are the chats
+// linked into it, ForkFrom and ForkTitle an exact fork not yet made, and
+// Fresh a harness session whose next prompt still owes it a recap.
 type meta struct {
 	Info       wire.ChatInfo `json:"info"`
 	ACPSession string        `json:"acpSession,omitempty"`
@@ -38,6 +40,10 @@ type meta struct {
 	OwnedWork  bool          `json:"ownedWork,omitempty"`
 	Seq        int64         `json:"seq"`
 	Turn       int           `json:"turn"`
+	Links      []string      `json:"links,omitempty"`
+	ForkFrom   string        `json:"forkFrom,omitempty"`
+	ForkTitle  string        `json:"forkTitle,omitempty"`
+	Fresh      bool          `json:"fresh,omitempty"`
 }
 
 // store writes one chat's folder. Writes are queued and done in order by
@@ -235,6 +241,7 @@ func (s *store) writeMeta(m meta) {
 	m.Info.Preview = s.clean(m.Info.Preview)
 	m.Info.Error = s.clean(m.Info.Error)
 	m.Info.Activity = s.clean(m.Info.Activity)
+	m.ForkTitle = s.clean(m.ForkTitle)
 	data, err := json.MarshalIndent(m, "", "  ")
 	if err != nil {
 		return
@@ -313,7 +320,8 @@ func (c *chat) saveMetaLocked() {
 	if c.store == nil {
 		return
 	}
-	c.store.meta(meta{Info: c.info, ACPSession: c.acpSession, Workspace: c.workspace, OwnedWork: c.ownedWork, Seq: c.seq, Turn: c.turn})
+	c.store.meta(meta{Info: c.info, ACPSession: c.acpSession, Workspace: c.workspace, OwnedWork: c.ownedWork, Seq: c.seq, Turn: c.turn,
+		Links: c.links, ForkFrom: c.forkFrom, ForkTitle: c.forkTitle, Fresh: c.fresh})
 }
 
 func (c *chat) closeStore() {
@@ -351,9 +359,11 @@ func (h *Host) loadKept() []*chat {
 			m.Info.State = wire.ChatStopped
 		}
 		m.Info.Alive, m.Info.Pending, m.Info.TurnStarted, m.Info.Activity = false, 0, nil, ""
+		m.Info.Children = nil
 		c := &chat{
 			h: h, info: m.Info, acpSession: m.ACPSession, workspace: m.Workspace, ownedWork: m.OwnedWork,
 			seq: m.Seq, turn: m.Turn, perms: map[string]*perm{},
+			links: m.Links, forkFrom: m.ForkFrom, forkTitle: m.ForkTitle, fresh: m.Fresh,
 		}
 		c.published = c.info
 		c.store = h.openStore(m.Info.ID)

@@ -25,7 +25,7 @@ import (
 // TestMain doubles as the chats' harness: the scripted ACP agent.
 func TestMain(m *testing.M) {
 	if os.Getenv("CHAT_TEST_AGENT") == "1" {
-		a := &acptest.Agent{Dir: os.Getenv("ACPSTUB_DIR"), NoResume: os.Getenv("ACPSTUB_NO_RESUME") == "1"}
+		a := &acptest.Agent{Dir: os.Getenv("ACPSTUB_DIR"), NoResume: os.Getenv("ACPSTUB_NO_RESUME") == "1", Fork: os.Getenv("ACPSTUB_FORK") == "1"}
 		if err := a.Serve(os.Stdin, os.Stdout); err != nil {
 			os.Exit(1)
 		}

@@ -26,7 +26,7 @@ import (
 
 // register hangs every package's ops, and this package's own, on the mux.
 func (d *daemon) register() {
-	tools.Register(d.mux, tools.Deps{Authorizer: toolAuthorizer{d.broker}, Hidden: d.hiddenPaths, Browser: d.browser})
+	tools.Register(d.mux, tools.Deps{Authorizer: toolAuthorizer{d.broker}, Hidden: d.hiddenPaths, Browser: d.browser, Chats: d.chats})
 	d.browser.Register(d.mux)
 	chat.Register(d.mux, d.chats)
 	knowledge.Register(d.mux)
@@ -48,6 +48,7 @@ func (d *daemon) register() {
 		OnWiringChange: d.refreshWiring,
 	})
 	d.registerKura()
+	d.registerWork()
 	d.mux.Handle(wire.OpStatus, func(c opmux.Call) (any, error) {
 		if err := c.Decode(&wire.Empty{}); err != nil {
 			return nil, err

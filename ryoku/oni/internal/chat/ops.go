@@ -104,6 +104,13 @@ func Register(r opmux.Registrar, h *Host) {
 		}
 		return h.SetOption(c.Context(), args.ID, args.Option, args.Value)
 	})
+	handle(wire.OpChatFork, func(c opmux.Call) (any, error) {
+		var args wire.ChatForkArgs
+		if err := c.Decode(&args); err != nil {
+			return nil, err
+		}
+		return h.Fork(c.Context(), args)
+	})
 	handle(wire.OpChatPermission, func(c opmux.Call) (any, error) {
 		var args wire.ChatPermissionArgs
 		if err := c.Decode(&args); err != nil {

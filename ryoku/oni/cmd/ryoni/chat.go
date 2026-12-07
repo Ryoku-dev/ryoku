@@ -5,6 +5,7 @@ import (
 	"errors"
 	"io"
 	"os"
+	"path/filepath"
 	"strconv"
 	"strings"
 
@@ -12,9 +13,10 @@ import (
 )
 
 const (
-	chatUsage     = "chat new | send | log | list | stop | cancel | delete | mode | model"
+	chatUsage     = "chat new | send | log | list | fork | stop | cancel | delete | mode | model"
 	chatNewUsage  = "chat new [--harness=ID] [--agent] [--cwd=DIR] [--mode=read-only|ask|auto] [--model=MODEL] [--title=TITLE] [--temporary]"
-	chatSendUsage = "chat send <id> [--no-wait] [--image=PATH]... <message...>"
+	chatSendUsage = "chat send <id> [--no-wait] [--image=PATH]... [--link=CHAT]... <message...>"
+	chatForkUsage = "chat fork <id> [--seq=SEQ] [--mode=auto|exact|recap] [--title=TITLE] [--cwd=DIR]"
 	chatLogUsage  = "chat log <id> [--since=SEQ]"
 )
 
@@ -51,6 +53,8 @@ func chatVerb(c *cli, args []string) error {
 			return show[wire.Empty](c, wire.SideAdmin, op, wire.IDArgs{ID: rest[0]})
 		}
 		return show[wire.ChatInfo](c, wire.SideAdmin, op, wire.IDArgs{ID: rest[0]})
+	case "fork":
+		return chatFork(c, rest)
 	case "mode":
 		if len(rest) != 2 {
 			return usagef("chat mode <id> <read-only|ask|auto>", "Name the chat and its mode.")
@@ -107,6 +111,8 @@ func chatSend(c *cli, args []string) error {
 		switch {
 		case a == "--no-wait":
 			wait = false
+		case hasValue && name == "--link":
+			p.Links = append(p.Links, value)
 		case hasValue && name == "--image":
 			p.Images = append(p.Images, wire.ChatAttachment{Path: value})
 		case strings.HasPrefix(a, "--"):
@@ -281,4 +287,44 @@ func chatLog(c *cli, args []string) error {
 		}
 	}
 	return nil
+}
+
+// chatFork copies a chat up to a finished turn into a new one and prints
+// it; its forkMode says whether the harness got the exact conversation.
+func chatFork(c *cli, args []string) error {
+	var a wire.ChatForkArgs
+	for _, arg := range args {
+		name, value, hasValue := strings.Cut(arg, "=")
+		switch {
+		case hasValue && name == "--seq":
+			seq, err := strconv.ParseInt(value, 10, 64)
+			if err != nil || seq < 0 {
+				return usagef(chatForkUsage, "--seq is an event's sequence number.")
+			}
+			a.Seq = seq
+		case hasValue && name == "--mode":
+			a.Mode = value
+		case hasValue && name == "--title":
+			a.Title = value
+		case hasValue && name == "--cwd":
+			a.Cwd = value
+			if value != "" && !filepath.IsAbs(value) {
+				abs, err := filepath.Abs(value)
+				if err != nil {
+					return err
+				}
+				a.Cwd = abs
+			}
+		case strings.HasPrefix(arg, "--"):
+			return usagef(chatForkUsage, "%q is not a chat fork option.", arg)
+		case a.ID == "":
+			a.ID = arg
+		default:
+			return usagef(chatForkUsage, "Name one chat.")
+		}
+	}
+	if a.ID == "" {
+		return usagef(chatForkUsage, "Name the chat to fork.")
+	}
+	return show[wire.ChatInfo](c, wire.SideAdmin, wire.OpChatFork, a)
 }

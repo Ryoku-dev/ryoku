@@ -42,7 +42,7 @@ func (c *chat) ensure(ctx context.Context) error {
 		c.mu.Unlock()
 		return nil
 	}
-	harnessID, workspace, previous, owned := c.info.Harness, c.workspace, c.acpSession, c.ownedWork
+	harnessID, workspace, previous, owned, forkFrom := c.info.Harness, c.workspace, c.acpSession, c.ownedWork, c.forkFrom
 	c.mu.Unlock()
 	rec, err := harness.Lookup(harnessID)
 	if err != nil {
@@ -85,7 +85,7 @@ func (c *chat) ensure(ctx context.Context) error {
 		return fail(err)
 	}
 	var res acp.SessionResult
-	fresh := false
+	fresh, forked := false, false
 	if previous != "" {
 		res, err = c.reopen(sctx, client, previous, workspace)
 		if err != nil {
@@ -95,7 +95,16 @@ func (c *chat) ensure(ctx context.Context) error {
 			fresh = true
 		}
 	}
-	if previous == "" || fresh {
+	if previous == "" && forkFrom != "" {
+		// an exact fork: the harness copies the source's session itself
+		res, err = client.ForkSession(sctx, forkFrom, workspace)
+		if err == nil {
+			forked = true
+		} else if sctx.Err() != nil {
+			return fail(err)
+		}
+	}
+	if (previous == "" && !forked) || fresh {
 		res, err = client.NewSession(sctx, workspace)
 		if err != nil {
 			return fail(err)
@@ -108,6 +117,10 @@ func (c *chat) ensure(ctx context.Context) error {
 		c.fresh = true
 		c.emitLocked(wire.ChatEvNotice, wire.ChatNoticeData{Kind: wire.ChatNoticeFresh,
 			Text: rec.Name + " could not reopen its own session, so this chat goes on in a fresh one; Oni sends it a summary of the conversation with your next message."})
+	}
+	if previous == "" && forkFrom != "" {
+		c.forkFrom = ""
+		c.settleForkLocked(forked, rec.Name)
 	}
 	for _, ev := range c.tr.SetOptions(res.ConfigOptions) {
 		c.emitLocked(ev.Kind, ev.Data)
@@ -218,6 +231,14 @@ func (c *chat) stop() {
 // Prompt sends the person's message as the next turn and returns its
 // number; the turn runs in the background and its events go to the feeds.
 func (h *Host) Prompt(args wire.ChatPromptArgs) (wire.ChatPromptResult, error) {
+	return h.prompt(args, "")
+}
+
+// prompt sends a message as chat args.ID's next turn: the person's, or,
+// with from set, one the harness of chat from sent to its child. The
+// summaries of the linked chats go before the text, and linking grants
+// this chat's harness a read of each.
+func (h *Host) prompt(args wire.ChatPromptArgs, from string) (wire.ChatPromptResult, error) {
 	c, err := h.get(args.ID)
 	if err != nil {
 		return wire.ChatPromptResult{}, err
@@ -230,6 +251,10 @@ func (h *Host) Prompt(args wire.ChatPromptArgs) (wire.ChatPromptResult, error) {
 		return wire.ChatPromptResult{}, wire.NewError(wire.CodeTooLarge, "The message is longer than a chat takes.")
 	}
 	images, err := checkImages(args.Images)
+	if err != nil {
+		return wire.ChatPromptResult{}, err
+	}
+	links, prefix, err := h.linkBlocks(args.ID, args.Links)
 	if err != nil {
 		return wire.ChatPromptResult{}, err
 	}
@@ -250,10 +275,14 @@ func (h *Host) Prompt(args wire.ChatPromptArgs) (wire.ChatPromptResult, error) {
 	c.info.Steps = 0
 	c.info.Unread = false
 	c.calls = nil
-	c.emitLocked(wire.ChatEvUser, wire.ChatUserData{Text: text, Images: images})
+	if grown := addLinks(c.links, links); len(grown) != len(c.links) {
+		c.links = grown
+		c.saveMetaLocked()
+	}
+	c.emitLocked(wire.ChatEvUser, wire.ChatUserData{Text: text, Images: images, Links: links, From: from})
 	c.emitLocked(wire.ChatEvTurnStart, wire.ChatTurnStartData{Turn: n})
 	c.setStateLocked(wire.ChatWorking)
-	h.spawn(func(ctx context.Context) { c.runTurn(ctx, n, text, images) })
+	h.spawn(func(ctx context.Context) { c.runTurn(ctx, n, prefix+text, images) })
 	return wire.ChatPromptResult{Turn: n}, nil
 }
 
@@ -305,6 +334,7 @@ func (c *chat) runTurn(ctx context.Context, n int, text string, images []wire.Ch
 	if c.fresh {
 		prompt = c.recapLocked(n) + text
 		c.fresh = false
+		c.saveMetaLocked()
 	}
 	blocks := []acp.ContentBlock{{Type: "text", Text: prompt}}
 	if len(images) > 0 {
@@ -478,7 +508,8 @@ func (h *Host) Cancel(id string) (wire.ChatInfo, error) {
 	return info, nil
 }
 
-// Stop ends the chat's harness; the next prompt resumes it.
+// Stop ends the chat's harness, and those of the child chats its harness
+// started; the next prompt resumes each.
 func (h *Host) Stop(id string) (wire.ChatInfo, error) {
 	c, err := h.get(id)
 	if err != nil {
@@ -490,11 +521,22 @@ func (h *Host) Stop(id string) (wire.ChatInfo, error) {
 	}
 	c.mu.Unlock()
 	c.stop()
+	h.stopChildren(id)
 	return c.snapshot(), nil
 }
 
+// stopChildren stops every running child chat a harness started from chat
+// id, and theirs.
+func (h *Host) stopChildren(id string) {
+	for _, child := range h.children(id) {
+		if child.snapshot().Rel == wire.ChatRelChild {
+			_, _ = h.Stop(child.info.ID)
+		}
+	}
+}
+
 // Delete stops the chat and removes its transcript and, for an Ask chat,
-// its scratch folder.
+// its scratch folder. Its children stay, the running ones stopped.
 func (h *Host) Delete(id string) error {
 	c, err := h.get(id)
 	if err != nil {
@@ -504,9 +546,12 @@ func (h *Host) Delete(id string) error {
 	if c.running {
 		c.cancelling = true
 	}
+	parent := c.info.Parent
 	c.mu.Unlock()
 	c.stop()
+	h.stopChildren(id)
 	h.remove(c)
+	h.disown(parent, id)
 	c.mu.Lock()
 	st, work, owned := c.store, c.workspace, c.ownedWork
 	c.store = nil

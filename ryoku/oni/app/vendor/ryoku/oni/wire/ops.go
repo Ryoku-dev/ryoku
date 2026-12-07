@@ -99,6 +99,19 @@ var Ops = map[string]OpSpec{
 	OpChatSetMode:    {adminOp, DefaultCap},
 	OpChatSetOption:  {adminOp, DefaultCap},
 	OpChatPermission: {adminOp, DefaultCap},
+	OpChatFork:       {adminOp, DefaultCap},
+
+	OpWorkProjects:       {adminOp, DefaultCap},
+	OpWorkProjectAdd:     {adminOp, DefaultCap},
+	OpWorkProjectRemove:  {adminOp, DefaultCap},
+	OpWorkCheckouts:      {adminOp, DefaultCap},
+	OpWorkWorktreeCreate: {adminOp, DefaultCap},
+	OpWorkWorktreeRemove: {adminOp, DefaultCap},
+	OpWorkBranches:       {adminOp, DefaultCap},
+	OpWorkSwitch:         {adminOp, DefaultCap},
+	OpWorkStatus:         {adminOp, DefaultCap},
+	OpWorkDiff:           {adminOp, DefaultCap},
+	OpWorkLog:            {adminOp, DefaultCap},
 
 	OpBrowserStatus: {adminOp, DefaultCap},
 

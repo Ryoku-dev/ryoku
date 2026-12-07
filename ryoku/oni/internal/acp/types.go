@@ -30,6 +30,7 @@ const (
 	MethodSessionNew        = "session/new"
 	MethodSessionLoad       = "session/load"
 	MethodSessionResume     = "session/resume"
+	MethodSessionFork       = "session/fork"
 	MethodSessionClose      = "session/close"
 	MethodSessionPrompt     = "session/prompt"
 	MethodSessionCancel     = "session/cancel"
@@ -108,6 +109,9 @@ func (s SessionCapabilities) CanResume() bool { return has(s.Resume) }
 // CanClose reports session/close.
 func (s SessionCapabilities) CanClose() bool { return has(s.Close) }
 
+// CanFork reports session/fork: a copy of a whole session as a new one.
+func (s SessionCapabilities) CanFork() bool { return has(s.Fork) }
+
 // AuthMethod is one way the agent can sign in.
 type AuthMethod struct {
 	ID          string `json:"id"`
@@ -122,8 +126,8 @@ type SessionParams struct {
 	McpServers []any  `json:"mcpServers"`
 }
 
-// SessionResult is what session/new, session/load and session/resume
-// return; SessionID is empty for the last two.
+// SessionResult is what session/new, session/fork, session/load and
+// session/resume return; SessionID is empty for the last two.
 type SessionResult struct {
 	SessionID     string         `json:"sessionId"`
 	ConfigOptions []ConfigOption `json:"configOptions"`
