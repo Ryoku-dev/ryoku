@@ -223,6 +223,35 @@ func summary(e wire.Entry, n names) (string, bool) {
 	return factsLine(e, n), true
 }
 
+// toolWords names what a tool call did in plain words, for the verbs of
+// desktop use, plans and Oni's own browser as well as the older tools. A
+// verb with no words of its own is listed as it is.
+func toolWords(tool string) string {
+	switch tool {
+	case "plan":
+		return i18n.T("A desktop plan, run under one approval")
+	case "desktop windows", "desktop state", "desktop wait", "desktop list", "desktop status":
+		return i18n.T("Read the desktop")
+	case "desktop screenshot":
+		return i18n.T("Took a picture of a window or the screen")
+	case "desktop click", "desktop move", "desktop scroll":
+		return i18n.T("Used the pointer in an app")
+	case "desktop action", "desktop set-value":
+		return i18n.T("Used a control in an app")
+	case "desktop type", "desktop paste", "desktop key":
+		return i18n.T("Typed or pressed keys")
+	case "browser show":
+		return i18n.T("Opened a page in your browser")
+	case "browser open", "browser tab":
+		return i18n.T("Opened a page in Oni's own browser")
+	case "browser snapshot", "browser get", "browser screenshot", "browser wait":
+		return i18n.T("Read a page in Oni's own browser")
+	case "browser click", "browser check", "browser uncheck", "browser fill", "browser type", "browser press", "browser select", "browser scroll":
+		return i18n.T("Used a page in Oni's own browser")
+	}
+	return ""
+}
+
 // fact is one labelled value of an open entry.
 type fact struct {
 	label, value string
@@ -360,7 +389,9 @@ func factsOf(e wire.Entry, n names, zone *time.Location) []fact {
 		add(i18n.T("Target"), take("target"), true)
 		add(i18n.T("Method"), take("method"), true)
 	case kindTool:
-		add(i18n.T("Tool"), take("tool"), true)
+		tool := take("tool")
+		add(i18n.T("What"), toolWords(tool), false)
+		add(i18n.T("Tool"), tool, true)
 		add(i18n.T("Program"), take("program"), true)
 	case kindAction:
 		add(i18n.T("Action"), take("action"), true)

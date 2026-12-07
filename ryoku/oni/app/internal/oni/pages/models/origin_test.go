@@ -14,8 +14,6 @@ import (
 
 	"github.com/ryoku-dev/ryoku/docs/lithic/library/go/anim"
 	"github.com/ryoku-dev/ryoku/docs/lithic/library/go/kit"
-
-	"ryoku/oni/app/internal/oni/demo"
 )
 
 // opener is one control that opens a dialog: the head's primary action, a
@@ -58,10 +56,10 @@ func openers() []opener {
 		{
 			name: "a button inside a row of a scrolled list",
 			stage: func(t *testing.T) *stage {
-				return newStage(t, stageOptions{Options: demo.Options{Fresh: true}})
+				return newStage(t, stageOptions{})
 			},
-			control: func(s *stage) input.SemanticNode { return s.inside("Groq", "Add key") },
-			tag:     func(s *stage) event.Tag { return &s.page.providers.quick["groq"].Clickable },
+			control: func(s *stage) input.SemanticNode { return s.inside("Mistral", "Add key") },
+			tag:     func(s *stage) event.Tag { return &s.page.providers.quick["mistral"].Clickable },
 			dialog:  func(s *stage) *kit.Dialog { return &s.page.providers.key.dialog },
 		},
 		{
@@ -155,7 +153,7 @@ func TestAConfirmThatRemovesItsOpenerClosesWithoutIt(t *testing.T) {
 
 func TestAWindowResizedUnderAnOpenDialogLetsGoOfItsControl(t *testing.T) {
 	s := openerNamed(t, "a button inside a row of a scrolled list").stage(t)
-	node := s.inside("Groq", "Add key")
+	node := s.inside("Mistral", "Add key")
 	s.clickAt(centre(node))
 	dialog := &s.page.providers.key.dialog
 	if got := dialog.Origin.Bounds; got != node.Desc.Bounds {

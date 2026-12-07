@@ -25,6 +25,7 @@ import (
 var (
 	iconRefresh = kit.Icon(symbols.Refresh)
 	iconAdd     = kit.Icon(symbols.Add)
+	iconBrowser = kit.Icon(symbols.DesktopWindows)
 	iconOpens   = kit.Icon(symbols.ChevronRight)
 )
 
@@ -57,6 +58,8 @@ type listPane struct {
 
 	refresh kit.IconPlaque
 	add     widgets.Opener
+	// browser opens Browser use in the work pane.
+	browser kit.Plaque
 	// start opens the harness the first step is about, in a window too
 	// narrow to show it beside the list
 	start kit.Plaque
@@ -138,6 +141,10 @@ func (p *Page) layoutList(gtx layout.Context, env *pages.Env) layout.Dimensions 
 		widgets.Grow(gtx, &p.add.dialog, l.add.Anchor())
 	}
 
+	if l.browser.Clicked(gtx) {
+		p.showBrowser, p.detail = true, true
+	}
+
 	top := gtx.Dp(th.Sp.S4)
 	headHeight := gtx.Dp(32)
 	count, countDims := record(gtx, caps(th, th.R.Fg2, i18n.Tf("%d registered", len(p.reg.list))))
@@ -156,6 +163,17 @@ func (p *Page) layoutList(gtx layout.Context, env *pages.Env) layout.Dimensions 
 	})
 	bottom -= addDims.Size.Y
 	place(gtx, image.Pt(0, bottom), add)
+	bottom -= gtx.Dp(th.Sp.S2)
+	l.browser.Kind, l.browser.Icon, l.browser.Label = kit.PlaqueLine, iconBrowser, i18n.T("Browser use")
+	if p.showBrowser && p.detailVisible() {
+		l.browser.Kind = kit.PlaqueTonal
+	}
+	browser, browserDims := record(gtx, func(gtx layout.Context) layout.Dimensions {
+		gtx.Constraints.Min.X = size.X
+		return l.browser.Layout(gtx, th)
+	})
+	bottom -= browserDims.Size.Y
+	place(gtx, image.Pt(0, bottom), browser)
 	bottom -= gtx.Dp(th.Sp.S3)
 	if checking.failure != "" {
 		note, noteDims := record(gtx, func(gtx layout.Context) layout.Dimensions {
@@ -205,7 +223,7 @@ func (p *Page) layoutRows(gtx layout.Context, env *pages.Env) layout.Dimensions 
 
 	// a row is marked as the one shown only while its detail is on screen
 	selected := -1
-	if p.detailVisible() {
+	if p.detailVisible() && !p.showBrowser {
 		selected = p.reg.index(p.current)
 	}
 	if selected >= 0 {
@@ -238,7 +256,7 @@ func (p *Page) layoutRow(gtx layout.Context, env *pages.Env, h wire.Harness, sta
 	size := gtx.Constraints.Max
 	bounds := image.Rectangle{Max: size}
 	cut := rowCut(gtx, th)
-	selected := h.ID == p.current && p.detailVisible()
+	selected := h.ID == p.current && p.detailVisible() && !p.showBrowser
 	status := rowStatus(h, env.Snap.Status.Shield)
 
 	state.enter.Duration, state.enter.Ease = th.Motion.Move, anim.EaseChisel

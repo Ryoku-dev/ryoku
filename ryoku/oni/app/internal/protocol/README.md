@@ -1,9 +1,16 @@
 # Ryoni wire protocol
 
-The daemon listens on `$XDG_RUNTIME_DIR/ryoni/ryoni.sock`. The transport is a
-Unix stream socket carrying compact JSON,
-one object per line, at most 16 MiB a line. Go types for every shape below are
-in this package; `methods.go` is the registry the daemon dispatches from.
+These are the shapes Ryoni's pages speak. Two servers answer them. Ask and
+Agents chats are Oni's: onid hosts them with a harness over the Agent Client
+Protocol and serves them as the `chat.*` ops (`ryoku/oni/wire/ops_chat.go`),
+which `internal/app/conn` reaches through `ryoku/oni/client` and turns into
+the session methods and events below (see "Chats on onid"). Everything else,
+and every session while Oni does not answer, is served by the in-process
+preview daemon (`internal/app/demo`) on a socket in a private temporary
+folder, with sample data. Its transport is a Unix stream socket carrying
+compact JSON, one object per line, at most 16 MiB a line. Go types for every
+shape below are in this package; `methods.go` is the registry the preview
+daemon dispatches from.
 
 ```
 request   {"id": 1, "method": "hello", "params": {"client": "bar", "version": 1}}
@@ -33,16 +40,12 @@ event     {"event": "session.event", "data": {"session": "ask-...", "seq": 4, "t
   methods on a team task's session (`session.permission`, `set_model`,
   `set_mode`, `set_option`, `prompt`, `queue`, `unqueue`, `steer`, `goal`,
   `cancel`, `stop`, `rename`, `delete`, `handoff`, `fork`, `revert_turn`).
-- Every session runs on Ryoni's own engine: a model (a route or
-  `provider/model`) and its options, no external harness. A team task's
-  session runs every file and shell tool in one tool host child inside a
-  bubblewrap sandbox; its model calls, keys, team tools and memory stay in
-  the daemon, and its team tools (`teams.agent_*`) are called in-process.
-  The sandbox reaches the daemon on a socket of its own,
-  `$XDG_RUNTIME_DIR/ryoni/agents/<session>/ryoni.sock`, seen at the main
-  socket's path, so the index commands work in its shell. A
-  connection there may call only the index methods that read; everything
-  else is `forbidden`.
+- Ryoni has no engine of its own. A chat on onid runs on the harness it was
+  started on (omp, hermes, or one behind an ACP adapter), in that harness's
+  Shield, with the model the harness offers; the preview daemon plays
+  scripted turns and calls no model. Project, worktree, team, goal, memory,
+  fork and checkpoint methods have no counterpart in a harness chat; they
+  are the preview daemon's, and a chat refuses them with a sentence.
 - Optional app features live in `Settings.features`, keyed by `FeatureIDs`.
   They start off, unknown ids are dropped, and any ordinary client can patch
   them with `settings.set`. `ask.resumeMinutes` is 0 for off or 1 to 120,
@@ -335,3 +338,32 @@ starts a fresh engine transcript and says so in a `notice`. The subscribe
 
 Comparison lanes are independent temporary sessions. The source conversation
 records the comparison event so reattaching restores its lanes.
+
+## Chats on onid
+
+While Oni answers, `conn.Chats` keeps two connections to onid's admin
+socket, dialled through `ryoku/oni/client` so onid knows the app: one for
+commands and one holding `chat.feed`. It reads `chat.list` once the feed is
+running and hands the chats to the store, which shows them in place of the
+preview daemon's plain Ask and Agent sessions (sessions bound to a project
+or a team stay). `SessionInfo.harness` marks a chat. The session methods
+map to chat ops:
+
+| Session method | Chat op |
+|---|---|
+| `session.new` (no project, worktree, team or task) | `chat.new` (`harness`, `kind`, `cwd`, `model`, `mode`, `title`, `origin`, `temporary`) |
+| `session.attach` | `chat.attach`, page by page from the transcript's last `seq` |
+| `session.prompt` | `chat.prompt` (a `run` is refused) |
+| `session.cancel`, `stop`, `read`, `delete`, `rename` | `chat.cancel`, `stop`, `read`, `delete`, `rename` |
+| `session.permission` | `chat.permission` (onid takes it only from the app) |
+| `session.set_model`, `set_mode`, `set_option` | `chat.set_model`, `set_mode`, `set_option` |
+| `session.queue`, `unqueue`, `steer` | kept by the app: a queued message is sent with `chat.prompt` once the chat is idle; steer cancels the turn first |
+
+Other session methods answer `unsupported` for a chat. The feed's
+`chat.event` is a `session.event`, `chat.info` a `session.info` (onid's
+`starting` reads as `idle` with an activity line, since a message waits for
+the harness), and `chat.removed` drops the chat. An event whose `seq` is not
+one past the transcript's last, or a `chat.gap`, makes the app attach again
+from that last `seq`. A chat's model list is the harness's own (`model`
+events, or `harness.models` before the chat exists); a harness whose ACP
+program is missing is listed with what to install and cannot be picked.

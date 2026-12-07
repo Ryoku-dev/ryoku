@@ -83,9 +83,9 @@ func TestCopyingTheEndpointSaysSo(t *testing.T) {
 func TestEveryTabOpensByPointerByKeyboardAndByRoute(t *testing.T) {
 	s := newStage(t, stageOptions{})
 	marks := map[string]string{
-		"Models": "Models shown", "Routes": "Auto", "Clients": "Claude Code", "Savers": "Estimated tokens saved each day", "Providers": "Ollama",
+		"Models": "Models shown", "Routing": "Auto", "Clients": "Claude Code", "Savers": "Estimated tokens saved each day", "Providers": "OpenRouter",
 	}
-	for _, name := range []string{"Models", "Routes", "Clients", "Savers", "Providers"} {
+	for _, name := range []string{"Models", "Routing", "Clients", "Savers", "Providers"} {
 		s.click(name, semantic.Button)
 		s.await(name+" is shown", func() bool { return s.shows(marks[name]) })
 	}

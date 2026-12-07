@@ -1,6 +1,8 @@
 package models
 
 import (
+	"net/url"
+	"regexp"
 	"slices"
 	"strings"
 
@@ -18,24 +20,42 @@ import (
 var (
 	protocols = []string{"chat", "responses", "anthropic"}
 	authWays  = []string{"bearer", "header", "none"}
+	tiers     = []string{"free", "paid"}
+	// keyItemRE is the shape of a Kura key item's name
+	keyItemRE = regexp.MustCompile(`^[A-Z][A-Z0-9_]{1,63}$`)
 )
 
-// providerForm adds a provider of the reader's own, edits one, or changes
-// the address of a server on this machine.
+// The two things the form adds.
+const (
+	addEndpoint = iota
+	addServer
+)
+
+// providerForm adds an OpenAI-compatible endpoint or a llama.cpp server,
+// edits an endpoint, or moves a server to another address.
 type providerForm struct {
 	dialog  kit.Dialog
 	editing wire.Provider
 	edit    bool
 
+	kind     kit.Segmented
 	name     kit.TextField
 	address  kit.TextField
 	header   kit.TextField
+	key      kit.TextField
+	kura     kit.Plaque
 	private  kit.Toggle
 	protocol kit.Segmented
 	auth     kit.Segmented
+	tier     kit.Segmented
 	cancel   kit.Plaque
 	save     kit.Plaque
 	need     need
+
+	// autoKey is the key item name the form last filled in from the name;
+	// tierChosen is set once the reader picked a tier
+	autoKey    string
+	tierChosen bool
 
 	busy    bool
 	err     string
@@ -46,22 +66,29 @@ type providerForm struct {
 
 func (f *providerForm) openNew(gtx layout.Context, opener any, from *widgets.Anchor) {
 	f.editing, f.edit = wire.Provider{}, false
-	f.name.SetText("")
-	f.address.SetText("")
-	f.header.SetText("")
-	f.protocol.Selected, f.auth.Selected, f.private.Value = 0, 0, false
+	for _, field := range []*kit.TextField{&f.name, &f.address, &f.header, &f.key} {
+		field.SetText("")
+	}
+	f.kind.Selected, f.protocol.Selected, f.auth.Selected, f.tier.Selected, f.private.Value = addEndpoint, 0, 0, 1, false
+	f.autoKey, f.tierChosen = "", false
 	f.show(gtx, opener, from)
 }
 
 func (f *providerForm) openEdit(gtx layout.Context, p wire.Provider, opener any, from *widgets.Anchor) {
 	f.editing, f.edit = p, true
+	f.kind.Selected = addEndpoint
+	if p.Kind == kindLocal {
+		f.kind.Selected = addServer
+	}
 	f.name.SetText(p.Name)
 	f.address.SetText(p.BaseURL)
-	f.header.SetText("")
 	f.protocol.Selected = max(0, slices.Index(protocols, p.Protocol))
 	way, name, _ := strings.Cut(p.Auth, ":")
 	f.auth.Selected = max(0, slices.Index(authWays, way))
 	f.header.SetText(name)
+	f.key.SetText(p.Key)
+	f.tier.Selected = max(0, slices.Index(tiers, p.Tier))
+	f.autoKey, f.tierChosen = "", true
 	f.private.Value = p.AllowPrivate
 	f.show(gtx, opener, from)
 }
@@ -81,7 +108,56 @@ func (f *providerForm) saved() (string, bool) {
 	return f.savedID, done
 }
 
-func (f *providerForm) local() bool { return f.edit && f.editing.Kind == kindLocal }
+func (f *providerForm) server() bool { return f.kind.Selected == addServer }
+
+// defaultKeyItem is the Kura item a provider called name keeps its key
+// under unless the reader names another.
+func defaultKeyItem(name string) string {
+	var b strings.Builder
+	for _, r := range strings.ToUpper(strings.TrimSpace(name)) {
+		switch {
+		case r >= 'A' && r <= 'Z', r >= '0' && r <= '9':
+			b.WriteRune(r)
+		case b.Len() > 0 && !strings.HasSuffix(b.String(), "_"):
+			b.WriteByte('_')
+		}
+	}
+	base := strings.TrimSuffix(b.String(), "_")
+	if base == "" || base[0] < 'A' || base[0] > 'Z' {
+		return ""
+	}
+	return base + "_API_KEY"
+}
+
+// webAddress reports an http or https address with a host and no user.
+func webAddress(address string) bool {
+	u, err := url.Parse(address)
+	return err == nil && (u.Scheme == "http" || u.Scheme == "https") && u.Host != "" && u.User == nil
+}
+
+// follow keeps what the form fills in for the reader in step with what
+// they typed: the key item's name from the provider's name, and the tier
+// from the address until they choose one.
+func (f *providerForm) follow() {
+	if _, ok := f.tier.Changed(); ok {
+		f.tierChosen = true
+	}
+	if !f.tierChosen {
+		f.tier.Selected = 1
+		if privateAddress(strings.TrimSpace(f.address.Text())) {
+			f.tier.Selected = 0
+		}
+	}
+	if f.edit {
+		return
+	}
+	if key := strings.TrimSpace(f.key.Text()); key == "" || key == f.autoKey {
+		f.autoKey = defaultKeyItem(f.name.Text())
+		if key != f.autoKey {
+			f.key.SetText(f.autoKey)
+		}
+	}
+}
 
 // waiting is what the form still needs before it can be sent, and the field
 // that takes it. An address on this computer or a private network is reached
@@ -89,14 +165,28 @@ func (f *providerForm) local() bool { return f.edit && f.editing.Kind == kindLoc
 // before the daemon refuses in its own.
 func (f *providerForm) waiting() (string, func(layout.Context)) {
 	address := strings.TrimSpace(f.address.Text())
+	if f.server() {
+		switch {
+		case address == "":
+			return i18n.T("Type the server's address, such as http://127.0.0.1:9931/v1."), f.address.Focus
+		case !webAddress(address):
+			return i18n.T("The address must start with http:// or https:// and name a host."), f.address.Focus
+		}
+		return "", nil
+	}
+	keyed := f.auth.Selected != 2
 	switch {
-	case !f.local() && strings.TrimSpace(f.name.Text()) == "":
+	case strings.TrimSpace(f.name.Text()) == "":
 		return i18n.T("Give the provider a name."), f.name.Focus
 	case address == "":
 		return i18n.T("Type the address of its API."), f.address.Focus
-	case !f.local() && f.auth.Selected == 1 && strings.TrimSpace(f.header.Text()) == "":
+	case !webAddress(address):
+		return i18n.T("The address must start with http:// or https:// and name a host."), f.address.Focus
+	case f.auth.Selected == 1 && strings.TrimSpace(f.header.Text()) == "":
 		return i18n.T("Name the header the key goes in, such as X-Api-Key."), f.header.Focus
-	case !f.local() && privateAddress(address) && !f.private.Value:
+	case keyed && !keyItemRE.MatchString(strings.TrimSpace(f.key.Text())):
+		return i18n.T("Name the Kura item that holds the key: capitals, digits and underscores, such as GROQ_API_KEY."), f.key.Focus
+	case privateAddress(address) && !f.private.Value:
 		return i18n.T("That address is on this computer or a private network. Turn on Allow this address to let Oni reach it."), nil
 	}
 	return "", nil
@@ -104,22 +194,9 @@ func (f *providerForm) waiting() (string, func(layout.Context)) {
 
 // submit sends a form that is not waiting for anything.
 func (f *providerForm) submit(env *pages.Env) {
-	p := plain(f.editing)
-	p.BaseURL = strings.TrimSpace(f.address.Text())
-	p.AllowPrivate = !f.local() && privateAddress(p.BaseURL)
-	if !f.local() {
-		p.Name = strings.TrimSpace(f.name.Text())
-		p.Protocol = protocols[f.protocol.Selected]
-		p.Auth = authWays[f.auth.Selected]
-		if p.Auth == "header" {
-			p.Auth = "header:" + strings.TrimSpace(f.header.Text())
-		}
-	}
-	if !f.edit {
-		p.Enabled = true
-	}
+	address := strings.TrimSpace(f.address.Text())
 	f.busy, f.err = true, ""
-	conn.Call(env.Conn, wire.OpGateProviderPut, wire.GateProviderPutArgs{Provider: p}, func(saved wire.Provider, err error) {
+	done := func(saved wire.Provider, err error) {
 		f.busy = false
 		if err != nil {
 			f.err = sentence(err)
@@ -127,7 +204,30 @@ func (f *providerForm) submit(env *pages.Env) {
 		}
 		f.savedID, f.done = saved.ID, true
 		f.dialog.Open = false
-	})
+	}
+	if f.server() {
+		server := wire.GateLocalServer{Address: address}
+		if f.edit {
+			server.ID = f.editing.ID
+		}
+		conn.Call(env.Conn, wire.OpGateLocalPut, wire.GateLocalPutArgs{Server: server}, done)
+		return
+	}
+	p := plain(f.editing)
+	p.Name, p.BaseURL = strings.TrimSpace(f.name.Text()), address
+	p.AllowPrivate = privateAddress(address)
+	p.Protocol, p.Auth, p.Tier = protocols[f.protocol.Selected], authWays[f.auth.Selected], tiers[f.tier.Selected]
+	if p.Auth == "header" {
+		p.Auth = "header:" + strings.TrimSpace(f.header.Text())
+	}
+	p.Key = ""
+	if p.Auth != "none" {
+		p.Key = strings.TrimSpace(f.key.Text())
+	}
+	if !f.edit {
+		p.Enabled = true
+	}
+	conn.Call(env.Conn, wire.OpGateProviderPut, wire.GateProviderPutArgs{Provider: p}, done)
 }
 
 func (f *providerForm) Layout(gtx layout.Context, env *pages.Env) {
@@ -135,16 +235,22 @@ func (f *providerForm) Layout(gtx layout.Context, env *pages.Env) {
 	if f.cancel.Clicked(gtx) {
 		f.dialog.Dismiss(gtx)
 	}
-	typed := submitted(gtx, &f.name.Editor)
-	typed = submitted(gtx, &f.address.Editor) || typed
-	typed = submitted(gtx, &f.header.Editor) || typed
+	if f.kura.Clicked(gtx) {
+		f.dialog.Dismiss(gtx)
+		env.Navigate(pages.Kura, "")
+	}
+	f.follow()
+	typed := false
+	for _, field := range []*kit.TextField{&f.name, &f.address, &f.header, &f.key} {
+		typed = submitted(gtx, &field.Editor) || typed
+	}
 	missing, focus := f.waiting()
 	if (f.save.Clicked(gtx) || typed) && f.dialog.Open && !f.busy && !f.need.holds(gtx, missing, focus) {
 		f.submit(env)
 	}
 	if f.focus && f.dialog.Open {
 		f.focus = false
-		if f.local() {
+		if f.server() {
 			f.address.Focus(gtx)
 		} else {
 			f.name.Focus(gtx)
@@ -152,14 +258,26 @@ func (f *providerForm) Layout(gtx layout.Context, env *pages.Env) {
 	}
 	env.Dialog(func(gtx layout.Context) layout.Dimensions {
 		title, action := i18n.T("Add a provider"), i18n.T("Add provider")
-		if f.edit {
+		switch {
+		case f.edit && f.server():
+			title, action = i18n.Tf("Move %s", f.editing.Name), i18n.T("Save address")
+		case f.edit:
 			title, action = i18n.Tf("Edit %s", f.editing.Name), i18n.T("Save provider")
+		case f.server():
+			action = i18n.T("Add server")
 		}
-		f.name.Label, f.name.Placeholder = i18n.T("Name"), i18n.T("Lab server")
-		f.address.Label, f.address.Mono, f.address.Placeholder = i18n.T("Address of its API"), true, "https://host.example/v1"
+		f.kind.Labels = []string{i18n.T("Endpoint"), i18n.T("llama.cpp server")}
+		f.name.Label, f.name.Placeholder = i18n.T("Name"), "Groq"
+		f.address.Label, f.address.Mono, f.address.Placeholder = i18n.T("Base URL"), true, "https://api.groq.com/openai/v1"
+		if f.server() {
+			f.address.Placeholder = "http://127.0.0.1:9931/v1"
+		}
 		f.header.Label, f.header.Mono, f.header.Placeholder = i18n.T("Header name"), true, "X-Api-Key"
+		f.key.Label, f.key.Mono, f.key.Placeholder = i18n.T("Kura item with the key"), true, "GROQ_API_KEY"
+		f.kura.Kind, f.kura.Small, f.kura.Icon, f.kura.Label = kit.PlaqueQuiet, true, iconLock, i18n.T("Open Kura")
 		f.protocol.Labels = []string{i18n.T("Chat"), i18n.T("Responses"), i18n.T("Anthropic")}
 		f.auth.Labels = []string{i18n.T("Bearer"), i18n.T("Header"), i18n.T("Keyless")}
+		f.tier.Labels = []string{i18n.T("Free"), i18n.T("Paid")}
 		f.cancel.Kind, f.cancel.Label = kit.PlaqueQuiet, i18n.T("Cancel")
 		f.save.Kind, f.save.Label, f.save.Busy = widgets.Primary(missing == ""), action, f.busy
 		// the label stands beside its control: the dialog has to fit a short window whole
@@ -171,17 +289,35 @@ func (f *providerForm) Layout(gtx layout.Context, env *pages.Env) {
 				)
 			}
 		}
-		fields := []layout.Widget{func(gtx layout.Context) layout.Dimensions { return f.address.Layout(gtx, th) }}
-		if !f.local() {
-			fields = []layout.Widget{
+		var fields []layout.Widget
+		if !f.edit {
+			fields = append(fields, labelled(i18n.T("Add"), func(gtx layout.Context) layout.Dimensions { return f.kind.Layout(gtx, th) }))
+		}
+		addressField := func(gtx layout.Context) layout.Dimensions { return f.address.Layout(gtx, th) }
+		if f.server() {
+			fields = append(fields, addressField, func(gtx layout.Context) layout.Dimensions {
+				return wrap(gtx, th, th.T.Detail, th.R.Fg2, i18n.T("Oni never starts or installs llama.cpp: it uses a server you run. A server stays off until you switch it on."))
+			})
+		} else {
+			fields = append(fields,
 				func(gtx layout.Context) layout.Dimensions { return f.name.Layout(gtx, th) },
-				fields[0],
+				addressField,
 				labelled(i18n.T("It speaks"), func(gtx layout.Context) layout.Dimensions { return f.protocol.Layout(gtx, th) }),
 				labelled(i18n.T("Its key goes as"), func(gtx layout.Context) layout.Dimensions { return f.auth.Layout(gtx, th) }),
-			}
+			)
 			if f.auth.Selected == 1 {
 				fields = append(fields, func(gtx layout.Context) layout.Dimensions { return f.header.Layout(gtx, th) })
 			}
+			if f.auth.Selected != 2 {
+				// the key itself stays in Kura: the form names the item that holds it
+				fields = append(fields, func(gtx layout.Context) layout.Dimensions {
+					return spread(gtx, th,
+						func(gtx layout.Context) layout.Dimensions { return f.key.Layout(gtx, th) },
+						func(gtx layout.Context) layout.Dimensions { return f.kura.Layout(gtx, th) },
+					)
+				})
+			}
+			fields = append(fields, labelled(i18n.T("Tier"), func(gtx layout.Context) layout.Dimensions { return f.tier.Layout(gtx, th) }))
 			if privateAddress(strings.TrimSpace(f.address.Text())) {
 				fields = append(fields, func(gtx layout.Context) layout.Dimensions {
 					return spread(gtx, th,
@@ -203,7 +339,7 @@ func (f *providerForm) Layout(gtx layout.Context, env *pages.Env) {
 			return wanted(gtx, th, f.need.said(missing))
 		})
 		return f.dialog.Layout(gtx, th, title,
-			func(gtx layout.Context) layout.Dimensions { return dialogBody(gtx, th, fields...) },
+			func(gtx layout.Context) layout.Dimensions { return column(gtx, th.Sp.S3, fields...) },
 			func(gtx layout.Context) layout.Dimensions { return f.cancel.Layout(gtx, th) },
 			func(gtx layout.Context) layout.Dimensions { return widgets.Action(gtx, th, &f.save) },
 		)

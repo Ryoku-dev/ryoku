@@ -117,7 +117,7 @@ func (p *Page) Layout(gtx layout.Context, env *pages.Env) layout.Dimensions {
 
 	tabsHeight := gtx.Dp(tokens.SizeTabsHeight)
 	hair(gtx, th, image.Rect(x, y+tabsHeight-px(gtx), x+width, y+tabsHeight))
-	p.tabs.Labels = []string{i18n.T("Providers"), i18n.T("Models"), i18n.T("Routes"), i18n.T("Clients"), i18n.T("Savers")}
+	p.tabs.Labels = []string{i18n.T("Providers"), i18n.T("Models"), i18n.T("Routing"), i18n.T("Clients"), i18n.T("Savers")}
 	p.tabs.Selected = p.tab
 	tabsGtx := gtx
 	tabsGtx.Constraints = layout.Constraints{Max: image.Pt(width, tabsHeight)}

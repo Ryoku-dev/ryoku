@@ -61,6 +61,12 @@ type Options struct {
 	// first run finds it, DemoKura names the state its Kura starts in
 	Demo, DemoTick, DemoOff, DemoFresh bool
 	DemoKura                           string
+	// PreviewChats keeps Ask and Agents on the preview daemon even while Oni
+	// answers, for the stages that exercise what only the preview offers
+	PreviewChats bool
+	// liveChats asks a test stage for Ask and Agents on Oni's demo chats,
+	// where stages otherwise keep the preview daemon
+	liveChats bool
 	// Opens carries the routes later launches hand this window
 	Opens <-chan string
 }
@@ -125,6 +131,9 @@ type runtime struct {
 	oniDemo *onidemo.Daemon
 	// oniDir is the Oni demo's private runtime directory, removed on close
 	oniDir string
+	// chats follows onid's chats for Ask and Agents while Oni answers;
+	// nil where Oni is never dialled
+	chats *conn.Chats
 	// proveKura is set until the demo's Kura has been unlocked from this window
 	proveKura bool
 }
@@ -198,6 +207,14 @@ func startRuntime(options Options) (*runtime, error) {
 		time.Sleep(5 * time.Millisecond)
 	}
 	r.client = conn.NewOptions(r.store, client.Options{Client: protocol.ClientApp, Socket: socket})
+	if r.oniLive && !options.PreviewChats {
+		r.chats = conn.NewChats(r.store, conn.ChatsOptions{Invalidate: r.hub.Invalidate})
+		r.chats.Start()
+		r.client.SetChats(r.chats)
+		if options.PNG != "" && (options.Route == protocol.TabAsk || options.Route == protocol.TabAgent) {
+			r.awaitChats()
+		}
+	}
 	// a PNG is one look at one moment; a window follows the desktop for its whole life
 	if options.PNG == "" {
 		go look.Watch(ctx, options.Look, r.offerDesktop)
@@ -263,9 +280,28 @@ func (r *runtime) startOniDemo(options Options) error {
 // passphrase as a person would.
 func (r *runtime) tendOni() {
 	r.oni.Drain()
+	if r.chats != nil {
+		snap := r.oni.Snapshot()
+		r.chats.Follow(snap.Phase == oniconn.Ready, snap.Link, snap.Harnesses, snap.Selected)
+	}
 	if r.proveKura && r.oni.Snapshot().Phase == oniconn.Ready {
 		r.proveKura = false
 		r.oni.KuraUnlock(onidemo.Passphrase, "", nil)
+	}
+}
+
+// awaitChats lets a still of Ask or Agents picture onid's chats: it waits a
+// moment for Oni to answer and then for its chats to be read, and pictures
+// the preview daemon's sessions when Oni does not answer in time.
+func (r *runtime) awaitChats() {
+	deadline := time.Now().Add(5 * time.Second)
+	for time.Now().Before(deadline) {
+		snap := r.oni.Snapshot()
+		r.chats.Follow(snap.Phase == oniconn.Ready, snap.Link, snap.Harnesses, snap.Selected)
+		if r.chats.Live() || snap.Phase == oniconn.Off || snap.Phase == oniconn.Lost {
+			return
+		}
+		time.Sleep(5 * time.Millisecond)
 	}
 }
 
@@ -337,6 +373,9 @@ func (r *runtime) wearDesktop() {
 
 func (r *runtime) Close() {
 	r.cancel()
+	if r.chats != nil {
+		r.chats.Close()
+	}
 	if r.client != nil {
 		r.client.Close()
 	}

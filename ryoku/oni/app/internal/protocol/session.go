@@ -108,6 +108,9 @@ type SessionInfo struct {
 	// closed; Memory is a MemoryRemember, MemoryUseOnly or MemoryNone value.
 	Temporary bool   `json:"temporary,omitempty"`
 	Memory    string `json:"memory,omitempty"`
+	// Harness names the Oni harness a chat on onid runs on; empty for a
+	// session of the preview daemon.
+	Harness string `json:"harness,omitempty"`
 }
 
 // SessionEvent is one line of a session log and one session.event on the wire.

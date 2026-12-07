@@ -68,6 +68,7 @@ var toolTitles = map[string][2]string{
 	"apps find":          {"Looked through the apps", "look through the apps"},
 	"apps inspect":       {"Looked through the apps", "look through the apps"},
 	"browser open":       {"Opened a web page", "open a web page"},
+	"browser show":       {"Opened a web page", "open a web page"},
 	"desktop screenshot": {"Took a screenshot", "take a screenshot"},
 	"desktop type":       {"Typed text", "type text"},
 	"desktop key":        {"Pressed a key", "press a key"},
@@ -75,10 +76,14 @@ var toolTitles = map[string][2]string{
 	"desktop click":      {"Used the pointer", "use the pointer"},
 	"desktop scroll":     {"Used the pointer", "use the pointer"},
 	"desktop action":     {"Acted on a window", "act on a window"},
-	"desktop text":       {"Acted on a window", "act on a window"},
+	"desktop set-value":  {"Acted on a window", "act on a window"},
+	"desktop paste":      {"Pasted text", "paste text"},
 	"desktop status":     {"Read the desktop", "read the desktop"},
 	"desktop list":       {"Read the desktop", "read the desktop"},
-	"desktop tree":       {"Read the desktop", "read the desktop"},
+	"desktop windows":    {"Read the desktop", "read the desktop"},
+	"desktop state":      {"Read the desktop", "read the desktop"},
+	"desktop wait":       {"Read the desktop", "read the desktop"},
+	"plan":               {"Ran a desktop plan", "run a desktop plan"},
 }
 
 var opTitles = map[string]string{
@@ -489,12 +494,16 @@ func toolLine(argv []string) (string, map[string]string) {
 		}
 	}
 	facts["tool"] = name
-	if len(argv) > 2 && argv[0] == "desktop" && (argv[1] == "type" || argv[1] == "text") {
+	switch {
+	case len(argv) > 2 && argv[0] == "desktop" && (argv[1] == "type" || argv[1] == "paste" || argv[1] == "set-value"):
 		n := 0
 		for _, a := range argv[2:] {
 			n += len(a)
 		}
 		argv = []string{argv[0], argv[1], "[" + strconv.Itoa(n) + " bytes]"}
+	case len(argv) == 2 && argv[0] == "plan":
+		// a plan's steps are never kept, only how long it was
+		argv = []string{"plan", "[" + strconv.Itoa(len(argv[1])) + " bytes]"}
 	}
 	return strings.Join(argv, " "), facts
 }
@@ -546,7 +555,11 @@ func (d *Daemon) seedActivity() {
 	}
 	// a working day told backwards: asks from the bar, tool calls from harnesses, uses of stored keys
 	script := []past{
-		{50 * time.Second, tool(claude, 64, `{"focused":"zen","title":"ryoku-dev/ryoku: Pull requests"}`, "desktop", "tree", "--window", "focused")},
+		{50 * time.Second, tool(claude, 64, `{"focused":"zen","title":"ryoku-dev/ryoku: Pull requests"}`, "desktop", "state", "--app", "zen", "--window", "1")},
+		{75 * time.Second, tool(claude, 2210, `{"ok":true,"steps":3,"completed":3}`, "plan", `{"steps":[{"op":"state"},{"op":"click"},{"op":"type"}]}`)},
+		{90 * time.Second, tool(claude, 184, `{"ok":true,"action":{"path":"accessibility","verified":true}}`, "desktop", "click", "--app", "zen", "--element", "14")},
+		{105 * time.Second, tool(omp, 420, `{"ok":true,"snapshot":"- heading \"Pull requests\" [ref=e1]"}`, "browser", "snapshot", "--interactive")},
+		{110 * time.Second, tool(omp, 96, `{"ok":true}`, "browser", "click", "@e4")},
 		{2 * time.Minute, ask(bar, "omp", "oni/smart", "Why is the fan loud right now?", "The fan is loud because a build is using every core. It should settle when the build ends.", 2140)},
 		{3 * time.Minute, tool(omp, 120, `{"ok":true,"stdout":"k10temp-pci-00c3\nTctl: +84.6 C\nfan1: 4980 RPM"}`, "exec", "sensors")},
 		{12 * time.Minute, logged{op: wire.OpContext, who: omp, ms: 18, request: "night light schedule", response: `{"knowledge":[{"title":"Night light"}]}`}},
@@ -605,6 +618,8 @@ func happenings() []logged {
 		tool(claude, 6200, "", "exec", "sudo", "pacman", "-Syu").refused(wire.CodeDenied, "The command was not approved."),
 		{op: wire.OpContext, who: claude, ms: 22, request: "how updates are applied", response: `{"knowledge":[{"title":"Updates"}]}`},
 		tool(omp, 18, `{"ok":true,"typed":14}`, "desktop", "type", "ryoku update"),
+		tool(claude, 1840, `{"ok":true,"steps":2,"completed":2}`, "plan", `{"steps":[{"op":"click"},{"op":"type"}]}`),
+		tool(omp, 380, `{"ok":true,"snapshot":"- link \"Issues\" [ref=e2]"}`, "browser", "snapshot", "--compact"),
 	}
 }
 

@@ -281,68 +281,6 @@ func TestUsageCoversThirtyDaysWithADailyRhythm(t *testing.T) {
 	}
 }
 
-func TestModelCatalogueIsLargeSearchableAndPagesWithoutOverlap(t *testing.T) {
-	startDemo(t, Options{})
-	c := dial(t, wire.SideAdmin)
-	var providers wire.GateProvidersResult
-	if err := c.Call(bg, wire.OpGateProviders, wire.Empty{}, &providers); err != nil {
-		t.Fatal(err)
-	}
-	tiers, listed := map[string]bool{}, 0
-	for _, p := range providers.Providers {
-		tiers[p.Tier] = true
-		listed += p.Models
-	}
-	if len(providers.Providers) != 12 || len(tiers) < 4 {
-		t.Fatalf("%d providers across tiers %v", len(providers.Providers), tiers)
-	}
-	var all wire.GateModelsResult
-	if err := c.Call(bg, wire.OpGateModels, wire.GateModelsArgs{Limit: 1}, &all); err != nil {
-		t.Fatal(err)
-	}
-	if all.Total < 2000 || all.Total != listed {
-		t.Fatalf("the catalogue holds %d models while the providers count %d", all.Total, listed)
-	}
-	seen := map[string]bool{}
-	for offset := 0; offset < 150; offset += 50 {
-		var page wire.GateModelsResult
-		if err := c.Call(bg, wire.OpGateModels, wire.GateModelsArgs{Provider: "openrouter", Limit: 50, Offset: offset}, &page); err != nil {
-			t.Fatal(err)
-		}
-		for _, m := range page.Models {
-			if seen[m.ID] || m.Provider != "openrouter" {
-				t.Fatalf("page at %d repeats or strays: %s", offset, m.ID)
-			}
-			seen[m.ID] = true
-		}
-	}
-	var local wire.GateModelsResult
-	if err := c.Call(bg, wire.OpGateModels, wire.GateModelsArgs{Abilities: []string{"local", "tools"}}, &local); err != nil {
-		t.Fatal(err)
-	}
-	for _, m := range local.Models {
-		if !m.Local || !m.Tools {
-			t.Fatalf("%s is not a local model with tools", m.ID)
-		}
-	}
-	if local.Total == 0 || local.Total > 20 {
-		t.Fatalf("%d local models with tools", local.Total)
-	}
-	// every route must lead somewhere the catalogue knows
-	var routes wire.GateRoutesResult
-	if err := c.Call(bg, wire.OpGateRoutes, wire.Empty{}, &routes); err != nil {
-		t.Fatal(err)
-	}
-	for _, route := range routes.Routes {
-		for _, target := range route.Targets {
-			var hit wire.GateModelsResult
-			if err := c.Call(bg, wire.OpGateModels, wire.GateModelsArgs{Query: target}, &hit); err != nil || hit.Total == 0 {
-				t.Fatalf("route %s names %s, which the catalogue does not hold", route.ID, target)
-			}
-		}
-	}
-}
-
 func TestSwitchingOffClosesTheSocketsUntilSwitchedOn(t *testing.T) {
 	d := startDemo(t, Options{})
 	c := dial(t, wire.SideAdmin)

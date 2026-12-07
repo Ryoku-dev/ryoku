@@ -1,11 +1,9 @@
 package logos
 
 import (
-	"encoding/json"
 	"image"
 	"image/color"
 	"io/fs"
-	"os"
 	"slices"
 	"strings"
 	"testing"
@@ -13,30 +11,66 @@ import (
 	"ryoku/oni/app/internal/protocol"
 )
 
-// every provider of Oni's catalogue, the one the Gate serves, and every local
-// provider has a line in list.txt
-func TestEveryProviderIsListed(t *testing.T) {
-	data, err := os.ReadFile("../../../../../internal/gate/catalog/catalog.json")
-	if err != nil {
-		t.Fatal(err)
+// gateID is the id the Gate makes from the name a person gives an
+// endpoint (internal/gate's freeIDLocked): lower case letters, digits, dots
+// and underscores kept, anything else a dash, trimmed of dashes, dots and
+// underscores at either end.
+func gateID(name string) string {
+	return strings.Trim(strings.Map(func(r rune) rune {
+		switch {
+		case r >= 'a' && r <= 'z', r >= '0' && r <= '9', r == '.', r == '_':
+			return r
+		case r >= 'A' && r <= 'Z':
+			return r + ('a' - 'A')
+		}
+		return '-'
+	}, strings.TrimSpace(name)), "-._")
+}
+
+// The names people give the OpenAI-compatible endpoints they add most, and
+// the mark each one's id draws. The catalogue is gone, so this is the list
+// the marks are for.
+var addedEndpoints = map[string]string{
+	"OpenAI": "openai", "Anthropic": "anthropic", "OpenRouter": "openrouter", "Groq": "groq", "Cerebras": "cerebras",
+	"Mistral": "mistral", "Mistral AI": "mistral", "DeepSeek": "deepseek", "Google AI Studio": "gemini", "Gemini": "gemini",
+	"GitHub Models": "github", "Cloudflare Workers AI": "cloudflare", "NVIDIA NIM": "nvidia", "Hugging Face": "huggingface",
+	"xAI": "xai", "Z.ai": "zai", "Zhipu": "zhipu", "SambaNova": "sambanova", "SiliconFlow": "siliconcloud", "Chutes": "chutes",
+	"Cohere": "cohere", "Nebius": "nebius", "Alibaba Cloud": "alibabacloud", "ModelScope": "modelscope", "Kilo Code": "kilocode",
+	"Ollama": "ollama", "AIHubMix": "aihubmix", "Gitee AI": "giteeai", "Vercel": "vercel", "Pollinations": "pollinations",
+	"Aion Labs": "aionlabs", "Agnes AI": "agnesai", "OpenCode": "opencode",
+}
+
+func TestEndpointsPeopleAddGetTheirMark(t *testing.T) {
+	for name, mark := range addedEndpoints {
+		id := gateID(name)
+		if got := markFor(id); got != mark {
+			t.Errorf("%s makes the id %s, which draws %q, want %q", name, id, got, mark)
+		}
+		// a second endpoint of the same name is made unique with a number
+		if got := markFor(id + "-2"); got != mark {
+			t.Errorf("%s-2 draws %q, want %q", id, got, mark)
+		}
 	}
-	var catalogue []struct {
-		ID string `json:"id"`
+	// the harnesses' own sign-ins, passed through
+	for id, mark := range map[string]string{"claude": "anthropic", "codex": "openai"} {
+		if got := markFor(id); got != mark {
+			t.Errorf("%s draws %q, want %q", id, got, mark)
+		}
 	}
-	if err := json.Unmarshal(data, &catalogue); err != nil {
-		t.Fatal(err)
-	}
-	ids := slices.Clone(protocol.LocalProviders)
-	for _, provider := range catalogue {
-		ids = append(ids, provider.ID)
-	}
-	if len(ids) < 10 {
-		t.Fatalf("read only %d providers", len(ids))
-	}
-	for _, id := range ids {
-		if _, ok := table()[id]; !ok {
+}
+
+func TestLocalServersAreListedAndKeepNoMark(t *testing.T) {
+	for _, id := range append(slices.Clone(protocol.LocalProviders), "llamacpp-9931", "llamacpp-8080-2") {
+		base := id
+		for strings.Contains(base, "-") && strings.Trim(base[strings.LastIndexByte(base, '-')+1:], "0123456789") == "" {
+			base = base[:strings.LastIndexByte(base, '-')]
+		}
+		if _, ok := table()[base]; !ok {
 			t.Errorf("%s is not in list.txt: give it a mark or -", id)
 		}
+	}
+	if markFor("llamacpp-9931") != "" || markFor("not-a-provider") != "" || markFor("x-") != "" {
+		t.Error("an id with no mark drew one")
 	}
 }
 
@@ -98,7 +132,7 @@ func TestScalingKeepsCoverageAndTintKeepsInk(t *testing.T) {
 }
 
 func TestImageIsCachedPerInkAndSize(t *testing.T) {
-	if _, ok := Image("ovh", 18, color.NRGBA{A: 255}); ok {
+	if _, ok := Image("llamacpp", 18, color.NRGBA{A: 255}); ok {
 		t.Fatal("an id without a mark drew one")
 	}
 	if _, ok := Image("not-a-provider", 18, color.NRGBA{A: 255}); ok {

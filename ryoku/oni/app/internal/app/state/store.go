@@ -46,8 +46,12 @@ type Snapshot struct {
 	Reviews    map[string][]protocol.ReviewComment
 	Progress   map[string]protocol.IndexProgress
 	Attached   map[string]Attached
-	Focus      protocol.UIOpenParams
-	Notices    []protocol.Notice
+	// ChatsLive is set while onid answers for chats: Ask and Agents show
+	// its chats then, and the preview daemon's sessions only where they are
+	// bound to a project or a team.
+	ChatsLive bool
+	Focus     protocol.UIOpenParams
+	Notices   []protocol.Notice
 	// Screens are the agent screens that are up, by session.
 	Screens map[string]protocol.ScreenState
 	// Teams are by name, TeamTasks by id, Approvals newest first, Routines by
@@ -80,18 +84,25 @@ type Store struct {
 	epoch      int
 	connection Connection
 	status     protocol.Status
-	sessions   map[string]protocol.SessionInfo
-	order      []string
-	settings   protocol.Settings
-	features   atomic.Pointer[map[string]bool]
-	providers  []protocol.ProviderInfo
-	indexes    []protocol.IndexInfo
-	projects   []protocol.ProjectInfo
-	worktrees  map[string][]protocol.WorktreeInfo
-	tasks      map[string][]protocol.TaskInfo
-	reviews    map[string][]protocol.ReviewComment
-	progress   map[string]protocol.IndexProgress
-	attached   map[string]*chat.Model
+	// sessions is what the pages see: the preview daemon's sessions and
+	// onid's chats merged by mergeLocked, never written to directly.
+	sessions map[string]protocol.SessionInfo
+	order    []string
+	// preview holds the preview daemon's sessions, chats onid's.
+	preview map[string]protocol.SessionInfo
+	chats   map[string]protocol.SessionInfo
+	// chatsLive is set while onid answers for chats.
+	chatsLive bool
+	settings  protocol.Settings
+	features  atomic.Pointer[map[string]bool]
+	providers []protocol.ProviderInfo
+	indexes   []protocol.IndexInfo
+	projects  []protocol.ProjectInfo
+	worktrees map[string][]protocol.WorktreeInfo
+	tasks     map[string][]protocol.TaskInfo
+	reviews   map[string][]protocol.ReviewComment
+	progress  map[string]protocol.IndexProgress
+	attached  map[string]*chat.Model
 	// what a session streamed while the replay that opens it was still on its way
 	arriving      map[string]*arrival
 	focus         protocol.UIOpenParams
@@ -112,6 +123,8 @@ type Store struct {
 func New(invalidate func()) *Store {
 	return &Store{
 		sessions:    make(map[string]protocol.SessionInfo),
+		preview:     make(map[string]protocol.SessionInfo),
+		chats:       make(map[string]protocol.SessionInfo),
 		progress:    make(map[string]protocol.IndexProgress),
 		attached:    make(map[string]*chat.Model),
 		arriving:    make(map[string]*arrival),
@@ -183,14 +196,14 @@ func (s *Store) ApplySnapshot(snapshot protocol.Snapshot) {
 	for _, screen := range snapshot.Screens {
 		s.screens[screen.Session] = screen
 	}
-	s.sessions = make(map[string]protocol.SessionInfo, len(snapshot.Sessions))
+	s.preview = make(map[string]protocol.SessionInfo, len(snapshot.Sessions))
 	for _, info := range snapshot.Sessions {
-		s.sessions[info.ID] = info
-		if model := s.attached[info.ID]; model != nil {
+		s.preview[info.ID] = info
+		if model := s.attached[info.ID]; model != nil && !s.isChatLocked(info.ID) {
 			model.SetInfo(info)
 		}
 	}
-	s.rebuildOrderLocked()
+	s.mergeLocked()
 	invalidate := s.changedLocked()
 	s.mu.Unlock()
 	if invalidate != nil {
@@ -308,8 +321,7 @@ func (s *Store) ApplyAttach(since int64, result protocol.SessionAttachResult) {
 	if !result.More {
 		s.landLocked(result.Info.ID)
 	}
-	s.sessions[result.Info.ID] = result.Info
-	s.rebuildOrderLocked()
+	s.putLocked(result.Info)
 	invalidate := s.changedLocked()
 	s.mu.Unlock()
 	if invalidate != nil {
@@ -347,21 +359,17 @@ func (s *Store) Apply(event protocol.Event) error {
 	case protocol.EvtSessionInfo:
 		var info protocol.SessionInfo
 		if err = json.Unmarshal(event.Data, &info); err == nil {
-			s.sessions[info.ID] = info
-			if model := s.attached[info.ID]; model != nil {
-				model.SetInfo(info)
-			}
-			s.rebuildOrderLocked()
+			s.putLocked(info)
 		}
 	case protocol.EvtSessionsChanged:
 		var change protocol.SessionsChanged
 		if err = json.Unmarshal(event.Data, &change); err == nil {
 			for _, id := range change.Removed {
-				delete(s.sessions, id)
+				delete(s.preview, id)
 				delete(s.attached, id)
 				delete(s.arriving, id)
 			}
-			s.rebuildOrderLocked()
+			s.mergeLocked()
 		}
 	case protocol.EvtSettingsChanged:
 		var settings protocol.Settings
@@ -493,6 +501,7 @@ func (s *Store) Snapshot() Snapshot {
 		Progress:   make(map[string]protocol.IndexProgress, len(s.progress)),
 		Attached:   make(map[string]Attached, len(s.attached)),
 		Focus:      s.focus,
+		ChatsLive:  s.chatsLive,
 		Notices:    append([]protocol.Notice(nil), s.notices...),
 		Screens:    make(map[string]protocol.ScreenState, len(s.screens)),
 	}

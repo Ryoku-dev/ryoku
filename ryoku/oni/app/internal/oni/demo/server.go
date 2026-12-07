@@ -97,6 +97,7 @@ type Daemon struct {
 	timeline  []wire.Entry
 	logLines  []wire.LogLine
 	activity  activityState
+	browser   browserState
 }
 
 // peer is what one connection has proved.
@@ -508,4 +509,5 @@ func (d *Daemon) seed() {
 	d.seedGate()
 	d.seedApprovals()
 	d.seedActivity()
+	d.seedBrowser()
 }

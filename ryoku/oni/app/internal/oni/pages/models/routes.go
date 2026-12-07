@@ -49,8 +49,9 @@ type routesTab struct {
 	// learnt is the daemon's state the models were last read under
 	learnt string
 
-	form routeForm
-	deep string
+	form    routeForm
+	decider deciderPane
+	deep    string
 	// deeper marks a route still waiting for the list it opens in
 	deeper bool
 }
@@ -82,16 +83,16 @@ func routeMeaning(r wire.Route) string {
 	}
 	switch r.ID {
 	case "fast":
-		return i18n.T("Oni picks the quickest model that can answer, starting with the ones on this machine.")
+		return i18n.T("Oni picks a light model, the quickest to answer.")
 	case "smart":
-		return i18n.T("Oni picks the strongest model that can answer without spending money.")
+		return i18n.T("Oni picks a strong model that can answer.")
 	case "local":
-		return i18n.T("Oni picks among the models on this machine, so nothing leaves it.")
+		return i18n.T("Oni picks among the models on this machine, in the order of its servers, largest first.")
 	}
 	if r.LocalOnly {
 		return i18n.T("Oni picks among the models on this machine, so nothing leaves it.")
 	}
-	return i18n.T("Oni picks for itself: models on this machine first, then free hosted ones. A paid model answers only when it is named.")
+	return i18n.T("Oni sorts each request light, standard or strong and picks a model of that class: models on this machine first, then free endpoints. A paid model answers only when it is named.")
 }
 
 // learn reads what the Gate knows about the models a route names, all of
@@ -165,31 +166,43 @@ func (t *routesTab) Layout(gtx layout.Context, env *pages.Env, d *data) layout.D
 		switch {
 		case t.deep == "new":
 			t.form.open(gtx, &t.add.Clickable, nil)
+		case t.deep == "decider":
+			t.choose(deciderRow)
 		case t.deep != "":
 			if r, ok := d.route(t.deep); ok {
 				t.choose(r.ID)
 			}
 		}
 	}
+	// the first row is how Oni decides the class a request needs; the routes follow
 	routes := d.routes.items
-	at := slices.IndexFunc(routes, func(r wire.Route) bool { return r.ID == t.selected })
-	if at < 0 && len(routes) > 0 && (t.selected == "" || !d.routes.loading && !d.routes.stale) {
-		t.selected, at, t.fresh = routes[0].ID, 0, true
+	at := slices.IndexFunc(routes, func(r wire.Route) bool { return r.ID == t.selected }) + 1
+	if t.selected == deciderRow {
+		at = 0
+	} else if at == 0 && len(routes) > 0 && (t.selected == "" || !d.routes.loading && !d.routes.stale) {
+		t.selected, at, t.fresh = routes[0].ID, 1, true
 		t.order.reset()
 	}
 	for index, r := range routes {
 		if d.routes.took(r.ID) {
-			t.list.Arrive(index)
-			t.list.Reveal(index)
+			t.list.Arrive(index + 1)
+			t.list.Reveal(index + 1)
 		}
 	}
+	t.list.Heads = append(t.list.Heads[:0], i18n.T("Deciding"), i18n.T("Routes"))
 	t.split.Layout(gtx, th, i18n.T("All routes"),
 		func(gtx layout.Context) layout.Dimensions {
-			return t.list.Layout(gtx, th, len(routes), at, 52, func(gtx layout.Context, index int, chosen bool) layout.Dimensions {
-				return routeRow(gtx, th, routes[index], chosen)
+			return t.list.Layout(gtx, th, len(routes)+1, at, 52, func(gtx layout.Context, index int, chosen bool) layout.Dimensions {
+				if index == 0 {
+					return deciderEntry(gtx, th, d, chosen)
+				}
+				return routeRow(gtx, th, routes[index-1], chosen)
 			})
 		},
 		func(gtx layout.Context) layout.Dimensions {
+			if t.selected == deciderRow {
+				return t.decider.Layout(gtx, env, d)
+			}
 			r, ok := d.route(t.selected)
 			if !ok {
 				return widgets.Empty{Icon: iconRoute, Title: i18n.T("No route is open"), Body: i18n.T("Choose a route to see the models it tries, or make one of your own.")}.Layout(gtx, th)
@@ -197,8 +210,12 @@ func (t *routesTab) Layout(gtx layout.Context, env *pages.Env, d *data) layout.D
 			return t.work(gtx, env, d, r)
 		},
 	)
-	if index, ok := t.list.Chosen(); ok && index < len(routes) {
-		t.choose(routes[index].ID)
+	if index, ok := t.list.Chosen(); ok && index <= len(routes) {
+		if index == 0 {
+			t.choose(deciderRow)
+		} else {
+			t.choose(routes[index-1].ID)
+		}
 	}
 	return layout.Dimensions{Size: size}
 }

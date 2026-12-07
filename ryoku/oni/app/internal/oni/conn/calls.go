@@ -271,6 +271,53 @@ func (s *Store) GateTest(model string, delta func(string), done func(wire.GateTe
 	return stream(s, wire.OpGateTest, wire.GateTestArgs{Model: model}, 2*time.Minute, textPart(delta), done)
 }
 
+// GateLocalDeciderDownload downloads a preset decision model; progress hears how far it got.
+func (s *Store) GateLocalDeciderDownload(preset string, progress func(wire.GateDownload), done func(wire.GateDecider, error)) (cancel func()) {
+	part := func(event string, data []byte) {
+		var d wire.GateDownload
+		if event == wire.EventDownload && progress != nil && wire.DecodeArgs(data, &d) == nil {
+			progress(d)
+		}
+	}
+	return stream(s, wire.OpGateLocalDeciderDownload, wire.GateLocalDownloadArgs{Preset: preset}, 30*time.Minute, part, done)
+}
+
+// GateModelTestTools sends one request with a dummy tool to a model.
+func (s *Store) GateModelTestTools(id string, done func(wire.GateToolsTestResult, error)) (cancel func()) {
+	return stream(s, wire.OpGateModelTestTools, wire.GateModelTestToolsArgs{ID: id}, 2*time.Minute, nil, done)
+}
+
+// GateDeciderTest judges a text with the rules and the decider; a local decider may load first.
+func (s *Store) GateDeciderTest(text string, done func(wire.GateDeciderTestResult, error)) (cancel func()) {
+	return stream(s, wire.OpGateDeciderTest, wire.GateDeciderTestArgs{Text: text}, 2*time.Minute, nil, done)
+}
+
+// GateLocalDeciderStart starts the local decider and waits until it answers.
+func (s *Store) GateLocalDeciderStart(done func(wire.GateDecider, error)) (cancel func()) {
+	return stream(s, wire.OpGateLocalDeciderStart, wire.Empty{}, 2*time.Minute, nil, done)
+}
+
+// BrowserStatus reads browser use: its switch, what is downloaded and whether it runs.
+func (s *Store) BrowserStatus(done func(wire.BrowserStatus, error)) {
+	Call(s, wire.OpBrowserStatus, wire.Empty{}, done)
+}
+
+// BrowserInstall downloads agent-browser or Chrome for Testing; progress hears how far it got.
+func (s *Store) BrowserInstall(what string, progress func(wire.BrowserProgress), done func(wire.BrowserStatus, error)) (cancel func()) {
+	part := func(event string, data []byte) {
+		var p wire.BrowserProgress
+		if event == wire.EventBrowserProgress && progress != nil && wire.DecodeArgs(data, &p) == nil {
+			progress(p)
+		}
+	}
+	return stream(s, wire.OpBrowserInstall, wire.BrowserInstallArgs{What: what}, 30*time.Minute, part, done)
+}
+
+// BrowserRemove stops the browser and deletes what was downloaded for it.
+func (s *Store) BrowserRemove(what string, done func(wire.BrowserStatus, error)) {
+	Call(s, wire.OpBrowserRemove, wire.BrowserRemoveArgs{What: what}, done)
+}
+
 func (s *Store) ApprovalsAnswer(id, verdict string, done func(error)) {
 	s.do(wire.OpApprovalsAnswer, wire.ApprovalsAnswerArgs{ID: id, Verdict: verdict}, done)
 }

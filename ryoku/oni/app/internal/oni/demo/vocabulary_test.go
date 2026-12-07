@@ -61,10 +61,21 @@ var vocabularies = map[string]vocabulary{
 	}},
 	"log command": {also: func(op string) bool { _, ok := wire.Ops[op]; return ok }},
 
-	"harness connected":     {words: []string{wire.ConnectedNo, wire.ConnectedYes, wire.ConnectedConflict, wire.ConnectedPartial}},
-	"harness wire state":    {words: []string{wire.WireOff, wire.WireOn, wire.WireConflict, wire.WireUnsupported}},
-	"harness file state":    {words: []string{wire.FileIntact, wire.FileChanged, wire.FileMissing}},
-	"harness driver":        {words: []string{"claude", "codex", "omp", "pi", "hermes", "generic"}, from: []string{"internal/harness/record.go"}},
+	"harness connected":  {words: []string{wire.ConnectedNo, wire.ConnectedYes, wire.ConnectedConflict, wire.ConnectedPartial}},
+	"harness wire state": {words: []string{wire.WireOff, wire.WireOn, wire.WireConflict, wire.WireUnsupported}},
+	"harness file state": {words: []string{wire.FileIntact, wire.FileChanged, wire.FileMissing}},
+	"harness driver":     {words: []string{"claude", "codex", "omp", "pi", "hermes", "generic"}, from: []string{"internal/harness/record.go"}},
+	"harness ACP note": {words: []string{
+		"Install claude-agent-acp (npm install -g @agentclientprotocol/claude-agent-acp) to run Claude Code over ACP.",
+		"Install codex-acp (npm install -g @agentclientprotocol/codex-acp) to run Codex over ACP.",
+		"Install pi-acp (npm install -g pi-acp) to run pi over ACP.",
+	}, from: []string{"internal/harness/acp.go"}, also: func(note string) bool {
+		// a program the record names itself has no hint of its own
+		return strings.HasPrefix(note, "Install ") && strings.Contains(note, ", or put it on PATH, to run ") && strings.HasSuffix(note, " over ACP.")
+	}},
+	"browser problem": {words: []string{
+		browserOff, browserNotInstalled, browserNoEngine, browserChanged, browserNoBuild,
+	}, from: []string{"internal/browser/engine.go", "internal/browser/install.go", "internal/browser/manager.go"}},
 	"harness models source": {words: []string{"acp", "command", "config", "none"}, from: []string{"internal/harness/driver.go"}},
 
 	"provider kind": {words: []string{"builtin", "custom", "local"}, from: []string{"internal/gate/providers.go"}},
@@ -85,7 +96,7 @@ var vocabularies = map[string]vocabulary{
 
 	"shield level": {words: []string{wire.ShieldFull, wire.ShieldPartial, wire.ShieldNone}},
 
-	"approval kind":   {words: []string{"tool", "use"}, from: []string{"internal/approve/broker.go"}},
+	"approval kind":   {words: []string{"tool", "use", "agent"}, from: []string{"internal/approve/broker.go"}},
 	"approval class":  {words: classes},
 	"approval risk":   {words: []string{"normal", "high"}, from: []string{"internal/approve/broker.go"}},
 	"approval option": {words: verdicts},
@@ -148,12 +159,21 @@ func listen(t *testing.T, s spoken, kuraOpen bool) {
 		for _, f := range h.Files {
 			s.say("harness file state", f.State, "harness "+h.ID+" file "+f.Path)
 		}
+		if h.AcpNote != "" {
+			s.say("harness ACP note", h.AcpNote, "harness "+h.ID)
+		}
 		var models wire.HarnessModelsResult
 		if err := c.Call(bg, wire.OpHarnessModels, wire.IDArgs{ID: h.ID}, &models); err == nil {
 			s.say("harness models source", models.Source, "models of harness "+h.ID)
 		} else {
 			s.say("error code", wire.CodeOf(err), "models of harness "+h.ID)
 		}
+	}
+
+	var browser wire.BrowserStatus
+	ask(wire.OpBrowserStatus, wire.Empty{}, &browser)
+	if browser.Problem != "" {
+		s.say("browser problem", browser.Problem, "browser.status")
 	}
 
 	var gate wire.GateStatus

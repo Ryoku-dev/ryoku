@@ -7,7 +7,6 @@ import (
 	"net/url"
 	"regexp"
 	"slices"
-	"sort"
 	"strings"
 	"time"
 
@@ -33,6 +32,10 @@ type gateState struct {
 	refused map[string]string
 	// rests is why a provider waits, by its id; its CoolUntil says how long.
 	rests map[string]string
+	// tested holds the tools tests that still stand, by provider/model.
+	tested map[string]wire.GateToolsTestResult
+	// decider is the decision model and the local runtime.
+	decider deciderState
 	// failing holds the sentence an op answers with instead of running.
 	failing map[string]string
 }
@@ -52,27 +55,40 @@ const maxModelIDs = 64
 
 var (
 	routeIDRE   = regexp.MustCompile(`^[a-z0-9][a-z0-9._-]{0,31}$`)
-	localIDs    = []string{"ollama-local", "llamacpp"}
 	firstRoutes = []string{"auto", "fast", "smart", "local"}
 )
+
+// hostPort is the host an address names, with its port: what a person
+// recognises and what consent is given for.
+func hostPort(address string) string {
+	u, err := url.Parse(address)
+	if err != nil {
+		return ""
+	}
+	return strings.ToLower(u.Host)
+}
 
 func (d *Daemon) seedGate() {
 	now := d.now()
 	d.gate = gateState{
 		on: true, port: 4102, savers: wire.SaversSafe, stickyMinutes: 30,
-		stopped: map[string]bool{"llamacpp": true},
-		rests:   map[string]string{"groq": "rate limit"},
+		stopped: map[string]bool{localDesk: true},
+		rests:   map[string]string{groqID: "rate limit"},
 		failing: map[string]string{},
 		refused: map[string]string{},
+		tested: map[string]wire.GateToolsTestResult{
+			openRouter + "/moonshotai/kimi-k2": {ID: openRouter + "/moonshotai/kimi-k2", Tested: true, Tools: true, Ms: 1180, At: ms(now.Add(-2 * time.Hour))},
+		},
 	}
+	d.gate.decider = seedDecider()
 	d.gate.providers = seedProviders(now)
 	d.gate.models = seedModels(d.gate.providers)
 	d.gate.routes = []wire.Route{
 		{ID: "auto", Name: "Auto", Builtin: true, Targets: []string{}},
-		{ID: "fast", Name: "Fast", Builtin: true, Targets: []string{"cerebras/qwen-3-coder-480b", "groq/llama-3.3-70b-versatile", "google/gemini-2.5-flash"}},
-		{ID: "smart", Name: "Smart", Builtin: true, Targets: []string{"anthropic/claude-sonnet-4-5", "openrouter/qwen/qwen3-coder", "cerebras/gpt-oss-120b", "google/gemini-2.5-pro"}},
-		{ID: "local", Name: "Local", Builtin: true, LocalOnly: true, Targets: []string{"ollama-local/qwen2.5-coder:14b", "ollama-local/gemma3:12b"}},
-		{ID: "review", Name: "Review", Targets: []string{"anthropic/claude-opus-4-5", "openrouter/deepseek/deepseek-r1"}},
+		{ID: "fast", Name: "Fast", Builtin: true, Targets: []string{cerebrasID + "/llama3.1-8b", groqID + "/llama-3.1-8b-instant", localMain + "/gemma-3-4b-it-q4_0"}},
+		{ID: "smart", Name: "Smart", Builtin: true, Targets: []string{openRouter + "/anthropic/claude-sonnet-4.5", cerebrasID + "/gpt-oss-120b", groqID + "/llama-3.3-70b-versatile", openRouter + "/qwen/qwen3-coder"}},
+		{ID: "local", Name: "Local", Builtin: true, LocalOnly: true, Targets: []string{}},
+		{ID: "review", Name: "Review", Targets: []string{openRouter + "/deepseek/deepseek-r1", openRouter + "/anthropic/claude-sonnet-4.5"}},
 	}
 	day := 24 * time.Hour
 	d.gate.clients = []wire.Client{
@@ -90,32 +106,28 @@ func (d *Daemon) seedGate() {
 	}
 }
 
-// firstRunGate is the Gate as a new install has it: the servers on this
-// machine on, every hosted provider off and never contacted, no provider of
-// the user's own, the built-in routes in automatic order, no client and
+// firstRunGate is the Gate as a new install has it: the two default
+// llama.cpp addresses listed and off, one of them answering, no endpoint
+// added, no decider, the built-in routes in automatic order, no client and
 // nothing sent yet.
 func (d *Daemon) firstRunGate() {
 	g := &d.gate
-	kept := make([]wire.Provider, 0, len(g.providers))
+	kept := make([]wire.Provider, 0, 2)
 	for _, p := range g.providers {
-		if p.Kind == "custom" {
+		if p.ID != localMain && p.ID != localNew {
 			continue
 		}
 		// nothing is on until it is chosen, a server on this machine included
 		p.Enabled = false
-		if p.Kind != "local" {
-			p.Credits, p.CoolUntil = nil, 0
-			limits := slices.Clone(p.Limits)
-			for i := range limits {
-				// an allowance nobody has asked about is only the published one
-				limits[i].Remaining, limits[i].Reset, limits[i].Source = nil, 0, "documented"
-			}
-			p.Limits = limits
-		}
 		kept = append(kept, p)
 	}
 	g.providers, g.models = kept, seedModels(kept)
-	g.rests = map[string]string{}
+	g.stopped = map[string]bool{localNew: true}
+	g.rests, g.tested = map[string]string{}, map[string]wire.GateToolsTestResult{}
+	g.decider = deciderState{settings: wire.GateDeciderSettings{Mode: "ambiguous"}}
+	for i := range g.models {
+		g.models[i].Favourite = false
+	}
 	g.routes = []wire.Route{
 		{ID: "auto", Name: "Auto", Builtin: true, Targets: []string{}},
 		{ID: "fast", Name: "Fast", Builtin: true, Targets: []string{}},
@@ -287,12 +299,9 @@ func (d *Daemon) providerView(p wire.Provider) wire.Provider {
 		}
 	}
 	p.ExtraHeaders = maps.Clone(p.ExtraHeaders)
+	p.Settings = maps.Clone(p.Settings)
 	p.Refused = d.gate.refused[p.ID]
 	p.Limits = slices.Clone(p.Limits)
-	if p.Credits != nil {
-		credits := *p.Credits
-		p.Credits = &credits
-	}
 	now := d.now().UTC()
 	today := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, time.UTC)
 	month := time.Date(now.Year(), now.Month(), 1, 0, 0, 0, 0, time.UTC)
@@ -301,10 +310,31 @@ func (d *Daemon) providerView(p wire.Provider) wire.Provider {
 	return p
 }
 
-// modelView is a model with whether a request could reach it now.
+// modelView is a model with whether a request could reach it now, its
+// class and what decided it, and whether it calls tools and who said so:
+// the person's setting, a tools test that still stands, or the listing.
 func (d *Daemon) modelView(m wire.Model) wire.Model {
-	why := d.block(d.provider(m.Provider))
+	p := d.provider(m.Provider)
+	why := d.block(p)
 	m.Available, m.Reason = why == "", reasonSentence(why)
+	var setting wire.ModelSetting
+	if p != nil {
+		setting = p.Settings[strings.TrimPrefix(m.ID, m.Provider+"/")]
+	}
+	m.Class, m.ClassBy = classOf(m, setting.Class)
+	if test, ok := d.gate.tested[m.ID]; ok && test.Tested {
+		// a test is read for a model whose listing says nothing
+		m.ToolsTested = test.At
+		if !m.ToolsKnown {
+			m.Tools, m.ToolsKnown, m.ToolsBy = test.Tools, true, "test"
+		}
+	}
+	switch setting.Tools {
+	case "yes":
+		m.Tools, m.ToolsKnown, m.ToolsBy = true, true, "setting"
+	case "no":
+		m.Tools, m.ToolsKnown, m.ToolsBy = false, true, "setting"
+	}
 	return m
 }
 
@@ -410,13 +440,38 @@ func customFields(p *wire.Provider, in wire.Provider) error {
 	if header, named := strings.CutPrefix(auth, "header:"); named && strings.TrimSpace(header) == "" || !named && !oneOf(auth, "none", "bearer", "cloudflare") {
 		return invalid("%q is not a way to send a key: use bearer, header:<name>, cloudflare or none.", auth)
 	}
+	if u, _ := url.Parse(address); tier == "" && privateHost(u) {
+		// an address on this computer or a private network costs nothing to ask
+		tier = "free"
+	}
 	if tier == "" {
 		// a provider nobody said is free is never spent on without being named
 		tier = "paid"
 	}
+	if !oneOf(tier, "free", "credits", "paid") {
+		return invalid("%q is not a tier: use free, credits or paid.", tier)
+	}
 	p.Name, p.BaseURL, p.Protocol, p.Auth, p.Tier = name, address, protocol, auth, tier
 	p.Keyless, p.ExtraHeaders, p.AllowPrivate = auth == "none", maps.Clone(in.ExtraHeaders), in.AllowPrivate
 	return nil
+}
+
+// addedListing is what an endpoint the person adds lists in the demo: two
+// open models whose listing says nothing of tools.
+var addedListing = []listing{
+	{"llama-3.3-70b-instruct", "Llama 3.3 70B Instruct", "", 131072, "", false, false, false},
+	{"qwen2.5-coder-32b-instruct", "Qwen2.5 Coder 32B Instruct", "", 32768, "", false, false, false},
+}
+
+// list adds the models a provider serves to the Gate's list.
+func (d *Daemon) list(p wire.Provider, from []listing) {
+	for _, l := range from {
+		d.gate.models = append(d.gate.models, wire.Model{
+			ID: p.ID + "/" + l.id, Provider: p.ID, Name: l.name, Tier: p.Tier, Params: l.params, Context: l.context,
+			Tools: l.tools == "yes", ToolsKnown: l.tools != "", ToolsBy: toolsSource(p, l.tools),
+			Vision: l.vision, Reasoning: l.think, Local: p.Kind == wire.ProviderLocal,
+		})
+	}
 }
 
 func init() {
@@ -480,40 +535,48 @@ func init() {
 		}
 		id := strings.ToLower(strings.TrimSpace(in.ID))
 		p := d.provider(id)
+		// a key named anew turns its provider on: naming the key is choosing it
+		newKey := false
 		switch {
 		case id == "":
-			made := wire.Provider{Kind: "custom"}
+			made := wire.Provider{Kind: wire.ProviderCustom}
 			if err := customFields(&made, in); err != nil {
 				return nil, err
 			}
 			made.ID = d.freeProviderID(made.Name)
 			d.gate.providers = append(d.gate.providers, made)
+			d.list(made, addedListing)
 			p = &d.gate.providers[len(d.gate.providers)-1]
 		case p == nil:
 			return nil, notFound("Oni has no provider %s.", id)
-		case p.Kind == "custom":
+		case p.Kind == wire.ProviderCustom:
+			newKey = key != "" && key != p.Key
 			if err := customFields(p, in); err != nil {
 				return nil, err
 			}
-		case p.Kind == "local":
+		case p.Kind == wire.ProviderLocal:
 			if address := strings.TrimRight(strings.TrimSpace(in.BaseURL), "/"); address != "" {
 				if u, err := url.Parse(address); err != nil || u.Scheme != "http" && u.Scheme != "https" || u.Host == "" || u.User != nil {
 					return nil, invalid("The address of %s must be an http address with a host.", p.ID)
 				}
-				p.BaseURL = address
+				p.BaseURL, p.Name = address, localName(address)
 			}
 		}
-		p.Enabled = in.Enabled
-		p.Key = ""
-		if !p.Keyless && p.Kind != "local" {
-			p.Key = defaultKeyItem(p.ID)
+		p.Enabled = in.Enabled || newKey || id == ""
+		if p.Kind == wire.ProviderCustom && !p.Keyless {
+			if p.Key == "" {
+				p.Key = defaultKeyItem(p.ID)
+			}
 			if key != "" {
 				p.Key = key
 			}
 		}
-		if key != "" && in.Enabled {
-			// a key put or replaced belongs to an account whose rests and balance are not the old key's
-			p.CoolUntil, p.Credits = 0, nil
+		if p.Keyless {
+			p.Key = ""
+		}
+		if newKey {
+			// a key put or replaced belongs to an account whose rests are not the old key's
+			p.CoolUntil = 0
 			delete(d.gate.rests, p.ID)
 		}
 		d.publish(wire.TopicGate, wire.TopicStatus)
@@ -531,12 +594,9 @@ func init() {
 		if p == nil {
 			return nil, notFound("Oni has no provider %s.", id)
 		}
-		if p.Kind != "custom" {
-			// a built-in or local provider only forgets what the user set on it
-			p.Enabled = true
-			if !p.Keyless && p.Kind != "local" {
-				p.Key = defaultKeyItem(p.ID)
-			}
+		if p.Kind == wire.ProviderLocal {
+			// a local server only forgets its switch, and stays listed
+			p.Enabled = false
 			d.publish(wire.TopicGate, wire.TopicStatus)
 			return nil, nil
 		}
@@ -569,8 +629,8 @@ func init() {
 			return named, nil
 		}
 		for _, ability := range a.Abilities {
-			if !oneOf(ability, "tools", "vision", "reasoning", "local", "available", "favourite", "free") {
-				return nil, invalid("%q is not an ability a model search knows: use tools, vision, reasoning, local, available, favourite or free.", ability)
+			if !oneOf(ability, "tools", "vision", "reasoning", "local", "available", "favourite", "free", wire.ClassLight, wire.ClassStandard, wire.ClassStrong) {
+				return nil, invalid("%q is not an ability a model search knows: use tools, vision, reasoning, local, available, favourite, free, light, standard or strong.", ability)
 			}
 		}
 		limit := a.Limit
@@ -888,25 +948,12 @@ func hasAbilities(m wire.Model, abilities []string) bool {
 			has = m.Available
 		case "free":
 			has = m.Tier != "paid"
+		case wire.ClassLight, wire.ClassStandard, wire.ClassStrong:
+			has = m.Class == ability
 		}
 		if !has {
 			return false
 		}
 	}
 	return true
-}
-
-// sortModels keeps the listing order: the models on this machine, then
-// each provider's by how well they answer.
-func sortModels(models []wire.Model) {
-	sort.SliceStable(models, func(i, j int) bool {
-		a, b := models[i], models[j]
-		if a.Local != b.Local {
-			return a.Local
-		}
-		if a.QualityRank != b.QualityRank {
-			return a.QualityRank < b.QualityRank
-		}
-		return a.ID < b.ID
-	})
 }

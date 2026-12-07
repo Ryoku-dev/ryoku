@@ -78,34 +78,6 @@ func (s *stage) shownModels() int {
 	return n
 }
 
-func TestModelsAreSearchedAsTypedAndNarrowedByChips(t *testing.T) {
-	s := newStage(t, stageOptions{route: "models"})
-	all := s.models(wire.GateModelsArgs{Limit: 1}).Total
-	if got := s.shownModels(); got != all || got < 2000 {
-		t.Fatalf("the tab shows %d models, the Gate knows %d", got, all)
-	}
-	s.press("F", key.ModShortcut)
-	if !s.holds(&s.page.catalogue.search.Editor) {
-		t.Fatal("Ctrl F did not reach the model search")
-	}
-	s.write("coder")
-	want := s.models(wire.GateModelsArgs{Query: "coder", Limit: 1}).Total
-	s.await("the search narrows the list", func() bool { return s.shownModels() == want })
-	if want == 0 || want >= all {
-		t.Fatalf("searching for coder matches %d of %d", want, all)
-	}
-	s.click("Tools", semantic.Button)
-	s.click("Local", semantic.Button)
-	both := s.models(wire.GateModelsArgs{Query: "coder", Abilities: []string{"tools", "local"}, Limit: 1}).Total
-	s.await("the chips narrow the list", func() bool { return s.shownModels() == both })
-	if !s.must("Tools", semantic.Button).Desc.Selected || !s.must("Local", semantic.Button).Desc.Selected {
-		t.Error("two chips cannot be on together")
-	}
-	s.click("Tools", semantic.Button)
-	local := s.models(wire.GateModelsArgs{Query: "coder", Abilities: []string{"local"}, Limit: 1}).Total
-	s.await("a chip turned off widens the list", func() bool { return s.shownModels() == local })
-}
-
 func TestTheModelListReadsFurtherPagesAsItIsScrolled(t *testing.T) {
 	s := newStage(t, stageOptions{route: "models"})
 	if len(s.page.catalogue.pages) != 1 {
@@ -118,52 +90,6 @@ func TestTheModelListReadsFurtherPagesAsItIsScrolled(t *testing.T) {
 	s.await("a second page is read", func() bool { return len(s.page.catalogue.pages[1]) > 0 })
 	if got := len(s.page.catalogue.visible); got == 0 || got > 40 {
 		t.Errorf("%d rows are laid out of %d", got, s.page.catalogue.total)
-	}
-}
-
-func TestAModelIsMadeAFavouriteByPointerAndByKeyboard(t *testing.T) {
-	s := newStage(t, stageOptions{route: "models"})
-	favourites := func() int { return s.models(wire.GateModelsArgs{Abilities: []string{"favourite"}, Limit: 1}).Total }
-	before := favourites()
-	s.click("Make Gemma 3 a favourite", semantic.Button)
-	s.await("Gemma 3 is a favourite", func() bool { return favourites() == before+1 })
-	if _, ok := s.control("Take Gemma 3 off the favourites", semantic.Button); !ok {
-		t.Fatal("the star does not show the model is a favourite")
-	}
-	// by keyboard: the star holds the focus, Return flips it, Down goes to the next model's star
-	first, _ := s.page.catalogue.model(1)
-	s.tabTo("Gemma 3's star", &s.page.catalogue.star(first.ID).plaque.Clickable)
-	s.press(key.NameReturn, 0)
-	s.await("Gemma 3 is no favourite", func() bool { return favourites() == before })
-	s.press(key.NameDownArrow, 0)
-	next, _ := s.page.catalogue.model(2)
-	if !s.holds(&s.page.catalogue.star(next.ID).plaque.Clickable) {
-		t.Error("Down did not move to the next model's star")
-	}
-	// the Favourites chip shows only them
-	s.click("Favourites", semantic.Button)
-	s.await("only favourites are listed", func() bool { return s.shownModels() == before })
-}
-
-func TestARefusedFavouriteIsTakenBackAndSaysWhy(t *testing.T) {
-	s := newStage(t, stageOptions{route: "models"})
-	s.daemon.FailGate(wire.OpGateModelFavourite, "Oni could not save the favourites.")
-	s.click("Make Gemma 3 a favourite", semantic.Button)
-	s.await("the refusal is said", func() bool { return s.shows("Oni could not save the favourites.") })
-	if _, ok := s.control("Make Gemma 3 a favourite", semantic.Button); !ok {
-		t.Error("the star stays filled after the daemon refused")
-	}
-}
-
-func TestAModelThatCannotAnswerSaysWhyInOneSentence(t *testing.T) {
-	s := newStage(t, stageOptions{route: "models"})
-	unlock(t, s)
-	s.press("F", key.ModShortcut)
-	s.write("gpt-5-mini")
-	s.await("the model is found", func() bool { return s.shows("openai/gpt-5-mini") })
-	// OpenAI is off in the demo
-	if !s.shows("Its provider is turned off.") {
-		t.Fatalf("a model of a provider that is off does not say so; there is: %s", strings.Join(s.names(), " | "))
 	}
 }
 
@@ -205,35 +131,6 @@ func TestARouteIsReorderedByDragging(t *testing.T) {
 	s.await("the order is saved", func() bool { return slices.Equal(s.route("smart").Targets, want) })
 }
 
-func TestAModelIsTakenOutOfARouteAndOneIsAddedFromTheSearch(t *testing.T) {
-	s := newStage(t, stageOptions{route: "routes/fast"})
-	before := s.route("fast").Targets
-	s.click("Take "+s.page.routes.known[before[0]].Name+" out of the route", semantic.Button)
-	s.await("the model is out", func() bool { return len(s.route("fast").Targets) == len(before)-1 })
-
-	s.press("F", key.ModShortcut)
-	if !s.holds(&s.page.routes.finder.search.Editor) {
-		t.Fatal("Ctrl F did not reach the route's model search")
-	}
-	s.write("gemma3")
-	s.await("the search answers", func() bool { return len(s.page.routes.finder.results) > 0 })
-	first := s.page.routes.finder.results[0]
-	s.click("Add "+first.Name, semantic.Button)
-	s.await("the model is in the route", func() bool { return slices.Contains(s.route("fast").Targets, first.ID) })
-	if got := s.route("fast").Targets; got[len(got)-1] != first.ID {
-		t.Errorf("the added model is not last: %v", got)
-	}
-
-	// by keyboard: type, Return takes the first match
-	s.write("phi4")
-	s.await("the search answers again", func() bool {
-		return len(s.page.routes.finder.results) > 0 && strings.Contains(s.page.routes.finder.results[0].ID, "phi4")
-	})
-	second := s.page.routes.finder.results[0]
-	s.press(key.NameReturn, 0)
-	s.await("the second model is in the route", func() bool { return slices.Contains(s.route("fast").Targets, second.ID) })
-}
-
 func TestARouteOfOnesOwnIsMadeSetLocalOnlyAndRemoved(t *testing.T) {
 	s := newStage(t, stageOptions{route: "routes"})
 	s.click("New route", semantic.Button)
@@ -262,27 +159,6 @@ func TestARouteOfOnesOwnIsMadeSetLocalOnlyAndRemoved(t *testing.T) {
 	s.click("Remove route", semantic.Button)
 	s.accept("Remove route")
 	s.await("the route is gone", func() bool { return s.route("night-shift").ID == "" })
-}
-
-func TestABuiltInRouteStaysAndARefusedChangeIsToldAndUndone(t *testing.T) {
-	s := newStage(t, stageOptions{route: "routes/local"})
-	if _, ok := s.control("Remove route", semantic.Button); ok {
-		t.Error("a built-in route offers to be removed")
-	}
-	if _, ok := s.control("Local only", semantic.Switch); ok {
-		t.Error("a built-in route offers its local-only switch")
-	}
-	before := s.route("local").Targets
-	s.daemon.FailGate(wire.OpGateRoutePut, "Oni could not save the route.")
-	s.click("Take Gemma 3 out of the route", semantic.Button)
-	s.await("the refusal is said", func() bool { return s.shows("Oni could not save the route.") })
-	s.await("the model is back in the list", func() bool {
-		_, ok := s.control("Take Gemma 3 out of the route", semantic.Button)
-		return ok
-	})
-	if got := s.route("local").Targets; !slices.Equal(got, before) {
-		t.Errorf("a refused change altered the route: %v", got)
-	}
 }
 
 func TestAClientIsMadeAndItsTokenIsShownOnce(t *testing.T) {

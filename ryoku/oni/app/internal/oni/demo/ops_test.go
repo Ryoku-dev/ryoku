@@ -174,6 +174,76 @@ func TestEveryAdminAndKuraAdminOpIsAnswered(t *testing.T) {
 		},
 		wire.OpHarnessRefresh: func(t *testing.T, c *client.Conn) error { return run(c, wire.OpHarnessRefresh, wire.IDArgs{}) },
 		wire.OpHarnessModels:  func(t *testing.T, c *client.Conn) error { return run(c, wire.OpHarnessModels, wire.IDArgs{ID: "omp"}) },
+		wire.OpChatNew: func(t *testing.T, c *client.Conn) error {
+			return run(c, wire.OpChatNew, wire.ChatNewArgs{Harness: "omp", Title: "Ops"})
+		},
+		wire.OpChatList: func(t *testing.T, c *client.Conn) error { return run(c, wire.OpChatList, wire.ChatListArgs{}) },
+		wire.OpChatAttach: func(t *testing.T, c *client.Conn) error {
+			return run(c, wire.OpChatAttach, wire.ChatAttachArgs{ID: SeededChat})
+		},
+		wire.OpChatFeed: func(t *testing.T, c *client.Conn) error {
+			ctx, cancel := context.WithTimeout(context.Background(), 100*time.Millisecond)
+			defer cancel()
+			s := c.Stream(ctx, wire.OpChatFeed, wire.ChatFeedArgs{})
+			defer s.Close()
+			if err := s.Wait(nil); err != nil && wire.CodeOf(err) != wire.CodeCancelled && ctx.Err() == nil {
+				return err
+			}
+			return nil
+		},
+		wire.OpChatPrompt: func(t *testing.T, c *client.Conn) error {
+			var info wire.ChatInfo
+			if err := c.Call(context.Background(), wire.OpChatNew, wire.ChatNewArgs{Harness: "omp"}, &info); err != nil {
+				return err
+			}
+			return run(c, wire.OpChatPrompt, wire.ChatPromptArgs{ID: info.ID, Text: "What is using my disk?"})
+		},
+		wire.OpChatCancel: func(t *testing.T, c *client.Conn) error {
+			return run(c, wire.OpChatCancel, wire.IDArgs{ID: SeededChat})
+		},
+		wire.OpChatStop: func(t *testing.T, c *client.Conn) error { return run(c, wire.OpChatStop, wire.IDArgs{ID: SeededChat}) },
+		wire.OpChatDelete: func(t *testing.T, c *client.Conn) error {
+			var info wire.ChatInfo
+			if err := c.Call(context.Background(), wire.OpChatNew, wire.ChatNewArgs{Harness: "omp"}, &info); err != nil {
+				return err
+			}
+			return run(c, wire.OpChatDelete, wire.IDArgs{ID: info.ID})
+		},
+		wire.OpChatRename: func(t *testing.T, c *client.Conn) error {
+			return run(c, wire.OpChatRename, wire.ChatRenameArgs{ID: SeededChat, Title: "Disk"})
+		},
+		wire.OpChatRead: func(t *testing.T, c *client.Conn) error { return run(c, wire.OpChatRead, wire.IDArgs{ID: SeededChat}) },
+		wire.OpChatSetModel: func(t *testing.T, c *client.Conn) error {
+			return run(c, wire.OpChatSetModel, wire.ChatSetModelArgs{ID: SeededChat, Model: "freeai/qwen7b"})
+		},
+		wire.OpChatSetMode: func(t *testing.T, c *client.Conn) error {
+			return run(c, wire.OpChatSetMode, wire.ChatSetModeArgs{ID: SeededChat, Mode: wire.ChatModeAuto})
+		},
+		wire.OpChatSetOption: func(t *testing.T, c *client.Conn) error {
+			err := run(c, wire.OpChatSetOption, wire.ChatSetOptionArgs{ID: SeededChat, Option: "speed", Value: "fast"})
+			if wire.CodeOf(err) == wire.CodeInvalid {
+				return nil
+			}
+			return err
+		},
+		wire.OpChatPermission: func(t *testing.T, c *client.Conn) error {
+			var info wire.ChatInfo
+			if err := c.Call(context.Background(), wire.OpChatNew, wire.ChatNewArgs{Harness: "omp"}, &info); err != nil {
+				return err
+			}
+			if err := c.Call(context.Background(), wire.OpChatPrompt, wire.ChatPromptArgs{ID: info.ID, Text: "Disk?"}, nil); err != nil {
+				return err
+			}
+			// a new chat's first turn asks question r1
+			request := "r1"
+			for deadline := time.Now().Add(3 * time.Second); time.Now().Before(deadline); time.Sleep(10 * time.Millisecond) {
+				err := run(c, wire.OpChatPermission, wire.ChatPermissionArgs{ID: info.ID, Request: request, Option: "allow"})
+				if wire.CodeOf(err) != wire.CodeNotFound {
+					return err
+				}
+			}
+			return errors.New("the demo chat never asked")
+		},
 		wire.OpHarnessModelSet: func(t *testing.T, c *client.Conn) error {
 			return run(c, wire.OpHarnessModelSet, wire.HarnessModelSetArgs{ID: "omp", Model: "oni/fast"})
 		},
@@ -200,13 +270,41 @@ func TestEveryAdminAndKuraAdminOpIsAnswered(t *testing.T) {
 			return run(c, wire.OpGateProviderPut, wire.GateProviderPutArgs{Provider: wire.Provider{Name: "Spare box", BaseURL: "http://192.168.1.20:8000/v1", Protocol: "chat", Auth: "none", AllowPrivate: true}})
 		},
 		wire.OpGateProviderRemove: func(t *testing.T, c *client.Conn) error {
-			return run(c, wire.OpGateProviderRemove, wire.IDArgs{ID: "custom-lab"})
+			return run(c, wire.OpGateProviderRemove, wire.IDArgs{ID: "lab-box"})
 		},
 		wire.OpGateModels: func(t *testing.T, c *client.Conn) error {
-			return run(c, wire.OpGateModels, wire.GateModelsArgs{Query: "coder", Abilities: []string{"tools"}})
+			return run(c, wire.OpGateModels, wire.GateModelsArgs{Query: "coder", Abilities: []string{"tools", "standard"}})
 		},
 		wire.OpGateModelFavourite: func(t *testing.T, c *client.Conn) error {
-			return run(c, wire.OpGateModelFavourite, wire.GateModelFavouriteArgs{ID: "google/gemini-2.5-pro", On: true})
+			return run(c, wire.OpGateModelFavourite, wire.GateModelFavouriteArgs{ID: "groq/llama-3.3-70b-versatile", On: true})
+		},
+		wire.OpGateModelSet: func(t *testing.T, c *client.Conn) error {
+			return run(c, wire.OpGateModelSet, wire.GateModelSetArgs{ID: "groq/qwen/qwen3-32b", Class: wire.ClassStandard})
+		},
+		wire.OpGateModelTestTools: func(t *testing.T, c *client.Conn) error {
+			return run(c, wire.OpGateModelTestTools, wire.GateModelTestToolsArgs{ID: "lab-box/gemma-3-27b"})
+		},
+		wire.OpGateDecider: func(t *testing.T, c *client.Conn) error { return run(c, wire.OpGateDecider, wire.Empty{}) },
+		wire.OpGateDeciderSet: func(t *testing.T, c *client.Conn) error {
+			return run(c, wire.OpGateDeciderSet, wire.GateDeciderSetArgs{Settings: wire.GateDeciderSettings{Kind: wire.DeciderLocal, Mode: "always", ModelFile: "/home/ana/.local/share/oni/deciders/Julia-1-Q8_0.gguf"}})
+		},
+		wire.OpGateDeciderTest: func(t *testing.T, c *client.Conn) error {
+			return run(c, wire.OpGateDeciderTest, wire.GateDeciderTestArgs{Text: "Plan the move of the settings store."})
+		},
+		wire.OpGateLocalPut: func(t *testing.T, c *client.Conn) error {
+			return run(c, wire.OpGateLocalPut, wire.GateLocalPutArgs{Server: wire.GateLocalServer{Address: "http://127.0.0.1:8081/v1"}})
+		},
+		wire.OpGateLocalRemove: func(t *testing.T, c *client.Conn) error {
+			return run(c, wire.OpGateLocalRemove, wire.IDArgs{ID: "llamacpp-8080"})
+		},
+		wire.OpGateLocalDeciderStart: func(t *testing.T, c *client.Conn) error {
+			return run(c, wire.OpGateLocalDeciderStart, wire.Empty{})
+		},
+		wire.OpGateLocalDeciderStop: func(t *testing.T, c *client.Conn) error {
+			return run(c, wire.OpGateLocalDeciderStop, wire.Empty{})
+		},
+		wire.OpGateLocalDeciderDownload: func(t *testing.T, c *client.Conn) error {
+			return run(c, wire.OpGateLocalDeciderDownload, wire.GateLocalDownloadArgs{Preset: "laya-q8"})
 		},
 		wire.OpGateRoutes: func(t *testing.T, c *client.Conn) error { return run(c, wire.OpGateRoutes, wire.Empty{}) },
 		wire.OpGateRoutePut: func(t *testing.T, c *client.Conn) error {
@@ -233,6 +331,14 @@ func TestEveryAdminAndKuraAdminOpIsAnswered(t *testing.T) {
 		},
 		wire.OpGateTest: func(t *testing.T, c *client.Conn) error {
 			return run(c, wire.OpGateTest, wire.GateTestArgs{Model: "oni/fast"})
+		},
+
+		wire.OpBrowserStatus: func(t *testing.T, c *client.Conn) error { return run(c, wire.OpBrowserStatus, wire.Empty{}) },
+		wire.OpBrowserInstall: func(t *testing.T, c *client.Conn) error {
+			return run(c, wire.OpBrowserInstall, wire.BrowserInstallArgs{What: wire.BrowserChrome})
+		},
+		wire.OpBrowserRemove: func(t *testing.T, c *client.Conn) error {
+			return run(c, wire.OpBrowserRemove, wire.BrowserRemoveArgs{What: wire.BrowserAll})
 		},
 
 		wire.OpApprovalsList: func(t *testing.T, c *client.Conn) error { return run(c, wire.OpApprovalsList, wire.Empty{}) },

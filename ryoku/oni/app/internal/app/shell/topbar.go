@@ -15,6 +15,7 @@ import (
 
 	"ryoku/oni/app/internal/app/env"
 	"ryoku/oni/app/internal/app/look"
+	"ryoku/oni/app/internal/protocol"
 )
 
 // its empty stretches move the window
@@ -79,8 +80,9 @@ func (bar *topBar) Layout(gtx layout.Context, s *uiShell, e *env.Env, state barS
 		controls -= plaque + gtx.Dp(8)
 		place(controls, &bar.settings, true)
 	}
-	// the Oni area runs on Oni itself and says how its link stands on its own pages
-	if s.runtime.sample && state.ready && s.workspacePlace().Tab != env.TabOni {
+	// the Oni area runs on Oni itself and says how its link stands on its own pages; Ask and Agents
+	// show onid's chats while Oni answers, and sample data only when it does not
+	if s.runtime.sample && state.ready && s.workspacePlace().Tab != env.TabOni && !s.chatsLive() {
 		controls = bar.example.layout(gtx, s, e, controls-gtx.Dp(13))
 	}
 
@@ -292,4 +294,11 @@ func (chip *exampleChip) layout(gtx layout.Context, s *uiShell, e *env.Env, righ
 		return dimensions
 	})
 	return bounds.Min.X
+}
+
+// chatsLive reports whether the destination shown is Ask or Agents and onid
+// answers for its chats, so what it shows is real.
+func (s *uiShell) chatsLive() bool {
+	tab := s.workspacePlace().Tab
+	return (tab == protocol.TabAsk || tab == protocol.TabAgent) && s.runtime.store.ChatsLive()
 }

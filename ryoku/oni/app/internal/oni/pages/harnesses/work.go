@@ -22,7 +22,7 @@ import (
 var iconBack = kit.Icon(symbols.ArrowBack)
 
 // The sections of the work pane, in their order; a route names one.
-var sections = []string{"connection", "model", "shield", "gate", "test", "setup", "remove"}
+var sections = []string{"connection", "model", "chats", "shield", "gate", "test", "setup", "remove"}
 
 // workPane is the selected harness: its name and marks in words, then one
 // section for each thing the reader can do with it.
@@ -42,6 +42,7 @@ type workPane struct {
 	path       signalPath
 	connection connectionView
 	model      modelView
+	acp        acpView
 	shield     shieldView
 	gate       gateView
 	test       testView
@@ -52,6 +53,9 @@ type workPane struct {
 func (p *Page) layoutWork(gtx layout.Context, env *pages.Env, narrow bool) layout.Dimensions {
 	th, w := env.Th, &p.work
 	size := gtx.Constraints.Max
+	if p.showBrowser {
+		return p.layoutBrowser(gtx, env, narrow)
+	}
 	h, ok := p.reg.find(p.current)
 	if !ok {
 		return layout.Dimensions{Size: size}
@@ -82,11 +86,12 @@ func (p *Page) layoutWork(gtx layout.Context, env *pages.Env, narrow bool) layou
 		func(gtx layout.Context) layout.Dimensions { return p.layoutHead(gtx, env, h) },
 		section(th, 1, i18n.T("Connection"), func(gtx layout.Context) layout.Dimensions { return p.layoutConnection(gtx, env, h) }),
 		section(th, 2, i18n.T("Model"), func(gtx layout.Context) layout.Dimensions { return p.layoutModel(gtx, env, h) }),
-		section(th, 3, i18n.T("Shield"), func(gtx layout.Context) layout.Dimensions { return p.layoutShield(gtx, env, h) }),
-		section(th, 4, i18n.T("Gate"), func(gtx layout.Context) layout.Dimensions { return p.layoutGate(gtx, env, h) }),
-		section(th, 5, i18n.T("Test"), func(gtx layout.Context) layout.Dimensions { return p.layoutTest(gtx, env, h) }),
-		section(th, 6, i18n.T("Setup prompt"), func(gtx layout.Context) layout.Dimensions { return p.layoutSetup(gtx, env, h) }),
-		section(th, 7, i18n.T("Remove"), func(gtx layout.Context) layout.Dimensions { return p.layoutRemove(gtx, env, h) }),
+		section(th, 3, i18n.T("Chats"), func(gtx layout.Context) layout.Dimensions { return p.layoutAcp(gtx, env, h) }),
+		section(th, 4, i18n.T("Shield"), func(gtx layout.Context) layout.Dimensions { return p.layoutShield(gtx, env, h) }),
+		section(th, 5, i18n.T("Gate"), func(gtx layout.Context) layout.Dimensions { return p.layoutGate(gtx, env, h) }),
+		section(th, 6, i18n.T("Test"), func(gtx layout.Context) layout.Dimensions { return p.layoutTest(gtx, env, h) }),
+		section(th, 7, i18n.T("Setup prompt"), func(gtx layout.Context) layout.Dimensions { return p.layoutSetup(gtx, env, h) }),
+		section(th, 8, i18n.T("Remove"), func(gtx layout.Context) layout.Dimensions { return p.layoutRemove(gtx, env, h) }),
 	)
 	if w.goTo != "" {
 		for index, name := range sections {

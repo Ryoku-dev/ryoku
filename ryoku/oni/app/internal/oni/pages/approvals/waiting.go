@@ -170,7 +170,7 @@ func (w *waitingPane) layout(gtx layout.Context, th *theme.Theme, env *pages.Env
 		fill(gtx, image.Rect(0, 0, width, 1), th.R.Vein)
 		return put(gtx, image.Pt(0, gtx.Dp(th.Sp.S3)), func(gtx layout.Context) layout.Dimensions {
 			gtx.Constraints.Max.X = min(width, gtx.Dp(640))
-			return prose(gtx, th, th.T.Caption, th.R.Fg2, i18n.T("An approval that nobody answers counts as denied after a minute and a half. A risk label is a hint from a command's name, not an analysis, so no label is no promise."))
+			return prose(gtx, th, th.T.Caption, th.R.Fg2, i18n.T("An approval that nobody answers counts as denied after a minute and a half, and a harness's permission in a chat after ten minutes. A risk label is a hint from a command's name, not an analysis, so no label is no promise."))
 		})
 	})
 	return w.scroll.layout(gtx, th, parts...)
@@ -184,7 +184,7 @@ func (w *waitingPane) layoutNone(gtx layout.Context, th *theme.Theme) layout.Dim
 	return widgets.Empty{
 		Icon:   icon,
 		Title:  i18n.T("Nothing is waiting."),
-		Body:   i18n.T("When a harness wants to act on this machine or use a Kura item, its question shows here and on the desktop."),
+		Body:   i18n.T("When a harness wants to act on this machine, asks a permission in a chat, or uses a Kura item, its question shows here and on the desktop."),
 		Action: &w.toRules,
 		Height: 320,
 	}.Layout(gtx, th)

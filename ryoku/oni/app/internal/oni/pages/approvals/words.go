@@ -1,6 +1,7 @@
 package approvals
 
 import (
+	"slices"
 	"strings"
 	"time"
 
@@ -71,6 +72,89 @@ func riskWords(a wire.Approval) (risk string, notes []string) {
 	return risk, notes
 }
 
+// The kinds of approval the page names beyond a plain tool or Kura use.
+const (
+	kindPlain    = ""
+	kindAgent    = "agent"
+	kindPlan     = "plan"
+	kindSite     = "site"
+	kindExplicit = "explicit"
+)
+
+// planPrefix opens the subject of a plan's approval.
+const planPrefix = "ryoni tool plan ("
+
+// kindOf says which of the new kinds an approval is, from what the broker
+// sends: a harness's permission has the kind agent; a plan's subject names
+// it; a site of Oni's own browser is a browser approval whose subject is the
+// bare site; an approval only the person may give offers once and deny.
+func kindOf(a wire.Approval) string {
+	switch {
+	case a.Kind == "agent":
+		return kindAgent
+	case a.Kind != "tool":
+		return kindPlain
+	case strings.HasPrefix(a.Subject, planPrefix):
+		return kindPlan
+	case a.Class == wire.ClassBrowser && !strings.HasPrefix(a.Subject, "ryoni tool "):
+		return kindSite
+	case len(a.Options) == 2 && slices.Contains(a.Options, wire.VerdictOnce) && slices.Contains(a.Options, wire.VerdictDeny):
+		return kindExplicit
+	}
+	return kindPlain
+}
+
+// kindWords names a kind for the row that says what sort of question this is.
+func kindWords(kind string) string {
+	switch kind {
+	case kindAgent:
+		return i18n.T("A harness's permission")
+	case kindPlan:
+		return i18n.T("A plan, one answer for every step")
+	case kindSite:
+		return i18n.T("A site in Oni's own browser")
+	case kindExplicit:
+		return i18n.T("Asked every time")
+	}
+	return ""
+}
+
+// kindNote is the sentence that says what is different about answering it.
+func kindNote(kind, asker string) string {
+	switch kind {
+	case kindAgent:
+		return i18n.Tf("Asked inside a chat. Oni keeps no permission for it: %s remembers an answer of Always itself.", asker)
+	case kindPlan:
+		return i18n.T("Allow once runs every step below, in order, and nothing else. A step Oni cannot check stops the plan.")
+	case kindSite:
+		return i18n.T("An answer covers every page and action on this site, for as long as the answer lasts.")
+	case kindExplicit:
+		return i18n.T("No rule, full access or earlier answer lets this through, and the answer leaves nothing behind.")
+	}
+	return ""
+}
+
+// stepLine reports whether a detail line is one numbered step of a plan.
+func stepLine(line string) bool {
+	digits := 0
+	for digits < len(line) && line[digits] >= '0' && line[digits] <= '9' {
+		digits++
+	}
+	return digits > 0 && strings.HasPrefix(line[digits:], ". ")
+}
+
+// splitSteps parts a plan's numbered steps from the notes around them.
+func splitSteps(notes []string) (steps, rest []string) {
+	for _, note := range notes {
+		if stepLine(note) {
+			steps = append(steps, note)
+		} else {
+			rest = append(rest, note)
+		}
+	}
+	return steps, rest
+}
+
 // className is a tool class as a title.
 func className(class string) string {
 	switch class {
@@ -94,13 +178,13 @@ func classCovers(class string) string {
 	case wire.ClassApps:
 		return i18n.T("Open and close apps.")
 	case wire.ClassBrowser:
-		return i18n.T("Open web pages in your browser.")
+		return i18n.T("Use pages in Oni's own browser, one site at a time, and open web pages in your browser.")
 	case wire.ClassExec:
 		return i18n.T("Run programs on this machine. A risk label on a command is a hint from its name, not an analysis.")
 	case wire.ClassInput:
-		return i18n.T("Type, press keys, move the pointer, click, scroll and use controls in apps.")
+		return i18n.T("Desktop use: type, press keys, move the pointer, click, scroll and use controls in apps, alone or as a plan. System shortcuts always ask.")
 	case wire.ClassScreenshot:
-		return i18n.T("Look at the screen: pictures and window contents. Window contents ask once for each app in a session.")
+		return i18n.T("Desktop use: look at the screen, as pictures and as the text of windows. Window contents ask once for each app in a session.")
 	}
 	return ""
 }

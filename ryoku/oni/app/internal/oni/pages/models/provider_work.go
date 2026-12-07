@@ -18,6 +18,7 @@ import (
 	"github.com/ryoku-dev/ryoku/docs/lithic/library/go/palette"
 	"github.com/ryoku-dev/ryoku/docs/lithic/library/go/theme"
 
+	"ryoku/oni/app/internal/oni/conn"
 	"ryoku/oni/app/internal/oni/pages"
 	"ryoku/oni/app/internal/oni/widgets"
 	"ryoku/oni/wire"
@@ -35,9 +36,10 @@ type providerWork struct {
 	err     string
 
 	keyAct    widgets.Opener
-	signup    kit.Plaque
+	kura      kit.Plaque
 	editAct   widgets.Opener
 	removeAct widgets.Opener
+	unlistAct widgets.Opener
 	removing  bool
 
 	meters           meters
@@ -55,7 +57,7 @@ func (w *providerWork) changed() {
 // plain strips what only the daemon writes from a provider, so a save
 // sends back just what the reader may set.
 func plain(p wire.Provider) wire.Provider {
-	p.Limits, p.Credits, p.Today, p.Month = nil, nil, wire.ProviderUse{}, wire.ProviderUse{}
+	p.Limits, p.Today, p.Month = nil, wire.ProviderUse{}, wire.ProviderUse{}
 	p.KeyState, p.Health, p.CoolUntil, p.Models, p.Refused = "", "", 0, 0, ""
 	return p
 }
@@ -134,15 +136,17 @@ func (w *providerWork) Layout(gtx layout.Context, env *pages.Env, d *data, p wir
 	if w.keyAct.Clicked(gtx) {
 		key.open(gtx, p, &w.keyAct.Clickable, w.keyAct.Anchor())
 	}
-	if w.signup.Clicked(gtx) {
-		copyText(gtx, p.SignupURL)
-		env.Toast(i18n.T("The address is on the clipboard."))
+	if w.kura.Clicked(gtx) {
+		env.Navigate(pages.Kura, "")
 	}
 	if w.editAct.Clicked(gtx) {
 		form.openEdit(gtx, p, &w.editAct.Clickable, w.editAct.Anchor())
 	}
 	if w.removeAct.Clicked(gtx) {
 		w.askRemove(env, d, p)
+	}
+	if w.unlistAct.Clicked(gtx) {
+		w.askUnlist(env, d, p)
 	}
 
 	var parts []layout.Widget
@@ -157,9 +161,6 @@ func (w *providerWork) Layout(gtx layout.Context, env *pages.Env, d *data, p wir
 	}
 	if len(p.Limits) > 0 {
 		sections = append(sections, part{i18n.T("Allowance"), func(gtx layout.Context) layout.Dimensions { return w.allowance(gtx, env, p) }})
-	}
-	if p.Credits != nil {
-		sections = append(sections, part{i18n.T("Account"), func(gtx layout.Context) layout.Dimensions { return w.account(gtx, env, p) }})
 	}
 	sections = append(sections,
 		part{i18n.T("Sent by Oni"), func(gtx layout.Context) layout.Dimensions { return w.sent(gtx, th, d, p) }},
@@ -270,6 +271,27 @@ func (w *providerWork) askRemove(env *pages.Env, d *data, p wire.Provider) {
 	})
 }
 
+// askUnlist asks before a llama.cpp server leaves the list.
+func (w *providerWork) askUnlist(env *pages.Env, d *data, p wire.Provider) {
+	env.Confirm(pages.Confirm{
+		From:   w.unlistAct.Anchor(),
+		Title:  i18n.Tf("Remove %s?", p.Name),
+		Body:   i18n.T("Oni stops looking for a server at this address and forgets its model settings. The server itself is not touched."),
+		Action: i18n.T("Remove server"), Danger: true,
+		Do: func() {
+			w.removing, w.err = true, ""
+			conn.Call(env.Conn, wire.OpGateLocalRemove, wire.IDArgs{ID: p.ID}, func(_ wire.Empty, err error) {
+				w.removing = false
+				if err != nil {
+					w.err = sentence(err)
+					return
+				}
+				d.providers.stale = true
+			})
+		},
+	})
+}
+
 func (w *providerWork) keySection(gtx layout.Context, th *theme.Theme, p wire.Provider) layout.Dimensions {
 	words := i18n.T("Kura holds this provider's key.")
 	w.keyAct.Kind, w.keyAct.Label = kit.PlaqueTonal, i18n.T("Replace key")
@@ -298,15 +320,12 @@ func (w *providerWork) keySection(gtx layout.Context, th *theme.Theme, p wire.Pr
 			)
 		},
 		func(gtx layout.Context) layout.Dimensions {
-			if p.SignupURL == "" {
-				return layout.Dimensions{}
-			}
-			w.signup.Kind, w.signup.Small, w.signup.Icon, w.signup.Label = kit.PlaqueQuiet, true, iconCopy, i18n.T("Copy address")
+			w.kura.Kind, w.kura.Small, w.kura.Icon, w.kura.Label = kit.PlaqueQuiet, true, iconLock, i18n.T("Open Kura")
 			return spread(gtx, th,
 				func(gtx layout.Context) layout.Dimensions {
-					return wrap(gtx, th, th.T.Detail, th.R.Fg2, i18n.Tf("Keys are made at %s.", hostOf(p.SignupURL)))
+					return wrap(gtx, th, th.T.Detail, th.R.Fg2, i18n.T("Kura keeps the key; the Gate is told only the item's name."))
 				},
-				func(gtx layout.Context) layout.Dimensions { return w.signup.Layout(gtx, th) },
+				func(gtx layout.Context) layout.Dimensions { return w.kura.Layout(gtx, th) },
 			)
 		},
 	)
@@ -366,24 +385,6 @@ func (w *providerWork) allowance(gtx layout.Context, env *pages.Env, p wire.Prov
 		})
 	}
 	return column(gtx, th.Sp.S3, rows...)
-}
-
-func (w *providerWork) account(gtx layout.Context, env *pages.Env, p wire.Provider) layout.Dimensions {
-	th, c := env.Th, p.Credits
-	money := func(v float64) string { return strings.TrimSpace(fmt.Sprintf("%.2f %s", v, c.Currency)) }
-	words, figure, share, metered := i18n.Tf("%s used", money(c.Used)), "", 0.0, false
-	switch {
-	case c.Remaining != nil && c.Limit != nil && *c.Limit > 0:
-		words, figure = i18n.Tf("%s left of %s", money(*c.Remaining), money(*c.Limit)), i18n.Tf("%s used", money(c.Used))
-		share, metered = (*c.Limit-*c.Remaining) / *c.Limit, true
-	case c.Remaining != nil:
-		words, figure = i18n.Tf("%s left", money(*c.Remaining)), i18n.Tf("%s used", money(c.Used))
-	}
-	caption := i18n.Tf("The account's balance as the provider reported it at %s.", clock(c.Seen, env.Now()))
-	if c.FreeTier {
-		caption = i18n.Tf("A free-tier account. Its balance as the provider reported it at %s.", clock(c.Seen, env.Now()))
-	}
-	return w.measure(gtx, th, "credits", words, figure, caption, share, metered)
 }
 
 // sent is what Oni sent this provider today and this month, each beside
@@ -489,8 +490,12 @@ func (w *providerWork) details(gtx layout.Context, th *theme.Theme, p wire.Provi
 				)
 			case kindLocal:
 				w.editAct.Kind, w.editAct.Small, w.editAct.Icon, w.editAct.Label = kit.PlaqueTonal, true, iconEdit, i18n.T("Change address")
-				gtx.Constraints.Min = image.Point{}
-				return w.editAct.Layout(gtx, th)
+				w.unlistAct.Kind, w.unlistAct.Small, w.unlistAct.Icon, w.unlistAct.Label, w.unlistAct.Busy = kit.PlaqueDangerLine, true, iconDelete, i18n.T("Remove from the list"), w.removing
+				return layout.Flex{Spacing: layout.SpaceEnd, Alignment: layout.Middle}.Layout(gtx,
+					layout.Rigid(func(gtx layout.Context) layout.Dimensions { return w.editAct.Layout(gtx, th) }),
+					layout.Rigid(layout.Spacer{Width: th.Sp.S2}.Layout),
+					layout.Rigid(func(gtx layout.Context) layout.Dimensions { return w.unlistAct.Layout(gtx, th) }),
+				)
 			}
 			return layout.Dimensions{}
 		},

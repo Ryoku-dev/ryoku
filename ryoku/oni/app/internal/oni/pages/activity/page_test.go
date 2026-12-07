@@ -418,7 +418,7 @@ func TestTheRawLogOpensOnASheetAndSaysWhenItCannotBeRead(t *testing.T) {
 	s.click("Read again", semantic.Button)
 	s.await("the log is read", func() bool { return s.page.tail.answered })
 	// the newest line is in view: the sheet opens at its end
-	if !s.shows("tool desktop tree --window focused") {
+	if !s.shows("tool desktop state --app zen --window 1") {
 		t.Fatalf("the sheet does not show the newest line; there is: %v", s.names())
 	}
 	s.click("Copy", semantic.Button)
@@ -512,12 +512,12 @@ func TestRoutesOpenAFilterAndTheRawLog(t *testing.T) {
 	// the window calls Leave when another page is chosen; the sheet must not stand open on the way back
 	s.page.Leave()
 	s.settle()
-	if s.shows("The raw log") || s.showing("desktop tree --window focused") {
+	if s.shows("The raw log") || s.showing("desktop state --app zen --window 1") {
 		t.Fatalf("the raw log still stands after the page was left; there is: %v", s.names())
 	}
 	s.click("Open the raw log", semantic.Button)
 	s.await("the log is read again", func() bool { return s.page.tail.answered })
-	if !s.shows("tool desktop tree --window focused") {
+	if !s.shows("tool desktop state --app zen --window 1") {
 		t.Fatal("the raw log was not read again after the page was left")
 	}
 }

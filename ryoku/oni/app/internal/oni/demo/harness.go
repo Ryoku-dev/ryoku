@@ -49,7 +49,7 @@ func (d *Daemon) seedHarnesses() {
 	d.harnesses = []wire.Harness{
 		{
 			HarnessRecord: wire.HarnessRecord{
-				ID: "omp", Name: "Oh My Pi", Command: "omp", Driver: "omp", ACP: true,
+				ID: "omp", Name: "Oh My Pi", Command: "omp", Driver: "omp", AcpArgs: []string{"acp"},
 				RunArgs:   []string{"--print", "--mode", "json", "--no-context-files", "--no-session"},
 				ModelArgs: []string{"--model={model}", "--thinking={thinking}"},
 				SkillDir:  ".omp/agent/skills", HookFile: ".omp/agent/extensions/ryoku-oni.ts", Recommended: true,
@@ -60,7 +60,7 @@ func (d *Daemon) seedHarnesses() {
 		},
 		{
 			HarnessRecord: wire.HarnessRecord{
-				ID: "claude", Name: "Claude Code", Command: "claude", Driver: "claude",
+				ID: "claude", Name: "Claude Code", Command: "claude", Driver: "claude", AcpCommand: "claude-agent-acp",
 				RunArgs:   []string{"--print", "--output-format", "json", "--no-session-persistence"},
 				ModelArgs: []string{"--model", "{model}"}, SkillDir: ".claude/skills",
 				StateDirs: []string{}, Env: []string{}, Wired: true,
@@ -70,7 +70,7 @@ func (d *Daemon) seedHarnesses() {
 		},
 		{
 			HarnessRecord: wire.HarnessRecord{
-				ID: "codex", Name: "Codex", Command: "codex", Driver: "codex",
+				ID: "codex", Name: "Codex", Command: "codex", Driver: "codex", AcpCommand: "codex-acp",
 				RunArgs:   []string{"exec", "--skip-git-repo-check", "--json", "--ephemeral", "-"},
 				ModelArgs: []string{"-c", "model={model}"}, SkillDir: ".agents/skills",
 				Shield: &no, StateDirs: []string{}, Env: []string{},
@@ -80,7 +80,7 @@ func (d *Daemon) seedHarnesses() {
 		},
 		{
 			HarnessRecord: wire.HarnessRecord{
-				ID: "pi", Name: "Pi", Command: "pi", Driver: "pi",
+				ID: "pi", Name: "Pi", Command: "pi", Driver: "pi", AcpCommand: "pi-acp",
 				RunArgs:   []string{"--print", "--mode", "json", "--no-context-files", "--no-session"},
 				ModelArgs: []string{"--model", "{model}"}, ModelCommand: "pi --list-models",
 				SkillDir: ".pi/agent/skills", HookFile: ".pi/agent/extensions/ryoku-oni.ts",
@@ -91,7 +91,7 @@ func (d *Daemon) seedHarnesses() {
 		},
 		{
 			HarnessRecord: wire.HarnessRecord{
-				ID: "hermes", Name: "Hermes", Command: "hermes", Driver: "hermes", ACP: true, RunACP: true,
+				ID: "hermes", Name: "Hermes", Command: "hermes", Driver: "hermes", AcpArgs: []string{"acp"}, RunACP: true,
 				SkillDir: ".hermes/skills", Recommended: true, StateDirs: []string{}, Env: []string{},
 			},
 			Installed: false, Connected: wire.ConnectedNo, WireState: wire.WireOff,
@@ -160,6 +160,41 @@ func installedFiles(h *wire.Harness) []wire.HarnessFile {
 	return out
 }
 
+// acpAdapters are the ACP programs a seeded record names that this machine
+// has: pi-acp is installed, the other two adapters are not. Any other
+// program a record names is not found.
+var acpAdapters = map[string]bool{"pi-acp": true}
+
+// adapterHints say what to install for each adapter, in onid's words.
+var adapterHints = map[string]string{
+	"claude-agent-acp": "Install claude-agent-acp (npm install -g @agentclientprotocol/claude-agent-acp) to run Claude Code over ACP.",
+	"codex-acp":        "Install codex-acp (npm install -g @agentclientprotocol/codex-acp) to run Codex over ACP.",
+	"pi-acp":           "Install pi-acp (npm install -g pi-acp) to run pi over ACP.",
+}
+
+// acpState is whether a record can run over ACP and, when it cannot, what
+// to do about it, as onid says it. A record that does not speak ACP is not
+// ready and has no note.
+func acpState(h *wire.Harness) (ready bool, note string) {
+	if strings.TrimSpace(h.AcpCommand) == "" && len(h.AcpArgs) == 0 {
+		return false, ""
+	}
+	program := strings.TrimSpace(h.AcpCommand)
+	found := h.Installed
+	if program == "" {
+		program = h.Command
+	} else {
+		found = acpAdapters[program]
+	}
+	if found {
+		return true, ""
+	}
+	if hint, ok := adapterHints[program]; ok {
+		return false, hint
+	}
+	return false, fmt.Sprintf("Install %s, or put it on PATH, to run %s over ACP.", program, h.Name)
+}
+
 // harnessView is one harness as a reply shows it. The model belongs to the
 // harness asks run on, so only that one carries it. Files a test set by
 // hand through SetHarness stand until the next connect or check.
@@ -170,6 +205,7 @@ func (d *Daemon) harnessView(h *wire.Harness) wire.Harness {
 		view.Model = ""
 	}
 	view.DefaultStateDirs = append([]string{}, driverStateDirs[h.Driver]...)
+	view.AcpReady, view.AcpNote = acpState(h)
 	if view.Files == nil {
 		view.Files = installedFiles(h)
 	}
@@ -302,6 +338,23 @@ func validHarness(r wire.HarnessRecord) error {
 	for _, name := range r.Env {
 		if !harnessEnvPattern.MatchString(name) {
 			return invalid("%q is not an environment variable name.", name)
+		}
+	}
+	if strings.ContainsAny(r.AcpCommand, "\x00\n") {
+		return invalid("The ACP command of a harness must be one line.")
+	}
+	for _, arg := range r.AcpArgs {
+		if strings.ContainsRune(arg, 0) {
+			return invalid("An ACP argument of a harness holds a character Oni cannot pass on.")
+		}
+	}
+	if r.RunACP && strings.TrimSpace(r.AcpCommand) == "" && len(r.AcpArgs) == 0 {
+		return invalid("A harness that runs asks over ACP needs its ACP command or arguments.")
+	}
+	for _, entry := range r.AcpEnv {
+		name, _, _ := strings.Cut(entry, "=")
+		if !harnessEnvPattern.MatchString(name) || strings.ContainsAny(entry, "\x00\n") {
+			return invalid("%q is not an environment variable or NAME=value.", entry)
 		}
 	}
 	return nil

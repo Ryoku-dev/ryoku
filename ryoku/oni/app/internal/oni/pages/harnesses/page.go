@@ -42,11 +42,17 @@ type Page struct {
 	wanted *route
 
 	drawn time.Time
+	// chats is how many chats each harness holds, nil while unknown.
+	chats        map[string]int
+	chatsReading bool
 
-	pane   listPane
-	work   workPane
-	add    addDialog
-	picker picker
+	pane listPane
+	work workPane
+	// showBrowser puts Browser use in the work pane in place of a harness.
+	showBrowser bool
+	browser     browserView
+	add         addDialog
+	picker      picker
 
 	empty kit.Plaque
 	// reveal opens the folder of a file in the desktop's file manager; a
@@ -85,6 +91,10 @@ func (p *Page) Route(sub string) {
 		p.detail = false
 		return
 	}
+	if sub == "browser" {
+		p.showBrowser, p.detail = true, true
+		return
+	}
 	if sub == "add" {
 		p.add.show(nil)
 		widgets.Rise(&p.add.dialog)
@@ -100,6 +110,7 @@ func (p *Page) detailVisible() bool { return p.wide || p.detail }
 
 // show puts a harness in the work pane.
 func (p *Page) show(id string) {
+	p.showBrowser = false
 	if id == p.current {
 		return
 	}
@@ -145,6 +156,11 @@ func (p *Page) Layout(gtx layout.Context, env *pages.Env) layout.Dimensions {
 	}
 	p.drawn = gtx.Now
 	p.settle(env)
+	// browser use is read only while its pane is on screen
+	if p.showBrowser && p.detailVisible() && (!p.browser.loaded && !p.browser.reading || gtx.Now.Sub(p.browser.read) > stale) {
+		p.browser.read = gtx.Now
+		p.readBrowser(env.Conn)
+	}
 
 	size := gtx.Constraints.Max
 	left, width := widgets.Column(gtx, size.X, 0)

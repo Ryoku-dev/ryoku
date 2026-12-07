@@ -106,6 +106,7 @@ func (p *Page) reload(store *conn.Store) {
 	if p.reg.reloading {
 		return
 	}
+	p.chatCount(store)
 	p.reg.reloading = true
 	conn.Call(store, wire.OpHarnessList, wire.Empty{}, func(wire.HarnessListResult, error) { p.reg.reloading = false })
 }

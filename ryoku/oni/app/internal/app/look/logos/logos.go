@@ -31,7 +31,18 @@ var table = sync.OnceValue(func() map[string]string {
 	return result
 })
 
-// the mark drawn for a provider or harness id, "" when there is none
+// the mark drawn for a provider or harness id, "" when there is none. An
+// id the Gate made unique with a number ("openrouter-2", a llama.cpp
+// server's "llamacpp-9931") takes the mark of the id before it.
 func markFor(id string) string {
-	return table()[id]
+	for {
+		if mark, ok := table()[id]; ok {
+			return mark
+		}
+		at := strings.LastIndexByte(id, '-')
+		if at <= 0 || strings.Trim(id[at+1:], "0123456789") != "" || at == len(id)-1 {
+			return ""
+		}
+		id = id[:at]
+	}
 }

@@ -84,6 +84,9 @@ func shieldHidden() []wire.ShieldHidden {
 type asked struct {
 	// class and key name a tool request; an empty key leaves no grant.
 	class, key string
+	// explicit is an approval only the person may give: it offers only once
+	// and deny, and its answer leaves no grant.
+	explicit bool
 	// item, use and target name a use of a Kura item, which the keeper remembers.
 	item, use, target string
 }
@@ -144,7 +147,7 @@ func (d *Daemon) seedApprovals() {
 	}, 21*time.Second, asked{item: "CLOUDFLARE_API_TOKEN", use: "http", target: "api.cloudflare.com"})
 	wait(wire.Approval{
 		ID: "0d83b6f2e9a14c7d85b0c2e6f7a91d34", Kind: "tool", Title: "Oni wants to read what is on screen in zen.",
-		Subject: "ryoni tool desktop tree --app zen", Risk: "normal", Requester: claude,
+		Subject: "ryoni tool desktop state --app zen", Risk: "normal", Requester: claude,
 		Detail: []string{"The text may be sent to the model."},
 	}, 9*time.Second, asked{class: wire.ClassScreenshot, key: "tree-zen"})
 
@@ -160,7 +163,7 @@ func (d *Daemon) seedApprovals() {
 	grant(wire.ClassExec, "git status --short", wire.VerdictAlways, 3*day, "")
 	grant(wire.ClassExec, "sensors", wire.VerdictSession, 52*time.Minute, omp.Session)
 	grant(wire.ClassBrowser, "ryoni tool browser open https://docs.ryoku.dev/oni", wire.VerdictSession, 31*time.Minute, omp.Session)
-	grant(wire.ClassScreenshot, "ryoni tool desktop tree --app kitty", wire.VerdictSession, 12*time.Minute, claude.Session)
+	grant(wire.ClassScreenshot, "ryoni tool desktop state --app kitty", wire.VerdictSession, 12*time.Minute, claude.Session)
 
 	d.rules[wire.ClassApps] = wire.ModeAllow
 }
@@ -273,8 +276,46 @@ var arrivals = []arrival{
 		asked{class: wire.ClassExec, key: "exec-pacman"},
 	},
 	{
-		wire.Approval{Kind: "tool", Title: "Oni wants to open a web page.", Subject: "ryoni tool browser open https://docs.ryoku.dev/oni", Risk: "normal", Detail: []string{}},
+		wire.Approval{Kind: "tool", Title: "Oni wants to open a web page in your browser.", Subject: "ryoni tool browser show https://docs.ryoku.dev/oni", Risk: "normal", Detail: []string{}},
 		asked{class: wire.ClassBrowser, key: "open-docs"},
+	},
+	{
+		wire.Approval{Kind: "agent", Title: "Oh My Pi wants to run a command.", Subject: "pnpm run build --filter site", Risk: "normal", Detail: []string{"Run the site build", "/home/ana/Work/ryoku-site"}},
+		asked{},
+	},
+	{
+		agentPlan,
+		asked{class: wire.ClassInput, key: "plan-zen-kitty"},
+	},
+	{
+		wire.Approval{
+			Kind: "tool", Title: "Oni wants to use pages of docs.ryoku.dev in its own browser.", Subject: "docs.ryoku.dev", Risk: "normal",
+			Detail: []string{
+				"What is on these pages may be sent to the model, and Oni may click and type on them.",
+				"Oni's browser has its own profile: your browser, its logins and its history are not used.",
+			},
+		},
+		asked{class: wire.ClassBrowser, key: "site-docs"},
+	},
+	{
+		wire.Approval{
+			Kind: "tool", Title: "Oni wants to press a system shortcut, Super+L.", Subject: "ryoni tool desktop key --app kitty Super+L", Risk: "high",
+			Detail:  []string{"Pressing it locks the screen.", "Oni asks about this every time, even with full access on."},
+			Options: []string{wire.VerdictOnce, wire.VerdictDeny},
+		},
+		asked{class: wire.ClassInput, key: "key-super-l", explicit: true},
+	},
+}
+
+// agentPlan is a plan of three steps as the tools word its approval: one
+// approval for the whole plan, every step listed.
+var agentPlan = wire.Approval{
+	Kind: "tool", Title: "Oni wants to run a plan of 3 steps in zen, kitty.", Subject: "ryoni tool plan (3 steps, 4fa1c07b)", Risk: "normal",
+	Detail: []string{
+		"1. Read the window in zen.",
+		"2. Click element 14 in zen.",
+		"3. Type \"pnpm run build\" into element 3 in kitty.",
+		"Each step reads the window again, and that text may be sent to the model.",
 	},
 }
 
@@ -287,7 +328,11 @@ func (d *Daemon) arrive() {
 	a.Class = next.how.class
 	a.Detail = slices.Clone(a.Detail)
 	a.Requester = wire.Requester{Session: "session-omp-7f3a", Harness: "omp", Exe: "/usr/bin/omp", Pid: 48211, Shielded: true}
-	a.Options = offered(a.Requester, allVerdicts)
+	options := allVerdicts
+	if len(a.Options) > 0 {
+		options = a.Options
+	}
+	a.Options = offered(a.Requester, options)
 	a.Created, a.Expires = ms(now), ms(now.Add(approvalWait))
 	d.pending = append(d.pending, a)
 	d.approvals.asked[a.ID] = next.how
@@ -322,7 +367,7 @@ func (d *Daemon) remember(a wire.Approval, verdict string) {
 		}
 		return
 	}
-	if how.key == "" || (verdict == wire.VerdictSession && a.Requester.Session == "") {
+	if how.key == "" || how.explicit || (verdict == wire.VerdictSession && a.Requester.Session == "") {
 		return
 	}
 	g := wire.Grant{ID: d.hexID("grant"), Kind: how.class, Subject: a.Subject, Scope: verdict, Created: ms(d.now())}

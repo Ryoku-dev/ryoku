@@ -2,7 +2,9 @@ package models
 
 import (
 	"image"
+	"slices"
 	"strings"
+	"time"
 
 	"gioui.org/io/key"
 	"gioui.org/io/semantic"
@@ -16,6 +18,7 @@ import (
 	"github.com/ryoku-dev/ryoku/docs/lithic/library/go/theme"
 	"github.com/ryoku-dev/ryoku/docs/lithic/library/go/tokens"
 
+	"ryoku/oni/app/internal/oni/conn"
 	"ryoku/oni/app/internal/oni/pages"
 	"ryoku/oni/app/internal/oni/widgets"
 	"ryoku/oni/wire"
@@ -77,23 +80,46 @@ func (c *chip) Layout(gtx layout.Context, th *theme.Theme, label string) layout.
 }
 
 // abilities are the chips of the model list and the word the daemon knows
-// each by.
-var abilities = []string{"tools", "vision", "reasoning", "local", "free", "favourite"}
+// each by. The first three are the classes, of which one at most is on.
+var abilities = []string{wire.ClassLight, wire.ClassStandard, wire.ClassStrong, "tools", "vision", "local", "free", "favourite"}
+
+// classChips is how many of the chips are classes.
+const classChips = 3
 
 func abilityLabels() []string {
-	return []string{i18n.T("Tools"), i18n.T("Vision"), i18n.T("Reasoning"), i18n.T("Local"), i18n.T("Free"), i18n.T("Favourites")}
+	return []string{i18n.T("Light"), i18n.T("Standard"), i18n.T("Strong"), i18n.T("Tools"), i18n.T("Vision"), i18n.T("Local"), i18n.T("Free"), i18n.T("Favourites")}
 }
 
+// classWord is a class as the page says it.
+func classWord(class string) string {
+	switch class {
+	case wire.ClassLight:
+		return i18n.T("Light")
+	case wire.ClassStrong:
+		return i18n.T("Strong")
+	}
+	return i18n.T("Standard")
+}
+
+// starState is what one model row keeps: its favourite star, its class
+// button and its tools test.
 type starState struct {
 	plaque  kit.IconPlaque
 	pending bool
+
+	class   widgets.Opener
+	test    kit.Plaque
+	testing bool
+	tested  *wire.GateToolsTestResult
+	testErr string
 }
 
 // catalogueTab is the Models tab: every model the Gate knows, read a page
 // at a time as the list is scrolled.
 type catalogueTab struct {
 	search  kit.Search
-	chips   [6]chip
+	chips   [8]chip
+	setting modelDialog
 	refresh kit.Plaque
 	asking  bool
 	lock    lockBanner
@@ -237,6 +263,12 @@ func (t *catalogueTab) Layout(gtx layout.Context, env *pages.Env, d *data) layou
 		if state.plaque.Clicked(gtx) {
 			t.favour(env, index)
 		}
+		if state.class.Clicked(gtx) {
+			t.setting.open(gtx, m, &state.class.Clickable, state.class.Anchor())
+		}
+		if state.test.Clicked(gtx) && !state.testing {
+			t.testTools(env, m.ID, state)
+		}
 		for {
 			tag := &state.plaque.Clickable
 			event, ok := gtx.Event(key.Filter{Focus: tag, Name: key.NameUpArrow}, key.Filter{Focus: tag, Name: key.NameDownArrow})
@@ -264,6 +296,10 @@ func (t *catalogueTab) Layout(gtx layout.Context, env *pages.Env, d *data) layou
 		}
 	}
 
+	if saved, ok := t.setting.saved(); ok {
+		t.replace(saved)
+	}
+	t.setting.Layout(gtx, env)
 	y := t.filters(gtx, th)
 	if env.Snap.Gate.KuraLocked {
 		banner := gtx
@@ -282,6 +318,20 @@ func (t *catalogueTab) filters(gtx layout.Context, th *theme.Theme) int {
 	width := gtx.Constraints.Max.X
 	t.search.Placeholder, t.search.Hint = i18n.T("Find a model by name or id"), "Ctrl F"
 	labels := abilityLabels()
+	before := [classChips]bool{}
+	for index := range classChips {
+		before[index] = t.chips[index].on
+	}
+	defer func() {
+		// a second class turned on takes the place of the first
+		for index := range classChips {
+			if t.chips[index].on && !before[index] {
+				for other := range classChips {
+					t.chips[other].on = other == index
+				}
+			}
+		}
+	}()
 	free := gtx
 	free.Constraints = layout.Constraints{Max: image.Pt(width, gtx.Constraints.Max.Y)}
 	chips, chipsDims := rec(free, func(gtx layout.Context) layout.Dimensions {
@@ -315,23 +365,26 @@ func (t *catalogueTab) filters(gtx layout.Context, th *theme.Theme) int {
 
 // columns are where a model row sets its figures, from the right edge in.
 type columns struct {
-	wide                                            bool
-	name, context, tools, vision, reason, tier, end int
+	wide                                   bool
+	name, context, class, tools, tier, end int
+	// toolsEnd is where the tools cell, its Test button last, ends
+	toolsEnd int
 }
 
 func modelColumns(gtx layout.Context, width int) columns {
 	pad := gtx.Dp(13)
-	c := columns{wide: width >= gtx.Dp(700), name: gtx.Dp(44), end: width - pad}
+	c := columns{wide: width >= gtx.Dp(760), name: gtx.Dp(44), end: width - pad}
+	c.toolsEnd = c.end
 	if !c.wide {
-		c.context = c.end - gtx.Dp(52)
-		c.tools = c.context - gtx.Dp(164)
+		c.tools = c.end - gtx.Dp(230)
+		c.class = c.tools - gtx.Dp(96)
 		return c
 	}
 	c.tier = c.end - gtx.Dp(52)
-	c.reason = c.tier - gtx.Dp(92)
-	c.vision = c.reason - gtx.Dp(64)
-	c.tools = c.vision - gtx.Dp(60)
-	c.context = c.tools - gtx.Dp(76)
+	c.toolsEnd = c.tier - gtx.Dp(16)
+	c.tools = c.toolsEnd - gtx.Dp(250)
+	c.class = c.tools - gtx.Dp(100)
+	c.context = c.class - gtx.Dp(76)
 	return c
 }
 
@@ -358,9 +411,10 @@ func (t *catalogueTab) table(gtx layout.Context, env *pages.Env, d *data) layout
 	} else {
 		label(cols.name, i18n.T("Models"))
 	}
+	label(cols.class, i18n.T("Class"))
+	label(cols.tools, i18n.T("Tools"))
 	if cols.wide {
 		label(cols.context, i18n.T("Context"))
-		label(cols.tools, i18n.T("Can"))
 		label(cols.tier, i18n.T("Tier"))
 	}
 	hair(gtx, th, image.Rect(0, head-px(gtx), size.X, head))
@@ -406,7 +460,7 @@ func (t *catalogueTab) table(gtx layout.Context, env *pages.Env, d *data) layout
 			if lockedKey[m.Provider] {
 				reason = ""
 			}
-			return t.row(gtx, th, cols, m, reason)
+			return t.row(gtx, th, env.Now(), cols, m, reason)
 		})
 		t.rail.Layout(gtx, th, &t.list, t.total)
 		return layout.Dimensions{Size: gtx.Constraints.Max}
@@ -430,7 +484,7 @@ func contextWords(n int) string {
 	return widgets.Compact(float64(n))
 }
 
-func (t *catalogueTab) row(gtx layout.Context, th *theme.Theme, cols columns, m wire.Model, reason string) layout.Dimensions {
+func (t *catalogueTab) row(gtx layout.Context, th *theme.Theme, now time.Time, cols columns, m wire.Model, reason string) layout.Dimensions {
 	width := gtx.Constraints.Max.X
 	state := t.star(m.ID)
 	nameInk, quiet := th.R.Fg, th.R.Fg2
@@ -439,7 +493,7 @@ func (t *catalogueTab) row(gtx layout.Context, th *theme.Theme, cols columns, m 
 	}
 	end := cols.context
 	if !cols.wide {
-		end = cols.tools
+		end = cols.class
 	}
 	room := gtx
 	room.Constraints = layout.Constraints{Max: image.Pt(max(0, end-cols.name-gtx.Dp(13)), gtx.Constraints.Max.Y)}
@@ -456,7 +510,7 @@ func (t *catalogueTab) row(gtx layout.Context, th *theme.Theme, cols columns, m 
 				}
 				return layout.Dimensions{Size: image.Pt(gtx.Constraints.Max.X, nameDims.Size.Y)}
 			},
-			func(gtx layout.Context) layout.Dimensions { return line(gtx, th, th.T.Mono, quiet, m.ID) },
+			func(gtx layout.Context) layout.Dimensions { return line(gtx, th, th.T.Mono, quiet, modelFacts(m)) },
 			func(gtx layout.Context) layout.Dimensions {
 				if reason == "" {
 					return layout.Dimensions{}
@@ -488,28 +542,200 @@ func (t *catalogueTab) row(gtx layout.Context, th *theme.Theme, cols columns, m 
 		call, dims := rec(gtx, func(gtx layout.Context) layout.Dimensions { return line(gtx, th, th.T.Mono, quiet, text) })
 		at(gtx, image.Pt(x, (first-dims.Size.Y)/2), call)
 	}
-	can := func(has bool, word string) string {
-		if has {
-			return word
-		}
-		return ""
-	}
 	if cols.wide {
 		figure(cols.context, contextWords(m.Context))
-		figure(cols.tools, can(m.Tools, i18n.T("tools")))
-		figure(cols.vision, can(m.Vision, i18n.T("vision")))
-		figure(cols.reason, can(m.Reasoning, i18n.T("reasoning")))
 		figure(cols.tier, m.Tier)
-	} else {
-		var words []string
-		for _, word := range []string{can(m.Tools, i18n.T("tools")), can(m.Vision, i18n.T("vision")), can(m.Reasoning, i18n.T("reasoning"))} {
-			if word != "" {
-				words = append(words, word)
-			}
-		}
-		figure(cols.tools, strings.Join(words, " "))
-		figure(cols.context, contextWords(m.Context))
 	}
+	state.class.Kind, state.class.Small, state.class.Label = kit.PlaqueTonal, true, classWord(m.Class)
+	classCall, classDims := rec(free, func(gtx layout.Context) layout.Dimensions { return state.class.Layout(gtx, th) })
+	at(gtx, image.Pt(cols.class, (first-classDims.Size.Y)/2), classCall)
+
+	state.test.Kind, state.test.Small, state.test.Label, state.test.Busy = kit.PlaqueQuiet, true, i18n.T("Test"), state.testing
+	testCall, testDims := rec(free, func(gtx layout.Context) layout.Dimensions { return state.test.Layout(gtx, th) })
+	toolsRoom := gtx
+	toolsRoom.Constraints = layout.Constraints{Max: image.Pt(max(0, cols.toolsEnd-cols.tools-testDims.Size.X-gtx.Dp(8)), gtx.Constraints.Max.Y)}
+	words, ink := toolsWords(m, state, now), quiet
+	if state.testErr != "" {
+		ink = th.R.Stone(palette.Attention)
+	}
+	toolsCall, toolsDims := rec(toolsRoom, func(gtx layout.Context) layout.Dimensions { return wrap(gtx, th, th.T.Caption, ink, words) })
+	at(gtx, image.Pt(cols.tools, (first-toolsDims.Size.Y)/2), toolsCall)
+	named(gtx, image.Rect(cols.tools, 0, cols.tools+toolsDims.Size.X, first), i18n.Tf("Tools of %s", m.Name), words)
+	at(gtx, image.Pt(cols.toolsEnd-testDims.Size.X, (first-testDims.Size.Y)/2), testCall)
 	hair(gtx, th, image.Rect(0, height-px(gtx), width, height))
 	return layout.Dimensions{Size: image.Pt(width, height)}
+}
+
+// modelFacts is a model's id and what it can do beside tools.
+func modelFacts(m wire.Model) string {
+	facts := m.ID
+	if m.Vision {
+		facts += " · " + i18n.T("vision")
+	}
+	if m.Reasoning {
+		facts += " · " + i18n.T("reasoning")
+	}
+	return facts
+}
+
+// classByWords says what decided a model's class.
+func classByWords(by string) string {
+	switch by {
+	case "setting":
+		return i18n.T("set by you")
+	case "size":
+		return i18n.T("by its size")
+	case "listing":
+		return i18n.T("by its listing")
+	case "name":
+		return i18n.T("by its name")
+	}
+	return i18n.T("standard as nothing said otherwise")
+}
+
+// toolsWords says whether a model calls tools and who said so, or how the
+// test the reader ran came out.
+func toolsWords(m wire.Model, state *starState, now time.Time) string {
+	switch r := state.tested; {
+	case state.testErr != "":
+		return state.testErr
+	case r != nil && r.Error != "":
+		return r.Error
+	case r != nil && r.Tools:
+		return i18n.Tf("Called the tool in %s ms", count(int64(r.Ms)))
+	case r != nil:
+		return i18n.Tf("Did not call the tool (%s ms)", count(int64(r.Ms)))
+	case !m.ToolsKnown:
+		return i18n.T("Not known yet")
+	}
+	by := map[string]string{
+		"setting": i18n.T("set by you"), "listing": i18n.T("its listing says"), "server": i18n.T("its server says"),
+		"test": i18n.Tf("tested %s", clock(m.ToolsTested, now)),
+	}[m.ToolsBy]
+	if m.Tools {
+		return i18n.Tf("Calls tools, %s", by)
+	}
+	return i18n.Tf("No tools, %s", by)
+}
+
+// testTools sends one request with a dummy tool to the model.
+func (t *catalogueTab) testTools(env *pages.Env, id string, state *starState) {
+	state.testing, state.tested, state.testErr = true, nil, ""
+	gen := t.gen
+	env.Conn.GateModelTestTools(id, func(result wire.GateToolsTestResult, err error) {
+		state.testing = false
+		if err != nil {
+			state.testErr = sentence(err)
+			return
+		}
+		state.tested = &result
+		if gen == t.gen && result.Tested {
+			// the list is read again so the model shows what it now says of tools
+			t.want = "again"
+		}
+	})
+}
+
+// replace puts a model the daemon answered with in place of its row.
+func (t *catalogueTab) replace(m wire.Model) {
+	for _, page := range t.pages {
+		for index := range page {
+			if page[index].ID == m.ID {
+				favourite := page[index].Favourite
+				page[index] = m
+				page[index].Favourite = favourite
+			}
+		}
+	}
+}
+
+// modelDialog sets a model's class and whether it calls tools.
+type modelDialog struct {
+	dialog kit.Dialog
+	model  wire.Model
+	class  kit.Segmented
+	tools  kit.Segmented
+	cancel kit.Plaque
+	save   kit.Plaque
+	busy   bool
+	err    string
+	done   *wire.Model
+}
+
+var (
+	classSettings = []string{"", wire.ClassLight, wire.ClassStandard, wire.ClassStrong}
+	toolsSettings = []string{"", "yes", "no"}
+)
+
+func (m *modelDialog) open(gtx layout.Context, model wire.Model, opener any, from *widgets.Anchor) {
+	m.model, m.err, m.busy = model, "", false
+	m.class.Selected, m.tools.Selected = 0, 0
+	if model.ClassBy == "setting" {
+		m.class.Selected = max(0, slices.Index(classSettings, model.Class))
+	}
+	if model.ToolsBy == "setting" {
+		m.tools.Selected = 2
+		if model.Tools {
+			m.tools.Selected = 1
+		}
+	}
+	m.dialog.Open, m.dialog.Opener = true, opener
+	widgets.Grow(gtx, &m.dialog, from)
+	gtx.Execute(layoutAgain)
+}
+
+// saved reports once the model a save answered with.
+func (m *modelDialog) saved() (wire.Model, bool) {
+	if m.done == nil {
+		return wire.Model{}, false
+	}
+	done := *m.done
+	m.done = nil
+	return done, true
+}
+
+func (m *modelDialog) Layout(gtx layout.Context, env *pages.Env) {
+	th := env.Th
+	if m.cancel.Clicked(gtx) {
+		m.dialog.Dismiss(gtx)
+	}
+	if m.save.Clicked(gtx) && m.dialog.Open && !m.busy {
+		m.busy, m.err = true, ""
+		args := wire.GateModelSetArgs{ID: m.model.ID, Class: classSettings[m.class.Selected], Tools: toolsSettings[m.tools.Selected]}
+		conn.Call(env.Conn, wire.OpGateModelSet, args, func(saved wire.Model, err error) {
+			m.busy = false
+			if err != nil {
+				m.err = sentence(err)
+				return
+			}
+			m.done, m.dialog.Open = &saved, false
+		})
+	}
+	env.Dialog(func(gtx layout.Context) layout.Dimensions {
+		m.class.Labels = []string{i18n.T("Automatic"), i18n.T("Light"), i18n.T("Standard"), i18n.T("Strong")}
+		m.tools.Labels = []string{i18n.T("Automatic"), i18n.T("Yes"), i18n.T("No")}
+		m.cancel.Kind, m.cancel.Label = kit.PlaqueQuiet, i18n.T("Cancel")
+		m.save.Kind, m.save.Label, m.save.Busy = kit.PlaqueGold, i18n.T("Save"), m.busy
+		automatic := i18n.Tf("Automatic is %s, %s.", strings.ToLower(classWord(m.model.Class)), classByWords(m.model.ClassBy))
+		if m.model.ClassBy == "setting" {
+			automatic = i18n.T("Automatic lets Oni judge the class by the model's size, listing or name.")
+		}
+		return m.dialog.Layout(gtx, th, m.model.Name,
+			func(gtx layout.Context) layout.Dimensions {
+				return dialogBody(gtx, th,
+					func(gtx layout.Context) layout.Dimensions {
+						return wrap(gtx, th, th.T.Body, th.R.Fg2, i18n.T("Routing sends a request to a model of the class it needs: light for small chores, strong for hard work."))
+					},
+					func(gtx layout.Context) layout.Dimensions { return caps(gtx, th, th.R.Fg2, i18n.T("Class")) },
+					func(gtx layout.Context) layout.Dimensions { return m.class.Layout(gtx, th) },
+					func(gtx layout.Context) layout.Dimensions { return wrap(gtx, th, th.T.Caption, th.R.Fg2, automatic) },
+					func(gtx layout.Context) layout.Dimensions { return caps(gtx, th, th.R.Fg2, i18n.T("Calls tools")) },
+					func(gtx layout.Context) layout.Dimensions { return m.tools.Layout(gtx, th) },
+					func(gtx layout.Context) layout.Dimensions { return problem(gtx, th, m.err) },
+				)
+			},
+			func(gtx layout.Context) layout.Dimensions { return m.cancel.Layout(gtx, th) },
+			func(gtx layout.Context) layout.Dimensions { return widgets.Action(gtx, th, &m.save) },
+		)
+	})
 }

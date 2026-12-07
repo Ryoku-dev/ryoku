@@ -106,6 +106,9 @@ type SessionListResult struct {
 type SessionNewParams struct {
 	Kind SessionKind `json:"kind"`
 	Cwd  string      `json:"cwd,omitempty"`
+	// Harness is the Oni harness a chat on onid runs on; empty takes the one
+	// selected in Oni. The preview daemon ignores it.
+	Harness string `json:"harness,omitempty"`
 	// Model is a route or provider/model; empty follows the settings (Ask's
 	// model, else agent.model). Options are that model's knobs by
 	// SessionOption ID, such as how hard to think; empty keeps the settings'

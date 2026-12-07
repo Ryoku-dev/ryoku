@@ -39,13 +39,13 @@ type usage struct {
 
 var flows = []flow{
 	{"claude", "claude", "anthropic", "claude-sonnet-4-5", "anthropic", "claude-sonnet-4-5", "Passed through to the harness's own provider.", 18, 22000, 1200, .85, true},
-	{"claude", "claude", "anthropic", "claude-haiku-4-5", "cerebras", "gpt-oss-120b", "First model of the fast route that can answer.", 10, 5200, 420, 0, false},
-	{"omp", "omp", "responses", "oni/smart", "anthropic", "claude-sonnet-4-5", "First model of the smart route that can answer.", 9, 14000, 900, .7, false},
-	{"omp", "omp", "responses", "oni/fast", "cerebras", "qwen-3-coder-480b", "First model of the fast route that can answer.", 14, 6000, 500, 0, false},
-	{"omp", "omp", "responses", "oni/fast", "groq", "llama-3.3-70b-versatile", "This conversation keeps its model for 30 minutes.", 5, 4800, 380, 0, false},
-	{"omp", "omp", "responses", "oni/local", "ollama-local", "qwen2.5-coder:14b", "Only models on this machine may answer the local route.", 3, 3200, 300, 0, false},
+	{"claude", "claude", "anthropic", "claude-haiku-4-5", "cerebras", "llama3.1-8b", "light by rules (the harness asked for claude-haiku-4-5); first light model of the fast route", 10, 5200, 420, 0, false},
+	{"omp", "omp", "responses", "oni/smart", "openrouter", "anthropic/claude-sonnet-4.5", "strong by route smart; first strong model of the smart route", 9, 14000, 900, .7, false},
+	{"omp", "omp", "responses", "oni/auto", "cerebras", "gpt-oss-120b", "standard by decider:local Julia-1-Q8_0 (difficulty 2.2 of 4); first standard model in use", 14, 6000, 500, 0, false},
+	{"omp", "omp", "responses", "oni/auto", "groq", "llama-3.3-70b-versatile", "This conversation keeps its model for 30 minutes.", 5, 4800, 380, 0, false},
+	{"omp", "omp", "responses", "oni/local", "llamacpp", "qwen2.5-coder-7b-instruct-q4_k_m", "Only models on this machine may answer the local route.", 3, 3200, 300, 0, false},
 	{"zed", "", "chat", "openrouter/qwen/qwen3-coder", "openrouter", "qwen/qwen3-coder", "The client named this model.", 4, 7400, 640, .3, false},
-	{"zed", "", "chat", "google/gemini-2.5-flash", "google", "gemini-2.5-flash", "The client named this model.", 3, 3900, 310, 0, false},
+	{"zed", "", "chat", "oni/auto", "lab-box", "devstral-small-24b", "standard by rules (code, system or tool work); first standard model in use", 3, 3900, 310, 0, false},
 }
 
 // rhythm is the share of a peak hour each hour of the day carries: quiet at

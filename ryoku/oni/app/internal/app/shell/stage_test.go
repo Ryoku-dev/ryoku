@@ -88,6 +88,8 @@ func openStage(t *testing.T, size image.Point, moving bool, demoOptions ...Optio
 	}
 	// the Oni area runs on Oni's demo, so no stage reaches for a real onid; the demo moves the runtime directory for the process, and the setting above puts it back
 	options.Demo = true
+	// Ask and Agents stay on the preview daemon, whose features most stages exercise, unless a stage asks for Oni's chats
+	options.PreviewChats = !options.liveChats
 	t.Setenv("WAYLAND_DISPLAY", "")
 	// the stage's own desktop asks for the reduced motion a still stage runs in, as the theme takes it from the desktop; LITHIC_DESIGN still picks the design
 	if !moving {

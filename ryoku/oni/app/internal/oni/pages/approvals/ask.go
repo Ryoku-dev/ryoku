@@ -83,6 +83,10 @@ func (a *ask) layout(gtx layout.Context, th *theme.Theme, zone *time.Location, m
 	rowGap := gtx.Dp(th.Sp.S3)
 	approval := a.approval
 	risk, notes := riskWords(approval)
+	if approval.Kind == "agent" && approval.Risk != "high" {
+		// the harness's own command is not one Oni's names can judge
+		risk = i18n.T("Oni does not judge a harness's own commands.")
+	}
 	tone := palette.Idle
 	if approval.Risk == "high" {
 		tone = palette.Attention
@@ -101,6 +105,21 @@ func (a *ask) layout(gtx layout.Context, th *theme.Theme, zone *time.Location, m
 	})
 	place(gtx, image.Pt(width-whenDims.Size.X, y+(gtx.Sp(th.T.Row.Line)-whenDims.Size.Y)/2), when)
 	y += titleDims.Size.Y + rowGap
+
+	kind := kindOf(approval)
+	steps := []string(nil)
+	if kind == kindPlan {
+		steps, notes = splitSteps(notes)
+	}
+	if kind != kindPlain {
+		notes = append([]string{kindNote(kind, asker)}, notes...)
+		y += put(gtx, image.Pt(0, y), func(gtx layout.Context) layout.Dimensions {
+			gtx.Constraints.Max.X = width
+			return labelled(gtx, th, gutter, i18n.T("Kind"), gtx.Sp(th.T.Label.Line), func(gtx layout.Context) layout.Dimensions {
+				return line(gtx, th, th.T.Label, th.R.Fg, kindWords(kind))
+			})
+		}).Size.Y + rowGap
+	}
 
 	y += put(gtx, image.Pt(0, y), func(gtx layout.Context) layout.Dimensions {
 		gtx.Constraints.Max.X = width
@@ -124,6 +143,19 @@ func (a *ask) layout(gtx layout.Context, th *theme.Theme, zone *time.Location, m
 			return a.subject.layout(gtx, th, approval.Subject, tone)
 		})
 	}).Size.Y + rowGap
+
+	if len(steps) > 0 {
+		y += put(gtx, image.Pt(0, y), func(gtx layout.Context) layout.Dimensions {
+			gtx.Constraints.Max.X = width
+			return labelled(gtx, th, gutter, i18n.T("Steps"), gtx.Sp(th.T.Detail.Line), func(gtx layout.Context) layout.Dimensions {
+				parts := make([]layout.Widget, len(steps))
+				for i, step := range steps {
+					parts[i] = func(gtx layout.Context) layout.Dimensions { return prose(gtx, th, th.T.Detail, th.R.Fg, step) }
+				}
+				return stack(gtx, gtx.Dp(th.Sp.S1), parts...)
+			})
+		}).Size.Y + rowGap
+	}
 
 	y += put(gtx, image.Pt(0, y), func(gtx layout.Context) layout.Dimensions {
 		gtx.Constraints.Max.X = width

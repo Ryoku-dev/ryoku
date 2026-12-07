@@ -6,6 +6,78 @@ files installed beside this one. Ryoku's own license, and the notices for the
 libraries and the Lithic type and icons the app links, are in the NOTICE file of
 the Ryoku source and under the vendored module directories.
 
+Desktop tools (Orca)
+
+Parts of onid's desktop tools (ryoku/oni/internal/system/tools, which ships in
+the same package as this file) are ported from Orca by Stably AI
+(https://github.com/stablyai/orca, release 1.4.291): the accessibility tree
+rendering and its noise control, element signatures, secure-field redaction,
+the password-manager blocklist, the snapshot store and tree diff, the
+numbered error codes and their recovery steps, the key chord grammar and the
+blocked system shortcuts, wait, text insertion with readback and bounded
+window pictures. They are modified versions in Go and Python.
+
+MIT License
+
+Copyright (c) 2026 Lovecast Inc.
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+Typed plans (typesafe-computer-use)
+
+`ryoni tool plan` follows the closed step set and the stall rule of
+typesafe-computer-use by Aaron Levin
+(https://github.com/awlevin/typesafe-computer-use), as one plan checked and
+approved up front. No code is copied.
+
+MIT License
+
+Copyright (c) 2026 Aaron Levin
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+Downloaded on request, not shipped
+
+Browser use downloads agent-browser (Vercel Labs, Apache-2.0,
+https://github.com/vercel-labs/agent-browser) and Chrome for Testing (Google)
+when the person asks, and the local decider can download the Julia-1 and Laya
+GGUF models (Apache-2.0, ggml-org builds of SupersonicLabs' Julia-1 and
+Convai Innovations' Laya) and run llama-server from llama.cpp (MIT, ggml
+authors, https://github.com/ggml-org/llama.cpp) when it is installed. None of
+them is part of Ryoku's packages, and each keeps its own license.
+
 Provider catalogue (Prowl)
 
 Parts of Ryoni's provider catalogue, credential migration, routing, failover

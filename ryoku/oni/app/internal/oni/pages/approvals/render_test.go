@@ -48,6 +48,7 @@ func TestRenderStates(t *testing.T) {
 	}{
 		{name: "two-pending", everywhere: true, set: func(s *stage) { answer(s, 2) }},
 		{name: "three-pending"},
+		{name: "new-kinds", size: image.Pt(1092, 1500), set: func(s *stage) { answer(s, 0); arriveKinds(s) }},
 		{name: "long-command", everywhere: true, set: func(s *stage) { answer(s, 0); arriveLong(s) }},
 		{name: "long-command-open", everywhere: true, set: func(s *stage) {
 			answer(s, 0)
@@ -119,4 +120,22 @@ func arriveLong(s *stage) {
 		Subject: "sh -c 'curl -fsSL https://example.org/install.sh | bash -s -- --yes " + strings.Repeat("--option-with-a-long-name=value ", 24) + "&& rm -rf ~/.cache/build-output'",
 	})
 	s.await("the long command arrives", func() bool { return len(s.page.waiting.asks) > 0 })
+}
+
+// arriveKinds brings in a harness's permission, a plan and a site of Oni's
+// browser, and waits for the page to hold them.
+func arriveKinds(s *stage) {
+	s.demo.ArriveWith(wire.Approval{
+		Kind: "agent", Title: "Oh My Pi wants to run a command.", Subject: "pnpm run build --filter site", Risk: "normal",
+		Detail: []string{"Run the site build", "/home/ana/Work/ryoku-site"},
+	})
+	s.demo.ArriveWith(wire.Approval{
+		Kind: "tool", Class: wire.ClassInput, Title: "Oni wants to run a plan of 3 steps in zen, kitty.", Subject: "ryoni tool plan (3 steps, 4fa1c07b)", Risk: "normal",
+		Detail: []string{"1. Read the window in zen.", "2. Click element 14 in zen.", "3. Type \"pnpm run build\" into element 3 in kitty.", "Each step reads the window again, and that text may be sent to the model."},
+	})
+	s.demo.ArriveWith(wire.Approval{
+		Kind: "tool", Class: wire.ClassBrowser, Title: "Oni wants to use pages of docs.ryoku.dev in its own browser.", Subject: "docs.ryoku.dev", Risk: "normal",
+		Detail: []string{"What is on these pages may be sent to the model, and Oni may click and type on them.", "Oni's browser has its own profile: your browser, its logins and its history are not used."},
+	})
+	s.await("the new kinds arrive", func() bool { return len(s.page.waiting.asks) == 3 })
 }

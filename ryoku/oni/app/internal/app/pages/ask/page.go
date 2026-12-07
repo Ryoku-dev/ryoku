@@ -29,12 +29,15 @@ type Page struct {
 	// what was typed in a conversation and not sent, kept while another one is open
 	drafts map[string]chat.Draft
 
-	list        look.SideList
-	rowMenu     kit.Menu
-	header      look.PaneHeader
-	view        chat.View
-	composer    chat.Composer
-	route       look.Select
+	list     look.SideList
+	rowMenu  kit.Menu
+	header   look.PaneHeader
+	view     chat.View
+	composer chat.Composer
+	route    look.Select
+	// the harness and model a new chat on Oni starts with
+	harness     env.HarnessPick
+	draftChat   string
 	approvals   env.Approvals
 	rise        look.Rise
 	travel      anim.Tween
@@ -120,6 +123,11 @@ func (p *Page) start(e *env.Env, submission chat.Submission) {
 		Mode:      p.approvals.Value("", settings.Approvals),
 		Temporary: p.temporary.On, Memory: memoryValue(p.memory.draft, p.temporary.On),
 	}
+	// a chat on Oni runs on the picked harness and takes its model at once
+	chatting := e.Snapshot().ChatsLive
+	if chatting {
+		params.Harness, params.Model, params.Memory = p.harness.Value(e), p.draftChat, ""
+	}
 	// the next new conversation is an ordinary one again
 	p.temporary.On = false
 	e.Call(protocol.MSessionNew, params, &info, func(err error) {
@@ -132,7 +140,7 @@ func (p *Page) start(e *env.Env, submission chat.Submission) {
 		p.selected = info.ID
 		e.Attach(info.ID, func(error) {})
 		e.Navigate(protocol.TabAsk, info.ID)
-		if !pinned(params.Model) {
+		if chatting || !pinned(params.Model) {
 			e.Submit(info.ID, false, submission)
 			return
 		}

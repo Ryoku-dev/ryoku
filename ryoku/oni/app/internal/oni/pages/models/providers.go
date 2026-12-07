@@ -69,7 +69,7 @@ type providersTab struct {
 func (t *providersTab) open(rest string) { t.deep, t.deeper = rest, true }
 
 func (t *providersTab) action() *kit.Plaque {
-	t.add.Kind, t.add.Small, t.add.Icon, t.add.Label = kit.PlaqueTonal, true, iconAdd, i18n.T("Add a provider")
+	t.add.Kind, t.add.Small, t.add.Icon, t.add.Label = kit.PlaqueTonal, true, iconAdd, i18n.T("Add an endpoint or server")
 	return &t.add.Plaque
 }
 
@@ -142,9 +142,9 @@ func protocolName(protocol string) string {
 }
 
 // providerGroup is where a provider stands in the list: the ones that are
-// on first, then the servers found on this machine, then the rest by what
-// it takes to try them. A server of this machine that does not answer is
-// last: there is nothing to turn on yet.
+// on first, then the servers found on this machine, then the endpoints that
+// are off, and last the servers that do not answer: there is nothing to
+// turn on yet.
 func providerGroup(p wire.Provider) int {
 	switch {
 	case p.Enabled:
@@ -152,22 +152,13 @@ func providerGroup(p wire.Provider) int {
 	case p.Kind == kindLocal && p.Health == healthFound:
 		return 1
 	case p.Kind == kindLocal:
-		return 6
-	case p.Tier == "free" && p.Keyless:
-		return 2
-	case p.Tier == "free":
 		return 3
-	case p.Tier == "credits":
-		return 4
 	}
-	return 5
+	return 2
 }
 
 func groupName(group int) string {
-	return []string{
-		i18n.T("On"), i18n.T("Found on this machine"), i18n.T("Free, no key needed"),
-		i18n.T("Free with a key"), i18n.T("Credits"), i18n.T("Paid"), i18n.T("Not found on this machine"),
-	}[group]
+	return []string{i18n.T("On"), i18n.T("Found on this machine"), i18n.T("Off"), i18n.T("Not found on this machine")}[group]
 }
 
 // needsKey reports a provider that cannot be turned on before Kura holds
@@ -214,16 +205,15 @@ func (t *providersTab) Layout(gtx layout.Context, env *pages.Env, d *data) layou
 	}
 
 	query := strings.ToLower(strings.TrimSpace(t.search.Text()))
-	on, free, keyless := 0, 0, 0
+	on, custom, local := 0, 0, 0
 	for _, p := range d.providers.items {
 		if p.Enabled {
 			on++
 		}
-		if p.Tier == "free" || p.Kind == kindLocal {
-			free++
-		}
-		if p.Keyless || p.Kind == kindLocal {
-			keyless++
+		if p.Kind == kindLocal {
+			local++
+		} else {
+			custom++
 		}
 	}
 	t.shown = t.shown[:0]
@@ -237,11 +227,11 @@ func (t *providersTab) Layout(gtx layout.Context, env *pages.Env, d *data) layou
 				continue
 			}
 		case 2:
-			if p.Tier != "free" && p.Kind != kindLocal {
+			if p.Kind == kindLocal {
 				continue
 			}
 		case 3:
-			if !p.Keyless && p.Kind != kindLocal {
+			if p.Kind != kindLocal {
 				continue
 			}
 		}
@@ -284,7 +274,7 @@ func (t *providersTab) Layout(gtx layout.Context, env *pages.Env, d *data) layou
 	sized(gtx, image.Rect(0, top, size.X, size.Y), func(gtx layout.Context) layout.Dimensions {
 		return t.split.Layout(gtx, th, i18n.T("All providers"),
 			func(gtx layout.Context) layout.Dimensions {
-				return t.listPane(gtx, env, at, []int{len(d.providers.items), on, free, keyless})
+				return t.listPane(gtx, env, at, []int{len(d.providers.items), on, custom, local})
 			},
 			func(gtx layout.Context) layout.Dimensions {
 				p, ok := d.provider(t.selected)
@@ -305,7 +295,7 @@ func (t *providersTab) listPane(gtx layout.Context, env *pages.Env, selected int
 	th := env.Th
 	size := gtx.Constraints.Max
 	t.search.Placeholder, t.search.Hint = i18n.T("Find a provider"), "Ctrl F"
-	t.filter.Labels = []string{i18n.T("All"), i18n.T("On"), i18n.T("Free"), i18n.T("No key")}
+	t.filter.Labels = []string{i18n.T("All"), i18n.T("On"), i18n.T("Endpoints"), i18n.T("llama.cpp")}
 	t.filter.Counts = counts
 	if size.X < gtx.Dp(300) {
 		// a narrow pane has room for the four names, not for their counts too
@@ -337,7 +327,7 @@ func (t *providersTab) listPane(gtx layout.Context, env *pages.Env, selected int
 	rows := image.Rect(0, y, size.X, size.Y)
 	if len(t.shown) == 0 {
 		return sized(gtx, image.Rect(0, y+gtx.Dp(th.Sp.S3), size.X, size.Y), func(gtx layout.Context) layout.Dimensions {
-			return wrap(gtx, th, th.T.Detail, th.R.Fg2, i18n.T("No provider matches. Clear the search, or add a provider of your own."))
+			return wrap(gtx, th, th.T.Detail, th.R.Fg2, i18n.T("No provider matches. Clear the search, or add an endpoint or a llama.cpp server."))
 		})
 	}
 	if t.quick == nil {
@@ -396,9 +386,12 @@ func providerRow(gtx layout.Context, th *theme.Theme, p wire.Provider, chosen bo
 	text.Constraints = layout.Constraints{Max: image.Pt(max(0, size.X-2*pad-endDims.Size.X-gtx.Dp(th.Sp.S2)), size.Y)}
 	titleCall, titleDims := rec(text, func(gtx layout.Context) layout.Dimensions { return line(gtx, th, th.T.Label, titleInk, p.Name) })
 	facts := p.Tier + " · " + p.Protocol + " · " + modelsWord(p.Models)
-	if p.Health == healthFound {
-		// the button takes the place of the state, so a found server says so in its facts
-		facts = i18n.T("found running") + " · " + modelsWord(p.Models)
+	if p.Kind == kindLocal {
+		reach := i18n.T("not reachable")
+		if p.Health == healthFound || p.Health != healthOff && p.Health != healthStopped {
+			reach = i18n.T("reachable")
+		}
+		facts = "llama.cpp · " + reach + " · " + modelsWord(p.Models)
 	}
 	factsCall, factsDims := rec(text, func(gtx layout.Context) layout.Dimensions { return line(gtx, th, th.T.Mono, quietInk, facts) })
 	top := (size.Y - titleDims.Size.Y - gtx.Dp(2) - factsDims.Size.Y) / 2

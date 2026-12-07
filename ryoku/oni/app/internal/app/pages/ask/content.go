@@ -62,7 +62,9 @@ func (p *Page) layoutHeader(gtx layout.Context, e *env.Env, info protocol.Sessio
 		if info.Memory == protocol.MemoryNone {
 			content.Facts = append(content.Facts, look.HeaderFact{Text: i18n.T("No memory")})
 		}
-		content.Actions = []look.HeaderAction{{Icon: look.Icon.Agents, Description: i18n.T("Move to agent")}}
+		if info.Harness == "" {
+			content.Actions = []look.HeaderAction{{Icon: look.Icon.Agents, Description: i18n.T("Move to agent")}}
+		}
 		content.Menu = []kit.MenuItem{
 			{Icon: look.Icon.Rename, Label: i18n.T("Rename")},
 			{Divider: true},
@@ -282,20 +284,43 @@ func (p *Page) layoutComposer(gtx layout.Context, e *env.Env, attached state.Att
 	if current == "" {
 		current = settings.Model
 	}
-	routes, ids, selected := env.Models(e).Choices(current)
+	// while Oni answers a conversation is a chat on a harness: its models are the harness's
+	chatting := e.Snapshot().ChatsLive && (!open || attached.Info.Harness != "")
+	var routes []look.SelectOption
+	var ids []string
+	var selected int
+	if chatting {
+		var transcript *chat.Model
+		harness, picked := p.harness.Value(e), p.draftChat
+		if open {
+			transcript, harness, picked = attached.Model, attached.Info.Harness, attached.Info.Model
+		}
+		routes, ids, selected = env.ChatModelChoices(e, harness, transcript, picked)
+		if chats := e.Client.Chats(); chats != nil && !chats.History() && !temporary {
+			options.Placeholder = i18n.T("Oni keeps no chat transcripts now, so this chat is gone when Oni stops")
+		}
+	} else {
+		routes, ids, selected = env.Models(e).Choices(current)
+	}
 	p.route.Form, p.route.Label, p.route.Return, p.route.Searched = look.SelectQuiet, i18n.T("Model"), p.composer.FocusTag(), true
 	model := func(gtx layout.Context) layout.Dimensions {
 		dimensions := p.route.LayoutOptions(gtx, e.Theme, e.Overlays, routes, selected)
-		if p.route.Opened(e.Overlays) {
+		if p.route.Opened(e.Overlays) && !chatting {
 			p.limits.Show(e, gtx.Now)
 		}
 		return dimensions
 	}
-	options.Controls = []layout.Widget{model}
+	options.Controls = nil
+	if chatting && !open {
+		options.Controls = append(options.Controls, func(gtx layout.Context) layout.Dimensions {
+			return p.harness.Layout(gtx, e, p.composer.FocusTag())
+		})
+	}
+	options.Controls = append(options.Controls, model)
 	options.Controls = append(options.Controls, func(gtx layout.Context) layout.Dimensions {
 		return p.approvals.Layout(gtx, e, env.AskApprovals, p.selected, may, p.composer.FocusTag())
 	})
-	if memoryOn(e.Snapshot()) {
+	if memoryOn(e.Snapshot()) && !chatting {
 		options.Controls = append(options.Controls, func(gtx layout.Context) layout.Dimensions {
 			return p.memory.layout(gtx, e, remembers, temporary, locked, p.composer.FocusTag())
 		})
@@ -313,11 +338,14 @@ func (p *Page) layoutComposer(gtx layout.Context, e *env.Env, attached state.Att
 		}
 		e.SetApprovals(env.AskApprovals, value)
 	}
-	if index, changed := p.route.Changed(); changed && index >= 0 && index < len(ids) {
-		if open {
+	if index, changed := p.route.Changed(); changed && index >= 0 && index < len(ids) && !routes[index].Disabled {
+		switch {
+		case open:
 			params := protocol.SetModelParams{ID: p.selected, Model: ids[index]}
-			e.Call(protocol.MSessionSetModel, params, new(protocol.Empty), nil)
-		} else {
+			e.Call(protocol.MSessionSetModel, params, new(protocol.Empty), e.Report)
+		case chatting:
+			p.draftChat = ids[index]
+		default:
 			p.draftRoute = ids[index]
 		}
 	}

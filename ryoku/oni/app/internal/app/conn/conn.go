@@ -26,6 +26,8 @@ type Client struct {
 	wake    chan struct{}
 	watchMu sync.Mutex
 	watches map[string]int
+	// chats, when set, serves the session methods of onid's chats
+	chats *Chats
 }
 
 // NewOptions starts a client with caller-selected dial options for demos and tests.
@@ -66,6 +68,9 @@ func (c *Client) Connected() bool {
 // Call runs an RPC on the current connection. UI surfaces call it from a
 // worker goroutine so a daemon response can never block Gio's frame loop.
 func (c *Client) Call(ctx context.Context, method string, params, result any) error {
+	if chats := c.Chats(); chats != nil && chats.Serves(method, params) {
+		return chats.Call(ctx, method, params, result)
+	}
 	c.mu.RLock()
 	current := c.current
 	c.mu.RUnlock()
@@ -89,7 +94,24 @@ func (c *Client) GoCall(method string, params, result any, done func(error)) {
 
 // Attach opens a transcript and starts its stream.
 func (c *Client) Attach(ctx context.Context, id string) error {
+	if chats := c.Chats(); chats != nil && chats.Live() && c.store.IsChat(id) {
+		return chats.Attach(ctx, id)
+	}
 	return c.attachPages(ctx, c.Call, id, c.store.Open(id))
+}
+
+// SetChats hands the session methods of onid's chats to chats.
+func (c *Client) SetChats(chats *Chats) {
+	c.mu.Lock()
+	c.chats = chats
+	c.mu.Unlock()
+}
+
+// Chats is the link to onid's chats, nil when the window has none.
+func (c *Client) Chats() *Chats {
+	c.mu.RLock()
+	defer c.mu.RUnlock()
+	return c.chats
 }
 
 type caller func(ctx context.Context, method string, params, result any) error
@@ -210,6 +232,10 @@ func (c *Client) subscribe(connection *client.Conn) error {
 	}
 	c.store.ApplySnapshot(snapshot)
 	for id, since := range c.store.OpenSessions() {
+		// onid's chats are read again by their own link
+		if c.store.IsChat(id) {
+			continue
+		}
 		if err := c.attachPages(ctx, connection.Call, id, since); err != nil {
 			return err
 		}

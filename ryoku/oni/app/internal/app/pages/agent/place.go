@@ -26,7 +26,9 @@ type placement struct {
 	project, worktree           look.Select
 	projectIndex, worktreeIndex int
 	model                       env.ModelForm
-	primed                      bool
+	// harness is the plain list an agent chat on Oni picks its harness from
+	harness env.HarnessPick
+	primed  bool
 }
 
 func (place *placement) prime(e *env.Env) {
@@ -71,7 +73,14 @@ func (place *placement) worktreeLabels(snapshot state.Snapshot) []string {
 func (place *placement) controls(e *env.Env, home any) []layout.Widget {
 	place.model.Parts, place.model.Agents = env.ModelOptions|env.ModelPlan|env.ModelAsking, true
 	place.model.FollowAgent(e)
-	return place.model.Controls(e, home)
+	controls := place.model.Controls(e, home)
+	// a session in no project is a chat on Oni while Oni answers, so it picks its harness first
+	if place.chatting(e) {
+		controls = append([]layout.Widget{func(gtx layout.Context) layout.Dimensions {
+			return place.harness.Layout(gtx, e, home)
+		}}, controls...)
+	}
+	return controls
 }
 
 func (place *placement) update() {
@@ -89,6 +98,14 @@ type details struct {
 
 func (place *placement) params(e *env.Env, more details) (protocol.SessionNewParams, bool) {
 	snapshot := e.Snapshot()
+	if place.chatting(e) {
+		// the harness brings its own model: a chat on Oni takes the harness and the asking level
+		params := protocol.SessionNewParams{Kind: protocol.KindAgent, Harness: place.harness.Value(e), Mode: place.model.Approvals(), Origin: protocol.OriginApp, Cwd: strings.TrimSpace(more.folder)}
+		if params.Cwd == "" {
+			params.Cwd = paths.Home()
+		}
+		return params, true
+	}
 	if !place.model.Ready(e) {
 		return protocol.SessionNewParams{}, false
 	}
@@ -120,6 +137,12 @@ func (place *placement) params(e *env.Env, more details) (protocol.SessionNewPar
 		}
 	}
 	return params, true
+}
+
+// chatting reports whether a new session here is a chat on Oni: Oni
+// answers and no project binds it.
+func (place *placement) chatting(e *env.Env) bool {
+	return place.projectIndex == 0 && e.Snapshot().ChatsLive
 }
 
 // named from what the agent is asked to do so starting from the board needs no second step

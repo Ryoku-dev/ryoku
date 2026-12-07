@@ -441,6 +441,8 @@ func TestTheAddDialogRefusesWhatTheDaemonWould(t *testing.T) {
 	s.typeText("goose")
 	s.click("Codex", semantic.Button)
 	s.click("Advanced", semantic.Button)
+	// the Agent Client Protocol fields come first, so the recipe is below them in the dialog
+	s.wheel(image.Pt(s.size.X/2, s.size.Y/2), 400)
 	s.click("Arguments of a one-shot run", semantic.Editor)
 	s.typeText("run --json -")
 	s.click("Add the harness", semantic.Button)
