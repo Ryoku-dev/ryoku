@@ -95,9 +95,23 @@ fi
 #    72 chars or fewer, so the log and the generated release notes read at a
 #    glance. a brand-new branch has no remote base to bound the range and its
 #    history predates the rule, so it is skipped.
-while read -r _ local_sha _ remote_sha; do
+while read -r local_ref local_sha _ remote_sha; do
   [[ $local_sha == "$zero" ]] && continue
   [[ $remote_sha == "$zero" || -z $remote_sha ]] && continue
+  revisions=("$remote_sha..$local_sha")
+  # A topic can merge its published PR base while it is under review.
+  # GitHub CLI records an explicitly chosen base in branch.<name>.gh-merge-base.
+  if [[ $local_ref == HEAD ]]; then
+    local_ref=$(git symbolic-ref -q HEAD || true)
+  fi
+  if [[ $local_ref == refs/heads/* ]]; then
+    pr_base=$(git config --get "branch.${local_ref#refs/heads/}.gh-merge-base" || true)
+    if [[ -n $pr_base ]] && git check-ref-format "refs/heads/$pr_base"; then
+      if base_sha=$(git rev-parse --verify --quiet "refs/remotes/origin/$pr_base^{commit}"); then
+        revisions+=("^$base_sha")
+      fi
+    fi
+  fi
   while IFS= read -r subject; do
     case "$subject" in
       Revert\ *|fixup!\ *|squash!\ *) continue ;;
@@ -111,7 +125,7 @@ while read -r _ local_sha _ remote_sha; do
     if ((${#subject} > 72)); then
       fail "a pushed commit subject is ${#subject} chars (limit 72): $subject"
     fi
-  done < <(git log --no-merges --format='%s' "$remote_sha..$local_sha")
+  done < <(git log --no-merges --format='%s' "${revisions[@]}")
 done <"$push_updates"
 
 # 4. PKGBUILD dependency resolution. A depends/provides change that no longer
