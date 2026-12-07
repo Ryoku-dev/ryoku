@@ -134,15 +134,19 @@ func (s *server) handle(nc *net.UnixConn) {
 	s.d.count(&s.d.conns, 1)
 	defer s.d.count(&s.d.conns, -1)
 	wc := wire.NewConn(&writeDeadline{c: nc, limit: s.d.opts.WriteTimeout})
-	if wc.WriteReady() != nil {
-		return
-	}
+	// The process's place is taken before its ready byte, so a program
+	// that saw every earlier connection ready finds them all counted.
 	key := procKey{info.Pid, info.Start}
 	if !s.d.joinProc(key) {
-		refuse(wc, nc, "Oni already has 16 connections from this program, so it refused one more. Close one and try again.")
+		if wc.WriteReady() == nil {
+			refuse(wc, nc, "Oni already has 16 connections from this program, so it refused one more. Close one and try again.")
+		}
 		return
 	}
 	defer s.d.leaveProc(key)
+	if wc.WriteReady() != nil {
+		return
+	}
 	c := &conn{wc: wc, nc: nc, side: s.side, peer: info, isolated: shielded, app: app, via: via, idle: s.d.opts.ConnIdle,
 		owned: map[string]bool{}, joined: map[string]bool{}}
 	defer s.d.connEnded(c)

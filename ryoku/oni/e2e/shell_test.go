@@ -344,6 +344,24 @@ func (s *shell) handle(conn net.Conn, line []byte) bool {
 		s.mu.Lock()
 		s.notices = append(s.notices, append(json.RawMessage(nil), line...))
 		s.mu.Unlock()
+	case "wake":
+		// the earliest moment a bot needs onid; zero for none
+		var w struct {
+			At *int64 `json:"at"`
+		}
+		if json.Unmarshal(line, &w) != nil || w.At == nil || *w.At < 0 {
+			return false
+		}
+	case "triggers":
+		// what the bots' event schedules and webhooks ask the shell to watch
+		var tr struct {
+			Port   int               `json:"port"`
+			Hooks  []json.RawMessage `json:"hooks"`
+			Events []json.RawMessage `json:"events"`
+		}
+		if json.Unmarshal(line, &tr) != nil || tr.Port < 0 || tr.Port > 65535 || (len(tr.Hooks) > 0 && tr.Port == 0) {
+			return false
+		}
 	default:
 		return false
 	}
