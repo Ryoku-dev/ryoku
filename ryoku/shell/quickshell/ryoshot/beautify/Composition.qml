@@ -47,6 +47,7 @@ Item {
     height: comp.fullH
 
     readonly property string userName: Quickshell.env("USER") || "user"
+    readonly property var wm: B.watermark(comp.s, comp.userName)
 
     // two background plates: the front shows the current background; on the
     // stage a new one fades in over the old, which then hides (to nothing, the
@@ -194,7 +195,7 @@ Item {
         }
         Text {
             anchors.verticalCenter: parent.verticalCenter
-            text: "<b>" + comp.userName + "</b><font color=\"#f5b53f\">@RyokuArch</font>"
+            text: "<b>" + B.escapeRich(comp.wm.name) + "</b><font color=\"#f5b53f\">" + B.escapeRich(comp.wm.text) + "</font>"
             textFormat: Text.StyledText
             color: "#ffffff"
             font.family: Look.sans

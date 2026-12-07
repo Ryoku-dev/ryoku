@@ -58,6 +58,8 @@ Item {
     property real adjSat: B.defaults.adjSat
     property string ratioKey: B.defaults.ratioKey
     property bool watermark: B.defaults.watermark
+    property string watermarkName: B.defaults.watermarkName
+    property string watermarkText: B.defaults.watermarkText
     property bool hd: false
 
     readonly property var style: ({
@@ -67,7 +69,8 @@ Item {
         "borderW": studio.borderW, "borderColor": studio.borderColor.toString(),
         "shadowStrength": studio.shadowStrength, "shadowBlur": studio.shadowBlur, "shadowDist": studio.shadowDist,
         "shadowAngle": studio.shadowAngle, "adjBright": studio.adjBright, "adjContrast": studio.adjContrast,
-        "adjSat": studio.adjSat, "ratioKey": studio.ratioKey, "watermark": studio.watermark
+        "adjSat": studio.adjSat, "ratioKey": studio.ratioKey, "watermark": studio.watermark,
+        "watermarkName": studio.watermarkName, "watermarkText": studio.watermarkText
     })
 
     // ---- what the panel reads ----
@@ -109,6 +112,7 @@ Item {
     readonly property real fullH: studio.frameSize.h
 
     readonly property string userName: Quickshell.env("USER") || "user"
+    readonly property var wm: B.watermark(studio.style, studio.userName)
     readonly property string mark: UiPreferences.brandMark(brandAdapter.markText)
 
     // ---- the stage's state ----
@@ -244,6 +248,8 @@ Item {
             property real adjSat: 0
             property string ratioKey: "auto"
             property bool watermark: false
+            property string watermarkName: ""
+            property string watermarkText: "@ryoku.dev"
             property bool hd: false
         }
     }

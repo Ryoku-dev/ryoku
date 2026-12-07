@@ -6,19 +6,17 @@ dry=0
 if [[ ${1:-} == --dry-run ]]; then dry=1; shift; fi
 (($#)) || exit 0
 for app in "$@"; do
-  case "$app" in hyakki|valen|omp|claude-code|codex|pi|opencode) ;; *) printf 'Unknown optional app: %s\n' "$app" >&2; exit 2 ;; esac
+  case "$app" in valen|omp|claude-code|codex|pi|opencode) ;; *) printf 'Unknown optional app: %s\n' "$app" >&2; exit 2 ;; esac
 done
 for app in "$@"; do
   if (( dry )); then printf 'DRYRUN: install %s for the current user from its pinned upstream release\n' "$app"; continue; fi
   [[ $(id -u) != 0 ]] || { printf 'Optional apps must run as the target user, not root.\n' >&2; exit 1; }
   [[ $(uname -m) == x86_64 ]] || { printf 'Optional apps require x86_64.\n' >&2; exit 1; }
   data=${XDG_DATA_HOME:-$HOME/.local/share}
-  state=${XDG_STATE_HOME:-$HOME/.local/state}
   base=$data/ryoku/optional-apps
   bin=$HOME/.local/bin
   appdir=$base/$app
   case "$app" in
-    hyakki) url=https://github.com/Ryoku-dev/hyakki/releases/download/v0.2.0/Hyakki-x86_64.AppImage; sum=a2c699f59812dab1c12a70470f2087df9ac875541f8ff01d32aed7c5da5b2d5d; kind=image; command=; name=Hyakki; icon=applications-development ;;
     valen) url=https://github.com/dodo986/valen/releases/download/v1.0.0-alpha.27/Valen-1.0.0-alpha.27-x86_64.AppImage; sum=3f024e632b811903d1a64b283212599dc52eb31f962c683e8f317657bcbaf2aa; kind=image; command=; name=Valen; icon=multimedia-player ;;
     omp) url=https://github.com/can1357/oh-my-pi/releases/download/v19.4.1/omp-linux-x64; sum=475506912c5973958ceafb8ccfb1a52ef0208a46eb37daf74b726d7faad0a9cc; kind=binary; command=omp; executable=omp ;;
     claude-code) url=https://github.com/anthropics/claude-code/releases/download/v2.1.334/claude-linux-x64.tar.gz; sum=161135d81b11f9990c30b45f3d7875142000f712992c72c3718469b6f99488bc; kind=tar; command=claude; executable=claude ;;
@@ -32,12 +30,6 @@ for app in "$@"; do
       printf '%s is already installed by Ryoku.\n' "$app"
       continue
     elif [[ -z $command && -f $desktop_dir/ryoku-$app.desktop && -x $appdir/$app.AppImage ]]; then
-      if [[ $app == hyakki ]]; then
-        mkdir -p "$state/ryoku"
-        for marker in hyakki-retired hyakki-standalone; do
-          [[ -e $state/ryoku/$marker ]] || printf 'Standalone Hyakki selected; existing user data retained.\n' > "$state/ryoku/$marker"
-        done
-      fi
       printf '%s is already installed by Ryoku.\n' "$app"
       continue
     fi
@@ -79,12 +71,6 @@ for app in "$@"; do
     # Desktop Exec accepts quoted arguments; escape backslash and quote.
     escaped=${appdir//\\/\\\\}; escaped=${escaped//\"/\\\"}
     printf '[Desktop Entry]\nType=Application\nName=%s\nExec=env APPIMAGE_EXTRACT_AND_RUN=1 "%s/%s.AppImage"\nIcon=%s\nCategories=Utility;\nTerminal=false\n' "$name" "$escaped" "$app" "$icon" > "$desktop_dir/ryoku-$app.desktop"
-  fi
-  if [[ $app == hyakki ]]; then
-    mkdir -p "$state/ryoku"
-    for marker in hyakki-retired hyakki-standalone; do
-      [[ -e $state/ryoku/$marker ]] || printf 'Standalone Hyakki selected; existing user data retained.\n' > "$state/ryoku/$marker"
-    done
   fi
   printf '%s\n' "$app" > "$appdir/.ryoku-installed"
   rm -rf -- "$work"

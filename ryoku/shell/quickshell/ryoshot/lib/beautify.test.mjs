@@ -74,3 +74,13 @@ test("dragging past the edge adds image px at the shown scale, within 0..240", (
     assert.equal(B.dragPadding(90, -200, 0.5), 0);
     assert.equal(B.dragPadding(200, 100, 0.5), 240);
 });
+
+test("the watermark is the name then the text, the name falling back to the login", () => {
+    assert.deepEqual(B.watermark(B.complete({}), "nero"), { name: "nero", text: "@ryoku.dev" });
+    assert.deepEqual(B.watermark(B.complete({ watermarkName: "Ada", watermarkText: " · studio" }), "nero"),
+        { name: "Ada", text: " · studio" });
+});
+
+test("watermark text is escaped for a styled label", () => {
+    assert.equal(B.escapeRich("<a & b>"), "&lt;a &amp; b&gt;");
+});

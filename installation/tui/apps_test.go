@@ -52,7 +52,7 @@ func TestProductStepsExistInOrder(t *testing.T) {
 	}
 	m := newModel()
 	if m.picks["browser"] != "firefox" || m.picks["login-shell"] != "fish" ||
-		m.picks["file-manager"] != "nautilus" || m.picks["gaming"] != "0" || m.picks["hyakki"] != "" {
+		m.picks["file-manager"] != "nautilus" || m.picks["gaming"] != "0" {
 		t.Fatalf("product defaults = %#v", m.picks)
 	}
 }
@@ -486,8 +486,8 @@ func TestInstallEnvCarriesProductChoicesAndDrops(t *testing.T) {
 			t.Errorf("chosen product package %s appears in %q", keep, csv)
 		}
 	}
-	if !envHas(env, "RYOKU_FILE_MANAGER=dolphin") || envHas(env, "RYOKU_HYAKKI=0") || envHas(env, "RYOKU_HYAKKI=1") {
-		t.Errorf("file-manager choice missing or Hyakki still exported: %v", env)
+	if !envHas(env, "RYOKU_FILE_MANAGER=dolphin") {
+		t.Errorf("file-manager choice missing: %v", env)
 	}
 	if hidden, ok := envValue(env, "RYOKU_HIDE_APPS"); ok {
 		t.Errorf("deselected package emitted hidden apps %q", hidden)
@@ -495,14 +495,6 @@ func TestInstallEnvCarriesProductChoicesAndDrops(t *testing.T) {
 }
 
 func TestEditionOnlyEnvironmentVariables(t *testing.T) {
-	has := func(env []string, want string) bool {
-		for _, value := range env {
-			if value == want {
-				return true
-			}
-		}
-		return false
-	}
 	hasPrefix := func(env []string, prefix string) bool {
 		for _, value := range env {
 			if strings.HasPrefix(value, prefix) {
@@ -517,8 +509,8 @@ func TestEditionOnlyEnvironmentVariables(t *testing.T) {
 		if hasPrefix(env, "RYOKU_CACHYOS_LAYER=") || hasPrefix(env, "RYOKU_GAMING=") {
 			t.Errorf("%s emitted an edition gaming variable instead of component drops: %v", variant, env)
 		}
-		if has(env, "RYOKU_HYAKKI=0") || has(env, "RYOKU_HYAKKI=1") {
-			t.Errorf("%s still passes a Hyakki choice: %v", variant, env)
+		if hasPrefix(env, "RYOKU_FIRST_LOGIN=") {
+			t.Errorf("%s turns Ryoni on without the choice: %v", variant, env)
 		}
 	}
 }
@@ -571,17 +563,15 @@ func TestReviewNamesProductChoices(t *testing.T) {
 	m.picks["gaming"] = "0"
 	m.keep = appDefaultsForVariant("plain")
 	m.keep["ryoport"] = false
+	m.keep["ryoni"] = true
 	body := stripSGR(m.reviewBody(100))
 	for _, want := range []string{
 		"browser", "Chromium", "shell", "Zsh", "files", "Dolphin",
-		"minus ryoport", "Gaming", "No",
+		"minus ryoport", "plus ryoni", "Gaming", "No",
 	} {
 		if !strings.Contains(body, want) {
 			t.Errorf("Review does not show %q:\n%s", want, body)
 		}
-	}
-	if strings.Contains(body, "Hyakki") {
-		t.Errorf("Review still names Hyakki:\n%s", body)
 	}
 }
 
@@ -628,5 +618,37 @@ func TestAppsStepAdvancesAndRendersSmall(t *testing.T) {
 	}
 	if m.picks["apps"] == "" {
 		t.Error("tab did not record the apps summary pick")
+	}
+}
+
+func TestRyoniDetailReadsAtEightyColumns(t *testing.T) {
+	m := newModel()
+	m.w, m.h = 80, 30
+	m.keep = appDefaultsForVariant(m.variant)
+	rows := m.appsRows()
+	m.alsel = -1
+	for i, r := range rows {
+		if r.kind == "app" && r.id == "ryoni" {
+			m.alsel = i
+		}
+	}
+	if m.alsel < 0 {
+		t.Fatal("the Apps step has no Ryoni row")
+	}
+	for _, group := range appGroupsForVariant(m.variant) {
+		for _, r := range group {
+			if r.ID == "ryoni" && group[0].Group != "Ryoku apps" {
+				t.Fatalf("Ryoni is listed under %q, not Ryoku apps", group[0].Group)
+			}
+		}
+	}
+	m.appsFixScroll()
+	inner := m.innerW()
+	body := stripSGR(m.appsBody(inner))
+	flat := strings.Join(strings.Fields(body), " ")
+	for _, want := range []string{"Ryoni", "chat, agentic coding, agent teams and automations", "keeps your keys out of the AI's reach", "local gateway to save tokens"} {
+		if !strings.Contains(flat, want) {
+			t.Errorf("Apps step at 80 columns lacks %q:\n%s", want, body)
+		}
 	}
 }

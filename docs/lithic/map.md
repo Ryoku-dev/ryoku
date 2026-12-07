@@ -62,8 +62,8 @@ stack has a counterpart.
 | Card studio | customise the card and Home | [Card studio](components.md#card-studio) | `components/about/CardEditor.qml`, `BadgeTab.qml` | `Dialog`, `Segmented`, `Slab`, `SettingRow` | - |
 | Badge seal | a team badge's two-ink seal | [Emblem](components.md#emblem) | `components/badge/Emblem.qml` | - | - |
 | Certificate | the badge's signed certificate | [Certificate](components.md#certificate) | `components/badge/Certificate.qml` | `CutRect` | - |
-| Ryoku mark | the current Ryoku logo, the cut 力 | [The sidebar tree](layout.md#the-sidebar-tree) | `components/RyokuMark.qml` (`ryoku/assets/brand/logo-mark-v2.png`) | - | - |
-| Motion helpers | groups rising in turn; pointer follow without overshoot | [motion.md](motion.md) | `components/Reveal.qml`, `components/Chase.qml`, `Singletons/Ambient.qml`, `Singletons/Tone.qml` | `ChiselColorBehavior`, `ChiselNumberBehavior` | Go `anim.Reveal`, `anim.Chase`, `anim.Rise`, `anim.EaseOutCubic`, `kit.Ambient`, `theme.Motion.Quick/Move/HubUnfold/Stagger` |
+| Ryoku mark | the current Ryoku logo, the cut 力 | [The sidebar tree](layout.md#the-sidebar-tree) | `components/nav/HubSidebar.qml` (`ryoku/assets/brand/logo-mark-v2.png`) | `RyokuMark` | - |
+| Motion helpers | groups rising in turn; pointer follow without overshoot | [motion.md](motion.md) | `components/SettingsPage.qml`, `components/Home.qml`, `Singletons/Ambient.qml`, `Singletons/Tone.qml` | `Reveal`, `Chase`, `ChiselColorBehavior`, `ChiselNumberBehavior` | Go `anim.Reveal`, `anim.Chase`, `anim.Rise`, `anim.EaseOutCubic`, `kit.Ambient`, `theme.Motion.Quick/Move/HubUnfold/Stagger` |
 
 ## Component index
 
@@ -169,8 +169,9 @@ the Hub does not have.
 | SplitPlaque | Pair a main action with a menu of alternatives. | [The list and detail frame](components.md#the-list-and-detail-frame) | `SplitPlaque` | `l-split-plaque` | `kit.SplitPlaque` | `term.RenderSplitPlaque` | Ryoport |
 | BecomingName | Fill a resource's name as it is made. | [The list and detail frame](components.md#the-list-and-detail-frame) | `BecomingName` | `l-becoming-name` | `kit.BecomingName` | `-` | Ryoport |
 
-The library's `BrandMark` is not the Ryoku logo; Ryoku's mark is the cut 力
-the Hub draws as `components/RyokuMark.qml`.
+`RyokuMark` in the library is Ryoku's mark, the cut 力. The library's `BrandMark`
+is not: it is the rail's Home control, and draws Ryoku's mark only when a host
+passes a `RyokuMark` as its `mark`.
 
 ## Choosing a part
 

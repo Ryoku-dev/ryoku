@@ -227,9 +227,9 @@ reviews.
 |---|---|---|
 | **Ambient** | The gate for life at rest: on only while Settings is focused and motion is allowed. | `Singletons/Ambient.qml` |
 | **rise** | A page's entrance: a fade with a 14 px slide from the right. | `Hub.qml:1004-1022` |
-| **Reveal** | Sections rising in turn as a page opens, the first five only. | `components/Reveal.qml`, `SettingsPage.qml:773-783` |
+| **Reveal** | Sections rising in turn as a page opens, the first five only. | `library/qml/Lithic/Reveal.qml`, `SettingsPage.qml:773-783` |
 | **chisel** | The library's curve, `[0.2, 0, 0, 1]`. | `LithicTokens.qml` |
-| **Chase** | The frame-rate-independent pointer follow; never overshoots. | `components/Chase.qml` |
+| **Chase** | The frame-rate-independent pointer follow; never overshoots. | `library/qml/Lithic/Chase.qml` |
 
 ## 3. Materials: roles, not colours
 
@@ -552,7 +552,7 @@ tablets, tabs, tooltips and the list-and-detail frame) are in
   twice: the folder chevron (1.6) and
   the section node's growth (2). There are no springs; pointer follow uses
   `Chase`, which never overshoots and looks the same at 60 Hz and 165 Hz
-  (`components/Chase.qml`).
+  (`library/qml/Lithic/Chase.qml`).
 - **Durations.** The Hub's own (`Singletons/Tone.qml:39-43`): quick 120, move
   240, unfold 260, stagger 18. The library's tokens: press 90, hover 160 in
   and 100 out, navigate 200, dialog 300 in and 160 out, placard 300 in with a
@@ -636,7 +636,7 @@ Don't:
   own.
 - Animate at rest outside the Ambient gate, or loop without end.
 - Use the old logo: the mark is the cut 力 of
-  `ryoku/assets/brand/logo-mark-v2.png`, drawn by `components/RyokuMark.qml`.
+  `ryoku/assets/brand/logo-mark-v2.png`, drawn by `RyokuMark` (`library/qml/Lithic/RyokuMark.qml`).
 
 ## 12. Adopting it in an app
 

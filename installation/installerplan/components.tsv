@@ -2,7 +2,7 @@ id	label	group	group_label	packages	desktop_ids	default	step	needs_network	editi
 ryotunes	Ryotunes	ryoku-apps	Ryoku apps	ryotunes	-	on	apps	false	*	-	-	music player	-
 ryoport	Ryoport	ryoku-apps	Ryoku apps	ryoport	-	on	apps	false	*	-	-	VMs, SSH and serial consoles in one dashboard	-
 ryomanager	RyoManager	ryoku-apps	Ryoku apps	ryomanager	-	on	apps	false	*	-	-	system monitor and task manager	-
-hyakki	Hyakki	ryoku-apps	Ryoku apps	-	-	off	apps	true	*	-	-	Ryoku's AI agent orchestrator.	download
+ryoni	Ryoni	ryoku-apps	Ryoku apps	-	-	off	apps	false	*	-	-	chat, agentic coding, agent teams and automations; its Oni system keeps your keys out of the AI's reach and routes models through a local gateway to save tokens	first-login
 valen	Valen	recommended	Recommended additionals	-	-	off	apps	true	*	-	-	Music player for multiple services. In development.	download
 omp	OMP	recommended	Recommended additionals	-	-	off	apps	true	*	-	-	Oh My Pi AI coding harness.	download
 claude-code	Claude Code	recommended	Recommended additionals	-	-	off	apps	true	*	-	-	Anthropic AI coding harness.	download

@@ -26,6 +26,7 @@ BecomingName 1.0 BecomingName.qml
 BladeMeter 1.0 BladeMeter.qml
 BladeProgress 1.0 BladeProgress.qml
 BrandMark 1.0 BrandMark.qml
+Chase 1.0 Chase.qml
 ChordField 1.0 ChordField.qml
 Claim 1.0 Claim.qml
 ColorField 1.0 ColorField.qml
@@ -55,7 +56,9 @@ Placard 1.0 Placard.qml
 Plaque 1.0 Plaque.qml
 Popover 1.0 Popover.qml
 Rail 1.0 Rail.qml
+Reveal 1.0 Reveal.qml
 RowList 1.0 RowList.qml
+RyokuMark 1.0 RyokuMark.qml
 ScrollRail 1.0 ScrollRail.qml
 Search 1.0 Search.qml
 Section 1.0 Section.qml

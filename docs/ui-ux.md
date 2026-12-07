@@ -321,7 +321,7 @@ rest. See [the cut in motion](lithic/motion.md#the-cut-in-motion).
 **Curves.** OutCubic is the Hub's working curve; Lithic's components use the
 chisel curve (`Lithic.curve`). The tree chevron (overshoot 1.6) and the section
 node (overshoot 2) use OutBack (`NavRow.qml`, `NavOutline.qml`). Pointer-follow
-uses `Chase` (`components/Chase.qml`), a frame-rate independent approach
+uses Lithic's `Chase` (`docs/lithic/library/qml/Lithic/Chase.qml`), a frame-rate independent approach
 without overshoot. The Hub does not put a spring on the pointer.
 
 **Durations** (`Tone.qml`; all pass through `Lithic.duration`, so they are zero
@@ -417,9 +417,9 @@ Art is content: it may curve, glow or shade, and the chrome around it stays cut.
   Quickshell's Qt build has no webp plugin.
 - **The logo** is the current mark, the cut 力 in ink and accent:
   `ryoku/assets/brand/logo-mark-v2.png` and `wordmark-v2.png`, drawn in QML by
-  `components/RyokuMark.qml`. The older brand files beside them
-  (`logo-mark.png`, `logo-mark.svg`, `logo.svg`) and the Lithic library's
-  `BrandMark` are not the logo. Hyakki's app identity and Oni's character
+  Lithic's `RyokuMark` (`docs/lithic/library/qml/Lithic/RyokuMark.qml`). The
+  older brand files beside them (`logo-mark.png`, `logo-mark.svg`, `logo.svg`)
+  and the Lithic library's `BrandMark` are not the logo. Hyakki's app identity and Oni's character
   assets belong to the native app; they are not Ryoku shell chrome.
 
 ## Each surface

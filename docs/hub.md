@@ -356,7 +356,8 @@ with no slab:
   figure small beside the name, under the top bar.
 - **Depth.** On a roomy Home the plate answers the pointer in three planes:
   the figure turns toward it in perspective on its own foot (up to 9° and
-  5°, following it through `components/Chase.qml`, which closes 90% of a move
+  5°, following it through Lithic's `Chase`
+  (`docs/lithic/library/qml/Lithic/Chase.qml`), which closes 90% of a move
   in about 80 ms and never overshoots) and
   catches the accent on the edges that face it (`shaders/rim.frag`), the
   carved word drifts the other way behind it, and the column moves a little
@@ -372,7 +373,7 @@ with no slab:
   whose first segment is the sun (`components/TickRuler.qml`).
 - **Its entrance.** As Home opens, the column's groups rise in turn, the
   carved word stamps in and the readings count up, each once
-  (`components/Reveal.qml`); nothing moves after, and reduced motion plays
+  (Lithic's `Reveal`, `docs/lithic/library/qml/Lithic/Reveal.qml`); nothing moves after, and reduced motion plays
   none of it. This is the cover pattern of `docs/lithic/layout.md`.
 - **What waits.** With nothing waiting, one claim line says Ryoku is up to
   date and which release it is. An update that is ready, the Attention items

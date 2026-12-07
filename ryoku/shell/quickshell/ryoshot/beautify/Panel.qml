@@ -63,7 +63,7 @@ Item {
         return (n > 0 ? "+" : "") + n;
     }
     // the watermark's handle, as the composition stamps it
-    readonly property string handle: (Quickshell.env("USER") || "user") + "@RyokuArch"
+    readonly property string handle: panel.studio ? panel.studio.wm.name + panel.studio.wm.text : ""
 
     // ------------------------------------------------------------ motion
     // Lithic slides out of the right edge and lands with one shine; Material
@@ -465,6 +465,24 @@ Item {
                             glyph: "stamp"
                             checked: panel.studio ? panel.studio.watermark : false
                             onToggled: (v) => panel.studio.watermark = v
+                        }
+                        TextRow {
+                            visible: panel.studio && panel.studio.watermark
+                            u: panel.u
+                            title: I18n.tr("Name")
+                            placeholder: panel.studio ? panel.studio.userName : ""
+                            text: panel.studio ? panel.studio.watermarkName : ""
+                            maxLength: 32
+                            onEdited: (v) => panel.studio.watermarkName = v
+                        }
+                        TextRow {
+                            visible: panel.studio && panel.studio.watermark
+                            u: panel.u
+                            title: I18n.tr("Text")
+                            placeholder: "@ryoku.dev"
+                            text: panel.studio ? panel.studio.watermarkText : ""
+                            maxLength: 48
+                            onEdited: (v) => panel.studio.watermarkText = v
                         }
                         SwitchRow {
                             u: panel.u
