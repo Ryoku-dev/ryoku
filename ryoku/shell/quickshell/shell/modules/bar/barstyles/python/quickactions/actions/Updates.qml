@@ -142,7 +142,7 @@ Item {
         // resolves the Default Apps terminal choice) instead; the panel only
         // reports that the window was opened. The inner sh holds the window
         // open after the update so its output stays readable.
-        command: ["sh", "-c", "ryoku-terminal -- sh -c 'ryoku update --system; echo Press any key to close; read -n 1 -s' >/dev/null 2>&1 < /dev/null &"]
+        command: ["sh", "-c", "ryoku-terminal -- sh -c 'ryoku update --system; echo Press Enter to close; read -r reply' >/dev/null 2>&1 < /dev/null &"]
 
         onStarted: root.updating = true
 
