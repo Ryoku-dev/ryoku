@@ -775,7 +775,8 @@ func (a *App) installedVersion(manager PackageManager, name string) (string, boo
 	}
 	value := strings.TrimSpace(result.Output)
 	if manager == DNF {
-		value = normalizeRPMEVR(value)
+		value, _, _ = strings.Cut(value, "\n")
+		value = normalizeRPMEVR(strings.TrimSpace(value))
 	}
 	if manager == Pacman {
 		value = strings.TrimSpace(strings.TrimPrefix(value, name+" "))

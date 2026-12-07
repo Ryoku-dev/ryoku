@@ -1,6 +1,10 @@
 # Ryoku CLI Changelog
 
 ## Unreleased
+- **Update no longer holds back a Fedora package at the served version (#1083).**
+  `rpm -q --whatprovides` repeats the version once per matching provide, so a
+  package such as `gpk` (provides `gpk` and `gpk(x86-64)`) compared as newer
+  than `[ryoku]` and was skipped. The installed version now reads the first line.
 - **Fingerprint for the admin pop-up can be turned on with polkit 128.**
   polkit now ships its PAM stack only in `/usr/lib/pam.d`, and `ryoku-host
   auth fingerprint` read only `/etc/pam.d`, so the Hub's Lockscreen switch
