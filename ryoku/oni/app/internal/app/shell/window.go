@@ -32,9 +32,10 @@ import (
 	routinespage "ryoku/oni/app/internal/app/pages/routines"
 	settingspage "ryoku/oni/app/internal/app/pages/settings"
 	teamspage "ryoku/oni/app/internal/app/pages/teams"
-	vaultpage "ryoku/oni/app/internal/app/pages/vault"
 	workpage "ryoku/oni/app/internal/app/pages/work"
 	"ryoku/oni/app/internal/app/state"
+	"ryoku/oni/app/internal/oni/host"
+	"ryoku/oni/app/internal/oni/widgets"
 	"ryoku/oni/app/internal/protocol"
 )
 
@@ -83,9 +84,13 @@ type uiShell struct {
 	dreams   *dreamspage.Page
 	work     *workpage.Page
 	routines *routinespage.Page
-	vault    *vaultpage.Page
 	activity *activitypage.Page
-	palette  commandPalette
+	// oni is the Oni area: Oni's own pages on its own daemon
+	oni     *host.Area
+	palette commandPalette
+	// origins knows where the window's presses land, so a dialog of the Oni
+	// area grows out of the control that opened it
+	origins widgets.Origins
 
 	topBar         topBar
 	sidebar        sidebar
@@ -115,7 +120,6 @@ type uiShell struct {
 	widthDp      float32
 	now          time.Time
 
-	turnOn         kit.Plaque
 	retry          kit.Plaque
 	lastFocus      protocol.UIOpenParams
 	initialApplied bool
@@ -142,7 +146,12 @@ func newShell(r *runtime, options Options) *uiShell {
 		ask: askpage.New(), agent: agentpage.New(), projects: projectspage.New(),
 		index: indexpage.New(), settings: settingspage.New(), memory: memorypage.New(), learning: learningpage.New(), listTab: listTab,
 		inbox: inboxpage.New(), teams: teamspage.New(), dreams: dreamspage.New(), work: workpage.New(),
-		routines: routinespage.New(), vault: vaultpage.New(), activity: activitypage.New(),
+		routines: routinespage.New(), activity: activitypage.New(),
+	}
+	s.oni = host.New(r.oni, s.openOni)
+	if options.PNG != "" {
+		// a still shows the Oni demo at the moment its data was made for
+		s.oni.Clock = func() time.Time { return oniRenderTime }
 	}
 	s.router.paletteTag = &s.palette
 	s.router.OnNew = func() { s.newCurrent(s.environment()) }
@@ -166,6 +175,8 @@ func newShell(r *runtime, options Options) *uiShell {
 		s.router.Replace(memoryPlace(options.Memory))
 	}
 	switch {
+	case route == env.TabOni:
+		s.router.Replace(Place{Tab: env.TabOni, Oni: options.Oni})
 	case options.Project != "":
 		s.navigateWork(options.Project, options.WorkTab, options.Worktree)
 	case options.Teams.Tab != "":
@@ -186,12 +197,13 @@ func (r *runtime) runWindow(options Options) error {
 	defer done()
 	shell.desktop = windowDesktop(work, &shell.posts)
 	shell.attention = r.watchAttention(work, shell)
+	gioapp.ID = ApplicationID
 	window := new(gioapp.Window)
+	// the compositor's rules for the app id place and size it
 	creation := []gioapp.Option{
-		gioapp.Title(i18n.T("Rashin")), gioapp.Decorated(false),
+		gioapp.Title(i18n.T("Ryoni")), gioapp.Decorated(false),
 		gioapp.Size(unit.Dp(options.Width), unit.Dp(options.Height)),
-		gioapp.MinSize(640, 520), gioapp.MaxSize(1048576, 1048576),
-		gioapp.Maximized.Option(),
+		gioapp.MinSize(MinWidth, MinHeight), gioapp.MaxSize(1048576, 1048576),
 	}
 	window.Option(creation...)
 	shell.windowAction = func(action system.Action) {
@@ -211,6 +223,20 @@ func (r *runtime) runWindow(options Options) error {
 	redraw := &redrawer{window: window}
 	remove := r.hub.Add(redraw.ask)
 	defer remove()
+	// a later launch asks this window to show a place and come forward
+	opens := make(chan string, 4)
+	if options.Opens != nil {
+		go func() {
+			for route := range options.Opens {
+				select {
+				case opens <- route:
+					redraw.ask()
+				case <-r.ctx.Done():
+					return
+				}
+			}
+		}()
+	}
 	var operations op.Ops
 	reissued := false
 	preferences := shell.preferences
@@ -224,6 +250,10 @@ func (r *runtime) runWindow(options Options) error {
 			shell.attention.focused.Store(event.Config.Focused)
 			// the sheet's small life at rest (the masthead clock's seconds) runs only in the focused window
 			kit.SetFocused(event.Config.Focused)
+			// a minimised window shows nothing, so a secret on an Oni page goes
+			if event.Config.Mode == gioapp.Minimized {
+				shell.oni.Hide()
+			}
 			// the compositor may ignore options sent before the first configure so they go out once more after it
 			if !reissued {
 				reissued = true
@@ -232,6 +262,9 @@ func (r *runtime) runWindow(options Options) error {
 		case gioapp.FrameEvent:
 			redraw.frame()
 			shell.posts.Drain()
+			if shell.takeOpens(opens) {
+				window.Perform(system.ActionRaise)
+			}
 			if !shell.maximized {
 				preferences.Width = int(event.Metric.PxToDp(event.Size.X) + .5)
 				preferences.Height = int(event.Metric.PxToDp(event.Size.Y) + .5)
@@ -241,6 +274,7 @@ func (r *runtime) runWindow(options Options) error {
 			shell.Frame(gtx)
 			event.Frame(&operations)
 		case gioapp.DestroyEvent:
+			shell.oni.Hide()
 			if request := shell.ask.WritingRequest(); request != "" && r.client != nil {
 				ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
 				_ = r.client.Call(ctx, protocol.MWritingCancel, protocol.WritingCancelParams{Request: request}, new(protocol.Empty))
@@ -273,7 +307,7 @@ func (s *uiShell) environment() *env.Env {
 	e := &env.Env{
 		Theme: s.runtime.Theme(), Store: s.runtime.store, Client: s.runtime.client, Overlays: &s.overlay,
 		Navigate: s.navigate, NavigateWork: s.navigateWork, NavigateTeams: s.navigateTeams,
-		OpenSettings: s.openSettings, OpenMemory: s.openMemory, Post: s.posts.Post,
+		OpenSettings: s.openSettings, OpenMemory: s.openMemory, OpenOni: s.openOni, Post: s.posts.Post,
 		Class: s.class, PanelOpen: s.preferences.SidePanelOpen, TogglePanel: s.togglePanel,
 		Notify:       func(text string) { s.placards.Push(s.now, text, "") },
 		NotifyAction: s.notifyAction,
@@ -304,8 +338,31 @@ func (s *uiShell) page(tab string) env.Page {
 		return s.memory
 	case protocol.TabLearning:
 		return s.learning
+	case env.TabOni:
+		return s.oni
 	default:
 		return s.ask
+	}
+}
+
+// openOni shows a place of the Oni area, "page" or "page/sub"; empty is the
+// page it showed last.
+func (s *uiShell) openOni(route string) {
+	s.router.Push(Place{Tab: env.TabOni, Oni: route})
+}
+
+// takeOpens shows the places later launches asked for, the newest last, and
+// reports whether any arrived, so the window can come forward.
+func (s *uiShell) takeOpens(opens <-chan string) bool {
+	took := false
+	for {
+		select {
+		case route := <-opens:
+			s.openRoute(route)
+			took = true
+		default:
+			return took
+		}
 	}
 }
 
@@ -397,6 +454,8 @@ func (s *uiShell) applyPlace(place Place) {
 		s.learning.Open(e, place.SettingsSection)
 	case protocol.TabIndex:
 		s.index.Open(e, place.Session)
+	case env.TabOni:
+		s.oni.Open(place.Oni)
 	default:
 		if teamsTab(place.Tab) {
 			s.teamsPage(place.Tab).Select(e, place.teams())
@@ -447,7 +506,7 @@ func (s *uiShell) togglePanel() {
 }
 
 func (s *uiShell) canEscape() bool {
-	return s.sheet.open || (s.preferences.SidePanelOpen && s.panelSheet())
+	return s.sheet.open || (s.preferences.SidePanelOpen && s.panelSheet()) || (s.router.Tab == env.TabOni && s.oni.CanBack())
 }
 
 func (s *uiShell) escape() bool {
@@ -456,6 +515,7 @@ func (s *uiShell) escape() bool {
 		s.sheet.open = false
 	case s.preferences.SidePanelOpen && s.panelSheet():
 		s.preferences.SidePanelOpen = false
+	case s.router.Tab == env.TabOni && s.oni.Back():
 	default:
 		return false
 	}
@@ -544,12 +604,14 @@ func (s *uiShell) applyFocus(e *env.Env) {
 
 func (s *uiShell) Frame(gtx layout.Context) layout.Dimensions {
 	s.runtime.wearDesktop()
+	s.runtime.tendOni()
 	s.now, s.widthDp = gtx.Now, float32(gtx.Metric.PxToDp(gtx.Constraints.Max.X))
 	s.class = look.ClassFor(s.widthDp)
 	e := s.environment()
 	env.Models(e)
 	s.router.NeedsYou = s.agent.NeedsYou(e)
 	s.router.Inbox = s.inbox.Count(e)
+	s.router.Waiting = s.oni.Waiting()
 	// the project list can arrive after projects was opened without one
 	if current := s.router.Current(); current.Tab == protocol.TabProjects && current.Project == "" {
 		if _, _, _, ok := s.projects.Home(e); ok {
@@ -563,20 +625,24 @@ func (s *uiShell) Frame(gtx layout.Context) layout.Dimensions {
 	s.syncPalette(gtx, e)
 
 	ready := e.Snapshot().Connection == state.Ready
-	if ready {
-		workspace := gtx
-		if s.router.Tab == protocol.TabSettings {
-			workspace = workspace.Disabled()
+	// the page that stops being shown hears it before the frame that no longer shows it
+	s.oni.Attend(ready && s.workspacePlace().Tab == env.TabOni)
+	return s.origins.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
+		if ready {
+			workspace := gtx
+			if s.router.Tab == protocol.TabSettings {
+				workspace = workspace.Disabled()
+			}
+			s.layoutFrame(workspace, e)
+			s.layoutDialogs(gtx, e)
+		} else {
+			s.sidebar.updatePeek(gtx, s, e, "", "", "")
+			s.sheetBar.updatePeek(gtx, s, e, "", "", "")
+			s.layoutNotReady(gtx, e)
 		}
-		s.layoutFrame(workspace, e)
-		s.layoutDialogs(gtx, e)
-	} else {
-		s.sidebar.updatePeek(gtx, s, e, "", "", "")
-		s.sheetBar.updatePeek(gtx, s, e, "", "", "")
-		s.layoutNotReady(gtx, e)
-	}
-	s.overlay.Layout(gtx, e.Theme)
-	return layout.Dimensions{Size: gtx.Constraints.Max}
+		s.overlay.Layout(gtx, e.Theme)
+		return layout.Dimensions{Size: gtx.Constraints.Max}
+	})
 }
 
 type frameRects struct {

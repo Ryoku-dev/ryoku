@@ -26,7 +26,7 @@ func teamsCall[P any](raw json.RawMessage, run func(P) (any, error)) (any, error
 	return run(params)
 }
 
-// the teams.* and vault.* methods the pages call, answered from the fixtures and folded into them so a change stays
+// the teams.* methods the pages call, answered from the fixtures and folded into them so a change stays
 func (s *server) callTeams(method string, raw json.RawMessage) (any, error) {
 	switch method {
 	case protocol.MTeamsList:
@@ -37,7 +37,7 @@ func (s *server) callTeams(method string, raw json.RawMessage) (any, error) {
 		return teamsCall(raw, func(p protocol.TeamCreateParams) (any, error) {
 			team, err := s.createTeam(p, false)
 			if err == nil {
-				s.askForCredentials(team, demoTemplate(p.Template).Credentials)
+				s.askForKeys(team, demoTemplate(p.Template).Keys)
 			}
 			return team, err
 		})
@@ -91,20 +91,6 @@ func (s *server) callTeams(method string, raw json.RawMessage) (any, error) {
 		return teamsCall(raw, func(p protocol.TeamSpendParams) (any, error) { return s.teamSpend(p) })
 	case protocol.MTeamsPrune:
 		return teamsCall(raw, func(p protocol.TeamPruneParams) (any, error) { return protocol.Empty{}, s.pruneTasks(p) })
-	case protocol.MVaultInfo:
-		return s.vaultInfo(), nil
-	case protocol.MVaultAdd:
-		return teamsCall(raw, func(p protocol.VaultAddParams) (any, error) { return s.addCredential(p) })
-	case protocol.MVaultUpdate:
-		return teamsCall(raw, func(p protocol.VaultUpdateParams) (any, error) { return s.updateCredential(p) })
-	case protocol.MVaultRemove:
-		return teamsCall(raw, func(p protocol.VaultRef) (any, error) { return protocol.Empty{}, s.removeCredential(p.ID) })
-	case protocol.MVaultEvents:
-		return teamsCall(raw, func(p protocol.VaultEventsParams) (any, error) { return s.vaultEvents(p), nil })
-	case protocol.MVaultMail:
-		return teamsCall(raw, func(p protocol.MailAccountParams) (any, error) { return s.setMailAccount(p.Account) })
-	case protocol.MVaultMailTest:
-		return s.testMailAccount(), nil
 	}
 	// the agent methods belong to a running team task, which the demo has none of
 	return nil, protocol.Errorf(protocol.CodeUnsupported, "demo method %s is not implemented", method)
@@ -307,10 +293,8 @@ func (s *server) deleteTeam(id string) error {
 	}
 	t.routines = keptRoutines
 	delete(t.spend, id)
-	s.dropGrants(id)
 	s.record(protocol.Activity{Action: "team.delete", Target: team.Name, OK: true, Team: id})
 	s.tellTeams(protocol.EvtTeamRemoved, protocol.TeamRemoved{ID: id})
-	s.emitVault()
 	return nil
 }
 
@@ -403,12 +387,9 @@ func (s *server) exportTeam(id string) (protocol.TeamExportResult, error) {
 			export.Routines = append(export.Routines, protocol.RoutineDraft{Title: routine.Title, Brief: routine.Brief, Member: routine.Member, Schedule: routine.Schedule, Enabled: routine.Enabled})
 		}
 	}
-	for _, credential := range t.vault.Credentials {
-		for _, granted := range credential.Teams {
-			if granted == id {
-				export.Credentials = append(export.Credentials, credential.Name)
-			}
-		}
+	// the names of the Kura keys it used: the ones its template asks for
+	for _, need := range demoTemplate(team.Template).Keys {
+		export.Keys = append(export.Keys, need.Name)
 	}
 	s.record(protocol.Activity{Action: "team.export", Target: team.Name, OK: true, Team: id})
 	return protocol.TeamExportResult{Export: export, Path: team.Folder + "/" + slugName(team.Name) + ".rashin.json"}, nil
@@ -856,8 +837,6 @@ func (s *server) teamActivity(p protocol.TeamActivityParams) protocol.ActivityRe
 			keep = entry.Unwatched
 		case protocol.ActivityApprovals:
 			keep = strings.HasPrefix(entry.Action, "approval.")
-		case protocol.ActivityCredentials:
-			keep = strings.HasPrefix(entry.Action, "credential.") || strings.HasPrefix(entry.Action, "mail.")
 		case protocol.ActivityFailures:
 			keep = !entry.OK
 		}

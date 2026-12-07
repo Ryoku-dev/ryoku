@@ -18,7 +18,6 @@ import (
 	"ryoku/oni/app/internal/app/env"
 	"ryoku/oni/app/internal/app/look"
 	"ryoku/oni/app/internal/app/state"
-	"ryoku/oni/app/internal/paths"
 	"ryoku/oni/app/internal/protocol"
 )
 
@@ -41,10 +40,6 @@ func (s *uiShell) layoutFrame(gtx layout.Context, e *env.Env) {
 	if standaloneTab(place.Tab) {
 		listPage = page
 	}
-	if indexed, ok := page.(env.Indexed); ok {
-		indexed.ListShown(s.class == look.Expanded && !s.preferences.SidebarFolded)
-	}
-
 	fold, sidebar := float32(1), 0
 	switch s.class {
 	case look.Expanded:
@@ -75,6 +70,10 @@ func (s *uiShell) layoutFrame(gtx layout.Context, e *env.Env) {
 		})
 	} else {
 		s.sidebar.updatePeek(gtx, s, e, "", "", "")
+	}
+	// a page whose list is its own index shows it itself while the sidebar does not: folded, put away, or with no room left for a list
+	if indexed, ok := page.(env.Indexed); ok {
+		indexed.ListShown(s.class == look.Expanded && !s.preferences.SidebarFolded && s.sidebar.listRoom)
 	}
 	layoutPane(gtx, th, rects.content, kit.PanePage, func(gtx layout.Context) layout.Dimensions {
 		return s.layoutContent(gtx, e, page, place)
@@ -116,7 +115,11 @@ func frameMotion(gtx layout.Context, tween *anim.Tween, on bool, duration time.D
 }
 
 func (s *uiShell) layoutDialogs(gtx layout.Context, e *env.Env) {
-	modal := s.layoutSettings(gtx, e)
+	// Settings is a place of the window drawn as a dialog: the window's own
+	// shortcuts still reach past it, to another destination or to search; a
+	// dialog opened inside it holds the keys as any other does
+	s.layoutSettings(gtx, e)
+	modal := false
 	s.settingsChild = false
 	for _, tab := range pageTabs {
 		if tab == protocol.TabSettings {
@@ -232,35 +235,23 @@ func (s *uiShell) layoutPanelSheet(gtx layout.Context, e *env.Env, page env.Page
 	})
 }
 
+// layoutNotReady is the window before the preview data answered: a moment
+// at start, or a try again should it stop answering.
 func (s *uiShell) layoutNotReady(gtx layout.Context, e *env.Env) {
 	th := e.Theme
 	size := gtx.Constraints.Max
 	margin, top := gtx.Dp(look.Margin), gtx.Dp(look.TopBar)
-	connection := e.Snapshot().Connection
-	if s.turnOn.Clicked(gtx) {
-		e.Rashin(func(error) { s.runtime.client.Reconnect() }, "on")
-	}
 	if s.retry.Clicked(gtx) {
 		s.runtime.client.Reconnect()
 	}
 	layoutPane(gtx, th, image.Rect(margin, top, size.X-margin, size.Y-margin), kit.PanePage, func(gtx layout.Context) layout.Dimensions {
-		var empty kit.Empty
-		switch connection {
-		case state.Off:
-			s.turnOn.Kind, s.turnOn.Label = kit.PlaqueGold, i18n.T("Turn on Rashin")
-			empty = kit.Empty{
-				Icon: look.Icon.Ask, Title: i18n.T("Rashin is off"),
-				Body:    i18n.T("While it is off nothing runs and nothing is indexed. Turn it on to ask about this machine, run agents and search your code."),
-				Actions: []*kit.Plaque{&s.turnOn},
-			}
-		case state.Unreachable:
+		empty := kit.Empty{Icon: look.Icon.Ask, Title: i18n.T("Opening Ryoni"), Body: i18n.T("Your sessions appear in a moment.")}
+		if e.Snapshot().Connection == state.Unreachable {
 			s.retry.Kind, s.retry.Label = kit.PlaqueGold, i18n.T("Try again")
 			empty = kit.Empty{
-				Icon: look.Icon.Warning, Title: i18n.T("Rashin did not answer"),
-				Body: i18n.Tf("Its log is at %s.", paths.DaemonLog()), Actions: []*kit.Plaque{&s.retry},
+				Icon: look.Icon.Warning, Title: i18n.T("The preview data did not answer"),
+				Body: i18n.T("Ryoni shows its pages on sample data, and that stopped answering."), Actions: []*kit.Plaque{&s.retry},
 			}
-		default:
-			empty = kit.Empty{Icon: look.Icon.Ask, Title: i18n.T("Starting Rashin"), Body: i18n.T("Your sessions appear when it answers.")}
 		}
 		return empty.Layout(gtx, th.Theme)
 	})

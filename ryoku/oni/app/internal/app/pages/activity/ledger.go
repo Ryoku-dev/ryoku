@@ -106,10 +106,5 @@ func pulse(snapshot state.Snapshot) string {
 	for _, routine := range snapshot.Routines {
 		note(routine.Updated)
 	}
-	uses := 0
-	for _, credential := range snapshot.Vault.Credentials {
-		uses += credential.Uses + credential.Version
-	}
-	return fmt.Sprint(len(snapshot.Teams), len(snapshot.TeamTasks), len(snapshot.Approvals), len(snapshot.Routines),
-		len(snapshot.Vault.Credentials), uses, latest.UnixNano())
+	return fmt.Sprint(len(snapshot.Teams), len(snapshot.TeamTasks), len(snapshot.Approvals), len(snapshot.Routines), latest.UnixNano())
 }

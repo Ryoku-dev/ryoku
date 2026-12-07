@@ -53,7 +53,7 @@ func TestStoryboardRefusesTimeThatRunsBackwards(t *testing.T) {
 
 func TestStoryboardLearningRouteKeepsSection(t *testing.T) {
 	s := &uiShell{router: NewRouter(protocol.TabAsk, "", nil)}
-	s.openStoryboardRoute("learning/skills")
+	s.openRoute("learning/skills")
 	place := s.router.Current()
 	if place.Tab != protocol.TabLearning || place.SettingsSection != "skills" {
 		t.Fatalf("learning route = %#v", place)

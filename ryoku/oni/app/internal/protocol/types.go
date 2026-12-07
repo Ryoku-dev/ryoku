@@ -48,28 +48,6 @@ type GatewayStatus struct {
 	Keyless int `json:"keyless"`
 }
 
-// APIInfo is the state of the local API: the loopback address other programs
-// send OpenAI-style chat completions to. It answers only while the daemon
-// runs. Error says why it is on and not listening, as when the port is taken.
-type APIInfo struct {
-	Enabled   bool   `json:"enabled"`
-	Listening bool   `json:"listening"`
-	URL       string `json:"url"`
-	Port      int    `json:"port"`
-	Error     string `json:"error,omitempty"`
-}
-
-// APIKeyParams asks for the local API's key. Rotate replaces it first, which
-// cuts off every program that holds the old one.
-type APIKeyParams struct {
-	Rotate bool `json:"rotate,omitempty"`
-}
-
-// APIKey is the key other programs present to the local API.
-type APIKey struct {
-	Key string `json:"key"`
-}
-
 // Status is the daemon's state at a glance.
 type Status struct {
 	Version   string        `json:"version"`
@@ -80,7 +58,6 @@ type Status struct {
 	Clients   int           `json:"clients"`
 	Sessions  SessionCounts `json:"sessions"`
 	Gateway   GatewayStatus `json:"gateway"`
-	API       APIInfo       `json:"api"`
 	Indexes   int           `json:"indexes"`
 	// Unscoped says this kernel cannot keep sandboxed programs from abstract
 	// Unix sockets and from signalling what runs outside them (Landlock ABI
@@ -102,13 +79,12 @@ type Snapshot struct {
 	Tasks    []TaskInfo    `json:"tasks"`
 	// Screens are the agent screens that are up.
 	Screens []ScreenState `json:"screens,omitempty"`
-	// Teams, their open and recent tasks, pending and recent approvals,
-	// routines and the vault without any value.
+	// Teams, their open and recent tasks, pending and recent approvals and
+	// routines.
 	Teams     []Team     `json:"teams,omitempty"`
 	TeamTasks []TeamTask `json:"teamTasks,omitempty"`
 	Approvals []Approval `json:"approvals,omitempty"`
 	Routines  []Routine  `json:"routines,omitempty"`
-	Vault     *VaultInfo `json:"vault,omitempty"`
 	// Memory is memory's status; nil when the daemon runs without memory.
 	Memory *MemoryStatus `json:"memory,omitempty"`
 }
@@ -359,37 +335,9 @@ type ProvidersResult struct {
 	Providers []ProviderInfo `json:"providers"`
 }
 
-// AddKeyParams stores a key for a provider.
-type AddKeyParams struct {
-	Provider string `json:"provider"`
-	Key      string `json:"key"`
-	Label    string `json:"label,omitempty"`
-}
-
-// RemoveKeyParams removes a stored key by id.
-type RemoveKeyParams struct {
-	Provider string `json:"provider"`
-	Key      string `json:"key"`
-}
-
 // ProviderParams names one provider.
 type ProviderParams struct {
 	Provider string `json:"provider"`
-}
-
-// EnableProviderParams turns a provider on or off for routing.
-type EnableProviderParams struct {
-	Provider string `json:"provider"`
-	Enabled  bool   `json:"enabled"`
-}
-
-// ProviderTestResult reports a real one-token completion through a provider.
-type ProviderTestResult struct {
-	Provider  string `json:"provider"`
-	OK        bool   `json:"ok"`
-	Model     string `json:"model,omitempty"`
-	LatencyMs int64  `json:"latencyMs,omitempty"`
-	Message   string `json:"message,omitempty"`
 }
 
 // Model tiers. Auto, Fast and Smart route among free, credits and local
@@ -454,30 +402,6 @@ const (
 type ModelsResult struct {
 	Models []ModelInfo `json:"models"`
 	Routes []Choice    `json:"routes"`
-}
-
-// UsageParams asks for the last Days of usage (default 7).
-type UsageParams struct {
-	Days int `json:"days,omitempty"`
-}
-
-// UsageRow is one day of one model.
-type UsageRow struct {
-	Day          string `json:"day"`
-	Provider     string `json:"provider"`
-	Model        string `json:"model"`
-	Requests     int    `json:"requests"`
-	OK           int    `json:"ok"`
-	Failed       int    `json:"failed"`
-	InputTokens  int64  `json:"inputTokens"`
-	OutputTokens int64  `json:"outputTokens"`
-	Estimated    bool   `json:"estimated,omitempty"`
-}
-
-// GatewayUsage is the gateway.usage result.
-type GatewayUsage struct {
-	Days int        `json:"days"`
-	Rows []UsageRow `json:"rows"`
 }
 
 // ModelProbeParams checks a model and its options before a team, a member
@@ -912,7 +836,7 @@ const (
 	HiddenRyoku     = "ryoku"
 	// HiddenAgents are other coding agents' logins and state under HOME
 	// (Claude Code, Codex, OpenCode, Gemini, Qwen, Hermes, omp, Goose): the
-	// user's own credentials, which no team agent may read.
+	// user's own logins, which no team agent may read.
 	HiddenAgents = "agents"
 	// HiddenHost are host daemons' sockets that reach root or the machine:
 	// all of /run, which every sandbox replaces with an empty one, and those
@@ -926,7 +850,7 @@ type HiddenGroup struct {
 	Paths []string `json:"paths"`
 }
 
-// TeamsAlwaysHidden are the places credentials and private state live, hidden
+// TeamsAlwaysHidden are the places secrets and private state live, hidden
 // from every team agent whatever the settings say, as each sandbox shares the
 // network and anything it reads can leave. Paths are under the user's home,
 // written "~/", or absolute for host daemons.
@@ -1071,8 +995,8 @@ const (
 	TabDreams   = "dreams"
 	TabWork     = "work"
 	TabRoutines = "routines"
-	TabVault    = "vault"
-	TabActivity = "activity"
+	// TabActivity is the teams' Ledger.
+	TabActivity = "ledger"
 )
 
 // UIOpenParams asks a running app to show a session or tab. It is also the
@@ -1085,12 +1009,11 @@ type UIOpenParams struct {
 	Project  string `json:"project,omitempty"`
 	View     string `json:"view,omitempty"`
 	Worktree string `json:"worktree,omitempty"`
-	// Team, TeamTask, Routine and Credential open Teams mode on one of them;
-	// View then names a team page tab.
+	// Team, TeamTask and Routine open Teams mode on one of them; View then
+	// names a team page tab.
 	Team       string             `json:"team,omitempty"`
 	TeamTask   string             `json:"teamTask,omitempty"`
 	Routine    string             `json:"routine,omitempty"`
-	Credential string             `json:"credential,omitempty"`
 	DreamDraft *DreamCreateParams `json:"dreamDraft,omitempty"`
 }
 

@@ -277,11 +277,11 @@ func TestTheHonchoKeyWaitsForAnAddress(t *testing.T) {
 	stage.open("settings/memory")
 	stage.reveal("Honcho")
 	stage.click("Honcho")
-	stage.reveal("Key")
-	stage.click("Key")
-	stage.typeText("not-a-real-key")
-	if node, ok := stage.named("Keep in the vault"); !ok || !node.Desc.Disabled {
-		t.Fatal("Keep in the vault is offered before an address is saved")
+	stage.reveal("Key in Kura")
+	stage.click("Key in Kura")
+	stage.typeText("HONCHO_API_KEY")
+	if node, ok := stage.named("Save name"); !ok || !node.Desc.Disabled {
+		t.Fatal("Save name is offered before an address is saved")
 	}
 }
 

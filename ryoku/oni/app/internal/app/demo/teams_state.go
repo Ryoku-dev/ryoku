@@ -17,7 +17,7 @@ import (
 func demoRoutineClock() time.Time { return Epoch.In(time.Local) }
 
 func teamsMethod(method string) bool {
-	return strings.HasPrefix(method, "teams.") || strings.HasPrefix(method, "vault.")
+	return strings.HasPrefix(method, "teams.")
 }
 
 func badRequest(text string) error { return protocol.Errorf(protocol.CodeBadRequest, "%s", text) }
@@ -52,15 +52,6 @@ func (t *teamsFixtures) routineIndex(id string) int {
 func (t *teamsFixtures) approvalIndex(id string) int {
 	for index := range t.approvals {
 		if t.approvals[index].ID == id {
-			return index
-		}
-	}
-	return -1
-}
-
-func (t *teamsFixtures) credentialIndex(id string) int {
-	for index := range t.vault.Credentials {
-		if t.vault.Credentials[index].ID == id {
 			return index
 		}
 	}
@@ -157,17 +148,6 @@ func (s *server) readRoutine(routine protocol.Routine) protocol.Routine {
 	return routine
 }
 
-func (s *server) vaultInfo() protocol.VaultInfo {
-	vault := s.data.teams.vault
-	vault.Credentials = append([]protocol.Credential(nil), vault.Credentials...)
-	if vault.Mail != nil {
-		mail := *vault.Mail
-		mail.Trusted = append([]protocol.MailTrust(nil), mail.Trusted...)
-		vault.Mail = &mail
-	}
-	return vault
-}
-
 // the Teams part of a snapshot: open tasks with the newest finished, pending approvals with the newest decided
 func (s *server) fillTeamsSnapshot(snapshot *protocol.Snapshot) {
 	t := &s.data.teams
@@ -196,8 +176,6 @@ func (s *server) fillTeamsSnapshot(snapshot *protocol.Snapshot) {
 	for _, routine := range t.routines {
 		snapshot.Routines = append(snapshot.Routines, s.readRoutine(routine))
 	}
-	vault := s.vaultInfo()
-	snapshot.Vault = &vault
 }
 
 // queues one event for the client that made the call, as the daemon broadcasts it
@@ -229,8 +207,6 @@ func (s *server) emitRoutine(routine protocol.Routine) {
 	s.emitTeam(routine.Team)
 }
 
-func (s *server) emitVault() { s.tellTeams(protocol.EvtVault, s.vaultInfo()) }
-
 // appends to the ledger, newest first; the demo has a window open, so nothing it records went unwatched
 func (s *server) record(entry protocol.Activity) {
 	if entry.Time.IsZero() {
@@ -240,13 +216,6 @@ func (s *server) record(entry protocol.Activity) {
 		entry.Actor, entry.Initiator = "you", protocol.InitiatorYou
 	}
 	s.data.teams.activity = append([]protocol.Activity{entry}, s.data.teams.activity...)
-}
-
-func (s *server) recordVault(entry protocol.VaultEvent) {
-	if entry.Time.IsZero() {
-		entry.Time = time.Now()
-	}
-	s.data.teams.vaultLog = append([]protocol.VaultEvent{entry}, s.data.teams.vaultLog...)
 }
 
 // a task's session follows the task, and the open conversation hears it

@@ -1,5 +1,6 @@
-// Package activity is the Activity destination: the teams' ledger of what was
-// done, by whom and whether anyone was watching.
+// Package activity is the Ledger destination: the teams' record of what was
+// done, by whom and whether anyone was watching. What Kura let a program use
+// is on Oni's Activity, which the Ledger links to.
 package activity
 
 import (
@@ -15,8 +16,7 @@ import (
 
 // the filters in the order their chips stand
 var filters = [...]string{
-	protocol.ActivityAll, protocol.ActivityUnwatched, protocol.ActivityApprovals,
-	protocol.ActivityCredentials, protocol.ActivityFailures,
+	protocol.ActivityAll, protocol.ActivityUnwatched, protocol.ActivityApprovals, protocol.ActivityFailures,
 }
 
 // the widest a full page's column grows
@@ -30,6 +30,8 @@ type Page struct {
 	team    string
 	ledger  ledger
 	more    kit.Plaque
+	// Kura's record lives on Oni's Activity
+	kura kit.Plaque
 }
 
 func New() *Page { return &Page{} }
@@ -40,7 +42,7 @@ func (p *Page) Select(e *env.Env, place env.TeamsPlace) {
 	p.ledger.pulse = ""
 }
 
-// Activity is its own feed, so the sidebar keeps no list for it
+// the Ledger is its own feed, so the sidebar keeps no list for it
 func (p *Page) List(gtx layout.Context, e *env.Env) look.ListDimensions { return look.ListDimensions{} }
 
 func (p *Page) Content(gtx layout.Context, e *env.Env) layout.Dimensions {
@@ -54,7 +56,7 @@ func (p *Page) Content(gtx layout.Context, e *env.Env) layout.Dimensions {
 	return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
 		layout.Rigid(func(gtx layout.Context) layout.Dimensions {
 			content := look.PaneHeaderContent{
-				Title:    i18n.T("Activity"),
+				Title:    i18n.T("Ledger"),
 				State:    stateSentence(gtx.Now, p.ledger.entries),
 				Scrolled: p.scroll.Position.First > 0 || p.scroll.Position.Offset > 0,
 			}
@@ -78,7 +80,11 @@ func (p *Page) Content(gtx layout.Context, e *env.Env) layout.Dimensions {
 
 func (p *Page) layoutFilters(gtx layout.Context, e *env.Env, teams []protocol.Team) layout.Dimensions {
 	th := e.Theme
-	p.filters.Labels = []string{i18n.T("All"), i18n.T("Nobody watching"), i18n.T("Approvals"), i18n.T("Credentials"), i18n.T("Failures")}
+	p.filters.Labels = []string{i18n.T("All"), i18n.T("Nobody watching"), i18n.T("Approvals"), i18n.T("Failures")}
+	p.kura.Kind, p.kura.Small, p.kura.Label = kit.PlaqueQuiet, true, i18n.T("Kura uses")
+	if p.kura.Clicked(gtx) && e.OpenOni != nil {
+		e.OpenOni("activity")
+	}
 	options := make([]string, 0, len(teams)+1)
 	options = append(options, i18n.T("Every team"))
 	for _, team := range teams {
@@ -103,6 +109,8 @@ func (p *Page) layoutFilters(gtx layout.Context, e *env.Env, teams []protocol.Te
 				}
 				return dimensions
 			}),
+			layout.Rigid(layout.Spacer{Width: th.Sp.S2}.Layout),
+			layout.Rigid(func(gtx layout.Context) layout.Dimensions { return p.kura.Layout(gtx, th.Theme) }),
 		)
 	})
 }

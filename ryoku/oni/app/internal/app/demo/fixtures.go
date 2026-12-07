@@ -46,8 +46,6 @@ type fixtures struct {
 	teams     teamsFixtures
 	memory    memoryFixtures
 	learning  learningFixtures
-	// how often the demo's API key was replaced
-	apiKeys int
 }
 
 // the moment the demo data is told from, a headless render starts its clock here so pictures don't depend on the time
@@ -487,7 +485,6 @@ func makeFixtures(features ...string) fixtures {
 				Clients:  1,
 				Sessions: protocol.SessionCounts{Ask: 1, Agent: 5, Working: 2, Alive: 2},
 				Gateway:  protocol.GatewayStatus{Providers: 4, Models: 16, Keyless: 2},
-				API:      demoAPI(settings.API),
 				Indexes:  2,
 			},
 			Sessions:  []protocol.SessionInfo{working, needs, failed, done, idle, ask},

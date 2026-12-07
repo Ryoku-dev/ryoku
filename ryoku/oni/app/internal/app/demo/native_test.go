@@ -45,20 +45,8 @@ func TestDemoModelsUseNativeIDsAndOfferLocalFirst(t *testing.T) {
 	}
 }
 
-func TestDemoLocalCancelKeepsPartialDownloadAndBroadcasts(t *testing.T) {
+func TestDemoModelProbeKnowsTheManagedAndPaidModels(t *testing.T) {
 	s := &server{data: makeFixtures()}
-	initial := s.data.snapshot.Local.Models[2].Files[0].Done
-	call(t, s, protocol.MLocalDownload, protocol.LocalModelParams{ID: "gemma-3-4b-it"})
-	call(t, s, protocol.MLocalCancel, protocol.LocalModelParams{ID: "gemma-3-4b-it"})
-	model := s.data.snapshot.Local.Models[2]
-	if model.State != protocol.LocalPaused || model.Files[0].Done != initial {
-		t.Fatalf("cancel lost the partial download: %+v", model)
-	}
-	for _, event := range s.takeEvents() {
-		if event.Event != protocol.EvtLocalChanged {
-			t.Fatalf("unexpected local event %q", event.Event)
-		}
-	}
 	probe := call(t, s, protocol.MModelsProbe, protocol.ModelProbeParams{Model: demoLocalID}).(protocol.ModelProbeResult)
 	if !probe.OK || probe.Model.ID != demoLocalID || len(probe.Options) != 1 || probe.Options[0].ID != protocol.OptionPlan {
 		t.Fatalf("managed model probe = %+v", probe)
@@ -67,20 +55,12 @@ func TestDemoLocalCancelKeepsPartialDownloadAndBroadcasts(t *testing.T) {
 	if !paid.OK || len(paid.Options) != 2 || paid.Options[1].ID != protocol.OptionEffort {
 		t.Fatalf("pinned paid model probe = %+v", paid)
 	}
-	call(t, s, protocol.MLocalRemove, protocol.LocalModelParams{ID: "lfm3-omni-2b"})
-	models := call(t, s, protocol.MModelsList, protocol.ModelsParams{}).(protocol.ModelsResult)
-	if slices.ContainsFunc(models.Models, func(model protocol.ModelInfo) bool { return model.ID == demoLocalID }) {
-		t.Fatal("removed model remains available to the model picker")
-	}
-	if got := call(t, s, protocol.MModelsProbe, protocol.ModelProbeParams{Model: demoLocalID}).(protocol.ModelProbeResult); got.OK {
-		t.Fatal("removed model still passes the agent probe")
-	}
 }
 
 func TestDemoStopBroadcastsStoppingBeforeStopped(t *testing.T) {
 	s := &server{data: makeFixtures()}
-	call(t, s, protocol.MLocalStart, protocol.LocalModelParams{ID: "lfm3-omni-2b"})
-	s.takeEvents()
+	local := &s.data.snapshot.Local
+	local.Runtime.State, local.Runtime.Address, local.Runtime.Loaded = protocol.RuntimeReady, "http://127.0.0.1:41873/v1", []string{"lfm3-omni-2b"}
 	runtime := call(t, s, protocol.MLocalStop, protocol.LocalModelParams{}).(protocol.LocalRuntime)
 	if runtime.State != protocol.RuntimeStopped || len(runtime.Loaded) != 0 {
 		t.Fatalf("stop result = %+v", runtime)

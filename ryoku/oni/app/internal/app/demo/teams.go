@@ -28,10 +28,10 @@ type teamsFixtures struct {
 	approvals   []protocol.Approval
 	routines    []protocol.Routine
 	routineRuns []protocol.RoutineRun
-	vault       protocol.VaultInfo
-	vaultLog    []protocol.VaultEvent
-	activity    []protocol.Activity
-	spend       map[string]protocol.TeamSpend
+	// the names of the keys Kura holds on this computer, which a team's request is checked against
+	keys     []string
+	activity []protocol.Activity
+	spend    map[string]protocol.TeamSpend
 	// the sessions that work team tasks, which the daemon keeps out of the snapshot's session list
 	sessions []protocol.SessionInfo
 	// the exact action each approval would run, kept beside it as the daemon keeps it
@@ -43,10 +43,11 @@ type teamsFixtures struct {
 }
 
 type demoAction struct {
-	recipient  string
-	credential string
-	host       string
-	request    protocol.AgentCredentialRequestParams
+	// a mail goes to recipient; a request with key goes to host
+	recipient string
+	key       string
+	host      string
+	request   protocol.AgentKeyRequestParams
 }
 
 // the moments the routines fired at, found in the computer's time zone the way their schedules are
@@ -129,15 +130,15 @@ func demoTemplates() []protocol.TeamTemplate {
 			Purpose:     i18n.T("Reviews open pull requests and issues in my GitHub organisation and tells me what needs me."),
 			Description: i18n.T("A reviewer and a triager that read and never comment, with a weekday morning review you can turn on. It asks for a GitHub token."),
 			Members: []protocol.Member{
-				{Name: i18n.T("Reviewer"), Title: i18n.T("Lead reviewer"), Lead: true, Instructions: i18n.T("You read pull requests and issues through GitHub's API with http_request and the GITHUB_TOKEN credential, and judge which need a maintainer. You never comment, label or merge anything. When the credential is missing, ask for it with request_credential.")},
-				{Name: i18n.T("Triager"), Title: i18n.T("Issue triager"), Instructions: i18n.T("You list new issues and pull requests through GitHub's API with http_request and the GITHUB_TOKEN credential, and group the duplicates. You label nothing and change nothing.")},
+				{Name: i18n.T("Reviewer"), Title: i18n.T("Lead reviewer"), Lead: true, Instructions: i18n.T("You read pull requests and issues through GitHub's API with http_request and the GITHUB_TOKEN key from Kura, and judge which need a maintainer. You never comment, label or merge anything. When Kura lacks the key, ask for it with request_key.")},
+				{Name: i18n.T("Triager"), Title: i18n.T("Issue triager"), Instructions: i18n.T("You list new issues and pull requests through GitHub's API with http_request and the GITHUB_TOKEN key from Kura, and group the duplicates. You label nothing and change nothing.")},
 			},
 			Approvals: protocol.ApprovalsReadOnly, Budget: protocol.TeamBudget{TaskTurns: 30},
 			Routines: []protocol.RoutineDraft{{
 				Title: i18n.T("Morning review"), Schedule: "0 9 * * 1-5",
 				Brief: i18n.T("Review the pull requests and issues opened or updated since the last review, and report which need me and why."),
 			}},
-			Credentials: []protocol.CredentialNeed{{
+			Keys: []protocol.KeyNeed{{
 				Name: "GITHUB_TOKEN", Hosts: []string{"api.github.com"},
 				Why: i18n.T("The reviewer and the triager read your pull requests and issues through GitHub's API with it."),
 			}},
@@ -158,7 +159,7 @@ func demoTemplates() []protocol.TeamTemplate {
 			Description: i18n.T("An editor, a reader on a quicker model and a fact checker, with a weekly digest and an hourly watch for breaking news you can turn on. It asks for a NewsAPI key."),
 			Members: []protocol.Member{
 				{Name: editor, Title: i18n.T("Chief editor"), Lead: true, Instructions: i18n.T("You hand the reading to the reader and each story you pick to the fact checker, then write the digest: the stories worth the user's time, each in two sentences with its link.")},
-				{Name: reader, Title: i18n.T("News reader"), Model: demoLocalID, Instructions: i18n.T("You read the news through NewsAPI with http_request and the NEWS_API_KEY credential, and hand back every story on the user's topics with its link. When the credential is missing, ask for it with request_credential.")},
+				{Name: reader, Title: i18n.T("News reader"), Model: demoLocalID, Instructions: i18n.T("You read the news through NewsAPI with http_request and the NEWS_API_KEY key from Kura, and hand back every story on the user's topics with its link. When Kura lacks the key, ask for it with request_key.")},
 				{Name: i18n.T("Fact checker"), Title: i18n.T("Checks every story"), Instructions: i18n.T("You check each story you are given against a second source and say plainly what you could not confirm.")},
 			},
 			Approvals: protocol.ApprovalsAsk, Budget: protocol.TeamBudget{TaskTurns: 20},
@@ -166,7 +167,7 @@ func demoTemplates() []protocol.TeamTemplate {
 				{Title: i18n.T("Weekly digest"), Member: editor, Schedule: "0 8 * * 1", Brief: i18n.T("Write this week's digest of the news on my topics: the five stories worth my time, checked, each with its link.")},
 				{Title: i18n.T("Breaking news"), Member: reader, Schedule: "0 * * * *", Brief: i18n.T("Look for news on my topics from the last hour. Report a story only when it is big enough to interrupt me; otherwise report quietly that nothing changed.")},
 			},
-			Credentials: []protocol.CredentialNeed{{
+			Keys: []protocol.KeyNeed{{
 				Name: "NEWS_API_KEY", Hosts: []string{"newsapi.org"},
 				Why: i18n.T("The reader reads the news through NewsAPI with it."),
 			}},
@@ -342,8 +343,8 @@ func demoTeams(now time.Time, settings protocol.Settings, events map[string][]pr
 		Created: ago(15 * time.Minute), Started: at(ago(14 * time.Minute)), Updated: ago(11 * time.Minute),
 	}, i18n.T("The first request with NEWS_API_KEY waits for your answer."), "",
 		said(i18n.T("I'll search this week's news for Ryoku through the news API.")),
-		did("credentials-coverage", "credentials", protocol.ToolOther, protocol.ToolDone, "", i18n.T("NEWS_API_KEY reads headlines for the news digest and may go to newsapi.org.")),
-		did("http-coverage", "http_request", protocol.ToolFetch, protocol.ToolDone, "GET https://newsapi.org/v2/everything?q=Ryoku&sortBy=publishedAt", i18n.T("Waiting for the user: Let Research desk send NEWS_API_KEY to newsapi.org. End your turn now; Rashin continues this task with their answer.")),
+		did("keys-coverage", "keys", protocol.ToolOther, protocol.ToolDone, "", i18n.T("NEWS_API_KEY reads headlines for the news digest and may go to newsapi.org.")),
+		did("http-coverage", "http_request", protocol.ToolFetch, protocol.ToolDone, "GET https://newsapi.org/v2/everything?q=Ryoku&sortBy=publishedAt", i18n.T("Waiting for the user: Let Research desk ask newsapi.org for this week's coverage of Ryoku. End your turn now; Rashin continues this task with their answer.")),
 		said(i18n.T("The first request with NEWS_API_KEY waits for your answer.")),
 	)
 	add(research, protocol.TeamTask{
@@ -477,7 +478,7 @@ func demoTeams(now time.Time, settings protocol.Settings, events map[string][]pr
 		did("report-evening", "report", protocol.ToolOther, protocol.ToolDone, i18n.T("Nothing needs you tonight"), ended),
 	)
 
-	// News digest, at 85 percent of its limit: Monday's digest, a credential it asked for, a routine that kept failing
+	// News digest, at 85 percent of its limit: Monday's digest, a key it asked for, a routine that kept failing
 	add(news, protocol.TeamTask{
 		ID: "task-digest", Title: weeklyRoutine.Title, Brief: routineBrief(weeklyRoutine),
 		Status: protocol.TaskDone, Member: "member-curator", Origin: protocol.TaskFromRoutine, Routine: "routine-weekly", Read: true,
@@ -496,8 +497,8 @@ func demoTeams(now time.Time, settings protocol.Settings, events map[string][]pr
 		Session: "agent-team-mastodon", Usage: protocol.TokenUsage{Input: 6100, Output: 600}, Turns: 1,
 		Created: ago(42 * time.Minute), Started: at(ago(41 * time.Minute)), Updated: ago(40 * time.Minute),
 	}, i18n.T("Asked you for a Mastodon token."), "",
-		did("credentials-mastodon", "credentials", protocol.ToolOther, protocol.ToolDone, "", i18n.T("NEWS_API_KEY may go to newsapi.org. There is no Mastodon credential.")),
-		did("request-mastodon", "request_credential", protocol.ToolOther, protocol.ToolDone, "MASTODON_TOKEN, mastodon.social", i18n.T("Waiting for the user: News digest asks for a credential: MASTODON_TOKEN. End your turn now; Rashin continues this task with their answer.")),
+		did("keys-mastodon", "keys", protocol.ToolOther, protocol.ToolDone, "", i18n.T("NEWS_API_KEY may go to newsapi.org. Kura has no Mastodon key.")),
+		did("request-mastodon", "request_key", protocol.ToolOther, protocol.ToolDone, "MASTODON_TOKEN, mastodon.social", i18n.T("Waiting for the user: News digest asks for a key: MASTODON_TOKEN. End your turn now; Rashin continues this task with their answer.")),
 		said(i18n.T("I asked you for a Mastodon token that can read your bookmarks.")),
 	)
 	add(news, protocol.TeamTask{
@@ -566,8 +567,7 @@ func demoTeams(now time.Time, settings protocol.Settings, events map[string][]pr
 			Created: now.AddDate(0, 0, -20), Updated: now.AddDate(0, 0, -20),
 		},
 	}
-	fx.vault = demoVault(clock)
-	fx.vaultLog = demoVaultLog(clock)
+	fx.keys = []string{"GITHUB_TOKEN", "NEWS_API_KEY"}
 	fx.activity = demoActivity(clock)
 	for _, team := range fx.teams {
 		fx.spend[team.ID] = demoTeamSpend(clock, team, fx.tasks)
@@ -591,8 +591,8 @@ func demoApprovals(clock teamsClock, actions map[string]demoAction, hours int) [
 		return a
 	}
 	actions["approval-meetup"] = demoAction{recipient: "ana.ribeiro@example.org"}
-	actions["approval-newsapi"] = demoAction{credential: "credential-news", host: "newsapi.org"}
-	actions["approval-mastodon"] = demoAction{request: protocol.AgentCredentialRequestParams{
+	actions["approval-newsapi"] = demoAction{key: "NEWS_API_KEY", host: "newsapi.org"}
+	actions["approval-mastodon"] = demoAction{request: protocol.AgentKeyRequestParams{
 		Name: "MASTODON_TOKEN", Reason: i18n.T("To read the posts you bookmark on Mastodon and add the best ones to the weekly digest."), Hosts: []string{"mastodon.social"},
 	}}
 	actions["approval-print-shop"] = demoAction{recipient: "orders@riso.example.pt"}
@@ -605,15 +605,15 @@ func demoApprovals(clock teamsClock, actions map[string]demoAction, hours int) [
 		}),
 		approval(protocol.Approval{
 			ID: "approval-meetup", Team: demoTeamMail, Task: "task-meetup", Session: "agent-team-meetup", Member: "member-writer",
-			Kind: protocol.ApprovalMail, Title: i18n.T("Send a mail to ana.ribeiro@example.org"),
+			Kind: protocol.ApprovalAction, Title: i18n.T("Send a mail to ana.ribeiro@example.org"),
 			Detail: i18n.T("To: ana.ribeiro@example.org\nSubject: Re: A talk at the Lisbon Linux meetup\n\nHi Ana,\n\nThank you for asking me. Yes, I'd love to give a talk on the 28th: twenty minutes on running one desktop on two compositors, then questions.\n\nTwo things before I plan the slides: does the room have a projector with HDMI, and how long do we have it before the first talk starts? I'll bring the demo laptop.\n\nSee you in Lisbon,\nSam"),
 			Always: i18n.T("Always let Mail desk mail ana.ribeiro@example.org"), Created: ago(6 * time.Minute),
 		}),
 		approval(protocol.Approval{
 			ID: "approval-newsapi", Team: demoTeamResearch, Task: "task-coverage", Session: "agent-team-coverage", Member: "member-editor",
-			Kind: protocol.ApprovalCredential, Title: i18n.T("Let Research desk send NEWS_API_KEY to newsapi.org"),
-			Detail: i18n.Tf("GET %s\nHeaders: %s", "https://newsapi.org/v2/everything?q=Ryoku&sortBy=publishedAt", "Accept, X-Api-Key"),
-			Always: i18n.T("Always let Research desk send NEWS_API_KEY to newsapi.org"), Created: ago(11 * time.Minute),
+			Kind: protocol.ApprovalAction, Title: i18n.T("Let Research desk ask newsapi.org for this week's coverage of Ryoku"),
+			Detail: i18n.Tf("GET %s\nKura attaches %s.", "https://newsapi.org/v2/everything?q=Ryoku&sortBy=publishedAt", "NEWS_API_KEY"),
+			Always: i18n.T("Always let Research desk send requests to newsapi.org"), Created: ago(11 * time.Minute),
 		}),
 		approval(protocol.Approval{
 			ID: "approval-angle", Team: demoTeamNews, Task: "task-colour-piece", Session: "agent-team-colour-piece", Member: "member-curator",
@@ -626,7 +626,7 @@ func demoApprovals(clock teamsClock, actions map[string]demoAction, hours int) [
 		}),
 		approval(protocol.Approval{
 			ID: "approval-mastodon", Team: demoTeamNews, Task: "task-mastodon", Session: "agent-team-mastodon", Member: "member-curator",
-			Kind: protocol.ApprovalRequest, Title: i18n.T("News digest asks for a credential: MASTODON_TOKEN"),
+			Kind: protocol.ApprovalRequest, Title: i18n.T("News digest asks for a key: MASTODON_TOKEN"),
 			Detail:  i18n.Tf("%s\nWhere it would go: %s", actions["approval-mastodon"].request.Reason, "mastodon.social"),
 			Created: ago(40 * time.Minute), Unwatched: true,
 		}),
@@ -638,7 +638,7 @@ func demoApprovals(clock teamsClock, actions map[string]demoAction, hours int) [
 		}),
 		approval(protocol.Approval{
 			ID: "approval-print-shop", Team: demoTeamMail, Task: "task-print-shop", Session: "agent-team-print-shop", Member: "member-writer",
-			Kind: protocol.ApprovalMail, Title: i18n.T("Send a mail to orders@riso.example.pt"),
+			Kind: protocol.ApprovalAction, Title: i18n.T("Send a mail to orders@riso.example.pt"),
 			Detail: i18n.T("To: orders@riso.example.pt\nSubject: Thank you for the samples\n\nHello,\n\nThank you for the five samples, they arrived safely. The indigo print came out best by far.\n\nCould you send me a quote for 200 stickers, 6 by 6 cm, in that indigo ink, by the end of the month?\n\nBest,\nSam"),
 			Always: i18n.T("Always let Mail desk mail orders@riso.example.pt"), Status: protocol.ApprovalApproved, Decision: protocol.DecideOnce,
 			Result: i18n.T("Sent to orders@riso.example.pt."), Created: ago(20*time.Hour - 2*time.Minute), Decided: at(ago(19 * time.Hour)),
@@ -653,39 +653,4 @@ func demoApprovals(clock teamsClock, actions map[string]demoAction, hours int) [
 	}
 	sort.SliceStable(approvals, func(i, j int) bool { return approvals[i].Created.After(approvals[j].Created) })
 	return approvals
-}
-
-// the vault, open, with the three credentials the teams use and the mail account
-func demoVault(clock teamsClock) protocol.VaultInfo {
-	now := clock.now
-	at := func(t time.Time) *time.Time { return &t }
-	return protocol.VaultInfo{
-		State: protocol.VaultOpen, Keeper: i18n.T("your login keyring"),
-		Credentials: []protocol.Credential{
-			{
-				ID: "credential-github", Name: "GITHUB_TOKEN", Description: i18n.T("Reads pull requests and issues in the Ryoku-dev organisation."),
-				Use: protocol.CredentialHeader, Header: "Authorization", Prefix: "Bearer ", Hosts: []string{"api.github.com"},
-				Teams: []string{demoTeamRepo}, Trusted: []protocol.CredentialTrust{{Team: demoTeamRepo, Host: "api.github.com"}},
-				Fingerprint: "3f9a1c07", Version: 2, Created: now.AddDate(0, 0, -40), Rotated: at(now.AddDate(0, 0, -9)),
-				LastUsed: at(clock.morning.Add(6 * time.Minute)), Uses: 214,
-			},
-			{
-				ID: "credential-news", Name: "NEWS_API_KEY", Description: i18n.T("Reads headlines for the news digest."),
-				Use: protocol.CredentialHeader, Header: "X-Api-Key", Hosts: []string{"newsapi.org"},
-				Teams: []string{demoTeamNews, demoTeamResearch}, Trusted: []protocol.CredentialTrust{{Team: demoTeamNews, Host: "newsapi.org"}},
-				Fingerprint: "c4d70a5e", Version: 1, Created: now.AddDate(0, 0, -20),
-				LastUsed: at(clock.weekly.Add(2 * time.Minute)), Uses: 96,
-			},
-			{
-				ID: "credential-smtp", Name: "SMTP_PASSWORD", Description: i18n.T("The password of the desk@example.org mail account."),
-				Use: protocol.CredentialMail, Fingerprint: "b21e6d94", Version: 1, Created: now.AddDate(0, 0, -30),
-				LastUsed: at(now.Add(-19*time.Hour + time.Minute)), Uses: 12,
-			},
-		},
-		Mail: &protocol.MailAccount{
-			Address: "desk@example.org", Name: "Ryoku desk", Host: "smtp.example.org", Port: 465, Security: protocol.MailTLS,
-			Username: "desk@example.org", Credential: "credential-smtp",
-			Trusted: []protocol.MailTrust{{Team: demoTeamMail, Recipient: "testers@example.org"}},
-		},
-	}
 }

@@ -167,7 +167,7 @@ func makeMemoryFixtures() memoryFixtures {
 		fact("md7b0c4e", demoMemoryRepo, i18n.T("Label nothing; the maintainer labels issues by hand"), team(demoTeamRepo, "task-review-morning", morningTitle), 15*day, 9, nil, 0),
 		fact("me9d4f1a", demoMemoryRepo, i18n.T("The morning review covers pull requests opened since six the evening before"), team(demoTeamRepo, "task-review-morning", morningTitle), 15*day, 9, nil, 0),
 		fact("mf3a6b2c", demoMemoryResearch, i18n.T("Coverage of Ryoku is mostly on Reddit and Phoronix"), team(demoTeamResearch, "task-coverage", coverageTitle), 6*day, 2, nil, 0),
-		fact("m0c7d9e3", demoMemoryResearch, i18n.T("NEWS_API_KEY is in the vault and is sent only after asking"), team(demoTeamResearch, "task-coverage", coverageTitle), 6*day, 2, nil, 0),
+		fact("m0c7d9e3", demoMemoryResearch, i18n.T("NEWS_API_KEY is in Kura and is sent only after asking"), team(demoTeamResearch, "task-coverage", coverageTitle), 6*day, 2, nil, 0),
 
 		suggested(fact("m1e4a7b5", youScope, i18n.T("Reads Phoronix most mornings"), team(demoTeamResearch, "task-coverage", coverageTitle), 3*time.Hour, 0, nil, 0)),
 		suggested(fact("m2f8c1d6", youScope, i18n.T("Follows the Ryoku subreddit and answers questions there"), team(demoTeamResearch, "task-coverage", coverageTitle), 3*time.Hour, 0, nil, 0)),
@@ -335,7 +335,7 @@ func checkMemoryText(text string) (string, error) {
 	case utf8.RuneCountInString(text) > protocol.MemoryTextMax:
 		return "", memoryBadRequest(i18n.Tf("A memory can be at most %d characters.", protocol.MemoryTextMax))
 	case memorySecret.MatchString(text):
-		return "", memoryBadRequest(i18n.T("This looks like a secret, so Rashin won't keep it. Store it in the vault instead."))
+		return "", memoryBadRequest(i18n.T("This looks like a secret, so Oni won't remember it. Keep it in Kura instead."))
 	}
 	return text, nil
 }
@@ -989,8 +989,8 @@ func (s *server) memorySessions(params protocol.MemorySessionsParams) protocol.M
 	hits := []protocol.MemorySessionHit{
 		{Session: "ask-20261109-161200-prev", Summary: i18n.T("Moved from Hyprland to niri; the keybinds carried over and the Wi-Fi fix after suspend still applies."),
 			Lines: []string{i18n.T("Switch with `ryoku compositor niri`, then log out and pick niri."), i18n.T("Your Hyprland binds are kept for when you switch back.")}},
-		{Session: "ask-20261107-112500-week", Summary: i18n.T("Provider keys live in the Ryoku vault, never in settings files."),
-			Lines: []string{i18n.T("Keys are kept in the vault and only their names travel in settings.")}},
+		{Session: "ask-20261107-112500-week", Summary: i18n.T("Provider keys live in Kura, never in settings files."),
+			Lines: []string{i18n.T("Keys are kept in Kura and only their names travel in settings.")}},
 	}
 	result := protocol.MemorySessionsResult{Sessions: []protocol.MemorySessionHit{}}
 	for _, hit := range hits {

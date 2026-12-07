@@ -22,9 +22,9 @@ import (
 	"github.com/ryoku-dev/ryoku/docs/lithic/library/go/anim"
 	"github.com/ryoku-dev/ryoku/docs/lithic/library/go/kit"
 
+	"ryoku/oni/app/internal/app/look"
 	"ryoku/oni/app/internal/oni/conn"
 	"ryoku/oni/app/internal/oni/demo"
-	"ryoku/oni/app/internal/oni/look"
 	"ryoku/oni/app/internal/oni/pages"
 	"ryoku/oni/app/internal/oni/widgets"
 	"ryoku/oni/client"
@@ -115,7 +115,7 @@ func newStage(t *testing.T, options stageOptions) *stage {
 	})
 	s.store.Start()
 	t.Cleanup(s.store.Close)
-	s.look = look.New(look.Read(options.choice), nil)
+	s.look = look.NewFor(look.Read(options.choice), nil)
 	// a still stage: motion would only make every step wait for it
 	anim.SetReduce(true)
 	t.Cleanup(func() { anim.SetReduce(false) })

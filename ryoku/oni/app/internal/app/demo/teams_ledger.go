@@ -40,7 +40,7 @@ func demoActivity(clock teamsClock) []protocol.Activity {
 		{Time: ago(26 * time.Minute), Actor: "you", Action: "task.create", Target: heartbeat, OK: true, Team: demoTeamResearch, Task: "task-heartbeat", Initiator: you},
 		{Time: ago(35 * time.Minute), Actor: "Rashin", Action: "task.start", Target: duplicates, OK: true, Team: demoTeamRepo, Task: "task-duplicates", Initiator: rashin},
 		{Time: ago(36 * time.Minute), Actor: "you", Action: "task.create", Target: duplicates, OK: true, Team: demoTeamRepo, Task: "task-duplicates", Initiator: you},
-		{Time: ago(40 * time.Minute), Actor: i18n.T("Curator"), Action: "credential.request", Target: "MASTODON_TOKEN", OK: true, Team: demoTeamNews, Task: "task-mastodon", Initiator: agent, Unwatched: true, Detail: i18n.T("Asked for a token that reads your bookmarks at mastodon.social.")},
+		{Time: ago(40 * time.Minute), Actor: i18n.T("Curator"), Action: "key.request", Target: "MASTODON_TOKEN", OK: true, Team: demoTeamNews, Task: "task-mastodon", Initiator: agent, Unwatched: true, Detail: i18n.T("Asked for a token that reads your bookmarks at mastodon.social.")},
 		{Time: ago(2 * time.Hour), Actor: "Rashin", Action: "budget.stop", Target: i18n.T("Release notes"), OK: true, Team: demoTeamRelease, Initiator: rashin, Unwatched: true, Detail: i18n.T("It reached its limit of 1,000,000 tokens this month and paused.")},
 		{Time: ago(2*time.Hour - time.Second), Actor: "Rashin", Action: "task.stop", Target: release, OK: true, Team: demoTeamRelease, Task: "task-release", Initiator: rashin, Unwatched: true, Detail: i18n.T("The team reached its spending limit.")},
 		{Time: ago(2*time.Hour - 2*time.Second), Actor: "Rashin", Action: "approval.ask", Target: i18n.T("Release notes"), OK: true, Team: demoTeamRelease, Initiator: rashin, Unwatched: true, Detail: i18n.T("Release notes reached its spending limit")},
@@ -48,14 +48,14 @@ func demoActivity(clock teamsClock) []protocol.Activity {
 		{Time: ago(4*time.Hour + 10*time.Minute), Actor: "Rashin", Action: "budget.warn", Target: i18n.T("News digest"), OK: true, Team: demoTeamNews, Initiator: rashin, Unwatched: true, Detail: i18n.T("It used 80 percent of its 1,500,000 tokens this month.")},
 		{Time: clock.breaking.Add(3*time.Minute + time.Second), Actor: "Rashin", Action: "routine.off", Target: breaking, Team: demoTeamNews, Task: "task-breaking", Initiator: rashin, Unwatched: true, Detail: i18n.T("Turned off after five failed runs in a row.")},
 		{Time: clock.breaking.Add(3 * time.Minute), Actor: i18n.T("Reader"), Action: "task.block", Target: breaking, Team: demoTeamNews, Task: "task-breaking", Initiator: agent, Unwatched: true, Detail: i18n.T("newsapi.org answered 429 Too Many Requests.")},
-		{Time: clock.breaking.Add(2 * time.Minute), Actor: i18n.T("Reader"), Action: "credential.use", Target: "NEWS_API_KEY", Team: demoTeamNews, Task: "task-breaking", Initiator: agent, Unwatched: true, Detail: i18n.T("Sent NEWS_API_KEY to newsapi.org; it answered 429.")},
+		{Time: clock.breaking.Add(2 * time.Minute), Actor: i18n.T("Reader"), Action: "key.use", Target: "NEWS_API_KEY", Team: demoTeamNews, Task: "task-breaking", Initiator: agent, Unwatched: true, Detail: i18n.T("Sent NEWS_API_KEY to newsapi.org; it answered 429.")},
 		{Time: clock.breaking, Actor: breaking, Action: "routine.fire", Target: breaking, OK: true, Team: demoTeamNews, Task: "task-breaking", Initiator: routine, Unwatched: true},
 		{Time: clock.morning.Add(14 * time.Minute), Actor: i18n.T("Reviewer"), Action: "task.report", Target: morning, OK: true, Team: demoTeamRepo, Task: "task-review-morning", Initiator: agent, Unwatched: true, Detail: i18n.T("Six PRs and three issues need you")},
-		{Time: clock.morning.Add(6 * time.Minute), Actor: i18n.T("Reviewer"), Action: "credential.use", Target: "GITHUB_TOKEN", OK: true, Team: demoTeamRepo, Task: "task-review-morning", Initiator: agent, Unwatched: true, Detail: i18n.T("Sent GITHUB_TOKEN to api.github.com for the reviews of #412.")},
-		{Time: clock.morning.Add(2 * time.Minute), Actor: i18n.T("Reviewer"), Action: "credential.use", Target: "GITHUB_TOKEN", OK: true, Team: demoTeamRepo, Task: "task-review-morning", Initiator: agent, Unwatched: true, Detail: i18n.T("Sent GITHUB_TOKEN to api.github.com to search open pull requests.")},
+		{Time: clock.morning.Add(6 * time.Minute), Actor: i18n.T("Reviewer"), Action: "key.use", Target: "GITHUB_TOKEN", OK: true, Team: demoTeamRepo, Task: "task-review-morning", Initiator: agent, Unwatched: true, Detail: i18n.T("Sent GITHUB_TOKEN to api.github.com for the reviews of #412.")},
+		{Time: clock.morning.Add(2 * time.Minute), Actor: i18n.T("Reviewer"), Action: "key.use", Target: "GITHUB_TOKEN", OK: true, Team: demoTeamRepo, Task: "task-review-morning", Initiator: agent, Unwatched: true, Detail: i18n.T("Sent GITHUB_TOKEN to api.github.com to search open pull requests.")},
 		{Time: clock.morning, Actor: morning, Action: "routine.fire", Target: morning, OK: true, Team: demoTeamRepo, Task: "task-review-morning", Initiator: routine, Unwatched: true},
 		{Time: clock.weekly.Add(20 * time.Minute), Actor: i18n.T("Curator"), Action: "task.report", Target: weekly, OK: true, Team: demoTeamNews, Task: "task-digest", Initiator: agent, Unwatched: true, Detail: i18n.T("This week in Linux desktops")},
-		{Time: clock.weekly.Add(2 * time.Minute), Actor: i18n.T("Curator"), Action: "credential.use", Target: "NEWS_API_KEY", OK: true, Team: demoTeamNews, Task: "task-digest", Initiator: agent, Unwatched: true, Detail: i18n.T("Sent NEWS_API_KEY to newsapi.org.")},
+		{Time: clock.weekly.Add(2 * time.Minute), Actor: i18n.T("Curator"), Action: "key.use", Target: "NEWS_API_KEY", OK: true, Team: demoTeamNews, Task: "task-digest", Initiator: agent, Unwatched: true, Detail: i18n.T("Sent NEWS_API_KEY to newsapi.org.")},
 		{Time: clock.weekly, Actor: weekly, Action: "routine.fire", Target: weekly, OK: true, Team: demoTeamNews, Task: "task-digest", Initiator: routine, Unwatched: true},
 		{Time: ago(19*time.Hour - 3*time.Minute), Actor: i18n.T("Writer"), Action: "task.report", Target: printShop, OK: true, Team: demoTeamMail, Task: "task-print-shop", Initiator: agent, Detail: i18n.T("Sent the thank-you mail to the print shop")},
 		{Time: ago(19*time.Hour - time.Minute), Actor: i18n.T("Writer"), Action: "mail.send", Target: printShop, OK: true, Team: demoTeamMail, Task: "task-print-shop", Initiator: agent, Detail: i18n.T("Sent to orders@riso.example.pt.")},
@@ -75,28 +75,6 @@ func demoActivity(clock teamsClock) []protocol.Activity {
 	}
 	sort.SliceStable(activity, func(i, j int) bool { return activity[i].Time.After(activity[j].Time) })
 	return activity
-}
-
-// the vault's own record: uses, an ask, a refusal, a failure and the values it was given
-func demoVaultLog(clock teamsClock) []protocol.VaultEvent {
-	now := clock.now
-	ago := func(d time.Duration) time.Time { return now.Add(-d) }
-	log := []protocol.VaultEvent{
-		{Time: ago(11 * time.Minute), Credential: "credential-news", Name: "NEWS_API_KEY", Team: demoTeamResearch, Task: "task-coverage", Host: "newsapi.org", Outcome: protocol.VaultAsked, Detail: i18n.T("The first use on this host waits for you.")},
-		{Time: clock.morning.Add(6 * time.Minute), Credential: "credential-github", Name: "GITHUB_TOKEN", Team: demoTeamRepo, Task: "task-review-morning", Host: "api.github.com", Outcome: protocol.VaultUsed, Detail: "GET /repos/Ryoku-dev/ryoku/pulls/412/reviews", Unwatched: true},
-		{Time: clock.morning.Add(3 * time.Minute), Credential: "credential-github", Name: "GITHUB_TOKEN", Team: demoTeamRepo, Task: "task-review-morning", Host: "api.github.com", Outcome: protocol.VaultUsed, Detail: "GET /orgs/Ryoku-dev/issues", Unwatched: true},
-		{Time: clock.morning.Add(2 * time.Minute), Credential: "credential-github", Name: "GITHUB_TOKEN", Team: demoTeamRepo, Task: "task-review-morning", Host: "api.github.com", Outcome: protocol.VaultUsed, Detail: "GET /search/issues", Unwatched: true},
-		{Time: clock.breaking.Add(2 * time.Minute), Credential: "credential-news", Name: "NEWS_API_KEY", Team: demoTeamNews, Task: "task-breaking", Host: "newsapi.org", Outcome: protocol.VaultFailed, Detail: i18n.T("newsapi.org answered 429 Too Many Requests."), Unwatched: true},
-		{Time: clock.weekly.Add(2 * time.Minute), Credential: "credential-news", Name: "NEWS_API_KEY", Team: demoTeamNews, Task: "task-digest", Host: "newsapi.org", Outcome: protocol.VaultUsed, Detail: "GET /v2/everything", Unwatched: true},
-		{Time: ago(19*time.Hour - time.Minute), Credential: "credential-smtp", Name: "SMTP_PASSWORD", Team: demoTeamMail, Task: "task-print-shop", Host: "smtp.fastmail.com", Outcome: protocol.VaultUsed, Detail: i18n.T("Sent one mail to orders@riso.example.pt.")},
-		{Time: clock.previousMorning.Add(2 * time.Minute), Credential: "credential-github", Name: "GITHUB_TOKEN", Team: demoTeamRepo, Task: "task-review-previous", Host: "api.github.com", Outcome: protocol.VaultUsed, Detail: "GET /search/issues", Unwatched: true},
-		{Time: ago(47*time.Hour + 50*time.Minute), Credential: "credential-news", Name: "NEWS_API_KEY", Team: demoTeamResearch, Task: "task-capture-history", Host: "api.gdeltproject.org", Outcome: protocol.VaultRefused, Detail: i18n.T("NEWS_API_KEY may not go to api.gdeltproject.org.")},
-		{Time: ago(4 * 24 * time.Hour), Credential: "credential-smtp", Name: "SMTP_PASSWORD", Team: demoTeamMail, Host: "smtp.fastmail.com", Outcome: protocol.VaultDenied, Detail: i18n.T("A mail to press@example.org waited a day without an answer."), Unwatched: true},
-		{Time: now.AddDate(0, 0, -9), Credential: "credential-github", Name: "GITHUB_TOKEN", Outcome: protocol.VaultRotated, Detail: i18n.T("You replaced the value; the old one stays until the next replace.")},
-		{Time: now.AddDate(0, 0, -20), Credential: "credential-news", Name: "NEWS_API_KEY", Outcome: protocol.VaultAdded, Detail: i18n.T("You added it for News digest.")},
-	}
-	sort.SliceStable(log, func(i, j int) bool { return log[i].Time.After(log[j].Time) })
-	return log
 }
 
 // this month of a team's tokens and ended tasks: by day, by member, by routine and by the engine each member ran on, adding up to what its meter shows

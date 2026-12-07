@@ -10,6 +10,7 @@ import (
 	"gioui.org/io/key"
 	"gioui.org/layout"
 
+	"ryoku/oni/app/internal/app/env"
 	"ryoku/oni/app/internal/app/look"
 	"ryoku/oni/app/internal/protocol"
 )
@@ -46,9 +47,9 @@ var (
 	navTabs = []string{
 		protocol.TabAsk, protocol.TabAgent, protocol.TabProjects, protocol.TabIndex,
 		protocol.TabInbox, protocol.TabTeams, protocol.TabWork, protocol.TabRoutines, protocol.TabDreams,
-		protocol.TabVault, protocol.TabActivity,
+		protocol.TabActivity, env.TabOni,
 	}
-	teamsTabs = []string{protocol.TabInbox, protocol.TabTeams, protocol.TabDreams, protocol.TabWork, protocol.TabRoutines, protocol.TabVault, protocol.TabActivity}
+	teamsTabs = []string{protocol.TabInbox, protocol.TabTeams, protocol.TabDreams, protocol.TabWork, protocol.TabRoutines, protocol.TabActivity}
 	// full pages in the tree's foot
 	standaloneTabs = []string{protocol.TabMemory, protocol.TabLearning, protocol.TabSettings}
 )
@@ -78,10 +79,11 @@ type Place struct {
 	TeamView   string
 	TeamTask   string
 	Routine    string
-	Credential string
 	Draft      string
 	Template   string
 	DreamDraft *protocol.DreamCreateParams
+	// Oni is the place inside the Oni area, "page" or "page/sub"
+	Oni string
 }
 
 // a project's tabs share one key, and so do a team's
@@ -96,7 +98,7 @@ func (place Place) key() string {
 		draft = strings.Join(parts, "\x00")
 	}
 	return strings.Join([]string{
-		place.Tab, place.Session, place.Project, place.Team, place.TeamTask, place.Routine, place.Credential, place.Draft, place.Template,
+		place.Tab, place.Session, place.Project, place.Team, place.TeamTask, place.Routine, place.Draft, place.Template, place.Oni,
 		place.MemoryFilter, place.MemoryScope, place.Memory, strconv.FormatBool(place.MemoryCard),
 		draft,
 	}, "\x00")
@@ -108,14 +110,18 @@ func (place Place) arrival() string {
 	if place.Tab == protocol.TabSettings || place.Tab == protocol.TabLearning {
 		part = place.SettingsSection
 	}
-	return strings.Join([]string{place.Tab, place.Project, place.Team, place.TeamTask, place.Routine, place.Credential, place.Draft, part}, "\x00")
+	// the Oni area's pages arrive as pages, a place inside one does not
+	oni, _, _ := strings.Cut(place.Oni, "/")
+	return strings.Join([]string{place.Tab, place.Project, place.Team, place.TeamTask, place.Routine, place.Draft, oni, part}, "\x00")
 }
 
 type Router struct {
-	Tab         string
-	Session     string
-	NeedsYou    int
-	Inbox       int
+	Tab      string
+	Session  string
+	NeedsYou int
+	Inbox    int
+	// Waiting counts the approvals Oni waits on
+	Waiting     int
 	PaletteOpen bool
 	// a page had a dialog open last frame, so the frame's shortcuts stand down and can't change what's under it
 	Modal bool
@@ -166,7 +172,7 @@ func (r *Router) remember(place Place) {
 func (r *Router) Navigate(tab, session string) {
 	place := r.Current()
 	if validTab(tab) && tab != place.Tab {
-		place.Team, place.TeamView, place.TeamTask, place.Routine, place.Credential, place.Draft, place.Template = "", "", "", "", "", "", ""
+		place.Team, place.TeamView, place.TeamTask, place.Routine, place.Draft, place.Template, place.Oni = "", "", "", "", "", "", ""
 		place.MemoryFilter, place.MemoryScope, place.Memory, place.MemoryCard = "", "", "", false
 		place.Tab = tab
 	}

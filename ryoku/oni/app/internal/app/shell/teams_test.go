@@ -7,6 +7,7 @@ import (
 	"gioui.org/f32"
 	"gioui.org/io/key"
 	"gioui.org/io/pointer"
+	"gioui.org/io/semantic"
 
 	"ryoku/oni/app/internal/app/env"
 	"ryoku/oni/app/internal/protocol"
@@ -28,9 +29,7 @@ func TestEveryTeamsRouteParses(t *testing.T) {
 		"routines":               {Tab: protocol.TabRoutines},
 		"routines/new":           {Tab: protocol.TabRoutines, Draft: env.DraftRoutine},
 		"routines/routine-b2":    {Tab: protocol.TabRoutines, Routine: "routine-b2"},
-		"vault":                  {Tab: protocol.TabVault},
-		"vault/credential-c3":    {Tab: protocol.TabVault, Credential: "credential-c3"},
-		"activity":               {Tab: protocol.TabActivity},
+		"ledger":                 {Tab: protocol.TabActivity},
 		"/teams/team-a1/work/":   {Tab: protocol.TabTeams, Team: "team-a1", View: env.TeamWork},
 		"routines/new/team-mail": {Tab: protocol.TabRoutines, Draft: env.DraftRoutine, Team: "team-mail"},
 	} {
@@ -39,7 +38,7 @@ func TestEveryTeamsRouteParses(t *testing.T) {
 			t.Errorf("route %q = %+v, %v; want %+v", route, got, ok, want)
 		}
 	}
-	for _, route := range []string{"", "ask", "agent/agent-1", "projects/hyperion", "settings/teams"} {
+	for _, route := range []string{"", "ask", "agent/agent-1", "projects/hyperion", "settings/teams", "activity", "oni/kura"} {
 		if place, ok := TeamsRoute(route); ok {
 			t.Errorf("route %q read as the Teams place %+v", route, place)
 		}
@@ -48,37 +47,29 @@ func TestEveryTeamsRouteParses(t *testing.T) {
 
 func TestOneSidebarReachesEveryDestination(t *testing.T) {
 	stage := newStage(t, image.Pt(1440, 900))
-	for _, name := range []string{"Ask", "Agents", "Projects", "Index", "Inbox", "Work", "Routines", "Dreams", "More destinations", "Memory", "Learning", "Settings"} {
+	for _, name := range []string{"Ask", "Agents", "Projects", "Index", "Inbox", "Work", "Routines", "Dreams", "Ledger", "Memory", "Learning", "Settings"} {
 		if _, ok := stage.named(name); !ok {
 			t.Errorf("the sidebar shows no %s", name)
 		}
 	}
-	if _, ok := stage.named("Vault"); ok {
-		t.Error("Vault shows while More is shut")
+	for _, check := range []struct{ name, tab string }{
+		{"Routines", protocol.TabRoutines}, {"Ledger", protocol.TabActivity}, {"Projects", protocol.TabProjects},
+	} {
+		stage.click(check.name)
+		if stage.shell.router.Tab != check.tab {
+			t.Fatalf("%s went to %q", check.name, stage.shell.router.Tab)
+		}
 	}
-	stage.click("Routines")
-	if stage.shell.router.Tab != protocol.TabRoutines {
-		t.Fatalf("Routines went to %q", stage.shell.router.Tab)
-	}
-	stage.click("More destinations")
-	stage.click("Vault")
-	if stage.shell.router.Tab != protocol.TabVault {
-		t.Fatalf("Vault under More went to %q", stage.shell.router.Tab)
-	}
-	stage.click("Projects")
-	if stage.shell.router.Tab != protocol.TabProjects {
-		t.Fatalf("Projects went to %q, the sidebar stayed on Teams' destinations", stage.shell.router.Tab)
-	}
-	stage.click("More destinations")
-	if _, ok := stage.named("Vault"); ok {
-		t.Error("More did not shut again")
+	stage.clickControl("Oni", semantic.Button)
+	if stage.shell.router.Tab != env.TabOni {
+		t.Fatalf("Oni went to %q", stage.shell.router.Tab)
 	}
 }
 
 func TestTheExampleChipSaysNoModelIsCalled(t *testing.T) {
 	stage := newStage(t, image.Pt(1440, 900))
 	stage.click("Example data")
-	words := "Rashin is showing sample data. No model is called and no tokens are used."
+	words := "These pages show sample data. No model is called and no tokens are used."
 	if _, ok := stage.named(words); !ok {
 		t.Fatalf("the Example chip opened nothing; there is: %v", stage.names())
 	}

@@ -29,10 +29,10 @@ func (c *NeedCards) proposalField(gtx layout.Context, e *env.Env, snapshot state
 	card.approve.Small, card.deny.Small = true, true
 	card.approve.Label, card.deny.Label = i18n.T("Create team"), i18n.T("Not now")
 	if card.approve.Clicked(gtx) {
-		c.decide(e, need, protocol.DecideOnce, "", "", i18n.Tf("Created the team %s", team.Name))
+		c.decide(e, need, protocol.DecideOnce, "", i18n.Tf("Created the team %s", team.Name))
 	}
 	if card.deny.Clicked(gtx) {
-		c.decide(e, need, protocol.DecideDeny, "", "", i18n.Tf("Not now: %s", team.Name))
+		c.decide(e, need, protocol.DecideDeny, "", i18n.Tf("Not now: %s", team.Name))
 	}
 	if card.proposer.Clicked(gtx) {
 		if info, ok := snapshot.Sessions[approval.Session]; ok {
@@ -65,8 +65,8 @@ func (c *NeedCards) proposalField(gtx layout.Context, e *env.Env, snapshot state
 	if len(team.Routines) > 0 {
 		children = append(children, gap, layout.Rigid(proposalPart(th, i18n.T("Routines"), c.proposalRoutines(th, team))))
 	}
-	if len(proposal.Credentials) > 0 {
-		children = append(children, gap, layout.Rigid(proposalPart(th, i18n.T("It will ask for"), proposalCredentials(th, proposal.Credentials))))
+	if len(proposal.Keys) > 0 {
+		children = append(children, gap, layout.Rigid(proposalPart(th, i18n.T("It will ask for"), proposalKeys(th, proposal.Keys))))
 	}
 	children = append(children,
 		layout.Rigid(layout.Spacer{Height: th.Sp.S4}.Layout),
@@ -219,8 +219,8 @@ func proposalRunner(members []protocol.Member, member string) string {
 	return members[proposalLead(members)].Name
 }
 
-// each credential by its literal name and hosts, with the one sentence on why
-func proposalCredentials(th *look.Theme, needs []protocol.CredentialNeed) []layout.Widget {
+// each Kura key by its literal name and hosts, with the one sentence on why
+func proposalKeys(th *look.Theme, needs []protocol.KeyNeed) []layout.Widget {
 	rows := make([]layout.Widget, 0, len(needs))
 	for _, need := range needs {
 		rows = append(rows, func(gtx layout.Context) layout.Dimensions {

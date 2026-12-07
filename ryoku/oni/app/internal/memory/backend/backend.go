@@ -112,12 +112,12 @@ type Backend interface {
 	Close() error
 }
 
-// Secrets reads and keeps values in Rashin's credential vault by credential
-// name. A value never reaches a client, a log or an error.
+// Secrets reads and keeps values in Kura by key name. A value never reaches
+// a client, a log or an error.
 type Secrets interface {
-	// Secret returns the value of the credential called name.
+	// Secret returns the value of the Kura key called name.
 	Secret(name string) (string, error)
-	// Keep seals value under name, replacing the value of a credential that
+	// Keep seals value under name, replacing the value of a key that
 	// already has the name.
 	Keep(name, value string) error
 }

@@ -21,7 +21,7 @@ func call(t *testing.T, s *server, method string, params any) any {
 	return result
 }
 
-// the requests a team has open for credentials, by name
+// the requests a team has open for Kura keys, by name
 func requested(s *server, team string) []string {
 	var names []string
 	for _, approval := range s.data.teams.approvals {
@@ -48,8 +48,8 @@ func TestDemoTemplatesFollowTheDaemonsOrder(t *testing.T) {
 	}
 }
 
-// approving the proposed team makes it with its routines off and asks for the credential it named
-func TestApprovingAProposalMakesTheTeamAndAsksForItsCredential(t *testing.T) {
+// approving the proposed team makes it with its routines off and asks for the key it named
+func TestApprovingAProposalMakesTheTeamAndAsksForItsKey(t *testing.T) {
 	s := &server{data: makeFixtures()}
 	approval := call(t, s, protocol.MTeamsApprovalDecide, protocol.ApprovalDecideParams{ID: "approval-translations", Decision: protocol.DecideOnce}).(protocol.Approval)
 	if approval.Status != protocol.ApprovalApproved || approval.Team == "" || approval.Result == "" {
@@ -65,7 +65,7 @@ func TestApprovingAProposalMakesTheTeamAndAsksForItsCredential(t *testing.T) {
 		}
 	}
 	if names := requested(s, approval.Team); !slices.Equal(names, []string{"DEEPL_API_KEY"}) {
-		t.Fatalf("credential requests = %v, want DEEPL_API_KEY", names)
+		t.Fatalf("key requests = %v, want DEEPL_API_KEY", names)
 	}
 }
 
@@ -79,21 +79,19 @@ func TestDenyingAProposalMakesNothing(t *testing.T) {
 	}
 }
 
-// a team made from a template asks only for the credentials the vault does not hold yet
-func TestATemplateTeamAsksForWhatTheVaultLacks(t *testing.T) {
+// a team made from a template asks only for the keys Kura does not hold yet
+func TestATemplateTeamAsksForWhatKuraLacks(t *testing.T) {
 	s := &server{data: makeFixtures()}
 	news := demoTemplate("news")
 	params := protocol.TeamCreateParams{Name: "Morning news", Template: news.ID, Members: news.Members, Routines: news.Routines}
 	held := call(t, s, protocol.MTeamsCreate, params).(protocol.Team)
 	if names := requested(s, held.ID); len(names) != 0 {
-		t.Fatalf("asked for a credential the vault holds: %v", names)
+		t.Fatalf("asked for a key Kura holds: %v", names)
 	}
-	s.data.teams.vault.Credentials = slices.DeleteFunc(s.data.teams.vault.Credentials, func(credential protocol.Credential) bool {
-		return credential.Name == "NEWS_API_KEY"
-	})
+	s.data.teams.keys = slices.DeleteFunc(slices.Clone(s.data.teams.keys), func(name string) bool { return name == "NEWS_API_KEY" })
 	params.Name = "Evening news"
 	lacking := call(t, s, protocol.MTeamsCreate, params).(protocol.Team)
 	if names := requested(s, lacking.ID); !slices.Equal(names, []string{"NEWS_API_KEY"}) {
-		t.Fatalf("credential requests = %v, want NEWS_API_KEY", names)
+		t.Fatalf("key requests = %v, want NEWS_API_KEY", names)
 	}
 }

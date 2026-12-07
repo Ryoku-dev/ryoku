@@ -99,7 +99,7 @@ func (l *PathList) Layout(gtx layout.Context, e *env.Env, list []string) layout.
 func HiddenKindName(kind string) string {
 	switch kind {
 	case protocol.HiddenGit:
-		return i18n.T("Git credentials")
+		return i18n.T("Git logins and tokens")
 	case protocol.HiddenCloud:
 		return i18n.T("Cloud and cluster logins")
 	case protocol.HiddenPackages:

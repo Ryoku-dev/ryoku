@@ -1,123 +1,137 @@
 package entry
 
 import (
+	"path/filepath"
 	"testing"
+	"time"
 
+	"ryoku/oni/app/internal/app/env"
+	"ryoku/oni/app/internal/app/shell"
+	"ryoku/oni/app/internal/oni/launch"
 	"ryoku/oni/app/internal/protocol"
 )
 
-func TestApplyLaunchTargetOpensProject(t *testing.T) {
-	target := applyLaunchTarget(
-		parseRouteTarget("agent/agent-working"),
-		protocol.TabSettings,
-		"agent-other",
-		"hyperion",
-		"changes",
-		"/tmp/hyperion/settings-panel",
-	)
-	if target.tab != protocol.TabProjects || target.session != "" || target.project != "hyperion" || target.workTab != "changes" || target.worktree != "/tmp/hyperion/settings-panel" {
-		t.Fatalf("project launch target = %#v", target)
-	}
+// target is the place a launch with these flags opens.
+func target(route, open, session, project, view, worktree string) shell.Target {
+	return shell.ParseRoute(Place(route, open, session, project, view, worktree))
+}
 
-	target = applyLaunchTarget(parseRouteTarget(protocol.TabAsk), "", "", "hyperion", "", "")
-	if target.tab != protocol.TabProjects || target.workTab != "overview" {
-		t.Fatalf("default project launch target = %#v", target)
+func TestProjectFlagsOpenTheProject(t *testing.T) {
+	got := target("agent/agent-working", "", "agent-other", "hyperion", "changes", "/tmp/hyperion/settings-panel")
+	if got.Tab != protocol.TabProjects || got.Session != "" || got.Project != "hyperion" || got.WorkTab != "changes" || got.Worktree != "/tmp/hyperion/settings-panel" {
+		t.Fatalf("project launch = %#v", got)
+	}
+	got = target(protocol.TabAsk, "", "", "hyperion", "", "")
+	if got.Tab != protocol.TabProjects || got.WorkTab != env.ViewOverview {
+		t.Fatalf("default project launch = %#v", got)
+	}
+	got = target("work/task-6f1c2a9e", "", "", "hyperion", "", "")
+	if got.Tab != protocol.TabProjects || got.Teams.Task != "" {
+		t.Fatalf("a named project kept the Teams place: %#v", got)
 	}
 }
 
-func TestParseRouteTargetSupportsWorkAndSettings(t *testing.T) {
-	work := parseRouteTarget("projects/hyperion/changes/settings-panel")
-	if work.tab != protocol.TabProjects || work.project != "hyperion" || work.workTab != "changes" || work.worktree != "settings-panel" {
-		t.Fatalf("work route = %#v", work)
-	}
-	settings := parseRouteTarget("settings/agent")
-	if settings.tab != protocol.TabSettings || settings.settingsSection != "agent" {
-		t.Fatalf("settings route = %#v", settings)
-	}
-	learning := parseRouteTarget("learning/decisions")
-	if learning.tab != protocol.TabLearning || learning.settingsSection != "decisions" {
-		t.Fatalf("learning route = %#v", learning)
-	}
-	learning = applyLaunchTarget(parseRouteTarget("learning"), "", "", "", "skills", "")
-	if learning.tab != protocol.TabLearning || learning.settingsSection != "skills" {
-		t.Fatalf("learning --view target = %#v", learning)
-	}
-	learning = applyLaunchTarget(parseRouteTarget("settings/providers"), protocol.TabLearning, "", "", "", "")
-	if learning.settingsSection != "" {
-		t.Fatalf("Learning inherited Settings section: %#v", learning)
-	}
-	agent := parseRouteTarget("agent/agent-working")
-	if agent.tab != protocol.TabAgent || agent.session != "agent-working" {
-		t.Fatalf("agent route = %#v", agent)
-	}
-}
-
-func TestCollectionRoutesReachStartup(t *testing.T) {
-	for _, id := range []string{"saved", "reading"} {
-		target := launchTarget("index/collections/"+id, "", "", "", "", "")
-		if target.tab != protocol.TabIndex || target.session != "collections/"+id {
-			t.Fatalf("collection startup target: %#v", target)
+func TestRoutesOfRashinsDestinations(t *testing.T) {
+	for route, want := range map[string]shell.Target{
+		"projects/hyperion/changes/settings-panel": {Tab: protocol.TabProjects, Project: "hyperion", WorkTab: "changes", Worktree: "settings-panel"},
+		"settings/agent":            {Tab: protocol.TabSettings, SettingsSection: "agent"},
+		"learning/decisions":        {Tab: protocol.TabLearning, SettingsSection: "decisions"},
+		"agent/agent-working":       {Tab: protocol.TabAgent, Session: "agent-working"},
+		"agents":                    {Tab: protocol.TabAgent},
+		"ask/new":                   {Tab: protocol.TabAsk},
+		"index/collections/reading": {Tab: protocol.TabIndex, Session: "collections/reading"},
+	} {
+		if got := target(route, "", "", "", "", ""); got != want {
+			t.Errorf("route %q = %#v, want %#v", route, got, want)
 		}
 	}
-}
-
-func TestParseRouteTargetSupportsNewAskAndAgentBoard(t *testing.T) {
-	newAsk := parseRouteTarget("ask/new")
-	if newAsk.tab != protocol.TabAsk || newAsk.session != "" {
-		t.Fatalf("new ask route = %#v", newAsk)
+	if got := target("learning", "", "", "", "skills", ""); got.Tab != protocol.TabLearning || got.SettingsSection != "skills" {
+		t.Fatalf("learning --view = %#v", got)
 	}
-	board := parseRouteTarget("agent")
-	if board.tab != protocol.TabAgent || board.session != "" {
-		t.Fatalf("agent board route = %#v", board)
+	if got := target("settings/ask", "", "", "", "features", ""); got.Tab != protocol.TabSettings || got.SettingsSection != "features" || got.WorkTab != "" {
+		t.Fatalf("an explicit view over a settings route = %#v", got)
 	}
 }
 
-func TestASessionNamedAloneOpensInItsOwnTab(t *testing.T) {
-	for _, check := range []struct {
-		route, tab, session, want string
-	}{
+func TestASessionNamedAloneOpensInItsOwnDestination(t *testing.T) {
+	for _, check := range []struct{ route, session, want string }{
 		{session: "agent-20261110-171755-5b30", want: protocol.TabAgent},
 		{session: "ask-20261110-094200-a17c", want: protocol.TabAsk},
-		{session: "agent-20261110-171755-5b30", tab: protocol.TabAsk, want: protocol.TabAsk},
+		{route: "ask", session: "agent-20261110-171755-5b30", want: protocol.TabAsk},
 		{route: "agent", want: protocol.TabAgent},
 		{want: ""},
 	} {
-		if got := launchTarget(check.route, check.tab, check.session, "", "", "").tab; got != check.want {
-			t.Errorf("route %q tab %q session %q opens tab %q, want %q", check.route, check.tab, check.session, got, check.want)
+		if got := target(check.route, "", check.session, "", "", "").Tab; got != check.want {
+			t.Errorf("route %q session %q opens %q, want %q", check.route, check.session, got, check.want)
 		}
 	}
 }
 
 func TestTeamsRoutesOpenTheirPlace(t *testing.T) {
-	target := launchTarget("teams/team-research/spend", "", "", "", "", "")
-	if target.tab != protocol.TabTeams || target.teams.Team != "team-research" || target.teams.View != "spend" {
-		t.Fatalf("team route = %#v", target)
+	got := target("teams/team-research/spend", "", "", "", "", "")
+	if got.Tab != protocol.TabTeams || got.Teams.Team != "team-research" || got.Teams.View != "spend" {
+		t.Fatalf("team route = %#v", got)
 	}
-	task := launchTarget("work/task-6f1c2a9e", "", "", "", "", "")
-	if task.tab != protocol.TabWork || task.teams.Task != "task-6f1c2a9e" {
-		t.Fatalf("work route = %#v, want the task", task)
+	if got := target("work/task-6f1c2a9e", "", "", "", "", ""); got.Tab != protocol.TabWork || got.Teams.Task != "task-6f1c2a9e" {
+		t.Fatalf("work route = %#v", got)
 	}
-	if inbox := launchTarget("inbox", "", "", "", "", ""); inbox.tab != protocol.TabInbox {
-		t.Fatalf("inbox route = %#v", inbox)
-	}
-	if project := launchTarget("work/task-6f1c2a9e", "", "", "hyperion", "", ""); project.tab != protocol.TabProjects || project.teams.Task != "" {
-		t.Fatalf("a named project kept the Teams place: %#v", project)
+	// the team ledger is Rashin's; Activity alone is Oni's
+	if got := target("ledger", "", "", "", "", ""); got.Tab != protocol.TabActivity || got.Teams.Tab != protocol.TabActivity {
+		t.Fatalf("ledger route = %#v", got)
 	}
 }
 
-func TestFeaturesSettingsRouteReachesStartup(t *testing.T) {
-	for _, check := range []struct {
-		name, route, tab, view string
-	}{
-		{name: "demo route", route: "settings/features"},
-		{name: "open flags", tab: protocol.TabSettings, view: "features"},
-		{name: "explicit view overrides route", route: "settings/ask", tab: protocol.TabSettings, view: "features"},
+func TestOniRoutesOpenTheOniArea(t *testing.T) {
+	for _, check := range []struct{ route, open, want string }{
+		{route: "oni", want: ""},
+		{route: "oni/kura/keys/new", want: "kura/keys/new"},
+		{route: "/oni/models/usage/", want: "models/usage"},
+		{route: "kura", want: "kura"},
+		{route: "activity", want: "activity"},
+		{route: "approvals/grants", want: "approvals/grants"},
+		{route: "oni/widgets", want: "widgets"},
+		{open: "kura", want: "kura"},
+		{open: "kura/logins", want: "kura/logins"},
+		{open: "oni/models", want: "models"},
+		{route: "ask", open: "knowledge", want: "knowledge"},
 	} {
-		t.Run(check.name, func(t *testing.T) {
-			target := launchTarget(check.route, check.tab, "", "", check.view, "")
-			if target.tab != protocol.TabSettings || target.settingsSection != "features" || target.workTab != "" {
-				t.Fatalf("startup target = %#v, want settings/features", target)
-			}
-		})
+		got := target(check.route, check.open, "", "", "", "")
+		if got.Tab != env.TabOni || got.Oni != check.want {
+			t.Errorf("route %q open %q = %#v, want the Oni area at %q", check.route, check.open, got, check.want)
+		}
+	}
+	if got := target("", "", "", "", "", ""); got != (shell.Target{}) {
+		t.Fatalf("no route named a place: %#v", got)
+	}
+}
+
+func TestASecondLaunchHandsItsRouteToTheWindowAndExits(t *testing.T) {
+	root := t.TempDir()
+	t.Setenv("XDG_RUNTIME_DIR", root)
+	t.Setenv("HOME", filepath.Join(root, "home"))
+	t.Setenv("XDG_CONFIG_HOME", filepath.Join(root, "config"))
+	first, primary, err := launch.Acquire("")
+	if err != nil || !primary {
+		t.Fatalf("the first launch is not the instance: primary %v, %v", primary, err)
+	}
+	defer first.Close()
+	code, err := Run([]string{"--open", "kura"})
+	if code != 0 || err != nil {
+		t.Fatalf("the second launch: code %d, %v", code, err)
+	}
+	select {
+	case route := <-first.Routes():
+		if got := shell.ParseRoute(route); got.Tab != env.TabOni || got.Oni != "kura" {
+			t.Fatalf("the window was handed %q", route)
+		}
+	case <-time.After(3 * time.Second):
+		t.Fatal("the window was handed nothing")
+	}
+}
+
+func TestALiveWindowRefusesAPinnedLook(t *testing.T) {
+	t.Setenv("HOME", t.TempDir())
+	if code, err := Run([]string{"--design", "material"}); code != 2 || err == nil {
+		t.Fatalf("a pinned look for the window: code %d, %v", code, err)
 	}
 }

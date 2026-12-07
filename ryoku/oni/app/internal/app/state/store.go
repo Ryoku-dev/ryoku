@@ -51,12 +51,11 @@ type Snapshot struct {
 	// Screens are the agent screens that are up, by session.
 	Screens map[string]protocol.ScreenState
 	// Teams are by name, TeamTasks by id, Approvals newest first, Routines by
-	// team then title; the Vault holds no value.
+	// team then title.
 	Teams     []protocol.Team
 	TeamTasks map[string]protocol.TeamTask
 	Approvals []protocol.Approval
 	Routines  []protocol.Routine
-	Vault     protocol.VaultInfo
 	// Memory is memory's status, nil when the daemon runs without it;
 	// MemoryChanges are the changes seen so far by id, and MemoryRevision
 	// moves with every memory.changed, so a page showing memories knows to
@@ -369,8 +368,6 @@ func (s *Store) Apply(event protocol.Event) error {
 		if err = json.Unmarshal(event.Data, &settings); err == nil {
 			s.setSettingsLocked(settings)
 		}
-	case protocol.EvtAPIChanged:
-		err = json.Unmarshal(event.Data, &s.status.API)
 	case protocol.EvtProvidersChanged:
 		var result protocol.ProvidersResult
 		if err = json.Unmarshal(event.Data, &result); err == nil {

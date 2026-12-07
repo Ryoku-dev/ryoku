@@ -14,8 +14,8 @@ import (
 	"gioui.org/io/pointer"
 	"gioui.org/io/semantic"
 
+	"ryoku/oni/app/internal/app/look"
 	"ryoku/oni/app/internal/oni/demo"
-	"ryoku/oni/app/internal/oni/look"
 )
 
 // renderDir is where the pictures of the page's states go. Unset, the

@@ -9,7 +9,7 @@ import (
 	"testing"
 )
 
-// realApp is the Oni app built once per run from its own module; the
+// realApp is Ryoni, the app Oni's pages live in, built once per run from its own module; the
 // prompt stand-in keeps the name ryoni-app in bin for every other scenario.
 var realApp struct {
 	once sync.Once
@@ -72,9 +72,10 @@ type buildError struct {
 func (e *buildError) Error() string { return e.err.Error() + "\n" + e.out }
 
 // TestRealAppReachesRealOnid runs the shipped app, which hides itself from
-// other programs of its user, against the real onid: a headless render
-// reaches Oni on its first dial and writes its picture, and the same render
-// with Oni gone fails with what stopped it instead of picturing the wait.
+// other programs of its user, against the real onid: a headless render of
+// its Oni area reaches Oni on its first dial and writes its picture, and the
+// same render with Oni gone fails with what stopped it instead of picturing
+// the wait.
 func TestRealAppReachesRealOnid(t *testing.T) {
 	needRun(t)
 	app := buildApp(t)
@@ -98,7 +99,7 @@ func TestRealAppReachesRealOnid(t *testing.T) {
 	}
 	before := knocked()
 	render := func(name string) result {
-		return h.run(runOpts{}, filepath.Join(h.bin, "ryoni-app"), "--png", filepath.Join(h.root, name), "--size", "960x640")
+		return h.run(runOpts{}, filepath.Join(h.bin, "ryoni-app"), "--png", filepath.Join(h.root, name), "--size", "960x640", "--route", "oni/overview")
 	}
 
 	t.Run("a render reaches the running onid", func(t *testing.T) {

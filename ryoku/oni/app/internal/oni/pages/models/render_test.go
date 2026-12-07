@@ -7,8 +7,8 @@ import (
 
 	"gioui.org/io/semantic"
 
+	"ryoku/oni/app/internal/app/look"
 	"ryoku/oni/app/internal/oni/demo"
-	"ryoku/oni/app/internal/oni/look"
 )
 
 // TestRenders draws the page's states into ONI_MODELS_RENDERS, reaching

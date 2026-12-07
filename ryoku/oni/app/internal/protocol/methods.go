@@ -37,28 +37,12 @@ const (
 	MScreenAct     = "screen.act"
 	MScreenControl = "screen.control"
 
-	MProvidersList      = "providers.list"
-	MProvidersAddKey    = "providers.add_key"
-	MProvidersRemoveKey = "providers.remove_key"
-	MProvidersTest      = "providers.test"
-	MProvidersEnable    = "providers.enable"
-	MProvidersLimits    = "providers.limits"
-	MModelsList         = "models.list"
-	MModelsProbe        = "models.probe"
-	MGatewayUsage       = "gateway.usage"
-	MGatewayAPI         = "gateway.api"
-	MGatewayAPIKey      = "gateway.api_key"
+	MProvidersList   = "providers.list"
+	MProvidersLimits = "providers.limits"
+	MModelsList      = "models.list"
+	MModelsProbe     = "models.probe"
 
-	MLocalModels         = "local.models"
-	MLocalDevices        = "local.devices"
-	MLocalDownload       = "local.download"
-	MLocalCancel         = "local.cancel"
-	MLocalRemove         = "local.remove"
-	MLocalSearch         = "local.search"
-	MLocalAdd            = "local.add"
-	MLocalRuntimeInstall = "local.runtime_install"
-	MLocalStart          = "local.start"
-	MLocalStop           = "local.stop"
+	MLocalStop = "local.stop"
 
 	MLearningSkills          = "learning.skills"
 	MLearningSkillDelete     = "learning.skill_delete"
@@ -178,26 +162,16 @@ const (
 	MTeamsDreamCreate    = "teams.dream_create"
 	MTeamsDreamAnswer    = "teams.dream_answer"
 
-	MTeamsAgentReport      = "teams.agent_report"
-	MTeamsAgentDelegate    = "teams.agent_delegate"
-	MTeamsAgentStatus      = "teams.agent_status"
-	MTeamsAgentAsk         = "teams.agent_ask"
-	MTeamsAgentHTTP        = "teams.agent_http"
-	MTeamsAgentMail        = "teams.agent_mail"
-	MTeamsAgentRequest     = "teams.agent_request"
-	MTeamsAgentCredentials = "teams.agent_credentials"
-	MTeamsAgentHire        = "teams.agent_hire"
-	MTeamsAgentRelease     = "teams.agent_release"
-	MTeamsAgentDream       = "teams.agent_dream"
-	MTeamsAgentPresent     = "teams.agent_present"
-
-	MVaultInfo     = "vault.info"
-	MVaultAdd      = "vault.add"
-	MVaultUpdate   = "vault.update"
-	MVaultRemove   = "vault.remove"
-	MVaultEvents   = "vault.events"
-	MVaultMail     = "vault.mail"
-	MVaultMailTest = "vault.mail_test"
+	MTeamsAgentReport   = "teams.agent_report"
+	MTeamsAgentDelegate = "teams.agent_delegate"
+	MTeamsAgentStatus   = "teams.agent_status"
+	MTeamsAgentAsk      = "teams.agent_ask"
+	MTeamsAgentHTTP     = "teams.agent_http"
+	MTeamsAgentRequest  = "teams.agent_request"
+	MTeamsAgentHire     = "teams.agent_hire"
+	MTeamsAgentRelease  = "teams.agent_release"
+	MTeamsAgentDream    = "teams.agent_dream"
+	MTeamsAgentPresent  = "teams.agent_present"
 
 	MSessionSetMemory = "session.set_memory"
 
@@ -285,7 +259,6 @@ const (
 	EvtTasksChanged     = "tasks.changed"     // TasksResult (one project's tasks)
 	EvtGitChanged       = "git.changed"       // GitChanged, watchers of the project
 	EvtReviewChanged    = "review.changed"    // ReviewResult
-	EvtAPIChanged       = "api.changed"       // APIInfo
 	EvtScreen           = "screen"            // ScreenState
 	EvtTeam             = "team"              // Team
 	EvtTeamRemoved      = "team.removed"      // TeamRemoved
@@ -294,7 +267,6 @@ const (
 	EvtApproval         = "team.approval"     // Approval
 	EvtRoutine          = "routine"           // Routine
 	EvtRoutineRemoved   = "routine.removed"   // TeamRemoved
-	EvtVault            = "vault"             // VaultInfo
 	EvtMemoryChanged    = "memory.changed"    // MemoryChanged
 	EvtMemorySetup      = "memory.setup"      // MemorySetupProgress
 )
@@ -348,26 +320,10 @@ var Methods = []Method{
 	m(MGlance, GlanceParams{}, AskResult{}, "Create or continue a temporary capture conversation, attach and prompt."),
 
 	m(MProvidersList, Empty{}, ProvidersResult{}, "Catalogue providers and their keys."),
-	m(MProvidersAddKey, AddKeyParams{}, ProviderInfo{}, "Store a provider key."),
-	m(MProvidersRemoveKey, RemoveKeyParams{}, ProviderInfo{}, "Remove a provider key."),
-	m(MProvidersTest, ProviderParams{}, ProviderTestResult{}, "Run a one-token completion through a provider."),
-	m(MProvidersEnable, EnableProviderParams{}, ProviderInfo{}, "Turn a provider on or off for routing."),
 	m(MProvidersLimits, ProviderParams{}, Empty{}, "Read the providers' account limits again where they are older than ten minutes; the result arrives as providers.changed."),
 	m(MModelsList, ModelsParams{}, ModelsResult{}, "Chat models, their tier and the routes."),
 	m(MModelsProbe, ModelProbeParams{}, ModelProbeResult{}, "Check that a model answers and calls tools with the options given. The Rashin app's alone."),
-	m(MGatewayUsage, UsageParams{}, GatewayUsage{}, "Requests and tokens per day, provider and model."),
-	m(MGatewayAPI, Empty{}, APIInfo{}, "The local API: whether it is on, where it listens."),
-	m(MGatewayAPIKey, APIKeyParams{}, APIKey{}, "The key other programs present to the local API; rotate replaces it."),
 
-	m(MLocalModels, Empty{}, LocalResult{}, "Rashin's own models, their catalogue and the llama.cpp runtime; starts nothing."),
-	m(MLocalDevices, Empty{}, LocalDevicesResult{}, "Probe devices on explicit request, cached until the llama.cpp runtime binary changes. The Rashin app's alone."),
-	m(MLocalDownload, LocalModelParams{}, Empty{}, "Download a model or resume its download; progress arrives as local.progress. The Rashin app's alone."),
-	m(MLocalCancel, LocalModelParams{}, Empty{}, "Pause a download, keeping what it has. The Rashin app's alone."),
-	m(MLocalRemove, LocalModelParams{}, LocalResult{}, "Delete a model's files and unload it. The Rashin app's alone."),
-	m(MLocalSearch, LocalSearchParams{}, LocalSearchResult{}, "A Hugging Face repo's GGUF files at its current revision."),
-	m(MLocalAdd, LocalAddParams{}, LocalModel{}, "Add a model from Hugging Face, pinned to its revision, and start its download. The Rashin app's alone."),
-	m(MLocalRuntimeInstall, LocalRuntimeParams{}, Empty{}, "Download Rashin's own llama-server; progress arrives as local.progress. The Rashin app's alone."),
-	m(MLocalStart, LocalModelParams{}, LocalRuntime{}, "Start llama-server, loading a model when one is named. The Rashin app's alone."),
 	m(MLocalStop, LocalModelParams{}, LocalRuntime{}, "Stop llama-server. The Rashin app's alone."),
 
 	m(MLearningSkills, Empty{}, LearningSkillsResult{}, "The skills Rashin wrote itself."),
@@ -466,7 +422,7 @@ var Methods = []Method{
 	m(MTeamsUpdate, TeamUpdateParams{}, Team{}, "Apply a JSON merge patch to a team."),
 	m(MTeamsDelete, TeamRef{}, Empty{}, "Delete a team, its tasks, routines and grants; its folder stays."),
 	m(MTeamsPause, TeamPauseParams{}, Team{}, "Pause a team, or let it work again."),
-	m(MTeamsExport, TeamRef{}, TeamExportResult{}, "Write a team's definition into its folder, without history or credential values."),
+	m(MTeamsExport, TeamRef{}, TeamExportResult{}, "Write a team's definition into its folder, without history or secret values."),
 	m(MTeamsImport, TeamImportParams{}, Team{}, "Create a paused team from an exported definition."),
 	m(MTeamsTasks, TeamTasksParams{}, TeamTasksResult{}, "Team tasks, newest first."),
 	m(MTeamsTaskCreate, TeamTaskCreateParams{}, TeamTask{}, "Give a team a task; it starts when the team has room."),
@@ -492,22 +448,12 @@ var Methods = []Method{
 	m(MTeamsAgentDelegate, AgentDelegateParams{}, AgentAnswer{}, "For a lead's agent: give a member a piece of the task."),
 	m(MTeamsAgentStatus, AgentRef{}, AgentStatusResult{}, "For a lead's agent: the work it delegated."),
 	m(MTeamsAgentAsk, AgentAskParams{}, AgentAnswer{}, "For a team task's agent: ask the user to decide."),
-	m(MTeamsAgentHTTP, AgentHTTPParams{}, AgentHTTPResult{}, "For a team task's agent: an HTTPS request carrying a credential it never sees."),
-	m(MTeamsAgentMail, AgentMailParams{}, AgentAnswer{}, "For a team task's agent: send a mail once the user approves it."),
-	m(MTeamsAgentRequest, AgentCredentialRequestParams{}, AgentAnswer{}, "For a team task's agent: ask the user to add a credential."),
-	m(MTeamsAgentCredentials, AgentRef{}, AgentCredentialsResult{}, "For a team task's agent: the credentials its team may use."),
+	m(MTeamsAgentHTTP, AgentHTTPParams{}, AgentHTTPResult{}, "For a team task's agent: an HTTPS request Kura attaches a key to, a key the agent never sees."),
+	m(MTeamsAgentRequest, AgentKeyRequestParams{}, AgentAnswer{}, "For a team task's agent: ask the user to add a key in Kura."),
 	m(MTeamsAgentHire, AgentHireParams{}, Member{}, "For a dream's manager: add a member to the team."),
 	m(MTeamsAgentRelease, AgentReleaseParams{}, AgentAnswer{}, "For a dream's manager: let a member go once its work is done."),
 	m(MTeamsAgentDream, AgentDreamParams{}, AgentAnswer{}, "For a dream's manager: say where the dream stands."),
 	m(MTeamsAgentPresent, AgentPresentParams{}, AgentAnswer{}, "For a dream's manager: present the finished dream to the user."),
-
-	m(MVaultInfo, Empty{}, VaultInfo{}, "The vault's state and credentials, never a value."),
-	m(MVaultAdd, VaultAddParams{}, Credential{}, "Store a credential."),
-	m(MVaultUpdate, VaultUpdateParams{}, Credential{}, "Change a credential's details or replace its value."),
-	m(MVaultRemove, VaultRef{}, Empty{}, "Remove a credential and its sealed values."),
-	m(MVaultEvents, VaultEventsParams{}, VaultEventsResult{}, "The vault's record of use, newest first."),
-	m(MVaultMail, MailAccountParams{}, VaultInfo{}, "Set or remove the mail account."),
-	m(MVaultMailTest, Empty{}, MailTestResult{}, "Log in to the mail account's server without sending."),
 
 	m(MSessionSetMemory, SetMemoryParams{}, SessionInfo{}, "Set what a conversation does with memory; after its first message only narrower."),
 

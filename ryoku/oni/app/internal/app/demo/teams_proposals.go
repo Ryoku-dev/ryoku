@@ -10,7 +10,7 @@ import (
 	"ryoku/oni/app/internal/protocol"
 )
 
-// the team an agent proposed while it polished the provider cards, with a credential it will ask for
+// the team an agent proposed while it polished the provider cards, with a Kura key it will ask for
 func demoProposal() protocol.TeamProposeParams {
 	translator := i18n.T("Translator")
 	return protocol.TeamProposeParams{
@@ -22,7 +22,7 @@ func demoProposal() protocol.TeamProposeParams {
 			Members: []protocol.Member{
 				{
 					Name: translator, Title: i18n.T("Drafts the translations"), Lead: true, Model: demoLocalID,
-					Instructions: i18n.T("You find the strings the German and Portuguese catalogues lack, draft each through DeepL with http_request and the DEEPL_API_KEY credential, and hand the drafts to the proofreader."),
+					Instructions: i18n.T("You find the strings the German and Portuguese catalogues lack, draft each through DeepL with http_request and the DEEPL_API_KEY key from Kura, and hand the drafts to the proofreader."),
 				},
 				{
 					Name: i18n.T("Proofreader"), Title: i18n.T("Reads them as a native speaker would"), Model: demoFreeID,
@@ -36,7 +36,7 @@ func demoProposal() protocol.TeamProposeParams {
 				Brief: i18n.T("Draft every string the German and Portuguese catalogues lack since the last pass, and report them with the ones a native speaker should check."),
 			}},
 		},
-		Credentials: []protocol.CredentialNeed{{
+		Keys: []protocol.KeyNeed{{
 			Name: "DEEPL_API_KEY", Hosts: []string{"api-free.deepl.com"},
 			Why: i18n.T("The translator drafts each missing string through DeepL's API with it."),
 		}},
@@ -63,19 +63,19 @@ func (s *server) makeProposedTeam(index int) (protocol.Team, error) {
 	return team, nil
 }
 
-// one credential request for each need the vault does not hold yet, the same request a team's agent makes
-func (s *server) askForCredentials(team protocol.Team, needs []protocol.CredentialNeed) {
+// one key request for each need Kura does not hold yet, the same request a team's agent makes
+func (s *server) askForKeys(team protocol.Team, needs []protocol.KeyNeed) {
 	t := &s.data.teams
 	now := time.Now()
 	for _, need := range needs {
-		if s.credentialNamed(need.Name) >= 0 {
+		if slices.Contains(t.keys, need.Name) {
 			continue
 		}
 		id := t.newID("approval")
-		t.actions[id] = demoAction{request: protocol.AgentCredentialRequestParams{Name: need.Name, Reason: need.Why, Hosts: need.Hosts}}
+		t.actions[id] = demoAction{request: protocol.AgentKeyRequestParams{Name: need.Name, Reason: need.Why, Hosts: need.Hosts}}
 		request := protocol.Approval{
 			ID: id, Team: team.ID, Kind: protocol.ApprovalRequest, Status: protocol.ApprovalPending,
-			Title:   i18n.Tf("%s asks for a credential: %s", team.Name, need.Name),
+			Title:   i18n.Tf("%s asks for a key: %s", team.Name, need.Name),
 			Detail:  i18n.Tf("%s\nWhere it would go: %s", need.Why, strings.Join(need.Hosts, ", ")),
 			Created: now, Expires: now.Add(time.Duration(s.data.snapshot.Settings.Teams.ApprovalHours) * time.Hour),
 		}

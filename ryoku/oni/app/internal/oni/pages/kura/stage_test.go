@@ -22,9 +22,9 @@ import (
 	"github.com/ryoku-dev/ryoku/docs/lithic/library/go/anim"
 	"github.com/ryoku-dev/ryoku/docs/lithic/library/go/kit"
 
+	"ryoku/oni/app/internal/app/look"
 	"ryoku/oni/app/internal/oni/conn"
 	"ryoku/oni/app/internal/oni/demo"
-	"ryoku/oni/app/internal/oni/look"
 	"ryoku/oni/app/internal/oni/pages"
 	"ryoku/oni/app/internal/oni/widgets"
 )
@@ -105,7 +105,7 @@ func newStage(t *testing.T, options stageOptions) *stage {
 	if choice == (look.Choice{}) {
 		choice = look.Choice{Mode: "dark", Design: "lithic", Colours: "ryoku"}
 	}
-	s.theme = look.New(look.Read(choice), nil)
+	s.theme = look.NewFor(look.Read(choice), nil)
 	s.clock.Store(s.now.UnixMilli())
 	s.daemon, err = demo.Start(demo.Options{
 		Dir: run, Fresh: options.fresh, Kura: options.start,

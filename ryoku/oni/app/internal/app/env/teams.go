@@ -11,7 +11,6 @@ type TeamsPlace struct {
 	View       string
 	Task       string
 	Routine    string
-	Credential string
 	Draft      string
 	Template   string
 	DreamDraft *protocol.DreamCreateParams

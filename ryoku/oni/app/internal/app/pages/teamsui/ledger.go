@@ -57,18 +57,12 @@ func ActivitySentence(entry protocol.Activity) string {
 		words = i18n.Tf("%s said no to %s", actor, target)
 	case "approval.expire":
 		words = i18n.Tf("Nobody answered in time: %s", target)
-	case "credential.use":
+	case "key.use":
 		words = i18n.Tf("%s sent %s", actor, target)
-	case "credential.refuse":
+	case "key.refuse":
 		words = i18n.Tf("%s was not allowed to send %s", actor, target)
-	case "credential.request":
-		words = i18n.Tf("%s asked for the credential %s", actor, target)
-	case "credential.add":
-		words = i18n.Tf("%s added %s to the vault", actor, target)
-	case "credential.rotate":
-		words = i18n.Tf("%s replaced the value of %s", actor, target)
-	case "credential.remove":
-		words = i18n.Tf("%s removed %s from the vault", actor, target)
+	case "key.request":
+		words = i18n.Tf("%s asked for the key %s", actor, target)
 	case "mail.send":
 		words = i18n.Tf("%s sent the mail %s", actor, target)
 	case "mail.refuse":

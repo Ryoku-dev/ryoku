@@ -14,8 +14,6 @@ import (
 	"gioui.org/io/pointer"
 
 	"ryoku/oni/app/internal/app/demo"
-	projectspage "ryoku/oni/app/internal/app/pages/projects"
-	"ryoku/oni/app/internal/protocol"
 )
 
 var storyboardEpoch = demo.Epoch
@@ -135,7 +133,7 @@ func applyStoryboardEvent(event storyboardEvent, router *input.Router, shell *ui
 		if len(event.args) != 1 {
 			return fmt.Errorf("route needs a route")
 		}
-		shell.openStoryboardRoute(event.args[0])
+		shell.openRoute(event.args[0])
 	case "wait":
 		time.Sleep(50 * time.Millisecond)
 		shell.posts.Drain()
@@ -174,47 +172,5 @@ func storyboardKey(chord string) (key.Name, key.Modifiers) {
 		return key.NameRightArrow, modifiers
 	default:
 		return key.Name(strings.ToUpper(name)), modifiers
-	}
-}
-
-func (s *uiShell) openStoryboardRoute(route string) {
-	if place, ok := TeamsRoute(route); ok {
-		s.navigateTeams(place)
-		return
-	}
-	parts := strings.Split(strings.Trim(route, "/"), "/")
-	if len(parts) == 0 {
-		return
-	}
-	switch parts[0] {
-	case protocol.TabAsk, protocol.TabAgent:
-		session := ""
-		if len(parts) > 1 && parts[1] != "new" {
-			session = parts[1]
-		}
-		s.navigate(parts[0], session)
-	case protocol.TabProjects:
-		project, view, worktree := "", projectspage.TabOverview, ""
-		if len(parts) > 1 {
-			project = parts[1]
-		}
-		if len(parts) > 2 {
-			view = parts[2]
-		}
-		if len(parts) > 3 {
-			worktree = parts[3]
-		}
-		s.navigateWork(project, view, worktree)
-	case protocol.TabIndex:
-		s.navigate(parts[0], strings.Join(parts[1:], "/"))
-	case protocol.TabSettings, protocol.TabLearning:
-		place := Place{Tab: parts[0]}
-		if len(parts) > 1 {
-			place.SettingsSection = parts[1]
-		}
-		s.router.Push(place)
-	case protocol.TabMemory:
-		place, _ := MemoryRoute(route)
-		s.openMemory(place)
 	}
 }

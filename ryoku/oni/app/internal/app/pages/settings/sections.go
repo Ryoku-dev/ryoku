@@ -3,72 +3,12 @@ package settings
 import (
 	"gioui.org/layout"
 
-	"github.com/ryoku-dev/ryoku/docs/lithic/library/go/kit"
 	"ryoku-i18n"
 
 	"ryoku/oni/app/internal/app/env"
 	"ryoku/oni/app/internal/app/look"
-	"ryoku/oni/app/internal/app/state"
-	"ryoku/oni/app/internal/paths"
 	"ryoku/oni/app/internal/protocol"
 )
-
-func (p *Page) layoutRashin(gtx layout.Context, e *env.Env) layout.Dimensions {
-	th := e.Theme
-	snapshot := e.Snapshot()
-	status := snapshot.Status
-	p.turnOff.Kind, p.turnOff.Small, p.turnOff.Label = kit.PlaqueQuiet, true, i18n.T("Turn off")
-	if p.turnOff.Clicked(gtx) {
-		p.AskTurnOff()
-	}
-	p.log.Kind, p.log.Small, p.log.Label = kit.PlaqueQuiet, true, i18n.T("Open log")
-	if p.log.Clicked(gtx) {
-		e.Open(paths.DaemonLog())
-	}
-	version := status.Version
-	if version == "" {
-		version = i18n.T("unknown")
-	}
-	rows := []look.Setting{
-		{
-			Title:   i18n.T("Running"),
-			Detail:  rashinProof(snapshot),
-			Control: func(gtx layout.Context) layout.Dimensions { return p.turnOff.Layout(gtx, th.Theme) },
-		},
-		{
-			Title:   i18n.Tf("Version %s", version),
-			Detail:  paths.Short(paths.DaemonLog()),
-			Control: func(gtx layout.Context) layout.Dimensions { return p.log.Layout(gtx, th.Theme) },
-		},
-		p.featuresRow(gtx, e),
-	}
-	return group(th, i18n.T("Application"), "", rows, nil)(gtx)
-}
-
-// the proof counts what the daemon reports, so the claim never outruns it
-func rashinProof(snapshot state.Snapshot) string {
-	ready := 0
-	for _, provider := range snapshot.Providers {
-		if provider.Enabled && provider.Available > 0 {
-			ready++
-		}
-	}
-	providers := i18n.Tf("%d providers ready", ready)
-	switch ready {
-	case 0:
-		providers = i18n.T("No provider ready yet")
-	case 1:
-		providers = i18n.T("1 provider ready")
-	}
-	api := i18n.T("the local API is off")
-	if snapshot.Settings.API.Enabled {
-		api = i18n.T("the local API is not answering")
-		if snapshot.Status.API.Listening {
-			api = i18n.T("the local API answers")
-		}
-	}
-	return look.Clauses(providers, api)
-}
 
 func (p *Page) layoutAsk(gtx layout.Context, e *env.Env) layout.Dimensions {
 	th := e.Theme

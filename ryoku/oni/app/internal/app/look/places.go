@@ -33,10 +33,8 @@ func Title(tab string) string {
 		return i18n.T("Work")
 	case protocol.TabRoutines:
 		return i18n.T("Routines")
-	case protocol.TabVault:
-		return i18n.T("Vault")
 	case protocol.TabActivity:
-		return i18n.T("Activity")
+		return i18n.T("Ledger")
 	case protocol.TabMemory:
 		return i18n.T("Memory")
 	case protocol.TabLearning:

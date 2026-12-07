@@ -28,6 +28,7 @@ import (
 	"ryoku/oni/app/internal/app/env"
 	"ryoku/oni/app/internal/app/look"
 	"ryoku/oni/app/internal/app/state"
+	oniconn "ryoku/oni/app/internal/oni/conn"
 )
 
 // stage is the whole app against the demo daemon with a real input router and
@@ -85,6 +86,9 @@ func openStage(t *testing.T, size image.Point, moving bool, demoOptions ...Optio
 	if len(demoOptions) > 0 {
 		options = demoOptions[0]
 	}
+	// the Oni area runs on Oni's demo, so no stage reaches for a real onid; the demo moves the runtime directory for the process, and the setting above puts it back
+	options.Demo = true
+	t.Setenv("WAYLAND_DISPLAY", "")
 	// the stage's own desktop asks for the reduced motion a still stage runs in, as the theme takes it from the desktop; LITHIC_DESIGN still picks the design
 	if !moving {
 		config := filepath.Join(root, "config", "ryoku")
@@ -121,7 +125,7 @@ func openStage(t *testing.T, size image.Point, moving bool, demoOptions ...Optio
 	}
 	t.Cleanup(r.hub.Add(func() { s.dirty.Store(true) }))
 	deadline := time.Now().Add(5 * time.Second)
-	for r.store.Snapshot().Connection != state.Ready {
+	for r.store.Snapshot().Connection != state.Ready || r.oni.Snapshot().Phase == oniconn.Connecting {
 		if time.Now().After(deadline) {
 			t.Fatal("the demo daemon never answered")
 		}
@@ -178,7 +182,7 @@ func (s *stage) settle() {
 
 func (s *stage) open(route string) {
 	s.t.Helper()
-	s.shell.openStoryboardRoute(route)
+	s.shell.openRoute(route)
 	s.frame()
 	s.settle()
 }
@@ -473,9 +477,9 @@ func TestSettingsSectionPickerKeepsItsLastSectionInsideTheWindow(t *testing.T) {
 	}
 	stage.clickAt(centre(anchor))
 	stage.press(key.NameHome, 0)
-	assertRow("General")
+	assertRow("Appearance")
 	stage.press(key.NameEnd, 0)
-	assertRow("Keyboard")
+	assertRow("About Ryoni")
 	stage.press(key.NameEnter, 0)
 	if _, open := stage.shell.environment().Overlays.Top(); open {
 		t.Fatal("choosing the section left its menu open")

@@ -1,4 +1,4 @@
-package shell
+package host
 
 import (
 	"image"
@@ -23,12 +23,12 @@ var (
 
 // layoutOff is the stage while Oni is switched off: a state with one thing
 // to do, not a fault.
-func (s *uiShell) layoutOff(gtx layout.Context, th *theme.Theme, busy bool) layout.Dimensions {
-	s.turnOn.Kind, s.turnOn.Label, s.turnOn.Busy = kit.PlaqueGold, i18n.T("Turn Oni on"), busy
+func (a *Area) layoutOff(gtx layout.Context, th *theme.Theme, busy bool) layout.Dimensions {
+	a.turnOn.Kind, a.turnOn.Label, a.turnOn.Busy = kit.PlaqueGold, i18n.T("Turn Oni on"), busy
 	return kit.Empty{
 		Icon: iconOff, Title: i18n.T("Oni is off"),
 		Body:    i18n.T("Nothing of Oni runs while it is off: no daemon, no Gate and no Kura. Turn it on to use them."),
-		Actions: []*kit.Plaque{&s.turnOn},
+		Actions: []*kit.Plaque{&a.turnOn},
 	}.Layout(gtx, th)
 }
 

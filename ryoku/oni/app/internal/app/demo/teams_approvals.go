@@ -29,14 +29,7 @@ func (s *server) decideApproval(p protocol.ApprovalDecideParams) (protocol.Appro
 			return protocol.Approval{}, badRequest(i18n.T("Pick one of the options."))
 		}
 		t.approvals[index].Choice = p.Choice
-	case p.Decision == protocol.DecideProvide && request:
-		if strings.TrimSpace(p.Value) == "" {
-			return protocol.Approval{}, badRequest(i18n.T("Paste the value first."))
-		}
-		if name := t.actions[approval.ID].request.Name; s.credentialNamed(name) >= 0 {
-			return protocol.Approval{}, badRequest(i18n.Tf("%s is already in the vault.", name))
-		}
-	case p.Decision == protocol.DecideOnce && !request && !choice:
+	case p.Decision == protocol.DecideOnce && !choice:
 	case p.Decision == protocol.DecideAlways && !request && !choice && approval.Always != "":
 	default:
 		return protocol.Approval{}, badRequest(i18n.T("That is not an answer to this."))
@@ -51,14 +44,14 @@ func (s *server) decideApproval(p protocol.ApprovalDecideParams) (protocol.Appro
 		}
 	}
 	t.approvals[index].Note = strings.TrimSpace(p.Note)
-	text := s.approvalEffect(index, p.Decision, p.Value)
+	text := s.approvalEffect(index, p.Decision)
 	s.settleApproval(index, p.Decision, t.approvals[index].Note)
 	if approval.Task != "" {
 		s.releaseTeamTask(approval.Task, text)
 	}
 	decided := t.approvals[index]
 	if made {
-		s.askForCredentials(team, approval.Proposal.Credentials)
+		s.askForKeys(team, approval.Proposal.Keys)
 	}
 	return decided, nil
 }
@@ -78,15 +71,13 @@ func (s *server) settleApproval(index int, decision, note string) {
 		detail = approval.Always
 	case protocol.DecideChoose:
 		action, detail = "approval.choose", note
-	case protocol.DecideProvide:
-		detail = i18n.T("Added the value to the vault.")
 	}
 	s.record(protocol.Activity{Action: action, Target: approval.Title, OK: true, Team: approval.Team, Task: approval.Task, Detail: detail, Choice: approval.Choice})
 	s.tellTeams(protocol.EvtApproval, *approval)
 }
 
 // does what an approved action does in the demo and returns what the agent would read; a denial does nothing
-func (s *server) approvalEffect(index int, decision, value string) string {
+func (s *server) approvalEffect(index int, decision string) string {
 	t := &s.data.teams
 	approval := &t.approvals[index]
 	action := t.actions[approval.ID]
@@ -97,7 +88,6 @@ func (s *server) approvalEffect(index int, decision, value string) string {
 	}
 	no := i18n.Tf("The user said no: %s.", approval.Title) + note
 	member := s.memberName(approval.Team, approval.Member)
-	now := time.Now()
 	if decision == protocol.DecideChoose {
 		chose := i18n.Tf("The user chose: %s", approval.Choice)
 		if approval.Note != "" {
@@ -106,69 +96,30 @@ func (s *server) approvalEffect(index int, decision, value string) string {
 		return chose
 	}
 	switch approval.Kind {
-	case protocol.ApprovalMail:
-		if !approved {
+	case protocol.ApprovalAction:
+		switch {
+		case !approved:
 			return no
+		case action.recipient != "":
+			// a mail goes out through the mail program bound in Kura, which this computer has
+			approval.Result = i18n.Tf("Sent to %s.", action.recipient)
+			s.record(protocol.Activity{Actor: member, Initiator: protocol.InitiatorAgent, Action: "mail.send", Target: approval.Title, OK: true, Team: approval.Team, Task: approval.Task, Detail: approval.Result})
+			return i18n.Tf("The user approved: %s. It was sent.", approval.Title) + note
+		case action.key != "":
+			approval.Result = i18n.Tf("%s answered 200.", action.host)
+			s.record(protocol.Activity{Actor: member, Initiator: protocol.InitiatorAgent, Action: "key.use", Target: action.key, OK: true, Team: approval.Team, Task: approval.Task, Detail: i18n.Tf("Kura sent %s to %s.", action.key, action.host)})
+			return i18n.Tf("The user approved: %s. Kura attached %s, the request went out and %s answered 200.", approval.Title, action.key, action.host) + note
 		}
-		mail := t.vault.Mail
-		if mail == nil {
-			approval.Result = i18n.T("There is no mail account, so nothing was sent.")
-			return i18n.T("The user approved, but there is no mail account, so nothing was sent.")
-		}
-		if decision == protocol.DecideAlways {
-			mail.Trusted = append(append([]protocol.MailTrust(nil), mail.Trusted...), protocol.MailTrust{Team: approval.Team, Recipient: action.recipient})
-		}
-		approval.Result = i18n.Tf("Sent to %s.", action.recipient)
-		if credential := t.credentialIndex(mail.Credential); credential >= 0 {
-			s.useCredential(credential, now)
-			s.recordVault(protocol.VaultEvent{
-				Credential: mail.Credential, Name: t.vault.Credentials[credential].Name, Team: approval.Team, Task: approval.Task,
-				Host: mail.Host, Outcome: protocol.VaultUsed, Detail: i18n.Tf("Sent one mail to %s.", action.recipient),
-			})
-		}
-		s.record(protocol.Activity{Actor: member, Initiator: protocol.InitiatorAgent, Action: "mail.send", Target: approval.Title, OK: true, Team: approval.Team, Task: approval.Task, Detail: approval.Result})
-		s.emitVault()
-		return i18n.Tf("The user approved: %s. It was sent.", approval.Title) + note
-	case protocol.ApprovalCredential:
-		if !approved {
-			s.recordVault(protocol.VaultEvent{Credential: action.credential, Name: s.credentialName(action.credential), Team: approval.Team, Task: approval.Task, Host: action.host, Outcome: protocol.VaultDenied, Detail: approval.Note})
-			s.emitVault()
-			return no
-		}
-		if credential := t.credentialIndex(action.credential); credential >= 0 {
-			if decision == protocol.DecideAlways {
-				trusted := &t.vault.Credentials[credential].Trusted
-				*trusted = append(append([]protocol.CredentialTrust(nil), *trusted...), protocol.CredentialTrust{Team: approval.Team, Host: action.host})
-			}
-			s.useCredential(credential, now)
-		}
-		approval.Result = i18n.Tf("%s answered 200.", action.host)
-		name := s.credentialName(action.credential)
-		s.recordVault(protocol.VaultEvent{Credential: action.credential, Name: name, Team: approval.Team, Task: approval.Task, Host: action.host, Outcome: protocol.VaultUsed, Detail: approval.Detail})
-		s.record(protocol.Activity{Actor: member, Initiator: protocol.InitiatorAgent, Action: "credential.use", Target: name, OK: true, Team: approval.Team, Task: approval.Task, Detail: i18n.Tf("Sent %s to %s.", name, action.host)})
-		s.emitVault()
-		return i18n.Tf("The user approved: %s. The request went out and %s answered 200.", approval.Title, action.host) + note
 	case protocol.ApprovalRequest:
 		request := action.request
 		if !approved {
 			return i18n.Tf("The user did not add %s.", request.Name) + note
 		}
-		trusted := make([]protocol.CredentialTrust, 0, len(request.Hosts))
-		for _, host := range request.Hosts {
-			trusted = append(trusted, protocol.CredentialTrust{Team: approval.Team, Host: host})
+		if !slices.Contains(t.keys, request.Name) {
+			t.keys = append(slices.Clone(t.keys), request.Name)
 		}
-		added, err := s.addCredential(protocol.VaultAddParams{
-			Name: request.Name, Description: request.Reason, Use: protocol.CredentialHeader, Header: "Authorization", Prefix: "Bearer ",
-			Hosts: request.Hosts, Teams: []string{approval.Team}, Value: value,
-		})
-		if err != nil {
-			approval.Result = err.Error()
-			return i18n.Tf("The user tried to add %s, but the vault refused it.", request.Name)
-		}
-		t.vault.Credentials[t.credentialIndex(added.ID)].Trusted = trusted
-		s.emitVault()
-		approval.Result = i18n.Tf("Added %s to the vault.", request.Name)
-		return i18n.Tf("The user added %s. Use it with http_request.", request.Name) + note
+		approval.Result = i18n.Tf("Added %s in Kura.", request.Name)
+		return i18n.Tf("The user added %s in Kura. Use it with http_request.", request.Name) + note
 	case protocol.ApprovalBudget:
 		team := t.teamIndex(approval.Team)
 		if !approved || team < 0 {

@@ -250,11 +250,6 @@ type LocalResult struct {
 	DiskBytes int64        `json:"diskBytes"`
 }
 
-// LocalDevicesResult is the runtime's cached devices after a deliberate UI probe.
-type LocalDevicesResult struct {
-	Devices []LocalDevice `json:"devices"`
-}
-
 // LocalProgress is the data of local.progress: one download's progress. ID
 // is a model id or LocalRuntimeID; Phase is one of the Phase* values.
 type LocalProgress struct {
@@ -266,47 +261,13 @@ type LocalProgress struct {
 	Error string `json:"error,omitempty"`
 }
 
-// LocalModelParams names one local model; for local.start and local.stop ID
-// may be empty.
+// LocalModelParams names one local model; for local.stop ID may be empty.
 type LocalModelParams struct {
 	ID string `json:"id"`
 }
 
-// LocalAddParams accepts a repository, a Hugging Face URL, or an absolute
-// local GGUF path. File and Mmproj override the ranked recommendations.
-type LocalAddParams struct {
-	Repo     string `json:"repo"`
-	File     string `json:"file"`
-	Mmproj   string `json:"mmproj,omitempty"`
-	Revision string `json:"revision,omitempty"`
-}
-
-// LocalSearchParams previews a repository, Hugging Face URL, or local GGUF.
-type LocalSearchParams struct {
-	Repo string `json:"repo"`
-}
-
-// LocalSearchResult pins a remote revision; Path is the selected local source
-// or a GGUF filename supplied by a Hugging Face URL.
-type LocalSearchResult struct {
-	Repo        string      `json:"repo"`
-	Revision    string      `json:"revision"`
-	License     string      `json:"license,omitempty"`
-	Gated       bool        `json:"gated,omitempty"`
-	Files       []LocalFile `json:"files"`
-	Mmproj      string      `json:"mmproj,omitempty"`
-	Path        string      `json:"path,omitempty"`
-	Recommended string      `json:"recommended,omitempty"`
-}
-
-// LocalRuntimeParams picks the backend local.runtime_install downloads; ""
-// takes BackendVulkan.
-type LocalRuntimeParams struct {
-	Backend string `json:"backend,omitempty"`
-}
-
 // ParseLocalAddress normalises the address of a local provider's API and
-// reports whether it may be used: http or https, no credentials, query or
+// reports whether it may be used: http or https, no user name or password, query or
 // fragment, and a host that is localhost or a loopback or private-network IP
 // address. A name other than localhost is refused, since what it resolves to
 // can change. An address without a path gets /v1, the API's usual root.

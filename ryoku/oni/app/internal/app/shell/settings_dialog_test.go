@@ -18,20 +18,20 @@ func TestSettingsModalReturnsToWorkspace(t *testing.T) {
 			s.open("ask/new")
 			workspace := s.shell.router.Current()
 			s.click("Settings")
-			s.await("settings dialog", func() bool { return s.shell.router.Modal })
+			s.await("settings dialog", func() bool { return s.shell.settingsDialog.Open })
 			if s.shell.workspacePlace() != workspace {
 				t.Fatal("opening Settings changed the workspace")
 			}
 			s.click("Close settings")
-			s.await("workspace restored", func() bool { return s.shell.router.Current() == workspace && !s.shell.router.Modal })
+			s.await("workspace restored", func() bool { return s.shell.router.Current() == workspace && !s.shell.settingsDialog.Open })
 			s.press(",", key.ModShortcut)
-			s.await("settings shortcut", func() bool { return s.shell.router.Modal })
+			s.await("settings shortcut", func() bool { return s.shell.settingsDialog.Open })
 			s.press(key.NameEscape, 0)
-			s.await("settings dismissed", func() bool { return s.shell.router.Tab == protocol.TabAsk && !s.shell.router.Modal })
+			s.await("settings dismissed", func() bool { return s.shell.router.Tab == protocol.TabAsk && !s.shell.settingsDialog.Open })
 			s.press(",", key.ModShortcut)
-			s.await("settings reopened", func() bool { return s.shell.router.Modal })
+			s.await("settings reopened", func() bool { return s.shell.settingsDialog.Open })
 			s.clickAt(image.Pt(4, 4))
-			s.await("backdrop dismissed settings", func() bool { return s.shell.router.Current() == workspace && !s.shell.router.Modal })
+			s.await("backdrop dismissed settings", func() bool { return s.shell.router.Current() == workspace && !s.shell.settingsDialog.Open })
 		})
 	}
 }
@@ -49,11 +49,11 @@ func TestSettingsMoreOptionsDisclosure(t *testing.T) {
 
 func TestSettingsCategoriesScrollIndependently(t *testing.T) {
 	s := newStage(t, image.Pt(1440, 900))
-	s.open("settings/rashin")
+	s.open("settings/about")
 	if _, shown := s.named("Prompt library"); shown {
-		t.Fatal("Features content leaks into the Rashin category")
+		t.Fatal("Features content leaks into the About category")
 	}
-	s.click("Open Features")
+	s.click("Features")
 	s.scrollToFeatureControl("Open Theia settings")
 	s.click("Appearance")
 	if row, shown := s.named("Style"); !shown || row.Desc.Bounds.Min.Y < 0 || row.Desc.Bounds.Max.Y > s.size.Y {
@@ -67,8 +67,8 @@ func TestSettingsCategoriesScrollIndependently(t *testing.T) {
 	if _, shown := s.named("Search memory"); shown {
 		t.Fatal("scrolling Appearance reached another category")
 	}
-	s.click("Local API")
-	if _, shown := s.named("Serve the local API"); !shown {
+	s.click("About Ryoni")
+	if _, shown := s.named("Prompt library"); shown {
 		t.Fatal("the last category in the rail did not open")
 	}
 	s.click("Features")
@@ -79,7 +79,7 @@ func TestSettingsCategoriesScrollIndependently(t *testing.T) {
 
 func TestSettingsSearchOpensCategoryAndRestoresTheRail(t *testing.T) {
 	s := newStage(t, image.Pt(1440, 900))
-	s.open("settings/rashin")
+	s.open("settings/about")
 	s.press("F", key.ModShortcut)
 	s.typeText("embeddings")
 	s.press(key.NameEnter, 0)

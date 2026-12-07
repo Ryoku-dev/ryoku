@@ -48,6 +48,9 @@ type Indexed interface {
 	ListShown(shown bool)
 }
 
+// TabOni is the Oni area's destination: Oni's own pages, set in the window.
+const TabOni = "oni"
+
 // Views of a project, as NavigateWork names them.
 const (
 	ViewOverview = "overview"

@@ -28,7 +28,7 @@ func TestAQuestionIsNotComeBackTo(t *testing.T) {
 
 func TestALaunchThatNamesAPlaceGoesThere(t *testing.T) {
 	last := lastPlace(Place{Tab: protocol.TabAgent, Session: "agent-1"})
-	asked := Options{Route: protocol.TabSettings, SettingsSection: "api", Preferences: state.AppPreferences{Last: last}}
+	asked := Options{Route: protocol.TabSettings, SettingsSection: "about", Preferences: state.AppPreferences{Last: last}}
 	if resumed := resume(asked); resumed.Route != protocol.TabSettings || resumed.Session != "" {
 		t.Fatalf("a launch for Settings went to %+v", resumed)
 	}

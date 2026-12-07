@@ -26,10 +26,6 @@ func (s *uiShell) teamsCommands(e *env.Env) []paletteAction {
 		{icon: look.Icon.Routine, label: i18n.T("New routine"), kind: command, run: func() {
 			s.navigateTeams(env.TeamsPlace{Tab: protocol.TabRoutines, Draft: env.DraftRoutine})
 		}},
-		{icon: look.Icon.Vault, label: i18n.T("Add credential"), kind: command, run: func() {
-			s.openDestination(protocol.TabVault)
-			s.vault.New(e)
-		}},
 		{icon: look.Icon.Dreams, label: i18n.T("New dream"), kind: command, run: func() {
 			s.openDestination(protocol.TabDreams)
 			s.dreams.New(e)
@@ -112,14 +108,6 @@ func (s *uiShell) teamsPlaceAction(snapshot state.Snapshot, place Place) (palett
 			if routine.ID == place.Routine {
 				return paletteAction{icon: look.Icon.Routine, label: routine.Title, kind: i18n.T("Routine"), group: i18n.T("Routines"),
 					crumb: look.Crumb(i18n.T("Teams"), i18n.T("Routines"), routine.Title), run: run}, true
-			}
-		}
-		return paletteAction{}, false
-	case place.Credential != "":
-		for _, credential := range snapshot.Vault.Credentials {
-			if credential.ID == place.Credential {
-				return paletteAction{icon: look.Icon.Key, label: credential.Name, kind: i18n.T("Credential"), group: i18n.T("Vault"),
-					crumb: look.Crumb(i18n.T("Teams"), i18n.T("Vault"), credential.Name), run: run}, true
 			}
 		}
 		return paletteAction{}, false

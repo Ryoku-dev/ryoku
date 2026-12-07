@@ -46,12 +46,10 @@ type settingsTab struct {
 
 	screen, mail kit.Toggle
 	tools        teamsui.Held[protocol.TeamTools]
-	credentials  map[string]*credentialRow
-	vault        kit.Plaque
-	trusts       map[protocol.CredentialTrust]*kit.Plaque
-	mailTrusts   map[protocol.MailTrust]*kit.Plaque
-	writable     teamsui.PathList
-	hidden       teamsui.PathList
+	// keys and their uses are Kura's, so the team only points there
+	kura     kit.Plaque
+	writable teamsui.PathList
+	hidden   teamsui.PathList
 
 	approvals     look.Select
 	approvalsHeld teamsui.Held[string]
@@ -76,11 +74,6 @@ type settingsTab struct {
 	disclosed kit.Disclosure
 
 	clear, remove kit.Plaque
-}
-
-type credentialRow struct {
-	toggle kit.Toggle
-	held   teamsui.Held[bool]
 }
 
 // the text fields of the Identity group, trimmed as they are saved
@@ -287,8 +280,7 @@ func (s *settingsTab) identitySection(gtx layout.Context, e *env.Env, team proto
 func (s *settingsTab) accessSection(gtx layout.Context, e *env.Env, snapshot appstate.Snapshot, team protocol.Team) layout.Widget {
 	th := e.Theme
 	rows := s.toolRows(e, team)
-	rows = append(rows, s.credentialRows(gtx, e, snapshot, team)...)
-	rows = append(rows, s.mailTrustRows(gtx, e, snapshot, team)...)
+	rows = append(rows, s.kuraRow(gtx, e))
 	rows = append(rows, s.accessRows(gtx, e, team)...)
 	return func(gtx layout.Context) layout.Dimensions {
 		return look.SettingsSection(gtx, th, look.Head{Title: i18n.T("Tools and access")}, rows)
@@ -313,158 +305,22 @@ func (s *settingsTab) toolRows(e *env.Env, team protocol.Team) []look.Setting {
 	}
 	return []look.Setting{
 		{Title: i18n.T("Its own screen"), Detail: i18n.T("Opens apps on a hidden screen you can watch"), Control: toggle(i18n.T("Its own screen"), &s.screen)},
-		{Title: i18n.T("Mail"), Detail: i18n.T("Writes mail and asks you first, unless you trust the recipient"), Control: toggle(i18n.T("Mail"), &s.mail)},
+		{Title: i18n.T("Mail"), Detail: i18n.T("Writes mail and asks you first. It sends through a mail program set up in Kura."), Control: toggle(i18n.T("Mail"), &s.mail)},
 	}
 }
 
-func (s *settingsTab) credentialRow(id string) *credentialRow {
-	if s.credentials == nil {
-		s.credentials = make(map[string]*credentialRow)
-	}
-	row := s.credentials[id]
-	if row == nil {
-		row = new(credentialRow)
-		s.credentials[id] = row
-	}
-	return row
-}
-
-func (s *settingsTab) credentialRows(gtx layout.Context, e *env.Env, snapshot appstate.Snapshot, team protocol.Team) []look.Setting {
+// a team names a Kura key and Kura decides where it may go; the person approves its uses there
+func (s *settingsTab) kuraRow(gtx layout.Context, e *env.Env) look.Setting {
 	th := e.Theme
-	s.vault.Kind, s.vault.Small, s.vault.Label = kit.PlaqueTonal, true, i18n.T("Open the vault")
-	if s.vault.Clicked(gtx) {
-		e.NavigateTeams(env.TeamsPlace{Tab: protocol.TabVault})
-	}
-	vaultPlaque := func(gtx layout.Context) layout.Dimensions { return s.vault.Layout(gtx, th.Theme) }
-	vault := snapshot.Vault
-	switch {
-	case vault.State != protocol.VaultOpen:
-		reason := vault.Reason
-		if reason == "" {
-			reason = i18n.T("The vault is closed, so the team can use no credential now.")
-		}
-		return []look.Setting{{Title: i18n.T("The vault is closed"), Detail: reason, Control: vaultPlaque}}
-	case len(vault.Credentials) == 0:
-		return []look.Setting{{Title: i18n.T("No credential yet"), Detail: i18n.T("Add one in the vault, then let this team use it here."), Control: vaultPlaque}}
-	}
-	var rows []look.Setting
-	for _, credential := range vault.Credentials {
-		rows = append(rows, s.credentialSetting(e, team, credential))
-		for _, trust := range credential.Trusted {
-			if trust.Team == team.ID {
-				rows = append(rows, s.trustSetting(gtx, e, credential, trust))
-			}
-		}
-	}
-	return append(rows, look.Setting{
-		Title: i18n.T("Agents never see these values"), Control: vaultPlaque,
-		Detail: i18n.T("Rashin adds a credential to a request for the team, only to the hosts it may go to."),
-	})
-}
-
-func (s *settingsTab) credentialSetting(e *env.Env, team protocol.Team, credential protocol.Credential) look.Setting {
-	th := e.Theme
-	row := s.credentialRow(credential.ID)
-	row.toggle.Value = row.held.Show(slices.Contains(credential.Teams, team.ID))
-	where := strings.Join(credential.Hosts, ", ")
-	if credential.Use == protocol.CredentialMail {
-		where = i18n.T("mail password")
-	}
-	name := i18n.Tf("May use %s", credential.Name)
-	return look.Setting{
-		Title: name, Detail: credential.Description,
-		Control: func(gtx layout.Context) layout.Dimensions {
-			dimensions := layout.Flex{Axis: layout.Horizontal, Alignment: layout.Middle}.Layout(gtx,
-				layout.Flexed(1, func(gtx layout.Context) layout.Dimensions {
-					return kit.Label{Style: th.T.Detail, Color: th.R.Fg2, MaxLines: 2}.Layout(gtx, th.Theme, where)
-				}),
-				layout.Rigid(layout.Spacer{Width: th.Sp.S3}.Layout),
-				layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-					return look.Named(gtx, name, func(gtx layout.Context) layout.Dimensions { return row.toggle.Layout(gtx, th.Theme) })
-				}),
-			)
-			if row.toggle.Changed() {
-				allowed := slices.DeleteFunc(slices.Clone(credential.Teams), func(id string) bool { return id == team.ID })
-				if row.toggle.Value {
-					allowed = append(allowed, team.ID)
-				}
-				row.held.Hold(row.toggle.Value)
-				patch := rawJSON(map[string]any{"teams": allowed})
-				e.Call(protocol.MVaultUpdate, protocol.VaultUpdateParams{ID: credential.ID, Patch: patch}, new(protocol.Credential), func(err error) {
-					row.held.Drop(err)
-					e.Report(err)
-				})
-			}
-			return dimensions
-		},
-	}
-}
-
-// a host this team sends the credential to without asking; revoking it makes the next use there ask again
-func (s *settingsTab) trustSetting(gtx layout.Context, e *env.Env, credential protocol.Credential, trust protocol.CredentialTrust) look.Setting {
-	th := e.Theme
-	if s.trusts == nil {
-		s.trusts = make(map[protocol.CredentialTrust]*kit.Plaque)
-	}
-	revoke := s.trusts[trust]
-	if revoke == nil {
-		revoke = new(kit.Plaque)
-		s.trusts[trust] = revoke
-	}
-	revoke.Kind, revoke.Small, revoke.Label = kit.PlaqueTonal, true, i18n.T("Revoke")
-	if revoke.Clicked(gtx) && !revoke.Busy {
-		rest := slices.DeleteFunc(slices.Clone(credential.Trusted), func(each protocol.CredentialTrust) bool { return each == trust })
-		revoke.Busy = true
-		patch := rawJSON(map[string]any{"trusted": rest})
-		e.Call(protocol.MVaultUpdate, protocol.VaultUpdateParams{ID: credential.ID, Patch: patch}, new(protocol.Credential), func(err error) {
-			revoke.Busy = false
-			e.Report(err)
-		})
+	s.kura.Kind, s.kura.Small, s.kura.Label = kit.PlaqueTonal, true, i18n.T("Open Kura")
+	if s.kura.Clicked(gtx) && e.OpenOni != nil {
+		e.OpenOni("kura")
 	}
 	return look.Setting{
-		Title:   i18n.Tf("Sends %s to %s without asking", credential.Name, trust.Host),
-		Detail:  i18n.T("Revoke it and the next use there asks you first."),
-		Control: func(gtx layout.Context) layout.Dimensions { return revoke.Layout(gtx, th.Theme) },
+		Title:   i18n.T("Keys are kept in Kura"),
+		Detail:  i18n.T("The team names a key and Kura adds it only where the key is bound. You approve its uses in Kura, and agents never see a value."),
+		Control: func(gtx layout.Context) layout.Dimensions { return s.kura.Layout(gtx, th.Theme) },
 	}
-}
-
-// recipients this team mails without asking; the account is sent whole with the one recipient left out
-func (s *settingsTab) mailTrustRows(gtx layout.Context, e *env.Env, snapshot appstate.Snapshot, team protocol.Team) []look.Setting {
-	th := e.Theme
-	account := snapshot.Vault.Mail
-	if account == nil || snapshot.Vault.State != protocol.VaultOpen {
-		return nil
-	}
-	if s.mailTrusts == nil {
-		s.mailTrusts = make(map[protocol.MailTrust]*kit.Plaque)
-	}
-	var rows []look.Setting
-	for _, trust := range account.Trusted {
-		if trust.Team != team.ID {
-			continue
-		}
-		revoke := s.mailTrusts[trust]
-		if revoke == nil {
-			revoke = new(kit.Plaque)
-			s.mailTrusts[trust] = revoke
-		}
-		revoke.Kind, revoke.Small, revoke.Label = kit.PlaqueTonal, true, i18n.T("Revoke")
-		if revoke.Clicked(gtx) && !revoke.Busy {
-			changed := *account
-			changed.Trusted = slices.DeleteFunc(slices.Clone(account.Trusted), func(each protocol.MailTrust) bool { return each == trust })
-			revoke.Busy = true
-			e.Call(protocol.MVaultMail, protocol.MailAccountParams{Account: &changed}, nil, func(err error) {
-				revoke.Busy = false
-				e.Report(err)
-			})
-		}
-		rows = append(rows, look.Setting{
-			Title:   i18n.Tf("Mails %s without asking", trust.Recipient),
-			Detail:  i18n.T("Revoke it and the next mail to this recipient asks you first."),
-			Control: func(gtx layout.Context) layout.Dimensions { return revoke.Layout(gtx, th.Theme) },
-		})
-	}
-	return rows
 }
 
 // both lists go whole, as a merge patch replaces a list rather than merging it
@@ -504,7 +360,7 @@ func (s *settingsTab) permissionsSection(e *env.Env, snapshot appstate.Snapshot,
 			return dimensions
 		}},
 	}
-	warning := warningSlab(th, snapshot, team)
+	warning := warningSlab(th, team)
 	return func(gtx layout.Context) layout.Dimensions {
 		children := []layout.FlexChild{layout.Rigid(func(gtx layout.Context) layout.Dimensions {
 			return look.SettingsSection(gtx, th, look.Head{Title: i18n.T("Permissions")}, rows)
@@ -516,14 +372,9 @@ func (s *settingsTab) permissionsSection(e *env.Env, snapshot appstate.Snapshot,
 	}
 }
 
-// a team that holds a credential, reads what others wrote and can send could be talked into sending what it holds
-func warningSlab(th *look.Theme, snapshot appstate.Snapshot, team protocol.Team) layout.Widget {
-	holds := false
-	for _, credential := range snapshot.Vault.Credentials {
-		holds = holds || slices.Contains(credential.Teams, team.ID)
-	}
-	reads := team.Tools.Screen || team.Tools.Mail
-	if !holds || !reads || !team.Tools.Mail {
+// a team that reads what others wrote and can mail could be talked into sending what it read
+func warningSlab(th *look.Theme, team protocol.Team) layout.Widget {
+	if !team.Tools.Mail {
 		return nil
 	}
 	return func(gtx layout.Context) layout.Dimensions {
@@ -531,7 +382,7 @@ func warningSlab(th *look.Theme, snapshot appstate.Snapshot, team protocol.Team)
 			return layout.Flex{Axis: layout.Horizontal, Alignment: layout.Start}.Layout(gtx,
 				layout.Rigid(look.IconWidget(look.Icon.Warning, 20, th.R.Amber)),
 				layout.Rigid(layout.Spacer{Width: th.Sp.S3}.Layout),
-				layout.Flexed(1, look.Paragraph(th, th.T.Body, th.R.Fg, i18n.T("This team reads untrusted text and can send it out. Keep its credentials narrow."))),
+				layout.Flexed(1, look.Paragraph(th, th.T.Body, th.R.Fg, i18n.T("This team reads untrusted text and can mail it out. Approve its uses of Kura keys one at a time."))),
 			)
 		})
 	}

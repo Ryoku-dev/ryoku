@@ -1,7 +1,6 @@
 package settings
 
 import (
-	"encoding/json"
 	"fmt"
 	"net/url"
 	"strings"
@@ -23,10 +22,10 @@ import (
 	"ryoku/oni/app/internal/protocol"
 )
 
-// the vault credential a Honcho key is kept under when nothing names one yet
+// the Kura key a Honcho address uses when nothing names one yet
 const honchoKeyName = "HONCHO_API_KEY"
 
-// toggles and selects save as they change; only Honcho's address and key are typed
+// toggles and selects save as they change; only Honcho's address and its key's name in Kura are typed
 type memoryPanel struct {
 	open, forget, importing, folder kit.Plaque
 
@@ -42,10 +41,11 @@ type memoryPanel struct {
 	address       kit.TextField
 	addressFilled string
 	saveAddress   kit.Plaque
-	key           kit.TextField
-	storeKey      kit.Plaque
-	replaceKey    kit.Plaque
-	replacing     bool
+	// the name of the Kura key item Honcho's key is kept under; its value is typed in Kura
+	key       kit.TextField
+	keyFilled string
+	saveKey   kit.Plaque
+	kura      kit.Plaque
 
 	moving    kit.Confirm
 	movingTo  string
@@ -171,21 +171,13 @@ func (m *memoryPanel) handle(gtx layout.Context, e *env.Env, snapshot state.Snap
 		m.moving.Dialog.Open, m.moving.Dialog.Width = true, 520
 	}
 	if m.saveAddress.Clicked(gtx) || submitted(gtx, &m.address.Editor) {
-		address := strings.TrimSpace(m.address.Text())
-		set(e, "memory", map[string]any{"honcho": map[string]any{"url": address}})
-		// the key may only go where the address points, so its host follows the address
-		if credential, ok := vaultCredential(snapshot.Vault, settings.Honcho.Key); ok && settings.Honcho.Key != "" {
-			if hosts := addressHosts(address); len(hosts) > 0 {
-				patch, _ := json.Marshal(map[string]any{"hosts": hosts})
-				e.Call(protocol.MVaultUpdate, protocol.VaultUpdateParams{ID: credential.ID, Patch: patch}, new(protocol.Credential), e.Report)
-			}
-		}
+		set(e, "memory", map[string]any{"honcho": map[string]any{"url": strings.TrimSpace(m.address.Text())}})
 	}
-	if m.replaceKey.Clicked(gtx) {
-		m.replacing = true
+	if name := strings.TrimSpace(m.key.Text()); (m.saveKey.Clicked(gtx) || submitted(gtx, &m.key.Editor)) && name != "" && name != settings.Honcho.Key {
+		set(e, "memory", map[string]any{"honcho": map[string]any{"key": name}})
 	}
-	if (m.storeKey.Clicked(gtx) || submitted(gtx, &m.key.Editor)) && strings.TrimSpace(m.key.Text()) != "" && settings.Honcho.URL != "" && !m.storeKey.Busy {
-		m.storeHonchoKey(e, settings, snapshot.Vault)
+	if m.kura.Clicked(gtx) && e.OpenOni != nil {
+		e.OpenOni("kura/keys/new")
 	}
 }
 
@@ -203,44 +195,6 @@ func submitted(gtx layout.Context, editor *widget.Editor) bool {
 	}
 }
 
-// the key goes into the vault, settings only ever hold its name
-func (m *memoryPanel) storeHonchoKey(e *env.Env, settings protocol.MemorySettings, vault protocol.VaultInfo) {
-	name := settings.Honcho.Key
-	if name == "" {
-		name = honchoKeyName
-	}
-	value := strings.TrimSpace(m.key.Text())
-	hosts := addressHosts(settings.Honcho.URL)
-	done := func(err error) {
-		m.storeKey.Busy = false
-		if err != nil {
-			e.Report(err)
-			return
-		}
-		m.key.SetText("")
-		m.replacing = false
-		set(e, "memory", map[string]any{"honcho": map[string]any{"key": name}})
-		e.Notify(i18n.Tf("Stored the %s key in the vault as %s.", engineName(protocol.MemoryHoncho), name))
-	}
-	m.storeKey.Busy = true
-	if credential, ok := vaultCredential(vault, name); ok {
-		e.Call(protocol.MVaultUpdate, protocol.VaultUpdateParams{ID: credential.ID, Value: value}, new(protocol.Credential), done)
-		return
-	}
-	params := protocol.VaultAddParams{
-		Name: name, Description: i18n.Tf("The key Rashin's memory uses to reach your %s server.", engineName(protocol.MemoryHoncho)),
-		Use: protocol.CredentialHeader, Prefix: "Bearer ", Hosts: hosts, Value: value,
-	}
-	e.Call(protocol.MVaultAdd, params, new(protocol.Credential), done)
-}
-
-func addressHosts(address string) []string {
-	if parsed, err := url.Parse(address); err == nil && parsed.Hostname() != "" {
-		return []string{parsed.Hostname()}
-	}
-	return nil
-}
-
 // whether what is remembered leaves this computer with engine as settings point it, the backends' own rule
 func leaves(settings protocol.MemorySettings, engine string) bool {
 	switch engine {
@@ -250,15 +204,6 @@ func leaves(settings protocol.MemorySettings, engine string) bool {
 		return !settings.Hindsight.Local && settings.Hindsight.URL != "" && backend.LeavesMachine(settings.Hindsight.URL)
 	}
 	return false
-}
-
-func vaultCredential(vault protocol.VaultInfo, name string) (protocol.Credential, bool) {
-	for _, credential := range vault.Credentials {
-		if credential.Name == name {
-			return credential, true
-		}
-	}
-	return protocol.Credential{}, false
 }
 
 // a control under Use memory, standing back while it is off
@@ -560,7 +505,7 @@ func (m *memoryPanel) layoutEngineFacts(gtx layout.Context, e *env.Env, settings
 	return look.Facts(gtx, th, rows)
 }
 
-// Honcho's address is typed here; its key is pasted once and kept in the vault, never shown
+// Honcho's address is typed here; its key is kept in Kura, bound to that host, and settings only name it
 func (m *memoryPanel) layoutHoncho(gtx layout.Context, e *env.Env, snapshot state.Snapshot) layout.Dimensions {
 	th := e.Theme
 	honcho := snapshot.Settings.Memory.Honcho
@@ -568,17 +513,19 @@ func (m *memoryPanel) layoutHoncho(gtx layout.Context, e *env.Env, snapshot stat
 		m.addressFilled = honcho.URL
 		m.address.SetText(honcho.URL)
 	}
+	if honcho.Key != m.keyFilled {
+		m.keyFilled = honcho.Key
+		m.key.SetText(honcho.Key)
+	}
 	m.address.Label, m.address.Placeholder, m.address.Mono = i18n.T("Address"), "http://127.0.0.1:8000", true
 	m.saveAddress.Kind, m.saveAddress.Small, m.saveAddress.Label = kit.PlaqueTonal, true, i18n.T("Save address")
-	m.key.Label, m.key.Secret = i18n.T("Key"), true
-	m.key.Help = i18n.T("Rashin keeps it in the vault and only ever names it.")
+	m.key.Label, m.key.Placeholder, m.key.Mono = i18n.T("Key in Kura"), honchoKeyName, true
+	m.key.Help = i18n.T("The name of a Kura key bound to this address. Its value is typed in Kura, never here.")
 	if honcho.URL == "" {
-		m.key.Help = i18n.T("Save the address first: the key may only go there.")
+		m.key.Help = i18n.T("Save the address first, then bind the key to that host in Kura.")
 	}
-	m.storeKey.Kind, m.storeKey.Small, m.storeKey.Label = kit.PlaqueTonal, true, i18n.T("Keep in the vault")
-	m.replaceKey.Kind, m.replaceKey.Small, m.replaceKey.Label = kit.PlaqueQuiet, true, i18n.T("Replace")
-	_, stored := vaultCredential(snapshot.Vault, honcho.Key)
-	stored = stored && honcho.Key != ""
+	m.saveKey.Kind, m.saveKey.Small, m.saveKey.Label = kit.PlaqueTonal, true, i18n.T("Save name")
+	m.kura.Kind, m.kura.Small, m.kura.Label = kit.PlaqueQuiet, true, i18n.T("Open Kura")
 	field := func(control *kit.TextField, act *kit.Plaque, changed bool) layout.Widget {
 		return func(gtx layout.Context) layout.Dimensions {
 			return layout.Flex{Axis: layout.Horizontal, Alignment: layout.End}.Layout(gtx,
@@ -593,21 +540,18 @@ func (m *memoryPanel) layoutHoncho(gtx layout.Context, e *env.Env, snapshot stat
 			)
 		}
 	}
-	key := field(&m.key, &m.storeKey, strings.TrimSpace(m.key.Text()) != "" && honcho.URL != "")
-	if stored && !m.replacing {
-		key = func(gtx layout.Context) layout.Dimensions {
-			return layout.Flex{Axis: layout.Horizontal, Alignment: layout.Baseline}.Layout(gtx,
-				layout.Rigid(look.Paragraph(th, th.T.Detail, th.R.Fg2, i18n.T("Key from the vault:"))),
-				layout.Rigid(layout.Spacer{Width: th.Sp.S1}.Layout),
-				layout.Flexed(1, kit.Text(th.Theme, th.T.Mono, th.R.Fg, honcho.Key)),
-				layout.Rigid(func(gtx layout.Context) layout.Dimensions { return m.replaceKey.Layout(gtx, th.Theme) }),
-			)
-		}
-	}
+	name := strings.TrimSpace(m.key.Text())
+	key := field(&m.key, &m.saveKey, name != "" && name != honcho.Key)
 	return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
 		layout.Rigid(field(&m.address, &m.saveAddress, strings.TrimSpace(m.address.Text()) != honcho.URL)),
 		layout.Rigid(layout.Spacer{Height: th.Sp.S3}.Layout),
-		layout.Rigid(key),
+		layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+			return layout.Flex{Axis: layout.Horizontal, Alignment: layout.End}.Layout(gtx,
+				layout.Flexed(1, key),
+				layout.Rigid(layout.Spacer{Width: th.Sp.S2}.Layout),
+				layout.Rigid(func(gtx layout.Context) layout.Dimensions { return m.kura.Layout(gtx, th.Theme) }),
+			)
+		}),
 	)
 }
 

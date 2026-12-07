@@ -148,7 +148,7 @@ type MemoryProfile struct {
 }
 
 // HindsightSettings say how Hindsight keeps memory: run on this computer by
-// Rashin (Local), or reached at URL with the vault credential named Key.
+// Rashin (Local), or reached at URL with the Kura key named Key.
 type HindsightSettings struct {
 	Local bool   `json:"local"`
 	URL   string `json:"url,omitempty"`
@@ -156,8 +156,8 @@ type HindsightSettings struct {
 }
 
 // HonchoSettings point memory at a Honcho server: its address, the workspace
-// Rashin keeps to itself, and the name of the vault credential holding its
-// key. A key never travels in settings.
+// Rashin keeps to itself, and the name of the Kura key item holding its key.
+// A key's value never travels in settings.
 type HonchoSettings struct {
 	URL       string `json:"url,omitempty"`
 	Workspace string `json:"workspace,omitempty"`

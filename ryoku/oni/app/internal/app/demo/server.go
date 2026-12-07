@@ -97,17 +97,6 @@ func (s *server) serve(ctx context.Context, connection net.Conn) {
 			s.announce(out, frame.Method)
 			s.tellSessions(out, frame.Method, frame.Params)
 		}
-		if response.Error == nil && (frame.Method == protocol.MLocalDownload || frame.Method == protocol.MLocalAdd) {
-			var model protocol.LocalModelParams
-			if frame.Method == protocol.MLocalAdd {
-				var added protocol.LocalModel
-				_ = json.Unmarshal(response.Result, &added)
-				model.ID = added.ID
-			} else {
-				_ = decode(frame.Params, &model)
-			}
-			go s.playLocal(ctx, out, model.ID)
-		}
 	}
 }
 
@@ -364,79 +353,6 @@ func (s *server) call(method string, raw json.RawMessage) (any, error) {
 			s.holdEveryTeam(!paused)
 		}
 		return s.data.snapshot.Settings, nil
-	case protocol.MGatewayUsage:
-		var params protocol.UsageParams
-		if err := decode(raw, &params); err != nil {
-			return nil, err
-		}
-		return demoUsage(Epoch, params.Days), nil
-	case protocol.MGatewayAPI:
-		return s.data.snapshot.Status.API, nil
-	case protocol.MGatewayAPIKey:
-		var params protocol.APIKeyParams
-		if err := decode(raw, &params); err != nil {
-			return nil, err
-		}
-		return s.apiKey(params.Rotate), nil
-	case protocol.MProvidersEnable:
-		var params protocol.EnableProviderParams
-		if err := decode(raw, &params); err != nil {
-			return nil, err
-		}
-		for index := range s.data.snapshot.Providers {
-			if s.data.snapshot.Providers[index].ID == params.Provider {
-				s.data.snapshot.Providers[index].Enabled = params.Enabled
-				return s.data.snapshot.Providers[index], nil
-			}
-		}
-		return protocol.ProviderInfo{}, nil
-	case protocol.MProvidersAddKey:
-		var params protocol.AddKeyParams
-		if err := decode(raw, &params); err != nil {
-			return nil, err
-		}
-		for index := range s.data.snapshot.Providers {
-			if s.data.snapshot.Providers[index].ID == params.Provider {
-				provider := &s.data.snapshot.Providers[index]
-				provider.Keys = append(
-					provider.Keys,
-					protocol.KeyInfo{
-						ID:     fmt.Sprintf("demo-%d", len(provider.Keys)+1),
-						Label:  params.Label,
-						Status: protocol.KeyUnknown,
-						Masked: "••••demo",
-					},
-				)
-				provider.Configured = true
-				return *provider, nil
-			}
-		}
-		return protocol.ProviderInfo{}, nil
-	case protocol.MProvidersRemoveKey:
-		var params protocol.RemoveKeyParams
-		if err := decode(raw, &params); err != nil {
-			return nil, err
-		}
-		for index := range s.data.snapshot.Providers {
-			if s.data.snapshot.Providers[index].ID == params.Provider {
-				provider := &s.data.snapshot.Providers[index]
-				keys := provider.Keys[:0]
-				for _, key := range provider.Keys {
-					if key.ID != params.Key {
-						keys = append(keys, key)
-					}
-				}
-				provider.Keys = keys
-				return *provider, nil
-			}
-		}
-		return protocol.ProviderInfo{}, nil
-	case protocol.MProvidersTest:
-		var params protocol.ProviderParams
-		if err := decode(raw, &params); err != nil {
-			return nil, err
-		}
-		return s.testProvider(params.Provider), nil
 	case protocol.MProvidersLimits:
 		return protocol.Empty{}, nil
 	case protocol.MIndexSearch:

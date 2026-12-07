@@ -36,7 +36,7 @@ func TestAnEmptyListLeavesNoVeinAndKeepsTheFootDown(t *testing.T) {
 	}
 	defer window.Release()
 	metric := unit.Metric{PxPerDp: 1, PxPerSp: 1}
-	geometry := resolveSidebar(layout.Context{Metric: metric}, size, 0)
+	geometry := resolveSidebar(layout.Context{Metric: metric}, size)
 	if geometry.listVein < 0 {
 		t.Fatal("the window leaves the list no room, so there is no vein to look for")
 	}

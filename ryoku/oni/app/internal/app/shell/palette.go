@@ -16,6 +16,8 @@ import (
 	"ryoku/oni/app/internal/app/env"
 	"ryoku/oni/app/internal/app/look"
 	projectspage "ryoku/oni/app/internal/app/pages/projects"
+	"ryoku/oni/app/internal/oni/host"
+	"ryoku/oni/app/internal/oni/pages"
 	"ryoku/oni/app/internal/protocol"
 )
 
@@ -226,8 +228,8 @@ func (s *uiShell) commands(e *env.Env) []paletteAction {
 		action(look.Icon.Settings, i18n.T("Open Settings"), "Ctrl ,", func() { s.openDestination(protocol.TabSettings) }),
 	}
 	shared := []paletteAction{
-		action(look.Icon.Key, i18n.T("Providers and keys"), command, func() { s.openSettings("providers") }),
-		action(look.Icon.Link, i18n.T("Local API address and key"), command, func() { s.openSettings("api") }),
+		action(look.Icon.Key, i18n.T("Models, providers and keys"), command, func() { s.openOni(pages.Models) }),
+		action(look.Icon.Lock, i18n.T("Kura"), command, func() { s.openOni(pages.Kura) }),
 		action(look.Icon.Memory, i18n.T("Memory"), command, func() { s.openMemory(env.MemoryPlace{}) }),
 		action(look.Icon.Add, i18n.T("Add memory"), command, func() {
 			s.openMemory(env.MemoryPlace{})
@@ -240,11 +242,6 @@ func (s *uiShell) commands(e *env.Env) []paletteAction {
 		action(look.Icon.Search, i18n.T("Search the index"), command, func() { s.openDestination(protocol.TabIndex) }),
 		action(look.Icon.Add, i18n.T("Zoom in"), "Ctrl +", func() { s.changeZoom(10) }),
 		action(look.Icon.Undo, i18n.T("Reset zoom"), "Ctrl 0", func() { s.changeZoom(0) }),
-		// it stops every agent, so it goes through the same question as the switch in Settings
-		action(look.Icon.Close, i18n.T("Turn Rashin off"), command, func() {
-			s.openSettings("rashin")
-			s.settings.AskTurnOff()
-		}),
 	}
 	// the first four are what an empty search offers, so the commands of where the reader is lead
 	if teamsTab(s.listTab) {
@@ -303,6 +300,12 @@ func (s *uiShell) placeAction(e *env.Env, place Place) (paletteAction, bool) {
 	if teamsTab(place.Tab) {
 		return s.teamsPlaceAction(snapshot, place)
 	}
+	if place.Tab == env.TabOni && place.Oni != "" {
+		page, _, _ := strings.Cut(place.Oni, "/")
+		title := s.oni.Title(page)
+		return paletteAction{icon: look.Icon.Oni, label: title, kind: i18n.T("Page"), group: i18n.T("Oni"),
+			crumb: look.Crumb(i18n.T("Oni"), title), run: func() { s.router.Push(place) }}, title != ""
+	}
 	for _, item := range destinations() {
 		if item.tab == place.Tab {
 			return paletteAction{icon: item.icon, label: item.label, group: item.label,
@@ -335,6 +338,11 @@ func (s *uiShell) places(e *env.Env) []paletteAction {
 	}
 	for _, tab := range standaloneTabs {
 		if action, ok := s.placeAction(e, Place{Tab: tab}); ok {
+			actions = append(actions, action)
+		}
+	}
+	for _, page := range host.Pages() {
+		if action, ok := s.placeAction(e, Place{Tab: env.TabOni, Oni: page}); ok {
 			actions = append(actions, action)
 		}
 	}

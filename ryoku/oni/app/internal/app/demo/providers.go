@@ -176,21 +176,3 @@ func (s *server) syncLocalProviders() error {
 	}
 	return nil
 }
-
-// A managed model is ready on demand even when its runtime has stopped.
-func (s *server) testProvider(id string) protocol.ProviderTestResult {
-	if id == protocol.ProviderRashinModels {
-		for _, model := range s.data.snapshot.Local.Models {
-			if model.State == protocol.LocalInstalled {
-				return protocol.ProviderTestResult{Provider: id, OK: true, Model: model.ID, LatencyMs: 84, Message: i18n.T("Ready")}
-			}
-		}
-		return protocol.ProviderTestResult{Provider: id, Message: i18n.T("Download a model first.")}
-	}
-	for _, provider := range s.data.snapshot.Providers {
-		if provider.ID == id && provider.Local && !provider.Running {
-			return protocol.ProviderTestResult{Provider: id, Message: i18n.Tf("Not running at %s.", provider.Address)}
-		}
-	}
-	return protocol.ProviderTestResult{Provider: id, OK: true, Model: "free", LatencyMs: 84, Message: i18n.T("Ready")}
-}

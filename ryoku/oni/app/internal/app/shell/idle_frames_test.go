@@ -94,14 +94,11 @@ func TestMainRoutesRequestNoFramesAtRest(t *testing.T) {
 	for _, route := range []string{
 		"ask/new", "ask/ask-20261110-094200-a17c",
 		"agent", "agent/agent-20261110-101500-b82d", "agent/agent-working", "agent/agent-done",
-		"settings/providers", "learning", "teams", "memory",
+		"settings/models", "learning", "teams", "memory",
 	} {
 		t.Run(route, func(t *testing.T) {
 			s := newMovingStage(t, image.Pt(1440, 900))
 			s.open(route)
-			if route == "settings/providers" && !s.provider(protocol.ProviderOllamaLocal).Running {
-				t.Fatal("the local provider is not running in the demo fixture")
-			}
 			s.finishDemoWork("")
 			// Gio's focused caret stops blinking after ten seconds; this
 			// interval starts after that finite animation has settled.
@@ -175,7 +172,7 @@ func TestIndeterminateProgressStopsOnCompletionAndReducedMotion(t *testing.T) {
 		} else {
 			s = newStage(t, image.Pt(1440, 900))
 		}
-		s.open("settings/providers")
+		s.open("settings/models")
 		active := true
 		s.surface = func(gtx layout.Context) layout.Dimensions {
 			gtx.Constraints = layout.Exact(image.Pt(400, 6))

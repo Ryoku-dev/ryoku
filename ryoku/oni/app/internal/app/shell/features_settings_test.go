@@ -189,24 +189,6 @@ func TestLearningFeatureSwitchesPersistIndependently(t *testing.T) {
 	stage.wantFeatures(protocol.FeatureAutolearn, protocol.FeatureDecisions, protocol.FeatureRules, protocol.FeatureGrievances)
 }
 
-func TestRashinExplainsAllOffAndLinksToFeatures(t *testing.T) {
-	stage := newStage(t, image.Pt(1440, 900))
-	stage.open("settings/rashin")
-	if _, shown := stage.named("0 of 24 on"); !shown {
-		t.Fatalf("General does not name the quiet default; on screen: %v", stage.names())
-	}
-	stage.click("Open Features")
-	if _, shown := stage.named("Turn all on"); !shown {
-		t.Fatalf("Open Features did not open Features; on screen: %v", stage.names())
-	}
-	stage.click("Turn all on")
-	stage.await("Compare models turns on", func() bool { return stage.settings().Features["compare"] })
-	stage.open("settings/rashin")
-	if _, shown := stage.named("24 of 24 on"); !shown {
-		t.Fatalf("General does not follow the features turning on; on screen: %v", stage.names())
-	}
-}
-
 func TestFeatureSettingsOpensTheDesktopTheiaControls(t *testing.T) {
 	stage := newStage(t, image.Pt(1440, 900))
 	stage.open("settings/features")

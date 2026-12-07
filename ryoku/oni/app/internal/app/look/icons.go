@@ -17,15 +17,17 @@ var Icon struct {
 	Thought, Steps, File, Remove, FolderOpen, Show, Hide             *widget.Icon
 	Features                                                         *widget.Icon
 	Quote, Goal, Pause, Screen                                       *widget.Icon
-	Teams, Inbox, Routine, Vault, Report, Approval, Member, Mail     *widget.Icon
+	Teams, Inbox, Routine, Report, Approval, Member, Mail            *widget.Icon
 	Schedule, Spend, Import, Export, Lead                            *widget.Icon
 	Memory, Pin, Pinned, Temporary, Redo, Skills, Dreams             *widget.Icon
+	// Oni stands for the Oni area where a row has no room for its kanji
+	Oni *widget.Icon
 }
 
 // the filled variants mark the destination a navigation row stands for when it is the current one
 var IconFill struct {
-	Inbox, Teams, Dreams, Tasks, Routine, Vault, Activity *widget.Icon
-	Settings, Ask, Agents, Projects, Index                *widget.Icon
+	Inbox, Teams, Dreams, Tasks, Routine, Activity *widget.Icon
+	Settings, Ask, Agents, Projects, Index         *widget.Icon
 }
 
 func init() {
@@ -88,7 +90,6 @@ func init() {
 	Icon.Teams = kit.Icon(symbols.Group)
 	Icon.Inbox = kit.Icon(symbols.Inbox)
 	Icon.Routine = kit.Icon(symbols.Update)
-	Icon.Vault = kit.Icon(symbols.VpnKey)
 	Icon.Report = kit.Icon(symbols.AssignmentTurnedIn)
 	Icon.Approval = kit.Icon(symbols.VerifiedUser)
 	Icon.Member = kit.Icon(symbols.Person)
@@ -105,12 +106,12 @@ func init() {
 	Icon.Redo = kit.Icon(symbols.Redo)
 	Icon.Skills = kit.Icon(symbols.MenuBook)
 	Icon.Dreams = kit.Icon(symbols.Bedtime)
+	Icon.Oni = kit.Icon(symbols.AutoFixHigh)
 	IconFill.Inbox = kit.Icon(symbols.InboxFill)
 	IconFill.Teams = kit.Icon(symbols.GroupFill)
 	IconFill.Dreams = kit.Icon(symbols.BedtimeFill)
 	IconFill.Tasks = kit.Icon(symbols.AssignmentFill)
 	IconFill.Routine = kit.Icon(symbols.UpdateFill)
-	IconFill.Vault = kit.Icon(symbols.VpnKeyFill)
 	IconFill.Activity = kit.Icon(symbols.TimelineFill)
 	IconFill.Settings = kit.Icon(symbols.SettingsFill)
 	IconFill.Ask = kit.Icon(symbols.ForumFill)

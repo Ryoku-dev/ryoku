@@ -24,7 +24,7 @@ type stepKind uint8
 const (
 	stepMemberModel stepKind = iota
 	stepDefaultModel
-	stepCredential
+	stepKey
 	stepMail
 	stepFirstTask
 	stepRoutine
@@ -35,7 +35,7 @@ type nextStep struct {
 	// key names the step for as long as it stands, so hiding it keeps it hidden
 	key, line, action string
 	kind              stepKind
-	// the routine to turn on, or the task a credential request waits in
+	// the routine to turn on, or the task a key request waits in
 	subject protocol.Routine
 	task    string
 }
@@ -105,7 +105,7 @@ func (n *nextSteps) layout(gtx layout.Context, e *env.Env, snapshot appstate.Sna
 	}
 }
 
-// a model that cannot run, a pending credential, a mail account, a first task, then routines that are off
+// a model that cannot run, a pending key request, mail's program in Kura, a first task, then routines that are off
 // at most stepsShown, less what the user hid
 func teamSteps(snapshot appstate.Snapshot, team protocol.Team, hidden []string) []nextStep {
 	var steps []nextStep
@@ -137,11 +137,12 @@ func teamSteps(snapshot appstate.Snapshot, team protocol.Team, hidden []string) 
 	}
 	for _, approval := range snapshot.Approvals {
 		if approval.Team == team.ID && approval.Kind == protocol.ApprovalRequest && approval.Status == protocol.ApprovalPending {
-			add(nextStep{key: "request:" + approval.ID, kind: stepCredential, line: approval.Title, action: i18n.T("Add it"), task: approval.Task})
+			add(nextStep{key: "request:" + approval.ID, kind: stepKey, line: approval.Title, action: i18n.T("Add it"), task: approval.Task})
 		}
 	}
-	if team.Tools.Mail && snapshot.Vault.Mail == nil {
-		add(nextStep{key: "mail", kind: stepMail, line: i18n.T("Mail is on but no mail account is set."), action: i18n.T("Add one")})
+	// whether Kura has a mail program bound is Kura's to say, so the step stands until it is hidden
+	if team.Tools.Mail {
+		add(nextStep{key: "mail", kind: stepMail, line: i18n.T("Mail needs a mail program set up in Kura."), action: i18n.T("Open Kura")})
 	}
 	if neverRan(snapshot, team) {
 		add(nextStep{key: "first", kind: stepFirstTask, line: i18n.T("This team has never run."), action: i18n.T("Give it a task")})
@@ -172,16 +173,20 @@ func takeStep(e *env.Env, team protocol.Team, step nextStep) {
 	case stepMemberModel:
 		openTeam(e, team.ID, teamMembers)
 	case stepDefaultModel:
-		e.OpenSettings("providers")
-	case stepCredential:
-		// the value is typed into the request's own card, on its task or in the Inbox
+		if e.OpenOni != nil {
+			e.OpenOni("models")
+		}
+	case stepKey:
+		// the request's own card leads to Kura and says when the key is there, on its task or in the Inbox
 		if step.task != "" {
 			teamsui.OpenTask(e, step.task)
 			return
 		}
 		e.NavigateTeams(env.TeamsPlace{Tab: protocol.TabInbox})
 	case stepMail:
-		e.NavigateTeams(env.TeamsPlace{Tab: protocol.TabVault})
+		if e.OpenOni != nil {
+			e.OpenOni("kura")
+		}
 	case stepFirstTask:
 		e.NewTeamTask(team.ID)
 	case stepRoutine:

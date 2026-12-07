@@ -26,17 +26,17 @@ import (
 	"ryoku/oni/app/internal/protocol"
 )
 
-// the sidebar's groups, in the order they stand; More is a disclosure, the others are heads
+// the sidebar's groups, in the order they stand, each under its head
 type navGroup uint8
 
 const (
 	groupTalk navGroup = iota
 	groupCode
 	groupTeams
-	groupMore
+	groupOni
 )
 
-const headedGroups = 3
+const headedGroups = 4
 
 func (group navGroup) label() string {
 	switch group {
@@ -47,7 +47,7 @@ func (group navGroup) label() string {
 	case groupTeams:
 		return i18n.T("Teams")
 	}
-	return i18n.T("More")
+	return i18n.T("Oni")
 }
 
 type destination struct {
@@ -58,6 +58,8 @@ type destination struct {
 	icon     *widget.Icon
 	// drawn while the destination is current
 	fill *widget.Icon
+	// a sign set in type in the icon's place, as Oni's kanji
+	mark string
 }
 
 // the destination's glyph, filled while it is current
@@ -68,43 +70,34 @@ func (item destination) glyph(current bool) *widget.Icon {
 	return item.icon
 }
 
-// where search says the destination is: under its group, or Rashin's own for those under More
+// where search says the destination is: under its group, or alone when the group has its name
 func (item destination) crumb() string {
-	if item.group == groupMore {
-		return look.Crumb(i18n.T("Rashin"), item.label)
+	if item.group.label() == item.label {
+		return item.label
 	}
 	return look.Crumb(item.group.label(), item.label)
 }
+
+// oniMark is Oni's sign, the kanji for oni, which its destination wears for an icon
+const oniMark = "鬼"
 
 const destinationCount = 11
 
 // every destination in navTabs' order, the ones Ctrl 1 to 9 reach first
 func destinations() [destinationCount]destination {
 	return [destinationCount]destination{
-		{protocol.TabAsk, i18n.T("Ask"), "Ctrl 1", groupTalk, look.Icon.Ask, look.IconFill.Ask},
-		{protocol.TabAgent, i18n.T("Agents"), "Ctrl 2", groupTalk, look.Icon.Agents, look.IconFill.Agents},
-		{protocol.TabProjects, i18n.T("Projects"), "Ctrl 3", groupCode, look.Icon.Projects, look.IconFill.Projects},
-		{protocol.TabIndex, i18n.T("Index"), "Ctrl 4", groupCode, look.Icon.Index, look.IconFill.Index},
-		{protocol.TabInbox, i18n.T("Inbox"), "Ctrl 5", groupTeams, look.Icon.Inbox, look.IconFill.Inbox},
-		{protocol.TabTeams, i18n.T("Teams"), "Ctrl 6", groupTeams, look.Icon.Teams, look.IconFill.Teams},
-		{protocol.TabWork, i18n.T("Work"), "Ctrl 7", groupTeams, look.Icon.Tasks, look.IconFill.Tasks},
-		{protocol.TabRoutines, i18n.T("Routines"), "Ctrl 8", groupTeams, look.Icon.Routine, look.IconFill.Routine},
-		{protocol.TabDreams, i18n.T("Dreams"), "Ctrl 9", groupTeams, look.Icon.Dreams, look.IconFill.Dreams},
-		{protocol.TabVault, i18n.T("Vault"), "", groupMore, look.Icon.Vault, look.IconFill.Vault},
-		{protocol.TabActivity, i18n.T("Activity"), "", groupMore, look.Icon.Activity, look.IconFill.Activity},
+		{protocol.TabAsk, i18n.T("Ask"), "Ctrl 1", groupTalk, look.Icon.Ask, look.IconFill.Ask, ""},
+		{protocol.TabAgent, i18n.T("Agents"), "Ctrl 2", groupTalk, look.Icon.Agents, look.IconFill.Agents, ""},
+		{protocol.TabProjects, i18n.T("Projects"), "Ctrl 3", groupCode, look.Icon.Projects, look.IconFill.Projects, ""},
+		{protocol.TabIndex, i18n.T("Index"), "Ctrl 4", groupCode, look.Icon.Index, look.IconFill.Index, ""},
+		{protocol.TabInbox, i18n.T("Inbox"), "Ctrl 5", groupTeams, look.Icon.Inbox, look.IconFill.Inbox, ""},
+		{protocol.TabTeams, i18n.T("Teams"), "Ctrl 6", groupTeams, look.Icon.Teams, look.IconFill.Teams, ""},
+		{protocol.TabWork, i18n.T("Work"), "Ctrl 7", groupTeams, look.Icon.Tasks, look.IconFill.Tasks, ""},
+		{protocol.TabRoutines, i18n.T("Routines"), "Ctrl 8", groupTeams, look.Icon.Routine, look.IconFill.Routine, ""},
+		{protocol.TabDreams, i18n.T("Dreams"), "Ctrl 9", groupTeams, look.Icon.Dreams, look.IconFill.Dreams, ""},
+		{protocol.TabActivity, i18n.T("Ledger"), "", groupTeams, look.Icon.Activity, look.IconFill.Activity, ""},
+		{env.TabOni, i18n.T("Oni"), "", groupOni, look.Icon.Oni, look.Icon.Oni, oniMark},
 	}
-}
-
-// the destinations under More, the last ones in the list
-const moreFirst, moreCount = 9, 2
-
-func inMore(tab string) bool {
-	for _, item := range navTabs[moreFirst:] {
-		if item == tab {
-			return true
-		}
-	}
-	return false
 }
 
 // the tree's foot, under its vein
@@ -144,7 +137,9 @@ type navRow struct {
 }
 
 type navContent struct {
-	icon  *widget.Icon
+	icon *widget.Icon
+	// a sign set in type drawn in the icon's place
+	mark  string
 	label string
 	// what a screen reader says when the label alone would be ambiguous
 	name     string
@@ -155,19 +150,16 @@ type navContent struct {
 }
 
 type sidebar struct {
+	// listRoom says whether the last layout left the list a row's height at least
+	listRoom    bool
 	freshPlaque kit.Plaque
 	freshIcon   kit.IconPlaque
 	rows        [destinationCount]navRow
-	more        navRow
-	moreOpen    bool
-	moreMotion  anim.Tween
-	// the destination the sidebar last showed, so arriving under More opens it
-	shown     string
-	foot      [len(sidebarUtilities)]navRow
-	peekTag   struct{}
-	peekTab   string
-	peekSince time.Time
-	slab      look.Selection
+	foot        [len(sidebarUtilities)]navRow
+	peekTag     struct{}
+	peekTab     string
+	peekSince   time.Time
+	slab        look.Selection
 	// how far a sidebar taller than the window is scrolled
 	scroll   int
 	scroller gesture.Scroll
@@ -177,9 +169,6 @@ type sidebarLayout struct {
 	fresh image.Rectangle
 	heads [headedGroups]image.Rectangle
 	rows  [destinationCount]image.Rectangle
-	more  image.Rectangle
-	// where Vault and Activity unfold, its height following the disclosure
-	under image.Rectangle
 	list  image.Rectangle
 	// the veins over the list and over the foot, -1 when there is none
 	listVein, footVein int
@@ -190,7 +179,7 @@ type sidebarLayout struct {
 
 func (geometry *sidebarLayout) shift(dy int) {
 	move := image.Pt(0, dy)
-	geometry.fresh, geometry.more, geometry.under, geometry.list = geometry.fresh.Add(move), geometry.more.Add(move), geometry.under.Add(move), geometry.list.Add(move)
+	geometry.fresh, geometry.list = geometry.fresh.Add(move), geometry.list.Add(move)
 	for index := range geometry.heads {
 		if !geometry.heads[index].Empty() {
 			geometry.heads[index] = geometry.heads[index].Add(move)
@@ -208,8 +197,7 @@ func (geometry *sidebarLayout) shift(dy int) {
 	}
 }
 
-// unfold is how far More stands open
-func resolveSidebar(gtx layout.Context, size image.Point, unfold float32) sidebarLayout {
+func resolveSidebar(gtx layout.Context, size image.Point) sidebarLayout {
 	inset, row, gap, head := gtx.Dp(sideInset), gtx.Dp(sideRow), gtx.Dp(sideRowGap), gtx.Dp(sideHead)
 	width := max(0, size.X-2*inset)
 	full := gtx.Dp(look.SidebarExpanded) - 2*inset
@@ -219,7 +207,7 @@ func resolveSidebar(gtx layout.Context, size image.Point, unfold float32) sideba
 	y = resolved.fresh.Max.Y + gtx.Dp(8)
 	group := navGroup(headedGroups)
 	items := destinations()
-	for index, item := range items[:moreFirst] {
+	for index, item := range items {
 		if item.group != group {
 			group = item.group
 			resolved.heads[group] = image.Rect(inset, y, inset+width, y+head)
@@ -228,16 +216,6 @@ func resolveSidebar(gtx layout.Context, size image.Point, unfold float32) sideba
 		resolved.rows[index] = image.Rect(inset, y, inset+width, y+row)
 		y += row + gap
 	}
-	y += gtx.Dp(4)
-	resolved.more = image.Rect(inset, y, inset+width, y+row)
-	y += row + gap
-	open := y
-	for index := moreFirst; index < destinationCount; index++ {
-		resolved.rows[index] = image.Rect(inset, y, inset+width, y+row)
-		y += row + gap
-	}
-	y = open + int(float32(y-open)*unfold+.5)
-	resolved.under = image.Rect(inset, open, inset+width, y)
 
 	footHeight := len(resolved.foot)*(row+gap) - gap
 	resolved.height = size.Y
@@ -267,15 +245,9 @@ func (bar *sidebar) Layout(gtx layout.Context, s *uiShell, e *env.Env, page env.
 	size := gtx.Constraints.Max
 	th := e.Theme
 	current := s.workspacePlace().Tab
-	if current != bar.shown {
-		bar.shown = current
-		if inMore(current) {
-			bar.moreOpen = true
-		}
-	}
 	bar.handle(gtx, s, e)
-	unfold := frameMotion(gtx, &bar.moreMotion, bar.moreOpen, th.Motion.HubUnfold)
-	geometry := resolveSidebar(gtx, size, unfold)
+	geometry := resolveSidebar(gtx, size)
+	bar.listRoom = geometry.listVein >= 0
 	area := clip.Rect(image.Rectangle{Max: size}).Push(gtx.Ops)
 	defer area.Pop()
 	overflow := geometry.height - size.Y
@@ -288,44 +260,18 @@ func (bar *sidebar) Layout(gtx layout.Context, s *uiShell, e *env.Env, page env.
 	geometry.shift(-bar.scroll)
 
 	listCall, list := bar.recordList(gtx, e, page, geometry.list, fold)
-	bar.layoutSlab(gtx, th, current, geometry, list, fold, unfold)
+	bar.layoutSlab(gtx, th, current, geometry, list, fold)
 	bar.layoutNew(gtx, s, e, geometry.fresh, fold)
 	bar.layoutHeads(gtx, th, geometry, fold)
 
 	onList := list.HasSelected && fold < 1
 	items := destinations()
 	peekTab, peekTitle, peekShortcut := "", "", ""
-	for index, item := range items[:moreFirst] {
-		bar.layoutDestination(gtx, th, s, index, item, geometry.rows[index], fold, current, onList)
-	}
-	moreHolds := inMore(current) && unfold < 1
-	moreIcon := look.Icon.ExpandMore
-	if bar.moreOpen {
-		moreIcon = look.Icon.ExpandLess
-	}
-	bar.layoutRow(gtx, th, &bar.more, geometry.more, fold, navContent{
-		icon: moreIcon, label: i18n.T("More"), name: i18n.T("More destinations"), current: moreHolds, slab: moreHolds && !onList,
-	})
-	if unfold > 0 {
-		area := clip.Rect(geometry.under).Push(gtx.Ops)
-		opacity := paint.PushOpacity(gtx.Ops, unfold)
-		child := gtx
-		if !bar.moreOpen {
-			child = child.Disabled()
-		}
-		for index := moreFirst; index < destinationCount; index++ {
-			bar.layoutDestination(child, th, s, index, items[index], geometry.rows[index], fold, current, onList)
-		}
-		opacity.Pop()
-		area.Pop()
-	}
 	for index, item := range items {
-		if (index < moreFirst || unfold >= 1) && bar.rows[index].click.Hovered() {
+		bar.layoutDestination(gtx, th, s, index, item, geometry.rows[index], fold, current, onList)
+		if bar.rows[index].click.Hovered() {
 			peekTab, peekTitle, peekShortcut = item.tab, item.label, item.shortcut
 		}
-	}
-	if bar.more.click.Hovered() {
-		peekTab, peekTitle = "more", i18n.T("More")
 	}
 	if fold < 1 {
 		inset := gtx.Dp(sideInset)
@@ -361,7 +307,7 @@ func (bar *sidebar) Layout(gtx layout.Context, s *uiShell, e *env.Env, page env.
 func (bar *sidebar) layoutDestination(gtx layout.Context, th *look.Theme, s *uiShell, index int, item destination, rectangle image.Rectangle, fold float32, current string, onList bool) {
 	selected := current == item.tab
 	content := navContent{
-		icon: item.glyph(selected), label: item.label, shortcut: item.shortcut,
+		icon: item.glyph(selected), mark: item.mark, label: item.label, shortcut: item.shortcut,
 		current: selected, slab: selected && !onList,
 	}
 	switch item.tab {
@@ -369,6 +315,8 @@ func (bar *sidebar) layoutDestination(gtx layout.Context, th *look.Theme, s *uiS
 		content.count = s.router.NeedsYou
 	case protocol.TabInbox:
 		content.count = s.router.Inbox
+	case env.TabOni:
+		content.count = s.router.Waiting
 	}
 	bar.layoutRow(gtx, th, &bar.rows[index], rectangle, fold, content)
 }
@@ -410,9 +358,6 @@ func (bar *sidebar) layoutFoot(gtx layout.Context, s *uiShell, e *env.Env, geome
 func (bar *sidebar) handle(gtx layout.Context, s *uiShell, e *env.Env) {
 	if bar.freshPlaque.Clicked(gtx) || bar.freshIcon.Clicked(gtx) {
 		s.newCurrent(e)
-	}
-	if bar.more.click.Clicked(gtx) {
-		bar.moreOpen = !bar.moreOpen
 	}
 	for index, tab := range navTabs {
 		if bar.rows[index].click.Clicked(gtx) {
@@ -504,7 +449,7 @@ func (bar *sidebar) recordList(
 	return record.Stop(), dimensions
 }
 
-func (bar *sidebar) layoutSlab(gtx layout.Context, th *look.Theme, tab string, geometry sidebarLayout, list look.ListDimensions, fold, unfold float32) {
+func (bar *sidebar) layoutSlab(gtx layout.Context, th *look.Theme, tab string, geometry sidebarLayout, list look.ListDimensions, fold float32) {
 	key, target, inList := tab, image.Rectangle{}, false
 	switch {
 	case list.HasSelected && fold < 1:
@@ -515,8 +460,6 @@ func (bar *sidebar) layoutSlab(gtx layout.Context, th *look.Theme, tab string, g
 				target = geometry.foot[index]
 			}
 		}
-	case inMore(tab) && unfold < 1:
-		key, target = "more", geometry.more
 	default:
 		for index, item := range navTabs {
 			if item == tab {
@@ -586,7 +529,11 @@ func drawNavRow(gtx layout.Context, th *look.Theme, row *navRow, fold float32, c
 	glyph := gtx.Dp(20)
 	rail := gtx.Dp(look.SidebarRail) - 2*gtx.Dp(sideInset)
 	x := gtx.Dp(look.SideInset) + int(float32((rail-glyph)/2-gtx.Dp(look.SideInset))*fold+.5)
-	look.PlaceIcon(gtx, content.icon, image.Pt(x, (size.Y-glyph)/2), 20, mark)
+	if content.mark != "" {
+		placeMark(gtx, th, content.mark, image.Rect(x, (size.Y-glyph)/2, x+glyph, (size.Y+glyph)/2), mark)
+	} else {
+		look.PlaceIcon(gtx, content.icon, image.Pt(x, (size.Y-glyph)/2), 20, mark)
+	}
 	if content.count > 0 && fold >= 1 {
 		kit.ToneMark(gtx, th.Theme, bounds, palette.Attention)
 	}
@@ -625,4 +572,18 @@ func drawTrailingText(gtx layout.Context, th *look.Theme, width int, value strin
 	offset.Pop()
 	opacity.Pop()
 	return dimensions.Size.X + gtx.Dp(8)
+}
+
+// placeMark sets a sign in type, centred in the square an icon would take
+func placeMark(gtx layout.Context, th *look.Theme, mark string, box image.Rectangle, ink color.NRGBA) {
+	style := look.TextStyle{Face: th.T.Mono.Face, Size: unit.Sp(gtx.Metric.PxToSp(box.Dx()) * .9)}
+	style.Line = style.Size
+	record := op.Record(gtx.Ops)
+	measure := gtx
+	measure.Constraints = layout.Constraints{Max: image.Pt(box.Dx()*2, box.Dy()*2)}
+	drawn := kit.RawText(th.Theme, style, ink, mark)(measure)
+	call := record.Stop()
+	offset := op.Offset(image.Pt(box.Min.X+(box.Dx()-drawn.Size.X)/2, box.Min.Y+(box.Dy()-drawn.Size.Y)/2)).Push(gtx.Ops)
+	call.Add(gtx.Ops)
+	offset.Pop()
 }

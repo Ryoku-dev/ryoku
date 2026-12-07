@@ -6,7 +6,7 @@ import (
 
 	"github.com/ryoku-dev/ryoku/docs/lithic/library/go/palette"
 
-	"ryoku/oni/app/internal/oni/look"
+	"ryoku/oni/app/internal/app/look"
 )
 
 // TestRampKeepsNeighboursApart is the chart's key to read: in no look do two
@@ -18,7 +18,7 @@ func TestRampKeepsNeighboursApart(t *testing.T) {
 		for _, mode := range []string{"dark", "light"} {
 			for _, colours := range []string{"ryoku", "wallpaper"} {
 				t.Run(design+"-"+mode+"-"+colours, func(t *testing.T) {
-					th := look.New(look.Read(look.Choice{Mode: mode, Design: design, Colours: colours}), nil).Theme
+					th := look.NewFor(look.Read(look.Choice{Mode: mode, Design: design, Colours: colours}), nil).Theme
 					plane := th.Planes().Pane
 					in := ramp(th, plane)
 					for _, pair := range []struct {

@@ -12,8 +12,8 @@ import (
 
 // TeamsRoute reads a Teams route: inbox, teams, teams/new[/<template>],
 // teams/<team>[/<view>], dreams, dreams/new, dreams/<dream>, work[/<task>],
-// routines, routines/new[/<team>], routines/<routine>, vault[/<credential>]
-// or activity. It is false for any other route.
+// routines, routines/new[/<team>], routines/<routine> or ledger. It is false
+// for any other route.
 func TeamsRoute(route string) (env.TeamsPlace, bool) {
 	path, query, hasQuery := strings.Cut(route, "?")
 	var draft *protocol.DreamCreateParams
@@ -64,8 +64,6 @@ func TeamsRoute(route string) (env.TeamsPlace, bool) {
 		} else {
 			place.Routine = part(1)
 		}
-	case protocol.TabVault:
-		place.Credential = part(1)
 	}
 	return place, true
 }
@@ -74,7 +72,7 @@ func TeamsRoute(route string) (env.TeamsPlace, bool) {
 func (place Place) teams() env.TeamsPlace {
 	return env.TeamsPlace{
 		Tab: place.Tab, Team: place.Team, View: place.TeamView, Task: place.TeamTask, Routine: place.Routine,
-		Credential: place.Credential, Draft: place.Draft, Template: place.Template,
+		Draft: place.Draft, Template: place.Template,
 		DreamDraft: place.DreamDraft,
 	}
 }
@@ -82,12 +80,12 @@ func (place Place) teams() env.TeamsPlace {
 func teamsPlace(teams env.TeamsPlace) Place {
 	return Place{
 		Tab: teams.Tab, Team: teams.Team, TeamView: teams.View, TeamTask: teams.Task, Routine: teams.Routine,
-		Credential: teams.Credential, Draft: teams.Draft, Template: teams.Template,
+		Draft: teams.Draft, Template: teams.Template,
 		DreamDraft: teams.DreamDraft,
 	}
 }
 
-// a ui.focus that names a team, a task, a routine, a credential, a dream or a Teams destination;
+// a ui.focus that names a team, a task, a routine, a dream or a Teams destination;
 // the dreams tab names a dream by its team, or "new" for the New dream dialog
 func focusedTeams(focus protocol.UIOpenParams) (env.TeamsPlace, bool) {
 	switch {
@@ -95,8 +93,6 @@ func focusedTeams(focus protocol.UIOpenParams) (env.TeamsPlace, bool) {
 		return env.TeamsPlace{Tab: protocol.TabWork, Task: focus.TeamTask}, true
 	case focus.Routine != "":
 		return env.TeamsPlace{Tab: protocol.TabRoutines, Routine: focus.Routine}, true
-	case focus.Credential != "":
-		return env.TeamsPlace{Tab: protocol.TabVault, Credential: focus.Credential}, true
 	case focus.Tab == protocol.TabDreams && focus.Team == "new":
 		return env.TeamsPlace{Tab: protocol.TabDreams, Draft: env.DraftDream, DreamDraft: focus.DreamDraft}, true
 	case focus.Tab == protocol.TabDreams:
@@ -127,8 +123,6 @@ func (s *uiShell) teamsPage(tab string) env.TeamsPage {
 		return s.work
 	case protocol.TabRoutines:
 		return s.routines
-	case protocol.TabVault:
-		return s.vault
 	case protocol.TabActivity:
 		return s.activity
 	default:

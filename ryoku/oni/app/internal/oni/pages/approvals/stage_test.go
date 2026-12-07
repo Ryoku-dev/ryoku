@@ -29,9 +29,9 @@ import (
 
 	"github.com/ryoku-dev/ryoku/docs/lithic/library/go/anim"
 
+	"ryoku/oni/app/internal/app/look"
 	"ryoku/oni/app/internal/oni/conn"
 	"ryoku/oni/app/internal/oni/demo"
-	"ryoku/oni/app/internal/oni/look"
 	"ryoku/oni/app/internal/oni/pages"
 	"ryoku/oni/client"
 	"ryoku/oni/wire"
@@ -109,7 +109,7 @@ func newStage(t *testing.T, options stageOptions) *stage {
 	})
 	s.store.Start()
 	t.Cleanup(s.store.Close)
-	s.theme = look.New(look.Read(options.look), nil)
+	s.theme = look.NewFor(look.Read(options.look), nil)
 	anim.SetReduce(!options.moving)
 	t.Cleanup(func() { anim.SetReduce(false) })
 

@@ -87,11 +87,6 @@ func (e *Env) terminal(inner ...string) {
 	}, nil)
 }
 
-// done may be nil
-func (e *Env) Rashin(done func(error), args ...string) {
-	e.launch(desktop.LaunchRequest{Name: "rashin", Args: args}, done)
-}
-
 func (e *Env) launch(request desktop.LaunchRequest, done func(error)) {
 	if e.Desktop.Launch != nil {
 		e.Desktop.Launch(request, done)

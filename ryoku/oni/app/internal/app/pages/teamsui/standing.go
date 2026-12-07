@@ -47,8 +47,6 @@ func ApprovalOutcome(approval protocol.Approval) (string, palette.Tone) {
 	switch approval.Decision {
 	case protocol.DecideAlways:
 		return i18n.T("Always allowed"), palette.Alive
-	case protocol.DecideProvide:
-		return i18n.T("Added to the vault"), palette.Alive
 	case protocol.DecideChoose:
 		return choseLine(approval.Options, approval.Choice), palette.Alive
 	}
@@ -108,12 +106,8 @@ func RoutineStanding(routine protocol.Routine) (word string, tone palette.Tone) 
 // an approval's kind in one word
 func ApprovalWord(kind string) string {
 	switch kind {
-	case protocol.ApprovalMail:
-		return i18n.T("Mail")
-	case protocol.ApprovalCredential:
-		return i18n.T("Credential")
 	case protocol.ApprovalRequest:
-		return i18n.T("Credential request")
+		return i18n.T("Key request")
 	case protocol.ApprovalBudget:
 		return i18n.T("Spending limit")
 	case protocol.ApprovalTeam:

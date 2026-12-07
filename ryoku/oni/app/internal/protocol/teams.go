@@ -183,8 +183,8 @@ type TeamTools struct {
 	// Screen lets its agents use a hidden screen of their own without being
 	// asked for it each time.
 	Screen bool `json:"screen,omitempty"`
-	// Mail lets its agents send mail through the mail account; every send is
-	// approved by the user unless the recipient is trusted for the team.
+	// Mail lets its agents send mail through a mail program set up in Kura,
+	// run with the variables Kura binds to that program.
 	Mail bool `json:"mail,omitempty"`
 }
 
@@ -246,16 +246,16 @@ type TeamTemplate struct {
 	Approvals string         `json:"approvals"`
 	Budget    TeamBudget     `json:"budget"`
 	Routines  []RoutineDraft `json:"routines,omitempty"`
-	// Credentials are what the team will ask for; a team made from the
-	// template asks for each one it does not have yet.
-	Credentials []CredentialNeed `json:"credentials,omitempty"`
+	// Keys are the Kura keys the team will ask for; a team made from the
+	// template asks for each one Kura does not have yet.
+	Keys []KeyNeed `json:"keys,omitempty"`
 }
 
-// CredentialNeed is a credential a proposed team will need. When the team is
-// created it becomes a credential request in the Inbox, where the user types
-// the value.
-type CredentialNeed struct {
-	// Name is the credential's name, such as GITHUB_TOKEN.
+// KeyNeed is a Kura key a proposed team will need. When the team is created
+// it becomes a request in the Inbox that leads the user to Kura, where the
+// value is typed.
+type KeyNeed struct {
+	// Name is the key's name in Kura, such as GITHUB_TOKEN.
 	Name string `json:"name"`
 	// Hosts are where it may be sent, such as api.github.com.
 	Hosts []string `json:"hosts"`
@@ -265,11 +265,11 @@ type CredentialNeed struct {
 
 // TeamProposeParams proposes a team to the user. It is validated as
 // teams.create would validate Team and waits in the Inbox as an
-// ApprovalTeam; approving it creates the team, then opens one credential
-// request per Credentials entry.
+// ApprovalTeam; approving it creates the team, then opens one key request
+// per Keys entry.
 type TeamProposeParams struct {
-	Team        TeamCreateParams `json:"team"`
-	Credentials []CredentialNeed `json:"credentials,omitempty"`
+	Team TeamCreateParams `json:"team"`
+	Keys []KeyNeed        `json:"keys,omitempty"`
 	// Reason is why it is proposed, in the proposer's words.
 	Reason string `json:"reason"`
 	// Session is the session that proposed it, if any.
@@ -280,8 +280,8 @@ type TeamProposeParams struct {
 const (
 	// ProposalsOpenMax is the most team proposals waiting on the user at once.
 	ProposalsOpenMax = 5
-	// ProposalCredentialsMax is the most credentials a proposal may name.
-	ProposalCredentialsMax = 8
+	// ProposalKeysMax is the most keys a proposal may name.
+	ProposalKeysMax = 8
 	// ProposalReasonMax is the most runes in a proposal's reason.
 	ProposalReasonMax = 600
 )
@@ -338,19 +338,19 @@ type TeamPauseParams struct {
 }
 
 // TeamExport is a team's definition as a portable document: no history, no
-// credential values, only the names of the credentials it used.
+// secret values, only the names of the Kura keys it used.
 type TeamExport struct {
-	Version     int            `json:"version"`
-	Name        string         `json:"name"`
-	Purpose     string         `json:"purpose"`
-	Template    string         `json:"template,omitempty"`
-	Members     []Member       `json:"members"`
-	Tools       TeamTools      `json:"tools"`
-	Approvals   string         `json:"approvals"`
-	Budget      TeamBudget     `json:"budget"`
-	Notify      string         `json:"notify"`
-	Routines    []RoutineDraft `json:"routines,omitempty"`
-	Credentials []string       `json:"credentials,omitempty"`
+	Version   int            `json:"version"`
+	Name      string         `json:"name"`
+	Purpose   string         `json:"purpose"`
+	Template  string         `json:"template,omitempty"`
+	Members   []Member       `json:"members"`
+	Tools     TeamTools      `json:"tools"`
+	Approvals string         `json:"approvals"`
+	Budget    TeamBudget     `json:"budget"`
+	Notify    string         `json:"notify"`
+	Routines  []RoutineDraft `json:"routines,omitempty"`
+	Keys      []string       `json:"keys,omitempty"`
 	// Running is Team.Running.
 	Running int `json:"running,omitempty"`
 	// Access is Team.Access, carried as written; an import checks it again.
@@ -370,7 +370,7 @@ type TeamImportParams struct {
 }
 
 // Team task statuses use the Work board's vocabulary: TaskReady (queued for
-// a free slot), TaskWorking, TaskNeedsYou (an approval or a credential waits
+// a free slot), TaskWorking, TaskNeedsYou (an approval or a key request waits
 // on the user), TaskDone (reported), TaskBlocked (the agent could not finish)
 // and TaskStopped.
 const TaskStopped = "stopped"
@@ -623,12 +623,10 @@ type RoutinePreview struct {
 
 // Approval kinds.
 const (
-	ApprovalMail       = "mail"
-	ApprovalCredential = "credential"
-	ApprovalRequest    = "request"
-	ApprovalAction     = "action"
-	ApprovalSetup      = "setup"
-	ApprovalBudget     = "budget"
+	ApprovalRequest = "request"
+	ApprovalAction  = "action"
+	ApprovalSetup   = "setup"
+	ApprovalBudget  = "budget"
 	// ApprovalTeam is a proposed team: approving it creates the team.
 	ApprovalTeam = "team"
 )
@@ -643,10 +641,9 @@ const (
 
 // Approval decisions.
 const (
-	DecideOnce    = "once"
-	DecideAlways  = "always"
-	DecideDeny    = "deny"
-	DecideProvide = "provide"
+	DecideOnce   = "once"
+	DecideAlways = "always"
+	DecideDeny   = "deny"
 	// DecideChoose answers a choice question with one of its Options.
 	DecideChoose = "choose"
 )
@@ -678,7 +675,7 @@ func ValidApprovalOptions(options []string) bool {
 }
 
 // Approval is something a team waits on the user for: an exact action it may
-// take once approved, a credential it asks for, or a limit it reached.
+// take once approved, a Kura key it asks for, or a limit it reached.
 type Approval struct {
 	ID      string `json:"id"`
 	Team    string `json:"team"`
@@ -687,7 +684,7 @@ type Approval struct {
 	Member  string `json:"member,omitempty"`
 	Kind    string `json:"kind"`
 	// Title says in one line what is asked; Detail shows exactly what would
-	// happen, with any credential value replaced by its name.
+	// happen, with any secret value replaced by its name.
 	Title  string `json:"title"`
 	Detail string `json:"detail,omitempty"`
 	// Always says what DecideAlways would allow from then on; empty when the
@@ -729,15 +726,13 @@ type ApprovalsResult struct {
 }
 
 // ApprovalDecideParams answers an approval. Decision is DecideOnce,
-// DecideAlways, DecideDeny, DecideProvide with Value for a credential
-// request, or DecideChoose with Choice, one of the approval's Options. The
-// agent is then told "The user chose: <option>" and any note. Value never
-// comes back from any method.
+// DecideAlways, DecideDeny, or DecideChoose with Choice, one of the
+// approval's Options. The agent is then told "The user chose: <option>" and
+// any note. A key request is answered DecideOnce once the key is in Kura.
 type ApprovalDecideParams struct {
 	ID       string `json:"id"`
 	Decision string `json:"decision"`
 	Note     string `json:"note,omitempty"`
-	Value    string `json:"value,omitempty"`
 	Choice   string `json:"choice,omitempty"`
 }
 
@@ -751,11 +746,10 @@ const (
 
 // Activity filters for teams.activity.
 const (
-	ActivityAll         = "all"
-	ActivityUnwatched   = "unwatched"
-	ActivityApprovals   = "approvals"
-	ActivityCredentials = "credentials"
-	ActivityFailures    = "failures"
+	ActivityAll       = "all"
+	ActivityUnwatched = "unwatched"
+	ActivityApprovals = "approvals"
+	ActivityFailures  = "failures"
 )
 
 // TeamActivityParams pages the teams' ledger, newest first.
@@ -873,22 +867,22 @@ type AgentSetupParams struct {
 	Check string   `json:"check,omitempty"`
 }
 
-// AgentHTTPParams makes one HTTPS request with a credential the team may
-// use. Rashin adds the credential the way the vault says, only for the
-// credential's hosts, and never shows the value to the agent. SaveAs, a
-// path relative to the team's folder, saves the whole answer there.
+// AgentHTTPParams makes one HTTPS request with a Kura key the team names by
+// Key. Kura attaches the key the way its binding to the host says, asks the
+// user first when the binding asks, and never shows the value to the agent.
+// SaveAs, a path relative to the team's folder, saves the whole answer there.
 type AgentHTTPParams struct {
 	AgentRef
-	Method     string            `json:"method"`
-	URL        string            `json:"url"`
-	Credential string            `json:"credential"`
-	Headers    map[string]string `json:"headers,omitempty"`
-	Body       string            `json:"body,omitempty"`
-	SaveAs     string            `json:"saveAs,omitempty"`
+	Method  string            `json:"method"`
+	URL     string            `json:"url"`
+	Key     string            `json:"key"`
+	Headers map[string]string `json:"headers,omitempty"`
+	Body    string            `json:"body,omitempty"`
+	SaveAs  string            `json:"saveAs,omitempty"`
 }
 
-// AgentHTTPResult is the response, with any credential value removed.
-// Waiting is set instead when the request waits on the user's approval.
+// AgentHTTPResult is the response, with the key's value removed. Waiting is
+// set instead when the request waits on the user's approval.
 type AgentHTTPResult struct {
 	Status  int               `json:"status,omitempty"`
 	Headers map[string]string `json:"headers,omitempty"`
@@ -901,19 +895,9 @@ type AgentHTTPResult struct {
 	Waiting string `json:"waiting,omitempty"`
 }
 
-// AgentMailParams sends one mail through the mail account once the user
-// approves it, or at once to a recipient trusted for the team.
-type AgentMailParams struct {
-	AgentRef
-	To      []string `json:"to"`
-	Cc      []string `json:"cc,omitempty"`
-	Subject string   `json:"subject"`
-	Body    string   `json:"body"`
-}
-
-// AgentCredentialRequestParams asks the user to add a credential the team
-// needs; the user types the value into Rashin, never into the agent.
-type AgentCredentialRequestParams struct {
+// AgentKeyRequestParams asks the user to add a key the team needs to Kura;
+// the user types the value into Kura, never into the agent or this app.
+type AgentKeyRequestParams struct {
 	AgentRef
 	Name   string   `json:"name"`
 	Reason string   `json:"reason"`
@@ -930,20 +914,4 @@ type AgentAnswer struct {
 // member task's state and report.
 type AgentStatusResult struct {
 	Tasks []TeamTask `json:"tasks"`
-}
-
-// AgentCredential is what an agent may know about a credential: its name,
-// what it is for and where it may be sent.
-type AgentCredential struct {
-	Name        string   `json:"name"`
-	Description string   `json:"description,omitempty"`
-	Hosts       []string `json:"hosts"`
-	// Trusted are the hosts the team may send it to without asking.
-	Trusted []string `json:"trusted,omitempty"`
-}
-
-// AgentCredentialsResult lists the credentials the calling team may use.
-type AgentCredentialsResult struct {
-	Credentials []AgentCredential `json:"credentials"`
-	Mail        bool              `json:"mail"`
 }

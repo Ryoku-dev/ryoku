@@ -1,40 +1,35 @@
-package shell
+package host
 
 import (
 	"image"
 	"strconv"
 
-	"gioui.org/io/pointer"
 	"gioui.org/io/semantic"
-	"gioui.org/io/system"
 	"gioui.org/layout"
 	"gioui.org/op"
 	"gioui.org/op/clip"
 	"ryoku-i18n"
 
 	"github.com/ryoku-dev/ryoku/docs/lithic/library/go/kit"
-	"github.com/ryoku-dev/ryoku/docs/lithic/library/go/symbols"
 	"github.com/ryoku-dev/ryoku/docs/lithic/library/go/theme"
 
 	"ryoku/oni/app/internal/oni/conn"
 	"ryoku/oni/app/internal/oni/widgets"
 )
 
-var iconClose = kit.Icon(symbols.Close)
-
-// header is the strip over every page: where the reader is, how Oni stands
-// in one line, the master switch and the way out of a frameless window.
+// header is the strip over every page of the area: where the reader is, how
+// Oni stands in one line, and the master switch. The window's own top bar
+// carries the window's controls.
 type header struct {
 	power kit.Toggle
-	close kit.IconPlaque
 }
 
 // headerHeight is the strip's height in dp.
 const headerHeight = 56
 
-// stateLineMinWindow is the window width in dp under which the state line
-// is left out: there it only repeats what the pages say and crowds the title.
-const stateLineMinWindow = 1000
+// stateLineMinPane is the pane width in dp under which the state line is
+// left out: there it only repeats what the pages say and crowds the title.
+const stateLineMinPane = 720
 
 // fact is one pair of the state line.
 type fact struct{ label, value string }
@@ -68,13 +63,9 @@ func stateLine(snap conn.Snapshot) []fact {
 // state line's three facts itself.
 func (h *header) Layout(gtx layout.Context, th *theme.Theme, title string, snap conn.Snapshot, on, busy, state bool) layout.Dimensions {
 	size := image.Pt(gtx.Constraints.Max.X, gtx.Dp(headerHeight))
-	side, _ := widgets.Column(gtx, size.X, 0)
+	side, width := widgets.Column(gtx, size.X, 0)
 	gtx.Constraints = layout.Exact(size)
-
-	h.close.Kind, h.close.Icon, h.close.Small, h.close.Description = kit.PlaqueQuiet, iconClose, true, i18n.T("Close")
-	closeCall, closeDims := measured(gtx, func(gtx layout.Context) layout.Dimensions { return h.close.Layout(gtx, th) })
-	right := size.X - gtx.Dp(th.Sp.S3) - closeDims.Size.X
-	place(gtx, image.Pt(right, (size.Y-closeDims.Size.Y)/2), closeCall)
+	right := side + width
 
 	h.power.Label, h.power.Value = i18n.T("Oni"), on
 	switchGtx := gtx
@@ -82,7 +73,7 @@ func (h *header) Layout(gtx layout.Context, th *theme.Theme, title string, snap 
 		switchGtx = gtx.Disabled()
 	}
 	powerCall, powerDims := measured(switchGtx, func(gtx layout.Context) layout.Dimensions { return h.power.Layout(gtx, th) })
-	right -= gtx.Dp(th.Sp.S4) + powerDims.Size.X
+	right -= powerDims.Size.X
 	place(gtx, image.Pt(right, (size.Y-powerDims.Size.Y)/2), powerCall)
 
 	titleCall, titleDims := measured(gtx, func(gtx layout.Context) layout.Dimensions {
@@ -91,7 +82,7 @@ func (h *header) Layout(gtx layout.Context, th *theme.Theme, title string, snap 
 	})
 	place(gtx, image.Pt(side, (size.Y-titleDims.Size.Y)/2), titleCall)
 
-	// the state line gives way first when the window is narrow
+	// the state line gives way first when the pane is narrow
 	left := side + titleDims.Size.X + gtx.Dp(th.Sp.S5)
 	stateCall, stateDims := measured(gtx, func(gtx layout.Context) layout.Dimensions {
 		if !state {
@@ -100,27 +91,14 @@ func (h *header) Layout(gtx layout.Context, th *theme.Theme, title string, snap 
 		return layoutState(gtx, th, stateLine(snap))
 	})
 	stateStart := right - gtx.Dp(th.Sp.S4) - stateDims.Size.X
-	gapEnd := right - gtx.Dp(th.Sp.S4)
 	if stateDims.Size.X > 0 && stateStart >= left {
 		place(gtx, image.Pt(stateStart, (size.Y-stateDims.Size.Y)/2), stateCall)
-		gapEnd = stateStart - gtx.Dp(th.Sp.S3)
-	}
-
-	// only the blank stretch moves the window: a move area over a control would swallow its presses
-	if gapEnd > left {
-		move := clip.Rect(image.Rect(left, 0, gapEnd, size.Y)).Push(gtx.Ops)
-		system.ActionInputOp(system.ActionMove).Add(gtx.Ops)
-		pointer.CursorGrab.Add(gtx.Ops)
-		move.Pop()
 	}
 	return layout.Dimensions{Size: size}
 }
 
 // Toggled reports one change of the master switch and where it now stands.
 func (h *header) Toggled() (bool, bool) { return h.power.Value, h.power.Changed() }
-
-// Closed reports one press on the close plaque.
-func (h *header) Closed(gtx layout.Context) bool { return h.close.Clicked(gtx) }
 
 // layoutState sets the pairs on one line, a small square between them, as
 // the Hub's masthead sets its facts. A label and its value stand on one

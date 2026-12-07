@@ -21,10 +21,9 @@ event     {"event": "session.event", "data": {"session": "ask-...", "seq": 4, "t
   Messages are sentences for people.
 - `forbidden` refuses an app-only method to any connection not opened by the
   Rashin app binary (`rashin` beside the daemon, or `/usr/bin/rashin`,
-  read from the peer's `/proc/<pid>/exe`). App-only are: a Teams or vault
+  read from the peer's `/proc/<pid>/exe`). App-only are: a Teams
   method that only the user may call (`teams.UserOnly`), `models.probe`,
-  `local.devices`, `local.download`, `local.cancel`, `local.remove`, `local.add`,
-  `local.runtime_install`, `local.start`, `local.stop`, and every
+  `local.stop`, and every
   `learning.*` method that changes something or runs a model
   (`learning.skill_delete`, `learning.decision_delete`, `learning.rule_save`,
   `learning.rule_delete`, `learning.rule_forge`,
@@ -123,25 +122,9 @@ event     {"event": "session.event", "data": {"session": "ask-...", "seq": 4, "t
 | `teams.routine_runs` | `RoutineRunsParams` | `RoutineRunsResult` |
 | `teams.agent_setup` | `AgentSetupParams` | `AgentAnswer` |
 | `providers.list` | | `ProvidersResult` |
-| `providers.add_key` | `AddKeyParams` | `ProviderInfo` |
-| `providers.remove_key` | `RemoveKeyParams` | `ProviderInfo` |
-| `providers.test` | `ProviderParams` | `ProviderTestResult` |
-| `providers.enable` | `EnableProviderParams` | `ProviderInfo` |
 | `providers.limits` | `ProviderParams` | `Empty` (then `providers.changed`) |
 | `models.list` | `ModelsParams` | `ModelsResult` |
 | `models.probe` | `ModelProbeParams` (app only; one small streamed request with a no-op tool) | `ModelProbeResult` (`ok` false with a `message` when the model did not answer or refused an option) |
-| `gateway.usage` | `UsageParams` | `GatewayUsage` |
-| `gateway.api` | | `APIInfo` |
-| `gateway.api_key` | `APIKeyParams` (rotate) | `APIKey` |
-| `local.models` | | `LocalResult` (catalogue, installed models, runtime; starts nothing) |
-| `local.devices` | (app only) | `LocalDevicesResult` (probed on demand, cached by runtime binary version) |
-| `local.download` | `LocalModelParams` (app only) | `Empty` (progress as `local.progress`) |
-| `local.cancel` | `LocalModelParams` (app only; keeps the part files) | `Empty` |
-| `local.remove` | `LocalModelParams` (app only) | `LocalResult` |
-| `local.search` | `LocalSearchParams` (a Hugging Face repo) | `LocalSearchResult` (per-GGUF parameter count, trained context, tool support and warning; `gated` repos are refused) |
-| `local.add` | `LocalAddParams` (app only; the daemon pins the revision) | `LocalModel` (metadata and warning preserved; its download starts) |
-| `local.runtime_install` | `LocalRuntimeParams` (app only; `vulkan`, `cpu` or `cuda`) | `Empty` (progress as `local.progress` with id `runtime`) |
-| `local.start` | `LocalModelParams` (app only; id optional) | `LocalRuntime` |
 | `local.stop` | `LocalModelParams` (app only; id ignored) | `LocalRuntime` (first broadcasts `stopping`, then `stopped` after the process group exits) |
 | `learning.skills` | | `LearningSkillsResult` (managed skills; `shadowed` when a built-in or authored skill wins the name) |
 | `learning.skill_delete` | `LearningSkillParams` (app only) | `LearningSkillsResult` |
@@ -192,7 +175,7 @@ event     {"event": "session.event", "data": {"session": "ask-...", "seq": 4, "t
 | `teams.routine_run` | `RoutineRef` | `TeamTask` |
 | `teams.routine_preview` | `RoutinePreviewParams` | `RoutinePreview` |
 | `teams.approvals` | `ApprovalsParams` | `ApprovalsResult` |
-| `teams.approval_decide` | `ApprovalDecideParams` (once, always, deny, provide with a value, or choose with a `choice` among the approval's `options`) | `Approval` |
+| `teams.approval_decide` | `ApprovalDecideParams` (once, always, deny, or choose with a `choice` among the approval's `options`) | `Approval` |
 | `teams.activity` | `TeamActivityParams` | `ActivityResult` |
 | `teams.spend` | `TeamSpendParams` | `TeamSpend` (`engines`: ids are the models that answered; `days` count the tasks that ended done or blocked and the routine runs among them) |
 | `teams.prune` | `TeamPruneParams` (finished tasks past `teams.keepDays`, or every finished one with `all`; their sessions go too, their files stay) | |
@@ -202,31 +185,22 @@ event     {"event": "session.event", "data": {"session": "ask-...", "seq": 4, "t
 | `teams.agent_delegate` | `AgentDelegateParams` (the lead only) | `AgentAnswer` |
 | `teams.agent_status` | `AgentRef` | `AgentStatusResult` (the pieces the task handed out) |
 | `teams.agent_ask` | `AgentAskParams` (`options`: 2 to 6 choices of at most 80 characters) | `AgentAnswer` |
-| `teams.agent_http` | `AgentHTTPParams` (`saveAs`: a path in the team's folder for the whole answer) | `AgentHTTPResult` (`saved` when it was saved, `waiting` while the user decides) |
-| `teams.agent_mail` | `AgentMailParams` | `AgentAnswer` |
-| `teams.agent_request` | `AgentCredentialRequestParams` | `AgentAnswer` |
-| `teams.agent_credentials` | `AgentRef` | `AgentCredentialsResult` |
+| `teams.agent_http` | `AgentHTTPParams` (`key`: the Kura key to attach; `saveAs`: a path in the team's folder for the whole answer) | `AgentHTTPResult` (`saved` when it was saved, `waiting` while the user decides) |
+| `teams.agent_request` | `AgentKeyRequestParams` (the user adds the key in Kura) | `AgentAnswer` |
 | `teams.agent_hire` | `AgentHireParams` (a dream's manager; `model` empty takes the manager's) | `Member` |
 | `teams.agent_release` | `AgentReleaseParams` (a dream's manager) | `AgentAnswer` |
 | `teams.agent_dream` | `AgentDreamParams` (a dream's manager) | `AgentAnswer` |
 | `teams.agent_present` | `AgentPresentParams` (a dream's manager) | `AgentAnswer` |
-| `vault.info` | | `VaultInfo` (never a value) |
-| `vault.add` | `VaultAddParams` | `Credential` |
-| `vault.update` | `VaultUpdateParams` | `Credential` |
-| `vault.remove` | `VaultRef` | |
-| `vault.events` | `VaultEventsParams` | `VaultEventsResult` |
-| `vault.mail` | `MailAccountParams` (set or remove) | `VaultInfo` |
-| `vault.mail_test` | | `MailTestResult` |
 
-Who may call the Teams and vault methods (`internal/teams/authority.go`,
+Who may call the Teams methods (`internal/teams/authority.go`,
 `internal/daemon/gate.go`):
 
 - Anything on the main socket may call the ones that read: `teams.list`,
   `teams.templates`, `teams.tasks`, `teams.routines`,
   `teams.routine_preview`, `teams.approvals`, `teams.activity`,
-  `teams.spend`, `vault.info` and `vault.events`. None of them returns a
-  credential value, and what they show is redacted before it is recorded.
-- Every other `teams.*` and `vault.*` method is the user's and is served only
+  and `teams.spend`. None of them returns a secret value, and what they
+  show is redacted before it is recorded.
+- Every other `teams.*` method is the user's and is served only
   to the Rashin app. A method added later is the user's until it is listed as
   readable.
 - The `teams.agent_*` methods are the team tools of a team task's agent,
@@ -273,7 +247,6 @@ Fields of the Teams shapes that clients and agents rely on:
 | `sessions.changed` | `SessionsChanged` | subscribers |
 | `settings.changed` | `Settings` | subscribers |
 | `providers.changed` | `ProvidersResult` | subscribers |
-| `api.changed` | `APIInfo` | subscribers |
 | `local.progress` | `LocalProgress` | subscribers |
 | `local.changed` | `LocalResult` | subscribers |
 | `learning.changed` | `LearningChanged` (read that part again) | subscribers |
@@ -289,7 +262,6 @@ Fields of the Teams shapes that clients and agents rely on:
 | `team.approval` | `Approval` | subscribers |
 | `routine` | `Routine` | subscribers |
 | `routine.removed` | `TeamRemoved` | subscribers |
-| `vault` | `VaultInfo` (never a value) | subscribers |
 
 ## Session events
 
@@ -322,7 +294,7 @@ Without `session` it creates a temporary Ask with origin `sight`, and with one
 it continues that conversation. Origins are `app`, `bar`, `cli`, `terminal`,
 `fix`, `import`, `team` and `sight`.
 
-A capture uses a short mode prompt without tools, vault context or memory
+A capture uses a short mode prompt without tools or memory
 recall, routing to `model`, else light work on the smallest local model that
 fits. `local:true` keeps it to models on this computer. No picture-capable
 route produces `no_vision` with the provider guidance.

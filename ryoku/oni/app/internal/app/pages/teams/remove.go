@@ -46,7 +46,7 @@ func (d *removeTeam) layout(gtx layout.Context, e *env.Env) {
 func (d *removeTeam) layoutDelete(gtx layout.Context, e *env.Env) {
 	team := d.team
 	title := i18n.Tf("Delete %s?", team.Name)
-	body := i18n.Tf("Its tasks, its routines and its use of credentials go. The folder %s stays, with what the team made.", paths.Short(team.Folder))
+	body := i18n.Tf("Its tasks and its routines go. The folder %s stays, with what the team made.", paths.Short(team.Folder))
 	if d.confirm.Layout(gtx, e.Theme.Theme, title, body, i18n.T("Delete team"), team.Name) {
 		e.Call(protocol.MTeamsDelete, protocol.TeamRef{ID: team.ID}, new(protocol.Empty), func(err error) {
 			if err != nil {

@@ -45,8 +45,11 @@ type Env struct {
 	// OpenMemory shows the Memory page at a filter, with a memory's editor
 	// open when ID is set.
 	OpenMemory func(MemoryPlace)
-	Post       func(func())
-	Class      look.Class
+	// OpenOni shows a page of the Oni area by its route, such as "kura" or
+	// "kura/keys/new"; the frame sets it, nil until it does.
+	OpenOni func(route string)
+	Post    func(func())
+	Class   look.Class
 	// PanelOpen says whether the side panel is shown; TogglePanel flips it.
 	PanelOpen   bool
 	TogglePanel func()

@@ -17,7 +17,6 @@ import (
 type featuresPanel struct {
 	toggles [24]kit.Toggle
 	on, off kit.Plaque
-	open    kit.Plaque
 	theia   kit.Plaque
 }
 
@@ -140,18 +139,4 @@ func (p *Page) featuresBlocks(gtx layout.Context, e *env.Env, blocks []layout.Wi
 		},
 	}}
 	return spacedBlocks(th, blocks, group(th, i18n.T("Desktop"), "", theia, nil))
-}
-
-// General names how many optional features are on and leads to them
-func (p *Page) featuresRow(gtx layout.Context, e *env.Env) look.Setting {
-	th, button := e.Theme, &p.features.open
-	button.Kind, button.Small, button.Label, button.Icon = kit.PlaqueQuiet, true, i18n.T("Open Features"), look.Icon.Forward
-	if button.Clicked(gtx) {
-		p.jump(sectionFeatures)
-	}
-	return look.Setting{
-		Title:   i18n.T("Optional features"),
-		Detail:  featuresCount(e.Snapshot().Settings.Features),
-		Control: func(gtx layout.Context) layout.Dimensions { return button.Layout(gtx, th.Theme) },
-	}
 }

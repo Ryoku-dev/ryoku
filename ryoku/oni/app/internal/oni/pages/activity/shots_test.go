@@ -11,7 +11,7 @@ import (
 	"gioui.org/io/key"
 	"gioui.org/io/semantic"
 
-	"ryoku/oni/app/internal/oni/look"
+	"ryoku/oni/app/internal/app/look"
 	"ryoku/oni/wire"
 )
 

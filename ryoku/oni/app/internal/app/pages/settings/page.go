@@ -1,6 +1,7 @@
-// Package settings is the Settings page: whether Rashin runs, the providers
-// and local models it routes through, how Ask and the agents behave, what is
-// indexed and how the app wears the desktop's look.
+// Package settings is the Settings page: how Ask, the agents and teams
+// behave, memory, skills, what is indexed and how the app wears the
+// desktop's look. Models and keys are the Oni area's, and this page leads
+// there.
 package settings
 
 import (
@@ -24,18 +25,17 @@ import (
 )
 
 const (
-	sectionRashin = iota
+	sectionAppearance = iota
+	sectionKeys
 	sectionFeatures
-	sectionProviders
-	sectionAPI
 	sectionAsk
 	sectionAgents
 	sectionTeams
 	sectionMemory
+	sectionModels
 	sectionSkills
 	sectionIndex
-	sectionAppearance
-	sectionKeys
+	sectionAbout
 	sectionCount
 )
 
@@ -60,20 +60,10 @@ type Page struct {
 	defaults protocol.Settings
 	changed  changes
 
-	turnOff  kit.Plaque
-	off      kit.Confirm
-	offOpen  bool
-	log      kit.Plaque
 	features featuresPanel
 
-	providers map[string]*providerRow
-	open      string
-	// provider ids in the order they were sorted into when Settings opened
-	providerOrder []string
-	usage         env.Usage
-	limits        env.LimitsWatch
-	local         localPanel
-	api           apiPanel
+	// leads to the Oni area's Models page
+	oni kit.Plaque
 
 	askModel env.ModelForm
 	// the model the form was last filled from, so a pick stands until the daemon has it
@@ -102,17 +92,14 @@ type Page struct {
 }
 
 func New() *Page {
-	return &Page{providers: make(map[string]*providerRow), defaults: config.Defaults()}
+	return &Page{defaults: config.Defaults()}
 }
 
 // a name it doesn't know leaves the page where it is
 func (p *Page) OpenSection(name string) {
-	p.providerOrder = nil
-	p.usage.Forget()
-	p.limits.Forget()
 	p.skills.list.Forget()
-	// the older names still lead to their section
-	aliases := map[string]string{"about": "rashin", "agent": "agents", "keyboard": "keys"}
+	// the older names still lead to their section: providers and the local API moved to the Oni area
+	aliases := map[string]string{"rashin": "about", "providers": "models", "api": "models", "agent": "agents", "keyboard": "keys"}
 	if alias, ok := aliases[name]; ok {
 		name = alias
 	}
@@ -121,9 +108,6 @@ func (p *Page) OpenSection(name string) {
 		p.jump(at)
 	}
 }
-
-// the question that stands before turning Rashin off
-func (p *Page) AskTurnOff() { p.offOpen, p.off.Dialog.Open, p.off.Danger = true, true, true }
 
 func (p *Page) jump(section int) {
 	p.current, p.jumped = section, true
@@ -172,8 +156,9 @@ func (p *Page) List(gtx layout.Context, e *env.Env) look.ListDimensions {
 		{},
 		{Title: i18n.T("Assistant")},
 		{Title: i18n.T("Tools and connections")},
+		{},
 	}
-	for _, index := range [...]int{sectionRashin, sectionAppearance, sectionKeys, sectionFeatures, sectionAsk, sectionAgents, sectionTeams, sectionMemory, sectionProviders, sectionSkills, sectionIndex, sectionAPI} {
+	for _, index := range [...]int{sectionAppearance, sectionKeys, sectionFeatures, sectionAsk, sectionAgents, sectionTeams, sectionMemory, sectionModels, sectionSkills, sectionIndex, sectionAbout} {
 		item := all[index]
 		if !item.matches(query) {
 			continue
@@ -182,8 +167,10 @@ func (p *Page) List(gtx layout.Context, e *env.Env) look.ListDimensions {
 		switch index {
 		case sectionAsk, sectionAgents, sectionTeams, sectionMemory:
 			group = 1
-		case sectionProviders, sectionSkills, sectionIndex, sectionAPI:
+		case sectionModels, sectionSkills, sectionIndex:
 			group = 2
+		case sectionAbout:
+			group = 3
 		}
 		groups[group].Rows = append(groups[group].Rows, look.SideRow{ID: item.name, Title: item.label, Icon: item.icon})
 	}
@@ -219,20 +206,7 @@ func (p *Page) Overlay(gtx layout.Context, e *env.Env) bool {
 	if p.skills.dialog.Open {
 		return true
 	}
-	if p.local.overlay(gtx, e) || p.api.overlay(gtx, e) || p.memory.overlay(gtx, e) || p.mcp.overlay(gtx, e) || p.disk.overlay(gtx, e) {
-		return true
-	}
-	if !p.offOpen {
-		return false
-	}
-	body := i18n.T("Its daemon stops, every agent stops with it, and nothing runs until you turn it on again. Your sessions and settings stay.")
-	if p.off.Layout(gtx, e.Theme.Theme, i18n.T("Turn Rashin off?"), body, i18n.T("Turn off"), "") {
-		e.Rashin(nil, "off")
-	}
-	if p.off.Closed() {
-		p.offOpen = false
-	}
-	return p.off.Dialog.Open
+	return p.memory.overlay(gtx, e) || p.mcp.overlay(gtx, e) || p.disk.overlay(gtx, e)
 }
 
 type section struct {
@@ -246,18 +220,17 @@ type section struct {
 
 func sections() [sectionCount]section {
 	return [sectionCount]section{
-		{"rashin", i18n.T("General"), look.Icon.Thought, i18n.T("rashin on off turn daemon log about version")},
+		{"appearance", i18n.T("Appearance"), look.Icon.Show, i18n.T("look style design lithic material adwaita fluent theme colours colors wallpaper dark light contrast tint motion gloss zoom desktop Ryoku Settings")},
+		{"keys", i18n.T("Keyboard"), look.Icon.Key, i18n.T("keys shortcuts keybinds")},
 		{"features", i18n.T("Features"), look.Icon.Features, i18n.T("optional on off compare research schedules prompts enhance writing analyze audio video share quote history search steps mind maps artifacts collections profile setup cards mcp disk care learn skills decisions rules reports tools learning Theia desktop")},
-		{"providers", i18n.T("Providers"), look.Icon.Graph, i18n.T("models routing route keys usage spend free paid local ollama llama.cpp address download gguf hugging face lfm graphics card vulkan cuda idle light")},
-		{"api", i18n.T("Local API"), look.Icon.Link, i18n.T("address port key token exports openai")},
 		{"ask", i18n.T("Ask"), look.Icon.Ask, i18n.T("answers model auto memory habits shell approvals changes resume history minutes pick up prompts library templates snippets variables")},
 		{"agents", i18n.T("Agents"), look.Icon.Agents, i18n.T("model default thinking effort plan first approvals asking notices idle stop mcp servers tools connections")},
 		{"teams", i18n.T("Teams"), look.Icon.Teams, i18n.T("model default ledger budget spend members sandbox mail hidden secrets quiet hours notifications disk care usage storage clean free space")},
 		{"memory", i18n.T("Memory"), look.Icon.Memory, i18n.T("memory remember forget learn temporary privacy Honcho Hindsight profile about me you name work traits answers brief detailed plain technical warm direct examples step by step")},
+		{"models", i18n.T("Models and keys"), look.Icon.Graph, i18n.T("models providers routing keys local endpoint api ollama llama.cpp Oni Kura")},
 		{"skills", i18n.T("Skills"), look.Icon.Skills, i18n.T("skills built in sets specs plans designs reviews debugging tests teams")},
 		{"index", i18n.T("Index"), look.Icon.Index, i18n.T("search meaning semantic system folders hide code embeddings")},
-		{"appearance", i18n.T("Appearance"), look.Icon.Show, i18n.T("look style design lithic material adwaita fluent theme colours colors wallpaper dark light contrast tint motion gloss zoom desktop Ryoku Settings")},
-		{"keys", i18n.T("Keyboard"), look.Icon.Key, i18n.T("keys shortcuts keybinds")},
+		{"about", i18n.T("About Ryoni"), look.Icon.Thought, i18n.T("about version licence license credits gpl")},
 	}
 }
 

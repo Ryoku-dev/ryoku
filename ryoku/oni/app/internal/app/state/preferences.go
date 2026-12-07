@@ -38,10 +38,11 @@ type LastPlace struct {
 	View     string `json:"view,omitempty"`
 	Worktree string `json:"worktree,omitempty"`
 	// a Teams place, whose View is a team page's tab
-	Team       string `json:"team,omitempty"`
-	Task       string `json:"task,omitempty"`
-	Routine    string `json:"routine,omitempty"`
-	Credential string `json:"credential,omitempty"`
+	Team    string `json:"team,omitempty"`
+	Task    string `json:"task,omitempty"`
+	Routine string `json:"routine,omitempty"`
+	// a place inside the Oni area, "page" or "page/sub"
+	Oni string `json:"oni,omitempty"`
 }
 
 func (p AppPreferences) Normalize() AppPreferences {

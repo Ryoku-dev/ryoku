@@ -88,9 +88,9 @@ func levelHeader(th *look.Theme, level string) layout.Widget {
 	case protocol.LevelLight:
 		title, line = i18n.T("Light"), i18n.T("One member and nothing to set up first")
 	case protocol.LevelMedium:
-		title, line = i18n.T("Medium"), i18n.T("A lead who hands work to a member, and a credential it may ask for")
+		title, line = i18n.T("Medium"), i18n.T("A lead who hands work to a member, and a Kura key it may ask for")
 	case protocol.LevelAdvanced:
-		title, line = i18n.T("Advanced"), i18n.T("Members on different models, with routines and the credentials they need")
+		title, line = i18n.T("Advanced"), i18n.T("Members on different models, with routines and the Kura keys they need")
 	}
 	return func(gtx layout.Context) layout.Dimensions {
 		children := []layout.FlexChild{layout.Rigid(look.SectionHead(th, look.Head{Title: title}))}

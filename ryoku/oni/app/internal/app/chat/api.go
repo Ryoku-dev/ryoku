@@ -83,8 +83,8 @@ const (
 	ActRememberOnce
 	// ActMemorySettings opens Settings > Memory.
 	ActMemorySettings
-	// ActOpenVault opens the vault.
-	ActOpenVault
+	// ActOpenKura opens Kura, where keys and passwords are kept.
+	ActOpenKura
 	// ActOpenSession opens the past conversation named by Value; Option is
 	// its kind.
 	ActOpenSession

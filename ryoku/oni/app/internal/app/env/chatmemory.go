@@ -90,9 +90,9 @@ func (e *Env) memoryAction(id string, action chat.Action) {
 		if e.OpenSettings != nil {
 			e.OpenSettings("memory")
 		}
-	case chat.ActOpenVault:
-		if e.NavigateTeams != nil {
-			e.NavigateTeams(TeamsPlace{Tab: protocol.TabVault})
+	case chat.ActOpenKura:
+		if e.OpenOni != nil {
+			e.OpenOni("kura")
 		}
 	case chat.ActOpenSession:
 		tab := protocol.TabAsk

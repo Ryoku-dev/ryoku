@@ -13,9 +13,7 @@ func (s *server) announce(out *outbox, method string) {
 	s.mu.Lock()
 	switch method {
 	case protocol.MSettingsSet:
-		s.data.snapshot.Status.API = demoAPI(s.data.snapshot.Settings.API)
 		events[protocol.EvtSettingsChanged] = s.data.snapshot.Settings
-		events[protocol.EvtAPIChanged] = s.data.snapshot.Status.API
 		// a local provider's address lives in the settings and shows on its row
 		events[protocol.EvtProvidersChanged] = protocol.ProvidersResult{Providers: append([]protocol.ProviderInfo(nil), s.data.snapshot.Providers...)}
 		// pausing every team stops what works, and the pages hear each task stop
@@ -23,21 +21,20 @@ func (s *server) announce(out *outbox, method string) {
 	case protocol.MProjectsAdd, protocol.MProjectsRemove, protocol.MProjectsSettings:
 		projects := append([]protocol.ProjectInfo(nil), s.data.snapshot.Projects...)
 		events[protocol.EvtProjectsChanged] = protocol.ProjectsResult{Projects: projects}
-	case protocol.MProvidersEnable, protocol.MProvidersAddKey, protocol.MProvidersRemoveKey, protocol.MProvidersLimits:
+	case protocol.MProvidersLimits:
 		providers := append([]protocol.ProviderInfo(nil), s.data.snapshot.Providers...)
 		events[protocol.EvtProvidersChanged] = protocol.ProvidersResult{Providers: providers}
-	case protocol.MLocalDownload, protocol.MLocalCancel, protocol.MLocalRemove, protocol.MLocalAdd,
-		protocol.MLocalRuntimeInstall, protocol.MLocalStart, protocol.MLocalStop:
-		// Local methods enqueue their own state and progress in wire order.
+	case protocol.MLocalStop:
+		// stopping enqueues its own state in wire order
 	case protocol.MLearningSkillDelete, protocol.MLearningDecisionDelete, protocol.MLearningRuleSave,
 		protocol.MLearningRuleDelete, protocol.MLearningGrievancesClear:
 		// Learning methods name the part they changed.
 	case protocol.MTeamsCreate, protocol.MTeamsUpdate, protocol.MTeamsDelete, protocol.MTeamsPause, protocol.MTeamsImport,
 		protocol.MTeamsTaskCreate, protocol.MTeamsTaskStop, protocol.MTeamsTaskRetry, protocol.MTeamsTaskRead, protocol.MTeamsTaskDelete,
 		protocol.MTeamsRoutineCreate, protocol.MTeamsRoutineUpdate, protocol.MTeamsRoutineDelete, protocol.MTeamsRoutineRun,
-		protocol.MTeamsApprovalDecide, protocol.MTeamsPrune, protocol.MVaultAdd, protocol.MVaultUpdate, protocol.MVaultRemove, protocol.MVaultMail,
+		protocol.MTeamsApprovalDecide, protocol.MTeamsPrune,
 		protocol.MTeamsDreamCreate, protocol.MTeamsDreamAnswer:
-		// each change queued the team, task, approval, routine, vault and session events the daemon would broadcast, in order
+		// each change queued the team, task, approval, routine and session events the daemon would broadcast, in order
 		teams = s.takeTeamsEvents()
 	}
 	// memory writes and settings that moved memory are heard after the response

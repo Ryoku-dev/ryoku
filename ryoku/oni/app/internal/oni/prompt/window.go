@@ -19,7 +19,7 @@ import (
 
 	"github.com/ryoku-dev/ryoku/docs/lithic/library/go/anim"
 
-	"ryoku/oni/app/internal/oni/look"
+	"ryoku/oni/app/internal/app/look"
 )
 
 // ApplicationID is the prompt window's Wayland app id.
@@ -54,7 +54,7 @@ func Run(options Options) error {
 	if err != nil {
 		return err
 	}
-	th := look.New(look.Read(options.Look), nil)
+	th := look.NewFor(look.Read(options.Look), nil)
 	if options.PNG != "" {
 		return render(link, th, options)
 	}

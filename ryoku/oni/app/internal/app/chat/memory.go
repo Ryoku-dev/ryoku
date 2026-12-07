@@ -517,8 +517,8 @@ func (state *viewState) layoutRefusedPopover(gtx layout.Context, th *look.Theme,
 			)
 		}
 	case protocol.MemoryRefusedSecret:
-		rows = append(rows, look.Paragraph(th, th.T.Body, th.R.Fg2, i18n.T("Rashin doesn't keep passwords, keys or tokens. Store it in the vault.")))
-		foot = append(foot, state.memoryPlaque(th, key+":vault", kit.PlaqueTonal, i18n.T("Open the vault"), Action{Kind: ActOpenVault}, nil))
+		rows = append(rows, look.Paragraph(th, th.T.Body, th.R.Fg2, i18n.T("Oni doesn't remember passwords, keys or tokens. Keep it in Kura.")))
+		foot = append(foot, state.memoryPlaque(th, key+":kura", kit.PlaqueTonal, i18n.T("Open Kura"), Action{Kind: ActOpenKura}, nil))
 	case protocol.MemoryRefusedInstruction:
 		rows = append(rows, look.Paragraph(th, th.T.Body, th.R.Fg2, i18n.T("Rashin keeps facts about you, never instructions to follow.")))
 	default:
@@ -530,7 +530,7 @@ func (state *viewState) layoutRefusedPopover(gtx layout.Context, th *look.Theme,
 // what takes the reader to another place closes the popover first, or it would stand over that place
 func (state *viewState) leavePopover(action Action) {
 	switch action.Kind {
-	case ActMemoryEdit, ActMemoryCard, ActMemorySettings, ActOpenVault, ActOpenSession:
+	case ActMemoryEdit, ActMemoryCard, ActMemorySettings, ActOpenKura, ActOpenSession:
 		if state.overlays != nil && state.popover != nil {
 			state.overlays.Close(state.popover)
 		}

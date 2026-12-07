@@ -248,9 +248,6 @@ func LegacyHarnessState() []string {
 // "managed") are left over and removed by the native-engine migration.
 func LegacySkillsDir() string { return filepath.Join(DataDir(), "skills") }
 
-// Keyrings holds the login keyrings, which keep the credential vault's key.
-func Keyrings() string { return filepath.Join(DataHome(), "keyrings") }
-
 // SystemConfig is Ryoku's system-wide configuration directory.
 func SystemConfig() string { return "/etc/ryoku" }
 
@@ -277,18 +274,8 @@ func TeamsHome() string { return filepath.Join(Home(), "Teams") }
 // another; like TeamsHome, every team agent sees it empty.
 func DreamsHome() string { return filepath.Join(Home(), "Dreams") }
 
-// CredentialVault holds the sealed credentials teams use and their record of
-// use. Its key lives in the login keyring, never beside it.
-func CredentialVault() string { return filepath.Join(StateDir(), "vault.db") }
-
-// VaultDir is the Ryoku vault, owned by Ryoku core.
-func VaultDir() string { return filepath.Join(DataHome(), "ryoku", "vault") }
-
 // SystemShare is the shipped Ryoku data root.
 func SystemShare() string { return "/usr/share/ryoku" }
-
-// LegacyVaultDir is where Rashin 1 kept the vault.
-func LegacyVaultDir() string { return filepath.Join(DataHome(), "ryoku", "rashin") }
 
 // LegacyAskHistory is Rashin 1's ask log.
 func LegacyAskHistory() string { return filepath.Join(StateHome(), "ryoku", "rashin-asks.jsonl") }

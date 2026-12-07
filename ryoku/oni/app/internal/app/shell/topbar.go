@@ -31,7 +31,7 @@ type topBar struct {
 
 type barState struct {
 	class look.Class
-	// false while Rashin is off or unreachable, the bar then shows only the mark and the window controls
+	// false until the preview data answered, the bar then shows only the mark and the window controls
 	ready bool
 	// left edge of the content pane, where the frame controls start
 	content int
@@ -79,7 +79,8 @@ func (bar *topBar) Layout(gtx layout.Context, s *uiShell, e *env.Env, state barS
 		controls -= plaque + gtx.Dp(8)
 		place(controls, &bar.settings, true)
 	}
-	if s.runtime.sample {
+	// the Oni area runs on Oni itself and says how its link stands on its own pages
+	if s.runtime.sample && state.ready && s.workspacePlace().Tab != env.TabOni {
 		controls = bar.example.layout(gtx, s, e, controls-gtx.Dp(13))
 	}
 
@@ -92,7 +93,7 @@ func (bar *topBar) Layout(gtx layout.Context, s *uiShell, e *env.Env, state barS
 	return layout.Dimensions{Size: size}
 }
 
-// the seal, and Rashin's name beside it while the open sidebar is under them
+// the seal, and the app's name beside it while the open sidebar is under them
 func (bar *topBar) layoutMark(gtx layout.Context, th *look.Theme, state barState) int {
 	size := gtx.Constraints.Max
 	glyph := gtx.Dp(24)
@@ -108,7 +109,7 @@ func (bar *topBar) layoutMark(gtx layout.Context, th *look.Theme, state barState
 		return end
 	}
 	look.Place(gtx, image.Rect(end+gtx.Dp(13), 0, end+gtx.Dp(13)+gtx.Dp(160), size.Y), func(gtx layout.Context) layout.Dimensions {
-		return layout.W.Layout(gtx, kit.RawText(th.Theme, th.T.Title, th.R.Fg, i18n.T("Rashin")))
+		return layout.W.Layout(gtx, kit.RawText(th.Theme, th.T.Title, th.R.Fg, i18n.T("Ryoni")))
 	})
 	return end
 }
@@ -266,7 +267,7 @@ func (chip *exampleChip) layout(gtx layout.Context, s *uiShell, e *env.Env, righ
 			s.overlay.Open(tag, bounds, look.Placement{Frame: true, Width: 360, Align: look.End, Return: tag},
 				func(gtx layout.Context) layout.Dimensions {
 					return layout.UniformInset(13).Layout(gtx, look.Paragraph(th, th.T.Detail, th.R.Fg,
-						i18n.T("Rashin is showing sample data. No model is called and no tokens are used.")))
+						i18n.T("These pages show sample data. No model is called and no tokens are used.")))
 				})
 		}
 	}

@@ -26,7 +26,7 @@ type MCPServer struct {
 	Enabled bool              `json:"enabled"`
 }
 
-// MCPServerInfo deliberately has no field capable of carrying a credential value.
+// MCPServerInfo deliberately has no field capable of carrying a secret value.
 type MCPServerInfo struct {
 	ID          string    `json:"id"`
 	Name        string    `json:"name"`

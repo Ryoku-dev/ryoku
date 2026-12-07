@@ -1,4 +1,6 @@
-// Package shell owns the Rashin window, navigation, overlays and application lifetime.
+// Package shell owns the Ryoni window, navigation, overlays and application
+// lifetime: Rashin's destinations on their preview data and Oni's area on
+// the real daemon.
 package shell
 
 import (
@@ -11,8 +13,6 @@ import (
 	"sync"
 	"time"
 
-	gioapp "gioui.org/app"
-
 	"github.com/ryoku-dev/ryoku/docs/lithic/library/go/palette"
 
 	"ryoku/oni/app/internal/app/conn"
@@ -21,18 +21,27 @@ import (
 	"ryoku/oni/app/internal/app/look"
 	"ryoku/oni/app/internal/app/state"
 	"ryoku/oni/app/internal/client"
+	oniconn "ryoku/oni/app/internal/oni/conn"
+	onidemo "ryoku/oni/app/internal/oni/demo"
 	"ryoku/oni/app/internal/protocol"
 )
 
-const applicationID = "dev.ryoku.rashin"
+// ApplicationID is the window's Wayland app id, the one the desktop entry,
+// the window rules and the notifications name.
+const ApplicationID = "dev.ryoku.oni"
 
-func init() { gioapp.ID = applicationID }
+// The window's least size in dp: the Oni area's pages are laid out for no less.
+const MinWidth, MinHeight = 760, 560
+
+// oniRenderTime is the moment a still render of the Oni area shows: a
+// working afternoon, so the demo's rhythm has something to say.
+var oniRenderTime = time.Date(2026, 12, 2, 14, 30, 0, 0, time.UTC)
 
 type Options struct {
 	PNG           string
 	Width, Height int
-	// Mode forces dark, light or follow for this run, as LITHIC_MODE does
-	Mode            string
+	// Look pins parts of the look, for renders and the demo only
+	Look            look.Choice
 	Route           string
 	Session         string
 	Project         string
@@ -41,10 +50,19 @@ type Options struct {
 	SettingsSection string
 	Memory          env.MemoryPlace
 	Teams           env.TeamsPlace
-	ZoomPercent     int
-	Script          string
-	Shots           []int
-	Preferences     state.AppPreferences
+	// Oni is the place inside the Oni area when Route is the area
+	Oni         string
+	ZoomPercent int
+	Script      string
+	Shots       []int
+	Preferences state.AppPreferences
+	// Demo runs Oni's area against its in-process demo daemon; DemoTick makes
+	// it emit live events, DemoOff starts it switched off, DemoFresh as a
+	// first run finds it, DemoKura names the state its Kura starts in
+	Demo, DemoTick, DemoOff, DemoFresh bool
+	DemoKura                           string
+	// Opens carries the routes later launches hand this window
+	Opens <-chan string
 }
 
 type invalidationHub struct {
@@ -99,6 +117,16 @@ type runtime struct {
 	serveErr chan error
 	// the daemon is the in-process demo, so every figure on screen is sample data
 	sample bool
+
+	// oni is Oni's store, beside Rashin's; it dials the real onid unless
+	// the demo runs, and only once oniLive is set
+	oni     *oniconn.Store
+	oniLive bool
+	oniDemo *onidemo.Daemon
+	// oniDir is the Oni demo's private runtime directory, removed on close
+	oniDir string
+	// proveKura is set until the demo's Kura has been unlocked from this window
+	proveKura bool
 }
 
 func Run(options Options) error {
@@ -107,14 +135,8 @@ func Run(options Options) error {
 		preferences.ZoomPercent = options.ZoomPercent
 	}
 	options.Preferences = preferences.Normalize()
-	// --mode is LITHIC_MODE for this run, so the first reading and every later one keep it and nothing is stored
-	if options.Mode != "" {
-		if _, err := palette.ParseMode(options.Mode); err != nil {
-			return err
-		}
-		if err := os.Setenv("LITHIC_MODE", options.Mode); err != nil {
-			return err
-		}
+	if err := options.Look.Validate(); err != nil {
+		return err
 	}
 	r, err := startRuntime(options)
 	if err != nil {
@@ -143,8 +165,12 @@ func Run(options Options) error {
 
 func startRuntime(options Options) (*runtime, error) {
 	ctx, cancel := context.WithCancel(context.Background())
-	r := &runtime{ctx: ctx, cancel: cancel, theme: look.NewFor(palette.ReadDesktop(), nil), serveErr: make(chan error, 1)}
+	r := &runtime{ctx: ctx, cancel: cancel, theme: look.NewFor(look.Read(options.Look), nil), serveErr: make(chan error, 1)}
 	r.store = state.New(r.hub.Invalidate)
+	if err := r.startOni(options); err != nil {
+		cancel()
+		return nil, err
+	}
 	directory, err := os.MkdirTemp("/dev/shm", "rashin-demo-")
 	if err != nil {
 		cancel()
@@ -161,14 +187,12 @@ func startRuntime(options Options) (*runtime, error) {
 		}
 		select {
 		case err := <-r.serveErr:
-			cancel()
-			_ = os.RemoveAll(directory)
+			r.Close()
 			return nil, fmt.Errorf("start demo daemon: %w", err)
 		default:
 		}
 		if time.Now().After(deadline) {
-			cancel()
-			_ = os.RemoveAll(directory)
+			r.Close()
 			return nil, errors.New("demo daemon did not open its socket")
 		}
 		time.Sleep(5 * time.Millisecond)
@@ -176,9 +200,73 @@ func startRuntime(options Options) (*runtime, error) {
 	r.client = conn.NewOptions(r.store, client.Options{Client: protocol.ClientApp, Socket: socket})
 	// a PNG is one look at one moment; a window follows the desktop for its whole life
 	if options.PNG == "" {
-		go func() { _ = palette.WatchDesktop(ctx, r.offerDesktop) }()
+		go look.Watch(ctx, options.Look, r.offerDesktop)
 	}
 	return r, nil
+}
+
+// startOni makes Oni's store, on the demo daemon when one is asked for. A
+// window and the demo dial at once; a still of a Rashin destination never
+// dials Oni, which it does not show.
+func (r *runtime) startOni(options Options) error {
+	storeOptions := oniconn.Options{Invalidate: r.hub.Invalidate}
+	if options.Demo {
+		if err := r.startOniDemo(options); err != nil {
+			return err
+		}
+		storeOptions.TurnOn, storeOptions.TurnOff = r.oniDemo.TurnOn, r.oniDemo.TurnOff
+	}
+	r.oni = oniconn.New(storeOptions)
+	if options.PNG == "" || options.Demo || options.Route == env.TabOni {
+		r.oni.Start()
+		r.oniLive = true
+	}
+	return nil
+}
+
+// startOniDemo runs Oni's demo daemon in a runtime directory of its own and
+// points this process at it, so the real client dials the demo's sockets.
+func (r *runtime) startOniDemo(options Options) error {
+	dir, err := os.MkdirTemp("", "ryoni-demo-")
+	if err != nil {
+		return fmt.Errorf("create the demo's runtime directory: %w", err)
+	}
+	// the window still has to find the compositor once the runtime directory moves
+	if display := os.Getenv("WAYLAND_DISPLAY"); display != "" && !filepath.IsAbs(display) {
+		if runtimeDir := os.Getenv("XDG_RUNTIME_DIR"); runtimeDir != "" {
+			_ = os.Setenv("WAYLAND_DISPLAY", filepath.Join(runtimeDir, display))
+		}
+	}
+	if err := os.Setenv("XDG_RUNTIME_DIR", dir); err != nil {
+		_ = os.RemoveAll(dir)
+		return err
+	}
+	demoOptions := onidemo.Options{
+		Dir: dir, Tick: options.DemoTick, Off: options.DemoOff, Fresh: options.DemoFresh, Kura: options.DemoKura,
+		Pace: 350 * time.Millisecond,
+	}
+	r.proveKura = options.DemoKura == onidemo.KuraOpen
+	if options.PNG != "" {
+		demoOptions.Now, demoOptions.Pace = func() time.Time { return oniRenderTime }, 0
+	}
+	daemon, err := onidemo.Start(demoOptions)
+	if err != nil {
+		_ = os.RemoveAll(dir)
+		return err
+	}
+	r.oniDemo, r.oniDir = daemon, dir
+	return nil
+}
+
+// tendOni runs as a frame starts: it takes the store's news on the window's
+// goroutine, and where the demo was asked for an open Kura, proves the
+// passphrase as a person would.
+func (r *runtime) tendOni() {
+	r.oni.Drain()
+	if r.proveKura && r.oni.Snapshot().Phase == oniconn.Ready {
+		r.proveKura = false
+		r.oni.KuraUnlock(onidemo.Passphrase, "", nil)
+	}
 }
 
 func demoFeatures(options Options) []string {
@@ -254,5 +342,14 @@ func (r *runtime) Close() {
 	}
 	if r.tempDir != "" {
 		_ = os.RemoveAll(r.tempDir)
+	}
+	if r.oniLive {
+		r.oni.Close()
+	}
+	if r.oniDemo != nil {
+		r.oniDemo.Close()
+	}
+	if r.oniDir != "" {
+		_ = os.RemoveAll(r.oniDir)
 	}
 }

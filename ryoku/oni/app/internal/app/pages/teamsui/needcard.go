@@ -46,9 +46,11 @@ type needCard struct {
 	tablet, record kit.Disclosure
 
 	approve, always, deny, open kit.Plaque
-	note, value                 kit.TextField
-	more                        kit.Plaque
-	team, task, proposer        kit.Click
+	// a key request leads to Kura, then says the key is there
+	added                kit.Plaque
+	note                 kit.TextField
+	more                 kit.Plaque
+	team, task, proposer kit.Click
 	// the options of a choice question, and whether the card holds the keys that pick them
 	choices     [protocol.ApprovalOptionsMax]kit.Click
 	choiceHover [protocol.ApprovalOptionsMax]anim.Tween
@@ -113,9 +115,8 @@ func (c *NeedCards) Shown(needs []Need) []Need {
 			shown = append(shown, answered.need)
 		}
 	}
-	for key, card := range c.cards {
+	for key := range c.cards {
 		if !listed[key] {
-			card.value.SetText("")
 			delete(c.cards, key)
 		}
 	}
@@ -154,7 +155,6 @@ func (c *NeedCards) card(key string) *needCard {
 	card := c.cards[key]
 	if card == nil {
 		card = new(needCard)
-		card.value.Secret, card.value.Mono = true, true
 		c.cards[key] = card
 	}
 	return card
@@ -220,17 +220,15 @@ func (c *NeedCards) approvalField(gtx layout.Context, e *env.Env, snapshot state
 	th := e.Theme
 	approval := *need.Approval
 	request := approval.Kind == protocol.ApprovalRequest
-	vaultOpen := snapshot.Vault.State == protocol.VaultOpen
 	note := strings.TrimSpace(card.note.Text())
-	value := card.value.Text()
 	options := approval.Options[:min(len(approval.Options), protocol.ApprovalOptionsMax)]
 	choice := len(options) > 0
 	plaques := []*kit.Plaque{&card.approve}
-	card.approve.Kind, card.deny.Kind, card.always.Kind = kit.PlaqueTonal, kit.PlaqueQuiet, kit.PlaqueQuiet
+	card.approve.Kind, card.deny.Kind, card.always.Kind, card.added.Kind = kit.PlaqueTonal, kit.PlaqueQuiet, kit.PlaqueQuiet, kit.PlaqueQuiet
 	if gold {
 		card.approve.Kind = kit.PlaqueGold
 	}
-	card.approve.Small, card.deny.Small, card.always.Small = true, true, true
+	card.approve.Small, card.deny.Small, card.always.Small, card.added.Small = true, true, true, true
 	card.deny.Label = i18n.T("Deny")
 	switch {
 	case choice:
@@ -240,7 +238,9 @@ func (c *NeedCards) approvalField(gtx layout.Context, e *env.Env, snapshot state
 	case approval.Kind == protocol.ApprovalBudget:
 		card.approve.Label, card.deny.Label = i18n.T("Raise the limit by half"), i18n.T("Keep it paused")
 	case request:
-		card.approve.Label = i18n.T("Add to the vault")
+		// the value is typed in Kura's own place, never into this page
+		card.approve.Label, card.added.Label = i18n.T("Open Kura"), i18n.T("It is in Kura")
+		plaques = append(plaques, &card.added)
 	default:
 		card.approve.Label = i18n.T("Approve")
 		if approval.Always != "" {
@@ -259,25 +259,25 @@ func (c *NeedCards) approvalField(gtx layout.Context, e *env.Env, snapshot state
 			gtx.Execute(key.FocusCmd{})
 		}
 	}
-	// a value goes only into an open vault
-	ready := !request || (vaultOpen && strings.TrimSpace(value) != "")
-	if card.approve.Clicked(gtx) && ready {
+	if card.approve.Clicked(gtx) {
 		switch approval.Kind {
 		case protocol.ApprovalBudget:
-			c.decide(e, need, protocol.DecideOnce, "", "", i18n.Tf("Raised the limit: %s", approval.Title))
+			c.decide(e, need, protocol.DecideOnce, "", i18n.Tf("Raised the limit: %s", approval.Title))
 		case protocol.ApprovalRequest:
-			// the value goes to the vault once and never stays in the field
-			card.value.SetText("")
-			c.decide(e, need, protocol.DecideProvide, note, value, i18n.Tf("Added to the vault: %s", approval.Title))
+			if e.OpenOni != nil {
+				e.OpenOni("kura/keys/new")
+			}
 		default:
-			c.decide(e, need, protocol.DecideOnce, note, "", i18n.Tf("Approved: %s", approval.Title))
+			c.decide(e, need, protocol.DecideOnce, note, i18n.Tf("Approved: %s", approval.Title))
 		}
 	}
+	if request && card.added.Clicked(gtx) {
+		c.decide(e, need, protocol.DecideOnce, note, i18n.Tf("Added in Kura: %s", approval.Title))
+	}
 	if approval.Always != "" && card.always.Clicked(gtx) {
-		c.decide(e, need, protocol.DecideAlways, note, "", i18n.Tf("Allowed from now on: %s", approval.Always))
+		c.decide(e, need, protocol.DecideAlways, note, i18n.Tf("Allowed from now on: %s", approval.Always))
 	}
 	if card.deny.Clicked(gtx) {
-		card.value.SetText("")
 		line := i18n.Tf("Denied: %s", approval.Title)
 		switch {
 		case choice:
@@ -285,7 +285,7 @@ func (c *NeedCards) approvalField(gtx layout.Context, e *env.Env, snapshot state
 		case approval.Kind == protocol.ApprovalBudget:
 			line = i18n.Tf("Kept paused: %s", approval.Title)
 		}
-		c.decide(e, need, protocol.DecideDeny, note, "", line)
+		c.decide(e, need, protocol.DecideDeny, note, line)
 	}
 
 	word := ApprovalWord(approval.Kind)
@@ -320,17 +320,9 @@ func (c *NeedCards) approvalField(gtx layout.Context, e *env.Env, snapshot state
 		}
 	}
 	if request {
-		card.value.Label = i18n.T("Paste the value")
-		card.value.Help = i18n.T("Stored once and never shown again.")
-		if !vaultOpen {
-			card.value.Help = VaultState(snapshot.Vault)
-		}
 		children = append(children,
-			layout.Rigid(layout.Spacer{Height: th.Sp.S3}.Layout),
-			layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-				gtx.Constraints.Max.X = min(gtx.Constraints.Max.X, gtx.Dp(420))
-				return card.value.Layout(gtx, th.Theme)
-			}),
+			layout.Rigid(layout.Spacer{Height: th.Sp.S2}.Layout),
+			layout.Rigid(look.Paragraph(th, th.T.Detail, th.R.Fg2, i18n.T("Add the key in Kura under that name, bound to the host it names. Its value is typed in Kura, never here."))),
 		)
 	}
 	// a raised limit is the user's own business, the other answers reach an agent that can read a note
@@ -347,9 +339,6 @@ func (c *NeedCards) approvalField(gtx layout.Context, e *env.Env, snapshot state
 				if index == len(plaques) {
 					gtx.Constraints.Max.X = min(gtx.Constraints.Max.X, gtx.Dp(280))
 					return card.note.Layout(gtx, th.Theme)
-				}
-				if index == 0 && !ready {
-					gtx = gtx.Disabled()
 				}
 				return plaques[index].Layout(gtx, th.Theme)
 			})
@@ -421,8 +410,7 @@ func claimRow(th *look.Theme, tone palette.Tone, word, ago string) layout.Widget
 	}
 }
 
-// what exactly would happen, in full once asked for; a request or a mail is shown as it would go out,
-// what an agent asks or a limit says is prose
+// what exactly would happen, in full once asked for; what an agent asks or a limit says is prose
 func layoutDetail(gtx layout.Context, th *look.Theme, card *needCard, approval protocol.Approval) layout.Dimensions {
 	lines := strings.Split(strings.TrimRight(approval.Detail, "\n"), "\n")
 	shown := strings.Join(lines, "\n")
@@ -431,9 +419,6 @@ func layoutDetail(gtx layout.Context, th *look.Theme, card *needCard, approval p
 		shown = strings.Join(lines[:detailLines], "\n")
 	}
 	style := th.T.Detail
-	if approval.Kind == protocol.ApprovalCredential || approval.Kind == protocol.ApprovalMail {
-		style = th.T.Mono
-	}
 	children := []layout.FlexChild{
 		layout.Rigid(func(gtx layout.Context) layout.Dimensions {
 			return kit.Label{Style: style, Color: th.R.Fg2}.Layout(gtx, th.Theme, shown)
@@ -590,8 +575,8 @@ func holdKeys(gtx layout.Context, th *look.Theme, card *needCard, size image.Poi
 }
 
 // the card folds at once, and comes back with the reason if the daemon refused
-func (c *NeedCards) decide(e *env.Env, need Need, decision, note, value, line string) {
-	c.send(e, need, protocol.ApprovalDecideParams{ID: need.Approval.ID, Decision: decision, Note: note, Value: value}, line)
+func (c *NeedCards) decide(e *env.Env, need Need, decision, note, line string) {
+	c.send(e, need, protocol.ApprovalDecideParams{ID: need.Approval.ID, Decision: decision, Note: note}, line)
 }
 
 func (c *NeedCards) send(e *env.Env, need Need, params protocol.ApprovalDecideParams, line string) {

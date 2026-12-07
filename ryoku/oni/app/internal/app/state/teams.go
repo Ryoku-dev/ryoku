@@ -7,14 +7,13 @@ import (
 	"ryoku/oni/app/internal/protocol"
 )
 
-// teamsState is the Teams part of the store: teams, their tasks, approvals,
-// routines and the vault without any value.
+// teamsState is the Teams part of the store: teams, their tasks, approvals
+// and routines.
 type teamsState struct {
 	teams     map[string]protocol.Team
 	teamTasks map[string]protocol.TeamTask
 	approvals map[string]protocol.Approval
 	routines  map[string]protocol.Routine
-	vault     protocol.VaultInfo
 }
 
 func newTeamsState() teamsState {
@@ -40,9 +39,6 @@ func (t *teamsState) applySnapshotLocked(snapshot protocol.Snapshot) {
 	}
 	for _, routine := range snapshot.Routines {
 		t.routines[routine.ID] = routine
-	}
-	if snapshot.Vault != nil {
-		t.vault = cloneVault(*snapshot.Vault)
 	}
 }
 
@@ -94,11 +90,6 @@ func (t *teamsState) applyLocked(event protocol.Event) (handled bool, err error)
 		if err = json.Unmarshal(event.Data, &removed); err == nil {
 			delete(t.routines, removed.ID)
 		}
-	case protocol.EvtVault:
-		var vault protocol.VaultInfo
-		if err = json.Unmarshal(event.Data, &vault); err == nil {
-			t.vault = vault
-		}
 	default:
 		return false, nil
 	}
@@ -142,7 +133,6 @@ func (t *teamsState) snapshotLocked(into *Snapshot) {
 		}
 		return a.ID < b.ID
 	})
-	into.Vault = cloneVault(t.vault)
 }
 
 // mergeTasksLocked stores tasks a page loaded, such as older finished ones.
@@ -184,21 +174,4 @@ func cloneTeamTask(task protocol.TeamTask) protocol.TeamTask {
 		task.Report = &report
 	}
 	return task
-}
-
-func cloneVault(vault protocol.VaultInfo) protocol.VaultInfo {
-	credentials := make([]protocol.Credential, len(vault.Credentials))
-	for i, credential := range vault.Credentials {
-		credential.Hosts = append([]string(nil), credential.Hosts...)
-		credential.Teams = append([]string(nil), credential.Teams...)
-		credential.Trusted = append([]protocol.CredentialTrust(nil), credential.Trusted...)
-		credentials[i] = credential
-	}
-	vault.Credentials = credentials
-	if vault.Mail != nil {
-		mail := *vault.Mail
-		mail.Trusted = append([]protocol.MailTrust(nil), mail.Trusted...)
-		vault.Mail = &mail
-	}
-	return vault
 }

@@ -1,6 +1,7 @@
 package shell
 
 import (
+	"errors"
 	"fmt"
 	"image"
 	"image/color"
@@ -17,8 +18,11 @@ import (
 	"gioui.org/unit"
 
 	"github.com/ryoku-dev/ryoku/docs/lithic/library/go/anim"
+	"ryoku-i18n"
 
+	"ryoku/oni/app/internal/app/env"
 	"ryoku/oni/app/internal/app/state"
+	oniconn "ryoku/oni/app/internal/oni/conn"
 )
 
 func (r *runtime) renderPNG(options Options) error {
@@ -60,6 +64,12 @@ func (r *runtime) renderPNG(options Options) error {
 		return nil
 	}
 
+	// a picture of the Oni area pictures Oni: its demo has answered, or the real one did
+	if options.Route == env.TabOni {
+		if err := r.awaitOni(options.Demo); err != nil {
+			return err
+		}
+	}
 	deadline := time.Now().Add(3 * time.Second)
 	for time.Now().Before(deadline) {
 		if dirty.Swap(false) || r.store.Snapshot().Connection != state.Ready {
@@ -155,6 +165,33 @@ func (r *runtime) renderPNG(options Options) error {
 		frames = append(frames, frame)
 	}
 	return writePNG(options.PNG, contactSheet(frames, shots))
+}
+
+// realWait only guards against a store that never settles: the first dial
+// ends on its own limits, a few seconds, and the first fill within ten.
+const realWait = 30 * time.Second
+
+// awaitOni waits for the Oni store's first answer. A render that never
+// reached the real Oni would picture only the wait, which says nothing of
+// Oni, so it fails with what stopped the dial instead.
+func (r *runtime) awaitOni(demo bool) error {
+	wait := realWait
+	if demo {
+		wait = 5 * time.Second
+	}
+	deadline := time.Now().Add(wait)
+	snap := r.oni.Snapshot()
+	for (snap.Phase == oniconn.Connecting || snap.Phase == oniconn.Ready && !snap.Loaded) && time.Now().Before(deadline) {
+		time.Sleep(2 * time.Millisecond)
+		snap = r.oni.Snapshot()
+	}
+	switch {
+	case demo, snap.Phase == oniconn.Ready, snap.Phase == oniconn.Off:
+		return nil
+	case snap.Phase == oniconn.Lost:
+		return errors.New(i18n.Tf("Oni was not reached, so no PNG was written. %s", snap.Reason))
+	}
+	return errors.New(i18n.T("Oni was not reached in time, so no PNG was written."))
 }
 
 func screenshot(window *headless.Window, width, height int) (*image.RGBA, error) {

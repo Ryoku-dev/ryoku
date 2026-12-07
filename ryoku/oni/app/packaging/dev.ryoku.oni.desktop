@@ -1,10 +1,10 @@
 [Desktop Entry]
 Type=Application
-Name=Oni
-Comment=Connect your harnesses, models and keys to the desktop
+Name=Ryoni
+Comment=Chat, agents and teams, with your models, keys and approvals under Oni
 Exec=ryoni-app
 Icon=dev.ryoku.oni
 Terminal=false
 StartupWMClass=dev.ryoku.oni
 Categories=Utility;
-Keywords=assistant;harness;keys;variables;logins;models;
+Keywords=ryoni;oni;chat;assistant;agents;teams;harness;models;keys;kura;approvals;variables;logins;

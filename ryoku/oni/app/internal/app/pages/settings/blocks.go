@@ -20,8 +20,6 @@ func (p *Page) sectionBlocks(gtx layout.Context, e *env.Env, section int) []layo
 	switch section {
 	case sectionFeatures:
 		blocks = p.featuresBlocks(gtx, e, blocks)
-	case sectionProviders:
-		blocks = p.providerBlocks(gtx, e, blocks)
 	case sectionAsk:
 		blocks = append(blocks, func(gtx layout.Context) layout.Dimensions { return p.layoutAsk(gtx, e) })
 		if e.Feature("history") {
@@ -117,10 +115,10 @@ func namedSwitch(gtx layout.Context, th *look.Theme, name string, toggle *kit.To
 
 func (p *Page) layoutWhole(gtx layout.Context, e *env.Env, section int) layout.Dimensions {
 	switch section {
-	case sectionRashin:
-		return p.layoutRashin(gtx, e)
-	case sectionAPI:
-		return p.layoutAPI(gtx, e)
+	case sectionAbout:
+		return p.layoutAbout(gtx, e)
+	case sectionModels:
+		return p.layoutModels(gtx, e)
 	case sectionIndex:
 		return p.layoutIndex(gtx, e)
 	case sectionAppearance:
