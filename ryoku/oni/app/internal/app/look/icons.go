@@ -19,7 +19,7 @@ var Icon struct {
 	Quote, Goal, Pause, Screen                                       *widget.Icon
 	Teams, Inbox, Routine, Report, Approval, Member, Mail            *widget.Icon
 	Schedule, Spend, Import, Export, Lead                            *widget.Icon
-	Memory, Pin, Pinned, Temporary, Redo, Skills, Dreams             *widget.Icon
+	Memory, Pin, Pinned, Temporary, Redo, Skills, Dreams, Helper     *widget.Icon
 	// Oni stands for the Oni area where a row has no room for its kanji
 	Oni *widget.Icon
 }
@@ -35,6 +35,7 @@ func init() {
 	Icon.Add = kit.Icon(symbols.Add)
 	Icon.More = kit.Icon(symbols.MoreVert)
 	Icon.Tune = kit.Icon(symbols.Tune)
+	Icon.Helper = kit.Icon(symbols.AutoFixHigh)
 	Icon.Minimize = kit.Icon(symbols.Remove)
 	Icon.Close = kit.Icon(symbols.Close)
 	Icon.Back = kit.Icon(symbols.ArrowBack)

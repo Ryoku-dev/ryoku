@@ -24,6 +24,7 @@ const (
 	Approvals = "approvals"
 	Activity  = "activity"
 	Knowledge = "knowledge"
+	Helper    = "helper"
 )
 
 // Page is one destination of the rail.
@@ -91,6 +92,10 @@ type Env struct {
 	Dialog func(overlay layout.Widget)
 	// Confirm asks before a step that cannot be taken back.
 	Confirm func(question Confirm)
+	// Choose asks the desktop's file chooser for one file and hands its path
+	// to chosen; unavailable runs when no chooser answers. Nil in a window
+	// that has none.
+	Choose func(title string, chosen func(path string), unavailable func())
 	// Navigate opens another page, at sub when it is not empty.
 	Navigate func(page, sub string)
 	// Now is the time to show; a render pins it.

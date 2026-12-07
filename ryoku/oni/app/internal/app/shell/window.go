@@ -110,6 +110,8 @@ type uiShell struct {
 	visited [placeCount]Place
 	// Oni's browser as Settings says it
 	browser browserRead
+	// Oni Helper as Settings says it
+	helper helperRead
 
 	preferences  state.AppPreferences
 	desktop      env.Desktop

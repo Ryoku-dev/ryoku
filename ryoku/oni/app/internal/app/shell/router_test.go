@@ -3,6 +3,7 @@ package shell
 import (
 	"image"
 	"ryoku/oni/app/internal/app/env"
+	"ryoku/oni/app/internal/app/pages/settings"
 	"slices"
 	"testing"
 	"time"
@@ -244,5 +245,26 @@ func TestOpenDialogKeepsTheFramesShortcutsOut(t *testing.T) {
 	}
 	if *heard != 1 {
 		t.Fatalf("the dialog heard %d Escapes, want 1", *heard)
+	}
+}
+
+// Oni Helper is a row of Settings under Connections, and its name opens its page.
+func TestOniHelperHasItsSettingsRow(t *testing.T) {
+	row, part, ok := settings.Locate("oni/helper")
+	if !ok || row.ID != "helper" || row.Group != settings.GroupConnections || part != 0 {
+		t.Fatalf("oni/helper stands in %+v part %d, found %v", row, part, ok)
+	}
+	if got := settings.Resolve("helper"); got != "oni/helper" {
+		t.Fatalf("Settings opens %q for helper", got)
+	}
+	if target := ParseRoute("helper"); target.Tab != env.TabOni || target.Oni != "helper" {
+		t.Fatalf("the route helper opens %+v", target)
+	}
+	if target := ParseRoute("oni/helper/model"); target.Oni != "helper/model" {
+		t.Fatalf("the route oni/helper/model opens %+v", target)
+	}
+	found := slices.ContainsFunc(settings.Rows(), func(r settings.Row) bool { return r.ID == "helper" })
+	if !found {
+		t.Fatal("the index has no Oni Helper row")
 	}
 }

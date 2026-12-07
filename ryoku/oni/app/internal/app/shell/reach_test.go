@@ -23,7 +23,7 @@ var restRoutes = []string{
 	"settings/about", "settings/models", "settings/ask", "settings/agents", "settings/index", "settings/appearance",
 	"memory", "memory/suggested", "memory/replaced", "settings/memory",
 	"learning", "learning/skills", "learning/decisions", "learning/rules", "learning/reports",
-	"oni/overview", "oni/harnesses", "oni/models", "oni/kura", "oni/approvals", "oni/activity", "oni/knowledge",
+	"oni/overview", "oni/harnesses", "oni/models", "oni/kura", "oni/approvals", "oni/activity", "oni/knowledge", "oni/helper",
 }
 
 // A control that is drawn but sits under something that takes its presses

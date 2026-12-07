@@ -72,6 +72,7 @@ func (d *Daemon) settingsResult() wire.SettingsGetResult {
 		FullAccess: s.FullAccess, Shield: s.Shield, LogText: s.LogText,
 		Thinking: s.Thinking, ShieldHide: append([]string{}, s.ShieldHide...),
 		Browser: s.Browser, ChatHistory: s.ChatHistory, ChatIdleStopMinutes: s.ChatIdleStop,
+		Helper: d.helperSettings(),
 	}
 }
 
@@ -120,6 +121,9 @@ func init() {
 			return nil, err
 		}
 		d := c.d
+		if strings.HasPrefix(a.Key, "helper.") {
+			return d.patchHelper(a)
+		}
 		takes := func(want string) error { return invalid("The setting %s takes %s.", a.Key, want) }
 		flag := func(target *bool) error {
 			if wire.DecodeArgs(a.Value, target) != nil {

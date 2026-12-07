@@ -1,6 +1,8 @@
 package shell
 
 import (
+	"time"
+
 	"github.com/ryoku-dev/ryoku/docs/lithic/library/go/palette"
 	"ryoku-i18n"
 
@@ -15,6 +17,16 @@ type browserRead struct {
 	link    uint64
 	read    bool
 	reading bool
+}
+
+// helperRead is what the window last read of Oni Helper, for its row in
+// Settings, on the link it was read on.
+type helperRead struct {
+	status  wire.HelperStatus
+	link    uint64
+	read    bool
+	reading bool
+	at      time.Time
 }
 
 // settingsState says how a row of Settings stands that is Oni's: in a word
@@ -55,6 +67,27 @@ func (s *uiShell) settingsState(id string) (string, palette.Tone) {
 			return i18n.T("Locked"), palette.Attention
 		}
 		return i18n.T("Unlocked"), palette.Alive
+	case "helper":
+		h := &s.helper
+		if (!h.read || h.link != snap.Link || time.Since(h.at) > 10*time.Second) && !h.reading && snap.Phase == oniconn.Ready {
+			h.reading = true
+			link := snap.Link
+			oniconn.Call(s.runtime.oni, wire.OpHelperStatus, wire.Empty{}, func(status wire.HelperStatus, err error) {
+				h.reading, h.read, h.link, h.at = false, true, link, time.Now()
+				if err == nil {
+					h.status = status
+				}
+			})
+		}
+		switch {
+		case !h.read:
+			return "", palette.Idle
+		case !h.status.On:
+			return i18n.T("Off"), palette.Idle
+		case h.status.Ready:
+			return i18n.T("On"), palette.Alive
+		}
+		return i18n.T("Needs attention"), palette.Attention
 	case "browser":
 		b := &s.browser
 		if (!b.read || b.link != snap.Link) && !b.reading && snap.Phase == oniconn.Ready {

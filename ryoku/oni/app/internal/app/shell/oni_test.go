@@ -392,6 +392,7 @@ var oniPlaces = []string{
 	"approvals", "approvals/waiting", "approvals/rules", "approvals/grants", "approvals/shield",
 	"activity", "activity/gate", "activity/log",
 	"knowledge", "knowledge/skill",
+	"helper", "helper/browsers",
 	"widgets",
 }
 

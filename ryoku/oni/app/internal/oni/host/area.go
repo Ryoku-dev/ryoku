@@ -27,7 +27,7 @@ import (
 // Pages are the names of the pages the area lists, in its order; a route
 // may name these alone.
 func Pages() []string {
-	return []string{pages.Overview, pages.Harnesses, pages.Models, pages.Kura, pages.Approvals, pages.Activity, pages.Knowledge}
+	return []string{pages.Overview, pages.Harnesses, pages.Models, pages.Kura, pages.Approvals, pages.Activity, pages.Knowledge, pages.Helper}
 }
 
 // Area is the Oni destination of the window, an env.Page.
@@ -220,7 +220,14 @@ func (a *Area) Content(gtx layout.Context, e *env.Env) layout.Dimensions {
 		Th: th, Conn: a.store, Snap: snap, Reduce: anim.Reduced(),
 		Toast:   func(text string) { e.Notify(text) },
 		Confirm: func(question pages.Confirm) { a.ask(gtx, question) },
-		Dialog:  func(overlay layout.Widget) { a.dialogs = append(a.dialogs, overlay) },
+		Choose: func(title string, chosen func(path string), unavailable func()) {
+			e.ChooseFiles(title, func(paths []string) {
+				if len(paths) > 0 {
+					chosen(paths[0])
+				}
+			}, unavailable)
+		},
+		Dialog: func(overlay layout.Widget) { a.dialogs = append(a.dialogs, overlay) },
 		Navigate: func(page, sub string) {
 			if sub == "" {
 				a.show(page)

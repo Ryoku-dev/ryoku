@@ -81,6 +81,11 @@ func Rows() []Row {
 			keywords: i18n.T("web pages browser use engine profile"),
 		},
 		{
+			ID: "helper", Label: i18n.T("Oni Helper"), Hint: i18n.T("Acts on the text you select, and reads it aloud"), Icon: look.Icon.Helper, Group: GroupConnections,
+			Parts:    []Part{{i18n.T("Oni Helper"), "oni/helper"}},
+			keywords: i18n.T("selection selected text translate explain summarize rewrite grammar read aloud speak voice piper elevenlabs browser extension pill pins actions excerpts sites triple tap alt"),
+		},
+		{
 			ID: "knowledge", Label: i18n.T("Knowledge"), Hint: i18n.T("Docs and folders Ryoni may search"), Icon: look.Icon.Skills, Group: GroupKnows,
 			Parts: []Part{
 				{i18n.T("Knowledge"), "oni/knowledge"},

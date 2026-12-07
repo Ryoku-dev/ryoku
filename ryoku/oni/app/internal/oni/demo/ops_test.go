@@ -582,6 +582,56 @@ func TestEveryAdminAndKuraAdminOpIsAnswered(t *testing.T) {
 			return run(c, wire.OpProwlIndex, wire.ProwlIndexArgs{Dir: "/home/demo/Work/notes"})
 		},
 
+		wire.OpHelperStatus:  func(t *testing.T, c *client.Conn) error { return run(c, wire.OpHelperStatus, wire.Empty{}) },
+		wire.OpHelperActions: func(t *testing.T, c *client.Conn) error { return run(c, wire.OpHelperActions, wire.Empty{}) },
+		wire.OpHelperActionSave: func(t *testing.T, c *client.Conn) error {
+			return run(c, wire.OpHelperActionSave, wire.HelperActionSaveArgs{Title: "Gist", Prompt: "Give the gist.", Mode: wire.HelperModeRead})
+		},
+		wire.OpHelperActionRemove: func(t *testing.T, c *client.Conn) error {
+			return run(c, wire.OpHelperActionRemove, wire.IDArgs{ID: "saved-1"})
+		},
+		wire.OpHelperRun: func(t *testing.T, c *client.Conn) error {
+			return run(c, wire.OpHelperRun, wire.HelperRunArgs{Action: wire.HelperActionTranslate, Text: "hola"})
+		},
+		wire.OpHelperCancel: func(t *testing.T, c *client.Conn) error {
+			var started wire.HelperRunResult
+			// a pace keeps the answer running while it is stopped
+			if err := c.Call(context.Background(), wire.OpHelperRun, wire.HelperRunArgs{Action: wire.HelperActionExplain, Text: "hola"}, &started); err != nil {
+				return err
+			}
+			return run(c, wire.OpHelperCancel, wire.HelperRunRef{Run: started.Run})
+		},
+		wire.OpHelperContinue: func(t *testing.T, c *client.Conn) error {
+			var started wire.HelperRunResult
+			if err := c.Call(context.Background(), wire.OpHelperRun, wire.HelperRunArgs{Action: wire.HelperActionExplain, Text: "hola"}, &started); err != nil {
+				return err
+			}
+			return run(c, wire.OpHelperContinue, wire.HelperRunRef{Run: started.Run})
+		},
+		wire.OpHelperKeep: func(t *testing.T, c *client.Conn) error {
+			return run(c, wire.OpHelperKeep, wire.HelperKeepArgs{Text: "worth keeping", Source: wire.HelperSource{App: "kate"}})
+		},
+		wire.OpHelperExcerpts: func(t *testing.T, c *client.Conn) error { return run(c, wire.OpHelperExcerpts, wire.Empty{}) },
+		wire.OpHelperExcerptRemove: func(t *testing.T, c *client.Conn) error {
+			return run(c, wire.OpHelperExcerptRemove, wire.IDArgs{ID: "excerpt-1"})
+		},
+		wire.OpHelperSpeak: func(t *testing.T, c *client.Conn) error {
+			return run(c, wire.OpHelperSpeak, wire.HelperSpeakArgs{Text: "Read this. And this."})
+		},
+		wire.OpHelperSpeakStop: func(t *testing.T, c *client.Conn) error {
+			return run(c, wire.OpHelperSpeakStop, wire.HelperSpeakStopArgs{})
+		},
+		wire.OpHelperVoices: func(t *testing.T, c *client.Conn) error { return run(c, wire.OpHelperVoices, wire.Empty{}) },
+		wire.OpHelperVoiceAdd: func(t *testing.T, c *client.Conn) error {
+			return run(c, wire.OpHelperVoiceAdd, wire.HelperVoiceAddArgs{Path: "/home/ana/voices/amy.onnx"})
+		},
+		wire.OpHelperVoiceRemove: func(t *testing.T, c *client.Conn) error {
+			if err := run(c, wire.OpHelperVoiceAdd, wire.HelperVoiceAddArgs{Path: "/home/ana/voices/ben.onnx"}); err != nil {
+				return err
+			}
+			return run(c, wire.OpHelperVoiceRemove, wire.HelperVoiceRemoveArgs{ID: "local:/home/ana/voices/ben.onnx"})
+		},
+
 		wire.OpKuraState:        func(t *testing.T, c *client.Conn) error { return run(c, wire.OpKuraState, wire.Empty{}) },
 		wire.OpKuraLock:         func(t *testing.T, c *client.Conn) error { return run(c, wire.OpKuraLock, wire.Empty{}) },
 		wire.OpKuraUnlockPrompt: func(t *testing.T, c *client.Conn) error { return run(c, wire.OpKuraUnlockPrompt, wire.Empty{}) },

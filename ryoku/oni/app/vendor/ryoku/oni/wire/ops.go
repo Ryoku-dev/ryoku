@@ -116,6 +116,23 @@ var Ops = map[string]OpSpec{
 
 	OpBrowserStatus: {adminOp, DefaultCap},
 
+	OpHelperStatus:        {adminOp, DefaultCap},
+	OpHelperActions:       {adminOp, DefaultCap},
+	OpHelperActionSave:    {adminOp, DefaultCap},
+	OpHelperActionRemove:  {adminOp, DefaultCap},
+	OpHelperRun:           {adminOp, MaxMessage},
+	OpHelperCancel:        {adminOp, DefaultCap},
+	OpHelperContinue:      {adminOp, DefaultCap},
+	OpHelperKeep:          {adminOp, 128 << 10},
+	OpHelperExcerpts:      {adminOp, DefaultCap},
+	OpHelperExcerptRemove: {adminOp, DefaultCap},
+
+	OpHelperSpeak:       {adminOp, HelperSpeakTextMax + 4<<10},
+	OpHelperSpeakStop:   {adminOp, DefaultCap},
+	OpHelperVoices:      {adminOp, DefaultCap},
+	OpHelperVoiceAdd:    {adminOp, DefaultCap},
+	OpHelperVoiceRemove: {adminOp, DefaultCap},
+
 	OpBotList:            {adminOp, DefaultCap},
 	OpBotGet:             {adminOp, DefaultCap},
 	OpBotCreate:          {adminOp, DefaultCap},

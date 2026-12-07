@@ -166,7 +166,7 @@ func oniPage(route string) string {
 func settingsOni(route string) bool {
 	page := oniPage(route)
 	switch page {
-	case pages.Harnesses, pages.Models, pages.Kura, pages.Knowledge:
+	case pages.Harnesses, pages.Models, pages.Kura, pages.Knowledge, pages.Helper:
 		return true
 	case pages.Approvals:
 		// waiting approvals are the Inbox's; the rules and grants are settings
