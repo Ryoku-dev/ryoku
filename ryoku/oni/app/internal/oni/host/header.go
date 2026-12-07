@@ -11,6 +11,7 @@ import (
 
 	"ryoku/oni/app/internal/app/look"
 	"ryoku/oni/app/internal/oni/pages"
+	"ryoku/oni/app/internal/oni/widgets"
 )
 
 // header is the head of the Oni place: its name, its two pages as tabs and
@@ -33,6 +34,11 @@ func (h *header) Layout(gtx layout.Context, th *look.Theme, page string, on, bus
 		selected = 1
 	}
 	h.power.Value = on
+	// the switch stands where the page's column ends
+	h.bar.Cap = widgets.ColumnLimit
+	if page == pages.Overview {
+		h.bar.Cap = widgets.BoardMax
+	}
 	trail := func(gtx layout.Context) layout.Dimensions {
 		words := i18n.T("Oni is off")
 		if on {

@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"gioui.org/layout"
+	"gioui.org/op"
 	"gioui.org/op/clip"
 
 	"github.com/ryoku-dev/ryoku/docs/lithic/library/go/anim"
@@ -44,6 +45,10 @@ type ChangesOptions struct {
 	// Base is the branch AgainstBase compares with, usually the main
 	// checkout's; empty offers Uncommitted alone.
 	Base string
+	// SendComments adds the footer's button that sends the review comments
+	// of the checkout to the host's chat, read with TakeSend. A host with no
+	// chat leaves it off and shows the comments only.
+	SendComments bool
 }
 
 // list column width beside the diff, and the height of one file row
@@ -80,6 +85,9 @@ type Changes struct {
 	sourceIn look.Select
 	refresh  kit.IconPlaque
 	terminal kit.IconPlaque
+	openTerm kit.Plaque
+	send     kit.Plaque
+	sent     bool
 	fold     kit.Click
 	folded   bool
 	opening  anim.Spring
@@ -118,6 +126,21 @@ func (c *Changes) Selected() string { return c.selected }
 
 // Select shows a file's diff.
 func (c *Changes) Select(file string) { c.selected = file }
+
+// TakeSend says the reader asked to send the review comments of the
+// checkout, and gives the checkout and the message; the host sends it and
+// calls Sent.
+func (c *Changes) TakeSend() (checkout, text string, ok bool) {
+	if !c.sent {
+		return "", "", false
+	}
+	c.sent = false
+	text = Book.Message(c.path)
+	return c.path, text, text != ""
+}
+
+// Sent clears the comments of a checkout the host has sent.
+func (c *Changes) Sent(checkout string) { Book.Clear(checkout) }
 
 func (c *Changes) sync(e *env.Env, at string, o ChangesOptions) {
 	base := o.Base
@@ -327,7 +350,7 @@ func (c *Changes) layoutStacked(gtx layout.Context, e *env.Env, body image.Recta
 	if o.Footer {
 		footGtx := gtx
 		footGtx.Constraints.Max.X = body.Dx()
-		call, dims := measure(footGtx, func(gtx layout.Context) layout.Dimensions { return c.layoutFooter(gtx, e) })
+		call, dims := measure(footGtx, func(gtx layout.Context) layout.Dimensions { return c.layoutFooter(gtx, e, o) })
 		bottom -= dims.Size.Y
 		place(gtx, image.Pt(body.Min.X, bottom), call)
 		look.FillRect(gtx, image.Rect(body.Min.X, bottom, body.Max.X, bottom+line), th.R.Vein)
@@ -376,7 +399,7 @@ func (c *Changes) layoutFiles(gtx layout.Context, e *env.Env, o ChangesOptions) 
 	look.MiddleLeft(gtx, gtx.Dp(th.Sp.S3), head, c.summaryLine(th))
 	bottom := size.Y
 	if o.Footer {
-		call, dims := measure(gtx, func(gtx layout.Context) layout.Dimensions { return c.layoutFooter(gtx, e) })
+		call, dims := measure(gtx, func(gtx layout.Context) layout.Dimensions { return c.layoutFooter(gtx, e, o) })
 		bottom -= dims.Size.Y
 		place(gtx, image.Pt(0, bottom), call)
 	}
@@ -386,23 +409,53 @@ func (c *Changes) layoutFiles(gtx layout.Context, e *env.Env, o ChangesOptions) 
 	return layout.Dimensions{Size: size}
 }
 
-// the way to commit, which is a terminal for now
-func (c *Changes) layoutFooter(gtx layout.Context, e *env.Env) layout.Dimensions {
+// the foot of the files: the way to commit, which is a terminal for now, and
+// in a chat the button that sends the review comments to it
+func (c *Changes) layoutFooter(gtx layout.Context, e *env.Env, o ChangesOptions) layout.Dimensions {
 	th := e.Theme
 	width := gtx.Constraints.Max.X
-	c.terminal.Icon, c.terminal.Kind, c.terminal.Small = look.Icon.Terminal, kit.PlaqueQuiet, true
-	c.terminal.Description = i18n.T("Open in terminal")
-	if c.terminal.Clicked(gtx) {
+	pad := gtx.Dp(th.Sp.S3)
+	count := Book.Count(c.path)
+	if c.openTerm.Clicked(gtx) || c.terminal.Clicked(gtx) {
 		e.OpenTerminal(c.path)
 	}
-	pad := gtx.Dp(th.Sp.S3)
-	buttonCall, buttonDims := measure(gtx, func(gtx layout.Context) layout.Dimensions { return c.terminal.Layout(gtx, th.Theme) })
-	textCall, textDims := measure(gtx, func(gtx layout.Context) layout.Dimensions {
-		gtx.Constraints.Max.X = max(0, width-pad-buttonDims.Size.X-gtx.Dp(th.Sp.S2))
-		return kit.Label{Style: th.T.Caption, Color: th.R.Fg3, MaxLines: 2}.Layout(gtx, th.Theme, i18n.T("Commit and push stay in the terminal for now."))
+	if c.send.Clicked(gtx) && count > 0 {
+		c.sent = true
+	}
+	// the labelled button where the foot has room for it, the icon alone where it has not
+	labelled := o.SendComments && width >= gtx.Dp(330)
+	terminal := func(gtx layout.Context) layout.Dimensions {
+		if labelled {
+			c.openTerm.Icon, c.openTerm.Kind, c.openTerm.Small = look.Icon.Terminal, kit.PlaqueQuiet, true
+			c.openTerm.Label = i18n.T("Open in terminal")
+			return c.openTerm.Layout(gtx, th.Theme)
+		}
+		c.terminal.Icon, c.terminal.Kind, c.terminal.Small = look.Icon.Terminal, kit.PlaqueQuiet, true
+		c.terminal.Description = i18n.T("Open in terminal")
+		return c.terminal.Layout(gtx, th.Theme)
+	}
+	buttonCall, buttonDims := measure(gtx, terminal)
+	rest := max(0, width-pad-buttonDims.Size.X-gtx.Dp(th.Sp.S2)-gtx.Dp(th.Sp.S1))
+	var lead layout.Widget
+	switch {
+	case o.SendComments && count > 0:
+		lead = func(gtx layout.Context) layout.Dimensions {
+			c.send.Kind, c.send.Small, c.send.Icon, c.send.Label = kit.PlaqueGold, true, look.Icon.Send, commentsWords(count)
+			return c.send.Layout(gtx, th.Theme)
+		}
+	case o.SendComments:
+		lead = caption(th, i18n.T("Click a line of the diff to comment on it."))
+	case count > 0:
+		lead = caption(th, commentsHeld(count))
+	default:
+		lead = caption(th, i18n.T("Commit and push stay in the terminal for now."))
+	}
+	leadCall, leadDims := measure(gtx, func(gtx layout.Context) layout.Dimensions {
+		gtx.Constraints.Max.X = rest
+		return lead(gtx)
 	})
-	height := max(gtx.Dp(headHeight), max(textDims.Size.Y, buttonDims.Size.Y)+2*gtx.Dp(th.Sp.S2))
-	place(gtx, image.Pt(pad, (height-textDims.Size.Y)/2), textCall)
+	height := max(gtx.Dp(headHeight), max(leadDims.Size.Y, buttonDims.Size.Y)+2*gtx.Dp(th.Sp.S2))
+	place(gtx, image.Pt(pad, (height-leadDims.Size.Y)/2), leadCall)
 	place(gtx, image.Pt(width-buttonDims.Size.X-gtx.Dp(th.Sp.S1), (height-buttonDims.Size.Y)/2), buttonCall)
 	return layout.Dimensions{Size: image.Pt(width, height)}
 }
@@ -476,7 +529,7 @@ func pathLabel(gtx layout.Context, th *look.Theme, file string, titleInk, quietI
 		return kit.Label{Style: th.T.Label, Color: titleInk, MaxLines: 1}.Layout(gtx, th.Theme, name)
 	})
 	room := gtx.Constraints.Max.X - nameDims.Size.X
-	if dir == "" || room < gtx.Dp(24) {
+	if dir == "" || room < gtx.Dp(64) {
 		place(gtx, image.Point{}, nameCall)
 		return nameDims
 	}
@@ -527,7 +580,12 @@ func (c *Changes) layoutDiff(gtx layout.Context, e *env.Env) layout.Dimensions {
 		case c.diff.Files[0].Binary:
 			return layout.UniformInset(th.Sp.S4).Layout(gtx, kit.Text(th.Theme, th.T.Body, th.R.Fg2, i18n.T("A binary file; its lines are not shown.")))
 		}
-		return c.view.Layout(gtx, th, c.diff, diffview.Options{Headless: true, Overlays: e.Overlays})
+		dims := c.view.Layout(gtx, th, c.diff, diffview.Options{
+			Headless: true, Overlays: e.Overlays,
+			Comments: Book.pins(c.path), Commentable: true, KeepOnly: true,
+		})
+		c.takeComments(gtx)
+		return dims
 	})
 	return layout.Dimensions{Size: size}
 }
@@ -538,4 +596,34 @@ func (c *Changes) layoutNone(gtx layout.Context, e *env.Env) layout.Dimensions {
 		body = i18n.Tf("This checkout has nothing %s lacks.", c.base)
 	}
 	return kit.Empty{Icon: look.Icon.Diff, Title: i18n.T("No changes"), Body: body}.Layout(gtx, e.Theme.Theme)
+}
+
+// takeComments keeps the comments the reader wrote on the diff this frame
+// and drops the ones they took away.
+func (c *Changes) takeComments(gtx layout.Context) {
+	actions := c.view.Actions()
+	for _, action := range actions {
+		switch action.Kind {
+		case diffview.ActComment:
+			Book.Add(c.path, action.Path, action.Line, action.Side, action.Text)
+		case diffview.ActDelete:
+			Book.Remove(c.path, action.ID)
+		}
+	}
+	if len(actions) > 0 {
+		gtx.Execute(op.InvalidateCmd{})
+	}
+}
+
+func commentsHeld(n int) string {
+	if n == 1 {
+		return i18n.T("1 comment on these changes, kept for the chat.")
+	}
+	return i18n.Tf("%d comments on these changes, kept for the chat.", n)
+}
+
+func caption(th *look.Theme, value string) layout.Widget {
+	return func(gtx layout.Context) layout.Dimensions {
+		return kit.Label{Style: th.T.Caption, Color: th.R.Fg3, MaxLines: 2}.Layout(gtx, th.Theme, value)
+	}
 }

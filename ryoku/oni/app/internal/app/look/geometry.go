@@ -74,17 +74,27 @@ func ReadingColumn(gtx layout.Context, class Class, child layout.Widget) layout.
 		})
 }
 
-// Centred stands child in the middle of the pane, at most width wide and
-// inset from the sides by the size class.
+// ColumnInset is how far a page's column stands in from the pane's side: as
+// far as the head above it, so the two share one left edge.
+func ColumnInset(gtx layout.Context, class Class) int {
+	if gtx.Constraints.Max.X >= gtx.Dp(600) {
+		return gtx.Dp(PlaceBarInset)
+	}
+	return gtx.Dp(ContentInset(class))
+}
+
+// Centred stands child in a column at most width wide, beginning where the
+// page's head begins; a header given the same width as its Cap ends where
+// the column does.
 func Centred(gtx layout.Context, class Class, width unit.Dp, child layout.Widget) layout.Dimensions {
-	inset := gtx.Dp(ContentInset(class))
+	inset := ColumnInset(gtx, class)
 	inner := min(gtx.Constraints.Max.X-2*inset, gtx.Dp(width))
 	if inner <= 0 {
 		return layout.Dimensions{Size: gtx.Constraints.Min}
 	}
 	column := gtx
 	column.Constraints = layout.Constraints{Min: image.Pt(inner, 0), Max: image.Pt(inner, gtx.Constraints.Max.Y)}
-	offset := op.Offset(image.Pt((gtx.Constraints.Max.X-inner)/2, 0)).Push(gtx.Ops)
+	offset := op.Offset(image.Pt(inset, 0)).Push(gtx.Ops)
 	dimensions := child(column)
 	offset.Pop()
 	return layout.Dimensions{Size: image.Pt(gtx.Constraints.Max.X, dimensions.Size.Y)}

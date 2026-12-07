@@ -57,7 +57,7 @@ func (h *historyView) layout(gtx layout.Context, e *env.Env, p *pageState) layou
 	size := gtx.Constraints.Max
 	bar := gtx.Dp(changesBar)
 	look.Place(gtx, image.Rect(0, 0, size.X, bar), func(gtx layout.Context) layout.Dimensions {
-		return look.MiddleLeft(gtx, gtx.Dp(th.Sp.S3), bar, func(gtx layout.Context) layout.Dimensions {
+		return look.MiddleLeft(gtx, gutter(gtx, th), bar, func(gtx layout.Context) layout.Dimensions {
 			return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
 				layout.Rigid(func(gtx layout.Context) layout.Dimensions {
 					return checkoutSelect(gtx, e, p, &h.checkout, TabHistory, worktree)

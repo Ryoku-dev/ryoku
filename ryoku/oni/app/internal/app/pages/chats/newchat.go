@@ -34,6 +34,8 @@ type newChat struct {
 	starting                    bool
 	// the switch that makes the next chat temporary, on the head's far side
 	tempSwitch kit.IconPlaque
+	// the line that says nothing can answer, with the step that fixes it
+	ready readiness
 }
 
 type harnessChoice struct {
@@ -166,6 +168,13 @@ func (n *newChat) layout(gtx layout.Context, e *env.Env, p *Page) layout.Dimensi
 		layout.Rigid(layout.Spacer{Height: th.Sp.S5}.Layout),
 		layout.Rigid(func(gtx layout.Context) layout.Dimensions { return n.layoutSentence(gtx, e, p) }),
 		layout.Rigid(layout.Spacer{Height: th.Sp.S4}.Layout),
+		layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+			dims := n.ready.layout(gtx, e)
+			if dims.Size.Y > 0 {
+				dims.Size.Y += gtx.Dp(th.Sp.S4)
+			}
+			return dims
+		}),
 		layout.Rigid(func(gtx layout.Context) layout.Dimensions { return p.layoutComposer(gtx, e, nil) }),
 		layout.Rigid(layout.Spacer{Height: th.Sp.S4}.Layout),
 		layout.Rigid(func(gtx layout.Context) layout.Dimensions {

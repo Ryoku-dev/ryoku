@@ -13,7 +13,7 @@ func TestAProposedTeamIsMadeFromItsInboxCard(t *testing.T) {
 	stage := newStage(t, image.Pt(1440, 3000))
 	stage.open("inbox")
 	stage.click("Create the team Translations")
-	for _, name := range []string{"Polish provider cards", "Translator", "Monday catalogue pass", "DEEPL_API_KEY", "Not now"} {
+	for _, name := range []string{"Add the Ryotunes strings", "Translator", "Monday catalogue pass", "DEEPL_API_KEY", "Not now"} {
 		if _, ok := stage.named(name); !ok {
 			t.Fatalf("the proposal card does not show %q; on screen: %v", name, stage.names())
 		}

@@ -74,6 +74,7 @@ func (v *dreamView) layoutHeader(gtx layout.Context, e *env.Env, snapshot state.
 		}
 		content.Actions = []look.HeaderAction{action}
 	}
+	v.header.Cap = pageWidth
 	dimensions := v.header.Layout(gtx, e.Theme, e.Overlays, content)
 	if _, ok := v.header.ActionClicked(); ok && !finished(dream) {
 		setPaused(e, dream, !resume)

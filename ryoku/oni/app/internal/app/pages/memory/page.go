@@ -199,6 +199,7 @@ func (p *Page) Content(gtx layout.Context, e *env.Env) layout.Dimensions {
 			if status.Caps.LeavesMachine {
 				content.Facts = []look.HeaderFact{{Text: i18n.T("Leaves this computer"), Kind: look.FactMark}}
 			}
+			p.header.Cap = columnWidth
 			return p.header.Layout(gtx, th, e.Overlays, content)
 		}),
 		layout.Flexed(1, func(gtx layout.Context) layout.Dimensions {

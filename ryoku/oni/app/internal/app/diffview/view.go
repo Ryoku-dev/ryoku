@@ -105,7 +105,7 @@ func (v *View) layout(gtx layout.Context, th *look.Theme, result protocol.DiffRe
 			file := result.Files[item.file]
 			return v.layoutLine(gtx, th, file.Path, item, file.Hunks[item.hunk].Lines[item.line], options)
 		case itemComment:
-			return v.layoutComment(gtx, th, options.Comments[item.comment])
+			return v.layoutComment(gtx, th, options.Comments[item.comment], options)
 		case itemMore:
 			return v.layoutMore(gtx, th, result.Files[item.file].Path, item.hidden)
 		default:
@@ -323,7 +323,7 @@ func (v *View) layoutLine(
 		kit.Fill(gtx, th.Theme, bounds, 0, tint)
 	}
 	call.Add(gtx.Ops)
-	v.drawGutter(gtx, th, control, line, sign, options.Commentable, height)
+	v.drawGutter(gtx, th, control, line, sign, options.Commentable, width, height)
 	dimensions := layout.Dimensions{Size: bounds.Max}
 	if !v.commentFieldMatches(path, line) {
 		return dimensions
@@ -342,7 +342,7 @@ func (v *View) drawGutter(
 	line protocol.DiffLine,
 	sign string,
 	commentable bool,
-	height int,
+	width, height int,
 ) {
 	first := gtx.Sp(th.T.Mono.Line) + gtx.Dp(4)
 	column := gtx.Dp(numberColumn)
@@ -378,19 +378,46 @@ func (v *View) drawGutter(
 	if !commentable {
 		return
 	}
-	look.Place(gtx, image.Rect(0, 0, gtx.Dp(textInset), height), func(gtx layout.Context) layout.Dimensions {
+	look.Place(gtx, image.Rect(0, 0, width, height), func(gtx layout.Context) layout.Dimensions {
 		return control.gutter.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
 			return layout.Dimensions{Size: gtx.Constraints.Max}
 		})
 	})
 }
 
+// lineTint is the ground of an added or a removed line: the role's colour
+// laid on the pane as strongly as the line's text still reads on it, and at
+// least so strongly that the line stands apart from the pane. The rule is
+// the same in every design, so a light design gets the stronger tint its
+// pale pane needs and a dark one the quieter.
+func lineTint(th *look.Theme, role color.NRGBA) color.NRGBA {
+	pane := th.Planes().Pane
+	const (
+		least   = .12
+		most    = .40
+		apart   = 1.34 // contrast the line's ground keeps against the pane
+		reading = 7.0  // contrast the line's text keeps against its ground
+	)
+	chosen := float32(least)
+	for alpha := float32(least); alpha <= most; alpha += .02 {
+		ground := palette.Mix(pane, role, alpha)
+		if palette.ContrastRatio(th.R.Fg, ground) < reading {
+			break
+		}
+		chosen = alpha
+		if palette.ContrastRatio(ground, pane) >= apart {
+			break
+		}
+	}
+	return palette.WithAlpha(role, chosen)
+}
+
 func lineMark(th *look.Theme, kind string) (string, color.NRGBA) {
 	switch kind {
 	case protocol.LineAdd:
-		return "+", palette.WithAlpha(th.R.Jade, .12)
+		return "+", lineTint(th, th.R.Jade)
 	case protocol.LineDel:
-		return "−", palette.WithAlpha(th.R.Jasper, .12)
+		return "−", lineTint(th, th.R.Jasper)
 	default:
 		return "", color.NRGBA{}
 	}
@@ -431,7 +458,7 @@ func (v *View) layoutCommentField(gtx layout.Context, th *look.Theme, path strin
 	})
 }
 
-func (v *View) layoutComment(gtx layout.Context, th *look.Theme, comment protocol.ReviewComment) layout.Dimensions {
+func (v *View) layoutComment(gtx layout.Context, th *look.Theme, comment protocol.ReviewComment, options Options) layout.Dimensions {
 	control := v.comments[comment.ID]
 	if control == nil {
 		control = new(commentControl)
@@ -459,8 +486,12 @@ func (v *View) layoutComment(gtx layout.Context, th *look.Theme, comment protoco
 			return layout.Flex{Axis: layout.Horizontal, Alignment: layout.Middle}.Layout(gtx,
 				layout.Flexed(1, look.Paragraph(th, th.T.Body, ink, comment.Text)),
 				layout.Rigid(layout.Spacer{Width: 8}.Layout),
-				layout.Rigid(func(gtx layout.Context) layout.Dimensions { return control.resolve.Layout(gtx, th.Theme) }),
-				layout.Rigid(layout.Spacer{Width: 4}.Layout),
+				layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+					if options.KeepOnly {
+						return layout.Dimensions{}
+					}
+					return layout.Inset{Right: 4}.Layout(gtx, func(gtx layout.Context) layout.Dimensions { return control.resolve.Layout(gtx, th.Theme) })
+				}),
 				layout.Rigid(func(gtx layout.Context) layout.Dimensions { return control.remove.Layout(gtx, th.Theme) }),
 			)
 		})

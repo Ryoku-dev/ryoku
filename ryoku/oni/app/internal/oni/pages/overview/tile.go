@@ -214,6 +214,15 @@ func (t *tile) content(gtx layout.Context, th *theme.Theme, st standing, size im
 	fact := st.fact
 	if compact && st.brief != "" {
 		fact = st.brief
+	} else if fact != "" && st.brief != "" {
+		// the sentence says it all where it fits, and the few words where it would be cut short
+		_, whole := record(gtx, func(gtx layout.Context) layout.Dimensions {
+			gtx.Constraints.Max.X = 4 * size.X
+			return line(gtx, th, th.T.Detail, factInk, fact)
+		})
+		if whole.Size.X > room {
+			fact = st.brief
+		}
 	}
 	at := pad
 	base := gtx.Sp(th.T.Detail.Line)

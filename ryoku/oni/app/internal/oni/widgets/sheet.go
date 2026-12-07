@@ -12,16 +12,27 @@ import (
 	"github.com/ryoku-dev/ryoku/docs/lithic/library/go/tokens"
 )
 
+// ColumnLimit is the widest a page's column stands when it names no width.
+const ColumnLimit unit.Dp = 1040
+
+// BoardMax is the widest column of the Oni overview: the mockup's, so the
+// chart and its figures keep their proportions.
+const BoardMax unit.Dp = 960
+
 // Column is where a page's content stands in a stage of the given width:
-// inset from the sides, no wider than limit (zero means 1040) and centred
-// when the stage is wider. The window's header aligns its title with it.
+// inset from the sides as far as the window's header, no wider than limit
+// (zero means ColumnLimit) and beginning where the header begins when the
+// stage is wider. The header takes the same width as its Cap.
 func Column(gtx layout.Context, stage int, limit unit.Dp) (x, width int) {
-	side := gtx.Dp(28)
+	side := gtx.Dp(32)
+	if stage < gtx.Dp(600) {
+		side = gtx.Dp(20)
+	}
 	if limit == 0 {
-		limit = 1040
+		limit = ColumnLimit
 	}
 	width = min(gtx.Dp(limit), max(0, stage-2*side))
-	return (stage - width) / 2, width
+	return side, width
 }
 
 // Group is a titled part of a page: its name over its body, with the gap

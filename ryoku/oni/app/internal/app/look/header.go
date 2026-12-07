@@ -8,6 +8,7 @@ import (
 	"gioui.org/op"
 	"gioui.org/op/clip"
 	"gioui.org/op/paint"
+	"gioui.org/unit"
 	"gioui.org/widget"
 
 	"github.com/ryoku-dev/ryoku/docs/lithic/library/go/anim"
@@ -76,6 +77,10 @@ type headerAction struct {
 
 type PaneHeader struct {
 	Preview kit.State
+	// Cap is the width of the column the page under the header keeps, when
+	// it keeps one: on a wide pane the header's actions end where the column
+	// ends, not at the pane's far edge.
+	Cap unit.Dp
 
 	actions  []headerAction
 	links    []kit.Click
@@ -115,9 +120,18 @@ func (header *PaneHeader) Layout(
 	size := image.Pt(gtx.Constraints.Max.X, min(height, gtx.Constraints.Max.Y))
 	gtx.Constraints = layout.Exact(size)
 	// flex aligns to its tallest child, not to its own height, so the row is measured free and centred here
+	// a wide header stands in as far as the place's head above it, so the two read as one edge
+	side := gtx.Dp(21)
+	if size.X >= gtx.Dp(600) {
+		side = gtx.Dp(PlaceBarInset)
+	}
 	row := gtx
-	row.Constraints = layout.Constraints{Max: image.Pt(max(0, size.X-gtx.Dp(21)-gtx.Dp(13)), size.Y)}
-	MiddleLeft(row, gtx.Dp(21), size.Y, func(gtx layout.Context) layout.Dimensions {
+	right := size.X - side
+	if header.Cap > 0 && size.X >= gtx.Dp(600) {
+		right = min(right, side+gtx.Dp(header.Cap))
+	}
+	row.Constraints = layout.Constraints{Max: image.Pt(max(0, right-side), size.Y)}
+	MiddleLeft(row, side, size.Y, func(gtx layout.Context) layout.Dimensions {
 		gtx.Constraints.Min.X = gtx.Constraints.Max.X
 		return layout.Flex{Axis: layout.Horizontal, Alignment: layout.Middle}.Layout(gtx,
 			layout.Flexed(1, func(gtx layout.Context) layout.Dimensions { return header.layoutIdentity(gtx, th, content) }),

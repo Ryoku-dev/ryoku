@@ -34,7 +34,7 @@ type projectHeader struct {
 func (h *projectHeader) layout(gtx layout.Context, e *env.Env, p *pageState, info protocol.ProjectInfo) layout.Dimensions {
 	th := e.Theme
 	size := image.Pt(gtx.Constraints.Max.X, gtx.Dp(headerHeight))
-	pad := gtx.Dp(th.Sp.S4)
+	pad := gutter(gtx, th)
 	h.fresh.Kind, h.fresh.Small, h.fresh.Icon, h.fresh.Label = kit.PlaqueGold, true, look.Icon.Add, i18n.T("New worktree")
 	if p.create.dialog.Open {
 		// the button stands pressed above the scrim while its dialog is out
@@ -50,7 +50,7 @@ func (h *projectHeader) layout(gtx layout.Context, e *env.Env, p *pageState, inf
 	}
 	moreCall, moreDims := measure(gtx, func(gtx layout.Context) layout.Dimensions { return h.more.Layout(gtx, th.Theme) })
 	freshCall, freshDims := measure(freshGtx, func(gtx layout.Context) layout.Dimensions { return h.fresh.Layout(gtx, th.Theme) })
-	moreAt := image.Pt(size.X-gtx.Dp(th.Sp.S3)-moreDims.Size.X, (size.Y-moreDims.Size.Y)/2)
+	moreAt := image.Pt(size.X-pad-moreDims.Size.X, (size.Y-moreDims.Size.Y)/2)
 	freshAt := image.Pt(moreAt.X-gtx.Dp(th.Sp.S2)-freshDims.Size.X, (size.Y-freshDims.Size.Y)/2)
 	if h.fresh.Clicked(gtx) && info.Git {
 		// the button's place in the window, from where the press landed in it

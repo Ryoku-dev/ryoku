@@ -29,6 +29,9 @@ const PlaceBarInset unit.Dp = 32
 // place (Oni's switch). The tabs carry their own sliding blade, so moving
 // between pages is told by the blade and not by a jump.
 type PlaceBar struct {
+	// Cap is the width of the column the page under the head keeps; on a
+	// wide pane what belongs to the whole place stands at the column's end.
+	Cap     unit.Dp
 	tabs    kit.Tabs
 	changed int
 	pending bool
@@ -74,6 +77,9 @@ func (bar *PlaceBar) layout(gtx layout.Context, th *Theme, parent, title string,
 		inset = gtx.Dp(th.Sp.S4)
 	}
 	right := size.X - inset
+	if bar.Cap > 0 && size.X >= gtx.Dp(600) {
+		right = min(right, inset+gtx.Dp(bar.Cap))
+	}
 	if trail != nil {
 		call, dims := measure(gtx, trail)
 		right -= dims.Size.X

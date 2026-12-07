@@ -327,3 +327,12 @@ func checkoutSelect(gtx layout.Context, e *env.Env, p *pageState, selection *loo
 	}
 	return dimensions
 }
+
+// gutter is how far the project's head and the pages under its tabs stand in
+// from the pane's side: as far as the place's head above them.
+func gutter(gtx layout.Context, th *look.Theme) int {
+	if gtx.Constraints.Max.X >= gtx.Dp(600) {
+		return gtx.Dp(look.PlaceBarInset)
+	}
+	return gtx.Dp(th.Sp.S4)
+}

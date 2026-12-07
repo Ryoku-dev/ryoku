@@ -169,6 +169,7 @@ func (p *Page) Content(gtx layout.Context, e *env.Env) layout.Dimensions {
 	items = append(items, func(gtx layout.Context) layout.Dimensions { return layout.Spacer{Height: th.Sp.S6}.Layout(gtx) })
 	return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
 		layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+			p.header.Cap = columnWidth
 			return p.header.Layout(gtx, th, e.Overlays, look.PaneHeaderContent{
 				Title:    i18n.T("Learning"),
 				State:    offState(e),

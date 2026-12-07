@@ -2,6 +2,8 @@ package chats
 
 import (
 	"image"
+	"strings"
+	"unicode/utf8"
 
 	"gioui.org/io/semantic"
 	"gioui.org/layout"
@@ -61,7 +63,7 @@ func (s *strip) layout(gtx layout.Context, e *env.Env, p *Page, width int) {
 	snapshot := p.list.snapshot(e.Snapshot(), p.selected)
 	t := buildTree(snapshot, p.list.folded)
 	y := gtx.Dp(th.Sp.S3)
-	cell := gtx.Dp(40)
+	cell := gtx.Dp(44)
 	x := (width - cell) / 2
 	look.Place(gtx, image.Rect(x, y, x+cell, y+cell), func(gtx layout.Context) layout.Dimensions {
 		s.open.Kind, s.open.Small, s.open.Icon, s.open.Description = kit.PlaqueQuiet, false, iconMenu, i18n.T("Show the chats")
@@ -93,18 +95,43 @@ func (s *strip) layout(gtx layout.Context, e *env.Env, p *Page, width int) {
 				return tip.Layout(gtx, th.Theme, chatTitle(info), func(gtx layout.Context) layout.Dimensions {
 					return click.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
 						semantic.LabelOp(chatTitle(info)).Add(gtx.Ops)
+						bounds := image.Rectangle{Max: image.Pt(cell, cell)}
 						if selected {
-							kit.Fill(gtx, th.Theme, image.Rectangle{Max: image.Pt(cell, cell)}, gtx.Dp(th.Cut.Small), th.R.Container)
+							// the open chat stands on a plate with the accent round it, so it is found at a glance
+							kit.Fill(gtx, th.Theme, bounds, gtx.Dp(th.Cut.Small), th.R.Container)
+							kit.Stroke(gtx, th.Theme, bounds, gtx.Dp(th.Cut.Small), max(2, gtx.Dp(2)), th.R.Gold)
 						}
-						return layout.Center.Layout(layoutExact(gtx, cell), func(gtx layout.Context) layout.Dimensions {
+						dims := layout.Center.Layout(layoutExact(gtx, cell), func(gtx layout.Context) layout.Dimensions {
 							return tile(gtx, th, kind, 32)
 						})
+						initial(gtx, th, chatTitle(info), cell, selected)
+						return dims
 					})
 				})
 			})
 			y += cell + gtx.Dp(th.Sp.S2)
 		}
 	}
+}
+
+// initial is the first letter of a chat's title on a small plate at the foot
+// of its tile, so tiles of one state still tell apart.
+func initial(gtx layout.Context, th *look.Theme, title string, cell int, selected bool) {
+	letter, _ := utf8.DecodeRuneInString(strings.TrimSpace(title))
+	if letter == utf8.RuneError {
+		return
+	}
+	side := gtx.Dp(16)
+	at := image.Rect(cell-side, cell-side, cell, cell)
+	fill, ink := th.R.Stone4, th.R.Fg
+	if selected {
+		fill, ink = th.R.Gold, th.R.OnGold
+	}
+	kit.Fill(gtx, th.Theme, at, gtx.Dp(3), fill)
+	look.Place(gtx, at, func(gtx layout.Context) layout.Dimensions {
+		gtx.Constraints = layout.Exact(at.Size())
+		return layout.Center.Layout(gtx, kit.RawText(th.Theme, th.T.Caption, ink, strings.ToUpper(string(letter))))
+	})
 }
 
 func layoutExact(gtx layout.Context, side int) layout.Context {

@@ -75,6 +75,8 @@ type Input struct {
 type Event struct {
 	Kind int
 	ID   string
+	// Text is the message of an EventSend: the review comments, listed.
+	Text string
 }
 
 // Event kinds.
@@ -83,6 +85,9 @@ const (
 	EventStop
 	EventUnlink
 	EventClose
+	// EventSend asks to send the review comments written on the diff to the
+	// chat as one message; ID is the checkout they belong to.
+	EventSend
 )
 
 // Panel is the right panel; the zero value is ready.
@@ -119,6 +124,9 @@ func (p *Panel) Tab() int { return p.tabs.Selected }
 
 // SetTab shows a tab.
 func (p *Panel) SetTab(tab int) { p.tabs.Selected = tab }
+
+// Sent is told the comments of a checkout went to the chat.
+func (p *Panel) Sent(checkout string) { p.changes.Sent(checkout) }
 
 // Summary is what the Changes tab counted, for the header's Changes button.
 func (p *Panel) Summary() (files, added, removed int, ok bool) { return p.changes.Summary() }
@@ -184,12 +192,15 @@ func (p *Panel) Layout(gtx layout.Context, e *env.Env, in Input) layout.Dimensio
 			if in.Folder == "" {
 				return layout.Center.Layout(gtx, kit.Text(th.Theme, th.T.Caption, th.R.Fg3, i18n.T("This chat works in no folder of a project, so nothing here can change.")))
 			}
-			return p.changes.Layout(gtx, e, in.Folder, workview.ChangesOptions{Stacked: true, Bar: true, Footer: true, Base: in.Base})
+			return p.changes.Layout(gtx, e, in.Folder, workview.ChangesOptions{Stacked: true, Bar: true, Footer: true, SendComments: true, Base: in.Base})
 		}
 		return p.layoutChats(gtx, e, in.Sections)
 	})
 	offset.Pop()
 	area.Pop()
+	if checkout, text, ok := p.changes.TakeSend(); ok {
+		p.events = append(p.events, Event{Kind: EventSend, ID: checkout, Text: text})
+	}
 	if _, changed := p.tabs.Changed(); changed && p.tabs.Selected == TabChanges {
 		p.changes.Shown()
 	}

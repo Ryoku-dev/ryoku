@@ -75,10 +75,6 @@ func (p *Page) Route(sub string) {
 // wideFrom is the column width from which the board sets things side by side.
 const wideFrom = 760
 
-// boardMax is the board's widest column: the mockup's, so the chart and its
-// figures keep their proportions on a wide window.
-const boardMax = 960
-
 // Layout draws the board: what waits for the reader in one line, how Oni,
 // the Gate and Kura stand, the one chart with its four numbers, where the
 // tokens went and what happened last.
@@ -93,7 +89,7 @@ func (p *Page) Layout(gtx layout.Context, env *pages.Env) layout.Dimensions {
 	}
 	p.update(gtx, env, now)
 
-	p.sheet.Max = boardMax
+	p.sheet.Max = widgets.BoardMax
 	_, column := widgets.Column(gtx, gtx.Constraints.Max.X, p.sheet.Max)
 	wide := column >= gtx.Dp(wideFrom)
 	var parts []layout.Widget

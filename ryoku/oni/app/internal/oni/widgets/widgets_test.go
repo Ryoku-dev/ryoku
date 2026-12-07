@@ -228,12 +228,13 @@ func TestReducedMotionShowsTheValueAtOnce(t *testing.T) {
 	}
 }
 
-func TestTheColumnIsInsetCappedAndCentred(t *testing.T) {
+func TestTheColumnBeginsWhereTheHeaderBeginsAndIsCapped(t *testing.T) {
 	gtx := layout.Context{Metric: unit.Metric{PxPerDp: 1, PxPerSp: 1}}
 	for stage, want := range map[int][2]int{
-		1100: {30, 1040}, // the default window: the column fills the pane inside its insets
-		800:  {28, 744},
-		1600: {280, 1040}, // a wide window: the measure holds and stands in the middle
+		1100: {32, 1036}, // the default window: the column fills the pane inside the header's inset
+		800:  {32, 736},
+		1600: {32, 1040}, // a wide window: the measure holds and the column still begins at the header's edge
+		500:  {20, 460},  // a narrow pane keeps the narrow inset
 		40:   {20, 0},
 	} {
 		if x, width := Column(gtx, stage, 0); x != want[0] || width != want[1] {

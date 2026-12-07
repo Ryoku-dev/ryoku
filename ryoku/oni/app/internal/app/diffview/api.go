@@ -53,6 +53,9 @@ type Options struct {
 	// control that opens a comment field on a line.
 	Comments    []protocol.ReviewComment
 	Commentable bool
+	// KeepOnly shows a comment's Delete alone: the comments are the reader's
+	// own notes, taken away or sent, not threads to resolve.
+	KeepOnly bool
 	// FileActions adds stage, unstage and discard controls to file rows;
 	// Staged means the diff shows staged changes (Unstage instead of Stage).
 	FileActions bool

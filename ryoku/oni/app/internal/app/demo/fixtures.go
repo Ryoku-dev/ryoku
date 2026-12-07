@@ -116,7 +116,7 @@ func makeFixtures(features ...string) fixtures {
 	working := protocol.SessionInfo{
 		ID:          "agent-working",
 		Kind:        protocol.KindAgent,
-		Title:       i18n.T("Build the commit graph"),
+		Title:       i18n.T("Draw the octopus merge lanes"),
 		Model:       demoFreeID,
 		Mode:        protocol.ApprovalsReadOnly,
 		Cwd:         demoHyperionRoot,
@@ -139,7 +139,7 @@ func makeFixtures(features ...string) fixtures {
 	done := protocol.SessionInfo{
 		ID:       "agent-done",
 		Kind:     protocol.KindAgent,
-		Title:    i18n.T("Polish provider cards"),
+		Title:    i18n.T("Add the Ryotunes strings"),
 		Model:    demoPaidID,
 		Mode:     protocol.ApprovalsAsk,
 		Cwd:      demoRyotunesRoot,

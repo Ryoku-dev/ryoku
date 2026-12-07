@@ -84,8 +84,9 @@ func (c *changesView) layoutBar(gtx layout.Context, e *env.Env, p *pageState, wo
 		e.OpenTerminal(worktree.Path)
 	}
 	row := gtx
-	row.Constraints = layout.Constraints{Max: image.Pt(gtx.Constraints.Max.X-2*gtx.Dp(th.Sp.S3), height)}
-	look.MiddleLeft(row, gtx.Dp(th.Sp.S3), height, func(gtx layout.Context) layout.Dimensions {
+	side := gutter(gtx, th)
+	row.Constraints = layout.Constraints{Max: image.Pt(gtx.Constraints.Max.X-2*side, height)}
+	look.MiddleLeft(row, side, height, func(gtx layout.Context) layout.Dimensions {
 		gtx.Constraints.Min.X = gtx.Constraints.Max.X
 		return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
 			layout.Rigid(func(gtx layout.Context) layout.Dimensions {

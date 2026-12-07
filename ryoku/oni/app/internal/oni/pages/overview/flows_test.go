@@ -77,14 +77,18 @@ func TestEachPlaqueOpensThePageThatOwnsItsState(t *testing.T) {
 
 func TestThePlaquesSayHowOniStands(t *testing.T) {
 	s := newStage(t, stageOptions{})
+	// the Gate plaque says it whole where the plaque is wide, and in a few words where the sentence would be cut
+	gateTold := func() bool {
+		return s.shows("Kura is locked, so providers that need a key wait.") || s.shows("Keys wait for Kura.")
+	}
 	if said := s.said("Kura"); !strings.Contains(said, "locked") {
 		t.Fatalf("a locked Kura's plaque says %q", said)
 	}
-	if !s.shows("Locked") || !s.shows("Kura is locked, so providers that need a key wait.") {
+	if !s.shows("Locked") || !gateTold() {
 		t.Fatalf("a locked Kura is not told on the Kura and Gate plaques; there is: %s", strings.Join(s.names(), ", "))
 	}
 	s.unlock()
-	if !s.shows("Unlocked") || s.shows("Kura is locked, so providers that need a key wait.") {
+	if !s.shows("Unlocked") || gateTold() {
 		t.Fatalf("an unlocked Kura still reads as locked; there is: %s", strings.Join(s.names(), ", "))
 	}
 	if said, items := s.said("Kura"), s.store.Snapshot().Kura.Items; items == 0 || !strings.Contains(said, grouped(int64(items))+" items") {

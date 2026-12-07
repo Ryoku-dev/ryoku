@@ -40,7 +40,8 @@ type Placement struct {
 	MinWidth unit.Dp
 	Passive  bool
 	Return   any
-	// what holds the keyboard while it is open: nil is the overlay layer, a list with a field names the field
+	// what holds the keyboard while it is open: nil is the overlay layer, a list with a field names the field;
+	// a func() any names it each frame, for a popover whose field changes while it is open
 	Focus any
 	// a slab and hairline around content that brings none, a menu frames itself
 	Frame bool
@@ -201,6 +202,9 @@ func (overlays *Overlays) Layout(gtx layout.Context, th *Theme) {
 		var holder any = &overlays.focus
 		if entry := overlays.entry(top); entry != nil && entry.placement.Focus != nil {
 			holder = entry.placement.Focus
+			if pick, ok := holder.(func() any); ok {
+				holder = pick()
+			}
 		}
 		if !gtx.Focused(holder) {
 			gtx.Execute(key.FocusCmd{Tag: holder})

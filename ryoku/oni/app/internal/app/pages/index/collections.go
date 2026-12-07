@@ -181,7 +181,7 @@ func (p *collectionsPanel) layout(gtx layout.Context, e *env.Env) layout.Dimensi
 				return layout.Dimensions{}
 			}
 			return layout.Inset{Top: th.Sp.S4}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
-				return look.ReadingColumn(gtx, e.Class, func(gtx layout.Context) layout.Dimensions { return p.layoutPicker(gtx, e) })
+				return look.Centred(gtx, e.Class, look.ReadingColumnWidth, func(gtx layout.Context) layout.Dimensions { return p.layoutPicker(gtx, e) })
 			})
 		}),
 		layout.Flexed(1, func(gtx layout.Context) layout.Dimensions {
@@ -194,7 +194,7 @@ func (p *collectionsPanel) layout(gtx layout.Context, e *env.Env) layout.Dimensi
 			}
 			return layout.Inset{Top: th.Sp.S4}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
 				return p.scroll.Layout(gtx, th, count, func(gtx layout.Context, index int) layout.Dimensions {
-					return look.ReadingColumn(gtx, e.Class, func(gtx layout.Context) layout.Dimensions {
+					return look.Centred(gtx, e.Class, look.ReadingColumnWidth, func(gtx layout.Context) layout.Dimensions {
 						if index == len(p.items) {
 							p.more.Kind, p.more.Small, p.more.Busy = kit.PlaqueQuiet, true, p.paging
 							p.more.Label = i18n.Tf("Show more, %d of %d shown", len(p.items), p.total)
@@ -231,6 +231,7 @@ func (p *collectionsPanel) layoutHeader(gtx layout.Context, e *env.Env, name str
 			{Icon: look.Icon.Index, Label: i18n.T("Back to folders")},
 		},
 	}
+	p.header.Cap = look.ReadingColumnWidth
 	dimensions := p.header.Layout(gtx, e.Theme, e.Overlays, content)
 	if action, clicked := p.header.ActionClicked(); clicked {
 		if action == 0 {

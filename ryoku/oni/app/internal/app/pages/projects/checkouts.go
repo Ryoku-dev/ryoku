@@ -9,6 +9,7 @@ import (
 	"gioui.org/op"
 	"gioui.org/op/clip"
 	"gioui.org/op/paint"
+	"gioui.org/unit"
 	"gioui.org/widget"
 
 	"github.com/ryoku-dev/ryoku/docs/lithic/library/go/anim"
@@ -29,7 +30,6 @@ const (
 	cardPad    = 14
 	cardTile   = 32
 	cardGap    = 8
-	cardWidth  = 880
 )
 
 // checkoutsView is one card per checkout of the project: where it is, its
@@ -141,9 +141,9 @@ func (v *checkoutsView) layout(gtx layout.Context, e *env.Env, p *pageState) lay
 	}
 	count := len(items) + 1
 	v.list.Gap = gtx.Dp(cardGap)
-	return layout.Inset{Top: th.Sp.S3, Left: th.Sp.S3, Right: th.Sp.S3}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
+	side := unit.Dp(float32(gutter(gtx, th)) / gtx.Metric.PxPerDp)
+	return layout.Inset{Top: th.Sp.S3, Left: side, Right: side}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
 		return v.list.Layout(gtx, th, count, func(gtx layout.Context, index int) layout.Dimensions {
-			gtx.Constraints.Max.X = min(gtx.Constraints.Max.X, gtx.Dp(cardWidth))
 			if index == len(items) {
 				return v.layoutFoot(gtx, th, safe, base)
 			}

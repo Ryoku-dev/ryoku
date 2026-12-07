@@ -188,6 +188,8 @@ func (p *Page) Panel(gtx layout.Context, e *env.Env) layout.Dimensions {
 			p.links.remove(info.ID, event.ID)
 		case chatpanel.EventClose:
 			e.TogglePanel()
+		case chatpanel.EventSend:
+			p.sendComments(e, info.ID, event)
 		}
 	}
 	return dims
@@ -337,4 +339,17 @@ func (p *Page) forget(e *env.Env, id string, then func()) {
 			then()
 		})
 	})
+}
+
+// sendComments gives the chat the review comments written on its diff as one
+// message, the way a typed prompt goes: queued while a turn runs.
+func (p *Page) sendComments(e *env.Env, id string, event chatpanel.Event) {
+	attached, open := e.Snapshot().Attached[id]
+	if !open {
+		e.Notify(i18n.T("Open the chat before sending comments to it."))
+		return
+	}
+	busy := attached.Model.Busy() && !onlyAsked(attached.Model)
+	e.Submit(id, busy, chat.Submission{Text: event.Text})
+	p.panel.Sent(event.ID)
 }

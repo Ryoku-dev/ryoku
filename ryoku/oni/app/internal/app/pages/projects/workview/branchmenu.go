@@ -63,18 +63,21 @@ type BranchMenu struct {
 	refusal  string
 	working  bool
 
-	find      kit.Search
-	scroll    look.Scroller
-	rows      map[string]*kit.Click
-	moves     map[string]*kit.Click
-	openChat  kit.Plaque
-	newBranch kit.Plaque
-	terminal  kit.IconPlaque
-	name      kit.TextField
-	create    kit.Plaque
-	naming    bool
-	grow      anim.Spring
-	focused   bool
+	find   kit.Search
+	scroll look.Scroller
+	// the block above the branches, when the window leaves it too little room
+	headScroll look.Scroller
+	rows       map[string]*kit.Click
+	moves      map[string]*kit.Click
+	openChat   kit.Plaque
+	newBranch  kit.Plaque
+	terminal   kit.IconPlaque
+	name       kit.TextField
+	create     kit.Plaque
+	naming     bool
+	focusName  bool
+	grow       anim.Spring
+	focused    bool
 }
 
 // Open shows the menu for checkout below anchor, a rectangle in window
@@ -85,9 +88,17 @@ func (m *BranchMenu) Open(e *env.Env, anchor image.Rectangle, checkout protocol.
 	m.name.SetText("")
 	m.grow.Snap(0)
 	m.load(e)
-	e.Overlays.Open(m, anchor, look.Placement{Width: menuWidth, Frame: true, Focus: &m.find.Editor}, func(gtx layout.Context) layout.Dimensions {
+	e.Overlays.Open(m, anchor, look.Placement{Width: menuWidth, Frame: true, Focus: m.keyboard}, func(gtx layout.Context) layout.Dimensions {
 		return m.layout(gtx, e)
 	})
+}
+
+// the keyboard belongs to the find field, and to the name of a new branch while that is being written
+func (m *BranchMenu) keyboard() any {
+	if m.naming {
+		return &m.name.Editor
+	}
+	return &m.find.Editor
 }
 
 // IsOpen reports whether the menu is up.
@@ -174,37 +185,99 @@ func (m *BranchMenu) layout(gtx layout.Context, e *env.Env) layout.Dimensions {
 		m.focused = true
 		m.find.Focus(gtx)
 	}
-	gtx.Constraints.Min.X = gtx.Constraints.Max.X
-	children := []layout.FlexChild{
-		layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-			title := i18n.Tf("Switch branch in %s", m.checkout.Name)
-			return layout.Inset{Left: th.Sp.S3, Right: th.Sp.S3, Top: th.Sp.S3, Bottom: th.Sp.S2}.Layout(gtx,
-				kit.Text(th.Theme, th.T.Group, th.R.Fg3, strings.ToUpper(title)))
-		}),
+	width, room := gtx.Constraints.Max.X, gtx.Constraints.Max.Y
+	// every part is laid out once, whole, so the menu knows what it needs and
+	// the window decides what it gets
+	part := func(w layout.Widget) (op.CallOp, image.Point) {
+		gtx := gtx
+		gtx.Constraints = layout.Constraints{Min: image.Pt(width, 0), Max: image.Pt(width, room)}
+		record := op.Record(gtx.Ops)
+		dims := w(gtx)
+		return record.Stop(), dims.Size
 	}
+	var head []layout.Widget
+	head = append(head, func(gtx layout.Context) layout.Dimensions {
+		title := i18n.Tf("Switch branch in %s", m.checkout.Name)
+		return layout.Inset{Left: th.Sp.S3, Right: th.Sp.S3, Top: th.Sp.S3, Bottom: th.Sp.S2}.Layout(gtx,
+			kit.Text(th.Theme, th.T.Group, th.R.Fg3, strings.ToUpper(title)))
+	})
 	if m.Checkouts != nil {
-		children = append(children,
-			layout.Rigid(func(gtx layout.Context) layout.Dimensions { return m.layoutHere(gtx, e) }),
-			layout.Rigid(func(gtx layout.Context) layout.Dimensions { return m.layoutCheckouts(gtx, e) }),
+		head = append(head,
+			func(gtx layout.Context) layout.Dimensions { return m.layoutHere(gtx, e) },
+			func(gtx layout.Context) layout.Dimensions { return m.layoutCheckouts(gtx, e) },
 		)
 	}
-	if banner := m.banner(e); banner != nil {
-		children = append(children, layout.Rigid(banner))
+	headCalls, headSizes, headHeight := make([]op.CallOp, len(head)), make([]image.Point, len(head)), 0
+	for index, w := range head {
+		headCalls[index], headSizes[index] = part(w)
+		headHeight += headSizes[index].Y
 	}
-	children = append(children,
-		layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-			m.find.Placeholder = i18n.T("Find a branch")
-			return layout.Inset{Left: th.Sp.S2, Right: th.Sp.S2, Bottom: th.Sp.S1}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
-				return m.find.Layout(gtx, th.Theme)
-			})
-		}),
-		layout.Rigid(func(gtx layout.Context) layout.Dimensions { return m.layoutBranches(gtx, e) }),
-		layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-			return look.Rule(gtx, th)
-		}),
-		layout.Rigid(func(gtx layout.Context) layout.Dimensions { return m.layoutFoot(gtx, e) }),
-	)
-	return layout.Flex{Axis: layout.Vertical}.Layout(gtx, children...)
+	// the refusal of the moment stands outside the block that scrolls, so a short window never cuts it
+	var bannerCall op.CallOp
+	var bannerSize image.Point
+	if banner := m.banner(e); banner != nil {
+		bannerCall, bannerSize = part(banner)
+	}
+	findCall, findSize := part(func(gtx layout.Context) layout.Dimensions {
+		m.find.Placeholder = i18n.T("Find a branch")
+		return layout.Inset{Left: th.Sp.S2, Right: th.Sp.S2, Bottom: th.Sp.S1}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
+			return m.find.Layout(gtx, th.Theme)
+		})
+	})
+	ruleCall, ruleSize := part(func(gtx layout.Context) layout.Dimensions { return look.Rule(gtx, th) })
+	footCall, footSize := part(func(gtx layout.Context) layout.Dimensions { return m.layoutFoot(gtx, e) })
+
+	// the branches take the room that is left, down to two rows; below that
+	// the block above them scrolls instead, so the foot never leaves the window
+	row := gtx.Dp(menuRow)
+	refs := m.visible()
+	want, least := row, row
+	if len(refs) > 0 && !(m.loading && len(m.branches) == 0) {
+		want, least = min(len(refs), menuListUp)*row, min(len(refs), 2)*row
+	}
+	left := room - bannerSize.Y - findSize.Y - ruleSize.Y - footSize.Y
+	listHeight := min(want, max(least, left-headHeight))
+	headRoom := min(headHeight, max(0, left-listHeight))
+
+	y := 0
+	if headRoom >= headHeight {
+		for index, call := range headCalls {
+			place(gtx, image.Pt(0, y), call)
+			y += headSizes[index].Y
+		}
+	} else {
+		view := gtx
+		view.Constraints = layout.Exact(image.Pt(width, headRoom))
+		area := clip.Rect(image.Rect(0, 0, width, headRoom)).Push(gtx.Ops)
+		offset := op.Offset(image.Pt(0, y)).Push(gtx.Ops)
+		m.headScroll.Layout(view, th, len(headCalls), func(gtx layout.Context, index int) layout.Dimensions {
+			headCalls[index].Add(gtx.Ops)
+			return layout.Dimensions{Size: headSizes[index]}
+		})
+		offset.Pop()
+		area.Pop()
+		y += headRoom
+	}
+	if bannerSize.Y > 0 {
+		place(gtx, image.Pt(0, y), bannerCall)
+		y += bannerSize.Y
+	}
+	place(gtx, image.Pt(0, y), findCall)
+	y += findSize.Y
+	list := gtx
+	list.Constraints = layout.Constraints{Min: image.Pt(width, 0), Max: image.Pt(width, listHeight)}
+	listCall, listSize := func() (op.CallOp, image.Point) {
+		record := op.Record(list.Ops)
+		dims := m.layoutBranches(list, e, refs)
+		return record.Stop(), dims.Size
+	}()
+	place(gtx, image.Pt(0, y), listCall)
+	y += listSize.Y
+	place(gtx, image.Pt(0, y), ruleCall)
+	y += ruleSize.Y
+	place(gtx, image.Pt(0, y), footCall)
+	y += footSize.Y
+	return layout.Dimensions{Size: image.Pt(width, y)}
 }
 
 // the refusal of the moment: a chat at work here, or what Git said
@@ -254,9 +327,8 @@ func (m *BranchMenu) banner(e *env.Env) layout.Widget {
 	}
 }
 
-func (m *BranchMenu) layoutBranches(gtx layout.Context, e *env.Env) layout.Dimensions {
+func (m *BranchMenu) layoutBranches(gtx layout.Context, e *env.Env, refs []protocol.GitRef) layout.Dimensions {
 	th := e.Theme
-	refs := m.visible()
 	row := gtx.Dp(menuRow)
 	if m.loading && len(m.branches) == 0 {
 		return layout.Inset{Left: th.Sp.S3, Top: th.Sp.S2, Bottom: th.Sp.S3}.Layout(gtx,
@@ -266,7 +338,7 @@ func (m *BranchMenu) layoutBranches(gtx layout.Context, e *env.Env) layout.Dimen
 		return layout.Inset{Left: th.Sp.S3, Top: th.Sp.S2, Bottom: th.Sp.S3}.Layout(gtx,
 			kit.Text(th.Theme, th.T.Caption, th.R.Fg3, i18n.T("No branch has that in its name.")))
 	}
-	height := min(len(refs), menuListUp) * row
+	height := min(min(len(refs), menuListUp)*row, gtx.Constraints.Max.Y)
 	gtx.Constraints = layout.Exact(image.Pt(gtx.Constraints.Max.X, height))
 	return m.scroll.Layout(gtx, th, len(refs), func(gtx layout.Context, index int) layout.Dimensions {
 		return m.layoutBranch(gtx, e, refs[index])
@@ -387,9 +459,6 @@ func (m *BranchMenu) layoutFoot(gtx layout.Context, e *env.Env) layout.Dimension
 	th := e.Theme
 	if m.newBranch.Clicked(gtx) {
 		m.naming = !m.naming
-		if m.naming {
-			m.name.Focus(gtx)
-		}
 	}
 	m.terminal.Icon, m.terminal.Kind, m.terminal.Small = look.Icon.Terminal, kit.PlaqueQuiet, true
 	m.terminal.Description = i18n.T("Open in terminal")

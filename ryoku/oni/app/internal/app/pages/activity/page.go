@@ -60,6 +60,7 @@ func (p *Page) Content(gtx layout.Context, e *env.Env) layout.Dimensions {
 				State:    stateSentence(gtx.Now, p.ledger.entries),
 				Scrolled: p.scroll.Position.First > 0 || p.scroll.Position.Offset > 0,
 			}
+			p.header.Cap = columnWidth
 			return p.header.Layout(gtx, e.Theme, e.Overlays, content)
 		}),
 		layout.Rigid(func(gtx layout.Context) layout.Dimensions {

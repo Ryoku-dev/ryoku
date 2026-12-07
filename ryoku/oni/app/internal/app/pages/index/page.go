@@ -244,6 +244,7 @@ func (p *Page) layoutHeader(gtx layout.Context, e *env.Env) layout.Dimensions {
 	if e.Feature("collections") {
 		content.Actions = []look.HeaderAction{{Icon: look.Icon.Quote, Description: i18n.T("Collections")}}
 	}
+	p.header.Cap = look.ReadingColumnWidth
 	dimensions := p.header.Layout(gtx, e.Theme, e.Overlays, content)
 	if _, clicked := p.header.ActionClicked(); clicked && e.Feature("collections") {
 		p.collections.selected = "saved"
@@ -277,14 +278,14 @@ func (p *Page) layoutBody(gtx layout.Context, e *env.Env, info protocol.IndexInf
 	return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
 		layout.Rigid(func(gtx layout.Context) layout.Dimensions {
 			return layout.Inset{Top: th.Sp.S5}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
-				return look.ReadingColumn(gtx, e.Class, func(gtx layout.Context) layout.Dimensions {
+				return look.Centred(gtx, e.Class, look.ReadingColumnWidth, func(gtx layout.Context) layout.Dimensions {
 					return p.layoutSearch(gtx, e, info)
 				})
 			})
 		}),
 		layout.Flexed(1, func(gtx layout.Context) layout.Dimensions {
 			return p.scroll.Layout(gtx, th, len(items), func(gtx layout.Context, index int) layout.Dimensions {
-				return look.ReadingColumn(gtx, e.Class, items[index])
+				return look.Centred(gtx, e.Class, look.ReadingColumnWidth, items[index])
 			})
 		}),
 	)

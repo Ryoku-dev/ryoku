@@ -8,7 +8,7 @@ import (
 	"ryoku-i18n"
 
 	"ryoku/oni/app/internal/app/env"
-	agentpage "ryoku/oni/app/internal/app/pages/agent"
+	"ryoku/oni/app/internal/app/pages/screenui"
 	"ryoku/oni/app/internal/app/pages/teamsui"
 	"ryoku/oni/app/internal/app/state"
 	"ryoku/oni/app/internal/protocol"
@@ -17,7 +17,7 @@ import (
 // the member's own screen at the top of a task's details: watched, taken with Take
 // control, and while the user drives it a strip that hands it back to the member
 type taskScreen struct {
-	view       agentpage.ScreenView
+	view       screenui.ScreenView
 	take, back kit.Plaque
 }
 

@@ -10,7 +10,7 @@ import (
 	"ryoku/oni/app/internal/protocol"
 )
 
-// the team an agent proposed while it polished the provider cards, with a Kura key it will ask for
+// the team an agent proposed while it added strings to the provider cards, with a Kura key it will ask for
 func demoProposal() protocol.TeamProposeParams {
 	translator := i18n.T("Translator")
 	return protocol.TeamProposeParams{
