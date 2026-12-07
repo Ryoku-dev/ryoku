@@ -2,6 +2,7 @@ package main
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -212,6 +213,9 @@ func storeBinds(store map[string]any) (map[string]string, []string, []wm.Unhonor
 
 func readStore(path string) (map[string]any, error) {
 	body, err := os.ReadFile(path)
+	if errors.Is(err, os.ErrNotExist) {
+		return map[string]any{}, nil
+	}
 	if err != nil {
 		return nil, err
 	}

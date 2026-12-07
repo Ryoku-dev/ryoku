@@ -17,12 +17,12 @@ const dialTimeout = 200 * time.Millisecond
 
 // The liveness probe is a real connection, so resolving the socket per call
 // doubled the compositor's accept load and cost a watch stream nine dials to
-// start. It is resolved once per process instead: a one-shot verb lives for one
-// call, and a watch stream's own subscription dies with the compositor anyway.
+// start. Keep the result while requests succeed and invalidate it on transport
+// errors so a later request can find a restarted compositor.
 var (
-	socketOnce  sync.Once
 	socketMemo  string
 	socketKey   string
+	socketReady bool
 	socketMutex sync.Mutex
 )
 
@@ -31,11 +31,25 @@ func socketPath() string {
 	defer socketMutex.Unlock()
 	key := os.Getenv("UMBRIEL_SOCKET") + "\x00" + os.Getenv("XDG_RUNTIME_DIR")
 	if socketKey != key {
-		socketOnce = sync.Once{}
 		socketKey = key
+		socketMemo = ""
+		socketReady = false
 	}
-	socketOnce.Do(func() { socketMemo = resolveSocket() })
+	if !socketReady {
+		socketMemo = resolveSocket()
+		socketReady = true
+	}
 	return socketMemo
+}
+
+func invalidateSocketPath(path string) {
+	key := os.Getenv("UMBRIEL_SOCKET") + "\x00" + os.Getenv("XDG_RUNTIME_DIR")
+	socketMutex.Lock()
+	defer socketMutex.Unlock()
+	if socketKey == key && socketReady && socketMemo == path {
+		socketMemo = ""
+		socketReady = false
+	}
 }
 
 // resolveSocket prefers the session's own handle, falls back to the newest live
@@ -98,6 +112,7 @@ func alive(path string) bool {
 func instanceHandle() string {
 	path := socketPath()
 	if !alive(path) {
+		invalidateSocketPath(path)
 		return ""
 	}
 	return path
@@ -117,10 +132,12 @@ func sendRequest(req any) (json.RawMessage, error) {
 	}
 	path := socketPath()
 	if path == "" {
+		invalidateSocketPath(path)
 		return nil, fmt.Errorf("umbriel %s: no socket", body)
 	}
 	conn, err := net.Dial("unix", path)
 	if err != nil {
+		invalidateSocketPath(path)
 		return nil, fmt.Errorf("umbriel %s: %w", body, err)
 	}
 	defer conn.Close()
@@ -128,10 +145,12 @@ func sendRequest(req any) (json.RawMessage, error) {
 	// CLI call forever; the Hub has its own timeout, ryoku wm does not.
 	_ = conn.SetDeadline(time.Now().Add(2 * time.Second))
 	if _, err := conn.Write(append(body, '\n')); err != nil {
+		invalidateSocketPath(path)
 		return nil, fmt.Errorf("umbriel %s: %w", body, err)
 	}
 	line, err := bufio.NewReader(conn).ReadBytes('\n')
 	if err != nil {
+		invalidateSocketPath(path)
 		return nil, fmt.Errorf("umbriel %s: %w", body, err)
 	}
 	var r reply
@@ -168,6 +187,7 @@ func action(name string, fields map[string]any) error {
 func subscribe(events []string) (net.Conn, error) {
 	path := socketPath()
 	if path == "" {
+		invalidateSocketPath(path)
 		return nil, fmt.Errorf("umbriel subscribe: no socket")
 	}
 	body, err := json.Marshal(map[string]any{"cmd": "subscribe", "events": events})
@@ -176,9 +196,11 @@ func subscribe(events []string) (net.Conn, error) {
 	}
 	conn, err := net.Dial("unix", path)
 	if err != nil {
+		invalidateSocketPath(path)
 		return nil, err
 	}
 	if _, err := conn.Write(append(body, '\n')); err != nil {
+		invalidateSocketPath(path)
 		_ = conn.Close()
 		return nil, err
 	}
