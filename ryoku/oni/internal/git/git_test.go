@@ -239,6 +239,68 @@ func TestNewWorktreesCopyEnvironmentFilesOnlyWhenAsked(t *testing.T) {
 	}
 }
 
+// A worktree checks out a new branch, an existing one as it is, or a
+// commit with no branch.
+func TestWorktreeModes(t *testing.T) {
+	isolate(t)
+	origin := repo(t)
+	sh(t, origin, "branch", "remote-only")
+	dir := filepath.Join(canon(t.TempDir()), "clone")
+	sh(t, filepath.Dir(dir), "clone", "-q", origin, dir)
+	sh(t, dir, "branch", "topic")
+	first := sh(t, dir, "rev-parse", "HEAD")
+	put(t, filepath.Join(dir, "later.txt"), "later\n")
+	sh(t, dir, "add", "later.txt")
+	sh(t, dir, "commit", "-q", "-m", "later")
+	s := service(t, nil)
+	ctx := t.Context()
+	p := addProject(t, s, dir)
+
+	got, err := s.CreateWorktree(ctx, wire.WorkWorktreeCreateArgs{Project: p.ID, Name: "t", Mode: wire.WorkWorktreeExistingBranch, Branch: "topic"})
+	if err != nil || got.Worktree.Branch != "topic" || got.Worktree.Head != first || got.Worktree.Detached {
+		t.Fatalf("existing branch %+v %v", got, err)
+	}
+	if exists, _ := refExists(ctx, dir, "refs/heads/ryoni/t"); exists {
+		t.Fatal("an existing-branch worktree made a branch of its own")
+	}
+	// A branch checked out elsewhere is refused, naming where.
+	for _, b := range []string{"topic", "main"} {
+		_, err = s.CreateWorktree(ctx, wire.WorkWorktreeCreateArgs{Project: p.ID, Name: "again", Mode: wire.WorkWorktreeExistingBranch, Branch: b})
+		if wire.CodeOf(err) != wire.CodeBusy || !strings.Contains(err.Error(), b+" is checked out in ") {
+			t.Fatalf("%s: %v", b, err)
+		}
+	}
+	if !strings.Contains(err.Error(), dir) {
+		t.Fatalf("the refusal does not name %s: %v", dir, err)
+	}
+	// A remote branch becomes a local one tracking it.
+	got, err = s.CreateWorktree(ctx, wire.WorkWorktreeCreateArgs{Project: p.ID, Name: "r", Mode: wire.WorkWorktreeExistingBranch, Branch: "origin/remote-only"})
+	if err != nil || got.Worktree.Branch != "remote-only" || got.Worktree.Status == nil || got.Worktree.Status.Upstream != "origin/remote-only" {
+		t.Fatalf("remote branch %+v %v", got, err)
+	}
+	// Detached at a base, with no branch.
+	got, err = s.CreateWorktree(ctx, wire.WorkWorktreeCreateArgs{Project: p.ID, Name: "d", Mode: wire.WorkWorktreeDetached, Base: first})
+	if err != nil || !got.Worktree.Detached || got.Worktree.Branch != "" || got.Worktree.Head != first {
+		t.Fatalf("detached %+v %v", got, err)
+	}
+	for _, bad := range []wire.WorkWorktreeCreateArgs{
+		{Project: p.ID, Name: "x", Mode: "copy"},
+		{Project: p.ID, Name: "x", Mode: wire.WorkWorktreeExistingBranch},
+		{Project: p.ID, Name: "x", Mode: wire.WorkWorktreeExistingBranch, Branch: "topic", Base: "main"},
+		{Project: p.ID, Name: "x", Mode: wire.WorkWorktreeExistingBranch, Branch: "nothing"},
+		{Project: p.ID, Name: "x", Mode: wire.WorkWorktreeExistingBranch, Branch: "origin/main"},
+		{Project: p.ID, Name: "x", Mode: wire.WorkWorktreeDetached, Branch: "topic"},
+		{Project: p.ID, Name: "x", Mode: wire.WorkWorktreeDetached, Base: "nothing"},
+	} {
+		if _, err := s.CreateWorktree(ctx, bad); err == nil {
+			t.Fatalf("created %+v", bad)
+		}
+	}
+	if _, err := os.Stat(filepath.Join(canon(s.Worktrees), p.Name, "x")); err == nil {
+		t.Fatal("a refused worktree left its folder")
+	}
+}
+
 func TestRemovingAWorktreeGuardsWorkAndTheMainCheckout(t *testing.T) {
 	isolate(t)
 	dir := repo(t)

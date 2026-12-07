@@ -739,10 +739,15 @@ work inside the Shield; you use the rest to check and switch Oni.
   touches no file). `ryoni work checkouts <project>` lists the main checkout
   and every worktree with its branch, ahead/behind its upstream, changed files
   and the chats working there.
-  `ryoni work new <project> <name> [--branch=B] [--base=REF] [--copy-env]`
-  adds a worktree on a new branch (`ryoni/<name>` by default) under
-  `~/.local/share/ryoku/oni/worktrees/<project>/<name>`; `--copy-env` also
-  copies untracked `.env`, `.env.*` and `.envrc` files. `ryoni work remove
+  `ryoni work new <project> <name> [--mode=M] [--branch=B] [--base=REF]
+  [--copy-env]` adds a worktree under
+  `~/.local/share/ryoku/oni/worktrees/<project>/<name>`: on a new branch
+  (`--mode=new-branch`, the default; `ryoni/<name>` unless `--branch` names
+  one), on an existing branch as it is (`--mode=existing-branch`, refused when
+  another checkout has it, naming that folder; `origin/x` makes a local branch
+  tracking it), or with no branch at `--base` (`--mode=detached`).
+  `--copy-env` also copies untracked `.env`, `.env.*` and `.envrc` files.
+  `ryoni work remove
   <folder> [--force]` removes a worktree and keeps its branch; changes, a lock
   or a chat in it need `--force`, a chat working right now always refuses, and
   the main checkout is never removed.

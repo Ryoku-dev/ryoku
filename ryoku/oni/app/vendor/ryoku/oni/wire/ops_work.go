@@ -149,15 +149,34 @@ type WorkCheckoutsResult struct {
 	Worktrees []WorkCheckout `json:"worktrees"`
 }
 
+// Worktree creation modes.
+const (
+	// WorkWorktreeNewBranch makes a new branch for the worktree; the
+	// default.
+	WorkWorktreeNewBranch = "new-branch"
+	// WorkWorktreeExistingBranch checks out a branch as it is.
+	WorkWorktreeExistingBranch = "existing-branch"
+	// WorkWorktreeDetached checks out a commit with no branch.
+	WorkWorktreeDetached = "detached"
+)
+
 // WorkWorktreeCreateArgs adds a worktree called Name (letters, digits,
-// dot, dash and underscore) to a project, on a new branch: Branch, or
-// ryoni/<name> when empty. Base is where the branch starts, a branch or a
-// commit; empty starts at the main checkout's HEAD. CopyEnv copies the
-// main checkout's untracked environment files (.env, .env.*, .envrc) into
-// the new worktree; nothing else is copied.
+// dot, dash and underscore) to a project. Mode says what it checks out:
+//
+//   - new-branch (the default): a new branch, Branch or ryoni/<name> when
+//     empty, starting at Base (a branch or a commit; empty starts at the
+//     main checkout's HEAD);
+//   - existing-branch: Branch as it is, which no other checkout may have
+//     checked out; a remote-tracking branch (origin/x) makes a local branch
+//     tracking it. Base is not taken;
+//   - detached: Base with no branch. Branch is not taken.
+//
+// CopyEnv copies the main checkout's untracked environment files (.env,
+// .env.*, .envrc) into the new worktree; nothing else is copied.
 type WorkWorktreeCreateArgs struct {
 	Project string `json:"project"`
 	Name    string `json:"name"`
+	Mode    string `json:"mode,omitempty"`
 	Branch  string `json:"branch,omitempty"`
 	Base    string `json:"base,omitempty"`
 	CopyEnv bool   `json:"copyEnv,omitempty"`

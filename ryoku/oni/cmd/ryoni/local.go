@@ -114,7 +114,7 @@ var helpLines = [][2]string{
 	{"work add [folder] [--name=NAME]", "Add the Git repository holding a folder as a project."},
 	{"work forget <project>", "Forget a project; no file is touched."},
 	{"work checkouts <project>", "List a project's checkouts with branch, changes and chats."},
-	{"work new <project> <name> [--branch=B] [--base=REF] [--copy-env]", "Add a worktree on a new branch in Oni's data folder."},
+	{"work new <project> <name> [--mode=M] [--branch=B] [--base=REF] [--copy-env]", "Add a worktree in Oni's data folder: new-branch, existing-branch or detached."},
 	{"work remove <folder> [--force]", "Remove a worktree; its branch stays."},
 	{"work branches [folder] [--project=ID] [--remote] [--query=TEXT]", "List branches, and remote ones when asked."},
 	{"work switch <branch> [--path=FOLDER] [--create]", "Switch a checkout to another branch."},

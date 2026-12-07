@@ -117,7 +117,8 @@ func (s *Service) Checkouts(ctx context.Context, ref wire.WorkProjectRef) (wire.
 // default, a branch.
 var worktreeName = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$`)
 
-// CreateWorktree adds a worktree on a new branch.
+// CreateWorktree adds a worktree on a new branch, an existing one, or
+// detached.
 func (s *Service) CreateWorktree(ctx context.Context, args wire.WorkWorktreeCreateArgs) (wire.WorkWorktreeCreated, error) {
 	if !worktreeName.MatchString(args.Name) || strings.Contains(args.Name, "..") || strings.HasSuffix(args.Name, ".lock") {
 		return wire.WorkWorktreeCreated{}, wire.NewError(wire.CodeInvalid, "A worktree name is up to 64 letters, digits, dots, dashes and underscores, starting with a letter or digit.")
@@ -134,23 +135,7 @@ func (s *Service) CreateWorktree(ctx context.Context, args wire.WorkWorktreeCrea
 	if !isDir(p.Root) {
 		return wire.WorkWorktreeCreated{}, wire.NewError(wire.CodeNotFound, "The project's folder "+p.Root+" is gone.")
 	}
-	branch := args.Branch
-	if branch == "" {
-		branch = wire.WorkBranchPrefix + args.Name
-	}
-	if err := checkBranchName(ctx, p.Root, branch); err != nil {
-		return wire.WorkWorktreeCreated{}, err
-	}
-	if exists, err := refExists(ctx, p.Root, "refs/heads/"+branch); err != nil {
-		return wire.WorkWorktreeCreated{}, failed("read the branches of "+p.Name, err)
-	} else if exists {
-		return wire.WorkWorktreeCreated{}, wire.NewError(wire.CodeInvalid, "A branch called "+branch+" exists already; name another.")
-	}
-	base := args.Base
-	if base == "" {
-		base = "HEAD"
-	}
-	start, err := commitOf(ctx, p.Root, base)
+	add, err := s.addArgs(ctx, p, args)
 	if err != nil {
 		return wire.WorkWorktreeCreated{}, err
 	}
@@ -161,7 +146,7 @@ func (s *Service) CreateWorktree(ctx context.Context, args wire.WorkWorktreeCrea
 	if err := os.MkdirAll(filepath.Dir(folder), 0o700); err != nil {
 		return wire.WorkWorktreeCreated{}, wire.NewError(wire.CodeUnavailable, "Oni could not make the folder "+filepath.Dir(folder)+".")
 	}
-	if _, err := write(ctx, p.Root, "worktree", "add", "--no-track", "-b", branch, folder, start); err != nil {
+	if _, err := write(ctx, p.Root, add(folder)...); err != nil {
 		removeEmpty(filepath.Dir(folder), canon(s.Worktrees))
 		return wire.WorkWorktreeCreated{}, failed("add the worktree "+args.Name, err)
 	}
@@ -181,6 +166,99 @@ func (s *Service) CreateWorktree(ctx context.Context, args wire.WorkWorktreeCrea
 		}
 	}
 	return wire.WorkWorktreeCreated{}, wire.NewError(wire.CodeUnavailable, "Git added the worktree but does not list it.")
+}
+
+// addArgs checks what a new worktree is to check out and returns the git
+// worktree add command for its folder.
+func (s *Service) addArgs(ctx context.Context, p project, args wire.WorkWorktreeCreateArgs) (func(folder string) []string, error) {
+	base := args.Base
+	if base == "" {
+		base = "HEAD"
+	}
+	switch args.Mode {
+	case "", wire.WorkWorktreeNewBranch:
+		branch := args.Branch
+		if branch == "" {
+			branch = wire.WorkBranchPrefix + args.Name
+		}
+		if err := checkBranchName(ctx, p.Root, branch); err != nil {
+			return nil, err
+		}
+		if exists, err := refExists(ctx, p.Root, "refs/heads/"+branch); err != nil {
+			return nil, failed("read the branches of "+p.Name, err)
+		} else if exists {
+			return nil, wire.NewError(wire.CodeInvalid, "A branch called "+branch+" exists already; name another.")
+		}
+		start, err := commitOf(ctx, p.Root, base)
+		if err != nil {
+			return nil, err
+		}
+		return func(folder string) []string {
+			return []string{"worktree", "add", "--no-track", "-b", branch, folder, start}
+		}, nil
+	case wire.WorkWorktreeDetached:
+		if args.Branch != "" {
+			return nil, wire.NewError(wire.CodeInvalid, "A detached worktree has no branch; name where it starts as the base.")
+		}
+		start, err := commitOf(ctx, p.Root, base)
+		if err != nil {
+			return nil, err
+		}
+		return func(folder string) []string {
+			return []string{"worktree", "add", "--detach", folder, start}
+		}, nil
+	case wire.WorkWorktreeExistingBranch:
+	default:
+		return nil, wire.NewError(wire.CodeInvalid, "A worktree is made on a new branch, an existing branch, or detached.")
+	}
+	if args.Base != "" {
+		return nil, wire.NewError(wire.CodeInvalid, "An existing branch is checked out where it is; leave the base empty.")
+	}
+	if args.Branch == "" {
+		return nil, wire.NewError(wire.CodeInvalid, "Name the branch to check out.")
+	}
+	if err := plainRef(args.Branch); err != nil {
+		return nil, err
+	}
+	local, err := refExists(ctx, p.Root, "refs/heads/"+args.Branch)
+	if err != nil {
+		return nil, failed("read the branches of "+p.Name, err)
+	}
+	if local {
+		trees, err := listWorktrees(ctx, p.Root)
+		if err != nil {
+			return nil, failed("list the checkouts of "+p.Name, err)
+		}
+		for _, t := range trees {
+			if t.branch == args.Branch {
+				return nil, wire.NewError(wire.CodeBusy, args.Branch+" is checked out in "+t.path+"; open that checkout instead.")
+			}
+		}
+		branch := args.Branch
+		return func(folder string) []string {
+			return []string{"worktree", "add", folder, branch}
+		}, nil
+	}
+	remote, err := refExists(ctx, p.Root, "refs/remotes/"+args.Branch)
+	if err != nil {
+		return nil, failed("read the branches of "+p.Name, err)
+	}
+	if !remote {
+		return nil, wire.NewError(wire.CodeNotFound, "There is no branch called "+args.Branch+".")
+	}
+	_, name, _ := strings.Cut(args.Branch, "/")
+	if err := checkBranchName(ctx, p.Root, name); err != nil {
+		return nil, err
+	}
+	if exists, err := refExists(ctx, p.Root, "refs/heads/"+name); err != nil {
+		return nil, failed("read the branches of "+p.Name, err)
+	} else if exists {
+		return nil, wire.NewError(wire.CodeInvalid, "A local branch called "+name+" exists already; check out that one instead.")
+	}
+	tracked := args.Branch
+	return func(folder string) []string {
+		return []string{"worktree", "add", "--track", "-b", name, folder, tracked}
+	}, nil
 }
 
 // dirName is a project name made safe as one folder name.

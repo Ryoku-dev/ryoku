@@ -12,7 +12,7 @@ import (
 const (
 	workUsage         = "work projects | add | forget | checkouts | new | remove | branches | switch | status | diff | log"
 	workAddUsage      = "work add [folder] [--name=NAME]"
-	workNewUsage      = "work new <project> <name> [--branch=BRANCH] [--base=REF] [--copy-env]"
+	workNewUsage      = "work new <project> <name> [--mode=new-branch|existing-branch|detached] [--branch=BRANCH] [--base=REF] [--copy-env]"
 	workRemoveUsage   = "work remove <folder> [--force]"
 	workBranchesUsage = "work branches [folder] [--project=ID] [--remote] [--query=TEXT]"
 	workSwitchUsage   = "work switch <branch> [--path=FOLDER] [--create]"
@@ -59,7 +59,7 @@ func workVerb(c *cli, args []string) error {
 		return show[wire.WorkCheckoutsResult](c, wire.SideAdmin, wire.OpWorkCheckouts, wire.WorkProjectRef{Project: rest[0]})
 	case "new":
 		var a wire.WorkWorktreeCreateArgs
-		words, err := workFlags(rest, workNewUsage, map[string]*string{"--branch": &a.Branch, "--base": &a.Base}, map[string]*bool{"--copy-env": &a.CopyEnv})
+		words, err := workFlags(rest, workNewUsage, map[string]*string{"--mode": &a.Mode, "--branch": &a.Branch, "--base": &a.Base}, map[string]*bool{"--copy-env": &a.CopyEnv})
 		if err != nil {
 			return err
 		}
