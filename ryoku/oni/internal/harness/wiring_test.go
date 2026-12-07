@@ -305,7 +305,7 @@ func TestWiringRefusesForeignEntriesAndSymlinks(t *testing.T) {
 
 func TestSecondRecordWithOmpDriverIsWiredLikeOmp(t *testing.T) {
 	home := harnesstest.Home(t)
-	work := Record{ID: "omp-work", Name: "omp work", Command: "omp", Driver: DriverOmp, ACP: true, SkillDir: ".omp-work/agent/skills"}
+	work := Record{ID: "omp-work", Name: "omp work", Command: "omp", Driver: DriverOmp, AcpArgs: []string{"acp"}, SkillDir: ".omp-work/agent/skills"}
 	if _, err := Add(work); err != nil {
 		t.Fatal(err)
 	}
@@ -367,5 +367,42 @@ func TestUnwireAllNeedsOnlyRecordsAndReceipts(t *testing.T) {
 	}
 	if got, _ := os.ReadFile(shellJSON(home)); string(got) != "{broken" {
 		t.Fatal("the unreadable settings were overwritten")
+	}
+}
+
+// Codex's durable profile asks for Codex's own sign-in exactly when its
+// Gate client passes it through, and unwiring still restores every byte.
+func TestCodexProfileFollowsPassthrough(t *testing.T) {
+	python, err := exec.LookPath("python3")
+	if err != nil {
+		t.Skip("python3 is needed to read TOML")
+	}
+	const check = `import tomllib,sys; p=tomllib.load(open(sys.argv[1],"rb"))["model_providers"]["oni"]; print(p["name"], p.get("requires_openai_auth", "absent"))`
+	for _, pass := range []bool{false, true} {
+		home := harnesstest.Home(t)
+		rec := builtin(t, "codex")
+		path := gateFileOf(t, rec, home)
+		g := testGate
+		g.Passthrough = pass
+		if _, err := DriverFor(rec).Wire(rec, home, g); err != nil {
+			t.Fatal(err)
+		}
+		out, err := exec.Command(python, "-c", check, path).CombinedOutput()
+		if err != nil {
+			t.Fatalf("%v\n%s", err, out)
+		}
+		want := "Oni absent"
+		if pass {
+			want = "Oni True"
+		}
+		if got := strings.TrimSpace(string(out)); got != want {
+			t.Fatalf("pass-through %v: provider reads %q, want %q", pass, got, want)
+		}
+		if _, err := DriverFor(rec).Unwire(rec, home); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := os.Stat(path); !os.IsNotExist(err) {
+			t.Fatalf("pass-through %v: unwire left the profile: %v", pass, err)
+		}
 	}
 }

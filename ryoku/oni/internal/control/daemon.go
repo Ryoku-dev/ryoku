@@ -12,6 +12,8 @@ import (
 	"time"
 
 	"ryoku/oni/internal/approve"
+	"ryoku/oni/internal/browser"
+	"ryoku/oni/internal/chat"
 	"ryoku/oni/internal/gate"
 	"ryoku/oni/internal/logbook"
 	"ryoku/oni/internal/paths"
@@ -35,6 +37,8 @@ type daemon struct {
 	gate     *gate.Gate
 	sessions *assist.Sessions
 	keeper   *keeper
+	browser  *browser.Manager
+	chats    *chat.Host
 	link     *link
 	status   *statusBoard
 	servers  []*server
@@ -137,6 +141,11 @@ func (d *daemon) open() error {
 		Presenter: d.link,
 		Settings:  func() bool { return d.settings().FullAccess },
 		Notify:    d.notify,
+		Resolved: func(a wire.Approval, verdict string, answered bool) {
+			if d.chats != nil {
+				d.chats.ApprovalResolved(a, verdict, answered)
+			}
+		},
 	})
 	if err != nil {
 		fmt.Fprintln(d.opts.Log, "onid:", err)
@@ -167,8 +176,27 @@ func (d *daemon) open() error {
 		Gate:           d.harnessDeps().Gate,
 		NewGateSession: d.gate.NewSession,
 		EndGateSession: d.gate.EndSession,
+		Passthrough:    d.passthrough,
 		Ended:          d.sessionEnded,
 		ShieldHide:     func() []string { return d.settings().ShieldHide },
+	})
+	run, err := paths.BrowserRuntime()
+	if err != nil {
+		return err
+	}
+	d.browser = browser.New(browser.Options{
+		Dir:     paths.BrowserData(),
+		Run:     run,
+		Enabled: d.oni.Browser,
+		Log:     d.opts.Log,
+	})
+	d.chats = chat.Open(chat.Options{
+		Sessions: d.sessions,
+		Broker:   d.broker,
+		Scrub:    d.keeper.scrub,
+		Settings: func() settings.Oni { return d.settings() },
+		Log:      d.opts.Log,
+		Changed:  d.status.kick,
 	})
 	d.register()
 	d.link.start()
@@ -245,6 +273,9 @@ func (d *daemon) close() {
 	for _, s := range d.servers {
 		s.close()
 	}
+	if d.chats != nil {
+		d.chats.Close()
+	}
 	if d.sessions != nil {
 		d.sessions.CloseAll()
 	}
@@ -256,6 +287,9 @@ func (d *daemon) close() {
 		if err := d.gate.Close(); err != nil {
 			fmt.Fprintln(d.opts.Log, "onid: could not close the Gate:", err)
 		}
+	}
+	if d.browser != nil {
+		d.browser.Close()
 	}
 	if err := tools.CleanupCaptures(); err != nil {
 		fmt.Fprintln(d.opts.Log, "onid: could not remove the screen captures:", err)
@@ -275,6 +309,9 @@ func (d *daemon) settings() settings.Oni {
 // notify fans one change out to subscribers and keeps the status in step.
 func (d *daemon) notify(topic string, data any) {
 	d.hub.publish(topic, data)
+	if ev, ok := data.(wire.ApprovalsEvent); ok && topic == wire.TopicApprovals && d.chats != nil {
+		d.chats.ApprovalsChanged(ev.Pending)
+	}
 	if topic == wire.TopicUsage {
 		d.publishActivity()
 	}

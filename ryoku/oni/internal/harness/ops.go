@@ -16,7 +16,7 @@ func Register(r opmux.Registrar, deps Deps) {
 			return nil, err
 		}
 		out, err := Harnesses()
-		return out, asWire(err)
+		return out, AsWire(err)
 	})
 	r.Handle(wire.OpHarnessRegister, func(c opmux.Call) (any, error) {
 		var args wire.HarnessRegisterArgs
@@ -25,7 +25,7 @@ func Register(r opmux.Registrar, deps Deps) {
 		}
 		rec, err := Add(Record(args.Record))
 		if err != nil {
-			return nil, asWire(err)
+			return nil, AsWire(err)
 		}
 		return harnessResult(rec.ID)
 	})
@@ -35,7 +35,7 @@ func Register(r opmux.Registrar, deps Deps) {
 			return nil, err
 		}
 		if _, err := Update(args); err != nil {
-			return nil, asWire(err)
+			return nil, AsWire(err)
 		}
 		return harnessResult(args.ID)
 	})
@@ -49,7 +49,7 @@ func Register(r opmux.Registrar, deps Deps) {
 		}
 		id := strings.TrimSpace(args.ID)
 		if err := Select(c.Context(), id, deps); err != nil {
-			return nil, asWire(err)
+			return nil, AsWire(err)
 		}
 		return harnessResult(id)
 	})
@@ -72,7 +72,7 @@ func Register(r opmux.Registrar, deps Deps) {
 		}
 		list, err := Refresh(strings.TrimSpace(args.ID), deps)
 		if err != nil {
-			return nil, asWire(err)
+			return nil, AsWire(err)
 		}
 		return wire.HarnessRefreshResult{Harnesses: list}, nil
 	})
@@ -82,7 +82,7 @@ func Register(r opmux.Registrar, deps Deps) {
 			return nil, err
 		}
 		out, err := models(c.Context(), strings.TrimSpace(args.ID), deps)
-		return out, asWire(err)
+		return out, AsWire(err)
 	})
 	r.Handle(wire.OpHarnessModelSet, func(c opmux.Call) (any, error) {
 		var args wire.HarnessModelSetArgs
@@ -90,7 +90,7 @@ func Register(r opmux.Registrar, deps Deps) {
 			return nil, err
 		}
 		if err := SetSelection(args.ID, Selection{Model: args.Model, Provider: args.Provider, Thinking: args.Thinking}); err != nil {
-			return nil, asWire(err)
+			return nil, AsWire(err)
 		}
 		return harnessResult(args.ID)
 	})
@@ -115,7 +115,7 @@ func idOp(fn func(id string) (any, error)) opmux.Handler {
 		}
 		out, err := fn(strings.TrimSpace(args.ID))
 		if err != nil {
-			return nil, asWire(err)
+			return nil, AsWire(err)
 		}
 		return out, nil
 	}
@@ -124,7 +124,7 @@ func idOp(fn func(id string) (any, error)) opmux.Handler {
 func harnessResult(id string) (any, error) {
 	h, err := Status(id)
 	if err != nil {
-		return nil, asWire(err)
+		return nil, AsWire(err)
 	}
 	return h, nil
 }

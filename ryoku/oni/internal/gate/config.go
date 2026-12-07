@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"ryoku/oni/internal/gate/catalog"
+	"ryoku/oni/internal/gate/local"
 	"ryoku/oni/internal/gate/route"
 	"ryoku/oni/internal/settings"
 	"ryoku/oni/wire"
@@ -25,29 +26,41 @@ type config struct {
 	Port          int    `json:"port"`
 	Savers        string `json:"savers"`
 	StickyMinutes int    `json:"stickyMinutes"`
-	// Providers are the user's settings for built-in, local and custom
-	// providers, by id.
+	// Providers are the person's switch and key item for the providers they
+	// added and the local servers, by id.
 	Providers map[string]providerSetting `json:"providers,omitempty"`
-	// Custom are the providers the user added.
+	// Custom are the providers the person added.
 	Custom []catalog.Provider `json:"custom,omitempty"`
-	// Local are the addresses of the local servers, by provider id, where
-	// they differ from the default.
-	Local      map[string]string `json:"local,omitempty"`
-	Routes     []routeRecord     `json:"routes,omitempty"`
-	Favourites []string          `json:"favourites,omitempty"`
-	Clients    []clientRecord    `json:"clients,omitempty"`
+	// LocalServers are the llama.cpp servers the person listed, in routing
+	// order; null is the defaults, an empty list none.
+	LocalServers []localServer `json:"localServers"`
+	// LegacyLocal is the older {"llamacpp": address} map, read once into
+	// LocalServers and never written.
+	LegacyLocal map[string]string `json:"local,omitempty"`
+	Routes      []routeRecord     `json:"routes,omitempty"`
+	Favourites  []string          `json:"favourites,omitempty"`
+	Clients     []clientRecord    `json:"clients,omitempty"`
+	// Decider is the optional decision model that refines the rules.
+	Decider deciderConfig `json:"decider"`
 }
 
-// providerSetting is what the user chose for one provider.
+// providerSetting is what the person chose for one provider.
 type providerSetting struct {
-	// Enabled is the user's switch. With no choice made a built-in provider
-	// or local server is off, so switching the Gate on sends nothing to a
-	// provider the user did not choose; a custom provider, made by the
-	// user, is on.
+	// Enabled is the person's switch. With no choice made a local server is
+	// off, so switching the Gate on sends nothing to a program the person
+	// did not choose; a custom provider, made by the person, is on.
 	Enabled *bool `json:"enabled,omitempty"`
-	// Key is the Kura item holding the provider's key, once the user named
-	// one.
+	// Key is the Kura item holding the provider's key, once the person
+	// named one.
 	Key string `json:"key,omitempty"`
+}
+
+// localServer is one llama.cpp server the person listed.
+type localServer struct {
+	ID      string `json:"id"`
+	Address string `json:"address"`
+	// Settings are the person's choices for its models, by model id.
+	Settings map[string]catalog.ModelSetting `json:"settings,omitempty"`
 }
 
 // routeRecord is a route the user made, or a built-in one whose targets
@@ -75,16 +88,41 @@ func defaultConfig() config {
 	return config{Port: defaultPort, Savers: wire.SaversOff, StickyMinutes: defaultSticky}
 }
 
-// loadConfig reads gate.json; a missing file is the defaults.
+// loadConfig reads gate.json; a missing file is the defaults. A file an
+// older Oni wrote is brought up to date: its local addresses become the
+// server list, and the settings it kept for built-in providers, which no
+// longer exist, are dropped.
 func loadConfig(path string) (config, error) {
 	cfg := defaultConfig()
 	if err := settings.ReadFile(path, &cfg); err != nil && !errors.Is(err, os.ErrNotExist) {
 		return config{}, err
 	}
+	if cfg.LocalServers == nil {
+		cfg.LocalServers = defaultServers()
+		if address := strings.TrimSpace(cfg.LegacyLocal[catalog.LlamaCpp]); address != "" {
+			cfg.LocalServers[0].Address = address
+		}
+	}
+	cfg.LegacyLocal = nil
+	for id := range cfg.Providers {
+		if !catalog.LocalID(id) && !slices.ContainsFunc(cfg.Custom, func(p catalog.Provider) bool { return strings.EqualFold(p.ID, id) }) {
+			delete(cfg.Providers, id)
+		}
+	}
 	if err := cfg.check(); err != nil {
 		return config{}, fmt.Errorf("%s: %w", path, err)
 	}
 	return cfg, nil
+}
+
+// defaultServers are the local servers listed until the person changes the
+// list.
+func defaultServers() []localServer {
+	var servers []localServer
+	for _, a := range local.Defaults() {
+		servers = append(servers, localServer{ID: a.ID, Address: a.URL})
+	}
+	return servers
 }
 
 // check refuses a config the Gate cannot run with.
@@ -103,7 +141,20 @@ func (c *config) check() error {
 			return fmt.Errorf("%q cannot be a route id.", r.ID)
 		}
 	}
-	return nil
+	seen := map[string]bool{}
+	for _, s := range c.LocalServers {
+		if !catalog.LocalID(s.ID) || seen[s.ID] {
+			return fmt.Errorf("%q cannot be the id of a local server: use llamacpp or llamacpp-<name>, once each.", s.ID)
+		}
+		seen[s.ID] = true
+		if err := checkAddress(s.Address, s.ID); err != nil {
+			return err
+		}
+		if err := catalog.CheckSettings(s.ID, s.Settings); err != nil {
+			return err
+		}
+	}
+	return c.Decider.check()
 }
 
 func saverLevel(level string) bool {
@@ -116,7 +167,9 @@ func (g *Gate) saveLocked() error {
 }
 
 // builtinRoutes are the routes that always exist. With no targets each
-// uses the router's automatic order in its mode.
+// uses the router's automatic order in its mode: auto decides the class
+// each turn needs, fast asks for a light model, smart for a strong one,
+// local keeps the person's server order.
 var builtinRoutes = []routeRecord{
 	{ID: "auto", Name: "Auto"},
 	{ID: "fast", Name: "Fast"},
@@ -164,6 +217,8 @@ func (g *Gate) routePlanLocked(id string) (route.Plan, bool) {
 			plan.Mode = route.Fast
 		case "smart":
 			plan.Mode = route.Smart
+		case "local":
+			plan.Mode = route.Local
 		}
 		return plan, true
 	}
@@ -189,8 +244,8 @@ func defaultKeyItem(providerID string) string {
 	return strings.ToUpper(strings.NewReplacer("-", "_", ".", "_").Replace(providerID)) + "_API_KEY"
 }
 
-// disabled says a provider is off: the user switched it off, or it is a
-// built-in remote one the user never switched on.
+// disabled says a provider is off: the person switched it off, or it is a
+// local server they never switched on.
 func (g *Gate) disabled(providerID string) bool {
 	g.mu.Lock()
 	defer g.mu.Unlock()
@@ -213,13 +268,14 @@ func (g *Gate) namedKey(providerID string) bool {
 	return g.cfg.Providers[providerID].Key != ""
 }
 
-// localAddresses are the local servers' addresses the user set.
-func (g *Gate) localAddresses() map[string]string {
+// localAddresses are the local servers the person listed, as the probe
+// asks them.
+func (g *Gate) localAddresses() []local.Address {
 	g.mu.Lock()
 	defer g.mu.Unlock()
-	addresses := make(map[string]string, len(g.cfg.Local))
-	for id, address := range g.cfg.Local {
-		addresses[id] = address
+	addresses := make([]local.Address, 0, len(g.cfg.LocalServers))
+	for _, s := range g.cfg.LocalServers {
+		addresses = append(addresses, local.Address{ID: s.ID, URL: s.Address, Settings: s.Settings})
 	}
 	return addresses
 }

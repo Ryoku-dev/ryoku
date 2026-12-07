@@ -17,10 +17,15 @@ import (
 	"ryoku/oni/wire"
 )
 
-// Kinds of approval.
+// Kinds of approval. An agent approval is a permission a harness asked for
+// in a chat Oni hosts: it has no class, never leaves a grant (the harness
+// keeps its own memory of an "always" answer) and its caller learns
+// whether anyone answered, so an unanswered one can be cancelled instead
+// of refused.
 const (
-	KindTool = "tool"
-	KindUse  = "use"
+	KindTool  = "tool"
+	KindUse   = "use"
+	KindAgent = "agent"
 )
 
 // Risk levels an approval shows.
@@ -31,6 +36,10 @@ const (
 
 // TTL is how long an approval waits for an answer before it counts as denied.
 const TTL = 90 * time.Second
+
+// AgentTTL is how long a harness's permission waits in a chat: long enough
+// for a person to come back to the desk.
+const AgentTTL = 10 * time.Minute
 
 // Classes are the tool classes a rule can name.
 var Classes = []string{wire.ClassApps, wire.ClassBrowser, wire.ClassExec, wire.ClassInput, wire.ClassScreenshot}
@@ -55,6 +64,11 @@ type Options struct {
 	Now       func() time.Time
 	// Notify is told of every change to the waiting approvals.
 	Notify func(topic string, data any)
+	// Resolved is told how each approval that waited ended: the verdict of
+	// an answer, or deny with answered false when it expired or its asker
+	// went away. It runs after the approval left the waiting set, outside
+	// the broker's locks.
+	Resolved func(a wire.Approval, verdict string, answered bool)
 }
 
 // Request is one thing that needs an answer.
@@ -69,6 +83,16 @@ type Request struct {
 	Requester wire.Requester
 	// Options are the answers offered; empty means all four.
 	Options []string
+	// TTL is how long the approval waits; zero means TTL.
+	TTL time.Duration
+	// Explicit marks an override only the person may give, such as a
+	// blocked shortcut: no standing rule, full access or grant lets it
+	// through, it offers only once and deny, and its answer leaves no
+	// grant.
+	Explicit bool
+	// Opened, when set, is told the approval as it starts waiting, before
+	// it is shown; a caller that answers it on another path keeps its id.
+	Opened func(wire.Approval)
 }
 
 // Broker decides and remembers. It is safe for concurrent use.
@@ -78,6 +102,7 @@ type Broker struct {
 	rulesPath string
 	now       func() time.Time
 	notify    func(string, any)
+	resolved  func(wire.Approval, string, bool)
 	ttl       time.Duration
 
 	// notifyMu orders changes to the waiting set with the notifications that
@@ -94,6 +119,7 @@ type pending struct {
 	approval wire.Approval
 	class    string
 	key      string
+	explicit bool
 	seq      uint64
 	answer   chan string
 }
@@ -109,6 +135,7 @@ func New(o Options) (*Broker, error) {
 		rulesPath: o.RulesPath,
 		now:       o.Now,
 		notify:    o.Notify,
+		resolved:  o.Resolved,
 		ttl:       TTL,
 		pending:   map[string]*pending{},
 		session:   map[string][]grant{},
@@ -132,39 +159,61 @@ func New(o Options) (*Broker, error) {
 
 // Ask returns the verdict for r. A tool request goes ahead with "once"
 // without asking when full access is on, when its class is allowed, or when
-// a standing grant covers its key; anything else waits for the person. A use
-// request always waits: the keeper keeps its own grants. An approval that
-// expires, or whose context ends, is "deny".
+// a standing grant covers its key, unless it is explicit; anything else
+// waits for the person. A use request always waits: the keeper keeps its own
+// grants. An approval that expires, or whose context ends, is "deny".
 func (b *Broker) Ask(ctx context.Context, r Request) (string, error) {
+	verdict, answered, err := b.Wait(ctx, r)
+	if err != nil || !answered {
+		return wire.VerdictDeny, err
+	}
+	return verdict, nil
+}
+
+// Wait is Ask that also reports whether anyone answered: an approval that
+// expired or whose context ended comes back as deny with answered false,
+// so a caller that must not read silence as a refusal can tell the two
+// apart. A request that went ahead on a standing rule counts as answered.
+func (b *Broker) Wait(ctx context.Context, r Request) (verdict string, answered bool, err error) {
 	options, err := validate(r)
 	if err != nil {
-		return wire.VerdictDeny, err
+		return wire.VerdictDeny, false, err
 	}
-	if r.Kind == KindTool && b.standing(r) {
-		return wire.VerdictOnce, nil
+	if r.Kind == KindTool && !r.Explicit && b.standing(r) {
+		return wire.VerdictOnce, true, nil
 	}
-	p, err := b.open(r, options)
+	ttl := r.TTL
+	if ttl <= 0 {
+		ttl = b.ttl
+	}
+	p, err := b.open(r, options, ttl)
 	if err != nil {
-		return wire.VerdictDeny, err
+		return wire.VerdictDeny, false, err
+	}
+	if r.Opened != nil {
+		r.Opened(p.approval)
 	}
 	if b.presenter != nil {
 		// A desktop that cannot show it leaves the approval waiting: the
 		// Oni app's Approvals page can still answer it until it expires.
 		_ = b.presenter.Show(p.approval)
 	}
-	timer := time.NewTimer(b.ttl)
+	timer := time.NewTimer(ttl)
 	defer timer.Stop()
 	select {
 	case verdict := <-p.answer:
-		return verdict, nil
+		return verdict, true, nil
 	case <-ctx.Done():
 	case <-timer.C:
 	}
 	if !b.close(p.approval.ID) {
 		// Answer took it first and has already sent the verdict.
-		return <-p.answer, nil
+		return <-p.answer, true, nil
 	}
-	return wire.VerdictDeny, nil
+	if b.resolved != nil {
+		b.resolved(p.approval, wire.VerdictDeny, false)
+	}
+	return wire.VerdictDeny, false, nil
 }
 
 // standing reports whether a tool request may go ahead without asking.
@@ -195,7 +244,7 @@ func (b *Broker) standing(r Request) bool {
 	return false
 }
 
-func (b *Broker) open(r Request, options []string) (*pending, error) {
+func (b *Broker) open(r Request, options []string, ttl time.Duration) (*pending, error) {
 	id, err := randomID()
 	if err != nil {
 		return nil, err
@@ -221,11 +270,12 @@ func (b *Broker) open(r Request, options []string) (*pending, error) {
 			Options:   options,
 			Requester: r.Requester,
 			Created:   now.UnixMilli(),
-			Expires:   now.Add(b.ttl).UnixMilli(),
+			Expires:   now.Add(ttl).UnixMilli(),
 		},
-		class:  r.Class,
-		key:    r.Key,
-		answer: make(chan string, 1),
+		class:    r.Class,
+		key:      r.Key,
+		explicit: r.Explicit,
+		answer:   make(chan string, 1),
 	}
 	b.notifyMu.Lock()
 	defer b.notifyMu.Unlock()
@@ -267,28 +317,36 @@ func (b *Broker) ended(id string, snapshot []wire.Approval) {
 // Answer gives the waiting approval id its verdict. A "session" or "always"
 // answer to a tool approval also leaves a grant for the same key.
 func (b *Broker) Answer(id, verdict string) error {
+	p, err := b.answer(id, verdict)
+	if err == nil && b.resolved != nil {
+		b.resolved(p.approval, verdict, true)
+	}
+	return err
+}
+
+func (b *Broker) answer(id, verdict string) (*pending, error) {
 	b.notifyMu.Lock()
 	defer b.notifyMu.Unlock()
 	b.mu.Lock()
 	p := b.pending[id]
 	if p == nil {
 		b.mu.Unlock()
-		return wire.NewError(wire.CodeNotFound, "That approval is no longer waiting for an answer.")
+		return nil, wire.NewError(wire.CodeNotFound, "That approval is no longer waiting for an answer.")
 	}
 	if !slices.Contains(p.approval.Options, verdict) {
 		b.mu.Unlock()
-		return wire.NewError(wire.CodeInvalid, "That answer is not one this approval offers.")
+		return nil, wire.NewError(wire.CodeInvalid, "That answer is not one this approval offers.")
 	}
 	if err := b.rememberLocked(p, verdict); err != nil {
 		b.mu.Unlock()
-		return err
+		return nil, err
 	}
 	delete(b.pending, id)
 	snapshot := b.pendingLocked()
 	b.mu.Unlock()
 	p.answer <- verdict
 	b.ended(id, snapshot)
-	return nil
+	return p, nil
 }
 
 // RequesterPid returns the kernel-verified pid of the process whose request
@@ -327,7 +385,8 @@ func (b *Broker) pendingLocked() []wire.Approval {
 }
 
 // validate checks r and returns the answers its approval offers. Deny is
-// always offered: nobody may be left without a way to refuse.
+// always offered: nobody may be left without a way to refuse. An explicit
+// approval offers only once and deny.
 func validate(r Request) ([]string, error) {
 	switch r.Kind {
 	case KindTool:
@@ -335,8 +394,12 @@ func validate(r Request) ([]string, error) {
 			return nil, wire.NewError(wire.CodeInvalid, "The approval names a tool class Oni does not know.")
 		}
 	case KindUse:
+	case KindAgent:
+		if r.Class != "" {
+			return nil, wire.NewError(wire.CodeInvalid, "A harness's permission request has no tool class.")
+		}
 	default:
-		return nil, wire.NewError(wire.CodeInvalid, "The approval must be for a tool or for a use of a stored item.")
+		return nil, wire.NewError(wire.CodeInvalid, "The approval must be for a tool, for a use of a stored item or for a harness's permission request.")
 	}
 	if r.Title == "" {
 		return nil, wire.NewError(wire.CodeInvalid, "The approval needs a title that says what Oni is about to do.")
@@ -348,6 +411,9 @@ func validate(r Request) ([]string, error) {
 		if !slices.Contains(verdicts, o) {
 			return nil, wire.NewError(wire.CodeInvalid, "The approval offers an answer Oni does not know.")
 		}
+	}
+	if r.Explicit {
+		return []string{wire.VerdictOnce, wire.VerdictDeny}, nil
 	}
 	options := make([]string, 0, len(verdicts))
 	for _, v := range verdicts {

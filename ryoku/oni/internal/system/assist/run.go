@@ -35,9 +35,15 @@ func (a *Assist) run(ctx context.Context, rec harness.Record, sel harness.Select
 		return "", err
 	}
 	defer os.RemoveAll(workspace)
-	argv := []string{rec.Command, "acp"}
+	var argv []string
+	var launch harness.ACPLaunch
 	if rec.RunACP {
-		if err := writeAgents(workspace); err != nil {
+		launch, err = harness.ACPCommand(rec)
+		if err != nil {
+			return "", err
+		}
+		argv = launch.Argv
+		if err := WriteAgents(workspace); err != nil {
 			return "", err
 		}
 	} else {
@@ -47,7 +53,7 @@ func (a *Assist) run(ctx context.Context, rec harness.Record, sel harness.Select
 		}
 		argv = append([]string{rec.Command}, args...)
 	}
-	s, err := a.sessions.Open(rec.ID, OpenOptions{Argv: argv, Workspace: workspace})
+	s, err := a.sessions.Open(rec.ID, OpenOptions{Argv: argv, Workspace: workspace, Env: launch.Env, EnvNames: launch.Names})
 	if err != nil {
 		return "", err
 	}
@@ -57,7 +63,7 @@ func (a *Assist) run(ctx context.Context, rec harness.Record, sel harness.Select
 		return "", err
 	}
 	if rec.RunACP {
-		return runACP(ctx, rec, s, prompt)
+		return a.runACP(ctx, rec, s, prompt)
 	}
 	return runOnce(ctx, rec, s, prompt)
 }
@@ -74,6 +80,16 @@ func newWorkspace() (string, error) {
 		return "", errors.New("Oni could not prepare a workspace for the harness.")
 	}
 	return dir, nil
+}
+
+// Cmd is the session's command line in its workspace with its
+// environment, for a caller that owns the process's whole life (a chat's
+// harness, which acp.Start runs in a process group of its own).
+func (s Session) Cmd() *exec.Cmd {
+	cmd := exec.Command(s.Argv[0], s.Argv[1:]...)
+	cmd.Dir = s.Workspace
+	cmd.Env = s.Env
+	return cmd
 }
 
 // command starts the session's command line in its workspace, taking its

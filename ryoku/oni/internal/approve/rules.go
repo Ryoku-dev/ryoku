@@ -80,7 +80,7 @@ func (b *Broker) cloneRulesLocked() ruleFile {
 // request without a key, or a session answer without a session, has nothing
 // to be remembered by and counts as once.
 func (b *Broker) rememberLocked(p *pending, verdict string) error {
-	if p.approval.Kind != KindTool || p.key == "" {
+	if p.approval.Kind != KindTool || p.key == "" || p.explicit {
 		return nil
 	}
 	if verdict != wire.VerdictSession && verdict != wire.VerdictAlways {

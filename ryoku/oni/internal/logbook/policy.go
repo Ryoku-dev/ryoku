@@ -216,7 +216,8 @@ func token(s string) string {
 }
 
 // toolArgs returns the tool's command line and which tool it was. Text
-// typed or set on the desktop is never kept: it is replaced by its length.
+// typed, pasted or set on the desktop, always the last word of its command
+// line, and a plan's steps are never kept: each is replaced by its length.
 func toolArgs(args any) (string, map[string]string) {
 	var argv []string
 	if !decode(args, &argv) {
@@ -244,12 +245,11 @@ func toolArgs(args any) (string, map[string]string) {
 		}
 	}
 	facts["tool"] = name
-	if len(argv) > 2 && argv[0] == "desktop" && (argv[1] == "type" || argv[1] == "text") {
-		n := 0
-		for _, a := range argv[2:] {
-			n += len(a)
-		}
-		argv = []string{argv[0], argv[1], fmt.Sprintf("[%d bytes]", n)}
+	switch {
+	case len(argv) > 2 && argv[0] == "desktop" && (argv[1] == "type" || argv[1] == "paste" || argv[1] == "set-value"):
+		argv = desktopTextArgs(argv)
+	case len(argv) == 2 && argv[0] == "plan":
+		argv = []string{"plan", fmt.Sprintf("[%d bytes]", len(argv[1]))}
 	}
 	return strings.Join(argv, " "), facts
 }
@@ -395,4 +395,37 @@ func scalar(obj map[string]json.RawMessage, path []string) (string, bool) {
 		return strconv.FormatFloat(t, 'f', -1, 64), true
 	}
 	return "", false
+}
+
+// desktopTextFlags are the flags of the desktop verbs that carry text whose
+// values name a target, not the text.
+var desktopTextFlags = map[string]bool{"--app": true, "--window": true, "--element": true, "--chord": true}
+
+// desktopTextArgs keeps a text verb's target flags and replaces every other
+// word, the text, by the bytes it held, however the caller split it.
+func desktopTextArgs(argv []string) []string {
+	out := []string{argv[0], argv[1]}
+	n, words := 0, 0
+	for i := 2; i < len(argv); i++ {
+		switch {
+		case desktopTextFlags[argv[i]] && i+1 < len(argv):
+			out = append(out, argv[i], argv[i+1])
+			i++
+		case argv[i] == "--focus":
+			out = append(out, argv[i])
+		case argv[i] == "--":
+			for _, rest := range argv[i+1:] {
+				n += len(rest)
+				words++
+			}
+			i = len(argv)
+		default:
+			n += len(argv[i])
+			words++
+		}
+	}
+	if words > 0 {
+		out = append(out, fmt.Sprintf("[%d bytes]", n))
+	}
+	return out
 }

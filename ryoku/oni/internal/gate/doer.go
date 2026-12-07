@@ -12,9 +12,6 @@ import (
 	"ryoku/oni/wire"
 )
 
-// anthropicHost is where a pass-through Anthropic request goes.
-const anthropicHost = "https://api.anthropic.com"
-
 // lockedProblem is what a client is told when the key it needs is behind
 // a locked Kura.
 func lockedProblem() *proto.Problem {
@@ -57,15 +54,32 @@ func (d doer) Do(ctx context.Context, p catalog.Provider, req *http.Request) (*h
 	if t := trackerFrom(ctx); t != nil {
 		t.sending(p.ID, p.BaseURL)
 	}
+	return d.g.send(ctx, p, d.g.keyItem(p.ID), req)
+}
+
+// deciderDoer is how a decider is reached: the same way as a provider, with
+// the decider's own key item, whatever the providers' switches say.
+type deciderDoer struct{ g *Gate }
+
+func (d deciderDoer) Do(ctx context.Context, p catalog.Provider, req *http.Request) (*http.Response, error) {
+	d.g.mu.Lock()
+	item := d.g.cfg.Decider.Key
+	d.g.mu.Unlock()
+	return d.g.send(ctx, p, item, req)
+}
+
+// send sends req to p with the key Kura holds in item attached, or as it is
+// for a keyless provider. Every address is checked as it is dialled, and no
+// redirect is followed.
+func (g *Gate) send(ctx context.Context, p catalog.Provider, item string, req *http.Request) (*http.Response, error) {
 	ctx = catalog.ContextWithProvider(ctx, p)
 	req = req.WithContext(ctx)
-	if p.Keyless || d.g.opts.Kura == nil {
-		return d.g.plain.Do(req)
+	if p.Keyless || g.opts.Kura == nil || item == "" {
+		return g.plain.Do(req)
 	}
-	item := d.g.keyItem(p.ID)
-	switch catalog.KeyState(d.g.opts.Kura.KeyState(item)) {
+	switch catalog.KeyState(g.opts.Kura.KeyState(item)) {
 	case catalog.KeyStored:
-		resp, err := d.g.opts.Kura.Do(ctx, item, req)
+		resp, err := g.opts.Kura.Do(ctx, item, req)
 		if wire.CodeOf(err) == wire.CodeLocked {
 			return nil, lockedProblem()
 		}
@@ -74,7 +88,7 @@ func (d doer) Do(ctx context.Context, p catalog.Provider, req *http.Request) (*h
 		return nil, lockedProblem()
 	}
 	// without a key only what the provider shows anyone can be read
-	return d.g.plain.Do(req)
+	return g.plain.Do(req)
 }
 
 // keyState is what Kura holds for a provider's key.

@@ -206,12 +206,12 @@ func TestToolLaunchArgumentsAndValidation(t *testing.T) {
 	url := "https://example.org/a?q=one;touch-pwned"
 	log = filepath.Join(t.TempDir(), "browser-args")
 	t.Setenv("TOOL_TEST_LOG", log)
-	if _, err := Execute(context.Background(), []string{"browser", "open", url}, allowAll); err != nil {
+	if _, err := Execute(context.Background(), []string{"browser", "show", url}, allowAll); err != nil {
 		t.Fatal(err)
 	}
 	toolTestWaitFile(t, log, url+"\n")
 	for _, bad := range []string{"file:///etc/passwd", "javascript:alert(1)", "https://user@example.org/", "https://example.org/\nnext", "https:///missing"} {
-		if _, err := Execute(context.Background(), []string{"browser", "open", bad}, allowAll); err == nil {
+		if _, err := Execute(context.Background(), []string{"browser", "show", bad}, allowAll); err == nil {
 			t.Fatalf("accepted URL %q", bad)
 		}
 	}
@@ -224,7 +224,7 @@ func TestToolLaunchSurvivesCancellation(t *testing.T) {
 	t.Setenv("TOOL_TEST_LOG", log)
 	toolTestFile(t, filepath.Join(bin, "xdg-open"), "#!/bin/sh\n/bin/sleep 0.1\nprintf done > \"$TOOL_TEST_LOG\"\n", 0755)
 	ctx, cancel := context.WithCancel(context.Background())
-	if _, err := Execute(ctx, []string{"browser", "open", "https://example.org/"}, allowAll); err != nil {
+	if _, err := Execute(ctx, []string{"browser", "show", "https://example.org/"}, allowAll); err != nil {
 		t.Fatal(err)
 	}
 	cancel()
@@ -290,15 +290,15 @@ func TestToolBrowserSelection(t *testing.T) {
 	t.Setenv("TOOL_TEST_LOG", log)
 	toolTestFile(t, filepath.Join(bin, "gio"), "#!/bin/sh\nprintf '%s\\n' \"$@\" > \"$TOOL_TEST_LOG\"\n", 0755)
 	url := "https://www.youtube.com/"
-	_, err := Execute(context.Background(), []string{"browser", "open", "--browser", "firefox", url}, allowAll)
+	_, err := Execute(context.Background(), []string{"browser", "show", "--browser", "firefox", url}, allowAll)
 	if err != nil {
 		t.Fatal(err)
 	}
 	toolTestWaitFile(t, log, "launch\n"+appPath+"\n"+url+"\n")
-	if _, err := Execute(context.Background(), []string{"browser", "open", "--browser", "../firefox", url}, allowAll); err == nil {
+	if _, err := Execute(context.Background(), []string{"browser", "show", "--browser", "../firefox", url}, allowAll); err == nil {
 		t.Fatal("accepted unsafe browser ID")
 	}
-	if _, err := Execute(context.Background(), []string{"browser", "open", "--browser", "missing", url}, allowAll); err == nil {
+	if _, err := Execute(context.Background(), []string{"browser", "show", "--browser", "missing", url}, allowAll); err == nil {
 		t.Fatal("accepted missing browser")
 	}
 }

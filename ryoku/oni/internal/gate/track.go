@@ -5,7 +5,6 @@ import (
 	"net/http"
 	"sync"
 
-	"ryoku/oni/internal/gate/local"
 	"ryoku/oni/internal/gate/proto"
 	"ryoku/oni/internal/llm"
 )
@@ -161,18 +160,12 @@ func hasContent(d llm.Delta) bool {
 	return d.Text != "" || d.Reasoning != "" || d.Signature != "" || d.ToolStart != nil || d.ToolArgs != nil || len(d.ToolCalls) > 0
 }
 
-// localIDAt is the local provider listening at a base address, empty for a
+// localIDAt is the local server listening at a base address, empty for a
 // hosted one.
 func (g *Gate) localIDAt(base string) string {
-	configured := g.localAddresses()
-	defaults := local.DefaultAddresses()
-	for _, id := range local.IDs {
-		address := configured[id]
-		if address == "" {
-			address = defaults[id]
-		}
-		if address == base {
-			return id
+	for _, a := range g.localAddresses() {
+		if a.URL == base {
+			return a.ID
 		}
 	}
 	return ""

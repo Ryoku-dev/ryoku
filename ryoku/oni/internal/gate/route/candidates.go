@@ -29,6 +29,14 @@ func (c candidate) id() string { return c.e.p.ID + "/" + c.m.ID }
 
 func (c candidate) local() bool { return c.e.local }
 
+// class is the model's class, standard when nothing settled one.
+func (c candidate) class() string {
+	if c.m.Class == "" {
+		return Standard
+	}
+	return c.m.Class
+}
+
 // name is the model as a person knows it.
 func (c candidate) name() string {
 	if c.m.Name != "" {
@@ -45,20 +53,27 @@ func lockedProblem() *proto.Problem {
 
 const phraseLocked = "Kura is locked"
 
-// selection is the candidates of one request, tried in order, and why the
-// first one is first.
+// selection is the candidates of one request, tried in order, why the
+// first one is first, and the class the request needs when the order is
+// by class.
 type selection struct {
 	list  []candidate
 	first string
+	need  Need
 }
 
 // candidates are the models a request may go to, in the order they are
 // tried. An automatic order never reaches a paid model; one answers only
-// when the plan names it.
+// when the plan names it. An automatic order puts the class the request
+// needs first, then the nearest class.
 func (r *Router) candidates(ctx context.Context, req llm.Request, plan Plan) (selection, error) {
 	now := r.now()
 	entries := r.entries(ctx, false)
 	rests, err := r.rests(now)
+	if err != nil {
+		return selection{}, err
+	}
+	tested, err := r.opts.Ledger.ToolsTests(now)
 	if err != nil {
 		return selection{}, err
 	}
@@ -137,6 +152,17 @@ func (r *Router) candidates(ctx context.Context, req llm.Request, plan Plan) (se
 				place = -1
 			}
 			strictModel := strictID == id
+			if t, ok := tested[id]; ok && m.ToolsUnknown {
+				// a tools test answered what the listing did not
+				known := *m
+				known.Tools, known.ToolsUnknown, known.ToolsBy = t.Tools, false, catalog.ToolsByTest
+				m = &known
+			}
+			if plan.TestTools && strictModel {
+				probe := *m
+				probe.Tools, probe.ToolsUnknown = true, false
+				m = &probe
+			}
 			if why := modelBlock(&e.p, m, isNamed, needTools, need, rests); why != "" {
 				if strictModel {
 					strictWhy = why
@@ -173,6 +199,7 @@ func (r *Router) candidates(ctx context.Context, req llm.Request, plan Plan) (se
 		return selection{}, r.noCandidate(plan, noCandidate{strictID, strictFound, strictWhy, locked, wrongProtocol, pictures, localOnly, listed, nearest})
 	}
 	sel := selection{list: list}
+	inherited := false
 	switch {
 	case listed:
 		slices.SortStableFunc(list, func(a, b candidate) int { return a.named - b.named })
@@ -183,21 +210,59 @@ func (r *Router) candidates(ctx context.Context, req llm.Request, plan Plan) (se
 	case req.Light:
 		sortCandidates(list, order{mode: plan.Mode, light: true})
 		sel.first = "first for light work"
-	default:
-		sortCandidates(list, order{mode: plan.Mode})
+	case plan.Mode == Local:
+		sortCandidates(list, order{mode: Local})
 		sel.first = "first in route " + plan.label()
+	default:
+		sel.need, inherited = r.need(ctx, req, plan, list, now)
+		sortCandidates(list, order{mode: plan.Mode, tier: sel.need.Tier})
+		sel.first = sel.need.String()
+		if got := list[0].class(); got != sel.need.Tier {
+			// the nearest class stands in, and the reason says so
+			sel.first += fmt.Sprintf("; no %s model available, used %s", sel.need.Tier, got)
+		}
 	}
 	if !plan.Strict && plan.Conversation != "" && plan.Sticky > 0 {
-		if id, ok := r.sticky.get(plan.Client, plan.Conversation, now); ok {
-			if i := slices.IndexFunc(list, func(c candidate) bool { return c.id() == id }); i >= 0 {
-				kept := list[i]
+		if kept, ok := r.sticky.get(plan.Client, plan.Conversation, now); ok {
+			i := slices.IndexFunc(list, func(c candidate) bool { return c.id() == kept.id })
+			// a new turn that needs another class leaves the kept model when a
+			// model nearer that class can take it
+			if i >= 0 && (sel.need.Tier == "" || inherited || tierDistance(sel.need.Tier, list[i].class()) <= tierDistance(sel.need.Tier, list[0].class())) {
+				held := list[i]
 				copy(list[1:i+1], list[:i])
-				list[0] = kept
+				list[0] = held
 				sel.first = "kept for this conversation"
+				if inherited {
+					sel.first += " (" + sel.need.Tier + " for this turn)"
+				}
 			}
 		}
 	}
 	return sel, nil
+}
+
+// need is the class an automatic request needs: forced by the fast and
+// smart routes, inherited by a tool-loop step from its turn's first request,
+// or decided anew for a new user turn. inherited says it came from the turn.
+func (r *Router) need(ctx context.Context, req llm.Request, plan Plan, list []candidate, now time.Time) (Need, bool) {
+	switch plan.Mode {
+	case Fast:
+		return Need{Tier: Light, Conf: 1, By: "route", Reason: "route " + plan.label()}, false
+	case Smart:
+		return Need{Tier: Strong, Conf: 1, By: "route", Reason: "route " + plan.label()}, false
+	}
+	f := features(req, plan)
+	if f.ToolResult && plan.Conversation != "" && plan.Sticky > 0 {
+		if kept, ok := r.sticky.get(plan.Client, plan.Conversation, now); ok && kept.tier != "" {
+			return Need{Tier: kept.tier, Conf: 1, By: "turn", Reason: "a tool step of the turn"}, true
+		}
+	}
+	for _, c := range list {
+		if c.class() != Light && c.m.Context > f.Largest {
+			f.Largest = c.m.Context
+		}
+	}
+	return r.decide(ctx, f, plan.LocalOnly || req.LocalOnly), false
 }
 
 func (p Plan) label() string {
@@ -288,15 +353,15 @@ func (r *Router) noCandidate(plan Plan, seen noCandidate) error {
 	case seen.locked:
 		return lockedProblem()
 	case seen.wrongProtocol:
-		return &llm.NoRoute{Reason: fmt.Sprintf("This request uses what only a provider speaking %s can honour, and none is available. Add a key for such a provider in Oni.", protocolName(plan.Protocol))}
+		return &llm.NoRoute{Reason: fmt.Sprintf("This request uses what only a provider speaking %s can honour, and none is available. Add such a provider in Oni.", protocolName(plan.Protocol))}
 	case seen.pictures:
 		return &llm.NoRoute{Reason: r.noPictureModel(), NoVision: true}
 	case seen.localOnly:
-		return &llm.NoRoute{Reason: "No model on this computer can take this request." + seen.nearestSaid() + " Start a model in llama.cpp or Ollama, or allow models that are not local."}
+		return &llm.NoRoute{Reason: "No model on this computer can take this request." + seen.nearestSaid() + " Start a model in llama.cpp, or allow models that are not local."}
 	case seen.listed:
-		return &llm.NoRoute{Reason: "None of the models in this route can take this request now." + seen.nearestSaid() + " Check in Oni which are resting, turned off or missing a key."}
+		return &llm.NoRoute{Reason: "None of the models in this route can take this request now." + seen.nearestSaid() + " Check in Oni which are resting, switched off or missing a key."}
 	}
-	return &llm.NoRoute{Reason: "No model can take this request now." + seen.nearestSaid() + " Add a provider key in Oni, or start a model on this computer."}
+	return &llm.NoRoute{Reason: "No model can take this request now." + seen.nearestSaid() + " Add or switch on a provider in Oni, or start a model on this computer."}
 }
 
 // nearestSaid is the sentence naming what kept the nearest model out, empty
@@ -332,7 +397,7 @@ func (r *Router) noPictureModel() string {
 	if len(names) == 0 {
 		return "None of the providers reads pictures."
 	}
-	return fmt.Sprintf("None of the providers in use reads pictures. These can, with a key added in Oni: %s.", strings.Join(names, ", "))
+	return fmt.Sprintf("None of the providers in use reads pictures. These can, once switched on with their key in Oni: %s.", strings.Join(names, ", "))
 }
 
 func userImages(req llm.Request) bool {

@@ -23,6 +23,9 @@ type Deps struct {
 	NewClientToken func(harnessID string) (string, error)
 	// DropClientToken revokes a harness's durable client.
 	DropClientToken func(harnessID string) error
+	// Passthrough reports the pass-through switch of a harness's durable
+	// Gate client; nil means off.
+	Passthrough func(harnessID string) bool
 }
 
 func (d Deps) gate() (Endpoint, bool) {
@@ -30,6 +33,16 @@ func (d Deps) gate() (Endpoint, bool) {
 		return Endpoint{}, false
 	}
 	return d.Gate()
+}
+
+// gateFor is the Gate as harness id reaches it, with its client's
+// pass-through switch.
+func (d Deps) gateFor(id string) (Endpoint, bool) {
+	g, on := d.gate()
+	if d.Passthrough != nil {
+		g.Passthrough = d.Passthrough(id)
+	}
+	return g, on
 }
 
 func homeDir() (string, error) {
@@ -83,6 +96,7 @@ func status(rec Record, home, selected string) wire.Harness {
 	if h.Selected {
 		h.Model = ModelSettings().Model
 	}
+	h.AcpReady, h.AcpNote = ACPState(rec)
 	rep := reportFiles(d.Files(rec, home))
 	switch {
 	case rep.err != nil:
@@ -228,7 +242,7 @@ func Connect(id string, deps Deps) error {
 // wireRecord writes or refreshes a harness's Gate wiring when the Gate is
 // on, keeping the token the harness already has.
 func wireRecord(rec Record, home string, deps Deps) error {
-	g, on := deps.gate()
+	g, on := deps.gateFor(rec.ID)
 	d := DriverFor(rec)
 	if !on || d.WireState(rec, home) == wire.WireUnsupported {
 		return nil

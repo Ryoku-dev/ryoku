@@ -105,9 +105,9 @@ func TestOwnServerOutsideAShieldIsUsed(t *testing.T) {
 		_, _ = io.WriteString(w, `{"data":[{"id":"model"}]}`)
 	}))
 	defer srv.Close()
-	p := probeAt(map[string]string{catalog.OllamaLocal: srv.URL + "/v1"}, nil)
+	p := probeAt(map[string]string{second: srv.URL + "/v1"}, nil)
 	defer p.Close()
-	s := server(t, catalog.OllamaLocal, p.Servers(context.Background(), true))
+	s := server(t, second, p.Servers(context.Background(), true))
 	if !s.Running || s.Refused != "" || len(s.Provider.Models) != 1 {
 		t.Fatalf("the user's own server = %+v", s)
 	}
@@ -130,9 +130,9 @@ func TestAStrangeListenerGetsNothing(t *testing.T) {
 			setup(t)
 			l := listen(t, "127.0.0.1:0")
 			address := "http://" + l.ln.Addr().String()
-			p := probeAt(map[string]string{catalog.OllamaLocal: address + "/v1"}, nil)
+			p := probeAt(map[string]string{second: address + "/v1"}, nil)
 			defer p.Close()
-			s := server(t, catalog.OllamaLocal, p.Servers(context.Background(), true))
+			s := server(t, second, p.Servers(context.Background(), true))
 			if s.Running || s.Refused != refusal(l.ln.Addr().String()) || len(s.Provider.Models) != 0 {
 				t.Fatalf("a strange listener = %+v", s)
 			}
@@ -182,11 +182,11 @@ func TestAnotherMachineIsNoted(t *testing.T) {
 	if err := checkListener(netip.MustParseAddrPort("192.168.1.20:11434")); err != nil {
 		t.Fatal(err)
 	}
-	p := probeAt(map[string]string{catalog.OllamaLocal: "http://192.168.1.20:1/v1"}, nil)
+	p := probeAt(map[string]string{second: "http://192.168.1.20:1/v1"}, nil)
 	defer p.Close()
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
-	if s := server(t, catalog.OllamaLocal, p.Servers(ctx, true)); s.Provider.Note != remoteNote {
+	if s := server(t, second, p.Servers(ctx, true)); s.Provider.Note != remoteNote {
 		t.Fatalf("a server on another machine = %+v", s)
 	}
 }

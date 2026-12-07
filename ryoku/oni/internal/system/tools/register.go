@@ -11,6 +11,7 @@ import (
 	"os/exec"
 	"strings"
 
+	"ryoku/oni/internal/browser"
 	"ryoku/oni/internal/opmux"
 	"ryoku/oni/wire"
 )
@@ -28,6 +29,8 @@ type Env struct {
 	// Unused for a caller outside a shield. exec is not such a tool: the
 	// person approves its exact command, and it runs outside the Shield.
 	Hidden []string
+	// Browser is Oni's own browser; nil when this Oni has none.
+	Browser *browser.Manager
 }
 
 // Deps is what the tool op needs from the control role.
@@ -37,11 +40,13 @@ type Deps struct {
 	// shield's own list, the user's, and for a caller inside a session that
 	// session's own hidden list and the other harnesses' state folders.
 	Hidden func(requester wire.Requester) []string
+	// Browser drives Oni's own browser for `browser` verbs.
+	Browser *browser.Manager
 }
 
 // env is what Execute needs to know about the caller of one request.
 func (d Deps) env(who wire.Requester, cwd string) Env {
-	e := Env{Authorizer: d.Authorizer, Requester: who, Cwd: cwd}
+	e := Env{Authorizer: d.Authorizer, Requester: who, Cwd: cwd, Browser: d.Browser}
 	if who.Shielded && d.Hidden != nil {
 		e.Hidden = d.Hidden(who)
 	}

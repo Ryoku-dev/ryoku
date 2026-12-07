@@ -64,7 +64,7 @@ func TestChildrenRunWithoutCredentials(t *testing.T) {
 	t.Setenv("PATH", bin)
 	t.Setenv("TOOL_TEST_LOG", log)
 	toolTestFile(t, filepath.Join(bin, "xdg-open"), "#!/bin/sh\n/usr/bin/env > \"$TOOL_TEST_LOG.tmp\" && /usr/bin/mv \"$TOOL_TEST_LOG.tmp\" \"$TOOL_TEST_LOG\"\n", 0o755)
-	if _, err := Execute(context.Background(), []string{"browser", "open", "https://example.org/"}, allowAll); err != nil {
+	if _, err := Execute(context.Background(), []string{"browser", "show", "https://example.org/"}, allowAll); err != nil {
 		t.Fatal(err)
 	}
 	launched := waitRead(t, log)

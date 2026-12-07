@@ -6,8 +6,10 @@ import (
 	"path/filepath"
 	"runtime"
 	"strings"
+	"sync"
 	"testing"
 
+	"ryoku/oni/internal/approve"
 	"ryoku/oni/internal/harness"
 	"ryoku/oni/wire"
 )
@@ -58,7 +60,7 @@ func TestAssistantInvokesConnectedHarnesses(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			for _, want := range []string{"Local system context", `"session_type":"wayland"`, `"architecture":"` + runtime.GOARCH + `"`, strings.TrimSpace(string(kernel)), "ryoni tool browser open"} {
+			for _, want := range []string{"Local system context", `"session_type":"wayland"`, `"architecture":"` + runtime.GOARCH + `"`, strings.TrimSpace(string(kernel)), "ryoni tool apps inspect"} {
 				if !strings.Contains(string(input), want) {
 					t.Fatalf("initial prompt lacks %q", want)
 				}
@@ -72,7 +74,10 @@ func TestAssistantHermesACP(t *testing.T) {
 		t.Run(map[bool]string{false: "answer", true: "permission"}[permission], func(t *testing.T) {
 			turn := `printf '%s\n' '{"jsonrpc":"2.0","method":"session/update","params":{"update":{"sessionUpdate":"tool_call","content":[{"type":"content","content":{"type":"text","text":"tool output"}}]}}}' '{"jsonrpc":"2.0","method":"session/update","params":{"update":{"sessionUpdate":"agent_message_chunk","content":{"type":"text","text":"done"}}}}' '{"jsonrpc":"2.0","id":3,"result":{"stopReason":"end_turn"}}'`
 			if permission {
-				turn = `printf '%s\n' '{"jsonrpc":"2.0","id":42,"method":"session/request_permission","params":{}}'; read -r reply; printf '%s\n' "$reply" > "$HOME/reply"`
+				turn = `printf '%s\n' '{"jsonrpc":"2.0","id":42,"method":"session/request_permission","params":{"sessionId":"s","toolCall":{"toolCallId":"t","title":"ls","kind":"execute","rawInput":{"command":"ls -l"}},"options":[{"optionId":"yes","name":"Allow","kind":"allow_once"},{"optionId":"no","name":"Reject","kind":"reject_once"}]}}'
+read -r reply
+printf '%s\n' "$reply" > "$HOME/reply"
+printf '%s\n' '{"jsonrpc":"2.0","method":"session/update","params":{"update":{"sessionUpdate":"agent_message_chunk","content":{"type":"text","text":"done"}}}}' '{"jsonrpc":"2.0","id":3,"result":{"stopReason":"end_turn"}}'`
 			}
 			script := `if [ "$1" = plugins ]; then printf '%s\n' '[{"name":"ryoku-oni","status":"enabled","source":"user"}]'; exit; fi
 read -r init
@@ -85,13 +90,37 @@ printf '%s\n' "$prompt" > "$HOME/prompt"
 [ -s AGENTS.md ] && : > "$HOME/agents"
 ` + turn + "\n"
 			home := unshieldedFixture(t, "hermes", script)
-			answer, err := New(Deps{}).Ask(context.Background(), "hello")
 			if permission {
-				if err == nil || !strings.Contains(err.Error(), "permission") {
-					t.Fatalf("expected permission error: %v", err)
+				// the person answers the harness's question through the broker
+				sc := &answeringScreen{verdict: wire.VerdictOnce}
+				b, err := approve.New(approve.Options{Presenter: sc, RulesPath: filepath.Join(home, "rules.json")})
+				if err != nil {
+					t.Fatal(err)
+				}
+				sc.b = b
+				answer, err := New(Deps{Broker: b}).Ask(context.Background(), "hello")
+				if err != nil || answer != "done" {
+					t.Fatalf("answer=%q err=%v", answer, err)
+				}
+				reply, _ := os.ReadFile(filepath.Join(home, "reply"))
+				if !strings.Contains(string(reply), `"optionId":"yes"`) || !strings.Contains(string(reply), `"id":42`) {
+					t.Fatalf("reply %s", reply)
+				}
+				shown := sc.seen()
+				if len(shown) != 1 || shown[0].Kind != approve.KindAgent || shown[0].Title != "Hermes wants to run a command." || shown[0].Subject != "ls -l" {
+					t.Fatalf("shown %+v", shown)
+				}
+				// without a way to ask, the request is cancelled, never granted
+				if answer, err := New(Deps{}).Ask(context.Background(), "hello"); err != nil || answer != "done" {
+					t.Fatalf("answer=%q err=%v", answer, err)
+				}
+				reply, _ = os.ReadFile(filepath.Join(home, "reply"))
+				if !strings.Contains(string(reply), `"outcome":"cancelled"`) {
+					t.Fatalf("reply without a broker %s", reply)
 				}
 				return
 			}
+			answer, err := New(Deps{}).Ask(context.Background(), "hello")
 			if err != nil || answer != "done" {
 				t.Fatalf("answer=%q err=%v", answer, err)
 			}
@@ -214,4 +243,28 @@ func TestAssistantAnswerPiRealMessageShapes(t *testing.T) {
 	if err != nil || answer != "Fixture Oni answer: 8388608000 bytes total memory." {
 		t.Fatalf("answer=%q err=%v", answer, err)
 	}
+}
+
+// answeringScreen answers every approval it is shown with verdict.
+type answeringScreen struct {
+	b       *approve.Broker
+	verdict string
+	mu      sync.Mutex
+	shown   []wire.Approval
+}
+
+func (s *answeringScreen) Show(a wire.Approval) error {
+	s.mu.Lock()
+	s.shown = append(s.shown, a)
+	s.mu.Unlock()
+	go func() { _ = s.b.Answer(a.ID, s.verdict) }()
+	return nil
+}
+
+func (s *answeringScreen) End(string) {}
+
+func (s *answeringScreen) seen() []wire.Approval {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return append([]wire.Approval(nil), s.shown...)
 }

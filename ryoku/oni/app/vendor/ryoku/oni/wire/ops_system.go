@@ -162,6 +162,12 @@ type SettingsGetResult struct {
 	LogText      bool     `json:"logText"`
 	Thinking     string   `json:"thinking"`
 	ShieldHide   []string `json:"shieldHide"`
+	// Browser is the browser use switch.
+	Browser bool `json:"browser"`
+	// ChatHistory and ChatIdleStopMinutes are oni.chat: whether chat
+	// transcripts are kept and how long an idle chat's harness runs.
+	ChatHistory         bool `json:"chatHistory"`
+	ChatIdleStopMinutes int  `json:"chatIdleStopMinutes"`
 }
 
 // Keys settings.patch accepts.

@@ -80,25 +80,15 @@ func home(t *testing.T, oni map[string]any) string {
 	return h
 }
 
-// writeGate writes a gate.json that turns every built-in provider off and
-// points the local servers at a closed port, so the Gate never leaves this
-// test or reaches a model server running on the machine; custom are the
-// only providers it has.
+// writeGate writes a gate.json that points the local servers at a closed
+// port, so the Gate never leaves this test or reaches a model server
+// running on the machine; custom are the only providers it has.
 func writeGate(t *testing.T, h string, custom []catalog.Provider) {
 	t.Helper()
-	builtin, err := catalog.Builtin()
-	if err != nil {
-		t.Fatal(err)
-	}
-	providers := map[string]any{}
-	for _, id := range builtin.IDs() {
-		providers[id] = map[string]bool{"disabled": true}
-	}
 	closedPort := "http://127.0.0.1:1/v1"
 	conf := map[string]any{
-		"providers": providers,
-		"local":     map[string]string{catalog.LlamaCpp: closedPort, catalog.OllamaLocal: closedPort},
-		"custom":    custom,
+		"localServers": []map[string]string{{"id": "llamacpp", "address": closedPort}, {"id": "llamacpp-9931", "address": closedPort}},
+		"custom":       custom,
 	}
 	b, err := json.Marshal(conf)
 	if err != nil {

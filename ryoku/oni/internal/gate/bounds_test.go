@@ -16,8 +16,8 @@ import (
 	"testing"
 	"time"
 
+	"ryoku/oni/internal/gate/catalog"
 	"ryoku/oni/internal/gate/ledger"
-	"ryoku/oni/internal/gate/local"
 	"ryoku/oni/wire"
 )
 
@@ -51,19 +51,19 @@ func TestLocalServerIsFoundButOffUntilChosen(t *testing.T) {
 	srv, llama := llamaServer(t)
 	e := newEnv(t, func(c *config) {
 		c.Custom = nil
-		c.Local[local.IDs[0]] = srv.URL + "/v1"
+		c.LocalServers[0].Address = srv.URL + "/v1"
 	})
 	token := e.token("generic", false, nil)
 	var found wire.Provider
 	for _, p := range e.g.Providers(t.Context()) {
-		if p.ID == local.IDs[0] {
+		if p.ID == catalog.LlamaCpp {
 			found = p
 		}
 	}
-	if found.Kind != kindLocal || found.Enabled || found.Health != "found" || found.Models != 1 {
+	if found.Kind != wire.ProviderLocal || found.Enabled || found.Health != "found" || found.Models != 1 {
 		t.Fatalf("the local server is shown as %+v", found)
 	}
-	models, err := e.g.Models(t.Context(), wire.GateModelsArgs{IDs: []string{local.IDs[0] + "/qwen"}})
+	models, err := e.g.Models(t.Context(), wire.GateModelsArgs{IDs: []string{catalog.LlamaCpp + "/qwen"}})
 	if err != nil || models.Total != 1 || models.Models[0].Available {
 		t.Fatalf("its model is %+v, %v", models, err)
 	}
@@ -82,7 +82,7 @@ func TestLocalServerIsFoundButOffUntilChosen(t *testing.T) {
 		t.Fatal(err)
 	}
 	resp := e.post(pathChat, map[string]string{"Authorization": "Bearer " + token}, requestBody("chat", "oni/local", false, false))
-	if body := readBody(t, resp); resp.StatusCode != http.StatusOK || resp.Header.Get("X-Oni-Provider") != local.IDs[0] {
+	if body := readBody(t, resp); resp.StatusCode != http.StatusOK || resp.Header.Get("X-Oni-Provider") != catalog.LlamaCpp {
 		t.Fatalf("once on, the server did not answer: %d %v %s", resp.StatusCode, resp.Header, body)
 	}
 }
@@ -454,7 +454,8 @@ func TestHugeHeadersAreRefused(t *testing.T) {
 }
 
 // TestPassThroughUsageKeysAreBounded: the reviewer's 40 made-up model names
-// sent through pass-through count under one key, not 40.
+// sent through pass-through count under one key, not 40, while each row
+// names the model its request carried, cut to the row's bound.
 func TestPassThroughUsageKeysAreBounded(t *testing.T) {
 	e := newEnv(t, nil)
 	newNativeHost(t, e)
@@ -469,7 +470,8 @@ func TestPassThroughUsageKeysAreBounded(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(rows) != 40 || len(report.Series) != 1 || report.Series[0].Name != "anthropic/"+ledger.OtherSeries || rows[0].Model != ledger.OtherSeries {
+	if len(rows) != 40 || len(report.Series) != 1 || report.Series[0].Name != "anthropic/"+ledger.OtherSeries ||
+		rows[0].Model != clip(fmt.Sprintf("claude-%s-%d", strings.Repeat("z", 200), 39), maxName) || rows[39].Model != clip(fmt.Sprintf("claude-%s-%d", strings.Repeat("z", 200), 0), maxName) {
 		t.Fatalf("%d rows, series %d (%s), row model %q", len(rows), len(report.Series), report.Series[0].Name, rows[0].Model)
 	}
 }

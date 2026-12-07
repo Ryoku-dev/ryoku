@@ -131,11 +131,11 @@ func TestGateOpsAnswerInWireTypes(t *testing.T) {
 	}
 	providers := got.(wire.GateProvidersResult).Providers
 	i := slices.IndexFunc(providers, func(p wire.Provider) bool { return p.ID == "up-keyed" })
-	if i < 0 || providers[i].Key != "UP_KEYED_API_KEY" || providers[i].KeyState != "stored" || providers[i].Kind != kindCustom || !providers[i].Enabled || providers[i].Health != "ok" {
+	if i < 0 || providers[i].Key != "UP_KEYED_API_KEY" || providers[i].KeyState != "stored" || providers[i].Kind != wire.ProviderCustom || !providers[i].Enabled || providers[i].Health != "ok" {
 		t.Fatalf("up-keyed is %+v", providers)
 	}
-	if j := slices.IndexFunc(providers, func(p wire.Provider) bool { return p.ID == "openai" }); j < 0 || providers[j].Enabled || providers[j].Kind != kindBuiltin {
-		t.Fatal("the built-in providers are missing or not off")
+	if j := slices.IndexFunc(providers, func(p wire.Provider) bool { return p.ID == "llamacpp" }); j < 0 || providers[j].Enabled || providers[j].Kind != wire.ProviderLocal {
+		t.Fatal("the local servers are missing or not off")
 	}
 
 	mine := wire.Provider{Name: "My Server", BaseURL: e.up.srv.URL, Protocol: "chat", Auth: "header:X-Token", Tier: "free", Key: "MY_SERVER_TOKEN", Enabled: true}

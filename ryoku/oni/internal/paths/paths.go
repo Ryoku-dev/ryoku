@@ -48,6 +48,10 @@ func KuraAdminSocket() (string, error) { return inRuntime("kura-admin.sock") }
 // Captures is the runtime directory for screen captures.
 func Captures() (string, error) { return inRuntime("captures") }
 
+// BrowserRuntime is the private runtime directory of Oni's own browser:
+// its sockets and screenshots.
+func BrowserRuntime() (string, error) { return inRuntime("browser") }
+
 // State is ${XDG_STATE_HOME:-~/.local/state}/ryoku/oni.
 func State() string { return filepath.Join(xdg("XDG_STATE_HOME", ".local/state"), "ryoku", "oni") }
 
@@ -69,6 +73,20 @@ func Ledger() string { return filepath.Join(GateState(), "ledger.db") }
 // Saved holds the originals of tool results the savers cut.
 func Saved() string { return filepath.Join(State(), "saved") }
 
+// Chats holds one folder per kept chat: its summary and its transcript.
+// It lies in State(), which every shield hides, so no harness reads
+// another chat.
+func Chats() string { return filepath.Join(State(), "chats") }
+
+// ChatFolders holds one folder per Ask chat. Every shield hides it; a
+// chat's own shield shows that chat's work folder again, so no harness
+// reads another chat's files.
+func ChatFolders() string { return filepath.Join(Data(), "chats") }
+
+// ChatWork is the scratch folder an Ask chat works in, kept with the chat
+// in its own folder under ChatFolders.
+func ChatWork(id string) string { return filepath.Join(ChatFolders(), id, "work") }
+
 // KuraMemory records which sealed store this machine last opened and the
 // last save it made, so a swapped or older file is noticed. It lives apart
 // from the store on purpose: a copy of the store folder does not carry it.
@@ -80,6 +98,10 @@ func KuraWait() string { return filepath.Join(State(), "kura-wait.json") }
 
 // Data is ${XDG_DATA_HOME:-~/.local/share}/ryoku/oni.
 func Data() string { return filepath.Join(xdg("XDG_DATA_HOME", ".local/share"), "ryoku", "oni") }
+
+// BrowserData is browser use's data folder: its downloads and Oni's own
+// browser profile.
+func BrowserData() string { return filepath.Join(Data(), "browser") }
 
 // AgentsMD is the instructions file harnesses read for Oni asks.
 func AgentsMD() string { return filepath.Join(Data(), "AGENTS.md") }

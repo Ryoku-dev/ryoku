@@ -28,6 +28,9 @@ type SessionDeps struct {
 	NewGateSession func(harness string) string
 	// EndGateSession forgets a token NewGateSession minted.
 	EndGateSession func(token string)
+	// Passthrough reports the pass-through switch of a harness's durable
+	// Gate client, which its sessions follow; nil means off.
+	Passthrough func(harness string) bool
 	// Ended runs after a session closes, so the approval and Kura grants it
 	// was given end with it.
 	Ended func(Session)
@@ -69,6 +72,11 @@ type OpenOptions struct {
 	// Gate is on. A one-shot ask leaves it off: the harness's durable
 	// wiring and the model the ask names decide where it goes.
 	Gate bool
+	// Env are NAME=value entries the session gets, under the Gate's own
+	// variables; EnvNames are variables it gets from the caller's
+	// environment beside the record's Env names. Neither carries a secret.
+	Env      []string
+	EnvNames []string
 }
 
 // Sessions is the table of running harness sessions.
@@ -112,13 +120,16 @@ func (t *Sessions) Open(harnessID string, opts OpenOptions) (Session, error) {
 		Shielded:  shielded(rec, opts.Unshielded),
 		Workspace: opts.Workspace,
 	}
-	var sessionEnv []string
+	sessionEnv := slices.Clone(opts.Env)
 	if g, on := t.gate(); opts.Gate && on && t.deps.NewGateSession != nil {
 		if token := t.deps.NewGateSession(rec.ID); token != "" {
 			s.Token, s.gateToken = token, true
 			g.Token = token
+			if t.deps.Passthrough != nil {
+				g.Passthrough = t.deps.Passthrough(rec.ID)
+			}
 			d := harness.DriverFor(rec)
-			sessionEnv = d.SessionEnv(rec, g)
+			sessionEnv = append(sessionEnv, d.SessionEnv(rec, g)...)
 			if extra := d.SessionArgs(rec, g); len(extra) > 0 {
 				argv = slices.Concat(argv[:1], extra, argv[1:])
 			}
@@ -128,7 +139,7 @@ func (t *Sessions) Open(harnessID string, opts OpenOptions) (Session, error) {
 		s.Token = newSessionToken()
 	}
 	if s.Shielded {
-		s.Argv, s.Env, err = t.shieldedCommand(rec, s, argv, caller, sessionEnv)
+		s.Argv, s.Env, err = t.shieldedCommand(rec, s, argv, caller, opts.EnvNames, sessionEnv)
 		if err != nil {
 			t.endGate(s)
 			return Session{}, err

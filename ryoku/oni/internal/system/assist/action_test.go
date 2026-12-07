@@ -89,14 +89,14 @@ func TestActionPromptImageWritesIntoWorkspace(t *testing.T) {
 func TestActionMachinePersonaFollowsHowTheHarnessRuns(t *testing.T) {
 	t.Setenv("PATH", t.TempDir())
 	req := oniActionRequest{Action: "machine", Text: "how much memory is free"}
-	oneShot, err := composed(t, req, t.TempDir(), harness.Record{ID: "omp", ACP: true})
+	oneShot, err := composed(t, req, t.TempDir(), harness.Record{ID: "omp", AcpArgs: []string{"acp"}})
 	if err != nil {
 		t.Fatal(err)
 	}
 	if !strings.HasPrefix(oneShot, assistantContext) || !strings.Contains(oneShot, "how much memory is free") {
 		t.Fatalf("a one-shot harness with ACP models still needs the persona: %q", oneShot)
 	}
-	acp, err := composed(t, req, t.TempDir(), harness.Record{ID: "hermes", ACP: true, RunACP: true})
+	acp, err := composed(t, req, t.TempDir(), harness.Record{ID: "hermes", AcpArgs: []string{"acp"}, RunACP: true})
 	if err != nil {
 		t.Fatal(err)
 	}

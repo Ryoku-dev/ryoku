@@ -11,6 +11,8 @@ import (
 	"testing"
 
 	"ryoku/oni/internal/harness"
+	"ryoku/oni/internal/harness/harnesstest"
+	"ryoku/oni/internal/paths"
 	"ryoku/oni/internal/shield"
 	"ryoku/oni/wire"
 )
@@ -115,5 +117,58 @@ func TestShieldedAskRefusedWithoutShield(t *testing.T) {
 	}
 	if _, err := os.Stat(filepath.Join(home, "ran")); err == nil {
 		t.Fatal("the harness ran open")
+	}
+}
+
+// A chat's shield shows its own work folder and nothing of another chat's:
+// every chat's folder is hidden and only the workspace is bound back.
+func TestChatShieldHidesOtherChats(t *testing.T) {
+	bwrap, _ := exec.LookPath("bwrap")
+	harnesstest.Home(t)
+	t.Setenv("XDG_RUNTIME_DIR", t.TempDir())
+	withBubblewrap(t, bwrap)
+	self, err := os.Executable()
+	if err != nil {
+		t.Fatal(err)
+	}
+	mine, theirs := paths.ChatWork("ask-mine"), paths.ChatWork("ask-theirs")
+	for _, dir := range []string{mine, theirs} {
+		if err := os.MkdirAll(dir, 0o700); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := os.WriteFile(filepath.Join(theirs, "note.txt"), []byte("their words"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(mine, "note.txt"), []byte("my words"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	sessions := NewSessions(SessionDeps{Self: self})
+	script := `/bin/ls -A "$1"; echo "--"; /bin/ls -A "$1/ask-theirs" 2>&1 || echo "no listing"; /bin/cat "$1/ask-theirs/work/note.txt" 2>&1 || echo "no reading"; echo "--"; /bin/cat note.txt; echo; echo written > out.txt && echo "wrote"`
+	s, err := sessions.Open("omp", OpenOptions{Argv: []string{"/bin/sh", "-c", script, "sh", paths.ChatFolders()}, Workspace: mine})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer sessions.Close(s.ID)
+	if !s.Shielded {
+		t.Fatal("the chat's session runs open")
+	}
+	out, err := s.Cmd().CombinedOutput()
+	if err != nil {
+		t.Fatalf("%v\n%s", err, out)
+	}
+	text := string(out)
+	listed, _, _ := strings.Cut(text, "--")
+	if strings.TrimSpace(listed) != "ask-mine" || strings.Contains(text, "their words") || !strings.Contains(text, "no listing") || !strings.Contains(text, "no reading") {
+		t.Fatalf("the chat saw another chat's folder:\n%s", text)
+	}
+	if !strings.Contains(text, "my words") || !strings.Contains(text, "wrote") {
+		t.Fatalf("the chat lost its own folder:\n%s", text)
+	}
+	if data, err := os.ReadFile(filepath.Join(mine, "out.txt")); err != nil || string(data) != "written\n" {
+		t.Fatalf("the chat's write did not reach its folder: %q %v", data, err)
+	}
+	if _, err := os.Stat(filepath.Join(theirs, "out.txt")); err == nil {
+		t.Fatal("the write reached another chat")
 	}
 }

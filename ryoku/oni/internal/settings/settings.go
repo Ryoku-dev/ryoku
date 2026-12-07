@@ -39,6 +39,27 @@ type Oni struct {
 	ShieldHide []string `json:"shieldHide"`
 	Gate       Gate     `json:"gate"`
 	LogText    bool     `json:"logText"`
+	// Browser is the browser use switch; off by default.
+	Browser bool `json:"browser"`
+	// Chat is oni.chat: how Oni keeps the harness chats it hosts.
+	Chat Chat `json:"chat"`
+}
+
+// DefaultChatIdleStop is how many minutes a chat's harness may sit idle
+// before Oni stops it, when the settings name no other.
+const DefaultChatIdleStop = 15
+
+// MaxChatIdleStop bounds the idle minutes a person may set: one day.
+const MaxChatIdleStop = 24 * 60
+
+// Chat is oni.chat.
+type Chat struct {
+	// History keeps transcripts on disk, redacted; off makes every new
+	// chat temporary. On by default.
+	History bool `json:"history"`
+	// IdleStopMinutes is how long a chat's harness may sit with no turn and
+	// no open permission before Oni stops it; 0 never stops it.
+	IdleStopMinutes int `json:"idleStopMinutes"`
 }
 
 // Defaults is what Oni uses for every key the file leaves out.
@@ -48,6 +69,7 @@ func Defaults() Oni {
 		Shield:       true,
 		Gate:         Gate{Port: DefaultGatePort},
 		LogText:      true,
+		Chat:         Chat{History: true, IdleStopMinutes: DefaultChatIdleStop},
 	}
 }
 
@@ -92,6 +114,15 @@ func decode(b []byte) (Oni, error) {
 	field(fields, "shield", &out.Shield)
 	field(fields, "logText", &out.LogText)
 	field(fields, "shieldHide", &out.ShieldHide)
+	field(fields, "browser", &out.Browser)
+	var chat map[string]json.RawMessage
+	if json.Unmarshal(fields["chat"], &chat) == nil {
+		field(chat, "history", &out.Chat.History)
+		var idle int
+		if json.Unmarshal(chat["idleStopMinutes"], &idle) == nil && idle >= 0 && idle <= MaxChatIdleStop {
+			out.Chat.IdleStopMinutes = idle
+		}
+	}
 	out.Harnesses = canonicalArray(fields["harnesses"])
 	var gate map[string]json.RawMessage
 	if json.Unmarshal(fields["gate"], &gate) == nil {

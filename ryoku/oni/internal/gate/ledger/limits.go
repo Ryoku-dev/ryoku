@@ -19,15 +19,10 @@ const (
 
 	// FromHeaders is read from the rate-limit headers of a provider's answer.
 	FromHeaders = "headers"
-	// FromDocumented is the provider's published free limit.
-	FromDocumented = "documented"
-	// FromAccount is read from the provider's account endpoint.
-	FromAccount = "account"
 )
 
 // Window is one allowance: Limit of Unit per Span. Remaining is nil when
-// only the limit is known. Seen is when it was read, nil for a documented
-// one.
+// only the limit is known. Seen is when it was read.
 type Window struct {
 	Span      string     `json:"span"`
 	Unit      string     `json:"unit"`

@@ -43,7 +43,7 @@ func (r *Router) Stream(ctx context.Context, req llm.Request, plan Plan) (llm.St
 	if err != nil {
 		return nil, err
 	}
-	return &routed{r: r, ctx: ctx, req: req, plan: plan, list: sel.list, first: sel.first, started: r.now()}, nil
+	return &routed{r: r, ctx: ctx, req: req, plan: plan, list: sel.list, first: sel.first, tier: sel.need.Tier, started: r.now()}, nil
 }
 
 // routed is one routed request.
@@ -54,6 +54,8 @@ type routed struct {
 	plan  Plan
 	list  []candidate
 	first string
+	// tier is the class the turn needed, kept with the conversation's model
+	tier string
 
 	// failure is the last attempt's error; failovers say, for the reason,
 	// which models gave up and why
@@ -420,7 +422,7 @@ func (s *routed) succeed() {
 	_ = s.r.opts.Ledger.RecordSuccess(c.e.p.ID, c.m.ID, ledger.Stat{Latency: now.Sub(s.attemptStarted), TTFB: ttfb, At: now})
 	s.count(true)
 	if s.plan.Conversation != "" && s.plan.Sticky > 0 && !s.plan.Strict {
-		s.r.sticky.set(s.plan.Client, s.plan.Conversation, c.id(), now.Add(s.plan.Sticky))
+		s.r.sticky.set(s.plan.Client, s.plan.Conversation, c.id(), s.tier, now.Add(s.plan.Sticky))
 	}
 	_ = s.cur.Close()
 	s.cur = nil

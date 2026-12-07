@@ -17,7 +17,6 @@ import (
 	"time"
 
 	"ryoku/oni/internal/gate/catalog"
-	"ryoku/oni/internal/gate/local"
 	"ryoku/oni/wire"
 )
 
@@ -109,22 +108,11 @@ func TestGate(t *testing.T) {
 	sh.gateOff()
 	h.writeSettings(map[string]any{"oni": map[string]any{"on": true, "gate": map[string]any{"on": false, "port": port}}})
 
-	// No catalogue provider may be reached and no local server probed: the
-	// remote ones are off by default, and the local ones are pointed at a
-	// closed port and switched off.
-	builtin, err := catalog.Builtin()
-	must(t, err)
-	providers := map[string]any{}
-	addresses := map[string]string{}
-	off := false
-	for _, id := range builtin.IDs() {
-		providers[id] = map[string]any{"enabled": off}
-	}
-	for _, id := range local.IDs {
-		providers[id] = map[string]any{"enabled": off}
-		addresses[id] = "http://127.0.0.1:1/v1"
-	}
-	gateCfg, err := json.Marshal(map[string]any{"port": port, "savers": "off", "stickyMinutes": 30, "providers": providers, "local": addresses})
+	// No local server may be probed: both are pointed at a closed port, and
+	// off until chosen. Only the providers this test adds can be asked.
+	closed := "http://127.0.0.1:1/v1"
+	gateCfg, err := json.Marshal(map[string]any{"port": port, "savers": "off", "stickyMinutes": 30,
+		"localServers": []map[string]string{{"id": catalog.LlamaCpp, "address": closed}, {"id": catalog.LlamaCpp + "-9931", "address": closed}}})
 	must(t, err)
 	must(t, os.MkdirAll(filepath.Join(h.dir, ".config", "ryoku", "oni"), 0o700))
 	must(t, os.WriteFile(filepath.Join(h.dir, ".config", "ryoku", "oni", "gate.json"), gateCfg, 0o600))
@@ -195,6 +183,27 @@ func TestGate(t *testing.T) {
 	mustCall(t, admin, wire.OpGateProviderPut, wire.GateProviderPutArgs{Provider: wire.Provider{
 		Name: "Keyed", BaseURL: keyed.URL + "/v1", Protocol: "chat", Auth: catalog.AuthBearer, Key: "UPSTREAM_KEY", AllowPrivate: true}}, &keyedP)
 	t.Logf("providers: %+v\n%+v", scriptP, keyedP)
+	// the Gate offers what the person added and the listed local servers,
+	// nothing else, and the servers stay off
+	var listed wire.GateProvidersResult
+	mustCall(t, admin, wire.OpGateProviders, wire.Empty{}, &listed)
+	if len(listed.Providers) != 4 {
+		t.Errorf("the Gate offers %d providers: %+v", len(listed.Providers), listed.Providers)
+	}
+	for _, p := range listed.Providers {
+		switch p.ID {
+		case scriptP.ID, keyedP.ID:
+			if p.Kind != wire.ProviderCustom || !p.Enabled {
+				t.Errorf("an added provider is %+v", p)
+			}
+		case catalog.LlamaCpp, catalog.LlamaCpp + "-9931":
+			if p.Kind != wire.ProviderLocal || p.Enabled || p.BaseURL != closed {
+				t.Errorf("a local server is %+v", p)
+			}
+		default:
+			t.Errorf("the Gate offers a provider nobody added: %+v", p)
+		}
+	}
 	var models wire.GateModelsResult
 	mustCall(t, admin, wire.OpGateModels, wire.GateModelsArgs{Refresh: true, Limit: 50}, &models)
 	t.Logf("models: %+v", models)

@@ -54,6 +54,10 @@ type Endpoint struct {
 	Token      string
 	Routes     []string
 	Favourites []string
+	// Passthrough is the pass-through switch of the harness's Gate client:
+	// on, the harness sends its own sign-in to the Gate, which passes it on
+	// to the harness's own host.
+	Passthrough bool
 }
 
 // Detection is where a harness's program is.

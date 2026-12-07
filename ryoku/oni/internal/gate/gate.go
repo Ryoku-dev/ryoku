@@ -43,7 +43,10 @@ type Options struct {
 	LedgerPath string
 	// SavedDir keeps the originals of tool results the savers cut.
 	SavedDir string
-	Kura     Kura
+	// DecidersDir keeps the decision models downloaded for the local
+	// decider; empty is deciders under Oni's data directory.
+	DecidersDir string
+	Kura        Kura
 	// Now is the clock; nil means time.Now.
 	Now func() time.Time
 	// Notify tells subscribers that a topic changed; nil means nobody
@@ -69,18 +72,15 @@ type Gate struct {
 	plain  *http.Client
 
 	mu sync.Mutex
-	// native are the hosts a pass-through request goes to, by the
-	// protocol the harness speaks
-	native map[proto.Kind]string
-	// nativePrivate lets a native host be on this computer, which only a
-	// test that stands in for the real host sets
-	nativePrivate bool
-	cfg           config
-	tbl           *catalog.Table
-	sessions      map[string]*session
-	inflight      map[string]int
-	busy          int
-	limits        limits
+	// pass are the fixed hosts a pass-through request may go to; see
+	// passthrough.go
+	pass     passHosts
+	cfg      config
+	tbl      *catalog.Table
+	sessions map[string]*session
+	inflight map[string]int
+	busy     int
+	limits   limits
 	// bodyHeld is the request body bytes held now, across all clients
 	bodyHeld int64
 	conns    conns
@@ -89,6 +89,11 @@ type Gate struct {
 
 	trackers trackers
 	serving  serving
+
+	// runtime is the local decider's llama-server; download fetches a
+	// preset decision model, replaced by tests
+	runtime  local.DeciderRuntime
+	download func(ctx context.Context, p local.DeciderPreset, dir string, progress func(done, total int64)) (string, error)
 
 	bg     context.Context
 	stop   context.CancelFunc
@@ -107,7 +112,7 @@ func Open(opts Options) (*Gate, error) {
 	if err != nil {
 		return nil, err
 	}
-	table, err := catalog.Merge(cfg.Custom)
+	table, err := catalog.Build(cfg.Custom)
 	if err != nil {
 		return nil, fmt.Errorf("The custom providers in %s are not valid: %w", opts.ConfigPath, err)
 	}
@@ -121,12 +126,13 @@ func Open(opts Options) (*Gate, error) {
 		saved:    savers.NewOwned(opts.SavedDir, savedTTL),
 		codecs:   map[proto.Kind]proto.Codec{proto.Chat: chat.New(), proto.Anthropic: anthropic.New(), proto.Responses: responses.New()},
 		plain:    plainClient(),
-		native:   map[proto.Kind]string{proto.Anthropic: anthropicHost},
+		pass:     defaultPassHosts(),
 		cfg:      cfg,
 		tbl:      table,
 		sessions: make(map[string]*session),
 		inflight: make(map[string]int),
 		limits:   defaultLimits(),
+		download: local.Download,
 	}
 	g.bg, g.stop = context.WithCancel(context.Background())
 	g.probe = local.New(g.localAddresses, opts.Now)
@@ -145,6 +151,7 @@ func Open(opts Options) (*Gate, error) {
 		_ = led.Close()
 		return nil, err
 	}
+	g.applyDecider()
 	g.background(g.pruneDaily)
 	return g, nil
 }
@@ -164,11 +171,14 @@ func (g *Gate) pruneDaily(ctx context.Context) {
 	}
 }
 
-// Close stops serving, waits for background reads and closes the ledger.
+// Close stops serving and the local decider, waits for background reads
+// and closes the ledger.
 func (g *Gate) Close() error {
 	g.Stop()
 	g.stop()
+	g.runtime.Stop()
 	g.bgWait.Wait()
+	g.runtime.Stop()
 	g.lister.Close()
 	g.probe.Close()
 	g.plain.CloseIdleConnections()
@@ -195,6 +205,7 @@ func (g *Gate) Busy() bool {
 
 // SetSwitch tells the Gate whether shell.json has it on and on which port,
 // as the control role reads them; the shell owns the listening sockets.
+// The local decider runs only while the Gate is on.
 func (g *Gate) SetSwitch(on bool, port int) {
 	g.mu.Lock()
 	g.on = on
@@ -204,6 +215,7 @@ func (g *Gate) SetSwitch(on bool, port int) {
 		_ = g.saveLocked()
 	}
 	g.mu.Unlock()
+	g.applyDecider()
 }
 
 // SetBindError records why the shell could not bind the Gate's port; an

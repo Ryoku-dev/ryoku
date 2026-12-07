@@ -135,6 +135,16 @@ func TestListingsOfOtherShapes(t *testing.T) {
 			t.Fatalf("non-chat models listed: %#v", models)
 		}
 	})
+	t.Run("decision and chat models of one server", func(t *testing.T) {
+		models := parsed(t, "", `{"data":[
+			{"id":"julia","architecture":{"input_modalities":["text"],"output_modalities":["decisions"]}},
+			{"id":"switch","architecture":{"input_modalities":["text"],"output_modalities":["text","decisions"]}},
+			{"id":"qwen","architecture":{"input_modalities":["text","image"],"output_modalities":["text"]}}
+		]}`)
+		if _, ok := models["julia"]; ok || len(models) != 2 || !models["qwen"].Vision {
+			t.Fatalf("a model whose output is decisions was listed for chat: %#v", models)
+		}
+	})
 	t.Run("bare list", func(t *testing.T) {
 		models := parsed(t, "", `[{"id":"typhoon-v2.5","display_name":"Typhoon 2.5"}]`)
 		if models["typhoon-v2.5"].Name != "Typhoon 2.5" {
@@ -148,31 +158,5 @@ func TestNativeListings(t *testing.T) {
 	models, next, err := parsePage(shapeAnthropic, []byte(`{"data":[{"id":"claude-x","display_name":"Claude X","type":"model"}],"has_more":true,"last_id":"claude-x"}`), page)
 	if err != nil || len(models) != 1 || !models[0].Tools || !models[0].ToolsKnown || models[0].Name != "Claude X" || next == nil || next.Query().Get("after_id") != "claude-x" || next.Query().Get("limit") != "1000" {
 		t.Fatalf("anthropic = %#v, next %v, %v", models, next, err)
-	}
-
-	page, _ = url.Parse("https://api.cloudflare.com/client/v4/accounts/a/ai/models/search?per_page=1")
-	models, next, err = parsePage(shapeCloudflare, []byte(`{"result":[
-		{"name":"@cf/meta/llama","task":{"name":"Text Generation"},"properties":[{"property_id":"context_window","value":"24000"},{"property_id":"function_calling","value":"true"}]},
-		{"name":"@cf/flux","task":{"name":"Text-to-Image"}}
-	],"result_info":{"page":1,"per_page":2,"total_count":3}}`), page)
-	if err != nil || len(models) != 1 || models[0].ID != "@cf/meta/llama" || models[0].Context != 24000 || !models[0].Tools || next == nil || next.Query().Get("page") != "2" {
-		t.Fatalf("cloudflare = %#v, next %v, %v", models, next, err)
-	}
-
-	page, _ = url.Parse("https://api.cohere.com/v1/models?endpoint=chat")
-	models, next, err = parsePage(shapeCohere, []byte(`{"models":[
-		{"name":"command-a","endpoints":["chat","generate"],"context_length":256000,"features":["tools","json_mode"]},
-		{"name":"embed-v4","endpoints":["embed"]}
-	]}`), page)
-	if err != nil || len(models) != 1 || !models[0].Tools || models[0].Context != 256000 || next != nil {
-		t.Fatalf("cohere = %#v, next %v, %v", models, next, err)
-	}
-
-	models, _, err = parsePage(shapeGitHub, []byte(`[
-		{"id":"openai/gpt-4.1","name":"GPT-4.1","supported_input_modalities":["text","image"],"supported_output_modalities":["text"],"capabilities":["streaming","tool-calling"],"limits":{"max_input_tokens":1048576}},
-		{"id":"openai/text-embedding-3","supported_input_modalities":["text"],"supported_output_modalities":["embeddings"]}
-	]`), nil)
-	if err != nil || len(models) != 1 || !models[0].Tools || !models[0].Vision || models[0].Context != 1048576 {
-		t.Fatalf("github = %#v, %v", models, err)
 	}
 }

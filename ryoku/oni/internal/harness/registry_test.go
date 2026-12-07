@@ -165,7 +165,7 @@ func TestUpdateChangesOnlyNamedFields(t *testing.T) {
 		t.Fatal(err)
 	}
 	rec, _ := Lookup("omp")
-	if rec.Shield == nil || *rec.Shield || len(rec.StateDirs) != 1 || !rec.ACP || len(rec.RunArgs) == 0 {
+	if rec.Shield == nil || *rec.Shield || len(rec.StateDirs) != 1 || !rec.SpeaksACP() || len(rec.RunArgs) == 0 {
 		t.Fatalf("update: %+v", rec)
 	}
 	if _, err := Update(wire.HarnessUpdateArgs{ID: "nobody"}); err == nil {

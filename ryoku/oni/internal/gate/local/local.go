@@ -1,7 +1,8 @@
-// Package local finds the model servers the user runs on this computer or
-// the local network, llama.cpp and Ollama, asks each what models it serves
-// and what they can do, and reaches them through a client that refuses any
-// other address.
+// Package local finds the llama.cpp servers the person runs on this computer
+// or the local network, at the addresses they listed, asks each what models
+// it serves and what they can do, and reaches them through a client that
+// refuses any other address. It also runs the optional local decider: a
+// llama-server Oni starts, on loopback, with a small decision model.
 package local
 
 import (
@@ -12,6 +13,7 @@ import (
 	"net/http"
 	"net/netip"
 	"net/url"
+	"slices"
 	"sync"
 	"time"
 
@@ -31,16 +33,31 @@ const (
 	FirstByteBudget = 5 * time.Minute
 )
 
-// IDs are the local providers in routing order: the user's llama.cpp, then
-// Ollama.
-var IDs = []string{catalog.LlamaCpp, catalog.OllamaLocal}
+// Address is one llama.cpp server the person listed: its provider id, the
+// address its OpenAI paths go under, and the person's settings for its
+// models.
+type Address struct {
+	ID       string
+	URL      string
+	Settings map[string]catalog.ModelSetting
+}
 
-// DefaultAddresses are where each local server listens out of the box.
-func DefaultAddresses() map[string]string {
-	return map[string]string{
-		catalog.LlamaCpp:    "http://127.0.0.1:8080/v1",
-		catalog.OllamaLocal: "http://127.0.0.1:11434/v1",
+// Defaults are the servers listed until the person changes the list:
+// llama-server as its older builds and most guides start it, on 8080, and
+// as current builds start it, on 9931.
+func Defaults() []Address {
+	return []Address{
+		{ID: catalog.LlamaCpp, URL: "http://127.0.0.1:8080/v1"},
+		{ID: catalog.LlamaCpp + "-9931", URL: "http://127.0.0.1:9931/v1"},
 	}
+}
+
+// Name is how a server at address is shown.
+func Name(address string) string {
+	if u, err := url.Parse(address); err == nil && u.Host != "" {
+		return "llama.cpp at " + u.Host
+	}
+	return "llama.cpp"
 }
 
 // Server is one local provider and whether its server answered when last
@@ -55,10 +72,10 @@ type Server struct {
 const remoteNote = "This server is on another machine of your network, so Oni cannot check which program answers there; it is used because you set this address."
 
 // Probe remembers what each local server said and reaches them. Every
-// server is asked, a switched-off one too, so the app can offer it; the
-// router never sends a request to one that is off.
+// server listed is asked, a switched-off one too, so the app can offer it;
+// the router never sends a request to one that is off.
 type Probe struct {
-	addresses func() map[string]string
+	addresses func() []Address
 	now       func() time.Time
 	dialer    *net.Dialer
 	client    *http.Client
@@ -77,10 +94,10 @@ type found struct {
 	models  []catalog.Model
 }
 
-// New makes a probe. addresses gives each local provider's address when it
-// is needed, nil or a missing entry meaning the default; now is the clock,
+// New makes a probe. addresses gives the servers the person listed, in
+// routing order, when they are needed; nil means Defaults. now is the clock,
 // nil meaning time.Now.
-func New(addresses func() map[string]string, now func() time.Time) *Probe {
+func New(addresses func() []Address, now func() time.Time) *Probe {
 	if now == nil {
 		now = time.Now
 	}
@@ -134,43 +151,43 @@ func (p *Probe) Close() {
 	p.client.CloseIdleConnections()
 }
 
-// Servers are the local providers with the models their servers serve. With
-// fresh set every server is asked now; otherwise an answer younger than 30
-// seconds stands.
+// Servers are the listed servers with the models each serves, settled with
+// the person's settings. With fresh set every server is asked now;
+// otherwise an answer younger than 30 seconds stands.
 func (p *Probe) Servers(ctx context.Context, fresh bool) []Server {
-	defaults := DefaultAddresses()
-	var configured map[string]string
+	addresses := Defaults()
 	if p.addresses != nil {
-		configured = p.addresses()
+		addresses = p.addresses()
 	}
-	servers := make([]Server, 0, len(IDs))
-	for _, id := range IDs {
-		address := configured[id]
-		if address == "" {
-			address = defaults[id]
+	p.forget(addresses)
+	servers := make([]Server, 0, len(addresses))
+	for _, a := range addresses {
+		provider := catalog.Provider{
+			ID: a.ID, Name: Name(a.URL), Tier: catalog.TierLocal, Protocol: proto.Chat, Auth: catalog.AuthNone, Keyless: true,
+			BaseURL: a.URL, Note: startNote, Settings: a.Settings,
 		}
-		provider := blank(id)
-		provider.BaseURL = address
-		running, refused, models := p.models(ctx, id, address, fresh)
+		running, refused, models := p.models(ctx, a.ID, a.URL, fresh)
 		provider.Models = models
-		if remote(address) {
+		if remote(a.URL) {
 			provider.Note = remoteNote
 		}
-		servers = append(servers, Server{Provider: provider, Running: running, Refused: refused})
+		servers = append(servers, Server{Provider: catalog.Settle(provider), Running: running, Refused: refused})
 	}
 	return servers
 }
 
-// blank is a local provider before its server is asked.
-func blank(id string) catalog.Provider {
-	p := catalog.Provider{ID: id, Tier: catalog.TierLocal, Protocol: proto.Chat, Auth: catalog.AuthNone, Keyless: true}
-	switch id {
-	case catalog.OllamaLocal:
-		p.Name, p.Signup, p.Note = "Ollama", "https://ollama.com/download", "Install Ollama and run ollama serve."
-	case catalog.LlamaCpp:
-		p.Name, p.Signup, p.Note = "llama.cpp", "https://github.com/ggml-org/llama.cpp", "Run llama-server -m with your model file, such as model.gguf."
+// startNote says how a llama.cpp server is started.
+const startNote = "Run llama-server -m with your model file, such as model.gguf, and list its address here."
+
+// forget drops what was found of servers no longer listed.
+func (p *Probe) forget(addresses []Address) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	for id := range p.found {
+		if !slices.ContainsFunc(addresses, func(a Address) bool { return a.ID == id }) {
+			delete(p.found, id)
+		}
 	}
-	return p
 }
 
 // models are a server's models, asking it when its answer is stale or was
@@ -198,7 +215,7 @@ func (p *Probe) models(ctx context.Context, id, address string, fresh bool) (boo
 			refused = r.Error()
 		}
 	} else {
-		running, models = p.ask(ctx, id, address)
+		running, models = p.ask(ctx, address)
 	}
 	f.address, f.at, f.running, f.refused, f.models = address, now, running, refused, models
 	return running, refused, models

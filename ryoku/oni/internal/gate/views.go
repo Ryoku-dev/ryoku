@@ -10,7 +10,6 @@ import (
 
 	"ryoku/oni/internal/gate/catalog"
 	"ryoku/oni/internal/gate/ledger"
-	"ryoku/oni/internal/gate/local"
 	"ryoku/oni/internal/gate/route"
 	"ryoku/oni/wire"
 )
@@ -30,6 +29,9 @@ var abilities = map[string]func(m wire.Model) bool{
 	"available": func(m wire.Model) bool { return m.Available },
 	"favourite": func(m wire.Model) bool { return m.Favourite },
 	"free":      func(m wire.Model) bool { return m.Tier != catalog.TierPaid },
+	"light":     func(m wire.Model) bool { return m.Class == catalog.ClassLight },
+	"standard":  func(m wire.Model) bool { return m.Class == catalog.ClassStandard },
+	"strong":    func(m wire.Model) bool { return m.Class == catalog.ClassStrong },
 }
 
 // Models are one page of the models that match a search.
@@ -39,7 +41,7 @@ func (g *Gate) Models(ctx context.Context, args wire.GateModelsArgs) (wire.GateM
 	}
 	for _, a := range args.Abilities {
 		if abilities[a] == nil {
-			return wire.GateModelsResult{}, invalid(fmt.Sprintf("%q is not an ability a model search knows: use tools, vision, reasoning, local, available, favourite or free.", a))
+			return wire.GateModelsResult{}, invalid(fmt.Sprintf("%q is not an ability a model search knows: use tools, vision, reasoning, local, available, favourite, free, light, standard or strong.", a))
 		}
 	}
 	limit := args.Limit
@@ -100,11 +102,15 @@ func (g *Gate) modelsByID(ctx context.Context, args wire.GateModelsArgs) (wire.G
 }
 
 func wireModel(v route.ModelView, favourite bool) wire.Model {
-	return wire.Model{
+	m := wire.Model{
 		ID: v.ID, Provider: v.Provider, Name: v.Name, Tier: v.Tier, Params: params(v.Params), Reason: v.Reason,
-		Context: v.Context, QualityRank: v.Quality, SpeedRank: v.Speed, Tools: v.Tools, Vision: v.Vision,
-		Reasoning: v.Reasoning, Local: slices.Contains(local.IDs, v.Provider), Favourite: favourite, Available: v.Available,
+		Context: v.Context, Class: v.Class, ClassBy: v.ClassBy, Tools: v.Tools, ToolsKnown: v.ToolsKnown, ToolsBy: v.ToolsBy,
+		Vision: v.Vision, Reasoning: v.Reasoning, Local: v.Tier == catalog.TierLocal, Favourite: favourite, Available: v.Available,
 	}
+	if !v.ToolsTested.IsZero() {
+		m.ToolsTested = v.ToolsTested.UnixMilli()
+	}
+	return m
 }
 
 // params is a parameter count as people write it, such as 7B.

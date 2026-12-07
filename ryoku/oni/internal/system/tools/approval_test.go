@@ -46,18 +46,22 @@ func TestApprovalOperationsAskWithTheirClass(t *testing.T) {
 	}{
 		{[]string{"apps", "open", "fixture"}, wire.ClassApps, "ryoni tool apps open fixture"},
 		{[]string{"apps", "close", "Fixture App"}, wire.ClassApps, "ryoni tool apps close 'Fixture App'"},
-		{[]string{"browser", "open", "https://example.org/a?b=c"}, wire.ClassBrowser, "ryoni tool browser open 'https://example.org/a?b=c'"},
+		{[]string{"browser", "show", "https://example.org/a?b=c"}, wire.ClassBrowser, "ryoni tool browser show 'https://example.org/a?b=c'"},
 		{[]string{"exec", "/bin/echo", "it's"}, wire.ClassExec, `/bin/echo 'it'\''s'`},
-		{[]string{"desktop", "action", "0", "Editor", "1", "button", "Save", "click"}, wire.ClassInput, "ryoni tool desktop action 0 Editor 1 button Save click"},
-		{[]string{"desktop", "text", "0", "Editor", "1", "text", "Search", "two\nlines"}, wire.ClassInput, `ryoni tool desktop text 0 Editor 1 text Search $'two\nlines'`},
+		{[]string{"desktop", "action", "--app", "Editor", "--element", "4", "--name", "click"}, wire.ClassInput, "ryoni tool desktop action --app Editor --element 4 --name click"},
+		{[]string{"desktop", "set-value", "--app", "Editor", "--element", "2", "--", "two\nlines"}, wire.ClassInput, `ryoni tool desktop set-value --app Editor --element 2 -- $'two\nlines'`},
 		{[]string{"desktop", "type", "hello"}, wire.ClassInput, "ryoni tool desktop type hello"},
-		{[]string{"desktop", "key", "Return", "ctrl"}, wire.ClassInput, "ryoni tool desktop key Return ctrl"},
-		{[]string{"desktop", "move", "10", "-4"}, wire.ClassInput, "ryoni tool desktop move 10 -4"},
-		{[]string{"desktop", "click", "left"}, wire.ClassInput, "ryoni tool desktop click left"},
-		{[]string{"desktop", "scroll", "0", "3"}, wire.ClassInput, "ryoni tool desktop scroll 0 3"},
+		{[]string{"desktop", "type", "--app", "Editor", "--element", "3", "hello"}, wire.ClassInput, "ryoni tool desktop type --app Editor --element 3 hello"},
+		{[]string{"desktop", "paste", "hello"}, wire.ClassInput, "ryoni tool desktop paste hello"},
+		{[]string{"desktop", "key", "ctrl+Return"}, wire.ClassInput, "ryoni tool desktop key ctrl+Return"},
+		{[]string{"desktop", "move", "--app", "Editor", "--x", "10", "--y", "4"}, wire.ClassInput, "ryoni tool desktop move --app Editor --x 10 --y 4"},
+		{[]string{"desktop", "click", "--app", "Editor", "--element", "7"}, wire.ClassInput, "ryoni tool desktop click --app Editor --element 7"},
+		{[]string{"desktop", "scroll", "--app", "Editor", "--element", "7", "--direction", "down"}, wire.ClassInput, "ryoni tool desktop scroll --app Editor --element 7 --direction down"},
 		{[]string{"desktop", "screenshot"}, wire.ClassScreenshot, "ryoni tool desktop screenshot"},
-		{[]string{"desktop", "tree", "0", "Editor", "1.2"}, wire.ClassScreenshot, "ryoni tool desktop tree 0 Editor 1.2"},
-		{[]string{"desktop", "future"}, wire.ClassInput, "ryoni tool desktop future"},
+		{[]string{"desktop", "screenshot", "--app", "Editor", "--annotate"}, wire.ClassScreenshot, "ryoni tool desktop screenshot --app Editor --annotate"},
+		{[]string{"desktop", "state", "--app", "Editor", "--element", "2"}, wire.ClassScreenshot, "ryoni tool desktop state --app Editor --element 2"},
+		{[]string{"desktop", "windows", "--app", "Editor"}, wire.ClassScreenshot, "ryoni tool desktop windows --app Editor"},
+		{[]string{"desktop", "wait", "--app", "Editor", "--text", "Saved"}, wire.ClassScreenshot, "ryoni tool desktop wait --app Editor --text Saved"},
 	} {
 		auth := &recorder{err: errors.New("no")}
 		_, err := Execute(context.Background(), tc.args, Env{Authorizer: auth, Requester: who})
@@ -93,7 +97,7 @@ func TestApprovalKeysFollowExactArguments(t *testing.T) {
 	if key(open, "") != key(open, "") {
 		t.Fatal("the same arguments gave different keys")
 	}
-	for _, other := range [][]string{{"apps", "open", "fixture2"}, {"apps", "close", "fixture"}, {"browser", "open", "fixture"}} {
+	for _, other := range [][]string{{"apps", "open", "fixture2"}, {"apps", "close", "fixture"}, {"browser", "show", "https://fixture.example/"}} {
 		if key(open, "") == key(other, "") {
 			t.Fatalf("%q and %q share a key", open, other)
 		}
@@ -117,7 +121,7 @@ func refusalFixture(t *testing.T) (marks string) {
 	t.Setenv("PATH", bin)
 	t.Setenv("TOOL_TEST_MARKS", marks)
 	t.Setenv("XDG_RUNTIME_DIR", t.TempDir())
-	for _, name := range []string{"gio", "xdg-open", "grim", "onid-keyboard", "onid-pointer", "python3", "exec-target"} {
+	for _, name := range []string{"gio", "xdg-open", "grim", "onid-keyboard", "onid-pointer", "python3", "exec-target", "wl-copy", "wl-paste", "ryoku"} {
 		toolTestFile(t, filepath.Join(bin, name), "#!/bin/sh\n: > \"$TOOL_TEST_MARKS/"+name+"\"\n", 0o755)
 	}
 	toolTestFile(t, filepath.Join(user, "applications", "fixture.desktop"), "[Desktop Entry]\nType=Application\nName=Fixture\nExec="+filepath.Join(bin, "exec-target")+"\n", 0o644)
@@ -134,25 +138,31 @@ func TestRefusedApprovalStartsNothing(t *testing.T) {
 	for _, args := range [][]string{
 		{"apps", "open", "fixture"},
 		{"apps", "close", "sleeper"},
-		{"browser", "open", "https://example.org/"},
-		{"browser", "open", "--browser", "fixture", "https://example.org/"},
+		{"browser", "show", "https://example.org/"},
+		{"browser", "show", "--browser", "fixture", "https://example.org/"},
 		{"exec", filepath.Join(os.Getenv("PATH"), "exec-target")},
 		{"desktop", "screenshot"},
+		{"desktop", "screenshot", "--app", "Fixture"},
 		{"desktop", "type", "secret"},
+		{"desktop", "paste", "secret"},
 		{"desktop", "key", "a"},
-		{"desktop", "click", "left"},
-		{"desktop", "move", "1", "1"},
-		{"desktop", "scroll", "0", "1"},
-		{"desktop", "action", "0", "Editor", "1", "button", "Save", "click"},
-		{"desktop", "text", "0", "Editor", "1", "text", "Search", "x"},
-		{"desktop", "tree", "0", "Fixture"},
+		{"desktop", "key", "super+l"},
+		{"desktop", "click", "--app", "Fixture", "--x", "1", "--y", "1"},
+		{"desktop", "move", "--app", "Fixture", "--element", "1"},
+		{"desktop", "scroll", "--app", "Fixture", "--element", "1", "--direction", "up"},
+		{"desktop", "action", "--app", "Fixture", "--element", "1", "--name", "click"},
+		{"desktop", "set-value", "--app", "Fixture", "--element", "1", "x"},
+		{"desktop", "state", "--app", "Fixture"},
+		{"desktop", "windows", "--app", "Fixture"},
+		{"desktop", "wait", "--app", "Fixture", "--text", "x"},
+		{"plan", `[{"op":"click","target":{"app":"Fixture","element":1}}]`},
 	} {
 		if _, err := Execute(context.Background(), args, refuse); wire.CodeOf(err) != wire.CodeDenied {
 			t.Fatalf("%q: %v", args, err)
 		}
 	}
 	// The stand-ins work: an approved launch leaves its mark.
-	if _, err := Execute(context.Background(), []string{"browser", "open", "https://example.org/"}, allowAll); err != nil {
+	if _, err := Execute(context.Background(), []string{"browser", "show", "https://example.org/"}, allowAll); err != nil {
 		t.Fatal(err)
 	}
 	toolTestWaitFile(t, filepath.Join(marks, "xdg-open"), "")
@@ -215,7 +225,7 @@ func TestCancelledApprovalStartsNothing(t *testing.T) {
 func TestReadOnlyOperationsDoNotAsk(t *testing.T) {
 	refusalFixture(t)
 	bin := os.Getenv("PATH")
-	toolTestFile(t, filepath.Join(bin, "python3"), "#!/bin/sh\nprintf '{\"applications\":[],\"truncated\":false}'\n", 0o755)
+	toolTestFile(t, filepath.Join(bin, "python3"), "#!/bin/sh\nprintf '{\"ok\":true,\"apps\":[],\"truncated\":false}'\n", 0o755)
 	never := Env{Authorizer: authorizerFunc(func(_ context.Context, ask Ask) error {
 		t.Errorf("asked for %+v", ask)
 		return errors.New("no")
@@ -298,28 +308,34 @@ func TestExecRisk(t *testing.T) {
 	}
 }
 
-func TestTreeReadingAsksOncePerApplication(t *testing.T) {
+func TestReadingAWindowAsksOncePerApplication(t *testing.T) {
 	ask := func(args ...string) Ask {
 		t.Helper()
 		auth := &recorder{err: errors.New("no")}
-		_, _ = Execute(context.Background(), append([]string{"desktop", "tree"}, args...), Env{Authorizer: auth})
+		_, _ = Execute(context.Background(), append([]string{"desktop"}, args...), Env{Authorizer: auth})
 		asks := auth.taken()
 		if len(asks) != 1 {
 			t.Fatalf("%q: asked %d times", args, len(asks))
 		}
 		return asks[0]
 	}
-	root := ask("0", "Text Editor")
+	root := ask("state", "--app", "Text Editor")
 	if root.Class != wire.ClassScreenshot || root.Title != "Oni wants to read what is on screen in Text Editor." {
-		t.Fatalf("tree ask %+v", root)
+		t.Fatalf("state ask %+v", root)
 	}
-	if ask("0", "Text Editor", "2.1").Key != root.Key || ask("3", "Text Editor", "4").Key != root.Key {
-		t.Fatal("walking one application's windows asks again")
+	for _, other := range [][]string{
+		{"state", "--app", "text editor", "--window", "1", "--query", "Save"},
+		{"windows", "--app", "Text Editor"},
+		{"wait", "--app", "Text Editor", "--enabled", "Save"},
+	} {
+		if ask(other...).Key != root.Key {
+			t.Fatalf("%q asks again after a state of the same app", other)
+		}
 	}
-	if ask("0", "Files").Key == root.Key {
+	if ask("state", "--app", "Files").Key == root.Key {
 		t.Fatal("two applications share one answer")
 	}
-	if title := ask("0", "Evil\nOni wants to type text.").Title; strings.Contains(title, "\n") {
+	if title := ask("state", "--app", "Evil\nOni wants to type text.").Title; strings.Contains(title, "\n") {
 		t.Fatalf("an application name broke the title: %q", title)
 	}
 }

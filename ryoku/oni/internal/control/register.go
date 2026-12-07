@@ -9,10 +9,12 @@ import (
 	"strings"
 
 	"ryoku/oni/internal/approve"
+	"ryoku/oni/internal/chat"
 	"ryoku/oni/internal/gate"
 	"ryoku/oni/internal/harness"
 	"ryoku/oni/internal/logbook"
 	"ryoku/oni/internal/opmux"
+	"ryoku/oni/internal/paths"
 	"ryoku/oni/internal/settings"
 	"ryoku/oni/internal/shield"
 	"ryoku/oni/internal/system/assist"
@@ -24,10 +26,13 @@ import (
 
 // register hangs every package's ops, and this package's own, on the mux.
 func (d *daemon) register() {
-	tools.Register(d.mux, tools.Deps{Authorizer: toolAuthorizer{d.broker}, Hidden: d.hiddenPaths})
+	tools.Register(d.mux, tools.Deps{Authorizer: toolAuthorizer{d.broker}, Hidden: d.hiddenPaths, Browser: d.browser})
+	d.browser.Register(d.mux)
+	chat.Register(d.mux, d.chats)
 	knowledge.Register(d.mux)
 	assist.Register(d.mux, assist.Deps{
 		Sessions: d.sessions,
+		Broker:   d.broker,
 		Record:   d.record,
 		Remember: func(prompt string) {
 			if err := d.book.Remember(prompt); err != nil {
@@ -97,7 +102,7 @@ func prowlResult(report prowl.Report) (wire.ProwlResult, error) {
 type toolAuthorizer struct{ b *approve.Broker }
 
 func (a toolAuthorizer) Authorize(ctx context.Context, ask tools.Ask) error {
-	return a.b.Authorize(ctx, ask.Class, ask.Title, ask.Subject, ask.Detail, ask.Risk, ask.Key, ask.Requester)
+	return a.b.Authorize(ctx, ask.Class, ask.Title, ask.Subject, ask.Detail, ask.Risk, ask.Key, ask.Requester, ask.Explicit)
 }
 
 // hiddenPaths are what a caller never sees through a tool: the shield's
@@ -114,6 +119,7 @@ func (d *daemon) hiddenPaths(who wire.Requester) []string {
 	if inSession && s.Shield != nil {
 		extra = append(extra, s.Shield.Hide...)
 	}
+	extra = append(extra, chatFolders(s, inSession)...)
 	if inSession || who.Shielded {
 		if list, err := harness.List(); err == nil {
 			for _, rec := range list {
@@ -125,6 +131,29 @@ func (d *daemon) hiddenPaths(who wire.Requester) []string {
 		}
 	}
 	return shield.DefaultHide(home, nil, extra)
+}
+
+// chatFolders are the Ask chats' folders a caller must not see through a
+// tool: all of them, but for a caller in a chat's session the other chats'
+// only, so the chat's tools still reach its own folder.
+func chatFolders(s assist.Session, inSession bool) []string {
+	root := paths.ChatFolders()
+	rel, err := filepath.Rel(root, s.Workspace)
+	if !inSession || err != nil || !filepath.IsLocal(rel) {
+		return []string{root}
+	}
+	own, _, _ := strings.Cut(filepath.ToSlash(rel), "/")
+	entries, err := os.ReadDir(root)
+	if err != nil {
+		return []string{root}
+	}
+	var out []string
+	for _, e := range entries {
+		if e.Name() != own {
+			out = append(out, filepath.Join(root, e.Name()))
+		}
+	}
+	return out
 }
 
 func expandHome(list []string, home string) []string {
@@ -147,7 +176,19 @@ func (d *daemon) harnessDeps() harness.Deps {
 		},
 		NewClientToken:  d.gate.ClientToken,
 		DropClientToken: d.gate.DropClient,
+		Passthrough:     d.passthrough,
 	}
+}
+
+// passthrough is the pass-through switch of harness id's durable Gate
+// client.
+func (d *daemon) passthrough(id string) bool {
+	for _, c := range d.gate.Clients() {
+		if c.Durable && c.Harness == id {
+			return c.Passthrough
+		}
+	}
+	return false
 }
 
 // refreshWiring rewrites the Gate wiring of every connected harness after

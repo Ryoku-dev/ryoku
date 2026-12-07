@@ -34,12 +34,21 @@ const (
 )
 
 // HarnessRecord is one entry of the registry in shell.json.
+//
+// A harness speaks the Agent Client Protocol when AcpCommand or AcpArgs is
+// set: Oni runs AcpCommand (Command when empty) with AcpArgs for chats, for
+// its model list and, with RunACP, for asks. AcpEnv are environment entries
+// that run gets beside the record's Env names: a bare NAME passes that
+// variable on, NAME=value sets it; they name programs and paths, never
+// secrets.
 type HarnessRecord struct {
 	ID           string   `json:"id"`
 	Name         string   `json:"name"`
 	Command      string   `json:"command"`
 	Driver       string   `json:"driver"`
-	ACP          bool     `json:"acp"`
+	AcpCommand   string   `json:"acpCommand,omitempty"`
+	AcpArgs      []string `json:"acpArgs,omitempty"`
+	AcpEnv       []string `json:"acpEnv,omitempty"`
 	RunACP       bool     `json:"runAcp"`
 	RunArgs      []string `json:"runArgs"`
 	ModelArgs    []string `json:"modelArgs"`
@@ -91,6 +100,10 @@ type Harness struct {
 	GateFile string `json:"gateFile"`
 	Model    string `json:"model"`
 	Note     string `json:"note"`
+	// AcpReady is true when the record speaks ACP and its ACP program is
+	// installed; AcpNote says what to install when it is not.
+	AcpReady bool   `json:"acpReady"`
+	AcpNote  string `json:"acpNote,omitempty"`
 	// Files are what connect installed, empty for a harness that is not
 	// connected.
 	Files []HarnessFile `json:"files"`

@@ -46,9 +46,9 @@ func unavailablef(format string, args ...any) error {
 	return &unavailableError{fmt.Sprintf(format, args...)}
 }
 
-// asWire gives err the protocol code that fits it. Every message here is a
+// AsWire gives err the protocol code that fits it. Every message here is a
 // sentence for people and never carries a token or file content.
-func asWire(err error) error {
+func AsWire(err error) error {
 	if err == nil {
 		return nil
 	}

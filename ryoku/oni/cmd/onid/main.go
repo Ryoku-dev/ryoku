@@ -10,6 +10,7 @@ import (
 	"io"
 	"os"
 
+	"ryoku/oni/internal/browser"
 	"ryoku/oni/internal/control"
 	"ryoku/oni/internal/harness"
 	"ryoku/oni/internal/kura/keeper"
@@ -25,6 +26,11 @@ func main() {
 // run picks the role from the arguments and ONID_ROLE and returns the exit
 // status.
 func run(args []string, role string, stdout, stderr io.Writer) int {
+	if role == browser.BridgeRole {
+		// Only onid starts the bridge, with the browser's pipe as fds 3 and
+		// 4 in a namespace of its own; without those it refuses to run.
+		return browser.BridgeMain(args)
+	}
 	if role != "" {
 		if role != "kura" || len(args) != 0 {
 			fmt.Fprintln(stderr, "onid: ONID_ROLE names no role this program has.")

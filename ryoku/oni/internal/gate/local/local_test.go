@@ -31,14 +31,19 @@ func (c *clock) Add(d time.Duration) {
 	c.mu.Unlock()
 }
 
-// probeAt is a probe whose servers are at the given addresses, the other
-// one at a port that refuses at once.
+// second is the id of the second default server.
+const second = catalog.LlamaCpp + "-9931"
+
+// probeAt is a probe whose two default servers are at the given addresses,
+// any other at a port that refuses at once.
 func probeAt(addresses map[string]string, now func() time.Time) *Probe {
-	all := map[string]string{catalog.LlamaCpp: "http://127.0.0.1:1/v1", catalog.OllamaLocal: "http://127.0.0.1:1/v1"}
-	for id, address := range addresses {
-		all[id] = address
+	all := []Address{{ID: catalog.LlamaCpp, URL: "http://127.0.0.1:1/v1"}, {ID: second, URL: "http://127.0.0.1:1/v1"}}
+	for i := range all {
+		if address, ok := addresses[all[i].ID]; ok {
+			all[i].URL = address
+		}
 	}
-	return New(func() map[string]string { return all }, now)
+	return New(func() []Address { return all }, now)
 }
 
 func server(t *testing.T, id string, servers []Server) Server {
@@ -52,54 +57,78 @@ func server(t *testing.T, id string, servers []Server) Server {
 	return Server{}
 }
 
-// Both servers report vision, tools and size; llama.cpp's window is the one
-// it runs, Ollama's the num_ctx it was given; and the answer is trusted for
-// the TTL.
+// A server reports vision, tools, size and the window it runs; a model
+// whose output is decisions or speech is left out; the person's settings
+// and a class are applied; and the answer is trusted for the TTL.
 func TestServersReportWhatTheirModelsCanDo(t *testing.T) {
-	for _, id := range IDs {
-		t.Run(id, func(t *testing.T) {
-			var asked atomic.Int32
-			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-				switch r.URL.Path {
-				case "/models", "/v1/models":
-					asked.Add(1)
-					_, _ = io.WriteString(w, `{"data":[{"id":"models/capture-model.gguf","architecture":{"input_modalities":["text","image"]},"meta":{"n_ctx":16384,"n_ctx_train":32768,"n_params":2000000000}},{"id":"nomic-embed-text"}]}`)
-				case "/api/show":
-					_, _ = io.WriteString(w, `{"capabilities":["completion","vision","tools"],"model_info":{"general.architecture":"lfm","lfm.context_length":32768,"general.parameter_count":2000000000},"parameters":"num_ctx 8192"}`)
-				case "/props":
-					_, _ = io.WriteString(w, `{"default_generation_settings":{"n_ctx":12288},"chat_template_caps":{"supports_tool_calls":true,"reasoning_effort_levels":["low","high"]},"modalities":{"vision":true}}`)
-				default:
-					http.NotFound(w, r)
-				}
-			}))
-			defer srv.Close()
-			c := &clock{now: time.Date(2026, 11, 11, 9, 0, 0, 0, time.UTC)}
-			p := probeAt(map[string]string{id: srv.URL + "/v1"}, c.Now)
-			defer p.Close()
-			for range 2 {
-				s := server(t, id, p.Servers(context.Background(), false))
-				if !s.Running || len(s.Provider.Models) != 1 || s.Provider.Tier != catalog.TierLocal || !s.Provider.Keyless {
-					t.Fatalf("server = %+v", s)
-				}
-				m := s.Provider.Models[0]
-				want := 12288
-				if id == catalog.OllamaLocal {
-					want = 8192
-				}
-				if !m.Vision || !m.Tools || m.Params != 2e9 || m.Context != want || !m.Light || m.Name != "capture-model" {
-					t.Fatalf("model = %+v, want context %d", m, want)
-				}
-			}
-			if asked.Load() != 1 {
-				t.Fatalf("asked %d times within the TTL", asked.Load())
-			}
-			c.Add(ttl + time.Second)
-			p.Servers(context.Background(), false)
-			p.Servers(context.Background(), true)
-			if asked.Load() != 3 {
-				t.Fatalf("asked %d times after the TTL and a fresh ask, want 3", asked.Load())
-			}
-		})
+	var asked atomic.Int32
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/models", "/v1/models":
+			asked.Add(1)
+			_, _ = io.WriteString(w, `{"data":[
+				{"id":"models/capture-model.gguf","architecture":{"input_modalities":["text","image"],"output_modalities":["text"]},"meta":{"n_ctx":16384,"n_ctx_train":32768,"n_params":2000000000}},
+				{"id":"nomic-embed-text"},
+				{"id":"julia","architecture":{"input_modalities":["text"],"output_modalities":["decisions"]},"meta":{"n_params":144192769}},
+				{"id":"voice","architecture":{"input_modalities":["text"],"output_modalities":["audio"]}}
+			]}`)
+		case "/props":
+			_, _ = io.WriteString(w, `{"default_generation_settings":{"n_ctx":12288},"chat_template_caps":{"supports_tool_calls":true,"reasoning_effort_levels":["low","high"]},"modalities":{"vision":true}}`)
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	defer srv.Close()
+	c := &clock{now: time.Date(2026, 11, 11, 9, 0, 0, 0, time.UTC)}
+	addresses := []Address{{ID: catalog.LlamaCpp, URL: srv.URL + "/v1"}}
+	p := New(func() []Address { return addresses }, c.Now)
+	defer p.Close()
+	for range 2 {
+		s := server(t, catalog.LlamaCpp, p.Servers(context.Background(), false))
+		if !s.Running || len(s.Provider.Models) != 1 || s.Provider.Tier != catalog.TierLocal || !s.Provider.Keyless || s.Provider.Name != "llama.cpp at "+srv.Listener.Addr().String() {
+			t.Fatalf("server = %+v", s)
+		}
+		m := s.Provider.Models[0]
+		if !m.Vision || !m.Tools || m.ToolsBy != catalog.ToolsByServer || m.Params != 2e9 || m.Context != 12288 || m.Class != catalog.ClassLight || m.ClassBy != catalog.ClassBySize || m.Name != "capture-model" {
+			t.Fatalf("model = %+v", m)
+		}
+	}
+	if asked.Load() != 1 {
+		t.Fatalf("asked %d times within the TTL", asked.Load())
+	}
+	addresses[0].Settings = map[string]catalog.ModelSetting{"models/capture-model.gguf": {Class: catalog.ClassStrong, Tools: catalog.ToolsNo}}
+	if m := server(t, catalog.LlamaCpp, p.Servers(context.Background(), false)).Provider.Models[0]; m.Class != catalog.ClassStrong || m.Tools || m.ToolsBy != catalog.ToolsBySetting {
+		t.Fatalf("the person's settings were not applied: %+v", m)
+	}
+	c.Add(ttl + time.Second)
+	p.Servers(context.Background(), false)
+	p.Servers(context.Background(), true)
+	if asked.Load() != 3 {
+		t.Fatalf("asked %d times after the TTL and a fresh ask, want 3", asked.Load())
+	}
+	// a server no longer listed is forgotten, and asked anew when listed again
+	addresses = []Address{}
+	if servers := p.Servers(context.Background(), false); len(servers) != 0 {
+		t.Fatalf("an empty list gave %+v", servers)
+	}
+	addresses = []Address{{ID: catalog.LlamaCpp, URL: srv.URL + "/v1"}}
+	p.Servers(context.Background(), false)
+	if asked.Load() != 4 {
+		t.Fatalf("a server listed again was not asked: %d", asked.Load())
+	}
+}
+
+// With no list given, the two default addresses are asked: llama-server's
+// older 8080 and its current 9931.
+func TestDefaultServers(t *testing.T) {
+	p := New(nil, nil)
+	defer p.Close()
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	servers := p.Servers(ctx, true)
+	if len(servers) != 2 || servers[0].Provider.ID != catalog.LlamaCpp || servers[0].Provider.BaseURL != "http://127.0.0.1:8080/v1" ||
+		servers[1].Provider.ID != second || servers[1].Provider.BaseURL != "http://127.0.0.1:9931/v1" {
+		t.Fatalf("defaults = %+v", servers)
 	}
 }
 
@@ -166,7 +195,7 @@ func TestOnlyThisComputerAndTheLocalNetwork(t *testing.T) {
 			t.Fatalf("%s: %v, allowed %v", address, err, allowed)
 		}
 	}
-	p := probeAt(map[string]string{catalog.OllamaLocal: "http://203.0.113.9:11434/v1"}, nil)
+	p := probeAt(map[string]string{second: "http://203.0.113.9:11434/v1"}, nil)
 	defer p.Close()
 	started := time.Now()
 	for _, s := range p.Servers(context.Background(), true) {
@@ -203,17 +232,5 @@ func TestServerAnswerShapes(t *testing.T) {
 		if got := props.contextWindow(); got != c.window {
 			t.Fatalf("%s gave %d, want %d", c.answer, got, c.window)
 		}
-	}
-	for size, want := range map[string]int64{"2B": 2e9, "7.6B": 7.6e9, "270M": 270e6, "big": 0, "-1B": 0} {
-		if got := parameterSize(size); got != want {
-			t.Fatalf("%s read as %d, want %d", size, got, want)
-		}
-	}
-	var show ollamaShow
-	_ = json.Unmarshal([]byte(`{"capabilities":["completion","tools","thinking"],"details":{"parameter_size":"2B"},"model_info":{"general.architecture":"lfm","lfm.context_length":2048}}`), &show)
-	m := catalog.Model{}
-	applyOllama(&m, show, 8192)
-	if !m.Tools || !m.Reasoning || m.Vision || m.Context != 2048 || m.Params != 2e9 {
-		t.Fatalf("a window larger than training must be cut to it: %+v", m)
 	}
 }

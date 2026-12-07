@@ -26,29 +26,33 @@ type stickKey struct {
 	conversation string
 }
 
+// stick is a conversation's model, and the class its last user turn needed
+// (empty when the order was not by class), which the turn's tool steps
+// keep without deciding again.
 type stick struct {
 	key   stickKey
 	id    string
+	tier  string
 	until time.Time
 }
 
-func (s *stickiness) get(client, conversation string, now time.Time) (string, bool) {
+func (s *stickiness) get(client, conversation string, now time.Time) (stick, bool) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	e, ok := s.m[stickKey{client, conversation}]
 	if !ok {
-		return "", false
+		return stick{}, false
 	}
 	kept := e.Value.(stick)
 	if !now.Before(kept.until) {
 		s.order.Remove(e)
 		delete(s.m, kept.key)
-		return "", false
+		return stick{}, false
 	}
-	return kept.id, true
+	return kept, true
 }
 
-func (s *stickiness) set(client, conversation, id string, until time.Time) {
+func (s *stickiness) set(client, conversation, id, tier string, until time.Time) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.m == nil {
@@ -56,7 +60,7 @@ func (s *stickiness) set(client, conversation, id string, until time.Time) {
 	}
 	key := stickKey{client, conversation}
 	if e, ok := s.m[key]; ok {
-		e.Value = stick{key: key, id: id, until: until}
+		e.Value = stick{key: key, id: id, tier: tier, until: until}
 		s.order.MoveToBack(e)
 		return
 	}
@@ -65,5 +69,5 @@ func (s *stickiness) set(client, conversation, id string, until time.Time) {
 		s.order.Remove(oldest)
 		delete(s.m, oldest.Value.(stick).key)
 	}
-	s.m[key] = s.order.PushBack(stick{key: key, id: id, until: until})
+	s.m[key] = s.order.PushBack(stick{key: key, id: id, tier: tier, until: until})
 }

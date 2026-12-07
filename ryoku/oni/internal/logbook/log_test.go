@@ -232,6 +232,34 @@ func TestTypedTextIsReplacedByItsLength(t *testing.T) {
 	}
 }
 
+func TestDesktopTextAndPlansAreReplacedByTheirLength(t *testing.T) {
+	for _, tc := range []struct {
+		argv []string
+		want string
+	}{
+		{[]string{"desktop", "type", "--app", "Editor", "--element", "3", "--", "hunter2"}, "desktop type --app Editor --element 3 [7 bytes]"},
+		{[]string{"desktop", "paste", "--chord", "ctrl+shift+v", "--focus", "--app", "kitty", "secret"}, "desktop paste --chord ctrl+shift+v --focus --app kitty [6 bytes]"},
+		{[]string{"desktop", "set-value", "--app", "Editor", "--element", "2", "a", "--", "b"}, "desktop set-value --app Editor --element 2 [2 bytes]"},
+		{[]string{"plan", `[{"op":"type","text":"hunter2"}]`}, "plan [32 bytes]"},
+		{[]string{"desktop", "click", "--app", "Editor", "--element", "3"}, "desktop click --app Editor --element 3"},
+	} {
+		l := openLog(t, Options{})
+		l.Record(Record{Time: epoch, Op: wire.OpTool, Args: wire.ToolArgs{Argv: tc.argv}, OK: true})
+		ln := onlyLine(t, l)
+		if ln.Args != tc.want {
+			t.Fatalf("%q: args %q", tc.argv, ln.Args)
+		}
+	}
+}
+
+func TestDesktopVerbsHaveTitles(t *testing.T) {
+	for _, tool := range []string{"desktop windows", "desktop state", "desktop wait", "desktop click", "desktop set-value", "desktop paste", "desktop key", "desktop screenshot", "plan"} {
+		if _, ok := toolTitles[tool]; !ok {
+			t.Errorf("%s has no title", tool)
+		}
+	}
+}
+
 func TestUseKeepsOnlyItemAndTarget(t *testing.T) {
 	l := openLog(t, Options{})
 	l.Record(Record{Time: epoch, Op: wire.OpUseHTTP, Args: wire.UseHTTPArgs{

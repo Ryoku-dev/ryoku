@@ -14,6 +14,7 @@ import (
 
 	"golang.org/x/sys/unix"
 
+	"ryoku/oni/internal/approve"
 	"ryoku/oni/wire"
 )
 
@@ -304,8 +305,14 @@ func (l *link) Show(a wire.Approval) error {
 	for i, line := range detail {
 		cut[i] = shorten(line, approvalDetailMax)
 	}
+	kind := a.Kind
+	if kind == approve.KindAgent {
+		// the shell's bar knows tool and use approvals; a harness's own
+		// question reads to the person as a tool approval
+		kind = approve.KindTool
+	}
 	return l.send(linkApproval{
-		T: "approval", ID: a.ID, Kind: a.Kind,
+		T: "approval", ID: a.ID, Kind: kind,
 		Title:     shorten(a.Title, approvalDetailMax),
 		Subject:   shorten(a.Subject, approvalSubjectMax),
 		Detail:    cut,

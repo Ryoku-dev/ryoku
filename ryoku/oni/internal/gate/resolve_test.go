@@ -38,16 +38,16 @@ func TestModelNamesResolve(t *testing.T) {
 		{"auto route", plain, proto.Chat, "oni/auto", route.Plan{Route: "auto", Mode: route.Auto, Candidates: []string{}}, false, 0},
 		{"fast route", plain, proto.Chat, "oni/fast", route.Plan{Route: "fast", Mode: route.Fast, Candidates: []string{}}, false, 0},
 		{"smart route with the user's targets", plain, proto.Chat, "oni/smart", route.Plan{Route: "smart", Mode: route.Smart, Candidates: []string{"up-anth/a1"}}, false, 0},
-		{"local route", plain, proto.Chat, "oni/local", route.Plan{Route: "local", LocalOnly: true, Candidates: []string{}}, false, 0},
+		{"local route", plain, proto.Chat, "oni/local", route.Plan{Route: "local", Mode: route.Local, LocalOnly: true, Candidates: []string{}}, false, 0},
 		{"the user's route", plain, proto.Chat, "oni/mine", route.Plan{Route: "mine", Candidates: []string{"up-resp/r1", "up-chat/m1"}}, false, 0},
 		{"unknown route", plain, proto.Chat, "oni/nowhere", route.Plan{}, false, http.StatusNotFound},
 		{"exact model", plain, proto.Chat, "up-chat/m1", route.Plan{Candidates: []string{"up-chat/m1"}, Strict: true}, false, 0},
 		{"local exact model", plain, proto.Chat, "llamacpp/qwen", route.Plan{Candidates: []string{"llamacpp/qwen"}, Strict: true}, false, 0},
 		{"mapped exact name", mapped, proto.Anthropic, "claude-opus-4-5", route.Plan{Candidates: []string{"up-chat/m1"}, Strict: true}, false, 0},
-		{"class by substring", mapped, proto.Anthropic, "claude-sonnet-4-5-20250929", route.Plan{Route: "fast", Mode: route.Fast, Candidates: []string{}}, false, 0},
+		{"class by substring", mapped, proto.Anthropic, "claude-sonnet-4-5-20250929", route.Plan{Route: "fast", Mode: route.Fast, Candidates: []string{}, Requested: "claude-sonnet-4-5-20250929"}, false, 0},
 		{"native class", mapped, proto.Anthropic, "claude-haiku-4-5", route.Plan{Candidates: []string{"anthropic/claude-haiku-4-5"}, Strict: true}, true, 0},
-		{"default", mapped, proto.Anthropic, "something-else", route.Plan{Route: "mine", Candidates: []string{"up-resp/r1", "up-chat/m1"}}, false, 0},
-		{"oni route as a mapping value", plain, proto.Responses, "gpt-6", route.Plan{Route: "local", LocalOnly: true, Candidates: []string{}}, false, 0},
+		{"default", mapped, proto.Anthropic, "something-else", route.Plan{Route: "mine", Candidates: []string{"up-resp/r1", "up-chat/m1"}, Requested: "something-else"}, false, 0},
+		{"oni route as a mapping value", plain, proto.Responses, "gpt-6", route.Plan{Route: "local", Mode: route.Local, LocalOnly: true, Candidates: []string{}, Requested: "gpt-6"}, false, 0},
 		{"no mapping and no default", plain, proto.Responses, "gpt-7", route.Plan{}, false, http.StatusNotFound},
 		{"a provider-shaped name of no provider", plain, proto.Chat, "meta-llama/llama-4", route.Plan{}, false, http.StatusNotFound},
 	}
@@ -64,7 +64,7 @@ func TestModelNamesResolve(t *testing.T) {
 				t.Fatalf("problem %s", p.Message)
 			}
 			if got.native != tc.native || got.plan.Route != tc.want.Route || got.plan.Mode != tc.want.Mode ||
-				got.plan.LocalOnly != tc.want.LocalOnly || got.plan.Strict != tc.want.Strict ||
+				got.plan.LocalOnly != tc.want.LocalOnly || got.plan.Strict != tc.want.Strict || got.plan.Requested != tc.want.Requested ||
 				!slices.Equal(got.plan.Candidates, tc.want.Candidates) {
 				t.Fatalf("resolved to %+v native=%v, want %+v native=%v", got.plan, got.native, tc.want, tc.native)
 			}

@@ -3,11 +3,9 @@ package gate
 import (
 	"fmt"
 	"net/http"
-	"slices"
 	"strings"
 
 	"ryoku/oni/internal/gate/catalog"
-	"ryoku/oni/internal/gate/local"
 	"ryoku/oni/internal/gate/proto"
 	"ryoku/oni/internal/gate/route"
 )
@@ -25,8 +23,10 @@ const (
 // substring, so one entry covers every version of a family.
 var claudeClasses = []string{"opus", "sonnet", "haiku"}
 
-// nativeProvider is the catalogue provider a harness's native model names
-// belong to, by the protocol the harness speaks.
+// nativeProvider is the provider a harness's native model names belong to,
+// by the protocol the harness speaks: the label a pass-through is booked
+// under, and the id of the provider the person may add to reach that host
+// with a key of their own when the request does not pass through.
 var nativeProvider = map[proto.Kind]string{
 	proto.Anthropic: "anthropic",
 	proto.Responses: "openai",
@@ -77,9 +77,11 @@ func (g *Gate) planForValue(kind proto.Kind, name, value string) (route.Plan, bo
 		return route.Plan{Candidates: []string{nativeProvider[kind] + "/" + name}, Strict: true}, true, nil
 	case strings.HasPrefix(value, mapRoute):
 		plan, p := g.planForRoute(strings.TrimPrefix(value, mapRoute))
+		plan.Requested = name
 		return plan, false, p
 	case strings.HasPrefix(value, routePrefix):
 		plan, p := g.planForRoute(strings.TrimPrefix(value, routePrefix))
+		plan.Requested = name
 		return plan, false, p
 	}
 	return route.Plan{Candidates: []string{value}, Strict: true}, false, nil
@@ -101,10 +103,12 @@ func (g *Gate) exactModel(name string) bool {
 	if !ok || provider == "" || model == "" {
 		return false
 	}
-	if slices.Contains(local.IDs, provider) {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	if g.localIndexLocked(provider) >= 0 {
 		return true
 	}
-	_, known := g.table().Find(provider)
+	_, known := g.tbl.Find(provider)
 	return known
 }
 

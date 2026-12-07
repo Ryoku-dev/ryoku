@@ -15,7 +15,6 @@ import (
 	"time"
 
 	"ryoku/oni/internal/gate/catalog"
-	"ryoku/oni/internal/gate/local"
 	"ryoku/oni/internal/settings"
 )
 
@@ -51,15 +50,12 @@ func TestHarnessesThroughTheGate(t *testing.T) {
 	}))
 	defer script.Close()
 
-	// built-in providers are off until chosen, so only the test's own
-	// providers can be asked
+	// no local server is listed, so only the test's own provider can be
+	// asked
 	cfg := defaultConfig()
-	cfg.Local = map[string]string{}
-	for _, id := range local.IDs {
-		cfg.Local[id] = "http://127.0.0.1:1/v1"
-	}
+	cfg.LocalServers = []localServer{}
 	cfg.Custom = []catalog.Provider{{ID: "script", Name: "Script", Tier: catalog.TierFree, Protocol: "chat", BaseURL: script.URL, Auth: catalog.AuthNone, AllowPrivate: true,
-		Models: []catalog.Model{{ID: "m1", Name: "M1", Tools: true, Context: 1000000, QualityRank: 1}}}}
+		Models: []catalog.Model{{ID: "m1", Name: "M1", Tools: true, Context: 1000000}}}}
 	configPath := filepath.Join(root, "gate", "gate.json")
 	if err := settings.WriteFile(configPath, cfg); err != nil {
 		t.Fatal(err)

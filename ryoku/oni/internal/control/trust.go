@@ -16,6 +16,7 @@ import (
 var personOps = map[string]bool{
 	wire.OpApprovalsAnswer:      true,
 	wire.OpApprovalsGrantRevoke: true,
+	wire.OpChatPermission:       true,
 	wire.OpRulesSet:             true,
 }
 
@@ -79,14 +80,25 @@ func (m *mux) admitPerson(c *conn, req *wire.Request) error {
 	if c.isolated || !c.app || !c.peer.Alive() {
 		return notForPerson()
 	}
-	if req.Op != wire.OpApprovalsAnswer {
+	var approval string
+	switch req.Op {
+	case wire.OpApprovalsAnswer:
+		var args wire.ApprovalsAnswerArgs
+		if wire.DecodeArgs(req.Args, &args) != nil {
+			return nil
+		}
+		approval = args.ID
+	case wire.OpChatPermission:
+		// a chat's question is an approval the chat's harness asked for
+		var args wire.ChatPermissionArgs
+		if wire.DecodeArgs(req.Args, &args) != nil {
+			return nil
+		}
+		approval, _ = m.d.chats.ApprovalOf(args.ID, args.Request)
+	default:
 		return nil
 	}
-	var args wire.ApprovalsAnswerArgs
-	if wire.DecodeArgs(req.Args, &args) != nil {
-		return nil
-	}
-	asker, ok := m.d.broker.RequesterPid(args.ID)
+	asker, ok := m.d.broker.RequesterPid(approval)
 	if !ok || asker <= 0 {
 		return nil
 	}

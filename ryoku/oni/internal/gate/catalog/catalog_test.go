@@ -8,67 +8,15 @@ import (
 	"ryoku/oni/internal/gate/proto"
 )
 
-// The shipped table loads, every provider speaks a protocol Oni knows, and
-// Anthropic and OpenAI are reached in their own protocols at the addresses
-// the codecs append their paths to.
-func TestBuiltinTable(t *testing.T) {
-	table, err := Builtin()
-	if err != nil {
-		t.Fatal(err)
-	}
-	if n := len(table.Providers()); n != 45 {
-		t.Fatalf("%d built-in providers, want 45", n)
-	}
-	for _, p := range table.Providers() {
-		if p.Custom || p.Local() {
-			t.Fatalf("%s is marked custom or local", p.ID)
-		}
-		want := proto.Chat
-		switch p.ID {
-		case "anthropic":
-			want = proto.Anthropic
-		case "openai":
-			want = proto.Responses
-		}
-		if p.Protocol != want {
-			t.Fatalf("%s speaks %q, want %q", p.ID, p.Protocol, want)
-		}
-	}
-	anthropic, _ := table.Find("Anthropic ")
-	if anthropic.BaseURL != "https://api.anthropic.com" || anthropic.Auth != AuthHeader || anthropic.AuthHeader != "x-api-key" || anthropic.Listing.Shape != ShapeAnthropic {
-		t.Fatalf("anthropic = %+v", anthropic)
-	}
-	openai, _ := table.Find("openai")
-	if openai.BaseURL != "https://api.openai.com/v1" || openai.Auth != AuthBearer {
-		t.Fatalf("openai = %+v", openai)
-	}
-	cohere, _ := table.Find("cohere")
-	if !cohere.PlainSchemas {
-		t.Fatal("cohere refuses optional schema keywords but is not marked")
-	}
-	openrouter, _ := table.Find("openrouter")
-	if openrouter.ExtraHeaders["X-Title"] != "Oni" {
-		t.Fatalf("openrouter headers = %v", openrouter.ExtraHeaders)
-	}
-	for _, gone := range []string{"kilo", "vercel", "ember"} {
-		if _, ok := table.Find(gone); ok {
-			t.Fatalf("%s is still in the table", gone)
-		}
-	}
-	names := table.Providers()
-	for i := 1; i < len(names); i++ {
-		if names[i-1].Name > names[i].Name {
-			t.Fatalf("the table is not sorted by name: %s before %s", names[i-1].Name, names[i].Name)
-		}
-	}
-}
-
-// A custom provider gets safe defaults: chat, bearer, paid until the user
-// says otherwise.
+// A custom provider gets safe defaults: chat, bearer, and a tier that is
+// paid for a host on the internet and free for one on this computer or a
+// private network, until the person says otherwise; an Anthropic endpoint
+// lists its models in Anthropic's shape. Nothing else is in the table.
 func TestCustomProviderDefaults(t *testing.T) {
-	table, err := Merge([]Provider{
+	table, err := Build([]Provider{
 		{ID: " Mine ", BaseURL: "https://llm.example.com/v1/", Models: []Model{{ID: "m", Name: "M"}}},
-		{ID: "lan", Name: "LAN box", BaseURL: "http://192.168.1.4:8000/v1", Auth: AuthNone, Tier: TierFree, Protocol: proto.Anthropic, AllowPrivate: true},
+		{ID: "lan", Name: "LAN box", BaseURL: "http://192.168.1.4:8000/v1", Auth: AuthNone, Protocol: proto.Anthropic, AllowPrivate: true},
+		{ID: "box", BaseURL: "http://127.0.0.1:8000/v1", Tier: TierCredits, AllowPrivate: true},
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -78,11 +26,17 @@ func TestCustomProviderDefaults(t *testing.T) {
 		t.Fatalf("mine = %+v", mine)
 	}
 	lan, _ := table.Find("lan")
-	if !lan.Keyless || lan.Protocol != proto.Anthropic || lan.Tier != TierFree {
+	if !lan.Keyless || lan.Protocol != proto.Anthropic || lan.Tier != TierFree || lan.Listing.Shape != ShapeAnthropic {
 		t.Fatalf("lan = %+v", lan)
 	}
-	if len(table.Providers()) != 47 {
-		t.Fatalf("%d providers after adding two", len(table.Providers()))
+	if box, _ := table.Find("box"); box.Tier != TierCredits {
+		t.Fatalf("the person's tier was not kept: %+v", box)
+	}
+	if len(table.Providers()) != 3 {
+		t.Fatalf("%d providers after adding three", len(table.Providers()))
+	}
+	if empty, err := Build(nil); err != nil || len(empty.Providers()) != 0 {
+		t.Fatalf("an empty list built %v, %v", empty.Providers(), err)
 	}
 }
 
@@ -93,8 +47,13 @@ func TestCustomProviderRefusals(t *testing.T) {
 		p    Provider
 		want string
 	}{
-		{Provider{ID: "groq", BaseURL: "https://x.test"}, "names groq twice"},
-		{Provider{ID: LlamaCpp, BaseURL: "https://x.test"}, "belongs to a local provider"},
+		{Provider{ID: LlamaCpp, BaseURL: "https://x.test"}, "belongs to a local llama.cpp server"},
+		{Provider{ID: "llamacpp-9931", BaseURL: "https://x.test"}, "belongs to a local llama.cpp server"},
+		{Provider{ID: "tier", BaseURL: "https://x.test", Tier: TierLocal}, "use free, credits or paid"},
+		{Provider{ID: "keyless", BaseURL: "https://x.test", Auth: AuthNone, Tier: TierPaid}, "cannot be paid"},
+		{Provider{ID: "class", BaseURL: "https://x.test", Settings: map[string]ModelSetting{"m": {Class: "huge"}}}, "not light, standard or strong"},
+		{Provider{ID: "tools", BaseURL: "https://x.test", Settings: map[string]ModelSetting{"m": {Tools: "maybe"}}}, "not yes or no"},
+		{Provider{ID: "id", BaseURL: "https://x.test", Settings: map[string]ModelSetting{" m": {Class: ClassLight}}}, "cannot be a model id"},
 		{Provider{ID: "a b", BaseURL: "https://x.test"}, "cannot be a provider id"},
 		{Provider{ID: "ftp", BaseURL: "ftp://x.test"}, "http or https address"},
 		{Provider{ID: "user", BaseURL: "https://me:pw@x.test"}, "http or https address"},
@@ -104,10 +63,14 @@ func TestCustomProviderRefusals(t *testing.T) {
 		{Provider{ID: "dialect", BaseURL: "https://x.test", Models: []Model{{ID: "m", Name: "M", ToolDialect: "smoke"}}}, "writes tool calls as"},
 		{Provider{ID: "twice", BaseURL: "https://x.test", Models: []Model{{ID: "m", Name: "M"}, {ID: "m", Name: "M"}}}, "names the model m twice"},
 	} {
-		_, err := Merge([]Provider{c.p})
+		_, err := Build([]Provider{c.p})
 		if err == nil || !strings.Contains(err.Error(), c.want) {
 			t.Fatalf("%s: %v, want it to say %q", c.p.ID, err, c.want)
 		}
+	}
+	twice := Provider{ID: "same", BaseURL: "https://x.test"}
+	if _, err := Build([]Provider{twice, twice}); err == nil || !strings.Contains(err.Error(), "Two providers have the id same") {
+		t.Fatalf("a repeated id: %v", err)
 	}
 }
 
@@ -146,7 +109,7 @@ func TestCustomProviderAddressesAndHeaders(t *testing.T) {
 		{"zero byte", Provider{BaseURL: base, ExtraHeaders: map[string]string{"X-Title": "a\x00"}}, "control character"},
 	} {
 		c.p.ID = "custom"
-		_, err := Merge([]Provider{c.p})
+		_, err := Build([]Provider{c.p})
 		if err == nil || !strings.Contains(err.Error(), c.want) {
 			t.Errorf("%s: %v, want it to say %q", c.name, err, c.want)
 		}
@@ -158,18 +121,18 @@ func TestCustomProviderAddressesAndHeaders(t *testing.T) {
 		{ID: "ula", BaseURL: "http://[fd12:3456::1]:8000/v1", AllowPrivate: true},
 		{ID: "named", BaseURL: "https://llm.example.com", Listing: Listing{URL: "https://LLM.example.com:443/models"}},
 	} {
-		if _, err := Merge([]Provider{ok}); err != nil {
+		if _, err := Build([]Provider{ok}); err != nil {
 			t.Errorf("%s was refused: %v", ok.ID, err)
 		}
 		if ok.AllowPrivate {
 			ok.AllowPrivate = false
-			if _, err := Merge([]Provider{ok}); err == nil || !strings.Contains(err.Error(), "private network") {
+			if _, err := Build([]Provider{ok}); err == nil || !strings.Contains(err.Error(), "private network") {
 				t.Errorf("%s without allowPrivate: %v", ok.ID, err)
 			}
 		}
 	}
 	for _, host := range []string{"localhost", "100.72.1.9"} {
-		if _, err := Merge([]Provider{{ID: "near", BaseURL: "http://" + host + ":8000/v1"}}); err == nil || !strings.Contains(err.Error(), "private network") {
+		if _, err := Build([]Provider{{ID: "near", BaseURL: "http://" + host + ":8000/v1"}}); err == nil || !strings.Contains(err.Error(), "private network") {
 			t.Errorf("%s without allowPrivate: %v", host, err)
 		}
 	}
@@ -181,7 +144,7 @@ func TestCustomProviderAddressesAndHeaders(t *testing.T) {
 func TestDialChecksWhereANameResolved(t *testing.T) {
 	custom := ContextWithProvider(context.Background(), Provider{ID: "box", Custom: true, AllowPrivate: true})
 	plain := ContextWithProvider(context.Background(), Provider{ID: "box", Custom: true})
-	builtIn := ContextWithProvider(context.Background(), Provider{ID: "groq", AllowPrivate: true})
+	found := ContextWithProvider(context.Background(), Provider{ID: LlamaCpp, AllowPrivate: true})
 	for _, c := range []struct {
 		ctx     context.Context
 		address string
@@ -198,7 +161,7 @@ func TestDialChecksWhereANameResolved(t *testing.T) {
 		{plain, "100.72.1.9:8000", false},
 		{plain, "[::1]:8000", false},
 		{plain, "203.0.113.7:443", true},
-		{builtIn, "10.0.0.2:443", false},
+		{found, "10.0.0.2:443", false},
 		{context.Background(), "10.0.0.2:443", false},
 		{context.Background(), "203.0.113.7:443", true},
 	} {
@@ -207,13 +170,74 @@ func TestDialChecksWhereANameResolved(t *testing.T) {
 			t.Errorf("%s: %v, want allowed %v", c.address, err, c.ok)
 		}
 	}
-	table, err := Builtin()
-	if err != nil {
-		t.Fatal(err)
+}
+
+// A model's class comes from the person's setting, then its parameter
+// count (the server's or the one in its id), then what the listing says,
+// then the words of its id, and is standard when nothing says.
+func TestClassOf(t *testing.T) {
+	for _, c := range []struct {
+		m       Model
+		setting string
+		class   string
+		by      string
+	}{
+		{Model{ID: "qwen3-1.7b", Params: 30_000_000_000}, ClassLight, ClassLight, ClassBySetting},
+		{Model{ID: "anything", Params: 1_700_000_000}, "", ClassLight, ClassBySize},
+		{Model{ID: "anything", Params: 4_500_000_000}, "", ClassLight, ClassBySize},
+		{Model{ID: "anything", Params: 8_000_000_000}, "", ClassStandard, ClassBySize},
+		{Model{ID: "anything", Params: 32_000_000_000}, "", ClassStrong, ClassBySize},
+		{Model{ID: "Qwen2.5-Coder-1.5B-Instruct", Reasoning: true}, "", ClassLight, ClassBySize},
+		{Model{ID: "llama-3.1-8b-instant"}, "", ClassStandard, ClassBySize},
+		{Model{ID: "qwen3-30b-a3b"}, "", ClassStrong, ClassBySize},
+		{Model{ID: "gemma-3-270m"}, "", ClassLight, ClassBySize},
+		{Model{ID: "deepseek-chat", Reasoning: true}, "", ClassStrong, ClassByListing},
+		{Model{ID: "tiny-window", Context: 4096}, "", ClassLight, ClassByListing},
+		{Model{ID: "gpt-4o-mini"}, "", ClassLight, ClassByName},
+		{Model{ID: "o4-mini"}, "", ClassLight, ClassByName},
+		{Model{ID: "claude-haiku-4-5"}, "", ClassLight, ClassByName},
+		{Model{ID: "gemini-2.5-flash"}, "", ClassLight, ClassByName},
+		{Model{ID: "claude-opus-4-5"}, "", ClassStrong, ClassByName},
+		{Model{ID: "gemini-2.5-pro"}, "", ClassStrong, ClassByName},
+		{Model{ID: "kimi-k2-thinking"}, "", ClassStrong, ClassByName},
+		{Model{ID: "minimax-m2"}, "", ClassStandard, ClassByDefault},
+		{Model{ID: "gemma-3n-e2b-it"}, "", ClassStandard, ClassByDefault},
+		{Model{ID: "claude-sonnet-4-5"}, "", ClassStandard, ClassByDefault},
+		{Model{ID: "v3-model"}, "huge", ClassStandard, ClassByDefault},
+	} {
+		class, by := ClassOf(&c.m, c.setting)
+		if class != c.class || by != c.by {
+			t.Errorf("%s (setting %q): %s by %s, want %s by %s", c.m.ID, c.setting, class, by, c.class, c.by)
+		}
 	}
-	p, _ := table.Find("groq")
-	p.AllowPrivate = true
-	if err := check(&p, map[string]bool{}); err == nil || !strings.Contains(err.Error(), "built in") {
-		t.Fatalf("a built-in provider allowed a private network: %v", err)
+}
+
+// Settling a provider adds the models only the person's settings name,
+// applies their tools settings and gives every model a class; the
+// provider's own slice is left as it was.
+func TestSettleAppliesTheSettings(t *testing.T) {
+	saved := []Model{{ID: "big-70b", Name: "Big", ToolsUnknown: true}, {ID: "chat", Name: "Chat", Tools: true}}
+	p := Provider{ID: "mine", Custom: true, Models: saved, Settings: map[string]ModelSetting{
+		"big-70b":  {Tools: ToolsYes},
+		"chat":     {Class: ClassLight, Tools: ToolsNo},
+		"unlisted": {Class: ClassStrong},
+	}}
+	got := Settle(p)
+	if len(got.Models) != 3 || len(p.Models) != 2 || p.Models[0].Class != "" {
+		t.Fatalf("models %+v, saved %+v", got.Models, p.Models)
+	}
+	big, chat, unlisted := got.Models[0], got.Models[1], got.Models[2]
+	if big.Class != ClassStrong || !big.Tools || big.ToolsUnknown || big.ToolsBy != ToolsBySetting {
+		t.Fatalf("big = %+v", big)
+	}
+	if chat.Class != ClassLight || chat.ClassBy != ClassBySetting || chat.Tools || chat.ToolsBy != ToolsBySetting {
+		t.Fatalf("chat = %+v", chat)
+	}
+	if unlisted.ID != "unlisted" || !unlisted.Named || unlisted.Class != ClassStrong || !unlisted.ToolsUnknown {
+		t.Fatalf("unlisted = %+v", unlisted)
+	}
+	p.Custom = false
+	if found := Settle(p); len(found.Models) != 2 {
+		t.Fatalf("a found server got models its settings name: %+v", found.Models)
 	}
 }

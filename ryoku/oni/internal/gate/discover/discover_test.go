@@ -195,9 +195,8 @@ func TestForcedReadsArePaced(t *testing.T) {
 }
 
 // A keyed provider's listing is read with its key when Kura holds one, and
-// again once a key arrives for a listing read without; a public listing is
-// read without one; a listing behind a locked Kura or a missing key is not
-// read at all.
+// not at all behind a locked Kura or without a key; a keyless provider's is
+// read as it is.
 func TestWhoseListingIsReadAndHow(t *testing.T) {
 	server := newListingServer(t, `{"data":[{"id":"extra"}]}`)
 	c := &clock{now: time.Date(2026, 11, 12, 9, 0, 0, 0, time.UTC)}
@@ -215,72 +214,63 @@ func TestWhoseListingIsReadAndHow(t *testing.T) {
 	if server.reads.Load() != 0 {
 		t.Fatalf("a listing without a usable key was read %d times", server.reads.Load())
 	}
-	keyed.Listing.Public = true
-	state.Store(catalog.KeyMissing)
-	l.Refresh(context.Background(), []catalog.Provider{keyed})
-	if server.reads.Load() != 1 || doer.auth[0] != "" {
-		t.Fatalf("a public listing: %d reads with %q", server.reads.Load(), doer.auth)
-	}
 	state.Store(catalog.KeyStored)
 	doer.keys["keyed"] = "secret"
-	c.Add(retry + time.Minute)
 	l.Provider(keyed)
 	wait(t, l, "keyed")
-	if server.reads.Load() != 2 || doer.auth[1] != "Bearer secret" {
+	if server.reads.Load() != 1 || doer.auth[0] != "Bearer secret" {
 		t.Fatalf("a key that arrived did not lead to a keyed read: %d reads with %q", server.reads.Load(), doer.auth)
+	}
+	open := provider("open", server.URL)
+	l.Refresh(context.Background(), []catalog.Provider{open})
+	if server.reads.Load() != 2 || doer.auth[1] != "" {
+		t.Fatalf("a keyless listing: %d reads with %q", server.reads.Load(), doer.auth)
 	}
 }
 
-// Free stays honest: a mixed provider's model is free only when its listing
-// says so, a free provider's priced model is paid, a renewed-credits
-// provider spends its credits, and a keyless provider offers nothing it
-// would charge for.
+// Free stays honest: a free provider's priced model is paid, a paid
+// provider's models are paid whatever the listing says, and a keyless
+// provider bills nobody.
 func TestListedTier(t *testing.T) {
-	openrouter := catalog.Provider{Tier: catalog.TierCredits, Listing: catalog.Listing{Mixed: true}}
-	groq := catalog.Provider{Tier: catalog.TierFree}
-	inferbase := catalog.Provider{Tier: catalog.TierCredits}
-	mixedKeyless := catalog.Provider{Tier: catalog.TierFree, Keyless: true, Listing: catalog.Listing{Mixed: true}}
-	ovh := catalog.Provider{Tier: catalog.TierFree, Keyless: true}
-	openai := catalog.Provider{Tier: catalog.TierPaid}
+	free := catalog.Provider{Tier: catalog.TierFree}
+	credits := catalog.Provider{Tier: catalog.TierCredits}
+	keyless := catalog.Provider{Tier: catalog.TierFree, Keyless: true}
+	paid := catalog.Provider{Tier: catalog.TierPaid}
 	for _, c := range []struct {
-		name    string
-		p       catalog.Provider
-		m       listedModel
-		tier    string
-		offered bool
+		name string
+		p    catalog.Provider
+		m    listedModel
+		tier string
 	}{
-		{"openrouter :free", openrouter, listedModel{Free: true}, catalog.TierCredits, true},
-		{"openrouter priced", openrouter, listedModel{Priced: true}, catalog.TierPaid, true},
-		{"openrouter unpriced", openrouter, listedModel{}, catalog.TierPaid, true},
-		{"free provider unpriced", groq, listedModel{}, catalog.TierFree, true},
-		{"free provider priced", groq, listedModel{Priced: true}, catalog.TierPaid, true},
-		{"credits provider priced", inferbase, listedModel{Priced: true}, catalog.TierCredits, true},
-		{"keyless mixed free", mixedKeyless, listedModel{Free: true}, catalog.TierFree, true},
-		{"keyless mixed priced", mixedKeyless, listedModel{Priced: true}, "", false},
-		{"keyless priced", ovh, listedModel{Priced: true}, catalog.TierFree, true},
-		{"paid provider free mark", openai, listedModel{Free: true}, catalog.TierPaid, true},
+		{"free provider unpriced", free, listedModel{}, ""},
+		{"free provider priced", free, listedModel{Priced: true}, catalog.TierPaid},
+		{"free provider free mark", free, listedModel{Free: true}, ""},
+		{"credits provider priced", credits, listedModel{Priced: true}, ""},
+		{"keyless priced", keyless, listedModel{Priced: true}, ""},
+		{"paid provider free mark", paid, listedModel{Free: true}, catalog.TierPaid},
 	} {
-		tier, offered := listedTier(c.p, c.m)
-		if tier != c.tier || offered != c.offered {
-			t.Errorf("%s: tier %q offered %v, want %q %v", c.name, tier, offered, c.tier, c.offered)
+		if tier := listedTier(c.p, c.m); tier != c.tier {
+			t.Errorf("%s: tier %q, want %q", c.name, tier, c.tier)
 		}
 	}
 }
 
-// A curated model keeps what the table says of it and only takes the
-// context it lacked; the listing's own models follow, with the tier the rules
-// give and whether their tools are known.
+// A saved model keeps what the provider was saved with and only takes the
+// context it lacked; the listing's own models follow, with the tier the
+// rules give, whether their tools are known and a class; a model only the
+// person's settings named takes the listing's facts and keeps the setting.
 func TestMergeKeepsCuratedFacts(t *testing.T) {
-	p := catalog.Provider{ID: "router", Tier: catalog.TierCredits, Listing: catalog.Listing{Mixed: true}, Models: []catalog.Model{
-		{ID: "Curated:free", Name: "Curated", Context: 32000, Tools: true, QualityRank: 90},
+	p := catalog.Settle(catalog.Provider{ID: "router", Tier: catalog.TierCredits, Custom: true, Models: []catalog.Model{
+		{ID: "Curated:free", Name: "Curated", Context: 32000, Tools: true},
 		{ID: "no-context:free", Name: "No context", Tools: true},
-	}}
+	}, Settings: map[string]catalog.ModelSetting{"named-pro": {Tools: catalog.ToolsNo}}})
 	merged := merge(p, record{Models: []listedModel{
 		{ID: "curated:free", Name: "Listed name", Context: 5, Free: true},
 		{ID: "no-context:free", Context: 64000, Free: true},
 		{ID: "new:free", Free: true, ToolsKnown: true, Tools: true, Context: 128000},
 		{ID: "mystery:free", Free: true},
 		{ID: "priced", Priced: true, ToolsKnown: true, Tools: true},
+		{ID: "named-pro", Vision: true, ToolsKnown: true, Tools: true},
 	}})
 	if p.Models[1].Context != 0 {
 		t.Fatal("the table's provider was changed")
@@ -289,22 +279,26 @@ func TestMergeKeepsCuratedFacts(t *testing.T) {
 	for _, m := range merged.Models {
 		byID[m.ID] = m
 	}
-	if len(merged.Models) != 5 {
+	if len(merged.Models) != 6 {
 		t.Fatalf("merged = %+v", merged.Models)
 	}
-	if m := byID["Curated:free"]; m.Name != "Curated" || m.Context != 32000 || m.QualityRank != 90 || m.Listed {
+	if m := byID["Curated:free"]; m.Name != "Curated" || m.Context != 32000 || m.Listed || m.Class == "" {
 		t.Fatalf("curated = %+v", m)
+	}
+	if m := byID["named-pro"]; !m.Vision || m.Named || m.Tools || m.ToolsBy != catalog.ToolsBySetting || m.Class != catalog.ClassStrong {
+		t.Fatalf("a model the settings named = %+v", m)
 	}
 	if byID["no-context:free"].Context != 64000 {
 		t.Fatalf("context not taken: %+v", byID["no-context:free"])
 	}
-	if m := byID["new:free"]; !m.Listed || m.ToolsUnknown || !m.Tools || merged.TierOf(&m) != catalog.TierCredits || m.Name != "new:free" {
+	if m := byID["new:free"]; !m.Listed || m.ToolsUnknown || !m.Tools || m.ToolsBy != catalog.ToolsByListing || merged.TierOf(&m) != catalog.TierCredits || m.Name != "new:free" {
 		t.Fatalf("listed = %+v", m)
 	}
 	if m := byID["mystery:free"]; !m.ToolsUnknown || m.Tools {
 		t.Fatalf("unknown tools = %+v", m)
 	}
-	if m := byID["priced"]; merged.TierOf(&m) != catalog.TierPaid {
+	// a provider of credits spends them on what it prices
+	if m := byID["priced"]; merged.TierOf(&m) != catalog.TierCredits {
 		t.Fatalf("priced = %+v", m)
 	}
 }
@@ -328,19 +322,19 @@ func TestListingsAreBoundedAndDeduplicated(t *testing.T) {
 	var reads atomic.Int32
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		reads.Add(1)
-		switch r.URL.Query().Get("page_token") {
+		switch r.URL.Query().Get("after_id") {
 		case "":
-			_, _ = fmt.Fprintf(w, `{"models":[{"name":"a","endpoints":["chat"]},{"name":"A","endpoints":["chat"]}],"next_page_token":"two"}`)
-		case "two":
-			_, _ = fmt.Fprintf(w, `{"models":[{"name":"a","endpoints":["chat"]},{"name":"b","endpoints":["chat"]}]}`)
+			_, _ = fmt.Fprintf(w, `{"data":[{"id":"a"},{"id":"A"}],"has_more":true,"last_id":"A"}`)
+		case "A":
+			_, _ = fmt.Fprintf(w, `{"data":[{"id":"a"},{"id":"b"}],"has_more":false}`)
 		}
 	}))
 	t.Cleanup(server.Close)
 	l := New(Options{Doer: &keyDoer{}})
 	t.Cleanup(l.Close)
-	p := provider("cohere-like", server.URL)
+	p := provider("anthropic-like", server.URL)
 	p.Models = nil
-	p.Listing = catalog.Listing{Shape: catalog.ShapeCohere, URL: server.URL + "/models"}
+	p.Listing = catalog.Listing{Shape: catalog.ShapeAnthropic, URL: server.URL + "/models"}
 	l.Refresh(context.Background(), []catalog.Provider{p})
 	if got := l.Provider(p).Models; len(got) != 2 || got[0].ID != "a" || got[1].ID != "b" || reads.Load() != 2 {
 		t.Fatalf("across two pages: %+v after %d reads", got, reads.Load())
@@ -366,14 +360,14 @@ func TestListingsAreBoundedAndDeduplicated(t *testing.T) {
 	big := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		bigReads.Add(1)
 		var b strings.Builder
-		b.WriteString(`{"models":[`)
+		b.WriteString(`{"data":[`)
 		for i := range 6000 {
 			if i > 0 {
 				b.WriteByte(',')
 			}
-			fmt.Fprintf(&b, `{"name":"m%d-%s","endpoints":["chat"]}`, i, r.URL.Query().Get("page_token"))
+			fmt.Fprintf(&b, `{"id":"m%d-%s"}`, i, r.URL.Query().Get("after_id"))
 		}
-		b.WriteString(`],"next_page_token":"more"}`)
+		b.WriteString(`],"has_more":true,"last_id":"more"}`)
 		_, _ = io.WriteString(w, b.String())
 	}))
 	t.Cleanup(big.Close)
@@ -408,9 +402,9 @@ type cancelDoer struct {
 
 func (d *cancelDoer) Do(_ context.Context, _ catalog.Provider, req *http.Request) (*http.Response, error) {
 	d.reads++
-	body := `{"models":[{"name":"a","endpoints":["chat"]}],"next_page_token":"two"}`
-	if req.URL.Query().Get("page_token") != "" {
-		body = `{"models":[{"name":"b","endpoints":["chat"]}]}`
+	body := `{"data":[{"id":"a"}],"has_more":true,"last_id":"a"}`
+	if req.URL.Query().Get("after_id") != "" {
+		body = `{"data":[{"id":"b"}],"has_more":false}`
 	}
 	d.cancel()
 	return &http.Response{StatusCode: http.StatusOK, Header: http.Header{}, Body: io.NopCloser(strings.NewReader(body)), Request: req}, nil

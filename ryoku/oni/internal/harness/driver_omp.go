@@ -2,12 +2,9 @@ package harness
 
 import (
 	"context"
-	"errors"
 	"os"
 	"path/filepath"
 	"strings"
-
-	"ryoku/oni/wire"
 )
 
 // ompDriver is Oh My Pi. Its custom providers live in models.yml beside its
@@ -61,10 +58,7 @@ func (ompDriver) Answer(out []byte) (string, error) { return answerAgentStream(o
 // Models asks omp over ACP, which reports every model it can use, its
 // friendly name and the thinking levels it offers.
 func (ompDriver) Models(ctx context.Context, rec Record) (ModelList, error) {
-	if rec.ACP {
-		return acpModels(ctx, rec)
-	}
-	return commandModels(ctx, rec)
+	return listModels(ctx, rec)
 }
 
 // ompAgentDir is where omp keeps its agent files. omp shares pi's
@@ -150,10 +144,7 @@ func (piDriver) RunArgs(rec Record, sel Selection) ([]string, error) {
 func (piDriver) Answer(out []byte) (string, error) { return answerAgentStream(out) }
 
 func (piDriver) Models(ctx context.Context, rec Record) (ModelList, error) {
-	if rec.ACP {
-		return acpModels(ctx, rec)
-	}
-	return commandModels(ctx, rec)
+	return listModels(ctx, rec)
 }
 
 func (piDriver) StateDirs(rec Record, home string) []string {
@@ -207,30 +198,4 @@ func commandModels(ctx context.Context, rec Record) (ModelList, error) {
 		return ModelList{}, unavailablef("Oni could not list the models of %s: %v.", rec.Name, err)
 	}
 	return ModelList{Models: opts, Source: SourceCommand}, nil
-}
-
-// acpModels reads the model and thinking selectors a harness reports over
-// ACP.
-func acpModels(ctx context.Context, rec Record) (ModelList, error) {
-	opts, err := acpConfigOptions(ctx, []string{rec.Command, "acp"}, "")
-	if errors.Is(err, errACPNoConfig) {
-		return ModelList{}, unavailablef("%s reported no model choices over ACP.", rec.Name)
-	}
-	if err != nil {
-		return ModelList{}, unavailablef("Oni could not reach %s over ACP.", rec.Name)
-	}
-	list := ModelList{Source: SourceACP}
-	for _, o := range opts {
-		switch {
-		case o.Category == "model" || o.ID == "model":
-			for _, c := range o.Options {
-				list.Models = append(list.Models, wire.ModelOption{ID: c.Value, Name: c.Name, Provider: acpProvider(c.Value), Note: c.Description})
-			}
-		case o.Category == "thought_level" || o.ID == "thinking" || o.ID == "thought_level":
-			for _, c := range o.Options {
-				list.Thinking = append(list.Thinking, c.Value)
-			}
-		}
-	}
-	return list, nil
 }

@@ -3,6 +3,7 @@ package route
 import (
 	"math"
 	"sort"
+	"time"
 )
 
 // order is how an automatic list of candidates is ranked.
@@ -11,6 +12,8 @@ type order struct {
 	// light is Oni's own small work: the smallest local models first, then
 	// the quickest hosted ones
 	light bool
+	// tier is the class the request needs; the list goes by distance from it
+	tier string
 }
 
 func sortCandidates(list []candidate, o order) {
@@ -18,7 +21,8 @@ func sortCandidates(list []candidate, o order) {
 }
 
 func (o order) before(a, b candidate) bool {
-	if o.light {
+	switch {
+	case o.light:
 		if ar, br := lightRank(a), lightRank(b); ar != br {
 			return ar < br
 		}
@@ -28,32 +32,43 @@ func (o order) before(a, b candidate) bool {
 			}
 			return a.e.place < b.e.place
 		}
-		return remoteBefore(a, b, Fast)
+		return quicker(a, b)
+	case o.mode == Local:
+		// the person's own order of servers first; within one, the largest
+		if a.e.place != b.e.place {
+			return a.e.place < b.e.place
+		}
+		return paramsKey(a, false) < paramsKey(b, false)
 	}
-	// a model on this computer answers with no account and no quota
+	if da, db := tierDistance(o.tier, a.class()), tierDistance(o.tier, b.class()); da != db {
+		return da < db
+	}
+	// within a class, a model on this computer answers with no account and
+	// no quota
 	if a.local() != b.local() {
 		return a.local()
 	}
 	if a.local() {
-		// the user's own order of servers first; within one, the size suits
-		// the mode
 		if a.e.place != b.e.place {
 			return a.e.place < b.e.place
 		}
-		if o.mode == Fast && a.hasStat && b.hasStat && a.stat.TTFB != b.stat.TTFB {
-			return a.stat.TTFB < b.stat.TTFB
+		// the smallest fits light work, the largest the rest
+		fewest := o.tier == Light
+		if ap, bp := paramsKey(a, fewest), paramsKey(b, fewest); ap != bp {
+			return ap < bp
 		}
-		fewest := o.mode == Fast
-		return paramsKey(a, fewest) < paramsKey(b, fewest)
 	}
-	return remoteBefore(a, b, o.mode)
+	if o.tier == Light || o.mode == Fast {
+		return quicker(a, b)
+	}
+	return steadier(a, b)
 }
 
-// lightRank orders light work: local models marked light, other local
-// models, then hosted ones.
+// lightRank orders light work: local light models, other local models,
+// then hosted ones.
 func lightRank(c candidate) int {
 	switch {
-	case c.local() && c.m.Light:
+	case c.local() && c.class() == Light:
 		return 0
 	case c.local():
 		return 1
@@ -73,29 +88,28 @@ func paramsKey(c candidate, fewest bool) int64 {
 	return math.MaxInt64 - 1 - c.m.Params
 }
 
-// remoteBefore ranks two hosted models: Fast by measured time to first
-// token then speed, Smart by quality, Auto by quality then latency.
-func remoteBefore(a, b candidate, mode Mode) bool {
-	if mode == Fast {
-		if a.hasStat != b.hasStat {
-			return a.hasStat
-		}
-		if a.hasStat && a.stat.TTFB != b.stat.TTFB {
-			return a.stat.TTFB < b.stat.TTFB
-		}
-		if a.m.SpeedRank != b.m.SpeedRank {
-			return a.m.SpeedRank > b.m.SpeedRank
-		}
-		return a.m.QualityRank > b.m.QualityRank
+// quicker ranks two models of one class by measured time to first token,
+// in steps that double from 100 ms; steadier by time to the whole answer, in
+// steps that double from 250 ms. One answer's timing is noisy, and a model
+// that was a little quicker once must not take every request from one the
+// table puts first. A model never measured counts as quick until it is.
+func quicker(a, b candidate) bool {
+	return timeStep(a, a.stat.TTFB, 100*time.Millisecond) < timeStep(b, b.stat.TTFB, 100*time.Millisecond)
+}
+
+func steadier(a, b candidate) bool {
+	return timeStep(a, a.stat.Latency, 250*time.Millisecond) < timeStep(b, b.stat.Latency, 250*time.Millisecond)
+}
+
+// timeStep is the step a measured time falls in: 0 below first, then one
+// more for each doubling.
+func timeStep(c candidate, d, first time.Duration) int {
+	if !c.hasStat {
+		return 0
 	}
-	if a.m.QualityRank != b.m.QualityRank {
-		return a.m.QualityRank > b.m.QualityRank
+	step := 0
+	for limit := first; d >= limit && step < 16; limit *= 2 {
+		step++
 	}
-	if mode == Smart {
-		return false
-	}
-	if a.hasStat != b.hasStat {
-		return a.hasStat
-	}
-	return a.hasStat && a.stat.Latency < b.stat.Latency
+	return step
 }

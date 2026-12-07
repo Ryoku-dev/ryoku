@@ -26,6 +26,11 @@ func (d *daemon) changedBy(op string) {
 		go d.publishHarness()
 	case gateOps[op]:
 		d.hub.publish(wire.TopicGate, d.gate.Status())
+		if op == wire.OpGateClientPut || op == wire.OpGateClientCreate {
+			// a client's pass-through switch is part of its harness's
+			// wiring (Codex's provider table follows it)
+			d.refreshWiring()
+		}
 	default:
 		return
 	}

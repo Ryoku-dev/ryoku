@@ -72,6 +72,70 @@ func Register(r opmux.Registrar, g *Gate, deps Deps) {
 		deps.wiringChanged()
 		return wire.Empty{}, nil
 	})
+	r.Handle(wire.OpGateModelSet, func(c opmux.Call) (any, error) {
+		var args wire.GateModelSetArgs
+		if err := c.Decode(&args); err != nil {
+			return nil, err
+		}
+		return g.SetModel(c.Context(), args)
+	})
+	r.Handle(wire.OpGateModelTestTools, func(c opmux.Call) (any, error) {
+		var args wire.GateModelTestToolsArgs
+		if err := c.Decode(&args); err != nil {
+			return nil, err
+		}
+		return g.TestTools(c.Context(), args.ID)
+	})
+	r.Handle(wire.OpGateDecider, func(opmux.Call) (any, error) {
+		return g.Decider(), nil
+	})
+	r.Handle(wire.OpGateDeciderSet, func(c opmux.Call) (any, error) {
+		var args wire.GateDeciderSetArgs
+		if err := c.Decode(&args); err != nil {
+			return nil, err
+		}
+		return g.SetDecider(args.Settings)
+	})
+	r.Handle(wire.OpGateDeciderTest, func(c opmux.Call) (any, error) {
+		var args wire.GateDeciderTestArgs
+		if err := c.Decode(&args); err != nil {
+			return nil, err
+		}
+		return g.TestDecider(c.Context(), args.Text)
+	})
+	r.Handle(wire.OpGateLocalPut, func(c opmux.Call) (any, error) {
+		var args wire.GateLocalPutArgs
+		if err := c.Decode(&args); err != nil {
+			return nil, err
+		}
+		return g.PutLocalServer(c.Context(), args.Server)
+	})
+	r.Handle(wire.OpGateLocalRemove, func(c opmux.Call) (any, error) {
+		var args wire.IDArgs
+		if err := c.Decode(&args); err != nil {
+			return nil, err
+		}
+		if err := g.RemoveLocalServer(args.ID); err != nil {
+			return nil, err
+		}
+		deps.wiringChanged()
+		return wire.Empty{}, nil
+	})
+	r.Handle(wire.OpGateLocalDeciderStart, func(c opmux.Call) (any, error) {
+		return g.StartLocalDecider(c.Context())
+	})
+	r.Handle(wire.OpGateLocalDeciderStop, func(opmux.Call) (any, error) {
+		return g.StopLocalDecider(), nil
+	})
+	r.Handle(wire.OpGateLocalDeciderDownload, func(c opmux.Call) (any, error) {
+		var args wire.GateLocalDownloadArgs
+		if err := c.Decode(&args); err != nil {
+			return nil, err
+		}
+		return g.DownloadDecider(c.Context(), args.Preset, func(done, total int64) {
+			_ = c.Event(wire.EventDownload, wire.GateDownload{Done: done, Total: total})
+		})
+	})
 	r.Handle(wire.OpGateRoutes, func(opmux.Call) (any, error) {
 		g.mu.Lock()
 		defer g.mu.Unlock()

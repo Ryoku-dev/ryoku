@@ -1,0 +1,133 @@
+{"data":{"current":"freeai/qwen7b","options":[{"id":"freeai/qwen7b","name":"Free.ai - Qwen 3.6 35B","description":"freeai/qwen7b"},{"id":"freeai/qwen-coder","name":"Free.ai - Qwen 3.6 35B Coder","description":"freeai/qwen-coder"},{"id":"ollama/gemma4:e2b","name":"gemma4:e2b","description":"ollama/gemma4:e2b"}],"local":false},"kind":"model"}
+{"data":{"options":[{"id":"mode","name":"Mode","category":"mode","current":"default","choices":[{"id":"default","name":"Default","description":"Standard ACP headless mode"}]},{"id":"thinking","name":"Thinking","category":"thought_level","current":"high","choices":[{"id":"off","name":"Off"},{"id":"auto","name":"Auto","description":"Auto-detect per prompt"},{"id":"minimal","name":"minimal"},{"id":"low","name":"low"},{"id":"medium","name":"medium"},{"id":"high","name":"high"},{"id":"xhigh","name":"xhigh"},{"id":"max","name":"max"}]}]},"kind":"options"}
+{"data":{"current":"freeai/qwen-coder","options":[{"id":"freeai/qwen7b","name":"Free.ai - Qwen 3.6 35B","description":"freeai/qwen7b"},{"id":"freeai/qwen-coder","name":"Free.ai - Qwen 3.6 35B Coder","description":"freeai/qwen-coder"},{"id":"ollama/gemma4:e2b","name":"gemma4:e2b","description":"ollama/gemma4:e2b"}],"local":false},"kind":"model"}
+{"data":{"options":[{"id":"mode","name":"Mode","category":"mode","current":"default","choices":[{"id":"default","name":"Default","description":"Standard ACP headless mode"}]},{"id":"thinking","name":"Thinking","category":"thought_level","current":"high","choices":[{"id":"off","name":"Off"},{"id":"auto","name":"Auto","description":"Auto-detect per prompt"},{"id":"minimal","name":"minimal"},{"id":"low","name":"low"},{"id":"medium","name":"medium"},{"id":"high","name":"high"},{"id":"xhigh","name":"xhigh"},{"id":"max","name":"max"}]}]},"kind":"options"}
+{"data":{"current":"freeai/qwen-coder","options":[{"id":"freeai/qwen7b","name":"Free.ai - Qwen 3.6 35B","description":"freeai/qwen7b"},{"id":"freeai/qwen-coder","name":"Free.ai - Qwen 3.6 35B Coder","description":"freeai/qwen-coder"},{"id":"ollama/gemma4:e2b","name":"gemma4:e2b","description":"ollama/gemma4:e2b"}],"local":false},"kind":"model"}
+{"data":{"options":[{"id":"mode","name":"Mode","category":"mode","current":"default","choices":[{"id":"default","name":"Default","description":"Standard ACP headless mode"}]},{"id":"thinking","name":"Thinking","category":"thought_level","current":"high","choices":[{"id":"off","name":"Off"},{"id":"auto","name":"Auto","description":"Auto-detect per prompt"},{"id":"minimal","name":"minimal"},{"id":"low","name":"low"},{"id":"medium","name":"medium"},{"id":"high","name":"high"},{"id":"xhigh","name":"xhigh"},{"id":"max","name":"max"}]}]},"kind":"options"}
+{"data":{"commands":[{"name":"security","description":"Plan, run, inspect, import, and compare OMP-native security scans","hint":"\u003cplan|scan|status|cancel|scans|show|import|export|validate|compare|disposition\u003e"},{"name":"model","description":"Show current model selection","hint":"[model]"},{"name":"switch","description":"Switch model for this session only","hint":"[model]"},{"name":"fast","description":"Toggle fast service (priority tier)"},{"name":"ultrafast","description":"Toggle Ultrafast service on supported OpenAI-family models"},{"name":"slow","description":"Toggle slow mode: flex tier on OpenAI/Google; on Anthropic, continue at low priority after the Claude session limit"},{"name":"skillful","description":"Toggle skill listing","hint":"[on|off|status]"},{"name":"extended-context","description":"Toggle extended context","hint":"[on|off|status]"},{"name":"computer","description":"Toggle computer use for this session"},{"name":"ratchet","description":"Build (or reuse) an eval for an LLM flow, then hillclimb it unattended","hint":"[flow and goal]"},{"name":"prewalk","description":"Arm, restart, or cancel prewalk","hint":"[into] | restart [from] [into] | off"},{"name":"modelpreset","description":"Manage model presets","hint":"[list|save|switch|delete] [name]"},{"name":"sampling","description":"Show or set sampling overrides for this session (provider support varies)","hint":"[parameter] [value|default]"},{"name":"effort","description":"Set or show reasoning effort (thinking level, intelligence)","hint":"[level]"},{"name":"advisor","description":"Toggle advisor","hint":"[on|off|status|dump [raw]|configure]"},{"name":"export","description":"Export session to HTML file","hint":"[--themes] [path]"},{"name":"trace","description":"Open this session's trace in the stats dashboard"},{"name":"dump","description":"Return full transcript as plain text, with LLM request JSON path","hint":"[all|anon]"},{"name":"share","description":"Share session via an encrypted link (share server or secret gist)"},{"name":"browser","description":"Toggle browser eval-prelude headless vs visible mode","hint":"[headless|visible]"},{"name":"todo","description":"Manage todos","hint":"\u003csubcommand\u003e"},{"name":"session","description":"Show or configure the current session","hint":"[info|delete|pin [account]|unpin]"},{"name":"jobs","description":"Show background jobs","hint":"[full|kill \u003cid\u003e|kill all]"},{"name":"usage","description":"Show token usage","hint":"[show|reset [provider/credential-id|provider/active]]"},{"name":"stats","description":"Launch the local stats dashboard","hint":"[--port \u003cport\u003e] [--host \u003chost\u003e]"},{"name":"changelog","description":"Show changelog","hint":"[full|last [N]]"},{"name":"tools","description":"Show available tools"},{"name":"context","description":"Show context usage"},{"name":"mcp","description":"Manage MCP servers","hint":"\u003csubcommand\u003e"},{"name":"commit","description":"Commit only the changes this agent and its subagents made","hint":"[instructions]"},{"name":"ssh","description":"Manage SSH connections","hint":"\u003csubcommand\u003e"},{"name":"fresh","description":"Reset provider stream state without changing the local transcript"},{"name":"compact","description":"Compact the conversation","hint":"[soft|remote|snapcompact|handoff] [focus]"},{"name":"shake","description":"Shake heavy content out of the conversation context","hint":"[elide|images|thinking]"},{"name":"handoff","description":"Compact in the background with a handoff summary (alias for /compact handoff)","hint":"[focus instructions]"},{"name":"pin","description":"Pin or unpin a session at the top of the resume list","hint":"[session id]"},{"name":"unpin","description":"Unpin a session from the top of the resume list","hint":"[session id]"},{"name":"retry","description":"Retry the last failed agent turn"},{"name":"memory","description":"Manage memory","hint":"\u003csubcommand\u003e"},{"name":"rename","description":"Rename the current session (omit title to generate)","hint":"[title]"},{"name":"move","description":"Move the current session to a different directory","hint":"[\u003cpath\u003e]"},{"name":"wt","description":"Move this session into a new worktree, changes included","hint":"[\u003cbranch\u003e]"},{"name":"add-dir","description":"Add a workspace directory to this session","hint":"\u003cpath\u003e"},{"name":"remove-dir","description":"Remove a workspace directory from this session","hint":"\u003cpath\u003e"},{"name":"dirs","description":"List this session's workspace directories"},{"name":"marketplace","description":"Manage plugins from marketplaces","hint":"\u003csubcommand\u003e"},{"name":"plugins","description":"Manage plugins","hint":"[list|enable|disable]"},{"name":"reload-plugins","description":"Reload plugin skills and commands (restart for extension hooks/tools)"},{"name":"force","description":"Force next turn to use a specific tool","hint":"\u003ctool-name\u003e [prompt]"},{"name":"forget-approvals","description":"Forget every file and folder approval Ask and remember has recorded"},{"name":"init","description":"Generate AGENTS.md for current codebase"}]},"kind":"commands"}
+{"data":{"message":"e887d4c8-14df-41d7-a025-4ec417b24577","delta":"The"},"kind":"thought"}
+{"data":{"message":"e887d4c8-14df-41d7-a025-4ec417b24577","delta":" user"},"kind":"thought"}
+{"data":{"message":"e887d4c8-14df-41d7-a025-4ec417b24577","delta":" wants"},"kind":"thought"}
+{"data":{"message":"e887d4c8-14df-41d7-a025-4ec417b24577","delta":" me"},"kind":"thought"}
+{"data":{"message":"e887d4c8-14df-41d7-a025-4ec417b24577","delta":" to"},"kind":"thought"}
+{"data":{"message":"e887d4c8-14df-41d7-a025-4ec417b24577","delta":" read"},"kind":"thought"}
+{"data":{"message":"e887d4c8-14df-41d7-a025-4ec417b24577","delta":" the"},"kind":"thought"}
+{"data":{"message":"e887d4c8-14df-41d7-a025-4ec417b24577","delta":" file"},"kind":"thought"}
+{"data":{"message":"e887d4c8-14df-41d7-a025-4ec417b24577","delta":" note"},"kind":"thought"}
+{"data":{"message":"e887d4c8-14df-41d7-a025-4ec417b24577","delta":".txt"},"kind":"thought"}
+{"data":{"message":"e887d4c8-14df-41d7-a025-4ec417b24577","delta":" in"},"kind":"thought"}
+{"data":{"message":"e887d4c8-14df-41d7-a025-4ec417b24577","delta":" the"},"kind":"thought"}
+{"data":{"message":"e887d4c8-14df-41d7-a025-4ec417b24577","delta":" current"},"kind":"thought"}
+{"data":{"message":"e887d4c8-14df-41d7-a025-4ec417b24577","delta":" folder"},"kind":"thought"}
+{"data":{"message":"e887d4c8-14df-41d7-a025-4ec417b24577","delta":"."},"kind":"thought"}
+{"data":{"message":"e887d4c8-14df-41d7-a025-4ec417b24577","delta":"\n"},"kind":"thought"}
+{"data":{"call":"chatcmpl-tool-a253f5e83b7f49c1","title":"read: note.txt","kind":"read","status":"pending","input":"note.txt","locations":[{"path":"/tmp/acpcap/work/note.txt"}]},"kind":"tool"}
+{"data":{"call":"chatcmpl-tool-a253f5e83b7f49c1","status":"done","output":"hello from the capture file"},"kind":"tool"}
+{"data":{"message":"e23745a2-9e9a-4165-a031-20fcce57ce7e","delta":"\n\nThe"},"kind":"text"}
+{"data":{"message":"e23745a2-9e9a-4165-a031-20fcce57ce7e","delta":" file"},"kind":"text"}
+{"data":{"message":"e23745a2-9e9a-4165-a031-20fcce57ce7e","delta":" "},"kind":"text"}
+{"data":{"message":"e23745a2-9e9a-4165-a031-20fcce57ce7e","delta":"`"},"kind":"text"}
+{"data":{"message":"e23745a2-9e9a-4165-a031-20fcce57ce7e","delta":"note"},"kind":"text"}
+{"data":{"message":"e23745a2-9e9a-4165-a031-20fcce57ce7e","delta":".txt"},"kind":"text"}
+{"data":{"message":"e23745a2-9e9a-4165-a031-20fcce57ce7e","delta":"`"},"kind":"text"}
+{"data":{"message":"e23745a2-9e9a-4165-a031-20fcce57ce7e","delta":" contains"},"kind":"text"}
+{"data":{"message":"e23745a2-9e9a-4165-a031-20fcce57ce7e","delta":" exactly"},"kind":"text"}
+{"data":{"message":"e23745a2-9e9a-4165-a031-20fcce57ce7e","delta":" one"},"kind":"text"}
+{"data":{"message":"e23745a2-9e9a-4165-a031-20fcce57ce7e","delta":" line"},"kind":"text"}
+{"data":{"message":"e23745a2-9e9a-4165-a031-20fcce57ce7e","delta":":"},"kind":"text"}
+{"data":{"message":"e23745a2-9e9a-4165-a031-20fcce57ce7e","delta":"\n\n"},"kind":"text"}
+{"data":{"message":"e23745a2-9e9a-4165-a031-20fcce57ce7e","delta":"```"},"kind":"text"}
+{"data":{"message":"e23745a2-9e9a-4165-a031-20fcce57ce7e","delta":"\n"},"kind":"text"}
+{"data":{"message":"e23745a2-9e9a-4165-a031-20fcce57ce7e","delta":"hello from the capture file\n"},"kind":"text"}
+{"data":{"message":"e23745a2-9e9a-4165-a031-20fcce57ce7e","delta":"```"},"kind":"text"}
+{"data":{"message":"2e3b13fa-0e2a-4fda-a5d6-a51d4f8cc099","delta":"The"},"kind":"thought"}
+{"data":{"message":"2e3b13fa-0e2a-4fda-a5d6-a51d4f8cc099","delta":" user"},"kind":"thought"}
+{"data":{"message":"2e3b13fa-0e2a-4fda-a5d6-a51d4f8cc099","delta":" wants"},"kind":"thought"}
+{"data":{"message":"2e3b13fa-0e2a-4fda-a5d6-a51d4f8cc099","delta":" me"},"kind":"thought"}
+{"data":{"message":"2e3b13fa-0e2a-4fda-a5d6-a51d4f8cc099","delta":" to"},"kind":"thought"}
+{"data":{"message":"2e3b13fa-0e2a-4fda-a5d6-a51d4f8cc099","delta":" run"},"kind":"thought"}
+{"data":{"message":"2e3b13fa-0e2a-4fda-a5d6-a51d4f8cc099","delta":" a"},"kind":"thought"}
+{"data":{"message":"2e3b13fa-0e2a-4fda-a5d6-a51d4f8cc099","delta":" simple"},"kind":"thought"}
+{"data":{"message":"2e3b13fa-0e2a-4fda-a5d6-a51d4f8cc099","delta":" shell"},"kind":"thought"}
+{"data":{"message":"2e3b13fa-0e2a-4fda-a5d6-a51d4f8cc099","delta":" command"},"kind":"thought"}
+{"data":{"message":"2e3b13fa-0e2a-4fda-a5d6-a51d4f8cc099","delta":" and"},"kind":"thought"}
+{"data":{"message":"2e3b13fa-0e2a-4fda-a5d6-a51d4f8cc099","delta":" report"},"kind":"thought"}
+{"data":{"message":"2e3b13fa-0e2a-4fda-a5d6-a51d4f8cc099","delta":" the"},"kind":"thought"}
+{"data":{"message":"2e3b13fa-0e2a-4fda-a5d6-a51d4f8cc099","delta":" output"},"kind":"thought"}
+{"data":{"message":"2e3b13fa-0e2a-4fda-a5d6-a51d4f8cc099","delta":"."},"kind":"thought"}
+{"data":{"message":"2e3b13fa-0e2a-4fda-a5d6-a51d4f8cc099","delta":"\n"},"kind":"thought"}
+{"data":{"call":"chatcmpl-tool-b88df782c8b6938d","title":"$ echo capture-run","kind":"execute","status":"pending","input":"echo capture-run"},"kind":"tool"}
+{"data":{"call":"chatcmpl-tool-b88df782c8b6938d","status":"running","output":"capture-run\n"},"kind":"tool"}
+{"data":{"call":"chatcmpl-tool-b88df782c8b6938d","status":"running","output":"capture-run\n"},"kind":"tool"}
+{"data":{"call":"chatcmpl-tool-b88df782c8b6938d","status":"running","output":"capture-run\n"},"kind":"tool"}
+{"data":{"call":"chatcmpl-tool-b88df782c8b6938d","status":"done","output":"capture-run\n"},"kind":"tool"}
+{"data":{"message":"40abbe14-fe13-401f-b278-d2163f0da4d7","delta":"The"},"kind":"thought"}
+{"data":{"message":"40abbe14-fe13-401f-b278-d2163f0da4d7","delta":" user"},"kind":"thought"}
+{"data":{"message":"40abbe14-fe13-401f-b278-d2163f0da4d7","delta":" wants"},"kind":"thought"}
+{"data":{"message":"40abbe14-fe13-401f-b278-d2163f0da4d7","delta":" me"},"kind":"thought"}
+{"data":{"message":"40abbe14-fe13-401f-b278-d2163f0da4d7","delta":" to"},"kind":"thought"}
+{"data":{"message":"40abbe14-fe13-401f-b278-d2163f0da4d7","delta":" verify"},"kind":"thought"}
+{"data":{"message":"40abbe14-fe13-401f-b278-d2163f0da4d7","delta":" the"},"kind":"thought"}
+{"data":{"message":"40abbe14-fe13-401f-b278-d2163f0da4d7","delta":" output"},"kind":"thought"}
+{"data":{"message":"40abbe14-fe13-401f-b278-d2163f0da4d7","delta":"."},"kind":"thought"}
+{"data":{"message":"40abbe14-fe13-401f-b278-d2163f0da4d7","delta":" I"},"kind":"thought"}
+{"data":{"message":"40abbe14-fe13-401f-b278-d2163f0da4d7","delta":" have"},"kind":"thought"}
+{"data":{"message":"40abbe14-fe13-401f-b278-d2163f0da4d7","delta":" it"},"kind":"thought"}
+{"data":{"message":"40abbe14-fe13-401f-b278-d2163f0da4d7","delta":":"},"kind":"thought"}
+{"data":{"message":"40abbe14-fe13-401f-b278-d2163f0da4d7","delta":" `"},"kind":"thought"}
+{"data":{"message":"40abbe14-fe13-401f-b278-d2163f0da4d7","delta":"capture"},"kind":"thought"}
+{"data":{"message":"40abbe14-fe13-401f-b278-d2163f0da4d7","delta":"-run"},"kind":"thought"}
+{"data":{"message":"40abbe14-fe13-401f-b278-d2163f0da4d7","delta":"`."},"kind":"thought"}
+{"data":{"message":"40abbe14-fe13-401f-b278-d2163f0da4d7","delta":" Simple"},"kind":"thought"}
+{"data":{"message":"40abbe14-fe13-401f-b278-d2163f0da4d7","delta":"."},"kind":"thought"}
+{"data":{"message":"40abbe14-fe13-401f-b278-d2163f0da4d7","delta":"\n\n"},"kind":"thought"}
+{"data":{"message":"40abbe14-fe13-401f-b278-d2163f0da4d7","delta":"No"},"kind":"thought"}
+{"data":{"message":"40abbe14-fe13-401f-b278-d2163f0da4d7","delta":" edits"},"kind":"thought"}
+{"data":{"message":"40abbe14-fe13-401f-b278-d2163f0da4d7","delta":" were"},"kind":"thought"}
+{"data":{"message":"40abbe14-fe13-401f-b278-d2163f0da4d7","delta":" made"},"kind":"thought"}
+{"data":{"message":"40abbe14-fe13-401f-b278-d2163f0da4d7","delta":","},"kind":"thought"}
+{"data":{"message":"40abbe14-fe13-401f-b278-d2163f0da4d7","delta":" so"},"kind":"thought"}
+{"data":{"message":"40abbe14-fe13-401f-b278-d2163f0da4d7","delta":" no"},"kind":"thought"}
+{"data":{"message":"40abbe14-fe13-401f-b278-d2163f0da4d7","delta":" verification"},"kind":"thought"}
+{"data":{"message":"40abbe14-fe13-401f-b278-d2163f0da4d7","delta":" needed"},"kind":"thought"}
+{"data":{"message":"40abbe14-fe13-401f-b278-d2163f0da4d7","delta":"."},"kind":"thought"}
+{"data":{"message":"40abbe14-fe13-401f-b278-d2163f0da4d7","delta":"\n"},"kind":"thought"}
+{"data":{"message":"40abbe14-fe13-401f-b278-d2163f0da4d7","delta":"\n\nThe"},"kind":"text"}
+{"data":{"message":"40abbe14-fe13-401f-b278-d2163f0da4d7","delta":" command"},"kind":"text"}
+{"data":{"message":"40abbe14-fe13-401f-b278-d2163f0da4d7","delta":" printed"},"kind":"text"}
+{"data":{"message":"40abbe14-fe13-401f-b278-d2163f0da4d7","delta":":"},"kind":"text"}
+{"data":{"message":"40abbe14-fe13-401f-b278-d2163f0da4d7","delta":"\n\n"},"kind":"text"}
+{"data":{"message":"40abbe14-fe13-401f-b278-d2163f0da4d7","delta":"```"},"kind":"text"}
+{"data":{"message":"40abbe14-fe13-401f-b278-d2163f0da4d7","delta":"\n"},"kind":"text"}
+{"data":{"message":"40abbe14-fe13-401f-b278-d2163f0da4d7","delta":"capture-run\n"},"kind":"text"}
+{"data":{"message":"40abbe14-fe13-401f-b278-d2163f0da4d7","delta":"```"},"kind":"text"}
+{"data":{"message":"6be6c0a5-8b5f-4a6d-b74b-7385280f7534","delta":"The"},"kind":"thought"}
+{"data":{"message":"6be6c0a5-8b5f-4a6d-b74b-7385280f7534","delta":" user"},"kind":"thought"}
+{"data":{"message":"6be6c0a5-8b5f-4a6d-b74b-7385280f7534","delta":" wants"},"kind":"thought"}
+{"data":{"message":"6be6c0a5-8b5f-4a6d-b74b-7385280f7534","delta":" me"},"kind":"thought"}
+{"data":{"message":"6be6c0a5-8b5f-4a6d-b74b-7385280f7534","delta":" to"},"kind":"thought"}
+{"data":{"message":"6be6c0a5-8b5f-4a6d-b74b-7385280f7534","delta":" run"},"kind":"thought"}
+{"data":{"message":"6be6c0a5-8b5f-4a6d-b74b-7385280f7534","delta":" a"},"kind":"thought"}
+{"data":{"message":"6be6c0a5-8b5f-4a6d-b74b-7385280f7534","delta":" command"},"kind":"thought"}
+{"data":{"message":"6be6c0a5-8b5f-4a6d-b74b-7385280f7534","delta":" that"},"kind":"thought"}
+{"data":{"message":"6be6c0a5-8b5f-4a6d-b74b-7385280f7534","delta":" sleeps"},"kind":"thought"}
+{"data":{"message":"6be6c0a5-8b5f-4a6d-b74b-7385280f7534","delta":" for"},"kind":"thought"}
+{"data":{"message":"6be6c0a5-8b5f-4a6d-b74b-7385280f7534","delta":" "},"kind":"thought"}
+{"data":{"message":"6be6c0a5-8b5f-4a6d-b74b-7385280f7534","delta":"2"},"kind":"thought"}
+{"data":{"message":"6be6c0a5-8b5f-4a6d-b74b-7385280f7534","delta":"0"},"kind":"thought"}
+{"data":{"message":"6be6c0a5-8b5f-4a6d-b74b-7385280f7534","delta":" seconds"},"kind":"thought"}
+{"data":{"message":"6be6c0a5-8b5f-4a6d-b74b-7385280f7534","delta":" and"},"kind":"thought"}
+{"data":{"message":"6be6c0a5-8b5f-4a6d-b74b-7385280f7534","delta":" then"},"kind":"thought"}
+{"data":{"message":"6be6c0a5-8b5f-4a6d-b74b-7385280f7534","delta":" echoes"},"kind":"thought"}
+{"data":{"message":"6be6c0a5-8b5f-4a6d-b74b-7385280f7534","delta":" \""},"kind":"thought"}
+{"data":{"message":"6be6c0a5-8b5f-4a6d-b74b-7385280f7534","delta":"late"},"kind":"thought"}
+{"data":{"message":"6be6c0a5-8b5f-4a6d-b74b-7385280f7534","delta":"\"."},"kind":"thought"}
+{"data":{"message":"6be6c0a5-8b5f-4a6d-b74b-7385280f7534","delta":" I"},"kind":"thought"}
+{"data":{"message":"6be6c0a5-8b5f-4a6d-b74b-7385280f7534","delta":"'ll"},"kind":"thought"}
+{"data":{"message":"6be6c0a5-8b5f-4a6d-b74b-7385280f7534","delta":" use"},"kind":"thought"}
+{"data":{"message":"6be6c0a5-8b5f-4a6d-b74b-7385280f7534","delta":" the"},"kind":"thought"}
+{"data":{"message":"6be6c0a5-8b5f-4a6d-b74b-7385280f7534","delta":" bash"},"kind":"thought"}
+{"data":{"message":"6be6c0a5-8b5f-4a6d-b74b-7385280f7534","delta":" tool"},"kind":"thought"}
+{"data":{"message":"6be6c0a5-8b5f-4a6d-b74b-7385280f7534","delta":"."},"kind":"thought"}
+{"data":{"message":"6be6c0a5-8b5f-4a6d-b74b-7385280f7534","delta":"\n"},"kind":"thought"}
+{"data":{"call":"chatcmpl-tool-8cc8fbb5251e9271","title":"$ sleep 20; echo late","kind":"execute","status":"pending","input":"sleep 20; echo late"},"kind":"tool"}

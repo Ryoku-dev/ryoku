@@ -578,7 +578,7 @@ func TestAuthorize(t *testing.T) {
 	who := wire.Requester{Session: "s"}
 	done := make(chan error, 1)
 	go func() {
-		done <- b.Authorize(context.Background(), wire.ClassExec, "Run a command.", `"rm"`, nil, RiskHigh, "k", who)
+		done <- b.Authorize(context.Background(), wire.ClassExec, "Run a command.", `"rm"`, nil, RiskHigh, "k", who, false)
 	}()
 	a := sc.next(t)
 	if a.Risk != RiskHigh {
@@ -589,10 +589,174 @@ func TestAuthorize(t *testing.T) {
 		t.Fatalf("deny gave %v", err)
 	}
 	go func() {
-		done <- b.Authorize(context.Background(), wire.ClassExec, "Run a command.", `"ls"`, nil, "", "k2", who)
+		done <- b.Authorize(context.Background(), wire.ClassExec, "Run a command.", `"ls"`, nil, "", "k2", who, false)
 	}()
 	_ = b.Answer(sc.next(t).ID, wire.VerdictOnce)
 	if err := <-done; err != nil {
 		t.Fatalf("once gave %v", err)
 	}
+}
+
+func agentRequest(session string) Request {
+	return Request{
+		Kind:      KindAgent,
+		Title:     "omp asks to run a command.",
+		Subject:   "make test",
+		Options:   []string{wire.VerdictOnce, wire.VerdictAlways},
+		TTL:       AgentTTL,
+		Requester: wire.Requester{Session: session, Harness: "omp", Pid: 7},
+	}
+}
+
+func TestAgentApprovalWaitsLongAndLeavesNoGrant(t *testing.T) {
+	sc := newScreen()
+	full := true
+	b, _ := newBroker(t, sc, &full)
+	opened := make(chan wire.Approval, 1)
+	r := agentRequest("s1")
+	r.Opened = func(a wire.Approval) { opened <- a }
+	out := make(chan struct {
+		verdict  string
+		answered bool
+	}, 1)
+	go func() {
+		v, ok, err := b.Wait(context.Background(), r)
+		if err != nil {
+			t.Error(err)
+		}
+		out <- struct {
+			verdict  string
+			answered bool
+		}{v, ok}
+	}()
+	a := sc.next(t)
+	if got := <-opened; got.ID != a.ID {
+		t.Fatalf("opened %q, shown %q", got.ID, a.ID)
+	}
+	// full access does not answer a harness's own question
+	if a.Kind != KindAgent || a.Class != "" || !sameStrings(a.Options, []string{wire.VerdictOnce, wire.VerdictAlways, wire.VerdictDeny}) ||
+		a.Expires-a.Created != AgentTTL.Milliseconds() {
+		t.Fatalf("approval %+v", a)
+	}
+	if err := b.Answer(a.ID, wire.VerdictAlways); err != nil {
+		t.Fatal(err)
+	}
+	got := <-out
+	if got.verdict != wire.VerdictAlways || !got.answered || len(b.Grants()) != 0 {
+		t.Fatalf("verdict %+v, grants %v", got, b.Grants())
+	}
+	r.Class = wire.ClassExec
+	if _, _, err := b.Wait(context.Background(), r); err == nil {
+		t.Fatal("an agent approval with a tool class was accepted")
+	}
+}
+
+func TestWaitTellsExpiryFromDenial(t *testing.T) {
+	sc := newScreen()
+	var mu sync.Mutex
+	var resolved []string
+	b, err := New(Options{Presenter: sc, RulesPath: filepath.Join(t.TempDir(), "rules.json"), Resolved: func(a wire.Approval, verdict string, answered bool) {
+		mu.Lock()
+		resolved = append(resolved, a.Kind+":"+verdict+":"+map[bool]string{true: "answered", false: "silent"}[answered])
+		mu.Unlock()
+	}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	r := agentRequest("s1")
+	r.TTL = 30 * time.Millisecond
+	v, answered, err := b.Wait(context.Background(), r)
+	if err != nil || v != wire.VerdictDeny || answered {
+		t.Fatalf("expired: %q %v %v", v, answered, err)
+	}
+	sc.next(t)
+	done := make(chan bool, 1)
+	go func() {
+		_, answered, _ := b.Wait(context.Background(), agentRequest("s1"))
+		done <- answered
+	}()
+	a := sc.next(t)
+	if err := b.Answer(a.ID, wire.VerdictDeny); err != nil {
+		t.Fatal(err)
+	}
+	if !<-done {
+		t.Fatal("a deny answer counts as silence")
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	go func() { _, answered, _ := b.Wait(ctx, agentRequest("s1")); done <- answered }()
+	sc.next(t)
+	cancel()
+	if <-done {
+		t.Fatal("a cancelled wait counts as answered")
+	}
+	mu.Lock()
+	defer mu.Unlock()
+	if !sameStrings(resolved, []string{"agent:deny:silent", "agent:deny:answered", "agent:deny:silent"}) {
+		t.Fatalf("resolved %q", resolved)
+	}
+}
+
+func TestExplicitApprovalIgnoresStandingPermissions(t *testing.T) {
+	sc := newScreen()
+	full := true
+	b, _ := newBroker(t, sc, &full)
+	if err := b.SetRule(wire.ClassInput, wire.ModeAllow); err != nil {
+		t.Fatal(err)
+	}
+	r := toolRequest("k-explicit", "s1")
+	r.Class, r.Explicit = wire.ClassInput, true
+	ch := ask(b, context.Background(), r)
+	a := sc.next(t)
+	if !sameStrings(a.Options, []string{wire.VerdictOnce, wire.VerdictDeny}) {
+		t.Fatalf("options %q", a.Options)
+	}
+	if err := b.Answer(a.ID, wire.VerdictAlways); err == nil {
+		t.Fatal("an explicit approval took an always answer")
+	}
+	if err := b.Answer(a.ID, wire.VerdictOnce); err != nil {
+		t.Fatal(err)
+	}
+	if res := wait(t, ch); res.verdict != wire.VerdictOnce {
+		t.Fatalf("verdict %+v", res)
+	}
+	if len(b.Grants()) != 0 {
+		t.Fatalf("grants %v", b.Grants())
+	}
+	// the same key asks again: an explicit answer covers one action
+	ch = ask(b, context.Background(), r)
+	a = sc.next(t)
+	_ = b.Answer(a.ID, wire.VerdictDeny)
+	if res := wait(t, ch); res.verdict != wire.VerdictDeny {
+		t.Fatalf("second verdict %+v", res)
+	}
+}
+
+func TestAuthorizeExplicit(t *testing.T) {
+	sc := newScreen()
+	full := true
+	b, _ := newBroker(t, sc, &full)
+	who := wire.Requester{Session: "s", Pid: 9}
+	done := make(chan error, 1)
+	go func() {
+		done <- b.Authorize(context.Background(), wire.ClassInput, "Press a blocked shortcut.", "ctrl+alt+delete", nil, RiskHigh, "k", who, true)
+	}()
+	a := sc.next(t)
+	if err := b.Answer(a.ID, wire.VerdictDeny); err != nil {
+		t.Fatal(err)
+	}
+	if err := <-done; wire.CodeOf(err) != wire.CodeDenied {
+		t.Fatalf("authorize: %v", err)
+	}
+}
+
+func sameStrings(a, b []string) bool {
+	if len(a) != len(b) {
+		return false
+	}
+	for i := range a {
+		if a[i] != b[i] {
+			return false
+		}
+	}
+	return true
 }

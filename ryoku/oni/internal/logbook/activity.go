@@ -285,6 +285,7 @@ var toolTitles = map[string][2]string{
 	"apps find":          {"Looked through the apps", "look through the apps"},
 	"apps inspect":       {"Looked through the apps", "look through the apps"},
 	"browser open":       {"Opened a web page", "open a web page"},
+	"browser show":       {"Opened a web page", "open a web page"},
 	"desktop screenshot": {"Took a screenshot", "take a screenshot"},
 	"desktop type":       {"Typed text", "type text"},
 	"desktop key":        {"Pressed a key", "press a key"},
@@ -292,10 +293,14 @@ var toolTitles = map[string][2]string{
 	"desktop click":      {"Used the pointer", "use the pointer"},
 	"desktop scroll":     {"Used the pointer", "use the pointer"},
 	"desktop action":     {"Acted on a window", "act on a window"},
-	"desktop text":       {"Acted on a window", "act on a window"},
+	"desktop set-value":  {"Acted on a window", "act on a window"},
+	"desktop paste":      {"Pasted text", "paste text"},
 	"desktop status":     {"Read the desktop", "read the desktop"},
 	"desktop list":       {"Read the desktop", "read the desktop"},
-	"desktop tree":       {"Read the desktop", "read the desktop"},
+	"desktop windows":    {"Read the desktop", "read the desktop"},
+	"desktop state":      {"Read the desktop", "read the desktop"},
+	"desktop wait":       {"Read the desktop", "read the desktop"},
+	"plan":               {"Ran a desktop plan", "run a desktop plan"},
 }
 
 var opTitles = map[string]string{

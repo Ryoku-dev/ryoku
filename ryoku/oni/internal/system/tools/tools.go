@@ -118,36 +118,7 @@ func Execute(ctx context.Context, args []string, env Env) (any, error) {
 			return closeToolApp(ctx, args[2], hidden)
 		}
 	case "browser":
-		if args[1] == "open" {
-			if len(args) != 3 && len(args) != 5 {
-				return nil, invalid("usage: browser open [--browser <desktop-id>] <http-or-https-url>")
-			}
-			url := args[len(args)-1]
-			if !validToolURL(url) {
-				return nil, invalid("invalid browser URL")
-			}
-			if len(args) == 3 {
-				if err := runToolProgram(ctx, "xdg-open", url); err != nil {
-					return nil, fmt.Errorf("open browser: %w", err)
-				}
-			} else {
-				if args[2] != "--browser" || !validToolAppID(args[3]) {
-					return nil, invalid("invalid browser desktop ID")
-				}
-				id := args[3]
-				if !strings.HasSuffix(id, ".desktop") {
-					id += ".desktop"
-				}
-				app, err := findToolApp(ctx, id, hidden)
-				if err != nil {
-					return nil, err
-				}
-				if err := runToolProgram(ctx, "gio", "launch", app.path, url); err != nil {
-					return nil, fmt.Errorf("open browser %q: %w", id, err)
-				}
-			}
-			return map[string]any{"launch_started": url}, nil
-		}
+		return browserTool(ctx, args, env, hidden)
 	case "system":
 		switch args[1] {
 		case "memory":
@@ -187,20 +158,31 @@ func Execute(ctx context.Context, args []string, env Env) (any, error) {
 			return toolDiskUsage(ctx, path, hidden)
 		}
 	case "desktop":
-		if args[1] == "status" && len(args) == 2 {
-			return map[string]any{"desktop": os.Getenv("XDG_CURRENT_DESKTOP"), "session_type": os.Getenv("XDG_SESSION_TYPE"), "wayland": os.Getenv("WAYLAND_DISPLAY") != "", "x11": os.Getenv("DISPLAY") != ""}, nil
-		}
-		if desktopVisualHandles(args[1:]) {
-			return desktopVisualAction(ctx, args[1:])
-		}
-		return desktopAction(ctx, args[1:])
+		return desktopTool(withDesktopOwner(ctx, env.Requester.Session), args[1:])
+	case "plan":
+		return planTool(withDesktopOwner(ctx, env.Requester.Session), args[1:])
 	}
 	return nil, invalid(fmt.Sprintf("unsupported tool operation: %s", strings.Join(args[:2], " ")))
 }
 
-// ClientArgs resolves a relative disk-usage path against the caller's working
-// directory before the request reaches the long-lived daemon.
+// clientStdin is what `ryoni tool plan` reads its plan from.
+var clientStdin io.Reader = os.Stdin
+
+// ClientArgs prepares a tool request on the client side, before it reaches
+// the long-lived daemon: a relative disk-usage path is resolved against the
+// caller's working directory, and `plan` (or `plan -`) reads its JSON from
+// standard input.
 func ClientArgs(args []string) ([]string, error) {
+	if len(args) >= 1 && args[0] == "plan" && (len(args) == 1 || (len(args) == 2 && args[1] == "-")) {
+		data, err := io.ReadAll(io.LimitReader(clientStdin, planBytesLimit+1))
+		if err != nil {
+			return nil, fmt.Errorf("read the plan: %w", err)
+		}
+		if len(data) > planBytesLimit {
+			return nil, errors.New("a plan is at most 64 KiB")
+		}
+		return []string{"plan", string(data)}, nil
+	}
 	if len(args) < 3 || args[0] != "system" || args[1] != "disk-usage" {
 		return args, nil
 	}

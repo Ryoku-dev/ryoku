@@ -8,6 +8,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"go.etcd.io/bbolt"
 )
 
 func openAt(t *testing.T, path string) *DB {
@@ -246,21 +248,35 @@ func TestLimitsReplaceWhatTheLatestAnswerNamed(t *testing.T) {
 	}
 }
 
-// A balance and when the account was last asked outlive a restart; a newer
-// balance replaces the older; clearing forgets both, for that provider only.
-func TestCreditsPersistAndClear(t *testing.T) {
+// A tools test outlives a restart and stands for a day; a later test of the
+// same model replaces it. The balances an older Oni kept are dropped.
+func TestToolsTestsLastADay(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "ledger.db")
-	asked := time.Date(2026, 11, 12, 10, 0, 0, 0, time.UTC)
+	at := time.Date(2026, 12, 7, 10, 0, 0, 0, time.UTC)
+	old, err := bbolt.Open(path, 0o600, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := old.Update(func(tx *bbolt.Tx) error {
+		b, err := tx.CreateBucket([]byte("credits"))
+		if err != nil {
+			return err
+		}
+		return b.Put([]byte("deepseek"), []byte(`{"credits":{"used":1}}`))
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if err := old.Close(); err != nil {
+		t.Fatal(err)
+	}
 	first, err := Open(path)
 	if err != nil {
 		t.Fatal(err)
 	}
-	left, newer := 4.5, 3.25
 	for _, step := range []error{
-		first.MarkBalanceAsked("deepseek", asked),
-		first.PutCredits("deepseek", Credits{Remaining: &left, Currency: "USD", Seen: asked}),
-		first.PutCredits("deepseek", Credits{Remaining: &newer, Currency: "USD", Seen: asked.Add(time.Minute)}),
-		first.PutCredits("openrouter", Credits{Used: 1, Currency: "USD", FreeTier: true, Seen: asked}),
+		first.PutToolsTest("mine", "m1", ToolsTest{Tools: false, Reason: "it answered in text", At: at}),
+		first.PutToolsTest("mine", "m1", ToolsTest{Tools: true, At: at.Add(time.Hour)}),
+		first.PutToolsTest("mine", "old", ToolsTest{Tools: true, At: at.Add(-ToolsTestKept)}),
 	} {
 		if step != nil {
 			t.Fatal(step)
@@ -270,24 +286,20 @@ func TestCreditsPersistAndClear(t *testing.T) {
 		t.Fatal(err)
 	}
 	db := openAt(t, path)
-	c, err := db.Credits("deepseek")
-	if err != nil || c == nil || *c.Remaining != 3.25 || !c.Seen.Equal(asked.Add(time.Minute)) {
-		t.Fatalf("credits = %+v, %v", c, err)
+	tests, err := db.ToolsTests(at.Add(2 * time.Hour))
+	if err != nil || len(tests) != 1 || !tests["mine/m1"].Tools || !tests["mine/m1"].At.Equal(at.Add(time.Hour)) {
+		t.Fatalf("tests = %+v, %v", tests, err)
 	}
-	if at, err := db.BalanceAsked("deepseek"); err != nil || !at.Equal(asked) {
-		t.Fatalf("asked = %v, %v", at, err)
+	if tests, _ := db.ToolsTests(at.Add(time.Hour + ToolsTestKept)); len(tests) != 0 {
+		t.Fatalf("a test older than a day still stands: %+v", tests)
 	}
-	if err := db.ClearCredits("deepseek"); err != nil {
+	if err := db.db.View(func(tx *bbolt.Tx) error {
+		if tx.Bucket([]byte("credits")) != nil {
+			t.Error("the balances of an older Oni were kept")
+		}
+		return nil
+	}); err != nil {
 		t.Fatal(err)
-	}
-	if c, _ := db.Credits("deepseek"); c != nil {
-		t.Fatalf("cleared credits = %+v", c)
-	}
-	if at, _ := db.BalanceAsked("deepseek"); !at.IsZero() {
-		t.Fatal("clearing kept when the account was asked")
-	}
-	if c, _ := db.Credits("openrouter"); c == nil || !c.FreeTier {
-		t.Fatal("clearing one provider took another's credits")
 	}
 }
 

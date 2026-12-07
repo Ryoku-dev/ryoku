@@ -15,7 +15,7 @@ import (
 	"testing"
 	"time"
 
-	"ryoku/oni/internal/gate/local"
+	"ryoku/oni/internal/gate/catalog"
 	"ryoku/oni/internal/settings"
 	"ryoku/oni/wire"
 )
@@ -95,10 +95,7 @@ func freshGate(t *testing.T) (*Gate, string, *outbound, *recordingKura, *silentS
 	t.Setenv("HOME", home)
 	servers := &silentServers{}
 	cfg := defaultConfig()
-	cfg.Local = map[string]string{}
-	for _, id := range local.IDs {
-		cfg.Local[id] = servers.listen(t)
-	}
+	cfg.LocalServers = []localServer{{ID: catalog.LlamaCpp, Address: servers.listen(t)}, {ID: "llamacpp-9931", Address: servers.listen(t)}}
 	path := filepath.Join(home, "gate.json")
 	if err := settings.WriteFile(path, cfg); err != nil {
 		t.Fatal(err)
@@ -132,25 +129,19 @@ func freshGate(t *testing.T) (*Gate, string, *outbound, *recordingKura, *silentS
 }
 
 // TestNothingChosenContactsNoProvider: a Gate turned on with no provider
-// chosen lists every provider, answers model and completion requests, and
-// sends nothing to any of them; only the local servers on loopback are
-// probed.
+// added lists only the local servers, off, answers model and completion
+// requests, and sends nothing anywhere; only the local servers on loopback
+// are probed.
 func TestNothingChosenContactsNoProvider(t *testing.T) {
 	g, url, out, kura, servers := freshGate(t)
 	providers := g.Providers(context.Background())
-	if len(providers) < 40 {
-		t.Fatalf("only %d providers are offered", len(providers))
+	if len(providers) != 2 {
+		t.Fatalf("%d providers are offered: %+v", len(providers), providers)
 	}
 	for _, p := range providers {
-		if p.Kind == kindLocal {
-			// off until chosen, and nothing answers at the silent ports
-			if p.Enabled || p.Health != "off" || !strings.HasPrefix(p.BaseURL, "http://127.0.0.1:") {
-				t.Fatalf("local server %+v", p)
-			}
-			continue
-		}
-		if p.Enabled || p.Health != "off" || p.Tier == "" || p.SignupURL == "" || p.Key != "" {
-			t.Fatalf("a built-in provider nobody chose is %+v", p)
+		// off until chosen, and nothing answers at the silent ports
+		if p.Kind != wire.ProviderLocal || p.Enabled || p.Health != "off" || !strings.HasPrefix(p.BaseURL, "http://127.0.0.1:") {
+			t.Fatalf("local server %+v", p)
 		}
 	}
 	if _, err := g.Models(context.Background(), wire.GateModelsArgs{Refresh: true}); err != nil {
@@ -175,7 +166,6 @@ func TestNothingChosenContactsNoProvider(t *testing.T) {
 	if result, _ := g.Test(context.Background(), "oni/auto", func(string) {}); result.OK || result.Error != nothingOn {
 		t.Fatalf("gate.test %+v", result)
 	}
-	// the account reads run in the background; closing waits for them
 	g.Close()
 	if hosts := out.seen(); len(hosts) != 0 {
 		t.Fatalf("providers nobody chose were contacted: %v", hosts)
@@ -195,17 +185,19 @@ func TestNothingChosenContactsNoProvider(t *testing.T) {
 	}
 }
 
-// TestSavingAKeyTurnsOnThatProviderAlone: naming a key for one provider
-// switches that one on, and only its host is asked for anything; sending
-// it back switched off turns it off again.
+// TestSavingAKeyTurnsOnThatProviderAlone: adding an endpoint with its key
+// switches that one on, and only its host is asked for anything, with that
+// key; switched off it is never asked; a new key turns it on again. A local server is switched on and off alone.
+// An endpoint on the internet is paid until the person says otherwise, one
+// on this computer free.
 func TestSavingAKeyTurnsOnThatProviderAlone(t *testing.T) {
 	g, _, out, kura, _ := freshGate(t)
-	got, err := g.PutProvider(context.Background(), wire.Provider{ID: "groq", Key: "GROQ_API_KEY"})
+	got, err := g.PutProvider(context.Background(), wire.Provider{Name: "Example", BaseURL: "https://llm.example.com/v1", Key: "EXAMPLE_API_KEY"})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !got.Enabled || got.Key != "GROQ_API_KEY" {
-		t.Fatalf("groq after its key was saved: %+v", got)
+	if got.ID != "example" || !got.Enabled || got.Key != "EXAMPLE_API_KEY" || got.Kind != wire.ProviderCustom || got.Tier != "paid" || got.Auth != "bearer" {
+		t.Fatalf("example after it was added: %+v", got)
 	}
 	var on []string
 	for _, p := range g.Providers(context.Background()) {
@@ -213,19 +205,19 @@ func TestSavingAKeyTurnsOnThatProviderAlone(t *testing.T) {
 			on = append(on, p.ID)
 		}
 	}
-	if !slices.Equal(on, []string{"groq"}) {
+	if !slices.Equal(on, []string{"example"}) {
 		t.Fatalf("switched on: %v", on)
 	}
 	if _, err := g.Models(context.Background(), wire.GateModelsArgs{Refresh: true}); err != nil {
 		t.Fatal(err)
 	}
 	for _, host := range kura.seen() {
-		if host != "api.groq.com" {
-			t.Fatalf("a provider other than groq was asked: %v", kura.seen())
+		if host != "llm.example.com" {
+			t.Fatalf("a provider other than example was asked: %v", kura.seen())
 		}
 	}
-	if len(kura.seen()) == 0 || !slices.Equal(slices.Compact(kura.items), []string{"GROQ_API_KEY"}) {
-		t.Fatalf("groq's listing was not read with its key: %v %v", kura.seen(), kura.items)
+	if len(kura.seen()) == 0 || !slices.Equal(slices.Compact(kura.items), []string{"EXAMPLE_API_KEY"}) {
+		t.Fatalf("example's listing was not read with its key: %v %v", kura.seen(), kura.items)
 	}
 	if hosts := out.seen(); len(hosts) != 0 {
 		t.Fatalf("providers were contacted directly: %v", hosts)
@@ -233,19 +225,34 @@ func TestSavingAKeyTurnsOnThatProviderAlone(t *testing.T) {
 
 	got.Enabled = false
 	if got, err = g.PutProvider(context.Background(), got); err != nil || got.Enabled {
-		t.Fatalf("groq could not be switched off: %+v %v", got, err)
+		t.Fatalf("example could not be switched off: %+v %v", got, err)
 	}
-	if got, err = g.PutProvider(context.Background(), wire.Provider{ID: "groq", Key: "GROQ_SECOND_KEY"}); err != nil || !got.Enabled {
-		t.Fatalf("a new key did not switch groq back on: %+v %v", got, err)
+	asked := len(kura.seen())
+	if _, err := g.Models(context.Background(), wire.GateModelsArgs{Refresh: true}); err != nil {
+		t.Fatal(err)
 	}
-	if got, err := g.PutProvider(context.Background(), wire.Provider{ID: "ollama-local", Enabled: true}); err != nil || !got.Enabled {
+	if len(kura.seen()) != asked {
+		t.Fatalf("a provider switched off was asked: %v", kura.seen()[asked:])
+	}
+	got.Key = "EXAMPLE_SECOND_KEY"
+	if got, err = g.PutProvider(context.Background(), got); err != nil || !got.Enabled {
+		t.Fatalf("a new key did not switch example back on: %+v %v", got, err)
+	}
+	if got, err := g.PutProvider(context.Background(), wire.Provider{ID: catalog.LlamaCpp, Enabled: true}); err != nil || !got.Enabled || got.Kind != wire.ProviderLocal {
 		t.Fatalf("a local server could not be switched on: %+v %v", got, err)
 	}
-	if got, err := g.PutProvider(context.Background(), wire.Provider{ID: "ollama-local"}); err != nil || got.Enabled {
+	if got, err := g.PutProvider(context.Background(), wire.Provider{ID: catalog.LlamaCpp}); err != nil || got.Enabled {
 		t.Fatalf("a local server could not be switched off: %+v %v", got, err)
 	}
 	if !bytes.Contains(mustRead(t, g.opts.ConfigPath), []byte(`"enabled": false`)) {
 		t.Fatal("the choice to switch a provider off is not kept")
+	}
+	box, err := g.PutProvider(context.Background(), wire.Provider{Name: "Box", BaseURL: "http://127.0.0.1:8000/v1", Auth: "none", AllowPrivate: true})
+	if err != nil || box.Tier != "free" || !box.Keyless {
+		t.Fatalf("an endpoint on this computer: %+v %v", box, err)
+	}
+	if _, err := g.PutProvider(context.Background(), wire.Provider{ID: "groq", Key: "GROQ_API_KEY"}); wire.CodeOf(err) != wire.CodeNotFound {
+		t.Fatalf("a built-in provider of an older Oni was taken: %v", err)
 	}
 }
 

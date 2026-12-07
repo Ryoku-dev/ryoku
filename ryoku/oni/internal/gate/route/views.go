@@ -2,6 +2,7 @@ package route
 
 import (
 	"context"
+	"slices"
 	"strings"
 	"time"
 	"unicode"
@@ -22,12 +23,16 @@ type ModelView struct {
 	Context    int
 	Tools      bool
 	ToolsKnown bool
-	Reasoning  bool
-	Vision     bool
-	Quality    int
-	Speed      int
-	Params     int64
-	Light      bool
+	// ToolsBy says what decided Tools: setting, test, listing or server;
+	// ToolsTested is when a tools test ran, zero when none stands.
+	ToolsBy     string
+	ToolsTested time.Time
+	Reasoning   bool
+	Vision      bool
+	Params      int64
+	// Class is light, standard or strong; ClassBy says what decided it.
+	Class   string
+	ClassBy string
 	// Listed is a model only the provider's own listing names.
 	Listed bool
 	// Available says a request naming the model could reach it now; Reason
@@ -54,8 +59,6 @@ type ProviderView struct {
 	Custom   bool
 	Enabled  bool
 	KeyState KeyState
-	Signup   string
-	KeyHint  string
 	Note     string
 	// Models counts its models, Available those a request could reach now,
 	// Free those it serves without billing.
@@ -67,9 +70,35 @@ type ProviderView struct {
 	CooldownUntil  *time.Time
 	CooldownReason string
 	Limits         *Limits
-	// Credits is the provider's last reported balance, nil when none was
-	// read.
-	Credits *ledger.Credits
+}
+
+// Limits is what is known of a provider's allowance: per span and unit the
+// latest window its answers named, refilled once its reset has passed, and
+// what Oni sent there today and this month (UTC).
+type Limits struct {
+	Windows []ledger.Window
+	Today   Use
+	Month   Use
+}
+
+// Use is what was sent to a provider over a span.
+type Use struct {
+	Requests int64
+	Tokens   int64
+}
+
+// limitWindows are a provider's windows at now from what its answers said.
+func limitWindows(kept []ledger.Window, now time.Time) []ledger.Window {
+	windows := slices.Clone(kept)
+	for i := range windows {
+		w := &windows[i]
+		if w.Reset != nil && !now.Before(*w.Reset) && w.Limit > 0 {
+			full := w.Limit
+			w.Remaining, w.Reset = &full, nil
+		}
+	}
+	ledger.SortWindows(windows)
+	return windows
 }
 
 // Models lists every model known, local ones first, with whether a request
@@ -88,6 +117,7 @@ func (r *Router) Models(ctx context.Context, refresh bool) []ModelView {
 	}
 	now := r.now()
 	rests, _ := r.rests(now)
+	tested, _ := r.opts.Ledger.ToolsTests(now)
 	var views []ModelView
 	for _, e := range r.entries(ctx, refresh) {
 		block := r.availability(&e, rests)
@@ -95,8 +125,14 @@ func (r *Router) Models(ctx context.Context, refresh bool) []ModelView {
 			m := &e.p.Models[i]
 			view := ModelView{
 				ID: e.p.ID + "/" + m.ID, Provider: e.p.ID, Name: m.Name, Tier: e.p.TierOf(m), Protocol: e.p.Protocol,
-				Context: m.Context, Tools: m.Tools, ToolsKnown: !m.ToolsUnknown, Reasoning: m.Reasoning, Vision: m.Vision,
-				Quality: m.QualityRank, Speed: m.SpeedRank, Params: m.Params, Light: m.Light, Listed: m.Listed,
+				Context: m.Context, Tools: m.Tools, ToolsKnown: !m.ToolsUnknown, ToolsBy: m.ToolsBy, Reasoning: m.Reasoning, Vision: m.Vision,
+				Params: m.Params, Class: m.Class, ClassBy: m.ClassBy, Listed: m.Listed,
+			}
+			if t, ok := tested[view.ID]; ok {
+				view.ToolsTested = t.At
+				if m.ToolsUnknown {
+					view.Tools, view.ToolsKnown, view.ToolsBy = t.Tools, true, catalog.ToolsByTest
+				}
 			}
 			why := block
 			if why == "" {
@@ -140,7 +176,7 @@ func (r *Router) Providers(ctx context.Context) []ProviderView {
 		view := ProviderView{
 			ID: e.p.ID, Name: e.p.Name, Tier: e.p.Tier, Protocol: e.p.Protocol, BaseURL: e.p.BaseURL,
 			Local: e.local, Running: e.running, Refused: e.refused, Keyless: e.p.Keyless, Custom: e.p.Custom, Enabled: !r.disabled(e.p.ID),
-			KeyState: r.keyState(&e.p), Signup: e.p.Signup, KeyHint: e.p.KeyHint, Note: e.p.Note, Models: len(e.p.Models),
+			KeyState: r.keyState(&e.p), Note: e.p.Note, Models: len(e.p.Models),
 		}
 		if rest, ok := rests.provider(e.p.ID); ok {
 			until := rest.Until
@@ -164,9 +200,8 @@ func (r *Router) Providers(ctx context.Context) []ProviderView {
 			}
 			kept, _ := r.opts.Ledger.Limits(e.p.ID)
 			limits := use[e.p.ID]
-			limits.Windows = limitWindows(e.p.ID, kept, now)
+			limits.Windows = limitWindows(kept, now)
 			view.Limits = &limits
-			view.Credits, _ = r.opts.Ledger.Credits(e.p.ID)
 		}
 		views = append(views, view)
 	}

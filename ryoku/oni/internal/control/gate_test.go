@@ -141,7 +141,7 @@ func upstream(t *testing.T, hold, reached chan struct{}) *httptest.Server {
 func scripted(base string) []catalog.Provider {
 	return []catalog.Provider{{
 		ID: "up", Name: "Up", Tier: catalog.TierFree, Protocol: "chat", BaseURL: base, Auth: catalog.AuthNone, AllowPrivate: true,
-		Models: []catalog.Model{{ID: "m1", Name: "M1", Tools: true, Context: 200000, QualityRank: 1}},
+		Models: []catalog.Model{{ID: "m1", Name: "M1", Tools: true, Context: 200000}},
 	}}
 }
 

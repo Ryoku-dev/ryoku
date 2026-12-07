@@ -86,8 +86,17 @@ func (codexDriver) SessionArgs(_ Record, g Endpoint) []string {
 }
 
 // codexProvider is the provider as a TOML inline table on the Responses API.
+// With pass-through on it asks for Codex's own sign-in, which Codex sends to
+// a custom provider only with requires_openai_auth; off, it leaves that out,
+// since it makes Codex show its login screen to a person who never signed
+// in. The name stays Oni: "OpenAI" would switch on compressed bodies and
+// ChatGPT routing headers the Gate cannot read.
 func codexProvider(g Endpoint) string {
-	return "{ name = " + quote("Oni") + ", base_url = " + quote(gateBase(g)+"/v1") + ", wire_api = " + quote("responses") + " }"
+	table := "{ name = " + quote("Oni") + ", base_url = " + quote(gateBase(g)+"/v1") + ", wire_api = " + quote("responses")
+	if g.Passthrough {
+		table += ", requires_openai_auth = true"
+	}
+	return table + " }"
 }
 
 func codexGateFiles(home string) []editFile {

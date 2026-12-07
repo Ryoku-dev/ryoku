@@ -1,6 +1,6 @@
-// Package discover reads providers' own model listings, which add the models
-// the built-in table does not curate, keeps them for six hours, and merges
-// them with the table. No request ever waits on a listing.
+// Package discover reads the model listings of the providers the person
+// added, keeps them for six hours, and merges them with what each provider
+// was saved with. No request ever waits on a listing.
 package discover
 
 import (
@@ -203,14 +203,9 @@ func (l *Lister) readable(p catalog.Provider) (readable, keyed bool) {
 	if l.opts.KeyState != nil {
 		state = l.opts.KeyState(p.ID)
 	}
-	switch {
-	case state == catalog.KeyStored:
-		return true, true
-	case state == catalog.KeyLocked:
-		// a locked Kura refuses every request for the provider, public or not
-		return false, false
-	}
-	return p.Listing.Public, false
+	// a locked Kura refuses every request for the provider, and without a
+	// key a keyed provider lists nothing
+	return state == catalog.KeyStored, state == catalog.KeyStored
 }
 
 // due says a listing is stale, or was read without the key there is now;
@@ -338,8 +333,7 @@ func (l *Lister) fetch(ctx context.Context, p catalog.Provider, page *url.URL, h
 func sameBase(a, b catalog.Provider) bool {
 	return a.ID == b.ID && a.Name == b.Name && a.Tier == b.Tier && a.Protocol == b.Protocol &&
 		a.BaseURL == b.BaseURL && a.Auth == b.Auth && a.AuthHeader == b.AuthHeader && a.Keyless == b.Keyless &&
-		a.PlainSchemas == b.PlainSchemas && a.Custom == b.Custom && a.Listing == b.Listing &&
-		a.Signup == b.Signup && a.KeyHint == b.KeyHint && a.Note == b.Note &&
-		maps.Equal(a.ExtraHeaders, b.ExtraHeaders) &&
+		a.Custom == b.Custom && a.Listing == b.Listing && a.Note == b.Note &&
+		maps.Equal(a.ExtraHeaders, b.ExtraHeaders) && catalog.SameSettings(&a, &b) &&
 		len(a.Models) == len(b.Models) && (len(a.Models) == 0 || &a.Models[0] == &b.Models[0])
 }

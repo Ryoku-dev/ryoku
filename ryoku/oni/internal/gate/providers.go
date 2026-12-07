@@ -10,7 +10,6 @@ import (
 	"strings"
 
 	"ryoku/oni/internal/gate/catalog"
-	"ryoku/oni/internal/gate/local"
 	"ryoku/oni/internal/gate/proto"
 	"ryoku/oni/internal/gate/route"
 	"ryoku/oni/wire"
@@ -19,22 +18,13 @@ import (
 // keyName is the shape of a Kura key item's name.
 var keyName = regexp.MustCompile(`^[A-Z][A-Z0-9_]{1,63}$`)
 
-// Kinds of provider on the wire.
-const (
-	kindBuiltin = "builtin"
-	kindCustom  = "custom"
-	kindLocal   = "local"
-)
-
 // authHeaderPrefix spells a custom provider that takes its key in a named
 // header, as "header:X-Api-Key".
 const authHeaderPrefix = catalog.AuthHeader + ":"
 
-// Providers are every provider with its key, health, allowance and use. It
-// starts reading the accounts that are due in the background and never
-// waits for them.
+// Providers are every provider with its key, health, allowance and use:
+// the local servers first, then the ones the person added.
 func (g *Gate) Providers(ctx context.Context) []wire.Provider {
-	g.background(func(bg context.Context) { _ = g.router.RefreshBalances(bg, "") })
 	views := g.router.Providers(ctx)
 	out := make([]wire.Provider, 0, len(views))
 	for _, v := range views {
@@ -45,15 +35,13 @@ func (g *Gate) Providers(ctx context.Context) []wire.Provider {
 
 func (g *Gate) wireProvider(v route.ProviderView) wire.Provider {
 	p := wire.Provider{
-		ID: v.ID, Name: v.Name, Kind: kindBuiltin, Tier: v.Tier, BaseURL: v.BaseURL, Protocol: string(v.Protocol),
-		Auth: catalog.AuthNone, KeyState: string(v.KeyState), Note: v.Note, SignupURL: v.Signup,
+		ID: v.ID, Name: v.Name, Kind: wire.ProviderCustom, Tier: v.Tier, BaseURL: v.BaseURL, Protocol: string(v.Protocol),
+		Auth: catalog.AuthNone, KeyState: string(v.KeyState), Note: v.Note,
 		Enabled: v.Enabled, Keyless: v.Keyless, Models: v.Models,
 	}
-	switch {
-	case v.Local:
-		p.Kind = kindLocal
-	case v.Custom:
-		p.Kind = kindCustom
+	if v.Local {
+		p.Kind = wire.ProviderLocal
+		p.Settings = wireSettings(g.localSettings(v.ID))
 	}
 	if def, ok := g.table().Find(v.ID); ok {
 		p.Auth = def.Auth
@@ -61,7 +49,8 @@ func (g *Gate) wireProvider(v route.ProviderView) wire.Provider {
 			p.Auth = authHeaderPrefix + def.AuthHeader
 		}
 		p.ExtraHeaders = maps.Clone(def.ExtraHeaders)
-		p.AllowPrivate = def.Custom && def.AllowPrivate
+		p.AllowPrivate = def.AllowPrivate
+		p.Settings = wireSettings(def.Settings)
 	}
 	p.Refused = v.Refused
 	if !v.Keyless && !v.Local && (v.Enabled || g.namedKey(v.ID)) {
@@ -82,10 +71,34 @@ func (g *Gate) wireProvider(v route.ProviderView) wire.Provider {
 		p.Today = wire.ProviderUse{Requests: v.Limits.Today.Requests, Tokens: v.Limits.Today.Tokens}
 		p.Month = wire.ProviderUse{Requests: v.Limits.Month.Requests, Tokens: v.Limits.Month.Tokens}
 	}
-	if c := v.Credits; c != nil {
-		p.Credits = &wire.Credits{Limit: c.Limit, Remaining: c.Remaining, Used: c.Used, Currency: c.Currency, FreeTier: c.FreeTier, Seen: c.Seen.UnixMilli()}
-	}
 	return p
+}
+
+func wireSettings(in map[string]catalog.ModelSetting) map[string]wire.ModelSetting {
+	if len(in) == 0 {
+		return nil
+	}
+	out := make(map[string]wire.ModelSetting, len(in))
+	for id, s := range in {
+		out[id] = wire.ModelSetting{Class: s.Class, Tools: s.Tools}
+	}
+	return out
+}
+
+// localSettings are the person's model settings of a local server.
+func (g *Gate) localSettings(id string) map[string]catalog.ModelSetting {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	if i := g.localIndexLocked(id); i >= 0 {
+		return maps.Clone(g.cfg.LocalServers[i].Settings)
+	}
+	return nil
+}
+
+// localIndexLocked is the place of a local server in the list, -1 for none.
+// The caller holds g.mu.
+func (g *Gate) localIndexLocked(id string) int {
+	return slices.IndexFunc(g.cfg.LocalServers, func(s localServer) bool { return s.ID == id })
 }
 
 // health is one word for whether a provider can answer now.
@@ -109,8 +122,8 @@ func health(v route.ProviderView) string {
 }
 
 // PutProvider saves a provider: a new custom one when its id is empty,
-// otherwise the user's settings of one that exists. A built-in provider
-// takes only its switch and key item; a local one also its address.
+// otherwise the person's settings of one that exists. A local server takes
+// its switch and, when given, a new address.
 func (g *Gate) PutProvider(ctx context.Context, in wire.Provider) (wire.Provider, error) {
 	key := strings.TrimSpace(in.Key)
 	if key != "" && !keyName.MatchString(key) {
@@ -119,7 +132,7 @@ func (g *Gate) PutProvider(ctx context.Context, in wire.Provider) (wire.Provider
 	g.mu.Lock()
 	id := strings.ToLower(strings.TrimSpace(in.ID))
 	custom := slices.Clone(g.cfg.Custom)
-	localAddresses := maps.Clone(g.cfg.Local)
+	servers := slices.Clone(g.cfg.LocalServers)
 	switch {
 	case id == "":
 		p, err := customProvider(in, catalog.Provider{})
@@ -138,31 +151,26 @@ func (g *Gate) PutProvider(ctx context.Context, in wire.Provider) (wire.Provider
 			return wire.Provider{}, err
 		}
 		custom[i] = p
-	case slices.Contains(local.IDs, id):
+	case g.localIndexLocked(id) >= 0:
 		if address := strings.TrimRight(strings.TrimSpace(in.BaseURL), "/"); address != "" {
 			if err := checkAddress(address, id); err != nil {
 				g.mu.Unlock()
 				return wire.Provider{}, err
 			}
-			if localAddresses == nil {
-				localAddresses = map[string]string{}
-			}
-			localAddresses[id] = address
+			servers[g.localIndexLocked(id)].Address = address
 		}
 	default:
-		if _, ok := g.tbl.Find(id); !ok {
-			g.mu.Unlock()
-			return wire.Provider{}, notFound(fmt.Sprintf("Oni has no provider %s.", id))
-		}
+		g.mu.Unlock()
+		return wire.Provider{}, notFound(fmt.Sprintf("Oni has no provider %s.", id))
 	}
-	table, err := catalog.Merge(custom)
+	table, err := catalog.Build(custom)
 	if err != nil {
 		g.mu.Unlock()
 		return wire.Provider{}, invalid(err.Error())
 	}
 	// a key saved for a provider turns it on: naming the key is choosing
 	// the provider; a custom provider is on when it is made
-	keyed := !slices.Contains(local.IDs, id)
+	keyed := !catalog.LocalID(id)
 	if p, ok := table.Find(id); ok && p.Keyless {
 		keyed = false
 	}
@@ -183,7 +191,7 @@ func (g *Gate) PutProvider(ctx context.Context, in wire.Provider) (wire.Provider
 		g.cfg.Providers = map[string]providerSetting{}
 	}
 	g.cfg.Providers[id] = setting
-	g.cfg.Custom, g.cfg.Local, g.tbl = custom, localAddresses, table
+	g.cfg.Custom, g.cfg.LocalServers, g.tbl = custom, servers, table
 	err = g.saveLocked()
 	g.mu.Unlock()
 	if err != nil {
@@ -191,26 +199,24 @@ func (g *Gate) PutProvider(ctx context.Context, in wire.Provider) (wire.Provider
 	}
 	g.router.SetCatalog(table)
 	if newKey {
-		// a key put or replaced belongs to an account whose rests and
-		// balance are not the old key's
+		// a key put or replaced belongs to an account whose rests are not
+		// the old key's
 		_ = g.ledger.ClearCooldowns(id)
-		_ = g.ledger.ClearCredits(id)
 	}
 	return g.findProvider(ctx, id)
 }
 
-// RemoveProvider removes a custom provider, or forgets the user's settings
-// of a built-in or local one.
+// RemoveProvider removes a provider the person added, or forgets the switch
+// of a local server, which stays listed.
 func (g *Gate) RemoveProvider(id string) error {
 	id = strings.ToLower(strings.TrimSpace(id))
 	g.mu.Lock()
 	custom := slices.DeleteFunc(slices.Clone(g.cfg.Custom), func(p catalog.Provider) bool { return p.ID == id })
-	_, builtin := g.tbl.Find(id)
-	if len(custom) == len(g.cfg.Custom) && !builtin && !slices.Contains(local.IDs, id) {
+	if len(custom) == len(g.cfg.Custom) && g.localIndexLocked(id) < 0 {
 		g.mu.Unlock()
 		return notFound(fmt.Sprintf("Oni has no provider %s.", id))
 	}
-	table, err := catalog.Merge(custom)
+	table, err := catalog.Build(custom)
 	if err != nil {
 		g.mu.Unlock()
 		return invalid(err.Error())
@@ -220,7 +226,6 @@ func (g *Gate) RemoveProvider(id string) error {
 		g.cfg.Favourites = slices.DeleteFunc(g.cfg.Favourites, func(f string) bool { return strings.HasPrefix(f, id+"/") })
 	}
 	delete(g.cfg.Providers, id)
-	delete(g.cfg.Local, id)
 	g.cfg.Custom, g.tbl = custom, table
 	err = g.saveLocked()
 	g.mu.Unlock()
@@ -237,8 +242,8 @@ func (g *Gate) findProvider(ctx context.Context, id string) (wire.Provider, erro
 	return wire.Provider{}, notFound(fmt.Sprintf("Oni has no provider %s.", id))
 }
 
-// customProvider is a custom provider from what the user sent, over what
-// it had.
+// customProvider is a custom provider from what the person sent, over
+// what it had; the model settings it had stay, gate.model.set changes them.
 func customProvider(in wire.Provider, had catalog.Provider) (catalog.Provider, error) {
 	p := had
 	p.Name = strings.TrimSpace(in.Name)
@@ -282,7 +287,7 @@ func (g *Gate) freeIDLocked(name string) string {
 	id := base
 	for n := 2; ; n++ {
 		_, taken := g.tbl.Find(id)
-		if !taken && !slices.Contains(local.IDs, id) {
+		if !taken && !catalog.LocalID(id) {
 			return id
 		}
 		id = fmt.Sprintf("%s-%d", base, n)

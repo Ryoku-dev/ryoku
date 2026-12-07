@@ -84,10 +84,10 @@ func TestDecodeArgsStrict(t *testing.T) {
 		}
 	}
 	var h Harness
-	if err := DecodeArgs(json.RawMessage(`{"id":"omp","acp":true,"runAcp":true,"installed":true,"wireState":"on"}`), &h); err != nil {
+	if err := DecodeArgs(json.RawMessage(`{"id":"omp","acpArgs":["acp"],"runAcp":true,"installed":true,"wireState":"on","acpReady":true}`), &h); err != nil {
 		t.Fatal(err)
 	}
-	if h.ID != "omp" || !h.ACP || !h.RunACP || !h.Installed || h.WireState != WireOn {
+	if h.ID != "omp" || len(h.AcpArgs) != 1 || !h.RunACP || !h.AcpReady || !h.Installed || h.WireState != WireOn {
 		t.Fatalf("embedded record decoded as %+v", h)
 	}
 }

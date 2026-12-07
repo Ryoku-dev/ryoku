@@ -92,14 +92,14 @@ func TestStickinessBelongsToItsClient(t *testing.T) {
 	if text, final := ask(t, r, hello(), Plan{Client: "a", Conversation: "shared-id", Sticky: time.Hour}); text != "other" || final.Reason != "kept for this conversation" {
 		t.Fatalf("client a: %q, %q", text, final.Reason)
 	}
-	if text, final := ask(t, r, hello(), Plan{Client: "b", Conversation: "shared-id", Sticky: time.Hour}); text != "best" || final.Reason != "first in route auto" {
+	if text, final := ask(t, r, hello(), Plan{Client: "b", Conversation: "shared-id", Sticky: time.Hour}); text != "best" || final.Reason != helloReason {
 		t.Fatalf("client b was steered by client a: %q, %q", text, final.Reason)
 	}
 
 	var s stickiness
 	until := time.Date(2030, 1, 1, 0, 0, 0, 0, time.UTC)
 	for i := range maxSticky + 10 {
-		s.set("c", fmt.Sprint(i), "p/m", until)
+		s.set("c", fmt.Sprint(i), "p/m", Standard, until)
 	}
 	if len(s.m) != maxSticky || s.order.Len() != maxSticky {
 		t.Fatalf("the table holds %d", len(s.m))

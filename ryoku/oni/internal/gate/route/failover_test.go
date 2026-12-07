@@ -285,6 +285,10 @@ func TestContextWindows(t *testing.T) {
 	mid.Models[0].Context = 8192
 	same := free("same", small.URL, 80)
 	same.Models[0].Context = 8000
+	// windows this small read as light; the test is of windows alone
+	for _, p := range []*catalog.Provider{&tiny, &mid, &same} {
+		p.Settings = map[string]catalog.ModelSetting{"chat": {Class: catalog.ClassStandard}}
+	}
 	r, _ := newRouter(t, setup{providers: []catalog.Provider{tiny, mid, same, free("big", big.URL, 10)}})
 	req := hello()
 	req.Messages[0].Content = strings.Repeat("word ", 200)

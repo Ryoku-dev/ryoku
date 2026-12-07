@@ -234,7 +234,7 @@ hooks = true
 				return strings.Contains(s, "oni-fixture.desktop") && strings.Contains(s, "Oni Fixture App")
 			}},
 			{"ryoni tool apps open oni-fixture.desktop", func(s string) bool { return strings.Contains(s, `"launch_started":"oni-fixture.desktop"`) }},
-			{"ryoni tool browser open https://example.invalid/oni-proof", func(s string) bool {
+			{"ryoni tool browser show https://example.invalid/oni-proof", func(s string) bool {
 				return strings.Contains(s, `"launch_started":"https://example.invalid/oni-proof"`)
 			}},
 			{"ryoni tool system memory", func(s string) bool { return strings.Contains(s, fmt.Sprintf(`"total_bytes":%d`, total)) }},

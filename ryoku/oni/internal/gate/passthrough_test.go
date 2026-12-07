@@ -13,7 +13,6 @@ import (
 	"testing"
 	"time"
 
-	"ryoku/oni/internal/gate/proto"
 	"ryoku/oni/wire"
 )
 
@@ -66,8 +65,8 @@ func newNativeHost(t *testing.T, e *env) *nativeHost {
 	}))
 	t.Cleanup(h.srv.Close)
 	e.g.mu.Lock()
-	e.g.native[proto.Anthropic] = h.srv.URL
-	e.g.nativePrivate = true
+	e.g.pass.anthropic = h.srv.URL
+	e.g.pass.private = true
 	e.g.mu.Unlock()
 	return h
 }
@@ -194,14 +193,18 @@ func TestPassThroughNeedsTheHarnessCredential(t *testing.T) {
 	token := e.token("claude", true, map[string]string{"*": mapNative})
 	resp := e.post(pathMessages, map[string]string{"X-Api-Key": token, "Anthropic-Version": "2023-06-01"}, requestBody("anthropic", "claude-opus-4-5", false, false))
 	body := readBody(t, resp)
-	if resp.StatusCode != http.StatusServiceUnavailable || len(host.seen()) != 0 {
-		t.Fatalf("a request without the harness's credential went to its host: %d %s", resp.StatusCode, body)
+	if message, ok := errorMessage("anthropic", body); resp.StatusCode != http.StatusBadRequest || len(host.seen()) != 0 || !ok ||
+		message != "The request carries no sign-in of claude's own, so it cannot pass through to its host. Sign claude in, or map this model to a route in Oni." {
+		t.Fatalf("a request without the harness's credential was not refused clearly: %d %s", resp.StatusCode, body)
 	}
-	codex := e.token("codex", true, map[string]string{"*": mapNative})
-	resp = e.post("/s/"+codex+pathResponses, map[string]string{"Authorization": "Bearer chatgpt-session"}, requestBody("responses", "gpt-5.5", false, false))
+	chat := e.token("pi", true, map[string]string{"*": mapNative})
+	resp = e.post("/s/"+chat+pathChat, map[string]string{"Authorization": "Bearer pi-own-key"}, requestBody("chat", "gpt-5.5", false, false))
 	body = readBody(t, resp)
-	if message, ok := errorMessage("responses", body); resp.StatusCode != http.StatusBadRequest || !ok || !strings.Contains(message, "Only Anthropic Messages") {
-		t.Fatalf("a Responses pass-through was not refused clearly: %d %s", resp.StatusCode, body)
+	if message, ok := errorMessage("chat", body); resp.StatusCode != http.StatusBadRequest || !ok || !strings.Contains(message, "Only Anthropic Messages and OpenAI Responses") {
+		t.Fatalf("a Chat Completions pass-through was not refused clearly: %d %s", resp.StatusCode, body)
+	}
+	if len(host.seen()) != 0 {
+		t.Fatal("a refused request reached the native host")
 	}
 }
 

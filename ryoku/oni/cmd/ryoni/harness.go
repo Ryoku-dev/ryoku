@@ -17,7 +17,7 @@ import (
 
 const (
 	harnessUsage  = "harness list | register | unregister | select | connect | disconnect | refresh | test | run"
-	registerUsage = "harness register <id> <command> [name] [--driver=D] [--acp] [--run-acp] [--run-args=ARGS] [--model-args=ARGS] [--model-command=CMD]"
+	registerUsage = "harness register <id> <command> [name] [--driver=D] [--acp | --acp-command=CMD] [--acp-args=ARGS] [--acp-env=NAME[=VALUE],...] [--run-acp] [--run-args=ARGS] [--model-args=ARGS] [--model-command=CMD]"
 	runHarness    = "harness run <id> [--unshielded] [-- args...]"
 )
 
@@ -85,7 +85,18 @@ func parseRegister(args []string) (wire.HarnessRecord, error) {
 		name, value, hasValue := strings.Cut(a, "=")
 		switch {
 		case a == "--acp":
-			rec.ACP = true
+			// the harness's own ACP server: <command> acp
+			rec.AcpArgs = []string{"acp"}
+		case hasValue && name == "--acp-command":
+			rec.AcpCommand = value
+		case hasValue && name == "--acp-args":
+			rec.AcpArgs = strings.Fields(value)
+		case hasValue && name == "--acp-env":
+			for _, entry := range strings.Split(value, ",") {
+				if entry = strings.TrimSpace(entry); entry != "" {
+					rec.AcpEnv = append(rec.AcpEnv, entry)
+				}
+			}
 		case a == "--run-acp":
 			rec.RunACP = true
 		case hasValue && name == "--driver":

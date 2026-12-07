@@ -28,7 +28,11 @@ func longResult(label string) string {
 // the requester whose harness's client produced it; another harness, or a
 // requester without a session, gets not_found for the same id.
 func TestSavedTextsStayWithTheirClient(t *testing.T) {
-	e := newEnv(t, func(c *config) { c.Savers = wire.SaversStrong })
+	off := false
+	e := newEnv(t, func(c *config) {
+		c.Savers = wire.SaversStrong
+		c.Providers = map[string]providerSetting{"up-resp": {Enabled: &off}}
+	})
 	ops := registrar{}
 	Register(ops, e.g, Deps{})
 	made, err := e.g.CreateClient(wire.GateClientCreateArgs{Name: "Script"})
@@ -129,7 +133,11 @@ func savedFiles(t *testing.T, root string) []string {
 // saved text and gives back the room it held; one a provider takes can be
 // recalled with saved.get.
 func TestOnlyATakenRequestKeepsItsCuts(t *testing.T) {
-	e := newEnv(t, func(c *config) { c.Savers = wire.SaversStrong })
+	off := false
+	e := newEnv(t, func(c *config) {
+		c.Savers = wire.SaversStrong
+		c.Providers = map[string]providerSetting{"up-resp": {Enabled: &off}}
+	})
 	ops := registrar{}
 	Register(ops, e.g, Deps{})
 	token := e.token("claude", false, nil)
@@ -141,8 +149,8 @@ func TestOnlyATakenRequestKeepsItsCuts(t *testing.T) {
 		}})
 		return string(raw)
 	}
-	// openai is off, so no provider takes a request for its model
-	resp := e.post(pathChat, map[string]string{"Authorization": "Bearer " + token}, body("openai/gpt-5.5"))
+	// up-resp is off, so no provider takes a request for its model
+	resp := e.post(pathChat, map[string]string{"Authorization": "Bearer " + token}, body("up-resp/r1"))
 	if got := readBody(t, resp); resp.StatusCode != http.StatusServiceUnavailable {
 		t.Fatalf("a request for an off provider answered %d: %s", resp.StatusCode, got)
 	}

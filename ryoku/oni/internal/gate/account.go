@@ -110,11 +110,13 @@ func (a *account) routed(final llm.Final, t *tracker, lossy []string, p *proto.P
 	a.book(row, ledger.Key{Client: a.client, Provider: row.Provider, Model: row.Model}, counts)
 }
 
-// passed books a pass-through request, which no router counted.
+// passed books a pass-through request, which no router counted. The row
+// names the model the request carried; the hourly counters keep every
+// pass-through model of a host under one key, since a client may name any
+// model it likes and each name would be a counter kept for 400 days.
 func (a *account) passed(provider string, status int, final llm.Final, closed bool) {
-	model := a.g.knownModel(provider, a.requested)
 	row := ledger.Row{
-		Provider: provider, Model: model, Attempts: 1, Status: statusOK, Reason: reasonPassthrough, Passthrough: true,
+		Provider: provider, Model: a.requested, Attempts: 1, Status: statusOK, Reason: reasonPassthrough, Passthrough: true,
 		Input: int64(final.Usage.Input), Output: int64(final.Usage.Output),
 		CacheRead: int64(final.Usage.CacheRead), CacheWrite: int64(final.Usage.CacheWrite),
 	}
@@ -131,19 +133,7 @@ func (a *account) passed(provider string, status int, final llm.Final, closed bo
 	if a.ttfb > 0 && counts.Failures == 0 {
 		counts.TTFBSum, counts.TTFBCount = a.ttfb.Milliseconds(), 1
 	}
-	a.book(row, ledger.Key{Client: a.client, Provider: provider, Model: model}, counts)
-}
-
-// knownModel is model when the catalogue lists it for provider, and
-// ledger.OtherSeries otherwise: a pass-through client names any model it
-// likes, and each name would be a counter kept for 400 days.
-func (g *Gate) knownModel(provider, model string) string {
-	if p, ok := g.table().Find(provider); ok {
-		if _, listed := p.FindModel(model); listed {
-			return model
-		}
-	}
-	return ledger.OtherSeries
+	a.book(row, ledger.Key{Client: a.client, Provider: provider, Model: ledger.OtherSeries}, counts)
 }
 
 // book writes the row and counts and tells subscribers.

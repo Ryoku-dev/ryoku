@@ -26,8 +26,9 @@ verify any effect you claim before reporting it.
 // shieldedNote tells a shielded harness what it may touch directly.
 const shieldedNote = "You run in Oni's shield: the system is readable, only this working directory is writable, and any change outside it goes through ryoni tool."
 
-// writeAgents puts the persona where an ACP harness reads it.
-func writeAgents(workspace string) error {
+// WriteAgents puts the persona where an ACP harness reads it: an ask's
+// workspace, or an Ask chat's scratch folder.
+func WriteAgents(workspace string) error {
 	if err := os.WriteFile(filepath.Join(workspace, "AGENTS.md"), []byte(workspaceAgents), 0o600); err != nil {
 		return errors.New("Oni could not prepare the harness's workspace.")
 	}

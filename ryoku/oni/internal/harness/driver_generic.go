@@ -26,10 +26,7 @@ func (genericDriver) RunArgs(rec Record, sel Selection) ([]string, error) {
 func (genericDriver) Answer(out []byte) (string, error) { return answerRaw(out) }
 
 func (genericDriver) Models(ctx context.Context, rec Record) (ModelList, error) {
-	if rec.ACP {
-		return acpModels(ctx, rec)
-	}
-	return commandModels(ctx, rec)
+	return listModels(ctx, rec)
 }
 
 func (genericDriver) StateDirs(rec Record, home string) []string { return stateDirs(rec, home) }

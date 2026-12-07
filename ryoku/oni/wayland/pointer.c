@@ -1,3 +1,10 @@
+// onid-pointer: one wlr virtual pointer for one request. Positions are
+// absolute: X Y inside a W x H extent, which onid takes from the output
+// layout the window-manager seam reports, so (0, 0) is its top left corner.
+//
+//   onid-pointer move  X Y W H
+//   onid-pointer click X Y W H left|middle|right COUNT
+//   onid-pointer wheel X Y W H up|down|left|right STEPS
 #define _POSIX_C_SOURCE 200809L
 #include <errno.h>
 #include <linux/input-event-codes.h>
@@ -39,13 +46,18 @@ static uint32_t now_ms(void) {
     return (uint32_t)(ts.tv_sec * 1000u + ts.tv_nsec / 1000000u);
 }
 
-static int delta(const char *s, int *value) {
+static void pause_ms(long ms) {
+    struct timespec delay = {.tv_sec = ms / 1000, .tv_nsec = (ms % 1000) * 1000000L};
+    nanosleep(&delay, NULL);
+}
+
+static int number(const char *s, long lo, long hi, long *value) {
     char *end;
     errno = 0;
     long n = strtol(s, &end, 10);
-    if (errno || !*s || *end || n < -4096 || n > 4096)
+    if (errno || !*s || *end || n < lo || n > hi)
         return 0;
-    *value = (int)n;
+    *value = n;
     return 1;
 }
 
@@ -57,22 +69,41 @@ static int sync_display(struct wl_display *display) {
     return 1;
 }
 
+static int usage(void) {
+    fprintf(stderr, "usage: onid-pointer move X Y W H | click X Y W H left|middle|right COUNT | wheel X Y W H up|down|left|right STEPS\n");
+    return 2;
+}
+
 int main(int argc, char **argv) {
-    int first = 0, second = 0;
-    uint32_t button = 0;
-    if (argc == 4 && (!strcmp(argv[1], "move") || !strcmp(argv[1], "scroll"))) {
-        if (!delta(argv[2], &first) || !delta(argv[3], &second) || (!first && !second)) {
-            fprintf(stderr, "onid-pointer: invalid delta\n");
-            return 2;
-        }
-    } else if (argc == 3 && !strcmp(argv[1], "click")) {
-        if (!strcmp(argv[2], "left")) button = BTN_LEFT;
-        else if (!strcmp(argv[2], "middle")) button = BTN_MIDDLE;
-        else if (!strcmp(argv[2], "right")) button = BTN_RIGHT;
-        else { fprintf(stderr, "onid-pointer: invalid button\n"); return 2; }
-    } else {
-        fprintf(stderr, "usage: onid-pointer move dx dy | click left|middle|right | scroll dy dx\n");
+    if (argc < 6)
+        return usage();
+    const char *verb = argv[1];
+    int is_move = !strcmp(verb, "move"), is_click = !strcmp(verb, "click"), is_wheel = !strcmp(verb, "wheel");
+    if (!((is_move && argc == 6) || ((is_click || is_wheel) && argc == 8)))
+        return usage();
+    long x, y, w, h;
+    if (!number(argv[4], 1, 65535, &w) || !number(argv[5], 1, 65535, &h) || !number(argv[2], 0, w - 1, &x) ||
+        !number(argv[3], 0, h - 1, &y)) {
+        fprintf(stderr, "onid-pointer: invalid position or extent\n");
         return 2;
+    }
+    uint32_t button = 0;
+    long count = 0;
+    enum wl_pointer_axis axis = WL_POINTER_AXIS_VERTICAL_SCROLL;
+    int sign = 1;
+    if (is_click) {
+        if (!strcmp(argv[6], "left")) button = BTN_LEFT;
+        else if (!strcmp(argv[6], "middle")) button = BTN_MIDDLE;
+        else if (!strcmp(argv[6], "right")) button = BTN_RIGHT;
+        else { fprintf(stderr, "onid-pointer: invalid button\n"); return 2; }
+        if (!number(argv[7], 1, 3, &count)) { fprintf(stderr, "onid-pointer: invalid count\n"); return 2; }
+    } else if (is_wheel) {
+        if (!strcmp(argv[6], "up")) sign = -1;
+        else if (!strcmp(argv[6], "down")) sign = 1;
+        else if (!strcmp(argv[6], "left")) { axis = WL_POINTER_AXIS_HORIZONTAL_SCROLL; sign = -1; }
+        else if (!strcmp(argv[6], "right")) axis = WL_POINTER_AXIS_HORIZONTAL_SCROLL;
+        else { fprintf(stderr, "onid-pointer: invalid direction\n"); return 2; }
+        if (!number(argv[7], 1, 100, &count)) { fprintf(stderr, "onid-pointer: invalid steps\n"); return 2; }
     }
 
     struct wl_display *display = wl_display_connect(NULL);
@@ -87,41 +118,46 @@ int main(int argc, char **argv) {
     struct zwlr_virtual_pointer_v1 *p = zwlr_virtual_pointer_manager_v1_create_virtual_pointer(g.manager, g.seat);
     if (!p || !sync_display(display)) return 1;
 
-    if (button || !strcmp(argv[1], "scroll")) {
-        // Re-enter the target while this virtual pointer is still alive.
-        zwlr_virtual_pointer_v1_motion(p, now_ms(), wl_fixed_from_int(1), 0);
+    zwlr_virtual_pointer_v1_motion_absolute(p, now_ms(), (uint32_t)x, (uint32_t)y, (uint32_t)w, (uint32_t)h);
+    zwlr_virtual_pointer_v1_frame(p);
+    int ok = sync_display(display);
+    if (ok && (is_click || is_wheel)) {
+        // Some compositors (Hyprland) move the cursor on an absolute motion
+        // but pick the surface under it only on a relative one, so a one
+        // pixel step there and back gives the window pointer focus. Then
+        // the window must have seen the pointer arrive before a button or
+        // wheel event means anything to it.
+        int back = x + 1 < w ? 1 : -1;
+        zwlr_virtual_pointer_v1_motion(p, now_ms(), wl_fixed_from_int(back), 0);
         zwlr_virtual_pointer_v1_frame(p);
-        if (!sync_display(display)) return 1;
-        zwlr_virtual_pointer_v1_motion(p, now_ms(), wl_fixed_from_int(-1), 0);
+        ok = sync_display(display);
+        zwlr_virtual_pointer_v1_motion(p, now_ms(), wl_fixed_from_int(-back), 0);
         zwlr_virtual_pointer_v1_frame(p);
-        if (!sync_display(display)) return 1;
+        ok = ok && sync_display(display);
+        pause_ms(60);
     }
-    if (button) {
+    for (long i = 0; ok && is_click && i < count; i++) {
         zwlr_virtual_pointer_v1_button(p, now_ms(), button, WL_POINTER_BUTTON_STATE_PRESSED);
         zwlr_virtual_pointer_v1_frame(p);
-        if (!sync_display(display)) return 1;
-        struct timespec delay = {.tv_sec = 0, .tv_nsec = 40000000};
-        nanosleep(&delay, NULL);
+        ok = sync_display(display);
+        pause_ms(40);
         zwlr_virtual_pointer_v1_button(p, now_ms(), button, WL_POINTER_BUTTON_STATE_RELEASED);
         zwlr_virtual_pointer_v1_frame(p);
-    } else if (!strcmp(argv[1], "move")) {
-        zwlr_virtual_pointer_v1_motion(p, now_ms(), wl_fixed_from_int(first), wl_fixed_from_int(second));
-        zwlr_virtual_pointer_v1_frame(p);
-    } else {
-        zwlr_virtual_pointer_v1_axis_source(p, WL_POINTER_AXIS_SOURCE_FINGER);
-        if (first) zwlr_virtual_pointer_v1_axis(p, now_ms(), WL_POINTER_AXIS_VERTICAL_SCROLL, wl_fixed_from_int(first));
-        if (second) zwlr_virtual_pointer_v1_axis(p, now_ms(), WL_POINTER_AXIS_HORIZONTAL_SCROLL, wl_fixed_from_int(second));
-        zwlr_virtual_pointer_v1_frame(p);
-        zwlr_virtual_pointer_v1_axis_source(p, WL_POINTER_AXIS_SOURCE_FINGER);
-        if (first) zwlr_virtual_pointer_v1_axis_stop(p, now_ms(), WL_POINTER_AXIS_VERTICAL_SCROLL);
-        if (second) zwlr_virtual_pointer_v1_axis_stop(p, now_ms(), WL_POINTER_AXIS_HORIZONTAL_SCROLL);
-        zwlr_virtual_pointer_v1_frame(p);
+        ok = ok && sync_display(display);
+        if (i + 1 < count) pause_ms(60);
     }
-    int ok = sync_display(display);
+    for (long i = 0; ok && is_wheel && i < count; i++) {
+        zwlr_virtual_pointer_v1_axis_source(p, WL_POINTER_AXIS_SOURCE_WHEEL);
+        zwlr_virtual_pointer_v1_axis_discrete(p, now_ms(), axis, wl_fixed_from_int(15 * sign), sign);
+        zwlr_virtual_pointer_v1_frame(p);
+        ok = sync_display(display);
+        pause_ms(16);
+    }
     zwlr_virtual_pointer_v1_destroy(p);
     zwlr_virtual_pointer_manager_v1_destroy(g.manager);
     wl_seat_destroy(g.seat);
     wl_registry_destroy(registry);
+    ok = sync_display(display) && ok;
     wl_display_disconnect(display);
     return ok ? 0 : 1;
 }

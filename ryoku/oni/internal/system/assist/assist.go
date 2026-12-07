@@ -9,6 +9,7 @@ import (
 	"strings"
 	"time"
 
+	"ryoku/oni/internal/approve"
 	"ryoku/oni/internal/harness"
 	"ryoku/oni/internal/logbook"
 	"ryoku/oni/wire"
@@ -23,6 +24,9 @@ type Deps struct {
 	Record func(logbook.Record)
 	// Remember adds a prompt to the recent asks.
 	Remember func(prompt string)
+	// Broker asks the person about permissions a harness requests over
+	// ACP; nil cancels every such request.
+	Broker *approve.Broker
 }
 
 // Assist runs harnesses on prompts.
@@ -30,11 +34,12 @@ type Assist struct {
 	sessions *Sessions
 	record   func(logbook.Record)
 	remember func(string)
+	broker   *approve.Broker
 }
 
 // New returns an Assist over deps; a nil table gets one of its own.
 func New(deps Deps) *Assist {
-	a := &Assist{sessions: deps.Sessions, record: deps.Record, remember: deps.Remember}
+	a := &Assist{sessions: deps.Sessions, record: deps.Record, remember: deps.Remember, broker: deps.Broker}
 	if a.sessions == nil {
 		a.sessions = NewSessions(SessionDeps{})
 	}

@@ -14,55 +14,41 @@ import (
 	"ryoku/oni/internal/gate/catalog"
 )
 
-// ask reads GET {address}/models, the OpenAI listing Ollama and llama-server
-// both serve, then asks each model what it can do. A server that does not
-// answer is not running, which is never an error.
-func (p *Probe) ask(ctx context.Context, id, address string) (bool, []catalog.Model) {
+// ask reads GET /models, the listing llama-server serves at its root and
+// under /v1, then asks each loaded model what it can do. A model whose
+// listing says it produces no text (a decision or speech model) answers no
+// chat and is left out. A server that does not answer is not running, which
+// is never an error.
+func (p *Probe) ask(ctx context.Context, address string) (bool, []catalog.Model) {
 	ctx, cancel := context.WithTimeout(ctx, askBudget)
 	defer cancel()
 	base := strings.TrimRight(address, "/")
 	root := strings.TrimSuffix(base, "/v1")
 	var listing llamaListing
-	if id == catalog.OllamaLocal {
-		if !p.getJSON(ctx, http.MethodGet, base+"/models", nil, &listing) {
-			return false, nil
-		}
-	} else if !p.getJSON(ctx, http.MethodGet, root+"/models", nil, &listing) &&
+	if !p.getJSON(ctx, http.MethodGet, root+"/models", nil, &listing) &&
 		!p.getJSON(ctx, http.MethodGet, base+"/models", nil, &listing) {
 		return false, nil
-	}
-	var loaded map[string]int
-	if id == catalog.OllamaLocal {
-		loaded = p.ollamaLoaded(ctx, root)
 	}
 	models := make([]catalog.Model, 0, len(listing.Data))
 	for _, entry := range listing.Data {
 		modelID := strings.TrimSpace(entry.ID)
 		// an embedding model is listed beside the chat models and answers no chat
-		if modelID == "" || strings.Contains(strings.ToLower(modelID), "embed") || slices.ContainsFunc(models, func(m catalog.Model) bool { return m.ID == modelID }) {
+		if modelID == "" || strings.Contains(strings.ToLower(modelID), "embed") || !entry.text() ||
+			slices.ContainsFunc(models, func(m catalog.Model) bool { return m.ID == modelID }) {
 			continue
 		}
 		entry.ID = modelID
 		m := llamaModel(entry)
-		if id == catalog.OllamaLocal {
-			var show ollamaShow
-			body, _ := json.Marshal(map[string]string{"model": modelID})
-			if p.getJSON(ctx, http.MethodPost, root+"/api/show", body, &show) {
-				applyOllama(&m, show, loaded[modelID])
-			}
-		} else {
-			// a router lists models it has not loaded, and asking one for its
-			// props would load it
-			props := root + "/props"
-			if entry.Status != nil {
-				props += "?model=" + url.QueryEscape(modelID) + "&autoload=false"
-			}
-			var answer llamaProps
-			if (entry.Status == nil || entry.Status.Value == "loaded") && p.getJSON(ctx, http.MethodGet, props, nil, &answer) {
-				applyProps(&m, answer, entry.Architecture != nil)
-			}
+		// a router lists models it has not loaded, and asking one for its
+		// props would load it
+		props := root + "/props"
+		if entry.Status != nil {
+			props += "?model=" + url.QueryEscape(modelID) + "&autoload=false"
 		}
-		m.Light = m.Params == 0 || m.Params <= catalog.LightParams
+		var answer llamaProps
+		if (entry.Status == nil || entry.Status.Value == "loaded") && p.getJSON(ctx, http.MethodGet, props, nil, &answer) {
+			applyProps(&m, answer, entry.Architecture != nil)
+		}
 		models = append(models, m)
 	}
 	return true, models
@@ -94,31 +80,8 @@ func (p *Probe) getJSON(ctx context.Context, method, endpoint string, body []byt
 	return json.NewDecoder(io.LimitReader(resp.Body, 4<<20)).Decode(out) == nil
 }
 
-// ollamaLoaded is the window of each model Ollama has loaded now, by name.
-func (p *Probe) ollamaLoaded(ctx context.Context, root string) map[string]int {
-	var ps struct {
-		Models []struct {
-			Name          string `json:"name"`
-			Model         string `json:"model"`
-			ContextLength int    `json:"context_length"`
-		} `json:"models"`
-	}
-	if !p.getJSON(ctx, http.MethodGet, root+"/api/ps", nil, &ps) {
-		return nil
-	}
-	loaded := make(map[string]int, len(ps.Models))
-	for _, m := range ps.Models {
-		if m.ContextLength > 0 {
-			loaded[m.Name] = m.ContextLength
-			loaded[m.Model] = m.ContextLength
-		}
-	}
-	return loaded
-}
-
 // modelName reads a model's id as a name: llama-server may give the model
-// file's path, Ollama a tag that is usually latest.
+// file's path.
 func modelName(id string) string {
-	name := strings.TrimSuffix(path.Base(id), ".gguf")
-	return strings.TrimSuffix(name, ":latest")
+	return strings.TrimSuffix(path.Base(id), ".gguf")
 }

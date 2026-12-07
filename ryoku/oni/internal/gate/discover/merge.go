@@ -6,60 +6,58 @@ import (
 	"ryoku/oni/internal/gate/catalog"
 )
 
-// merge is p with the models its listing adds after the curated ones. A
-// curated model the listing names keeps its curated facts, and takes the
-// listing's context when it had none.
+// merge is p with the models its listing adds after the ones it was saved
+// with, every model settled. A saved model the listing names keeps its
+// saved facts, and takes the listing's context when it had none; a model
+// only the person's settings named takes what the listing says of it.
 func merge(p catalog.Provider, r record) catalog.Provider {
 	if len(r.Models) == 0 {
 		return p
 	}
 	merged := p
-	merged.Models = make([]catalog.Model, len(p.Models), len(p.Models)+len(r.Models))
-	copy(merged.Models, p.Models)
-	curated := make(map[string]int, len(p.Models))
-	for i := range p.Models {
-		curated[strings.ToLower(p.Models[i].ID)] = i
+	merged.Models = make([]catalog.Model, 0, len(p.Models)+len(r.Models))
+	saved := make(map[string]int, len(p.Models))
+	for _, m := range p.Models {
+		if m.Named {
+			continue
+		}
+		saved[strings.ToLower(m.ID)] = len(merged.Models)
+		merged.Models = append(merged.Models, m)
 	}
 	for _, m := range r.Models {
-		if i, ok := curated[strings.ToLower(m.ID)]; ok {
+		if i, ok := saved[strings.ToLower(m.ID)]; ok {
 			if merged.Models[i].Context == 0 {
 				merged.Models[i].Context = m.Context
 			}
 			continue
 		}
-		tier, offered := listedTier(p, m)
-		if !offered {
-			continue
-		}
-		merged.Models = append(merged.Models, catalog.Model{
-			ID: m.ID, Name: firstText(m.Name, m.ID), Tier: tier, Context: m.Context,
+		model := catalog.Model{
+			ID: m.ID, Name: firstText(m.Name, m.ID), Tier: listedTier(p, m), Context: m.Context,
 			Tools: m.ToolsKnown && m.Tools, Reasoning: m.Reasoning, Vision: m.Vision,
 			Listed: true, ToolsUnknown: !m.ToolsKnown,
-		})
+		}
+		if m.ToolsKnown {
+			model.ToolsBy = catalog.ToolsByListing
+		}
+		merged.Models = append(merged.Models, model)
 	}
-	return merged
+	return catalog.Settle(merged)
 }
 
-// listedTier is the tier a listed model is routed by, and whether Oni
-// offers it at all. Free stays honest: a mixed provider's model is free only
-// when its listing says so, and a free provider's model the listing prices
-// is paid. A provider of renewed credits spends them on what it prices.
-func listedTier(p catalog.Provider, m listedModel) (string, bool) {
+// listedTier is the tier a listed model is routed by. Free stays honest: a
+// model of a free provider that the listing prices is paid, and a paid
+// provider's model is paid whatever the listing says.
+func listedTier(p catalog.Provider, m listedModel) string {
 	switch {
 	case p.Tier == catalog.TierPaid:
-		return catalog.TierPaid, true
-	case m.Free:
-		return p.Tier, true
-	case p.Keyless && p.Listing.Mixed:
-		// without a key only the free models answer
-		return "", false
-	case p.Keyless:
+		return catalog.TierPaid
+	case m.Free, p.Keyless:
 		// with no key there is no account to bill: the prices are a keyed plan's
-		return p.Tier, true
-	case p.Listing.Mixed, m.Priced && p.Tier == catalog.TierFree:
-		return catalog.TierPaid, true
+		return ""
+	case m.Priced && p.Tier == catalog.TierFree:
+		return catalog.TierPaid
 	}
-	return p.Tier, true
+	return ""
 }
 
 func firstText(values ...string) string {

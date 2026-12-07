@@ -14,8 +14,8 @@ import (
 )
 
 // systemUIDs are the accounts below this, root and the service users a
-// package installs (such as ollama); a model server running as one was set
-// up by the system, not started by a program of the user's.
+// package installs; a model server running as one was set up by the
+// system, not started by a program of the user's.
 const systemUIDs = 1000
 
 // What the listener check reads, replaced by tests.

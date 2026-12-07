@@ -1,6 +1,6 @@
 // Package ledger is the Gate's record book: hourly usage counters, the most
-// recent requests, cooldowns, per-model latency, provider allowances and
-// balances, and the model listing cache, in one bbolt file. It counts and
+// recent requests, cooldowns, per-model latency, provider allowances, tools
+// tests and the model listing cache, in one bbolt file. It counts and
 // times requests; it never holds a prompt, an answer or a key.
 package ledger
 
@@ -20,7 +20,10 @@ var (
 	bucketStats     = []byte("stats")
 	bucketLimits    = []byte("limits")
 	bucketListings  = []byte("listings")
-	bucketCredits   = []byte("credits")
+	bucketTools     = []byte("tools")
+	// bucketRetired are buckets of an older Oni, dropped when the ledger
+	// opens: provider balances read from account endpoints
+	bucketRetired = [][]byte{[]byte("credits")}
 )
 
 // DB is an open ledger.
@@ -42,9 +45,16 @@ func Open(path string) (*DB, error) {
 		return nil, fmt.Errorf("secure the ledger: %w", err)
 	}
 	err = db.Update(func(tx *bbolt.Tx) error {
-		for _, name := range [][]byte{bucketUsage, bucketRecent, bucketCooldowns, bucketStats, bucketLimits, bucketListings, bucketCredits} {
+		for _, name := range [][]byte{bucketUsage, bucketRecent, bucketCooldowns, bucketStats, bucketLimits, bucketListings, bucketTools} {
 			if _, err := tx.CreateBucketIfNotExists(name); err != nil {
 				return err
+			}
+		}
+		for _, name := range bucketRetired {
+			if tx.Bucket(name) != nil {
+				if err := tx.DeleteBucket(name); err != nil {
+					return err
+				}
 			}
 		}
 		return nil

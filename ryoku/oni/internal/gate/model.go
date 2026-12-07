@@ -82,6 +82,14 @@ func (g *Gate) serveModel(w http.ResponseWriter, r *http.Request, q request) {
 		}
 		plan = fallback
 		acct.note = "the harness's own host was busy, so this was routed by its fallback"
+	} else if res.native {
+		if _, ok := g.table().Find(nativeProvider[in.Kind]); !ok {
+			// no provider of the person's own stands in for the harness's host
+			p := passUnavailable(q.client, q.in, in.Kind)
+			q.codec.WriteProblem(w, *p)
+			acct.refused(in.Model, *p)
+			return
+		}
 	}
 	g.routed(w, r, q, in, plan, acct)
 }

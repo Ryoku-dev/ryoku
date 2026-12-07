@@ -81,6 +81,9 @@ func (g *Gate) handler() http.Handler {
 		}
 		defer done()
 		if kind == routeModels {
+			if g.passModels(w, r, c, in) {
+				return
+			}
 			g.serveModels(w, r, codec)
 			return
 		}

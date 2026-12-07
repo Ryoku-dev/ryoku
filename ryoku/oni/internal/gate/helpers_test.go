@@ -16,7 +16,6 @@ import (
 	"time"
 
 	"ryoku/oni/internal/gate/catalog"
-	"ryoku/oni/internal/gate/local"
 	"ryoku/oni/internal/settings"
 	"ryoku/oni/wire"
 )
@@ -242,7 +241,7 @@ type env struct {
 // scripted upstream.
 func testProviders(base string) []catalog.Provider {
 	model := func(id string) []catalog.Model {
-		return []catalog.Model{{ID: id, Name: strings.ToUpper(id), Tools: true, Context: 200000, QualityRank: 1}}
+		return []catalog.Model{{ID: id, Name: strings.ToUpper(id), Tools: true, Context: 200000}}
 	}
 	return []catalog.Provider{
 		{ID: "up-chat", Name: "Up Chat", Tier: catalog.TierFree, Protocol: "chat", BaseURL: base, Auth: catalog.AuthNone, AllowPrivate: true, Models: model("m1")},
@@ -252,9 +251,9 @@ func testProviders(base string) []catalog.Provider {
 	}
 }
 
-// newEnv opens a Gate in a throwaway home whose built-in providers are off,
-// as they are until the user chooses one, and whose local servers point at
-// a closed port, so nothing leaves the machine.
+// newEnv opens a Gate in a throwaway home whose only providers are the
+// test's own and whose local servers point at a closed port, so nothing
+// leaves the machine.
 func newEnv(t *testing.T, edit func(*config)) *env {
 	t.Helper()
 	home := t.TempDir()
@@ -265,13 +264,8 @@ func newEnv(t *testing.T, edit func(*config)) *env {
 	e := &env{t: t, kura: &fakeKura{states: map[string]string{"UP_KEYED_API_KEY": "stored"}}, up: newUpstream(t)}
 	e.config = filepath.Join(home, "config", "gate.json")
 	e.ledger = filepath.Join(home, "state", "gate", "ledger.db")
-	// built-in providers are off until chosen, so only the test's own
-	// providers can be asked
 	cfg := defaultConfig()
-	cfg.Local = map[string]string{}
-	for _, id := range local.IDs {
-		cfg.Local[id] = "http://127.0.0.1:1/v1"
-	}
+	cfg.LocalServers = []localServer{{ID: catalog.LlamaCpp, Address: "http://127.0.0.1:1/v1"}, {ID: "llamacpp-9931", Address: "http://127.0.0.1:1/v1"}}
 	cfg.Custom = testProviders(e.up.srv.URL)
 	if edit != nil {
 		edit(&cfg)

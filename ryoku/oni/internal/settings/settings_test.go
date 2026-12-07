@@ -428,3 +428,28 @@ func TestOwnFilesRefuseASymlinkedDirectory(t *testing.T) {
 		t.Fatalf("files were written through the link: %v", entries)
 	}
 }
+
+func TestChatAndBrowserSettings(t *testing.T) {
+	path := isolate(t)
+	d := Defaults()
+	if d.Browser || !d.Chat.History || d.Chat.IdleStopMinutes != DefaultChatIdleStop {
+		t.Fatalf("defaults %+v", d)
+	}
+	write(t, path, `{"oni":{"browser":true,"chat":{"history":false,"idleStopMinutes":0}}}`)
+	got, err := Read()
+	if err != nil || !got.Browser || got.Chat.History || got.Chat.IdleStopMinutes != 0 {
+		t.Fatalf("read %+v %v", got, err)
+	}
+	for _, bad := range []string{`-3`, `99999`, `"5"`} {
+		write(t, path, `{"oni":{"chat":{"idleStopMinutes":`+bad+`}}}`)
+		if got, _ := Read(); got.Chat.IdleStopMinutes != DefaultChatIdleStop {
+			t.Fatalf("idle %s read as %d", bad, got.Chat.IdleStopMinutes)
+		}
+	}
+	if err := Patch("chat.idleStopMinutes", 30); err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := Read(); got.Chat.IdleStopMinutes != 30 || !got.Chat.History {
+		t.Fatalf("after patch %+v", got.Chat)
+	}
+}

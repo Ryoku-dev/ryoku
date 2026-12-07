@@ -27,7 +27,8 @@ func settingsResult(oni settings.Oni) wire.SettingsGetResult {
 	}
 	return wire.SettingsGetResult{
 		FullAccess: oni.FullAccess, VoiceCommand: oni.VoiceCommand, Shield: oni.Shield,
-		LogText: oni.LogText, Thinking: oni.Thinking, ShieldHide: hide,
+		LogText: oni.LogText, Thinking: oni.Thinking, ShieldHide: hide, Browser: oni.Browser,
+		ChatHistory: oni.Chat.History, ChatIdleStopMinutes: oni.Chat.IdleStopMinutes,
 	}
 }
 
@@ -40,12 +41,19 @@ func (d *daemon) patchSetting(c opmux.Call) (any, error) {
 	}
 	var value any
 	switch args.Key {
-	case wire.SettingOn, wire.SettingFullAccess, wire.SettingVoiceCommand, wire.SettingShield, wire.SettingLogText:
+	case wire.SettingOn, wire.SettingFullAccess, wire.SettingVoiceCommand, wire.SettingShield, wire.SettingLogText,
+		wire.SettingBrowser, wire.SettingChatHistory:
 		var b bool
 		if err := wire.DecodeArgs(args.Value, &b); err != nil {
 			return nil, invalidSetting(args.Key, "on or off")
 		}
 		value = b
+	case wire.SettingChatIdleStop:
+		var n int
+		if err := wire.DecodeArgs(args.Value, &n); err != nil || n < 0 || n > settings.MaxChatIdleStop {
+			return nil, invalidSetting(args.Key, fmt.Sprintf("a number of minutes from 0 to %d", settings.MaxChatIdleStop))
+		}
+		value = n
 	case wire.SettingThinking:
 		var s string
 		if err := wire.DecodeArgs(args.Value, &s); err != nil || len(s) > thinkingMax || strings.ContainsAny(s, "\n\r") {
@@ -113,6 +121,12 @@ func (d *daemon) settingsChanged(oni settings.Oni) {
 	case !prev.Gate.On && oni.Gate.On, oni.Gate.On && prev.Gate.Port != oni.Gate.Port:
 		// the shell hands the new listeners over the link
 		go d.wireAll()
+	}
+	if prev.Browser != oni.Browser {
+		d.browser.SetEnabled(oni.Browser)
+	}
+	if prev.Chat != oni.Chat {
+		d.chats.SettingsChanged()
 	}
 	if prev.Harness != oni.Harness || !bytes.Equal(prev.Harnesses, oni.Harnesses) {
 		go d.publishHarness()

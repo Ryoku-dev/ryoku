@@ -1,9 +1,13 @@
-// Package catalog is the Gate's table of model providers: the built-in ones
-// shipped with Oni and the user's own, with the models each serves and what
-// those models can do. It holds no keys and makes no requests.
+// Package catalog is the Gate's table of model providers: the
+// OpenAI-compatible (or Anthropic or Responses) endpoints the person added,
+// with the models each serves, what those models can do and which class
+// each belongs to. The local llama.cpp servers are found rather than
+// listed, by package local, and take the same Provider shape. The package
+// holds no keys and makes no requests.
 package catalog
 
 import (
+	"maps"
 	"slices"
 	"strings"
 
@@ -53,48 +57,57 @@ type Provider struct {
 	BaseURL string `json:"baseURL"`
 	Auth    string `json:"auth"`
 	// AuthHeader names the header the key goes in for AuthHeader.
-	AuthHeader string `json:"authHeader,omitempty"`
-	Keyless    bool   `json:"keyless,omitempty"`
-	// PlainSchemas is a provider that refuses some optional JSON Schema
-	// keywords in tool parameters, so they are taken out before it is asked.
-	PlainSchemas bool              `json:"plainSchemas,omitempty"`
-	Signup       string            `json:"signup,omitempty"`
-	KeyHint      string            `json:"keyHint,omitempty"`
+	AuthHeader   string            `json:"authHeader,omitempty"`
+	Keyless      bool              `json:"keyless,omitempty"`
 	ExtraHeaders map[string]string `json:"extraHeaders,omitempty"`
-	Note         string            `json:"note,omitempty"`
-	Listing      Listing           `json:"listing"`
-	// Models are the curated ones; the provider's own listing adds the rest.
+	// Note is a sentence the app shows beside the provider, such as that a
+	// local server is on another machine.
+	Note    string  `json:"note,omitempty"`
+	Listing Listing `json:"listing"`
+	// Models are the ones the provider was saved with; its own listing adds
+	// the rest.
 	Models []Model `json:"models"`
-	// Custom marks a provider the user added.
+	// Settings are the person's choices for single models, by model id: a
+	// class, or whether the model calls tools. A setting for a model the
+	// listing does not name adds that model.
+	Settings map[string]ModelSetting `json:"settings,omitempty"`
+	// Custom marks a provider the person added, as opposed to a local
+	// server that was found.
 	Custom bool `json:"custom,omitempty"`
 	// AllowPrivate lets a custom provider be reached on this computer or a
-	// private network. Off by default: without it a name the user typed
+	// private network. Off by default: without it a name the person typed
 	// could later resolve to a service of theirs that was never meant for
 	// prompts or keys.
 	AllowPrivate bool `json:"allowPrivate,omitempty"`
 }
 
+// ModelSetting is what the person chose for one model.
+type ModelSetting struct {
+	// Class is light, standard or strong; empty leaves it to what Oni
+	// learns of the model.
+	Class string `json:"class,omitempty"`
+	// Tools is yes or no; empty leaves it to the listing or a tools test.
+	Tools string `json:"tools,omitempty"`
+}
+
+// Tools settings.
+const (
+	ToolsYes = "yes"
+	ToolsNo  = "no"
+)
+
 // Listing says where and how a provider lists its models.
 type Listing struct {
-	// Shape is how the listing reads: openai (the default), anthropic,
-	// cloudflare, cohere or github.
+	// Shape is how the listing reads: openai (the default) or anthropic.
 	Shape string `json:"shape,omitempty"`
 	// URL replaces {BaseURL}/models.
 	URL string `json:"url,omitempty"`
-	// Public is a listing anyone may read, without a key.
-	Public bool `json:"public,omitempty"`
-	// Mixed is a provider that sells some models and gives others away: a
-	// model it lists is free only when the listing says so.
-	Mixed bool `json:"mixed,omitempty"`
 }
 
 // Listing shapes.
 const (
-	ShapeOpenAI     = "openai"
-	ShapeAnthropic  = "anthropic"
-	ShapeCloudflare = "cloudflare"
-	ShapeCohere     = "cohere"
-	ShapeGitHub     = "github"
+	ShapeOpenAI    = "openai"
+	ShapeAnthropic = "anthropic"
 )
 
 // Model is one model a provider serves.
@@ -103,18 +116,18 @@ type Model struct {
 	Name string `json:"name"`
 	// Tier is the model's own when it differs from its provider's: a free
 	// provider may also serve models its key's owner pays for.
-	Tier        string `json:"tier,omitempty"`
-	Context     int    `json:"context,omitempty"`
-	Tools       bool   `json:"tools,omitempty"`
-	Reasoning   bool   `json:"reasoning,omitempty"`
-	Vision      bool   `json:"vision,omitempty"`
-	QualityRank int    `json:"qualityRank,omitempty"`
-	SpeedRank   int    `json:"speedRank,omitempty"`
+	Tier      string `json:"tier,omitempty"`
+	Context   int    `json:"context,omitempty"`
+	Tools     bool   `json:"tools,omitempty"`
+	Reasoning bool   `json:"reasoning,omitempty"`
+	Vision    bool   `json:"vision,omitempty"`
 	// Params is the parameter count, 0 when unknown; local routing sorts on
-	// it and light work takes the smallest.
+	// it and its class may come from it.
 	Params int64 `json:"params,omitempty"`
-	// Light marks a model small enough for Oni's own light work.
-	Light bool `json:"light,omitempty"`
+	// Class is light, standard or strong, as Settle resolved it; ClassBy
+	// says what decided it.
+	Class   string `json:"class,omitempty"`
+	ClassBy string `json:"-"`
 	// ToolDialect is the text dialect of a model that writes its tool calls
 	// as text and takes its tools in the prompt; empty is native.
 	ToolDialect string `json:"toolDialect,omitempty"`
@@ -122,17 +135,27 @@ type Model struct {
 	// lose their thread without it.
 	ReplayReasoning bool `json:"replayReasoning,omitempty"`
 
+	// Named is a model only the person's setting names: neither the
+	// provider's saved models nor its listing do.
+	Named bool `json:"-"`
 	// Listed is a model only the provider's own listing names.
 	Listed bool `json:"-"`
-	// ToolsUnknown is a listed model whose listing does not say whether it
-	// takes tools: automatic routing passes it by, a request naming it
-	// reaches it.
+	// ToolsUnknown is a model nobody said calls tools or not: automatic
+	// routing passes it by for a request with tools until a tools test or
+	// the person's setting says, a request naming it reaches it.
 	ToolsUnknown bool `json:"-"`
+	// ToolsBy says what decided Tools: the person's setting, a tools test,
+	// the listing or the server, empty while unknown.
+	ToolsBy string `json:"-"`
 }
 
-// LightParams is the largest parameter count a model may have and still be
-// light.
-const LightParams int64 = 4_500_000_000
+// What decided a model's tool support.
+const (
+	ToolsBySetting = "setting"
+	ToolsByTest    = "test"
+	ToolsByListing = "listing"
+	ToolsByServer  = "server"
+)
 
 // TierOf is the tier m is routed and listed by.
 func (p *Provider) TierOf(m *Model) string {
@@ -155,8 +178,13 @@ func (p *Provider) FindModel(id string) (*Model, bool) {
 // Local says p runs on this computer or the local network.
 func (p *Provider) Local() bool { return p.Tier == TierLocal }
 
+// SameSettings says two providers carry the same model settings.
+func SameSettings(a, b *Provider) bool {
+	return maps.Equal(a.Settings, b.Settings)
+}
+
 // Table is a loaded provider table. It is never changed once built, so a
-// router may hold one while a new one is merged.
+// router may hold one while a new one is built.
 type Table struct {
 	providers []Provider
 	byID      map[string]int

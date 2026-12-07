@@ -38,16 +38,17 @@ var builtinDriver = map[string]string{
 // They live in memory until the first write.
 func Defaults() []Record {
 	return []Record{
-		{ID: "omp", Name: "omp", Command: "omp", Driver: DriverOmp, ACP: true, ModelArgs: []string{"--model={model}", "--thinking={thinking}"}, RunArgs: []string{"--print", "--mode", "json", "--no-context-files", "--no-session"}, SkillDir: ".omp/agent/skills", HookFile: ".omp/agent/extensions/ryoku-oni.ts", Recommended: true},
-		{ID: "pi", Name: "pi", Command: "pi", Driver: DriverPi, ModelArgs: []string{"--model", "{model}"}, ModelCommand: "pi --list-models", RunArgs: []string{"--print", "--mode", "json", "--no-context-files", "--no-session"}, SkillDir: ".pi/agent/skills", HookFile: ".pi/agent/extensions/ryoku-oni.ts"},
-		{ID: "codex", Name: "Codex", Command: "codex", Driver: DriverCodex, ModelArgs: []string{"-c", "model={model}"}, RunArgs: []string{"exec", "--skip-git-repo-check", "--json", "--ephemeral", "-"}, SkillDir: ".agents/skills"},
-		{ID: "claude", Name: "Claude Code", Command: "claude", Driver: DriverClaude, ModelArgs: []string{"--model", "{model}"}, RunArgs: []string{"--print", "--output-format", "json", "--no-session-persistence"}, SkillDir: ".claude/skills"},
-		{ID: "hermes", Name: "Hermes", Command: "hermes", Driver: DriverHermes, ACP: true, RunACP: true, SkillDir: ".hermes/skills", Recommended: true},
+		{ID: "omp", Name: "omp", Command: "omp", Driver: DriverOmp, AcpArgs: []string{"acp"}, ModelArgs: []string{"--model={model}", "--thinking={thinking}"}, RunArgs: []string{"--print", "--mode", "json", "--no-context-files", "--no-session"}, SkillDir: ".omp/agent/skills", HookFile: ".omp/agent/extensions/ryoku-oni.ts", Recommended: true},
+		{ID: "pi", Name: "pi", Command: "pi", Driver: DriverPi, AcpCommand: "pi-acp", ModelArgs: []string{"--model", "{model}"}, ModelCommand: "pi --list-models", RunArgs: []string{"--print", "--mode", "json", "--no-context-files", "--no-session"}, SkillDir: ".pi/agent/skills", HookFile: ".pi/agent/extensions/ryoku-oni.ts"},
+		{ID: "codex", Name: "Codex", Command: "codex", Driver: DriverCodex, AcpCommand: "codex-acp", ModelArgs: []string{"-c", "model={model}"}, RunArgs: []string{"exec", "--skip-git-repo-check", "--json", "--ephemeral", "-"}, SkillDir: ".agents/skills"},
+		{ID: "claude", Name: "Claude Code", Command: "claude", Driver: DriverClaude, AcpCommand: "claude-agent-acp", ModelArgs: []string{"--model", "{model}"}, RunArgs: []string{"--print", "--output-format", "json", "--no-session-persistence"}, SkillDir: ".claude/skills"},
+		{ID: "hermes", Name: "Hermes", Command: "hermes", Driver: DriverHermes, AcpArgs: []string{"acp"}, RunACP: true, SkillDir: ".hermes/skills", Recommended: true},
 	}
 }
 
 // UnmarshalJSON reads a registry row. Older releases stored runArgs and
-// modelArgs as one string; those are split into arguments here so a row
+// modelArgs as one string, and marked an ACP harness with acp: true (meaning
+// "<command> acp"); both are read into the current shape here so a row
 // survives the upgrade without a migration step.
 func (r *Record) UnmarshalJSON(b []byte) error {
 	type plain struct {
@@ -56,6 +57,9 @@ func (r *Record) UnmarshalJSON(b []byte) error {
 		Command      string          `json:"command"`
 		Driver       string          `json:"driver"`
 		ACP          bool            `json:"acp"`
+		AcpCommand   string          `json:"acpCommand"`
+		AcpArgs      []string        `json:"acpArgs"`
+		AcpEnv       []string        `json:"acpEnv"`
 		RunACP       bool            `json:"runAcp"`
 		RunArgs      json.RawMessage `json:"runArgs"`
 		ModelArgs    json.RawMessage `json:"modelArgs"`
@@ -80,8 +84,12 @@ func (r *Record) UnmarshalJSON(b []byte) error {
 	if err != nil {
 		return fmt.Errorf("modelArgs: %w", err)
 	}
+	if p.ACP && p.AcpCommand == "" && len(p.AcpArgs) == 0 {
+		p.AcpArgs = []string{"acp"}
+	}
 	*r = Record{
-		ID: p.ID, Name: p.Name, Command: p.Command, Driver: p.Driver, ACP: p.ACP, RunACP: p.RunACP,
+		ID: p.ID, Name: p.Name, Command: p.Command, Driver: p.Driver,
+		AcpCommand: p.AcpCommand, AcpArgs: p.AcpArgs, AcpEnv: p.AcpEnv, RunACP: p.RunACP,
 		RunArgs: run, ModelArgs: model, ModelCommand: p.ModelCommand, SkillDir: p.SkillDir,
 		HookFile: p.HookFile, Recommended: p.Recommended, Shield: p.Shield, StateDirs: p.StateDirs,
 		Env: p.Env, Wired: p.Wired,
@@ -167,7 +175,29 @@ func (r Record) validate() error {
 			return invalidf("%q is not an environment variable name.", name)
 		}
 	}
+	if strings.ContainsAny(r.AcpCommand, "\x00\n") {
+		return invalidf("The ACP command of a harness must be one line.")
+	}
+	for _, arg := range r.AcpArgs {
+		if strings.ContainsRune(arg, 0) {
+			return invalidf("An ACP argument of a harness holds a character Oni cannot pass on.")
+		}
+	}
+	if r.RunACP && !r.SpeaksACP() {
+		return invalidf("A harness that runs asks over ACP needs its ACP command or arguments.")
+	}
+	for _, entry := range r.AcpEnv {
+		name, _, _ := strings.Cut(entry, "=")
+		if !envPattern.MatchString(name) || strings.ContainsAny(entry, "\x00\n") {
+			return invalidf("%q is not an environment variable or NAME=value.", entry)
+		}
+	}
 	return nil
+}
+
+// SpeaksACP reports a record Oni can run as an ACP agent.
+func (r Record) SpeaksACP() bool {
+	return strings.TrimSpace(r.AcpCommand) != "" || len(r.AcpArgs) > 0
 }
 
 func (r Record) wire() wire.HarnessRecord { return wire.HarnessRecord(r) }

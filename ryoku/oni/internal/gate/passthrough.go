@@ -3,7 +3,9 @@ package gate
 import (
 	"bytes"
 	"errors"
+	"fmt"
 	"io"
+	"net"
 	"net/http"
 	"net/textproto"
 	"net/url"
@@ -13,6 +15,52 @@ import (
 	"ryoku/oni/internal/gate/proto"
 	"ryoku/oni/internal/llm"
 )
+
+// The hosts a pass-through request may go to. They are fixed: no setting,
+// request or environment variable of a production build can change them.
+const (
+	// anthropicHost answers Claude Code's Anthropic Messages requests.
+	anthropicHost = "https://api.anthropic.com"
+	// chatgptCodexHost answers Codex's Responses requests made with a
+	// ChatGPT sign-in (codex-rs CHATGPT_CODEX_BASE_URL).
+	chatgptCodexHost = "https://chatgpt.com/backend-api/codex"
+	// openaiHost answers Codex's Responses requests made with an OpenAI API
+	// key.
+	openaiHost = "https://api.openai.com/v1"
+)
+
+// Ledger labels of pass-through rows, one per host.
+const (
+	passAnthropic = "anthropic"
+	passChatGPT   = "chatgpt"
+	passOpenAI    = "openai"
+)
+
+// passHosts are the bases a pass-through request goes to.
+type passHosts struct {
+	anthropic string
+	chatgpt   string
+	openai    string
+	// private lets the hosts be on this computer, which only a stand-in
+	// for the real hosts has: a unit test sets it, and so does the
+	// test-only build of passthrough_testhosts.go.
+	private bool
+}
+
+// passHostsOverride replaces the fixed hosts. It is nil in every build but
+// the one tagged onipasshosts_e2e (passthrough_testhosts.go), which the
+// end-to-end tests compile for themselves; packaging never sets that tag.
+var passHostsOverride func() (passHosts, bool)
+
+// defaultPassHosts are the fixed hosts, or the test build's stand-ins.
+func defaultPassHosts() passHosts {
+	if passHostsOverride != nil {
+		if hosts, ok := passHostsOverride(); ok {
+			return hosts
+		}
+	}
+	return passHosts{anthropic: anthropicHost, chatgpt: chatgptCodexHost, openai: openaiHost}
+}
 
 // hopHeaders belong to one connection and are never relayed.
 var hopHeaders = []string{
@@ -26,19 +74,83 @@ func overloaded(status int) bool {
 	return status == http.StatusTooManyRequests || status == 529
 }
 
+// passTarget is where one pass-through request goes and what it carries.
+type passTarget struct {
+	// url is the whole address, query included.
+	url string
+	// provider labels the ledger row.
+	provider string
+	// header is what the host is sent.
+	header http.Header
+	// dropAnswer are answer headers kept from the client.
+	dropAnswer []string
+}
+
+// passTarget picks the host of a pass-through request by the protocol the
+// harness speaks and, for Responses, by the sign-in it carries, and the
+// headers that may go there. A protocol with no pass-through host, or a
+// credential in the wrong header, is refused with a sentence that says
+// what to change.
+func (g *Gate) passTarget(r *http.Request, q request, kind proto.Kind) (passTarget, bool, *proto.Problem) {
+	g.mu.Lock()
+	hosts := g.pass
+	g.mu.Unlock()
+	var t passTarget
+	switch kind {
+	case proto.Anthropic:
+		t = passTarget{url: hosts.anthropic + q.in.path, provider: passAnthropic, header: forwardHeaders(r.Header)}
+	case proto.Responses:
+		if q.in.credentialHeader != "Authorization" {
+			return t, false, &proto.Problem{Code: proto.CodeInvalid, Message: "An OpenAI Responses request passes through only with the harness's own sign-in in its Authorization header. Sign the harness in again, or turn pass-through off for this client."}
+		}
+		base, label := hosts.openai, passOpenAI
+		if chatgptSignIn(r.Header) {
+			base, label = hosts.chatgpt, passChatGPT
+		}
+		t = passTarget{url: base + strings.TrimPrefix(q.in.path, "/v1"), provider: label, header: codexHeaders(r.Header), dropAnswer: []string{"Set-Cookie"}}
+	default:
+		return t, false, &proto.Problem{Code: proto.CodeInvalid, Message: "Only Anthropic Messages and OpenAI Responses requests can pass through to a harness's own host. Turn pass-through off for this client, or map this model to a route in Oni."}
+	}
+	if r.URL.RawQuery != "" {
+		t.url += "?" + r.URL.RawQuery
+	}
+	return t, hosts.private, nil
+}
+
+// passUnavailable is the answer to a request whose model is mapped to the
+// harness's own host when it cannot pass through, for the case where no
+// provider in Oni carries the native provider's id either: the switch is
+// off for the client, or the request carries no sign-in of the harness's
+// own. The harness's credential is never used without the switch. It is an
+// invalid request, not an outage: a harness retries a 5xx or 529, and only
+// the person can change what is missing.
+func passUnavailable(c client, in incoming, kind proto.Kind) *proto.Problem {
+	who := c.harness
+	if who == "" {
+		who = "the harness"
+	}
+	switch {
+	case kind == proto.Chat:
+		return &proto.Problem{Code: proto.CodeInvalid, Message: "Only Anthropic Messages and OpenAI Responses requests can pass through to a harness's own host, and no provider in Oni answers this model. Map it to a route in Oni."}
+	case !c.passthrough:
+		return &proto.Problem{Code: proto.CodeInvalid, Message: fmt.Sprintf("Pass-through is off for this client, so %s's own sign-in is not used, and no provider in Oni answers this model. Turn pass-through on for this client in Oni, or map this model to a route.", who)}
+	case in.credential == "":
+		return &proto.Problem{Code: proto.CodeInvalid, Message: fmt.Sprintf("The request carries no sign-in of %s's own, so it cannot pass through to its host. Sign %s in, or map this model to a route in Oni.", who, who)}
+	}
+	return &proto.Problem{Code: proto.CodeInvalid, Message: "No provider in Oni answers this model. Map it to a route in Oni."}
+}
+
 // passThrough forwards a request with the harness's own credential to the
-// protocol's native host, untouched but for hop-by-hop headers, the Oni
-// token and, when the savers are on, tool results, and relays the answer
+// host passTarget picks, untouched but for the headers that host is not
+// sent and, when the savers are on, tool results, and relays the answer
 // byte for byte. It returns answered false with no problem when the host
 // refused for load before any byte reached the client and canFallBack
-// says a fallback is mapped. The credential is never kept: it lives only
-// in the forwarded request.
+// says a fallback is mapped. The credential is never kept or logged: it
+// lives only in the forwarded request.
 func (g *Gate) passThrough(w http.ResponseWriter, r *http.Request, q request, in *proto.Inbound, acct *account, canFallBack bool) (bool, *proto.Problem) {
-	g.mu.Lock()
-	host, private := g.native[in.Kind], g.nativePrivate
-	g.mu.Unlock()
-	if host == "" {
-		return false, &proto.Problem{Code: proto.CodeInvalid, Message: "Only Anthropic Messages requests can pass through to a harness's own host. Turn pass-through off for this client, or map this model to a route in Oni."}
+	target, private, p := g.passTarget(r, q, in.Kind)
+	if p != nil {
+		return false, p
 	}
 	body := in.Raw
 	acct.saved = 0
@@ -51,23 +163,19 @@ func (g *Gate) passThrough(w http.ResponseWriter, r *http.Request, q request, in
 			body, acct.saved = raw, sess.SavedBytes()
 		}
 	}
-	target := host + q.in.path
-	if r.URL.RawQuery != "" {
-		target += "?" + r.URL.RawQuery
-	}
 	ctx := r.Context()
 	if private {
 		ctx = catalog.ContextWithProvider(ctx, catalog.Provider{Custom: true, AllowPrivate: true})
 	}
-	out, err := http.NewRequestWithContext(ctx, r.Method, target, bytes.NewReader(body))
+	out, err := http.NewRequestWithContext(ctx, r.Method, target.url, bytes.NewReader(body))
 	if err != nil {
 		return false, &proto.Problem{Code: proto.CodeInternal, Message: "The Gate could not build the request for the harness's own host."}
 	}
-	out.Header = forwardHeaders(r.Header)
+	out.Header = target.header
 	resp, err := g.plain.Do(out)
 	if err != nil {
 		if r.Context().Err() != nil {
-			acct.passed(nativeProvider[in.Kind], 0, llm.Final{}, true)
+			acct.passed(target.provider, 0, llm.Final{}, true)
 			return true, nil
 		}
 		return false, &proto.Problem{Status: 502, Code: proto.CodeUpstream, Message: "The harness's own host could not be reached: " + transportReason(err) + "."}
@@ -85,6 +193,9 @@ func (g *Gate) passThrough(w http.ResponseWriter, r *http.Request, q request, in
 		header[key] = values
 	}
 	dropHop(header)
+	for _, name := range target.dropAnswer {
+		header.Del(name)
+	}
 	w.WriteHeader(resp.StatusCode)
 	watch := q.codec.Observe(in.Stream)
 	flusher, _ := w.(http.Flusher)
@@ -110,7 +221,7 @@ func (g *Gate) passThrough(w http.ResponseWriter, r *http.Request, q request, in
 			break
 		}
 	}
-	acct.passed(nativeProvider[in.Kind], resp.StatusCode, watch.Final(), closed)
+	acct.passed(target.provider, resp.StatusCode, watch.Final(), closed)
 	return true, nil
 }
 
@@ -151,6 +262,10 @@ func transportReason(err error) string {
 	var urlErr *url.Error
 	if errors.As(err, &urlErr) {
 		err = urlErr.Err
+	}
+	var opErr *net.OpError
+	if errors.As(err, &opErr) {
+		err = opErr.Err
 	}
 	return strings.TrimRight(err.Error(), ".")
 }

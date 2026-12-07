@@ -79,3 +79,17 @@ func checkHeaders(provider string, headers map[string]string) error {
 	}
 	return nil
 }
+
+// PrivateHost says host, as typed, names this computer or a private
+// network.
+func PrivateHost(host string) bool { return privateHost(host) }
+
+// LoopbackHost says host, as typed, names this computer itself.
+func LoopbackHost(host string) bool {
+	host = strings.TrimSuffix(strings.ToLower(host), ".")
+	if host == "localhost" || strings.HasSuffix(host, ".localhost") {
+		return true
+	}
+	ip, err := netip.ParseAddr(host)
+	return err == nil && ip.Unmap().IsLoopback()
+}

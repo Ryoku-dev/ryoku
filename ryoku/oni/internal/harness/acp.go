@@ -1,136 +1,129 @@
 package harness
 
 import (
-	"bufio"
 	"context"
-	"encoding/json"
 	"errors"
 	"os"
 	"os/exec"
+	"slices"
 	"strings"
-	"syscall"
 	"time"
+
+	"ryoku/oni/internal/acp"
+	"ryoku/oni/wire"
 )
 
-// The picker reads a harness's real capabilities over the Agent Client
-// Protocol instead of scraping its config files. omp ships a native ACP server
-// (`omp acp`); a short initialize + session/new handshake returns the session's
-// configOptions: the model selector (every model the harness can actually use,
-// with friendly names), plus thinking, mode and speed selectors.
+// A harness that speaks the Agent Client Protocol runs as an ACP agent for
+// chats and asks, and reports its real model and thinking choices over it
+// instead of Oni scraping its config files. omp and hermes speak it
+// natively (`<command> acp`); Claude Code, Codex and pi need an adapter
+// program installed beside them, which Oni names but never fetches.
 
-// acpChoice is one value of a select config option.
-type acpChoice struct {
-	Value       string `json:"value"`
-	Name        string `json:"name"`
-	Description string `json:"description"`
+// adapters say what to install for each adapter program a seeded record
+// names.
+var adapters = map[string]string{
+	"claude-agent-acp": "Install claude-agent-acp (npm install -g @agentclientprotocol/claude-agent-acp) to run Claude Code over ACP.",
+	"codex-acp":        "Install codex-acp (npm install -g @agentclientprotocol/codex-acp) to run Codex over ACP.",
+	"pi-acp":           "Install pi-acp (npm install -g pi-acp) to run pi over ACP.",
 }
 
-// acpOption is one session config option as ACP reports it.
-type acpOption struct {
-	ID           string      `json:"id"`
-	Name         string      `json:"name"`
-	Category     string      `json:"category"`
-	Type         string      `json:"type"`
-	CurrentValue string      `json:"currentValue"`
-	Options      []acpChoice `json:"options"`
+// ACPLaunch is how to start a harness as an ACP agent.
+type ACPLaunch struct {
+	// Argv is the program, found on PATH, and its arguments.
+	Argv []string
+	// Env are NAME=value entries the agent gets beside the session's.
+	Env []string
+	// Names are variables the agent gets from the caller's environment.
+	Names []string
+}
+
+// ACPCommand is rec's ACP command line. It fails with what to install when
+// the ACP program is missing, and for a record that does not speak ACP.
+func ACPCommand(rec Record) (ACPLaunch, error) {
+	if !rec.SpeaksACP() {
+		return ACPLaunch{}, invalidf("%s does not speak the Agent Client Protocol; register it with its ACP command or arguments.", rec.Name)
+	}
+	program := strings.TrimSpace(rec.AcpCommand)
+	if program == "" {
+		program = rec.Command
+	}
+	path, err := exec.LookPath(program)
+	if err != nil {
+		if hint, ok := adapters[program]; ok {
+			return ACPLaunch{}, unavailablef("%s", hint)
+		}
+		return ACPLaunch{}, unavailablef("Install %s, or put it on PATH, to run %s over ACP.", program, rec.Name)
+	}
+	l := ACPLaunch{Argv: append([]string{path}, rec.AcpArgs...)}
+	for _, entry := range rec.AcpEnv {
+		if strings.Contains(entry, "=") {
+			l.Env = append(l.Env, entry)
+		} else {
+			l.Names = append(l.Names, entry)
+		}
+	}
+	switch rec.driverName() {
+	case DriverOmp:
+		// omp grants reads, writes and commands itself unless told to ask
+		// first; Oni's chat mode decides from there, so a mode change needs
+		// no restart.
+		if !slices.Contains(l.Argv, "--approval-mode") && !slices.ContainsFunc(l.Argv, func(a string) bool { return strings.HasPrefix(a, "--approval-mode=") }) {
+			l.Argv = append(l.Argv, "--approval-mode", "always-ask")
+		}
+	case DriverClaude:
+		if cli, err := exec.LookPath(rec.Command); err == nil {
+			l.Env = append(l.Env, "CLAUDE_CODE_EXECUTABLE="+cli)
+		}
+	case DriverCodex:
+		if cli, err := exec.LookPath(rec.Command); err == nil {
+			l.Env = append(l.Env, "CODEX_PATH="+cli)
+		}
+	}
+	return l, nil
+}
+
+// ACPState reports whether rec can run over ACP and, when it cannot, what
+// to do about it. A record that does not speak ACP is not ready and needs
+// no note.
+func ACPState(rec Record) (ready bool, note string) {
+	if !rec.SpeaksACP() {
+		return false, ""
+	}
+	if _, err := ACPCommand(rec); err != nil {
+		return false, err.Error()
+	}
+	return true, ""
 }
 
 var errACPNoConfig = errors.New("ACP session reported no configuration")
 
-// acpConfigOptions starts the harness's ACP server, completes initialization,
-// opens one session in cwd (the temporary folder by default) and returns its
-// configOptions. The whole process group goes when it returns; the picker
-// only reads what the harness offers.
-func acpConfigOptions(ctx context.Context, argv []string, cwd string) ([]acpOption, error) {
-	if cwd == "" {
-		cwd = os.TempDir()
-	}
+// acpConfigOptions starts the harness's ACP agent, completes
+// initialization, opens one session in the temporary folder and returns
+// its configOptions. The whole process group goes when it returns; the
+// picker only reads what the harness offers. A permission request, which a
+// fresh session should never send, is cancelled.
+func acpConfigOptions(ctx context.Context, l ACPLaunch) ([]acp.ConfigOption, error) {
 	ctx, cancel := context.WithTimeout(ctx, 15*time.Second)
 	defer cancel()
-	cmd := exec.CommandContext(ctx, argv[0], argv[1:]...)
-	killGroup(cmd)
-	in, err := cmd.StdinPipe()
+	cmd := exec.Command(l.Argv[0], l.Argv[1:]...)
+	cmd.Dir = os.TempDir()
+	cmd.Env = append(os.Environ(), l.Env...)
+	c, err := acp.Start(cmd, nil)
 	if err != nil {
 		return nil, err
 	}
-	out, err := cmd.StdoutPipe()
+	defer c.Close()
+	if _, err := c.Initialize(ctx); err != nil {
+		return nil, err
+	}
+	s, err := c.NewSession(ctx, os.TempDir())
 	if err != nil {
 		return nil, err
 	}
-	if err := cmd.Start(); err != nil {
-		return nil, err
-	}
-	defer func() {
-		_ = syscall.Kill(-cmd.Process.Pid, syscall.SIGKILL)
-		_ = cmd.Wait()
-	}()
-
-	send := func(id int, method string, params any) error {
-		body, err := json.Marshal(map[string]any{"jsonrpc": "2.0", "id": id, "method": method, "params": params})
-		if err != nil {
-			return err
-		}
-		_, err = in.Write(append(body, '\n'))
-		return err
-	}
-
-	// readFor scans until a response with this id arrives, skipping the
-	// notifications (session/update) that share the stream.
-	sc := bufio.NewScanner(out)
-	sc.Buffer(make([]byte, 256*1024), 8*1024*1024)
-	readFor := func(id int) (map[string]any, error) {
-		for sc.Scan() {
-			line := strings.TrimSpace(sc.Text())
-			if line == "" {
-				continue
-			}
-			var msg map[string]any
-			if json.Unmarshal([]byte(line), &msg) != nil {
-				continue
-			}
-			if rid, ok := msg["id"].(float64); ok && int(rid) == id {
-				if e, ok := msg["error"].(map[string]any); ok {
-					return nil, errors.New(asString(e["message"]))
-				}
-				res, _ := msg["result"].(map[string]any)
-				return res, nil
-			}
-		}
-		if err := sc.Err(); err != nil {
-			return nil, err
-		}
-		return nil, ctx.Err()
-	}
-
-	if err := send(0, "initialize", map[string]any{"protocolVersion": 1, "clientCapabilities": map[string]any{}}); err != nil {
-		return nil, err
-	}
-	if _, err := readFor(0); err != nil {
-		return nil, err
-	}
-	if err := send(1, "session/new", map[string]any{"cwd": cwd, "mcpServers": []any{}}); err != nil {
-		return nil, err
-	}
-	res, err := readFor(1)
-	if err != nil {
-		return nil, err
-	}
-	raw, err := json.Marshal(res["configOptions"])
-	if err != nil || string(raw) == "" || string(raw) == "null" {
+	if len(s.ConfigOptions) == 0 {
 		return nil, errACPNoConfig
 	}
-	var opts []acpOption
-	if json.Unmarshal(raw, &opts) != nil {
-		return nil, errACPNoConfig
-	}
-	return opts, nil
-}
-
-func asString(v any) string {
-	if s, ok := v.(string); ok {
-		return s
-	}
-	return "ACP request failed"
+	return s.ConfigOptions, nil
 }
 
 // acpProvider splits omp/pi's "provider/id" model value into its provider.
@@ -139,4 +132,43 @@ func acpProvider(value string) string {
 		return value[:i]
 	}
 	return ""
+}
+
+// acpModels reads the model and thinking selectors a harness reports over
+// ACP.
+func acpModels(ctx context.Context, rec Record) (ModelList, error) {
+	l, err := ACPCommand(rec)
+	if err != nil {
+		return ModelList{}, err
+	}
+	opts, err := acpConfigOptions(ctx, l)
+	if errors.Is(err, errACPNoConfig) {
+		return ModelList{}, unavailablef("%s reported no model choices over ACP.", rec.Name)
+	}
+	if err != nil {
+		return ModelList{}, unavailablef("Oni could not reach %s over ACP.", rec.Name)
+	}
+	list := ModelList{Source: SourceACP}
+	for _, o := range opts {
+		switch {
+		case o.Category == acp.CategoryModel || o.ID == "model":
+			for _, c := range o.Options {
+				list.Models = append(list.Models, wire.ModelOption{ID: c.Value, Name: c.Name, Provider: acpProvider(c.Value), Note: c.Description})
+			}
+		case o.Category == acp.CategoryThoughtLevel || o.ID == "thinking" || o.ID == "thought_level":
+			for _, c := range o.Options {
+				list.Thinking = append(list.Thinking, c.Value)
+			}
+		}
+	}
+	return list, nil
+}
+
+// listModels is a model list over ACP when the harness can give one, else
+// from its model command.
+func listModels(ctx context.Context, rec Record) (ModelList, error) {
+	if ready, _ := ACPState(rec); ready {
+		return acpModels(ctx, rec)
+	}
+	return commandModels(ctx, rec)
 }

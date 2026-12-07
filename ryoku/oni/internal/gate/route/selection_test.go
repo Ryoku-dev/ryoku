@@ -2,7 +2,6 @@ package route
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"net/http"
 	"strings"
@@ -60,7 +59,7 @@ func TestNoProviderSpeaksTheNeededProtocol(t *testing.T) {
 	if !errors.As(err, &refused) {
 		t.Fatalf("got %v", err)
 	}
-	want := "This request uses what only a provider speaking Anthropic Messages can honour, and none is available. Add a key for such a provider in Oni."
+	want := "This request uses what only a provider speaking Anthropic Messages can honour, and none is available. Add such a provider in Oni."
 	if refused.Reason != want {
 		t.Fatalf("reason %q, want %q", refused.Reason, want)
 	}
@@ -92,7 +91,7 @@ func TestAConversationKeepsItsModel(t *testing.T) {
 	if text, final := ask(t, r, hello(), plan); text != "other" || final.Reason != "kept for this conversation" {
 		t.Fatalf("second turn: %q, %q", text, final.Reason)
 	}
-	if text, final := ask(t, r, hello(), Plan{Conversation: "conv-2", Sticky: 30 * time.Minute}); text != "best" || final.Reason != "first in route auto" {
+	if text, final := ask(t, r, hello(), Plan{Conversation: "conv-2", Sticky: 30 * time.Minute}); text != "best" || final.Reason != helloReason {
 		t.Fatalf("another conversation: %q, %q", text, final.Reason)
 	}
 	c.Add(31 * time.Minute)
@@ -117,8 +116,9 @@ func TestReasonNamesTheRoute(t *testing.T) {
 		plan Plan
 		want string
 	}{
-		{hello(), Plan{Mode: Smart}, "first in route smart"},
-		{hello(), Plan{Mode: Fast}, "first in route fast"},
+		{hello(), Plan{Mode: Smart}, "strong: route smart (route); no strong model available, used standard"},
+		{hello(), Plan{Mode: Smart, Route: "smart"}, "strong: route smart (route); no strong model available, used standard"},
+		{hello(), Plan{Mode: Fast}, "light: route fast (route); no light model available, used standard"},
 		{hello(), Plan{Route: "work", Candidates: []string{"good/chat"}}, "first in route work"},
 		{light, Plan{}, "first for light work"},
 	} {
@@ -211,8 +211,8 @@ func TestListedModelsUnknownToolsAndPrices(t *testing.T) {
 	}
 }
 
-// A picture goes only to a model that reads pictures; when none in use can,
-// the refusal names the providers that could.
+// A picture goes only to a model that reads pictures; when none can, the
+// refusal says so.
 func TestPicturesGoOnlyToModelsThatSee(t *testing.T) {
 	blind := newUpstream(t, says("a guess"))
 	sighted := newUpstream(t, says("it says hello"))
@@ -231,7 +231,7 @@ func TestPicturesGoOnlyToModelsThatSee(t *testing.T) {
 
 	r, _ = newRouter(t, setup{providers: []catalog.Provider{free("blind", blind.URL, 100)}})
 	_, err = r.Stream(context.Background(), picture, Plan{})
-	if !errors.As(err, &refused) || !refused.NoVision || !strings.Contains(refused.Reason, "Anthropic") {
+	if !errors.As(err, &refused) || !refused.NoVision || refused.Reason != "None of the providers reads pictures." {
 		t.Fatalf("with no model in use that sees the router said %v", err)
 	}
 }
@@ -286,27 +286,6 @@ func TestARefusalSaysWhatKeptTheNearestModelOut(t *testing.T) {
 	}
 }
 
-// A provider that refuses optional schema keywords is sent tools without
-// them; others get the schema as it came.
-func TestPlainSchemaProvidersGetPlainTools(t *testing.T) {
-	strict := newUpstream(t, says("plain"))
-	lax := newUpstream(t, says("lax"))
-	cohere := free("strict", strict.URL, 100)
-	cohere.PlainSchemas = true
-	r, _ := newRouter(t, setup{providers: []catalog.Provider{cohere, free("lax", lax.URL, 100)}})
-	ask(t, r, withTool(hello()), Plan{Candidates: []string{"strict/chat"}, Strict: true})
-	ask(t, r, withTool(hello()), Plan{Candidates: []string{"lax/chat"}, Strict: true})
-	var plainSchema, laxSchema map[string]any
-	_ = json.Unmarshal(strict.last().Tools[0], &plainSchema)
-	_ = json.Unmarshal(lax.last().Tools[0], &laxSchema)
-	if _, kept := plainSchema["additionalProperties"]; kept || plainSchema["properties"] == nil {
-		t.Fatalf("the plain provider was sent %v", plainSchema)
-	}
-	if _, kept := laxSchema["additionalProperties"]; !kept {
-		t.Fatalf("the schema was changed for a provider that takes it: %v", laxSchema)
-	}
-}
-
 // The model list says which models a request could reach now and, as a
 // sentence, why the others cannot.
 func TestModelViewsSayWhyAModelIsUnavailable(t *testing.T) {
@@ -331,14 +310,10 @@ func TestModelViewsSayWhyAModelIsUnavailable(t *testing.T) {
 	if v := views["resting/chat"]; v.Available || v.Reason != "Resting until 13:00 UTC (rate limit)." || v.CooldownUntil == nil {
 		t.Fatalf("resting = %+v", v)
 	}
-	if v := views["openrouter/nvidia/nemotron-3.5-lightning:free"]; v.Available || v.Reason != "Its provider is turned off." {
-		t.Fatalf("a turned-off provider's model = %+v", v)
-	}
 }
 
 // The provider list shows what each provider's answers said of its
-// allowance, refilled once a window resets, its documented limits where no
-// live window covers them, and what Oni sent there today.
+// allowance, refilled once a window resets, and what Oni sent there today.
 func TestProviderViewsShowAllowanceAndUse(t *testing.T) {
 	now := time.Date(2026, 11, 10, 12, 0, 0, 0, time.UTC)
 	c := &clock{now: now}
@@ -369,9 +344,5 @@ func TestProviderViewsShowAllowanceAndUse(t *testing.T) {
 	c.Add(time.Minute)
 	if w := view().Limits.Windows[0]; *w.Remaining != 1000 || w.Reset != nil {
 		t.Fatalf("a window past its reset is not full again: %+v", w)
-	}
-	windows := limitWindows("groq", nil, now)
-	if len(windows) != 2 || windows[0].Source != ledger.FromDocumented || windows[1].Span != ledger.SpanDay {
-		t.Fatalf("groq's documented windows = %+v", windows)
 	}
 }

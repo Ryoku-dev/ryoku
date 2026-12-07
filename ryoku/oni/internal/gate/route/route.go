@@ -1,8 +1,9 @@
 // Package route picks the model that answers a Gate request and fails over
 // when it cannot: it filters the providers and models that can take the
-// request, orders them by the plan, asks each through the codec of the
-// protocol it speaks, and records every attempt in the ledger. It knows no
-// wire protocol itself.
+// request, decides the class of model the request needs (by rules that
+// always answer, refined by an optional decider), orders the candidates by
+// that class, asks each through the codec of the protocol it speaks, and
+// records every attempt in the ledger. It knows no wire protocol itself.
 package route
 
 import (
@@ -50,16 +51,21 @@ type Options struct {
 	Now func() time.Time
 }
 
-// Mode is how an automatic order ranks hosted models.
+// Mode is how an automatic order picks the class of model.
 type Mode int
 
 const (
-	// Auto ranks by quality, then by measured latency.
+	// Auto decides the class each user turn needs, by the rules and the
+	// decider, and keeps it for the turn's tool-loop steps.
 	Auto Mode = iota
-	// Fast ranks by measured time to first token, then by speed.
+	// Fast asks for a light model, the quickest by measured time to first
+	// token.
 	Fast
-	// Smart ranks by quality alone.
+	// Smart asks for a strong model.
 	Smart
+	// Local keeps the person's order of local servers, then the largest
+	// model, as the local route always has.
+	Local
 )
 
 func (m Mode) String() string {
@@ -68,6 +74,8 @@ func (m Mode) String() string {
 		return "fast"
 	case Smart:
 		return "smart"
+	case Local:
+		return "local"
 	}
 	return "auto"
 }
@@ -94,6 +102,13 @@ type Plan struct {
 	// Protocol, when set, limits the candidates to providers speaking it:
 	// the request carries what only that protocol can honour.
 	Protocol proto.Kind
+	// TestTools is a tools test of the one model a strict plan names: it is
+	// sent the tools whatever is known of it.
+	TestTools bool
+	// Requested is the model name the client asked for when its mapping led
+	// to this route: a harness's own class (haiku, opus) is a hint the
+	// rules follow.
+	Requested string
 }
 
 // Router routes requests.
@@ -103,8 +118,8 @@ type Router struct {
 	mu    sync.RWMutex
 	table *catalog.Table
 
-	sticky  stickiness
-	reading reading
+	sticky   stickiness
+	deciding deciding
 }
 
 // New makes a Router.

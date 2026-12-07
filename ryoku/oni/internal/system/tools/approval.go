@@ -32,6 +32,10 @@ type Ask struct {
 	Risk      string // high when the program's name looks risky; a hint, not a verdict
 	Key       string // stable hash of class and exact arguments, for session grants
 	Requester wire.Requester
+	// Explicit asks the person every time, even with full access on or a
+	// grant in place, and offers only once or deny. It is how a blocked
+	// system shortcut is let through: never by a flag the asker sets.
+	Explicit bool
 }
 
 // Risk levels an Ask carries.
@@ -110,53 +114,13 @@ func approvalFor(argv []string, cwd string, shielded bool) (Ask, bool) {
 			return Ask{}, false
 		}
 	case "browser":
-		if argv[1] != "open" {
-			return Ask{}, false
-		}
-		ask.Class, ask.Title = wire.ClassBrowser, "Oni wants to open a web page."
+		// browserTool asks itself: once per site for Oni's own browser,
+		// and for each exact request to show a page in the person's browser.
+		return Ask{}, false
 	case "desktop":
-		if argv[1] == "tree" {
-			// Accessible names of labels, rows, cells and tabs are the text on
-			// screen, so reading a tree is reading the window. One answer
-			// covers every window of that application, whatever the path.
-			app := "an app"
-			if len(argv) > 3 {
-				app = argv[3]
-			}
-			ask.Class = wire.ClassScreenshot
-			ask.Title = "Oni wants to read what is on screen in " + escapeControl(app) + "."
-			ask.Detail = append(ask.Detail, "The text may be sent to the model.")
-			ask.Key = approvalKey(ask.Class, []string{"desktop tree", app})
-			return ask, true
-		}
-		if !desktopActionMutates(argv[1:]) {
-			return Ask{}, false
-		}
-		ask.Class = wire.ClassInput
-		switch argv[1] {
-		case "screenshot":
-			ask.Class, ask.Title = wire.ClassScreenshot, "Oni wants to take a picture of the whole screen."
-			ask.Detail = append(ask.Detail, "The picture may be sent to the model.")
-		case "type":
-			ask.Title = "Oni wants to type text."
-			ask.Detail = append(ask.Detail, "The text goes to the window that has focus.")
-		case "key":
-			ask.Title = "Oni wants to press a key."
-			ask.Detail = append(ask.Detail, "The key goes to the window that has focus.")
-		case "move":
-			ask.Title = "Oni wants to move the pointer."
-		case "click":
-			ask.Title = "Oni wants to click."
-			ask.Detail = append(ask.Detail, "The click lands wherever the pointer is.")
-		case "scroll":
-			ask.Title = "Oni wants to scroll."
-		case "action":
-			ask.Title = "Oni wants to use a control in an app."
-		case "text":
-			ask.Title = "Oni wants to replace the text in a field of an app."
-		default:
-			ask.Title = "Oni wants to control the desktop."
-		}
+		return desktopApprovalFor(argv[1:])
+	case "plan":
+		return planApprovalFor(argv[1:])
 	default:
 		return Ask{}, false
 	}

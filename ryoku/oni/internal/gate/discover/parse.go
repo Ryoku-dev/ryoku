@@ -13,11 +13,8 @@ import (
 )
 
 const (
-	shapeOpenAI     = catalog.ShapeOpenAI
-	shapeAnthropic  = catalog.ShapeAnthropic
-	shapeCloudflare = catalog.ShapeCloudflare
-	shapeCohere     = catalog.ShapeCohere
-	shapeGitHub     = catalog.ShapeGitHub
+	shapeOpenAI    = catalog.ShapeOpenAI
+	shapeAnthropic = catalog.ShapeAnthropic
 )
 
 // listedModel is one chat model as a provider's own listing describes it.
@@ -75,12 +72,6 @@ func parseListing(ctx context.Context, shape string, body []byte, page *url.URL,
 		err = parseOpenAIListing(ctx, body, s)
 	case shapeAnthropic:
 		next, err = parseAnthropicListing(body, page, s)
-	case shapeCloudflare:
-		next, err = parseCloudflareListing(body, page, s)
-	case shapeCohere:
-		next, err = parseCohereListing(body, page, s)
-	case shapeGitHub:
-		err = parseGitHubListing(body, s)
 	default:
 		err = fmt.Errorf("unknown listing shape %q", shape)
 	}
@@ -444,110 +435,6 @@ func parseAnthropicListing(body []byte, page *url.URL, s *set) (*url.URL, error)
 		return nil, nil
 	}
 	return withQuery(page, "after_id", listing.LastID), nil
-}
-
-// parseCloudflareListing reads accounts/{id}/ai/models/search, where a
-// model's id is its name and what it can do is a list of properties.
-func parseCloudflareListing(body []byte, page *url.URL, s *set) (*url.URL, error) {
-	var listing struct {
-		Result []struct {
-			Name       string                `json:"name"`
-			Task       struct{ Name string } `json:"task"`
-			Properties []struct {
-				ID    string `json:"property_id"`
-				Value any    `json:"value"`
-			} `json:"properties"`
-		} `json:"result"`
-		Info struct {
-			Page    int `json:"page"`
-			PerPage int `json:"per_page"`
-			Total   int `json:"total_count"`
-		} `json:"result_info"`
-	}
-	if err := json.Unmarshal(body, &listing); err != nil {
-		return nil, fmt.Errorf("read model listing: %w", err)
-	}
-	for _, entry := range listing.Result {
-		if entry.Name == "" || (entry.Task.Name != "" && entry.Task.Name != "Text Generation") {
-			continue
-		}
-		m := listedModel{ID: entry.Name}
-		for _, property := range entry.Properties {
-			value := fmt.Sprint(property.Value)
-			switch property.ID {
-			case "context_window", "max_input_tokens":
-				m.Context, _ = strconv.Atoi(value)
-			case "function_calling":
-				m.ToolsKnown, m.Tools = true, value == "true"
-			case "reasoning":
-				m.Reasoning = value == "true"
-			case "vision":
-				m.Vision = value == "true"
-			}
-		}
-		s.add(m)
-	}
-	if listing.Info.PerPage == 0 || listing.Info.Page*listing.Info.PerPage >= listing.Info.Total {
-		return nil, nil
-	}
-	return withQuery(page, "page", strconv.Itoa(listing.Info.Page+1)), nil
-}
-
-// parseCohereListing reads Cohere's own GET /v1/models?endpoint=chat.
-func parseCohereListing(body []byte, page *url.URL, s *set) (*url.URL, error) {
-	var listing struct {
-		Models []struct {
-			Name          string   `json:"name"`
-			Endpoints     []string `json:"endpoints"`
-			ContextLength float64  `json:"context_length"`
-			Features      []string `json:"features"`
-		} `json:"models"`
-		NextPageToken string `json:"next_page_token"`
-	}
-	if err := json.Unmarshal(body, &listing); err != nil {
-		return nil, fmt.Errorf("read model listing: %w", err)
-	}
-	for _, entry := range listing.Models {
-		if entry.Name == "" || !slices.Contains(entry.Endpoints, "chat") {
-			continue
-		}
-		m := listedModel{ID: entry.Name, Context: int(entry.ContextLength), ToolsKnown: true}
-		m.Tools = slices.ContainsFunc(entry.Features, func(f string) bool { return strings.Contains(f, "tool") })
-		m.Vision = slices.Contains(entry.Features, "vision")
-		s.add(m)
-	}
-	if listing.NextPageToken == "" {
-		return nil, nil
-	}
-	return withQuery(page, "page_token", listing.NextPageToken), nil
-}
-
-// parseGitHubListing reads the GitHub Models catalogue, a bare array.
-func parseGitHubListing(body []byte, s *set) error {
-	var listing []struct {
-		ID           string   `json:"id"`
-		Name         string   `json:"name"`
-		Input        []string `json:"supported_input_modalities"`
-		Output       []string `json:"supported_output_modalities"`
-		Capabilities []string `json:"capabilities"`
-		Limits       struct {
-			Input int `json:"max_input_tokens"`
-		} `json:"limits"`
-	}
-	if err := json.Unmarshal(body, &listing); err != nil {
-		return fmt.Errorf("read model listing: %w", err)
-	}
-	for _, entry := range listing {
-		if entry.ID == "" || !takesText(entry.Input) || len(entry.Output) == 0 || !takesText(entry.Output) || !chatID(entry.ID) {
-			continue
-		}
-		s.add(listedModel{
-			ID: entry.ID, Name: entry.Name, Context: entry.Limits.Input,
-			Tools: slices.Contains(entry.Capabilities, "tool-calling"), ToolsKnown: true,
-			Vision: hasModality(entry.Input, "image"), Reasoning: slices.Contains(entry.Capabilities, "reasoning"),
-		})
-	}
-	return nil
 }
 
 func withQuery(page *url.URL, key, value string) *url.URL {

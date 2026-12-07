@@ -224,10 +224,12 @@ func (c *clock) Add(d time.Duration) {
 	c.mu.Unlock()
 }
 
-// free is a keyless free provider with one chat model.
-func free(id, baseURL string, quality int) catalog.Provider {
-	return catalog.Provider{ID: id, Name: id, Tier: catalog.TierFree, Auth: catalog.AuthNone, BaseURL: baseURL,
-		Models: []catalog.Model{{ID: "chat", Name: id + " chat", Context: 128000, Tools: true, QualityRank: quality, SpeedRank: quality}}}
+// free is a keyless free provider with one standard chat model. rank
+// orders providers a test treats alike, highest first: within a class the
+// router keeps the table's order, which is by name, so the name carries it.
+func free(id, baseURL string, rank int) catalog.Provider {
+	return catalog.Provider{ID: id, Name: fmt.Sprintf("%03d %s", 1000-rank, id), Tier: catalog.TierFree, Auth: catalog.AuthNone, BaseURL: baseURL,
+		Models: []catalog.Model{{ID: "chat", Name: id + " chat", Context: 128000, Tools: true}}}
 }
 
 type setup struct {
@@ -238,23 +240,20 @@ type setup struct {
 	codecs    []proto.Kind
 	// discover reads the providers' own listings
 	discover bool
-	// enable turns on these built-in providers too
-	enable []string
 }
 
-// newRouter routes over only the given providers: the built-in ones are
-// turned off.
+// newRouter routes over only the given providers.
 func newRouter(t *testing.T, s setup) (*Router, *ledger.DB) {
 	t.Helper()
 	for i := range s.providers {
 		// the test servers listen on this computer
 		s.providers[i].AllowPrivate = true
 	}
-	table, err := catalog.Merge(s.providers)
+	table, err := catalog.Build(s.providers)
 	if err != nil {
 		t.Fatal(err)
 	}
-	ids := append([]string(nil), s.enable...)
+	var ids []string
 	for _, p := range s.providers {
 		ids = append(ids, p.ID)
 	}
@@ -288,7 +287,7 @@ func newRouter(t *testing.T, s setup) (*Router, *ledger.DB) {
 	r, err := New(Options{
 		Catalog: table, Ledger: db, Codecs: codecs, Doer: s.doer, Now: s.now, Discover: lister, KeyState: keyState,
 		Disabled: func(id string) bool {
-			return !slices.Contains(ids, id) && id != catalog.LlamaCpp && id != catalog.OllamaLocal
+			return !slices.Contains(ids, id) && !catalog.LocalID(id)
 		},
 	})
 	if err != nil {
@@ -296,6 +295,10 @@ func newRouter(t *testing.T, s setup) (*Router, *ledger.DB) {
 	}
 	return r, db
 }
+
+// helloReason is why a standard model answers hello(): the rules ask for a
+// light one, and none is in the test's table.
+const helloReason = "light: a short chat (rules); no light model available, used standard"
 
 func hello() llm.Request {
 	return llm.Request{Messages: []llm.Message{{Role: llm.RoleUser, Content: "hello"}}}

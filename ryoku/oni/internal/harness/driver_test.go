@@ -114,6 +114,19 @@ func TestSessionPointsOneRunAtTheGate(t *testing.T) {
 	if !strings.Contains(joined, `model_provider="oni"`) || !strings.Contains(joined, `base_url = "http://127.0.0.1:4102/s/oni-SESSION/v1"`) || !strings.Contains(joined, `wire_api = "responses"`) || !strings.Contains(joined, `model="oni/fast"`) {
 		t.Errorf("codex session args %q", args)
 	}
+	if strings.Contains(joined, "requires_openai_auth") {
+		t.Errorf("codex asks for its own sign-in with pass-through off: %q", args)
+	}
+	g.Passthrough = true
+	joined = strings.Join(codexDriver{}.SessionArgs(builtin(t, "codex"), g), " ")
+	if !strings.Contains(joined, "requires_openai_auth = true") || !strings.Contains(joined, `base_url = "http://127.0.0.1:4102/s/oni-SESSION/v1"`) || !strings.Contains(joined, `name = "Oni"`) {
+		t.Errorf("codex session args with pass-through %q", joined)
+	}
+	for _, never := range []string{`name = "OpenAI"`, "env_key", "experimental_bearer_token", "chatgpt_base_url", "openai_base_url", "supports_websockets"} {
+		if strings.Contains(joined, never) {
+			t.Errorf("codex session args carry %s: %q", never, joined)
+		}
+	}
 }
 
 func TestUnknownDriverBehavesAsGeneric(t *testing.T) {
