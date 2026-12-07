@@ -1,4 +1,4 @@
-package teamsui
+package widgets
 
 import (
 	"image"
@@ -16,7 +16,7 @@ import (
 	"ryoku/oni/app/internal/app/look"
 )
 
-// a team's tokens this month against its limit: the library's meter, a blade in Lithic and a
+// a bot's tokens this month against its limit: the library's meter, a blade in Lithic and a
 // round bar elsewhere, in the attention mineral from the share it warns at, a tick where the
 // warning falls, the numbers under it
 func MonthMeter(th *look.Theme, used, limit int64, warn int) layout.Widget {
@@ -49,7 +49,7 @@ func MonthMeter(th *look.Theme, used, limit int64, warn int) layout.Widget {
 	}
 }
 
-// the team's own warning share can differ from the library's general 90% alert
+// the bot's own warning share can differ from the library's general 90% alert
 func budgetMeter(gtx layout.Context, th *look.Theme, share float32, ink color.NRGBA) layout.Dimensions {
 	height := max(1, gtx.Dp(unit.Dp(tokens.SizeBladeTrack)))
 	size := gtx.Constraints.Constrain(image.Pt(gtx.Constraints.Max.X, height))

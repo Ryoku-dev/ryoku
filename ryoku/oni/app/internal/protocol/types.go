@@ -907,14 +907,9 @@ const (
 	// grievances, each shown while its feature is on.
 	TabLearning = "learning"
 
-	// Teams mode
-	TabInbox    = "inbox"
-	TabTeams    = "teams"
-	TabDreams   = "dreams"
-	TabWork     = "work"
-	TabRoutines = "routines"
-	// TabActivity is the teams' Ledger.
-	TabActivity = "ledger"
+	// TabInbox is the Inbox; TabWork is the Work place, its projects.
+	TabInbox = "inbox"
+	TabWork  = "work"
 )
 
 // UIOpenParams asks a running app to show a session or tab. It is also the

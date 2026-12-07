@@ -1,4 +1,4 @@
-package teamsui
+package widgets
 
 import (
 	"slices"
@@ -95,7 +95,7 @@ func (l *PathList) Layout(gtx layout.Context, e *env.Env, list []string) layout.
 	return layout.Flex{Axis: layout.Vertical}.Layout(gtx, children...)
 }
 
-// sandbox groups share names across team and global settings
+// sandbox groups share names across bot and global settings
 func HiddenKindName(kind string) string {
 	switch kind {
 	case protocol.HiddenGit:

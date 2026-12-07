@@ -867,3 +867,70 @@ func init() {
 		return wire.BotTaskClearResult{Removed: removed}, nil
 	})
 }
+
+// validBotSettings checks a full replace of what every bot shares.
+func validBotSettings(s wire.BotSettings) error {
+	switch {
+	case s.MaxRunning < 1 || s.MaxRunning > wire.BotMaxRunningMax:
+		return invalid("Bots work 1 to %d runs at once.", wire.BotMaxRunningMax)
+	case s.KeepDays < 0 || s.KeepDays > wire.BotKeepDaysMax:
+		return invalid("Ended runs are kept 1 to %d days, or by count.", wire.BotKeepDaysMax)
+	case len(s.Hidden) > wire.BotHiddenMax:
+		return invalid("At most %d paths are hidden from every bot.", wire.BotHiddenMax)
+	case s.Defaults.Mode != "read-only" && s.Defaults.Mode != "ask" && s.Defaults.Mode != "auto":
+		return invalid("A new bot's unattended runs are read-only, ask or auto.")
+	case s.Defaults.Notify != wire.BotNotifyAll && s.Defaults.Notify != wire.BotNotifyNeeds && s.Defaults.Notify != wire.BotNotifyNone:
+		return invalid("A new bot notifies all, needs or none.")
+	case s.Defaults.MonthTokens < 0:
+		return invalid("A new bot's monthly tokens are 0 for no limit, or more.")
+	case s.Defaults.WarnPercent < 1 || s.Defaults.WarnPercent > 100:
+		return invalid("A new bot's budget warns at 1 to 100 percent.")
+	case s.Defaults.ApprovalHours < 1 || s.Defaults.ApprovalHours > 168:
+		return invalid("A new bot's questions wait 1 to 168 hours.")
+	}
+	for _, path := range s.Hidden {
+		if !strings.HasPrefix(path, "~/") && !filepath.IsAbs(path) {
+			return invalid("A hidden path starts with ~/ or /: %s", path)
+		}
+	}
+	return nil
+}
+
+func init() {
+	quick(wire.OpBotSettings, func(c *call) (any, error) {
+		if _, err := args[wire.Empty](c); err != nil {
+			return nil, err
+		}
+		s := c.d.bots().settings
+		s.Hidden = slices.Clone(s.Hidden)
+		return s, nil
+	})
+	quick(wire.OpBotSettingsSet, func(c *call) (any, error) {
+		a, err := args[wire.BotSettings](c)
+		if err != nil {
+			return nil, err
+		}
+		if a.Hidden == nil {
+			a.Hidden = []string{}
+		}
+		if err := validBotSettings(a); err != nil {
+			return nil, err
+		}
+		d, b := c.d, c.d.bots()
+		if a.Paused && !b.settings.Paused {
+			// pausing every bot stops the runs going and the ones queued
+			now := d.now()
+			for i := range b.runs {
+				r := &b.runs[i]
+				if r.Status == wire.BotRunRunning || r.Status == wire.BotRunQueued {
+					r.Status, r.Reason, r.Ended = wire.BotRunStopped, "You paused every bot.", now
+					r.Duration = now.Sub(r.Started).Milliseconds()
+				}
+			}
+		}
+		a.Hidden = slices.Clone(a.Hidden)
+		b.settings = a
+		d.changedBots("")
+		return a, nil
+	})
+}

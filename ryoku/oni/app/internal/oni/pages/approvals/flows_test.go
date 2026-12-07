@@ -277,7 +277,7 @@ func TestAFirstRunHasNothingWaitingNothingGrantedAndEveryClassAsking(t *testing.
 	}
 	s.await("the rules and grants are read", func() bool { return s.page.rules.loaded && s.page.grants.loaded })
 	s.frame()
-	for name, want := range map[string]string{"Waiting now": "0", "Rules": "5 ask, 0 allow", "Standing grants": "0"} {
+	for name, want := range map[string]string{"Waiting now": "0", "Rules": strconv.Itoa(len(classes)) + " ask, 0 allow", "Standing grants": "0"} {
 		if got := s.said(name); got != want {
 			t.Errorf("the index says %q for %s, want %q", got, name, want)
 		}
@@ -435,7 +435,7 @@ func TestANarrowPaneTurnsTheIndexIntoTabs(t *testing.T) {
 
 func TestARuleChangesByPointerAndByKeyboard(t *testing.T) {
 	s := newStage(t, stageOptions{route: "rules"})
-	if got := s.said("Rules"); got != "4 ask, 1 allow" {
+	if got := s.said("Rules"); got != strconv.Itoa(len(classes)-1)+" ask, 1 allow" {
 		t.Fatalf("the index says %q", got)
 	}
 	s.clickBeside("Browser", "Allow", semantic.Button)
@@ -443,7 +443,7 @@ func TestARuleChangesByPointerAndByKeyboard(t *testing.T) {
 	if s.daemonRules()[wire.ClassBrowser] != wire.ModeAllow {
 		t.Fatal("the daemon still asks for the browser")
 	}
-	if got := s.said("Rules"); got != "3 ask, 2 allow" {
+	if got := s.said("Rules"); got != strconv.Itoa(len(classes)-2)+" ask, 2 allow" {
 		t.Errorf("the index says %q after the change", got)
 	}
 	apps := &s.page.rules.rules[0].choice

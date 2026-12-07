@@ -168,6 +168,8 @@ func className(class string) string {
 		return i18n.T("Typing and clicking")
 	case wire.ClassScreenshot:
 		return i18n.T("Screenshots")
+	case wire.ClassChat:
+		return i18n.T("Child chats an agent opens")
 	}
 	return class
 }
@@ -185,6 +187,8 @@ func classCovers(class string) string {
 		return i18n.T("Desktop use: type, press keys, move the pointer, click, scroll and use controls in apps, alone or as a plan. System shortcuts always ask.")
 	case wire.ClassScreenshot:
 		return i18n.T("Desktop use: look at the screen, as pictures and as the text of windows. Window contents ask once for each app in a session.")
+	case wire.ClassChat:
+		return i18n.T("Start a new chat of its own on a harness, to hand it part of the work. The child chat asks for its own tools as any chat does.")
 	}
 	return ""
 }

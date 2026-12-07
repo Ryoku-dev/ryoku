@@ -1,4 +1,4 @@
-package teamsui
+package widgets
 
 import (
 	"image"

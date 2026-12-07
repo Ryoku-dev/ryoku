@@ -242,9 +242,9 @@ func (s *uiShell) commands(e *env.Env) []paletteAction {
 	}
 	// the first four are what an empty search offers, so the commands of where the reader is lead
 	if placeOf(s.router.Current()) == placeBots {
-		return slices.Concat(s.botsCommands(), ryoni, shared)
+		return slices.Concat(s.botsCommands(e), ryoni, shared)
 	}
-	return slices.Concat(ryoni, s.botsCommands(), shared)
+	return slices.Concat(ryoni, s.botsCommands(e), shared)
 }
 
 func (s *uiShell) recentPlaces(e *env.Env) []paletteAction {

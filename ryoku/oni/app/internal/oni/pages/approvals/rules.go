@@ -18,7 +18,7 @@ import (
 )
 
 // classes are the tool classes in the order the page lists them.
-var classes = [...]string{wire.ClassApps, wire.ClassBrowser, wire.ClassExec, wire.ClassInput, wire.ClassScreenshot}
+var classes = [...]string{wire.ClassApps, wire.ClassBrowser, wire.ClassExec, wire.ClassInput, wire.ClassScreenshot, wire.ClassChat}
 
 // rule is one tool class with its two-way choice.
 type rule struct {

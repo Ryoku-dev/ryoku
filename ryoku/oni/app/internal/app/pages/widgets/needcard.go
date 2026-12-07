@@ -1,4 +1,4 @@
-package teamsui
+package widgets
 
 import (
 	"image"
@@ -42,7 +42,7 @@ type needCard struct {
 	approve, always, deny kit.Plaque
 	note                  kit.TextField
 	more                  kit.Plaque
-	team                  kit.Click
+	source                kit.Click
 	// the whole text is shown
 	all bool
 	// a suggestion's text is being edited before it is kept
@@ -188,17 +188,17 @@ func claimRow(th *look.Theme, tone palette.Tone, word, ago string) layout.Widget
 	}
 }
 
-// where a suggestion came from: a team's suggestions now live with the bots
+// where a suggestion came from: suggestions a bot made live with the bots
 func (c *NeedCards) layoutWhere(gtx layout.Context, e *env.Env, card *needCard, source protocol.MemorySource) layout.Dimensions {
 	th := e.Theme
-	if card.team.Clicked(gtx) && e.NavigateBots != nil {
+	if card.source.Clicked(gtx) && e.NavigateBots != nil {
 		e.NavigateBots(env.BotsPlace{Tab: env.TabBots})
 	}
 	title := source.Title
 	if title == "" {
 		title = i18n.T("Bots")
 	}
-	return look.Link(gtx, th, &card.team, title)
+	return look.Link(gtx, th, &card.source, title)
 }
 
 // what the user answered, folded to one line on the slab the card stood on

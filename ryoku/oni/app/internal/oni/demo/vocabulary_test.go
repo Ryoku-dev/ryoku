@@ -32,7 +32,7 @@ type vocabulary struct {
 
 var (
 	verdicts = []string{wire.VerdictOnce, wire.VerdictSession, wire.VerdictAlways, wire.VerdictDeny}
-	classes  = []string{wire.ClassApps, wire.ClassBrowser, wire.ClassExec, wire.ClassInput, wire.ClassScreenshot}
+	classes  = []string{wire.ClassApps, wire.ClassBrowser, wire.ClassChat, wire.ClassExec, wire.ClassInput, wire.ClassScreenshot}
 	tiers    = []string{"free", "credits", "paid", "local"}
 	speaks   = []string{"chat", "anthropic", "responses"}
 	// what a Kura event says came of a use, and how the person or Kura decided it

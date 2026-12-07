@@ -14,7 +14,7 @@ import (
 
 	"ryoku/oni/app/internal/app/env"
 	"ryoku/oni/app/internal/app/look"
-	"ryoku/oni/app/internal/app/pages/teamsui"
+	"ryoku/oni/app/internal/app/pages/widgets"
 	"ryoku/oni/app/internal/paths"
 	"ryoku/oni/wire"
 )
@@ -44,15 +44,15 @@ type settings struct {
 	filledFrom, filledBot string
 
 	harness, model         look.Select
-	harnessHeld, modelHeld teamsui.Held[string]
+	harnessHeld, modelHeld widgets.Held[string]
 	mode, notify           kit.Segmented
-	modeHeld, notifyHeld   teamsui.Held[string]
+	modeHeld, notifyHeld   widgets.Held[string]
 
 	folder      env.PathField
 	addFolder   kit.Plaque
 	writes      map[string]*kit.Toggle
 	dropFolders map[string]*kit.IconPlaque
-	hidden      teamsui.PathList
+	hidden      widgets.PathList
 
 	tools map[string]*kit.Segmented
 
@@ -72,8 +72,8 @@ type settings struct {
 	quietFrom      look.Select
 	quietTo        look.Select
 	approvalHours  kit.Stepper
-	approvalsHeld  teamsui.Held[int]
-	limit          teamsui.TokenStepper
+	approvalsHeld  widgets.Held[int]
+	limit          widgets.TokenStepper
 	capped         kit.Toggle
 	turns, minutes kit.Stepper
 	// warn is the share of the cap where its Inbox card says so; running
@@ -749,9 +749,9 @@ func (st *settings) limitsGroup(gtx layout.Context, e *env.Env, bot wire.Bot, us
 	if st.minutes.Value == 0 {
 		minutes = i18n.T("No time limit: a run works until it reports or runs out of turns.")
 	}
-	tokens := i18n.Tf("%s used this month. It pauses itself at the cap.", teamsui.Tokens(used))
+	tokens := i18n.Tf("%s used this month. It pauses itself at the cap.", widgets.Tokens(used))
 	if !st.capped.Value {
-		tokens = i18n.Tf("%s used this month, with no cap.", teamsui.Tokens(used))
+		tokens = i18n.Tf("%s used this month, with no cap.", widgets.Tokens(used))
 	}
 	rows := []look.Setting{
 		{Title: i18n.T("Tokens a month"), Detail: tokens, Control: func(gtx layout.Context) layout.Dimensions {

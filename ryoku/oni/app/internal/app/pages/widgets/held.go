@@ -1,4 +1,4 @@
-package teamsui
+package widgets
 
 // a change sent to the daemon shows at once and holds until the daemon's
 // state agrees, so a control never snaps back mid-call

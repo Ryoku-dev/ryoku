@@ -29,6 +29,7 @@ const (
 	sectionAppearance = iota
 	sectionChats
 	sectionWork
+	sectionBots
 	sectionMemory
 	sectionSkills
 	sectionSearch
@@ -66,6 +67,7 @@ type Page struct {
 	changed  changes
 
 	features featuresPanel
+	bots     botsPanel
 
 	askModel env.ModelForm
 	// the model the form was last filled from, so a pick stands until the daemon has it
@@ -153,6 +155,7 @@ func sections() [sectionCount]section {
 		{"appearance", i18n.T("Appearance"), look.Icon.Show},
 		{"chats", i18n.T("Chats"), look.Icon.Ask},
 		{"work", i18n.T("Work"), look.Icon.FolderOpen},
+		{"bots", i18n.T("Bots"), look.Icon.Agents},
 		{"memory", i18n.T("Memory"), look.Icon.Memory},
 		{"skills", i18n.T("Skills"), look.Icon.Skills},
 		{"search", i18n.T("Search"), look.Icon.Index},

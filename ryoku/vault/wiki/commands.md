@@ -202,6 +202,7 @@ rules allow it.
 | `ryoni tool desktop click\|move --app A (--element N\|--x X --y Y)`, `scroll`, `action --element N --name ACTION`, `set-value --element N -- VALUE`, `type`, `paste`, `key CHORD`, `screenshot [--app A [--annotate]]` | **Mutates or captures the desktop:** prefix each with `ryoni tool desktop`; each asks first. Prefer element actions; the pointer and keys reach only the focused window (`--focus` brings it forward). A blocked system shortcut (lock, alt+F4, ctrl+q, text consoles) asks every time. Password managers are refused. |
 | `ryoni tool plan < plan.json` | **Mutates the desktop:** run up to 32 typed steps (state, wait, click, move, action, set_value, type, paste, key, scroll, screenshot) after one approval; it stops at the first failed step, missed `expect` or two unchanged steps. |
 | `ryoni tool exec <program> [args...]` | **Starts a process:** run a program as the user; asks first unless full access is on. |
+| `ryoni tool chat new [--title T] [--harness H] [--mode read-only\|ask\|auto] -- <task>`, `list`, `read <id> [--since SEQ] [--limit N]`, `send <child> -- <text>`, `wait <child> [--timeout S]`, `stop <child>` | **Starts a chat:** only from a harness running in an Oni chat. `new` asks first (class `chat`) and starts a child chat that gets only the task, in a mode no wider than the parent's; its questions come to the person. `read` reaches only the chat itself, its parent, its children and the chats the person linked into it. |
 
 ## Settings backend (`ryoku-hub`)
 
@@ -290,13 +291,19 @@ printed: `http`, `run` and `fill` use an item without showing it.
 | `ryoni on`, `ryoni off` | **Mutates:** switch Oni on or off in `shell.json`. |
 | `ryoni app [page]` | **Starts a process:** open the Oni app. |
 | `ryoni action` | **Starts a process:** run a desktop action such as translate or rewrite on the selected harness. |
-| `ryoni chat new [--agent] [--harness=ID] [--cwd=DIR] [--mode=read-only\|ask\|auto] [--temporary]` | **Starts a process:** start a chat `onid` hosts on a harness over ACP. `ryoni chat send <id> <message...>` sends a message and prints the turn as JSON lines; `log`, `list`, `stop`, `cancel`, `delete`, `mode` and `model` follow the same prefix. Its permission questions are approvals only the person answers. |
+| `ryoni chat new [--agent] [--harness=ID] [--cwd=DIR] [--mode=read-only\|ask\|auto] [--temporary]` | **Starts a process:** start a chat `onid` hosts on a harness over ACP. `ryoni chat send <id> [--link=CHAT]... <message...>` sends a message, with a short summary of each linked chat (at most three) before it, and prints the turn as JSON lines; `log`, `list`, `stop`, `cancel`, `delete`, `mode` and `model` follow the same prefix. `ryoni chat fork <id> [--seq=N] [--mode=auto\|exact\|recap] [--title=T] [--cwd=DIR]` **starts a process:** copy a chat up to a finished turn into a new chat. Its permission questions are approvals only the person answers. |
+| `ryoni work projects\|add\|forget\|checkouts <project>\|status\|diff <file>\|log\|branches` | Read the person's Git projects, their checkouts, changed files, one file's diff, commits and branches. `add [folder]` and `forget <project>` change the project list only; no file is touched. |
+| `ryoni work new <project> <name> [--mode=new-branch\|existing-branch\|detached] [--branch=B] [--base=REF] [--copy-env]`, `ryoni work remove <folder> [--force]`, `ryoni work switch <branch> [--path=FOLDER] [--create]` | **Mutates a repository:** add or remove a worktree under Oni's data folder, or switch a checkout's branch. A removal keeps the branch; a chat working in the checkout, or changes git would overwrite, refuse it. Commit, push and pull are not offered. Not for a harness: only the person's own `ryoni` may call these. |
+| `ryoni bot list\|show <bot>\|templates\|runs\|run <bot> <run>\|schedules\|inbox\|grants <bot>\|tasks <bot>` | Inspect the person's bots: their runs, schedules, Inbox cards, Kura grants and tasks. |
+| `ryoni bot new\|set\|pause\|resume\|copy\|delete\|restore\|export\|import\|start\|stop\|give\|clear\|schedule\|accept\|dismiss\|memory\|skill\|grant\|dreams ...` | **Mutates or starts a process:** keep bots, start or stop a run, give a task, change schedules (cron, once, manual or an event: a loopback webhook with a secret in `X-Oni-Secret`, or a battery, network, usb or session change), memory, skills, Kura grants and dreams. Only the person's own `ryoni` may call these. |
+| `ryoni bot report\|ask\|task\|remember\|forget\|propose\|handoff\|dream\|hire\|release\|present` | From a bot's own run only: end the run with a report, ask the person (the run parks until they answer in the Inbox), keep its tasks and memory, propose a schedule or a bot (the person decides), hand a task to a helper, and manage a dream. |
 | `ryoni harness list`, `ryoni models [harness]`, `ryoni setup-prompt [id]` | Inspect the harness registry, a harness's models, or the setup prompt. |
 | `ryoni harness register`, `unregister`, `select`, `connect`, `disconnect`, `refresh`, `test`, `run` | **Mutates or starts a process:** prefix each with `ryoni harness`. `connect` writes Oni's skill and hook into the harness, and its Gate settings while the Gate is on. |
 | `ryoni model [set <id>]` | Show or **set** the model quick asks use. |
 | `ryoni gate status`, `providers`, `routes`, `clients`, `usage` | Inspect the Gate; prefix each with `ryoni gate`. `ryoni gate on`, `off` **mutate** it and `ryoni gate test [model]` sends a prompt through it. |
 | `ryoni gate model set <provider/model> [class=light\|standard\|strong] [tools=yes\|no]`, `ryoni gate model test-tools <provider/model>` | **Mutates:** save a model's class and tool support, or send one request with a dummy tool to learn whether it calls tools. |
 | `ryoni gate decider`, `ryoni gate decider set` (JSON on stdin), `ryoni gate decider test [text]` | Show, **save** or try the optional decision model; a remote decider needs the person's confirmation first. |
+| `ryoni gate provider put` (JSON on stdin), `ryoni gate provider remove <id>`, `ryoni gate model favourite <provider/model> on\|off` | **Mutates:** save or remove a model endpoint the person adds (its `key` names a Kura item and must be bound to the endpoint's host), or mark a model for automatic routing. |
 | `ryoni gate local add <address>`, `move <id> <address>`, `remove <id>`, `start`, `stop`, `download <preset>` | **Mutates or starts a process:** list or unlist llama.cpp servers, run or stop the local decider, or download its model (`julia-1-q8`, `laya-q8`). |
 | `ryoni prowl [index <dir>]` | Show what Prowl has indexed, or **index** a directory. |
 | `ryoni harness-hook [claude]`, `ryoni skill`, `ryoni version`, `ryoni help` | Local output: the prompt hook a harness calls, Oni's skill text, the version, the verb list. |
@@ -360,8 +367,8 @@ Shell: `ryoku-shell daemon`, `ryoku-shell theme`, `ryoku-shell matugen-preview`,
 Wallpaper: `ryogami daemon`, `ryogami wallpaper`, `ryogami depth`,
 `ryogami settings`, `ryogami upscale`, `ryogami upscale-worker`.
 Oni: `ryoni context`, `ryoni ask`, `ryoni tool`, `ryoni http`, `ryoni run`,
-`ryoni fill`, `ryoni kura`, `ryoni saved`, `ryoni status`, `ryoni on`,
-`ryoni off`, `ryoni app`, `ryoni action`, `ryoni history`, `ryoni harness`,
-`ryoni models`, `ryoni model`, `ryoni setup-prompt`, `ryoni chat`, `ryoni gate`,
-`ryoni approvals`, `ryoni log`, `ryoni prowl`, `ryoni harness-hook`,
-`ryoni skill`, `ryoni version`.
+`ryoni fill`, `ryoni kura`, `ryoni saved`, `ryoni bot`, `ryoni status`,
+`ryoni on`, `ryoni off`, `ryoni app`, `ryoni action`, `ryoni history`,
+`ryoni harness`, `ryoni chat`, `ryoni work`, `ryoni models`, `ryoni model`,
+`ryoni setup-prompt`, `ryoni gate`, `ryoni approvals`, `ryoni log`,
+`ryoni prowl`, `ryoni harness-hook`, `ryoni skill`, `ryoni version`.

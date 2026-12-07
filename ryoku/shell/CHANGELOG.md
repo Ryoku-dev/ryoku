@@ -1,10 +1,17 @@
 # Changelog: ryoku/shell/
 
 ## Unreleased
-- **The Oni app is now Ryoni.** The launcher shows Ryoni, one window with
-  chat, agents and teams and, under Oni, Overview, Harnesses, Models, Kura,
-  Approvals, Activity and Knowledge. `ryoni app <page>` still opens a page, and
-  the deploy builds the app beside `onid` and `ryoni` (`deploy.sh`).
+- **The Oni app is now Ryoni.** The launcher shows Ryoni, one window with a
+  rail of Chat, Inbox, Work, Bots and Oni, and Settings at the foot.
+  `ryoni app <page>` still opens a page, and the deploy builds the app beside
+  `onid` and `ryoni` (`deploy.sh`).
+- **The shell wakes Oni for your bots, and only then.** `onid` tells the shell
+  the next moment a bot needs it and the shell keeps one timer for it, armed
+  again when the clock jumps. A bot's event schedule is watched only while one
+  is on: the webhook port opens on loopback only, battery, network and lock
+  changes come from topics the shell already keeps, and USB changes are read
+  only while a USB schedule is on. Turning Oni off disarms all of it, and no
+  systemd or runit unit is written (`ipc/oni_wake.go`, `ipc/oni_triggers.go`).
 - **Oni helps with text, images and the screen through your own harness.**
   Ask about the machine from Alt+Space and review commands before they run.
   The shell starts `onid` only when Oni is on and something needs it, holds

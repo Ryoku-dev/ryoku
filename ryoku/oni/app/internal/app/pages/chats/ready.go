@@ -8,7 +8,7 @@ import (
 	"ryoku-i18n"
 
 	"ryoku/oni/app/internal/app/env"
-	"ryoku/oni/app/internal/app/pages/teamsui"
+	"ryoku/oni/app/internal/app/pages/widgets"
 	"ryoku/oni/wire"
 )
 
@@ -75,7 +75,7 @@ func (r *readiness) layout(gtx layout.Context, e *env.Env) layout.Dimensions {
 	if r.act.Clicked(gtx) && e.OpenOni != nil {
 		e.OpenOni(route)
 	}
-	return teamsui.NotchedSlab(gtx, th, palette.Attention, th.Sp.S3, func(gtx layout.Context) layout.Dimensions {
+	return widgets.NotchedSlab(gtx, th, palette.Attention, th.Sp.S3, func(gtx layout.Context) layout.Dimensions {
 		return layout.Flex{Axis: layout.Horizontal, Alignment: layout.Middle}.Layout(gtx,
 			layout.Flexed(1, func(gtx layout.Context) layout.Dimensions {
 				return layout.Flex{Axis: layout.Vertical}.Layout(gtx,

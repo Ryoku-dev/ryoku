@@ -15,7 +15,7 @@ import (
 const approvalWait = 90 * time.Second
 
 // toolClasses are the classes a rule can name, in the broker's order.
-var toolClasses = []string{wire.ClassApps, wire.ClassBrowser, wire.ClassExec, wire.ClassInput, wire.ClassScreenshot}
+var toolClasses = []string{wire.ClassApps, wire.ClassBrowser, wire.ClassExec, wire.ClassInput, wire.ClassScreenshot, wire.ClassChat}
 
 var allVerdicts = []string{wire.VerdictOnce, wire.VerdictSession, wire.VerdictAlways, wire.VerdictDeny}
 

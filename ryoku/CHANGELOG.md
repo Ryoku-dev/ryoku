@@ -32,6 +32,42 @@
   questions show as approvals on the desktop and in the chat, transcripts are
   kept redacted unless you turn `chat.history` off, temporary chats leave
   nothing behind, and a chat resumes after Oni restarts (`oni/internal/chat/`).
+- **Ryoni has one rail, an Inbox and places.** The rail holds Chat, Inbox, Work,
+  Bots and Oni, with Settings at the foot and the place's key action (New chat,
+  New project, New bot) on top. The Inbox is the one feed of Oni's approvals, a
+  harness's questions, your bots' questions and reports and memory suggestions.
+  A high-risk approval can only be answered from its open card, where Deny is
+  the main button; a bot's proposal makes nothing until you read it and press
+  Create; Always allow and deleting a chat end with Undo. Oni's setup pages
+  moved under Settings, and Keyboard and Zoom under Appearance
+  (`oni/app/internal/app/`).
+- **Chats fork, link and start chats of their own.** Fork any finished answer:
+  the copy is exact where the harness can copy its own session (omp) and a recap
+  otherwise, and the chat says which. A harness in a chat starts a child chat
+  with `ryoni tool chat new` once you allow it; the child gets only its task, a
+  mode no wider than its parent's, and its questions come to you. Drag a chat
+  onto another, or type `@`, to give a message a short summary of it. A side
+  panel shows what changed where the chat works and its family of chats, and
+  review comments written on a diff go to the chat as one message
+  (`oni/internal/chat/`).
+- **Work reads your Git projects and makes worktrees.** Add a repository, see
+  its checkouts, changes and history, make worktrees under Oni's data folder on
+  a new branch, an existing one or detached, and switch branches. A switch or a
+  removal is refused while a chat works in the checkout, or when it would lose
+  changes. Commit and push stay in the terminal. Git runs with hooks, pagers
+  and prompts off (`oni/internal/git/`, `ryoni work`).
+- **Bots work for you while you are away.** A bot is a harness with a soul,
+  memory in plain Markdown, a work folder, tasks, schedules and the Kura items
+  you give it, run in the Shield. It runs on cron, once or by hand, or on an
+  event: a loopback webhook with a secret header, or a battery, network, USB or
+  session change. A question or a permission parks the run in the Inbox for up
+  to 24 hours, and no answer counts as no. Nothing of a bot runs while it is
+  idle: the shell holds the one timer. There are dreams, templates, quiet
+  hours, monthly token limits and Kura grants (`oni/internal/bot/`, `ryoni bot`).
+- **The Gate takes a key or a variable bound to its host in one press.** A key
+  Kura holds that is not bound to the endpoint's host says so on the Models
+  page and binds in one press after you prove the passphrase; the Gate may
+  now send a variable too, never a login (`oni/internal/gate/`).
 - **Oni can use your apps by element or by position.** `ryoni tool desktop`
   reads a window as an indexed tree, waits, clicks, sets fields, pastes, presses
   keys and takes window pictures with numbered marks, and `ryoni tool plan`
@@ -51,9 +87,9 @@
   bubblewrap with your keys, browser profiles, history and Oni's own files
   hidden, and only the workspace and the harness's own folders writable. A
   harness can be switched to run open.
-- **Only you answer Oni's approvals.** The desktop pop-up and the Oni app
-  answer them; `ryoni` and the program that asked cannot. Reading another
-  app's window asks once per app, like a screenshot.
+- **Only you answer Oni's approvals.** The Inbox, the desktop pop-up and the
+  Ryoni app answer them; `ryoni` and the program that asked cannot. Reading
+  another app's window asks once per app, like a screenshot.
 - **Doctor moves Oni to its new layout once.** The ask history leaves
   `shell.json`, the retired `oni.screenAssistant` key goes, the request log
   becomes private, harness skills and hooks that still call `ryoku-oni` are

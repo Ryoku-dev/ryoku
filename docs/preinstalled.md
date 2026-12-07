@@ -56,7 +56,7 @@ QML running against a stale plugin.
 | `ryogami` | The wallpaper daemon the shell drives: static, live, and shader transitions |
 | `ryomanager` | RyoManager, the system monitor and process manager. It is selected by default in the installer and can be removed without doctor putting it back |
 | `ryostore` (in `ryoku-desktop`) | RyoStore: the catalogue of rices, bundles, subshells and bar styles. It ships inside the desktop package, so it updates with Ryoku and is never removed on its own |
-| `ryoni-app` (in `ryoku-shell`) | Ryoni, the chat, agents and teams window, with the Oni area where Oni's harnesses, models, Kura and approvals are set up. It sits beside `onid` in `/usr/bin` |
+| `ryoni-app` (in `ryoku-shell`) | Ryoni, the window for chats, the Inbox, Work (Git projects and worktrees) and bots, with Oni's overview and the Settings pages where Oni's harnesses, models, Kura and permissions are set up. It sits beside `onid` in `/usr/bin` |
 | `ryotunes` | Ryotunes, the music player. It is selected by default in the installer and remains optional |
 | `ryoport` | Ryoport, the fleet dashboard for virtual machines, SSH servers, and remote consoles. It is selected by default in the installer and remains optional |
 | `ryoku-hypr-plugins`, `hyprglass`, `imgborders`, `hypr-dynamic-cursors` | Hyprland compositor plugins Ryoku Settings can toggle |

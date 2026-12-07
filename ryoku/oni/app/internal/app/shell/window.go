@@ -99,6 +99,8 @@ type uiShell struct {
 	// sheeted says the page's wanted panel stands over it as a sheet this frame
 	sheeted  bool
 	placeBar look.PlaceBar
+	// pauseAll holds or frees every bot from the Bots place's head
+	pauseAll kit.Plaque
 	crumbBar look.PlaceBar
 	rise     look.Rise
 	placards look.Placards

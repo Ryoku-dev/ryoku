@@ -25,7 +25,7 @@ import (
 
 	"ryoku/oni/app/internal/app/env"
 	"ryoku/oni/app/internal/app/look"
-	"ryoku/oni/app/internal/app/pages/teamsui"
+	"ryoku/oni/app/internal/app/pages/widgets"
 	"ryoku/oni/app/internal/oni/conn"
 	"ryoku/oni/app/internal/protocol"
 	"ryoku/oni/wire"
@@ -55,9 +55,9 @@ type Page struct {
 	keys   struct{}
 	arrive bool
 
-	needs       teamsui.NeedCards
-	suggestions teamsui.Suggestions
-	memoryNeeds []teamsui.Need
+	needs       widgets.NeedCards
+	suggestions widgets.Suggestions
+	memoryNeeds []widgets.Need
 	attached    map[string]bool
 
 	receipts []receipt
@@ -86,7 +86,7 @@ type receipt struct {
 	set   bool
 }
 
-func New() *Page { return &Page{needs: teamsui.NeedCards{Quiet: true, Bare: true}} }
+func New() *Page { return &Page{needs: widgets.NeedCards{Quiet: true, Bare: true}} }
 
 // Select opens the feed, with a bot's cards open when the place names one.
 func (p *Page) Select(e *env.Env, place env.BotsPlace) {

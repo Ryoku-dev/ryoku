@@ -723,16 +723,21 @@ check and switch Oni.
   as JSON lines and exits 0, 3 if cancelled or 1 if it failed; each
   `--link=<chat>` (at most three) sends a short summary of that chat with the
   message and lets this chat's harness read it.
-- `ryoni chat fork <id> [--seq=N] [--mode=auto|exact|recap]` copies a chat up
-  to a finished turn into a new chat. Its `forkMode` says what the harness got:
-  `exact` when it copied its own session (at the last finished turn, for a
+- `ryoni chat fork <id> [--seq=N] [--mode=auto|exact|recap] [--title=T]
+  [--cwd=DIR]` copies a chat up
+  to a finished turn into a new chat, in another checkout with `--cwd`. Its
+  `forkMode` says what the harness got:
+  `exact` when it copied its own session (at the last finished turn, while the
+  chat is not working, for a
   harness that offers session forks, such as omp), `recap` when the new
   session starts with a summary of the conversation. A fork keeps `parent`,
   `forkTurn` and `forkSeq`, and `chat list` shows each chat's `children`.
-- `ryoni tool chat new [--title T] [--mode M] -- <task>` lets a harness
-  running in an Oni chat start a child chat once you allow it (tool class
-  `chat`). The child gets only the task, runs in a mode no wider than its
-  parent's, and its questions come to you. `ryoni tool chat list|read|send|
+- `ryoni tool chat new [--title T] [--harness H] [--mode M] -- <task>` lets a
+  harness running in an Oni chat start a child chat once you allow it (tool
+  class `chat`; `-` after `--` reads the task from standard input). The child
+  gets only the task, works in the same folder, runs in a mode no wider than
+  its parent's, and its questions come to you; a chat has at most 8 children
+  running and children go two levels deep. `ryoni tool chat list|read|send|
   wait|stop` follows it; `read` reaches only the chat itself, its parent, its
   children and the chats you linked into it.
 - `ryoni work projects|add|forget` lists, adds or forgets your Git projects
@@ -797,7 +802,9 @@ check and switch Oni.
   <run>` stops a running or parked run and puts its task back as it was.
   A bot works one task at a time unless its `running` says up to four; a run
   over that waits as `queued`, kept across restarts, and starts, first queued
-  first, when one ends. `ryoni bot clear <id>` removes its finished tasks (done
+  first, when one ends. `ryoni bot give <id> --title=T [--done-means=D] [--
+  brief]` gives a bot a task and `ryoni bot tasks <id>` lists its tasks.
+  `ryoni bot clear <id>` removes its finished tasks (done
   or stopped) and keeps their runs. `ryoni bot show <id>` gives this month's
   tokens by schedule and by task against its `monthTokens`, and up to four next
   steps, the thing it lacks most first (a harness that cannot run it, a locked
@@ -805,6 +812,20 @@ check and switch Oni.
   having run, a schedule that is off). When its month crosses `warnPercent`
   of `monthTokens` (80 unless set), and again when it reaches the limit, the
   Inbox gets one limit card; a dream's manager holds the limit for its hires.
+- `ryoni bot settings` shows what every bot shares and `ryoni bot settings set
+  < changes.json` changes it, leaving what the JSON does not name as it was:
+  `paused` holds every bot (no run starts, no schedule fires, no event is
+  watched, and setting it stops what runs or waits; `ryoni bot pause --all`
+  and `resume --all` say the same); `maxRunning`, 2 unless set and at most
+  16, is how many runs work at once across all bots, the rest waiting as
+  queued; `keepDays`, 30 unless set, is how long an ended run is kept beside
+  the 500 newest of each bot (0 keeps those 500), though runs of the current
+  month always stay since its tokens count them; `wake` off keeps the shell
+  from starting `onid` for a bot, its timer and event watches disarmed, so
+  bots run only while `onid` runs for something else; `hidden` are paths
+  every bot's Shield shows as empty, beside each bot's own; and `defaults`
+  (`mode`, `notify`, `monthTokens`, `warnPercent`, `approvalHours`) are what
+  a new bot starts with when it names nothing else.
 - `ryoni bot templates` lists the bots to start from (System caretaker, Morning
   brief, Repo caretaker, Research desk, Look around, Memory upkeep, Page
   watcher, Release notes) and `ryoni bot new --template=<id>` makes one; its

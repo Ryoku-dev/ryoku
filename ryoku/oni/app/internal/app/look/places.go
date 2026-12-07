@@ -25,16 +25,8 @@ func Title(tab string) string {
 		return i18n.T("Index")
 	case protocol.TabInbox:
 		return i18n.T("Inbox")
-	case protocol.TabTeams:
-		return i18n.T("Teams")
-	case protocol.TabDreams:
-		return i18n.T("Dreams")
 	case protocol.TabWork:
 		return i18n.T("Work")
-	case protocol.TabRoutines:
-		return i18n.T("Routines")
-	case protocol.TabActivity:
-		return i18n.T("Ledger")
 	case protocol.TabMemory:
 		return i18n.T("Memory")
 	case protocol.TabLearning:

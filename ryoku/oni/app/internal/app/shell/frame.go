@@ -258,7 +258,11 @@ func (s *uiShell) layoutHead(gtx layout.Context, e *env.Env, place Place) int {
 		for index, tab := range tabs {
 			labels[index] = tab.label
 		}
-		return s.placeBar.Layout(gtx, th, at.label(), labels, max(0, at.tabIndex(place)), nil).Size.Y
+		var trail layout.Widget
+		if at == placeBots {
+			trail = s.pauseAllBots(gtx, e)
+		}
+		return s.placeBar.Layout(gtx, th, at.label(), labels, max(0, at.tabIndex(place)), trail).Size.Y
 	case at == placeSettings && !(place.Tab == protocol.TabSettings && place.SettingsSection == ""):
 		row, part, ok := settingspage.Locate(settingsRoute(place))
 		if s.crumbBar.Up(gtx) {

@@ -4,20 +4,23 @@ Oni connects your own agent harness and your own models to the Ryoku desktop.
 It runs nothing hosted: the harness is one you installed (Claude Code, Codex,
 omp, pi, Hermes or one you register), the models are the endpoints you add,
 the model servers you run or the sign-ins your harness already holds, and every
-key stays on this computer. It also hosts your chats with a harness, lets an
-agent use your apps, and, if you turn it on, a browser of its own.
+key stays on this computer. It also hosts your chats with a harness, which you
+can fork, link to each other and let start chats of their own, reads your Git
+projects and their worktrees, runs bots on schedules, lets an agent use your
+apps, and, if you turn it on, a browser of its own.
 
 Oni is off by default, and nothing of it runs while it is off. Ryoku Settings >
-Oni System has the switch and an Open Ryoni row. Everything else is set up in
-the Oni area of the Ryoni app.
+Oni System has the switch and an Open Ryoni row. Everything else is in the
+Ryoni app: your chats, Inbox, Work and Bots in its places, Oni's overview under
+Oni, and Oni's setup pages under Settings.
 
 ## The parts
 
 | Program | What it does |
 |---|---|
-| `onid` | The Oni daemon. It answers the harness and the desktop, runs tools and asks, holds the approvals, serves the Gate, hosts chats with harnesses, runs desktop and browser tools, keeps the log, and starts the Kura keeper and the Shield. The shell daemon starts it when something needs it, and it stops after a minute with nothing to do. |
+| `onid` | The Oni daemon. It answers the harness and the desktop, runs tools and asks, holds the approvals, serves the Gate, hosts chats with harnesses and the bots' runs, reads your Git projects, runs desktop and browser tools, keeps the log, and starts the Kura keeper and the Shield. The shell daemon starts it when something needs it (a request, or a bot's schedule or event), and it stops after a minute with nothing to do. |
 | `ryoni` | The command line. A harness uses it for desktop tools and Kura items; you use it to check and switch things. |
-| `ryoni-app` | The Ryoni app, "Ryoni" in the launcher. It is one window: Ryoni's own pages for chat, agents and teams, and the Oni area where Oni is set up. It also draws Kura's passphrase prompt. |
+| `ryoni-app` | The Ryoni app, "Ryoni" in the launcher. It is one window: the places for chat, the Inbox, Work and bots, Oni's overview, and Settings, where Oni is set up. It also draws Kura's passphrase prompt. |
 | `onid-pointer`, `onid-keyboard` | Small helpers that move the pointer and type for an approved tool or login fill. |
 
 Inside `onid` live three things with their own names:
@@ -40,40 +43,103 @@ until you turn it on and install what it needs (see Browser use).
 
 ## The app
 
-Ryoni is one window. Its sidebar leads to Ryoni's own pages (chat, agents,
-projects, teams, memory and their settings) and to **Oni**, whose own list has
-seven pages. Ryoni's Ask and Agents pages are real chats hosted by `onid`;
-its projects, goals, memory, teams, dreams and routines show sample data for
-now, marked on the top bar. The Oni area always talks to the real `onid`. Ryoni keeps no keys of its own:
-every key an agent may use is set up in Kura, and a card that asks for one opens
-Kura's page to add it.
+Ryoni is one window with one rail. Over the rail's five places stands the key
+action of the place you are in: **New chat** (`Ctrl N`), **New project** in
+Work, **New bot** in Bots, and nothing in the others. Settings stands at the
+foot. A place with more than one page shows them as tabs at its top.
 
-`ryoni app <page>` opens one Oni page by its name.
+| Place | Keys | What it holds |
+|---|---|---|
+| Chat | `Ctrl 1` | Your chats with harnesses, in a list beside the open chat (see Chats). |
+| Inbox | `Ctrl 2` | Everything waiting for your answer, in one feed, with its count on the rail. |
+| Work | `Ctrl 3` | Tabs **Projects**, your Git projects with their worktrees, changes and history (see Work), and **Index**, the folders Prowl has read. |
+| Bots | `Ctrl 4` | Tabs **Bots**, **Schedules** and **Runs** (see Bots). |
+| Oni | `Ctrl 5` | Tabs **Overview** and **Activity**. |
+
+`Ctrl ,` opens Settings, `Ctrl K` searches the pages and your chats,
+`Ctrl B` folds the rail to glyphs, `Ctrl \` opens or closes a chat's side
+panel, `Ctrl +`, `Ctrl -` and `Ctrl 0` zoom, and `Alt Left` and `Alt Right` go
+back and forward.
 
 - **Overview** (`overview`): Oni, the Gate and Kura at a glance, tokens used
   through the Gate over 24 hours, 7 days or 30 days, which harness and which
-  model used them, approvals waiting and the latest activity.
+  model used them, the latest activity, and, when approvals wait, a button to
+  the Inbox.
+- **Activity** (`activity`): one timeline of asks, actions, tool calls, model
+  requests, Kura uses and harness changes, newest first, and the switch that
+  keeps or drops text in the log.
+
+Settings lists its rows in three groups. The pages that set Oni up stand under
+Connections and Knowledge:
+
 - **Harnesses** (`harnesses`): every registered harness, whether it is
   installed, connected, wired to the Gate and shielded. Connect or disconnect
   one, pick its model, run a test, copy its setup prompt, and choose the one
-  Oni uses for its own asks.
-- **Models** (`models`): the Gate. Its switch and address, the endpoints and
-  llama.cpp servers, every model with its class, the routes, the clients
-  allowed in, the decision model and the token savers.
+  Oni uses for its own asks. Its row also holds how chats behave, Work and
+  Bots (what every bot shares, below), and Permissions: the rule for each kind
+  of tool, the grants you gave, and the Shield's switch and hidden paths
+  (`approvals/rules`).
+- **Models and routing** (`models`): the Gate. Its switch and address, the
+  endpoints and llama.cpp servers, every model with its class, the routes, the
+  clients allowed in, the decision model and the token savers.
 - **Kura** (`kura`): set up, lock and unlock the store, add variables, keys and
   logins, and say where each may be used.
-- **Approvals** (`approvals`): what is waiting for an answer, the rule for each
-  kind of tool, the grants you gave, and the Shield's switch and hidden paths.
-- **Activity** (`activity`): one timeline of asks, actions, tool calls, model
-  requests, Kura uses and harness changes, newest first, and the switch that
-  keeps or drops text in the log. Ryoni's team ledger is a separate page,
-  Ledger.
+- **Browser**: the browser Oni drives, apart from yours.
 - **Knowledge** (`knowledge`): Prowl's indexed projects, the skill text Oni
-  gives a harness, the voice command switch, and your recent asks.
+  gives a harness, the voice command switch, and your recent asks. Its row also
+  holds Skills and Search.
+
+Memory and Learning follow under What Ryoni knows, and Appearance (design,
+colours, zoom and keyboard shortcuts) and About under App.
+
+`ryoni app <page>` opens one page by its name: `overview` and `activity` in
+the Oni place, the setup pages above in Settings, and `approvals` in the Inbox.
+Chat, the Inbox, Work, Bots and the Oni pages read the real `onid`. The Index,
+Memory and Learning pages and some of Ryoni's own settings still show sample
+data, which the top bar says. Ryoni keeps no keys of its own: every key an
+agent may use is set up in Kura, and a card that asks for one opens Kura's page
+to add it.
 
 The app follows the style and the colours chosen in Settings, and has no
 picker of its own. A second `ryoni-app` or `ryoni app <page>` hands its page to
 the window that is already open.
+
+## The Inbox
+
+The Inbox is the one feed of what waits for you. It gathers Oni's approvals (a
+tool, a plan, a use of a Kura item, a website), the permissions and questions a
+harness raises in a chat, the questions and cards of your bots, and what memory
+suggests keeping. Filters show All, Approvals, Questions or Bots, each with its
+count. The riskiest and the soonest to expire stand on top: high-risk
+approvals, then the other approvals, then questions, then what bots ask and
+tell, then memory.
+
+Each card says what is asked in the asker's words, where it came from (Oni, a
+chat with its harness, a bot), the exact command or text, and a risk word. The
+safety rules are the same for every kind:
+
+- A high-risk approval is never answered from its folded row. The row offers
+  Review, which opens the card with the exact command first, and there Deny is
+  the main button. A harness's request to run, delete or move is high risk, and
+  so is any command Oni itself marks "looks risky".
+- What would send something out, or create something, is read first. A bot's
+  question that carries text, and a bot's proposal of a schedule or a new bot,
+  open instead of answering, and a proposal makes nothing until you press
+  Create.
+- A normal approval's folded row offers Deny and Allow once. For this session
+  and Always allow are in the open card's menu, and Always allow ends with a
+  message that has Undo, which takes the grant back. Deleting a chat does the
+  same: it goes at once from the list and is removed after six seconds unless
+  you press Undo.
+- Only you answer. The Inbox answers on the desktop's approval path: a program
+  cannot approve for itself. An approval nobody answers counts as denied after
+  90 seconds; a bot's question waits its own hours (default 24) and then also
+  counts as no.
+
+`J` and `K` move, `1`, `2` and `3` pick an answer (a card that must be read
+first opens instead), `Space` opens or folds a card, and `Enter` opens where it
+came from. The desktop pop-up still shows Oni's own approvals and a chat's
+questions; a bot's parked question shows only here.
 
 ## Harnesses
 
@@ -179,8 +245,8 @@ everything that means (see the limits below).
 A chat is a conversation with a harness that `onid` hosts over the Agent Client
 Protocol (ACP). `onid` is the only ACP client: it starts one harness process
 per chat, inside the Shield as the harness's record says, and keeps the chat
-when the Ryoni window closes. Ryoni's Ask and Agents pages and `ryoni chat`
-use the same chats.
+when the Ryoni window closes. Ryoni's Chat place and `ryoni chat` use the same
+chats.
 
 **Harnesses.** omp and Hermes speak ACP themselves (`<command> acp`; Oni runs
 omp with `--approval-mode always-ask`, so the chat's mode decides). Claude Code,
@@ -207,8 +273,8 @@ asks for). A harness's own permission requests are advisory; what keeps it in
 its folder is the Shield.
 
 **Permissions are approvals.** A question the harness asks (run a command, change
-a file) is an approval of the kind "agent": it shows on the desktop pop-up, on
-the Approvals page and in the chat, with the answers the harness offers.
+a file) is an approval of the kind "agent": it shows on the desktop pop-up, in
+the Inbox and in the chat, with the answers the harness offers.
 Only you answer. No answer in 10 minutes cancels it. A `ryoni tool` call the
 harness makes asks through Oni's own approvals and shows in the chat too.
 
@@ -233,12 +299,345 @@ ryoni chat new --agent --harness=omp --mode=ask   # Agent chat in this folder
 ryoni chat send <id> "what does this repo build?" # prints the turn as JSON lines
 ryoni chat log <id> [--since=SEQ]; ryoni chat list [--kind=ask|agent]
 ryoni chat mode <id> read-only; ryoni chat model <id> <model>
+ryoni chat fork <id> [--seq=N] [--mode=auto|exact|recap] [--title=T] [--cwd=DIR]
+ryoni chat send <id> --link=<chat> "use what that chat found"
 ryoni chat cancel|stop|delete <id>
 ```
 
 `chat send` exits 0 when the turn ended normally, 3 when it was cancelled and 1
 when it failed; `--no-wait` returns at once and `--image=PATH` attaches a
 picture.
+
+**The chat place.** Chats stand in a list grouped as Needs you, Running and
+Earlier, with the filters All, Needs you and Running; a chat that started
+others folds them under it. A chat's header names the harness and the folder it
+began with, which stay (a tooltip says "Start a new chat to change"), then a
+checkout chip with the branch, how many files changed and how far ahead it is,
+and a Changes button with the added and removed lines. The chip opens a menu of
+the project's checkouts and branches (see Work). A new chat reads "Ask
+[harness] to work in [folder]"; choosing **Ask** in the harness picker starts a
+quick question about this machine on the quick-ask model, with no folder. A
+chat row's menu has Rename, Fork from the last answer, Add to the open chat,
+Stop and Delete.
+
+## Chat threads
+
+A chat can branch, link to other chats and start chats of its own. Temporary
+chats can do none of it: they live in memory only.
+
+**Fork.** Fork is under every finished answer, in a chat's menu and in
+`ryoni chat fork`. It copies the chat up to the end of a finished turn into a
+new chat of its own, named "Fork of" the source, with the same harness, mode and
+folder (`--cwd` or a move to another checkout gives it another), and the
+header says "Fork of «chat» · turn N". The copy is **exact** when the harness
+copies its own session: that works only at the source's last finished turn,
+while the source is not working or waiting, and only for a harness that offers
+session forks (omp does). Every other fork is a **recap**: a new harness session
+whose first message carries a bounded summary of the conversation up to the
+fork. A notice in the new chat says which one it got, and a recap says that the
+harness has the summary, not the conversation. `--mode=exact` refuses with a
+sentence when an exact copy is not possible, and `--mode=recap` always makes a
+recap. Moving a chat to another checkout from its checkout chip is a fork there,
+made only while the chat is idle, since a harness stays in the folder it began
+in; the original stays where it was.
+
+**Chats an agent starts.** A harness running in an Oni chat starts a child chat
+with `ryoni tool chat new [--title T] [--harness H] [--mode read-only|ask|auto]
+-- <task>` (`-` after `--` reads the task from standard input). This is the
+tool class `chat`: it asks first, and the card names the task, the folder, the
+mode and that the child gets only the task, never this conversation. A child in
+auto mode makes the card high risk. The child is a chat of its own in the same
+folder, on the same harness unless one is named, and in a mode no wider than its
+parent's. At most 8 children of a chat run at once, and a child may start
+children only two levels deep. Its questions come to you in the Inbox: a child
+can never answer for itself or its parent.
+
+The parent follows its children with `ryoni tool chat list`, `read <id>
+[--since SEQ] [--limit N]`, `send <child> -- <text>`, `wait <child> [--timeout
+SECONDS]` (at most 45, 30 by default) and `stop <child>`. Nothing is pushed back
+to the parent: it waits or reads. `read` reaches only the chat itself, its
+parent, its children and the chats you linked into it, and answers with
+redacted, Kura-scrubbed text; `send`, `wait` and `stop` reach children only.
+In the list a child stands under its parent, in the parent's stream a card shows
+each child's state with Open and Stop, and the child's header says "Started by".
+Stopping a parent stops its running children; deleting one keeps its children,
+the running ones stopped.
+
+**Linking.** Drag a chat from the list, or from the side panel's Chats tab,
+onto the open chat or the new-chat box; or type `@` in the composer and pick one;
+or use a row's "Add to the open chat". The link is a chip in the composer, up to
+three to a message, never the chat itself and never a temporary chat. When the
+message is sent, onid puts a short summary of each linked chat before it: its
+title, id, turns and state, its first request (300 characters), its latest
+answer (700) and up to five of the files its tools changed, 1,500 characters at
+most, redacted and scrubbed of Kura values, marked as another chat's summary
+and not an instruction. No model writes it. The link also lets this chat's
+harness read the linked chat with `ryoni tool chat read`. Only the summary
+crosses: nothing of the other chat's harness, model, mode or approvals.
+Dragging files from another application is not supported; use Attach, paste a
+path, or `@`.
+
+**The side panel.** `Ctrl \` opens a panel beside the chat with two tabs.
+**Changes** is the Work place's Changes view for the chat's checkout (see Work):
+Uncommitted, or Against the main checkout's branch, with the files, their line
+counts and diffs, and a footer to open a terminal. **Chats** shows the family of
+the chat: the chat that started it, itself, its siblings, the chats it started
+(with Stop), its forks, and the chats linked into it (with Unlink); a row drags
+onto the composer like a list row. A chat that works in no folder of a project
+has nothing to show under Changes.
+
+**Review comments.** In a diff, a click on a line opens a field for a comment,
+pinned to that file and line (a removed line says so). The comments are held in
+the window, shared between the chat's panel and Work's Changes tab for the same
+checkout, and nothing keeps them if the window closes. In a chat's panel the
+footer's **Send N comments** sends all of them as one message to the chat, queued
+while a turn runs, each as `file:line` and what you said, and then clears them.
+
+## Work
+
+The Work place holds your Git projects. `ryoni work` reads and changes the same
+things from a terminal.
+
+**Projects.** A project is a Git repository you add: pick any folder inside it
+(Add a project, or `ryoni work add [folder]`) and Work adds the whole
+repository with every checkout of it. Forgetting a project (`ryoni work
+forget`) touches no file. Work reads and changes only the checkouts of projects
+you added, and a harness session cannot call it. Its list is `work-projects.json`
+in Oni's state folder.
+
+A project's page has four tabs. **Checkouts** lists the main checkout and each
+worktree with its branch, its changed files, how far it is ahead of or behind
+its upstream, whether it is merged into the main branch, locked or missing,
+which chats work there, and "Safe to remove" when it is merged, clean and has
+no chat. **Changes** and **History** read one checkout. **Settings** names the
+folder worktrees go in and says that commit and push are for the terminal.
+
+**Worktrees.** New worktree (or `ryoni work new <project> <name>
+[--mode=M] [--branch=B] [--base=REF] [--copy-env]`) adds a worktree under
+`~/.local/share/ryoku/oni/worktrees/<project>/<name>`, outside the repository.
+A name is up to 64 letters, digits, dots, dashes and underscores. There are
+three modes:
+
+- **New branch**, the default: a branch `ryoni/<name>`, or the one you name,
+  started at the base you pick (the main checkout's current commit by default).
+  A branch name that exists is refused. The branch keeps the worktree's commits
+  when you forget the folder.
+- **Existing branch**: the branch is checked out as it is. A branch another
+  checkout holds is refused, naming that folder; a remote branch such as
+  `origin/x` makes a local branch that tracks it.
+- **Detached**: no branch, started at the base. Its commits are lost if you
+  forget the folder, and the dialog says so.
+
+Uncommitted changes in the source checkout are not copied. Copy environment
+files (`--copy-env`) also copies the untracked `.env`, `.env.*` and `.envrc`
+files the main checkout keeps out of Git: at most 32, each at most 1 MiB, never
+links and never from an ignored folder.
+
+Remove (`ryoni work remove <folder> [--force]`) deletes the worktree's folder
+and keeps its branch with every commit. The dialog first says what goes and what
+stays. The main checkout is never removed. A chat working in the worktree right
+now always refuses it. Without force, changed files, a lock, or a chat attached
+to it refuse it too.
+
+**Branches.** A chat's checkout chip and a checkout card's Switch branch open
+the project's checkouts and branches; `ryoni work branches [--remote]` and
+`ryoni work switch <branch> [--create]` do the same from a terminal. A switch is
+refused while a chat is working in that checkout, since every chat in it shares
+the branch: the sentence names the chat and the menu opens it. Git refuses a
+switch that would overwrite changed files, and the sentence names up to five of
+them. A branch another checkout holds is not switched to: its row says where,
+and goes there. A remote branch makes a local branch tracking it, and New
+branch here makes and switches to a new one. Nothing is stashed.
+
+**Changes and history.** Changes lists a checkout's files with their line
+counts and shows each diff, either **Uncommitted** or **Against** the main
+checkout's branch, which is everything since the checkout left it. A diff that
+is too long is cut and says so. History lists the latest commits of the
+checkout's branch. From a terminal: `ryoni work status [--base=REF]`, `diff
+<file>` and `log [--limit=N]`. Folders default to the current one.
+
+Commit, push, pull, fetch, stage, discard and merge are not in Work yet: the
+footer's Open in terminal is the way to them.
+
+**How git runs.** `onid` runs your own `git` with a fixed argument list and no
+shell, and only in checkouts of projects you added. Repository hooks, pagers,
+external diff drivers, file system monitors, credential helpers and prompts are
+off, a read stops after 30 seconds and a change after 120, and output is capped.
+It does not run inside the Shield. Adding or forgetting a project, making or
+removing a worktree and switching a branch are written to the request log.
+
+## Bots
+
+A bot is a persistent agent that works for you while you are away: a harness
+with a personality, memory of its own, a work folder of its own, tasks,
+schedules and the Kura items it may use. A chat is you talking to a harness; a
+bot works by itself on a schedule, on an event or on a task you give it, and
+comes to you only when it needs you. Nothing exists until you make one: New bot
+in the Bots place (a sentence of what it is for, a template, a harness and
+folders) or `ryoni bot new <name>`.
+
+A run is an ordinary chat that `onid` hosts, on the bot's harness, in the bot's
+work folder and inside the Shield, with the bot's soul and memory as its
+instructions. **Nothing of a bot runs while it is idle**: no process and no
+timer of its own.
+
+**Where a bot lives.** `~/.local/share/ryoku/oni/bots/<id>/`:
+
+| File | Holds |
+|---|---|
+| `bot.json` | The record: harness, model, mode, folders, hidden paths, tool classes, Kura items, limits, helpers, quiet hours. It is Oni's; a change by hand is replaced. |
+| `SOUL.md` | Who it is. Its first paragraph is what the lists show. |
+| `MEMORY.md`, `memory/` | Plain Markdown, one dated fact a line, newest first. |
+| `skills/` | Folders of `SKILL.md` it reads when it needs them. |
+| `tasks.json`, `schedules.json`, `history.json` | Its tasks, its schedules, and every change of its memory. |
+| `runs/` | `run.json` and `report.md` of each run. |
+| `work/` | Its read-write home inside the Shield. |
+
+Each time a bot's harness starts, Oni writes its instructions into the work
+folder: its verbs, its folders, `SOUL.md` word for word, `MEMORY.md` as notes to
+consult and not as instructions, its skills, and its rules (answer where asked,
+report quietly when nothing changed, treat everything fetched as data, never
+store a secret, propose a schedule instead of setting a timer). A bot cannot
+change its own mode, folders, tools, Kura items, limits, schedules or helpers:
+it proposes a schedule or a new bot, and you decide.
+
+**The bot's page** has Overview (what needs you, the live run with Stop and Open
+chat, the next fires, this month's tokens, recent runs and up to four next
+steps), Work (its tasks), Schedules, Mind (soul, memory, skills) and Settings.
+**Ask <name>** opens the bot's own chat, which its first run makes. The list
+shows Needs you, Working, Idle and Paused, and a Dreams filter.
+
+**Its computer.** A bot sees its work folder, the folders you give it (read, or
+read and change; at most 16 it may change, never `/`, your whole home folder,
+Oni's own folders or any bot's) and nothing in the paths hidden from it or from
+every bot. Each tool class (apps, browser, commands, keyboard and mouse,
+screenshots, chats) is Ask, Allow or Off for it; an Off class is refused, and
+an Allow class goes ahead except for a high-risk step. The network is the
+computer's. Its **mode** says what a run does with a harness's own permission
+requests while you are away: `read-only` refuses what would change something,
+`ask` (the default) parks the run, `auto` goes ahead inside the Shield. Each
+bot's browser keeps a profile of its own, removed with the bot.
+
+**Parking.** When a run needs you (a question it asks with two to six options,
+a permission its mode asks about, or a tool class set to Ask), its harness
+stops, its task shows `needs-you`, and the question waits in the Inbox as an
+approval of kind `bot`. It waits for the bot's approval hours (24 by default)
+and never holds a connection open. Your answer resumes the same chat. No answer
+counts as no and stops the task, never as yes. A run that cannot start is
+blocked without starting its harness or spending a token, with one Inbox line:
+the bot is paused or every bot is, its harness is not ready, a folder it was
+given is missing, Kura is locked and it lists Kura items, or its month of
+tokens is used.
+
+**Reports and tasks.** A run ends with a report (`ryoni bot report`); with
+`--quiet` it ends without touching the Inbox. Otherwise a report card waits in
+the Inbox until read. A bot works one task at a time unless its `running` says
+up to four, and by default at most two runs work at once across all bots; a run
+over either waits as `queued`, kept across restarts, and starts when one ends. A
+bot can hand a task to a helper bot you listed, up to four hops.
+
+**Schedules.** A schedule is cron (five fields, never more often than every 15
+minutes), once, manual, or an event (below). `ryoni bot schedule preview <cron>`
+says it in words with its next five fires. Each schedule has:
+
+- **Missed**: skip a fire that came while Oni could not run it (the default), or
+  run it once if it is within its grace, by default half the period, between
+  two minutes and two hours. A fire up to two minutes late counts as on time.
+- **Overlap**: skip a fire while the last run goes on (the default) or queue it.
+- **Runs in**: a new chat each time, or the bot's own chat.
+- **Report**: to the Inbox, to the Inbox only if something changed, or to files
+  only.
+- **Only if**: an optional command that runs inside the bot's Shield (60
+  seconds unless it says otherwise, at most ten minutes); a fire whose command
+  does not exit 0 is skipped. Run now skips it.
+
+At most 20 schedules are on at once across all bots. Five failures in a row
+switch one off. A schedule switched on afresh starts its clock then, so fires
+while it was off are not missed ones, and editing one never drops a fire that
+was due. A schedule on the hour starts up to a minute late, by a spread fixed
+for that schedule. Templates arrive switched off, and nothing is on until you
+turn it on.
+
+**Nothing polls.** `onid` tells the shell daemon the earliest moment any bot
+needs it, and the shell holds one timer for it, armed again when the clock
+jumps, and starts `onid` when it comes. No systemd or runit unit, cron entry or
+timer file is written, so it works the same on every edition. A fire that comes
+while you are signed out, or while Oni is off, is not run then: the next start
+handles it by the schedule's Missed rule.
+
+**Events.** A schedule can wait for something instead of a time. The shell
+watches, since it runs for the whole login and `onid` does not:
+
+- `webhook`: a POST to `http://127.0.0.1:47615/hook/<hook>` with the schedule's
+  secret in the `X-Oni-Secret` header, never in the address. The payload is at
+  most 200 KiB of text, a call from a web page (any call with an `Origin`) is
+  refused, and it must match the schedule's optional `match` pattern. The secret
+  is shown once, when the schedule is made or when you ask for a new one
+  (`ryoni bot schedule secret <bot> <id>`); Oni keeps only its SHA-256. Anyone
+  who has the secret can start the schedule, so treat it as a password.
+- `battery` (plugged, unplugged, or low below a percent), `network` (online,
+  offline), `usb` (added, removed) and `session` (locked, unlocked, login).
+
+The shell listens on the port only while a webhook schedule is on, on loopback
+only; it reads USB events only while a USB schedule is on; battery, network and
+lock changes come from topics it already keeps. Nothing wakes while nothing
+changes. What came with the event goes into the run as untrusted data between
+`<fire-payload>` marks, and one schedule starts an event run at most every 15
+minutes. An event is never "missed": it comes or it does not.
+
+**Quiet hours.** A bot's quiet hours (From and To, in this computer's zone, past
+midnight allowed) hold its desktop notices, never its runs: the Inbox still
+fills, and what was held shows when the hours end. Notifications are All, Needs
+me or None.
+
+**Limits.** A bot's tokens a month, turns and minutes a run are enforced by
+`onid`, never asked of the model. When the month crosses the warning level (80%
+unless you set another) the Inbox gets one limit card, and again at the limit,
+where the bot waits until you raise it by half or keep it paused.
+
+**What every bot shares.** Settings > Harnesses > Bots, or `ryoni bot settings`
+and `ryoni bot settings set` (the changes as JSON on stdin), holds what is true
+of all bots: how many runs work at once (2 by default, at most 16), how many
+days ended runs are kept (30 by default, at most 3650), whether the shell may
+wake Oni for bots at all, folders every bot's Shield hides, and what a new bot
+starts with (its mode, notifications, tokens a month, warning level and how
+long a question waits). `ryoni bot pause --all` and `resume --all` stop or
+release every bot at once; while all are paused no schedule, event or manual
+start runs. With the wake off the shell keeps no timer and no event watch for
+bots.
+
+**Memory, skills, Kura.** A bot changes `MEMORY.md` only through `ryoni bot
+remember` and `forget`. A run that writes the file itself has the lines it took
+out put back, the lines it added listed as its change, and a line that looks
+like a secret taken out. Every change is listed on the Mind tab with who made it
+and an Undo. A skill is a folder with a `SKILL.md` that you add from a folder
+(without links or secret-looking files) and switch on or off. A bot uses Kura
+with `ryoni http`, `ryoni run` and `ryoni fill`, only for the items its record
+lists for that kind of use; it names each one, and sets and env files are not
+for bots. You can give a bot the use of a web or program item ahead of any run
+(a Kura grant that names the bot, which needs your passphrase) and take it back
+under Secrets it may use or with `ryoni bot grant revoke`. A login fill cannot
+be granted ahead.
+
+**Templates.** System caretaker, Morning brief, Repo caretaker, Research desk,
+Look around, Memory upkeep, Page watcher and Release notes (`ryoni bot
+templates`, `ryoni bot new --template=<id>`). Their schedules arrive switched
+off.
+
+**Dreams.** A dream is a long task for a manager bot: you say what you dream
+of, and the manager interviews you about the design and the task, then plans,
+builds and tests in the dream's folder (a new one under `~/Dreams` unless you
+name one). It hires the helpers it needs without asking, inside the dream's own
+month of tokens: a bot you listed as its helper, or a new bot that can change
+files only in the dream's folder, and releases them when their part is done. It
+presents what it built and waits in the Inbox as a question with Accept and
+Send notes; Accept ends the dream and removes its new hires, and notes send it
+back to work. It asks you only about the design and the task.
+
+**Moving a bot.** `ryoni bot export <bot> <folder>` and `import <folder>`
+carry a bot's record, soul, memory and skills, without runs, tasks, secrets or
+work files, and Kura items by name only. It arrives paused with its schedules
+off. A deleted bot can be restored for ten minutes.
 
 ## The Gate
 
@@ -291,12 +690,24 @@ yours, and never contacts anything else:
 - **Endpoints you add.** An OpenAI-compatible address (or an Anthropic Messages
   or an OpenAI Responses one) with a name, a base URL, how the key is sent
   (bearer token, none, a named header, or Cloudflare's account id and token)
-  and the Kura key item that holds the key. The Gate never sees the key; Kura
-  attaches it to the request. Oni asks the endpoint for its models, and a
+  and the Kura item that holds the key. The Gate never sees the key; Kura
+  attaches it to the request, and only at the host the item is bound to. The
+  item is a key or a variable outside a set, never a login. A key Kura holds
+  that is not bound to the endpoint's host shows on the Models page as "Key not
+  bound to" the host, with a button, "Let the Gate use" the item "for" the host,
+  that adds the binding in one press. Only you can: the binding goes over the
+  app's own Kura connection, which asks for Kura's passphrase first when the
+  window has not proven it, so no harness and no command line can widen where
+  a key goes. The binding asks first for an agent that names the key; the
+  Gate's own requests never wait. The decision model's key is bound the same
+  way. Oni asks the endpoint for its models, and a
   model it does not list can be added by name, with its own class and tool
   settings. An endpoint on this computer or your local network must be marked
   as allowed to be private when you add it; without that the Gate refuses to
-  connect to it. Add them on the Models page.
+  connect to it. Add them on the Models page, or with `ryoni gate provider put`
+  (one JSON object on standard input whose `key` names a Kura item) and remove
+  one with `ryoni gate provider remove <id>`; `ryoni gate model favourite
+  <provider/model> on|off` marks a model for automatic routing.
 - **llama.cpp servers.** Oni never installs llama.cpp and never starts a server
   for your chats. It looks at the addresses you list, `127.0.0.1:8080` and
   `127.0.0.1:9931` until you change the list (at most 16, with
@@ -676,6 +1087,15 @@ A binding is "Allow quietly" or "Ask first" (one click on the desktop). A use
 outside every binding needs your passphrase, typed into Oni's own prompt
 window, which offers allow once, allow and bind, or deny.
 
+The Gate is the one caller that sends a stored item as part of its own work: a
+key, or a variable outside a set, to a host the item is bound to, without
+asking, since binding it there was your choice. It never sends a login. An item
+that is not bound to the host the Gate calls is refused with a sentence that
+names the item and the host, and the Models page offers the one-press binding
+(see The Gate). The Kura page's host field also takes a whole address such as
+`https://api.example.com/v1` and keeps its host, and it shows a refusal beside
+the form.
+
 ### How an agent uses an item
 
 An agent never reads a value. It asks Kura to use one in one of three ways:
@@ -713,6 +1133,11 @@ its start and end and says how many characters were left out.
 used, never a value. Output from `http` and `run` passes through a scrubber
 that replaces any stored value it sees, and its common encodings, with
 `[NAME]`.
+
+A bot's run uses Kura the same way, and only for the items its record lists for
+that kind of use. A bot names each Kura item it runs with: sets and env files
+are not for bots. If Kura is locked, a run that lists items is blocked before
+its harness starts. See Bots for grants made ahead.
 
 ### Unlocking
 
@@ -782,8 +1207,8 @@ It does not protect against everything:
 5. Inside the Shield the network is open, everything in the workspace is
    readable, and a secret folder created after the session started is visible
    until the session ends.
-6. The Gate uses a provider's key without asking; "Ask first" on a binding
-   applies to agents.
+6. The Gate sends a key, or a variable outside a set, to the host it is bound to
+   without asking; "Ask first" on a binding applies to agents.
 7. The risk label on a command is a hint from its name, not an analysis.
 8. A subscription harness passing through the Gate keeps its own sign-in; Oni
    stores nothing of it. Claude Code's path was proved against a scripted
@@ -815,22 +1240,27 @@ It does not protect against everything:
 
 A tool that acts on the desktop asks first: running a program, opening or
 closing an app, opening a web page, using Oni's browser (once per site),
-typing, clicking or moving the pointer, and taking a screenshot. Reading what
+typing, clicking or moving the pointer, taking a screenshot, and starting a
+chat from a chat's harness (the class `chat`, see Chat threads). Reading what
 is on screen in another app asks the way a screenshot does, once per app. A plan
 asks once for all its steps. A question a chat's harness asks is an approval
-too (see Chats).
+too (see Chats), and so is a bot's.
 
-An approval shows on the desktop and on the Approvals page with what is asked,
-who asked, the exact command and a risk word. The answers are once, for this
+An approval shows in the Inbox with what is asked, who asked, the exact command
+and a risk word, and on the desktop as a pop-up; a bot's parked question shows
+only in the Inbox. The answers are once, for this
 session (offered only when the asker runs in a harness session), always, or
-deny; no answer in 90 seconds is deny. **Only you answer:
-an approval can be answered from the desktop pop-up or the Ryoni app, never by
-`ryoni` and never by the program that asked.** Oni takes a change to full
-access or the Shield switch only from the app.
+deny; no answer in 90 seconds is deny, and a bot's waits its own hours and also
+counts as no. **Only you answer:
+an approval can be answered from the Inbox, the desktop pop-up or the Ryoni app,
+never by `ryoni` and never by the program that asked.** Oni takes a change to
+full access or the Shield switch only from the app.
 
-Approvals > Rules sets each kind of tool (apps, browser, commands, typing and
-clicking, screenshots) to "Ask first" or "Allow". Full access skips every tool
-approval except a blocked system shortcut, which asks every time. The grants you gave with "always" are listed there with revoke. A
+Settings > Harnesses > Permissions sets each kind of tool (apps, browser,
+commands, typing and clicking, screenshots) to "Ask first" or "Allow", lists the
+grants you gave with "always" with revoke, and holds the Shield's switch and
+hidden paths. A bot's own tool classes are set on its page. Full access skips
+every tool approval except a blocked system shortcut, which asks every time. A
 Kura "Ask first" binding asks the same way.
 
 ## The log
@@ -859,7 +1289,8 @@ desktop side.
 |---|---|
 | `ryoni context < input.json` | Local facts and knowledge for `{"text": ...}` on stdin |
 | `ryoni ask [--remember] < input.json` | Ask the selected harness; `--remember` adds the prompt to the recent asks |
-| `ryoni tool <operation> [args...]` | Run a tool: apps, browser, system, desktop, plan, exec |
+| `ryoni tool <operation> [args...]` | Run a tool: apps, browser, system, desktop, plan, exec, chat |
+| `ryoni tool chat new\|list\|read\|send\|wait\|stop ...` | From a harness running in an Oni chat, start a child chat once you allow it and follow it (see Chat threads) |
 | `ryoni tool desktop <verb> ...` | Read and drive other apps (see Desktop use) |
 | `ryoni tool plan < plan.json` | Run typed desktop steps after one approval |
 | `ryoni tool browser <verb> ...` | Use Oni's own browser, or `show` a page in yours (see Browser use) |
@@ -882,7 +1313,13 @@ desktop side.
 | `ryoni harness refresh [id]` | Check again what is installed and connected |
 | `ryoni harness test [id]` | Run a short prompt to prove a harness answers |
 | `ryoni harness run <id> [--unshielded] [-- args...]` | Run a harness in an Oni session on this terminal |
-| `ryoni chat new\|send\|log\|list\|stop\|cancel\|delete\|mode\|model` | Start and drive the chats `onid` hosts (see Chats) |
+| `ryoni chat new\|send\|log\|list\|fork\|stop\|cancel\|delete\|mode\|model` | Start and drive the chats `onid` hosts, fork one, or link chats into a message with `send --link=<chat>` (see Chats and Chat threads) |
+| `ryoni work projects\|add\|forget\|checkouts\|new\|remove\|branches\|switch\|status\|diff\|log` | Your Git projects, their worktrees, branches and changes (see Work) |
+| `ryoni bot list\|show\|new\|set\|pause\|resume\|copy\|delete\|restore\|export\|import` | Keep your bots (see Bots) |
+| `ryoni bot start\|runs\|run\|stop\|tasks\|give\|clear` | Run a bot now, list and stop its runs, and give it tasks |
+| `ryoni bot schedules\|schedule add\|set\|remove\|secret\|preview` | Keep schedules and event triggers, and say a cron in words |
+| `ryoni bot inbox\|accept\|dismiss\|templates\|memory\|skills\|skill\|grants\|grant\|dreams` | Handle bot cards, templates, memory, skills, Kura grants and dreams |
+| `ryoni bot report\|ask\|task\|remember\|forget\|propose\|handoff\|dream\|hire\|release\|present` | From a bot's own run, report, ask you, keep tasks and memory, propose, hand off, and manage a dream |
 | `ryoni models [harness]` | List the models a harness offers |
 | `ryoni model [set <id>]` | Show or set the model quick asks use |
 | `ryoni setup-prompt [id]` | Print the prompt that sets up a harness by hand |
@@ -896,6 +1333,7 @@ desktop side.
 | `ryoni gate model set <provider/model> [class=light\|standard\|strong] [tools=yes\|no]` | Save a model's class and tool support; what is not given is cleared |
 | `ryoni gate model test-tools <provider/model>` | Send one request with a dummy tool and keep whether the model called it, for 24 hours |
 | `ryoni gate decider`, `gate decider set`, `gate decider test [text]` | Show, save (JSON on stdin) or try the decision model |
+| `ryoni gate provider put`, `gate provider remove <id>`, `gate model favourite <provider/model> on\|off` | Save or remove a model endpoint you add (JSON on stdin, its key a Kura item name), or mark a model for automatic routing |
 | `ryoni gate local add <address>`, `move <id> <address>`, `remove <id>` | List, move or unlist a llama.cpp server |
 | `ryoni gate local start`, `stop`, `download <preset>` | Run, stop or fetch a model for the local decider (`julia-1-q8`, `laya-q8`) |
 | `ryoni kura status` | Show whether Kura exists and is locked |
@@ -925,6 +1363,10 @@ reason to start it by hand.
 | `~/.config/ryoku/oni/rules.json` | Tool rules and lasting grants (0600) |
 | `~/.local/state/ryoku/oni/requests.jsonl` | The request log (0600) |
 | `~/.local/state/ryoku/oni/history.json` | Recent asks |
+| `~/.local/state/ryoku/oni/work-projects.json` | The Git projects you added in Work |
+| `~/.local/share/ryoku/oni/worktrees/<project>/<name>` | A worktree Work made |
+| `~/.local/share/ryoku/oni/bots/<id>/` | A bot: record, soul, memory, skills, tasks, schedules, runs and work folder |
+| `~/.local/state/ryoku/oni-wake.json`, `oni-triggers.json` | What the shell holds for bots: the next moment `onid` is needed, and the webhook and events to watch |
 | `~/.local/state/ryoku/oni/gate/ledger.db` | The Gate's ledger |
 | `~/.local/state/ryoku/oni/chats/<id>/` | A kept chat: `meta.json` and `events.jsonl` |
 | `~/.local/share/ryoku/oni/chats/<id>/work` | An Ask chat's scratch folder |
@@ -944,14 +1386,18 @@ Turning Oni off, in Settings or with `ryoni off`:
 
 - stops what Oni is doing and ends `onid`, the Kura keeper, every shielded
   session it started, every chat's harness (the chats stay kept and resume on
-  their next message), Oni's browser and the local decider;
+  their next message), every bot run going (a parked run stays parked and asks
+  again when Oni next starts), Oni's browser and the local decider;
 - locks Kura;
 - undoes the Gate wiring in every harness config and lets go of the Gate's
   port;
+- stops the shell's bot timer and closes the webhook port and the event
+  watches, so no schedule fires and no event starts a run;
 - leaves the skill and hook in connected harnesses, which stay silent until
   Oni is on again. Disconnect a harness to remove them.
 
-Your settings, Kura, the log, the ledger, kept chats and what browser use
-downloaded stay where they are. Turning the
+Your settings, Kura, the log, the ledger, kept chats, your projects and worktrees,
+your bots with their memory and schedules, and what browser use downloaded stay
+where they are. Turning the
 Gate alone off undoes the wiring and closes the port, and leaves the rest of
 Oni running. Turning browser use off stops the browser and keeps its files.

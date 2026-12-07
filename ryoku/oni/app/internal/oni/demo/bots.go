@@ -28,6 +28,8 @@ type botBook struct {
 	// runs are newest first
 	runs  []wire.BotRun
 	cards []wire.BotCard
+	// settings are what every bot shares
+	settings wire.BotSettings
 }
 
 type demoBot struct {
@@ -54,7 +56,11 @@ func (d *Daemon) bots() *botBook {
 	defer botBooks.Unlock()
 	b := botBooks.of[d]
 	if b == nil {
-		b = &botBook{}
+		b = &botBook{settings: wire.BotSettings{
+			MaxRunning: wire.BotMaxRunningDefault, KeepDays: wire.BotKeepDaysDefault, Wake: true,
+			Hidden:   []string{"~/.ssh", "~/.gnupg", "~/.local/share/keyrings"},
+			Defaults: wire.BotDefaults{Mode: "ask", Notify: wire.BotNotifyNeeds, MonthTokens: 1_000_000, WarnPercent: wire.BotWarnPercent, ApprovalHours: 24},
+		}}
 		botBooks.of[d] = b
 	}
 	return b
@@ -879,6 +885,9 @@ func init() {
 		}
 		if bot.rec.Paused {
 			return nil, invalid("%s is paused; resume it first.", bot.rec.Name)
+		}
+		if b.settings.Paused {
+			return nil, invalid("Every bot is paused; resume them first.")
 		}
 		if a.Schedule == "" && strings.TrimSpace(a.Text) == "" {
 			return nil, invalid("A run needs a schedule or a text.")

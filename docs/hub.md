@@ -133,8 +133,8 @@ authorize a public launch or live billing
 
 Desktop > Oni System has two rows: the Oni switch (`oni.on`, off by default;
 off stops Oni and leaves nothing of it running) and Open Ryoni, which runs
-`ryoni app overview`. Harnesses, models, the Gate, Kura, approvals and the log
-are all set up in Ryoni's Oni area. See [oni.md](oni.md).
+`ryoni app overview`. Harnesses, models, the Gate, Kura, permissions and the log
+are set up in Ryoni's Settings and its Oni place. See [oni.md](oni.md).
 
 ## How it opens
 

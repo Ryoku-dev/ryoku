@@ -120,6 +120,7 @@ func (b *Bots) DreamCreate(ctx context.Context, args wire.BotDreamCreateArgs) (w
 			},
 			Notify: wire.BotNotifyAll, Budget: wire.BotBudget{MonthTokens: args.MonthTokens}, Created: now, Updated: now,
 		}
+		b.withDefaults(&rec)
 		soul := "Runs the dream: " + oneLine(statement, 300) + "\n\n" +
 			"You are the manager. You hire the helpers the work needs, hand them tasks, check what they did, test it, and present it. " +
 			"You run without asking for confirmation; you ask the person only about the design and the task.\n"

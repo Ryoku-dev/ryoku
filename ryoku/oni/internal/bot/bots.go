@@ -101,6 +101,9 @@ type Bots struct {
 	wake   time.Time
 	woke   bool
 
+	// setMu guards set, what every bot shares.
+	setMu sync.Mutex
+	set   wire.BotSettings
 	// heldMu guards held.json, the notices quiet hours hold.
 	heldMu sync.Mutex
 
@@ -146,8 +149,14 @@ func Open(o Options) *Bots {
 		b.o.Precheck = b.shieldedPrecheck
 	}
 	_ = os.MkdirAll(b.root, 0o700)
+	b.set = b.loadSettings()
 	b.purge(b.now())
 	b.restore()
+	b.mu.Lock()
+	for _, id := range b.ids() {
+		b.pruneRuns(id)
+	}
+	b.mu.Unlock()
 	b.rewake()
 	b.retrigger()
 	return b
@@ -212,6 +221,9 @@ func (b *Bots) changed(id string) {
 // fire or a parked question's expiry.
 func (b *Bots) NextWake() time.Time {
 	var at time.Time
+	if !b.settings().Wake {
+		return at
+	}
 	earlier := func(t time.Time) {
 		if !t.IsZero() && (at.IsZero() || t.Before(at)) {
 			at = t
@@ -223,7 +235,7 @@ func (b *Bots) NextWake() time.Time {
 		if err != nil {
 			continue
 		}
-		if !rec.Paused {
+		if !b.stilled(rec) {
 			for _, s := range b.schedules(id) {
 				earlier(nextFire(s, now))
 			}
@@ -298,7 +310,7 @@ func (b *Bots) summary(rec wire.Bot) wire.BotSummary {
 		}
 	}
 	b.mu.Unlock()
-	if rec.Paused {
+	if b.stilled(rec) {
 		s.State = wire.BotStatePaused
 	}
 	now := b.now()
@@ -308,7 +320,7 @@ func (b *Bots) summary(rec wire.Bot) wire.BotSummary {
 			next = t
 		}
 	}
-	if !next.IsZero() && !rec.Paused {
+	if !next.IsZero() && !b.stilled(rec) {
 		s.NextRun = &next
 	}
 	return s
@@ -374,6 +386,7 @@ func (b *Bots) Create(args wire.BotCreateArgs) (wire.Bot, error) {
 		}
 		schedules = offCopies(t.Schedules, now)
 	}
+	b.withDefaults(&rec)
 	b.mu.Lock()
 	defer b.mu.Unlock()
 	rec, err := b.createLocked(rec, soul, schedules)
@@ -513,7 +526,7 @@ func (b *Bots) Update(args wire.BotUpdateArgs) (wire.Bot, error) {
 	err = b.save(rec)
 	var after []func()
 	if err == nil && args.Running != nil {
-		after = b.drainLocked(rec.ID)
+		after = b.drainLocked()
 	}
 	b.mu.Unlock()
 	if err != nil {
@@ -553,7 +566,7 @@ func (b *Bots) SetPaused(id string, paused bool) (wire.Bot, error) {
 	}
 	var after []func()
 	if !paused {
-		after = b.drainLocked(id)
+		after = b.drainLocked()
 	}
 	b.mu.Unlock()
 	for _, runID := range stop {

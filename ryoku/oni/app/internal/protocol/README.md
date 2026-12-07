@@ -1,16 +1,20 @@
 # Ryoni wire protocol
 
-These are the shapes Ryoni's pages speak. Two servers answer them. Ask and
-Agents chats are Oni's: onid hosts them with a harness over the Agent Client
-Protocol and serves them as the `chat.*` ops (`ryoku/oni/wire/ops_chat.go`),
-which `internal/app/conn` reaches through `ryoku/oni/client` and turns into
-the session methods and events below (see "Chats on onid"). Everything else,
-and every session while Oni does not answer, is served by the in-process
-preview daemon (`internal/app/demo`) on a socket in a private temporary
-folder, with sample data. Its transport is a Unix stream socket carrying
-compact JSON, one object per line, at most 16 MiB a line. Go types for every
-shape below are in this package; `methods.go` is the registry the preview
-daemon dispatches from.
+These are the shapes Ryoni's pages speak. Two servers answer them. Chats are
+Oni's: onid hosts them with a harness over the Agent Client Protocol and serves
+them as the `chat.*` ops (`ryoku/oni/wire/ops_chat.go`), and it reads the
+person's Git projects and serves them as the `work.*` ops
+(`ryoku/oni/wire/ops_work.go`). `internal/app/conn` reaches both through
+`ryoku/oni/client` and turns them into the session, project, worktree and git
+methods and events below (see "Chats on onid" and "Work on onid"). Bots are
+onid's too, and the Bots place speaks onid's `bot.*` ops
+(`ryoku/oni/wire/ops_bot.go`) through `conn.Bots`, never through this
+protocol. Everything else, and every session while Oni does not answer, is
+served by the in-process preview daemon (`internal/app/demo`) on a socket in a
+private temporary folder, with sample data. Its transport is a Unix stream
+socket carrying compact JSON, one object per line, at most 16 MiB a line. Go
+types for every shape below are in this package; `methods.go` is the registry
+the preview daemon dispatches from.
 
 ```
 request   {"id": 1, "method": "hello", "params": {"client": "bar", "version": 1}}
@@ -28,24 +32,19 @@ event     {"event": "session.event", "data": {"session": "ask-...", "seq": 4, "t
   Messages are sentences for people.
 - `forbidden` refuses an app-only method to any connection not opened by the
   Ryoni app binary (`ryoni-app` beside the daemon, or `/usr/bin/ryoni-app`,
-  read from the peer's `/proc/<pid>/exe`). App-only are: a Teams
-  method that only the user may call (`teams.UserOnly`), `models.probe`,
+  read from the peer's `/proc/<pid>/exe`). App-only are `models.probe`,
   `local.stop`, and every
   `learning.*` method that changes something or runs a model
   (`learning.skill_delete`, `learning.decision_delete`, `learning.rule_save`,
   `learning.rule_delete`, `learning.rule_forge`,
-  `learning.grievances_clear`), plus the methods marked app only below. It
-  also refuses, on the main socket, a `teams.agent_*` call, a `session.new`
-  naming a team, task or member, and from anything but the app the control
-  methods on a team task's session (`session.permission`, `set_model`,
-  `set_mode`, `set_option`, `prompt`, `queue`, `unqueue`, `steer`, `goal`,
-  `cancel`, `stop`, `rename`, `delete`, `handoff`, `fork`, `revert_turn`).
+  `learning.grievances_clear`), plus the methods marked app only below.
 - Ryoni has no engine of its own. A chat on onid runs on the harness it was
   started on (omp, hermes, or one behind an ACP adapter), in that harness's
   Shield, with the model the harness offers; the preview daemon plays
-  scripted turns and calls no model. Project, worktree, team, goal, memory,
-  fork and checkpoint methods have no counterpart in a harness chat; they
-  are the preview daemon's, and a chat refuses them with a sentence.
+  scripted turns and calls no model. Goal, memory and checkpoint methods have
+  no counterpart in a harness chat; they are the preview daemon's, and a chat
+  refuses them with a sentence. Fork has one (`chat.fork`), and the project,
+  worktree and git methods Work uses are onid's (see "Work on onid").
 - Optional app features live in `Settings.features`, keyed by `FeatureIDs`.
   They start off, unknown ids are dropped, and any ordinary client can patch
   them with `settings.set`. `ask.resumeMinutes` is 0 for off or 1 to 120,
@@ -83,6 +82,7 @@ event     {"event": "session.event", "data": {"session": "ask-...", "seq": 4, "t
 | `session.stop` | `SessionRef` | |
 | `session.handoff` | `HandoffParams` | `SessionInfo` (the new Agent session) |
 | `session.goal` | `GoalParams` (set, pause, resume, stop, turns, get, complete, block, clear) | `SessionInfo` |
+| `session.fork` | `ForkParams` (`seq`: a finished turn's last event, 0 for the last finished turn; `mode`: `auto`, `exact` or `recap`; `title`; `cwd`: another checkout) | `SessionInfo` (its `forkMode` says which copy it got) |
 | `screen.list` | | `ScreensResult` |
 | `screen.act` | `ScreenActParams` (by the agent or the user) | `ScreenActResult` (`waiting` when an agent's action was not done yet) |
 | `screen.control` | `ScreenControlParams` (take, release, ask, watch, unwatch, stop) | `ScreenState` |
@@ -122,8 +122,6 @@ event     {"event": "session.event", "data": {"session": "ask-...", "seq": 4, "t
 | `collections.remove` | `CollectionRemoveParams` | `Empty` |
 | `collections.check` | `CollectionCheckParams` | `CollectionItem` |
 | `collections.chat` | `CollectionChatParams` | `AskResult` |
-| `teams.routine_runs` | `RoutineRunsParams` | `RoutineRunsResult` |
-| `teams.agent_setup` | `AgentSetupParams` | `AgentAnswer` |
 | `providers.list` | | `ProvidersResult` |
 | `providers.limits` | `ProviderParams` | `Empty` (then `providers.changed`) |
 | `models.list` | `ModelsParams` | `ModelsResult` |
@@ -156,81 +154,22 @@ event     {"event": "session.event", "data": {"session": "ask-...", "seq": 4, "t
 | `index.changed` | `WipParams` | `WipResult` |
 | `settings.get` | | `Settings` |
 | `settings.set` | `SettingsSetParams` (merge patch) | `Settings` |
-| `ui.open` | `UIOpenParams` (`dreamDraft` prefills the app's dream creation sheet) | `UIOpenResult` |
-| `teams.list` | | `TeamsResult` |
-| `teams.templates` | | `TeamTemplatesResult` |
-| `teams.create` | `TeamCreateParams` | `Team` (with its routines) |
-| `teams.update` | `TeamUpdateParams` (merge patch) | `Team` |
-| `teams.delete` | `TeamRef` (its tasks, routines and grants go; its folder stays) | |
-| `teams.pause` | `TeamPauseParams` | `Team` |
-| `teams.export` | `TeamRef` | `TeamExportResult` (written into the team's folder, no history or values) |
-| `teams.import` | `TeamImportParams` | `Team` (paused, routines off) |
-| `teams.tasks` | `TeamTasksParams` | `TeamTasksResult` |
-| `teams.task_create` | `TeamTaskCreateParams` (`model` and `options`: an engine for this task only) | `TeamTask` |
-| `teams.task_stop` | `TeamTaskRef` (and what it delegated) | `TeamTask` |
-| `teams.task_retry` | `TeamTaskRetryParams` | `TeamTask` |
-| `teams.task_read` | `TeamTaskRef` | `TeamTask` |
-| `teams.task_delete` | `TeamTaskRef` (its sessions stay) | |
-| `teams.routines` | `TeamRef` (empty id: every team) | `RoutinesResult` |
-| `teams.routine_create` | `RoutineCreateParams` | `Routine` |
-| `teams.routine_update` | `RoutineUpdateParams` (merge patch) | `Routine` |
-| `teams.routine_delete` | `RoutineRef` (its tasks stay) | |
-| `teams.routine_run` | `RoutineRef` | `TeamTask` |
-| `teams.routine_preview` | `RoutinePreviewParams` | `RoutinePreview` |
-| `teams.approvals` | `ApprovalsParams` | `ApprovalsResult` |
-| `teams.approval_decide` | `ApprovalDecideParams` (once, always, deny, or choose with a `choice` among the approval's `options`) | `Approval` |
-| `teams.activity` | `TeamActivityParams` | `ActivityResult` |
-| `teams.spend` | `TeamSpendParams` | `TeamSpend` (`engines`: ids are the models that answered; `days` count the tasks that ended done or blocked and the routine runs among them) |
-| `teams.prune` | `TeamPruneParams` (finished tasks past `teams.keepDays`, or every finished one with `all`; their sessions go too, their files stay) | |
-| `teams.dream_create` | `DreamCreateParams` (`model` and `options`: the manager's engine) | `Team` |
-| `teams.dream_answer` | `DreamAnswerParams` | `Team` |
-| `teams.agent_report` | `AgentReportParams` (`quiet`: nothing changed since the last run) | `AgentAnswer` |
-| `teams.agent_delegate` | `AgentDelegateParams` (the lead only) | `AgentAnswer` |
-| `teams.agent_status` | `AgentRef` | `AgentStatusResult` (the pieces the task handed out) |
-| `teams.agent_ask` | `AgentAskParams` (`options`: 2 to 6 choices of at most 80 characters) | `AgentAnswer` |
-| `teams.agent_http` | `AgentHTTPParams` (`key`: the Kura key to attach; `saveAs`: a path in the team's folder for the whole answer) | `AgentHTTPResult` (`saved` when it was saved, `waiting` while the user decides) |
-| `teams.agent_request` | `AgentKeyRequestParams` (the user adds the key in Kura) | `AgentAnswer` |
-| `teams.agent_hire` | `AgentHireParams` (a dream's manager; `model` empty takes the manager's) | `Member` |
-| `teams.agent_release` | `AgentReleaseParams` (a dream's manager) | `AgentAnswer` |
-| `teams.agent_dream` | `AgentDreamParams` (a dream's manager) | `AgentAnswer` |
-| `teams.agent_present` | `AgentPresentParams` (a dream's manager) | `AgentAnswer` |
+| `ui.open` | `UIOpenParams` (a `session`, a `tab`, a `project` with its `view` and `worktree`, or a `bot` with the `view` of its page) | `UIOpenResult` |
 
-Who may call the Teams methods (`internal/teams/authority.go`,
-`internal/daemon/gate.go`):
+Fields clients rely on:
 
-- Anything on the main socket may call the ones that read: `teams.list`,
-  `teams.templates`, `teams.tasks`, `teams.routines`,
-  `teams.routine_preview`, `teams.approvals`, `teams.activity`,
-  and `teams.spend`. None of them returns a secret value, and what they
-  show is redacted before it is recorded.
-- Every other `teams.*` method is the user's and is served only
-  to Ryoni. A method added later is the user's until it is listed as
-  readable.
-- The `teams.agent_*` methods are the team tools of a team task's agent,
-  called in-process by the engine, and each carries an `AgentRef` (session
-  and run token) that the daemon checks against that session's live run. No
-  socket serves them.
-
-Fields of the Teams shapes that clients and agents rely on:
-
-- `TeamTask.model` and `options` are the engine the task ran on, set when it
-  starts and kept after it ends. Before it starts they hold only the engine
-  asked for this task alone. `protocol.ResolveEngine` is the one chain from
-  a member to its engine: the member's model, else `teams.defaults.model`,
-  else `agent.model`, else `auto`; options follow the same chain on their
-  own. A stored model that is neither a route nor `provider/model` (an id an
-  external harness took) is cleared, never routed.
-- `Approval.options` makes a choice question; `choice` keeps the picked
-  option. The agent is told "The user chose: <option>" and any note.
-- `TeamReport.quiet` marks a run that changed nothing: done, unread not set,
-  no notification. `Routine.quietStreak` counts such runs in a row.
 - `SessionInfo.turnStarted` is when the running turn began, absent while no
   turn runs; `steps` counts its tool calls, or the last turn's once it ended.
-- `Settings.teams` carries `perTeam`, `paused`, `routinesWake`, `defaults`
-  (model, options, approvals, budget, notify for new teams),
-  `approvalHours`, `quietHours` (`from` and `to` as `HH:MM`), `hidden`
-  (null for the built-in list, `[]` for none) and `keepDays`
-  (0, 30, 90 or 365).
+- `SessionInfo.parent` is the chat this one forked from or the chat whose
+  harness started it; `rel` is `fork` or `child` (empty for a hand-off),
+  `forkSeq` and `forkTurn` are the parent's event and turn it goes on after,
+  `forkMode` is `exact` (the harness copied its own session) or `recap` (a new
+  session that starts with a summary), `startedBy` is `person` or `agent`, and
+  `children` are the chats whose parent this is. A fork or a child chat also
+  has a `notice` event of that kind in its log.
+- `PromptParams.links` are at most `LinksMax` (3) chat ids; the daemon puts a
+  short summary of each before the message, and a `user` event keeps them in
+  its `links`.
 - `Settings.agent` carries `model` (a route or `provider/model`, default
   `auto`), `options`, `plan` (Plan first for new Agent sessions),
   `approvals` and `idleStopMinutes`. `Settings.providers.models` configures
@@ -258,13 +197,6 @@ Fields of the Teams shapes that clients and agents rely on:
 | `ui.focus` | `UIOpenParams` | app subscribers |
 | `notice` | `Notice` | subscribers |
 | `screen` | `ScreenState` (`stopped` when it ended) | subscribers |
-| `team` | `Team` | subscribers |
-| `team.removed` | `TeamRemoved` | subscribers |
-| `team.task` | `TeamTask` | subscribers |
-| `team.task.removed` | `TeamRemoved` | subscribers |
-| `team.approval` | `Approval` | subscribers |
-| `routine` | `Routine` | subscribers |
-| `routine.removed` | `TeamRemoved` | subscribers |
 
 ## Session events
 
@@ -334,7 +266,7 @@ starts a fresh engine transcript and says so in a `notice`. The subscribe
 | `title` | `TitleData` |
 | `goal` | `GoalData` (the goal as it now stands) |
 | `compare` | `CompareStartResult` (`id`, `source`, `seq`, `lanes`; an empty id and lanes clear the comparison at `seq`) |
-| `notice` | `NoticeData` (one quiet transcript line; `kind` is `fresh`, `limit`, `loop` or `plan`) |
+| `notice` | `NoticeData` (one quiet transcript line; `kind` is `fresh`, `limit`, `loop`, `plan`, `fork` or `child`) |
 
 Comparison lanes are independent temporary sessions. The source conversation
 records the comparison event so reattaching restores its lanes.
@@ -345,15 +277,16 @@ While Oni answers, `conn.Chats` keeps two connections to onid's admin
 socket, dialled through `ryoku/oni/client` so onid knows the app: one for
 commands and one holding `chat.feed`. It reads `chat.list` once the feed is
 running and hands the chats to the store, which shows them in place of the
-preview daemon's plain Ask and Agent sessions (sessions bound to a project
-or a team stay). `SessionInfo.harness` marks a chat. The session methods
-map to chat ops:
+preview daemon's plain Ask and Agent sessions (sessions bound to a project,
+worktree or task stay). `SessionInfo.harness` marks a chat. The session
+methods map to chat ops:
 
 | Session method | Chat op |
 |---|---|
-| `session.new` (no project, worktree, team or task) | `chat.new` (`harness`, `kind`, `cwd`, `model`, `mode`, `title`, `origin`, `temporary`) |
+| `session.new` (no project, worktree or task) | `chat.new` (`harness`, `kind`, `cwd`, `model`, `mode`, `title`, `origin`, `temporary`) |
 | `session.attach` | `chat.attach`, page by page from the transcript's last `seq` |
-| `session.prompt` | `chat.prompt` (a `run` is refused) |
+| `session.prompt` | `chat.prompt` (a `run` is refused; `links` go along) |
+| `session.fork` | `chat.fork` (`seq`, `mode`, `title`, `cwd`) |
 | `session.cancel`, `stop`, `read`, `delete`, `rename` | `chat.cancel`, `stop`, `read`, `delete`, `rename` |
 | `session.permission` | `chat.permission` (onid takes it only from the app) |
 | `session.set_model`, `set_mode`, `set_option` | `chat.set_model`, `set_mode`, `set_option` |
@@ -367,3 +300,31 @@ one past the transcript's last, or a `chat.gap`, makes the app attach again
 from that last `seq`. A chat's model list is the harness's own (`model`
 events, or `harness.models` before the chat exists); a harness whose ACP
 program is missing is listed with what to install and cannot be picked.
+
+## Work on onid
+
+`conn.Work` rides the chats link's command connection and maps the project,
+worktree and git methods the Work place uses onto onid's `work.*` ops. It asks
+nothing of onid while Oni is off and never polls: a page asks when it is shown
+or after an action. The first call on a connection reads `work.projects`; an
+onid that answers `unsupported` (an older one, or the Oni demo) leaves Work to
+the preview daemon.
+
+| Method | Work op |
+|---|---|
+| `projects.list`, `add`, `remove` | `work.projects`, `work.project.add`, `work.project.remove` |
+| `projects.watch` | answered at once; onid sends no git events |
+| `worktrees.list` | `work.checkouts` |
+| `worktrees.create` | `work.worktree.create` (`mode`: `new-branch`, `existing-branch` or `detached`; `branch`, `base`, `copyEnv`) |
+| `worktrees.remove` | `work.worktree.remove` (`force`; `deleteBranch` answers `unsupported`: the branch stays) |
+| `worktrees.locate` | the deepest checkout of any project holding a folder, from `work.projects` and `work.checkouts` |
+| `git.status` | `work.status` (`base`: everything since the checkout left it) |
+| `git.diff` | `work.diff` (uncommitted, or since `from` in mode `base`; any other mode answers `unsupported`) |
+| `git.log` | `work.log` |
+| `git.branches` | `work.branches` |
+| `git.checkout` | `work.switch` (`create` makes the branch) |
+
+Every other project, worktree and git method, among them staging, commit,
+push, fetch, pull and merge, answers `unsupported` ("Oni does not offer this
+for your projects."). Review comments are not on the wire: the window keeps
+them until they are sent to the chat as one message.

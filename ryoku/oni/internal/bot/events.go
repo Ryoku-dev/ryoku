@@ -195,12 +195,16 @@ type EventWatch struct {
 }
 
 // triggers works out what the shell watches: the event schedules that are
-// on, of bots that are not paused.
+// on, of bots that are not paused, and nothing when the settings keep the
+// shell from waking onid.
 func (b *Bots) triggers() Triggers {
 	t := Triggers{Hooks: []HookWatch{}, Events: []EventWatch{}}
+	if !b.settings().Wake {
+		return t
+	}
 	for _, id := range b.ids() {
 		rec, err := b.load(id)
-		if err != nil || rec.Paused {
+		if err != nil || b.stilled(rec) {
 			continue
 		}
 		for _, s := range b.schedules(id) {
@@ -273,7 +277,7 @@ func (b *Bots) eventFire(match func(wire.BotEvent) bool, label, payload string) 
 	b.mu.Lock()
 	for _, id := range b.ids() {
 		rec, err := b.load(id)
-		if err != nil || rec.Paused {
+		if err != nil || b.stilled(rec) {
 			continue
 		}
 		list := b.schedules(id)

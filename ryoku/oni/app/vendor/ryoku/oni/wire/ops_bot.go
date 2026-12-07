@@ -58,6 +58,10 @@ const (
 	// OpBotTaskClear removes a bot's finished tasks (done or stopped);
 	// their runs stay.
 	OpBotTaskClear = "bot.task.clear"
+	// OpBotSettings reads what every bot shares; OpBotSettingsSet replaces
+	// it.
+	OpBotSettings    = "bot.settings"
+	OpBotSettingsSet = "bot.settings.set"
 	// The schedule ops. Preview says a schedule in words with its next
 	// five fires and writes nothing.
 	OpBotScheduleList    = "bot.schedule.list"
@@ -1005,3 +1009,45 @@ const (
 type BotTaskClearResult struct {
 	Removed int `json:"removed"`
 }
+
+// BotSettings are what every bot shares.
+type BotSettings struct {
+	// Paused holds every bot whatever its own pause says: no run starts,
+	// no schedule fires and no event is watched. Setting it stops the runs
+	// going and the ones queued.
+	Paused bool `json:"paused"`
+	// MaxRunning is how many runs work at once across all bots, 1 to
+	// BotMaxRunningMax; a run over it waits as queued.
+	MaxRunning int `json:"maxRunning"`
+	// KeepDays is how long an ended run is kept, 1 to BotKeepDaysMax, or 0
+	// for as long as the 500 newest of a bot; runs of this calendar month
+	// stay whatever it says, since its tokens count them.
+	KeepDays int `json:"keepDays"`
+	// Wake lets the shell start onid for a bot: its schedule timer and its
+	// event watches. Off, bots run only while onid runs for something else.
+	Wake bool `json:"wake"`
+	// Hidden are paths every bot sees as empty, beside its own hidden
+	// ones, written "~/..." or absolute; at most BotHiddenMax.
+	Hidden []string `json:"hidden"`
+	// Defaults are what a new bot starts with when it says nothing else.
+	Defaults BotDefaults `json:"defaults"`
+}
+
+// BotDefaults are what a new bot starts with.
+type BotDefaults struct {
+	// Mode is a chat mode; Notify is all, needs or none.
+	Mode   string `json:"mode"`
+	Notify string `json:"notify"`
+	// MonthTokens is 0 for no limit; WarnPercent is 1 to 100.
+	MonthTokens   int64 `json:"monthTokens"`
+	WarnPercent   int   `json:"warnPercent"`
+	ApprovalHours int   `json:"approvalHours"`
+}
+
+// Bounds and defaults of the bot settings.
+const (
+	BotMaxRunningDefault = 2
+	BotMaxRunningMax     = 16
+	BotKeepDaysDefault   = 30
+	BotKeepDaysMax       = 3650
+)

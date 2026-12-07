@@ -49,7 +49,10 @@ type BotsSnapshot struct {
 	Runs      []wire.BotRun
 	Cards     []wire.BotCard
 	Unread    int
-	details   map[string]wire.BotDetail
+	// Settings are what every bot shares; SettingsRead says onid gave them.
+	Settings     wire.BotSettings
+	SettingsRead bool
+	details      map[string]wire.BotDetail
 }
 
 // Detail is one bot in full, once it was read.
@@ -200,6 +203,8 @@ func (b *Bots) readOnce() {
 	var schedules wire.BotScheduleListResult
 	var runs wire.BotRunsResult
 	var inbox wire.BotInboxResult
+	var settings wire.BotSettings
+	settingsErr := cmd.Call(ctx, wire.OpBotSettings, wire.Empty{}, &settings)
 	err = errors.Join(
 		cmd.Call(ctx, wire.OpBotScheduleList, wire.BotScheduleListArgs{}, &schedules),
 		cmd.Call(ctx, wire.OpBotRuns, wire.BotRunsArgs{Limit: runsRead}, &runs),
@@ -233,6 +238,7 @@ func (b *Bots) readOnce() {
 	b.snap = BotsSnapshot{
 		Live: true, Loaded: true, Bots: list.Bots, Schedules: schedules.Schedules, Runs: runs.Runs,
 		Cards: inbox.Cards, Unread: unread, details: details,
+		Settings: settings, SettingsRead: settingsErr == nil,
 	}
 	if err != nil {
 		b.snap.Err = err.Error()

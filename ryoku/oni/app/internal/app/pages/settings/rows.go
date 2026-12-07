@@ -59,10 +59,11 @@ func Rows() []Row {
 			Parts: []Part{
 				{i18n.T("Harnesses"), "oni/harnesses"},
 				{i18n.T("Chats"), "settings/chats"},
-				{i18n.T("Teams"), "settings/teams"},
+				{i18n.T("Work"), "settings/work"},
+				{i18n.T("Bots"), "settings/bots"},
 				{i18n.T("Permissions"), "oni/approvals/rules"},
 			},
-			keywords: i18n.T("claude code oh my pi omp zed codex acp connect agents ask model default thinking effort plan first approvals asking notices idle stop mcp servers tools prompts library templates snippets resume history habits shell teams ledger budget spend members sandbox mail quiet hours disk care rules grants shield permissions allow"),
+			keywords: i18n.T("claude code oh my pi omp zed codex acp connect agents ask model default thinking effort plan first approvals asking notices idle stop mcp servers tools prompts library templates snippets resume history habits shell bots schedules runs pause wake keep budget spend hidden paths disk care rules grants shield permissions allow"),
 		},
 		{
 			ID: "models", Label: i18n.T("Models and routing"), Hint: i18n.T("Which model answers, and the second choice when one fails"), Icon: look.Icon.Tune, Group: GroupConnections,
@@ -155,6 +156,7 @@ var aliases = map[string]string{
 	"ask": "chats", "agents": "chats", "agent": "chats",
 	"index": "search", "features": "learn", "ryoni": "about",
 	"providers": "models", "api": "models",
+	"teams": "bots", "routines": "bots", "dreams": "bots", "ledger": "bots",
 }
 
 // Resolve reads a name a link or a route gives Settings: a row, one of this

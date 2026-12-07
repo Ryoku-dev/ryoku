@@ -1,11 +1,20 @@
 package shell
 
 import (
+	"context"
 	"slices"
 	"strings"
+	"time"
+
+	"gioui.org/layout"
+
+	"github.com/ryoku-dev/ryoku/docs/lithic/library/go/kit"
+	"ryoku-i18n"
 
 	"ryoku/oni/app/internal/app/env"
+	"ryoku/oni/app/internal/app/look"
 	"ryoku/oni/app/internal/protocol"
+	"ryoku/oni/wire"
 )
 
 // botsTabs are the Bots destination's tabs and the Inbox, which reads the
@@ -110,4 +119,48 @@ func (s *uiShell) botsPage(tab string) env.BotsPage {
 	default:
 		return s.inbox
 	}
+}
+
+// pauseAllBots is the head's switch over every bot: Pause all holds them
+// whatever each one's own switch says, Resume all lets them run again. It
+// stands only once onid gave what the bots share.
+func (s *uiShell) pauseAllBots(gtx layout.Context, e *env.Env) layout.Widget {
+	bots := e.Client.Bots()
+	snap := bots.Snapshot()
+	if !snap.SettingsRead {
+		return nil
+	}
+	settings := snap.Settings
+	plaque := &s.pauseAll
+	plaque.Kind, plaque.Small, plaque.Icon, plaque.Label = kit.PlaqueQuiet, true, look.Icon.Pause, i18n.T("Pause all")
+	if settings.Paused {
+		plaque.Kind, plaque.Icon, plaque.Label = kit.PlaqueTonal, look.Icon.Play, i18n.T("Resume all")
+	}
+	if plaque.Clicked(gtx) && !plaque.Busy {
+		plaque.Busy = true
+		next := settings
+		next.Paused = !settings.Paused
+		go func() {
+			ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+			defer cancel()
+			err := bots.Call(ctx, wire.OpBotSettingsSet, next, new(wire.BotSettings))
+			done := func() {
+				plaque.Busy = false
+				switch {
+				case err != nil:
+					e.Report(err)
+				case next.Paused:
+					e.Notify(i18n.T("Every bot is paused. The runs going stopped."))
+				default:
+					e.Notify(i18n.T("Bots run again."))
+				}
+			}
+			if e.Post != nil {
+				e.Post(done)
+			} else {
+				done()
+			}
+		}()
+	}
+	return func(gtx layout.Context) layout.Dimensions { return plaque.Layout(gtx, e.Theme.Theme) }
 }

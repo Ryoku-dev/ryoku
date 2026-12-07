@@ -329,9 +329,8 @@ func TestPreDispatchBlocksWithoutHarness(t *testing.T) {
 	if cards := f.cards(wire.BotCardBlocked); len(cards) != 3 {
 		t.Fatalf("blocked cards = %+v", cards)
 	}
-	if !f.lastWake().IsZero() {
-		t.Fatalf("wake with every schedule off = %v", f.lastWake())
-	}
+	// the wake is told after the run's ending, off the lock
+	f.waitFor("no wake with every schedule off", func() bool { return f.lastWake().IsZero() })
 }
 
 // A schedule's precheck runs first; anything but success skips the run.
@@ -506,6 +505,15 @@ func TestHomeChatChangedReportsAndMonthBudget(t *testing.T) {
 	cards := f.cards(wire.BotCardReport)
 	if len(cards) != 2 || cards[0].Body != "The disk is nearly full." || cards[1].Body != "The disk is fine." {
 		t.Fatalf("report cards = %+v", cards)
+	}
+	if d.MonthTokens == 0 {
+		// a turn cancelled before it ended reports no usage; one that ends
+		// on its own does
+		run, err := f.bots.Run(context.Background(), wire.BotRunArgs{ID: rec.ID, Text: "Say hello."})
+		if err != nil {
+			t.Fatal(err)
+		}
+		f.waitRun(rec.ID, func(r wire.BotRun) bool { return r.ID == run.ID && r.Status != wire.BotRunRunning })
 	}
 	budget := wire.BotBudget{MonthTokens: 1}
 	if _, err := f.bots.Update(wire.BotUpdateArgs{ID: rec.ID, Budget: &budget}); err != nil {

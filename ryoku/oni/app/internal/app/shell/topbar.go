@@ -83,9 +83,8 @@ func (bar *topBar) Layout(gtx layout.Context, s *uiShell, e *env.Env, state barS
 		controls -= plaque + gtx.Dp(8)
 		place(controls, &bar.settings, true)
 	}
-	// the Oni area runs on Oni itself and says how its link stands on its own pages; Ask and Agents
-	// show onid's chats while Oni answers, and sample data only when it does not
-	if s.runtime.sample && state.ready && s.router.Tab != env.TabOni && !s.chatsLive() {
+	// the chip stands only over a page whose data comes from the preview daemon
+	if s.runtime.sample && state.ready && s.showsSample() {
 		controls = bar.example.layout(gtx, s, e, controls-gtx.Dp(13))
 	}
 
@@ -301,6 +300,20 @@ func (chip *exampleChip) layout(gtx layout.Context, s *uiShell, e *env.Env, righ
 
 // chatsLive reports whether the destination shown is Ask or Agents and onid
 // answers for its chats, so what it shows is real.
+// showsSample says whether the open page reads the preview daemon. The
+// Oni area, the Inbox and the Bots place read onid, and say how their link
+// stands themselves; chats and projects read onid while it answers and the
+// sample only when it does not.
+func (s *uiShell) showsSample() bool {
+	switch tab := s.router.Tab; {
+	case tab == env.TabOni, tab == protocol.TabInbox, botsTab(tab):
+		return false
+	case tab == protocol.TabProjects:
+		return !s.runtime.store.Snapshot().WorkLive
+	}
+	return !s.chatsLive()
+}
+
 func (s *uiShell) chatsLive() bool {
 	tab := s.router.Tab
 	return (tab == protocol.TabAsk || tab == protocol.TabAgent) && s.runtime.store.ChatsLive()

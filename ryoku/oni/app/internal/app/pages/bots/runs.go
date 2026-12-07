@@ -13,7 +13,7 @@ import (
 
 	"ryoku/oni/app/internal/app/env"
 	"ryoku/oni/app/internal/app/look"
-	"ryoku/oni/app/internal/app/pages/teamsui"
+	"ryoku/oni/app/internal/app/pages/widgets"
 	"ryoku/oni/app/internal/protocol"
 	"ryoku/oni/wire"
 )
@@ -279,7 +279,7 @@ func (r *runs) layoutDrawer(gtx layout.Context, e *env.Env, s *state, snap snapO
 		facts = append(facts, took(run))
 	}
 	if run.Tokens > 0 {
-		facts = append(facts, i18n.Tf("%s tokens", teamsui.Tokens(run.Tokens)))
+		facts = append(facts, i18n.Tf("%s tokens", widgets.Tokens(run.Tokens)))
 	}
 	var blocks []layout.Widget
 	if narrow {

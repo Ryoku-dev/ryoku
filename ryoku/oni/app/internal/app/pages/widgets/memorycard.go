@@ -1,4 +1,4 @@
-package teamsui
+package widgets
 
 import (
 	"image"
@@ -37,7 +37,7 @@ func (card *needCard) suggestionRow(id string) *suggestionRow {
 	return row
 }
 
-// suggestions from one run come as one card, so a busy team asks once rather than once per fact
+// suggestions from one run come as one card, so a busy bot asks once rather than once per fact
 func (c *NeedCards) memoryField(gtx layout.Context, e *env.Env, snapshot state.Snapshot, card *needCard, need Need, gold bool) []layout.FlexChild {
 	th := e.Theme
 	first := need.Memories[0]
@@ -55,7 +55,7 @@ func (c *NeedCards) memoryField(gtx layout.Context, e *env.Env, snapshot state.S
 	} else {
 		children = append(children, c.severalSuggestions(gtx, e, snapshot, card, need)...)
 	}
-	// the task is where the user checks why a team believes this
+	// the task is where the user checks why a bot believes this
 	if first.Source.Team != "" {
 		children = append(children,
 			layout.Rigid(layout.Spacer{Height: th.Sp.S2}.Layout),
@@ -338,7 +338,7 @@ func SuggestedBy(snapshot state.Snapshot, memory protocol.Memory) string {
 	source := memory.Source
 	switch {
 	case source.Team != "":
-		return i18n.T("A team suggests remembering")
+		return i18n.T("A bot suggests remembering")
 	case source.Kind == protocol.MemoryFromImport && source.From != "":
 		return i18n.Tf("Imported from %s", source.From)
 	case source.Kind == protocol.MemoryFromImport:

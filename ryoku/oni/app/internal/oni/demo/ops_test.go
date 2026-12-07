@@ -263,6 +263,31 @@ func TestEveryAdminAndKuraAdminOpIsAnswered(t *testing.T) {
 		wire.OpBotProposalAccept: func(t *testing.T, c *client.Conn) error {
 			return run(c, wire.OpBotProposalAccept, wire.IDArgs{ID: "card-proposal"})
 		},
+		wire.OpBotSettings: func(t *testing.T, c *client.Conn) error {
+			return run(c, wire.OpBotSettings, wire.Empty{})
+		},
+		wire.OpBotSettingsSet: func(t *testing.T, c *client.Conn) error {
+			var now wire.BotSettings
+			if err := c.Call(context.Background(), wire.OpBotSettings, wire.Empty{}, &now); err != nil {
+				return err
+			}
+			now.Paused, now.MaxRunning = true, 3
+			if err := c.Call(context.Background(), wire.OpBotSettingsSet, now, nil); err != nil {
+				return err
+			}
+			var after wire.BotSettings
+			if err := c.Call(context.Background(), wire.OpBotSettings, wire.Empty{}, &after); err != nil {
+				return err
+			}
+			if !after.Paused || after.MaxRunning != 3 || len(after.Hidden) != len(now.Hidden) {
+				t.Errorf("the bots' settings read back as %+v", after)
+			}
+			now.MaxRunning = 0
+			if err := c.Call(context.Background(), wire.OpBotSettingsSet, now, nil); err == nil {
+				t.Error("no run at once was taken")
+			}
+			return nil
+		},
 		wire.OpBotTaskClear: func(t *testing.T, c *client.Conn) error {
 			var result wire.BotTaskClearResult
 			if err := c.Call(context.Background(), wire.OpBotTaskClear, wire.IDArgs{ID: "mail-desk"}, &result); err != nil {

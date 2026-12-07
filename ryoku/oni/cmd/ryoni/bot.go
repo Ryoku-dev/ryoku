@@ -15,15 +15,16 @@ import (
 )
 
 const (
-	botUsage      = "bot list | show | new | set | pause | resume | copy | delete | restore | export | import | start | runs | run | stop | tasks | clear | give | schedules | schedule | inbox | accept | dismiss | templates | memory | skills | skill | grants | grant | dreams, or from a bot's run: report | ask | task | remember | forget | propose | handoff | dream | hire | release | present"
-	botNewUsage   = "bot new <name> [--template=ID] [--harness=ID] [--model=M] [--mode=read-only|ask|auto] [--soul=-|TEXT]"
-	botMemUsage   = "bot memory add <bot> -- <fact> | memory forget <bot> -- <words> | memory undo <bot> <change>"
-	botSkillUsage = "bot skills <bot> | skill add <bot> <folder> [--name=N] | skill on|off|remove <bot> <name>"
-	botGrantUsage = "bot grants <bot> | grant revoke <bot> <grant>"
-	botDreamUsage = "bot dreams new [--bot=ID] [--name=N] [--folder=F] [--harness=H] [--model=M] [--month-tokens=N] -- <statement> | dreams accept|resume <bot> <task> | dreams notes <bot> <task> [-- notes]"
-	botStartUsage = "bot start <bot> [--schedule=ID] [-- text|-]"
-	botRunsUsage  = "bot runs [bot] [--status=S] [--limit=N]"
-	botSchedUsage = "bot schedule add|set <bot> < schedule.json | schedule remove <bot> <id> | schedule secret <bot> <id> | schedule preview <cron>"
+	botUsage         = "bot list | show | new | set | pause | resume | copy | delete | restore | export | import | start | runs | run | stop | tasks | clear | give | schedules | schedule | inbox | accept | dismiss | templates | settings | memory | skills | skill | grants | grant | dreams, or from a bot's run: report | ask | task | remember | forget | propose | handoff | dream | hire | release | present"
+	botNewUsage      = "bot new <name> [--template=ID] [--harness=ID] [--model=M] [--mode=read-only|ask|auto] [--soul=-|TEXT]"
+	botMemUsage      = "bot memory add <bot> -- <fact> | memory forget <bot> -- <words> | memory undo <bot> <change>"
+	botSkillUsage    = "bot skills <bot> | skill add <bot> <folder> [--name=N] | skill on|off|remove <bot> <name>"
+	botGrantUsage    = "bot grants <bot> | grant revoke <bot> <grant>"
+	botSettingsUsage = "bot settings | settings set < changes.json"
+	botDreamUsage    = "bot dreams new [--bot=ID] [--name=N] [--folder=F] [--harness=H] [--model=M] [--month-tokens=N] -- <statement> | dreams accept|resume <bot> <task> | dreams notes <bot> <task> [-- notes]"
+	botStartUsage    = "bot start <bot> [--schedule=ID] [-- text|-]"
+	botRunsUsage     = "bot runs [bot] [--status=S] [--limit=N]"
+	botSchedUsage    = "bot schedule add|set <bot> < schedule.json | schedule remove <bot> <id> | schedule secret <bot> <id> | schedule preview <cron>"
 )
 
 // botAgentVerbs reach onid's agent side: a bot's own run uses them.
@@ -59,12 +60,33 @@ func botVerb(c *cli, args []string) error {
 			return err
 		}
 		return admin(wire.OpBotList, wire.Empty{})
-	case "show", "pause", "resume", "delete", "restore", "tasks", "clear":
+	case "settings":
+		switch {
+		case len(rest) == 0:
+			return admin(wire.OpBotSettings, wire.Empty{})
+		case len(rest) == 1 && rest[0] == "set":
+			return setBotSettings(c, func(s *wire.BotSettings) error { return readBotJSON(c, s) })
+		}
+		return usagef(botSettingsUsage, "Say settings, or settings set with the changes on stdin.")
+	case "pause", "resume":
+		if len(rest) == 1 && rest[0] == "--all" {
+			return setBotSettings(c, func(s *wire.BotSettings) error {
+				s.Paused = verb == "pause"
+				return nil
+			})
+		}
+		id, err := one("bot " + verb + " <bot> | --all")
+		if err != nil {
+			return err
+		}
+		op := map[string]string{"pause": wire.OpBotPause, "resume": wire.OpBotResume}[verb]
+		return admin(op, wire.IDArgs{ID: id})
+	case "show", "delete", "restore", "tasks", "clear":
 		id, err := one("bot " + verb + " <bot>")
 		if err != nil {
 			return err
 		}
-		op := map[string]string{"show": wire.OpBotGet, "pause": wire.OpBotPause, "resume": wire.OpBotResume,
+		op := map[string]string{"show": wire.OpBotGet,
 			"delete": wire.OpBotDelete, "restore": wire.OpBotRestore, "tasks": wire.OpBotTaskList, "clear": wire.OpBotTaskClear}[verb]
 		return admin(op, wire.IDArgs{ID: id})
 	case "new":
@@ -437,4 +459,17 @@ func readBotJSON(c *cli, v any) error {
 		return errors.New("Standard input must be one JSON object.")
 	}
 	return nil
+}
+
+// setBotSettings reads what every bot shares, changes it with edit and
+// gives it back; what edit leaves alone stays as it was.
+func setBotSettings(c *cli, edit func(*wire.BotSettings) error) error {
+	var s wire.BotSettings
+	if err := c.call(wire.SideAdmin, wire.OpBotSettings, wire.Empty{}, &s); err != nil {
+		return err
+	}
+	if err := edit(&s); err != nil {
+		return err
+	}
+	return show[wire.BotSettings](c, wire.SideAdmin, wire.OpBotSettingsSet, s)
 }

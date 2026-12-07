@@ -231,8 +231,12 @@ func (b *Bots) monthTokens(id string) int64 {
 // pruneRuns keeps a bot's newest runs; the caller holds b.mu.
 func (b *Bots) pruneRuns(id string) {
 	runs := b.runsOf(id, 0, "")
-	for _, r := range runs[min(len(runs), runsKeep):] {
-		if r.Status != wire.BotRunRunning && r.Status != wire.BotRunParked && r.Status != wire.BotRunQueued {
+	cut := b.keepCutoff()
+	for i, r := range runs {
+		if r.Status == wire.BotRunRunning || r.Status == wire.BotRunParked || r.Status == wire.BotRunQueued {
+			continue
+		}
+		if i >= runsKeep || (!cut.IsZero() && cmp.Or(r.Ended, r.Started).Before(cut)) {
 			_ = os.RemoveAll(b.runDir(id, r.ID))
 		}
 	}
@@ -301,13 +305,7 @@ func (b *Bots) restore() {
 		b.live[l.file.ID] = l
 		after = append(after, b.finishLocked(l, wire.BotRunStopped, "Oni stopped while it ran.", nil)...)
 	}
-	bots := map[string]bool{}
-	for _, l := range b.live {
-		if l.file.Status == wire.BotRunQueued && !bots[l.file.Bot] {
-			bots[l.file.Bot] = true
-			after = append(after, b.drainLocked(l.file.Bot)...)
-		}
-	}
+	after = append(after, b.drainLocked()...)
 	b.saveLiveLocked()
 	b.mu.Unlock()
 	for _, fn := range after {
@@ -341,6 +339,9 @@ func (b *Bots) validate(rec wire.Bot) string {
 	if rec.Paused {
 		return "The bot is paused."
 	}
+	if b.settings().Paused {
+		return "Every bot is paused."
+	}
 	if reason := harnessReason(rec); reason != "" {
 		return reason
 	}
@@ -367,7 +368,7 @@ func (b *Bots) validate(rec wire.Bot) string {
 // Profile is how bot rec's harness runs: the preamble, the folders it may
 // change, and every bot folder hidden but its own work folder.
 func (b *Bots) Profile(rec wire.Bot) chat.BotProfile {
-	p := chat.BotProfile{Instructions: b.preamble(rec), Hide: slices.Concat(rec.Hidden, []string{b.root})}
+	p := chat.BotProfile{Instructions: b.preamble(rec), Hide: slices.Concat(rec.Hidden, b.settings().Hidden, []string{b.root})}
 	for _, f := range rec.Folders {
 		if f.Write {
 			p.ReadWrite = append(p.ReadWrite, f.Path)
@@ -430,36 +431,47 @@ func (b *Bots) start(ctx context.Context, spec startSpec) (wire.BotRun, error) {
 	return b.proceed(ctx, rec, l, spec, false)
 }
 
-// workingLocked counts the runs bot works now: running, or past its
-// Running check and on their way; the caller holds b.mu.
+// workingLocked counts the runs bot works now, or every bot's when bot
+// is "": running and not waiting on hires with its harness stopped, or
+// past the Running check and on their way; the caller holds b.mu.
 func (b *Bots) workingLocked(bot string) int {
-	n := b.reserved[bot]
+	n := 0
+	for id, r := range b.reserved {
+		if bot == "" || id == bot {
+			n += r
+		}
+	}
 	for _, l := range b.live {
-		if l.file.Bot == bot && l.file.Status == wire.BotRunRunning {
+		if (bot == "" || l.file.Bot == bot) && l.file.Status == wire.BotRunRunning && !l.file.Waiting {
 			n++
 		}
 	}
 	return n
 }
 
-// drainLocked starts the queued runs of bot that fit under its Running,
-// oldest first; the caller holds b.mu and runs what it returns.
-func (b *Bots) drainLocked(bot string) []func() {
-	rec, err := b.load(bot)
-	if err != nil || rec.Paused {
-		return nil
-	}
+// roomLocked reports that bot rec may start one more run now, under its
+// Running and the settings' MaxRunning; the caller holds b.mu.
+func (b *Bots) roomLocked(rec wire.Bot) bool {
+	return b.workingLocked(rec.ID) < max(rec.Running, 1) && b.workingLocked("") < b.settings().MaxRunning
+}
+
+// drainLocked starts the queued runs that fit under their bots' Running
+// and the settings' MaxRunning, first queued first; the caller holds b.mu
+// and runs what it returns.
+func (b *Bots) drainLocked() []func() {
 	var queued []*live
 	for _, l := range b.live {
-		if l.file.Bot == bot && l.file.Status == wire.BotRunQueued {
+		if l.file.Status == wire.BotRunQueued {
 			queued = append(queued, l)
 		}
 	}
 	slices.SortFunc(queued, func(x, y *live) int { return cmp.Compare(x.file.Queue.Seq, y.file.Queue.Seq) })
 	var after []func()
 	for _, l := range queued {
-		if b.workingLocked(bot) >= max(rec.Running, 1) {
-			break
+		bot := l.file.Bot
+		rec, err := b.load(bot)
+		if err != nil || b.stilled(rec) || !b.roomLocked(rec) {
+			continue
 		}
 		delete(b.live, l.file.ID)
 		spec, seq := l.file.spec(), l.file.Queue.Seq
@@ -520,10 +532,10 @@ func (b *Bots) proceed(ctx context.Context, rec wire.Bot, l *live, spec startSpe
 	}
 	if !held {
 		b.mu.Lock()
-		if b.workingLocked(rec.ID) >= max(rec.Running, 1) {
+		if !b.roomLocked(rec) {
 			l.file.Status, l.file.Queue = wire.BotRunQueued, spec.queued()
 			for _, o := range b.live {
-				if o.file.Bot == rec.ID && o.file.Queue != nil {
+				if o.file.Queue != nil {
 					l.file.Queue.Seq = max(l.file.Queue.Seq, o.file.Queue.Seq+1)
 				}
 			}
@@ -740,8 +752,20 @@ func (b *Bots) finishLocked(l *live, status, reason string, report *wire.BotRepo
 
 	var after []func()
 	if f.Chat != "" {
+		// a bot's own chat may already carry its next run by the time
+		// this runs, off the lock; that run keeps its harness
 		chatID := f.Chat
-		after = append(after, func() { _, _ = b.o.Chats.Stop(chatID) })
+		after = append(after, func() {
+			taken := false
+			b.mu.Lock()
+			for _, l := range b.live {
+				taken = taken || l.file.Chat == chatID
+			}
+			b.mu.Unlock()
+			if !taken {
+				_, _ = b.o.Chats.Stop(chatID)
+			}
+		})
 	}
 	b.setTaskLocked(f.Bot, f.Task, func(t *wire.BotTask) {
 		if l.keepTask {
@@ -851,7 +875,7 @@ func (b *Bots) finishLocked(l *live, status, reason string, report *wire.BotRepo
 		})
 		after = append(after, b.helperDoneLocked(parent, ptask, f.BotRun, rec.Name, task.Title)...)
 	}
-	if sch != nil && sch.Queued != nil && sch.Enabled && !rec.Paused {
+	if sch != nil && sch.Queued != nil && sch.Enabled && !b.stilled(rec) {
 		at := *sch.Queued
 		b.editSchedule(f.Bot, sch.ID, func(s *wire.BotSchedule) { s.Queued = nil })
 		spec := startSpec{bot: f.Bot, schedule: sch, instant: at, trigger: wire.BotTriggerSchedule, title: sch.Title, brief: sch.Brief, origin: wire.BotOriginSchedule, precheck: true}
@@ -865,7 +889,7 @@ func (b *Bots) finishLocked(l *live, status, reason string, report *wire.BotRepo
 		})
 	}
 	after = append(after, b.limitCardLocked(rec, f.Tokens)...)
-	after = append(after, b.drainLocked(f.Bot)...)
+	after = append(after, b.drainLocked()...)
 	bot := f.Bot
 	after = append(after, func() { b.changed(bot) })
 	return after
@@ -1377,7 +1401,7 @@ func (b *Bots) dueLocked(rec wire.Bot, list []wire.BotSchedule, i int, now time.
 		return nil, nil, false
 	}
 	list[i].Checked = now.UTC()
-	if rec.Paused {
+	if b.stilled(rec) {
 		return nil, nil, true
 	}
 	if s.When.Kind == wire.BotWhenOnce {
@@ -1462,6 +1486,9 @@ func (b *Bots) Run(ctx context.Context, args wire.BotRunArgs) (wire.BotRun, erro
 	}
 	if rec.Paused {
 		return wire.BotRun{}, wire.NewError(wire.CodeBusy, rec.Name+" is paused; resume it first.")
+	}
+	if b.settings().Paused {
+		return wire.BotRun{}, wire.NewError(wire.CodeBusy, "Every bot is paused; resume them first.")
 	}
 	spec := startSpec{bot: rec.ID, trigger: wire.BotTriggerManual, origin: wire.BotOriginYou}
 	if args.Schedule != "" {

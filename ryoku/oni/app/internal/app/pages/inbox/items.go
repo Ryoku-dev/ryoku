@@ -13,7 +13,7 @@ import (
 
 	"ryoku/oni/app/internal/app/env"
 	"ryoku/oni/app/internal/app/look"
-	"ryoku/oni/app/internal/app/pages/teamsui"
+	"ryoku/oni/app/internal/app/pages/widgets"
 	"ryoku/oni/app/internal/app/state"
 	"ryoku/oni/app/internal/oni/conn"
 	"ryoku/oni/app/internal/oni/pages"
@@ -67,7 +67,7 @@ type item struct {
 	session    string
 	permission *protocol.PermissionData
 	// memory's suggestions
-	need *teamsui.Need
+	need *widgets.Need
 	// a bot that asks or tells: the bot, a question's choices and the one
 	// it recommends, or one of its cards
 	bot         string
@@ -265,13 +265,13 @@ func chatItems(info protocol.SessionInfo, open []protocol.PermissionData, harnes
 }
 
 // memoryItem reads what memory suggests keeping.
-func memoryItem(snapshot state.Snapshot, need *teamsui.Need) item {
-	it := item{key: "memory:" + teamsui.NeedKey(*need), kind: kindMemory, need: need, asked: need.At, fromKind: i18n.T("Memory")}
+func memoryItem(snapshot state.Snapshot, need *widgets.Need) item {
+	it := item{key: "memory:" + widgets.NeedKey(*need), kind: kindMemory, need: need, asked: need.At, fromKind: i18n.T("Memory")}
 	if len(need.Memories) == 1 {
-		it.title, it.from = env.PlainMemory(need.Memories[0].Text), teamsui.SuggestedBy(snapshot, need.Memories[0])
+		it.title, it.from = env.PlainMemory(need.Memories[0].Text), widgets.SuggestedBy(snapshot, need.Memories[0])
 	} else if len(need.Memories) > 1 {
-		it.title = i18n.Tf("%d suggestions from %s", len(need.Memories), teamsui.SuggestedFrom(snapshot, need.Memories[0]))
-		it.from = teamsui.SuggestedBy(snapshot, need.Memories[0])
+		it.title = i18n.Tf("%d suggestions from %s", len(need.Memories), widgets.SuggestedFrom(snapshot, need.Memories[0]))
+		it.from = widgets.SuggestedBy(snapshot, need.Memories[0])
 	}
 	return it
 }

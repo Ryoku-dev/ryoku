@@ -39,6 +39,8 @@ func (p *Page) sectionBlocks(gtx layout.Context, e *env.Env, section int) []layo
 			blocks = p.diskBlocks(gtx, e, blocks)
 		}
 		blocks = p.featureBlocks(gtx, e, blocks, featuresWork)
+	case sectionBots:
+		blocks = p.botsBlocks(gtx, e, blocks)
 	case sectionMemory:
 		blocks = p.memoryBlocks(gtx, e, blocks)
 		if e.Feature("profile") {

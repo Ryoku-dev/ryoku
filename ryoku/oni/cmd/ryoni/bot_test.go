@@ -2,6 +2,7 @@ package main
 
 import (
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -43,6 +44,7 @@ func TestBotVerbs(t *testing.T) {
 			want: wire.IDArgs{ID: "morning"}, result: wire.BotTaskClearResult{Removed: 2}},
 		{args: []string{"bot", "stop", "morning", "r-1"}, side: wire.SideAdmin, op: wire.OpBotRunStop,
 			want: wire.BotRunRef{ID: "morning", Run: "r-1"}, result: wire.BotRun{ID: "r-1"}},
+		{args: []string{"bot", "settings"}, side: wire.SideAdmin, op: wire.OpBotSettings, want: wire.Empty{}, result: wire.BotSettings{}},
 		{args: []string{"bot", "templates"}, side: wire.SideAdmin, op: wire.OpBotTemplates, want: wire.Empty{}, result: wire.BotTemplatesResult{}},
 		{args: []string{"bot", "new", "--template=morning-brief"}, side: wire.SideAdmin, op: wire.OpBotCreate,
 			want: wire.BotCreateArgs{Template: "morning-brief"}, result: wire.Bot{ID: "morning-brief"}},
@@ -95,5 +97,38 @@ func TestBotVerbsInsideAShield(t *testing.T) {
 	}
 	if len(f.seen()) != 1 {
 		t.Fatalf("sent %+v", f.seen())
+	}
+}
+
+// Settings set and pause --all read what every bot shares, change what
+// they say and give the rest back as it was.
+func TestBotSettingsVerbs(t *testing.T) {
+	cwd := t.TempDir()
+	current := wire.BotSettings{MaxRunning: 2, KeepDays: 30, Wake: true, Hidden: []string{"/home/x/Private"},
+		Defaults: wire.BotDefaults{Mode: "ask", Notify: "needs", WarnPercent: 80, ApprovalHours: 24}}
+	for _, tc := range []struct {
+		args  []string
+		stdin string
+		want  func(*wire.BotSettings)
+	}{
+		{args: []string{"bot", "settings", "set"}, stdin: `{"maxRunning":3,"wake":false}`,
+			want: func(s *wire.BotSettings) { s.MaxRunning, s.Wake = 3, false }},
+		{args: []string{"bot", "pause", "--all"}, want: func(s *wire.BotSettings) { s.Paused = true }},
+	} {
+		t.Run(strings.Join(tc.args, " "), func(t *testing.T) {
+			isolate(t)
+			t.Chdir(cwd)
+			f := newFakeOni(t, answer(map[string]any{wire.OpBotSettings: current, wire.OpBotSettingsSet: current}))
+			if code, _, stderr := ryoni(t, tc.stdin, tc.args...); code != 0 {
+				t.Fatalf("exit %d, stderr %q", code, stderr)
+			}
+			want := current
+			want.Hidden = slices.Clone(current.Hidden)
+			tc.want(&want)
+			seen := f.seen()
+			if len(seen) != 2 || seen[0].req.Op != wire.OpBotSettings || seen[1].req.Op != wire.OpBotSettingsSet || !sameJSON(t, seen[1].req.Args, want) {
+				t.Fatalf("sent %+v", seen)
+			}
+		})
 	}
 }

@@ -11,7 +11,7 @@ import (
 
 	"ryoku/oni/app/internal/app/env"
 	"ryoku/oni/app/internal/app/look"
-	"ryoku/oni/app/internal/app/pages/teamsui"
+	"ryoku/oni/app/internal/app/pages/widgets"
 	"ryoku/oni/wire"
 )
 
@@ -31,7 +31,7 @@ type draft struct {
 	harness  look.Select
 	manager  look.Select
 	folder   env.PathField
-	budget   teamsui.TokenStepper
+	budget   widgets.TokenStepper
 	create   kit.Plaque
 	imports  kit.Plaque
 	empty    kit.Plaque

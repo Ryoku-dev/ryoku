@@ -12,7 +12,7 @@ import (
 
 	"ryoku/oni/app/internal/app/env"
 	"ryoku/oni/app/internal/app/look"
-	"ryoku/oni/app/internal/app/pages/teamsui"
+	"ryoku/oni/app/internal/app/pages/widgets"
 	"ryoku/oni/app/internal/cron"
 	"ryoku/oni/app/internal/protocol"
 	"ryoku/oni/wire"
@@ -91,7 +91,7 @@ func (o *overview) layoutLive(gtx layout.Context, e *env.Env, snap snapOf, r wir
 			layout.Flexed(1, func(gtx layout.Context) layout.Dimensions {
 				return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
 					layout.Rigid(kit.Text(th.Theme, th.T.Row, th.R.Fg, i18n.Tf("Working on «%s»", scheduleTitle(snap, r)))),
-					layout.Rigid(kit.Text(th.Theme, th.T.Caption, th.R.Fg3, i18n.Tf("step %d · started %s · %s tokens so far", max(1, r.Turns), look.Ago(gtx.Now, r.Started), teamsui.Tokens(r.Tokens)))),
+					layout.Rigid(kit.Text(th.Theme, th.T.Caption, th.R.Fg3, i18n.Tf("step %d · started %s · %s tokens so far", max(1, r.Turns), look.Ago(gtx.Now, r.Started), widgets.Tokens(r.Tokens)))),
 				)
 			}),
 			layout.Rigid(func(gtx layout.Context) layout.Dimensions { return o.stop.Layout(gtx, th.Theme) }),
@@ -173,7 +173,7 @@ func (o *overview) layoutFacts(gtx layout.Context, e *env.Env, bot wire.BotDetai
 			vgap(th, th.Sp.S2),
 			layout.Rigid(func(gtx layout.Context) layout.Dimensions {
 				return layout.Flex{Alignment: layout.Baseline}.Layout(gtx,
-					layout.Rigid(kit.RawText(th.Theme, th.T.Name, th.R.Fg, teamsui.Tokens(used))),
+					layout.Rigid(kit.RawText(th.Theme, th.T.Name, th.R.Fg, widgets.Tokens(used))),
 					layout.Rigid(layout.Spacer{Width: th.Sp.S2}.Layout),
 					layout.Rigid(kit.RawText(th.Theme, th.T.Caption, th.R.Fg3, limitWords(limit))),
 				)
@@ -182,7 +182,7 @@ func (o *overview) layoutFacts(gtx layout.Context, e *env.Env, bot wire.BotDetai
 		}
 		if limit > 0 {
 			children = append(children,
-				layout.Rigid(teamsui.MonthMeter(th, used, limit, warn)),
+				layout.Rigid(widgets.MonthMeter(th, used, limit, warn)),
 				vgap(th, th.Sp.S1),
 				layout.Rigid(kit.Text(th.Theme, th.T.Caption, th.R.Fg3, i18n.Tf("Warns at %d%%. A bot at its limit pauses itself.", warn))),
 			)
@@ -203,7 +203,7 @@ func (o *overview) layoutFacts(gtx layout.Context, e *env.Env, bot wire.BotDetai
 						layout.Rigid(layout.Spacer{Width: th.Sp.S2}.Layout),
 						layout.Rigid(kit.RawText(th.Theme, th.T.Caption, th.R.Fg3, runsWord(n.Runs))),
 						layout.Rigid(layout.Spacer{Width: th.Sp.S2}.Layout),
-						layout.Rigid(kit.RawText(th.Theme, th.T.Detail, th.R.Fg2, teamsui.Tokens(n.Tokens))),
+						layout.Rigid(kit.RawText(th.Theme, th.T.Detail, th.R.Fg2, widgets.Tokens(n.Tokens))),
 					)
 				}))
 			}
@@ -312,7 +312,7 @@ func limitWords(limit int64) string {
 	if limit <= 0 {
 		return i18n.T("tokens, no limit")
 	}
-	return i18n.Tf("of %s tokens", teamsui.Tokens(limit))
+	return i18n.Tf("of %s tokens", widgets.Tokens(limit))
 }
 
 // capital starts a phrase with a capital.
