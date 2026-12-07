@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="en" data-l-mode="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark light">
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="../../library/web/lithic.css">
+  <link rel="stylesheet" href="./overlay-motion.css">
+  <title>Motion study | Lithic</title>
+</head>
+<body>
+  <main>
+    <header class="study-head">
+      <div><h1>Motion study</h1><p>Compare how the same controls move. Slow motion makes the changing outlines easier to see.</p></div>
+      <div class="preferences">
+        <button type="button" class="l-plaque l-line" id="mode">Light mode</button>
+        <label><input type="checkbox" id="slow"> Slow motion</label>
+        <label><input type="checkbox" id="reduce"> Reduce motion</label>
+      </div>
+    </header>
+    <div class="study-controls">
+      <div role="group" aria-label="Motion study">
+        <button type="button" class="l-plaque l-quiet" data-study="drawer" aria-pressed="true">Side drawer</button>
+        <button type="button" class="l-plaque l-quiet" data-study="dropdown" aria-pressed="false">Dropdown</button>
+        <button type="button" class="l-plaque l-quiet" data-study="dialog" aria-pressed="false">Dialog</button>
+        <button type="button" class="l-plaque l-quiet" data-study="list" aria-pressed="false">List selection</button>
+        <a class="l-plaque l-quiet" href="control-motion.html">Slider and loaders</a>
+      </div>
+      <div>
+        <button type="button" class="l-plaque l-line" id="placement" aria-pressed="false" hidden>Simulate bottom edge</button>
+        <button type="button" class="l-plaque l-gold" id="compare">Open both</button>
+      </div>
+    </div>
+    <div class="comparison">
+      <section aria-labelledby="before-title">
+        <h2 id="before-title">Before</h2><p class="summary" id="before-summary">Slide and fade</p>
+        <div class="stage l-cut" id="before"></div>
+      </section>
+      <section aria-labelledby="after-title">
+        <h2 id="after-title">After</h2><p class="summary" id="after-summary">Swells out, then pulls in to close</p>
+        <div class="stage l-cut" id="after"></div>
+      </section>
+    </div>
+    <p id="study-note" class="summary"></p>
+    <p class="footnote">Fleet and Print settings are illustrative. No changes leave this page.</p>
+  </main>
+  <template id="drawer-template">
+    <div class="scene fleet">
+      <h3>Fleet</h3>
+      <div class="machine"><div><strong>ally</strong><small>Ready to connect</small></div><button class="l-plaque l-line trigger" type="button" aria-haspopup="dialog" aria-expanded="false">Inspect machine</button></div>
+      <div class="machine"><div><strong>scratch-arch</strong><small>Stopped</small></div></div>
+      <div class="machine"><div><strong>fedora-test</strong><small>Running</small></div></div>
+    </div>
+    <div class="shade" hidden></div>
+    <section class="surface drawer l-cut" role="dialog" hidden>
+      <header><div><h3>Machine details</h3><p>ally</p></div><button type="button" class="l-plaque l-quiet close" aria-label="Close machine details"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="m5 5 10 10M15 5 5 15"/></svg></button></header>
+      <dl><div><dt>System</dt><dd>Arch Linux</dd></div><div><dt>Address</dt><dd>192.0.2.18</dd></div><div><dt>State</dt><dd>Ready</dd></div></dl>
+      <footer><button type="button" class="l-plaque l-line close">Done</button></footer>
+    </section>
+  </template>
+  <template id="dropdown-template">
+    <div class="scene print">
+      <h3>Print settings</h3>
+      <div class="print-row">
+        <div><strong>Print finish</strong><small>Choose how the stock reflects light.</small></div>
+        <div class="picker">
+          <button type="button" class="l-plaque l-line trigger" aria-label="Print finish: Matte" aria-haspopup="listbox" aria-expanded="false"><span>Matte</span><svg viewBox="0 0 20 20" aria-hidden="true"><path d="m5 8 5 5 5-5"/></svg></button>
+          <div class="surface dropdown l-cut" role="listbox" aria-label="Print finish" hidden>
+            <button type="button" class="choice l-cut" role="option" tabindex="-1" aria-selected="true">Matte</button>
+            <button type="button" class="choice l-cut" role="option" tabindex="-1" aria-selected="false">Satin</button>
+            <button type="button" class="choice l-cut" role="option" tabindex="-1" aria-selected="false">Gloss</button>
+          </div>
+        </div>
+      </div>
+      <div class="print-row"><div><strong>Paper</strong><small>Stone, 180 g/m²</small></div></div>
+    </div>
+  </template>
+  <template id="dialog-template">
+    <div class="scene review-scene">
+      <h3>Connection review</h3>
+      <div class="machine"><div><strong>ally</strong><small>Host key changed</small></div><button class="l-plaque l-tonal trigger" type="button" aria-haspopup="dialog" aria-controls="review-dialog"><span>Review key</span></button></div>
+      <div class="machine"><div><strong>scratch-arch</strong><small>Key verified</small></div></div>
+    </div>
+  </template>
+  <template id="list-template">
+    <div class="scene">
+      <h3>Fleet</h3>
+      <div class="study-list" role="group" aria-label="Machines">
+        <span class="list-ink" aria-hidden="true"></span>
+        <button class="list-row l-cut" type="button" aria-pressed="true"><span>ally</span><small>Ready</small></button>
+        <button class="list-row l-cut" type="button" aria-pressed="false"><span>scratch-arch</span><small>Stopped</small></button>
+        <button class="list-row l-cut" type="button" aria-pressed="false"><span>fedora-test</span><small>Running</small></button>
+        <button class="list-row l-cut" type="button" aria-pressed="false"><span>alpine-instant</span><small>Running</small></button>
+      </div>
+    </div>
+  </template>
+  <dialog id="review-dialog" aria-label="Host key review">
+    <div class="review-morph l-spatial-shape l-soft-shoulders" aria-hidden="true"><div><span></span></div></div>
+    <div class="review-grid">
+      <template id="review-card-template">
+        <article class="review-variant">
+          <p class="review-caption"></p>
+          <section class="review-card l-cut l-soft-shoulders">
+            <header><h2>Host key changed</h2><p>Verify the new fingerprint for ally before you reconnect.</p></header>
+            <dl class="l-cut">
+              <div><dt>Previous</dt><dd>SHA256:7Qp…mR2</dd></div>
+              <div><dt>New</dt><dd>SHA256:9Ts…vK4</dd></div>
+            </dl>
+            <footer><button class="l-plaque l-tonal" type="button" data-close>Done</button></footer>
+          </section>
+        </article>
+      </template>
+    </div>
+  </dialog>
+  <script type="module" src="./overlay-motion.js"></script>
+</body>
+</html>

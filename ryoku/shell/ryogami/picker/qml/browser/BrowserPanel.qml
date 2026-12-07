@@ -292,16 +292,10 @@ Item {
         else params.path = path || ""
         Daemon.call("wall.apply", params, function(result, error) {
             panel._clearPendingApply()
-            if (error) {
+            if (error)
                 panel.state.toast(error.message || I18n.tr("This wallpaper could not be applied."), "error")
-            } else {
-                var live = provider === "steam" || (it
-                    && (String(it.type) === "video" || String(it.type) === "we"))
-                panel.state.toast(live ? I18n.tr("Live wallpaper applied.")
-                                       : I18n.tr("Wallpaper applied."), "success")
-                if (Settings.value("general.closeOnSelection") === true)
-                    panel.closeRequested()
-            }
+            else
+                panel.state.hideRequested()
         })
     }
 
@@ -513,7 +507,6 @@ Item {
                     state: panel.chipState
                     collections: panel.collections
                     manual: panel.manual
-                    reveal: body.contentOpacity
                     onFiltersChanged: function(next) { panel.onFilters(next) }
                     onApplyPressed: panel.runSearch()
                 }
@@ -536,7 +529,6 @@ Item {
                     searchable: panel.searchable
                     columns: panel.grid.cols
                     palette: panel.cardPalette
-                    reveal: body.contentOpacity
                     live: panel.live
                     pendingApply: panel.pendingApply
                     applyItem: panel.applyItem

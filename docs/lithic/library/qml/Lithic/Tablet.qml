@@ -51,6 +51,7 @@ T.AbstractButton {
         fill: root.statePressed
             ? Lithic.pressRow(root.baseFill)
             : root.stateHovered ? Lithic.hoverPlane(root.baseFill) : root.baseFill
+        cut: LithicTokens.cut.mid
 
         ChiselColorBehavior on fill {
             duration: root.stateHovered
@@ -150,10 +151,13 @@ T.AbstractButton {
         fill: root.tone === "idle" ? root.pane : Lithic.stone(root.tone)
     }
 
+    // inside the plane's cut corners
     Blade {
         visible: root.tone === "becoming"
         anchors.left: parent.left
         anchors.right: parent.right
+        anchors.leftMargin: LithicTokens.cut.mid
+        anchors.rightMargin: LithicTokens.cut.mid
         anchors.bottom: parent.bottom
         height: LithicTokens.size.tabletProgress
         fraction: root.progress
@@ -167,7 +171,7 @@ T.AbstractButton {
         width: root.width + outset * 2
         height: root.height + outset * 2
         keyboardFocusVisible: root.stateFocused
-        cut: 0
+        cut: LithicTokens.cut.mid
     }
 
     TapHandler {

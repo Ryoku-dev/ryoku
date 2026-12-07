@@ -137,7 +137,7 @@ QtObject {
     property SettingValue uiScaleSetting: SettingValue { key: "general.uiScale" }
     readonly property real scale: {
         var v = Number(theme.uiScaleSetting.value)
-        if (isNaN(v) || v <= 0) v = 1.2
+        if (isNaN(v) || v <= 0) v = 1
         return Math.max(0.5, Math.min(2.0, v))
     }
     // Text floor: shrink geometry freely but keep type readable.
@@ -199,6 +199,11 @@ QtObject {
     readonly property int fast: _ms(theme.fastSetting, 180)
     readonly property int standard: _ms(theme.standardSetting, 250)
     readonly property int slow: _ms(theme.slowSetting, 450)
+    // Lithic folds a surface back a little faster than it unfolds it
+    readonly property int fold: Math.round(theme.slow * LithicTokens.motion.dropdownOut / LithicTokens.motion.dropdownIn)
+    readonly property var curveOpen: theme._spline(LithicTokens.motion.curveOpen)
+    readonly property var curveClose: theme._spline(LithicTokens.motion.curveClose)
+    function _spline(c) { return [c[0], c[1], c[2], c[3], 1, 1] }
 
     property SettingValue openFadeSetting: SettingValue { key: "general.openFadeFrom" }
     readonly property real openFadeFrom: {

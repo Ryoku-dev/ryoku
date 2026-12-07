@@ -1,13 +1,16 @@
 package main
 
 import (
+	"bytes"
 	"context"
+	"encoding/json"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"strings"
 	"sync"
 	"testing"
+	"time"
 )
 
 func TestWarmAssetsCachesRemoteRewritesAndIsIdempotent(t *testing.T) {
@@ -124,5 +127,43 @@ func TestWarmAssetsLeavesRemoteURLOnFailure(t *testing.T) {
 	warmAssets(context.Background(), srv.Client(), items)
 	if items[0].Art != missing {
 		t.Fatalf("a failed download must leave the remote URL as a fallback, got %q", items[0].Art)
+	}
+}
+
+func TestWarmCannotOverwriteNewCatalogue(t *testing.T) {
+	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+	t.Setenv("XDG_CACHE_HOME", t.TempDir())
+	started, release := make(chan struct{}), make(chan struct{})
+	var once sync.Once
+	unblock := func() { once.Do(func() { close(release) }) }
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		close(started)
+		<-release
+		_, _ = w.Write([]byte("image"))
+	}))
+	defer srv.Close()
+	defer unblock()
+	old := Catalog{Items: []Item{{ID: "old", Category: "subshells", Art: srv.URL + "/preview.webp"}}}
+	raw, err := json.Marshal(old)
+	if err != nil {
+		t.Fatal(err)
+	}
+	writeSnapshot(raw)
+	done := make(chan error, 1)
+	go func() { done <- runWarm(nil) }()
+	select {
+	case <-started:
+	case <-time.After(5 * time.Second):
+		t.Fatal("warm did not start")
+	}
+	fresh := []byte(`{"items":[{"id":"new","version":"2"}]}`)
+	writeSnapshot(fresh)
+	unblock()
+	if err := <-done; err != nil {
+		t.Fatal(err)
+	}
+	got, err := os.ReadFile(snapshotPath())
+	if err != nil || !bytes.Equal(got, fresh) {
+		t.Fatalf("warm overwrote newer catalogue: %s, %v", got, err)
 	}
 }

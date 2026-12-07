@@ -15,6 +15,31 @@ Sizes are logical pixels. Hub sources are cited relative to
 [a page](media/hub-page-dark.png) ([light](media/hub-page-light.png)),
 [search](media/hub-search-dark.png), [a dialog](media/hub-dialog-dark.png).
 
+## Organize by what the reader came to do
+
+Start with the task they want to finish. Google's
+[Settings guidance](https://developer.android.com/design/ui/mobile/guides/patterns/settings)
+groups related settings and puts advanced options behind a second step.
+Keep that order in a desktop window, without taking the phone layout.
+
+- **Settings:** show one selected page at a time beside a stable index.
+  Give it a heading and its own scroll position. An outline jumps within
+  that page; it does not turn all categories into one scroll. At narrow
+  widths, keep a labeled way to reach the index instead of squeezing the
+  text and controls. Search should still land on an individual row.
+- **Rows and disclosure:** use one slab for a group, not one card per row.
+  Lead with the setting name, then what it changes. Align the current value
+  or control at the far edge and allow the text to wrap. Use a switch for a
+  binary change, segments for a few comparable choices, a picker for a
+  longer list. Fold only secondary rows under a labeled **More options**
+  control. Keep it in place so it can close again.
+- **Lists and actions:** put frequent actions next to the list or item they
+  affect. Keep a named way to open the same menu with keyboard and touch;
+  right-click is a shortcut, not the only way to find the action. A dialog
+  interrupts only when it needs the reader's decision or focused attention.
+  Focus enters it, stays inside while open, and returns to the opener
+  when it closes. Keep dismissal visible as well as available on Escape.
+
 ## Size classes
 
 Settings is a `FloatingWindow` of 1280 × 800, and it never gets smaller than
@@ -41,7 +66,7 @@ The frame is drawn in `Hub.qml:901-1048`.
 |---|---|---|
 | ground | a full-window plane in `Tone.side` | `Hub.qml:905-908` |
 | sidebar tree | 272 wide (`sideWidth`), full height, at x 0 | `Hub.qml:46, 1037-1048` |
-| page pane | x 272 (8 when compact), y 8, 8 in from the right and the foot; cut 16 at both top corners (`Tone.paneCut`) and 7 at both bottom corners (`Tone.cardCut`); a 1 px stroke in `Tone.paneStroke` | `Hub.qml:912-924` |
+| page pane | x 272 (8 when compact), y 8, 8 in from the right and the foot; 8 px cut on both rails (`Tone.paneCut` and `Tone.cardCut`); a 1 px stroke in `Tone.paneStroke` | `Hub.qml:912-924` |
 | registration sheet | fills the page pane | `Hub.qml:929-932` |
 | masthead | x 28 (52 when compact), y 4, 34 tall, as wide as the pane less x and 10 | `Hub.qml:945-952`; `components/sheet/Masthead.qml:49` |
 | stage | from the masthead's foot to the colophon's top, clipped | `Hub.qml:954-974` |
@@ -158,7 +183,7 @@ page (`NavFolder.qml:75-86`). Each leaf draws an 8 × 1 branch tick from the
 guide, in the accent on the open page (`NavRow.qml:83-92`). A numbered line
 draws a 1 px leader from its name to its gloss or count (`NavRow.qml:168-179`).
 
-**One selection mark.** The open page is marked by one cut-6 `Tone.select`
+**One selection mark.** The open page is marked by one cut-8 `Tone.select`
 wash that travels between lines: 26 in from the left under a leaf, 4 under a
 shut folder that holds the open page, 4 from the right (`NavTree.qml:188-235`).
 Hover and press washes are `Tone.hover` and `Tone.press` inside the same cut,
@@ -183,7 +208,7 @@ sidebar: the line's glyph (16, accent) and title (`label` DemiBold) over a
 live one-sentence summary in `detail` `fg2` (`NavTree.qml:22-53`;
 `HubSidebar.qml:180-257`). It is at most 300 wide, 4 right of the sidebar,
 held 8 inside the window, the paper in Lithic (`stone4` in the other styles)
-with a `vein` hairline and cut 7, over a hard offset shadow: the same shape at
+with a `vein` hairline and cut 8, over a hard offset shadow: the same shape at
 (+2, +4) in black at 0.5 alpha in dark and 0.12 in light
 (`HubSidebar.qml:203-219`). A 90 ms grace keeps it while the pointer moves
 from line to line, and scrolling the tree hides it (`NavTree.qml:41-53`).
@@ -222,7 +247,7 @@ credit in `monoSm` 9 `fg3` 6 below.
 1 px `vein` hairline from 13 after the title to 13 before the section ordinal
 (`01 / 08`, `monoSm` `fg3`) at the column's edge, 13 to the content, and 21
 below. Inside, a column with 8 between its parts holds an optional body, the
-slab (`Tone.card`, cut 7, inset 21; `Lithic/Slab.qml`), an optional footer,
+slab (`Tone.card`, cut 8, inset 21; `Lithic/Slab.qml`), an optional footer,
 and the `missing` note in `detail` `fg3` when every row is hidden
 (`SettingsPage.qml:789-871`). Rows inside a slab are
 [setting rows](components.md#setting-row), 13 apart with a centred `vein`
@@ -289,10 +314,10 @@ bottom (`Hub.qml:1024-1141`):
 
 | Overlay | Plane and size | Source |
 |---|---|---|
-| dialog | `stone4`, cut 16, `vein` hairline, 520 wide by default, at least 16 from the window, padding 34, over `Lithic.scrim` | `Lithic/Dialog.qml:9-43` |
+| dialog | `stone4`, cut 8, `vein` hairline, 520 wide by default, at least 16 from the window, padding 34, over `Lithic.scrim` | `Lithic/Dialog.qml:9-43` |
 | confirm | a dialog with Cancel and one action, see [dialogs and confirms](components.md#dialogs-and-confirms) | `Hub.qml:381-399, 1055-1102` |
 | card studio | a dialog 1280 wide | `components/about/CardEditor.qml:93-95` |
-| binder | its own overlay: a cut-16 `stone1` panel `min(1160, w − 48)` × `(h − 48)` over a `ground` shade | `components/about/Binder.qml:315-333` |
+| binder | its own overlay: a cut-8 `stone1` panel `min(1160, w − 48)` × `(h − 48)` over a `ground` shade | `components/about/Binder.qml:315-333` |
 | card viewer | the card at up to 1.4×, over a black shade | `components/about/CardViewer.qml:31-48` |
 | certificate | a 1080 × 690 page scaled to fit, over a `ground` shade | `components/badge/Certificate.qml:34-55` |
 | popover | anchored 8 from its control, kept 8 inside the window | `Lithic/Popover.qml` |
@@ -547,19 +572,19 @@ tablets. They lie flat on the pane, 36 high for one line and 48 for a name
 over one facts line, 2 apart. Hover has its own wash and the current row
 uses the selected wash. In a round style the wash can be opaque; preserve
 the title's contrast through its `OnContainer` ink.
-The trailing 44 of a row holds what the row claims (the Working flakes, a
+The trailing 44 of a row holds what the row claims (the Working mark, a
 count, a time); under the pointer or the list cursor the claim gives way to
 the row's one action, as on a tablet.
 
 **A row says a state only when it has one.** A session that needs the reader
 carries an amber `ToneMark` (a notch in Lithic and a dot in round styles)
 and stands under a Needs you group header; one at work shows the Working
-flakes; one at rest shows no mark and no word. A list never repeats a state
+mark; one at rest shows no mark and no word. A list never repeats a state
 word on every row.
 
 **The reading column.** Everything said sits in one column: the question, the
 answer, the work in between and the composer share its two edges. A question
-is a `stone3` slab cut 7, as wide as its text up to three quarters of the
+is a `stone3` slab cut 8, as wide as its text up to three quarters of the
 column, set against the trailing edge. An answer has no slab: `proof` type
 straight on the pane, as wide as the column. Blocks of one turn stand 13
 apart, turns 34 apart. The column starts 21 under the header. A short
@@ -583,7 +608,7 @@ a plate one stone step from the pane does not show on every palette, which
 leaves only its gaps. A block of code keeps its slab.
 
 **A command is shown once.** When an answer offers a command to run, one slab
-cut 7 carries it: the command in `mono`, why in `detail`, its claim (how far
+cut 8 carries it: the command in `mono`, why in `detail`, its claim (how far
 it reaches) and one line plaque that runs it. The slab stands where the text
 shows the command, in place of the block of code, and never again under it.
 Several commands share one slab under a `title`, set apart by space.
@@ -594,7 +619,7 @@ slab, and its output arrives under one work line. A window opened elsewhere
 that shows nothing until the command ends reads as a button that did nothing.
 A second, small icon plaque opens a terminal for the reader who wants one,
 and it is the only action when the command needs a keyboard. A running line
-carries the Working flakes and, from three seconds on, the time it has taken
+carries the Working mark and, from three seconds on, the time it has taken
 in `caption` with tabular figures; while it runs its unfolded output shows
 its end, not its start, since that is where the news is.
 
@@ -610,12 +635,12 @@ marked words first: to copy, or to quote in the reply.
 what was done in `label`, the literal part in `monoSm`, and its claim only
 while it runs or when it failed. Steps that ran back to back fold into one
 line with a count once the last of them has finished. A line unfolds in place
-to what went in and what came out, on a slab cut 7. While a turn runs and
-nothing in the column shows it, the Working flakes stand at the column's
-foot; a step that is running already carries them, so the foot never repeats
+to what went in and what came out, on a slab cut 8. While a turn runs and
+nothing in the column shows it, the Working mark stands at the column's
+foot; a step that is running already carries it, so the foot never repeats
 it.
 
-**A request for permission** is a mineral field in amber, cut 7, in the
+**A request for permission** is a mineral field in amber, cut 8, in the
 column: its claim, what is asked in `title`, the literal command or path in
 `mono`, then one gold plaque for the narrowest consent, a line plaque for a
 wider one and a quiet plaque to refuse. Once answered it folds to one line

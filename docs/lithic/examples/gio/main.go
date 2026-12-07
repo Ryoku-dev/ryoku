@@ -89,6 +89,7 @@ func main() {
 	tintName := flag.String("tint", "off", "palette tint: off, low, or medium")
 	pngPath := flag.String("png", "", "render the complete page to a PNG and exit")
 	scale := flag.Float64("scale", 1, "pixels per dp of a PNG render, such as 1.75 for a fractional display")
+	motionName := flag.String("motion", "", "render a motion sheet to --png and exit: "+strings.Join(motionNames(), ", ")+", or all")
 	flag.Parse()
 
 	page, ok := pages[*pageName]
@@ -109,6 +110,17 @@ func main() {
 	galleryLook = readLook(mode, style, palette.ParseLook(*contrastName, *tintName), *palettePath)
 	th := theme.New(galleryLook.Roles)
 	th.Design = style
+	if *motionName != "" {
+		if *pngPath == "" {
+			fmt.Fprintln(os.Stderr, "gio gallery: --motion needs --png")
+			os.Exit(2)
+		}
+		if err := renderMotion(*pngPath, *motionName, th); err != nil {
+			fmt.Fprintln(os.Stderr, "gio gallery:", err)
+			os.Exit(1)
+		}
+		return
+	}
 	if *pngPath != "" {
 		if err := renderPNG(*pngPath, page, th, float32(*scale)); err != nil {
 			fmt.Fprintln(os.Stderr, "gio gallery:", err)

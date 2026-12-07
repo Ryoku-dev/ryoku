@@ -38,15 +38,20 @@ T.Control {
         clip: true
         spacing: LithicTokens.size.rowListGap
         boundsBehavior: Flickable.StopAtBounds
-        highlightFollowsCurrentItem: true
-        highlightMoveDuration: Lithic.duration(LithicTokens.motion.select)
-        highlightResizeDuration: Lithic.duration(LithicTokens.motion.select)
+        // the mark glides by itself, the view only keeps it in sight
+        highlightFollowsCurrentItem: false
         highlightRangeMode: ListView.ApplyRange
         keyNavigationEnabled: true
         activeFocusOnTab: false
 
-        highlight: CutRect {
+        highlight: LiquidMark {
+            key: view.currentIndex
+            targetX: view.currentItem ? view.currentItem.x : 0
+            targetY: view.currentItem ? view.currentItem.y : 0
+            targetWidth: view.currentItem ? view.currentItem.width : 0
+            targetHeight: view.currentItem ? view.currentItem.height : 0
             fill: Lithic.sel
+            cut: LithicTokens.cut.small
             z: -1
         }
 
@@ -108,6 +113,6 @@ T.Control {
         width: root.width + outset * 2
         height: root.height + outset * 2
         keyboardFocusVisible: root.visualFocus || root.previewState === "focus"
-        cut: 0
+        cut: LithicTokens.cut.mid
     }
 }

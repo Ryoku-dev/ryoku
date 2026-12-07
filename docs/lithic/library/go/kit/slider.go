@@ -2,7 +2,10 @@ package kit
 
 import (
 	"image"
+	"image/color"
+	"math"
 	"strconv"
+	"time"
 
 	"gioui.org/f32"
 	"gioui.org/io/key"
@@ -10,17 +13,19 @@ import (
 	"gioui.org/layout"
 	"gioui.org/op"
 	"gioui.org/op/clip"
-	"gioui.org/op/paint"
 	"gioui.org/unit"
 	"gioui.org/widget"
 
 	"github.com/ryoku-dev/ryoku/docs/lithic/library/go/anim"
 	"github.com/ryoku-dev/ryoku/docs/lithic/library/go/palette"
+	"github.com/ryoku-dev/ryoku/docs/lithic/library/go/spatial"
 	"github.com/ryoku-dev/ryoku/docs/lithic/library/go/theme"
 	"github.com/ryoku-dev/ryoku/docs/lithic/library/go/tokens"
 )
 
-// Slider selects one value in a bounded range.
+// Slider selects one value in a bounded range. It has no thumb: one field
+// band with the sel ink up to the value, and a wake that swells behind the
+// value while the user moves it. A value the host sets lands still.
 type Slider struct {
 	Click
 	Value   float32
@@ -29,10 +34,18 @@ type Slider struct {
 	Step    float32
 	Label   string
 	Preview State
+	// Plane is the plane the slider lies on; on a field plane the band keeps
+	// an edge hairline, so the range still shows. Zero means the work pane.
+	Plane color.NRGBA
+
 	drag    widget.Float
 	hover   anim.Tween
 	focus   anim.Tween
 	changed bool
+	wake    spatial.WakeState
+	// direction is the way the user last moved the value
+	direction int
+	lastWake  time.Time
 }
 
 // Changed reports and clears the value-change latch.
@@ -40,6 +53,47 @@ func (s *Slider) Changed() bool {
 	changed := s.changed
 	s.changed = false
 	return changed
+}
+
+// stir raises the wake for a move the user made from one position to another
+func (s *Slider) stir(from, to float32) {
+	delta := float64(to - from)
+	if delta == 0 || anim.Reduced() {
+		return
+	}
+	if s.wake.Energy <= 0 {
+		s.wake.X = float64(from)
+	}
+	s.direction = 1
+	if delta < 0 {
+		s.direction = -1
+	}
+	s.wake.Energy = min(1, s.wake.Energy+math.Abs(delta)*5)
+}
+
+// settle advances the wake to gtx.Now, frame-time based, and asks for frames
+// only while it has energy
+func (s *Slider) settle(gtx layout.Context, position float32) {
+	if s.wake.Energy <= 0 {
+		s.lastWake = time.Time{}
+		return
+	}
+	if anim.Reduced() {
+		s.wake, s.lastWake = spatial.WakeState{X: float64(position)}, time.Time{}
+		return
+	}
+	if !s.lastWake.IsZero() {
+		dt := min(gtx.Now.Sub(s.lastWake), 32*time.Millisecond)
+		if dt > 0 {
+			s.wake = spatial.WakeStep(s.wake, float64(position), dt, tokens.MotionWakeFollow, tokens.MotionWakeSettle)
+		}
+	}
+	if s.wake.Energy <= 0 {
+		s.lastWake = time.Time{}
+		return
+	}
+	s.lastWake = gtx.Now
+	gtx.Execute(op.InvalidateCmd{})
 }
 
 // Layout draws and operates the slider.
@@ -58,6 +112,7 @@ func (s *Slider) Layout(gtx layout.Context, th *theme.Theme) layout.Dimensions {
 	if s.drag.Update(gtx) {
 		next := minimum + (maximum-minimum)*s.drag.Value
 		if next != s.Value {
+			s.stir(normalized, s.drag.Value)
 			s.Value = next
 			s.changed = true
 		}
@@ -96,11 +151,14 @@ func (s *Slider) Layout(gtx layout.Context, th *theme.Theme) layout.Dimensions {
 		}
 		next = min(max(next, minimum), maximum)
 		if next != s.Value {
+			s.stir((s.Value-minimum)/(maximum-minimum), (next-minimum)/(maximum-minimum))
 			s.Value = next
 			s.changed = true
 			gtx.Execute(op.InvalidateCmd{})
 		}
 	}
+	position := (s.Value - minimum) / (maximum - minimum)
+	s.settle(gtx, position)
 
 	width := gtx.Constraints.Max.X
 	if width <= 0 {
@@ -109,8 +167,6 @@ func (s *Slider) Layout(gtx layout.Context, th *theme.Theme) layout.Dimensions {
 	height := gtx.Dp(unit.Dp(tokens.SizeSliderHeight))
 	size := gtx.Constraints.Constrain(image.Pt(width, height))
 	original := gtx
-	var handleBounds image.Rectangle
-	handleCut := 0
 	dims := s.Click.Layout(exactContext(gtx, size), func(gtx layout.Context) layout.Dimensions {
 		semantic.Editor.Add(gtx.Ops)
 		if s.Label != "" {
@@ -119,51 +175,34 @@ func (s *Slider) Layout(gtx layout.Context, th *theme.Theme) layout.Dimensions {
 		semantic.DescriptionOp(strconv.FormatFloat(float64(s.Value), 'g', -1, 32)).Add(gtx.Ops)
 		semantic.EnabledOp(gtx.Source.Enabled()).Add(gtx.Ops)
 
-		hover := previewTransition(gtx, &s.hover, s.Preview, StateHover, s.Hovered(), th.Motion.HoverIn, th.Motion.HoverOut)
-		pressed := s.Preview == StatePressed || s.Pressed() || s.drag.Dragging()
-		trackHeight := max(1, gtx.Dp(unit.Dp(tokens.SizeSliderTrack)))
-		trackY := (size.Y - trackHeight) / 2
-		track := image.Rect(0, trackY, size.X, trackY+trackHeight)
-		trackInk := palette.Mix(th.R.Field, th.R.Fg, tokens.AlphaHoverPlane*hover)
-		Fill(gtx, th, track, barCut(th, track), disabledInk(gtx, th, trackInk))
-
-		handleWidth := max(1, gtx.Dp(unit.Dp(tokens.SizeSliderHandleWidth)))
-		handleHeight := max(1, gtx.Dp(unit.Dp(tokens.SizeSliderHandleHeight)))
-		handleX := int(float32(max(0, size.X-handleWidth))*s.drag.Value + .5)
-		doneEnd := min(size.X, handleX+handleWidth/2)
-		if doneEnd > 0 {
-			FillBlade(gtx, th, image.Rect(0, trackY, doneEnd, trackY+trackHeight), disabledInk(gtx, th, th.R.Fg2))
+		hover := previewTransition(gtx, &s.hover, s.Preview, StateHover, s.Hovered() || s.drag.Dragging(), th.Motion.HoverIn, th.Motion.HoverOut)
+		round := th.Design.Profile().Round
+		band := float64(max(1, gtx.Dp(unit.Dp(tokens.SizeSliderTrack))))
+		reach, swell := float64(gtx.Dp(tokens.SizeWakeReach)), float64(gtx.Dp(tokens.SizeWakeSwell))
+		bandPath := func(length, thickness float64) spatial.Path {
+			return spatial.Wake(length, float64(size.Y), thickness, s.wake.X, s.wake.Energy, s.direction, reach, swell, round)
 		}
-		handleBounds = image.Rect(handleX, (size.Y-handleHeight)/2, handleX+handleWidth, (size.Y+handleHeight)/2)
-		handleCut = min(handleBounds.Dx()/2, handleBounds.Dy()/4)
-		handleInk := th.R.Sel
-		if hover > 0 || pressed {
-			handleInk = palette.Mix(handleInk, th.R.Fg, tokens.AlphaHoverFill*max(hover, 1))
-		}
-		if th.Design.Profile().Round {
-			// a round design rounds the handle as Slider.qml's CutRect does
-			Fill(gtx, th, handleBounds, handleCut, disabledInk(gtx, th, handleInk))
+		outer := bandPath(float64(size.X), band)
+		if s.Plane == th.R.Field && s.Plane.A != 0 {
+			hairline := max(1, gtx.Dp(tokens.SizeHairline))
+			fillSpatial(gtx.Ops, outer, f32.Point{}, disabledInk(gtx, th, th.R.Edge))
+			inner := bandPath(float64(size.X-2*hairline), max(0, band-2*float64(hairline)))
+			fillSpatial(gtx.Ops, inner, f32.Pt(float32(hairline), 0), disabledInk(gtx, th, th.R.Field))
 		} else {
-			points := sliderHandlePoints(handleBounds)
-			paint.FillShape(gtx.Ops, disabledInk(gtx, th, handleInk), clip.Outline{Path: pathFromPoints(gtx.Ops, points[:])}.Op())
+			fillSpatial(gtx.Ops, outer, f32.Point{}, disabledInk(gtx, th, th.R.Field))
+		}
+		if done := int(math.Round(float64(size.X) * float64(position))); done > 0 {
+			ink := th.R.Sel
+			if hover > 0 {
+				ink = palette.Mix(ink, th.R.Fg, tokens.AlphaHoverFill*min(hover, 1))
+			}
+			area := clip.Rect{Max: image.Pt(done, size.Y)}.Push(gtx.Ops)
+			fillSpatial(gtx.Ops, outer, f32.Point{}, disabledInk(gtx, th, ink))
+			area.Pop()
 		}
 		return s.drag.Layout(exactContext(gtx, size), layout.Horizontal, unit.Dp(tokens.SizeSliderHandleWidth))
 	})
 	focus := previewTransition(original, &s.focus, s.Preview, StateFocus, original.Focused(&s.Clickable), th.Motion.FocusIn, th.Motion.FocusOut)
-	if th.Design.Profile().Round {
-		FocusRingAlpha(original, th, handleBounds, handleCut, focus)
-	} else {
-		focusRingCorners(original, th, handleBounds, handleCut, 0, handleCut, 0, focus)
-	}
+	FocusRingAlpha(original, th, image.Rectangle{Max: dims.Size}, original.Dp(th.Cut.Mid), focus)
 	return dims
-}
-
-func sliderHandlePoints(bounds image.Rectangle) [4]f32.Point {
-	cut := min(bounds.Dx()/2, bounds.Dy()/4)
-	return [4]f32.Point{
-		f32.Pt(float32(bounds.Min.X+cut), float32(bounds.Min.Y)),
-		f32.Pt(float32(bounds.Max.X), float32(bounds.Min.Y)),
-		f32.Pt(float32(bounds.Max.X-cut), float32(bounds.Max.Y)),
-		f32.Pt(float32(bounds.Min.X), float32(bounds.Max.Y)),
-	}
 }

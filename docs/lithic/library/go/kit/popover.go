@@ -3,15 +3,15 @@ package kit
 import (
 	"image"
 
+	"gioui.org/f32"
 	"gioui.org/io/event"
 	"gioui.org/io/key"
 	"gioui.org/io/pointer"
 	"gioui.org/layout"
 	"gioui.org/op"
 	"gioui.org/op/clip"
-	"gioui.org/op/paint"
 
-	"github.com/ryoku-dev/ryoku/docs/lithic/library/go/anim"
+	"github.com/ryoku-dev/ryoku/docs/lithic/library/go/spatial"
 	"github.com/ryoku-dev/ryoku/docs/lithic/library/go/tokens"
 )
 
@@ -36,7 +36,7 @@ type Popover struct {
 	blockerTag  int
 	wasOpen     bool
 	visible     bool
-	enter       anim.Tween
+	fold        unfold
 	focusState  overlayFocus
 	parent      *Popover
 }
@@ -128,9 +128,7 @@ func clampCoordinate(value, low, high int) int {
 func (p *Popover) dismiss(gtx layout.Context) {
 	p.Close(gtx)
 	p.wasOpen = false
-	p.enter.Duration = tokens.MotionMenuOut
-	p.enter.Ease = anim.EaseChisel
-	p.enter.Set(gtx, 0)
+	p.fold.turn(gtx, false)
 }
 
 // overlayFocus is how an open overlay and its content share keyboard focus:
@@ -211,14 +209,10 @@ func (p *Popover) Layout(gtx layout.Context, anchor, content layout.Widget) layo
 	}
 	if opening {
 		p.visible = true
-		p.enter = anim.Tween{Duration: tokens.MotionMenuIn, Ease: anim.EaseChisel}
-		p.enter.Set(gtx, 0)
-		p.enter.Set(gtx, 1)
+		p.fold.turn(gtx, true)
 	}
 	if closing {
-		p.enter.Duration = tokens.MotionMenuOut
-		p.enter.Ease = anim.EaseChisel
-		p.enter.Set(gtx, 0)
+		p.fold.turn(gtx, false)
 		p.restoreFocus(gtx)
 		if activePopover == p {
 			activePopover = nil
@@ -261,8 +255,11 @@ func (p *Popover) Layout(gtx layout.Context, anchor, content layout.Widget) layo
 		}
 	}
 
-	progress := p.enter.Value(gtx)
-	if !p.Open && progress <= 0 {
+	if p.Preview != StateRest && p.Open {
+		p.fold.snap(1)
+	}
+	moving := p.fold.step(gtx)
+	if !p.Open && !moving {
 		p.visible = false
 		p.contentRect = image.Rectangle{}
 		return anchorDimensions
@@ -311,13 +308,9 @@ func (p *Popover) Layout(gtx layout.Context, anchor, content layout.Widget) layo
 
 	position := placePopover(viewport, anchorRect, contentDimensions.Size, gap, gap)
 	p.contentRect = image.Rectangle{Min: position, Max: position.Add(contentDimensions.Size)}
-	distance := gtx.Dp(tokens.SizePopoverEnterTravel)
-	if !p.Open {
-		distance = gtx.Dp(tokens.SizePopoverExitTravel)
-	}
-	slide := int(float32(distance) * (1 - progress))
+	edge := spatial.EdgeTop
 	if position.Y >= anchorRect.Max.Y {
-		slide = -slide
+		edge = spatial.EdgeBottom
 	}
 
 	overlay := op.Record(gtx.Ops)
@@ -332,11 +325,19 @@ func (p *Popover) Layout(gtx layout.Context, anchor, content layout.Widget) layo
 		event.Op(gtx.Ops, &p.blockerTag)
 	}
 	catcher.Pop()
-	opacity := paint.PushOpacity(gtx.Ops, progress)
-	offset := op.Offset(position.Add(image.Pt(0, slide))).Push(gtx.Ops)
-	contentCall.Add(gtx.Ops)
+	offset := op.Offset(position).Push(gtx.Ops)
+	if moving {
+		// content shows at full contrast, clipped to the face, never faded or slid
+		size := contentDimensions.Size
+		face := spatial.Dropdown(float64(size.X), float64(size.Y), p.fold.reveal, p.fold.bend,
+			float64(gtx.Dp(tokens.CutOverlay)), float64(gtx.Dp(tokens.SizeDropdownCrest)), edge)
+		area := clip.Outline{Path: spatialPath(gtx.Ops, face, f32.Point{})}.Op().Push(gtx.Ops)
+		contentCall.Add(gtx.Ops)
+		area.Pop()
+	} else {
+		contentCall.Add(gtx.Ops)
+	}
 	offset.Pop()
-	opacity.Pop()
 	presentOverlay(gtx, overlay.Stop(), p.Preview != StateRest, window)
 	return anchorDimensions
 }

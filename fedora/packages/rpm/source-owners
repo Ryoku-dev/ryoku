@@ -13,3 +13,5 @@ ryoku/i18n/catalog ryoku-desktop
 .rpm-imgborders imgborders
 .rpm-hyprland-preview-share-picker hyprland-preview-share-picker
 ryoku-shell-installer/ryoku-shell-install -
+
+.ryostore-source ryoku-desktop

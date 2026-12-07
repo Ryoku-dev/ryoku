@@ -34,8 +34,9 @@ type TabletContent struct {
 
 // Tablet is an interactive resource row in the theme's design.
 //
-// Lithic draws the documented tablet: a square stone2 plane with the tone's
-// notch at its north-west corner and a blade along its foot for progress.
+// Lithic draws the documented tablet: a stone2 plane cut mid with the tone's
+// notch at its north-west corner and a blade along its foot, inside the cuts,
+// for progress.
 // Material, Adwaita and Fluent draw a row that lies on whatever it stands on,
 // in the design's row corner (a pill in Material), with the tone as a ToneMark
 // dot and a round progress line inside its insets. In every design the pointer
@@ -156,11 +157,9 @@ func (tablet *Tablet) Layout(gtx layout.Context, th *theme.Theme, content Tablet
 		focused := realFocused || tablet.Preview == StateFocus
 		round := th.Design.Profile().Round
 		bounds := image.Rect(0, 0, width, height)
-		cut := 0
-		if round {
-			cut = gtx.Dp(th.Cut.Small)
-		} else if !tablet.Listed {
-			FillCut(gtx.Ops, bounds, 0, th.R.Stone2)
+		cut := gtx.Dp(th.Cut.Mid)
+		if !round && !tablet.Listed {
+			Fill(gtx, th, bounds, cut, th.R.Stone2)
 		}
 		selectWash, selectInk, selectQuiet := selectionInks(th)
 		if selected && !tablet.Listed {
@@ -257,8 +256,11 @@ func (tablet *Tablet) Layout(gtx layout.Context, th *theme.Theme, content Tablet
 				if barWidth := int(math.Round(float64(span) * float64(fraction))); barWidth > 0 {
 					FillBlade(gtx, th, image.Rect(left, foot-progressHeight, left+barWidth, foot), th.R.Lapis)
 				}
-			} else if bladeWidth := int(math.Round(float64(width) * float64(fraction))); bladeWidth > 0 {
-				Blade(gtx.Ops, image.Rect(0, height-progressHeight, bladeWidth, height), th.R.Lapis)
+			} else if inset := gtx.Dp(th.Cut.Mid); width > 2*inset {
+				// inside the plane's cut corners
+				if bladeWidth := int(math.Round(float64(width-2*inset) * float64(fraction))); bladeWidth > 0 {
+					Blade(gtx.Ops, image.Rect(inset, height-progressHeight, inset+bladeWidth, height), th.R.Lapis)
+				}
 			}
 		}
 		return layout.Dimensions{Size: image.Pt(width, height)}
@@ -268,11 +270,7 @@ func (tablet *Tablet) Layout(gtx layout.Context, th *theme.Theme, content Tablet
 	if tablet.Preview != StateFocus {
 		focusAlpha = focusValue(gtx, th, &tablet.focus, gtx.Focused(&tablet.Click.Clickable))
 	}
-	ringCut := 0
-	if th.Design.Profile().Round {
-		ringCut = gtx.Dp(th.Cut.Small)
-	}
-	FocusRingAlpha(gtx, th, image.Rectangle{Max: dimensions.Size}, ringCut, focusAlpha)
+	FocusRingAlpha(gtx, th, image.Rectangle{Max: dimensions.Size}, gtx.Dp(th.Cut.Mid), focusAlpha)
 	return dimensions
 }
 

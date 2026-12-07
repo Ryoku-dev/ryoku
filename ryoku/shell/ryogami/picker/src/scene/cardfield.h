@@ -17,6 +17,7 @@
 #include <QSize>
 #include <QString>
 #include <QVariantMap>
+#include <QVector4D>
 
 #include <memory>
 #include <unordered_map>
@@ -43,8 +44,17 @@ class CardField : public QQuickItem
     Q_PROPERTY(int columns READ columns WRITE setColumns NOTIFY columnsChanged)
     Q_PROPERTY(bool activateOnClick READ activateOnClick WRITE setActivateOnClick NOTIFY activateOnClickChanged)
     Q_PROPERTY(int hoveredIndex READ hoveredIndex NOTIFY hoveredIndexChanged)
+    // The focused card as drawn this frame, hover lift and open bloom included, so overlays move with it.
     Q_PROPERTY(QRectF currentRect READ currentRect NOTIFY currentRectChanged)
     Q_PROPERTY(QPointF currentShear READ currentShear NOTIFY currentRectChanged)
+    Q_PROPERTY(qreal currentOpacity READ currentOpacity NOTIFY currentRectChanged)
+    // Corner radii in the card's unsheared box: top-left, top-right, bottom-right, bottom-left.
+    Q_PROPERTY(QVector4D currentRadii READ currentRadii NOTIFY currentRectChanged)
+    // Share of the card a filter swap has rolled in from its right edge, 1 at rest.
+    Q_PROPERTY(qreal currentReveal READ currentReveal NOTIFY currentRectChanged)
+    // Cards drawn this frame, read back with drawnAt(); the revision bumps whenever one moves.
+    Q_PROPERTY(int drawnCount READ drawnCount NOTIFY drawnRevisionChanged)
+    Q_PROPERTY(int drawnRevision READ drawnRevision NOTIFY drawnRevisionChanged)
     Q_PROPERTY(QRectF stageRect READ stageRect NOTIFY stageRectChanged)
     Q_PROPERTY(QSizeF barReserve READ barReserve WRITE setBarReserve NOTIFY barReserveChanged)
     Q_PROPERTY(int visibleEnd READ visibleEnd NOTIFY visibleEndChanged)
@@ -79,8 +89,11 @@ public:
     int columns() const { return m_columns; }
     void setColumns(int columns);
     int hoveredIndex() const { return m_hovered; }
-    QRectF currentRect() const { return m_currentRect; }
-    QPointF currentShear() const { return m_currentShear; }
+    QRectF currentRect() const { return m_shown.rect; }
+    QPointF currentShear() const { return m_shown.shear; }
+    qreal currentOpacity() const { return m_shown.opacity; }
+    qreal currentReveal() const { return m_shown.reveal; }
+    QVector4D currentRadii() const { return m_shown.radii; }
     QRectF stageRect() const { return m_stageRect; }
     QSizeF barReserve() const { return m_barReserve; }
     void setBarReserve(const QSizeF &reserve);
@@ -88,6 +101,8 @@ public:
     int visibleEnd() const { return m_visibleEnd; }
     qreal scrollPosition() const { return m_scrollPosition; }
     qreal scrollExtent() const { return m_scrollExtent; }
+    int drawnCount() const { return int(m_rows.size()); }
+    int drawnRevision() const { return m_drawnRevision; }
     bool flipsInPlace() const { return m_layout && m_layout->flipsInPlace(); }
     bool moving() const { return m_animating; }
 
@@ -99,6 +114,8 @@ public:
     Q_INVOKABLE void flip(int row);
     Q_INVOKABLE void unflip();
     Q_INVOKABLE QRectF rectOf(int row) const;
+    // One drawn card: row, rect, shear, radii, opacity and reveal, as card.frag draws it.
+    Q_INVOKABLE QVariantMap drawnAt(int index) const;
     Q_INVOKABLE void setCardRect(int row, const QRectF &rect);
     Q_INVOKABLE bool action(const QString &name);
     Q_INVOKABLE void setScrollPosition(qreal position);
@@ -124,6 +141,7 @@ Q_SIGNALS:
     void visibleEndChanged();
     void scrollMetricsChanged();
     void movingChanged();
+    void drawnRevisionChanged();
 
     void activated(int row);
     void contextRequested(int row, QPointF pos);
@@ -180,7 +198,15 @@ private:
     void schedulePreview();
     bool previewCardVisible();
     void startPreview();
-    void publishRects(const QRectF &current, QPointF shear, const QRectF &stage);
+    struct DrawnCard {
+        QRectF rect;
+        QPointF shear;
+        qreal opacity = 1;
+        qreal reveal = 1;
+        QVector4D radii;
+        bool operator==(const DrawnCard &) const = default;
+    };
+    void publishRects(const DrawnCard &current, const QRectF &stage);
     void publishVisibleEnd(int end);
     void publishScrollMetrics(qreal position, qreal extent);
     void stopPreview();
@@ -211,8 +237,7 @@ private:
     QVariantMap m_paletteMap;
     ScenePalette m_palette;
     int m_hovered = -1;
-    QRectF m_currentRect;
-    QPointF m_currentShear;
+    DrawnCard m_shown;
     QRectF m_stageRect;
     QSizeF m_barReserve;
     int m_visibleEnd = -1;
@@ -246,9 +271,12 @@ private:
     bool m_previewHasFrame = false;
     int m_previewRow = -1;
     QTimer *m_previewTimer = nullptr;
-    QRectF m_pendingRect;
-    QPointF m_pendingShear;
+    DrawnCard m_pending;
+    DrawnCard m_drawn;
     QRectF m_pendingStage;
+    std::vector<std::pair<int, DrawnCard>> m_pendingRows;
+    std::vector<std::pair<int, DrawnCard>> m_rows;
+    int m_drawnRevision = 0;
     bool m_rectQueued = false;
     int m_pendingVisibleEnd = -1;
     bool m_endQueued = false;

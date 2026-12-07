@@ -4,14 +4,7 @@ name=${1:?package name}
 stage=$(realpath -m "${2:?staging directory}")
 libdir=${3:-/usr/lib64}
 root=$(cd "$(dirname "$0")/../../.." && pwd)
-# ryoku-desktop bundles ryomarket, whose vendored Gio backend only compiles
-# with cgo: every Linux file in gioui.org/internal/vk imports "C". The other
-# packages keep the cgo-free toolchain.
-cgo_enabled=0
-if [[ $name == ryoku-desktop ]]; then
-  cgo_enabled=1
-fi
-export GOFLAGS="-mod=vendor -trimpath" CGO_ENABLED=$cgo_enabled GOTOOLCHAIN=local
+export GOFLAGS="-mod=vendor -trimpath" CGO_ENABLED=0 GOTOOLCHAIN=local
 export RYOKU_PKGVER=${RYOKU_PKGVER:?version required}
 startdir="$root/fedora/packages/rpm/payload"
 srcdir="$root/.rpm-build/$name"

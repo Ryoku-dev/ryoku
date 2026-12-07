@@ -26,7 +26,7 @@ Fluent) is a separate choice that reshapes corners and planes only.
 | [palette.md](palette.md) | How Ryoku's colours or the wallpaper's fill the roles, light and dark, contrast and tint. |
 | [layout.md](layout.md) | The window, the frame, the sidebar tree, the page sheet, Home, overlays, keyboard. |
 | [components.md](components.md) | Every component as the Hub uses it, with geometry; parts for other app shapes. |
-| [motion.md](motion.md) | Curves, durations, transitions, motion at rest, reduced motion. |
+| [motion.md](motion.md) | What moves on interaction, how to choose a transition, and when motion must stop. |
 | [copy.md](copy.md) | The Hub's voice, capitals and gloss, with real strings. |
 | [map.md](map.md) | From a pattern to the Hub file or library type that draws it. |
 | [working.md](working.md) | Adopt the language in an app and verify it. |
@@ -63,6 +63,11 @@ Fluent) is a separate choice that reshapes corners and planes only.
 5. [working.md](working.md) to adopt it, then [checklist.md](checklist.md)
    before calling a surface done.
 
+Try the [interaction study](examples/sheets/README.md#interaction-study) for
+before and after examples of settings navigation, control feedback and overlays.
+The [motion study](examples/sheets/overlay-motion.html) compares drawers,
+dropdowns, anchored dialogs and list selection, with a slow-motion control.
+
 The Hub's own description is [docs/hub.md](../hub.md); the desktop-wide guide
 is [docs/ui-ux.md](../ui-ux.md).
 
@@ -90,6 +95,9 @@ Serve the directory and open a gallery page:
 cd docs/lithic && python -m http.server 8000
 # http://127.0.0.1:8000/examples/web/foundation.html?mode=dark
 ```
+
+The [component catalog](examples/catalog/) pairs live web specimens with
+copyable source and the QML, Gio and terminal gallery files.
 
 ### Go with Gio
 

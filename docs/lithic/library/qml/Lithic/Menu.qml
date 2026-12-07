@@ -204,15 +204,22 @@ T.Control {
                         root.focusedIndex = index
                 }
 
+                // inset inside the menu's cut, so nothing square sits behind a cut control
                 background: Item {
                     visible: !menuItem.divider
                     CutRect {
+                        id: rowPlane
                         anchors.fill: parent
+                        anchors.leftMargin: LithicTokens.space.s1
+                        anchors.rightMargin: LithicTokens.space.s1
+                        readonly property color base: menuItem.isChecked ? Lithic.container : Lithic.stone4
                         fill: menuItem.down || menuItem.forcedPress
-                              ? Lithic.pressRow(Lithic.stone4, 1)
+                              ? Lithic.pressRow(base, 1)
                               : menuItem.hovered || menuItem.forcedHover
-                                ? Lithic.hoverPlane(Lithic.stone4, 1) : "transparent"
-                        cut: 0
+                                ? (menuItem.isChecked ? Lithic.mix(base, Lithic.fg, LithicTokens.alpha.hoverPlane)
+                                                      : Lithic.hoverPlane(Lithic.stone4, 1))
+                                : menuItem.isChecked ? base : "transparent"
+                        cut: LithicTokens.cut.small
                         ChiselColorBehavior on fill {
                             duration: menuItem.hovered || menuItem.forcedHover
                                       ? LithicTokens.motion.hoverIn
@@ -220,12 +227,12 @@ T.Control {
                         }
                     }
                     FocusRing {
-                        x: -outset
+                        x: rowPlane.x - outset
                         y: -outset
-                        width: parent.width + outset * 2
+                        width: rowPlane.width + outset * 2
                         height: parent.height + outset * 2
                         keyboardFocusVisible: menuItem.visualFocus
-                        cut: 0
+                        cut: LithicTokens.cut.small
                     }
                 }
 
@@ -239,9 +246,9 @@ T.Control {
                         anchors.verticalCenter: parent.verticalCenter
                         name: menuItem.glyphName
                         size: LithicTokens.size.menuIcon
-                        ink: menuItem.enabled
-                             ? menuItem.danger ? Lithic.jasper : Lithic.fg2
-                             : Lithic.fg3
+                        ink: !menuItem.enabled ? Lithic.fg3
+                             : menuItem.danger ? Lithic.jasper
+                             : menuItem.isChecked ? Lithic.containerInk : Lithic.fg2
                     }
 
                     Label {
@@ -258,9 +265,9 @@ T.Control {
                            - capMetrics.boundingRect.y - baselineOffset
                         text: menuItem.text
                         typeRole: "label"
-                        ink: menuItem.enabled
-                             ? menuItem.danger ? Lithic.jasper : Lithic.fg
-                             : Lithic.fg3
+                        ink: !menuItem.enabled ? Lithic.fg3
+                             : menuItem.danger ? Lithic.jasper
+                             : menuItem.isChecked ? Lithic.containerInk : Lithic.fg
                         elide: Text.ElideRight
                     }
 
@@ -283,7 +290,7 @@ T.Control {
                         anchors.verticalCenter: parent.verticalCenter
                         name: "check"
                         size: LithicTokens.size.menuIcon
-                        ink: Lithic.fg2
+                        ink: Lithic.containerInk
                     }
                 }
 

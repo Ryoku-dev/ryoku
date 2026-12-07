@@ -225,15 +225,15 @@ T.AbstractButton {
                 ink: Lithic.fg3
                 opacity: root._lit ? 1 : 0.6
             }
-            Rectangle {
+            CutRect {
                 id: dot
                 visible: root.notch
                 anchors.right: parent.right
                 anchors.verticalCenter: parent.verticalCenter
                 width: 8
                 height: 8
-                radius: 4
-                color: Tone.accent
+                cut: width / 2
+                fill: Tone.accent
                 SequentialAnimation on scale {
                     running: dot.visible && !Lithic.reduceMotion
                     loops: 3

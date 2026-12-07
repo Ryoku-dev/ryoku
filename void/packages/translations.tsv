@@ -144,6 +144,7 @@ libxcb	libxcb	desktop
 libxcursor	libXcursor	desktop	
 libxfixes	libXfixes	desktop	
 libxkbcommon	libxkbcommon	desktop	
+libxkbcommon-x11	libxkbcommon-x11	desktop	
 libyuv	libyuv	desktop	
 limine	limine	system	
 limine-mkinitcpio-hook	-	system	Void uses dracut; Ryoku's kernel hook writes Limine entries.

@@ -1,6 +1,7 @@
 import QtQuick
 import QtQuick.Controls as C
 import QtQuick.Templates as T
+import "spatial.js" as Spatial
 
 T.Dialog {
     id: root
@@ -40,12 +41,72 @@ T.Dialog {
     property real _top: 0
     implicitHeight: contentColumn.implicitHeight + topPadding + bottomPadding
 
-    C.Overlay.modal: Rectangle { color: Lithic.scrim }
+    // the scrim is drawn with the dialog, so it moves on the dialog's own timeline
+    C.Overlay.modal: Item {}
+
+    // grows out of the opener the host names, else the button that had focus
+    property Item _source: null
+    property rect _sourceRect: Qt.rect(0, 0, 0, 0)
+    property real _sourceCut: 0
+    property color _sourceFill: "transparent"
+    property real _t: 1
+    property int _span: 0
+    property bool _closing: false
+    readonly property var _morphEase: Spatial.curve(LithicTokens.motion.curveMorph)
+    readonly property bool _anchored: _source !== null
+    readonly property real _m: _anchored ? _morphEase(_t) : 1
+    readonly property bool _morphing: _anchored && visible && _t < 1
+    readonly property Item _popupItem: contentFrame.parent
+
+    function _isButton(item) {
+        return typeof item.clicked === "function" && item.pressed !== undefined;
+    }
+
+    function _morphSource(focused) {
+        if (previewEmbedded || Lithic.reduceMotion)
+            return null;
+        const candidates = [opener, focused];
+        for (let index = 0; index < candidates.length; ++index) {
+            const item = candidates[index];
+            if (!item || !item.visible || item.width <= 0 || item.height <= 0)
+                continue;
+            if (item.width > LithicTokens.size.dialogWidth || item.height > LithicTokens.size.plaqueHeight * 4)
+                continue;
+            if (item === opener || _isButton(item))
+                return item;
+        }
+        return null;
+    }
+
+    function _measureSource() {
+        const corner = _source.mapToItem(null, 0, 0);
+        _sourceRect = Qt.rect(corner.x, corner.y, _source.width, _source.height);
+        _sourceCut = (_source.controlCut !== undefined ? _source.controlCut : LithicTokens.cut.small) * Lithic.scaleOf(_source);
+        const plate = _source.plate !== undefined ? Qt.color(_source.plate) : Qt.color("transparent");
+        _sourceFill = plate.a > 0 ? plate : Lithic.alpha(Lithic.stone4, 0);
+    }
+
+    readonly property var _face: {
+        if (!_morphing || !_popupItem)
+            return null;
+        const from = {
+            left: _sourceRect.x - _popupItem.x, top: _sourceRect.y - _popupItem.y,
+            right: _sourceRect.x + _sourceRect.width - _popupItem.x, bottom: _sourceRect.y + _sourceRect.height - _popupItem.y,
+            cut: _sourceCut
+        };
+        const to = { left: 0, top: 0, right: width, bottom: height, cut: LithicTokens.cut.large * plane._scale };
+        const face = Spatial.morph(from, to, _m, LithicTokens.size.morphBow);
+        face.from = from;
+        return face;
+    }
 
     // focus goes back to what opened the dialog, marked when the keys opened it; the popup has
     // usually restored it already, so the reason is set as well
     onClosed: {
         _holdTop = false
+        _closing = false
+        _source = null
+        _t = 1
         const back = opener || _returnTo
         _returnTo = null
         if (!back || !back.enabled || !back.visible || back === contentColumn.Window.contentItem)
@@ -65,8 +126,24 @@ T.Dialog {
     // the control that opened it still holds focus here, so its mark says whether the keys did
     onAboutToShow: {
         const opening = contentColumn.Window.activeFocusItem
-        _openedFromKeys = !!opening && opening.visualFocus === true
-        _returnTo = opening
+        // reopened while shutting, so it turns round from where it is
+        const reopening = _closing
+        _closing = false
+        if (!reopening) {
+            _openedFromKeys = !!opening && opening.visualFocus === true
+            _returnTo = opening
+            _source = _morphSource(opening)
+            _t = _source ? 0 : 1
+        }
+        if (_source)
+            _measureSource()
+        _span = Math.round(Lithic.duration(LithicTokens.motion.morph) * (1 - _t))
+    }
+    onAboutToHide: {
+        _closing = true
+        if (_source && _source.visible)
+            _measureSource()
+        _span = Math.round(Lithic.duration(LithicTokens.motion.morph) * _t)
     }
     property bool _openedFromKeys: false
     property Item _returnTo: null
@@ -114,7 +191,7 @@ T.Dialog {
     // to the page under a modal dialog when the focused action is rebuilt away; move it back in
     readonly property Item _activeItem: contentColumn.Window.activeFocusItem
     readonly property bool _focusStranded: opened && !previewEmbedded && _activeItem !== null
-        && (_activeItem === contentColumn.parent || (_inside(_activeItem) && !_activeItem.visible)
+        && (_activeItem === _popupItem || (_inside(_activeItem) && !_activeItem.visible)
             || (modal && !_inOverlay(_activeItem)))
     on_FocusStrandedChanged: {
         if (_focusStranded)
@@ -132,7 +209,7 @@ T.Dialog {
     // what a modal dialog may hold focus in (itself, a menu or dialog it opens) lives in the window's
     // overlay, the popup item's parent while it shows; when that is unknown, focus counts as inside
     function _inOverlay(item) {
-        const overlay = contentColumn.parent ? contentColumn.parent.parent : null
+        const overlay = _popupItem ? _popupItem.parent : null
         if (!overlay)
             return true
         for (let current = item; current; current = current.parent) {
@@ -154,78 +231,183 @@ T.Dialog {
             first.focusReason = reason
     }
 
-    background: DialogPlane {
-        transform: Translate { y: root.slideOffset }
-    }
+    background: Item {
+        id: backgroundItem
 
-    contentItem: Column {
-        id: contentColumn
-        spacing: 0
-        transform: Translate { y: root.slideOffset }
-
-        Label {
-            visible: root.title.length > 0
-            width: parent.width
-            text: root.title
-            typeRole: "sentence"
-            inkRole: "fg"
-            wrapMode: Text.Wrap
-            maximumLineCount: 2
-            elide: Text.ElideRight
+        Rectangle {
+            visible: root.modal && !root.previewEmbedded && !!root._popupItem && !!root._popupItem.parent
+            x: root._popupItem ? -root._popupItem.x : 0
+            y: root._popupItem ? -root._popupItem.y : 0
+            width: root._popupItem && root._popupItem.parent ? root._popupItem.parent.width : 0
+            height: root._popupItem && root._popupItem.parent ? root._popupItem.parent.height : 0
+            color: Lithic.scrim
+            opacity: root._anchored ? 0.94 * root._m : 1
         }
 
-        Item {
-            visible: root.title.length > 0
+        DialogPlane {
+            id: plane
             width: parent.width
-            height: visible ? LithicTokens.size.dialogTitleGap : 0
+            height: parent.height
+            visible: !root._morphing
+            transform: Translate { y: root.slideOffset }
         }
 
-        Item {
-            id: bodyHost
-            width: parent.width
-            implicitWidth: children.length > 0 ? children[0].implicitWidth : 0
-            implicitHeight: children.length > 0 ? children[0].implicitHeight : 0
-        }
-
-        Item {
-            visible: root.actions.length > 0
-            width: parent.width
-            height: visible ? LithicTokens.size.dialogActionsGap : 0
-        }
-
-        Row {
-            id: actionRow
-            visible: root.actions.length > 0
-            width: parent.width
-            spacing: LithicTokens.size.dialogActionGap
-
-            Repeater {
-                model: root.actions
-                delegate: Plaque {
-                    required property var modelData
-                    required property int index
-                    text: modelData.text || ""
-                    glyph: modelData.glyph || ""
-                    kind: modelData.kind || "quiet"
-                    small: !!modelData.small
-                    busy: !!modelData.busy
-                    enabled: modelData.enabled === undefined || !!modelData.enabled
-                    previewState: root.previewState
-                    onClicked: {
-                        root.actionTriggered(index)
-                        if (modelData.closeOnTrigger === undefined || modelData.closeOnTrigger)
-                            root.close()
-                    }
+        Loader {
+            active: root._morphing
+            sourceComponent: Component {
+                SpatialShape {
+                    readonly property var face: root._face
+                    readonly property var box: face
+                        ? { left: face.left, top: face.top, right: face.right, bottom: face.bottom }
+                        : { left: 0, top: 0, right: 0, bottom: 0 }
+                    readonly property real corner: !face ? 0 : plane.rounded
+                        ? Lithic.cornerRadius(face.cut, box.right - box.left, box.bottom - box.top, plane._design)
+                        : face.cut
+                    readonly property var inner: Spatial.inset(box, corner, LithicTokens.size.hairline, plane.rounded)
+                    width: root.width
+                    height: root.height
+                    fill: Lithic.mix(root._sourceFill, Lithic.stone4, root._m)
+                    strokeColor: Lithic.alpha(Lithic.vein, root._m)
+                    path: face ? Spatial.outline(box, corner, face.bow, face.soften, plane.rounded) : ""
+                    innerPath: face ? Spatial.outline(inner.box, inner.cuts, face.bow, face.soften, plane.rounded) : ""
                 }
             }
         }
 
-        // Ctrl+Z inside the dialog goes to the host's undo; a text field holding the caret keeps
-        // its own undo, because it claims the key before shortcuts are asked
-        Shortcut {
-            sequences: [StandardKey.Undo]
-            enabled: root.opened && typeof Lithic.undo === "function"
-            onActivated: Lithic.undo()
+        // the real opener stays hidden in place until the card comes back into it
+        Item {
+            // a clip of no height clips nothing in Qt
+            visible: root._morphing && height >= 0.5
+            x: root._sourceRect.x - (root._popupItem ? root._popupItem.x : 0)
+            y: root._sourceRect.y - (root._popupItem ? root._popupItem.y : 0)
+            width: root._sourceRect.width
+            height: root._sourceRect.height * Spatial.openerShown(root._m)
+            clip: true
+
+            ShaderEffectSource {
+                width: root._sourceRect.width
+                height: root._sourceRect.height
+                sourceItem: root._source
+                hideSource: root._anchored && root.visible
+                live: root._morphing
+            }
+        }
+    }
+
+    contentItem: Item {
+        id: contentFrame
+        implicitWidth: contentColumn.implicitWidth
+        implicitHeight: contentColumn.implicitHeight
+        transform: Translate { y: root.slideOffset }
+
+        Item {
+            id: faceClip
+            readonly property var face: root._face
+            x: face ? face.left - root.leftPadding : 0
+            y: face ? face.top - root.topPadding : 0
+            width: face ? face.right - face.left : contentFrame.width
+            height: face ? face.bottom - face.top : contentFrame.height
+            clip: root._morphing
+
+            Column {
+                id: contentColumn
+                x: faceClip.face ? faceClip.face.left - faceClip.x : 0
+                y: faceClip.face ? faceClip.face.top - faceClip.y : 0
+                width: contentFrame.width
+                spacing: 0
+
+                RevealBand {
+                    visible: root.title.length > 0
+                    width: parent.width
+                    active: root._morphing
+                    shown: Spatial.revealed(root._m, 0.53)
+
+                    Label {
+                        width: parent.width
+                        text: root.title
+                        typeRole: "sentence"
+                        inkRole: "fg"
+                        wrapMode: Text.Wrap
+                        maximumLineCount: 2
+                        elide: Text.ElideRight
+                    }
+                }
+
+                Item {
+                    visible: root.title.length > 0
+                    width: parent.width
+                    height: visible ? LithicTokens.size.dialogTitleGap : 0
+                }
+
+                RevealBand {
+                    width: parent.width
+                    active: root._morphing
+                    shown: Spatial.revealed(root._m, 0.63)
+
+                    Item {
+                        id: bodyHost
+                        width: parent.width
+                        implicitWidth: children.length > 0 ? children[0].implicitWidth : 0
+                        implicitHeight: children.length > 0 ? children[0].implicitHeight : 0
+                    }
+                }
+
+                Item {
+                    visible: root.actions.length > 0
+                    width: parent.width
+                    height: visible ? LithicTokens.size.dialogActionsGap : 0
+                }
+
+                RevealBand {
+                    visible: root.actions.length > 0
+                    width: parent.width
+                    active: root._morphing
+                    shown: Spatial.revealed(root._m, 0.74)
+
+                    Row {
+                        id: actionRow
+                        width: parent.width
+                        spacing: LithicTokens.size.dialogActionGap
+
+                        Repeater {
+                            model: root.actions
+                            delegate: Plaque {
+                                required property var modelData
+                                required property int index
+                                text: modelData.text || ""
+                                glyph: modelData.glyph || ""
+                                kind: modelData.kind || "quiet"
+                                small: !!modelData.small
+                                busy: !!modelData.busy
+                                enabled: modelData.enabled === undefined || !!modelData.enabled
+                                previewState: root.previewState
+                                onClicked: {
+                                    root.actionTriggered(index)
+                                    if (modelData.closeOnTrigger === undefined || modelData.closeOnTrigger)
+                                        root.close()
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // Ctrl+Z inside the dialog goes to the host's undo; a text field holding the caret keeps
+                // its own undo, because it claims the key before shortcuts are asked
+                Shortcut {
+                    sequences: [StandardKey.Undo]
+                    enabled: root.opened && typeof Lithic.undo === "function"
+                    onActivated: Lithic.undo()
+                }
+            }
+        }
+
+        // a moving card takes no clicks, Escape or a press outside still turn it back
+        MouseArea {
+            anchors.fill: parent
+            enabled: root._morphing
+            visible: enabled
+            hoverEnabled: true
+            acceptedButtons: Qt.AllButtons
         }
     }
 
@@ -266,19 +448,25 @@ T.Dialog {
         ParallelAnimation {
             NumberAnimation {
                 target: root
-                property: "opacity"
-                from: 0
+                property: "_t"
                 to: 1
-                duration: Lithic.duration(LithicTokens.motion.dialogIn)
+                duration: root._anchored ? root._span : 0
+            }
+            NumberAnimation {
+                target: root
+                property: "opacity"
+                from: root._anchored ? 1 : 0
+                to: 1
+                duration: root._anchored ? 0 : Lithic.duration(LithicTokens.motion.dialogIn)
                 easing.type: Easing.BezierSpline
                 easing.bezierCurve: Lithic.curve
             }
             NumberAnimation {
                 target: root
                 property: "slideOffset"
-                from: LithicTokens.size.dialogEnterTravel
+                from: root._anchored ? 0 : LithicTokens.size.dialogEnterTravel
                 to: 0
-                duration: Lithic.duration(LithicTokens.motion.dialogIn)
+                duration: root._anchored ? 0 : Lithic.duration(LithicTokens.motion.dialogIn)
                 easing.type: Easing.BezierSpline
                 easing.bezierCurve: Lithic.curve
             }
@@ -289,10 +477,16 @@ T.Dialog {
         ParallelAnimation {
             NumberAnimation {
                 target: root
+                property: "_t"
+                to: 0
+                duration: root._anchored ? root._span : 0
+            }
+            NumberAnimation {
+                target: root
                 property: "opacity"
                 from: 1
-                to: 0
-                duration: Lithic.duration(LithicTokens.motion.dialogOut)
+                to: root._anchored ? 1 : 0
+                duration: root._anchored ? 0 : Lithic.duration(LithicTokens.motion.dialogOut)
                 easing.type: Easing.BezierSpline
                 easing.bezierCurve: Lithic.curve
             }
@@ -300,8 +494,8 @@ T.Dialog {
                 target: root
                 property: "slideOffset"
                 from: 0
-                to: LithicTokens.size.dialogExitTravel
-                duration: Lithic.duration(LithicTokens.motion.dialogOut)
+                to: root._anchored ? 0 : LithicTokens.size.dialogExitTravel
+                duration: root._anchored ? 0 : Lithic.duration(LithicTokens.motion.dialogOut)
                 easing.type: Easing.BezierSpline
                 easing.bezierCurve: Lithic.curve
             }

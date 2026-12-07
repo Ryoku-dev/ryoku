@@ -101,6 +101,33 @@ func (d *daemon) migratePickerState() {
 	}
 }
 
+// Migrated configs carried the old 1.2 default as if chosen, so it is cleared once.
+const uiScaleMigrated = "migrated.uiScale"
+
+func (d *daemon) migrateUIScale() {
+	if d.store == nil {
+		return
+	}
+	if _, done := d.store.stateGet(uiScaleMigrated); done {
+		return
+	}
+	tree := loadRyogamiTree()
+	if v, ok := lookupDotted(tree, "general.uiScale"); ok && v == float64(1.2) {
+		deleteDotted(tree, "general.uiScale")
+		out, err := json.MarshalIndent(tree, "", "  ")
+		if err != nil {
+			return
+		}
+		if err := settingsAtomicWrite(configPath(), out); err != nil {
+			return
+		}
+		setSettingsBaseline(flattenSettings(tree))
+		d.reloadConfig()
+	}
+	done := "1"
+	d.store.stateSet(uiScaleMigrated, &done)
+}
+
 // The old strip's card shape and saved presets stay behind so the rebuilt picker opens on its own look.
 var legacyLook = []string{
 	"components.wallpaperSelector.corner",

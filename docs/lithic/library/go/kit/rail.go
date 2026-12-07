@@ -2,7 +2,6 @@ package kit
 
 import (
 	"image"
-	"time"
 
 	"gioui.org/io/semantic"
 	"gioui.org/layout"
@@ -47,15 +46,15 @@ type Rail struct {
 	home      railItemState
 	newPlaque NewPlaque
 	items     []railItemState
-	selection anim.Tween
-	// selectionShown records whether the last frame drew a selection
-	selectionShown bool
-	homePending    bool
-	newPending     bool
-	pending        []bool
-	heights        []int
-	wrapped        []bool
-	measure        op.Ops
+	// a mark per axis; the one not drawn is reset, so the selection takes its
+	// place without a glide after a frame without it
+	selection, compactSelection liquidMark
+	homePending                 bool
+	newPending                  bool
+	pending                     []bool
+	heights                     []int
+	wrapped                     []bool
+	measure                     op.Ops
 }
 
 func (r *Rail) prepare(destinations []RailDestination) {
@@ -128,15 +127,14 @@ func (r *Rail) layoutVertical(gtx layout.Context, th *theme.Theme, destinations 
 	positions := railPositions(r.heights, r.FootIndex, !r.HideNew, start, tile, gap, height-gtx.Dp(tokens.SizeRailItemBottomInset))
 	x := (width - tileWidth) / 2
 	shown := selected >= 0 && selected < len(positions)
+	r.compactSelection.reset()
 	if shown {
-		y := int(r.placeSelection(gtx, th.Motion.Select, float32(positions[selected])) + .5)
-		offset := op.Offset(image.Pt(x, y)).Push(gtx.Ops)
-		tileBounds, tileCut := image.Rect(0, 0, tileWidth, r.heights[selected]), gtx.Dp(th.Cut.Mid)
-		Fill(gtx, th, tileBounds, tileCut, th.R.Sel)
-
-		offset.Pop()
+		place := image.Rect(x, positions[selected], x+tileWidth, positions[selected]+r.heights[selected])
+		r.selection.step(gtx, selected, float64(place.Min.Y), float64(place.Max.Y), true)
+		r.selection.fill(gtx, th, place, true, gtx.Dp(th.Cut.Mid), th.R.Sel)
+	} else {
+		r.selection.reset()
 	}
-	r.selectionShown = shown
 	layoutAt(gtx, image.Pt((width-homeSize)/2, gtx.Dp(tokens.SizeRailHomeTop)), image.Pt(homeSize, homeSize), func(gtx layout.Context) layout.Dimensions {
 		return r.layoutHome(gtx, th, false)
 	})
@@ -168,18 +166,6 @@ func (r *Rail) layoutVertical(gtx layout.Context, th *theme.Theme, destinations 
 	r.poll(gtx)
 	surface.Pop()
 	return layout.Dimensions{Size: image.Pt(width, height)}
-}
-
-// placeSelection returns the selection fill's position for target. After a
-// frame with no selection the fill appears in place; otherwise it glides.
-func (r *Rail) placeSelection(gtx layout.Context, duration time.Duration, target float32) float32 {
-	if !r.selectionShown {
-		r.selection = anim.Tween{}
-	}
-	r.selection.Duration = duration
-	r.selection.Ease = anim.EaseChisel
-	r.selection.Set(gtx, target)
-	return r.selection.Value(gtx)
 }
 
 // railTileWidth is the shared expanded tile width: the widest label plus pad
@@ -268,15 +254,14 @@ func (r *Rail) layoutBottom(gtx layout.Context, th *theme.Theme, destinations []
 		return (index + 1 + newSlot) * columnWidth
 	}
 	shown := selected >= 0 && selected < len(destinations)
+	r.selection.reset()
 	if shown {
-		x := int(r.placeSelection(gtx, th.Motion.Select, float32(position(selected))) + .5)
-		offset := op.Offset(image.Pt(x, y)).Push(gtx.Ops)
-		tileBounds, tileCut := image.Rect(0, 0, columnWidth, tileHeight), gtx.Dp(th.Cut.Small)
-		Fill(gtx, th, tileBounds, tileCut, th.R.Sel)
-
-		offset.Pop()
+		place := image.Rect(position(selected), y, position(selected)+columnWidth, y+tileHeight)
+		r.compactSelection.step(gtx, selected, float64(place.Min.X), float64(place.Max.X), true)
+		r.compactSelection.fill(gtx, th, place, false, gtx.Dp(th.Cut.Small), th.R.Sel)
+	} else {
+		r.compactSelection.reset()
 	}
-	r.selectionShown = shown
 	layoutAt(gtx, image.Pt(0, y), image.Pt(columnWidth, tileHeight), func(gtx layout.Context) layout.Dimensions {
 		return r.layoutHome(gtx, th, true)
 	})

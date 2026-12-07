@@ -1,9 +1,10 @@
 # Working with the Ryoku language
 
 Use this page for a new surface, a redesign or a migration. Ryoku Settings
-(the Hub, `ryoku/hub/quickshell/`) is the reference: when a rule here and the
-Hub seem to disagree, open the Hub file named and do what it does. The same
-sequence applies in every stack.
+(the Hub, `ryoku/hub/quickshell/`) is the reference for established layout
+and components. Where [motion.md](motion.md) names a newer reference study,
+use it for that interaction; the Hub may still use its existing transition.
+The same sequence applies in every stack.
 
 ## Workflow
 
@@ -11,8 +12,8 @@ sequence applies in every stack.
    every minute needs a different density from a setup flow used once.
 2. **Pick the window shape** in [layout.md](layout.md). A settings window is
    the Hub's: the sidebar tree beside a sheet of ruled sections.
-3. **List the states.** Give each state a mineral, one plain word and a
-   proof. A colour without a word is not a state.
+3. **List the states.** Separate a temporary interaction from a lasting
+   selection and a job's status. A status mineral gets a word and a proof.
 4. **Find the one consequential action.** Only that action is a `gold`
    plaque; secondary actions are `line`, everything else `quiet`
    ([palette.md](palette.md#4-which-role-goes-where)).
@@ -22,9 +23,24 @@ sequence applies in every stack.
    the desktop's style and colours, draw every shape as a cut through the
    library, take planes from the library, and use roles
    ([palette.md](palette.md)), never colour values.
-7. **Set the motion.** Follow [motion.md](motion.md): move in answer to a
-   cause, stop when the answer ends, and keep life at rest behind the
-   focused-window and reduce-motion gate.
+7. **Set the motion.** Start with [Choosing motion](motion.md#choosing-motion).
+   Describe what moves, what stays still, and what happens under rapid input
+   and reduced motion before adding an animation.
+   Use the same [interaction contract](motion.md#choosing-motion) in QML,
+   Gio and web, including Wails. The renderer determines how, not what.
+
+   | Stack | Implement and verify |
+   |---|---|
+   | QML | Read `LithicTokens` and honor `Lithic.duration()` and reduced motion. Animate a clipped paint layer on Qt's animation clock, not the hitbox. Verify under the actual compositor. |
+   | Gio | Use `kit` shapes and shared tokens. Paint the moving contour independently of the input area. Request frames only until settled. Test with the input router and native window. |
+   | Wails | Use web tokens and accessible controls. Clip the decorative layer independently of focus and input. Verify reduced motion and animation in packaged WebKit on Linux, not only Chromium. |
+
+   Standard surfaces rest at 8 px. Reverse an anchored dialog on its existing
+   timeline; retarget list selection from its painted contour. Drawers and
+   dropdowns use their own closing bow. Use the wake, waiting seal or progress
+   blade where an existing control needs that feedback. A preview is not
+   proof that a shared kit ships the behavior.
+
 8. **Write the copy.** Follow [copy.md](copy.md).
 9. **Review and render.** Follow [checklist.md](checklist.md), render the
    surface in each style, on Ryoku's colours and the wallpaper's, dark and

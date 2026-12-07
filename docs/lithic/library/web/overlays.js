@@ -1,4 +1,9 @@
 import {register} from './core.js';
+import {
+  bendAt, clipPath, curves, drawer, dropdown, inset, liquidMark, morph, openerShown, outline,
+  reducedMotion, revealed, swell, swellIn, swellOut, timeline,
+} from './spatial.js';
+import tokens from './tokens.js';
 
 const states = new WeakMap();
 let anchorSequence = 0;
@@ -265,6 +270,49 @@ function finishPopoverClose(state, target, returnFocus) {
   if (returnFocus && opener?.isConnected) opener.focus({preventScroll: true});
 }
 
+const unfolds = new WeakMap();
+
+// The edge at the trigger stays still while the free edge bows out on open and curls in on close;
+// a turn in mid-flight keeps its bow for a moment, and the content is clipped to the face
+function turnUnfold(target, open, done = null) {
+  let state = unfolds.get(target);
+  if (!state) {
+    state = {reveal: 0, bend: 1, run: null};
+    unfolds.set(target, state);
+  }
+  state.run?.stop();
+  state.run = null;
+  const to = open ? 1 : 0;
+  const fromReveal = state.reveal;
+  const fromBend = fromReveal > 0 && fromReveal < 1 ? state.bend : (open ? 1 : -1);
+  const ease = open ? curves.open : curves.close;
+  const finish = () => {
+    state.run = null;
+    state.reveal = to;
+    state.bend = open ? 1 : -1;
+    target.style.clipPath = '';
+    done?.();
+  };
+  if (fromReveal === to || reducedMotion(target)) {
+    finish();
+    return;
+  }
+  const edge = target.dataset.lSide === 'above' ? 'top' : 'bottom';
+  const span = (open ? tokens.motion.dropdownIn : tokens.motion.dropdownOut) * Math.sqrt(Math.abs(to - fromReveal));
+  state.run = timeline(target, {
+    id: 'lithic-unfold',
+    duration: span,
+    frame: p => {
+      const eased = ease(p);
+      state.reveal = fromReveal + (to - fromReveal) * eased;
+      state.bend = bendAt(eased, fromBend, open ? 1 : -1);
+      target.style.clipPath = clipPath(dropdown(target.offsetWidth, target.offsetHeight, state.reveal, state.bend,
+        tokens.cut.overlay, tokens.size.dropdownCrest, edge));
+    },
+    done: finish,
+  });
+}
+
 function closePopover(state, target = state.popover, {returnFocus = true, immediate = false} = {}) {
   if (!target || target.hasAttribute('data-l-static-open') || target.hasAttribute('data-l-closing')) return;
   const opener = state.openers.get(target);
@@ -272,18 +320,41 @@ function closePopover(state, target = state.popover, {returnFocus = true, immedi
   target.setAttribute('data-l-closing', '');
   target.setAttribute('inert', '');
   state.blocking += 1;
-  const duration = immediate || reduced(state.root)
-    ? 0
-    : tokenDuration(target, '--lithic-motion-menu-out');
-  if (duration === 0) {
+  if (immediate) {
+    unfolds.get(target)?.run?.stop();
+    unfolds.delete(target);
+    target.style.clipPath = '';
     finishPopoverClose(state, target, returnFocus);
-  } else {
-    setTimeout(() => finishPopoverClose(state, target, returnFocus), duration);
+    return;
   }
+  turnUnfold(target, false, () => finishPopoverClose(state, target, returnFocus));
+}
+
+function focusPopover(target) {
+  const menu = menuFor(target);
+  const items = focusableItems(target);
+  const current = items.find(item => item.matches('[aria-checked="true"], [aria-selected="true"], [aria-current]:not([aria-current="false"])')) || items[0];
+  if (current) {
+    current.focus({preventScroll: true});
+    if (menu) keepMenuItemVisible(menu, current);
+  } else if (target.tabIndex >= 0) target.focus({preventScroll: true});
 }
 
 function openPopover(state, opener, target) {
   if (!target || target.hasAttribute('data-l-static-open')) return;
+  // asked back while it folds away: it turns round from where it is
+  if (target.hasAttribute('data-l-closing') && target.hasAttribute('data-l-open')) {
+    target.removeAttribute('data-l-closing');
+    target.removeAttribute('inert');
+    state.blocking = Math.max(0, state.blocking - 1);
+    state.openers.set(target, opener);
+    state.popover = target;
+    opener.setAttribute('aria-expanded', 'true');
+    turnUnfold(target, true);
+    emit(target, 'lithic:open', {opener});
+    focusPopover(target);
+    return;
+  }
   if (state.popover && state.popover !== target) {
     closePopover(state, state.popover, {returnFocus: false, immediate: true});
   }
@@ -298,23 +369,212 @@ function openPopover(state, opener, target) {
   }
   revealPopover(target);
   anchorOverlay(opener, target, '--lithic-size-popover-anchor-gap', '--lithic-size-popover-anchor-gap');
+  turnUnfold(target, true);
   emit(target, 'lithic:open', {opener});
-  const items = focusableItems(target);
-  const current = items.find(item => item.matches('[aria-checked="true"], [aria-selected="true"], [aria-current]:not([aria-current="false"])')) || items[0];
-  if (current) {
-    current.focus({preventScroll: true});
-    if (menu) keepMenuItemVisible(menu, current);
-  } else if (target.tabIndex >= 0) target.focus({preventScroll: true});
+  focusPopover(target);
 }
 
 function togglePopover(state, opener, target) {
-  if (state.popover === target && target.hasAttribute('data-l-open')) closePopover(state, target);
+  if (state.popover === target && target.hasAttribute('data-l-open') && !target.hasAttribute('data-l-closing')) closePopover(state, target);
   else openPopover(state, opener, target);
+}
+
+const morphs = new WeakMap();
+const drawers = new WeakMap();
+
+function cutOf(element, fallback) {
+  const value = Number.parseFloat(getComputedStyle(element).getPropertyValue('--l-cut'));
+  return Number.isFinite(value) ? value : fallback;
+}
+
+// the control the host names (data-l-opener), else the one that asked, else the focused button
+function morphSource(dialog, opener) {
+  if (dialog.matches('.l-drawer') || reducedMotion(dialog)) return null;
+  const documentRoot = documentFor(dialog);
+  const named = dialog.dataset.lOpener ? findById(dialog.getRootNode(), dialog.dataset.lOpener) : null;
+  for (const item of [named, opener, documentRoot.activeElement]) {
+    if (!item?.isConnected || item === documentRoot.body || dialog.contains(item)) continue;
+    const rect = item.getBoundingClientRect();
+    if (rect.width <= 0 || rect.height <= 0) continue;
+    if (rect.width > tokens.size.dialogWidth || rect.height > tokens.size.plaqueHeight * 4) continue;
+    if (item === named || item === opener || item.matches('button, [role="button"], a[href], input[type="button"], input[type="submit"]')) return item;
+  }
+  return null;
+}
+
+function beginMorph(dialog, source) {
+  const picture = source.cloneNode(true);
+  picture.removeAttribute('id');
+  picture.querySelectorAll('[id]').forEach(node => node.removeAttribute('id'));
+  picture.classList.add('l-dialog-opener');
+  picture.setAttribute('aria-hidden', 'true');
+  picture.inert = true;
+  const record = {
+    source,
+    picture,
+    run: null,
+    returnValue: '',
+    sourceVisibility: source.style.visibility,
+    sourceFill: source.matches('.l-cut') ? getComputedStyle(source, '::after').backgroundColor : 'transparent',
+  };
+  // the real opener stays hidden in place until the card comes back into it
+  source.style.visibility = 'hidden';
+  dialog.append(picture);
+  dialog.setAttribute('data-l-morph', '');
+  dialog.setAttribute('data-l-shape', '');
+  morphs.set(dialog, record);
+  return record;
+}
+
+function measureMorph(dialog, record) {
+  dialog.setAttribute('data-l-morph', '');
+  dialog.setAttribute('data-l-shape', '');
+  const card = dialog.getBoundingClientRect();
+  const rect = record.source.getBoundingClientRect();
+  record.from = {
+    left: rect.left - card.left, top: rect.top - card.top, right: rect.right - card.left, bottom: rect.bottom - card.top,
+    cut: cutOf(record.source, tokens.cut.small),
+  };
+  record.to = {left: 0, top: 0, right: card.width, bottom: card.height, cut: tokens.cut.large};
+  record.pad = Math.ceil(Math.max(0, -record.from.left, -record.from.top, record.from.right - card.width,
+    record.from.bottom - card.height) + tokens.size.morphBow + 2);
+  Object.assign(record.picture.style, {
+    left: `${record.from.left}px`,
+    top: `${record.from.top}px`,
+    width: `${rect.width}px`,
+    height: `${rect.height}px`,
+  });
+  record.bands = [...dialog.children].filter(child => child !== record.picture && child.getClientRects().length).map(element => ({
+    element,
+    left: element.offsetLeft,
+    top: element.offsetTop,
+    width: element.offsetWidth,
+    height: element.offsetHeight,
+    start: element.matches('.l-dialog-title') ? 0.53 : element.matches('.l-dialog-actions') ? 0.74 : 0.63,
+  }));
+}
+
+// One silhouette from the opener's bounds, cut and fill to the card's; title, body and actions
+// are revealed in turn by clipping at full contrast, and the scrim follows the same progress
+function paintMorph(dialog, record, t) {
+  const m = curves.morph(t);
+  const face = morph(record.from, record.to, m, tokens.size.morphBow);
+  const box = {left: face.left, top: face.top, right: face.right, bottom: face.bottom};
+  const pad = record.pad;
+  const outer = outline(box, face.cut, face.bow, face.soften);
+  const inner = inset(box, face.cut, tokens.size.hairline);
+  const style = dialog.style;
+  style.setProperty('--l-shape-pad', `${pad}px`);
+  style.setProperty('--l-shape', clipPath(outer, pad, pad));
+  style.setProperty('--l-shape-stroke', clipPath(`${outer} ${outline(inner.box, inner.cuts, face.bow, face.soften)}`, pad, pad, 'evenodd'));
+  style.setProperty('--l-fill', `color-mix(in srgb, var(--lithic-stone4) ${m * 100}%, ${record.sourceFill})`);
+  style.setProperty('--l-stroke', `color-mix(in srgb, var(--lithic-vein) ${m * 100}%, transparent)`);
+  style.setProperty('--l-scrim-amount', String(0.94 * m));
+  for (const band of record.bands) {
+    const shown = revealed(m, band.start);
+    const drop = tokens.size.dialogExitTravel * (1 - shown);
+    const top = Math.max(0, face.top - band.top - drop);
+    const bottom = Math.min(band.height * shown - drop, face.bottom - band.top - drop);
+    const left = Math.max(0, face.left - band.left);
+    const right = Math.min(band.width, face.right - band.left);
+    const element = band.element;
+    if (bottom - top < 0.5 || right - left < 0.5) {
+      element.style.visibility = 'hidden';
+      continue;
+    }
+    element.style.visibility = '';
+    element.style.translate = `0 ${drop}px`;
+    element.style.clipPath = `inset(${top}px ${band.width - right}px ${band.height - bottom}px ${left}px)`;
+  }
+  const opener = openerShown(m);
+  record.picture.style.visibility = opener > 0 ? 'visible' : 'hidden';
+  record.picture.style.clipPath = `inset(0 0 ${(1 - opener) * 100}% 0)`;
+}
+
+function restMorph(dialog, record) {
+  dialog.removeAttribute('data-l-morph');
+  dialog.removeAttribute('data-l-shape');
+  for (const name of ['--l-shape', '--l-shape-pad', '--l-shape-stroke', '--l-fill', '--l-stroke', '--l-scrim-amount']) {
+    dialog.style.removeProperty(name);
+  }
+  for (const band of record.bands ?? []) {
+    band.element.style.visibility = '';
+    band.element.style.translate = '';
+    band.element.style.clipPath = '';
+  }
+  record.picture.style.visibility = 'hidden';
+}
+
+function runMorph(state, dialog, record, opening) {
+  record.run = timeline(dialog, {
+    id: 'lithic-morph',
+    duration: tokens.motion.morph,
+    reverse: !opening,
+    frame: t => paintMorph(dialog, record, t),
+    done: t => {
+      record.run = null;
+      if (t >= 1) restMorph(dialog, record);
+      else finishDialogClose(state, dialog, record.returnValue);
+    },
+  });
+}
+
+function endMorph(dialog) {
+  const record = morphs.get(dialog);
+  if (!record) return;
+  record.run?.stop();
+  restMorph(dialog, record);
+  record.picture.remove();
+  record.source.style.visibility = record.sourceVisibility;
+  morphs.delete(dialog);
+}
+
+// a side drawer comes in from the window edge: the seam stays straight, the free edge bows
+function turnDrawer(dialog, open, done = null) {
+  let state = drawers.get(dialog);
+  if (!state) {
+    state = {reveal: 0, bend: 1, run: null};
+    drawers.set(dialog, state);
+  }
+  state.run?.stop();
+  state.run = null;
+  const to = open ? 1 : 0;
+  const fromReveal = state.reveal;
+  const fromBend = fromReveal > 0 && fromReveal < 1 ? state.bend : (open ? 1 : -1);
+  const ease = open ? curves.open : curves.close;
+  const finish = () => {
+    state.run = null;
+    state.reveal = to;
+    dialog.style.clipPath = '';
+    dialog.style.removeProperty('--l-scrim-amount');
+    done?.();
+  };
+  if (fromReveal === to || reducedMotion(dialog)) {
+    finish();
+    return;
+  }
+  const side = getComputedStyle(dialog).direction === 'rtl' ? 'left' : 'right';
+  const span = (open ? tokens.motion.drawerIn : tokens.motion.drawerOut) * Math.sqrt(Math.abs(to - fromReveal));
+  state.run = timeline(dialog, {
+    id: 'lithic-drawer',
+    duration: span,
+    frame: p => {
+      const eased = ease(p);
+      state.reveal = fromReveal + (to - fromReveal) * eased;
+      state.bend = bendAt(eased, fromBend, open ? 1 : -1);
+      dialog.style.clipPath = clipPath(drawer(dialog.offsetWidth, dialog.offsetHeight, state.reveal, state.bend,
+        tokens.cut.large, tokens.size.drawerCrest, side));
+      dialog.style.setProperty('--l-scrim-amount', String(state.reveal));
+    },
+    done: finish,
+  });
 }
 
 function finishDialogClose(state, dialog, returnValue) {
   const opener = state.openers.get(dialog);
   if (dialog.open) dialog.close(returnValue);
+  endMorph(dialog);
+  drawers.delete(dialog);
   dialog.removeAttribute('data-l-closing');
   dialog.removeAttribute('inert');
   state.blocking = Math.max(0, state.blocking - 1);
@@ -328,6 +588,21 @@ function closeDialog(state, dialog, returnValue = '') {
   dialog.setAttribute('data-l-closing', '');
   dialog.setAttribute('inert', '');
   state.blocking += 1;
+  const record = morphs.get(dialog);
+  if (record && !reducedMotion(dialog)) {
+    record.returnValue = returnValue;
+    // closing reverses the same timeline from where it is, also mid-open
+    if (record.run?.running) record.run.reverse();
+    else {
+      measureMorph(dialog, record);
+      runMorph(state, dialog, record, false);
+    }
+    return;
+  }
+  if (dialog.matches('.l-drawer') && !reducedMotion(dialog)) {
+    turnDrawer(dialog, false, () => finishDialogClose(state, dialog, returnValue));
+    return;
+  }
   const duration = reduced(state.root)
     ? 0
     : tokenDuration(dialog, '--lithic-motion-dialog-out');
@@ -337,13 +612,57 @@ function closeDialog(state, dialog, returnValue = '') {
 
 function openDialog(state, opener, dialog) {
   if (!(dialog instanceof HTMLDialogElement) || dialog.hasAttribute('data-l-static-open')) return;
+  if (dialog.open && dialog.hasAttribute('data-l-closing')) {
+    const record = morphs.get(dialog);
+    const sliding = drawers.get(dialog)?.run?.running;
+    if (!record?.run?.running && !sliding) return;
+    // asked back while it shuts: it turns round from where it is
+    dialog.removeAttribute('data-l-closing');
+    dialog.removeAttribute('inert');
+    state.blocking = Math.max(0, state.blocking - 1);
+    if (record?.run?.running) record.run.reverse();
+    else turnDrawer(dialog, true);
+    state.openers.get(dialog)?.setAttribute('aria-expanded', 'true');
+    emit(dialog, 'lithic:open', {opener: state.openers.get(dialog)});
+    return;
+  }
   state.openers.set(dialog, opener);
-  opener.setAttribute('aria-expanded', 'true');
+  opener?.setAttribute('aria-expanded', 'true');
   dialog.removeAttribute('data-l-closing');
-  if (!dialog.open) dialog.showModal();
+  if (!dialog.open) {
+    const source = morphSource(dialog, opener);
+    const record = source ? beginMorph(dialog, source) : null;
+    dialog.showModal();
+    if (record) {
+      measureMorph(dialog, record);
+      runMorph(state, dialog, record, true);
+    } else if (dialog.matches('.l-drawer')) {
+      turnDrawer(dialog, true);
+    }
+  }
   emit(dialog, 'lithic:open', {opener});
   const focus = dialog.querySelector('[autofocus], input, button, select, textarea, [tabindex]:not([tabindex="-1"])');
   focus?.focus({preventScroll: true});
+}
+
+// a dialog whose card is still growing or shrinking takes no input but Escape and a press outside
+function movingDialog(root) {
+  return root.querySelector('.l-dialog[data-l-morph]:not([data-l-closing])');
+}
+
+export function showDialog(dialog, {opener = null} = {}) {
+  const state = states.get(dialog.getRootNode()) ?? states.get(documentFor(dialog));
+  if (!state) {
+    dialog.showModal();
+    return;
+  }
+  openDialog(state, opener, dialog);
+}
+
+export function hideDialog(dialog, returnValue = '') {
+  const state = states.get(dialog.getRootNode()) ?? states.get(documentFor(dialog));
+  if (state) closeDialog(state, dialog, returnValue);
+  else dialog.close(returnValue);
 }
 
 function updateConfirm(dialog) {
@@ -435,9 +754,65 @@ function scheduleTooltip(state, anchor, tooltip) {
   state.tooltipTimer = setTimeout(() => showTooltip(state, anchor, tooltip), delay);
 }
 
+const swells = new WeakMap();
+
+// the top edge rises from the foot and bows out, the card rises past its place and settles;
+// leaving, the edge curls in while it sinks. Its words are clipped to the face
+function paintSwell(placard, step) {
+  const width = placard.offsetWidth;
+  const height = placard.offsetHeight;
+  const ratio = tokens.size.placardSwellRatio;
+  const pad = Math.ceil(ratio * height) + 2;
+  placard.style.setProperty('--l-shape-pad', `${pad}px`);
+  placard.style.setProperty('--l-shape', clipPath(swell(width, height, tokens.cut.placard, step.hidden, step.bow * ratio), pad, pad));
+  placard.style.translate = `0 ${step.rise}px`;
+  const from = step.hidden * height + Math.max(0, -step.bow) * ratio * height / 2;
+  for (const child of placard.children) {
+    const top = from - child.offsetTop;
+    child.style.visibility = top >= child.offsetHeight ? 'hidden' : '';
+    child.style.clipPath = top > 0 ? `inset(${top}px 0 0 0)` : '';
+  }
+}
+
+function restSwell(placard) {
+  swells.get(placard)?.stop();
+  swells.delete(placard);
+  placard.removeAttribute('data-l-shape');
+  placard.style.removeProperty('--l-shape');
+  placard.style.removeProperty('--l-shape-pad');
+  placard.style.translate = '';
+  for (const child of placard.children) {
+    child.style.visibility = '';
+    child.style.clipPath = '';
+  }
+}
+
+function swellPlacard(placard, entering, done = null) {
+  restSwell(placard);
+  if (reducedMotion(placard)) {
+    done?.();
+    return;
+  }
+  placard.setAttribute('data-l-shape', '');
+  const run = timeline(placard, {
+    id: 'lithic-placard',
+    duration: entering ? tokens.motion.placardIn : tokens.motion.placardOut,
+    frame: t => paintSwell(placard, entering
+      ? swellIn(t, tokens.size.placardRise, tokens.size.placardOvershoot)
+      : swellOut(t, tokens.size.placardRise)),
+    done: () => {
+      swells.delete(placard);
+      restSwell(placard);
+      done?.();
+    },
+  });
+  swells.set(placard, run);
+}
+
 function showPlacard(state, placard) {
   if (!placard || placard.hasAttribute('data-l-static-open')) return;
   const stack = placard.closest('.l-placard-stack');
+  placard.removeAttribute('data-l-leaving');
   placard.hidden = false;
   placard.setAttribute('data-l-open', '');
   requestAnimationFrame(() => placard.setAttribute('data-l-draining', ''));
@@ -449,6 +824,7 @@ function showPlacard(state, placard) {
       active.slice(0, Math.max(0, active.length - limit)).forEach(extra => dismissPlacard(state, extra, 'stack'));
     }
   }
+  swellPlacard(placard, true);
   stopPlacardLife(state, placard);
   const life = tokenDuration(placard, '--lithic-motion-placard-life');
   if (placard.hasAttribute('data-l-autoclose') && life > 0) {
@@ -483,9 +859,19 @@ function syncPlacardLife(state, placard, held = placard.matches(':hover') || pla
 function dismissPlacard(state, placard, reason = 'timeout') {
   if (!placard || placard.hasAttribute('data-l-static-open')) return;
   stopPlacardLife(state, placard);
+  const shown = placard.hasAttribute('data-l-open');
   placard.removeAttribute('data-l-open');
   placard.removeAttribute('data-l-draining');
-  placard.hidden = true;
+  if (shown) {
+    placard.setAttribute('data-l-leaving', '');
+    swellPlacard(placard, false, () => {
+      placard.removeAttribute('data-l-leaving');
+      placard.hidden = true;
+    });
+  } else {
+    restSwell(placard);
+    placard.hidden = true;
+  }
   emit(placard, 'lithic:placard-dismiss', {reason});
 }
 
@@ -537,6 +923,8 @@ function fitRailTiles(rail) {
   });
 }
 
+const railMarks = new WeakMap();
+
 function syncRailSelection(rail) {
   fitRailTiles(rail);
   const current = rail.querySelector('.l-rail-destination[aria-current="page"]');
@@ -555,12 +943,20 @@ function syncRailSelection(rail) {
     rail.removeAttribute('data-l-selection-ready');
     return;
   }
+  let held = railMarks.get(rail);
+  if (held?.vertical !== !bottomBar) {
+    held = {vertical: !bottomBar, mark: liquidMark(selection, {vertical: !bottomBar, cut: bottomBar ? tokens.cut.small : tokens.cut.mid})};
+    railMarks.set(rail, held);
+  }
   const railRect = rail.getBoundingClientRect();
   const currentRect = current.getBoundingClientRect();
   selection.hidden = false;
-  selection.style.width = `${currentRect.width}px`;
-  selection.style.height = `${currentRect.height}px`;
-  selection.style.transform = `translate(${currentRect.left - railRect.left}px, ${currentRect.top - railRect.top}px)`;
+  held.mark.place({
+    x: currentRect.left - railRect.left,
+    y: currentRect.top - railRect.top,
+    width: currentRect.width,
+    height: currentRect.height,
+  }, current);
   rail.setAttribute('data-l-selection-ready', '');
 }
 
@@ -607,12 +1003,30 @@ function buildSectionPicker(index) {
   index.prepend(wrapper);
 }
 
+const sectionMarks = new WeakMap();
+
+function sectionMark(index) {
+  let mark = sectionMarks.get(index);
+  if (mark) return mark;
+  const element = documentFor(index).createElement('span');
+  element.className = 'l-section-index__mark l-place-row';
+  element.setAttribute('aria-hidden', 'true');
+  index.prepend(element);
+  mark = liquidMark(element, {cut: tokens.cut.small});
+  sectionMarks.set(index, mark);
+  index.setAttribute('data-l-selection-ready', '');
+  return mark;
+}
+
 function markSection(index, current) {
   index.querySelectorAll(':scope > a[href^="#"]').forEach(link => {
     const selected = link === current;
     link.setAttribute('aria-current', String(selected));
     link.classList.toggle('l-place-row', selected);
   });
+  if (current?.offsetParent === index) {
+    sectionMark(index).place({x: current.offsetLeft, y: current.offsetTop, width: current.offsetWidth, height: current.offsetHeight}, current);
+  }
   const picker = index.querySelector(':scope > .l-section-index-picker > .l-picker');
   if (!picker || !current) return;
   picker.dataset.value = current.hash;
@@ -775,6 +1189,16 @@ function initOverlays(root) {
   });
 
   root.addEventListener('pointerdown', event => {
+    const moving = movingDialog(root);
+    if (moving) {
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      const bounds = moving.getBoundingClientRect();
+      const outside = event.clientX < bounds.left || event.clientX > bounds.right ||
+        event.clientY < bounds.top || event.clientY > bounds.bottom;
+      if (outside) closeDialog(state, moving, 'backdrop');
+      return;
+    }
     if (state.blocking > 0) {
       event.preventDefault();
       event.stopImmediatePropagation();
@@ -786,6 +1210,18 @@ function initOverlays(root) {
     event.preventDefault();
     event.stopImmediatePropagation();
     closePopover(state, state.popover);
+  }, true);
+
+  root.addEventListener('click', event => {
+    if (!movingDialog(root)) return;
+    event.preventDefault();
+    event.stopImmediatePropagation();
+  }, true);
+
+  root.addEventListener('keydown', event => {
+    if (event.key === 'Escape' || !movingDialog(root)) return;
+    event.preventDefault();
+    event.stopImmediatePropagation();
   }, true);
 
   root.addEventListener('click', event => {

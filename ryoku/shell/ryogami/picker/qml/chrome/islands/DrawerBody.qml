@@ -17,20 +17,13 @@ Item {
 
     anchors.fill: parent
 
-    property real progress: body.shown ? 1 : 0
-    Behavior on progress {
-        enabled: !Lithic.reduceMotion
-        NumberAnimation {
-            duration: body.shown ? Theme.slow : Theme.standard
-            easing.type: body.shown ? Easing.OutCubic : Easing.InCubic
-        }
-    }
+    Unfold { id: unfold; open: body.shown }
+    readonly property alias progress: unfold.value
     readonly property real targetW: Math.min(body.maxWidth * body.s, body.width - 48 * body.s)
     readonly property real topY: body.state.chromeBottom + body.state.drawerGap * body.s
     readonly property rect target: Qt.rect(
         Math.max(24 * body.s, Math.min(body.width - body.targetW - 24 * body.s, body.state.chromeRight - body.targetW)),
         body.topY, body.targetW, body.height - body.topY - 24 * body.s)
-    readonly property real contentOpacity: Math.max(0, (body.progress - 0.55) / 0.45)
 
     readonly property bool live: body.progress > 0.001
     readonly property bool owns: body.state.drawerKey === body.key
@@ -67,7 +60,6 @@ Item {
             y: body.target.y - clipper.y
             width: body.target.width
             height: body.target.height
-            opacity: body.contentOpacity
         }
     }
 }

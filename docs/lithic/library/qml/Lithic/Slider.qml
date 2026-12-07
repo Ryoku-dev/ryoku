@@ -1,5 +1,6 @@
 import QtQuick
 import QtQuick.Templates as T
+import "spatial.js" as Spatial
 
 T.Slider {
     id: root
@@ -22,11 +23,16 @@ T.Slider {
     }
 
     readonly property bool _hoverActive: enabled && (hovered || previewState === "hover")
-    readonly property bool _pressActive: enabled && (pressed || previewState === "pressed")
     readonly property bool _focusActive: enabled && (visualFocus || previewState === "focus")
     readonly property real _keyboardStep: stepSize > 0
                                                   ? stepSize
                                                   : Math.abs(to - from) * LithicTokens.size.sliderKeyboardStep
+
+    property real _wakeX: 0
+    property real _energy: 0
+    property int _direction: 1
+    // settles after each turn, so onMoved still sees the value from before the move
+    property real _previous: 0
 
     from: 0
     to: 100
@@ -35,6 +41,7 @@ T.Slider {
     implicitWidth: LithicTokens.size.sliderWidth * root._scale
     implicitHeight: LithicTokens.size.sliderHeight * root._scale
     opacity: enabled ? 1 : Lithic.disabledOpacity
+    handle: null
 
     Accessible.role: Accessible.Slider
     Accessible.name: accessibleName
@@ -61,57 +68,100 @@ T.Slider {
         }
     }
 
+    Component.onCompleted: _previous = visualPosition
+    onVisualPositionChanged: Qt.callLater(root._settlePrevious)
+    function _settlePrevious() {
+        root._previous = root.visualPosition
+    }
 
-    background: Item {
-        x: root.leftPadding
-        y: root.topPadding + root.availableHeight / 2 - LithicTokens.size.sliderTrack * root._scale / 2
-        width: root.availableWidth
-        height: LithicTokens.size.sliderTrack * root._scale
+    onMoved: {
+        const delta = visualPosition - _previous
+        if (delta === 0 || Lithic.reduceMotion || !visible)
+            return
+        if (!wakeFrames.running)
+            _wakeX = _previous
+        _direction = delta > 0 ? 1 : -1
+        _energy = Math.min(1, _energy + Math.abs(delta) * 5)
+    }
 
-
-        Blade {
-            id: blade
-            anchors.fill: parent
-            fraction: root.visualPosition
-            fill: Lithic.fg2
-        }
-
-        // a field track on a field plane carries the edge hairline a field has there,
-        // so the range still shows; the filled part needs none
-        Rectangle {
-            visible: root._onField && width > 0
-            x: blade.bladeWidth
-            width: parent.width - blade.bladeWidth
-            height: parent.height
-            color: "transparent"
-            border.color: Lithic.edge
-            border.width: LithicTokens.size.hairline
+    FrameAnimation {
+        id: wakeFrames
+        running: root._energy > 0 && root.visible
+        onTriggered: {
+            const step = Spatial.wakeStep({ x: root._wakeX, energy: root._energy }, root.visualPosition,
+                                          Math.min(32, frameTime * 1000),
+                                          LithicTokens.motion.wakeFollow, LithicTokens.motion.wakeSettle)
+            root._wakeX = step.x
+            root._energy = step.energy
         }
     }
 
-    handle: CutRect {
-        id: sliderHandle
-        x: root.leftPadding + root.visualPosition * (root.availableWidth - width)
-        y: root.topPadding + root.availableHeight / 2 - height / 2
-           + (root._pressActive ? Lithic.pressSink * root._scale : 0)
-        width: LithicTokens.size.sliderHandleWidth * root._scale
-        height: LithicTokens.size.sliderHandleHeight * root._scale
-        fill: root._hoverActive ? Lithic.hoverFill(Lithic.sel) : Lithic.sel
-        cut: Math.min(width / 2, height / 4)
+    background: Item {
+        id: track
+        x: root.leftPadding
+        y: root.topPadding
+        width: root.availableWidth
+        height: root.availableHeight
+
+        readonly property real band: LithicTokens.size.sliderTrack * root._scale
+        readonly property real hairline: LithicTokens.size.hairline
+        readonly property string path: bandPath(width, band)
+
+        function bandPath(length, thickness) {
+            return Spatial.wake(length, height, thickness, root._wakeX, root._energy, root._direction,
+                                LithicTokens.size.wakeReach * root._scale, LithicTokens.size.wakeSwell * root._scale,
+                                designProbe.rounded)
+        }
+
+        // only here to read the design's corners
+        CutRect {
+            id: designProbe
+            visible: false
+        }
+
         FocusRing {
             x: -outset
             y: -outset
             width: parent.width + outset * 2
             height: parent.height + outset * 2
             keyboardFocusVisible: root._focusActive
-            cut: sliderHandle.cut
+            cut: LithicTokens.cut.mid
         }
 
+        // a field band on a field plane carries the edge hairline a field has there,
+        // so the range still shows
+        SpatialShape {
+            anchors.fill: parent
+            fill: root._onField ? Lithic.edge : Lithic.field
+            path: track.path
+        }
 
-        ChiselNumberBehavior on x { duration: LithicTokens.motion.select }
-        ChiselNumberBehavior on y { duration: LithicTokens.motion.press }
-        ChiselColorBehavior on fill {
-            duration: root._hoverActive ? LithicTokens.motion.hoverIn : LithicTokens.motion.hoverOut
+        SpatialShape {
+            visible: root._onField
+            x: track.hairline
+            width: Math.max(0, parent.width - track.hairline * 2)
+            height: parent.height
+            fill: Lithic.field
+            path: visible ? track.bandPath(width, Math.max(0, track.band - track.hairline * 2)) : ""
+        }
+
+        Item {
+            width: root.visualPosition * parent.width
+            height: parent.height
+            clip: true
+            // a clip of no width clips nothing in Qt
+            visible: width >= 0.5
+
+            SpatialShape {
+                width: track.width
+                height: track.height
+                fill: root._hoverActive ? Lithic.hoverFill(Lithic.sel) : Lithic.sel
+                path: track.path
+
+                ChiselColorBehavior on fill {
+                    duration: root._hoverActive ? LithicTokens.motion.hoverIn : LithicTokens.motion.hoverOut
+                }
+            }
         }
     }
 }

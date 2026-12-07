@@ -74,12 +74,16 @@ func TestPaneTakesTheDesignsPlanes(t *testing.T) {
 	lay := func(th *theme.Theme, kind PaneKind) []byte {
 		return encoded(func(gtx layout.Context) { Pane{Kind: kind}.Layout(gtx, th, body) })
 	}
-	recipe := func(th *theme.Theme, foot int, fill, line color.NRGBA) []byte {
+	recipe := func(th *theme.Theme, page bool, fill, line color.NRGBA) []byte {
 		return encoded(func(gtx layout.Context) {
+			top, foot := gtx.Dp(th.Cut.Large), 0
+			if page {
+				foot = gtx.Dp(th.Cut.Mid)
+			}
 			// the pane records its body, paints, then replays the body
 			call := op.Record(gtx.Ops).Stop()
-			FillCorners(gtx, th, bounds, 16, 16, foot, foot, fill)
-			StrokeCorners(gtx, th, bounds, 16, 16, foot, foot, 1, line)
+			FillCorners(gtx, th, bounds, top, top, foot, foot, fill)
+			StrokeCorners(gtx, th, bounds, top, top, foot, foot, 1, line)
 			call.Add(gtx.Ops)
 		})
 	}
@@ -87,26 +91,26 @@ func TestPaneTakesTheDesignsPlanes(t *testing.T) {
 	for _, c := range []struct {
 		name string
 		kind PaneKind
-		foot int
+		page bool
 		fill color.NRGBA
 	}{
-		{"list", PaneList, 0, lithic.R.Stone1},
-		{"work", PaneWork, 0, lithic.R.Stone2},
-		{"page", PanePage, 7, lithic.R.Stone2},
+		{"list", PaneList, false, lithic.R.Stone1},
+		{"work", PaneWork, false, lithic.R.Stone2},
+		{"page", PanePage, true, lithic.R.Stone2},
 	} {
-		if !bytes.Equal(lay(lithic, c.kind), recipe(lithic, c.foot, c.fill, lithic.R.Vein)) {
-			t.Errorf("lithic %s pane: not cut 16 at the top and %d at the foot with a vein hairline", c.name, c.foot)
+		if !bytes.Equal(lay(lithic, c.kind), recipe(lithic, c.page, c.fill, lithic.R.Vein)) {
+			t.Errorf("lithic %s pane: not cut large at the top and mid at a page's foot with a vein hairline", c.name)
 		}
 	}
 	for _, style := range roundDesigns {
 		th := designTheme(style)
 		planes := th.Planes()
 		for _, kind := range []PaneKind{PaneList, PaneWork} {
-			if !bytes.Equal(lay(th, kind), recipe(th, 0, planes.Pane, planes.PaneStroke)) {
+			if !bytes.Equal(lay(th, kind), recipe(th, false, planes.Pane, planes.PaneStroke)) {
 				t.Errorf("%v pane %d: not the design's page plane and stroke", style, kind)
 			}
 		}
-		if !bytes.Equal(lay(th, PanePage), recipe(th, 7, planes.Pane, planes.PaneStroke)) {
+		if !bytes.Equal(lay(th, PanePage), recipe(th, true, planes.Pane, planes.PaneStroke)) {
 			t.Errorf("%v page pane: not the design's page plane with a mid foot", style)
 		}
 	}

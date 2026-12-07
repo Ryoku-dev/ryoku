@@ -173,8 +173,11 @@
   font-size: var(--lithic-size-plaque-icon-small);
 }
 
+/* inside a plaque the seal takes the plaque's ink: the lobe in the ink, the body in its hover wash */
 :is(.l-plaque, .l-icon-plaque) > .l-working {
   --l-working-size: var(--lithic-size-plaque-icon);
+  --l-seal-lobe: currentColor;
+  --l-seal-body: color-mix(in srgb, currentColor calc(var(--lithic-alpha-hover-ink) * 100%), transparent);
   flex: 0 0 auto;
 }
 
@@ -398,7 +401,16 @@
   display: none;
 }
 
+@property --l-toggle-track {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: transparent;
+}
+
 .l-toggle {
+  --l-toggle-track: var(--lithic-stone4);
+  --l-toggle-edge: var(--lithic-vein);
+  --l-ring-color: transparent;
   position: relative;
   display: inline-flex;
   align-items: center;
@@ -407,8 +419,10 @@
   border: 0;
   background: transparent;
   color: var(--lithic-fg);
+  outline: none;
   font: var(--lithic-type-label-weight) var(--lithic-type-label-size)/var(--lithic-type-label-line) var(--lithic-type-label-family);
   cursor: pointer;
+  transition: --l-toggle-track var(--lithic-motion-field) var(--lithic-motion-curve), --l-ring-color var(--lithic-motion-focus-out) var(--lithic-motion-curve);
 }
 
 .l-toggle::before,
@@ -419,23 +433,55 @@
   pointer-events: none;
 }
 
+/* the track and the cut focus ring around the whole control share one outline: three contours, even-odd */
 .l-toggle::before {
-  top: calc((100% - var(--lithic-size-toggle-height)) / 2);
-  width: var(--lithic-size-toggle-width);
-  height: var(--lithic-size-toggle-height);
-  background: var(--lithic-stone4);
-  clip-path: polygon(
-    var(--lithic-cut-toggle-track) 0,
-    calc(100% - var(--lithic-cut-toggle-track)) 0,
-    100% var(--lithic-cut-toggle-track),
-    100% calc(100% - var(--lithic-cut-toggle-track)),
-    calc(100% - var(--lithic-cut-toggle-track)) 100%,
-    var(--lithic-cut-toggle-track) 100%,
-    0 calc(100% - var(--lithic-cut-toggle-track)),
-    0 var(--lithic-cut-toggle-track)
+  --l-ring-width: var(--lithic-size-focus-ring-width);
+  --l-ring-gap: var(--lithic-size-focus-ring-gap);
+  --l-ring-cut: var(--lithic-cut-toggle-track);
+  --l-ring-grown: calc(var(--l-ring-cut) + min(var(--l-ring-cut), var(--lithic-size-focus-cut-grow)));
+  --l-ring-outer: calc(var(--l-ring-grown) + var(--l-ring-width) + var(--l-ring-gap));
+  --l-ring-inner: calc(var(--l-ring-width) + var(--l-ring-grown) + var(--l-ring-gap));
+  --l-track-x: calc(var(--l-ring-width) + var(--l-ring-gap));
+  --l-track-y: calc(50% - var(--lithic-size-toggle-height) / 2);
+  --l-track-cut: var(--lithic-cut-toggle-track);
+  --l-track-w: var(--lithic-size-toggle-width);
+  --l-track-h: var(--lithic-size-toggle-height);
+  inset: calc(-1 * (var(--l-ring-width) + var(--l-ring-gap)));
+  background:
+    linear-gradient(var(--l-toggle-track), var(--l-toggle-track)) calc(var(--l-track-x) + var(--lithic-size-hairline)) 50% / calc(var(--l-track-w) - 2 * var(--lithic-size-hairline)) calc(var(--l-track-h) - 2 * var(--lithic-size-hairline)) no-repeat,
+    linear-gradient(var(--l-toggle-edge), var(--l-toggle-edge)) var(--l-track-x) 50% / var(--l-track-w) var(--l-track-h) no-repeat,
+    var(--l-ring-color);
+  clip-path: polygon(evenodd,
+    var(--l-ring-outer) 0,
+    calc(100% - var(--l-ring-outer)) 0,
+    100% var(--l-ring-outer),
+    100% calc(100% - var(--l-ring-outer)),
+    calc(100% - var(--l-ring-outer)) 100%,
+    var(--l-ring-outer) 100%,
+    0 calc(100% - var(--l-ring-outer)),
+    0 var(--l-ring-outer),
+    var(--l-ring-outer) 0,
+    var(--l-ring-inner) var(--l-ring-width),
+    var(--l-ring-width) var(--l-ring-inner),
+    var(--l-ring-width) calc(100% - var(--l-ring-inner)),
+    var(--l-ring-inner) calc(100% - var(--l-ring-width)),
+    calc(100% - var(--l-ring-inner)) calc(100% - var(--l-ring-width)),
+    calc(100% - var(--l-ring-width)) calc(100% - var(--l-ring-inner)),
+    calc(100% - var(--l-ring-width)) var(--l-ring-inner),
+    calc(100% - var(--l-ring-inner)) var(--l-ring-width),
+    var(--l-ring-inner) var(--l-ring-width),
+    calc(var(--l-track-x) + var(--l-track-cut)) var(--l-track-y),
+    calc(var(--l-track-x) + var(--l-track-w) - var(--l-track-cut)) var(--l-track-y),
+    calc(var(--l-track-x) + var(--l-track-w)) calc(var(--l-track-y) + var(--l-track-cut)),
+    calc(var(--l-track-x) + var(--l-track-w)) calc(var(--l-track-y) + var(--l-track-h) - var(--l-track-cut)),
+    calc(var(--l-track-x) + var(--l-track-w) - var(--l-track-cut)) calc(var(--l-track-y) + var(--l-track-h)),
+    calc(var(--l-track-x) + var(--l-track-cut)) calc(var(--l-track-y) + var(--l-track-h)),
+    var(--l-track-x) calc(var(--l-track-y) + var(--l-track-h) - var(--l-track-cut)),
+    var(--l-track-x) calc(var(--l-track-y) + var(--l-track-cut)),
+    calc(var(--l-track-x) + var(--l-track-cut)) var(--l-track-y),
+    var(--l-ring-inner) var(--l-ring-width),
+    var(--l-ring-outer) 0
   );
-  box-shadow: inset 0 0 0 var(--lithic-size-hairline) var(--lithic-vein);
-  transition: background-color var(--lithic-motion-field) var(--lithic-motion-curve);
 }
 
 .l-toggle::after {
@@ -457,9 +503,9 @@
   transition: background-color var(--lithic-motion-field) var(--lithic-motion-curve), transform var(--lithic-motion-select) var(--lithic-motion-curve);
 }
 
-.l-toggle[aria-checked="true"]::before {
-  background: var(--lithic-sel);
-  box-shadow: none;
+.l-toggle[aria-checked="true"] {
+  --l-toggle-track: var(--lithic-sel);
+  --l-toggle-edge: var(--l-toggle-track);
 }
 
 .l-toggle[aria-checked="true"]::after {
@@ -467,12 +513,12 @@
   transform: translateX(calc(var(--lithic-size-toggle-width) - var(--lithic-size-toggle-knob) - var(--lithic-size-toggle-inset) * 2));
 }
 
-.l-toggle:is(:hover, :active, [data-l-state="hover"], [data-l-state="pressed"]):not(:disabled):not([aria-disabled="true"])::before {
-  background: color-mix(in srgb, var(--lithic-fg) calc(var(--lithic-alpha-hover-plane) * 100%), var(--lithic-stone4));
+.l-toggle:is(:hover, :active, [data-l-state="hover"], [data-l-state="pressed"]):not(:disabled):not([aria-disabled="true"]) {
+  --l-toggle-track: color-mix(in srgb, var(--lithic-fg) calc(var(--lithic-alpha-hover-plane) * 100%), var(--lithic-stone4));
 }
 
-.l-toggle[aria-checked="true"]:is(:hover, :active, [data-l-state="hover"], [data-l-state="pressed"]):not(:disabled):not([aria-disabled="true"])::before {
-  background: color-mix(in srgb, var(--lithic-fg) calc(var(--lithic-alpha-hover-plane) * 100%), var(--lithic-sel));
+.l-toggle[aria-checked="true"]:is(:hover, :active, [data-l-state="hover"], [data-l-state="pressed"]):not(:disabled):not([aria-disabled="true"]) {
+  --l-toggle-track: color-mix(in srgb, var(--lithic-fg) calc(var(--lithic-alpha-hover-plane) * 100%), var(--lithic-sel));
 }
 
 .l-toggle:is(:disabled, [aria-disabled="true"]) {
@@ -480,14 +526,32 @@
   pointer-events: none;
 }
 
-[data-l-keyboard] :is(.l-toggle, .l-filter, .l-tab):focus-visible,
-:is(.l-toggle, .l-filter, .l-tab)[data-l-state="focus"] {
-  outline: var(--lithic-size-focus-ring-width) solid var(--lithic-fg2);
-  outline-offset: var(--lithic-size-focus-ring-gap);
+[data-l-keyboard] .l-toggle:focus-visible,
+.l-toggle[data-l-state="focus"] {
+  --l-ring-color: var(--lithic-fg2);
+  transition-duration: var(--lithic-motion-field), var(--lithic-motion-focus-in);
+}
+
+.l-filter {
+  --l-ring-cut: var(--lithic-cut-small);
+}
+
+.l-tab {
+  --l-ring-cut: var(--lithic-cut-token);
+  position: relative;
+}
+
+[data-l-keyboard] .l-filter:focus-visible::after,
+[data-l-keyboard] .l-tab:focus-visible::before,
+.l-filter[data-l-state="focus"]::after,
+.l-tab[data-l-state="focus"]::before {
+  opacity: 1;
+  transition-duration: var(--lithic-motion-focus-in);
 }
 
 .l-slider-field {
   --l-value: 0;
+  --l-ring-cut: var(--lithic-cut-mid);
   position: relative;
   display: inline-grid;
   align-items: center;
@@ -506,91 +570,82 @@
   cursor: pointer;
 }
 
+/* no thumb: one tapered band, sel clipped at the value; controls.js writes --l-wake while the band swells */
+.l-slider-rail,
+.l-slider-rail::before,
+.l-slider-fill {
+  --l-band-end: calc(var(--l-band) / 2 - 1px);
+  --l-band-top: calc(50% - var(--l-band) / 2);
+  --l-band-bottom: calc(50% + var(--l-band) / 2);
+  --l-band-shape: polygon(
+    var(--l-band-end) var(--l-band-top),
+    calc(100% - var(--l-band-end)) var(--l-band-top),
+    100% calc(50% - 1px),
+    100% calc(50% + 1px),
+    calc(100% - var(--l-band-end)) var(--l-band-bottom),
+    var(--l-band-end) var(--l-band-bottom),
+    0 calc(50% + 1px),
+    0 calc(50% - 1px)
+  );
+}
+
 .l-slider-rail {
-  position: relative;
+  --l-band: var(--lithic-size-slider-track);
+  --l-band-fill: var(--lithic-field);
+  position: absolute;
+  inset: 0;
   display: block;
-  height: var(--lithic-size-slider-track);
-  background: var(--lithic-field);
+  background: var(--l-band-fill);
+  clip-path: var(--l-wake, var(--l-band-shape));
   transition: background-color var(--lithic-motion-hover-out) var(--lithic-motion-curve);
 }
 
+/* a field band on a field plane keeps the edge hairline a field has there */
+.l-slider-rail::before {
+  --l-band: calc(var(--lithic-size-slider-track) - 2 * var(--lithic-size-hairline));
+  content: "";
+  position: absolute;
+  inset: 0 var(--lithic-size-hairline);
+  display: none;
+  background: var(--lithic-field);
+  clip-path: var(--l-wake-inner, var(--l-band-shape));
+}
+
+[data-l-plane="field"] .l-slider-rail {
+  --l-band-fill: var(--lithic-edge);
+}
+
+[data-l-plane="field"] .l-slider-rail::before {
+  display: block;
+}
+
 .l-slider:is(:hover, [data-l-state="hover"]):not(:disabled) + .l-slider-rail {
-  background: color-mix(in srgb, var(--lithic-fg) calc(var(--lithic-alpha-hover-plane) * 100%), var(--lithic-field));
+  --l-band-fill: color-mix(in srgb, var(--lithic-fg) calc(var(--lithic-alpha-hover-plane) * 100%), var(--lithic-field));
   transition-duration: var(--lithic-motion-hover-in);
 }
 
-.l-slider:is(:hover, :active, [data-l-state="hover"], [data-l-state="pressed"]):not(:disabled) + .l-slider-rail .l-slider-handle::after {
-  background: color-mix(in srgb, var(--lithic-fg) calc(var(--lithic-alpha-hover-fill) * 100%), var(--lithic-sel));
+.l-slider-fill {
+  --l-band: var(--lithic-size-slider-track);
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  background: var(--lithic-sel);
+  clip-path: var(--l-wake, var(--l-band-shape));
+  mask-image: linear-gradient(to right, #000 calc(var(--l-value) * 100%), transparent calc(var(--l-value) * 100%));
+  transition: background-color var(--lithic-motion-hover-out) var(--lithic-motion-curve);
 }
 
-.l-slider-fill {
-  position: absolute;
-  inset: 0 auto 0 0;
-  width: calc(var(--l-value) * 100%);
-  background: var(--lithic-fg2);
-  clip-path: polygon(0 0, 100% 0, calc(100% - var(--lithic-size-slider-track)) 100%, 0 100%);
+.l-slider:is(:hover, :active, [data-l-state="hover"], [data-l-state="pressed"]):not(:disabled) + .l-slider-rail .l-slider-fill {
+  background: color-mix(in srgb, var(--lithic-fg) calc(var(--lithic-alpha-hover-fill) * 100%), var(--lithic-sel));
+  transition-duration: var(--lithic-motion-hover-in);
 }
 
 .l-slider-handle {
-  --l-slider-handle-cut: calc(var(--lithic-size-slider-handle-width) / 2);
-  --l-slider-focus-cut: calc(var(--l-slider-handle-cut) + min(var(--l-slider-handle-cut), var(--lithic-size-focus-cut-grow)));
-  position: absolute;
-  top: calc((var(--lithic-size-slider-track) - var(--lithic-size-slider-handle-height)) / 2);
-  left: calc(var(--l-value) * (100% - var(--lithic-size-slider-handle-width)));
-  width: var(--lithic-size-slider-handle-width);
-  height: var(--lithic-size-slider-handle-height);
-  transition: left var(--lithic-motion-select) var(--lithic-motion-curve);
+  display: none;
 }
 
-.l-slider-handle::after,
-.l-slider-handle::before {
-  content: "";
-  position: absolute;
-  pointer-events: none;
-}
-
-.l-slider-handle::after {
-  inset: 0;
-  background: var(--lithic-sel);
-  clip-path: polygon(
-    var(--l-slider-handle-cut) 0,
-    calc(100% - var(--l-slider-handle-cut)) 0,
-    100% var(--l-slider-handle-cut),
-    100% calc(100% - var(--l-slider-handle-cut)),
-    calc(100% - var(--l-slider-handle-cut)) 100%,
-    var(--l-slider-handle-cut) 100%,
-    0 calc(100% - var(--l-slider-handle-cut)),
-    0 var(--l-slider-handle-cut)
-  );
-}
-
-.l-slider-handle::before {
-  inset: calc(-1 * (var(--lithic-size-focus-ring-width) + var(--lithic-size-focus-ring-gap)));
-  opacity: 0;
-  background: var(--lithic-fg2);
-  clip-path: polygon(evenodd,
-    calc(var(--l-slider-focus-cut) + var(--lithic-size-focus-ring-width) + var(--lithic-size-focus-ring-gap)) 0,
-    calc(100% - var(--l-slider-focus-cut) - var(--lithic-size-focus-ring-width) - var(--lithic-size-focus-ring-gap)) 0,
-    100% calc(var(--l-slider-focus-cut) + var(--lithic-size-focus-ring-width) + var(--lithic-size-focus-ring-gap)),
-    100% calc(100% - var(--l-slider-focus-cut) - var(--lithic-size-focus-ring-width) - var(--lithic-size-focus-ring-gap)),
-    calc(100% - var(--l-slider-focus-cut) - var(--lithic-size-focus-ring-width) - var(--lithic-size-focus-ring-gap)) 100%,
-    calc(var(--l-slider-focus-cut) + var(--lithic-size-focus-ring-width) + var(--lithic-size-focus-ring-gap)) 100%,
-    0 calc(100% - var(--l-slider-focus-cut) - var(--lithic-size-focus-ring-width) - var(--lithic-size-focus-ring-gap)),
-    0 calc(var(--l-slider-focus-cut) + var(--lithic-size-focus-ring-width) + var(--lithic-size-focus-ring-gap)),
-    calc(var(--lithic-size-focus-ring-width) + var(--l-slider-handle-cut) + var(--lithic-size-focus-ring-gap)) var(--lithic-size-focus-ring-width),
-    var(--lithic-size-focus-ring-width) calc(var(--lithic-size-focus-ring-width) + var(--l-slider-handle-cut) + var(--lithic-size-focus-ring-gap)),
-    var(--lithic-size-focus-ring-width) calc(100% - var(--lithic-size-focus-ring-width) - var(--l-slider-handle-cut) - var(--lithic-size-focus-ring-gap)),
-    calc(var(--lithic-size-focus-ring-width) + var(--l-slider-handle-cut) + var(--lithic-size-focus-ring-gap)) calc(100% - var(--lithic-size-focus-ring-width)),
-    calc(100% - var(--lithic-size-focus-ring-width) - var(--l-slider-handle-cut) - var(--lithic-size-focus-ring-gap)) calc(100% - var(--lithic-size-focus-ring-width)),
-    calc(100% - var(--lithic-size-focus-ring-width)) calc(100% - var(--lithic-size-focus-ring-width) - var(--l-slider-handle-cut) - var(--lithic-size-focus-ring-gap)),
-    calc(100% - var(--lithic-size-focus-ring-width)) calc(var(--lithic-size-focus-ring-width) + var(--l-slider-handle-cut) + var(--lithic-size-focus-ring-gap)),
-    calc(100% - var(--lithic-size-focus-ring-width) - var(--l-slider-handle-cut) - var(--lithic-size-focus-ring-gap)) var(--lithic-size-focus-ring-width)
-  );
-  transition: opacity var(--lithic-motion-focus-out) var(--lithic-motion-curve);
-}
-
-.l-slider:focus-visible + .l-slider-rail .l-slider-handle::before,
-.l-slider[data-l-state="focus"] + .l-slider-rail .l-slider-handle::before {
+[data-l-keyboard] .l-slider-field:has(.l-slider:focus-visible)::after,
+.l-slider-field:has(.l-slider[data-l-state="focus"])::after {
   opacity: 1;
   transition-duration: var(--lithic-motion-focus-in);
 }
@@ -676,28 +731,19 @@ input.l-stepper-value::selection {
   gap: var(--lithic-size-filter-gap);
 }
 
+/* controls.js glides these as liquid marks and writes their box; at rest each is a cut plane */
 .l-filter-slab,
 .l-tabs-blade {
   position: absolute;
   left: var(--l-active-x, 0px);
   width: var(--l-active-width, 0px);
   pointer-events: none;
-  transition: left var(--lithic-motion-select) var(--lithic-motion-curve), width var(--lithic-motion-select) var(--lithic-motion-curve);
 }
 
 .l-filter-slab {
+  --l-cut: var(--lithic-cut-small);
   inset-block: 0;
   z-index: -1;
-  clip-path: polygon(
-    var(--lithic-cut-small) 0,
-    calc(100% - var(--lithic-cut-small)) 0,
-    100% var(--lithic-cut-small),
-    100% calc(100% - var(--lithic-cut-small)),
-    calc(100% - var(--lithic-cut-small)) 100%,
-    var(--lithic-cut-small) 100%,
-    0 calc(100% - var(--lithic-cut-small)),
-    0 var(--lithic-cut-small)
-  );
 }
 
 .l-filter {
@@ -780,10 +826,14 @@ input.l-stepper-value::selection {
 }
 
 .l-tabs-blade {
+  --l-cut: calc(var(--lithic-size-tabs-blade) / 2);
+  --l-fill: var(--lithic-fg);
   bottom: calc(-1 * var(--lithic-size-tabs-baseline));
   height: var(--lithic-size-tabs-blade);
-  background: var(--lithic-fg);
-  clip-path: polygon(0 0, 100% 0, calc(100% - var(--lithic-size-tabs-blade)) 100%, 0 100%);
+}
+
+.l-tabs-blade:not(.l-cut) {
+  background: var(--l-fill);
 }
 
 .l-disclosure {
@@ -806,11 +856,8 @@ input.l-stepper-value::selection {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .l-slider-handle,
-  .l-filter-slab,
-  .l-tabs-blade,
   .l-disclosure-content,
-  .l-toggle::before,
+  .l-toggle,
   .l-toggle::after {
     transition-duration: 0s;
   }

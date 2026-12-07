@@ -49,7 +49,7 @@ colours (`ryoku/hub/quickshell/Singletons/Tone.qml:7-10`;
 
 | Style | How the Style page describes it | Corners | Controls | Planes |
 |---|---|---|---|---|
-| **Lithic** (default) | "Ryoku's own: cut corners, panes drawn in hairlines, one colour for the action" | cut at 45 degrees | cut plaques, cut toggle | one paper; the page and each group drawn by a 1 px `vein` hairline |
+| **Lithic** (default) | "Ryoku's own: cut corners, panes drawn in hairlines, one colour for the action" | 8 px at 45 degrees on standard surfaces | cut plaques, cut toggle | one paper; the page and each group drawn by a 1 px `vein` hairline |
 | **Material** | "Material 3: pill buttons and switches, large soft cards on tonal surfaces" | round, cut × 2.6, at most 28 | a pill when 56 or less tall | the page a step up from the ground, its cards a step more, no lines |
 | **Adwaita** | "GNOME's look: rounded cards and lists, soft buttons, pill switches" | round, cut × 1.6, at most 14 | a pill when 26 or less tall | the sidebar set apart, the page on the ground, cards on it, no lines |
 | **Fluent** | "The Windows 11 look: small corners and layered, outlined surfaces" | round, cut × 0.75, at most 8 | a pill when 22 or less tall | layered planes, each with a thin outline |
@@ -207,11 +207,13 @@ Do not offer a mode, contrast or tint of your own. The terminal (`term`)
 draws only in Lithic: `term.NewThemeFor(desktop)` gives it the desktop's
 colours, light or dark, contrast and tint.
 
-### Web
+### Web and Wails
 
-Use the Lithic web library ([library/web/README.md](library/web/README.md)).
-It does not read the desktop's choice yet: the page passes the mode, and
-every shape is drawn in the Lithic style.
+Use the Lithic web library ([library/web/README.md](library/web/README.md))
+and follow the same [motion contract](motion.md#stack-notes) as QML and Gio.
+The web library does not read the desktop's choice itself: the host supplies
+the available palette and reduced-motion inputs. The stock web shapes are
+Lithic only; a Wails window does not gain four-style support by embedding them.
 
 ## Where each stack stands
 

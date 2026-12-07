@@ -543,6 +543,44 @@ func TestMigratePickerState(t *testing.T) {
 	}
 }
 
+func TestMigrateUIScaleClearsTheOldDefaultOnce(t *testing.T) {
+	d := newSettingsDaemon(t)
+	d.store = openStore(t.TempDir())
+	write := func(scale float64) {
+		b, _ := json.Marshal(map[string]interface{}{"general": map[string]interface{}{"uiScale": scale}})
+		_ = os.MkdirAll(ryokuConfigDir(), 0o755)
+		if err := os.WriteFile(configPath(), b, 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	write(1.2)
+	d.migrateUIScale()
+	resetSettingsState()
+	if v, ok := lookupDotted(readJSONFile(t, configPath()), "general.uiScale"); ok {
+		t.Fatalf("the carried 1.2 survived: %v", v)
+	}
+	if got := d.settingNumber("general.uiScale"); got != 1 {
+		t.Fatalf("ui scale = %v, want the default 1", got)
+	}
+
+	write(1.2)
+	d.migrateUIScale()
+	resetSettingsState()
+	if v, _ := lookupDotted(readJSONFile(t, configPath()), "general.uiScale"); v != 1.2 {
+		t.Fatalf("a 1.2 chosen after the migration was cleared: %v", v)
+	}
+
+	other := newSettingsDaemon(t)
+	other.store = openStore(t.TempDir())
+	write(1.4)
+	other.migrateUIScale()
+	resetSettingsState()
+	if v, _ := lookupDotted(readJSONFile(t, configPath()), "general.uiScale"); v != 1.4 {
+		t.Fatalf("a chosen scale was touched: %v", v)
+	}
+}
+
 func TestPickerStateDefaultsPersistChoices(t *testing.T) {
 	d := newSettingsDaemon(t)
 	if !d.settingBool("filterBar.sticky") {

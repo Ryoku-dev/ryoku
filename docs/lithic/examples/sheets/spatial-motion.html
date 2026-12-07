@@ -1,0 +1,349 @@
+<!doctype html>
+<html lang="en" data-l-mode="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark light">
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="../../library/web/lithic.css">
+<title>Lithic | Fleet comparison</title>
+<style>
+  :root { --spatial: linear(0, .35 12%, .78 30%, 1.025 55%, 1.014 74%, 1); --effects: cubic-bezier(.2,0,0,1); --hover: color-mix(in srgb, var(--lithic-fg) 9%, transparent); }
+  *, *::before, *::after { box-sizing: border-box; }
+  body { margin: 0; background: var(--lithic-ground); color: var(--lithic-fg); font: var(--lithic-type-body-weight) var(--lithic-type-body-size)/var(--lithic-type-body-line) var(--lithic-font-sans); }
+  h1,h2,h3,p,dl,dd { margin: 0; }
+  button { font: inherit; color: inherit; cursor: pointer; }
+  button:focus-visible { outline: 2px solid var(--lithic-fg); outline-offset: 2px; }
+  button[hidden], article[hidden] { display: none; }
+  svg { width: 20px; height: 20px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.65; stroke-linecap: round; stroke-linejoin: round; }
+  .page { max-width: 1720px; margin: auto; padding: clamp(16px, 3vw, 48px); }
+  .study-head { display: flex; align-items: end; justify-content: space-between; gap: 20px; margin-bottom: 26px; flex-wrap: wrap; }
+  h1 { font-size: clamp(26px, 3vw, 42px); line-height: 1.12; letter-spacing: -.028em; }
+  .study-head p { margin-top: 8px; color: var(--lithic-fg2); max-width: 62ch; }
+  .toolbar { display: flex; flex-wrap: wrap; gap: 8px; }
+  .samples, .dialog-grid { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: clamp(14px,2vw,32px); }
+  .variant-heading { display: flex; align-items: baseline; gap: 10px; margin: 0 0 10px; flex-wrap: wrap; }
+  .variant-heading h2 { font-size: 16px; }
+  .variant-heading p { color: var(--lithic-fg2); font-size: 12px; }
+  .sample { --l-cut: var(--lithic-cut-large); --l-fill: var(--lithic-stone1); --l-stroke: var(--lithic-vein); --l-stroke-width: 1px; min-height: 512px; }
+  .sample-head { height: 56px; display: flex; align-items: center; gap: 12px; padding: 0 20px; border-bottom: 1px solid var(--lithic-vein); }
+  .sample-head h3 { font-size: 17px; }
+  .sample-head span { margin-inline-start: auto; color: var(--lithic-fg2); }
+  .work { display: grid; grid-template-columns: minmax(142px, 34%) minmax(0, 1fr); min-height: 456px; }
+  .machines { padding: 16px 10px; border-inline-end: 1px solid var(--lithic-vein); }
+  .machines > p { margin: 0 8px 10px; font-size: 12px; color: var(--lithic-fg2); }
+  .machine { --l-cut: var(--lithic-cut-small); --l-fill: transparent; display: flex; align-items: center; gap: 8px; width: 100%; min-height: 58px; border: 0; padding: 8px; text-align: start; background: transparent; margin-bottom: 4px; }
+  .machine > span { min-width: 0; }
+  .machine strong, .machine small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .machine strong { font-size: 13px; font-weight: 550; }
+  .machine small { color: var(--lithic-fg2); font-size: 11px; }
+  .machine:hover { --l-fill: var(--lithic-field); }
+  .machine[aria-pressed="true"] { --l-fill: var(--lithic-sel); color: var(--lithic-onSel); }
+  .machine[aria-pressed="true"] small { color: var(--lithic-onSel); }
+  .detail { min-width: 0; padding: 18px; }
+  .identity h2 { overflow-wrap: anywhere; font-size: clamp(20px,2vw,30px); line-height: 1.18; letter-spacing: -.025em; }
+  .identity p { color: var(--lithic-fg2); margin-top: 5px; }
+  .state { display: inline-flex; align-items: center; gap: 6px; margin-bottom: 8px; }
+  .state.alert { color: var(--lithic-amber); }
+  .state svg { width: 16px; height: 16px; }
+  .before .identity { border: 1px solid var(--lithic-vein); padding: 16px; }
+  .before .review { margin-top: 13px; }
+  .facts-head { margin: 24px 0 8px; font-size: 16px; }
+  .facts > div, .legacy-facts > div { display: flex; justify-content: space-between; gap: 12px; border-bottom: 1px solid var(--lithic-vein); padding: 10px 0; }
+  dt { color: var(--lithic-fg2); }
+  dd { text-align: end; overflow-wrap: anywhere; }
+  .after .sample-head { border: 0; }
+  .after .machines { padding-inline: 12px; border: 0; }
+  .after .detail { --l-cut: var(--lithic-cut-large); --l-fill: var(--lithic-stone3); margin: 0 8px 8px 0; padding: clamp(13px,2vw,24px); }
+  .after .machine::after { transition: background-color 130ms var(--effects); }
+  .after .machine:focus-visible { --l-stroke: var(--lithic-fg); --l-stroke-width: 2px; outline: none; }
+  .after .machine[aria-pressed="true"] { --l-fill: transparent; color: var(--lithic-fg); }
+  .after .machine[aria-pressed="true"] small { color: var(--lithic-fg2); }
+  .machine .marker { opacity: 0; margin-inline-start: auto; }
+  .after .machine[aria-pressed="true"] .marker { opacity: 1; color: var(--lithic-fg); }
+  .machine-list { position: relative; isolation: isolate; }
+  .selection-ink {
+    --l-cut: var(--lithic-cut-small);
+    --l-fill: color-mix(in oklab, var(--lithic-stone4) 90%, var(--lithic-sel));
+    position: absolute; inset: 0 0 auto; z-index: -1; height: 58px; pointer-events: none;
+  }
+  .machine-list:has(.machine[aria-pressed="true"]:hover) .selection-ink:not([data-l-shape]) {
+    --l-fill: color-mix(in oklab, var(--lithic-stone4) 82%, var(--lithic-sel));
+  }
+  .machine svg { width: 15px; height: 15px; }
+  .incident { --l-cut: var(--lithic-cut-menu); --l-fill: color-mix(in oklab, var(--lithic-stone4) 79%, var(--lithic-amber)); padding: 16px; margin-top: 19px; }
+  .incident-title { display: flex; align-items: center; gap: 8px; font-size: 16px; font-weight: 650; }
+  .incident-title svg, .seal svg { color: var(--lithic-amber); }
+  .incident p { color: var(--lithic-fg2); margin: 5px 0 13px; }
+  .after .review:active > span, .after .commit:active > span { transform: translateY(1px); }
+  .after .review > span, .after .commit > span { display: inline-block; transition: transform 140ms var(--effects); }
+  .after .facts-head { margin-block-start: 18px; }
+  .notes { margin-top: 20px; color: var(--lithic-fg2); }
+  .notes a { color: var(--lithic-fg); }
+  @property --morph { syntax: "<number>"; inherits: true; initial-value: 1; }
+  .compare { position: fixed; inset: 0; width: 100%; height: 100%; max-width: none; max-height: none; overflow: auto; margin: 0; padding: 16px; border: 0; background: transparent; color: inherit; }
+  .compare[open] { display: grid; place-items: safe center; }
+  .compare::backdrop { background: transparent; }
+  .compare::before { content: ""; position: fixed; inset: 0; background: var(--lithic-scrim); opacity: var(--morph); pointer-events: none; }
+  .dialog-grid { position: relative; align-items: start; width: min(100%, 1040px); }
+  .compare:not([data-view="both"]) .dialog-grid { grid-template-columns: minmax(0, 1fr); width: min(100%, 400px); }
+  .compare[data-view="before"] .dialog-grid { width: min(100%, 500px); }
+  .compare:not([data-view="both"]) .variant-heading { display: none; }
+  .card { min-width: 0; }
+  .card .variant-heading { background: var(--lithic-stone1); padding: 6px 12px; width: max-content; max-width: 100%; }
+  .dialog-body { --l-cut: var(--lithic-cut-large); --l-fill: var(--lithic-stone4); --l-stroke: var(--lithic-vein); --l-stroke-width: 1px; padding: clamp(16px,2.5vw,34px); }
+  .dialog-body h2 { font-size: 32px; line-height: 1.12; letter-spacing: -.025em; }
+  .dialog-body p { margin-top: 8px; color: var(--lithic-fg2); }
+  .legacy-facts { border: 1px solid var(--lithic-vein); padding: 8px 14px; margin-top: 20px; }
+  .legacy-facts > div:last-child { border-bottom: 0; }
+  .actions { display: flex; flex-wrap: wrap; justify-content: end; gap: 8px; margin-top: 28px; }
+  .proposed .dialog-body { --l-cut: var(--lithic-cut-notch); --l-stroke-width: 0px; display: grid; gap: 12px; padding: 16px 20px 14px; }
+  .decision-title { display: flex; align-items: center; gap: 8px; }
+  .proposed .decision-title h2 { font: var(--lithic-type-section-weight) var(--lithic-type-section-size)/1.18 var(--lithic-type-section-family); }
+  .seal { display: grid; place-items: center; flex: none; }
+  .seal svg { width: 19px; height: 19px; }
+  .proposed .dialog-body p { margin-top: 5px; }
+  .key-proof { --l-cut: var(--lithic-cut-mid); --l-fill: var(--lithic-stone2); display: grid; padding-inline: 10px; }
+  .key-proof > div { display: flex; justify-content: space-between; align-items: baseline; flex-wrap: wrap; gap: 2px 8px; padding-block: 6px; }
+  .key-proof > div + div { border-top: 1px solid var(--lithic-vein); }
+  .key-proof .fingerprint { font: 12px/1.4 var(--lithic-font-mono); }
+  .key-proof > div:last-child dd { font-weight: 650; }
+  .proposed .actions { margin: 0; }
+  .proposed .actions > button { min-height: var(--lithic-size-icon-plaque-small); }
+  .morph-sheet { display: none; pointer-events: none; }
+  .compare[data-morphing] :is(.morph-sheet, .proposed .dialog-body) {
+    --left: calc(var(--from-x) + var(--dx) * var(--morph) - var(--origin-x, 0px));
+    --top: calc(var(--from-y) + var(--dy) * var(--morph) - var(--origin-y, 0px));
+    --right: calc(var(--from-right) + var(--dr) * var(--morph) - var(--origin-x, 0px));
+    --bottom: calc(var(--from-bottom) + var(--db) * var(--morph) - var(--origin-y, 0px));
+    --cut: calc(var(--from-cut) + var(--dc) * var(--morph));
+    --bow: calc(90px * var(--morph) * (1 - var(--morph)));
+  }
+  .compare[data-morphing] .morph-sheet {
+    display: block; position: fixed; inset: 0;
+    background: color-mix(in oklab, var(--from-fill), var(--lithic-stone4) calc(var(--morph) * 100%));
+  }
+  .compare[data-morphing] .proposed .dialog-body {
+    --origin-x: calc(var(--from-x) + var(--dx));
+    --origin-y: calc(var(--from-y) + var(--dy));
+  }
+  .morph-label { position: absolute; left: var(--from-x); top: var(--from-y); width: calc(var(--from-right) - var(--from-x)); height: calc(var(--from-bottom) - var(--from-y)); display: grid; place-items: center; color: var(--from-ink); font: var(--lithic-type-label-weight) var(--lithic-type-label-size)/var(--lithic-type-label-line) var(--lithic-type-label-family); }
+  .morph-label > span {
+    --tuck: clamp(0, calc(var(--morph) / .21), 1);
+    translate: 0 calc(-6px * var(--tuck));
+    clip-path: inset(0 0 calc(100% * var(--tuck)) 0);
+  }
+  .compare[data-morphing] .proposed .dialog-body::after { background: transparent; }
+  .compare[data-moving] :is(.legacy, .proposed .variant-heading, .proposed .dialog-body > *) {
+    --exposed: clamp(0, calc((var(--morph) - var(--reveal-start, .58)) / .22), 1);
+    clip-path: inset(0 -4px calc(100% * (1 - var(--exposed))) -4px);
+    translate: 0 calc(9px * (1 - var(--exposed)));
+  }
+  .compare[data-moving] .proposed .dialog-body > * {
+    position: relative;
+    translate: none;
+    left: calc(var(--follow-x, var(--dx)) * (var(--morph) - 1));
+    top: calc(var(--follow-y, var(--dy)) * (var(--morph) - 1) + 9px * (1 - var(--exposed)));
+  }
+  .proposed .key-proof { --reveal-start: .70; }
+  .proposed .actions { --reveal-start: .75; --follow-x: var(--dr); --follow-y: var(--db); }
+  .legacy { --reveal-start: .65; }
+  .compare[data-moving] .dialog-grid { pointer-events: none; }
+  .compare[data-moving] .dialog-grid button { outline: none; }
+  #compare:active, .after .review:active { --l-cut-depth: 0px; transform: none; }
+  [data-morph-source] { visibility: hidden; }
+  :root[data-reduce] :is(.after button, .after button span, .proposed button > span, .selection-ink),
+  :root[data-reduce] .after .machine::after { transition: none; }
+  :root[data-reduce] :is(.after .review:active > span, .proposed .commit:active > span) { transform: none; }
+  @media (max-width: 940px) { .samples { grid-template-columns: 1fr; } .sample { min-height: 0; } .work { min-height: 365px; } }
+  @media (max-width: 620px) { .dialog-grid { grid-template-columns: 1fr; } .sample-head { padding-inline: 14px; } .work { grid-template-columns: minmax(104px,34%) minmax(0,1fr); } .machines,.after .machines { padding-inline: 5px; } .machine .marker { display: none; } .detail { padding: 10px; } .facts > div,.legacy-facts > div { flex-wrap: wrap; gap: 3px 10px; } .dialog-body h2 { font-size: 25px; } }
+</style>
+</head>
+<body>
+<main class="page">
+  <header class="study-head">
+    <div><h1>Fleet, in two treatments</h1><p>Same machines. Same actions. Compare how each treatment draws your eye to the changed host key.</p></div>
+    <div class="toolbar" aria-label="Preview controls">
+      <button class="l-plaque l-line" id="mode" type="button" aria-pressed="false">Light mode</button>
+      <button class="l-plaque l-line" id="reduce" type="button" aria-pressed="false">Reduce motion</button>
+      <button class="l-plaque l-gold" id="compare" type="button">Compare dialogs</button>
+    </div>
+  </header>
+  <div class="samples" id="samples"></div>
+  <p class="notes" id="outcome" role="status">Select a machine or review the changed key. This study does not connect to a server.</p>
+  <p class="notes">Design references: <a href="https://m3.material.io/blog/tone-based-surface-color-m3">tonal surfaces</a>, <a href="https://m3.material.io/components/dialogs/guidelines">dialog hierarchy</a>, <a href="https://developer.android.com/reference/kotlin/androidx/compose/material3/MotionScheme">spatial and effects motion</a>.</p>
+</main>
+<dialog class="compare" aria-label="Host key review" id="review-dialog">
+<div class="morph-sheet l-spatial-shape" aria-hidden="true"><div class="morph-label"><span></span></div></div><div class="dialog-grid">
+  <article class="card legacy" data-card="before">
+    <header class="variant-heading"><h2>Current treatment</h2></header>
+    <div class="dialog-body l-cut">
+      <h2>Host keys</h2><p>The host key for ally changed. Compare the fingerprints with the server before trusting the new key.</p>
+      <dl class="legacy-facts"><div><dt>Host</dt><dd>ally</dd></div><div><dt>Previous</dt><dd>SHA256:7Qp…mR2</dd></div><div><dt>New</dt><dd>SHA256:9Ts…vK4</dd></div></dl>
+      <div class="actions"><button class="l-plaque l-quiet" type="button" data-close>Cancel</button><button class="l-plaque l-tonal commit" type="button" data-trust>Trust new key</button></div>
+    </div>
+  </article>
+  <article class="card proposed" data-card="after">
+    <header class="variant-heading"><h2>Expressive study</h2></header>
+    <div class="dialog-body l-cut">
+      <header><div class="decision-title"><span class="seal" id="seal" aria-hidden="true"></span><h2>Trust the new key for ally?</h2></div><p>Verify the new fingerprint on the server before trusting it.</p></header>
+      <dl class="key-proof l-cut"><div><dt>Previous fingerprint</dt><dd class="fingerprint">SHA256:7Qp…mR2</dd></div><div><dt>New fingerprint</dt><dd class="fingerprint">SHA256:9Ts…vK4</dd></div></dl>
+      <div class="actions"><button class="l-plaque l-quiet" type="button" data-close>Cancel</button><button class="l-plaque l-gold commit" type="button" data-trust><span>Trust new key</span></button></div>
+    </div>
+  </article>
+</div></dialog>
+<script type="module">
+import Lithic from '../../library/web/lithic.js';
+import { liquidMark } from '../../library/web/spatial.js';
+const $ = id => document.getElementById(id);
+const icon = path => `<svg aria-hidden="true" viewBox="0 0 24 24"><path d="${path}"/></svg>`;
+const warning = icon('M12 3 2 20h20L12 3Zm0 6v4m0 3v.2');
+const server = icon('M3 4h18v6H3zm0 10h18v6H3zm4-7h.2M7 17h.2');
+const check = icon('m5 12 4 4L19 6');
+const key = icon('M14 5a5 5 0 1 1-2 9.6L8 19H4v-4l5-5A5 5 0 0 1 14 5zm2 4h.1');
+$('seal').innerHTML = key;
+const machines = [
+  {name:'scratch-arch', host:'ally', image:'Arch Linux', state:'Needs you', alert:true},
+  {name:'ubuntu-24.04', host:'ally', image:'Ubuntu 24.04', state:'Running'},
+  {name:'alpine-instant', host:'ally', image:'Alpine Linux', state:'Running'},
+  {name:'fedora-43', host:'prowl', image:'Fedora 43', state:'Creating 64%'}
+];
+let selected = 0, trusted = false, opener, closing = false, reducePreview = false, morph;
+const systemReduce = matchMedia('(prefers-reduced-motion: reduce)');
+const dialog = $('review-dialog');
+$('samples').innerHTML = ['before','after'].map((side,i) => `<section class="${side}" aria-label="${i ? 'Expressive study' : 'Current treatment'}">
+  <header class="variant-heading"><h2>${i ? 'After: expressive study' : 'Before: current treatment'}</h2><p>${i ? 'Tonal priority and clear actions' : 'Uniform outlines and density'}</p></header>
+  <div class="sample l-cut"><header class="sample-head">${server}<h3>Fleet</h3><span>4 machines</span></header>
+    <div class="work"><nav class="machines" aria-label="${i ? 'After' : 'Before'} machines"><p>Machines</p><div class="machine-list">${i ? '<div class="selection-ink" aria-hidden="true"></div>' : ''}${machines.map((m,n) => `<button class="machine l-cut" type="button" data-machine="${n}" aria-pressed="${n===selected}">${m.alert ? warning : server}<span><strong>${m.name}</strong><small>${m.state}</small></span><span class="marker">${check}</span></button>`).join('')}</div></nav><div class="detail${i ? ' l-cut' : ''}"></div></div>
+  </div></section>`).join('');
+const list = document.querySelector('.after .machine-list');
+const selectionInk = list.querySelector('.selection-ink');
+const { place, settle: settleSelection } = liquidMark(selectionInk, { reduced });
+function moveSelection(animate = true) {
+  const row = list.querySelector(`[data-machine="${selected}"]`);
+  place({ x: row.offsetLeft, y: row.offsetTop, width: row.offsetWidth, height: row.offsetHeight }, row, { animate });
+}
+function showDetails() {
+  const item = machines[selected];
+  const attention = item.alert && !trusted;
+  for (const side of ['before','after']) {
+    const panel = document.querySelector(`.${side}`);
+    const after = side === 'after';
+    for (const row of panel.querySelectorAll('[data-machine]')) {
+      row.setAttribute('aria-pressed', Number(row.dataset.machine) === selected);
+      if (Number(row.dataset.machine) === 0) row.querySelector('small').textContent = trusted ? 'Key trusted' : 'Needs you';
+    }
+    const detail = panel.querySelector('.detail');
+    const review = `<button class="l-plaque ${after ? 'l-gold' : 'l-line'} review" type="button" data-review="${side}"><span>Review key</span></button>`;
+    detail.innerHTML = `<div class="identity">${after ? '' : `<div class="state ${attention ? 'alert' : ''}">${attention ? warning : ''}${attention ? 'Needs you' : trusted && item.alert ? 'Key trusted' : item.state}</div>`}<h2>${item.name}</h2><p>${after ? `${item.image} on ${item.host}` : item.host}</p>${attention && !after ? `<p>Host key changed</p>${review}` : ''}</div>
+    ${after && attention ? `<div class="incident l-cut"><div class="incident-title">${warning}Host key changed</div><p>Check the new fingerprint to reconnect.</p>${review}</div>` : ''}
+    <h3 class="facts-head">Machine</h3><dl class="facts"><div><dt>Server</dt><dd>${item.host}</dd></div><div><dt>Image</dt><dd>${item.image}</dd></div><div><dt>State</dt><dd>${attention ? 'Needs you' : trusted && item.alert ? 'Key trusted' : item.state}</dd></div></dl>`;
+  }
+}
+function reduced() { return systemReduce.matches || reducePreview; }
+function syncMotion() {
+  const value = reduced();
+  document.documentElement.toggleAttribute('data-reduce', value);
+  $('reduce').setAttribute('aria-pressed', String(value));
+  $('reduce').disabled = systemReduce.matches;
+  if (!value) return;
+  settleSelection();
+  if (closing) morph?.finish(); else releaseMorph();
+  for (const animation of document.getAnimations()) {
+    if (animation !== morph && Number.isFinite(animation.effect.getComputedTiming().endTime)) animation.finish();
+  }
+}
+function setMoving(moving) {
+  dialog.toggleAttribute('data-moving', moving);
+  dialog.querySelector('.proposed .dialog-body').classList.toggle('l-spatial-shape', moving);
+}
+function beginMorph(target, atEnd = false) {
+  const from = opener.getBoundingClientRect(), to = target.getBoundingClientRect();
+  const sourceStyle = getComputedStyle(opener), shapeStyle = getComputedStyle(opener, '::before');
+  const cut = parseFloat(sourceStyle.getPropertyValue('--l-cut'));
+  const targetCut = parseFloat(getComputedStyle(target).getPropertyValue('--l-cut'));
+  const sheet = dialog.querySelector('.morph-sheet');
+  for (const [name, value] of Object.entries({
+    'from-x': from.left, 'from-y': from.top, 'from-right': from.right, 'from-bottom': from.bottom, 'from-cut': cut,
+    dx: to.left - from.left, dy: to.top - from.top, dr: to.right - from.right, db: to.bottom - from.bottom, dc: targetCut - cut
+  })) dialog.style.setProperty(`--${name}`, `${value}px`);
+  sheet.style.setProperty('--from-fill', shapeStyle.backgroundColor);
+  sheet.style.setProperty('--from-ink', sourceStyle.color);
+  sheet.querySelector('.morph-label > span').textContent = opener.textContent;
+  opener.setAttribute('data-morph-source', '');
+  dialog.setAttribute('data-morphing', '');
+  setMoving(true);
+  const animation = dialog.animate([{'--morph': '0'}, {'--morph': '1'}], {
+    id: 'fleet-morph', duration: 480, easing: 'cubic-bezier(.2,0,0,1)', fill: 'both'
+  });
+  if (atEnd) animation.currentTime = 480;
+  animation.onfinish = () => {
+    if (!closing) setMoving(false);
+  };
+  morph = animation;
+}
+function releaseMorph() {
+  morph?.cancel();
+  morph = undefined;
+  opener?.removeAttribute('data-morph-source');
+  dialog.removeAttribute('data-morphing');
+  setMoving(false);
+}
+function openReview(trigger, side) {
+  if (dialog.open) return;
+  opener = trigger;
+  dialog.dataset.view = side;
+  for (const card of dialog.querySelectorAll('[data-card]')) card.hidden = side !== 'both' && card.dataset.card !== side;
+  dialog.showModal();
+  if (side !== 'before' && !reduced()) beginMorph(dialog.querySelector('.proposed .dialog-body'));
+  dialog.querySelector(`${side === 'before' ? '.legacy' : '.proposed'} [data-close]`).focus();
+}
+async function closeReview(accept = false) {
+  if (closing || !dialog.open) return;
+  closing = true;
+  if (dialog.dataset.view !== 'before' && !reduced()) {
+    if (!morph) beginMorph(dialog.querySelector('.proposed .dialog-body'), true);
+    setMoving(true);
+    morph.reverse();
+    await morph.finished;
+  }
+  dialog.close();
+  releaseMorph();
+  if (accept) { trusted = true; showDetails(); $('outcome').textContent = 'New key trusted for ally in this preview. No server was contacted.'; }
+  if (opener?.isConnected) opener.focus(); else $('compare').focus();
+  closing = false;
+}
+$('samples').addEventListener('click', event => {
+  const row = event.target.closest('[data-machine]'), review = event.target.closest('[data-review]');
+  if (row && selected !== Number(row.dataset.machine)) {
+    selected = Number(row.dataset.machine);
+    showDetails();
+    moveSelection();
+  }
+  if (review) openReview(review, review.dataset.review);
+});
+$('compare').addEventListener('click', event => openReview(event.currentTarget, 'both'));
+dialog.addEventListener('click', event => {
+  if (event.target === dialog || event.target.closest('[data-close]')) closeReview();
+  else if (event.target.closest('[data-trust]')) closeReview(true);
+});
+dialog.addEventListener('cancel', event => { event.preventDefault(); closeReview(); });
+$('mode').addEventListener('click', () => {
+  const light = document.documentElement.dataset.lMode !== 'light';
+  Lithic.setMode(light ? 'light' : 'dark');
+  $('mode').setAttribute('aria-pressed', String(light));
+});
+$('reduce').addEventListener('click', () => { reducePreview = !reducePreview; syncMotion(); });
+systemReduce.addEventListener('change', syncMotion);
+addEventListener('resize', () => {
+  settleSelection();
+  if (closing) morph?.finish(); else releaseMorph();
+});
+Lithic.init();
+Lithic.setMode('dark');
+syncMotion();
+showDetails();
+moveSelection(false);
+</script>
+</body>
+</html>

@@ -14,6 +14,9 @@
 ### Added
 - **Oni System has its own settings.** Turn it on or off, choose command
   permissions and see Ember usage in Settings.
+- **Settings moves the new Lithic way.** Dialogs grow out of the button that
+  opened them and close back into it, menus unfold from their control, notices
+  swell in, and the sidebar's mark glides between pages like liquid.
 - **Card Studio brings in designs from outside sites.** A new Resources
   section, after Design (`ryoku-shell studio open resources`), takes what a
   site's Copy to clipboard button copies. Battlefield emblems from
@@ -447,6 +450,8 @@
   without a logout.
 
 ### Fixed
+- **Removing a terminal picture no longer waits for a hover.** Its Remove
+  button shows on every picture you can remove.
 - **Closing a screenshot leaves Settings clickable, and pictures open in
   one dialog.** The enlarged screenshot was a second dialog parented to the
   window's overlay, and a Lithic dialog left its hidden preview plane there;

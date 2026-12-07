@@ -3,14 +3,169 @@
 Motion in Ryoku answers the hand or a change of state, briefly, at the
 display's own refresh rate, and stops. A window at rest may keep a little
 life (a clock, a scan across the plates), but only while it is the focused
-window and motion is allowed; otherwise it draws nothing. Reduced motion
-makes every change instant.
+window and motion is allowed. Reduced motion makes the change land at once
+without changing what the reader can do.
 
-This page is how Ryoku Settings (the Hub) moves. Paths: the Hub is
+The examples below record how Ryoku Settings (the Hub) moves. Paths: the Hub is
 `ryoku/hub/quickshell/`, the QML library `docs/lithic/library/qml/Lithic/`.
 Durations are in milliseconds. Most go through `Lithic.duration()`, which
 returns 0 under reduced motion (`Lithic.qml:191-192`); the rest are skipped
 or jump under reduced motion as [Reduced motion](#reduced-motion) lists.
+
+## Choosing motion
+
+Start with the question the motion answers: *did that press land, what
+changed, or where did this panel come from?* If stopping it changes none of
+those answers, leave it still. Material's
+[transition guidance](https://m3.material.io/styles/motion/transitions/applying-transitions)
+uses consistent directions and stable layouts. Its
+[MotionScheme](https://developer.android.com/reference/kotlin/androidx/compose/material3/MotionScheme)
+separates **effects** (colour and opacity) from **spatial motion** (position,
+shape and size). Do the same with Lithic's existing tokens.
+
+| Cause | What moves | What stays still |
+|---|---|---|
+| Hover or keyboard focus | A local wash for hover, a separate visible ring for focus. Use a settling curve for ink and opacity; they never bounce. | Pointer, text layout and hit area. |
+| Press or select | Start feedback on press. Use the plaque's cut and small sink, or move the selected mark or knob. The setting or selection takes effect without waiting for the animation. | The list, row alignment and neighboring targets. |
+| Open a different settings page | Keep the index and frame. Use a short arrival on the new page if it helps orientation. | No sliding a viewport's width between unrelated destinations, no replay on refresh. |
+| Unfold more options | Reveal the adjacent rows from the opener. Only this group expands; its trigger is still usable during the move. | The selected page and opener's position. |
+| Open or dismiss an overlay | Use the matching scrim and return focus to the opener. Reverse anchored morphs on the same timeline; unanchored dialogs may dismiss faster. | The underlying page. |
+| An important first use, detail expansion or result | One larger spatial cue if it makes the relation clearer. Keep it on the object, not on all of its neighbors. | Everything the reader can still act on. |
+
+A new input takes over from the current visual position; it does not queue
+another entrance or wait for the last one to settle. Use the chisel for
+routine feedback. Reserve overshoot for a small spatial mark, never for
+colour, opacity, pointer follow or page navigation. The two tree marks
+below are the Hub's reference. Do not import a spring scheme wholesale.
+
+Keep a stable input target even when its paint moves. Do not replace or
+chase the native cursor, or measure layout on every pointer event. Prefer
+opacity and transform for transient paint. Height is justified for a
+bounded disclosure whose rows need to reflow, not for hover. Stop requesting
+frames when motion settles; prove frame pacing on the target surface,
+including fast pointer crossings and interrupted motion, rather than
+deducing it from a duration or a screen recording.
+
+See the [interaction study](examples/sheets/README.md#interaction-study) for
+the same controls with and without these cues.
+
+## Anchored dialogs and liquid selection
+
+Use an anchored morph when a visible control opens a related dialog. Draw
+one silhouette from the opener's exact bounds to the card's bounds. Let the
+edges bow in flight and return to the style's cut at both ends. The headline,
+details and actions follow the growing surface and are revealed at full
+contrast, in that order. Clip them to the moving face; never fade the text in
+or scale the glyphs. Release the clip at rest so it cannot crop focus.
+
+On close, reverse the **same timeline**, including the reveal and scrim,
+even if opening has not finished. Close the modal and restore focus when
+the surface reaches the opener. Keep the opener's bounds fixed during press.
+If there is no visible anchor, use the ordinary dialog transition.
+
+For a contiguous sidebar list, move one highlight behind the rows. Let its
+leading edge pull away while the trailing edge holds briefly. The front
+lands first; the tail catches up, compresses once and settles. Apply
+selection immediately; labels, focus and hitboxes stay still. Retarget from
+the painted position and shape. Hover stays a separate clipped wash.
+
+### The cut in motion
+
+Keep a short, straight 45-degree face between the shoulders. Shorten the
+cut as the face swells and blend its ends into the arc, so the moving cut
+reads softly without becoming a radius. At rest use the component's normal
+cut token. For a dialog that means the opener's cut at the start and the
+card's cut at the end. A drawer or picker may use a different closing arc,
+but an anchored dialog uses the same silhouette in both directions.
+Both sides of the motion study use the same 8 px resting chamfer on the
+outer frames, drawers, dropdowns, option highlights, dialogs, inset boxes
+and list highlights, so the comparison isolates the motion. This matches
+the default cut for standard Lithic surfaces.
+
+## Slider and loading feedback
+
+The [slider and loader study](examples/sheets/control-motion.html) compares
+native controls with three treatments. Inspired by the [Wake Slider](https://www.reactbits.dev/micro/wake-slider),
+the slider raises a directional wake in one continuous track, without
+bars or a separate thumb. The value boundary follows input immediately.
+The waiting indicator borrows [Material 3's shape-changing cue](https://m3.material.io/components/loading-indicator/overview):
+a masked lobe wraps inside a rotating, chamfered seal while work is pending.
+Measurable progress uses a cut blade whose shoulders flex and settle
+without passing the reported value.
+Under reduced motion, keep the same status text and show a still waiting
+mark or snap to the reported value.
+The QML (`Slider`, `Working`, `BladeProgress`), web (`.l-slider`, `.l-working`,
+`.l-blade-progress`) and Gio (`kit.Slider`, `kit.Working`, `kit.BladeProgress`)
+libraries draw them; the terminal kit has no motion. Keep the value and
+accessible status independent of paint.
+
+## Checking the motion
+
+Reduced motion skips the transitions without hiding content or changing
+focus. Neither requests frames at rest. Compare matching open and close
+frames in the target renderer; also check interrupted selection, keyboard
+focus, light and dark, and narrow widths.
+
+The [motion study](examples/sheets/overlay-motion.html) compares all four
+patterns in one place. The QML library implements them with the timings
+below.
+
+## Feedback on smaller surfaces
+
+Keep the hitbox still and move the smallest surface that explains the action.
+
+| Surface | What moves | What stays still |
+|---|---|---|
+| Placard | A short swell at the leading edge settles into the cut. Dismiss back toward that edge. Pause the Undo clock while hovered or focused. | The message, focus and underlying layout. Do not steal focus when a notice appears. |
+| Dropdown | The face unfolds from the trigger edge. Clip the options to the growing face at full opacity. | The trigger and option hitboxes. After keyboard open, focus the chosen or first enabled option. |
+| Drawer | The panel advances from its owning edge. Bow only the moving edge, and release it at rest. | The adjacent page. Restore focus to the drawer trigger on close. |
+| List and radios | Move one selection fill, or briefly compress the newly checked mark. Retarget from the painted position. | Text, row geometry, native arrow navigation and immediate selection. |
+| Slider and dial | Track the value directly during the gesture. On a continuous wake slider, only the contour trails. | The value and hitbox. Never spring the value behind the pointer or hide keyboard steps. |
+| Loader | Use a waiting seal when progress is unknown and a cut blade when it is measurable. Stop animating when work ends. | The layout and status text; under reduced motion show a still mark or the reported value. |
+
+Use the quick token for control feedback. Give a drawer time to travel rather
+than adding bounce to each child. Do not replay an entrance on hover, scroll,
+or unrelated state changes. Reduced motion snaps to the same final state.
+
+### Side drawers and dropdowns
+
+The [side-by-side study](examples/sheets/overlay-motion.html) holds the
+layout and colours constant. Compare a slide and fade with a side drawer
+that extends from the frame, or compare a fade with a dropdown that opens
+from its trigger. In the dropdown study, **Simulate bottom edge** moves the
+trigger so the menu opens up instead.
+
+- **Side drawer.** Keep the owning edge straight and flush with the frame.
+  Bow the leading edge outward on open and inward on close. The centre
+  retreats ahead of the shoulders, and the edge settles into the large cut
+  when fully extended. Keep the page in place. Use a scrim only when the
+  panel blocks interaction with what is behind it. A persistent inspector
+  needs neither a scrim nor modal focus.
+- **Dropdown.** Measure the space above and below the trigger before
+  opening. Keep the connecting edge still. The free edge swells away from
+  the trigger on open and curls back towards it on close, whether the menu
+  sits above or below. Keep the alignment and row geometry fixed.
+- **Keep the cuts.** On close, blend the moving arc into the diagonal
+  shoulders so it does not end in sharp points. Keep the straight faces
+  and restore the component's token-sized 45-degree cuts at rest.
+- **Retarget the outline.** Clip the final layout as the sheet moves.
+  Labels stay at full opacity and never scale or slide on their own.
+  If the direction changes midflight, start with the visible shape and
+  ease into the opposite curve. Do not flip the bow in a single frame.
+  Reduced motion changes the same state immediately.
+- **Input follows the surface.** Do not focus or activate a still-clipped
+  control. For a keyboard-opened picker, focus the selected option when
+  revealed. Escape closes the topmost surface and returns focus to its
+  trigger. Trap focus only in a modal drawer.
+
+The study interpolates continuously on display frames: 540 ms in / 480 ms
+out for the drawer, 440 ms in / 380 ms out for the dropdown, and 560 ms
+in either direction for the dialog. A list glide takes 320 to 420 ms
+depending on distance. **Slow motion** plays the studies at one-third speed.
+The QML library takes these timings as its tokens: `drawerIn`/`drawerOut`,
+`dropdownIn`/`dropdownOut`, `morph`, `glide`/`glideMax`. Without curved
+clips, keep the anchored reveal and omit the bow. A longer study provides
+more visible steps; it does not raise the display's refresh rate.
 
 ## The curves
 
@@ -26,7 +181,7 @@ in the chrome is the two tree marks above; the window animation preview uses
 OutBack too, because it shows the compositor's "pop" style
 (`components/previews/AnimationPreview.qml:34`).
 
-**No springs.** A value that follows the pointer uses `Chase`
+**Pointer follow is not a spring.** The Hub uses `Chase`
 (`components/Chase.qml:4-35`): each frame it closes a share of the gap that
 depends only on the time passed, `1 - exp(-rate × frameTime)`. At its rate of
 28 per second it closes 90% of a move in about 80 ms. It never overshoots,
@@ -44,7 +199,7 @@ The Hub's own vocabulary (`ryoku/hub/quickshell/Singletons/Tone.qml:39-43`):
 | `Tone.unfold` | 260 | a folder or the section outline opening |
 | `Tone.stagger` | 18 | between tree leaves sliding in (0 under reduced motion) |
 
-The Lithic tokens the Hub uses (`tokens.json` `motion`; `LithicTokens.qml:37-63`):
+The Lithic tokens the Hub uses (`tokens.json` `motion`; `LithicTokens.qml:37-78`):
 
 | Token | ms | Used for |
 |---|---:|---|
@@ -52,12 +207,17 @@ The Lithic tokens the Hub uses (`tokens.json` `motion`; `LithicTokens.qml:37-63`
 | `hoverIn` / `hoverOut` | 160 / 100 | plaque fills, setting rows, search hits, page rows |
 | `navigate` | 200 | a section's rise, page scroll jumps |
 | `revealStagger` | 40 | between sections rising |
-| `dialogIn` / `dialogOut` | 300 / 160 | a dialog rising 12 and dropping 8 |
-| `placardIn` | 300 | a placard rising 8 |
+| `dialogIn` / `dialogOut` | 300 / 160 | a dialog with no visible opener rising 12 and dropping 8 |
+| `morph` | 560 | a dialog growing out of its opener and closing back into it |
+| `dropdownIn` / `dropdownOut` | 440 / 380 | a popover unfolding from its control and folding back |
+| `glide` / `glideMax` | 320 / 420 | the liquid selection in lists, segments, tabs, filters and the tree, by distance |
+| `placardIn` / `placardOut` | 300 / 220 | a placard's swell in and its curl back |
 | `placardLife` | 5000 | the Undo window and its draining blade |
 | `highlight` | 1600 | a found setting row's highlight fading |
 | `countUp` | 640 | Home's readings counting up |
-| `working`, `sweep` | 900, 1280 | `Working` and indeterminate `BladeProgress`, while a job runs |
+| `wakeFollow` / `wakeSettle` | 75 / 155 | a slider's wake closing on its value and dying away |
+| `bladeFlex` | 280 | `BladeProgress` easing to a new value |
+| `seal`, `sweep` | 1480, 1280 | the waiting seal and indeterminate `BladeProgress`, while a job runs |
 
 ## Hover and press
 
@@ -86,9 +246,10 @@ The Lithic tokens the Hub uses (`tokens.json` `motion`; `LithicTokens.qml:37-63`
   640.
 - **The tree**: a folder unfolds its height over 260 OutCubic; its leaves
   slide in from 8 px to the side, 18 ms apart, over 240
-  (`components/nav/NavFolder.qml:72, 111-157`); the selection mark slides over
-  240 within a folder, or lands at a new folder by fading in over 240 while
-  it widens from 0.6 over 320 (`components/nav/NavTree.qml:213-232`); the
+  (`components/nav/NavFolder.qml:72, 111-157`); within a folder the
+  selection mark glides front first, its tail catching up, over 320 to 420
+  by distance, or lands at a new folder by fading in over 240 while it
+  widens from 0.6 over 320 (`components/nav/NavTree.qml:212-241`); the
   section outline unfolds over 260 (`components/nav/NavOutline.qml:20-26`).
 - **The sheet**: the folio numeral rolls over 480
   (`components/sheet/Folio.qml:38`), a plate develops over 1100
@@ -99,19 +260,22 @@ The Lithic tokens the Hub uses (`tokens.json` `motion`; `LithicTokens.qml:37-63`
   over 160 and slides over 240 (`components/nav/HubSidebar.qml:105-139,
   196-200`); in a narrow window the drawer slides over 240 with its scrim
   (`Hub.qml:1024-1048`).
-- **Overlays**: a dialog rises 12 over 300 and drops 8 over 160
-  (`Dialog.qml:269-303`); a placard rises 8 over 300 (`Placard.qml:191-202`);
-  the binder, card viewer and certificate shades fade over 240; the binder's
-  detail card grows from 0.94 while fading in from 0.5 over 260.
+- **Overlays**: a dialog grows out of its opener over 560 and closes back
+  along the same frames, or without one rises 12 over 300 and drops 8 over
+  160 (`Dialog.qml`); a popover unfolds over 440 and folds over 380
+  (`Popover.qml`); a placard swells in over 300 and curls back over 220
+  (`Placard.qml`); the binder, card viewer and certificate shades fade over
+  240; the binder's detail card grows from 0.94 while fading in from 0.5
+  over 260.
 - **The style preview** fades in from 0.35 over 240 when the style it shows
   changes (`pages/Style.qml:119-130`).
 
 ## Finite loops
 
 - **The Updates dot** pulses three times when it appears (scale 1 to 1.5 over
-  420, back over 520), then rests (`components/nav/NavRow.qml:237-242`).
-- **`Working`** cycles every 900 ms and indeterminate **`BladeProgress`**
-  sweeps every 1280 ms, only while a job is live.
+  420, back over 520), then rests (`components/nav/NavRow.qml:238-243`).
+- **`Working`**'s seal turns every 1480 ms and indeterminate
+  **`BladeProgress`** sweeps every 1280 ms, only while a job is live.
 
 ## Motion at rest
 
@@ -184,15 +348,18 @@ frames a second and its phase at 30 (`ryotunes-gio`
 
 ## Stack notes
 
-**QML.** Pass every duration through `Lithic.duration()`, or use the
-`ChiselColorBehavior` and `ChiselNumberBehavior` behaviours. Gate any timer
-that runs at rest on the window being active and `!Lithic.reduceMotion`, the
-way `Ambient` is gated. Loop `Working` and progress only while live.
+**QML.** Paint the silhouette with `CutRect` at rest and a separate path or
+clip while it moves. Pass every duration through `Lithic.duration()`, or use
+`ChiselColorBehavior` and `ChiselNumberBehavior` for simple feedback. Use
+Qt's animation clock and gate at-rest work through `Ambient`.
 
-**Gio.** Use `anim.Tween` and `anim.Spring` from the Go library: a settled
-value requests no frame, and `anim.Reduced()` turns every animation into an
-instant change (`library/go/anim/anim.go`). Emit an invalidation only while a
-value is moving.
+**Gio.** Use `kit` cuts, `anim.Tween` and `anim.Spring` for ordinary feedback.
+For an anchored overlay, sample one progress value in both directions and
+paint a clip with Gio ops while leaving layout and input bounds fixed.
+Invalidate only while the contour moves; `anim.Reduced()` skips that motion.
 
-**Web.** Transition only the properties named here, with the chisel curve,
-and respect the platform's reduced-motion preference.
+**Web and Wails.** Keep the semantic dialog or picker, and drive the clip
+separately from its hit areas. Respect `prefers-reduced-motion`; a Ryoku
+desktop host also passes the desktop's reduce preference to `Lithic.setReduce()`.
+Test the installed Wails app's webview, including its fallback where the
+preferred clip primitive is unavailable. A Chromium preview is not native proof.

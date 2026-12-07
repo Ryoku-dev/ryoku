@@ -44,16 +44,19 @@ Item {
 
     readonly property real panelWidth: Math.max(360 * Theme.scale,
         Math.min(root._num(svWidth, 760) * Theme.scale, root._mastheadWidth))
+    readonly property real panelX: Math.max(24 * Theme.scale,
+        Math.min(root._island.x + Number(root.svOffX.value || 0), root.width - root.panelWidth - 24 * Theme.scale))
+    readonly property real panelY: root._mastheadTop + root._mastheadHeight + 14 * Theme.scale + Number(root.svOffY.value || 0)
+    readonly property real panelHeight: Math.max(root._num(svHeight, 168) * Theme.scale, root._padY * 2 + body.implicitHeight)
 
-    property real reveal: 0
-    states: State { name: "open"; when: root.shown; PropertyChanges { target: root; reveal: 1 } }
-    Behavior on reveal { NumberAnimation { duration: Theme.standard * 1.5; easing.type: Easing.OutCubic } }
+    Unfold { id: unfold; open: root.shown }
+    readonly property alias reveal: unfold.value
     readonly property rect _now: {
         var p = root.reveal, bud = 56 * Theme.scale
         var pw = Math.min(1, p * 1.3)
         var ax = root._island.x + 120 * Theme.scale
         function mix(a, b, k) { return a + (b - a) * k }
-        return Qt.rect(mix(ax - bud / 2, panel.x, pw), panel.y, mix(bud, panel.width, pw), mix(0, panel.height, p))
+        return Qt.rect(mix(ax - bud / 2, root.panelX, pw), root.panelY, mix(bud, root.panelWidth, pw), mix(0, root.panelHeight, p))
     }
     Binding { when: root.state !== null; target: root.state; property: "searchPanelNow"; value: root._now }
     Binding { when: root.state !== null; target: root.state; property: "searchProgress"; value: root.reveal }
@@ -288,16 +291,16 @@ Item {
     Component.onCompleted: root._refreshStatus()
 
     // ── the panel ─────────────────────────────────────────────────────────────
+    // The panel is the growing bud itself; its words wait in place at full contrast.
     Rectangle {
         id: panel
-        width: root.panelWidth
-        height: Math.max(root._num(svHeight, 168) * Theme.scale, body.y + body.implicitHeight + root._padY)
-        x: Math.max(24 * Theme.scale,
-            Math.min(root._island.x + Number(root.svOffX.value || 0), root.width - width - 24 * Theme.scale))
-        y: root._mastheadTop + root._mastheadHeight + 14 * Theme.scale + Number(root.svOffY.value || 0)
+        x: root._now.x
+        y: root._now.y
+        width: root._now.width
+        height: root._now.height
+        clip: root.reveal < 0.999
 
         color: "transparent"
-        opacity: Math.max(0, (root.reveal - 0.5) * 2)
 
         // Keeps clicks and hover on the panel: an empty click on the scene closes the picker, and
         // hover reaching the cards below recolours the desktop through the live palette preview.
@@ -305,9 +308,9 @@ Item {
 
         Column {
             id: body
-            x: root._padX
-            y: root._padY
-            width: panel.width - 2 * root._padX
+            x: root._padX + root.panelX - root._now.x
+            y: root._padY + root.panelY - root._now.y
+            width: root.panelWidth - 2 * root._padX
             spacing: 11 * Theme.scale
 
             // ── header: live count and the running describe status ────────────

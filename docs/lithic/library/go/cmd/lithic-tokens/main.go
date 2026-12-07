@@ -298,20 +298,12 @@ func cssOutput(tokens document) ([]byte, error) {
 		return nil, err
 	}
 	for _, key := range sortedKeys(motion) {
-		if key == "curve" {
-			curve, ok := motion[key].([]any)
-			if !ok || len(curve) != 4 {
-				return nil, errors.New("css: motion.curve must contain four numbers")
+		if curve, ok := motion[key].([]any); ok {
+			parts, err := curveParts(curve)
+			if err != nil {
+				return nil, fmt.Errorf("css: motion.%s %w", key, err)
 			}
-			parts := make([]string, len(curve))
-			for i, value := range curve {
-				number, ok := value.(json.Number)
-				if !ok {
-					return nil, errors.New("css: motion.curve must contain four numbers")
-				}
-				parts[i] = number.String()
-			}
-			fmt.Fprintf(&out, "  --lithic-motion-curve: cubic-bezier(%s);\n", strings.Join(parts, ", "))
+			fmt.Fprintf(&out, "  --lithic-motion-%s: cubic-bezier(%s);\n", kebab(key), strings.Join(parts, ", "))
 			continue
 		}
 		number, ok := motion[key].(json.Number)
@@ -335,6 +327,22 @@ func cssOutput(tokens document) ([]byte, error) {
 	}
 	out.WriteString("}\n")
 	return out.Bytes(), nil
+}
+
+// a motion curve is a cubic-bezier's four control numbers, written as they are
+func curveParts(curve []any) ([]string, error) {
+	if len(curve) != 4 {
+		return nil, errors.New("must contain four numbers")
+	}
+	parts := make([]string, len(curve))
+	for i, value := range curve {
+		number, ok := value.(json.Number)
+		if !ok {
+			return nil, errors.New("must contain four numbers")
+		}
+		parts[i] = number.String()
+	}
+	return parts, nil
 }
 
 func jsOutput(tokens document) ([]byte, error) {
@@ -381,7 +389,7 @@ func goOutput(tokens document) ([]byte, error) {
 	}
 	out.WriteString("const (\n")
 	for _, key := range sortedKeys(motion) {
-		if key == "curve" {
+		if _, ok := motion[key].([]any); ok {
 			continue
 		}
 		number, ok := motion[key].(json.Number)
@@ -391,22 +399,20 @@ func goOutput(tokens document) ([]byte, error) {
 		fmt.Fprintf(&out, "Motion%s time.Duration = %s * time.Millisecond\n", pascal(key), number.String())
 	}
 	out.WriteString(")\n\n")
-	curve, ok := motion["curve"].([]any)
-	if !ok || len(curve) != 4 {
+	if _, ok := motion["curve"].([]any); !ok {
 		return nil, errors.New("go: motion.curve must contain four numbers")
 	}
-	out.WriteString("var MotionCurve = [4]float32{")
-	for i, value := range curve {
-		if i > 0 {
-			out.WriteString(", ")
-		}
-		number, ok := value.(json.Number)
+	for _, key := range sortedKeys(motion) {
+		curve, ok := motion[key].([]any)
 		if !ok {
-			return nil, errors.New("go: motion.curve must contain four numbers")
+			continue
 		}
-		out.WriteString(number.String())
+		parts, err := curveParts(curve)
+		if err != nil {
+			return nil, fmt.Errorf("go: motion.%s %w", key, err)
+		}
+		fmt.Fprintf(&out, "var Motion%s = [4]float32{%s}\n\n", pascal(key), strings.Join(parts, ", "))
 	}
-	out.WriteString("}\n\n")
 	for _, group := range []string{"alpha", "contrast"} {
 		values, err := objectAt(tokens, group)
 		if err != nil {

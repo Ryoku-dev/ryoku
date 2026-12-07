@@ -1,5 +1,7 @@
 import QtQuick
+import QtQuick.Effects
 import QtQuick.Templates as T
+import "spatial.js" as Spatial
 
 T.Popup {
     id: root
@@ -11,7 +13,6 @@ T.Popup {
     property string placementSide: "vertical"
     property point placementPosition: Qt.point(0, 0)
     property bool openAbove: false
-    property real slideOffset: 0
     // hands focus to a menu inside on open; a host that focuses the menu itself
     // (a Picker on its current choice) turns it off
     property bool menuFocus: true
@@ -20,6 +21,37 @@ T.Popup {
     property bool keysOpened: false
     property bool _markOpener: false
     readonly property bool lithicPopoverMarker: true
+
+    property string _edge: "bottom"
+    property real _reveal: 0
+    property real _bend: 1
+    property real _p: 1
+    property real _fromReveal: 0
+    property real _toReveal: 1
+    property real _fromBend: 1
+    property int _span: 0
+    readonly property var _openEase: Spatial.curve(LithicTokens.motion.curveOpen)
+    readonly property var _closeEase: Spatial.curve(LithicTokens.motion.curveClose)
+    readonly property bool _moving: visible && !previewEmbedded && _reveal < 1
+
+    function _turn(open) {
+        const to = open ? 1 : 0
+        const midFlight = _reveal > 0 && _reveal < 1
+        _fromReveal = _reveal
+        _fromBend = midFlight ? _bend : (open ? 1 : -1)
+        _toReveal = to
+        _p = 0
+        _span = Math.round(Lithic.duration(open ? LithicTokens.motion.dropdownIn : LithicTokens.motion.dropdownOut)
+                           * Math.sqrt(Math.abs(to - _fromReveal)))
+        _step()
+    }
+    function _step() {
+        const opening = _toReveal > _fromReveal
+        const eased = (opening ? _openEase : _closeEase)(_p)
+        _reveal = _fromReveal + (_toReveal - _fromReveal) * eased
+        _bend = Spatial.bendAt(eased, _fromBend, opening ? 1 : -1)
+    }
+    on_PChanged: _step()
 
     padding: 0
     modal: false
@@ -61,7 +93,8 @@ T.Popup {
                                              bottomEdge - placedHeight)),
                 width: sideWidth,
                 height: placedHeight,
-                above: false
+                above: false,
+                edge: placedLeft ? "left" : "right"
             }
         }
         const below = point.y + anchorItem.height + gap
@@ -75,7 +108,8 @@ T.Popup {
             y: placedAbove ? point.y - gap - placedHeight : below,
             width: placedWidth,
             height: placedHeight,
-            above: placedAbove
+            above: placedAbove,
+            edge: placedAbove ? "top" : "bottom"
         }
     }
 
@@ -85,6 +119,7 @@ T.Popup {
             return
         _placement = placement
         openAbove = placement.above
+        _edge = placement.edge
         placementPosition = Qt.point(placement.x, placement.y)
         x = placement.x
         y = placement.y
@@ -106,7 +141,9 @@ T.Popup {
         closeOtherPopovers()
         placeAtAnchor()
         _markOpener = keysOpened || (opener !== null && opener.visualFocus === true)
+        _turn(true)
     }
+    onAboutToHide: _turn(false)
     onOpened: {
         placeAtAnchor()
         if (menuFocus)
@@ -177,7 +214,25 @@ T.Popup {
     }
 
     background: Item {
-        transform: Translate { y: root.slideOffset }
+        SpatialShape {
+            id: unfoldShape
+            width: root.width
+            height: root.height
+            visible: root._moving
+            fill: "white"
+            path: root._moving
+                  ? Spatial.dropdown(width, height, root._reveal, root._bend,
+                                     LithicTokens.cut.overlay * Lithic.scaleOf(unfoldShape),
+                                     LithicTokens.size.dropdownCrest, root._edge)
+                  : ""
+        }
+        ShaderEffectSource {
+            id: unfoldMask
+            sourceItem: unfoldShape
+            hideSource: true
+            live: root._moving
+            visible: false
+        }
     }
 
     contentItem: Item {
@@ -185,7 +240,13 @@ T.Popup {
         implicitWidth: children.length > 0 ? children[0].implicitWidth : 0
         implicitHeight: children.length > 0 ? children[0].implicitHeight : 0
         enabled: root.previewEmbedded || root.opened
-        transform: Translate { y: root.previewEmbedded ? 0 : root.slideOffset }
+        layer.enabled: root._moving
+        layer.effect: MultiEffect {
+            maskEnabled: true
+            maskSource: unfoldMask
+            maskThresholdMin: 0.5
+            maskSpreadAtMin: 1
+        }
     }
 
     Binding {
@@ -238,50 +299,22 @@ T.Popup {
         }
 
     enter: Transition {
-        ParallelAnimation {
-            NumberAnimation {
-                target: root
-                property: "opacity"
-                from: 0
-                to: 1
-                duration: Lithic.duration(LithicTokens.motion.menuIn)
-                easing.type: Easing.BezierSpline
-                easing.bezierCurve: Lithic.curve
-            }
-            NumberAnimation {
-                target: root
-                property: "slideOffset"
-                from: root.openAbove ? -LithicTokens.size.popoverEnterTravel
-                                     : LithicTokens.size.popoverEnterTravel
-                to: 0
-                duration: Lithic.duration(LithicTokens.motion.menuIn)
-                easing.type: Easing.BezierSpline
-                easing.bezierCurve: Lithic.curve
-            }
+        NumberAnimation {
+            target: root
+            property: "_p"
+            from: 0
+            to: 1
+            duration: root._span
         }
     }
 
     exit: Transition {
-        ParallelAnimation {
-            NumberAnimation {
-                target: root
-                property: "opacity"
-                from: 1
-                to: 0
-                duration: Lithic.duration(LithicTokens.motion.menuOut)
-                easing.type: Easing.BezierSpline
-                easing.bezierCurve: Lithic.curve
-            }
-            NumberAnimation {
-                target: root
-                property: "slideOffset"
-                from: 0
-                to: root.openAbove ? -LithicTokens.size.popoverExitTravel
-                                   : LithicTokens.size.popoverExitTravel
-                duration: Lithic.duration(LithicTokens.motion.menuOut)
-                easing.type: Easing.BezierSpline
-                easing.bezierCurve: Lithic.curve
-            }
+        NumberAnimation {
+            target: root
+            property: "_p"
+            from: 0
+            to: 1
+            duration: root._span
         }
     }
 

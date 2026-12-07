@@ -1,0 +1,481 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Lithic in motion</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="../../library/web/lithic.css">
+  <style>
+    .study {
+      max-inline-size: 96rem;
+      margin-inline: auto;
+      padding: var(--lithic-space-s5) clamp(var(--lithic-space-s4), 4vw, var(--lithic-space-s6));
+      --lithic-size-control-press-sink: 0px;
+    }
+
+    .study-rule, .study-head, .study-tools {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: var(--lithic-space-s2) var(--lithic-space-s4);
+    }
+
+    .study-rule {
+      justify-content: space-between;
+      padding-block-end: var(--lithic-space-s2);
+      border-block-end: var(--lithic-size-hairline) solid var(--lithic-vein);
+      color: var(--lithic-fg2);
+      letter-spacing: .12em;
+      text-transform: uppercase;
+    }
+
+    .study-head {
+      justify-content: space-between;
+      align-items: end;
+      gap: var(--lithic-space-s4);
+      padding-block: var(--lithic-space-s4);
+    }
+
+    .study-head h1 { margin: 0; }
+    .study-head p { margin: var(--lithic-space-s2) 0 0; color: var(--lithic-fg2); }
+
+    .study-pair { display: grid; gap: var(--lithic-space-s5); }
+    .study-case { min-inline-size: 0; }
+    .study-case h2 { margin: 0; }
+    .study-caption { margin: var(--lithic-space-s2) 0 var(--lithic-space-s3); color: var(--lithic-fg2); }
+    .study-index { color: var(--lithic-fg2); margin-inline-end: var(--lithic-space-s2); }
+
+    .study-frame {
+      --l-fill: var(--lithic-ground);
+      --l-stroke: var(--lithic-vein);
+      --l-stroke-width: var(--lithic-size-hairline);
+      --l-cut: var(--lithic-cut-large);
+      display: grid;
+      grid-template-rows: auto minmax(0, 1fr) auto;
+    }
+
+    .study-bar, .study-foot { display: flex; align-items: center; }
+    .study-bar {
+      gap: var(--lithic-space-s2);
+      padding: var(--lithic-space-s3) var(--lithic-space-s4);
+      border-block-end: var(--lithic-size-hairline) solid var(--lithic-vein);
+    }
+
+    .study-bar span { color: var(--lithic-fg2); }
+    .study-bar span:nth-child(2) { margin-inline-start: auto; }
+
+    .study-body { display: grid; min-inline-size: 0; min-block-size: 0; }
+    .study-nav {
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--lithic-space-s1);
+      padding: var(--lithic-space-s3);
+      border-block-end: var(--lithic-size-hairline) solid var(--lithic-vein);
+    }
+
+    .study-nav .l-plaque {
+      justify-content: flex-start;
+      min-block-size: var(--lithic-size-plaque-height);
+    }
+    .study-nav .l-plaque[aria-current="page"] {
+      --l-fill: var(--lithic-stone3);
+      color: var(--lithic-fg);
+      font-weight: var(--lithic-type-section-weight);
+    }
+
+    .study .study-nav .l-plaque[aria-current="page"]:is(:hover, [data-l-state="hover"]) {
+      --l-active-fill: color-mix(in srgb, var(--lithic-fg) calc(var(--lithic-alpha-hover-plane) * 100%), var(--l-fill));
+    }
+
+    .study-content {
+      min-inline-size: 0;
+      min-block-size: 0;
+      max-block-size: 29rem;
+      overflow: auto;
+      padding: var(--lithic-space-s4);
+      scrollbar-gutter: stable;
+    }
+
+    .study-page + .study-page { margin-block-start: var(--lithic-space-s5); }
+    .study-after .study-page { margin-block-start: 0; }
+    .study-title { margin: 0 0 var(--lithic-space-s1); }
+    .study-lead { margin: 0 0 var(--lithic-space-s4); color: var(--lithic-fg2); }
+    .study-page .l-section__title { font: inherit; font-weight: var(--lithic-type-row-weight); }
+    .study-page .l-slab { padding: var(--lithic-space-s3); }
+    .study-page .l-section + .l-section { margin-block-start: var(--lithic-space-s4); }
+    .study-page .l-segment { padding-inline: var(--lithic-space-s2); }
+    .study-page .l-section__title {
+      display: flex;
+      align-items: center;
+      gap: var(--lithic-space-s2);
+    }
+    .study-page .l-section__title::after {
+      content: "";
+      flex: 1;
+      border-block-start: var(--lithic-size-hairline) solid var(--lithic-vein);
+    }
+
+    .study-host { display: block; color: var(--lithic-fg2); }
+    .study-disclosure {
+      margin-block-start: var(--lithic-size-settings-row-gap);
+      padding-block-start: var(--lithic-space-s2);
+      border-block-start: var(--lithic-size-hairline) solid var(--lithic-vein);
+    }
+    .study-disclosure > .l-focus-ring { justify-self: start; }
+    .study-disclosure .l-disclosure-content > .l-setting-row { margin-block: var(--lithic-space-s1); }
+    .study-disclosure .l-glyph {
+      transition: transform var(--lithic-motion-unfold) var(--lithic-motion-curve);
+    }
+    .study-disclosure [aria-expanded="true"] .l-glyph { transform: rotate(90deg); }
+
+    .study-foot {
+      min-block-size: calc(var(--lithic-size-placard-height) + 2 * var(--lithic-space-s2));
+      padding: var(--lithic-space-s2) var(--lithic-space-s4);
+      border-block-start: var(--lithic-size-hairline) solid var(--lithic-vein);
+      color: var(--lithic-fg2);
+    }
+
+    .study-foot .l-placard-message { white-space: normal; }
+    .study-page .l-toggle > span { min-inline-size: 3ch; }
+    .study-foot:has(.l-placard[data-l-open]) .study-footnote { display: none; }
+    .study-dialog .l-dialog-actions { justify-content: flex-end; }
+    .study-before .l-dialog { --lithic-motion-dialog-out: 0ms; }
+
+    .study-after .l-dialog[open]::backdrop {
+      opacity: 1;
+      transition: opacity var(--lithic-motion-dialog-in) var(--lithic-motion-curve);
+    }
+    .study-after .l-dialog[data-l-closing]::backdrop {
+      opacity: 0;
+      transition-duration: var(--lithic-motion-dialog-out);
+    }
+    [data-l-reduce] .study-after .l-dialog::backdrop { transition: none; }
+    .study-disclosure svg { inline-size: var(--lithic-size-plaque-icon-small); block-size: auto; }
+    .study-content:focus-visible, .study .l-toggle:focus-visible {
+      outline: var(--lithic-size-focus-ring-width) solid var(--lithic-fg2);
+      outline-offset: var(--lithic-size-focus-ring-gap);
+    }
+    .study-content:focus-visible { outline-offset: calc(-1 * var(--lithic-size-focus-ring-width)); }
+    .study-tools .l-toggle:disabled { opacity: 1; cursor: default; }
+    .study [hidden] { display: none; }
+
+    .study-status {
+      position: absolute;
+      inline-size: 1px;
+      block-size: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
+    }
+
+    @starting-style {
+      .study-after .l-dialog[open] {
+        opacity: 0;
+        transform: translateY(var(--lithic-size-dialog-enter-travel));
+      }
+      .study-after .l-placard[data-l-open] {
+        opacity: 0;
+        transform: translateY(var(--lithic-size-placard-rise));
+      }
+      .study-after .l-dialog[open]::backdrop { opacity: 0; }
+    }
+
+    @media (min-width: 75rem) {
+      .study-pair { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .study-frame { block-size: 35rem; }
+      .study-content { max-block-size: none; }
+    }
+
+    @media (min-width: 34rem) {
+      .study-after .study-body {
+        grid-template-columns: clamp(9rem, 22%, var(--lithic-size-section-index-width)) minmax(0, 1fr);
+      }
+      .study-nav {
+        flex-direction: column;
+        border-block-end: 0;
+        border-inline-end: var(--lithic-size-hairline) solid var(--lithic-vein);
+      }
+      .study-nav > .l-focus-ring:has(> .l-plaque) { inline-size: auto; }
+      .study-nav .l-plaque { inline-size: 100%; }
+    }
+
+    @media (max-width: 38rem) {
+      .study-head h1 { font-size: var(--lithic-type-sentence-size); line-height: var(--lithic-type-sentence-line); }
+    }
+  </style>
+</head>
+<body>
+  <main class="study">
+    <div class="study-rule l-type-mono"><span>§ Lithic / Design studies</span><span>01 / Settings</span></div>
+    <header class="study-head">
+      <div>
+        <h1 class="l-type-name">Lithic in motion</h1>
+        <p class="l-type-body">The same settings, with clearer places to go and feedback where you act.</p>
+      </div>
+      <div class="study-tools">
+        <div class="l-segmented l-cut" aria-label="Preview colours" id="preview-colours">
+          <button type="button" class="l-segment" data-value="dark" aria-checked="true">Dark</button>
+          <button type="button" class="l-segment" data-value="light" aria-checked="false">Light</button>
+        </div>
+        <button type="button" class="l-toggle" role="switch" aria-checked="false" id="preview-motion">Reduce motion</button>
+      </div>
+    </header>
+    <div class="study-pair">
+      <article class="study-case study-before" aria-labelledby="before-title" data-l-reduce>
+        <h2 class="l-type-section" id="before-title"><span class="study-index l-type-mono" aria-hidden="true">01</span>One scrolling sheet</h2>
+        <p class="study-caption l-type-body">Before · All categories share one scroll. Controls snap to the new value.</p>
+        <div class="study-frame l-cut">
+          <header class="study-bar l-type-label"><strong>Settings</strong><span class="l-type-mono">ALL SETTINGS</span></header>
+          <div class="study-body">
+            <div class="study-content l-scroll" tabindex="0" role="region" aria-label="All settings" data-settings></div>
+          </div>
+          <footer class="study-foot l-type-detail">Preview data only</footer>
+        </div>
+      </article>
+      <article class="study-case study-after" aria-labelledby="after-title">
+        <h2 class="l-type-section" id="after-title"><span class="study-index l-type-mono" aria-hidden="true">02</span>One page at a time</h2>
+        <p class="study-caption l-type-body">After · Pick a category. Feedback stays with the control that changed.</p>
+        <div class="study-frame l-cut">
+          <header class="study-bar l-type-label"><strong>Settings</strong><span class="l-type-mono">PREVIEW</span></header>
+          <div class="study-body">
+            <nav class="study-nav" aria-label="Settings pages">
+              <span class="l-focus-ring"><button type="button" class="l-plaque l-quiet l-small" data-go="general" aria-controls="after-general" aria-current="page">General</button></span>
+              <span class="l-focus-ring"><button type="button" class="l-plaque l-quiet l-small" data-go="connections" aria-controls="after-connections">Connections</button></span>
+              <span class="l-focus-ring"><button type="button" class="l-plaque l-quiet l-small" data-go="machines" aria-controls="after-machines">Machines</button></span>
+            </nav>
+            <div class="study-content l-scroll" tabindex="0" role="region" aria-label="Selected settings page" data-settings></div>
+          </div>
+          <footer class="study-foot l-type-detail">
+            <span class="study-footnote">Preview data only</span>
+            <span role="status" class="study-status"></span>
+            <div class="l-placard l-cut" hidden>
+              <span class="l-placard-message" aria-hidden="true"></span>
+              <span class="l-focus-ring"><button type="button" class="l-placard-action l-cut" data-l-placard-close>Undo</button></span>
+            </div>
+          </footer>
+        </div>
+      </article>
+    </div>
+  </main>
+
+  <template id="settings-pages">
+    <section class="study-page" data-page="general">
+      <h3 class="study-title l-type-sentence">General</h3>
+      <p class="study-lead l-type-body">Choose how Ryoport opens.</p>
+      <section class="l-section">
+        <h4 class="l-section__title">Startup</h4>
+        <div class="l-slab l-cut">
+          <div class="l-setting-row">
+            <div class="l-setting-row__text">
+              <span class="l-setting-row__title">Check on launch</span>
+              <span class="l-setting-row__detail">Refresh your fleet when Ryoport opens.</span>
+            </div>
+            <div class="l-setting-row__control">
+              <button type="button" class="l-toggle" role="switch" aria-checked="false" aria-label="Check on launch"><span aria-hidden="true">Off</span></button>
+            </div>
+          </div>
+        </div>
+      </section>
+      <section class="l-section">
+        <h4 class="l-section__title">Navigation</h4>
+        <div class="l-slab l-cut">
+          <div class="l-setting-row">
+            <div class="l-setting-row__text">
+              <span class="l-setting-row__title">Default page</span>
+              <span class="l-setting-row__detail">The first view after launch.</span>
+            </div>
+            <div class="l-setting-row__control">
+              <div class="l-segmented l-cut" aria-label="Default page">
+                <button type="button" class="l-segment" aria-checked="true">Now</button>
+                <button type="button" class="l-segment" aria-checked="false">Fleet</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </section>
+    <section class="study-page" data-page="connections">
+      <h3 class="study-title l-type-sentence">Connections</h3>
+      <p class="study-lead l-type-body">Review the server your fleet connects through.</p>
+      <section class="l-section">
+        <h4 class="l-section__title">Server identity</h4>
+        <div class="l-slab l-cut">
+          <div class="l-setting-row">
+            <div class="l-setting-row__text">
+              <span class="l-setting-row__title">Connection name</span>
+              <span class="l-setting-row__detail">The primary server.</span>
+            </div>
+            <div class="l-setting-row__control"><span class="l-type-detail">ally</span></div>
+          </div>
+          <div class="l-setting-row">
+            <div class="l-setting-row__text">
+              <span class="l-setting-row__title">Host keys</span>
+              <span class="l-setting-row__detail">Check which server it trusts.</span>
+            </div>
+            <div class="l-setting-row__control">
+              <span class="l-focus-ring"><button type="button" class="l-plaque l-tonal l-small" data-l-dialog="host-keys">Review keys</button></span>
+            </div>
+          </div>
+          <div class="l-setting-row" data-retry>
+            <div class="l-setting-row__text">
+              <span class="l-setting-row__title">Retry automatically</span>
+              <span class="l-setting-row__detail">Try again after a dropped connection.</span>
+            </div>
+            <div class="l-setting-row__control">
+              <button type="button" class="l-toggle" role="switch" aria-checked="true" aria-label="Retry automatically"><span aria-hidden="true">On</span></button>
+            </div>
+          </div>
+        </div>
+      </section>
+    </section>
+    <section class="study-page" data-page="machines">
+      <h3 class="study-title l-type-sentence">Machines</h3>
+      <p class="study-lead l-type-body">Decide what starts after connecting.</p>
+      <section class="l-section">
+        <h4 class="l-section__title">Power</h4>
+        <div class="l-slab l-cut">
+          <div class="l-setting-row">
+            <div class="l-setting-row__text">
+              <span class="l-setting-row__title">Start pinned machines</span>
+              <span class="l-setting-row__detail">Start the pinned machines when the server connects.</span>
+            </div>
+            <div class="l-setting-row__control">
+              <button type="button" class="l-toggle" role="switch" aria-checked="false" aria-label="Start pinned machines"><span aria-hidden="true">Off</span></button>
+            </div>
+          </div>
+        </div>
+      </section>
+    </section>
+    <dialog class="study-dialog l-dialog l-cut" aria-label="Host keys">
+      <h2 class="l-dialog-title">Host keys</h2>
+      <div class="l-dialog-body">
+        <p>Keys let Ryoport check the server's identity. This preview doesn't connect to a server.</p>
+        <div class="l-slab l-cut">
+          <strong class="l-type-row">ally</strong>
+          <span class="study-host l-type-mono">192.0.2.18 / Example host</span>
+        </div>
+      </div>
+      <div class="l-dialog-actions">
+        <span class="l-focus-ring"><button type="button" class="l-plaque l-tonal" data-l-dialog-close autofocus>Done</button></span>
+      </div>
+    </dialog>
+  </template>
+  <template id="extra-options">
+    <div class="study-disclosure l-disclosure">
+      <span class="l-focus-ring">
+        <button type="button" class="l-plaque l-quiet l-small" data-l-disclosure-trigger aria-expanded="false" aria-controls="connection-options">
+          <svg class="l-glyph" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6" fill="none" stroke="currentColor" stroke-width="2"/></svg>
+          More options
+        </button>
+      </span>
+      <div class="l-disclosure-content" id="connection-options" inert aria-hidden="true"></div>
+    </div>
+  </template>
+  <script type="module">
+    import Lithic from '../../library/web/lithic.js';
+    import {selectSegment} from '../../library/web/segmented.js';
+
+    const before = document.querySelector('.study-before');
+    const after = document.querySelector('.study-after');
+    const source = document.getElementById('settings-pages');
+    const settings = after.querySelector('[data-settings]');
+    for (const [side, preview] of [['before', before], ['after', after]]) {
+      const copy = source.content.cloneNode(true);
+      for (const page of copy.querySelectorAll('[data-page]')) {
+        page.id = `${side}-${page.dataset.page}`;
+        page.hidden = preview === after && page.dataset.page !== 'general';
+      }
+      const dialog = copy.querySelector('dialog');
+      dialog.id = `${side}-host-keys`;
+      copy.querySelector('[data-l-dialog]').dataset.lDialog = dialog.id;
+      preview.querySelector('[data-settings]').append(copy);
+    }
+
+    const retry = after.querySelector('[data-retry]');
+    const options = document.getElementById('extra-options').content.firstElementChild.cloneNode(true);
+    retry.replaceWith(options);
+    options.querySelector('.l-disclosure-content').append(retry);
+
+    const pages = [...settings.querySelectorAll('[data-page]')];
+    const destinations = [...after.querySelectorAll('[data-go]')];
+    for (const destination of destinations) {
+      destination.addEventListener('click', () => {
+        if (destination.hasAttribute('aria-current')) return;
+        for (const item of destinations) item.removeAttribute('aria-current');
+        destination.setAttribute('aria-current', 'page');
+        for (const page of pages) page.hidden = page.dataset.page !== destination.dataset.go;
+        settings.scrollTop = 0;
+      });
+    }
+
+    const notice = after.querySelector('.l-placard');
+    const announcement = after.querySelector('[role="status"]');
+    const undo = notice.querySelector('button');
+    const prior = new WeakMap();
+    const controlSnapshot = control => control.matches('.l-toggle')
+      ? control.getAttribute('aria-checked')
+      : control.querySelector('[aria-checked="true"]');
+    const renderSwitch = control => {
+      control.firstElementChild.textContent = control.getAttribute('aria-checked') === 'true' ? 'On' : 'Off';
+    };
+    for (const control of settings.querySelectorAll('.l-toggle, .l-segmented')) {
+      prior.set(control, controlSnapshot(control));
+    }
+
+    let change;
+    document.querySelector('.study-pair').addEventListener('change', event => {
+      const control = event.target;
+      if (control.matches('.l-toggle')) renderSwitch(control);
+      if (!prior.has(control)) return;
+      change = {control, previous: prior.get(control)};
+      const current = controlSnapshot(control);
+      prior.set(control, current);
+      const title = control.getAttribute('aria-label');
+      const value = typeof current === 'string' ? control.firstElementChild.textContent : current.textContent.trim();
+      const message = `${title}: ${value}`;
+      notice.querySelector('.l-placard-message').textContent = message;
+      announcement.textContent = `${message}. Undo is available.`;
+      notice.dispatchEvent(new CustomEvent('lithic:placard-show', {bubbles: true, detail: {target: notice}}));
+    });
+    undo.addEventListener('click', () => {
+      const {control, previous} = change;
+      if (control.matches('.l-toggle')) {
+        control.setAttribute('aria-checked', previous);
+        renderSwitch(control);
+      } else {
+        selectSegment(control, previous, {notify: false});
+      }
+      prior.set(control, previous);
+      change = undefined;
+      announcement.textContent = 'Change undone.';
+      const target = control.closest('[hidden], [inert]')
+        ? after.querySelector('[aria-current="page"]')
+        : typeof previous === 'string' ? control : previous;
+      target.focus();
+    });
+
+    const colours = document.getElementById('preview-colours');
+    const startMode = new URLSearchParams(location.search).get('mode') === 'light' ? 'light' : 'dark';
+    for (const option of colours.querySelectorAll('.l-segment')) {
+      option.setAttribute('aria-checked', String(option.dataset.value === startMode));
+    }
+    colours.addEventListener('change', () => Lithic.setMode(colours.dataset.value));
+    const motion = document.getElementById('preview-motion');
+    const systemReduce = matchMedia('(prefers-reduced-motion: reduce)');
+    let reduce = false;
+    const reflectMotion = () => {
+      motion.disabled = systemReduce.matches;
+      motion.setAttribute('aria-checked', String(reduce || systemReduce.matches));
+      motion.textContent = systemReduce.matches ? 'Reduce motion (system)' : 'Reduce motion';
+    };
+    motion.addEventListener('change', () => {
+      reduce = motion.getAttribute('aria-checked') === 'true';
+      Lithic.setReduce(reduce);
+    });
+    systemReduce.addEventListener('change', reflectMotion);
+    reflectMotion();
+    await Lithic.init();
+  </script>
+</body>
+</html>

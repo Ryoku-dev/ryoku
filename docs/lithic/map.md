@@ -140,6 +140,8 @@ reports a stale `symbols.go`); add a name to the list to use a new icon.
 | Popover | Place an anchored overlay and keep it inside the window. | [Popovers, menus and info buttons](components.md#popovers-menus-and-info-buttons) | `Popover` | `l-popover` | `kit.Popover` | `-` | `components/about/CardOnlineSwitch.qml` |
 | Menu | Present a short list of actions or choices. | [Popovers, menus and info buttons](components.md#popovers-menus-and-info-buttons) | `Menu` | `l-menu` | `kit.Menu` | `term.RenderMenu` | `components/app-rules/ChooserPopover.qml` |
 | Search | Narrow a collection with a clearable query. | [Search](components.md#search) | `Search` | `l-search` | `kit.Search` | `term.RenderSearch` | `components/nav/HubSidebar.qml` |
+| LiquidMark | Move one selection between choices like a drop: the front first, the tail catching up. | [Anchored dialogs and liquid selection](motion.md#anchored-dialogs-and-liquid-selection) | `LiquidMark` | `liquidMark()` | `spatial.GlideAt` | `-` | `components/nav/NavTree.qml` |
+| SpatialShape | Draw a surface's silhouette in flight: a cut outline whose edges bow and whose shoulders soften. | [The cut in motion](motion.md#the-cut-in-motion) | `SpatialShape` | `outline()` | `spatial.Outline` | `-` | through Dialog, Popover and Placard |
 
 ### Parts for other app shapes
 
@@ -148,8 +150,8 @@ the Hub does not have.
 
 | Component | What it is for | Spec | QML type | Web class | Go name in `kit` | Terminal render function | Used by |
 |---|---|---|---|---|---|---|---|
-| Notch | Mark one state or pending change at a corner. | [Notch](components.md#notch) | `Notch` | `l-notch` | `kit.Notch` | `term.RenderNotch` | Hyakki |
-| Blade | Draw a bar with a 45 degree leading edge. | [Blade](components.md#blade) | `Blade` | `l-blade` | `kit.Blade` | `term.RenderBlade` | Ryotunes |
+| Notch | Mark one state or pending change at a corner. | [Notch](components.md#tonemark-and-notch) | `Notch` | `l-notch` | `kit.Notch` | `term.RenderNotch` | Hyakki |
+| Blade | Draw a bar with a 45 degree leading edge. | [Blade](components.md#fillblade-and-blade) | `Blade` | `l-blade` | `kit.Blade` | `term.RenderBlade` | Ryotunes |
 | Tabs | Switch among a few views of one resource. | [Tabs](components.md#tabs) | `Tabs` | `l-tabs` | `kit.Tabs` | `term.RenderTabs` | Hyakki, Ryotunes |
 | Filters | Narrow a list with exclusive chips and live counts. | [Filters](components.md#filters) | `Filters` | `l-filters` | `kit.Filters` | `term.RenderFilters` | Hyakki, Ryotunes |
 | GroupHeader | Name and count a group of rows. | [GroupHeader](components.md#groupheader) | `GroupHeader` | `l-group-header` | `kit.GroupHeader` | `term.RenderGroupHeader` | Hyakki, Ryotunes |
@@ -204,7 +206,7 @@ the Hub draws as `components/RyokuMark.qml`.
 | A cover | Home: the figure or system card beside one column of name, motto and tick ruler, what waits, the datasheet and readings, recent changes. | [The cover](layout.md#the-cover) | [Home](media/hub-home-dark.png), [readings](media/hub-overview-dark.png) |
 | A decision | `Confirm` over the scrim: quiet Cancel and one danger or gold action that names the verb. | [Overlays and the Escape stack](layout.md#overlays-and-the-escape-stack) | [Dialog](media/hub-dialog-dark.png) |
 | An editor over the window | A `Dialog` with `Segmented` tabs and one gold Done; every change applies at once. | [Card studio](components.md#card-studio) | [Studio](media/hub-studio-dark.png) |
-| A collection | The binder: a cut-16 panel over a shade, a header with its actions, a grid ordered by what matters. | [Binder](components.md#binder) | [Binder](media/hub-binder-dark.png) |
+| A collection | The binder: a cut-8 panel over a shade, a header with its actions, a grid ordered by what matters. | [Binder](components.md#binder) | [Binder](media/hub-binder-dark.png) |
 | A list and detail window | Ryoport's shape: rail, list pane, work pane. | [The list and detail window](layout.md#the-list-and-detail-window) | - |
 | A player window | Ryotunes's shape: top bar, sidebar, content, side panel, player bar. | [The player window](layout.md#the-player-window) | - |
 | A conversation window | Hyakki's shape: sidebar, one reading column and its composer. | [The conversation window](layout.md#the-conversation-window) | - |

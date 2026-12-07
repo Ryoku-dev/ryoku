@@ -180,14 +180,14 @@ every row of this table side by side.
 | Part | Lithic | Material | Adwaita | Fluent |
 |---|---|---|---|---|
 | Window ground (`Planes().Side`) | `ground` | `ground` | `stone3` | `ground` |
-| `Pane` (page) | `stone2`, the paper, in a `vein` hairline; cut 16 top, 7 foot | `stone1`, no line; radius 28 top, 18 foot | `ground`, no line; radius 14 top, 11 foot | `stone3` in a `vein` outline; radius 8 top, 5 foot |
-| `SlabContent`, `SlabSurface` (a plain slab) | the paper in a `vein` hairline, cut 7 | `stone3` card, no line, radius 18 | `stone4` card, no line, radius 11 | `stone4` card, `vein` at 0.7 outline, radius 5 |
-| `OutlinedSlabContent`, `SlabOutline` | a `vein` hairline, cut 7 | a `vein` hairline, round | a `vein` hairline, round | a `vein` hairline, round |
+| `Pane` (page) | `stone2`, the paper, in a `vein` hairline; cut 8 | `stone1`, no line, rounded | `ground`, no line, rounded | `stone3` in a `vein` outline, rounded |
+| `SlabContent`, `SlabSurface` (a plain slab) | the paper in a `vein` hairline, cut 8 | `stone3` card, no line | `stone4` card, no line | `stone4` card, `vein` at 0.7 outline |
+| `OutlinedSlabContent`, `SlabOutline` | a `vein` hairline, cut 8 | a `vein` hairline, round | a `vein` hairline, round | a `vein` hairline, round |
 | `Tablet` | square `stone2` plane, notch, blade at the foot | a pill row, no plane, tone dot, round line | a row with radius 10, no plane, tone dot, round line | a row with radius 5, no plane, tone dot, round line |
 | Selection (`Tablet`, `RowList`, a host's row) | the `Select()` wash, square | the `Select()` wash, a pill | the `Select()` wash, round | the `Select()` wash, round |
 | `ToneMark` | a notch at the corner | a dot inside the corner | a dot inside the corner | a dot inside the corner |
 | `BladeMeter`, `BladeProgress`, `FillBlade` | square track, 45 degree blade, gold tick | round track and bar, gold dot | round track and bar, gold dot | round track and bar, gold dot |
-| `FieldSurface` (44 tall) | cut 7 | a pill | radius 11 | radius 5 |
+| `FieldSurface` (44 tall, standard cut) | cut 8 | a pill | radius 13 | radius 6 |
 | `Keycap` | cut 3 plate | a pill | a pill | radius 2 |
 
 Radii are `design.Style.Corner` of the cut at scale 1: a shape whose shorter
@@ -316,7 +316,7 @@ func layoutHost(gtx layout.Context, th *theme.Theme) layout.Dimensions {
 | `GroupHeader` | `GroupHeader(th, title, count)` returns a widget. A nonpositive count renders nothing. |
 | `Skeleton` | Static list placeholders. Set `Active` and `Rows`, then call `Layout(gtx, th)`. An inactive skeleton occupies no space and requests no frames. |
 | `Empty` | An empty state. Set `Icon`, `Title`, `Body`, and `Actions []*Plaque`, then call `Layout(gtx, th)`. |
-| `Pane` | An application plane in the theme's design, with its top corners cut 16 (rounded in a round design). Set `Kind`, then call `Layout(gtx, th, body)`. `PanePage` is the Hub's page pane, clear of the window on every side: `Planes().Pane` and `PaneStroke`, foot corners cut 7. `PaneWork` and `PaneList` are the two panes of a list and detail window, running to the window's foot with a square foot: the work pane is the design's page plane; the list pane is `stone1` with a `vein` hairline in Lithic and the page plane in a round design. |
+| `Pane` | An application plane in the theme's design. Set `Kind`, then call `Layout(gtx, th, body)`. `PanePage` is the Hub's page pane, clear of the window on every side: `Planes().Pane` and `PaneStroke`, with the standard 8 px Lithic cut on all corners. `PaneWork` and `PaneList` run to the window's foot with a square foot: the work pane is the design's page plane; the list pane is `stone1` with a `vein` hairline in Lithic and the page plane in a round design. |
 | `MineralField` | An animated tone-derived plane with no caller fields. Call `Layout(gtx, th, tone, body)`. |
 | `Header` | Owns the mineral field behind a selected resource. Pass `HeaderContent` to `Layout(gtx, th, content)`. |
 | `HeaderContent` | Set `Tone`, `Mark`, `Name`, `Progress`, `Proof []Span`, `Note`, `Marks []Mark`, `Actions []*Plaque`, and `Below`. |

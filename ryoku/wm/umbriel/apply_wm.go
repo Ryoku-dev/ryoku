@@ -66,7 +66,11 @@ func wmSettings(store map[string]any) (map[string]map[string]string, []wm.Unhono
 		f, isNum := v.(float64)
 		switch {
 		case isNum && (f == 0 || f == 1 || f == 2):
-			put("input.focus", "follows_mouse", strconv.FormatBool(f == 1))
+			mode := "off"
+			if f == 1 {
+				mode = "sloppy"
+			}
+			put("input.focus", "follows_mouse", strconv.Quote(mode))
 		default:
 			unhonored = append(unhonored, wm.Unhonored{Key: "desktop.input.followMouse", Reason: "Umbriel's focus either follows the pointer or moves to a window you click."})
 		}

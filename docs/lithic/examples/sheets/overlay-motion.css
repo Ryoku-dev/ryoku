@@ -1,0 +1,235 @@
+@property --reveal {
+  syntax: "<number>";
+  inherits: true;
+  initial-value: 1;
+}
+
+@property --bend {
+  syntax: "<number>";
+  inherits: true;
+  initial-value: 0;
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+:root { --study-cut: var(--lithic-cut-overlay); }
+body { margin: 0; background: var(--lithic-ground); color: var(--lithic-fg); font: var(--lithic-type-body-weight) var(--lithic-type-body-size)/var(--lithic-type-body-line) var(--lithic-font-sans); }
+h1, h2, h3, p, dl, dd { margin: 0; }
+button { font: inherit; color: inherit; cursor: pointer; }
+[hidden] { display: none !important; }
+button:focus-visible { --l-stroke: var(--lithic-fg); --l-stroke-width: 2px; }
+input { accent-color: var(--lithic-sel); }
+svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+main { max-width: 1230px; margin: auto; padding: clamp(16px, 4vw, 55px); }
+.study-head, .study-controls, .preferences, .study-controls > div { display: flex; align-items: center; flex-wrap: wrap; gap: var(--lithic-space-s2); }
+.study-head, .study-controls { justify-content: space-between; }
+.study-head { align-items: end; gap: var(--lithic-space-s3); margin-bottom: var(--lithic-space-s5); }
+.study-head h1 { font-size: clamp(26px, 4vw, 42px); line-height: 1.12; letter-spacing: -.028em; }
+.study-head p { margin-top: var(--lithic-space-s2); color: var(--lithic-fg2); }
+.preferences label { display: flex; align-items: center; gap: var(--lithic-space-s1); min-height: 40px; padding-inline: var(--lithic-space-s2); }
+.study-controls { border-block: 1px solid var(--lithic-vein); padding-block: var(--lithic-space-s2); margin-bottom: var(--lithic-space-s4); }
+[data-study][aria-pressed="true"] { --l-fill: var(--lithic-field); color: var(--lithic-fg); }
+.comparison { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: clamp(12px, 2.5vw, 28px); }
+.comparison h2 { font-size: 18px; line-height: 24px; }
+.summary { color: var(--lithic-fg2); margin: 2px 0 var(--lithic-space-s3); }
+.stage { --l-cut: var(--study-cut); --l-fill: var(--lithic-stone2); --l-stroke: var(--lithic-vein); --l-stroke-width: 1px; --c: var(--l-cut); height: 330px; clip-path: polygon(var(--c) 0, calc(100% - var(--c)) 0, 100% var(--c), 100% calc(100% - var(--c)), calc(100% - var(--c)) 100%, var(--c) 100%, 0 calc(100% - var(--c)), 0 var(--c)); }
+.scene { display: flex; flex-direction: column; padding: clamp(12px, 2.2vw, 26px); height: 100%; }
+.scene h3 { font-size: 21px; line-height: 28px; margin-bottom: var(--lithic-space-s3); }
+.machine, .print-row { display: flex; align-items: center; justify-content: space-between; gap: var(--lithic-space-s2); padding-block: var(--lithic-space-s3); border-top: 1px solid var(--lithic-vein); }
+.scene small { display: block; font-size: var(--lithic-type-detail-size); color: var(--lithic-fg2); margin-top: 3px; }
+.print-row { min-height: 62px; }
+.print-row:has(.picker) { position: relative; z-index: 1; }
+.stage[data-near-edge] .print-row:has(.picker) { order: 1; margin-top: auto; }
+.picker { position: relative; flex: none; width: clamp(106px, 25vw, 156px); }
+.picker .trigger { width: 100%; display: flex; justify-content: space-between; }
+.shade { position: absolute; inset: 0; background: var(--lithic-scrim); opacity: calc(.65 * var(--reveal)); }
+.surface { --l-fill: var(--lithic-stone4); position: absolute; background: var(--l-fill); z-index: 1; }
+.surface::before, .surface::after { content: none; }
+.drawer {
+  --cut: var(--study-cut);
+  --lip: 0px;
+  --run: var(--cut);
+  inset: 0 0 0 auto;
+  width: min(88%, 300px);
+  display: flex;
+  flex-direction: column;
+  padding: clamp(15px, 2vw, 24px);
+  clip-path: polygon(var(--run) 0, 100% 0, 100% 100%, var(--run) 100%, var(--lip) calc(100% - var(--cut)), var(--lip) var(--cut));
+}
+.drawer header, .drawer dl > div { display: flex; justify-content: space-between; gap: var(--lithic-space-s2); }
+.drawer header h3 { font-size: 18px; line-height: 24px; }
+.drawer header p, dt { color: var(--lithic-fg2); }
+.drawer header .close { padding: 0; width: 36px; min-width: 36px; height: 36px; min-height: 36px; }
+.drawer dl { margin-top: var(--lithic-space-s4); }
+.drawer dl > div { padding: var(--lithic-space-s2) 0; border-top: 1px solid var(--lithic-vein); }
+.drawer dd { overflow-wrap: anywhere; text-align: end; }
+.drawer footer { margin-top: auto; display: flex; justify-content: end; }
+.dropdown {
+  --cut: var(--study-cut);
+  --left: 0px;
+  --right: 100%;
+  --top: 0px;
+  --bottom: 100%;
+  position: absolute;
+  inset: calc(100% + 2px) 0 auto;
+  padding: var(--lithic-space-s1);
+  clip-path: polygon(calc(var(--left) + var(--cut)) var(--top), calc(var(--right) - var(--cut)) var(--top), var(--right) calc(var(--top) + var(--cut)), var(--right) calc(var(--bottom) - var(--cut)), calc(var(--right) - var(--cut)) var(--bottom), calc(var(--left) + var(--cut)) var(--bottom), var(--left) calc(var(--bottom) - var(--cut)), var(--left) calc(var(--top) + var(--cut)));
+}
+.dropdown[data-up] { inset: auto 0 calc(100% + 2px); }
+.choice { display: flex; justify-content: space-between; align-items: center; width: 100%; height: 36px; padding-inline: var(--lithic-space-s3); --l-cut: var(--study-cut); --l-fill: transparent; }
+.choice:hover { --l-fill: var(--lithic-field); }
+.choice[aria-selected="true"] { --l-fill: var(--lithic-container); color: var(--lithic-container-ink); }
+.choice > svg { width: 14px; height: 14px; }
+
+#before .surface { opacity: var(--reveal); }
+#before .drawer { transform: translateX(calc(100% * (1 - var(--reveal)))); }
+
+#after .surface {
+  --bow: calc(4 * var(--reveal) * (1 - var(--reveal)) * var(--bend));
+  --shoulder: calc(var(--cut) * .72 * max(0, -1 * var(--bow)));
+}
+#after .drawer {
+  --cut: min(var(--study-cut), calc(50% * var(--reveal)));
+  --lip: calc(100% * (1 - var(--reveal)));
+  --run: calc(var(--lip) + var(--cut));
+  --crest: clamp(0%, calc(var(--lip) - 60px * var(--bow)), calc(100% - 24% * var(--reveal)));
+  --near: calc(var(--cut) + var(--shoulder));
+  --far: calc(100% - var(--near));
+  --tangent: calc(50% - .52 * (50% - var(--near)));
+  clip-path: polygon(var(--run) 0, 100% 0, 100% 100%, var(--run) 100%, var(--lip) calc(100% - var(--cut)), var(--lip) var(--cut));
+  clip-path: shape(from var(--run) 0,
+    line to 100% 0, line to 100% 100%, line to var(--run) 100%,
+    line to calc(var(--lip) + var(--shoulder)) calc(var(--far) + 2 * var(--shoulder)),
+    curve to var(--lip) var(--far) with var(--lip) calc(100% - var(--cut)),
+    curve to var(--crest) 50% with var(--lip) calc(100% - var(--tangent)) / var(--crest) calc(100% - var(--tangent)),
+    curve to var(--lip) var(--near) with var(--crest) var(--tangent) / var(--lip) var(--tangent),
+    curve to calc(var(--lip) + var(--shoulder)) calc(var(--near) - 2 * var(--shoulder)) with var(--lip) var(--cut),
+    close);
+}
+#after .dropdown {
+  --cut: calc(var(--study-cut) * var(--reveal));
+  --left: calc(19% * (1 - var(--reveal)) * (1 - var(--reveal)));
+  --right: calc(100% - var(--left));
+  --bottom: calc(100% * var(--reveal));
+  --crest: clamp(calc(var(--bottom) * .24), calc(var(--bottom) + 29px * var(--bow)), 100%);
+  --near: calc(var(--left) + var(--cut) + var(--shoulder));
+  --far: calc(100% - var(--near));
+  --tangent: calc(50% - .52 * (50% - var(--near)));
+  clip-path: polygon(calc(var(--left) + var(--cut)) 0, calc(var(--right) - var(--cut)) 0, var(--right) var(--cut), var(--right) calc(var(--bottom) - var(--cut)), calc(var(--right) - var(--cut)) var(--bottom), calc(var(--left) + var(--cut)) var(--bottom), var(--left) calc(var(--bottom) - var(--cut)), var(--left) var(--cut));
+  clip-path: shape(from calc(var(--left) + var(--cut)) 0,
+    line to calc(var(--right) - var(--cut)) 0, line to var(--right) var(--cut),
+    line to var(--right) calc(var(--bottom) - var(--cut)),
+    line to calc(var(--far) + 2 * var(--shoulder)) calc(var(--bottom) - var(--shoulder)),
+    curve to var(--far) var(--bottom) with calc(var(--right) - var(--cut)) var(--bottom),
+    curve to 50% var(--crest) with calc(100% - var(--tangent)) var(--bottom) / calc(100% - var(--tangent)) var(--crest),
+    curve to var(--near) var(--bottom) with var(--tangent) var(--crest) / var(--tangent) var(--bottom),
+    curve to calc(var(--near) - 2 * var(--shoulder)) calc(var(--bottom) - var(--shoulder)) with calc(var(--left) + var(--cut)) var(--bottom),
+    line to var(--left) calc(var(--bottom) - var(--cut)), line to var(--left) var(--cut), close);
+}
+#after .dropdown[data-up] {
+  --top: calc(100% * (1 - var(--reveal)));
+  --bottom: 100%;
+  --crest: clamp(0%, calc(var(--top) - 29px * var(--bow)), calc(100% - 24% * var(--reveal)));
+  clip-path: polygon(calc(var(--left) + var(--cut)) var(--top), calc(var(--right) - var(--cut)) var(--top), var(--right) calc(var(--top) + var(--cut)), var(--right) calc(100% - var(--cut)), calc(var(--right) - var(--cut)) 100%, calc(var(--left) + var(--cut)) 100%, var(--left) calc(100% - var(--cut)), var(--left) calc(var(--top) + var(--cut)));
+  clip-path: shape(from var(--left) calc(var(--top) + var(--cut)),
+    line to calc(var(--near) - 2 * var(--shoulder)) calc(var(--top) + var(--shoulder)),
+    curve to var(--near) var(--top) with calc(var(--left) + var(--cut)) var(--top),
+    curve to 50% var(--crest) with var(--tangent) var(--top) / var(--tangent) var(--crest),
+    curve to var(--far) var(--top) with calc(100% - var(--tangent)) var(--crest) / calc(100% - var(--tangent)) var(--top),
+    curve to calc(var(--far) + 2 * var(--shoulder)) calc(var(--top) + var(--shoulder)) with calc(var(--right) - var(--cut)) var(--top),
+    line to var(--right) calc(var(--top) + var(--cut)),
+    line to var(--right) calc(100% - var(--cut)), line to calc(var(--right) - var(--cut)) 100%,
+    line to calc(var(--left) + var(--cut)) 100%, line to var(--left) calc(100% - var(--cut)), close);
+}
+.footnote { margin-top: var(--lithic-space-s4); color: var(--lithic-fg2); }
+#study-note { margin-top: var(--lithic-space-s3); }
+
+.study-list { display: grid; gap: 4px; position: relative; isolation: isolate; }
+.list-row {
+  --l-cut: var(--study-cut);
+  --l-fill: transparent;
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  height: 48px; border: 0; padding: 0 13px; background: transparent;
+}
+.list-row > span { font-weight: 550; }
+.list-row:focus-visible { outline: none; --l-stroke: var(--lithic-fg2); --l-stroke-width: 1px; }
+.list-row > small { margin: 0; }
+.list-row:hover { --l-fill: var(--lithic-field); }
+#before .list-row[aria-pressed="true"] { --l-fill: var(--lithic-field); }
+#before .list-ink { display: none; }
+#after .study-list:has(.list-row[aria-pressed="true"]:hover) .list-ink:not([data-l-shape]) { --l-fill: var(--lithic-stone4); }
+.list-ink {
+  --l-cut: var(--study-cut);
+  --l-fill: color-mix(in oklab, var(--lithic-field), var(--lithic-sel) 8%);
+  position: absolute; inset: 0 0 auto; height: 48px; z-index: -1;
+  pointer-events: none;
+}
+
+@property --morph {
+  syntax: "<number>";
+  inherits: true;
+  initial-value: 1;
+}
+#review-dialog {
+  position: fixed; inset: 0; width: 100%; height: 100%; max-width: none; max-height: none;
+  margin: 0; padding: 16px; border: 0; overflow: auto; background: transparent; color: inherit;
+}
+#review-dialog[open] { display: grid; place-items: safe center; }
+#review-dialog:focus { outline: none; }
+body:has(#review-dialog[open]) main button,
+body:has(#review-dialog[open]) main button::before { transition: none; }
+#review-dialog::backdrop { background: transparent; }
+#review-dialog::before {
+  content: ""; position: fixed; inset: 0; pointer-events: none;
+  background: var(--lithic-scrim); opacity: calc(.94 * var(--morph));
+}
+.review-grid { position: relative; display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--lithic-space-s4); width: min(100%, 420px); }
+[data-compare] .review-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); width: min(100%, 840px); }
+.review-caption { margin-bottom: var(--lithic-space-s2); color: var(--lithic-fg2); }
+#review-dialog:not([data-compare]) .review-caption { display: none; }
+.review-card { --l-cut: var(--study-cut); --l-fill: var(--lithic-stone4); padding: var(--lithic-space-s4); display: grid; gap: var(--lithic-space-s3); }
+.review-card h2 { font-size: var(--lithic-type-section-size); line-height: var(--lithic-type-section-line); }
+.review-card header p { margin-top: 4px; color: var(--lithic-fg2); }
+.review-card dl { --l-cut: var(--study-cut); --l-fill: var(--lithic-stone2); padding: 0 10px; }
+.review-card dl > div { display: flex; align-items: baseline; flex-wrap: wrap; justify-content: space-between; gap: 2px 8px; padding-block: 6px; }
+.review-card dl > div + div { border-top: 1px solid var(--lithic-vein); }
+.review-card dd { font-family: var(--lithic-font-mono); font-size: 12px; }
+.review-card footer { display: flex; justify-content: end; }
+.review-morph { display: none; }
+.review-scene .trigger:active { --l-cut-depth: 0px; transform: none; }
+[data-morph-source] { visibility: hidden; }
+[data-moving] :is(.review-morph, [data-review="after"] .review-card) {
+  --left: calc(var(--from-x) + var(--dx) * var(--morph) - var(--origin-x, 0px));
+  --top: calc(var(--from-y) + var(--dy) * var(--morph) - var(--origin-y, 0px));
+  --right: calc(var(--from-right) + var(--dr) * var(--morph) - var(--origin-x, 0px));
+  --bottom: calc(var(--from-bottom) + var(--db) * var(--morph) - var(--origin-y, 0px));
+  --soften: calc(4 * var(--morph) * (1 - var(--morph)));
+  --cut: calc((var(--from-cut) + var(--dc) * var(--morph)) * (1 - .6 * var(--soften)));
+  --bow: calc(19px * var(--soften));
+}
+[data-moving] .review-morph {
+  display: block; position: fixed; inset: 0; pointer-events: none;
+  background: color-mix(in srgb, var(--source-fill), var(--lithic-stone4) calc(100% * var(--morph)));
+}
+.review-morph > div {
+  position: absolute; left: var(--from-x); top: var(--from-y);
+  width: calc(var(--from-right) - var(--from-x)); height: calc(var(--from-bottom) - var(--from-y));
+  display: grid; place-items: center; color: var(--source-ink);
+  font: var(--lithic-type-label-weight) var(--lithic-type-label-size)/var(--lithic-type-label-line) var(--lithic-type-label-family);
+}
+.review-morph > div > span { clip-path: inset(0 0 clamp(0%, calc(var(--morph) * 475%), 100%) 0); }
+[data-moving] [data-review="after"] .review-card { --origin-x: calc(var(--from-x) + var(--dx)); --origin-y: calc(var(--from-y) + var(--dy)); }
+[data-moving] [data-review="after"] .review-card::after { background: transparent; }
+[data-moving] [data-review="after"] .review-caption { visibility: hidden; }
+[data-moving] [data-review="after"] .review-card > * {
+  --exposed: clamp(0, calc((var(--morph) - var(--start, .53)) / .2), 1);
+  clip-path: inset(0 -4px calc(100% * (1 - var(--exposed))) -4px);
+  position: relative;
+  left: calc(var(--dx) * (var(--morph) - 1));
+  top: calc(var(--dy) * (var(--morph) - 1) + 8px * (1 - var(--exposed)));
+}
+[data-moving] [data-review="after"] .review-card dl { --start: .63; }
+[data-moving] [data-review="after"] .review-card footer { --start: .74; }
+@media (max-width: 640px) {
+  [data-compare] .review-grid { grid-template-columns: minmax(0, 1fr); width: min(100%, 420px); }
+  .comparison { grid-template-columns: 1fr; gap: var(--lithic-space-s4); }
+}

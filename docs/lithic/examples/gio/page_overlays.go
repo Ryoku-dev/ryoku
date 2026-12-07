@@ -27,6 +27,8 @@ type overlaysPage struct {
 	dialog               kit.Dialog
 	dialogCancel         kit.Plaque
 	dialogAction         kit.Plaque
+	dialogOpener         kit.Plaque
+	dialogOrigin         kit.DialogOrigin
 	confirm              kit.Confirm
 	tooltip              kit.Tooltip
 	tooltipAnchor        kit.Plaque
@@ -91,6 +93,8 @@ func newOverlaysPage() *overlaysPage {
 	page.dialog.Width = unit.Dp(tokens.SizeCatalogueDialogWidth)
 	page.dialogCancel = kit.Plaque{Kind: kit.PlaqueQuiet, Label: "Cancel"}
 	page.dialogAction = kit.Plaque{Kind: kit.PlaqueGold, Label: "Add alpine-instant"}
+	page.dialogOpener = kit.Plaque{Kind: kit.PlaqueGold, Label: "Add a machine"}
+	page.dialog.Origin = &page.dialogOrigin
 	page.confirm.Dialog.Open = true
 	page.confirm.Preview = kit.StateHover
 	page.confirm.Danger = true
@@ -255,6 +259,15 @@ func (page *overlaysPage) tooltipSpecimen(th *theme.Theme) layout.Widget {
 func (page *overlaysPage) dialogSpecimen(th *theme.Theme) layout.Widget {
 	return overlaySpecimen(th, "Dialog with the catalogue open", unit.Dp(tokens.SizeWindowMinHeight), func(gtx layout.Context) layout.Dimensions {
 		page.dialog.Open = true
+		// the control the dialog grows out of; a preview stands open over it
+		place := image.Pt(gtx.Dp(th.Sp.S4), gtx.Constraints.Max.Y-gtx.Dp(th.Sp.S4)-gtx.Dp(tokens.SizePlaqueHeight))
+		offset := op.Offset(place).Push(gtx.Ops)
+		openerContext := gtx
+		openerContext.Constraints.Min = image.Point{}
+		page.dialogOrigin.Layout(openerContext, place, gtx.Dp(th.Cut.Mid), th.R.Gold, func(gtx layout.Context) layout.Dimensions {
+			return page.dialogOpener.Layout(gtx, th)
+		})
+		offset.Pop()
 		body := func(gtx layout.Context) layout.Dimensions {
 			return vstack(gtx, th.Sp.S3,
 				kit.Text(th, th.T.Body, th.R.Fg2, "Choose a fleet image for ally."),

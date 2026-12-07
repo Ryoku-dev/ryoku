@@ -27,6 +27,7 @@ func TestActTypedRequest(t *testing.T) {
 		{"overview", []string{"overview.toggle"}, "overview-toggle", nil},
 		{"output on", []string{"output.enable", "eDP-1", "on"}, "output-enable", map[string]any{"output": "eDP-1"}},
 		{"output off", []string{"output.enable", "eDP-1", "off"}, "output-disable", map[string]any{"output": "eDP-1"}},
+		{"session quit", []string{"session.exit"}, "session-quit", map[string]any{"skip_confirmation": true}},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {

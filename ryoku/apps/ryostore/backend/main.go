@@ -22,6 +22,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"time"
 )
 
 func main() {
@@ -95,6 +96,19 @@ func writeSnapshot(data []byte) {
 	_ = atomicWrite(snapshotPath(), data, 0o644)
 }
 
+const catalogSnapshotMaxAge = 2 * time.Minute
+
+func snapshotFresh(data []byte, now time.Time) bool {
+	var snapshot struct {
+		GeneratedAt string `json:"generatedAt"`
+	}
+	if json.Unmarshal(data, &snapshot) != nil {
+		return false
+	}
+	generated, err := time.Parse(time.RFC3339, snapshot.GeneratedAt)
+	return err == nil && !generated.After(now) && now.Sub(generated) < catalogSnapshotMaxAge
+}
+
 func runCatalog(w io.Writer, provs []Provider, args []string) error {
 	refresh := false
 	category := ""
@@ -143,7 +157,13 @@ func runCatalog(w io.Writer, provs []Provider, args []string) error {
 		// which products run here, and after a compositor switch that answer is
 		// the old one.
 		// the tier advice is per machine too, so a memory or GPU change rebuilds it
-		if data, err := os.ReadFile(snapshot); err == nil && len(data) > 0 && !snapshotOffline(data) && !snapshotCategoryFailed(data) && !snapshotForeignWindowManager(data) && !snapshotMachineChanged(data) && !snapshotProviderMismatch(data, provs) && !snapshotFlatpakRemoteMismatch(data, provs) {
+		if data, err := os.ReadFile(snapshot); err == nil && len(data) > 0 && snapshotFresh(data, time.Now()) && !snapshotOffline(data) && !snapshotCategoryFailed(data) && !snapshotForeignWindowManager(data) && !snapshotMachineChanged(data) && !snapshotProviderMismatch(data, provs) && !snapshotFlatpakRemoteMismatch(data, provs) {
+			var cat Catalog
+			if json.Unmarshal(data, &cat) == nil {
+				if encoded, err := encodeSnapshot(cat); err == nil {
+					data = encoded
+				}
+			}
 			_, err := w.Write(data)
 			return err
 		}
@@ -305,7 +325,7 @@ func snapshotMachineChanged(data []byte) bool {
 
 // runWarm is the detached background asset populator the store launches after a
 // catalogue load: it pulls every preview and screenshot in the current snapshot
-// into the cache and rewrites the snapshot to local file:// paths, so the next
+// into the cache without rewriting the catalogue snapshot, so the next
 // open renders entirely from disk with no network image loads. Single-flight (a
 // non-blocking lock) and idempotent, so repeated launches converge without
 // duplicate downloads.
@@ -327,14 +347,12 @@ func runWarm(_ []string) error {
 	ctx, cancel := context.WithTimeout(context.Background(), warmBudget)
 	defer cancel()
 	warmAssets(ctx, assetHTTPClient(), cat.Items)
-	out, err := json.Marshal(cat)
-	if err != nil {
-		return err
-	}
-	return atomicWrite(snapshot, append(out, '\n'), 0o644)
+	// The snapshot may have been refreshed while artwork was downloading.
+	// Only populate the asset cache; runCatalog resolves cached URLs on read.
+	return nil
 }
 
-// runCheck probes the live registries (no asset downloads, no snapshot rewrite)
+// runCheck probes the live registries (no asset downloads)
 // and reports whether the catalogue has advanced past the last acknowledged
 // revision, so the store lights its refresh dot only on a real ryostore
 // change. It never writes the seen revision: only viewing the fresh catalogue

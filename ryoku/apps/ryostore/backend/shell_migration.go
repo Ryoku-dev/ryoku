@@ -46,6 +46,44 @@ func migrateLegacyShellProducts(ctx context.Context, cache *Cache) error {
 	return errors.Join(problems...)
 }
 
+// migrateRequestedLegacyShell handles only the item the user chose to update.
+func migrateRequestedLegacyShell(ctx context.Context, cache *Cache, entry ProductEntry, parts []string) error {
+	unlock, err := lockTree(filepath.Join(storeStateDir(), "legacy-shells"))
+	if err != nil {
+		return err
+	}
+	defer unlock()
+	receipt, err := readReceipt("barstyles", entry.ID)
+	if os.IsNotExist(err) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	oldDestination, _, err := productDestination("barstyles", receipt.ID)
+	if err != nil {
+		return err
+	}
+	matches, err := shellMigrationMatchesReceipt(oldDestination, receipt)
+	if err != nil {
+		return err
+	}
+	if !matches {
+		return fmt.Errorf("installed files differ from their receipt; left in place")
+	}
+	// Preserve the old bar when a specific component is requested. Use the
+	// normal gated transaction rather than the startup migration's pause bypass.
+	if len(parts) > 0 {
+		if _, offered := entry.Parts[partBar]; offered {
+			parts = append(append([]string(nil), parts...), partBar)
+		}
+	}
+	if err := installProductParts(ctx, cache, "subshells", entry, parts); err != nil {
+		return err
+	}
+	return removeLegacyShellInstall(receipt, oldDestination)
+}
+
 // legacyShellReceipts includes loose and packed installs in the retired folder.
 func legacyShellReceipts() ([]Receipt, error) {
 	entries, err := os.ReadDir(filepath.Join(storeStateDir(), "barstyles"))

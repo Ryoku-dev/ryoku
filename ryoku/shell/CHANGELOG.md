@@ -3,6 +3,21 @@
 ## Unreleased
 - **Oni helps with text, images and the screen.** Ask about the machine from
   Alt+Space and review commands before they run.
+- **Ryogami opens and closes like liquid.** The bar drips out of the top edge
+  and drains back into it, the cards bloom in and out, and drawers and search
+  unfold from their buttons with their words uncovered at full contrast.
+- **Ryogami's bar and settings are smaller.** The UI scale defaults to 1.0 and a
+  1.2 carried over from older configs resets once; Picker › UI scale still sets it.
+- **Applying a wallpaper from Discover closes Ryogami.**
+- **The wallpaper-changed notification is off by default.** Turn it on in
+  Ryogami's settings under Startup and notifications.
+- **Ryogami's bar sits below the shell bar.** The picker now keeps clear of
+  space other bars reserve instead of drawing over them.
+- **A wallpaper's name is part of its card.** The name strip and badges lift on
+  hover, bloom in and out and roll in with the card, cut to its corners; the
+  in-use wallpaper shows an Applied badge instead of a side bar.
+- **Workshop scene names sit on their cards.** Scenes without a preview are no
+  longer drawn oversized when page wobble is on.
 - **Voice commands.** Hold Alt+Ctrl, speak and release to send a request to
   your selected Oni harness. Answers appear along the bottom of the screen.
 - **One right-click menu for the desktop and its widgets.** Bare wallpaper,

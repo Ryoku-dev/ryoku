@@ -33,30 +33,17 @@ Item {
         name: "Working"
         when: windowShown
 
-        function flakesOf(item, out) {
-            const kids = item.children || [];
-            for (let i = 0; i < kids.length; ++i) {
-                if (kids[i].fillFraction !== undefined && kids[i].outlineWidth !== undefined)
-                    out.push(kids[i]);
-                else
-                    flakesOf(kids[i], out);
-            }
-            return out;
-        }
-
-        function test_theFlakesDrawInsideTheSpinnersBox() {
-            const flakes = flakesOf(spinner, []);
-            verify(flakes.length > 0, "the spinner draws its flakes");
-            let left = Infinity, right = -Infinity;
-            for (const flake of flakes) {
-                // a flake's slanted bar runs from (width - height) to height along its own x
-                const from = flake.mapToItem(spinner, Math.min(0, flake.width - flake.height), 0).x;
-                const to = flake.mapToItem(spinner, Math.max(flake.width, flake.height), 0).x;
-                left = Math.min(left, from);
-                right = Math.max(right, to);
-            }
-            verify(left >= -0.5, "the band starts inside the spinner, at " + left);
-            verify(right <= spinner.width + 0.5, "the band ends inside the spinner, at " + right + " of " + spinner.width);
+        function test_theSealTurnsOnlyWhileWorkIsLive() {
+            if (Lithic.reduceMotion)
+                skip("reduced motion holds a still seal");
+            const before = spinner._phase;
+            wait(120);
+            verify(spinner._phase !== before, "the seal turns while the work is live");
+            spinner.active = false;
+            const stopped = spinner._phase;
+            wait(120);
+            compare(spinner._phase, stopped, "the seal stands still once the work ends");
+            spinner.active = true;
         }
 
         function test_aBusyPlaqueKeepsItsWidth() {

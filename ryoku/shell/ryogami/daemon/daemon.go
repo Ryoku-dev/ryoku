@@ -168,6 +168,7 @@ func runDaemon() error {
 	d.workshop = newWorkshopLib(d)
 	d.migrateLegacyConfig()
 	d.migratePickerState()
+	d.migrateUIScale()
 	cfg = d.config()
 	// Temps from transcodes a previous daemon lost mid-run would leak forever.
 	// Sweep synchronously, before any watcher, restore or rescan can start a

@@ -3,6 +3,7 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import Ryoku.Ui.Singletons
 
+// Workshop scenes rarely carry a good preview, so every drawn card shows its name.
 Item {
     id: root
 
@@ -12,11 +13,11 @@ Item {
     property int modelRevision: 0
 
     function entryAt(row, revision) {
-        return root.state.view.get(row)
+        return row >= 0 && row < root.state.view.count ? root.state.view.get(row) : ({})
     }
 
-    function rectAt(row, currentRect, stageRect, scrollPosition, fieldWidth, fieldHeight) {
-        return root.field.rectOf(row)
+    function drawnAt(index, revision) {
+        return root.field.drawnAt(index)
     }
 
     clip: true
@@ -32,71 +33,29 @@ Item {
     }
 
     Repeater {
-        model: root.active ? root.state.view.count : 0
+        model: root.active ? root.field.drawnCount : 0
 
-        delegate: Item {
-            id: cardLabel
+        delegate: CardOverlay {
+            id: card
             required property int index
-            readonly property var entry: root.entryAt(cardLabel.index, root.modelRevision)
-            readonly property rect cardRect: root.rectAt(cardLabel.index,
-                root.field.currentRect, root.field.stageRect, root.field.scrollPosition,
-                root.field.width, root.field.height)
-            readonly property bool missingPreview: !cardLabel.entry.thumb
+            readonly property var drawn: root.drawnAt(card.index, root.field.drawnRevision)
+            readonly property int row: card.drawn.row !== undefined ? card.drawn.row : -1
+            readonly property var entry: root.entryAt(card.row, root.modelRevision)
 
-            x: cardRect.x
-            y: cardRect.y
-            width: cardRect.width
-            height: cardRect.height
-            visible: root.active && width > 4 && height > 4
-                && x + width > 0 && y + height > 0 && x < root.width && y < root.height
-            clip: true
+            width: root.width
+            height: root.height
+            visible: card.row >= 0
+            opacity: card.drawn.opacity !== undefined ? card.drawn.opacity : 0
+            cardRect: card.drawn.rect !== undefined ? card.drawn.rect : Qt.rect(0, 0, 0, 0)
+            shear: card.drawn.shear !== undefined ? card.drawn.shear : Qt.point(0, 0)
+            radii: card.drawn.radii !== undefined ? card.drawn.radii : Qt.vector4d(0, 0, 0, 0)
+            reveal: card.drawn.reveal !== undefined ? card.drawn.reveal : 1
+            title: card.entry.name || card.entry.key || ""
 
-            Rectangle {
-                anchors.left: parent.left
-                anchors.right: parent.right
-                anchors.bottom: parent.bottom
-                height: Math.min(parent.height, titleText.implicitHeight + 12 * Theme.scale)
-                visible: parent.width > 36 * Theme.scale && parent.height > 22 * Theme.scale
-                color: Theme.withAlpha(Theme.background, 0.68)
-
-                Text {
-                    id: titleText
-                    anchors.left: parent.left
-                    anchors.right: parent.right
-                    anchors.verticalCenter: parent.verticalCenter
-                    anchors.leftMargin: 10 * Theme.scale
-                    anchors.rightMargin: 10 * Theme.scale
-                    text: cardLabel.entry.name || cardLabel.entry.key || ""
-                    elide: Text.ElideRight
-                    font.family: Theme.sans
-                    font.weight: Font.DemiBold
-                    font.pixelSize: Theme.fontBody
-                    color: Theme.surfaceText
-                    renderType: Text.NativeRendering
-                }
-            }
-
-            Rectangle {
+            CardChip {
                 anchors.centerIn: parent
-                visible: cardLabel.missingPreview
-                    && parent.width > 80 * Theme.scale && parent.height > 52 * Theme.scale
-                radius: Theme.radius
-                color: Theme.withAlpha(Theme.background, 0.58)
-                border.width: 1
-                border.color: Theme.withAlpha(Theme.outline, 0.38)
-                implicitWidth: noPreviewText.implicitWidth + 14 * Theme.scale
-                implicitHeight: noPreviewText.implicitHeight + 8 * Theme.scale
-
-                Text {
-                    id: noPreviewText
-                    anchors.centerIn: parent
-                    text: I18n.tr("No preview")
-                    font.family: Theme.sans
-                    font.weight: Font.Medium
-                    font.pixelSize: Theme.fontFine
-                    color: Theme.withAlpha(Theme.surfaceText, 0.86)
-                    renderType: Text.NativeRendering
-                }
+                visible: !card.entry.thumb && card.innerW > 80 * Theme.scale && card.innerH > 52 * Theme.scale
+                text: I18n.tr("No preview")
             }
         }
     }

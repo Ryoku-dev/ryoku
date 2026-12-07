@@ -192,10 +192,7 @@ with the thing ([design.md](lithic/design.md#5-shape-the-cut-scale)):
 | 3 | tokens |
 | 4 and 2 | the toggle track and its knob |
 | 5 | a segment inside its track |
-| 6 | tree rows, icon buttons, search hits, small plaques |
-| 7 | plaques, fields, section slabs, the page pane's foot, the peek card |
-| 8 | menus, popovers, notices |
-| 16 | the page pane's top corners, dialogs, the binder |
+| 8 | standard surface cut: rows, buttons, fields, slabs, panes, menus, dialogs and the binder |
 | 22 and 14 | the system card and its face |
 
 - **Hairlines are 1 px `vein`,** drawn inside the outline. Setting rows are 13
@@ -252,7 +249,7 @@ sections of rows.*
   the Activity map, a contribution graph of the machine's uptime; at the foot
   `09 UPDATES`. Resting on a line shows a peek card with its live summary
   (`components/nav/`).
-- **Page pane** on the same paper, cut 16 at the top and 7 at the foot, with the
+- **Page pane** on the same paper, with an 8 px resting chamfer, with the
   masthead over the page, the stage, and the colophon (motto and the page id as
   a Code 39 barcode). A page that fits leaves its foot to the **folio**, its
   number set huge and faint (`components/sheet/Folio.qml`).
@@ -283,7 +280,7 @@ beside the dithered figure or the system card. Overview screens present data
 with graphs this way: a value, a chart, and its proof
 ([components.md](lithic/components.md)).
 
-**Overlays:** a dialog is a `stone4` plane cut 16 on the scrim, 520 wide, title
+**Overlays:** a dialog is a `stone4` plane cut 8 on the scrim, 520 wide by default, title
 in `sentence`, closing on Escape or a press outside; a destructive confirm has a
 quiet Cancel and a `danger` action, may ask for a name to be typed, and may
 count down and revert by itself (`confirm()` in `Hub.qml`, drawn by the
@@ -299,14 +296,33 @@ It follows the desktop's four styles and palette live.
 
 ## Motion
 
-Detail: [motion.md](lithic/motion.md). Motion must feel smooth at high refresh
-(165 Hz); nothing may read as 30 frames a second.
+Detail: [motion.md](lithic/motion.md#choosing-motion). Use Material 3's
+distinction between a change of ink and a change of shape or position.
+Keep the frame still for routine feedback and check pacing on the display,
+not just the timing in code.
+
+For an anchored dialog, grow one surface out of the opener, reveal the words
+at full contrast inside it, and reverse the same motion on close. In a
+contiguous list, one highlight stretches between selections without moving
+the rows. Both settle into the style's cut and snap under reduced motion.
+See [the spatial motion patterns](lithic/motion.md#anchored-dialogs-and-liquid-selection).
+The same interaction rules apply in QML, Gio and Wails. See the
+[implementation and verification workflow](lithic/working.md#workflow).
+
+For notices, pickers, drawers and value controls, move the smallest surface
+that explains the interaction. Let a drawer travel from its owning edge
+and a picker unfold from its trigger. During a drag, the value follows the
+pointer directly; only the handle settles. The [side-by-side motion
+study](lithic/examples/sheets/overlay-motion.html) shows all four patterns:
+drawer, dropdown, anchored dialog and list selection. The moving silhouette
+can soften around a short diagonal face, then returns to its normal cut at
+rest. See [the cut in motion](lithic/motion.md#the-cut-in-motion).
 
 **Curves.** OutCubic is the Hub's working curve; Lithic's components use the
 chisel curve (`Lithic.curve`). The tree chevron (overshoot 1.6) and the section
 node (overshoot 2) use OutBack (`NavRow.qml`, `NavOutline.qml`). Pointer-follow
-uses `Chase` (`components/Chase.qml`): a frame-rate independent approach that
-never overshoots and looks the same at 60 and 165 Hz. No springs.
+uses `Chase` (`components/Chase.qml`), a frame-rate independent approach
+without overshoot. The Hub does not put a spring on the pointer.
 
 **Durations** (`Tone.qml`; all pass through `Lithic.duration`, so they are zero
 under reduced motion):
@@ -536,7 +552,7 @@ below are what each surface becomes.
 - **Lock screen and greeter.** A lock skin is a whole look of its own and
   installs from RyoStore (`ryoku/lockscreen/qylock/`). Ryoku's own skin takes
   this language: the clock and date set as Home sets its clock, the name in the
-  `name` role, one password field cut 7, the error as a `jasper` sentence, the
+  `name` role, one cut password field, the error as a `jasper` sentence, the
   desktop's style and colours, and no loop at rest.
 - **Apps.** Hyakki (`ryoku/hyakki/cmd/hyakki-app`) and Ryotunes draw with the
   Lithic Go library (`docs/lithic/library/go`); Ryotunes keeps its music-first

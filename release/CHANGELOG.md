@@ -12,6 +12,9 @@
   could not depend on them. Both now build in [ryoku] from pinned upstream
   commits (umbriel `a5acdbc91027`, portal `12a0bdca2`), `pkgrel` 2 superseding
   the CachyOS -1 build on a CachyOS box.
+- **Ryostore replaces the old graphical marketplace.** Arch, Fedora and Void
+  desktop updates include the standalone store, its catalogue, artwork and
+  content installer. The store can receive tested updates independently.
 - **Title bars and the other Hyprland plugins publish again on Hyprland
   0.57 (#1014).** Upstream's hyprpm.toml has no 0.57 pin, so
   `ryoku-hypr-plugins` built hyprland-plugins HEAD, which already targets

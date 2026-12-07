@@ -140,6 +140,7 @@ libxcb	libxcb	desktop
 libxcursor	libXcursor	desktop	Existing desktop runtime dependency.
 libxfixes	libXfixes	desktop	Existing desktop runtime dependency.
 libxkbcommon	libxkbcommon	desktop	
+libxkbcommon-x11	libxkbcommon-x11	desktop	
 libyuv	libyuv	desktop	
 limine	-	system	Fedora boots Ryoku through GRUB, not Limine.
 limine-mkinitcpio-hook	-	system	Fedora uses GRUB and dracut, not mkinitcpio hooks.

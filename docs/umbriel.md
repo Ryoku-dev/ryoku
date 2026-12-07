@@ -67,7 +67,7 @@ the generated `rebinds.toml` so a change in Settings reaches the compositor.
 - every row is bound or carries a human reason why Umbriel cannot honour it
 - a rebind in Settings changes the compositor binding after apply
 - the input settings page round-trips a change through the live session
-- the `msg` action dialect has a pinning test, because a wrong action name
+- the typed action request has a pinning test, because a wrong action name
   fails silently on a live compositor
 
 **Where it is:** the legend, chord layout, 15 Mouse, Touchpad and Pointer rows,

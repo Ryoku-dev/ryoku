@@ -1,5 +1,6 @@
 import tokens from './tokens.js';
 import {register} from './core.js';
+import {blade, bladeAt, liquidMark, reducedMotion, timeline} from './spatial.js';
 
 const rowLists = new WeakMap();
 const boundLists = new WeakSet();
@@ -87,6 +88,7 @@ function updateSelection(state, initial = false) {
   slab.hidden = false;
   slab.style.setProperty('--l-selection-offset', `${offset}px`);
   slab.style.setProperty('--l-selection-height', `${rowRect.height}px`);
+  state.mark.place({x: 0, y: offset, width: items.clientWidth, height: rowRect.height}, selected, {animate: !initial});
   updateThumb(state);
 
   if (!initial) list.dataset.lSelectionReady = 'true';
@@ -204,7 +206,7 @@ function setupRowList(list) {
   list.setAttribute('role', 'listbox');
   if (!list.hasAttribute('tabindex')) list.tabIndex = 0;
 
-  const state = {list, items, slab, thumb, resizeObserver: null};
+  const state = {list, items, slab, thumb, resizeObserver: null, mark: liquidMark(slab, {cut: tokens.cut.small})};
   const Resize = documentRoot.defaultView?.ResizeObserver;
   if (Resize) {
     state.resizeObserver = new Resize(() => updateSelection(state));
@@ -275,17 +277,11 @@ function lifecycleActive(element) {
 
 function syncActivity(element) {
   element.dataset.lActive = String(lifecycleActive(element));
-  if (element.classList.contains('l-working') && !element.querySelector('.l-working__flake')) {
-    const count = Math.round(tokens.size.workingFlakeCount);
-    for (let index = 0; index < count; index += 1) {
-      const flake = element.ownerDocument.createElement('span');
-      flake.className = 'l-working__flake';
-      flake.setAttribute('aria-hidden', 'true');
-      element.append(flake);
-    }
-  }
 }
 
+const blades = new WeakMap();
+
+// the sel blade eases to each new value while its front shoulders flex once; a reset lands at once
 function syncBladeProgress(element) {
   syncActivity(element);
   if (element.getAttribute('data-indeterminate') === 'true') return;
@@ -294,6 +290,37 @@ function syncBladeProgress(element) {
   const now = Number(element.getAttribute('aria-valuenow') ?? min);
   const fraction = Math.min(1, Math.max(0, (now - min) / Math.max(Number.EPSILON, max - min)));
   element.style.setProperty('--l-fraction', String(fraction));
+  const state = blades.get(element);
+  if (!state) {
+    blades.set(element, {shown: fraction, to: fraction, run: null});
+    return;
+  }
+  if (fraction === state.to) return;
+  const from = state.run?.running ? state.shown : state.to;
+  state.run?.stop();
+  state.to = fraction;
+  const settle = () => {
+    state.run = null;
+    state.shown = fraction;
+    element.style.removeProperty('--l-blade-shown');
+    element.style.removeProperty('--l-blade-shape');
+  };
+  if (fraction === 0 || reducedMotion(element) || !element.offsetWidth) {
+    settle();
+    return;
+  }
+  state.run = timeline(element, {
+    id: 'lithic-blade',
+    duration: tokens.motion.bladeFlex,
+    frame: t => {
+      const step = bladeAt(from, fraction, t);
+      const width = step.value * element.clientWidth;
+      state.shown = step.value;
+      element.style.setProperty('--l-blade-shown', String(step.value));
+      if (width >= 0.5) element.style.setProperty('--l-blade-shape', `path("${blade(width, element.clientHeight, step.flex)}")`);
+    },
+    done: settle,
+  });
 }
 
 function syncBladeMeter(element) {

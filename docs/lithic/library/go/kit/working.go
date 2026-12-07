@@ -2,25 +2,40 @@ package kit
 
 import (
 	"image"
-	"time"
+	"image/color"
+	"math"
 
 	"gioui.org/f32"
 	"gioui.org/layout"
 	"gioui.org/op"
-	"gioui.org/op/clip"
-	"gioui.org/op/paint"
 	"gioui.org/unit"
 
 	"github.com/ryoku-dev/ryoku/docs/lithic/library/go/anim"
 	"github.com/ryoku-dev/ryoku/docs/lithic/library/go/palette"
+	"github.com/ryoku-dev/ryoku/docs/lithic/library/go/spatial"
 	"github.com/ryoku-dev/ryoku/docs/lithic/library/go/theme"
 	"github.com/ryoku-dev/ryoku/docs/lithic/library/go/tokens"
 )
 
-// Working is the three-flake active work mark.
+// Working is the waiting seal: a chamfered seal that turns while a lobe wraps
+// inside it, one loop per tokens.MotionSeal. It stands still when inactive and
+// under reduced motion.
 type Working struct {
 	Active bool
 	Size   unit.Dp
+	// Ink is the lobe and Body the seal; zero means sel on field. A plaque
+	// passes its own ink and that ink's hover wash.
+	Ink, Body color.NRGBA
+}
+
+// workingInks returns a plaque's seal inks: its ink for the lobe, the ink's
+// hover wash over the plaque's fill for the body
+func workingInks(th *theme.Theme, ink, fill color.NRGBA) (lobe, body color.NRGBA) {
+	under := fill
+	if under.A < 255 {
+		under = th.R.Ground
+	}
+	return ink, palette.SRGBAlpha(ink, under, tokens.AlphaHoverInk)
 }
 
 // Layout requests frames only while Active.
@@ -30,55 +45,25 @@ func (working Working) Layout(gtx layout.Context, th *theme.Theme) layout.Dimens
 		size = tokens.SizeIconPlaqueIcon
 	}
 	pixels := max(1, gtx.Dp(size))
-	flakeWidth := max(2, int(float32(pixels)*float32(tokens.SizeWorkingFlakeWidthRatio)))
-	flakeHeight := max(2, int(float32(pixels)*float32(tokens.SizeWorkingFlakeHeightRatio)))
-	gap := max(1, int(float32(pixels)*float32(tokens.SizeWorkingFlakeGapRatio)))
-	totalWidth := flakeWidth*tokens.SizeWorkingFlakeCount + gap*(tokens.SizeWorkingFlakeCount-1)
-	x := (pixels - totalWidth) / 2
-	y := (pixels - flakeHeight) / 2
-	phase := float32(0)
-	activeIndex := -1
-	activeFraction := float32(0)
-	reduced := working.Active && anim.Reduced()
-	if working.Active && !reduced {
-		if th.Motion.Working > 0 {
-			// one clock for every visible mark; the small flakes need twelve steps per cycle, not display-rate frames
-			const step = 75 * time.Millisecond
-			tick := gtx.Now.Truncate(step)
-			gtx.Execute(op.InvalidateCmd{At: tick.Add(step)})
-			phase = float32(tick.UnixNano()%int64(th.Motion.Working)) / float32(th.Motion.Working)
-		}
-		phase += 1 / (2 * float32(tokens.SizeWorkingFlakeCount))
-		if phase >= 1 {
-			phase--
-		}
-		scaled := phase * float32(tokens.SizeWorkingFlakeCount)
-		activeIndex = int(scaled)
-		activeFraction = scaled - float32(activeIndex)
+	ink, body := working.Ink, working.Body
+	if ink.A == 0 {
+		ink = th.R.Sel
 	}
-	for index := range tokens.SizeWorkingFlakeCount {
-		rectangle := image.Rect(x+index*(flakeWidth+gap), y, x+index*(flakeWidth+gap)+flakeWidth, y+flakeHeight)
-		cut := min(rectangle.Dx()/2, rectangle.Dy()/2)
-		points := [...]f32.Point{
-			f32.Pt(float32(rectangle.Min.X+cut), float32(rectangle.Min.Y)),
-			f32.Pt(float32(rectangle.Max.X), float32(rectangle.Min.Y)),
-			f32.Pt(float32(rectangle.Max.X-cut), float32(rectangle.Max.Y)),
-			f32.Pt(float32(rectangle.Min.X), float32(rectangle.Max.Y)),
-		}
-		path := pathFromPoints(gtx.Ops, points[:])
-		shape := clip.Outline{Path: path}.Op()
-		paint.FillShape(gtx.Ops, palette.SRGBAlpha(th.R.Vein, th.R.Ground, tokens.AlphaWorkingBase), shape)
-		fraction := float32(0)
-		if reduced {
-			fraction = 1
-		} else if index == activeIndex {
-			fraction = activeFraction
-		}
-		if fraction > 0 {
-			fill := clip.Rect(image.Rect(rectangle.Min.X, rectangle.Min.Y, rectangle.Min.X+int(float32(rectangle.Dx())*fraction+.5), rectangle.Max.Y)).Push(gtx.Ops)
-			paint.FillShape(gtx.Ops, th.R.Lapis, shape)
-			fill.Pop()
-		}
+	if body.A == 0 {
+		body = th.R.Field
 	}
+	ink, body = disabledInk(gtx, th, ink), disabledInk(gtx, th, body)
+	seal := spatial.StillSeal(float64(pixels))
+	if working.Active && !anim.Reduced() && tokens.MotionSeal > 0 {
+		period := int64(tokens.MotionSeal)
+		phase := float64(gtx.Now.UnixNano()%period) / float64(period)
+		seal = spatial.SealAt(phase, float64(pixels))
+		gtx.Execute(op.InvalidateCmd{})
+	}
+	centre := f32.Pt(float32(pixels)/2, float32(pixels)/2)
+	turn := op.Affine(f32.Affine2D{}.Rotate(centre, float32(seal.Turn*math.Pi/180))).Push(gtx.Ops)
+	fillSpatial(gtx.Ops, seal.Outline, f32.Point{}, body)
+	fillSpatial(gtx.Ops, seal.Lobe, f32.Point{}, ink)
+	turn.Pop()
 	return layout.Dimensions{Size: gtx.Constraints.Constrain(image.Pt(pixels, pixels))}
 }
