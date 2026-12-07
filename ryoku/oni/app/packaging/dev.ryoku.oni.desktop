@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Oni
+Comment=Connect your harnesses, models and keys to the desktop
+Exec=ryoni-app
+Icon=dev.ryoku.oni
+Terminal=false
+StartupWMClass=dev.ryoku.oni
+Categories=Utility;
+Keywords=assistant;harness;keys;variables;logins;models;
