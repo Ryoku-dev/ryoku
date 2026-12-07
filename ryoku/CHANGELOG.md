@@ -1,6 +1,8 @@
 # Changelog: ryoku/
 
 ## Unreleased
+- **Ryostore installs with its bundled customisations.** Checkout deployments
+  keep the executable and content together in the selected user data directory.
 - **The overview keybind works on Umbriel.** The provider sent actions over
   Umbriel's socket in a retired `msg` form, which the compositor rejected, so
   Super+Tab opened nothing. It now sends the typed `action` request Umbriel

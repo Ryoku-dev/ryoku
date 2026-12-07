@@ -55,9 +55,12 @@ prepare_prebuilt() {
       fake_binary "$dir/ryoku-hub"
       ;;
     ryoku-desktop)
-      for helper in ryomarket ryomarket-portable ryomarket-nix; do
-        fake_binary "$dir/$helper"
+      for helper in ryomarket ryomarket-portable ryomarket-nix ryostore-content; do
+        fake_binary "$dir/ryostore-stage/bin/$helper"
       done
+      mkdir -p "$dir/ryostore-stage/share/ryostore/subshells" "$dir/ryostore-stage/share/applications"
+      printf '{"subshells":[]}\n' > "$dir/ryostore-stage/share/ryostore/subshells/registry.json"
+      sed 's/^Name=.*/Name=Ryostore/' "$root/ryoku/apps/ryostore/ryostore.desktop" > "$dir/ryostore-stage/share/applications/ryostore.desktop"
       shopt -s nullglob
       for appdir in "$root"/ryoku/apps/*/; do
         if [[ -f ${appdir}CMakeLists.txt ]]; then

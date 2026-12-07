@@ -732,12 +732,15 @@ piece_end
 install -m755 "$here/../apps/ryostore/backend/ryostore" "$bindir/ryostore"
 say "installed $bindir/ryostore"
 
-piece ryomarket "RyoMarket, the store app"
-market="$here/../apps/ryostore/market"
-mkdir -p "$market/build"
-for market_bin in ryomarket ryomarket-portable ryomarket-nix; do
-  GOPROXY=off build_go "$market" "build/$market_bin" "./cmd/$market_bin" -mod=vendor
-  install -m755 "$market/build/$market_bin" "$bindir/$market_bin"
+piece ryomarket "Ryostore, the store app"
+store_build="${XDG_CACHE_HOME:-$HOME/.cache}/ryoku/ryostore-build"
+"$repo_root/release/packages/ryoku-desktop/ryostore-source.sh" build "$store_build" "$repo_root/.ryostore-source"
+store_home="${XDG_DATA_HOME:-$HOME/.local/share}/ryostore"
+install -d "$store_home/bin" "$store_home/share/ryostore"
+cp -a "$store_build/stage/share/ryostore/." "$store_home/share/ryostore/"
+for market_bin in ryomarket ryomarket-portable ryomarket-nix ryostore-content; do
+  install -m755 "$store_build/stage/bin/$market_bin" "$store_home/bin/$market_bin"
+  ln -sfn "$store_home/bin/$market_bin" "$bindir/$market_bin"
 done
 piece_end
 
@@ -1161,6 +1164,9 @@ for appdir in "$here"/../apps/*/; do
   install -Dm644 "$icon" "$appshare/icons/hicolor/scalable/apps/$appname.svg"
   say "installed app $appname"
 done
+install -Dm644 "$store_build/stage/share/applications/ryostore.desktop" "$appshare/applications/ryostore.desktop"
+install -Dm644 "$store_build/stage/share/icons/hicolor/scalable/apps/dev.ryoku.Ryomarket.svg" "$appshare/icons/hicolor/scalable/apps/dev.ryoku.Ryomarket.svg"
+
 
 # Ryoku Hub (hub/): the surface is deployed above; ship a launcher entry so it
 # shows in the app launcher search too, next to the Super+comma keybind. Card

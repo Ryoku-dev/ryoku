@@ -200,16 +200,33 @@ else
 	git -C "$ROOT" archive --format=tar.gz --prefix="ryoku-$VERSION/" -o "$archive" HEAD
 fi
 archive_sha=$(sha256sum "$archive" | awk '{print $1}')
+desktop_archive=$archive
+desktop_sha=$archive_sha
+if [[ -n ${selected[ryoku-desktop]:-} ]]; then
+  desktop_source=$(mktemp -d "$WORK/source/desktop-XXXXXX")
+  tar -xzf "$archive" -C "$desktop_source"
+  "$ROOT/release/packages/ryoku-desktop/ryostore-source.sh" prepare "$desktop_source/ryoku-$VERSION/.ryostore-source"
+  desktop_archive="$WORK/source/desktop-ryoku-$VERSION.tar.gz"
+  tar --sort=name --mtime=@0 --owner=0 --group=0 --numeric-owner -C "$desktop_source" -cf - "ryoku-$VERSION" | gzip -n > "$desktop_archive"
+  rm -rf "$desktop_source"
+  desktop_sha=$(sha256sum "$desktop_archive" | awk '{print $1}')
+fi
 # Remove obsolete monorepo archives before they consume hundreds of megabytes.
-for stale in "$WORK"/source/ryoku-*.tar.gz; do
-	[[ -e $stale && $stale != "$archive" ]] && rm -f "$stale"
+for stale in "$WORK"/source/ryoku-*.tar.gz "$WORK"/source/desktop-ryoku-*.tar.gz; do
+	[[ -e $stale && $stale != "$archive" && $stale != "$desktop_archive" ]] && rm -f "$stale"
 done
 
 for pkg in "${all_packages[@]}"; do
 	template=${template_for[$pkg]}
 	if grep -qF 'https://repo.ryoku.dev/sources/ryoku-${version}.tar.gz' "$template"; then
+        pkg_archive=$archive
+        pkg_sha=$archive_sha
+        if [[ $pkg == ryoku-desktop ]]; then
+          pkg_archive=$desktop_archive
+          pkg_sha=$desktop_sha
+        fi
 		stamped=$VP/srcpkgs/$pkg/template
-		awk -v version="$VERSION" -v checksum="$archive_sha" -v reverts="$REVERTS" '
+		awk -v version="$VERSION" -v checksum="$pkg_sha" -v reverts="$REVERTS" '
 			!version_done && /^version=/ { print "version=" version; version_done=1; next }
 			!checksum_done && /^checksum=/ { print "checksum=" checksum; checksum_done=1; next }
 			!revision_done && /^revision=/ {
@@ -230,8 +247,8 @@ for pkg in "${all_packages[@]}"; do
 			[[ -e $stale && $stale != "$cache" ]] && rm -rf "$stale"
 		done
 		mkdir -p "$cache"
-		ln -f "$archive" "$cache/ryoku-$VERSION.tar.gz" 2>/dev/null \
-			|| cp "$archive" "$cache/ryoku-$VERSION.tar.gz"
+		ln -f "$pkg_archive" "$cache/ryoku-$VERSION.tar.gz" 2>/dev/null \
+			|| cp "$pkg_archive" "$cache/ryoku-$VERSION.tar.gz"
 	fi
 done
 

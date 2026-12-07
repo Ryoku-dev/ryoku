@@ -6,7 +6,8 @@ archs="x86_64"
 hostmakedepends="go cmake ninja pkg-config qt6-base qt6-declarative-devel"
 makedepends="gtk+3-devel libwebkit2gtk41-devel qt6-base-devel qt6-declarative-devel
  wayland-devel libxkbcommon-devel libX11-devel libxcb-devel libXcursor-devel libXfixes-devel
- libglvnd-devel Vulkan-Headers"
+ libglvnd-devel Vulkan-Headers libffi-devel"
+hostmakedepends+=" python3"
 depends="
  ryoku-shell>=${version}
  ryoku-hub>=${version}
@@ -20,6 +21,7 @@ depends="
  xorg-server-xwayland
  wayland
  libxkbcommon
+ libxkbcommon-x11
  libX11
  libxcb
  libXcursor

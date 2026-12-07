@@ -16,6 +16,7 @@
 # makepkg + fakeroot + a C++20 gcc.
 base-devel
 git
+curl
 
 # Language toolchains. go and cmake/ninja build the monorepo components; rust
 # (cargo) builds hyprland-preview-share-picker and asusctl; asusctl also
@@ -71,6 +72,8 @@ libx11
 libxcb
 libxcursor
 libxfixes
+libffi
+python
 wayland
 wayland-protocols
 ffmpeg
