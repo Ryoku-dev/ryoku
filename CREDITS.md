@@ -489,6 +489,41 @@ The tags each item carries today are given after its licence.
   companion is built as a plugin for them at install time.
 - **Ryoku Browser theme extension**, `ryoku/browser/`. Its Material colour role to
   Firefox colour mapping is ported from caelestia-firefox.
+- **Ryoni**, `ryoku/oni/app`, GPL-3.0. The chat, agents and teams window with Oni
+  inside it, built on Gio. The full notices ship with it as
+  `THIRD-PARTY-NOTICES`. It carries:
+  - **Prowl**, https://github.com/neur0map/prowl, MIT, by neur0map. The code index
+    Oni's Knowledge page drives, and the provider catalogue Ryoni follows.
+  - **Hermes Agent** (https://github.com/NousResearch/hermes-agent, MIT, Nous
+    Research), **OpenClaw** (https://github.com/openclaw/openclaw, MIT, the
+    OpenClaw Foundation), **Hindsight** (https://github.com/vectorize-io/hindsight,
+    MIT, Vectorize AI), **PicoClaw** (https://github.com/sipeed/picoclaw, MIT, the
+    PicoClaw contributors), **Engram**
+    (https://github.com/Gentleman-Programming/engram, MIT, Alan Buscaglia),
+    **OpenAI Codex** (https://github.com/openai/codex, Apache-2.0) and **Letta**
+    (https://github.com/letta-ai/letta, Apache-2.0, the Letta authors). Memory's
+    threat patterns, recall fence, budgets and reading rules, adapted in
+    `internal/memory/`.
+  - **Paperclip**, https://github.com/paperclipai/paperclip, MIT, by Paperclip AI.
+    The company hierarchy Dream teams follow: you, a manager and its hires. No
+    code is copied.
+  - **Superpowers** (https://github.com/obra/superpowers, MIT, Jesse Vincent),
+    **OpenSpec** (https://github.com/Fission-AI/OpenSpec, MIT), **Spec Kit**
+    (https://github.com/github/spec-kit, MIT, GitHub) and the
+    **Elephant-Goldfish Model** (https://github.com/google/elephant-goldfish-model,
+    Apache-2.0, Google). Skills quoted in the app's preview data.
+  - **Harper**, https://github.com/Automattic/harper, Apache-2.0, by Automattic and
+    the Harper contributors. The grammar checker, ported to Go, with its word
+    list from **SCOWL** (http://wordlist.sourceforge.net, by Kevin Atkinson, with
+    VarCon, WordNet and Ispell terms) and a Go version of the **foldhash** word
+    hash (https://github.com/orlp/foldhash, Zlib, by Orson Peters).
+  - **write-good** (https://github.com/btford/write-good, MIT, Brian Ford),
+    **retext-equality** (https://github.com/retextjs/retext-equality, MIT, Titus
+    Wormer), **blocklint** (https://github.com/PrincetonUniversity/blocklint, MIT,
+    Troy Comi), **proselint** (https://github.com/amperser/proselint,
+    BSD-3-Clause, Jordan Suchow, Michael Pacer and Lara A. Ross) and
+    **textstat** (https://github.com/textstat/textstat, MIT, Shivam Bansal). Terms
+    and formulas in the writing checks.
 
 ## Fonts and icons
 
@@ -590,12 +625,12 @@ The tags each item carries today are given after its licence.
 
 **Go**
 - **godbus/dbus**, https://github.com/godbus/dbus, BSD-2-Clause. D-Bus in the CLI,
-  the Settings backend, the shell daemon and the Oni app.
+  the Settings backend, the shell daemon and the Ryoni app.
 - **BurntSushi/toml**, https://github.com/BurntSushi/toml, MIT. TOML in the Settings
   backend, the window-manager seam and the store.
 - **golang.org/x** (sys, text, net, time, image, exp/shiny, crypto), BSD-3-Clause.
   crypto seals Kura in Oni. The Go fonts in golang.org/x/image, by Bigelow &
-  Holmes, are linked into the Oni app under the same licence.
+  Holmes, are linked into the Ryoni app under the same licence.
 - **bbolt**, https://github.com/etcd-io/bbolt, MIT, by Ben Johnson and the etcd
   authors. The Gate's usage ledger in Oni.
 - **Bubble Tea**, **Lip Gloss**, **Harmonica**, **x/ansi** and **Ultraviolet** by
@@ -606,7 +641,7 @@ The tags each item carries today are given after its licence.
 - **sahilm/fuzzy**, https://github.com/sahilm/fuzzy, MIT. Fuzzy search in the
   installer.
 - **Gio**, https://gioui.org, Unlicense or MIT, by Elias Naur and the Gio authors.
-  The Lithic Go library and the Gio apps, the Oni app among them.
+  The Lithic Go library and the Gio apps, the Ryoni app among them.
 - **go-text/typesetting**, https://github.com/go-text/typesetting, Unlicense or
   BSD-3-Clause, with its HarfBuzz port under MIT. Text shaping in the Gio apps.
 - **anacrolix/torrent** and **anacrolix/generics**, MPL-2.0, **pion** (MIT) and

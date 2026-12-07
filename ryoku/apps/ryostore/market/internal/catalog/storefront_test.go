@@ -97,8 +97,8 @@ func TestPackagedRyokuCollectionHasIndependentSources(t *testing.T) {
 	}
 	t.Setenv("RYOMARKET_APPS_FLAKE", "path:/nix/store/packaged-source?narHash=sha256-test")
 	apps := RyokuApplications()
-	if len(apps) != 6 {
-		t.Fatalf("expected six optional applications, got %d", len(apps))
+	if len(apps) != 5 {
+		t.Fatalf("expected five optional applications, got %d", len(apps))
 	}
 	for _, app := range apps {
 		if app.ID == "ryoku:ryogami" {

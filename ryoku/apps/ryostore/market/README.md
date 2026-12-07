@@ -26,7 +26,7 @@ nix --extra-experimental-features 'nix-command flakes' run github:Ryoku-dev/ryom
 
 ## Ryoku applications
 
-Ryotunes, RyoManager, RyoStore, RyoMotion, Rashin and Ryoport have independent packages. They are installed on demand and are not dependencies of RyoMarket itself. These application packages currently target NixOS on x86_64 Linux. Ryogami remains an essential desktop component.
+Ryotunes, RyoManager, RyoStore, RyoMotion and Ryoport have independent packages. They are installed on demand and are not dependencies of RyoMarket itself. These application packages currently target NixOS on x86_64 Linux. Ryogami remains an essential desktop component.
 
 Each listing offers:
 
@@ -42,7 +42,7 @@ For a one-command application installation:
 nix run github:Ryoku-dev/ryomarket#install-ryotunes
 ```
 
-Replace `ryotunes` with `ryomanager`, `ryostore`, `ryomotion`, `rashin` or `ryoport`. To remove that managed installation:
+Replace `ryotunes` with `ryomanager`, `ryostore`, `ryomotion` or `ryoport`. To remove that managed installation:
 
 ```sh
 nix run github:Ryoku-dev/ryomarket#install-ryotunes -- --remove
@@ -50,7 +50,7 @@ nix run github:Ryoku-dev/ryomarket#install-ryotunes -- --remove
 
 `nix run github:Ryoku-dev/ryomarket#ryotunes` launches the standalone package without persistently installing it.
 
-The Ryotunes and Rashin launchers start their bundled backends when needed. Spotify requires sign-in and the optional Soloist setup. Rashin needs a configured model provider. VM permissions, GPU passthrough and remote credentials remain explicit system or user choices.
+The Ryotunes launcher starts its bundled backend when needed. Spotify requires sign-in and the optional Soloist setup. VM permissions, GPU passthrough and remote credentials remain explicit system or user choices.
 
 ## NixOS configuration
 

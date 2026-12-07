@@ -22,6 +22,7 @@ broadcom-bt-firmware	broadcom-bt-firmware	desktop	Ryoku-owned RPM.
 btop	btop	desktop	
 btrfs-progs	btrfs-progs	system	
 bubblewrap	bubblewrap	desktop	
+cairo	cairo	hyprland	
 calf	lv2-calf-plugins	desktop	Python equalizer LV2 effects.
 catppuccin-cursors-mocha	catppuccin-cursors-mocha	extra	Ryoku-owned RPM.
 cava	cava	desktop	
@@ -48,6 +49,7 @@ ffmpeg	ffmpeg-free	desktop
 firefox	firefox	desktop	
 fish	fish	desktop	
 flatpak	flatpak	desktop	
+fontconfig	fontconfig	hyprland	
 freerdp	freerdp	optional	
 freetype2	freetype	desktop	
 fuzzel	fuzzel	desktop	
@@ -59,6 +61,7 @@ gcc	gcc	optional
 gcc-libs	libgcc libstdc++	desktop	
 git	git	desktop	
 github-cli	gh	desktop	
+glib2	glib2	hyprland	
 glibc	glibc	desktop	
 gnome-keyring	gnome-keyring	desktop	
 gnome-themes-extra	gtk3	desktop	
@@ -164,7 +167,10 @@ nvibrant-bin	nvibrant	extra	Ryoku-owned RPM.
 nvidia-utils	-	hardware:nvidia	Fedora NVIDIA drivers require RPM Fusion and hardware-specific selection.
 openrgb	openrgb	desktop	
 otf-space-grotesk	ryoku-extras	desktop	Bundled by the Ryoku extras RPM.
+pango	pango	hyprland	
+prowl-bin	prowl-bin	desktop	Ryoku-owned RPM.
 ryoku-hyprdrive	ryoku-hyprdrive	hyprland	Ryoku-owned RPM.
+systemd-libs	systemd-libs	hyprland	
 ttf-geologica	ryoku-extras	desktop	Bundled by the Ryoku extras RPM.
 pacman	-	desktop	Pacman is not used on Fedora.
 pacman-contrib	-	desktop	Pacman-only tooling is not used on Fedora.

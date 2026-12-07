@@ -87,6 +87,14 @@ pkgs.stdenv.mkDerivation {
       while IFS= read -r notice; do
         install -Dm644 "ryoku/oni/app/vendor/$notice" "$out/share/licenses/ryoni-app/$notice"
       done
+    install -Dm644 docs/lithic/library/go/fonts/Geologica-OFL.txt \
+      "$out/share/licenses/ryoni-app/LICENSE.geologica"
+    install -Dm644 docs/lithic/library/go/fonts/MartianMono-OFL.txt \
+      "$out/share/licenses/ryoni-app/LICENSE.martian-mono"
+    install -Dm644 ryoku/oni/app/packaging/THIRD-PARTY-NOTICES \
+      "$out/share/licenses/ryoni-app/THIRD-PARTY-NOTICES"
+    install -Dm644 ryoku/oni/app/packaging/LICENSE.apache-2.0 \
+      "$out/share/licenses/ryoni-app/LICENSE.apache-2.0"
 
     # The desktop-control program imports Atspi through gobject-introspection.
     # Only the interpreter is wrapped; onid names it at link time.
@@ -105,9 +113,9 @@ pkgs.stdenv.mkDerivation {
   '';
 
   meta = {
-    description = "Oni: the onid daemon, the ryoni command, its input helpers and the Oni app";
+    description = "Oni and Ryoni: the onid daemon, the ryoni command, its input helpers and the Ryoni app";
     homepage = "https://github.com/Ryoku-dev/ryoku-arch";
-    license = with pkgs.lib.licenses; [ gpl3Plus mit bsd3 bsd2 asl20 ofl ];
+    license = with pkgs.lib.licenses; [ gpl3Plus mit bsd3 bsd2 asl20 ofl zlib ];
     platforms = [ "x86_64-linux" ];
     mainProgram = "ryoni";
   };

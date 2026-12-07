@@ -6,8 +6,8 @@ omp, pi, Hermes or one you register), the models are the providers you pick or
 the model servers you run, and every key stays on this computer.
 
 Oni is off by default, and nothing of it runs while it is off. Ryoku Settings >
-Oni System has the switch and an Open Oni row. Everything else is set up in the
-Oni app.
+Oni System has the switch and an Open Ryoni row. Everything else is set up in
+the Oni area of the Ryoni app.
 
 ## The parts
 
@@ -15,7 +15,7 @@ Oni app.
 |---|---|
 | `onid` | The Oni daemon. It answers the harness and the desktop, runs tools and asks, holds the approvals, serves the Gate, keeps the log, and starts the Kura keeper and the Shield. The shell daemon starts it when something needs it, and it stops after a minute with nothing to do. |
 | `ryoni` | The command line. A harness uses it for desktop tools and Kura items; you use it to check and switch things. |
-| `ryoni-app` | The Oni app, "Oni" in the launcher. It is where Oni is set up, and it draws Kura's passphrase prompt. |
+| `ryoni-app` | The Ryoni app, "Ryoni" in the launcher. It is one window: Ryoni's own pages for chat, agents and teams, and the Oni area where Oni is set up. It also draws Kura's passphrase prompt. |
 | `onid-pointer`, `onid-keyboard` | Small helpers that move the pointer and type for an approved tool or login fill. |
 
 Inside `onid` live three things with their own names:
@@ -28,16 +28,23 @@ Inside `onid` live three things with their own names:
 
 ## Turning it on
 
-Turn on Oni System in Ryoku Settings, or run `ryoni on`. Then open Oni (the
-Open Oni row, the launcher, or `ryoni app`), pick a harness on Harnesses and
-connect it.
+Turn on Oni System in Ryoku Settings, or run `ryoni on`. Then open Ryoni (the
+Open Ryoni row, the launcher, or `ryoni app`), go to the Oni area, pick a
+harness on Harnesses and connect it.
 
 The Gate is off until you turn it on, from the Models page or `ryoni gate on`.
 Kura is empty until you set a passphrase on the Kura page.
 
 ## The app
 
-The rail has seven pages. `ryoni app <page>` opens one by its name.
+Ryoni is one window. Its sidebar leads to Ryoni's own pages (chat, agents,
+projects, teams, memory and their settings) and to **Oni**, whose own list has
+seven pages. Ryoni's own pages show sample data for now, marked on the top bar;
+the Oni area always talks to the real `onid`. Ryoni keeps no keys of its own:
+every key an agent may use is set up in Kura, and a card that asks for one opens
+Kura's page to add it.
+
+`ryoni app <page>` opens one Oni page by its name.
 
 - **Overview** (`overview`): Oni, the Gate and Kura at a glance, tokens used
   through the Gate over 24 hours, 7 days or 30 days, which harness and which
@@ -55,12 +62,14 @@ The rail has seven pages. `ryoni app <page>` opens one by its name.
   kind of tool, the grants you gave, and the Shield's switch and hidden paths.
 - **Activity** (`activity`): one timeline of asks, actions, tool calls, model
   requests, Kura uses and harness changes, newest first, and the switch that
-  keeps or drops text in the log.
+  keeps or drops text in the log. Ryoni's team ledger is a separate page,
+  Ledger.
 - **Knowledge** (`knowledge`): Prowl's indexed projects, the skill text Oni
   gives a harness, the voice command switch, and your recent asks.
 
 The app follows the style and the colours chosen in Settings, and has no
-picker of its own.
+picker of its own. A second `ryoni-app` or `ryoni app <page>` hands its page to
+the window that is already open.
 
 ## Harnesses
 
@@ -439,7 +448,7 @@ An approval shows on the desktop and on the Approvals page with what is asked,
 who asked, the exact command and a risk word. The answers are once, for this
 session (offered only when the asker runs in a harness session), always, or
 deny; no answer in 90 seconds is deny. **Only you answer:
-an approval can be answered from the desktop pop-up or the Oni app, never by
+an approval can be answered from the desktop pop-up or the Ryoni app, never by
 `ryoni` and never by the program that asked.** Oni takes a change to full
 access or the Shield switch only from the app.
 
@@ -482,7 +491,7 @@ desktop side.
 | `ryoni saved <id>` | Print the full tool result a token saver cut |
 | `ryoni status` | Show Oni, its harness, the Shield, the Gate and Kura |
 | `ryoni on`, `ryoni off` | Switch Oni on or off |
-| `ryoni app [page]` | Open the Oni app, on a page when one is named |
+| `ryoni app [page]` | Open the Ryoni app, on an Oni page when one is named |
 | `ryoni action < action.json` | Run a desktop action, such as translate or rewrite |
 | `ryoni history [clear]` | List or forget the recent asks |
 | `ryoni harness list` | List the registered harnesses |

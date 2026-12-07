@@ -164,23 +164,6 @@ EOF
     install -Dm644 "$license" "$pkgdir/usr/share/licenses/ryomarket/$(basename "$license")"
   done
 
-  # The Oni app. onid starts it from onid's own directory and ryoni trusts only
-  # the onid beside it, so it lands in /usr/bin next to ryoku-shell's onid.
-  install -Dm755 "${RYOKU_BUILD_DIR:?set RYOKU_BUILD_DIR to the build directory}/oni/ryoni-app" \
-    "$pkgdir/usr/bin/ryoni-app"
-  install -Dm644 "$_repo/ryoku/oni/app/packaging/dev.ryoku.oni.desktop" \
-    "$pkgdir/usr/share/applications/dev.ryoku.oni.desktop"
-  install -Dm644 "$_repo/ryoku/oni/app/packaging/dev.ryoku.oni.svg" \
-    "$pkgdir/usr/share/icons/hicolor/scalable/apps/dev.ryoku.oni.svg"
-  # Gio, go-text, golang.org/x, godbus and the Material symbols ask for their
-  # licence and notice texts to travel with the binary; the Lithic fonts'
-  # licences already ship above as LICENSE.geologica and LICENSE.martian-mono.
-  local notice
-  while IFS= read -r notice; do
-    install -Dm644 "$_repo/ryoku/oni/app/vendor/$notice" \
-      "$pkgdir/usr/share/licenses/ryoku-desktop/ryoni-app/$notice"
-  done < <(cd "$_repo/ryoku/oni/app/vendor" && find . -type f \( -name LICENSE -o -name NOTICE -o -name PATENTS \) -printf '%P\n')
-
   # Ryoku.PluginKit: the signature QML kit a shell plugin imports for its
   # content. pure QML, lives on the system import path next to Ryoku.Blobs so
   # plugins (loaded from outside the shell tree) can import it.
@@ -747,14 +730,6 @@ case "${1:-}" in
     else
       LITHIC_QML_BUILD="$RYOKU_BUILD_DIR/lithic-build" \
         "$_repo/docs/lithic/library/qml/build.sh" "$RYOKU_BUILD_DIR/qml"
-    fi
-    # Gio needs cgo, so this build turns it on even where the lane exports CGO_ENABLED=0
-    if [[ -n ${RYOKU_PREBUILT_DIR:-} && -x $RYOKU_PREBUILT_DIR/ryoni-app ]]; then
-      install -Dm755 "$RYOKU_PREBUILT_DIR/ryoni-app" "$RYOKU_BUILD_DIR/oni/ryoni-app"
-    else
-      mkdir -p "$RYOKU_BUILD_DIR/oni"
-      ( cd "$_repo/ryoku/oni/app" &&
-        CGO_ENABLED=1 GOPROXY=off go build -mod=vendor -trimpath -o "$RYOKU_BUILD_DIR/oni/ryoni-app" ./cmd/ryoni-app )
     fi
     ;;
   install)

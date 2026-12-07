@@ -1,6 +1,10 @@
 # Changelog: ryoku/shell/
 
 ## Unreleased
+- **The Oni app is now Ryoni.** The launcher shows Ryoni, one window with
+  chat, agents and teams and, under Oni, Overview, Harnesses, Models, Kura,
+  Approvals, Activity and Knowledge. `ryoni app <page>` still opens a page, and
+  the deploy builds the app beside `onid` and `ryoni` (`deploy.sh`).
 - **Oni helps with text, images and the screen through your own harness.**
   Ask about the machine from Alt+Space and review commands before they run.
   The shell starts `onid` only when Oni is on and something needs it, holds

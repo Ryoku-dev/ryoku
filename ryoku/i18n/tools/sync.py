@@ -113,7 +113,7 @@ ACTION_FIELD = re.compile(r'\b(?:name|description):\s*"((?:[^"\\]|\\.)*)"')
 GO_ROOTS = [os.path.join(REPO, p) for p in
             ("installation/tui", "ryoku-shell-installer", "ryoku/cli",
              "ryoku/shell/ipc", "ryoku/shell/ryoget", "ryoku/hub/backend",
-             "ryoku/apps/ryostore/backend", "ryoku/rashin", "ryoku/oni/app")]
+             "ryoku/apps/ryostore/backend", "ryoku/oni/app")]
 SH_ROOTS = [os.path.join(REPO, p) for p in
             ("installation/backend", "ryoku-shell-installer")]
 
@@ -655,7 +655,7 @@ KEEP = [
     "IP", "MAC", "USB", "HDMI", "RGB", "PID", "OSD", "QR", "PipeWire",
     "PulseAudio", "Wayland", "Hyprland", "Niri", "Sway", "systemd",
     "opencode", "codex", "Grok", "Whisper", "gpu-screen-recorder",
-    "Rashin", "RyoStore", "Ryogami",
+    "Rashin", "Ryoni", "Oni", "RyoStore", "Ryogami",
 ]
 SENSE = {
     "Shell": "the desktop shell / Unix command-line shell software, never a seashell",

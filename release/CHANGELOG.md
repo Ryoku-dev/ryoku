@@ -1,16 +1,26 @@
 # Release / Packaging Changelog
 
 ## Unreleased
-- **`ryoku-shell` ships Oni as `onid` and `ryoni`, and `ryoku-desktop` ships
-  the Oni app.** `ryoku-shell` builds `onid` and `ryoni` from `ryoku/oni`
-  with `CGO_ENABLED=0` and its committed `vendor/`, and the input helpers
-  `onid-pointer` and `onid-keyboard` beside them, installs all four in
-  `/usr/bin` with the licences of bbolt and golang.org/x, and no longer ships
-  any `ryoku-oni` program. `ryoku-desktop`
-  builds `ryoni-app` from `ryoku/oni/app` and installs it with its desktop
-  entry `dev.ryoku.oni.desktop`, its icon and the licences of the libraries
-  it links. `bubblewrap` is now a dependency of `ryoku-shell`, for the
-  Shield.
+- **`ryoku-shell` ships Oni and the Ryoni app together.** It builds `onid`
+  and `ryoni` from `ryoku/oni` with `CGO_ENABLED=0`, `ryoni-app` from
+  `ryoku/oni/app` with cgo, and the input helpers `onid-pointer` and
+  `onid-keyboard` beside them, all from their committed `vendor/` trees. It
+  installs the five in `/usr/bin`, the launcher entry `dev.ryoku.oni.desktop`
+  (now named Ryoni) and its icon, the licences of Gio, go-text, godbus,
+  golang.org/x, bbolt, the Material symbols, Geologica and Martian Mono, and
+  the notices for the memory, skill, writing-check, grammar and dictionary
+  work the app carries (`THIRD-PARTY-NOTICES` and `LICENSE.apache-2.0` under
+  `/usr/share/licenses/ryoku-shell/ryoni-app/`). `ryoku-desktop` no longer
+  ships the app. `ryoku-shell` now also needs the X11, EGL and Vulkan
+  libraries on every edition, and `bubblewrap` and `prowl-bin` for the Shield
+  and the code index. A prebuilt `ryoni-app` is still taken from
+  `RYOKU_PREBUILT_DIR`.
+- **The RyoStore market no longer lists Rashin.** Ryoni comes with Ryoku, so
+  the Nix market drops its Rashin package, installer and launcher.
+- **Fedora and Void know every package the desktop pulls in.** The dependency
+  tables carry the libraries Hyprdrive links and `prowl-bin`, the Fedora specs
+  list the libraries their Arch recipes name, and the Void table no longer
+  carries notes its check refuses.
 - **Title bars and the other Hyprland plugins publish again on Hyprland
   0.57 (#1014).** Upstream's hyprpm.toml has no 0.57 pin, so
   `ryoku-hypr-plugins` built hyprland-plugins HEAD, which already targets

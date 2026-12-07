@@ -31,7 +31,7 @@ test("Oni System is a native Desktop settings page", () => {
     assert.equal(registry.page("oni-system").glyph, "face");
 });
 
-test("the Oni page is found by what moved into the Oni app", () => {
+test("the Oni page is found by what moved into the Ryoni app", () => {
     const words = Array.from(registry.page("oni-system").keywords);
     for (const word of ["oni", "gate", "kura", "keys", "variables", "logins", "harness"])
         assert.ok(words.includes(word), word);
@@ -40,7 +40,7 @@ test("the Oni page is found by what moved into the Oni app", () => {
 const oni = vm.createContext({});
 vm.runInContext(fs.readFileSync(new URL("../schema/oni-system.js", import.meta.url), "utf8").replace(/^\.pragma .*$/gm, ""), oni);
 
-test("the Oni page keeps the switch and the way into the app, and nothing that moved there", () => {
+test("the Oni page keeps the switch and the way into Ryoni's Oni area, and nothing that moved there", () => {
     assert.deepEqual(Array.from(oni.rows, r => r.id), ["oni-on", "open-oni"]);
     for (const row of oni.rows)
         assert.ok(oni.sections.some(s => s.id === row.section), row.id);
@@ -53,7 +53,8 @@ test("the Oni page keeps the switch and the way into the app, and nothing that m
     // the app opens with Oni off too, so the row carries no condition
     const open = oni.rows[1];
     assert.equal(open.control, "handoff");
-    assert.deepEqual(Array.from(open.command), ["ryoni", "app"]);
+    assert.deepEqual(Array.from(open.command), ["ryoni", "app", "overview"]);
+    assert.equal(open.label, "Open Ryoni");
     for (const gate of ["when", "needs", "bind"])
         assert.equal(open[gate], undefined, gate);
 });

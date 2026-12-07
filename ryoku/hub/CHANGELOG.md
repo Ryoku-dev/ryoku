@@ -12,9 +12,15 @@
 - **Hyakki is not a Settings page.** Apps no longer installs, turns on or
   removes it, and a finished update no longer offers to open it.
 ### Added
-- **Oni System is one switch and an Open Oni row.** Harnesses, models, the
-  Gate, Kura, approvals and the log moved into the Oni app, and the row
-  opens it with `ryoni app` (`schema/oni-system.js`).
+- **Oni System is one switch and an Open Ryoni row.** Harnesses, models, the
+  Gate, Kura, approvals and the log moved into the Oni area of the Ryoni app,
+  and the row opens it with `ryoni app overview` (`schema/oni-system.js`).
+- **About credits the work inside Ryoni.** Prowl, Hermes Agent, OpenClaw,
+  Hindsight, PicoClaw, Engram, OpenAI Codex, Letta, Paperclip, Superpowers,
+  OpenSpec, Spec Kit, the Elephant-Goldfish Model, Harper, SCOWL, foldhash,
+  write-good, retext-equality and blocklint, textstat and proselint each have
+  a row, and the full notices are in `../../NOTICE` and the app's
+  `THIRD-PARTY-NOTICES` (`quickshell/schema/about.js`).
 - **Settings moves the new Lithic way.** Dialogs grow out of the button that
   opened them and close back into it, menus unfold from their control, notices
   swell in, and the sidebar's mark glides between pages like liquid.

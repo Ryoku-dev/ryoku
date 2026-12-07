@@ -8,8 +8,9 @@ name: Go unit tests
 # binaries or compile during ISO and package builds, and an IPC compile break
 # once reached unstable-dev unseen because nothing built the package in CI.
 # Oni is two modules: ryoku/oni holds the onid daemon and the ryoni command
-# line, and ryoku/oni/app holds the Gio application, which vendors the core's
-# wire and client packages plus the Lithic Go library and ryoku-i18n.
+# line, and ryoku/oni/app holds the Ryoni Gio application, which carries Oni's
+# pages and vendors the core's wire and client packages plus the Lithic Go
+# library and ryoku-i18n.
 # unstable-dev is in the push triggers for the same reason: that is the branch
 # integration happens on.
 
@@ -146,7 +147,7 @@ jobs:
           python3 ryoku/vault/commands/check_coverage.py
 
   oni-app:
-    name: Oni desktop app
+    name: Ryoni desktop app
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
@@ -158,7 +159,7 @@ jobs:
           go-version-file: ryoku/oni/app/go.mod
 
       # Gio links Wayland, X11, xkbcommon and EGL through cgo and needs the
-      # Vulkan headers: the makedepends ryoku-desktop's PKGBUILD carries, under
+      # Vulkan headers: the makedepends ryoku-shell's PKGBUILD carries, under
       # this image's package names.
       - name: Install Gio build dependencies
         run: |

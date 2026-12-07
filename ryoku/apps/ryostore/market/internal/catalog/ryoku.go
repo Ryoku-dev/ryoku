@@ -12,7 +12,6 @@ func RyokuApplications() []model.Application {
 		{"ryomanager", "RyoManager", "See what your system is doing.", "Monitor running processes and resource usage, find demanding applications, and keep an eye on your machine through a task manager designed for Ryoku.", "https://github.com/aethctl/ryomanager"},
 		{"ryostore", "RyoStore", "Make your Ryoku desktop your own.", "Explore subshells, desktop components and customisations, then manage supported additions from one dedicated storefront.", "https://github.com/Ryoku-dev/ryoku"},
 		{"ryomotion", "RyoMotion", "Turn screen recordings into polished demos.", "Record and refine walkthroughs, feature showcases and quick explanations with recording and editing tools in one place.", "https://github.com/neur0map/ryomotion"},
-		{"rashin", "Rashin", "A local assistant for your Ryoku desktop.", "Ask questions, inspect activity and work with agent tools through a companion window and dashboard connected to your configured model provider.", "https://github.com/Ryoku-dev/ryoku"},
 		{"ryoport", "Ryoport", "Your virtual machines and remote hosts, together.", "Monitor local VMs, manage remote servers and access SSH connections from a single fleet dashboard.", "https://github.com/Ryoku-dev/ryoku"},
 	}
 	ref := os.Getenv("RYOMARKET_APPS_FLAKE")
@@ -26,17 +25,12 @@ func RyokuApplications() []model.Application {
 			switch e.id {
 			case "ryotunes":
 				notes = "Local music is ready to use. Spotify requires the optional Soloist backend setup."
-			case "rashin":
-				notes = "The launcher starts its bundled backend. Configure a model provider to use the assistant."
 			case "ryoport":
 				notes = "Local VMs need KVM access. GPU passthrough and remote hosts need separate system or credential setup."
 			}
 			program := e.id
 			if e.id == "ryostore" {
 				program = "ryostore-ui"
-			}
-			if e.id == "rashin" {
-				program = "rashin-app"
 			}
 			app.Variants = map[model.Distro][]model.Variant{model.DistroNixOS: {
 				{Kind: model.ProviderNixFlake, Package: e.id, FlakeRef: ref, Entrypoint: program, Official: true, Notes: notes, Recommended: true},

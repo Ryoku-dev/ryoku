@@ -196,8 +196,9 @@ truth for the live desktop.
   in `internal/kura`, the Shield in `internal/shield`, the log) and `ryoni`
   (`cmd/ryoni`, the CLI); `wire/` is the protocol and `client/` the Go client
   the app shares. `wayland/` holds the C and C++ helpers `onid-pointer` and
-  `onid-keyboard`, and `app/` is the Gio app `ryoni-app` with its desktop entry
-  and icon in `app/packaging/`. The shell daemon starts `onid` on demand and it
+  `onid-keyboard`, and `app/` is the Gio app `ryoni-app`: Ryoni's own pages and
+  the Oni area in one window, with its desktop entry, icon and third-party
+  notices in `app/packaging/`. The shell daemon starts `onid` on demand and it
   stops when idle, without depending on a particular init system. Oni is off
   by default; see `docs/oni.md`.
 - `hub/` Ryoku Settings, the settings app (`Super + ,`): `backend/`
