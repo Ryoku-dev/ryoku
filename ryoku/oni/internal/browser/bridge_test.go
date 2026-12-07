@@ -220,7 +220,6 @@ func exitCode(err error) int {
 // machine's network, and the bridge's address leads nowhere from here.
 func TestNoDevToolsListenerOnTheHost(t *testing.T) {
 	f := newFixture(t, time.Hour)
-	f.install(t)
 	if _, err := f.m.Run(t.Context(), f.req("a", Command{Verb: VerbGetURL})); err != nil {
 		t.Fatal(err)
 	}
@@ -285,7 +284,6 @@ func ownsSocket(pid int, inodes map[string]bool) bool {
 // refuses to start; it never falls back to a port on the host.
 func TestNoNamespaceRefusesToStart(t *testing.T) {
 	f := newFixture(t, time.Hour)
-	f.install(t)
 	f.m.opts.Bridge = []string{"/nonexistent/onid"}
 	if _, err := f.m.Run(t.Context(), f.req("a", Command{Verb: VerbGetURL})); err != errNoNamespace {
 		t.Fatalf("no bridge: %v", err)
@@ -295,8 +293,11 @@ func TestNoNamespaceRefusesToStart(t *testing.T) {
 	}
 	f.m.opts.Bridge = []string{os.Args[0]}
 	f.m.opts.LookPath = func(name string) (string, error) {
-		if name == "chromium" {
+		switch name {
+		case "chromium":
 			return f.chrome, nil
+		case "agent-browser":
+			return f.agent, nil
 		}
 		return "", os.ErrNotExist
 	}

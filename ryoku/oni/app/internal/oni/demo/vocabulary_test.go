@@ -66,16 +66,16 @@ var vocabularies = map[string]vocabulary{
 	"harness file state": {words: []string{wire.FileIntact, wire.FileChanged, wire.FileMissing}},
 	"harness driver":     {words: []string{"claude", "codex", "omp", "pi", "hermes", "generic"}, from: []string{"internal/harness/record.go"}},
 	"harness ACP note": {words: []string{
-		"Install claude-agent-acp (npm install -g @agentclientprotocol/claude-agent-acp) to run Claude Code over ACP.",
-		"Install codex-acp (npm install -g @agentclientprotocol/codex-acp) to run Codex over ACP.",
+		"claude-agent-acp comes with Ryoku but is missing. Update or reinstall Ryoku (ryoku update) to run Claude Code over ACP.",
+		"codex-acp comes with Ryoku but is missing. Update or reinstall Ryoku (ryoku update) to run Codex over ACP.",
 		"Install pi-acp (npm install -g pi-acp) to run pi over ACP.",
 	}, from: []string{"internal/harness/acp.go"}, also: func(note string) bool {
 		// a program the record names itself has no hint of its own
 		return strings.HasPrefix(note, "Install ") && strings.Contains(note, ", or put it on PATH, to run ") && strings.HasSuffix(note, " over ACP.")
 	}},
 	"browser problem": {words: []string{
-		browserOff, browserNotInstalled, browserNoEngine, browserChanged, browserNoBuild,
-	}, from: []string{"internal/browser/engine.go", "internal/browser/install.go", "internal/browser/manager.go"}},
+		browserOff, browserNoBoth,
+	}, from: []string{"internal/browser/manager.go"}},
 	"harness models source": {words: []string{"acp", "command", "config", "none"}, from: []string{"internal/harness/driver.go"}},
 
 	"provider kind": {words: []string{"builtin", "custom", "local"}, from: []string{"internal/gate/providers.go"}},

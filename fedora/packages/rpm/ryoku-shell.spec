@@ -67,6 +67,10 @@ Requires:       yt-dlp
 Requires:       bubblewrap
 Requires:       libsecret
 Requires:       prowl-bin
+Requires:       obscura-bin
+Requires:       agent-browser-bin
+Requires:       claude-agent-acp-bin
+Requires:       codex-acp-bin
 Suggests:       kde-connect
 Suggests:       git
 Suggests:       qt6-qtimageformats

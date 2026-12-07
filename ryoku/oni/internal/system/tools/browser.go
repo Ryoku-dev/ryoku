@@ -32,7 +32,9 @@ var browserUsage = map[string]string{
 
 // browserTool runs `ryoni tool browser ...`. show opens a page in the
 // person's own browser after asking; every other verb drives Oni's own
-// browser through agent-browser, asking once per site.
+// browser, asking once per site. `--engine light|full` before a verb picks
+// Oni's light browser (Obscura) or its full one (a Chromium-family browser
+// driven by agent-browser); without it Oni chooses (see browser.Manager).
 func browserTool(ctx context.Context, args []string, env Env, hidden []string) (any, error) {
 	if args[1] == "show" {
 		return browserShow(ctx, args, env, hidden)
@@ -132,6 +134,29 @@ func browserShow(ctx context.Context, args []string, env Env, hidden []string) (
 // parseBrowserCommand reads the verb's words into a typed command. Only the
 // flags listed in browserUsage exist; anything else is refused.
 func parseBrowserCommand(argv []string) (browser.Command, error) {
+	engine := ""
+	if argv[0] == "--engine" {
+		if len(argv) < 3 || (argv[1] != wire.BrowserEngineLight && argv[1] != wire.BrowserEngineFull) {
+			return browser.Command{}, invalid("usage: " + browserEngineUsage)
+		}
+		engine, argv = argv[1], argv[2:]
+		if argv[0] == "show" {
+			return browser.Command{}, invalid("show opens the person's own browser and takes no --engine.")
+		}
+	}
+	c, err := parseBrowserVerb(argv)
+	c.Engine = engine
+	if err != nil {
+		return c, err
+	}
+	return c, c.Validate()
+}
+
+// browserEngineUsage is the engine choice any verb but show takes first.
+const browserEngineUsage = "browser [--engine <light|full>] <verb> ..."
+
+// parseBrowserVerb reads one verb and its operands.
+func parseBrowserVerb(argv []string) (browser.Command, error) {
 	verb := argv[0]
 	usage, ok := browserUsage[verb]
 	if !ok {
@@ -274,5 +299,5 @@ func parseBrowserCommand(argv []string) (browser.Command, error) {
 			return c, bad
 		}
 	}
-	return c, c.Validate()
+	return c, nil
 }

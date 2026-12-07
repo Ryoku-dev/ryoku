@@ -3,7 +3,6 @@ package browser
 import (
 	"context"
 	"encoding/json"
-	"errors"
 	"os"
 	"path/filepath"
 	"slices"
@@ -40,6 +39,10 @@ func TestValidateRefusesOptionLikeOperands(t *testing.T) {
 		{Verb: VerbPress, Key: "Control+"},
 		{Verb: VerbSelect, Ref: "@e2"},
 		{Verb: VerbSelect, Ref: "@e2", Values: []string{""}},
+		{Verb: VerbSelect, Ref: "@e2", Values: []string{"--json"}},
+		{Verb: VerbClick, Ref: "@e2-0"},
+		{Verb: VerbClick, Ref: "@e2-"},
+		{Verb: VerbClick, Ref: "@e1", Engine: "chrome"},
 		{Verb: VerbScroll, Direction: "sideways", Amount: 10},
 		{Verb: VerbScroll, Direction: "down", Amount: 0},
 		{Verb: VerbWait, Text: "--allow-file-access"},
@@ -77,8 +80,8 @@ func TestWordsPutFreeTextAfterEndOfOptions(t *testing.T) {
 	}{
 		{Command{Verb: VerbFill, Ref: "@e2", Text: "--cdp ws://evil.test"}, []string{"fill", "@e2", "--", "--cdp ws://evil.test"}},
 		{Command{Verb: VerbType, Ref: "@e2", Text: "--headed"}, []string{"type", "@e2", "--", "--headed"}},
-		{Command{Verb: VerbSelect, Ref: "@e5", Values: []string{"-- Select --", "--json"}}, []string{"select", "@e5", "--", "-- Select --", "--json"}},
-		{Command{Verb: VerbTabNew, URL: "https://example.org/?q=--x"}, []string{"tab", "new", "--", "https://example.org/?q=--x"}},
+		{Command{Verb: VerbSelect, Ref: "@e5", Values: []string{"Beta", "Gamma two"}}, []string{"select", "@e5", "Beta", "Gamma two"}},
+		{Command{Verb: VerbTabNew, URL: "https://example.org/?q=--x"}, []string{"tab", "new", "https://example.org/?q=--x"}},
 		{Command{Verb: VerbOpen, URL: "https://example.org/a b"}, nil},
 		{Command{Verb: VerbWait, Text: "Signed in"}, []string{"wait", "--text", "Signed in", "--timeout", "20000"}},
 		{Command{Verb: VerbSnapshot, Interactive: true, Depth: 3, Selector: "main form"}, []string{"snapshot", "--interactive", "--depth", "3", "--selector", "main form"}},
@@ -130,100 +133,8 @@ func TestSiteNamesHostAndPort(t *testing.T) {
 	}
 }
 
-func TestInstallRefusesWrongHashOrSize(t *testing.T) {
-	good := []byte("the real program")
-	srv := serve(t, map[string][]byte{"/ab": good, "/short": good[:4]})
-	dir := t.TempDir()
-	lay := layout{dir: dir}
-	logf := func(string, ...any) {}
-	for _, pin := range []Artifact{
-		{URL: srv.URL + "/ab", SHA256: sum([]byte("something else")), Size: int64(len(good))},
-		{URL: srv.URL + "/ab", SHA256: sum(good), Size: int64(len(good)) + 1},
-		{URL: srv.URL + "/short", SHA256: sum(good), Size: int64(len(good))},
-	} {
-		err := installAgent(context.Background(), srv.Client(), lay, pin, nil, logf)
-		if wire.CodeOf(err) == "" {
-			t.Fatalf("pin %+v: install gave %v", pin, err)
-		}
-		if _, err := os.Stat(lay.agent()); !errors.Is(err, os.ErrNotExist) {
-			t.Fatalf("pin %+v left a program in place", pin)
-		}
-		left, _ := filepath.Glob(filepath.Join(dir, ".download-*"))
-		if len(left) != 0 {
-			t.Fatalf("pin %+v left %v", pin, left)
-		}
-	}
-	missing := Artifact{URL: srv.URL + "/gone", SHA256: sum(good), Size: int64(len(good))}
-	if err := installAgent(context.Background(), srv.Client(), lay, missing, nil, logf); err != errFetch {
-		t.Fatalf("a missing file gave %v", err)
-	}
-	var last int64
-	ok := Artifact{URL: srv.URL + "/ab", SHA256: sum(good), Size: int64(len(good))}
-	if err := installAgent(context.Background(), srv.Client(), lay, ok, func(done, total int64) { last = done }, logf); err != nil {
-		t.Fatal(err)
-	}
-	if last != int64(len(good)) {
-		t.Fatalf("progress ended at %d", last)
-	}
-	if installed, verified := checkFile(lay.agent(), ok.SHA256); !installed || !verified {
-		t.Fatal("the installed program does not verify")
-	}
-	info, _ := os.Stat(lay.agent())
-	if info.Mode().Perm() != 0o755 {
-		t.Fatalf("mode %v", info.Mode())
-	}
-}
-
-func TestChromeZipIsCheckedEntryByEntry(t *testing.T) {
-	exe := []byte("#!/bin/sh\n")
-	pinFor := func(z []byte) ChromeArtifact {
-		return ChromeArtifact{
-			Artifact: Artifact{Version: "1", SHA256: sum(z), Size: int64(len(z))},
-			Dir:      "chrome-test", Exe: "chrome", ExeSHA256: sum(exe), Unpacked: 1 << 20,
-		}
-	}
-	bad := map[string]map[string][]byte{
-		"escape":   {"chrome-test/chrome": exe, "chrome-test/../../evil": exe},
-		"outside":  {"chrome-test/chrome": exe, "other/file": exe},
-		"symlink":  {"chrome-test/chrome": exe, "chrome-test/lib@link": []byte("/etc/passwd")},
-		"absolute": {"chrome-test/chrome": exe, "/chrome-test/x": exe},
-		"exe-hash": {"chrome-test/chrome": []byte("other bytes")},
-		"too-big":  {"chrome-test/chrome": exe, "chrome-test/big": make([]byte, 2<<20)},
-	}
-	for name, entries := range bad {
-		z := makeZip(t, entries)
-		srv := serve(t, map[string][]byte{"/c.zip": z})
-		pin := pinFor(z)
-		pin.URL = srv.URL + "/c.zip"
-		lay := layout{dir: t.TempDir()}
-		err := installChrome(context.Background(), srv.Client(), lay, pin, nil, func(string, ...any) {})
-		if wire.CodeOf(err) == "" {
-			t.Errorf("%s: install gave %v", name, err)
-		}
-		if _, err := os.Stat(lay.chromeDir()); !errors.Is(err, os.ErrNotExist) {
-			t.Errorf("%s: a chrome folder was left", name)
-		}
-		left, _ := filepath.Glob(filepath.Join(lay.dir, ".*"))
-		if len(left) != 0 {
-			t.Errorf("%s: left %v", name, left)
-		}
-	}
-	z := makeZip(t, map[string][]byte{"chrome-test/": nil, "chrome-test/chrome": exe, "chrome-test/locales/en.pak": []byte("x")})
-	srv := serve(t, map[string][]byte{"/c.zip": z})
-	pin := pinFor(z)
-	pin.URL = srv.URL + "/c.zip"
-	lay := layout{dir: t.TempDir()}
-	if err := installChrome(context.Background(), srv.Client(), lay, pin, nil, func(string, ...any) {}); err != nil {
-		t.Fatal(err)
-	}
-	if _, ok := checkFile(lay.chromeExe(pin), pin.ExeSHA256); !ok {
-		t.Fatal("the unpacked program does not verify")
-	}
-}
-
 func TestNothingRunsWhileOffAndOffStops(t *testing.T) {
 	f := newFixture(t, time.Hour)
-	f.install(t)
 	f.m.SetEnabled(false)
 	_, err := f.m.Run(context.Background(), f.req("s", Command{Verb: VerbGetURL}))
 	if err != errOff {
@@ -252,7 +163,6 @@ func TestNothingRunsWhileOffAndOffStops(t *testing.T) {
 
 func TestIdleStopAndClose(t *testing.T) {
 	f := newFixture(t, 300*time.Millisecond)
-	f.install(t)
 	if _, err := f.m.Run(context.Background(), f.req("s", Command{Verb: VerbGetURL})); err != nil {
 		t.Fatal(err)
 	}
@@ -271,24 +181,29 @@ func TestIdleStopAndClose(t *testing.T) {
 	}
 }
 
-func TestStartRefusesChangedOrMissingFiles(t *testing.T) {
-	f := newFixture(t, time.Hour)
-	_, err := f.m.Run(context.Background(), f.req("s", Command{Verb: VerbGetURL}))
-	if err != errNotInstalled {
-		t.Fatalf("not installed: %v", err)
+// A missing program is named in the error and in the status, and nothing
+// starts.
+func TestMissingProgramsAreNamed(t *testing.T) {
+	f := newFixtureWith(t, time.Hour, 0)
+	if _, err := f.m.Run(context.Background(), f.req("s", Command{Verb: VerbGetURL})); err != errNoBoth {
+		t.Fatalf("nothing installed: %v", err)
 	}
-	f.install(t)
-	if err := os.WriteFile(f.m.lay.agent(), []byte("#!/bin/sh\necho changed\n"), 0o755); err != nil {
-		t.Fatal(err)
+	if st := f.m.Status(); st.Ready || st.Light || st.Full || st.Problem != errNoBoth.Message {
+		t.Fatalf("status %+v", st)
 	}
-	if _, err := f.m.Run(context.Background(), f.req("s", Command{Verb: VerbGetURL})); err != errChanged {
-		t.Fatalf("changed: %v", err)
+	f = newFixtureWith(t, time.Hour, withLight)
+	if _, err := f.m.Run(context.Background(), f.req("s", Command{Verb: VerbGetURL, Engine: wire.BrowserEngineFull})); err != errNoAgent {
+		t.Fatalf("no agent-browser: %v", err)
+	}
+	f = newFixtureWith(t, time.Hour, withFull)
+	if _, err := f.m.Run(context.Background(), f.req("s", Command{Verb: VerbGetURL, Engine: wire.BrowserEngineLight})); err != errNoLight {
+		t.Fatalf("no obscura: %v", err)
 	}
 	if f.m.Running() {
-		t.Fatal("a changed agent-browser was started")
+		t.Fatal("a browser started without its program")
 	}
 	st := f.m.Status()
-	if !st.Agent.Installed || st.Agent.Verified || st.Ready || st.Problem != errChanged.Message {
+	if !st.Ready || st.Light || !st.Full || !st.AgentBrowser.Present || st.AgentBrowser.Path != f.agent || st.Chromium.Path != f.chrome || st.Obscura.Present {
 		t.Fatalf("status %+v", st)
 	}
 }
@@ -297,7 +212,6 @@ func TestStartRefusesChangedOrMissingFiles(t *testing.T) {
 // and no display; agent-browser gets Oni's session, CDP address and config.
 func TestEngineAndAgentGetOnisOwnSettings(t *testing.T) {
 	f := newFixture(t, time.Hour)
-	f.install(t)
 	if _, err := f.m.Run(context.Background(), f.req("s", Command{Verb: VerbFill, Ref: "@e2", Text: "--headed --cdp ws://evil.test"})); err != nil {
 		t.Fatal(err)
 	}
@@ -339,7 +253,6 @@ func TestEngineAndAgentGetOnisOwnSettings(t *testing.T) {
 
 func TestSitesAreApprovedOncePerScope(t *testing.T) {
 	f := newFixture(t, time.Hour)
-	f.install(t)
 	ctx := context.Background()
 	open := func(scope, url string) (any, error) {
 		return f.m.Run(ctx, f.req(scope, Command{Verb: VerbOpen, URL: url}))
@@ -393,7 +306,6 @@ func TestSitesAreApprovedOncePerScope(t *testing.T) {
 
 func TestPageContentIsMarkedAndTitlesNeedApproval(t *testing.T) {
 	f := newFixture(t, time.Hour)
-	f.install(t)
 	ctx := context.Background()
 	if _, err := f.m.Run(ctx, f.req("a", Command{Verb: VerbOpen, URL: "http://first.test/"})); err != nil {
 		t.Fatal(err)
@@ -430,7 +342,6 @@ func TestPageContentIsMarkedAndTitlesNeedApproval(t *testing.T) {
 
 func TestBrowserErrorsAreFixedSentences(t *testing.T) {
 	f := newFixture(t, time.Hour)
-	f.install(t)
 	ctx := context.Background()
 	if _, err := f.m.Run(ctx, f.req("a", Command{Verb: VerbOpen, URL: "http://first.test/"})); err != nil {
 		t.Fatal(err)
@@ -441,64 +352,6 @@ func TestBrowserErrorsAreFixedSentences(t *testing.T) {
 	}
 	if !strings.Contains(f.log.String(), "Unknown ref: e9") {
 		t.Fatalf("the raw error did not reach the log: %q", f.log.String())
-	}
-}
-
-func TestRemoveDeletesDownloadsAndProfile(t *testing.T) {
-	f := newFixture(t, time.Hour)
-	f.install(t)
-	if _, err := f.m.Run(context.Background(), f.req("a", Command{Verb: VerbGetURL})); err != nil {
-		t.Fatal(err)
-	}
-	pid := f.m.cur.proc.cmd.Process.Pid
-	saved := filepath.Join(f.m.lay.downloads(), "kept.pdf")
-	os.WriteFile(saved, []byte("x"), 0o600)
-	if err := f.m.Remove("all"); err != nil {
-		t.Fatal(err)
-	}
-	if alive(pid) {
-		t.Fatal("remove left the browser running")
-	}
-	for _, p := range []string{f.m.lay.agent(), f.m.lay.profile(), f.m.lay.home(), f.m.lay.chromeDir()} {
-		if _, err := os.Stat(p); !errors.Is(err, os.ErrNotExist) {
-			t.Errorf("%s is still there", p)
-		}
-	}
-	if _, err := os.Stat(saved); err != nil {
-		t.Error("the person's downloaded file was deleted")
-	}
-	if err := f.m.Remove("everything"); err != errWhat {
-		t.Fatalf("unknown target: %v", err)
-	}
-}
-
-// Chrome for Testing, once installed, is preferred to PATH, started as the
-// headless shell, and refused when it no longer matches its pin.
-func TestChromeForTestingIsVerifiedBeforeStart(t *testing.T) {
-	f := newFixture(t, time.Hour)
-	f.install(t)
-	exe := []byte(fakeChrome())
-	z := makeZip(t, map[string][]byte{"chrome-test/chrome": exe})
-	srv := serve(t, map[string][]byte{"/c.zip": z})
-	f.m.chromePin = ChromeArtifact{Artifact: Artifact{Version: "1", URL: srv.URL + "/c.zip", SHA256: sum(z), Size: int64(len(z))}, Dir: "chrome-test", Exe: "chrome", ExeSHA256: sum(exe), Unpacked: 1 << 20}
-	if err := f.m.Install(context.Background(), "chrome", nil); err != nil {
-		t.Fatal(err)
-	}
-	st := f.m.Status()
-	if st.Engine != EngineChrome || !st.Chrome.Verified || !st.Ready {
-		t.Fatalf("status %+v", st)
-	}
-	if _, err := f.m.Run(context.Background(), f.req("a", Command{Verb: VerbGetURL})); err != nil {
-		t.Fatal(err)
-	}
-	b, _ := os.ReadFile(filepath.Join(f.m.lay.dir, "chrome-argv.log"))
-	if strings.Contains(string(b), "--headless") {
-		t.Fatal("the headless shell was given --headless")
-	}
-	f.m.Stop()
-	os.WriteFile(f.m.lay.chromeExe(f.m.chromePin), []byte("#!/bin/sh\nexit 0\n"), 0o755)
-	if _, err := f.m.Run(context.Background(), f.req("a", Command{Verb: VerbGetURL})); err != errChanged {
-		t.Fatalf("changed chrome: %v", err)
 	}
 }
 
@@ -529,7 +382,6 @@ func TestNamesProfileMatchesRewrittenTitles(t *testing.T) {
 
 func TestDeadBrowserIsStartedAgain(t *testing.T) {
 	f := newFixture(t, time.Hour)
-	f.install(t)
 	ctx := context.Background()
 	if _, err := f.m.Run(ctx, f.req("a", Command{Verb: VerbOpen, URL: "http://first.test/"})); err != nil {
 		t.Fatal(err)
@@ -556,7 +408,6 @@ func TestDeadBrowserIsStartedAgain(t *testing.T) {
 // old one's cleanup, which kills by profile.
 func TestStopDoesNotReachTheNextBrowser(t *testing.T) {
 	f := newFixture(t, time.Hour)
-	f.install(t)
 	ctx := context.Background()
 	for range 5 {
 		if _, err := f.m.Run(ctx, f.req("a", Command{Verb: VerbGetURL})); err != nil {

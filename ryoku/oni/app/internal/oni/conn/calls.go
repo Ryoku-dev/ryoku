@@ -297,25 +297,9 @@ func (s *Store) GateLocalDeciderStart(done func(wire.GateDecider, error)) (cance
 	return stream(s, wire.OpGateLocalDeciderStart, wire.Empty{}, 2*time.Minute, nil, done)
 }
 
-// BrowserStatus reads browser use: its switch, what is downloaded and whether it runs.
+// BrowserStatus reads browser use: its switch, which engines are installed and which runs.
 func (s *Store) BrowserStatus(done func(wire.BrowserStatus, error)) {
 	Call(s, wire.OpBrowserStatus, wire.Empty{}, done)
-}
-
-// BrowserInstall downloads agent-browser or Chrome for Testing; progress hears how far it got.
-func (s *Store) BrowserInstall(what string, progress func(wire.BrowserProgress), done func(wire.BrowserStatus, error)) (cancel func()) {
-	part := func(event string, data []byte) {
-		var p wire.BrowserProgress
-		if event == wire.EventBrowserProgress && progress != nil && wire.DecodeArgs(data, &p) == nil {
-			progress(p)
-		}
-	}
-	return stream(s, wire.OpBrowserInstall, wire.BrowserInstallArgs{What: what}, 30*time.Minute, part, done)
-}
-
-// BrowserRemove stops the browser and deletes what was downloaded for it.
-func (s *Store) BrowserRemove(what string, done func(wire.BrowserStatus, error)) {
-	Call(s, wire.OpBrowserRemove, wire.BrowserRemoveArgs{What: what}, done)
 }
 
 func (s *Store) ApprovalsAnswer(id, verdict string, done func(error)) {

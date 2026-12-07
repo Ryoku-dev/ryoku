@@ -185,12 +185,14 @@ use the same chats.
 **Harnesses.** omp and Hermes speak ACP themselves (`<command> acp`; Oni runs
 omp with `--approval-mode always-ask`, so the chat's mode decides). Claude Code,
 Codex and pi need an adapter program on `PATH` that Oni names but never
-installs:
+installs. Ryoku ships the Claude Code and Codex adapters (`claude-agent-acp-bin`,
+`codex-acp-bin`); if one is missing, update or reinstall Ryoku (`ryoku update`).
+`pi-acp` is not packaged:
 
 | Harness | Adapter | Install |
 |---|---|---|
-| Claude Code | `claude-agent-acp` | `npm install -g @agentclientprotocol/claude-agent-acp` |
-| Codex | `codex-acp` | `npm install -g @agentclientprotocol/codex-acp` |
+| Claude Code | `claude-agent-acp` | comes with Ryoku |
+| Codex | `codex-acp` | comes with Ryoku |
 | pi | `pi-acp` | `npm install -g pi-acp` |
 
 Another harness is registered with `--acp` or `--acp-command=CMD` and
@@ -585,32 +587,45 @@ a stop, `stoppedAt`, the error and the window as it is.
 ## Browser use
 
 Browser use lets an agent read and drive web pages in a browser of Oni's own,
-through `ryoni tool browser`. It is off (`oni.browser`) and downloads nothing
-until you turn it on and ask; nothing of it runs while it is off.
+through `ryoni tool browser [--engine light|full] <verb> ...`. It is off
+(`oni.browser`); nothing of it runs while it is off.
 
-**What is downloaded, on request.** `agent-browser` 0.45.0 (Vercel Labs,
-Apache-2.0), 23 MB on x86-64 and 20 MB on arm64, and Chrome for Testing 158
-(Google), a 132 MB headless shell with no Linux arm64 build. Each is pinned by
-address and SHA-256 and checked again before every start; one that no longer
-matches is never run. Without Chrome for Testing Oni uses a Chromium-family
-browser it finds on `PATH` (chromium, google-chrome, brave and similar). They live in
-`~/.local/share/ryoku/oni/browser/`. Neither ships with Ryoku.
+**Two engines, both from Ryoku.** The programs of both engines come with Ryoku
+(`obscura-bin` and `agent-browser-bin`, dependencies of ryoku-shell); Oni
+downloads nothing. The light engine is Obscura (Apache-2.0), a small headless
+browser Oni drives over a pipe; a running session is about 45 MB, against about
+400 MB proportional for the full engine, which is agent-browser driving a
+Chromium-family browser (chromium, google-chrome, brave and similar) found on
+`PATH`. Chromium is optional: without it only the light engine works.
 
-**Private profile, no open port.** Oni starts the browser with its own
-profile in that folder, never yours, and your browser, logins and history are
-not touched. The browser's controls run on a pipe, and a bridge in a user and
-network namespace of its own gives agent-browser the WebSocket it needs, so no
-control port exists on this machine's network. A system without unprivileged
-user namespaces or `nsenter` (util-linux) cannot use browser use; Oni says so
-rather than open a port. The browser stops after 10 minutes with nothing to
-do, and Oni stops it when browser use is turned off or Oni ends.
+**Which engine runs.** A verb that names one (`--engine light` or `--engine
+full`) runs there, and the other engine is stopped first. With none named, the
+engine already running is used, else Obscura, else the full engine when Obscura
+is missing. A first `open` or `tab new` with no engine named moves to the full
+engine, if it is installed, when Obscura fails with something other than a
+network error, a blocked address or a timeout, or loads a page with nothing to
+read or click. A page blocked as private network is never handed to the full
+engine. Site approvals carry over when the engine changes. The light engine
+takes only `--interactive` for a snapshot and no `--annotate`; anything else
+needs `--engine full`.
+
+**Private profile, no open port.** The full engine runs with its own profile
+under `~/.local/share/ryoku/oni/browser/`, never yours, and your browser,
+logins and history are not touched. Its controls run on a pipe, and a bridge in
+a user and network namespace of its own gives agent-browser the WebSocket it
+needs, so no control port exists on this machine's network. A system without
+unprivileged user namespaces or `nsenter` (util-linux) cannot use the full
+engine; Oni says so rather than open a port. Obscura keeps nothing on disk and
+never reaches private network addresses. The browser stops after 10 minutes with
+nothing to do, and Oni stops it when browser use is turned off or Oni ends.
 
 **Verbs.** `open <url>`, `snapshot [--interactive] [--compact] [--urls]
 [--delta] [--depth N] [--selector CSS]`, `click|check|uncheck <@ref>`, `fill|type
 <@ref> <text>`, `press <key>`, `select <@ref> <option>...`, `scroll <direction>
 [pixels]`, `wait --text T | --url P | --load STATE`, `tab list|new|switch|close`,
 `screenshot [--annotate]` and `get text|url|title`. A snapshot lists
-accessible elements with `@e` refs. `ryoni tool browser show [--browser ID]
+accessible elements with refs: `@e3` on the full engine, `@e2-3` on the light
+one. `ryoni tool browser show [--browser ID]
 <url>` is separate: it opens a page in your own browser after asking.
 
 **Approvals per site.** The first use of a site (its host, with a port when it
@@ -625,10 +640,10 @@ and full access skip the ask.
 `untrusted` notice, and page text is cut to 60,000 characters. Pictures are
 private files, the eight newest kept.
 
-**Removal and memory.** Remove agent-browser, Chrome for Testing or everything
-in Ryoni (everything also deletes Oni's browser profile; pages the browser saved
-to its downloads folder stay). Browser use reports the resident memory of the
-browser and agent-browser together while it runs. Nothing runs at rest.
+**Status and memory.** `browser.status` is the only admin operation: it says
+which engines are present, whether each is ready, what is running and the
+resident memory of the browser and its helper while it runs. Nothing runs at
+rest.
 
 ## Kura
 

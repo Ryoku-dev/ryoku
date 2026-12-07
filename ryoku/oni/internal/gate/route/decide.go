@@ -121,7 +121,8 @@ const (
 	cacheSize       = 512
 	cacheKept       = 10 * time.Minute
 	cacheText       = 1 << 10
-	maxDeciding     = 2
+	// harnesses send their side requests in bursts beside the turn's own
+	maxDeciding = 4
 )
 
 // deciding is the router's decider with its breaker, cache and slots.

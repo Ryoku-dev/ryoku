@@ -282,6 +282,24 @@ let
     inherit pkgs;
   };
 
+  # The browsers and chat adapters Oni drives; they ship with it, so nothing is
+  # downloaded when a person turns them on.
+  obscura = import ./obscura.nix {
+    inherit pkgs;
+  };
+
+  agentBrowser = import ./agent-browser.nix {
+    inherit pkgs;
+  };
+
+  claudeAgentAcp = import ./claude-agent-acp.nix {
+    inherit pkgs;
+  };
+
+  codexAcp = import ./codex-acp.nix {
+    inherit pkgs;
+  };
+
   bundle = pkgs.symlinkJoin {
     name = "ryoku-desktop-bundle";
 
@@ -307,6 +325,10 @@ let
       ryogami
       skwdPaper
       prowl
+      obscura
+      agentBrowser
+      claudeAgentAcp
+      codexAcp
       ryotunes
       ryomanager
       qmkHid
@@ -338,6 +360,10 @@ in
     ryogami
     skwdPaper
     prowl
+    obscura
+    agentBrowser
+    claudeAgentAcp
+    codexAcp
     ryotunes
     ryomanager
     ryotunesUnwrapped

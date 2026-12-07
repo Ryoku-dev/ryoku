@@ -1,6 +1,7 @@
 arch	fedora	lanes	notes
 adw-gtk-theme	adw-gtk3-theme	desktop	
 adwaita-icon-theme	adwaita-icon-theme	desktop	
+agent-browser-bin	agent-browser-bin	desktop	Ryoku-owned RPM.
 alsa-lib	alsa-lib	desktop	
 alsa-utils	alsa-utils	desktop	
 amd-ucode	amd-ucode-firmware	hardware:amd	
@@ -27,7 +28,9 @@ calf	lv2-calf-plugins	desktop	Python equalizer LV2 effects.
 catppuccin-cursors-mocha	catppuccin-cursors-mocha	extra	Ryoku-owned RPM.
 cava	cava	desktop	
 chromium	chromium	desktop	
+claude-agent-acp-bin	claude-agent-acp-bin	desktop	Ryoku-owned RPM.
 cmake	cmake	optional	
+codex-acp-bin	codex-acp-bin	desktop	Ryoku-owned RPM.
 cryptsetup	cryptsetup	system	
 curl	curl	desktop	
 dav1d	dav1d	desktop	
@@ -159,13 +162,14 @@ neovim	neovim	desktop
 networkmanager	NetworkManager NetworkManager-wifi	desktop	Arch networkmanager includes the wifi plugin.
 nftables	nftables	desktop	
 niri	niri	desktop	
-nodejs	nodejs24	dev	
+nodejs	nodejs24	desktop,dev	
 noto-fonts	google-noto-sans-fonts google-noto-serif-fonts google-noto-sans-mono-fonts	desktop	
 noto-fonts-cjk	google-noto-sans-cjk-fonts	desktop	
 noto-fonts-emoji	google-noto-emoji-fonts	desktop	
 npm	nodejs24-npm	dev	
 nvibrant-bin	nvibrant	extra	Ryoku-owned RPM.
 nvidia-utils	-	hardware:nvidia	Fedora NVIDIA drivers require RPM Fusion and hardware-specific selection.
+obscura-bin	obscura-bin	desktop	Ryoku-owned RPM.
 openrgb	openrgb	desktop	
 otf-space-grotesk	ryoku-extras	desktop	Bundled by the Ryoku extras RPM.
 ryoku-hyprdrive	ryoku-hyprdrive	hyprland	Ryoku-owned RPM.

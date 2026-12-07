@@ -1,13 +1,9 @@
 package browser
 
 import (
-	"archive/zip"
 	"bytes"
 	"context"
-	"crypto/sha256"
-	"encoding/hex"
-	"net/http"
-	"net/http/httptest"
+	"encoding/json"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -68,36 +64,17 @@ func fakeChrome() string {
 	return "#!/bin/sh\nONI_TEST_ROLE=fake-browser exec '" + os.Args[0] + "' \"$@\"\n"
 }
 
-func sum(b []byte) string {
-	h := sha256.Sum256(b)
-	return hex.EncodeToString(h[:])
-}
-
-// serve serves files by path and counts requests.
-func serve(t *testing.T, files map[string][]byte) *httptest.Server {
-	t.Helper()
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		b, ok := files[r.URL.Path]
-		if !ok {
-			http.NotFound(w, r)
-			return
-		}
-		w.Write(b)
-	}))
-	t.Cleanup(srv.Close)
-	return srv
-}
-
 // fixture is a manager over a temporary folder with the fake programs.
 type fixture struct {
-	m       *Manager
-	dir     string
-	chrome  string
-	agent   []byte
-	srv     *httptest.Server
-	log     *syncBuffer
-	visitMu sync.Mutex
-	visits  []string
+	m        *Manager
+	dir      string
+	chrome   string
+	agent    string
+	obscura  string
+	lightLog string
+	log      *syncBuffer
+	visitMu  sync.Mutex
+	visits   []string
 }
 
 type syncBuffer struct {
@@ -117,33 +94,54 @@ func (s *syncBuffer) String() string {
 	return s.b.String()
 }
 
+// Which fake programs a fixture puts on its PATH.
+const (
+	withFull = 1 << iota
+	withLight
+)
+
+// newFixture has only the full engine: agent-browser and a Chromium.
 func newFixture(t *testing.T, idle time.Duration) *fixture {
+	return newFixtureWith(t, idle, withFull)
+}
+
+func newFixtureWith(t *testing.T, idle time.Duration, programs int) *fixture {
 	t.Helper()
 	dir := t.TempDir()
-	chrome := filepath.Join(dir, "bin", "chromium")
-	if err := os.MkdirAll(filepath.Dir(chrome), 0o755); err != nil {
+	bin := filepath.Join(dir, "bin")
+	if err := os.MkdirAll(bin, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(chrome, []byte(fakeChrome()), 0o755); err != nil {
-		t.Fatal(err)
+	f := &fixture{dir: dir, log: &syncBuffer{}, lightLog: filepath.Join(dir, "obscura.log")}
+	write := func(name, body string) string {
+		p := filepath.Join(bin, name)
+		if err := os.WriteFile(p, []byte(body), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		return p
 	}
-	agent := []byte(fakeAgent)
-	srv := serve(t, map[string][]byte{"/agent-browser": agent})
-	f := &fixture{dir: dir, chrome: chrome, agent: agent, srv: srv, log: &syncBuffer{}}
+	if programs&withFull != 0 {
+		f.chrome = write("chromium", fakeChrome())
+		f.agent = write("agent-browser", fakeAgent)
+	}
+	if programs&withLight != 0 {
+		f.obscura = write("obscura", "#!/bin/sh\nONI_TEST_ROLE=fake-obscura OBSCURA_TEST_LOG='"+f.lightLog+"' exec '"+os.Args[0]+"' \"$@\"\n")
+	}
 	f.m = New(Options{
-		Dir:      filepath.Join(dir, "data", "browser"),
-		Run:      filepath.Join(dir, "run", "browser"),
-		Enabled:  true,
-		Idle:     idle,
-		Log:      f.log,
-		AgentPin: &Artifact{Version: "test", URL: srv.URL + "/agent-browser", SHA256: sum(agent), Size: int64(len(agent))},
-		// No Chrome for Testing unless a test sets one.
-		ChromePin: &ChromeArtifact{Artifact: Artifact{Version: "test", URL: srv.URL + "/none.zip"}, Dir: "chrome-test", Exe: "chrome"},
+		Dir:     filepath.Join(dir, "data", "browser"),
+		Run:     filepath.Join(dir, "run", "browser"),
+		Enabled: true,
+		Idle:    idle,
+		Log:     f.log,
 		LookPath: func(name string) (string, error) {
-			switch name {
-			case "chromium":
-				return chrome, nil
-			case "nsenter":
+			switch {
+			case name == "chromium" && f.chrome != "":
+				return f.chrome, nil
+			case name == "agent-browser" && f.agent != "":
+				return f.agent, nil
+			case name == "obscura" && f.obscura != "":
+				return f.obscura, nil
+			case name == "nsenter":
 				return exec.LookPath("nsenter")
 			}
 			return "", os.ErrNotExist
@@ -154,11 +152,23 @@ func newFixture(t *testing.T, idle time.Duration) *fixture {
 	return f
 }
 
-func (f *fixture) install(t *testing.T) {
+// lightCalls returns what the fake Obscura logged: its start, then one
+// entry per tool call.
+func (f *fixture) lightCalls(t *testing.T) []map[string]any {
 	t.Helper()
-	if err := f.m.Install(context.Background(), "agent-browser", nil); err != nil {
+	b, err := os.ReadFile(f.lightLog)
+	if err != nil {
 		t.Fatal(err)
 	}
+	var out []map[string]any
+	for _, line := range strings.Split(strings.TrimSpace(string(b)), "\n") {
+		var v map[string]any
+		if err := json.Unmarshal([]byte(line), &v); err != nil {
+			t.Fatal(err)
+		}
+		out = append(out, v)
+	}
+	return out
 }
 
 func (f *fixture) req(scope string, c Command) Request {
@@ -192,34 +202,6 @@ func (f *fixture) calls(t *testing.T) [][]string {
 		out = append(out, args)
 	}
 	return out
-}
-
-// makeZip builds a zip whose entries are given by name; a name ending in
-// "@link" is written as a symbolic link.
-func makeZip(t *testing.T, entries map[string][]byte) []byte {
-	t.Helper()
-	var buf bytes.Buffer
-	zw := zip.NewWriter(&buf)
-	for name, body := range entries {
-		hdr := &zip.FileHeader{Name: strings.TrimSuffix(name, "@link"), Method: zip.Deflate}
-		switch {
-		case strings.HasSuffix(name, "@link"):
-			hdr.SetMode(os.ModeSymlink | 0o777)
-		case strings.HasSuffix(name, "/"):
-			hdr.SetMode(os.ModeDir | 0o755)
-		default:
-			hdr.SetMode(0o755)
-		}
-		w, err := zw.CreateHeader(hdr)
-		if err != nil {
-			t.Fatal(err)
-		}
-		w.Write(body)
-	}
-	if err := zw.Close(); err != nil {
-		t.Fatal(err)
-	}
-	return buf.Bytes()
 }
 
 func alive(pid int) bool {

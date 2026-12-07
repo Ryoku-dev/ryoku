@@ -19,9 +19,6 @@ import (
 	"ryoku/oni/wire"
 )
 
-// EngineChrome is the Engine name of Oni's own Chrome for Testing.
-const EngineChrome = "chrome-for-testing"
-
 // pathBrowsers are the Chromium-family programs Oni looks for on PATH, in
 // order. Each speaks the Chrome DevTools Protocol.
 var pathBrowsers = []string{
@@ -30,16 +27,13 @@ var pathBrowsers = []string{
 }
 
 var (
-	errNoEngine    = wire.NewError(wire.CodeUnavailable, "No Chromium-family browser was found. Install Chromium, or Chrome for Testing in Oni's settings.")
+	errNoEngine    = wire.NewError(wire.CodeUnavailable, "The full browser needs agent-browser and a Chromium-family browser such as Chromium, and one of them is not installed.")
 	errEngineStart = wire.NewError(wire.CodeUnavailable, "Oni's browser did not start. The details are in Oni's own log.")
 )
 
-// engine is the browser program Oni starts.
+// engine is the Chromium-family program the full engine starts.
 type engine struct {
-	name string // EngineChrome or the program's path
-	exe  string
-	// shell is a headless-only build that takes no --headless option.
-	shell bool
+	exe string
 }
 
 // browserProc is one running browser Oni started and the bridge that
@@ -102,9 +96,7 @@ func startEngine(ctx context.Context, e engine, lay layout, bridge []string, tim
 		"--mute-audio",
 		"about:blank",
 	}
-	if !e.shell {
-		args = append([]string{"--headless=new"}, args...)
-	}
+	args = append([]string{"--headless=new"}, args...)
 	cmd := exec.Command(e.exe, args...)
 	cmd.Dir = lay.home()
 	cmd.Env = engineEnv(lay)
@@ -365,18 +357,11 @@ func rssOf(pid int) int64 {
 	return 0
 }
 
-// findEngine picks the browser: Oni's Chrome for Testing when it is
-// installed, else the first Chromium-family program on PATH.
-func findEngine(lay layout, pin ChromeArtifact, havePin bool, lookPath func(string) (string, error)) (engine, error) {
-	if havePin {
-		exe := lay.chromeExe(pin)
-		if _, err := os.Lstat(exe); err == nil {
-			return engine{name: EngineChrome, exe: exe, shell: true}, nil
-		}
-	}
+// findChromium is the first Chromium-family program on PATH.
+func findChromium(lookPath func(string) (string, error)) (engine, error) {
 	for _, name := range pathBrowsers {
 		if p, err := lookPath(name); err == nil {
-			return engine{name: p, exe: p}, nil
+			return engine{exe: p}, nil
 		}
 	}
 	return engine{}, errNoEngine

@@ -4,6 +4,8 @@ import (
 	"context"
 	"encoding/json"
 	"strings"
+
+	"ryoku/oni/wire"
 )
 
 // Page is content that came from a web page. Every verb that returns page
@@ -15,9 +17,11 @@ type Page struct {
 	Site  string `json:"site"`
 	Title string `json:"title,omitempty"`
 	Text  string `json:"text,omitempty"`
-	// Snapshot is agent-browser's accessibility tree: a string of lines
-	// such as `- button "Go" [ref=e3]`, or with --delta an object
-	// {kind: full|delta|unchanged, revision, baseRevision, tree, treeChange}.
+	// Snapshot is the page's elements as a string of lines: agent-browser's
+	// accessibility tree, such as `- button "Go" [ref=e3]` (with --delta an
+	// object {kind: full|delta|unchanged, revision, baseRevision, tree,
+	// treeChange}), or Obscura's list, such as `ref=e2-3 button "Go"
+	// role=button`, followed by the visible text.
 	Snapshot json.RawMessage `json:"snapshot,omitempty"`
 	// Refs maps each ref (without @) to {role, name}; RemovedRefs lists
 	// refs of the previous snapshot that are gone.
@@ -37,10 +41,13 @@ type Mark struct {
 	Box    json.RawMessage `json:"box,omitempty"`
 }
 
-// OpenResult answers open: the address the page ended on and its title.
+// OpenResult answers open: the address the page ended on, its title and
+// the engine that opened it (wire.BrowserEngineLight or
+// wire.BrowserEngineFull).
 type OpenResult struct {
-	URL  string `json:"url"`
-	Page Page   `json:"page"`
+	URL    string `json:"url"`
+	Page   Page   `json:"page"`
+	Engine string `json:"engine"`
 }
 
 // PageResult answers snapshot, get text and get title.
@@ -110,6 +117,8 @@ type run struct {
 	m    *Manager
 	inst *instance
 	req  Request
+	// handOver lets the light engine answer errNeedsFull.
+	handOver bool
 }
 
 func (r *run) call(ctx context.Context, words []string, annotate bool) (map[string]json.RawMessage, error) {
@@ -165,6 +174,14 @@ func (r *run) navigate(ctx context.Context, url string, words []string) (map[str
 }
 
 func (r *run) do(ctx context.Context, c Command) (any, error) {
+	if r.inst.light != nil {
+		return r.doLight(ctx, c)
+	}
+	return r.doFull(ctx, c)
+}
+
+// doFull runs c on the full engine through agent-browser.
+func (r *run) doFull(ctx context.Context, c Command) (any, error) {
 	switch c.Verb {
 	case VerbOpen:
 		data, s, err := r.navigate(ctx, c.URL, c.words(""))
@@ -173,7 +190,7 @@ func (r *run) do(ctx context.Context, c Command) (any, error) {
 		}
 		p := r.page(s)
 		p.Title = str(data["title"])
-		return OpenResult{URL: str(data["url"]), Page: p}, nil
+		return OpenResult{URL: str(data["url"]), Page: p, Engine: wire.BrowserEngineFull}, nil
 	case VerbTabNew:
 		var data map[string]json.RawMessage
 		var err error

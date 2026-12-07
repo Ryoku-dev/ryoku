@@ -11,9 +11,9 @@ import (
 	"ryoku/oni/wire"
 )
 
-// Verbs an agent may run. Each builds a fixed agent-browser command line;
-// there is no way to pass agent-browser a command or an option of the
-// agent's own.
+// Verbs an agent may run. Each builds a fixed agent-browser command line
+// or a fixed Obscura tool call; there is no way to pass either engine a
+// command, an option or a script of the agent's own.
 const (
 	VerbOpen       = "open"
 	VerbSnapshot   = "snapshot"
@@ -79,10 +79,15 @@ type Command struct {
 	Tab string
 	// Annotate draws numbered marks on a screenshot.
 	Annotate bool
+	// Engine asks for one engine: wire.BrowserEngineLight or
+	// wire.BrowserEngineFull. Empty lets Oni choose; see Manager.Run.
+	Engine string
 }
 
 var (
-	refPattern = regexp.MustCompile(`^@e[1-9][0-9]{0,5}$`)
+	// refPattern takes agent-browser's refs (@e3) and Obscura's, which
+	// carry the snapshot they came from (@e2-3).
+	refPattern = regexp.MustCompile(`^@e[1-9][0-9]{0,5}(-[1-9][0-9]{0,5})?$`)
 	tabPattern = regexp.MustCompile(`^t[0-9]{1,5}$`)
 	keyPattern = regexp.MustCompile(`^[A-Za-z0-9]{1,24}(\+[A-Za-z0-9]{1,24}){0,4}$`)
 )
@@ -93,6 +98,11 @@ func invalid(message string) error { return wire.NewError(wire.CodeInvalid, mess
 // list in which no operand can be read by agent-browser as an option or as
 // another command.
 func (c Command) Validate() error {
+	switch c.Engine {
+	case "", wire.BrowserEngineLight, wire.BrowserEngineFull:
+	default:
+		return invalid("The engine is light or full.")
+	}
 	switch c.Verb {
 	case VerbOpen:
 		return checkPageURL(c.URL)
@@ -127,7 +137,9 @@ func (c Command) Validate() error {
 			if v == "" {
 				return invalid("An option to select is empty.")
 			}
-			if err := checkText(v, maxValue, "An option to select"); err != nil {
+			// agent-browser reads every word after the ref as an option,
+			// "--" too, so an option may not look like a flag
+			if err := checkWord(v, maxValue, "An option to select"); err != nil {
 				return err
 			}
 		}
@@ -220,7 +232,7 @@ func (c Command) words(shot string) []string {
 	case VerbPress:
 		return []string{"press", c.Key}
 	case VerbSelect:
-		return append([]string{"select", c.Ref, "--"}, c.Values...)
+		return append([]string{"select", c.Ref}, c.Values...)
 	case VerbScroll:
 		return []string{"scroll", c.Direction, strconv.Itoa(c.Amount)}
 	case VerbWait:
@@ -238,7 +250,9 @@ func (c Command) words(shot string) []string {
 		if c.URL == "" {
 			return []string{"tab", "new"}
 		}
-		return []string{"tab", "new", "--", c.URL}
+		// checkPageURL let only an http or https address through, which
+		// cannot read as an option; agent-browser takes no "--" here
+		return []string{"tab", "new", c.URL}
 	case VerbTabSwitch:
 		return []string{"tab", c.Tab}
 	case VerbTabClose:
@@ -270,7 +284,7 @@ func (c Command) usesPage() bool {
 
 func checkRef(ref string) error {
 	if !refPattern.MatchString(ref) {
-		return invalid("Name an element by its ref from a snapshot, such as @e3.")
+		return invalid("Name an element by its ref from a snapshot, such as @e3 or @e2-3.")
 	}
 	return nil
 }

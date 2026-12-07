@@ -151,9 +151,9 @@ United States and other countries.
 - **typesafe-computer-use**, https://github.com/awlevin/typesafe-computer-use, MIT,
   by Aaron Levin. The closed step set and stall rule behind Oni's typed plans.
 - **agent-browser**, https://github.com/vercel-labs/agent-browser, Apache-2.0, by
-  Vercel Labs. Drives Oni's browser; downloaded on request, not shipped.
-- **Chrome for Testing**, https://googlechromelabs.github.io/chrome-for-testing/,
-  by Google. Oni's browser; downloaded on request, not shipped.
+  Vercel Labs. Drives Oni's full browser engine; shipped as `agent-browser-bin`.
+- **Obscura**, https://github.com/h4ckf0r0day/obscura, Apache-2.0, by h4ckf0r0day.
+  Oni's light browser engine and its default; shipped as `obscura-bin`.
 - **llama.cpp**, https://github.com/ggml-org/llama.cpp, MIT, by the ggml authors.
   `llama-server` runs Oni's local decider and is a model server the Gate can use;
   used when installed, not shipped.
@@ -506,6 +506,17 @@ The tags each item carries today are given after its licence.
   `THIRD-PARTY-NOTICES`. It carries:
   - **Prowl**, https://github.com/neur0map/prowl, MIT, by neur0map. The code index
     Oni's Knowledge page drives, and the provider catalogue Ryoni follows.
+  - **Obscura**, https://github.com/h4ckf0r0day/obscura, Apache-2.0, by h4ckf0r0day.
+    The light headless browser with its own engine that Oni drives over stdio for
+    browser use. Shipped as the `obscura-bin` package.
+  - **agent-browser**, https://github.com/vercel-labs/agent-browser, Apache-2.0, by
+    Vercel. The command line Oni drives to open full pages in a Chromium-family
+    browser. Shipped as the `agent-browser-bin` package.
+  - **claude-agent-acp** (https://github.com/agentclientprotocol/claude-agent-acp)
+    and **codex-acp** (https://github.com/agentclientprotocol/codex-acp), both
+    Apache-2.0, by the Agent Client Protocol project. The adapters Oni runs for
+    Claude Code and Codex chats. Shipped as the `claude-agent-acp-bin` and
+    `codex-acp-bin` packages.
   - **Hermes Agent** (https://github.com/NousResearch/hermes-agent, MIT, Nous
     Research), **OpenClaw** (https://github.com/openclaw/openclaw, MIT, the
     OpenClaw Foundation), **Hindsight** (https://github.com/vectorize-io/hindsight,

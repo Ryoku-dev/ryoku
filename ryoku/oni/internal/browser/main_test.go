@@ -17,6 +17,8 @@ func TestMain(m *testing.M) {
 		os.Exit(BridgeMain(os.Args[1:]))
 	case os.Getenv("ONI_TEST_ROLE") == "fake-browser":
 		os.Exit(fakeBrowser())
+	case os.Getenv("ONI_TEST_ROLE") == "fake-obscura":
+		os.Exit(fakeObscura())
 	}
 	os.Exit(m.Run())
 }

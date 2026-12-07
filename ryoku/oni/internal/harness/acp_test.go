@@ -59,7 +59,12 @@ func TestACPCommandNamesTheMissingAdapter(t *testing.T) {
 	home := harnesstest.Home(t)
 	for id, install := range map[string]string{"claude": "claude-agent-acp", "codex": "codex-acp", "pi": "pi-acp"} {
 		_, err := ACPCommand(builtin(t, id))
-		if err == nil || !strings.Contains(err.Error(), "npm install -g") || !strings.Contains(err.Error(), install) {
+		// pi-acp is the one adapter Ryoku does not ship
+		hint := "ryoku update"
+		if id == "pi" {
+			hint = "npm install -g"
+		}
+		if err == nil || !strings.Contains(err.Error(), hint) || !strings.Contains(err.Error(), install) {
 			t.Fatalf("%s: %v", id, err)
 		}
 		if ready, note := ACPState(builtin(t, id)); ready || note != err.Error() {

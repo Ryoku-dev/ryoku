@@ -41,7 +41,6 @@ var recorded = map[string]bool{
 	wire.OpTool: true, wire.OpContext: true,
 	wire.OpUseHTTP: true, wire.OpUseRun: true, wire.OpUseFill: true,
 	wire.OpSettingsPatch: true, wire.OpHistoryClear: true,
-	wire.OpBrowserInstall: true, wire.OpBrowserRemove: true,
 	wire.OpChatNew: true, wire.OpChatStop: true, wire.OpChatDelete: true, wire.OpChatPermission: true,
 	wire.OpChatSetMode: true, wire.OpChatSetModel: true, wire.OpChatSetOption: true,
 	wire.OpHarnessRegister: true, wire.OpHarnessUpdate: true, wire.OpHarnessUnregister: true,

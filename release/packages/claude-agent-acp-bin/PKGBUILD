@@ -1,0 +1,36 @@
+# Maintainer: Ryoku <releases@ryoku.dev>
+#
+# claude-agent-acp: the Agent Client Protocol adapter Ryoku Oni runs to chat with
+# Claude Code. Repackaged from the upstream standalone release (no Node.js
+# needed). The archive also carries a second copy of the Claude CLI that is
+# several times the adapter's size; only the adapter is installed. The adapter
+# runs the Claude Code CLI the person already has, named by
+# CLAUDE_CODE_EXECUTABLE, which Oni sets when it starts the adapter. Pinned: bump
+# pkgver and the sha256sums to follow a release, pkgrel alone for a recipe change.
+pkgname=claude-agent-acp-bin
+pkgver=0.115.0
+pkgrel=1
+pkgdesc="Agent Client Protocol adapter for Claude Code that Ryoku Oni runs for Claude chats"
+arch=('x86_64' 'aarch64')
+url="https://github.com/agentclientprotocol/claude-agent-acp"
+license=('Apache-2.0')
+depends=('glibc')
+provides=('claude-agent-acp')
+conflicts=('claude-agent-acp')
+# Prebuilt upstream; stripping a compiled JavaScript runtime breaks it.
+options=('!strip' '!debug')
+# makepkg would unpack both programs; only the adapter is wanted.
+noextract=("claude-agent-acp-${pkgver}-x86_64.tar.gz" "claude-agent-acp-${pkgver}-aarch64.tar.gz")
+_tag="v${pkgver}"
+source=("claude-agent-acp-LICENSE-${pkgver}::https://raw.githubusercontent.com/agentclientprotocol/claude-agent-acp/${_tag}/LICENSE")
+source_x86_64=("claude-agent-acp-${pkgver}-x86_64.tar.gz::${url}/releases/download/${_tag}/claude-agent-acp-linux-x64.tar.gz")
+source_aarch64=("claude-agent-acp-${pkgver}-aarch64.tar.gz::${url}/releases/download/${_tag}/claude-agent-acp-linux-arm64.tar.gz")
+sha256sums=('6ed4f049cce59e05197d585bdf8a39980b45d546d6ea718ee344555f3a867c3a')
+sha256sums_x86_64=('1548a88e466df76b3db429c3da0cb68fd39148ad55a5e8d857a20ab809076a81')
+sha256sums_aarch64=('551a8407b52ccc475aee66c3e6bda66fe386aa0f6f364781830d6d5203c33a9f')
+
+package() {
+  bsdtar -xf "$srcdir/claude-agent-acp-${pkgver}-${CARCH}.tar.gz" -C "$srcdir" claude-agent-acp
+  install -Dm755 "$srcdir/claude-agent-acp" "$pkgdir/usr/bin/claude-agent-acp"
+  install -Dm644 "$srcdir/claude-agent-acp-LICENSE-${pkgver}" "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+}

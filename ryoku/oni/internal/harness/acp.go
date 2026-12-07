@@ -22,8 +22,8 @@ import (
 // adapters say what to install for each adapter program a seeded record
 // names.
 var adapters = map[string]string{
-	"claude-agent-acp": "Install claude-agent-acp (npm install -g @agentclientprotocol/claude-agent-acp) to run Claude Code over ACP.",
-	"codex-acp":        "Install codex-acp (npm install -g @agentclientprotocol/codex-acp) to run Codex over ACP.",
+	"claude-agent-acp": "claude-agent-acp comes with Ryoku but is missing. Update or reinstall Ryoku (ryoku update) to run Claude Code over ACP.",
+	"codex-acp":        "codex-acp comes with Ryoku but is missing. Update or reinstall Ryoku (ryoku update) to run Codex over ACP.",
 	"pi-acp":           "Install pi-acp (npm install -g pi-acp) to run pi over ACP.",
 }
 

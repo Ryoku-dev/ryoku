@@ -38,10 +38,11 @@
   runs a checked list of steps after one approval. Password managers are
   refused and shortcuts that lock, close or end the session ask every time
   (`oni/internal/system/tools/`).
-- **Browser use is opt-in.** Turn it on and Oni downloads a pinned
-  agent-browser and Chrome for Testing when you ask, drives a browser with its
-  own profile that opens no control port on this machine, asks once per site
-  and removes everything it downloaded when you do (`oni/internal/browser/`).
+- **Browser use is opt-in and ships with Ryoku.** Turn it on and Oni drives
+  Obscura, a small headless browser (about 45 MB running), by default, or the
+  full Chromium engine with `--engine full`. Both programs come with Ryoku, so
+  Oni downloads nothing; it asks once per site and opens no control port on
+  this machine (`oni/internal/browser/`).
 - **Kura keeps keys, variables and logins sealed.** An agent uses an item
   through `ryoni http`, `ryoni run` or `ryoni fill` and never reads it. Each
   item is bound to hosts, programs or windows, a use outside them needs your

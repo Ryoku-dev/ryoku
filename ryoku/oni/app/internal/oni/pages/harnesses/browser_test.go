@@ -13,43 +13,36 @@ import (
 	"ryoku/oni/wire"
 )
 
-func TestBrowserUseIsInstalledTurnedOnAndRemovedFromThePage(t *testing.T) {
+func TestBrowserUseShowsItsEnginesAndFollowsTheSwitch(t *testing.T) {
 	s := newStage(t, stageOptions{fresh: true, pace: 5 * time.Millisecond})
 	s.click("Browser use", semantic.Button)
 	s.await("the state is read", func() bool { return s.page.browser.loaded })
 	s.want("Off")
-	s.want("Not installed. 23 MB to download.")
-
-	s.use("Install agent-browser", semantic.Button)
-	s.await("agent-browser is installed", func() bool { return s.page.browser.status.Agent.Verified })
-	s.want("Version 0.26.0, 23 MB, checked")
+	s.want("Obscura, a small headless browser with its own engine. Oni uses it first. It does not open pages on this machine or on your private network.")
+	s.want("/usr/bin/obscura")
+	s.want("Chromium driven by agent-browser, for pages the light browser cannot run and for harnesses that ask for it.")
 	if _, ok := s.control("Install agent-browser", semantic.Button); ok {
-		t.Fatal("an installed download still offers to be installed")
+		t.Fatal("the page still offers a download")
 	}
 
 	// the switch is the daemon's setting, and the page follows it
 	s.store.SettingsPatch(wire.SettingBrowser, true, nil)
 	s.await("browser use is on", func() bool { s.page.readBrowser(s.store); return s.page.browser.status.On })
-	s.await("the page says what is missing", func() bool {
-		return s.shows("No Chromium-family browser was found. Install Chromium, or Chrome for Testing in Oni's settings.")
-	})
-	s.use("Install Chrome for Testing", semantic.Button)
-	s.await("Chrome is installed", func() bool { return s.page.browser.status.Chrome.Verified })
-	s.await("it is ready", func() bool { s.page.readBrowser(s.store); return s.page.browser.status.Ready })
 	s.want("On, not running. It starts with the next page request.")
 
-	// removing names what goes before anything goes
-	s.use("Remove browser use", semantic.Button)
-	s.want("Remove browser use?")
-	s.want("agent-browser (23 MB)")
-	if !s.page.browser.status.Agent.Installed {
-		t.Fatal("the downloads were deleted before the reader confirmed")
-	}
-	s.click("Remove", semantic.Button)
-	s.await("everything is removed", func() bool {
-		st := s.page.browser.status
-		return !st.Agent.Installed && !st.Chrome.Installed
+	s.daemon.SetBrowser(func(on *bool, obscura, agent, chromium *wire.BrowserProgram, engine *string) {
+		*engine = wire.BrowserEngineFull
 	})
+	s.await("the full browser runs", func() bool { s.page.readBrowser(s.store); return s.page.browser.status.Running })
+	s.want("Running the full browser, using 410 MB")
+
+	// with nothing installed the page says so and what brings it back
+	s.daemon.SetBrowser(func(on *bool, obscura, agent, chromium *wire.BrowserProgram, engine *string) {
+		*obscura, *agent, *engine = wire.BrowserProgram{}, wire.BrowserProgram{}, ""
+	})
+	s.await("nothing is installed", func() bool { s.page.readBrowser(s.store); return !s.page.browser.status.Light })
+	s.want("Neither of Oni's browsers is installed. They come with Ryoku, so updating Ryoku puts them back.")
+	s.want("Not available without agent-browser.")
 }
 
 func TestAcpSettingsShowReadinessAndAreEditedInTheDialog(t *testing.T) {
@@ -59,7 +52,7 @@ func TestAcpSettingsShowReadinessAndAreEditedInTheDialog(t *testing.T) {
 
 	s.click("Claude Code", semantic.Button)
 	s.want("Not ready.")
-	s.want("Install claude-agent-acp (npm install -g @agentclientprotocol/claude-agent-acp) to run Claude Code over ACP.")
+	s.want("claude-agent-acp comes with Ryoku but is missing. Update or reinstall Ryoku (ryoku update) to run Claude Code over ACP.")
 
 	s.use("Edit ACP settings", semantic.Button)
 	s.want("Edit Claude Code")

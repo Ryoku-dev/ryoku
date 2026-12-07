@@ -7,7 +7,6 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"net/http"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -46,12 +45,16 @@ var (
 	errReply    = wire.NewError(wire.CodeUnavailable, "The browser gave an answer Oni could not read. The details are in Oni's own log.")
 	errStopped  = wire.NewError(wire.CodeCancelled, "The browser was stopped while it worked on this.")
 	errTimedOut = wire.NewError(wire.CodeTimeout, "The browser took too long and was stopped.")
+	errNoLight  = wire.NewError(wire.CodeUnavailable, "Obscura, Oni's light browser, is not installed. It comes with Ryoku, so updating Ryoku puts it back.")
+	errNoAgent  = wire.NewError(wire.CodeUnavailable, "agent-browser, which drives Oni's full browser, is not installed. It comes with Ryoku, so updating Ryoku puts it back.")
+	errNoBoth   = wire.NewError(wire.CodeUnavailable, "Neither of Oni's browsers is installed. They come with Ryoku, so updating Ryoku puts them back.")
 )
 
 // Options configures a Manager.
 type Options struct {
-	// Dir is browser use's data folder (downloads, Oni's profile); Run a
-	// private runtime folder for sockets and screenshots.
+	// Dir is browser use's data folder (Oni's profile for the full
+	// browser, downloads); Run a private runtime folder for the light
+	// browser, sockets and screenshots.
 	Dir string
 	Run string
 	// Enabled is the switch at start; SetEnabled follows it afterwards.
@@ -60,38 +63,42 @@ type Options struct {
 	Idle time.Duration
 	// Log receives the details behind failures.
 	Log io.Writer
-	// Client fetches downloads; nil is a client that follows proxies from
-	// the environment.
-	Client *http.Client
-	// AgentPin and ChromePin replace the built-in pins, for tests and for
-	// packagers that mirror the downloads; nil means the built-in pin for
-	// this machine.
-	AgentPin  *Artifact
-	ChromePin *ChromeArtifact
-	// LookPath finds Chromium-family programs and nsenter; nil is
-	// exec.LookPath.
+	// LookPath finds obscura, agent-browser, Chromium-family programs and
+	// nsenter; nil is exec.LookPath. Every one of them ships with Ryoku.
 	LookPath func(string) (string, error)
 	// Bridge is the command that runs the bridge (BridgeMain); nil is this
 	// program itself, which must be onid.
 	Bridge []string
 }
 
-// Manager owns browser use: the downloads, the switch and the one running
-// browser with its agent-browser session. It is safe for concurrent use.
+// Manager owns browser use: the switch and the one running engine with
+// its session. It is safe for concurrent use.
+//
+// Engines. Each verb runs on one engine, and only one runs at a time:
+//
+//   - A verb that names an engine (Command.Engine) runs on it; when another
+//     engine runs, that one is stopped first and its pages are gone.
+//   - A verb that names none runs on the engine already running, or, when
+//     none runs, on the light engine (Obscura), or on the full engine when
+//     Obscura is not installed.
+//   - The light engine hands a page to the full one in one case: an open or
+//     tab new that names no engine, while the full engine is installed,
+//     where Obscura either fails with something other than a network
+//     error, refused address or timeout, or loads a page that has neither
+//     text nor anything to click or type in. That page needs a full
+//     browser: Oni stops Obscura, starts the full engine and runs the same
+//     verb there. A page Obscura refuses because it is on this machine or
+//     the private network is never handed over.
+//
+// The sites the person approved carry over when Oni changes engines.
 type Manager struct {
-	opts      Options
-	lay       layout
-	agentPin  Artifact
-	hasAgent  bool
-	chromePin ChromeArtifact
-	hasChrome bool
+	opts Options
+	lay  layout
 
-	// calls runs one verb at a time, since agent-browser drives one
-	// session, and keeps a stop from overlapping the next start: both use
-	// the same profile and session name.
+	// calls runs one verb at a time, since each engine drives one session,
+	// and keeps a stop from overlapping the next start: both use the same
+	// profile and session name.
 	calls sync.Mutex
-	// install runs one download at a time.
-	install sync.Mutex
 
 	mu       sync.Mutex
 	enabled  bool
@@ -99,23 +106,40 @@ type Manager struct {
 	cur      *instance
 	inflight int
 	idle     *time.Timer
-	// stamps remembers Status's hash checks; see checked.
-	stamps map[string]fileStamp
 }
 
-// instance is one started browser and what was approved while it ran.
+// instance is one started engine and what was approved while it ran.
 type instance struct {
 	ctx    context.Context
 	cancel context.CancelFunc
-	proc   *browserProc
-	engine string
-	agent  string
-	// nsenter runs agent-browser in the bridge's network namespace.
+	// kind is wire.BrowserEngineLight or wire.BrowserEngineFull.
+	kind string
+	// light is Obscura, for the light engine.
+	light *lightProc
+	// proc is the Chromium-family browser and its bridge, agent the
+	// agent-browser program and nsenter the program that runs it in the
+	// bridge's network namespace, for the full engine.
+	proc    *browserProc
+	agent   string
 	nsenter string
 	// visited holds, per requester scope, the sites the person approved
 	// during this run.
 	visited map[string]map[string]bool
 	shots   []string
+}
+
+func (i *instance) alive() bool {
+	if i.light != nil {
+		return i.light.alive()
+	}
+	return i.proc.alive()
+}
+
+func (i *instance) tail() string {
+	if i.light != nil {
+		return i.light.tail.String()
+	}
+	return i.proc.tail.String()
 }
 
 // New returns a manager. Nothing starts until a verb needs the browser.
@@ -126,27 +150,13 @@ func New(opts Options) *Manager {
 	if opts.Log == nil {
 		opts.Log = io.Discard
 	}
-	if opts.Client == nil {
-		opts.Client = &http.Client{Transport: &http.Transport{Proxy: http.ProxyFromEnvironment}}
-	}
 	if opts.LookPath == nil {
 		opts.LookPath = exec.LookPath
 	}
 	if len(opts.Bridge) == 0 {
 		opts.Bridge = []string{"/proc/self/exe"}
 	}
-	m := &Manager{opts: opts, lay: layout{dir: opts.Dir, run: opts.Run}, enabled: opts.Enabled}
-	if opts.AgentPin != nil {
-		m.agentPin, m.hasAgent = *opts.AgentPin, true
-	} else {
-		m.agentPin, m.hasAgent = hostAgentPin()
-	}
-	if opts.ChromePin != nil {
-		m.chromePin, m.hasChrome = *opts.ChromePin, true
-	} else {
-		m.chromePin, m.hasChrome = hostChromePin()
-	}
-	return m
+	return &Manager{opts: opts, lay: layout{dir: opts.Dir, run: opts.Run}, enabled: opts.Enabled}
 }
 
 func (m *Manager) logf(format string, args ...any) {
@@ -200,9 +210,16 @@ func (m *Manager) Stop() {
 	m.shutdown(inst)
 }
 
-// shutdown closes agent-browser's session, which also closes the browser
-// over CDP, then ends whatever of either is left. The caller holds calls.
+// shutdown ends inst. For the full engine it closes agent-browser's
+// session, which also closes the browser over CDP, then ends whatever of
+// either is left. The caller holds calls.
 func (m *Manager) shutdown(inst *instance) {
+	if inst.light != nil {
+		inst.light.stop()
+		os.RemoveAll(m.lay.light())
+		os.RemoveAll(m.lay.shots())
+		return
+	}
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
 	m.agentCall(ctx, inst, false, []string{"close"}, false)
@@ -258,8 +275,9 @@ type Request struct {
 	Visit func(ctx context.Context, site string) error
 }
 
-// Run starts the browser if it is not running, checks that the page's site
-// is approved, runs the verb and shapes its result.
+// Run starts the engine the verb runs on (see Manager) if it is not
+// running, checks that the page's site is approved, runs the verb and
+// shapes its result.
 func (m *Manager) Run(ctx context.Context, req Request) (any, error) {
 	c := req.Command
 	if err := c.Validate(); err != nil {
@@ -267,7 +285,18 @@ func (m *Manager) Run(ctx context.Context, req Request) (any, error) {
 	}
 	m.calls.Lock()
 	defer m.calls.Unlock()
-	inst, err := m.ensure(ctx)
+	value, err := m.runOn(ctx, req, c.Engine, c.Engine == "")
+	if errors.Is(err, errNeedsFull) {
+		m.logf("the light browser could not use the page, so the full browser opens it")
+		value, err = m.runOn(ctx, req, wire.BrowserEngineFull, false)
+	}
+	return value, err
+}
+
+// runOn runs the verb on the engine want ("" for the one running or the
+// default). With handOver the light engine may answer errNeedsFull.
+func (m *Manager) runOn(ctx context.Context, req Request, want string, handOver bool) (any, error) {
+	inst, err := m.ensure(ctx, want)
 	if err != nil {
 		return nil, err
 	}
@@ -279,8 +308,11 @@ func (m *Manager) Run(ctx context.Context, req Request) (any, error) {
 	defer cancel()
 	defer context.AfterFunc(inst.ctx, cancel)()
 	r := run{m: m, inst: inst, req: req}
-	value, err := r.do(ctx, c)
-	if err != nil && inst.ctx.Err() != nil && wire.CodeOf(err) == "" {
+	if inst.light != nil {
+		r.handOver = handOver && m.fullPresent()
+	}
+	value, err := r.do(ctx, req.Command)
+	if err != nil && inst.ctx.Err() != nil && wire.CodeOf(err) == "" && !errors.Is(err, errNeedsFull) {
 		return nil, errStopped
 	}
 	return value, err
@@ -315,9 +347,32 @@ func (m *Manager) idleStop(inst *instance) {
 	m.shutdown(inst)
 }
 
-// ensure returns the running browser, starting it after checking the
-// switch and the pinned files.
-func (m *Manager) ensure(ctx context.Context) (*instance, error) {
+// programs is what browser use finds on PATH now.
+type programs struct {
+	obscura, agent, chromium, nsenter string
+}
+
+func (m *Manager) find() programs {
+	var p programs
+	p.obscura, _ = m.opts.LookPath("obscura")
+	p.agent, _ = m.opts.LookPath("agent-browser")
+	if e, err := findChromium(m.opts.LookPath); err == nil {
+		p.chromium = e.exe
+	}
+	p.nsenter, _ = m.opts.LookPath("nsenter")
+	return p
+}
+
+func (p programs) light() bool { return p.obscura != "" }
+func (p programs) full() bool  { return p.agent != "" && p.chromium != "" && p.nsenter != "" }
+
+// fullPresent reports whether the full engine could start.
+func (m *Manager) fullPresent() bool { return m.find().full() }
+
+// ensure returns the running engine of kind want, starting it after
+// checking the switch; another engine running is stopped first. want ""
+// keeps the engine running, or picks the default.
+func (m *Manager) ensure(ctx context.Context, want string) (*instance, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	if m.closed {
@@ -326,73 +381,122 @@ func (m *Manager) ensure(ctx context.Context) (*instance, error) {
 	if !m.enabled {
 		return nil, errOff
 	}
+	progs := m.find()
+	kind := want
+	if kind == "" && m.cur != nil {
+		kind = m.cur.kind
+	}
+	if kind == "" {
+		kind = wire.BrowserEngineLight
+		if !progs.light() && (progs.agent != "" || progs.chromium != "") {
+			kind = wire.BrowserEngineFull
+		}
+	}
+	visited := map[string]map[string]bool{}
 	if m.cur != nil {
-		if m.cur.proc.alive() {
+		if m.cur.kind == kind && m.cur.alive() {
 			return m.cur, nil
 		}
-		m.logf("the browser had exited; starting it again: %s", m.cur.proc.tail.String())
 		old := m.cur
+		if old.kind == kind {
+			m.logf("the browser had exited; starting it again: %s", old.tail())
+		} else {
+			// the person's approvals belong to this browser use, not to
+			// one engine
+			visited = old.visited
+		}
 		m.cur = nil
 		old.cancel()
 		// before the new start: closing the old session by name must not
 		// reach the new one
 		m.shutdown(old)
 	}
-	agent, err := m.verifiedAgent()
-	if err != nil {
-		return nil, err
-	}
-	eng, err := findEngine(m.lay, m.chromePin, m.hasChrome, m.opts.LookPath)
-	if err != nil {
-		return nil, err
-	}
-	if eng.name == EngineChrome {
-		if _, ok := checkFile(eng.exe, m.chromePin.ExeSHA256); !ok {
-			return nil, errChanged
-		}
-	}
-	for _, dir := range []string{m.lay.run, m.lay.sockets(), m.lay.shots()} {
+	for _, dir := range []string{m.lay.run, m.lay.shots()} {
 		if err := privateDir(dir); err != nil {
 			return nil, err
 		}
 	}
-	if err := os.WriteFile(m.lay.config(), []byte("{}\n"), 0o600); err != nil {
+	var inst *instance
+	var err error
+	if kind == wire.BrowserEngineLight {
+		inst, err = m.startLight(ctx, progs)
+	} else {
+		inst, err = m.startFull(ctx, progs)
+	}
+	if err != nil {
 		return nil, err
 	}
-	nsenter, err := m.opts.LookPath("nsenter")
-	if err != nil {
-		m.logf("nsenter (util-linux) was not found: %v", err)
-		return nil, errNoNamespace
+	inst.ctx, inst.cancel = context.WithCancel(context.Background())
+	inst.kind, inst.visited = kind, visited
+	m.cur = inst
+	return inst, nil
+}
+
+// startLight starts Obscura.
+func (m *Manager) startLight(ctx context.Context, progs programs) (*instance, error) {
+	if !progs.light() {
+		if !progs.full() {
+			return nil, errNoBoth
+		}
+		return nil, errNoLight
 	}
-	proc, err := startEngine(ctx, eng, m.lay, m.opts.Bridge, startTimeout)
+	if err := privateDir(m.lay.light()); err != nil {
+		return nil, err
+	}
+	proc, err := startLight(ctx, progs.obscura, m.lay, startTimeout)
 	if err != nil {
 		if ctx.Err() != nil {
 			return nil, ctx.Err()
 		}
-		m.logf("could not start %s: %v", eng.exe, err)
+		m.logf("could not start %s: %v", progs.obscura, err)
+		return nil, errEngineStart
+	}
+	return &instance{light: proc}, nil
+}
+
+// startFull starts the Chromium-family browser and its bridge.
+func (m *Manager) startFull(ctx context.Context, progs programs) (*instance, error) {
+	if progs.agent == "" {
+		if !progs.light() && progs.chromium == "" {
+			return nil, errNoBoth
+		}
+		return nil, errNoAgent
+	}
+	if progs.chromium == "" {
+		return nil, errNoEngine
+	}
+	if progs.nsenter == "" {
+		m.logf("nsenter (util-linux) was not found")
+		return nil, errNoNamespace
+	}
+	// agent-browser's background process shows its resolved path
+	agent, err := filepath.EvalSymlinks(progs.agent)
+	if err != nil {
+		agent = progs.agent
+	}
+	for _, dir := range []string{m.lay.sockets()} {
+		if err := privateDir(dir); err != nil {
+			return nil, err
+		}
+	}
+	if err := os.MkdirAll(m.lay.dir, 0o700); err != nil {
+		return nil, err
+	}
+	if err := os.WriteFile(m.lay.config(), []byte("{}\n"), 0o600); err != nil {
+		return nil, err
+	}
+	proc, err := startEngine(ctx, engine{exe: progs.chromium}, m.lay, m.opts.Bridge, startTimeout)
+	if err != nil {
+		if ctx.Err() != nil {
+			return nil, ctx.Err()
+		}
+		m.logf("could not start %s: %v", progs.chromium, err)
 		if wire.CodeOf(err) != "" {
 			return nil, err
 		}
 		return nil, errEngineStart
 	}
-	ictx, cancel := context.WithCancel(context.Background())
-	m.cur = &instance{ctx: ictx, cancel: cancel, proc: proc, engine: eng.name, agent: agent, nsenter: nsenter, visited: map[string]map[string]bool{}}
-	return m.cur, nil
-}
-
-// verifiedAgent returns agent-browser's path once it matches its pin.
-func (m *Manager) verifiedAgent() (string, error) {
-	if !m.hasAgent {
-		return "", errNoPin
-	}
-	installed, verified := checkFile(m.lay.agent(), m.agentPin.SHA256)
-	switch {
-	case !installed:
-		return "", errNotInstalled
-	case !verified:
-		return "", errChanged
-	}
-	return m.lay.agent(), nil
+	return &instance{proc: proc, agent: agent, nsenter: progs.nsenter}, nil
 }
 
 // agentCall runs agent-browser once, inside the bridge's network
@@ -558,8 +662,12 @@ func (r *run) approved(site string) bool {
 }
 
 // memory is the resident memory of inst's browser, every process it
-// started, the bridge and agent-browser's background process, in bytes.
+// started, and for the full engine the bridge and agent-browser's
+// background process, in bytes.
 func (m *Manager) memory(inst *instance) int64 {
+	if inst.light != nil {
+		return processRSS(inst.light.cmd.Process.Pid)
+	}
 	total := processRSS(inst.proc.cmd.Process.Pid) + processRSS(inst.proc.ns)
 	if pid, ok := m.daemonPid(inst.agent); ok {
 		total += processRSS(pid)

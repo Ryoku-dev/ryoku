@@ -360,6 +360,15 @@ tiers and model entries in the app's protocol types and preview data follow
 Prowl's provider catalogue. The app's Knowledge page drives the prowl program,
 which ryoku-shell depends on and which has its own package.
 
+Oni drives four more programs that ryoku-shell depends on and that each have
+their own package, repackaged unmodified from the upstream release: Obscura by
+h4ckf0r0day (https://github.com/h4ckf0r0day/obscura, Apache-2.0), agent-browser
+by Vercel (https://github.com/vercel-labs/agent-browser, Apache-2.0),
+claude-agent-acp (https://github.com/agentclientprotocol/claude-agent-acp,
+Apache-2.0) and codex-acp (https://github.com/agentclientprotocol/codex-acp,
+Apache-2.0, with its bundled MIT, ISC and BSD-3-Clause libraries). Each package
+ships its upstream license text.
+
 Memory (ryoku/oni/app/internal/memory/scan and render) is adapted from Hermes
 Agent by Nous Research (https://github.com/NousResearch/hermes-agent, MIT) at
 commit fe664929, OpenClaw by the OpenClaw Foundation

@@ -100,9 +100,7 @@ var Ops = map[string]OpSpec{
 	OpChatSetOption:  {adminOp, DefaultCap},
 	OpChatPermission: {adminOp, DefaultCap},
 
-	OpBrowserStatus:  {adminOp, DefaultCap},
-	OpBrowserInstall: {adminOp, DefaultCap},
-	OpBrowserRemove:  {adminOp, DefaultCap},
+	OpBrowserStatus: {adminOp, DefaultCap},
 
 	OpGateStatus:               {adminOp, DefaultCap},
 	OpGateSet:                  {adminOp, DefaultCap},

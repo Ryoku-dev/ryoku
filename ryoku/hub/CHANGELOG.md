@@ -4,7 +4,8 @@
 ### Added
 - **Credits for what Oni's desktop tools, browser use and local models build
   on.** About > Credits lists Orca, typesafe-computer-use, agent-browser,
-  Chrome for Testing, llama.cpp and the Julia-1 and Laya models
+  Obscura (the light browser engine that ships with Ryoku), llama.cpp and the
+  Julia-1 and Laya models
   (`quickshell/schema/about.js`, `../../NOTICE`).
 ### Changed
 - **Live cards move to cards.ryoku.dev.** Everyone's live cards, the binder's

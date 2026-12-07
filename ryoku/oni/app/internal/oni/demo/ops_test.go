@@ -334,12 +334,6 @@ func TestEveryAdminAndKuraAdminOpIsAnswered(t *testing.T) {
 		},
 
 		wire.OpBrowserStatus: func(t *testing.T, c *client.Conn) error { return run(c, wire.OpBrowserStatus, wire.Empty{}) },
-		wire.OpBrowserInstall: func(t *testing.T, c *client.Conn) error {
-			return run(c, wire.OpBrowserInstall, wire.BrowserInstallArgs{What: wire.BrowserChrome})
-		},
-		wire.OpBrowserRemove: func(t *testing.T, c *client.Conn) error {
-			return run(c, wire.OpBrowserRemove, wire.BrowserRemoveArgs{What: wire.BrowserAll})
-		},
 
 		wire.OpApprovalsList: func(t *testing.T, c *client.Conn) error { return run(c, wire.OpApprovalsList, wire.Empty{}) },
 		wire.OpApprovalsAnswer: func(t *testing.T, c *client.Conn) error {

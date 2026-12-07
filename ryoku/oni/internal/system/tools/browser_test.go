@@ -3,11 +3,7 @@ package tools
 import (
 	"bufio"
 	"context"
-	"crypto/sha256"
-	"encoding/hex"
 	"encoding/json"
-	"net/http"
-	"net/http/httptest"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -64,6 +60,8 @@ func TestParseBrowserCommand(t *testing.T) {
 		{[]string{"screenshot", "--annotate"}, browser.Command{Verb: browser.VerbScreenshot, Annotate: true}},
 		{[]string{"get", "text", "@e1"}, browser.Command{Verb: browser.VerbGetText, Ref: "@e1"}},
 		{[]string{"get", "title"}, browser.Command{Verb: browser.VerbGetTitle}},
+		{[]string{"--engine", "full", "open", "https://example.org/"}, browser.Command{Verb: browser.VerbOpen, URL: "https://example.org/", Engine: wire.BrowserEngineFull}},
+		{[]string{"--engine", "light", "click", "@e2-3"}, browser.Command{Verb: browser.VerbClick, Ref: "@e2-3", Engine: wire.BrowserEngineLight}},
 	}
 	for _, tc := range good {
 		got, err := parseBrowserCommand(tc.argv)
@@ -93,6 +91,10 @@ func TestParseBrowserCommand(t *testing.T) {
 		{"screenshot", "/tmp/out.png"},
 		{"get", "html", "body"},
 		{"get", "text", "body"},
+		{"--engine", "chrome", "open", "https://a.test/"},
+		{"--engine", "full"},
+		{"--engine", "full", "show", "https://a.test/"},
+		{"open", "https://a.test/", "--engine", "full"},
 	}
 	for _, argv := range bad {
 		if _, err := parseBrowserCommand(argv); wire.CodeOf(err) == "" {
@@ -151,18 +153,19 @@ func newToolBrowser(t *testing.T) *browser.Manager {
 	if err := os.WriteFile(chrome, []byte("#!/bin/sh\nONI_TEST_ROLE=fake-browser exec '"+os.Args[0]+"' \"$@\"\n"), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	agent := []byte(toolFakeAgent)
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { w.Write(agent) }))
-	t.Cleanup(srv.Close)
-	h := sha256.Sum256(agent)
+	agent := filepath.Join(dir, "agent-browser")
+	if err := os.WriteFile(agent, []byte(toolFakeAgent), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	// no obscura: every verb runs on the full engine
 	m := browser.New(browser.Options{
 		Dir: filepath.Join(dir, "data"), Run: filepath.Join(dir, "run"), Enabled: true, Idle: time.Hour,
-		AgentPin:  &browser.Artifact{Version: "t", URL: srv.URL, SHA256: hex.EncodeToString(h[:]), Size: int64(len(agent))},
-		ChromePin: &browser.ChromeArtifact{Dir: "none", Exe: "none"},
 		LookPath: func(name string) (string, error) {
 			switch name {
 			case "chromium":
 				return chrome, nil
+			case "agent-browser":
+				return agent, nil
 			case "nsenter":
 				return exec.LookPath("nsenter")
 			}
@@ -171,9 +174,6 @@ func newToolBrowser(t *testing.T) *browser.Manager {
 		Bridge: []string{os.Args[0]},
 	})
 	t.Cleanup(m.Close)
-	if err := m.Install(context.Background(), wire.BrowserAgent, nil); err != nil {
-		t.Fatal(err)
-	}
 	return m
 }
 

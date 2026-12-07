@@ -341,8 +341,6 @@ var opTitles = map[string]string{
 	wire.OpChatSetMode:              "Changed a chat's mode",
 	wire.OpChatSetOption:            "Changed a chat option",
 	wire.OpChatPermission:           "Answered a harness's question",
-	wire.OpBrowserInstall:           "Installed browser use",
-	wire.OpBrowserRemove:            "Removed browser use",
 	wire.OpGateModelSet:             "Changed a model's settings",
 	wire.OpGateModelTestTools:       "Tested a model's tools",
 	wire.OpGateDeciderSet:           "Changed the decision model",

@@ -68,11 +68,17 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
+Programs Oni drives, shipped as their own packages
+
+Browser use drives Obscura (h4ckf0r0day, Apache-2.0,
+https://github.com/h4ckf0r0day/obscura) and agent-browser (Vercel Labs,
+Apache-2.0, https://github.com/vercel-labs/agent-browser), each repackaged
+unmodified with its upstream license text; a Chromium-family browser on PATH is
+used when present and is not part of Ryoku's packages.
+
 Downloaded on request, not shipped
 
-Browser use downloads agent-browser (Vercel Labs, Apache-2.0,
-https://github.com/vercel-labs/agent-browser) and Chrome for Testing (Google)
-when the person asks, and the local decider can download the Julia-1 and Laya
+The local decider can download the Julia-1 and Laya
 GGUF models (Apache-2.0, ggml-org builds of SupersonicLabs' Julia-1 and
 Convai Innovations' Laya) and run llama-server from llama.cpp (MIT, ggml
 authors, https://github.com/ggml-org/llama.cpp) when it is installed. None of

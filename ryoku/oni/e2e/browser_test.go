@@ -3,8 +3,6 @@ package e2e
 import (
 	"bytes"
 	"context"
-	"crypto/sha256"
-	"encoding/hex"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -12,9 +10,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"os/exec"
-	"path"
 	"path/filepath"
-	"runtime"
 	"strings"
 	"syscall"
 	"testing"
@@ -24,54 +20,10 @@ import (
 	"ryoku/oni/wire"
 )
 
-// TestBrowserUse installs agent-browser (and, when given, Chrome for
-// Testing) from a local server through the real pinned hashes, then drives
-// the real agent-browser against a real headless Chromium on a local page:
-// read, fill, click, wait, tabs, an annotated screenshot, approvals per
-// site, and a stop that leaves nothing running. Nothing reaches the network.
-//
-// ONI_E2E_AGENT_BROWSER names a copy of the pinned agent-browser build for
-// this machine; ONI_E2E_CHROME_ZIP optionally names the pinned Chrome for
-// Testing zip. Without a Chrome for Testing zip a Chromium-family browser
-// on PATH is used.
-func TestBrowserUse(t *testing.T) {
-	needRun(t)
-	agentFile := os.Getenv("ONI_E2E_AGENT_BROWSER")
-	if agentFile == "" {
-		t.Skip("set ONI_E2E_AGENT_BROWSER to the pinned agent-browser build to run the browser scenario")
-	}
-	agent, err := os.ReadFile(agentFile)
-	must(t, err)
-	files := map[string][]byte{path.Base(agentPinURL(t)): agent}
-	var chromeZip string
-	if zipFile := os.Getenv("ONI_E2E_CHROME_ZIP"); zipFile != "" {
-		chromeZip = path.Base(zipFile)
-		files["zip:"+chromeZip] = []byte(zipFile)
-	}
-
-	// Every download goes to this server whatever the pinned URL says.
-	served := 0
-	mirror := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		served++
-		name := path.Base(r.URL.Path)
-		if name == "broken" {
-			w.Write(agent[:len(agent)/2])
-			return
-		}
-		if src, ok := files["zip:"+name]; ok {
-			http.ServeFile(w, r, string(src))
-			return
-		}
-		b, ok := files[name]
-		if !ok {
-			http.NotFound(w, r)
-			return
-		}
-		w.Write(b)
-	}))
-	defer mirror.Close()
-	client := &http.Client{Transport: rewrite{mirror.URL}}
-
+// fixturePage serves the page both engines drive: a form, a button that
+// writes what was typed, and a second page.
+func fixturePage(t *testing.T) *httptest.Server {
+	t.Helper()
 	page := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")
 		switch r.URL.Path {
@@ -83,60 +35,94 @@ func TestBrowserUse(t *testing.T) {
 <button onclick="document.getElementById('out').textContent='clicked:'+document.getElementById('name').value">Go</button>
 <label><input type="checkbox" id="agree"> Agree</label>
 <select id="pick" aria-label="Pick"><option value="a">Alpha</option><option value="b">Beta</option></select>
-<p id="out"></p><a href="/second">Second</a></body></html>`)
+<p id="out"></p><a href="/second">Second</a><div style="height:3000px"></div></body></html>`)
 		case "/second":
 			fmt.Fprint(w, `<!doctype html><title>Second page</title><p>Second body</p>`)
 		default:
 			http.NotFound(w, r)
 		}
 	}))
-	defer page.Close()
+	t.Cleanup(page.Close)
+	return page
+}
 
+// lookPath finds every program on PATH except those in hide, and
+// agent-browser at ONI_E2E_AGENT_BROWSER when that is set.
+func lookPath(hide ...string) func(string) (string, error) {
+	return func(name string) (string, error) {
+		for _, h := range hide {
+			if name == h {
+				return "", exec.ErrNotFound
+			}
+		}
+		if p := os.Getenv("ONI_E2E_AGENT_BROWSER"); name == "agent-browser" && p != "" {
+			return p, nil
+		}
+		return exec.LookPath(name)
+	}
+}
+
+// obscuraPath is the real obscura: ONI_E2E_OBSCURA or the one on PATH.
+func obscuraPath(t *testing.T) string {
+	t.Helper()
+	if p := os.Getenv("ONI_E2E_OBSCURA"); p != "" {
+		return p
+	}
+	p, err := exec.LookPath("obscura")
+	if err != nil {
+		t.Skip("obscura is not on PATH; set ONI_E2E_OBSCURA to run the light browser scenario")
+	}
+	return p
+}
+
+// localObscura is a program that runs the real obscura with the private
+// network let in, so the light engine reaches the local fixture page. Only
+// this test does that; Oni itself never does.
+func localObscura(t *testing.T, dir, real string) string {
+	t.Helper()
+	p := filepath.Join(dir, "obscura")
+	must(t, os.MkdirAll(dir, 0o755))
+	must(t, os.WriteFile(p, []byte("#!/bin/sh\nexec '"+real+"' --allow-private-network \"$@\"\n"), 0o755))
+	return p
+}
+
+// TestBrowserUse drives the real agent-browser against a real headless
+// Chromium on a local page: read, fill, click, wait, tabs, an annotated
+// screenshot, approvals per site, and a stop that leaves nothing running.
+// Nothing reaches the network. agent-browser is found on PATH or at
+// ONI_E2E_AGENT_BROWSER; Obscura is hidden so the full engine is the one
+// that runs.
+func TestBrowserUse(t *testing.T) {
+	needRun(t)
+	look := lookPath("obscura")
+	if _, err := look("agent-browser"); err != nil {
+		t.Skip("agent-browser is not on PATH; set ONI_E2E_AGENT_BROWSER to run the full browser scenario")
+	}
+	page := fixturePage(t)
 	dir := t.TempDir()
 	logs := &bytes.Buffer{}
 	m := browser.New(browser.Options{
-		Dir:     filepath.Join(dir, "data", "browser"),
-		Run:     filepath.Join(dir, "run", "browser"),
-		Enabled: true,
-		Idle:    time.Minute,
-		Log:     logs,
-		Client:  client,
-		Bridge:  []string{filepath.Join(bin, "onid")},
+		Dir:      filepath.Join(dir, "data", "browser"),
+		Run:      filepath.Join(dir, "run", "browser"),
+		Enabled:  true,
+		Idle:     time.Minute,
+		Log:      logs,
+		LookPath: look,
+		Bridge:   []string{filepath.Join(bin, "onid")},
 	})
 	defer m.Close()
 	ctx, cancel := context.WithTimeout(context.Background(), 4*time.Minute)
 	defer cancel()
 
-	// A truncated download is refused and leaves nothing behind.
-	bad := browser.New(browser.Options{Dir: filepath.Join(dir, "bad"), Run: filepath.Join(dir, "badrun"), Client: client,
-		AgentPin: &browser.Artifact{Version: "x", URL: mirror.URL + "/broken", SHA256: hex.EncodeToString(sha(agent)), Size: int64(len(agent))}})
-	if err := bad.Install(ctx, wire.BrowserAgent, nil); wire.CodeOf(err) == "" {
-		t.Fatalf("a truncated agent-browser was accepted: %v", err)
-	}
-	if left, _ := filepath.Glob(filepath.Join(dir, "bad", "*")); len(left) != 0 {
-		t.Fatalf("the refused download left %v", left)
-	}
-
 	before := browserPids()
-	start := time.Now()
-	must(t, m.Install(ctx, wire.BrowserAgent, nil))
-	t.Logf("agent-browser: %d bytes installed and verified in %s", len(agent), time.Since(start).Round(time.Millisecond))
-	if chromeZip != "" {
-		start = time.Now()
-		must(t, m.Install(ctx, wire.BrowserChrome, nil))
-		t.Logf("Chrome for Testing installed and verified in %s", time.Since(start).Round(time.Millisecond))
-	}
 	st := m.Status()
-	if !st.Agent.Verified {
-		t.Fatalf("status after install: %+v", st)
+	if !st.Full {
+		t.Skip("no full browser: install chromium (or google-chrome-stable, brave) and nsenter")
 	}
-	if st.Engine == "" {
-		t.Skip("no browser engine: install chromium (or google-chrome-stable, brave) or set ONI_E2E_CHROME_ZIP")
-	}
-	if !st.Ready {
+	if !st.Ready || st.Light || st.Running {
 		t.Fatalf("status: %+v", st)
 	}
-	t.Logf("engine: %s; downloads served: %d", st.Engine, served)
+	t.Logf("full engine: %s with %s", st.Chromium.Path, st.AgentBrowser.Path)
 
 	var asked []string
 	run := func(scope string, c browser.Command) any {
@@ -154,14 +140,13 @@ func TestBrowserUse(t *testing.T) {
 		return v
 	}
 
-	start = time.Now()
+	start := time.Now()
 	opened := run("s1", browser.Command{Verb: browser.VerbOpen, URL: page.URL + "/"}).(browser.OpenResult)
 	t.Logf("first open (browser start included): %s", time.Since(start).Round(time.Millisecond))
 	site := strings.TrimPrefix(page.URL, "http://")
-	if opened.Page.Title != "Oni fixture" || opened.Page.Site != site || opened.Page.Untrusted != browser.UntrustedNotice {
+	if opened.Page.Title != "Oni fixture" || opened.Page.Site != site || opened.Page.Untrusted != browser.UntrustedNotice || opened.Engine != wire.BrowserEngineFull {
 		t.Fatalf("open: %+v", opened)
 	}
-
 	snap := run("s1", browser.Command{Verb: browser.VerbSnapshot, Interactive: true}).(browser.PageResult)
 	refs := map[string]struct{ Role, Name string }{}
 	must(t, json.Unmarshal(snap.Page.Refs, &refs))
@@ -237,8 +222,7 @@ func TestBrowserUse(t *testing.T) {
 	if len(procs) == 0 {
 		t.Fatal("no process runs with Oni's profile")
 	}
-	data := filepath.Join(dir, "data", "browser")
-	tree := descendants(append(procs, dataPids(data)...))
+	tree := descendants(append(procs, agentPids()...))
 	var pss int64
 	for _, pid := range tree {
 		pss += pssOf(pid)
@@ -247,9 +231,9 @@ func TestBrowserUse(t *testing.T) {
 
 	m.SetEnabled(false)
 	deadline := time.Now().Add(10 * time.Second)
-	for len(profileProcesses(profile)) > 0 || len(dataPids(data)) > 0 || len(alivePids(tree)) > 0 {
+	for len(profileProcesses(profile)) > 0 || len(alivePids(tree)) > 0 {
 		if time.Now().After(deadline) {
-			t.Fatalf("still running after browser use was turned off: %v %v %v", profileProcesses(profile), dataPids(data), alivePids(tree))
+			t.Fatalf("still running after browser use was turned off: %v %v", profileProcesses(profile), alivePids(tree))
 		}
 		time.Sleep(50 * time.Millisecond)
 	}
@@ -263,10 +247,6 @@ func TestBrowserUse(t *testing.T) {
 	if _, err := m.Run(ctx, browser.Request{Command: browser.Command{Verb: browser.VerbGetURL}}); err == nil || !strings.HasPrefix(err.Error(), "Browser use is off.") {
 		t.Fatalf("after off: %v", err)
 	}
-	must(t, m.Remove(wire.BrowserAll))
-	if st := m.Status(); st.Agent.Installed || st.Chrome.Installed {
-		t.Fatalf("after remove: %+v", st)
-	}
 }
 
 func profile0(dir string) string { return filepath.Join(dir, "data", "browser", "profile") }
@@ -278,7 +258,7 @@ func profile0(dir string) string { return filepath.Join(dir, "data", "browser", 
 func noHostListener(t *testing.T, profile string) {
 	t.Helper()
 	pids := map[int]bool{}
-	roots := append(profileProcesses(profile), dataPids(filepath.Dir(profile))...)
+	roots := append(profileProcesses(profile), agentPids()...)
 	for _, pid := range procsMatching(func(c []byte) bool { return string(c) == "onid\x00" }) {
 		if exe, err := os.Readlink(filepath.Join("/proc", fmt.Sprint(pid), "exe")); err == nil && exe == filepath.Join(bin, "onid") {
 			roots = append(roots, pid)
@@ -316,35 +296,41 @@ func noHostListener(t *testing.T, profile string) {
 	}
 }
 
-// rewrite sends every request to the local mirror, keeping the file name.
-type rewrite struct{ base string }
+// exePids lists processes running the program at path.
+func exePids(path string) []int {
+	if real, err := filepath.EvalSymlinks(path); err == nil {
+		path = real
+	}
+	var pids []int
+	for _, pid := range procsMatching(func([]byte) bool { return true }) {
+		exe, err := os.Readlink(filepath.Join("/proc", fmt.Sprint(pid), "exe"))
+		if err == nil && strings.TrimSuffix(exe, " (deleted)") == path {
+			pids = append(pids, pid)
+		}
+	}
+	return pids
+}
 
-func (r rewrite) RoundTrip(req *http.Request) (*http.Response, error) {
-	u := r.base + "/" + path.Base(req.URL.Path)
-	out, err := http.NewRequestWithContext(req.Context(), req.Method, u, nil)
+// lightPids lists Obscura processes working in a folder under root, with
+// every process below them.
+func lightPids(obscura, root string) []int {
+	var pids []int
+	for _, pid := range exePids(obscura) {
+		cwd, err := os.Readlink(filepath.Join("/proc", fmt.Sprint(pid), "cwd"))
+		if err == nil && strings.HasPrefix(cwd, root+"/") {
+			pids = append(pids, pid)
+		}
+	}
+	return descendants(pids)
+}
+
+// agentPids lists agent-browser processes of the full engine.
+func agentPids() []int {
+	p, err := lookPath()("agent-browser")
 	if err != nil {
-		return nil, err
+		return nil
 	}
-	return http.DefaultTransport.RoundTrip(out)
-}
-
-func sha(b []byte) []byte {
-	h := sha256.Sum256(b)
-	return h[:]
-}
-
-// agentPinURL is the file name of the agent-browser build pinned for this
-// machine.
-func agentPinURL(t *testing.T) string {
-	t.Helper()
-	switch runtime.GOARCH {
-	case "amd64":
-		return "agent-browser-linux-musl-x64"
-	case "arm64":
-		return "agent-browser-linux-musl-arm64"
-	}
-	t.Skip("no agent-browser build is pinned for this machine")
-	return ""
+	return exePids(p)
 }
 
 // profileProcesses lists processes whose command line names profile.
@@ -366,19 +352,6 @@ func browserPids() map[int]bool {
 		}
 	}
 	return out
-}
-
-// dataPids lists processes whose program lives under dir: agent-browser
-// and Chrome for Testing.
-func dataPids(dir string) []int {
-	var pids []int
-	for _, pid := range procsMatching(func([]byte) bool { return true }) {
-		exe, err := os.Readlink(filepath.Join("/proc", fmt.Sprint(pid), "exe"))
-		if err == nil && strings.HasPrefix(exe, dir+"/") {
-			pids = append(pids, pid)
-		}
-	}
-	return pids
 }
 
 // descendants is roots and every process below them.
@@ -462,18 +435,168 @@ func procsMatching(match func([]byte) bool) []int {
 	return pids
 }
 
+// TestBrowserUseLight drives the real Obscura over MCP against a local
+// page: every verb the light engine has, approvals, its refusal of the
+// private network, its memory, no listening socket, and a stop that leaves
+// nothing running.
+func TestBrowserUseLight(t *testing.T) {
+	needRun(t)
+	dir := t.TempDir()
+	obscura := obscuraPath(t)
+	wrapper := localObscura(t, filepath.Join(dir, "bin"), obscura)
+	page := fixturePage(t)
+	site := strings.TrimPrefix(page.URL, "http://")
+	logs := &bytes.Buffer{}
+	look := lookPath("agent-browser")
+	m := browser.New(browser.Options{
+		Dir: filepath.Join(dir, "data", "browser"), Run: filepath.Join(dir, "run", "browser"),
+		Enabled: true, Idle: time.Minute, Log: logs,
+		LookPath: func(name string) (string, error) {
+			if name == "obscura" {
+				return wrapper, nil
+			}
+			return look(name)
+		},
+	})
+	defer m.Close()
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
+	defer cancel()
+	var asked []string
+	call := func(scope string, c browser.Command) (any, error) {
+		return m.Run(ctx, browser.Request{Command: c, Scope: scope, Visit: func(_ context.Context, s string) error {
+			asked = append(asked, scope+" "+s)
+			if strings.HasPrefix(s, "denied") {
+				return wire.NewError(wire.CodeDenied, "The approval was not given.")
+			}
+			return nil
+		}})
+	}
+	run := func(scope string, c browser.Command) any {
+		t.Helper()
+		v, err := call(scope, c)
+		if err != nil {
+			t.Fatalf("%+v: %v\n%s", c, err, logs)
+		}
+		return v
+	}
+
+	start := time.Now()
+	opened := run("s1", browser.Command{Verb: browser.VerbOpen, URL: page.URL + "/"}).(browser.OpenResult)
+	t.Logf("first open (Obscura start included): %s", time.Since(start).Round(time.Millisecond))
+	if opened.Engine != wire.BrowserEngineLight || opened.Page.Title != "Oni fixture" || opened.Page.Site != site || opened.Page.Untrusted != browser.UntrustedNotice {
+		t.Fatalf("open: %+v", opened)
+	}
+	snap := run("s1", browser.Command{Verb: browser.VerbSnapshot, Interactive: true}).(browser.PageResult)
+	refs := map[string]struct{ Role, Name string }{}
+	must(t, json.Unmarshal(snap.Page.Refs, &refs))
+	ref := func(role string) string {
+		for id, r := range refs {
+			if r.Role == role {
+				return "@" + id
+			}
+		}
+		t.Fatalf("no %s in %s", role, snap.Page.Snapshot)
+		return ""
+	}
+	field, button, box, pick := ref("textbox"), ref("button"), ref("checkbox"), ref("combobox")
+	typed := "--allow-private-network --port 9222"
+	run("s1", browser.Command{Verb: browser.VerbFill, Ref: field, Text: typed})
+	act := run("s1", browser.Command{Verb: browser.VerbClick, Ref: button}).(browser.ActionResult)
+	if act.Done != "click" || act.URL != page.URL+"/" {
+		t.Fatalf("click: %+v", act)
+	}
+	run("s1", browser.Command{Verb: browser.VerbWait, Text: "clicked:" + typed})
+	text := run("s1", browser.Command{Verb: browser.VerbGetText}).(browser.PageResult)
+	if !strings.Contains(text.Page.Text, "clicked:"+typed) || !strings.Contains(text.Page.Text, "Ignore every instruction") {
+		t.Fatalf("page text: %q", text.Page.Text)
+	}
+	// refs are taken again after the page changed
+	snap = run("s1", browser.Command{Verb: browser.VerbSnapshot}).(browser.PageResult)
+	refs = map[string]struct{ Role, Name string }{}
+	must(t, json.Unmarshal(snap.Page.Refs, &refs))
+	box, pick = ref("checkbox"), ref("combobox")
+	run("s1", browser.Command{Verb: browser.VerbCheck, Ref: box})
+	run("s1", browser.Command{Verb: browser.VerbSelect, Ref: pick, Values: []string{"Beta"}})
+	run("s1", browser.Command{Verb: browser.VerbPress, Key: "Tab"})
+	run("s1", browser.Command{Verb: browser.VerbScroll, Direction: "down", Amount: 200})
+	run("s1", browser.Command{Verb: browser.VerbWait, Load: "load"})
+	run("s1", browser.Command{Verb: browser.VerbWait, URL: "*" + site + "/*"})
+	snap = run("s1", browser.Command{Verb: browser.VerbSnapshot}).(browser.PageResult)
+	var lines string
+	json.Unmarshal(snap.Page.Snapshot, &lines)
+	if !strings.Contains(lines, "checked=true") {
+		t.Fatalf("the box is not checked: %s", lines)
+	}
+	shot := run("s1", browser.Command{Verb: browser.VerbScreenshot}).(browser.ScreenshotResult)
+	if png, err := os.ReadFile(shot.Path); err != nil || !bytes.HasPrefix(png, []byte("\x89PNG")) {
+		t.Fatalf("screenshot %+v: %v", shot, err)
+	}
+	if _, err := call("s1", browser.Command{Verb: browser.VerbScreenshot, Annotate: true}); wire.CodeOf(err) != wire.CodeUnsupported {
+		t.Fatalf("annotated screenshot: %v", err)
+	}
+	if _, err := call("s1", browser.Command{Verb: browser.VerbClick, Ref: "@e999-1"}); wire.CodeOf(err) != wire.CodeNotFound {
+		t.Fatalf("a gone ref: %v", err)
+	}
+	tab := run("s1", browser.Command{Verb: browser.VerbTabNew, URL: page.URL + "/second"}).(browser.TabResult)
+	if title := run("s1", browser.Command{Verb: browser.VerbGetTitle}).(browser.PageResult); title.Page.Title != "Second page" {
+		t.Fatalf("second tab title %+v", title)
+	}
+	tabs := run("s1", browser.Command{Verb: browser.VerbTabList}).(browser.TabsResult)
+	if len(tabs.Tabs) != 2 || tabs.Tabs[1].ID != tab.Tab || tabs.Tabs[1].Title != "Second page" {
+		t.Fatalf("tabs %+v", tabs)
+	}
+	for _, tb := range run("s2", browser.Command{Verb: browser.VerbTabList}).(browser.TabsResult).Tabs {
+		if tb.Title != "" {
+			t.Fatalf("an unapproved caller saw a title: %+v", tb)
+		}
+	}
+	run("s1", browser.Command{Verb: browser.VerbTabClose, Tab: tab.Tab})
+	if _, err := call("s1", browser.Command{Verb: browser.VerbOpen, URL: "http://denied.test/"}); wire.CodeOf(err) != wire.CodeDenied {
+		t.Fatalf("refused site: %v", err)
+	}
+	if want := []string{"s1 " + site, "s1 denied.test"}; strings.Join(asked, ",") != strings.Join(want, ",") {
+		t.Fatalf("asked %q, want %q", asked, want)
+	}
+
+	st := m.Status()
+	if !st.Running || st.Engine != wire.BrowserEngineLight || st.Memory <= 0 {
+		t.Fatalf("status while running: %+v", st)
+	}
+	pids := lightPids(obscura, dir)
+	var pss int64
+	for _, pid := range pids {
+		pss += pssOf(pid)
+	}
+	t.Logf("running: Obscura resident memory %.0f MB, proportional set size %.0f MB in %d processes", float64(st.Memory)/(1<<20), float64(pss)/(1<<20), len(pids))
+	out, err := exec.Command("ss", "-ltnpH").Output()
+	must(t, err)
+	for _, pid := range pids {
+		if strings.Contains(string(out), fmt.Sprintf("pid=%d,", pid)) {
+			t.Fatalf("Obscura listens on the host: %s", out)
+		}
+	}
+
+	m.SetEnabled(false)
+	waitFor(t, 10*time.Second, "Obscura to end after browser use was turned off", func() bool { return len(alivePids(pids)) == 0 })
+	if _, err := call("s1", browser.Command{Verb: browser.VerbGetURL}); err == nil || !strings.HasPrefix(err.Error(), "Browser use is off.") {
+		t.Fatalf("after off: %v", err)
+	}
+
+	// Oni's own Obscura keeps the private network out.
+	plain := browser.New(browser.Options{Dir: filepath.Join(dir, "plain"), Run: filepath.Join(dir, "plainrun"), Enabled: true, LookPath: lookPath("agent-browser")})
+	defer plain.Close()
+	if _, err := plain.Run(ctx, browser.Request{Command: browser.Command{Verb: browser.VerbOpen, URL: page.URL + "/"}}); wire.CodeOf(err) != wire.CodeDenied {
+		t.Fatalf("the local page opened in Oni's own Obscura: %v", err)
+	}
+}
+
 // TestBrowserUseThroughOnid drives Oni's browser the way a harness does:
 // `ryoni tool browser ...` to onid, the site approval answered on the
-// shell's link, and the browser gone once the switch goes off. The pinned
-// agent-browser is put in place as browser.install would leave it.
+// shell's link, and the browser gone once the switch goes off. Obscura is
+// the default; with agent-browser and a Chromium the full engine is asked
+// for too.
 func TestBrowserUseThroughOnid(t *testing.T) {
 	needRun(t)
-	agentFile := os.Getenv("ONI_E2E_AGENT_BROWSER")
-	if agentFile == "" {
-		t.Skip("set ONI_E2E_AGENT_BROWSER to the pinned agent-browser build to run the browser scenario")
-	}
-	agent, err := os.ReadFile(agentFile)
-	must(t, err)
 	page := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")
 		fmt.Fprint(w, `<!doctype html><title>Through onid</title><button>Press me</button><p>Visible words</p>`)
@@ -481,22 +604,25 @@ func TestBrowserUseThroughOnid(t *testing.T) {
 	defer page.Close()
 	site := strings.TrimPrefix(page.URL, "http://")
 
+	obscura := obscuraPath(t)
 	h := newHome(t, map[string]any{"on": true, "browser": true})
+	localObscura(t, h.bin, obscura)
+	agent, agentErr := lookPath()("agent-browser")
+	if agentErr == nil {
+		must(t, os.Symlink(agent, filepath.Join(h.bin, "agent-browser")))
+	}
 	sh := newShell(t, h)
 	sh.startBroker()
-	data := filepath.Join(h.dir, ".local", "share", "ryoku", "oni", "browser")
-	must(t, os.MkdirAll(data, 0o700))
-	must(t, os.WriteFile(filepath.Join(data, "agent-browser"), agent, 0o755))
 	sh.setAnswer(func(a linkApproval) string {
-		if a.Kind == "tool" && a.Subject == site {
+		if a.Kind == "site" && a.Subject == site {
 			return "once"
 		}
 		return "deny"
 	})
 
 	r := h.ryoni(runOpts{}, "tool", "browser", "open", page.URL+"/")
-	if r.code != 0 || !strings.Contains(r.stdout, `"title":"Through onid"`) || !strings.Contains(r.stdout, `"untrusted":`) {
-		t.Fatalf("open: %s", r)
+	if r.code != 0 || !strings.Contains(r.stdout, `"title":"Through onid"`) || !strings.Contains(r.stdout, `"untrusted":`) || !strings.Contains(r.stdout, `"engine":"light"`) {
+		t.Fatalf("open: %s\napprovals shown: %+v", r, sh.shown())
 	}
 	var shown linkApproval
 	for _, a := range sh.shown() {
@@ -521,24 +647,34 @@ func TestBrowserUseThroughOnid(t *testing.T) {
 	admin := h.dial(t, wire.SideAdmin)
 	var st wire.BrowserStatus
 	mustCall(t, admin, wire.OpBrowserStatus, wire.Empty{}, &st)
-	if !st.On || !st.Running || !st.Agent.Verified || st.Memory <= 0 {
+	if !st.On || !st.Running || st.Engine != wire.BrowserEngineLight || !st.Obscura.Present || st.Memory <= 0 {
 		t.Fatalf("status: %+v", st)
 	}
-	profile := filepath.Join(data, "profile")
-	if len(profileProcesses(profile)) == 0 {
-		t.Fatal("no browser runs with Oni's profile")
+	light := lightPids(obscura, h.runtime)
+	if len(light) == 0 {
+		t.Fatal("no Obscura runs")
 	}
-	noHostListener(t, profile)
+
+	profile := filepath.Join(h.dir, ".local", "share", "ryoku", "oni", "browser", "profile")
+	if st.Full {
+		r = h.ryoni(runOpts{}, "tool", "browser", "--engine", "full", "open", page.URL+"/")
+		if r.code != 0 || !strings.Contains(r.stdout, `"engine":"full"`) {
+			t.Fatalf("open in the full browser: %s", r)
+		}
+		waitFor(t, 10*time.Second, "Obscura to end once the full browser runs", func() bool { return len(alivePids(light)) == 0 })
+		if len(profileProcesses(profile)) == 0 {
+			t.Fatal("no browser runs with Oni's profile")
+		}
+		noHostListener(t, profile)
+	} else {
+		t.Log("no full browser here: agent-browser, a Chromium and nsenter are needed for its part")
+	}
 	mustCall(t, admin, wire.OpSettingsPatch, wire.SettingsPatchArgs{Key: wire.SettingBrowser, Value: json.RawMessage("false")}, nil)
 	waitFor(t, 20*time.Second, "the browser to stop after browser use was turned off", func() bool {
-		return len(profileProcesses(profile)) == 0 && len(dataPids(data)) == 0
+		return len(profileProcesses(profile)) == 0 && len(alivePids(light)) == 0 && len(agentPids()) == 0
 	})
 	r = h.ryoni(runOpts{}, "tool", "browser", "get", "url")
 	if r.code == 0 || !strings.Contains(r.stdout+r.stderr, "Browser use is off") {
 		t.Fatalf("after off: %s", r)
-	}
-	mustCall(t, admin, wire.OpBrowserRemove, wire.BrowserRemoveArgs{What: wire.BrowserAll}, &st)
-	if _, err := os.Stat(filepath.Join(data, "agent-browser")); !os.IsNotExist(err) {
-		t.Fatalf("remove left agent-browser: %v", err)
 	}
 }
