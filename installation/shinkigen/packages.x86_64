@@ -1,0 +1,34 @@
+# Shinkigen live-session additions.
+#
+# stage.sh appends these to the STAGED copy of installation/iso/packages.x86_64
+# (skipping any already listed); the committed list and the default ISO never see
+# them. They are what the live session needs to draw the GUI installer. Every
+# package resolves from the repos the live pacman.conf already carries; all of
+# them are official Arch [extra] packages, none needs [ryoku].
+
+# Qt 6 and Quickshell: the GUI is a Quickshell program (qs -p). quickshell itself
+# comes from [extra] and pulls mesa, so the live session has OpenGL (llvmpipe when
+# the GPU has no driver). The Ryoku.Blobs plugin baked into the payload
+# (ryoku/shell/plugin/dist) links Qt Multimedia and Qt Quick 3D.
+qt6-base
+qt6-declarative
+qt6-wayland
+qt6-svg
+qt6-5compat
+qt6-multimedia
+qt6-quick3d
+quickshell
+
+# The art (ryoku/shell/quickshell/welcome/art/*.webp, subshell preview.webp) is
+# WebP, which Qt only decodes through the imageformats plugin.
+qt6-imageformats
+
+# Fonts. Geologica and Martian Mono need no package: Lithic loads them with
+# FontLoader from the baked docs tree (docs/lithic/library/go/fonts).
+# Material Symbols Sharp is Lithic's icon face (Glyph).
+ttf-material-symbols-variable
+# The language step shows every language in its own script (Arabic, Hebrew,
+# Persian, Indic scripts, Greek) and the GUI draws vertical kanji; the live image
+# carries no other fallback faces.
+noto-fonts
+noto-fonts-cjk

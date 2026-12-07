@@ -11,6 +11,7 @@ require (
 	github.com/charmbracelet/x/ansi v0.11.6
 	github.com/mdp/qrterminal/v3 v3.2.1
 	github.com/sahilm/fuzzy v0.1.1
+	rsc.io/qr v0.2.0
 )
 
 require (
@@ -30,7 +31,6 @@ require (
 	golang.org/x/sync v0.19.0 // indirect
 	golang.org/x/sys v0.44.0 // indirect
 	golang.org/x/term v0.13.0 // indirect
-	rsc.io/qr v0.2.0 // indirect
 )
 
 // the shared translation runtime + the catalogs compiled in: the ISO's TUI has

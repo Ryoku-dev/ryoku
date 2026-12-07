@@ -1,0 +1,263 @@
+#!/usr/bin/env bash
+# Shinkigen live installer session. /root/.zlogin on tty1 starts this.
+#
+# Runs the full-screen GUI installer: a cage Wayland kiosk around Quickshell
+# (qs -p installation/shinkigen/gui), which drives the install through
+# `ryoku-tui bridge` -> ryoku-install. The text installer stays on the image as
+# the fallback, and tty1 goes to it (ryoku-installer-session) when:
+#   - the boot entry "Ryoku installer (text)" put ryoku.installer=text on the
+#     kernel cmdline;
+#   - the GUI asks for it (exit 76: its Exit panel, or a dead bridge);
+#   - the GUI, cage, quickshell or ryoku-tui is missing, or there is no DRM device;
+#   - the GUI fails to start three times (the first failure moves it to software
+#     rendering). A GUI whose heartbeat stops for 20 s is killed and counts as a
+#     failed start.
+# Exit 75 relaunches the GUI under a new keyboard layout (at most 5 times in a
+# row); exit 77 or 0 leaves a root shell with the recovery notice.
+#
+# While an install holds /run/ryoku-install.lock nothing here starts a second
+# installer: every route to the text installer relaunches the GUI instead, which
+# finds the running install and follows it.
+#
+# Logs go to the journal: `journalctl -t shinkigen -t shinkigen-gui`.
+#
+# Test seams (dev/session-harness.sh; never set on the ISO):
+#   SHINKIGEN_TEST_ROOT       prefix for /proc, /sys, /dev, /run, /tmp, the GUI
+#                             and the text installer
+#   SHINKIGEN_WATCHDOG_SECS   heartbeat age that kills the GUI (20)
+#   SHINKIGEN_TICK_SECS       watchdog poll and retry pause (1)
+
+root=${SHINKIGEN_TEST_ROOT:-}
+
+export RYOKU_REPO=/usr/share/ryoku
+export RYOKU_BACKEND=ryoku-install
+export SHINKIGEN_REPO=$RYOKU_REPO
+export SHINKIGEN_BRIDGE=/usr/local/bin/ryoku-tui
+export QT_QPA_PLATFORM=wayland
+export QML_IMPORT_PATH=$RYOKU_REPO/docs/lithic/library/qml:$RYOKU_REPO/ryoku/shell/plugin/dist
+export QML2_IMPORT_PATH=$QML_IMPORT_PATH
+export LITHIC_MODE=dark
+export LITHIC_DESIGN=lithic
+export WLR_RENDERER_ALLOW_SOFTWARE=1   # the pixman path below runs without a GPU driver
+# match the desktop's cursor in the kiosk: cage/wlroots reads XCURSOR_* to pick
+# the pointer theme (ryoku-cursors ships Bibata into the live set).
+export XCURSOR_THEME=Bibata-Modern-Ice
+export XCURSOR_SIZE=24
+
+tag=shinkigen
+gui=$root$RYOKU_REPO/installation/shinkigen/gui
+kbfile=$root/tmp/ryoku-xkb               # keyboard.set (the bridge) writes the layout here
+alive=$root/run/shinkigen.alive          # the bridge's heartbeat op touches this every 2 s
+lock=$root/run/ryoku-install.lock        # held (flock) by a running install
+cmdline=$root/proc/cmdline
+fallback=$root/usr/local/bin/ryoku-installer-session
+ex_keyboard=75     # keyboard layout changed: relaunch cage under it
+ex_text=76         # use the text installer
+ex_shell=77        # leave a root shell
+max_keyboard=5     # keyboard relaunches in a row before a 75 counts as a failure
+max_fails=3
+watchdog=${SHINKIGEN_WATCHDOG_SECS:-20}
+tick=${SHINKIGEN_TICK_SECS:-1}
+ex_watchdog=124    # run_gui's own status for a GUI the watchdog killed
+
+shopt -s execfail  # a failed exec of the text installer must not kill the session
+
+say() { logger -t "$tag" -- "$*" 2>/dev/null || true; }
+
+# an install is running when another process holds the install lock. The probe
+# never creates the file and lets go at once.
+install_running() {
+	[[ -e $lock ]] || return 1
+	! flock -n -x "$lock" true 2>/dev/null
+}
+
+# hand tty1 to the text installer. It runs its own graphical-then-console tries
+# and prints its own recovery notice. Returns 1 while an install is running (the
+# caller relaunches the GUI), 2 when the text installer cannot be started.
+text_installer() {
+	if install_running; then
+		say "not starting the text installer ($*): an install is running"
+		return 1
+	fi
+	say "starting the text installer: $*"
+	echo "ryoku: $*; starting the text installer." >&2
+	exec "$fallback"
+	say "could not start the text installer at $fallback"
+	echo "ryoku: the text installer could not be started." >&2
+	return 2
+}
+
+# the live VT starts as the 80-column boot console and KMS takes over late on
+# real hardware; cage needs the DRM card node, so give it a few seconds.
+wait_for_kms() {
+	local n=0
+	while ((n++ < 25)); do
+		compgen -G "$root/dev/dri/card*" >/dev/null 2>&1 &&
+			grep -qxs connected "$root"/sys/class/drm/card*-*/status && return 0
+		sleep 0.2
+	done
+	return 1
+}
+
+# printed when the session ends without rebooting the machine.
+recovery_notice() {
+	cat >&2 <<'EOF'
+
+ryoku: the Shinkigen installer has exited; you are at a plain root shell.
+If the install FAILED, the backend log with the actual error is at
+  /var/log/ryoku-install.log      (read it with 'cat', or share it for help)
+The GUI session's own output is in the journal:
+  journalctl -t shinkigen -t shinkigen-gui
+To use the text installer instead, run `ryoku-installer-session`.
+To install by hand: set the RYOKU_* answers and run `ryoku-install`
+(see /etc/motd and /usr/share/ryoku).
+
+EOF
+}
+
+# a process's group id from /proc (field 5; the name in field 2 may hold spaces).
+pgid_of() {
+	local stat
+	stat=$(<"/proc/$1/stat") 2>/dev/null || return 1
+	stat=${stat##*) }
+	read -r _ _ stat _ <<<"$stat"
+	echo "$stat"
+}
+
+# stop a hung GUI: cage and everything under it that shares its process group or
+# this session's (qs, the bridge). The install backend runs in a process group
+# of its own and is left alone, so a frozen screen never interrupts an install.
+kill_gui() {
+	local pid=$1 own gui p n
+	local -a queue=("$pid") tree=() mine=() kids
+	own=$(pgid_of $$) || own=""
+	gui=$(pgid_of "$pid") || gui=$own
+	while ((${#queue[@]})); do
+		p=${queue[0]}
+		queue=("${queue[@]:1}")
+		tree+=("$p")
+		mapfile -t kids < <(pgrep -P "$p" 2>/dev/null)
+		queue+=("${kids[@]}")
+	done
+	for p in "${tree[@]}"; do
+		n=$(pgid_of "$p") || continue
+		[[ $p == "$pid" || $n == "$own" || $n == "$gui" ]] && mine+=("$p")
+	done
+	((${#mine[@]})) || return 0
+	kill -TERM "${mine[@]}" 2>/dev/null
+	for ((n = 0; n < 3; n++)); do
+		kill -0 "${mine[@]}" 2>/dev/null || return 0
+		sleep "$tick"
+	done
+	kill -KILL "${mine[@]}" 2>/dev/null
+	return 0
+}
+
+# one GUI run. $1 = 1 forces software rendering: cage on pixman and Qt on Mesa's
+# llvmpipe (presented over wl_shm), which needs no working GPU driver at all.
+# Returns cage's status (cage exits with the GUI's own), or $ex_watchdog when
+# the heartbeat went stale.
+run_gui() {
+	local soft=$1 kmap="" lay="" var="" pid now mtime
+	# cage's keyboard layout is fixed at launch, so a layout picked in the GUI is
+	# applied by relaunching cage under the pair keyboard.set wrote to $kbfile.
+	if [[ -r $kbfile ]]; then
+		{ IFS= read -r kmap; IFS= read -r lay; IFS= read -r var; } <"$kbfile" || true
+	fi
+	local -a genv=(RYOKU_SESSION=shinkigen)
+	[[ -n $kmap ]] && genv+=("RYOKU_KB_PRESET=$kmap")
+	if [[ -n $lay ]]; then
+		genv+=("RYOKU_XKB=$lay" "XKB_DEFAULT_LAYOUT=$lay" "XKB_DEFAULT_VARIANT=$var")
+	fi
+	if ((soft)); then
+		genv+=(WLR_RENDERER=pixman LIBGL_ALWAYS_SOFTWARE=1 QSG_RHI_BACKEND=opengl)
+	fi
+	say "starting the GUI (renderer: $( ((soft)) && echo software || echo gpu ), layout: ${lay:-default}${var:+ ($var)})"
+	# the watchdog only arms once this run has beaten, so a beat left by an
+	# earlier run must not count.
+	rm -f "$alive"
+	# `-s` keeps VT switching (tty2 is a recovery shell); `-m last` pins the kiosk
+	# to one output instead of spanning every monitor's bounding box. Run in the
+	# background so the watchdog can watch it; `<&0` keeps tty1 as its stdin.
+	systemd-cat -t "$tag-gui" env "${genv[@]}" cage -s -m last -- qs -p "$gui" <&0 &
+	pid=$!
+	while kill -0 "$pid" 2>/dev/null; do
+		if mtime=$(stat -c %Y "$alive" 2>/dev/null); then
+			printf -v now '%(%s)T' -1
+			if ((now - mtime > watchdog)); then
+				say "the GUI stopped responding (no heartbeat for $((now - mtime)) s); stopping it"
+				kill_gui "$pid"
+				wait "$pid" 2>/dev/null
+				return "$ex_watchdog"
+			fi
+		fi
+		sleep "$tick"
+	done
+	wait "$pid"
+}
+
+# the boot entry "Ryoku installer (text)".
+if [[ -r $cmdline && " $(<"$cmdline") " == *" ryoku.installer=text "* ]]; then
+	text_installer "the text installer was picked at boot" || say "starting the GUI instead of the text installer"
+fi
+
+# a missing GUI, compositor or toolkit is a broken image: never hang on it.
+missing=""
+command -v cage >/dev/null 2>&1 || missing="cage is missing from this image"
+command -v qs >/dev/null 2>&1 || missing="quickshell is missing from this image"
+[[ -f $gui/shell.qml ]] || missing="the Shinkigen GUI is missing from this image"
+command -v ryoku-tui >/dev/null 2>&1 || missing="ryoku-tui is missing from this image"
+if [[ -z $missing ]]; then
+	wait_for_kms || say "no KMS connector appeared"
+	compgen -G "$root/dev/dri/card*" >/dev/null 2>&1 || missing="no display device (DRM) for the GUI"
+fi
+if [[ -n $missing ]]; then
+	text_installer "$missing"
+	recovery_notice
+	exit 0
+fi
+
+# a stale layout from a prior boot; the first run has no preset. A session
+# restarted under a running install keeps the layout that install was set up with.
+install_running || rm -f "$kbfile"
+fails=0
+keyboard=0
+soft=0
+while true; do
+	run_gui "$soft"
+	rc=$?
+	[[ $rc == "$ex_keyboard" ]] || keyboard=0   # the cap counts relaunches in a row
+	case $rc in
+		0 | "$ex_shell")
+			say "the GUI exited (status $rc); leaving a root shell"
+			break
+			;;
+		"$ex_text")
+			text_installer "the GUI asked for the text installer" ||
+				say "relaunching the GUI instead of the text installer"
+			continue
+			;;
+		"$ex_keyboard")
+			if ((keyboard < max_keyboard)); then
+				keyboard=$((keyboard + 1))
+				fails=0
+				say "keyboard layout changed; relaunching the GUI under it ($keyboard of $max_keyboard)"
+				continue
+			fi
+			say "keyboard relaunch limit reached; counting this exit as a failure"
+			;;
+		*) ;;
+	esac
+	fails=$((fails + 1))
+	soft=1   # a GPU start that failed is retried in software, and stays there
+	say "the GUI failed (status $rc), failure $fails of $max_fails"
+	if ((fails >= max_fails)); then
+		text_installer "the GUI could not start (status $rc)"
+		# 2: the text installer itself is missing; stop looping on a broken image.
+		(($? == 2)) && break
+		say "relaunching the GUI to follow the running install"
+	fi
+	sleep "$tick"
+done
+
+recovery_notice

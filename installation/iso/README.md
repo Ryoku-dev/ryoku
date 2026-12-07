@@ -2,8 +2,9 @@
 
 The Ryoku live ISOs. The Arch image starts from the official Arch `releng`
 profile; the CachyOS variant stages that same profile into a CachyOS live
-system. Both have one job: boot a machine and drop you straight into the Ryoku
-installer.
+system. Both have one job: boot a machine and drop you straight into a Ryoku
+installer. Every image carries two: the Shinkigen GUI (the default) and the
+text installer.
 
 ## What it does at boot
 
@@ -11,22 +12,27 @@ installer.
    squashfs.
 2. `agetty` logs root in automatically on the first console (tty1), with no
    password.
-3. The login shell runs `ryoku-installer-session`, which starts a tiny Wayland
-   kiosk (`cage`) running a terminal (`foot`) that runs the installer
-   (`ryoku-tui`).
-4. The TUI collects your answers and hands them to the backend (`ryoku-install`),
-   which partitions, formats, installs the base system with `pacstrap`, and sets
-   up the bootloader.
+3. The login shell runs `shinkigen-session`, which starts the full-screen
+   Shinkigen installer: a Wayland kiosk (`cage`) running a Quickshell program
+   (`qs -p /usr/share/ryoku/installation/shinkigen/gui`). It talks to the text
+   installer's own engine through `ryoku-tui bridge`. See
+   `installation/shinkigen/README.md`.
+4. The installer collects your answers and hands them to the backend
+   (`ryoku-install`), which partitions, formats, installs the base system with
+   `pacstrap`, and sets up the bootloader.
 
-The graphical session only ever draws text, so it uses software rendering
-(`WLR_RENDERER=pixman`) and works in VMs and on machines without working GPU GL.
-The reason for `cage` + `foot` instead of the bare kernel console is color: the
-kernel VT has 16 colors and no Nerd Font glyphs, so the TUI would fall back to
-plain ASCII. `foot` gives it a truecolor terminal with the JetBrains Mono Nerd
-Font, which is what the TUI is designed for.
-
-If the installer crashes, the session relaunches it so the console never drops to
-a bare prompt mid-install. A clean quit returns you to a root shell.
+The text installer is the same `ryoku-tui` as before: `ryoku-installer-session`
+starts a kiosk (`cage`, software rendering) running a terminal (`foot`) that
+runs it. tty1 switches to it when you pick a "Ryoku installer (text)" boot
+entry, when the GUI asks for it, or when the GUI cannot start (three failed
+starts, a stopped heartbeat, no display device), but never while an install is
+running: then the GUI relaunches to follow it. The reason for `cage` + `foot`
+instead of the bare kernel console is color: the kernel VT has 16 colors and no
+Nerd Font glyphs, so the TUI would fall back to plain ASCII. `foot` gives it a
+truecolor terminal with the JetBrains Mono Nerd Font, which is what the TUI is
+designed for. If it crashes, its session relaunches it so the console never
+drops to a bare prompt mid-install. A clean quit from either installer returns
+you to a root shell.
 
 The serial console (ttyS0) and any other VT stay a plain root shell, so headless
 or recovery use still works: set the `RYOKU_*` answers and run `ryoku-install`
@@ -75,7 +81,11 @@ Live environment packages (`packages.x86_64`): the base system and kernel, the
 archiso boot hooks, both bootloaders (syslinux for BIOS, systemd-boot for UEFI),
 the backend toolchain (partitioning, filesystems, pacstrap, Limine),
 NetworkManager + iwd for Wi-Fi, and `cage` + `foot` + the Nerd Font for the
-installer session. There is no Go toolchain on the ISO: the TUI ships prebuilt.
+text installer session. `installation/shinkigen/stage.sh` appends the GUI's
+packages to the staged copy (Qt 6, `quickshell`, Noto fonts, Material Symbols;
+`installation/shinkigen/packages.x86_64`) and trims their fonts and Qt
+developer files with `NoExtract` (`installation/shinkigen/noextract.conf`).
+There is no Go toolchain on the ISO: the TUI ships prebuilt.
 
 The target system's own packages are not in this list. The backend installs them
 with `pacstrap` from `system/packages` at install time.
@@ -87,7 +97,8 @@ What `build.sh` places into the image:
 ```
 /usr/local/bin/ryoku-tui                  the prebuilt installer TUI (Go)
 /usr/local/bin/ryoku-install              wrapper: execs the backend below
-/usr/local/bin/ryoku-installer-session    the cage + foot + ryoku-tui launcher
+/usr/local/bin/ryoku-installer-session    the cage + foot + ryoku-tui launcher (text)
+/usr/local/bin/shinkigen-session         the cage + quickshell GUI launcher (tty1)
 /usr/local/lib/ryoku/backend/ryoku-install   the real backend script
 /usr/local/lib/ryoku/backend/lib/*           the backend's library (sourced)
 /usr/share/ryoku/                         the repo payload (RYOKU_REPO)
@@ -104,9 +115,11 @@ and the backend on `PATH`.
 ## Building it
 
 `build.sh` does everything: it stages a throwaway copy of this profile, applies
-the selected edition with `stage-variant.sh`, builds the TUI from `../tui`,
-bakes the TUI, backend, and repository into the staged airootfs, and then runs
-`mkarchiso`. The committed profile is never modified.
+the selected edition with `stage-variant.sh`, adds the Shinkigen GUI with
+`installation/shinkigen/stage.sh`, builds the TUI from `../tui`, bakes the TUI,
+backend, and repository into the staged airootfs, checks that the payload
+carries the whole GUI (`stage.sh --check-payload`), and then runs `mkarchiso`.
+The committed profile is never modified.
 
 Requirements on the build host: `go` (the TUI and Go daemons), `cmake`, `ninja`,
 and the Qt6 development libraries (qt6-base, qt6-declarative,
@@ -154,7 +167,11 @@ what changed.
 `tests/iso-variant-stage.sh` is the focused gate for this split. It checks that
 plain staging is unchanged and CachyOS staging has the expected packages,
 repository order, kernel boot paths, edition labels, and idempotent output.
-`installation/tests/iso-preflight.sh` runs it with the other ISO gates.
+`tests/iso-shinkigen-stage.sh` does the same for the Shinkigen layer on both
+editions (boot entries, packages, `NoExtract`, the tty1 session), and
+`installation/shinkigen/dev/session-harness.sh` checks the session's fallback
+decisions. `installation/tests/iso-preflight.sh` runs them with the other ISO
+gates.
 
 ## Booting it
 
@@ -182,17 +199,23 @@ reads `grub/loopback.cfg` from the image and boots by file with `img_dev`/
 directly. A raw `dd` / Rufus-DD write to a dedicated stick is the last resort if
 a machine's firmware balks at Ventoy's shim entirely.
 
-Both firmware paths (UEFI systemd-boot, BIOS syslinux) expose the same three
-entries; the default is always the first:
+All three boot paths (UEFI systemd-boot, BIOS syslinux, GRUB loopback) expose
+the same four entries; the default is always the first. `build.sh` adds the
+text installer entries to the staged copy (`installation/shinkigen/stage.sh`):
 
-1. **Ryoku Linux installer** -- the normal boot with kernel mode-setting on. The
-   installed NVIDIA system already gets `nvidia_drm.modeset=1` on its own
+1. **Ryoku Linux installer** -- the Shinkigen GUI, with kernel mode-setting on.
+   The installed NVIDIA system already gets `nvidia_drm.modeset=1` on its own
    cmdline; this is the live-image default.
-2. **… (safe graphics)** -- adds `nomodeset`. Use it when the screen goes black
-   or garbled at boot; some laptop GPUs need it to reach the installer at all.
-3. **… (copy to RAM, slow USB)** -- adds `copytoram`, loading the whole image
-   into RAM before boot so the install runs without the stick. Slow to start on
-   a slow stick, but resilient to a flaky or removed drive.
+2. **Ryoku installer (text)** -- the text installer: the same boot with
+   `ryoku.installer=text` on the cmdline, which `shinkigen-session` turns into
+   `ryoku-installer-session`. Use it when the GUI does not start or you prefer
+   the TUI.
+3. **Ryoku installer (text) … (safe graphics)** -- the text installer with
+   `nomodeset`. Use it when the screen goes black or garbled at boot; some laptop
+   GPUs need it to reach an installer at all.
+4. **… (copy to RAM, slow USB)** -- the GUI with `copytoram`, loading the whole
+   image into RAM before boot so the install runs without the stick. Slow to
+   start on a slow stick, but resilient to a flaky or removed drive.
 
 ## Reproducibility
 

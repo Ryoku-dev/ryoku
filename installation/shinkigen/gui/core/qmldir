@@ -1,0 +1,4 @@
+singleton Installer 1.0 Installer.qml
+singleton T 1.0 T.qml
+singleton Look 1.0 Look.qml
+singleton Pointer 1.0 Pointer.qml

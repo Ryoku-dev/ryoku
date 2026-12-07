@@ -59,8 +59,8 @@ installation/
       etc/systemd/system/{multi-user,sysinit}.target.wants/*   enable NM, pacman-init, timesyncd
       etc/systemd/system/etc-pacman.d-gnupg.mount              tmpfs keyring dir (pacman-init)
       etc/systemd/system/systemd-firstboot.service             masked (-> /dev/null): no firstboot
-      root/.bash_profile, root/.zlogin                          tty1 -> session
-      usr/local/bin/ryoku-installer-session                     cage+foot+ryoku-tui
+      root/.bash_profile, root/.zlogin                          tty1 -> session (Shinkigen overrides .zlogin)
+      usr/local/bin/ryoku-installer-session                     text installer: cage+foot+ryoku-tui
       usr/local/bin/ryoku-install                               PATH wrapper -> backend
       etc/NetworkManager/conf.d/wifi-backend.conf               NM over iwd
       etc/pacman.d/mirrorlist                                   shipped mirrors
@@ -73,6 +73,16 @@ installation/
       02-ryoku-nomodeset.conf    safe graphics (nomodeset)
       03-ryoku-copytoram.conf    copy to RAM (copytoram), slow/removable USB
     syslinux/                    BIOS (syslinux), same three entries
+    grub/loopback.cfg            GRUB loopback (Ventoy GRUB2 mode), same three entries
+
+  shinkigen/             the GUI installer every archiso ISO boots into (README.md)
+    stage.sh             add it to the staged profile: packages, NoExtract trim,
+                         "Ryoku installer (text)" boot entries, airootfs overlay
+    packages.x86_64      the GUI's live packages (Qt 6, quickshell, fonts)
+    noextract.conf       fonts and Qt dev files left out of the live image
+    airootfs/            usr/local/bin/shinkigen-session (tty1), root/.zlogin
+    gui/                 the Quickshell program
+    dev/                 run-dryrun.sh, session-harness.sh, mock-backend
 
   tests/                 install verification (run by the Install test workflow)
     README.md            what each test proves
@@ -96,14 +106,18 @@ dry-run step/sentinel matrix (`install-dryrun-matrix.sh`), the disk teardown
 End to end, USB stick to first login:
 
 1. **ISO boot.** The kernel and the archiso initramfs bring up the live system
-   from the squashfs. The default boot entry is normal KMS; two fallbacks exist
-   (safe graphics / copy-to-RAM).
+   from the squashfs. The default boot entry is normal KMS into the GUI; the
+   others are the text installer, the text installer with safe graphics, and
+   copy-to-RAM.
 2. **Autologin.** `agetty` logs root in on tty1 with no password
    (`getty@tty1.service.d/autologin.conf`). `/root/.zlogin` runs only on tty1.
-3. **cage + foot.** `.zlogin` runs `ryoku-installer-session`, which starts a tiny
-   Wayland kiosk (`cage`, software rendering) hosting a truecolor terminal
-   (`foot`, JetBrains Mono Nerd Font). It relaunches on a crash so the console
-   never drops mid-install; the serial console stays a plain root shell.
+3. **Shinkigen, or cage + foot.** `.zlogin` runs `shinkigen-session`, which
+   starts the full-screen GUI (`cage` + `qs`, see `shinkigen/README.md`). With
+   `ryoku.installer=text` on the cmdline, or when the GUI cannot run, it hands
+   tty1 to `ryoku-installer-session`, which starts a tiny Wayland kiosk (`cage`,
+   software rendering) hosting a truecolor terminal (`foot`, JetBrains Mono Nerd
+   Font). It relaunches on a crash so the console never drops mid-install; the
+   serial console stays a plain root shell.
 4. **ryoku-tui.** The terminal runs the installer. It collects keyboard, locale,
    time zone, network, hardware profile, graphics mode, window manager, one
    browser (Firefox recommended, then Chromium, Zen, or none), one login shell (Fish
@@ -188,7 +202,7 @@ a mounted match is always left alone. Minimum free region is
 | Where | What happens |
 |---|---|
 | **Build host** | `iso/build.sh`: compile `ryoku-tui` and the payload Go binaries (`ryoku-shell`, `ryoku-hub`) + the `Ryoku.Blobs` QML plugin, bake the backend and the repo payload into a staged airootfs, `mkarchiso`. Needs `go`, `cmake`, `ninja`, `archiso`, root. |
-| **Live ISO** | autologin -> `ryoku-installer-session` -> `ryoku-tui` -> `ryoku-install`. Preflight, partition, LUKS, mkfs, mount, `pacstrap`, mirror ranking all run here as root on the live system. |
+| **Live ISO** | autologin -> `shinkigen-session` -> the GUI and `ryoku-tui bridge` (or `ryoku-installer-session` -> `ryoku-tui`) -> `ryoku-install`. Preflight, partition, LUKS, mkfs, mount, `pacstrap`, mirror ranking all run here as root on the live system. |
 | **Target chroot** (`arch-chroot /mnt`) | in-target config (locale, user, HOOKS, crypttab), the per-vendor GPU driver scripts, the desktop `pacman -S` from `[ryoku]`, the AUR `yay` build, `snapper`/`limine-snapper-sync` enablement, the Limine EFI install. |
 | **Installed system** | first boot: SDDM, NetworkManager, and the Ryoku session for the chosen compositor (`ryoku-gpu`, `ryoku-monitor`). Later changes arrive through `ryoku update`, not the installer. |
 
