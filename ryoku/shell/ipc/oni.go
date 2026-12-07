@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"log"
 	"net"
 	"os"
 	"os/exec"
@@ -32,9 +33,19 @@ type oniService struct {
 	guideID       uint64
 	run           func(context.Context, json.RawMessage) (json.RawMessage, error)
 	startCommand  func() *exec.Cmd
+	retireCommand func() *exec.Cmd
+	retireMu      sync.Mutex
+	d             *daemon
+	board         *oniApprovals
 	child         *exec.Cmd
+	childExit     chan struct{}
+	link          *oniLink
 	retryAfter    time.Time
+	restartWait   time.Duration
+	settingsSeen  []byte
+	startProblem  string
 	lifeline      *os.File
+	gate          oniGateState
 	startListener *net.UnixListener
 	startPath     string
 	startInfo     os.FileInfo
@@ -104,19 +115,29 @@ func (s *oniService) accepts(epoch uint64) bool {
 	return s.enabled && s.epoch == epoch
 }
 
-// ensureDaemon starts at most one child and only acknowledges a socket owned by
+// oniRuntimeDir is onid's private runtime directory, where start.sock,
+// onid.lock and onid.sock live.
+func oniRuntimeDir() string {
+	if base := os.Getenv("XDG_RUNTIME_DIR"); base != "" {
+		return filepath.Join(base, "onid")
+	}
+	return filepath.Join(os.TempDir(), fmt.Sprintf("onid-%d", os.Getuid()))
+}
+
+// ensureDaemon starts at most one onid and only acknowledges a socket owned by
 // that child. A retired child must exit before another launch is attempted.
 func (s *oniService) ensureDaemon() string {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if !s.enabled || s.brokerStopped {
+	if !s.enabled || s.brokerStopped || s.startListener == nil {
 		return "disabled\n"
 	}
+	dir := filepath.Dir(s.startPath)
 	if s.child == nil {
 		if time.Now().Before(s.retryAfter) {
 			return "wait\n"
 		}
-		lockFD, err := syscall.Open(filepath.Join(filepath.Dir(s.startPath), "daemon.lock"), syscall.O_CREAT|syscall.O_RDWR|syscall.O_CLOEXEC|syscall.O_NOFOLLOW, 0600)
+		lockFD, err := syscall.Open(filepath.Join(dir, "onid.lock"), syscall.O_CREAT|syscall.O_RDWR|syscall.O_CLOEXEC|syscall.O_NOFOLLOW, 0600)
 		if err != nil {
 			return "error\n"
 		}
@@ -135,49 +156,17 @@ func (s *oniService) ensureDaemon() string {
 		}
 		_ = syscall.Flock(lockFD, syscall.LOCK_UN)
 		_ = syscall.Close(lockFD)
-		var cmd *exec.Cmd
-		if s.startCommand != nil {
-			cmd = s.startCommand()
-		} else {
-			cmd = exec.Command("ryoku-oni", "_serve")
+		if s.gateWantedLocked() && s.gate.portOK && s.gate.held == nil {
+			s.syncGateLocked()
 		}
-		reader, writer, err := os.Pipe()
-		if err != nil {
+		if !s.startChildLocked() {
 			return "error\n"
 		}
-		cmd.SysProcAttr = &syscall.SysProcAttr{Setsid: true}
-		cmd.ExtraFiles = []*os.File{reader}
-		if cmd.Env == nil {
-			cmd.Env = os.Environ()
-		}
-		cmd.Env = append(cmd.Env, "RYOKU_ONI_LIFELINE_FD=3")
-		err = cmd.Start()
-		_ = reader.Close()
-		if err != nil {
-			_ = writer.Close()
-			return "error\n"
-		}
-		s.child, s.lifeline = cmd, writer
-		started := time.Now()
-		go func() {
-			_ = cmd.Wait()
-			stoppedQuickly := time.Since(started) < time.Second
-			s.mu.Lock()
-			if stoppedQuickly {
-				s.retryAfter = time.Now().Add(time.Second)
-			}
-			if s.lifeline != nil {
-				_ = s.lifeline.Close()
-				s.lifeline = nil
-			}
-			s.child = nil
-			s.mu.Unlock()
-		}()
 	}
 	if s.lifeline == nil {
 		return "wait\n"
 	}
-	conn, err := net.DialTimeout("unix", filepath.Join(filepath.Dir(s.startPath), "daemon.sock"), 100*time.Millisecond)
+	conn, err := net.DialTimeout("unix", filepath.Join(dir, "onid.sock"), 100*time.Millisecond)
 	if err != nil {
 		return "wait\n"
 	}
@@ -201,14 +190,165 @@ func (s *oniService) ensureDaemon() string {
 	return "ok\n"
 }
 
+// onidPath names onid's file when an edition installs it away from the shell
+// daemon: go build -ldflags "-X main.onidPath=/path/to/onid".
+var onidPath string
+
+// onidExecutable is the onid this daemon may start: the file named at link
+// time, else the onid beside this daemon's own executable. PATH is never
+// searched, so nothing earlier on it can stand in for onid.
+func onidExecutable() (string, error) {
+	path := onidPath
+	if path == "" {
+		self, err := os.Executable()
+		if err != nil {
+			return "", errors.New("Oni cannot start because the shell daemon cannot find its own location.")
+		}
+		path = filepath.Join(filepath.Dir(self), "onid")
+	}
+	if info, err := os.Stat(path); err != nil || !info.Mode().IsRegular() || info.Mode().Perm()&0111 == 0 {
+		return "", fmt.Errorf("Oni cannot start because %s is missing.", path)
+	}
+	return path, nil
+}
+
+// noteStartProblemLocked shows why onid could not start in oni_status, and
+// logs each new reason once; an empty problem clears it.
+func (s *oniService) noteStartProblemLocked(problem string) {
+	if problem != s.startProblem && problem != "" {
+		log.Printf("ryoku-shell: %s", problem)
+	}
+	s.startProblem = problem
+	if s.board != nil {
+		s.board.setStartError(problem)
+	}
+}
+
+// Restart pacing: an onid that dies within oniQuickExit of starting makes the
+// next start wait, from oniRestartFirst doubling to oniRestartLongest; a run
+// past oniSteadyRun, or any change to Oni's settings, forgets the wait.
+var (
+	oniQuickExit      = 5 * time.Second
+	oniSteadyRun      = 30 * time.Second
+	oniRestartFirst   = time.Second
+	oniRestartLongest = 60 * time.Second
+)
+
+func (s *oniService) childExitedLocked(ran time.Duration) {
+	switch {
+	case ran > oniSteadyRun:
+		s.restartWait = 0
+	case ran < oniQuickExit:
+		if s.restartWait == 0 {
+			s.restartWait = oniRestartFirst
+		} else {
+			s.restartWait = min(2*s.restartWait, oniRestartLongest)
+		}
+		s.retryAfter = time.Now().Add(s.restartWait)
+	}
+}
+
+// noteSettings forgets the restart wait when anything under oni changed, since
+// the reader may just have fixed what made onid fail.
+func (s *oniService) noteSettings(oni json.RawMessage) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.settingsSeen != nil && !bytes.Equal(s.settingsSeen, oni) {
+		s.restartWait = 0
+		s.retryAfter = time.Time{}
+	}
+	s.settingsSeen = append([]byte{}, oni...)
+}
+
+// startChildLocked runs onid with fd 3 the lifeline, fd 4 the supervisor link
+// and fds 5 and 6 the Gate listeners when the shell holds them.
+func (s *oniService) startChildLocked() bool {
+	var cmd *exec.Cmd
+	if s.startCommand != nil {
+		cmd = s.startCommand()
+	} else {
+		path, err := onidExecutable()
+		if err != nil {
+			s.noteStartProblemLocked(err.Error())
+			s.childExitedLocked(0)
+			return false
+		}
+		cmd = exec.Command(path)
+	}
+	reader, writer, err := os.Pipe()
+	if err != nil {
+		return false
+	}
+	pair, err := syscall.Socketpair(syscall.AF_UNIX, syscall.SOCK_STREAM|syscall.SOCK_CLOEXEC, 0)
+	if err != nil {
+		_ = reader.Close()
+		_ = writer.Close()
+		return false
+	}
+	ours := os.NewFile(uintptr(pair[0]), "onid-link")
+	theirs := os.NewFile(uintptr(pair[1]), "onid-link")
+	conn, err := net.FileConn(ours)
+	_ = ours.Close()
+	if err != nil {
+		_ = theirs.Close()
+		_ = reader.Close()
+		_ = writer.Close()
+		return false
+	}
+	env := append(oniChildEnv(cmd.Env), "ONID_LIFELINE_FD=3", "ONID_LINK_FD=4")
+	files := []*os.File{reader, theirs}
+	if gateFiles, names := s.gateFilesLocked(); len(gateFiles) > 0 {
+		files = append(files, gateFiles...)
+		env = append(env, "ONID_GATE_FDS="+names)
+	}
+	cmd.SysProcAttr = &syscall.SysProcAttr{Setsid: true}
+	cmd.ExtraFiles = files
+	cmd.Env = env
+	err = cmd.Start()
+	_ = reader.Close()
+	_ = theirs.Close()
+	if err != nil {
+		_ = writer.Close()
+		_ = conn.Close()
+		s.noteStartProblemLocked("Oni could not start onid.")
+		s.childExitedLocked(0)
+		return false
+	}
+	s.noteStartProblemLocked("")
+	var presence *stateTopic
+	var sleeping func() bool
+	if s.d != nil {
+		d := s.d
+		presence = d.topic("presence")
+		sleeping = func() bool {
+			cycle := d.currentSleepCycle()
+			return cycle != nil && cycle.sleepInProgress()
+		}
+	}
+	link := startOniLink(conn, s.board, presence, sleeping)
+	exit := make(chan struct{})
+	s.child, s.lifeline, s.link, s.childExit = cmd, writer, link, exit
+	started := time.Now()
+	go func() {
+		_ = cmd.Wait()
+		link.close()
+		s.mu.Lock()
+		s.childExitedLocked(time.Since(started))
+		if s.lifeline == writer {
+			_ = s.lifeline.Close()
+			s.lifeline = nil
+		}
+		s.child, s.link = nil, nil
+		close(exit)
+		s.mu.Unlock()
+	}()
+	return true
+}
+
 // startBroker exposes only the fixed daemon start operation in Oni's private
 // runtime directory, never the shell's general-purpose control bus.
 func (s *oniService) startBroker() error {
-	base := os.Getenv("XDG_RUNTIME_DIR")
-	if base == "" {
-		base = os.TempDir()
-	}
-	dir := filepath.Join(base, fmt.Sprintf("ryoku-oni-%d", os.Getuid()))
+	dir := oniRuntimeDir()
 	if err := os.Mkdir(dir, 0700); err != nil && !os.IsExist(err) {
 		return err
 	}
@@ -334,13 +474,17 @@ func (s *oniService) activateBroker() {
 
 func (s *oniService) stopBroker() {
 	s.mu.Lock()
-	defer s.mu.Unlock()
 	s.brokerStopped = true
 	if s.lifeline != nil {
 		_ = s.lifeline.Close()
 		s.lifeline = nil
 	}
 	s.stopBrokerLocked()
+	drop := s.syncGateLocked()
+	s.mu.Unlock()
+	if drop != nil {
+		drop.release()
+	}
 }
 
 func (s *oniService) setEnabled(enabled bool, d *daemon) {
@@ -382,7 +526,7 @@ func (s *oniService) setEnabled(enabled bool, d *daemon) {
 }
 
 func oniRunBackend(ctx context.Context, input json.RawMessage) (json.RawMessage, error) {
-	cmd := exec.CommandContext(ctx, "ryoku-oni", "action")
+	cmd := exec.CommandContext(ctx, "ryoni", "action")
 	cmd.Stdin = bytes.NewReader(input)
 	var stdout, stderr bytes.Buffer
 	cmd.Stdout, cmd.Stderr = &stdout, &stderr
@@ -390,7 +534,7 @@ func oniRunBackend(ctx context.Context, input json.RawMessage) (json.RawMessage,
 		if ctx.Err() != nil {
 			return nil, ctx.Err()
 		}
-		msg := strings.TrimSpace(strings.TrimPrefix(stderr.String(), "ryoku-oni:"))
+		msg := strings.TrimSpace(strings.TrimPrefix(stderr.String(), "ryoni:"))
 		switch msg {
 		case "Oni is disabled in Ryoku Settings", "Selection is too large", "Could not read the action",
 			"Choose an available action", "Choose an image action", "Select a valid image",
@@ -403,7 +547,7 @@ func oniRunBackend(ctx context.Context, input json.RawMessage) (json.RawMessage,
 		default:
 			if strings.HasSuffix(msg, "could not complete the request; check its sign-in, permissions and configuration") ||
 				strings.HasSuffix(msg, "is disconnected or its integration changed; reconnect it in Oni settings") ||
-				msg == "Hermes is disconnected or its plugin activation cannot be verified; reconnect it and run `hermes plugins enable ryoku-oni`" {
+				strings.HasPrefix(msg, "Hermes is disconnected or its plugin activation cannot be verified") {
 				return nil, errors.New(msg)
 			}
 			return nil, errors.New("Oni could not complete the action")
@@ -413,6 +557,23 @@ func oniRunBackend(ctx context.Context, input json.RawMessage) (json.RawMessage,
 		return nil, errors.New("Oni returned an invalid response")
 	}
 	return append(json.RawMessage(nil), stdout.Bytes()...), nil
+}
+
+// oniRunHistory runs a `ryoni history` verb. Only the disabled sentence
+// passes through; anything else the CLI says becomes failure.
+func oniRunHistory(failure string, args ...string) ([]byte, error) {
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	cmd := exec.CommandContext(ctx, "ryoni", args...)
+	var stdout, stderr bytes.Buffer
+	cmd.Stdout, cmd.Stderr = &stdout, &stderr
+	if err := cmd.Run(); err != nil {
+		if msg := strings.TrimSpace(strings.TrimPrefix(stderr.String(), "ryoni:")); msg == "Oni is disabled in Ryoku Settings" {
+			return nil, errors.New(msg)
+		}
+		return nil, errors.New(failure)
+	}
+	return stdout.Bytes(), nil
 }
 
 func oniReadSelection(primary bool) (string, error) {
@@ -461,6 +622,10 @@ func (d *daemon) startOni() {
 	machine.watch = d.oniVoice.machineFrame
 	machine.mu.Unlock()
 	s := d.oni
+	s.mu.Lock()
+	s.d = d
+	s.mu.Unlock()
+	d.startOniApprovals(s)
 	register := func(name string, fn callFunc) {
 		d.registerCall(name, func(raw json.RawMessage) (any, error) {
 			epoch, enabled := s.access()
@@ -489,79 +654,24 @@ func (d *daemon) startOni() {
 		}
 		return nil, machine.start(request.Text)
 	})
-	register("oni.machine.authorize", func(raw json.RawMessage) (any, error) {
-		var request struct {
-			Argv []string `json:"argv"`
-		}
-		if json.Unmarshal(raw, &request) != nil {
-			return nil, errors.New("Invalid command")
-		}
-		if err := machine.authorize(request.Argv); err != nil {
-			return nil, err
-		}
-		return map[string]bool{"allowed": true}, nil
-	})
-	register("oni.machine.approve", func(raw json.RawMessage) (any, error) {
-		var request struct {
-			ID uint64 `json:"id"`
-		}
-		if json.Unmarshal(raw, &request) != nil {
-			return nil, errors.New("This action is no longer available")
-		}
-		return nil, machine.approve(request.ID)
-	})
 	d.setCallLane("oni.machine.cancel", "cancel")
 	d.registerCall("oni.machine.cancel", func(json.RawMessage) (any, error) { machine.cancel(); return nil, nil })
 	register("oni.action", func(raw json.RawMessage) (any, error) { return s.action(raw) })
-	register("oni.models", func(raw json.RawMessage) (any, error) {
-		ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
-		defer cancel()
-		var req struct {
-			Harness string `json:"harness"`
-		}
-		_ = json.Unmarshal(raw, &req)
-		args := []string{"models"}
-		if h := strings.TrimSpace(req.Harness); h != "" {
-			args = append(args, h)
-		}
-		cmd := exec.CommandContext(ctx, "ryoku-oni", args...)
-		var out, errBuf bytes.Buffer
-		cmd.Stdout, cmd.Stderr = &out, &errBuf
-		if err := cmd.Run(); err != nil || out.Len() == 0 {
-			return nil, errors.New("Could not read the harness models")
-		}
-		var value any
-		if json.Unmarshal(out.Bytes(), &value) != nil {
-			return nil, errors.New("Invalid model report")
-		}
-		return value, nil
-	})
 	d.setCallLane("oni.cancel", "cancel")
 	d.registerCall("oni.cancel", func(json.RawMessage) (any, error) { s.cancel(); return nil, nil })
-	register("oni.harness.connect", func(raw json.RawMessage) (any, error) {
-		var req struct {
-			ID string `json:"id"`
+	register("oni.history", func(json.RawMessage) (any, error) {
+		out, err := oniRunHistory("Oni could not read your recent questions", "history")
+		if err != nil {
+			return nil, err
 		}
-		if json.Unmarshal(raw, &req) != nil || strings.TrimSpace(req.ID) == "" {
-			return nil, errors.New("No harness given")
+		if len(out) > 1<<20 || !json.Valid(out) {
+			return nil, errors.New("Oni could not read your recent questions")
 		}
-		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
-		defer cancel()
-		cmd := exec.CommandContext(ctx, "ryoku-oni", "harness", "connect", strings.TrimSpace(req.ID))
-		var out, errBuf bytes.Buffer
-		cmd.Stdout, cmd.Stderr = &out, &errBuf
-		if err := cmd.Run(); err != nil {
-			msg := strings.TrimSpace(errBuf.String())
-			if msg == "" {
-				msg = "Could not connect that harness"
-			}
-			return nil, errors.New(msg)
-		}
-		var value any
-		if json.Unmarshal(out.Bytes(), &value) == nil {
-			return value, nil
-		}
-		return map[string]any{"connected": true}, nil
+		return json.RawMessage(out), nil
+	})
+	register("oni.history.clear", func(json.RawMessage) (any, error) {
+		_, err := oniRunHistory("Oni could not clear your recent questions", "history", "clear")
+		return nil, err
 	})
 	register("oni.voice.start", func(json.RawMessage) (any, error) {
 		epoch, _ := s.access()

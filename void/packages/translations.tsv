@@ -1,6 +1,7 @@
 arch	void	lanes	notes
 adw-gtk-theme	adw-gtk-theme	desktop	repo=ryoku
 adwaita-icon-theme	adwaita-icon-theme	desktop	
+agent-browser-bin	agent-browser-bin	desktop	repo=ryoku
 alsa-lib	alsa-lib	desktop	
 alsa-utils	alsa-utils	desktop	
 amd-ucode	linux-firmware-amd	hardware:amd	
@@ -27,7 +28,9 @@ calf	calf	desktop
 catppuccin-cursors-mocha	catppuccin-cursors-mocha	extra	repo=ryoku
 cava	cava	desktop	
 chromium	chromium	desktop	
+claude-agent-acp-bin	claude-agent-acp-bin	desktop	repo=ryoku
 cmake	cmake	optional	
+codex-acp-bin	codex-acp-bin	desktop	repo=ryoku
 cryptsetup	cryptsetup	system	
 curl	curl	desktop	
 dav1d	libdav1d	desktop	
@@ -170,13 +173,14 @@ neovim	neovim	desktop
 networkmanager	NetworkManager	desktop	
 nftables	nftables	desktop	
 niri	niri	desktop	
-nodejs	nodejs	dev	
+nodejs	nodejs	desktop,dev	
 noto-fonts	noto-fonts-ttf	desktop	
 noto-fonts-cjk	noto-fonts-cjk	desktop	
 noto-fonts-emoji	noto-fonts-emoji	desktop	
 npm	nodejs	dev	
 nvibrant-bin	nvibrant	extra	repo=ryoku
 nvidia-utils	-	hardware:nvidia	Deferred: Void's nvidia drives Turing and newer only and blacklists nouveau; NVIDIA GPUs stay on nouveau until the driver step picks a branch per GPU.
+obscura-bin	obscura-bin	desktop	repo=ryoku
 openrgb	openrgb	desktop	
 otf-space-grotesk	otf-space-grotesk	desktop	repo=ryoku
 ryoku-hyprdrive	-	hyprland	Hyprland is not packaged on Void.

@@ -143,7 +143,20 @@ United States and other countries.
   control.
 - **quickemu**, https://github.com/quickemu-project/quickemu, with
   **qemu-desktop**. Virtual machines.
-- **bubblewrap**. Sandboxing.
+- **bubblewrap**, https://github.com/containers/bubblewrap. Sandboxing, and Oni's
+  Shield.
+- **Orca**, https://github.com/stablyai/orca, MIT, by Stably AI (Copyright Lovecast
+  Inc.). Oni's desktop tools: the accessibility tree rendering, snapshot diff, key
+  table and blocked shortcuts, error recovery and wait are ported from it.
+- **typesafe-computer-use**, https://github.com/awlevin/typesafe-computer-use, MIT,
+  by Aaron Levin. The closed step set and stall rule behind Oni's typed plans.
+- **agent-browser**, https://github.com/vercel-labs/agent-browser, Apache-2.0, by
+  Vercel Labs. Drives Oni's full browser engine; shipped as `agent-browser-bin`.
+- **Obscura**, https://github.com/h4ckf0r0day/obscura, Apache-2.0, by h4ckf0r0day.
+  Oni's light browser engine and its default; shipped as `obscura-bin`.
+- **llama.cpp**, https://github.com/ggml-org/llama.cpp, MIT, by the ggml authors.
+  `llama-server` runs Oni's local decider and is a model server the Gate can use;
+  used when installed, not shipped.
 - **mise**, https://github.com/jdx/mise. Developer tool versions.
 - **gamescope** (BSD-2-Clause and BSD-3-Clause), **gamemode**, **mangohud**.
   Gaming.
@@ -488,6 +501,52 @@ The tags each item carries today are given after its licence.
   companion is built as a plugin for them at install time.
 - **Ryoku Browser theme extension**, `ryoku/browser/`. Its Material colour role to
   Firefox colour mapping is ported from caelestia-firefox.
+- **Ryoni**, `ryoku/oni/app`, GPL-3.0. The chat, agents and teams window with Oni
+  inside it, built on Gio. The full notices ship with it as
+  `THIRD-PARTY-NOTICES`. It carries:
+  - **Prowl**, https://github.com/neur0map/prowl, MIT, by neur0map. The code index
+    Oni's Knowledge page drives, and the provider catalogue Ryoni follows.
+  - **Obscura**, https://github.com/h4ckf0r0day/obscura, Apache-2.0, by h4ckf0r0day.
+    The light headless browser with its own engine that Oni drives over stdio for
+    browser use. Shipped as the `obscura-bin` package.
+  - **agent-browser**, https://github.com/vercel-labs/agent-browser, Apache-2.0, by
+    Vercel. The command line Oni drives to open full pages in a Chromium-family
+    browser. Shipped as the `agent-browser-bin` package.
+  - **claude-agent-acp** (https://github.com/agentclientprotocol/claude-agent-acp)
+    and **codex-acp** (https://github.com/agentclientprotocol/codex-acp), both
+    Apache-2.0, by the Agent Client Protocol project. The adapters Oni runs for
+    Claude Code and Codex chats. Shipped as the `claude-agent-acp-bin` and
+    `codex-acp-bin` packages.
+  - **Hermes Agent** (https://github.com/NousResearch/hermes-agent, MIT, Nous
+    Research), **OpenClaw** (https://github.com/openclaw/openclaw, MIT, the
+    OpenClaw Foundation), **Hindsight** (https://github.com/vectorize-io/hindsight,
+    MIT, Vectorize AI), **PicoClaw** (https://github.com/sipeed/picoclaw, MIT, the
+    PicoClaw contributors), **Engram**
+    (https://github.com/Gentleman-Programming/engram, MIT, Alan Buscaglia),
+    **OpenAI Codex** (https://github.com/openai/codex, Apache-2.0) and **Letta**
+    (https://github.com/letta-ai/letta, Apache-2.0, the Letta authors). Memory's
+    threat patterns, recall fence, budgets and reading rules, adapted in
+    `internal/memory/`.
+  - **Paperclip**, https://github.com/paperclipai/paperclip, MIT, by Paperclip AI.
+    The company hierarchy Dream teams follow: you, a manager and its hires. No
+    code is copied.
+  - **Superpowers** (https://github.com/obra/superpowers, MIT, Jesse Vincent),
+    **OpenSpec** (https://github.com/Fission-AI/OpenSpec, MIT), **Spec Kit**
+    (https://github.com/github/spec-kit, MIT, GitHub) and the
+    **Elephant-Goldfish Model** (https://github.com/google/elephant-goldfish-model,
+    Apache-2.0, Google). Skills quoted in the app's preview data.
+  - **Harper**, https://github.com/Automattic/harper, Apache-2.0, by Automattic and
+    the Harper contributors. The grammar checker, ported to Go, with its word
+    list from **SCOWL** (http://wordlist.sourceforge.net, by Kevin Atkinson, with
+    VarCon, WordNet and Ispell terms) and a Go version of the **foldhash** word
+    hash (https://github.com/orlp/foldhash, Zlib, by Orson Peters).
+  - **write-good** (https://github.com/btford/write-good, MIT, Brian Ford),
+    **retext-equality** (https://github.com/retextjs/retext-equality, MIT, Titus
+    Wormer), **blocklint** (https://github.com/PrincetonUniversity/blocklint, MIT,
+    Troy Comi), **proselint** (https://github.com/amperser/proselint,
+    BSD-3-Clause, Jordan Suchow, Michael Pacer and Lara A. Ross) and
+    **textstat** (https://github.com/textstat/textstat, MIT, Shivam Bansal). Terms
+    and formulas in the writing checks.
 
 ## Fonts and icons
 
@@ -585,14 +644,23 @@ The tags each item carries today are given after its licence.
   Spatial depth for parallax wallpapers, downloaded on demand. Small is Apache-2.0.
   Base and Large are CC-BY-NC-4.0 and non-commercial.
 
+- **Julia-1** (SupersonicLabs) and **Laya** (Convai Innovations), Apache-2.0, as
+  GGUF builds by ggml-org (https://huggingface.co/ggml-org/Julia-1-GGUF,
+  https://huggingface.co/ggml-org/Laya-GGUF). Decision models for Oni's local
+  decider, downloaded on request.
+
 ## Libraries
 
 **Go**
 - **godbus/dbus**, https://github.com/godbus/dbus, BSD-2-Clause. D-Bus in the CLI,
-  the Settings backend and the shell daemon.
+  the Settings backend, the shell daemon and the Ryoni app.
 - **BurntSushi/toml**, https://github.com/BurntSushi/toml, MIT. TOML in the Settings
   backend, the window-manager seam and the store.
-- **golang.org/x** (sys, text, net, time, image, exp/shiny), BSD-3-Clause.
+- **golang.org/x** (sys, text, net, time, image, exp/shiny, crypto), BSD-3-Clause.
+  crypto seals Kura in Oni. The Go fonts in golang.org/x/image, by Bigelow &
+  Holmes, are linked into the Ryoni app under the same licence.
+- **bbolt**, https://github.com/etcd-io/bbolt, MIT, by Ben Johnson and the etcd
+  authors. The Gate's usage ledger in Oni.
 - **Bubble Tea**, **Lip Gloss**, **Harmonica**, **x/ansi** and **Ultraviolet** by
   Charm (https://github.com/charmbracelet), MIT. The installer TUI, the shell
   installer and the Lithic terminal library.
@@ -601,7 +669,9 @@ The tags each item carries today are given after its licence.
 - **sahilm/fuzzy**, https://github.com/sahilm/fuzzy, MIT. Fuzzy search in the
   installer.
 - **Gio**, https://gioui.org, Unlicense or MIT, by Elias Naur and the Gio authors.
-  The Lithic Go library and the Gio apps.
+  The Lithic Go library and the Gio apps, the Ryoni app among them.
+- **go-text/typesetting**, https://github.com/go-text/typesetting, Unlicense or
+  BSD-3-Clause, with its HarfBuzz port under MIT. Text shaping in the Gio apps.
 - **anacrolix/torrent** and **anacrolix/generics**, MPL-2.0, **pion** (MIT) and
   **hls-m3u8** by Eyevinn (MIT-style). The ryoget download engine, with its vendored
   dependencies carrying their own licence files.

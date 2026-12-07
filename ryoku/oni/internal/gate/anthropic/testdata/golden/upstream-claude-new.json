@@ -1,0 +1,163 @@
+{
+ "model": "claude-opus-5-5",
+ "max_tokens": 2000,
+ "system": [
+  {
+   "type": "text",
+   "text": "You are terse."
+  },
+  {
+   "type": "text",
+   "text": "Be careful.",
+   "cache_control": {
+    "type": "ephemeral"
+   }
+  }
+ ],
+ "messages": [
+  {
+   "role": "user",
+   "content": [
+    {
+     "type": "image",
+     "source": {
+      "type": "base64",
+      "media_type": "image/png",
+      "data": "iVBORw=="
+     }
+    },
+    {
+     "type": "text",
+     "text": "Look at this.",
+     "cache_control": {
+      "type": "ephemeral"
+     }
+    }
+   ]
+  },
+  {
+   "role": "assistant",
+   "content": [
+    {
+     "type": "thinking",
+     "thinking": "plan",
+     "signature": "sig-a"
+    },
+    {
+     "type": "redacted_thinking",
+     "data": "sealed"
+    },
+    {
+     "type": "text",
+     "text": "Reading."
+    },
+    {
+     "type": "tool_use",
+     "id": "functions_read_0",
+     "name": "read",
+     "input": {
+      "path": "a"
+     }
+    },
+    {
+     "type": "tool_use",
+     "id": "c2",
+     "name": "patch",
+     "input": {
+      "input": "*** Begin Patch"
+     }
+    }
+   ]
+  },
+  {
+   "role": "user",
+   "content": [
+    {
+     "type": "tool_result",
+     "tool_use_id": "functions_read_0",
+     "content": [
+      {
+       "type": "image",
+       "source": {
+        "type": "base64",
+        "media_type": "image/png",
+        "data": "iVBORw=="
+       }
+      },
+      {
+       "type": "text",
+       "text": "contents"
+      }
+     ],
+     "cache_control": {
+      "type": "ephemeral"
+     }
+    },
+    {
+     "type": "tool_result",
+     "tool_use_id": "c2",
+     "content": [
+      {
+       "type": "text",
+       "text": "failed"
+      }
+     ],
+     "is_error": true,
+     "cache_control": {
+      "type": "ephemeral"
+     }
+    },
+    {
+     "type": "text",
+     "text": "Continue."
+    }
+   ]
+  }
+ ],
+ "tools": [
+  {
+   "name": "read",
+   "description": "Read a file.",
+   "input_schema": {
+    "type": "object",
+    "properties": {
+     "path": {
+      "type": "string"
+     }
+    }
+   }
+  },
+  {
+   "name": "patch",
+   "description": "Apply a patch.",
+   "input_schema": {
+    "type": "object",
+    "properties": {
+     "input": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "input"
+    ]
+   }
+  }
+ ],
+ "tool_choice": {
+  "type": "auto",
+  "disable_parallel_tool_use": true
+ },
+ "thinking": {
+  "type": "adaptive"
+ },
+ "output_config": {
+  "effort": "high"
+ },
+ "stop_sequences": [
+  "STOP"
+ ],
+ "metadata": {
+  "user_id": "session-1"
+ },
+ "stream": true
+}

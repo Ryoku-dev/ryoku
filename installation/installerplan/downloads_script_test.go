@@ -10,13 +10,13 @@ import (
 
 func TestDownloadInstallerDryRunDoesNotCreateFiles(t *testing.T) {
 	home := t.TempDir()
-	cmd := exec.Command("bash", "install-downloads.sh", "--dry-run", "hyakki", "valen", "codex")
+	cmd := exec.Command("bash", "install-downloads.sh", "--dry-run", "valen", "codex")
 	cmd.Env = append(os.Environ(), "HOME="+home, "XDG_DATA_HOME="+filepath.Join(home, "data"), "XDG_STATE_HOME="+filepath.Join(home, "state"))
 	out, err := cmd.CombinedOutput()
 	if err != nil {
 		t.Fatalf("dry run failed: %v: %s", err, out)
 	}
-	for _, name := range []string{"hyakki", "valen", "codex"} {
+	for _, name := range []string{"valen", "codex"} {
 		if !strings.Contains(string(out), name) {
 			t.Fatalf("dry run did not report %s: %s", name, out)
 		}

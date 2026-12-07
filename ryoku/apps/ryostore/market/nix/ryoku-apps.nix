@@ -4,15 +4,8 @@ let
   lib = pkgs.lib;
   src = ryoku.outPath;
   qml = ryoku.packages.${system}.ryoku-qml;
-  config = pkgs.runCommand "ryoku-app-config" { } ''
-    mkdir -p "$out/share/ryoku/config"
-    cp -a ${src}/ryoku/hyprland "$out/share/ryoku/config/hypr"
-    cp -a ${src}/ryoku/niri "$out/share/ryoku/config/niri"
-  '';
   backend = import "${src}/nix/packages/ryoku-ryostore.nix" { inherit pkgs src; };
   portHelpers = import "${src}/nix/packages/ryoku-ryovm-helpers.nix" { inherit pkgs src; };
-  rashinBackend = import "${src}/nix/packages/ryoku-rashin.nix" { inherit pkgs src; desktopData = config; };
-  prowl = import "${src}/nix/packages/prowl-agent.nix" { inherit pkgs; };
   ryotunesBase = ryotunes.packages.${system}.ryotunes;
   ryotunesLauncher = pkgs.writeShellApplication {
     name = "ryotunes";
@@ -30,35 +23,6 @@ let
         if [[ "$ready" -eq 0 ]]; then echo "Ryotunes could not start its playback daemon. See $logs/ryomarket-daemon.log" >&2; exit 1; fi
       fi
       exec ${ryotunesBase}/bin/ryotunes "$@"
-    '';
-  };
-  rashinLauncher = pkgs.writeShellApplication {
-    name = "rashin-app";
-    runtimeInputs = [ rashinBackend prowl pkgs.coreutils pkgs.curl pkgs.jq pkgs.git ];
-    text = ''
-      config="''${XDG_CONFIG_HOME:-$HOME/.config}/ryoku/rashin.json"
-      port=3600
-      if [[ -f "$config" ]]; then port=$(jq -r '.port // 3600' "$config"); fi
-      if [[ ! "$port" =~ ^[0-9]+$ ]] || ((port < 1 || port > 65535)); then echo 'Invalid Rashin port' >&2; exit 1; fi
-      child=""
-      cleanup() { if [[ -n "$child" ]]; then kill "$child" 2>/dev/null || true; fi; }
-      trap cleanup EXIT
-      if ! curl --silent --fail --max-time 1 "http://127.0.0.1:$port/api/ping" >/dev/null; then
-        logs="''${XDG_STATE_HOME:-$HOME/.local/state}/ryoku/rashin"
-        mkdir -p "$logs"
-        export RYOKU_RASHIN_SKILLS=${rashinBackend}/share/ryoku/skills
-        export RYOKU_UPDATE_BACKEND=nix
-        ${rashinBackend}/bin/ryoku-rashin serve >"$logs/ryomarket-daemon.log" 2>&1 &
-        child=$!
-        ready=0
-        for _attempt in $(seq 1 100); do
-          if curl --silent --fail --max-time 1 "http://127.0.0.1:$port/api/ping" >/dev/null; then ready=1; break; fi
-          if ! kill -0 "$child" 2>/dev/null; then break; fi
-          sleep 0.1
-        done
-        if [[ "$ready" -eq 0 ]]; then echo "Rashin could not start. See $logs/ryomarket-daemon.log" >&2; exit 1; fi
-      fi
-      ${rashinUI}/bin/rashin-app "$@"
     '';
   };
   qmlImports = lib.makeSearchPath "lib/qt-6/qml" [
@@ -94,18 +58,6 @@ DESKTOP
       '';
       meta = { description = title; license = lib.licenses.gpl3Plus; platforms = [ "x86_64-linux" ]; mainProgram = launcher; };
     };
-  rashinUI = pkgs.stdenv.mkDerivation {
-    pname = "rashin-app";
-    version = "1.0.0";
-    src = src + "/ryoku/rashin/app";
-    nativeBuildInputs = [ pkgs.cmake pkgs.pkg-config pkgs.wrapGAppsHook3 ];
-    buildInputs = [ pkgs.gtk3 pkgs.webkitgtk_4_1 ];
-    postInstall = ''
-      install -Dm644 ${src}/ryoku/rashin/app/logo.svg "$out/share/icons/hicolor/scalable/apps/rashin-app.svg"
-      install -Dm644 ${src}/ryoku/rashin/app/rashin-app.desktop "$out/share/applications/rashin-app.desktop"
-      substituteInPlace "$out/share/applications/rashin-app.desktop" --replace-fail "Exec=rashin-app" "Exec=$out/bin/rashin-app"
-    '';
-  };
 in {
   ryotunes = pkgs.symlinkJoin {
     name = "ryotunes-standalone-${ryotunesBase.version or "1.2.3"}";
@@ -123,24 +75,6 @@ in {
   ryotunes-soloist-setup = ryotunes.packages.${system}.soloist-setup;
   ryomanager = import "${src}/nix/packages/ryomanager.nix" { inherit pkgs; ryomanagerSrc = ryoku.inputs.ryomanagerSrc; };
   ryomotion = import "${src}/nix/packages/ryoku-ryomotion.nix" { inherit pkgs; };
-  rashin = pkgs.symlinkJoin {
-    name = "rashin-unstable";
-    paths = [ rashinBackend rashinUI prowl ];
-    postBuild = ''
-      rm "$out/bin/rashin-app"
-      ln -s ${rashinLauncher}/bin/rashin-app "$out/bin/rashin-app"
-      rm "$out/share/applications/rashin-app.desktop"
-      cp ${rashinUI}/share/applications/rashin-app.desktop "$out/share/applications/rashin-app.desktop"
-      chmod u+w "$out/share/applications/rashin-app.desktop"
-      substituteInPlace "$out/share/applications/rashin-app.desktop" --replace-fail ${rashinUI}/bin/rashin-app "$out/bin/rashin-app"
-      mkdir -p "$out/share/systemd/user"
-      cp ${src}/ryoku/rashin/systemd/ryoku-rashin.service "$out/share/systemd/user/ryoku-rashin.service"
-      chmod u+w "$out/share/systemd/user/ryoku-rashin.service"
-      substituteInPlace "$out/share/systemd/user/ryoku-rashin.service" \
-        --replace-fail /usr/bin/ryoku-rashin ${rashinBackend}/bin/ryoku-rashin
-    '';
-    meta = { mainProgram = "rashin-app"; platforms = [ "x86_64-linux" ]; };
-  };
   ryostore = mkQmlApp {
     name = "ryostore"; title = "RyoStore"; appDir = "ryoku/apps/ryostore"; launcher = "ryostore-ui";
     runtimeInputs = [ backend pkgs.quickshell pkgs.bash pkgs.coreutils pkgs.curl pkgs.jq pkgs.git pkgs.util-linux pkgs.findutils pkgs.gnugrep pkgs.gnused pkgs.xdg-utils pkgs.rsync pkgs.unzip pkgs.gnutar pkgs.zstd ];

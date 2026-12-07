@@ -5,6 +5,7 @@ package main
 import (
 	"context"
 	"fmt"
+	"math"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -44,7 +45,8 @@ const liveEncRev = "4"
 // liveCapWidth caps the player's decode/render width at the widest monitor's
 // PHYSICAL pixel width, so a video wallpaper renders 1:1 with the panel.
 // Encoding at the logical width (physical / fractional scale) comes out soft on
-// a scaled monitor: 1920 @ 1.25 cached at 1536 and stretched back up. The
+// a scaled monitor: 1920 @ 1.25 cached at 1536 and stretched back up. The seam
+// reports the logical width, so the scale turns it back into panel pixels. The
 // ceiling bounds decode and the player's RSS by resource tier. 1920 when no
 // compositor answers.
 func liveCapWidth(tier string) int {
@@ -58,8 +60,12 @@ func liveCapWidth(tier string) int {
 	best := 1920
 	w := 0
 	for _, o := range outputs.list() {
-		if o.Width > w {
-			w = o.Width
+		scale := o.Scale
+		if scale <= 0 {
+			scale = 1
+		}
+		if px := int(math.Round(float64(o.Width) * scale)); px > w {
+			w = px
 		}
 	}
 	if w > 0 {

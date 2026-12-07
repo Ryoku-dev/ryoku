@@ -4,7 +4,6 @@ import Ryoku.Ui.Singletons
 import "../Singletons"
 import "../components"
 import "../components/ryoku-account"
-import "../components/oni"
 import "../schema/ryoku-account.js" as Schema
 
 // the account owns identity and card linking; Ember status comes from the same signed-in account
@@ -17,7 +16,6 @@ Item {
     readonly property string phase: String(root.status.state || "unread")
     readonly property bool signedIn: CardAccount.signedIn
     readonly property var creator: root.signedIn ? (root.status.creator || null) : null
-    OniStore { id: oniStore }
     // the account and online-card terms both accepted on the website, which linking needs
     readonly property bool cardTermsAccepted: root.signedIn && !!root.status.consent
         && !!root.status.consent.account && root.status.consent.account.accepted === true
@@ -49,16 +47,10 @@ Item {
     function visit(path) {
         Spawn.runApp(Schema.visit(path), { label: "browser" });
     }
-    function refreshEmber() {
-        if (root.visible)
-            oniStore.refresh();
-    }
-
     // refresh after returning from sign-in, billing, or card linking
     function revisited() {
         if (root.visible && !CardAccount.busy && !CardAccount.pending)
             CardAccount.refresh();
-        root.refreshEmber();
     }
     readonly property bool windowActive: root.Window.active
     onWindowActiveChanged: if (root.windowActive) root.revisited()
@@ -69,16 +61,6 @@ Item {
             CardAccount.refresh();
     }
     Component.onDestruction: CardAccount.active = false
-    Connections {
-        target: CardAccount
-        function onStatusChanged() { root.refreshEmber(); }
-    }
-    Timer {
-        interval: 15000
-        repeat: true
-        running: root.visible && root.signedIn
-        onTriggered: root.refreshEmber()
-    }
 
     SettingsPage {
         id: page
@@ -215,13 +197,8 @@ Item {
             spacing: LithicTokens.space.s3
             Label {
                 anchors.verticalCenter: parent.verticalCenter
-                text: oniStore.state === "ready" ? I18n.tr("Active · %1% used").arg(Number(oniStore.usage).toFixed(1)) :
-                      oniStore.state === "limit" ? I18n.tr("Limit reached") :
-                      oniStore.state === "consent_required" ? I18n.tr("Terms need review") :
-                      oniStore.state === "account_on_hold" ? I18n.tr("On hold") :
-                      oniStore.state === "not_entitled" ? I18n.tr("Not active") :
-                      oniStore.state === "account" ? I18n.tr("Sign in to check") :
-                      oniStore.state === "unavailable" ? I18n.tr("Unavailable") : I18n.tr("Checking…")
+                text: root.creatorActive ? I18n.tr("Active") :
+                      root.signedIn ? I18n.tr("Not active") : I18n.tr("Sign in to check")
                 typeRole: "label"
                 inkRole: "fg2"
             }
@@ -230,7 +207,7 @@ Item {
                 kind: "line"
                 small: true
                 glyph: "open_in_new"
-                text: oniStore.state === "not_entitled" ? I18n.tr("Subscribe") : I18n.tr("Manage")
+                text: I18n.tr("Manage")
                 onClicked: parent.activate()
             }
         }

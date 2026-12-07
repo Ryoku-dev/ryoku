@@ -7,7 +7,7 @@ RyoMarket is packaged with `buildGoModule`, a fixed dependency hash and the requ
 - `packages.<system>.default` and `.ryomarket`: the desktop client.
 - `packages.<system>.ryomarket-nix-helper`: the separate legacy privileged helper, not included in the default package or NixOS module.
 - `nixosModules.default`: `programs.ryomarket.enable` and an optional package override.
-- On x86_64-linux: individual `ryotunes`, `ryomanager`, `ryostore`, `ryomotion`, `rashin` and `ryoport` packages, direct launch apps and `install-<name>` managed installer apps.
+- On x86_64-linux: individual `ryotunes`, `ryomanager`, `ryostore`, `ryomotion` and `ryoport` packages, direct launch apps and `install-<name>` managed installer apps.
 - `ryotunes-soloist-setup`: optional upstream Spotify backend setup.
 
 The optional applications keep their own locked Ryoku/Qt package universe. Do not force those inputs to follow the host's nixpkgs. The marketplace client can be updated without pulling the application closures into the base desktop.

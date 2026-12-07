@@ -82,6 +82,22 @@ match.app_id = "^dev.ryoku.ryoport$"
 default_floating = true
 default_floating_size_px = { width = 1180, height = 760 }
 
+# The Oni app is an ordinary tiled window, never maximised; its passphrase
+# prompt (the next rule) is the one Oni window that floats.
+[[window_rule]]
+match.app_id = "^dev.ryoku.oni$"
+default_floating = false
+default_maximize = false
+
+# Kura's prompt blocks a request until it is answered, so it floats where
+# Umbriel centres floats, on the focused output, takes the keyboard and keeps
+# the size it asks for.
+[[window_rule]]
+match.app_id = "^dev.ryoku.oni.prompt$"
+default_floating = true
+default_maximize = false
+default_focused = true
+
 [[window_rule]]
 match.app_id = "^dev.ryoku.ryoport_ssh$"
 default_floating = true

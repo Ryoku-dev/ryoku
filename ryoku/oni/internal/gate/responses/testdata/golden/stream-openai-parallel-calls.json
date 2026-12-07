@@ -1,0 +1,132 @@
+{
+  "deltas": [
+    {
+      "Text": "",
+      "Reasoning": "",
+      "Signature": "",
+      "ToolStart": {
+        "ID": "call_A1",
+        "Name": "get_weather",
+        "Arguments": ""
+      },
+      "ToolArgs": null,
+      "ToolCalls": null,
+      "Raw": null
+    },
+    {
+      "Text": "",
+      "Reasoning": "",
+      "Signature": "",
+      "ToolStart": null,
+      "ToolArgs": {
+        "Index": 0,
+        "ID": "call_A1",
+        "Name": "get_weather",
+        "Fragment": "{\"city\":"
+      },
+      "ToolCalls": null,
+      "Raw": null
+    },
+    {
+      "Text": "",
+      "Reasoning": "",
+      "Signature": "",
+      "ToolStart": null,
+      "ToolArgs": {
+        "Index": 0,
+        "ID": "call_A1",
+        "Name": "get_weather",
+        "Fragment": "\"Paris\"}"
+      },
+      "ToolCalls": null,
+      "Raw": null
+    },
+    {
+      "Text": "",
+      "Reasoning": "",
+      "Signature": "",
+      "ToolStart": null,
+      "ToolArgs": null,
+      "ToolCalls": [
+        {
+          "ID": "call_A1",
+          "Name": "get_weather",
+          "Arguments": "{\"city\":\"Paris\"}"
+        }
+      ],
+      "Raw": null
+    },
+    {
+      "Text": "",
+      "Reasoning": "",
+      "Signature": "",
+      "ToolStart": {
+        "ID": "call_B2",
+        "Name": "get_weather",
+        "Arguments": ""
+      },
+      "ToolArgs": null,
+      "ToolCalls": null,
+      "Raw": null
+    },
+    {
+      "Text": "",
+      "Reasoning": "",
+      "Signature": "",
+      "ToolStart": null,
+      "ToolArgs": {
+        "Index": 1,
+        "ID": "call_B2",
+        "Name": "get_weather",
+        "Fragment": "{\"city\":"
+      },
+      "ToolCalls": null,
+      "Raw": null
+    },
+    {
+      "Text": "",
+      "Reasoning": "",
+      "Signature": "",
+      "ToolStart": null,
+      "ToolArgs": {
+        "Index": 1,
+        "ID": "call_B2",
+        "Name": "get_weather",
+        "Fragment": "\"Oslo\"}"
+      },
+      "ToolCalls": null,
+      "Raw": null
+    },
+    {
+      "Text": "",
+      "Reasoning": "",
+      "Signature": "",
+      "ToolStart": null,
+      "ToolArgs": null,
+      "ToolCalls": [
+        {
+          "ID": "call_B2",
+          "Name": "get_weather",
+          "Arguments": "{\"city\":\"Oslo\"}"
+        }
+      ],
+      "Raw": null
+    }
+  ],
+  "final": {
+    "Model": "gpt-5.5-2026-04-01",
+    "Provider": "",
+    "Finish": "tool_calls",
+    "Usage": {
+      "Input": 1520,
+      "Output": 96,
+      "CacheRead": 1280,
+      "CacheWrite": 0,
+      "Reasoning": 64,
+      "Estimated": false
+    },
+    "Attempts": 0,
+    "Context": 0,
+    "Reason": ""
+  }
+}

@@ -72,7 +72,9 @@ walk_closure() {
 		[[ -n $name ]] || continue
 		hard_ref[$name]=1
 		path=${pkgbuilds[$name]:-}
-		[[ -n $path && -z ${seen_ref[$name]:-} ]] || continue
+		[[ -n $path ]] || continue
+		# -v rather than ${seen_ref[$name]:-}: bash 5.3 rejects the latter through a nameref under set -u
+		! [[ -v seen_ref[$name] ]] || continue
 		seen_ref[$name]=1
 		while IFS= read -r raw; do
 			name=$(strip_dep "$raw")

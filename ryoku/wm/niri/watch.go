@@ -540,10 +540,13 @@ func (s *session) workspaceFrame() []wm.Workspace {
 	return out
 }
 
-// windowFrame renders the held windows. niri exposes an absolute position only
-// for floating windows. That is enough for a native drag/resize to round-trip:
-// tile_pos_in_workspace_view is output-local logical geometry, then the output
-// origin turns it into the global logical coordinate convention wm.Window uses.
+// windowFrame renders the held windows. niri reports tile_pos_in_workspace_view,
+// output-local logical geometry, for the windows whose place it knows: floating
+// ones always, tiled ones not yet in 26.04 (null there). Whenever it is present
+// the output origin turns it into the global logical convention wm.Window uses,
+// for tiled and floating alike; where it is absent the window stays unplaced
+// rather than guessed from column indices, since the view's scroll is not
+// reported.
 func (s *session) windowFrame() []wm.Window {
 	byWorkspace := map[uint64]niriWorkspace{}
 	for _, ws := range s.workspaces {
@@ -576,10 +579,11 @@ func (s *session) windowFrame() []wm.Window {
 			Width:      w.Layout.WindowSize[0],
 			Height:     w.Layout.WindowSize[1],
 		}
-		if w.IsFloating && w.Layout.TilePosInWorkspaceView != nil {
+		if w.Layout.TilePosInWorkspaceView != nil {
 			origin := byOutput[outputName]
 			frame.X = origin.X + int(math.Round(w.Layout.TilePosInWorkspaceView[0]+w.Layout.WindowOffsetInTile[0]))
 			frame.Y = origin.Y + int(math.Round(w.Layout.TilePosInWorkspaceView[1]+w.Layout.WindowOffsetInTile[1]))
+			frame.Placed = true
 		}
 		out = append(out, frame)
 	}

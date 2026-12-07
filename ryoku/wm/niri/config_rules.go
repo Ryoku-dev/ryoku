@@ -114,6 +114,15 @@ var builtinWindowRules = []builtinRule{
 	// Ryoport is a dashboard: it opens as a maximized column, inside the gaps,
 	// which the open-maximize tamer leaves alone (it only resets edge to edge).
 	{class: "^dev\\.ryoku\\.ryoport$", title: "", props: []string{"open-maximized true"}},
+	// The Oni app is an ordinary tiled window. Its pages are laid out for the
+	// width it asks for, so the column takes that width instead of the layout's
+	// proportion. The anchored pattern keeps the prompt below out of it.
+	{class: "^dev\\.ryoku\\.oni$", title: "", props: []string{"open-floating false", "default-column-width {}"}},
+	// Kura's passphrase prompt blocks a request until it is answered, so it has
+	// to come up where the user is looking and take the keyboard. niri centres
+	// a new floating window on the output it opens on, which is the focused one,
+	// and keeps floating windows above the tiled ones; the prompt sizes itself.
+	{class: "^dev\\.ryoku\\.oni\\.prompt$", title: "", props: []string{"open-floating true", "open-focused true", "default-column-width {}"}},
 	// ryoport's GUI console clients (RDP, VNC): FreeRDP is asked to carry the
 	// class below via /wm-class, and xwayland-satellite folds the X11 class
 	// into the Wayland app-id, so the patterns match anywhere. Serial and

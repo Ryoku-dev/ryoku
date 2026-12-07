@@ -1,0 +1,127 @@
+{
+  "include": [
+    "reasoning.encrypted_content"
+  ],
+  "input": [
+    {
+      "content": [
+        {
+          "text": "What is in the picture?",
+          "type": "input_text"
+        },
+        {
+          "image_url": "data:image/png;base64,iVBORw0K",
+          "type": "input_image"
+        }
+      ],
+      "role": "user",
+      "type": "message"
+    },
+    {
+      "encrypted_content": "gAAAAsealed",
+      "id": "rs_9",
+      "summary": [
+        {
+          "text": "Need to inspect.",
+          "type": "summary_text"
+        }
+      ],
+      "type": "reasoning"
+    },
+    {
+      "content": "Let me look.",
+      "role": "assistant",
+      "type": "message"
+    },
+    {
+      "arguments": "{\"path\":\"a.png\"}",
+      "call_id": "call_1",
+      "name": "view_image",
+      "type": "function_call"
+    },
+    {
+      "call_id": "call_2",
+      "input": "*** Begin Patch\n",
+      "name": "apply_patch",
+      "type": "custom_tool_call"
+    },
+    {
+      "call_id": "call_1",
+      "output": [
+        {
+          "text": "an image",
+          "type": "input_text"
+        },
+        {
+          "image_url": "data:image/jpeg;base64,/9g=",
+          "type": "input_image"
+        }
+      ],
+      "type": "function_call_output"
+    },
+    {
+      "call_id": "call_2",
+      "output": "Success.",
+      "type": "custom_tool_call_output"
+    },
+    {
+      "content": "Mid-conversation note.",
+      "role": "developer",
+      "type": "message"
+    }
+  ],
+  "instructions": "You are terse.",
+  "max_output_tokens": 800,
+  "metadata": {
+    "run": "1"
+  },
+  "model": "gpt-5.5",
+  "parallel_tool_calls": true,
+  "prompt_cache_key": "11f0b496c63597219493172a8fa04ee483a5ab05c5353eafd1f67c2d75fc5448",
+  "reasoning": {
+    "effort": "medium",
+    "summary": "auto"
+  },
+  "store": false,
+  "stream": true,
+  "temperature": 0.3,
+  "text": {
+    "format": {
+      "name": "out",
+      "schema": {
+        "type": "object"
+      },
+      "type": "json_schema"
+    }
+  },
+  "tool_choice": {
+    "name": "apply_patch",
+    "type": "custom"
+  },
+  "tools": [
+    {
+      "description": "View an image.",
+      "name": "view_image",
+      "parameters": {
+        "properties": {
+          "path": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "strict": false,
+      "type": "function"
+    },
+    {
+      "description": "Patch files.",
+      "format": {
+        "definition": "start: x",
+        "syntax": "lark",
+        "type": "grammar"
+      },
+      "name": "apply_patch",
+      "type": "custom"
+    }
+  ]
+}

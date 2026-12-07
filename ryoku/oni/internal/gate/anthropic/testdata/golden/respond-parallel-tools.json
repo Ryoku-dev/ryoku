@@ -1,0 +1,1 @@
+{"id":"msg_test","type":"message","role":"assistant","model":"claude-opus-5-5","content":[{"type":"tool_use","id":"a1","name":"read","input":{"path":"a"}},{"type":"tool_use","id":"a2","name":"read","input":{"path":"b"}}],"stop_reason":"tool_use","stop_sequence":null,"usage":{"input_tokens":50,"cache_creation_input_tokens":150,"cache_read_input_tokens":1000,"output_tokens":85}}

@@ -1,0 +1,9 @@
+429 Too Many Requests application/json
+{
+  "error": {
+    "code": "rate_limit_exceeded",
+    "message": "Rate limit reached. Please try again in 2s.",
+    "param": null,
+    "type": "rate_limit_error"
+  }
+}

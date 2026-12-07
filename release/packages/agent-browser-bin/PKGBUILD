@@ -1,0 +1,32 @@
+# Maintainer: Ryoku <releases@ryoku.dev>
+#
+# agent-browser (vercel-labs): the command line Ryoku Oni drives to open full
+# pages in a Chromium-family browser it starts itself, over the DevTools
+# protocol. Repackaged from the upstream static (musl) release binary, which
+# needs no runtime libraries; the Ryoku pipeline does not build it. Pinned:
+# bump pkgver and the sha256sums to follow a release, pkgrel alone for a recipe
+# change. The browser is not a dependency: Oni uses any Chromium-family browser
+# the person has.
+pkgname=agent-browser-bin
+pkgver=0.45.0
+pkgrel=1
+pkgdesc="agent-browser: browser automation command line that Ryoku Oni drives for full pages"
+arch=('x86_64' 'aarch64')
+url="https://github.com/vercel-labs/agent-browser"
+license=('Apache-2.0')
+provides=('agent-browser')
+conflicts=('agent-browser')
+# Prebuilt, static and stripped upstream.
+options=('!strip' '!debug')
+_tag="v${pkgver}"
+source=("agent-browser-LICENSE-${pkgver}::https://raw.githubusercontent.com/vercel-labs/agent-browser/${_tag}/LICENSE")
+source_x86_64=("agent-browser-${pkgver}-x86_64::${url}/releases/download/${_tag}/agent-browser-linux-musl-x64")
+source_aarch64=("agent-browser-${pkgver}-aarch64::${url}/releases/download/${_tag}/agent-browser-linux-musl-arm64")
+sha256sums=('014bb31e83d5c2e76aea1cc6e82217346ab41362f32cb355ad0f5c10aa0aeaff')
+sha256sums_x86_64=('2f546d64dcf5faca94b8b98effa78233ffe25de1d7b78c8392ac444e6e9858b3')
+sha256sums_aarch64=('d219949cf44801cc9146fd346849970d858458eec8f49bcfe53c475f7c392fb3')
+
+package() {
+  install -Dm755 "$srcdir/agent-browser-${pkgver}-${CARCH}" "$pkgdir/usr/bin/agent-browser"
+  install -Dm644 "$srcdir/agent-browser-LICENSE-${pkgver}" "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+}

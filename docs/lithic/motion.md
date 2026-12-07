@@ -182,7 +182,7 @@ OutBack too, because it shows the compositor's "pop" style
 (`components/previews/AnimationPreview.qml:34`).
 
 **Pointer follow is not a spring.** The Hub uses `Chase`
-(`components/Chase.qml:4-35`): each frame it closes a share of the gap that
+(`library/qml/Lithic/Chase.qml:4-35`): each frame it closes a share of the gap that
 depends only on the time passed, `1 - exp(-rate × frameTime)`. At its rate of
 28 per second it closes 90% of a move in about 80 ms. It never overshoots,
 looks the same at 60 Hz and 165 Hz, runs only while a gap remains, and jumps
@@ -238,7 +238,7 @@ The Lithic tokens the Hub uses (`tokens.json` `motion`; `LithicTokens.qml:37-78`
   (`Hub.qml:1004-1022`).
 - **Sections rise** as a page opens, the first five only: each fades in and
   settles from 8 px below over 200 on the chisel curve, 40 ms after the one
-  before (`components/Reveal.qml:4-45`; `components/SettingsPage.qml:773-783`).
+  before (`library/qml/Lithic/Reveal.qml:4-45`; `components/SettingsPage.qml:773-783`).
   Only opacity and a translate move, so nothing lays out again. A later
   rebuild of the page moves nothing.
 - **Home's entrance**: its groups rise the same way, the carved word stamps

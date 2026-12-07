@@ -87,7 +87,7 @@ func (a *App) editorialStorefront(gtx layout.Context) layout.Dimensions {
 	sections := []layout.Widget{
 		a.collectionFeature,
 		func(gtx layout.Context) layout.Dimensions {
-			return a.discoveryCollection(gtx, "From Ryoku", []string{"ryoku:ryotunes", "ryoku:ryomanager", "ryoku:ryostore", "ryoku:ryomotion", "ryoku:rashin", "ryoku:ryoport"}, false)
+			return a.discoveryCollection(gtx, "From Ryoku", []string{"ryoku:ryotunes", "ryoku:ryomanager", "ryoku:ryostore", "ryoku:ryomotion", "ryoku:ryoport"}, false)
 		},
 		func(gtx layout.Context) layout.Dimensions {
 			return a.discoveryCollection(gtx, "Creative tools", []string{"krita", "inkscape", "kdenlive", "obs-studio", "audacity", "io.github.mifi.losslesscut"}, false)

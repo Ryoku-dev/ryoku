@@ -286,6 +286,14 @@ Scope {
         VoiceCommandSurface {}
     }
 
+    // What onid waits for the reader to approve, whenever the Alt+Space bar is
+    // not the one showing it. Nothing of it is built while Oni is off, and its
+    // window exists only while an approval waits.
+    LazyLoader {
+        activeAsync: root.oniEnabled
+        OniApproval {}
+    }
+
     // The administrator password card: the selected polkit contribution, else
     // Ryoku's own for every style that neither owns polkit nor hosts it
     // through the surface bus.

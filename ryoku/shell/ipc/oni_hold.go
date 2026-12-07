@@ -185,9 +185,10 @@ func (d *daemon) syncOniHold(frame []byte) {
 	}
 	var settings struct {
 		Oni struct {
-			On              bool  `json:"on"`
-			ScreenAssistant bool  `json:"screenAssistant"`
-			VoiceCommand    *bool `json:"voiceCommand"`
+			On              bool            `json:"on"`
+			ScreenAssistant bool            `json:"screenAssistant"`
+			VoiceCommand    *bool           `json:"voiceCommand"`
+			Gate            json.RawMessage `json:"gate"`
 		} `json:"oni"`
 	}
 	if json.Unmarshal(frame, &settings) != nil {
@@ -199,7 +200,21 @@ func (d *daemon) syncOniHold(frame []byte) {
 		voice = *settings.Oni.VoiceCommand
 	}
 	if d.oni != nil {
+		var whole struct {
+			Oni json.RawMessage `json:"oni"`
+		}
+		_ = json.Unmarshal(frame, &whole)
+		d.oni.noteSettings(whole.Oni)
 		d.oni.setEnabled(settings.Oni.On, d)
+		var gate struct {
+			On   bool     `json:"on"`
+			Port *float64 `json:"port"`
+		}
+		if len(settings.Oni.Gate) > 0 && json.Unmarshal(settings.Oni.Gate, &gate) != nil {
+			gate.On = false
+		}
+		port, portOK := oniGatePort(gate.Port)
+		d.oni.configureGate(settings.Oni.On, gate.On, port, portOK)
 	}
 	if d.oniMachine != nil {
 		d.oniMachine.configure(settings.Oni.On)

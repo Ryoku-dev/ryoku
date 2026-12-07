@@ -1,0 +1,122 @@
+{
+  "deltas": [
+    {
+      "Text": "",
+      "Reasoning": "",
+      "Signature": "",
+      "ToolStart": {
+        "ID": "call_read",
+        "Name": "read",
+        "Arguments": ""
+      },
+      "ToolArgs": null,
+      "ToolCalls": null,
+      "Raw": null
+    },
+    {
+      "Text": "",
+      "Reasoning": "",
+      "Signature": "",
+      "ToolStart": null,
+      "ToolArgs": {
+        "Index": 0,
+        "ID": "call_read",
+        "Name": "read",
+        "Fragment": "{\"path\":"
+      },
+      "ToolCalls": null,
+      "Raw": null
+    },
+    {
+      "Text": "",
+      "Reasoning": "",
+      "Signature": "",
+      "ToolStart": {
+        "ID": "call_list",
+        "Name": "list",
+        "Arguments": ""
+      },
+      "ToolArgs": null,
+      "ToolCalls": null,
+      "Raw": null
+    },
+    {
+      "Text": "",
+      "Reasoning": "",
+      "Signature": "",
+      "ToolStart": null,
+      "ToolArgs": {
+        "Index": 1,
+        "ID": "call_list",
+        "Name": "list",
+        "Fragment": "{\"dir\""
+      },
+      "ToolCalls": null,
+      "Raw": null
+    },
+    {
+      "Text": "",
+      "Reasoning": "",
+      "Signature": "",
+      "ToolStart": null,
+      "ToolArgs": {
+        "Index": 0,
+        "ID": "call_read",
+        "Name": "read",
+        "Fragment": "\"a.txt\"}"
+      },
+      "ToolCalls": null,
+      "Raw": null
+    },
+    {
+      "Text": "",
+      "Reasoning": "",
+      "Signature": "",
+      "ToolStart": null,
+      "ToolArgs": {
+        "Index": 1,
+        "ID": "call_list",
+        "Name": "list",
+        "Fragment": ":\"src\"}"
+      },
+      "ToolCalls": null,
+      "Raw": null
+    },
+    {
+      "Text": "",
+      "Reasoning": "",
+      "Signature": "",
+      "ToolStart": null,
+      "ToolArgs": null,
+      "ToolCalls": [
+        {
+          "ID": "call_read",
+          "Name": "read",
+          "Arguments": "{\"path\":\"a.txt\"}"
+        },
+        {
+          "ID": "call_list",
+          "Name": "list",
+          "Arguments": "{\"dir\":\"src\"}"
+        }
+      ],
+      "Raw": null
+    }
+  ],
+  "final": {
+    "Model": "gpt-6.2-astra",
+    "Provider": "",
+    "Finish": "tool_calls",
+    "Usage": {
+      "Input": 1200,
+      "Output": 40,
+      "CacheRead": 1024,
+      "CacheWrite": 0,
+      "Reasoning": 12,
+      "Estimated": false
+    },
+    "Attempts": 0,
+    "Context": 0,
+    "Reason": ""
+  }
+}

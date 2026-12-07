@@ -58,7 +58,7 @@ The same sequence applies in every stack.
 | an overview with graphs | `components/Home.qml` readings, `EngravedChart` |
 | a confirm | `hub.confirm()` in `Hub.qml:381-399` |
 | life at rest | `Singletons/Ambient.qml`, `Hub.qml:405-410` |
-| pointer follow, section entrance | `components/Chase.qml`, `components/Reveal.qml` |
+| pointer follow, section entrance | `Chase` and `Reveal` in `docs/lithic/library/qml/Lithic/` |
 
 The pattern names (sheet, masthead, colophon, folio, plate, registration
 marks, tick ruler, plaque tiers, sidebar tree, section nodes) are defined in

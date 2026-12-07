@@ -36,6 +36,7 @@ type pieceView struct {
 
 var pieceLabels = map[string]string{
 	"shell":        i18n.T("ryoku-shell, the desktop daemon"),
+	"oni":          i18n.T("onid, ryoni and the Oni app"),
 	"wm":           i18n.T("compositor providers"),
 	"livewall":     i18n.T("ryogami-live, the video wallpaper engine"),
 	"ryogami":      i18n.T("ryogami, the wallpaper daemon"),

@@ -1,8 +1,26 @@
 # Changelog: ryoku/shell/
 
 ## Unreleased
-- **Oni helps with text, images and the screen.** Ask about the machine from
-  Alt+Space and review commands before they run.
+- **The Oni app is now Ryoni.** The launcher shows Ryoni, one window with
+  chat, agents and teams and, under Oni, Overview, Harnesses, Models, Kura,
+  Approvals, Activity and Knowledge. `ryoni app <page>` still opens a page, and
+  the deploy builds the app beside `onid` and `ryoni` (`deploy.sh`).
+- **Oni helps with text, images and the screen through your own harness.**
+  Ask about the machine from Alt+Space and review commands before they run.
+  The shell starts `onid` only when Oni is on and something needs it, holds
+  the Gate's port while `onid` sleeps, and undoes the Gate settings in
+  harness configs (`onid retire`) when Oni or the Gate is turned off
+  (`ipc/oni.go`, `ipc/oni_gate_ports.go`).
+- **Oni's approvals pop up on the desktop.** Each shows what is asked, who
+  asked and the exact command, with once, this session, always and deny. Only
+  the shell's own card can answer, so a program cannot approve itself
+  (`modules/oni/approval/`, `ipc/oni_approval.go`).
+- **Oni's pop-up knows what it is asked.** A harness's permission, a plan of
+  steps (numbered, with the apps it touches, read to its last step before it
+  can be allowed), a shortcut only you may allow (once or deny, nothing else)
+  and a website Oni's browser wants to use each have their own shape in all
+  four designs. They all used to read as a plain tool command
+  (`modules/oni/approval/`, `ipc/oni_approval.go`).
 - **Ryogami opens and closes like liquid.** The bar drips out of the top edge
   and drains back into it, the cards bloom in and out, and drawers and search
   unfold from their buttons with their words uncovered at full contrast.

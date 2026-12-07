@@ -69,3 +69,15 @@ func TestOutputsCarryEDIDIdentity(t *testing.T) {
 		t.Fatalf("EDID identity was dropped: %+v", got)
 	}
 }
+
+// Umbriel places every window it sizes, so a window at the layout origin still
+// reads as placed, and one it gives no size does not.
+func TestStatePlacesSizedWindows(t *testing.T) {
+	wins := windowsOf(uState{Windows: []uWindow{{ID: "a", W: 800, H: 600}, {ID: "b"}}})
+	if !wins[0].Placed || wins[0].X != 0 || wins[0].Y != 0 {
+		t.Fatalf("window at the origin = %+v, want placed at (0,0)", wins[0])
+	}
+	if wins[1].Placed {
+		t.Fatalf("window without a size = %+v, want unplaced", wins[1])
+	}
+}

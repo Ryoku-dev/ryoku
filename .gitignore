@@ -19,6 +19,9 @@
 /ryoku/apps/ryostore/backend/ryostore
 /ryoku/apps/ryostore/market/build/
 /ryoku/palette-bridge/ryoku-palette-bridge
+/ryoku/oni/onid
+/ryoku/oni/ryoni
+/ryoku/oni/app/ryoni-app
 /ryoku/shell/plugin/build/
 /ryoku/dictation/build/
 /ryoku/shell/sidebarfx/build/

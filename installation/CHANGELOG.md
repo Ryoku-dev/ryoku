@@ -9,9 +9,12 @@
   component, which existed for the retired Cobalt download engine; downloads
   run in the shell's own `ryoget` now (`installerplan/components.tsv`,
   `tui/main.go`).
-- **Rashin is opt in.** The installer describes its Ask, Agent and Index
-  features, defaults the choice to No, and leaves a first-login marker that
-  runs `rashin on` once only when selected.
+- **Ryoni replaces Hyakki as the installer's AI choice.** The Apps step lists
+  Ryoni (chat, agentic coding, agent teams and automations) with the Ryoku
+  apps, off by default. Choosing it turns Oni on at the first login; nothing
+  extra is downloaded because Ryoni already ships in `ryoku-shell`. Unattended
+  installs pick it with `RYOKU_FIRST_LOGIN=ryoni`
+  (`installerplan/components.tsv`, `backend/lib/downloads.sh`).
 - **Time zone choices are checked before installation starts.** The picker
   searches the system Region/City list and accepts fixed offsets such as
   `UTC-3` as `Etc/GMT+3`, explaining tzdata's reversed Etc/GMT signs instead of
@@ -31,15 +34,14 @@
 
 ### Added
 - **The Arch, CachyOS and Void ISOs have one edition-appropriate Gaming
-  question.** It sits after Rashin, defaults to No, and is absent on Fedora.
+  question.** It sits after the apps, defaults to No, and is absent on Fedora.
   Arch offers the network-only, x86-64-v3 **Gaming with CachyOS** set and
   continues installation if it cannot download. CachyOS keeps Steam and its
   gaming meta-package from the image; Void keeps Steam and its 32-bit graphics
   baseline from the image (`installerplan/components.tsv`, `tui/main.go`,
   `backend/lib/cachyos.sh`).
 - **The installers ask which apps to keep.** The Arch, CachyOS and Void ISOs
-  pick a file manager (Nautilus recommended), ask about Rashin with a short
-  note that its Hermes agent installs at the first login, and list Ryotunes,
+  pick a file manager (Nautilus recommended), offer Ryoni, and list Ryotunes,
   Ryoport and RyoManager with the other apps and terminal tools. Anything left
   out is recorded so updates do not bring it back
   (`installerplan/components.tsv`, `tui/main.go`, `backend/lib/deploy.sh`).

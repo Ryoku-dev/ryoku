@@ -1,0 +1,11 @@
+#!/bin/sh
+
+case "$ACTION" in
+	pre)
+		# UPDATE is yes when xbps replaces the package with a newer one; only a
+		# real removal gives the harnesses back the settings the Gate replaced.
+		if [ "${UPDATE:-no}" != yes ] && [ -x /usr/lib/ryoku/oni-retire-users ]; then
+			/usr/lib/ryoku/oni-retire-users || true
+		fi
+		;;
+esac

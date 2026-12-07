@@ -51,7 +51,7 @@
           meta.description = "Launch Ryomarket";
         };
       } // nixpkgs.lib.optionalAttrs (system == "x86_64-linux")
-        (nixpkgs.lib.genAttrs [ "ryotunes" "ryomanager" "ryostore" "ryomotion" "rashin" "ryoport" "install-ryotunes" "install-ryomanager" "install-ryostore" "install-ryomotion" "install-rashin" "install-ryoport" ]
+        (nixpkgs.lib.genAttrs [ "ryotunes" "ryomanager" "ryostore" "ryomotion" "ryoport" "install-ryotunes" "install-ryomanager" "install-ryostore" "install-ryomotion" "install-ryoport" ]
           (name: { type = "app"; program = nixpkgs.lib.getExe packagesFor.${system}.${name}; })));
 
       checks = forAllSystems (
@@ -84,9 +84,6 @@
             test -x ${packagesFor.${system}.ryoport}/bin/ryovm
             test -x ${packagesFor.${system}.ryoport}/bin/ryossh
             test -f ${packagesFor.${system}.ryoport}/share/applications/ryoport.desktop
-            test -x ${packagesFor.${system}.rashin}/bin/rashin-app
-            test -x ${packagesFor.${system}.rashin}/bin/ryoku-rashin
-            test -f ${packagesFor.${system}.rashin}/share/systemd/user/ryoku-rashin.service
             touch "$out"
           '';
         }

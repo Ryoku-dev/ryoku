@@ -41,6 +41,35 @@ for _, rule in ipairs(rules) do
     end
 end
 
+-- What the class-only rules leave on a window with this class, later rules
+-- overriding earlier ones the way Hyprland applies them. A pattern with regex
+-- syntax Lua patterns lack (groups, classes, repeats) names another app and is
+-- left out; plain patterns are matched as searches, so a missing anchor shows.
+local function effective(class)
+    local props = {}
+    for _, rule in ipairs(rules) do
+        local match = rule.match or {}
+        local only_class = match.class and next(match, next(match)) == nil
+        if only_class and not match.class:find("[%(%)%[%]|*+?]") then
+            local pattern = match.class:gsub("\\%.", "%%."):gsub("%-", "%%-")
+            if class:find(pattern) then
+                for key, value in pairs(rule) do props[key] = value end
+            end
+        end
+    end
+    return props
+end
+
+local oni = effective("dev.ryoku.oni")
+assert(oni.name == "tile-oni" and oni.tile, "the Oni app is not tiled by its own rule")
+assert(not (oni.float or oni.maximize or oni.fullscreen or oni.pin or oni.size),
+    "the Oni app must open as an ordinary window at its own size")
+local prompt = effective("dev.ryoku.oni.prompt")
+assert(prompt.name == "float-oni-prompt" and prompt.float and prompt.center and prompt.pin,
+    "the Oni prompt must open floating, centred and above other windows")
+assert(not (prompt.tile or prompt.maximize or prompt.fullscreen or prompt.size),
+    "the Oni prompt must keep its own size and never tile or maximise")
+
 local monitor = { x = 0, y = 0, width = 1920, height = 1080, scale = 1,
     reserved = { left = 0, top = 0, right = 0, bottom = 0 } }
 handlers["window.open"]({ class = "ryoku-hub", title = "Configuración de Ryoku", address = "0x1", monitor = monitor })

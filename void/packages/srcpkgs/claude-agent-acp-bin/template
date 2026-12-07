@@ -1,0 +1,33 @@
+# Template file for 'claude-agent-acp-bin'
+# Repackaged from the upstream standalone release (no Node.js). The archive also
+# holds a second copy of the Claude CLI several times the adapter's size; only
+# the adapter installs. It is a compiled JavaScript runtime whose program text
+# follows the ELF image, so it must never be stripped. It runs the Claude Code CLI
+# the person already has, named by CLAUDE_CODE_EXECUTABLE, which Oni sets when it
+# starts the adapter. Pinned: bump version and checksum to follow a release,
+# revision alone for a recipe change.
+pkgname=claude-agent-acp-bin
+version=0.115.0
+revision=1
+archs="x86_64"
+create_wrksrc=yes
+build_style=none
+skip_extraction="claude-agent-acp-linux-x64.tar.gz LICENSE"
+depends="glibc"
+short_desc="Agent Client Protocol adapter for Claude Code that Ryoku Oni runs"
+maintainer="Ryoku <releases@ryoku.dev>"
+license="Apache-2.0"
+homepage="https://github.com/agentclientprotocol/claude-agent-acp"
+distfiles="${homepage}/releases/download/v${version}/claude-agent-acp-linux-x64.tar.gz
+ ${homepage}/raw/v${version}/LICENSE"
+checksum="1548a88e466df76b3db429c3da0cb68fd39148ad55a5e8d857a20ab809076a81
+ 6ed4f049cce59e05197d585bdf8a39980b45d546d6ea718ee344555f3a867c3a"
+nostrip=yes
+provides="claude-agent-acp-${version}_${revision}"
+conflicts="claude-agent-acp>=0"
+
+do_install() {
+	tar -xzf "${XBPS_SRCDISTDIR}/${pkgname}-${version}/claude-agent-acp-linux-x64.tar.gz" claude-agent-acp
+	vinstall claude-agent-acp 755 usr/bin
+	vlicense "${XBPS_SRCDISTDIR}/${pkgname}-${version}/LICENSE"
+}

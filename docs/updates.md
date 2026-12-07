@@ -497,6 +497,12 @@ apps stay `reconcileShippedApps'` lane, so one update never runs two
 transactions over the same names. Best-effort: a box with no mirror or no
 network reports what did not land and the update moves on. `ryoku verify`
 answers the same diff read-only, so two machines can be compared line by line.
+`reconcileOniLayout` moves a box onto Oni's new layout: the ask history leaves
+`shell.json` for `~/.local/state/ryoku/oni/history.json`, the retired
+`oni.screenAssistant` key is dropped, Oni's state folder and request log are
+made private, harnesses whose skill or hook still calls `ryoku-oni` are
+refreshed through `ryoni harness refresh` while Oni is on, and the
+`ryoku-oni` binaries a checkout deploy left in `~/.local/bin` are removed.
 
 ## More than one compositor
 

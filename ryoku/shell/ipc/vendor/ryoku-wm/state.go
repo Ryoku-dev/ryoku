@@ -95,12 +95,16 @@ type Window struct {
 	FocusOrder int  `json:"focusOrder"`
 	Floating   bool `json:"floating,omitempty"`
 	// Global logical geometry. Providers with CapWindowGeometry publish it for
-	// every window; a provider may still publish it for floating windows so
-	// native move/resize can be persisted without claiming general geometry.
-	X      int `json:"x,omitempty"`
-	Y      int `json:"y,omitempty"`
-	Width  int `json:"width,omitempty"`
-	Height int `json:"height,omitempty"`
+	// every window; a provider without it may still publish it for the windows
+	// whose place the compositor reports (floating ones, so native move/resize
+	// can be persisted, or tiled ones on screen) without claiming general
+	// geometry. Placed says X and Y are this window's place, which a zero
+	// position alone cannot tell from no position.
+	X      int  `json:"x,omitempty"`
+	Y      int  `json:"y,omitempty"`
+	Width  int  `json:"width,omitempty"`
+	Height int  `json:"height,omitempty"`
+	Placed bool `json:"placed,omitempty"`
 }
 
 // Frame is one line of watch output. Exactly one payload field is set, so a full

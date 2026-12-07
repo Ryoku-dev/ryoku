@@ -13,9 +13,10 @@ import (
 //
 // The absences are niri's design, not gaps to fill later:
 //
-// CapWindowGeometry: tiled windows still have no on-screen position, so the
-// shell cannot draw a general overview. Floating windows do report position and
-// size for persistence, while CapNativeOverview supplies the general overview.
+// CapWindowGeometry: niri (26.04) reports no on-screen position for tiled
+// windows, so the shell cannot draw a general overview. Floating windows do
+// report position and size, and a tiled window niri places is reported too
+// (Window.Placed); CapNativeOverview supplies the general overview.
 //
 // CapWorkspaceFullscreenState: niri's IPC windows carry no fullscreen field.
 // The shell instead enriches the active workspace from the matching

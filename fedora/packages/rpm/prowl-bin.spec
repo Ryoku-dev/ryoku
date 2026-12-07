@@ -29,5 +29,5 @@ install -Dm644 %{SOURCE1} %{buildroot}%{_licensedir}/%{name}/LICENSE
 %{_bindir}/prowl
 
 %changelog
-* Thu Dec 04 2026 Ryoku <releases@ryoku.dev> - 0.17.3-1
+* Fri Dec 04 2026 Ryoku <releases@ryoku.dev> - 0.17.3-1
 - Initial repackaging of the upstream prowl release binary for Ryoku Oni.

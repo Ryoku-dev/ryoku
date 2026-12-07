@@ -1,0 +1,74 @@
+{
+  "deltas": [
+    {
+      "Text": "",
+      "Reasoning": "**Planning**\n\nThe user",
+      "Signature": "",
+      "ToolStart": null,
+      "ToolArgs": null,
+      "ToolCalls": null,
+      "Raw": null
+    },
+    {
+      "Text": "",
+      "Reasoning": " wants a greeting.",
+      "Signature": "",
+      "ToolStart": null,
+      "ToolArgs": null,
+      "ToolCalls": null,
+      "Raw": null
+    },
+    {
+      "Text": "",
+      "Reasoning": "\n\nKeep it short.",
+      "Signature": "",
+      "ToolStart": null,
+      "ToolArgs": null,
+      "ToolCalls": null,
+      "Raw": null
+    },
+    {
+      "Text": "",
+      "Reasoning": "",
+      "Signature": "rs_68af01@gAAAAABo_sealed_blob_1",
+      "ToolStart": null,
+      "ToolArgs": null,
+      "ToolCalls": null,
+      "Raw": null
+    },
+    {
+      "Text": "Hello",
+      "Reasoning": "",
+      "Signature": "",
+      "ToolStart": null,
+      "ToolArgs": null,
+      "ToolCalls": null,
+      "Raw": null
+    },
+    {
+      "Text": " there!",
+      "Reasoning": "",
+      "Signature": "",
+      "ToolStart": null,
+      "ToolArgs": null,
+      "ToolCalls": null,
+      "Raw": null
+    }
+  ],
+  "final": {
+    "Model": "gpt-5.5-2026-04-01",
+    "Provider": "",
+    "Finish": "stop",
+    "Usage": {
+      "Input": 1520,
+      "Output": 96,
+      "CacheRead": 1280,
+      "CacheWrite": 0,
+      "Reasoning": 64,
+      "Estimated": false
+    },
+    "Attempts": 0,
+    "Context": 0,
+    "Reason": ""
+  }
+}

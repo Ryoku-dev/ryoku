@@ -79,7 +79,7 @@ the rest:
   computer is linked), and the account and online-card terms are accepted on
   the website. Without either it reads Needs Creator, since a link only shows
   the card live while Creator is active. Unlink asks first.
-- **Ryoku Ember**: one subscription for Creator and Oni System. Settings shows
+- **Ryoku Ember**: one subscription that includes Creator. Settings shows
   its status and usage; manage the subscription at `https://ai.ryoku.dev`.
 
 Settings signs in to Ryoku's own account service, `https://ai.ryoku.dev`;
@@ -131,23 +131,10 @@ authorize a public launch or live billing
 
 ## Oni and agent harnesses
 
-Oni connects supported agent harnesses to Ryoku tools and local knowledge.
-Each harness keeps its own model, provider and credentials. In Settings, enable
-Oni and connect the harnesses you want to use.
-
-The master switch defaults to off. Turning it off rejects new requests, cancels
-active work and stops the on-demand daemon. The existing full-access setting
-applies to the Alt+Space machine assistant, not the harness's permissions.
-
-`ryoku-oni harness list` shows available harnesses; `connect <id>` and
-`disconnect <id>` manage their Ryoku integration. `ryoku-oni tool` offers
-bounded system operations, while `ryoku-oni context` reads a JSON object with a
-`text` field and returns relevant knowledge and a classification.
-
-Context requests require an eligible Ryoku Ember subscription and current
-Account terms. The relevant text is sent through Ryoku Account for
-classification and, when available, semantic search. Requests count toward the
-period usage limit; the harness uses its own model to answer.
+Desktop > Oni System has two rows: the Oni switch (`oni.on`, off by default;
+off stops Oni and leaves nothing of it running) and Open Ryoni, which runs
+`ryoni app overview`. Harnesses, models, the Gate, Kura, approvals and the log
+are all set up in Ryoni's Oni area. See [oni.md](oni.md).
 
 ## How it opens
 
@@ -369,7 +356,8 @@ with no slab:
   figure small beside the name, under the top bar.
 - **Depth.** On a roomy Home the plate answers the pointer in three planes:
   the figure turns toward it in perspective on its own foot (up to 9° and
-  5°, following it through `components/Chase.qml`, which closes 90% of a move
+  5°, following it through Lithic's `Chase`
+  (`docs/lithic/library/qml/Lithic/Chase.qml`), which closes 90% of a move
   in about 80 ms and never overshoots) and
   catches the accent on the edges that face it (`shaders/rim.frag`), the
   carved word drifts the other way behind it, and the column moves a little
@@ -385,7 +373,7 @@ with no slab:
   whose first segment is the sun (`components/TickRuler.qml`).
 - **Its entrance.** As Home opens, the column's groups rise in turn, the
   carved word stamps in and the readings count up, each once
-  (`components/Reveal.qml`); nothing moves after, and reduced motion plays
+  (Lithic's `Reveal`, `docs/lithic/library/qml/Lithic/Reveal.qml`); nothing moves after, and reduced motion plays
   none of it. This is the cover pattern of `docs/lithic/layout.md`.
 - **What waits.** With nothing waiting, one claim line says Ryoku is up to
   date and which release it is. An update that is ready, the Attention items

@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
 )
@@ -487,6 +488,45 @@ func TestRyoportAndRyotunesBuiltinWindowRules(t *testing.T) {
 	}
 	if strings.Contains(out, "ryotunes") {
 		t.Errorf("Ryotunes must choose its own floating or tiled mode\n%s", out)
+	}
+}
+
+// The Oni app tiles at the width it asks for and its passphrase prompt floats
+// focused at its own size. niri matches app-id as a search, so each id must be
+// claimed by exactly its own builtin rule: an unanchored app pattern would also
+// tile the prompt.
+func TestOniBuiltinWindowRules(t *testing.T) {
+	out := string(genSettings(defaultStore()))
+	app := "window-rule {\n" +
+		"    match app-id=\"^dev\\\\.ryoku\\\\.oni$\"\n" +
+		"    open-floating false\n" +
+		"    default-column-width {}\n" +
+		"}\n"
+	prompt := "window-rule {\n" +
+		"    match app-id=\"^dev\\\\.ryoku\\\\.oni\\\\.prompt$\"\n" +
+		"    open-floating true\n" +
+		"    open-focused true\n" +
+		"    default-column-width {}\n" +
+		"}\n"
+	if !strings.Contains(out, app) {
+		t.Errorf("the Oni app must open as an ordinary tiled window at its own width\n%s", out)
+	}
+	if !strings.Contains(out, prompt) {
+		t.Errorf("the Oni prompt must open floating and focused at its own size\n%s", out)
+	}
+	for id, want := range map[string]string{
+		"dev.ryoku.oni":        `^dev\.ryoku\.oni$`,
+		"dev.ryoku.oni.prompt": `^dev\.ryoku\.oni\.prompt$`,
+	} {
+		var got []string
+		for _, r := range builtinWindowRules {
+			if r.class != "" && regexp.MustCompile(r.class).MatchString(id) {
+				got = append(got, r.class)
+			}
+		}
+		if len(got) != 1 || got[0] != want {
+			t.Errorf("%s is matched by builtin rules %q, want only %q", id, got, want)
+		}
 	}
 }
 

@@ -1,6 +1,12 @@
 # Changelog: ryoku/hub/
 
 ## Unreleased
+### Added
+- **Credits for what Oni's desktop tools, browser use and local models build
+  on.** About > Credits lists Orca, typesafe-computer-use, agent-browser,
+  Obscura (the light browser engine that ships with Ryoku), llama.cpp and the
+  Julia-1 and Laya models
+  (`quickshell/schema/about.js`, `../../NOTICE`).
 ### Changed
 - **Live cards move to cards.ryoku.dev.** Everyone's live cards, the binder's
   checks, Creator designs, submissions and reviews now go to Ryoku's card
@@ -12,8 +18,15 @@
 - **Hyakki is not a Settings page.** Apps no longer installs, turns on or
   removes it, and a finished update no longer offers to open it.
 ### Added
-- **Oni System has its own settings.** Turn it on or off, choose command
-  permissions and see Ember usage in Settings.
+- **Oni System is one switch and an Open Ryoni row.** Harnesses, models, the
+  Gate, Kura, approvals and the log moved into the Oni area of the Ryoni app,
+  and the row opens it with `ryoni app overview` (`schema/oni-system.js`).
+- **About credits the work inside Ryoni.** Prowl, Hermes Agent, OpenClaw,
+  Hindsight, PicoClaw, Engram, OpenAI Codex, Letta, Paperclip, Superpowers,
+  OpenSpec, Spec Kit, the Elephant-Goldfish Model, Harper, SCOWL, foldhash,
+  write-good, retext-equality and blocklint, textstat and proselint each have
+  a row, and the full notices are in `../../NOTICE` and the app's
+  `THIRD-PARTY-NOTICES` (`quickshell/schema/about.js`).
 - **Settings moves the new Lithic way.** Dialogs grow out of the button that
   opened them and close back into it, menus unfold from their control, notices
   swell in, and the sidebar's mark glides between pages like liquid.

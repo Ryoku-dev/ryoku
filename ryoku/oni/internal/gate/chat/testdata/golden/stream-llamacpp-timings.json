@@ -1,0 +1,47 @@
+{
+  "deltas": [
+    {
+      "Text": "",
+      "Reasoning": "short",
+      "Signature": "",
+      "ToolStart": null,
+      "ToolArgs": null,
+      "ToolCalls": null,
+      "Raw": null
+    },
+    {
+      "Text": "Hel",
+      "Reasoning": "",
+      "Signature": "",
+      "ToolStart": null,
+      "ToolArgs": null,
+      "ToolCalls": null,
+      "Raw": null
+    },
+    {
+      "Text": "lo",
+      "Reasoning": "",
+      "Signature": "",
+      "ToolStart": null,
+      "ToolArgs": null,
+      "ToolCalls": null,
+      "Raw": null
+    }
+  ],
+  "final": {
+    "Model": "qwen3-4b",
+    "Provider": "",
+    "Finish": "length",
+    "Usage": {
+      "Input": 120,
+      "Output": 3,
+      "CacheRead": 100,
+      "CacheWrite": 0,
+      "Reasoning": 0,
+      "Estimated": false
+    },
+    "Attempts": 0,
+    "Context": 0,
+    "Reason": ""
+  }
+}

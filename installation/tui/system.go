@@ -1315,6 +1315,9 @@ func (m model) installEnvChecked() ([]string, error) {
 	if downloads := plan.SelectedDownloads(selected); len(downloads) > 0 {
 		env = append(env, "RYOKU_OPTIONAL_DOWNLOADS="+strings.Join(downloads, ","))
 	}
+	if firstLogin := plan.SelectedFirstLogin(selected); len(firstLogin) > 0 {
+		env = append(env, "RYOKU_FIRST_LOGIN="+strings.Join(firstLogin, ","))
+	}
 	drop := plan.DropComponentPackages(selected)
 	drop = append(drop, installerplan.DropPackages(br, sh)...)
 	drop = append(drop, installerplan.DropPackagesFor(installerplan.FileManager, fm)...)

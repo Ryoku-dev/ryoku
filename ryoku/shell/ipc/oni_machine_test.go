@@ -110,95 +110,65 @@ func TestOniMachineRejectsInvalidQuestion(t *testing.T) {
 	}
 }
 
-func TestOniMachineRequiresVisibleCommandApproval(t *testing.T) {
+func TestOniMachineShowsLinkApprovals(t *testing.T) {
 	started := make(chan struct{})
 	m := &oniMachine{run: func(ctx context.Context, _ json.RawMessage) (json.RawMessage, error) {
 		close(started)
 		<-ctx.Done()
 		return nil, ctx.Err()
 	}}
-	m.configure(true)
-	if err := m.authorize([]string{"/bin/echo", "before"}); err == nil {
-		t.Fatal("approved without an active assistant")
-	}
-	if err := m.start("Run the requested command"); err != nil {
-		t.Fatal(err)
-	}
-	<-started
-	result := make(chan error, 1)
-	go func() { result <- m.authorize([]string{"/bin/echo", "hello\nworld"}) }()
-	frame := machineState(t, m, "approval")
-	if frame.Command != `"/bin/echo" "hello\nworld"` {
-		t.Fatalf("command is not fully visible and escaped: %q", frame.Command)
-	}
-	select {
-	case err := <-result:
-		t.Fatalf("returned before user approval: %v", err)
-	default:
-	}
-	if err := m.approve(frame.ID + 1); err == nil {
-		t.Fatal("accepted an unrelated approval")
-	}
-	if err := m.approve(frame.ID); err != nil {
-		t.Fatal(err)
-	}
-	if err := <-result; err != nil {
-		t.Fatalf("approved command denied: %v", err)
-	}
-	if err := m.approve(frame.ID); err == nil {
-		t.Fatal("replayed approval")
-	}
-	go func() { result <- m.authorize([]string{"/bin/echo", "second"}) }()
-	second := machineState(t, m, "approval")
-	if second.ID == frame.ID {
-		t.Fatal("reused approval ID")
-	}
-	m.cancel()
-	if err := <-result; err == nil {
-		t.Fatal("allowed a cancelled command")
-	}
-	if err := m.approve(second.ID); err == nil {
-		t.Fatal("approved a cancelled command")
-	}
-}
-
-func TestOniMachineApprovalThroughBus(t *testing.T) {
-	started := make(chan struct{})
-	m := &oniMachine{run: func(ctx context.Context, _ json.RawMessage) (json.RawMessage, error) {
-		close(started)
-		<-ctx.Done()
-		return nil, ctx.Err()
-	}}
-	d := &daemon{oni: &oniService{enabled: true}, oniMachine: m}
-	d.startOni()
 	m.configure(true)
 	defer m.cancel()
-	if err := m.start("Inspect disk"); err != nil {
+	board := newOniApprovals(&daemon{}, m)
+	link, onid, reader := oniTestLink(t, board, nil, nil)
+	before := strings.Repeat("0", 32)
+	oniSendLine(t, onid, oniApprovalLine(before, time.Now().Add(time.Minute).Unix(), "once", "deny"))
+	oniWait(t, func() bool { return len(oniPendingIDs(t, board)) == 1 })
+	if err := m.start("Free some disk space"); err != nil {
 		t.Fatal(err)
 	}
 	<-started
-	requester := shellHello(t, d)
-	user := shellHello(t, d)
-	requester.send(map[string]any{
-		"op": "call", "id": 1, "method": "oni.machine.authorize",
-		"args": map[string]any{"argv": []string{"/usr/bin/du", "-sh", "/home"}},
-	})
+	if frame := machineState(t, m, "thinking"); frame.Approval != "" {
+		t.Fatalf("an approval from before the run took the bar: %+v", frame)
+	}
+
+	first := strings.Repeat("a", 32)
+	oniSendLine(t, onid, oniApprovalLine(first, time.Now().Add(time.Minute).Unix(), "once", "deny"))
 	frame := machineState(t, m, "approval")
-	if frame.Command != `"/usr/bin/du" "-sh" "/home"` {
-		t.Fatalf("command: %q", frame.Command)
+	if frame.Approval != first || frame.Text != "Run a command" || frame.Command != "du -sh /home" || strings.Join(frame.Options, ",") != "once,deny" {
+		t.Fatalf("approval frame: %+v", frame)
 	}
-	user.send(map[string]any{
-		"op": "call", "id": 2, "method": "oni.machine.approve",
-		"args": map[string]any{"id": frame.ID},
+	if err := board.answer(first, "always"); err == nil {
+		t.Fatal("accepted a verdict the approval did not offer")
+	}
+	if err := board.answer(first, "once"); err != nil {
+		t.Fatal(err)
+	}
+	if line := oniReadLine(t, onid, reader); line != `{"t":"answer","id":"`+first+`","verdict":"once"}` {
+		t.Fatalf("onid heard %s", line)
+	}
+	machineState(t, m, "thinking")
+	if err := board.answer(first, "once"); err == nil {
+		t.Fatal("answered the same approval twice")
+	}
+
+	second := strings.Repeat("b", 32)
+	oniSendLine(t, onid, oniApprovalLine(second, time.Now().Add(time.Minute).Unix(), "once"))
+	if frame := machineState(t, m, "approval"); frame.Approval != second {
+		t.Fatalf("second approval: %+v", frame)
+	}
+	oniSendLine(t, onid, `{"t":"approval.end","id":"`+second+`"}`)
+	machineState(t, m, "thinking")
+
+	third := strings.Repeat("c", 32)
+	oniSendLine(t, onid, oniApprovalLine(third, time.Now().Unix()+2, "once"))
+	if frame := machineState(t, m, "approval"); frame.Approval != third {
+		t.Fatalf("third approval: %+v", frame)
+	}
+	oniWait(t, func() bool {
+		m.mu.Lock()
+		defer m.mu.Unlock()
+		return m.frame.State == "thinking"
 	})
-	if reply := user.next(); reply.Op != "reply" || !reply.OK {
-		t.Fatalf("approval reply: %+v", reply)
-	}
-	reply := requester.next()
-	var result struct {
-		Allowed bool `json:"allowed"`
-	}
-	if reply.Op != "reply" || !reply.OK || json.Unmarshal(reply.Result, &result) != nil || !result.Allowed {
-		t.Fatalf("authorization reply: %+v", reply)
-	}
+	link.close()
 }

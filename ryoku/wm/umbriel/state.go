@@ -151,6 +151,8 @@ func windowsOf(s uState) []wm.Window {
 			ID: w.ID, AppID: w.AppID, Title: w.Title, Workspace: w.Workspace,
 			Output: w.Output, Pid: w.Pid, X: w.X, Y: w.Y, Width: w.W, Height: w.H,
 			Floating: w.Floating, FocusOrder: order,
+			// Umbriel reports every window's place; one without a size has none.
+			Placed: w.W > 0 && w.H > 0,
 		})
 	}
 	return out

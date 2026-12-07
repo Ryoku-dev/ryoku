@@ -323,3 +323,118 @@ Oni's keyboard helper also uses the virtual keyboard protocol in
 ryoku/dictation/proto/virtual-keyboard-unstable-v1.xml, released under the MIT
 License by Kristian Høgsberg, Intel, Collabora and Purism. Its license ships
 with ryoku-shell.
+
+onid, built from ryoku/oni, links bbolt (go.etcd.io/bbolt), Copyright (c)
+2013 Ben Johnson, released under the MIT License, and the Go project's
+golang.org/x/crypto and golang.org/x/sys, Copyright The Go Authors, released
+under the BSD 3-Clause License with the Go project's patent grant; ryoni links
+golang.org/x/sys only.
+Their license texts are in ryoku/oni/vendor/ and ship with ryoku-shell. These
+licenses are compatible with Ryoku's GPL-3 distribution.
+
+The Ryoni app (ryoni-app, built from ryoku/oni/app) is built on Gio
+(https://gioui.org) and gioui.org/shader by Elias Naur and the Gio authors,
+released under the Unlicense or the MIT License. It links go-text/typesetting
+(https://github.com/go-text/typesetting), released under the Unlicense or the
+BSD 3-Clause License, whose HarfBuzz port is released under the MIT License;
+godbus/dbus (https://github.com/godbus/dbus), Copyright (c) 2013 Georg Reinke
+and Google, released under the BSD 2-Clause License; and golang.org/x/exp/shiny,
+golang.org/x/image, golang.org/x/net, golang.org/x/sys and golang.org/x/text,
+Copyright The Go Authors, released under the BSD 3-Clause License, with the
+Material Design icons in golang.org/x/exp/shiny under the Apache License 2.0
+and the Go fonts by Bigelow & Holmes in golang.org/x/image under the same
+BSD-style license as the Go project. It embeds the Lithic type and icons
+described above. The license texts are in
+ryoku/oni/app/vendor/ and ship with ryoku-shell. These licenses are
+compatible with Ryoku's GPL-3 distribution.
+
+The Ryoni app also carries work from other projects. Each is under a license
+compatible with Ryoku's GPL-3 distribution, and the license texts and
+copyright lines ship with ryoku-shell as
+/usr/share/licenses/ryoku-shell/ryoni-app/THIRD-PARTY-NOTICES (source:
+ryoku/oni/app/packaging/) and LICENSE.apache-2.0. Each one's paragraph in that
+file names the Ryoku paths and says what Ryoku changed.
+
+Prowl by neur0map (https://github.com/neur0map/prowl), MIT. The provider ids,
+tiers and model entries in the app's protocol types and preview data follow
+Prowl's provider catalogue. The app's Knowledge page drives the prowl program,
+which ryoku-shell depends on and which has its own package.
+
+Oni drives four more programs that ryoku-shell depends on and that each have
+their own package, repackaged unmodified from the upstream release: Obscura by
+h4ckf0r0day (https://github.com/h4ckf0r0day/obscura, Apache-2.0), agent-browser
+by Vercel (https://github.com/vercel-labs/agent-browser, Apache-2.0),
+claude-agent-acp (https://github.com/agentclientprotocol/claude-agent-acp,
+Apache-2.0) and codex-acp (https://github.com/agentclientprotocol/codex-acp,
+Apache-2.0, with its bundled MIT, ISC and BSD-3-Clause libraries). Each package
+ships its upstream license text.
+
+Memory (ryoku/oni/app/internal/memory/scan and render) is adapted from Hermes
+Agent by Nous Research (https://github.com/NousResearch/hermes-agent, MIT) at
+commit fe664929, OpenClaw by the OpenClaw Foundation
+(https://github.com/openclaw/openclaw, MIT) at 3978ab10, Hindsight by Vectorize
+AI (https://github.com/vectorize-io/hindsight, MIT) at 7cec128b, PicoClaw by the
+PicoClaw contributors (https://github.com/sipeed/picoclaw, MIT) at bbf6893c,
+Engram by Alan Buscaglia (https://github.com/Gentleman-Programming/engram, MIT)
+at a5d4fa7b, OpenAI Codex (https://github.com/openai/codex, Apache-2.0) at
+b75ec48a and Letta by the Letta authors (https://github.com/letta-ai/letta,
+Apache-2.0) at 56ba9c25. The files are modified versions: the threat patterns
+are rewritten for RE2, the fence uses Ryoni's own tags, budgets count
+characters instead of tokens and the wording is Ryoni's.
+
+The app's preview data (ryoku/oni/app/internal/app/demo/skills.go) quotes, cut
+short and otherwise unchanged, skills from Superpowers by Jesse Vincent
+(https://github.com/obra/superpowers, MIT) at 22f0b463, OpenSpec by the
+OpenSpec contributors (https://github.com/Fission-AI/OpenSpec, MIT) at
+d12c2817, Spec Kit by GitHub (https://github.com/github/spec-kit, MIT) at
+979b0a3c and the Elephant-Goldfish Model by Google
+(https://github.com/google/elephant-goldfish-model, Apache-2.0) at 84145300.
+
+The provider logos (ryoku/oni/app/internal/app/look/logos/) are masks rendered
+from the mono SVGs of lobe-icons by LobeHub (https://github.com/lobehub/lobe-icons,
+MIT) at commit ea434b96, with the upstream LICENSE beside them. They are
+modified versions: each mark is a 96 pixel coverage mask drawn in the app's own
+ink. The marks belong to their owners and name each provider only.
+
+The writing checks (ryoku/oni/app/internal/writing) adapt selected terms from
+write-good by Brian Ford, weasel-words by Brian Ford and too-wordy by Matt Blair
+(MIT), retext-equality by Titus Wormer and blocklint by Troy Comi (MIT) and
+proselint by Jordan Suchow, Michael Pacer and Lara A. Ross (BSD-3-Clause), as
+curated Go data, and use the Flesch and Flesch-Kincaid formulas as documented
+by textstat by Shivam Bansal (https://github.com/textstat/textstat, MIT).
+
+The grammar checker (ryoku/oni/app/internal/grammar) is a Go port of Harper
+3.2.0 by Automattic and the Harper contributors
+(https://github.com/Automattic/harper, Apache-2.0), pinned at commit
+ea9ab1b8f95be99a5d4040c53be92a6c2ad7f7f3. Its word list is Harper's, which
+began as the SCOWL-derived en_US Hunspell dictionary 2020.12.07 by Kevin
+Atkinson and contributors; the dictionary's own notice, with the SCOWL, VarCon,
+WordNet and Ispell terms, is kept verbatim in THIRD-PARTY-NOTICES. The word
+hash in grammar/dict/word_id.go is a Go version of foldhash 0.2.0 by Orson
+Peters (https://github.com/orlp/foldhash, Zlib).
+
+Oni's desktop tools (ryoku/oni/internal/system/tools, including
+atspi/onid_atspi.py) are modified versions of parts of Orca by Stably AI
+(https://github.com/stablyai/orca, release 1.4.291, MIT, Copyright (c) 2026
+Lovecast Inc.): the accessibility tree rendering and noise control, element
+signatures, secure-field redaction, the password-manager blocklist, the
+snapshot store and tree diff, the error codes and recovery steps, the key
+chord grammar and blocked system shortcuts, wait, text insertion with
+readback and bounded window pictures. They are rewritten in Go and Python for
+AT-SPI, Wayland and the window-manager seam, add absolute pointer input, numbered
+marks and Oni's own approvals, and leave out Orca's Electron and macOS parts.
+The license text ships in THIRD-PARTY-NOTICES with ryoku-shell.
+
+The typed plans of `ryoni tool plan` (ryoku/oni/internal/system/tools/plan.go)
+follow the closed step set and stall rule of typesafe-computer-use by Aaron
+Levin (https://github.com/awlevin/typesafe-computer-use, MIT, Copyright (c)
+2026 Aaron Levin), as one plan checked and approved before anything runs. No
+code is copied; the license text is in THIRD-PARTY-NOTICES.
+
+Oni's browser use downloads, only when the person asks, agent-browser 0.45.0 by
+Vercel Labs (https://github.com/vercel-labs/agent-browser, Apache-2.0) and Chrome
+for Testing by Google. The local decider can download the Julia-1 and Laya GGUF
+models (Apache-2.0, ggml-org's builds on Hugging Face of Julia-1 by
+SupersonicLabs and Laya by Convai Innovations) and runs llama-server from
+llama.cpp (https://github.com/ggml-org/llama.cpp, MIT) when it is installed.
+Ryoku ships none of them; each keeps its own license.

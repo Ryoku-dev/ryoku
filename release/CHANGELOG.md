@@ -1,6 +1,42 @@
 # Release / Packaging Changelog
 
 ## Unreleased
+- **Oni's browsers and chat adapters ship with Ryoku.** `ryoku-shell` now
+  needs `obscura-bin`, `agent-browser-bin`, `claude-agent-acp-bin` and
+  `codex-acp-bin` on every edition, so nothing is downloaded when a person
+  turns browser use or a Claude or Codex chat on. Obscura (a light headless
+  browser with its own engine, driven over stdio) and agent-browser (the
+  command line for full pages in a Chromium-family browser) are the upstream
+  release binaries, pinned by SHA-256. The two adapters are the upstream
+  claude-agent-acp standalone binary, without its second copy of the Claude
+  CLI, and the npm release of codex-acp, a single bundled file that needs
+  Node.js (now installed with the desktop). Both run the Claude Code and Codex
+  CLIs the person already has. Chromium stays optional. pi's adapter is not
+  packaged: it is npm-only with an unbundled dependency tree. The weekly pin
+  refresh now covers these four, and `prowl-bin` gained its missing Fedora
+  checksum file.
+- **`ryoku-shell` ships the licences of what Oni's desktop tools adapt.**
+  `THIRD-PARTY-NOTICES` now carries the MIT licences of Orca and
+  typesafe-computer-use. llama.cpp and the Julia-1 and Laya models are not
+  packaged: Oni downloads or uses them only when the person asks. The browser
+  programs Oni drives (Obscura, the light default, and agent-browser) come
+  with Ryoku as their own packages.
+- **`ryoku-shell` ships Oni and the Ryoni app together.** It builds `onid`
+  and `ryoni` from `ryoku/oni` with `CGO_ENABLED=0`, `ryoni-app` from
+  `ryoku/oni/app` with cgo, and the input helpers `onid-pointer` and
+  `onid-keyboard` beside them, all from their committed `vendor/` trees. It
+  installs the five in `/usr/bin`, the launcher entry `dev.ryoku.oni.desktop`
+  (now named Ryoni) and its icon, the licences of Gio, go-text, godbus,
+  golang.org/x, bbolt, the Material symbols, Geologica and Martian Mono, and
+  the notices for the memory, skill, writing-check, grammar and dictionary
+  work the app carries (`THIRD-PARTY-NOTICES` and `LICENSE.apache-2.0` under
+  `/usr/share/licenses/ryoku-shell/ryoni-app/`). `ryoku-desktop` no longer
+  ships the app. `ryoku-shell` now also needs the X11, EGL and Vulkan
+  libraries on every edition, and `bubblewrap` and `prowl-bin` for the Shield
+  and the code index. A prebuilt `ryoni-app` is still taken from
+  `RYOKU_PREBUILT_DIR`.
+- **The RyoStore market no longer lists Rashin.** Ryoni comes with Ryoku, so
+  the Nix market drops its Rashin package, installer and launcher.
 - **The Umbriel desktop variant is packaged again.** The withdrawn
   `ryoku-desktop-umbriel` recipe returns, providing `ryoku-desktop-compositor`
   and shipping the `ryoku-wm-umbriel` provider, the `ryoku/umbriel` config

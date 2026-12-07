@@ -79,7 +79,7 @@ The rule is [styles.md](styles.md).
 - [ ] Shine is restrained: any foil is smooth, never dotted; dither belongs
       to plates and art, not to shine.
 - [ ] The logo is the current mark (`ryoku/assets/brand/logo-mark-v2.png`,
-      drawn by `components/RyokuMark.qml`), never the old one.
+      drawn by `RyokuMark`, `library/qml/Lithic/RyokuMark.qml`), never the old one.
 
 ## Type
 

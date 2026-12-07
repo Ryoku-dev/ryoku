@@ -347,6 +347,7 @@ func reconcilers() []reconciler {
 		{i18n.T("shipped app packages"), reconcileShippedApps},
 		{i18n.T("kernel header packages"), reconcileKernelHeaders},
 		{i18n.T("Hyakki and Rashin leftovers"), reconcileRetiredHyakki},
+		{i18n.T("Oni's new layout"), reconcileOniLayout},
 		{i18n.T("retired app packages"), reconcileRetiredApps},
 		{i18n.T("retired MJW widgets"), reconcileRetiredMjw},
 		{i18n.T("retired compositor"), reconcileRetiredCompositor},

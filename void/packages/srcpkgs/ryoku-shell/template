@@ -5,13 +5,15 @@ revision=1
 archs="x86_64"
 short_desc="Ryoku shell IPC daemon: supervises the Quickshell desktop"
 maintainer="Ryoku <releases@ryoku.dev>"
-license="GPL-3.0-or-later, MIT"
+license="GPL-3.0-or-later, MIT, BSD-3-Clause, BSD-2-Clause, Apache-2.0, OFL-1.1, Zlib"
 homepage="https://ryoku.dev"
 hostmakedepends="go pkg-config wayland-devel wayland-protocols"
-makedepends="wayland-devel libxkbcommon-devel ffmpeg6-devel"
-depends="quickshell ffmpeg6 wayland libxkbcommon jq python3 python3-gobject at-spi2-core uv socat gum qrencode upower
+makedepends="wayland-devel libxkbcommon-devel ffmpeg6-devel libX11-devel libxcb-devel libXcursor-devel libXfixes-devel
+ libglvnd-devel Vulkan-Headers"
+depends="quickshell ffmpeg6 wayland libxkbcommon libX11 libxcb libXcursor libXfixes libglvnd vulkan-loader jq python3 python3-gobject at-spi2-core uv socat gum qrencode upower
  brightnessctl ddcutil wtype grim wl-clipboard zenity power-profiles-daemon
- NetworkManager curl libnotify inotify-tools easyeffects lsp-plugins-lv2 calf yt-dlp prowl-bin"
+ NetworkManager curl libnotify inotify-tools easyeffects lsp-plugins-lv2 calf yt-dlp
+ bubblewrap libsecret prowl-bin obscura-bin agent-browser-bin claude-agent-acp-bin codex-acp-bin"
 distfiles="https://repo.ryoku.dev/sources/ryoku-${version}.tar.gz"
 checksum=SKIP
 wrksrc="ryoku-${version}"

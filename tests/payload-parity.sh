@@ -41,9 +41,11 @@ prepare_prebuilt() {
       ;;
     ryoku-shell)
       fake_binary "$dir/ryoku-shell"
-      fake_binary "$dir/ryoku-oni"
-      fake_binary "$dir/ryoku-oni-pointer"
-      fake_binary "$dir/ryoku-oni-keyboard"
+      fake_binary "$dir/onid"
+      fake_binary "$dir/ryoni"
+      fake_binary "$dir/ryoni-app"
+      fake_binary "$dir/onid-pointer"
+      fake_binary "$dir/onid-keyboard"
       fake_binary "$dir/ryoku-livewall"
       fake_binary "$dir/ryoget"
       fake_binary "$dir/ryoseek"
@@ -395,6 +397,29 @@ for pkg in "${packages[@]}"; do
     [[ -x $adapter ]] || fail "ryoku-shell Arch package is missing the terminal role adapter"
     cmp -s "$root/ryoku/shell/scripts/ryoku-terminal" "$adapter" \
       || fail "ryoku-shell Arch package has a different terminal role adapter"
+    for edition in arch void fedora fedora-spec; do
+      staged="$work/staged/$pkg-$edition"
+      for program in onid ryoni ryoni-app onid-pointer onid-keyboard; do
+        [[ -x $staged/usr/bin/$program ]] || fail "ryoku-shell $edition package is missing $program"
+      done
+      cmp -s "$root/ryoku/oni/app/packaging/dev.ryoku.oni.desktop" "$staged/usr/share/applications/dev.ryoku.oni.desktop" \
+        || fail "ryoku-shell $edition package is missing the Ryoni launcher entry"
+      [[ -f $staged/usr/share/icons/hicolor/scalable/apps/dev.ryoku.oni.svg ]] \
+        || fail "ryoku-shell $edition package is missing the Ryoni icon"
+      [[ -f $staged/usr/share/licenses/ryoku-shell/ryoni-app/gioui.org/LICENSE ]] \
+        || fail "ryoku-shell $edition package is missing the Ryoni app's licence texts"
+      cmp -s "$root/ryoku/oni/app/packaging/THIRD-PARTY-NOTICES" "$staged/usr/share/licenses/ryoku-shell/ryoni-app/THIRD-PARTY-NOTICES" \
+        || fail "ryoku-shell $edition package is missing the Ryoni third-party notices"
+      cmp -s "$root/ryoku/oni/packaging/oni-retire-users" "$staged/usr/lib/ryoku/oni-retire-users" \
+        || fail "ryoku-shell $edition package is missing the Oni removal helper"
+    done
+    grep -q '^pre_remove()' "$root/release/packages/ryoku-shell/ryoku-shell.install" \
+      && grep -qxF 'install="$pkgname.install"' "$root/release/packages/ryoku-shell/PKGBUILD" \
+      || fail "ryoku-shell Arch package does not run the Oni removal helper on removal"
+    grep -qF '[ "$1" -eq 0 ] && [ -x /usr/lib/ryoku/oni-retire-users ]' "$root/fedora/packages/rpm/ryoku-shell.spec" \
+      || fail "ryoku-shell Fedora %preun does not run the Oni removal helper on removal"
+    grep -qF '"${UPDATE:-no}" != yes ] && [ -x /usr/lib/ryoku/oni-retire-users ]' "$root/void/packages/srcpkgs/ryoku-shell/REMOVE" \
+      || fail "ryoku-shell Void REMOVE does not run the Oni removal helper on removal"
   fi
 
   if [[ $pkg == ryoku-desktop ]]; then
@@ -406,6 +431,11 @@ for pkg in "${packages[@]}"; do
       helper="$work/staged/$pkg-$edition/usr/share/xfce4/helpers/ryoku-terminal.desktop"
       cmp -s "$root/ryoku/apps/xfce4/helpers/ryoku-terminal.desktop" "$helper" \
         || fail "ryoku-desktop $edition package is missing the Xfce terminal helper"
+    done
+    for edition in arch void fedora fedora-spec; do
+      staged="$work/staged/$pkg-$edition"
+      [[ ! -e $staged/usr/bin/ryoni-app ]] \
+        || fail "ryoku-desktop $edition package still ships ryoni-app, which belongs to ryoku-shell"
     done
     for edition in arch void fedora fedora-spec; do
       staged="$work/staged/$pkg-$edition"

@@ -14,7 +14,13 @@
 let
   qmlRoot = "lib/qt-6/qml";
 
+  # The shell starts onid by its store path, which the shell's own store path
+  # cannot reach as a neighbour; ryoku-oni needs nothing of the shell.
   shell = import ./ryoku-shell.nix {
+    inherit pkgs src oni;
+  };
+
+  oni = import ./ryoku-oni.nix {
     inherit pkgs src desktopData;
   };
 
@@ -276,6 +282,24 @@ let
     inherit pkgs;
   };
 
+  # The browsers and chat adapters Oni drives; they ship with it, so nothing is
+  # downloaded when a person turns them on.
+  obscura = import ./obscura.nix {
+    inherit pkgs;
+  };
+
+  agentBrowser = import ./agent-browser.nix {
+    inherit pkgs;
+  };
+
+  claudeAgentAcp = import ./claude-agent-acp.nix {
+    inherit pkgs;
+  };
+
+  codexAcp = import ./codex-acp.nix {
+    inherit pkgs;
+  };
+
   bundle = pkgs.symlinkJoin {
     name = "ryoku-desktop-bundle";
 
@@ -288,6 +312,7 @@ let
 
     paths = [
       shell
+      oni
       cli
       hub
       paletteBridge
@@ -300,6 +325,10 @@ let
       ryogami
       skwdPaper
       prowl
+      obscura
+      agentBrowser
+      claudeAgentAcp
+      codexAcp
       ryotunes
       ryomanager
       qmkHid
@@ -319,6 +348,7 @@ in
 
   inherit
     shell
+    oni
     cli
     hub
     paletteBridge
@@ -330,6 +360,10 @@ in
     ryogami
     skwdPaper
     prowl
+    obscura
+    agentBrowser
+    claudeAgentAcp
+    codexAcp
     ryotunes
     ryomanager
     ryotunesUnwrapped
