@@ -620,6 +620,29 @@ func TestDNFInstalledSetTakesEpochOverResetVersion(t *testing.T) {
 	}
 }
 
+func TestDNFInstalledSetReadsFirstProvideLine(t *testing.T) {
+	const version = "0:0.6.10-1.fc44"
+	runner := &fakeRunner{paths: map[string]bool{"dnf5": true}, answer: func(command Command) Result {
+		switch argv(command) {
+		case "sudo dnf5 repoquery -y --available --repo=ryoku --qf %{name}\t%{epoch}:%{version}-%{release}\n":
+			return Result{Output: "gpk\t" + version + "\n"}
+		case "rpm -q --whatprovides --qf %{EPOCHNUM}:%{VERSION}-%{RELEASE}\n gpk":
+			return Result{Output: version + "\n" + version + "\n"}
+		default:
+			return Result{}
+		}
+	}}
+	app, _, _ := testApp(runner, map[string]string{"RYOKU_HOST_PKGMGR": "dnf"})
+	app.cfg.UID = 1000
+	set, skipped, err := app.RepoInstalledSet(false, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !reflect.DeepEqual(set, []string{"gpk-" + version}) || skipped != 0 {
+		t.Fatalf("set = %v, skipped = %d, want gpk updated and nothing held back", set, skipped)
+	}
+}
+
 func TestDNFRepoInstalledSetIncludesUpToDatePackages(t *testing.T) {
 	const version = "0:2.0-1.fc44"
 	runner := &fakeRunner{paths: map[string]bool{"dnf5": true}, answer: func(command Command) Result {
