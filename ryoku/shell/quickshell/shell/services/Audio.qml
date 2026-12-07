@@ -119,8 +119,9 @@ Singleton {
     readonly property var liveLinks: Pipewire.ready ? Pipewire.links.values : []
     readonly property var callApps: ["vesktop", "discord", "webrtc", "teams", "zoom", "slack", "telegram"]
 
-    function playbackSink() {
-        var fallback = "";
+    function playbackSink(defaultSink) {
+        var music = [];
+        var calls = [];
         for (var i = 0; i < root.liveLinks.length; i++) {
             var link = root.liveLinks[i];
             var from = link && link.source;
@@ -128,12 +129,11 @@ Singleton {
             if (!root.isPlayStream(from) || !to || !to.isSink || to.isStream || !root.alive(to))
                 continue;
             var app = ("" + from.name).toLowerCase();
-            if (!root.callApps.some(name => app.indexOf(name) >= 0))
-                return "" + to.name;
-            if (fallback === "")
-                fallback = "" + to.name;
+            var list = root.callApps.some(name => app.indexOf(name) >= 0) ? calls : music;
+            var name = "" + to.name;
+            if (list.indexOf(name) < 0) list.push(name);
         }
-        return fallback;
+        return AudioSink.preferredPlaybackSink(music, calls, defaultSink, root.musicSink);
     }
 
     function syncAudioLists() {
@@ -141,8 +141,8 @@ Singleton {
         root.inputs = root.liveInputs.slice();
         root.streams = root.liveStreams.slice();
         root.captureStreams = root.liveCaptureStreams.slice();
-        const playback = root.playbackSink();
         const currentDefault = root.sink && root.alive(root.sink) ? "" + root.sink.name : "";
+        const playback = root.playbackSink(currentDefault);
         const known = root.nodes.some(n => n && n.isSink && !n.isStream && ("" + n.name) === root.musicSink);
         root.musicSink = AudioSink.chooseMusicSink(
             playback, currentDefault, root.musicSink, root.musicDefaultSink, known);

@@ -1,3 +1,12 @@
+function preferredPlaybackSink(music, calls, defaultSink, previous) {
+    var candidates = music.length ? music : calls;
+    if (candidates.indexOf(defaultSink) >= 0)
+        return defaultSink;
+    if (candidates.indexOf(previous) >= 0)
+        return previous;
+    return candidates[0] || "";
+}
+
 function chooseMusicSink(playbackSink, defaultSink, previousSink, previousDefaultSink, previousKnown) {
     var playback = playbackSink || "";
     var currentDefault = defaultSink || "";
@@ -17,4 +26,4 @@ function chooseMusicSink(playbackSink, defaultSink, previousSink, previousDefaul
 }
 
 if (typeof module !== "undefined" && module && module.exports)
-    module.exports = { chooseMusicSink };
+    module.exports = { chooseMusicSink, preferredPlaybackSink };

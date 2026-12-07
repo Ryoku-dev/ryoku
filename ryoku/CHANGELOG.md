@@ -1,6 +1,7 @@
 # Changelog: ryoku/
 
 ## Unreleased
+- **Music visualisers follow the default output when multiple playback routes exist.** A silent secondary route no longer wins solely because its PipeWire link appears first.
 - **Ryostore installs with its bundled customisations.** Checkout deployments
   keep the executable and content together in the selected user data directory.
 - **The overview keybind works on Umbriel.** The provider sent actions over

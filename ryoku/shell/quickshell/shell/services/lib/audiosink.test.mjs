@@ -1,6 +1,6 @@
 import { createRequire } from "node:module";
 const require = createRequire(import.meta.url);
-const { chooseMusicSink } = require("./audiosink.js");
+const { chooseMusicSink, preferredPlaybackSink } = require("./audiosink.js");
 
 let failed = 0;
 function eq(actual, expected, message) {
@@ -27,6 +27,17 @@ eq(chooseMusicSink("", "", "speakers", "speakers", true), "speakers",
 const duringGap = chooseMusicSink("", "", "speakers", "speakers", true);
 eq(chooseMusicSink("", "headphones", duringGap, "speakers", true), "headphones",
     "a default that appears after a graph gap still retargets the feed");
+
+eq(preferredPlaybackSink(["chat", "game"], [], "game", "chat"), "game",
+    "an idle linked browser on Chat cannot outrank the default Game output");
+eq(preferredPlaybackSink(["filter"], ["chat"], "game", "game"), "filter",
+    "a sole non-default music route still wins over voice calls");
+eq(preferredPlaybackSink(["usb", "hdmi"], [], "missing", "hdmi"), "hdmi",
+    "multiple non-default routes retain a known previous choice");
+eq(preferredPlaybackSink([], ["chat"], "game", ""), "chat",
+    "a call-only graph still has a monitor");
+eq(preferredPlaybackSink([], [], "game", "chat"), "",
+    "an empty graph delegates to existing idle fallback logic");
 
 if (failed > 0) { console.log("\n" + failed + " test(s) FAILED"); process.exit(1); }
 console.log("\nAll tests PASSED");
