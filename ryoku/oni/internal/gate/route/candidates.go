@@ -93,6 +93,9 @@ func (r *Router) candidates(ctx context.Context, req llm.Request, plan Plan) (se
 	var list, blind []candidate
 	var locked, wrongProtocol, strictFound bool
 	strictWhy := ""
+	// nearest is the first model whose provider could answer but which
+	// itself could not, so a refusal can say what stood in the way.
+	nearest := ""
 	for i := range entries {
 		e := &entries[i]
 		strictHere := strictID != "" && strings.HasPrefix(strictID, e.p.ID+"/")
@@ -138,6 +141,9 @@ func (r *Router) candidates(ctx context.Context, req llm.Request, plan Plan) (se
 				if strictModel {
 					strictWhy = why
 				}
+				if nearest == "" {
+					nearest = nameOf(m) + " came nearest, but " + why
+				}
 				continue
 			}
 			if pictures && !m.Vision {
@@ -164,7 +170,7 @@ func (r *Router) candidates(ctx context.Context, req llm.Request, plan Plan) (se
 		list = blind
 	}
 	if len(list) == 0 {
-		return selection{}, r.noCandidate(plan, noCandidate{strictID, strictFound, strictWhy, locked, wrongProtocol, pictures, localOnly, listed})
+		return selection{}, r.noCandidate(plan, noCandidate{strictID, strictFound, strictWhy, locked, wrongProtocol, pictures, localOnly, listed, nearest})
 	}
 	sel := selection{list: list}
 	switch {
@@ -267,6 +273,7 @@ type noCandidate struct {
 	pictures      bool
 	localOnly     bool
 	listed        bool
+	nearest       string
 }
 
 // noCandidate says why nothing can take a request, and what to do.
@@ -285,11 +292,20 @@ func (r *Router) noCandidate(plan Plan, seen noCandidate) error {
 	case seen.pictures:
 		return &llm.NoRoute{Reason: r.noPictureModel(), NoVision: true}
 	case seen.localOnly:
-		return &llm.NoRoute{Reason: "No model on this computer can take this request. Start a model in llama.cpp or Ollama, or allow models that are not local."}
+		return &llm.NoRoute{Reason: "No model on this computer can take this request." + seen.nearestSaid() + " Start a model in llama.cpp or Ollama, or allow models that are not local."}
 	case seen.listed:
-		return &llm.NoRoute{Reason: "None of the models in this route can take this request now. Check in Oni which are resting, turned off or missing a key."}
+		return &llm.NoRoute{Reason: "None of the models in this route can take this request now." + seen.nearestSaid() + " Check in Oni which are resting, turned off or missing a key."}
 	}
-	return &llm.NoRoute{Reason: "No model can take this request now. Add a provider key in Oni, or start a model on this computer."}
+	return &llm.NoRoute{Reason: "No model can take this request now." + seen.nearestSaid() + " Add a provider key in Oni, or start a model on this computer."}
+}
+
+// nearestSaid is the sentence naming what kept the nearest model out, empty
+// when no model came close.
+func (seen noCandidate) nearestSaid() string {
+	if seen.nearest == "" {
+		return ""
+	}
+	return " " + seen.nearest + "."
 }
 
 func protocolName(k proto.Kind) string {

@@ -268,6 +268,24 @@ func TestLocalOnlyNeverReachesAHostedModel(t *testing.T) {
 	}
 }
 
+// A refusal names what kept the nearest model out, so a harness whose
+// prompt outgrows a small window is told so instead of only "no model".
+func TestARefusalSaysWhatKeptTheNearestModelOut(t *testing.T) {
+	small := newUpstream(t, says("small"))
+	p := free("small", small.URL, 100)
+	p.Models[0].Context = 64
+	r, _ := newRouter(t, setup{providers: []catalog.Provider{p}})
+	long := llm.Request{Messages: []llm.Message{{Role: llm.RoleUser, Content: strings.Repeat("words that fill a window ", 200)}}}
+	_, err := r.Stream(context.Background(), long, Plan{})
+	var refused *llm.NoRoute
+	if !errors.As(err, &refused) || !strings.Contains(refused.Reason, "small chat came nearest, but its window of 64 tokens is smaller than this request") {
+		t.Fatalf("got %v", err)
+	}
+	if small.hits() != 0 {
+		t.Fatal("a request larger than the window was sent")
+	}
+}
+
 // A provider that refuses optional schema keywords is sent tools without
 // them; others get the schema as it came.
 func TestPlainSchemaProvidersGetPlainTools(t *testing.T) {
