@@ -1,0 +1,36 @@
+event: response.created
+data: {"type": "response.created", "response": {"id": "resp_67ccd2bed1ec8190", "object": "response", "created_at": 1741476542, "status": "in_progress", "model": "gpt-5.5-2026-04-01", "output": [], "parallel_tool_calls": true, "tool_choice": "auto", "tools": [], "usage": null, "error": null, "incomplete_details": null}, "sequence_number": 0}
+
+event: response.output_item.added
+data: {"type": "response.output_item.added", "output_index": 0, "item": {"id": "fc_68b001", "type": "function_call", "status": "in_progress", "arguments": "", "call_id": "call_A1", "name": "get_weather"}, "sequence_number": 1}
+
+event: response.function_call_arguments.delta
+data: {"type": "response.function_call_arguments.delta", "item_id": "fc_68b001", "output_index": 0, "delta": "{\"city\":", "sequence_number": 2}
+
+event: response.function_call_arguments.delta
+data: {"type": "response.function_call_arguments.delta", "item_id": "fc_68b001", "output_index": 0, "delta": "\"Paris\"}", "sequence_number": 3}
+
+event: response.function_call_arguments.done
+data: {"type": "response.function_call_arguments.done", "item_id": "fc_68b001", "output_index": 0, "name": "get_weather", "arguments": "{\"city\":\"Paris\"}", "sequence_number": 4}
+
+event: response.output_item.done
+data: {"type": "response.output_item.done", "output_index": 0, "item": {"id": "fc_68b001", "type": "function_call", "status": "completed", "arguments": "{\"city\":\"Paris\"}", "call_id": "call_A1", "name": "get_weather"}, "sequence_number": 5}
+
+event: response.output_item.added
+data: {"type": "response.output_item.added", "output_index": 1, "item": {"id": "fc_68b002", "type": "function_call", "status": "in_progress", "arguments": "", "call_id": "call_B2", "name": "get_weather"}, "sequence_number": 6}
+
+event: response.function_call_arguments.delta
+data: {"type": "response.function_call_arguments.delta", "item_id": "fc_68b002", "output_index": 1, "delta": "{\"city\":", "sequence_number": 7}
+
+event: response.function_call_arguments.delta
+data: {"type": "response.function_call_arguments.delta", "item_id": "fc_68b002", "output_index": 1, "delta": "\"Oslo\"}", "sequence_number": 8}
+
+event: response.function_call_arguments.done
+data: {"type": "response.function_call_arguments.done", "item_id": "fc_68b002", "output_index": 1, "name": "get_weather", "arguments": "{\"city\":\"Oslo\"}", "sequence_number": 9}
+
+event: response.output_item.done
+data: {"type": "response.output_item.done", "output_index": 1, "item": {"id": "fc_68b002", "type": "function_call", "status": "completed", "arguments": "{\"city\":\"Oslo\"}", "call_id": "call_B2", "name": "get_weather"}, "sequence_number": 10}
+
+event: response.completed
+data: {"type": "response.completed", "response": {"id": "resp_67ccd2bed1ec8190", "object": "response", "created_at": 1741476542, "status": "completed", "model": "gpt-5.5-2026-04-01", "output": [{"id": "fc_68b001", "type": "function_call", "status": "completed", "arguments": "{\"city\":\"Paris\"}", "call_id": "call_A1", "name": "get_weather"}, {"id": "fc_68b002", "type": "function_call", "status": "completed", "arguments": "{\"city\":\"Oslo\"}", "call_id": "call_B2", "name": "get_weather"}], "parallel_tool_calls": true, "tool_choice": "auto", "tools": [], "usage": {"input_tokens": 1520, "input_tokens_details": {"cached_tokens": 1280}, "output_tokens": 96, "output_tokens_details": {"reasoning_tokens": 64}, "total_tokens": 1616}, "error": null, "incomplete_details": null}, "sequence_number": 11}
+

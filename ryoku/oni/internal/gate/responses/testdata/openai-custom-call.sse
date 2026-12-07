@@ -1,0 +1,21 @@
+event: response.created
+data: {"type": "response.created", "response": {"id": "resp_67ccd2bed1ec8190", "object": "response", "created_at": 1741476542, "status": "in_progress", "model": "gpt-5.5-2026-04-01", "output": [], "parallel_tool_calls": true, "tool_choice": "auto", "tools": [], "usage": null, "error": null, "incomplete_details": null}, "sequence_number": 0}
+
+event: response.output_item.added
+data: {"type": "response.output_item.added", "output_index": 0, "item": {"id": "ctc_68c001", "type": "custom_tool_call", "status": "in_progress", "call_id": "call_C1", "name": "apply_patch", "input": ""}, "sequence_number": 1}
+
+event: response.custom_tool_call_input.delta
+data: {"type": "response.custom_tool_call_input.delta", "item_id": "ctc_68c001", "output_index": 0, "delta": "*** Begin Patch\n", "sequence_number": 2}
+
+event: response.custom_tool_call_input.delta
+data: {"type": "response.custom_tool_call_input.delta", "item_id": "ctc_68c001", "output_index": 0, "delta": "*** Add File: a.txt\n+a\n*** End Patch\n", "sequence_number": 3}
+
+event: response.custom_tool_call_input.done
+data: {"type": "response.custom_tool_call_input.done", "item_id": "ctc_68c001", "output_index": 0, "input": "*** Begin Patch\n*** Add File: a.txt\n+a\n*** End Patch\n", "sequence_number": 4}
+
+event: response.output_item.done
+data: {"type": "response.output_item.done", "output_index": 0, "item": {"id": "ctc_68c001", "type": "custom_tool_call", "status": "completed", "call_id": "call_C1", "name": "apply_patch", "input": "*** Begin Patch\n*** Add File: a.txt\n+a\n*** End Patch\n"}, "sequence_number": 5}
+
+event: response.completed
+data: {"type": "response.completed", "response": {"id": "resp_67ccd2bed1ec8190", "object": "response", "created_at": 1741476542, "status": "completed", "model": "gpt-5.5-2026-04-01", "output": [{"id": "ctc_68c001", "type": "custom_tool_call", "status": "completed", "call_id": "call_C1", "name": "apply_patch", "input": "*** Begin Patch\n*** Add File: a.txt\n+a\n*** End Patch\n"}], "parallel_tool_calls": true, "tool_choice": "auto", "tools": [], "usage": {"input_tokens": 1520, "input_tokens_details": {"cached_tokens": 1280}, "output_tokens": 96, "output_tokens_details": {"reasoning_tokens": 64}, "total_tokens": 1616}, "error": null, "incomplete_details": null}, "sequence_number": 6}
+

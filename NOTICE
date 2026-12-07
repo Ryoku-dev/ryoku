@@ -323,3 +323,27 @@ Oni's keyboard helper also uses the virtual keyboard protocol in
 ryoku/dictation/proto/virtual-keyboard-unstable-v1.xml, released under the MIT
 License by Kristian Høgsberg, Intel, Collabora and Purism. Its license ships
 with ryoku-shell.
+
+onid, built from ryoku/oni, links bbolt (go.etcd.io/bbolt), Copyright (c)
+2013 Ben Johnson, released under the MIT License, and the Go project's
+golang.org/x/crypto and golang.org/x/sys, Copyright The Go Authors, released
+under the BSD 3-Clause License with the Go project's patent grant; ryoni links
+golang.org/x/sys only.
+Their license texts are in ryoku/oni/vendor/ and ship with ryoku-shell. These
+licenses are compatible with Ryoku's GPL-3 distribution.
+
+The Oni app (ryoni-app, built from ryoku/oni/app) is built on Gio
+(https://gioui.org) and gioui.org/shader by Elias Naur and the Gio authors,
+released under the Unlicense or the MIT License. It links go-text/typesetting
+(https://github.com/go-text/typesetting), released under the Unlicense or the
+BSD 3-Clause License, whose HarfBuzz port is released under the MIT License;
+godbus/dbus (https://github.com/godbus/dbus), Copyright (c) 2013 Georg Reinke
+and Google, released under the BSD 2-Clause License; and golang.org/x/exp/shiny,
+golang.org/x/image, golang.org/x/net, golang.org/x/sys and golang.org/x/text,
+Copyright The Go Authors, released under the BSD 3-Clause License, with the
+Material Design icons in golang.org/x/exp/shiny under the Apache License 2.0
+and the Go fonts by Bigelow & Holmes in golang.org/x/image under the same
+BSD-style license as the Go project. It embeds the Lithic type and icons
+described above. The license texts are in
+ryoku/oni/app/vendor/ and ship with ryoku-desktop. These licenses are
+compatible with Ryoku's GPL-3 distribution.

@@ -1,8 +1,16 @@
 # Changelog: ryoku/shell/
 
 ## Unreleased
-- **Oni helps with text, images and the screen.** Ask about the machine from
-  Alt+Space and review commands before they run.
+- **Oni helps with text, images and the screen through your own harness.**
+  Ask about the machine from Alt+Space and review commands before they run.
+  The shell starts `onid` only when Oni is on and something needs it, holds
+  the Gate's port while `onid` sleeps, and undoes the Gate settings in
+  harness configs (`onid retire`) when Oni or the Gate is turned off
+  (`ipc/oni.go`, `ipc/oni_gate_ports.go`).
+- **Oni's approvals pop up on the desktop.** Each shows what is asked, who
+  asked and the exact command, with once, this session, always and deny. Only
+  the shell's own card can answer, so a program cannot approve itself
+  (`modules/oni/approval/`, `ipc/oni_approval.go`).
 - **Ryogami opens and closes like liquid.** The bar drips out of the top edge
   and drains back into it, the cards bloom in and out, and drawers and search
   unfold from their buttons with their words uncovered at full contrast.

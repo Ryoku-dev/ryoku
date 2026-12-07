@@ -143,7 +143,8 @@ United States and other countries.
   control.
 - **quickemu**, https://github.com/quickemu-project/quickemu, with
   **qemu-desktop**. Virtual machines.
-- **bubblewrap**. Sandboxing.
+- **bubblewrap**, https://github.com/containers/bubblewrap. Sandboxing, and Oni's
+  Shield.
 - **mise**, https://github.com/jdx/mise. Developer tool versions.
 - **gamescope** (BSD-2-Clause and BSD-3-Clause), **gamemode**, **mangohud**.
   Gaming.
@@ -589,10 +590,14 @@ The tags each item carries today are given after its licence.
 
 **Go**
 - **godbus/dbus**, https://github.com/godbus/dbus, BSD-2-Clause. D-Bus in the CLI,
-  the Settings backend and the shell daemon.
+  the Settings backend, the shell daemon and the Oni app.
 - **BurntSushi/toml**, https://github.com/BurntSushi/toml, MIT. TOML in the Settings
   backend, the window-manager seam and the store.
-- **golang.org/x** (sys, text, net, time, image, exp/shiny), BSD-3-Clause.
+- **golang.org/x** (sys, text, net, time, image, exp/shiny, crypto), BSD-3-Clause.
+  crypto seals Kura in Oni. The Go fonts in golang.org/x/image, by Bigelow &
+  Holmes, are linked into the Oni app under the same licence.
+- **bbolt**, https://github.com/etcd-io/bbolt, MIT, by Ben Johnson and the etcd
+  authors. The Gate's usage ledger in Oni.
 - **Bubble Tea**, **Lip Gloss**, **Harmonica**, **x/ansi** and **Ultraviolet** by
   Charm (https://github.com/charmbracelet), MIT. The installer TUI, the shell
   installer and the Lithic terminal library.
@@ -601,7 +606,9 @@ The tags each item carries today are given after its licence.
 - **sahilm/fuzzy**, https://github.com/sahilm/fuzzy, MIT. Fuzzy search in the
   installer.
 - **Gio**, https://gioui.org, Unlicense or MIT, by Elias Naur and the Gio authors.
-  The Lithic Go library and the Gio apps.
+  The Lithic Go library and the Gio apps, the Oni app among them.
+- **go-text/typesetting**, https://github.com/go-text/typesetting, Unlicense or
+  BSD-3-Clause, with its HarfBuzz port under MIT. Text shaping in the Gio apps.
 - **anacrolix/torrent** and **anacrolix/generics**, MPL-2.0, **pion** (MIT) and
   **hls-m3u8** by Eyevinn (MIT-style). The ryoget download engine, with its vendored
   dependencies carrying their own licence files.

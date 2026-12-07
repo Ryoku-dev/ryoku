@@ -27,6 +27,35 @@ test("Oni System is a native Desktop settings page", () => {
     assert.ok(desktop.pages.includes("oni-system"));
     assert.equal(registry.page("oni-system").file, "OniSystem");
     assert.equal(registry.page("oni-system").category, "desktop");
+    assert.equal(registry.gloss("oni-system"), "鬼");
+    assert.equal(registry.page("oni-system").glyph, "face");
+});
+
+test("the Oni page is found by what moved into the Oni app", () => {
+    const words = Array.from(registry.page("oni-system").keywords);
+    for (const word of ["oni", "gate", "kura", "keys", "variables", "logins", "harness"])
+        assert.ok(words.includes(word), word);
+});
+
+const oni = vm.createContext({});
+vm.runInContext(fs.readFileSync(new URL("../schema/oni-system.js", import.meta.url), "utf8").replace(/^\.pragma .*$/gm, ""), oni);
+
+test("the Oni page keeps the switch and the way into the app, and nothing that moved there", () => {
+    assert.deepEqual(Array.from(oni.rows, r => r.id), ["oni-on", "open-oni"]);
+    for (const row of oni.rows)
+        assert.ok(oni.sections.some(s => s.id === row.section), row.id);
+
+    const power = oni.rows[0];
+    assert.equal(power.control, "toggle");
+    assert.deepEqual({ ...power.bind }, { store: "settings", key: "oni.on", fallback: false });
+    assert.equal(power["default"], false);
+
+    // the app opens with Oni off too, so the row carries no condition
+    const open = oni.rows[1];
+    assert.equal(open.control, "handoff");
+    assert.deepEqual(Array.from(open.command), ["ryoni", "app"]);
+    for (const gate of ["when", "needs", "bind"])
+        assert.equal(open[gate], undefined, gate);
 });
 
 test("the new pages carry their header gloss and navigation mark", () => {

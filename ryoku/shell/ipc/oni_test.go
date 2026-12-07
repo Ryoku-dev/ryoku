@@ -99,7 +99,7 @@ func TestOniSelectionDoesNotInvokeInference(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(dir, "wl-paste"), []byte("#!/bin/sh\nprintf 'selected text'\n"), 0700); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(dir, "ryoku-oni"), []byte("#!/bin/sh\n: > '"+marker+"'\n"), 0700); err != nil {
+	if err := os.WriteFile(filepath.Join(dir, "ryoni"), []byte("#!/bin/sh\n: > '"+marker+"'\n"), 0700); err != nil {
 		t.Fatal(err)
 	}
 	t.Setenv("PATH", dir)
@@ -148,7 +148,7 @@ func TestOniDoesNotReadOldPrimaryWhenFocusedContextIsUnavailable(t *testing.T) {
 func TestOniBusCancelRunsDuringAction(t *testing.T) {
 	dir := t.TempDir()
 	marker := filepath.Join(dir, "started")
-	if err := os.WriteFile(filepath.Join(dir, "ryoku-oni"), []byte("#!/bin/sh\n: > '"+marker+"'\nexec /bin/sleep 10\n"), 0700); err != nil {
+	if err := os.WriteFile(filepath.Join(dir, "ryoni"), []byte("#!/bin/sh\n: > '"+marker+"'\nexec /bin/sleep 10\n"), 0700); err != nil {
 		t.Fatal(err)
 	}
 	t.Setenv("PATH", dir)
@@ -169,5 +169,44 @@ func TestOniBusCancelRunsDuringAction(t *testing.T) {
 	}
 	if !seenCancel || !seenAction {
 		t.Fatalf("cancel=%t, action=%t", seenCancel, seenAction)
+	}
+}
+
+func TestOniHistoryReadsAndClearsThroughRyoni(t *testing.T) {
+	dir := t.TempDir()
+	calls := filepath.Join(dir, "calls")
+	script := "#!/bin/sh\nprintf '%s\\n' \"$*\" >> '" + calls + "'\n" +
+		"if [ \"$*\" = history ]; then printf '{\"entries\":[\"How full is my disk?\"]}\\n'; exit 0; fi\n" +
+		"if [ \"$*\" = 'history clear' ] && [ ! -e '" + filepath.Join(dir, "broken") + "' ]; then exit 0; fi\n" +
+		"echo 'ryoni: the history file at /secret/path is corrupt' >&2; exit 1\n"
+	if err := os.WriteFile(filepath.Join(dir, "ryoni"), []byte(script), 0700); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("PATH", dir)
+	s := &oniService{enabled: true, run: oniRunBackend}
+	d := &daemon{oni: s}
+	d.startOni()
+	value, err := d.callHandler("oni.history")(json.RawMessage(`{}`))
+	body, _ := json.Marshal(value)
+	if err != nil || string(body) != `{"entries":["How full is my disk?"]}` {
+		t.Fatalf("history: %s, %v", body, err)
+	}
+	if _, err := d.callHandler("oni.history.clear")(json.RawMessage(`{}`)); err != nil {
+		t.Fatalf("clear: %v", err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "broken"), nil, 0600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := d.callHandler("oni.history.clear")(json.RawMessage(`{}`)); err == nil || err.Error() != "Oni could not clear your recent questions" {
+		t.Fatalf("failed clear reported as %v", err)
+	}
+	if got, _ := os.ReadFile(calls); string(got) != "history\nhistory clear\nhistory clear\n" {
+		t.Fatalf("ryoni ran as %q", got)
+	}
+	d.syncOniHold([]byte(`{"oni":{"on":false}}`))
+	for _, name := range []string{"oni.history", "oni.history.clear"} {
+		if _, err := d.callHandler(name)(json.RawMessage(`{}`)); err == nil || err.Error() != "Turn on Oni in Settings" {
+			t.Fatalf("%s ran while Oni is off: %v", name, err)
+		}
 	}
 }

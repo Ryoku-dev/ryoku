@@ -1,6 +1,16 @@
 # Release / Packaging Changelog
 
 ## Unreleased
+- **`ryoku-shell` ships Oni as `onid` and `ryoni`, and `ryoku-desktop` ships
+  the Oni app.** `ryoku-shell` builds `onid` and `ryoni` from `ryoku/oni`
+  with `CGO_ENABLED=0` and its committed `vendor/`, and the input helpers
+  `onid-pointer` and `onid-keyboard` beside them, installs all four in
+  `/usr/bin` with the licences of bbolt and golang.org/x, and no longer ships
+  any `ryoku-oni` program. `ryoku-desktop`
+  builds `ryoni-app` from `ryoku/oni/app` and installs it with its desktop
+  entry `dev.ryoku.oni.desktop`, its icon and the licences of the libraries
+  it links. `bubblewrap` is now a dependency of `ryoku-shell`, for the
+  Shield.
 - **Title bars and the other Hyprland plugins publish again on Hyprland
   0.57 (#1014).** Upstream's hyprpm.toml has no 0.57 pin, so
   `ryoku-hypr-plugins` built hyprland-plugins HEAD, which already targets

@@ -14,7 +14,13 @@
 let
   qmlRoot = "lib/qt-6/qml";
 
+  # The shell starts onid by its store path, which the shell's own store path
+  # cannot reach as a neighbour; ryoku-oni needs nothing of the shell.
   shell = import ./ryoku-shell.nix {
+    inherit pkgs src oni;
+  };
+
+  oni = import ./ryoku-oni.nix {
     inherit pkgs src desktopData;
   };
 
@@ -288,6 +294,7 @@ let
 
     paths = [
       shell
+      oni
       cli
       hub
       paletteBridge
@@ -319,6 +326,7 @@ in
 
   inherit
     shell
+    oni
     cli
     hub
     paletteBridge

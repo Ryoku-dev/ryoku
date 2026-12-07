@@ -3,7 +3,7 @@ Version:        0.1
 Epoch:          1
 Release:        1%{?dist}
 Summary:        ryoku-shell desktop component
-License:        GPL-3.0-or-later AND MIT
+License:        GPL-3.0-or-later AND MIT AND BSD-3-Clause
 URL:            https://ryoku.dev
 Source0:        ryoku-%{version}.tar.gz
 %global debug_package %{nil}
@@ -50,6 +50,8 @@ Requires:       easyeffects
 Requires:       lsp-plugins-lv2
 Requires:       lv2-calf-plugins
 Requires:       yt-dlp
+Requires:       bubblewrap
+Requires:       libsecret
 Suggests:       kde-connect
 Suggests:       git
 Suggests:       qt6-qtimageformats
@@ -67,5 +69,11 @@ bash fedora/packages/rpm/stage-package.sh %{name} "$PWD/stage" %{_libdir}
 %install
 cp -a stage/. %{buildroot}/
 find %{buildroot} -type f -o -type l | sed 's|^%{buildroot}||' > rpm-files
+
+%preun
+# $1 is 0 only on removal, never on upgrade.
+if [ "$1" -eq 0 ] && [ -x /usr/lib/ryoku/oni-retire-users ]; then
+  /usr/lib/ryoku/oni-retire-users || :
+fi
 
 %files -f rpm-files

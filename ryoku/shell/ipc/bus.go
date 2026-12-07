@@ -7,9 +7,11 @@ import (
 	"errors"
 	"fmt"
 	"net"
+	"os"
 	"sort"
 	"strings"
 	"sync"
+	"syscall"
 	"time"
 )
 
@@ -270,7 +272,8 @@ type busConn struct {
 	d         *daemon
 	conn      net.Conn
 	client    string
-	pid       int
+	pid       int // as the client declared it; only for logs
+	peer      int // from SO_PEERCRED at connect time; 0 when the transport carries none
 	out       *busOutbox
 	done      chan struct{}
 	closeOnce sync.Once
@@ -331,6 +334,7 @@ func (d *daemon) serveBus(conn net.Conn, r *bufio.Reader, handshake string) {
 		return
 	}
 	c := newBusConn(d, conn, h.Client, h.Pid)
+	c.peer = busPeerPID(conn)
 	c.out.pushRaw(d.busHello())
 	busReg.add(c)
 	defer c.close()
@@ -570,6 +574,11 @@ func (c *busConn) call(m busReq) {
 		args = json.RawMessage("{}")
 	}
 	c.enqueue(ns, func() {
+		if h := c.d.peerCallHandler(method); h != nil {
+			result, err := h(c.peer, args)
+			c.reply(id, result, err)
+			return
+		}
 		h := c.d.callHandler(method)
 		if h == nil {
 			c.reply(id, nil, fmt.Errorf("unknown method: %s", method))
@@ -578,6 +587,58 @@ func (c *busConn) call(m busReq) {
 		result, err := h(args)
 		c.reply(id, result, err)
 	})
+}
+
+// busPeerPID asks the kernel who connected; a pid a client writes in its
+// handshake proves nothing.
+func busPeerPID(conn net.Conn) int {
+	unixConn, ok := conn.(*net.UnixConn)
+	if !ok {
+		return 0
+	}
+	raw, err := unixConn.SyscallConn()
+	if err != nil {
+		return 0
+	}
+	var cred *syscall.Ucred
+	var credErr error
+	if err := raw.Control(func(fd uintptr) {
+		cred, credErr = syscall.GetsockoptUcred(int(fd), syscall.SOL_SOCKET, syscall.SO_PEERCRED)
+	}); err != nil || credErr != nil || cred == nil || int(cred.Uid) != os.Getuid() {
+		return 0
+	}
+	return int(cred.Pid)
+}
+
+// peerCallFunc handles a method that decides on the caller's kernel-verified
+// pid; peer is 0 when the caller could not be identified.
+type peerCallFunc func(peer int, args json.RawMessage) (any, error)
+
+// busPeerCalls lives beside busReg because the daemon struct has no slot for
+// it; it is keyed by daemon so test daemons never share handlers.
+var busPeerCalls = struct {
+	sync.Mutex
+	m map[*daemon]map[string]peerCallFunc
+}{m: map[*daemon]map[string]peerCallFunc{}}
+
+// registerPeerCall serves method on the bus with the caller's identity. Every
+// other transport reaches a refusal, since only the bus knows its caller.
+func (d *daemon) registerPeerCall(method string, fn peerCallFunc) {
+	busPeerCalls.Lock()
+	if busPeerCalls.m[d] == nil {
+		busPeerCalls.m[d] = map[string]peerCallFunc{}
+	}
+	busPeerCalls.m[d][method] = fn
+	busPeerCalls.Unlock()
+	d.registerCall(method, func(json.RawMessage) (any, error) {
+		return nil, errors.New("This request is accepted only from the desktop shell")
+	})
+}
+
+func (d *daemon) peerCallHandler(method string) peerCallFunc {
+	busPeerCalls.Lock()
+	defer busPeerCalls.Unlock()
+	return busPeerCalls.m[d][method]
 }
 
 func (c *busConn) enqueue(ns string, job func()) {

@@ -1,8 +1,23 @@
 #!/bin/sh
 set -eu
 
-pointer=${1:?usage: build.sh POINTER KEYBOARD}
-keyboard=${2:?usage: build.sh POINTER KEYBOARD}
+# build.sh DIR writes DIR/onid-pointer and DIR/onid-keyboard;
+# build.sh POINTER KEYBOARD writes to the two paths given.
+case $# in
+1)
+	mkdir -p -- "$1"
+	pointer=$1/onid-pointer
+	keyboard=$1/onid-keyboard
+	;;
+2)
+	pointer=$1
+	keyboard=$2
+	;;
+*)
+	echo "usage: build.sh DIR | build.sh POINTER KEYBOARD" >&2
+	exit 2
+	;;
+esac
 here=$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd)
 build=$(mktemp -d)
 trap 'rm -rf "$build"' EXIT HUP INT TERM

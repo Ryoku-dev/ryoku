@@ -41,12 +41,12 @@ assume that every Ryoku installation uses systemd.
 
 ## Inspect disk space and memory
 
-When Oni is enabled, `ryoku-oni tool system disk` reports disk information and
-`ryoku-oni tool system memory` reports memory and swap. These are current
+When Oni is enabled, `ryoni tool system disk` reports disk information and
+`ryoni tool system memory` reports memory and swap. These are current
 readings, not a diagnosis: cache can be reclaimable and memory use alone does
 not prove pressure.
 
-`ryoku-oni tool system disk-usage [path]` inspects logical file sizes, using
+`ryoni tool system disk-usage [path]` inspects logical file sizes, using
 your home directory when no path is given. Use `--` before a path starting with
 a dash. The inspection is bounded and can return a partial result when its time
 or other limits are reached; it is not a complete filesystem accounting.

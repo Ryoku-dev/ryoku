@@ -51,7 +51,7 @@ static int delta(const char *s, int *value) {
 
 static int sync_display(struct wl_display *display) {
     if (wl_display_roundtrip(display) < 0) {
-        fprintf(stderr, "pointer: compositor rejected input\n");
+        fprintf(stderr, "onid-pointer: compositor rejected input\n");
         return 0;
     }
     return 1;
@@ -62,26 +62,26 @@ int main(int argc, char **argv) {
     uint32_t button = 0;
     if (argc == 4 && (!strcmp(argv[1], "move") || !strcmp(argv[1], "scroll"))) {
         if (!delta(argv[2], &first) || !delta(argv[3], &second) || (!first && !second)) {
-            fprintf(stderr, "pointer: invalid delta\n");
+            fprintf(stderr, "onid-pointer: invalid delta\n");
             return 2;
         }
     } else if (argc == 3 && !strcmp(argv[1], "click")) {
         if (!strcmp(argv[2], "left")) button = BTN_LEFT;
         else if (!strcmp(argv[2], "middle")) button = BTN_MIDDLE;
         else if (!strcmp(argv[2], "right")) button = BTN_RIGHT;
-        else { fprintf(stderr, "pointer: invalid button\n"); return 2; }
+        else { fprintf(stderr, "onid-pointer: invalid button\n"); return 2; }
     } else {
-        fprintf(stderr, "usage: pointer move dx dy | click left|middle|right | scroll dy dx\n");
+        fprintf(stderr, "usage: onid-pointer move dx dy | click left|middle|right | scroll dy dx\n");
         return 2;
     }
 
     struct wl_display *display = wl_display_connect(NULL);
-    if (!display) { fprintf(stderr, "pointer: cannot connect to Wayland\n"); return 1; }
+    if (!display) { fprintf(stderr, "onid-pointer: cannot connect to Wayland\n"); return 1; }
     struct wl_registry *registry = wl_display_get_registry(display);
     struct globals g = {0};
     wl_registry_add_listener(registry, &registry_listener, &g);
     if (!sync_display(display) || !g.manager || !g.seat) {
-        fprintf(stderr, "pointer: virtual pointer or seat unavailable\n");
+        fprintf(stderr, "onid-pointer: virtual pointer or seat unavailable\n");
         return 1;
     }
     struct zwlr_virtual_pointer_v1 *p = zwlr_virtual_pointer_manager_v1_create_virtual_pointer(g.manager, g.seat);

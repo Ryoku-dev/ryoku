@@ -6,7 +6,6 @@ import (
 	"encoding/json"
 	"errors"
 	"os/exec"
-	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -14,24 +13,34 @@ import (
 )
 
 type oniMachineFrame struct {
-	State   string `json:"state"`
-	Text    string `json:"text,omitempty"`
-	Command string `json:"command,omitempty"`
-	ID      uint64 `json:"id,omitempty"`
+	State    string   `json:"state"`
+	Text     string   `json:"text,omitempty"`
+	Command  string   `json:"command,omitempty"`
+	ID       uint64   `json:"id,omitempty"`
+	Approval string   `json:"approval,omitempty"`
+	Options  []string `json:"options,omitempty"`
+}
+
+// oniMachineApproval is an approval from onid as the machine view shows it.
+type oniMachineApproval struct {
+	ID      string
+	Title   string
+	Subject string
+	Options []string
+	Arrived time.Time
 }
 
 type oniMachine struct {
-	mu       sync.Mutex
-	enabled  bool
-	id       uint64
-	approval uint64
-	ctx      context.Context
-	stop     context.CancelFunc
-	pending  chan bool
-	frame    oniMachineFrame
-	topic    *stateTopic
-	watch    func(oniMachineFrame)
-	run      func(context.Context, json.RawMessage) (json.RawMessage, error)
+	mu      sync.Mutex
+	enabled bool
+	id      uint64
+	started time.Time
+	ctx     context.Context
+	stop    context.CancelFunc
+	frame   oniMachineFrame
+	topic   *stateTopic
+	watch   func(oniMachineFrame)
+	run     func(context.Context, json.RawMessage) (json.RawMessage, error)
 }
 
 func (m *oniMachine) publishLocked(frame oniMachineFrame) {
@@ -55,10 +64,6 @@ func (m *oniMachine) configure(enabled bool) {
 }
 
 func (m *oniMachine) cancelLocked() {
-	if m.pending != nil {
-		m.pending <- false
-		m.pending = nil
-	}
 	if m.stop != nil {
 		m.stop()
 		m.stop = nil
@@ -85,78 +90,40 @@ func (m *oniMachine) start(question string) error {
 	}
 	m.cancelLocked()
 	ctx, stop := context.WithTimeout(context.Background(), 310*time.Second)
-	m.ctx, m.stop = ctx, stop
+	m.ctx, m.stop, m.started = ctx, stop, time.Now()
 	id := m.id
 	m.publishLocked(oniMachineFrame{State: "thinking", ID: id})
 	go m.ask(ctx, id, question)
 	return nil
 }
 
-func (m *oniMachine) authorize(argv []string) error {
-	if len(argv) == 0 || len(argv) > 256 {
-		return errors.New("Invalid command")
-	}
-	parts := make([]string, len(argv))
-	size := 0
-	for i, arg := range argv {
-		size += len(arg)
-		if size > 60*1024 || !utf8.ValidString(arg) || strings.IndexByte(arg, 0) >= 0 {
-			return errors.New("Invalid command")
-		}
-		parts[i] = strconv.Quote(arg)
-	}
-	if argv[0] == "" {
-		return errors.New("Invalid command")
-	}
-	m.mu.Lock()
-	if !m.enabled || m.stop == nil || m.ctx == nil || m.ctx.Err() != nil || m.frame.State != "thinking" || m.pending != nil {
-		m.mu.Unlock()
-		return errors.New("Open the Oni assistant to approve this command, or enable full access in Settings")
-	}
-	m.approval++
-	id, ctx := m.approval, m.ctx
-	pending := make(chan bool, 1)
-	m.pending = pending
-	m.publishLocked(oniMachineFrame{
-		State: "approval", ID: id,
-		Text:    "Your selected harness wants to run a command as your user.",
-		Command: strings.Join(parts, " "),
-	})
-	m.mu.Unlock()
-
-	timer := time.NewTimer(90 * time.Second)
-	defer timer.Stop()
-	allowed := false
-	select {
-	case allowed = <-pending:
-	case <-ctx.Done():
-	case <-timer.C:
-	}
-	m.mu.Lock()
-	if m.pending == pending {
-		m.pending = nil
-		if m.enabled && m.ctx == ctx && ctx.Err() == nil {
-			m.publishLocked(oniMachineFrame{State: "thinking", ID: m.id})
-		}
-	}
-	m.mu.Unlock()
-	if !allowed || ctx.Err() != nil {
-		return errors.New("Command was not approved")
-	}
-	return nil
-}
-
-func (m *oniMachine) approve(id uint64) error {
+// syncApprovals shows, while a run is waiting on its harness, the oldest
+// approval onid raised since the run began, and returns to thinking once none
+// is left. Answers go back through oni.approval.answer.
+func (m *oniMachine) syncApprovals(pending []oniMachineApproval) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	if !m.enabled || m.pending == nil || m.approval != id || m.frame.State != "approval" || m.ctx == nil || m.ctx.Err() != nil {
-		return errors.New("This action is no longer available")
+	if !m.enabled || m.stop == nil || m.ctx == nil || m.ctx.Err() != nil {
+		return
 	}
-	pending := m.pending
-	m.pending = nil
-	m.publishLocked(oniMachineFrame{State: "thinking", ID: m.id})
-	pending <- true
-	return nil
+	if m.frame.State != "thinking" && m.frame.State != "approval" {
+		return
+	}
+	for _, approval := range pending {
+		if approval.Arrived.Before(m.started) {
+			continue
+		}
+		if m.frame.State != "approval" || m.frame.Approval != approval.ID {
+			m.publishLocked(oniMachineFrame{
+				State: "approval", ID: m.id, Approval: approval.ID,
+				Text: approval.Title, Command: approval.Subject, Options: approval.Options,
+			})
+		}
+		return
+	}
+	if m.frame.State == "approval" {
+		m.publishLocked(oniMachineFrame{State: "thinking", ID: m.id})
+	}
 }
 
 func (m *oniMachine) ask(ctx context.Context, id uint64, question string) {
@@ -209,8 +176,10 @@ func (b *oniMachineOutput) Write(p []byte) (int, error) {
 	return n, nil
 }
 
+// oniRunSelectedHarness runs one ask from the bar. --remember puts the prompt
+// in the recent asks, which onid keeps; an ask a harness makes does not.
 func oniRunSelectedHarness(ctx context.Context, input json.RawMessage) (json.RawMessage, error) {
-	cmd := exec.CommandContext(ctx, "ryoku-oni", "ask")
+	cmd := exec.CommandContext(ctx, "ryoni", "ask", "--remember")
 	cmd.Stdin = bytes.NewReader(input)
 	var stdout, stderr oniMachineOutput
 	cmd.Stdout, cmd.Stderr = &stdout, &stderr
@@ -218,7 +187,7 @@ func oniRunSelectedHarness(ctx context.Context, input json.RawMessage) (json.Raw
 		if ctx.Err() != nil {
 			return nil, ctx.Err()
 		}
-		message := strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(stderr.String()), "ryoku-oni:"))
+		message := strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(stderr.String()), "ryoni:"))
 		if message == "" {
 			message = "Could not start the selected harness"
 		}

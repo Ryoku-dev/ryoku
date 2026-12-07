@@ -1,0 +1,12 @@
+data: {"id":"d1","object":"chat.completion.chunk","created":1765000000,"model":"deepseek-reasoner","choices":[{"index":0,"delta":{"role":"assistant","content":null,"reasoning_content":""},"finish_reason":null}]}
+
+data: {"id":"d1","object":"chat.completion.chunk","created":1765000000,"model":"deepseek-reasoner","choices":[{"index":0,"delta":{"content":null,"reasoning_content":"Two plus two "},"finish_reason":null}]}
+
+data: {"id":"d1","object":"chat.completion.chunk","created":1765000000,"model":"deepseek-reasoner","choices":[{"index":0,"delta":{"content":null,"reasoning_content":"is four."},"finish_reason":null}]}
+
+data: {"id":"d1","object":"chat.completion.chunk","created":1765000000,"model":"deepseek-reasoner","choices":[{"index":0,"delta":{"content":"4","reasoning_content":null},"finish_reason":null}]}
+
+data: {"id":"d1","object":"chat.completion.chunk","created":1765000000,"model":"deepseek-reasoner","choices":[{"index":0,"delta":{"content":"","reasoning_content":null},"finish_reason":"stop"}],"usage":{"prompt_tokens":240,"completion_tokens":16,"total_tokens":256,"prompt_cache_hit_tokens":150,"prompt_cache_miss_tokens":90,"completion_tokens_details":{"reasoning_tokens":10}}}
+
+data: [DONE]
+

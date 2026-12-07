@@ -39,11 +39,11 @@ var rows = [
       control: "custom", activatable: true },
 
     { id: "ember-subscription", section: "ember", label: "Ryoku Ember",
-      detail: "Creator and Oni System together for $7 a month before tax. Oni usage is limited each period, with no paid overages.",
-      keywords: ["ember", "subscription", "billing", "usage", "oni", "creator"],
+      detail: "Ryoku Ember is your Creator subscription. It keeps your card live and animated for friends. Manage billing on the website.",
+      keywords: ["ember", "subscription", "billing", "creator"],
       control: "custom", activatable: true },
     { id: "ember-about", section: "ember", label: "About Ember",
-      detail: "See what's included with Creator and Oni System",
-      keywords: ["ember", "creator", "oni", "features", "pricing"],
+      detail: "See what's included with Creator",
+      keywords: ["ember", "creator", "features", "pricing"],
       control: "handoff", command: visit("/ember"), actionText: "Visit" }
 ];

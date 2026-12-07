@@ -1,0 +1,10 @@
+{
+ "model": "claude-opus-5-5",
+ "messages": [
+  {
+   "role": "user",
+   "content": "Count these words."
+  }
+ ],
+ "tools": []
+}

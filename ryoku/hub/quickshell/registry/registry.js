@@ -66,7 +66,7 @@ var pages = {
     "clipboard": { title: "Clipboard", category: "desktop", file: "Clipboard",
         keywords: ["clipboard", "copy", "paste", "history", "clear"] },
     "oni-system": { title: "Oni System", category: "desktop", file: "OniSystem",
-        keywords: ["oni", "assistant", "ember", "translate", "rewrite", "ai"] },
+        keywords: ["oni", "assistant", "ember", "translate", "rewrite", "ai", "gate", "kura", "keys", "variables", "logins", "harness"] },
     "game-bar": { title: "Game bar", category: "desktop", file: "GameBar",
         keywords: ["game bar", "gamebar", "game overlay", "overlay", "in-game", "gaming", "games", "discord", "voice", "snap", "widgets"] },
 

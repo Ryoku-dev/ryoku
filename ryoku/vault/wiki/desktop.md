@@ -24,9 +24,9 @@ helps when you want to change something.
 - **Controls:** press Super+Escape for activity, connections, levels, extensions,
   and hold-to-activate session actions.
 - **Alt+Space bar:** search the web and start downloads from the desktop.
-- **Oni:** when enabled, connects selected agent harnesses to Ryoku tools and
-  local knowledge without replacing their model or provider. Manage its switch
-  and harness connections in Ryoku Settings.
+- **Oni:** when enabled, connects the user's own agent harnesses and models to
+  Ryoku tools, local knowledge and Kura, its sealed store for keys. Ryoku
+  Settings has its switch; everything else is in the Oni app (`ryoni app`).
 - **Kit:** press Super+K for the download manager, every shortcut, a command
   library, your phone, dev tools and a typing test, one tab each.
 
@@ -53,11 +53,12 @@ and Typing test share the same search field.
 ## Open an application
 
 Press Super+Space, search for an installed application and select it. When Oni
-is enabled, `ryoku-oni tool apps list` lists applications,
-`ryoku-oni tool apps find <query>` searches them, and
-`ryoku-oni tool apps open <desktop-id>` launches a selected desktop entry.
-`ryoku-oni tool browser open [--browser <desktop-id>] <http-or-https-url>`
-opens a web address; the optional browser argument selects a browser.
+is enabled, `ryoni tool apps list` lists applications,
+`ryoni tool apps find <query>` searches them, and
+`ryoni tool apps open <desktop-id>` launches a selected desktop entry.
+`ryoni tool browser open [--browser <desktop-id>] <http-or-https-url>`
+opens a web address; the optional browser argument selects a browser. Opening
+an app or a page asks the user first unless their Oni rules allow it.
 
 ## Settings have clear homes
 

@@ -1,0 +1,4 @@
+data: {"id":"e1","object":"chat.completion.chunk","created":1,"model":"m","choices":[{"index":0,"delta":{"content":"Partial"},"finish_reason":null}]}
+
+data: {"error":{"message":"Rate limit reached for requests","type":"requests","code":"rate_limit_exceeded"}}
+

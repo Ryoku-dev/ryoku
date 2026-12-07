@@ -81,7 +81,6 @@ pkgs.stdenv.mkDerivation {
       "$out/share/ryoku/vault/wiki" \
       "$out/share/ryoku/vault/skills/ryoku"
     cp -a ryoku/vault/wiki/. "$out/share/ryoku/vault/wiki/"
-    install -m0644 ryoku/vault/semantic-index.json "$out/share/ryoku/vault/semantic-index.json"
     cp -a ryoku/vault/skills/ryoku/. "$out/share/ryoku/vault/skills/ryoku/"
     ryoku/vault/repo-index --packaged "$PWD" \
       "$out/share/ryoku/vault/ryoku-repo.md"

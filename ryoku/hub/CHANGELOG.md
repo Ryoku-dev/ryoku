@@ -12,8 +12,9 @@
 - **Hyakki is not a Settings page.** Apps no longer installs, turns on or
   removes it, and a finished update no longer offers to open it.
 ### Added
-- **Oni System has its own settings.** Turn it on or off, choose command
-  permissions and see Ember usage in Settings.
+- **Oni System is one switch and an Open Oni row.** Harnesses, models, the
+  Gate, Kura, approvals and the log moved into the Oni app, and the row
+  opens it with `ryoni app` (`schema/oni-system.js`).
 - **Settings moves the new Lithic way.** Dialogs grow out of the button that
   opened them and close back into it, menus unfold from their control, notices
   swell in, and the sidebar's mark glides between pages like liquid.

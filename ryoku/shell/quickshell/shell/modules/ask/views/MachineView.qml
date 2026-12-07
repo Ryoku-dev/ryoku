@@ -6,6 +6,9 @@ import Ryoku.Ui
 import Ryoku.Ui.Singletons
 import "../look"
 import "../../oni" as Oni
+import "../../oni/approval" as Approval
+import "../../oni/approval/state" as ApprovalState
+import "../../oni/approval/logic.js" as ApprovalLogic
 
 Item {
     id: root
@@ -27,17 +30,53 @@ Item {
     readonly property string placeholder: I18n.tr("Ask about your system")
     readonly property real preferredWidth: 0
     readonly property string status: busy ? I18n.tr("Working with your selected harness…") : ""
-    readonly property var primaryAction: oniEnabled && !busy && query.trim().length > 0 ? { label: I18n.tr("Ask Oni") } : null
+    readonly property var primaryAction: oniEnabled && !busy && query.trim().length > 0 ? { label: I18n.tr("Ask Oni") }
+        : root.mayAllowOnce ? { label: I18n.tr("Allow once") } : null
     readonly property var secondaryAction: busy ? { label: I18n.tr("Cancel"), hint: "Ctrl+Enter" } : null
-    readonly property var actions: []
+    readonly property var actions: root.machineState === "idle" && root.history.length > 0
+        ? [{ id: "clear-recent", label: I18n.tr("Clear recent questions"), glyph: "delete_sweep", hint: "", section: "" }] : []
 
     signal popRequested()
     signal alert(string text)
     signal queryRequested(string text)
 
-    // recent questions, so they can be revisited and rerun
+    // recent questions, as the daemon keeps them, to revisit and rerun
     property var history: []
     property string lastQuery: ""
+
+    // The approval this bar's run is waiting on. The oni_machine frame names
+    // it; what it says in full comes from the oni_approval topic, and the frame's
+    // own title and command stand in until that entry has arrived.
+    readonly property string approvalId: root.machineState === "approval" ? String(root.frame.approval || "") : ""
+    readonly property var approval: ApprovalState.Approvals.find(root.approvalId)
+    readonly property var offered: root.approval ? root.approval.options : (root.frame.options || [])
+    readonly property string approvalTitle: String((root.approval ? root.approval.title : root.frame.text) || "")
+    readonly property string approvalSubject: String((root.approval ? root.approval.subject : root.frame.command) || "")
+    readonly property var approvalDetails: root.approval && root.approval.detail ? root.approval.detail : []
+    readonly property string approvalAsker: root.approval ? String(root.approval.requester || "").trim() : ""
+    readonly property bool approvalRisky: root.approval !== null && root.approval.risk === "high"
+    // a command must be read to its end before it can be allowed
+    readonly property bool readThrough: (root.approval !== null && root.approval.kind !== "tool") || commandScroller.atYEnd
+    readonly property bool answering: root.approvalId !== "" && ApprovalState.Approvals.sent[root.approvalId] === true
+    readonly property bool mayAllowOnce: root.approvalId !== "" && root.readThrough && !root.answering
+        && ApprovalLogic.choices(root.offered).indexOf("once") >= 0
+    readonly property string approvalError: ApprovalState.Approvals.errorFor(root.approvalId)
+    // Enter allows nothing in the first moment an approval is up, so a key
+    // already on its way down when it appeared cannot answer it
+    property real approvalSince: 0
+    onApprovalIdChanged: root.approvalSince = Date.now()
+
+    // While this bar shows an approval, the desktop pop-up leaves it alone.
+    readonly property string showing: root.active ? root.approvalId : ""
+    property string held: ""
+    function syncHold() {
+        if (root.held === root.showing)
+            return;
+        ApprovalState.Approvals.release(root.held);
+        ApprovalState.Approvals.hold(root.showing);
+        root.held = root.showing;
+    }
+    onShowingChanged: root.syncHold()
 
     implicitHeight: Math.min(maximumHeight, content.implicitHeight + 24 * s)
 
@@ -47,36 +86,55 @@ Item {
             root.ask();
         }
     }
-    function recordHistory(q) {
-        const next = [q];
-        for (var i = 0; i < root.history.length; i++)
-            if (root.history[i] !== q)
-                next.push(root.history[i]);
-        root.history = next.slice(0, 20);
-        ShellSettings.patch("oni.history", root.history);
+    function loadHistory() {
+        Bus.call('oni.history', {}, (ok, value) => {
+            if (!ok)
+                return;
+            const entries = value && value.entries ? value.entries : [];
+            const next = [];
+            for (let i = 0; i < entries.length; i++)
+                next.push(String(entries[i]));
+            root.history = next;
+        });
+    }
+    function clearHistory() {
+        Bus.call("oni.history.clear", {}, (ok, value, error) => {
+            if (ok)
+                root.history = [];
+            else if (root.active)
+                root.alert(String(error || I18n.tr("Oni could not clear your recent questions.")));
+        });
+    }
+    function answer(verdict) {
+        if (root.approvalId === "" || root.answering || ApprovalLogic.choices(root.offered).indexOf(verdict) < 0)
+            return;
+        if (verdict !== "deny" && !root.readThrough)
+            return;
+        ApprovalState.Approvals.answer(root.approvalId, verdict);
     }
     function ask(text) {
         const q = String(text !== undefined && text !== null ? text : root.query).trim();
         if (!root.oniEnabled || root.busy || q.length === 0)
             return;
         root.lastQuery = q;
-        root.recordHistory(q);
         Bus.call("oni.machine.start", { text: q }, (ok, value, error) => {
             if (!ok && root.active) root.frame = { state: "error", text: String(error || I18n.tr("Could not start Oni.")) };
         });
     }
     function activate() {
         if (root.machineState === "approval") {
-            if (!commandScroller.atYEnd) return;
-            Bus.call("oni.machine.approve", { id: root.frame.id }, (ok, value, error) => {
-                if (!ok && root.active) root.frame = { state: "error", text: String(error || I18n.tr("The action expired.")) };
-            });
+            if (root.mayAllowOnce && Date.now() - root.approvalSince >= 500)
+                root.answer("once");
         } else root.ask();
     }
     function activateSecondary() { if (root.busy) Bus.call("oni.machine.cancel", {}); }
+    // Escape denies the approval that is up; with none up it stops the run.
     function handleEscape() {
         if (!root.busy) return false;
-        Bus.call("oni.machine.cancel", {});
+        if (root.approvalId !== "" && !root.answering && ApprovalLogic.choices(root.offered).indexOf("deny") >= 0)
+            root.answer("deny");
+        else
+            Bus.call("oni.machine.cancel", {});
         return true;
     }
     function move(delta) {
@@ -94,20 +152,36 @@ Item {
     function scrollCommand(distance) {
         commandScroller.contentY = Math.max(0, Math.min(commandScroller.contentHeight - commandScroller.height, commandScroller.contentY + distance));
     }
-    function act(id) {}
+    function act(id) {
+        if (id === "clear-recent")
+            root.clearHistory();
+    }
 
     onActiveChanged: {
         if (active) {
-            root.history = ShellSettings.get("oni.history", []) || [];
+            root.loadHistory();
             Qt.callLater(root.maybeStart);
         } else {
+            // closing the bar stops its run, so what the run asked is denied
+            root.answer("deny");
             Bus.call("oni.machine.cancel", {});
         }
     }
+    // the daemon records each question, so the list is read again after a run
+    onMachineStateChanged: if (root.active && !root.busy) root.loadHistory()
     onQueryChanged: Qt.callLater(root.maybeStart)
     onArgsChanged: Qt.callLater(root.maybeStart)
     onOniEnabledChanged: if (!oniEnabled && active) root.popRequested()
-    Component.onDestruction: if (active) Bus.call("oni.machine.cancel", {})
+    Component.onDestruction: {
+        ApprovalState.Approvals.release(root.held);
+        if (active) Bus.call("oni.machine.cancel", {});
+    }
+
+    Approval.Countdown {
+        id: approvalClock
+        expires: root.approval ? Number(root.approval.expires || 0) : 0
+        running: root.active && root.approvalId !== ""
+    }
 
     BusTopic {
         topic: "oni_machine"
@@ -160,7 +234,7 @@ Item {
                         anchors.fill: parent
                         s: root.s
                         cutSize: Look.cutRow
-                        fill: rerunHover.hovered ? Lithic.alpha(Lithic.fg, 0.07) : "transparent"
+                        fill: rerunHover.containsMouse ? Lithic.alpha(Lithic.fg, 0.07) : "transparent"
                     }
                     Symbol {
                         anchors.centerIn: parent
@@ -186,10 +260,44 @@ Item {
             width: parent.width
             visible: root.machineState === "idle" && root.history.length > 0
             spacing: Math.round(4 * root.s)
-            Label {
+            Item {
                 width: parent.width
-                text: I18n.tr("Recent")
-                typeRole: "detail"; inkRole: "fg3"
+                height: Math.round(24 * root.s)
+                Label {
+                    anchors.left: parent.left
+                    anchors.verticalCenter: parent.verticalCenter
+                    text: I18n.tr("Recent")
+                    typeRole: "detail"; inkRole: "fg3"
+                }
+                Item {
+                    anchors.right: parent.right
+                    anchors.verticalCenter: parent.verticalCenter
+                    width: clearLabel.implicitWidth + Math.round(16 * root.s)
+                    height: Math.round(24 * root.s)
+                    Shape {
+                        anchors.fill: parent
+                        s: root.s
+                        cutSize: Look.cutRow
+                        fill: clearHover.containsMouse ? Lithic.alpha(Lithic.fg, 0.07) : "transparent"
+                    }
+                    Text {
+                        id: clearLabel
+                        anchors.centerIn: parent
+                        text: I18n.tr("Clear")
+                        color: clearHover.containsMouse ? Lithic.fg : Lithic.fg2
+                        font.family: Look.sans
+                        font.pixelSize: Math.round(11 * root.s)
+                        renderType: Text.NativeRendering
+                    }
+                    MouseArea {
+                        id: clearHover
+                        anchors.fill: parent
+                        hoverEnabled: true
+                        cursorShape: Qt.PointingHandCursor
+                        acceptedButtons: Qt.LeftButton
+                        onClicked: root.clearHistory()
+                    }
+                }
             }
             Repeater {
                 model: root.history.slice(0, 6)
@@ -201,7 +309,7 @@ Item {
                         anchors.fill: parent
                         s: root.s
                         cutSize: Look.cutRow
-                        fill: histHover.hovered ? Lithic.alpha(Lithic.fg, 0.05) : "transparent"
+                        fill: histHover.containsMouse ? Lithic.alpha(Lithic.fg, 0.05) : "transparent"
                     }
                     Symbol {
                         id: histGlyph
@@ -243,9 +351,9 @@ Item {
 
         Flickable {
             id: answerScroller
-            visible: !!root.frame.text && (root.machineState === "done" || root.machineState === "error" || root.machineState === "approval")
+            visible: !!root.frame.text && (root.machineState === "done" || root.machineState === "error")
             width: parent.width
-            height: visible ? Math.min(answer.implicitHeight, root.machineState === "approval" ? 54 * root.s : Math.max(70 * root.s, root.maximumHeight * 0.65)) : 0
+            height: visible ? Math.min(answer.implicitHeight, Math.max(70 * root.s, root.maximumHeight * 0.65)) : 0
             contentWidth: width; contentHeight: answer.implicitHeight; clip: true
             Oni.OniAnswer { id: answer; width: parent.width; content: String(root.frame.text || "") }
             onVisibleChanged: {
@@ -267,8 +375,31 @@ Item {
         Label {
             visible: root.machineState === "approval"
             width: parent.width
-            text: I18n.tr("Command to run")
-            typeRole: "label"; wrapMode: Text.WrapAtWordBoundaryOrAnywhere
+            text: root.approvalTitle
+            typeRole: "title"; wrapMode: Text.WordWrap; maximumLineCount: 3
+        }
+        Item {
+            visible: root.machineState === "approval" && (asker.text !== "" || approvalClock.text !== "")
+            width: parent.width
+            height: visible ? Math.round(18 * root.s) : 0
+            Label {
+                id: asker
+                anchors.left: parent.left
+                anchors.right: timeLeft.left
+                anchors.rightMargin: Math.round(12 * root.s)
+                anchors.verticalCenter: parent.verticalCenter
+                text: root.approvalAsker !== "" ? I18n.tr("Asked by %1").arg(root.approvalAsker) : ""
+                typeRole: "detail"; inkRole: "fg2"
+            }
+            Label {
+                id: timeLeft
+                anchors.right: parent.right
+                anchors.verticalCenter: parent.verticalCenter
+                text: approvalClock.text
+                typeRole: "detail"; numeric: true
+                // the last ten seconds take one step of colour and hold it
+                ink: approvalClock.closing ? Lithic.amber : Lithic.fg3
+            }
         }
         Shape {
             visible: root.machineState === "approval"
@@ -291,7 +422,7 @@ Item {
                 Text {
                     id: commandText
                     width: parent.width
-                    text: String(root.frame.command || "")
+                    text: ApprovalLogic.plain(root.approvalSubject)
                     textFormat: Text.PlainText
                     color: Lithic.fg
                     font.family: Look.mono
@@ -308,15 +439,57 @@ Item {
             text: commandScroller.atYEnd ? I18n.tr("End of command.") : I18n.tr("Scroll or use the arrow keys to review the entire command.")
             typeRole: "detail"; inkRole: "fg2"; wrapMode: Text.WrapAtWordBoundaryOrAnywhere
         }
-        Plaque {
+        Row {
+            visible: root.machineState === "approval" && root.approvalRisky
+            width: parent.width
+            spacing: Math.round(8 * root.s)
+            Flake {
+                id: riskFlake
+                y: Math.round((riskWords.lineHeight - height) / 2)
+                tone: "failed"
+            }
+            Label {
+                id: riskWords
+                width: parent.width - riskFlake.width - parent.spacing
+                text: I18n.tr("High risk. Read it through before you allow it.")
+                typeRole: "detail"; inkRole: "fg"; wrapMode: Text.WordWrap; maximumLineCount: 2
+            }
+        }
+        Column {
+            visible: root.machineState === "approval" && root.approvalDetails.length > 0
+            width: parent.width
+            spacing: Math.round(2 * root.s)
+            Repeater {
+                model: Math.min(6, root.approvalDetails.length)
+                delegate: Label {
+                    required property int index
+                    width: parent.width
+                    text: ApprovalLogic.plain(root.approvalDetails[index])
+                    typeRole: "detail"; wrapMode: Text.WordWrap; maximumLineCount: 3
+                }
+            }
+        }
+        Approval.ChoiceRow {
             visible: root.machineState === "approval"
-            text: I18n.tr("Run command"); small: true; kind: "gold"; glyph: "play_arrow"
-            enabled: root.oniEnabled && commandScroller.atYEnd
-            onClicked: root.activate()
+            width: parent.width
+            enabled: root.oniEnabled && !root.answering
+            options: root.offered
+            risky: root.approvalRisky
+            ready: root.readThrough
+            takesFocus: false
+            onChosen: verdict => root.answer(verdict)
+        }
+        Label {
+            visible: root.machineState === "approval" && root.approvalError !== ""
+            width: parent.width
+            text: root.approvalError
+            typeRole: "detail"; ink: Lithic.jasper; wrapMode: Text.WordWrap; maximumLineCount: 3
         }
         Plaque {
             visible: root.busy
             text: I18n.tr("Cancel"); small: true; kind: "quiet"
+            // the bar's keys belong to its field
+            focusPolicy: Qt.NoFocus
             onClicked: root.activateSecondary()
         }
     }

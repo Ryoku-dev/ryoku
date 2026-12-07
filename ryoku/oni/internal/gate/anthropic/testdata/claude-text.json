@@ -1,0 +1,156 @@
+{
+ "model": "claude-opus-5-5",
+ "messages": [
+  {
+   "role": "user",
+   "content": [
+    {
+     "type": "text",
+     "text": "Reminder text."
+    },
+    {
+     "type": "text",
+     "text": "Say hi"
+    }
+   ]
+  },
+  {
+   "role": "system",
+   "content": [
+    {
+     "type": "text",
+     "text": "Environment text.",
+     "cache_control": {
+      "type": "ephemeral"
+     }
+    }
+   ],
+   "output_config": {
+    "effort": "medium"
+   }
+  }
+ ],
+ "system": [
+  {
+   "type": "text",
+   "text": "Header text."
+  },
+  {
+   "type": "text",
+   "text": "Identity text.",
+   "cache_control": {
+    "type": "ephemeral"
+   }
+  },
+  {
+   "type": "text",
+   "text": "System text.",
+   "cache_control": {
+    "type": "ephemeral"
+   }
+  }
+ ],
+ "tools": [
+  {
+   "name": "Bash",
+   "description": "Runs a shell command.",
+   "input_schema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "command": {
+      "description": "A value.",
+      "type": "string"
+     },
+     "timeout": {
+      "description": "A value.",
+      "type": "number"
+     },
+     "description": {
+      "description": "A value.",
+      "type": "string"
+     },
+     "run_in_background": {
+      "description": "A value.",
+      "type": "boolean"
+     },
+     "dangerouslyDisableSandbox": {
+      "description": "A value.",
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "command"
+    ],
+    "additionalProperties": false
+   }
+  },
+  {
+   "name": "Read",
+   "description": "Reads a file.",
+   "input_schema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "file_path": {
+      "description": "A value.",
+      "type": "string"
+     },
+     "offset": {
+      "description": "A value.",
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 9007199254740991
+     },
+     "limit": {
+      "description": "A value.",
+      "type": "integer",
+      "exclusiveMinimum": 0,
+      "maximum": 9007199254740991
+     },
+     "pages": {
+      "description": "A value.",
+      "type": "string"
+     },
+     "allow_large": {
+      "description": "A value.",
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "file_path"
+    ],
+    "additionalProperties": false
+   }
+  },
+  {
+   "name": "DeferredToolPlaceholder",
+   "description": "Keeps deferred tools available.",
+   "input_schema": {
+    "type": "object",
+    "properties": {}
+   },
+   "defer_loading": true
+  }
+ ],
+ "metadata": {
+  "user_id": "{\"device_id\":\"device-1\",\"account_uuid\":\"\",\"session_id\":\"session-1\"}"
+ },
+ "max_tokens": 128000,
+ "thinking": {
+  "type": "adaptive",
+  "display": "omitted"
+ },
+ "context_management": {
+  "edits": [
+   {
+    "type": "clear_thinking_20251015",
+    "keep": "all"
+   }
+  ]
+ },
+ "output_config": {
+  "effort": "medium"
+ },
+ "stream": true
+}

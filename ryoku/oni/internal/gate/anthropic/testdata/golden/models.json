@@ -1,0 +1,1 @@
+{"data":[{"type":"model","id":"oni/auto","display_name":"Auto","created_at":"2025-12-06T00:00:00Z","max_input_tokens":200000},{"type":"model","id":"anthropic/claude-opus-5-5","display_name":"anthropic/claude-opus-5-5","created_at":"1970-01-01T00:00:00Z","max_input_tokens":null}],"has_more":false,"first_id":"oni/auto","last_id":"anthropic/claude-opus-5-5"}

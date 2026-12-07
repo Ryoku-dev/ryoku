@@ -13,8 +13,9 @@ epoch=1
 pkgdesc="Ryoku shell IPC daemon: supervises the Quickshell desktop"
 arch=('x86_64')
 url="https://ryoku.dev"
-# ryoget adapts download code from Prism, so Prism's MIT license ships too
-license=('GPL-3.0-or-later' 'MIT')
+# ryoget adapts download code from Prism, so Prism's MIT license ships too;
+# onid links golang.org/x code under BSD-3-Clause
+license=('GPL-3.0-or-later' 'MIT' 'BSD-3-Clause')
 # uv provisions the ryostage engine's Python 3.13 venv (ryostage install); the
 # system python rolls ahead of onnxruntime's wheels, so the engine can't use it.
 # Python's built-in equalizer needs the processor and its LV2 effects at runtime.
@@ -22,13 +23,18 @@ license=('GPL-3.0-or-later' 'MIT')
 # package) drives to index projects and report tokens saved. A hard depend so it
 # ships with Oni across the ISO, `ryoku update` and the shell installer; Oni only
 # invokes it while Oni is on.
-depends=('quickshell' 'ffmpeg' 'wayland' 'libxkbcommon' 'jq' 'python' 'python-gobject' 'at-spi2-core' 'uv' 'socat' 'gum' 'qrencode' 'upower' 'brightnessctl' 'ddcutil' 'wtype' 'grim' 'wl-clipboard' 'zenity' 'power-profiles-daemon' 'networkmanager' 'curl' 'libnotify' 'inotify-tools' 'easyeffects' 'lsp-plugins-lv2' 'calf' 'prowl-bin')
+# bubblewrap and libsecret: onid runs /usr/bin/bwrap for the shield and
+# /usr/bin/secret-tool to unlock Kura at login, both at fixed paths, never
+# through PATH, so the packages that own those paths are hard depends.
+depends=('quickshell' 'ffmpeg' 'wayland' 'libxkbcommon' 'jq' 'python' 'python-gobject' 'at-spi2-core' 'uv' 'socat' 'gum' 'qrencode' 'upower' 'brightnessctl' 'ddcutil' 'wtype' 'grim' 'wl-clipboard' 'zenity' 'power-profiles-daemon' 'networkmanager' 'curl' 'libnotify' 'inotify-tools' 'easyeffects' 'lsp-plugins-lv2' 'calf' 'prowl-bin' 'bubblewrap' 'libsecret')
 makedepends=('go' 'wayland' 'wayland-protocols' 'libxkbcommon' 'ffmpeg')
 optdepends=(
   'kdeconnect: send ryoshot captures to paired devices'
   'yt-dlp: download media from sites the native resolvers do not cover'
 )
 source=()
+# pre_remove gives every user's harnesses back the settings the Gate replaced
+install="$pkgname.install"
 
 _repo="$startdir/../../.."
 

@@ -3,11 +3,13 @@ name: Go unit tests
 # Build + test gates for the Go modules no other workflow covered: the ryoku
 # CLI (update / doctor / materialize, the no-migrations delivery spine), the
 # shell IPC daemon, the window-manager seam (ryoku/wm, vendored into every Go
-# consumer), the standalone shell installer, and the store, Hub, and Rashin
+# consumer), the standalone shell installer, and the store, Hub, and Oni
 # modules. The build step alone is load-bearing: these ship as prebuilt
 # binaries or compile during ISO and package builds, and an IPC compile break
 # once reached unstable-dev unseen because nothing built the package in CI.
-# Rashin's one module includes its daemon, command line and Gio application.
+# Oni is two modules: ryoku/oni holds the onid daemon and the ryoni command
+# line, and ryoku/oni/app holds the Gio application, which vendors the core's
+# wire and client packages plus the Lithic Go library and ryoku-i18n.
 # unstable-dev is in the push triggers for the same reason: that is the branch
 # integration happens on.
 
@@ -17,6 +19,8 @@ on:
       - 'ryoku/cli/**'
       - 'ryoku/shell/ipc/**'
       - 'ryoku/oni/**'
+      - 'docs/lithic/library/go/**'
+      - 'ryoku/i18n/*'
       - 'ryoku/vault/**'
       - 'ryoku/shell/ryoget/**'
       - 'ryoku/wm/**'
@@ -33,6 +37,8 @@ on:
       - 'ryoku/cli/**'
       - 'ryoku/shell/ipc/**'
       - 'ryoku/oni/**'
+      - 'docs/lithic/library/go/**'
+      - 'ryoku/i18n/*'
       - 'ryoku/vault/**'
       - 'ryoku/shell/ryoget/**'
       - 'ryoku/wm/**'
@@ -88,7 +94,7 @@ jobs:
           go test -short ./...
 
   oni:
-    name: Oni integration service
+    name: Oni daemon and command line
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
@@ -99,19 +105,94 @@ jobs:
         with:
           go-version-file: ryoku/oni/go.mod
 
+      # The shield confines harnesses with bubblewrap; with it installed its
+      # escape tests run. A runner that refuses unprivileged user namespaces
+      # makes the shield's probe report no support, and those tests skip with
+      # the reason instead of failing.
+      - name: Install bubblewrap
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq bubblewrap
+
+      # Ubuntu's default AppArmor policy refuses unprivileged user namespaces,
+      # which bubblewrap needs. Lifting it lets the escape tests run here; a
+      # runner without the switch keeps the skip described above.
+      - name: Allow unprivileged user namespaces
+        run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0 || true
+
+      # The vendor tree is what package builds compile; a go.mod change that
+      # was not re-vendored builds here from the stale copy and nowhere else.
+      - name: Vendored tree matches go.mod
+        shell: bash
+        working-directory: ryoku/oni
+        run: |
+          go mod vendor
+          git diff --exit-code -- vendor
+          untracked=$(git status --porcelain -- vendor)
+          if [ -n "$untracked" ]; then
+            printf '%s\n' "$untracked"
+            echo "go mod vendor changes the tree; run it and commit the result" >&2
+            exit 1
+          fi
+
       - name: Build, vet, and test
         shell: bash
         working-directory: ryoku/oni
         run: |
-          go build ./...
-          go vet ./...
-          go test ./...
+          CGO_ENABLED=0 go build -mod=vendor ./...
+          CGO_ENABLED=0 go vet -mod=vendor ./...
+          CGO_ENABLED=0 go test -mod=vendor ./...
 
       - name: Verify shipped knowledge
         run: |
           python3 ryoku/vault/commands/check_coverage.py
-          python3 ryoku/vault/semantic/index.py check
-          python3 -m unittest discover -s ryoku/vault/semantic -p 'test_*.py'
+
+  oni-app:
+    name: Oni desktop app
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: ryoku/oni/app/go.mod
+
+      # Gio links Wayland, X11, xkbcommon and EGL through cgo and needs the
+      # Vulkan headers: the makedepends ryoku-desktop's PKGBUILD carries, under
+      # this image's package names.
+      - name: Install Gio build dependencies
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq pkg-config libwayland-dev libxkbcommon-dev \
+            libxkbcommon-x11-dev libx11-dev libx11-xcb-dev libxcb1-dev \
+            libxcursor-dev libxfixes-dev libegl-dev libgles-dev libvulkan-dev
+
+      # The app vendors the core module's wire and client packages through a
+      # replace, so a protocol change in ryoku/oni that was not re-vendored
+      # here leaves the app speaking the old one.
+      - name: Vendored tree matches go.mod
+        shell: bash
+        working-directory: ryoku/oni/app
+        run: |
+          go mod vendor
+          git diff --exit-code -- vendor
+          untracked=$(git status --porcelain -- vendor)
+          if [ -n "$untracked" ]; then
+            printf '%s\n' "$untracked"
+            echo "go mod vendor changes the tree; run it and commit the result" >&2
+            exit 1
+          fi
+
+      # Headless: the tests must never reach a display, so any the runner
+      # carries is cleared first.
+      - name: Build, vet, and test
+        shell: bash
+        working-directory: ryoku/oni/app
+        run: |
+          unset WAYLAND_DISPLAY DISPLAY
+          go build -mod=vendor ./...
+          go vet -mod=vendor ./...
+          go test -mod=vendor ./...
 
   ryoget:
     name: ryoget download engine

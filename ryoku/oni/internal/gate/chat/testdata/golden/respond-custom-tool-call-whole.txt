@@ -1,0 +1,2 @@
+200 application/json
+{"id":"chatcmpl-test","object":"chat.completion","created":1765000000,"model":"local/qwen","choices":[{"index":0,"message":{"role":"assistant","content":null,"refusal":null,"tool_calls":[{"id":"call_p","type":"custom","custom":{"name":"apply_patch","input":"*** Begin Patch\n*** End Patch"}}]},"logprobs":null,"finish_reason":"tool_calls"}],"usage":{"prompt_tokens":120,"completion_tokens":30,"total_tokens":150,"prompt_tokens_details":{"cached_tokens":100,"cache_write_tokens":8},"completion_tokens_details":{"reasoning_tokens":5}}}

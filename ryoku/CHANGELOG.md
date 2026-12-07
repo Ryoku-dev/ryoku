@@ -1,8 +1,38 @@
 # Changelog: ryoku/
 
 ## Unreleased
-- **Oni connects agent harnesses to Ryoku tools and knowledge.** Choose a
-  harness in Settings and use your Ryoku Account for context requests.
+- **Oni is rebuilt around your own harness and models, with nothing hosted.**
+  The daemon is `onid`, the command line `ryoni` and everything is set up in
+  the new Oni app; `ryoku-oni` is gone with no alias. Context lookups read
+  this computer and the shipped wiki only, and no Ryoku Account is needed.
+  Oni stays off until you turn it on, and nothing of it runs while it is off
+  (`oni/`, `docs/oni.md`).
+- **The Gate gives your harnesses one model endpoint on this computer.** It
+  speaks Anthropic Messages, OpenAI Responses and Chat Completions on
+  `127.0.0.1:4102`, routes across the providers you choose and the model
+  servers you run, and fails over before the first byte. It is off by
+  default, a built-in provider or local server stays off until you turn it on
+  (or save a provider's key), and a Claude Code sign-in passes through
+  untouched without Oni keeping it. Connecting a harness while the Gate is on
+  writes the Gate into its own config with a backup and a receipt, undone on
+  disconnect, Gate off, Oni off, `onid retire` and package removal (on NixOS,
+  run `onid retire` first).
+- **Kura keeps keys, variables and logins sealed.** An agent uses an item
+  through `ryoni http`, `ryoni run` or `ryoni fill` and never reads it. Each
+  item is bound to hosts, programs or windows, a use outside them needs your
+  passphrase, and the docs say plainly what it does not protect.
+- **Oni runs a harness in the Shield.** Asks from the desktop run inside
+  bubblewrap with your keys, browser profiles, history and Oni's own files
+  hidden, and only the workspace and the harness's own folders writable. A
+  harness can be switched to run open.
+- **Only you answer Oni's approvals.** The desktop pop-up and the Oni app
+  answer them; `ryoni` and the program that asked cannot. Reading another
+  app's window asks once per app, like a screenshot.
+- **Doctor moves Oni to its new layout once.** The ask history leaves
+  `shell.json`, the retired `oni.screenAssistant` key goes, the request log
+  becomes private, harness skills and hooks that still call `ryoku-oni` are
+  refreshed while Oni is on, and old `ryoku-oni` binaries in `~/.local/bin`
+  are removed (`cli/internal/doctor/reconcile_oni_layout.go`).
 - **The touchpad has its own pointer speed (#945).** `desktop.input.touchSensitivity`
   sets it apart from the mouse; unset, it follows the mouse sensitivity, so
   nothing changes until it is moved. niri writes it into its touchpad block;
