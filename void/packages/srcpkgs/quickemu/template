@@ -1,6 +1,6 @@
 # Template file for 'quickemu'
 pkgname=quickemu
-version=4.9.9
+version=4.9.10
 revision=1
 noarch=yes
 depends="bash qemu coreutils grep jq procps-ng python3 cdrtools usbutils util-linux sed spice-gtk swtpm wget xrandr zsync edk2-ovmf xdg-user-dirs socat"
@@ -9,7 +9,7 @@ maintainer="Ryoku <releases@ryoku.dev>"
 license="MIT"
 homepage="https://github.com/quickemu-project/quickemu"
 distfiles="${homepage}/archive/refs/tags/${version}.tar.gz"
-checksum=ef5c5015e91c4fef6797c4961c400d18e1ae8191a8d1eae6e3512823dd2ff2a8
+checksum=94f72d6a44881088f532f13ddbec44dd72a6573cdf05c60932066568f7f3c066
 
 
 do_install() {

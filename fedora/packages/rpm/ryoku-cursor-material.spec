@@ -1,9 +1,9 @@
 %global bibata_commit f4ccfe8abb63fddc7b3ce51a866fd8378395cb3d
-%global recipe_commit af45724500f503692faeb8db5cd0bf06bb19fec0
+%global recipe_commit d2dd2c2ed01f58d7f4828ffddb35668449ba83dd
 
 Name:           ryoku-cursor-material
-Version:        1.0.0
-Release:        3%{?dist}
+Version:        1.6.0
+Release:        1%{?dist}
 Summary:        Material Bibata cursor following the Ryoku accent
 License:        GPL-3.0-or-later AND MIT
 URL:            https://github.com/SakibShahariar/material-bibata-cursor

@@ -1,6 +1,6 @@
 # Template file for 'localsend-bin'
 pkgname=localsend-bin
-version=1.18.2
+version=1.19.0
 revision=1
 archs="x86_64"
 create_wrksrc=yes
@@ -13,7 +13,7 @@ license="Apache-2.0"
 homepage="https://github.com/localsend/localsend"
 distfiles="${homepage}/releases/download/v${version}/LocalSend-${version}-linux-x86-64.deb
  ${homepage}/raw/v${version}/LICENSE"
-checksum="cc42a4f3eacdcb25ec31f0016b1272acb003145ab30484db8965450e20c72cd2
+checksum=" f2cc2d1f8a2542799576e4c1cc61ed1f35c6a7dba2f375870e8500eab6fbfe66
  38514afa30358fc21ef37551f3119b27d820427ece3c6f0ae014c7e47338c087"
 nostrip=yes
 provides="localsend-${version}_${revision}"
