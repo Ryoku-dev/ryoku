@@ -34,7 +34,7 @@ func TestRefusalTextCannotRestAProvider(t *testing.T) {
 		{429, "slow down", failureRate, time.Minute},
 		{429, "daily quota used up", failureRate, 12 * time.Hour},
 	} {
-		got := classifyFailure(&upstreamError{status: c.status, text: c.text}, now)
+		got := classifyFailure(&upstreamError{status: c.status, text: c.text}, "m1", now)
 		if got.kind != c.kind || got.duration != c.rest {
 			t.Errorf("%d %q: kind %d for %v, want kind %d for %v", c.status, c.text, got.kind, got.duration, c.kind, c.rest)
 		}

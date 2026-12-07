@@ -144,7 +144,7 @@ func Open(opts Options) (*Gate, error) {
 	}
 	g.router, err = route.New(route.Options{
 		Catalog: table, Ledger: led, Local: g.probe, Discover: g.lister, Codecs: routerCodecs,
-		Doer: d, KeyState: g.keyState, Disabled: g.disabled, Now: opts.Now,
+		Doer: d, KeyState: g.keyState, Disabled: g.disabled, Selected: g.Favourites, Now: opts.Now,
 	})
 	if err != nil {
 		g.lister.Close()

@@ -60,6 +60,9 @@ type ProviderView struct {
 	Enabled  bool
 	KeyState KeyState
 	Note     string
+	// Automatic is one sentence on which of its models route
+	// automatically, empty when every listed model does.
+	Automatic string
 	// Models counts its models, Available those a request could reach now,
 	// Free those it serves without billing.
 	Models    int
@@ -176,7 +179,7 @@ func (r *Router) Providers(ctx context.Context) []ProviderView {
 		view := ProviderView{
 			ID: e.p.ID, Name: e.p.Name, Tier: e.p.Tier, Protocol: e.p.Protocol, BaseURL: e.p.BaseURL,
 			Local: e.local, Running: e.running, Refused: e.refused, Keyless: e.p.Keyless, Custom: e.p.Custom, Enabled: !r.disabled(e.p.ID),
-			KeyState: r.keyState(&e.p), Note: e.p.Note, Models: len(e.p.Models),
+			KeyState: r.keyState(&e.p), Note: e.p.Note, Models: len(e.p.Models), Automatic: r.automaticNote(&e.p),
 		}
 		if rest, ok := rests.provider(e.p.ID); ok {
 			until := rest.Until

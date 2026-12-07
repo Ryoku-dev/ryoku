@@ -86,15 +86,19 @@ type wireEntry map[string]json.RawMessage
 
 func parseOpenAIListing(ctx context.Context, body []byte, s *set) error {
 	var raws []json.RawMessage
-	// OpenTyphoon answers with the bare list
+	// OpenTyphoon answers with the bare list, free.ai under "models"
 	if trimmed := strings.TrimSpace(string(body)); !strings.HasPrefix(trimmed, "[") {
 		var listing struct {
-			Data []json.RawMessage `json:"data"`
+			Data   []json.RawMessage `json:"data"`
+			Models []json.RawMessage `json:"models"`
 		}
 		if err := json.Unmarshal(body, &listing); err != nil {
 			return fmt.Errorf("read model listing: %w", err)
 		}
 		raws = listing.Data
+		if len(raws) == 0 {
+			raws = listing.Models
+		}
 	} else if err := json.Unmarshal(body, &raws); err != nil {
 		return fmt.Errorf("read model listing: %w", err)
 	}
@@ -188,9 +192,14 @@ func (w wireEntry) chat() bool {
 	return true
 }
 
+// nonChatKinds are listing types of models that do not answer a chat:
+// pictures, sound, video, embeddings and the like. "vision" and
+// "multimodal" models take text as well, so they stay listed.
 var nonChatKinds = []string{
-	"embedding", "embeddings", "image", "images", "image_generation", "audio", "audio_to_text",
-	"speech", "tts", "stt", "transcription", "video", "video_generation", "rerank", "moderation",
+	"embedding", "embeddings", "image", "images", "image_generation", "image_edit", "image_enhance",
+	"image_to_svg", "bg_removal", "ocr", "upscale", "audio", "audio_to_text", "audio_separate",
+	"speech", "tts", "text_to_speech", "text-to-speech", "stt", "transcription", "diarization", "music",
+	"translation", "video", "video_generation", "video_upscale", "rerank", "moderation",
 	"realtime", "3d", "decision",
 }
 

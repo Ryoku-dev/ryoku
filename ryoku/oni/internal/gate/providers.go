@@ -36,7 +36,7 @@ func (g *Gate) Providers(ctx context.Context) []wire.Provider {
 func (g *Gate) wireProvider(v route.ProviderView) wire.Provider {
 	p := wire.Provider{
 		ID: v.ID, Name: v.Name, Kind: wire.ProviderCustom, Tier: v.Tier, BaseURL: v.BaseURL, Protocol: string(v.Protocol),
-		Auth: catalog.AuthNone, KeyState: string(v.KeyState), Note: v.Note,
+		Auth: catalog.AuthNone, KeyState: string(v.KeyState), Note: v.Note, Automatic: v.Automatic,
 		Enabled: v.Enabled, Keyless: v.Keyless, Models: v.Models,
 	}
 	if v.Local {

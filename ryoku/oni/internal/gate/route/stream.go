@@ -246,8 +246,8 @@ func (s *routed) failed(err error) error {
 	s.failure = err
 	s.count(false)
 	now := s.r.now()
-	class := classifyFailure(err, now)
 	c := s.cand
+	class := classifyFailure(err, c.m.ID, now)
 	rest := func(model string, d time.Duration) {
 		_ = s.r.opts.Ledger.SetCooldown(ledger.Cooldown{Provider: c.e.p.ID, Model: model, Until: now.Add(d), Reason: class.reason})
 	}

@@ -151,6 +151,21 @@ func TestListingsOfOtherShapes(t *testing.T) {
 			t.Fatalf("typhoon = %#v", models)
 		}
 	})
+	t.Run("listing under models", func(t *testing.T) {
+		models := parsed(t, "", `{"models":[
+			{"id":"qwen-coder","name":"Qwen Coder","type":"code"},
+			{"id":"sdxl","name":"Stable Diffusion XL","type":"image"},
+			{"id":"lance-3b","name":"Lance 3B","type":"multimodal"},
+			{"id":"qwen-vl","name":"Qwen VL","type":"vision"},
+			{"id":"kokoro","type":"tts"},{"id":"rembg","type":"bg_removal"},{"id":"demucs","type":"audio_separate"},
+			{"id":"pyannote","type":"diarization"},{"id":"flux-edit","type":"image_edit"},{"id":"gfpgan","type":"image_enhance"},
+			{"id":"vtracer","type":"image_to_svg"},{"id":"musicgen","type":"music"},{"id":"paddle","type":"ocr"},
+			{"id":"nllb","type":"translation"},{"id":"realesr-video","type":"video_upscale"},{"id":"realesr","type":"upscale"}
+		]}`)
+		if len(models) != 3 || models["qwen-coder"].Name != "Qwen Coder" || models["lance-3b"].ID == "" || models["qwen-vl"].ID == "" {
+			t.Fatalf("models = %#v", models)
+		}
+	})
 }
 
 func TestNativeListings(t *testing.T) {

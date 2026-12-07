@@ -129,17 +129,23 @@ const (
 // and ExtraHeaders. Per-model class and tools settings are saved with
 // gate.model.set and shown in Settings.
 type Provider struct {
-	ID           string            `json:"id"`
-	Name         string            `json:"name"`
-	Kind         string            `json:"kind"`
-	Tier         string            `json:"tier"`
-	BaseURL      string            `json:"baseUrl"`
-	Protocol     string            `json:"protocol"`
-	Auth         string            `json:"auth"`
-	Key          string            `json:"key"`
-	KeyState     string            `json:"keyState"`
-	Health       string            `json:"health"`
-	Note         string            `json:"note"`
+	ID       string `json:"id"`
+	Name     string `json:"name"`
+	Kind     string `json:"kind"`
+	Tier     string `json:"tier"`
+	BaseURL  string `json:"baseUrl"`
+	Protocol string `json:"protocol"`
+	Auth     string `json:"auth"`
+	Key      string `json:"key"`
+	KeyState string `json:"keyState"`
+	Health   string `json:"health"`
+	Note     string `json:"note"`
+	// Automatic is one sentence on which of its models automatic routing
+	// (oni/auto, oni/fast, oni/smart, oni/local) may use: only the models
+	// the person marked as favourites or gave a setting, or, while none is,
+	// every listed model when it lists at most 20 and none when it lists
+	// more. Empty when every listed model may be used.
+	Automatic    string            `json:"automatic,omitempty"`
 	Enabled      bool              `json:"enabled"`
 	Keyless      bool              `json:"keyless"`
 	Models       int               `json:"models"`

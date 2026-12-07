@@ -34,8 +34,12 @@ func providerText(s string) string {
 // codec read it from the error body. text is kept whole only to classify
 // the refusal; Error shows it as providerText.
 type upstreamError struct {
-	status     int
-	text       string
+	status int
+	text   string
+	// code is the error's machine-readable code or type from the body
+	// (OpenAI "code" or "type", Anthropic "error.type"), empty when it
+	// has none.
+	code       string
 	retryAfter time.Duration
 }
 
@@ -95,7 +99,8 @@ const badKeyRest = 10 * time.Minute
 // maxRetryAfter bounds how long a provider's own Retry-After may rest it.
 const maxRetryAfter = time.Hour
 
-func classifyFailure(err error, now time.Time) failureClass {
+// classifyFailure is how err, a failed attempt at model, is handled.
+func classifyFailure(err error, model string, now time.Time) failureClass {
 	var render *renderError
 	if errors.As(err, &render) {
 		return failureClass{kind: failureRender, reason: "request not expressible"}
@@ -104,11 +109,11 @@ func classifyFailure(err error, now time.Time) failureClass {
 		// nothing was sent; another provider may answer instead
 		return failureClass{kind: failureUpstream, duration: 2 * time.Minute, reason: "something else listens at its address"}
 	}
-	status, text := 0, ""
+	status, text, code := 0, "", ""
 	var retryAfter time.Duration
 	var upstream *upstreamError
 	if errors.As(err, &upstream) {
-		status, text, retryAfter = upstream.status, upstream.text, upstream.retryAfter
+		status, text, code, retryAfter = upstream.status, upstream.text, strings.ToLower(upstream.code), upstream.retryAfter
 	}
 	lower := strings.ToLower(text)
 	if lower == "" && err != nil {
@@ -137,7 +142,7 @@ func classifyFailure(err error, now time.Time) failureClass {
 		}
 		return failureClass{kind: failureRate, duration: duration, reason: "rate limit"}
 	}
-	if status == http.StatusNotFound || status == http.StatusGone || strings.Contains(lower, "model not found") || strings.Contains(lower, "model_not_found") {
+	if modelMissing(status, lower, code, strings.ToLower(model)) {
 		return failureClass{kind: failureModel, duration: 24 * time.Hour, reason: "model missing"}
 	}
 	if status == http.StatusRequestEntityTooLarge || strings.Contains(lower, "context length") || strings.Contains(lower, "context window") || strings.Contains(lower, "too many tokens") || strings.Contains(lower, "exceeds the available context size") {
@@ -153,6 +158,37 @@ func classifyFailure(err error, now time.Time) failureClass {
 		return failureClass{kind: failureUpstream, duration: 2 * time.Minute, reason: "upstream fault"}
 	}
 	return failureClass{kind: failureFatal, reason: "request refused"}
+}
+
+// modelMissing says a refusal means the model does not exist or this
+// endpoint does not serve it, so the next model may answer: a 404 or 410,
+// or a 400, 403 or 422 whose code says so (OpenAI model_not_found,
+// Anthropic not_found_error) or whose message names the model with words
+// saying it is unknown, missing or not served. A message must name the
+// model because a provider's words may repeat what the client sent.
+func modelMissing(status int, lower, code, model string) bool {
+	switch status {
+	case http.StatusNotFound, http.StatusGone:
+		return true
+	case http.StatusBadRequest, http.StatusForbidden, http.StatusUnprocessableEntity:
+	default:
+		return false
+	}
+	if code == "model_not_found" || code == "not_found_error" {
+		return true
+	}
+	if model == "" || !strings.Contains(lower, model) {
+		return false
+	}
+	for _, marker := range []string{
+		"not found", "does not exist", "doesn't exist", "unknown model", "no such model", "invalid model",
+		"not a model", "not a valid model", "not served", "not serve", "not available", "unavailable", "not supported by this endpoint",
+	} {
+		if strings.Contains(lower, marker) {
+			return true
+		}
+	}
+	return false
 }
 
 func invalidCredential(status int, lower string) bool {

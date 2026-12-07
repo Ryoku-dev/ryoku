@@ -47,6 +47,10 @@ type Options struct {
 	KeyState func(providerID string) KeyState
 	// Disabled says the user turned a provider off; nil means none is.
 	Disabled func(providerID string) bool
+	// Selected are the provider/model ids the person marked as favourites;
+	// with the models that have a setting they are the models an automatic
+	// order may use (see AutoListLimit). nil means none is marked.
+	Selected func() []string
 	// Now is the clock; nil means time.Now.
 	Now func() time.Time
 }

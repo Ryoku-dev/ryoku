@@ -140,12 +140,26 @@ func (r *Router) candidates(ctx context.Context, req llm.Request, plan Plan) (se
 			}
 			continue
 		}
+		var selected map[string]bool
+		all := true
+		if !listed {
+			selected, all = r.automatic(&e.p)
+			if !all && len(selected) == 0 {
+				if nearest == "" {
+					nearest = fmt.Sprintf("%s lists %d models and none is selected for automatic routing; mark the ones to use as favourites", e.p.Name, len(e.p.Models))
+				}
+				continue
+			}
+		}
 		var stats map[string]ledger.Stat
 		for j := range e.p.Models {
 			m := &e.p.Models[j]
 			id := e.p.ID + "/" + m.ID
 			place, isNamed := named[id]
 			if listed && !isNamed {
+				continue
+			}
+			if !all && !selected[m.ID] {
 				continue
 			}
 			if !isNamed {

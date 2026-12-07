@@ -240,6 +240,8 @@ type setup struct {
 	codecs    []proto.Kind
 	// discover reads the providers' own listings
 	discover bool
+	// selected are the person's favourites; nil when none
+	selected func() []string
 }
 
 // newRouter routes over only the given providers.
@@ -285,7 +287,7 @@ func newRouter(t *testing.T, s setup) (*Router, *ledger.DB) {
 		t.Cleanup(lister.Close)
 	}
 	r, err := New(Options{
-		Catalog: table, Ledger: db, Codecs: codecs, Doer: s.doer, Now: s.now, Discover: lister, KeyState: keyState,
+		Catalog: table, Ledger: db, Codecs: codecs, Doer: s.doer, Now: s.now, Discover: lister, KeyState: keyState, Selected: s.selected,
 		Disabled: func(id string) bool {
 			return !slices.Contains(ids, id) && !catalog.LocalID(id)
 		},
