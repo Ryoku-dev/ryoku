@@ -340,13 +340,24 @@ Scope {
                     const m = frameMenus.masks[a];
                     if (!m) continue;
                     if (m.tw > 0 && mouse.x >= m.tx && mouse.x < m.tx + m.tw
-                        && mouse.y >= m.ty && mouse.y < m.ty + m.th) return;
+                        && mouse.y >= m.ty && mouse.y < m.ty + m.th) {
+                        // A bar style's own window sits under this full-screen
+                        // surface while a menu is up, so a press on the menu's
+                        // trigger lands here instead of on the widget: it is the
+                        // second click of the toggle. Sumi's rails sit above.
+                        if (!root.sumiActive)
+                            frameMenus.closeAt(a);
+                        return;
+                    }
                     if (m.bw > 0 && mouse.x >= m.bx && mouse.x < m.bx + m.bw
                         && mouse.y >= m.by && mouse.y < m.by + m.bh) return;
                 }
-                if (mouse.x < root.edgeReserve("left") || mouse.y < root.edgeReserve("top")
+                // Sumi's rail bands belong to the rails. Another style's bar
+                // window is covered by this surface, so a press there would be
+                // swallowed; it dismisses like any outside press instead.
+                if (root.sumiActive && (mouse.x < root.edgeReserve("left") || mouse.y < root.edgeReserve("top")
                     || mouse.x >= overlay.width - root.edgeReserve("right")
-                    || mouse.y >= overlay.height - root.edgeReserve("bottom"))
+                    || mouse.y >= overlay.height - root.edgeReserve("bottom")))
                     return;
                 frameMenus.closeAll();
             }
