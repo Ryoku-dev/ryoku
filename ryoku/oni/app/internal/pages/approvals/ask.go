@@ -71,8 +71,9 @@ func labelled(gtx layout.Context, th *theme.Theme, gutter int, label string, fir
 // layout draws the group at its full height. lead marks the oldest
 // approval, whose "Allow once" is the page's one gold action; first is the
 // group under the pane's head, which already keeps its distance. mode is
-// how the rule for the approval's class stands, "" when it is not known.
-func (a *ask) layout(gtx layout.Context, th *theme.Theme, zone *time.Location, mode string, lead, first bool) layout.Dimensions {
+// how the rule for the approval's class stands, "" when it is not known;
+// asker is who asked, named as every page names them.
+func (a *ask) layout(gtx layout.Context, th *theme.Theme, zone *time.Location, mode, asker string, lead, first bool) layout.Dimensions {
 	width := gtx.Constraints.Max.X
 	pad := gtx.Dp(th.Sp.S4)
 	gutter := gtx.Dp(92)
@@ -105,7 +106,7 @@ func (a *ask) layout(gtx layout.Context, th *theme.Theme, zone *time.Location, m
 		gtx.Constraints.Max.X = width
 		return labelled(gtx, th, gutter, i18n.T("For"), gtx.Sp(th.T.Label.Line), func(gtx layout.Context) layout.Dimensions {
 			who, whoDims := record(gtx, func(gtx layout.Context) layout.Dimensions {
-				return line(gtx, th, th.T.Label, th.R.Fg, requesterName(approval.Requester))
+				return line(gtx, th, th.T.Label, th.R.Fg, asker)
 			})
 			place(gtx, image.Point{}, who)
 			at := whoDims.Size.X + gtx.Dp(th.Sp.S3)
@@ -173,7 +174,7 @@ func (a *ask) layout(gtx layout.Context, th *theme.Theme, zone *time.Location, m
 		}).Size.Y
 	}
 	y += pad
-	named(gtx, image.Rect(0, 0, width, y), a.name(), i18n.Tf("Asked by %s. %s", requesterName(approval.Requester), risk))
+	named(gtx, image.Rect(0, 0, width, y), a.name(), i18n.Tf("Asked by %s. %s", asker, risk))
 	return layout.Dimensions{Size: image.Pt(width, y)}
 }
 

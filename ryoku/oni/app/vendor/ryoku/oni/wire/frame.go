@@ -12,6 +12,11 @@ import (
 // client that never saw it has sent nothing, so it may safely retry.
 const Ready byte = 0x01
 
+// Refused is the byte a server writes in place of Ready when it will not
+// serve the peer at all; one message frame with a failed reply follows,
+// whose error says why. Retrying would only meet the same refusal.
+const Refused byte = 0x02
+
 // Size limits of one frame payload.
 const (
 	MaxMessage = 4 << 20

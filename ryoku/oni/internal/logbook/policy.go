@@ -39,6 +39,7 @@ func (l *Log) lineOf(e Record, text bool) line {
 		Command: e.Op,
 		Invoker: invoker(e.Requester),
 		Harness: e.Harness,
+		Via:     e.Requester.Via,
 		Model:   e.Model,
 		Ms:      e.Ms,
 		OK:      e.OK,
@@ -70,10 +71,12 @@ func (l *Log) lineOf(e Record, text bool) line {
 }
 
 func invoker(who wire.Requester) string {
-	if who.Harness != "" {
+	switch {
+	case who.Harness != "":
 		return who.Harness
-	}
-	if who.Exe != "" {
+	case who.Via != "":
+		return who.Via
+	case who.Exe != "":
 		return filepath.Base(who.Exe)
 	}
 	return ""

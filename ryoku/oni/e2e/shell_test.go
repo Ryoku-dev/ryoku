@@ -38,6 +38,9 @@ type shell struct {
 	gate      []*os.File
 	gatePort  int
 	starts    int
+	// knocks counts start requests on start.sock; a client knocks only
+	// when a dial found no daemon that admitted it.
+	knocks int
 
 	// answer picks the verdict for an approval; "" leaves it waiting.
 	answer    func(a linkApproval) string
@@ -106,6 +109,9 @@ func (s *shell) startBroker() {
 				_ = conn.SetDeadline(time.Now().Add(2 * time.Second))
 				line, err := bufio.NewReader(io.LimitReader(conn, 7)).ReadString('\n')
 				if err == nil && line == "start\n" {
+					s.mu.Lock()
+					s.knocks++
+					s.mu.Unlock()
 					_, _ = io.WriteString(conn, s.ensure())
 					return
 				}

@@ -1,12 +1,13 @@
 package peer
 
 import (
+	"errors"
 	"net"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strconv"
-	"strings"
 	"syscall"
 	"testing"
 )
@@ -113,12 +114,9 @@ func TestAChildSeesItsParentAndTheParentSeesItsChild(t *testing.T) {
 	if info.Pid != cmd.Process.Pid || info.IsParent() {
 		t.Fatalf("Of = %+v, child pid %d", info, cmd.Process.Pid)
 	}
-	chain := Ancestry(info.Pid, 3)
-	if len(chain) < 2 || chain[0].Pid != info.Pid || chain[1].Pid != os.Getpid() || chain[1].Exe == "" {
-		t.Fatalf("Ancestry = %+v", chain)
-	}
-	if !strings.HasSuffix(Label(chain[1]), "("+strconv.Itoa(os.Getpid())+")") {
-		t.Fatalf("Label = %q", Label(chain[1]))
+	chain := Lineage(info.Pid, 3)
+	if len(chain) < 2 || chain[0] != info.Pid || chain[1] != os.Getpid() {
+		t.Fatalf("Lineage = %v", chain)
 	}
 	server.Close()
 	if err := cmd.Wait(); err != nil {
@@ -127,13 +125,14 @@ func TestAChildSeesItsParentAndTheParentSeesItsChild(t *testing.T) {
 	if info.Alive() {
 		t.Fatal("an exited child still counts as alive")
 	}
-	if len(Ancestry(info.Pid, 3)) != 0 {
-		t.Fatal("an exited process still has an ancestry")
+	if len(Lineage(info.Pid, 3)) != 0 {
+		t.Fatal("an exited process still has a lineage")
 	}
 }
 
-// A process that made itself undumpable hides its /proc entries from its
-// own user, so Of cannot name it; Cred still says which process it is.
+// A process that made itself undumpable hides its executable from its own
+// user, so Of refuses it with ErrHidden while still naming the process, and
+// its lineage stays readable; Cred also says which process it is.
 func TestCredNamesAProcessThatCannotBeInspected(t *testing.T) {
 	l, path := listen(t)
 	cmd := exec.Command(os.Args[0], "-test.run=^$")
@@ -146,9 +145,13 @@ func TestCredNamesAProcessThatCannotBeInspected(t *testing.T) {
 		t.Fatal(err)
 	}
 	if os.Getuid() != 0 {
-		if info, err := Of(server); err == nil {
-			t.Fatalf("Of named an undumpable process: %+v", info)
+		info, err := Of(server)
+		if !errors.Is(err, ErrHidden) || info.Pid != cmd.Process.Pid || !info.SameUser() || info.Exe != "" || !info.Alive() {
+			t.Fatalf("Of = %+v, %v for an undumpable child %d", info, err, cmd.Process.Pid)
 		}
+	}
+	if chain := Lineage(cmd.Process.Pid, 2); len(chain) != 2 || chain[1] != os.Getpid() {
+		t.Fatalf("Lineage of an undumpable child = %v", chain)
 	}
 	pid, uid, err := Cred(server)
 	if err != nil || pid != cmd.Process.Pid || uid != os.Getuid() {
@@ -157,5 +160,129 @@ func TestCredNamesAProcessThatCannotBeInspected(t *testing.T) {
 	server.Close()
 	if err := cmd.Wait(); err != nil {
 		t.Fatalf("the child: %v", err)
+	}
+}
+
+// Runs compares the program file, not its name, and keeps a program that
+// was replaced on disk after it started as the path it ran from.
+func TestRunsComparesTheProgramFile(t *testing.T) {
+	self, err := os.Executable()
+	if err != nil {
+		t.Fatal(err)
+	}
+	raw, err := os.ReadFile(self)
+	if err != nil {
+		t.Fatal(err)
+	}
+	dir, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	link := filepath.Join(dir, "link")
+	if err := os.Symlink(self, link); err != nil {
+		t.Fatal(err)
+	}
+	twin := filepath.Join(dir, "twin")
+	if err := os.WriteFile(twin, raw, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	// a copy that runs as a child and is then replaced, as an upgrade does
+	upgraded := filepath.Join(dir, "upgraded")
+	if err := os.WriteFile(upgraded, raw, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	l, path := listen(t)
+	cmd := exec.Command(upgraded, "-test.run=^$")
+	cmd.Env = append(os.Environ(), helperEnv+"="+path)
+	if err := cmd.Start(); err != nil {
+		t.Fatal(err)
+	}
+	child, err := l.AcceptUnix()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Remove(upgraded); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(upgraded, raw, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	replaced, err := Of(child)
+	if err != nil {
+		t.Fatal(err)
+	}
+	client, err := net.DialUnix("unix", nil, &net.UnixAddr{Name: path, Net: "unix"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer client.Close()
+	server, err := l.AcceptUnix()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer server.Close()
+	own, err := Of(server)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if own.Replaced || !replaced.Replaced || replaced.Exe != upgraded {
+		t.Fatalf("own %+v, replaced %+v", own, replaced)
+	}
+	for _, tc := range []struct {
+		name string
+		info Info
+		path string
+		want bool
+	}{
+		{"its own file", own, self, true},
+		{"its file through a symlink", own, link, true},
+		{"a same-content file elsewhere", own, twin, false},
+		{"a path with no file", own, filepath.Join(dir, "missing"), false},
+		{"a replaced program at its old path", replaced, upgraded, true},
+		{"a replaced program at another path", replaced, self, false},
+		{"a process Of did not read", Info{Pid: os.Getpid()}, self, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := tc.info.Runs(tc.path); got != tc.want {
+				t.Fatalf("Runs(%s) = %v", tc.path, got)
+			}
+		})
+	}
+	child.Close()
+	if err := cmd.Wait(); err != nil {
+		t.Fatalf("the child: %v", err)
+	}
+}
+
+// Names reads a script the way a person calls it: the interpreter and the
+// script's name as well as the program and its comm.
+func TestNamesReadTheProgramCommAndArguments(t *testing.T) {
+	self, err := os.Executable()
+	if err != nil {
+		t.Fatal(err)
+	}
+	l, path := listen(t)
+	cmd := &exec.Cmd{Path: self, Args: []string{"node", "/usr/lib/node_modules/pi"}, Env: append(os.Environ(), helperEnv+"="+path)}
+	if err := cmd.Start(); err != nil {
+		t.Fatal(err)
+	}
+	server, err := l.AcceptUnix()
+	if err != nil {
+		t.Fatal(err)
+	}
+	names := Names(cmd.Process.Pid)
+	server.Close()
+	if err := cmd.Wait(); err != nil {
+		t.Fatalf("the child: %v", err)
+	}
+	program := filepath.Base(self)
+	comm := program[:min(len(program), 15)]
+	for _, want := range []string{program, comm, "node", "pi"} {
+		if !slices.Contains(names, want) {
+			t.Fatalf("Names = %v, want %q among them", names, want)
+		}
+	}
+	if got := Names(cmd.Process.Pid); got != nil {
+		t.Fatalf("an exited process still has names %v", got)
 	}
 }

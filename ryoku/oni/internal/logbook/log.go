@@ -92,20 +92,26 @@ type Record struct {
 // line is one log line on disk. The field names are those the log has
 // always used, so lines written before this revision still read.
 type line struct {
-	Time      string            `json:"time"`
-	Command   string            `json:"command"`
-	Args      string            `json:"args,omitempty"`
+	Time    string `json:"time"`
+	Command string `json:"command"`
+	Args    string `json:"args,omitempty"`
+	// Invoker is who the line was work for, in one word: the session's
+	// harness, else the harness the caller ran under, else its program.
 	Invoker   string            `json:"invoker,omitempty"`
 	Requester *wire.Requester   `json:"requester,omitempty"`
 	Facts     map[string]string `json:"facts,omitempty"`
-	Harness   string            `json:"harness,omitempty"`
-	Model     string            `json:"model,omitempty"`
-	Request   string            `json:"request,omitempty"`
-	Response  string            `json:"response,omitempty"`
-	Ms        int               `json:"ms"`
-	OK        bool              `json:"ok"`
-	Error     string            `json:"error,omitempty"`
-	Code      string            `json:"code,omitempty"`
+	// Harness is the session's harness, which Oni started and vouches for;
+	// Via is the harness the caller ran under by its parents' names, a
+	// label only, kept apart so the two are never taken for each other.
+	Harness  string `json:"harness,omitempty"`
+	Via      string `json:"via,omitempty"`
+	Model    string `json:"model,omitempty"`
+	Request  string `json:"request,omitempty"`
+	Response string `json:"response,omitempty"`
+	Ms       int    `json:"ms"`
+	OK       bool   `json:"ok"`
+	Error    string `json:"error,omitempty"`
+	Code     string `json:"code,omitempty"`
 }
 
 // Open prepares the log: its directory becomes 0700 and an existing log

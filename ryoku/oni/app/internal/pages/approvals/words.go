@@ -1,7 +1,6 @@
 package approvals
 
 import (
-	"path/filepath"
 	"strings"
 	"time"
 
@@ -28,19 +27,6 @@ func verdictLabel(verdict string) string {
 		return i18n.T("Deny")
 	}
 	return verdict
-}
-
-// requesterName is who asked, as the daemon's own approvals name them.
-func requesterName(r wire.Requester) string {
-	switch {
-	case r.Harness != "":
-		return r.Harness
-	case r.Exe != "":
-		return filepath.Base(r.Exe)
-	case r.Pid > 0:
-		return i18n.Tf("process %d", r.Pid)
-	}
-	return i18n.T("an unnamed program")
 }
 
 // requesterFacts are the kernel's facts about who asked, in one mono line.

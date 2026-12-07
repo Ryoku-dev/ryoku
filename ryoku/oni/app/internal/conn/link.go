@@ -37,7 +37,7 @@ func (s *Store) run() {
 				if snap.Phase != Off {
 					snap.Switching = false
 				}
-				snap.Phase, snap.Problem, snap.KuraOpen, snap.Loaded = Off, "", false, false
+				snap.Phase, snap.Problem, snap.Reason, snap.KuraOpen, snap.Loaded = Off, "", "", false, false
 				return true
 			})
 			wait, pause = s.options.OffPoll, s.options.RetryMin
@@ -45,7 +45,7 @@ func (s *Store) run() {
 			// a live link ended, most often because Oni was switched off: ask at once, and only a failed dial is a loss
 			pause, wait = s.options.RetryMin, 0
 		default:
-			s.lost(problem(err))
+			s.lost(err)
 			pause = min(pause*2, s.options.RetryMax)
 		}
 		select {
@@ -60,12 +60,13 @@ func (s *Store) run() {
 // lost records a dial that failed though Oni is switched on. The switch is
 // let go, so a press that never arrived can be made again. A retry that
 // fails the same way changes nothing and asks for no frame.
-func (s *Store) lost(problem string) {
+func (s *Store) lost(err error) {
+	problem, reason := problem(err), reason(err)
 	s.changeIf(func(snap *Snapshot) bool {
-		if snap.Phase == Lost && snap.Problem == problem && !snap.Switching {
+		if snap.Phase == Lost && snap.Problem == problem && snap.Reason == reason && !snap.Switching {
 			return false
 		}
-		snap.Phase, snap.Problem, snap.Switching = Lost, problem, false
+		snap.Phase, snap.Problem, snap.Reason, snap.Switching = Lost, problem, reason, false
 		return true
 	})
 }
@@ -117,7 +118,7 @@ func (s *Store) session() error {
 		return errors.New("the subscription ended before Oni answered")
 	}
 	s.change(func(snap *Snapshot) {
-		snap.Phase, snap.Problem, snap.Switching, snap.Loaded = Ready, "", false, true
+		snap.Phase, snap.Problem, snap.Reason, snap.Switching, snap.Loaded = Ready, "", "", false, true
 		snap.Link++
 	})
 	<-ended

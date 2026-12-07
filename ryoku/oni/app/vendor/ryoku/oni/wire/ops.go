@@ -180,6 +180,11 @@ type Requester struct {
 	Exe      string `json:"exe"`
 	Pid      int    `json:"pid"`
 	Shielded bool   `json:"shielded"`
+	// Via is the registered harness the caller runs under, read from the
+	// names its parent processes run as, when it named no session. It is a
+	// label for the person and the log, never a ground for trust: any
+	// program can run under a harness's name.
+	Via string `json:"via,omitempty"`
 }
 
 // Empty is the args or result of an op that carries nothing.

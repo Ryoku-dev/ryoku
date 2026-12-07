@@ -12,34 +12,13 @@ import (
 
 	"github.com/ryoku-dev/ryoku/docs/lithic/library/go/palette"
 
+	"ryoku/oni/app/internal/pages"
 	"ryoku/oni/app/internal/widgets"
 	"ryoku/oni/wire"
 )
 
 // names turns a harness id into the name people know it by.
-type names map[string]string
-
-func namesOf(harnesses []wire.Harness) names {
-	n := make(names, len(harnesses))
-	for _, h := range harnesses {
-		if h.Name != "" {
-			n[h.ID] = h.Name
-		}
-	}
-	return n
-}
-
-// program names a process by its file for people: Oni's own parts in
-// words, anything else as the file is called.
-func program(exe string) (string, bool) {
-	switch exe {
-	case "ryoni-app":
-		return i18n.T("The Oni app"), false
-	case "ryoku-shell":
-		return i18n.T("The desktop"), false
-	}
-	return exe, true
-}
+type names = map[string]string
 
 // who says who asked for an entry in the fewest words, and whether those
 // words are a name to set in the value face.
@@ -51,23 +30,14 @@ func who(e wire.Entry, n names) (string, bool) {
 		}
 		// the keeper names a process as "file (pid)"
 		if file, _, cut := strings.Cut(label, " ("); cut {
-			return program(file)
+			return pages.Program(file)
 		}
-		return program(label)
+		return pages.Program(label)
 	}
-	if id := e.Requester.Harness; id != "" {
-		if name, ok := n[id]; ok {
-			return name, false
-		}
-		return id, true
-	}
-	if e.Kind == kindModel {
+	if e.Kind == kindModel && e.Requester.Harness == "" {
 		return e.Fields["client"], true
 	}
-	if e.Requester.Exe != "" {
-		return program(e.Requester.Exe)
-	}
-	return "", false
+	return pages.Asker(e.Requester, n)
 }
 
 // verdict is how an entry ended, in a word, and the tone of that end. Idle
@@ -454,7 +424,8 @@ func keeps(e wire.Entry, kinds []string, query string) bool {
 	}
 	if strings.Contains(strings.ToLower(e.Title), query) ||
 		strings.Contains(strings.ToLower(e.Detail), query) ||
-		strings.Contains(strings.ToLower(e.Requester.Harness), query) {
+		strings.Contains(strings.ToLower(e.Requester.Harness), query) ||
+		strings.Contains(strings.ToLower(e.Requester.Via), query) {
 		return true
 	}
 	for _, v := range e.Fields {

@@ -7,6 +7,7 @@ import (
 	"os/exec"
 	"os/signal"
 	"path/filepath"
+	"slices"
 	"strings"
 	"syscall"
 	"testing"
@@ -26,9 +27,13 @@ func processTestExecutable(t *testing.T) string {
 	return path
 }
 
-func processTestStart(t *testing.T, executable, desktop string) *exec.Cmd {
+// processTestStart runs executable with args, 60 when none are given.
+func processTestStart(t *testing.T, executable, desktop string, args ...string) *exec.Cmd {
 	t.Helper()
-	cmd := exec.Command(executable, "60")
+	if len(args) == 0 {
+		args = []string{"60"}
+	}
+	cmd := exec.Command(executable, args...)
 	for _, item := range os.Environ() {
 		if !strings.HasPrefix(item, "GIO_LAUNCHED_DESKTOP_FILE=") && !strings.HasPrefix(item, "BAMF_DESKTOP_FILE_HINT=") {
 			cmd.Env = append(cmd.Env, item)
@@ -92,6 +97,36 @@ func TestCloseAppRejectsAmbiguity(t *testing.T) {
 	}
 	if err := cmd.Process.Signal(syscall.Signal(0)); err != nil {
 		t.Fatalf("ambiguous process was signaled: %v", err)
+	}
+}
+
+// Two entries for one program, the second with one more fixed argument
+// (thunar and thunar --bulk-rename), are told apart by that argument: each
+// close signals only the processes that are its own.
+func TestCloseAppTellsEntriesApartByTheirArguments(t *testing.T) {
+	user, _ := toolTestEnvironment(t)
+	executable := processTestExecutable(t)
+	apps := filepath.Join(user, "applications")
+	toolTestFile(t, filepath.Join(apps, "plain.desktop"), "[Desktop Entry]\nType=Application\nName=Plain\nExec="+executable+" %U\n", 0644)
+	toolTestFile(t, filepath.Join(apps, "narrow.desktop"), "[Desktop Entry]\nType=Application\nName=Narrow\nExec="+executable+" 61 %F\n", 0644)
+	for _, tc := range []struct{ close, keep string }{{"Plain", "61"}, {"Narrow", "60"}} {
+		plain := processTestStart(t, executable, "", "60")
+		narrow := processTestStart(t, executable, "", "61")
+		closed, kept := plain, narrow
+		if tc.close == "Narrow" {
+			closed, kept = narrow, plain
+		}
+		value, err := Execute(context.Background(), []string{"apps", "close", tc.close}, allowAll)
+		if err != nil {
+			t.Fatalf("closing %s: %v", tc.close, err)
+		}
+		if got := value.(map[string]any)["signaled_pids"].([]int); !slices.Equal(got, []int{closed.Process.Pid}) {
+			t.Fatalf("closing %s signaled %v, want only %d", tc.close, got, closed.Process.Pid)
+		}
+		if err := kept.Process.Signal(syscall.Signal(0)); err != nil {
+			t.Fatalf("closing %s ended the process with argument %s: %v", tc.close, tc.keep, err)
+		}
+		_ = kept.Process.Kill()
 	}
 }
 

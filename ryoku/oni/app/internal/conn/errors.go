@@ -65,15 +65,35 @@ func startFailure(message string) (string, bool) {
 // problem is the banner's sentence for a dial that failed: what stopped it
 // when the client could tell, and that the store keeps trying.
 func problem(err error) string {
-	var told *wire.Error
-	if errors.As(err, &told) {
-		if sentence, ok := startFailure(told.Message); ok && told.Code == wire.CodeUnavailable {
-			return i18n.Tf("%s Trying again.", sentence)
+	sentence, known := told(err)
+	switch {
+	case !known:
+		return i18n.T("Oni is not answering. Trying again.")
+	case wire.CodeOf(err) == wire.CodeDenied:
+		// another program on Oni's socket, or Oni refusing this one: the sentence says so
+		return sentence
+	}
+	return i18n.Tf("%s Trying again.", sentence)
+}
+
+// reason is what stopped a dial, as a sentence that promises no retry.
+func reason(err error) string {
+	if sentence, known := told(err); known {
+		return sentence
+	}
+	return i18n.T("Oni is not answering.")
+}
+
+// told is the sentence for a dial failure the client could name.
+func told(err error) (string, bool) {
+	var we *wire.Error
+	if errors.As(err, &we) {
+		if sentence, ok := startFailure(we.Message); ok && we.Code == wire.CodeUnavailable {
+			return sentence, true
 		}
-		// another program on Oni's socket: the client's sentence says so
-		if told.Code == wire.CodeDenied {
-			return told.Message
+		if we.Code == wire.CodeDenied {
+			return we.Message, true
 		}
 	}
-	return i18n.T("Oni is not answering. Trying again.")
+	return "", false
 }

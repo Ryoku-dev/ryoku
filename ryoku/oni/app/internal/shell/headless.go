@@ -1,6 +1,7 @@
 package shell
 
 import (
+	"errors"
 	"fmt"
 	"image"
 	"image/png"
@@ -13,6 +14,7 @@ import (
 	"gioui.org/layout"
 	"gioui.org/op"
 	"gioui.org/unit"
+	"ryoku-i18n"
 
 	"github.com/ryoku-dev/ryoku/docs/lithic/library/go/anim"
 
@@ -55,12 +57,16 @@ func (r *runtime) renderPNG(options Options) error {
 	}
 
 	// first until the daemon has answered or said it is off, then until the pages' own calls stop arriving
-	deadline := time.Now().Add(5 * time.Second)
-	for time.Now().Before(deadline) {
-		if phase := r.store.Snapshot().Phase; phase == conn.Ready || phase == conn.Off {
-			break
+	if options.Demo {
+		deadline := time.Now().Add(5 * time.Second)
+		for time.Now().Before(deadline) {
+			if phase := r.store.Snapshot().Phase; phase == conn.Ready || phase == conn.Off {
+				break
+			}
+			time.Sleep(2 * time.Millisecond)
 		}
-		time.Sleep(2 * time.Millisecond)
+	} else if err := r.awaitOni(); err != nil {
+		return err
 	}
 	granted := 0
 	for quiet := 0; quiet < 12; {
@@ -86,6 +92,29 @@ func (r *runtime) renderPNG(options Options) error {
 		return fmt.Errorf("capture the frame: %w", err)
 	}
 	return writePNG(options.PNG, frame)
+}
+
+// realWait only guards against a store that never settles: the first dial
+// ends on its own limits, a few seconds, and the first fill within ten.
+const realWait = 30 * time.Second
+
+// awaitOni waits for the store's first answer from the real Oni. A render
+// that never reached it would picture only the wait, which says nothing of
+// Oni, so it fails with what stopped the dial instead.
+func (r *runtime) awaitOni() error {
+	deadline := time.Now().Add(realWait)
+	snap := r.store.Snapshot()
+	for snap.Phase == conn.Connecting && time.Now().Before(deadline) {
+		time.Sleep(2 * time.Millisecond)
+		snap = r.store.Snapshot()
+	}
+	switch snap.Phase {
+	case conn.Ready, conn.Off:
+		return nil
+	case conn.Lost:
+		return errors.New(i18n.Tf("Oni was not reached, so no PNG was written. %s", snap.Reason))
+	}
+	return errors.New(i18n.T("Oni was not reached in time, so no PNG was written."))
 }
 
 func writePNG(path string, frame image.Image) error {

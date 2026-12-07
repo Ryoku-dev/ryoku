@@ -113,8 +113,23 @@ func (s *server) handle(nc *net.UnixConn) {
 		nc.Close()
 	}()
 	info, err := s.d.opts.PeerOf(nc)
-	if err != nil || info.Uid != os.Getuid() {
+	if errors.Is(err, peer.ErrHidden) && info.SameUser() {
+		s.d.logf("refused process %d, whose program it cannot read", info.Pid)
+		_ = nc.SetWriteDeadline(time.Now().Add(2 * time.Second))
+		_ = wire.NewConn(nc).WriteRefusal(wire.NewError(wire.CodeDenied, hiddenSentence))
 		return
+	}
+	if err != nil || !info.SameUser() {
+		return
+	}
+	// Who the peer is gets decided here, before the ready byte, because the
+	// Oni app lets its /proc entry be read only until that byte arrives.
+	shielded := isolated(info.Pid)
+	app := !shielded && info.Runs(s.d.opts.AppPath)
+	// harnesses reach Oni on the agent side; the admin side is the person's
+	via := ""
+	if s.side == wire.SideAgent {
+		via = viaHarness(info.Pid)
 	}
 	s.d.count(&s.d.conns, 1)
 	defer s.d.count(&s.d.conns, -1)
@@ -128,7 +143,7 @@ func (s *server) handle(nc *net.UnixConn) {
 		return
 	}
 	defer s.d.leaveProc(key)
-	c := &conn{wc: wc, nc: nc, side: s.side, peer: info, isolated: isolated(info.Pid), idle: s.d.opts.ConnIdle,
+	c := &conn{wc: wc, nc: nc, side: s.side, peer: info, isolated: shielded, app: app, via: via, idle: s.d.opts.ConnIdle,
 		owned: map[string]bool{}, joined: map[string]bool{}}
 	defer s.d.connEnded(c)
 	c.setBusy(false)
@@ -174,7 +189,12 @@ type conn struct {
 	peer peer.Info
 	// isolated is a peer in another pid namespace: a shielded program.
 	isolated bool
-	idle     time.Duration
+	// app is a peer that ran the Oni app's file when it connected.
+	app bool
+	// via is the harness the peer runs under by its parents' names; a
+	// label only, see viaHarness.
+	via  string
+	idle time.Duration
 
 	// deadlineMu orders the read deadline the reader sets for a frame with
 	// the one a request sets while it runs; it also guards owned and
@@ -226,6 +246,12 @@ func (c *conn) restDeadlineLocked() {
 // that stops reading cannot hold a handler, a subscription or the daemon.
 // It wraps the connection rather than embedding it, so a gathered write
 // cannot reach the socket around Write.
+//
+// A write that fails may have sent part of a frame, after which nothing
+// else sent on the stream can be read as a frame, so the first failure
+// closes the connection. Left open, a later small write such as the
+// failed request's reply can still fit in the socket buffer, and a client
+// that stopped reading would be kept until its idle time.
 type writeDeadline struct {
 	c     *net.UnixConn
 	limit time.Duration
@@ -233,7 +259,11 @@ type writeDeadline struct {
 
 func (w *writeDeadline) Write(p []byte) (int, error) {
 	_ = w.c.SetWriteDeadline(time.Now().Add(w.limit))
-	return w.c.Write(p)
+	n, err := w.c.Write(p)
+	if err != nil {
+		_ = w.c.Close()
+	}
+	return n, err
 }
 
 func (w *writeDeadline) Read(p []byte) (int, error)         { return w.c.Read(p) }

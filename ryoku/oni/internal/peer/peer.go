@@ -6,6 +6,7 @@ import (
 	"bytes"
 	"errors"
 	"fmt"
+	"io/fs"
 	"net"
 	"os"
 	"path/filepath"
@@ -23,6 +24,12 @@ type Info struct {
 	Gid   int
 	Exe   string
 	Start uint64
+	// Replaced is true when the process's program file was removed or
+	// replaced on disk after it started, as an upgrade does.
+	Replaced bool
+	// file is the program file the process runs, read with Exe, so Runs
+	// never needs the process's /proc entry again.
+	file os.FileInfo
 }
 
 // Cred reads only what the kernel attached to the socket: the pid and uid
@@ -58,9 +65,16 @@ func ucred(conn *net.UnixConn) (*syscall.Ucred, error) {
 	return cred, nil
 }
 
+// ErrHidden is a process whose program this one may not read: one that
+// made itself undumpable, as the Oni app does outside the moment it dials.
+var ErrHidden = errors.New("the program has made itself unreadable to other programs")
+
 // Of reads the credentials of the process that opened the other end of conn.
 // The executable and start time are read twice around each other, so a
-// process that exited and had its pid reused in between is refused.
+// process that exited and had its pid reused in between is refused. A
+// process whose executable is hidden is refused with ErrHidden, and the
+// Info still names its pid, user and start time, so a server can tell its
+// own user why.
 func Of(conn *net.UnixConn) (Info, error) {
 	cred, err := ucred(conn)
 	if err != nil {
@@ -71,14 +85,40 @@ func Of(conn *net.UnixConn) (Info, error) {
 	if err != nil {
 		return Info{}, err
 	}
-	exe, err := executable(pid)
+	info := Info{Pid: pid, Uid: int(cred.Uid), Gid: int(cred.Gid), Start: start}
+	link, file, err := executable(pid)
+	if errors.Is(err, ErrHidden) {
+		return info, err
+	}
 	if err != nil {
 		return Info{}, err
 	}
 	if _, again, err := stat(pid); err != nil || again != start {
 		return Info{}, errors.New("the peer's process exited while it was being checked")
 	}
-	return Info{Pid: pid, Uid: int(cred.Uid), Gid: int(cred.Gid), Exe: exe, Start: start}, nil
+	info.Exe, info.file = link, file
+	// the kernel marks a link whose file is gone; a file that merely has
+	// that suffix in its name still has a link to it
+	if name, marked := strings.CutSuffix(link, " (deleted)"); marked && file.Sys().(*syscall.Stat_t).Nlink == 0 {
+		info.Exe, info.Replaced = name, true
+	}
+	return info, nil
+}
+
+// Runs reports whether the process ran the program file at path when Of
+// read it, compared by file identity with symlinks on path resolved. A
+// program replaced on disk since it started still counts as its path, which
+// only a process started from that path can show.
+func (i Info) Runs(path string) bool {
+	want, err := filepath.EvalSymlinks(path)
+	if err != nil || i.file == nil {
+		return false
+	}
+	if i.Replaced {
+		return i.Exe == want
+	}
+	wantInfo, err := os.Stat(want)
+	return err == nil && os.SameFile(i.file, wantInfo)
 }
 
 // SameUser reports whether the process runs as this process's user.
@@ -94,24 +134,18 @@ func (i Info) Alive() bool {
 	return err == nil && start == i.Start
 }
 
-// Ancestry is the process pid and then its parents, at most max of them,
-// for naming who asked. A process this user may not inspect has an empty
-// Exe; the walk ends at init or at a process that has gone.
-func Ancestry(pid int, max int) []Info {
-	var out []Info
+// Lineage is pid and then its parents' pids, at most max of them. It reads
+// only /proc/<pid>/stat, which every process of this user may read even
+// when it hides the rest of its entry. The walk ends at init or at a
+// process that has gone.
+func Lineage(pid int, max int) []int {
+	var out []int
 	for pid > 0 && len(out) < max {
-		ppid, start, err := stat(pid)
+		ppid, _, err := stat(pid)
 		if err != nil {
 			break
 		}
-		info := Info{Pid: pid, Uid: -1, Gid: -1, Start: start}
-		if fi, err := os.Stat(filepath.Join("/proc", strconv.Itoa(pid))); err == nil {
-			if st, ok := fi.Sys().(*syscall.Stat_t); ok {
-				info.Uid, info.Gid = int(st.Uid), int(st.Gid)
-			}
-		}
-		info.Exe, _ = executable(pid)
-		out = append(out, info)
+		out = append(out, pid)
 		pid = ppid
 	}
 	return out
@@ -125,14 +159,28 @@ func Label(i Info) string {
 	return filepath.Base(i.Exe) + " (" + strconv.Itoa(i.Pid) + ")"
 }
 
-// executable is the binary a process runs. One replaced on disk since the
-// process started, as by an upgrade, still counts as the path it ran from.
-func executable(pid int) (string, error) {
-	exe, err := os.Readlink(filepath.Join("/proc", strconv.Itoa(pid), "exe"))
-	if err != nil {
-		return "", fmt.Errorf("could not read the executable of process %d: %w", pid, err)
+// executable is the link to the program a process runs and that program's
+// file, both read while the process lets this one read them.
+func executable(pid int) (string, os.FileInfo, error) {
+	exe := filepath.Join("/proc", strconv.Itoa(pid), "exe")
+	link, err := os.Readlink(exe)
+	if errors.Is(err, fs.ErrPermission) {
+		return "", nil, fmt.Errorf("could not read the executable of process %d: %w", pid, ErrHidden)
 	}
-	return strings.TrimSuffix(exe, " (deleted)"), nil
+	if err != nil {
+		return "", nil, fmt.Errorf("could not read the executable of process %d: %w", pid, err)
+	}
+	file, err := os.Stat(exe)
+	if errors.Is(err, fs.ErrPermission) {
+		return "", nil, fmt.Errorf("could not read the executable of process %d: %w", pid, ErrHidden)
+	}
+	if err != nil {
+		return "", nil, fmt.Errorf("could not read the executable of process %d: %w", pid, err)
+	}
+	if _, ok := file.Sys().(*syscall.Stat_t); !ok {
+		return "", nil, fmt.Errorf("could not read the executable of process %d", pid)
+	}
+	return link, file, nil
 }
 
 // stat reads the parent pid and start time from /proc/<pid>/stat. The

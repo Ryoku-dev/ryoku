@@ -6,6 +6,7 @@ import (
 	"errors"
 	"io"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"reflect"
 	"strings"
@@ -114,5 +115,19 @@ func TestDesktopActionReportsBackendFailure(t *testing.T) {
 	}
 	if !strings.Contains(log.String(), "/home/someone/.cache/at-spi/bus") {
 		t.Fatalf("raw helper text is missing from the log: %q", log.String())
+	}
+}
+
+// libatspi aborts the interpreter when its bus refuses, so the real helper
+// has to notice first: a refusal must come back as a sentence, not a crash.
+func TestDesktopActionSaysWhenTheAccessibilityBusRefuses(t *testing.T) {
+	probe := exec.Command(desktopPython, "-c", "import gi\ngi.require_version('Atspi', '2.0')\nfrom gi.repository import Atspi, Gio")
+	if probe.Run() != nil {
+		t.Skip("needs Python with PyGObject and AT-SPI 2")
+	}
+	t.Setenv("AT_SPI_BUS_ADDRESS", "unix:path="+filepath.Join(t.TempDir(), "no-bus"))
+	_, err := desktopAction(context.Background(), []string{"list"})
+	if err == nil || err.Error() != desktopBusDown || wire.CodeOf(err) != wire.CodeUnavailable {
+		t.Fatalf("a refusing accessibility bus gave %v", err)
 	}
 }

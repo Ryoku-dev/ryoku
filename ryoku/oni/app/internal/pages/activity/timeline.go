@@ -89,7 +89,7 @@ func (t *timeline) state(gtx layout.Context, key string) *rowState {
 func (t *timeline) rebuild(gtx layout.Context, env *pages.Env, f *feed) {
 	now := env.Now()
 	day := now.Format("2006-01-02")
-	t.names, t.zone = namesOf(env.Snap.Harnesses), now.Location()
+	t.names, t.zone = pages.HarnessNames(env.Snap.Harnesses), now.Location()
 	if f.revision == t.built && day == t.day {
 		return
 	}

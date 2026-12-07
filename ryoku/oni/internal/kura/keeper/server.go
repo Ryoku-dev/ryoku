@@ -7,6 +7,7 @@ import (
 	"net"
 	"os"
 	"sync"
+	"time"
 
 	"ryoku/oni/internal/opmux"
 	"ryoku/oni/internal/peer"
@@ -73,9 +74,23 @@ func (s *server) close() {
 	s.wg.Wait()
 }
 
+// hiddenSentence answers a program whose file Kura cannot read: one that
+// made itself undumpable and dialled without client.Reveal, so nothing
+// says which program it is.
+const hiddenSentence = "Kura cannot tell which program this is, because the program has made itself unreadable to other programs, so it refused the connection."
+
 func (s *server) handle(ctx context.Context, nc *net.UnixConn) {
 	defer s.wg.Done()
+	// Everything known of the peer is read here, before the ready byte:
+	// the Oni app lets its /proc entry be read only until that byte
+	// arrives, and the connection keeps what was read.
 	info, err := peer.Of(nc)
+	if errors.Is(err, peer.ErrHidden) && info.SameUser() {
+		_ = nc.SetWriteDeadline(time.Now().Add(2 * time.Second))
+		_ = wire.NewConn(nc).WriteRefusal(wire.NewError(wire.CodeDenied, hiddenSentence))
+		nc.Close()
+		return
+	}
 	if err != nil || !s.admit(info) {
 		nc.Close()
 		return

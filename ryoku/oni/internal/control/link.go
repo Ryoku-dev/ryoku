@@ -347,12 +347,16 @@ func (l *link) status(s linkStatus) {
 	}
 }
 
-// requesterLabel names the caller as the person knows it: the harness, or
-// the program and its pid.
+// requesterLabel names the caller as the person knows it: the harness of
+// its session, else the harness it runs under, or the program, with its
+// pid.
 func requesterLabel(who wire.Requester) string {
 	label := who.Exe
-	if who.Harness != "" {
+	switch {
+	case who.Harness != "":
 		label = harnessName(who.Harness)
+	case who.Via != "":
+		label = harnessName(who.Via)
 	}
 	if who.Pid > 0 {
 		label = strings.TrimSpace(label + " (" + strconv.Itoa(who.Pid) + ")")

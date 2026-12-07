@@ -37,6 +37,12 @@ func TestMain(m *testing.M) {
 		_ = c.Call(ctx, wire.OpTool, wire.ToolArgs{Argv: []string{"exec", "/bin/true"}}, nil)
 		os.Exit(0)
 	}
+	if role := os.Getenv(viaRole); role != "" {
+		os.Exit(viaChild(role))
+	}
+	if role := os.Getenv(hiddenRole); role != "" {
+		os.Exit(hiddenChild(role))
+	}
 	if os.Getenv("ONID_CONTROL_TEST_MAIN") == "1" {
 		if err := Main(); err != nil {
 			fmt.Fprintln(os.Stderr, "onid:", err)

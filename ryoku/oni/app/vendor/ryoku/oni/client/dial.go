@@ -161,7 +161,13 @@ func dialRetrying(ctx context.Context, side wire.Side, admit func(*net.UnixConn)
 	}
 }
 
+// dialReady connects to path, checks the listener and waits for its ready
+// byte. The process stays revealed from before the connect, since the
+// server may check it as soon as the connection is queued, until the
+// server has answered.
 func dialReady(ctx context.Context, path string, admit func(*net.UnixConn) error) (*wire.Conn, error) {
+	hide := Reveal()
+	defer hide()
 	d := net.Dialer{Timeout: dialTimeout}
 	nc, err := d.DialContext(ctx, "unix", path)
 	if err != nil {
@@ -180,6 +186,10 @@ func dialReady(ctx context.Context, path string, admit func(*net.UnixConn) error
 	_ = wc.SetReadDeadline(time.Now().Add(readyTimeout))
 	if err := wc.ReadReady(); err != nil {
 		wc.Close()
+		var refused *wire.Refusal
+		if errors.As(err, &refused) {
+			return nil, &refusal{refused.Err}
+		}
 		return nil, err
 	}
 	_ = wc.SetReadDeadline(time.Time{})

@@ -159,6 +159,7 @@ func (m *mux) request(c *conn, req *wire.Request, size int, frames <-chan frameR
 func (m *mux) requester(c *conn, token string) (wire.Requester, *assist.Session, error) {
 	who := wire.Requester{Exe: filepath.Base(c.peer.Exe), Pid: c.peer.Pid, Shielded: c.isolated}
 	if token == "" {
+		who.Via = c.via
 		return who, nil, nil
 	}
 	s, ok := m.d.sessions.Lookup(token)

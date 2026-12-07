@@ -7,7 +7,6 @@ import (
 	"net"
 	"os"
 	"os/exec"
-	"path/filepath"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -104,6 +103,10 @@ func TestConnectionCaps(t *testing.T) {
 	})
 }
 
+// The harness events alone are far more than a socket buffer holds, so the
+// subscriber's writes block, one times out, and the connection must close:
+// a later small write, such as the reply that says the subscription
+// failed, still fits in the buffer and must not keep the client.
 func TestSubscriberThatDoesNotReadIsDropped(t *testing.T) {
 	home(t, nil)
 	start(t, func(o *Options) { o.WriteTimeout = 200 * time.Millisecond })
@@ -119,7 +122,8 @@ func TestSubscriberThatDoesNotReadIsDropped(t *testing.T) {
 	go func() {
 		defer close(done)
 		for i := 0; i < 400; i++ {
-			if do(t, admin, wire.OpHarnessSelect, wire.IDArgs{ID: ids[i%2]}, nil) != nil {
+			if err := do(t, admin, wire.OpHarnessSelect, wire.IDArgs{ID: ids[i%2]}, nil); err != nil {
+				t.Errorf("select %d failed, so the subscriber may not have fallen behind: %v", i, err)
 				return
 			}
 		}
@@ -128,6 +132,31 @@ func TestSubscriberThatDoesNotReadIsDropped(t *testing.T) {
 	_ = sub.nc.SetReadDeadline(time.Now().Add(20 * time.Second))
 	if _, err := io.Copy(io.Discard, sub.nc); err != nil {
 		t.Fatalf("the subscriber that did not read was kept: %v", err)
+	}
+}
+
+// After a write times out, nothing more goes out on the stream: the rest of
+// a cut frame would be read as the start of the next.
+func TestAFailedWriteClosesTheConnection(t *testing.T) {
+	fds, err := unix.Socketpair(unix.AF_UNIX, unix.SOCK_STREAM|unix.SOCK_CLOEXEC, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ours, theirs := fdConn(t, fds[0]).(*net.UnixConn), fdConn(t, fds[1])
+	defer theirs.Close()
+	w := &writeDeadline{c: ours, limit: 50 * time.Millisecond}
+	block := make([]byte, 64<<10)
+	for {
+		if _, err := w.Write(block); err != nil {
+			break
+		}
+	}
+	if _, err := w.Write([]byte("x")); err == nil {
+		t.Fatal("a small write after a failed one went out")
+	}
+	_ = theirs.SetReadDeadline(time.Now().Add(5 * time.Second))
+	if _, err := io.Copy(io.Discard, theirs); err != nil {
+		t.Fatalf("the other end was not closed: %v", err)
 	}
 }
 
@@ -185,32 +214,6 @@ func TestLogScrubFailsClosed(t *testing.T) {
 	failing.Store(false)
 	if got := k.scrub("token sk-1"); got != "token sk-1" {
 		t.Fatalf("an open keeper's scrub gave %q", got)
-	}
-}
-
-func TestAppIsKnownByItsFile(t *testing.T) {
-	self, err := os.Executable()
-	if err != nil {
-		t.Fatal(err)
-	}
-	dir := t.TempDir()
-	link := filepath.Join(dir, "ryoni-app")
-	if err := os.Symlink(self, link); err != nil {
-		t.Fatal(err)
-	}
-	if !isApp(os.Getpid(), link) {
-		t.Fatal("the app behind a symlinked path was not recognised")
-	}
-	b, err := os.ReadFile(self)
-	if err != nil {
-		t.Fatal(err)
-	}
-	copyPath := filepath.Join(t.TempDir(), "ryoni-app")
-	if err := os.WriteFile(copyPath, b, 0o700); err != nil {
-		t.Fatal(err)
-	}
-	if isApp(os.Getpid(), copyPath) {
-		t.Fatal("a same-named file elsewhere passed as the app")
 	}
 }
 

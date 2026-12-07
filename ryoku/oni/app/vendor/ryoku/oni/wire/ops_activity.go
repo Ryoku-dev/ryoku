@@ -43,11 +43,14 @@ type ActivityListResult struct {
 
 // LogLine is one request log line, already redacted.
 type LogLine struct {
-	Time     int64  `json:"time"`
-	Command  string `json:"command"`
-	Args     string `json:"args"`
-	Invoker  string `json:"invoker"`
-	Harness  string `json:"harness"`
+	Time    int64  `json:"time"`
+	Command string `json:"command"`
+	Args    string `json:"args"`
+	Invoker string `json:"invoker"`
+	Harness string `json:"harness"`
+	// Via is the harness the caller ran under by its parents' names, a
+	// label only; Harness is the harness of its session.
+	Via      string `json:"via"`
 	Model    string `json:"model"`
 	Request  string `json:"request"`
 	Response string `json:"response"`

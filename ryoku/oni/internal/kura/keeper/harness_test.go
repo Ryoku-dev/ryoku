@@ -77,6 +77,8 @@ func TestMain(m *testing.M) {
 		os.Exit(fakePrompt(os.Args[2]))
 	case len(os.Args) > 1 && os.Args[1] == "shield-exec":
 		os.Exit(shield.ExecMain(os.Args[2:]))
+	case os.Getenv(hiddenRole) != "":
+		os.Exit(hiddenChild(os.Getenv(hiddenRole)))
 	case os.Getenv(helperRole) == "1":
 		os.Exit(Main(context.Background(), Options{}))
 	}

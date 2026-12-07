@@ -8,6 +8,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"syscall"
@@ -74,6 +75,9 @@ type appProcessIdentity struct {
 	executable  string
 	args        []string
 	desktopPath string
+	// narrower are the fixed arguments of other entries that run the same
+	// program with more arguments; a process that carries them is theirs.
+	narrower [][]string
 }
 
 // Parse the desktop Exec grammar without invoking a shell. Field codes can only
@@ -163,6 +167,17 @@ func identityOverlaps(a, b appProcessIdentity) bool {
 	return true
 }
 
+// hasArgs reports whether argv, without the program, starts with any of the
+// argument lists.
+func hasArgs(argv []string, lists [][]string) bool {
+	for _, list := range lists {
+		if len(argv) >= len(list) && slices.Equal(argv[:len(list)], list) {
+			return true
+		}
+	}
+	return false
+}
+
 func closeToolApp(ctx context.Context, requested string, hidden []string) (any, error) {
 	var matches []toolApp
 	stopped, err := scanToolApps(ctx, hidden, func(app toolApp) bool {
@@ -194,17 +209,28 @@ func closeToolApp(ctx context.Context, requested string, hidden []string) (any, 
 	}
 	// The overlap check sees every entry, hidden ones included, so a hidden
 	// application can never be mistaken for this one; its name stays out of
-	// the error.
+	// the error. An entry that runs the same program with more fixed
+	// arguments (thunar and thunar --bulk-rename) owns the processes that
+	// carry them, and one with fewer is the less specific of the two; only an
+	// entry with the very same command line cannot be told apart.
 	var conflict string
 	stopped, err = scanToolApps(ctx, nil, func(other toolApp) bool {
-		if other.ID != app.ID {
-			if otherIdentity, e := appIdentity(other.command); e == nil && identityOverlaps(identity, otherIdentity) {
-				conflict = other.ID
-				if underHidden(other.path, hidden) {
-					conflict = "another application"
-				}
-				return false
+		if other.ID == app.ID {
+			return true
+		}
+		otherIdentity, e := appIdentity(other.command)
+		if e != nil || !identityOverlaps(identity, otherIdentity) {
+			return true
+		}
+		switch {
+		case len(otherIdentity.args) > len(identity.args):
+			identity.narrower = append(identity.narrower, otherIdentity.args)
+		case len(otherIdentity.args) == len(identity.args):
+			conflict = other.ID
+			if underHidden(other.path, hidden) {
+				conflict = "another application"
 			}
+			return false
 		}
 		return true
 	})
@@ -276,7 +302,7 @@ func stopAppProcesses(ctx context.Context, id string, identity appProcessIdentit
 				break
 			}
 		}
-		if !match {
+		if !match || hasArgs(argv[1:], identity.narrower) {
 			syscall.Close(int(fd))
 			continue
 		}

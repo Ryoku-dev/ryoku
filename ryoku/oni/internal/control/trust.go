@@ -2,8 +2,6 @@ package control
 
 import (
 	"os"
-	"path/filepath"
-	"strconv"
 
 	"ryoku/oni/internal/peer"
 	"ryoku/oni/wire"
@@ -46,21 +44,39 @@ func notForPerson() error {
 	return wire.NewError(wire.CodeDenied, "Answer approvals in Oni or on the desktop.")
 }
 
-// admitPerson refuses req unless the peer runs the Oni app shipped beside
-// this onid, and refuses an answer from the process that asked for the
-// approval, from one it started, or from one its parent started.
+// hiddenSentence answers a program whose file Oni cannot read: one that
+// made itself undumpable and dialled without client.Reveal, so nothing
+// says which program it is.
+const hiddenSentence = "Oni cannot tell which program this is, because the program has made itself unreadable to other programs, so it refused the connection."
+
+// admitPerson refuses req unless the peer ran the Oni app shipped beside
+// this onid when it connected and is still that process, and refuses an
+// answer from the process that asked for the approval, from one it
+// started, or from one its parent started.
+//
+// The app keeps its /proc entry unreadable except while it dials, so which
+// program it runs is read once, at accept, before the ready byte, and kept
+// on the connection; later checks read only /proc/<pid>/stat, whose start
+// time proves the pid still names the process that connected.
 //
 // What still passes by design: a program running outside the Shield as
 // the user can start the real app on its own and drive it, or connect and
-// then exec the app so the app's file is what the kernel names; and an
-// answer from a process unrelated to the asker's family is taken. The
-// checks keep a harness from approving its own requests in the ordinary
-// way; they do not stand against everything that runs as the user.
+// then exec the app so the app's file is what the kernel names at accept;
+// and an answer from a process unrelated to the asker's family is taken.
+// While the app dials it is readable, so where ptrace is not limited to
+// ancestors another program of the user may attach to it in that moment
+// and act as it, as it could have at any moment before the app hid itself.
+// A connection the app made is not handed on with its standing: a process
+// that took it over by inheritance or descriptor passing is refused once
+// the app exits, and taking it from the running app needs the ptrace
+// access the app denies except while it dials. The checks keep a harness
+// from approving its own requests in the ordinary way; they do not stand
+// against everything that runs as the user.
 func (m *mux) admitPerson(c *conn, req *wire.Request) error {
 	if !forPerson(req) {
 		return nil
 	}
-	if c.isolated || !isApp(c.peer.Pid, m.d.opts.AppPath) {
+	if c.isolated || !c.app || !c.peer.Alive() {
 		return notForPerson()
 	}
 	if req.Op != wire.OpApprovalsAnswer {
@@ -77,38 +93,13 @@ func (m *mux) admitPerson(c *conn, req *wire.Request) error {
 	family := map[int]bool{asker: true}
 	// The asker's parent counts too, unless it is init or the shell daemon
 	// that started onid, which start the desktop and the app as well.
-	if line := peer.Ancestry(asker, 2); len(line) == 2 && line[1].Pid > 1 && line[1].Pid != os.Getppid() {
-		family[line[1].Pid] = true
+	if line := peer.Lineage(asker, 2); len(line) == 2 && line[1] > 1 && line[1] != os.Getppid() {
+		family[line[1]] = true
 	}
-	for _, p := range peer.Ancestry(c.peer.Pid, 64) {
-		if family[p.Pid] {
+	for _, pid := range peer.Lineage(c.peer.Pid, 64) {
+		if family[pid] {
 			return wire.NewError(wire.CodeDenied, "A program cannot answer an approval it asked for.")
 		}
 	}
 	return nil
-}
-
-// isApp reports whether process pid runs the app's file, compared by file
-// identity with symlinks on the app's path resolved. An app replaced on
-// disk by an update while it runs still counts: its link names the app's
-// path marked deleted, which only a process started from that file shows.
-func isApp(pid int, appPath string) bool {
-	want, err := filepath.EvalSymlinks(appPath)
-	if err != nil {
-		return false
-	}
-	exe := filepath.Join("/proc", strconv.Itoa(pid), "exe")
-	link, err := os.Readlink(exe)
-	if err != nil {
-		return false
-	}
-	if link == want+" (deleted)" {
-		return true
-	}
-	wantInfo, err := os.Stat(want)
-	if err != nil {
-		return false
-	}
-	gotInfo, err := os.Stat(exe)
-	return err == nil && os.SameFile(gotInfo, wantInfo)
 }

@@ -311,10 +311,7 @@ func layoutSkeleton(gtx layout.Context, th *theme.Theme, wide bool) layout.Dimen
 func (p *Page) layoutSenders(gtx layout.Context, env *pages.Env, wide bool, of int) layout.Dimensions {
 	th, snap := env.Th, env.Snap
 	r := p.usage.now
-	names := make(map[string]string, len(snap.Harnesses))
-	for _, h := range snap.Harnesses {
-		names[h.ID] = h.Name
-	}
+	names := pages.HarnessNames(snap.Harnesses)
 	clients := make([]ranked, 0, len(r.clients))
 	for _, s := range r.clients {
 		row := ranked{key: s.key, label: names[s.key], tokens: s.tokens, part: s.part}
@@ -413,7 +410,7 @@ func (p *Page) layoutFoot(gtx layout.Context, env *pages.Env, now time.Time, wid
 		} else {
 			y += put(gtx, image.Pt(0, y), func(gtx layout.Context) layout.Dimensions {
 				gtx.Constraints = layout.Constraints{Min: image.Pt(width, 0), Max: image.Pt(width, gtx.Constraints.Max.Y)}
-				return p.waiting.layout(gtx, th, len(snap.Pending))
+				return p.waiting.layout(gtx, th, len(snap.Pending), pages.HarnessNames(snap.Harnesses))
 			}).Size.Y
 		}
 		p.approvals.Kind, p.approvals.Small, p.approvals.Icon, p.approvals.Label = kit.PlaqueQuiet, true, iconGo, i18n.T("Approvals")

@@ -27,6 +27,7 @@ func (l *Log) Tail(n int) []wire.LogLine {
 			Args:     ln.Args,
 			Invoker:  ln.Invoker,
 			Harness:  ln.Harness,
+			Via:      ln.Via,
 			Model:    ln.Model,
 			Request:  ln.Request,
 			Response: ln.Response,

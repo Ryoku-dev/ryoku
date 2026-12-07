@@ -143,8 +143,9 @@ func answerProblem(err error) string {
 	return i18n.T("The answer did not reach Oni. Try again.")
 }
 
-// layout draws the rows on the board's one toned plane.
-func (w *waiting) layout(gtx layout.Context, th *theme.Theme, total int) layout.Dimensions {
+// layout draws the rows on the board's one toned plane; names are the
+// registered harnesses' names, for who asked.
+func (w *waiting) layout(gtx layout.Context, th *theme.Theme, total int, names map[string]string) layout.Dimensions {
 	return kit.TonedSlabContent(gtx, th, palette.Attention, func(gtx layout.Context) layout.Dimensions {
 		width := gtx.Constraints.Max.X
 		// a row keeps its own air above and below; the slab's inset already gives the first and the last theirs
@@ -155,7 +156,7 @@ func (w *waiting) layout(gtx layout.Context, th *theme.Theme, total int) layout.
 			open := a.open.Value(gtx)
 			call, dims := record(gtx, func(gtx layout.Context) layout.Dimensions {
 				gtx.Constraints = layout.Constraints{Min: image.Pt(width, 0), Max: image.Pt(width, gtx.Constraints.Max.Y)}
-				return a.layout(gtx, th, first && !a.gone)
+				return a.layout(gtx, th, pages.AskerName(a.approval.Requester, names), first && !a.gone)
 			})
 			height := int(float32(dims.Size.Y)*open + .5)
 			if !first && height > 0 {
@@ -183,9 +184,9 @@ func (w *waiting) layout(gtx layout.Context, th *theme.Theme, total int) layout.
 }
 
 // layout draws one approval: what is asked and for whom, the exact subject,
-// and the two answers. lead marks the oldest, whose Allow once is the
-// board's one gold action.
-func (a *ask) layout(gtx layout.Context, th *theme.Theme, lead bool) layout.Dimensions {
+// and the two answers. asker is who asked; lead marks the oldest, whose
+// Allow once is the board's one gold action.
+func (a *ask) layout(gtx layout.Context, th *theme.Theme, asker string, lead bool) layout.Dimensions {
 	width := gtx.Constraints.Max.X
 	pad := gtx.Dp(th.Sp.S3)
 	busy := a.sent != ""
@@ -239,11 +240,7 @@ func (a *ask) layout(gtx layout.Context, th *theme.Theme, lead bool) layout.Dime
 		gtx.Constraints.Max.X = room
 		return line(gtx, th, mono(th, 11), th.R.Fg, a.approval.Subject)
 	}).Size.Y + gtx.Dp(2)
-	who := a.approval.Requester.Harness
-	if who == "" {
-		who = i18n.T("an unnamed program")
-	}
-	note := i18n.Tf("Asked by %s.", who)
+	note := i18n.Tf("Asked by %s.", asker)
 	at := put(gtx, image.Pt(0, y), func(gtx layout.Context) layout.Dimensions {
 		gtx.Constraints.Max.X = room
 		return line(gtx, th, th.T.Caption, th.R.Fg2, note)

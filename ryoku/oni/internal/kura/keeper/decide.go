@@ -74,11 +74,14 @@ type involved struct {
 	binding *store.Binding
 }
 
-// requesterLabel names the caller for people.
+// requesterLabel names the caller for people: the harness of its session,
+// else the harness it runs under, else its program.
 func requesterLabel(r wire.Requester) string {
 	switch {
 	case r.Harness != "":
 		return shownText(r.Harness, 80)
+	case r.Via != "":
+		return shownText(r.Via, 80)
 	case r.Exe != "":
 		return shownText(filepath.Base(r.Exe), 80)
 	case r.Pid > 0:
@@ -87,8 +90,10 @@ func requesterLabel(r wire.Requester) string {
 	return "an unnamed program"
 }
 
-// grantRequester is the caller as a grant remembers it: the harness, else
-// the full program path, which a label would make ambiguous.
+// grantRequester is the caller as a grant remembers it: the harness of its
+// session, else the full program path, which a label would make ambiguous.
+// Via is never used: it is only the name a program's parents run under,
+// which any program can borrow.
 func grantRequester(r wire.Requester) string {
 	switch {
 	case r.Harness != "":
@@ -96,7 +101,7 @@ func grantRequester(r wire.Requester) string {
 	case r.Exe != "":
 		return r.Exe
 	}
-	return requesterLabel(r)
+	return requesterLabel(wire.Requester{Pid: r.Pid})
 }
 
 // bindingTarget names the place a binding stands for.

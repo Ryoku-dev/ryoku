@@ -34,6 +34,9 @@ type Snapshot struct {
 	Phase Phase
 	// Problem is a sentence for the banner while the phase is Lost.
 	Problem string
+	// Reason is what stopped the last dial, minus the banner's promise to
+	// keep trying, for a caller that will not wait for it.
+	Reason string
 	// Loaded is true once the daemon's state was read at least once, so a
 	// page has something to show even while the link is lost.
 	Loaded bool

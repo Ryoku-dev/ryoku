@@ -371,7 +371,10 @@ can then read every Kura value while you are logged in. It is off by default.
 
 Reveal on the Kura page shows one value after you type the passphrase. The
 app turns off core dumps at start, so a crash does not write a revealed value
-to disk.
+to disk. Oni tells programs apart by the file each runs, which it cannot read
+while the app hides itself, so the app shows itself only while it connects to
+Oni and hides again at once; a program that stays hidden is refused with a
+sentence that says why.
 
 ### What Kura protects and what it does not
 
@@ -449,7 +452,10 @@ Kura "Ask first" binding asks the same way.
 
 `requests.jsonl` in Oni's state folder is private to you (0600). Every line
 keeps the facts of one request: what was asked, who asked, how it ended, how
-long it took, the harness and model. While "Keep text of tool calls and asks"
+long it took, the harness and model. A program a harness runs on its own,
+outside an Oni session (a harness you started in a terminal running `ryoni`),
+is named after that harness under `via`; this is a label for you, never a
+reason to trust the program. While "Keep text of tool calls and asks"
 is on, a line also keeps the arguments and, for tool calls, asks and context
 lookups, the first 400 bytes of the request and the answer. Text actions such
 as translate or rewrite keep only facts. Every kept text has secrets redacted

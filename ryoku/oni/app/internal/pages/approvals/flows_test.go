@@ -69,7 +69,8 @@ func (s *stage) daemonSettings() wire.SettingsGetResult {
 func TestAnApprovalShowsWhatIsAskedForWhomAndExactlyWhat(t *testing.T) {
 	s := newStage(t, stageOptions{})
 	first := s.store.Snapshot().Pending[0]
-	for _, words := range []string{first.Title, first.Subject, "omp", "/usr/bin/omp  ·  pid 48211  ·  shielded", "Looks risky: it starts a shell, which can run anything.", "It runs outside the Shield, as you, in /home/ana/Work/ryoku-site."} {
+	// the harness by the name people know it, as every page names who asked
+	for _, words := range []string{first.Title, first.Subject, "Oh My Pi", "/usr/bin/omp  ·  pid 48211  ·  shielded", "Looks risky: it starts a shell, which can run anything.", "It runs outside the Shield, as you, in /home/ana/Work/ryoku-site."} {
 		if !s.shows(words) {
 			t.Errorf("the first approval does not show %q; there is: %s", words, strings.Join(s.names(), " | "))
 		}

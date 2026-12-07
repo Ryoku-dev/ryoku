@@ -106,7 +106,8 @@ func matches(e wire.Entry, query string) bool {
 	}
 	if strings.Contains(strings.ToLower(e.Title), query) ||
 		strings.Contains(strings.ToLower(e.Detail), query) ||
-		strings.Contains(strings.ToLower(e.Requester.Harness), query) {
+		strings.Contains(strings.ToLower(e.Requester.Harness), query) ||
+		strings.Contains(strings.ToLower(e.Requester.Via), query) {
 		return true
 	}
 	for _, v := range e.Fields {
@@ -238,7 +239,7 @@ func (l *Log) logEntry(ln line) (wire.Entry, bool) {
 	if ln.Requester != nil {
 		e.Requester = *ln.Requester
 	} else {
-		e.Requester.Harness = ln.Harness
+		e.Requester.Harness, e.Requester.Via = ln.Harness, ln.Via
 	}
 	for k, v := range facts {
 		e.Fields[k] = v

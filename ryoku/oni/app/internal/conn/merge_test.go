@@ -111,18 +111,25 @@ func TestEveryFailureAPageShowsIsASentenceWithACode(t *testing.T) {
 	}
 }
 
+// The banner adds that the store keeps trying; the reason, which a render
+// that gives up prints, does not.
 func TestTheBannerSaysWhatStoppedTheDialWhenTheClientCouldTell(t *testing.T) {
+	const refused = "Oni cannot tell which program this is, because the program has made itself unreadable to other programs, so it refused the connection."
 	for _, c := range []struct {
-		err  error
-		want string
+		err            error
+		banner, reason string
 	}{
-		{wire.NewError(wire.CodeUnavailable, "Oni did not start in time"), "Oni did not start in time. Trying again."},
-		{wire.NewError(wire.CodeUnavailable, "the Ryoku shell could not start Oni"), "The Ryoku shell could not start Oni. Trying again."},
-		{wire.NewError(wire.CodeDenied, "Something else is answering on Oni's socket, so nothing was sent."), "Something else is answering on Oni's socket, so nothing was sent."},
-		{errors.New("dial unix: no route"), "Oni is not answering. Trying again."},
+		{wire.NewError(wire.CodeUnavailable, "Oni did not start in time"), "Oni did not start in time. Trying again.", "Oni did not start in time."},
+		{wire.NewError(wire.CodeUnavailable, "the Ryoku shell could not start Oni"), "The Ryoku shell could not start Oni. Trying again.", "The Ryoku shell could not start Oni."},
+		{wire.NewError(wire.CodeDenied, "Something else is answering on Oni's socket, so nothing was sent."), "Something else is answering on Oni's socket, so nothing was sent.", "Something else is answering on Oni's socket, so nothing was sent."},
+		{wire.NewError(wire.CodeDenied, refused), refused, refused},
+		{errors.New("dial unix: no route"), "Oni is not answering. Trying again.", "Oni is not answering."},
 	} {
-		if got := problem(c.err); got != c.want {
-			t.Errorf("%v reads %q in the banner, want %q", c.err, got, c.want)
+		if got := problem(c.err); got != c.banner {
+			t.Errorf("%v reads %q in the banner, want %q", c.err, got, c.banner)
+		}
+		if got := reason(c.err); got != c.reason {
+			t.Errorf("%v gives the reason %q, want %q", c.err, got, c.reason)
 		}
 	}
 }

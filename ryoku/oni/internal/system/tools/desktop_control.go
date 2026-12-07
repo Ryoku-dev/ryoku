@@ -102,6 +102,7 @@ func desktopAction(ctx context.Context, args []string) (any, error) {
 // words. Any other text it prints comes from Python or the bus, may name
 // paths, and goes to the log only.
 var desktopHelperMessages = map[string]bool{
+	desktopBusDown:                                          true,
 	"AT-SPI desktop is unavailable":                         true,
 	"stale or invalid accessibility path":                   true,
 	"accessibility object is unavailable":                   true,
@@ -114,6 +115,11 @@ var desktopHelperMessages = map[string]bool{
 	"control does not support accessible text editing":      true,
 	"application rejected the text":                         true,
 }
+
+// desktopBusDown is what the helper says when the accessibility bus does not
+// take a connection. libatspi aborts the whole process in that case, which
+// would leave a core dump for every ask, so the helper tries the bus first.
+const desktopBusDown = "Desktop accessibility is not answering on this desktop. Its service (AT-SPI) may need a restart."
 
 func desktopIndex(s string) (int, error) {
 	if s == "" || len(s) > 6 {
@@ -153,12 +159,21 @@ func desktopPath(path string) error {
 // screenshot; a list of applications gives only their names. It never takes
 // pictures or reads the clipboard.
 const desktopATSPIProgram = `
-import json, sys
+import json, os, sys
 try:
  import gi
  gi.require_version('Atspi', '2.0')
- from gi.repository import Atspi
+ from gi.repository import Atspi, Gio
  args = json.load(sys.stdin)
+ try:
+  address = os.environ.get('AT_SPI_BUS_ADDRESS')
+  if not address:
+   session = Gio.bus_get_sync(Gio.BusType.SESSION, None)
+   address = session.call_sync('org.a11y.Bus', '/org/a11y/bus', 'org.a11y.Bus', 'GetAddress', None, None, Gio.DBusCallFlags.NONE, 3000, None).unpack()[0]
+  flags = Gio.DBusConnectionFlags.AUTHENTICATION_CLIENT | Gio.DBusConnectionFlags.MESSAGE_BUS_CONNECTION
+  Gio.DBusConnection.new_for_address_sync(address, flags, None, None).close_sync(None)
+ except Exception:
+  raise RuntimeError('` + desktopBusDown + `')
  Atspi.init()
  desktop = Atspi.get_desktop(0)
  if desktop is None:

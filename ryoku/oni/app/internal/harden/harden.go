@@ -16,6 +16,11 @@ const prSetDumpable = 4
 // or attached to by another user's tools, and its core size limit is zero for
 // good. Both steps are tried even if the first fails. The error names every
 // step that did not hold, in one line, for the caller to print.
+//
+// Oni's servers know the app by its /proc entry, which an undumpable
+// process hides, so the client makes the app dumpable for each dial until
+// the server has answered and hides it again (client.Reveal). NoDumps must
+// run before the first dial, as main does.
 func NoDumps() error {
 	var failed []string
 	if err := syscall.Setrlimit(syscall.RLIMIT_CORE, &syscall.Rlimit{Cur: 0, Max: 0}); err != nil {

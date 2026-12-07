@@ -127,6 +127,7 @@ func (w *waitingPane) standing() int {
 // nothing waits. tools is the mode of each tool class, nil before it is read.
 func (w *waitingPane) layout(gtx layout.Context, th *theme.Theme, env *pages.Env, tools map[string]string, head layout.Widget) layout.Dimensions {
 	zone := env.Now().Location()
+	names := pages.HarnessNames(env.Snap.Harnesses)
 	parts := make([]layout.Widget, 0, len(w.asks)+3)
 	parts = append(parts, head)
 	if len(w.asks) == 0 {
@@ -144,7 +145,7 @@ func (w *waitingPane) layout(gtx layout.Context, th *theme.Theme, env *pages.Env
 			open := a.open.Value(gtx)
 			call, dims := record(gtx, func(gtx layout.Context) layout.Dimensions {
 				gtx.Constraints = layout.Constraints{Min: image.Pt(width, 0), Max: image.Pt(width, gtx.Constraints.Max.Y)}
-				return a.layout(gtx, th, zone, tools[a.approval.Class], oldest, first)
+				return a.layout(gtx, th, zone, tools[a.approval.Class], pages.AskerName(a.approval.Requester, names), oldest, first)
 			})
 			height := int(float32(dims.Size.Y)*open + .5)
 			if height == 0 {
