@@ -32,7 +32,8 @@ var defaults = {
     bgKind: "preset", bgPreset: 6, bgSolid: "#2b3350", bgGradA: "#4facfe", bgGradB: "#00c6a7",
     bgGradAngle: 135, bgImage: "", padding: 90, roundness: 24, borderW: 0, borderColor: "#ffffff",
     shadowStrength: 45, shadowBlur: 55, shadowDist: 20, shadowAngle: 90,
-    adjBright: 0, adjContrast: 0, adjSat: 0, ratioKey: "auto", watermark: false
+    adjBright: 0, adjContrast: 0, adjSat: 0, ratioKey: "auto", watermark: false,
+    watermarkName: "", watermarkText: "@ryoku.dev"
 };
 
 var styleKeys = Object.keys(defaults);
@@ -56,6 +57,17 @@ function complete(style) {
         s[k] = style && style[k] !== undefined && style[k] !== null ? style[k] : defaults[k];
     }
     return s;
+}
+
+// The watermark as the composition stamps it: the name, the login name unless
+// one is set, then the text after it.
+function watermark(style, user) {
+    return { name: style.watermarkName || user, text: style.watermarkText };
+}
+
+// Text in markup-safe form, for a StyledText label.
+function escapeRich(s) {
+    return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 }
 
 function sameValue(a, b) {
@@ -146,4 +158,5 @@ function dragPadding(start, travel, scale) {
 if (typeof module !== "undefined")
     module.exports = { presets: presets, palette: palette, ratios: ratios, defaults: defaults, styleKeys: styleKeys,
         looks: looks, complete: complete, matches: matches, background: background, frame: frame,
+        watermark: watermark, escapeRich: escapeRich,
         freeArea: freeArea, rest: rest, lerp: lerp, clamp: clamp, dragPadding: dragPadding };
