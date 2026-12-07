@@ -17,10 +17,9 @@
   `RYOKU_PREBUILT_DIR`.
 - **The RyoStore market no longer lists Rashin.** Ryoni comes with Ryoku, so
   the Nix market drops its Rashin package, installer and launcher.
-- **Fedora and Void know every package the desktop pulls in.** The dependency
-  tables carry the libraries Hyprdrive links and `prowl-bin`, the Fedora specs
-  list the libraries their Arch recipes name, and the Void table no longer
-  carries notes its check refuses.
+- **Ryostore replaces the old graphical marketplace.** Arch, Fedora and Void
+  desktop updates include the standalone store, its catalogue, artwork and
+  content installer. The store can receive tested updates independently.
 - **Title bars and the other Hyprland plugins publish again on Hyprland
   0.57 (#1014).** Upstream's hyprpm.toml has no 0.57 pin, so
   `ryoku-hypr-plugins` built hyprland-plugins HEAD, which already targets

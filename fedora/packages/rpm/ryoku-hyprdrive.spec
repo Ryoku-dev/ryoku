@@ -36,8 +36,8 @@ Requires:       libxcb
 Requires:       pango
 Requires:       cairo
 Suggests:       python3
-Suggests:       curl
 Suggests:       ffmpeg-free
+Suggests:       curl
 
 %description
 Hyprdrive for Ryoku: a mission-control overview of every window, Mosaic

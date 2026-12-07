@@ -137,6 +137,7 @@ libxcb	libxcb	desktop
 libxcursor	libXcursor	desktop	
 libxfixes	libXfixes	desktop	
 libxkbcommon	libxkbcommon	desktop	
+libxkbcommon-x11	libxkbcommon-x11	desktop	
 libyuv	libyuv	desktop	
 limine	limine	system	
 limine-mkinitcpio-hook	-	system	Void uses dracut; Ryoku's kernel hook writes Limine entries.
@@ -171,15 +172,13 @@ nvibrant-bin	nvibrant	extra	repo=ryoku
 nvidia-utils	-	hardware:nvidia	Deferred: Void's nvidia drives Turing and newer only and blacklists nouveau; NVIDIA GPUs stay on nouveau until the driver step picks a branch per GPU.
 openrgb	openrgb	desktop	
 otf-space-grotesk	otf-space-grotesk	desktop	repo=ryoku
-pango	-	hyprland	Hyprland is not packaged on Void.
-prowl-bin	@repo	desktop	Ryoku-owned package built from the checkout.
 ryoku-hyprdrive	-	hyprland	Hyprland is not packaged on Void.
-systemd-libs	-	hyprland	Hyprland is not packaged on Void.
 ttf-geologica	@repo	desktop	Ryoku-owned package built from the checkout.
 pacman	-	desktop	Replaced by the ryoku-host XBPS backend.
 pacman-contrib	-	desktop	Pacman-only tooling; the XBPS backend does not use it.
 pam-fprint-grosshack	-	extra	No Void repository package.
 pam-u2f	pam-u2f	desktop	
+pango	-	hyprland	Hyprland is not packaged on Void.
 papirus-icon-theme	papirus-icon-theme	desktop	
 pavucontrol	pavucontrol	optional	
 pciutils	pciutils	desktop	
@@ -194,6 +193,7 @@ playerctl	playerctl	desktop
 plymouth	plymouth	system	
 polkit	polkit	desktop	
 power-profiles-daemon	power-profiles-daemon	desktop	
+prowl-bin	prowl-bin	desktop	repo=ryoku
 python	python3	desktop,dev	
 python-dbus	python3-dbus	optional	
 python-gobject	python3-gobject	desktop,optional	
@@ -258,6 +258,7 @@ steamcmd	-	optional	No Void repository package.
 sudo	sudo	system	
 swtpm	swtpm	optional	
 syntax-highlighting	syntax-highlighting	desktop	
+systemd-libs	-	hyprland	Hyprland is not packaged on Void.
 tesseract	tesseract-ocr	desktop	
 tesseract-data-ara	tesseract-ocr-ara	optional	
 tesseract-data-chi_sim	tesseract-ocr-chi_sim	optional	

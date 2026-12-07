@@ -5,38 +5,39 @@ import (
 	"testing"
 )
 
-// act pins the exact dialect this Umbriel build accepts: {"cmd":"msg",
-// "arg":"action:args"}, not the typed action request from newer docs. A wrong
-// action name fails silently on a live compositor, so these strings matter.
-func TestActMsgDialect(t *testing.T) {
+// act pins the exact dialect this Umbriel build accepts: a typed
+// {"cmd":"action","action":"...",<field>:<value>} request. The retired
+// {"cmd":"msg","arg":"<action>:<value>"} form is rejected by the live
+// compositor as "unknown command: msg", which left every shell-initiated
+// action, including the overview keybind, silently dead. A wrong request here
+// fails on a real session, so these strings matter.
+func TestActTypedActionDialect(t *testing.T) {
 	cases := []struct {
-		name string
-		argv []string
-		want string
+		name   string
+		argv   []string
+		action string
+		field  string
+		value  any
 	}{
-		{"focus", []string{"window.focus", "abc"}, "window-focus:abc"},
-		{"close", []string{"window.close", "abc"}, "window-close:abc"},
-		{"overview", []string{"overview.toggle"}, "overview-toggle"},
-		{"output on", []string{"output.enable", "eDP-1", "on"}, "output-enable:eDP-1"},
-		{"output off", []string{"output.enable", "eDP-1", "off"}, "output-disable:eDP-1"},
+		{"focus", []string{"window.focus", "abc"}, "window-focus", "window", "abc"},
+		{"close", []string{"window.close", "abc"}, "window-close", "window", "abc"},
+		{"overview", []string{"overview.toggle"}, "overview-toggle", "", nil},
+		{"output on", []string{"output.enable", "eDP-1", "on"}, "output-enable", "output", "eDP-1"},
+		{"output off", []string{"output.enable", "eDP-1", "off"}, "output-disable", "output", "eDP-1"},
+		{"session quit", []string{"session.exit"}, "session-quit", "skip_confirmation", true},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			var got string
+			var got map[string]any
 			old := request
 			request = func(req any) (json.RawMessage, error) {
 				b, err := json.Marshal(req)
 				if err != nil {
 					t.Fatal(err)
 				}
-				var m map[string]any
-				if err := json.Unmarshal(b, &m); err != nil {
+				if err := json.Unmarshal(b, &got); err != nil {
 					t.Fatal(err)
 				}
-				if m["cmd"] != "msg" {
-					t.Fatalf("cmd = %v, want msg", m["cmd"])
-				}
-				got, _ = m["arg"].(string)
 				return json.RawMessage(`null`), nil
 			}
 			defer func() { request = old }()
@@ -44,8 +45,23 @@ func TestActMsgDialect(t *testing.T) {
 			if err := runAct(tc.argv); err != nil {
 				t.Fatal(err)
 			}
-			if got != tc.want {
-				t.Fatalf("arg = %q, want %q", got, tc.want)
+			if got["cmd"] != "action" {
+				t.Fatalf("cmd = %v, want action", got["cmd"])
+			}
+			if _, ok := got["arg"]; ok {
+				t.Fatal("sent the retired msg arg field")
+			}
+			if got["action"] != tc.action {
+				t.Fatalf("action = %v, want %q", got["action"], tc.action)
+			}
+			if tc.field == "" {
+				if len(got) != 2 {
+					t.Fatalf("unexpected fields: %v", got)
+				}
+				return
+			}
+			if got[tc.field] != tc.value {
+				t.Fatalf("%s = %v, want %v", tc.field, got[tc.field], tc.value)
 			}
 		})
 	}

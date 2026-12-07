@@ -407,6 +407,9 @@ for package in "${packages[@]}"; do
     rewrite_spec "$source_spec" "$target_spec" "$pkgver" "$rpm_revision"
     validate_expanded_spec "$package" "$target_spec"
     vendor_ryoku_go_modules
+    if [[ $package == ryoku-desktop ]]; then
+      "$root/release/packages/ryoku-desktop/ryostore-source.sh" prepare "$tree/.ryostore-source"
+    fi
     source_tarball "$package"
     prepare_spec_sources "$package" "$target_spec" "$source_dir"
     record_upstream_rpms "$package" "$target_spec" "$source_dir"

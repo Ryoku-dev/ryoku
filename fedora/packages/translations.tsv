@@ -133,6 +133,7 @@ libxcb	libxcb	desktop
 libxcursor	libXcursor	desktop	Existing desktop runtime dependency.
 libxfixes	libXfixes	desktop	Existing desktop runtime dependency.
 libxkbcommon	libxkbcommon	desktop	
+libxkbcommon-x11	libxkbcommon-x11	desktop	
 libyuv	libyuv	desktop	
 limine	-	system	Fedora boots Ryoku through GRUB, not Limine.
 limine-mkinitcpio-hook	-	system	Fedora uses GRUB and dracut, not mkinitcpio hooks.
@@ -167,15 +168,13 @@ nvibrant-bin	nvibrant	extra	Ryoku-owned RPM.
 nvidia-utils	-	hardware:nvidia	Fedora NVIDIA drivers require RPM Fusion and hardware-specific selection.
 openrgb	openrgb	desktop	
 otf-space-grotesk	ryoku-extras	desktop	Bundled by the Ryoku extras RPM.
-pango	pango	hyprland	
-prowl-bin	prowl-bin	desktop	Ryoku-owned RPM.
 ryoku-hyprdrive	ryoku-hyprdrive	hyprland	Ryoku-owned RPM.
-systemd-libs	systemd-libs	hyprland	
 ttf-geologica	ryoku-extras	desktop	Bundled by the Ryoku extras RPM.
 pacman	-	desktop	Pacman is not used on Fedora.
 pacman-contrib	-	desktop	Pacman-only tooling is not used on Fedora.
 pam-fprint-grosshack	-	extra	No Fedora package provides this Arch package.
 pam-u2f	pam-u2f	desktop	
+pango	pango	hyprland	
 papirus-icon-theme	papirus-icon-theme	desktop	
 pavucontrol	pavucontrol	optional	
 pciutils	pciutils	desktop	
@@ -190,6 +189,7 @@ playerctl	playerctl	desktop
 plymouth	plymouth	system	
 polkit	polkit	desktop	
 power-profiles-daemon	ppd-service	desktop	
+prowl-bin	prowl-bin	desktop	Ryoku-owned RPM.
 python	python3	desktop,dev	
 python-dbus	python3-dbus	optional	
 python-gobject	python3-gobject	desktop,optional	
@@ -253,6 +253,7 @@ steamcmd	-	optional	No Fedora package provides this Arch package.
 sudo	sudo	system	
 swtpm	swtpm	optional	
 syntax-highlighting	kf6-syntax-highlighting	desktop	
+systemd-libs	systemd-libs	hyprland	
 tesseract	tesseract	desktop	
 tesseract-data-ara	tesseract-langpack-ara	optional	
 tesseract-data-chi_sim	tesseract-langpack-chi_sim	optional	

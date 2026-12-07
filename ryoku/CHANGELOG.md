@@ -33,6 +33,22 @@
   becomes private, harness skills and hooks that still call `ryoku-oni` are
   refreshed while Oni is on, and old `ryoku-oni` binaries in `~/.local/bin`
   are removed (`cli/internal/doctor/reconcile_oni_layout.go`).
+- **Ryostore installs with its bundled customisations.** Checkout deployments
+  keep the executable and content together in the selected user data directory.
+- **The overview keybind works on Umbriel.** The provider sent actions over
+  Umbriel's socket in a retired `msg` form, which the compositor rejected, so
+  Super+Tab opened nothing. It now sends the typed `action` request Umbriel
+  accepts and names each argument the way the compositor expects
+  (`wm/umbriel/client.go`).
+- **Umbriel's shortcuts keep working after a settings save (#1071).** The
+  generated bind table wrote every action with its argument glued on by a
+  colon ("spawn:kitty"), which Umbriel reads as one unknown action name, so
+  the compositor ignored 141 of the 195 generated binds and a save in the Hub
+  left the desktop without shortcuts. The table now writes Umbriel's own word
+  form ("spawn kitty"), the focus-follows-mouse row writes the enum Umbriel
+  accepts ("sloppy" when focus follows the pointer, "off" otherwise), and a
+  test fails if a colon form ever returns (`wm/umbriel/binds.toml`,
+  `wm/umbriel/apply_wm.go`, `wm/umbriel/rebinds_test.go`).
 - **The touchpad has its own pointer speed (#945).** `desktop.input.touchSensitivity`
   sets it apart from the mouse; unset, it follows the mouse sensitivity, so
   nothing changes until it is moved. niri writes it into its touchpad block;

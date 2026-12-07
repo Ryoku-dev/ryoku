@@ -5,7 +5,7 @@
 # this base pulls via the ryoku-desktop-compositor virtual. Lays the base config
 # under /usr/share/ryoku/config, the helper scripts, and the GPU udev rule.
 #
-# built from in-repo sources, no tarball fetch. publish CI runs makepkg inside
+# Built from the in-repo sources and the pinned Ryostore archive. Publish CI runs makepkg inside
 # this dir from a full checkout, so the repo root is three levels up.
 pkgname=ryoku-desktop
 pkgver=${RYOKU_PKGVER:-0.1.0}
@@ -22,7 +22,7 @@ url="https://ryoku.dev"
 # godbus (BSD-2-Clause) and Material symbols (Apache-2.0).
 license=('GPL-3.0-only' 'GPL-3.0-or-later' 'MIT' 'OFL-1.1' 'BSD-3-Clause' 'BSD-2-Clause' 'Apache-2.0')
 # Gio needs the Wayland, X11, EGL and Vulkan development headers.
-makedepends=('go' 'cmake' 'ninja' 'qt6-declarative' 'pkgconf' 'wayland' 'libxkbcommon' 'libxkbcommon-x11' 'libx11' 'libxcb' 'libxcursor' 'libxfixes' 'mesa' 'vulkan-headers')
+makedepends=('curl' 'go' 'cmake' 'ninja' 'qt6-declarative' 'pkgconf' 'wayland' 'libxkbcommon' 'libxkbcommon-x11' 'libx11' 'libxcb' 'libxcursor' 'libxfixes' 'mesa' 'vulkan-headers' 'libffi' 'python')
 depends=(
   # Ryoku. the monorepo components are pinned to this build's own version:
   # every publish rebuilds them all with one shared RYOKU_PKGVER, and the shell
@@ -44,6 +44,7 @@ depends=(
   'xorg-xwayland'
   'wayland'
   'libxkbcommon'
+  'libxkbcommon-x11'
   'libx11'
   'libxcb'
   'libxcursor'

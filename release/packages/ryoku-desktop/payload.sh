@@ -90,7 +90,7 @@ EOF
   cp -a "$_repo/ryoku/hub/quickshell/." "$cfg/quickshell/hub/"
 
   # First-party GUI apps and their helpers live under ryoku/apps.
-  local appdir appname icon gomod helperdir helper b d has_qs has_cmake has_market app_build license
+  local appdir appname icon gomod helperdir helper b d has_qs has_cmake has_market app_build
   for appdir in "$_repo"/ryoku/apps/*/; do
     has_qs=0; [ -d "${appdir}quickshell" ] && has_qs=1
     has_cmake=0; [ -f "${appdir}CMakeLists.txt" ] && has_cmake=1
@@ -146,23 +146,15 @@ EOF
     install -Dm644 "$icon" "$pkgdir/usr/share/icons/hicolor/scalable/apps/$appname.svg"
   done
 
-  # The market is a separate Go module; keep its backend under the existing
-  # ryostore name and build the three Gio-side commands from vendored modules.
-  local market="$_repo/ryoku/apps/ryostore/market" market_bin market_build
-  market_build="${RYOKU_BUILD_DIR:?set RYOKU_BUILD_DIR to a scratch directory}/market"
-  install -d "$market_build"
-  for market_bin in ryomarket ryomarket-portable ryomarket-nix; do
-    if [[ -n ${RYOKU_PREBUILT_DIR:-} ]]; then
-      install -Dm755 "$RYOKU_PREBUILT_DIR/$market_bin" "$pkgdir/usr/bin/$market_bin"
-    else
-      ( cd "$market" && GOPROXY=off go build -mod=vendor -trimpath -o "$market_build/$market_bin" "./cmd/$market_bin" )
-      install -Dm755 "$market_build/$market_bin" "$pkgdir/usr/bin/$market_bin"
-    fi
-  done
-  install -Dm644 "$market/LICENSE" "$pkgdir/usr/share/licenses/ryomarket/LICENSE"
-  for license in "$_repo"/docs/lithic/library/go/fonts/*-OFL.txt; do
-    install -Dm644 "$license" "$pkgdir/usr/share/licenses/ryomarket/$(basename "$license")"
-  done
+  # The standalone Ryostore frontend and its catalogue are one payload.
+  local store_stage="$RYOKU_BUILD_DIR/ryostore/stage"
+  if [[ -n ${RYOKU_PREBUILT_DIR:-} ]]; then
+    store_stage="$RYOKU_PREBUILT_DIR/ryostore-stage"
+  fi
+  test -x "$store_stage/bin/ryomarket"
+  test -x "$store_stage/bin/ryostore-content"
+  test -f "$store_stage/share/ryostore/subshells/registry.json"
+  cp -a "$store_stage/." "$pkgdir/usr/"
 
   # Ryoku.PluginKit: the signature QML kit a shell plugin imports for its
   # content. pure QML, lives on the system import path next to Ryoku.Blobs so
@@ -714,6 +706,9 @@ case "${1:-}" in
   build)
     : "${RYOKU_BUILD_DIR:?set RYOKU_BUILD_DIR to the build directory}"
     mkdir -p "$RYOKU_BUILD_DIR"
+    if [[ -z ${RYOKU_PREBUILT_DIR:-} ]]; then
+      "$_repo/release/packages/ryoku-desktop/ryostore-source.sh" build "$RYOKU_BUILD_DIR/ryostore" "$_repo/.ryostore-source"
+    fi
     # a lane that builds once for every init system hands the module over, so all lanes ship the same bytes
     if [[ -n ${RYOKU_PREBUILT_DIR:-} && -f $RYOKU_PREBUILT_DIR/qml/Ryoku/Ui/qmldir ]]; then
       mkdir -p "$RYOKU_BUILD_DIR/qml/Ryoku"
