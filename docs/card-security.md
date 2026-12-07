@@ -14,8 +14,10 @@ needs bounded parsing, isolated decoding and defensive rendering whether it
 arrived from the gate, a clipboard, a chat app or a USB drive.
 
 **Online:** Ryoku Account provides shared sign-in, account security and purchase
-access. Ryoku Ember includes Creator and Oni System. Ordinary card creation and
-still-image sharing remain offline. The account service is at `ai.ryoku.dev`.
+access. Existing Creator subscriptions keep their current price and paid period.
+The proposed Ryoku Ember subscription combines Creator and Oni System; it is not
+available yet. Ordinary card creation and still-image sharing remain offline.
+The account service remains at `ai.ryoku.dev`.
 
 Share the account ID, not authorization. Account sessions and device proofs
 are scoped to their server and must not be exposed as general-purpose keys.
