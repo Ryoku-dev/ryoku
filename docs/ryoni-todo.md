@@ -60,3 +60,17 @@ This is the owner's list after round 5, grouped by area. Items marked
 
 - Direct access to Ryoport for native VM use.
 - Explore ways to connect a phone, and plan the Ryoku account's role in it.
+
+## Parked from round 7 (Oni Helper and Models and routing)
+
+- Finish the Models and routing redesign: provider presets (endpoint,
+  llama.cpp, harness sign-ins), model search and filters, the per-model
+  sheet. Its tests in `pages/models`, `widgets` (scroll step), `demo`
+  (`gate.logins`) and `pages/helper` (`TestLocalVoice`) still fail.
+- Prove and render the Oni Helper chat window (conversation thread,
+  Markdown, code-block copy, model search) in the four designs, with
+  pointer, keyboard and frame checks.
+- Browsers: prove the Chromium install in a real browser (it needs a
+  restart), Firefox and Zen need a signed XPI from an AMO key.
+- Install `codex-acp` and `claude-agent-acp` on this machine so the
+  sign-in providers can be tried live.
