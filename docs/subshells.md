@@ -575,9 +575,11 @@ Its settings use the `orpheus` namespace in `shell.json`:
 | `depth` | `8` to `40` | `22` | Set how far sound can pull the lower edge, in pixels. |
 | `mirror` | boolean | `true` | Mirror the spectrum around the centre. |
 | `feel` | `fluid` or `tight` | `fluid` | Set the wave spring and damping. |
-| `workspaceStyle` | `dots`, `numbers`, `kanji`, `greek`, `dashes`, or `icons` | `dots` | Choose the workspace marks. |
+| `workspaceStyle` | `dots`, `numbers`, `kanji`, `greek`, `dashes`, or `icons` | `dots` | Choose the workspace marks. Number, kanji and Greek marks share one size large enough for the widest label, and the corner follows the desktop style. |
 | `workspaceShowEmpty` | boolean | `true` | Include empty workspaces. Where workspaces are numbered, gaps fill in and one free slot follows the last used unless `workspaceSpare` is off. |
 | `workspaceSpare` | boolean | `true` | With `workspaceShowEmpty` on, add one free slot after the last used workspace. Off ends the strip at the last workspace that exists. |
+| `workspaceCarousel` | boolean | `false` | Keep the first and last workspace fixed and slide the workspaces between them once the strip is wider than `workspaceCarouselWidth`. |
+| `workspaceCarouselWidth` | `96` to `720` | `240` | Maximum width of the strip, in pixels, while the carousel is on. The window holds at least three marks. |
 | `showDate` | boolean | `true` | Show the date under the idle time. |
 | `seconds` | boolean | `false` | Show seconds in the idle time. |
 | `voiceWeather` | boolean | `true` | Show the weather beside the idle time. |

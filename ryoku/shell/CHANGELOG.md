@@ -1,6 +1,18 @@
 # Changelog: ryoku/shell/
 
 ## Unreleased
+- **Orpheus workspace numbers sit in the middle of their marks, at two digits
+  too.** The glyph is centred on its ink rather than its line box. The mark,
+  including the active one, grows until the widest label has a margin, and its
+  corner follows the desktop style: a cut in Lithic, a pill in Material, a
+  rounded card in Adwaita, a small corner in Fluent
+  (`subshells/orpheus/qml/modules/workspaces/Strip.qml`).
+- **The workspace strip can keep its ends fixed.** A switch on the Modules
+  page and a max width turn on a window between the first and last workspace.
+  That window slides only when the active workspace reaches either end of it,
+  and a jump to either end glides the marks into place. A further move during
+  that glide follows the new workspace
+  (`subshells/orpheus/qml/modules/workspaces/`).
 - **The Oni app is now Ryoni.** The launcher shows Ryoni, one window with a
   rail of Chat, Inbox, Work, Bots and Oni, and Settings at the foot.
   `ryoni app <page>` still opens a page, and the deploy builds the app beside

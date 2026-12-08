@@ -199,6 +199,8 @@ Item {
         id: strip
         anchors.centerIn: parent
         style: S.Prefs.workspaceStyle
+        carousel: S.Prefs.workspaceCarousel
+        carouselWidth: S.Prefs.workspaceCarouselWidth
         square: S.Prefs.form === "square"
         rows: root.rows
         model: rowModel
