@@ -50,10 +50,14 @@ foreach(entry IN LISTS entries)
     list(APPEND files "${path}")
 endforeach()
 
-# imported by a relative path and not types, so qmldir leaves them out
+# the other scripts are imported by a relative path and are not types, so qmldir
+# leaves them out; a script qmldir exports (Spatial) is already in the list above
 file(GLOB scripts CONFIGURE_DEPENDS "${module_dir}/*.js")
 foreach(script IN LISTS scripts)
     get_filename_component(name "${script}" NAME)
+    if("Lithic/${name}" IN_LIST files)
+        continue()
+    endif()
     set_source_files_properties("Lithic/${name}" PROPERTIES QT_RESOURCE_ALIAS "${name}")
     list(APPEND files "Lithic/${name}")
 endforeach()

@@ -1,0 +1,12 @@
+singleton Look Look.qml
+Shape Shape.qml
+Symbol Symbol.qml
+Micro Micro.qml
+Text2 Text2.qml
+Bubble Bubble.qml
+IconButton IconButton.qml
+Chip Chip.qml
+KeyCap KeyCap.qml
+Rule Rule.qml
+OniMark OniMark.qml
+Avatar Avatar.qml

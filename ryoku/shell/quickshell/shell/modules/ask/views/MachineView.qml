@@ -5,7 +5,7 @@ import Lithic
 import Ryoku.Ui
 import Ryoku.Ui.Singletons
 import "../look"
-import "../../oni" as Oni
+import "../../oni/helper" as OniHelper
 import "../../oni/approval" as Approval
 import "../../oni/approval/state" as ApprovalState
 import "../../oni/approval/logic.js" as ApprovalLogic
@@ -360,7 +360,7 @@ Item {
             width: parent.width
             height: visible ? Math.min(answer.implicitHeight, Math.max(70 * root.s, root.maximumHeight * 0.65)) : 0
             contentWidth: width; contentHeight: answer.implicitHeight; clip: true
-            Oni.OniAnswer { id: answer; width: parent.width; content: String(root.frame.text || "") }
+            OniHelper.AnswerText { id: answer; width: parent.width; text: String(root.frame.text || ""); onLink: url => Qt.openUrlExternally(url) }
             onVisibleChanged: {
                 if (visible) {
                     answer.opacity = 0;

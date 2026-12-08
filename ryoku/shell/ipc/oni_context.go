@@ -19,6 +19,8 @@ type oniContext struct {
 	Text   string `json:"text"`
 	Source string `json:"source"`
 	target *oniReplaceTarget
+	// extents is the selection's box, for placing Oni Helper at it.
+	extents *oniTextExtents
 }
 
 type oniAccessible interface {
@@ -139,7 +141,7 @@ func oniReadFocused(ctx context.Context, node oniAccessible) (oniContext, error)
 		if strings.ContainsRune(selected, '\ufffc') {
 			return oniContext{}, errOniContextUnavailable
 		}
-		return oniContext{Text: selected, Source: "selection", target: oniCaptureTarget(ctx, node, selected, true)}, nil
+		return oniContext{Text: selected, Source: "selection", target: oniCaptureTarget(ctx, node, selected, true), extents: oniSelectionExtents(ctx, node)}, nil
 	}
 	if err != nil && !errors.Is(err, errOniNoSelection) {
 		return oniContext{}, err
@@ -305,12 +307,23 @@ func oniFocusedPID(state wm.Snapshot) int {
 	return pid
 }
 
+// oniEnsureAccessibility turns session accessibility on for an AT-SPI read.
+// When this turned it on, the lease in oni_a11y.go turns it back off once the
+// reads stop.
 func oniEnsureAccessibility(get func() (bool, error), set func(bool) error) error {
 	enabled, err := get()
-	if err != nil || enabled {
+	if err != nil {
 		return err
 	}
-	return set(true)
+	if enabled {
+		oniA11y.used()
+		return nil
+	}
+	if err := set(true); err != nil {
+		return err
+	}
+	oniA11y.took()
+	return nil
 }
 
 func oniFocusedContext() (oniContext, error) {

@@ -1,6 +1,7 @@
 package main
 
 import (
+	"encoding/json"
 	"errors"
 	"net"
 	"os"
@@ -112,19 +113,19 @@ import Quickshell
 import Ryoku.Ui
 import "oni"
 ShellRoot {
-    OniActions { id: popup }
+    OniHelper { id: helper }
     OniScreen { id: screenAssistant }
     Timer { interval: 1500; running: Quickshell.env("RYOKU_ONI_SCREEN_AUTOSTART") === "1"; onTriggered: screenAssistant.open(Quickshell.screens[0]) }
     BusIpcHandler {
         target: "oni"
-        function open(): void { popup.open(null) }
-        function point(): void { popup.openPoint(null) }
-        function image(path: string): void { popup.openImage(null, path) }
+        function open(): void { helper.open() }
+        function point(): void { helper.open() }
+        function image(path: string): void { helper.image(path) }
         function screen(): void { screenAssistant.open(Quickshell.screens[0]) }
         function closeScreen(): void { screenAssistant.close() }
-        function tap(): void { popup.tap(null) }
-        function close(): void { popup.close() }
-        function status(): string { return JSON.stringify({ active: popup.active, pointer: popup.pointer, source: popup.source, hasText: !!popup.selection }) }
+        function tap(): void { helper.tap() }
+        function close(): void { helper.call("dismiss") }
+        function status(): string { return JSON.stringify({ up: helper.up, surface: helper.surface, anchor: helper.anchor, hasText: !!helper.selection.text }) }
     }
 }`
 	if err := os.WriteFile(filepath.Join(work, "shell.qml"), []byte(qml), 0600); err != nil {
@@ -136,7 +137,12 @@ ShellRoot {
 	}
 	defer listener.Close()
 	d := &daemon{quit: make(chan struct{}), oni: &oniService{enabled: true, run: oniRunBackend}}
+	d.settings = newSettingsStore(filepath.Join(work, "shell.json"))
+	d.settings.onChange = d.syncOni
 	d.startOni()
+	if err := d.settings.patch("oni", json.RawMessage(`{"on":true,"helper":{"on":true}}`)); err != nil {
+		t.Fatal(err)
+	}
 	go func() {
 		for {
 			conn, err := listener.Accept()

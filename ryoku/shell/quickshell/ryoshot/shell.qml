@@ -134,7 +134,11 @@ ShellRoot {
     // the studio over the region; the rest fire and quit.
     readonly property string envAction: Quickshell.env("RYOSHOT_ACTION") || ""
     readonly property bool envAudio: Quickshell.env("RYOSHOT_AUDIO") === "1"
-    property string frontAction: "shot"
+    // RYOSHOT_HANDOFF=oni (ryoku-cmd-ryoshot --oni): cut a region and hand the
+    // picture to Oni Helper instead of saving or copying it. The one action is
+    // "oni"; Escape leaves with nothing, as in any other front.
+    readonly property bool oniHandoff: Quickshell.env("RYOSHOT_HANDOFF") === "oni"
+    property string frontAction: root.oniHandoff ? "oni" : "shot"
     property bool recordAudio: envAudio
     property bool colorPicking: false
     property bool keypressesActive: false
@@ -170,7 +174,9 @@ ShellRoot {
     // What panels with an exclusive zone (the top bar, a dock) hold back on each
     // output, so a capture bar at the top stands clear of the bar under it.
     property var reserved: ({})
-    readonly property var frontActions: [
+    readonly property var frontActions: root.oniHandoff
+        ? [{ id: "oni", icon: "camera", label: I18n.tr("Ask Oni"), short: I18n.tr("Oni") }]
+        : [
         { id: "shot",   icon: "camera", label: I18n.tr("Shot") },
         { id: "edit",   icon: "beautify", label: I18n.tr("Beautify") },
         { id: "ocr",    icon: "ocr",    label: I18n.tr("OCR") },
@@ -196,10 +202,26 @@ ShellRoot {
         function analyze(): string {
             if (root.phase !== "editing" || !root.globalSel || root.oniCapturing || root.runtimeDir.length === 0)
                 return "unavailable";
-            root.oniCapturing = true;
-            oniTemp.running = true;
+            root.handOffToOni();
             return "started";
         }
+    }
+    // Cut the selection into a private file and hand it to Oni Helper with its
+    // place; the helper reopens its composer there with the picture attached.
+    function handOffToOni() {
+        if (root.oniCapturing) return;
+        if (root.runtimeDir.length === 0 || !root.globalSel) {
+            root.notifySend(I18n.tr("Oni could not capture the selection"), I18n.tr("Private temporary storage is unavailable."));
+            if (root.oniHandoff) root.quitSoon();
+            return;
+        }
+        root.oniCapturing = true;
+        oniTemp.running = true;
+    }
+    function oniFailed(title, body) {
+        root.oniCapturing = false;
+        root.notifySend(title, body);
+        if (root.oniHandoff) root.quitSoon();
     }
     Process {
         id: oniTemp
@@ -208,22 +230,22 @@ ShellRoot {
         onExited: code => {
             const path = oniTempOutput.text.trim();
             if (code !== 0 || !path) {
-                root.oniCapturing = false;
-                root.notifySend(I18n.tr("Oni could not capture the selection"), I18n.tr("Private temporary storage is unavailable."));
+                root.oniFailed(I18n.tr("Oni could not capture the selection"), I18n.tr("Private temporary storage is unavailable."));
                 return;
             }
+            // where the cut sat, output-local: the helper opens at it
+            const place = Coords.placeRect(root.globalSel, Quickshell.screens);
             root.grabTo(path, ok => {
                 if (!ok) {
                     Quickshell.execDetached(["rm", "-f", "--", path]);
-                    root.oniCapturing = false;
-                    root.notifySend(I18n.tr("Oni could not capture the selection"), "");
+                    root.oniFailed(I18n.tr("Oni could not capture the selection"), "");
                     return;
                 }
-                Bus.ipc("oni", "image", [path], (sent) => {
+                const args = place ? [path, place.output, String(place.x), String(place.y), String(place.w), String(place.h)] : [path];
+                Bus.ipc("oni", place ? "region" : "image", args, (sent) => {
                     if (!sent) {
                         Quickshell.execDetached(["rm", "-f", "--", path]);
-                        root.oniCapturing = false;
-                        root.notifySend(I18n.tr("Oni is unavailable"), I18n.tr("Open Oni and try again."));
+                        root.oniFailed(I18n.tr("Oni is unavailable"), I18n.tr("Open Oni and try again."));
                         return;
                     }
                     root.quitSoon();
@@ -333,7 +355,7 @@ ShellRoot {
             root.selectTool(root.activeTool);
             // env wins over the remembered choice so the IPC callers stay exact.
             var a = root.envAction.length > 0 ? root.envAction : Config.lastAction;
-            if (root.isFrontAction(a)) root.frontAction = a;
+            if (!root.oniHandoff && root.isFrontAction(a)) root.frontAction = a;
             if (root.seenPending) { root.seenPending = false; root.noteBeautifySeen(); }
         }
     }
@@ -688,7 +710,7 @@ ShellRoot {
     }
     function persistFrontAction() {
         // Recording is never restored, or reopening the tool would start a capture.
-        if (frontAction === "record") return;
+        if (frontAction === "record" || frontAction === "oni") return;
         if (Config.lastAction === frontAction) return;
         Config.lastAction = frontAction;
         Config.save();
@@ -784,6 +806,9 @@ ShellRoot {
      */
     function dispatchFront() {
         if (!globalSel || globalSel.w < 1 || globalSel.h < 1) { globalSel = null; return; }
+        // A hand-off takes the region at once: a delay is for menus and tooltips
+        // that a cut for Oni does not need.
+        if (root.oniHandoff) { handOffToOni(); return; }
         if (Config.delaySeconds > 0) { beginDelayedFront(); return; }
         // The choice was persisted when it was picked; saving here would race the
         // quit and drop the write.

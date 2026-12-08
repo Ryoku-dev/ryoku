@@ -658,6 +658,7 @@ func (d *daemon) startOni() {
 	}
 	s.mu.Unlock()
 	d.startOniApprovals(s)
+	d.startOniHelper()
 	register := func(name string, fn callFunc) {
 		d.registerCall(name, func(raw json.RawMessage) (any, error) {
 			epoch, enabled := s.access()
@@ -970,11 +971,15 @@ func (d *daemon) syncOni(frame []byte) {
 	if json.Unmarshal(frame, &settings) != nil {
 		settings.Oni.On = false
 	}
+	var whole struct {
+		Oni json.RawMessage `json:"oni"`
+	}
+	_ = json.Unmarshal(frame, &whole)
+	if d.oniHelper != nil {
+		d.oniHelper.configure(settings.Oni.On, whole.Oni)
+	}
+	d.syncBrowserHelper(frame)
 	if d.oni != nil {
-		var whole struct {
-			Oni json.RawMessage `json:"oni"`
-		}
-		_ = json.Unmarshal(frame, &whole)
 		d.oni.noteSettings(whole.Oni)
 		d.oni.setEnabled(settings.Oni.On, d)
 		var gate struct {

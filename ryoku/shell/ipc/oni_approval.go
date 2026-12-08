@@ -133,6 +133,7 @@ type oniApprovals struct {
 	gateBindError string
 	startError    string
 	machine       *oniMachine
+	helper        *oniHelper
 }
 
 func newOniApprovals(d *daemon, machine *oniMachine) *oniApprovals {
@@ -151,14 +152,22 @@ func newOniApprovals(d *daemon, machine *oniMachine) *oniApprovals {
 func (b *oniApprovals) publishLocked() {
 	frame := struct {
 		Pending []json.RawMessage `json:"pending"`
-	}{Pending: make([]json.RawMessage, 0, len(b.pending))}
+		// Helper lists the approvals Oni Helper shows in its own window;
+		// the separate pop-up skips them.
+		Helper []string `json:"helper"`
+	}{Pending: make([]json.RawMessage, 0, len(b.pending)), Helper: []string{}}
 	view := make([]oniMachineApproval, 0, len(b.pending))
 	for _, entry := range b.pending {
 		frame.Pending = append(frame.Pending, entry.raw)
 		view = append(view, oniMachineApproval{
 			ID: entry.request.ID, Title: entry.request.Title, Subject: entry.request.Subject,
-			Options: entry.request.Options, Arrived: entry.arrived,
+			Options: entry.request.Options, Arrived: entry.arrived, Raw: entry.raw,
 		})
+	}
+	if b.helper != nil {
+		if claimed := b.helper.syncApprovals(view); claimed != nil {
+			frame.Helper = claimed
+		}
 	}
 	if b.topic != nil {
 		body, _ := json.Marshal(frame)
@@ -167,6 +176,13 @@ func (b *oniApprovals) publishLocked() {
 	if b.machine != nil {
 		b.machine.syncApprovals(view)
 	}
+}
+
+// refresh publishes the board again, after the helper's claim changed.
+func (b *oniApprovals) refresh() {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	b.publishLocked()
 }
 
 func (b *oniApprovals) publishStatusLocked() {

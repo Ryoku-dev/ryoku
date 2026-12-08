@@ -60,6 +60,24 @@ function rectFromPoints(a, b) {
     return { x: x, y: y, w: Math.abs(b.x - a.x), h: Math.abs(b.y - a.y) };
 }
 
+// Where a cut region sits for a consumer that places by output: the output
+// holding most of it, and the rect clipped to that output, in its local
+// logical px. Null when the region touches none of the screens.
+function placeRect(globalSel, screens) {
+    var best = null;
+    var area = 0;
+    for (var i = 0; i < screens.length; i++) {
+        var inter = intersectRect(globalSel, screens[i]);
+        if (!inter) continue;
+        if (inter.w * inter.h > area) {
+            area = inter.w * inter.h;
+            best = { output: screens[i].name, x: Math.round(inter.x), y: Math.round(inter.y),
+                     w: Math.max(1, Math.round(inter.w)), h: Math.max(1, Math.round(inter.h)) };
+        }
+    }
+    return best;
+}
+
 if (typeof module !== "undefined" && module.exports) {
-    module.exports = { globalToLocal, localToGlobal, intersectRect, rectFromPoints, stitchPlan };
+    module.exports = { globalToLocal, localToGlobal, intersectRect, rectFromPoints, stitchPlan, placeRect };
 }

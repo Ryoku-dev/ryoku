@@ -27,9 +27,11 @@ Singleton {
     property var seen: ({})
     // the approval the bar's run marks as its own
     property string marked: ""
+    // the approvals Oni Helper shows inside its own window (the frame's `helper` ids)
+    property var helper: ({})
     property real now: 0
 
-    readonly property var state: ({ sent: root.sent, holds: root.holds, seen: root.seen, marked: root.marked })
+    readonly property var state: ({ sent: root.sent, holds: root.holds, seen: root.seen, marked: root.marked, helper: root.helper })
     // what the pop-up shows
     readonly property var waiting: Logic.waiting(root.pending, root.state, root.now)
 
@@ -102,6 +104,11 @@ Singleton {
             if (root.errors[id])
                 errors[id] = root.errors[id];
         }
+        const helper = {};
+        const claimed = frame && frame.helper ? frame.helper : [];
+        for (let i = 0; i < claimed.length; i++)
+            helper[String(claimed[i])] = true;
+        root.helper = helper;
         root.seen = seen;
         root.sent = sent;
         root.errors = errors;

@@ -181,6 +181,7 @@ type daemon struct {
 	keypress        *keypressManager       // evdev key stream while the overlay is enabled
 	oni             *oniService            // active Oni requests and opt-in state
 	oniMachine      *oniMachine            // on-demand system assistant
+	oniHelper       *oniHelper             // Oni Helper: selection, anchor and answer stream
 	mousemap        *mouseMapManager       // per-mouse evdev grab + uinput clone remapper
 	sun             *sunState              // latest weather sunrise/sunset window
 	sleepMu         sync.RWMutex

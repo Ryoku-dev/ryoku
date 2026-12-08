@@ -13,6 +13,7 @@ Hatch 1.0 Hatch.qml
 Label 1.0 Label.qml
 Notch 1.0 Notch.qml
 SpatialShape 1.0 SpatialShape.qml
+Spatial 1.0 spatial.js
 internal ColorSwatch ColorSwatch.qml
 internal CutClip CutClip.qml
 internal FieldSurface FieldSurface.qml

@@ -63,7 +63,7 @@ function planParts(approval) {
 }
 
 function heldBack(id, state, now) {
-    if (state.sent[id] || state.holds[id] > 0)
+    if (state.sent[id] || state.holds[id] > 0 || (state.helper && state.helper[id]))
         return -1;
     var since = state.seen[id] === undefined ? 0 : now - state.seen[id];
     var need = id === state.marked ? barGraceMs : settleMs;
@@ -71,8 +71,8 @@ function heldBack(id, state, now) {
 }
 
 // The approvals the pop-up shows, oldest first: everything pending except
-// what was just answered here, what the bar is showing, and what is still
-// settling.
+// what was just answered here, what the bar is showing, what Oni Helper shows
+// in its own window, and what is still settling.
 function waiting(pending, state, now) {
     var out = [];
     for (var i = 0; i < pending.length; i++) {

@@ -103,3 +103,10 @@ test('splits a plan into its steps, the notes under them and the apps in its tit
     assert.deepEqual(planParts({ title: "Oni wants to run a plan of 1 steps in gedit.", detail: [] }).apps, ["gedit"]);
     assert.deepEqual(planParts(null), { steps: [], notes: [], apps: [] });
 });
+
+test('leaves to Oni Helper what it shows in its own window', () => {
+    const pending = [{ id: "a" }, { id: "b" }];
+    const seen = { a: 0, b: 0 };
+    assert.deepEqual(ids(waiting(pending, state({ seen, helper: { a: true } }), 5000)), ["b"]);
+    assert.equal(nextWake(pending, state({ seen: { a: 4990, b: 0 }, helper: { a: true } }), 5000), 0);
+});

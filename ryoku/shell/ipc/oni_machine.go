@@ -28,6 +28,7 @@ type oniMachineApproval struct {
 	Subject string
 	Options []string
 	Arrived time.Time
+	Raw     json.RawMessage
 }
 
 type oniMachine struct {

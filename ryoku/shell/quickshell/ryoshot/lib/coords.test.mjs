@@ -1,6 +1,6 @@
 import { createRequire } from "node:module";
 const require = createRequire(import.meta.url);
-const { globalToLocal, localToGlobal, intersectRect, rectFromPoints, stitchPlan } = require("./coords.js");
+const { globalToLocal, localToGlobal, intersectRect, rectFromPoints, stitchPlan, placeRect } = require("./coords.js");
 
 let failed = 0;
 function eq(actual, expected, msg) {
@@ -62,6 +62,17 @@ const planMixed = stitchPlan(spanMixed, [lowdpi, hidpi]);
 eq(planMixed.slices.map(s => ({ screen: s.screen, ox: s.ox, w: s.local.w })),
    [{ screen: 0, ox: 0, w: 100 }, { screen: 1, ox: 100, w: 100 }],
    "stitchPlan mixed-scale seam is contiguous in logical px");
+
+// --- placeRect: the cut's place for the Oni helper, output-local logical px --
+const outA = { name: "DP-1", x: 0, y: 0, width: 1920, height: 1080 };
+const outB = { name: "HDMI-A-1", x: 1920, y: 200, width: 1280, height: 720 };
+eq(placeRect({ x: 100, y: 50, w: 300, h: 120 }, [outA, outB]),
+   { output: "DP-1", x: 100, y: 50, w: 300, h: 120 }, "placeRect inside the first output");
+eq(placeRect({ x: 2000, y: 300, w: 200, h: 100 }, [outA, outB]),
+   { output: "HDMI-A-1", x: 80, y: 100, w: 200, h: 100 }, "placeRect is local to an offset output");
+eq(placeRect({ x: 1820, y: 300, w: 300, h: 100 }, [outA, outB]),
+   { output: "HDMI-A-1", x: 0, y: 100, w: 200, h: 100 }, "placeRect picks the output holding most and clips to it");
+eq(placeRect({ x: 5000, y: 0, w: 10, h: 10 }, [outA, outB]), null, "placeRect off every output is null");
 
 if (failed > 0) {
     console.log("\n" + failed + " test(s) FAILED");

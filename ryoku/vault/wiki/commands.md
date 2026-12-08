@@ -138,7 +138,7 @@ Source: `ryoku/shell/ryogami/daemon/main.go`, `ryoku/shell/ryogami/daemon/verbs.
 | `ryogami settings set <key> <value>`, `ryogami settings set <json object>`, `ryogami settings reset <key>` | **Mutates:** write or reset settings via the daemon. |
 | `ryogami upscale status` | Read enhance-job status. |
 | `ryogami upscale start <file> [scale]`, `ryogami upscale cancel` | **Mutates:** start or cancel an enhancement job. |
-| `ryoku-cmd-ryoshot` | Open screenshot capture. |
+| `ryoku-cmd-ryoshot` | Open screenshot capture. `--oni` cuts a region and hands the picture to Oni Helper instead of saving it. |
 | `ryoku-shell record` | Open the screen-recording action. |
 | `ryoku-cmd-color-picker`, `ryoku-cmd-ocr`, `ryoku-cmd-qr-scan` | Select screen content to pick a colour, copy text, or scan a QR code. These interact with the screen and may affect the clipboard. |
 | `ryoku-cmd-google-lens`, `ryoku-cmd-songrec` | Screen-image search or music recognition; external services may receive data. |
