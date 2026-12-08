@@ -181,7 +181,14 @@ var attention = [
     { id: "display-wiring", get: ["ryoku-hub", "gpu", "mux", "pending"], page: "graphics", row: "display-wired",
       title: "Restart to finish wiring the screen to %1 graphics",
       detail: "The built-in screen moves to the other graphics card when the computer restarts.",
-      actionText: "Open Graphics" }
+      actionText: "Open Graphics" },
+    // a compositor update leaves every plugin built against the old ABI stale,
+    // and they stop loading without a word; the window manager answers with the
+    // names and the version, so Home can say which and go to the rebuild row
+    { id: "plugins-rebuild", get: ["ryoku-hub", "desktop", "plugins", "pending"], page: "window-manager", row: "plugins-rebuild",
+      title: "Rebuild %1 for the window manager",
+      detail: "A plugin built for an earlier compositor does not load until it is rebuilt for %2.",
+      actionText: "Open Window Manager" }
 ];
 
 // a page id after alias resolution, or "" when nothing answers to it

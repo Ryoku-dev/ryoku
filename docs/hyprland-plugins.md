@@ -70,6 +70,13 @@ An enabled plugin that is installed and not stale is loaded by the list call
 itself, which is what a reload would do, so the row carries the compositor's
 own verdict rather than a guess.
 
+When any plugin is stale the shell says so on the desktop once per compositor
+version, with a button that opens this page at Rebuild plugins, and Settings
+Home lists the same notice under what needs you. Both read
+`ryoku-hub desktop plugins pending`, the same stale-and-rebuildable filter the
+page draws, so neither can name a plugin the page would not fix. Nothing is
+shown while every plugin matches the running compositor.
+
 Actions: **Docs** opens the plugin's own documentation; **Rebuild plugins**
 builds them here (bundled plugins from their upstream repository, keysounds
 from the checkout or the copy `ryoku-keysounds` ships), every stale one or a
