@@ -45,14 +45,14 @@ func builtinActions() []wire.HelperAction {
 	lang, tone := []string{wire.HelperOptionLanguage}, []string{wire.HelperOptionTone}
 	return []wire.HelperAction{
 		row(wire.HelperActionTranslate, "Translate", "translate", wire.HelperModeBoth, lang, wire.HelperClassLight, true),
-		row(wire.HelperActionExplain, "Explain", "lightbulb", wire.HelperModeRead, nil, wire.HelperClassStandard, false),
+		row(wire.HelperActionExplain, "Explain", "explain", wire.HelperModeRead, nil, wire.HelperClassStandard, false),
 		row(wire.HelperActionSummarize, "Summarize", "summarize", wire.HelperModeRead, nil, wire.HelperClassLight, false),
-		row(wire.HelperActionAnswer, "Answer this question", "help", wire.HelperModeRead, nil, wire.HelperClassStandard, false),
+		row(wire.HelperActionAnswer, "Answer this question", "answer", wire.HelperModeRead, nil, wire.HelperClassStandard, false),
 		row(wire.HelperActionExplainCode, "Explain code", "code", wire.HelperModeRead, nil, wire.HelperClassStrong, false),
-		row(wire.HelperActionImprove, "Improve writing", "edit_note", wire.HelperModeWrite, tone, wire.HelperClassStandard, true),
-		row(wire.HelperActionGrammar, "Fix grammar", "spellcheck", wire.HelperModeWrite, nil, wire.HelperClassLight, true),
-		row(wire.HelperActionShorter, "Make shorter", "short_text", wire.HelperModeWrite, nil, wire.HelperClassLight, true),
-		row(wire.HelperActionLonger, "Make longer", "notes", wire.HelperModeWrite, nil, wire.HelperClassLight, true),
+		row(wire.HelperActionImprove, "Improve writing", "improve", wire.HelperModeWrite, tone, wire.HelperClassStandard, true),
+		row(wire.HelperActionGrammar, "Fix grammar", "grammar", wire.HelperModeWrite, nil, wire.HelperClassLight, true),
+		row(wire.HelperActionShorter, "Make shorter", "shorter", wire.HelperModeWrite, nil, wire.HelperClassLight, true),
+		row(wire.HelperActionLonger, "Make longer", "longer", wire.HelperModeWrite, nil, wire.HelperClassLight, true),
 		row(wire.HelperActionReply, "Write a reply", "reply", wire.HelperModeWrite, tone, wire.HelperClassStandard, true),
 	}
 }
@@ -85,7 +85,7 @@ func (d *Daemon) seedHelper() {
 		{ID: "brave", Name: "Brave", Installed: false, Manual: demoManual + "chromium"},
 	}
 	h.saved = []wire.HelperAction{{
-		ID: "saved-1", Title: "Tl;dr in two lines", Icon: "bolt", Mode: wire.HelperModeRead, Kind: wire.HelperKindSaved,
+		ID: "saved-1", Title: "Tl;dr in two lines", Icon: "saved", Mode: wire.HelperModeRead, Kind: wire.HelperKindSaved,
 		Prompt: "Give the gist of this in two lines.\n\n{{content}}", Class: wire.HelperClassLight,
 	}}
 	h.nextID = 1
@@ -442,7 +442,7 @@ func init() {
 		}
 		d.helper.nextID++
 		action := wire.HelperAction{
-			ID: fmt.Sprintf("saved-%d", d.helper.nextID), Title: a.Title, Icon: "bolt", Mode: a.Mode, Kind: wire.HelperKindSaved,
+			ID: fmt.Sprintf("saved-%d", d.helper.nextID), Title: a.Title, Icon: "saved", Mode: a.Mode, Kind: wire.HelperKindSaved,
 			Prompt: a.Prompt, Class: wire.HelperClassStandard, Replaces: a.Mode != wire.HelperModeRead,
 		}
 		d.helper.saved = append(d.helper.saved, action)

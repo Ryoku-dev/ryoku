@@ -153,12 +153,17 @@ func (f fence) system() string {
 
 // render fills a template: content becomes the fenced selection (and the
 // page details when known), lang and tone their values, prompt the
-// person's own question.
+// person's own question. With no selection (a question on its own) only
+// the page details are fenced.
 func render(tmpl string, f fence, text string, ctx wire.HelperContext, lang, tone, prompt string) string {
-	content := f.wrap("selection", text)
+	var parts []string
 	if page := pageLines(ctx); page != "" {
-		content = f.wrap("page", page) + "\n" + content
+		parts = append(parts, f.wrap("page", page))
 	}
+	if strings.TrimSpace(text) != "" {
+		parts = append(parts, f.wrap("selection", text))
+	}
+	content := strings.Join(parts, "\n")
 	if !strings.Contains(tmpl, fieldContent) {
 		tmpl += "\n\n" + fieldContent
 	}

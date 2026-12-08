@@ -150,11 +150,13 @@ func (s *Service) newThreadLocked(args wire.HelperRunArgs, images []llm.Image, s
 		action = saved
 	}
 	text := args.Text
-	if strings.TrimSpace(text) == "" && len(images) == 0 {
-		return nil, wire.NewError(wire.CodeInvalid, "Select some text first, or copy it, and try again.")
-	}
 	if action.ID == wire.HelperActionAsk && prompt == "" {
 		return nil, wire.NewError(wire.CodeInvalid, "Type a question first.")
+	}
+	// a typed question stands on its own (the composer opened with nothing
+	// selected); every other action works on text or a picture
+	if strings.TrimSpace(text) == "" && len(images) == 0 && action.ID != wire.HelperActionAsk {
+		return nil, wire.NewError(wire.CodeInvalid, "Select some text first, or copy it, and try again.")
 	}
 	t := &thread{id: newID(), action: action, text: text, context: args.Context, used: s.o.Now(), class: action.Class}
 	t.model = set.ModelQuick

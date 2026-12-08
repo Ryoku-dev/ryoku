@@ -189,8 +189,9 @@ type helperModel struct {
 	Note  string `json:"note"`
 }
 
-// helperModelsVerb lists what the helper can answer with: Auto, the Gate's
-// routes and the models in use.
+// helperModelsVerb lists what the helper can answer with, in the order a
+// person reads it: Auto (the Gate's own routing, the one route shown), the
+// models they chose for the helper, then every model that can answer by class.
 func helperModelsVerb(c *cli) error {
 	var routes wire.GateRoutesResult
 	if err := c.call(wire.SideAdmin, wire.OpGateRoutes, wire.Empty{}, &routes); err != nil {
@@ -200,31 +201,96 @@ func helperModelsVerb(c *cli) error {
 	if err := c.call(wire.SideAdmin, wire.OpGateModels, wire.GateModelsArgs{Limit: 500}, &models); err != nil {
 		return err
 	}
-	list := []helperModel{{ID: "", Name: "Auto", Group: "auto", Note: "picks by the action"}}
-	for _, r := range routes.Routes {
-		list = append(list, helperModel{ID: "oni/" + r.ID, Name: r.Name, Group: "route"})
+	var chosen wire.SettingsGetResult
+	if err := c.call(wire.SideAdmin, wire.OpSettingsGet, wire.Empty{}, &chosen); err != nil {
+		return err
 	}
-	for _, m := range models.Models {
-		if !m.Available {
+	return c.print(helperModelList(routes.Routes, models.Models, chosen.Helper.ModelQuick, chosen.Helper.ModelAsk))
+}
+
+// helperAutoRoute is the route that Auto stands for.
+const helperAutoRoute = "oni/auto"
+
+// helperModelList builds the chip's list. Groups: auto, chosen, then light,
+// standard and strong. Routes other than Auto stay out unless the person
+// chose one, and no row shows a raw id: a model the Gate no longer lists
+// shows the part of its id after the provider.
+func helperModelList(routes []wire.Route, models []wire.Model, picks ...string) []helperModel {
+	list := []helperModel{{ID: "", Name: "Auto", Group: "auto", Note: "Gate routing"}}
+	byID := map[string]wire.Model{}
+	count := map[string]int{}
+	for _, m := range models {
+		byID[m.ID] = m
+		if m.Available {
+			count[modelName(m)]++
+		}
+	}
+	taken := map[string]bool{"": true, helperAutoRoute: true}
+	for _, id := range picks {
+		if taken[id] {
 			continue
 		}
-		var notes []string
-		if m.Class != "" {
-			notes = append(notes, m.Class)
+		taken[id] = true
+		if m, ok := byID[id]; ok {
+			list = append(list, helperModel{ID: id, Name: modelName(m), Group: "chosen", Note: modelNote(m, count)})
+			continue
 		}
-		if m.Vision {
-			notes = append(notes, "reads pictures")
+		name := id
+		for _, r := range routes {
+			if "oni/"+r.ID == id {
+				name = r.Name
+			}
 		}
-		if m.Local {
-			notes = append(notes, "local")
+		if i := strings.LastIndex(name, "/"); i >= 0 {
+			name = name[i+1:]
 		}
-		name := m.Name
-		if name == "" {
-			name = m.ID
-		}
-		list = append(list, helperModel{ID: m.ID, Name: name, Group: m.Provider, Note: strings.Join(notes, " · ")})
+		list = append(list, helperModel{ID: id, Name: name, Group: "chosen"})
 	}
-	return c.print(list)
+	for _, class := range []string{"light", "standard", "strong"} {
+		for _, m := range models {
+			if !m.Available || taken[m.ID] || helperClass(m) != class {
+				continue
+			}
+			list = append(list, helperModel{ID: m.ID, Name: modelName(m), Group: class, Note: modelNote(m, count)})
+		}
+	}
+	return list
+}
+
+// helperClass is the class a model lists under; one the Gate has not
+// classified is Standard.
+func helperClass(m wire.Model) string {
+	if m.Class == "light" || m.Class == "strong" {
+		return m.Class
+	}
+	return "standard"
+}
+
+// modelName is the name a person reads for a model.
+func modelName(m wire.Model) string {
+	if m.Name != "" {
+		return m.Name
+	}
+	if i := strings.LastIndex(m.ID, "/"); i >= 0 {
+		return m.ID[i+1:]
+	}
+	return m.ID
+}
+
+// modelNote is the small line after a model's name: what it can do, and its
+// provider when another model carries the same name.
+func modelNote(m wire.Model, count map[string]int) string {
+	var notes []string
+	if m.Vision {
+		notes = append(notes, "reads pictures")
+	}
+	if m.Local {
+		notes = append(notes, "local")
+	}
+	if count[modelName(m)] > 1 && m.Provider != "" {
+		notes = append(notes, m.Provider)
+	}
+	return strings.Join(notes, " · ")
 }
 
 // readObject reads one JSON object of at most max bytes from r into v,

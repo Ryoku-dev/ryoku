@@ -113,3 +113,31 @@ func TestHelperVerbsRefuseWhatTheyDoNotTake(t *testing.T) {
 		t.Errorf("an unknown field: exit %d, stderr %q", code, stderr)
 	}
 }
+
+func TestHelperModelList(t *testing.T) {
+	routes := []wire.Route{{ID: "auto", Name: "Auto"}, {ID: "fast", Name: "Fast"}}
+	models := []wire.Model{
+		{ID: "a/big", Name: "Big One", Class: "strong", Available: true},
+		{ID: "a/mid", Provider: "a", Name: "Mid", Class: "standard", Available: true, Vision: true},
+		{ID: "b/mid", Provider: "b", Name: "Mid", Class: "", Available: true},
+		{ID: "a/tiny", Name: "Tiny", Class: "light", Available: true, Local: true},
+		{ID: "a/off", Name: "Off", Class: "light"},
+	}
+	got := helperModelList(routes, models, "a/tiny", "oni/auto", "gone/old-model", "oni/fast", "a/tiny")
+	var rows []string
+	for _, m := range got {
+		rows = append(rows, m.Group+":"+m.Name+":"+m.Note)
+	}
+	exp := []string{
+		"auto:Auto:Gate routing",
+		"chosen:Tiny:local",
+		"chosen:old-model:",
+		"chosen:Fast:",
+		"standard:Mid:reads pictures · a",
+		"standard:Mid:b",
+		"strong:Big One:",
+	}
+	if strings.Join(rows, "|") != strings.Join(exp, "|") {
+		t.Fatalf("rows %q, want %q", rows, exp)
+	}
+}

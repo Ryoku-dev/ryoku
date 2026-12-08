@@ -1,6 +1,7 @@
 package helper
 
 import (
+	"image"
 	"slices"
 	"strings"
 
@@ -184,8 +185,23 @@ func (p *Page) layoutAction(env *pages.Env, row *actionRow, action wire.HelperAc
 					return row.remove.Layout(gtx, th)
 				})
 		}
-		return listRow(gtx, th, first,
-			line(th, th.T.Row, th.R.Fg, action.Title), line(th, th.T.Caption, th.R.Fg2, detail), controls...)
+		icon := actionIcon(action.Icon)
+		title := func(gtx layout.Context) layout.Dimensions {
+			side := gtx.Dp(18)
+			call := iconCall(gtx, icon, 18, th.R.Fg2)
+			gap := gtx.Dp(th.Sp.S2)
+			gtx.Constraints.Max.X = max(0, gtx.Constraints.Max.X-side-gap)
+			text, dims := record(gtx, line(th, th.T.Row, th.R.Fg, action.Title))
+			height := max(side, dims.Size.Y)
+			place(gtx, image.Pt(0, (height-side)/2), call)
+			place(gtx, image.Pt(side+gap, (height-dims.Size.Y)/2), text)
+			return layout.Dimensions{Size: image.Pt(side+gap+dims.Size.X, height)}
+		}
+		indent := layout.Inset{Left: 18 + th.Sp.S2}
+		note := line(th, th.T.Caption, th.R.Fg2, detail)
+		return listRow(gtx, th, first, title, func(gtx layout.Context) layout.Dimensions {
+			return indent.Layout(gtx, note)
+		}, controls...)
 	}
 }
 
