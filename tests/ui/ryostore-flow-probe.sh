@@ -30,7 +30,7 @@ chmod 700 "$work/run"
 if [[ -n "${RYOSTORE_APP_BIN:-}" ]]; then
     market="$RYOSTORE_APP_BIN"
 else
-    (cd "${RYOSTORE_SOURCE:-$repo/.ryostore-source}" && go build -mod=vendor -o "$work/ryostore-app" ./cmd/ryomarket)
+    (cd "${RYOSTORE_SOURCE:-$repo/.ryostore-source}" && go build -mod=vendor -o "$work/ryostore-app" ./cmd/ryostore-app)
     market="$work/ryostore-app"
 fi
 cat >"$work/bin/ryostore" <<'PY'

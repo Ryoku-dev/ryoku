@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-revision=c737d0b428426a8d9f2ede61c2de5eaa83de21b9
-digest=6225996ba6a4dc335d07813fb1b913bc5cfb388e6748caf631ed4a6e7f055ec5
+revision=668f654e7b9522bb403a72e598911e964018d688
+repository=https://github.com/Ryoku-dev/ryostore-app
 
 prepare() (
-  local destination=$1 work archive
+  local destination=$1 work
   if [[ -f $destination/.revision && $(<"$destination/.revision") == "$revision" && -f $destination/vendor/modules.txt ]]; then
     return
   fi
@@ -13,14 +13,22 @@ prepare() (
   mkdir -p "$(dirname "$destination")"
   work=$(mktemp -d "$(dirname "$destination")/.ryostore-XXXXXX")
   trap 'rm -rf -- "$work"' EXIT
-  archive=${RYOSTORE_SOURCE_ARCHIVE:-$work/source.tar.gz}
-  if [[ -z ${RYOSTORE_SOURCE_ARCHIVE:-} ]]; then
-    curl --fail --silent --show-error --location --retry 3 \
-      "https://codeload.github.com/Ryoku-dev/ryostore-attempt-3/tar.gz/$revision" -o "$archive"
-  fi
-  printf '%s  %s\n' "$digest" "$archive" | sha256sum -c -
   mkdir "$work/source"
-  tar -xzf "$archive" -C "$work/source" --strip-components=1
+  if [[ -n ${RYOSTORE_SOURCE_ARCHIVE:-} ]]; then
+    # an archive made by hand, for a build with no network: its checksum is given too
+    [[ -n ${RYOSTORE_SOURCE_ARCHIVE_SHA256:-} ]] || { printf 'RYOSTORE_SOURCE_ARCHIVE needs RYOSTORE_SOURCE_ARCHIVE_SHA256\n' >&2; return 1; }
+    printf '%s  %s\n' "$RYOSTORE_SOURCE_ARCHIVE_SHA256" "$RYOSTORE_SOURCE_ARCHIVE" | sha256sum -c -
+    tar -xzf "$RYOSTORE_SOURCE_ARCHIVE" -C "$work/source" --strip-components=1
+  else
+    # GitHub makes its source archives on demand and their bytes change, so no
+    # checksum of one holds. A commit id is the content: fetch the pinned commit
+    # and refuse anything else.
+    GIT_TERMINAL_PROMPT=0 git -C "$work/source" init -q
+    GIT_TERMINAL_PROMPT=0 git -C "$work/source" fetch -q --depth 1 "$repository" "$revision"
+    git -C "$work/source" checkout -q --detach FETCH_HEAD
+    [[ $(git -C "$work/source" rev-parse HEAD) == "$revision" ]] || { printf 'Fetched Ryostore is not %s\n' "$revision" >&2; return 1; }
+    rm -rf "$work/source/.git"
+  fi
   (cd "$work/source" && GOFLAGS='' GOTOOLCHAIN=local go mod vendor)
   printf '%s\n' "$revision" > "$work/source/.revision"
   mv "$work/source" "$destination"
