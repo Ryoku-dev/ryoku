@@ -2,6 +2,15 @@
 
 ## Unreleased
 ### Added
+- **Hyprdrive's three-finger swipe stays on the Hyprdrive page.** Gestures
+  lists only the desktop's own gestures. Turning the overview swipe on still
+  asks before it switches off a gesture that would take the same fingers, and
+  keeps that gesture in the list. When the list is still empty, it writes the
+  old sideways workspace swipe into the list before clearing the old switch.
+  While Hyprdrive is off, the shortcut says
+  to enable Hyprdrive
+  (`quickshell/components/hyprdrive/BindControl.qml`,
+  `quickshell/pages/Hyprdrive.qml`).
 - **Credits for what Oni's desktop tools, browser use and local models build
   on.** About > Credits lists Orca, typesafe-computer-use, agent-browser,
   Obscura (the light browser engine that ships with Ryoku), llama.cpp and the

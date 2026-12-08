@@ -6,6 +6,7 @@ import ".."
 import "../Singletons"
 import "../components"
 import "../components/hyprdrive"
+import "../components/mouse-touchpad/gestures.js" as Gestures
 import "../schema/hyprdrive.js" as Schema
 
 // Hyprdrive: its switch, every shortcut it would add with the Ryoku one it would take
@@ -32,7 +33,15 @@ Item {
             lead: Schema.lead,
             sections: Schema.sections,
             related: Schema.related,
-            rows: Schema.rows.concat(binds.map(b => Object.assign(Schema.bindRow(b, root.status), { component: bindControl })))
+            rows: Schema.rows.concat(binds.map(b => {
+                const row = Object.assign(Schema.bindRow(b, root.status), { component: bindControl, hub: root.hub });
+                if (b.id === "swipe-overview") {
+                    const note = root.swipeWarning();
+                    if (note)
+                        row.detail = row.detail ? row.detail + " " + note : note;
+                }
+                return row;
+            }))
         };
     }
 
@@ -73,6 +82,28 @@ Item {
                                      : I18n.tr("%1 more would replace Ryoku shortcuts and stay off until you turn them on.").arg(waiting));
         parts.push(I18n.tr("Change the keys or turn any of them off under Shortcuts; turning Hyprdrive off gives every shortcut back."));
         return parts.join(" ");
+    }
+
+    function describeGesture(g) {
+        return Gestures.describe(g, text => I18n.tr(text));
+    }
+
+    // Said on the swipe shortcut: enable the plugin before it can run, and name
+    // a gesture list entry that would take the fingers while the swipe is on.
+    function swipeWarning() {
+        if (!root.on)
+            return I18n.tr("Please enable Hyprdrive.");
+        if (Changes.value({ store: "desktop", key: "wm.hyprland.plugins.hyprdrive.binds.swipe-overview" }) !== true)
+            return "";
+        const gestures = Gestures.list(
+            Changes.value({ store: "desktop", key: "input.gestures" }),
+            Changes.value({ store: "desktop", key: "input.workspaceSwipe" }),
+            Changes.value({ store: "desktop", key: "input.swipeFingers" }));
+        const shadows = gestures.filter(Gestures.shadowsSwipe);
+        if (shadows.length === 0)
+            return "";
+        return I18n.tr("%1 runs before the overview. Switch it off to give the swipe back.")
+            .arg(shadows.map(g => root.describeGesture(g)).join(", "));
     }
 
     // the switch asks before it turns Hyprdrive on

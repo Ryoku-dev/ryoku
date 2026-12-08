@@ -84,7 +84,13 @@ written once (`registry/provider-map.js` places them): key sounds on Desktop >
 Sounds, focus flash on Appearance > Animations, title bars, glass and image
 borders on Appearance > Window style, cursor motion and touch gestures on
 Devices > Mouse & touchpad. They are written to `settings.lua` like every
-other window-manager setting.
+other window-manager setting. Hyprdrive's three-finger overview swipe stays on
+the Hyprdrive page. The plugin's gestures are written after `settings.lua`, so
+a list entry on the same trigger runs first. Turning the swipe on asks before
+it switches those entries off, and keeps them in the list. When that list
+is still empty, the old sideways workspace swipe is written into it before
+the old switch is cleared. While Hyprdrive
+itself is off, that shortcut says to enable Hyprdrive.
 
 ## Adding a plugin from git
 
