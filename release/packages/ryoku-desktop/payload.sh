@@ -309,7 +309,7 @@ EOF
   # the Hub's quickshell tree and gets its own entry.
   install -Dm644 "$_repo/ryoku/hub/ryoku-hub.desktop" \
     "$pkgdir/usr/share/applications/ryoku-hub.desktop"
-  for icon in ryoku-hub ryoku-settings; do
+  for icon in ryoku-hub ryoku-settings waifu2x-ncnn-vulkan qmk-hid; do
     install -Dm644 "$_repo/ryoku/assets/brand/apps/$icon.svg" \
       "$pkgdir/usr/share/icons/hicolor/scalable/apps/$icon.svg"
   done
