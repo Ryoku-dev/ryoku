@@ -107,7 +107,11 @@ Item {
     function enter() {
         page._sync();
         head.enter();
-        lens.play();
+        // the lite film shows the art already resolved, without its pointer lens
+        if (Look.lite)
+            callouts.lock();
+        else
+            lens.play();
         page.replay++;
     }
 
@@ -176,6 +180,12 @@ Item {
         }
     }
 
+    // a phrase from the bridge (partition names) opening a sentence
+    function sentence(s) {
+        const t = String(s || "");
+        return t.length > 0 ? t.charAt(0).toUpperCase() + t.slice(1) : t;
+    }
+
     function bytes(n) {
         const v = Number(n) || 0;
         if (v >= 1e12)
@@ -235,6 +245,7 @@ Item {
             mode: 1
             lensMode: 0
             unit: page.u
+            interactive: !Look.lite
             ambient: page.host.ambient && page.host.current
             onResolved: callouts.lock()
         }
@@ -827,7 +838,7 @@ Item {
                 text: dc.small ? T.tr("Too small for Ryoku, it needs 32 GB")
                     : dc.locked ? T.tr("BitLocker is on. Keep its recovery key at hand")
                     : [dc.external ? T.tr("External drive") : "",
-                        dc.systems.length > 0 ? dc.systems.join(", ") : T.tr("Nothing on it yet")]
+                        dc.systems.length > 0 ? page.sentence(dc.systems.join(", ")) : T.tr("Nothing on it yet")]
                         .filter(s => s.length > 0).join(". ")
                 typeRole: "detail"
                 ink: dc.small || dc.locked ? Lithic.amber : Lithic.fg3

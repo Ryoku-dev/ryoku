@@ -10,8 +10,10 @@
 # GUI launch, then checks what the session did: how many GUIs it launched, with
 # which renderer and layout, whether it started the text installer, and what it
 # logged. Covers every GUI exit code (0, 75 and its cap, 76, 77, failures), the
-# heartbeat watchdog (and that it spares the install backend), the install lock
-# and the ryoku.installer=text cmdline flag. Needs bash, flock, setsid, pgrep, ps.
+# heartbeat watchdog (and that it spares the install backend), the install lock,
+# the ryoku.installer=text cmdline flag and SHINKIGEN_LITE (software retry, no
+# render node, display adapters without 3D from a fake sysfs and kernel log).
+# Needs bash, flock, setsid, pgrep.
 set -uo pipefail
 
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
@@ -46,6 +48,7 @@ EOF
 cat >"$bin/cage" <<'EOF'
 #!/usr/bin/env bash
 echo "launch renderer=${WLR_RENDERER:-gpu} layout=${XKB_DEFAULT_LAYOUT:-none}" >>"$HARNESS_CASE/events"
+echo "lite=${SHINKIGEN_LITE:-0}" >>"$HARNESS_CASE/events"
 while (($#)) && [[ $1 != -- ]]; do shift; done
 shift
 exec "$@"
@@ -78,6 +81,18 @@ case $action in
 	*) echo "plan-empty" >>"$HARNESS_CASE/events"; exit 0 ;;
 esac
 EOF
+# systemd-detect-virt: prints the case's machine type, "none" (exit 1) on bare metal.
+cat >"$bin/systemd-detect-virt" <<'EOF'
+#!/usr/bin/env bash
+echo "${HARNESS_VIRT:-none}"
+[[ ${HARNESS_VIRT:-none} != none ]]
+EOF
+# the kernel log the session reads for virtio-gpu / vmwgfx 3D: the case's text.
+cat >"$bin/journalctl" <<'EOF'
+#!/usr/bin/env bash
+printf '%s\n' "${HARNESS_KLOG:-}"
+EOF
+printf '#!/bin/sh\nexit 0\n' >"$bin/dmesg"
 printf '#!/bin/sh\nexit 0\n' >"$bin/ryoku-tui"
 chmod +x "$bin"/*
 
@@ -104,6 +119,20 @@ EOF
 	chmod +x "$root/usr/local/bin/ryoku-installer-session"
 	printf '%s\n' "$@" >"$case_dir/plan"
 	: >"$case_dir/events"
+	virt_kind=none
+	klog=""
+	gpu amdgpu
+}
+
+# gpu <driver> [render-node: 1|0]: the case's display adapter, as sysfs shows it
+# (card0/device/driver -> .../drivers/<driver>), with or without /dev/dri/renderD128.
+gpu() {
+	local drv=$1 render=${2:-1} root=$case_dir/root
+	mkdir -p "$root/sys/bus/drivers/$drv" "$root/sys/class/drm/card0/device"
+	ln -sfn "$root/sys/bus/drivers/$drv" "$root/sys/class/drm/card0/device/driver"
+	rm -f "$root/dev/dri/renderD128"
+	((render)) && : >"$root/dev/dri/renderD128"
+	return 0
 }
 
 hold_lock() {
@@ -116,9 +145,11 @@ hold_lock() {
 
 release_lock() { [[ -n $holder ]] && kill "$holder" 2>/dev/null; wait "$holder" 2>/dev/null; holder=""; }
 
+# SHINKIGEN_LITE=1 is passed in on purpose: the session must decide it per
+# launch, so a bare-metal GPU launch still reads lite=0.
 run_session() {
-	HARNESS_CASE=$case_dir SHINKIGEN_TEST_ROOT=$case_dir/root \
-		SHINKIGEN_WATCHDOG_SECS=2 SHINKIGEN_TICK_SECS=0.2 PATH="$bin:$PATH" \
+	HARNESS_CASE=$case_dir SHINKIGEN_TEST_ROOT=$case_dir/root HARNESS_VIRT=$virt_kind \
+		HARNESS_KLOG=$klog SHINKIGEN_LITE=1 SHINKIGEN_WATCHDOG_SECS=2 SHINKIGEN_TICK_SECS=0.2 PATH="$bin:$PATH" \
 		timeout 60 "$(type -P bash)" "$session" </dev/null 2>"$case_dir/stderr"
 	echo "exit $?" >>"$case_dir/events"
 }
@@ -140,6 +171,7 @@ has() { grep -q -- "$1" "$case_dir/events"; }
 lacks() { ! grep -q -- "$1" "$case_dir/events"; }
 nth_launch() { [[ $(grep '^launch' "$case_dir/events" | sed -n "${1}p") == "launch $2" ]]; }
 notice() { grep -q 'you are at a plain root shell' "$case_dir/stderr"; }
+nth_lite() { [[ $(grep '^lite=' "$case_dir/events" | sed -n "${1}p") == "lite=$2" ]]; }
 
 # ── scenarios ────────────────────────────────────────────────────────────────
 setup exit0 "quiet" "exit 0"
@@ -147,6 +179,7 @@ run_session
 check "one launch" launches 1
 check "no text installer" lacks text-installer
 check "recovery notice" notice
+check "bare-metal GPU launch is not lite (an inherited SHINKIGEN_LITE is dropped)" nth_lite 1 0
 
 setup exit77 "quiet" "exit 77"
 run_session
@@ -188,7 +221,69 @@ check "three launches" launches 3
 check "first on the GPU" nth_launch 1 "renderer=gpu layout=none"
 check "second in software" nth_launch 2 "renderer=pixman layout=none"
 check "third in software" nth_launch 3 "renderer=pixman layout=none"
+check "bare-metal GPU start is not lite" nth_lite 1 0
+check "software retries are lite" nth_lite 2 1
+check "every software retry stays lite" nth_lite 3 1
 check "text installer" has text-installer
+
+# a VM whose virtio-gpu has virgl (3D through the host GPU) keeps the full look.
+setup vm-virgl "quiet" "kbd de" "exit 0"
+virt_kind=kvm
+gpu virtio_gpu
+klog='[drm] features: +virgl +edid -resource_blob -host_visible'
+run_session
+check "two launches" launches 2
+check "a virgl VM runs on the GPU" nth_launch 1 "renderer=gpu layout=none"
+check "a virgl VM is not lite" nth_lite 1 0
+check "a virgl VM keyboard relaunch is not lite" nth_lite 2 0
+check "logged the virtual machine" has "machine: virtual (kvm)"
+check "logged why it is not lite" has "lite: no"
+
+# a virtio-gpu without virgl draws in llvmpipe: lite, and the reason is logged.
+setup vm-novirgl "quiet" "exit 0"
+virt_kind=kvm
+gpu virtio_gpu
+klog='[drm] features: -virgl +edid -resource_blob -host_visible'
+run_session
+check "a non-virgl VM still tries the GPU path" nth_launch 1 "renderer=gpu layout=none"
+check "a non-virgl VM is lite" nth_lite 1 1
+check "logged virtio-gpu without virgl" has "lite: yes (display adapter without 3D: virtio-gpu (no virgl))"
+
+# a virtio-gpu whose virgl state the log does not tell counts as 3D-capable.
+setup vm-unknown "quiet" "exit 0"
+virt_kind=kvm
+gpu virtio_gpu
+run_session
+check "unknown virgl state is not lite" nth_lite 1 0
+
+# bochs (QEMU's std VGA) has no 3D at all.
+setup vm-bochs "quiet" "exit 0"
+virt_kind=kvm
+gpu bochs-drm
+run_session
+check "a bochs VM is lite" nth_lite 1 1
+check "logged bochs" has "bochs-drm (no 3D)"
+
+# vmwgfx with 3D disabled by the host.
+setup vm-vmwgfx "quiet" "exit 0"
+virt_kind=vmware
+gpu vmwgfx
+klog='vmwgfx 0000:00:0f.0: [drm] Disabling 3D acceleration.'
+run_session
+check "vmwgfx without 3D is lite" nth_lite 1 1
+
+# no render node at all (a firmware framebuffer only).
+setup no-render "quiet" "exit 0"
+gpu simpledrm 0
+run_session
+check "no render node is lite" nth_lite 1 1
+check "logged the missing render node" has "no GPU render node"
+
+# a bare-metal GPU keeps the full look.
+setup real-gpu "quiet" "exit 0"
+run_session
+check "a bare-metal GPU is not lite" nth_lite 1 0
+check "logged a physical machine" has "machine: physical"
 
 setup failures-locked "quiet" "exit 1" "exit 1" "exit 1" "exit 0"
 hold_lock

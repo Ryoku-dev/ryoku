@@ -94,7 +94,8 @@ Item {
 
     function play() {
         sweeping.stop();
-        if (Lithic.reduceMotion) {
+        // reduced motion, or the lite film on slow graphics: every dot at once
+        if (Lithic.reduceMotion || Look.lite) {
             root.sweep = 1;
             return;
         }

@@ -176,7 +176,12 @@ Item {
                     }
                 }
 
-                Magnet { label: card.qrShown ? "QR  " + card.label.toUpperCase() : card.label.toUpperCase() }
+                // the caption under each card already names it, so the Reticle brackets the
+                // card without a label (a label above would cross the strip's header)
+                Magnet {
+                    label: card.qrShown ? "QR  " + card.label.toUpperCase() : card.label.toUpperCase()
+                    labelSide: "none"
+                }
             }
         }
     }

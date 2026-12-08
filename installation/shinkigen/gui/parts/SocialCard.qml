@@ -2,6 +2,7 @@ pragma ComponentBehavior: Bound
 
 import QtQuick
 import Lithic
+import "../core"
 
 // a card for one place to find Ryoku: a cut slab (the design's card plane) with the
 // platform's mark set inside it as a dot matrix (qrdots.frag), tilting toward the pointer
@@ -103,7 +104,7 @@ Item {
     }
 
     onQrShownChanged: {
-        if (!Lithic.reduceMotion)
+        if (!Lithic.reduceMotion && !Look.lite)
             burst.restart();
     }
     on_RowsChanged: qrSource.requestPaint()
@@ -133,7 +134,8 @@ Item {
 
     Behavior on _morph {
         NumberAnimation {
-            duration: Lithic.duration(700)
+            // the lite film turns the card at once
+            duration: Look.lite ? 0 : Lithic.duration(700)
             easing.type: Easing.InOutCubic
         }
     }
@@ -166,13 +168,13 @@ Item {
     Chase {
         id: tiltX
         rate: 12
-        target: hover.hovered && !Lithic.reduceMotion
+        target: hover.hovered && !Lithic.reduceMotion && !Look.lite
             ? Math.max(-1, Math.min(1, (hover.point.position.x - card.width / 2) / (card.width / 2))) : 0
     }
     Chase {
         id: tiltY
         rate: 12
-        target: hover.hovered && !Lithic.reduceMotion
+        target: hover.hovered && !Lithic.reduceMotion && !Look.lite
             ? Math.max(-1, Math.min(1, (hover.point.position.y - card.height / 2) / (card.height / 2))) : 0
     }
 
@@ -304,6 +306,8 @@ Item {
             anchors.fill: parent
             anchors.margins: root._pad
             visible: !root._soft
+            // the lite film draws the face once and repaints it only when the card turns
+            layer.enabled: Look.lite
 
             property var glyph: glyphTexture
             property var qr: qrTexture

@@ -24,7 +24,8 @@ Item {
     property real radius: 150 * root.unit
 
     readonly property bool _soft: GraphicsInfo.api === GraphicsInfo.Software
-    readonly property bool _hasPointer: root.pointer.x > -1000 && root.pointer.y > -1000
+    // the lite film (Look.lite) keeps the field still: no swell, no shimmer
+    readonly property bool _hasPointer: !Look.lite && root.pointer.x > -1000 && root.pointer.y > -1000
     property real _time: 0
 
     // the swell grows in when the pointer arrives and settles away when it leaves; it keeps
@@ -44,7 +45,7 @@ Item {
     }
 
     FrameAnimation {
-        running: root.ambient && root.visible && !root._soft && !Lithic.reduceMotion
+        running: root.ambient && root.visible && !root._soft && !Lithic.reduceMotion && !Look.lite
         onTriggered: root._time += Math.min(0.1, frameTime)
     }
 
@@ -57,7 +58,7 @@ Item {
         property real pitch: Math.max(4, root.pitch)
         property point pointer: root._radius > 0.5 ? root._at : Qt.point(-1e4, -1e4)
         property real radius: root._radius
-        property real time: root.ambient ? root._time : 0
+        property real time: root.ambient && !Look.lite ? root._time : 0
         property color ink: root.ink
         property color ground: root.ground
         property real reveal: root.reveal

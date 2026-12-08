@@ -39,8 +39,16 @@ FocusScope {
     readonly property real lithicScale: 0.92 * root.unit
     // software rendering draws no ShaderEffect: the parts fall back, the intro stands still
     readonly property bool software: GraphicsInfo.api === GraphicsInfo.Software
-    // ambient life (timecode, jitter, sweeps, shimmer) only while focused and allowed
+    // ambient life (timecode, jitter, sweeps, shimmer) only while focused, allowed, and not lite
     readonly property bool ambient: (Window.window ? Window.window.active : true) && !Lithic.reduceMotion
+        && !Look.lite
+    readonly property bool lite: Look.lite
+
+    Binding {
+        target: Look
+        property: "softwareRenderer"
+        value: root.software
+    }
 
     // ───────────── pages ─────────────
 
@@ -578,6 +586,7 @@ FocusScope {
         readonly property real unit: view.frame ? view.frame.unit : 1
         readonly property real lithicScale: view.frame ? view.frame.lithicScale : 1
         readonly property bool ambient: view.frame ? view.frame.ambient : false
+        readonly property bool lite: view.frame ? view.frame.lite : false
         readonly property bool software: view.frame ? view.frame.software : false
         readonly property int index: view.frame ? view.frame.index : 0
         readonly property bool current: view.index === view.panelIndex
@@ -1207,8 +1216,18 @@ FocusScope {
         readonly property real big: 9 * root.unit
         readonly property real headL: 30 * root.unit
         readonly property real headT: 9 * root.unit
-        readonly property real pourTarget: root.index === root.doneIndex || Installer.phase === "done"
-            ? 1 : root.installing ? Installer.progress : 0
+        // the install's measure is Installing's own (steps weighted by their real length,
+        // sampled once a second under lite), so the rod and the page never disagree
+        readonly property real pourTarget: {
+            if (root.index === root.doneIndex || Installer.phase === "done")
+                return 1;
+            if (!root.installing)
+                return 0;
+            const p = root.page;
+            if (p && typeof p.shownProgress === "number")
+                return p.shownProgress;
+            return Installer.progress;
+        }
 
         function dropX(i) {
             return rod.startX + i * rod.pitch;
@@ -1218,12 +1237,14 @@ FocusScope {
         Chase {
             id: trail
             target: root.camPos
-            rate: 7
+            // under lite the head does not stretch: one less animated blob through every pan
+            rate: Look.lite ? 1000 : 7
         }
         Chase {
             id: pour
             target: rod.pourTarget
-            rate: 3
+            // under lite the pour steps with the page's once-a-second measure, no easing
+            rate: Look.lite ? 1000 : 3
         }
 
         Rectangle {

@@ -175,9 +175,17 @@ The backend installs either way, keyed on `RYOKU_ONLINE`:
   separate chroot transactions, so one bad package cannot take the base down.
 - **Online.** With no baked repo (or `RYOKU_ONLINE=1`), the base, desktop, and
   dev toolchains download from the Arch mirrors and the signed `[ryoku]` repo.
-  The installer probes DNS and HTTP reach *before* the disk is touched and fails
-  early with plain guidance if it cannot reach them (a dead-CMOS clock that
-  breaks TLS is auto-corrected from the mirror's own clock).
+  pacstrap runs with its own pacman configuration
+  (`/tmp/ryoku-online-pacman.conf`): the live `/etc/pacman.conf` plus
+  `[multilib]` and `[ryoku]` (and `[cachyos]` above `[core]` on the CachyOS
+  edition), since the base set needs all of them; the installed system keeps
+  `[multilib]` enabled ahead of `[ryoku]`. The Ryoku release key is
+  trusted in the live keyring first, because pacstrap verifies against it. A
+  package no configured repository serves stops the install at once with the
+  missing names and the repositories searched, never as a mirror or Wi-Fi
+  problem. The installer probes DNS and HTTP reach *before* the disk is touched
+  and fails early with plain guidance if it cannot reach them (a dead-CMOS clock
+  that breaks TLS is auto-corrected from the mirror's own clock).
 
 An offline install trusts the baked packages (vetted over TLS at ISO-build time,
 `SigLevel = Never` for the local repo) and re-verifies against real keyrings on

@@ -1469,7 +1469,7 @@ func (b *bridge) install(req bridgeRequest) {
 		bin = "ryoku-install"
 	}
 	cmd := exec.Command(bin)
-	cmd.Env = append(os.Environ(), installEnv...)
+	cmd.Env = backendEnviron(installEnv)
 	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
 	cmd.Stdout, cmd.Stderr = logFile, logFile
 	cmd.ExtraFiles = []*os.File{lock.file()}
@@ -1506,6 +1506,7 @@ func (b *bridge) stream(cmd *exec.Cmd, log *os.File, logPath, disk string) {
 	count := len(installSteps())
 	stage, failStage, errLine, reason := "", "", "", ""
 	sawDone := false
+	progress := newProgressTracker(progressClock)
 	handle := func(raw string) {
 		raw = strings.TrimSuffix(raw, "\n")
 		line := sanitizeLine(raw)
@@ -1513,6 +1514,7 @@ func (b *bridge) stream(cmd *exec.Cmd, log *os.File, logPath, disk string) {
 			id = strings.TrimSpace(id)
 			if idx, ok := stepIndex(id); ok {
 				stage = id
+				progress.start(id)
 				b.emit(bridgeStepEvent{"step", id, idx, count})
 				return
 			}
@@ -1527,6 +1529,9 @@ func (b *bridge) stream(cmd *exec.Cmd, log *os.File, logPath, disk string) {
 			reason = match[1]
 		}
 		b.emit(bridgeLogEvent{"log", line})
+		if ev, ok := progress.line(line); ok {
+			b.emit(ev)
+		}
 	}
 	r := bufio.NewReaderSize(log, 64<<10)
 	var partial []byte

@@ -25,8 +25,9 @@ import "../core"
 //   12600-15600  the lockup holds about 3 s, alive (creep 1.008 -> 1.001), callouts on the mark
 //   15600-16300  the camera dives x20 into the mark in log space, easing in, and cuts: finished()
 // Any key or click skips to the end. The host skips the film under reduced motion or when
-// resuming. Without shaders (software rendering) the kanji and their glosses stand still for
-// 2.5 s, then the lockup stands still for 2.5 s, and the film ends
+// resuming. In lite mode (Look.lite) or without shaders (software rendering) the film is
+// opacity only: the kanji, the glosses and the line fade in one after another and hold about
+// 6 s, then cross-fade into the still lockup, which holds about 4 s, and the film ends
 Item {
     id: intro
 
@@ -35,9 +36,10 @@ Item {
     property Item field: null
     // software rendering: no shader beats
     property bool software: false
-    // what the film draws by: the host's word, or the window's own renderer once it is known
-    // (a host may hand `software` over before the scene graph is up)
-    readonly property bool _soft: intro.software || GraphicsInfo.api === GraphicsInfo.Software
+    // the cheap film (still kanji and glosses, then the still lockup, no shader layers): the
+    // host's word, lite mode (slow graphics, see Look.lite), or the window's own renderer once
+    // it is known (a host may hand `software` over before the scene graph is up)
+    readonly property bool _soft: intro.software || Look.lite || GraphicsInfo.api === GraphicsInfo.Software
 
     signal finished()
 
@@ -147,6 +149,13 @@ Item {
     // the letters typed, on the film's own clock so they keep step with the other beats
     property real typing: 0
     readonly property int typed: Math.min(intro.word.length, Math.floor(intro.typing))
+    // the cheap film's steps: each element fades in over one step (500 ms) at its own place in
+    // the order (kanji 0 to 1, the glosses 2 and 2.5, the line 3.5); then the cross-fade
+    property real liteStep: 99
+    property real liteCross: 0
+    function _liteFade(order) {
+        return intro._soft ? Math.max(0, Math.min(1, intro.liteStep - order)) : 1;
+    }
     property bool _done: false
     property int _grabs: 0
 
@@ -185,6 +194,8 @@ Item {
             return;
         }
         intro.typing = 0;
+        intro.liteStep = 0;
+        intro.liteCross = 0;
         intro.draw = 0;
         intro.arrive = 1.86;
         intro.creep = 1.008;
@@ -199,7 +210,7 @@ Item {
     // scene graph is up
     function _roll() {
         if (intro._soft) {
-            softwareFilm.start();
+            intro._liteStart();
             return;
         }
         // each glyph and the mark drawn to an image at its lens's size, once they are in a
@@ -387,6 +398,7 @@ Item {
     Item {
         id: chronicle
         anchors.fill: parent
+        opacity: intro._soft ? 1 - intro.liteCross : 1
 
         Repeater {
             id: glyphs
@@ -396,6 +408,7 @@ Item {
                 id: cell
                 required property int index
                 readonly property real cx: intro.glyphX(cell.index)
+                opacity: intro._liteFade(cell.index * 0.5)
                 property bool grabbed: false
                 property bool asked: false
                 // the ink's box in this cell, centred
@@ -501,9 +514,9 @@ Item {
             font.pixelSize: intro.linePx
             lineHeight: Math.round(intro.linePx * 1.4)
             elide: Text.ElideNone
-            opacity: intro._soft ? 1 : 0
+            opacity: intro._soft ? intro._liteFade(3.5) : 0
             Behavior on opacity {
-                enabled: line.opacity > 0
+                enabled: line.opacity > 0 && !intro._soft
                 NumberAnimation { duration: 230; easing.type: Easing.BezierSpline; easing.bezierCurve: intro.curveExit }
             }
         }
@@ -518,9 +531,11 @@ Item {
             Item {
                 id: gloss
                 required property var modelData
+                required property int index
                 readonly property rect span: intro.spanOf(gloss.modelData)
                 // the bracket's draw, from its centre out
                 property real drawn: intro._soft ? 1 : 0
+                opacity: intro._liteFade(2 + gloss.index * 0.5)
 
                 anchors.fill: parent
 
@@ -649,7 +664,8 @@ Item {
     Item {
         id: lockup
         anchors.fill: parent
-        visible: !intro._soft || softwareFilm.lockup
+        visible: !intro._soft || intro.liteCross > 0
+        opacity: intro._soft ? intro.liteCross : 1
 
         // the match cut: at arrive 1.86 the mark stands where 紀 stood, at its size
         readonly property real mcx: intro.markX + intro.markW / 2
@@ -1104,33 +1120,47 @@ Item {
             g.lock();
     }
 
-    // without shaders: the kanji and their glosses stand, then the lockup, then the end
-    SequentialAnimation {
+    // the cheap film: opacity only. The kanji, the glosses and the line fade in (2.25 s) and
+    // hold to 6 s, the row cross-fades into the still lockup (700 ms), which holds about 4 s
+    function _liteStart() {
+        chronicle.visible = true;
+        if (intro.field)
+            intro.field.reveal = 1;
+        intro.arrive = 1;
+        intro.creep = 1;
+        intro.draw = 1;
+        intro.typing = intro.word.length;
+        major.opacity = 1;
+        codename.opacity = 1;
+        subtitle.opacity = 1;
+        intro.liteStep = 0;
+        intro.liteCross = 0;
+        softwareFilm.began = Date.now();
+        softwareFilm.start();
+    }
+
+    // on a coarse clock, not an animation: about 15 steps a second while something fades and
+    // no new frame while it holds (an animation repaints the whole window every frame, which
+    // is what costs on a software renderer)
+    Timer {
         id: softwareFilm
-        property bool lockup: false
-        ScriptAction {
-            script: {
-                softwareFilm.lockup = false;
-                chronicle.visible = true;
-                if (intro.field)
-                    intro.field.reveal = 1;
-            }
-        }
-        PauseAnimation { duration: 2500 }
-        ScriptAction {
-            script: {
+        property real began: 0
+        interval: 66
+        repeat: true
+        onTriggered: {
+            const t = Date.now() - softwareFilm.began;
+            const step = Math.min(4.5, t / 500);
+            if (step !== intro.liteStep)
+                intro.liteStep = step;
+            const cross = Math.max(0, Math.min(1, (t - 6000) / 700));
+            if (cross !== intro.liteCross)
+                intro.liteCross = cross;
+            if (cross >= 1 && chronicle.visible)
                 chronicle.visible = false;
-                intro.arrive = 1;
-                intro.creep = 1;
-                intro.draw = 1;
-                intro.typing = intro.word.length;
-                major.opacity = 1;
-                codename.opacity = 1;
-                subtitle.opacity = 1;
-                softwareFilm.lockup = true;
+            if (t >= 10700) {
+                softwareFilm.stop();
+                intro._end();
             }
         }
-        PauseAnimation { duration: 2500 }
-        ScriptAction { script: intro._end() }
     }
 }

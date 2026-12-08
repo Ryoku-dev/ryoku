@@ -1,5 +1,6 @@
 import QtQuick
 import Lithic
+import "../core"
 
 // a Lithic label that decodes instead of fading: on play() and whenever `text` changes,
 // wrong glyphs flicker in place and the real letters lock in. Short strings (under 20
@@ -42,7 +43,8 @@ Item {
     function play() {
         ticker.stop();
         const n = root.text.length;
-        if (Lithic.reduceMotion || n === 0) {
+        // reduced motion and the lite film show the words at once
+        if (Lithic.reduceMotion || Look.lite || n === 0) {
             root._shown = "";
             root.decoded();
             return;

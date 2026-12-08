@@ -1,5 +1,6 @@
 import QtQuick
 import Lithic
+import "../core"
 
 // text in any script set as a dot matrix: the text is drawn white into a texture and
 // dottext.frag lays round dots on a `pitch` grid, each as large as the text covers its
@@ -32,7 +33,7 @@ Item {
 
     function play() {
         growing.stop();
-        if (Lithic.reduceMotion) {
+        if (Lithic.reduceMotion || Look.lite) {
             root.reveal = 1;
             return;
         }
@@ -58,7 +59,7 @@ Item {
 
     // the dots' faint life runs on this clock, only while the screen is alive
     FrameAnimation {
-        running: root.visible && !root._soft && !Lithic.reduceMotion && root.ambient
+        running: root.visible && !root._soft && !Lithic.reduceMotion && !Look.lite && root.ambient
         onTriggered: root._time += Math.min(0.1, frameTime)
     }
 

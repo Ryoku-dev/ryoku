@@ -40,10 +40,17 @@ Item {
     function _measure() {
         if (root.target && root.target.visible && root.target.width > 0) {
             const p = root.target.mapToItem(root, 0, 0);
-            root._gx = p.x - root._outset;
-            root._gy = p.y - root._outset;
-            root._gw = root.target.width + root._outset * 2;
-            root._gh = root.target.height + root._outset * 2;
+            const gx = p.x - root._outset;
+            const gy = p.y - root._outset;
+            const gw = root.target.width + root._outset * 2;
+            const gh = root.target.height + root._outset * 2;
+            // the control moved or changed size: keep following it a little longer
+            if (gx !== root._gx || gy !== root._gy || gw !== root._gw || gh !== root._gh)
+                settle.restart();
+            root._gx = gx;
+            root._gy = gy;
+            root._gw = gw;
+            root._gh = gh;
             return;
         }
         const d = root.art ? root._lensR * 2 : root._ringIdle;
@@ -62,14 +69,23 @@ Item {
         target: Pointer
         function onXChanged() { root._measure(); }
         function onYChanged() { root._measure(); }
-        function onTargetChanged() { root._measure(); }
         function onArtChanged() { root._measure(); }
+    }
+    onTargetChanged: {
+        settle.restart();
+        root._measure();
     }
     Component.onCompleted: root._measure()
 
-    // a held control may move under a still pointer (the camera pans): follow it each frame
+    // a held control may still be moving under a still pointer (a row sliding in, a card
+    // growing): follow it each frame until its rect has stood still for 300 ms, then rest.
+    // A pan drops the target altogether, and the pointer's own moves re-measure
+    Timer {
+        id: settle
+        interval: 300
+    }
     FrameAnimation {
-        running: root.visible && root.target !== null
+        running: root.visible && root.target !== null && settle.running
         onTriggered: root._measure()
     }
 

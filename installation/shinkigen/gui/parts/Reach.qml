@@ -17,8 +17,10 @@ import "../core"
 // on a straight leader to its tick on a step scale that fills from 01 up as the install
 // goes. `mood`: "run", "fail" (the hands draw back a little and dim, the mark jasper),
 // "cancel" (they withdraw). `settled` starts touched with the afterglow and no burst (Done).
-// Reduced motion snaps the hands per step and shows a static glow; without a shader backend
-// the hands and a static glow are drawn plain
+// Reduced motion snaps the hands per step and shows a static glow. A light machine
+// (`Look.lite`: software rendering or a virtual machine) draws everything still: the hands
+// stand at `progress` (which the page moves once a second there), no dust, no breath, no
+// masks, and a static glow at the touch
 Item {
     id: root
 
@@ -31,6 +33,9 @@ Item {
     property bool live: true
     // 0..1, the install's progress
     property real progress: 0
+    // each step's share of `progress` (any scale), so the step scale and the per-step snap
+    // read the same honest measure
+    property var weights: [1, 1, 1, 1, 1, 1]
     property string mood: "run"
     property bool settled: false
     // the step column
@@ -46,7 +51,11 @@ Item {
     signal shone()
 
     readonly property bool soft: GraphicsInfo.api === GraphicsInfo.Software
-    readonly property bool motion: !Lithic.reduceMotion && !root.soft
+    readonly property bool lite: root.soft || Look.lite === true
+    // reduced motion moves the hands a whole step at a time
+    readonly property bool motion: !Lithic.reduceMotion
+    // everything that moves on its own: the glide, dust, breath, the burst, the masked fade
+    readonly property bool rich: root.motion && !root.lite
 
     // ───────────── the art ─────────────
 
@@ -71,7 +80,7 @@ Item {
         if (root.settled) {
             root.shown = 1;
             root._glow = 1;
-        } else if (!root.motion) {
+        } else if (!root.rich) {
             root.shown = root.target;
         }
     }
@@ -99,12 +108,37 @@ Item {
 
     // ───────────── motion ─────────────
 
+    // where each step starts along `progress`, 0 to 1
+    readonly property var _starts: {
+        const w = root.weights.length > 0 ? root.weights : [1];
+        const total = w.reduce((a, b) => a + b, 0) || 1;
+        const out = [0];
+        let sum = 0;
+        for (let k = 0; k < w.length; k++) {
+            sum += w[k];
+            out.push(sum / total);
+        }
+        return out;
+    }
+    // progress as steps: 2.5 is halfway through the third
+    function _steps(p) {
+        const st = root._starts;
+        const n = st.length - 1;
+        if (p >= 1)
+            return n;
+        for (let k = 0; k < n; k++) {
+            if (p < st[k + 1])
+                return k + Math.max(0, p - st[k]) / Math.max(1e-6, st[k + 1] - st[k]);
+        }
+        return n;
+    }
+
     // where the hands head: a failure draws back a little, a cancel withdraws
     readonly property real target: {
         let p = Math.max(0, Math.min(1, root.progress));
         // reduced motion: one snap per step, never a creep
         if (!root.motion)
-            p = Math.floor(p * 6 + 1e-6) / 6;
+            p = root._starts[Math.floor(root._steps(p) + 1e-6)];
         if (root.settled)
             return 1;
         if (root.mood === "cancel")
@@ -119,22 +153,24 @@ Item {
     // 0 before the touch, then the burst's clock to 1, held at 1 as afterglow
     property real _glow: 0
     readonly property real gap: root.reachNear + (root.reachFar - root.reachNear) * (1 - root.shown)
-    readonly property real breath: root.motion && root.ambient ? Math.sin(root.t * 0.55) : 0
+    readonly property real breath: root.rich && root.ambient ? Math.sin(root.t * 0.55) : 0
     readonly property real humanTipY: root.cy - root.gap + root.breath * 3 * root.unit
-    readonly property real cyborgTipY: root.cy + root.gap - Math.sin(root.t * 0.55 + 1.2) * (root.motion && root.ambient ? 3 * root.unit : 0)
+    readonly property real cyborgTipY: root.cy + root.gap - Math.sin(root.t * 0.55 + 1.2) * (root.rich && root.ambient ? 3 * root.unit : 0)
 
+    // without the glide (reduced motion, a light machine) the hands stand where the target
+    // is: the page moves it once a second there, so one redraw carries the whole change
     onTargetChanged: {
-        if (!root.motion)
+        if (!root.rich)
             root.shown = root.target;
     }
-    onMotionChanged: {
-        if (!root.motion)
+    onRichChanged: {
+        if (!root.rich)
             root.shown = root.target;
     }
 
     FrameAnimation {
         id: clock
-        running: root.live && root.motion
+        running: root.live && root.rich
             && (Math.abs(root.target - root.shown) > 0.0004 || root.ambient || burst.running)
         onTriggered: {
             const dt = Math.min(0.1, clock.frameTime);
@@ -150,7 +186,7 @@ Item {
     function _maybeTouch() {
         if (root._glow > 0 || root.mood !== "run" || root.target < 1 || root.shown < 0.996)
             return;
-        if (!root.motion) {
+        if (!root.rich) {
             root._glow = 1;
             root.shone();
             return;
@@ -159,7 +195,7 @@ Item {
     }
 
     onShownChanged: {
-        if (!root.motion)
+        if (!root.rich)
             root._maybeTouch();
     }
     onMoodChanged: {
@@ -187,7 +223,7 @@ Item {
     }
 
     // the afterglow's slow breath
-    readonly property real _after: root._glow >= 1 ? 1 + (root.motion && root.ambient ? 0.08 * Math.sin(root.t * 0.8) : 0) : 0
+    readonly property real _after: root._glow >= 1 ? 1 + (root.rich && root.ambient ? 0.08 * Math.sin(root.t * 0.8) : 0) : 0
     readonly property color _ink: root.mood === "fail" ? Lithic.jasper
         : root.mood === "cancel" ? Lithic.fg2
         : root.touched ? Lithic.gold : Lithic.fg
@@ -200,7 +236,7 @@ Item {
         id: ink
         anchors.fill: parent
         opacity: root._handOpacity
-        layer.enabled: !root.soft
+        layer.enabled: !root.lite
         layer.effect: MultiEffect {
             maskEnabled: true
             maskSource: fade
@@ -242,7 +278,39 @@ Item {
     }
 
     // the edge fade: clear at the screen's top and bottom (the arms come out of the dark and
-    // stay clear of the frame's HUD line and rod), whole across the band
+    // stay clear of the frame's HUD line and rod), whole across the band. A light machine
+    // lays ground over the arms' ends instead of masking a layer every frame
+    Column {
+        visible: root.lite
+        x: Math.round(root.axisX - root._left - 8 * root.unit)
+        width: Math.round(root._left + root._right + 16 * root.unit)
+
+        Rectangle {
+            width: parent.width
+            height: Math.max(1, Math.round(root.bandTop * 1.1))
+            gradient: Gradient {
+                GradientStop { position: 0.0; color: Lithic.ground }
+                GradientStop { position: Math.min(0.95, 24 * root.unit / Math.max(1, root.bandTop * 1.1)); color: Lithic.ground }
+                GradientStop { position: 1.0; color: Lithic.alpha(Lithic.ground, 0) }
+            }
+        }
+        Item {
+            width: 1
+            height: Math.max(0, Math.round(root.bandBottom - 48 * root.unit) - Math.round(root.bandTop * 1.1))
+        }
+        Rectangle {
+            id: fadeFoot
+            readonly property real h: Math.max(1, root.height - Math.round(root.bandBottom - 48 * root.unit))
+            width: parent.width
+            height: h
+            gradient: Gradient {
+                GradientStop { position: 0.0; color: Lithic.alpha(Lithic.ground, 0) }
+                GradientStop { position: Math.max(0.05, 1 - 56 * root.unit / fadeFoot.h); color: Lithic.ground }
+                GradientStop { position: 1.0; color: Lithic.ground }
+            }
+        }
+    }
+
     Item {
         id: fade
         anchors.fill: parent
@@ -283,7 +351,7 @@ Item {
     // dust: drifting down from the human fingertip and up from the cyborg's into the mark;
     // after the touch it leaves the mark, gold, along the axis
     Repeater {
-        model: root.motion ? 64 : 0
+        model: root.rich ? 64 : 0
 
         Rectangle {
             id: mote
@@ -326,7 +394,7 @@ Item {
         cy: root.cy
         radius: Math.round(root.markH * (1.2 + 2.6 * root._seg(0, 0.18)))
         tone: Lithic.gold
-        strength: root.soft || !root.motion
+        strength: !root.rich
             ? (root.touched ? 0.55 : 0)
             : Math.max(0.95 * root._seg(0, 0.1) * (1 - root._seg(0.25, 0.9)),
                 0.5 * root._seg(0.3, 1) * (root._glow >= 1 ? root._after : 1))
@@ -338,7 +406,7 @@ Item {
         cy: root.cy
         radius: Math.round(root.markH * (0.7 + 0.9 * root._seg(0, 0.12)))
         tone: Lithic.mix(Lithic.gold, Lithic.fg, 0.7)
-        strength: root.motion ? root._seg(0, 0.05) * (1 - root._seg(0.12, 0.45)) : 0
+        strength: root.rich ? root._seg(0, 0.05) * (1 - root._seg(0.12, 0.45)) : 0
     }
 
     // a soft warm core that outlives the flash
@@ -347,7 +415,7 @@ Item {
         cy: root.cy
         radius: Math.round(root.markH * 1.05)
         tone: Lithic.mix(Lithic.gold, Lithic.fg, 0.35)
-        strength: root.touched ? (root.soft || !root.motion ? 0.45 : 0.6 * root._seg(0, 0.12) * (root._glow >= 1 ? root._after : 1)) : 0
+        strength: root.touched ? (!root.rich ? 0.45 : 0.6 * root._seg(0, 0.12) * (root._glow >= 1 ? root._after : 1)) : 0
     }
 
     // warm rim light on both fingertips
@@ -356,19 +424,19 @@ Item {
         cy: Math.round(root.humanTipY)
         radius: Math.round(root.markH * 0.8)
         tone: Lithic.gold
-        strength: root.touched ? (root.motion ? 0.55 * root._seg(0.02, 0.2) * (1 - 0.4 * root._seg(0.35, 1)) : 0.33) : 0
+        strength: root.touched ? (root.rich ? 0.55 * root._seg(0.02, 0.2) * (1 - 0.4 * root._seg(0.35, 1)) : 0.33) : 0
     }
     Glow {
         cx: root.axisX
         cy: Math.round(root.cyborgTipY)
         radius: Math.round(root.markH * 0.8)
         tone: Lithic.gold
-        strength: root.touched ? (root.motion ? 0.55 * root._seg(0.02, 0.2) * (1 - 0.4 * root._seg(0.35, 1)) : 0.33) : 0
+        strength: root.touched ? (root.rich ? 0.55 * root._seg(0.02, 0.2) * (1 - 0.4 * root._seg(0.35, 1)) : 0.33) : 0
     }
 
     // the shockwave: two thin rings that run out from the contact
     Repeater {
-        model: root.motion ? 2 : 0
+        model: root.rich ? 2 : 0
 
         Rectangle {
             id: ring
@@ -390,7 +458,7 @@ Item {
 
     // rays: thin spokes of light that shoot out and fade
     Repeater {
-        model: root.motion ? 18 : 0
+        model: root.rich ? 18 : 0
 
         Item {
             id: ray
@@ -437,8 +505,9 @@ Item {
 
     // ───────────── the steps ─────────────
 
-    // the rows: 06 at the top down to 01, spread around the mark's line
-    readonly property real _rowGap: Math.min(Math.round(64 * root.unit), Math.floor(root._band * 0.6 / 5))
+    // the rows: 06 at the top down to 01, spread around the mark's line; each step owns the
+    // stretch of scale half a row either side of its tick
+    readonly property real _rowGap: Math.min(Math.round(64 * root.unit), Math.floor(root._band * 0.6 / 6))
     readonly property real _rowTop: root.cy - root._rowGap * 2.5
     readonly property real _rowBottom: root.cy + root._rowGap * 2.5
 
@@ -447,20 +516,20 @@ Item {
         anchors.fill: parent
         visible: root.showSteps && root.labels.length > 0
 
-        // the scale: a hairline from 01 to 06, filling from 01 up with the progress
+        // the scale: a hairline through all six stretches, filling from 01 up with the
+        // progress measured in steps, so the fill crosses a tick halfway through its step
         Rectangle {
             x: root.scaleX
-            y: Math.round(root._rowTop)
+            y: Math.round(root._rowTop - root._rowGap / 2)
             width: 1
-            height: Math.round(root._rowBottom - root._rowTop)
+            height: Math.round(root._rowGap * root.labels.length)
             color: Lithic.vein
         }
         Rectangle {
-            readonly property real p: Math.max(0, Math.min(1, root.shown))
             x: root.scaleX - 1
             width: 3
-            height: Math.round((root._rowBottom - root._rowTop) * p)
-            y: Math.round(root._rowBottom - height)
+            height: Math.round(root._rowGap * root._steps(Math.max(0, Math.min(1, root.shown))))
+            y: Math.round(root._rowBottom + root._rowGap / 2 - height)
             color: root.mood === "fail" ? Lithic.jasper : root.mood === "cancel" ? Lithic.fg2 : root.touched ? Lithic.gold : Lithic.sel
         }
 
@@ -500,7 +569,7 @@ Item {
                     width: Math.round(7 * root.unit)
                     height: width
                     color: Lithic.sel
-                    opacity: root.motion && root.ambient ? 0.55 + 0.45 * Math.sin(root.t * 3.2) : 1
+                    opacity: root.rich && root.ambient ? 0.55 + 0.45 * Math.sin(root.t * 3.2) : 1
                 }
 
                 Row {

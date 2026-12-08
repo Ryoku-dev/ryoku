@@ -161,7 +161,7 @@ Item {
 
     function rebuild() {
         building.stop();
-        if (Lithic.reduceMotion) {
+        if (Lithic.reduceMotion || Look.lite) {
             root.build = root.afterSegs.length;
             return;
         }

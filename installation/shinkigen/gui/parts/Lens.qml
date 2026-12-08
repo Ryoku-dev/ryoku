@@ -71,7 +71,7 @@ Item {
         return Pointer.inside ? root.mapFromItem(null, Pointer.x, Pointer.y) : Qt.point(-1e4, -1e4);
     }
     readonly property bool _hovered: {
-        if (!root.interactive || root._soft || !root.visible || !root.ready || !Pointer.inside)
+        if (!root.interactive || root._soft || Look.lite || !root.visible || !root.ready || !Pointer.inside)
             return false;
         const p = root._local;
         const m = root.matteBox;
@@ -105,7 +105,7 @@ Item {
         dissolving.stop();
         resolving.stop();
         root._pending = false;
-        if (Lithic.reduceMotion) {
+        if (Lithic.reduceMotion || Look.lite) {
             root.reveal = 1;
             root.resolved();
             return;
@@ -120,7 +120,7 @@ Item {
     function dissolve() {
         resolving.stop();
         root._pending = false;
-        if (Lithic.reduceMotion) {
+        if (Lithic.reduceMotion || Look.lite) {
             dissolving.stop();
             root.reveal = 0;
             return;
@@ -149,7 +149,7 @@ Item {
 
     // the glyph clock runs only while cells still flicker
     FrameAnimation {
-        running: root.visible && !root._soft && !Lithic.reduceMotion && root.reveal < 1
+        running: root.visible && !root._soft && !Lithic.reduceMotion && !Look.lite && root.reveal < 1
         onTriggered: root._scramble += Math.min(0.1, frameTime)
     }
 
@@ -312,6 +312,9 @@ Item {
     ShaderEffect {
         id: shader
         visible: !root._soft && root.ready && root.reveal > 0
+        // the lite film draws the figure once into a texture and repaints it only when a
+        // uniform changes, never on another item's frame
+        layer.enabled: Look.lite
         x: face.x
         y: face.y
         width: face.width
@@ -334,7 +337,8 @@ Item {
         // the tone ramp only; the edge glyphs after it are the shader's own
         property real glyphs: root.ramp.length
         property vector3d levels: root.levels
-        property real scan: root.scan
+        // the lite film shows each part settled: no live scan
+        property real scan: Look.lite ? 0 : root.scan
         // the shader keeps a clock it does not use here
         property real time: 0
 

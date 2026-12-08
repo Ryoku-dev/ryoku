@@ -46,25 +46,50 @@ ryoku_deploy_repo() {
   ryoku_repo_keyring
 }
 
-# pacman_conf: append [ryoku] once. release bucket lives under /stable/, so
-# Server carries the prefix; the $arch default stays literal for pacman.
-# RYOKU_REPO_SERVER / RYOKU_REPO_SIGLEVEL override the source (tests only, so a
-# VM install can pull from a locally served repo instead of the public one).
-ryoku_repo_pacman_conf() {
-  local conf=/mnt/etc/pacman.conf
+# ryoku_repo_block: the [ryoku] section, shared by the target's pacman.conf and
+# the online pacstrap config (lib/pacstrap.sh). The release bucket lives under
+# /stable/, so Server carries the prefix; the $arch default stays literal for
+# pacman. RYOKU_REPO_SERVER / RYOKU_REPO_SIGLEVEL override the source (tests only,
+# so a VM install can pull from a locally served repo instead of the public one).
+ryoku_repo_block() {
   local server="${RYOKU_REPO_SERVER:-https://repo.ryoku.dev/stable/\$arch}"
   local siglevel=${RYOKU_REPO_SIGLEVEL:-Required}
+  printf '\n[ryoku]\nSigLevel = %s\nServer = %s\n' "$siglevel" "$server"
+}
+
+# pacman_conf: enable [multilib], then append [ryoku], each once. CONF defaults to
+# the target's pacman.conf (a path for tests).
+ryoku_repo_pacman_conf() {
+  local conf=${1:-/mnt/etc/pacman.conf}
+  ryoku_repo_multilib "$conf"
   if [[ -z ${RYOKU_DRYRUN:-} ]] && grep -q '^\[ryoku\]' "$conf" 2>/dev/null; then
     log '[ryoku] repository already present in %s' "$conf"
     return 0
   fi
   log 'adding the [ryoku] repository to %s' "$conf"
-  append_file "$conf" <<EOF
+  ryoku_repo_block | append_file "$conf"
+}
 
-[ryoku]
-SigLevel = ${siglevel}
-Server = ${server}
-EOF
+# multilib: the base set installs lib32 packages (Vulkan drivers, Steam pieces),
+# so the target needs [multilib] to keep updating them. pacman's stock
+# pacman.conf ships it commented out; CachyOS's (lib/cachyos.sh) already has it.
+# Add it once, ahead of [ryoku]: appended when [ryoku] is not there yet, else
+# inserted right above it (a re-run over a target that already has [ryoku]).
+ryoku_repo_multilib() {
+  local conf=$1 tmp
+  if [[ -z ${RYOKU_DRYRUN:-} ]] && grep -qx '\[multilib\][[:space:]]*' "$conf" 2>/dev/null; then
+    return 0
+  fi
+  log 'enabling the [multilib] repository in %s' "$conf"
+  if [[ -z ${RYOKU_DRYRUN:-} ]] && grep -q '^\[ryoku\]' "$conf" 2>/dev/null; then
+    tmp=$(mktemp "$conf.XXXXXX") || die 'could not rewrite %s to enable [multilib]' "$conf"
+    awk '/^\[ryoku\]/ && !done { print "[multilib]"; print "Include = /etc/pacman.d/mirrorlist"; print ""; done = 1 } { print }' \
+      "$conf" >"$tmp" || { rm -f -- "$tmp"; die 'could not rewrite %s to enable [multilib]' "$conf"; }
+    chmod --reference="$conf" "$tmp"
+    mv -- "$tmp" "$conf"
+    return 0
+  fi
+  printf '\n[multilib]\nInclude = /etc/pacman.d/mirrorlist\n' | append_file "$conf"
 }
 
 # mirrorlist: copy the live one over so the chroot's pacman -Sy can refresh
@@ -80,11 +105,21 @@ ryoku_repo_mirrorlist() {
   cp "$src" "$dst"
 }
 
+# ryoku_repo_key_seed DIR: copy the Ryoku release key material (ryoku.gpg, the
+# trusted and revoked lists from release/packages/ryoku-keyring) into DIR, a
+# pacman keyrings directory, so `pacman-key --populate ryoku` can import it.
+# Shared by the target (below) and the live system's online pacstrap.
+ryoku_repo_key_seed() {
+  local kdir="$RYOKU_REPO/release/packages/ryoku-keyring" kd=$1
+  run install -Dm644 "$kdir/ryoku.gpg"     "$kd/ryoku.gpg"
+  run install -Dm644 "$kdir/ryoku-trusted" "$kd/ryoku-trusted"
+  run install -Dm644 "$kdir/ryoku-revoked" "$kd/ryoku-revoked"
+}
+
 # keyring: import the Ryoku release signing key into the target so pacman
-# trusts [ryoku] before any signed pkg is fetched. key material ships in
-# release/packages/ryoku-keyring. seed the three files, run pacman-key
-# --populate (imports + locally signs into the trustdb), then drop the seeds
-# so the ryoku-keyring package can install them without a file conflict.
+# trusts [ryoku] before any signed pkg is fetched. seed the three files, run
+# pacman-key --populate (imports + locally signs into the trustdb), then drop the
+# seeds so the ryoku-keyring package can install them without a file conflict.
 # trustdb sticks.
 ryoku_repo_keyring() {
   local kdir="$RYOKU_REPO/release/packages/ryoku-keyring"
@@ -94,9 +129,7 @@ ryoku_repo_keyring() {
     return 0
   fi
   log "importing the Ryoku release key into the target keyring"
-  run install -Dm644 "$kdir/ryoku.gpg"     "$kd/ryoku.gpg"
-  run install -Dm644 "$kdir/ryoku-trusted" "$kd/ryoku-trusted"
-  run install -Dm644 "$kdir/ryoku-revoked" "$kd/ryoku-revoked"
+  ryoku_repo_key_seed "$kd"
   # a failed populate means pacman can never verify [ryoku] (SigLevel=Required):
   # the very next step then fails with a message that reads like a network
   # flake. stop HERE with the real cause instead; the seeds stay for a retry.

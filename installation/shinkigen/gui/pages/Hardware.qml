@@ -140,7 +140,7 @@ Item {
     function enter() {
         page._ensure();
         head.enter();
-        if (Lithic.reduceMotion) {
+        if (Lithic.reduceMotion || Look.lite) {
             page.scan = 1;
             return;
         }

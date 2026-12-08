@@ -426,7 +426,8 @@ Item {
         picked: page.picked
         centreLabel: page.online && page.viaName.length === 0 ? T.tr("Wired").toUpperCase() : ""
         scanning: page.scanning
-        sweeping: page.host.current && (page.scanning || page.host.ambient)
+        // the sweep moves on its own, so the lite film keeps the radar still
+        sweeping: page.host.current && !Look.lite && (page.scanning || page.host.ambient)
         readout: (page.scanning ? T.tr("Scanning") : T.tr("%1 contacts").arg(page.networks.length)).toUpperCase()
             + "   BRG " + String(Math.floor(radar.angle)).padStart(3, "0")
         onHoverChanged: (ssid, on) => page._hover(ssid, on)

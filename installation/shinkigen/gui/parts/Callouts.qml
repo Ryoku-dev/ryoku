@@ -126,7 +126,7 @@ Item {
             if (m)
                 m.play(i * 22);
         }
-        if (Lithic.reduceMotion)
+        if (Lithic.reduceMotion || Look.lite)
             root.lockedIn();
         else
             settled.restart();
@@ -176,7 +176,7 @@ Item {
 
             function play(delay) {
                 drop.stop();
-                if (Lithic.reduceMotion) {
+                if (Lithic.reduceMotion || Look.lite) {
                     mark.land = 1;
                     mark.lead = 1;
                     mark.labelled = true;

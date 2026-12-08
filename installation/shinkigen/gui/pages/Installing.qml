@@ -53,6 +53,7 @@ Item {
     // what the log file says, in the attach state
     property int _aStep: -1
     property bool _aDone: false
+    property real _aInside: 0
     property bool _aFailed: false
     property string _aStage: ""
     property string _aReason: ""
@@ -66,9 +67,69 @@ Item {
     readonly property bool done: page.phase === "done"
     readonly property bool running: page.phase === "running"
     readonly property int stepIndex: page.attached ? page._aStep : Installer.stepIndex
-    readonly property real progress: page.attached
-        ? (page._aDone ? 1 : Math.max(0, page._aStep) / page.stepNames.length)
-        : Installer.progress
+
+    // ───────────── how far it is, honestly ─────────────
+
+    // each step's usual share of an install's time, in parts of 100: the packages and the
+    // configuration are nearly all of it, so the gauge no longer races to 50 % and stalls
+    readonly property var stepWeights: [2, 2, 1, 55, 35, 5]
+    readonly property real _weightSum: page.stepWeights.reduce((a, b) => a + b, 0)
+    // the bridge's own measure inside a step ({event: "progress", step, fraction}), when it
+    // sends one for the step that runs
+    property int _fracStep: -1
+    property real _frac: 0
+    // how much of the running step is done: the bridge's measure, else the creep inside
+    // Installer.progress; it never steps back
+    readonly property real inside: {
+        const i = page.stepIndex;
+        if (page.done)
+            return 1;
+        if (i < 0)
+            return 0;
+        if (page.attached)
+            return page._aInside;
+        const creep = Math.max(0, Math.min(0.999, Installer.progress * Installer.stepCount - i));
+        return page._fracStep === i ? Math.max(creep, page._frac) : creep;
+    }
+    readonly property real progress: page.done ? 1 : page._weighted(page.stepIndex, page.inside)
+
+    function _weighted(i, f) {
+        if (i < 0)
+            return 0;
+        let sum = 0;
+        for (let k = 0; k < Math.min(i, page.stepWeights.length); k++)
+            sum += page.stepWeights[k];
+        if (i < page.stepWeights.length)
+            sum += page.stepWeights[i] * Math.max(0, Math.min(1, f));
+        return Math.max(0, Math.min(1, sum / page._weightSum));
+    }
+
+    // where each step starts along the whole install, for the gauge's ticks
+    readonly property var stepStarts: {
+        const out = [0];
+        let sum = 0;
+        for (let k = 0; k < page.stepWeights.length; k++) {
+            sum += page.stepWeights[k];
+            out.push(sum / page._weightSum);
+        }
+        return out;
+    }
+
+    Connections {
+        target: Installer
+        function onBridgeEvent(e) {
+            if (!e || e.event !== "progress")
+                return;
+            const i = typeof e.index === "number" ? e.index
+                : Installer.stepIds.indexOf(String(e.step || e.id || ""));
+            const f = Number(e.fraction);
+            if (i < 0 || !isFinite(f))
+                return;
+            page._frac = page._fracStep === i ? Math.max(page._frac, Math.max(0, Math.min(1, f))) : Math.max(0, Math.min(1, f));
+            page._fracStep = i;
+        }
+    }
+
     readonly property string errorStage: page.attached ? page._aStage : Installer.errorStage
     readonly property string errorText: page.attached ? page._aError : Installer.error
     readonly property string reason: page.attached ? page._aReason : String(Installer.reason || "")
@@ -117,7 +178,11 @@ Item {
         }
         return out;
     }
-    readonly property int percent: Math.max(0, Math.min(100, Math.floor(page.progress * 100)))
+    // what the gauge and the hands show: the progress itself, or on a light machine its
+    // reading at the last tick of the clock
+    property real _liteProgress: 0
+    readonly property real shownProgress: Look.lite && page.running ? page._liteProgress : page.progress
+    readonly property int percent: Math.max(0, Math.min(100, Math.floor(page.shownProgress * 100)))
 
     // the block under the head: a stop, or the end of an install read from its log
     readonly property bool blockShown: page.failed || (page.attached && page.done)
@@ -225,6 +290,17 @@ Item {
         const marks = t.match(/@@RYOKU_STEP \S+/g) || [];
         for (let i = 0; i < marks.length; i++)
             step = Math.max(step, Installer.stepIds.indexOf(marks[i].slice(13)));
+        // inside the packages, pacman's own count says how far it is
+        let inside = 0;
+        if (step >= 0 && Installer.stepIds[step] === "pacstrap") {
+            const at = t.lastIndexOf("@@RYOKU_STEP pacstrap");
+            const counts = t.slice(Math.max(0, at)).match(/\(\s*\d+\/\d+\) (?:installing|upgrading|reinstalling)/g) || [];
+            if (counts.length > 0) {
+                const m = counts[counts.length - 1].match(/(\d+)\/(\d+)/);
+                inside = Number(m[2]) > 0 ? Math.min(1, Number(m[1]) / Number(m[2])) : 0;
+            }
+        }
+        page._aInside = Math.max(page._aStep === step ? page._aInside : 0, inside);
         page._aStep = step;
         page._aDone = t.indexOf("@@RYOKU_DONE") >= 0;
         const stage = t.match(/ERROR: install failed at stage "([^"]+)"[^\r\n]*/);
@@ -271,6 +347,8 @@ Item {
                 page._cancelAsked = false;
                 page.startedAt = Date.now();
                 page.shownLine = "";
+                page._fracStep = -1;
+                page._frac = 0;
             }
             if (page.attached)
                 return;
@@ -296,25 +374,35 @@ Item {
         onTriggered: Qt.exit(76)
     }
 
-    // the clock ticks once a second while this GUI's install runs
+    // the clock ticks once a second while this GUI's install runs. On a light machine this one
+    // tick also moves the gauge, the hands and the line, so the window redraws once a second
     Timer {
         interval: 1000
         repeat: true
-        running: page.running && !page.attached
-        onTriggered: page.now = Date.now()
+        running: page.running && (!page.attached || Look.lite)
+        triggeredOnStart: Look.lite
+        onTriggered: {
+            page.now = Date.now();
+            if (!Look.lite)
+                return;
+            page._liteProgress = page.progress;
+            page._nextLine();
+        }
     }
 
     // one line at a time, a new one at most every 1.2 s, only while the install runs
     Timer {
         interval: 1200
         repeat: true
-        running: page.running
+        running: page.running && !Look.lite
         triggeredOnStart: true
-        onTriggered: {
-            const next = page.lastLine;
-            if (next && next !== page.shownLine)
-                page.shownLine = next;
-        }
+        onTriggered: page._nextLine()
+    }
+
+    function _nextLine() {
+        const next = page.lastLine;
+        if (next && next !== page.shownLine)
+            page.shownLine = next;
     }
 
     // the other install's log, read again as it grows (and once a second, in case a change
@@ -350,7 +438,8 @@ Item {
         unit: page.u
         ambient: page.host.ambient
         live: page.host.current
-        progress: page.done ? 1 : page.progress
+        progress: page.done ? 1 : page.shownProgress
+        weights: page.stepWeights
         mood: page.cancelled ? "cancel" : page.failed ? "fail" : "run"
         labels: page.stepNames
         states: page.stepStates
@@ -422,7 +511,8 @@ Item {
                         y: -wheel.digit * odometer.digitH
                         opacity: wheel.faint ? 0.18 : 1
                         Behavior on y {
-                            enabled: !Lithic.reduceMotion
+                            // a light machine sets the digit; the roll is a redraw per frame
+                            enabled: !Lithic.reduceMotion && !Look.lite
                             NumberAnimation {
                                 duration: 420
                                 easing.type: Easing.BezierSpline
@@ -498,11 +588,11 @@ Item {
                 id: fill
                 x: 0
                 y: track.lineY - 1
-                width: Math.round(track.width * Math.max(0, Math.min(1, page.progress)))
+                width: Math.round(track.width * Math.max(0, Math.min(1, page.shownProgress)))
                 height: 3
                 color: page.cancelled ? Lithic.fg2 : page.failed ? Lithic.jasper : Lithic.sel
                 Behavior on width {
-                    enabled: !Lithic.reduceMotion
+                    enabled: !Lithic.reduceMotion && !Look.lite
                     NumberAnimation {
                         duration: 360
                         easing.type: Easing.BezierSpline
@@ -516,7 +606,7 @@ Item {
 
                 Rectangle {
                     required property int index
-                    x: Math.min(track.width - 1, Math.round(track.width * index / page.stepNames.length))
+                    x: Math.min(track.width - 1, Math.round(track.width * page.stepStarts[index]))
                     y: track.lineY - Math.round(4 * page.u)
                     width: 1
                     height: Math.round(9 * page.u)
@@ -538,6 +628,7 @@ Item {
 
             Scramble {
                 id: stepWord
+                autoPlay: !Look.lite
                 anchors.verticalCenter: parent.verticalCenter
                 width: (cancelHold.visible ? cancelHold.x - Math.round(16 * page.u) : stepRow.width)
                 text: page.done ? T.tr("Finished")
@@ -603,6 +694,8 @@ Item {
                 anchors.verticalCenter: parent.verticalCenter
                 width: parent.width
                 text: page.shownLine
+                // a light machine shows each line settled, without the decode
+                autoPlay: !Look.lite
                 mono: true
                 typeRole: "mono"
                 color: Lithic.fg2
@@ -646,6 +739,8 @@ Item {
         unit: page.u
         label: T.tr("Find us while you wait")
         revealed: page.revealed
+        // a light machine keeps the marks still; a click still turns a card into its code
+        cycle: !Look.lite
         delay: 300
     }
 

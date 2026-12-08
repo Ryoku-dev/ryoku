@@ -38,6 +38,89 @@ ryoku_ensure_keyring() {
     die "the pacman keyring is still empty after init + populate; package signatures cannot be verified. The live image's archlinux-keyring is broken; re-download or rewrite the ISO."
 }
 
+# ryoku_online_prepare: an online pacstrap resolves the whole base set from the
+# network, and that set needs more repos than the live ISO's /etc/pacman.conf
+# carries: [multilib] (lib32 Vulkan and Steam pieces) and the signed [ryoku] repo
+# (the Limine hooks, the fonts, the controller drivers). deploy.sh only adds
+# [ryoku] to the TARGET, after pacstrap, so without this every one of those
+# names is "target not found". Write the live conf plus the missing repos to a
+# private file, point pacstrap at it (RYOKU_PACMAN_CONF), and trust the release
+# key in the live keyring that pacstrap verifies against. A CachyOS install also
+# needs [cachyos] above [core], the same order its offline bake resolves with.
+# Runs after ryoku_rank_mirrors, so the copy carries its tuning; the repos
+# Include the live mirrorlist, so a mirror-tier fallback still reaches them.
+# No-op offline, and when RYOKU_PACMAN_CONF is already set.
+ryoku_online_prepare() {
+  if declare -f ryoku_offline_active >/dev/null && ryoku_offline_active; then
+    return 0
+  fi
+  [[ -z ${RYOKU_PACMAN_CONF:-} ]] || return 0
+  local live=${RYOKU_LIVE_PACMAN_CONF:-/etc/pacman.conf}
+  local conf=${RYOKU_ONLINE_PACMAN_CONF:-/tmp/ryoku-online-pacman.conf}
+  local cachy_list=${RYOKU_CACHYOS_MIRRORLIST:-/etc/pacman.d/cachyos-mirrorlist}
+  local -a added=()
+  if [[ -n ${RYOKU_DRYRUN:-} ]]; then
+    log 'online: would write %s (%s plus [multilib] and [ryoku]%s) and pacstrap from it' \
+      "$conf" "$live" "$([[ ${RYOKU_VARIANT:-plain} == cachyos ]] && printf ', [cachyos] above [core]')"
+    ryoku_live_trust_ryoku
+    export RYOKU_PACMAN_CONF=$conf
+    return 0
+  fi
+  [[ -f $live ]] || die 'online install: the live pacman configuration %s is missing, so pacstrap has no repositories to install from. The image is incomplete; re-download the ISO.' "$live"
+  cp -- "$live" "$conf" || die 'online install: could not write the pacstrap configuration %s.' "$conf"
+
+  if [[ ${RYOKU_VARIANT:-plain} == cachyos ]] && ! grep -qxF '[cachyos]' "$conf"; then
+    [[ -s $cachy_list ]] || die 'online install: the CachyOS edition needs the [cachyos] repository, but the live mirror list %s is missing. Re-download the ISO.' "$cachy_list"
+    grep -qxF '[core]' "$conf" || die 'online install: %s has no [core] repository to place [cachyos] above.' "$live"
+    local tmp
+    tmp=$(mktemp "$conf.XXXXXX") || die 'online install: could not write the pacstrap configuration %s.' "$conf"
+    awk -v list="$cachy_list" '
+      $0 == "[core]" && !done { print "[cachyos]"; print "Include = " list; print ""; done = 1 }
+      { print }' "$conf" >"$tmp" && mv -- "$tmp" "$conf"
+    added+=('[cachyos]')
+  fi
+  if ! grep -qxF '[multilib]' "$conf"; then
+    printf '\n[multilib]\nInclude = /etc/pacman.d/mirrorlist\n' >>"$conf"
+    added+=('[multilib]')
+  fi
+  if ! grep -qxF '[ryoku]' "$conf"; then
+    ryoku_repo_block >>"$conf"
+    added+=('[ryoku]')
+  fi
+  ryoku_live_trust_ryoku
+  export RYOKU_PACMAN_CONF=$conf
+  log 'online: pacstrap uses %s (the live repositories plus %s)' "$conf" "${added[*]:-nothing}"
+}
+
+# ryoku_live_trust_ryoku: pacstrap checks [ryoku] signatures against the LIVE
+# keyring, which holds only the Arch (and CachyOS) keys. Seed the release key
+# into the live keyrings directory and populate it; a failure stops here with the
+# real cause instead of a signature error that reads like a bad download.
+ryoku_live_trust_ryoku() {
+  local kdir="$RYOKU_REPO/release/packages/ryoku-keyring"
+  if [[ -z ${RYOKU_DRYRUN:-} && ! -f $kdir/ryoku.gpg ]]; then
+    die 'online install: the Ryoku release key is missing from the image (%s/ryoku.gpg), so pacstrap cannot verify the [ryoku] repository. Re-download the ISO.' "$kdir"
+  fi
+  log 'online: trusting the Ryoku release key in the live keyring'
+  ryoku_repo_key_seed "${RYOKU_LIVE_KEYRINGS:-/usr/share/pacman/keyrings}"
+  run pacman-key --populate ryoku \
+    || die 'online install: pacman-key --populate ryoku failed on the live system, so pacstrap cannot verify the [ryoku] repository. The live keyring (/etc/pacman.d/gnupg) is broken; reboot the installer and try again.'
+}
+
+# ryoku_pacstrap_missing LOG: when pacman could not resolve names, die with them
+# and the repositories it searched. No mirror or network retry can conjure a
+# package no configured repository serves, so this is never blamed on Wi-Fi.
+ryoku_pacstrap_missing() {
+  local plog=$1 conf=${RYOKU_PACMAN_CONF:-/etc/pacman.conf} missing repos
+  [[ -f $plog ]] || return 0
+  missing=$(grep -aoE 'target not found: [^[:space:]]+' "$plog" 2>/dev/null \
+    | sed 's/^target not found: //' | sort -u | paste -sd' ' -) || missing=""
+  [[ -n $missing ]] || return 0
+  rm -f -- "$plog"
+  repos=$(grep -oE '^\[[^]]+\]' "$conf" 2>/dev/null | grep -vxF '[options]' | paste -sd' ' -) || repos=""
+  die 'pacstrap cannot install the base system: no configured repository provides %s. Repositories searched (%s): %s. This is not a network or mirror problem, so retrying will not help; report it with /var/log/ryoku-install.log.' "$missing" "$conf" "${repos:-none}"
+}
+
 ryoku_pacstrap() {
   local base_file="$RYOKU_REPO/system/packages/base.packages"
   local hw_file="$RYOKU_REPO/system/packages/hardware.packages"
@@ -104,6 +187,7 @@ ryoku_pacstrap() {
   (( ${#kept[@]} )) && pkgs=("${kept[@]}")
 
   ryoku_ensure_keyring
+  ryoku_online_prepare
   log 'installing %d packages (profile=%s)' "${#pkgs[@]}" "$RYOKU_PROFILE"
   ryoku_pacstrap_install "${pkgs[@]}"
 
@@ -135,9 +219,14 @@ ryoku_pacstrap_install() {
   # nvidia-470xx driver, which then collided with the real driver in the configure
   # stage. The concrete providers are pinned in system/packages/hardware.packages,
   # so there is nothing left to ask.
-  if run pacstrap "${pconf[@]}" -K /mnt --noconfirm "${pkgs[@]}"; then
+  local flog
+  flog=$(mktemp) || flog=/dev/null
+  if run pacstrap "${pconf[@]}" -K /mnt --noconfirm "${pkgs[@]}" 2>&1 | tee -- "$flog"; then
+    [[ $flog == /dev/null ]] || rm -f -- "$flog"
     return 0
   fi
+  # a name no repository serves fails the same way on every mirror: say so now.
+  [[ $flog == /dev/null ]] || { ryoku_pacstrap_missing "$flog"; rm -f -- "$flog"; }
 
   # offline install: pacstrap draws ONLY from the baked [offline] file:// repo, so
   # a failure is never a network problem -- it is a defect in the baked closure (a

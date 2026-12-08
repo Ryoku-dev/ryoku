@@ -274,7 +274,13 @@ Item {
         arrive.restart();
         if (Lithic.reduceMotion)
             arrive.complete();
-        lens.play();
+        // lite (slow graphics): the bust stands resolved, the callouts lock at once
+        if (page.host.lite) {
+            callouts.active = true;
+            callouts.lock();
+        } else {
+            lens.play();
+        }
         if (page.problem.length === 0)
             hold.forceActiveFocus(Qt.OtherFocusReason);
     }
@@ -358,6 +364,8 @@ Item {
         levels: Look.levels("caracalla")
         unit: page.u
         ambient: page.host.ambient && page.host.current
+        // lite: no pointer lens either, the dots only
+        interactive: !page.host.lite
         onResolved: {
             callouts.active = true;
             callouts.lock();

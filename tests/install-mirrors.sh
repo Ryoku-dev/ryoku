@@ -232,4 +232,189 @@ grep -qF 'defect in the baked closure' <<<"$opout" \
   || fail "offline failure must name the baked closure as a possible defect"
 grep -qF 'exists in filesystem' <<<"$opout" || fail "offline failure must surface the real file-conflict line"
 
+# ============================================================================
+# online pacstrap configuration (installation/backend/lib/{pacstrap,deploy}.sh)
+# ============================================================================
+
+# run_online_prepare <env-pre>: a live pacman.conf with only [core]/[extra] (as
+# the ISO ships it), a temp keyrings dir, the real release key files from the
+# checkout, and a pacman-key stub that records its arguments (PKFAIL=1 makes the
+# populate fail). Writes the generated conf to $d/online.conf; output in $nout,
+# exit in $nrc, generated conf in $nconf, pacman-key calls in $npk, the exported
+# RYOKU_PACMAN_CONF in $nexp, the seeded keyrings dir listing in $nkeys.
+run_online_prepare() {
+  local pre=${1:-} d
+  d="$(mktemp -d)"
+  printf '[options]\nHoldPkg = pacman glibc\nParallelDownloads = 5\n\n[core]\nInclude = /etc/pacman.d/mirrorlist\n\n[extra]\nInclude = /etc/pacman.d/mirrorlist\n' >"$d/live.conf"
+  printf 'Server = https://cachy.example/$arch/$repo\n' >"$d/cachyos-mirrorlist"
+  set +e
+  nout="$(ROOT="$root" D="$d" PRE="$pre" bash -c '
+    source "$ROOT/installation/backend/lib/common.sh"
+    source "$ROOT/installation/backend/lib/offline.sh"
+    source "$ROOT/installation/backend/lib/deploy.sh"
+    source "$ROOT/installation/backend/lib/pacstrap.sh"
+    pacman-key() { echo "$*" >>"$D/pk"; [[ ${PKFAIL:-0} != 1 ]]; }
+    RYOKU_REPO="$ROOT"
+    RYOKU_ONLINE=1
+    RYOKU_PACMAN_CONF=
+    RYOKU_LIVE_PACMAN_CONF="$D/live.conf"
+    RYOKU_ONLINE_PACMAN_CONF="$D/online.conf"
+    RYOKU_LIVE_KEYRINGS="$D/keyrings"
+    RYOKU_CACHYOS_MIRRORLIST="$D/cachyos-mirrorlist"
+    eval "$PRE"
+    set -euo pipefail
+    ryoku_online_prepare
+    echo "EXPORTED=$RYOKU_PACMAN_CONF"
+  ' 2>&1)"
+  nrc=$?
+  set -e
+  nconf="$(cat "$d/online.conf" 2>/dev/null || true)"
+  npk="$(cat "$d/pk" 2>/dev/null || true)"
+  nexp="$(sed -n 's/^EXPORTED=//p' <<<"$nout")"
+  nkeys="$(LC_ALL=C ls "$d/keyrings" 2>/dev/null | tr '\n' ' ' || true)"
+  nd=$d
+}
+
+# --- plain online: live repos kept, [multilib] and [ryoku] added, [ryoku] last,
+#     the release key seeded and populated, the conf handed to pacstrap ---------
+run_online_prepare
+[[ $nrc -eq 0 ]] || fail "online prepare failed: $nout"
+grep -qx '\[core\]' <<<"$nconf" && grep -qx '\[extra\]' <<<"$nconf" || fail "online conf lost the live [core]/[extra]"
+grep -qx 'ParallelDownloads = 5' <<<"$nconf" || fail "online conf lost the live [options] (mirror tuning)"
+grep -A1 -x '\[multilib\]' <<<"$nconf" | grep -qx 'Include = /etc/pacman.d/mirrorlist' \
+  || fail "online conf has no [multilib] on the live mirrorlist: $nconf"
+[[ $(grep -oE '^\[[^]]+\]' <<<"$nconf" | tail -n1) == '[ryoku]' ]] || fail "[ryoku] is not the last repository: $nconf"
+grep -A2 -x '\[ryoku\]' <<<"$nconf" | grep -qx 'SigLevel = Required' || fail "[ryoku] is not SigLevel = Required"
+grep -A2 -x '\[ryoku\]' <<<"$nconf" | grep -qxF 'Server = https://repo.ryoku.dev/stable/$arch' \
+  || fail "[ryoku] does not use the release server"
+grep -qx '\[cachyos\]' <<<"$nconf" && fail "plain online conf gained [cachyos]"
+[[ $nexp == "$nd/online.conf" ]] || fail "RYOKU_PACMAN_CONF does not point pacstrap at the online conf (got '$nexp')"
+[[ $nkeys == 'ryoku-revoked ryoku-trusted ryoku.gpg ' ]] || fail "release key files not seeded into the live keyrings: '$nkeys'"
+cmp -s "$root/release/packages/ryoku-keyring/ryoku.gpg" "$nd/keyrings/ryoku.gpg" || fail "seeded ryoku.gpg differs from the release key"
+[[ $npk == '--populate ryoku' ]] || fail "live keyring not populated with ryoku (pacman-key calls: '$npk')"
+rm -rf "$nd"
+
+# --- test overrides of the [ryoku] source reach the online conf too -----------
+run_online_prepare 'RYOKU_REPO_SERVER="http://10.0.2.2:8710/\$arch" RYOKU_REPO_SIGLEVEL=Never'
+grep -A2 -x '\[ryoku\]' <<<"$nconf" | grep -qxF 'Server = http://10.0.2.2:8710/$arch' || fail "RYOKU_REPO_SERVER ignored"
+grep -A2 -x '\[ryoku\]' <<<"$nconf" | grep -qx 'SigLevel = Never' || fail "RYOKU_REPO_SIGLEVEL ignored"
+rm -rf "$nd"
+
+# --- a live conf that already has [multilib] and [ryoku] is not doubled --------
+run_online_prepare 'printf "\n[multilib]\nInclude = /etc/pacman.d/mirrorlist\n\n[ryoku]\nSigLevel = Required\nServer = https://x\n" >>"$D/live.conf"'
+[[ $(grep -cx '\[multilib\]' <<<"$nconf") -eq 1 ]] || fail "[multilib] doubled"
+[[ $(grep -cx '\[ryoku\]' <<<"$nconf") -eq 1 ]] || fail "[ryoku] doubled"
+rm -rf "$nd"
+
+# --- CachyOS online: [cachyos] on the live CachyOS mirrorlist, above [core] ----
+run_online_prepare 'RYOKU_VARIANT=cachyos'
+[[ $nrc -eq 0 ]] || fail "cachyos online prepare failed: $nout"
+[[ $(grep -oE '^\[[^]]+\]' <<<"$nconf" | grep -vx '\[options\]' | head -n1) == '[cachyos]' ]] \
+  || fail "[cachyos] is not above [core]: $nconf"
+grep -A1 -x '\[cachyos\]' <<<"$nconf" | grep -qx "Include = $nd/cachyos-mirrorlist" || fail "[cachyos] not on the CachyOS mirrorlist"
+rm -rf "$nd"
+run_online_prepare 'RYOKU_VARIANT=cachyos; rm -f "$D/cachyos-mirrorlist"'
+[[ $nrc -ne 0 ]] || fail "cachyos online prepare must stop without a CachyOS mirrorlist"
+grep -qF 'cachyos-mirrorlist' <<<"$nout" || fail "missing CachyOS mirrorlist not named: $nout"
+rm -rf "$nd"
+
+# --- the live populate fails: stop with the real cause, before pacstrap -------
+run_online_prepare 'PKFAIL=1'
+[[ $nrc -ne 0 ]] || fail "a failed live populate must stop the install"
+grep -qF 'pacman-key --populate ryoku failed on the live system' <<<"$nout" || fail "populate failure not explained: $nout"
+[[ -z $nexp ]] || fail "pacstrap conf exported despite the failed key trust"
+rm -rf "$nd"
+
+# --- offline: the baked [offline] conf wins, nothing online is written --------
+run_online_prepare 'mkdir -p "$D/repo"; : >"$D/repo/offline.db"; RYOKU_ONLINE=0; RYOKU_OFFLINE_REPO="$D/repo"'
+[[ $nrc -eq 0 && -z $nconf && -z $npk ]] || fail "offline install wrote an online conf or touched the live keyring"
+rm -rf "$nd"
+
+# --- target not found: fail at once, name the packages and the repositories,
+#     no mirror-tier retry and no Wi-Fi hint --------------------------------------
+stub_notfound=$'pacstrap() { echo "$*" >>"$CALLS"; echo "error: target not found: ttf-geologica" >&2; echo "error: target not found: lib32-vulkan-swrast" >&2; echo "error: target not found: ttf-geologica" >&2; return 1; }'
+nfd="$(mktemp -d)"
+printf '[options]\n[core]\nInclude = x\n[extra]\nInclude = x\n' >"$nfd/conf"
+run_pacstrap "$stub_notfound"$'\n'"RYOKU_PACMAN_CONF=$nfd/conf"
+[[ $prc -ne 0 ]] || fail "target not found must abort the install"
+[[ $(grep -c . <<<"$calls") -eq 1 ]] || fail "target not found must not retry pacstrap, got: [$calls]"
+grep -qF 'no configured repository provides lib32-vulkan-swrast ttf-geologica.' <<<"$pout" \
+  || fail "target-not-found message did not name the missing packages once each: $pout"
+grep -qF "Repositories searched ($nfd/conf): [core] [extra]" <<<"$pout" || fail "target-not-found message did not list the repositories: $pout"
+grep -qF 'next mirror tier' <<<"$pout" && fail "target not found must not drop a mirror tier"
+grep -qiF 'wi-fi' <<<"$pout" && fail "target not found must not blame Wi-Fi"
+grep -qF 'across mirror tiers' <<<"$pout" && fail "target not found must not blame the mirror tiers"
+rm -rf "$nfd"
+
+# ============================================================================
+# target pacman.conf (installation/backend/lib/deploy.sh)
+# ============================================================================
+
+# run_target_conf <conf-content> [env-pre]: run ryoku_repo_pacman_conf on a temp
+# copy of a target pacman.conf; result in $tconf, output in $tout, exit in $trc,
+# file mode in $tmode.
+run_target_conf() {
+  local content=$1 pre=${2:-} d
+  d="$(mktemp -d)"
+  printf '%s\n' "$content" >"$d/pacman.conf"
+  chmod 644 "$d/pacman.conf"
+  set +e
+  tout="$(ROOT="$root" D="$d" PRE="$pre" bash -c '
+    source "$ROOT/installation/backend/lib/common.sh"
+    source "$ROOT/installation/backend/lib/deploy.sh"
+    eval "$PRE"
+    set -euo pipefail
+    ryoku_repo_pacman_conf "$D/pacman.conf"
+  ' 2>&1)"
+  trc=$?
+  set -e
+  tconf="$(cat "$d/pacman.conf")"
+  tmode="$(stat -c %a "$d/pacman.conf")"
+  rm -rf "$d"
+}
+sections() { grep -oE '^\[[^]]+\]' <<<"$1" | tr '\n' ' '; }
+
+# pacman's stock conf: [multilib] only commented out.
+stock='[options]
+HoldPkg = pacman glibc
+
+[core]
+Include = /etc/pacman.d/mirrorlist
+
+[extra]
+Include = /etc/pacman.d/mirrorlist
+
+#[multilib]
+#Include = /etc/pacman.d/mirrorlist'
+
+# --- a stock target gains [multilib] (enabled) ahead of [ryoku], [ryoku] last --
+run_target_conf "$stock"
+[[ $trc -eq 0 ]] || fail "target conf failed: $tout"
+[[ $(sections "$tconf") == '[options] [core] [extra] [multilib] [ryoku] ' ]] \
+  || fail "target repos not [multilib] then [ryoku]: $(sections "$tconf")"
+grep -A1 -x '\[multilib\]' <<<"$tconf" | grep -qx 'Include = /etc/pacman.d/mirrorlist' || fail "[multilib] not on the mirrorlist"
+grep -qx '#\[multilib\]' <<<"$tconf" || fail "the stock commented block was rewritten"
+
+# --- CachyOS's conf already enables [multilib]: not doubled -------------------
+run_target_conf "$stock"$'\n\n[multilib]\nInclude = /etc/pacman.d/mirrorlist'
+[[ $(grep -cx '\[multilib\]' <<<"$tconf") -eq 1 ]] || fail "[multilib] doubled on a conf that had it"
+
+# --- a re-run over a target with [ryoku] but no [multilib]: inserted above it,
+#     [ryoku] not doubled, the file keeps its mode --------------------------------
+run_target_conf "$stock"$'\n\n[ryoku]\nSigLevel = Required\nServer = https://repo.ryoku.dev/stable/$arch'
+[[ $(sections "$tconf") == '[options] [core] [extra] [multilib] [ryoku] ' ]] \
+  || fail "re-run did not place [multilib] above [ryoku]: $(sections "$tconf")"
+[[ $tmode == 644 ]] || fail "rewriting the target pacman.conf changed its mode to $tmode"
+
+# --- a second run changes nothing ---------------------------------------------
+run_target_conf "$stock"
+first=$tconf
+run_target_conf "$first"
+[[ $tconf == "$first" ]] || fail "ryoku_repo_pacman_conf is not idempotent"
+
+# --- dry run narrates and touches nothing --------------------------------------
+run_target_conf "$stock" 'RYOKU_DRYRUN=1'
+[[ $tconf == "$stock" ]] || fail "dry run changed the target pacman.conf"
+grep -qF '[multilib]' <<<"$tout" || fail "dry run did not narrate [multilib]"
+
 echo "install-mirrors: all checks passed"

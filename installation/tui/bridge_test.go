@@ -14,6 +14,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"ryoku-i18n"
 )
 
 const bridgeTestDisk = "/dev/ryoku-test-disk"
@@ -985,5 +987,232 @@ func TestBridgeFactsDoNotCountTheirOwnInstall(t *testing.T) {
 	go func() { _, _ = io.Copy(io.Discard, out) }()
 	if code := <-served; code != 0 {
 		t.Fatalf("bridge exit code %d", code)
+	}
+}
+
+// pacmanSample is real pacman output with stdout on a file (the backend's
+// install log): `pacman -Sy filesystem iana-etc tzdata` into a scratch root.
+const pacmanSample = `:: Synchronizing package databases...
+ cachyos-v3 downloading...
+ core downloading...
+ extra downloading...
+ multilib downloading...
+ warpdotdev downloading...
+resolving dependencies...
+looking for conflicting packages...
+
+Packages (3) filesystem-2025.10.12-1  iana-etc-20260617-1  tzdata-2026f-1
+
+Total Download Size:   0.71 MiB
+Total Installed Size:  5.70 MiB
+
+:: Proceed with installation? [Y/n] 
+:: Retrieving packages...
+ iana-etc-20260617-1-any downloading...
+ tzdata-2026f-1-x86_64 downloading...
+ filesystem-2025.10.12-1-any downloading...
+checking keyring...
+checking package integrity...
+loading package files...
+checking for file conflicts...
+checking available disk space...
+:: Processing package changes...
+installing iana-etc...
+installing filesystem...
+installing tzdata...
+Optional dependencies for tzdata
+    bash: for tzselect
+    glibc: for zdump, zic`
+
+// fakeClock steps one second a call, so the throttle never hides an event.
+func fakeClock(step time.Duration) func() time.Time {
+	t := time.Unix(1_800_000_000, 0)
+	return func() time.Time { t = t.Add(step); return t }
+}
+
+func feedProgress(p *progressTracker, out string) []bridgeProgressEvent {
+	var evs []bridgeProgressEvent
+	for _, line := range strings.Split(out, "\n") {
+		if ev, ok := p.line(line); ok {
+			evs = append(evs, ev)
+		}
+	}
+	return evs
+}
+
+func assertRising(t *testing.T, evs []bridgeProgressEvent, step string) {
+	t.Helper()
+	last := 0.0
+	for _, ev := range evs {
+		if ev.Event != "progress" || ev.Step != step || ev.Fraction <= last || ev.Fraction >= 1 {
+			t.Fatalf("event %+v after %v (all: %+v)", ev, last, evs)
+		}
+		last = ev.Fraction
+	}
+}
+
+// bigTransaction is the sample's shape for n packages with two hooks.
+func bigTransaction(n int) string {
+	var b strings.Builder
+	b.WriteString(":: Synchronizing package databases...\n core downloading...\nresolving dependencies...\n\n")
+	fmt.Fprintf(&b, "Packages (%d) pkg-1-1\n\nTotal Download Size:   500.00 MiB\n:: Retrieving packages...\n", n)
+	for i := range n {
+		fmt.Fprintf(&b, " pkg%d-1-1-x86_64 downloading...\n", i)
+	}
+	b.WriteString("checking keyring...\nchecking package integrity...\n:: Processing package changes...\n")
+	for i := range n {
+		fmt.Fprintf(&b, "installing pkg%d...\n", i)
+	}
+	b.WriteString(":: Running post-transaction hooks...\n(1/2) Arming ConditionNeedsUpdate...\n(2/2) Updating linux initcpios...\n")
+	return b.String()
+}
+
+func TestProgressFromRecordedPacmanOutput(t *testing.T) {
+	p := newProgressTracker(fakeClock(time.Second))
+	if evs := feedProgress(p, pacmanSample); len(evs) != 0 {
+		t.Fatalf("progress outside a step: %+v", evs)
+	}
+	p.start("pacstrap")
+	evs := feedProgress(p, pacmanSample)
+	// 3 downloads + 3 installs; the database downloads come before the list.
+	if len(evs) != 6 {
+		t.Fatalf("events = %+v", evs)
+	}
+	assertRising(t, evs, "pacstrap")
+	if share := 3.0 / 33; evs[5].Fraction < share*0.89 || evs[5].Fraction > share {
+		t.Errorf("a 3-package transaction ends at %v, want about %v", evs[5].Fraction, share*0.9)
+	}
+}
+
+func TestProgressAcrossALongStep(t *testing.T) {
+	p := newProgressTracker(fakeClock(time.Second))
+	p.start("configure")
+	lines := strings.Split(bigTransaction(200), "\n")
+	share := 200.0 / 230
+	near := func(what string, got, want float64) {
+		t.Helper()
+		if got < want-0.003 || got > want+0.003 {
+			t.Errorf("%s: fraction %v, want %v", what, got, want)
+		}
+	}
+	var evs []bridgeProgressEvent
+	feed := func(upTo string) {
+		for len(lines) > 0 {
+			line := lines[0]
+			lines = lines[1:]
+			if ev, ok := p.line(line); ok {
+				evs = append(evs, ev)
+			}
+			if line == upTo {
+				return
+			}
+		}
+	}
+	feed(" pkg99-1-1-x86_64 downloading...")
+	near("half fetched", p.frac, share*0.35*0.5)
+	feed("installing pkg199...")
+	near("all unpacked", p.frac, share*0.9)
+	feed("")
+	near("after the hooks", p.frac, share)
+	assertRising(t, evs, "configure")
+	if last := evs[len(evs)-1].Fraction; last < share-0.003 {
+		t.Errorf("last event %v lags the fraction %v", last, share)
+	}
+	// A follow-up transaction in the same step only moves the bar forward.
+	more := feedProgress(p, bigTransaction(20))
+	assertRising(t, append(evs[len(evs)-1:], more...), "configure")
+
+	p.start("bootloader")
+	if evs := feedProgress(p, "installing late...\n"); len(evs) != 0 {
+		t.Errorf("a line before any package list moved the bar: %+v", evs)
+	}
+}
+
+func TestProgressReadsCountedLinesAndThrottles(t *testing.T) {
+	p := newProgressTracker(fakeClock(time.Second))
+	p.start("pacstrap")
+	evs := feedProgress(p, "(1/4) checking keys in keyring\n(1/4) installing a\n(2/4) installing b\n(4/4) upgrading d\n")
+	assertRising(t, evs, "pacstrap")
+	if len(evs) != 3 || evs[2].Fraction < 0.9*4/34-0.002 {
+		t.Errorf("counted events = %+v", evs)
+	}
+
+	p = newProgressTracker(fakeClock(50 * time.Millisecond)) // 20 lines a second
+	p.start("pacstrap")
+	evs = feedProgress(p, bigTransaction(400))
+	seconds := float64(2*400+8) * 0.05
+	if max := int(seconds*5) + 1; len(evs) > max || len(evs) < max/2 {
+		t.Errorf("%d events over %.0fs, want at most %d", len(evs), seconds, max)
+	}
+	assertRising(t, evs, "pacstrap")
+}
+
+func TestBridgeInstallStreamsStepProgress(t *testing.T) {
+	sample := filepath.Join(t.TempDir(), "pacman.out")
+	if err := os.WriteFile(sample, []byte(bigTransaction(30)), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	h := newBridgeHarness(t, "echo '@@RYOKU_STEP pacstrap'\ncat "+sample+"\necho '@@RYOKU_STEP configure'\necho @@RYOKU_DONE\n")
+	old := progressClock
+	progressClock = fakeClock(time.Second)
+	t.Cleanup(func() { progressClock = old })
+	msgs := h.run(t, map[string]any{"id": 1, "op": "install", "answers": bridgeAnswersFor(nil)})
+	var evs []bridgeProgressEvent
+	for _, m := range msgs {
+		if m["event"] == "progress" {
+			evs = append(evs, bridgeProgressEvent{"progress", m["step"].(string), m["fraction"].(float64)})
+		}
+	}
+	if len(evs) < 30 {
+		t.Fatalf("progress events = %+v", evs)
+	}
+	assertRising(t, evs, "pacstrap")
+	if msgs[len(msgs)-1]["event"] != "done" {
+		t.Fatalf("last = %v", msgs[len(msgs)-1])
+	}
+}
+
+// pacman in the backend speaks English for the progress parser, whatever the
+// session locale; the backend's own messages follow RYOKU_LANG.
+func TestBackendEnvironKeepsPacmanEnglish(t *testing.T) {
+	t.Setenv("LANG", "fr_FR.UTF-8")
+	t.Setenv("LC_ALL", "de_DE.UTF-8")
+	t.Setenv("LC_MESSAGES", "de_DE.UTF-8")
+	t.Setenv("LC_CTYPE", "de_DE.UTF-8")
+	env := map[string]string{}
+	for _, kv := range backendEnviron([]string{"RYOKU_LANG=de", "RYOKU_DISK=/dev/x"}) {
+		k, v, _ := strings.Cut(kv, "=")
+		env[k] = v // the last one wins, as exec keeps it
+	}
+	for k, want := range map[string]string{
+		"LC_MESSAGES": "C", "LANG": "de_DE.UTF-8", "LC_CTYPE": "de_DE.UTF-8", "RYOKU_LANG": "de", "RYOKU_DISK": "/dev/x",
+	} {
+		if env[k] != want {
+			t.Errorf("%s = %q, want %q", k, env[k], want)
+		}
+	}
+	if v, ok := env["LC_ALL"]; ok {
+		t.Errorf("LC_ALL=%q would outrank LC_MESSAGES", v)
+	}
+}
+
+func TestBridgeInstallRunsTheBackendWithEnglishMessages(t *testing.T) {
+	t.Setenv("LC_ALL", "es_ES.UTF-8")
+	lang := i18n.Lang()
+	t.Cleanup(func() { i18n.Use(lang) }) // the install's lang.set is process-wide
+	h := newBridgeHarness(t, "echo @@RYOKU_DONE\n")
+	msgs := h.run(t, map[string]any{"id": 1, "op": "install", "answers": bridgeAnswersFor(map[string]any{"lang": "es"})})
+	if msgs[0]["ok"] != true {
+		t.Fatalf("install = %v", msgs[0])
+	}
+	env := h.backendEnv(t)
+	if got, _ := envValue(env, "LC_MESSAGES"); got != "C" {
+		t.Errorf("LC_MESSAGES = %q", got)
+	}
+	if got, ok := envValue(env, "LC_ALL"); ok {
+		t.Errorf("LC_ALL = %q reached the backend", got)
+	}
+	if got, _ := envValue(env, "RYOKU_LANG"); got != "es" {
+		t.Errorf("RYOKU_LANG = %q, want the GUI's language", got)
 	}
 }

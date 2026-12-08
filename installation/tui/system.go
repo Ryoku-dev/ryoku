@@ -1314,6 +1314,31 @@ func (m model) installEnv() []string {
 	return env
 }
 
+// backendEnviron is the backend's whole environment: the live session's, then
+// the install's. pacman's messages stay English (LC_MESSAGES=C) so the GUI's
+// bridge can read its progress lines in any language; the backend speaks the
+// user's language through RYOKU_LANG, which lib/i18n.sh (and ryoku/i18n for
+// the Go tools in the chroot) read before any locale variable. LC_ALL would
+// outrank LC_MESSAGES, so its value moves to LANG, which every other category
+// still follows.
+func backendEnviron(installEnv []string) []string {
+	base := os.Environ()
+	env := make([]string, 0, len(base)+len(installEnv)+2)
+	all := ""
+	for _, kv := range base {
+		if v, ok := strings.CutPrefix(kv, "LC_ALL="); ok {
+			all = v
+			continue
+		}
+		env = append(env, kv)
+	}
+	if all != "" {
+		env = append(env, "LANG="+all)
+	}
+	env = append(env, installEnv...)
+	return append(env, "LC_MESSAGES=C") // exec keeps the last of a repeated name
+}
+
 func (m model) installEnvChecked() ([]string, error) {
 	b := func(v bool) string {
 		if v {
@@ -1587,7 +1612,7 @@ func (m *model) startInstall() tea.Cmd {
 			_ = os.Remove(dryAccountFile)
 		}
 	}
-	env := append(os.Environ(), installEnv...)
+	env := backendEnviron(installEnv)
 	bin := os.Getenv("RYOKU_BACKEND")
 	if bin == "" {
 		bin = "ryoku-install"

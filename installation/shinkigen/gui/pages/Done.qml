@@ -159,6 +159,8 @@ Item {
         label: T.tr("Find us")
         // they rise one after another once the words are in
         revealed: page.revealed
+        // a light machine keeps the marks still; a click still turns a card into its code
+        cycle: !Look.lite
         delay: 520
     }
 }

@@ -106,7 +106,13 @@ autologin root on tty1 (getty@tty1 autologin.conf)
 `shinkigen-session` exports the look (`LITHIC_MODE=dark`, `LITHIC_DESIGN=lithic`)
 and the QML import path (the baked Lithic library and the prebuilt Ryoku.Blobs
 plugin). The first start uses the GPU; a failed start is retried in software
-(cage on pixman, Qt on Mesa's llvmpipe).
+(cage on pixman, Qt on Mesa's llvmpipe). `SHINKIGEN_LITE=1` (the GUI's
+`Look.lite`, a lighter look) is set only when rendering really is software: the
+software retry, no `/dev/dri/renderD*` node, or display adapters without 3D
+(virtio-gpu whose kernel log says `features: -virgl`, bochs, cirrus, qxl,
+vmwgfx with "Disabling 3D acceleration", a firmware framebuffer). A virtual
+machine with virgl keeps the full look. The journal line for each start names
+the machine (physical or virtual), whether it is lite, and why.
 
 ## Fallback and exit
 

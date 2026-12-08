@@ -1,6 +1,17 @@
 # Changelog: installation/backend/
 
 ## Unreleased
+- **An online install can lay the base system.** pacstrap ran with the live
+  ISO's pacman configuration, which has only `[core]` and `[extra]`, so every
+  base package from `[ryoku]` (the Limine hooks, the fonts, the controller
+  drivers) and `[multilib]` failed with "target not found" on every mirror, and
+  the installer blamed the mirrors and Wi-Fi. pacstrap now uses the live
+  configuration plus `[multilib]` and `[ryoku]` (and `[cachyos]` on the CachyOS
+  edition), trusts the Ryoku release key in the live keyring first, and a name
+  no repository serves now stops the install at once with the names and the
+  repositories searched (`lib/pacstrap.sh`, `lib/deploy.sh`). The installed
+  system gets `[multilib]` enabled ahead of `[ryoku]`, so its lib32 packages
+  keep updating.
 - **An ISO install cannot finish with package hooks still disabled.** The
   installer preserves each hook it masks, keeps a newer hook written by a later
   package transaction, restores every temporary override and refuses success if

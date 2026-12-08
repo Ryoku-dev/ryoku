@@ -25,6 +25,17 @@ Singleton {
     readonly property string product: "Ryoku " + root.major + (root.codename.length > 0 ? " " + root.codename : "")
     readonly property string isoName: "Shinkigen"
     readonly property string isoKanji: "新紀元"
+
+    // lite: the cheap film, for slow graphics (llvmpipe in a virtual machine, the software
+    // renderer). SHINKIGEN_LITE=1 (the session sets it in VMs and on its software retry), Qt's
+    // software backend, or the frame reporting a software scene graph. Under lite nothing
+    // moves on its own: no ambient life, no pointer swells or live lenses, the intro's cheap
+    // path; motion the reader starts (a pan, a hover) stays
+    readonly property bool lite: Quickshell.env("SHINKIGEN_LITE") === "1"
+        || Quickshell.env("QT_QUICK_BACKEND") === "software"
+        || root.softwareRenderer
+    // written by the frame from GraphicsInfo (a singleton has no scene graph of its own)
+    property bool softwareRenderer: false
     property string _versionText: ""
     property string _codenameText: ""
 

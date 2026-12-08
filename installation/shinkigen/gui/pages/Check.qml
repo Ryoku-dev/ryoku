@@ -173,7 +173,34 @@ Item {
                 patch.progress = Math.max(0, Math.min(1, e.progress));
             else if (e.state === "ok")
                 patch.progress = 1;
+            // under lite the running reports (up to one per percent) are drawn four times a
+            // second; a verdict is drawn at once
+            if (Look.lite && patch.state === "running") {
+                const held = Object.assign({}, page._held);
+                held[String(e.id)] = patch;
+                page._held = held;
+                if (!flushHeld.running)
+                    flushHeld.start();
+                return;
+            }
+            if (page._held[String(e.id)]) {
+                const held = Object.assign({}, page._held);
+                delete held[String(e.id)];
+                page._held = held;
+            }
             page._put(String(e.id), patch);
+        }
+    }
+
+    property var _held: ({})
+    Timer {
+        id: flushHeld
+        interval: 250
+        onTriggered: {
+            const held = page._held;
+            page._held = {};
+            for (const id in held)
+                page._put(id, held[id]);
         }
     }
 
@@ -403,7 +430,7 @@ Item {
                                 property real value: 1
                             }
                             SequentialAnimation {
-                                running: channel.state === "running" && !Lithic.reduceMotion
+                                running: channel.state === "running" && !Lithic.reduceMotion && !Look.lite
                                 loops: Animation.Infinite
                                 onRunningChanged: if (!running) beat.value = 1
                                 NumberAnimation { target: beat; property: "value"; to: 0.25; duration: 420; easing.type: Easing.InOutSine }
@@ -451,7 +478,10 @@ Item {
                                 return 0;
                             }
                             color: channel.tone
+                            // under lite the fill steps with each report instead of easing between
+                            // them: a frame per report, not sixty a second
                             Behavior on width {
+                                enabled: !Look.lite
                                 NumberAnimation { duration: Lithic.duration(240); easing.type: Easing.OutCubic }
                             }
                         }
@@ -466,7 +496,7 @@ Item {
                             property real t: 0
                             x: Math.round((track.width - width) * sweep.t)
                             SequentialAnimation on t {
-                                running: sweep.visible && !Lithic.reduceMotion
+                                running: sweep.visible && !Lithic.reduceMotion && !Look.lite
                                 loops: Animation.Infinite
                                 NumberAnimation { from: 0; to: 1; duration: 900; easing.type: Easing.InOutSine }
                                 NumberAnimation { from: 1; to: 0; duration: 900; easing.type: Easing.InOutSine }
@@ -628,7 +658,7 @@ Item {
             property real t: 0
             x: Math.round((press.width - width) * runner.t)
             SequentialAnimation on t {
-                running: runner.visible && !Lithic.reduceMotion
+                running: runner.visible && !Lithic.reduceMotion && !Look.lite
                 loops: Animation.Infinite
                 NumberAnimation { from: 0; to: 1; duration: 760; easing.type: Easing.InOutSine }
                 NumberAnimation { from: 1; to: 0; duration: 760; easing.type: Easing.InOutSine }

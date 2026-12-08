@@ -73,10 +73,15 @@ Item {
         if (!drum.moving && drum.target !== page.chosenIndex)
             drum.moveTo(page.chosenIndex, false);
         page._greet(drum.index, true);
-        if (lens.reveal < 1)
-            lens.play();
-        else
+        // under lite the mask stands already resolved: no glyph flicker, no lens
+        if (Look.lite) {
+            lens.reveal = 1;
             page._lock();
+        } else if (lens.reveal < 1) {
+            lens.play();
+        } else {
+            page._lock();
+        }
     }
 
     function leave() {
@@ -248,6 +253,7 @@ Item {
             levels: Look.levels("hannya")
             unit: page.u
             ambient: page.host.ambient
+            interactive: !Look.lite
             reveal: 0
             onResolved: page._lock()
         }

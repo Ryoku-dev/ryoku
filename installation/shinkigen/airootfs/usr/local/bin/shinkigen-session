@@ -14,6 +14,11 @@
 #     failed start.
 # Exit 75 relaunches the GUI under a new keyboard layout (at most 5 times in a
 # row); exit 77 or 0 leaves a root shell with the recovery notice.
+# SHINKIGEN_LITE=1 asks the GUI for its lighter look only when it really draws
+# in software: the software-rendering retry, no GPU render node, or only display
+# adapters without 3D (virtio-gpu without virgl, bochs, cirrus, qxl, vmwgfx with
+# 3D disabled, a firmware framebuffer). A virtual machine with a 3D-capable
+# adapter (virtio-gpu with virgl) keeps the full look.
 #
 # While an install holds /run/ryoku-install.lock nothing here starts a second
 # installer: every route to the text installer relaunches the GUI instead, which
@@ -62,6 +67,14 @@ ex_watchdog=124    # run_gui's own status for a GUI the watchdog killed
 
 shopt -s execfail  # a failed exec of the text installer must not kill the session
 
+unset SHINKIGEN_LITE   # decided here per launch, never inherited
+# the machine kind, for the journal only: systemd-detect-virt prints "none" on
+# bare metal.
+virt=$(systemd-detect-virt 2>/dev/null) || true
+vm=0
+[[ -n $virt && $virt != none ]] && vm=1
+hw_lite=""   # why the display adapters cannot draw in 3D (probe_renderer), or empty
+
 say() { logger -t "$tag" -- "$*" 2>/dev/null || true; }
 
 # an install is running when another process holds the install lock. The probe
@@ -97,6 +110,51 @@ wait_for_kms() {
 		sleep 0.2
 	done
 	return 1
+}
+
+# the kernel's log of this boot, where the virtual display drivers say whether
+# they have 3D (virtio-gpu: "[drm] features: +virgl" or "-virgl"; vmwgfx:
+# "Disabling 3D acceleration.").
+kernel_log() {
+	journalctl -k -b -o cat --no-pager 2>/dev/null
+	dmesg 2>/dev/null
+}
+
+# probe_renderer: set hw_lite when nothing here can draw the GUI in 3D, so Qt
+# would end up on Mesa's llvmpipe anyway. Any 3D-capable adapter keeps the full
+# look; a virtio-gpu whose virgl state is unknown counts as capable (the
+# software retry still catches a GPU path that fails).
+probe_renderer() {
+	local card drv klog="" got_log=0 any3d=0
+	local -a flat=()
+	if ! compgen -G "$root/dev/dri/renderD*" >/dev/null 2>&1; then
+		hw_lite="no GPU render node (/dev/dri/renderD*)"
+		return 0
+	fi
+	for card in "$root"/sys/class/drm/card[0-9]*; do
+		[[ -e $card && ${card##*/} != *-* ]] || continue
+		drv=$(readlink -f "$card/device/driver" 2>/dev/null) || continue
+		drv=${drv##*/}
+		case $drv in
+		virtio_gpu | virtio-gpu | vmwgfx)
+			((got_log)) || { klog=$(kernel_log); got_log=1; }
+			if [[ $drv == vmwgfx ]] && grep -qF 'Disabling 3D acceleration' <<<"$klog"; then
+				flat+=("vmwgfx (3D disabled)")
+			elif [[ $drv != vmwgfx ]] && grep -q 'features: -virgl' <<<"$klog"; then
+				flat+=("virtio-gpu (no virgl)")
+			else
+				any3d=1
+			fi
+			;;
+		bochs* | cirrus* | qxl | simpledrm | simple-framebuffer | efifb | vboxvideo | hyperv_drm | mgag200 | ast)
+			flat+=("$drv (no 3D)")
+			;;
+		"") ;;
+		*) any3d=1 ;;
+		esac
+	done
+	((any3d == 0 && ${#flat[@]} > 0)) && hw_lite="display adapter without 3D: ${flat[*]}"
+	return 0
 }
 
 # printed when the session ends without rebooting the machine.
@@ -172,7 +230,14 @@ run_gui() {
 	if ((soft)); then
 		genv+=(WLR_RENDERER=pixman LIBGL_ALWAYS_SOFTWARE=1 QSG_RHI_BACKEND=opengl)
 	fi
-	say "starting the GUI (renderer: $( ((soft)) && echo software || echo gpu ), layout: ${lay:-default}${var:+ ($var)})"
+	local lite=""
+	if ((soft)); then
+		lite="software-rendering retry"
+	elif [[ -n $hw_lite ]]; then
+		lite=$hw_lite
+	fi
+	[[ -n $lite ]] && genv+=(SHINKIGEN_LITE=1)
+	say "starting the GUI (renderer: $( ((soft)) && echo software || echo gpu ), machine: $( ((vm)) && echo "virtual ($virt)" || echo physical ), lite: $([[ -n $lite ]] && echo "yes ($lite)" || echo no), layout: ${lay:-default}${var:+ ($var)})"
 	# the watchdog only arms once this run has beaten, so a beat left by an
 	# earlier run must not count.
 	rm -f "$alive"
@@ -216,6 +281,7 @@ if [[ -n $missing ]]; then
 	recovery_notice
 	exit 0
 fi
+probe_renderer
 
 # a stale layout from a prior boot; the first run has no preset. A session
 # restarted under a running install keeps the layout that install was set up with.
