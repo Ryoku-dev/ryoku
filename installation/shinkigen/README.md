@@ -30,7 +30,7 @@ Each statue's credit line is in `gui/core/Look.qml` and shows on screen with it.
 
 | Path | What |
 |---|---|
-| `gui/art/hands/` | the two hands of Installing and Done (white ink engravings), generated for Ryoku |
+| `gui/art/hands/` | the two hands of Installing and Done (white ink engravings, drawn dithered by `shaders/handdither.frag`), generated for Ryoku |
 | `gui/art/socials/` | Discord, YouTube, Reddit, X and Ko-fi logos from [Simple Icons](https://simpleicons.org) (CC0 1.0) |
 
 ## Building the ISO

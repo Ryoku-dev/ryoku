@@ -22,7 +22,7 @@ Item {
 
     property string kanji: "機"
     readonly property string title: T.tr("Hardware")
-    readonly property string lead: T.tr("What this machine is, and how Ryoku sets it up")
+    readonly property string lead: T.tr("Drivers and settings for this machine")
     property string nextLabel: ""
     property bool ownsNext: false
     property string art: ""

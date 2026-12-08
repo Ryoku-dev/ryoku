@@ -22,7 +22,7 @@ Item {
     required property int panelIndex
     property string kanji: "盤"
     property string title: T.tr("Disk")
-    property string lead: T.tr("Where Ryoku will live")
+    property string lead: T.tr("The disk Ryoku installs on")
     property string nextLabel: ""
     property bool ownsNext: false
     property string art: "anytos"
@@ -582,8 +582,8 @@ Item {
                     width: column.width - x
                     visible: !page.wipeConfirmed
                     text: page.strategy !== "whole" ? T.tr("Left behind by an earlier Ryoku install")
-                        : page.existing.length > 0 ? T.tr("Gone for good: %1").arg(page.existing.join(", "))
-                        : T.tr("Anything on it is gone for good")
+                        : page.existing.length > 0 ? T.tr("Erased: %1").arg(page.existing.join(", "))
+                        : T.tr("Everything on it is erased")
                     typeRole: "detail"
                     ink: Lithic.fg3
                     font.pixelSize: Math.round(12 * page.u)

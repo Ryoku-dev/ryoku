@@ -146,7 +146,7 @@ Item {
     function _sync() {
         page.host.blockNext = page.blocked;
         page.host.nextHint = page.blocked ? T.tr("Choose a keyboard layout")
-            : page.relaunches ? T.tr("Ryoku restarts for a moment to use this layout") : "";
+            : page.relaunches ? T.tr("The installer restarts briefly to use this layout") : "";
     }
 
     onBlockedChanged: page._sync()

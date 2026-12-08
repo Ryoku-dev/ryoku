@@ -19,7 +19,7 @@ Item {
     required property int panelIndex
     property string kanji: "名"
     property string title: T.tr("Account")
-    property string lead: T.tr("A name for you and one for this machine")
+    property string lead: T.tr("Your account and this machine's name")
     property string nextLabel: ""
     property bool ownsNext: false
     property string art: ""
@@ -197,7 +197,7 @@ Item {
         case "confirm":
             return T.tr("The same password again.");
         case "search":
-            return T.tr("Type a city; the map follows.");
+            return T.tr("Type a city to search");
         }
         return T.tr("This is the first administrator: it can change the system with sudo.");
     }

@@ -237,7 +237,7 @@ Item {
             anchors.verticalCenter: parent.verticalCenter
             x: Math.round(statusDot.width + 12 * page.u)
             width: parent.width - x
-            text: page.facts ? page.status : T.tr("Looking at the network")
+            text: page.facts ? page.status : T.tr("Checking the network")
             typeRole: "body"
             ink: Lithic.fg
             font.pixelSize: Math.round(13 * page.u)

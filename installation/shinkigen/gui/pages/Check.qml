@@ -22,7 +22,7 @@ Item {
 
     property string kanji: "証"
     readonly property string title: T.tr("Check this installer")
-    readonly property string lead: T.tr("Read the stick back and check the keys it carries")
+    readonly property string lead: T.tr("Check the USB stick and its signing keys")
     property string nextLabel: ""
     property bool ownsNext: false
     property string art: ""
@@ -240,7 +240,7 @@ Item {
 
         Label {
             width: left.width
-            text: T.tr("This finds read errors on the stick and checks the keys it carries.")
+            text: T.tr("This finds read errors on the stick and checks its signing keys.")
             typeRole: "body"
             inkRole: "fg"
             font.pixelSize: Math.round(13 * page.u)
@@ -250,7 +250,7 @@ Item {
         }
         Label {
             width: left.width
-            text: T.tr("A stick can only vouch for itself. It does not replace checking the ISO's signature on another computer before you wrote it: compare the fingerprint here with the one at the address under it.")
+            text: T.tr("These checks run from the stick itself, so they do not replace checking the ISO's signature before you wrote it. Compare this fingerprint with the one at the address below.")
             typeRole: "body"
             inkRole: "fg2"
             font.pixelSize: Math.round(13 * page.u)

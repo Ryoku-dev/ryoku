@@ -7,7 +7,7 @@ import "../parts"
 
 // 始, the beginning. On the right the two hands as Installing left them: touching across the
 // 力 mark, which glows gold with a slow afterglow (parts/Reach, settled). On the left the
-// chapter head decodes ("Ryoku is installed", "Restart to begin a new era"), two readouts and
+// chapter head decodes ("Ryoku is installed", "Restart into Ryoku"), two readouts and
 // a quiet Power off under it, and the places to find Ryoku (the bridge's socials) in a row
 // at the bottom left. Restart is the frame's gold seal
 Item {
@@ -17,7 +17,7 @@ Item {
     required property int panelIndex
     property string kanji: "始"
     property string title: T.tr("Ryoku is installed")
-    property string lead: T.tr("Restart to begin a new era")
+    property string lead: T.tr("Restart into Ryoku")
     property string nextLabel: T.tr("Restart")
     property bool ownsNext: false
     property string art: "hands"

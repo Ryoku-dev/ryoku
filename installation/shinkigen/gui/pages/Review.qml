@@ -18,7 +18,7 @@ Item {
     required property int panelIndex
     property string kanji: "審"
     property string title: T.tr("Review")
-    property string lead: T.tr("Ready when you are")
+    property string lead: T.tr("Check your choices before installing")
     property string nextLabel: T.tr("Install")
     property bool ownsNext: true
     property string art: "caracalla"

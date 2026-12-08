@@ -29,7 +29,7 @@ Item {
     required property int panelIndex
     property string kanji: "築"
     property string title: T.tr("Installing Ryoku")
-    property string lead: T.tr("This takes a few minutes. Nothing to do but watch it.")
+    property string lead: T.tr("This takes a few minutes.")
     property string nextLabel: ""
     property bool ownsNext: true
     property string art: "hands"
@@ -208,9 +208,9 @@ Item {
     }
     readonly property string headLead: {
         if (page.attached)
-            return page.done ? T.tr("It finished while the installer restarted. Restart to begin a new era.")
+            return page.done ? T.tr("It finished while the installer restarted. Restart into Ryoku.")
                 : page.failed ? T.tr("Read the cause and the log, then restart or use the text installer.")
-                : T.tr("The installer restarted while Ryoku was installing. This is that install, read from its log. Nothing new is started.");
+                : T.tr("The installer restarted during the install. This is that install, read from its log; no new one was started.");
         if (page.cancelled)
             return T.tr("Retry starts again on the same disk, or change your choices first.");
         return page.failed ? T.tr("Try again, read the log or change your choices.") : page.lead;
@@ -737,7 +737,7 @@ Item {
         y: Math.round(gauge.y - 40 * page.u - community.height)
         visible: community.count > 0 && !(page.blockShown && page.showLog)
         unit: page.u
-        label: T.tr("Find us while you wait")
+        label: T.tr("Ryoku online")
         revealed: page.revealed
         // a light machine keeps the marks still; a click still turns a card into its code
         cycle: !Look.lite

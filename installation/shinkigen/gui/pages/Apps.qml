@@ -21,7 +21,7 @@ Item {
 
     property string kanji: "具"
     property string title: T.tr("Apps")
-    property string lead: T.tr("Everything here can change later")
+    property string lead: T.tr("You can change these later")
     property string nextLabel: ""
     property bool ownsNext: false
     property string art: ""

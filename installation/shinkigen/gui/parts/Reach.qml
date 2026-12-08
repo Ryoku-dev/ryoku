@@ -8,19 +8,21 @@ import Lithic
 import "../core"
 
 // two hands reaching for Ryoku: a human hand from above and a cyborg hand from below, white
-// ink engravings (art/hands), their fingertips on one vertical axis with the 力 mark between
-// them. `progress` closes the gap, chased slowly so a step never jumps; at 1 the fingertips
-// meet the mark and, once, it shines: a bloom at the contact, a ring and rays, the mark gone
-// gold, warm light on both fingertips, then an afterglow that stays. Dust drifts along the
-// axis into the mark (out of it, gold, after the touch) and the hands breathe while ambient.
+// ink engravings (art/hands) drawn as a 1-bit ordered dither (shaders/handdither), their
+// fingertips on one vertical axis with the 力 mark between them. A wave of sel leaves the
+// mark and climbs both arms while the install runs. `progress` closes the gap, chased slowly
+// so a step never jumps; at 1 the fingertips meet the mark and, once, it shines: a bloom at
+// the contact, a ring and rays, the mark gone gold, warm light on both fingertips, then an
+// afterglow that stays. Dust drifts along the axis into the mark (out of it, gold, after the
+// touch) and the hands breathe while ambient.
 // The install's six steps read in a column at the right margin, 06 at the top: each label
 // on a straight leader to its tick on a step scale that fills from 01 up as the install
-// goes. `mood`: "run", "fail" (the hands draw back a little and dim, the mark jasper),
-// "cancel" (they withdraw). `settled` starts touched with the afterglow and no burst (Done).
-// Reduced motion snaps the hands per step and shows a static glow. A light machine
-// (`Look.lite`: software rendering or a virtual machine) draws everything still: the hands
-// stand at `progress` (which the page moves once a second there), no dust, no breath, no
-// masks, and a static glow at the touch
+// goes. `mood`: "run", "fail" (the hands draw back a little and dim, the mark jasper, no
+// wave), "cancel" (they withdraw). `settled` starts touched with the afterglow and no burst
+// (Done). Reduced motion snaps the hands per step, holds the dither still and stops the
+// wave. A light machine (`Look.lite`: software rendering or a virtual machine) draws the
+// plain engravings still: the hands stand at `progress` (which the page moves once a second
+// there), no dither, no wave, no dust, no breath, no masks, and a static glow at the touch
 Item {
     id: root
 
@@ -248,32 +250,55 @@ Item {
             NumberAnimation { duration: Lithic.duration(700) }
         }
 
+        // the engravings: the dither's sources, drawn plain only on a light machine
         Image {
-            id: human
+            id: humanArt
+            visible: root.lite
             source: "file://" + root._dir + "/human.webp"
             width: Math.round(root._human.width * root.s)
             height: Math.round(root._human.height * root.s)
             x: Math.round(root.axisX - root._human.tip[0] * root.s)
             y: Math.round(root.humanTipY - root._human.tip[1] * root.s)
-            sourceSize: Qt.size(Math.round(human.width * 1.5), Math.round(human.height * 1.5))
+            sourceSize: Qt.size(Math.round(humanArt.width * 1.5), Math.round(humanArt.height * 1.5))
             fillMode: Image.Stretch
             smooth: true
-            mipmap: true
+            mipmap: root.lite
             asynchronous: true
         }
 
         Image {
-            id: cyborg
+            id: cyborgArt
+            visible: root.lite
             source: "file://" + root._dir + "/cyborg.webp"
             width: Math.round(root._cyborg.width * root.s)
             height: Math.round(root._cyborg.height * root.s)
             x: Math.round(root.axisX - root._cyborg.tip[0] * root.s)
             y: Math.round(root.cyborgTipY - root._cyborg.tip[1] * root.s)
-            sourceSize: Qt.size(Math.round(cyborg.width * 1.5), Math.round(cyborg.height * 1.5))
+            sourceSize: Qt.size(Math.round(cyborgArt.width * 1.5), Math.round(cyborgArt.height * 1.5))
             fillMode: Image.Stretch
             smooth: true
-            mipmap: true
+            mipmap: root.lite
             asynchronous: true
+        }
+
+        ShaderEffect {
+            anchors.fill: parent
+            visible: !root.lite
+            readonly property size size: Qt.size(width, height)
+            readonly property rect humanRect: Qt.rect(humanArt.x, humanArt.y, humanArt.width, humanArt.height)
+            readonly property rect cyborgRect: Qt.rect(cyborgArt.x, cyborgArt.y, cyborgArt.width, cyborgArt.height)
+            readonly property point mark: Qt.point(root.axisX, root.cy)
+            readonly property real reach: Math.max(1, root.cy, root.height - root.cy)
+            // 3 px at the art's design scale, never under 2
+            readonly property real cell: Math.max(2, Math.round(3 * root.s / 0.62))
+            readonly property real time: root.t
+            readonly property real wave: root.motion && root.mood === "run" ? (root.touched ? 0.6 : 1) : 0
+            readonly property real shimmer: root.motion ? 1 : 0
+            readonly property color ink: root._ink
+            readonly property color sel: Lithic.sel
+            readonly property var human: humanArt
+            readonly property var cyborg: cyborgArt
+            fragmentShader: Qt.resolvedUrl("../shaders/handdither.frag.qsb")
         }
     }
 

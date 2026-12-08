@@ -20,7 +20,7 @@ Item {
     required property int panelIndex
     property string kanji: "人"
     property string title: T.tr("People")
-    property string lead: T.tr("Everyone else who will use this machine")
+    property string lead: T.tr("Other accounts on this machine")
     // an optional chapter: Skip until something was done here
     readonly property string nextLabel: page.engaged ? T.tr("Continue") : T.tr("Skip")
     property bool ownsNext: false
