@@ -57,7 +57,7 @@ prepare_prebuilt() {
       fake_binary "$dir/ryoku-hub"
       ;;
     ryoku-desktop)
-      for helper in ryomarket ryomarket-portable ryomarket-nix ryostore-content; do
+      for helper in ryostore-app ryostore-portable ryostore-nix ryostore-content; do
         fake_binary "$dir/ryostore-stage/bin/$helper"
       done
       mkdir -p "$dir/ryostore-stage/share/ryostore/subshells" "$dir/ryostore-stage/share/applications"

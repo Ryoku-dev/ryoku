@@ -18,7 +18,7 @@ arch=('x86_64')
 url="https://ryoku.dev"
 # The Ryoku Discord theme for Vesktop is MIT and the Geologica and Martian Mono
 # faces inside the Lithic module are OFL-1.1; the rest is GPL-3.0-or-later.
-# RyoMarket also carries Gio (MIT), golang.org/x and go-text (BSD-3-Clause),
+# Ryostore also carries Gio (MIT), golang.org/x and go-text (BSD-3-Clause),
 # godbus (BSD-2-Clause) and Material symbols (Apache-2.0).
 license=('GPL-3.0-only' 'GPL-3.0-or-later' 'MIT' 'OFL-1.1' 'BSD-3-Clause' 'BSD-2-Clause' 'Apache-2.0')
 # Gio needs the Wayland, X11, EGL and Vulkan development headers.

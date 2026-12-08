@@ -80,10 +80,6 @@ let
     inherit pkgs src;
   };
 
-  ryomarket = import ./ryoku-ryomarket.nix {
-    inherit pkgs src;
-  };
-
   ryomotion = import ./ryoku-ryomotion.nix {
     inherit pkgs;
   };
@@ -328,7 +324,6 @@ let
       paletteBridge
       ryoget
       ryostore
-      ryomarket
       ryomotion
       ryoportPackage
       livewall
@@ -366,7 +361,6 @@ in
     paletteBridge
     ryoget
     ryostore
-    ryomarket
     ryomotion
     livewall
     ryogami

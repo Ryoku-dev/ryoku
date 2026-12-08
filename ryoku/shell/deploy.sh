@@ -740,15 +740,19 @@ piece_end
 install -m755 "$here/../apps/ryostore/backend/ryostore" "$bindir/ryostore"
 say "installed $bindir/ryostore"
 
-piece ryomarket "Ryostore, the store app"
+piece ryostore-app "Ryostore, the store app"
 store_build="${XDG_CACHE_HOME:-$HOME/.cache}/ryoku/ryostore-build"
 "$repo_root/release/packages/ryoku-desktop/ryostore-source.sh" build "$store_build" "$repo_root/.ryostore-source"
 store_home="${XDG_DATA_HOME:-$HOME/.local/share}/ryostore"
 install -d "$store_home/bin" "$store_home/share/ryostore"
 cp -a "$store_build/stage/share/ryostore/." "$store_home/share/ryostore/"
-for market_bin in ryomarket ryomarket-portable ryomarket-nix ryostore-content; do
+for market_bin in ryostore-app ryostore-portable ryostore-nix ryostore-content; do
   install -m755 "$store_build/stage/bin/$market_bin" "$store_home/bin/$market_bin"
   ln -sfn "$store_home/bin/$market_bin" "$bindir/$market_bin"
+done
+# the app was called RyoMarket before: take away what an earlier deploy put down
+for old_bin in ryomarket ryomarket-portable ryomarket-nix; do
+  rm -f "$bindir/$old_bin" "$store_home/bin/$old_bin"
 done
 piece_end
 
@@ -1177,7 +1181,8 @@ for appdir in "$here"/../apps/*/; do
   say "installed app $appname"
 done
 install -Dm644 "$store_build/stage/share/applications/ryostore.desktop" "$appshare/applications/ryostore.desktop"
-install -Dm644 "$store_build/stage/share/icons/hicolor/scalable/apps/dev.ryoku.Ryomarket.svg" "$appshare/icons/hicolor/scalable/apps/dev.ryoku.Ryomarket.svg"
+install -Dm644 "$store_build/stage/share/icons/hicolor/scalable/apps/dev.ryoku.Ryostore.svg" "$appshare/icons/hicolor/scalable/apps/dev.ryoku.Ryostore.svg"
+rm -f "$appshare/icons/hicolor/scalable/apps/dev.ryoku.Ryomarket.svg" "$appshare/applications/dev.ryoku.Ryomarket.desktop"
 
 
 # Ryoku Hub (hub/): the surface is deployed above; ship a launcher entry so it

@@ -188,7 +188,7 @@ func TestAddOnSettingsOpenTheItem(t *testing.T) {
 
 func TestDispatchRoutesHandoffCommands(t *testing.T) {
 	fakeRyokuShell(t, "")
-	fakeCommand(t, "ryomarket", "")
+	fakeCommand(t, "ryostore-app", "")
 	fakeCommand(t, "ryogami", "")
 
 	for name, args := range map[string][]string{
@@ -203,17 +203,17 @@ func TestDispatchRoutesHandoffCommands(t *testing.T) {
 	}
 }
 
-func TestOpenReportsMissingRyoMarket(t *testing.T) {
+func TestOpenReportsMissingRyostoreApp(t *testing.T) {
 	t.Setenv("PATH", t.TempDir())
 	if err := runOpen([]string{"library"}); err == nil {
-		t.Fatal("runOpen succeeded without ryomarket")
+		t.Fatal("runOpen succeeded without ryostore-app")
 	}
 }
 
 func TestOpenPassesSectionToMarket(t *testing.T) {
 	for _, section := range []string{"profiles", "barstyles", "subshells", "library"} {
 		t.Run(section, func(t *testing.T) {
-			log := fakeCommand(t, "ryomarket", "")
+			log := fakeCommand(t, "ryostore-app", "")
 			if err := runOpen([]string{section}); err != nil {
 				t.Fatal(err)
 			}

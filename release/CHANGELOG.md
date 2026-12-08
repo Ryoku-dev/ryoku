@@ -1,6 +1,10 @@
 # Release / Packaging Changelog
 
 ## Unreleased
+- **The store app builds from Ryoku-dev/ryostore-app.** The desktop package pins
+  that repository (the old ryostore-attempt-3 name redirects) and installs
+  ryostore-app, ryostore-portable and ryostore-nix; the vendored RyoMarket
+  copy under `ryoku/apps/ryostore/market` is gone.
 - **Oni's browsers and chat adapters ship with Ryoku.** `ryoku-shell` now
   needs `obscura-bin`, `agent-browser-bin`, `claude-agent-acp-bin` and
   `codex-acp-bin` on every edition, so nothing is downloaded when a person

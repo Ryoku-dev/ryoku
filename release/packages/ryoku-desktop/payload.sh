@@ -151,7 +151,7 @@ EOF
   if [[ -n ${RYOKU_PREBUILT_DIR:-} ]]; then
     store_stage="$RYOKU_PREBUILT_DIR/ryostore-stage"
   fi
-  test -x "$store_stage/bin/ryomarket"
+  test -x "$store_stage/bin/ryostore-app"
   test -x "$store_stage/bin/ryostore-content"
   test -f "$store_stage/share/ryostore/subshells/registry.json"
   cp -a "$store_stage/." "$pkgdir/usr/"

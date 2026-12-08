@@ -2,7 +2,7 @@
 set -euo pipefail
 
 # Exercise the installed Gio window in a private nested compositor, never the
-# user's desktop or backend. Pass RYOMARKET_BIN to use an already built binary.
+# user's desktop or backend. Pass RYOSTORE_APP_BIN to use an already built binary.
 here="$(cd "$(dirname "$0")" && pwd)"
 repo="$(cd "$here/../.." && pwd)"
 mode="${1:-flow}"
@@ -27,11 +27,11 @@ printf '%s' 'R0lGODlhBAACAPAAALI6SAAAACH5BAAAAAAALAAAAAAEAAIAAAIDhG8FADs=' | bas
 trap cleanup EXIT
 mkdir -p "$work"/{run,home,config,cache,state,data,bin}
 chmod 700 "$work/run"
-if [[ -n "${RYOMARKET_BIN:-}" ]]; then
-    market="$RYOMARKET_BIN"
+if [[ -n "${RYOSTORE_APP_BIN:-}" ]]; then
+    market="$RYOSTORE_APP_BIN"
 else
-    (cd "$repo/ryoku/apps/ryostore/market" && go build -mod=vendor -o "$work/ryomarket" ./cmd/ryomarket)
-    market="$work/ryomarket"
+    (cd "${RYOSTORE_SOURCE:-$repo/.ryostore-source}" && go build -mod=vendor -o "$work/ryostore-app" ./cmd/ryomarket)
+    market="$work/ryostore-app"
 fi
 cat >"$work/bin/ryostore" <<'PY'
 #!/usr/bin/env python3

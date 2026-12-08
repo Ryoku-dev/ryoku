@@ -1,6 +1,6 @@
 # The store
 
-RyoMarket brings desktop content and software into one store. The desktop
+Ryostore brings desktop content and software into one store. The desktop
 catalogue uses the `ryostore` backend; Ryoku Settings selects and configures
 installed designs. Installing a subshell or component never activates it.
 The core ships Orpheus and Kairos; optional designs belong to their Store

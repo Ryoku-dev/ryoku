@@ -308,11 +308,11 @@ the optional agent app, is an unofficial fork of T3 Code
 contributors, released under the MIT License. Hyakki is not affiliated with or
 endorsed by T3 Tools, Inc. and uses none of its marks as its own branding.
 
-RyoStore's market client (ryoku/apps/ryostore/market/) is adapted from
-RyoMarket by Aether (https://github.com/Ryoku-dev/ryomarket), revision
-7ca1aa29283c09af0050492c059364c99ccb517b, released under GNU GPL version 3.
-The modified client follows Ryoku's appearance and uses the RyoStore backend.
-Its license is in that folder.
+RyoStore's store app is built from https://github.com/Ryoku-dev/ryostore-attempt-3
+at the revision pinned in release/packages/ryoku-desktop/ryostore-source.sh. It
+descends from RyoMarket by Aether and is released under GNU GPL version 3. It
+follows Ryoku's appearance and uses the RyoStore backend. Its license ships with
+the package.
 
 Oni's pointer helper uses the wlr virtual pointer protocol
 (ryoku/oni/wayland/wlr-virtual-pointer-unstable-v1.xml), Copyright (c) 2019

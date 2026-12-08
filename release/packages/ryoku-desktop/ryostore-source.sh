@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-revision=96efabbcf5d5eafe4c02587e7d9dbef21596b757
-digest=82d8f5e5dbf4131a132c0f717fcddd7f53cbf1f6863d96894941b52a25afd91c
+revision=c737d0b428426a8d9f2ede61c2de5eaa83de21b9
+digest=6225996ba6a4dc335d07813fb1b913bc5cfb388e6748caf631ed4a6e7f055ec5
 
 prepare() (
   local destination=$1 work archive
@@ -43,23 +43,26 @@ build() {
   local stage=$directory/stage-new
   rm -rf -- "$stage"
   mkdir -p "$stage/bin" "$stage/share/ryostore"
-  for program in ryomarket ryomarket-portable ryomarket-nix ryostore-content; do
+  for program in ryostore-app ryostore-portable ryostore-nix ryostore-content; do
     (cd "$source" && CGO_ENABLED=1 GOPROXY=off GOTOOLCHAIN=local GOFLAGS='' \
       go build -mod=vendor -trimpath -ldflags "-s -w -X main.version=$version -X main.revision=$revision -X main.updateMode=native" -o "$stage/bin/$program" "./cmd/$program")
   done
   cp -a "$source/content/." "$stage/share/ryostore/"
+  python3 "$source/tools/pack-native-content.py" "$stage/share/ryostore"
   cmp "$source/internal/desktopcatalog/registry.json" "$stage/share/ryostore/subshells/registry.json"
+  cmp "$source/internal/desktopcatalog/fastfetch.json" "$stage/share/ryostore/fastfetch/registry.json"
+  cmp "$source/internal/desktopcatalog/lockscreens.json" "$stage/share/ryostore/lockscreens/registry.json"
   python3 "$source/tools/test-content.py" "$stage/bin/ryostore-content" "$stage/share/ryostore"
   (cd "$source" && RYOSTORE_TEST_HELPER="$stage/bin/ryostore-content" GOPROXY=off GOTOOLCHAIN=local GOFLAGS='' go test -mod=vendor ./internal/desktopcatalog -run '^TestBundledInstallIntegration$' -count=1)
-  [[ $(env -u RYOSTORE_CONTENT_ROOT -u RYOSTORE_CONTENT_HELPER "$stage/bin/ryomarket" --verify-update) == "$revision" ]]
-  install -Dm644 "$source/packaging/dev.ryoku.Ryomarket.desktop" "$stage/share/applications/ryostore.desktop"
-  install -Dm644 "$source/assets/ryomarket.svg" "$stage/share/icons/hicolor/scalable/apps/dev.ryoku.Ryomarket.svg"
-  install -Dm644 "$source/packaging/dev.ryoku.Ryomarket.metainfo.xml" "$stage/share/metainfo/dev.ryoku.Ryomarket.metainfo.xml"
-  install -Dm644 "$source/LICENSE" "$stage/share/licenses/ryomarket/LICENSE"
-  install -Dm644 "$source/cmd/ryostore-content/LICENSE" "$stage/share/licenses/ryomarket/Content-engine-LICENSE"
-  install -Dm644 "$source/third_party/lithic/LICENSE" "$stage/share/licenses/ryomarket/Lithic-LICENSE"
+  [[ $(env -u RYOSTORE_CONTENT_ROOT -u RYOSTORE_CONTENT_HELPER "$stage/bin/ryostore-app" --verify-update) == "$revision" ]]
+  install -Dm644 "$source/packaging/dev.ryoku.Ryostore.desktop" "$stage/share/applications/ryostore.desktop"
+  install -Dm644 "$source/assets/ryostore.svg" "$stage/share/icons/hicolor/scalable/apps/dev.ryoku.Ryostore.svg"
+  install -Dm644 "$source/packaging/dev.ryoku.Ryostore.metainfo.xml" "$stage/share/metainfo/dev.ryoku.Ryostore.metainfo.xml"
+  install -Dm644 "$source/LICENSE" "$stage/share/licenses/ryostore-app/LICENSE"
+  install -Dm644 "$source/cmd/ryostore-content/LICENSE" "$stage/share/licenses/ryostore-app/Content-engine-LICENSE"
+  install -Dm644 "$source/third_party/lithic/LICENSE" "$stage/share/licenses/ryostore-app/Lithic-LICENSE"
   for license in "$source"/internal/ui/assets/*-ATTRIBUTION.txt "$source"/internal/ui/assets/*-OFL.txt "$source"/third_party/lithic/fonts/*-OFL.txt; do
-    install -Dm644 "$license" "$stage/share/licenses/ryomarket/$(basename "$license")"
+    install -Dm644 "$license" "$stage/share/licenses/ryostore-app/$(basename "$license")"
   done
   rm -rf -- "$directory/stage"
   mv "$stage" "$directory/stage"

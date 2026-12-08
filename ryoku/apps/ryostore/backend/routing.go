@@ -64,10 +64,10 @@ func runOpen(args []string) error {
 	if len(args) != 1 || !storeSection(args[0]) {
 		return fmt.Errorf("open needs a valid section")
 	}
-	cmd := exec.Command("ryomarket", "--open", args[0])
+	cmd := exec.Command("ryostore-app", "--open", args[0])
 	cmd.Stderr = os.Stderr
 	if err := cmd.Start(); err != nil {
-		return fmt.Errorf("start ryomarket: %w", err)
+		return fmt.Errorf("start ryostore-app: %w", err)
 	}
 	return cmd.Process.Release()
 }

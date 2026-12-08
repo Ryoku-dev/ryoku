@@ -1,6 +1,12 @@
 # Changelog: ryoku/apps/
 
 ## Unreleased
+- **RyoMarket is now Ryostore, and its settings come with you.** The app,
+  its helpers and its launcher are named ryostore-app; what an older build saved
+  (settings, portable apps and their menu entries) moves over the first time it
+  starts, and a NixOS setup that used the old module keeps working. The window
+  opens maximized on Hyprland and niri, and Settings follow the desktop's style
+  and colours as you change them (`ryostore/`).
 - **The Compress video and Install app launchers are gone.** They opened the
   Alt+Space bar's Tools, which became the download manager in Kit. Right-click
   Compress and Install in the file manager keep working (`tools/`).

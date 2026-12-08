@@ -1,10 +1,11 @@
 [Desktop Entry]
 Type=Application
-Name=RyoMarket
+Name=Ryostore
 GenericName=Ryoku Store
 Comment=Discover and install applications and Ryoku desktop additions
-Exec=ryomarket
+Exec=ryostore-app
 Terminal=false
+StartupWMClass=dev.ryoku.ryostore
 Icon=ryostore
 Categories=Utility;Settings;
 Keywords=store;marketplace;rice;lockscreen;plugin;bundle;bar;fastfetch;ryoku;
