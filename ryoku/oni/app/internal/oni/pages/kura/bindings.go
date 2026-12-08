@@ -216,7 +216,7 @@ func (pl *places) layoutRow(gtx layout.Context, p *Page, item wire.Item, index i
 // bindDialog adds a place to an item or changes one.
 type bindDialog struct {
 	dialog kit.Dialog
-	scroll layout.List
+	scroll widgets.List
 
 	item    wire.Item
 	editing string

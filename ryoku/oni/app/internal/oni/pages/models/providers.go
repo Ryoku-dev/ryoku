@@ -2,6 +2,7 @@ package models
 
 import (
 	"image"
+	"net/url"
 	"slices"
 	"strings"
 	"time"
@@ -9,6 +10,7 @@ import (
 	"gioui.org/io/semantic"
 	"gioui.org/layout"
 	"gioui.org/op"
+	"gioui.org/unit"
 	"ryoku-i18n"
 
 	"github.com/ryoku-dev/ryoku/docs/lithic/library/go/kit"
@@ -30,6 +32,10 @@ const (
 	healthUnbound = "unbound"
 	// healthFound is a server on this machine that answers and is not switched on
 	healthFound = "found"
+	healthOK    = "ok"
+	// a harness's sign-in that is signed out, or whose harness is not installed
+	healthSignedOut    = "signed out"
+	healthNotInstalled = "not installed"
 
 	keyNone    = "none"
 	keyStored  = "stored"
@@ -38,6 +44,7 @@ const (
 
 	kindCustom = "custom"
 	kindLocal  = "local"
+	kindLogin  = "login"
 )
 
 // providersTab is the Providers tab: every provider in a list pane and the
@@ -59,6 +66,10 @@ type providersTab struct {
 	rebind   recheck
 	form     providerForm
 
+	// keyFor is the provider just added, whose key is asked for once the
+	// list is read again
+	keyFor string
+
 	// deep is the rest of a route, kept until the providers are read
 	deep   string
 	deeper bool
@@ -72,7 +83,7 @@ type providersTab struct {
 func (t *providersTab) open(rest string) { t.deep, t.deeper = rest, true }
 
 func (t *providersTab) action() *kit.Plaque {
-	t.add.Kind, t.add.Small, t.add.Icon, t.add.Label = kit.PlaqueTonal, true, iconAdd, i18n.T("Add an endpoint or server")
+	t.add.Kind, t.add.Small, t.add.Icon, t.add.Label = kit.PlaqueTonal, true, iconAdd, i18n.T("Add a provider")
 	return &t.add.Plaque
 }
 
@@ -85,7 +96,7 @@ func (t *providersTab) follow(gtx layout.Context, d *data) {
 	id, verb, _ := strings.Cut(t.deep, "/")
 	switch {
 	case id == "add":
-		t.form.openNew(gtx, &t.add.Clickable, nil)
+		t.form.openNew(gtx, &t.add.Clickable, nil, verb)
 	case id != "":
 		if p, ok := d.provider(id); ok {
 			t.choose(p.ID)
@@ -126,6 +137,13 @@ func providerClaim(p wire.Provider, now time.Time) (string, palette.Tone) {
 		return i18n.Tf("Key not bound to %s", hostOf(p.BaseURL)), palette.Attention
 	case healthResting:
 		return i18n.Tf("Rests until %s", clock(p.CoolUntil, now)), palette.Idle
+	case healthSignedOut:
+		return i18n.T("Signed out"), palette.Attention
+	case healthNotInstalled:
+		return i18n.T("Not installed"), palette.Attention
+	}
+	if p.Kind == kindLogin {
+		return i18n.T("Signed in"), palette.Idle
 	}
 	switch p.KeyState {
 	case keyStored, keyLocked:
@@ -136,6 +154,8 @@ func providerClaim(p wire.Provider, now time.Time) (string, palette.Tone) {
 
 func protocolName(protocol string) string {
 	switch protocol {
+	case "acp":
+		return i18n.T("The harness's own sign-in")
 	case "anthropic":
 		return i18n.T("Anthropic Messages")
 	case "responses":
@@ -144,6 +164,45 @@ func protocolName(protocol string) string {
 		return i18n.T("Chat Completions")
 	}
 	return protocol
+}
+
+// tierWord says what a provider's models cost, in a word.
+func tierWord(tier string) string {
+	switch tier {
+	case "free":
+		return i18n.T("Free")
+	case "credits":
+		return i18n.T("Credits")
+	case "paid":
+		return i18n.T("Paid")
+	case "local":
+		return i18n.T("On this computer")
+	}
+	return tier
+}
+
+// placeWord says where a server runs: on this computer or elsewhere on the
+// network.
+func placeWord(address string) string {
+	u, err := url.Parse(address)
+	if err == nil {
+		switch host := u.Hostname(); {
+		case host == "localhost", strings.HasPrefix(host, "127."), host == "::1":
+			return i18n.T("On this computer")
+		}
+	}
+	return i18n.T("On your network")
+}
+
+// loginPlan says whose plan a harness's sign-in spends.
+func loginPlan(p wire.Provider) string {
+	switch p.Login {
+	case wire.LoginCodex:
+		return i18n.T("ChatGPT plan")
+	case wire.LoginClaude:
+		return i18n.T("Claude plan")
+	}
+	return i18n.T("Your plan")
 }
 
 // providerGroup is where a provider stands in the list: the ones that are
@@ -194,11 +253,25 @@ func (t *providersTab) Layout(gtx layout.Context, env *pages.Env, d *data) layou
 	d.wantProviders(env.Conn)
 	t.follow(gtx, d)
 	if t.add.Clicked(gtx) {
-		t.form.openNew(gtx, &t.add.Clickable, t.add.Anchor())
+		t.form.openNew(gtx, &t.add.Clickable, t.add.Anchor(), "")
 	}
 	if saved, ok := t.form.saved(); ok {
 		d.providers.stale = true
 		t.choose(saved)
+		t.keyFor = saved
+	}
+	// an endpoint just added whose key Kura does not hold asks for it at
+	// once, and one whose key Kura holds for another host offers the bind
+	if t.keyFor != "" && d.providers.loaded && !d.providers.loading && !d.providers.stale {
+		if p, ok := d.provider(t.keyFor); ok && !t.form.dialog.Open {
+			switch {
+			case needsKey(p):
+				t.key.open(gtx, p, nil, nil)
+			case unbound(p):
+				t.bindKey(gtx, env, d, p, nil, nil)
+			}
+		}
+		t.keyFor = ""
 	}
 	if t.key.stored() {
 		d.providers.stale = true
@@ -375,7 +448,7 @@ func (t *providersTab) listPane(gtx layout.Context, env *pages.Env, selected int
 	}
 	now := env.Now()
 	sized(gtx, rows, func(gtx layout.Context) layout.Dimensions {
-		return t.list.Layout(gtx, th, len(t.shown), selected, 52, func(gtx layout.Context, index int, chosen bool) layout.Dimensions {
+		return t.list.Layout(gtx, th, len(t.shown), selected, 60, func(gtx layout.Context, index int, chosen bool) layout.Dimensions {
 			p := t.shown[index]
 			var quick *widgets.Opener
 			// a server Oni will not trust has nothing to turn on; a key not
@@ -393,8 +466,8 @@ func (t *providersTab) listPane(gtx layout.Context, env *pages.Env, selected int
 	return layout.Dimensions{Size: size}
 }
 
-// providerRow is one provider in the list: its name over its tier, protocol
-// and model count. A provider that is on ends in the one state it has; one
+// providerRow is one provider in the list: its mark, its name over what it
+// is in plain words, and the one state it is in with a dot in its tone. One
 // that is off ends in the button that turns it on.
 func providerRow(gtx layout.Context, th *theme.Theme, p wire.Provider, chosen bool, now time.Time, quick *widgets.Opener) layout.Dimensions {
 	size := gtx.Constraints.Max
@@ -403,6 +476,13 @@ func providerRow(gtx layout.Context, th *theme.Theme, p wire.Provider, chosen bo
 	word, tone := providerClaim(p, now)
 	semantic.DescriptionOp(word).Add(gtx.Ops)
 	pad := gtx.Dp(th.Sp.S3)
+	mark := gtx.Dp(providerMarkSize)
+	markCall, _ := rec(gtx, func(gtx layout.Context) layout.Dimensions {
+		return providerMark(p).Layout(gtx, th, providerMarkSize)
+	})
+	at(gtx, image.Pt(pad, (size.Y-mark)/2), markCall)
+	left := pad + mark + gtx.Dp(th.Sp.S3)
+
 	free := gtx
 	free.Constraints = layout.Constraints{Max: image.Pt(max(0, size.X*45/100), size.Y)}
 	var endCall op.CallOp
@@ -417,41 +497,71 @@ func providerRow(gtx layout.Context, th *theme.Theme, p wire.Provider, chosen bo
 		}
 		endCall, endDims = rec(free, func(gtx layout.Context) layout.Dimensions { return quick.Layout(gtx, th) })
 	} else {
-		claimInk := quietInk
-		if tone != palette.Idle {
-			claimInk = th.R.Stone(tone)
+		status := widgets.Status{Text: word, Tone: providerTone(p, tone)}
+		if chosen && tone == palette.Idle {
+			status.Ink = quietInk
 		}
-		if tone == palette.Attention {
-			kit.ToneMark(gtx, th, image.Rectangle{Max: size}, tone)
-		}
-		endCall, endDims = rec(free, func(gtx layout.Context) layout.Dimensions { return line(gtx, th, th.T.Caption, claimInk, word) })
+		endCall, endDims = rec(free, func(gtx layout.Context) layout.Dimensions { return status.Layout(gtx, th) })
 	}
 	text := gtx
-	text.Constraints = layout.Constraints{Max: image.Pt(max(0, size.X-2*pad-endDims.Size.X-gtx.Dp(th.Sp.S2)), size.Y)}
+	text.Constraints = layout.Constraints{Max: image.Pt(max(0, size.X-left-pad-endDims.Size.X-gtx.Dp(th.Sp.S2)), size.Y)}
 	titleCall, titleDims := rec(text, func(gtx layout.Context) layout.Dimensions { return line(gtx, th, th.T.Label, titleInk, p.Name) })
-	facts := p.Tier + " · " + p.Protocol + " · " + modelsWord(p.Models)
-	if p.Kind == kindLocal {
-		reach := i18n.T("not reachable")
-		if p.Health == healthFound || p.Health != healthOff && p.Health != healthStopped {
-			reach = i18n.T("reachable")
-		}
-		facts = "llama.cpp · " + reach + " · " + modelsWord(p.Models)
-	}
-	factsInk := quietInk
+	facts, factsInk := providerFacts(p), quietInk
 	if quick != nil && unbound(p) {
 		// the button says what one press does; the line under the name says why
 		facts, factsInk = word, th.R.Stone(tone)
 	}
-	factsCall, factsDims := rec(text, func(gtx layout.Context) layout.Dimensions { return line(gtx, th, th.T.Mono, factsInk, facts) })
+	factsCall, factsDims := rec(text, func(gtx layout.Context) layout.Dimensions { return line(gtx, th, th.T.Caption, factsInk, facts) })
 	top := (size.Y - titleDims.Size.Y - gtx.Dp(2) - factsDims.Size.Y) / 2
-	at(gtx, image.Pt(pad, top), titleCall)
-	at(gtx, image.Pt(pad, top+titleDims.Size.Y+gtx.Dp(2)), factsCall)
-	endTop := (size.Y - endDims.Size.Y) / 2
-	if quick == nil {
-		endTop = top + (titleDims.Size.Y-endDims.Size.Y)/2
-	}
-	at(gtx, image.Pt(size.X-pad-endDims.Size.X, endTop), endCall)
+	at(gtx, image.Pt(left, top), titleCall)
+	at(gtx, image.Pt(left, top+titleDims.Size.Y+gtx.Dp(2)), factsCall)
+	at(gtx, image.Pt(size.X-pad-endDims.Size.X, (size.Y-endDims.Size.Y)/2), endCall)
 	return layout.Dimensions{Size: size}
+}
+
+// providerMarkSize is the side of a provider's mark in a list row.
+const providerMarkSize unit.Dp = 34
+
+// providerMark is a provider's sign: a computer for a server on this
+// machine or the network, a person for a harness's sign-in, its initials
+// for an endpoint.
+func providerMark(p wire.Provider) widgets.Mark {
+	switch p.Kind {
+	case kindLocal:
+		return widgets.Mark{Name: p.Name, Icon: iconComputer}
+	case kindLogin:
+		return widgets.Mark{Name: p.Name, Icon: iconSignIn, Accent: true}
+	}
+	return widgets.Mark{Name: p.Name}
+}
+
+// providerTone is the dot a provider's state wears: green for one that
+// answers, the claim's own tone for one that asks for something, and quiet
+// for one that is off.
+func providerTone(p wire.Provider, claim palette.Tone) palette.Tone {
+	switch {
+	case claim != palette.Idle:
+		return claim
+	case p.Enabled && p.Health == healthOK:
+		return palette.Alive
+	}
+	return palette.Idle
+}
+
+// providerFacts says what a provider is in plain words: what it costs or
+// where it runs, and how many models it lists.
+func providerFacts(p wire.Provider) string {
+	models := modelsWord(p.Models)
+	switch p.Kind {
+	case kindLocal:
+		if p.Health == healthOff || p.Health == healthStopped {
+			return placeWord(p.BaseURL)
+		}
+		return i18n.Tf("%s · %s", placeWord(p.BaseURL), models)
+	case kindLogin:
+		return i18n.Tf("%s · %s", loginPlan(p), models)
+	}
+	return i18n.Tf("%s · %s", tierWord(p.Tier), models)
 }
 
 // loadingPane stands in for a tab whose list has not been read: a skeleton

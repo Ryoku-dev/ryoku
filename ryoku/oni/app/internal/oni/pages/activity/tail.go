@@ -30,7 +30,7 @@ const tailLines = 200
 // lines the timeline is made from, in the value face, oldest first.
 type tail struct {
 	dialog kit.Dialog
-	list   layout.List
+	list   widgets.List
 	rail   kit.ScrollRail
 
 	lines             []wire.LogLine
@@ -175,7 +175,7 @@ func (t *tail) layoutSheet(gtx layout.Context, th *theme.Theme, zone *time.Locat
 			gtx.Constraints = layout.Constraints{Min: image.Pt(inner.X-pad, 0), Max: image.Pt(inner.X-pad, 1<<20)}
 			return layoutLine(gtx, th, t.lines[index], zone)
 		})
-		t.rail.Layout(gtx, th, &t.list, len(t.lines))
+		t.rail.Layout(gtx, th, &t.list.List, len(t.lines))
 	}
 	return layout.Dimensions{Size: size}
 }

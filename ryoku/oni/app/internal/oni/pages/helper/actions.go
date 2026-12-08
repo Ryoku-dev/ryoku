@@ -211,7 +211,7 @@ type editor struct {
 	// editing is the action being changed, empty when a new one is added
 	editing string
 	title   kit.TextField
-	prompt  kit.TextField
+	prompt  multiLineField
 	mode    kit.Segmented
 	save    kit.Plaque
 	cancel  kit.Plaque
@@ -230,7 +230,7 @@ func (e *editor) show(gtx layout.Context, p *Page, action *wire.HelperAction, fr
 	if action != nil {
 		e.editing = action.ID
 		e.title.SetText(action.Title)
-		e.prompt.SetText(strings.ReplaceAll(strings.TrimSuffix(strings.TrimSpace(action.Prompt), "{{content}}"), "\n", " "))
+		e.prompt.SetText(strings.TrimSpace(strings.TrimSuffix(strings.TrimSpace(action.Prompt), "{{content}}")))
 		e.mode.Selected = max(0, slices.Index(modeOrder, action.Mode))
 	}
 	e.dialog.Open = true
@@ -258,7 +258,7 @@ func (e *editor) layout(gtx layout.Context, env *pages.Env, p *Page) layout.Dime
 	if e.cancel.Clicked(gtx) {
 		e.dialog.Dismiss(gtx)
 	}
-	typed := submitted(gtx, &e.title.Editor) || submitted(gtx, &e.prompt.Editor)
+	typed := submitted(gtx, &e.title.Editor) || e.prompt.Submitted(gtx)
 	if (e.save.Clicked(gtx) || typed) && !e.busy && missing == "" {
 		e.submit(env, p, titleText, promptText, modeOrder[e.mode.Selected])
 	}
@@ -272,14 +272,15 @@ func (e *editor) layout(gtx layout.Context, env *pages.Env, p *Page) layout.Dime
 	}
 	e.title.Label, e.title.Placeholder = i18n.T("Title"), i18n.T("Fix my tone")
 	e.prompt.Label, e.prompt.Placeholder = i18n.T("What it does with the text"), i18n.T("Make this friendlier without changing what it says")
-	e.prompt.Help = i18n.T("The selection is added after what you write, as material to work on.")
+	e.prompt.Help = i18n.T("The selection is added after what you write, as material to work on. Put {{content}} where it should go instead.")
+	e.prompt.Lines, e.prompt.MaxLines = 4, 10
 	e.cancel.Kind, e.cancel.Label = kit.PlaqueQuiet, i18n.T("Cancel")
 	e.save.Kind, e.save.Label, e.save.Busy = widgets.Primary(missing == ""), i18n.T("Save action"), e.busy
 	return e.dialog.Layout(gtx, th, heading,
 		func(gtx layout.Context) layout.Dimensions {
 			return column(gtx,
 				func(gtx layout.Context) layout.Dimensions { return e.title.Layout(gtx, th) }, gap(th.Sp.S3),
-				func(gtx layout.Context) layout.Dimensions { return e.prompt.Layout(gtx, th) }, gap(th.Sp.S3),
+				func(gtx layout.Context) layout.Dimensions { return e.prompt.layout(gtx, th) }, gap(th.Sp.S3),
 				line(th, th.T.Detail, th.R.Fg2, i18n.T("Offered for")), gap(th.Sp.S1),
 				func(gtx layout.Context) layout.Dimensions { return e.mode.Layout(gtx, th) }, gap(th.Sp.S2),
 				func(gtx layout.Context) layout.Dimensions {
@@ -295,44 +296,18 @@ func (e *editor) layout(gtx layout.Context, env *pages.Env, p *Page) layout.Dime
 	)
 }
 
-// submit keeps the action. A change keeps a new action and takes the old
-// one away, with the pins moved to the new one, since the daemon names a
-// saved action once.
+// submit keeps the action: a new one, or the one being changed in place,
+// which keeps its id and so its pins.
 func (e *editor) submit(env *pages.Env, p *Page, title, prompt, mode string) {
 	e.busy, e.err = true, ""
-	old := e.editing
-	conn.Call(env.Conn, wire.OpHelperActionSave, wire.HelperActionSaveArgs{Title: title, Prompt: prompt, Mode: mode},
-		func(saved wire.HelperAction, err error) {
+	conn.Call(env.Conn, wire.OpHelperActionSave, wire.HelperActionSaveArgs{ID: e.editing, Title: title, Prompt: prompt, Mode: mode},
+		func(_ wire.HelperAction, err error) {
+			e.busy = false
 			if err != nil {
-				e.busy, e.err = false, sentence(err)
+				e.err = sentence(err)
 				return
 			}
-			finish := func() {
-				e.busy = false
-				e.dialog.Open = false
-				p.reload(env)
-			}
-			if old == "" {
-				finish()
-				return
-			}
-			for _, kind := range []string{wire.HelperModeRead, wire.HelperModeWrite} {
-				pins := slices.Clone(p.pinsOf(kind))
-				if at := slices.Index(pins, old); at >= 0 {
-					if saved.Mode == kind || saved.Mode == wire.HelperModeBoth {
-						pins[at] = saved.ID
-					} else if len(pins) > 1 {
-						pins = slices.Delete(pins, at, at+1)
-					} else {
-						continue
-					}
-					key := wire.SettingHelperPinsRead
-					if kind == wire.HelperModeWrite {
-						key = wire.SettingHelperPinsWrite
-					}
-					env.Conn.SettingsPatch(key, pins, nil)
-				}
-			}
-			conn.Call(env.Conn, wire.OpHelperActionRemove, wire.IDArgs{ID: old}, func(_ wire.Empty, err error) { finish() })
+			e.dialog.Open = false
+			p.reload(env)
 		})
 }

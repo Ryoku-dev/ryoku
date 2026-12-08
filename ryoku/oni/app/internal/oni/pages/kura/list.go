@@ -20,6 +20,7 @@ import (
 	"github.com/ryoku-dev/ryoku/docs/lithic/library/go/theme"
 	"github.com/ryoku-dev/ryoku/docs/lithic/library/go/tokens"
 
+	"ryoku/oni/app/internal/oni/widgets"
 	"ryoku/oni/wire"
 )
 
@@ -42,7 +43,7 @@ type listRow struct {
 type listPane struct {
 	tabs  kit.Tabs
 	add   kit.IconPlaque
-	list  layout.List
+	list  widgets.List
 	rail  kit.ScrollRail
 	rows  map[string]*listRow
 	keys  uint8
@@ -299,7 +300,7 @@ func (l *listPane) layoutRows(gtx layout.Context, p *Page) layout.Dimensions {
 		}
 		return l.layoutRow(gtx, p, e.item, e.item.ID == chosen, e.item.ID == p.chosen(), pad)
 	})
-	l.rail.Layout(gtx, th, &l.list, len(l.entries))
+	l.rail.Layout(gtx, th, &l.list.List, len(l.entries))
 	return dims
 }
 

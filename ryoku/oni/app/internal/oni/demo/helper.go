@@ -2,10 +2,12 @@ package demo
 
 import (
 	"fmt"
+	"maps"
 	"path/filepath"
 	"slices"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"ryoku/oni/wire"
 )
@@ -34,13 +36,33 @@ type helperState struct {
 	threads map[string]string
 }
 
-// builtinActions are the menu rows that come with Oni Helper.
-func builtinActions() []wire.HelperAction {
+// builtinPrompts are the templates the built-in rows come with.
+var builtinPrompts = map[string]string{
+	wire.HelperActionTranslate:   "Translate the text between the fences into {{lang}}. Keep its meaning, tone and formatting. Answer with the translation only.\n\n{{content}}",
+	wire.HelperActionExplain:     "Explain the text between the fences in plain words, as to someone new to the subject. Keep it short.\n\n{{content}}",
+	wire.HelperActionSummarize:   "Summarize the text between the fences in a few short points.\n\n{{content}}",
+	wire.HelperActionAnswer:      "Answer the question between the fences directly, then add only what is needed to trust the answer.\n\n{{content}}",
+	wire.HelperActionExplainCode: "Explain what the code between the fences does, step by step, and point out anything surprising.\n\n{{content}}",
+	wire.HelperActionImprove:     "Improve the writing between the fences in a {{tone}} tone. Keep its meaning. Answer with the new text only.\n\n{{content}}",
+	wire.HelperActionGrammar:     "Fix the spelling and grammar of the text between the fences. Change nothing else. Answer with the corrected text only.\n\n{{content}}",
+	wire.HelperActionShorter:     "Make the text between the fences shorter without losing what it says. Answer with the new text only.\n\n{{content}}",
+	wire.HelperActionLonger:      "Make the text between the fences longer, adding detail that fits. Answer with the new text only.\n\n{{content}}",
+	wire.HelperActionReply:       "Write a reply to the message between the fences in a {{tone}} tone. Answer with the reply only.\n\n{{content}}",
+}
+
+// builtinActions are the menu rows that come with Oni Helper, each with its
+// default template and the person's rewrite of it from overrides.
+func builtinActions(overrides map[string]string) []wire.HelperAction {
 	row := func(id, title, icon, mode string, options []string, class string, replaces bool) wire.HelperAction {
-		return wire.HelperAction{
+		a := wire.HelperAction{
 			ID: id, Title: title, Icon: icon, Mode: mode, Kind: wire.HelperKindBuiltin, Options: options, Class: class, Replaces: replaces,
-			Prompt: title + " the text between the fences.\n\n{{content}}",
+			Default: builtinPrompts[id], Override: overrides[id],
 		}
+		a.Prompt = a.Default
+		if a.Override != "" {
+			a.Prompt = a.Override
+		}
+		return a
 	}
 	lang, tone := []string{wire.HelperOptionLanguage}, []string{wire.HelperOptionTone}
 	return []wire.HelperAction{
@@ -80,9 +102,25 @@ func (d *Daemon) seedHelper() {
 		},
 	}
 	h.browsers = []wire.HelperBrowser{
-		{ID: "chromium", Name: "Chromium", Installed: true, Connected: true},
-		{ID: "firefox", Name: "Firefox", Installed: true, Manual: demoManual + "firefox"},
-		{ID: "brave", Name: "Brave", Installed: false, Manual: demoManual + "chromium"},
+		{
+			ID: "chromium", Name: "Chromium", Installed: true, Connected: true, State: wire.HelperBrowserConnected,
+			Reason: "The extension is running in Chromium and talks to Oni.",
+		},
+		{
+			ID: "firefox", Name: "Firefox", Manual: demoManual + "firefox", State: wire.HelperBrowserManual,
+			Reason: "This Firefox only takes add-ons signed by Mozilla, and Oni Helper's add-on is not signed yet.",
+			Next:   "Press Prepare, then open about:debugging, choose This Firefox, press Load Temporary Add-on and pick manifest.json in the folder below. It stays until Firefox restarts.",
+		},
+		{
+			ID: "zen", Name: "Zen", Manual: demoManual + "firefox", State: wire.HelperBrowserManual,
+			Reason: "This Zen only takes add-ons signed by Mozilla, and Oni Helper's add-on is not signed yet.",
+			Next:   "Press Prepare, then open about:debugging, choose This Firefox, press Load Temporary Add-on and pick manifest.json in the folder below. It stays until Zen restarts.",
+		},
+		{
+			ID: "brave", Name: "Brave", Manual: demoManual + "chromium", State: wire.HelperBrowserAvailable,
+			Reason: "Brave is on this computer and the extension is not added yet.",
+			Next:   "Press Install, then restart Brave.",
+		},
 	}
 	h.saved = []wire.HelperAction{{
 		ID: "saved-1", Title: "Tl;dr in two lines", Icon: "saved", Mode: wire.HelperModeRead, Kind: wire.HelperKindSaved,
@@ -106,11 +144,12 @@ func (d *Daemon) seedHelper() {
 		h.excerpts = nil
 		h.saved = nil
 		h.s.DisabledSites, h.s.DisabledApps = []string{}, []string{}
-		h.browsers[0].Connected = false
+		h.browsers[0].Connected, h.browsers[0].State = false, wire.HelperBrowserInstalled
+		h.browsers[0].Reason = "The extension is set up for Chromium, but Chromium has not loaded it yet."
+		h.browsers[0].Next = "Restart Chromium; Ryoku Oni Helper then appears under Extensions."
 		return
 	}
 	h.s.On = true
-	h.browsers[0].Connected = true
 }
 
 // helperSettings is oni.helper as settings.get answers it. Call it with
@@ -125,6 +164,10 @@ func (d *Daemon) helperSettings() wire.HelperSettings {
 	}
 	if s.DisabledApps == nil {
 		s.DisabledApps = []string{}
+	}
+	s.Prompts = maps.Clone(s.Prompts)
+	if s.Prompts == nil {
+		s.Prompts = map[string]string{}
 	}
 	s.TTS.LocalVoices = slices.Clone(s.TTS.LocalVoices)
 	if s.TTS.LocalVoices == nil {
@@ -244,7 +287,7 @@ func (d *Daemon) voicesResult() wire.HelperVoicesResult {
 
 // actionList is the whole menu, built-in rows first.
 func (d *Daemon) actionList() []wire.HelperAction {
-	return append(builtinActions(), slices.Clone(d.helper.saved)...)
+	return append(builtinActions(d.helper.s.Prompts), slices.Clone(d.helper.saved)...)
 }
 
 func (d *Daemon) actionExists(id string) bool {
@@ -318,7 +361,27 @@ func (d *Daemon) patchHelper(a wire.SettingsPatchArgs) (any, error) {
 		}
 		return nil
 	}
+	if id, ok := strings.CutPrefix(a.Key, wire.SettingHelperPromptsPrefix); ok {
+		var v string
+		if wire.DecodeArgs(a.Value, &v) != nil {
+			return nil, takes("a prompt")
+		}
+		if err := d.setPrompt(id, v); err != nil {
+			return nil, err
+		}
+		d.publishHelper()
+		return d.settingsResult(), nil
+	}
 	switch a.Key {
+	case wire.SettingHelperRules:
+		var v string
+		if wire.DecodeArgs(a.Value, &v) != nil || !utf8.ValidString(v) {
+			return nil, takes("text")
+		}
+		if len(v) > wire.HelperRulesMax {
+			return nil, wire.NewError(wire.CodeTooLarge, fmt.Sprintf("Your rules can be at most %d bytes.", wire.HelperRulesMax))
+		}
+		h.s.Rules = strings.TrimSpace(v)
 	case wire.SettingHelperOn:
 		err = flag(a, &h.s.On)
 		if err == nil && !h.s.On && h.reading != "" {
@@ -371,6 +434,44 @@ func (d *Daemon) patchHelper(a wire.SettingsPatchArgs) (any, error) {
 	d.record(wire.Entry{Kind: "system", Title: "Setting changed", Detail: a.Key, Outcome: "ok"})
 	d.publishHelper()
 	return d.settingsResult(), nil
+}
+
+// setPrompt rewrites a built-in action's template, or returns it to its
+// default when prompt is blank or the default itself. Call it with the lock
+// held.
+func (d *Daemon) setPrompt(id, prompt string) error {
+	def, ok := builtinPrompts[id]
+	if !ok {
+		return notFound("There is no built-in action %q.", id)
+	}
+	prompt = strings.TrimSpace(prompt)
+	switch {
+	case !utf8.ValidString(prompt):
+		return invalid("A prompt is text.")
+	case len(prompt) > wire.HelperPromptMax:
+		return wire.NewError(wire.CodeTooLarge, fmt.Sprintf("A prompt can be at most %d bytes.", wire.HelperPromptMax))
+	}
+	h := &d.helper
+	if prompt == "" || prompt == strings.TrimSpace(def) {
+		delete(h.s.Prompts, id)
+		return nil
+	}
+	if h.s.Prompts == nil {
+		h.s.Prompts = map[string]string{}
+	}
+	h.s.Prompts[id] = prompt
+	return nil
+}
+
+// builtin is one built-in action as helper.actions lists it. Call it with
+// the lock held.
+func (d *Daemon) builtin(id string) wire.HelperAction {
+	for _, a := range builtinActions(d.helper.s.Prompts) {
+		if a.ID == id {
+			return a
+		}
+	}
+	return wire.HelperAction{}
 }
 
 func flag(a wire.SettingsPatchArgs, target *bool) error {
@@ -437,6 +538,32 @@ func init() {
 		if !strings.Contains(a.Prompt, "{{content}}") {
 			a.Prompt += "\n\n{{content}}"
 		}
+		if a.ID != "" {
+			if _, builtin := builtinPrompts[a.ID]; builtin {
+				return nil, invalid("%s is a built-in action; change its prompt with helper.prompt.set.", a.ID)
+			}
+			at := slices.IndexFunc(d.helper.saved, func(x wire.HelperAction) bool { return x.ID == a.ID })
+			if at < 0 {
+				return nil, notFound("There is no saved action %s.", a.ID)
+			}
+			x := &d.helper.saved[at]
+			x.Title, x.Prompt, x.Mode, x.Replaces = a.Title, a.Prompt, a.Mode, a.Mode != wire.HelperModeRead
+			// a pin of a kind the row no longer offers comes off, and a list is never left empty
+			keep := func(pins []string, kind string, fallback []string) []string {
+				if a.Mode == kind || a.Mode == wire.HelperModeBoth {
+					return pins
+				}
+				out := slices.DeleteFunc(slices.Clone(pins), func(id string) bool { return id == a.ID })
+				if len(out) == 0 {
+					return slices.Clone(fallback)
+				}
+				return out
+			}
+			d.helper.s.PinsRead = keep(d.helper.s.PinsRead, wire.HelperModeRead, wire.HelperDefaultPinsRead)
+			d.helper.s.PinsWrite = keep(d.helper.s.PinsWrite, wire.HelperModeWrite, wire.HelperDefaultPinsWrite)
+			d.publishHelper()
+			return *x, nil
+		}
 		if len(d.helper.saved) >= 24 {
 			return nil, invalid("Oni Helper keeps at most 24 saved actions.")
 		}
@@ -448,6 +575,34 @@ func init() {
 		d.helper.saved = append(d.helper.saved, action)
 		d.publishHelper()
 		return action, nil
+	})
+
+	// the prompt ops work while the helper is off, as onid's do
+	quick(wire.OpHelperPromptSet, func(c *call) (any, error) {
+		a, err := args[wire.HelperPromptSetArgs](c)
+		if err != nil {
+			return nil, err
+		}
+		if strings.TrimSpace(a.Prompt) == "" {
+			return nil, invalid("Write a prompt, or reset it to the default.")
+		}
+		if err := c.d.setPrompt(a.ID, a.Prompt); err != nil {
+			return nil, err
+		}
+		c.d.publishHelper()
+		return c.d.builtin(a.ID), nil
+	})
+
+	quick(wire.OpHelperPromptReset, func(c *call) (any, error) {
+		a, err := args[wire.HelperPromptResetArgs](c)
+		if err != nil {
+			return nil, err
+		}
+		if err := c.d.setPrompt(a.ID, ""); err != nil {
+			return nil, err
+		}
+		c.d.publishHelper()
+		return c.d.builtin(a.ID), nil
 	})
 
 	helperOp(wire.OpHelperActionRemove, func(c *call) (any, error) {

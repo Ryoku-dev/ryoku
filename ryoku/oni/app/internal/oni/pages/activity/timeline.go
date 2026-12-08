@@ -21,12 +21,13 @@ import (
 	"github.com/ryoku-dev/ryoku/docs/lithic/library/go/theme"
 
 	"ryoku/oni/app/internal/oni/pages"
+	"ryoku/oni/app/internal/oni/widgets"
 )
 
 // timeline is the list: the feed's entries as rows under day heads, newest
 // first, with the keys that walk it and the mark that says more arrived.
 type timeline struct {
-	list layout.List
+	list widgets.List
 	rail kit.ScrollRail
 
 	rows   []row
@@ -64,7 +65,7 @@ type timeline struct {
 }
 
 func newTimeline() timeline {
-	return timeline{list: layout.List{Axis: layout.Vertical}, states: map[string]*rowState{}, cursor: -1, want: -1, pick: -1, built: -1}
+	return timeline{list: widgets.List{List: layout.List{Axis: layout.Vertical}}, states: map[string]*rowState{}, cursor: -1, want: -1, pick: -1, built: -1}
 }
 
 // atTop reports whether the reader looks at the newest entry.
@@ -335,7 +336,7 @@ func (t *timeline) layout(gtx layout.Context, env *pages.Env, f *feed, side, col
 		t.heights[index] = height
 		return layout.Dimensions{Size: image.Pt(size.X, height)}
 	})
-	t.rail.Layout(gtx, th, &t.list, len(t.rows)+1)
+	t.rail.Layout(gtx, th, &t.list.List, len(t.rows)+1)
 	t.reveal(gtx, size.Y)
 
 	if pos := t.list.Position; f.more && pos.First+pos.Count >= len(t.rows)-4 {

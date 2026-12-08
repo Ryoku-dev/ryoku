@@ -262,3 +262,56 @@ func TestHelperVoices(t *testing.T) {
 		t.Fatalf("the voice stayed: %v", got.Settings.LocalVoices)
 	}
 }
+
+// A built-in prompt is rewritten and reset as onid does it: a blank one is
+// refused, the default itself is a reset, and the menu lists both texts.
+func TestHelperPromptsAndRules(t *testing.T) {
+	startDemo(t, Options{})
+	const own = "Explain it as a patient teacher would. {{content}}"
+	a, err := helperCall[wire.HelperAction](t, wire.OpHelperPromptSet, wire.HelperPromptSetArgs{ID: wire.HelperActionExplain, Prompt: "  " + own + "\n"})
+	if err != nil || a.Override != own || a.Prompt != own || a.Default == "" || a.Default == own {
+		t.Fatalf("a rewrite reads %+v, %v", a, err)
+	}
+	if _, err := helperCall[wire.HelperAction](t, wire.OpHelperPromptSet, wire.HelperPromptSetArgs{ID: wire.HelperActionExplain, Prompt: " "}); wire.CodeOf(err) != wire.CodeInvalid {
+		t.Fatalf("a blank prompt was taken: %v", err)
+	}
+	for _, id := range []string{wire.HelperActionAsk, "saved-1", "nothing"} {
+		if _, err := helperCall[wire.HelperAction](t, wire.OpHelperPromptSet, wire.HelperPromptSetArgs{ID: id, Prompt: own}); wire.CodeOf(err) != wire.CodeNotFound {
+			t.Errorf("%s took a built-in rewrite: %v", id, err)
+		}
+	}
+	if a, _ = helperCall[wire.HelperAction](t, wire.OpHelperPromptSet, wire.HelperPromptSetArgs{ID: wire.HelperActionExplain, Prompt: a.Default}); a.Override != "" {
+		t.Fatalf("the default itself was kept as a rewrite: %+v", a)
+	}
+	helperCall[wire.HelperAction](t, wire.OpHelperPromptSet, wire.HelperPromptSetArgs{ID: wire.HelperActionExplain, Prompt: own})
+	if a, err = helperCall[wire.HelperAction](t, wire.OpHelperPromptReset, wire.HelperPromptResetArgs{ID: wire.HelperActionExplain}); err != nil || a.Override != "" || a.Prompt != a.Default {
+		t.Fatalf("a reset reads %+v, %v", a, err)
+	}
+
+	if err := patch(t, wire.SettingHelperRules, " Answer in British English.\n"); err != nil {
+		t.Fatal(err)
+	}
+	got, _ := helperCall[wire.SettingsGetResult](t, wire.OpSettingsGet, wire.Empty{})
+	if got.Helper.Rules != "Answer in British English." {
+		t.Fatalf("the rules read %q", got.Helper.Rules)
+	}
+	if err := patch(t, wire.SettingHelperRules, string(make([]byte, wire.HelperRulesMax+1))); wire.CodeOf(err) != wire.CodeTooLarge {
+		t.Fatalf("rules over the limit were taken: %v", err)
+	}
+}
+
+// A saved action changed by its id keeps the id, and a built-in id is
+// refused there.
+func TestHelperSavedActionChangesInPlace(t *testing.T) {
+	startDemo(t, Options{})
+	a, err := helperCall[wire.HelperAction](t, wire.OpHelperActionSave, wire.HelperActionSaveArgs{ID: "saved-1", Title: "Gist", Prompt: "Give the gist.", Mode: wire.HelperModeRead})
+	if err != nil || a.ID != "saved-1" || a.Title != "Gist" {
+		t.Fatalf("an in-place change reads %+v, %v", a, err)
+	}
+	if _, err := helperCall[wire.HelperAction](t, wire.OpHelperActionSave, wire.HelperActionSaveArgs{ID: wire.HelperActionExplain, Title: "x", Prompt: "y", Mode: wire.HelperModeRead}); err == nil {
+		t.Fatal("a built-in row was changed as a saved one")
+	}
+	if _, err := helperCall[wire.HelperAction](t, wire.OpHelperActionSave, wire.HelperActionSaveArgs{ID: "saved-9", Title: "x", Prompt: "y", Mode: wire.HelperModeRead}); wire.CodeOf(err) != wire.CodeNotFound {
+		t.Fatalf("an unknown id was taken: %v", err)
+	}
+}

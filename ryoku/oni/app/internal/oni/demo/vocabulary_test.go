@@ -85,7 +85,8 @@ var vocabularies = map[string]vocabulary{
 	}, from: []string{"internal/browser/manager.go"}},
 	"harness models source": {words: []string{"acp", "command", "config", "none"}, from: []string{"internal/harness/driver.go"}},
 
-	"provider kind": {words: []string{"builtin", "custom", "local"}, from: []string{"internal/gate/providers.go"}},
+	// a harness's sign-in is written as wire.ProviderLogin, not as a word
+	"provider kind": {words: []string{"builtin", "custom", "local"}, from: []string{"internal/gate/providers.go"}, also: func(word string) bool { return word == wire.ProviderLogin }},
 	"provider tier": {words: tiers, from: []string{"internal/gate/catalog/catalog.go"}},
 	"provider auth": {words: []string{"none", "bearer", "header", "cloudflare"}, from: []string{"internal/gate/catalog/catalog.go"}, also: func(word string) bool {
 		// a provider that takes its key in a header of its own names the header
@@ -93,13 +94,17 @@ var vocabularies = map[string]vocabulary{
 		return ok && name != ""
 	}},
 	"provider key state": {words: []string{"none", "stored", "missing", "locked", "unbound"}, from: []string{"internal/gate/catalog/catalog.go"}},
-	"provider health":    {words: []string{"found", "off", "stopped", "locked", "no key", "unbound", "resting", "ok"}, from: []string{"internal/gate/providers.go"}},
-	"protocol":           {words: speaks, from: []string{"internal/gate/proto/proto.go"}},
-	"limit span":         {words: []string{"minute", "day", "month"}, from: []string{"internal/gate/ledger/limits.go"}},
-	"limit unit":         {words: []string{"requests", "tokens"}, from: []string{"internal/gate/ledger/limits.go"}},
-	"limit source":       {words: []string{"headers", "documented"}, from: []string{"internal/gate/ledger/limits.go"}},
-	"model tier":         {words: tiers, from: []string{"internal/gate/catalog/catalog.go"}},
-	"savers":             {words: []string{wire.SaversOff, wire.SaversSafe, wire.SaversStrong}},
+	"provider health": {words: []string{"found", "off", "stopped", "locked", "no key", "unbound", "resting", "ok"}, from: []string{"internal/gate/providers.go"}, also: func(word string) bool {
+		// a sign-in's own states, which the daemon writes where it asks the harness
+		return word == "signed out" || word == "not installed"
+	}},
+	// a sign-in is asked over ACP, which no endpoint speaks
+	"protocol":     {words: speaks, from: []string{"internal/gate/proto/proto.go"}, also: func(word string) bool { return word == "acp" }},
+	"limit span":   {words: []string{"minute", "day", "month"}, from: []string{"internal/gate/ledger/limits.go"}},
+	"limit unit":   {words: []string{"requests", "tokens"}, from: []string{"internal/gate/ledger/limits.go"}},
+	"limit source": {words: []string{"headers", "documented"}, from: []string{"internal/gate/ledger/limits.go"}},
+	"model tier":   {words: tiers, from: []string{"internal/gate/catalog/catalog.go"}},
+	"savers":       {words: []string{wire.SaversOff, wire.SaversSafe, wire.SaversStrong}},
 
 	"shield level": {words: []string{wire.ShieldFull, wire.ShieldPartial, wire.ShieldNone}},
 

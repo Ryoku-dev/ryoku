@@ -269,7 +269,8 @@ func TestASheetLaysOutEveryPartSoTheFocusCanReachBelowTheFold(t *testing.T) {
 }
 
 func TestALanedListStandsWhereTheBareListWouldAndLeavesRoomOnItsLeft(t *testing.T) {
-	var bare, laned layout.List
+	var bare layout.List
+	var laned List
 	bare.Axis, laned.Axis = layout.Vertical, layout.Vertical
 	var gave, got layout.Constraints
 	row := func(seen *layout.Constraints) layout.ListElement {

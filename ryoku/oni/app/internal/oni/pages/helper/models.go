@@ -81,7 +81,7 @@ type chooser struct {
 	search kit.TextField
 	auto   kit.Click
 	cancel kit.Plaque
-	list   layout.List
+	list   widgets.List
 	rail   kit.ScrollRail
 
 	rows    []kit.Click
@@ -211,7 +211,7 @@ func (c *chooser) layout(gtx layout.Context, env *pages.Env, p *Page) layout.Dim
 					}
 					return chooserRow(gtx, th, &c.rows[index-1], m.Name, detail, note, tone, current == m.ID, false)
 				})
-				c.rail.Layout(gtx, th, &c.list, rows)
+				c.rail.Layout(gtx, th, &c.list.List, rows)
 				return layout.Dimensions{Size: size}
 			}
 			status := ""

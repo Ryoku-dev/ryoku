@@ -50,7 +50,7 @@ type rowState struct {
 // three marks, and the way to register another at its foot.
 type listPane struct {
 	rows   map[string]*rowState
-	list   layout.List
+	list   widgets.List
 	rail   kit.ScrollRail
 	slide  anim.Tween
 	shown  bool
@@ -238,7 +238,7 @@ func (p *Page) layoutRows(gtx layout.Context, env *pages.Env) layout.Dimensions 
 	}
 	l.shown = selected >= 0
 	rows.Add(gtx.Ops)
-	l.rail.Layout(gtx, th, &l.list, len(list))
+	l.rail.Layout(gtx, th, &l.list.List, len(list))
 	return layout.Dimensions{Size: size}
 }
 

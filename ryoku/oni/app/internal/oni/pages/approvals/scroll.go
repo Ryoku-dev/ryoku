@@ -8,6 +8,8 @@ import (
 
 	"github.com/ryoku-dev/ryoku/docs/lithic/library/go/kit"
 	"github.com/ryoku-dev/ryoku/docs/lithic/library/go/theme"
+
+	"ryoku/oni/app/internal/oni/widgets"
 )
 
 // bleed is the room a pane keeps at its leading edge, in dp, so the focus
@@ -18,7 +20,7 @@ const bleed = 4
 // scroller is one pane's scrolling column: its parts one under another,
 // with the kit's scroll rail at its trailing edge and the column clear of it.
 type scroller struct {
-	list layout.List
+	list widgets.List
 	rail kit.ScrollRail
 }
 
@@ -45,6 +47,6 @@ func (s *scroller) layout(gtx layout.Context, th *theme.Theme, parts ...layout.W
 		offset.Pop()
 		return layout.Dimensions{Size: image.Pt(size.X, dims.Size.Y)}
 	})
-	s.rail.Layout(gtx, th, &s.list, len(parts)+1)
+	s.rail.Layout(gtx, th, &s.list.List, len(parts)+1)
 	return layout.Dimensions{Size: size}
 }

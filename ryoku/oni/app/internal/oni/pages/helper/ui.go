@@ -173,21 +173,48 @@ func fault(th *theme.Theme, text string) layout.Widget {
 	}
 }
 
-// callout is a sentence the reader has to act on, on the tone's own field.
+// callout is a sentence the reader has to act on, on the tone's own field
+// with the tone's sign before it.
 func callout(th *theme.Theme, tone palette.Tone, text string) layout.Widget {
 	return func(gtx layout.Context) layout.Dimensions {
 		width := gtx.Constraints.Max.X
 		pad := gtx.Dp(th.Sp.S3)
+		side := gtx.Dp(18)
+		between := gtx.Dp(th.Sp.S2)
 		body, dims := record(gtx, func(gtx layout.Context) layout.Dimensions {
-			gtx.Constraints.Max.X = max(0, width-2*pad-gtx.Dp(th.Sp.S2))
+			gtx.Constraints.Max.X = max(0, width-2*pad-side-between)
 			return kit.Label{Style: th.T.Detail, Color: th.R.Fg}.Layout(gtx, th, text)
 		})
-		bounds := image.Rect(0, 0, width, dims.Size.Y+2*pad)
-		kit.Fill(gtx, th, bounds, gtx.Dp(th.Cut.Small), th.R.MineralField(tone))
-		kit.ToneMark(gtx, th, bounds, tone)
-		place(gtx, image.Pt(pad+gtx.Dp(th.Sp.S2), pad), body)
+		height := max(dims.Size.Y, side) + 2*pad
+		bounds := image.Rect(0, 0, width, height)
+		field := th.R.MineralField(tone)
+		if tone == palette.Idle {
+			// the idle field is the card's own tone; a note on it sits in the card's recess
+			field = th.R.Field
+		}
+		kit.Fill(gtx, th, bounds, gtx.Dp(th.Cut.Small), field)
+		ink := th.R.Fg2
+		if tone != palette.Idle {
+			ink = th.R.Stone(tone)
+		}
+		rise := max(0, (gtx.Sp(th.T.Detail.Line)-side)/2)
+		place(gtx, image.Pt(pad, pad+rise), iconCall(gtx, toneSign(tone), 18, ink))
+		place(gtx, image.Pt(pad+side+between, pad), body)
 		return layout.Dimensions{Size: bounds.Size()}
 	}
+}
+
+// toneSign is the sign a callout of a tone opens with.
+func toneSign(tone palette.Tone) *widget.Icon {
+	switch tone {
+	case palette.Alive:
+		return look.Icon.Check
+	case palette.Failed:
+		return look.Icon.Error
+	case palette.Attention, palette.Paused:
+		return look.Icon.Warning
+	}
+	return look.Icon.Forward
 }
 
 // named gives an area a name and a description for a screen reader.

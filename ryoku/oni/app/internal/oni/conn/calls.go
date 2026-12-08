@@ -222,6 +222,11 @@ func (s *Store) GateProviderRemove(id string, done func(error)) {
 	s.do(wire.OpGateProviderRemove, wire.IDArgs{ID: id}, done)
 }
 
+// GateLogins lists the harness sign-ins that can be added as providers.
+func (s *Store) GateLogins(done func(wire.GateLoginsResult, error)) {
+	Call(s, wire.OpGateLogins, wire.Empty{}, done)
+}
+
 func (s *Store) GateModels(args wire.GateModelsArgs, done func(wire.GateModelsResult, error)) {
 	Call(s, wire.OpGateModels, args, done)
 }

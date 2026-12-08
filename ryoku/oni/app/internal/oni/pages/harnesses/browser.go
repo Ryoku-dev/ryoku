@@ -22,7 +22,7 @@ import (
 // programs come with Ryoku; the pane says which are there.
 type browserView struct {
 	open widgets.Opener
-	list layout.List
+	list widgets.List
 	rail kit.ScrollRail
 	back kit.Plaque
 
@@ -227,6 +227,6 @@ func (p *Page) layoutBrowser(gtx layout.Context, env *pages.Env, narrow bool) la
 		dims := parts[index](gtx)
 		return layout.Dimensions{Size: image.Pt(size.X, dims.Size.Y)}
 	})
-	v.rail.Layout(gtx, th, &v.list, len(parts))
+	v.rail.Layout(gtx, th, &v.list.List, len(parts))
 	return layout.Dimensions{Size: size}
 }

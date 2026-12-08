@@ -279,12 +279,15 @@ func init() {
 		if !ok || provider == "" || model == "" {
 			return nil, invalid("%q is not a provider/model.", id)
 		}
-		class, tools := strings.TrimSpace(a.Class), strings.TrimSpace(a.Tools)
+		class, tools, vision := strings.TrimSpace(a.Class), strings.TrimSpace(a.Tools), strings.TrimSpace(a.Vision)
 		if !oneOf(class, "", wire.ClassLight, wire.ClassStandard, wire.ClassStrong) {
 			return nil, invalid("%q is not a class: use light, standard or strong.", class)
 		}
 		if !oneOf(tools, "", "yes", "no") {
 			return nil, invalid("%q is not a tools setting: use yes or no.", tools)
+		}
+		if !oneOf(vision, "", "yes", "no") {
+			return nil, invalid("%q is not a pictures setting: use yes or no.", vision)
 		}
 		p := d.provider(provider)
 		if p == nil {
@@ -294,14 +297,14 @@ func init() {
 		for k, v := range p.Settings {
 			settings[k] = v
 		}
-		if class == "" && tools == "" {
+		if class == "" && tools == "" && vision == "" {
 			delete(settings, model)
 		} else {
-			settings[model] = wire.ModelSetting{Class: class, Tools: tools}
+			settings[model] = wire.ModelSetting{Class: class, Tools: tools, Vision: vision}
 		}
 		p.Settings = settings
 		listed := slices.ContainsFunc(d.gate.models, func(m wire.Model) bool { return m.ID == id })
-		if !listed && p.Kind == wire.ProviderCustom && (class != "" || tools != "") {
+		if !listed && p.Kind == wire.ProviderCustom && (class != "" || tools != "" || vision != "") {
 			// a model the endpoint does not list is served by its setting
 			d.list(*p, []listing{{id: model, name: model}})
 			listed = true

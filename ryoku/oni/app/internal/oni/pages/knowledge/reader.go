@@ -167,7 +167,7 @@ type reader struct {
 	back kit.IconPlaque
 	copy kit.Plaque
 
-	list layout.List
+	list widgets.List
 	rail kit.ScrollRail
 
 	rows    []row
@@ -315,7 +315,7 @@ func (r *reader) sheet(gtx layout.Context, env *pages.Env, text *skill) layout.D
 		}
 		return layout.Dimensions{Size: image.Pt(body.Dx(), rowHeight)}
 	})
-	r.rail.Layout(gtx, th, &r.list, len(r.rows)+2)
+	r.rail.Layout(gtx, th, &r.list.List, len(r.rows)+2)
 	return layout.Dimensions{Size: body.Size()}
 }
 

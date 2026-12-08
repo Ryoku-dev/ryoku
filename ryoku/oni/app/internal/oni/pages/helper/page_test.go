@@ -3,11 +3,14 @@ package helper
 import (
 	"image"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
 	"gioui.org/io/key"
 	"gioui.org/io/semantic"
+
+	"github.com/ryoku-dev/ryoku/docs/lithic/library/go/palette"
 
 	"ryoku/oni/app/internal/oni/demo"
 	"ryoku/oni/wire"
@@ -144,7 +147,7 @@ func TestSavedActions(t *testing.T) {
 	}
 	s.await("the menu lists it", func() bool { return s.shows("Edit Fix my tone") })
 
-	// pin it, then change its title: the pin follows
+	// pin it, then change it: it keeps its id, so the pin stays
 	s.use("Pin Fix my tone for text you can change", semantic.Button)
 	s.await("it is pinned", func() bool { return slices.Contains(s.settings().PinsWrite, saved.ID) })
 	s.use("Edit Fix my tone", semantic.Button)
@@ -152,15 +155,14 @@ func TestSavedActions(t *testing.T) {
 	s.press(key.NameTab, 0)
 	s.typeText(" kindly")
 	s.click("Save action", semantic.Button)
-	s.await("the old action is gone and a new one stands", func() bool {
+	s.await("the action changed in place", func() bool {
 		list := s.daemon.HelperSaved()
-		return len(list) == 2 && list[1].ID != saved.ID
+		return len(list) == 2 && list[1].ID == saved.ID && strings.Contains(list[1].Prompt, "kindly")
 	})
-	renamed := s.daemon.HelperSaved()[1]
-	s.await("the pin moved", func() bool { return slices.Contains(s.settings().PinsWrite, renamed.ID) })
-	if slices.Contains(s.settings().PinsWrite, saved.ID) {
-		t.Fatal("the old pin stayed")
+	if !slices.Contains(s.settings().PinsWrite, saved.ID) {
+		t.Fatal("the pin came off a changed action")
 	}
+	renamed := s.daemon.HelperSaved()[1]
 
 	s.use("Remove Fix my tone", semantic.Button)
 	s.await("the action is removed", func() bool { return len(s.daemon.HelperSaved()) == 1 })
@@ -210,6 +212,8 @@ func TestSitesAndApps(t *testing.T) {
 // Kept excerpts are listed with where they came from, and removed.
 func TestExcerpts(t *testing.T) {
 	s := newStage(t, stageOptions{size: image.Pt(1000, 3300)})
+	s.page.Route("excerpts")
+	s.settle()
 	s.want("Piper runs only while it reads.")
 	s.want("docs.example.org")
 	s.daemon.KeepExcerpt("A third thing worth keeping.", wire.HelperSource{App: "org.kde.kate", Title: "todo.md"})
@@ -220,37 +224,109 @@ func TestExcerpts(t *testing.T) {
 	s.await("the page forgot it", func() bool { return !s.shows("A third thing worth keeping.") })
 }
 
-// The browsers list says how each stands; Install runs the host verb and
-// reads again; a browser that cannot take it by itself shows the way by hand.
-func TestBrowsers(t *testing.T) {
-	s := newStage(t, stageOptions{})
+// Every listed browser says where it stands, why and what to do next,
+// and none is said to be missing.
+func TestBrowsersSayWhereTheyStand(t *testing.T) {
+	s := newStage(t, stageOptions{size: image.Pt(1180, 3000)})
+	s.page.Route("browsers")
+	s.settle()
 	s.want("Connected")
-	s.want("Not added yet")
-	s.want("Not found on this machine")
+	s.want("Ready to add")
+	s.want("Add by hand")
+	s.want("only takes add-ons signed by Mozilla")
+	s.want("Load Temporary Add-on")
+	s.want("Press Install, then restart Brave.")
 	s.want("/usr/share/ryoku/browser/firefox")
-	s.want("about:debugging")
-
-	s.code, s.said = exitByHand, ""
-	s.use("Install", semantic.Button)
-	s.await("the installer ran", func() bool { return len(s.ran) == 1 })
-	if want := []string{"ryoku-host", "oni-helper", "install", "firefox"}; !slices.Equal(s.ran[0], want) {
-		t.Fatalf("the installer ran %v", s.ran[0])
+	if s.shows("Not found") || s.shows("not found") {
+		t.Fatalf("a browser on this computer is said to be missing: %s", s.names())
 	}
-	s.await("the page says to add it by hand", func() bool { return s.shows("cannot take the extension by itself") })
 
-	s.code, s.said = 0, ""
+	// a browser the extension is set up for but not loaded in asks for a restart and offers Repair
 	s.daemon.SetHelper(func(_ *wire.HelperSettings, browsers *[]wire.HelperBrowser, _, _ *bool) {
-		(*browsers)[1].Connected, (*browsers)[1].Manual = true, ""
+		b := &(*browsers)[0]
+		b.Connected, b.State = false, wire.HelperBrowserInstalled
+		b.Reason, b.Next = "The extension is set up for Chromium, but Chromium has not loaded it yet.", "Restart Chromium; Ryoku Oni Helper then appears under Extensions."
 	})
 	s.later(6 * time.Second)
-	s.await("both are connected", func() bool { return !s.shows("Not added yet") && !s.shows("about:debugging") })
+	s.await("Chromium waits for a restart", func() bool { return s.shows("Waiting for the browser") })
+	s.want("Restart Chromium; Ryoku Oni Helper then appears under Extensions.")
+	s.click("Repair", semantic.Button)
+	s.await("the installer ran", func() bool { return len(s.ran) == 1 })
+	if want := []string{"ryoku-host", "oni-helper", "install", "chromium"}; !slices.Equal(s.ran[0], want) {
+		t.Fatalf("Repair ran %v", s.ran[0])
+	}
+}
+
+// A daemon that does not say the state yet is read from the older fields,
+// and a browser it lists is never "not found".
+func TestBrowserStateFromOlderFields(t *testing.T) {
+	for _, c := range []struct {
+		b    wire.HelperBrowser
+		want string
+	}{
+		{wire.HelperBrowser{ID: "chromium", Installed: true, Connected: true}, wire.HelperBrowserConnected},
+		{wire.HelperBrowser{ID: "chromium", Installed: true}, wire.HelperBrowserInstalled},
+		{wire.HelperBrowser{ID: "firefox", Manual: "/usr/share/ryoku/browser/firefox"}, wire.HelperBrowserManual},
+		{wire.HelperBrowser{ID: "zen", Manual: "/usr/share/ryoku/browser/firefox"}, wire.HelperBrowserManual},
+		{wire.HelperBrowser{ID: "brave", Manual: "/usr/share/ryoku/browser/chromium"}, wire.HelperBrowserAvailable},
+		{wire.HelperBrowser{ID: "zen", State: wire.HelperBrowserAvailable}, wire.HelperBrowserAvailable},
+	} {
+		if got := stateOf(c.b); got != c.want {
+			t.Errorf("stateOf(%+v) = %q, want %q", c.b, got, c.want)
+		}
+	}
+}
+
+// Install shows that it runs, then says how it went in the installer's
+// own words.
+func TestBrowserInstallShowsProgressAndResult(t *testing.T) {
+	s := newStage(t, stageOptions{size: image.Pt(1180, 3000)})
+	release := make(chan struct{})
+	var ran []string
+	s.page.browsers.run = func(argv []string) (int, string) {
+		ran = argv
+		<-release
+		return 0, "Brave: Restart Brave; Ryoku Oni Helper then appears under Extensions."
+	}
+	s.page.Route("browsers")
+	s.settle()
+	s.click("Install", semantic.Button)
+	s.await("the page says it is adding", func() bool { return s.shows("Adding the extension to Brave") })
+	close(release)
+	s.await("the result shows", func() bool { return s.shows("Brave: Restart Brave; Ryoku Oni Helper then appears under Extensions.") })
+	if s.shows("Adding the extension to Brave") {
+		t.Fatal("the progress stayed after the run ended")
+	}
+	if want := []string{"ryoku-host", "oni-helper", "install", "brave"}; !slices.Equal(ran, want) {
+		t.Fatalf("Install ran %v", ran)
+	}
+}
+
+// Prepare on a browser that takes the add-on only by hand is expected to
+// end with the installer's steps, said as such.
+func TestBrowserPrepare(t *testing.T) {
+	s := newStage(t, stageOptions{size: image.Pt(1180, 3000)})
+	s.code, s.said = exitByHand, "Firefox: This Firefox only takes signed add-ons. Load it in about:debugging."
+	s.page.Route("browsers")
+	s.settle()
+	s.clickFirst("Prepare", semantic.Button)
+	s.await("the installer ran", func() bool { return len(s.ran) == 1 })
+	if want := []string{"ryoku-host", "oni-helper", "install", "firefox"}; !slices.Equal(s.ran[0], want) {
+		t.Fatalf("Prepare ran %v", s.ran[0])
+	}
+	s.await("the steps show", func() bool { return s.shows("Firefox: This Firefox only takes signed add-ons.") })
+	if text, tone := resultWords(verbPrepare, "Firefox", exitByHand, ""); text == "" || tone == palette.Failed {
+		t.Fatalf("a prepared browser reads as a failure: %q %v", text, tone)
+	}
 }
 
 // A failed install says what the program said.
 func TestBrowserInstallFails(t *testing.T) {
-	s := newStage(t, stageOptions{})
-	s.code, s.said = 1, "polkit refused the policy file"
-	s.use("Install", semantic.Button)
+	s := newStage(t, stageOptions{size: image.Pt(1180, 3000)})
+	s.code, s.said = 1, "ryoku-host: polkit refused the policy file"
+	s.page.Route("browsers")
+	s.settle()
+	s.click("Install", semantic.Button)
 	s.await("the sentence shows", func() bool { return s.shows("polkit refused the policy file") })
 }
 

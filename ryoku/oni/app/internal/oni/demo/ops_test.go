@@ -587,6 +587,12 @@ func TestEveryAdminAndKuraAdminOpIsAnswered(t *testing.T) {
 		wire.OpHelperActionSave: func(t *testing.T, c *client.Conn) error {
 			return run(c, wire.OpHelperActionSave, wire.HelperActionSaveArgs{Title: "Gist", Prompt: "Give the gist.", Mode: wire.HelperModeRead})
 		},
+		wire.OpHelperPromptSet: func(t *testing.T, c *client.Conn) error {
+			return run(c, wire.OpHelperPromptSet, wire.HelperPromptSetArgs{ID: wire.HelperActionExplain, Prompt: "Explain it plainly. {{content}}"})
+		},
+		wire.OpHelperPromptReset: func(t *testing.T, c *client.Conn) error {
+			return run(c, wire.OpHelperPromptReset, wire.HelperPromptResetArgs{ID: wire.HelperActionExplain})
+		},
 		wire.OpHelperActionRemove: func(t *testing.T, c *client.Conn) error {
 			return run(c, wire.OpHelperActionRemove, wire.IDArgs{ID: "saved-1"})
 		},

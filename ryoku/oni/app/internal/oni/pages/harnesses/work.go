@@ -27,7 +27,7 @@ var sections = []string{"connection", "model", "chats", "shield", "gate", "test"
 // workPane is the selected harness: its name and marks in words, then one
 // section for each thing the reader can do with it.
 type workPane struct {
-	list layout.List
+	list widgets.List
 	rail kit.ScrollRail
 	// rise brings the pane in when another harness is shown
 	rise   anim.Rise
@@ -116,7 +116,7 @@ func (p *Page) layoutWork(gtx layout.Context, env *pages.Env, narrow bool) layou
 	})
 	move.Pop()
 	fade.Pop()
-	w.rail.Layout(gtx, th, &w.list, len(parts))
+	w.rail.Layout(gtx, th, &w.list.List, len(parts))
 	return layout.Dimensions{Size: size}
 }
 

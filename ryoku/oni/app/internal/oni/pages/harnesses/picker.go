@@ -17,6 +17,7 @@ import (
 	"github.com/ryoku-dev/ryoku/docs/lithic/library/go/theme"
 
 	"ryoku/oni/app/internal/oni/pages"
+	"ryoku/oni/app/internal/oni/widgets"
 	"ryoku/oni/wire"
 )
 
@@ -46,7 +47,7 @@ type picker struct {
 	harness string
 	opening bool
 
-	list   layout.List
+	list   widgets.List
 	rail   kit.ScrollRail
 	rows   []pickRow
 	states map[string]*pickState
@@ -246,7 +247,7 @@ func (p *Page) layoutPickerRows(gtx layout.Context, th *theme.Theme, h wire.Harn
 		gtx.Constraints = layout.Exact(image.Pt(size.X-gtx.Dp(th.Sp.S3), gtx.Dp(48)))
 		return k.layoutOption(gtx, th, row.option, index == k.cursor, row.option.ID == h.Model)
 	})
-	k.rail.Layout(gtx, th, &k.list, len(k.rows))
+	k.rail.Layout(gtx, th, &k.list.List, len(k.rows))
 }
 
 func (k *picker) layoutOption(gtx layout.Context, th *theme.Theme, option wire.ModelOption, under, current bool) layout.Dimensions {

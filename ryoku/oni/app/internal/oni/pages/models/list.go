@@ -14,6 +14,8 @@ import (
 	"github.com/ryoku-dev/ryoku/docs/lithic/library/go/kit"
 	"github.com/ryoku-dev/ryoku/docs/lithic/library/go/palette"
 	"github.com/ryoku-dev/ryoku/docs/lithic/library/go/theme"
+
+	"ryoku/oni/app/internal/oni/widgets"
 )
 
 // rowGap is the space between two rows of a list pane, in dp.
@@ -30,7 +32,7 @@ type rowState struct {
 // one selection wash that travels between them. Every row is a Tab stop;
 // from a row the arrows, Home and End move the choice and the focus.
 type rowList struct {
-	list layout.List
+	list widgets.List
 	rail kit.ScrollRail
 	rows []rowState
 
@@ -250,7 +252,7 @@ func (l *rowList) Layout(gtx layout.Context, th *theme.Theme, count, selected in
 		l.washReady = false
 	}
 	rows.Add(gtx.Ops)
-	l.rail.Layout(gtx, th, &l.list, count)
+	l.rail.Layout(gtx, th, &l.list.List, count)
 	return layout.Dimensions{Size: size}
 }
 
@@ -270,7 +272,7 @@ func ease(gtx layout.Context, th *theme.Theme, tween *anim.Tween, on bool) float
 // scroller is a work pane's scrolling column: its parts one under another
 // with the kit's scroll rail at the edge.
 type scroller struct {
-	list layout.List
+	list widgets.List
 	rail kit.ScrollRail
 }
 
@@ -289,7 +291,7 @@ func (s *scroller) Layout(gtx layout.Context, th *theme.Theme, gap unit.Dp, part
 		}
 		return layout.Dimensions{Size: image.Pt(size.X, dims.Size.Y+foot)}
 	})
-	s.rail.Layout(gtx, th, &s.list, len(parts))
+	s.rail.Layout(gtx, th, &s.list.List, len(parts))
 	return layout.Dimensions{Size: size}
 }
 

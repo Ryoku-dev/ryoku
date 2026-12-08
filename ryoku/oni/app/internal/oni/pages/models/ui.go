@@ -20,10 +20,10 @@ import (
 
 	"github.com/ryoku-dev/ryoku/docs/lithic/library/go/anim"
 	"github.com/ryoku-dev/ryoku/docs/lithic/library/go/kit"
-	"github.com/ryoku-dev/ryoku/docs/lithic/library/go/palette"
 	"github.com/ryoku-dev/ryoku/docs/lithic/library/go/theme"
 	"github.com/ryoku-dev/ryoku/docs/lithic/library/go/tokens"
 
+	"ryoku/oni/app/internal/oni/widgets"
 	"ryoku/oni/wire"
 )
 
@@ -88,16 +88,10 @@ func hair(gtx layout.Context, th *theme.Theme, bounds image.Rectangle) {
 // px is one device pixel or one dp, whichever is more.
 func px(gtx layout.Context) int { return max(1, gtx.Dp(1)) }
 
-// cardSurface paints the design's card. Where a design draws its card by
-// tone alone and that tone sits too close to the pane to be seen, as tonal
-// cards do on a muted wallpaper palette, a hairline keeps its edge.
+// cardSurface paints the design's raised card: a plane a step off the page,
+// so a card reads as one on the black of the dark palette too.
 func cardSurface(gtx layout.Context, th *theme.Theme, bounds image.Rectangle) {
-	cut := gtx.Dp(th.Cut.Mid)
-	kit.SlabSurface(gtx, th, bounds, cut, th.R.Slab)
-	planes := th.Planes()
-	if planes.CardStroke.A == 0 && palette.ContrastRatio(planes.Card, planes.Pane) < 1.2 {
-		kit.Stroke(gtx, th, bounds, cut, px(gtx), th.R.Guide())
-	}
+	widgets.Raised(gtx, th, bounds)
 }
 
 // card lays body out on the design's card with the kit's inset.

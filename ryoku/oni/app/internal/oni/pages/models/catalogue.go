@@ -124,7 +124,7 @@ type catalogueTab struct {
 	asking  bool
 	lock    lockBanner
 	retry   kit.Plaque
-	list    layout.List
+	list    widgets.List
 	rail    kit.ScrollRail
 
 	// sig names the search the rows on screen answer; want the one typed
@@ -462,7 +462,7 @@ func (t *catalogueTab) table(gtx layout.Context, env *pages.Env, d *data) layout
 			}
 			return t.row(gtx, th, env.Now(), cols, m, reason)
 		})
-		t.rail.Layout(gtx, th, &t.list, t.total)
+		t.rail.Layout(gtx, th, &t.list.List, t.total)
 		return layout.Dimensions{Size: gtx.Constraints.Max}
 	})
 	return layout.Dimensions{Size: size}

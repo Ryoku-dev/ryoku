@@ -41,7 +41,7 @@ func driverLabels() []string {
 type addDialog struct {
 	dialog  kit.Dialog
 	opening bool
-	list    layout.List
+	list    widgets.List
 
 	name, id, command kit.TextField
 	// derived is the id last written from the name; the id follows the

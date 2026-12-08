@@ -182,59 +182,98 @@ func (w *providerWork) Layout(gtx layout.Context, env *pages.Env, d *data, p wir
 	return dims
 }
 
+// header is the provider's hero card: its mark and name, where it is or
+// what sign-in it spends, the state it is in, and its switch, with the one
+// sentence that says what being off or refused means.
 func (w *providerWork) header(gtx layout.Context, env *pages.Env, d *data, p wire.Provider) layout.Dimensions {
 	th := env.Th
-	return column(gtx, th.Sp.S2,
-		func(gtx layout.Context) layout.Dimensions {
-			dims := spread(gtx, th,
-				func(gtx layout.Context) layout.Dimensions {
-					return column(gtx, 2,
-						func(gtx layout.Context) layout.Dimensions { return line(gtx, th, th.T.Sentence, th.R.Fg, p.Name) },
-						func(gtx layout.Context) layout.Dimensions { return line(gtx, th, mono(th, 11), th.R.Fg2, p.BaseURL) },
-					)
-				},
-				func(gtx layout.Context) layout.Dimensions {
-					// the label is the state the switch shows, never the opposite of it
-					w.toggle.Label = i18n.T("Off")
-					if w.toggle.Value {
-						w.toggle.Label = i18n.T("On")
-					}
-					return w.toggle.Layout(gtx, th)
-				},
-			)
-			if w.toggle.Changed() {
-				w.setEnabled(env, d, p, w.toggle.Value)
-			}
-			return dims
-		},
-		func(gtx layout.Context) layout.Dimensions { return problem(gtx, th, w.err) },
-		func(gtx layout.Context) layout.Dimensions {
-			if p.Refused != "" {
-				// Oni will not reach it, and says why in its own sentence
-				return wrap(gtx, th, th.T.Detail, th.R.Stone(palette.Attention), p.Refused)
-			}
-			note := p.Note
-			switch {
-			case p.Enabled:
-			case p.Kind == kindLocal && p.Note != "":
-				// the Gate's own sentence, such as why it will not trust what listens at the address
-			case p.Health == healthFound:
-				note = i18n.T("Oni found this server running on this machine. Nothing is sent to it until it is switched on.")
-			case p.Kind == kindLocal:
-				note = i18n.T("Oni found no server at this address. Start it, or change the address below.")
-			case needsKey(p):
-				note = i18n.T("Nothing is sent to it while it is off. Saving its key turns it on.")
-			case p.Keyless:
-				note = i18n.T("It needs no key, and nothing is sent to it while it is off.")
-			default:
-				note = i18n.T("Nothing is sent to it while it is off.")
-			}
-			if note == "" {
-				return layout.Dimensions{}
-			}
-			return wrap(gtx, th, th.T.Detail, th.R.Fg2, note)
-		},
-	)
+	word, tone := providerClaim(p, env.Now())
+	return widgets.RaisedInset(gtx, th, th.Sp.S4, func(gtx layout.Context) layout.Dimensions {
+		return column(gtx, th.Sp.S3,
+			func(gtx layout.Context) layout.Dimensions {
+				dims := spread(gtx, th,
+					func(gtx layout.Context) layout.Dimensions {
+						side := gtx.Dp(48)
+						providerMark(p).Layout(gtx, th, 48)
+						names := gtx
+						names.Constraints.Max.X = max(0, gtx.Constraints.Max.X-side-gtx.Dp(th.Sp.S3))
+						call, dims := rec(names, func(gtx layout.Context) layout.Dimensions {
+							return column(gtx, 2,
+								func(gtx layout.Context) layout.Dimensions { return line(gtx, th, th.T.Section, th.R.Fg, p.Name) },
+								func(gtx layout.Context) layout.Dimensions {
+									return line(gtx, th, th.T.Detail, th.R.Fg2, providerWhere(p))
+								},
+							)
+						})
+						height := max(side, dims.Size.Y)
+						at(gtx, image.Pt(side+gtx.Dp(th.Sp.S3), (height-dims.Size.Y)/2), call)
+						return layout.Dimensions{Size: image.Pt(side+gtx.Dp(th.Sp.S3)+dims.Size.X, height)}
+					},
+					func(gtx layout.Context) layout.Dimensions {
+						// the label is the state the switch shows, never the opposite of it
+						w.toggle.Label = i18n.T("Off")
+						if w.toggle.Value {
+							w.toggle.Label = i18n.T("On")
+						}
+						return w.toggle.Layout(gtx, th)
+					},
+				)
+				if w.toggle.Changed() {
+					w.setEnabled(env, d, p, w.toggle.Value)
+				}
+				return dims
+			},
+			func(gtx layout.Context) layout.Dimensions {
+				return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
+					layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+						return widgets.Status{Text: word, Tone: providerTone(p, tone)}.Layout(gtx, th)
+					}),
+					layout.Rigid(layout.Spacer{Width: th.Sp.S3}.Layout),
+					layout.Flexed(1, func(gtx layout.Context) layout.Dimensions {
+						return line(gtx, th, th.T.Caption, th.R.Fg2, providerFacts(p))
+					}),
+				)
+			},
+			func(gtx layout.Context) layout.Dimensions { return problem(gtx, th, w.err) },
+			func(gtx layout.Context) layout.Dimensions {
+				if p.Refused != "" {
+					// Oni will not reach it, and says why in its own sentence
+					return wrap(gtx, th, th.T.Detail, th.R.Stone(palette.Attention), p.Refused)
+				}
+				note := p.Note
+				switch {
+				case p.Kind == kindLogin:
+					// the Gate's own sentence on what the sign-in uses
+				case p.Enabled:
+				case p.Kind == kindLocal && p.Note != "":
+					// the Gate's own sentence, such as why it will not trust what listens at the address
+				case p.Health == healthFound:
+					note = i18n.T("Oni found this server running on this machine. Nothing is sent to it until it is switched on.")
+				case p.Kind == kindLocal:
+					note = i18n.T("Oni found no server at this address. Start it, or change the address below.")
+				case needsKey(p):
+					note = i18n.T("Nothing is sent to it while it is off. Saving its key turns it on.")
+				case p.Keyless:
+					note = i18n.T("It needs no key, and nothing is sent to it while it is off.")
+				default:
+					note = i18n.T("Nothing is sent to it while it is off.")
+				}
+				if note == "" {
+					return layout.Dimensions{}
+				}
+				return wrap(gtx, th, th.T.Detail, th.R.Fg2, note)
+			},
+		)
+	})
+}
+
+// providerWhere is the line under a provider's name: the address it is
+// reached at, or the sign-in it spends.
+func providerWhere(p wire.Provider) string {
+	if p.Kind == kindLogin {
+		return i18n.Tf("%s · no key in Kura", loginPlan(p))
+	}
+	return p.BaseURL
 }
 
 func (w *providerWork) setEnabled(env *pages.Env, d *data, p wire.Provider, on bool) {
@@ -256,11 +295,15 @@ func (w *providerWork) setEnabled(env *pages.Env, d *data, p wire.Provider, on b
 }
 
 func (w *providerWork) askRemove(env *pages.Env, d *data, p wire.Provider) {
+	body, action := i18n.T("Oni forgets its address and stops offering its models. Its key stays in Kura until you remove it there."), i18n.T("Remove provider")
+	if p.Kind == kindLogin {
+		body, action = i18n.T("Oni stops offering its models. The harness stays signed in; you can add it again at any time."), i18n.T("Remove sign-in")
+	}
 	env.Confirm(pages.Confirm{
 		From:   w.removeAct.Anchor(),
 		Title:  i18n.Tf("Remove %s?", p.Name),
-		Body:   i18n.T("Oni forgets its address and stops offering its models. Its key stays in Kura until you remove it there."),
-		Action: i18n.T("Remove provider"), Danger: true,
+		Body:   body,
+		Action: action, Danger: true,
 		Do: func() {
 			w.removing, w.err = true, ""
 			env.Conn.GateProviderRemove(p.ID, func(err error) {
@@ -466,17 +509,18 @@ func (w *providerWork) details(gtx layout.Context, th *theme.Theme, p wire.Provi
 	case p.Auth == "cloudflare":
 		sends = i18n.T("Cloudflare account and token")
 	}
-	tier := map[string]string{
-		"free": i18n.T("Free"), "credits": i18n.T("Credits"), "paid": i18n.T("Paid"), "local": i18n.T("On this machine"),
-	}[p.Tier]
-	if tier == "" {
-		tier = p.Tier
-	}
 	facts := []widgets.Fact{
-		{Label: i18n.T("Speaks"), Value: protocolName(p.Protocol)},
-		{Label: i18n.T("Tier"), Value: tier},
+		{Label: i18n.T("Request format"), Value: protocolName(p.Protocol)},
+		{Label: i18n.T("Price"), Value: tierWord(p.Tier)},
 		{Label: i18n.T("Models"), Value: count(int64(p.Models)), Mono: true},
-		{Label: i18n.T("Key goes as"), Value: sends},
+		{Label: i18n.T("Key is sent as"), Value: sends},
+	}
+	if p.Kind == kindLogin {
+		facts = []widgets.Fact{
+			{Label: i18n.T("Signs in with"), Value: loginPlan(p)},
+			{Label: i18n.T("Key in Kura"), Value: i18n.T("None: the harness keeps its own sign-in")},
+			{Label: i18n.T("Models"), Value: count(int64(p.Models)), Mono: true},
+		}
 	}
 	if len(p.ExtraHeaders) > 0 {
 		names := make([]string, 0, len(p.ExtraHeaders))
@@ -489,13 +533,19 @@ func (w *providerWork) details(gtx layout.Context, th *theme.Theme, p wire.Provi
 	return column(gtx, th.Sp.S3,
 		widgets.Facts(th, facts),
 		func(gtx layout.Context) layout.Dimensions {
-			if p.Tier != "paid" {
-				return layout.Dimensions{}
+			switch {
+			case p.Kind == kindLogin:
+				return wrap(gtx, th, th.T.Caption, th.R.Fg2, i18n.T("Auto uses its models once you mark them as favourites or give them a setting, or when a route or a client names them."))
+			case p.Tier == "paid":
+				return wrap(gtx, th, th.T.Caption, th.R.Fg2, i18n.T("Oni uses a paid model only when a route or a client names it."))
 			}
-			return wrap(gtx, th, th.T.Caption, th.R.Fg2, i18n.T("Oni uses a paid model only when a route or a client names it."))
+			return layout.Dimensions{}
 		},
 		func(gtx layout.Context) layout.Dimensions {
 			switch p.Kind {
+			case kindLogin:
+				w.removeAct.Kind, w.removeAct.Small, w.removeAct.Icon, w.removeAct.Label, w.removeAct.Busy = kit.PlaqueDangerLine, true, iconDelete, i18n.T("Remove sign-in"), w.removing
+				return w.removeAct.Layout(gtx, th)
 			case kindCustom:
 				w.editAct.Kind, w.editAct.Small, w.editAct.Icon, w.editAct.Label = kit.PlaqueTonal, true, iconEdit, i18n.T("Edit provider")
 				w.removeAct.Kind, w.removeAct.Small, w.removeAct.Icon, w.removeAct.Label, w.removeAct.Busy = kit.PlaqueDangerLine, true, iconDelete, i18n.T("Remove provider"), w.removing

@@ -68,6 +68,9 @@ const (
 	OpGateRequests = "gate.requests"
 	// OpGateTest sends a short prompt to a model through the Gate and streams the answer.
 	OpGateTest = "gate.test"
+	// OpGateLogins returns the harness sign-ins that can be added as
+	// providers, whether each is ready and whether it is added.
+	OpGateLogins = "gate.logins"
 )
 
 // GateStatus is the Gate in full.
@@ -116,22 +119,40 @@ const (
 	ProviderCustom = "custom"
 	// ProviderLocal is a llama.cpp server the person listed.
 	ProviderLocal = "local"
+	// ProviderLogin is a harness's own sign-in: Oni runs the harness over
+	// ACP and it answers with its own login. No key goes to Kura.
+	ProviderLogin = "login"
+)
+
+// Harness sign-ins a login provider can use; each is also its id.
+const (
+	// LoginCodex is Codex's ChatGPT sign-in, through codex-acp.
+	LoginCodex = "codex"
+	// LoginClaude is Claude Code's Claude sign-in, through claude-agent-acp.
+	LoginClaude = "claude"
 )
 
 // Provider is one model provider: an endpoint the person added (Kind
-// custom) or a llama.cpp server they listed (Kind local).
+// custom), a llama.cpp server they listed (Kind local) or a harness's own
+// sign-in (Kind login, Login codex or claude). Name is the name to show.
 //
 // The form of a custom provider: Name, BaseURL, Protocol (chat, anthropic
 // or responses), Auth (bearer, none, header:<Name> or cloudflare), Key (the
 // Kura item holding the key), Tier (free, credits or paid; left empty it is
 // free for an address on this computer or a private network and paid
 // otherwise, and a paid model is only reached when named), AllowPrivate
-// and ExtraHeaders. Per-model class and tools settings are saved with
+// and ExtraHeaders. A login provider needs only Kind and Login; its id is
+// its Login. Per-model class, tools and vision settings are saved with
 // gate.model.set and shown in Settings.
+//
+// Health is one word: ok, off, found, stopped, locked, no key, unbound,
+// resting, and for a login provider signed out or not installed, with
+// Refused saying what to do.
 type Provider struct {
 	ID       string `json:"id"`
 	Name     string `json:"name"`
 	Kind     string `json:"kind"`
+	Login    string `json:"login,omitempty"`
 	Tier     string `json:"tier"`
 	BaseURL  string `json:"baseUrl"`
 	Protocol string `json:"protocol"`
@@ -196,10 +217,12 @@ type GateProviderPutArgs struct {
 }
 
 // ModelSetting is the person's choice for one model: Class light,
-// standard or strong, Tools yes or no; empty leaves it to what Oni learns.
+// standard or strong, Tools and Vision yes or no; empty leaves it to what
+// Oni learns.
 type ModelSetting struct {
-	Class string `json:"class,omitempty"`
-	Tools string `json:"tools,omitempty"`
+	Class  string `json:"class,omitempty"`
+	Tools  string `json:"tools,omitempty"`
+	Vision string `json:"vision,omitempty"`
 }
 
 // Model classes.
@@ -217,33 +240,42 @@ const (
 // default. ToolsKnown says whether anything said if it calls tools;
 // ToolsBy says what: setting, test, listing or server. ToolsTested is when
 // a tools test that still stands ran (unix ms), 0 for none.
+//
+// DisplayName is the model as a person reads it: its listing's name, else
+// its id tidied; ProviderName is its provider's. Vision says it reads
+// pictures; VisionBy says what said so: setting, listing, server or name
+// (a known family of models that read pictures), empty when nothing did.
 type Model struct {
-	ID          string `json:"id"`
-	Provider    string `json:"provider"`
-	Name        string `json:"name"`
-	Tier        string `json:"tier"`
-	Params      string `json:"params"`
-	Reason      string `json:"reason"`
-	Context     int    `json:"context"`
-	Class       string `json:"class"`
-	ClassBy     string `json:"classBy"`
-	Tools       bool   `json:"tools"`
-	ToolsKnown  bool   `json:"toolsKnown"`
-	ToolsBy     string `json:"toolsBy"`
-	ToolsTested int64  `json:"toolsTested,omitempty"`
-	Vision      bool   `json:"vision"`
-	Reasoning   bool   `json:"reasoning"`
-	Local       bool   `json:"local"`
-	Favourite   bool   `json:"favourite"`
-	Available   bool   `json:"available"`
+	ID           string `json:"id"`
+	Provider     string `json:"provider"`
+	Name         string `json:"name"`
+	DisplayName  string `json:"displayName"`
+	ProviderName string `json:"providerName"`
+	Tier         string `json:"tier"`
+	Params       string `json:"params"`
+	Reason       string `json:"reason"`
+	Context      int    `json:"context"`
+	Class        string `json:"class"`
+	ClassBy      string `json:"classBy"`
+	Tools        bool   `json:"tools"`
+	ToolsKnown   bool   `json:"toolsKnown"`
+	ToolsBy      string `json:"toolsBy"`
+	ToolsTested  int64  `json:"toolsTested,omitempty"`
+	Vision       bool   `json:"vision"`
+	VisionBy     string `json:"visionBy"`
+	Reasoning    bool   `json:"reasoning"`
+	Local        bool   `json:"local"`
+	Favourite    bool   `json:"favourite"`
+	Available    bool   `json:"available"`
 }
 
 // GateModelSetArgs saves the settings of one provider/model; empty fields
 // clear them.
 type GateModelSetArgs struct {
-	ID    string `json:"id"`
-	Class string `json:"class"`
-	Tools string `json:"tools"`
+	ID     string `json:"id"`
+	Class  string `json:"class"`
+	Tools  string `json:"tools"`
+	Vision string `json:"vision"`
 }
 
 // GateModelTestToolsArgs names the provider/model to test.
@@ -388,27 +420,30 @@ type GateUsageResult struct {
 
 // RequestRow is one request the Gate answered; it never holds prompt text.
 type RequestRow struct {
-	ID          string `json:"id"`
-	Time        int64  `json:"time"`
-	Client      string `json:"client"`
-	Harness     string `json:"harness"`
-	Protocol    string `json:"protocol"`
-	Requested   string `json:"requested"`
-	Provider    string `json:"provider"`
-	Model       string `json:"model"`
-	Reason      string `json:"reason"`
-	Error       string `json:"error"`
-	Attempts    int    `json:"attempts"`
-	Status      int    `json:"status"`
-	Input       int    `json:"input"`
-	Output      int    `json:"output"`
-	CacheRead   int    `json:"cacheRead"`
-	CacheWrite  int    `json:"cacheWrite"`
-	Saved       int    `json:"saved"`
-	TTFBMs      int    `json:"ttfbMs"`
-	DurationMs  int    `json:"durationMs"`
-	Stream      bool   `json:"stream"`
-	Passthrough bool   `json:"passthrough"`
+	ID        string `json:"id"`
+	Time      int64  `json:"time"`
+	Client    string `json:"client"`
+	Harness   string `json:"harness"`
+	Protocol  string `json:"protocol"`
+	Requested string `json:"requested"`
+	Provider  string `json:"provider"`
+	Model     string `json:"model"`
+	// ProviderName and ModelName are the names to show.
+	ProviderName string `json:"providerName"`
+	ModelName    string `json:"modelName"`
+	Reason       string `json:"reason"`
+	Error        string `json:"error"`
+	Attempts     int    `json:"attempts"`
+	Status       int    `json:"status"`
+	Input        int    `json:"input"`
+	Output       int    `json:"output"`
+	CacheRead    int    `json:"cacheRead"`
+	CacheWrite   int    `json:"cacheWrite"`
+	Saved        int    `json:"saved"`
+	TTFBMs       int    `json:"ttfbMs"`
+	DurationMs   int    `json:"durationMs"`
+	Stream       bool   `json:"stream"`
+	Passthrough  bool   `json:"passthrough"`
 }
 
 // GateRequestsArgs pages the request rows backwards from Before.
@@ -433,10 +468,13 @@ type GateTestResult struct {
 	Text     string `json:"text"`
 	Provider string `json:"provider"`
 	Model    string `json:"model"`
-	Error    string `json:"error"`
-	Ms       int    `json:"ms"`
-	Input    int    `json:"input"`
-	Output   int    `json:"output"`
+	// ProviderName and ModelName are the names to show.
+	ProviderName string `json:"providerName"`
+	ModelName    string `json:"modelName"`
+	Error        string `json:"error"`
+	Ms           int    `json:"ms"`
+	Input        int    `json:"input"`
+	Output       int    `json:"output"`
 }
 
 // Decider kinds.
@@ -567,4 +605,22 @@ type GateLocalPutArgs struct {
 // GateLocalDownloadArgs names the preset to download.
 type GateLocalDownloadArgs struct {
 	Preset string `json:"preset"`
+}
+
+// GateLogin is a harness sign-in that can be added as a provider. Name is
+// the choice as a person reads it, Hint one plain line on what it uses.
+// Ready says the harness and its ACP program are installed and signed in;
+// Why says what to do when not. Added says it is a provider now.
+type GateLogin struct {
+	ID    string `json:"id"`
+	Name  string `json:"name"`
+	Hint  string `json:"hint"`
+	Ready bool   `json:"ready"`
+	Why   string `json:"why,omitempty"`
+	Added bool   `json:"added"`
+}
+
+// GateLoginsResult is every harness sign-in Oni can use.
+type GateLoginsResult struct {
+	Logins []GateLogin `json:"logins"`
 }

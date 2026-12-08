@@ -94,7 +94,7 @@ const Lane unit.Dp = 6
 // and size as the bare list. A list clips what it holds, and a focus ring
 // stands outside its control: without the lane the ring of anything at the
 // list's left edge would be cut off.
-func Laned(gtx layout.Context, list *layout.List, count int, item layout.ListElement) layout.Dimensions {
+func Laned(gtx layout.Context, list *List, count int, item layout.ListElement) layout.Dimensions {
 	lane := gtx.Dp(Lane)
 	shift := op.Offset(image.Pt(-lane, 0)).Push(gtx.Ops)
 	gtx.Constraints.Max.X += lane
@@ -127,7 +127,7 @@ type Sheet struct {
 	// Max is the column's greatest width; zero means Column's own.
 	Max unit.Dp
 
-	list layout.List
+	list List
 	rail kit.ScrollRail
 }
 
@@ -150,6 +150,6 @@ func (s *Sheet) Layout(gtx layout.Context, th *theme.Theme, parts ...layout.Widg
 		}
 		return layout.Dimensions{Size: image.Pt(size.X, y+foot)}
 	})
-	s.rail.Layout(gtx, th, &s.list, 1)
+	s.rail.Layout(gtx, th, &s.list.List, 1)
 	return layout.Dimensions{Size: size}
 }

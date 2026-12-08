@@ -67,9 +67,7 @@ func TestTheAddFormSaysWhatItNeedsAndSendsOnlyWhenFilled(t *testing.T) {
 		t.Fatalf("the endpoint was saved as %+v", p)
 	}
 
-	s.page.Route("providers/add")
-	s.settle()
-	f.kind.Selected = addServer
+	s.page.Route("providers/add/llama")
 	s.settle()
 	add("Add server", "Type the server's address, such as http://127.0.0.1:9931/v1.")
 	f.address.SetText("http://127.0.0.1:8081/v1")

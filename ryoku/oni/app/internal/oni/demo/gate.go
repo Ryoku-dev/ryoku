@@ -38,6 +38,8 @@ type gateState struct {
 	decider deciderState
 	// failing holds the sentence an op answers with instead of running.
 	failing map[string]string
+	// signedIn holds the harness sign-ins made ready since the demo started.
+	signedIn map[string]bool
 }
 
 const (
@@ -72,10 +74,11 @@ func (d *Daemon) seedGate() {
 	now := d.now()
 	d.gate = gateState{
 		on: true, port: 4102, savers: wire.SaversSafe, stickyMinutes: 30,
-		stopped: map[string]bool{localDesk: true},
-		rests:   map[string]string{groqID: "rate limit"},
-		failing: map[string]string{},
-		refused: map[string]string{},
+		stopped:  map[string]bool{localDesk: true},
+		rests:    map[string]string{groqID: "rate limit"},
+		failing:  map[string]string{},
+		refused:  map[string]string{},
+		signedIn: map[string]bool{},
 		tested: map[string]wire.GateToolsTestResult{
 			openRouter + "/moonshotai/kimi-k2": {ID: openRouter + "/moonshotai/kimi-k2", Tested: true, Tools: true, Ms: 1180, At: ms(now.Add(-2 * time.Hour))},
 		},
@@ -83,6 +86,10 @@ func (d *Daemon) seedGate() {
 	d.gate.decider = seedDecider()
 	d.gate.providers = seedProviders(now)
 	d.gate.models = seedModels(d.gate.providers)
+	// Codex's sign-in was added as a provider; Claude's waits to be signed in
+	if _, err := d.addLogin(wire.LoginCodex); err != nil {
+		panic(err)
+	}
 	d.gate.routes = []wire.Route{
 		{ID: "auto", Name: "Auto", Builtin: true, Targets: []string{}},
 		{ID: "fast", Name: "Fast", Builtin: true, Targets: []string{cerebrasID + "/llama3.1-8b", groqID + "/llama-3.1-8b-instant", localMain + "/gemma-3-4b-it-q4_0"}},
@@ -359,6 +366,14 @@ func (d *Daemon) modelView(m wire.Model) wire.Model {
 		setting = p.Settings[strings.TrimPrefix(m.ID, m.Provider+"/")]
 	}
 	m.Class, m.ClassBy = classOf(m, setting.Class)
+	m.Vision, m.VisionBy = visionOf(m, m.Vision, setting.Vision, m.Local)
+	m.DisplayName = m.Name
+	if m.DisplayName == "" {
+		m.DisplayName = prettyName(strings.TrimPrefix(m.ID, m.Provider+"/"))
+	}
+	if p != nil {
+		m.ProviderName = p.Name
+	}
 	if test, ok := d.gate.tested[m.ID]; ok && test.Tested {
 		// a test is read for a model whose listing says nothing
 		m.ToolsTested = test.At
@@ -575,6 +590,13 @@ func init() {
 		// a key named anew turns its provider on: naming the key is choosing it
 		newKey := false
 		switch {
+		case id == "" && in.Kind == wire.ProviderLogin:
+			added, err := d.addLogin(in.Login)
+			if err != nil {
+				return nil, err
+			}
+			d.publish(wire.TopicGate, wire.TopicStatus)
+			return d.providerView(*added), nil
 		case id == "":
 			made := wire.Provider{Kind: wire.ProviderCustom}
 			if err := customFields(&made, in); err != nil {
@@ -682,10 +704,12 @@ func init() {
 			if a.Provider != "" && stored.Provider != a.Provider {
 				continue
 			}
-			if query != "" && !strings.Contains(strings.ToLower(stored.ID), query) && !strings.Contains(strings.ToLower(stored.Name), query) {
+			m := c.d.modelView(stored)
+			if query != "" && !slices.ContainsFunc([]string{m.ID, m.Name, m.DisplayName, m.ProviderName}, func(field string) bool {
+				return strings.Contains(strings.ToLower(field), query)
+			}) {
 				continue
 			}
-			m := c.d.modelView(stored)
 			if !hasAbilities(m, a.Abilities) {
 				continue
 			}

@@ -1,7 +1,8 @@
 // Package helper is the page of Oni Helper: the small window that acts on
 // selected text. It holds the switch, the model that answers, the voice that
 // reads aloud, the browsers the extension is added to, the actions and what
-// is pinned of them, the places it stays away from and the excerpts kept.
+// is pinned of them, the person's own rules and prompts, the places it stays
+// away from and the excerpts kept.
 package helper
 
 import (
@@ -29,7 +30,7 @@ var icon = kit.Icon(symbols.AutoFixHigh)
 type Page struct {
 	d data
 
-	list layout.List
+	list widgets.List
 	rail kit.ScrollRail
 	// goTo is a section a route asked to show first.
 	goTo string
@@ -47,6 +48,7 @@ type Page struct {
 	speech   speech
 	browsers browsers
 	actions  actions
+	prompts  prompts
 	sites    sites
 	excerpts excerpts
 }
@@ -68,11 +70,12 @@ func (p *Page) Leave() {
 	p.unfollow()
 	p.models.chooser.dialog.Open = false
 	p.actions.editor.dialog.Open = false
+	p.prompts.editor.dialog.Open = false
 	p.speech.key.close()
 }
 
 // Route opens a place inside the page: "model" asks for the model of quick
-// actions, "read", "browsers", "actions", "sites" and "excerpts" show that
+// actions, "read", "browsers", "actions", "prompts", "sites" and "excerpts" show that
 // section first.
 func (p *Page) Route(sub string) {
 	p.goTo = strings.Trim(sub, "/")
@@ -85,6 +88,7 @@ const (
 	secRead     = "read"
 	secBrowsers = "browsers"
 	secActions  = "actions"
+	secPrompts  = "prompts"
 	secSites    = "sites"
 	secExcerpts = "excerpts"
 )
@@ -123,6 +127,7 @@ func (p *Page) Layout(gtx layout.Context, env *pages.Env) layout.Dimensions {
 			part{secRead, func(gtx layout.Context) layout.Dimensions { return p.layoutRead(gtx, env) }},
 			part{secBrowsers, func(gtx layout.Context) layout.Dimensions { return p.layoutBrowsers(gtx, env) }},
 			part{secActions, func(gtx layout.Context) layout.Dimensions { return p.layoutActions(gtx, env) }},
+			part{secPrompts, func(gtx layout.Context) layout.Dimensions { return p.layoutPrompts(gtx, env) }},
 			part{secSites, func(gtx layout.Context) layout.Dimensions { return p.layoutSites(gtx, env) }},
 		)
 	}
@@ -131,6 +136,7 @@ func (p *Page) Layout(gtx layout.Context, env *pages.Env) layout.Dimensions {
 	// the dialogs the sections own, drawn over the window
 	env.Dialog(func(gtx layout.Context) layout.Dimensions { return p.models.chooser.layout(gtx, env, p) })
 	env.Dialog(func(gtx layout.Context) layout.Dimensions { return p.actions.editor.layout(gtx, env, p) })
+	env.Dialog(func(gtx layout.Context) layout.Dimensions { return p.prompts.editor.layout(gtx, env, p) })
 	env.Dialog(func(gtx layout.Context) layout.Dimensions { return p.speech.key.layout(gtx, env, p) })
 
 	if p.goTo != "" {
@@ -161,7 +167,7 @@ func (p *Page) Layout(gtx layout.Context, env *pages.Env) layout.Dimensions {
 		}
 		return layout.Dimensions{Size: image.Pt(size.X, dims.Size.Y)}
 	})
-	p.rail.Layout(gtx, th, &p.list, len(parts))
+	p.rail.Layout(gtx, th, &p.list.List, len(parts))
 	return layout.Dimensions{Size: size}
 }
 
@@ -176,6 +182,8 @@ func (p *Page) titleOf(name string) string {
 		return i18n.T("Browsers")
 	case secActions:
 		return i18n.T("Actions and pins")
+	case secPrompts:
+		return i18n.T("Prompts and rules")
 	case secSites:
 		return i18n.T("Off for these sites and apps")
 	}

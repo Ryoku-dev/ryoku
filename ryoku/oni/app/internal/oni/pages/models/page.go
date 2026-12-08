@@ -42,6 +42,14 @@ var (
 	iconRoute    = kit.Icon(symbols.ForkRight)
 	iconClient   = kit.Icon(symbols.DeviceHub)
 	iconProvider = kit.Icon(symbols.Storage)
+	iconComputer = kit.Icon(symbols.Computer)
+	iconSignIn   = kit.Icon(symbols.VerifiedUser)
+	iconTune     = kit.Icon(symbols.Tune)
+	iconVision   = kit.Icon(symbols.Visibility)
+	iconTools    = kit.Icon(symbols.Terminal)
+	iconCheck    = kit.Icon(symbols.Check)
+	iconNext     = kit.Icon(symbols.ChevronRight)
+	iconLinkOut  = kit.Icon(symbols.Link)
 )
 
 // The tabs, in the order they stand.

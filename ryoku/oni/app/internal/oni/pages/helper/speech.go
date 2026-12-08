@@ -364,7 +364,7 @@ type voiceChooser struct {
 	engine string
 	rows   []kit.Click
 	cancel kit.Plaque
-	list   layout.List
+	list   widgets.List
 	rail   kit.ScrollRail
 }
 
@@ -416,7 +416,7 @@ func (c *voiceChooser) layout(gtx layout.Context, env *pages.Env, p *Page, list 
 					chosen := v.ID == current || current == "" && v.Default
 					return chooserRow(gtx, th, &c.rows[index], v.Name, detail, note, tone, chosen, index == 0)
 				})
-				c.rail.Layout(gtx, th, &c.list, len(list))
+				c.rail.Layout(gtx, th, &c.list.List, len(list))
 				return layout.Dimensions{Size: size}
 			},
 			func(gtx layout.Context) layout.Dimensions { return c.cancel.Layout(gtx, th) },
