@@ -138,6 +138,8 @@ Singleton {
             workspaceStyle: "dots",
             workspaceShowEmpty: true,
             workspaceSpare: true,
+            workspaceCarousel: false,
+            workspaceCarouselWidth: 240,
             showDate: true,
             seconds: false,
             voiceWeather: true,
@@ -193,6 +195,8 @@ Singleton {
             ["dots", "numbers", "kanji", "greek", "dashes", "icons"], "dots");
         case "workspaceShowEmpty": return flag(value, true);
         case "workspaceSpare": return flag(value, true);
+        case "workspaceCarousel": return flag(value, false);
+        case "workspaceCarouselWidth": return clamp(value, 96, 720, 240);
         case "showDate": return flag(value, true);
         case "seconds": return flag(value, false);
         case "voiceWeather": return flag(value, true);
@@ -234,6 +238,8 @@ Singleton {
     readonly property string workspaceStyle: clean("workspaceStyle", value("workspaceStyle"))
     readonly property bool workspaceShowEmpty: clean("workspaceShowEmpty", value("workspaceShowEmpty"))
     readonly property bool workspaceSpare: clean("workspaceSpare", value("workspaceSpare"))
+    readonly property bool workspaceCarousel: clean("workspaceCarousel", value("workspaceCarousel"))
+    readonly property real workspaceCarouselWidth: clean("workspaceCarouselWidth", value("workspaceCarouselWidth"))
     readonly property bool showDate: clean("showDate", value("showDate"))
     readonly property bool seconds: clean("seconds", value("seconds"))
     readonly property bool voiceWeather: clean("voiceWeather", value("voiceWeather"))
