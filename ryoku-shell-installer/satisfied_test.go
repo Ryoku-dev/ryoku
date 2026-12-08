@@ -39,6 +39,20 @@ func TestDropFedoraSatisfiedByAlternativeProvider(t *testing.T) {
 			want: []string{"ryoku-desktop"},
 		},
 		{
+			name: "only docker-ce-cli provided drops moby-engine",
+			provided: map[string]bool{
+				"docker-ce-cli": true,
+			},
+			want: []string{"ffmpeg-free", "ryoku-desktop"},
+		},
+		{
+			name: "only docker-ce provided drops moby-engine",
+			provided: map[string]bool{
+				"docker-ce": true,
+			},
+			want: []string{"ffmpeg-free", "ryoku-desktop"},
+		},
+		{
 			name: "no alternatives installed",
 			want: []string{"ffmpeg-free", "moby-engine", "ryoku-desktop"},
 		},

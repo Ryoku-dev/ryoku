@@ -23,6 +23,8 @@ for finer detail.
   user is no longer in a mango session.
 
 ### Fixed
+- Fedora installs no longer request `moby-engine` when Docker CE
+  (`docker-ce` or `docker-ce-cli`) is already installed.
 - The shell IPC daemon, the Hub backend, the installer TUI and the shell installer now build against `golang.org/x/sys` v0.44.0, which clears GO-2026-5024. That advisory only reaches the Windows build of the package, so nothing on a Ryoku box was exposed. The CLI stays on v0.27.0 until its module moves past `go 1.23` (#888).
 - **Workshop video previews survive Steam revalidation that moves source mtimes
   at login: a clip already rendered for the same source size is reused instead
