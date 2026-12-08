@@ -49,6 +49,7 @@ singleton Flags Flags.qml
 singleton Keyring Keyring.qml
 singleton KeyboardLayout KeyboardLayout.qml
 singleton OsdFeed OsdFeed.qml
+singleton LockKeys LockKeys.qml
 singleton Polkit Polkit.qml
 singleton PowerProfiles PowerProfiles.qml
 singleton Session Session.qml

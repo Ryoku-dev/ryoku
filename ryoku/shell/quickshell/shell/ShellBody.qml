@@ -141,7 +141,7 @@ Scope {
     // Construct the shared services (ShellState's per-monitor state now, heavier
     // providers as surfaces migrate) at load rather than on the first keybind.
     ServiceLoader {
-        services: [ShellState, ScreenTime, Keypresses, KeyboardLayout, BatteryAlerts]
+        services: [ShellState, ScreenTime, Keypresses, KeyboardLayout, BatteryAlerts, LockKeys]
     }
 
     // the phone bridge pulls in every phone service, so it's built on enable or on Kit's first call
@@ -599,6 +599,14 @@ Scope {
                 }
             }
             LazyLoader {
+                id: osdLockLoader
+                activeAsync: root.warm >= 1
+                OsdWindow {
+                    modelData: perScreen.modelData
+                    kind: "lock"
+                }
+            }
+            LazyLoader {
                 id: notifsLoader
                 activeAsync: root.warm >= 1 || Notifs.popups.length > 0
                 NotificationPopups {
@@ -866,6 +874,23 @@ Scope {
         name: "visualizer-place"
         description: I18n.tr("Grab the audio visualiser's ring or orb and drag it into place")
         onPressed: root.toggleSurface("visualizer-place")
+    }
+    // Lock keys keep their xkb or firmware behaviour (the binds are
+    // non-consuming); these only read the state the key just set.
+    CustomShortcut {
+        name: "caps-lock"
+        description: I18n.tr("Show the Caps Lock state")
+        onPressed: LockKeys.request("caps")
+    }
+    CustomShortcut {
+        name: "num-lock"
+        description: I18n.tr("Show the Num Lock state")
+        onPressed: LockKeys.request("num")
+    }
+    CustomShortcut {
+        name: "scroll-lock"
+        description: I18n.tr("Show the Scroll Lock state")
+        onPressed: LockKeys.request("scroll")
     }
 
     // Aiming a look happens in the Stage Editor now (docs/stage.md): the bind,

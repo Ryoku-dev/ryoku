@@ -26,10 +26,10 @@ Item {
     readonly property real gap: Math.max(0, 56 * root.u - root.pad)
     readonly property real reveal: root.appear
 
-    readonly property bool keyboard: root.kind === "keyboard"
+    readonly property bool textual: root.kind === "keyboard" || root.kind === "lock"
     readonly property bool over: root.value > 1.005
     readonly property real pad: 16 * root.u
-    readonly property real pillWidth: root.keyboard
+    readonly property real pillWidth: root.textual
         ? Math.round(Math.max(160 * root.u, Math.min(320 * root.u,
             layoutName.implicitWidth + 64 * root.u)))
         : Math.round(260 * root.u)
@@ -84,7 +84,7 @@ Item {
 
         Item {
             id: bar
-            visible: !root.keyboard
+            visible: !root.textual
             anchors.left: icon.right
             anchors.leftMargin: 12 * root.u
             anchors.right: figure.left
@@ -134,7 +134,7 @@ Item {
 
         Text {
             id: figure
-            visible: !root.keyboard
+            visible: !root.textual
             anchors.right: parent.right
             anchors.rightMargin: 16 * root.u
             anchors.verticalCenter: parent.verticalCenter
@@ -150,7 +150,7 @@ Item {
 
         Text {
             id: layoutName
-            visible: root.keyboard
+            visible: root.textual
             anchors.left: icon.right
             anchors.leftMargin: 12 * root.u
             anchors.verticalCenter: parent.verticalCenter

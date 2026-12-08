@@ -59,6 +59,8 @@ func cmdWm(args []string) {
 		cmdWmResetPaths()
 	case "use":
 		cmdWmUse(args[1:])
+	case "locks":
+		cmdWmLocks()
 	default:
 		die("unknown wm command: %s", args[0])
 	}
@@ -70,6 +72,7 @@ func wmUsage() {
 	fmt.Print(i18n.T("  nest <dir> <w>x<h> run a hidden session of the compositor, a screen for a program\n"))
 	// added after the usage text was translated; a separate string keeps the existing translations matching
 	fmt.Print(i18n.T("  watch <kind>...   stream state frames as JSON when outputs, workspaces, ... change\n"))
+	fmt.Print(i18n.T("  locks             print each keyboard's Caps and Num Lock flags (JSON)\n"))
 }
 
 func cmdWmStatus() {
@@ -140,6 +143,22 @@ func cmdWmState() {
 	enc := json.NewEncoder(os.Stdout)
 	enc.SetIndent("", "  ")
 	if err := enc.Encode(state); err != nil {
+		die("%v", err)
+	}
+}
+
+// cmdWmLocks prints the provider's keyboard lock flags. The shell reads this
+// on a lock-key press. A provider with no such readout fails, and the shell
+// shows nothing.
+func cmdWmLocks() {
+	out, err := wm.Open().Locks()
+	if err != nil {
+		die("%v", err)
+	}
+	if len(out) == 0 || out[len(out)-1] != '\n' {
+		out = append(out, '\n')
+	}
+	if _, err := os.Stdout.Write(out); err != nil {
 		die("%v", err)
 	}
 }

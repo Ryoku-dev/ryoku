@@ -1,6 +1,9 @@
 # Changelog: ryoku/hyprland/
 
 ## Unreleased
+- **Caps, Num and Scroll Lock ask the shell to show their pop-up.** The bind
+  does not consume the key, so the lock still changes, and it runs on the
+  press because a Caps Lock release bind does not fire (`modules/binds.lua`).
 - **A hand-edited touchpad gesture cannot break the generated config.** Every
   field of a gesture row is written as a quoted Lua string
   (`../wm/hyprland/config_settings.go`).

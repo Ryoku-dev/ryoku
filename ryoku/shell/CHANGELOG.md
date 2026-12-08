@@ -1,6 +1,13 @@
 # Changelog: ryoku/shell/
 
 ## Unreleased
+- **Lock keys show a pop-up when you change them.** Caps Lock, Num Lock,
+  Scroll Lock, Fn Lock and Win Lock each flash their own symbol, so a key with
+  no visible state is no longer changed blind. Caps and Num follow the keyboard
+  whose flag changed, Scroll reads its LED, and Fn and Win speak only on a
+  keyboard with an LED to read. A press in the first moment of login still
+  shows, a store look does not draw over the readout, and each keyboard's LED
+  is its own (`services/LockKeys.qml`, `modules/osd/`).
 - **The Oni app is now Ryoni.** The launcher shows Ryoni, one window with a
   rail of Chat, Inbox, Work, Bots and Oni, and Settings at the foot.
   `ryoni app <page>` still opens a page, and the deploy builds the app beside

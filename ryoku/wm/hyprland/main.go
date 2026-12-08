@@ -63,6 +63,8 @@ func main() {
 		err = runEnvironment(os.Args[2:])
 	case "hyprdrive":
 		err = runHyprdrive(os.Args[2:])
+	case "locks":
+		err = runLocks()
 	case "plugins":
 		// Separate from act because plugins are a subsystem with list and
 		// rebuild semantics; folding them in would make act a passthrough.
@@ -96,6 +98,7 @@ func usage() {
   apply <store>    write the compositor config from the neutral store
   outputs <file>   apply an output layout from the neutral display store
   environment <pid> export this provider's session handle (NUL-delimited)
+  locks            keyboard lock flags (JSON)
   plugins <verb>   list | rebuild [--stale]
 
 Consumers should go through wm.Client rather than exec this directly.
