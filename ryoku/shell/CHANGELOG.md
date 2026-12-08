@@ -1,6 +1,14 @@
 # Changelog: ryoku/shell/
 
 ## Unreleased
+- **One slip in the typing test now costs one word, not the rest of the test.**
+  Each keystroke was checked against its position in the whole target, so a
+  dropped or doubled letter marked everything after it wrong and accuracy fell
+  to about 12%. Keystrokes are now scored against the word they land in, as
+  Monkeytype does, and the keyboard preview's next key follows the same word.
+  A new Stop on error switch holds the cursor on a wrong letter until the right
+  one is typed (`TypingTestEngine.qml`, covered by
+  `tests/ui/typing-engine-probe.sh`).
 - **`ryoku update` on niri no longer prints a config reload error (#978).**
   The deploy's power cutover drops the compositor's "does not support
   config.reload" notice, which it already treats as success, and still shows

@@ -214,6 +214,14 @@ Item {
                     controlWidth: 54
                     Sw { on: settings.store.finishOnLastWord; onToggled: value => settings.store.finishOnLastWord = value }
                 }
+                SettingRow {
+                    width: parent.width
+                    divider: true
+                    label: I18n.tr("Stop on error")
+                    desc: I18n.tr("The cursor waits for the right letter.")
+                    controlWidth: 54
+                    Sw { on: settings.store.stopOnError; onToggled: value => settings.store.stopOnError = value }
+                }
             }
 
             SettingCard {
