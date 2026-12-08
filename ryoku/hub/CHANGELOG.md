@@ -2,6 +2,12 @@
 
 ## Unreleased
 ### Added
+- **Home names the plugins a window-manager update left behind.** A stale
+  plugin stops loading without a word; Home's what-needs-you plate now says
+  which ones a rebuild brings back and opens the Window manager page at Rebuild
+  plugins. When this computer cannot build, the plate names the missing tools
+  instead. It reads `ryoku-hub desktop plugins pending`, the same filter the
+  page draws (`quickshell/registry/registry.js`, `../wm/hyprland/config_plugins.go`).
 - **Credits for what Oni's desktop tools, browser use and local models build
   on.** About > Credits lists Orca, typesafe-computer-use, agent-browser,
   Obscura (the light browser engine that ships with Ryoku), llama.cpp and the

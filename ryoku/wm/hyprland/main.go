@@ -96,7 +96,7 @@ func usage() {
   apply <store>    write the compositor config from the neutral store
   outputs <file>   apply an output layout from the neutral display store
   environment <pid> export this provider's session handle (NUL-delimited)
-  plugins <verb>   list | rebuild [--stale]
+  plugins <verb>   list | pending | rebuild [--stale] | sync | add | remove
 
 Consumers should go through wm.Client rather than exec this directly.
 `)

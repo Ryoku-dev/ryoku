@@ -18,11 +18,13 @@ const pluginDir = "/usr/lib/hyprland/plugins"
 // runPlugins dispatches the plugin subsystem verb.
 func runPlugins(args []string) error {
 	if len(args) == 0 {
-		return fmt.Errorf("plugins needs list|rebuild|sync|add|remove")
+		return fmt.Errorf("plugins needs list|pending|rebuild|sync|add|remove")
 	}
 	switch args[0] {
 	case "list":
-		return printJSON(pluginRosterNow())
+		return printJSON(pluginRosterNow(true))
+	case "pending":
+		return runPluginPending()
 	case "rebuild":
 		return runPluginRebuild(args[1:])
 	case "sync":
@@ -34,6 +36,68 @@ func runPlugins(args []string) error {
 	default:
 		return fmt.Errorf("unknown plugins subcommand: %s", args[0])
 	}
+}
+
+// pluginPending answers the one question the shell asks on a timer: does any
+// plugin need rebuilding for the compositor that is running now? It applies the
+// Window manager page's own filter (stale and rebuildable), so a prompt and the
+// page can never name different sets.
+type pluginPending struct {
+	Pending    bool     `json:"pending"`
+	Compositor string   `json:"compositor"`
+	Plugins    []string `json:"plugins"`
+	CanBuild   bool     `json:"canBuild"`
+	Missing    []string `json:"missing,omitempty"`
+	// Title and Detail replace Home's rebuild wording when this computer
+	// cannot build. Empty leaves the registry's own sentences.
+	Title  string `json:"title,omitempty"`
+	Detail string `json:"detail,omitempty"`
+	// Args are the values Settings Home fills its notice's %1, %2 with: the
+	// plugins in one phrase, and the compositor that wants them rebuilt, or
+	// the missing tools when a rebuild cannot run. A notice with no
+	// placeholders ignores them.
+	Args []string `json:"args"`
+}
+
+func pluginPendingFrom(roster pluginRoster) pluginPending {
+	out := pluginPending{
+		Compositor: roster.Compositor.Version,
+		Plugins:    []string{},
+		CanBuild:   roster.Toolchain.OK,
+	}
+	if !roster.Toolchain.OK && len(roster.Toolchain.Missing) > 0 {
+		out.Missing = append([]string(nil), roster.Toolchain.Missing...)
+	}
+	for _, p := range roster.Plugins {
+		if p.Status == "stale" && p.Rebuildable {
+			out.Pending = true
+			out.Plugins = append(out.Plugins, p.Name)
+		}
+	}
+	if !out.Pending {
+		return out
+	}
+	names := strings.Join(out.Plugins, ", ")
+	if !roster.Toolchain.OK {
+		missing := strings.Join(roster.Toolchain.Missing, ", ")
+		if missing == "" {
+			missing = "the build tools"
+		}
+		out.Title = "Window manager plugins need build tools"
+		out.Detail = "A rebuild would bring %1 back, and this computer is missing %2."
+		out.Args = []string{names, missing}
+		return out
+	}
+	version := out.Compositor
+	if version == "" {
+		version = "this compositor"
+	}
+	out.Args = []string{names, version}
+	return out
+}
+
+func runPluginPending() error {
+	return printJSON(pluginPendingFrom(pluginRosterNow(false)))
 }
 
 // runPluginSync reconciles the live plugin set to the store after an apply +

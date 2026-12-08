@@ -141,7 +141,7 @@ Scope {
     // Construct the shared services (ShellState's per-monitor state now, heavier
     // providers as surfaces migrate) at load rather than on the first keybind.
     ServiceLoader {
-        services: [ShellState, ScreenTime, Keypresses, KeyboardLayout, BatteryAlerts]
+        services: [ShellState, ScreenTime, Keypresses, KeyboardLayout, BatteryAlerts, PluginBuilds]
     }
 
     // the phone bridge pulls in every phone service, so it's built on enable or on Kit's first call

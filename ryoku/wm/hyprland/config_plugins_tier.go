@@ -728,10 +728,12 @@ func packageVersion(pkg string) string {
 	return strings.TrimSpace(string(out))
 }
 
-// pluginRosterNow builds the full roster against the live compositor. An enabled,
-// installed, not-stale, not-loaded plugin is loaded here, which is what a reload
-// would do, so its row carries the compositor's own verdict.
-func pluginRosterNow() pluginRoster {
+// pluginRosterNow describes every plugin. It loads an enabled, installed,
+// not-stale and not-loaded plugin, which is what a reload would do, so its row
+// carries the compositor's own verdict. A caller that only reads verdicts, the
+// shell's pending poll, passes false and changes nothing in the running
+// compositor.
+func pluginRosterNow(load bool) pluginRoster {
 	o := loadStore(desktopStorePath())
 	comp := liveCompositor()
 	hdr, hdrTag := headersABI()
@@ -752,14 +754,14 @@ func pluginRosterNow() pluginRoster {
 	seen := map[string]bool{}
 	for _, d := range bundledPlugins {
 		seen[d.ID] = true
-		roster.Plugins = append(roster.Plugins, describePlugin(d, o, target, loaded, comp.Live))
+		roster.Plugins = append(roster.Plugins, describePlugin(d, o, target, loaded, comp.Live, load))
 	}
 	for _, r := range localReceipts() {
 		if seen[r.ID] {
 			continue
 		}
 		seen[r.ID] = true
-		roster.Plugins = append(roster.Plugins, describePlugin(receiptDef(r), o, target, loaded, comp.Live))
+		roster.Plugins = append(roster.Plugins, describePlugin(receiptDef(r), o, target, loaded, comp.Live, load))
 	}
 	for _, p := range hyprpmCopies() {
 		id := strings.TrimSuffix(filepath.Base(p), ".so")
@@ -768,7 +770,7 @@ func pluginRosterNow() pluginRoster {
 		}
 		seen[id] = true
 		d := pluginDef{ID: id, Name: id, Plugin: id, Loaded: id, Desc: "Added with Hyprland's own plugin manager."}
-		roster.Plugins = append(roster.Plugins, describePlugin(d, o, target, loaded, comp.Live))
+		roster.Plugins = append(roster.Plugins, describePlugin(d, o, target, loaded, comp.Live, load))
 	}
 	return roster
 }
@@ -786,7 +788,7 @@ func receiptDef(r pluginReceipt) pluginDef {
 	return pluginDef{ID: r.ID, Name: name, Desc: r.Desc, Repo: r.Repo, Plugin: r.Plugin, Local: r.Local, Docs: r.Repo, Loaded: loadedName}
 }
 
-func describePlugin(d pluginDef, o Overrides, target hyprABI, loaded map[string]loadedPlugin, compositorLive bool) pluginInfo {
+func describePlugin(d pluginDef, o Overrides, target hyprABI, loaded map[string]loadedPlugin, compositorLive, load bool) pluginInfo {
 	_, bundled := bundledByID(d.ID)
 	info := pluginInfo{
 		ID: d.ID, Name: d.Name, Desc: d.Desc, Docs: d.Docs, Sounds: d.Sounds, Repo: d.Repo, Package: d.Package,
@@ -843,7 +845,7 @@ func describePlugin(d pluginDef, o Overrides, target hyprABI, loaded map[string]
 
 	if !bundled {
 		info.Settings = detectSettings(c.Path, isLoaded, receipt.Settings)
-		if hasReceipt && isLoaded && !settingsEqual(receipt.Settings, info.Settings) {
+		if hasReceipt && isLoaded && load && !settingsEqual(receipt.Settings, info.Settings) {
 			receipt.Settings = info.Settings
 			_ = writeReceipt(receipt)
 		}
@@ -856,6 +858,17 @@ func describePlugin(d pluginDef, o Overrides, target hyprABI, loaded map[string]
 		info.Status, info.Detail = "unreachable", "The Hyprland compositor instance is not reachable. Start or restart the session, then refresh."
 	case stale:
 		info.Status, info.Detail = "stale", abiDiff(c.ABI, target)+". Rebuild it for this Hyprland."
+	case info.Enabled && target.ok() && !load:
+		// A hyprpm copy has no ABI receipt, so pickCopy trusts it. The pending
+		// poll must not load it, but the commit baked into the .so is enough
+		// to tell a compositor update from a build that still matches.
+		if other := foreignHyprland(c.Path, target.Commit); other != "" {
+			info.Status = "stale"
+			info.Detail = fmt.Sprintf("Built for Hyprland %s, running %s. Rebuild it for this Hyprland.",
+				shortCommit(other), shortCommit(target.Commit))
+		} else {
+			info.Status, info.Detail = "ready", "Enabled; loads when the compositor starts."
+		}
 	case info.Enabled && target.ok():
 		if err := hyprctlPluginLoad(c.Path); err != nil {
 			info.Status, info.Detail = "failed", loadFailureDetail(err)

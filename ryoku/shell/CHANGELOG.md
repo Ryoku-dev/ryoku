@@ -1,6 +1,12 @@
 # Changelog: ryoku/shell/
 
 ## Unreleased
+- **The shell says when a plugin no longer loads.** A compositor update leaves
+  every plugin built for the old version stale and silent; the desktop now
+  names the ones a rebuild brings back, once per compositor version, with a
+  button that opens Window manager at Rebuild plugins. The notice is remembered
+  when it is posted, and a computer that cannot build names the missing tools
+  (`services/PluginBuilds.qml`).
 - **The Oni app is now Ryoni.** The launcher shows Ryoni, one window with a
   rail of Chat, Inbox, Work, Bots and Oni, and Settings at the foot.
   `ryoni app <page>` still opens a page, and the deploy builds the app beside
