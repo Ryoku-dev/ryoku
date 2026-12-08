@@ -126,11 +126,11 @@ there; the CLI needs no server and is the first choice.
 
 Auto-generated from the Prowl index, refreshed on each `overview`/`init`. Prefer retrieving from Prowl (and reading the cited files) over grepping or relying on training memory; this is the current shape of the repo.
 
-- size: 5790 files, 538014 symbols, 24784 edges (resolved 9810, external deps 10728, unresolved 4246)
-- languages: go:2410 qml:1909 bash:457 javascript:270 markdown:164 cpp:162 json:118 python:84
-- subsystems: ryoku/shell(1587,qml) · ryoku/hub(88,qml) · ryoku/shell(75,cpp) · docs/lithic(62,qml) · ryoku/ui(62,qml) · ryoku/shell(28,cpp) · ryoku/shell(19,css) · ryoku/hyprland(18,lua)
-- entrypoints: ryoku/shell/quickshell/shell/ShellBody.qml · ryoku/hub/quickshell/pages/InputPage.qml · docs/lithic/examples/qml/pages/Lists.qml · ryoku/shell/quickshell/stage/modules/ii/background/widgets/media/AndroidMediaWidget.qml · ryoku/shell/quickshell/stage/modules/ii/background/widgets/clock/ConcentricClockWidget.qml · ryoku/hub/quickshell/pages/AddonsPage.qml · ryoku/hub/quickshell/pages/LauncherPage.qml · ryoku/shell/quickshell/stage/modules/ii/background/widgets/media/CircularMediaWidget.qml · (+569 more)
-- central files (most depended-on): ryoku/ui/Singletons/ShellSettings.qml · ryoku/ui/Singletons/Tokens.qml · ryoku/lockscreen/qylock/themes/clockwork/orbital/i18n/I18n.qml · ryoku/shell/quickshell/stage/modules/common/Config.qml · ryoku/shell/quickshell/stage/modules/common/Appearance.qml
+- size: 9952 files, 677545 symbols, 39274 edges (resolved 9010, external deps 23210, unresolved 7054)
+- languages: go:6100 qml:1774 bash:504 javascript:431 markdown:297 json:251 cpp:199 yaml:152
+- subsystems: ryoku/shell(1181,qml) · ryoku/hub(306,qml) · docs/lithic(104,qml) · ryoku/shell(78,cpp) · ryoku/ui(65,qml) · ryoku/shell(28,cpp) · release/team-badges(26,javascript) · ryoku/lockscreen(21,qml)
+- entrypoints: ryoku/shell/quickshell/shell/ShellBody.qml · ryoku/hub/quickshell/components/Home.qml · docs/lithic/examples/qml/pages/Lists.qml · docs/lithic/examples/qml/pages/Controls.qml · ryoku/hub/quickshell/pages/InstalledApps.qml · ryoku/shell/quickshell/ryoshot/beautify/Panel.qml · ryoku/hub/quickshell/pages/Wifi.qml · ryoku/shell/quickshell/ryoshot/shell.qml · (+434 more)
+- central files (most depended-on): docs/lithic/library/qml/Lithic/LithicTokens.qml · docs/lithic/library/qml/Lithic/Lithic.qml · release/team-badges/inspector/Quickshell.qml · ryoku/lockscreen/qylock/themes/clockwork/orbital/i18n/I18n.qml · ryoku/shell/quickshell/shell/modules/ask/look/Shape.qml
 - read these guides first: README.md · AGENTS.md · CONTRIBUTING.md · docs/development.md · docs/lithic/design.md · docs/structure.md
 
 Depth on demand: `prowl find|def|outline|references <name>`, `search <text>`, `context search "<question>"`, `sketch <ui>`.
