@@ -5,7 +5,7 @@
 
 pkgs.buildGoModule rec {
   pname = "ryomanager";
-  version = "0.1.0";
+  version = "0.2.0";
 
   src = ryomanagerSrc;
 
@@ -14,7 +14,7 @@ pkgs.buildGoModule rec {
   npmRoot = "frontend";
   npmDeps = pkgs.fetchNpmDeps {
     src = "${src}/frontend";
-    hash = "sha256-Y+g6mhmRwPxSx2RkjXqAiAED74APQw6161bFkNiH6LU=";
+    hash = "sha256-8ckiUUOZA9t5M8BDCRO8hXGNFOPmATO5cc9E7p7DMy4=";
   };
 
   nativeBuildInputs = [
@@ -66,7 +66,7 @@ DESKTOP
 
   meta = {
     description = "Ryoku-native system task manager";
-    homepage = "https://github.com/aethctl/ryomanager";
+    homepage = "https://github.com/Ryoku-dev/ryomanager";
     license = pkgs.lib.licenses.gpl3Plus;
     platforms = [ "x86_64-linux" ];
     mainProgram = "ryomanager";
