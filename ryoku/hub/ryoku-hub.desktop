@@ -5,6 +5,6 @@ GenericName=Settings
 Comment=Change the Ryoku desktop: appearance, bar, devices, shortcuts and more
 Exec=ryoku-shell hub open
 Terminal=false
-Icon=ryoku-hub
+Icon=ryoku-settings
 Categories=Settings;DesktopSettings;
 Keywords=hub;settings;preferences;ryoku;configure;appearance;keybinds;bar;input;

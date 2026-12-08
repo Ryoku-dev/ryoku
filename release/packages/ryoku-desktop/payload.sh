@@ -155,6 +155,11 @@ EOF
   test -x "$store_stage/bin/ryostore-content"
   test -f "$store_stage/share/ryostore/subshells/registry.json"
   cp -a "$store_stage/." "$pkgdir/usr/"
+  install -Dm644 "$_repo/ryoku/assets/brand/apps/ryostore.svg" \
+    "$pkgdir/usr/share/icons/hicolor/scalable/apps/dev.ryoku.Ryomarket.svg"
+  install -Dm644 "$_repo/ryoku/assets/brand/apps/ryostore.svg" \
+    "$pkgdir/usr/share/icons/hicolor/scalable/apps/ryostore.svg"
+
 
   # Ryoku.PluginKit: the signature QML kit a shell plugin imports for its
   # content. pure QML, lives on the system import path next to Ryoku.Blobs so
@@ -304,8 +309,10 @@ EOF
   # the Hub's quickshell tree and gets its own entry.
   install -Dm644 "$_repo/ryoku/hub/ryoku-hub.desktop" \
     "$pkgdir/usr/share/applications/ryoku-hub.desktop"
-  install -Dm644 "$_repo/ryoku/assets/brand/logo.svg" \
-    "$pkgdir/usr/share/icons/hicolor/scalable/apps/ryoku-hub.svg"
+  for icon in ryoku-hub ryoku-settings; do
+    install -Dm644 "$_repo/ryoku/assets/brand/apps/$icon.svg" \
+      "$pkgdir/usr/share/icons/hicolor/scalable/apps/$icon.svg"
+  done
   install -Dm644 "$_repo/ryoku/hub/ryoku-card-studio.desktop" \
     "$pkgdir/usr/share/applications/ryoku-card-studio.desktop"
   install -Dm644 "$_repo/ryoku/assets/brand/logo.svg" \
