@@ -137,6 +137,16 @@ hl.window_rule({
 })
 
 hl.window_rule({
+    -- Ryostore is a catalogue browser: like Ryoport it opens maximized, tiled
+    -- inside the gaps. The install terminal keeps the plain "ryostore" class
+    -- and floats by the rule below.
+    name     = "maximize-ryostore",
+    match    = { class = "^dev\\.ryoku\\.ryostore$" },
+    maximize = true,
+    no_anim  = true,
+})
+
+hl.window_rule({
     -- The Oni app is an ordinary tiled window. Hyprland floats a window that
     -- pins its own size, so tiling is stated rather than left to that guess.
     -- The anchored class keeps the passphrase prompt below out of this rule.

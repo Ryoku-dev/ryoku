@@ -448,7 +448,8 @@ func TestWelcomeBuiltinWindowRule(t *testing.T) {
 	}
 }
 
-func TestRyostoreFloatsByAppID(t *testing.T) {
+// The install terminal carries the plain "ryostore" class and floats.
+func TestRyostoreInstallTerminalFloatsByClass(t *testing.T) {
 	out := string(genSettings(defaultStore()))
 	want := "window-rule {\n" +
 		"    match app-id=\"^ryostore$\"\n" +
@@ -457,7 +458,22 @@ func TestRyostoreFloatsByAppID(t *testing.T) {
 		"    default-window-height { fixed 760; }\n" +
 		"}\n"
 	if !strings.Contains(out, want) {
-		t.Errorf("Ryostore must open as a 1180x760 floating window by its app id\n%s", out)
+		t.Errorf("the Ryostore install terminal must float at 1180x760 by its class\n%s", out)
+	}
+}
+
+// The Ryostore app is a catalogue browser: a maximized column, as Ryoport is.
+func TestRyostoreAppOpensMaximizedByAppID(t *testing.T) {
+	out := string(genSettings(defaultStore()))
+	want := "window-rule {\n" +
+		"    match app-id=\"^dev\\\\.ryoku\\\\.ryostore$\"\n" +
+		"    open-maximized true\n" +
+		"}\n"
+	if !strings.Contains(out, want) {
+		t.Errorf("the Ryostore app must open maximized by its app id\n%s", out)
+	}
+	if strings.Count(out, "ryoku\\\\.ryostore") != 1 {
+		t.Errorf("the Ryostore app rule must be emitted once\n%s", out)
 	}
 }
 

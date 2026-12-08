@@ -109,11 +109,17 @@ var builtinWindowRules = []builtinRule{
 	// Ryoku Settings opens floating at its designed size, centred, so it reads as
 	// a panel over the desktop rather than a tiled window filling the workspace.
 	{class: "^ryoku-hub$", title: "", props: []string{"open-floating true", "default-column-width { fixed 1280; }", "default-window-height { fixed 800; }"}},
+	// The install terminal Settings and Add-ons open for a bundle carries the
+	// plain "ryostore" class, so it floats at a terminal's size. The Ryostore
+	// app itself has its own app id below.
 	{class: "^ryostore$", title: "", props: []string{"open-floating true", "default-column-width { fixed 1180; }", "default-window-height { fixed 760; }"}},
 	{class: "", title: "^ryoku-phone-.*$", props: []string{"open-floating true", "default-column-width { fixed 520; }", "default-window-height { fixed 860; }"}},
 	// Ryoport is a dashboard: it opens as a maximized column, inside the gaps,
 	// which the open-maximize tamer leaves alone (it only resets edge to edge).
 	{class: "^dev\\.ryoku\\.ryoport$", title: "", props: []string{"open-maximized true"}},
+	// Ryostore is a catalogue browser, so like Ryoport it opens as a maximized
+	// column inside the gaps.
+	{class: "^dev\\.ryoku\\.ryostore$", title: "", props: []string{"open-maximized true"}},
 	// The Oni app is an ordinary tiled window. Its pages are laid out for the
 	// width it asks for, so the column takes that width instead of the layout's
 	// proportion. The anchored pattern keeps the prompt below out of it.
