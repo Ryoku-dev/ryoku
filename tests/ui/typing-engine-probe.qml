@@ -76,6 +76,16 @@ ShellRoot {
             root.require(field.text === "the qu", "an unfinished word cannot be skipped");
             field.insert(field.cursorPosition, "ixck");
             root.require(field.text === "the qui" && engine.incorrectInputEvents === 3, "a paste stops at its first wrong letter");
+
+            // Typing over a selection arrives as one text change: "qui" -> "x".
+            root.fresh(true);
+            field.text = "the quick";
+            field.text = "the xck";
+            root.require(field.text === "the quick" && engine.inputText === "the quick",
+                "a rejected replacement keeps the selected letters");
+            field.text = "the qxick";
+            root.require(field.text === "the quick" && engine.inputText === "the quick",
+                "a rejected pasted replacement keeps the selected letters");
             console.log("TYPING-ENGINE-PROBE-PASS");
             Qt.quit();
         }

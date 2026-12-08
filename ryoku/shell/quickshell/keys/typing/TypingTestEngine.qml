@@ -305,9 +305,12 @@ QtObject {
         if (inserted.length === 0 && after.length < before.length)
             root.charDeleted();
 
-        const committed = accepted < inserted.length
-            ? after.slice(0, prefix + accepted).concat(after.slice(after.length - suffix)).join("")
-            : next;
+        // A rejected edit that also removed text (typing over a selection) is
+        // refused whole, so a blocked keystroke never erases accepted letters.
+        const removedText = before.length - suffix > prefix;
+        const committed = accepted >= inserted.length ? next
+            : removedText ? root.previousInputText
+            : after.slice(0, prefix + accepted).concat(after.slice(after.length - suffix)).join("");
         root.inputText = committed;
         root.previousInputText = committed;
         root.currentWordIndex = root.hasTarget ? Math.min(Math.max(0, root.targetWords.length - 1),
