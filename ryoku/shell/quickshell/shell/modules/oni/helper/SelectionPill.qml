@@ -124,14 +124,14 @@ Bubble {
         spacing: Math.round(2 * root.s)
         IconButton {
             objectName: "mark"
-            tier: "tonal"
+            tier: "accent"
             label: I18n.tr("Ask Oni")
             lit: root.ring && root.cursor === "mark"
             focusShown: root.ring && root.cursor === "mark"
             cutSize: Look.cutRound
             onClicked: root.mark()
             onHoveredChanged: root.hovering("mark", hovered)
-            OniMark { anchors.centerIn: parent; size: Math.round(19 * root.s) }
+            OniMark { anchors.centerIn: parent; size: Math.round(21 * root.s); ink: Look.brandInk }
         }
         Item { width: Math.round(4 * root.s); height: 1 }
         Repeater {

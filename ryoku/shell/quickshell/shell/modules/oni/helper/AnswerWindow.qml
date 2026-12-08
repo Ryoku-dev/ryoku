@@ -1,36 +1,34 @@
 pragma ComponentBehavior: Bound
 
 import QtQuick
+import QtQuick.Effects
 import Lithic
 import Ryoku.Ui.Singletons
 import "look"
 
 // The floating answer. It grows out of the composer (or the menu row, or the
-// pill) and is a view of one thread: the prompt as its title, the quote it
-// answers, the streamed answer, who wrote it, and what to do with it. The
-// header drags; the corner resizes (the host remembers the size, never the
-// place); pin keeps it open on clicks elsewhere.
+// pill) and holds one thread: Oni's mark and the subject over it, the quote
+// it answers, then each turn (the question, the answer, who wrote it), and at
+// its foot a deck a step off the page: what to do with the answer and the
+// next question. The header drags; the corner resizes (the host remembers the
+// size, never the place); pin keeps it open on clicks elsewhere.
 Bubble {
     id: root
     property string title: ""
     property string quote: ""
     property string source: ""
     property bool quoteOpen: false
-    property string text: ""
-    property string phase: "writing"      // writing | done | error | cancelled
-    property string error: ""
-    property string fix: ""
+    // [Thread.turns rows]: the last one is the one the deck and the keys act on
+    property var turns: []
+    property string phase: "writing"      // the last turn: writing | done | error | cancelled
     property bool write: false            // Replace and Insert can write back
     property bool pinned: false
-    property int page: 0
-    property int pages: 1
-    property string model: ""
-    property string provider: ""
     property var approval: null
     property string approvalError: ""
     property bool listening: false
     property bool ring: false
     property string cursor: ""
+    property bool editing: false
     property bool stopGuard: false        // set by the host for 1 s after Esc stopped a run
     property real maxBody: 100000         // the room the host leaves the answer
     property bool fit: true               // the reader has not resized it
@@ -38,18 +36,20 @@ Bubble {
     property alias follow: followUp
     readonly property bool writing: root.phase === "writing"
     readonly property bool failed: root.phase === "error"
+    readonly property var lastTurn: root.turns.length ? root.turns[root.turns.length - 1] : ({})
+    readonly property bool hasAnswer: !root.writing && !root.failed && String(root.lastTurn.text || "") !== ""
     signal close()
     signal pinToggle()
     signal stop()
     signal regenerate()
     signal regenerateMenu()
-    signal go(int index)
+    signal go(int page)
     signal primary()
     signal insert()
-    signal copy()
+    signal copyText(string text)
     signal speak()
     signal continueRyoni()
-    signal followup(string text)
+    signal followup(string text, bool edit)
     signal mic()
     signal fixIt()
     signal answered(string id, string verdict)
@@ -60,26 +60,30 @@ Bubble {
     signal resizeDone()
 
     readonly property real pad: Math.round(16 * root.s)
-    readonly property real headH: Math.round(50 * root.s)
+    readonly property real headH: Math.round(54 * root.s)
+    readonly property real deckGap: Math.round(10 * root.s)
     readonly property real bodyTop: (quoteBlock.visible ? quoteBlock.y + quoteBlock.height : root.headH) + Math.round(12 * root.s)
-    // the height that shows the whole answer, before any cap
-    readonly property real naturalHeight: root.bodyTop + bodyCol.height + Math.round(12 * root.s) + foot.height + Math.round(14 * root.s)
+    // the height that shows the whole thread, before any cap
+    readonly property real naturalHeight: root.bodyTop + bodyCol.height + Math.round(14 * root.s) + deck.height + root.deckGap
     width: Math.round(460 * root.s)
     height: root.fit ? Math.max(Math.round(300 * root.s), Math.min(root.naturalHeight, root.maxBody)) : root.fixedHeight
 
     readonly property var order: {
         const out = ["pin", "close"];
         if (quoteBlock.visible) out.push("quote");
-        if (root.pages > 1 && !root.writing) out.push("prev", "next");
-        out.push("regen");
-        if (!root.writing) out.push("regen:menu");
-        if (!root.writing) {
+        if (root.writing) {
+            out.push("regen");
+        } else {
+            if (String(root.lastTurn.text || "") !== "") out.push("acopy");
+            if (Number(root.lastTurn.alts || 1) > 1) out.push("prev", "next");
+            if (String(root.lastTurn.prompt || "") !== "") out.push("edit");
+            out.push("regen", "regen:menu");
             out.push("primary");
-            if (root.write) out.push("insert", "copy");
+            if (root.write) out.push("insert");
             out.push("speak");
         }
         out.push("continue", "@follow", "@mic");
-        if (followUp.hasText) out.push("@send");
+        if (followUp.hasText || followUp.stops) out.push("@send");
         return out;
     }
     // an approval holds Tab and Enter while it shows, so only its ring draws
@@ -97,18 +101,46 @@ Bubble {
         root.ring = true;
         root.setCursor(list[i]);
     }
+    function lastItem() { return turnList.count ? turnList.itemAt(turnList.count - 1) : null; }
+    // the last turn's pages, by the pager's place
+    function goAlt(by) {
+        const t = root.lastTurn;
+        const list = t.pages || [];
+        const i = Number(t.alt || 0) + by;
+        if (!root.writing && i >= 0 && i < list.length) root.go(list[i]);
+    }
+    // Regenerate's ▾, in the window's coordinates, for the list it opens
+    function regenRect() {
+        const it = root.lastItem();
+        if (!it || !it.split || !it.split.visible) return Qt.rect(0, root.height - Math.round(110 * root.s), root.width - root.pad, Math.round(30 * root.s));
+        const p = it.split.mapToItem(root, 0, 0);
+        return Qt.rect(p.x, p.y, it.split.width, it.split.height);
+    }
+    function startEdit(prompt) {
+        root.editing = true;
+        followUp.text = prompt;
+        root.ring = false;
+        root.cursor = "@follow";
+        followUp.input.forceActiveFocus();
+        followUp.input.cursorPosition = followUp.text.length;
+    }
+    function stopEdit() {
+        root.editing = false;
+        followUp.text = "";
+    }
     function activate(key) {
         switch (key) {
         case "pin": root.pinToggle(); break;
         case "close": root.close(); break;
         case "quote": root.quoteOpen = !root.quoteOpen; break;
-        case "prev": root.go(root.page - 1); break;
-        case "next": root.go(root.page + 1); break;
+        case "acopy": { const it = root.lastItem(); if (it) it.copyNow(); break; }
+        case "prev": root.goAlt(-1); break;
+        case "next": root.goAlt(1); break;
+        case "edit": root.startEdit(String(root.lastTurn.prompt || "")); break;
         case "regen": if (root.writing) root.stop(); else root.regenerate(); break;
         case "regen:menu": root.regenerateMenu(); break;
         case "primary": root.primary(); break;
         case "insert": root.insert(); break;
-        case "copy": root.copy(); break;
         case "speak": root.speak(); break;
         case "continue": root.continueRyoni(); break;
         case "@mic": root.mic(); break;
@@ -124,7 +156,8 @@ Bubble {
         const alt = (event.modifiers & Qt.AltModifier) !== 0;
         if (root.approval && approvalInset.key(event)) return true;
         if (k === Qt.Key_Escape) {
-            if (root.writing) root.stop();
+            if (root.editing) root.stopEdit();
+            else if (root.writing) root.stop();
             else if (!root.stopGuard) root.close();
             return true;
         }
@@ -134,10 +167,11 @@ Bubble {
         if (ctrl && (k === Qt.Key_Return || k === Qt.Key_Enter)) { if (root.write && !root.writing) root.insert(); return true; }
         if (ctrl && shift && k === Qt.Key_P) { root.pinToggle(); return true; }
         if (ctrl && k === Qt.Key_R) { if (!root.writing) root.regenerate(); return true; }
+        if (ctrl && k === Qt.Key_E) { if (!root.writing && String(root.lastTurn.prompt || "") !== "") root.startEdit(String(root.lastTurn.prompt)); return true; }
         if (ctrl && k === Qt.Key_L || (!ctrl && !alt && k === Qt.Key_Slash)) { root.ring = event.text.length > 0 || ctrl; root.setCursor("@follow"); return true; }
-        if (ctrl && k === Qt.Key_C) { if (!root.writing) root.copy(); return true; }
-        if (alt && k === Qt.Key_Left) { if (!root.writing && root.page > 0) root.go(root.page - 1); return true; }
-        if (alt && k === Qt.Key_Right) { if (!root.writing && root.page < root.pages - 1) root.go(root.page + 1); return true; }
+        if (ctrl && k === Qt.Key_C) { const it = root.lastItem(); if (it && !root.writing) it.copyNow(); return true; }
+        if (alt && k === Qt.Key_Left) { root.goAlt(-1); return true; }
+        if (alt && k === Qt.Key_Right) { root.goAlt(1); return true; }
         if (k === Qt.Key_Return || k === Qt.Key_Enter || k === Qt.Key_Space) {
             if (root.cursor !== "" && root.ring) root.activate(root.cursor);
             else if (!root.writing && k !== Qt.Key_Space) root.primary();
@@ -154,7 +188,7 @@ Bubble {
     Item { id: keys }
     Keys.onPressed: event => event.accepted = root.key(event)
 
-    // header: the drag handle
+    // header: Oni's mark and the subject; the drag handle
     Item {
         id: head
         width: parent.width
@@ -172,11 +206,16 @@ Bubble {
             }
             onReleased: root.dragDone()
         }
-        OniMark { x: root.pad; anchors.verticalCenter: parent.verticalCenter; size: Math.round(18 * root.s) }
-        Text2 {
-            x: root.pad + Math.round(28 * root.s)
+        OniBadge {
+            id: badge
+            x: root.pad
             anchors.verticalCenter: parent.verticalCenter
-            width: parent.width - x - headButtons.width - Math.round(18 * root.s)
+            box: 28
+        }
+        Text2 {
+            x: badge.x + badge.width + Math.round(11 * root.s)
+            anchors.verticalCenter: parent.verticalCenter
+            width: headButtons.x - x - Math.round(10 * root.s)
             text: root.title.replace(/\s+/g, " ")
             px: 15
             w: Font.DemiBold
@@ -224,17 +263,30 @@ Bubble {
         focusShown: root.lit("quote")
         onToggled: root.quoteOpen = !root.quoteOpen
     }
-    // the answer
+    // the thread
     Flickable {
         id: body
         x: root.pad
         y: root.bodyTop
         width: parent.width - 2 * root.pad + Math.round(8 * root.s)
-        height: Math.max(0, foot.y - y - Math.round(4 * root.s))
+        height: Math.max(0, deck.y - y - Math.round(10 * root.s))
         contentWidth: width
         contentHeight: bodyCol.height
         clip: true
+        // Shape items ignore a scissor clip: a thread taller than the window
+        // draws through a layer, so a code block or table scrolled away stays
+        // inside; the layer lays the plane's own tone first (it is never left
+        // uncleared, and the plane under it is that one flat tone)
+        layer.enabled: body.contentHeight > body.height + 1
         boundsBehavior: Flickable.StopAtBounds
+        Rectangle {
+            parent: body
+            anchors.fill: parent
+            z: -1
+            visible: body.layer.enabled
+            // never fully opaque: an opaque rectangle alone in a layer is skipped
+            color: Lithic.alpha(Look.bubble, 0.995)
+        }
         // while it writes the answer follows its tail, until the reader scrolls
         // up; coming back to the end follows again
         property bool following: true
@@ -252,49 +304,29 @@ Bubble {
         Column {
             id: bodyCol
             width: body.width - Math.round(8 * root.s)
-            spacing: Math.round(10 * root.s)
-            AnswerText {
-                width: parent.width
-                visible: root.text.length > 0 || root.writing
-                text: root.text
-                caret: root.writing && !root.approval
-                onLink: url => root.link(url)
-            }
-            // what went wrong, and the one thing that fixes it
-            Shape {
-                visible: root.failed
-                width: parent.width
-                height: errorCol.implicitHeight + Math.round(24 * root.s)
-                cutSize: Look.cutRow
-                fill: Lithic.alpha(Lithic.jasper, 0.08)
-                strokeColor: Lithic.alpha(Lithic.jasper, 0.45)
-                strokeWidth: 1
-                Column {
-                    id: errorCol
-                    x: Math.round(14 * root.s)
-                    y: Math.round(12 * root.s)
-                    width: parent.width - Math.round(28 * root.s)
-                    spacing: Math.round(10 * root.s)
-                    Row {
-                        width: parent.width
-                        spacing: Math.round(9 * root.s)
-                        Symbol { id: errGlyph; name: "error"; size: 18; ink: Lithic.jasper; chosen: Look.fillChosen }
-                        Text2 {
-                            width: parent.width - errGlyph.width - parent.spacing
-                            text: root.error || I18n.tr("Oni could not answer.")
-                            px: 13
-                            wrapMode: Text.Wrap
-                            elide: Text.ElideNone
-                        }
-                    }
-                    Chip {
-                        visible: root.fix.length > 0
-                        text: root.fix
-                        trailing: "arrow_forward"
-                        tier: "line"
-                        px: 12
-                        onClicked: root.fixIt()
-                    }
+            spacing: Math.round(18 * root.s)
+            // an integer model: a streamed delta updates the turns in place
+            Repeater {
+                id: turnList
+                model: root.turns.length
+                delegate: Turn {
+                    required property int index
+                    width: bodyCol.width
+                    turn: index < root.turns.length ? root.turns[index] : ({})
+                    question: root.turns.length > 1
+                    waiting: root.approval !== null
+                    escHint: !root.approval
+                    ring: root.ringShown
+                    cursor: root.cursor
+                    onCopyAnswer: text => root.copyText(text)
+                    onCopyCode: text => root.copyText(text)
+                    onRegenerate: root.regenerate()
+                    onRegenerateMenu: root.regenerateMenu()
+                    onStop: root.stop()
+                    onEdit: prompt => root.startEdit(prompt)
+                    onGo: page => root.go(page)
+                    onLink: url => root.link(url)
+                    onFixIt: root.fixIt()
                 }
             }
             ApprovalInset {
@@ -307,7 +339,7 @@ Bubble {
             }
         }
     }
-    // scroll cue: a thin thumb and a fade where the answer goes on
+    // scroll cue: a thin thumb and a fade where the thread goes on
     Rectangle {
         visible: body.contentHeight > body.height + 1
         x: root.width - root.pad + Math.round(4 * root.s)
@@ -339,139 +371,97 @@ Bubble {
             GradientStop { position: 1; color: Look.bubble }
         }
     }
-    // foot: byline, actions, follow-up
-    Column {
-        id: foot
-        x: root.pad
-        width: parent.width - 2 * root.pad
-        y: parent.height - height - Math.round(14 * root.s)
-        spacing: 0
-        Item {
-            width: parent.width
-            height: Math.round(34 * root.s)
-            Row {
-                anchors.verticalCenter: parent.verticalCenter
-                width: parent.width - tools.width - Math.round(8 * root.s)
-                spacing: Math.round(7 * root.s)
-                // the seal turns only before the first word
-                Working {
-                    id: seal
+    // the deck: what to do with the answer, and the next question
+    RectangularShadow {
+        visible: Look.deckShadow !== null
+        anchors.fill: deck
+        offset.y: (Look.deckShadow ? Look.deckShadow.y : 0) * root.s
+        blur: (Look.deckShadow ? Look.deckShadow.blur : 0) * root.s
+        radius: Look.corner(Look.cutDeck * root.s, deck.width, deck.height)
+        color: Qt.rgba(Lithic.scrim.r, Lithic.scrim.g, Lithic.scrim.b, Look.deckShadow ? Look.deckShadow.a : 0)
+    }
+    Shape {
+        id: deck
+        x: root.deckGap
+        width: parent.width - 2 * root.deckGap
+        height: deckCol.implicitHeight + Math.round(20 * root.s)
+        y: parent.height - height - root.deckGap
+        cutSize: Look.cutDeck
+        fill: Look.deck
+        strokeColor: Look.deckStroke
+        strokeWidth: Qt.colorEqual(Look.deckStroke, "transparent") ? 0 : 1
+        Column {
+            id: deckCol
+            x: Math.round(10 * root.s)
+            y: Math.round(10 * root.s)
+            width: parent.width - Math.round(20 * root.s)
+            spacing: Math.round(10 * root.s)
+            Item {
+                width: parent.width
+                height: Math.round(34 * root.s)
+                Row {
                     anchors.verticalCenter: parent.verticalCenter
-                    visible: root.writing
-                    active: root.writing && root.text.length === 0 && !root.approval
-                    size: Math.round(15 * root.s)
-                }
-                Avatar { anchors.verticalCenter: parent.verticalCenter; visible: !root.writing; oni: true; box: 18 }
-                Text2 {
-                    anchors.verticalCenter: parent.verticalCenter
-                    width: parent.width - Math.round(25 * root.s)
-                    px: 12
-                    color: Lithic.fg3
-                    text: {
-                        const who = [root.provider, root.model].filter(t => t.length > 0).join(" · ");
-                        if (root.writing && root.approval) return who ? I18n.tr("Waiting for you · %1").arg(who) : I18n.tr("Waiting for you");
-                        if (root.writing) return who ? I18n.tr("Writing · %1").arg(who) : I18n.tr("Writing…");
-                        if (root.phase === "cancelled") return I18n.tr("Stopped");
-                        return who ? I18n.tr("By %1").arg(who) : "";
+                    spacing: Math.round(6 * root.s)
+                    // the primary keeps its place while it writes and turns accent
+                    // on done, a colour change only, so nothing jumps
+                    Chip {
+                        text: root.write ? I18n.tr("Replace") : I18n.tr("Copy")
+                        glyph: root.write ? "" : "content_copy"
+                        keyHint: "Enter"
+                        tier: root.hasAnswer ? "accent" : "line"
+                        enabled: root.hasAnswer
+                        lit: root.lit("primary")
+                        focusShown: root.lit("primary")
+                        onClicked: root.primary()
+                    }
+                    Chip {
+                        visible: root.write
+                        text: I18n.tr("Insert below")
+                        tier: "line"
+                        enabled: root.hasAnswer
+                        lit: root.lit("insert")
+                        focusShown: root.lit("insert")
+                        onClicked: root.insert()
+                    }
+                    IconButton {
+                        glyph: "volume_up"
+                        glyphSize: 18
+                        label: I18n.tr("Read aloud")
+                        enabled: root.hasAnswer
+                        lit: root.lit("speak")
+                        focusShown: root.lit("speak")
+                        onClicked: root.speak()
                     }
                 }
-            }
-            Row {
-                id: tools
-                anchors.right: parent.right
-                anchors.verticalCenter: parent.verticalCenter
-                spacing: Math.round(6 * root.s)
-                Pager {
-                    anchors.verticalCenter: parent.verticalCenter
-                    page: root.page
-                    pages: root.pages
-                    live: !root.writing
-                    ring: root.ringShown
-                    cursor: root.cursor
-                    onGo: index => root.go(index)
-                }
-                SplitAction {
-                    id: split
-                    anchors.verticalCenter: parent.verticalCenter
-                    streaming: root.writing
-                    failed: root.failed
-                    escHint: !root.approval
-                    ring: root.ringShown
-                    cursor: root.cursor === "regen" ? "main" : root.cursor === "regen:menu" ? "menu" : ""
-                    onMain: root.writing ? root.stop() : root.regenerate()
-                    onMenu: root.regenerateMenu()
-                }
-            }
-        }
-        Item { width: parent.width; height: Math.round(8 * root.s) }
-        Item {
-            width: parent.width
-            height: Math.round(34 * root.s)
-            Row {
-                anchors.verticalCenter: parent.verticalCenter
-                spacing: Math.round(6 * root.s)
-                // the primary keeps its place while it writes and turns accent
-                // on done, a colour change only, so nothing jumps
                 Chip {
-                    text: root.write ? I18n.tr("Replace") : I18n.tr("Copy")
-                    glyph: root.write ? "" : "content_copy"
-                    keyHint: "Enter"
-                    tier: root.writing || root.failed ? "line" : "accent"
-                    enabled: !root.writing && !root.failed
-                    lit: root.lit("primary")
-                    focusShown: root.lit("primary")
-                    onClicked: root.primary()
-                }
-                Chip {
-                    visible: root.write
-                    text: I18n.tr("Insert below")
-                    tier: "line"
-                    enabled: !root.writing && !root.failed
-                    lit: root.lit("insert")
-                    focusShown: root.lit("insert")
-                    onClicked: root.insert()
-                }
-                IconButton {
-                    visible: root.write
-                    glyph: "content_copy"
-                    glyphSize: 17
-                    label: I18n.tr("Copy")
-                    enabled: !root.writing && !root.failed
-                    lit: root.lit("copy")
-                    focusShown: root.lit("copy")
-                    onClicked: root.copy()
-                }
-                IconButton {
-                    glyph: "volume_up"
-                    glyphSize: 18
-                    label: I18n.tr("Read aloud")
-                    enabled: !root.writing && !root.failed
-                    lit: root.lit("speak")
-                    focusShown: root.lit("speak")
-                    onClicked: root.speak()
+                    anchors.right: parent.right
+                    anchors.verticalCenter: parent.verticalCenter
+                    text: I18n.tr("Continue in Ryoni")
+                    trailing: "open_in_new"
+                    tier: "quiet"
+                    px: 12
+                    lit: root.lit("continue")
+                    focusShown: root.lit("continue")
+                    onClicked: root.continueRyoni()
                 }
             }
-            Chip {
-                anchors.right: parent.right
-                anchors.verticalCenter: parent.verticalCenter
-                text: I18n.tr("Continue in Ryoni")
-                trailing: "open_in_new"
-                tier: "quiet"
-                px: 12
-                lit: root.lit("continue")
-                focusShown: root.lit("continue")
-                onClicked: root.continueRyoni()
+            FollowUp {
+                id: followUp
+                width: parent.width
+                listening: root.listening
+                writing: root.writing
+                editing: root.editing
+                ring: root.ringShown
+                cursor: root.cursor
+                onSend: text => {
+                    const edit = root.editing;
+                    root.editing = false;
+                    root.followup(text, edit);
+                }
+                onStop: root.stop()
+                onMic: root.mic()
+                onCancelEdit: root.stopEdit()
             }
-        }
-        Item { width: parent.width; height: Math.round(10 * root.s) }
-        FollowUp {
-            id: followUp
-            width: parent.width
-            listening: root.listening
-            ring: root.ringShown
-            cursor: root.cursor
-            onSend: text => root.followup(text)
-            onMic: root.mic()
         }
     }
     ResizeGrip {

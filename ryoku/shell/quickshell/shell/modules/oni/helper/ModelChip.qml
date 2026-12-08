@@ -19,6 +19,22 @@ Shape {
     readonly property bool hovered: area.containsMouse || root.lit
     signal clicked()
 
+    // a long name gives up whole words from its end, never half of one; the
+    // whole name shows on hover and in the list the chip opens
+    property real room: 190
+    FontMetrics { id: metrics; font.family: Look.sans; font.pixelSize: Math.round(13 * root.s); font.weight: Font.Medium }
+    readonly property string shortName: {
+        const limit = root.room * root.s;
+        if (metrics.advanceWidth(root.name) <= limit) return root.name;
+        const words = root.name.split(/\s+/);
+        for (let n = words.length - 1; n > 0; n--) {
+            const t = words.slice(0, n).join(" ") + "…";
+            if (metrics.advanceWidth(t) <= limit) return t;
+        }
+        return words[0];
+    }
+    readonly property bool shortened: root.shortName !== root.name
+
     cutSize: Look.cutRound
     height: Math.round(root.h * root.s)
     width: row.implicitWidth + Math.round((root.compact ? 12 : 18) * root.s)
@@ -38,10 +54,11 @@ Shape {
         spacing: Math.round(6 * root.s)
         Avatar { anchors.verticalCenter: parent.verticalCenter; oni: root.oni; letter: root.letter; box: 20 }
         Text2 {
+            id: label
             anchors.verticalCenter: parent.verticalCenter
             visible: !root.compact
-            width: Math.min(implicitWidth, Math.round(150 * root.s))
-            text: root.name
+            text: root.shortName
+            elide: Text.ElideNone
             px: 13
             w: Font.Medium
             color: root.open ? Look.cursorInk : Lithic.fg
@@ -54,6 +71,15 @@ Shape {
         hoverEnabled: true
         cursorShape: Qt.PointingHandCursor
         onClicked: root.clicked()
+        onContainsMouseChanged: if (containsMouse && root.shortened && !root.compact && !root.open) tipDelay.restart(); else { tipDelay.stop(); tip.visible = false; }
+    }
+    Timer { id: tipDelay; interval: Look.tipDelay; onTriggered: tip.visible = true }
+    Tip {
+        id: tip
+        visible: false
+        z: 5
+        y: root.height + Math.round(6 * root.s)
+        text: root.name
     }
     FocusRing {
         anchors.fill: parent

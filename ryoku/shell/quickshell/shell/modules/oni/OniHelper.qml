@@ -178,7 +178,11 @@ Scope {
             groups[index[g]].rows.push({
                 id: String(m.id || ""),
                 name: name,
-                note: String(m.note || (g === "auto" ? I18n.tr("Gate routing") : "")),
+                note: String(m.note || (g === "auto" ? I18n.tr("Picks a model for each question") : "")),
+                provider: g === "auto" ? "" : String(m.provider || ""),
+                vision: m.vision === true,
+                tools: m.tools === true,
+                local: m.local === true,
                 oni: g === "auto",
                 letter: name.charAt(0).toUpperCase(),
                 tint: tints[(name.charCodeAt(0) || 0) % tints.length],

@@ -10,3 +10,4 @@ KeyCap KeyCap.qml
 Rule Rule.qml
 OniMark OniMark.qml
 Avatar Avatar.qml
+OniBadge OniBadge.qml

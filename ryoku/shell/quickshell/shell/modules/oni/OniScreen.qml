@@ -359,9 +359,9 @@ Scope {
                         Item {
                             width: parent.width
                             height: Math.round(40 * card.u)
-                            OniMark { anchors.verticalCenter: parent.verticalCenter; size: Math.round(18 * card.u) }
+                            OniBadge { anchors.verticalCenter: parent.verticalCenter; box: 26 }
                             Text2 {
-                                x: Math.round(28 * card.u)
+                                x: Math.round(36 * card.u)
                                 anchors.verticalCenter: parent.verticalCenter
                                 width: parent.width - x - closeButton.width - Math.round(8 * card.u)
                                 text: I18n.tr("Ask Oni about your screen")
@@ -442,7 +442,7 @@ Scope {
                             contentHeight: response.implicitHeight
                             clip: true
                             boundsBehavior: Flickable.StopAtBounds
-                            AnswerText { id: response; width: parent.width; text: root.answer; onLink: url => Qt.openUrlExternally(url) }
+                            AnswerText { id: response; width: parent.width; text: root.answer; onLink: url => Qt.openUrlExternally(url); onCopyCode: text => Quickshell.execDetached(["wl-copy", "--", text]) }
                         }
                         // the question, said or typed, and what to do with it
                         Item {

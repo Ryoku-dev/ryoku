@@ -1,7 +1,7 @@
 import QtQuick
 import Lithic
 
-// a model's or voice's mark: its initial on a tinted chip, or Oni's own mark
+// a model's or voice's mark: its initial on a tinted chip, or Oni's own on its accent tile
 Shape {
     id: root
     readonly property real s: Lithic.scaleOf(root)
@@ -9,9 +9,9 @@ Shape {
     property color tint: Lithic.lapis
     property real box: 20
     property bool oni: false
-    cutSize: Look.lithic ? Look.cutToken : 20
+    cutSize: root.oni ? Math.round(root.box * LithicTokens.size.brandCutRatio) : Look.lithic ? Look.cutToken : 20
     width: Math.round(root.box * root.s); height: width
-    fill: root.oni ? Look.tonal : Lithic.alpha(root.tint, Look.dark ? 0.24 : 0.16)
+    fill: root.oni ? Look.brandFill : Lithic.alpha(root.tint, Look.dark ? 0.24 : 0.16)
     Text {
         visible: !root.oni
         anchors.centerIn: parent
@@ -22,5 +22,5 @@ Shape {
         font.weight: Font.DemiBold
         renderType: Text.NativeRendering
     }
-    OniMark { visible: root.oni; anchors.centerIn: parent; size: Math.round(root.box * 0.7 * root.s) }
+    OniMark { visible: root.oni; anchors.centerIn: parent; size: Math.round(root.box * (root.box <= 20 ? 0.8 : 0.72) * root.s); ink: Look.brandInk }
 }

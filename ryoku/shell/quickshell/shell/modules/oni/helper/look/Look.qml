@@ -86,12 +86,56 @@ Singleton {
     readonly property color capStroke: look.lithic ? Lithic.vein : look.fluent ? Lithic.alpha(Lithic.fg, 0.16) : "transparent"
     readonly property color danger: Lithic.jasper
 
+    // ── the answer's layers, each a step off the plane it sits on: the deck
+    // at the window's foot a step up (dark) or down (light), code a step down,
+    // the person's own words on the design's tonal container
+    readonly property color deck: look.lithic ? Lithic.mix(look.bubble, Lithic.ground, look.dark ? 0.45 : 0.55)
+        : look.dark ? Lithic.mix(look.bubble, Lithic.fg, look.material ? 0.06 : 0.05)
+        : Lithic.mix(look.bubble, Lithic.ground, look.material ? 0.55 : 0.5)
+    readonly property color deckStroke: look.lithic ? Lithic.vein
+        : look.fluent ? Lithic.alpha(Lithic.fg, look.dark ? 0.1 : 0.09)
+        : look.adwaita && !look.dark ? Lithic.alpha(Lithic.fg, 0.06)
+        : "transparent"
+    // the deck's own lift where the design lifts things (dark only: in the
+    // light a lower tone already sets it apart)
+    readonly property var deckShadow: look.dark && !look.lithic ? { y: 2, blur: 10, a: 0.35 } : null
+    readonly property color userFill: look.material ? Lithic.container
+        : look.adwaita ? Lithic.alpha(Lithic.sel, look.dark ? 0.2 : 0.14)
+        : look.fluent ? Lithic.alpha(Lithic.sel, look.dark ? 0.14 : 0.1)
+        : Lithic.mix(look.bubble, Lithic.fg, look.dark ? 0.06 : 0.04)
+    readonly property color userStroke: look.lithic ? Lithic.vein
+        : look.fluent ? Lithic.alpha(Lithic.sel, 0.3)
+        : "transparent"
+    readonly property color userInk: look.material ? Lithic.containerInk : Lithic.fg
+    readonly property color codeWell: look.lithic ? Lithic.mix(look.bubble, Lithic.ground, 0.7)
+        : Lithic.mix(look.bubble, Lithic.ground, look.dark ? 0.55 : 0.6)
+    readonly property color codeWellStroke: look.lithic ? Lithic.vein
+        : look.fluent ? Lithic.alpha(Lithic.fg, 0.1)
+        : "transparent"
+    readonly property color codeHead: look.lithic ? Lithic.alpha(Lithic.vein, 0.35) : Lithic.alpha(Lithic.fg, look.dark ? 0.045 : 0.04)
+    readonly property color codeInk: Lithic.fg
+    // never fully opaque: inside a layer an opaque span would draw black
+    readonly property color inlineCode: Lithic.alpha(Lithic.mix(look.bubble, Lithic.fg, look.dark ? 0.1 : 0.07), 0.99)
+    readonly property color tableHead: Lithic.alpha(Lithic.fg, look.dark ? 0.05 : 0.04)
+    readonly property color tableStroke: look.lithic ? Lithic.vein : Lithic.alpha(Lithic.fg, 0.12)
+    readonly property color tableFill: "transparent"
+    // the accent used as ink: links, bullets, code's calls
+    readonly property color linkInk: look.material ? Lithic.sel : Lithic.goldInk
+    readonly property color bulletInk: Lithic.alpha(look.linkInk, 0.9)
+    readonly property color doneInk: Lithic.jade
+    readonly property var syntax: ({ kw: String(Lithic.lapis), str: String(Lithic.jade), num: String(Lithic.amber), com: String(Lithic.fg3), fn: String(look.linkInk) })
+    // Oni's mark on its tile: the host's mark in onSel on the accent (Lithic's BrandMark)
+    readonly property color brandFill: Lithic.sel
+    readonly property color brandInk: Lithic.onSel
+
     // ── shapes: cuts, which each design turns into its own corner
     readonly property real cutToken: LithicTokens.cut.token      // 3: keycaps, inline code
     readonly property real cutRow: LithicTokens.cut.small        // 8: rows, buttons, chips
     readonly property real cutRound: look.lithic ? LithicTokens.cut.small : 20   // the mark, the model chip, send, play
     readonly property real cutPill: look.lithic ? LithicTokens.cut.large : 28   // the selection pill, the read-aloud pill
     readonly property real cutBubble: look.lithic ? LithicTokens.cut.large : LithicTokens.cut.notch  // menus, composer, window
+    readonly property real cutDeck: look.material ? 22 : look.adwaita ? LithicTokens.cut.mid : LithicTokens.cut.small   // the deck in the window's foot
+    readonly property real cutUser: look.material ? 18 : look.adwaita ? LithicTokens.cut.mid : LithicTokens.cut.small   // the person's question
     readonly property real cutField: look.material ? 28 : look.adwaita ? LithicTokens.cut.mid : LithicTokens.cut.small
     readonly property real cutTip: look.lithic ? LithicTokens.cut.tooltip : 8
     function corner(cut, w, h) { return Lithic.cornerRadius(cut, w, h, look.design) }

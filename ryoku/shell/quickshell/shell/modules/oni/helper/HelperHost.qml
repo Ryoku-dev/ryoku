@@ -9,6 +9,7 @@ import "look"
 import "../approval/state"
 import "placement.js" as Placement
 import "languages.js" as Languages
+import "thread.js" as Thread
 
 // The one window Oni Helper draws in: a transparent overlay over the output
 // that holds the anchor, taking the pointer only on its surfaces (the mask)
@@ -151,9 +152,26 @@ PanelWindow {
     // ── the answer as the window shows it
     readonly property bool pending: win.expectPage >= 0
     readonly property var shown: win.pending ? null : (win.helper ? win.helper.page : null)
-    readonly property string phase: win.pending ? "writing" : win.shown ? String(win.shown.state || "writing") : "done"
+    readonly property string phase: win.pending ? "writing" : win.turns.length ? String(win.turns[win.turns.length - 1].state || "writing") : "done"
     readonly property bool writing: win.phase === "writing"
     readonly property bool approvalUp: win.helper !== null && win.helper.approval !== null
+    // what a call just asked for, shown at once until the frame has it:
+    // { kind: run | follow | edit | regen, prompt, title }
+    property var pendingTurn: null
+    readonly property var turns: win.helper ? Thread.turns(win.helper.pages, win.helper.pageIndex, win.pending ? win.pendingTurn : null) : []
+    function expect(kind, prompt) {
+        win.pendingTurn = { kind: kind, prompt: prompt || "", title: prompt || "" };
+        win.expectPage = 1e9;
+    }
+    function settleCall(ok, value, error) {
+        if (ok) {
+            win.expectPage = Number(value && value.page !== undefined ? value.page : -1);
+            win.settlePending();
+        } else {
+            win.expectPage = -1;
+            if (error) win.note(String(error), false);
+        }
+    }
     Connections {
         target: win.helper
         function onPageIndexChanged() { win.settlePending(); }
@@ -183,7 +201,7 @@ PanelWindow {
     property real readX: 0
     property real readY: 0
 
-    readonly property real winCap: Math.min(Math.round(560 * win.s), win.tall * 0.6)
+    readonly property real winCap: Math.min(Math.round(640 * win.s), win.tall * 0.68)
     readonly property real composerW: composerSize.width
     readonly property rect stageTo: {
         if (win.view === "composer") {
@@ -507,6 +525,7 @@ PanelWindow {
         const picture = win.helper.imagePath !== "" && win.context.picture ? win.helper.imagePath : "";
         if (picture !== "") args.image = picture;
         const dict = id === "translate" && Languages.isWord(win.selText) && !args.prompt;
+        win.pendingTurn = { kind: "run", prompt: args.prompt || "", title: args.prompt || args.title || id };
         win.expectPage = 1e9;
         win.helper.call("run", args, (ok, value, error) => {
             if (ok) {
@@ -636,7 +655,8 @@ PanelWindow {
             return;
         }
         if (kind === "regen") {
-            win.helper.call("regenerate", { model: id }, (ok, v) => { if (ok) win.expectPage = Number(v && v.page !== undefined ? v.page : -1); });
+            win.expect("regen", "");
+            win.helper.call("regenerate", { model: id }, win.settleCall);
             return;
         }
         win.helper.call("setModel", { model: id });
@@ -696,7 +716,7 @@ PanelWindow {
             if (subLoader.item.key(event)) return true;
         }
         if (win.menuOpen && menuLoader.item) {
-            if (event.key === Qt.Key_Escape) { win.closeMenu(); return true; }
+            if (event.key === Qt.Key_Escape && !menuLoader.item.holdsEscape) { win.closeMenu(); return true; }
             if (menuLoader.item.key(event)) return true;
             return true;
         }
@@ -833,7 +853,10 @@ PanelWindow {
                     }
                     return win.stageTo;
                 }
-                if (win.menuOwner === "window" && stageLoader.item) return Qt.rect(win.winX, win.winY + win.winH - Math.round(100 * win.s), win.winW, Math.round(30 * win.s));
+                if (win.menuOwner === "window" && stageLoader.item && stageLoader.item.regenRect) {
+                    const r = stageLoader.item.regenRect();
+                    return Qt.rect(win.winX + r.x, win.winY + r.y, r.width, r.height);
+                }
                 if (win.menuOwner === "dict") return Qt.rect(win.winX, win.winY + dictSize.height - Math.round(46 * win.s), dictSize.width, Math.round(46 * win.s));
                 if (win.menuOwner === "read") return Qt.rect(readPill.x, readPill.y, readPill.width, readPill.height);
                 return Qt.rect(0, 0, 0, 0);
@@ -994,19 +1017,13 @@ PanelWindow {
             fixedHeight: win.winH
             height: win.winH
             maxBody: win.winCap
-            title: win.shown ? String(win.shown.prompt || win.shown.title || "") : win.pendingTitle
+            title: win.turns.length ? String(win.turns[0].title || "") : win.pendingTitle
             quote: win.selText
             source: String(win.sel.host || win.sel.app || "")
-            text: win.shown ? String(win.shown.text || "") : ""
+            turns: win.turns
             phase: win.phase
-            error: win.shown ? String(win.shown.error || "") : ""
-            fix: win.shown && win.shown.fix ? String(win.shown.fix) : ""
             write: win.sel.mode === "write" && win.sel.replace === true
             pinned: win.pinned
-            page: win.helper.pageIndex
-            pages: Math.max(1, win.helper.pages.length)
-            model: win.shown ? String(win.shown.model || "") : ""
-            provider: win.shown ? String(win.shown.provider || "") : ""
             approval: win.helper.approval
             approvalError: win.helper.approval ? Approvals.errorFor(String(win.helper.approval.id)) : ""
             listening: win.helper.listening === "follow"
@@ -1019,12 +1036,15 @@ PanelWindow {
                 answer.stopGuard = true;
                 guard.restart();
             }
-            onRegenerate: win.helper.call("regenerate", {}, (ok, v) => { if (ok) win.expectPage = Number(v && v.page !== undefined ? v.page : -1); })
+            onRegenerate: {
+                win.expect("regen", "");
+                win.helper.call("regenerate", {}, win.settleCall);
+            }
             onRegenerateMenu: win.openMenu("regen", "window")
             onGo: index => win.helper.call("page", { index: index })
             onPrimary: win.closeAfter(answer.write ? "replace" : "copy")
             onInsert: win.closeAfter("insert")
-            onCopy: win.helper.call("copy")
+            onCopyText: text => win.helper.call("copy", { text: text, quiet: true })
             onSpeak: {
                 win.readX = win.winX;
                 win.readY = win.winY + win.winH + Math.round(8 * win.s);
@@ -1032,12 +1052,16 @@ PanelWindow {
                 win.helper.call("speak", {});
             }
             onContinueRyoni: win.closeAfter("continue")
-            onFollowup: text => {
+            onFollowup: (text, edit) => {
                 answer.follow.text = "";
-                win.helper.call("followup", { prompt: text }, (ok, v) => { if (ok) win.expectPage = Number(v && v.page !== undefined ? v.page : -1); });
+                win.expect(edit ? "edit" : "follow", text);
+                win.helper.call("followup", edit ? { prompt: text, edit: true } : { prompt: text }, win.settleCall);
             }
             onMic: win.helper.listen("follow")
-            onFixIt: win.helper.call("fix", { action: String(win.shown && win.shown.fixAction ? win.shown.fixAction : win.helper.status.fixAction || "") })
+            onFixIt: {
+                const last = win.turns.length ? win.turns[win.turns.length - 1] : null;
+                win.helper.call("fix", { action: String(last && last.fixAction ? last.fixAction : win.helper.status.fixAction || "") });
+            }
             onAnswered: (id, verdict) => Approvals.answer(id, verdict)
             onLink: url => Qt.openUrlExternally(url)
             onDragBy: (dx, dy) => {

@@ -26,7 +26,7 @@ Bubble {
             active: !root.done && !root.waiting
             size: Math.round(14 * root.s)
         }
-        OniMark { anchors.verticalCenter: parent.verticalCenter; visible: root.done; size: Math.round(16 * root.s) }
+        OniBadge { anchors.verticalCenter: parent.verticalCenter; visible: root.done; box: 20 }
         Text2 {
             id: lab
             anchors.verticalCenter: parent.verticalCenter
