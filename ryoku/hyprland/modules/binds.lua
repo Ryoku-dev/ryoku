@@ -200,6 +200,17 @@ hl.bind(K("XF86AudioNext"),        hl.dsp.exec_cmd("playerctl next"),           
 hl.bind(K("XF86AudioPrev"),        hl.dsp.exec_cmd("playerctl previous"),                             { locked = true })
 hl.bind(K(mod .. " + SHIFT + A"), hl.dsp.exec_cmd("ryoku-restart-audio")) -- recover audio when sound stops coming back
 
+-- Lock keys. The bind never consumes the key, so the xkb lock (and the
+-- keyboard's own LED) still changes exactly as before; the shell reads the
+-- state the key just set and shows its pop-up. It fires on the press: a
+-- release bind does not run for Caps Lock. Scroll Lock is read from its LED,
+-- and Fn/Win Lock have no key to bind at all: the shell watches their LEDs
+-- where the keyboard exposes one. The call is an IPC exec rather than a
+-- global shortcut, so it still works after the shell restarts.
+hl.bind("Caps_Lock",   hl.dsp.exec_cmd("ryoku-shell ipc call lockkeys request caps"),   { locked = true, non_consuming = true, ignore_mods = true }) -- pop-up: Caps Lock on/off
+hl.bind("Num_Lock",    hl.dsp.exec_cmd("ryoku-shell ipc call lockkeys request num"),    { locked = true, non_consuming = true, ignore_mods = true }) -- pop-up: Num Lock on/off
+hl.bind("Scroll_Lock", hl.dsp.exec_cmd("ryoku-shell ipc call lockkeys request scroll"), { locked = true, non_consuming = true, ignore_mods = true }) -- pop-up: Scroll Lock on/off
+
 -- Brightness keys (laptop backlight + external DDC monitors). ryoku-cmd-brightness
 -- steps by display.brightnessStep in shell.json, so Ryoku Settings owns the step.
 hl.bind(K("XF86MonBrightnessUp"),   hl.dsp.exec_cmd("ryoku-cmd-brightness up"),   { locked = true, repeating = true }) -- raise screen brightness

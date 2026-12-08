@@ -365,6 +365,16 @@ func (c *Client) Plugins(args ...string) ([]byte, error) {
 	return c.run(append([]string{"plugins"}, args...)...)
 }
 
+// Locks returns the provider's keyboard lock flags as JSON. A provider with no
+// lock readout returns its ordinary unknown-verb error, and the caller shows
+// nothing rather than a guess.
+func (c *Client) Locks() ([]byte, error) {
+	if c.bin == "" {
+		return nil, ErrNoProvider
+	}
+	return c.run("locks")
+}
+
 // Hyprdrive runs the provider's hyprdrive verb: its status (the binds it offers
 // and what each would take over) or a layout cycle.
 func (c *Client) Hyprdrive(args ...string) ([]byte, error) {
