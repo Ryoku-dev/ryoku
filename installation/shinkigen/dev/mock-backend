@@ -1,0 +1,130 @@
+#!/usr/bin/env bash
+# mock-backend: a stand-in for installation/backend/ryoku-install, for dry runs
+# of the Shinkigen GUI (RYOKU_BACKEND=<this> RYOKU_DRYRUN=1 ryoku-tui bridge).
+# It writes nothing; it only speaks the backend's progress protocol:
+#   @@RYOKU_STEP <id>   for partition filesystems mount pacstrap configure bootloader
+#   @@RYOKU_DONE        once, after the last step
+# plus log lines and pauses (about 25 s in all).
+#
+#   MOCK_SPEED=<n>      scales every pause (0.2 = five times faster, 2 = twice as slow)
+#   MOCK_FAIL_AT=<id>   fails at that step the way the real backend does
+#   MOCK_FREE_MIB=<n>   `probe alongside` reports one free region of n MiB
+set -euo pipefail
+
+if [[ ${RYOKU_DRYRUN:-} != 1 ]]; then
+	echo "mock-backend: refusing to run without RYOKU_DRYRUN=1" >&2
+	exit 2
+fi
+
+# The wizard's read-only disk probes call the backend too.
+if [[ ${1:-} == probe ]]; then
+	if [[ ${2:-} == alongside ]]; then
+		if [[ -n ${MOCK_FREE_MIB:-} ]]; then
+			echo "region 2048 $((2048 + MOCK_FREE_MIB * 2048)) ${MOCK_FREE_MIB}"
+			echo "esp_kind windows"
+			echo "esp_free_kib 65536"
+			echo "verdict ok"
+		else
+			echo "verdict none"
+			echo "message dry run: the mock backend reports no free space (set MOCK_FREE_MIB)."
+		fi
+	fi
+	exit 0
+fi
+
+nap() {
+	sleep "$(awk -v s="$1" -v k="${MOCK_SPEED:-1}" 'BEGIN { printf "%.3f", s * k }')"
+}
+
+stage=startup
+step() {
+	stage=$1
+	printf '@@RYOKU_STEP %s\n' "$1"
+	if [[ ${MOCK_FAIL_AT:-} == "$1" ]]; then
+		nap 1
+		echo "mock-backend: simulating a failure"
+		# die() first, then the EXIT trap's stage line, as the real backend prints them
+		printf 'ERROR: mock-backend: simulated failure while %s\n' "$stage" >&2
+		printf 'ERROR: install failed at stage "%s" (exit 1)\n' "$stage" >&2
+		exit 1
+	fi
+}
+
+disk=${RYOKU_DISK:-/dev/vda}
+part=$disk
+[[ $disk =~ [0-9]$ ]] && part=${disk}p
+
+echo ":: Ryoku installer (dry run, nothing is written)"
+echo ":: target $disk, strategy ${RYOKU_DISK_STRATEGY:-?}, compositor ${RYOKU_COMPOSITOR:-?}"
+nap 1
+
+step partition
+echo "sgdisk --zap-all $disk"
+nap 0.6
+echo "sgdisk -n 1:0:+${RYOKU_ESP_GIB:-1}G -t 1:ef00 -c 1:BOOT $disk"
+nap 0.6
+echo "sgdisk -n 2:0:0 -t 2:8300 -c 2:ryoku $disk"
+echo "partprobe $disk"
+nap 0.8
+
+step filesystems
+echo "mkfs.vfat -F32 -n BOOT ${part}1"
+nap 0.6
+if [[ ${RYOKU_ENCRYPT:-0} == 1 ]]; then
+	echo "cryptsetup luksFormat --type luks2 ${part}2"
+	nap 0.8
+	echo "cryptsetup open ${part}2 cryptroot"
+fi
+echo "mkfs.btrfs -f -L ryoku ${part}2"
+nap 0.6
+echo "btrfs subvolume create @ @home @log @pkg @snapshots"
+nap 0.4
+
+step mount
+echo "mount -o compress=zstd,subvol=@ ${part}2 /mnt"
+nap 0.4
+echo "mount ${part}1 /mnt/boot"
+nap 0.4
+
+step pacstrap
+packages=(
+	base linux linux-firmware amd-ucode intel-ucode btrfs-progs limine efibootmgr
+	networkmanager iwd sudo pipewire pipewire-pulse wireplumber sddm qt6-base
+	qt6-declarative quickshell niri hyprland xdg-desktop-portal-gnome fish
+	firefox nautilus kitty ttf-geologica ttf-martian-mono noto-fonts noto-fonts-emoji
+	ryoku-shell ryoku-hub ryogami ryotunes ryoport ryomanager ryoku-keyring
+	snapper flatpak git pacman-contrib
+)
+n=${#packages[@]}
+echo ":: Synchronizing package databases..."
+nap 0.5
+echo "resolving dependencies... looking for conflicting packages..."
+nap 0.5
+i=0
+for pkg in "${packages[@]}"; do
+	i=$((i + 1))
+	printf '(%d/%d) installing %s\n' "$i" "$n" "$pkg"
+	nap 0.3
+done
+echo ":: Running post-transaction hooks..."
+nap 0.6
+
+step configure
+echo "genfstab -U /mnt >> /mnt/etc/fstab"
+nap 0.5
+echo "locale ${RYOKU_LOCALE:-en_US.UTF-8}, time zone ${RYOKU_TIMEZONE:-UTC}, keymap ${RYOKU_KEYMAP:-us}"
+nap 0.6
+echo "creating user ${RYOKU_USERNAME:-ryoku} on ${RYOKU_HOSTNAME:-ryoku}"
+nap 0.8
+echo "enabling NetworkManager, sddm, snapper"
+nap 0.6
+
+step bootloader
+echo "limine bios-install / efi install into /mnt/boot"
+nap 0.8
+echo "writing /mnt/boot/limine.conf"
+nap 0.6
+echo "sync; umount -R /mnt"
+nap 0.6
+
+printf '@@RYOKU_DONE\n'

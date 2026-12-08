@@ -1,7 +1,8 @@
 # Ryoku Void ISO
 
-The Void image boots straight into the same graphical installer as the Arch
-image. Before setup starts, it shows the short `Ryoku on Void` note covering
+The Void image boots straight into the same text installer the Arch and CachyOS
+images offer as their "Ryoku installer (text)" entry (the Shinkigen GUI is not
+on Void yet). Before setup starts, it shows the short `Ryoku on Void` note covering
 niri-only support and unavailable packages. The ISO carries a complete offline
 XBPS repository and installs x86_64 glibc Void plus Ryoku, SDDM, niri, Limine,
 and dracut.

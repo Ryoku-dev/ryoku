@@ -17,6 +17,8 @@
 #                        chainload entry for the existing OS.
 #   installer contract   the dry-run step/sentinel matrix, the preflight refusals,
 #                        the TUI's layout and safety gates.
+#   Shinkigen            the GUI installer's staging (boot entries, packages,
+#                        trim) and its tty1 session's fallback decisions.
 #
 # Everything here is hermetic and root-free: no disk, no network, no VM. The
 # root-only partitioner and the QEMU boot chain stay in the Install backend tests
@@ -73,9 +75,17 @@ shell_files() {
   # git, not find: a local build leaves gitignored trees (staging, the offline
   # cache) under installation/iso full of vendored and AUR scripts.
   git ls-files -co --exclude-standard -- installation/backend/lib installation/iso \
-    system/hardware/drivers | grep '\.sh$' | sort
+    installation/shinkigen system/hardware/drivers | grep '\.sh$' | sort
+  # the Shinkigen tty1 session ships without an extension.
+  printf '%s\n' installation/shinkigen/airootfs/usr/local/bin/shinkigen-session
   find tests -maxdepth 1 -name 'install-*.sh' -o -maxdepth 1 -name 'limine-*.sh' \
     -o -maxdepth 1 -name 'offline-repo-integrity.sh' | sort
+}
+
+# the Shinkigen tty1 session's decisions (GUI exit codes, heartbeat watchdog,
+# install lock, ryoku.installer=text) against stub cage/qs and a fake root.
+shinkigen_session_gate() {
+  bash installation/shinkigen/dev/session-harness.sh
 }
 
 # 2. the installer's own regression suite, root-free half.
@@ -150,7 +160,8 @@ language_gate() {
 gate "shell syntax" syntax_gate
 gate "shellcheck" shellcheck_gate
 gate "package lists" packages_gate
-gate "ISO variant staging" suite_gate iso-variant-stage cachyos-repo-placement
+gate "ISO variant staging" suite_gate iso-variant-stage cachyos-repo-placement iso-shinkigen-stage
+gate "Shinkigen session" shinkigen_session_gate
 gate "offline install path" suite_gate install-offline install-hooks offline-repo-integrity \
   install-noninteractive
 gate "boot menu" suite_gate limine-bootloader limine-windows

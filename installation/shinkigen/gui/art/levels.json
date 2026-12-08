@@ -1,0 +1,10 @@
+{
+  "hannya": {"black": 0.0456, "white": 0.8122, "gamma": 0.898},
+  "anytos": {"black": 0.0501, "white": 0.8111, "gamma": 0.8743},
+  "caracalla": {"black": 0.0985, "white": 0.9277, "gamma": 2.0},
+  "zeus": {"black": 0.0507, "white": 0.8665, "gamma": 1.1423},
+  "hercules": {"black": 0.0952, "white": 0.8638, "gamma": 1.9323},
+  "general": {"black": 0.0445, "white": 0.8626, "gamma": 0.5},
+  "rikishi": {"black": 0.0409, "white": 0.8584, "gamma": 0.718},
+  "zeus-otricoli": {"black": 0.0422, "white": 0.9334, "gamma": 1.3655}
+}

@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+### Added
+- **The Arch and CachyOS ISOs boot into Shinkigen, a full-screen graphical
+  installer.** tty1 starts it by default; the text installer stays on the same
+  image. Pick "Ryoku installer (text)" in the boot menu (the safe graphics entry
+  also starts the text installer), or let the session fall back on its own
+  when the GUI cannot start or stops responding. A second installer never
+  starts while an install is running. The GUI's fonts and Qt files are trimmed
+  so the image grows by about 150 MB. The Void ISO keeps the text installer.
+
 ### Fixed
 - **The offline install no longer dies at "configure" on the desktop set.**
   `offline-repo.sh` staged a cached package only when its filename matched the

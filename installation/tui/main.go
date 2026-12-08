@@ -35,12 +35,31 @@ const ryokuSupportURL = "https://docs.ryoku.dev"
 // Ryoku community links shown on the welcome screen (logos, press 's' for QR).
 const (
 	discordURL  = "https://discord.gg/8KjBmUEyKA"
+	youtubeURL  = "https://www.youtube.com/@neur0_map"
 	redditURL   = "https://www.reddit.com/r/RyokuArch"
 	xURL        = "https://x.com/neur0map"
+	kofiURL     = "https://ko-fi.com/ryokuarch"
 	iconDiscord = "󰙯" // nf-md-discord
+	iconYouTube = "" // nf-fa-youtube
 	iconReddit  = "" // nf-fa-reddit
 	iconX       = "𝕏"
+	iconKofi    = "" // nf-fa-coffee
 )
+
+// socialLink is one community link. The welcome screen's row and QR page and
+// the GUI's done page (the bridge's socials op) all list these, in this order.
+type socialLink struct {
+	id, label, handle, url, icon string
+	color                        color.Color
+}
+
+var socialLinks = []socialLink{
+	{"discord", "Discord", "Discord", discordURL, iconDiscord, cBlue},
+	{"youtube", "YouTube", "YouTube", youtubeURL, iconYouTube, cRed},
+	{"reddit", "Reddit", "r/RyokuArch", redditURL, iconReddit, cBrand},
+	{"x", "X", "@neur0map", xURL, iconX, cText},
+	{"kofi", "Ko-fi", "Ko-fi", kofiURL, iconKofi, cYell},
+}
 
 // ───────────────────────── palette ─────────────────────────
 var (
@@ -960,8 +979,8 @@ type model struct {
 	istream                                      *installStream
 	hwCPU, hwGPU, hwMem, hwFW, hwDisk, hwProfile string
 
-	showSocialQR             bool
-	qrDiscord, qrReddit, qrX string
+	showSocialQR bool
+	socialQR     []string // per socialLinks, built when the QR page first opens
 
 	introSpr           harmonica.Spring
 	introPos, introVel float64
@@ -1107,6 +1126,46 @@ func layoutSizeDefaults(variant string) (espG, swapG int) {
 	return 1, 16
 }
 
+// applyDiskLayout loads the layout step from what is on the picked disk: the
+// default sizes and subvolumes, the kept and reclaimed partitions, and the
+// alongside probe's region and verdict.
+func (m *model) applyDiskLayout(dl diskLayout) {
+	m.diskG = m.diskTotal
+	m.resetLayoutChoices()
+	m.lsel, m.sAnim = 0, 0
+	m.existing = dl.parts
+	m.gpt, m.bitlocker = dl.gpt, dl.bitlocker
+	m.resizeParts, m.carvePart, m.carveTakeMiB = nil, -1, 0
+	if m.picks["disk"] == "alongside" {
+		// Kept = every real partition (the existing OS stays); reclaim = the
+		// probe's verified failed-install debris, whose GiB the backend frees
+		// and folds into usable space.
+		m.kept, m.freeG = dl.parts, dl.freeG
+		m.reclaim, m.reclaimG = nil, 0
+		m.regionStart, m.regionEnd = dl.regionStart, dl.regionEnd
+		m.probeVerdict, m.probeMessage = dl.probeVerdict, dl.probeMessage
+		m.espKind, m.existingBoot = dl.espKind, dl.existingBoot
+		m.espCount, m.espFreeKiB = dl.espCount, dl.espFreeKiB
+		for _, p := range dl.leftovers {
+			m.reclaim = append(m.reclaim, p)
+			m.reclaimG += p.size
+		}
+		// The resize probe drives the carve picker. When neither the existing gap
+		// nor the reclaimable debris covers the install, pre-select the largest
+		// partition we can shrink so carve is the obvious path, not a dead end.
+		m.resizeParts = probeResize(m.diskDev)
+		if m.freeG+m.reclaimG < minRootGiB+alongsideBootGiB {
+			m.selectDefaultCarve()
+		}
+	} else {
+		m.kept, m.reclaim, m.reclaimG, m.freeG = nil, nil, 0, 0
+		m.regionStart, m.regionEnd = 0, 0
+		m.probeVerdict, m.probeMessage = "", ""
+		m.espKind, m.existingBoot, m.espFreeKiB = "", "", 0
+	}
+	m.clampSwapToLayout() // keep default swap within the layout (backend-consistent)
+}
+
 func (m *model) loadStep() {
 	m.enterPos, m.enterVel = 0, 0
 	s := m.cur()
@@ -1146,41 +1205,7 @@ func (m *model) loadStep() {
 		}
 		m.pick.height = m.listRows()
 	case kPartition:
-		m.diskG = m.diskTotal
-		m.resetLayoutChoices()
-		m.lsel, m.sAnim = 0, 0
-		dl := sysDiskLayout(m.diskDev) // real partitions, used by alongside layout AND the wipe gate
-		m.existing = dl.parts
-		m.gpt, m.bitlocker = dl.gpt, dl.bitlocker
-		m.resizeParts, m.carvePart, m.carveTakeMiB = nil, -1, 0
-		if m.picks["disk"] == "alongside" {
-			// Kept = every real partition (the existing OS stays); reclaim = the
-			// probe's verified failed-install debris, whose GiB the backend frees
-			// and folds into usable space.
-			m.kept, m.freeG = dl.parts, dl.freeG
-			m.reclaim, m.reclaimG = nil, 0
-			m.regionStart, m.regionEnd = dl.regionStart, dl.regionEnd
-			m.probeVerdict, m.probeMessage = dl.probeVerdict, dl.probeMessage
-			m.espKind, m.existingBoot = dl.espKind, dl.existingBoot
-			m.espCount, m.espFreeKiB = dl.espCount, dl.espFreeKiB
-			for _, p := range dl.leftovers {
-				m.reclaim = append(m.reclaim, p)
-				m.reclaimG += p.size
-			}
-			// The resize probe drives the carve picker. When neither the existing gap
-			// nor the reclaimable debris covers the install, pre-select the largest
-			// partition we can shrink so carve is the obvious path, not a dead end.
-			m.resizeParts = probeResize(m.diskDev)
-			if m.freeG+m.reclaimG < minRootGiB+alongsideBootGiB {
-				m.selectDefaultCarve()
-			}
-		} else {
-			m.kept, m.reclaim, m.reclaimG, m.freeG = nil, nil, 0, 0
-			m.regionStart, m.regionEnd = 0, 0
-			m.probeVerdict, m.probeMessage = "", ""
-			m.espKind, m.existingBoot, m.espFreeKiB = "", "", 0
-		}
-		m.clampSwapToLayout() // keep default swap within the layout (backend-consistent)
+		m.applyDiskLayout(sysDiskLayout(m.diskDev)) // real partitions, used by alongside layout AND the wipe gate
 	case kAdministrator, kRootAccount, kOtherPeople:
 		m.loadAccountsStep(s.key)
 	case kNet:
@@ -2842,15 +2867,56 @@ func (m model) headerProgress() string {
 }
 
 func (m *model) ensureSocialQR() {
-	if m.qrDiscord != "" {
+	if m.socialQR != nil {
 		return
 	}
-	gen := func(u string) string {
+	m.socialQR = make([]string, len(socialLinks))
+	for i, l := range socialLinks {
 		var b strings.Builder
-		qrterminal.GenerateHalfBlock(u, qrterminal.L, &b)
-		return b.String()
+		qrterminal.GenerateHalfBlock(l.url, qrterminal.L, &b)
+		m.socialQR[i] = b.String()
 	}
-	m.qrDiscord, m.qrReddit, m.qrX = gen(discordURL), gen(redditURL), gen(xURL)
+}
+
+// flowRow lays blocks left to right gap columns apart, starting a new row
+// (rowGap blank lines below) whenever the next block would pass width w.
+func flowRow(blocks []string, gap, rowGap, w int) string {
+	var rows, cur []string
+	used := 0
+	for _, b := range blocks {
+		bw := lipgloss.Width(b)
+		if len(cur) > 0 && used+gap+bw > w {
+			rows = append(rows, lipgloss.JoinHorizontal(lipgloss.Top, cur...))
+			cur, used = nil, 0
+		}
+		if len(cur) > 0 {
+			cur = append(cur, strings.Repeat(" ", gap))
+			used += gap
+		}
+		cur = append(cur, b)
+		used += bw
+	}
+	if len(cur) > 0 {
+		rows = append(rows, lipgloss.JoinHorizontal(lipgloss.Top, cur...))
+	}
+	spaced := make([]string, 0, 2*len(rows))
+	for i, r := range rows {
+		if i > 0 {
+			for range rowGap {
+				spaced = append(spaced, "")
+			}
+		}
+		spaced = append(spaced, r)
+	}
+	return lipgloss.JoinVertical(lipgloss.Center, spaced...)
+}
+
+// privateUse reports a Nerd Font glyph, which only renders with a Nerd Font.
+func privateUse(s string) bool {
+	for _, r := range s {
+		return r >= 0xE000 && r <= 0xF8FF || r >= 0xF0000
+	}
+	return false
 }
 
 func (m model) welcomeFrame() string {
@@ -2865,24 +2931,27 @@ func (m model) welcomeFrame() string {
 			fg(cText, liveImageLine) + "\n" +
 			fg(cText, i18n.T("Ryoku in a single pass. Nothing is written until you")) + "\n" +
 			fg(cText, i18n.T("confirm on the review screen.")))
-	di, ri := iconDiscord+" ", iconReddit+" "
-	if !nerd { // Private-Use logo glyphs won't render; drop to labels
-		di, ri = "", ""
+	var socials []string
+	for _, l := range socialLinks {
+		head := l.handle
+		if nerd || !privateUse(l.icon) { // Private-Use logo glyphs won't render; drop to labels
+			head = l.icon + " " + head
+		}
+		socials = append(socials, fg(l.color, head))
 	}
-	socials := fg(cBlue, di+"Discord") + fg(cDim, "      ") +
-		fg(cBrand, ri+"r/RyokuArch") + fg(cDim, "      ") +
-		fg(cText, iconX+" @neur0map")
-	block := lipgloss.JoinVertical(lipgloss.Center, logo, "", "", card, "", socials)
+	block := lipgloss.JoinVertical(lipgloss.Center, logo, "", "", card, "", flowRow(socials, 6, 0, m.w-4))
 	foot := lipgloss.PlaceHorizontal(m.w, lipgloss.Center, keyHint("enter", i18n.T("continue"))+fg(cDim, "      ")+keyHint("s", i18n.T("socials & QR")))
 	return lipgloss.JoinVertical(lipgloss.Left, lipgloss.Place(m.w, m.h-2, lipgloss.Center, lipgloss.Center, block), "\n"+foot)
 }
 
 func (m model) welcomeQR() string {
 	if ascii { // QR needs block glyphs, fall back to a plain link list
+		var links []string
+		for _, l := range socialLinks {
+			links = append(links, fg(l.color, fmt.Sprintf("%-9s", l.label))+fg(cText, l.url))
+		}
 		block := lipgloss.JoinVertical(lipgloss.Center, bold(cBrand, i18n.T("Join the Ryoku community")), "",
-			fg(cBlue, "Discord  ")+fg(cText, discordURL),
-			fg(cBrand, "Reddit   ")+fg(cText, redditURL),
-			fg(cText, "X        ")+fg(cText, xURL))
+			lipgloss.JoinVertical(lipgloss.Left, links...))
 		foot := lipgloss.PlaceHorizontal(m.w, lipgloss.Center, keyHint("s / esc", i18n.T("back")))
 		return lipgloss.JoinVertical(lipgloss.Left, lipgloss.Place(m.w, m.h-2, lipgloss.Center, lipgloss.Center, block), "\n"+foot)
 	}
@@ -2899,15 +2968,11 @@ func (m model) welcomeQR() string {
 		return lipgloss.JoinVertical(lipgloss.Center, bold(cText, head), "",
 			strings.TrimRight(b.String(), "\n"), "", fg(cDim, url))
 	}
-	d := tile(iconDiscord, "Discord", discordURL, m.qrDiscord)
-	r := tile(iconReddit, "Reddit", redditURL, m.qrReddit)
-	x := tile(iconX, "X", xURL, m.qrX)
-	var row string
-	if m.w >= 88 {
-		row = lipgloss.JoinHorizontal(lipgloss.Top, d, "   ", r, "   ", x)
-	} else {
-		row = lipgloss.JoinVertical(lipgloss.Center, d, "", r, "", x)
+	tiles := make([]string, len(socialLinks))
+	for i, l := range socialLinks {
+		tiles[i] = tile(l.icon, l.label, l.url, m.socialQR[i])
 	}
+	row := flowRow(tiles, 3, 1, m.w)
 	block := lipgloss.JoinVertical(lipgloss.Center, bold(cBrand, i18n.T("Join the Ryoku community")), "", row)
 	foot := lipgloss.PlaceHorizontal(m.w, lipgloss.Center, keyHint("s / esc", i18n.T("back")))
 	return lipgloss.JoinVertical(lipgloss.Left, lipgloss.Place(m.w, m.h-2, lipgloss.Center, lipgloss.Center, block), "\n"+foot)
@@ -3940,6 +4005,9 @@ func main() {
 	if len(os.Args) > 1 && os.Args[1] == "snapshot" {
 		snapshot()
 		return
+	}
+	if len(os.Args) > 1 && os.Args[1] == "bridge" {
+		os.Exit(runBridge(os.Stdin, os.Stdout))
 	}
 	fm, err := tea.NewProgram(newModel()).Run()
 	if err != nil {

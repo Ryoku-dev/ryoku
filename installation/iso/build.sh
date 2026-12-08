@@ -2,9 +2,10 @@
 # build the Ryoku live ISO.
 #
 # stages a throwaway copy of this archiso profile, bakes the prebuilt
-# installer (TUI + backend) + the repo payload into its airootfs, then hands
-# the staged copy to mkarchiso. the committed profile under installation/iso
-# is never mutated: every generated artifact lands in the staging tree.
+# installers (the Shinkigen GUI, the text TUI, the backend) + the repo payload
+# into its airootfs, then hands the staged copy to mkarchiso. the committed
+# profile under installation/iso is never mutated: every generated artifact
+# lands in the staging tree.
 #
 # usage:
 #   ./build.sh                build the ISO (mkarchiso; root + archiso)
@@ -17,6 +18,10 @@
 #   RYOKU_ISO_REPRO   1 = pin packages to the commit-dated Arch archive (off)
 #   RYOKU_ISO_WORKTREE 1 = bake the working tree (uncommitted and untracked,
 #                     non-ignored files) instead of HEAD, for a local test ISO
+#
+# every ISO carries both installers: tty1 starts the Shinkigen GUI
+# (installation/shinkigen), and the boot menu's "Ryoku installer (text)" entry
+# starts the text TUI.
 set -euo pipefail
 
 PROFILE_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)   # installation/iso
@@ -139,6 +144,7 @@ stage_ryoku_repo() {
 [[ -f $BACKEND_DIR/ryoku-install ]] || die "backend not found at $BACKEND_DIR/ryoku-install"
 [[ -d $BACKEND_DIR/lib ]]        || die "backend lib not found at $BACKEND_DIR/lib"
 [[ -f $REPO_ROOT/installation/installerplan/choices.tsv ]] || die "installer choice manifest not found"
+[[ -f $INSTALL_DIR/shinkigen/stage.sh ]] || die "Shinkigen stager not found at $INSTALL_DIR/shinkigen/stage.sh"
 
 # 1. fresh profile copy. profile components only, never build dirs.
 log "Staging profile -> $PROFILE_STAGE"
@@ -154,6 +160,10 @@ AIROOTFS=$PROFILE_STAGE/airootfs
 # shellcheck source=stage-variant.sh
 source "$PROFILE_DIR/stage-variant.sh"
 ryoku_stage_variant "$VARIANT" "$PROFILE_STAGE"
+
+# The Shinkigen GUI installer and its boot entries, on the same staged copy
+# (installation/shinkigen/README.md).
+bash "$INSTALL_DIR/shinkigen/stage.sh" "$PROFILE_STAGE" || die "staging Shinkigen failed"
 
 # reproducible package set (opt-in). the default build pulls whatever the live
 # mirrors currently serve, so two builds weeks apart differ by upstream package
@@ -201,6 +211,10 @@ stage_repo "$REPO_ROOT" "$AIROOTFS/usr/share/ryoku"
 install -d "$AIROOTFS/usr/share/ryoku/installation/installerplan"
 install -m0644 "$REPO_ROOT/installation/installerplan/choices.tsv" \
   "$AIROOTFS/usr/share/ryoku/installation/installerplan/choices.tsv"
+
+# Shinkigen's GUI, art, compiled shaders and VERSION/CODENAME ride in this payload.
+bash "$INSTALL_DIR/shinkigen/stage.sh" --check-payload "$AIROOTFS/usr/share/ryoku" ||
+  die "the Shinkigen payload is incomplete"
 
 # provenance stamp. records the exact commit + version baked into this payload
 # so the target's deploy step can flag drift from the live [ryoku] repo. keep

@@ -1,0 +1,21 @@
+{
+  "human": {
+    "width": 377,
+    "height": 1061,
+    "tip": [
+      112,
+      1052
+    ],
+    "enters": "top"
+  },
+  "cyborg": {
+    "width": 591,
+    "height": 1096,
+    "tip": [
+      298,
+      8
+    ],
+    "enters": "bottom"
+  },
+  "credit": "Hands: generated for Ryoku"
+}

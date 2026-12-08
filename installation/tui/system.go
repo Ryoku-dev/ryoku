@@ -7,6 +7,7 @@ package main
 
 import (
 	"bufio"
+	"errors"
 	"fmt"
 	"io"
 	"os"
@@ -262,6 +263,10 @@ func lsblkPairs(fields string) []map[string]string {
 	if !ok {
 		return nil
 	}
+	return parseLsblkPairs(out)
+}
+
+func parseLsblkPairs(out string) []map[string]string {
 	var rows []map[string]string
 	for _, line := range strings.Split(out, "\n") {
 		line = strings.TrimSpace(line)
@@ -409,26 +414,58 @@ func excludeDisk(name, size, live string) bool {
 // sysDisks lists installable whole disks, excluding pseudo devices, eMMC boot
 // areas, and the live ISO boot medium. WIRE target.
 func sysDisks() []item {
-	rows := lsblkPairs("NAME,SIZE,MODEL,TRAN,ROTA,TYPE")
-	live := liveDisk()
 	var items []item
+	for _, d := range installableDisks() {
+		kind := "SSD"
+		if d.rota {
+			kind = "HDD"
+		}
+		// Lead the row with what's actually on the disk (from the probe) so the
+		// content summary survives truncation; the size/model/bus follow.
+		sum := diskSummary(sysDiskLayout(d.dev))
+		hint := strings.TrimSpace(fmt.Sprintf("%s · %s · %s · %s %s", sum, humanSize(sysDiskBytes(d.dev)), d.model, strings.ToUpper(d.tran), kind))
+		items = append(items, item{d.dev, d.dev, hint})
+	}
+	return items
+}
+
+// diskRow is one installable whole disk as lsblk reports it.
+type diskRow struct {
+	dev, size, model, tran string // tran: lsblk TRAN, lowercased (nvme, sata, usb, ...)
+	rota, removable        bool
+}
+
+// external is a disk the user plugs in: anything on USB (a UAS enclosure
+// reports RM=0, so the removable flag alone misses it) or marked removable.
+// The installer never picks one by default.
+func (d diskRow) external() bool { return d.tran == "usb" || d.removable }
+
+// installableDisks lists the disks the installer offers, internal ones first
+// so the default target (the first row) is never a USB drive while an
+// internal disk exists.
+func installableDisks() []diskRow {
+	return orderInstallableDisks(lsblkPairs("NAME,SIZE,MODEL,TRAN,ROTA,TYPE,RM"), liveDisk())
+}
+
+// orderInstallableDisks drops what excludeDisk hides and puts internal disks
+// before external ones, each group in lsblk's order.
+func orderInstallableDisks(rows []map[string]string, live string) []diskRow {
+	var internal, external []diskRow
 	for _, r := range rows {
 		if r["TYPE"] != "disk" || excludeDisk(r["NAME"], r["SIZE"], live) {
 			continue
 		}
-		kind := "SSD"
-		if r["ROTA"] == "1" {
-			kind = "HDD"
+		d := diskRow{
+			dev: r["NAME"], size: r["SIZE"], model: strings.TrimSpace(r["MODEL"]),
+			tran: strings.ToLower(strings.TrimSpace(r["TRAN"])), rota: r["ROTA"] == "1", removable: r["RM"] == "1",
 		}
-		tran := strings.ToUpper(r["TRAN"])
-		model := strings.TrimSpace(r["MODEL"])
-		// Lead the row with what's actually on the disk (from the probe) so the
-		// content summary survives truncation; the size/model/bus follow.
-		sum := diskSummary(sysDiskLayout(r["NAME"]))
-		hint := strings.TrimSpace(fmt.Sprintf("%s · %s · %s · %s %s", sum, humanSize(sysDiskBytes(r["NAME"])), model, tran, kind))
-		items = append(items, item{r["NAME"], r["NAME"], hint})
+		if d.external() {
+			external = append(external, d)
+		} else {
+			internal = append(internal, d)
+		}
 	}
-	return items
+	return append(internal, external...)
 }
 
 // diskHint explains an empty disk list on the target-disk step. Intel VMD (RST)
@@ -499,6 +536,9 @@ type diskLayout struct {
 
 // sysDiskLayout reads the existing partitions and largest free region of a disk.
 func sysDiskLayout(disk string) diskLayout {
+	if dl, ok := demoDiskLayout(disk); ok {
+		return dl
+	}
 	var dl diskLayout
 	if pt, ok := run("blkid", "-o", "value", "-s", "PTTYPE", disk); ok {
 		dl.gpt = strings.TrimSpace(pt) == "gpt"
@@ -818,7 +858,9 @@ func bars(sig string) string {
 // hwInfo is the detected-hardware summary shown on the hardware card.
 type hwInfo struct {
 	cpu, gpu, mem, fw, disk, profile string
-	hybrid, ok, bios, secureBoot     bool
+	hybrid, ok, bios, secureBoot, vm bool
+	gpus                             []string // the lspci display controller lines
+	memBytes                         int64
 }
 
 var (
@@ -844,6 +886,7 @@ func detectHardware() hwInfo {
 
 	virt, _ := run("systemd-detect-virt")
 	isVM := virt != "" && virt != "none"
+	h.vm = isVM
 
 	gpuLines := []string{}
 	hasNvidia, hasAMD, hasIntel := false, false, false
@@ -853,17 +896,17 @@ func detectHardware() hwInfo {
 				continue
 			}
 			gpuLines = append(gpuLines, l)
-			ll := strings.ToLower(l)
-			switch {
-			case strings.Contains(ll, "nvidia"):
+			switch gpuVendor(l) {
+			case "nvidia":
 				hasNvidia = true
-			case strings.Contains(ll, "amd") || strings.Contains(ll, "ati") || strings.Contains(ll, "radeon"):
+			case "amd":
 				hasAMD = true
-			case strings.Contains(ll, "intel"):
+			case "intel":
 				hasIntel = true
 			}
 		}
 	}
+	h.gpus = gpuLines
 	h.gpu = summarizeGPU(gpuLines)
 	h.hybrid = hasNvidia && (hasAMD || hasIntel)
 
@@ -873,6 +916,7 @@ func detectHardware() hwInfo {
 				if f := strings.Fields(l); len(f) >= 2 {
 					if kb, err := strconv.Atoi(f[1]); err == nil {
 						h.mem = fmt.Sprintf("%d GiB", (kb+512*1024)/(1024*1024))
+						h.memBytes = int64(kb) * 1024
 					}
 				}
 				break
@@ -892,19 +936,13 @@ func detectHardware() hwInfo {
 	}
 	h.secureBoot = secureBootEnabled() // Limine is unsigned; blocks Review when on
 
-	if rows := lsblkPairs("NAME,SIZE,MODEL,ROTA,TYPE"); len(rows) > 0 {
-		live := liveDisk()
-		for _, r := range rows {
-			if r["TYPE"] != "disk" || excludeDisk(r["NAME"], r["SIZE"], live) {
-				continue
-			}
-			kind := "SSD"
-			if r["ROTA"] == "1" {
-				kind = "HDD"
-			}
-			h.disk = strings.TrimSpace(fmt.Sprintf("%s · %s · %s (%s)", r["NAME"], r["SIZE"], r["MODEL"], kind))
-			break
+	if disks := installableDisks(); len(disks) > 0 { // the default target, internal first
+		d := disks[0]
+		kind := "SSD"
+		if d.rota {
+			kind = "HDD"
 		}
+		h.disk = strings.TrimSpace(fmt.Sprintf("%s · %s · %s (%s)", d.dev, d.size, d.model, kind))
 	}
 
 	h.profile = suggestProfile(isVM, hasNvidia, hasAMD, hasIntel)
@@ -946,28 +984,63 @@ func secureBootEnabled() bool {
 	return data[len(data)-1] == 1
 }
 
+// gpuVendor classifies one lspci display controller line. A bare "ati" match
+// would catch "Intel Corporation", so ATI only counts as its own vendor tag.
+func gpuVendor(line string) string {
+	l := strings.ToLower(line)
+	switch {
+	case strings.Contains(l, "nvidia"):
+		return "nvidia"
+	case strings.Contains(l, "intel"):
+		return "intel"
+	case strings.Contains(l, "advanced micro devices") || strings.Contains(l, "amd") ||
+		strings.Contains(l, "radeon") || strings.Contains(l, "ati technologies") || strings.Contains(l, "/ati]"):
+		return "amd"
+	}
+	return "other"
+}
+
 func summarizeGPU(lines []string) string {
 	var names []string
 	for _, l := range lines {
-		// Prefer the bracketed marketing name, e.g. "[GeForce RTX 4060]".
-		if a := strings.LastIndex(l, "["); a >= 0 {
-			if b := strings.Index(l[a:], "]"); b > 0 {
-				names = append(names, strings.TrimSpace(l[a+1:a+b]))
-				continue
-			}
-		}
-		if i := strings.Index(l, ": "); i >= 0 {
-			rest := l[i+2:]
-			if j := strings.Index(rest, ": "); j >= 0 {
-				rest = rest[j+2:]
-			}
-			names = append(names, strings.TrimSpace(rest))
+		if name := gpuName(l); name != "" {
+			names = append(names, name)
 		}
 	}
 	if len(names) == 0 {
 		return i18n.T("unclassified")
 	}
 	return strings.Join(names, " + ")
+}
+
+var gpuRevRe = regexp.MustCompile(`\s*\(rev [0-9a-fA-F]+\)$`)
+
+// gpuName is one lspci display controller line's model. The bracketed
+// marketing name wins ("[GeForce RTX 4060]"), except AMD's vendor tag
+// "[AMD/ATI]", whose model is the chip name after it ("Phoenix1").
+func gpuName(l string) string {
+	i := strings.Index(l, ": ")
+	if i < 0 {
+		return ""
+	}
+	rest := l[i+2:]
+	if j := strings.Index(rest, ": "); j >= 0 {
+		rest = rest[j+2:]
+	}
+	rest = gpuRevRe.ReplaceAllString(strings.TrimSpace(rest), "")
+	if a := strings.LastIndex(rest, "["); a >= 0 {
+		if b := strings.Index(rest[a:], "]"); b > 0 {
+			tag := strings.TrimSpace(rest[a+1 : a+b])
+			if !strings.EqualFold(tag, "AMD/ATI") {
+				return tag
+			}
+			if chip := strings.TrimSpace(rest[a+b+1:]); chip != "" {
+				return "AMD " + chip
+			}
+			return "AMD"
+		}
+	}
+	return rest
 }
 
 // applyKeymap loads the chosen console keymap so the rest of the wizard is typed
@@ -1482,11 +1555,24 @@ func sanitizeLine(s string) string {
 func (m *model) startInstall() tea.Cmd {
 	st := &installStream{ch: make(chan tea.Msg, 128), procDone: make(chan struct{})}
 	m.istream = st
+	fail := func(err error) tea.Cmd {
+		close(st.procDone)
+		st.ch <- installDoneMsg{err} // buffered channel: never blocks
+		return st.wait()
+	}
+	// The same lock the GUI's bridge takes: the TUI and the GUI never run two
+	// installs at once. The backend inherits it (ExtraFiles below) and holds it
+	// until it exits. The TUI keeps no live log, so the lock names none.
+	lock, err := takeInstallLock("")
+	if errors.Is(err, errInstallRunning) {
+		return fail(fmt.Errorf("%s", i18n.T("An install is already running.")))
+	} else if err != nil {
+		return fail(fmt.Errorf("%s", i18n.Tf("Could not take the install lock: %s", err)))
+	}
 	installEnv, err := m.installEnvChecked()
 	if err != nil {
-		close(st.procDone)
-		st.ch <- installDoneMsg{err}
-		return st.wait()
+		lock.Close()
+		return fail(err)
 	}
 	var dryAccountFile string
 	if m.dry {
@@ -1514,18 +1600,25 @@ func (m *model) startInstall() tea.Cmd {
 	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
 	pr, pw := io.Pipe()
 	cmd.Stdout, cmd.Stderr = pw, pw
+	cmd.ExtraFiles = []*os.File{lock.file()}
 	st.cmd = cmd
 	// Start synchronously: st.cmd.Process is then set before any ctrl+c abort can
 	// read it (no data race with kill), and a spawn failure surfaces at once.
 	if err := cmd.Start(); err != nil {
+		lock.Close()
 		cleanupDryAccounts()
-		close(st.procDone)
-		st.ch <- installDoneMsg{err} // buffered channel: never blocks
-		return st.wait()
+		return fail(err)
 	}
+	lock.record("", cmd.Process.Pid)
 	go func() {
 		done := make(chan error, 1)
-		go func() { done <- cmd.Wait(); cleanupDryAccounts(); pw.Close(); close(st.procDone) }()
+		go func() {
+			done <- cmd.Wait()
+			lock.Close()
+			cleanupDryAccounts()
+			pw.Close()
+			close(st.procDone)
+		}()
 		sc := bufio.NewScanner(pr)
 		sc.Buffer(make([]byte, 1<<20), 1<<20)
 		for sc.Scan() {
