@@ -1,6 +1,6 @@
 # Maintainer: Ryoku <releases@ryoku.dev>
 pkgname=ryomanager
-pkgver=0.1.0.r27.g459c671
+pkgver=0.2.0
 pkgrel=1
 pkgdesc="System monitor and process manager for Ryoku"
 arch=('x86_64')
@@ -9,10 +9,10 @@ license=('GPL-3.0-only')
 depends=('gtk3' 'webkit2gtk-4.1')
 makedepends=('go' 'nodejs' 'npm' 'pkgconf')
 options=('!debug')
-_commit=459c6714e31276f73025369e722cf4ab48eccbc3
+_commit=2eb028929d4e58e45c780d1db8fcce8653deb38a
 source=("$pkgname-$_commit.tar.gz::$url/archive/$_commit.tar.gz"
         "$pkgname.desktop")
-sha256sums=('60b83e0663166035a5f81fa456d543ceb324d6286b9699f37d8a47fa460c39f7'
+sha256sums=('590ef2eff6ec24e62dd6439b19c45d70c1ef51b1246d7c2ea5418481e128f03d'
             '272208da12aae75b258dd92bdd0978dff8c28708358802bfe565bbc3f2adbb52')
 
 build() {
@@ -35,6 +35,6 @@ package() {
   install -Dm644 "$srcdir/$pkgname.desktop" \
     "$pkgdir/usr/share/applications/$pkgname.desktop"
   install -Dm644 build/appicon.png \
-    "$pkgdir/usr/share/icons/hicolor/64x64/apps/$pkgname.png"
+    "$pkgdir/usr/share/icons/hicolor/512x512/apps/$pkgname.png"
   install -Dm644 LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
 }
