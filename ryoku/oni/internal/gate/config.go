@@ -40,6 +40,8 @@ type config struct {
 	Routes      []routeRecord     `json:"routes,omitempty"`
 	Favourites  []string          `json:"favourites,omitempty"`
 	Clients     []clientRecord    `json:"clients,omitempty"`
+	// Logins are the harness sign-ins the person added as providers.
+	Logins []loginRecord `json:"logins,omitempty"`
 	// Decider is the optional decision model that refines the rules.
 	Decider deciderConfig `json:"decider"`
 }
@@ -105,7 +107,8 @@ func loadConfig(path string) (config, error) {
 	}
 	cfg.LegacyLocal = nil
 	for id := range cfg.Providers {
-		if !catalog.LocalID(id) && !slices.ContainsFunc(cfg.Custom, func(p catalog.Provider) bool { return strings.EqualFold(p.ID, id) }) {
+		login := slices.ContainsFunc(cfg.Logins, func(r loginRecord) bool { return r.ID == id })
+		if !catalog.LocalID(id) && !login && !slices.ContainsFunc(cfg.Custom, func(p catalog.Provider) bool { return strings.EqualFold(p.ID, id) }) {
 			delete(cfg.Providers, id)
 		}
 	}
@@ -139,6 +142,16 @@ func (c *config) check() error {
 	for _, r := range c.Routes {
 		if !routeID.MatchString(r.ID) {
 			return fmt.Errorf("%q cannot be a route id.", r.ID)
+		}
+	}
+	logins := map[string]bool{}
+	for _, r := range c.Logins {
+		if _, ok := findLoginKind(r.ID); !ok || logins[r.ID] {
+			return fmt.Errorf("%q cannot be a sign-in: use %s or %s, once each.", r.ID, wire.LoginCodex, wire.LoginClaude)
+		}
+		logins[r.ID] = true
+		if err := catalog.CheckSettings(r.ID, r.Settings); err != nil {
+			return err
 		}
 	}
 	seen := map[string]bool{}
@@ -257,8 +270,9 @@ func (g *Gate) enabledLocked(providerID string) bool {
 		return *on
 	}
 	// a local server is off until chosen too: whatever listens on its port
-	// may be another program, and would get every client's prompts
-	return slices.ContainsFunc(g.cfg.Custom, func(p catalog.Provider) bool { return p.ID == providerID })
+	// may be another program, and would get every client's prompts; a
+	// provider or sign-in the person added is on
+	return slices.ContainsFunc(g.cfg.Custom, func(p catalog.Provider) bool { return p.ID == providerID }) || g.loginIndexLocked(providerID) >= 0
 }
 
 // namedKey says the user named a Kura item for a provider's key.

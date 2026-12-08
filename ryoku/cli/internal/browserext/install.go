@@ -11,6 +11,7 @@ import (
 	"os"
 	"path/filepath"
 	"sort"
+	"syscall"
 )
 
 // BrowserStatus is one browser as `ryoku-host oni-helper status` reports it.
@@ -18,15 +19,21 @@ type BrowserStatus struct {
 	ID   string `json:"id"`
 	Name string `json:"name"`
 	// Family is "firefox" or "chromium": which developer-mode steps apply.
-	Family    string `json:"family"`
-	Installed bool   `json:"installed"`
-	Connected bool   `json:"connected"`
+	Family string `json:"family"`
+	// Installed is true when the extension is set up for this browser.
+	Installed bool `json:"installed"`
+	Connected bool `json:"connected"`
 	// Auto is true when Ryoku can add the extension to this browser itself.
 	Auto bool `json:"auto"`
 	// Manual is the path to add it by hand in developer mode.
 	Manual string `json:"manual"`
-	// Reason says why Auto is false, in words.
+	// State is connected, installed (set up, waiting for the browser),
+	// available (Install adds it) or manual (by hand only).
+	State string `json:"state"`
+	// Reason says, in a sentence, why the browser is in this state.
 	Reason string `json:"reason,omitempty"`
+	// Next is the one thing the person does next ("" when connected).
+	Next string `json:"next,omitempty"`
 }
 
 // Status is the whole report.
@@ -49,65 +56,161 @@ func (e Env) Status() Status {
 	}
 	s.Browsers = []BrowserStatus{}
 	for _, b := range Browsers {
-		if !e.Present(b) {
-			continue
+		if e.Present(b) {
+			s.Browsers = append(s.Browsers, e.BrowserStatus(b))
 		}
-		auto, reason := e.Auto(b)
-		family := "chromium"
-		if b.Gecko {
-			family = "firefox"
-		}
-		s.Browsers = append(s.Browsers, BrowserStatus{
-			ID: b.ID, Name: b.Name, Family: family,
-			Installed: e.Installed(b), Connected: e.Connected(b),
-			Auto: auto, Reason: reason, Manual: e.Manual(b),
-		})
 	}
 	return s
+}
+
+// BrowserStatus reports one browser.
+func (e Env) BrowserStatus(b Browser) BrowserStatus {
+	plan := e.Plan(b)
+	family := "chromium"
+	if b.Gecko {
+		family = "firefox"
+	}
+	st := BrowserStatus{
+		ID: b.ID, Name: b.Name, Family: family,
+		Installed: e.installedFor(b, plan), Connected: e.Connected(b),
+		Auto: plan.Method != MethodNone, Manual: e.Manual(b),
+	}
+	st.State, st.Reason, st.Next = e.describe(b, plan, st.Installed, st.Connected)
+	return st
 }
 
 // Auto reports whether the extension can be added to b without the person,
 // and why not.
 func (e Env) Auto(b Browser) (bool, string) {
-	switch {
-	case b.Gecko:
-		if !exists(e.XPI()) {
-			return false, "this build of Ryoku has no signed Firefox extension"
-		}
-		if len(e.PolicyTargets(b)) == 0 {
-			return false, b.Name + " is not installed from a package Ryoku can find"
-		}
-		return true, ""
-	case b.UserExternal != "" || b.SystemExternal != "":
-		if !exists(e.CRX()) {
-			return false, "this build of Ryoku has no signed Chromium extension"
-		}
-		if _, err := CRXVersion(e.CRX()); err != nil {
-			return false, "the packaged Chromium extension cannot be read"
-		}
-		return true, ""
-	default:
-		return false, b.Name + " only takes the extension in developer mode"
-	}
+	p := e.Plan(b)
+	return p.Method != MethodNone, p.Reason
 }
 
-// Installed reports whether b is set to install the extension: its policy
-// names the package file, or an external-extension file points at it.
+// Installed reports whether b is set up to load the extension: everything
+// its method writes is in place and current.
 func (e Env) Installed(b Browser) bool {
-	if b.Gecko {
-		for _, p := range e.PolicyTargets(b) {
-			if e.policyHasEntry(p) {
-				return true
-			}
-		}
+	return e.installedFor(b, e.Plan(b))
+}
+
+func (e Env) installedFor(b Browser, p Plan) bool {
+	if p.Method == MethodNone {
 		return false
 	}
-	for _, p := range e.externalPaths(b) {
-		if e.externalCurrent(p) {
-			return true
+	ts, err := e.targets(b, p)
+	if err != nil || len(ts) == 0 {
+		return false
+	}
+	for _, t := range ts {
+		if !e.current(t) {
+			return false
 		}
 	}
+	return true
+}
+
+// target is one file a method writes.
+type target struct {
+	Kind     string // external, policy, appscope, xpi
+	Path     string // the file, as written
+	URL      string // policy: what it installs
+	Pref     bool   // policy: the signature check goes off
+	Personal bool   // the person writes it; otherwise root does
+	// Theme marks Zen's signed entry, which the theme feature owns: added
+	// when missing, never recorded, never removed here.
+	Theme bool
+}
+
+func (e Env) targets(b Browser, p Plan) ([]target, error) {
+	var out []target
+	switch p.Method {
+	case MethodExternal:
+		if u := e.userExternalPath(b); u != "" {
+			out = append(out, target{Kind: "external", Path: u, Personal: true})
+		}
+		if s := e.systemExternalPath(b); s != "" {
+			out = append(out, target{Kind: "external", Path: s})
+		}
+	case MethodPolicy:
+		for _, path := range e.PolicyTargets(b) {
+			out = append(out, target{Kind: "policy", Path: path, URL: e.xpiURL(), Personal: e.personal(path), Theme: b.ThemePolicy})
+		}
+	case MethodUnsigned:
+		xpi, err := e.UnsignedXPI(b)
+		if err != nil {
+			return nil, err
+		}
+		file := e.xpiFile(xpi)
+		out = append(out, target{Kind: "xpi", Path: file, Personal: file == xpi})
+		for _, path := range e.PolicyTargets(b) {
+			out = append(out, target{Kind: "policy", Path: path, URL: "file://" + xpi, Pref: true, Personal: e.personal(path)})
+		}
+	case MethodAppScope:
+		for _, root := range p.Roots {
+			path := appScopePath(root)
+			out = append(out, target{Kind: "appscope", Path: path, Personal: e.personal(path)})
+		}
+	}
+	return out, nil
+}
+
+func (e Env) current(t target) bool {
+	switch t.Kind {
+	case "external":
+		return e.externalCurrent(t.Path)
+	case "policy":
+		return policyEntryURL(t.Path) == t.URL && (!t.Pref || policySignaturesOff(t.Path))
+	case "appscope":
+		return e.appScopeCurrent(t.Path)
+	case "xpi":
+		return e.xpiCurrent(t.Path)
+	}
 	return false
+}
+
+// apply writes t and notes in rec what it added.
+func (e Env) apply(b Browser, t target, rec *record) error {
+	switch t.Kind {
+	case "external":
+		body, err := e.externalBody()
+		if err != nil {
+			return err
+		}
+		if err := writeJSON(t.Path, body, 0o644); err != nil {
+			return err
+		}
+		if !t.Personal {
+			rec.add(recordEntry{Browser: b.ID, Kind: "external", Path: t.Path, Created: true})
+		}
+	case "policy":
+		created, had, prefAdded, err := addPolicy(t.Path, t.URL, t.Pref)
+		if err != nil {
+			return err
+		}
+		// Only what this added is recorded, so removal never takes out an
+		// admin's entry or a preference the person set.
+		if (!had || prefAdded) && !t.Theme {
+			rec.add(recordEntry{Browser: b.ID, Kind: "policy", Path: t.Path, Created: created, Pref: prefAdded})
+		}
+	case "appscope":
+		dir := filepath.Dir(t.Path)
+		if !exists(dir) {
+			if err := os.MkdirAll(dir, 0o755); err != nil {
+				return err
+			}
+			rec.add(recordEntry{Browser: b.ID, Kind: "dir", Path: dir, Created: true})
+		}
+		if err := writeFile(t.Path, []byte(e.unsignedSourceURL()+"\n"), 0o644); err != nil {
+			return err
+		}
+		rec.add(recordEntry{Browser: b.ID, Kind: "appscope", Path: t.Path, Created: true})
+	case "xpi":
+		if _, err := e.ensureXPI(t.Path); err != nil {
+			return err
+		}
+		pruneXPIs(t.Path)
+		rec.add(recordEntry{Browser: b.ID, Kind: "xpi", Path: t.Path, Created: true})
+	}
+	return nil
 }
 
 func (e Env) userExternalPath(b Browser) string {
@@ -122,16 +225,6 @@ func (e Env) systemExternalPath(b Browser) string {
 		return ""
 	}
 	return filepath.Join(e.Sys(b.SystemExternal), ChromiumID+".json")
-}
-
-func (e Env) externalPaths(b Browser) []string {
-	var out []string
-	for _, p := range []string{e.userExternalPath(b), e.systemExternalPath(b)} {
-		if p != "" {
-			out = append(out, p)
-		}
-	}
-	return out
 }
 
 // externalBody is Chromium's external-extension file: the packaged CRX and
@@ -159,62 +252,84 @@ func (e Env) externalCurrent(path string) bool {
 
 // NeedsSystem reports whether adding the extension to b takes root.
 func (e Env) NeedsSystem(b Browser) bool {
-	return b.Gecko || (b.SystemExternal != "" && b.UserExternal == "")
+	ts, _ := e.targets(b, e.Plan(b))
+	for _, t := range ts {
+		if !t.Personal {
+			return true
+		}
+	}
+	return false
 }
 
-// InstallUser does the person's part for b: the native host, and Chromium's
-// per-user external-extension file. It reports whether a system part is
+// InstallUser does the person's part for b: the native host, and every file
+// of b's method that is the person's (Chromium's external-extension file, a
+// browser unpacked into their home). It reports whether a system part is
 // still to do.
 func (e Env) InstallUser(b Browser) (system bool, err error) {
 	if _, err := e.EnsureHost(b); err != nil {
 		return false, fmt.Errorf("native host for %s: %w", b.Name, err)
 	}
-	if ok, reason := e.Auto(b); !ok {
-		return false, errors.New(reason)
+	p := e.Plan(b)
+	if p.Method == MethodNone {
+		return false, errors.New(p.Reason)
 	}
-	if p := e.userExternalPath(b); p != "" {
-		if !e.externalCurrent(p) {
-			body, err := e.externalBody()
-			if err != nil {
-				return false, err
-			}
-			if err := writeJSON(p, body, 0o644); err != nil {
-				return false, fmt.Errorf("add the extension to %s: %w", b.Name, err)
-			}
+	ts, err := e.targets(b, p)
+	if err != nil {
+		return false, err
+	}
+	rec, err := readRecord(e.userRecord())
+	if err != nil {
+		return false, err
+	}
+	for _, t := range ts {
+		if e.current(t) {
+			continue
 		}
-		return false, nil
+		if !t.Personal {
+			system = true
+			continue
+		}
+		if err := e.apply(b, t, &rec); err != nil {
+			return false, fmt.Errorf("add the extension to %s at %s: %w", b.Name, t.Path, err)
+		}
 	}
-	return e.NeedsSystem(b) && !e.Installed(b), nil
+	return system, writeRecord(e.userRecord(), rec)
 }
 
 // RemoveUser takes back the person's part for b. The native host stays: the
 // palette feature uses it too.
 func (e Env) RemoveUser(b Browser) error {
-	p := e.userExternalPath(b)
-	if p == "" {
-		return nil
+	if p := e.userExternalPath(b); p != "" {
+		if err := os.Remove(p); err != nil && !os.IsNotExist(err) {
+			return fmt.Errorf("remove the extension from %s: %w", b.Name, err)
+		}
 	}
-	if err := os.Remove(p); err != nil && !os.IsNotExist(err) {
-		return fmt.Errorf("remove the extension from %s: %w", b.Name, err)
-	}
-	return nil
+	return revert(e.userRecord(), b.ID)
 }
 
-// recordEntry is one thing the system part added.
+// recordEntry is one thing Ryoku added.
 type recordEntry struct {
 	Browser string `json:"browser"`
-	Kind    string `json:"kind"` // "policy" or "external"
+	Kind    string `json:"kind"` // policy, external, appscope, xpi, dir
 	Path    string `json:"path"`
 	Created bool   `json:"created,omitempty"`
+	// Pref marks a policy entry that also turned the signature check off.
+	Pref bool `json:"pref,omitempty"`
 }
 
 type record struct {
 	Entries []recordEntry `json:"entries"`
 }
 
-func (e Env) readRecord() (record, error) {
+// userRecord notes what the person's part added outside Chromium's own
+// external-extension file.
+func (e Env) userRecord() string {
+	return filepath.Join(e.DataHome, "ryoku", "oni-helper-browser.json")
+}
+
+func readRecord(path string) (record, error) {
 	var r record
-	b, err := os.ReadFile(e.Sys(e.Record))
+	b, err := os.ReadFile(path)
 	if os.IsNotExist(err) {
 		return r, nil
 	}
@@ -222,13 +337,12 @@ func (e Env) readRecord() (record, error) {
 		return r, err
 	}
 	if err := json.Unmarshal(b, &r); err != nil {
-		return record{}, fmt.Errorf("read %s: %w", e.Record, err)
+		return record{}, fmt.Errorf("read %s: %w", path, err)
 	}
 	return r, nil
 }
 
-func (e Env) writeRecord(r record) error {
-	path := e.Sys(e.Record)
+func writeRecord(path string, r record) error {
 	if len(r.Entries) == 0 {
 		if err := os.Remove(path); err != nil && !os.IsNotExist(err) {
 			return err
@@ -245,73 +359,37 @@ func (e Env) writeRecord(r record) error {
 }
 
 func (r *record) add(ent recordEntry) {
-	for _, x := range r.Entries {
+	for i, x := range r.Entries {
 		if x.Browser == ent.Browser && x.Path == ent.Path && x.Kind == ent.Kind {
+			r.Entries[i].Pref = x.Pref || ent.Pref
 			return
 		}
 	}
 	r.Entries = append(r.Entries, ent)
 }
 
-// InstallSystem does the root part for b: the policy entry for the Firefox
-// family, Google Chrome's external-extension file. Everything it adds is
-// recorded, and kept recorded when it runs again.
-func (e Env) InstallSystem(b Browser) error {
-	if ok, reason := e.Auto(b); !ok {
-		return errors.New(reason)
-	}
-	rec, err := e.readRecord()
+// revert takes back what the record at path holds for browser, files before
+// the directories Ryoku made for them, and keeps what it could not remove.
+func revert(path, browser string) error {
+	rec, err := readRecord(path)
 	if err != nil {
 		return err
 	}
-	if b.Gecko {
-		for _, p := range e.PolicyTargets(b) {
-			created, had, err := e.addPolicy(p)
-			if err != nil {
-				return fmt.Errorf("add the %s policy at %s: %w", b.Name, p, err)
-			}
-			// Only what this added is recorded, so removal never takes out an
-			// admin's entry. Zen's entry belongs to the theme feature, which
-			// keeps it installed: never recorded, never removed here.
-			if !had && !b.ThemePolicy {
-				rec.add(recordEntry{Browser: b.ID, Kind: "policy", Path: p, Created: created})
-			}
-		}
-	} else if p := e.systemExternalPath(b); p != "" {
-		body, err := e.externalBody()
-		if err != nil {
-			return err
-		}
-		if !e.externalCurrent(p) {
-			if err := writeJSON(p, body, 0o644); err != nil {
-				return fmt.Errorf("add the extension to %s: %w", b.Name, err)
-			}
-		}
-		rec.add(recordEntry{Browser: b.ID, Kind: "external", Path: p, Created: true})
-	}
-	return e.writeRecord(rec)
-}
-
-// RemoveSystem takes back what InstallSystem recorded for b, and only that.
-func (e Env) RemoveSystem(b Browser) error {
-	rec, err := e.readRecord()
-	if err != nil {
-		return err
-	}
-	var keep []recordEntry
+	var keep, dirs []recordEntry
 	var firstErr error
-	for _, ent := range rec.Entries {
-		if ent.Browser != b.ID {
-			keep = append(keep, ent)
-			continue
-		}
+	undo := func(ent recordEntry) {
 		var err error
 		switch ent.Kind {
 		case "policy":
-			err = removePolicy(ent.Path, ent.Created)
-		case "external":
+			err = removePolicy(ent.Path, ent.Created, ent.Pref)
+		case "external", "appscope", "xpi":
 			if err = os.Remove(ent.Path); os.IsNotExist(err) {
 				err = nil
+			}
+		case "dir":
+			// Only an empty directory goes; anything else in it is not ours.
+			if rerr := os.Remove(ent.Path); rerr != nil && !os.IsNotExist(rerr) && !errors.Is(rerr, syscall.ENOTEMPTY) && !errors.Is(rerr, syscall.EEXIST) {
+				err = rerr
 			}
 		}
 		if err != nil {
@@ -321,16 +399,77 @@ func (e Env) RemoveSystem(b Browser) error {
 			}
 		}
 	}
+	for _, ent := range rec.Entries {
+		switch {
+		case ent.Browser != browser:
+			keep = append(keep, ent)
+		case ent.Kind == "dir":
+			dirs = append(dirs, ent)
+		default:
+			undo(ent)
+		}
+	}
+	for _, ent := range dirs {
+		undo(ent)
+	}
 	rec.Entries = keep
-	if err := e.writeRecord(rec); err != nil && firstErr == nil {
+	if err := writeRecord(path, rec); err != nil && firstErr == nil {
 		firstErr = err
 	}
 	return firstErr
 }
 
+// InstallSystem does the root part for b: every file of b's method that is
+// root's (a Firefox-family policy, a pointer in a system install's add-on
+// folder, the xpi Ryoku packs for it, Google Chrome's external-extension
+// file). Everything it adds is recorded, and kept recorded when it runs
+// again. It never writes a file the person owns.
+func (e Env) InstallSystem(b Browser) error {
+	p := e.Plan(b)
+	if p.Method == MethodNone {
+		return errors.New(p.Reason)
+	}
+	ts, err := e.targets(b, p)
+	if err != nil {
+		return err
+	}
+	rec, err := readRecord(e.Sys(e.Record))
+	if err != nil {
+		return err
+	}
+	for _, t := range ts {
+		if t.Personal {
+			continue
+		}
+		if e.current(t) {
+			// Keep it recorded when this added it earlier; an entry found in
+			// place (an admin's) stays unrecorded.
+			continue
+		}
+		if err := e.apply(b, t, &rec); err != nil {
+			return fmt.Errorf("add the %s extension at %s: %w", b.Name, t.Path, err)
+		}
+	}
+	return writeRecord(e.Sys(e.Record), rec)
+}
+
+// RemoveSystem takes back what InstallSystem recorded for b, and only that.
+func (e Env) RemoveSystem(b Browser) error {
+	return revert(e.Sys(e.Record), b.ID)
+}
+
 // RecordedBrowsers lists the browsers the system part holds entries for.
 func (e Env) RecordedBrowsers() []string {
-	rec, err := e.readRecord()
+	return recordedBrowsers(e.Sys(e.Record))
+}
+
+// UserRecordedBrowsers lists the browsers the person's part holds entries for.
+func (e Env) UserRecordedBrowsers() []string {
+	return recordedBrowsers(e.userRecord())
+}
+
+func recordedBrowsers(path string) []string {
+	rec, err := readRecord(path)
 	if err != nil {
 		return nil
 	}

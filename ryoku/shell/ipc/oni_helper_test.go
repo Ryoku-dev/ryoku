@@ -39,7 +39,7 @@ case "$1 $2" in
 	printf '{"run":"r%s","thread":"t1","kind":"start","model":"m1"}\n' "$n"
 	printf '{"run":"r%s","thread":"t1","kind":"delta","text":"Hello "}\n' "$n"
 	printf '{"run":"r%s","thread":"t1","kind":"delta","text":"there"}\n' "$n"
-	printf '{"run":"r%s","thread":"t1","kind":"done","text":"Hello there","model":"m1","provider":"p1","tokens":7}\n' "$n"
+	printf '{"run":"r%s","thread":"t1","kind":"done","text":"Hello there","model":"m1","provider":"p1","modelName":"Model One","providerName":"Provider One","tokens":7}\n' "$n"
 	exit 0 ;;
 "helper status") printf '{"on":true,"ready":false,"why":"The Gate is off","fix":"Turn on the Gate","fixAction":"gate.on","model":"Auto"}\n' ;;
 "helper actions") printf '{"actions":[{"id":"explain","title":"Explain","mode":"read","kind":"builtin"}]}\n' ;;
@@ -355,6 +355,78 @@ func TestOniHelperRunStreamsAnswer(t *testing.T) {
 	value, err := oniHelperCall(t, d, "continue", `{}`)
 	if body, _ := json.Marshal(value); err != nil || string(body) != `{"chat":"c9"}` || !strings.Contains(fake.calls(), "helper continue r2") {
 		t.Fatalf("continue: %s %v %q", body, err, fake.calls())
+	}
+}
+
+// The window is a thread: a follow-up is the next turn, a regenerate and an
+// edited question are other answers to the last turn, and an edit of the
+// first question asks it again on the same selection.
+func TestOniHelperThreadTurnsAndEdit(t *testing.T) {
+	fake := newOniHelperFake(t)
+	d, h := newOniHelperTest(t, true)
+	h.readContext = func() (oniContext, error) { return oniContext{Text: "Bonjour", Source: "selection"}, nil }
+	if err := h.open(); err != nil {
+		t.Fatal(err)
+	}
+	done := func(n int) oniHelperFrame {
+		t.Helper()
+		return oniHelperWaitFrame(t, h, "page done", func(f oniHelperFrame) bool { return len(f.Pages) == n && f.Pages[n-1].State == "done" })
+	}
+	step := func(method, args string) {
+		t.Helper()
+		if _, err := oniHelperCall(t, d, method, args); err != nil {
+			t.Fatalf("%s %s: %v", method, args, err)
+		}
+	}
+	step("run", `{"action":"ask","prompt":"Why?"}`)
+	f := done(1)
+	if p := f.Pages[0]; p.Turn != 0 || p.ModelName != "Model One" || p.ProviderName != "Provider One" || p.Model != "m1" {
+		t.Fatalf("first page: %+v", p)
+	}
+	step("followup", `{"prompt":"And then?"}`)
+	done(2)
+	step("regenerate", `{"model":"p1/big"}`)
+	done(3)
+	step("followup", `{"prompt":"And after that?","edit":true}`)
+	f = done(4)
+	if turns := [4]int{f.Pages[0].Turn, f.Pages[1].Turn, f.Pages[2].Turn, f.Pages[3].Turn}; turns != [4]int{0, 1, 1, 1} {
+		t.Fatalf("turns %v", turns)
+	}
+	if a := fake.input(t, 2); !a.Regenerate || a.Prompt != "And then?" || a.Edit {
+		t.Fatalf("regenerate input: %+v", a)
+	}
+	if a := fake.input(t, 3); !a.Edit || a.Regenerate || a.Prompt != "And after that?" || a.Thread != "t1" || f.Pages[3].Prompt != "And after that?" {
+		t.Fatalf("edit input: %+v", a)
+	}
+
+	// The first question edited: asked again on the selection, a new thread,
+	// the first answer kept beside it.
+	step("run", `{"action":"ask","prompt":"First?"}`)
+	done(1)
+	step("followup", `{"prompt":"First, in other words?","edit":true}`)
+	f = done(2)
+	if a := fake.input(t, 5); a.Edit || a.Thread != "" || a.Text != "Bonjour" || a.Action != "ask" || a.Prompt != "First, in other words?" {
+		t.Fatalf("first edit input: %+v", a)
+	}
+	if f.Pages[1].Turn != 0 || f.Thread != "t1" {
+		t.Fatalf("first edit page: %+v", f.Pages[1])
+	}
+
+	// An action has no typed question to edit.
+	step("run", `{"action":"explain"}`)
+	done(1)
+	if _, err := oniHelperCall(t, d, "followup", `{"prompt":"x","edit":true}`); err == nil {
+		t.Fatal("an action's turn was edited")
+	}
+
+	// A quiet copy leaves the notice alone; a plain one says Copied.
+	step("copy", `{"text":"sudo pacman -Syu","quiet":true}`)
+	if n := oniHelperTopicFrame(t, h).Notice; n != "" {
+		t.Fatalf("quiet copy noticed %q", n)
+	}
+	step("copy", `{}`)
+	if n := oniHelperTopicFrame(t, h).Notice; n != "Copied" {
+		t.Fatalf("copy notice %q", n)
 	}
 }
 

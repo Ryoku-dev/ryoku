@@ -57,7 +57,7 @@ func (g *Gate) Models(ctx context.Context, args wire.GateModelsArgs) (wire.GateM
 		if args.Provider != "" && v.Provider != args.Provider {
 			continue
 		}
-		if query != "" && !strings.Contains(strings.ToLower(v.ID), query) && !strings.Contains(strings.ToLower(v.Name), query) {
+		if query != "" && !slices.ContainsFunc([]string{v.ID, v.Name, v.DisplayName, v.ProviderName}, func(s string) bool { return strings.Contains(strings.ToLower(s), query) }) {
 			continue
 		}
 		m := wireModel(v, slices.Contains(favourites, v.ID))
@@ -103,7 +103,8 @@ func (g *Gate) modelsByID(ctx context.Context, args wire.GateModelsArgs) (wire.G
 
 func wireModel(v route.ModelView, favourite bool) wire.Model {
 	m := wire.Model{
-		ID: v.ID, Provider: v.Provider, Name: v.Name, Tier: v.Tier, Params: params(v.Params), Reason: v.Reason,
+		ID: v.ID, Provider: v.Provider, Name: v.Name, DisplayName: v.DisplayName, ProviderName: v.ProviderName,
+		Tier: v.Tier, Params: params(v.Params), Reason: v.Reason, VisionBy: v.VisionBy,
 		Context: v.Context, Class: v.Class, ClassBy: v.ClassBy, Tools: v.Tools, ToolsKnown: v.ToolsKnown, ToolsBy: v.ToolsBy,
 		Vision: v.Vision, Reasoning: v.Reasoning, Local: v.Tier == catalog.TierLocal, Favourite: favourite, Available: v.Available,
 	}
@@ -205,8 +206,9 @@ func (g *Gate) Requests(args wire.GateRequestsArgs) (wire.GateRequestsResult, er
 		return wire.GateRequestsResult{}, err
 	}
 	out := wire.GateRequestsResult{Rows: make([]wire.RequestRow, 0, len(rows))}
+	names := g.names()
 	for _, row := range rows {
-		out.Rows = append(out.Rows, g.wireRow(row))
+		out.Rows = append(out.Rows, g.wireRow(row, names))
 	}
 	return out, nil
 }

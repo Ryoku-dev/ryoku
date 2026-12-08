@@ -2,6 +2,7 @@ package main
 
 import (
 	"encoding/json"
+	"fmt"
 	"strings"
 	"testing"
 
@@ -13,12 +14,17 @@ import (
 func TestHelperVerbs(t *testing.T) {
 	action := wire.HelperAction{ID: "saved-1", Title: "Tone", Mode: "both", Kind: "saved", Prompt: "What tone?", Options: []string{}}
 	excerpt := wire.HelperExcerpt{ID: "e1", Text: "kept", At: 1}
+	builtin := wire.HelperAction{ID: "explain", Title: "Explain", Mode: "read", Kind: "builtin", Prompt: "Explain {{content}} simply.", Default: "Explain it.",
+		Override: "Explain {{content}} simply.", Options: []string{}}
 	for _, tc := range []verbCase{
 		{args: []string{"helper", "status"}, op: wire.OpHelperStatus, want: wire.Empty{}, result: wire.HelperStatus{On: true, Ready: true, Model: "Auto", Browsers: []wire.HelperBrowser{}}},
 		{args: []string{"helper", "actions"}, op: wire.OpHelperActions, want: wire.Empty{}, result: wire.HelperActionsResult{Actions: []wire.HelperAction{action}}},
 		{args: []string{"helper", "action", "save"}, stdin: `{"title":"Tone","prompt":"What tone?","mode":"both"}`, op: wire.OpHelperActionSave,
 			want: wire.HelperActionSaveArgs{Title: "Tone", Prompt: "What tone?", Mode: "both"}, result: action},
 		{args: []string{"helper", "action", "remove", "saved-1"}, op: wire.OpHelperActionRemove, want: wire.IDArgs{ID: "saved-1"}, result: wire.Empty{}},
+		{args: []string{"helper", "prompt", "explain", "set"}, stdin: "Explain {{content}} simply.\n", op: wire.OpHelperPromptSet,
+			want: wire.HelperPromptSetArgs{ID: "explain", Prompt: "Explain {{content}} simply.\n"}, result: builtin},
+		{args: []string{"helper", "prompt", "explain", "reset"}, op: wire.OpHelperPromptReset, want: wire.HelperPromptResetArgs{ID: "explain"}, result: builtin},
 		{args: []string{"helper", "cancel", "r1"}, op: wire.OpHelperCancel, want: wire.HelperRunRef{Run: "r1"}, result: wire.Empty{}},
 		{args: []string{"helper", "continue", "r1", "--no-open"}, op: wire.OpHelperContinue, want: wire.HelperRunRef{Run: "r1"}, result: wire.HelperContinueResult{Chat: "ask-1"}},
 		{args: []string{"helper", "keep"}, stdin: `{"text":"kept","source":{"app":"kitty"}}`, op: wire.OpHelperKeep,
@@ -117,27 +123,54 @@ func TestHelperVerbsRefuseWhatTheyDoNotTake(t *testing.T) {
 func TestHelperModelList(t *testing.T) {
 	routes := []wire.Route{{ID: "auto", Name: "Auto"}, {ID: "fast", Name: "Fast"}}
 	models := []wire.Model{
-		{ID: "a/big", Name: "Big One", Class: "strong", Available: true},
-		{ID: "a/mid", Provider: "a", Name: "Mid", Class: "standard", Available: true, Vision: true},
+		{ID: "a/big", Provider: "a", ProviderName: "Alpha Cloud", Name: "big", DisplayName: "Big One Extended Reasoning Preview", Class: "strong", Available: true, Tools: true},
+		{ID: "a/mid", Provider: "a", ProviderName: "Alpha Cloud", Name: "Mid", Class: "standard", Available: true, Vision: true, Tools: true, ToolsKnown: true},
 		{ID: "b/mid", Provider: "b", Name: "Mid", Class: "", Available: true},
-		{ID: "a/tiny", Name: "Tiny", Class: "light", Available: true, Local: true},
+		{ID: "a/tiny", Provider: "a", ProviderName: "Alpha Cloud", Name: "Tiny", Class: "light", Available: true, Local: true},
 		{ID: "a/off", Name: "Off", Class: "light"},
 	}
 	got := helperModelList(routes, models, "a/tiny", "oni/auto", "gone/old-model", "oni/fast", "a/tiny")
 	var rows []string
 	for _, m := range got {
-		rows = append(rows, m.Group+":"+m.Name+":"+m.Note)
+		rows = append(rows, fmt.Sprintf("%s:%s:%s:%s:v%t:t%t:l%t", m.Group, m.Name, m.Provider, m.Note, m.Vision, m.Tools, m.Local))
 	}
 	exp := []string{
-		"auto:Auto:Gate routing",
-		"chosen:Tiny:local",
-		"chosen:old-model:",
-		"chosen:Fast:",
-		"standard:Mid:reads pictures · a",
-		"standard:Mid:b",
-		"strong:Big One:",
+		"auto:Auto:Oni:Picks a model for each question:vfalse:tfalse:lfalse",
+		"chosen:Tiny:Alpha Cloud::vfalse:tfalse:ltrue",
+		"chosen:old-model:::vfalse:tfalse:lfalse",
+		"chosen:Fast:Oni::vfalse:tfalse:lfalse",
+		"standard:Mid:Alpha Cloud::vtrue:ttrue:lfalse",
+		"standard:Mid:b::vfalse:tfalse:lfalse",
+		"strong:Big One Extended Reasoning Preview:Alpha Cloud::vfalse:tfalse:lfalse",
 	}
 	if strings.Join(rows, "|") != strings.Join(exp, "|") {
 		t.Fatalf("rows %q, want %q", rows, exp)
+	}
+}
+
+// helper rules set and clear patch oni.helper.rules with stdin or nothing;
+// show prints the rules as they are.
+func TestHelperRulesVerb(t *testing.T) {
+	isolate(t)
+	got := wire.SettingsGetResult{Helper: wire.HelperSettings{Rules: "- Be brief."}}
+	f := newFakeOni(t, answer(map[string]any{wire.OpSettingsGet: got, wire.OpSettingsPatch: got}))
+	if code, _, stderr := ryoni(t, "- Be brief.\n", "helper", "rules", "set"); code != 0 {
+		t.Fatalf("set: exit %d, %q", code, stderr)
+	}
+	if code, _, stderr := ryoni(t, "", "helper", "rules", "clear"); code != 0 {
+		t.Fatalf("clear: exit %d, %q", code, stderr)
+	}
+	code, stdout, _ := ryoni(t, "", "helper", "rules")
+	if code != 0 || stdout != "- Be brief.\n" {
+		t.Fatalf("show: exit %d, %q", code, stdout)
+	}
+	seen := f.seen()
+	if len(seen) != 3 || seen[0].req.Op != wire.OpSettingsPatch || seen[1].req.Op != wire.OpSettingsPatch ||
+		!sameJSON(t, seen[0].req.Args, wire.SettingsPatchArgs{Key: wire.SettingHelperRules, Value: json.RawMessage(`"- Be brief.\n"`)}) ||
+		!sameJSON(t, seen[1].req.Args, wire.SettingsPatchArgs{Key: wire.SettingHelperRules, Value: json.RawMessage(`""`)}) {
+		t.Fatalf("sent %+v", seen)
+	}
+	if code, _, _ := ryoni(t, strings.Repeat("a", wire.HelperRulesMax+1), "helper", "rules", "set"); code == 0 {
+		t.Fatal("rules over 4 KB were sent")
 	}
 }

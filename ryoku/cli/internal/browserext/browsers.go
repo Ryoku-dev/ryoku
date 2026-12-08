@@ -20,6 +20,8 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+	"syscall"
+	"time"
 )
 
 // The native-messaging host name and the extension ids that may reach it.
@@ -143,8 +145,22 @@ type Env struct {
 	// Share is the packaged extension directory.
 	Share string
 	// Record is where the system layer notes what it added.
-	Record   string
-	LookPath func(string) (string, error)
+	Record string
+	// UnsignedDir is the root-owned directory for the xpi Ryoku packs for a
+	// system browser that takes unsigned add-ons.
+	UnsignedDir string
+	LookPath    func(string) (string, error)
+	// RootOwned reports whether a path (or its nearest existing parent)
+	// belongs to root, so only the system layer may write it.
+	RootOwned func(string) bool
+	// Procs lists the person's running browser processes.
+	Procs func() []Proc
+}
+
+// Proc is one running browser process.
+type Proc struct {
+	Browser string
+	Start   time.Time
 }
 
 // DefaultEnv reads the process environment.
@@ -194,8 +210,17 @@ func (e Env) Defaults() Env {
 	if e.Record == "" {
 		e.Record = "/var/lib/ryoku/oni-helper-browser.json"
 	}
+	if e.UnsignedDir == "" {
+		e.UnsignedDir = "/var/lib/ryoku/browser"
+	}
 	if e.LookPath == nil {
 		e.LookPath = exec.LookPath
+	}
+	if e.RootOwned == nil {
+		e.RootOwned = rootOwned
+	}
+	if e.Procs == nil {
+		e.Procs = runningBrowsers
 	}
 	return e
 }
@@ -321,4 +346,107 @@ func (e Env) Connected(b Browser) bool {
 		}
 	}
 	return false
+}
+
+// rootOwned reports whether p, or its nearest existing parent, is root's.
+func rootOwned(p string) bool {
+	for {
+		fi, err := os.Lstat(p)
+		if err == nil {
+			st, ok := fi.Sys().(*syscall.Stat_t)
+			return !ok || st.Uid == 0
+		}
+		parent := filepath.Dir(p)
+		if parent == p {
+			return true
+		}
+		p = parent
+	}
+}
+
+// personal reports whether the person may write p themselves.
+func (e Env) personal(p string) bool { return !e.RootOwned(p) }
+
+// allPersonal reports whether every path is the person's (and there is one).
+func (e Env) allPersonal(paths []string) bool {
+	for _, p := range paths {
+		if !e.personal(p) {
+			return false
+		}
+	}
+	return len(paths) > 0
+}
+
+// runningBrowsers lists the browser processes this user runs, from /proc.
+// A process's start is its /proc entry's time.
+func runningBrowsers() []Proc {
+	entries, err := os.ReadDir("/proc")
+	if err != nil {
+		return nil
+	}
+	var out []Proc
+	for _, ent := range entries {
+		if _, err := strconv.Atoi(ent.Name()); err != nil {
+			continue
+		}
+		dir := filepath.Join("/proc", ent.Name())
+		exe, err := os.Readlink(filepath.Join(dir, "exe"))
+		if err != nil {
+			continue
+		}
+		id := ExeBrowser(exe)
+		if id == "" {
+			continue
+		}
+		fi, err := os.Stat(dir)
+		if err != nil {
+			continue
+		}
+		out = append(out, Proc{Browser: id, Start: fi.ModTime()})
+	}
+	return out
+}
+
+// ExeBrowser maps a browser executable to its id here ("" for anything
+// else). It matches what the host reports, see ryoku/shell/ipc
+// browserIDFromExe.
+func ExeBrowser(exe string) string {
+	exe = strings.TrimSuffix(exe, " (deleted)")
+	base := filepath.Base(exe)
+	dir := strings.ToLower(filepath.Dir(exe))
+	switch {
+	case base == "librewolf" || base == "librewolf-bin":
+		return "librewolf"
+	case base == "zen" || base == "zen-bin" || ((base == "firefox" || base == "firefox-bin") && strings.Contains(dir, "zen")):
+		return "zen"
+	case base == "firefox" || base == "firefox-bin" || base == "firefox-esr":
+		return "firefox"
+	case base == "brave" || (base == "chrome" && strings.Contains(dir, "brave")):
+		return "brave"
+	case strings.HasPrefix(base, "vivaldi"):
+		return "vivaldi"
+	case base == "msedge":
+		return "microsoft-edge"
+	case base == "chrome" && strings.Contains(dir, "google"):
+		return "google-chrome"
+	case base == "chromium" || base == "chromium-browser" || (base == "chrome" && strings.Contains(dir, "chromium")):
+		return "chromium"
+	}
+	return ""
+}
+
+// Running reports whether b runs now, and when its oldest process started.
+func (e Env) Running(b Browser) (bool, time.Time) {
+	var oldest time.Time
+	found := false
+	for _, p := range e.Procs() {
+		if p.Browser != b.ID {
+			continue
+		}
+		if !found || p.Start.Before(oldest) {
+			oldest = p.Start
+		}
+		found = true
+	}
+	return found, oldest
 }

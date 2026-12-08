@@ -78,6 +78,8 @@ func (s *Service) Run(args wire.HelperRunArgs, watch func(wire.HelperEvent)) (wi
 	}
 	var t *thread
 	var model string
+	// before is the thread as it was, put back when the run is refused
+	var before []llm.Message
 	if args.Thread == "" {
 		t, err = s.newThreadLocked(args, images, set)
 		if err != nil {
@@ -91,7 +93,9 @@ func (s *Service) Run(args wire.HelperRunArgs, watch func(wire.HelperEvent)) (wi
 		if t.running != "" {
 			return wire.HelperRunResult{}, nil, wire.NewError(wire.CodeBusy, "Oni Helper is still answering. Wait for it or stop it.")
 		}
+		before = slices.Clone(t.messages)
 		if err := t.next(args, images); err != nil {
+			t.messages = before
 			return wire.HelperRunResult{}, nil, err
 		}
 	}
@@ -103,7 +107,7 @@ func (s *Service) Run(args wire.HelperRunArgs, watch func(wire.HelperEvent)) (wi
 		if args.Thread == "" {
 			s.dropLocked(t.id)
 		} else {
-			t.undoUnanswered(args)
+			t.messages = before
 		}
 		return wire.HelperRunResult{}, nil, wire.NewError(wire.CodeUnavailable, why+" "+fix)
 	}
@@ -171,12 +175,23 @@ func (s *Service) newThreadLocked(args wire.HelperRunArgs, images []llm.Image, s
 	if !ok {
 		return nil, wire.NewError(wire.CodeInvalid, "Choose one of the tones Oni Helper offers.")
 	}
+	if action.Kind == wire.HelperKindBuiltin {
+		action = overridden(action, set.Prompts)
+		t.action = action
+	}
 	tmpl := action.Prompt
-	if action.ID == wire.HelperActionTranslate && dictionaryWord(text) {
+	// a single word gets the dictionary entry the word card reads, unless
+	// the person rewrote the translation prompt
+	if action.ID == wire.HelperActionTranslate && action.Override == "" && dictionaryWord(text) {
 		tmpl = dictionaryPrompt
 	}
+	// Oni's rules come first as the system message, then the action with
+	// the fenced material, then the person's own rules
 	f := newFence()
 	user := render(tmpl, f, text, args.Context, lang, tn, prompt)
+	if pref := preferences(set.Rules); pref != "" {
+		user += "\n\n" + pref
+	}
 	t.messages = []llm.Message{
 		{Role: llm.RoleSystem, Content: f.system()},
 		{Role: llm.RoleUser, Content: user, Images: images},
@@ -189,7 +204,8 @@ func (s *Service) newThreadLocked(args wire.HelperRunArgs, images []llm.Image, s
 	return t, nil
 }
 
-// next adds a follow-up or takes back the last answer for a regenerate.
+// next adds a follow-up, takes back the last answer for a regenerate, or
+// replaces the last question and its answer for an edit.
 func (t *thread) next(args wire.HelperRunArgs, images []llm.Image) error {
 	if args.Regenerate {
 		if n := len(t.messages); n > 2 && t.messages[n-1].Role == llm.RoleAssistant {
@@ -200,6 +216,17 @@ func (t *thread) next(args wire.HelperRunArgs, images []llm.Image) error {
 	prompt := strings.TrimSpace(args.Prompt)
 	if prompt == "" {
 		return wire.NewError(wire.CodeInvalid, "Type a follow-up question first.")
+	}
+	if args.Edit {
+		if n := len(t.messages); t.messages[n-1].Role == llm.RoleAssistant {
+			t.messages = t.messages[:n-1]
+		}
+		// the first question is the action on the selection, not words
+		// the person typed, so it is asked again as a new thread instead
+		if len(t.messages) <= 2 {
+			return wire.NewError(wire.CodeInvalid, "Ask it again as a new question.")
+		}
+		t.messages = t.messages[:len(t.messages)-1]
 	}
 	if len(t.messages) >= 1+2*threadTurns {
 		return wire.NewError(wire.CodeTooLarge, "This thread is long. Continue it in Ryoni.")
@@ -212,16 +239,6 @@ func (t *thread) next(args wire.HelperRunArgs, images []llm.Image) error {
 	return nil
 }
 
-// undoUnanswered takes back a follow-up that could not be sent.
-func (t *thread) undoUnanswered(args wire.HelperRunArgs) {
-	if args.Regenerate || len(t.messages) <= 2 {
-		return
-	}
-	if t.messages[len(t.messages)-1].Role == llm.RoleUser {
-		t.messages = t.messages[:len(t.messages)-1]
-	}
-}
-
 // answer streams one completion, gathering deltas into events at most
 // every Flush, and ends the run.
 func (s *Service) answer(ctx context.Context, r *run, req gate.Completion) {
@@ -231,7 +248,8 @@ func (s *Service) answer(ctx context.Context, r *run, req gate.Completion) {
 	if label == "" {
 		label = "Auto"
 	}
-	s.emit(r, wire.HelperEvent{Kind: wire.HelperEventStart, Model: label})
+	name, provider := s.o.Gate.Names(req.Model)
+	s.emit(r, wire.HelperEvent{Kind: wire.HelperEventStart, Model: label, ModelName: name, ProviderName: provider})
 
 	var mu sync.Mutex
 	var pending strings.Builder
@@ -282,7 +300,8 @@ func (s *Service) answer(ctx context.Context, r *run, req gate.Completion) {
 
 	switch {
 	case err == nil:
-		s.emit(r, wire.HelperEvent{Kind: wire.HelperEventDone, Text: res.Text, Model: res.Model, Provider: res.Provider, Tokens: res.Input + res.Output})
+		s.emit(r, wire.HelperEvent{Kind: wire.HelperEventDone, Text: res.Text, Model: res.Model, Provider: res.Provider,
+			ModelName: res.ModelName, ProviderName: res.ProviderName, Tokens: res.Input + res.Output})
 	case ctx.Err() != nil || wire.CodeOf(err) == wire.CodeCancelled:
 		s.emit(r, wire.HelperEvent{Kind: wire.HelperEventError, Error: "Stopped.", Code: wire.CodeCancelled})
 	default:

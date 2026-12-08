@@ -3,6 +3,7 @@ package host
 import (
 	"encoding/json"
 	"fmt"
+	"slices"
 	"strings"
 
 	"ryoku-cli/internal/browserext"
@@ -19,8 +20,10 @@ import (
 //	oni-helper remove --system [id...]
 //
 // With no id, install acts on every browser that takes the extension
-// automatically and remove on every browser it was added to. Exit 4 means a
-// named browser is absent or takes the extension in developer mode only.
+// automatically and remove on every browser it was added to. Install prints
+// one line per browser it set up: "<Name>: <what to do next>". Exit 4 means a
+// named browser is absent or takes the extension in developer mode only; its
+// stderr line says why and gives the developer-mode steps.
 func (a *App) OniHelper(args []string) int {
 	if len(args) == 0 {
 		return ExitUsage
@@ -91,31 +94,47 @@ func (a *App) oniHelperInstall(env browserext.Env, ids []string) int {
 	}
 	var system []string
 	var failed []string
+	var done []browserext.Browser
 	for _, b := range targets {
 		if ok, reason := env.Auto(b); !ok {
-			if named {
-				fmt.Fprintf(a.cfg.Stderr, "ryoku-host: %s: %s; add it by hand from %s\n", b.Name, reason, env.Manual(b))
-				code = ExitAbsent
-			}
 			// Developer mode still needs the native host.
 			if _, err := env.EnsureHost(b); err != nil {
 				failed = append(failed, err.Error())
+			}
+			if named {
+				fmt.Fprintf(a.cfg.Stderr, "ryoku-host: %s: %s %s\n", b.Name, reason, env.ManualSteps(b))
+				code = ExitAbsent
 			}
 			continue
 		}
 		needs, err := env.InstallUser(b)
 		if err != nil {
-			failed = append(failed, err.Error())
+			failed = append(failed, b.Name+": "+err.Error())
 			continue
 		}
 		if needs {
 			system = append(system, b.ID)
 		}
+		done = append(done, b)
 	}
+	sysFailed := false
 	if len(system) > 0 {
 		if res := a.run("pkexec", append([]string{"/usr/bin/ryoku-host", "oni-helper", "install", "--system"}, system...)...); res.Code != 0 {
-			failed = append(failed, "the system part was not added (authentication refused or failed)")
+			sysFailed = true
+			failed = append(failed, "the system part for "+strings.Join(system, ", ")+" was not added (authentication refused or failed)")
 		}
+	}
+	// Say where each browser stands now, and what the person does next.
+	for _, b := range done {
+		if sysFailed && slices.Contains(system, b.ID) {
+			continue
+		}
+		st := env.BrowserStatus(b)
+		line := st.Next
+		if line == "" {
+			line = st.Reason
+		}
+		fmt.Fprintf(a.cfg.Stdout, "%s: %s\n", b.Name, line)
 	}
 	if len(failed) > 0 {
 		return a.failf("%s", strings.Join(failed, "; "))

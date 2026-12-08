@@ -262,6 +262,13 @@ func testProviders(base string) []catalog.Provider {
 // leaves the machine.
 func newEnv(t *testing.T, edit func(*config)) *env {
 	t.Helper()
+	return newEnvLogins(t, edit, nil)
+}
+
+// newEnvLogins is newEnv whose harness sign-ins run on logins; nil is the
+// real runner.
+func newEnvLogins(t *testing.T, edit func(*config), logins LoginRunner) *env {
+	t.Helper()
 	home := t.TempDir()
 	t.Setenv("HOME", home)
 	for _, name := range []string{"XDG_CONFIG_HOME", "XDG_STATE_HOME", "XDG_DATA_HOME", "XDG_RUNTIME_DIR"} {
@@ -281,6 +288,7 @@ func newEnv(t *testing.T, edit func(*config)) *env {
 	}
 	g, err := Open(Options{
 		ConfigPath: e.config, LedgerPath: e.ledger, SavedDir: filepath.Join(home, "state", "saved"), Kura: e.kura,
+		Logins: logins,
 		Notify: func(topic string, data any) {
 			e.mu.Lock()
 			e.notified = append(e.notified, data)

@@ -9,7 +9,9 @@ import (
 	"os"
 	"path/filepath"
 	"strconv"
+	"strings"
 	"testing"
+	"time"
 )
 
 // testEnv is a machine in a temp dir: a home, a system root, the packaged
@@ -31,7 +33,12 @@ func testEnv(t *testing.T, bins ...string) Env {
 			}
 			return "", errors.New("not found")
 		},
-	}.Defaults()
+	}
+	// Everything under the system root is root's; the home is the person's.
+	root := e.Root
+	e.RootOwned = func(p string) bool { return strings.HasPrefix(p, root+string(filepath.Separator)) }
+	e.Procs = func() []Proc { return nil }
+	e = e.Defaults()
 	mkdir(t, e.Home)
 	return e
 }
@@ -321,5 +328,219 @@ func TestCRXVersionRefusesOtherFiles(t *testing.T) {
 	write(t, p, "PK\x03\x04 not a crx")
 	if _, err := CRXVersion(p); err == nil {
 		t.Fatal("a zip is not a CRX3")
+	}
+}
+
+// omni writes an omni.ja at root whose AppConstants carry the add-on rules.
+func omni(t *testing.T, root string, requireSigning, appScope, sideload bool) {
+	t.Helper()
+	var zb bytes.Buffer
+	zw := zip.NewWriter(&zb)
+	f, _ := zw.Create("modules/AppConstants.sys.mjs")
+	f.Write([]byte("export var AppConstants = Object.freeze({\n  MOZ_REQUIRE_SIGNING: " + strconv.FormatBool(requireSigning) +
+		",\n\n  MOZ_UNSIGNED_APP_SCOPE: " + strconv.FormatBool(appScope) +
+		",\n\n  MOZ_ALLOW_ADDON_SIDELOAD: " + strconv.FormatBool(sideload) + ",\n});\n"))
+	zw.Close()
+	write(t, filepath.Join(root, "application.ini"), "[App]\n")
+	write(t, filepath.Join(root, "omni.ja"), zb.String())
+}
+
+// shipSource lays the packaged, unpacked Firefox extension (no signed xpi).
+func shipSource(t *testing.T, e Env, version string) {
+	t.Helper()
+	src := e.Sys(filepath.Join(e.Share, "dist", "firefox"))
+	write(t, filepath.Join(src, "manifest.json"), `{"manifest_version":2,"version":"`+version+`"}`)
+	write(t, filepath.Join(src, "src", "background.js"), "// bg\n")
+}
+
+func TestReadGeckoBuild(t *testing.T) {
+	dir := t.TempDir()
+	omni(t, dir, false, true, false)
+	b, err := ReadGeckoBuild(dir)
+	if err != nil || b.RequireSigning || !b.UnsignedAppScope || b.AllowSideload {
+		t.Fatalf("build = %+v %v", b, err)
+	}
+	if _, err := ReadGeckoBuild(t.TempDir()); err == nil {
+		t.Fatal("no omni.ja must be an error")
+	}
+}
+
+// A Zen unpacked into the home takes unsigned add-ons: the person's part
+// packs the xpi, installs it by policy with the signature check off, and
+// takes back only what it added.
+func TestZenWithoutSigningInstallsUnsignedByPolicy(t *testing.T) {
+	e := testEnv(t)
+	shipSource(t, e, "1.1.0")
+	root := filepath.Join(e.Home, ".local", "opt", "zen")
+	omni(t, root, false, true, false)
+	dst := filepath.Join(root, "distribution", "policies.json")
+	write(t, dst, `{"policies":{"DisableTelemetry":true,"Preferences":{"ui.x":{"Value":1}}}}`)
+	b, _ := ByID("zen")
+	if p := e.Plan(b); p.Method != MethodUnsigned {
+		t.Fatalf("plan = %+v", p)
+	}
+	if e.NeedsSystem(b) {
+		t.Fatal("a Zen in the home needs no root")
+	}
+	if st := e.BrowserStatus(b); st.State != StateAvailable || !strings.Contains(st.Reason, SignaturePref) {
+		t.Fatalf("status before = %+v", st)
+	}
+	for range 2 {
+		if system, err := e.InstallUser(b); err != nil || system {
+			t.Fatalf("install: system=%v err=%v", system, err)
+		}
+	}
+	xpi := filepath.Join(e.DataHome, "ryoku", "browser", "ryoku-theme-1.1.0-unsigned.xpi")
+	zr, err := zip.OpenReader(xpi)
+	if err != nil || len(zr.File) != 2 || zr.File[0].Name != "manifest.json" {
+		t.Fatalf("xpi: %v", err)
+	}
+	zr.Close()
+	pol := readJSON(t, dst)["policies"].(map[string]any)
+	mine := pol["ExtensionSettings"].(map[string]any)[FirefoxExtID].(map[string]any)
+	prefs := pol["Preferences"].(map[string]any)
+	if mine["install_url"] != "file://"+xpi || prefs[SignaturePref].(map[string]any)["Value"] != false || prefs["ui.x"] == nil || pol["DisableTelemetry"] != true {
+		t.Fatalf("policy = %v", pol)
+	}
+	if !e.Installed(b) || len(e.RecordedBrowsers()) != 0 || len(e.UserRecordedBrowsers()) != 1 {
+		t.Fatalf("installed=%v sys=%v user=%v", e.Installed(b), e.RecordedBrowsers(), e.UserRecordedBrowsers())
+	}
+	// A new package version is a new URL, so the browser updates; the old xpi goes.
+	shipSource(t, e, "1.2.0")
+	if e.Installed(b) {
+		t.Fatal("a version bump must be reinstalled")
+	}
+	if _, err := e.InstallUser(b); err != nil || !e.Installed(b) {
+		t.Fatalf("reinstall: %v", err)
+	}
+	if _, err := os.Stat(xpi); !os.IsNotExist(err) {
+		t.Fatal("the old xpi stays behind")
+	}
+	if err := e.RemoveUser(b); err != nil {
+		t.Fatal(err)
+	}
+	pol = readJSON(t, dst)["policies"].(map[string]any)
+	if pol["ExtensionSettings"] != nil || pol["Preferences"].(map[string]any)[SignaturePref] != nil || pol["Preferences"].(map[string]any)["ui.x"] == nil || pol["DisableTelemetry"] != true {
+		t.Fatalf("after remove = %v", pol)
+	}
+	if m, _ := filepath.Glob(filepath.Join(e.DataHome, "ryoku", "browser", "*.xpi")); len(m) != 0 || len(e.UserRecordedBrowsers()) != 0 {
+		t.Fatalf("left: %v %v", m, e.UserRecordedBrowsers())
+	}
+}
+
+// The person's own signature-check setting is never taken back.
+func TestUnsignedKeepsThePersonsSignaturePref(t *testing.T) {
+	e := testEnv(t)
+	shipSource(t, e, "1.1.0")
+	root := filepath.Join(e.Home, ".local", "opt", "zen")
+	omni(t, root, false, false, false)
+	dst := filepath.Join(root, "distribution", "policies.json")
+	write(t, dst, `{"policies":{"Preferences":{"xpinstall.signatures.required":{"Value":false,"Status":"locked"}}}}`)
+	b, _ := ByID("zen")
+	if _, err := e.InstallUser(b); err != nil || !e.Installed(b) {
+		t.Fatalf("install: %v", err)
+	}
+	if err := e.RemoveUser(b); err != nil {
+		t.Fatal(err)
+	}
+	pref := readJSON(t, dst)["policies"].(map[string]any)["Preferences"].(map[string]any)[SignaturePref].(map[string]any)
+	if pref["Status"] != "locked" {
+		t.Fatalf("pref = %v", pref)
+	}
+}
+
+// A packaged Firefox that requires signing but loads unsigned add-ons from
+// its own folder gets a pointer there, written by root.
+func TestFirefoxAppScopePointerIsRoots(t *testing.T) {
+	e := testEnv(t, "firefox")
+	shipSource(t, e, "1.1.0")
+	root := e.Sys("/usr/lib/firefox")
+	omni(t, root, true, true, true)
+	b, _ := ByID("firefox")
+	if p := e.Plan(b); p.Method != MethodAppScope {
+		t.Fatalf("plan = %+v", p)
+	}
+	ptr := filepath.Join(root, "browser", "extensions", FirefoxExtID)
+	if system, err := e.InstallUser(b); err != nil || !system {
+		t.Fatalf("user part: system=%v err=%v", system, err)
+	}
+	if _, err := os.Stat(ptr); !os.IsNotExist(err) {
+		t.Fatal("the person's part wrote into a system install")
+	}
+	if err := e.InstallSystem(b); err != nil {
+		t.Fatal(err)
+	}
+	body, _ := os.ReadFile(ptr)
+	if strings.TrimSpace(string(body)) != "/usr/share/ryoku/browser/dist/firefox" || !e.Installed(b) {
+		t.Fatalf("pointer = %q installed=%v", body, e.Installed(b))
+	}
+	if err := e.RemoveSystem(b); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(filepath.Dir(ptr)); !os.IsNotExist(err) {
+		t.Fatal("the extensions folder Ryoku made stays behind")
+	}
+}
+
+func TestSigningOnlyFirefoxIsManualWithSteps(t *testing.T) {
+	e := testEnv(t, "firefox")
+	shipSource(t, e, "1.1.0")
+	omni(t, e.Sys("/usr/lib/firefox"), true, true, false)
+	b, _ := ByID("firefox")
+	st := e.BrowserStatus(b)
+	if st.State != StateManual || st.Auto || !strings.Contains(st.Reason, "signed by Mozilla") || !strings.Contains(st.Next, "about:debugging") || !strings.Contains(st.Next, "restarts") {
+		t.Fatalf("status = %+v", st)
+	}
+}
+
+// Chromium takes external extensions when it starts, so the words follow
+// whether it runs and since when.
+func TestChromiumStateFollowsTheBrowser(t *testing.T) {
+	e := testEnv(t, "chromium")
+	shipPackage(t, e, "1.1.0")
+	b, _ := ByID("chromium")
+	if st := e.BrowserStatus(b); st.State != StateAvailable || st.Next != "Press Install." {
+		t.Fatalf("before = %+v", st)
+	}
+	if _, err := e.InstallUser(b); err != nil {
+		t.Fatal(err)
+	}
+	ext := filepath.Join(e.ConfigHome, "chromium", "External Extensions", ChromiumID+".json")
+	fi, _ := os.Stat(ext)
+	var procs []Proc
+	e.Procs = func() []Proc { return procs }
+	if st := e.BrowserStatus(b); st.State != StateInstalled || !strings.HasPrefix(st.Next, "Open Chromium") {
+		t.Fatalf("not running = %+v", st)
+	}
+	procs = []Proc{{Browser: "chromium", Start: fi.ModTime().Add(-time.Hour)}}
+	if st := e.BrowserStatus(b); st.Next != "Restart Chromium." {
+		t.Fatalf("open since before = %+v", st)
+	}
+	procs = []Proc{{Browser: "chromium", Start: fi.ModTime().Add(time.Second)}}
+	if st := e.BrowserStatus(b); !strings.Contains(st.Next, "Load unpacked") {
+		t.Fatalf("started after but not taken = %+v", st)
+	}
+	mkdir(t, filepath.Join(e.ConfigHome, "chromium", "Default", "Extensions", ChromiumID))
+	if st := e.BrowserStatus(b); !strings.Contains(st.Next, "chrome://extensions") || strings.Contains(st.Next, "Load unpacked") {
+		t.Fatalf("taken, not connected = %+v", st)
+	}
+	write(t, filepath.Join(e.RuntimeDir, "ryoku", "oni-helper", "browsers", "chromium-"+strconv.Itoa(os.Getpid())), "")
+	if st := e.BrowserStatus(b); st.State != StateConnected || st.Next != "" || st.Reason == "" {
+		t.Fatalf("connected = %+v", st)
+	}
+}
+
+func TestExeBrowser(t *testing.T) {
+	for exe, want := range map[string]string{
+		"/usr/lib/chromium/chromium":        "chromium",
+		"/usr/lib/firefox/firefox":          "firefox",
+		"/home/p/.local/opt/zen/zen":        "zen",
+		"/opt/google/chrome/chrome":         "google-chrome",
+		"/opt/brave.com/brave/brave":        "brave",
+		"/usr/lib/chromium/chrome_crashpad": "",
+	} {
+		if got := ExeBrowser(exe); got != want {
+			t.Errorf("%s = %q, want %q", exe, got, want)
+		}
 	}
 }

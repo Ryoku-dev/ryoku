@@ -47,6 +47,8 @@ type Options struct {
 	KeyState func(providerID string) KeyState
 	// Disabled says the user turned a provider off; nil means none is.
 	Disabled func(providerID string) bool
+	// Logins are the harness sign-ins added as providers; nil means none.
+	Logins Logins
 	// Selected are the provider/model ids the person marked as favourites;
 	// with the models that have a setting they are the models an automatic
 	// order may use (see AutoListLimit). nil means none is marked.
@@ -178,13 +180,15 @@ type entry struct {
 	local   bool
 	running bool
 	refused string
+	// login is a harness sign-in, asked over ACP rather than HTTP
+	login bool
 	// place is the provider's position in the provider order: the local
-	// servers in IDs order, then the table
+	// servers in IDs order, then the table, then the sign-ins
 	place int
 }
 
 // entries lists every provider: the local servers first, then the table
-// with what each provider's own listing adds. fresh asks the local servers
+// with what each provider's own listing adds, then the harness sign-ins. fresh asks the local servers
 // now instead of trusting a recent answer.
 func (r *Router) entries(ctx context.Context, fresh bool) []entry {
 	table := r.catalog().Providers()
@@ -203,7 +207,7 @@ func (r *Router) entries(ctx context.Context, fresh bool) []entry {
 		}
 		out = append(out, entry{p: p, place: len(out)})
 	}
-	return out
+	return append(out, r.loginEntries(len(out))...)
 }
 
 // send sends one request to e's provider.

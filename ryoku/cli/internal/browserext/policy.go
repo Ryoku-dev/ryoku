@@ -49,40 +49,85 @@ func DeepMerge(dst, src map[string]any) {
 // ExtensionPolicy is the ExtensionSettings entry that installs the signed
 // extension from the package path, as a normal install the person may
 // disable. It never forces it and never enables it in private windows.
-func (e Env) ExtensionPolicy() map[string]any {
+func (e Env) ExtensionPolicy() map[string]any { return extensionEntry(e.xpiURL()) }
+
+func extensionEntry(url string) map[string]any {
 	return map[string]any{
 		"installation_mode": "normal_installed",
-		"install_url":       e.xpiURL(),
+		"install_url":       url,
 	}
 }
 
-func (e Env) policyOverlay() []byte {
-	b, _ := json.Marshal(map[string]any{"policies": map[string]any{
-		"ExtensionSettings": map[string]any{FirefoxExtID: e.ExtensionPolicy()},
-	}})
+// policyOverlay is what Ryoku merges into a policy file: the extension entry
+// installing url and, for a build that takes unsigned add-ons, the signature
+// check turned off (as a default the person may change back).
+func policyOverlay(url string, prefOff bool) []byte {
+	pol := map[string]any{"ExtensionSettings": map[string]any{FirefoxExtID: extensionEntry(url)}}
+	if prefOff {
+		pol["Preferences"] = map[string]any{SignaturePref: map[string]any{"Value": false, "Status": "default"}}
+	}
+	b, _ := json.Marshal(map[string]any{"policies": pol})
 	return b
 }
 
-// policyHasEntry reports whether the policy file at path installs the
-// extension from the package.
-func (e Env) policyHasEntry(path string) bool {
+type policyDoc struct {
+	Policies struct {
+		ExtensionSettings map[string]struct {
+			Mode string `json:"installation_mode"`
+			URL  string `json:"install_url"`
+		} `json:"ExtensionSettings"`
+		Preferences map[string]json.RawMessage `json:"Preferences"`
+	} `json:"policies"`
+}
+
+func readPolicy(path string) (policyDoc, bool) {
+	var doc policyDoc
 	b, err := os.ReadFile(path)
-	if err != nil {
-		return false
+	if err != nil || json.Unmarshal(b, &doc) != nil {
+		return doc, false
 	}
-	var doc struct {
-		Policies struct {
-			ExtensionSettings map[string]struct {
-				Mode string `json:"installation_mode"`
-				URL  string `json:"install_url"`
-			} `json:"ExtensionSettings"`
-		} `json:"policies"`
-	}
-	if json.Unmarshal(b, &doc) != nil {
-		return false
+	return doc, true
+}
+
+// policyEntryURL is the URL the policy file at path installs the extension
+// from ("" when it does not install it).
+func policyEntryURL(path string) string {
+	doc, ok := readPolicy(path)
+	if !ok {
+		return ""
 	}
 	ent, ok := doc.Policies.ExtensionSettings[FirefoxExtID]
-	return ok && ent.URL == e.xpiURL() && (ent.Mode == "normal_installed" || ent.Mode == "force_installed")
+	if !ok || (ent.Mode != "normal_installed" && ent.Mode != "force_installed") {
+		return ""
+	}
+	return ent.URL
+}
+
+// policyHasEntry reports whether the policy file at path installs the signed
+// extension from the package.
+func (e Env) policyHasEntry(path string) bool {
+	return policyEntryURL(path) == e.xpiURL()
+}
+
+// policySignaturesOff reports whether the policy at path turns the signature
+// check off.
+func policySignaturesOff(path string) bool {
+	doc, ok := readPolicy(path)
+	if !ok {
+		return false
+	}
+	raw, ok := doc.Policies.Preferences[SignaturePref]
+	if !ok {
+		return false
+	}
+	var v struct {
+		Value *bool `json:"Value"`
+	}
+	if json.Unmarshal(raw, &v) == nil && v.Value != nil {
+		return !*v.Value
+	}
+	var plain bool
+	return json.Unmarshal(raw, &plain) == nil && !plain
 }
 
 // PolicyTargets lists the policy files that install b: every policy file
@@ -114,28 +159,31 @@ func (e Env) PolicyTargets(b Browser) []string {
 	return nil
 }
 
-// addPolicy merges the extension entry into path. It reports whether the file
-// existed and whether the entry did.
-func (e Env) addPolicy(path string) (created, had bool, err error) {
+// addPolicy merges the extension entry installing url into path, with the
+// signature check off when prefOff. It reports whether the file existed,
+// whether the entry was there already, and whether it turned the check off.
+func addPolicy(path, url string, prefOff bool) (created, had, prefAdded bool, err error) {
 	cur, rerr := os.ReadFile(path)
 	created = os.IsNotExist(rerr)
 	if rerr != nil && !created {
-		return false, false, rerr
+		return false, false, false, rerr
 	}
-	had = e.policyHasEntry(path)
-	if had {
-		return created, true, nil
+	had = policyEntryURL(path) == url
+	needPref := prefOff && !policySignaturesOff(path)
+	if had && !needPref {
+		return created, true, false, nil
 	}
-	merged, err := MergePolicy(cur, e.policyOverlay())
+	merged, err := MergePolicy(cur, policyOverlay(url, needPref))
 	if err != nil {
-		return created, false, err
+		return created, had, false, err
 	}
-	return created, false, writeFile(path, append(merged, '\n'), 0o644)
+	return created, had, needPref, writeFile(path, append(merged, '\n'), 0o644)
 }
 
-// removePolicy takes the extension entry out of path, and deletes the file
-// when Ryoku created it and nothing else is left in it.
-func removePolicy(path string, created bool) error {
+// removePolicy takes the extension entry (and, with pref, the signature
+// preference Ryoku set) out of path, and deletes the file when Ryoku created
+// it and nothing else is left in it.
+func removePolicy(path string, created, pref bool) error {
 	cur, err := os.ReadFile(path)
 	if os.IsNotExist(err) {
 		return nil
@@ -148,13 +196,27 @@ func removePolicy(path string, created bool) error {
 		return nil // not ours to repair
 	}
 	pol, _ := doc["policies"].(map[string]any)
-	ext, _ := pol["ExtensionSettings"].(map[string]any)
-	if _, ok := ext[FirefoxExtID]; !ok {
-		return nil
+	changed := false
+	if ext, _ := pol["ExtensionSettings"].(map[string]any); ext != nil {
+		if _, ok := ext[FirefoxExtID]; ok {
+			delete(ext, FirefoxExtID)
+			changed = true
+		}
+		if len(ext) == 0 {
+			delete(pol, "ExtensionSettings")
+		}
 	}
-	delete(ext, FirefoxExtID)
-	if len(ext) == 0 {
-		delete(pol, "ExtensionSettings")
+	if prefs, _ := pol["Preferences"].(map[string]any); pref && prefs != nil {
+		if _, ok := prefs[SignaturePref]; ok {
+			delete(prefs, SignaturePref)
+			changed = true
+		}
+		if len(prefs) == 0 {
+			delete(pol, "Preferences")
+		}
+	}
+	if !changed {
+		return nil
 	}
 	if created && len(pol) == 0 && len(doc) == 1 {
 		return os.Remove(path)

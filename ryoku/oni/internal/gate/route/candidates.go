@@ -109,12 +109,18 @@ func (r *Router) candidates(ctx context.Context, req llm.Request, plan Plan) (se
 	toolPictures := !pictures && toolImages(req)
 	need := llm.EstimateRequest(req)
 
-	var list, blind []candidate
+	// widened are models that read pictures but were not selected for
+	// automatic routing: a request with pictures goes to one of them when
+	// no selected model reads pictures, since Auto that cannot see a
+	// picture is no Auto at all. A paid model and a harness sign-in still
+	// answer only when selected or named.
+	var list, blind, widened []candidate
 	var locked, wrongProtocol, strictFound bool
 	strictWhy := ""
 	// nearest is the first model whose provider could answer but which
-	// itself could not, so a refusal can say what stood in the way.
-	nearest := ""
+	// itself could not, so a refusal can say what stood in the way;
+	// visionNearest the same for a model that reads pictures.
+	nearest, visionNearest := "", ""
 	for i := range entries {
 		e := &entries[i]
 		strictHere := strictID != "" && strings.HasPrefix(strictID, e.p.ID+"/")
@@ -144,15 +150,27 @@ func (r *Router) candidates(ctx context.Context, req llm.Request, plan Plan) (se
 			if strictHere {
 				strictWhy = why
 			}
+			if pictures && visionNearest == "" {
+				if m := firstVision(&e.p); m != nil {
+					visionNearest = fmt.Sprintf("%s of %s reads pictures, but %s", nameOf(m), e.p.Name, why)
+				}
+			}
 			continue
 		}
 		var selected map[string]bool
 		all := true
+		widen := false
 		if !listed {
 			selected, all = r.automatic(&e.p)
-			if !all && len(selected) == 0 {
+			widen = pictures && !all && !e.login
+			if !all && len(selected) == 0 && !widen {
 				if nearest == "" {
 					nearest = fmt.Sprintf("%s lists %d models and none is selected for automatic routing; mark the ones to use as favourites", e.p.Name, len(e.p.Models))
+				}
+				if pictures && visionNearest == "" {
+					if m := firstVision(&e.p); m != nil {
+						visionNearest = fmt.Sprintf("%s of %s reads pictures, but it is not selected; mark it as a favourite", nameOf(m), e.p.Name)
+					}
 				}
 				continue
 			}
@@ -165,7 +183,8 @@ func (r *Router) candidates(ctx context.Context, req llm.Request, plan Plan) (se
 			if listed && !isNamed {
 				continue
 			}
-			if !all && !selected[m.ID] {
+			unselected := !all && !selected[m.ID]
+			if unselected && !(widen && m.Vision) {
 				continue
 			}
 			if !isNamed {
@@ -187,8 +206,11 @@ func (r *Router) candidates(ctx context.Context, req llm.Request, plan Plan) (se
 				if strictModel {
 					strictWhy = why
 				}
-				if nearest == "" {
+				if nearest == "" && !unselected {
 					nearest = nameOf(m) + " came nearest, but " + why
+				}
+				if pictures && m.Vision && visionNearest == "" {
+					visionNearest = fmt.Sprintf("%s of %s reads pictures, but %s", nameOf(m), e.p.Name, why)
 				}
 				continue
 			}
@@ -205,18 +227,25 @@ func (r *Router) candidates(ctx context.Context, req llm.Request, plan Plan) (se
 			}
 			stat, hasStat := stats[m.ID]
 			c := candidate{e: e, m: m, stat: stat, hasStat: hasStat, named: place}
-			if toolPictures && !m.Vision && !strictModel {
+			switch {
+			case unselected:
+				widened = append(widened, c)
+			case toolPictures && !m.Vision && !strictModel:
 				blind = append(blind, c)
-				continue
+			default:
+				list = append(list, c)
 			}
-			list = append(list, c)
 		}
 	}
+	wide := false
 	if len(list) == 0 {
 		list = blind
 	}
+	if len(list) == 0 && len(widened) > 0 {
+		list, wide = widened, true
+	}
 	if len(list) == 0 {
-		return selection{}, r.noCandidate(plan, noCandidate{strictID, strictFound, strictWhy, locked, wrongProtocol, pictures, localOnly, listed, nearest})
+		return selection{}, r.noCandidate(plan, noCandidate{strictID, strictFound, strictWhy, locked, wrongProtocol, pictures, localOnly, listed, nearest, visionNearest})
 	}
 	sel := selection{list: list}
 	inherited := false
@@ -257,6 +286,13 @@ func (r *Router) candidates(ctx context.Context, req llm.Request, plan Plan) (se
 				}
 			}
 		}
+	}
+	if wide {
+		sel.first += "; no selected model reads pictures, so one that does stood in"
+	} else {
+		// the models that read pictures but were not selected come after
+		// the selected ones, should those all fail
+		sel.list = append(sel.list, widened...)
 	}
 	return sel, nil
 }
@@ -303,11 +339,16 @@ func (r *Router) providerBlock(e *entry, localOnly bool, protocol proto.Kind, re
 	switch {
 	case localOnly && !e.local:
 		return "it does not run on this computer, and this request may only use local models"
-	case protocol != "" && e.p.Protocol != protocol:
+	case protocol != "" && (e.login || e.p.Protocol != protocol):
 		return blockProtocol
 	case r.disabled(e.p.ID):
 		return "its provider is turned off"
-	case r.opts.Codecs[e.p.Protocol] == nil:
+	case e.login && !e.running:
+		if e.refused != "" {
+			return e.refused
+		}
+		return "its harness cannot answer now"
+	case !e.login && r.opts.Codecs[e.p.Protocol] == nil:
 		return "Oni cannot speak its protocol"
 	case e.local && !e.running:
 		return "its server is not running"
@@ -359,6 +400,7 @@ type noCandidate struct {
 	localOnly     bool
 	listed        bool
 	nearest       string
+	visionNearest string
 }
 
 // noCandidate says why nothing can take a request, and what to do.
@@ -375,7 +417,7 @@ func (r *Router) noCandidate(plan Plan, seen noCandidate) error {
 	case seen.wrongProtocol:
 		return &llm.NoRoute{Reason: fmt.Sprintf("This request uses what only a provider speaking %s can honour, and none is available. Add such a provider in Oni.", protocolName(plan.Protocol))}
 	case seen.pictures:
-		return &llm.NoRoute{Reason: r.noPictureModel(), NoVision: true}
+		return &llm.NoRoute{Reason: r.noPictureModel(plan, seen), NoVision: true}
 	case seen.localOnly:
 		return &llm.NoRoute{Reason: "No model on this computer can take this request." + seen.nearestSaid() + " Start a model in llama.cpp, or allow models that are not local."}
 	case seen.listed:
@@ -405,19 +447,40 @@ func protocolName(k proto.Kind) string {
 	return string(k)
 }
 
-// noPictureModel says that nothing in use reads pictures, and names the
-// table's providers that would.
-func (r *Router) noPictureModel() string {
-	var names []string
-	for _, p := range r.catalog().Providers() {
-		if slices.ContainsFunc(p.Models, func(m catalog.Model) bool { return m.Vision }) {
-			names = append(names, p.Name)
+// noPictureModel says that no model that reads pictures can take a
+// request with pictures, why not for the nearest one, and what to add.
+func (r *Router) noPictureModel(plan Plan, seen noCandidate) string {
+	var b strings.Builder
+	switch {
+	case seen.listed:
+		fmt.Fprintf(&b, "None of the models in route %s reads pictures, and this request carries pictures.", plan.label())
+	case seen.localOnly:
+		b.WriteString("No model on this computer reads pictures, and this request carries pictures.")
+	default:
+		b.WriteString("No model in use reads pictures, and this request carries pictures.")
+	}
+	if seen.visionNearest != "" {
+		b.WriteString(" " + seen.visionNearest + ".")
+	}
+	switch {
+	case seen.listed:
+		b.WriteString(" Add a model that reads pictures to the route, or ask Auto.")
+	case seen.localOnly:
+		b.WriteString(" Start llama.cpp with a model that reads pictures and its projector (--mmproj).")
+	default:
+		b.WriteString(" Add a provider with a model that reads pictures (a Codex or Claude sign-in reads them), set Vision on a model you know reads them, or start llama.cpp with such a model and its projector (--mmproj).")
+	}
+	return b.String()
+}
+
+// firstVision is p's first model that reads pictures, nil for none.
+func firstVision(p *catalog.Provider) *catalog.Model {
+	for i := range p.Models {
+		if p.Models[i].Vision {
+			return &p.Models[i]
 		}
 	}
-	if len(names) == 0 {
-		return "None of the providers reads pictures."
-	}
-	return fmt.Sprintf("None of the providers in use reads pictures. These can, once switched on with their key in Oni: %s.", strings.Join(names, ", "))
+	return nil
 }
 
 func userImages(req llm.Request) bool {

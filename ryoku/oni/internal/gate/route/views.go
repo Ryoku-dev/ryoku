@@ -15,21 +15,27 @@ import (
 // ModelView is one model as the app lists it.
 type ModelView struct {
 	// ID is provider/model, the exact name a client may use.
-	ID         string
-	Provider   string
-	Name       string
-	Tier       string
-	Protocol   proto.Kind
-	Context    int
-	Tools      bool
-	ToolsKnown bool
+	ID       string
+	Provider string
+	Name     string
+	// DisplayName is the model as a person reads it, ProviderName its
+	// provider's name.
+	DisplayName  string
+	ProviderName string
+	Tier         string
+	Protocol     proto.Kind
+	Context      int
+	Tools        bool
+	ToolsKnown   bool
 	// ToolsBy says what decided Tools: setting, test, listing or server;
 	// ToolsTested is when a tools test ran, zero when none stands.
 	ToolsBy     string
 	ToolsTested time.Time
 	Reasoning   bool
 	Vision      bool
-	Params      int64
+	// VisionBy says what decided Vision: setting, listing, server or name.
+	VisionBy string
+	Params   int64
 	// Class is light, standard or strong; ClassBy says what decided it.
 	Class   string
 	ClassBy string
@@ -50,6 +56,9 @@ type ProviderView struct {
 	Protocol proto.Kind
 	BaseURL  string
 	Local    bool
+	// Login is a harness sign-in; Running then says it can answer now and
+	// Refused why not.
+	Login bool
 	// Running is a local server that answered when last asked.
 	Running bool
 	// Refused says why Oni will not reach a local server: something other
@@ -127,8 +136,10 @@ func (r *Router) Models(ctx context.Context, refresh bool) []ModelView {
 		for i := range e.p.Models {
 			m := &e.p.Models[i]
 			view := ModelView{
-				ID: e.p.ID + "/" + m.ID, Provider: e.p.ID, Name: m.Name, Tier: e.p.TierOf(m), Protocol: e.p.Protocol,
-				Context: m.Context, Tools: m.Tools, ToolsKnown: !m.ToolsUnknown, ToolsBy: m.ToolsBy, Reasoning: m.Reasoning, Vision: m.Vision,
+				ID: e.p.ID + "/" + m.ID, Provider: e.p.ID, Name: m.Name, DisplayName: catalog.DisplayName(m), ProviderName: e.p.Name,
+				Tier: e.p.TierOf(m), Protocol: e.p.Protocol,
+				Context: m.Context, Tools: m.Tools, ToolsKnown: !m.ToolsUnknown, ToolsBy: m.ToolsBy, Reasoning: m.Reasoning,
+				Vision: m.Vision, VisionBy: m.VisionBy,
 				Params: m.Params, Class: m.Class, ClassBy: m.ClassBy, Listed: m.Listed,
 			}
 			if t, ok := tested[view.ID]; ok {
@@ -178,7 +189,7 @@ func (r *Router) Providers(ctx context.Context) []ProviderView {
 	for _, e := range r.entries(ctx, false) {
 		view := ProviderView{
 			ID: e.p.ID, Name: e.p.Name, Tier: e.p.Tier, Protocol: e.p.Protocol, BaseURL: e.p.BaseURL,
-			Local: e.local, Running: e.running, Refused: e.refused, Keyless: e.p.Keyless, Custom: e.p.Custom, Enabled: !r.disabled(e.p.ID),
+			Local: e.local, Login: e.login, Running: e.running, Refused: e.refused, Keyless: e.p.Keyless, Custom: e.p.Custom, Enabled: !r.disabled(e.p.ID),
 			KeyState: r.keyState(&e.p), Note: e.p.Note, Models: len(e.p.Models), Automatic: r.automaticNote(&e.p),
 		}
 		if rest, ok := rests.provider(e.p.ID); ok {
@@ -195,7 +206,7 @@ func (r *Router) Providers(ctx context.Context) []ProviderView {
 				view.Available++
 			}
 		}
-		if !e.local {
+		if !e.local && !e.login {
 			if r.opts.Discover != nil {
 				if read := r.opts.Discover.Read(e.p.ID); !read.IsZero() {
 					view.Listed = &read

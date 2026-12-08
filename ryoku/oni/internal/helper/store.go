@@ -31,13 +31,14 @@ func (s *Service) clean(text string) (string, bool) {
 
 var errKuraLocked = wire.NewError(wire.CodeLocked, "Kura is locked, so Oni cannot check this text for secrets before keeping it. Unlock Kura and try again.")
 
-// Actions is the whole menu: the built-in rows, then the saved ones.
+// Actions is the whole menu: the built-in rows with the person's
+// rewritten prompts, then the saved ones.
 func (s *Service) Actions() (wire.HelperActionsResult, error) {
 	saved, err := s.loadSaved()
 	if err != nil {
 		return wire.HelperActionsResult{}, err
 	}
-	return wire.HelperActionsResult{Actions: append(Builtins(), saved...)}, nil
+	return wire.HelperActionsResult{Actions: append(Menu(s.settings().Prompts), saved...)}, nil
 }
 
 func (s *Service) loadSaved() ([]wire.HelperAction, error) {
@@ -74,10 +75,14 @@ func (s *Service) savedAction(id string) (wire.HelperAction, error) {
 	return wire.HelperAction{}, wire.NewError(wire.CodeNotFound, "Oni Helper has no such action.")
 }
 
-// SaveAction keeps a typed question as a menu row.
+// SaveAction keeps a typed question as a menu row, or with an ID changes
+// that saved row in place.
 func (s *Service) SaveAction(args wire.HelperActionSaveArgs) (wire.HelperAction, error) {
 	if !s.settings().On {
 		return wire.HelperAction{}, off()
+	}
+	if _, ok := builtin(args.ID); ok {
+		return wire.HelperAction{}, wire.NewError(wire.CodeInvalid, "A built-in action is not saved; rewrite its prompt instead.")
 	}
 	title := oneLine(args.Title, TitleMax)
 	prompt := strings.TrimSpace(args.Prompt)
@@ -111,6 +116,18 @@ func (s *Service) SaveAction(args wire.HelperActionSaveArgs) (wire.HelperAction,
 	list, err := s.loadSavedLocked()
 	if err != nil {
 		return wire.HelperAction{}, err
+	}
+	if args.ID != "" {
+		i := slices.IndexFunc(list, func(old wire.HelperAction) bool { return old.ID == args.ID })
+		if i < 0 {
+			return wire.HelperAction{}, wire.NewError(wire.CodeNotFound, "Oni Helper has no such action.")
+		}
+		a.ID = args.ID
+		list[i] = a
+		if err := settings.WriteFile(s.actionsPath(), list); err != nil {
+			return wire.HelperAction{}, wire.NewError(wire.CodeUnavailable, "Oni could not save the action.")
+		}
+		return a, nil
 	}
 	if len(list) >= SavedMax {
 		return wire.HelperAction{}, wire.NewError(wire.CodeTooLarge, "Oni Helper keeps at most 64 saved actions. Remove one first.")

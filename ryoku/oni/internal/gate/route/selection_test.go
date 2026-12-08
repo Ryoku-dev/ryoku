@@ -231,7 +231,7 @@ func TestPicturesGoOnlyToModelsThatSee(t *testing.T) {
 
 	r, _ = newRouter(t, setup{providers: []catalog.Provider{free("blind", blind.URL, 100)}})
 	_, err = r.Stream(context.Background(), picture, Plan{})
-	if !errors.As(err, &refused) || !refused.NoVision || refused.Reason != "None of the providers reads pictures." {
+	if !errors.As(err, &refused) || !refused.NoVision || !strings.HasPrefix(refused.Reason, "No model in use reads pictures") || !strings.Contains(refused.Reason, "--mmproj") {
 		t.Fatalf("with no model in use that sees the router said %v", err)
 	}
 }

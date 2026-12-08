@@ -26,6 +26,9 @@ type Gate interface {
 	Complete(ctx context.Context, c gate.Completion, delta func(string)) (gate.CompletionResult, error)
 	Status() wire.GateStatus
 	Usable(model string) string
+	// Names are the display names of a model id and its provider; for ""
+	// or a route, the route's name and Oni.
+	Names(id string) (model, provider string)
 }
 
 // Chats is what the helper needs of the chat host.

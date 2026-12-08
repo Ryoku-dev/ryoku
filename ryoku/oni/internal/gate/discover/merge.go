@@ -39,6 +39,9 @@ func merge(p catalog.Provider, r record) catalog.Provider {
 		if m.ToolsKnown {
 			model.ToolsBy = catalog.ToolsByListing
 		}
+		if m.VisionKnown {
+			model.VisionBy = catalog.VisionByListing
+		}
 		merged.Models = append(merged.Models, model)
 	}
 	return catalog.Settle(merged)

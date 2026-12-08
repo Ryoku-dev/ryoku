@@ -40,6 +40,9 @@ func Register(r opmux.Registrar, g *Gate, deps Deps) {
 	r.Handle(wire.OpGateProviders, func(c opmux.Call) (any, error) {
 		return wire.GateProvidersResult{Providers: g.Providers(c.Context())}, nil
 	})
+	r.Handle(wire.OpGateLogins, func(opmux.Call) (any, error) {
+		return g.Logins(), nil
+	})
 	r.Handle(wire.OpGateProviderPut, func(c opmux.Call) (any, error) {
 		var args wire.GateProviderPutArgs
 		if err := c.Decode(&args); err != nil {

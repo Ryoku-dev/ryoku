@@ -25,15 +25,17 @@ const (
 
 // oniHelperRunEvent is one line of `ryoni helper run` (wire.HelperEvent).
 type oniHelperRunEvent struct {
-	Run      string `json:"run"`
-	Thread   string `json:"thread"`
-	Kind     string `json:"kind"`
-	Text     string `json:"text"`
-	Model    string `json:"model"`
-	Provider string `json:"provider"`
-	Tokens   int    `json:"tokens"`
-	Error    string `json:"error"`
-	Code     string `json:"code"`
+	Run          string `json:"run"`
+	Thread       string `json:"thread"`
+	Kind         string `json:"kind"`
+	Text         string `json:"text"`
+	Model        string `json:"model"`
+	Provider     string `json:"provider"`
+	ModelName    string `json:"modelName"`
+	ProviderName string `json:"providerName"`
+	Tokens       int    `json:"tokens"`
+	Error        string `json:"error"`
+	Code         string `json:"code"`
 }
 
 // oniHelperSpeakEvent is one line of `ryoni helper speak` (wire.HelperSpeakEvent).
@@ -72,6 +74,7 @@ type oniHelperRunArgs struct {
 	Model      string           `json:"model"`
 	Thread     string           `json:"thread"`
 	Regenerate bool             `json:"regenerate"`
+	Edit       bool             `json:"edit,omitempty"`
 	Images     []oniHelperImage `json:"images,omitempty"`
 }
 
@@ -169,7 +172,8 @@ func (h *oniHelper) startRun(req oniHelperRunRequest) (int, error) {
 	h.frame.Pages = nil
 	h.frame.Undo = false
 	h.undo = nil
-	index := h.beginPageLocked(args, req.Title)
+	h.first = args
+	index := h.beginPageLocked(args, req.Title, 0)
 	h.mu.Unlock()
 	if stop != nil {
 		stop()
@@ -221,8 +225,11 @@ func (h *oniHelper) runImages(req oniHelperRunRequest) ([]oniHelperImage, error)
 	return nil, nil
 }
 
-// followup asks about the shown answer in the same thread.
-func (h *oniHelper) followup(prompt, model string) (int, error) {
+// followup asks about the shown answer in the same thread. With edit it is
+// the last question asked again in other words: another answer to the same
+// turn. The thread's first question has no earlier turn to keep, so its edit
+// starts the thread again on the same selection.
+func (h *oniHelper) followup(prompt, model string, edit bool) (int, error) {
 	epoch, err := h.access()
 	if err != nil {
 		return 0, err
@@ -236,15 +243,36 @@ func (h *oniHelper) followup(prompt, model string) (int, error) {
 		h.mu.Unlock()
 		return 0, errOniHelperOff
 	}
-	if h.frame.Thread == "" {
+	if h.frame.Thread == "" || len(h.frame.Pages) == 0 {
 		h.mu.Unlock()
 		return 0, errOniHelperNoAnswer
 	}
+	last := h.frame.Pages[len(h.frame.Pages)-1]
 	sel := h.selection
 	args := oniHelperRunArgs{Action: "ask", Prompt: prompt, Thread: h.frame.Thread, Model: model,
 		Context: oniHelperContext{App: sel.App, URL: sel.URL, Title: sel.Title, Mode: oniHelperMode(sel.Mode), Source: sel.Source}}
+	turn := last.Turn + 1
+	if edit {
+		turn = last.Turn
+		switch {
+		case last.Prompt == "":
+			h.mu.Unlock()
+			return 0, errors.New("There is no question to edit")
+		case turn == 0:
+			if h.first.Prompt == "" {
+				h.mu.Unlock()
+				return 0, errors.New("There is no question to edit")
+			}
+			args = h.first
+			args.Prompt, args.Model, args.Thread = prompt, model, ""
+			h.first.Prompt = prompt
+			h.frame.Thread = ""
+		default:
+			args.Edit = true
+		}
+	}
 	stop := h.runStop
-	index := h.beginPageLocked(args, prompt)
+	index := h.beginPageLocked(args, prompt, turn)
 	h.mu.Unlock()
 	if stop != nil {
 		stop()
@@ -252,7 +280,9 @@ func (h *oniHelper) followup(prompt, model string) (int, error) {
 	return index, nil
 }
 
-// regenerate runs the shown page again, on another model when one is named.
+// regenerate runs the thread's last question again, on another model when
+// one is named. Only the last turn can be answered again: the thread holds
+// the later turns on its answer.
 func (h *oniHelper) regenerate(model string) (int, error) {
 	epoch, err := h.access()
 	if err != nil {
@@ -263,16 +293,16 @@ func (h *oniHelper) regenerate(model string) (int, error) {
 		h.mu.Unlock()
 		return 0, errOniHelperOff
 	}
-	if h.frame.Thread == "" || h.frame.Page >= len(h.frame.Pages) {
+	if h.frame.Thread == "" || len(h.frame.Pages) == 0 {
 		h.mu.Unlock()
 		return 0, errOniHelperNoAnswer
 	}
-	shown := h.frame.Pages[h.frame.Page]
+	last := h.frame.Pages[len(h.frame.Pages)-1]
 	sel := h.selection
-	args := oniHelperRunArgs{Action: shown.Action, Prompt: shown.Prompt, Thread: h.frame.Thread, Model: model, Regenerate: true,
+	args := oniHelperRunArgs{Action: last.Action, Prompt: last.Prompt, Thread: h.frame.Thread, Model: model, Regenerate: true,
 		Context: oniHelperContext{App: sel.App, URL: sel.URL, Title: sel.Title, Mode: oniHelperMode(sel.Mode), Source: sel.Source}}
 	stop := h.runStop
-	index := h.beginPageLocked(args, shown.Title)
+	index := h.beginPageLocked(args, last.Title, last.Turn)
 	h.mu.Unlock()
 	if stop != nil {
 		stop()
@@ -282,7 +312,7 @@ func (h *oniHelper) regenerate(model string) (int, error) {
 
 // beginPageLocked adds a writing page and starts its run. The caller stops
 // the run that was writing before, after unlocking.
-func (h *oniHelper) beginPageLocked(args oniHelperRunArgs, title string) int {
+func (h *oniHelper) beginPageLocked(args oniHelperRunArgs, title string, turn int) int {
 	if title == "" {
 		title = args.Prompt
 		if title == "" {
@@ -295,7 +325,7 @@ func (h *oniHelper) beginPageLocked(args oniHelperRunArgs, title string) int {
 	if n := len(h.frame.Pages); n > 0 && h.frame.Pages[n-1].State == "writing" {
 		h.frame.Pages[n-1].State = "cancelled"
 	}
-	h.frame.Pages = append(h.frame.Pages, oniHelperPage{Action: args.Action, Prompt: args.Prompt, Title: oniHelperPreview(title, 200), State: "writing"})
+	h.frame.Pages = append(h.frame.Pages, oniHelperPage{Turn: turn, Action: args.Action, Prompt: args.Prompt, Title: oniHelperPreview(title, 200), State: "writing"})
 	index := len(h.frame.Pages) - 1
 	h.frame.Page = index
 	h.frame.Surface = "window"
@@ -378,6 +408,12 @@ func (h *oniHelper) applyEvent(gen uint64, event oniHelperRunEvent) bool {
 	}
 	if event.Provider != "" {
 		page.Provider = event.Provider
+	}
+	if event.ModelName != "" {
+		page.ModelName = oniHelperPreview(event.ModelName, 120)
+	}
+	if event.ProviderName != "" {
+		page.ProviderName = oniHelperPreview(event.ProviderName, 80)
 	}
 	ended, claimChanged, errored := false, false, false
 	switch event.Kind {

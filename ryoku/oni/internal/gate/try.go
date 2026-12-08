@@ -56,6 +56,7 @@ func (g *Gate) Test(ctx context.Context, model string, delta func(string)) (wire
 		result.OK, result.Provider = true, final.Provider
 		result.Model = strings.TrimPrefix(final.Model, final.Provider+"/")
 		result.Input, result.Output = final.Usage.Input, final.Usage.Output
+		result.ModelName, result.ProviderName = g.Names(final.Model)
 		return result, nil
 	}
 	if ctx.Err() != nil {
@@ -65,6 +66,9 @@ func (g *Gate) Test(ctx context.Context, model string, delta func(string)) (wire
 	failure := g.problemOf(ctx, err)
 	acct.routed(llm.Final{}, t, nil, failure, false)
 	result.Provider, result.Model, _, _ = t.snapshot()
+	if result.Provider != "" {
+		result.ModelName, result.ProviderName = g.Names(result.Provider + "/" + strings.TrimPrefix(result.Model, result.Provider+"/"))
+	}
 	result.Error = failure.Message
 	return result, nil
 }

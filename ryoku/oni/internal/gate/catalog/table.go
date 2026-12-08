@@ -195,6 +195,9 @@ func CheckSettings(provider string, settings map[string]ModelSetting) error {
 		if s.Tools != "" && s.Tools != ToolsYes && s.Tools != ToolsNo {
 			return fmt.Errorf("The tools setting %q of %s/%s is not yes or no.", s.Tools, provider, id)
 		}
+		if s.Vision != "" && s.Vision != VisionYes && s.Vision != VisionNo {
+			return fmt.Errorf("The vision setting %q of %s/%s is not yes or no.", s.Vision, provider, id)
+		}
 	}
 	return nil
 }

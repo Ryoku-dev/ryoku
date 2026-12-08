@@ -61,6 +61,27 @@ func (d *daemon) registerHelper() {
 		}
 		return wire.Empty{}, d.helper.RemoveAction(args.ID)
 	})
+	d.mux.Handle(wire.OpHelperPromptSet, func(c opmux.Call) (any, error) {
+		var args wire.HelperPromptSetArgs
+		if err := c.Decode(&args); err != nil {
+			return nil, err
+		}
+		prompt, err := helper.CheckPrompt(args.ID, args.Prompt)
+		if err != nil {
+			return nil, err
+		}
+		return d.helperPromptStore(args.ID, prompt)
+	})
+	d.mux.Handle(wire.OpHelperPromptReset, func(c opmux.Call) (any, error) {
+		var args wire.HelperPromptResetArgs
+		if err := c.Decode(&args); err != nil {
+			return nil, err
+		}
+		if _, err := helper.Action(args.ID, nil); err != nil {
+			return nil, err
+		}
+		return d.helperPromptStore(args.ID, "")
+	})
 	d.mux.Handle(wire.OpHelperRun, d.helperRun)
 	d.mux.Handle(wire.OpHelperCancel, func(c opmux.Call) (any, error) {
 		var args wire.HelperRunRef
@@ -126,6 +147,32 @@ func (d *daemon) helperRun(c opmux.Call) (any, error) {
 	return res, nil
 }
 
+// helperPromptStore writes a built-in action's rewritten prompt, or takes
+// it out for "", and returns the action as it now stands. The daemon's
+// copy of the settings is brought up to date at once, so the menu and the
+// next run see the change without waiting for the file watch; only the
+// prompts are taken, so the watch still applies every other change.
+func (d *daemon) helperPromptStore(id, prompt string) (wire.HelperAction, error) {
+	key := wire.SettingHelperPromptsPrefix + id
+	var err error
+	if prompt == "" {
+		err = settings.Remove(key)
+	} else {
+		err = settings.Patch(key, prompt)
+	}
+	if err != nil {
+		return wire.HelperAction{}, wire.NewError(wire.CodeUnavailable, err.Error())
+	}
+	oni, err := settings.Read()
+	if err != nil {
+		return wire.HelperAction{}, wire.NewError(wire.CodeUnavailable, err.Error())
+	}
+	d.mu.Lock()
+	d.oni.Helper.Prompts = oni.Helper.Prompts
+	d.mu.Unlock()
+	return helper.Action(id, oni.Helper.Prompts)
+}
+
 // helperLanguageUsed puts lang first in oni.helper.languages.
 func (d *daemon) helperLanguageUsed(lang string) {
 	list := slices.Clone(d.settings().Helper.Languages)
@@ -174,6 +221,9 @@ func parseHelperBrowsers(out []byte) []wire.HelperBrowser {
 			Installed bool   `json:"installed"`
 			Connected bool   `json:"connected"`
 			Manual    string `json:"manual"`
+			State     string `json:"state"`
+			Reason    string `json:"reason"`
+			Next      string `json:"next"`
 		} `json:"browsers"`
 	}
 	if json.Unmarshal(out, &report) != nil {
@@ -181,10 +231,11 @@ func parseHelperBrowsers(out []byte) []wire.HelperBrowser {
 	}
 	list := []wire.HelperBrowser{}
 	for _, b := range report.Browsers {
-		if b.ID == "" || !utf8.ValidString(b.ID+b.Name+b.Manual) {
+		if b.ID == "" || !utf8.ValidString(b.ID+b.Name+b.Manual+b.State+b.Reason+b.Next) {
 			continue
 		}
-		list = append(list, wire.HelperBrowser{ID: b.ID, Name: b.Name, Installed: b.Installed, Connected: b.Connected, Manual: b.Manual})
+		list = append(list, wire.HelperBrowser{ID: b.ID, Name: b.Name, Installed: b.Installed, Connected: b.Connected, Manual: b.Manual,
+			State: b.State, Reason: b.Reason, Next: b.Next})
 	}
 	return list
 }
@@ -195,6 +246,7 @@ func helperSettingsResult(h settings.Helper) wire.HelperSettings {
 		On: h.On, ModelQuick: h.ModelQuick, ModelAsk: h.ModelAsk, BrowserAuto: h.BrowserAuto,
 		PinsRead: h.PinsRead, PinsWrite: h.PinsWrite, Languages: h.Languages,
 		DisabledSites: h.DisabledSites, DisabledApps: h.DisabledApps, TTS: helperTTSSettings(),
+		Rules: h.Rules, Prompts: h.Prompts,
 	}
 }
 
@@ -229,6 +281,24 @@ func helperSetting(key string, raw json.RawMessage) (value any, handled bool, er
 	case wire.SettingHelperDisabledApps:
 		list, err := settingList(key, raw, wire.HelperListMax, 200, "app ids")
 		return list, true, err
+	case wire.SettingHelperRules:
+		var s string
+		if wire.DecodeArgs(raw, &s) != nil {
+			return nil, true, invalidSetting(key, "your rules as text, at most 4 KB")
+		}
+		rules, err := helper.CheckRules(s)
+		return rules, true, err
+	}
+	if id, ok := strings.CutPrefix(key, wire.SettingHelperPromptsPrefix); ok {
+		var s string
+		if wire.DecodeArgs(raw, &s) != nil {
+			return nil, true, invalidSetting(key, "a prompt template as text, at most 4 KB")
+		}
+		prompt, err := helper.CheckPrompt(id, s)
+		if err == nil && prompt == "" {
+			err = wire.NewError(wire.CodeInvalid, "That is the default prompt already. Reset the action with helper.prompt.reset instead.")
+		}
+		return prompt, true, err
 	}
 	if strings.HasPrefix(key, "helper.tts.") {
 		v, err := helperSpeakSetting(key, raw)

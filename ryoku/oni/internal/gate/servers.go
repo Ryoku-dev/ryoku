@@ -89,7 +89,7 @@ func (g *Gate) freeServerIDLocked(address string) string {
 	return id
 }
 
-// SetModel saves the person's class and tools settings of one model. A
+// SetModel saves the person's class, tools and vision settings of one model. A
 // setting for a model a provider the person added does not list adds it,
 // so an endpoint without a listing still serves; empty fields clear the
 // setting.
@@ -99,7 +99,7 @@ func (g *Gate) SetModel(ctx context.Context, args wire.GateModelSetArgs) (wire.M
 	if !ok || provider == "" || model == "" {
 		return wire.Model{}, invalid(fmt.Sprintf("%q is not a provider/model.", id))
 	}
-	setting := catalog.ModelSetting{Class: strings.TrimSpace(args.Class), Tools: strings.TrimSpace(args.Tools)}
+	setting := catalog.ModelSetting{Class: strings.TrimSpace(args.Class), Tools: strings.TrimSpace(args.Tools), Vision: strings.TrimSpace(args.Vision)}
 	if err := catalog.CheckSettings(provider, map[string]catalog.ModelSetting{model: setting}); err != nil {
 		return wire.Model{}, invalid(err.Error())
 	}
@@ -122,6 +122,9 @@ func (g *Gate) SetModel(ctx context.Context, args wire.GateModelSetArgs) (wire.M
 		custom[i].Settings = change(custom[i].Settings)
 	} else if i := g.localIndexLocked(provider); i >= 0 {
 		servers[i].Settings = change(servers[i].Settings)
+	} else if i := g.loginIndexLocked(provider); i >= 0 {
+		g.cfg.Logins = slices.Clone(g.cfg.Logins)
+		g.cfg.Logins[i].Settings = change(g.cfg.Logins[i].Settings)
 	} else {
 		g.mu.Unlock()
 		return wire.Model{}, notFound(fmt.Sprintf("Oni has no provider %s.", provider))
@@ -145,9 +148,12 @@ func (g *Gate) SetModel(ctx context.Context, args wire.GateModelSetArgs) (wire.M
 	if len(got.Models) == 0 {
 		// a local server that does not serve the model now keeps the
 		// setting for when it does
-		m := wire.Model{ID: id, Provider: provider, Name: model, Class: setting.Class}
+		m := wire.Model{ID: id, Provider: provider, Name: model, DisplayName: catalog.TidyID(model), ProviderName: provider, Class: setting.Class}
 		if setting.Class != "" {
 			m.ClassBy = catalog.ClassBySetting
+		}
+		if setting.Vision != "" {
+			m.Vision, m.VisionBy = setting.Vision == catalog.VisionYes, catalog.VisionBySetting
 		}
 		return m, nil
 	}

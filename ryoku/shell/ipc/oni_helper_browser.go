@@ -422,8 +422,9 @@ func (h *oniHelper) undoWrite() error {
 	return nil
 }
 
-// copy puts text (or the shown answer) on the clipboard.
-func (h *oniHelper) copy(text string) error {
+// copy puts text (or the shown answer) on the clipboard. Quiet leaves out
+// the "Copied" notice: the button that asked shows its own tick.
+func (h *oniHelper) copy(text string, quiet bool) error {
 	epoch, err := h.access()
 	if err != nil {
 		return err
@@ -438,7 +439,9 @@ func (h *oniHelper) copy(text string) error {
 	if err := copyText(text); err != nil {
 		return err
 	}
-	h.notice(epoch, "Copied")
+	if !quiet {
+		h.notice(epoch, "Copied")
+	}
 	return nil
 }
 

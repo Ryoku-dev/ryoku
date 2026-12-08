@@ -9,9 +9,9 @@ import (
 	"ryoku/oni/wire"
 )
 
-const gateUsage = "gate status | on | off | providers | routes | clients | usage | test [model] | " +
-	"provider put (provider JSON on stdin) | provider remove <id> | " +
-	"model set <provider/model> [class=light|standard|strong] [tools=yes|no] | model test-tools <provider/model> | " +
+const gateUsage = "gate status | on | off | providers | routes | clients | usage | test [model] | logins | " +
+	"provider put (provider JSON on stdin) | provider remove <id> | login add codex|claude | login remove codex|claude | " +
+	"model set <provider/model> [class=light|standard|strong] [tools=yes|no] [vision=yes|no] | model test-tools <provider/model> | " +
 	"model favourite <provider/model> on|off | " +
 	"decider | decider set (settings JSON on stdin) | decider test [text] | " +
 	"local add <address> | local move <id> <address> | local remove <id> | local start | local stop | local download <preset>"
@@ -39,6 +39,8 @@ func gateVerb(c *cli, args []string) error {
 		return gateLocalVerb(c, rest)
 	case "provider":
 		return gateProviderVerb(c, rest)
+	case "login":
+		return gateLoginVerb(c, rest)
 	}
 	if err := noArgs(rest, gateUsage); err != nil {
 		return err
@@ -57,11 +59,13 @@ func gateVerb(c *cli, args []string) error {
 		return show[wire.GateClientsResult](c, wire.SideAdmin, wire.OpGateClients, wire.Empty{})
 	case "usage":
 		return show[wire.GateUsageResult](c, wire.SideAdmin, wire.OpGateUsage, wire.GateUsageArgs{})
+	case "logins":
+		return show[wire.GateLoginsResult](c, wire.SideAdmin, wire.OpGateLogins, wire.Empty{})
 	}
 	return usagef(gateUsage, "%q is not a gate verb.", verb)
 }
 
-// gateModelVerb saves a model's class and tools settings, or tests whether
+// gateModelVerb saves a model's class, tools and vision settings, or tests whether
 // it calls tools. What gate model set is not given is cleared.
 func gateModelVerb(c *cli, args []string) error {
 	if len(args) < 2 {
@@ -77,8 +81,10 @@ func gateModelVerb(c *cli, args []string) error {
 				set.Class = value
 			case "tools":
 				set.Tools = value
+			case "vision":
+				set.Vision = value
 			default:
-				return usagef(gateUsage, "%q is not class=... or tools=....", field)
+				return usagef(gateUsage, "%q is not class=..., tools=... or vision=....", field)
 			}
 		}
 		return show[wire.Model](c, wire.SideAdmin, wire.OpGateModelSet, set)
@@ -129,6 +135,21 @@ func gateProviderVerb(c *cli, args []string) error {
 		return show[wire.Empty](c, wire.SideAdmin, wire.OpGateProviderRemove, wire.IDArgs{ID: args[1]})
 	}
 	return usagef(gateUsage, "%q is not a provider verb.", args[0])
+}
+
+// gateLoginVerb adds or removes a harness sign-in as a provider: Codex's
+// ChatGPT login or Claude Code's Claude login, which the harness keeps.
+func gateLoginVerb(c *cli, args []string) error {
+	if len(args) != 2 || (args[1] != wire.LoginCodex && args[1] != wire.LoginClaude) {
+		return usagef(gateUsage, "gate login takes add or remove, and codex or claude.")
+	}
+	switch args[0] {
+	case "add":
+		return show[wire.Provider](c, wire.SideAdmin, wire.OpGateProviderPut, wire.GateProviderPutArgs{Provider: wire.Provider{Kind: wire.ProviderLogin, Login: args[1]}})
+	case "remove":
+		return show[wire.Empty](c, wire.SideAdmin, wire.OpGateProviderRemove, wire.IDArgs{ID: args[1]})
+	}
+	return usagef(gateUsage, "%q is not a login verb.", args[0])
 }
 
 // gateDeciderVerb shows, saves or tests the decider.

@@ -18,6 +18,11 @@ type Helper struct {
 	Languages     []string `json:"languages"`
 	DisabledSites []string `json:"disabledSites"`
 	DisabledApps  []string `json:"disabledApps"`
+	// Rules are the person's own rules for every helper prompt; "" is none.
+	Rules string `json:"rules"`
+	// Prompts are the built-in prompt templates the person rewrote, by
+	// action id; never nil.
+	Prompts map[string]string `json:"prompts"`
 }
 
 // helperDefaults are oni.helper's defaults: off, Auto models, the browser
@@ -28,6 +33,7 @@ func helperDefaults() Helper {
 		PinsRead:    []string{"translate", "explain", "summarize"},
 		PinsWrite:   []string{"improve", "grammar", "translate"},
 		Languages:   []string{},
+		Prompts:     map[string]string{},
 	}
 }
 
@@ -53,11 +59,25 @@ func decodeHelper(raw json.RawMessage, out *Helper) {
 	field(fields, "languages", &out.Languages)
 	field(fields, "disabledSites", &out.DisabledSites)
 	field(fields, "disabledApps", &out.DisabledApps)
+	field(fields, "rules", &out.Rules)
+	var prompts map[string]json.RawMessage
+	if json.Unmarshal(fields["prompts"], &prompts) == nil {
+		out.Prompts = map[string]string{}
+		for id, raw := range prompts {
+			var p string
+			if json.Unmarshal(raw, &p) == nil && strings.TrimSpace(p) != "" {
+				out.Prompts[id] = p
+			}
+		}
+	}
 	out.ModelQuick = strings.TrimSpace(out.ModelQuick)
 	out.ModelAsk = strings.TrimSpace(out.ModelAsk)
 	for _, list := range []*[]string{&out.PinsRead, &out.PinsWrite, &out.Languages, &out.DisabledSites, &out.DisabledApps} {
 		if *list == nil {
 			*list = []string{}
 		}
+	}
+	if out.Prompts == nil {
+		out.Prompts = map[string]string{}
 	}
 }

@@ -123,9 +123,5 @@ func (g *Gate) serveModels(w http.ResponseWriter, r *http.Request, codec proto.C
 }
 
 func modelInfo(v route.ModelView) proto.ModelInfo {
-	name := v.Name
-	if name == "" {
-		name = v.ID
-	}
-	return proto.ModelInfo{ID: v.ID, Name: name, Owner: v.Provider, Context: v.Context}
+	return proto.ModelInfo{ID: v.ID, Name: modelName(v), Owner: v.Provider, Context: v.Context}
 }

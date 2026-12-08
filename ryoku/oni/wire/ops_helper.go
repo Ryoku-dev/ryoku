@@ -19,10 +19,17 @@ const (
 	// OpHelperActions returns the menu: the built-in actions and the ones
 	// the person saved.
 	OpHelperActions = "helper.actions"
-	// OpHelperActionSave keeps a typed question as a menu row.
+	// OpHelperActionSave keeps a typed question as a menu row, or with an
+	// ID changes a saved row in place.
 	OpHelperActionSave = "helper.action.save"
 	// OpHelperActionRemove removes a saved action.
 	OpHelperActionRemove = "helper.action.remove"
+	// OpHelperPromptSet replaces a built-in action's prompt template with
+	// the person's own (HelperPromptSetArgs); it returns the action.
+	OpHelperPromptSet = "helper.prompt.set"
+	// OpHelperPromptReset returns a built-in action's prompt to its
+	// default (HelperPromptResetArgs); it returns the action.
+	OpHelperPromptReset = "helper.prompt.reset"
 	// OpHelperRun starts an answer and returns its run id at once; the
 	// answer streams as HelperEvent on TopicHelper.
 	OpHelperRun = "helper.run"
@@ -71,6 +78,15 @@ const (
 	// the helper does not appear: site hosts and app ids.
 	SettingHelperDisabledSites = "helper.disabledSites"
 	SettingHelperDisabledApps  = "helper.disabledApps"
+	// SettingHelperRules is the person's own rules, Markdown of at most
+	// HelperRulesMax bytes, added to every helper prompt as their standing
+	// preferences, below Oni's rules about the fenced text; "" is none.
+	SettingHelperRules = "helper.rules"
+	// SettingHelperPromptsPrefix followed by a built-in action id is that
+	// action's prompt template as the person rewrote it, at most
+	// HelperPromptMax bytes; helper.prompt.set and helper.prompt.reset
+	// write it.
+	SettingHelperPromptsPrefix = "helper.prompts."
 )
 
 // Bounds of the helper settings.
@@ -78,6 +94,8 @@ const (
 	HelperLanguagesMax = 5
 	HelperPinsMax      = 8
 	HelperListMax      = 256
+	HelperRulesMax     = 4 << 10
+	HelperPromptMax    = 4 << 10
 )
 
 // Default pins.
@@ -100,6 +118,11 @@ type HelperSettings struct {
 	DisabledSites []string          `json:"disabledSites"`
 	DisabledApps  []string          `json:"disabledApps"`
 	TTS           HelperTTSSettings `json:"tts"`
+	// Rules are the person's own rules; "" is none.
+	Rules string `json:"rules"`
+	// Prompts are the built-in prompt templates the person rewrote, by
+	// action id.
+	Prompts map[string]string `json:"prompts"`
 }
 
 // Fix actions: the one thing that makes the helper ready, for a button.
@@ -137,7 +160,22 @@ type HelperBrowser struct {
 	// Manual is the path to add the extension by hand in developer mode
 	// (Chromium "Load unpacked", Firefox about:debugging).
 	Manual string `json:"manual"`
+	// State is one of the HelperBrowser states.
+	State string `json:"state"`
+	// Reason says in one sentence where the browser stands and why;
+	// Next is the one step the person takes next, empty when connected.
+	Reason string `json:"reason"`
+	Next   string `json:"next"`
 }
+
+// States of a HelperBrowser: the extension talks to Oni, is added but not
+// talking yet, can be added by Oni, or can only be added by hand.
+const (
+	HelperBrowserConnected = "connected"
+	HelperBrowserInstalled = "installed"
+	HelperBrowserAvailable = "available"
+	HelperBrowserManual    = "manual"
+)
 
 // Built-in action ids.
 const (
@@ -186,9 +224,14 @@ type HelperAction struct {
 	// Mode is read, write or both: where the row is offered.
 	Mode string `json:"mode"`
 	Kind string `json:"kind"`
-	// Prompt is the template: {{content}} is the fenced selection, {{lang}}
-	// the language and {{tone}} the tone.
+	// Prompt is the template the action runs with: {{content}} is the
+	// fenced selection, {{lang}} the language and {{tone}} the tone. For a
+	// built-in row it is Override when the person rewrote it, else Default.
 	Prompt string `json:"prompt"`
+	// Default is a built-in row's own template and Override the person's
+	// rewrite of it, "" for none; both are empty for a saved row.
+	Default  string `json:"default"`
+	Override string `json:"override"`
 	// Options are what the row asks for first: language, tone.
 	Options []string `json:"options"`
 	// Class is what Auto asks the Gate for.
@@ -203,11 +246,25 @@ type HelperActionsResult struct {
 	Actions []HelperAction `json:"actions"`
 }
 
-// HelperActionSaveArgs keeps a typed question as a menu row.
+// HelperActionSaveArgs keeps a typed question as a menu row; with ID, the
+// saved row of that id is changed in place.
 type HelperActionSaveArgs struct {
+	ID     string `json:"id,omitempty"`
 	Title  string `json:"title"`
 	Prompt string `json:"prompt"`
 	Mode   string `json:"mode"`
+}
+
+// HelperPromptSetArgs rewrites a built-in action's prompt template, at
+// most HelperPromptMax bytes.
+type HelperPromptSetArgs struct {
+	ID     string `json:"id"`
+	Prompt string `json:"prompt"`
+}
+
+// HelperPromptResetArgs returns a built-in action's prompt to its default.
+type HelperPromptResetArgs struct {
+	ID string `json:"id"`
 }
 
 // HelperContext is where the selection came from.
@@ -223,7 +280,9 @@ type HelperContext struct {
 
 // HelperRunArgs starts an answer. A new thread names an Action (or a
 // Prompt for a typed question) and the Text; a follow-up names the Thread
-// and the Prompt; a regenerate names the Thread and sets Regenerate.
+// and the Prompt; a regenerate names the Thread and sets Regenerate; an
+// edit names the Thread, sets Edit and gives the last question again in
+// new words, replacing it and its answer.
 type HelperRunArgs struct {
 	Action   string        `json:"action"`
 	Prompt   string        `json:"prompt"`
@@ -235,6 +294,7 @@ type HelperRunArgs struct {
 	Model      string `json:"model"`
 	Thread     string `json:"thread"`
 	Regenerate bool   `json:"regenerate"`
+	Edit       bool   `json:"edit,omitempty"`
 	// Images are pictures the question is about (a screen or a region):
 	// PNG or JPEG, at most HelperImagesMax of HelperImageMax bytes,
 	// on a new thread or a follow-up. Only a model that reads pictures
@@ -281,17 +341,21 @@ const (
 // HelperEvent is one step of a run on TopicHelper. Delta carries the next
 // piece of text; done carries the whole answer, the model and provider
 // that gave it and the tokens it cost; error carries a sentence and a
-// code (cancelled when the person stopped it).
+// code (cancelled when the person stopped it). Model and Provider are ids,
+// ModelName and ProviderName what to show: on start the model asked for
+// ("Auto" and "Oni" for Auto or a route), on done the one that answered.
 type HelperEvent struct {
-	Run      string `json:"run"`
-	Thread   string `json:"thread"`
-	Kind     string `json:"kind"`
-	Text     string `json:"text,omitempty"`
-	Model    string `json:"model,omitempty"`
-	Provider string `json:"provider,omitempty"`
-	Tokens   int    `json:"tokens,omitempty"`
-	Error    string `json:"error,omitempty"`
-	Code     string `json:"code,omitempty"`
+	Run          string `json:"run"`
+	Thread       string `json:"thread"`
+	Kind         string `json:"kind"`
+	Text         string `json:"text,omitempty"`
+	Model        string `json:"model,omitempty"`
+	Provider     string `json:"provider,omitempty"`
+	ModelName    string `json:"modelName,omitempty"`
+	ProviderName string `json:"providerName,omitempty"`
+	Tokens       int    `json:"tokens,omitempty"`
+	Error        string `json:"error,omitempty"`
+	Code         string `json:"code,omitempty"`
 }
 
 // HelperContinueResult is the Ryoni chat the thread went on in.

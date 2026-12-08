@@ -19,6 +19,9 @@ const errorBodyBytes = 64 << 10
 // comes back as an *upstreamError, a request the codec cannot build as a
 // *renderError. The answer must have started by deadline.
 func (r *Router) attempt(ctx context.Context, req llm.Request, c candidate, deadline time.Time) (llm.Stream, error) {
+	if c.e.login {
+		return r.attemptLogin(ctx, req, c)
+	}
 	codec := r.opts.Codecs[c.e.p.Protocol]
 	target := proto.Target{
 		BaseURL: c.e.p.BaseURL,

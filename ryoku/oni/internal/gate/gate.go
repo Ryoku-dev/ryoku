@@ -20,6 +20,7 @@ import (
 	"ryoku/oni/internal/gate/discover"
 	"ryoku/oni/internal/gate/ledger"
 	"ryoku/oni/internal/gate/local"
+	"ryoku/oni/internal/gate/logins"
 	"ryoku/oni/internal/gate/proto"
 	"ryoku/oni/internal/gate/responses"
 	"ryoku/oni/internal/gate/route"
@@ -53,6 +54,9 @@ type Options struct {
 	// Notify tells subscribers that a topic changed; nil means nobody
 	// listens.
 	Notify func(topic string, data any)
+	// Logins runs the harness sign-ins added as providers; nil is the
+	// real one, which starts Codex or Claude Code over ACP.
+	Logins LoginRunner
 }
 
 // savedTTL is how long a cut tool result can be recalled.
@@ -90,6 +94,10 @@ type Gate struct {
 
 	trackers trackers
 	serving  serving
+
+	// loginRunner runs the harness sign-ins; logins is what each last said
+	loginRunner LoginRunner
+	logins      loginBook
 
 	// runtime is the local decider's llama-server; download fetches a
 	// preset decision model, replaced by tests
@@ -135,6 +143,10 @@ func Open(opts Options) (*Gate, error) {
 		limits:   defaultLimits(),
 		download: local.Download,
 	}
+	g.loginRunner = opts.Logins
+	if g.loginRunner == nil {
+		g.loginRunner = logins.ACP{}
+	}
 	g.bg, g.stop = context.WithCancel(context.Background())
 	g.probe = local.New(g.localAddresses, opts.Now)
 	d := doer{g: g}
@@ -145,7 +157,7 @@ func Open(opts Options) (*Gate, error) {
 	}
 	g.router, err = route.New(route.Options{
 		Catalog: table, Ledger: led, Local: g.probe, Discover: g.lister, Codecs: routerCodecs,
-		Doer: d, KeyState: g.keyState, Disabled: g.disabled, Selected: g.Favourites, Now: opts.Now,
+		Doer: d, KeyState: g.keyState, Disabled: g.disabled, Selected: g.Favourites, Now: opts.Now, Logins: loginSource{g},
 	})
 	if err != nil {
 		g.lister.Close()

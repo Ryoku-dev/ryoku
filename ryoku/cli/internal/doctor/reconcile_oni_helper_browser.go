@@ -42,8 +42,8 @@ func oniHelperBrowserWanted() bool {
 // switch. While the helper is on, every browser that takes the extension
 // automatically has it; while off, whatever the helper added is taken back
 // (the shell daemon does both when the switch flips; this repairs a box where
-// it could not, or a browser installed later). Zen's entry is the theme
-// feature's and is left to reconcileZen.
+// it could not, or a browser installed later). Zen's signed-xpi entry is the
+// theme feature's and is left to reconcileZen.
 func reconcileOniHelperBrowser(checkOnly bool) recResult {
 	env := doctorBrowserEnv()
 	if env.Home == "" {
@@ -100,6 +100,11 @@ func oniHelperBrowserRemove(env browserext.Env, checkOnly bool) recResult {
 			continue
 		}
 		if p := filepath.Join(env.ConfigHome, b.UserExternal, browserext.ChromiumID+".json"); sys.Exists(p) {
+			pending = append(pending, b.Name)
+		}
+	}
+	for _, id := range env.UserRecordedBrowsers() {
+		if b, ok := browserext.ByID(id); ok && !containsString(pending, b.Name) {
 			pending = append(pending, b.Name)
 		}
 	}

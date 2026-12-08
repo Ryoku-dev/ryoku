@@ -73,20 +73,26 @@ type oniHelperSelection struct {
 	Chars   int    `json:"chars"`
 }
 
+// oniHelperPage is one answer in the window's thread. Pages that share a Turn
+// are the same question answered again (a regenerate, or the question edited
+// and sent again); the window shows one of them per turn.
 type oniHelperPage struct {
-	Run       string `json:"run"`
-	Action    string `json:"action"`
-	Title     string `json:"title"`
-	Prompt    string `json:"prompt"`
-	State     string `json:"state"`
-	Text      string `json:"text"`
-	Model     string `json:"model"`
-	Provider  string `json:"provider"`
-	Tokens    int    `json:"tokens"`
-	Error     string `json:"error"`
-	Code      string `json:"code"`
-	Fix       string `json:"fix"`
-	FixAction string `json:"fixAction"`
+	Run          string `json:"run"`
+	Turn         int    `json:"turn"`
+	Action       string `json:"action"`
+	Title        string `json:"title"`
+	Prompt       string `json:"prompt"`
+	State        string `json:"state"`
+	Text         string `json:"text"`
+	Model        string `json:"model"`
+	Provider     string `json:"provider"`
+	ModelName    string `json:"modelName"`
+	ProviderName string `json:"providerName"`
+	Tokens       int    `json:"tokens"`
+	Error        string `json:"error"`
+	Code         string `json:"code"`
+	Fix          string `json:"fix"`
+	FixAction    string `json:"fixAction"`
 }
 
 type oniHelperStatus struct {
@@ -221,6 +227,7 @@ type oniHelper struct {
 	runPage   int
 	approvals map[string]bool // ids an approval event named for the running page
 	claimed   string
+	first     oniHelperRunArgs // the thread's first run, which an edited first question runs again
 
 	speakGen  uint64
 	speakStop context.CancelFunc
@@ -457,6 +464,7 @@ func (h *oniHelper) clearLocked() {
 	h.undo = nil
 	h.approvals = nil
 	h.claimed = ""
+	h.first = oniHelperRunArgs{}
 	h.frame.Surface = "none"
 	h.frame.Keyboard = false
 	h.frame.Selection = oniHelperSelection{}

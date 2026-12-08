@@ -816,6 +816,31 @@ hours whether the model called it. A model that answered in text is marked as
 not calling tools. Your own setting, `tools=yes` or `tools=no` in
 `ryoni gate model set`, wins over the test.
 
+**Pictures.** A request that carries a picture, on any route, the decider's
+and Oni Helper's included, only ever goes to a model that reads pictures, and
+failing over keeps to such models. Whether a model reads pictures comes from
+your setting (`vision=yes` or `vision=no` in `ryoni gate model set`, or the
+model's settings in the Models page), else from its provider's listing or
+llama.cpp server, else from its name: families such as Qwen-VL, LLaVA,
+Pixtral, Gemma 3, Llama 4, GPT-4o, GPT-5, Claude and Gemini read pictures. On
+Auto, when none of the models selected for automatic routing reads pictures,
+another model of the same provider that does stands in (never a paid one or
+a sign-in), and the reason says so; it also comes after the selected ones if
+those all fail. When none can, the request fails with a sentence naming the nearest
+model that reads pictures and what kept it out, and what to add.
+
+**Codex and Claude sign-ins.** Codex's ChatGPT login and Claude Code's Claude
+login can be added as providers (`ryoni gate login add codex|claude`, or Add
+provider on the Models page). Oni runs the harness over ACP (codex-acp,
+claude-agent-acp) in an empty folder of its own, and the harness answers with
+the login it already has: Oni never reads, copies or forwards that login, and
+nothing for it goes to Kura. A sign-in answers text and pictures, never a
+request's own tools, and any permission the harness asks for is refused.
+Because it spends your subscription, Auto uses its models only once you mark
+them as favourites or give them a setting; a request may always name one
+(`codex/<model>`). Its health reads `signed out` or `not installed` with what
+to do; `ryoni gate logins` lists both and whether each is ready.
+
 ### The decision model
 
 A decision model is optional. When it is set, it can refine the rules'
@@ -1328,7 +1353,8 @@ desktop side.
 | `ryoni gate clients` | List the clients allowed to use the Gate |
 | `ryoni gate usage` | Show requests and tokens over the last day |
 | `ryoni gate test [model]` | Send a short prompt through the Gate |
-| `ryoni gate model set <provider/model> [class=light\|standard\|strong] [tools=yes\|no]` | Save a model's class and tool support; what is not given is cleared |
+| `ryoni gate model set <provider/model> [class=light\|standard\|strong] [tools=yes\|no] [vision=yes\|no]` | Save a model's class, tool support and whether it reads pictures; what is not given is cleared |
+| `ryoni gate logins`, `gate login add codex\|claude`, `gate login remove codex\|claude` | List the Codex and Claude sign-ins, add one as a provider or remove it |
 | `ryoni gate model test-tools <provider/model>` | Send one request with a dummy tool and keep whether the model called it, for 24 hours |
 | `ryoni gate decider`, `gate decider set`, `gate decider test [text]` | Show, save (JSON on stdin) or try the decision model |
 | `ryoni gate provider put`, `gate provider remove <id>`, `gate model favourite <provider/model> on\|off` | Save or remove a model endpoint you add (JSON on stdin, its key a Kura item name), or mark a model for automatic routing |

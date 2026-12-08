@@ -17,7 +17,9 @@ const AutoListLimit = 20
 // the person selected (a favourite, or a model with a setting from
 // gate.model.set), or, when none is selected, every listed model of a
 // provider that lists at most AutoListLimit. all reports the second case.
-// Named routes and strict model ids do not ask it.
+// A harness sign-in spends a subscription's allowance, so its models route
+// automatically only once selected. Named routes and strict model ids do
+// not ask it.
 func (r *Router) automatic(p *catalog.Provider) (selected map[string]bool, all bool) {
 	selected = map[string]bool{}
 	if r.opts.Selected != nil {
@@ -30,7 +32,7 @@ func (r *Router) automatic(p *catalog.Provider) (selected map[string]bool, all b
 	for model := range p.Settings {
 		selected[model] = true
 	}
-	return selected, len(selected) == 0 && len(p.Models) <= AutoListLimit
+	return selected, len(selected) == 0 && len(p.Models) <= AutoListLimit && p.Protocol != catalog.ProtocolACP
 }
 
 // automaticNote is the one sentence a provider view gives on which of its
@@ -47,6 +49,8 @@ func (r *Router) automaticNote(p *catalog.Provider) string {
 		}
 	}
 	switch {
+	case n == 0 && p.Protocol == catalog.ProtocolACP:
+		return "It spends your subscription, so none of its models routes automatically until you mark the ones to use as favourites or give them a setting."
 	case n == 0:
 		return fmt.Sprintf("It lists %d models, so none routes automatically until you mark the ones to use as favourites or give them a setting.", len(p.Models))
 	case n == 1:

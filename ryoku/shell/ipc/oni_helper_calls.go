@@ -81,11 +81,12 @@ func (h *oniHelper) registerCalls(d *daemon) {
 		var a struct {
 			Prompt string `json:"prompt"`
 			Model  string `json:"model"`
+			Edit   bool   `json:"edit"`
 		}
 		if err := decode(raw, &a); err != nil {
 			return nil, err
 		}
-		page, err := h.followup(a.Prompt, a.Model)
+		page, err := h.followup(a.Prompt, a.Model, a.Edit)
 		return map[string]int{"page": page}, err
 	})
 	call("regenerate", "helper-run", func(raw json.RawMessage) (any, error) {
@@ -201,12 +202,13 @@ func (h *oniHelper) registerCalls(d *daemon) {
 	call("undo", "helper-write", func(json.RawMessage) (any, error) { return none(h.undoWrite()) })
 	call("copy", "helper-write", func(raw json.RawMessage) (any, error) {
 		var a struct {
-			Text string `json:"text"`
+			Text  string `json:"text"`
+			Quiet bool   `json:"quiet"`
 		}
 		if err := decode(raw, &a); err != nil {
 			return nil, err
 		}
-		return none(h.copy(a.Text))
+		return none(h.copy(a.Text, a.Quiet))
 	})
 	call("disable", "helper-run", func(raw json.RawMessage) (any, error) {
 		var a struct {

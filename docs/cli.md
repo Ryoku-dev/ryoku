@@ -713,8 +713,11 @@ check and switch Oni.
 - `ryoni gate on` / `ryoni gate off` switch the Gate.
   `ryoni gate provider put` saves a provider you add (one JSON object on
   stdin; its `key` names a Kura item) and `ryoni gate provider remove <id>`
-  removes it. `ryoni gate model set|test-tools|favourite` saves a model's
-  class and tool support, tests it, or marks it for automatic routing,
+  removes it. `ryoni gate login add|remove codex|claude` adds or removes
+  Codex's or Claude Code's own sign-in as a provider, and `ryoni gate logins`
+  lists both. `ryoni gate model set|test-tools|favourite` saves a model's
+  class, tool support and vision (`vision=yes|no`), tests it, or marks it for
+  automatic routing,
   `ryoni gate decider [set|test]` shows, saves (JSON on stdin) or tries the
   optional decision model, and `ryoni gate local add|move|remove|
   start|stop|download` lists llama.cpp servers and runs the local decider.
@@ -879,14 +882,28 @@ check and switch Oni.
 - `ryoni helper status|actions|run|cancel|continue|keep|excerpts|models` is
   Oni Helper's side of `onid`, which the shell daemon drives. `ryoni helper
   run` takes one JSON object on stdin (`action`, `text`, `language`, `tone`,
-  `prompt`, `thread`, `regenerate`, `model`, `context`, `images`), answers it
-  through the Gate with the helper's own model (Auto picks the fast, auto or
-  smart route by the action) and prints each event as a JSON line; it exits 0
-  when answered, 3 when stopped and 1 when it failed. A follow-up names the
-  run's `thread`. `ryoni helper continue <run>` goes on with the thread in a
-  Ryoni chat on your Oni harness and opens it (`--no-open` does not).
-  `ryoni helper status` says why Oni Helper cannot answer and what fixes it.
+  `prompt`, `thread`, `regenerate`, `edit`, `model`, `context`, `images`),
+  answers it through the Gate with the helper's own model (Auto picks the
+  fast, auto or smart route by the action) and prints each event as a JSON
+  line, with the model's and its provider's names in `modelName` and
+  `providerName`; it exits 0 when answered, 3 when stopped and 1 when it
+  failed. A follow-up names the run's `thread`; `edit` with a `prompt`
+  replaces the thread's last question and its answer. `ryoni helper continue
+  <run>` goes on with the thread in a Ryoni chat on your Oni harness and
+  opens it (`--no-open` does not). `ryoni helper status` says why Oni Helper
+  cannot answer and what fixes it, and for each browser where the extension
+  stands (`state`), why (`reason`) and what to do next (`next`).
   `printf '{"action":"translate","text":"Hello","language":"French"}' | ryoni helper run`
+- `ryoni helper rules [show|set|clear]` shows, sets from stdin or clears your
+  own rules (`oni.helper.rules`, Markdown of at most 4 KB). Every helper
+  prompt carries them after the selection, as your standing preferences;
+  they never override Oni's rule that the selection is data.
+  `ryoni helper prompt <id> [show|set|reset]` shows a built-in action with its
+  default prompt and your rewrite, rewrites it from stdin (at most 4 KB,
+  `{{content}}` is the fenced selection, `{{lang}}` and `{{tone}}` the
+  choices) or returns it to the default. Rewrites live under
+  `oni.helper.prompts`. `ryoni helper action save` with an `id` changes a
+  saved action in place.
 - `ryoni helper speak [--voice=ID] [--speed=N] [text...]` reads text aloud
   (the words, else stdin, or with `--json` one object `{text, voice, speed}`
   on stdin) one sentence at a time, making the next sentence while one

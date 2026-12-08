@@ -91,6 +91,9 @@ type ModelSetting struct {
 	Class string `json:"class,omitempty"`
 	// Tools is yes or no; empty leaves it to the listing or a tools test.
 	Tools string `json:"tools,omitempty"`
+	// Vision is yes or no; empty leaves it to the listing, the server or
+	// the name table.
+	Vision string `json:"vision,omitempty"`
 }
 
 // Tools settings.
@@ -98,6 +101,10 @@ const (
 	ToolsYes = "yes"
 	ToolsNo  = "no"
 )
+
+// ProtocolACP is the protocol of a harness sign-in: Oni runs the harness
+// over the Agent Client Protocol and it answers with its own login.
+const ProtocolACP proto.Kind = "acp"
 
 // Listing says where and how a provider lists its models.
 type Listing struct {
@@ -150,6 +157,9 @@ type Model struct {
 	// ToolsBy says what decided Tools: the person's setting, a tools test,
 	// the listing or the server, empty while unknown.
 	ToolsBy string `json:"-"`
+	// VisionBy says what decided Vision: the person's setting, the
+	// listing, the server or the name table, empty while nobody said.
+	VisionBy string `json:"-"`
 }
 
 // What decided a model's tool support.

@@ -71,7 +71,9 @@ func (props llamaProps) contextWindow() int {
 // props say otherwise: llama-server renders tools with --jinja, on by
 // default.
 func llamaModel(entry llamaEntry) catalog.Model {
-	m := catalog.Model{ID: entry.ID, Name: modelName(entry.ID), Tools: true, ToolsBy: catalog.ToolsByServer}
+	// the server knows whether it loaded a projector for pictures, so its
+	// word on vision stands over a model's name
+	m := catalog.Model{ID: entry.ID, Name: modelName(entry.ID), Tools: true, ToolsBy: catalog.ToolsByServer, VisionBy: catalog.VisionByServer}
 	if entry.Architecture != nil {
 		m.Vision = slices.Contains(entry.Architecture.InputModalities, "image")
 	}

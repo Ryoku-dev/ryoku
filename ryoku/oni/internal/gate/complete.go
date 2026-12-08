@@ -32,13 +32,16 @@ type Completion struct {
 	Conversation string
 }
 
-// CompletionResult is who answered and what it cost.
+// CompletionResult is who answered and what it cost. Model and Provider
+// are ids; ModelName and ProviderName the names to show.
 type CompletionResult struct {
-	Text     string
-	Model    string
-	Provider string
-	Input    int
-	Output   int
+	Text         string
+	Model        string
+	Provider     string
+	ModelName    string
+	ProviderName string
+	Input        int
+	Output       int
 }
 
 // AutoModel is the route Auto takes for a class.
@@ -117,8 +120,10 @@ func (g *Gate) Complete(ctx context.Context, c Completion, delta func(string)) (
 	if errors.Is(err, io.EOF) {
 		final := stream.Final()
 		acct.routed(final, t, nil, nil, false)
+		modelName, providerName := g.Names(final.Model)
 		return CompletionResult{
 			Text: text.String(), Provider: final.Provider, Model: strings.TrimPrefix(final.Model, final.Provider+"/"),
+			ModelName: modelName, ProviderName: providerName,
 			Input: final.Usage.Input, Output: final.Usage.Output,
 		}, nil
 	}

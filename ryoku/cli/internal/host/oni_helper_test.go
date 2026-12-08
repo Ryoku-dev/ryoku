@@ -31,6 +31,10 @@ func oniHelperApp(t *testing.T, uid int, bins ...string) (*App, *fakeRunner, *by
 			}
 			return "", errors.New("absent")
 		},
+		RootOwned: func(p string) bool {
+			return strings.HasPrefix(p, filepath.Join(dir, "root")+string(filepath.Separator))
+		},
+		Procs: func() []browserext.Proc { return nil },
 	}.Defaults()
 	mustWrite(t, env.XPI(), "xpi")
 	var zb bytes.Buffer
@@ -61,10 +65,14 @@ func mustWrite(t *testing.T, p, body string) {
 }
 
 func TestOniHelperInstallAsksPolkitOnlyForTheSystemPart(t *testing.T) {
-	app, runner, _, stderr, env := oniHelperApp(t, 1000, "chromium", "firefox")
+	app, runner, stdout, stderr, env := oniHelperApp(t, 1000, "chromium", "firefox")
 	mustWrite(t, env.Sys("/usr/lib/firefox/application.ini"), "")
 	if code := app.Execute([]string{"oni-helper", "install"}); code != ExitOK {
 		t.Fatalf("install = %d: %s", code, stderr)
+	}
+	// Each browser it set up gets a line saying what to do next.
+	if !strings.Contains(stdout.String(), "Chromium: Open Chromium;") {
+		t.Fatalf("stdout = %q", stdout)
 	}
 	if _, err := os.Stat(filepath.Join(env.ConfigHome, "chromium", "External Extensions", browserext.ChromiumID+".json")); err != nil {
 		t.Fatalf("chromium needs no root and is installed directly: %v", err)
@@ -79,7 +87,7 @@ func TestOniHelperNamedBrowserWithoutAutomaticInstall(t *testing.T) {
 	if code := app.Execute([]string{"oni-helper", "install", "brave"}); code != ExitAbsent {
 		t.Fatalf("brave = %d", code)
 	}
-	if !strings.Contains(stderr.String(), "/usr/share/ryoku/browser/dist/chromium") || len(runner.commands) != 0 {
+	if !strings.Contains(stderr.String(), "brave://extensions") || !strings.Contains(stderr.String(), "/usr/share/ryoku/browser/dist/chromium") || len(runner.commands) != 0 {
 		t.Fatalf("stderr %q commands %v", stderr, runner.commands)
 	}
 	if code := app.Execute([]string{"oni-helper", "install", "vivaldi"}); code != ExitAbsent {

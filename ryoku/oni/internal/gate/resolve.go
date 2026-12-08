@@ -105,7 +105,7 @@ func (g *Gate) exactModel(name string) bool {
 	}
 	g.mu.Lock()
 	defer g.mu.Unlock()
-	if g.localIndexLocked(provider) >= 0 {
+	if g.localIndexLocked(provider) >= 0 || g.loginIndexLocked(provider) >= 0 {
 		return true
 	}
 	_, known := g.tbl.Find(provider)

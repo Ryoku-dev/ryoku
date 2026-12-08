@@ -25,7 +25,10 @@ type listedModel struct {
 	Tools      bool   `json:"tools,omitempty"`
 	ToolsKnown bool   `json:"toolsKnown,omitempty"`
 	Vision     bool   `json:"vision,omitempty"`
-	Reasoning  bool   `json:"reasoning,omitempty"`
+	// VisionKnown says the listing said whether the model reads pictures:
+	// its input modalities or a vision flag.
+	VisionKnown bool `json:"visionKnown,omitempty"`
+	Reasoning   bool `json:"reasoning,omitempty"`
 	// Free is a model the listing marks free: a :free id, a free flag, or a
 	// prompt and completion price of zero.
 	Free bool `json:"free,omitempty"`
@@ -162,10 +165,10 @@ func (w wireEntry) listed() (listedModel, bool) {
 			m.Reasoning = reasoning
 		}
 	}
-	m.Vision = hasModality(input, "image")
+	m.Vision, m.VisionKnown = hasModality(input, "image"), len(input) > 0
 	for _, source := range []wireEntry{w, capabilities} {
 		if vision, known := source.flag("supports_vision", "supports_images", "vision"); known {
-			m.Vision = vision
+			m.Vision, m.VisionKnown = vision, true
 		}
 	}
 	m.cost(w)
@@ -437,7 +440,7 @@ func parseAnthropicListing(body []byte, page *url.URL, s *set) (*url.URL, error)
 	}
 	for _, entry := range listing.Data {
 		if entry.ID != "" {
-			s.add(listedModel{ID: entry.ID, Name: entry.DisplayName, Tools: true, ToolsKnown: true, Vision: true})
+			s.add(listedModel{ID: entry.ID, Name: entry.DisplayName, Tools: true, ToolsKnown: true, Vision: true, VisionKnown: true})
 		}
 	}
 	if !listing.HasMore || listing.LastID == "" {

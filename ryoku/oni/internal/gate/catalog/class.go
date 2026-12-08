@@ -121,7 +121,8 @@ func ParamsInID(id string) int64 {
 
 // Settle is p with its models settled: a model the person's settings name
 // that p does not serve yet is added (for a provider the person added), and
-// every model gets its class and, where the person chose, its tool support.
+// every model gets its class, whether it reads pictures and, where the
+// person chose, its tool support.
 // The models are a new slice; p's own are not changed.
 func Settle(p Provider) Provider {
 	models := make([]Model, 0, len(p.Models)+len(p.Settings))
@@ -148,6 +149,7 @@ func Settle(p Provider) Provider {
 		case ToolsNo:
 			m.Tools, m.ToolsUnknown, m.ToolsBy = false, false, ToolsBySetting
 		}
+		settleVision(m, s.Vision)
 	}
 	p.Models = models
 	return p

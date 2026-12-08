@@ -148,7 +148,9 @@ func (a *account) book(row ledger.Row, key ledger.Key, counts ledger.Counts) {
 		_ = a.g.ledger.Count(now, key, counts)
 	}
 	_ = a.g.ledger.Append(row)
-	a.g.notify(wire.TopicUsage, a.g.wireRow(row))
+	if a.g.opts.Notify != nil {
+		a.g.notify(wire.TopicUsage, a.g.wireRow(row, a.g.names()))
+	}
 }
 
 // leftOut says what a translated request lost, empty when the provider
@@ -207,7 +209,7 @@ func problemStatus(p proto.Problem) int {
 }
 
 // wireRow is a ledger row as the app reads it.
-func (g *Gate) wireRow(row ledger.Row) wire.RequestRow {
+func (g *Gate) wireRow(row ledger.Row, names nameBook) wire.RequestRow {
 	out := wire.RequestRow{
 		ID: strconv.FormatInt(row.Time.UnixNano(), 36), Time: row.Time.UnixMilli(), Client: row.Client,
 		Harness: g.harnessOf(row.Client), Protocol: row.Protocol, Requested: row.Requested,
@@ -215,6 +217,16 @@ func (g *Gate) wireRow(row ledger.Row) wire.RequestRow {
 		Input: int(row.Input), Output: int(row.Output), CacheRead: int(row.CacheRead), CacheWrite: int(row.CacheWrite),
 		DurationMs: int(row.Duration.Milliseconds()), Stream: row.Stream, Saved: int(savedTokens(int(row.Saved))),
 		TTFBMs: int(row.TTFB.Milliseconds()), Passthrough: row.Passthrough,
+	}
+	switch {
+	case row.Model != "":
+		model := row.Model
+		if row.Provider != "" && !strings.HasPrefix(model, row.Provider+"/") {
+			model = row.Provider + "/" + model
+		}
+		out.ModelName, out.ProviderName = names.of(model)
+	case row.Provider != "":
+		_, out.ProviderName = names.of(row.Provider)
 	}
 	switch row.Status {
 	case statusOK:
