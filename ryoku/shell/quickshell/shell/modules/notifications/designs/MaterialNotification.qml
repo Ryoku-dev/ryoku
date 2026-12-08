@@ -335,9 +335,7 @@ LookCard {
                     y: 12 * root.u
                     width: parent.width
                     spacing: 8 * root.u
-                    visible: root.visibleActions.length > 0 && root.showFull
-                    opacity: root.showFull ? 1 : 0
-                    Behavior on opacity { NumberAnimation { duration: Lithic.duration(180) } }
+                    visible: root.visibleActions.length > 0
 
                     Repeater {
                         model: root.visibleActions

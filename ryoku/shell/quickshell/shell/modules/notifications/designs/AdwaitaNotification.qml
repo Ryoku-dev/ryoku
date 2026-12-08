@@ -21,7 +21,7 @@ LookCard {
     readonly property real corner: Lithic.cornerRadius(LithicTokens.cut.large, width / root.u, height / root.u, "adwaita") * root.u
     readonly property real hairline: Math.max(1, Math.round(root.u))
     readonly property color shade: Lithic.dark ? Lithic.alpha(Lithic.scrim, 0.55) : Lithic.alpha(Lithic.scrim, 0.12)
-    readonly property bool hasActions: root.visibleActions.length > 0 && root.showFull
+    readonly property bool hasActions: root.visibleActions.length > 0
 
     contentHeight: Math.ceil(texts.y + texts.height + root.pad + (actionBar.visible ? actionBar.height : 0))
     bodyLines: bodyMeasure.lineCount
@@ -310,8 +310,6 @@ LookCard {
             anchors.right: parent.right
             anchors.bottom: parent.bottom
             height: Math.round(40 * root.u)
-            opacity: root.showFull ? 1 : 0
-            Behavior on opacity { NumberAnimation { duration: Lithic.duration(150) } }
 
             Rectangle {
                 width: parent.width

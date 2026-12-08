@@ -1,6 +1,9 @@
 # Changelog: ryoku/shell/
 
 ## Unreleased
+- **A notification's buttons are there without expanding it.** A compact toast
+  draws its actions instead of tucking them behind the chevron, which now only
+  opens a body that ran long (`modules/notifications/designs/`).
 - **The Oni app is now Ryoni.** The launcher shows Ryoni, one window with a
   rail of Chat, Inbox, Work, Bots and Oni, and Settings at the foot.
   `ryoni app <page>` still opens a page, and the deploy builds the app beside
