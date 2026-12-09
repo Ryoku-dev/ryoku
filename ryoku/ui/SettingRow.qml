@@ -9,8 +9,9 @@ import Ryoku.Ui.Singletons
 // stack inside a SettingCard and are parted by a hairline, so a page of toggles
 // reads as one instrument sheet, not a wall of scattered tiles.
 //
-// The row never places itself: SettingCard's column flows it full width and
-// SettingsSheet decides inline vs band from the control kind. Overlap is
+// The row never places itself: the page gives it the card's width (the card's
+// column does not size its children, and a row left at width 0 is skipped)
+// and SettingsSheet decides inline vs band from the control kind. Overlap is
 // prevented by reservation (the text column stops at the control), never by
 // tuned margins.
 Item {

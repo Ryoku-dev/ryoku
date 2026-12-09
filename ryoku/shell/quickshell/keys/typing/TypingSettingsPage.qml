@@ -12,7 +12,6 @@ Item {
     required property var store
     required property var languages
     required property var soundPacks
-    signal requestInputFocus()
 
     readonly property var baseLanguages: Array.from(languages.catalogue)
         .filter(entry => !String(entry.id).endsWith("_extended"))
@@ -63,6 +62,7 @@ Item {
                 collapsible: false
 
                 SettingRow {
+                    width: parent.width
                     label: I18n.tr("Language")
                     desc: I18n.tr("Bundled word source; no network requests.")
                     block: true
@@ -75,6 +75,7 @@ Item {
                     }
                 }
                 SettingRow {
+                    width: parent.width
                     divider: true
                     label: I18n.tr("Word list")
                     desc: I18n.tr("Standard is curated; extended adds broader vocabulary.")
@@ -88,6 +89,7 @@ Item {
                     }
                 }
                 SettingRow {
+                    width: parent.width
                     divider: true
                     label: I18n.tr("Default mode")
                     controlWidth: 190
@@ -100,6 +102,7 @@ Item {
                     }
                 }
                 SettingRow {
+                    width: parent.width
                     divider: true
                     label: I18n.tr("Guided zen")
                     desc: I18n.tr("Keep generated words but remove the finish line.")
@@ -107,6 +110,7 @@ Item {
                     Sw { on: settings.store.zenGuided; onToggled: value => settings.store.zenGuided = value }
                 }
                 SettingRow {
+                    width: parent.width
                     divider: true
                     label: I18n.tr("Time target")
                     value: String(settings.store.timeLimit)
@@ -115,6 +119,7 @@ Item {
                     Step { value: settings.store.timeLimit; from: 15; to: 120; stepBy: 15; onModified: value => settings.store.timeLimit = value }
                 }
                 SettingRow {
+                    width: parent.width
                     divider: true
                     label: I18n.tr("Word target")
                     value: String(settings.store.wordLimit)
@@ -122,12 +127,14 @@ Item {
                     Step { value: settings.store.wordLimit; from: 10; to: 200; stepBy: 10; onModified: value => settings.store.wordLimit = value }
                 }
                 SettingRow {
+                    width: parent.width
                     divider: true
                     label: I18n.tr("Punctuation")
                     controlWidth: 54
                     Sw { on: settings.store.punctuation; onToggled: value => settings.store.punctuation = value }
                 }
                 SettingRow {
+                    width: parent.width
                     divider: true
                     label: I18n.tr("Numbers")
                     controlWidth: 54
@@ -143,6 +150,7 @@ Item {
                 collapsible: false
 
                 SettingRow {
+                    width: parent.width
                     label: I18n.tr("Text size")
                     value: String(settings.store.fontSize)
                     unit: "px"
@@ -150,6 +158,7 @@ Item {
                     Step { value: settings.store.fontSize; from: 18; to: 38; stepBy: 2; onModified: value => settings.store.fontSize = value }
                 }
                 SettingRow {
+                    width: parent.width
                     divider: true
                     label: I18n.tr("Visible lines")
                     value: String(settings.store.visibleLines)
@@ -157,6 +166,7 @@ Item {
                     Step { value: settings.store.visibleLines; from: 2; to: 6; onModified: value => settings.store.visibleLines = value }
                 }
                 SettingRow {
+                    width: parent.width
                     divider: true
                     label: I18n.tr("Caret")
                     block: true
@@ -169,12 +179,14 @@ Item {
                     }
                 }
                 SettingRow {
+                    width: parent.width
                     divider: true
                     label: I18n.tr("Smooth caret")
                     controlWidth: 54
                     Sw { on: settings.store.smoothCaret; onToggled: value => settings.store.smoothCaret = value }
                 }
                 SettingRow {
+                    width: parent.width
                     divider: true
                     label: I18n.tr("Current word focus")
                     desc: I18n.tr("Dim words outside the active one.")
@@ -182,6 +194,7 @@ Item {
                     Sw { on: settings.store.highlightCurrentWord; onToggled: value => settings.store.highlightCurrentWord = value }
                 }
                 SettingRow {
+                    width: parent.width
                     divider: true
                     label: I18n.tr("Blind mode")
                     desc: I18n.tr("Do not reveal errors while typing.")
@@ -189,18 +202,21 @@ Item {
                     Sw { on: settings.store.blindMode; onToggled: value => settings.store.blindMode = value }
                 }
                 SettingRow {
+                    width: parent.width
                     divider: true
                     label: I18n.tr("Live WPM")
                     controlWidth: 54
                     Sw { on: settings.store.showLiveWpm; onToggled: value => settings.store.showLiveWpm = value }
                 }
                 SettingRow {
+                    width: parent.width
                     divider: true
                     label: I18n.tr("Live accuracy")
                     controlWidth: 54
                     Sw { on: settings.store.showLiveAccuracy; onToggled: value => settings.store.showLiveAccuracy = value }
                 }
                 SettingRow {
+                    width: parent.width
                     divider: true
                     label: I18n.tr("Quick restart")
                     desc: I18n.tr("Tab restarts the current test.")
@@ -208,6 +224,7 @@ Item {
                     Sw { on: settings.store.quickRestart; onToggled: value => settings.store.quickRestart = value }
                 }
                 SettingRow {
+                    width: parent.width
                     divider: true
                     label: I18n.tr("Finish on final word")
                     desc: I18n.tr("No trailing space is required.")
@@ -224,11 +241,13 @@ Item {
                 collapsible: false
 
                 SettingRow {
+                    width: parent.width
                     label: I18n.tr("Preview")
                     controlWidth: 54
                     Sw { on: settings.store.keyboardEnabled; onToggled: value => settings.store.keyboardEnabled = value }
                 }
                 SettingRow {
+                    width: parent.width
                     divider: true
                     label: I18n.tr("Layout")
                     block: true
@@ -240,6 +259,7 @@ Item {
                     }
                 }
                 SettingRow {
+                    width: parent.width
                     divider: true
                     label: I18n.tr("Next key")
                     desc: I18n.tr("Mark the expected key as you type.")
@@ -247,6 +267,7 @@ Item {
                     Sw { on: settings.store.highlightNextKey; onToggled: value => settings.store.highlightNextKey = value }
                 }
                 SettingRow {
+                    width: parent.width
                     divider: true
                     label: I18n.tr("Finger guide")
                     desc: I18n.tr("Shade each key by its recommended finger; click a key to adjust it.")
@@ -254,6 +275,7 @@ Item {
                     Sw { on: settings.store.fingerGuide; onToggled: value => settings.store.fingerGuide = value }
                 }
                 SettingRow {
+                    width: parent.width
                     visible: settings.store.keyboardEnabled
                     divider: true
                     label: I18n.tr("Guide preview")
@@ -264,7 +286,6 @@ Item {
                         width: parent.width
                         store: settings.store
                         nextChar: "f"
-                        onRequestInputFocus: settings.requestInputFocus()
                     }
                 }
             }
@@ -277,12 +298,14 @@ Item {
                 collapsible: false
 
                 SettingRow {
+                    width: parent.width
                     label: I18n.tr("Key sounds")
                     desc: I18n.tr("Local Monkeytype samples; nothing is streamed.")
                     controlWidth: 54
                     Sw { on: settings.store.soundsEnabled; onToggled: value => settings.store.soundsEnabled = value }
                 }
                 SettingRow {
+                    width: parent.width
                     divider: true
                     enabled: settings.store.soundsEnabled
                     label: I18n.tr("Key sound")
@@ -296,6 +319,7 @@ Item {
                     }
                 }
                 SettingRow {
+                    width: parent.width
                     divider: true
                     enabled: settings.store.soundsEnabled
                     label: I18n.tr("Error sound")
@@ -303,6 +327,7 @@ Item {
                     Sw { on: settings.store.errorSound; onToggled: value => settings.store.errorSound = value }
                 }
                 SettingRow {
+                    width: parent.width
                     divider: true
                     enabled: settings.store.soundsEnabled && settings.store.errorSound
                     label: I18n.tr("Error tone")
@@ -316,6 +341,7 @@ Item {
                     }
                 }
                 SettingRow {
+                    width: parent.width
                     divider: true
                     enabled: settings.store.soundsEnabled
                     label: I18n.tr("Volume")
@@ -325,6 +351,7 @@ Item {
                     Slid { width: parent.width; value: settings.store.soundVolume; from: 0; to: 100; onModified: value => settings.store.soundVolume = value }
                 }
                 SettingRow {
+                    width: parent.width
                     divider: true
                     label: I18n.tr("History")
                     desc: I18n.tr("Store aggregate scores locally, never typed text.")
@@ -332,6 +359,7 @@ Item {
                     Sw { on: settings.store.historyEnabled; onToggled: value => settings.store.historyEnabled = value }
                 }
                 SettingRow {
+                    width: parent.width
                     divider: true
                     enabled: settings.store.historyEnabled
                     label: I18n.tr("History limit")

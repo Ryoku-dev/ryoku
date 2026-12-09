@@ -1,6 +1,13 @@
 # Changelog: ryoku/shell/
 
 ## Unreleased
+- **Kit's typing test settings show their options.** Each settings card
+  showed only its title because its rows were never given a width: the card's
+  column does not size its children, and a zero-width row collapsed the whole
+  card. Every row now takes the card's width
+  (`keys/typing/TypingSettingsPage.qml`). Adjusting a key in the finger guide
+  preview no longer throws the page back to the test and leaves the other
+  sections unreachable. Both are covered by `tests/ui/typing-settings-probe.sh`.
 - **`ryoku update` on niri no longer prints a config reload error (#978).**
   The deploy's power cutover drops the compositor's "does not support
   config.reload" notice, which it already treats as success, and still shows
