@@ -19,8 +19,7 @@ Item {
     signal requestSection(string section)
 
     function focusInput() {
-        if (!testEngine.isFinished)
-            input.forceActiveFocus();
+        input.forceActiveFocus();
     }
 
     function restart(reuseSeed) {
@@ -64,7 +63,6 @@ Item {
         }
         onFinished: {
             test.personalBest = test.store.record(resultPayload());
-            input.focus = false;
         }
         onResetRequested: {
             if (input.text !== "") input.text = "";
@@ -104,8 +102,8 @@ Item {
             if (event.key === Qt.Key_Tab && test.store.quickRestart && !event.isAutoRepeat) {
                 test.restart(false);
                 event.accepted = true;
-            } else if ((event.key === Qt.Key_Return || event.key === Qt.Key_Enter)
-                    && testEngine.isFinished && !event.isAutoRepeat) {
+            } else if ((event.key === Qt.Key_Return || event.key === Qt.Key_Enter) && !event.isAutoRepeat
+                    && (testEngine.isFinished || (testEngine.isRunning && testEngine.mode !== "zen"))) {
                 test.restart(false);
                 event.accepted = true;
             } else if ((event.key === Qt.Key_Return || event.key === Qt.Key_Enter)
@@ -204,7 +202,7 @@ Item {
             }
             Text {
                 text: testEngine.isRunning
-                    ? (testEngine.mode === "zen" ? I18n.tr("Ctrl+Enter to finish") : I18n.tr("Test in progress"))
+                    ? (testEngine.mode === "zen" ? I18n.tr("Ctrl+Enter to finish") : I18n.tr("Enter to restart"))
                     : I18n.tr("Type to begin")
                 color: Tokens.inkMuted
                 font.family: Tokens.ui
