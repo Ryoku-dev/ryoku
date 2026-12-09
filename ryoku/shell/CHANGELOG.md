@@ -7,7 +7,8 @@
   keeps focus through the results and takes it back when the page is
   reopened, and Enter during a time or words test starts a fresh one. Zen
   keeps Ctrl+Enter to finish, and Escape still reaches Kit
-  (`keys/typing/TypingTestView.qml`).
+  (`keys/typing/TypingTestView.qml`, covered by
+  `tests/ui/typing-restart-keys-probe.sh`).
 - **`ryoku update` on niri no longer prints a config reload error (#978).**
   The deploy's power cutover drops the compositor's "does not support
   config.reload" notice, which it already treats as success, and still shows
