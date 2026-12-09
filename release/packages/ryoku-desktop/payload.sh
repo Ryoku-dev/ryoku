@@ -330,6 +330,10 @@ EOF
   if [[ $RYOKU_INIT_MODE == systemd ]]; then
     install -Dm644 "$_repo/ryoku/lockscreen/sddm/ryoku-greeter-guard.service" \
       "$pkgdir/usr/lib/systemd/system/ryoku-greeter-guard.service"
+    # Fingerprint after resume: stop fprintd before sleep so the lock's first
+    # scan after wake reaches a fresh daemon, not one holding the reset reader.
+    install -Dm644 "$_repo/ryoku/lockscreen/sddm/ryoku-fprintd-sleep.service" \
+      "$pkgdir/usr/lib/systemd/system/ryoku-fprintd-sleep.service"
   fi
 
   if [[ $RYOKU_INIT_MODE == systemd ]]; then

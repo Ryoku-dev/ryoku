@@ -1,0 +1,18 @@
+[Unit]
+# Stops fprintd before suspend so a fresh daemon serves the fingerprint reader
+# after resume. A lock screen scan is usually running when the lid closes:
+# the reader suspends under it ("Cannot run while suspended"), fprintd cannot
+# close it ("still busy"), and the USB reader resets on resume. The old daemon
+# keeps that dead handle, so every scan after wake fails at once until it
+# idle-exits about 30 s later. Stopping it here drops the handle; the next
+# fingerprint request D-Bus-activates a new fprintd that opens the reset reader.
+Description=Ryoku fingerprint reset (stop fprintd before sleep)
+ConditionPathExists=/usr/lib/systemd/system/fprintd.service
+Before=sleep.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/systemctl stop fprintd.service
+
+[Install]
+WantedBy=sleep.target
