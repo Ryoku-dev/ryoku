@@ -1,0 +1,7 @@
+#!/usr/bin/env bash
+#
+# limine-entry-tool post.d hook. Re-asserts the EAC menu entry after a rebuild.
+# No-op when the EAC packages are absent; never fatal.
+command -v ryoku-eac-entry >/dev/null 2>&1 || exit 0
+ryoku-eac-entry sync >/dev/null 2>&1 || true
+exit 0

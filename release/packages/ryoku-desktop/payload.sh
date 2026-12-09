@@ -632,6 +632,10 @@ EOF
       "$pkgdir/usr/bin/ryoku-windows-entry"
     install -Dm755 "$_repo/system/boot/limine/45-ryoku-windows" \
       "$pkgdir/etc/boot/hooks/post.d/45-ryoku-windows"
+    install -Dm755 "$_repo/system/boot/limine/ryoku-eac-entry" \
+      "$pkgdir/usr/bin/ryoku-eac-entry"
+    install -Dm755 "$_repo/system/boot/limine/46-ryoku-eac" \
+      "$pkgdir/etc/boot/hooks/post.d/46-ryoku-eac"
     install -Dm644 "$_repo/system/boot/mkinitcpio/install/ryoku-gpu-trim" \
       "$pkgdir/usr/lib/initcpio/install/ryoku-gpu-trim"
     install -Dm644 "$_repo/system/boot/mkinitcpio/install/ryoku-console-keys" \

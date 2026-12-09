@@ -1,0 +1,194 @@
+#!/usr/bin/env bash
+#
+# Add a "Fortnite (EAC)" entry to the Limine menu. It starts the CachyOS-signed
+# systemd-boot, which boots the EAC kernel; starting that kernel from a Ryoku UKI
+# is rejected by Easy Anti-Cheat because the boot chain is self-signed.
+#
+# No-op unless the EAC kernel and its signed systemd-boot are installed. The
+# post.d hook re-syncs the fenced entry after every menu regeneration.
+
+set -euo pipefail
+
+TITLE='/Fortnite (EAC)'
+BEGIN='# >>> ryoku-eac-entry (managed) >>>'
+END='# <<< ryoku-eac-entry (managed) <<<'
+BOOTLOADER='/EFI/cachyos-eac/systemd-bootx64.efi'
+CA=/usr/share/cachyos-eac/cachyos-eac-ca.crt
+
+# ESP-relative paths below are resolved against this, never against / blindly.
+esp_path() {
+  local esp
+  if [[ -n ${RYOKU_EAC_ESP:-} ]]; then
+    printf '%s\n' "$RYOKU_EAC_ESP"
+    return 0
+  fi
+  if command -v bootctl >/dev/null 2>&1; then
+    esp=$(bootctl --print-esp-path 2>/dev/null | head -n1 || true)
+    if [[ -n $esp && -d $esp ]]; then
+      printf '%s\n' "$esp"
+      return 0
+    fi
+  fi
+  local c
+  for c in /boot/limine/limine.conf /boot/limine.conf \
+           /efi/limine/limine.conf /efi/limine.conf; do
+    if [[ -f $c ]]; then
+      case $c in
+        */limine/limine.conf) printf '%s\n' "${c%/limine/limine.conf}" ;;
+        *)                    printf '%s\n' "${c%/limine.conf}" ;;
+      esac
+      return 0
+    fi
+  done
+  return 1
+}
+
+conf_path() {
+  local esp
+  esp=$(esp_path) || return 1
+  local c
+  for c in "$esp/limine/limine.conf" "$esp/limine.conf"; do
+    if [[ -f $c ]]; then
+      printf '%s\n' "$c"
+      return 0
+    fi
+  done
+  return 1
+}
+
+enabled() {
+  local esp ca=${RYOKU_EAC_CA:-$CA}
+  if [[ ${RYOKU_EAC_PKG:-0} != 1 ]]; then
+    command -v pacman >/dev/null 2>&1 || return 1
+    pacman -Qq linux-cachyos-eac >/dev/null 2>&1 || return 1
+  fi
+  esp=$(esp_path) || return 1
+  [[ -f "$esp$BOOTLOADER" && -f $ca ]] || return 1
+  conf_path >/dev/null
+}
+
+emit() {
+  cat <<EOF
+$TITLE
+    comment: Play Fortnite with Easy Anti-Cheat
+    protocol: efi
+    path: boot():$BOOTLOADER
+EOF
+}
+
+# Title-anchored removal: a fence-to-fence delete can swallow generated kernel
+# entries when limine-entry-tool re-serializes the fence. Only our node goes.
+strip_managed() {
+  awk -v b="$BEGIN" -v e="$END" -v t="$TITLE" '
+    { line = $0; sub(/^[[:space:]]+/, "", line) }
+    line == b || line == e            { skip = 0; next }
+    line == t                         { skip = 1; next }
+    skip && line ~ /^\//              { skip = 0; print; next }
+    skip && $0 ~ /^[[:space:]]/       { next }
+    skip                              { skip = 0 }
+    { print }
+  ' "$1"
+}
+
+# Atomic: an ESP write error must not leave limine.conf truncated.
+write_conf() {
+  local conf=$1 src=$2 tmp
+  tmp=$(mktemp "${conf}.XXXXXX") || return 1
+  cat "$src" >"$tmp"
+  chmod --reference="$conf" "$tmp" 2>/dev/null || true
+  mv "$tmp" "$conf"
+}
+
+sync_conf() {
+  local conf=$1 tmp
+  tmp=$(mktemp) || return 1
+  if [[ -f $conf ]]; then
+    strip_managed "$conf" >"$tmp"
+  fi
+  {
+    printf '%s\n' "$BEGIN"
+    emit
+    printf '%s\n' "$END"
+  } >>"$tmp"
+  write_conf "$conf" "$tmp"
+  rm -f "$tmp"
+}
+
+# limine-mkinitcpio deletes /boot/<machine-id>/linux-cachyos-eac on rebuild.
+eac_options() {
+  local opt key
+  local -a keys=(BOOT_IMAGE initrd lockdown lsm iommu.passthrough intel_iommu module.sig_enforce sysctl.kernel.kexec_load_disabled)
+  local -a opts=()
+  for opt in $(< /proc/cmdline); do
+    for key in "${keys[@]}"; do
+      [[ $opt == "$key"=* ]] && continue 2
+    done
+    opts+=("$opt")
+  done
+  printf '%s ' "${opts[@]}"
+  printf 'lockdown=integrity lsm=landlock,lockdown,yama,integrity,bpf iommu.passthrough=0 module.sig_enforce=1 sysctl.kernel.kexec_load_disabled=1'
+  if grep -qm1 '^vendor_id.*GenuineIntel' /proc/cpuinfo; then
+    printf ' intel_iommu=on'
+  fi
+  printf '\n'
+}
+
+ensure_files() {
+  local esp=$1 mid kdir dest uki tmp entry
+  mid=$(cat /etc/machine-id 2>/dev/null) || return 0
+  dest="$esp/$mid/linux-cachyos-eac"
+  uki="$esp/EFI/Linux/ryoku_linux-cachyos-eac.efi"
+  for kdir in /usr/lib/modules/*-cachyos-eac; do
+    [[ -f $kdir/vmlinuz ]] || continue
+    install -Dm644 "$kdir/vmlinuz" "$dest/vmlinuz"
+    break
+  done
+  if [[ -f $uki ]] && command -v objcopy >/dev/null 2>&1; then
+    tmp=$(mktemp)
+    if objcopy --dump-section .initrd="$tmp" "$uki" 2>/dev/null; then
+      if ! cmp -s "$tmp" "$dest/initramfs"; then
+        install -Dm644 "$tmp" "$dest/initramfs"
+      fi
+    fi
+    rm -f "$tmp"
+  fi
+  entry="$esp/loader/entries/cachyos-eac.conf"
+  if [[ ! -f $entry && -f $dest/vmlinuz && -f $dest/initramfs ]]; then
+    printf 'title   CachyOS (EAC)\nlinux   /%s/linux-cachyos-eac/vmlinuz\ninitrd  /%s/linux-cachyos-eac/initramfs\noptions %s\n' \
+      "$mid" "$mid" "$(eac_options)" | install -Dm644 /dev/stdin "$entry"
+  fi
+  local loader="$esp/loader/loader.conf"
+  if [[ ! -f $loader && -f $entry ]]; then
+    printf 'default cachyos-eac.conf\ntimeout 0\n' | install -Dm644 /dev/stdin "$loader"
+  fi
+}
+
+case ${1:-sync} in
+  emit) emit ;;
+  sync)
+    if [[ -n ${2:-} ]]; then
+      # Test seam: edit an explicit conf without touching the live boot files.
+      if [[ ${RYOKU_EAC_FORCE:-0} == 1 ]]; then
+        sync_conf "$2"
+      fi
+    else
+      enabled || exit 0
+      esp=$(esp_path) || exit 0
+      ensure_files "$esp"
+      conf=$(conf_path) || exit 0
+      sync_conf "$conf"
+    fi
+    ;;
+  disable)
+    conf=${2:-$(conf_path || true)}
+    [[ -n $conf ]] || exit 0
+    tmp=$(mktemp) || exit 0
+    strip_managed "$conf" >"$tmp"
+    write_conf "$conf" "$tmp"
+    rm -f "$tmp"
+    ;;
+  *)
+    printf 'usage: ryoku-eac-entry [emit|sync [conf]|disable [conf]]\n' >&2
+    exit 2
+    ;;
+esac
