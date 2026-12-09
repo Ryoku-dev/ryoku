@@ -69,6 +69,18 @@ Item {
     property int fpBackoffMs: 5000           // re-probe gap while unavailable, doubling to a cap
     readonly property real fpInstantFailMs: 1500  // a failure faster than this cannot be a touch
 
+    // Suspend. A scan left running into suspend dies there ("Cannot run while
+    // suspended"), fprintd keeps the claim, and the sensor resets on resume,
+    // so the first scans after opening the lid fail instantly and three of
+    // them parked the sensor before a finger could reach it. The scan is
+    // stopped when logind announces sleep and armed again after a short
+    // settle on wake; for a grace window after that, an instant failure is
+    // the sensor still waking and is retried quietly instead of counted.
+    property bool fpAsleep: false            // between PrepareForSleep and the wake settle
+    property real fpWakeTs: 0                // ms epoch the sensor was re-armed after wake
+    readonly property int fpWakeSettleMs: 1000
+    readonly property int fpWakeGraceMs: 8000
+
     // Password re-arm gap after a conversation that ended before any prompt:
     // the stack itself cannot run, so nothing typed can fix it. Doubles to a
     // 30s cap and drops back once the stack reaches a prompt again.
@@ -168,6 +180,65 @@ Item {
         id: sessionActivityRestart
         interval: 1000
         onTriggered: sessionActivityProc.running = true
+    }
+
+    // Going to sleep: stop the scan so it is not mid-verify when the device
+    // suspends. Waking: stop whatever survived, let the sensor settle, then
+    // arm. A wake with no sleep before it (the lock started as the machine
+    // went down) takes the same path.
+    function applySleep(going) {
+        shim.fpAsleep = true;
+        fpWakeSettle.stop();
+        rearmTimer.stop();
+        fpProbeTimer.stop();
+        shim.armPending = false;
+        armPrepProc.running = false;
+        shim.fpArmTs = 0;
+        pamFp.abort();
+        if (!shim.unlocked)
+            shim.fingerprintState = "idle";
+        if (!going)
+            fpWakeSettle.restart();
+    }
+
+    Timer {
+        id: fpWakeSettle
+        interval: shim.fpWakeSettleMs
+        onTriggered: {
+            shim.fpAsleep = false;
+            shim.fpFastFails = 0;
+            shim.fpUnavailable = false;
+            shim.fpBackoffMs = 5000;
+            shim.fpWakeTs = Date.now();
+            if (shim.armWhenReady && shim.loginSessionActive && !shim.unlocked && shim.fingerprintReady)
+                shim.armFingerprint();
+        }
+    }
+
+    Process {
+        id: sleepWatchProc
+        running: true
+        command: [
+            "bash", "-c",
+            "dbus-monitor --system \"type='signal',sender='org.freedesktop.login1'," +
+            "path='/org/freedesktop/login1',interface='org.freedesktop.login1.Manager'," +
+            "member='PrepareForSleep'\" 2>/dev/null | " +
+            "while IFS= read -r line; do case \"$line\" in " +
+            "*'boolean true'*) echo sleep;; *'boolean false'*) echo wake;; esac; done"
+        ]
+        stdout: SplitParser {
+            onRead: (line) => {
+                if (line === "sleep" || line === "wake")
+                    shim.applySleep(line === "sleep");
+            }
+        }
+        onExited: () => sleepWatchRestart.restart()
+    }
+
+    Timer {
+        id: sleepWatchRestart
+        interval: 1000
+        onTriggered: sleepWatchProc.running = true
     }
 
     // orphaned verifiers hold the sensor claim; clear them before arming.
@@ -775,9 +846,14 @@ Item {
     // exponential re-probe. While this session owns the foreground, the
     // independent password conversation remains available.
     function noteFpFailure() {
-        if (!shim.armWhenReady || shim.unlocked)
+        if (!shim.armWhenReady || shim.unlocked || shim.fpAsleep)
             return;
         var instant = shim.fpArmTs > 0 && (Date.now() - shim.fpArmTs) < shim.fpInstantFailMs;
+        if (instant && shim.fpWakeTs > 0 && (Date.now() - shim.fpWakeTs) < shim.fpWakeGraceMs) {
+            // the sensor is still waking: retry without a red scan or a count
+            rearmTimer.restart();
+            return;
+        }
         if (!instant) {
             shim.fpFastFails = 0;
             shim.fingerprintState = "fail";
@@ -834,14 +910,14 @@ Item {
 
     // Clear any orphaned verifier first (armPrepProc), then arm on its exit.
     function armFingerprint() {
-        if (!shim.fingerprintReady || !shim.loginSessionActive || pamFp.active || shim.armPending)
+        if (!shim.fingerprintReady || !shim.loginSessionActive || pamFp.active || shim.armPending || shim.fpAsleep)
             return;
         shim.armPending = true;
         armPrepProc.running = true;
     }
 
     function armFingerprintNow() {
-        if (!shim.fingerprintReady || !shim.loginSessionActive || pamFp.active)
+        if (!shim.fingerprintReady || !shim.loginSessionActive || pamFp.active || shim.fpAsleep)
             return;
         pamFp.user = Quickshell.env("USER") || "traveler";
         shim.fingerprintUnlock = false;
