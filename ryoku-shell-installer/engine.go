@@ -2254,17 +2254,26 @@ func uniquePackages(pkgs []string) []string {
 	return out
 }
 
-var fedoraProviderAlternatives = map[string]string{
-	"ffmpeg-free": "/usr/bin/ffmpeg",
-	"moby-engine": "docker",
+var fedoraProviderAlternatives = map[string][]string{
+	"ffmpeg-free": {"/usr/bin/ffmpeg"},
+	"moby-engine": {"docker", "docker-ce", "docker-ce-cli"},
 }
 
 func filterFedoraSatisfied(pkgs []string, provided func(string) bool) []string {
 	keep := make([]string, 0, len(pkgs))
 	for _, pkg := range pkgs {
-		capability, hasAlternative := fedoraProviderAlternatives[pkg]
-		if hasAlternative && provided(capability) {
-			continue
+		capabilities, hasAlternative := fedoraProviderAlternatives[pkg]
+		if hasAlternative {
+			satisfied := false
+			for _, capability := range capabilities {
+				if provided(capability) {
+					satisfied = true
+					break
+				}
+			}
+			if satisfied {
+				continue
+			}
 		}
 		keep = append(keep, pkg)
 	}
