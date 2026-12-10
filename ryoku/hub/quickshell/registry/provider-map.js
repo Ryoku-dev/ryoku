@@ -68,6 +68,11 @@ var table = {
     "windowmanager|Behaviour|CLICK TO FOCUS": ["window-behaviour", "focus"],
     "windowmanager|Behaviour|COMPATIBILITY": ["window-behaviour", "more"],
     "windowmanager|Behaviour|DESKTOP ZOOM": ["window-behaviour", "zoom"],
+    "windowmanager|Behaviour|KEYBOARD": ["keyboard", "layouts"],
+    "windowmanager|Behaviour|FOCUS": ["window-behaviour", "focus"],
+    "windowmanager|Behaviour|EFFECTS": ["animations", "style"],
+    "windowmanager|Behaviour|HOT CORNERS": ["window-behaviour", "overview"],
+    "windowmanager|Layout|STACKING": ["window-behaviour", "tiling"],
 
     "windowmanager|Focus deck|*": ["window-style", "behind"],
 

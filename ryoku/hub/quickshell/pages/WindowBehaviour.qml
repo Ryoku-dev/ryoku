@@ -28,9 +28,11 @@ Item {
     // Hyprdrive's Mosaic is a fourth layout while Hyprdrive is on
     readonly property bool mosaic: Settings.supports("hyprdrive")
         && Changes.value({ store: "desktop", key: "wm.hyprland.plugins.hyprdrive.enabled" }) === true
+    // Umbriel's stacking layout joins the picker where the compositor offers it
+    readonly property bool stacking: Settings.supports("stackingLayout")
     readonly property string layout: {
         var v = Changes.value(root.layoutBind);
-        return v === "master" || v === "scrolling" || (v === "mosaic" && root.mosaic) ? v : "dwindle";
+        return v === "master" || v === "scrolling" || (v === "mosaic" && root.mosaic) || (v === "stacking" && root.stacking) ? v : "dwindle";
     }
 
     function ensureTiling() {
@@ -88,7 +90,11 @@ Item {
         related: Schema.related,
         rows: Schema.rows.filter(r => root.rowKept(r)).map(r => {
             if (r.id === "tiling-layout") {
-                var layoutRow = root.mosaic ? Object.assign({}, r, { options: r.options.concat([Schema.mosaicOption]) }) : r;
+                var layoutRow = r;
+                if (root.mosaic)
+                    layoutRow = Object.assign({}, layoutRow, { options: layoutRow.options.concat([Schema.mosaicOption]) });
+                if (root.stacking)
+                    layoutRow = Object.assign({}, layoutRow, { options: layoutRow.options.concat([Schema.stackingOption]) });
                 if (!root.scoped)
                     return layoutRow;
                 return Object.assign({}, layoutRow, {
@@ -150,6 +156,7 @@ Item {
                     width: parent.width
                     text: root.layout === "master" ? I18n.tr("Main and stack")
                         : root.layout === "scrolling" ? I18n.tr("Scrolling")
+                        : root.layout === "stacking" ? I18n.tr("Stacking")
                         : root.layout === "mosaic" ? I18n.tr("Mosaic") : I18n.tr("Split")
                     typeRole: "row"
                 }
@@ -159,6 +166,8 @@ Item {
                         ? I18n.tr("One large window holds the focus; the others stack beside it.")
                         : root.layout === "scrolling"
                         ? I18n.tr("Windows stand in one long row of columns, and the row slides to keep the focused one in view.")
+                        : root.layout === "stacking"
+                        ? I18n.tr("Windows overlap in a pile you move between, instead of sharing the screen side by side.")
                         : root.layout === "mosaic"
                         ? I18n.tr("Windows keep their own size and gather in one tight cluster, and tile only once they no longer fit. From Hyprdrive.")
                         : I18n.tr("Each new window splits the focused one in two, so windows get smaller as you open more.")

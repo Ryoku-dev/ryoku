@@ -82,9 +82,13 @@ type wmProvider struct {
 	Reason     string `json:"reason"`
 	// Deployed reports a provider usable without its package, which is what a
 	// checkout leaves behind.
-	Deployed bool     `json:"deployed"`
-	Active   bool     `json:"active"`
-	Caps     *wm.Caps `json:"caps,omitempty"`
+	Deployed bool `json:"deployed"`
+	Active   bool `json:"active"`
+	// PackageSource names where the compositor itself comes from on this
+	// host (an Arch repo, Terra, UniversalRepository, a COPR), so the switch
+	// sheet can say plainly that Ryoku does not maintain it.
+	PackageSource string   `json:"packageSource,omitempty"`
+	Caps          *wm.Caps `json:"caps,omitempty"`
 }
 
 func wmList() error {
@@ -95,14 +99,15 @@ func wmList() error {
 		available := pkgAvailable(pkg)
 		deployed := wmDeployed(name)
 		p := wmProvider{
-			Name:       name,
-			Package:    pkg,
-			ConfigDir:  wm.ConfigDir(name),
-			Installed:  pkgInstalled(pkg),
-			Available:  available,
-			Selectable: wmSelectable(available, deployed),
-			Deployed:   deployed,
-			Active:     detection.Live && name == detection.Name,
+			Name:          name,
+			Package:       pkg,
+			ConfigDir:     wm.ConfigDir(name),
+			Installed:     pkgInstalled(pkg),
+			Available:     available,
+			Selectable:    wmSelectable(available, deployed),
+			Deployed:      deployed,
+			Active:        detection.Live && name == detection.Name,
+			PackageSource: wm.CompositorPackageSource(name).Description,
 		}
 		if !p.Selectable {
 			p.Reason = pkgUnavailableReason(pkg)
@@ -131,6 +136,9 @@ type wmPreviewReport struct {
 	// complete checkout deployment that needs no install.
 	Available  bool `json:"available"`
 	Selectable bool `json:"selectable"`
+	// PackageSource mirrors wmProvider's: where the compositor itself
+	// comes from on this host, for the switch sheet's disclosure line.
+	PackageSource string `json:"packageSource,omitempty"`
 	// Deployed reports that the provider works without its package.
 	Deployed     bool           `json:"deployed"`
 	KeybindCount int            `json:"keybindCount"`
@@ -154,16 +162,17 @@ func wmPreview(name string) error {
 	available := pkgAvailable(wmPackage(name))
 	deployed := wmDeployed(name)
 	out := wmPreviewReport{
-		Target:       name,
-		Active:       wm.Detect().Name,
-		Package:      wmPackage(name),
-		ConfigDir:    wm.ConfigDir(name),
-		Installed:    pkgInstalled(wmPackage(name)),
-		Available:    available,
-		Selectable:   wmSelectable(available, deployed),
-		Deployed:     deployed,
-		KeybindCount: storeKeybindCount(store),
-		Unhonored:    []wm.Unhonored{},
+		Target:        name,
+		Active:        wm.Detect().Name,
+		Package:       wmPackage(name),
+		ConfigDir:     wm.ConfigDir(name),
+		Installed:     pkgInstalled(wmPackage(name)),
+		Available:     available,
+		Selectable:    wmSelectable(available, deployed),
+		PackageSource: wm.CompositorPackageSource(name).Description,
+		Deployed:      deployed,
+		KeybindCount:  storeKeybindCount(store),
+		Unhonored:     []wm.Unhonored{},
 	}
 	// Best-effort: the target may not be installed yet, and DryRun then errors
 	// rather than authoring its config. The report degrades, it does not fail.
