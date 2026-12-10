@@ -206,6 +206,6 @@ Item {
         primaryColor: root.auraTriad[0]
         secondaryColor: root.auraTriad[1]
         tertiaryColor: root.auraTriad[2]
-        opacity: root.cfg.auraOpacity
+        opacity: root.cfg.auraOpacity * auraMotion.fade
     }
 }

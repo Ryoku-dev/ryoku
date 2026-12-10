@@ -731,7 +731,9 @@ liquid), movement (flow, ribbon, cells, filament), effect (clean, shimmer,
 echo, prism, bloom, caustic, afterglow) and colour mode (flow, spectrum, pulse,
 static) -- plus reach, span, taper and corner blending, and it paints a
 wallpaper-lit triad unless all three stops are pinned. Its motion twin is
-`AuraMotion`, which runs the same adaptive idle/halve rules as `Motion`.
+`AuraMotion`, which runs the same adaptive idle/halve rules as `Motion`; with
+`idleWave` off the field clears on silence like the other looks instead of
+leaving its resting rail over an empty desktop.
 
 |Look|Kind|What it is|
 |---|---|---|
