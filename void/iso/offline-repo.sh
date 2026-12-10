@@ -85,6 +85,10 @@ repositories=(
 	-R "$VOID_MIRROR/multilib"
 	-R "$VOID_MIRROR/multilib/nonfree"
 	-R "$RYOKU_REPO"
+	# Umbriel and its portal live in the third-party UniversalRepository;
+	# fetching their packages here puts them in the offline closure while
+	# the installed system enables the same repository for updates.
+	-R "${RYOKU_VOID_ISO_UNIVERSAL_REPO:-https://universalrepo.pages.dev/void}"
 )
 
 mapfile -t target_packages < <(
@@ -120,6 +124,22 @@ fetch_closure() {
 }
 
 fetch_closure target "${target_packages[@]}"
+
+# The UniversalRepository packages above entered the closure only because
+# their sync imported that repository's key; -y alone would trust any key
+# that signed the index. Verify the documented fingerprint before the
+# downloaded archives are copied into the offline repository.
+UNIVERSAL_FINGERPRINT='0f:fa:c3:8e:fd:cd:c9:52:88:f0:34:ca:df:6c:c6:fa'
+found_universal_key=''
+for plist in "$WORK"/root-target/var/db/xbps/keys/*.plist; do
+	[[ -f $plist ]] || continue
+	if grep -q "$UNIVERSAL_FINGERPRINT" "$plist"; then
+		found_universal_key=$plist
+		break
+	fi
+done
+[[ -n $found_universal_key ]] \
+	|| die "UniversalRepository signing key fingerprint mismatch; refusing its packages"
 
 # Fetch conflicting NVIDIA branches through separate roots into the shared cache.
 nvidia_branches=(

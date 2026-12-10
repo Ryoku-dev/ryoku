@@ -219,7 +219,7 @@ NR == 1 {
 		if ($2 == "@repo" && $4 != "Ryoku-owned package built from the checkout.")
 			bad("@repo mapping has the wrong ownership note")
 	} else {
-		if ($4 != "" && $4 !~ /^repo=(ryoku|multilib|nonfree|multilib-nonfree)$/)
+		if ($4 != "" && $4 !~ /^repo=(ryoku|multilib|nonfree|multilib-nonfree|universal)$/)
 			bad("invalid repository declaration " $4)
 		count = split($2, names, /[[:space:]]+/)
 		for (i = 1; i <= count; i++) if (!package_name(names[i])) bad("invalid Void package " names[i])
