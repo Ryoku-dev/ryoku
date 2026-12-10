@@ -1,0 +1,58 @@
+#!/usr/bin/env bash
+# Validate the shipped Umbriel config tree offline, the way a deploy would read
+# it, then validate a provider-rendered tree too. config.toml includes two
+# generated files (settings.toml, rebinds.toml) that
+# `ryoku-wm-umbriel apply` always writes, even when empty; a checkout has none, so
+# stage the tree with empty placeholders before validating. Skips when the
+# compositor binary is absent so CI without umbriel still passes.
+#
+#   ryoku-dev-verify-umbriel-config   exit 1 on a validator failure or a config
+#                                     diagnostic, 0 otherwise
+set -euo pipefail
+
+repo="$(git rev-parse --show-toplevel)"
+command -v umbriel >/dev/null 2>&1 || {
+	echo "umbriel-config: umbriel not installed; skipped"
+	exit 0
+}
+
+stage="$(mktemp -d)"
+trap 'rm -rf "$stage"' EXIT
+cp -a "$repo/ryoku/umbriel/." "$stage/"
+for gen in settings.toml rebinds.toml; do
+	[[ -f $stage/$gen ]] || : > "$stage/$gen"
+done
+
+rc=0
+out="$(umbriel config validate -c "$stage/config.toml" --json 2>&1)" || rc=$?
+if [[ $rc -ne 0 || "$(jq -r '.valid // false' <<<"$out" 2>/dev/null)" != true ]]; then
+	echo "umbriel-config: the shipped ryoku/umbriel tree fails validation (exit $rc)" >&2
+	printf '%s\n' "$out" >&2
+	exit 1
+fi
+echo "umbriel-config: the shipped ryoku/umbriel tree validates"
+
+# The shipped tree carries no generated files, so validate a rendered tree
+# too: build the provider and let its apply write settings and rebinds from
+# an empty store, the way a first deploy would. This catches a compositor
+# dialect drift in the generated keybind actions, which the shipped-only
+# validation above cannot see. Skips without go.
+command -v go >/dev/null 2>&1 || {
+	echo "umbriel-config: go absent; rendered-config validation skipped"
+	exit 0
+}
+rendered="$(mktemp -d)"
+trap 'rm -rf "$stage" "$rendered"' EXIT
+mkdir -p "$rendered/umbriel"
+cp -a "$stage/." "$rendered/umbriel/"
+printf '{}' > "$rendered/store.json"
+(cd "$repo/ryoku/wm/umbriel" && go build -mod=vendor -o "$rendered/ryoku-wm-umbriel" .)
+XDG_CONFIG_HOME="$rendered" "$rendered/ryoku-wm-umbriel" apply "$rendered/store.json" >/dev/null
+rc=0
+out="$(umbriel config validate -c "$rendered/umbriel/config.toml" --json 2>&1)" || rc=$?
+if [[ $rc -ne 0 || "$(jq -r '.valid // false' <<<"$out" 2>/dev/null)" != true ]]; then
+	echo "umbriel-config: the rendered config fails validation (exit $rc)" >&2
+	printf '%s\n' "$out" >&2
+	exit 1
+fi
+echo "umbriel-config: the provider-rendered config validates"
