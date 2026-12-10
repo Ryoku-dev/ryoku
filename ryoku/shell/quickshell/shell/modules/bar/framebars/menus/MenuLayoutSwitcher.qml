@@ -16,8 +16,11 @@ Item {
     readonly property var layouts: layoutControl.layouts
     readonly property string current: layoutControl.current
 
+    // A compositor with no tiled-layout choice (niri) has nothing to pick:
+    // hide rather than render rows whose choices all refuse.
+    visible: layoutControl.available
     implicitWidth: 250 * s
-    implicitHeight: col.implicitHeight
+    implicitHeight: layoutControl.available ? col.implicitHeight : 0
 
     Widgets.LayoutControl {
         id: layoutControl
@@ -34,6 +37,7 @@ Item {
         case "master": return I18n.tr("Master");
         case "scrolling": return I18n.tr("Scrolling");
         case "monocle": return I18n.tr("Monocle");
+        case "stacking": return I18n.tr("Stacking");
         }
         return layout;
     }

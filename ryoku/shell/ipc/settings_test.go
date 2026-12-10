@@ -1131,6 +1131,18 @@ func TestDeadSettingKeysFollowTheActiveProvider(t *testing.T) {
 	if dead = d.deadSettingKeys(); !slices.Contains(dead, "desktop.appearance.blurEnabled") {
 		t.Fatalf("dead = %v, want blurEnabled dead where the window manager draws no blur", dead)
 	}
+
+	// An unoffered active provider (an experimental port behind the flag)
+	// must still canvass: without it every leaf it models reads dead and
+	// the Hub hides its rows, picker included.
+	provider("umbriel", `{"desktop":{"appearance":{"blurEnabled":true,"layout":"scrolling"}}}`)
+	du := &daemon{wmc: wm.OpenNamed("umbriel")}
+	if dead = du.deadSettingKeys(); slices.Contains(dead, "desktop.appearance.blurEnabled") || slices.Contains(dead, "desktop.appearance.layout") {
+		t.Fatalf("dead = %v, want umbriel-modelled leaves live", dead)
+	}
+	if !slices.Contains(dead, "desktop.appearance.gapsIn") {
+		t.Fatalf("dead = %v, want another provider's gapsIn still dead", dead)
+	}
 }
 
 // A list a provider models (its layer rules, its animation items) is a key the

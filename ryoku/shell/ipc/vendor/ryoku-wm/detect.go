@@ -296,15 +296,11 @@ func ResetPaths(name string) []string {
 }
 
 // Providers is stable order, so generated config and installer prompts do not
-// reshuffle between runs. Umbriel has no published package yet, so it joins
-// only on a dev box that sets RYOKU_WM_EXPERIMENTAL=1; until then doctor,
-// materialize, the updater and the Hub switch never offer or repair it.
+// reshuffle between runs. Every provider the seam knows is offered: each has
+// a published variant package and an official-repository compositor source
+// (see CompositorPackageSource), so offering and delivering read one list.
 func Providers() []string {
-	names := []string{ProviderHyprland, ProviderNiri}
-	if os.Getenv("RYOKU_WM_EXPERIMENTAL") == "1" {
-		names = append(names, ProviderUmbriel)
-	}
-	return names
+	return AllProviders()
 }
 
 // compositorBins is the executable each provider's session runs. Named in the

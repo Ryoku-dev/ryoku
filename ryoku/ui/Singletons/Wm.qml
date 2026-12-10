@@ -53,6 +53,7 @@ Singleton {
         outputHdr: false,
         windowFloat: false,
         tiledLayout: false,
+        stackingLayout: false,
         columnFill: false,
         sessionExit: false,
         nightLight: false,
