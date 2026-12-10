@@ -14,14 +14,8 @@
 let
   qmlRoot = "lib/qt-6/qml";
 
-  # The shell starts onid by its store path, which the shell's own store path
-  # cannot reach as a neighbour; ryoku-oni needs nothing of the shell.
   shell = import ./ryoku-shell.nix {
-    inherit pkgs src oni;
-  };
-
-  oni = import ./ryoku-oni.nix {
-    inherit pkgs src desktopData;
+    inherit pkgs src;
   };
 
   desktopData = import ./ryoku-desktop-data.nix {
@@ -278,8 +272,6 @@ let
     inherit pkgs;
   };
 
-  # The browsers and chat adapters Oni drives; they ship with it, so nothing is
-  # downloaded when a person turns them on.
   obscura = import ./obscura.nix {
     inherit pkgs;
   };
@@ -296,8 +288,6 @@ let
     inherit pkgs;
   };
 
-  # The engine and default voice Oni Helper reads aloud with; Oni runs the
-  # engine only while it reads.
   piperTts = import ./piper-tts.nix {
     inherit pkgs;
   };
@@ -318,7 +308,6 @@ let
 
     paths = [
       shell
-      oni
       cli
       hub
       paletteBridge
@@ -329,13 +318,6 @@ let
       livewall
       ryogami
       skwdPaper
-      prowl
-      obscura
-      agentBrowser
-      claudeAgentAcp
-      codexAcp
-      piperTts
-      piperVoice
       ryotunes
       ryomanager
       qmkHid
@@ -355,7 +337,6 @@ in
 
   inherit
     shell
-    oni
     cli
     hub
     paletteBridge

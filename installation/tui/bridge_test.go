@@ -278,11 +278,7 @@ done
 printf 'progress 1%%\rprogress 100%%\n'
 echo "@@RYOKU_DONE"
 `)
-	_, ryoni := appRowByIDForVariant(h.base.variant, "ryoni")
 	components := map[string]any{}
-	if ryoni {
-		components["ryoni"] = true
-	}
 	msgs := h.run(t, map[string]any{"id": 7, "op": "install", "answers": bridgeAnswersFor(map[string]any{"components": components})})
 	if msgs[0]["id"] != float64(7) || msgs[0]["ok"] != true {
 		t.Fatalf("install reply = %v, want ok first", msgs[0])
@@ -312,11 +308,6 @@ echo "@@RYOKU_DONE"
 	}
 	if _, ok := envValue(env, "RYOKU_ENCRYPT"); ok {
 		t.Error("encryption requested without being asked for")
-	}
-	if ryoni {
-		if got, _ := envValue(env, "RYOKU_FIRST_LOGIN"); !strings.Contains(","+got+",", ",ryoni,") {
-			t.Errorf("RYOKU_FIRST_LOGIN = %q, want ryoni", got)
-		}
 	}
 
 	log, err := os.ReadFile(filepath.Join(h.logDir, "shinkigen-install.log"))

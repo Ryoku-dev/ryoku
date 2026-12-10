@@ -1,6 +1,10 @@
 # Changelog: ryoku/
 
 ## Unreleased
+- **Ryoni and Oni are independent applications.** Their source, runtime,
+  harness integrations and install/uninstall flows now live in
+  [Ryoku-dev/ryoni](https://github.com/Ryoku-dev/ryoni). The desktop no longer
+  bundles or starts them.
 - **Oni is rebuilt around your own harness and models, with nothing hosted.**
   The daemon is `onid`, the command line `ryoni` and everything is set up in
   the new Oni app; `ryoku-oni` is gone with no alias. Context lookups read

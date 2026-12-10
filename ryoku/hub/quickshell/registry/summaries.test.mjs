@@ -53,14 +53,6 @@ test("the Game bar line says off, or how far it dims the game, and waits for she
     assert.equal(line({ gamebar: { enabled: true } }), "On, dims the game by 62%");
 });
 
-test("the Oni line says on or off, and names the page when Oni was never switched", () => {
-    const line = settings => S.pageSummary("oni-system", ctx({ drawsBlur: false, desktop: {}, settings }));
-    assert.equal(line({}), "The switch and the Oni app");
-    assert.equal(line({ oni: {} }), "The switch and the Oni app");
-    assert.equal(line({ oni: { on: false } }), "Off");
-    assert.equal(line({ oni: { on: true } }), "On");
-});
-
 // registry.js, linked the same way
 const R = vm.createContext({});
 vm.runInContext(fs.readFileSync(path.join(here, "registry.js"), "utf8").replace(/^\.(pragma|import) .*$/gm, ""), R);

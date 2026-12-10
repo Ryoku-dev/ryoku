@@ -1,6 +1,9 @@
 # Release / Packaging Changelog
 
 ## Unreleased
+- **Ryoni and Oni no longer ship in desktop packages.** Their independent
+  repository owns builds, releases and installation; the desktop no longer
+  pulls their browser, chat-adapter or speech dependencies.
 - **The store app builds from Ryoku-dev/ryostore-app.** The desktop package pins
   that repository (the old ryostore-attempt-3 name redirects) and installs
   ryostore-app, ryostore-portable and ryostore-nix; the vendored RyoMarket

@@ -64,7 +64,6 @@ search keywords and the alias table for old ids live in
 | Apps | Terminal | `terminal` | the login shell, the prompt, the fastfetch splash |
 | Apps | Screen capture | `screen-capture` | screenshots and screen recording |
 | Apps | Voice typing | `voice-typing` | dictation |
-| Apps | Hyakki | `hyakki` | opt-in lifecycle and links to native Oni, model, feature and privacy settings |
 | Apps | Add-ons | `add-ons` | Ryostore add-ons, shell plugins and bundles |
 | Accounts | Users | `users` | the people on this computer, their pictures and permissions, and profile accounts |
 | Accounts | Sign-in & security | `sign-in` | the keyring, fingerprint, security keys |

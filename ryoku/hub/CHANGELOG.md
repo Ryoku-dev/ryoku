@@ -1,6 +1,9 @@
 # Changelog: ryoku/hub/
 
 ## Unreleased
+### Removed
+- The built-in Oni System page. Ryoni is installed and configured separately.
+
 ### Added
 - **Credits for what Oni's desktop tools, browser use and local models build
   on.** About > Credits lists Orca, typesafe-computer-use, agent-browser,

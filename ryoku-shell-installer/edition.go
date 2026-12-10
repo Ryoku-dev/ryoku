@@ -23,7 +23,6 @@ type planOverrides struct {
 	fileManager  string
 	gaming       bool
 	cachyosLayer bool
-	ryoni        bool
 	without      []string
 }
 
@@ -102,11 +101,6 @@ func validateEditionFlags(overrides planOverrides, plan editionCompositorPlan) e
 			return err
 		}
 	}
-	if overrides.ryoni {
-		if err := validateComponentFlag("ryoni", true, plan); err != nil {
-			return err
-		}
-	}
 	for _, id := range overrides.without {
 		if err := validateComponentFlag(id, false, plan); err != nil {
 			return err
@@ -143,9 +137,6 @@ func applyPlanOverrides(p *plan, overrides planOverrides) {
 	applyPlanChoices(p, overrides.browser, overrides.shell, overrides.fileManager)
 	if overrides.cachyosLayer {
 		p.setComponent("cachyos-layer", true)
-	}
-	if overrides.ryoni {
-		p.setComponent("ryoni", true)
 	}
 	if overrides.gaming {
 		if component, ok := p.choiceEdition().GamingComponent(); ok && component.Component.ID != "cachyos-layer" {

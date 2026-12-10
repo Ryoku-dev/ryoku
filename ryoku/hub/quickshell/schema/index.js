@@ -9,7 +9,6 @@
 .import "backup-import.js" as BackupImport
 .import "about.js" as About
 .import "clipboard.js" as Clipboard
-.import "oni-system.js" as OniSystem
 .import "quick-settings.js" as QuickSettings
 .import "desktop-dock.js" as DesktopDock
 .import "updates.js" as Updates
@@ -87,7 +86,6 @@ var byFile = {
     "Animations": Animations,
     "FontsIcons": FontsIcons,
     "Clipboard": Clipboard,
-    "OniSystem": OniSystem,
     "WindowStyle": WindowStyle,
     "TimeLanguage": TimeLanguage,
     "BackupImport": BackupImport,

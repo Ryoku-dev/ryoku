@@ -8,7 +8,6 @@ shared behavior in Go. The command name tells you which part owns a job.
 | `ryoku` | `ryoku/cli/` | updates, rollback, ownership, doctor, plugins, and the `wm` front door |
 | `ryoku-shell` | `ryoku/shell/ipc/` | shell daemon, bar and dock stores, live shell actions |
 | `ryoku-wm-<name>` | `ryoku/wm/` | provider capabilities, state, actions, config generation, binds, and outputs |
-| `hyakki`, `oni`, `hyakki-app`, and `oni-surface` | `ryoku/hyakki/` (internal Go module `ryoku-rashin`) | optional native Ask, Agents, sessions, source indexes and Oni |
 
 The user-facing `ryoku wm` command resolves the live provider. Shared callers do
 not launch a compositor command directly.
@@ -21,24 +20,12 @@ Start with each tool's usage:
 ryoku --help
 ryoku wm
 ryoku-shell
-hyakki --help
 ```
 
-When Hyakki is on, ask its cited index before opening broad files:
-
-```bash
-hyakki find <symbol>
-hyakki def <symbol>
-hyakki outline <path>
-hyakki references <symbol>
-hyakki search "how does this work?"
-```
-
-`find` locates a named function, type, setting, or component. `def` reads one
-definition. `outline` maps one file without dumping its bodies. `references`
-shows callers and uses. `search` answers a structural question. Use grep only
-after that for an exact literal or regular expression. Without Hyakki, use the
-pre-indexed map in `~/.local/share/ryoku/vault/ryoku-repo.md`.
+Use the pre-indexed map in `~/.local/share/ryoku/vault/ryoku-repo.md` to find
+the owning module and its command entrypoint. When a code-intelligence tool
+is installed, use its definitions and references to trace a named symbol;
+reserve grep for exact literals or regular expressions.
 
 ## Add a verb in a checkout
 
@@ -48,8 +35,8 @@ Those paths are update targets.
 
 A small command change follows this loop:
 
-1. Use `hyakki find` when Hyakki is on, or the shipped `ryoku-repo.md` map, to
-   locate the command dispatcher and the nearest existing verb.
+1. Use the shipped `ryoku-repo.md` map to locate the command dispatcher and
+   the nearest existing verb.
 2. Read its definition and references. Match the existing argument, error, and
    output conventions.
 3. Keep dispatch thin. Put the behavior in the package that owns the concern.

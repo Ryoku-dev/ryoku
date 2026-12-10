@@ -6,18 +6,10 @@ if [[ ${1:-} != --wrapper-locked ]]; then
 fi
 shift
 
-# --oni: cut a region and hand the picture to Oni Helper, which reopens its
-# composer at the region; nothing is saved or copied, and Escape leaves
-# with nothing.
-for arg in "$@"; do
-  case $arg in
-    --oni) export RYOSHOT_HANDOFF=oni ;;
-    *)
-      printf 'ryoku-cmd-ryoshot: unknown option %s\nusage: ryoku-cmd-ryoshot [--oni]\n' "$arg" >&2
-      exit 2
-      ;;
-  esac
-done
+if (( $# > 0 )); then
+  printf 'usage: ryoku-cmd-ryoshot\n' >&2
+  exit 2
+fi
 
 if [[ -n ${RYOSHOT_OPEN:-} ]]; then
   exec qs -c ryoshot

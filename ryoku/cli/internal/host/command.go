@@ -52,10 +52,6 @@ Network:
   network kill <status|on|off>
   network wifi-backend get
   network wifi-backend set <iwd|wpa_supplicant>
-Oni Helper browser extension (install/remove ask pkexec for the system part):
-  oni-helper status
-  oni-helper install|remove [firefox|librewolf|zen|chromium|google-chrome|brave|vivaldi|microsoft-edge]...
-  oni-helper install|remove --system [browser]...   (root)
 
 Phone:
   phone status
@@ -206,8 +202,6 @@ func (a *App) Execute(args []string) int {
 		return a.Network(args[1:])
 	case "phone":
 		return a.Phone(args[1:])
-	case "oni-helper":
-		return a.OniHelper(args[1:])
 	case "users":
 		return a.Users(args[1:])
 	case "profile":

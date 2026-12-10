@@ -12,8 +12,6 @@ import (
 	"strconv"
 	"syscall"
 	"time"
-
-	"ryoku-cli/internal/browserext"
 )
 
 const (
@@ -173,8 +171,6 @@ type Config struct {
 	HomeRoot             string
 	SkeletonDir          string
 	Now                  func() time.Time
-	// BrowserEnv overrides where oni-helper looks for browsers (tests).
-	BrowserEnv *browserext.Env
 }
 
 type App struct {

@@ -109,27 +109,11 @@ consume_profile_welcome() {
 	) &
 }
 
-# the installer leaves ryoku/first-login/ryoni when Ryoni was chosen: Oni turns on
-# once, at the first desktop login, and the marker stays until that succeeds
-consume_first_login_ryoni() {
-	local marker="$state/first-login/ryoni"
-	[[ -e $marker ]] || return 0
-	if ! command -v ryoni >/dev/null 2>&1; then
-		log_intro "Ryoni was chosen at install but ryoni is not installed; keeping the marker"
-		return 1
-	fi
-	if ! ryoni on >/dev/null 2>&1; then
-		log_intro "could not turn on Oni for Ryoni; keeping the marker for the next login"
-		return 1
-	fi
-	rm -f -- "$marker" || log_intro "Oni is on but the Ryoni marker could not be removed"
-}
 
 case "${1:-}" in
 welcome)
 	consume_default_rice || true
 	consume_profile_welcome || true
-	consume_first_login_ryoni || true
 	seen=0
 	if [[ -r $state/welcome-seen ]]; then
 		v=$(head -n1 "$state/welcome-seen")

@@ -1,6 +1,8 @@
 # Changelog: system/
 
 ## Unreleased
+- **Oni Helper's desktop authorization is removed.** Its browser setup now
+  belongs to the standalone Ryoni application.
 - **The container helper and its polkit rule are gone.** `ryoku-docker` and
   `46-ryoku-docker.rules` only served the retired Cobalt download engine
   (`containers/`).

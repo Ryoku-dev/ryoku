@@ -147,27 +147,6 @@ hl.window_rule({
 })
 
 hl.window_rule({
-    -- The Oni app is an ordinary tiled window. Hyprland floats a window that
-    -- pins its own size, so tiling is stated rather than left to that guess.
-    -- The anchored class keeps the passphrase prompt below out of this rule.
-    name  = "tile-oni",
-    match = { class = "^dev\\.ryoku\\.oni$" },
-    tile  = true,
-})
-
-hl.window_rule({
-    -- Kura's passphrase prompt blocks a request until it is answered, so it
-    -- opens centred on the monitor it maps on (the focused one) at the size
-    -- it asks for. A pinned float is drawn above the other floats and follows
-    -- a workspace switch, so it cannot end up hidden behind a window.
-    name   = "float-oni-prompt",
-    match  = { class = "^dev\\.ryoku\\.oni\\.prompt$" },
-    float  = true,
-    center = true,
-    pin    = true,
-})
-
-hl.window_rule({
     -- The launch asks every terminal for this id (see ryossh.go's ryoportAppID):
     -- Ghostty validates --class as a GTK application id and rejects a name
     -- without a dot, so a bare "ryoport-ssh" never reached the window and this

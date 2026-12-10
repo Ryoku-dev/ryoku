@@ -1,6 +1,8 @@
 # Changelog: installation/
 
 ## Unreleased
+- **Ryoni is installed separately.** New desktop installs no longer offer
+  its first-login switch or install its daemons and harness integrations.
 - **Hyakki is not an install choice.** The catalogue, graphical installer,
   unattended flags and offline package bake no longer offer or install it.
 - **Removed Wayfire from installation.** The Arch and CachyOS compositor

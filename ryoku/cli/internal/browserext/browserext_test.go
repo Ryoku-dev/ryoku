@@ -297,9 +297,9 @@ func TestChromeSystemExternalFile(t *testing.T) {
 
 func TestStatusReportsManualPathsAndConnection(t *testing.T) {
 	e := testEnv(t, "brave", "chromium")
-	mark := filepath.Join(e.RuntimeDir, "ryoku", "oni-helper", "browsers", "chromium-"+strconv.Itoa(os.Getpid()))
+	mark := filepath.Join(e.RuntimeDir, "ryoku", "browser", "browsers", "chromium-"+strconv.Itoa(os.Getpid()))
 	write(t, mark, "")
-	write(t, filepath.Join(e.RuntimeDir, "ryoku", "oni-helper", "browsers", "brave-0"), "")
+	write(t, filepath.Join(e.RuntimeDir, "ryoku", "browser", "browsers", "brave-0"), "")
 	s := e.Status()
 	if len(s.Browsers) != 2 {
 		t.Fatalf("browsers = %+v", s.Browsers)
@@ -524,7 +524,7 @@ func TestChromiumStateFollowsTheBrowser(t *testing.T) {
 	if st := e.BrowserStatus(b); !strings.Contains(st.Next, "chrome://extensions") || strings.Contains(st.Next, "Load unpacked") {
 		t.Fatalf("taken, not connected = %+v", st)
 	}
-	write(t, filepath.Join(e.RuntimeDir, "ryoku", "oni-helper", "browsers", "chromium-"+strconv.Itoa(os.Getpid())), "")
+	write(t, filepath.Join(e.RuntimeDir, "ryoku", "browser", "browsers", "chromium-"+strconv.Itoa(os.Getpid())), "")
 	if st := e.BrowserStatus(b); st.State != StateConnected || st.Next != "" || st.Reason == "" {
 		t.Fatalf("connected = %+v", st)
 	}

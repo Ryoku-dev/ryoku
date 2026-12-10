@@ -1,9 +1,0 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
-  <g fill="#F25623">
-    <path d="M28 3H35L31 12H24Z"/>
-    <path fill-rule="evenodd" d="M16 12H48L50 14V36L48 38H16L14 36V14Z M19 17H30V23H19Z M34 17H45V23H34Z M19 27H30V33H19Z M34 27H45V33H34Z"/>
-    <path d="M20 38H27L16 60H8Z"/>
-    <path d="M30 38H35V53H54V47L59 42V58H32L30 56Z"/>
-    <path d="M45 39H51L45 45H52V49H38V46Z"/>
-  </g>
-</svg>

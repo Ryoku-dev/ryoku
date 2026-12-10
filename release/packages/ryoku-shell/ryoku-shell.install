@@ -1,7 +1,0 @@
-# pacman calls pre_remove on removal only; an upgrade runs pre_upgrade, which
-# this file leaves undefined, so harness settings stay wired across upgrades.
-pre_remove() {
-  if [ -x usr/lib/ryoku/oni-retire-users ]; then
-    usr/lib/ryoku/oni-retire-users || true
-  fi
-}

@@ -3276,9 +3276,6 @@ func stepPreferences(e *engine) error {
 	if err := e.setDefaultFileManager(); err != nil {
 		return err
 	}
-	if err := e.writeFirstLoginMarkers(); err != nil {
-		return err
-	}
 	return e.writeDefaultRiceMarker()
 }
 

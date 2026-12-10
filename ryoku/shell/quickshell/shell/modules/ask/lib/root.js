@@ -272,8 +272,6 @@ function sections(input) {
             return { id: "cmd:" + command.id, kind: "command", command: command };
         }) });
     var fallbacks = [];
-    if (input.oni)
-        fallbacks.push({ id: "fallback:machine", kind: "fallback", target: "machine", text: query });
     fallbacks.push({ id: "fallback:web", kind: "fallback", target: "web", text: query });
     out.push({ id: "fallbacks", title: labels.fallbacks || "", rows: fallbacks });
     return out;

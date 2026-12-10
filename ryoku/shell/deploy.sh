@@ -606,23 +606,6 @@ piece_end
 mkdir -p "$bindir"
 install -m755 "$here/ipc/ryoku-shell" "$bindir/ryoku-shell"
 say "installed $bindir/ryoku-shell"
-piece oni "onid, ryoni and the Ryoni app"
-# ryoni and ryoni-app trust only the onid in their own directory, and onid
-# starts ryoni-app from there, so the whole set goes to $bindir together.
-for program in onid ryoni; do
-  CGO_ENABLED=0 build_go "$here/../oni" "$bindir/.$program.new" "./cmd/$program" -trimpath -mod=vendor
-done
-CGO_ENABLED=1 GOPROXY=off build_go "$here/../oni/app" "$bindir/.ryoni-app.new" ./cmd/ryoni-app -trimpath -mod=vendor
-"$here/../oni/wayland/build.sh" "$bindir/.onid-pointer.new" "$bindir/.onid-keyboard.new"
-piece_end
-for program in onid ryoni ryoni-app onid-pointer onid-keyboard; do
-  chmod 755 "$bindir/.$program.new"
-  mv -f "$bindir/.$program.new" "$bindir/$program"
-done
-oni_share="${XDG_DATA_HOME:-$HOME/.local/share}"
-install -Dm644 "$here/../oni/app/packaging/dev.ryoku.oni.desktop" "$oni_share/applications/dev.ryoku.oni.desktop"
-install -Dm644 "$here/../oni/app/packaging/dev.ryoku.oni.svg" "$oni_share/icons/hicolor/scalable/apps/dev.ryoku.oni.svg"
-say "installed onid, ryoni, ryoni-app and the Ryoni launcher entry in $bindir"
 # Build every window-manager provider the repo carries, not just the running
 # one: a checkout must be able to deploy, then switch compositors and find the
 # other provider already on PATH. deploy routes the config-swap pause and reload

@@ -31,7 +31,7 @@ FocusScope {
     property var stack: [{ view: "root", args: ({}), query: "" }]
     property int direction: 1
     readonly property string topView: root.stack[root.stack.length - 1].view
-    readonly property ViewSlot slot: root.topView === "web" ? webSlot : root.topView === "machine" ? machineSlot : rootSlot
+    readonly property ViewSlot slot: root.topView === "web" ? webSlot : rootSlot
     readonly property var view: root.slot.view
     readonly property string outward: root.topView === "web" ? "web" : "ask"
 
@@ -109,7 +109,7 @@ FocusScope {
             ShellState.openKitDownloads(root.screenName, handoff);
             return;
         }
-        if (name !== "web" && name !== "machine")
+        if (name !== "web")
             return;
         panel.open = false;
         var next = root.stack.slice();
@@ -241,8 +241,6 @@ FocusScope {
     onActiveChanged: {
         if (!root.active) {
             panel.open = false;
-            if (root.topView === "machine")
-                root.resetTo("ask");
             return;
         }
         root.applyMode();
@@ -324,20 +322,6 @@ FocusScope {
                 search: root.search
                 downloads: root.downloads
             }
-        }
-        ViewSlot {
-            id: machineSlot
-            s: root.s
-            name: "machine"
-            live: root.inStack("machine")
-            current: root.topView === "machine"
-            direction: root.direction
-            barActive: root.active
-            fieldText: field.text
-            heldText: root.entryFor("machine").query
-            args: root.entryFor("machine").args
-            maximumHeight: root.stageBudget
-            sourceComponent: MachineView { s: root.s }
         }
     }
 

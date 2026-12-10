@@ -1,9 +1,7 @@
 # Maintainer: Ryoku <releases@ryoku.dev>
 #
 # Ryoku shell IPC daemon (Go). supervises the Quickshell desktop components,
-# drives wallpaper + palette, serves the ryoku-shell control socket. It also
-# ships the Oni system (onid, ryoni) and the Ryoni app, a Gio window that has to
-# sit in /usr/bin beside onid.
+# drives wallpaper + palette, serves the ryoku-shell control socket.
 #
 # built from the in-repo source at ryoku/shell/ipc, no tarball fetched. publish
 # CI runs makepkg inside this dir against a full checkout, so the repo root is
@@ -15,46 +13,19 @@ epoch=1
 pkgdesc="Ryoku shell IPC daemon: supervises the Quickshell desktop"
 arch=('x86_64')
 url="https://ryoku.dev"
-# ryoget adapts download code from Prism, so Prism's MIT license ships too;
-# onid links golang.org/x code under BSD-3-Clause. The Ryoni app also carries Gio
-# (MIT), go-text (BSD-3-Clause), godbus (BSD-2-Clause), the Material symbols
-# (Apache-2.0), the Geologica and Martian Mono faces (OFL-1.1) and a Go port of
-# foldhash (Zlib).
-license=('GPL-3.0-or-later' 'MIT' 'BSD-3-Clause' 'BSD-2-Clause' 'Apache-2.0' 'OFL-1.1' 'Zlib')
+# ryoget adapts download code from Prism, so Prism's MIT license ships too.
+license=('GPL-3.0-or-later' 'MIT' 'BSD-3-Clause')
 # uv provisions the ryostage engine's Python 3.13 venv (ryostage install); the
 # system python rolls ahead of onnxruntime's wheels, so the engine can't use it.
 # Python's built-in equalizer needs the processor and its LV2 effects at runtime.
-# prowl-bin: the code-intelligence engine the Oni daemon (installed by this
-# package) drives to index projects and report tokens saved. A hard depend so it
-# ships with Oni across the ISO, `ryoku update` and the shell installer; Oni only
-# invokes it while Oni is on.
-# obscura-bin and agent-browser-bin: the two browsers Oni drives for browser use,
-# a light one with its own engine over stdio MCP and a Chromium-family one for
-# full pages. They ship with Oni so nothing is downloaded when a person turns
-# browser use on; the Chromium-family browser itself stays optional, Oni uses
-# the one the person has.
-# claude-agent-acp-bin and codex-acp-bin: the Agent Client Protocol adapters
-# Oni runs for Claude Code and Codex chats, shipped for the same reason. pi's
-# adapter (pi-acp) is npm-only with an unbundled dependency tree, so it is not
-# packaged.
-# piper-tts-bin and piper-voice-en-us-ljspeech: the engine and default voice
-# Oni Helper reads aloud with; onid starts Piper for one sentence at a time
-# while it reads and never otherwise.
-# bubblewrap and libsecret: onid runs /usr/bin/bwrap for the shield and
-# /usr/bin/secret-tool to unlock Kura at login, both at fixed paths, never
-# through PATH, so the packages that own those paths are hard depends.
-# libx11, libxcb, libxcursor, libxfixes, libglvnd and vulkan-icd-loader: the
-# Ryoni app (Gio) loads Wayland, xkbcommon, X11, EGL and Vulkan at run time.
-depends=('quickshell' 'ffmpeg' 'wayland' 'libxkbcommon' 'libx11' 'libxcb' 'libxcursor' 'libxfixes' 'libglvnd' 'vulkan-icd-loader' 'jq' 'python' 'python-gobject' 'at-spi2-core' 'uv' 'socat' 'gum' 'qrencode' 'upower' 'brightnessctl' 'ddcutil' 'wtype' 'grim' 'wl-clipboard' 'zenity' 'power-profiles-daemon' 'networkmanager' 'curl' 'libnotify' 'inotify-tools' 'easyeffects' 'lsp-plugins-lv2' 'calf' 'prowl-bin' 'obscura-bin' 'agent-browser-bin' 'claude-agent-acp-bin' 'codex-acp-bin' 'piper-tts-bin' 'piper-voice-en-us-ljspeech' 'bubblewrap' 'libsecret')
-# Gio needs the Wayland, X11, EGL and Vulkan development headers.
-makedepends=('go' 'pkgconf' 'wayland' 'wayland-protocols' 'libxkbcommon' 'libxkbcommon-x11' 'libx11' 'libxcb' 'libxcursor' 'libxfixes' 'mesa' 'vulkan-headers' 'ffmpeg')
+# The Hub uses bubblewrap for media inspection and libsecret for its keyring.
+depends=('quickshell' 'ffmpeg' 'wayland' 'libxkbcommon' 'jq' 'python' 'python-gobject' 'uv' 'socat' 'gum' 'qrencode' 'upower' 'brightnessctl' 'ddcutil' 'wtype' 'grim' 'wl-clipboard' 'zenity' 'power-profiles-daemon' 'networkmanager' 'curl' 'libnotify' 'inotify-tools' 'easyeffects' 'lsp-plugins-lv2' 'calf' 'bubblewrap' 'libsecret')
+makedepends=('go' 'pkgconf' 'wayland' 'wayland-protocols' 'ffmpeg')
 optdepends=(
   'kdeconnect: send ryoshot captures to paired devices'
   'yt-dlp: download media from sites the native resolvers do not cover'
 )
 source=()
-# pre_remove gives every user's harnesses back the settings the Gate replaced
-install="$pkgname.install"
 
 _repo="$startdir/../../.."
 

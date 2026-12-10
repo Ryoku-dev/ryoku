@@ -1256,10 +1256,6 @@ func main() {
 	if err != nil {
 		die(err.Error())
 	}
-	ryoniDefault, err := envToggle("RYOKU_RYONI", false)
-	if err != nil {
-		die(err.Error())
-	}
 
 	yes := flag.Bool("yes", false, i18n.T("run non-interactively with the default plan"))
 	dry := flag.Bool("dry-run", false, i18n.T("print every command instead of running it"))
@@ -1272,7 +1268,6 @@ func main() {
 	fileManager := flag.String("file-manager", os.Getenv("RYOKU_FILE_MANAGER"), i18n.T("file manager to install"))
 	gaming := flag.Bool("gaming", gamingDefault, i18n.T("install this edition's Steam gaming bundle on CachyOS or Void"))
 	cachyosLayer := flag.Bool("cachyos-layer", cachyosDefault, i18n.T("install Gaming with CachyOS on Arch (network and x86-64-v3 required; Steam + Proton-CachyOS)"))
-	ryoni := flag.Bool("ryoni", ryoniDefault, i18n.T("turn on Ryoni, Ryoku's AI app, at the first login"))
 	without := flag.String("without", os.Getenv("RYOKU_WITHOUT"), i18n.T("comma-separated optional components to leave out"))
 	flag.Parse()
 	withoutIDs, err := parseWithout(*without)
@@ -1281,7 +1276,7 @@ func main() {
 	}
 	overrides := planOverrides{
 		browser: *browser, shell: *shell, fileManager: *fileManager,
-		gaming: *gaming, cachyosLayer: *cachyosLayer, ryoni: *ryoni, without: withoutIDs,
+		gaming: *gaming, cachyosLayer: *cachyosLayer, without: withoutIDs,
 	}
 
 	initGlyphs()

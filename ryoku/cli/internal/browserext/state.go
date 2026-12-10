@@ -6,7 +6,7 @@ import (
 	"time"
 )
 
-// The states a browser can be in, for Ryoni and helper.status.
+// The states a browser's palette extension can be in.
 const (
 	StateConnected = "connected" // the extension runs and talks to the desktop
 	StateInstalled = "installed" // set up; waiting for the browser

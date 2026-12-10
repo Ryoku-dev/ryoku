@@ -43,13 +43,6 @@ func TestSearchBarStaysBoundWithoutOptionalPrograms(t *testing.T) {
 	}
 }
 
-func TestSearchBarStaysOnWithoutOni(t *testing.T) {
-	withoutProgram(t, "oni")
-	if got := string(renderRebinds(Overrides{})); strings.Contains(got, `["ALT + Space"] = false`) {
-		t.Fatalf("search bar switched off without oni:\n%s", got)
-	}
-}
-
 func TestPresentProgramLeavesTheTableAlone(t *testing.T) {
 	if got := string(renderRebinds(Overrides{})); strings.Contains(got, "= false") {
 		t.Fatalf("a bind was switched off with every program present:\n%s", got)

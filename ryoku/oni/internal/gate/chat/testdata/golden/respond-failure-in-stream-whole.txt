@@ -1,2 +1,0 @@
-429 application/json
-{"error":{"message":"The provider is rate limited.","type":"rate_limit_error","param":null,"code":"rate_limit_exceeded"}}

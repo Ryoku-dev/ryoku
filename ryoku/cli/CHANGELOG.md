@@ -1,6 +1,9 @@
 # Ryoku CLI Changelog
 
 ## Unreleased
+- **The desktop no longer installs or repairs Oni integrations.** Ryoni's
+  independent installer owns its harness and helper setup; the desktop keeps
+  only its browser palette integration.
 - **`ryoku-host oni-helper` adds the Ryoku browser extension for Oni Helper.**
   `status` lists the browsers found with whether the extension is installed,
   connected, can be added automatically, and the developer-mode path to add it

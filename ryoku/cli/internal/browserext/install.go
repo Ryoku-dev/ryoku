@@ -14,7 +14,7 @@ import (
 	"syscall"
 )
 
-// BrowserStatus is one browser as `ryoku-host oni-helper status` reports it.
+// BrowserStatus reports the palette extension's state in one browser.
 type BrowserStatus struct {
 	ID   string `json:"id"`
 	Name string `json:"name"`
@@ -324,7 +324,7 @@ type record struct {
 // userRecord notes what the person's part added outside Chromium's own
 // external-extension file.
 func (e Env) userRecord() string {
-	return filepath.Join(e.DataHome, "ryoku", "oni-helper-browser.json")
+	return filepath.Join(e.DataHome, "ryoku", "browser.json")
 }
 
 func readRecord(path string) (record, error) {

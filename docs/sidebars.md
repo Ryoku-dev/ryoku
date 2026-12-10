@@ -378,7 +378,7 @@ where it also turns off.
   tesseract is sure of are kept, so a photo's grain adds nothing, and a QR code's text is read
   too.
 - It uses the clipboard's own `clipboard.ocrLanguages`, restricted to languages installed for
-  tesseract, with English as the fallback. It does not depend on Hyakki or Oni.
+  tesseract, with English as the fallback. No separate AI application is required.
 - The text stays with the history on this computer and survives a restart. Turning the switch
   off forgets it. **Copy text** in the preview copies a picture's text.
 

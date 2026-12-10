@@ -1,6 +1,9 @@
 # Changelog: ryoku/shell/
 
 ## Unreleased
+- **Oni no longer runs inside the desktop shell.** Ryoni's independent
+  runtime owns its approvals, helper and bot wakeups. The shell's search,
+  downloads, screenshot tools and browser palette remain available without it.
 - **The Oni app is now Ryoni.** The launcher shows Ryoni, one window with a
   rail of Chat, Inbox, Work, Bots and Oni, and Settings at the foot.
   `ryoni app <page>` still opens a page, and the deploy builds the app beside

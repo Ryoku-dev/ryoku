@@ -35,16 +35,6 @@ def if_args(body):
     return set(re.findall(r'\bargs\[0\]\s*==\s*"([^"]+)"', body)) - {'help', '-h', '--help'}
 
 
-def verb_table(directory):
-    # ryoni lists its verbs in one slice literal, each entry starting with the verb's name
-    source = (ROOT / directory / "main.go").read_text(encoding="utf-8")
-    literal = re.search(r'^\tverbs = \[\]verb\{\n(.*?)^\t}',
-                        source, re.MULTILINE | re.DOTALL)
-    if not literal:
-        raise ValueError(f"cannot locate the verbs table in {directory}/main.go; update checker")
-    names = set(re.findall(r'^\t\t\{"([^"]+)"\s*,', literal.group(1), re.MULTILINE))
-    return names - {'help', '-h', '--help'}
-
 
 def main():
     doc = DOC.read_text(encoding="utf-8")
@@ -62,7 +52,6 @@ def main():
         "ryoku-hub": cases(function("ryoku/hub/backend/main.go", "main")),
         "ryoku-host": cases(function("ryoku/cli/internal/host/command.go", "Execute")),
         "ryogami": cases(function("ryoku/shell/ryogami/daemon/main.go", "main")) | {"daemon"},
-        "ryoni": verb_table("ryoku/oni/cmd/ryoni"),
         "ryoku-shell": cases(shell) | if_args(shell_client) | surface_names,
     }
     missing = []

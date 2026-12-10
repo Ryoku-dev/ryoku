@@ -32,7 +32,6 @@ var still = {
     "sounds": "Desktop and key sounds",
     "launcher": "Style, results and greeting",
     "clipboard": "Panel and history",
-    "oni-system": "The switch and the Oni app",
     "game-bar": "Overlay, snapping and voice",
     "window-behaviour": "Tiling, gaps, focus and workspaces",
     "shortcuts": "Every shortcut and your own",
@@ -340,10 +339,6 @@ function pageSummary(id, ctx) {
         return ctx.tr(where) + ", " + ctx.tr("%1 px from the edges").replace("%1", gap === undefined || gap === null ? 12 : gap);
     case "clipboard":
         return ctx.settings("clipboard.pruneWeekly") === true ? ctx.tr("Cleared every week") : ctx.tr("Kept until you clear it");
-    case "oni-system":
-        // an absent key is Oni never switched, which reads the same before shell.json arrives
-        var oni = ctx.settings("oni.on");
-        return oni === true ? ctx.tr("On") : oni === false ? ctx.tr("Off") : ctx.tr(still[id]);
     case "game-bar":
         // shell.json is read once the daemon answers; until then the fixed line
         var playing = ctx.settings("gamebar.enabled");

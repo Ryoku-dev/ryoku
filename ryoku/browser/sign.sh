@@ -16,8 +16,7 @@
 #   -> ryoku-theme.crx
 #
 # Keys never leave the signing machine and are never committed. The
-# ryoku-desktop package installs whatever this wrote to /usr/share/ryoku/browser/,
-# and `ryoku-host oni-helper` installs from there when Oni Helper is turned on.
+# ryoku-desktop package installs whatever this wrote to /usr/share/ryoku/browser/.
 # Without a signed file that browser family falls back to the manual
 # developer-mode path. Every version bump needs a fresh run.
 set -eu

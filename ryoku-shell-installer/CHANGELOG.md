@@ -1,12 +1,8 @@
 # Changelog: ryoku-shell-installer
 
 ## Unreleased
-- **Ryoni replaces Hyakki in the app selection.** Ryoni is Ryoku's AI app for
-  chat, agentic coding, agent teams and automations; its Oni system keeps your
-  keys out of the AI's reach and routes models through a local gateway to save
-  tokens. It ships with the desktop and starts off, so nothing is downloaded.
-  Choosing it, or passing `--ryoni` or `RYOKU_RYONI=1`, turns it on at the
-  first login.
+- **Ryoni is now independent.** The desktop installer no longer bundles it or
+  offers a first-login switch, `--ryoni`, or `RYOKU_RYONI`.
 - **Hyakki is not an install choice.** The existing-system installer no
   longer offers `--hyakki`, `RYOKU_HYAKKI`, or a first-login marker.
 - **Removed the Wayfire compositor choice.** Existing-system installs now

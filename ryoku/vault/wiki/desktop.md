@@ -24,9 +24,6 @@ helps when you want to change something.
 - **Controls:** press Super+Escape for activity, connections, levels, extensions,
   and hold-to-activate session actions.
 - **Alt+Space bar:** search the web and start downloads from the desktop.
-- **Oni:** when enabled, connects the user's own agent harnesses and models to
-  Ryoku tools, local knowledge and Kura, its sealed store for keys. Ryoku
-  Settings has its switch; everything else is in the Oni app (`ryoni app`).
 - **Kit:** press Super+K for the download manager, every shortcut, a command
   library, your phone, dev tools and a typing test, one tab each.
 
@@ -52,15 +49,9 @@ and Typing test share the same search field.
 
 ## Open an application
 
-Press Super+Space, search for an installed application and select it. When Oni
-is enabled, `ryoni tool apps list` lists applications,
-`ryoni tool apps find <query>` searches them, and
-`ryoni tool apps open <desktop-id>` launches a selected desktop entry.
-`ryoni tool browser show [--browser <desktop-id>] <http-or-https-url>`
-opens a web address in the person's browser; the optional browser argument
-selects one. `ryoni tool browser open <url>` and the other `browser` verbs use
-Oni's own browser instead, only when browser use is on. Opening
-an app or a page asks the user first unless their Oni rules allow it.
+Press Super+Space, search for an installed application and select it. To open a
+web address from a terminal, use `xdg-open <http-or-https-url>`; this launches
+the configured default browser and may access the network.
 
 ## Settings have clear homes
 

@@ -33,14 +33,3 @@ func TestSearchBarStaysBoundWithoutOptionalPrograms(t *testing.T) {
 		}
 	}
 }
-
-func TestSearchBarBoundWithoutOni(t *testing.T) {
-	withoutProgram(t, "oni")
-	kdl, _ := genBinds(loadStore(""))
-	if !strings.Contains(kdl, "\n    Alt+Space {") {
-		t.Fatalf("search bar unbound without oni:\n%s", kdl)
-	}
-	if strings.Contains(kdl, "hyakki-app") {
-		t.Fatalf("Hyakki window bind still emitted:\n%s", kdl)
-	}
-}

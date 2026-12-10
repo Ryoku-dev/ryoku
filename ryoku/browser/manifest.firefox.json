@@ -2,7 +2,7 @@
   "manifest_version": 2,
   "name": "Ryoku",
   "version": "1.1.0",
-  "description": "Ryoku desktop palette in the browser, and Oni Helper on selected text.",
+  "description": "Ryoku desktop palette in the browser.",
   "browser_specific_settings": {
     "gecko": {
       "id": "ryoku-theme@ryoku.arch",
@@ -18,7 +18,6 @@
   ],
   "background": {
     "scripts": [
-      "src/helper-core.js",
       "src/background.js"
     ]
   },

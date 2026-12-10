@@ -48,7 +48,7 @@ QML running against a stale plugin.
 
 | Package | What it is |
 |---|---|
-| `ryoku-shell` | The Quickshell desktop: bar, pill, launcher, overview, wallpaper, visualizer, ryoshot capture, and the lock screen. It also carries Oni's daemon `onid`, the CLI `ryoni` and the Ryoni app `ryoni-app`, and pulls in `bubblewrap` for the Shield; Oni stays off until you turn it on |
+| `ryoku-shell` | The Quickshell desktop: bar, pill, launcher, overview, wallpaper, visualizer, ryoshot capture, and the lock screen |
 | `ryoku-hub` | Ryoku Settings, the control center (Appearance, Desktop, Windows, Devices, Connections, Apps, Accounts, System, and Updates) |
 | `ryoku` | The `ryoku` CLI: `update`, `doctor`, `materialize`, rollback, snapshots |
 | `ryoku-blobs` | The shared `Ryoku.Blobs`, `Ryoku.Spatial3D`, `Ryoku.Bus` and `Ryoku.Text` QML plugins |
@@ -56,7 +56,6 @@ QML running against a stale plugin.
 | `ryogami` | The wallpaper daemon the shell drives: static, live, and shader transitions |
 | `ryomanager` | RyoManager, the system monitor and process manager. It is selected by default in the installer and can be removed without doctor putting it back |
 | `ryostore` (in `ryoku-desktop`) | RyoStore: the catalogue of rices, bundles, subshells and bar styles. It ships inside the desktop package, so it updates with Ryoku and is never removed on its own |
-| `ryoni-app` (in `ryoku-shell`) | Ryoni, the window for chats, the Inbox, Work (Git projects and worktrees) and bots, with Oni's overview and the Settings pages where Oni's harnesses, models, Kura and permissions are set up. It sits beside `onid` in `/usr/bin` |
 | `ryotunes` | Ryotunes, the music player. It is selected by default in the installer and remains optional |
 | `ryoport` | Ryoport, the fleet dashboard for virtual machines, SSH servers, and remote consoles. It is selected by default in the installer and remains optional |
 | `ryoku-hypr-plugins`, `hyprglass`, `imgborders`, `hypr-dynamic-cursors` | Hyprland compositor plugins Ryoku Settings can toggle |
@@ -73,6 +72,10 @@ Ryotunes, Ryoport and RyoManager can be added back or removed later from
 Ryostore and Ryoku Settings, which call `ryoku-host apps` with one password per
 session; `ryoku apps list` shows which are installed and whether an update is
 waiting (`docs/cli.md`).
+
+[Ryoni](https://github.com/Ryoku-dev/ryoni) and its Oni system are independent
+applications, not part of the preinstalled desktop. Installation and releases
+are separate; neither the installer nor `ryoku update` installs them automatically.
 
 The desktop package also includes two ready-to-apply rices: **Default** and
 **NOC**. Each carries its own wallpaper, preview, shell look, and Fastfetch

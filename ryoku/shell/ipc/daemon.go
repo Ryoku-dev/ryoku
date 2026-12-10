@@ -179,9 +179,6 @@ type daemon struct {
 	battery         *batteryState          // UPower battery readout (nil when no system bus)
 	audioLevels     *audioState            // default-device volume readout (PipeWire via pactl)
 	keypress        *keypressManager       // evdev key stream while the overlay is enabled
-	oni             *oniService            // active Oni requests and opt-in state
-	oniMachine      *oniMachine            // on-demand system assistant
-	oniHelper       *oniHelper             // Oni Helper: selection, anchor and answer stream
 	mousemap        *mouseMapManager       // per-mouse evdev grab + uinput clone remapper
 	sun             *sunState              // latest weather sunrise/sunset window
 	sleepMu         sync.RWMutex
@@ -464,8 +461,6 @@ func setupQmlImportPath() {
 // wallpaper surface and the first wallpaper, then the persistent Quickshell
 // components.
 func (d *daemon) bootstrap() {
-	d.oni = &oniService{run: oniRunBackend}
-	d.oniMachine = &oniMachine{}
 	d.startSettings()
 	d.loadShellIndexAtStart()
 	d.scheduleShellsSync()
@@ -475,8 +470,6 @@ func (d *daemon) bootstrap() {
 	d.startRecord()
 	d.startMouseMap()
 	d.startClipboard()
-	d.startOni()
-	d.oni.activateBroker()
 	d.startTray()
 	d.startWeather()
 	d.startMusic()
@@ -1192,9 +1185,6 @@ func (d *daemon) signalQuit() {
 // running. SIGTERM first so Quickshell can bow out cleanly, SIGKILL if it will
 // not.
 func (d *daemon) shutdown() {
-	if d.oni != nil {
-		d.oni.stopBroker()
-	}
 	if d.keypress != nil {
 		d.keypress.configure(false, "all")
 	}

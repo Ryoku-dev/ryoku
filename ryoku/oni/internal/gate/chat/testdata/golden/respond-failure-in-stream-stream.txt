@@ -1,7 +1,0 @@
-200 text/event-stream
-data: {"id":"chatcmpl-test","object":"chat.completion.chunk","created":1765000000,"model":"oni/auto","choices":[{"index":0,"delta":{"role":"assistant","content":""},"logprobs":null,"finish_reason":null}]}
-
-data: {"id":"chatcmpl-test","object":"chat.completion.chunk","created":1765000000,"model":"oni/auto","choices":[{"index":0,"delta":{"content":"Partial"},"logprobs":null,"finish_reason":null}]}
-
-data: {"error":{"message":"The provider is rate limited.","type":"rate_limit_error","param":null,"code":"rate_limit_exceeded"}}
-

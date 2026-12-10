@@ -36,8 +36,8 @@ func doctorBrowserEnv() browserext.Env {
 // ryoku-shell browser-host) and a host manifest into the native-messaging
 // directories of every browser the person has a profile for. No-op when no
 // supported browser is present; idempotent, and it never touches a browser's
-// own settings. The extension itself is added only by Oni Helper's switch
-// (reconcileOniHelperBrowser) or by the theme policy for Zen.
+// own settings. The extension itself is added by the theme policy for Zen or
+// installed by the person.
 func reconcileBrowserTheme(checkOnly bool) recResult {
 	env := doctorBrowserEnv()
 	if env.Home == "" {

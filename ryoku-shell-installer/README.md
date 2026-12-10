@@ -72,13 +72,12 @@ accepts `firefox` (recommended and the default), `chromium`, `zen`, or `none`.
 installer keeps a supported current shell. `--file-manager` accepts `nautilus`
 (recommended), `dolphin`, or `thunar`; without it an installed one is kept.
 `--without` takes comma-separated
-component IDs such as `ryotunes,ryoport`. `--ryoni` turns on Ryoni, Ryoku's
-AI app, at the first login. Plain Arch also accepts
+component IDs such as `ryotunes,ryoport`. Plain Arch also accepts
 `--cachyos-layer`, which adds the CachyOS kernel and tuning while keeping the
 Arch kernel as a fallback.
 
 The matching environment variables are `RYOKU_BROWSER`, `RYOKU_LOGIN_SHELL`,
-`RYOKU_FILE_MANAGER`, `RYOKU_WITHOUT`, `RYOKU_RYONI=0|1` and
+`RYOKU_FILE_MANAGER`, `RYOKU_WITHOUT` and
 `RYOKU_CACHYOS_LAYER=0|1`. Package names are translated through the host
 edition table. Choices unavailable on that edition are rejected before sudo.
 Zen and Arch-only AUR components remain unavailable on Void and Fedora.
@@ -150,12 +149,6 @@ configs first: Hyprland (`monitor=`/`monitorv2`/`input`, includes and `$vars`
 followed) beats niri beats sway, then KDE (`kxkbrc`,
 `kwinoutputconfig.json`), then GNOME (gsettings input-sources,
 `monitors.xml`), then `localectl`.
-
-The guided app selection offers Ryoni alongside the Ryoku apps. Ryoni is
-Ryoku's AI app for chat, agentic coding, agent teams and automations. Its Oni
-system keeps your keys and secrets out of the AI's reach (Kura) and routes
-models through a local gateway (the Gate) to save tokens. Ryoni ships with the
-desktop and starts off; choosing it turns it on at the first login.
 
 A Recommended additionals group offers Valen, OMP, Claude Code, Codex, Pi and
 OpenCode. These downloads start off and require internet. Valen is an alpha

@@ -30,7 +30,6 @@ import "modules/capture"
 import "modules/ask"
 import "modules/gamebar"
 import "modules/confirm"
-import "modules/oni"
 import Ryoku.Ui
 import Ryoku.Ui.Singletons
 import stage.modules.common as StageIsland
@@ -57,57 +56,6 @@ import "modules/subshell" as Subshell
 
 Scope {
     id: root
-    readonly property bool oniEnabled: ShellSettings.get("oni.on", false) === true
-    // Oni Helper (the selection pill, its composer and answer window) is built
-    // only while it is on; the screen panel only while it is open
-    readonly property bool oniHelperOn: root.oniEnabled && ShellSettings.get("oni.helper.on", false) === true
-    property bool oniScreenOpen: false
-    onOniEnabledChanged: if (!oniEnabled) root.oniScreenOpen = false
-    LazyLoader {
-        id: oniHelper
-        active: root.oniHelperOn
-        OniHelper {}
-    }
-    LazyLoader {
-        id: oniScreen
-        active: root.oniScreenOpen
-        OniScreen {
-            onClosed: root.oniScreenOpen = false
-        }
-    }
-    BusIpcHandler {
-        target: "oni"
-        // Super+Shift+O
-        function open(): void {
-            if (oniHelper.item) oniHelper.item.open();
-        }
-        // Alt + right click: the pill at the pointer, as Super+Shift+O
-        function point(): void {
-            if (oniHelper.item) oniHelper.item.open();
-        }
-        // one tap of right Alt; the daemon counts them
-        function tap(): void {
-            if (oniHelper.item) oniHelper.item.tap();
-        }
-        // a picture the screenshot tool cut for Oni
-        function image(path: string): void {
-            if (oniHelper.item) oniHelper.item.image(path);
-        }
-        // the same, with where the cut sat: output name, then x y w h (output-local logical px)
-        function region(path: string, output: string, x: string, y: string, w: string, h: string): void {
-            if (oniHelper.item) oniHelper.item.region(path, output, x, y, w, h);
-        }
-        function screen(): void {
-            if (!root.oniEnabled) return;
-            if (root.oniScreenOpen && oniScreen.item) {
-                oniScreen.item.close();
-                return;
-            }
-            const active = ShellState.forActive();
-            root.oniScreenOpen = true;
-            Qt.callLater(() => { if (oniScreen.item) oniScreen.item.open(active ? active.modelData : null); });
-        }
-    }
     // A store desktop starts once every screen's desktop layer has drawn.
     Subshell.Host {
         desktopPainted: root.docksMayMount
@@ -292,13 +240,6 @@ Scope {
         DictationSurface {}
     }
 
-    // What onid waits for the reader to approve, whenever the Alt+Space bar is
-    // not the one showing it. Nothing of it is built while Oni is off, and its
-    // window exists only while an approval waits.
-    LazyLoader {
-        activeAsync: root.oniEnabled
-        OniApproval {}
-    }
 
     // The administrator password card: the selected polkit contribution, else
     // Ryoku's own for every style that neither owns polkit nor hosts it

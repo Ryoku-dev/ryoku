@@ -10,19 +10,13 @@ import (
 	"time"
 )
 
-// WebExtension native-messaging host (host name "ryoku_theme"). The browser
-// launches it when the Ryoku extension connects, and it lives until the
-// browser closes stdin. It carries two features:
-//
-//   - the palette: {mode,colors} from colors.json on connect and on every
-//     change;
-//   - Oni Helper (browserhost_helper.go): settings for the extension, page
-//     events relayed to the shell daemon, and the daemon's acts sent back.
-//
-// Framing is the native-messaging standard: a 4-byte native-endian length
-// prefix, then UTF-8 JSON. See ryoku/browser.
+// WebExtension native-messaging host for the Ryoku desktop palette.
+// Frames carry a four-byte little-endian length followed by UTF-8 JSON.
 func runBrowserHost() int {
-	h := newBrowserHost(os.Stdin, os.Stdout, browserIdentify(os.Getppid(), os.Args[2:]), os.Getpid())
+	if mark := browserConnectionMark(browserIdentify(os.Getppid(), os.Args[2:])); mark != "" {
+		defer os.Remove(mark)
+	}
+	h := newBrowserHost(os.Stdin, os.Stdout)
 	return h.run()
 }
 
@@ -35,20 +29,14 @@ const (
 )
 
 type browserHost struct {
-	in      io.Reader
-	out     io.Writer
-	outMu   sync.Mutex
-	browser string
-	pid     int
-	poll    time.Duration
-
-	helper *browserHelper
+	in    io.Reader
+	out   io.Writer
+	outMu sync.Mutex
+	poll  time.Duration
 }
 
-func newBrowserHost(in io.Reader, out io.Writer, browser string, pid int) *browserHost {
-	h := &browserHost{in: in, out: out, browser: browser, pid: pid, poll: browserHostPoll}
-	h.helper = newBrowserHelper(h)
-	return h
+func newBrowserHost(in io.Reader, out io.Writer) *browserHost {
+	return &browserHost{in: in, out: out, poll: browserHostPoll}
 }
 
 // send writes one frame to the browser; frames over the browser's limit are
@@ -69,9 +57,8 @@ func (h *browserHost) send(v any) bool {
 	return err == nil
 }
 
-// readFrames hands every inbound frame to handle and returns at EOF or on a
-// malformed frame, which means the browser went away.
-func (h *browserHost) readFrames(handle func([]byte)) {
+// readFrames drains browser frames until EOF or malformed framing.
+func (h *browserHost) readFrames() {
 	var hdr [4]byte
 	for {
 		if _, err := io.ReadFull(h.in, hdr[:]); err != nil {
@@ -81,11 +68,9 @@ func (h *browserHost) readFrames(handle func([]byte)) {
 		if n == 0 || n > browserHostInMax {
 			return
 		}
-		buf := make([]byte, n)
-		if _, err := io.ReadFull(h.in, buf); err != nil {
+		if _, err := io.CopyN(io.Discard, h.in, int64(n)); err != nil {
 			return
 		}
-		handle(buf)
 	}
 }
 
@@ -93,9 +78,8 @@ func (h *browserHost) run() int {
 	done := make(chan struct{})
 	go func() {
 		defer close(done)
-		h.readFrames(h.helper.fromBrowser)
+		h.readFrames()
 	}()
-	defer h.helper.stop()
 
 	sendPalette := func() {
 		if msg := browserPalette(); msg != nil {
@@ -103,7 +87,6 @@ func (h *browserHost) run() int {
 		}
 	}
 	sendPalette()
-	h.helper.refresh()
 	var last time.Time
 	if fi, err := os.Stat(matugenColorsPath()); err == nil {
 		last = fi.ModTime()
@@ -115,7 +98,6 @@ func (h *browserHost) run() int {
 		case <-done:
 			return 0
 		case <-ticker.C:
-			h.helper.refresh()
 			fi, err := os.Stat(matugenColorsPath())
 			if err != nil {
 				continue

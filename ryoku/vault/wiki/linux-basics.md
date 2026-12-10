@@ -41,15 +41,12 @@ assume that every Ryoku installation uses systemd.
 
 ## Inspect disk space and memory
 
-When Oni is enabled, `ryoni tool system disk` reports disk information and
-`ryoni tool system memory` reports memory and swap. These are current
-readings, not a diagnosis: cache can be reclaimable and memory use alone does
-not prove pressure.
+Use `df -h /` for root filesystem capacity and `free -h` for memory and swap.
+These are current readings, not a diagnosis: cache can be reclaimable and
+memory use alone does not prove pressure.
 
-`ryoni tool system disk-usage [path]` inspects logical file sizes, using
-your home directory when no path is given. Use `--` before a path starting with
-a dash. The inspection is bounded and can return a partial result when its time
-or other limits are reached; it is not a complete filesystem accounting.
+Use `du -sh -- <path>` to measure a folder's disk usage. It can take time for
+large trees and reports allocated space, not a complete filesystem accounting.
 
 ## Where config and state live
 

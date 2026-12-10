@@ -419,8 +419,9 @@ Art is content: it may curve, glow or shade, and the chrome around it stays cut.
   `ryoku/assets/brand/logo-mark-v2.png` and `wordmark-v2.png`, drawn in QML by
   Lithic's `RyokuMark` (`docs/lithic/library/qml/Lithic/RyokuMark.qml`). The
   older brand files beside them (`logo-mark.png`, `logo-mark.svg`, `logo.svg`)
-  and the Lithic library's `BrandMark` are not the logo. Hyakki's app identity and Oni's character
-  assets belong to the native app; they are not Ryoku shell chrome.
+  and the Lithic library's `BrandMark` are not the logo. Ryoni's app identity
+  and Oni's character assets belong to the [standalone app](https://github.com/Ryoku-dev/ryoni);
+  they are not Ryoku shell chrome.
 
 ## Each surface
 

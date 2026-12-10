@@ -143,28 +143,3 @@ func TestLegendSeparatesAnUnusableChordFromAnUnboundOne(t *testing.T) {
 		t.Fatalf("workspace.reorderUp reason = %q", got)
 	}
 }
-
-// Oni System's keyboard chords reach the shell over the same ipc call the other
-// compositors use. Its mouse chord names a mouse button Umbriel's keybind table
-// cannot spell, and a wrong key name would fail config validation and take the
-// session down, so it stays unbound and says why.
-func TestOniBinds(t *testing.T) {
-	rows := legendRows(t, `{}`)
-	for _, id := range []string{"shell.oni", "shell.oniTap"} {
-		if r := rows[id]; r.Unhonored != "" || r.Disabled {
-			t.Fatalf("%s is not bound: %+v", id, r)
-		}
-	}
-	if got := rows["shell.oniMouse"].Unhonored; got != "Umbriel has no key for this chord." {
-		t.Fatalf("shell.oniMouse reason = %q", got)
-	}
-	table, _ := renderBinds(nil, nil)
-	for _, want := range []string{
-		`"Mod+Shift+O" = { action = "spawn ryoku-shell ipc call oni open"`,
-		`"Alt+Alt_R" = { action = "spawn ryoku-shell ipc call oni tap"`,
-	} {
-		if !strings.Contains(table, want) {
-			t.Fatalf("shipped table missing %q", want)
-		}
-	}
-}

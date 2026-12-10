@@ -1,4 +1,4 @@
-{ pkgs, src, oni }:
+{ pkgs, src }:
 
 let
   # polkit is a multi-output package:
@@ -43,7 +43,6 @@ pkgs.stdenv.mkDerivation {
       go build \
         -mod=vendor \
         -trimpath \
-        -ldflags "-X main.onidPath=${oni}/bin/onid" \
         -o "$TMPDIR/ryoku-shell" \
         .
     )

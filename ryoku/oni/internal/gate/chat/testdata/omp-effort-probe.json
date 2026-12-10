@@ -1,1 +1,0 @@
-{"model":"rec-model","messages":[{"role":"user","content":"What is two plus two?"}],"stream":true,"stream_options":{"include_usage":true},"store":false,"max_completion_tokens":1024,"reasoning_effort":"minimal"}

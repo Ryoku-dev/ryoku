@@ -436,16 +436,6 @@ func TestPlanOverridesValidateAndApplyComponents(t *testing.T) {
 		t.Fatalf("overrides were not applied: file manager=%s components=%v", p.fileManager, p.componentSelections())
 	}
 
-	ryoni := planOverrides{browser: "firefox", ryoni: true}
-	if err := validateEditionFlags(ryoni, edition); err != nil {
-		t.Fatal(err)
-	}
-	ryoniPlan := defaultPlanForEdition(&facts{}, edition)
-	applyPlanOverrides(ryoniPlan, ryoni)
-	if !ryoniPlan.componentOn("ryoni") {
-		t.Fatal("--ryoni did not select Ryoni")
-	}
-
 	if err := validateEditionFlags(planOverrides{
 		browser: "firefox", without: []string{"not-a-component"},
 	}, edition); err == nil {

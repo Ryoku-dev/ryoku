@@ -15,8 +15,9 @@ arrived from the gate, a clipboard, a chat app or a USB drive.
 
 **Online:** Ryoku Account provides shared sign-in, account security and purchase
 access. Existing Creator subscriptions keep their current price and paid period.
-The proposed Ryoku Ember subscription combines Creator and Oni System; it is not
-available yet. Ordinary card creation and still-image sharing remain offline.
+The proposed Ryoku Ember subscription is not available yet. Ryoni and its Oni
+system are independent of the desktop installation. Ordinary card creation
+and still-image sharing remain offline.
 The account service remains at `ai.ryoku.dev`.
 
 Share the account ID, not authorization. Account sessions and device proofs

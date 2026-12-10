@@ -1,14 +1,13 @@
-// Package browserext installs and removes Ryoku's browser extension and its
-// native-messaging host. The extension carries the desktop palette and Oni
-// Helper; the shell's `ryoku-shell browser-host` is its host.
+// Package browserext installs and removes Ryoku's browser palette extension and
+// its native-messaging host, `ryoku-shell browser-host`.
 //
 // Two layers, kept apart so each runs with only the rights it needs:
 //
 //   - the user layer (native-host manifests, the host launcher, Chromium's
 //     per-user external-extension file) runs as the person;
 //   - the system layer (Firefox-family enterprise policies, Google Chrome's
-//     external-extension file) runs as root through `ryoku-host oni-helper`,
-//     and records what it added so removal takes back exactly that.
+//     external-extension file) runs as root and records what it added so
+//     removal takes back exactly that.
 //
 // The extension files themselves are the package's, under /usr/share, so a
 // same-user process cannot swap what a browser installs.
@@ -61,7 +60,7 @@ type Browser struct {
 	// SystemExternal is a system external-extension directory (root).
 	SystemExternal string
 	// ThemePolicy marks a browser whose policy entry the theme feature keeps
-	// (Zen); the helper adds it when missing but never removes one it found.
+	// (Zen); installation adds it when missing but never removes one it found.
 	ThemePolicy bool
 }
 
@@ -175,7 +174,7 @@ func DefaultEnv() Env {
 		DataHome:   os.Getenv("XDG_DATA_HOME"),
 		RuntimeDir: os.Getenv("XDG_RUNTIME_DIR"),
 		Share:      packagedShare(),
-		Record:     "/var/lib/ryoku/oni-helper-browser.json",
+		Record:     "/var/lib/ryoku/browser.json",
 		LookPath:   exec.LookPath,
 	}
 	return e.Defaults()
@@ -208,7 +207,7 @@ func (e Env) Defaults() Env {
 		e.Share = "/usr/share/ryoku/browser"
 	}
 	if e.Record == "" {
-		e.Record = "/var/lib/ryoku/oni-helper-browser.json"
+		e.Record = "/var/lib/ryoku/browser.json"
 	}
 	if e.UnsignedDir == "" {
 		e.UnsignedDir = "/var/lib/ryoku/browser"
@@ -332,7 +331,7 @@ func (e Env) Connected(b Browser) bool {
 	if e.RuntimeDir == "" {
 		return false
 	}
-	entries, err := os.ReadDir(filepath.Join(e.RuntimeDir, "ryoku", "oni-helper", "browsers"))
+	entries, err := os.ReadDir(filepath.Join(e.RuntimeDir, "ryoku", "browser", "browsers"))
 	if err != nil {
 		return false
 	}

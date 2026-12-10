@@ -1,23 +1,9 @@
 #!/usr/bin/env bash
-# Optional user-scoped choices shared by the ISO editions: downloaded apps and
-# first-login choices.
-#
-# First-login choices (the `first-login` rows of
-# installation/installerplan/components.tsv) already ship in the desktop
-# packages. Choosing one only leaves an empty marker for the primary user at
-# ${XDG_STATE_HOME:-$HOME/.local/state}/ryoku/first-login/<id>, which
-# ryoku-session-intro acts on at the first desktop login.
+# Optional user-scoped downloaded apps shared by the ISO editions.
 
 ryoku_downloads_preflight() {
-  local ids=${RYOKU_FIRST_LOGIN:-} id
+  local ids=${RYOKU_OPTIONAL_DOWNLOADS:-} id
   local -a selected
-  if [[ -n $ids ]]; then
-    IFS=, read -r -a selected <<< "$ids"
-    for id in "${selected[@]}"; do
-      case "$id" in ryoni) ;; *) die 'Unknown first-login choice: %s' "$id" ;; esac
-    done
-  fi
-  ids=${RYOKU_OPTIONAL_DOWNLOADS:-}
   [[ -n $ids ]] || return 0
   IFS=, read -r -a selected <<< "$ids"
   for id in "${selected[@]}"; do
@@ -29,28 +15,9 @@ ryoku_downloads_preflight() {
   fi
 }
 
-# Runs once the target's home belongs to the primary user: first the
-# first-login markers, then the downloads.
+# Runs once the target's home belongs to the primary user.
 ryoku_install_downloads() {
-  ryoku_first_login_markers
   ryoku_fetch_downloads
-}
-
-# The markers are written as the user, so every directory created on the way
-# is owned by them.
-ryoku_first_login_markers() {
-  local ids=${RYOKU_FIRST_LOGIN:-} id
-  [[ -n $ids ]] || return 0
-  local -a selected
-  IFS=, read -r -a selected <<< "$ids"
-  local runner=${RYOKU_TARGET_CHROOT:-arch-chroot} user=$RYOKU_USERNAME
-  local dir="/home/$RYOKU_USERNAME/.local/state/ryoku/first-login"
-  local -a as_user=("$runner" /mnt runuser -u "$user" -- env -i PATH=/usr/local/bin:/usr/bin:/bin)
-  log 'Leaving first-login markers for %s: %s' "$user" "$ids"
-  run "${as_user[@]}" mkdir -p -- "$dir" || die 'Could not create %s for %s.' "$dir" "$user"
-  for id in "${selected[@]}"; do
-    run "${as_user[@]}" touch -- "$dir/$id" || die 'Could not leave the first-login marker %s for %s.' "$dir/$id" "$user"
-  done
 }
 
 ryoku_fetch_downloads() (

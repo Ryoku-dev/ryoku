@@ -175,8 +175,6 @@
 "Mod+Shift+W" = "spawn ryogami wallpaper random"
 "Mod+Shift+V" = "spawn ryoku-summon --app-id dev.ryoku.ryoport ryoport"
 "Mod+V" = "spawn ryoku-shell clipboard"
-"Mod+Shift+O" = { action = "spawn ryoku-shell ipc call oni open", repeat = false }
-"Alt+Alt_R" = { action = "spawn ryoku-shell ipc call oni tap", repeat = false }
 "Mod+Shift+M" = "spawn ryoku-shell visualizer-overlay"
 "Mod+Alt+M" = "spawn ryoku-shell visualizer-place"
 "Mod+grave" = { action = "spawn ryoku-shell voice", repeat = false }
@@ -187,10 +185,6 @@
 # Media
 "XF86AudioPause" = { action = "spawn ryoku-media pause", allow_when_locked = true, repeat = false }
 
-# The Oni mouse chord (ALT + mouse:273) is not bound: Umbriel 0.1.0's keybind
-# table has no mouse-button key this build can name, and a wrong key name would
-# fail config validation and take the whole session down. The legend reports it
-# as a chord Umbriel has no key for. Oni's keyboard chords are bound above.
 # Mouse drag/resize chords need pointer-modifier binds Umbriel does not expose.
 # Workspace reorder has no Umbriel equivalent.
 

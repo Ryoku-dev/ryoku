@@ -65,7 +65,7 @@ func TestGuidedWizardSelectsOptionalApps(t *testing.T) {
 	m.state, m.f, m.p, m.items, m.w, m.h = "plan", base.f, base.p, base.items, 80, 24
 	m.wizardPage = 2
 	m.wizardSelectFirst()
-	for _, name := range []string{"Ryoni", "Valen"} {
+	for _, name := range []string{"Valen"} {
 		found := false
 		for range len(m.wizardGroups()) {
 			for _, index := range m.wizardIndices() {
@@ -92,8 +92,5 @@ func TestGuidedWizardSelectsOptionalApps(t *testing.T) {
 	edition, selections := m.p.choiceEdition(), m.p.componentSelections()
 	if downloads := strings.Join(edition.SelectedDownloads(selections), ","); downloads != "valen" {
 		t.Fatalf("chosen downloads = %s", downloads)
-	}
-	if firstLogin := strings.Join(edition.SelectedFirstLogin(selections), ","); firstLogin != "ryoni" {
-		t.Fatalf("chosen first-login components = %s", firstLogin)
 	}
 }

@@ -130,12 +130,11 @@ the Gate bridge and its inspection/restricted approval keys must be configured
 separately before submissions can run, and these private-test sources do not
 authorize a public launch or live billing
 
-## Oni and agent harnesses
+## Independent applications
 
-Desktop > Oni System has two rows: the Oni switch (`oni.on`, off by default;
-off stops Oni and leaves nothing of it running) and Open Ryoni, which runs
-`ryoni app overview`. Harnesses, models, the Gate, Kura, permissions and the log
-are set up in Ryoni's Settings and its Oni place. See [oni.md](oni.md).
+[Ryoni](https://github.com/Ryoku-dev/ryoni) and its Oni system are managed
+by the standalone application, not Ryoku Settings. Install it separately
+and use its own settings and release instructions.
 
 ## How it opens
 

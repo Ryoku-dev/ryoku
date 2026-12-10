@@ -1,6 +1,0 @@
-Accept: text/event-stream
-Authorization: Bearer oni-TESTTOKENAAAAAAAAAAAAAAAAAAAAAAAA
-Content-Type: application/json
-User-Agent: omp/19.4.6
-x-session-id: 00000000-0000-4000-8000-000000000001
-
