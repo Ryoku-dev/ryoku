@@ -592,6 +592,7 @@ func TestLogin1GraphicalUserProperties(t *testing.T) {
 		want       bool
 	}{
 		{"wayland Hyprland user", properties("wayland", "user", "Hyprland"), true},
+		{"wayland Umbriel user", properties("wayland", "user", "umbriel"), true},
 		{"x11 niri early user", properties("x11", "user-early", "niri"), false},
 		{"tty user", properties("tty", "user", "Hyprland"), false},
 		{"wayland greeter", properties("wayland", "greeter", "Hyprland"), false},

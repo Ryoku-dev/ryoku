@@ -24,6 +24,7 @@ Host detection:
   repo channel
   repo set-channel <stable|testing|TAG>
   repo sync
+  repo enable <terra|universal>
 
 Services:
   svc reconcile <--system|--user> [--check]

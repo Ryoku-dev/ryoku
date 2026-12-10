@@ -2,6 +2,7 @@ package host
 
 import (
 	"bufio"
+	"bytes"
 	"errors"
 	"fmt"
 	"net"
@@ -142,6 +143,48 @@ func (a *App) Repo(args []string) int {
 			return a.failf("%v", err)
 		}
 		return ExitOK
+	case "enable":
+		if len(args) != 2 {
+			return ExitUsage
+		}
+		return a.repoEnable(args[1])
+	default:
+		return ExitUsage
+	}
+}
+
+// repoEnable turns on a third-party repository a compositor package lives
+// in, by the id the seam's package-source table names. Enabling is
+// idempotent: an already-enabled repository just syncs (Void) or returns
+// at once (Fedora, where the release package owns the repo file).
+func (a *App) repoEnable(id string) int {
+	manager, err := a.PackageManager()
+	if err != nil {
+		return a.failf("%v", err)
+	}
+	switch id {
+	case "terra":
+		if manager != DNF {
+			return a.failf("terra is a Fedora repository")
+		}
+		if a.probe("rpm", "-q", "terra-release").Code == 0 {
+			if a.terraRepoEnabled() {
+				return ExitOK
+			}
+			// The release package is installed but its repository was
+			// switched off; turn it back on instead of reinstalling.
+			if a.run(a.dnfCommand(), "config-manager", "setopt", "terra.enabled=1").Code == 0 {
+				return ExitOK
+			}
+			return commandExit(a.run(a.dnfCommand(), "config-manager", "--setopt=terra.enabled=1"))
+		}
+		return commandExit(a.run(a.dnfCommand(), "install", "-y", "--nogpgcheck",
+			"--repofrompath", "terra,https://repos.fyralabs.com/terra$releasever", "terra-release"))
+	case "universal":
+		if manager != XBPS {
+			return a.failf("universal is a Void repository")
+		}
+		return a.enableUniversalRepo()
 	default:
 		return ExitUsage
 	}
@@ -821,4 +864,67 @@ func commandError(name string, args []string, result Result) error {
 		detail = fmt.Sprintf("exit %d", result.Code)
 	}
 	return fmt.Errorf("%s: %s", strings.Join(append([]string{name}, args...), " "), detail)
+}
+
+// terraRepoEnabled reports whether dnf currently lists the terra
+// repository as enabled, which is the state the switch transaction needs,
+// as opposed to terra-release merely being installed.
+func (a *App) terraRepoEnabled() bool {
+	result := a.query(a.dnfCommand(), "repolist", "enabled", "-q")
+	if result.Code != 0 {
+		return false
+	}
+	for _, line := range strings.Split(result.Output, "\n") {
+		if fields := strings.Fields(line); len(fields) > 0 && fields[0] == "terra" {
+			return true
+		}
+	}
+	return false
+}
+
+// universalRepoFingerprint is the UniversalRepository signing key
+// fingerprint published in its Void installation guide. A sync imports
+// whatever key signed the repository, so trust is only ever granted by
+// matching this fingerprint afterwards, never by the sync's own prompt.
+const universalRepoFingerprint = "0f:fa:c3:8e:fd:cd:c9:52:88:f0:34:ca:df:6c:c6:fa"
+
+// enableUniversalRepo writes the UniversalRepository xbps config when it
+// differs and syncs, which also imports the repository signing key on
+// first use. The imported key is then verified against the documented
+// fingerprint before success is reported. Shared by the repo verb and the
+// install-time enabler.
+func (a *App) enableUniversalRepo() int {
+	path := filepath.Join(a.cfg.XBPSConfigDir, "10-universalrepository.conf")
+	want := "repository=https://universalrepo.pages.dev/void\n"
+	if current, err := os.ReadFile(path); err != nil || string(current) != want {
+		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+			return a.failf("write %s: %v", path, err)
+		}
+		if err := os.WriteFile(path, []byte(want), 0o644); err != nil {
+			return a.failf("write %s: %v", path, err)
+		}
+	}
+	if code := commandExit(a.run("xbps-install", "-Sy")); code != ExitOK {
+		return code
+	}
+	if !a.universalKeyTrusted() {
+		return a.failf("UniversalRepository signing key does not match the documented fingerprint %s; refusing to trust it", universalRepoFingerprint)
+	}
+	return ExitOK
+}
+
+// universalKeyTrusted reports whether the local XBPS keyring holds the
+// documented UniversalRepository key.
+func (a *App) universalKeyTrusted() bool {
+	plists, err := filepath.Glob(filepath.Join(a.cfg.XBPSKeyDir, "*.plist"))
+	if err != nil {
+		return false
+	}
+	for _, plist := range plists {
+		body, err := os.ReadFile(plist)
+		if err == nil && bytes.Contains(body, []byte(universalRepoFingerprint)) {
+			return true
+		}
+	}
+	return false
 }

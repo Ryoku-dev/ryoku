@@ -154,6 +154,7 @@ type Config struct {
 	PacmanLog            string
 	XBPSConfigDir        string
 	XBPSShippedConfig    string
+	XBPSKeyDir           string
 	SnapperRootConfig    string
 	ProcCmdline          string
 	PAMDir               string
@@ -254,6 +255,9 @@ func New(cfg Config) *App {
 	}
 	if cfg.XBPSConfigDir == "" {
 		cfg.XBPSConfigDir = "/etc/xbps.d"
+	}
+	if cfg.XBPSKeyDir == "" {
+		cfg.XBPSKeyDir = "/var/db/xbps/keys"
 	}
 	if cfg.XBPSShippedConfig == "" {
 		cfg.XBPSShippedConfig = "/usr/share/xbps.d/20-ryoku.conf"

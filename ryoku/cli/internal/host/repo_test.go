@@ -674,3 +674,153 @@ func TestDNFInstalledSetUsesTransactionMetadataCache(t *testing.T) {
 		t.Fatalf("repository decision used %q, want the root DNF cache used by the transaction", got)
 	}
 }
+
+func TestRepoEnableTerraInstallsReleasePackage(t *testing.T) {
+	runner := &fakeRunner{paths: map[string]bool{"dnf5": true}, answer: func(command Command) Result {
+		if command.Name == "rpm" {
+			return Result{Code: 1}
+		}
+		return Result{}
+	}}
+	app, _, _ := testApp(runner, map[string]string{"RYOKU_HOST_PKGMGR": "dnf"})
+	if code := app.Repo([]string{"enable", "terra"}); code != ExitOK {
+		t.Fatalf("enable terra = %d, want %d", code, ExitOK)
+	}
+	joined := []string{}
+	for _, c := range runner.commands {
+		joined = append(joined, argv(c))
+	}
+	want := "dnf5 install -y --nogpgcheck --repofrompath terra,https://repos.fyralabs.com/terra$releasever terra-release"
+	found := false
+	for _, line := range joined {
+		if line == want {
+			found = true
+		}
+	}
+	if !found {
+		t.Fatalf("commands = %v, want %q among them", joined, want)
+	}
+}
+
+func TestRepoEnableTerraAlreadyEnabled(t *testing.T) {
+	runner := &fakeRunner{answer: func(command Command) Result { return Result{} }}
+	app, _, _ := testApp(runner, map[string]string{"RYOKU_HOST_PKGMGR": "dnf"})
+	if code := app.Repo([]string{"enable", "terra"}); code != ExitOK {
+		t.Fatalf("enable terra (installed) = %d, want %d", code, ExitOK)
+	}
+	for _, c := range runner.commands {
+		if strings.Contains(argv(c), "install") {
+			t.Fatalf("already-enabled terra ran %q", argv(c))
+		}
+	}
+}
+
+func TestRepoEnableUniversalWritesConfAndSyncs(t *testing.T) {
+	dir := t.TempDir()
+	runner := &fakeRunner{}
+	app, _, _ := testApp(runner, map[string]string{"RYOKU_HOST_PKGMGR": "xbps"})
+	app.cfg.XBPSConfigDir = dir
+	app.cfg.XBPSKeyDir = dir
+	if err := os.WriteFile(filepath.Join(dir, "universal.plist"), []byte("fingerprint "+universalRepoFingerprint), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if code := app.Repo([]string{"enable", "universal"}); code != ExitOK {
+		t.Fatalf("enable universal = %d, want %d", code, ExitOK)
+	}
+	body, err := os.ReadFile(filepath.Join(dir, "10-universalrepository.conf"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(body) != "repository=https://universalrepo.pages.dev/void\n" {
+		t.Fatalf("conf = %q", body)
+	}
+	found := false
+	for _, c := range runner.commands {
+		if argv(c) == "xbps-install -Sy" {
+			found = true
+		}
+	}
+	if !found {
+		t.Fatalf("sync not run: %v", runner.commands)
+	}
+	if code := app.Repo([]string{"enable", "terra"}); code == ExitOK {
+		t.Fatal("terra on an XBPS host was accepted")
+	}
+	if code := app.Repo([]string{"enable", "nope"}); code != ExitUsage {
+		t.Fatalf("unknown repo = %d, want %d", code, ExitUsage)
+	}
+}
+
+func TestRepoEnableTerraInstalledButDisabled(t *testing.T) {
+	runner := &fakeRunner{paths: map[string]bool{"dnf5": true}, answer: func(command Command) Result {
+		switch command.Name {
+		case "rpm":
+			return Result{}
+		case "dnf5":
+			if len(command.Args) > 0 && command.Args[0] == "repolist" {
+				return Result{Output: "fedora\nupdates\n"}
+			}
+			return Result{}
+		}
+		return Result{}
+	}}
+	app, _, _ := testApp(runner, map[string]string{"RYOKU_HOST_PKGMGR": "dnf"})
+	if code := app.Repo([]string{"enable", "terra"}); code != ExitOK {
+		t.Fatalf("enable terra (disabled) = %d, want %d", code, ExitOK)
+	}
+	found := false
+	for _, c := range runner.commands {
+		if argv(c) == "dnf5 config-manager setopt terra.enabled=1" {
+			found = true
+		}
+		if strings.Contains(argv(c), "install") && strings.Contains(argv(c), "terra-release") {
+			t.Fatalf("disabled-but-installed terra reinstalled instead of enabling: %q", argv(c))
+		}
+	}
+	if !found {
+		t.Fatalf("setopt not run: %v", runner.commands)
+	}
+}
+
+func TestRepoEnableUniversalCreatesMissingDir(t *testing.T) {
+	dir := filepath.Join(t.TempDir(), "absent", "xbps.d")
+	keys := filepath.Join(t.TempDir(), "keys")
+	if err := os.MkdirAll(keys, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(keys, "universal.plist"), []byte("fingerprint "+universalRepoFingerprint), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	runner := &fakeRunner{}
+	app, _, _ := testApp(runner, map[string]string{"RYOKU_HOST_PKGMGR": "xbps"})
+	app.cfg.XBPSConfigDir = dir
+	app.cfg.XBPSKeyDir = keys
+	if code := app.Repo([]string{"enable", "universal"}); code != ExitOK {
+		t.Fatalf("enable universal (no dir) = %d, want %d", code, ExitOK)
+	}
+	body, err := os.ReadFile(filepath.Join(dir, "10-universalrepository.conf"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(body) != "repository=https://universalrepo.pages.dev/void\n" {
+		t.Fatalf("conf = %q", body)
+	}
+}
+
+func TestRepoEnableUniversalRejectsWrongKey(t *testing.T) {
+	dir := t.TempDir()
+	keys := filepath.Join(dir, "keys")
+	if err := os.MkdirAll(keys, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(keys, "universal.plist"), []byte("fingerprint 00:11:22:33:44:55:66:77:88:99:aa:bb:cc:dd:ee:ff"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	runner := &fakeRunner{}
+	app, _, _ := testApp(runner, map[string]string{"RYOKU_HOST_PKGMGR": "xbps"})
+	app.cfg.XBPSConfigDir = filepath.Join(dir, "xbps.d")
+	app.cfg.XBPSKeyDir = keys
+	if code := app.Repo([]string{"enable", "universal"}); code == ExitOK {
+		t.Fatal("a mismatched signing key was trusted")
+	}
+}
