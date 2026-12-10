@@ -6,8 +6,8 @@ that reach the compositor. Each phase states the change and what done means.
 A phase closes with a working live session and a passing gate, not with a file
 that merely parses.
 
-Base: `0e2466da9` (hyperion, v1.1.1). Compositor: Umbriel 0.1.0
-(`fd0a6e9a2335`).
+Base: `0e2466da9` (hyperion, v1.1.1). Compositor: Umbriel 1.0.0
+(`7bf60c5823f2`), pinned in all three packaging lanes.
 
 ## Where we stand
 
@@ -16,21 +16,29 @@ and native overview. The provider speaks Umbriel's JSON-lines IPC, the config
 tree follows the same shipped and seeded split as niri, and niri's keybind
 table is the reference for the scrolling layout.
 
-The provider is hidden until it has a published package: `wm.Providers()`
-leaves Umbriel out unless `RYOKU_WM_EXPERIMENTAL=1` is set, so the installers,
-doctor, materialize, the updater and the Hub's compositor switch never offer
-or repair it. A live Umbriel session is still detected from `UMBRIEL_SOCKET`.
+The provider is offered everywhere the others are. The compositor and its
+portal are not Ryoku builds in any lane: Arch and CachyOS take them from
+[extra], Fedora from Terra's nightly repository, and Void from the
+third-party UniversalRepository, each enabled by the installer and by
+`ryoku wm use` through `ryoku-host repo enable`. The seam's package-source
+table names the source per distribution, and the Hub switch sheet and the
+CLI preview say plainly that the compositor is not maintained by Ryoku. A live Umbriel session is still detected from `UMBRIEL_SOCKET`.
 
-Claimed capabilities: workspaces, focus history, window geometry, window
-float, output power, monitor config, session exit, native overview, overview
-state, touchpad toggle. Adaptive sync is deliberately not claimed: Umbriel
-reports `adaptive_sync: null` for every output here, so the row is hidden
-rather than offered as a control that does nothing.
+Claimed capabilities: workspaces, window geometry, window float and
+workspace map, workspace move-to-output, window and layer rules, animations,
+palette border, cursor set, tiled layout, output power, monitor config, output
+HDR, session exit, native overview, overview state, touchpad toggle, night
+light. Adaptive sync is deliberately not claimed: Umbriel reports
+`adaptive_sync: null` for every output here, so the row is hidden rather than
+offered as a control that does nothing (the writer still honours a stored VRR
+choice). `windowPlace` is not claimed either: Umbriel has no action that sets
+a floating window's rectangle by id, and `windowFloat` alone no longer
+promises one.
 
 Implemented:
 
-- provider verbs for caps, state, watch, act, apply, outputs, binds, defaults,
-  session, schema and environment
+- provider verbs for caps, state, watch, act, serve, apply, outputs, binds,
+  defaults, session, schema and environment
 - every official bind legend row in the config payload, following the niri
   scrolling layout on Ryoku; a chord-by-chord audit against
   the legend fixed the pin, display-cycle and wheel-workspace bindings
@@ -74,7 +82,12 @@ and the chord audit found no conflicts. The rebind writer is done: the provider 
 shipped bind template, and `apply` renders every effective chord into
 `rebinds.toml`, which is the only keybind table Umbriel reads. Rebinds, disabled
 chords and workspace families reach the compositor; a rebind onto an occupied
-chord is reported unhonoured instead of binding the key twice.
+chord is reported unhonoured instead of binding the key twice. Resolution
+now matches niri's priority model (custom over rebound over static), so a
+permutation of rebinds and a rebind onto a switched-off chord land instead of
+being reported as collisions, and custom `desktop.keybinds` render into the
+table and the legend. The generated table uses Umbriel 1.0.0's space-form
+actions and validates with zero diagnostics against the installed binary.
 
 ## Phase 2: compositor settings and capabilities
 
@@ -89,11 +102,29 @@ setting off with a reason instead of showing a control that does nothing.
 - `umbriel config validate` passes after every apply
 - the capability list matches what the provider actually writes
 
-**Where it is:** display arrangement, native overview, touchpad toggle and the
-Mouse, Touchpad and Pointer rows are done. The refresh rate is converted from
-Umbriel's millihertz to hertz with the fraction preserved. Values the config
-cannot express are dropped and reported unhonoured, so the generated files
-validate after every apply.
+**Where it is:** display arrangement (including HDR, SDR white and VRR
+fields), native overview, touchpad toggle and the Mouse, Touchpad and Pointer
+rows are done. The refresh rate is converted from Umbriel's millihertz to
+hertz with the fraction preserved. Values the config cannot express are
+dropped and reported unhonoured, so the generated files validate after every
+apply.
+
+The full parity pass then mapped every neutral key the other providers
+consume where Umbriel has an equivalent: blur, borders (including the live
+palette act), corners, shadows, dimming, fullscreen opacity, gaps, the layout
+choice, window style, wobble, opacity rules, window rules, app overrides
+(with shadow, which niri cannot write), layer rules, cursor theme and size,
+gestures, environment, default apps and autostart. Hyprland-only keys with no
+Umbriel equivalent (snap, glow, xray blur, resize corner) are reported with a
+reason and left unmodelled, so their rows stay hidden as on niri. Exclusive
+rows cover layout (struts, per-layout options, stacking drop zones), the
+per-kind animation tables, input extras (tablet, touch, hover focus, drag
+behaviour), overview, hot corners, effects selectors, general and screencast
+options; every schema row is checked against the defaults tree and a writer
+in tests. Known remaining gaps: the `tameMaximizeOnOpen` watch tamer,
+per-workspace layout declarations and scratchpad declarations (both need a
+list editor), effect preset/pool definitions (selectors only), and the
+appearance keys listed above.
 
 ## Phase 3: packaging and delivery
 
@@ -110,12 +141,21 @@ doctor so an installed machine receives it and a switch can be undone.
 - the compositor choice appears in the installer and in the switch flow
 - `ryoku-dev-verify-wm-isolation` and `ryoku-dev-verify-delivery` pass
 
-**Where it is:** the portal conf and session drop-ins exist. The package recipe
-is not in `release/packages/` yet: the publish builds every recipe there, and
-`umbriel` and `xdg-desktop-portal-umbriel` are in no repository, so it would
-fail the release. Registration across installers and distribution payloads
-remains, and `ryoku materialize` has no Umbriel branch, so a fresh install
-would not lay down the config tree before the compositor starts.
+**Where it is:** the portal conf and session drop-ins exist, and so does the
+package recipe. Delivery no longer depends on the provider being offered:
+`wm.AllProviders()` lists every provider the seam knows, so `ryoku materialize`
+seeds Umbriel's four machine files once and renders `settings.toml` and
+`rebinds.toml` for any laid-down tree whose provider binary is installed.
+Without that, a hand-installed `ryoku-desktop-umbriel` shipped a `config.toml`
+whose two required generated includes were never written, and Umbriel refuses to
+start on a missing include.
+
+Registration is complete: the installers and the Hub switch offer Umbriel,
+the variant packages pull the compositor from the repositories listed
+above, and doctor repairs it like the other variants. The Ryoku-built
+compositor packages (Arch PKGBUILDs, Fedora RPMs, Void templates) are gone;
+the Void ISO fetches the UniversalRepository binaries into its offline
+repository at build time instead.
 
 ## Phase 4: validation and release
 
@@ -144,6 +184,11 @@ journal before committing.
 | Keybind chords disagreed with the legend | fixed, chord audit clean |
 | Rebind collisions broke the generated keybind table | fixed, regression tests added |
 | Shipped rebinds.toml seed could never be laid | fixed, now generated like niri |
+| Generated keybind actions ignored by Umbriel 1.0.0 (colon dialect) | fixed, template converted and rendered tree validates clean |
+| Permutation rebinds and rebinds onto switched-off chords reported as collisions | fixed, niri-parity claim resolution, regression tests |
+| Deploy never laid the Umbriel tree, session ran built-in defaults | fixed, wm config query covers all providers |
+| follows_mouse written as a boolean | fixed to the off/sloppy enum |
+| Hub hid every modelled row on Umbriel (picker, gaps) | fixed, daemon canvasses all known providers for dead keys; offers stay gated |
 | Hub/Settings sometimes opens slowly | reported repeatedly, not yet measured |
 | `RYOKU_WM=niri` returns after a compositor switch and breaks the desktop | fixed and verified live after a switch |
 
@@ -193,6 +238,20 @@ Done on the live Umbriel session, not just by parsing files:
   drop-ins, and was verified through a logout to niri and back
 - the Keyboard page renders all layout and typing rows from the live store;
   `umbriel keyboard-layouts` lists both layouts and `keyboard-layout-next`
+- a full apply from a long-lived niri-era store (10 rebinds, disabled chords
+  and a custom bind) validates with zero diagnostics on Umbriel 1.0.0, and
+  the nested smoke passes rendered validation, caps/state, an act
+  round-trip and a virtual-output round-trip on a private instance
+- after the parity pass, the same store and a fresh defaults-seeded store
+  both validate with zero diagnostics; the fresh store reports nothing
+  unhonoured, and the long-lived store reports only Hyprland-only keys with
+  reasons; schema rows, defaults leaves and writers are cross-checked
+- layout switching measured live on a nested instance: the generated
+  Super+Shift+L cycle bind and the neutral `workspace.layout` act (the bar's
+  layout menu) both set the active workspace's layout, state reports the
+  effective layout back, and a non-active workspace or monocle is refused
+  with a reason; `perWorkspaceLayout` stays unclaimed as on niri, because
+  Umbriel's set-layout action carries no workspace selector
 
 Still to check before a PR: the packaging and delivery registrations in Phase 3.
 The compositor-switch fix is a separate change from the port.
