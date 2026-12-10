@@ -3,6 +3,15 @@
 ## Unreleased
 
 ### Added
+- A `Fortnite (EAC)` Limine menu entry on CachyOS (and Arch with the CachyOS
+  EAC packages). It chainloads the CachyOS-signed systemd-boot so Easy
+  Anti-Cheat v2 accepts the boot chain, and the post.d hook restores the EAC
+  kernel copy that the UKI rebuild removes. No boot options change on normal
+  entries; `ryoku-eac-entry disable` removes the menu entry persistently
+  (`enable` brings it back). The EAC systemd-boot's default entry is pinned
+  to the EAC kernel and the copied boot files carry a hash manifest so ESP
+  drift is reported on sync.
+
 - The Plymouth splash now shows on Fedora. `ryoku-desktop` there shipped the
   theme but not the `script` and `label` plugins it draws with, and nothing made
   it the default, so Fedora booted with its text splash. The RPM now requires

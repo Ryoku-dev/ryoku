@@ -55,6 +55,7 @@ on:
       - 'installation/iso/airootfs/usr/local/bin/ryoku-installer-session'
       - 'tests/limine-bootloader.sh'
       - 'tests/limine-windows.sh'
+      - 'tests/limine-eac.sh'
       - 'tests/install-chainload-vm.sh'
       - 'tests/install-disk-teardown.sh'
       - 'tests/install-dns.sh'
@@ -109,6 +110,7 @@ on:
       - 'installation/iso/airootfs/usr/local/bin/ryoku-installer-session'
       - 'tests/limine-bootloader.sh'
       - 'tests/limine-windows.sh'
+      - 'tests/limine-eac.sh'
       - 'tests/install-chainload-vm.sh'
       - 'tests/install-disk-teardown.sh'
       - 'tests/install-dns.sh'
@@ -206,6 +208,10 @@ jobs:
       - name: Windows chainload entry (ryoku-windows-entry)
         shell: bash
         run: bash tests/limine-windows.sh
+
+      - name: EAC menu entry (ryoku-eac-entry)
+        shell: bash
+        run: bash tests/limine-eac.sh
 
       - name: Disk teardown before the pre-wipe
         shell: bash

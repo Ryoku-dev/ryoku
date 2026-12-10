@@ -153,7 +153,7 @@ gate "package lists" packages_gate
 gate "ISO variant staging" suite_gate iso-variant-stage cachyos-repo-placement
 gate "offline install path" suite_gate install-offline install-hooks offline-repo-integrity \
   install-noninteractive
-gate "boot menu" suite_gate limine-bootloader limine-windows
+gate "boot menu" suite_gate limine-bootloader limine-windows limine-eac
 gate "installer contract" suite_gate install-dryrun-matrix install-preflight \
   install-chroot-safety install-partition-whole install-largest-free \
   install-disk-teardown install-dns install-mirrors install-clock-skew \
