@@ -1478,6 +1478,21 @@ func stepVoidRepo(e *engine) error {
 		`mv -f /var/lib/ryoku/channel-intent.new /var/lib/ryoku/channel-intent`); err != nil {
 		return err
 	}
+	// Umbriel comes from the UniversalRepository third-party repository;
+	// enable it alongside Ryoku's own so the package transaction can
+	// resolve it and updates keep flowing after install.
+	if e.p.compositor == wm.ProviderUmbriel {
+		universalConf := filepath.Join(filepath.Dir(voidRepoConfig), "10-universalrepository.conf")
+		if err := e.sudo("mkdir", "-p", filepath.Dir(universalConf)); err != nil {
+			return err
+		}
+		if err := e.sudoWrite(universalConf, "repository=https://universalrepo.pages.dev/void\n"); err != nil {
+			return err
+		}
+		if err := e.sudo("chmod", "644", universalConf); err != nil {
+			return err
+		}
+	}
 	if writeOverride {
 		return e.sudo("xbps-install", "-S")
 	}
@@ -1732,6 +1747,16 @@ func stepFedoraRepo(e *engine) error {
 			}
 		}
 	}
+	// Umbriel's compositor and portal come from Terra's nightly repository,
+	// which Ryoku does not maintain; its release package owns the repo file
+	// and signing key.
+	if e.p.compositor == wm.ProviderUmbriel {
+		if e.dry {
+			e.say(i18n.T("DRYRUN: would enable the Terra repository for Umbriel"))
+		} else if err := e.enableTerraRepo(); err != nil {
+			return err
+		}
+	}
 	if err := e.sudoSh(`umask 022 && mkdir -p /var/lib/ryoku && ` +
 		`printf '%s\n' '` + channel + `' > /var/lib/ryoku/channel-intent.new && ` +
 		`mv -f /var/lib/ryoku/channel-intent.new /var/lib/ryoku/channel-intent`); err != nil {
@@ -1742,6 +1767,46 @@ func stepFedoraRepo(e *engine) error {
 		return err
 	}
 	return verifyFedoraRepoReadable(e)
+}
+
+// enableTerraRepo installs terra-release when absent, or turns the
+// repository back on when the package is present but disabled, mirroring
+// `ryoku-host repo enable terra` so a resumed install converges the same
+// way a compositor switch does.
+func (e *engine) enableTerraRepo() error {
+	dnf := e.d().installCmd[0]
+	if e.sudo("rpm", "-q", "terra-release") == nil {
+		if terraRepoEnabled(e, dnf) {
+			return nil
+		}
+		if err := e.sudo(dnf, "config-manager", "setopt", "terra.enabled=1"); err == nil {
+			return nil
+		}
+		if err := e.sudo(dnf, "config-manager", "--setopt=terra.enabled=1"); err != nil {
+			return fmt.Errorf(i18n.T("enable Terra repository: %w"), err)
+		}
+		return nil
+	}
+	if err := e.sudo(dnf, "install", "-y", "--nogpgcheck",
+		"--repofrompath", "terra,https://repos.fyralabs.com/terra$releasever", "terra-release"); err != nil {
+		return fmt.Errorf(i18n.T("enable Terra repository: %w"), err)
+	}
+	return nil
+}
+
+func terraRepoEnabled(e *engine, dnf string) bool {
+	sudoArgs := append([]string{"-n"}, sudoArgv([]string{dnf, "repolist", "enabled", "-q"}, false)...)
+	e.say("$ " + shellJoin("sudo", sudoArgs))
+	out, err := exec.Command("sudo", sudoArgs...).CombinedOutput()
+	if err != nil {
+		return false
+	}
+	for _, line := range strings.Split(string(out), "\n") {
+		if fields := strings.Fields(line); len(fields) > 0 && fields[0] == "terra" {
+			return true
+		}
+	}
+	return false
 }
 
 func stepRepo(e *engine) error {
