@@ -6,6 +6,12 @@
 #
 # No-op unless the EAC kernel and its signed systemd-boot are installed. The
 # post.d hook re-syncs the fenced entry after every menu regeneration.
+#
+# The signed systemd-boot on this ESP serves only the EAC entry (normal Ryoku
+# boots go through Limine UKIs), so its loader.conf default is pinned to the
+# EAC entry and the copied boot files carry a hash manifest; see
+# ensure_loader_conf and record_manifest. `disable` persists an opt-out that
+# sync honours until `enable` runs.
 
 set -euo pipefail
 
@@ -14,6 +20,15 @@ BEGIN='# >>> ryoku-eac-entry (managed) >>>'
 END='# <<< ryoku-eac-entry (managed) <<<'
 BOOTLOADER='/EFI/cachyos-eac/systemd-bootx64.efi'
 CA=/usr/share/cachyos-eac/cachyos-eac-ca.crt
+DISABLED_FILE=${RYOKU_EAC_DISABLED_FILE:-/etc/ryoku/eac-entry.disabled}
+CMDLINE_FILE=${RYOKU_EAC_CMDLINE_FILE:-/proc/cmdline}
+CPUINFO_FILE=${RYOKU_EAC_CPUINFO_FILE:-/proc/cpuinfo}
+MODULES_DIR=${RYOKU_EAC_MODULES_DIR:-/usr/lib/modules}
+MANIFEST_NAME='.ryoku-eac-manifest'
+
+is_disabled() {
+  [[ -f $DISABLED_FILE ]]
+}
 
 # ESP-relative paths below are resolved against this, never against / blindly.
 esp_path() {
@@ -58,6 +73,7 @@ conf_path() {
 
 enabled() {
   local esp ca=${RYOKU_EAC_CA:-$CA}
+  is_disabled && return 1
   if [[ ${RYOKU_EAC_PKG:-0} != 1 ]]; then
     command -v pacman >/dev/null 2>&1 || return 1
     pacman -Qq linux-cachyos-eac >/dev/null 2>&1 || return 1
@@ -114,20 +130,99 @@ sync_conf() {
   rm -f "$tmp"
 }
 
+hash_tool() {
+  command -v b2sum >/dev/null 2>&1 && echo b2sum && return 0
+  command -v sha256sum >/dev/null 2>&1 && echo sha256sum && return 0
+  return 1
+}
+
+# The copied kernel, initramfs and loader entry are not signature-checked by
+# anything (systemd-boot verifies only the kernel image, and only against the
+# ESP copy). Record their hashes on the ESP so a later sync can report drift
+# instead of trusting whatever is found there silently.
+record_manifest() {
+  local esp=$1 mid=$2 dest=$3 tmp tool
+  tool=$(hash_tool) || return 0
+  tmp=$(mktemp "$dest/.manifest.XXXXXX") || return 0
+  (cd "$esp" && "$tool" "$mid/linux-cachyos-eac/vmlinuz" \
+      "$mid/linux-cachyos-eac/initramfs" \
+      "loader/entries/cachyos-eac.conf") >"$tmp" 2>/dev/null || true
+  mv "$tmp" "$dest/$MANIFEST_NAME"
+}
+
+verify_manifest() {
+  local esp=$1 mid=$2 dest=$3 tool
+  [[ -f $dest/$MANIFEST_NAME ]] || return 0
+  tool=$(hash_tool) || return 0
+  if ! (cd "$esp" && "$tool" --check --quiet \
+        "$mid/linux-cachyos-eac/$MANIFEST_NAME") >/dev/null 2>&1; then
+    printf 'ryoku-eac-entry: warning: EAC boot files on the ESP differ from the recorded manifest in %s; restoring them from the installed kernel\n' \
+      "$dest/$MANIFEST_NAME" >&2
+  fi
+}
+
+# Picking Fortnite (EAC) in Limine chainloads this systemd-boot with timeout 0
+# semantics only if its default already is the EAC entry; a pre-existing
+# loader.conf pointing elsewhere would boot the wrong kernel. This
+# systemd-boot instance serves nothing else (normal Ryoku entries never go
+# through it, and upstream eac-setup pins the same default), so pin it here
+# and keep every other loader.conf line untouched.
+ensure_loader_conf() {
+  local loader=$1 entry=$2 tmp old
+  [[ -f $entry ]] || return 0
+  if [[ ! -f $loader ]]; then
+    printf 'default cachyos-eac.conf\ntimeout 0\n' | install -Dm644 /dev/stdin "$loader"
+    return 0
+  fi
+  old=$(sed -n 's/^default[[:space:]]\+\([^[:space:]]*\).*/\1/p' "$loader" | head -n 1)
+  [[ $old == cachyos-eac.conf ]] && return 0
+  tmp=$(mktemp) || return 0
+  awk '{ if ($1 == "default" && !done) { print "default cachyos-eac.conf"; done = 1 } else print }
+       END { if (!done) print "default cachyos-eac.conf" }' "$loader" >"$tmp"
+  chmod --reference="$loader" "$tmp" 2>/dev/null || true
+  mv "$tmp" "$loader"
+  printf 'ryoku-eac-entry: systemd-boot default set to cachyos-eac.conf (was: %s); this systemd-boot only serves the EAC entry\n' \
+    "${old:-none}" >&2
+}
+
 # limine-mkinitcpio deletes /boot/<machine-id>/linux-cachyos-eac on rebuild.
 eac_options() {
-  local opt key
+  local opt key user_lsm="" lsm_value req got
   local -a keys=(BOOT_IMAGE initrd lockdown lsm iommu.passthrough intel_iommu module.sig_enforce sysctl.kernel.kexec_load_disabled)
-  local -a opts=()
-  for opt in $(< /proc/cmdline); do
+  local -a opts=() required=(landlock lockdown yama integrity bpf) merged=()
+  for opt in $(< "$CMDLINE_FILE"); do
+    if [[ $opt == lsm=* ]]; then
+      user_lsm=${opt#lsm=}
+      continue
+    fi
     for key in "${keys[@]}"; do
       [[ $opt == "$key"=* ]] && continue 2
     done
     opts+=("$opt")
   done
+  # Keep a user-selected LSM stack (AppArmor/SELinux) and add the LSMs EAC
+  # needs. Warn: the result then differs from CachyOS's fixed list, and the
+  # user should know their choice was merged rather than replaced.
+  if [[ -n $user_lsm ]]; then
+    IFS=',' read -ra merged <<<"$user_lsm"
+    for req in "${required[@]}"; do
+      got=0
+      for opt in "${merged[@]}"; do
+        [[ $opt == "$req" ]] && got=1
+      done
+      [[ $got == 1 ]] || merged+=("$req")
+    done
+    lsm_value=$(IFS=','; printf '%s' "${merged[*]}")
+    if [[ $lsm_value != landlock,lockdown,yama,integrity,bpf ]]; then
+      printf 'ryoku-eac-entry: warning: your kernel command line selects lsm=%s; the EAC entry uses lsm=%s\n' \
+        "$user_lsm" "$lsm_value" >&2
+    fi
+  else
+    lsm_value='landlock,lockdown,yama,integrity,bpf'
+  fi
   printf '%s ' "${opts[@]}"
-  printf 'lockdown=integrity lsm=landlock,lockdown,yama,integrity,bpf iommu.passthrough=0 module.sig_enforce=1 sysctl.kernel.kexec_load_disabled=1'
-  if grep -qm1 '^vendor_id.*GenuineIntel' /proc/cpuinfo; then
+  printf 'lockdown=integrity lsm=%s iommu.passthrough=0 module.sig_enforce=1 sysctl.kernel.kexec_load_disabled=1' "$lsm_value"
+  if grep -qm1 '^vendor_id.*GenuineIntel' "$CPUINFO_FILE" 2>/dev/null; then
     printf ' intel_iommu=on'
   fi
   printf '\n'
@@ -138,7 +233,8 @@ ensure_files() {
   mid=$(cat /etc/machine-id 2>/dev/null) || return 0
   dest="$esp/$mid/linux-cachyos-eac"
   uki="$esp/EFI/Linux/ryoku_linux-cachyos-eac.efi"
-  for kdir in /usr/lib/modules/*-cachyos-eac; do
+  verify_manifest "$esp" "$mid" "$dest"
+  for kdir in "$MODULES_DIR"/*-cachyos-eac; do
     [[ -f $kdir/vmlinuz ]] || continue
     install -Dm644 "$kdir/vmlinuz" "$dest/vmlinuz"
     break
@@ -153,14 +249,27 @@ ensure_files() {
     rm -f "$tmp"
   fi
   entry="$esp/loader/entries/cachyos-eac.conf"
-  if [[ ! -f $entry && -f $dest/vmlinuz && -f $dest/initramfs ]]; then
+  if [[ -f $dest/vmlinuz && -f $dest/initramfs ]]; then
+    # Always rewrite the entry: a hand-edited (or tampered) one must not
+    # survive a sync just because it already exists.
+    install -d "$(dirname "$entry")"
+    tmp=$(mktemp "$dest/.entry.XXXXXX") || return 0
     printf 'title   CachyOS (EAC)\nlinux   /%s/linux-cachyos-eac/vmlinuz\ninitrd  /%s/linux-cachyos-eac/initramfs\noptions %s\n' \
-      "$mid" "$mid" "$(eac_options)" | install -Dm644 /dev/stdin "$entry"
+      "$mid" "$mid" "$(eac_options)" >"$tmp"
+    chmod 644 "$tmp"
+    mv "$tmp" "$entry"
+    record_manifest "$esp" "$mid" "$dest" "$entry"
   fi
-  local loader="$esp/loader/loader.conf"
-  if [[ ! -f $loader && -f $entry ]]; then
-    printf 'default cachyos-eac.conf\ntimeout 0\n' | install -Dm644 /dev/stdin "$loader"
-  fi
+  ensure_loader_conf "$esp/loader/loader.conf" "$entry"
+}
+
+do_sync() {
+  local esp conf
+  enabled || return 0
+  esp=$(esp_path) || return 0
+  ensure_files "$esp"
+  conf=$(conf_path) || return 0
+  sync_conf "$conf"
 }
 
 case ${1:-sync} in
@@ -171,24 +280,40 @@ case ${1:-sync} in
       if [[ ${RYOKU_EAC_FORCE:-0} == 1 ]]; then
         sync_conf "$2"
       fi
-    else
-      enabled || exit 0
-      esp=$(esp_path) || exit 0
-      ensure_files "$esp"
+    elif is_disabled; then
+      # A previous `disable` opted out; drop the entry if it is still there
+      # and do not let the post.d hook bring it back on the next rebuild.
       conf=$(conf_path) || exit 0
-      sync_conf "$conf"
+      tmp=$(mktemp) || exit 0
+      strip_managed "$conf" >"$tmp"
+      if ! cmp -s "$tmp" "$conf"; then
+        write_conf "$conf" "$tmp"
+      fi
+      rm -f "$tmp"
+    else
+      do_sync
     fi
     ;;
+  enable)
+    rm -f "$DISABLED_FILE"
+    do_sync
+    ;;
   disable)
+    # Persist the opt-out first: sync (and the post.d hook) must honour it
+    # across menu rebuilds and kernel updates until `enable` runs.
+    if ! mkdir -p "$(dirname "$DISABLED_FILE")" 2>/dev/null || ! : >"$DISABLED_FILE" 2>/dev/null; then
+      printf 'ryoku-eac-entry: warning: could not write the disable marker %s; the entry may return on the next rebuild\n' \
+        "$DISABLED_FILE" >&2
+    fi
     conf=${2:-$(conf_path || true)}
-    [[ -n $conf ]] || exit 0
+    [[ -n $conf && -f $conf ]] || exit 0
     tmp=$(mktemp) || exit 0
     strip_managed "$conf" >"$tmp"
     write_conf "$conf" "$tmp"
     rm -f "$tmp"
     ;;
   *)
-    printf 'usage: ryoku-eac-entry [emit|sync [conf]|disable [conf]]\n' >&2
+    printf 'usage: ryoku-eac-entry [emit|sync [conf]|enable|disable [conf]]\n' >&2
     exit 2
     ;;
 esac
