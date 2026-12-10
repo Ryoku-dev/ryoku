@@ -15,9 +15,10 @@ local ok, rebinds = pcall(require, "rebinds")
 if not ok or type(rebinds) ~= "table" then rebinds = {} end
 
 local bind = hl.bind
-hl.bind = function(key, ...)
+local shortcut_release = require("modules.shortcut_release")
+hl.bind = function(key, action, options)
     if key == false then return end
-    return bind(key, ...)
+    return shortcut_release.bind(bind, key, action, options)
 end
 
 return function(k)

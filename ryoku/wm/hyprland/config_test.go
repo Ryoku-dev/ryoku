@@ -391,9 +391,7 @@ func TestSettingsWindowSchemaAndDefaults(t *testing.T) {
 	}
 }
 
-// A second layout's variant rides its own slot of kb_variant (",winkeys"), and
-// the switch key stays in kb_options: the Hub writes all three and the config
-// has to carry them through untouched.
+// A second layout's variant rides its own slot of kb_variant (",winkeys").
 func TestGenConfigKeepsSecondLayoutVariantSlot(t *testing.T) {
 	o := defaultOverrides()
 	o.inputSaved = true
@@ -403,5 +401,9 @@ func TestGenConfigKeepsSecondLayoutVariantSlot(t *testing.T) {
 		if !strings.Contains(cfg, want) {
 			t.Errorf("settings.lua lacks %s\n%s", want, cfg)
 		}
+	}
+	preview := fullConfigLua(o, false)
+	if !strings.Contains(preview, `.xkb_options("grp:alt_shift_toggle")`) {
+		t.Errorf("preview did not route the layout shortcut through the release handler")
 	}
 }

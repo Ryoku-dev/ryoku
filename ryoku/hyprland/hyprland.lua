@@ -67,6 +67,7 @@ optional("ghosttype")
 -- last word: ~/.config/hypr/user.lua. seeded once with a header explaining the
 -- load order, then yours; never touched by updates.
 optional("user")
+require("modules.shortcut_release").apply_xkb_options()
 
 -- Game Mode's persisted strip is the one override user.lua cannot undo.
 local home = os.getenv("HOME") or ""
