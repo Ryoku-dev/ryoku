@@ -62,6 +62,11 @@ Item {
     readonly property bool frozen: Performance.visualizerFrozen
     readonly property bool hardFrozen: Performance.visualizerHardFrozen
     readonly property bool ambient: motion.cfg.idleWave && !motion.hardFrozen
+    // Master fade, the field's twin of Motion's: with the idle wave off the
+    // field releases with the activity signal, so the resting rail the shader
+    // paints clears on silence instead of freezing when the Timer stops.
+    readonly property real fade: motion.ambient ? 1
+        : Math.max(0, Math.min(1, (motion.activity - 0.02) / 0.25))
     property bool idleSettled: false
     readonly property bool animating: motion.sourceSounding || motion.activity > 0.02
         || motion.energy > 0.004 || (motion.ambient && !motion.idleSettled)

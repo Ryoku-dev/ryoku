@@ -1,6 +1,11 @@
 # Changelog: ryoku/shell/
 
 ## Unreleased
+- **The `aura` look now clears on silence when Idle wave is off.** It paints a
+  resting rail whenever it is drawn, so with the idle wave off and the audio
+  stopped it used to sit on the edges indefinitely while every other look went
+  away; the field now releases with the activity signal, the same master fade
+  the spectrum looks use (`AuraMotion.qml`, `VisualizerView.qml`).
 - **`ryoku update` on niri no longer prints a config reload error (#978).**
   The deploy's power cutover drops the compositor's "does not support
   config.reload" notice, which it already treats as success, and still shows
