@@ -6,7 +6,9 @@
 # so a full history froze the panel for seconds (9,268 ms at 100 notifications
 # measured here). This drives the real card and the shell's own notification
 # server on a private session bus, fills the history with 100 messages, and
-# times the call the Clear all button makes.
+# times the call the Clear all button makes. It then replaces one notification
+# in place under a new app name and icon, and checks the card's group heading
+# and icon follow, which only works through the card's signal watches.
 #
 #   bash tests/notifications-clear-all.sh
 set -euo pipefail

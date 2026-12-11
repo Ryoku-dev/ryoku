@@ -3,7 +3,8 @@ import Quickshell
 import Quickshell.Io
 import shell.services as Shell
 
-// Clear all must dismiss the whole history in one pass.
+// Clear all must dismiss the whole history in one pass, and a notification
+// replaced in place must move under its new app heading.
 //
 // The card built its app groups as a live binding over Notifs.history, and each
 // dismissal re-evaluates that history, so every message rebuilt every row:
@@ -12,6 +13,13 @@ import shell.services as Shell
 // 160 ms. The probe loads the real card against the shell's notification server
 // (tests/notifications-clear-all.sh gives it a private bus) and times the same
 // call the Clear all button makes.
+//
+// The groups are a copy of appName and appIcon, and a sender can replace a
+// notification in place, which writes those fields and leaves Notifs.history
+// unchanged. The second case sends one notification, then replaces the same id
+// twice: once with only the app name changed, then once with only the icon
+// changed. Each step reads the group back, so dropping either the appName or
+// the appIcon watch leaves one heading or icon stale.
 ShellRoot {
     id: probe
 
@@ -22,8 +30,10 @@ ShellRoot {
     readonly property int budgetMs: 2000
     property int phase: 0
     property int waited: 0
+    property int caseWaited: 0
     property int sent: 0
     property int clearedMs: -1
+    property string replaceId: ""
     // Date.now() does not fit in a QML int.
     property double clearStarted: 0
 
@@ -34,19 +44,57 @@ ShellRoot {
 
     function log(message) { console.log("PROBE: " + message) }
 
+    function groups() {
+        return card.item && card.item.groups ? card.item.groups : [];
+    }
+
     // Groups are per app, so one sender is one group. The count that matters
     // is the notifications inside them: an empty card has zero of those.
     function shownCount() {
-        const groups = card.item && card.item.groups ? card.item.groups : [];
+        const list = groups();
         let count = 0;
-        for (let index = 0; index < groups.length; ++index)
-            count += (groups[index].notifications || []).length;
+        for (let index = 0; index < list.length; ++index)
+            count += (list[index].notifications || []).length;
         return count;
+    }
+
+    function heading() {
+        const list = groups();
+        return list.length > 0 ? String(list[0].name) : "";
+    }
+
+    function groupIcon() {
+        const list = groups();
+        return list.length > 0 ? String(list[0].icon) : "";
     }
 
     Process {
         id: publish
         onExited: probe.sent += 10
+    }
+
+    // notify-send -p prints the id the server assigned. The later calls send
+    // that id back with -r, so the server replaces the same notification rather
+    // than adding a second one.
+    Process {
+        id: replace
+        property bool capture: true
+        stdout: StdioCollector {
+            id: replaceOut
+            waitForEnd: true
+            onStreamFinished: {
+                if (!replace.capture)
+                    return;
+                replace.capture = false;
+                probe.replaceId = String(text).trim();
+                if (probe.replaceId.length === 0) {
+                    probe.log("FAIL: notify-send printed no notification id");
+                    Qt.quit();
+                    return;
+                }
+                probe.log("sent notification " + probe.replaceId + " as \"" + probe.heading() + "\"");
+            }
+        }
     }
 
     // The server owns the bus name a moment after load, so the messages go out
@@ -83,21 +131,32 @@ ShellRoot {
             // clearAll returns before the zero-interval rebuild runs. Keep
             // polling until that rebuild has emptied the card, and count the
             // wait: a rebuild that blocks the thread shows up as a late settle.
-            const groups = card.item ? card.item.groups.length : -1;
+            const count = card.item ? card.item.groups.length : -1;
             const shown = probe.shownCount();
             const history = Shell.Notifs.history.length;
             const total = Date.now() - probe.clearStarted;
-            if ((groups !== 0 || history !== 0) && total < probe.budgetMs) {
+            if ((count !== 0 || history !== 0) && total < probe.budgetMs) {
                 settle.restart();
                 return;
             }
-            probe.log("groups " + groups + ", shown " + shown + ", history " + history
+            probe.log("groups " + count + ", shown " + shown + ", history " + history
                 + ", settled in " + total + " ms");
-            const ok = groups === 0 && history === 0
+            const ok = count === 0 && history === 0
                 && probe.clearedMs < probe.budgetMs && total < probe.budgetMs;
             probe.log((ok ? "PASS" : "FAIL")
                 + ": clear all emptied the card within " + total + " ms");
-            Qt.quit();
+            if (!ok) {
+                Qt.quit();
+                return;
+            }
+            // The server is warm and the history is empty, which is what the
+            // in-place replace case needs.
+            probe.phase = 3;
+            probe.caseWaited = 0;
+            replace.capture = true;
+            replace.command = ["notify-send", "-p", "-a", "Probe Before", "-n", "dialog-warning",
+                "Replace me", "one notification"];
+            replace.running = true;
         }
     }
 
@@ -107,6 +166,8 @@ ShellRoot {
         running: true
         onTriggered: {
             probe.waited += 100;
+            if (probe.phase >= 3)
+                probe.caseWaited += 100;
             if (probe.phase === 0) {
                 const history = Shell.Notifs.history.length;
                 const shown = probe.shownCount();
@@ -133,6 +194,75 @@ ShellRoot {
                 probe.log((probe.clearedMs < probe.budgetMs ? "PASS" : "FAIL")
                     + ": clear all returned in " + probe.clearedMs + " ms");
                 settle.restart();
+            } else if (probe.phase === 3) {
+                if (replace.running || probe.replaceId.length === 0)
+                    return;
+                const name = probe.heading();
+                const icon = probe.groupIcon();
+                if (name !== "Probe Before" || icon !== "dialog-warning"
+                        || probe.shownCount() !== 1) {
+                    if (probe.caseWaited > 5000) {
+                        probe.log("FAIL: the card shows \"" + name + "\", icon \"" + icon
+                            + "\" and " + probe.shownCount() + " notifications before the replace");
+                        Qt.quit();
+                    }
+                    return;
+                }
+                probe.phase = 4;
+                probe.caseWaited = 0;
+                probe.log("card shows \"" + name + "\" and icon \"" + icon + "\" before the replace");
+                // Only the app name changes here: the appIcon watch must not be
+                // what rebuilds the heading.
+                replace.command = ["notify-send", "-r", probe.replaceId,
+                    "-a", "Probe After", "-n", "dialog-warning",
+                    "Replace me", "one notification"];
+                replace.running = true;
+            } else if (probe.phase === 4) {
+                if (replace.running)
+                    return;
+                const name = probe.heading();
+                const icon = probe.groupIcon();
+                const count = probe.groups().length;
+                const shown = probe.shownCount();
+                // The same id must stay one notification under one group: a
+                // second group would mean the server added rather than replaced.
+                if (name !== "Probe After" || icon !== "dialog-warning"
+                        || count !== 1 || shown !== 1) {
+                    if (probe.caseWaited > 5000) {
+                        probe.log("FAIL: the renamed notification left heading \"" + name
+                            + "\", icon \"" + icon + "\", groups " + count + ", shown " + shown);
+                        Qt.quit();
+                    }
+                    return;
+                }
+                probe.log("PASS: the app name replace moved the group heading to \"" + name
+                    + "\" in place");
+                probe.phase = 5;
+                probe.caseWaited = 0;
+                // Only the app icon changes here: the appName watch must not be
+                // what rebuilds the icon.
+                replace.command = ["notify-send", "-r", probe.replaceId,
+                    "-a", "Probe After", "-n", "dialog-information",
+                    "Replace me", "one notification"];
+                replace.running = true;
+            } else if (probe.phase === 5) {
+                if (replace.running)
+                    return;
+                const name = probe.heading();
+                const icon = probe.groupIcon();
+                const count = probe.groups().length;
+                const shown = probe.shownCount();
+                if (name !== "Probe After" || icon !== "dialog-information"
+                        || count !== 1 || shown !== 1) {
+                    if (probe.caseWaited > 5000) {
+                        probe.log("FAIL: the icon replace left heading \"" + name
+                            + "\", icon \"" + icon + "\", groups " + count + ", shown " + shown);
+                        Qt.quit();
+                    }
+                    return;
+                }
+                probe.log("PASS: the icon replace moved the group icon to \"" + icon + "\" in place");
+                Qt.quit();
             }
         }
     }
