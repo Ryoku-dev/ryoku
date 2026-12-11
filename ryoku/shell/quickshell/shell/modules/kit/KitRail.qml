@@ -7,7 +7,7 @@ import Ryoku.Ui.Singletons
 import "../ask/look"
 import "lib/sections.js" as Sections
 
-// The rail and the page's outline. Six tabs rest set back from the page, each
+// The rail and the page's outline. Tabs rest set back from the page, each
 // with its one live figure; the open one is the page's own plane grown out
 // sideways, drawn as a single path with it (no seam). Sizes: kit-layouts SPEC 2, 4.
 Item {
@@ -31,9 +31,10 @@ Item {
     property string chosen: ""
 
     readonly property real railWidth: Math.round(160 * root.s)
-    readonly property real tabHeight: Math.round(64 * root.s)
-    readonly property real tabPitch: Math.round(70 * root.s)
-    readonly property real tabTop: Math.round(64 * root.s)
+    readonly property real tabTop: Math.min(Math.round(64 * root.s), Math.max(Math.round(8 * root.s), root.height - Sections.ORDER.length * 70 * root.s - 8 * root.s))
+    readonly property real tabPitch: Math.min(Math.round(70 * root.s), (root.height - root.tabTop - 8 * root.s) / Sections.ORDER.length)
+    readonly property real tabHeight: root.tabPitch - Math.round(6 * root.s)
+    readonly property bool compact: root.tabHeight < 54 * root.s
     readonly property color recess: Look.lithic ? Lithic.stone2
         : Look.material ? Lithic.mix(Lithic.stone4, Lithic.ground, 0.55)
         : Look.adwaita ? Look.planes.side
@@ -74,7 +75,7 @@ Item {
         readonly property real tabCorner: outline.round ? Math.min(outline.frameCorner, root.tabHeight / 3) : Look.cutCard * root.s
         readonly property real fillet: outline.round ? Math.min(outline.tabCorner, 10 * root.s) : Look.cutCard * root.s
         // every tab's reach, so the path follows each change of any of them
-        readonly property var reach: [root.openOf(0), root.openOf(1), root.openOf(2), root.openOf(3), root.openOf(4), root.openOf(5)]
+        readonly property var reach: Sections.ORDER.map((id, index) => root.openOf(index))
 
         function turn(r, x, y, convex) {
             return outline.round ? " A " + r + " " + r + " 0 0 " + (convex ? 1 : 0) + " " + x + " " + y : " L " + x + " " + y;
@@ -163,7 +164,7 @@ Item {
                 height: parent.height
 
                 Symbol {
-                    y: Math.round(12 * root.s)
+                    y: root.compact ? Math.round((parent.height - height) / 2) : Math.round(12 * root.s)
                     width: Math.round(18 * root.s)
                     height: width
                     s: root.s
@@ -174,7 +175,7 @@ Item {
                 }
                 Text {
                     x: Math.round(26 * root.s)
-                    y: Math.round(11 * root.s)
+                    y: root.compact ? Math.round((parent.height - height) / 2) : Math.round(11 * root.s)
                     width: parent.width - x - Math.round(14 * root.s)
                     text: String(root.labels[tab.modelData] || "")
                     color: tab.dim ? Lithic.fg3 : tab.marked ? Lithic.fg : Lithic.fg2
@@ -186,7 +187,7 @@ Item {
                 }
                 Text {
                     anchors.right: parent.right
-                    y: Math.round(13 * root.s)
+                    y: root.compact ? Math.round((parent.height - height) / 2) : Math.round(13 * root.s)
                     text: tab.index + 1
                     color: Lithic.fg3
                     font.family: Look.figures
@@ -196,6 +197,7 @@ Item {
                 }
                 Row {
                     x: Math.round(26 * root.s)
+                    visible: !root.compact
                     y: Math.round(37 * root.s)
                     spacing: Math.round(8 * root.s)
 

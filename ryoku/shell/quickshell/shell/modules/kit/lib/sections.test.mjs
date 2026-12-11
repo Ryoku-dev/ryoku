@@ -11,18 +11,19 @@ function equal(actual, expected, label) {
     }
 }
 
-equal(S.ORDER, ["downloads", "keys", "commands", "phone", "devtools", "typing"], "the rail order of the contract");
+equal(S.ORDER, ["downloads", "bots", "keys", "commands", "phone", "devtools", "typing"], "the rail order of the contract");
 equal(R.SECTIONS.slice().sort(), S.ORDER.slice().sort(), "the router knows exactly the rail's sections");
 equal(S.ORDER.every(id => typeof S.GLYPHS[id] === "string" && S.GLYPHS[id].length > 0), true, "every section has a glyph");
 equal(S.has(S.FIRST), true, "the first-open section exists");
 equal(S.FIRST, "keys", "a first open lands on the legend");
 
 equal(S.index("downloads"), 0, "Downloads is Ctrl+1");
-equal(S.at(5), "typing", "Typing test is Ctrl+6");
-equal(S.at(6), "", "there is no seventh section");
+equal(S.at(6), "typing", "Typing test is Ctrl+7");
+equal(S.at(1), "bots", "Bots is Ctrl+2");
+equal(S.at(7), "", "there is no eighth section");
 equal(S.at(-1), "", "nor one before the first");
 
-equal(S.step("downloads", 1), "keys", "Ctrl+Tab goes down the rail");
+equal(S.step("downloads", 1), "bots", "Ctrl+Tab goes down the rail");
 equal(S.step("typing", 1), "downloads", "and round from the last to the first");
 equal(S.step("downloads", -1), "typing", "Ctrl+Shift+Tab goes round the other way");
 equal(S.step("bogus", 1), "keys", "an unknown section steps to the first-open one");

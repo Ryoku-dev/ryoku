@@ -20,10 +20,9 @@ function press(key, mods, ctx, text) {
     return K.resolve(Chords.chord(key, mods), text || "", ctx);
 }
 
-// Ctrl+1..6: sections in rail order
-for (let i = 0; i < 6; i++)
+// Ctrl+number: sections in rail order
+for (let i = 0; i < S.ORDER.length; i++)
     equal(press(KEY.ONE + i, Chords.CTRL, field), { op: "section", arg: i }, "Ctrl+" + (i + 1) + " is " + S.ORDER[i]);
-equal(press(KEY.SEVEN, Chords.CTRL, field), null, "Ctrl+7 is nobody's");
 equal(K.GLOBAL.filter(entry => entry.op === "section").length, S.ORDER.length, "one chord per section, no more");
 
 equal(press(KEY.TAB, Chords.CTRL, field), { op: "sectionStep", arg: 1 }, "Ctrl+Tab: next section");

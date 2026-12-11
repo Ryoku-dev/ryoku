@@ -51,6 +51,7 @@ var still = {
     "screen-capture": "Recording and screenshots",
     "voice-typing": "Type with your voice",
     "add-ons": "Installed add-ons and RyoStore",
+    "agents": "Bot drafts and planned connections. No agent engine connected",
     "users": "People, passwords and account profiles",
     "sign-in": "Keyring, fingerprint and security keys",
     "power": "Power mode, battery and idle",

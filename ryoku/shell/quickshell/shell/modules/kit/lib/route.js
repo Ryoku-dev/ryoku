@@ -1,9 +1,9 @@
-// Kit's surface routes. The shell hears "cheatsheet" (Super+K: open or close),
+// Kit's surface routes. The shell hears "cheatsheet" (open or close),
 // "cheatsheet#<section>" and "cheatsheet#<section>/<page>" (deep links: open
 // there, never close). A page id may itself hold ":" and "/".
 
 var BASE = "cheatsheet";
-var SECTIONS = ["downloads", "keys", "commands", "phone", "devtools", "typing"];
+var SECTIONS = ["downloads", "bots", "keys", "commands", "phone", "devtools", "typing"];
 
 // parse reads a surface id. kit is false for another surface's id; toggle is
 // true only for the bare id. An unknown section opens Kit where it was.

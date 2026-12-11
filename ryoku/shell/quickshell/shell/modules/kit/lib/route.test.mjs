@@ -193,7 +193,7 @@ if (!existsSync(script)) {
             ], label);
         }
         checkWarm([], ["ipc", "call", "kit", "open", "", "", "{}", ""], "bare launcher restores the remembered section on focus");
-        for (const section of ["downloads", "keys", "commands", "phone", "devtools", "typing"])
+        for (const section of R.SECTIONS)
             checkWarm([section], ["ipc", "call", "kit", "open", section, "", "{}", ""], section + " routes directly to Kit");
         const payload = JSON.stringify({ urls: ["https://example.test/a?b=c&d=e"], text: "two words\nnext", intake: true });
         checkWarm(["--monitor", "DP-2", "--args", payload, "downloads", "queue"],

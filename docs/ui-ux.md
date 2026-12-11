@@ -536,8 +536,8 @@ below are what each surface becomes.
   palette.
 - **Session confirm.** The Hub's confirm: title in `sentence`, a plain
   consequence sentence, quiet Cancel, the act in a `danger` plaque.
-- **Kit** (`Super+K`). A tabbed manual in the four styles: a rail of six tabs
-  (Downloads, Keys, Commands, Phone, Dev tools, Typing test) down the left, each
+- **Kit** (`Super+K`). A tabbed manual in the four styles: a rail of seven tabs
+  (Downloads, Bots, Keys, Commands, Phone, Dev tools, Typing test) down the left, each
   carrying one live figure (the download speed, the shortcut count, the phone's
   charge) and staying lit until opened when something changed there. The open
   tab is part of the page's own outline, not a marker beside it. One field on
@@ -545,6 +545,10 @@ below are what each surface becomes.
   grouped by section, and the foot names what Enter and Ctrl+Enter do beside
   Actions (Ctrl+K), as the Quick Ask bar does. Shortcuts are set as keycaps. The
   desktop dims behind it.
+  Bots is a local preview workspace: a fleet, proposed tasks, sample schedules
+  and independent chat drafts. Demo maintenance bots never touch the system;
+  countdowns preview a schedule, not an executing job. Engine setup, harnesses,
+  credentials and global security policy stay in Settings > Agents & automation.
 - **Desktop widgets and the Stage Editor.** A widget plate is a cut plane, or no
   plane with `Ink.legible` ink over the wallpaper. Stage Editor chrome (toolbar,
   drawer, inspectors) is setting rows and Segmented choices on cut slabs.

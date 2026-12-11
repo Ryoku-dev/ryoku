@@ -3,7 +3,7 @@ import Quickshell
 import shell.services
 import "../components"
 
-// The cheatsheet route (Super+K, `ryoku-shell cheatsheet`): the cheatsheet
+// The cheatsheet route (`ryoku-shell cheatsheet`): the cheatsheet
 // chosen in Hub (kind `cheatsheet`), else Kit, the separate on-demand program.
 // A bar style that owns the cheatsheet answers the bind itself, so Kit stays
 // shut for it. Nothing loads here until a cheatsheet is chosen.

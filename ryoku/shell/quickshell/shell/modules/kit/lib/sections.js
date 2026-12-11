@@ -1,12 +1,12 @@
 // Kit's sections in rail order, and stepping through them and through a
 // section's own pages. Labels are QML's (translated); this only knows ids.
 
-var ORDER = ["downloads", "keys", "commands", "phone", "devtools", "typing"];
+var ORDER = ["downloads", "bots", "keys", "commands", "phone", "devtools", "typing"];
 // Super+K is the shortcut legend's key, so a first open with no memory lands there
 var FIRST = "keys";
 var GLYPHS = {
     downloads: "download", keys: "keyboard", commands: "terminal",
-    phone: "smartphone", devtools: "build", typing: "speed"
+    phone: "smartphone", devtools: "build", typing: "speed", bots: "smart_toy"
 };
 
 function has(id) {

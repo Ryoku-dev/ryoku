@@ -384,11 +384,11 @@ where it also turns off.
 
 ## Kit
 
-Kit (`Super+K`) is a tabbed manual of six sections in the desktop's design. Its
-tabs run down the left: Downloads, Keys, Commands, Phone, Dev tools and Typing
-test, each with one live figure (the download speed or what finished, the
-shortcut count, your saved commands, the phone's charge, the tool count, your
-best speed). A tab whose section changed while you were elsewhere stays lit until
+Kit (`Super+K`) is a tabbed manual of seven sections in the desktop's design. Its
+tabs run down the left: Downloads, Keys, Commands, Phone, Dev tools, Typing
+test and Bots. The existing tools carry a live figure (the download speed or
+what finished, the shortcut count, your saved commands, the phone's charge,
+the tool count, your best speed). A tab whose section changed while you were elsewhere stays lit until
 you open it ("1 finished", "2 new"). One field on top filters the open section;
 Ctrl+F searches all of Kit, with the answers grouped by section and a count on
 each tab. The foot names what Enter and Ctrl+Enter do beside Actions (Ctrl+K).
@@ -400,7 +400,15 @@ reopen within the next minute is instant; a minute after you close it, it quits,
 so a closed Kit costs nothing. The first open after that starts it again, which
 takes a moment longer.
 
-Ctrl+1 to Ctrl+6 pick a section, Ctrl+Tab and Ctrl+Shift+Tab step through them,
+**Bots** sits directly beneath Downloads (Ctrl+2); `ryoku-kit bots` opens it.
+Its local preview workspace brings together the Controller, demonstration
+maintenance bots, proposed tasks, schedule countdowns, editable drafts and chat.
+Demo bots never clean files, reclaim memory or run checks. Schedule timers are
+previews only; histories are empty and sending is unavailable without a backend.
+Drafts and preview edits last until Kit exits. Engine activation, harnesses,
+credentials and global security policy stay in Settings > Agents & automation.
+
+Ctrl+1 to Ctrl+7 pick a section, Ctrl+Tab and Ctrl+Shift+Tab step through them,
 and Ctrl+PgDn and Ctrl+PgUp step through a section's pages. Up and Down move.
 Escape steps back one layer: the action list, all of Kit, the section's own
 layer, the field, then Kit itself.

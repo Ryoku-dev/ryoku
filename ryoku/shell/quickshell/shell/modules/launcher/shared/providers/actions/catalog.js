@@ -22,6 +22,7 @@ var CATALOG = [
     { id: "toggle-nightlight",name: "Night Light",        description: "Warms the screen colours for the evening", category: "Appearance", icon: "moon",        exec: ["ryoku-cmd-nightlight"], caps: "nightLight" },
 
     { id: "screenshot",       name: "Screenshot",         description: "Capture the screen, a window or an area", category: "Tools",      icon: "camera",      exec: ["ryoku-cmd-ryoshot"] },
+    { id: "open-agents",      name: "Bots",               description: "Controller and bot drafts in Kit; sending is not connected", category: "Tools", icon: "message-square", surface: "cheatsheet#bots" },
     { id: "screen-record",    name: "Screen Record",      description: "Records the screen to a video", category: "Tools",      icon: "video",       verb: "record" },
     { id: "color-picker",     name: "Color Picker",       description: "Click any colour on screen and copy its value", category: "Tools",      icon: "eyedropper",  exec: ["ryoku-cmd-color-picker"] },
     { id: "ocr",              name: "OCR Text Grab",      description: "Copies the text inside an area of the screen", category: "Tools",      icon: "text-scan",   exec: ["ryoku-cmd-ocr"] },
