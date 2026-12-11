@@ -65,6 +65,40 @@ function overshadows(earlier, later) {
     return false;
 }
 
+// the entries that would run before Hyprdrive's three-finger up/down pair,
+// which the plugin writes into user.lua after this list
+function shadowsSwipe(g) {
+    if (!g || !g.enabled)
+        return false;
+    return overshadows(g, { enabled: true, fingers: 3, direction: "up" })
+        || overshadows(g, { enabled: true, fingers: 3, direction: "down" });
+}
+
+// one line for a gesture. the Hyprdrive page and its shortcut both use this.
+// tr is I18n.tr. the placeholders are filled here, so the line does not need Qt's arg.
+function describe(g, tr) {
+    var labels = {
+        horizontal: "left and right", vertical: "up and down",
+        left: "left", right: "right", up: "up", down: "down",
+        swipe: "any swipe", pinch: "a pinch",
+        pinchin: "a pinch in", pinchout: "a pinch out"
+    };
+    var way = labels[g.direction] || "on no direction";
+    return tr("%1 fingers %2").replace("%1", String(fingers(g))).replace("%2", tr(way));
+}
+
+// turning the overview swipe on clears the old workspace-swipe switch.
+// an empty list plus that switch is the sideways swipe, so that swipe is
+// written into the list before the switch goes off. a stored list already wins.
+function swipeHandoff(gestures, workspaceSwipe, swipeFingers) {
+    var on = workspaceSwipe === true;
+    var stored = Array.isArray(gestures) && gestures.length > 0;
+    return {
+        clearSwitch: on,
+        gestures: on && !stored ? list([], true, swipeFingers) : null
+    };
+}
+
 // with the mode an action takes by default, and the fields of other actions cleared
 function changed(g, updates) {
     var next = Object.assign({}, g, updates);
