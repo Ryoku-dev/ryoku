@@ -113,9 +113,9 @@ func appearanceSettings(store map[string]any) (map[string]map[string]string, []w
 	if v, ok := storeGet(store, "desktop.appearance.fullscreenOpacity"); ok {
 		f, isNum := v.(float64)
 		switch {
-		case isNum && f >= 1:
+		case isNum && f == 1:
 			put("appearance", "opaque_fullscreen", "true")
-		case isNum && f >= 0:
+		case isNum && f >= 0 && f < 1:
 			put("appearance", "opaque_fullscreen", "false")
 			unhonored = append(unhonored, wm.Unhonored{Key: "desktop.appearance.fullscreenOpacity", Reason: "Umbriel cannot set one global fullscreen opacity; with opaque fullscreen off, each window rule decides."})
 		default:

@@ -721,7 +721,7 @@ func TestRepoEnableUniversalWritesConfAndSyncs(t *testing.T) {
 	app, _, _ := testApp(runner, map[string]string{"RYOKU_HOST_PKGMGR": "xbps"})
 	app.cfg.XBPSConfigDir = dir
 	app.cfg.XBPSKeyDir = dir
-	if err := os.WriteFile(filepath.Join(dir, "universal.plist"), []byte("fingerprint "+universalRepoFingerprint), 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(dir, universalRepoFingerprint+".plist"), []byte("key"), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	if code := app.Repo([]string{"enable", "universal"}); code != ExitOK {
@@ -788,7 +788,7 @@ func TestRepoEnableUniversalCreatesMissingDir(t *testing.T) {
 	if err := os.MkdirAll(keys, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(keys, "universal.plist"), []byte("fingerprint "+universalRepoFingerprint), 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(keys, universalRepoFingerprint+".plist"), []byte("key"), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	runner := &fakeRunner{}
@@ -813,7 +813,7 @@ func TestRepoEnableUniversalRejectsWrongKey(t *testing.T) {
 	if err := os.MkdirAll(keys, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(keys, "universal.plist"), []byte("fingerprint 00:11:22:33:44:55:66:77:88:99:aa:bb:cc:dd:ee:ff"), 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(keys, "00:11:22:33:44:55:66:77:88:99:aa:bb:cc:dd:ee:ff.plist"), []byte("key"), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	runner := &fakeRunner{}
@@ -822,5 +822,43 @@ func TestRepoEnableUniversalRejectsWrongKey(t *testing.T) {
 	app.cfg.XBPSKeyDir = keys
 	if code := app.Repo([]string{"enable", "universal"}); code == ExitOK {
 		t.Fatal("a mismatched signing key was trusted")
+	}
+}
+
+// A sync that imports a key beside the documented one must be rolled back
+// even though the documented key is present, so the extra key is not left
+// trusted and the new repository config does not stay.
+func TestRepoEnableUniversalRollsBackUnexpectedKey(t *testing.T) {
+	dir := t.TempDir()
+	keys := filepath.Join(dir, "keys")
+	if err := os.MkdirAll(keys, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	expected := filepath.Join(keys, universalRepoFingerprint+".plist")
+	if err := os.WriteFile(expected, []byte("key"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	rogue := filepath.Join(keys, "00:11:22:33:44:55:66:77:88:99:aa:bb:cc:dd:ee:ff.plist")
+	runner := &fakeRunner{answer: func(command Command) Result {
+		if command.Name == "xbps-install" {
+			_ = os.WriteFile(rogue, []byte("rogue"), 0o644)
+		}
+		return Result{}
+	}}
+	app, _, _ := testApp(runner, map[string]string{"RYOKU_HOST_PKGMGR": "xbps"})
+	conf := filepath.Join(dir, "xbps.d")
+	app.cfg.XBPSConfigDir = conf
+	app.cfg.XBPSKeyDir = keys
+	if code := app.Repo([]string{"enable", "universal"}); code == ExitOK {
+		t.Fatal("an unexpected imported key was trusted")
+	}
+	if _, err := os.Stat(rogue); !os.IsNotExist(err) {
+		t.Fatalf("rogue key left in the keyring: %v", err)
+	}
+	if _, err := os.Stat(expected); err != nil {
+		t.Fatalf("previously trusted key was removed: %v", err)
+	}
+	if _, err := os.Stat(filepath.Join(conf, "10-universalrepository.conf")); !os.IsNotExist(err) {
+		t.Fatalf("repository config left in place: %v", err)
 	}
 }

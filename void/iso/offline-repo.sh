@@ -130,15 +130,9 @@ fetch_closure target "${target_packages[@]}"
 # that signed the index. Verify the documented fingerprint before the
 # downloaded archives are copied into the offline repository.
 UNIVERSAL_FINGERPRINT='0f:fa:c3:8e:fd:cd:c9:52:88:f0:34:ca:df:6c:c6:fa'
-found_universal_key=''
-for plist in "$WORK"/root-target/var/db/xbps/keys/*.plist; do
-	[[ -f $plist ]] || continue
-	if grep -q "$UNIVERSAL_FINGERPRINT" "$plist"; then
-		found_universal_key=$plist
-		break
-	fi
-done
-[[ -n $found_universal_key ]] \
+# XBPS names each key file after the key's fingerprint; the file body holds
+# only the public key, size and signer, so match on the name.
+[[ -f $WORK/root-target/var/db/xbps/keys/$UNIVERSAL_FINGERPRINT.plist ]] \
 	|| die "UniversalRepository signing key fingerprint mismatch; refusing its packages"
 
 # Fetch conflicting NVIDIA branches through separate roots into the shared cache.

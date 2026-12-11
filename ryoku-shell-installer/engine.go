@@ -1480,9 +1480,13 @@ func stepVoidRepo(e *engine) error {
 	}
 	// Umbriel comes from the UniversalRepository third-party repository;
 	// enable it alongside Ryoku's own so the package transaction can
-	// resolve it and updates keep flowing after install.
-	if e.p != nil && e.p.compositor == wm.ProviderUmbriel {
-		universalConf := filepath.Join(filepath.Dir(voidRepoConfig), "10-universalrepository.conf")
+	// resolve it and updates keep flowing after install. Its sync imports
+	// the repository key automatically, so the keyring is audited after
+	// the sync and the repository is rolled back on a mismatch.
+	universal := e.p != nil && e.p.compositor == wm.ProviderUmbriel
+	universalConf := filepath.Join(filepath.Dir(voidRepoConfig), "10-universalrepository.conf")
+	keysBefore := voidKeyNames()
+	if universal {
 		if err := e.sudo("mkdir", "-p", filepath.Dir(universalConf)); err != nil {
 			return err
 		}
@@ -1493,10 +1497,69 @@ func stepVoidRepo(e *engine) error {
 			return err
 		}
 	}
+	syncArgs := []string{"xbps-install", "--repository", repository, "-S"}
 	if writeOverride {
-		return e.sudo("xbps-install", "-S")
+		syncArgs = []string{"xbps-install", "-S"}
 	}
-	return e.sudo("xbps-install", "--repository", repository, "-S")
+	if universal {
+		syncArgs = append(syncArgs, "-y")
+	}
+	syncErr := e.sudo(syncArgs...)
+	if universal && !e.dry {
+		if err := e.auditUniversalKey(universalConf, keysBefore); err != nil {
+			return err
+		}
+	}
+	return syncErr
+}
+
+// universalRepoKeyFile is the keyring file XBPS writes for the
+// UniversalRepository signing key: it names each key file after the key's
+// own fingerprint, the one published in the repository's Void guide.
+const universalRepoKeyFile = "0f:fa:c3:8e:fd:cd:c9:52:88:f0:34:ca:df:6c:c6:fa.plist"
+
+func voidKeyNames() map[string]bool {
+	names := map[string]bool{}
+	entries, err := os.ReadDir(voidTrustedKeyDir)
+	if err != nil {
+		return names
+	}
+	for _, entry := range entries {
+		if strings.HasSuffix(entry.Name(), ".plist") {
+			names[entry.Name()] = true
+		}
+	}
+	return names
+}
+
+// auditUniversalKey requires the documented UniversalRepository key to be
+// in the keyring and every key the sync added to be that key. Otherwise
+// the added keys and the repository entry are removed so nothing the
+// sync accepted stays trusted.
+func (e *engine) auditUniversalKey(conf string, before map[string]bool) error {
+	after := voidKeyNames()
+	ok := after[universalRepoKeyFile]
+	var added []string
+	for name := range after {
+		if !before[name] {
+			added = append(added, filepath.Join(voidTrustedKeyDir, name))
+			if name != universalRepoKeyFile {
+				ok = false
+			}
+		}
+	}
+	if ok {
+		return nil
+	}
+	for _, path := range added {
+		if err := e.sudo("rm", "-f", path); err != nil {
+			return err
+		}
+	}
+	if err := e.sudo("rm", "-f", conf); err != nil {
+		return err
+	}
+	return fmt.Errorf("%s", i18n.T("UniversalRepository signing key does not match the documented fingerprint; refusing to trust it"))
 }
 
 type fedoraCopr struct {

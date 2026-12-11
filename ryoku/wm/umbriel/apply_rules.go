@@ -30,8 +30,12 @@ func rulesSettings(store map[string]any) (string, []wm.Unhonored, map[string]boo
 	} {
 		if v, ok := storeGet(store, tc.key); ok {
 			mapped[tc.key] = true
-			if f, isNum := v.(float64); isNum && f > 0 && f < 1 {
-				fmt.Fprintf(&b, "[[window_rule]]\nmatch.is_focused = %t\nopacity = %s\n\n", tc.focus, strconv.FormatFloat(f, 'f', -1, 64))
+			if f, isNum := v.(float64); isNum && f >= 0 && f <= 1 {
+				if f < 1 {
+					fmt.Fprintf(&b, "[[window_rule]]\nmatch.is_focused = %t\nopacity = %s\n\n", tc.focus, strconv.FormatFloat(f, 'f', -1, 64))
+				}
+			} else {
+				unhonored = append(unhonored, wm.Unhonored{Key: tc.key, Reason: "Umbriel cannot express the saved opacity value."})
 			}
 		}
 	}

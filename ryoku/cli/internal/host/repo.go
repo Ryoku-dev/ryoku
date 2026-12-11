@@ -2,7 +2,6 @@ package host
 
 import (
 	"bufio"
-	"bytes"
 	"errors"
 	"fmt"
 	"net"
@@ -890,13 +889,18 @@ const universalRepoFingerprint = "0f:fa:c3:8e:fd:cd:c9:52:88:f0:34:ca:df:6c:c6:f
 
 // enableUniversalRepo writes the UniversalRepository xbps config when it
 // differs and syncs, which also imports the repository signing key on
-// first use. The imported key is then verified against the documented
-// fingerprint before success is reported. Shared by the repo verb and the
-// install-time enabler.
+// first use. The sync's import is accepted automatically, so the result is
+// audited afterwards: every key the sync added must be the documented one,
+// and the documented key must be present. On any mismatch the keys the sync
+// added and the config change are rolled back so the rejected key is never
+// left trusted. Shared by the repo verb and the install-time enabler.
 func (a *App) enableUniversalRepo() int {
 	path := filepath.Join(a.cfg.XBPSConfigDir, "10-universalrepository.conf")
 	want := "repository=https://universalrepo.pages.dev/void\n"
-	if current, err := os.ReadFile(path); err != nil || string(current) != want {
+	previous, readErr := os.ReadFile(path)
+	changed := readErr != nil || string(previous) != want
+	before := a.xbpsKeyNames()
+	if changed {
 		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 			return a.failf("write %s: %v", path, err)
 		}
@@ -904,27 +908,63 @@ func (a *App) enableUniversalRepo() int {
 			return a.failf("write %s: %v", path, err)
 		}
 	}
+	rollback := func() {
+		for name := range a.xbpsKeyNames() {
+			if !before[name] {
+				_ = os.Remove(filepath.Join(a.cfg.XBPSKeyDir, name))
+			}
+		}
+		if !changed {
+			return
+		}
+		if readErr != nil {
+			_ = os.Remove(path)
+		} else {
+			_ = os.WriteFile(path, previous, 0o644)
+		}
+	}
 	if code := commandExit(a.run("xbps-install", "-Sy")); code != ExitOK {
+		rollback()
 		return code
 	}
-	if !a.universalKeyTrusted() {
+	if !a.universalKeysTrusted(before) {
+		rollback()
 		return a.failf("UniversalRepository signing key does not match the documented fingerprint %s; refusing to trust it", universalRepoFingerprint)
 	}
 	return ExitOK
 }
 
-// universalKeyTrusted reports whether the local XBPS keyring holds the
-// documented UniversalRepository key.
-func (a *App) universalKeyTrusted() bool {
-	plists, err := filepath.Glob(filepath.Join(a.cfg.XBPSKeyDir, "*.plist"))
+// xbpsKeyNames lists the key files in the XBPS keyring. XBPS names each
+// key file after the key's own fingerprint, so the name is what identifies
+// the key; the file body holds the public key, its size and the signer.
+func (a *App) xbpsKeyNames() map[string]bool {
+	names := map[string]bool{}
+	entries, err := os.ReadDir(a.cfg.XBPSKeyDir)
 	if err != nil {
-		return false
+		return names
 	}
-	for _, plist := range plists {
-		body, err := os.ReadFile(plist)
-		if err == nil && bytes.Contains(body, []byte(universalRepoFingerprint)) {
-			return true
+	for _, entry := range entries {
+		if strings.HasSuffix(entry.Name(), ".plist") {
+			names[entry.Name()] = true
 		}
 	}
-	return false
+	return names
+}
+
+// universalKeysTrusted reports whether the documented UniversalRepository
+// key is in the keyring and the sync added no other key beside it. A key
+// that was already present before the sync is not this sync's doing and is
+// left alone; only new keys must match.
+func (a *App) universalKeysTrusted(before map[string]bool) bool {
+	expected := universalRepoFingerprint + ".plist"
+	after := a.xbpsKeyNames()
+	if !after[expected] {
+		return false
+	}
+	for name := range after {
+		if !before[name] && name != expected {
+			return false
+		}
+	}
+	return true
 }

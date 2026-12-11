@@ -1,6 +1,7 @@
 package main
 
 import (
+	"math"
 	"strconv"
 	"strings"
 
@@ -131,7 +132,7 @@ func layoutSettings(store map[string]any) (map[string]map[string]string, []wm.Un
 			for _, tok := range strings.Split(s, ",") {
 				tok = strings.TrimSpace(tok)
 				f, err := strconv.ParseFloat(tok, 64)
-				if err != nil || f < 0.1 || f > 4 {
+				if err != nil || math.IsNaN(f) || math.IsInf(f, 0) || f < 0.1 || f > 4 {
 					valid = false
 					break
 				}

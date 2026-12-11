@@ -141,28 +141,6 @@ func TestLegendSeparatesAnUnusableChordFromAnUnboundOne(t *testing.T) {
 	}
 }
 
-// Oni System's chords reach the shell over the same ipc call the other
-// compositors use. Its mouse chord binds as Alt+MouseRight, the spelling
-// Umbriel's keybind table accepts for the right button.
-func TestOniBinds(t *testing.T) {
-	rows := legendRows(t, `{}`)
-	for _, id := range []string{"shell.oni", "shell.oniTap", "shell.oniMouse"} {
-		if r := rows[id]; r.Unhonored != "" || r.Disabled {
-			t.Fatalf("%s is not bound: %+v", id, r)
-		}
-	}
-	table, _ := renderBinds(nil, nil, nil)
-	for _, want := range []string{
-		`"Mod+Shift+O" = { action = "spawn ryoku-shell ipc call oni open"`,
-		`"Alt+Alt_R" = { action = "spawn ryoku-shell ipc call oni tap"`,
-		`"Alt+MouseRight" = { action = "spawn ryoku-shell ipc call oni point"`,
-	} {
-		if !strings.Contains(table, want) {
-			t.Fatalf("shipped table missing %q", want)
-		}
-	}
-}
-
 // Custom binds from desktop.keybinds list after the catalogue, marked when
 // Umbriel cannot express them, so the Hub and Super+K show them as carried over.
 func TestLegendListsCustomBinds(t *testing.T) {

@@ -210,9 +210,26 @@ func animationSettings(store map[string]any) (map[string]map[string]string, []wm
 		}
 		return ""
 	}
+	// A saved draft carries every provider default, so an exclusive leaf
+	// still holding its default must not undo a neutral choice (dimming
+	// toggles, the animated-border toggle) already written to the same key.
+	yieldsToNeutral := func(storeKey, table, out string, seed any) bool {
+		if !neutralWritten[table+"."+out] {
+			return false
+		}
+		raw, ok := storeGet(store, storeKey)
+		if !ok || raw != seed {
+			return false
+		}
+		mapped[storeKey] = true
+		return true
+	}
+	dimSeed := map[string]any{"dimUnfocused": float64(0), "dialogs": 0.3, "scratchpad": float64(0)}
 	for _, k := range kinds {
 		base := "wm.umbriel.anim." + k.store
-		boolKey(base+".enabled", k.table, "enabled")
+		if !yieldsToNeutral(base+".enabled", k.table, "enabled", true) {
+			boolKey(base+".enabled", k.table, "enabled")
+		}
 		// A spring curve sets its own length, so a duration written beside
 		// it is dead config the validator warns about; skip it.
 		springCurve := false
@@ -254,7 +271,7 @@ func animationSettings(store map[string]any) (map[string]map[string]string, []wm
 			}
 		}
 		if k.dimField {
-			if v, ok := storeGet(store, base+".dim"); ok {
+			if v, ok := storeGet(store, base+".dim"); ok && !yieldsToNeutral(base+".dim", k.table, "dim", dimSeed[k.store]) {
 				value(base+".dim", k.table, "dim", boundedNumber(v, 0, 1))
 			}
 		}

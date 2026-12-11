@@ -101,11 +101,12 @@ while read -r _ local_sha _ remote_sha; do
   while IFS= read -r sha_subject; do
     sha="${sha_subject%% *}"
     subject="${sha_subject#* }"
-    # Commits already reachable from a remote-tracking branch (an upstream
-    # branch merged or rebased in) were accepted under that repository's own
-    # gates; re-litigating their subjects here would block any push that
-    # carries upstream history, which is exactly how a fork branch updates.
-    if git branch -r --contains "$sha" 2>/dev/null | grep -q .; then
+    # Commits already reachable from a project remote's branches (origin or
+    # upstream, never a contributor fork) were accepted under the project's
+    # own gates; re-litigating their subjects here would block any push that
+    # carries upstream history. A fork's branches prove nothing, so history
+    # that only ever reached a fork is still checked.
+    if [[ -n $(git for-each-ref --count=1 --contains "$sha" refs/remotes/origin refs/remotes/upstream 2>/dev/null) ]]; then
       continue
     fi
     case "$subject" in

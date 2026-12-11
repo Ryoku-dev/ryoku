@@ -179,9 +179,6 @@
 "Mod+Shift+W" = "spawn ryogami wallpaper random"
 "Mod+Shift+V" = "spawn ryoku-summon --app-id dev.ryoku.ryoport ryoport"
 "Mod+V" = "spawn ryoku-shell clipboard"
-"Mod+Shift+O" = { action = "spawn ryoku-shell ipc call oni open", repeat = false }
-"Alt+Alt_R" = { action = "spawn ryoku-shell ipc call oni tap", repeat = false }
-"Alt+MouseRight" = { action = "spawn ryoku-shell ipc call oni point", repeat = false }
 "Mod+Shift+M" = "spawn ryoku-shell visualizer-overlay"
 "Mod+Alt+M" = "spawn ryoku-shell visualizer-place"
 "Mod+grave" = { action = "spawn ryoku-shell voice", repeat = false }

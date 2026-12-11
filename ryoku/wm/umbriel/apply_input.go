@@ -108,7 +108,7 @@ func inputSettings(store map[string]any) (map[string]map[string]string, []wm.Unh
 	consume("desktop.input.disableWhileTyping", "input.touchpad", "disable_while_typing", boolean)
 	consume("desktop.input.mouseScrollFactor", "input.mouse", "scroll_factor", func(v any) string {
 		f, ok := v.(float64)
-		if !ok || f < 0.1 || f > 10 {
+		if !ok || math.IsNaN(f) || math.IsInf(f, 0) || f < 0.1 || f > 10 {
 			return ""
 		}
 		return strconv.FormatFloat(f, 'f', -1, 64)
@@ -213,7 +213,14 @@ func inputSettings(store map[string]any) (map[string]map[string]string, []wm.Unh
 		put("input.touchpad.gestures."+word+"_finger", direction, tomlString(action))
 	}
 	gestureDirs := map[string]bool{"up": true, "down": true, "left": true, "right": true}
-	_, gesturesPresent := val("desktop.input.gestures")
+	gesturesPresent := false
+	if gv, ok := val("desktop.input.gestures"); ok {
+		// An empty list falls back to the swipe toggles, as the Hub's own
+		// list reader does.
+		if l, isList := gv.([]any); !isList || len(l) > 0 {
+			gesturesPresent = true
+		}
+	}
 	if gesturesPresent {
 		mapped["desktop.input.gestures"] = true
 		// The list replaces the swipe toggles, as on Hyprland, so the
@@ -246,11 +253,26 @@ func inputSettings(store map[string]any) (map[string]map[string]string, []wm.Unh
 				}
 				direction, _ := entry["direction"].(string)
 				action, _ := gestureActions[func() string { s, _ := entry["action"].(string); return s }()]
-				if (fingers != 3 && fingers != 4) || !gestureDirs[direction] || action == "" {
+				dirs := []string{direction}
+				switch direction {
+				case "horizontal":
+					dirs = []string{"left", "right"}
+				case "vertical":
+					dirs = []string{"up", "down"}
+				}
+				validDir := true
+				for _, d := range dirs {
+					if !gestureDirs[d] {
+						validDir = false
+					}
+				}
+				if (fingers != 3 && fingers != 4) || !validDir || action == "" {
 					unhonored = append(unhonored, wm.Unhonored{Key: fmt.Sprintf("desktop.input.gestures[%d]", i), Reason: "Umbriel touchpad gestures only switch workspaces or open the overview, so this gesture cannot be carried over."})
 					continue
 				}
-				setGesture(fingers, direction, action)
+				for _, d := range dirs {
+					setGesture(fingers, d, action)
+				}
 			}
 		}
 	} else if v, ok := val("desktop.input.workspaceSwipe"); ok {
