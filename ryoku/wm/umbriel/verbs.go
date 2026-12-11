@@ -16,6 +16,7 @@ func runDefaults() error {
       "gapsIn": 8,
       "gapsOut": 8,
       "borderSize": 2,
+      "titleBars": false,
       "rounding": 10,
       "activeBorder": "#7aa3ff",
       "inactiveBorder": "#292933",
