@@ -16,27 +16,27 @@ Column {
 
     spacing: 8
 
-    readonly property var adapter: Bluetooth.defaultAdapter
-    readonly property bool btOn: page.adapter !== null && page.adapter.enabled
-    readonly property bool scanning: page.btOn && page.adapter.discovering
+    readonly property var adapter: BluetoothPower.adapter
+    readonly property bool btOn: BluetoothPower.enabled
+    readonly property bool scanning: page.btOn && page.adapter !== null && page.adapter.discovering
     property bool wantScan: true
 
     readonly property var devices: {
-        if (!page.btOn || !Bluetooth.devices) return [];
-        var vals = Bluetooth.devices.values;
+        if (!page.btOn) return [];
+        var vals = BluetoothPower.devices;
         var out = [];
         for (var i = 0; i < vals.length; i++) {
             var d = vals[i];
             if (!d) continue;
-            if (d.connected || d.paired || d.bonded
+            if (d.connected || BtLink.isSaved(d)
                     || (d.name && d.name.length > 0)
                     || (d.deviceName && d.deviceName.length > 0)) out.push(d);
         }
         return out;
     }
     readonly property var connectedList: page.devices.filter(function (d) { return d.connected; })
-    readonly property var savedList: page.devices.filter(function (d) { return (d.paired || d.bonded) && !d.connected; })
-    readonly property var nearbyList: page.devices.filter(function (d) { return !d.paired && !d.bonded && !d.connected; })
+    readonly property var savedList: page.devices.filter(function (d) { return BtLink.isSaved(d) && !d.connected; })
+    readonly property var nearbyList: page.devices.filter(function (d) { return !BtLink.isSaved(d) && !d.connected; })
 
     property string pairingAddr: ""
     property string pairError: ""
@@ -65,14 +65,18 @@ Column {
         if (!/^([0-9A-Fa-f]{2}:){5}[0-9A-Fa-f]{2}$/.test(mac)) return;
         page.pairError = "";
         page.pairingAddr = mac;
-        pairProc.command = BtLink.linkCommand(mac);
+        pairProc.command = BtLink.linkCommand(mac, page.adapter);
         pairProc.running = false;
         pairProc.running = true;
     }
     function disconnect(d) {
         if (!d || page.busy) return;
         page.pairError = "";
-        d.disconnect();
+        if (d.disconnect) {
+            d.disconnect();
+            return;
+        }
+        Quickshell.execDetached(["bluetoothctl", "disconnect", String(d.address || "")]);
     }
     property string forgetArmed: ""
     // a device gone stale on the other end only pairs again once this side forgets it too
@@ -86,7 +90,11 @@ Column {
         }
         page.forgetArmed = "";
         page.pairError = "";
-        d.forget();
+        if (d.forget) {
+            d.forget();
+            return;
+        }
+        Quickshell.execDetached(["bluetoothctl", "remove", String(d.address || "")]);
     }
     Timer {
         id: disarmForget
@@ -101,12 +109,18 @@ Column {
         id: pairProc
         command: []
         stdout: StdioCollector { id: pairOut }
+        stderr: StdioCollector { id: pairErr }
         onExited: (code) => {
             page.pairingAddr = "";
             if (code === 0) return;
-            var lines = String(pairOut.text || "").trim().split("\n");
-            page.pairError = lines.length > 0 && lines[lines.length - 1].length > 0
-                ? lines[lines.length - 1] : I18n.tr("Could not connect");
+            if (code === 127) {
+                page.pairError = I18n.tr("The Bluetooth helper is not installed.");
+                return;
+            }
+            var lines = String(pairOut.text + "\n" + pairErr.text).split("\n")
+                .map(line => line.trim()).filter(line => line.length > 0);
+            page.pairError = lines.length > 0 ? lines[lines.length - 1]
+                : I18n.tr("Could not connect");
         }
     }
 
@@ -114,6 +128,9 @@ Column {
     Component.onDestruction: BluetoothDiscovery.setDiscovering(page, page.adapter, false)
     onBtOnChanged: page.syncScan()
     onWantScanChanged: page.syncScan()
+    // a bluetoothd restart can keep the radio on through the CLI feed while the
+    // adapter object is replaced; scan again on the new one
+    onAdapterChanged: page.syncScan()
     // the link helper stops every scan while it negotiates
     onBusyChanged: if (!page.busy) page.syncScan()
 
@@ -163,7 +180,7 @@ Column {
         }
         IconButton {
             anchors.verticalCenter: parent.verticalCenter
-            visible: row.modelData.paired === true || row.modelData.bonded === true
+            visible: BtLink.isSaved(row.modelData)
             enabled: !page.busy
             readonly property bool armed: page.forgetArmed === String(row.modelData.address || "")
             icon: armed ? "delete_forever" : "delete"
@@ -196,7 +213,7 @@ Column {
             anchors.verticalCenter: parent.verticalCenter
             visible: BluetoothPower.available
             enabled: !BluetoothPower.hardBlocked
-            checked: page.adapter ? page.adapter.enabled : false
+            checked: BluetoothPower.enabled
             onToggled: v => BluetoothPower.setEnabled(v)
         }
     }

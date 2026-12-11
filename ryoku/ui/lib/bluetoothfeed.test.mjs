@@ -1,6 +1,6 @@
 import { createRequire } from "node:module";
 const require = createRequire(import.meta.url);
-const { frameFrom, resolve } = require("./BluetoothFeed.js");
+const { frameFrom, resolve } = require("./bluetoothfeed.js");
 
 let failed = 0;
 function eq(actual, expected, msg) {
@@ -18,6 +18,30 @@ eq(frameFrom({ running: true, adapters: [null, { name: "x" }] }).adapters.length
 const shared = { running: true, adapters: [{ path: "/org/bluez/hci0" }, { name: "x" }] };
 frameFrom(shared);
 eq(shared.adapters.length, 2, "the shared bus frame is never mutated");
+
+const named = {
+    address: "11:22:33:44:55:66",
+    name: "11:22:33:44:55:66",
+    deviceName: "WH-1000XM6",
+    icon: "audio-headset",
+    paired: true,
+    bonded: true,
+    connected: true,
+    battery: 80,
+    batteryAvailable: true
+};
+const devFrame = frameFrom({
+    running: true,
+    adapters: [{ path: "/org/bluez/hci0", powered: true }],
+    devices: [null, { name: "no address" }, named]
+});
+eq(devFrame.devices.length, 1, "a device needs an address");
+eq(devFrame.devices[0].deviceName, "WH-1000XM6", "the device-reported name is kept");
+eq(devFrame.devices[0].bonded && devFrame.devices[0].connected, true, "bond and connection come from the frame");
+eq(devFrame.devices[0].battery, 80, "battery comes from the frame");
+named.deviceName = "changed";
+eq(devFrame.devices[0].deviceName, "WH-1000XM6", "the copied device is not the bus object");
+eq(frameFrom({ running: false, adapters: [] }).devices.length, 0, "a frame without devices is an empty list");
 
 const gone = frameFrom({ running: false, adapters: [] });
 const offFrame = frameFrom({ running: true, adapters: [{ path: "/org/bluez/hci0", powered: false }] });
