@@ -25,8 +25,8 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Install Lua
-        run: sudo apt-get update && sudo apt-get install -y lua5.4
+        run: sudo apt-get update && sudo apt-get install -y lua5.4 || sudo apt-get install -y lua
       - name: Workspace grid and scratchpad
         run: |
-          luac5.4 -p ryoku/hyprland/modules/workspaces.lua tests/hyprland-workspaces.lua
-          lua5.4 tests/hyprland-workspaces.lua
+          luac -p ryoku/hyprland/modules/workspaces.lua tests/hyprland-workspaces.lua
+          lua tests/hyprland-workspaces.lua

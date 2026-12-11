@@ -28,8 +28,8 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Install Lua
-        run: sudo apt-get update && sudo apt-get install -y lua5.4
+        run: sudo apt-get update && sudo apt-get install -y lua5.4 || sudo apt-get install -y lua
       - name: Wait for shortcut modifiers before insertion
         run: |
-          luac5.4 -p ryoku/hyprland/modules/voice.lua tests/hyprland-voice.lua
-          lua5.4 tests/hyprland-voice.lua
+          luac -p ryoku/hyprland/modules/voice.lua tests/hyprland-voice.lua
+          lua tests/hyprland-voice.lua

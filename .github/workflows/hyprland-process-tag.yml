@@ -27,8 +27,8 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Install Lua
-        run: sudo apt-get update && sudo apt-get install -y lua5.4
+        run: sudo apt-get update && sudo apt-get install -y lua5.4 || sudo apt-get install -y lua
       - name: Process tag regression
         run: |
-          luac5.4 -p ryoku/hyprland/modules/process_tag.lua ryoku/hyprland/modules/window_rules.lua tests/hyprland-process-tag.lua
-          lua5.4 tests/hyprland-process-tag.lua
+          luac -p ryoku/hyprland/modules/process_tag.lua ryoku/hyprland/modules/window_rules.lua tests/hyprland-process-tag.lua
+          lua tests/hyprland-process-tag.lua
