@@ -117,6 +117,9 @@ fetch_closure() {
 	rm -rf "$root"
 	mkdir -p "$root"
 	seed_keys "$root"
+	# Keys present before the sync, so the audit below can tell what the
+	# sync itself imported from what the build host seeded.
+	(cd "$root/var/db/xbps/keys" && compgen -G '*.plist' >/dev/null && printf '%s\n' *.plist | LC_ALL=C sort || true) >"$WORK/keys-before-$name"
 	log "Downloading $name closure ($# requested packages)"
 	XBPS_ARCH=$ARCH xbps-install \
 		-r "$root" -c "$WORK/cache" -i -S -D -y \
@@ -131,9 +134,18 @@ fetch_closure target "${target_packages[@]}"
 # downloaded archives are copied into the offline repository.
 UNIVERSAL_FINGERPRINT='0f:fa:c3:8e:fd:cd:c9:52:88:f0:34:ca:df:6c:c6:fa'
 # XBPS names each key file after the key's fingerprint; the file body holds
-# only the public key, size and signer, so match on the name.
-[[ -f $WORK/root-target/var/db/xbps/keys/$UNIVERSAL_FINGERPRINT.plist ]] \
+# only the public key, size and signer, so match on the name. A key the host
+# seeded counts as present, but the sync must not have imported any key other
+# than the documented one, or a compromised repository's own key would sit
+# beside the seeded one and pass.
+keys_after=$(cd "$WORK/root-target/var/db/xbps/keys" && compgen -G '*.plist' >/dev/null && printf '%s\n' *.plist | LC_ALL=C sort || true)
+[[ $keys_after == *"$UNIVERSAL_FINGERPRINT.plist"* ]] \
 	|| die "UniversalRepository signing key fingerprint mismatch; refusing its packages"
+while IFS= read -r key; do
+	[[ -n $key && $key != "$UNIVERSAL_FINGERPRINT.plist" ]] || continue
+	grep -qxF -- "$key" "$WORK/keys-before-target" \
+		|| die "the repository sync imported an unexpected signing key ($key); refusing its packages"
+done <<<"$keys_after"
 
 # Fetch conflicting NVIDIA branches through separate roots into the shared cache.
 nvidia_branches=(

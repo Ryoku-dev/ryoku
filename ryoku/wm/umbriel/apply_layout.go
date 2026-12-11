@@ -89,7 +89,9 @@ func layoutSettings(store map[string]any) (map[string]map[string]string, []wm.Un
 		switch {
 		case !inOK:
 			unhonored = append(unhonored, wm.Unhonored{Key: "desktop.appearance.gapsIn", Reason: "Umbriel cannot express the saved value for this layout setting."})
-		case !outOK || inNum != outNum:
+		case !outOK || boundedInt(outNum, 0, 500) == "":
+			unhonored = append(unhonored, wm.Unhonored{Key: "desktop.appearance.gapsIn", Reason: "Umbriel has one gap for inner and outer spacing, and the saved outer gap cannot honor this value."})
+		case inNum != outNum:
 			unhonored = append(unhonored, wm.Unhonored{Key: "desktop.appearance.gapsIn", Reason: "Umbriel has one gap for inner and outer spacing, so only the outer gap applies."})
 		}
 	}

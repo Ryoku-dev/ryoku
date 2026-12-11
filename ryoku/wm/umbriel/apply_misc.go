@@ -123,6 +123,9 @@ func miscSettings(store map[string]any) (map[string]map[string]string, []wm.Unho
 					unhonored = append(unhonored, wm.Unhonored{Key: fmt.Sprintf("desktop.autostart[%d]", i), Reason: "A saved autostart entry is not one Umbriel can read."})
 					continue
 				}
+				if enabled, ok := entry["enabled"].(bool); ok && !enabled {
+					continue
+				}
 				cmd, _ := entry["command"].(string)
 				if strings.TrimSpace(cmd) == "" {
 					continue
