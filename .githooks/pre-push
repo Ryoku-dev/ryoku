@@ -103,7 +103,7 @@ trusted_remote_refs=()
 while IFS= read -r remote; do
   url=$(git remote get-url "$remote" 2>/dev/null || true)
   url_lc=$(printf '%s' "$url" | tr '[:upper:]' '[:lower:]')
-  if [[ $url_lc =~ ^(https?://|ssh://([^@]+@)?|git@)github\.com[:/]ryoku-dev/ryoku(\.git)?/?$ ]]; then
+  if [[ $url_lc =~ ^(https?://|ssh://([^@]+@)?|git@)github\.com[:/]ryoku-dev/ryoku(-arch)?(\.git)?/?$ ]]; then
     trusted_remote_refs+=("refs/remotes/$remote")
   fi
 done < <(git remote)
