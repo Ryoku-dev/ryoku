@@ -8,7 +8,11 @@ package main
 
 import (
 	"bufio"
+	"crypto/sha256"
+	"encoding/base64"
+	"encoding/hex"
 	"encoding/json"
+	"encoding/pem"
 	"errors"
 	"fmt"
 	"io"
@@ -1478,10 +1482,112 @@ func stepVoidRepo(e *engine) error {
 		`mv -f /var/lib/ryoku/channel-intent.new /var/lib/ryoku/channel-intent`); err != nil {
 		return err
 	}
+	// Umbriel comes from the UniversalRepository third-party repository;
+	// verify its signing key in an isolated XBPS root first, install the
+	// verified plist, write its repo entry, and sync without -y so other
+	// repositories are never conflated or auto-trusted.
+	if e.p != nil && e.p.compositor == wm.ProviderUmbriel {
+		universalConf := filepath.Join(filepath.Dir(voidRepoConfig), "10-universalrepository.conf")
+		if e.dry {
+			e.say(i18n.T("DRYRUN: would verify UniversalRepository signing key in an isolated root and install its trusted plist and repo config"))
+		} else {
+			if err := e.enableUniversalRepo(universalConf); err != nil {
+				return err
+			}
+		}
+	}
 	if writeOverride {
 		return e.sudo("xbps-install", "-S")
 	}
 	return e.sudo("xbps-install", "--repository", repository, "-S")
+}
+
+const (
+	universalRepoURL              = "https://universalrepo.pages.dev/void"
+	universalRepoKeyFile          = "0f:fa:c3:8e:fd:cd:c9:52:88:f0:34:ca:df:6c:c6:fa.plist"
+	universalRepoPublicKeyDERHash = "43b40c9e564de65363d00959de80eb4a87e79450bc7217e1c96d09f4acd8529e"
+)
+
+var xbpsPublicKeyPattern = regexp.MustCompile(`(?s)<key>public-key</key>\s*<data>(.*?)</data>`)
+
+func (e *engine) enableUniversalRepo(conf string) error {
+	tmpRoot, err := os.MkdirTemp("", "ryoku-universal-xbps-*")
+	if err != nil {
+		return err
+	}
+	defer func() {
+		_ = os.RemoveAll(tmpRoot)
+		_ = e.sudo("rm", "-rf", tmpRoot)
+	}()
+	tmpKeys := filepath.Join(tmpRoot, "var", "db", "xbps", "keys")
+	if err := os.MkdirAll(tmpKeys, 0o755); err != nil {
+		return err
+	}
+	if err := e.sudo("xbps-install", "-r", tmpRoot, "-i", "--repository="+universalRepoURL, "-Sy"); err != nil {
+		return err
+	}
+	verifiedPlist, err := verifyUniversalKeyDir(tmpKeys)
+	if err != nil {
+		return err
+	}
+	dstKey := filepath.Join(voidTrustedKeyDir, universalRepoKeyFile)
+	if err := e.sudo("install", "-Dm644", verifiedPlist, dstKey); err != nil {
+		return err
+	}
+	if err := e.sudo("mkdir", "-p", filepath.Dir(conf)); err != nil {
+		return err
+	}
+	if err := e.sudoWrite(conf, "repository="+universalRepoURL+"\n"); err != nil {
+		return err
+	}
+	return e.sudo("chmod", "644", conf)
+}
+
+// verifyUniversalKeyDir requires the isolated keyring to hold only the
+// pinned UniversalRepository plist and verifies its RSA public-key DER
+// digest rather than trusting the filename alone.
+func verifyUniversalKeyDir(keyDir string) (string, error) {
+	entries, err := os.ReadDir(keyDir)
+	if err != nil {
+		return "", err
+	}
+	var plists []string
+	for _, entry := range entries {
+		if strings.HasSuffix(entry.Name(), ".plist") {
+			plists = append(plists, entry.Name())
+		}
+	}
+	if len(plists) != 1 || plists[0] != universalRepoKeyFile {
+		return "", fmt.Errorf("%s", i18n.T("UniversalRepository signing key does not match the documented fingerprint; refusing to trust it"))
+	}
+	plistPath := filepath.Join(keyDir, universalRepoKeyFile)
+	body, err := os.ReadFile(plistPath)
+	if err != nil {
+		return "", err
+	}
+	match := xbpsPublicKeyPattern.FindSubmatch(body)
+	if match == nil {
+		return "", fmt.Errorf("%s", i18n.T("UniversalRepository signing key plist lacks public-key data; refusing to trust it"))
+	}
+	cleaned := strings.Map(func(r rune) rune {
+		if r == ' ' || r == '\n' || r == '\r' || r == '\t' {
+			return -1
+		}
+		return r
+	}, string(match[1]))
+	pemBytes, err := base64.StdEncoding.DecodeString(cleaned)
+	if err != nil {
+		return "", err
+	}
+	block, _ := pem.Decode(pemBytes)
+	if block == nil {
+		return "", fmt.Errorf("%s", i18n.T("UniversalRepository signing key plist contains invalid PEM data; refusing to trust it"))
+	}
+	sum := sha256.Sum256(block.Bytes)
+	if hex.EncodeToString(sum[:]) != universalRepoPublicKeyDERHash {
+		return "", fmt.Errorf("%s", i18n.T("UniversalRepository signing public key digest mismatch; refusing to trust it"))
+	}
+	return plistPath, nil
 }
 
 type fedoraCopr struct {
@@ -1489,10 +1595,10 @@ type fedoraCopr struct {
 	includepkgs string
 }
 
-func rpmPrimaryFingerprint(colons string) (string, error) {
+func rpmPrimaryFingerprint(colons, wantFingerprint string) (string, error) {
 	var fingerprints []string
 	primaryCount := 0
-	wantFingerprint := false
+	wantFingerprintNext := false
 	for _, line := range strings.Split(colons, "\n") {
 		fields := strings.Split(line, ":")
 		if len(fields) < 10 {
@@ -1501,26 +1607,26 @@ func rpmPrimaryFingerprint(colons string) (string, error) {
 		switch fields[0] {
 		case "pub":
 			primaryCount++
-			wantFingerprint = true
+			wantFingerprintNext = true
 		case "fpr":
-			if wantFingerprint {
+			if wantFingerprintNext {
 				fingerprints = append(fingerprints, strings.ToUpper(fields[9]))
-				wantFingerprint = false
+				wantFingerprintNext = false
 			}
 		case "sub":
-			wantFingerprint = false
+			wantFingerprintNext = false
 		}
 	}
 	if primaryCount != 1 || len(fingerprints) != 1 {
 		return "", fmt.Errorf(i18n.T("release key contains %d primary keys; expected exactly one"), primaryCount)
 	}
-	if fingerprints[0] != fedoraKeyFingerprint {
-		return "", fmt.Errorf(i18n.T("release key fingerprint is %s; expected %s"), fingerprints[0], fedoraKeyFingerprint)
+	if fingerprints[0] != wantFingerprint {
+		return "", fmt.Errorf(i18n.T("release key fingerprint is %s; expected %s"), fingerprints[0], wantFingerprint)
 	}
 	return fingerprints[0], nil
 }
 
-func verifyRPMKey(keyPath, home, exportPath string) error {
+func verifyRPMKey(keyPath, home, exportPath, wantFingerprint string) error {
 	importCmd := exec.Command("gpg", "--batch", "--homedir", home, "--import-options", "import-minimal", "--import", keyPath)
 	if out, err := importCmd.CombinedOutput(); err != nil {
 		return fmt.Errorf(i18n.T("import release key: %w: %s"), err, strings.TrimSpace(string(out)))
@@ -1530,7 +1636,7 @@ func verifyRPMKey(keyPath, home, exportPath string) error {
 	if err != nil {
 		return fmt.Errorf(i18n.T("inspect release key: %w"), err)
 	}
-	fingerprint, err := rpmPrimaryFingerprint(string(out))
+	fingerprint, err := rpmPrimaryFingerprint(string(out), wantFingerprint)
 	if err != nil {
 		return err
 	}
@@ -1681,7 +1787,7 @@ func stepFedoraRepo(e *engine) error {
 		if err := os.Mkdir(gnupg, 0o700); err != nil {
 			return err
 		}
-		if err := verifyRPMKey(download, gnupg, verified); err != nil {
+		if err := verifyRPMKey(download, gnupg, verified, fedoraKeyFingerprint); err != nil {
 			return err
 		}
 	}
@@ -1732,6 +1838,16 @@ func stepFedoraRepo(e *engine) error {
 			}
 		}
 	}
+	// Umbriel's compositor and portal come from Terra's nightly repository,
+	// which Ryoku does not maintain; its release package owns the repo file
+	// and signing key.
+	if e.p != nil && e.p.compositor == wm.ProviderUmbriel {
+		if e.dry {
+			e.say(i18n.T("DRYRUN: would enable the Terra repository for Umbriel"))
+		} else if err := e.enableTerraRepo(); err != nil {
+			return err
+		}
+	}
 	if err := e.sudoSh(`umask 022 && mkdir -p /var/lib/ryoku && ` +
 		`printf '%s\n' '` + channel + `' > /var/lib/ryoku/channel-intent.new && ` +
 		`mv -f /var/lib/ryoku/channel-intent.new /var/lib/ryoku/channel-intent`); err != nil {
@@ -1742,6 +1858,90 @@ func stepFedoraRepo(e *engine) error {
 		return err
 	}
 	return verifyFedoraRepoReadable(e)
+}
+
+var terraKeyFingerprints = map[string]string{
+	"41": "13C97683122B3B4C28E5D4133B922F8474A2DEA2",
+	"42": "63FBD5230A95AACC5F9D2A19CD9A823AD6A7A542",
+	"43": "47F7A5060E38FC07F674D11BE43DBFE05C4F92A3",
+	"44": "AE09157A4DE88B497EA1D5D300CDAB43DE226D6F",
+	"45": "C2AC02124AF114F086592E3C8DDE7D14C1C23D8C",
+}
+
+// enableTerraRepo installs terra-release when absent, or turns the
+// repository back on when the package is present but disabled, mirroring
+// `ryoku-host repo enable terra` so a resumed install converges the same
+// way a compositor switch does.
+func (e *engine) enableTerraRepo() error {
+	dnf := e.d().installCmd[0]
+	if e.sudo("rpm", "-q", "terra-release") == nil {
+		if terraRepoEnabled(e, dnf) {
+			return nil
+		}
+		if err := e.sudo(dnf, "config-manager", "setopt", "terra.enabled=1"); err == nil {
+			return nil
+		}
+		if err := e.sudo(dnf, "config-manager", "--setopt=terra.enabled=1"); err != nil {
+			return fmt.Errorf(i18n.T("enable Terra repository: %w"), err)
+		}
+		return nil
+	}
+	release, err := fedoraReleaseVersion("/etc/os-release")
+	if err != nil {
+		return err
+	}
+	wantFingerprint, pinned := terraKeyFingerprints[release]
+	if !pinned {
+		return fmt.Errorf(i18n.T("no pinned Terra signing key fingerprint is configured for Fedora %s; refusing to install terra-release without signature verification"), release)
+	}
+	work, err := os.MkdirTemp("", "ryoku-terra-key-*")
+	if err != nil {
+		return err
+	}
+	defer os.RemoveAll(work)
+	if err := os.Chmod(work, 0o700); err != nil {
+		return err
+	}
+	keyURL := "https://repos.fyralabs.com/terra" + release + "/key.asc"
+	download := filepath.Join(work, "terra-key.asc")
+	if err := e.cmd("", nil, "curl", "--fail", "--location", "--retry", "3",
+		"--proto", "=https", "--proto-redir", "=https", "--output", download, keyURL); err != nil {
+		return err
+	}
+	gnupg := filepath.Join(work, "gnupg")
+	if err := os.Mkdir(gnupg, 0o700); err != nil {
+		return err
+	}
+	verified := filepath.Join(work, "RPM-GPG-KEY-terra"+release)
+	if err := verifyRPMKey(download, gnupg, verified, wantFingerprint); err != nil {
+		return err
+	}
+	if err := e.sudo("rpm", "--import", verified); err != nil {
+		return err
+	}
+	if err := e.sudo(dnf, "install", "-y",
+		"--repofrompath", "terra,https://repos.fyralabs.com/terra"+release,
+		"--setopt=terra.gpgcheck=1",
+		"--setopt=terra.gpgkey=file://"+verified,
+		"terra-release"); err != nil {
+		return fmt.Errorf(i18n.T("enable Terra repository: %w"), err)
+	}
+	return nil
+}
+
+func terraRepoEnabled(e *engine, dnf string) bool {
+	sudoArgs := append([]string{"-n"}, sudoArgv([]string{dnf, "repolist", "enabled", "-q"}, false)...)
+	e.say("$ " + shellJoin("sudo", sudoArgs))
+	out, err := exec.Command("sudo", sudoArgs...).CombinedOutput()
+	if err != nil {
+		return false
+	}
+	for _, line := range strings.Split(string(out), "\n") {
+		if fields := strings.Fields(line); len(fields) > 0 && fields[0] == "terra" {
+			return true
+		}
+	}
+	return false
 }
 
 func stepRepo(e *engine) error {

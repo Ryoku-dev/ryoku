@@ -12,7 +12,14 @@ Item {
     id: root
 
     property bool active: false
-    readonly property var layouts: Providers.layouts
+    // Monocle is Hyprland's single-window layout; a stacking compositor
+    // offers its pile instead, never both.
+    readonly property var layouts: {
+        var ls = Providers.layouts.filter(function (l) { return l !== "monocle" || !Wm.caps.stackingLayout; });
+        if (Wm.caps.stackingLayout)
+            ls = ls.concat(["stacking"]);
+        return ls;
+    }
     property string current: ""
     readonly property bool available: Wm.caps.tiledLayout === true
     signal stopped()

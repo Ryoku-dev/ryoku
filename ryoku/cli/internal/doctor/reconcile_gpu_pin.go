@@ -15,7 +15,9 @@ var (
 		return wm.SessionGap(name) != "compositor"
 	}
 	gpuPinSupported = func() bool {
-		for _, name := range wm.Providers() {
+		// Installed-gated inside (SessionGap), so canvassing unoffered
+		// providers is safe: an absent compositor never enables the check.
+		for _, name := range wm.AllProviders() {
 			if wm.GpuPinFile(name) != "" && gpuPinProviderInstalled(name) {
 				return true
 			}

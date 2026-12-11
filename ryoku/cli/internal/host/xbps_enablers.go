@@ -1,6 +1,10 @@
 package host
 
-import "strings"
+import (
+	"os"
+	"path/filepath"
+	"strings"
+)
 
 // Void keeps 32-bit and non-free software in official repositories that stay
 // off until their void-repo-* package is installed. A table row names the
@@ -13,7 +17,10 @@ var xbpsEnablerPackages = map[string]string{
 	"multilib-nonfree": "void-repo-multilib-nonfree",
 }
 
-// xbpsEnablers lists the enabler packages one row needs, in the order named.
+// xbpsEnablers lists the enablers one row needs, in the order named. Most
+// are packages (above); "universal" is the conf-file third-party repository
+// UniversalRepository, enabled by writing its xbps.d entry and syncing
+// instead of installing a package.
 func xbpsEnablers(mapping packageMapping) []string {
 	repos, ok := strings.CutPrefix(strings.TrimSpace(mapping.Note), "repo=")
 	if !ok {
@@ -21,7 +28,10 @@ func xbpsEnablers(mapping packageMapping) []string {
 	}
 	var enablers []string
 	for _, repo := range strings.Split(repos, ",") {
-		if enabler := xbpsEnablerPackages[strings.TrimSpace(repo)]; enabler != "" {
+		repo = strings.TrimSpace(repo)
+		if repo == "universal" {
+			enablers = append(enablers, "universal")
+		} else if enabler := xbpsEnablerPackages[repo]; enabler != "" {
 			enablers = append(enablers, enabler)
 		}
 	}
@@ -49,6 +59,12 @@ func xbpsEnablersFor(table packageTable, names []string) []string {
 func (a *App) ensureXBPSEnablers(enablers []string) int {
 	var missing []string
 	for _, enabler := range enablers {
+		if enabler == "universal" {
+			if code := a.enableUniversalRepo(); code != ExitOK {
+				return code
+			}
+			continue
+		}
 		if a.probe("xbps-query", enabler).Code != 0 {
 			missing = append(missing, enabler)
 		}
@@ -59,6 +75,11 @@ func (a *App) ensureXBPSEnablers(enablers []string) int {
 	return commandExit(a.run("xbps-install", append([]string{"-Sy"}, missing...)...))
 }
 
+func (a *App) universalRepoEnabled() bool {
+	body, err := os.ReadFile(filepath.Join(a.xbpsConfigDir(), "10-universalrepository.conf"))
+	return err == nil && strings.Contains(string(body), universalRepoURL)
+}
+
 // xbpsRowAvailable answers whether one row can be installed on this host: its
 // packages are in the enabled repositories, or a repository it needs is still
 // off and its enabler can be installed (the table vouches for the rest).
@@ -66,6 +87,14 @@ func xbpsRowAvailable(mapping packageMapping, installed func(string) bool, remot
 	pending := false
 	for _, enabler := range xbpsEnablers(mapping) {
 		if installed(enabler) {
+			continue
+		}
+		if enabler == "universal" {
+			// The conf-file repository can always be established at
+			// install time when absent, so the row counts as available;
+			// once configured, the row's own packages are remote-probed
+			// below.
+			pending = true
 			continue
 		}
 		if !remote(enabler) {

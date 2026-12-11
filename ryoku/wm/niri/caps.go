@@ -71,6 +71,7 @@ var capsManifest = []wm.Capability{
 	wm.CapKeyboardLayoutSwitch,
 	wm.CapMonitorConfig,
 	wm.CapWindowFloat,
+	wm.CapWindowPlace,
 	wm.CapSessionExit,
 	wm.CapNightLight,
 	wm.CapTouchpadToggle,

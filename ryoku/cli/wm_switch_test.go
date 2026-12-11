@@ -91,3 +91,18 @@ func TestWmSwitchPackageChecksAndInstallUseHostSeam(t *testing.T) {
 		t.Fatalf("switch install = %q, want %q", got, wantInstall)
 	}
 }
+
+// Every provider the seam knows is offered now that each has a published
+// variant package and an official-repository compositor source.
+func TestKnownAllProviderIncludesUmbrielWithoutOptIn(t *testing.T) {
+	t.Setenv("RYOKU_WM_EXPERIMENTAL", "")
+	if !knownProvider("umbriel") {
+		t.Fatal("umbriel not offered")
+	}
+	if !knownAllProvider("umbriel") {
+		t.Fatal("umbriel unknown to the all-provider query")
+	}
+	if !knownAllProvider("niri") || knownAllProvider("nope") {
+		t.Fatal("all-provider lookup misclassifies a shipped or unknown name")
+	}
+}

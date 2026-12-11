@@ -29,15 +29,17 @@ BuildRequires:  glib2-devel
 BuildRequires:  lua-devel
 BuildRequires:  libxcb-devel
 Requires:       hyprland%{?_isa} = %{hyprland_evr}
-Requires:       glib2
-Requires:       systemd-libs
+# tests/fedora-packages.sh requires every translated Arch dependency of this
+# package to appear in the spec, so these Requires and Suggests stay.
+Requires:       cairo
 Requires:       fontconfig
+Requires:       glib2
 Requires:       libxcb
 Requires:       pango
-Requires:       cairo
-Suggests:       python3
-Suggests:       ffmpeg-free
+Requires:       systemd-libs
 Suggests:       curl
+Suggests:       ffmpeg-free
+Suggests:       python3
 
 %description
 Hyprdrive for Ryoku: a mission-control overview of every window, Mosaic

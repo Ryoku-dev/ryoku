@@ -91,5 +91,486 @@
   "unit": "px/s",
   "adv": true,
   "page": "windowmanager"
+ },
+ {
+  "tab": "Behaviour",
+  "group": "STARTUP",
+  "key": "wm.umbriel.showCheatsheet",
+  "label": "Show the shortcut list at sign-in",
+  "desc": "Show Umbriel's own shortcut list when the session starts",
+  "ctl": "sw",
+  "src": "desktop.json",
+  "page": "windowmanager"
+ },
+ {
+  "tab": "Behaviour",
+  "group": "FOCUS",
+  "key": "wm.umbriel.focusOnActivate",
+  "label": "Windows asking for attention take focus",
+  "desc": "An app asking to be activated raises and focuses its window",
+  "ctl": "sw",
+  "src": "desktop.json",
+  "page": "windowmanager"
+ },
+ {
+  "tab": "Layout",
+  "group": "NEW WINDOWS",
+  "key": "wm.umbriel.attachModalDialogs",
+  "label": "Dialogs stay with their window",
+  "desc": "Modal dialogs attach to their parent and follow it",
+  "ctl": "sw",
+  "src": "desktop.json",
+  "page": "windowmanager"
+ },
+ {
+  "tab": "Behaviour",
+  "group": "COMPATIBILITY",
+  "key": "wm.umbriel.xwayland",
+  "label": "Legacy app support",
+  "desc": "Start the legacy app bridge on demand for older apps; takes effect at next sign-in",
+  "ctl": "sw",
+  "src": "desktop.json",
+  "adv": true,
+  "page": "windowmanager"
+ },
+ {
+  "tab": "Behaviour",
+  "group": "COMPATIBILITY",
+  "key": "wm.umbriel.xwaylandNativeResolution",
+  "label": "Legacy apps at native resolution",
+  "desc": "Older apps see the physical pixels on scaled displays; takes effect at next sign-in",
+  "ctl": "sw",
+  "src": "desktop.json",
+  "adv": true,
+  "page": "windowmanager"
+ },
+ {
+  "tab": "Behaviour",
+  "group": "COMPATIBILITY",
+  "key": "wm.umbriel.xwaylandXsettings",
+  "label": "Share display settings with legacy apps",
+  "desc": "Announce interface scale and cursor theme to older apps; takes effect at next sign-in",
+  "ctl": "sw",
+  "src": "desktop.json",
+  "adv": true,
+  "page": "windowmanager"
+ },
+ {
+  "tab": "Behaviour",
+  "group": "PRIVACY",
+  "key": "wm.umbriel.screencastDisableDynamicConfirmation",
+  "label": "Screen sharing without asking first",
+  "desc": "Apply screen-share actions immediately instead of confirming the first time",
+  "ctl": "sw",
+  "src": "desktop.json",
+  "adv": true,
+  "page": "windowmanager"
+ },
+ {
+  "tab": "Behaviour",
+  "group": "OVERVIEW",
+  "key": "wm.umbriel.overview.zoom",
+  "label": "Overview zoom",
+  "desc": "How large workspace previews are in the overview",
+  "ctl": "slid",
+  "src": "desktop.json",
+  "lo": 0.1,
+  "hi": 0.75,
+  "pct": true,
+  "page": "windowmanager"
+ },
+ {
+  "tab": "Behaviour",
+  "group": "OVERVIEW",
+  "key": "wm.umbriel.overview.backgroundBlur",
+  "label": "Blur behind the overview",
+  "desc": "Blur the desktop behind the overview",
+  "ctl": "sw",
+  "src": "desktop.json",
+  "page": "windowmanager"
+ },
+ {
+  "tab": "Behaviour",
+  "group": "OVERVIEW",
+  "key": "wm.umbriel.overview.workspaceWallpaper",
+  "label": "Wallpaper in previews",
+  "desc": "Show each display's wallpaper inside its overview preview",
+  "ctl": "sw",
+  "src": "desktop.json",
+  "page": "windowmanager"
+ },
+ {
+  "tab": "Behaviour",
+  "group": "OVERVIEW",
+  "key": "wm.umbriel.overview.shortcuts",
+  "label": "Number shortcuts in the overview",
+  "desc": "Show and accept number badges on workspace previews",
+  "ctl": "sw",
+  "src": "desktop.json",
+  "page": "windowmanager"
+ },
+ {
+  "tab": "Behaviour",
+  "group": "OVERVIEW",
+  "key": "wm.umbriel.overview.titles",
+  "label": "Window titles on cards",
+  "desc": "Show window titles on overview cards",
+  "ctl": "sw",
+  "src": "desktop.json",
+  "page": "windowmanager"
+ },
+ {
+  "tab": "Behaviour",
+  "group": "OVERVIEW",
+  "key": "wm.umbriel.overview.closeButtons",
+  "label": "Close buttons on cards",
+  "desc": "Show a close button on each overview card",
+  "ctl": "sw",
+  "src": "desktop.json",
+  "page": "windowmanager"
+ },
+ {
+  "tab": "Behaviour",
+  "group": "OVERVIEW",
+  "key": "wm.umbriel.overview.shortcutKeys",
+  "label": "Overview shortcut keys",
+  "desc": "The keys offered as workspace badges, at least two characters",
+  "ctl": "text",
+  "src": "desktop.json",
+  "adv": true,
+  "page": "windowmanager"
+ },
+ {
+  "tab": "Behaviour",
+  "group": "OVERVIEW",
+  "key": "wm.umbriel.overview.scrollFactorHorizontal",
+  "label": "Overview horizontal scroll speed",
+  "desc": "How fast horizontal scrolling moves the overview",
+  "ctl": "step",
+  "src": "desktop.json",
+  "lo": 0.1,
+  "hi": 10,
+  "adv": true,
+  "page": "windowmanager"
+ },
+ {
+  "tab": "Behaviour",
+  "group": "OVERVIEW",
+  "key": "wm.umbriel.overview.scrollFactorVertical",
+  "label": "Overview vertical scroll speed",
+  "desc": "How fast vertical scrolling moves the overview",
+  "ctl": "step",
+  "src": "desktop.json",
+  "lo": 0.1,
+  "hi": 10,
+  "adv": true,
+  "page": "windowmanager"
+ },
+ {
+  "tab": "Behaviour",
+  "group": "OVERVIEW",
+  "key": "wm.umbriel.overview.spread.allWorkspaces",
+  "label": "Spread covers every workspace",
+  "desc": "The window spread shows every workspace, not only the active one",
+  "ctl": "sw",
+  "src": "desktop.json",
+  "adv": true,
+  "page": "windowmanager"
+ },
+ {
+  "tab": "Behaviour",
+  "group": "OVERVIEW",
+  "key": "wm.umbriel.overview.spread.allOutputs",
+  "label": "Spread covers every display",
+  "desc": "The window spread shows every display's windows together",
+  "ctl": "sw",
+  "src": "desktop.json",
+  "adv": true,
+  "page": "windowmanager"
+ },
+ {
+  "tab": "Behaviour",
+  "group": "EFFECTS",
+  "key": "wm.umbriel.effects.border",
+  "label": "Border effect",
+  "desc": "Shader preset or pool drawn on the focused window's border; empty is none",
+  "ctl": "text",
+  "src": "desktop.json",
+  "adv": true,
+  "page": "windowmanager"
+ },
+ {
+  "tab": "Behaviour",
+  "group": "EFFECTS",
+  "key": "wm.umbriel.effects.window",
+  "label": "Window effect",
+  "desc": "Shader preset or pool drawn on every window; empty is none",
+  "ctl": "text",
+  "src": "desktop.json",
+  "adv": true,
+  "page": "windowmanager"
+ },
+ {
+  "tab": "Behaviour",
+  "group": "EFFECTS",
+  "key": "wm.umbriel.effects.screen",
+  "label": "Screen effect",
+  "desc": "Shader preset or pool drawn over every display; empty is none",
+  "ctl": "text",
+  "src": "desktop.json",
+  "adv": true,
+  "page": "windowmanager"
+ },
+ {
+  "tab": "Behaviour",
+  "group": "EFFECTS",
+  "key": "wm.umbriel.effects.screenCast",
+  "label": "Effect while captured",
+  "desc": "Shader shown on a display only while it is being captured whole",
+  "ctl": "text",
+  "src": "desktop.json",
+  "adv": true,
+  "page": "windowmanager"
+ },
+ {
+  "tab": "Behaviour",
+  "group": "EFFECTS",
+  "key": "wm.umbriel.effects.cursor",
+  "label": "Cursor effect",
+  "desc": "Shader preset or pool drawn around the pointer; empty is none",
+  "ctl": "text",
+  "src": "desktop.json",
+  "adv": true,
+  "page": "windowmanager"
+ },
+ {
+  "tab": "Behaviour",
+  "group": "EFFECTS",
+  "key": "wm.umbriel.effects.maxFps",
+  "label": "Effect frame cap",
+  "desc": "Frame rate cap for effect-only frames; 0 follows the display",
+  "ctl": "step",
+  "src": "desktop.json",
+  "lo": 0,
+  "hi": 240,
+  "unit": "fps",
+  "adv": true,
+  "page": "windowmanager"
+ },
+ {
+  "tab": "Behaviour",
+  "group": "EFFECTS",
+  "key": "wm.umbriel.effects.borderUnfocused",
+  "label": "Border effect on unfocused windows",
+  "desc": "Draw the border effect on decorated unfocused windows too",
+  "ctl": "sw",
+  "src": "desktop.json",
+  "adv": true,
+  "page": "windowmanager"
+ },
+ {
+  "tab": "Behaviour",
+  "group": "EFFECTS",
+  "key": "wm.umbriel.effects.inCapture",
+  "label": "Effects in captures",
+  "desc": "Include backdrop, window, screen and cursor effects in screenshots and recordings",
+  "ctl": "sw",
+  "src": "desktop.json",
+  "adv": true,
+  "page": "windowmanager"
+ },
+ {
+  "tab": "Behaviour",
+  "group": "HOT CORNERS",
+  "key": "wm.umbriel.hotCorners.topLeft.enabled",
+  "label": "Top-left hot corner",
+  "desc": "Run an action when the pointer rests in the top-left corner",
+  "ctl": "sw",
+  "src": "desktop.json",
+  "page": "windowmanager"
+ },
+ {
+  "tab": "Behaviour",
+  "group": "HOT CORNERS",
+  "key": "wm.umbriel.hotCorners.topLeft.delayMs",
+  "label": "Rest time",
+  "desc": "How long the pointer rests before the action fires",
+  "ctl": "step",
+  "src": "desktop.json",
+  "lo": 0,
+  "hi": 10000,
+  "unit": "ms",
+  "adv": true,
+  "when": {
+   "wm.umbriel.hotCorners.topLeft.enabled": [
+    true
+   ]
+  },
+  "page": "windowmanager"
+ },
+ {
+  "tab": "Behaviour",
+  "group": "HOT CORNERS",
+  "key": "wm.umbriel.hotCorners.topLeft.action",
+  "label": "Action",
+  "desc": "The action to run, written as Umbriel actions are written",
+  "ctl": "text",
+  "src": "desktop.json",
+  "adv": true,
+  "when": {
+   "wm.umbriel.hotCorners.topLeft.enabled": [
+    true
+   ]
+  },
+  "page": "windowmanager"
+ },
+ {
+  "tab": "Behaviour",
+  "group": "HOT CORNERS",
+  "key": "wm.umbriel.hotCorners.topRight.enabled",
+  "label": "Top-right hot corner",
+  "desc": "Run an action when the pointer rests in the top-right corner",
+  "ctl": "sw",
+  "src": "desktop.json",
+  "page": "windowmanager"
+ },
+ {
+  "tab": "Behaviour",
+  "group": "HOT CORNERS",
+  "key": "wm.umbriel.hotCorners.topRight.delayMs",
+  "label": "Rest time",
+  "desc": "How long the pointer rests before the action fires",
+  "ctl": "step",
+  "src": "desktop.json",
+  "lo": 0,
+  "hi": 10000,
+  "unit": "ms",
+  "adv": true,
+  "when": {
+   "wm.umbriel.hotCorners.topRight.enabled": [
+    true
+   ]
+  },
+  "page": "windowmanager"
+ },
+ {
+  "tab": "Behaviour",
+  "group": "HOT CORNERS",
+  "key": "wm.umbriel.hotCorners.topRight.action",
+  "label": "Action",
+  "desc": "The action to run, written as Umbriel actions are written",
+  "ctl": "text",
+  "src": "desktop.json",
+  "adv": true,
+  "when": {
+   "wm.umbriel.hotCorners.topRight.enabled": [
+    true
+   ]
+  },
+  "page": "windowmanager"
+ },
+ {
+  "tab": "Behaviour",
+  "group": "HOT CORNERS",
+  "key": "wm.umbriel.hotCorners.bottomLeft.enabled",
+  "label": "Bottom-left hot corner",
+  "desc": "Run an action when the pointer rests in the bottom-left corner",
+  "ctl": "sw",
+  "src": "desktop.json",
+  "page": "windowmanager"
+ },
+ {
+  "tab": "Behaviour",
+  "group": "HOT CORNERS",
+  "key": "wm.umbriel.hotCorners.bottomLeft.delayMs",
+  "label": "Rest time",
+  "desc": "How long the pointer rests before the action fires",
+  "ctl": "step",
+  "src": "desktop.json",
+  "lo": 0,
+  "hi": 10000,
+  "unit": "ms",
+  "adv": true,
+  "when": {
+   "wm.umbriel.hotCorners.bottomLeft.enabled": [
+    true
+   ]
+  },
+  "page": "windowmanager"
+ },
+ {
+  "tab": "Behaviour",
+  "group": "HOT CORNERS",
+  "key": "wm.umbriel.hotCorners.bottomLeft.action",
+  "label": "Action",
+  "desc": "The action to run, written as Umbriel actions are written",
+  "ctl": "text",
+  "src": "desktop.json",
+  "adv": true,
+  "when": {
+   "wm.umbriel.hotCorners.bottomLeft.enabled": [
+    true
+   ]
+  },
+  "page": "windowmanager"
+ },
+ {
+  "tab": "Behaviour",
+  "group": "HOT CORNERS",
+  "key": "wm.umbriel.hotCorners.bottomRight.enabled",
+  "label": "Bottom-right hot corner",
+  "desc": "Run an action when the pointer rests in the bottom-right corner",
+  "ctl": "sw",
+  "src": "desktop.json",
+  "page": "windowmanager"
+ },
+ {
+  "tab": "Behaviour",
+  "group": "HOT CORNERS",
+  "key": "wm.umbriel.hotCorners.bottomRight.delayMs",
+  "label": "Rest time",
+  "desc": "How long the pointer rests before the action fires",
+  "ctl": "step",
+  "src": "desktop.json",
+  "lo": 0,
+  "hi": 10000,
+  "unit": "ms",
+  "adv": true,
+  "when": {
+   "wm.umbriel.hotCorners.bottomRight.enabled": [
+    true
+   ]
+  },
+  "page": "windowmanager"
+ },
+ {
+  "tab": "Behaviour",
+  "group": "HOT CORNERS",
+  "key": "wm.umbriel.hotCorners.bottomRight.action",
+  "label": "Action",
+  "desc": "The action to run, written as Umbriel actions are written",
+  "ctl": "text",
+  "src": "desktop.json",
+  "adv": true,
+  "when": {
+   "wm.umbriel.hotCorners.bottomRight.enabled": [
+    true
+   ]
+  },
+  "page": "windowmanager"
+ },
+ {
+  "tab": "Behaviour",
+  "group": "POINTER",
+  "key": "wm.umbriel.dragOpacity",
+  "label": "Opacity while dragging",
+  "desc": "How transparent a window goes while you hold and drag it",
+  "ctl": "slid",
+  "src": "desktop.json",
+  "lo": 0,
+  "hi": 1,
+  "pct": true,
+  "adv": true,
+  "page": "windowmanager"
  }
 ]

@@ -275,10 +275,14 @@ func cmdWmConfig(args []string) {
 		name = args[0]
 	}
 	if name == "" {
-		die(i18n.T("no window manager detected; name one: %s"), strings.Join(wm.Providers(), ", "))
+		die(i18n.T("no window manager detected; name one: %s"), strings.Join(wm.AllProviders(), ", "))
 	}
-	if !knownProvider(name) {
-		die("unknown compositor %q; known: %s", name, strings.Join(wm.Providers(), ", "))
+	// A query, not an offer: deploy and delivery ask for every provider the
+	// seam knows, offered or not, or an experimental tree is never laid and
+	// its session starts on the compositor's built-in defaults. Offering a
+	// switch stays gated in cmdWmUse.
+	if !knownAllProvider(name) {
+		die("unknown compositor %q; known: %s", name, strings.Join(wm.AllProviders(), ", "))
 	}
 	// Generated files come from the provider, which is the only thing that knows
 	// what its apply authors; empty when that provider is not installed.
@@ -316,7 +320,9 @@ func cmdWmConfig(args []string) {
 func cmdWmResetPaths() {
 	seen := map[string]bool{}
 	var paths []string
-	for _, name := range wm.Providers() {
+	// Every provider the tree carries, offered or not, or a reset leaves an
+	// experimental tree's generated files behind.
+	for _, name := range wm.AllProviders() {
 		for _, rel := range wm.ResetPaths(name) {
 			if rel == "" || seen[rel] {
 				continue
@@ -389,6 +395,15 @@ func cmdWmUse(args []string) {
 		}
 		fmt.Printf(i18n.T("%s is ready. Log out and pick %s at the greeter.\n"), name, name)
 	} else {
+		// A compositor packaged in a third-party repository (Terra nightlies
+		// on Fedora, UniversalRepository on Void) needs that repository
+		// enabled before the transaction can resolve it. Arch/extra and the
+		// distro repos need nothing.
+		if source := wm.CompositorPackageSource(name); source.Repo != "" {
+			if err := sys.Sudo("ryoku-host", "repo", "enable", source.Repo); err != nil {
+				die(i18n.T("could not enable the %s repository for %s: %v"), source.Description, name, err)
+			}
+		}
 		// The variants are not exclusive, so the install leaves the outgoing
 		// compositor in place and "keep" means what it says. Older variants may
 		// still declare the shared virtual as a conflict; only then drop the
@@ -563,12 +578,27 @@ func knownProvider(name string) bool {
 	return false
 }
 
+// knownAllProvider reports whether the seam knows the name at all, offered
+// or held back behind the experimental flag. Query verbs use it; the switch
+// keeps knownProvider so an unoffered compositor is never proposed.
+func knownAllProvider(name string) bool {
+	for _, p := range wm.AllProviders() {
+		if p == name {
+			return true
+		}
+	}
+	return false
+}
+
 func printWmSwitchPreview(name, active, store string, report wm.ApplyReport, applyErr error) {
 	fmt.Printf(i18n.T("Preview: switch to %s\n"), name)
 	if kb := storeKeybindCount(store); kb > 0 {
 		fmt.Printf(i18n.T("  Keybinds: %d carry over unchanged (compositor-neutral).\n"), kb)
 	}
 	fmt.Print(i18n.T("  Settings: every desktop.* setting carries over; the target honours what it can.\n"))
+	if source := wm.CompositorPackageSource(name); source.Description != "" {
+		fmt.Printf(i18n.T("  The %s compositor itself comes from %s, not from Ryoku.\n"), name, source.Description)
+	}
 	switch {
 	case applyErr != nil:
 		fmt.Printf(i18n.T("  Unavailable features: install %s to preview the exact list.\n"), "ryoku-desktop-"+name)

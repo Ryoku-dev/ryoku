@@ -105,14 +105,17 @@ func TestRPMPrimaryFingerprintRejectsWrongOrMultipleKeys(t *testing.T) {
 		}
 		return b.String()
 	}
-	if got, err := rpmPrimaryFingerprint(listing(fedoraKeyFingerprint)); err != nil || got != fedoraKeyFingerprint {
+	if got, err := rpmPrimaryFingerprint(listing(fedoraKeyFingerprint), fedoraKeyFingerprint); err != nil || got != fedoraKeyFingerprint {
 		t.Fatalf("valid release key rejected: %q, %v", got, err)
 	}
-	if _, err := rpmPrimaryFingerprint(listing("0000000000000000000000000000000000000000")); err == nil {
+	if _, err := rpmPrimaryFingerprint(listing("0000000000000000000000000000000000000000"), fedoraKeyFingerprint); err == nil {
 		t.Fatal("wrong fingerprint was accepted")
 	}
-	if _, err := rpmPrimaryFingerprint(listing(fedoraKeyFingerprint, "1111111111111111111111111111111111111111")); err == nil {
+	if _, err := rpmPrimaryFingerprint(listing(fedoraKeyFingerprint, "1111111111111111111111111111111111111111"), fedoraKeyFingerprint); err == nil {
 		t.Fatal("two primary keys were accepted")
+	}
+	if got, err := rpmPrimaryFingerprint(listing(terraKeyFingerprints["44"]), terraKeyFingerprints["44"]); err != nil || got != terraKeyFingerprints["44"] {
+		t.Fatalf("valid Terra release key rejected: %q, %v", got, err)
 	}
 }
 

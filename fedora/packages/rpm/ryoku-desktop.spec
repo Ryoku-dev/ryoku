@@ -28,6 +28,12 @@ BuildRequires:  libXcursor-devel
 BuildRequires:  libXfixes-devel
 BuildRequires:  mesa-libEGL-devel
 BuildRequires:  vulkan-headers
+# stage-package.sh builds ryomarket with cgo; these provide the C compiler and
+# the pkg-config modules its vendored Gio backend links against (egl,
+# xkbcommon-x11).
+BuildRequires:  gcc
+BuildRequires:  libglvnd-devel
+BuildRequires:  libxkbcommon-x11-devel
 BuildRequires:  libffi-devel
 BuildRequires:  python3
 Requires:       ryoku = %{epoch}:%{version}-%{release}
@@ -49,6 +55,8 @@ Requires:       gpu-screen-recorder
 Requires:       wl-clip-persist
 Requires:       ryoku-cursor-material
 Requires:       xorg-x11-server-Xwayland
+# Fedora has no `wayland` binary package; the translation table maps the Arch
+# wayland package to its four runtime libraries.
 Requires:       libwayland-client
 Requires:       libwayland-cursor
 Requires:       libwayland-egl

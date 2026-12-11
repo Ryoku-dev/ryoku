@@ -63,14 +63,16 @@ func outputsUnhonored(layout []wm.OutputLayout) []wm.Unhonored {
 		if o.Mirror != "" {
 			out = append(out, wm.Unhonored{Key: "output." + o.Name + ".mirror", Reason: "Umbriel has no output mirroring control."})
 		}
-		if o.ColorMode != "" {
-			out = append(out, wm.Unhonored{Key: "output." + o.Name + ".colorMode", Reason: "Colour mode is not mapped yet."})
+		switch o.ColorMode {
+		case "", "srgb", "wide", "hdr":
+		default:
+			out = append(out, wm.Unhonored{Key: "output." + o.Name + ".colorMode", Reason: "Umbriel cannot express this colour mode."})
 		}
-		if o.SdrBrightness > 0 {
-			out = append(out, wm.Unhonored{Key: "output." + o.Name + ".sdrBrightness", Reason: "SDR brightness is not mapped yet."})
+		if o.SdrBrightness > 0 && (o.SdrBrightness < 80 || o.SdrBrightness > 1000) {
+			out = append(out, wm.Unhonored{Key: "output." + o.Name + ".sdrBrightness", Reason: "Umbriel takes an SDR white between 80 and 1000 nits."})
 		}
-		if o.VRR {
-			out = append(out, wm.Unhonored{Key: "output." + o.Name + ".vrr", Reason: "Umbriel reports no adaptive sync for this output."})
+		if o.Scale < 0 {
+			out = append(out, wm.Unhonored{Key: "output." + o.Name + ".scale", Reason: "Umbriel needs a positive output scale."})
 		}
 		if o.Transform < 0 || o.Transform > 3 {
 			out = append(out, wm.Unhonored{Key: "output." + o.Name + ".transform", Reason: "Umbriel cannot apply a flipped output transform."})
@@ -90,17 +92,31 @@ func monitorsToml(layout []wm.OutputLayout) []byte {
 			continue
 		}
 		seen[o.Name] = true
-		fmt.Fprintf(&b, "[output.%s]\n", strconv.Quote(o.Name))
+		fmt.Fprintf(&b, "[output.%s]\n", tomlString(o.Name))
 		fmt.Fprintf(&b, "enabled = %t\n", o.Enabled)
 		if mode := normalizeMode(o.Mode); mode != "" {
-			fmt.Fprintf(&b, "mode = %s\n", strconv.Quote(mode))
+			fmt.Fprintf(&b, "mode = %s\n", tomlString(mode))
 		}
 		if o.Scale > 0 {
 			fmt.Fprintf(&b, "scale = %s\n", tomlNum(o.Scale))
 		}
 		fmt.Fprintf(&b, "position = [%d, %d]\n", o.X, o.Y)
 		if o.Transform >= 0 && o.Transform <= 3 {
-			fmt.Fprintf(&b, "transform = %s\n", strconv.Quote(waylandTransformToUmbriel(o.Transform)))
+			fmt.Fprintf(&b, "transform = %s\n", tomlString(waylandTransformToUmbriel(o.Transform)))
+		}
+		if o.VRR {
+			b.WriteString("vrr = \"always\"\n")
+		}
+		switch o.ColorMode {
+		case "hdr":
+			b.WriteString("hdr = \"on\"\n")
+		case "wide":
+			b.WriteString("sdr_gamut = \"native\"\n")
+		case "srgb":
+			b.WriteString("sdr_gamut = \"srgb\"\n")
+		}
+		if o.SdrBrightness >= 80 && o.SdrBrightness <= 1000 {
+			fmt.Fprintf(&b, "sdr_white = %s\n", tomlNum(o.SdrBrightness))
 		}
 		b.WriteString("\n")
 	}

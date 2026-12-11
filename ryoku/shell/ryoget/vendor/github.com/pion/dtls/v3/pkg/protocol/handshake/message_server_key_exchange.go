@@ -1,15 +1,17 @@
-// SPDX-FileCopyrightText: 2023 The Pion community <https://pion.ly>
+// SPDX-FileCopyrightText: 2026 The Pion community <https://pion.ly>
 // SPDX-License-Identifier: MIT
 
 package handshake
 
 import (
+	"crypto/tls"
 	"encoding/binary"
 
 	"github.com/pion/dtls/v3/internal/ciphersuite/types"
 	"github.com/pion/dtls/v3/pkg/crypto/elliptic"
 	"github.com/pion/dtls/v3/pkg/crypto/hash"
 	"github.com/pion/dtls/v3/pkg/crypto/signature"
+	"github.com/pion/dtls/v3/pkg/crypto/signaturehash"
 )
 
 // MessageServerKeyExchange supports ECDH and PSK.
@@ -46,20 +48,22 @@ func (m *MessageServerKeyExchange) Marshal() ([]byte, error) { //nolint:cyclop
 	out = append(out, byte(m.EllipticCurveType), 0x00, 0x00)
 	binary.BigEndian.PutUint16(out[len(out)-2:], uint16(m.NamedCurve))
 
+	//nolint:gosec // G115, no risk of overflow, the biggest supported curve is 97 bytes.
 	out = append(out, byte(len(m.PublicKey)))
 	out = append(out, m.PublicKey...)
 	switch {
 	case m.HashAlgorithm != hash.None && len(m.Signature) == 0:
-		return nil, errInvalidHashAlgorithm
+		return nil, errInvalidSignHashAlgorithm
 	case m.HashAlgorithm == hash.None && len(m.Signature) > 0:
-		return nil, errInvalidHashAlgorithm
+		return nil, errInvalidSignHashAlgorithm
 	case m.SignatureAlgorithm == signature.Anonymous && (m.HashAlgorithm != hash.None || len(m.Signature) > 0):
-		return nil, errInvalidSignatureAlgorithm
+		return nil, errInvalidSignHashAlgorithm
 	case m.SignatureAlgorithm == signature.Anonymous:
 		return out, nil
 	}
 
-	out = append(out, []byte{byte(m.HashAlgorithm), byte(m.SignatureAlgorithm), 0x00, 0x00}...)
+	alg := signaturehash.Algorithm{Hash: m.HashAlgorithm, Signature: m.SignatureAlgorithm}
+	out = append(out, append(alg.Marshal(), []byte{0x00, 0x00}...)...)
 	binary.BigEndian.PutUint16(out[len(out)-2:], uint16(len(m.Signature))) //nolint:gosec // G115
 	out = append(out, m.Signature...)
 
@@ -75,8 +79,8 @@ func (m *MessageServerKeyExchange) Unmarshal(data []byte) error { //nolint:cyclo
 		return errCipherSuiteUnset
 	}
 
-	hintLength := binary.BigEndian.Uint16(data)
-	if int(hintLength) <= len(data)-2 && m.KeyExchangeAlgorithm.Has(types.KeyExchangeAlgorithmPsk) {
+	hintLength := int(binary.BigEndian.Uint16(data))
+	if hintLength <= len(data)-2 && m.KeyExchangeAlgorithm.Has(types.KeyExchangeAlgorithmPsk) {
 		m.IdentityHint = append([]byte{}, data[2:2+hintLength]...)
 		data = data[2+hintLength:]
 	}
@@ -90,6 +94,10 @@ func (m *MessageServerKeyExchange) Unmarshal(data []byte) error { //nolint:cyclo
 
 	if !m.KeyExchangeAlgorithm.Has(types.KeyExchangeAlgorithmEcdhe) {
 		return errLengthMismatch
+	}
+
+	if len(data) == 0 {
+		return errBufferTooSmall
 	}
 
 	if _, ok := elliptic.CurveTypes()[elliptic.CurveType(data[0])]; ok {
@@ -119,23 +127,22 @@ func (m *MessageServerKeyExchange) Unmarshal(data []byte) error { //nolint:cyclo
 	// Anon connection doesn't contains hashAlgorithm, signatureAlgorithm, signature
 	if len(data) == offset {
 		return nil
-	} else if len(data) <= offset {
+	} else if len(data) <= offset+1 {
 		return errBufferTooSmall
 	}
 
-	m.HashAlgorithm = hash.Algorithm(data[offset])
-	if _, ok := hash.Algorithms()[m.HashAlgorithm]; !ok {
-		return errInvalidHashAlgorithm
+	scheme := binary.BigEndian.Uint16(data[offset : offset+2])
+	var alg signaturehash.Algorithm
+	err := alg.Unmarshal(tls.SignatureScheme(scheme))
+	if err != nil {
+		return errInvalidSignHashAlgorithm
 	}
-	offset++
-	if len(data) <= offset {
-		return errBufferTooSmall
-	}
-	m.SignatureAlgorithm = signature.Algorithm(data[offset])
-	if _, ok := signature.Algorithms()[m.SignatureAlgorithm]; !ok {
-		return errInvalidSignatureAlgorithm
-	}
-	offset++
+
+	m.HashAlgorithm = alg.Hash
+	m.SignatureAlgorithm = alg.Signature
+
+	offset += 2
+
 	if len(data) < offset+2 {
 		return errBufferTooSmall
 	}

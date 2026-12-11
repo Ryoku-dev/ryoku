@@ -169,3 +169,46 @@ func TestOwnerNoBaseline(t *testing.T) {
 		t.Fatalf("unshipped file without baseline = %q, want user", got.Class)
 	}
 }
+
+// Delivery follows wm.AllProviders while offering follows wm.Providers, so a
+// variant installed by hand is delivered without being offered. Ownership has
+// to follow delivery: a generated file the provider rewrites must never read as
+// the user's, and a user-owned file must never be laid over from the overlay.
+func TestEveryDeliveredProviderIsOwnerKnown(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("XDG_CONFIG_HOME", filepath.Join(home, ".config"))
+	t.Setenv("XDG_STATE_HOME", t.TempDir())
+	t.Setenv("RYOKU_CONFIG_BASE", t.TempDir())
+
+	e := newOwnerEnv()
+	for _, name := range wm.AllProviders() {
+		for _, rel := range wm.GeneratedConfig(name) {
+			if strings.HasPrefix(rel, "ryoku/user_edits/") {
+				continue // the overlay mirrors are forks, not generated state
+			}
+			if !e.generated[rel] {
+				t.Fatalf("%s is delivered for %s but not known as generated", rel, name)
+			}
+		}
+		for _, rel := range wm.ConfigUserOwned(name) {
+			if !e.userOverride[rel] {
+				t.Fatalf("%s is user-owned for %s but not known as user-owned", rel, name)
+			}
+		}
+	}
+}
+
+// A provider may be delivered without being offered, never the other way: an
+// offered compositor whose config is never rendered has no session.
+func TestEveryOfferedProviderIsDelivered(t *testing.T) {
+	delivered := map[string]bool{}
+	for _, name := range wm.AllProviders() {
+		delivered[name] = true
+	}
+	for _, name := range wm.Providers() {
+		if !delivered[name] {
+			t.Fatalf("%s is offered but delivery never renders its config", name)
+		}
+	}
+}

@@ -160,7 +160,9 @@ func moveRyokuSetToChannel() ([]string, error) {
 
 func supportedCompositorForMove() string {
 	name := detectCompositorForMove()
-	for _, provider := range wm.Providers() {
+	// The detected name check canvasses every known provider: a live
+	// unoffered session is still the variant this box runs.
+	for _, provider := range wm.AllProviders() {
 		if name == provider {
 			return name
 		}
