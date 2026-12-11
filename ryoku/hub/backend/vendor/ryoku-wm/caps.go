@@ -58,6 +58,10 @@ const (
 	CapOutputVrr    Capability = "outputVrr"
 	CapOutputHdr    Capability = "outputHdr"
 	CapWindowFloat  Capability = "windowFloat"
+	// CapTitleBar is set when the provider can turn its own window title bar
+	// on or off for every window. Named for what the consumer asks for; a
+	// compositor that leaves decorations to each app does not claim it.
+	CapTitleBar Capability = "titleBar"
 	// CapWindowPlace is set when the provider can also put a floating window at
 	// an exact output-relative rectangle through window.place. It is separate
 	// from CapWindowFloat because a compositor can float a window without
@@ -148,7 +152,7 @@ func All() []Capability {
 		CapOverviewState, CapOutputPower,
 		CapKeyboardLayoutSwitch, CapMonitorConfig, CapOutputMirror,
 		CapOutputVrr,
-		CapOutputHdr, CapWindowFloat, CapWindowPlace,
+		CapOutputHdr, CapWindowFloat, CapTitleBar, CapWindowPlace,
 		CapTiledLayout, CapStackingLayout, CapPerWorkspaceLayout, CapColumnFill, CapSessionExit, CapNightLight,
 		CapTouchpadToggle, CapPaletteBorder, CapPersistentScreenCapture,
 		CapKeyboardGrabSharesPointer, CapNestedSession, CapPointerPosition, CapHyprdrive,
