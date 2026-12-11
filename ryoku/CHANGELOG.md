@@ -1,6 +1,40 @@
 # Changelog: ryoku/
 
 ## Unreleased
+- **Umbriel carries keybinds and Hub settings over properly.** The generated
+  bind table now uses Umbriel 1.0.0's action dialect (the colon forms were
+  silently ignored by the compositor), rebinds resolve with the same priority
+  rules as niri so a swapped or switched-off chord lands instead of reading
+  as a collision, custom shortcuts render and list in the legend, and focus
+  follows the pointer writes the mode Umbriel expects. A checkout deploy now
+  lays the Umbriel config tree it previously skipped, which had left live
+  sessions running the compositor's built-in defaults while Hub display and
+  input choices were written to files nothing read.
+- **An experimental session's Hub rows stop hiding.** The shell daemon now
+  canvasses every provider the seam knows when computing dead settings keys,
+  and login/update session detection does the same. Umbriel sessions no
+  longer lose the tiling-layout picker and every other modelled row to a
+  stale offer list, while the compositor switch still offers only shipped
+  providers.
+- **Umbriel settings reach parity with the other compositors in the Hub.**
+  Appearance (blur, borders, corners, shadows, dimming, opacity rules),
+  layout and gaps, the animation tables, cursor theme, gestures, environment,
+  default apps and autostart now write through to Umbriel, as do window
+  rules, app overrides and layer rules; the border follows the wallpaper
+  through the palette act and displays honour HDR and SDR white. Over a
+  hundred Umbriel-only rows (layout options, hot corners, overview, effects,
+  per-animation easing) join them on the shared pages, with each layout's own
+  rows showing only while that layout is selected. Its four layouts cycle
+  on Super+Shift+L and pick live from the bar's layout menu, as Hyprdrive
+  does on Hyprland. The Hub picker gains Stacking where the compositor
+  offers it, through a new stackingLayout capability, and each layout's own
+  settings show only while it is selected. The wobble toggle drives both
+  halves of the feel (the move spring and the elastic drag deformation);
+  either half still has its own advanced row. Keys Umbriel cannot
+  express are reported in the "cannot do" list instead of being hidden or
+  dropped silently.
+- **Oni connects agent harnesses to Ryoku tools and knowledge.** Choose a
+  harness in Settings and use your Ryoku Account for context requests.
 - **Ryoni and Oni are independent applications.** Their source, runtime,
   harness integrations and install/uninstall flows now live in
   [Ryoku-dev/ryoni](https://github.com/Ryoku-dev/ryoni). The desktop no longer
@@ -149,18 +183,22 @@
   login keeps an explicit Off choice.
 - **Tracked labels release retired font shapers.** Cached outlines no longer
   keep the old theme's loaded font maps alive.
-- **An experimental Umbriel provider was added, hidden until it is packaged.**
-  `wm.Providers()` lists it only under `RYOKU_WM_EXPERIMENTAL=1`. It speaks
-  Umbriel 0.1.0's JSON-lines IPC, reports caps and state, maps neutral actions
-  to `umbriel msg`, writes the generated config from the neutral store and
-  renders display layouts into `monitors.toml`. The Hub's keybind legend reads the full shipped
+- **Umbriel is a supported compositor, packaged from distribution and
+  third-party repositories.**
+  It speaks Umbriel's typed JSON IPC, reports caps and state, maps neutral
+  actions to `umbriel msg`, writes the generated config from the neutral
+  store and renders display layouts into `monitors.toml`. The compositor
+  itself comes from Arch extra, Terra nightlies or UniversalRepository
+  depending on the distribution, never from a Ryoku build, and the switch
+  flows say so. The Hub's keybind legend reads the full shipped
   catalogue again. Refresh is converted from millihertz, bad values are dropped
   before they reach the config, and the pin, display-cycle and wheel-workspace
   chords now match the legend. Adaptive sync is hidden where the compositor
   cannot perform it. Rebinds, disabled chords and workspace families now reach
   the compositor from Settings. Keyboard layout, repeat and Num Lock settings
   reach the compositor, and switching between two layouts works live.
-- **Wayfire support was removed.** Ryoku now supports Hyprland and niri;
+- **Wayfire support was removed.** Ryoku now supports Hyprland, niri and
+  Umbriel;
   doctor moves an older Wayfire installation to a supported desktop before
   removing its retired variant.
 - **Alt+Space no longer depends on Rashin.** The `shell.ask` shortcut opens the

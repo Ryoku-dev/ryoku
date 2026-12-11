@@ -42,7 +42,7 @@ func wmSettings(store map[string]any) (map[string]map[string]string, []wm.Unhono
 		s, _ := v.(string)
 		switch s {
 		case "Super", "Alt", "Ctrl", "Shift":
-			s = strconv.Quote(s)
+			s = tomlString(s)
 		default:
 			s = ""
 		}
@@ -58,17 +58,21 @@ func wmSettings(store map[string]any) (map[string]map[string]string, []wm.Unhono
 		value("wm.umbriel.dndEdgeViewScrollMaxSpeed", "input.drag_edge_scroll", "max_speed", boundedNumber(v, 1, 100000))
 	}
 
-	// 1 follows the pointer, which is Umbriel's "sloppy"; 0 and 2 are click
-	// focus, as on niri. Umbriel has no mode where focus never moves on click,
-	// so 3 is reported.
+	// 1 follows the pointer; 0 and 2 are click focus, as on niri. Umbriel
+	// spells that as its follows_mouse mode: sloppy follows without raising,
+	// off never follows. Umbriel has no mode where focus never moves on
+	// click, so 3 is reported. A value of the wrong type is reported too: a
+	// failed assertion yields 0, which would otherwise be read as click
+	// focus and written silently.
 	if v, ok := storeGet(store, "desktop.input.followMouse"); ok {
-		switch f, _ := v.(float64); f {
-		case 0, 1, 2:
+		f, isNum := v.(float64)
+		switch {
+		case isNum && (f == 0 || f == 1 || f == 2):
 			mode := "off"
 			if f == 1 {
 				mode = "sloppy"
 			}
-			put("input.focus", "follows_mouse", strconv.Quote(mode))
+			put("input.focus", "follows_mouse", tomlString(mode))
 		default:
 			unhonored = append(unhonored, wm.Unhonored{Key: "desktop.input.followMouse", Reason: "Umbriel's focus either follows the pointer or moves to a window you click."})
 		}

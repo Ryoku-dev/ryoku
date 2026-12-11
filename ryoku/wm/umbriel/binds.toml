@@ -30,9 +30,9 @@
 # The keyboard backlight is a simple LED class device, so it is bound directly.
 "XF86KbdBrightnessUp" = { action = "spawn brightnessctl -d platform::kbd_backlight set +10%", allow_when_locked = true, repeat = false }
 "XF86KbdBrightnessDown" = { action = "spawn brightnessctl -d platform::kbd_backlight set 10%-", allow_when_locked = true, repeat = false }
-# The Fn touchpad keys drive the neutral input.touchpad action. Umbriel 0.1.0
-# has no runtime input override, so the provider records the intent in
-# touchpad.toml, which Umbriel watches.
+# The Fn touchpad keys drive the neutral input.touchpad action. The provider
+# records the intent in touchpad.toml, which Umbriel watches, so the state
+# persists across sessions like niri's config-only route.
 "XF86TouchpadToggle" = { action = "spawn ryoku wm act input.touchpad toggle", allow_when_locked = true, repeat = false }
 "XF86TouchpadOn" = { action = "spawn ryoku wm act input.touchpad on", allow_when_locked = true, repeat = false }
 "XF86TouchpadOff" = { action = "spawn ryoku wm act input.touchpad off", allow_when_locked = true, repeat = false }
@@ -50,6 +50,10 @@
 "Mod+Shift+Down" = "window-move-down"
 "Mod+Shift+Up" = "window-move-up"
 "Mod+Shift+Right" = "column-move-right"
+# Cycle the active workspace through Umbriel's layouts, as Hyprdrive's
+# Super+Shift+L does on Hyprland. The bar's layout menu sets one directly
+# through the workspace.layout act instead of cycling.
+"Mod+Shift+L" = { action = "workspace-set-layout toggle scrolling dwindle master stacking", repeat = false }
 
 # Window state and layout
 "Mod+T" = { action = "column-toggle-tabbed", repeat = false }
@@ -80,26 +84,26 @@
 "Shift+Print" = { action = "spawn ryoku-shell screenshot", repeat = false }
 
 # Workspaces
-"Mod+1" = "workspace-switch 1"
-"Mod+2" = "workspace-switch 2"
-"Mod+3" = "workspace-switch 3"
-"Mod+4" = "workspace-switch 4"
-"Mod+5" = "workspace-switch 5"
-"Mod+6" = "workspace-switch 6"
-"Mod+7" = "workspace-switch 7"
-"Mod+8" = "workspace-switch 8"
-"Mod+9" = "workspace-switch 9"
-"Mod+0" = "workspace-switch 10"
-"Mod+Shift+1" = { action = "window-move-to-workspace-silent 1", repeat = false }
-"Mod+Shift+2" = { action = "window-move-to-workspace-silent 2", repeat = false }
-"Mod+Shift+3" = { action = "window-move-to-workspace-silent 3", repeat = false }
-"Mod+Shift+4" = { action = "window-move-to-workspace-silent 4", repeat = false }
-"Mod+Shift+5" = { action = "window-move-to-workspace-silent 5", repeat = false }
-"Mod+Shift+6" = { action = "window-move-to-workspace-silent 6", repeat = false }
-"Mod+Shift+7" = { action = "window-move-to-workspace-silent 7", repeat = false }
-"Mod+Shift+8" = { action = "window-move-to-workspace-silent 8", repeat = false }
-"Mod+Shift+9" = { action = "window-move-to-workspace-silent 9", repeat = false }
-"Mod+Shift+0" = { action = "window-move-to-workspace-silent 10", repeat = false }
+"Mod+1" = "workspace-switch --index 1"
+"Mod+2" = "workspace-switch --index 2"
+"Mod+3" = "workspace-switch --index 3"
+"Mod+4" = "workspace-switch --index 4"
+"Mod+5" = "workspace-switch --index 5"
+"Mod+6" = "workspace-switch --index 6"
+"Mod+7" = "workspace-switch --index 7"
+"Mod+8" = "workspace-switch --index 8"
+"Mod+9" = "workspace-switch --index 9"
+"Mod+0" = "workspace-switch --index 10"
+"Mod+Shift+1" = { action = "window-move-to-workspace-silent --index 1", repeat = false }
+"Mod+Shift+2" = { action = "window-move-to-workspace-silent --index 2", repeat = false }
+"Mod+Shift+3" = { action = "window-move-to-workspace-silent --index 3", repeat = false }
+"Mod+Shift+4" = { action = "window-move-to-workspace-silent --index 4", repeat = false }
+"Mod+Shift+5" = { action = "window-move-to-workspace-silent --index 5", repeat = false }
+"Mod+Shift+6" = { action = "window-move-to-workspace-silent --index 6", repeat = false }
+"Mod+Shift+7" = { action = "window-move-to-workspace-silent --index 7", repeat = false }
+"Mod+Shift+8" = { action = "window-move-to-workspace-silent --index 8", repeat = false }
+"Mod+Shift+9" = { action = "window-move-to-workspace-silent --index 9", repeat = false }
+"Mod+Shift+0" = { action = "window-move-to-workspace-silent --index 10", repeat = false }
 
 # Scratchpad
 "Mod+Shift+Space" = { action = "window-move-to-scratchpad", repeat = false }
@@ -133,16 +137,16 @@
 "Mod+minus" = "window-cycle-primary-extent-back"
 
 # Workspaces: move window, numpad families, previous/next, scratchpad
-"Mod+Alt+1" = { action = "window-move-to-workspace 1", repeat = false }
-"Mod+Alt+2" = { action = "window-move-to-workspace 2", repeat = false }
-"Mod+Alt+3" = { action = "window-move-to-workspace 3", repeat = false }
-"Mod+Alt+4" = { action = "window-move-to-workspace 4", repeat = false }
-"Mod+Alt+5" = { action = "window-move-to-workspace 5", repeat = false }
-"Mod+Alt+6" = { action = "window-move-to-workspace 6", repeat = false }
-"Mod+Alt+7" = { action = "window-move-to-workspace 7", repeat = false }
-"Mod+Alt+8" = { action = "window-move-to-workspace 8", repeat = false }
-"Mod+Alt+9" = { action = "window-move-to-workspace 9", repeat = false }
-"Mod+Alt+0" = { action = "window-move-to-workspace 10", repeat = false }
+"Mod+Alt+1" = { action = "window-move-to-workspace --index 1", repeat = false }
+"Mod+Alt+2" = { action = "window-move-to-workspace --index 2", repeat = false }
+"Mod+Alt+3" = { action = "window-move-to-workspace --index 3", repeat = false }
+"Mod+Alt+4" = { action = "window-move-to-workspace --index 4", repeat = false }
+"Mod+Alt+5" = { action = "window-move-to-workspace --index 5", repeat = false }
+"Mod+Alt+6" = { action = "window-move-to-workspace --index 6", repeat = false }
+"Mod+Alt+7" = { action = "window-move-to-workspace --index 7", repeat = false }
+"Mod+Alt+8" = { action = "window-move-to-workspace --index 8", repeat = false }
+"Mod+Alt+9" = { action = "window-move-to-workspace --index 9", repeat = false }
+"Mod+Alt+0" = { action = "window-move-to-workspace --index 10", repeat = false }
 "Mod+Prior" = "workspace-previous"
 "Mod+Next" = "workspace-next"
 "Mod+Shift+Prior" = { action = "window-move-to-workspace-previous", repeat = false }
@@ -175,6 +179,9 @@
 "Mod+Shift+W" = "spawn ryogami wallpaper random"
 "Mod+Shift+V" = "spawn ryoku-summon --app-id dev.ryoku.ryoport ryoport"
 "Mod+V" = "spawn ryoku-shell clipboard"
+"Mod+Shift+O" = { action = "spawn ryoku-shell ipc call oni open", repeat = false }
+"Alt+Alt_R" = { action = "spawn ryoku-shell ipc call oni tap", repeat = false }
+"Alt+MouseRight" = { action = "spawn ryoku-shell ipc call oni point", repeat = false }
 "Mod+Shift+M" = "spawn ryoku-shell visualizer-overlay"
 "Mod+Alt+M" = "spawn ryoku-shell visualizer-place"
 "Mod+grave" = { action = "spawn ryoku-shell voice", repeat = false }
@@ -185,71 +192,72 @@
 # Media
 "XF86AudioPause" = { action = "spawn ryoku-media pause", allow_when_locked = true, repeat = false }
 
-# Mouse drag/resize chords need pointer-modifier binds Umbriel does not expose.
+# Mouse drag/resize chords need pointer-drag binds Umbriel does not expose, so
+# the legend reports them unbound; the Oni mouse chord above is bound.
 # Workspace reorder has no Umbriel equivalent.
 
 # Numpad workspace families (official catalogue)
 # Named numpad aliases used by niri on Ryoku
-"Mod+KP_End" = "workspace-switch 1"
-"Mod+KP_Down" = "workspace-switch 2"
-"Mod+KP_Next" = "workspace-switch 3"
-"Mod+KP_Left" = "workspace-switch 4"
-"Mod+KP_Begin" = "workspace-switch 5"
-"Mod+KP_Right" = "workspace-switch 6"
-"Mod+KP_Home" = "workspace-switch 7"
-"Mod+KP_Up" = "workspace-switch 8"
-"Mod+KP_Prior" = "workspace-switch 9"
-"Mod+KP_Insert" = "workspace-switch 10"
-"Mod+Alt+KP_End" = { action = "window-move-to-workspace 1", repeat = false }
-"Mod+Alt+KP_Down" = { action = "window-move-to-workspace 2", repeat = false }
-"Mod+Alt+KP_Next" = { action = "window-move-to-workspace 3", repeat = false }
-"Mod+Alt+KP_Left" = { action = "window-move-to-workspace 4", repeat = false }
-"Mod+Alt+KP_Begin" = { action = "window-move-to-workspace 5", repeat = false }
-"Mod+Alt+KP_Right" = { action = "window-move-to-workspace 6", repeat = false }
-"Mod+Alt+KP_Home" = { action = "window-move-to-workspace 7", repeat = false }
-"Mod+Alt+KP_Up" = { action = "window-move-to-workspace 8", repeat = false }
-"Mod+Alt+KP_Prior" = { action = "window-move-to-workspace 9", repeat = false }
-"Mod+Alt+KP_Insert" = { action = "window-move-to-workspace 10", repeat = false }
-"Mod+Shift+KP_End" = { action = "window-move-to-workspace-silent 1", repeat = false }
-"Mod+Shift+KP_Down" = { action = "window-move-to-workspace-silent 2", repeat = false }
-"Mod+Shift+KP_Next" = { action = "window-move-to-workspace-silent 3", repeat = false }
-"Mod+Shift+KP_Left" = { action = "window-move-to-workspace-silent 4", repeat = false }
-"Mod+Shift+KP_Begin" = { action = "window-move-to-workspace-silent 5", repeat = false }
-"Mod+Shift+KP_Right" = { action = "window-move-to-workspace-silent 6", repeat = false }
-"Mod+Shift+KP_Home" = { action = "window-move-to-workspace-silent 7", repeat = false }
-"Mod+Shift+KP_Up" = { action = "window-move-to-workspace-silent 8", repeat = false }
-"Mod+Shift+KP_Prior" = { action = "window-move-to-workspace-silent 9", repeat = false }
-"Mod+Shift+KP_Insert" = { action = "window-move-to-workspace-silent 10", repeat = false }
+"Mod+KP_End" = "workspace-switch --index 1"
+"Mod+KP_Down" = "workspace-switch --index 2"
+"Mod+KP_Next" = "workspace-switch --index 3"
+"Mod+KP_Left" = "workspace-switch --index 4"
+"Mod+KP_Begin" = "workspace-switch --index 5"
+"Mod+KP_Right" = "workspace-switch --index 6"
+"Mod+KP_Home" = "workspace-switch --index 7"
+"Mod+KP_Up" = "workspace-switch --index 8"
+"Mod+KP_Prior" = "workspace-switch --index 9"
+"Mod+KP_Insert" = "workspace-switch --index 10"
+"Mod+Alt+KP_End" = { action = "window-move-to-workspace --index 1", repeat = false }
+"Mod+Alt+KP_Down" = { action = "window-move-to-workspace --index 2", repeat = false }
+"Mod+Alt+KP_Next" = { action = "window-move-to-workspace --index 3", repeat = false }
+"Mod+Alt+KP_Left" = { action = "window-move-to-workspace --index 4", repeat = false }
+"Mod+Alt+KP_Begin" = { action = "window-move-to-workspace --index 5", repeat = false }
+"Mod+Alt+KP_Right" = { action = "window-move-to-workspace --index 6", repeat = false }
+"Mod+Alt+KP_Home" = { action = "window-move-to-workspace --index 7", repeat = false }
+"Mod+Alt+KP_Up" = { action = "window-move-to-workspace --index 8", repeat = false }
+"Mod+Alt+KP_Prior" = { action = "window-move-to-workspace --index 9", repeat = false }
+"Mod+Alt+KP_Insert" = { action = "window-move-to-workspace --index 10", repeat = false }
+"Mod+Shift+KP_End" = { action = "window-move-to-workspace-silent --index 1", repeat = false }
+"Mod+Shift+KP_Down" = { action = "window-move-to-workspace-silent --index 2", repeat = false }
+"Mod+Shift+KP_Next" = { action = "window-move-to-workspace-silent --index 3", repeat = false }
+"Mod+Shift+KP_Left" = { action = "window-move-to-workspace-silent --index 4", repeat = false }
+"Mod+Shift+KP_Begin" = { action = "window-move-to-workspace-silent --index 5", repeat = false }
+"Mod+Shift+KP_Right" = { action = "window-move-to-workspace-silent --index 6", repeat = false }
+"Mod+Shift+KP_Home" = { action = "window-move-to-workspace-silent --index 7", repeat = false }
+"Mod+Shift+KP_Up" = { action = "window-move-to-workspace-silent --index 8", repeat = false }
+"Mod+Shift+KP_Prior" = { action = "window-move-to-workspace-silent --index 9", repeat = false }
+"Mod+Shift+KP_Insert" = { action = "window-move-to-workspace-silent --index 10", repeat = false }
 
-"Mod+KP_1" = "workspace-switch 1"
-"Mod+KP_2" = "workspace-switch 2"
-"Mod+KP_3" = "workspace-switch 3"
-"Mod+KP_4" = "workspace-switch 4"
-"Mod+KP_5" = "workspace-switch 5"
-"Mod+KP_6" = "workspace-switch 6"
-"Mod+KP_7" = "workspace-switch 7"
-"Mod+KP_8" = "workspace-switch 8"
-"Mod+KP_9" = "workspace-switch 9"
-"Mod+KP_0" = "workspace-switch 10"
-"Mod+Alt+KP_1" = { action = "window-move-to-workspace 1", repeat = false }
-"Mod+Alt+KP_2" = { action = "window-move-to-workspace 2", repeat = false }
-"Mod+Alt+KP_3" = { action = "window-move-to-workspace 3", repeat = false }
-"Mod+Alt+KP_4" = { action = "window-move-to-workspace 4", repeat = false }
-"Mod+Alt+KP_5" = { action = "window-move-to-workspace 5", repeat = false }
-"Mod+Alt+KP_6" = { action = "window-move-to-workspace 6", repeat = false }
-"Mod+Alt+KP_7" = { action = "window-move-to-workspace 7", repeat = false }
-"Mod+Alt+KP_8" = { action = "window-move-to-workspace 8", repeat = false }
-"Mod+Alt+KP_9" = { action = "window-move-to-workspace 9", repeat = false }
-"Mod+Alt+KP_0" = { action = "window-move-to-workspace 10", repeat = false }
-"Mod+Shift+KP_1" = { action = "window-move-to-workspace-silent 1", repeat = false }
-"Mod+Shift+KP_2" = { action = "window-move-to-workspace-silent 2", repeat = false }
-"Mod+Shift+KP_3" = { action = "window-move-to-workspace-silent 3", repeat = false }
-"Mod+Shift+KP_4" = { action = "window-move-to-workspace-silent 4", repeat = false }
-"Mod+Shift+KP_5" = { action = "window-move-to-workspace-silent 5", repeat = false }
-"Mod+Shift+KP_6" = { action = "window-move-to-workspace-silent 6", repeat = false }
-"Mod+Shift+KP_7" = { action = "window-move-to-workspace-silent 7", repeat = false }
-"Mod+Shift+KP_8" = { action = "window-move-to-workspace-silent 8", repeat = false }
-"Mod+Shift+KP_9" = { action = "window-move-to-workspace-silent 9", repeat = false }
-"Mod+Shift+KP_0" = { action = "window-move-to-workspace-silent 10", repeat = false }
+"Mod+KP_1" = "workspace-switch --index 1"
+"Mod+KP_2" = "workspace-switch --index 2"
+"Mod+KP_3" = "workspace-switch --index 3"
+"Mod+KP_4" = "workspace-switch --index 4"
+"Mod+KP_5" = "workspace-switch --index 5"
+"Mod+KP_6" = "workspace-switch --index 6"
+"Mod+KP_7" = "workspace-switch --index 7"
+"Mod+KP_8" = "workspace-switch --index 8"
+"Mod+KP_9" = "workspace-switch --index 9"
+"Mod+KP_0" = "workspace-switch --index 10"
+"Mod+Alt+KP_1" = { action = "window-move-to-workspace --index 1", repeat = false }
+"Mod+Alt+KP_2" = { action = "window-move-to-workspace --index 2", repeat = false }
+"Mod+Alt+KP_3" = { action = "window-move-to-workspace --index 3", repeat = false }
+"Mod+Alt+KP_4" = { action = "window-move-to-workspace --index 4", repeat = false }
+"Mod+Alt+KP_5" = { action = "window-move-to-workspace --index 5", repeat = false }
+"Mod+Alt+KP_6" = { action = "window-move-to-workspace --index 6", repeat = false }
+"Mod+Alt+KP_7" = { action = "window-move-to-workspace --index 7", repeat = false }
+"Mod+Alt+KP_8" = { action = "window-move-to-workspace --index 8", repeat = false }
+"Mod+Alt+KP_9" = { action = "window-move-to-workspace --index 9", repeat = false }
+"Mod+Alt+KP_0" = { action = "window-move-to-workspace --index 10", repeat = false }
+"Mod+Shift+KP_1" = { action = "window-move-to-workspace-silent --index 1", repeat = false }
+"Mod+Shift+KP_2" = { action = "window-move-to-workspace-silent --index 2", repeat = false }
+"Mod+Shift+KP_3" = { action = "window-move-to-workspace-silent --index 3", repeat = false }
+"Mod+Shift+KP_4" = { action = "window-move-to-workspace-silent --index 4", repeat = false }
+"Mod+Shift+KP_5" = { action = "window-move-to-workspace-silent --index 5", repeat = false }
+"Mod+Shift+KP_6" = { action = "window-move-to-workspace-silent --index 6", repeat = false }
+"Mod+Shift+KP_7" = { action = "window-move-to-workspace-silent --index 7", repeat = false }
+"Mod+Shift+KP_8" = { action = "window-move-to-workspace-silent --index 8", repeat = false }
+"Mod+Shift+KP_9" = { action = "window-move-to-workspace-silent --index 9", repeat = false }
+"Mod+Shift+KP_0" = { action = "window-move-to-workspace-silent --index 10", repeat = false }
 # Workspace reorder has no Umbriel equivalent.
 # Modifier-drag window move/resize has no Umbriel action (only window-move-by keys).
