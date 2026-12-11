@@ -434,6 +434,7 @@ if [[ $MODE == --repo ]]; then
 	docker run --rm \
 		-e XBPS_ARCH=x86_64 \
 		-e "BASE_REPOSITORY=${VOID_REPOSITORY:-https://repo-default.voidlinux.org/current}" \
+		-e "UNIVERSAL_REPOSITORY=${VOID_UNIVERSAL_REPOSITORY:-https://universalrepo.pages.dev/void}" \
 		-e "REPO_ROWS=$repo_rows" \
 		-e "RESOLVED=$resolved" \
 		"${VOID_IMAGE:-ghcr.io/void-linux/void-glibc}" sh -eu -c '
@@ -442,7 +443,8 @@ if [[ $MODE == --repo ]]; then
 			"main $base" \
 			"multilib $base/multilib" \
 			"nonfree $base/nonfree" \
-			"multilib-nonfree $base/multilib/nonfree"; do
+			"multilib-nonfree $base/multilib/nonfree" \
+			"universal ${UNIVERSAL_REPOSITORY%/}"; do
 			set -- $spec
 			if ! xbps-query -i -M --repository "$2" -Rs "" > "/tmp/repo-$1.raw"; then
 				printf "void-packages: failed to fetch %s repository index\n" "$1" >&2
@@ -468,7 +470,7 @@ if [[ $MODE == --repo ]]; then
 		printf "%s\n" "$REPO_ROWS" | while IFS="$tab" read -r declared pkg; do
 			[ -n "$pkg" ] || continue
 			actual=
-			for repository in main multilib nonfree multilib-nonfree; do
+			for repository in main multilib nonfree multilib-nonfree universal; do
 				if grep -qxF "$pkg" "/tmp/repo-$repository"; then
 					actual=$repository
 					break
@@ -489,6 +491,7 @@ if [[ $MODE == --repo ]]; then
 				multilib) enabler=void-repo-multilib ;;
 				nonfree) enabler=void-repo-nonfree ;;
 				multilib-nonfree) enabler=void-repo-multilib-nonfree ;;
+				universal) enabler= ;;
 			esac
 			if [ -n "$enabler" ] && ! printf "%s\n" "$RESOLVED" | grep -qxF "$enabler"; then
 				printf "void-packages: %s needs missing resolver output %s\n" "$pkg" "$enabler" >&2
