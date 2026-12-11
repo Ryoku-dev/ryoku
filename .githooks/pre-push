@@ -95,18 +95,27 @@ fi
 #    72 chars or fewer, so the log and the generated release notes read at a
 #    glance. a brand-new branch has no remote base to bound the range and its
 #    history predates the rule, so it is skipped.
+#
+#    Only remotes whose URL points at Ryoku-dev/ryoku count as project history
+#    whose subjects were already accepted under the project's gates; local
+#    remote names like "origin" often point to a contributor's fork.
+trusted_remote_refs=()
+while IFS= read -r remote; do
+  url=$(git remote get-url "$remote" 2>/dev/null || true)
+  url_lc=$(printf '%s' "$url" | tr '[:upper:]' '[:lower:]')
+  if [[ $url_lc =~ ^(https?://|ssh://([^@]+@)?|git@)github\.com[:/]ryoku-dev/ryoku(\.git)?/?$ ]]; then
+    trusted_remote_refs+=("refs/remotes/$remote")
+  fi
+done < <(git remote)
+
 while read -r _ local_sha _ remote_sha; do
   [[ $local_sha == "$zero" ]] && continue
   [[ $remote_sha == "$zero" || -z $remote_sha ]] && continue
   while IFS= read -r sha_subject; do
     sha="${sha_subject%% *}"
     subject="${sha_subject#* }"
-    # Commits already reachable from a project remote's branches (origin or
-    # upstream, never a contributor fork) were accepted under the project's
-    # own gates; re-litigating their subjects here would block any push that
-    # carries upstream history. A fork's branches prove nothing, so history
-    # that only ever reached a fork is still checked.
-    if [[ -n $(git for-each-ref --count=1 --contains "$sha" refs/remotes/origin refs/remotes/upstream 2>/dev/null) ]]; then
+    if ((${#trusted_remote_refs[@]} > 0)) && \
+       [[ -n $(git for-each-ref --count=1 --contains "$sha" "${trusted_remote_refs[@]}" 2>/dev/null) ]]; then
       continue
     fi
     case "$subject" in

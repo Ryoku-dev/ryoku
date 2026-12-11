@@ -6,8 +6,10 @@ that reach the compositor. Each phase states the change and what done means.
 A phase closes with a working live session and a passing gate, not with a file
 that merely parses.
 
-Base: `0e2466da9` (hyperion, v1.1.1). Compositor: Umbriel 1.0.0
-(`7bf60c5823f2`), pinned in all three packaging lanes.
+Base: `0e2466da9` (hyperion, v1.1.1). Validated against Umbriel 1.0.0
+(`7bf60c5823f2`); packaging tracks each distribution's upstream stream
+(`umbriel` in Arch `[extra]`, `umbriel>=1.0.0` in Void's UniversalRepository,
+and unpinned `umbriel-nightly` in Fedora's Terra).
 
 ## Where we stand
 

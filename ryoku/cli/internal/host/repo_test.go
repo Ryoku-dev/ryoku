@@ -1,8 +1,11 @@
 package host
 
 import (
+	"encoding/base64"
 	"errors"
 	"net"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -675,7 +678,107 @@ func TestDNFInstalledSetUsesTransactionMetadataCache(t *testing.T) {
 	}
 }
 
+const testUniversalPublicKeyPEM = "-----BEGIN PUBLIC KEY-----\n" +
+	"MIICIjANBgkqhkiG9w0BAQEFAAOCAg8AMIICCgKCAgEAwjCR4ptbhpCuu1GZmMyo\n" +
+	"MzclWiEZbriLccYfw7+O+gZ5B9nXWWJshZy6r+qDOWLkFEjAmxCR87buryavFwxG\n" +
+	"Zv48zHvfUPdm1KWe/bs4BMPpjLEPhQwPgp5F6hRF0lPK4+KhNKssnk0lf2i2MhUT\n" +
+	"yNbdgcfatU/ookvMCMyD4yVYPERV4zvlx2mEtKrwvLhJYctlCeQZI1qkexz5dKhL\n" +
+	"cY5Co59M9sxuYO1wZjpm+DxuAsrDu716aQVZ8R8dVIZLkcunJBgnxgGVnPOcBtr0\n" +
+	"6k9rvP3aFRfxgwqX4kumlL7/fyfVCtRavxkY2/1HzajjrFsZ/w8Vq4JffO70eA7a\n" +
+	"OviCzROnAb24GvMQhSUxpiJ5U0Ip7i/W3CURhvsHnQPRa01lI69UG4dYK8ZDVGId\n" +
+	"PQwpFE30MUWM2S5YlDhvcwaVKBKIafAFX/ObtN6AYTuiiiykXfmZnlLkdFZuE8PU\n" +
+	"J3Q6Xse8El8XSajSeK7A1WThG7UQPI7a1nGTuPKM0m4aCAIzbmn2LypN40GKlNRM\n" +
+	"WiQyM3ogTcpF1KrYEuyaDmXGqqMiE8QZzcJJ9nE5KhB5xN7uDK803sRq404ULGlJ\n" +
+	"jkc01pVqyKopZovmL2JI6zJd4ssCAagNQvub9qoyahny97czSoPDlqDAQpP4NvYt\n" +
+	"TUqh6nh8rmhEvmb4NnJGbBkCAwEAAQ==\n" +
+	"-----END PUBLIC KEY-----\n"
+
+func testUniversalPlist() []byte {
+	encoded := base64.StdEncoding.EncodeToString([]byte(testUniversalPublicKeyPEM))
+	return []byte("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n" +
+		"<plist version=\"1.0\"><dict>\n" +
+		"<key>public-key</key>\n" +
+		"<data>" + encoded + "</data>\n" +
+		"<key>signature-by</key><string>UniversalRepository</string>\n" +
+		"</dict></plist>\n")
+}
+
+func isolatedXBPSSyncRoot(command Command) string {
+	for i := 0; i+1 < len(command.Args); i++ {
+		if command.Args[i] == "-r" {
+			return command.Args[i+1]
+		}
+	}
+	return ""
+}
+
 func TestRepoEnableTerraInstallsReleasePackage(t *testing.T) {
+	keyServer := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/terra44/key.asc" {
+			http.NotFound(w, r)
+			return
+		}
+		_, _ = w.Write([]byte("-----BEGIN PGP PUBLIC KEY BLOCK-----\ntest\n-----END PGP PUBLIC KEY BLOCK-----\n"))
+	}))
+	defer keyServer.Close()
+
+	osRelease := filepath.Join(t.TempDir(), "os-release")
+	if err := os.WriteFile(osRelease, []byte("ID=fedora\nVERSION_ID=44\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	runner := &fakeRunner{paths: map[string]bool{"dnf5": true}, answer: func(command Command) Result {
+		switch command.Name {
+		case "rpm":
+			if len(command.Args) > 0 && command.Args[0] == "-q" {
+				return Result{Code: 1}
+			}
+			return Result{}
+		case "gpg":
+			for _, arg := range command.Args {
+				if arg == "--list-keys" {
+					return Result{Output: "pub:::::::::\nfpr:::::::::" + terraKeyFingerprints["44"] + ":\n"}
+				}
+			}
+			return Result{}
+		}
+		return Result{}
+	}}
+	app, _, _ := testApp(runner, map[string]string{"RYOKU_HOST_PKGMGR": "dnf"})
+	app.cfg.HTTPClient = keyServer.Client()
+	app.cfg.TerraKeyBaseURL = keyServer.URL
+	app.cfg.OSReleasePath = osRelease
+	if code := app.Repo([]string{"enable", "terra"}); code != ExitOK {
+		t.Fatalf("enable terra = %d, want %d", code, ExitOK)
+	}
+	joined := []string{}
+	imported := false
+	installed := false
+	for _, c := range runner.commands {
+		line := argv(c)
+		joined = append(joined, line)
+		if strings.Contains(line, "--nogpgcheck") {
+			t.Fatalf("terra install bypassed GPG checks: %q", line)
+		}
+		if c.Name == "rpm" && len(c.Args) >= 2 && c.Args[0] == "--import" {
+			imported = true
+		}
+		if c.Name == "dnf5" && strings.Contains(line, "terra-release") &&
+			strings.Contains(line, "--setopt=terra.gpgcheck=1") &&
+			strings.Contains(line, "https://repos.fyralabs.com/terra44") {
+			installed = true
+		}
+	}
+	if !imported || !installed {
+		t.Fatalf("commands = %v, want verified rpm --import and gpg-checked dnf5 install", joined)
+	}
+}
+
+func TestRepoEnableTerraFailsClosedWithoutPinnedKey(t *testing.T) {
+	osRelease := filepath.Join(t.TempDir(), "os-release")
+	if err := os.WriteFile(osRelease, []byte("ID=fedora\nVERSION_ID=99\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
 	runner := &fakeRunner{paths: map[string]bool{"dnf5": true}, answer: func(command Command) Result {
 		if command.Name == "rpm" {
 			return Result{Code: 1}
@@ -683,22 +786,51 @@ func TestRepoEnableTerraInstallsReleasePackage(t *testing.T) {
 		return Result{}
 	}}
 	app, _, _ := testApp(runner, map[string]string{"RYOKU_HOST_PKGMGR": "dnf"})
-	if code := app.Repo([]string{"enable", "terra"}); code != ExitOK {
-		t.Fatalf("enable terra = %d, want %d", code, ExitOK)
+	app.cfg.OSReleasePath = osRelease
+	if code := app.Repo([]string{"enable", "terra"}); code == ExitOK {
+		t.Fatal("unpinned Fedora release was accepted")
 	}
-	joined := []string{}
 	for _, c := range runner.commands {
-		joined = append(joined, argv(c))
-	}
-	want := "dnf5 install -y --nogpgcheck --repofrompath terra,https://repos.fyralabs.com/terra$releasever terra-release"
-	found := false
-	for _, line := range joined {
-		if line == want {
-			found = true
+		if c.Name == "dnf5" {
+			t.Fatalf("dnf5 ran without pinned key: %q", argv(c))
 		}
 	}
-	if !found {
-		t.Fatalf("commands = %v, want %q among them", joined, want)
+}
+
+func TestRepoEnableTerraRejectsMismatchedFingerprint(t *testing.T) {
+	keyServer := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_, _ = w.Write([]byte("key"))
+	}))
+	defer keyServer.Close()
+
+	osRelease := filepath.Join(t.TempDir(), "os-release")
+	if err := os.WriteFile(osRelease, []byte("ID=fedora\nVERSION_ID=44\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	runner := &fakeRunner{paths: map[string]bool{"dnf5": true}, answer: func(command Command) Result {
+		switch command.Name {
+		case "rpm":
+			return Result{Code: 1}
+		case "gpg":
+			for _, arg := range command.Args {
+				if arg == "--list-keys" {
+					return Result{Output: "pub:::::::::\nfpr:::::::::0000000000000000000000000000000000000000:\n"}
+				}
+			}
+		}
+		return Result{}
+	}}
+	app, _, _ := testApp(runner, map[string]string{"RYOKU_HOST_PKGMGR": "dnf"})
+	app.cfg.HTTPClient = keyServer.Client()
+	app.cfg.TerraKeyBaseURL = keyServer.URL
+	app.cfg.OSReleasePath = osRelease
+	if code := app.Repo([]string{"enable", "terra"}); code == ExitOK {
+		t.Fatal("mismatched Terra fingerprint was accepted")
+	}
+	for _, c := range runner.commands {
+		if c.Name == "dnf5" || (c.Name == "rpm" && len(c.Args) > 0 && c.Args[0] == "--import") {
+			t.Fatalf("unexpected rpm/dnf call on fingerprint mismatch: %q", argv(c))
+		}
 	}
 }
 
@@ -717,13 +849,18 @@ func TestRepoEnableTerraAlreadyEnabled(t *testing.T) {
 
 func TestRepoEnableUniversalWritesConfAndSyncs(t *testing.T) {
 	dir := t.TempDir()
-	runner := &fakeRunner{}
+	keys := filepath.Join(t.TempDir(), "keys")
+	runner := &fakeRunner{answer: func(command Command) Result {
+		if command.Name == "xbps-install" {
+			if root := isolatedXBPSSyncRoot(command); root != "" {
+				_ = os.WriteFile(filepath.Join(root, "var", "db", "xbps", "keys", universalRepoFingerprint+".plist"), testUniversalPlist(), 0o644)
+			}
+		}
+		return Result{}
+	}}
 	app, _, _ := testApp(runner, map[string]string{"RYOKU_HOST_PKGMGR": "xbps"})
 	app.cfg.XBPSConfigDir = dir
-	app.cfg.XBPSKeyDir = dir
-	if err := os.WriteFile(filepath.Join(dir, universalRepoFingerprint+".plist"), []byte("key"), 0o644); err != nil {
-		t.Fatal(err)
-	}
+	app.cfg.XBPSKeyDir = keys
 	if code := app.Repo([]string{"enable", "universal"}); code != ExitOK {
 		t.Fatalf("enable universal = %d, want %d", code, ExitOK)
 	}
@@ -734,14 +871,24 @@ func TestRepoEnableUniversalWritesConfAndSyncs(t *testing.T) {
 	if string(body) != "repository=https://universalrepo.pages.dev/void\n" {
 		t.Fatalf("conf = %q", body)
 	}
-	found := false
+	if _, err := os.Stat(filepath.Join(keys, universalRepoFingerprint+".plist")); err != nil {
+		t.Fatalf("verified key plist not installed: %v", err)
+	}
+	isolatedSync := false
+	finalSync := false
 	for _, c := range runner.commands {
-		if argv(c) == "xbps-install -Sy" {
-			found = true
+		line := argv(c)
+		if c.Name == "xbps-install" && isolatedXBPSSyncRoot(c) != "" &&
+			strings.Contains(line, " -i ") &&
+			strings.Contains(line, "--repository="+universalRepoURL) {
+			isolatedSync = true
+		}
+		if line == "xbps-install -S" {
+			finalSync = true
 		}
 	}
-	if !found {
-		t.Fatalf("sync not run: %v", runner.commands)
+	if !isolatedSync || !finalSync {
+		t.Fatalf("sync commands = %v, want isolated -i -Sy and final -S", runner.commands)
 	}
 	if code := app.Repo([]string{"enable", "terra"}); code == ExitOK {
 		t.Fatal("terra on an XBPS host was accepted")
@@ -785,13 +932,14 @@ func TestRepoEnableTerraInstalledButDisabled(t *testing.T) {
 func TestRepoEnableUniversalCreatesMissingDir(t *testing.T) {
 	dir := filepath.Join(t.TempDir(), "absent", "xbps.d")
 	keys := filepath.Join(t.TempDir(), "keys")
-	if err := os.MkdirAll(keys, 0o755); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(filepath.Join(keys, universalRepoFingerprint+".plist"), []byte("key"), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	runner := &fakeRunner{}
+	runner := &fakeRunner{answer: func(command Command) Result {
+		if command.Name == "xbps-install" {
+			if root := isolatedXBPSSyncRoot(command); root != "" {
+				_ = os.WriteFile(filepath.Join(root, "var", "db", "xbps", "keys", universalRepoFingerprint+".plist"), testUniversalPlist(), 0o644)
+			}
+		}
+		return Result{}
+	}}
 	app, _, _ := testApp(runner, map[string]string{"RYOKU_HOST_PKGMGR": "xbps"})
 	app.cfg.XBPSConfigDir = dir
 	app.cfg.XBPSKeyDir = keys
@@ -807,58 +955,59 @@ func TestRepoEnableUniversalCreatesMissingDir(t *testing.T) {
 	}
 }
 
-func TestRepoEnableUniversalRejectsWrongKey(t *testing.T) {
-	dir := t.TempDir()
-	keys := filepath.Join(dir, "keys")
-	if err := os.MkdirAll(keys, 0o755); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(filepath.Join(keys, "00:11:22:33:44:55:66:77:88:99:aa:bb:cc:dd:ee:ff.plist"), []byte("key"), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	runner := &fakeRunner{}
-	app, _, _ := testApp(runner, map[string]string{"RYOKU_HOST_PKGMGR": "xbps"})
-	app.cfg.XBPSConfigDir = filepath.Join(dir, "xbps.d")
-	app.cfg.XBPSKeyDir = keys
-	if code := app.Repo([]string{"enable", "universal"}); code == ExitOK {
-		t.Fatal("a mismatched signing key was trusted")
-	}
-}
+func TestRepoEnableUniversalRejectsWrongOrForgedKey(t *testing.T) {
+	otherKey := filepath.Join(t.TempDir(), "other.plist")
+	_ = os.WriteFile(otherKey, []byte("other"), 0o644)
 
-// A sync that imports a key beside the documented one must be rolled back
-// even though the documented key is present, so the extra key is not left
-// trusted and the new repository config does not stay.
-func TestRepoEnableUniversalRollsBackUnexpectedKey(t *testing.T) {
-	dir := t.TempDir()
-	keys := filepath.Join(dir, "keys")
-	if err := os.MkdirAll(keys, 0o755); err != nil {
-		t.Fatal(err)
+	for _, tc := range []struct {
+		name     string
+		filename string
+		body     []byte
+	}{
+		{
+			name:     "wrong fingerprint",
+			filename: "00:11:22:33:44:55:66:77:88:99:aa:bb:cc:dd:ee:ff.plist",
+			body:     testUniversalPlist(),
+		},
+		{
+			name:     "matching filename but wrong public key bytes",
+			filename: universalRepoFingerprint + ".plist",
+			body:     []byte("<plist><dict><key>public-key</key><data>" + base64.StdEncoding.EncodeToString([]byte("-----BEGIN PUBLIC KEY-----\nAAAA\n-----END PUBLIC KEY-----\n")) + "</data></dict></plist>"),
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			dir := t.TempDir()
+			keys := filepath.Join(dir, "keys")
+			if err := os.MkdirAll(keys, 0o755); err != nil {
+				t.Fatal(err)
+			}
+			// A pre-existing key in the global keyring must neither satisfy nor be removed by the check.
+			existing := filepath.Join(keys, universalRepoFingerprint+".plist")
+			if err := os.WriteFile(existing, []byte("existing"), 0o644); err != nil {
+				t.Fatal(err)
+			}
+			runner := &fakeRunner{answer: func(command Command) Result {
+				if command.Name == "xbps-install" {
+					if root := isolatedXBPSSyncRoot(command); root != "" {
+						_ = os.WriteFile(filepath.Join(root, "var", "db", "xbps", "keys", tc.filename), tc.body, 0o644)
+					}
+				}
+				return Result{}
+			}}
+			app, _, _ := testApp(runner, map[string]string{"RYOKU_HOST_PKGMGR": "xbps"})
+			conf := filepath.Join(dir, "xbps.d")
+			app.cfg.XBPSConfigDir = conf
+			app.cfg.XBPSKeyDir = keys
+			if code := app.Repo([]string{"enable", "universal"}); code == ExitOK {
+				t.Fatal("untrusted signing key was accepted")
+			}
+			if _, err := os.Stat(filepath.Join(conf, "10-universalrepository.conf")); !os.IsNotExist(err) {
+				t.Fatalf("repository config written despite rejected key: %v", err)
+			}
+			if got, err := os.ReadFile(existing); err != nil || string(got) != "existing" {
+				t.Fatalf("pre-existing global keyring file was altered: %q, %v", got, err)
+			}
+		})
 	}
-	expected := filepath.Join(keys, universalRepoFingerprint+".plist")
-	if err := os.WriteFile(expected, []byte("key"), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	rogue := filepath.Join(keys, "00:11:22:33:44:55:66:77:88:99:aa:bb:cc:dd:ee:ff.plist")
-	runner := &fakeRunner{answer: func(command Command) Result {
-		if command.Name == "xbps-install" {
-			_ = os.WriteFile(rogue, []byte("rogue"), 0o644)
-		}
-		return Result{}
-	}}
-	app, _, _ := testApp(runner, map[string]string{"RYOKU_HOST_PKGMGR": "xbps"})
-	conf := filepath.Join(dir, "xbps.d")
-	app.cfg.XBPSConfigDir = conf
-	app.cfg.XBPSKeyDir = keys
-	if code := app.Repo([]string{"enable", "universal"}); code == ExitOK {
-		t.Fatal("an unexpected imported key was trusted")
-	}
-	if _, err := os.Stat(rogue); !os.IsNotExist(err) {
-		t.Fatalf("rogue key left in the keyring: %v", err)
-	}
-	if _, err := os.Stat(expected); err != nil {
-		t.Fatalf("previously trusted key was removed: %v", err)
-	}
-	if _, err := os.Stat(filepath.Join(conf, "10-universalrepository.conf")); !os.IsNotExist(err) {
-		t.Fatalf("repository config left in place: %v", err)
-	}
+	_ = otherKey
 }

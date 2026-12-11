@@ -1,6 +1,7 @@
 package main
 
 import (
+	"encoding/base64"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -470,5 +471,51 @@ func TestEditionPackagePlansIncludeSelectedFileManagerAppsAndRadio(t *testing.T)
 				}
 			}
 		})
+	}
+}
+
+func TestVerifyUniversalKeyDir(t *testing.T) {
+	pem := "-----BEGIN PUBLIC KEY-----\n" +
+		"MIICIjANBgkqhkiG9w0BAQEFAAOCAg8AMIICCgKCAgEAwjCR4ptbhpCuu1GZmMyo\n" +
+		"MzclWiEZbriLccYfw7+O+gZ5B9nXWWJshZy6r+qDOWLkFEjAmxCR87buryavFwxG\n" +
+		"Zv48zHvfUPdm1KWe/bs4BMPpjLEPhQwPgp5F6hRF0lPK4+KhNKssnk0lf2i2MhUT\n" +
+		"yNbdgcfatU/ookvMCMyD4yVYPERV4zvlx2mEtKrwvLhJYctlCeQZI1qkexz5dKhL\n" +
+		"cY5Co59M9sxuYO1wZjpm+DxuAsrDu716aQVZ8R8dVIZLkcunJBgnxgGVnPOcBtr0\n" +
+		"6k9rvP3aFRfxgwqX4kumlL7/fyfVCtRavxkY2/1HzajjrFsZ/w8Vq4JffO70eA7a\n" +
+		"OviCzROnAb24GvMQhSUxpiJ5U0Ip7i/W3CURhvsHnQPRa01lI69UG4dYK8ZDVGId\n" +
+		"PQwpFE30MUWM2S5YlDhvcwaVKBKIafAFX/ObtN6AYTuiiiykXfmZnlLkdFZuE8PU\n" +
+		"J3Q6Xse8El8XSajSeK7A1WThG7UQPI7a1nGTuPKM0m4aCAIzbmn2LypN40GKlNRM\n" +
+		"WiQyM3ogTcpF1KrYEuyaDmXGqqMiE8QZzcJJ9nE5KhB5xN7uDK803sRq404ULGlJ\n" +
+		"jkc01pVqyKopZovmL2JI6zJd4ssCAagNQvub9qoyahny97czSoPDlqDAQpP4NvYt\n" +
+		"TUqh6nh8rmhEvmb4NnJGbBkCAwEAAQ==\n" +
+		"-----END PUBLIC KEY-----\n"
+	valid := []byte("<plist version=\"1.0\"><dict><key>public-key</key><data>" +
+		base64.StdEncoding.EncodeToString([]byte(pem)) +
+		"</data></dict></plist>\n")
+
+	goodDir := t.TempDir()
+	wantPath := filepath.Join(goodDir, universalRepoKeyFile)
+	if err := os.WriteFile(wantPath, valid, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	got, err := verifyUniversalKeyDir(goodDir)
+	if err != nil || got != wantPath {
+		t.Fatalf("verifyUniversalKeyDir(valid) = %q, %v; want %q", got, err, wantPath)
+	}
+
+	extraDir := t.TempDir()
+	_ = os.WriteFile(filepath.Join(extraDir, universalRepoKeyFile), valid, 0o644)
+	_ = os.WriteFile(filepath.Join(extraDir, "00:11:22:33:44:55:66:77:88:99:aa:bb:cc:dd:ee:ff.plist"), valid, 0o644)
+	if _, err := verifyUniversalKeyDir(extraDir); err == nil {
+		t.Fatal("multiple keys in isolated keyring were accepted")
+	}
+
+	forgedDir := t.TempDir()
+	forged := []byte("<plist version=\"1.0\"><dict><key>public-key</key><data>" +
+		base64.StdEncoding.EncodeToString([]byte("-----BEGIN PUBLIC KEY-----\nAAAA\n-----END PUBLIC KEY-----\n")) +
+		"</data></dict></plist>\n")
+	_ = os.WriteFile(filepath.Join(forgedDir, universalRepoKeyFile), forged, 0o644)
+	if _, err := verifyUniversalKeyDir(forgedDir); err == nil {
+		t.Fatal("forged public key under matching filename was accepted")
 	}
 }

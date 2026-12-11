@@ -132,6 +132,8 @@ type Config struct {
 	Getenv               func(string) string
 	HTTPClient           *http.Client
 	FedoraReleasesURL    string
+	OSReleasePath        string
+	TerraKeyBaseURL      string
 	SystemdRuntimeDir    string
 	UserServiceDir       string
 	SystemServiceDir     string
@@ -201,6 +203,9 @@ func New(cfg Config) *App {
 	}
 	if cfg.FedoraReleasesURL == "" {
 		cfg.FedoraReleasesURL = FedoraReleasesURL
+	}
+	if cfg.TerraKeyBaseURL == "" {
+		cfg.TerraKeyBaseURL = TerraKeyBaseURL
 	}
 	if cfg.SystemdRuntimeDir == "" {
 		cfg.SystemdRuntimeDir = "/run/systemd/system"
