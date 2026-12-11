@@ -1,6 +1,13 @@
 # Changelog: ryoku/shell/
 
 ## Unreleased
+- **Clear all no longer freezes the notifications panel.** Each dismissal
+  re-evaluated the panel's history, and the card's group binding rebuilt
+  every row for it, so a full history took quadratic work: at 100
+  notifications the panel stopped responding for seconds. The groups are
+  rebuilt once per burst now, and a sender that replaces a notification's
+  app name or icon in place still moves it under the new heading
+  (`shell/modules/bar/barstyles/orpheus/cards/NotificationsCard.qml`).
 - **`ryoku update` on niri no longer prints a config reload error (#978).**
   The deploy's power cutover drops the compositor's "does not support
   config.reload" notice, which it already treats as success, and still shows
