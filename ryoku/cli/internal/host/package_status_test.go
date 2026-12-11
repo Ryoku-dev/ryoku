@@ -257,3 +257,37 @@ func TestPackageStatusFailsWhenTheManagerCannotBeQueried(t *testing.T) {
 		t.Fatalf("status with a broken pacman = %d %q", code, stdout.String())
 	}
 }
+
+func TestXBPSUniversalAvailabilityChecksConfiguredRepo(t *testing.T) {
+	table := writeTable(t, "void", "umbriel\tumbriel\tdesktop\trepo=universal\n")
+	runner := &fakeRunner{answer: func(command Command) Result {
+		switch {
+		case argv(command) == "xbps-query -l":
+			return Result{}
+		case command.Name == "xbps-query":
+			return Result{Code: 2}
+		}
+		return Result{}
+	}}
+	xbpsDir := t.TempDir()
+	app, stdout, _ := testApp(runner, map[string]string{"RYOKU_HOST_PKGMGR": "xbps", "RYOKU_HOST_PKG_TABLE": table})
+	app.cfg.XBPSConfigDir = xbpsDir
+
+	if code := app.Package([]string{"available", "umbriel"}); code != ExitOK {
+		t.Fatalf("available before universal configured = %d, want %d", code, ExitOK)
+	}
+	if code := app.Package([]string{"status", "umbriel"}); code != ExitOK || stdout.String() != "umbriel\tavailable\trepo\t\n" {
+		t.Fatalf("status before universal configured = %d %q", code, stdout.String())
+	}
+
+	if err := os.WriteFile(filepath.Join(xbpsDir, "10-universalrepository.conf"), []byte("repository="+universalRepoURL+"\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	stdout.Reset()
+	if code := app.Package([]string{"available", "umbriel"}); code == ExitOK {
+		t.Fatal("available with universal configured but package absent should fail")
+	}
+	if code := app.Package([]string{"status", "umbriel"}); code != ExitOK || stdout.String() != "umbriel\tunavailable\t\tNot in the Void repositories.\n" {
+		t.Fatalf("status with universal configured but package absent = %d %q", code, stdout.String())
+	}
+}

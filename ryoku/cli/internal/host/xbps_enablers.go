@@ -1,6 +1,10 @@
 package host
 
-import "strings"
+import (
+	"os"
+	"path/filepath"
+	"strings"
+)
 
 // Void keeps 32-bit and non-free software in official repositories that stay
 // off until their void-repo-* package is installed. A table row names the
@@ -71,22 +75,26 @@ func (a *App) ensureXBPSEnablers(enablers []string) int {
 	return commandExit(a.run("xbps-install", append([]string{"-Sy"}, missing...)...))
 }
 
+func (a *App) universalRepoEnabled() bool {
+	body, err := os.ReadFile(filepath.Join(a.xbpsConfigDir(), "10-universalrepository.conf"))
+	return err == nil && strings.Contains(string(body), universalRepoURL)
+}
+
 // xbpsRowAvailable answers whether one row can be installed on this host: its
 // packages are in the enabled repositories, or a repository it needs is still
 // off and its enabler can be installed (the table vouches for the rest).
 func xbpsRowAvailable(mapping packageMapping, installed func(string) bool, remote func(string) bool) bool {
 	pending := false
 	for _, enabler := range xbpsEnablers(mapping) {
-		if enabler == "universal" {
-			// The conf-file repository can always be established at
-			// install time, so the row counts as available through its
-			// enabler exactly like a not-yet-installed void-repo package;
-			// the row's own packages are still remote-probed below once
-			// the repository exists.
-			pending = true
+		if installed(enabler) {
 			continue
 		}
-		if installed(enabler) {
+		if enabler == "universal" {
+			// The conf-file repository can always be established at
+			// install time when absent, so the row counts as available;
+			// once configured, the row's own packages are remote-probed
+			// below.
+			pending = true
 			continue
 		}
 		if !remote(enabler) {

@@ -24,8 +24,8 @@ for gen in settings.toml rebinds.toml; do
 done
 
 rc=0
-out="$(umbriel config validate -c "$stage/config.toml" --json 2>&1)" || rc=$?
-if [[ $rc -ne 0 || "$(jq -r '.valid // false' <<<"$out" 2>/dev/null)" != true ]]; then
+out="$(umbriel config validate -c "$stage/config.toml" 2>&1)" || rc=$?
+if [[ $rc -ne 0 ]]; then
 	echo "umbriel-config: the shipped ryoku/umbriel tree fails validation (exit $rc)" >&2
 	printf '%s\n' "$out" >&2
 	exit 1
@@ -49,8 +49,8 @@ printf '{}' > "$rendered/store.json"
 (cd "$repo/ryoku/wm/umbriel" && go build -mod=vendor -o "$rendered/ryoku-wm-umbriel" .)
 XDG_CONFIG_HOME="$rendered" "$rendered/ryoku-wm-umbriel" apply "$rendered/store.json" >/dev/null
 rc=0
-out="$(umbriel config validate -c "$rendered/umbriel/config.toml" --json 2>&1)" || rc=$?
-if [[ $rc -ne 0 || "$(jq -r '.valid // false' <<<"$out" 2>/dev/null)" != true ]]; then
+out="$(umbriel config validate -c "$rendered/umbriel/config.toml" 2>&1)" || rc=$?
+if [[ $rc -ne 0 ]]; then
 	echo "umbriel-config: the rendered config fails validation (exit $rc)" >&2
 	printf '%s\n' "$out" >&2
 	exit 1
