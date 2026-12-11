@@ -1481,7 +1481,7 @@ func stepVoidRepo(e *engine) error {
 	// Umbriel comes from the UniversalRepository third-party repository;
 	// enable it alongside Ryoku's own so the package transaction can
 	// resolve it and updates keep flowing after install.
-	if e.p.compositor == wm.ProviderUmbriel {
+	if e.p != nil && e.p.compositor == wm.ProviderUmbriel {
 		universalConf := filepath.Join(filepath.Dir(voidRepoConfig), "10-universalrepository.conf")
 		if err := e.sudo("mkdir", "-p", filepath.Dir(universalConf)); err != nil {
 			return err
@@ -1750,7 +1750,7 @@ func stepFedoraRepo(e *engine) error {
 	// Umbriel's compositor and portal come from Terra's nightly repository,
 	// which Ryoku does not maintain; its release package owns the repo file
 	// and signing key.
-	if e.p.compositor == wm.ProviderUmbriel {
+	if e.p != nil && e.p.compositor == wm.ProviderUmbriel {
 		if e.dry {
 			e.say(i18n.T("DRYRUN: would enable the Terra repository for Umbriel"))
 		} else if err := e.enableTerraRepo(); err != nil {
