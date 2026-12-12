@@ -1,6 +1,6 @@
 import QtQuick
 import QtTest
-import "../../ryoku/hub/quickshell/components"
+import "../../ryoku/ui" as Ui
 
 // Settings' folder chooser takes the folder it shows. Run from the repository root:
 //   QT_QPA_PLATFORM=offscreen "$(qmake6 -query QT_HOST_BINS)/qmltestrunner" -import docs/lithic/library/qml -import tests/qml/stubs -input tests/qml/tst_folderchooser.qml
@@ -12,7 +12,7 @@ Item {
 
     readonly property string testsDir: decodeURIComponent(String(Qt.resolvedUrl("..")).replace(/^file:\/\//, "").replace(/\/$/, ""))
 
-    FolderChooser {
+    Ui.PathChooser {
         id: chooser
     }
 
@@ -33,7 +33,9 @@ Item {
         when: windowShown
 
         function init() {
+            chooser.chooseFiles = false;
             chooser.selectedFolder = "";
+            chooser.selectedFile = "";
             accepts.clear();
             rejects.clear();
         }
@@ -79,7 +81,7 @@ Item {
             const rows = list();
             verify(rows !== null, "the dialog lists folders");
             if (hasFolders)
-                tryVerify(() => rows.listView.count > 0 && rows.currentIndex === 0, 3000, "the folder lists its subfolders");
+                tryVerify(() => chooser.currentListing && rows.listView.count > 0 && rows.currentIndex === 0 && rows.listView.currentItem !== null, 3000, "the folder lists its contents");
             else
                 tryVerify(() => findText(chooser.windowOverlay, "No folders inside") !== null, 3000, "an empty folder says so");
             tryVerify(() => rows.activeFocus, 3000, "the list has the keys");
@@ -103,6 +105,20 @@ Item {
             mouseClick(use);
             compare(accepts.count, 1);
             compare(localOf(chooser.selectedFolder), root.testsDir + "/ui");
+        }
+
+        function test_file_mode_attaches_the_selected_file() {
+            chooser.chooseFiles = true;
+            const folder = root.testsDir + "/ui";
+            const rows = openAt(folder, true);
+            const name = rows.listView.currentItem.fileName;
+            verify(!rows.listView.currentItem.fileIsDir);
+            verify(button("Attach").enabled);
+            keyClick(Qt.Key_Return);
+            compare(accepts.count, 1);
+            compare(localOf(chooser.selectedFile), folder + "/" + name);
+            compare(String(chooser.selectedFolder), "");
+            tryCompare(chooser, "showing", false);
         }
 
         function focusedName() {
@@ -146,9 +162,11 @@ Item {
             chooser.close();
             tryCompare(chooser, "showing", false);
             const again = openAt(root.testsDir, true);
+            tryVerify(() => !!again.listView.itemAtIndex(1));
             const second = again.listView.itemAtIndex(1);
+            const secondName = second.fileName;
             mouseClick(second);
-            compare(chooser.shownPath, root.testsDir + "/" + second.fileName, "a click enters the folder");
+            compare(chooser.shownPath, root.testsDir + "/" + secondName, "a click enters the folder");
         }
 
         function test_up_then_use_takes_the_parent() {
