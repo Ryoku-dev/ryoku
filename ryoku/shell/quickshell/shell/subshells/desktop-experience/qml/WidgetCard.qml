@@ -14,6 +14,7 @@ Plate {
     signal openPage(string name)
     signal runGroup
     property string presentation: "cover"
+    property bool glass: false
     readonly property real unit: Math.max(0.75, Math.min(width / 170, height / 145))
     readonly property bool compact: height < 125
     readonly property string artwork: Music.coverFor(Media.player)
@@ -65,21 +66,22 @@ Plate {
     Column {
         z: 1
         anchors.centerIn: parent
-        width: parent.width - 28
-        spacing: 6
-        visible: !["Calendar", "Time", "Weather", "Music"].includes(card.kind) && picture.status !== Image.Ready
+        width: parent.width - (card.presentation === "dock" ? 14 : 28)
+        spacing: card.presentation === "dock" ? 2 : 6
+        visible: (!["Calendar", "Time", "Weather", "Music"].includes(card.kind) || card.kind === "Time" && card.presentation === "dock") && picture.status !== Image.Ready
         LabelText {
             width: parent.width
             text: card.info[0]
-            font.pixelSize: card.kind === "Time" ? 44 : 24
+            font.pixelSize: card.presentation === "dock" ? Math.max(10, Math.min(16, card.height * 0.25)) : card.kind === "Time" ? 44 : 24
             font.weight: Font.DemiBold
-            minimumPixelSize: 15
+            minimumPixelSize: card.presentation === "dock" ? 8 : 15
             fontSizeMode: Text.HorizontalFit
         }
         LabelText {
             width: parent.width
             text: card.info[1]
             color: "#bbbcc8"
+            font.pixelSize: card.presentation === "dock" ? 10 : Preferences.get("type")
             wrapMode: Text.Wrap
             maximumLineCount: 2
         }
@@ -87,7 +89,7 @@ Plate {
     Loader {
         z: 1
         anchors.fill: parent
-        active: card.kind === "Time" && card.presentation !== "analog"
+        active: card.kind === "Time" && card.presentation !== "analog" && card.presentation !== "dock"
         sourceComponent: Item {
             LabelText {
                 x: 16
@@ -183,7 +185,22 @@ Plate {
     Loader {
         z: 1
         anchors.fill: parent
-        active: card.kind === "Weather"
+        active: card.kind === "Weather" && card.glass
+        sourceComponent: Item {
+            Column {
+                anchors.fill: parent
+                anchors.margins: 14
+                spacing: 4
+                LabelText { width: parent.width; text: Weather.city || "Weather"; font.pixelSize: 15; font.weight: Font.DemiBold }
+                LabelText { width: parent.width; text: Weather.hasData ? Weather.temp : "–"; font.pixelSize: Math.min(50, parent.width * 0.34); font.weight: Font.Medium }
+                LabelText { width: parent.width; text: Weather.hasData ? Weather.condition : "Unavailable"; font.pixelSize: 14 }
+            }
+        }
+    }
+    Loader {
+        z: 1
+        anchors.fill: parent
+        active: card.kind === "Weather" && !card.glass
         sourceComponent: ClippingRectangle {
             radius: card.radius
             color: "transparent"
@@ -199,8 +216,9 @@ Plate {
                 height: width
                 radius: width / 2
                 x: parent.width * 0.46 - width / 2
-                y: parent.height * 0.56 - height / 2
+                y: parent.height * (card.presentation === "dock" ? 0.90 : 0.56) - height / 2
                 color: Weather.isDay ? "#ffc173" : "#d6dbf3"
+                opacity: card.presentation === "dock" ? 0.65 : 1
                 visible: Weather.hasData
             }
             Rectangle {
@@ -228,6 +246,7 @@ Plate {
                 y: card.presentation === "dock" ? 25 : 33
                 width: parent.width * 0.57
                 text: Weather.hasData ? Weather.condition : "Unavailable"
+                elide: Text.ElideRight
                 color: "#dce3f3"
                 font.pixelSize: 12
             }
@@ -236,7 +255,7 @@ Plate {
                 anchors.rightMargin: 15
                 y: 9
                 text: Weather.hasData ? Weather.temp : "–"
-                font.pixelSize: Math.min(32, parent.width * 0.18)
+                font.pixelSize: Math.min(card.presentation === "dock" ? 23 : 32, parent.width * 0.18)
                 font.weight: Font.DemiBold
             }
             LabelText {
@@ -258,7 +277,7 @@ Plate {
         active: card.kind === "Music" && card.presentation !== "vinyl" && card.presentation !== "dock"
         sourceComponent: ClippingRectangle {
             radius: card.radius
-            color: "#161322"
+            color: card.glass ? "transparent" : "#161322"
             Image {
                 anchors.fill: parent
                 source: card.artwork

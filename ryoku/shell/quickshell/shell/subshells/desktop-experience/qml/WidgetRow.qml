@@ -3,6 +3,7 @@ import QtQuick
 import QtQuick.Controls
 import Quickshell
 import shell.services
+import "Layouts.js" as L
 
 ListView {
     id: root
@@ -39,15 +40,34 @@ ListView {
     delegate: WidgetCard {
         id: card
         required property string modelData
+        required property int index
         kind: modelData
         owner: root.owner
         layout: root.desk.layout
         clock: tick
         onOpenPage: name => root.desk.page = name
         onRunGroup: root.desk.launchGroup()
-        width: root.vertical ? root.width : root.tile
-        height: root.vertical ? (kind === "Music" ? root.width * 1.18 : root.width) : root.height
+        width: root.vertical ? root.width : Math.min(root.width, root.tile * L.moduleSize(layout, "launcher", kind))
+        height: root.vertical ? (kind === "Music" ? root.width * 1.18 : root.width) * (0.65 + 0.35 * L.moduleSize(layout, "launcher", kind)) : root.height
         presentation: kind === "Music" && root.vertical ? "vinyl" : "cover"
+        HoverHandler { id: cardHover }
+        ModuleGrip {
+            anchors.top: parent.top
+            anchors.right: parent.right
+            anchors.margins: 5
+            show: cardHover.hovered
+            onDropped: delta => {
+                const point = card.mapToItem(root.contentItem, card.width / 2 + delta.x, card.height / 2 + delta.y);
+                let best = card.index, distance = Infinity;
+                for (let i = 0; i < root.count; i++) {
+                    const item = root.itemAtIndex(i);
+                    if (!item) continue;
+                    const d = Math.abs(root.vertical ? point.y - item.y - item.height / 2 : point.x - item.x - item.width / 2);
+                    if (d < distance) { distance = d; best = i; }
+                }
+                root.desk.update({widgets: L.move(root.desk.layout.widgets, card.index, best)});
+            }
+        }
         Loader {
             z: 0
             anchors.fill: parent

@@ -119,3 +119,25 @@ test("notch widgets are independently configurable and validated", () => {
     layout.notchWidgets = ["Invalid"]
     assert.equal(lib.validate(data), false)
 })
+
+test("module layouts persist independently, including dock app and launcher positions", () => {
+    const data = lib.initial()
+    const profile = data.screens.test = lib.profile()
+    const l = profile.layouts[0]
+    assert.deepEqual(Array.from(lib.dockModules(l)), ["Weather","Music","Launcher","Apps"])
+    assert.deepEqual(Array.from(lib.dockModules(l,false,true)), ["Music","Launcher","Apps"])
+    l.dockModules = lib.move(lib.dockModules(l), 3, 0)
+    l.notchWidgets = ["Time","Music"]
+    l.moduleSizes = {"dock:Music":3,"notch:Music":1,"launcher:Time":2}
+    assert.ok(lib.validate(data))
+    assert.deepEqual(Array.from(lib.dockModules(l)), ["Apps","Weather","Music","Launcher"])
+    assert.deepEqual(Array.from(lib.modules(l,"launcher")), ["Time","Weather","Music"])
+    assert.equal(lib.moduleSize(l,"dock","Music"),3)
+    assert.equal(lib.moduleSpan("Music",3,"dock"),6)
+    assert.deepEqual(Array.from(lib.reorderAt(l.dockModules,0,99)),["Weather","Music","Launcher","Apps"])
+    l.moduleSizes["dock:Music"] = 5
+    assert.equal(lib.validate(data),false)
+    l.moduleSizes["dock:Music"] = 2
+    l.dockModules.push("Apps")
+    assert.equal(lib.validate(data),false)
+})

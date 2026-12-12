@@ -3,6 +3,7 @@ import QtQuick
 import Quickshell
 import Quickshell.Wayland
 import shell.services
+import "../../../modules/wallpaper" as Wall
 
 PanelWindow {
     id: root
@@ -23,6 +24,7 @@ PanelWindow {
             length: cards.count
         }, (_, i) => cards.itemAt(i)?.area).filter(Boolean)
     }
+    Wall.Wallpaper { id: wall; screen: root.screen }
     SystemClock {
         id: tick
         precision: SystemClock.Minutes
@@ -37,6 +39,19 @@ PanelWindow {
             layout: root.scene.layout
             owner: "desktop-pin-" + root.scene.output
             clock: tick
+            color: "transparent"
+            sheen: false
+            border.width: 0
+            glass: true
+            GlassSurface {
+                anchors.fill: parent
+                z: 0
+                screenSize: Qt.size(root.width, root.height)
+                origin: Qt.point(tile.x, tile.y)
+                wallpaper: wall.wallpaperUrl
+                fit: wall.fit
+                radius: tile.radius
+            }
             readonly property Region area: Region {
                 item: tile
             }

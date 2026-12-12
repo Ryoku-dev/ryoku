@@ -72,7 +72,7 @@ Item {
                 spacing: 12
                 Loader {
                     width: parent.width
-                    sourceComponent: root.page === "App" ? appForm : root.page === "Spaces" ? spaces : root.page === "Widgets" ? widgets : settings
+                    sourceComponent: root.page === "App" ? appForm : root.page === "Spaces" ? spaces : ["Widgets", "Dock modules", "Island modules"].includes(root.page) ? widgets : settings
                 }
                 LabelText {
                     width: parent.width
@@ -262,20 +262,10 @@ Item {
         id: widgets
         Column {
             spacing: 10
-            Flow {
+            ModuleEditor {
                 width: parent.width
-                spacing: 6
-                Repeater {
-                    model: root.options
-                    delegate: Chip {
-                        required property string modelData
-                        text: modelData
-                        selected: root.current.widgets.includes(modelData)
-                        onClicked: root.desk.update({
-                            widgets: L.toggle(root.current.widgets, modelData)
-                        })
-                    }
-                }
+                desk: root.desk
+                surface: root.page === "Dock modules" ? "dock" : root.page === "Island modules" ? "notch" : "launcher"
             }
             Field {
                 visible: root.current.widgets.includes("Notes")
@@ -312,20 +302,7 @@ Item {
                             pins: L.togglePin(root.current, parent.modelData)
                         })
                     }
-                    Chip {
-                        text: "↑"
-                        enabled: parent.index > 0
-                        onClicked: root.desk.update({
-                            widgets: L.move(root.current.widgets, parent.index, parent.index - 1)
-                        })
-                    }
-                    Chip {
-                        text: "↓"
-                        enabled: parent.index < root.current.widgets.length - 1
-                        onClicked: root.desk.update({
-                            widgets: L.move(root.current.widgets, parent.index, parent.index + 1)
-                        })
-                    }
+
                 }
             }
         }

@@ -265,7 +265,7 @@ Item {
                 Repeater {
                     model: [
                         [root.categoryMode ? "App grid" : "Categories", "categories"],
-                        ["Spaces", "Spaces"], ["Add widget", "Widgets"],
+                        ["Spaces", "Spaces"], ["Edit modules", "Widgets"],
                         ["Appearance", "Settings"], ["Music", "Music"],
                         ["Hidden apps", "hidden"], ["Run group", "run"]
                     ]

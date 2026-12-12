@@ -33,7 +33,7 @@ Item {
                 required property int index
                 required property string modelData
                 text: modelData
-                selected: root.tab === index && index < 5 || root.tab === 5 && index === 7
+                selected: root.tab === index && index < 5
                 implicitHeight: Math.max(22, 24 * root.density)
                 implicitWidth: implicitHeight
                 width: implicitHeight
@@ -46,7 +46,7 @@ Item {
                     else if (index === 8)
                         root.scene.overlay = "Settings";
                     else if (index === 7)
-                        root.tab = root.tab === 5 ? 0 : 5;
+                        root.scene.overlay = "Island modules";
                     else if (index === 6)
                         root.scene.overlay = "Music";
                     else if (index === 5) {
@@ -72,7 +72,7 @@ Item {
         Loader {
             id: page
             width: parent.width
-            sourceComponent: [now, system, clips, timers, notifications, picker][root.tab]
+            sourceComponent: [now, system, clips, timers, notifications][root.tab]
         }
     }
     Component {
@@ -85,69 +85,52 @@ Item {
                 spacing: 8
                 readonly property bool wide: width >= 650
                 readonly property var widgets: L.notchWidgets(root.scene.layout)
-                readonly property int units: widgets.length + (widgets.includes("Music") ? 1 : 0)
+                readonly property int units: widgets.reduce((n,k) => n + L.moduleSize(root.scene.layout, "notch", k), 0)
                 readonly property real unit: wide ? Math.min((width - 32) / 6, (width - 8 * (Math.max(1, units) - 1)) / Math.min(6, Math.max(1, units))) : (width - 8) / 2
                 Repeater {
+                    id: notchCards
                     model: cards.widgets
                     delegate: WidgetCard {
+                        id: tile
                         required property int index
                         required property string modelData
                         kind: modelData === "Month" ? "Calendar" : modelData
                         owner: root.owner + "-overview-" + index
                         layout: root.scene.layout
                         clock: overviewClock
-                        width: cards.wide && modelData === "Music" ? cards.unit * 2 : cards.unit
+                        width: Math.min(cards.width, cards.unit * L.moduleSize(root.scene.layout, "notch", modelData) + 8 * (L.moduleSize(root.scene.layout, "notch", modelData) - 1))
                         height: Math.max(100, cards.unit * 0.93)
                         presentation: modelData === "Month" ? "dots" : kind === "Calendar" ? "agenda" : kind === "Time" ? "analog" : "cover"
                         onOpenPage: name => {
                             if (kind === "System") root.tab = 1;
-                            else if (name === "Widgets") root.tab = 5;
+                            else if (name === "Widgets") root.scene.overlay = "Island modules";
                             else root.scene.overlay = name;
                         }
                         onRunGroup: Preferences.launchGroup(layout, root.scene.output)
+                        HoverHandler { id: tileHover }
+                        ModuleGrip {
+                            anchors.top: parent.top
+                            anchors.right: parent.right
+                            anchors.margins: 4
+                            show: tileHover.hovered
+                            onDropped: delta => {
+                                const point = tile.mapToItem(cards, tile.width / 2 + delta.x, tile.height / 2 + delta.y);
+                                let best = tile.index, distance = Infinity;
+                                for (let i = 0; i < notchCards.count; i++) {
+                                    const item = notchCards.itemAt(i);
+                                    if (!item) continue;
+                                    const dx = point.x - item.x - item.width / 2;
+                                    const dy = point.y - item.y - item.height / 2;
+                                    const d = dx * dx + dy * dy;
+                                    if (d < distance) { distance = d; best = i; }
+                                }
+                                root.scene.update({notchWidgets: L.move(cards.widgets, tile.index, best)});
+                            }
+                        }
                     }
                 }
             }
 
-        }
-    }
-    Component {
-        id: picker
-        Column {
-            spacing: 6
-            LabelText { text: "Notch widgets"; font.weight: Font.DemiBold }
-            Repeater {
-                model: L.notchOptions
-                delegate: Row {
-                    id: option
-                    required property string modelData
-                    readonly property var list: L.notchWidgets(root.scene.layout)
-                    readonly property int position: list.indexOf(modelData)
-                    width: parent.width
-                    spacing: 5
-                    Chip {
-                        text: (option.position >= 0 ? "−  " : "+  ") + option.modelData
-                        width: parent.width - 78
-                        implicitHeight: 28
-                        selected: option.position >= 0
-                        onClicked: root.scene.update({notchWidgets: L.toggle(option.list, option.modelData)})
-                    }
-                    Chip {
-                        text: "↑"
-                        width: 34
-                        implicitHeight: 28
-                        enabled: option.position > 0
-                        onClicked: root.scene.update({notchWidgets: L.move(option.list, option.position, option.position - 1)})
-                    }
-                    Chip {
-                        text: "↓"
-                        width: 34
-                        implicitHeight: 28
-                        enabled: option.position >= 0 && option.position < option.list.length - 1
-                        onClicked: root.scene.update({notchWidgets: L.move(option.list, option.position, option.position + 1)})
-                    }
-                }
-            }
         }
     }
     Component {

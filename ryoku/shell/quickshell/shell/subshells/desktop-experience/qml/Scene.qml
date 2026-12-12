@@ -133,6 +133,9 @@ Item {
             screen: root.modelData
             layout: root.layout
             onOpenMusic: root.overlay = "Music"
+            onEditModules: root.overlay = "Dock modules"
+            onReorderModules: modules => root.update({dockModules: modules})
+            onOpenModule: name => root.overlay = name === "Music" ? name : "Dock modules"
         }
         onActiveChanged: if (!active && Dock.menuScreen === root.output)
             Dock.closeMenu()

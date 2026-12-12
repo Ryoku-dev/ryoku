@@ -41,6 +41,9 @@ Singleton {
             inset: [0, 48, 8],
             blur: [0, 100, 8],
             wallpaperBlur: [0, 100, 75],
+            glassTint: [0, 85, 24],
+            glassLiquid: [0, 150, 100],
+            glassBlur: [1, 36, 16],
             shadow: [0, 1, 1]
         })
     function launchGroup(layout, output) {

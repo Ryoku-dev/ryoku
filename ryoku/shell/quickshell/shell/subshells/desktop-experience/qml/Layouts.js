@@ -4,6 +4,24 @@ function notchWidgets(l) {
     return l.notchWidgets === undefined ? ["Music", "Weather", "Month", "Calendar", "Time"] : l.notchWidgets
 }
 
+const dockOptions = ["Launcher","Apps","Music","Weather","Time","System","Battery","Network","Storage","Timer"]
+function dockModules(l, weather = true, music = true) {
+    if (l.dockModules !== undefined) return l.dockModules
+    return (weather ? ["Weather"] : []).concat(music ? ["Music"] : [], ["Launcher","Apps"])
+}
+function modules(l, surface) {
+    return surface === "dock" ? dockModules(l) : surface === "notch" ? notchWidgets(l) : l.widgets
+}
+function moduleSize(l, surface, kind) {
+    return l.moduleSizes?.[surface + ":" + kind] || (kind === "Music" && surface !== "launcher" ? 2 : 1)
+}
+function moduleSpan(kind, size, surface) {
+    if (surface === "dock") return kind === "Music" ? 3 + size : size + 1
+    return size
+}
+function reorderAt(list, from, to) {
+    return move(list, from, Math.max(0, Math.min(list.length - 1, to)))
+}
 const widgetNames = ["Time","Calendar","Weather","Music","Battery","Network","System","Storage","Notes","Photo","Clipboard","Timer","Shortcuts"]
 
 function initial() {
@@ -39,6 +57,14 @@ function validate(data) {
             if (!Array.isArray(l.widgets) || l.widgets.some(w => !widgetNames.includes(w))) return false
             if (l.notchWidgets !== undefined && (!Array.isArray(l.notchWidgets) || l.notchWidgets.length > notchOptions.length
                 || new Set(l.notchWidgets).size !== l.notchWidgets.length || l.notchWidgets.some(w => !notchOptions.includes(w)))) return false
+            if (l.dockModules !== undefined && (!Array.isArray(l.dockModules) || new Set(l.dockModules).size !== l.dockModules.length
+                || l.dockModules.some(w => !dockOptions.includes(w)))) return false
+            if (l.moduleSizes !== undefined && (!dictionary(l.moduleSizes) || Object.entries(l.moduleSizes).some(([k,v]) => {
+                const [surface, kind] = k.split(":")
+                if (k !== surface + ":" + kind) return false
+                const choices = surface === "dock" ? dockOptions : surface === "notch" ? notchOptions : surface === "launcher" ? widgetNames : []
+                return !choices.includes(kind) || ![1,2,3].includes(v)
+            }))) return false
             for (const [key, base] of Object.entries(layout(""))) {
                 const v = l[key]
                 if (Array.isArray(base)) {
