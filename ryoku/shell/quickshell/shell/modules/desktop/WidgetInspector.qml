@@ -1,6 +1,7 @@
 pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Effects
+import Lithic
 import Quickshell.Io
 import shell.modules.desktop.Singletons
 import Ryoku.Ui.Singletons
@@ -69,11 +70,24 @@ Item {
     }
     onScopeChanged: insp._resetScopeState(insp.scope)
 
-    // The widget rect, live off the slot, for docking.
-    readonly property real wx: insp.slot ? insp.slot.x : 0
-    readonly property real wy: insp.slot ? insp.slot.y : 0
-    readonly property real ww: insp.slot ? insp.slot.width : 0
-    readonly property real wh: insp.slot ? insp.slot.height : 0
+    // A size or padding preview can change both the available room and the
+    // docking side. Never move the track out from under a held pointer.
+    property Item dockSlider: null
+    property rect heldBox
+    readonly property rect dockBox: insp.dockSlider ? insp.heldBox
+        : insp.slot ? Qt.rect(insp.slot.x, insp.slot.y, insp.slot.width, insp.slot.height)
+        : Qt.rect(0, 0, 0, 0)
+    function holdWidgetDock(slider) {
+        insp.heldBox = insp.dockBox;
+        insp.dockSlider = slider;
+    }
+    Connections {
+        target: insp.dockSlider
+        function onPressedChanged() {
+            if (!insp.dockSlider.pressed)
+                insp.dockSlider = null;
+        }
+    }
 
     function retarget(widget) {
         insp.scope = widget;
@@ -307,16 +321,15 @@ Item {
     readonly property int gap: Theme.s3
     readonly property int dockGap: Theme.s3
     readonly property int edgeMargin: Theme.s2
-    readonly property bool dockRight: insp.slot ? (insp.width - (insp.wx + insp.ww) >= insp.wx) : true
+    readonly property bool dockRight: !insp.slot || insp.width - insp.dockBox.right >= insp.dockBox.x
     readonly property real dockRoom: !insp.slot ? insp.width - insp.edgeMargin * 2
         : insp.dockRight
-            ? insp.width - (insp.wx + insp.ww) - insp.dockGap - insp.edgeMargin
-            : insp.wx - insp.dockGap - insp.edgeMargin
-    // A hosted options page may ask for more room for its row controls
-    // (preferredWidth); the sheet still yields to the widget and the monitor
-    // edge when either side is tighter.
+            ? insp.width - insp.dockBox.right - insp.dockGap - insp.edgeMargin
+            : insp.dockBox.x - insp.dockGap - insp.edgeMargin
+    // Overlap an oversized widget rather than collapse its controls.
     readonly property int sheetW: Math.max(1, Math.floor(Math.min(
-        Math.max(384, optionsLoader.item?.preferredWidth ?? 0), Math.max(1, insp.dockRoom))))
+        insp.width - insp.edgeMargin * 2,
+        Math.max(384, Math.min(optionsLoader.item?.preferredWidth ?? 0, insp.dockRoom)))))
 
     MultiEffect {
         source: sheet
@@ -330,8 +343,10 @@ Item {
         autoPaddingEnabled: true
     }
 
-    Rectangle {
+    CutRect {
         id: sheet
+
+        readonly property var planes: Lithic.planes(Lithic.design)
 
         readonly property real chrome: insp.pad + titleRow.height + insp.gap + tabStrip.height + insp.gap + insp.pad
         readonly property real bodyDesired: (insp.curTabObj && insp.curTabObj.kind === "look") ? lookCol.implicitHeight
@@ -340,10 +355,10 @@ Item {
         width: insp.embedded ? insp.width : insp.sheetW
         height: insp.embedded ? insp.height
             : Math.min(insp.height - Theme.s2 * 2, sheet.chrome + sheet.bodyDesired)
-        radius: insp.embedded ? 0 : Theme.menuRadius
-        color: insp.embedded ? "transparent" : Theme.surface
-        border.width: insp.embedded ? 0 : 1
-        border.color: Theme.line
+        cut: Lithic.cut.large
+        fill: insp.embedded ? "transparent" : sheet.planes.pane
+        strokeWidth: insp.embedded ? 0 : LithicTokens.size.hairline
+        strokeColor: sheet.planes.paneStroke
 
         x: {
             if (insp.embedded)
@@ -351,9 +366,9 @@ Item {
             const mx = insp.edgeMargin;
             if (!insp.slot)
                 return Math.max(mx, (insp.width - width) / 2);
-            const rx = insp.wx + insp.ww + insp.dockGap;
-            const lx = insp.wx - insp.dockGap - width;
-            return insp.dockRight ? rx : lx;
+            const rx = insp.dockBox.right + insp.dockGap;
+            const lx = insp.dockBox.x - insp.dockGap - width;
+            return Math.max(mx, Math.min(insp.dockRight ? rx : lx, insp.width - width - mx));
         }
         y: {
             if (insp.embedded)
@@ -361,19 +376,19 @@ Item {
             const my = Theme.s2;
             if (!insp.slot)
                 return Math.max(my, (insp.height - height) / 2);
-            return Math.max(my, Math.min(insp.wy, insp.height - height - my));
+            return Math.max(my, Math.min(insp.dockBox.y, insp.height - height - my));
         }
 
         opacity: insp.embedded || insp.open ? 1 : 0
-        Behavior on opacity { NumberAnimation { duration: Theme.quick } }
-        Behavior on height { NumberAnimation { duration: Theme.quick; easing.type: Theme.ease } }
+        Behavior on opacity { NumberAnimation { duration: Lithic.motion.select } }
+        Behavior on height { NumberAnimation { duration: Lithic.motion.select; easing.type: Theme.ease } }
         transform: Scale {
             origin.x: insp.dockRight ? 0 : sheet.width
             origin.y: 0
             xScale: insp.embedded || insp.open ? 1 : 0.96
             yScale: insp.embedded || insp.open ? 1 : 0.96
-            Behavior on xScale { NumberAnimation { duration: Theme.quick; easing.type: Theme.ease } }
-            Behavior on yScale { NumberAnimation { duration: Theme.quick; easing.type: Theme.ease } }
+            Behavior on xScale { NumberAnimation { duration: Lithic.motion.select; easing.type: Theme.ease } }
+            Behavior on yScale { NumberAnimation { duration: Lithic.motion.select; easing.type: Theme.ease } }
         }
 
         // ── title: glyph, name, kanji, and a close button ──
@@ -383,53 +398,35 @@ Item {
             anchors { top: parent.top; left: parent.left; right: parent.right; margins: insp.pad }
             height: Theme.s6
 
-            Text {
+            Glyph {
                 id: tGlyph
                 anchors { left: parent.left; verticalCenter: parent.verticalCenter }
-                text: insp.wIcon
-                color: Theme.ink
-                font.family: Theme.iconFont
-                font.pixelSize: Theme.fBody + 6
+                name: insp.wIcon
             }
-            Text {
+            Label {
                 id: tName
                 anchors { left: tGlyph.right; leftMargin: Theme.s2; verticalCenter: parent.verticalCenter }
+                width: Math.min(implicitWidth, Math.max(0, closeBtn.x - x - Theme.s2))
                 text: I18n.tr(insp.wLabel)
-                color: Theme.ink
-                font.family: Theme.font
-                font.pixelSize: Theme.fBody + 1
-                font.weight: Font.DemiBold
+                typeRole: "row"
             }
             Text {
                 anchors { left: tName.right; leftMargin: Theme.s2; verticalCenter: parent.verticalCenter }
-                visible: insp.wGloss.length > 0
+                visible: Lithic.design === "lithic" && UiPreferences.showJapaneseGloss
+                    && implicitWidth + x + Theme.s2 <= closeBtn.x
                 text: insp.wGloss
-                color: Theme.faint
+                color: Lithic.fg3
                 font.family: Theme.fontJp
                 font.pixelSize: Theme.fSmall
             }
-            Rectangle {
+            IconPlaque {
                 id: closeBtn
                 anchors { right: parent.right; verticalCenter: parent.verticalCenter }
-                width: Theme.s6
-                height: Theme.s6
-                radius: Theme.menuTileRadius
-                color: closeMa.containsMouse ? Theme.tileHover : "transparent"
-                Behavior on color { ColorAnimation { duration: Theme.quick } }
-                Text {
-                    anchors.centerIn: parent
-                    text: "close"
-                    color: closeMa.containsMouse ? Theme.ink : Theme.inkDim
-                    font.family: Theme.iconFont
-                    font.pixelSize: Theme.fBody + 2
-                }
-                MouseArea {
-                    id: closeMa
-                    anchors.fill: parent
-                    hoverEnabled: true
-                    cursorShape: Qt.PointingHandCursor
-                    onClicked: insp.close()
-                }
+                small: true
+                kind: "quiet"
+                glyph: "close"
+                accessibleName: I18n.tr("Close")
+                onClicked: insp.close()
             }
         }
 
@@ -451,7 +448,7 @@ Item {
                     id: tabChip
                     required property var modelData
                     required property int index
-                    height: Theme.ctlH
+                    width: Math.min(implicitWidth, tabStrip.width)
                     label: tabChip.modelData.label
                     selected: tabChip.index === insp.curTab
                     onClicked: {
@@ -477,7 +474,7 @@ Item {
             Flickable {
                 id: lookFlick
                 anchors.fill: parent
-                visible: insp.curTabObj && insp.curTabObj.kind === "look"
+                visible: insp.curTabObj?.kind === "look"
                 contentWidth: width
                 contentHeight: lookCol.implicitHeight
                 clip: true
@@ -528,8 +525,8 @@ Item {
                         bottomPadding: Theme.s1
                         wrapMode: Text.WordWrap
                         text: I18n.tr("Ryoku style wraps this widget; it keeps its own colours")
-                        color: Theme.inkDim
-                        font.family: Theme.font
+                        color: Lithic.fg2
+                        font.family: Lithic.font.sans
                         font.pixelSize: Theme.fSmall
                     }
                     MenuRow {
@@ -596,15 +593,11 @@ Item {
                     }
 
                     MenuSection { label: I18n.tr("Adjust"); gloss: "調整" }
-                    MenuSlider {
-                        id: sizeSlider
+                    WidgetScaleSlider {
                         visible: !insp.embedded
+                        slot: !insp.embedded && !insp.isVisualizer ? insp.slot : null
                         label: I18n.tr("Size")
-                        from: 0.5; to: 2.5; step: 0.02
-                        // Size is kept per desktop, like the writes below.
                         value: insp.configValue(insp.scope + "Scale") || 1
-                        valueText: Math.round(sizeSlider.value * 100) + "%"
-                        onMoved: (v) => Config.setLive(insp.scope + "Scale", v)
                         onReleased: (v) => Config.set(insp.scope + "Scale", v)
                     }
                     MenuSlider {
@@ -732,7 +725,11 @@ Item {
             Item {
                 id: optView
                 anchors.fill: parent
-                visible: insp.hasOptions && insp.curTabObj && insp.curTabObj.kind === "opt"
+                // Tab discovery reads each section's effective visibility. Hiding
+                // this ancestor would remove those tabs whenever Look is selected.
+                visible: insp.hasOptions
+                enabled: insp.curTabObj?.kind === "opt"
+                opacity: enabled ? 1 : 0
                 clip: true
 
                 Item {

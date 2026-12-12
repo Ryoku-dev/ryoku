@@ -139,7 +139,19 @@ Item {
     property real liveScale: 1
     onScaleCfgChanged: if (!slot.resizing) slot.liveScale = slot.scaleCfg
     Component.onCompleted: { slot.liveScale = slot.scaleCfg; _build(); }
-    readonly property real effectiveScale: (slot.resizing || guard.running || scalePersist.running) ? slot.liveScale : slot.scaleCfg
+    property real inspectorScale: 0
+    // Keep the released preview in place while the placement helper writes.
+    onInspectorScaleChanged: {
+        if (slot.inspectorScale > 0) {
+            slot.liveScale = slot.inspectorScale;
+        } else if (slot.liveScale !== slot.scaleCfg) {
+            slot.dragX = slot.x;
+            slot.dragY = slot.y;
+            guard.restart();
+        }
+    }
+    readonly property real effectiveScale: slot.inspectorScale > 0 ? slot.inspectorScale
+        : (slot.resizing || guard.running || scalePersist.running) ? slot.liveScale : slot.scaleCfg
 
     // A live resize or Ctrl+wheel scrub keeps the layout at the scale it
     // started from: the content scales by its own transform and the plate by
@@ -147,7 +159,8 @@ Item {
     // once, when the preview ends. stageBox is what is on screen.
     readonly property bool previewing: slot.resizing || scalePersist.running
     property real previewBase: 1
-    readonly property real layoutScale: slot.previewing ? slot.previewBase : slot.effectiveScale
+    readonly property real layoutScale: slot.inspectorScale > 0 ? slot.scaleCfg
+        : slot.previewing ? slot.previewBase : slot.effectiveScale
     width: Math.max(1, slot.cw * slot.layoutScale + slot.pad * 2)
     height: Math.max(1, slot.ch * slot.layoutScale + slot.pad * 2)
     readonly property real visualWidth: Math.max(1, slot.cw * slot.effectiveScale + slot.pad * 2)

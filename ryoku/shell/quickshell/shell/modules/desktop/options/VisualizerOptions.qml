@@ -1,5 +1,6 @@
 pragma ComponentBehavior: Bound
 import QtQuick
+import Lithic as L
 import ".."
 import shell.modules.desktop.Singletons
 import Ryoku.Ui
@@ -113,11 +114,14 @@ Column {
     }
     // The visual gallery is the first decision in Look. There is no second
     // "open gallery" state to hunt through.
-    Rectangle {
+    L.CutRect {
         width: parent.width
         implicitHeight: gal.implicitHeight + Theme.s4
-        radius: Theme.radius
-        color: Theme.tileHover
+        readonly property var planes: L.Lithic.planes(L.Lithic.design)
+        cut: L.Lithic.cut.mid
+        fill: planes.card
+        strokeColor: planes.cardStroke
+        strokeWidth: L.LithicTokens.size.hairline
         Gallery {
             id: gal
             anchors { left: parent.left; right: parent.right; verticalCenter: parent.verticalCenter }
@@ -136,8 +140,8 @@ Column {
         rightPadding: Theme.s3
         text: opts.aura ? I18n.tr("The field fills the screen: tune it here.")
             : I18n.tr("Aim the look on the desktop: drag the box to move it, the corner to size it, the dot to turn it, Ctrl+wheel to scale.")
-        color: Theme.inkDim
-        font.family: Theme.font
+        color: L.Lithic.fg2
+        font.family: L.Lithic.font.sans
         font.pixelSize: Theme.fSmall
     }
 
@@ -367,7 +371,7 @@ Column {
         width: parent.width
         leftPadding: Theme.s3
         text: "~" + opts.cfg.ramEstimateMB + " MB"
-        color: opts.cfg.count >= 3 ? Tokens.alert : Theme.inkDim
+        color: opts.cfg.count >= 3 ? L.Lithic.jasper : L.Lithic.fg2
         font.family: Theme.mono
         font.pixelSize: Theme.fSmall
     }

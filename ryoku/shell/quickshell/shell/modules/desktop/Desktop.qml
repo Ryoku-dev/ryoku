@@ -2139,6 +2139,7 @@ Scope {
         onLoaded: Qt.callLater(root.stagePublishAll)
         sourceComponent: StageWidgetProvider {
             monitor: root.monitorName
+            slotFor: id => root.slotFor(id)
             rows: root.addItems
             installedSets: root.contributedWidgetSets
             placeTool: root.placeTool

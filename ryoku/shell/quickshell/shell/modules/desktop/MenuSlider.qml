@@ -1,10 +1,10 @@
 pragma ComponentBehavior: Bound
 import QtQuick
-import shell.modules.desktop.Singletons
+import Lithic
 import Ryoku.Ui.Singletons
 
 // Stage sheets can be narrower than desktop menus, so the label and readout
-// surrender width before the Folio-style track is allowed to collapse.
+// surrender width before the track is allowed to collapse.
 Item {
     id: sld
 
@@ -15,18 +15,29 @@ Item {
     property real step: 0.01
     property int decimals: 2
     property string valueText: sld.value.toFixed(sld.decimals)
+    readonly property alias pressed: track.pressed
+    readonly property real displayValue: track.pressed ? track.value : sld.value
 
     signal moved(real v)
     signal released(real v)
 
+    // The same controls also live in dynamically loaded widget option pages.
+    onPressedChanged: {
+        if (!pressed)
+            return;
+        for (let host = parent; host; host = host.parent) {
+            if (host.holdWidgetDock !== undefined) {
+                host.holdWidgetDock(sld);
+                return;
+            }
+        }
+    }
+
     width: parent ? parent.width : 0
     implicitHeight: 34
-    implicitWidth: 9 + lbl.implicitWidth + 13 + 160 + 13 + val.implicitWidth + 9
+    implicitWidth: 9 + lbl.implicitWidth + 13 + track.implicitWidth + 13 + Lithic.sp.s6 + 9
 
-    readonly property real frac: sld.to > sld.from
-        ? Math.max(0, Math.min(1, (sld.value - sld.from) / (sld.to - sld.from))) : 0
-
-    Text {
+    Label {
         id: lbl
         anchors {
             left: parent.left
@@ -36,87 +47,45 @@ Item {
         width: Math.min(implicitWidth, Math.max(0,
             sld.width - 18 - 26 - 56 - val.width))
         text: I18n.tr(sld.label)
-        color: Theme.inkSoft
-        elide: Text.ElideRight
+        typeRole: "label"
         maximumLineCount: 1
-        font.family: Theme.font
-        font.pixelSize: 13
-        font.weight: Font.DemiBold
     }
 
-    Text {
+    Label {
         id: val
         anchors {
             right: parent.right
             rightMargin: 9
             verticalCenter: parent.verticalCenter
         }
-        width: Math.min(implicitWidth, Math.max(0, sld.width * 0.22))
+        // Crossing 99% must not change the pointer-to-value mapping.
+        width: Math.min(Lithic.sp.s6, Math.max(0, sld.width * 0.22))
         horizontalAlignment: Text.AlignRight
         text: sld.valueText
-        color: Theme.inkDim
-        elide: Text.ElideRight
+        inkRole: "fg2"
+        typeRole: "caption"
+        numeric: true
         maximumLineCount: 1
-        font.family: Theme.mono
-        font.pixelSize: 9
-        font.weight: Font.Medium
     }
 
-    Item {
+    Slider {
         id: track
         x: lbl.x + lbl.width + 13
         width: Math.max(0, val.x - 13 - x)
-        height: 26
         anchors.verticalCenter: parent.verticalCenter
+        accessibleName: lbl.text
+        from: sld.from
+        to: sld.to
+        stepSize: sld.step
+        snapMode: Slider.SnapAlways
+        value: sld.value
 
-        Rectangle {
-            anchors.verticalCenter: parent.verticalCenter
-            width: parent.width
-            height: 2
-            radius: 1
-            color: Theme.line
-            Rectangle {
-                width: Math.round(parent.width * sld.frac)
-                height: parent.height
-                radius: 1
-                color: Theme.ink
-            }
+        // Keyboard steps have no pointer release to commit the live preview.
+        onMoved: {
+            sld.moved(value)
+            if (!pressed)
+                sld.released(value)
         }
-
-        Rectangle {
-            width: 12
-            height: 12
-            radius: 6
-            anchors.verticalCenter: parent.verticalCenter
-            x: Math.max(0, Math.round((track.width - width) * sld.frac))
-            color: Theme.surface
-            border.width: 1
-            border.color: Theme.ink
-            scale: drag.pressed ? 1.25 : drag.containsMouse ? 1.15 : 1
-            Behavior on scale {
-                NumberAnimation {
-                    duration: 180
-                    easing.type: Easing.OutBack
-                    easing.overshoot: 2.4
-                }
-            }
-        }
-
-        MouseArea {
-            id: drag
-            anchors.fill: parent
-            anchors.margins: -7
-            preventStealing: true
-            hoverEnabled: true
-            cursorShape: Qt.PointingHandCursor
-            function at(mx) {
-                const fr = Math.max(0, Math.min(1, mx / Math.max(1, track.width)));
-                const v = sld.from + fr * (sld.to - sld.from);
-                return Math.max(sld.from, Math.min(sld.to, Math.round(v / sld.step) * sld.step));
-            }
-            onPressed: (m) => sld.moved(at(m.x))
-            onPositionChanged: (m) => { if (pressed) sld.moved(at(m.x)); }
-            onReleased: (m) => sld.released(at(m.x))
-        }
+        onPressedChanged: if (!pressed) sld.released(value)
     }
 }

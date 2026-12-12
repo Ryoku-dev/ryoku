@@ -26,11 +26,6 @@ Item {
     readonly property bool frontAvailable: !!page.provider && page.provider.canLift(page.target)
     readonly property bool inFront: !!page.provider && page.provider.isFront(page.target)
 
-    property string scaleTarget: ""
-    property real scaleBefore: 1
-    property real scaleAfter: 1
-    property var scalePluginPlacement: null
-
     readonly property real depthValue: page.provider ? page.provider.wallDepth(page.target) : 0.5
     readonly property bool depthPickable: page.provider
         && StageCfg.StageBackend.spatialFor(page.provider.wallpaperPath)
@@ -81,58 +76,6 @@ Item {
         });
     }
 
-    function setScale(value) {
-        const clamped = Math.max(0.5, Math.min(2.5, value));
-        if (page.scaleTarget !== page.target) {
-            page.finishScale();
-            page.scaleTarget = page.target;
-            page.scaleBefore = page.scaleValue;
-            page.scaleAfter = page.scaleValue;
-            page.scalePluginPlacement = page.plugin
-                ? JSON.parse(JSON.stringify(page.pluginPlacement())) : null;
-        }
-        page.scaleAfter = clamped;
-        if (page.plugin) {
-            if (page.scalePluginPlacement)
-                page.applyPluginPlacement(page.target, page.scalePluginPlacement, "scale", clamped);
-        } else {
-            WidgetStore.Config.setLiveFor(StageCfg.StageSession.monitor,
-                page.target + "Scale", clamped);
-        }
-        scaleCommit.restart();
-    }
-
-    function finishScale() {
-        if (page.scaleTarget === "")
-            return;
-        scaleCommit.stop();
-        const id = page.scaleTarget;
-        const before = page.scaleBefore;
-        const after = page.scaleAfter;
-        const pluginSnap = page.scalePluginPlacement;
-        const monitor = StageCfg.StageSession.monitor;
-        page.scaleTarget = "";
-        page.scalePluginPlacement = null;
-        if (Math.abs(after - before) < 0.001)
-            return;
-        if (id.indexOf("plugin:") !== 0)
-            WidgetStore.Config.setFor(monitor, id + "Scale", after);
-        GlobalStates.editHistoryPush({
-            undo: () => {
-                if (id.indexOf("plugin:") === 0)
-                    page.applyPluginPlacement(id, pluginSnap, "scale", before);
-                else
-                    WidgetStore.Config.setFor(monitor, id + "Scale", before);
-            },
-            redo: () => {
-                if (id.indexOf("plugin:") === 0)
-                    page.applyPluginPlacement(id, pluginSnap, "scale", after);
-                else
-                    WidgetStore.Config.setFor(monitor, id + "Scale", after);
-            }
-        });
-    }
-
     function setDepth(front) {
         if (page.provider)
             page.provider.setFront(page.target, front);
@@ -149,7 +92,6 @@ Item {
     }
 
     function removeTarget() {
-        page.finishScale();
         const id = page.target;
         const provider = page.provider;
         if (!provider || id === "")
@@ -178,7 +120,6 @@ Item {
     }
 
     onTargetChanged: {
-        page.finishScale();
         page.finishDepth();
         WidgetStore.Config.selectMonitor(StageCfg.StageSession.monitor, true);
         page.routeVisualizer();
@@ -191,12 +132,6 @@ Item {
     Component.onCompleted: {
         WidgetStore.Config.selectMonitor(StageCfg.StageSession.monitor, true);
         Qt.callLater(page.routeVisualizer);
-    }
-
-    Timer {
-        id: scaleCommit
-        interval: 180
-        onTriggered: page.finishScale()
     }
 
     Flickable {
@@ -225,33 +160,27 @@ Item {
                 title: I18n.tr("QUICK CONTROLS")
                 kana: "調整"
                 collapsible: true
-                summary: Math.round(page.scaleValue * 100) + "%"
+                summary: sizeSlider.valueText
 
                 SettingRow {
                     width: parent.width
                     label: I18n.tr("Size")
                     desc: I18n.tr("Scale this widget without changing its anchor")
                     block: true
-                    value: Math.round(page.scaleValue * 100) + "%"
+                    value: sizeSlider.valueText
                     Row {
                         width: parent.width
                         height: Tokens.ctlH
                         spacing: Tokens.s2
-                        Slid {
-                            width: Math.max(40, parent.width - percent.implicitWidth - reset.implicitWidth - parent.spacing * 2)
+                        WidgetScaleSlider {
+                            id: sizeSlider
+                            width: Math.max(40, parent.width - reset.implicitWidth - parent.spacing)
                             anchors.verticalCenter: parent.verticalCenter
-                            from: 0.5
-                            to: 2.5
+                            slot: page.provider && page.target && !page.target.startsWith("visualizer:")
+                                ? page.provider.slotFor(page.target) : null
+                            step: 0.01
                             value: page.scaleValue
-                            onModified: value => page.setScale(value)
-                        }
-                        Text {
-                            id: percent
-                            anchors.verticalCenter: parent.verticalCenter
-                            text: Math.round(page.scaleValue * 100) + "%"
-                            color: Tokens.ink
-                            font.family: Tokens.ui
-                            font.pixelSize: Tokens.fBody
+                            onReleased: v => page.setQuick("scale", v)
                         }
                         Btn {
                             id: reset
@@ -259,10 +188,7 @@ Item {
                             compact: true
                             text: I18n.tr("RESET")
                             armed: Math.abs(page.scaleValue - 1) > 0.001
-                            onAct: {
-                                page.finishScale();
-                                page.setQuick("scale", 1);
-                            }
+                            onAct: page.setQuick("scale", 1)
                         }
                     }
                 }

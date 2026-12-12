@@ -333,8 +333,9 @@ Item {
     property real resizeMaxScale: Gesture.MAX_SCALE
     readonly property size screenBounds: Qt.size(slot.parent ? slot.parent.width : 0,
         slot.parent ? slot.parent.height : 0)
-    readonly property real effectiveScale: (slot.resizing
-        || scalePersist.running || guard.running) ? slot.liveScale : slot.scaleCfg
+    property real inspectorScale: 0
+    readonly property real effectiveScale: slot.inspectorScale > 0 ? slot.inspectorScale
+        : (slot.resizing || scalePersist.running || guard.running) ? slot.liveScale : slot.scaleCfg
     readonly property real previewFactor: slot.effectiveScale
         / Math.max(0.001, slot.scaleCfg)
     readonly property bool holding: slot.dragging || slot.resizing
@@ -375,16 +376,16 @@ Item {
         if (w <= 0)
             return slot.anchor.indexOf("left") >= 0 ? slot.zoneMargin : 0;
         if (slot.anchor.indexOf("left") >= 0) return slot.zoneMargin;
-        if (slot.anchor.indexOf("right") >= 0) return w - slot.width - slot.zoneMargin;
-        return (w - slot.width) / 2;
+        const room = w - slot.width * slot.previewFactor;
+        return slot.anchor.indexOf("right") >= 0 ? room - slot.zoneMargin : room / 2;
     }
     function zoneY() {
         const h = slot.parent ? slot.parent.height : 0;
         if (h <= 0)
             return slot.anchor.indexOf("top") >= 0 ? slot.zoneMargin : 0;
         if (slot.anchor.indexOf("top") >= 0) return slot.zoneMargin;
-        if (slot.anchor.indexOf("bottom") >= 0) return h - slot.height - slot.zoneMargin;
-        return (h - slot.height) / 2;
+        const room = h - slot.height * slot.previewFactor;
+        return slot.anchor.indexOf("bottom") >= 0 ? room - slot.zoneMargin : room / 2;
     }
 
     // anchor:"auto" -> the wallpaper's calmest patch. calmSpot returns a
@@ -417,8 +418,8 @@ Item {
         : slot.anchor === "free" ? slot.clampY(slot.freeY)
         : slot.anchor === "auto" ? slot.autoPoint.y : slot.zoneY()
 
-    Behavior on x { enabled: !slot.holding; NumberAnimation { duration: 240; easing.type: Easing.OutCubic } }
-    Behavior on y { enabled: !slot.holding; NumberAnimation { duration: 240; easing.type: Easing.OutCubic } }
+    Behavior on x { enabled: !slot.holding && !slot.inspectorScale; NumberAnimation { duration: 240; easing.type: Easing.OutCubic } }
+    Behavior on y { enabled: !slot.holding && !slot.inspectorScale; NumberAnimation { duration: 240; easing.type: Easing.OutCubic } }
 
 
     opacity: Math.max(0.2, Math.min(1, Config.get(slot.widget + "Opacity")))

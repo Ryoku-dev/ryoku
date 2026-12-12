@@ -1,6 +1,6 @@
 pragma ComponentBehavior: Bound
 import QtQuick
-import shell.modules.desktop.Singletons
+import Lithic
 import Ryoku.Ui.Singletons
 
 // The row keeps its trailing state readable without letting translated labels
@@ -34,29 +34,22 @@ Item {
         }
     }
 
-    scale: ma.pressed ? 0.94 : 1
-    Behavior on scale {
-        NumberAnimation {
-            duration: 180
-            easing.type: Easing.OutBack
-            easing.overshoot: 2.2
-        }
-    }
+    readonly property bool selected: row.on || row.accent
+    readonly property var planes: Lithic.planes(Lithic.design)
+    readonly property color secondary: row.selected ? Lithic.onSel
+        : ma.containsMouse ? Lithic.fg : Lithic.fg2
 
-    Rectangle {
+    CutRect {
         anchors.fill: parent
-        radius: 6
-        color: row.on || row.accent ? Theme.bone
-            : ma.pressed ? Theme.tilePress
-            : ma.containsMouse ? Theme.tileHover : "transparent"
-        border.width: 1
-        border.color: row.on || row.accent ? Theme.bone
-            : ma.containsMouse ? Theme.lineStrong : Theme.line
-        Behavior on color { ColorAnimation { duration: 180 } }
-        Behavior on border.color { ColorAnimation { duration: 180 } }
+        cut: Lithic.cut.mid
+        readonly property color base: row.selected ? Lithic.sel : row.planes.card
+        fill: ma.pressed ? Lithic.pressRow(base) : ma.containsMouse ? Lithic.hoverPlane(base) : base
+        strokeWidth: LithicTokens.size.hairline
+        strokeColor: row.selected ? "transparent" : row.planes.cardStroke
+        Behavior on fill { ColorAnimation { duration: Lithic.motion.hover } }
     }
 
-    Text {
+    Glyph {
         id: glyph
         visible: row.icon.length > 0
         anchors {
@@ -66,14 +59,12 @@ Item {
         }
         width: visible ? 20 : 0
         horizontalAlignment: Text.AlignHCenter
-        text: row.icon
-        color: row.on || row.accent ? Theme.inkOnBone : (ma.containsMouse ? Theme.ink : Theme.inkDim)
-        font.family: Theme.iconFont
-        font.pixelSize: 16
-        Behavior on color { ColorAnimation { duration: 180 } }
+        name: row.icon
+        ink: row.secondary
+        size: LithicTokens.size.iconPlaqueIconSmall
     }
 
-    Text {
+    Label {
         id: lbl
         anchors {
             left: parent.left
@@ -83,16 +74,12 @@ Item {
             verticalCenter: parent.verticalCenter
         }
         text: I18n.tr(row.label)
-        color: row.on || row.accent ? Theme.inkOnBone : (ma.containsMouse ? Theme.ink : Theme.inkSoft)
-        elide: Text.ElideRight
+        ink: row.selected ? Lithic.onSel : Lithic.fg
+        typeRole: "label"
         maximumLineCount: 1
-        font.family: Theme.font
-        font.pixelSize: 13
-        font.weight: Font.DemiBold
-        Behavior on color { ColorAnimation { duration: 180 } }
     }
 
-    Text {
+    Label {
         id: val
         anchors {
             right: parent.right
@@ -102,13 +89,9 @@ Item {
         width: text.length > 0 ? Math.min(implicitWidth, Math.max(0, row.width * 0.38)) : 0
         horizontalAlignment: Text.AlignRight
         text: row.value.length > 0 ? row.value : row.on ? I18n.tr("On") : ""
-        color: row.on || row.accent ? Theme.inkOnBone : (ma.containsMouse ? Theme.ink : Theme.inkDim)
-        elide: Text.ElideRight
+        ink: row.secondary
+        typeRole: "group"
         maximumLineCount: 1
-        font.family: Theme.font
-        font.pixelSize: 11
-        font.weight: Font.Medium
-        Behavior on color { ColorAnimation { duration: 180 } }
     }
 
     MouseArea {

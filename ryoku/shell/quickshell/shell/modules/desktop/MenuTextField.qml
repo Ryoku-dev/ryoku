@@ -1,15 +1,10 @@
 pragma ComponentBehavior: Bound
 import QtQuick
+import Lithic
 import shell.modules.desktop.Singletons
 import Ryoku.Ui.Singletons
 
-// A single-line text entry for the desktop context menu, filling the gap the
-// menu family carried: MenuRow and MenuSlider have no keyboard input. A quiet
-// tracked eyebrow label sits over a bordered field in the menu-tile idiom; the
-// value commits once -- on Enter or when focus leaves -- so a daemon write never
-// fires per keystroke. The host menu window holds keyboard OnDemand while a menu
-// is open, so the field types the way the colour picker's hex field already
-// does.
+// Commit on Enter or focus loss, not on every keystroke.
 Item {
     id: field
 
@@ -36,18 +31,15 @@ Item {
     // long poster copy scrolls inside the fixed box instead of stretching it.
     implicitWidth: Math.max(lbl.implicitWidth + Theme.s3 * 2, Theme.s7 * 4)
 
-    Text {
+    Label {
         id: lbl
         anchors { left: parent.left; leftMargin: Theme.s3; top: parent.top }
         text: I18n.tr(field.label)
-        color: Theme.inkDim
-        font.family: Theme.font
-        font.pixelSize: Theme.fMicro
-        font.weight: Font.DemiBold
-        font.letterSpacing: Theme.trackMark
+        inkRole: "fg2"
+        typeRole: "group"
     }
 
-    Rectangle {
+    CutRect {
         id: box
         anchors {
             left: parent.left; leftMargin: Theme.s3
@@ -55,14 +47,13 @@ Item {
             top: lbl.bottom; topMargin: Theme.s1
         }
         height: Theme.ctlH + Theme.s2
-        radius: Theme.menuTileRadius
-        color: Theme.tile
-        border.width: input.activeFocus || field.invalid ? 2 : 1
-        border.color: field.invalid ? Theme.brand
-            : input.activeFocus ? Theme.ink : Theme.line
-        Behavior on border.color { ColorAnimation { duration: Theme.quick } }
+        cut: Lithic.cut.mid
+        fill: Lithic.field
+        strokeWidth: input.activeFocus || field.invalid ? Lithic.focusWidth : LithicTokens.size.hairline
+        strokeColor: field.invalid ? Lithic.jasper : input.activeFocus ? Lithic.focusColor : Lithic.edge
+        Behavior on strokeColor { ColorAnimation { duration: Lithic.motion.field } }
 
-        Rectangle {
+        CutRect {
             id: swatch
             visible: field.showSwatch
             anchors.left: parent.left
@@ -70,11 +61,11 @@ Item {
             anchors.verticalCenter: parent.verticalCenter
             width: Theme.ctlH - Theme.s2
             height: width
-            radius: Theme.menuTileRadius
-            color: field.validate && field.validate(field.normalizedDraft)
+            cut: Lithic.cut.token
+            fill: field.validate && field.validate(field.normalizedDraft)
                 ? field.normalizedDraft : "transparent"
-            border.width: 1
-            border.color: field.invalid ? Theme.brand : Theme.lineStrong
+            strokeWidth: LithicTokens.size.hairline
+            strokeColor: field.invalid ? Lithic.jasper : Lithic.edge
         }
 
         TextInput {
@@ -85,8 +76,10 @@ Item {
             anchors.rightMargin: Theme.s2
             verticalAlignment: TextInput.AlignVCenter
             clip: true
-            color: Theme.ink
-            font.family: Theme.font
+            color: Lithic.fg
+            selectionColor: Lithic.sel
+            selectedTextColor: Lithic.onSel
+            font.family: Lithic.font.sans
             font.pixelSize: Theme.fSmall
             selectByMouse: true
             text: field.text
@@ -147,7 +140,7 @@ Item {
                 verticalAlignment: Text.AlignVCenter
                 visible: input.text.length === 0 && !input.activeFocus
                 text: I18n.tr(field.placeholder)
-                color: Theme.inkDim
+                color: Lithic.fg3
                 font: input.font
                 elide: Text.ElideRight
             }
@@ -164,8 +157,8 @@ Item {
         }
         visible: field.invalid && field.invalidMessage.length > 0
         text: I18n.tr(field.invalidMessage)
-        color: Theme.brand
-        font.family: Theme.font
+        color: Lithic.jasper
+        font.family: Lithic.font.sans
         font.pixelSize: Theme.fMicro
     }
 }

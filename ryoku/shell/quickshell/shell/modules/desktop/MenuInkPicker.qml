@@ -1,15 +1,10 @@
 pragma ComponentBehavior: Bound
 import QtQuick
+import Lithic
 import shell.modules.desktop.Singletons
 
-// A compact HSV colour picker for a set of named ink roles, in the desktop-menu
-// idiom and sharing MenuColorPicker's anatomy (an SV square, a hue rail, a hex
-// field and preset swatches). Unlike MenuColorPicker, which is bound to the
-// desktop Config's <scope>Color keys, this one is store-agnostic: a caller wires
-// `readColor`/`writeColor` to drive any set of palette roles, keeping the
-// write on its own settings path.
-// A row of role swatches picks which role the square edits, mirroring the
-// gradient A/B stops. Edits write on drag so the widget recolours in place.
+// The visualizer and widget inspector share the same HSV editor. A store
+// with a separate preview path commits the final value on release.
 Item {
     id: pick
 
@@ -18,6 +13,7 @@ Item {
     // read(key, fallbackHex) -> "#RRGGBB"; write(key, hex) -> void.
     property var readColor: null
     property var writeColor: null
+    property var previewColor: null
     property bool showHexEntry: true
 
     property int index: 0
@@ -61,9 +57,19 @@ Item {
         if (pick.role && pick.writeColor)
             pick.writeColor(pick.role.key, hex);
     }
+    function preview() {
+        if (pick.previewColor && pick.role)
+            pick.previewColor(pick.role.key, pick.curHex);
+        else
+            pick.put(pick.curHex);
+    }
     function selectRole(i) { pick.index = i; pick.seedFromRole(); }
 
-    onRolesChanged: pick.seedFromRole()
+    onRolesChanged: {
+        if (pick.index >= pick.roles.length)
+            pick.index = 0;
+        pick.seedFromRole();
+    }
     onVisibleChanged: if (visible) pick.seedFromRole()
     Component.onCompleted: pick.seedFromRole()
 
@@ -79,17 +85,17 @@ Item {
             spacing: Theme.s2
             Repeater {
                 model: pick.roles
-                Rectangle {
+                CutRect {
                     id: chip
                     required property var modelData
                     required property int index
                     width: Theme.s5
                     height: Theme.s5
-                    radius: Theme.menuTileRadius
+                    cut: Lithic.cut.token
                     readonly property string val: pick.readColor ? String(pick.readColor(chip.modelData.key, chip.modelData.fallback)) : ""
-                    color: chip.val.length > 0 ? chip.val : Theme.tile
-                    border.width: pick.index === chip.index ? 2 : 1
-                    border.color: pick.index === chip.index ? Theme.ink : Theme.line
+                    fill: chip.val.length > 0 ? chip.val : Lithic.field
+                    strokeWidth: pick.index === chip.index ? Lithic.focusWidth : LithicTokens.size.hairline
+                    strokeColor: pick.index === chip.index ? Lithic.fg : Lithic.edge
                     MouseArea {
                         anchors.fill: parent
                         cursorShape: Qt.PointingHandCursor
@@ -99,14 +105,11 @@ Item {
             }
         }
 
-        Text {
-            visible: pick.role !== null
-            text: pick.role ? pick.role.label : ""
-            color: Theme.inkDim
-            font.family: Theme.font
-            font.pixelSize: Theme.fMicro
-            font.weight: Font.DemiBold
-            font.letterSpacing: Theme.trackMark
+        Label {
+            visible: text.length > 0
+            text: pick.role?.label ?? ""
+            typeRole: "group"
+            inkRole: "fg2"
         }
 
         // saturation / value square for the current hue.
@@ -114,10 +117,9 @@ Item {
             id: sv
             width: parent.width
             height: 96
-            Rectangle { anchors.fill: parent; radius: Theme.menuTileRadius; color: Qt.hsva(pick.hh, 1, 1, 1) }
+            Rectangle { anchors.fill: parent; color: Qt.hsva(pick.hh, 1, 1, 1) }
             Rectangle {
                 anchors.fill: parent
-                radius: Theme.menuTileRadius
                 gradient: Gradient {
                     orientation: Gradient.Horizontal
                     GradientStop { position: 0; color: "#ffffff" }
@@ -126,7 +128,6 @@ Item {
             }
             Rectangle {
                 anchors.fill: parent
-                radius: Theme.menuTileRadius
                 gradient: Gradient {
                     GradientStop { position: 0; color: "transparent" }
                     GradientStop { position: 1; color: "#000000" }
@@ -148,10 +149,11 @@ Item {
                 function set(mx, my) {
                     pick.ss = Math.max(0, Math.min(1, mx / width));
                     pick.vv = Math.max(0, Math.min(1, 1 - my / height));
-                    pick.put(pick.curHex);
+                    pick.preview();
                 }
                 onPressed: (e) => set(e.x, e.y)
                 onPositionChanged: (e) => { if (pressed) set(e.x, e.y); }
+                onReleased: if (pick.previewColor) pick.put(pick.curHex)
             }
         }
 
@@ -162,7 +164,6 @@ Item {
             height: 12
             Rectangle {
                 anchors.fill: parent
-                radius: 6
                 gradient: Gradient {
                     orientation: Gradient.Horizontal
                     GradientStop { position: 0.000; color: "#ff0000" }
@@ -186,21 +187,22 @@ Item {
             MouseArea {
                 anchors.fill: parent
                 preventStealing: true
-                function set(mx) { pick.hh = Math.max(0, Math.min(1, mx / width)); pick.put(pick.curHex); }
+                function set(mx) { pick.hh = Math.max(0, Math.min(1, mx / width)); pick.preview(); }
                 onPressed: (e) => set(e.x)
                 onPositionChanged: (e) => { if (pressed) set(e.x); }
+                onReleased: if (pick.previewColor) pick.put(pick.curHex)
             }
         }
 
         // hex readout / entry for the current role.
-        Rectangle {
+        CutRect {
             visible: pick.showHexEntry
             width: parent.width
             height: Theme.ctlH
-            radius: Theme.menuTileRadius
-            color: "transparent"
-            border.width: hexField.activeFocus ? 2 : 1
-            border.color: hexField.activeFocus ? Theme.ink : Theme.line
+            cut: Lithic.cut.small
+            fill: Lithic.field
+            strokeWidth: hexField.activeFocus ? Lithic.focusWidth : LithicTokens.size.hairline
+            strokeColor: hexField.activeFocus ? Lithic.focusColor : Lithic.edge
             TextInput {
                 id: hexField
                 anchors.fill: parent
@@ -208,8 +210,10 @@ Item {
                 anchors.rightMargin: Theme.s2
                 verticalAlignment: TextInput.AlignVCenter
                 clip: true
-                color: Theme.ink
-                font.family: Theme.mono
+                color: Lithic.fg
+                selectionColor: Lithic.sel
+                selectedTextColor: Lithic.onSel
+                font.family: Lithic.font.mono
                 font.pixelSize: Theme.fSmall
                 selectByMouse: true
                 maximumLength: 7
@@ -236,15 +240,15 @@ Item {
             spacing: Theme.s2
             Repeater {
                 model: pick.presets
-                Rectangle {
+                CutRect {
                     id: sw
                     required property string modelData
                     width: 20
                     height: 20
-                    radius: Theme.menuTileRadius
-                    color: sw.modelData
-                    border.width: 1
-                    border.color: Theme.line
+                    cut: Lithic.cut.token
+                    fill: sw.modelData
+                    strokeWidth: LithicTokens.size.hairline
+                    strokeColor: Lithic.edge
                     MouseArea {
                         anchors.fill: parent
                         cursorShape: Qt.PointingHandCursor

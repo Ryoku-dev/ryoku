@@ -72,6 +72,11 @@ has a cut, **Edit desktop**, and **Remove from desktop**. Inside the Stage
 Editor the bare-wallpaper menu stays closed, since the toolbar and marquee own
 that space, while widgets keep theirs.
 
+The widget settings panel follows **Settings → Appearance → Style** both beside
+the widget and inside the Stage Editor. Changing between Lithic, Material,
+Adwaita and Fluent updates the open panel without changing the widget's own
+style or preset.
+
 `Super+Shift+D` opens the Widgets catalogue directly on the focused monitor.
 The shortcut is shared, appears in Kit, and can be changed from the Keybinds
 page.

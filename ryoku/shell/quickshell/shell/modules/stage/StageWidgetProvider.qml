@@ -25,6 +25,7 @@ Scope {
 
     // The output whose widget fork this provider reads and writes.
     property string monitor: ""
+    required property var slotFor
     // The roster rows, in the chrome's row shape: {id, label, icon, enabled,
     // group}. Fed from Desktop.addItems, so the catalogue is exactly what the
     // desktop can place, and stays reactive with it.

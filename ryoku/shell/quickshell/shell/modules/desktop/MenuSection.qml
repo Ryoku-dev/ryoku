@@ -1,4 +1,5 @@
 import QtQuick
+import Lithic
 import shell.modules.desktop.Singletons
 import Ryoku.Ui.Singletons as Ui
 
@@ -15,67 +16,36 @@ Item {
     width: parent ? parent.width : 0
     implicitHeight: sec.label.length > 0 ? 26 : 13
 
-    Rectangle {
-        id: tick
-        visible: sec.label.length > 0
-        anchors.verticalCenter: parent.verticalCenter
-        width: 2
-        height: 8
-        color: Theme.ink
-    }
-
-    TextMetrics {
-        id: glossMetrics
-        text: Ui.UiPreferences.text(sec.gloss, "")
-        font.family: Theme.fontJp
-        font.pixelSize: 9
-    }
-
-    TextMetrics {
-        id: labelMetrics
-        text: sec.label.toUpperCase()
-        font.family: Theme.font
-        font.pixelSize: 9
-        font.weight: Font.DemiBold
-        font.letterSpacing: 1.6
-    }
+    readonly property bool ruled: Lithic.design === "lithic"
 
     Text {
         id: gl
-        visible: Ui.UiPreferences.showJapaneseGloss && sec.gloss.length > 0 && sec.label.length > 0
-        x: tick.x + tick.width + 7
-        width: visible ? glossMetrics.advanceWidth : 0
+        visible: sec.ruled && Ui.UiPreferences.showJapaneseGloss && sec.gloss.length > 0 && sec.label.length > 0
         anchors.verticalCenter: parent.verticalCenter
         text: sec.gloss
-        color: Theme.faint
-        elide: Text.ElideRight
-        maximumLineCount: 1
+        color: Lithic.fg3
         font.family: Theme.fontJp
-        font.pixelSize: 9
+        font.pixelSize: Theme.fMicro
     }
 
-    Text {
+    Label {
         id: cap
-        visible: sec.label.length > 0
-        x: gl.visible ? gl.x + gl.width + 7 : tick.x + tick.width + 7
-        width: visible ? Math.min(labelMetrics.advanceWidth,
-            Math.max(0, sec.width - x - 7)) : 0
+        x: gl.visible ? gl.width + Theme.s2 : 0
+        width: Math.min(implicitWidth, Math.max(0, sec.width - x))
         anchors.verticalCenter: parent.verticalCenter
-        text: sec.label.toUpperCase()
-        color: Qt.rgba(Theme.ink.r, Theme.ink.g, Theme.ink.b, 0.78)
-        elide: Text.ElideRight
+        text: sec.ruled ? sec.label.toUpperCase() : sec.label
+        typeRole: sec.ruled ? "group" : "label"
+        inkRole: sec.ruled ? "fg2" : "fg"
+        font.letterSpacing: sec.ruled ? Theme.trackMark : 0
         maximumLineCount: 1
-        font.family: Theme.font
-        font.pixelSize: 9
-        font.weight: Font.DemiBold
-        font.letterSpacing: 1.6
     }
 
     Rectangle {
-        x: sec.label.length > 0 ? cap.x + cap.width + 7 : 0
+        visible: sec.ruled || sec.label.length === 0
+        x: sec.label.length > 0 ? cap.x + cap.width + Theme.s2 : 0
         width: Math.max(0, sec.width - x)
         anchors.verticalCenter: parent.verticalCenter
-        height: 1
-        color: Qt.rgba(Theme.ink.r, Theme.ink.g, Theme.ink.b, 0.4)
+        height: LithicTokens.size.hairline
+        color: Lithic.vein
     }
 }

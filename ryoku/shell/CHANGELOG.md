@@ -1,6 +1,10 @@
 # Changelog: ryoku/shell/
 
 ## Unreleased
+- **Widget sliders stay put as you drag.** Size previews smoothly and saves
+  once when you release the slider, including in the Stage Editor.
+- **Widget settings follow your desktop style.** The floating panel and the
+  Stage Editor now switch live between Lithic, Material, Adwaita and Fluent.
 - **Oni no longer runs inside the desktop shell.** Ryoni's independent
   runtime owns its approvals, helper and bot wakeups. The shell's search,
   downloads, screenshot tools and browser palette remain available without it.
