@@ -212,16 +212,18 @@ Item {
             id: island
             readonly property bool playing: [1,3].includes(root.notch.idle)&&Media.present
             readonly property bool weather: [2,3].includes(root.notch.idle)&&Weather.hasData
-            readonly property bool live: !!root.notice || playing || weather || !!Chronometer.finish || Chronometer.focusRunning
+            readonly property bool timerActive: !!Chronometer.finish || Chronometer.focusRunning
+            readonly property bool capsules: !root.notch.shape && !root.notice && (playing || timerActive)
+            readonly property bool live: !!root.notice || playing || weather || timerActive
             readonly property bool hiddenIdle: root.notch.hide && !root.expanded && !root.notice && !Chronometer.finish && !Chronometer.focusRunning
             readonly property real density: Math.max(0.8, Math.min(win.width / 1440, (win.screen?.height || 900) / 850))
             readonly property real expandedWidth: Math.max(1, Math.min(win.width - 20, 1060 * density, win.width * 0.82))
-            width: root.expanded ? expandedWidth : Math.max(1, Math.min(win.width - 20, root.notch.width + (live ? 98 : 0)))
+            width: root.expanded ? expandedWidth : Math.max(1, Math.min(win.width - 20, capsules ? compactRow.implicitWidth + 8 : root.notch.width + (live ? 98 : 0)))
             height: root.expanded ? Math.min(win.height - y - 10, Math.max(120, (controls.item as ConsolePanel)?.desiredHeight || 120)) : hiddenIdle?4:36
             x: 10 + (win.width - width - 20) * root.notch.position / 2
             y: root.notch.shape||root.notch.hide?0:root.notch.inset
             opacity:hiddenIdle?0:1
-            color: root.expanded&&root.notch.material===1?"transparent":"#ff080809"
+            color: root.expanded&&root.notch.material===1 || !root.expanded&&capsules?"transparent":"#ff080809"
             topLeftRadius:root.notch.shape?0:radius
             topRightRadius:topLeftRadius
             Loader {
@@ -300,8 +302,36 @@ Item {
                 Behavior on opacity {
                     NumberAnimation { duration: Preferences.ms(220); easing.type: Easing.InOutQuad }
                 }
+                Row {
+                    id:compactRow
+                    anchors.centerIn:parent
+                    spacing:6
+                    visible:island.capsules
+                    LiveActivity {
+                        kind:"indicator"
+                        visible:island.timerActive
+                        progress:Chronometer.finish?Math.max(0,(Chronometer.finish-Chronometer.now)/Math.max(1,Chronometer.timerMinutes*60000)):Chronometer.focusRemaining/Math.max(1,Chronometer.focusDuration)
+                    }
+                    LiveActivity {
+                        kind:"music"
+                        visible:island.playing
+                        artwork:Music.coverFor(Media.player)
+                        playing:Media.playing
+                    }
+                    LiveActivity {
+                        kind:"timer"
+                        visible:island.timerActive
+                        value:Chronometer.finish?Chronometer.remaining:Chronometer.format(Chronometer.focusRemaining*1000)
+                    }
+                    LiveActivity {
+                        kind:"weather"
+                        visible:island.weather&&!island.timerActive
+                        value:Weather.temp
+                    }
+                }
                 Image {
                     id: art
+                    visible:!island.capsules
                     x: 14
                     y: 5
                     source: island.playing?Music.coverFor(Media.player):""
@@ -319,12 +349,14 @@ Item {
                         rightMargin: 10
                     }
                     height: parent.height
+                    visible:!island.capsules
                     text: root.notice || (Chronometer.finish ? Chronometer.remaining : Chronometer.focusRunning?Chronometer.format(Chronometer.focusRemaining*1000):[island.weather?Weather.temp:"",island.playing?Music.title:""].filter(Boolean).join("   "))
                     color: root.notice ? "#a8c6ff" : "#f5f5f7"
                     font.weight: Font.Medium
                 }
                 LabelText {
                     id: time
+                    visible:!island.capsules
                     anchors {
                         right: parent.right
                         rightMargin: 18

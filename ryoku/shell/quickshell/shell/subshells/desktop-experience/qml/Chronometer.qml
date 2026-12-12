@@ -4,6 +4,7 @@ import Quickshell
 
 Singleton {
     id: root
+    property int timerMinutes: Preferences.get("minutes")
     property double finish: 0
     property double started: 0
     property double saved: 0
@@ -58,7 +59,7 @@ Singleton {
         focusLeft = 0;
     }
     signal expired
-    readonly property string remaining: format(finish ? finish - now : Preferences.get("minutes") * 60000)
+    readonly property string remaining: format(finish ? finish - now : timerMinutes * 60000)
     readonly property string elapsed: format(saved + (started ? now - started : 0))
     function format(ms) {
         const s = Math.max(0, Math.ceil(ms / 1000));
@@ -66,7 +67,7 @@ Singleton {
     }
     function toggle() {
         now = Date.now();
-        finish = finish ? 0 : now + Preferences.get("minutes") * 60000;
+        finish = finish ? 0 : now + Math.max(1,timerMinutes) * 60000;
     }
     function stop() {
         focusReset();

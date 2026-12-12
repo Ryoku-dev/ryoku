@@ -38,19 +38,19 @@ Item {
     Loader {
         active:root.useSide
         anchors.right:parent.right;anchors.rightMargin:18;anchors.verticalCenter:parent.verticalCenter
-        width:Math.min(352,parent.width-36);height:parent.height-54
+        width:Math.min(root.page==="Widgets"?440:370,parent.width-36);height:root.page==="Widgets"?parent.height-54:Math.min(parent.height-54,item?.preferredHeight||540)
         sourceComponent:LaunchPanel {desk:root.desk;onClose:root.close()}
     }
-    Plate {
+    GlassPanel {
         id: panel
+        sample: root.desk.overlayBackground || root.desk.background || null
+        output: root.desk.output
+        tint: .42
         visible:!root.useSide&&!root.page.startsWith("Dock ")
         width: Math.min(root.gallery ? 960 : 680, parent.width - 40)
         height: Math.min(parent.height - 48, root.gallery ? parent.height - 48 : content.implicitHeight + 102)
         anchors.centerIn: parent
-        color: "#19191d"
-        cut: 24
-        sheen: false
-        border.color: "#414148"
+        radius: 24
         MouseArea {
             anchors.fill: parent
         }

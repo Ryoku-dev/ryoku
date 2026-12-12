@@ -33,8 +33,8 @@ Item {
         id: face
         anchors.horizontalCenter: parent.horizontalCenter
         y: (parent.height - height - 24 * root.desk.density) / 2
-        width: root.iconSize
-        height: root.categoryCard ? Math.min(root.height - 26 * root.desk.density, width * 0.66) : width
+        width: root.categoryCard ? Math.min(root.iconSize, Math.max(root.desk.size*1.35,root.desk.size*(Math.min(3,root.modelData.children?.length||1)*.85+.5))) : root.iconSize
+        height: root.categoryCard ? Math.min(root.height - 26 * root.desk.density, width * .68, root.desk.size * (root.modelData.children?.length>3?2.2:1.45)) : width
         scale: drag.active ? 1.055 : tap.pressed ? 0.97 : hover.hovered ? 1.025 : 1
         Behavior on scale {
             NumberAnimation {
@@ -48,7 +48,7 @@ Item {
         }
         Loader {
             anchors.fill: parent
-            active: !!root.plane && root.desk.optical
+            active: !!root.plane && root.desk.glassReady && !!root.modelData.children
             sourceComponent: Lens {
                 sample: root.desk.background
                 curve: width * .23
@@ -66,17 +66,18 @@ Item {
             anchors.fill: parent
             visible: !!root.modelData.children
             cut: root.categoryCard ? 21 : width / 4
-            color: root.categoryCard ? "#88202232" : "#90202232"
+            color: "#24232b32"
+            border.color: "#55ffffff"
             Grid {
                 anchors.centerIn: parent
-                columns: root.categoryCard ? 3 : 2
+                columns: root.categoryCard ? Math.min(3,root.modelData.children?.length||1) : 2
                 spacing: root.categoryCard ? face.width * 0.045 : 3
                 Repeater {
                     model: root.modelData.children?.slice(0, root.categoryCard ? 6 : 4) || []
                     delegate: Glyph {
                         required property var modelData
                         app: modelData
-                        width: root.categoryCard ? Math.min(face.width * 0.24, face.height * 0.38) : face.width * 0.34
+                        width: root.categoryCard ? Math.min(root.desk.size*.74,face.width/(Math.min(3,root.modelData.children?.length||1)+.65),face.height*.43) : face.width * 0.34
                         height: width
                     }
                 }

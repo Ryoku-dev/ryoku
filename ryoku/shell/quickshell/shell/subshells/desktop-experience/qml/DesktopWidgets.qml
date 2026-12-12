@@ -33,16 +33,14 @@ PanelWindow {
     Repeater {
         id: cards
         model: root.scene.pinned
-        delegate: WidgetCard {
+        delegate: LaunchWidget {
             id: tile
             required property string modelData
             kind: L.baseKind(modelData)
             layout: L.cardLayout(root.scene.layout,modelData)
             owner: "desktop-pin-" + root.scene.output + modelData
             clock: tick
-            color: "transparent"
-            sheen: false
-            border.width: 0
+            output: root.scene.output
             glass: true
             GlassSurface {
                 anchors.fill: parent
@@ -100,7 +98,7 @@ PanelWindow {
                 }
             }
             onOpenPage: name => root.scene.overlay = name === "Music" ? name : "Widgets"
-            onRunGroup: Preferences.launchGroup(layout, root.scene.output)
+            onRunGroup: Preferences.launchGroup(root.scene.layout, root.scene.output)
         }
     }
 }

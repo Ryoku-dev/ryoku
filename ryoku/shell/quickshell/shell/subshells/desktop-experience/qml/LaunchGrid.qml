@@ -114,15 +114,17 @@ ListView {
                         readonly property string token: cell.pos.key
                         Loader {
                             anchors.fill: panel
-                            active: root.desk.optical
+                            active: root.desk.glassReady
                             sourceComponent: Lens {
                                 sample: root.desk.background
                                 curve: panel.radius
+                                strength: .65
                                 scrollX: sheet.shift + cell.x + cell.y
                             }
                         }
-                        WidgetCard {
+                        LaunchWidget {
                             id: panel
+                            output: root.desk.output
                             glass: true
                             anchors.fill: parent
                             anchors.margins: Math.min(14, root.desk.gap / 2)

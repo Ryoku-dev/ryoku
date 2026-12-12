@@ -224,11 +224,19 @@ Item {
         query: root.files ? root.query.slice(1) : ""
     }
     readonly property bool optical: !!appearance("glass") && Preferences.quality === 2 && GraphicsInfo.api !== GraphicsInfo.Software
+    readonly property bool glassReady: !Perf.blurDisabled && GraphicsInfo.api !== GraphicsInfo.Software
     property alias background: back
+    property alias overlayBackground: sceneLayer
     readonly property real revealScale: body.scale
+    Item {
+        id: sceneLayer
+        anchors.fill: parent
+        layer.enabled: root.glassReady && (toolsMenu.visible || !!root.page)
+        layer.textureSize: Qt.size(Math.max(1,Math.round(width*.75)),Math.max(1,Math.round(height*.75)))
+        layer.mipmap: true
     Backdrop {
         id: back
-        layer.enabled: root.optical
+        layer.enabled: root.glassReady
         layer.textureSize: Qt.size(Math.max(1, Math.round(width * .67)), Math.max(1, Math.round(height * .67)))
         anchors.fill: parent
         blurAmount: root.appearance("wallpaperBlur") / 100
@@ -278,6 +286,7 @@ Item {
             }
             Field {
                 id: search
+                glassSample: back
                 visible: !root.selecting
                 width: Math.max(135, root.width * 0.18)
                 height: Math.max(25, 31 * root.density)
@@ -356,6 +365,7 @@ Item {
         }
         Chip {
             id: toolsButton
+            glassSample: back
             visible: !root.selecting
             anchors.right: parent.right
             anchors.top: parent.top
@@ -363,17 +373,13 @@ Item {
             height: width
             text: "≡"
             onClicked: toolsMenu.open()
-            Menu {
+            GlassMenu {
                 id: toolsMenu
+                sample: sceneLayer
                 x: toolsButton.width - width
                 y: toolsButton.height + 6
                 width: Math.max(190, 210 * root.density)
                 padding: 6
-                background: Rectangle {
-                    radius: 14
-                    color: "#f21b1b22"
-                    border.color: "#40ffffff"
-                }
                 Repeater {
                     model: [
                         [root.editMode ? "Done editing" : "Edit layout", "edit"],
@@ -385,8 +391,17 @@ Item {
                     delegate: MenuItem {
                         required property var modelData
                         text: modelData[0]
+                        height: 33
                         enabled: modelData[1] !== "run" || root.layout.workflow.length > 0
-                        contentItem: LabelText { text: parent.text; leftPadding: 10 }
+                        contentItem: Row {
+                            spacing:10
+                            LabelText {
+                                width:24;height:33;horizontalAlignment:Text.AlignHCenter
+                                text:({edit:"✎",categories:"▦",select:"✓",Spaces:"▱",Widgets:"+","Dock settings":"▤",Settings:"⚙",Music:"♫",hidden:"◌",run:"▶"})[modelData[1]]||""
+                                font.pixelSize:15;color:"#dcffffff"
+                            }
+                            LabelText {text:modelData[0];height:33;font.pixelSize:13}
+                        }
                         background: Rectangle { radius: 8; color: parent.highlighted ? "#35ffffff" : "transparent" }
                         onTriggered: {
                             const action = modelData[1];
@@ -441,6 +456,7 @@ Item {
             text:root.result?"= "+root.result:root.files?finder.error||(finder.query.length<2?"Type a filename":"No matches"):"No apps"
         }
 
+    }
     }
     Loader {
         anchors.fill: parent

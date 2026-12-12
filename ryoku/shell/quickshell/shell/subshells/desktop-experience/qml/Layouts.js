@@ -86,6 +86,8 @@ function validate(data) {
                 !widgetKey(token)||!dictionary(v)||Object.entries(v).some(([k,x])=>{
                     if(k==="shape")return ![0,1,2,3].includes(x)
                     if(k==="slot")return !Number.isInteger(x)||x<0||x>10000
+                    if(k==="design")return baseKind(token)!=="Catalogue"||typeof x!=="string"||x.length>80
+                    if(k==="options")return baseKind(token)!=="Catalogue"||!dictionary(x)
                     return !["notes","photo","decorativeGif"].includes(k)||typeof x!=="string"||x.length>8192
                 }))))return false
             if (l.pins !== undefined && (!dictionary(l.pins) || Object.entries(l.pins).some(([k,v]) =>
@@ -217,18 +219,18 @@ function categories(entries, l) {
 
 function baseKind(token) {return token.split("#")[0]}
 function widgetKey(k) {
-    return typeof k==="string" && widgetNames.includes(baseKind(k)) && (k===baseKind(k)||/^[^#]+#[1-9][0-9]*$/.test(k))
+    return typeof k==="string" && (widgetNames.includes(baseKind(k))||baseKind(k)==="Catalogue") && (k===baseKind(k)||/^[^#]+#[1-9][0-9]*$/.test(k))
 }
 function cardLayout(l,k) {
     const config=l.cards?.[k]
     if(!config)return l
     return Object.assign({},l,config)
 }
-function addWidget(l,kind,shape) {
+function addWidget(l,kind,shape,design) {
     let n=l.nextWidget||1
     while(l.widgets.includes(kind+"#"+n))n++
     const token=kind+"#"+n
-    return {widgets:l.widgets.concat(token),nextWidget:n+1,cards:Object.assign({},l.cards,{[token]:{shape}})}
+    return {widgets:l.widgets.concat(token),nextWidget:n+1,cards:Object.assign({},l.cards,{[token]:design?{shape,design,options:{}}:{shape}})}
 }
 function pack(l,count,cols,rows,show) {
     const capacity=cols*rows,slots=[],pages=[]

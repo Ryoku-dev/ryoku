@@ -171,7 +171,17 @@ Item {
                 popupType: Popup.Window
                 width: 194
                 padding: 5
-                background: Rectangle { radius: 12; color: "#f12b2d33"; border.color: "#55ffffff" }
+                background: Item {
+                    GlassSurface {
+                        anchors.fill: parent
+                        screenSize: Qt.size(root.screen?.width||1,root.screen?.height||1)
+                        origin: Qt.point(band.x + dockContext.x + (root.edge==="right"?screenSize.width-win.width:0), band.y + dockContext.y + (root.edge==="bottom"?screenSize.height-win.height:0))
+                        wallpaper: wall.wallpaperUrl
+                        fit: wall.fit
+                        radius: 13
+                        tint: .48
+                    }
+                }
                 DockAction {
                     text: "Edit widget"
                     visible: !!dockContext.uid

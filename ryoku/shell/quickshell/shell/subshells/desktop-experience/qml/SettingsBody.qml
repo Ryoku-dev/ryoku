@@ -69,7 +69,7 @@ Column {
             width: root.width
             height: setting.modelData[2] ? 64 : 58
             radius: 12
-            color: "#242428"
+            color: "#13ffffff"
             LabelText {
                 x: 14
                 width: parent.width * 0.46

@@ -5,6 +5,7 @@ import shell.services
 Button {
     id: root
     property bool selected: false
+    property Item glassSample: null
     implicitHeight: 36
     implicitWidth: Math.max(36, contentItem.implicitWidth + 24)
     opacity: enabled ? 1 : 0.42
@@ -17,17 +18,19 @@ Button {
     contentItem: LabelText {
         text: root.text
         horizontalAlignment: Text.AlignHCenter
-        color: root.selected ? "#16161c" : "#f5f5f7"
+        color: "#f5f5f7"
     }
-    background: Rectangle {
-        radius: Theme.cornerRadius(Preferences.get("curve"), width, height)
-        color: root.selected ? "#f0f0f4" : Qt.rgba(1, 1, 1, root.hovered ? 0.18 : 0.09)
-        border.width: root.visualFocus ? 2 : 0
-        border.color: Theme.primary
-        Behavior on color {
-            ColorAnimation {
-                duration: Preferences.ms(150)
-            }
+    background: GlassPanel {
+        sample: root.glassSample
+        tint: root.selected ? .16 : root.hovered ? .26 : .12
+        Rectangle {
+            anchors.fill: parent
+            radius: parent.radius
+            color: root.selected ? "#45ffffff" : root.hovered ? "#15ffffff" : "transparent"
+            border.width: root.visualFocus ? 2 : 0
+            border.color: "#a0ffffff"
         }
+        radius: Theme.cornerRadius(Preferences.get("curve"), width, height)
+
     }
 }

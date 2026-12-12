@@ -250,14 +250,7 @@ Item {
                 Chip{text:"Stop";onClicked:Chronometer.focusReset()}
             }
             spacing: 12
-            LabelText {
-                text: Chronometer.remaining
-                font.pixelSize: Theme.fontXl
-            }
-            Chip {
-                text: Chronometer.finish ? "Cancel timer" : "Start timer"
-                onClicked: Chronometer.toggle()
-            }
+            TimerDial {width:parent.width}
             LabelText {
                 text: Chronometer.elapsed
                 font.pixelSize: Theme.fontXl

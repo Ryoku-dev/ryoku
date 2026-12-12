@@ -12,22 +12,21 @@ Slider {
         width: root.availableWidth
         height: 4
         radius: height / 2
-        color: Theme.surfaceContainerHighest
+        color: "#35ffffff"
         Rectangle {
             height: parent.height
             width: root.visualPosition * parent.width
             radius: height / 2
-            color: Theme.primary
+            color: "#c8e0e8ef"
         }
     }
-    handle: Rectangle {
+    handle: GlassPanel {
         width: root.pressed ? 18 : 14
         height: width
         radius: width / 2
         x: root.leftPadding + root.visualPosition * (root.availableWidth - width)
         y: (root.height - height) / 2
-        color: Theme.primary
-        border.width: root.visualFocus ? 2 : 0
-        border.color: Theme.onSurface
+        tint: .1
+        Rectangle {anchors.fill:parent;radius:parent.radius;color:"#70ffffff";border.color:"#b0ffffff";border.width:root.visualFocus?2:1}
     }
 }

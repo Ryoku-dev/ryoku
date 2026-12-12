@@ -3,9 +3,14 @@ import QtQuick
 import QtQuick.Controls
 import Quickshell
 import "Layouts.js" as L
+import "Catalogue.js" as C
 
-Rectangle {
+GlassPanel {
     id: root
+    sample: desk.overlayBackground || desk.background || null
+    output: desk.output
+    tint: .43
+    readonly property real preferredHeight: Math.min(850,body.implicitHeight+78)
     required property var desk
     signal close
     property int tab: 0
@@ -13,11 +18,16 @@ Rectangle {
     readonly property string kind: L.baseKind(token)
     readonly property bool gallery: desk.page === "Widgets"
     readonly property var card: L.cardLayout(desk.layout, token)
-    readonly property var items: [["Music", "Control the active player and show album art."], ["Weather", "Current conditions from Ryoku."], ["Time", "Clock", "Local time and date."], ["Calendar", "This month at a glance."], ["Photo", "Image", "Display a local photograph."], ["Photo Shape", "Frame a photograph in a circle."], ["GIF", "Play an animated image."], ["Pixel Cat", "Animations", "A pixel companion."], ["Affirmation", "Write a reminder to yourself."]]
+    property string filter: ""
+    property string category: "All"
+    readonly property var items: C.launchDesigns().filter(d=>(category==="All"||d.group===category)&&(!filter|| (d.name+" "+d.group).toLowerCase().includes(filter.toLowerCase())))
+    readonly property var design: C.descriptor(card.design)
+    function patchOption(key,value) {
+        const o=Object.assign({},card.options||{})
+        if(value===undefined)delete o[key];else o[key]=value
+        desk.patchCard(token,{options:o})
+    }
     readonly property var sliders: [["columns", "Columns"], ["rows", "Rows"], ["size", "Icon size"], ["gap", "Spacing"], ["wallpaperBlur", "Wallpaper blur"], ["type", "Label size"]]
-    color: "#ed2a2d32"
-    border.color: "#40ffffff"
-    border.width: 1
     radius: 22
     clip: true
     property bool entered: false
@@ -55,75 +65,82 @@ Rectangle {
         x: 55
         y: 12
         height: 30
-        text: root.gallery ? (root.kind || "Add widget") : "Settings"
+        text: root.gallery ? (root.token ? C.launchName(root.desk.layout,root.token,L) : "Add widget") : "Settings"
         font.bold: true
         font.pixelSize: 16
     }
+    Column {
+        id: filters
+        visible: root.gallery&&!root.token
+        x:17;y:54;width:parent.width-34;spacing:8
+        Field {
+            width:parent.width;height:34;glassSample:root.sample
+            placeholderText:"Search all widgets"
+            text:root.filter
+            onTextChanged:root.filter=text
+        }
+        GlassComboBox {
+            glassSample: root.sample
+            width:parent.width
+            model:["All","Clock","Music","Weather","Calendar","System","GIF","Animations","Mindfulness","Tool Bar","Wallpaper","Launchpad extras"]
+            onActivated:i=>root.category=model[i]
+        }
+        LabelText {text:root.items.length+" designs · example previews";font.pixelSize:11;color:"#d3d5da"}
+    }
     ListView {
         id: gallery
-        visible: root.gallery && !root.token
-        anchors.fill: parent
-        anchors.margins: 17
-        anchors.topMargin: 54
-        model: visible ? root.items : []
-        spacing: 22
-        clip: true
-        cacheBuffer: 60
-        ScrollBar.vertical: ScrollBar {}
-        delegate: Column {
-            id: option
+        visible:root.gallery&&!root.token
+        anchors.fill:parent
+        anchors.margins:17
+        anchors.topMargin: filters.y+filters.height+12
+        model:visible?root.items:[]
+        spacing:16;clip:true;cacheBuffer:70
+        ScrollBar.vertical:ScrollBar{}
+        delegate:Column {
+            id:option
             required property var modelData
-            readonly property string kind: modelData[0]
-            property int shape: ["Music", "Weather"].includes(kind) ? 1 : 0
-            width: gallery.width - 8
-            spacing: 10
-            LabelText {
-                text: option.modelData.length === 3 ? option.modelData[1] : option.kind
-                font.bold: true
-                font.pixelSize: 16
+            readonly property string kind:modelData.legacy?modelData.key:"Catalogue"
+            property int shape:modelData.span>=3?1:0
+            width:gallery.width-8;spacing:8
+            Row {
+                width:parent.width
+                LabelText {width:parent.width-45;text:option.modelData.name;font.weight:Font.DemiBold;font.pixelSize:15}
+                Chip {
+                    text:"+";width:36;height:30
+                    onClicked:option.add()
+                }
             }
-            LabelText {
-                width: parent.width
-                text: option.modelData[option.modelData.length - 1]
-                color: "#bbbbbf"
-                font.pixelSize: 12
-                wrapMode: Text.Wrap
+            function add(){
+                if(root.desk.layout.widgets.length>=128)return
+                const changes=L.addWidget(root.desk.layout,kind,shape,modelData.legacy?undefined:modelData.key)
+                root.desk.update(changes)
+                root.token=changes.widgets[changes.widgets.length-1]
             }
             Row {
-                spacing: 8
-                anchors.horizontalCenter: parent.horizontalCenter
+                spacing:6;anchors.horizontalCenter:parent.horizontalCenter
                 Repeater {
-                    model: ["□", "▭", "▯", "▣"]
-                    delegate: Chip {
+                    model:["□","▭","▯","▣"]
+                    delegate:Chip {
                         required property int index
                         required property string modelData
-                        text: modelData
-                        width: 43
-                        selected: index === option.shape
-                        onClicked: option.shape = index
+                        text:modelData;width:42;height:28;selected:index===option.shape
+                        onClicked:option.shape=index
                     }
                 }
             }
             Item {
-                anchors.horizontalCenter: parent.horizontalCenter
-                width: [1, 3].includes(option.shape) ? parent.width : parent.width * .65
-                height: option.shape === 2 ? width * 1.35 : option.shape === 1 ? width * .53 : width
-                WidgetCard {
-                    anchors.fill: parent
-                    enabled: false
-                    kind: option.kind
-                    layout: root.desk.layout
-                    clock: tick
-                    owner: "launch-preview-" + option.kind
-                    presentation: kind === "Music" && option.shape === 2 ? "vinyl" : "cover"
+                anchors.horizontalCenter:parent.horizontalCenter
+                width:[1,3].includes(option.shape)?parent.width*.92:parent.width*.51
+                height:option.shape===2?width*1.6:option.shape===1?width*.48:width
+                GlassPanel {anchors.fill:parent;sample:root.sample;radius:20;tint:.12}
+                LaunchWidget {
+                    anchors.fill:parent
+                    kind:option.kind
+                    layout:option.modelData.legacy?root.desk.layout:Object.assign({},root.desk.layout,{design:option.modelData.key,options:{}})
+                    owner:"launch-preview-"+option.modelData.key
+                    clock:tick;output:root.desk.output;preview:true;sampleData:true
                 }
-                TapHandler {
-                    onTapped: {
-                        const changes = L.addWidget(root.desk.layout, option.kind, option.shape);
-                        root.desk.update(changes);
-                        root.token = changes.widgets[changes.widgets.length - 1];
-                    }
-                }
+                TapHandler {onTapped:option.add()}
             }
         }
     }
@@ -147,8 +164,9 @@ Rectangle {
                     width: parent.width
                     height: 180
                     active: !!root.token
-                    sourceComponent: WidgetCard {
-                        enabled: false
+                    sourceComponent: LaunchWidget {
+                        preview: true
+                        output: root.desk.output
                         kind: root.kind
                         layout: root.card
                         clock: tick
@@ -181,6 +199,37 @@ Rectangle {
                         root.desk.patchCard(root.token, {
                             [key]: text
                         })
+                }
+                Column {
+                    visible:root.kind==="Catalogue"
+                    width:parent.width;spacing:8
+                    GlassComboBox {
+            glassSample: root.sample
+                        width:parent.width
+                        readonly property var variants:C.designs.filter(d=>d.enabled&&d.group===root.design?.group)
+                        model:variants.map(d=>d.name)
+                        currentIndex:variants.findIndex(d=>d.key===root.card.design)
+                        onActivated:i=>root.desk.patchCard(root.token,{design:variants[i].key})
+                    }
+                    Field {
+                        width:parent.width
+                        visible:root.design?.group==="Weather"
+                        placeholderText:"City (blank follows system)"
+                        text:root.card.options?.city||""
+                        onEditingFinished:root.patchOption("city",text.trim())
+                    }
+                    Field {
+                        width:parent.width
+                        visible:root.design?.group==="GIF" || root.design?.group==="Music"&&root.design.style>=10
+                        placeholderText:"Absolute image path"
+                        text:root.card.options?.path||""
+                        onEditingFinished:root.patchOption("path",text.trim())
+                    }
+                    Chip {
+                        visible:root.design?.group==="Clock"
+                        text:root.card.options?.hour12?"12-hour time":"24-hour time"
+                        onClicked:root.patchOption("hour12",root.card.options?.hour12?0:1)
+                    }
                 }
                 Chip {
                     text: "Pin to desktop"
@@ -238,7 +287,7 @@ Rectangle {
                                 }
                             }
                             background: Rectangle {
-                                color: tabButton.selected || tabButton.hovered ? "#38383c" : "#29292d"
+                                color: tabButton.selected || tabButton.hovered ? "#34ffffff" : "#0dffffff"
                                 radius: 8
                                 border.color: tabButton.visualFocus ? "#459fff" : "transparent"
                             }
@@ -282,7 +331,7 @@ Rectangle {
                         model: root.desk.layout.widgets
                         delegate: Chip {
                             required property string modelData
-                            text: L.baseKind(modelData)
+                            text: C.launchName(root.desk.layout,modelData,L)
                             width: body.width
                             onClicked: {
                                 root.desk.widgetToken = modelData;
@@ -316,7 +365,7 @@ Rectangle {
                         width: parent.width
                         height: 88
                         radius: 12
-                        color: "#2b2b30"
+                        color: "#13ffffff"
                         Column {
                             anchors.fill: parent
                             anchors.margins: 6
@@ -373,7 +422,7 @@ Rectangle {
                             required property var modelData
                             readonly property string key: modelData[0]
                             visible: true
-                            color: "#2b2b30"
+                            color: "#13ffffff"
                             radius: 10
                             width: body.width
                             height: 65

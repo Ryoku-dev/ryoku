@@ -25,11 +25,15 @@ void main() {
     float rim = exp(min(0.,d) * .11);
     vec2 offset = normal * rim * (10. + 7. * ub.strength);
     vec2 uv = ub.offsetUV + (qt_TexCoord0 - offset / ub.dimensions) * ub.scaleUV;
-    vec2 stepUv = ub.scaleUV * vec2(1. + ub.strength * 3.) / ub.dimensions;
-    vec3 c = texture(backdrop, uv).rgb * .4;
+    vec2 stepUv = ub.scaleUV * vec2(1. + ub.strength * 14.) / ub.dimensions;
+    vec3 c = texture(backdrop, uv).rgb * .20;
+    c += (texture(backdrop,uv+vec2(stepUv.x,0.)).rgb + texture(backdrop,uv-vec2(stepUv.x,0.)).rgb
+        + texture(backdrop,uv+vec2(0.,stepUv.y)).rgb + texture(backdrop,uv-vec2(0.,stepUv.y)).rgb) * .10;
     c += (texture(backdrop,uv+stepUv).rgb + texture(backdrop,uv-stepUv).rgb
         + texture(backdrop,uv+vec2(stepUv.x,-stepUv.y)).rgb
-        + texture(backdrop,uv+vec2(-stepUv.x,stepUv.y)).rgb) * .15;
+        + texture(backdrop,uv+vec2(-stepUv.x,stepUv.y)).rgb) * .065;
+    c += (texture(backdrop,uv+vec2(stepUv.x*1.8,0.)).rgb + texture(backdrop,uv-vec2(stepUv.x*1.8,0.)).rgb
+        + texture(backdrop,uv+vec2(0.,stepUv.y*1.8)).rgb + texture(backdrop,uv-vec2(0.,stepUv.y*1.8)).rgb) * .035;
     float key = dot(normal, normalize(vec2(-.42,-.91)));
     float spec = pow(abs(key), 6.) * (.42 + .22 * key);
     float grain = fract(sin(dot(floor(pos),vec2(41.3,23.1)))*43758.54);

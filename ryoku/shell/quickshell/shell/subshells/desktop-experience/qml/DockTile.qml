@@ -16,6 +16,7 @@ ClippingRectangle {
     property var style: ({})
     property bool preview: false
     property bool sampleData: false
+    property bool spacious: false
     property string output: ""
     property string owner: "experience-" + output + "-" + instance.id
     readonly property var design: C.descriptor(instance.key)
@@ -69,7 +70,7 @@ ClippingRectangle {
             if (tile.family === "Wallpaper")
                 return glow;
             if (tile.media)
-                return playback;
+                return tile.spacious && tile.width<tile.height*1.55 ? portrait : playback;
             if (tile.family === "Items")
                 return extras;
             if (tile.instance.key === "Clock:0")
@@ -402,6 +403,10 @@ ClippingRectangle {
         }
     }
     Component {
+        id: portrait
+        PortraitMusic {module: tile}
+    }
+    Component {
         id: playback
         Item {
             id: music
@@ -419,10 +424,9 @@ ClippingRectangle {
             }
             Component.onDestruction: if (subscription)
                 Music.holdClock(subscription, false)
-            ColorQuantizer {
+            ArtworkPalette {
                 id: quant
-                source: music.adaptive || music.cover ? music.art : ""
-                depth: 2
+                artwork: music.cover && !tile.preview ? music.art : ""
             }
             Rectangle {
                 anchors.fill: parent
@@ -449,7 +453,7 @@ ClippingRectangle {
                     Rectangle { width: parent.width*.9; height: parent.height*.33; rotation: -24; anchors.centerIn: parent; color: "#74564372" }
                 }
                 Repeater {
-                    model: tile.vinyl ? 8 : 0
+                    model: 0
                     Rectangle {
                         required property int index
                         anchors.centerIn: parent
@@ -460,8 +464,17 @@ ClippingRectangle {
                         border.color: "#39ffffff"
                     }
                 }
+                VinylRecord {
+                    anchors.fill:parent
+                    visible:tile.vinyl
+                    artwork:tile.variant>=10&&tile.options.path?.startsWith("/")?"file://"+tile.options.path:music.art
+                    patterned:[8,9,11,12].includes(tile.variant)
+                    sampleData:music.sample
+                    spinning:!tile.preview
+                }
                 Image {
                     anchors.centerIn: parent
+                    visible:!tile.vinyl
                     width: parent.width * (tile.vinyl ? .49 : 1)
                     height: width
                     sourceSize: Qt.size(200, 200)
@@ -495,19 +508,19 @@ ClippingRectangle {
                 LabelText {
                     width: parent.width
                     text: music.sample ? "Night drive" : Music.title || "Music"
-                    font.pixelSize: Math.max(9, tile.height * .215)
+                    font.pixelSize: Math.max(9, Math.min(22,tile.height * .215))
                     font.weight: Font.DemiBold
                     color: music.cover || music.adaptive ? "white" : tile.ink
                 }
                 LabelText {
                     width: parent.width
                     text: music.sample ? "Example artist" : Music.artist || "No player"
-                    font.pixelSize: Math.max(8, tile.height * .17)
+                    font.pixelSize: Math.max(8, Math.min(15,tile.height * .17))
                     color: Qt.alpha(music.cover || music.adaptive ? "white" : tile.ink, .78)
                 }
                 Row {
                     width: parent.width
-                    LabelText { width: parent.width / 2; text: Music.stamp(music.elapsed); font.pixelSize: Math.max(7, tile.height * .125); color: Qt.alpha(tile.ink,.78) }
+                    LabelText { width: parent.width / 2; text: Music.stamp(music.elapsed); font.pixelSize: Math.max(7, Math.min(12,tile.height * .125)); color: Qt.alpha(tile.ink,.78) }
                     LabelText { width: parent.width / 2; text: Music.stamp(music.duration); font.pixelSize: Math.max(7, tile.height * .125); horizontalAlignment: Text.AlignRight; color: Qt.alpha(tile.ink,.78) }
                 }
                 Rectangle {

@@ -24,7 +24,7 @@ Flickable {
         Rectangle {
             width: parent.width
             height: designs.height + 120
-            color: "#29292c"
+            color: "#13ffffff"
             radius: 15
             DockTile {
                 anchors.horizontalCenter: parent.horizontalCenter
@@ -96,7 +96,7 @@ Flickable {
             LabelText {
                 text: "Time zone"
             }
-            ComboBox {
+            GlassComboBox {
                 width: parent.width
                 model: ["System time zone"].concat(Array.from({
                     length: 105

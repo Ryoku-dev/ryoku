@@ -18,7 +18,7 @@ Column {
             readonly property string key: modelData[0]
             width: root.width
             height: 54
-            color: "#2b2b2e"
+            color: "#13ffffff"
             radius: 11
             LabelText {
                 x: 14
@@ -26,7 +26,7 @@ Column {
                 width: parent.width * .43
                 text: row.modelData[1]
             }
-            ComboBox {
+            GlassComboBox {
                 visible: !!row.modelData[2]
                 width: parent.width * .49
                 anchors.verticalCenter: parent.verticalCenter

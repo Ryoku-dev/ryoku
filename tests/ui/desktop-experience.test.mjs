@@ -308,3 +308,25 @@ test("inspector clones supported widgets with independent options in place",()=>
     assert.equal(catalog.duplicate(copy,"w3"),copy)
     assert.equal(catalog.duplicate(copy,"missing"),copy)
 })
+
+test("launchpad catalogue shares all enabled dock designs and supports independent instances", () => {
+    const c=vm.createContext({})
+    vm.runInContext(readFileSync(new URL("../../ryoku/shell/quickshell/shell/subshells/desktop-experience/qml/Catalogue.js",import.meta.url),"utf8"),c)
+    const designs=c.launchDesigns().filter(d=>!d.legacy)
+    assert.equal(designs.length,89)
+    const data=c.upgrade(lib.initial(),lib)
+    const profile=data.screens.test=lib.profile()
+    const l=profile.layouts[0]
+    Object.assign(l,lib.addWidget(l,"Catalogue",2,"Music:9"))
+    Object.assign(l,lib.addWidget(l,"Catalogue",1,"Weather:5"))
+    const a=l.widgets.at(-2),b=l.widgets.at(-1)
+    l.cards[b].options={city:"London"}
+    assert.ok(c.valid(data,lib))
+    assert.notEqual(a,b)
+    assert.equal(l.cards[a].design,"Music:9")
+    l.cards[b].design="Business:0"
+    assert.equal(c.valid(data,lib),false)
+    l.cards[b].design="Weather:5"
+    l.cards[b].options={fahrenheit:9}
+    assert.equal(c.valid(data,lib),false)
+})

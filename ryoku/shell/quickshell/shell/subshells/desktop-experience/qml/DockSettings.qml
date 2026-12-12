@@ -67,14 +67,14 @@ Flickable {
                 width: body.width
                 height: 58
                 radius: 11
-                color: "#2c2c30"
+                color: "#13ffffff"
                 LabelText {
                     x: 14
                     height: parent.height
                     width: parent.width * .45
                     text: setting.modelData[1]
                 }
-                ComboBox {
+                GlassComboBox {
                     visible: Array.isArray(setting.modelData[2])
                     width: parent.width * .47
                     anchors.right: parent.right

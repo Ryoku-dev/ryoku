@@ -3,6 +3,8 @@ import QtQuick.Controls
 import shell.services
 
 TextField {
+    id: root
+    property Item glassSample: null
     implicitHeight: 40
     leftPadding: 16
     rightPadding: 16
@@ -12,8 +14,9 @@ TextField {
     selectedTextColor: Theme.onPrimary
     font.family: "Inter"
     font.pixelSize: Preferences.get("type")
-    background: Plate {
-        color: "#a0101016"
-        border.color: parent.activeFocus ? "#60ffffff" : "#20ffffff"
+    background: GlassPanel {
+        sample: root.glassSample
+        radius: height / 2
+        tint: root.activeFocus ? .27 : .18
     }
 }

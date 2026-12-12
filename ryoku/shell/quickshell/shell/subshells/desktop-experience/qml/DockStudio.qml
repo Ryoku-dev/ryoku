@@ -101,17 +101,18 @@ Item {
         id: tick
         precision: SystemClock.Minutes
     }
-    Rectangle {
+    GlassPanel {
         id: panel
+        sample: root.desk.overlayBackground || root.desk.background || null
+        output: root.desk.output
+        tint: .48
         anchors.horizontalCenter: parent.horizontalCenter
         anchors.horizontalCenterOffset: root.inspector ? (root.width - width) / 2 - 22 : 0
         anchors.bottom: parent.bottom
         anchors.bottomMargin: Math.max(18, Math.min(parent.height * .22, (root.space.style.dock ?? Preferences.get("dock")) + (root.space.style.distance ?? 8) + 42))
         width: Math.min(parent.width - 44, root.inspector ? 340 : root.settings ? 800 : 900)
         height: Math.max(120, Math.min(parent.height - anchors.bottomMargin - 18, root.inspector ? 710 : root.settings ? 630 : root.perRow === 1 ? 720 : 440))
-        color: root.inspector ? "#f127292e" : root.settings ? "#25262b" : "#f023252b"
         radius: 20
-        border.color: "#454548"
         clip: true
         scale: entered ? 1 : .965
         property bool entered: false
@@ -133,7 +134,7 @@ Item {
             x: 1
             y: 1
             radius: 19
-            color: "#2b2c31"
+            color: "#14ffffff"
             Field {
                 id: search
                 x: 14
