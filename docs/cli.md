@@ -599,6 +599,41 @@ into the desktop (see `docs/plugins.md`). Ryostore stays the curated front;
 - `ryoku plugin validate <dir>` checks a local plugin tree without installing
   it, for plugin authors. `ryoku plugin validate .`
 
+## Desktop control for agents
+
+`ryoku agent` uses the current user's graphical session. Each invocation
+uses the compositor provider and the existing Ryoku owners over their local
+interfaces. It adds no background process and uses the user's existing
+privileges.
+
+| Command | Output or effect |
+| --- | --- |
+| `ryoku agent manifest` | Versioned JSON with live capabilities, operation IDs, ordered parameters, and access levels |
+| `ryoku agent search <intent>` | Ranked runnable operations, installed apps, and matching Ryoku commands |
+| `ryoku agent reference [--all] [query]` | Search the Ryoku catalog from Super+K, or return its full contents |
+| `ryoku agent state [windows\|workspaces\|outputs\|keyboard\|apps]` | Exact identifiers and current desktop state |
+| `ryoku agent preview <operation> [args...]` | Resolved target and the action the user would approve |
+| `ryoku agent run <operation> [args...]` | Run the operation and return a JSON result |
+| `ryoku agent prompt` | Instructions to paste into an agent harness |
+| `ryoku agent skill` | The same instructions as a `SKILL.md` document |
+| `ryoku agent hook` | A JSON SessionStart hook response containing those instructions |
+
+For example, read the current window and workspace IDs, then use
+`ryoku agent run window.move-quiet <window-id> <workspace-id>`. The manifest
+lists which operations the installed provider and desktop tools can perform.
+For an operation marked `confirm`, present its preview to the user and pass
+`--confirm` before the operation ID only after they approve.
+
+`ryoku agent run music.play "Kanye West"` opens Ryotunes, searches its
+selected provider, plays a matching track, and verifies playback. The same
+operation is available in Ryoni with the artist or song as one argument.
+
+Ryoni exposes the same catalog under **Settings → Ryoku → Agent desktop
+control**. The toggle applies to project chats and user-configured bot tasks.
+Ryoni presents confirmation requests in chat and checks the grant and target
+again before applying the change. Other harnesses can use the CLI with their
+own approval settings, without Ryoni.
+
 ## Subshells, bar styles and the dock
 
 The daemon owns `shell.json`, so these verbs live on `ryoku-shell`, not `ryoku`.

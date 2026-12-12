@@ -17,6 +17,7 @@ import (
 // provider rejected all of it: dispatch evaluates its argument as
 // hl.dispatch(<expr>), and hyprctl keyword refuses outright under that parser.
 func TestActEmitsLuaDialect(t *testing.T) {
+	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
 	const addr = "0xdeadbeef"
 	cases := []struct {
 		name string
@@ -29,8 +30,14 @@ func TestActEmitsLuaDialect(t *testing.T) {
 			[]string{"dispatch", `hl.dsp.window.close({ window = "address:0xdeadbeef" })`}},
 		{"window float", []string{"window.float", addr},
 			[]string{"dispatch", `hl.dsp.window.float({ action = "toggle", window = "address:0xdeadbeef" })`}},
+		{"window explicitly float", []string{"window.setFloating", addr, "on"},
+			[]string{"dispatch", `hl.dsp.window.float({ action = "on", window = "address:0xdeadbeef" })`}},
+		{"window explicitly tile", []string{"window.setFloating", addr, "off"},
+			[]string{"dispatch", `hl.dsp.window.float({ action = "off", window = "address:0xdeadbeef" })`}},
 		{"window to workspace", []string{"window.moveToWorkspace", addr, "3"},
 			[]string{"dispatch", `hl.dsp.window.move({ workspace = "3", window = "address:0xdeadbeef" })`}},
+		{"window to workspace without focus", []string{"window.moveToWorkspaceQuiet", addr, "3"},
+			[]string{"dispatch", `hl.dsp.window.move({ workspace = "3", window = "address:0xdeadbeef", follow = false })`}},
 		{"app focus", []string{"app.focus", "org.quickshell"},
 			[]string{"dispatch", `hl.dsp.focus({ window = "class:org.quickshell" })`}},
 		{"workspace focus", []string{"workspace.focus", "9"},

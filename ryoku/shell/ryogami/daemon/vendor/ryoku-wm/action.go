@@ -17,15 +17,17 @@ type Action string
 const (
 	// Window ids are whatever the state frames used; a caller round-trips one
 	// and never parses it.
-	ActionWindowFocus      Action = "window.focus"
-	ActionWindowClose      Action = "window.close"
-	ActionWindowFullscreen Action = "window.fullscreen"
-	ActionWindowFloat      Action = "window.float"
+	ActionWindowFocus       Action = "window.focus"
+	ActionWindowClose       Action = "window.close"
+	ActionWindowFullscreen  Action = "window.fullscreen"
+	ActionWindowFloat       Action = "window.float"
+	ActionWindowSetFloating Action = "window.setFloating" // <id> <on|off>
 	// ActionWindowPlace makes a window floating and sets its output-relative
 	// logical rectangle. Args are id, x, y, width, height, output; the id is the
 	// opaque handle published in Window.ID.
-	ActionWindowPlace           Action = "window.place"
-	ActionWindowMoveToWorkspace Action = "window.moveToWorkspace"
+	ActionWindowPlace                Action = "window.place"
+	ActionWindowMoveToWorkspace      Action = "window.moveToWorkspace"
+	ActionWindowMoveToWorkspaceQuiet Action = "window.moveToWorkspaceQuiet" // <id> <workspace-id>
 	// ActionWindowMoveToWorkspaceBy sends the focused window one or more
 	// workspaces along the compositor's own order.
 	ActionWindowMoveToWorkspaceBy Action = "window.moveToWorkspaceBy" // <delta>
@@ -153,6 +155,8 @@ func (a Action) Capability() Capability {
 		ActionWindowPresetHeight, ActionWindowPresetWidth, ActionWindowCenter, ActionWindowMaximize,
 		ActionWindowMoveToOutputBy:
 		return CapWindowFloat
+	case ActionWindowSetFloating, ActionWindowMoveToWorkspaceQuiet:
+		return CapTargetedWindowControl
 	case ActionWindowPlace:
 		return CapWindowPlace
 	case ActionWindowMoveToWorkspace, ActionWindowMoveToWorkspaceBy, ActionWindowSummon, ActionWorkspaceFocus, ActionWorkspaceCycle:

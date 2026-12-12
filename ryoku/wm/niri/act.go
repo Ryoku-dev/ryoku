@@ -94,10 +94,24 @@ func runAct(args []string) error {
 		}
 		return perform(action("ToggleWindowFloating", map[string]any{"id": id}))
 
+	case wm.ActionWindowSetFloating:
+		id, err := argID(rest, 0, "window id")
+		if err != nil {
+			return err
+		}
+		if len(rest) != 2 || (rest[1] != "on" && rest[1] != "off") {
+			return fmt.Errorf("act %s: expected window id and on or off", act)
+		}
+		name := "MoveWindowToFloating"
+		if rest[1] == "off" {
+			name = "MoveWindowToTiling"
+		}
+		return perform(action(name, map[string]any{"id": id}))
+
 	case wm.ActionWindowPlace:
 		return placeWindow(rest)
 
-	case wm.ActionWindowMoveToWorkspace:
+	case wm.ActionWindowMoveToWorkspace, wm.ActionWindowMoveToWorkspaceQuiet:
 		id, err := argID(rest, 0, "window id")
 		if err != nil {
 			return err
@@ -106,11 +120,10 @@ func runAct(args []string) error {
 		if err != nil {
 			return err
 		}
-		// Follows the window, matching what the same action does on Hyprland.
 		return perform(action("MoveWindowToWorkspace", map[string]any{
 			"window_id": id,
 			"reference": workspaceRef(ws),
-			"focus":     true,
+			"focus":     act == wm.ActionWindowMoveToWorkspace,
 		}))
 
 	case wm.ActionWindowSummon:

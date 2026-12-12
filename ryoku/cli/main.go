@@ -35,6 +35,7 @@ import (
 	"fmt"
 	"os"
 
+	"ryoku-cli/internal/agentdesktop"
 	"ryoku-cli/internal/doctor"
 	"ryoku-cli/internal/importer"
 	"ryoku-cli/internal/keyboard"
@@ -90,6 +91,8 @@ func main() {
 		err = sys.Run("ryoku-shell", "reload")
 	case "wm":
 		cmdWm(os.Args[2:])
+	case "agent":
+		err = agentdesktop.Run(os.Args[2:], os.Stdout)
 	case "deploy":
 		err = updater.Deploy(os.Args[2:])
 	case "recovery":
@@ -129,6 +132,7 @@ func main() {
 
 func usage() {
 	fmt.Print(i18n.T("Usage: ryoku <command>\n\n  update         update the Ryoku packages (or channel commits), redeploy, reload\n  update --system  the same, plus your distribution's package upgrade\n  update --wait wait for a channel build or source check to finish\n  update --force  update despite an in-progress build or source check\n  update -v      the same, streaming the full raw output instead of the summary\n  update --gui   run the update in the background, driven from Ryoku Settings\n  track <chan>   packages: stable|unstable|v<tag>; add --source to build from a checkout\n  rollback       list releases and snapshots; --to <tag> moves back to a release; [id] guides a snapshot restore\n  status         show channel, installed/latest version, pending changes, snapshot count\n  channel        show the effective update channel; --json for machine-readable output\n  profile        status|scope|reset|check|first-run|session-stop|lay ...\n  apps           list [--json]: Ryoku's own apps, installed and latest versions\n  version        <version> [<commit>]; --pretty -> <version> · <commit>, --branch -> channel\n  owner          <path>... [--json] | --map: classify config ownership\n  vault          status|refresh|wire|unwire|path|migrate|repo-index ...\n  materialize    (internal) compose immutable base + user_edits into ~/.config\n  doctor         converge drift (--check reports only; --explain shows every reconciler)\n  wm             list|status|caps|config|act ... (provider-backed window-manager seam)\n  host           internal host abstraction used by scripts and Ryoku Settings\n  bind            set|reset <action> <chord>; list [--json]\n  plugin          new|validate|add|remove|share ...\n  bar             add|remove|move|show|hide|list|settings|position|form ...\n  help           show this help\n"))
+	fmt.Print(i18n.T("  agent           discover and use the local desktop through the agent CLI\n"))
 }
 
 func die(format string, a ...any) {

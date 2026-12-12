@@ -67,10 +67,20 @@ func runAct(args []string) error {
 		}
 		return dispatch(`hl.dsp.window.float({ action = "toggle", window = ` + luaStr("address:"+id) + ` })`)
 
+	case wm.ActionWindowSetFloating:
+		id, err := arg(rest, 0, "window id")
+		if err != nil {
+			return err
+		}
+		if len(rest) != 2 || (rest[1] != "on" && rest[1] != "off") {
+			return fmt.Errorf("act %s: expected window id and on or off", action)
+		}
+		return dispatch(`hl.dsp.window.float({ action = ` + luaStr(rest[1]) + `, window = ` + luaStr("address:"+id) + ` })`)
+
 	case wm.ActionWindowPlace:
 		return placeWindow(rest)
 
-	case wm.ActionWindowMoveToWorkspace:
+	case wm.ActionWindowMoveToWorkspace, wm.ActionWindowMoveToWorkspaceQuiet:
 		id, err := arg(rest, 0, "window id")
 		if err != nil {
 			return err
@@ -79,7 +89,11 @@ func runAct(args []string) error {
 		if err != nil {
 			return err
 		}
-		return dispatch(`hl.dsp.window.move({ workspace = ` + luaStr(ws) + `, window = ` + luaStr("address:"+id) + ` })`)
+		follow := ""
+		if action == wm.ActionWindowMoveToWorkspaceQuiet {
+			follow = ", follow = false"
+		}
+		return dispatch(`hl.dsp.window.move({ workspace = ` + luaStr(ws) + `, window = ` + luaStr("address:"+id) + follow + ` })`)
 
 	case wm.ActionWindowSummon:
 		selector, err := arg(rest, 0, "window selector")

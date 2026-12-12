@@ -94,6 +94,12 @@ floating, moves it to the named output, sizes it and positions it. Missing
 windows, outputs and invalid dimensions are errors rather than a fallback to the
 focused window.
 
+`act window.setFloating <id> on|off` sets a named window's layout explicitly.
+`act window.moveToWorkspaceQuiet <id> <workspace-id>` moves a named window and
+keeps focus on the current workspace. The provider advertises both through
+`targetedWindowControl`. Consumers can find these live operations through
+`ryoku agent manifest`.
+
 `apply --preview` writes nothing and reports what it could not honour. That
 report is what `ryoku wm use` and Ryoku Settings show before a switch, so the cost of
 moving is known in advance rather than discovered afterwards. Ryoku Settings also

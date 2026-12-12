@@ -31,8 +31,14 @@ func TestActEmitsNiriRequests(t *testing.T) {
 			`{"Action":{"FullscreenWindow":{"id":7}}}`},
 		{"window float", []string{"window.float", "7"},
 			`{"Action":{"ToggleWindowFloating":{"id":7}}}`},
+		{"window explicitly float", []string{"window.setFloating", "7", "on"},
+			`{"Action":{"MoveWindowToFloating":{"id":7}}}`},
+		{"window explicitly tile", []string{"window.setFloating", "7", "off"},
+			`{"Action":{"MoveWindowToTiling":{"id":7}}}`},
 		{"window to workspace", []string{"window.moveToWorkspace", "7", "3"},
 			`{"Action":{"MoveWindowToWorkspace":{"focus":true,"reference":{"Id":3},"window_id":7}}}`},
+		{"window to workspace without focus", []string{"window.moveToWorkspaceQuiet", "7", "3"},
+			`{"Action":{"MoveWindowToWorkspace":{"focus":false,"reference":{"Id":3},"window_id":7}}}`},
 		// A numeric handle is the stable id the state frames hand out, never the
 		// index, which renumbers as workspaces come and go.
 		{"workspace focus by id", []string{"workspace.focus", "3"},

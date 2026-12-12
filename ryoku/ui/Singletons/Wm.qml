@@ -53,6 +53,7 @@ Singleton {
         outputHdr: false,
         windowFloat: false,
         windowPlace: false,
+        targetedWindowControl: false,
         tiledLayout: false,
         stackingLayout: false,
         columnFill: false,

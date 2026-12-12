@@ -71,6 +71,8 @@ const (
 	// Only Umbriel's layout set has it; without it the picker offers the
 	// three shared layouts.
 	CapStackingLayout Capability = "stackingLayout"
+	// CapTargetedWindowControl covers explicit float/tile and quiet workspace moves.
+	CapTargetedWindowControl Capability = "targetedWindowControl"
 	// CapPerWorkspaceLayout is set when the provider can give each workspace its
 	// own tiling layout live, so one output can differ from the rest. Without it
 	// the layout is one global choice and per-output layout is not offered.
@@ -148,7 +150,7 @@ func All() []Capability {
 		CapOverviewState, CapOutputPower,
 		CapKeyboardLayoutSwitch, CapMonitorConfig, CapOutputMirror,
 		CapOutputVrr,
-		CapOutputHdr, CapWindowFloat, CapWindowPlace,
+		CapOutputHdr, CapWindowFloat, CapWindowPlace, CapTargetedWindowControl,
 		CapTiledLayout, CapStackingLayout, CapPerWorkspaceLayout, CapColumnFill, CapSessionExit, CapNightLight,
 		CapTouchpadToggle, CapPaletteBorder, CapPersistentScreenCapture,
 		CapKeyboardGrabSharesPointer, CapNestedSession, CapPointerPosition, CapHyprdrive,
