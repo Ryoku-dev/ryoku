@@ -106,7 +106,7 @@ Rectangle {
             visible:!!text
             font.pixelSize:Theme.fontLg
         }
-        Slider {
+        RangeControl {
             width:parent.width
             from:0; to:Math.max(1,Music.length)
             value:Music.elapsed

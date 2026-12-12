@@ -89,6 +89,8 @@ pkgs.stdenv.mkDerivation {
 
     mkdir -p "$cfg/quickshell"
     cp -a ryoku/shell/quickshell/. "$cfg/quickshell/"
+    substituteInPlace "$cfg/quickshell/shell/subshells/desktop-experience/qml/SearchFiles.qml" \
+      --replace-fail '"find"' '"${pkgs.findutils}/bin/find"'
 
     phone_dir="$cfg/quickshell/shell/modules/phone"
     # Not every phone file uses both forms, so a miss per file is expected; the

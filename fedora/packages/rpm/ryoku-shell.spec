@@ -17,6 +17,7 @@ BuildRequires:  wayland-devel
 BuildRequires:  wayland-protocols-devel
 BuildRequires:  ffmpeg-free-devel
 Requires:       quickshell >= 0.3.0
+Requires:       findutils
 Requires:       /usr/bin/ffmpeg
 Requires:       libwayland-client
 Requires:       libwayland-cursor

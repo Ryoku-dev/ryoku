@@ -9,7 +9,7 @@ Column {
     readonly property var pages: [
         [["size","Icons"],["gap","Spacing"],["width","Widgets"],["type","Text"],["minutes","Timer minutes"]],
         [["quality","Quality",["Low","Frost","Optics"]],["blur","Blur"],["opacity","Opacity"],["curve","Corners"],["border","Outline"],["shadow","Text shadow",["Off","On"]],["speed","Motion speed"],["reduce","Reduce motion",["Off","On"]]],
-        [["dock","Icon size"],["zoom","Magnify"],["edge","Edge",["Bottom","Left","Right","Top"]],["align","Alignment",["Start","Centre","End"]],["hide","Hide",["Never","Smart","Always"]]],
+        [["shelf","Show dock",["Off","On"]],["dock","Icon size"],["zoom","Magnify"],["edge","Edge",["Bottom","Left","Right","Top"]],["align","Alignment",["Start","Centre","End"]],["hide","Hide",["Never","Smart","Always"]]],
         [["island","Width"],["inset","Top margin"],["position","Alignment",["Left","Centre","Right"]]]
     ]
     Flow {
@@ -49,7 +49,7 @@ Column {
                     }
                 }
             }
-            Slider {
+            RangeControl {
                 visible:!setting.modelData[2]
                 width:parent.width
                 from:Preferences.limits[setting.key][0]

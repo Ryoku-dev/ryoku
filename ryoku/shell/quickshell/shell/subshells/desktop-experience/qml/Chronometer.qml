@@ -15,6 +15,7 @@ Singleton {
         return Math.floor(s/60) + ":" + String(s%60).padStart(2,"0")
     }
     function toggle() { now = Date.now(); finish = finish ? 0 : now+Preferences.get("minutes")*60000 }
+    function stop() { finish = 0; started = 0; saved = 0 }
     function watch() {
         now = Date.now()
         if (started) { saved += now-started; started = 0 }

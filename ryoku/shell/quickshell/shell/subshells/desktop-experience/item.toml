@@ -11,12 +11,11 @@ official = true
 [shell]
 entry = "qml/Scene.qml"
 frameHost = "each"
-owns = ["osd"]
+owns = ["osd", "dock"]
 modules = []
 
 [shell.preset]
 launcher = "desktop-experience"
-dock = "desktop-experience"
 
 [shell.settings]
 ipc = "desktopExperience"
@@ -29,9 +28,3 @@ id = "desktop-experience"
 name = "Workspace grid"
 description = "Search apps and files or launch a saved group."
 entry = "qml/Launcher.qml"
-
-[[provides.dock]]
-id = "desktop-experience"
-name = "Magnifying dock"
-description = "Shared pins and running windows with a live media control."
-entry = "qml/Shelf.qml"

@@ -16,7 +16,7 @@ Singleton {
         size:[40,104,68], gap:[8,52,26], opacity:[45,100,82], curve:[6,40,24],
         dock:[30,80,48], zoom:[0,65,38], island:[160,420,228], speed:[40,180,100],
         edge:[0,3,0], align:[0,2,1], quality:[0,2,1], type:[11,20,14], width:[140,360,210],
-        hide:[0,2,1], reduce:[0,1,0], border:[0,3,1], position:[0,2,1], minutes:[1,90,25],
+        shelf:[0,1,1], hide:[0,2,1], reduce:[0,1,0], border:[0,3,1], position:[0,2,1], minutes:[1,90,25],
         inset:[0,48,8], blur:[0,100,55], shadow:[0,1,1]
     })
     function get(key) {

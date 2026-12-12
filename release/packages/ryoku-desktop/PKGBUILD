@@ -103,6 +103,7 @@ depends=(
   'ryoku-cursor-material'
   # shell + the runtime the QML itself imports
   'quickshell'
+  'findutils'
   # KSyntaxHighlighting (org.kde.syntaxhighlighting QML module) colours code
   # blocks in the Super+S chat; the import is load-bearing, so it ships here.
   'syntax-highlighting'

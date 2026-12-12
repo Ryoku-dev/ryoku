@@ -9,7 +9,7 @@ license="GPL-3.0-or-later, MIT, BSD-3-Clause"
 homepage="https://ryoku.dev"
 hostmakedepends="go pkg-config wayland-devel wayland-protocols"
 makedepends="wayland-devel ffmpeg6-devel"
-depends="quickshell ffmpeg6 wayland libxkbcommon jq python3 python3-gobject uv socat gum qrencode upower
+depends="quickshell findutils ffmpeg6 wayland libxkbcommon jq python3 python3-gobject uv socat gum qrencode upower
  brightnessctl ddcutil wtype grim wl-clipboard zenity power-profiles-daemon
  NetworkManager curl libnotify inotify-tools easyeffects lsp-plugins-lv2 calf yt-dlp
  bubblewrap libsecret"
