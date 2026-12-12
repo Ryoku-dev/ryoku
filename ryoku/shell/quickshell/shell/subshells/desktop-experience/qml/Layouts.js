@@ -59,7 +59,14 @@ function validate(data) {
     if (!dictionary(data) || data.version !== 1 || !dictionary(data.screens) || !dictionary(data.style))
         return false
     if (Object.values(data.style).some(value => !Number.isInteger(value))) return false
+    if (data.focus!==undefined && (!dictionary(data.focus)||typeof data.focus.day!=="string" ||
+        ![data.focus.sessions,data.focus.seconds].every(n=>Number.isSafeInteger(n)&&n>=0)))return false
     for (const s of Object.values(data.screens)) {
+        if (s?.notch!==undefined && (!dictionary(s.notch)||Object.entries(s.notch).some(([k,v])=>{
+            if(k==="photo")return typeof v!=="string"||v.length>4096
+            const limits={shape:1,hide:1,idle:3,material:2,position:2,shared:1,width:420,inset:48}
+            return !Object.keys(limits).includes(k)||!Number.isInteger(v)||v<(k==="width"?160:0)||v>limits[k]
+        })))return false
         if (!dictionary(s) || !Array.isArray(s.layouts) || !Number.isInteger(s.index)
             || s.index < 0 || s.index >= s.layouts.length || s.layouts.length > 32) return false
         for (const l of s.layouts) {

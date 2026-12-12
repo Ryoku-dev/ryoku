@@ -91,7 +91,7 @@ Item {
                 Loader {
                     width: parent.width
                     active:panel.visible
-                    sourceComponent: root.page === "App" ? appForm : root.page === "Spaces" ? spaces : ["Widgets", "Dock modules", "Island modules"].includes(root.page) ? widgets : settings
+                    sourceComponent: root.page==="Notch settings"?notchPanel:root.page === "App" ? appForm : root.page === "Spaces" ? spaces : ["Widgets", "Dock modules", "Island modules"].includes(root.page) ? widgets : settings
                 }
                 LabelText {
                     width: parent.width
@@ -102,6 +102,7 @@ Item {
             }
         }
     }
+    Component{id:notchPanel; NotchSettings{desk:root.desk}}
     Component {
         id: appForm
         Column {

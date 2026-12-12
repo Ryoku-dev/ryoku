@@ -42,6 +42,7 @@ Singleton {
             border: [0, 3, 1],
             position: [0, 2, 1],
             minutes: [1, 90, 25],
+            breakMinutes:[1,30,5],
             inset: [0, 48, 8],
             blur: [0, 100, 8],
             wallpaperBlur: [0, 100, 75],
@@ -103,7 +104,7 @@ Singleton {
         const docks=Object.assign({},data.docks,{["output:"+name]:root.docks(name)});
         save(Object.assign({}, data, {docks,
             screens: Object.assign({}, data.screens, {
-                ["output:" + name]: obj
+                ["output:" + name]: Object.assign({},screen(name),obj)
             })
         }));
     }

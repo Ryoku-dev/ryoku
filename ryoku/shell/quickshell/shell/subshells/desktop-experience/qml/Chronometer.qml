@@ -15,8 +15,22 @@ Singleton {
     property string sessionDay: Qt.formatDate(new Date(), "yyyy-MM-dd")
     property int sessions: 0
     property int focusSeconds: 0
-    readonly property int focusDuration: breakStage ? 300 : Preferences.get("minutes") * 60
+    readonly property int focusDuration: breakStage ? Preferences.get("breakMinutes") * 60 : Preferences.get("minutes") * 60
     readonly property int focusRemaining: Math.max(0, Math.ceil(focusRunning ? focusLeft - (now - focusStarted) / 1000 : focusLeft || focusDuration))
+    function loadTotals(){
+        const record=Preferences.data.focus
+        if(record?.day===sessionDay){sessions=record.sessions;focusSeconds=record.seconds}
+    }
+    Component.onCompleted:loadTotals()
+    Connections {
+        target:Preferences
+        function onReadyChanged(){if(Preferences.ready)root.loadTotals()}
+    }
+    function skip(){
+        focusRunning=false
+        focusLeft=0
+        breakStage=!breakStage
+    }
     function resetDaily() {
         const day = Qt.formatDate(new Date(), "yyyy-MM-dd");
         if (day !== sessionDay) {
@@ -55,6 +69,7 @@ Singleton {
         finish = finish ? 0 : now + Preferences.get("minutes") * 60000;
     }
     function stop() {
+        focusReset();
         finish = 0;
         started = 0;
         saved = 0;
@@ -78,6 +93,7 @@ Singleton {
                 if (!root.breakStage) {
                     root.sessions++;
                     root.focusSeconds += root.focusDuration;
+                    Preferences.save(Object.assign({},Preferences.data,{focus:{day:root.sessionDay,sessions:root.sessions,seconds:root.focusSeconds}}));
                 }
                 root.focusRunning = false;
                 root.breakStage = !root.breakStage;

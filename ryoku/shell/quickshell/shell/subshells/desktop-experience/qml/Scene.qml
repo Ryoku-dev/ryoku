@@ -8,6 +8,7 @@ import stage as Stage
 import shell.services
 import "../../../modules/dock" as DockViews
 import "Layouts.js" as L
+import "../../../modules/wallpaper" as Wall
 
 Item {
     id: root
@@ -109,16 +110,40 @@ Item {
     }
     readonly property string page: overlay
     readonly property var editing: null
+    property var pocket: []
+    readonly property var notch: Object.assign({shape:0,hide:0,idle:1,material:0,shared:0,photo:"",position:Preferences.get("position"),width:Preferences.get("island"),inset:Preferences.get("inset")},profile.notch)
+    function configure(key,value) {
+        const next=Object.assign({},profile,{notch:Object.assign({},profile.notch,{[key]:value})})
+        if(key==="shared" && value){
+            next.layouts=profile.layouts.slice()
+            next.layouts[0]=Object.assign({},next.layouts[0],{notchWidgets:L.notchWidgets(layout),moduleSizes:copySizes(next.layouts[0],layout)})
+        }
+        Preferences.setScreen(output,next)
+    }
+    function copySizes(target,source){
+        const result=Object.assign({},target.moduleSizes)
+        for(const k of L.notchOptions){
+            const key="notch:"+k
+            if(source.moduleSizes?.[key])result[key]=source.moduleSizes[key]
+            else delete result[key]
+        }
+        return result
+    }
     function update(changes) {
         const next = profile.layouts.slice();
-        next[profile.index] = Object.assign({}, layout, changes);
+        const idx=notch.shared && ("notchWidgets" in changes || "moduleSizes" in changes) ? 0 : profile.index
+        if(idx!==profile.index && changes.moduleSizes)changes.moduleSizes=copySizes(next[idx],changes)
+        next[idx]=Object.assign({},next[idx],changes);
         Preferences.setScreen(output, {
             index: profile.index,
             layouts: next
         });
     }
     readonly property var profile: Preferences.screen(output)
-    readonly property var layout: profile.layouts[profile.index]
+    readonly property var layout: {
+        const local=profile.layouts[profile.index]
+        return notch.shared && profile.index!==0? Object.assign({},local,{notchWidgets:L.notchWidgets(profile.layouts[0]),moduleSizes:copySizes(local,profile.layouts[0])}):local
+    }
     readonly property string pinNames: layout.widgets.filter(k => !!layout.pins?.[k]).join(",")
     readonly property var pinned: pinNames ? pinNames.split(",") : []
     Loader {
@@ -168,7 +193,7 @@ Item {
         }
         implicitHeight: Math.min(screen?.height || 560, 560)
         exclusionMode: ExclusionMode.Normal
-        exclusiveZone: 44 + Preferences.get("inset") * 2
+        exclusiveZone: root.notch.hide?0:44+(root.notch.shape?0:root.notch.inset*2)
         WlrLayershell.namespace: "ryoku-bar"
         WlrLayershell.layer: WlrLayer.Top
         WlrLayershell.keyboardFocus: root.expanded ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
@@ -184,14 +209,38 @@ Item {
         }
         Plate {
             id: island
-            readonly property bool live: !!root.notice || Media.present || !!Chronometer.finish
+            readonly property bool playing: [1,3].includes(root.notch.idle)&&Media.present
+            readonly property bool weather: [2,3].includes(root.notch.idle)&&Weather.hasData
+            readonly property bool live: !!root.notice || playing || weather || !!Chronometer.finish || Chronometer.focusRunning
+            readonly property bool hiddenIdle: root.notch.hide && !root.expanded && !root.notice && !Chronometer.finish && !Chronometer.focusRunning
             readonly property real density: Math.max(0.8, Math.min(win.width / 1440, (win.screen?.height || 900) / 850))
             readonly property real expandedWidth: Math.max(1, Math.min(win.width - 20, 1060 * density, win.width * 0.82))
-            width: root.expanded ? expandedWidth : Math.max(1, Math.min(win.width - 20, Preferences.get("island") + (live ? 98 : 0)))
-            height: root.expanded ? Math.min(win.height - y - 10, Math.max(120, (controls.item as ConsolePanel)?.desiredHeight || 120)) : 36
-            x: 10 + (win.width - width - 20) * Preferences.get("position") / 2
-            y: Preferences.get("inset")
-            color: "#ff080809"
+            width: root.expanded ? expandedWidth : Math.max(1, Math.min(win.width - 20, root.notch.width + (live ? 98 : 0)))
+            height: root.expanded ? Math.min(win.height - y - 10, Math.max(120, (controls.item as ConsolePanel)?.desiredHeight || 120)) : hiddenIdle?4:36
+            x: 10 + (win.width - width - 20) * root.notch.position / 2
+            y: root.notch.shape||root.notch.hide?0:root.notch.inset
+            opacity:hiddenIdle?0:1
+            color: root.expanded&&root.notch.material===1?"transparent":"#ff080809"
+            topLeftRadius:root.notch.shape?0:radius
+            topRightRadius:topLeftRadius
+            Loader {
+                anchors.fill:parent
+                active:root.notch.material===1&&(root.expanded||closingContent.running)
+                sourceComponent:Item {
+                    Wall.Wallpaper{id:wall;screen:root.modelData}
+                    GlassSurface {
+                        anchors.fill:parent
+                        screenSize:Qt.size(win.width,root.modelData?.height||1)
+                        origin:Qt.point(island.x,island.y)
+                        radius:island.radius;wallpaper:wall.wallpaperUrl;fit:wall.fit
+                    }
+                }
+            }
+            Image {
+                anchors.fill:parent;opacity:.58;asynchronous:true;sourceSize.width:1440
+                source:root.notch.material===2&&root.expanded&&root.notch.photo.startsWith("/")?"file://"+root.notch.photo:""
+                fillMode:Image.PreserveAspectCrop
+            }
             cut: 18 * density
             sheen: false
             border.width: 0
@@ -254,7 +303,7 @@ Item {
                     id: art
                     x: 14
                     y: 5
-                    source: Music.coverFor(Media.player)
+                    source: island.playing?Music.coverFor(Media.player):""
                     width: status === Image.Ready ? 28 : 0
                     height: 28
                     sourceSize: Qt.size(56, 56)
@@ -269,7 +318,7 @@ Item {
                         rightMargin: 10
                     }
                     height: parent.height
-                    text: root.notice || (Chronometer.finish ? Chronometer.remaining : Music.title || Qt.formatDateTime(clock.date, "ddd, d MMM"))
+                    text: root.notice || (Chronometer.finish ? Chronometer.remaining : Chronometer.focusRunning?Chronometer.format(Chronometer.focusRemaining*1000):[island.weather?Weather.temp:"",island.playing?Music.title:""].filter(Boolean).join("   "))
                     color: root.notice ? "#a8c6ff" : "#f5f5f7"
                     font.weight: Font.Medium
                 }
@@ -308,7 +357,7 @@ Item {
                 MouseArea {
                     anchors.fill: parent
                     acceptedButtons: Qt.RightButton
-                    onClicked: root.overlay = "Settings"
+                    onClicked: root.overlay = "Notch settings"
                 }
             }
             Loader {

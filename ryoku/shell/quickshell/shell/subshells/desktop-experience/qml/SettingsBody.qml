@@ -14,6 +14,7 @@ Column {
             ["width", "Widgets"],
             ["type", "Text"],
             ["minutes", "Timer minutes"],
+            ["breakMinutes","Break minutes"],
             ["widgetAlign", "Widget alignment", ["Left", "Centre", "Right"]],
             ["keys", "Player, next space, run group", ["Ctrl M, Tab, Enter", "Alt M, S, Enter"]]
         ],

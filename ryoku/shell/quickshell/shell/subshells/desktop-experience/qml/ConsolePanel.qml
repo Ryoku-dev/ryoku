@@ -28,7 +28,7 @@ Item {
         width: parent.width
         spacing: 5
         Repeater {
-            model: ["⌂", "◉", "▤", "◷", "♧", "⌕", "♫", "+", "⚙", "×"]
+            model: ["⌂", "◉", "▤", "◷", "♧", "⌕", "♫", "+", "⚙", "×", "▱"]
             delegate: Chip {
                 required property int index
                 required property string modelData
@@ -39,12 +39,13 @@ Item {
                 width: implicitHeight
                 padding: 0
                 ToolTip.visible: hovered
-                ToolTip.text: ["Home", "System", "Clipboard", "Timer", "Notifications", "Search apps", "Music", "Add widgets", "Settings", "Close"][index]
+                ToolTip.text: ["Home", "System", "Clipboard", "Timer", "Notifications", "Search apps", "Music", "Add widgets", "Settings", "Close", "Pocket"][index]
                 onClicked: {
-                    if (index === 9)
+                    if(index===10)root.tab=5;
+                    else if (index === 9)
                         root.scene.expanded = false;
                     else if (index === 8)
-                        root.scene.overlay = "Settings";
+                        root.scene.overlay = "Notch settings";
                     else if (index === 7)
                         root.scene.overlay = "Island modules";
                     else if (index === 6)
@@ -72,9 +73,10 @@ Item {
         Loader {
             id: page
             width: parent.width
-            sourceComponent: [now, system, clips, timers, notifications][root.tab]
+            sourceComponent: [now, system, clips, timers, notifications, pocket][root.tab]
         }
     }
+    Component {id:pocket; Pocket {scene:root.scene}}
     Component {
         id: now
         Column {
@@ -107,6 +109,14 @@ Item {
                             else root.scene.overlay = name;
                         }
                         onRunGroup: Preferences.launchGroup(layout, root.scene.output)
+                        TapHandler {
+                            acceptedButtons:Qt.RightButton
+                            onTapped:{
+                                const sizes=Object.assign({},root.scene.layout.moduleSizes)
+                                sizes["notch:"+tile.modelData]=L.moduleSize(root.scene.layout,"notch",tile.modelData)===1?2:1
+                                root.scene.update({moduleSizes:sizes})
+                            }
+                        }
                         HoverHandler { id: tileHover }
                         ModuleGrip {
                             anchors.top: parent.top
@@ -233,6 +243,14 @@ Item {
     Component {
         id: timers
         Column {
+            LabelText {text:(Chronometer.breakStage?"Break   ":"Focus   ")+Chronometer.format(Chronometer.focusRemaining*1000)+"     "+Chronometer.sessions+" sessions today"}
+            Flow {
+                width:parent.width;spacing:6
+                Chip{text:Chronometer.focusRunning?"Pause":"Start";onClicked:Chronometer.focusToggle()}
+                Chip{text:"Skip";onClicked:Chronometer.skip()}
+                Chip{text:"Restart";onClicked:{Chronometer.focusLeft=0;Chronometer.focusRunning=false;Chronometer.focusToggle()}}
+                Chip{text:"Stop";onClicked:Chronometer.focusReset()}
+            }
             spacing: 12
             LabelText {
                 text: Chronometer.remaining
