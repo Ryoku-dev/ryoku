@@ -126,7 +126,7 @@ Plate {
                 anchors.bottom: parent.bottom
                 anchors.bottomMargin: 11
                 text: Qt.formatDateTime(card.clock.date, "HH:mm")
-                visible: false
+                visible: parent.height>158
                 color: "#c9c9d1"
                 font.pixelSize: 13
             }
@@ -333,7 +333,7 @@ Plate {
                         onClicked: mouse => Music.seek(Music.length * mouse.x / width)
                     }
                     Rectangle {
-                        width: parent.width * Math.max(0, Math.min(1, Music.elapsed / Math.max(1, Music.length)))
+                        width: Math.round(parent.width * Math.max(0, Math.min(1, Music.elapsed / Math.max(1, Music.length))))
                         height: parent.height
                         radius: 2
                         color: "#ffffff"
@@ -404,7 +404,7 @@ Plate {
                     height: 3
                     radius: 2
                     color: "#50ffffff"
-                    Rectangle { height: parent.height; width: parent.width * Math.min(1, Math.max(0, Music.elapsed / Math.max(1, Music.length))); radius: 2; color: "#ffffff" }
+                    Rectangle { height: parent.height; width: Math.round(parent.width * Math.min(1, Math.max(0, Music.elapsed / Math.max(1, Music.length)))); radius: 2; color: "#ffffff" }
                 }
             }
             Grid {
@@ -473,7 +473,7 @@ Plate {
                         to: 360
                         duration: 12000
                         loops: Animation.Infinite
-                        running: Media.playing && !Preferences.reduced && Preferences.quality > 0
+                        running: card.enabled && !!card.artwork && Media.playing && !Preferences.reduced && Preferences.quality > 0
                     }
                 }
                 TapHandler { onTapped: card.openPage("Music") }

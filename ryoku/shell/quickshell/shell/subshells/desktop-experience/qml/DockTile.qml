@@ -82,7 +82,7 @@ ClippingRectangle {
                 }
             }
             Instrument {
-                id:gauge
+                id: gauge
                 anchors.fill: parent
                 tile: parent.tileRoot
             }
@@ -112,7 +112,7 @@ ClippingRectangle {
     Component {
         id: extras
         Loader {
-            sourceComponent: tile.instance.key==="App Folder" ? classic : other
+            sourceComponent: tile.instance.key === "App Folder" ? classic : other
             Component {
                 id: other
                 Item {
@@ -135,22 +135,80 @@ ClippingRectangle {
                         }
                     }
                     Image {
-                        id:folderIcon
-                        anchors.centerIn:parent
-                        width:Math.min(parent.width,parent.height)*.78
-                        height:width
-                        property string icon:({"Downloads":"folder-download","Folder":"folder","Files":"system-file-manager","Trash":"user-trash"})[tile.instance.key]||""
-                        source:icon?Quickshell.iconPath(icon,true):""
-                        sourceSize:Qt.size(128,128);fillMode:Image.PreserveAspectFit
+                        id: folderIcon
+                        anchors.centerIn: parent
+                        width: Math.min(parent.width, parent.height) * .78
+                        height: width
+                        property string icon: ({
+                                "Downloads": "folder-download",
+                                "Folder": "folder",
+                                "Files": "system-file-manager",
+                                "Trash": "user-trash"
+                            })[tile.instance.key] || ""
+                        source: icon ? Quickshell.iconPath(icon, true) : ""
+                        sourceSize: Qt.size(128, 128)
+                        fillMode: Image.PreserveAspectFit
+                    }
+                    Item {
+                        visible: folderIcon.status !== Image.Ready && !!folderIcon.icon
+                        anchors.centerIn: parent
+                        width: Math.min(parent.width, parent.height) * .78
+                        height: width
+                        readonly property bool trash: tile.instance.key === "Trash"
+                        Rectangle {
+                            x: parent.width * .09
+                            y: height * .33
+                            width: parent.width * .49
+                            height: parent.height * .44
+                            visible: !parent.trash
+                            radius: width * .18
+                            color: "#39a6eb"
+                        }
+                        Rectangle {
+                            anchors.horizontalCenter: parent.horizontalCenter
+                            y: parent.height * .26
+                            width: parent.width * (parent.trash ? .66 : .92)
+                            height: parent.height * .67
+                            radius: width * .13
+                            gradient: Gradient {
+                                GradientStop {
+                                    position: 0
+                                    color: tile.instance.key === "Trash" ? "#e8ecee" : "#89dbff"
+                                }
+                                GradientStop {
+                                    position: 1
+                                    color: tile.instance.key === "Trash" ? "#828e9d" : "#298fef"
+                                }
+                            }
+                        }
+                        Rectangle {
+                            visible: parent.trash
+                            anchors.horizontalCenter: parent.horizontalCenter
+                            y: parent.height * .11
+                            width: parent.width * .76
+                            height: parent.height * .1
+                            radius: 2
+                            color: "#e1e4ec"
+                        }
+                        LabelText {
+                            visible: tile.instance.key === "Downloads"
+                            text: "↓"
+                            anchors.centerIn: parent
+                            font.bold: true
+                            color: "#204a72"
+                            font.pixelSize: parent.width * .56
+                        }
                     }
                     LabelText {
-                        visible:folderIcon.status!==Image.Ready
+                        visible: !folderIcon.icon
                         anchors.centerIn: parent
                         width: parent.width
                         horizontalAlignment: Text.AlignHCenter
                         font.pixelSize: parent.height * .48
                         text: ({
-                                "Downloads": "↓", "Files":"▥","Trash":"⌫",
+                                "Downloads": "↓",
+                                "Files": "▥",
+                                "Trash": "⌫",
                                 "Folder": "▣",
                                 "Workflow": "▷",
                                 "Launcher": "⠿",
@@ -159,10 +217,13 @@ ClippingRectangle {
                         color: tile.ink
                     }
                     TapHandler {
-                        enabled: ["Downloads", "Folder", "Workflow","Files","Trash"].includes(tile.instance.key)
+                        enabled: ["Downloads", "Folder", "Workflow", "Files", "Trash"].includes(tile.instance.key)
                         onTapped: {
-                            if(tile.instance.key==="Trash"){Quickshell.execDetached(["gio","open","trash:///"]);return}
-                            const path = tile.instance.key==="Files"?Quickshell.env("HOME"):tile.instance.key === "Downloads" ? Quickshell.env("HOME") + "/Downloads" : tile.options.path;
+                            if (tile.instance.key === "Trash") {
+                                Quickshell.execDetached(["gio", "open", "trash:///"]);
+                                return;
+                            }
+                            const path = tile.instance.key === "Files" ? Quickshell.env("HOME") : tile.instance.key === "Downloads" ? Quickshell.env("HOME") + "/Downloads" : tile.options.path;
                             if (tile.instance.key === "Workflow")
                                 Preferences.launchGroup(tile.layout, tile.output);
                             else if (path?.startsWith("/"))
@@ -178,7 +239,7 @@ ClippingRectangle {
     Component {
         id: inactive
         LabelText {
-            text: "Account unavailable"
+            text: "Account required"
             color: "#b5b5ba"
             horizontalAlignment: Text.AlignHCenter
             font.pixelSize: 12
@@ -270,9 +331,9 @@ ClippingRectangle {
                     width: tile.width / 6
                     height: tile.height
                     text: modelData
-                    padding:0
-                    ToolTip.visible:hovered
-                    ToolTip.text:["Quieter","Toggle mute","Louder","Toggle microphone","Player","Widgets"][index]
+                    padding: 0
+                    ToolTip.visible: hovered
+                    ToolTip.text: ["Quieter", "Toggle mute", "Louder", "Toggle microphone", "Player", "Widgets"][index]
                     property var device: index === 3 ? Audio.source?.audio : Audio.sink?.audio
                     enabled: index >= 4 || !!device
                     onClicked: {
@@ -380,7 +441,7 @@ ClippingRectangle {
                         to: 360
                         duration: 12000
                         loops: Animation.Infinite
-                        running: !tile.preview && tile.vinyl && Media.playing && !Preferences.reduced
+                        running: !tile.preview && tile.vinyl && !!music.art && Media.playing && !Preferences.reduced
                     }
                 }
                 LabelText {
@@ -421,7 +482,7 @@ ClippingRectangle {
                         height: 3
                         radius: 2
                         color: "white"
-                        width: parent.width * Math.min(1, Music.elapsed / Math.max(1, Music.length))
+                        width: Math.round(parent.width * Math.min(1, Music.elapsed / Math.max(1, Music.length)))
                     }
                     MouseArea {
                         anchors.fill: parent

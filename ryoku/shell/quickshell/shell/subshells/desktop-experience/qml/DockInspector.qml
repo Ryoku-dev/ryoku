@@ -120,17 +120,20 @@ Flickable {
             }
         }
         Field {
-            visible:root.d.group==="Weather"
-            width:parent.width
-            maximumLength:80
-            text:root.o.city||""
-            placeholderText:"City (blank follows Ryoku)"
-            onEditingFinished:if(root.d.group==="Weather" && text.trim()!==(root.o.city||""))root.studio.option("city",text.trim())
+            visible: root.d.group === "Weather"
+            width: parent.width
+            maximumLength: 80
+            text: root.o.city || ""
+            placeholderText: "City (blank follows Ryoku)"
+            onEditingFinished: if (root.d.group === "Weather" && text.trim() !== (root.o.city || ""))
+                root.studio.option("city", text.trim())
         }
         LabelText {
-            visible:root.d.group==="Weather"
-            text:"Custom cities are sent to Open-Meteo for forecasts."
-            font.pixelSize:12;wrapMode:Text.Wrap;width:parent.width
+            visible: root.d.group === "Weather"
+            text: "Custom cities are sent to Open-Meteo for forecasts."
+            font.pixelSize: 12
+            wrapMode: Text.Wrap
+            width: parent.width
         }
         Chip {
             visible: root.d.group === "Weather"

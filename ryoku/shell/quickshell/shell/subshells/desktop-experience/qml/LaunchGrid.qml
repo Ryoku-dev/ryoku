@@ -7,8 +7,9 @@ import "Layouts.js" as L
 ListView {
     id: root
     required property var desk
-    readonly property int columns: Math.max(1, Math.min(desk.showingCategories ? 4 : Preferences.get("columns"), Math.floor(width / (desk.showingCategories ? 145 : Math.max(84, desk.size + desk.gap)))))
-    readonly property int rows: Math.max(1, Math.min(desk.showingCategories ? 3 : Preferences.get("rows"), Math.floor(height / Math.max(94, desk.size + 25))))
+    readonly property bool portrait: height > width * 1.25
+    readonly property int columns: Math.max(1, Math.min(desk.showingCategories ? 4 : Preferences.get("columns"), Math.floor(width / (desk.showingCategories ? 145 : Math.max(portrait ? 150 : 110, desk.size + desk.gap)))))
+    readonly property int rows: Math.max(1, Math.min(desk.showingCategories ? 3 : portrait && Preferences.data.style.rows === undefined ? Math.round(height / 150) : Preferences.get("rows"), Math.floor(height / Math.max(94, desk.size + 25))))
     readonly property bool cards: !desk.query && !desk.folder && !desk.categoryMode && !desk.hiddenMode
     readonly property var sheets: L.pack(desk.layout, desk.cells.length, columns, rows, cards)
     readonly property real cw: width / columns
@@ -101,7 +102,7 @@ ListView {
                         iconSize: Math.min(categoryCard ? width * .9 : desk.size, width * .82, height - 32)
                         onMoved: to => {
                             const ids = L.move(desk.cells.map(c => c.id), index, to);
-                            desk.reorder(ids,to);
+                            desk.reorder(ids, to);
                         }
                     }
                 }

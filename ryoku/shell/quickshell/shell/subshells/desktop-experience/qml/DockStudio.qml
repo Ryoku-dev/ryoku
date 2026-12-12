@@ -22,6 +22,7 @@ Item {
     readonly property bool settings: mode === "Settings"
     readonly property var pages: ["General", "Dock Items", "Appearance", "Dock Spaces", "Clock", "Music", "Calendar", "Shortcuts", "Permissions", "Help"]
     readonly property var sections: ["Presets", "All"].concat(C.groups)
+    readonly property int perRow: width < 760 ? 1 : 2
     readonly property var rows: {
         const result = [];
         const needle = query.trim().toLowerCase();
@@ -37,9 +38,9 @@ Item {
                 result.push({
                     heading: g
                 });
-            for (let i = 0; i < a.length; i += 2)
+            for (let i = 0; i < a.length; i += perRow)
                 result.push({
-                    pair: a.slice(i, i + 2)
+                    pair: a.slice(i, i + perRow)
                 });
         }
         return result;
@@ -105,7 +106,7 @@ Item {
         anchors.bottom: parent.bottom
         anchors.bottomMargin: Math.max(18, Math.min(parent.height * .22, (root.space.style.dock ?? Preferences.get("dock")) + (root.space.style.distance ?? 8) + 42))
         width: Math.min(parent.width - 44, root.inspector ? 340 : root.settings ? 800 : 900)
-        height: Math.max(120, Math.min(parent.height - anchors.bottomMargin - 18, root.inspector ? 710 : root.settings ? 630 : 440))
+        height: Math.max(120, Math.min(parent.height - anchors.bottomMargin - 18, root.inspector ? 710 : root.settings ? 630 : root.perRow === 1 ? 720 : 440))
         color: root.inspector ? "#f41b1b1f" : root.settings ? "#222225" : "#0b0b0e"
         radius: 20
         border.color: "#454548"
@@ -125,7 +126,7 @@ Item {
         Rectangle {
             id: side
             visible: !root.inspector
-            width: visible ? Math.min(208, panel.width * .25) : 0
+            width: visible ? Math.min(208, Math.max(176, panel.width * .25)) : 0
             height: parent.height - 2
             x: 1
             y: 1
@@ -254,7 +255,7 @@ Item {
                         delegate: Rectangle {
                             id: cell
                             required property var modelData
-                            width: row.width / 2
+                            width: row.width / root.perRow
                             height: 132
                             radius: 13
                             color: over.hovered ? "#1b1b1f" : "transparent"

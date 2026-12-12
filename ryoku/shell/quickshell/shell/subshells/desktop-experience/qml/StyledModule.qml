@@ -175,7 +175,7 @@ Item {
                 property var history: root.kind.startsWith("CPU") ? Sysinfo.cpuHistory : ramHistory
                 Timer {
                     interval: 1500; repeat: true; triggeredOnStart: true
-                    running: root.kind === "RAM Chart" && chart.visible
+                    running: !root.preview && root.kind === "RAM Chart" && chart.visible
                     onTriggered: chart.ramHistory = chart.ramHistory.concat(Sysinfo.mem).slice(-48)
                 }
                 onMetricChanged: requestPaint()
@@ -244,7 +244,7 @@ Item {
                         source:Music.coverFor(Media.player)
                         fillMode:Image.PreserveAspectCrop
                         asynchronous:true
-                        RotationAnimator on rotation {from:0;to:360;duration:14000;loops:Animation.Infinite;running:root.kind==="Vinyl Player"&&Media.playing&&!Preferences.reduced}
+                        RotationAnimator on rotation {from:0;to:360;duration:14000;loops:Animation.Infinite;running:!root.preview&&!!Music.coverFor(Media.player)&&root.kind==="Vinyl Player"&&Media.playing&&!Preferences.reduced}
                     }
                 }
                 TapHandler { onTapped: root.openMusic() }
@@ -256,10 +256,10 @@ Item {
                 spacing:2
                 LabelText {width:parent.width;text:Music.title||"Music";font.weight:Font.Bold;font.pixelSize:Math.max(10,Math.min(14,root.height*.2))}
                 LabelText {width:parent.width;text:Music.artist||"No active player";color:"#c0c0c5";font.pixelSize:Math.max(9,Math.min(12,root.height*.17))}
-                LabelText {width:parent.width;text:Music.stamp(Music.elapsed)+"    "+Music.stamp(Music.length);font.pixelSize:9;color:"#dedee2"}
+                LabelText {width:Math.round(parent.width);text:Music.stamp(Music.elapsed)+"    "+Music.stamp(Music.length);font.pixelSize:9;color:"#dedee2"}
                 Rectangle {
                     width:parent.width;height:3;radius:1;color:"#64646a"
-                    Rectangle{height:parent.height;width:parent.width*Math.max(0,Math.min(1,Music.elapsed/Math.max(1,Music.length)));color:"white";radius:1}
+                    Rectangle{height:parent.height;width:Math.round(parent.width*Math.max(0,Math.min(1,Music.elapsed/Math.max(1,Music.length))));color:"white";radius:1}
                     MouseArea {anchors.fill:parent;anchors.margins:-3;enabled:!!Media.player?.canSeek;onClicked:mouse=>Music.seek(Music.length*Math.max(0,Math.min(1,(mouse.x-3)/parent.width)))}
                 }
             }
@@ -316,7 +316,7 @@ Item {
                 anchors.fill:parent
                 visible:root.kind==="Pixel Cat"
                 property int frame:0
-                Timer {interval:300;repeat:true;running:cat.visible&&!Preferences.reduced;onTriggered:{cat.frame=(cat.frame+1)%4;cat.requestPaint()}}
+                Timer {interval:300;repeat:true;running:!root.preview&&cat.visible&&!Preferences.reduced;onTriggered:{cat.frame=(cat.frame+1)%4;cat.requestPaint()}}
                 onWidthChanged:requestPaint();onHeightChanged:requestPaint()
                 onPaint:{
                     const c=getContext("2d");c.reset();

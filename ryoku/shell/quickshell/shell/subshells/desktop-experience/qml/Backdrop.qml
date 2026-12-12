@@ -15,10 +15,11 @@ Item {
         id: wallpaper
         anchors.fill: parent
         clip: true
-        layer.enabled: !Perf.blurDisabled && root.blurAmount > 0
+        layer.enabled: !Perf.blurDisabled && Preferences.quality > 0 && root.blurAmount > 0 && (still.status===Image.Ready || clipVideo.active)
+        layer.textureSize: Qt.size(Math.max(1,Math.round(width/2)),Math.max(1,Math.round(height/2)))
         layer.effect: MultiEffect {
             blurEnabled: true
-            blurMax: 64
+            blurMax: 32
             blurMultiplier: 1.5
             blur: root.blurAmount
             autoPaddingEnabled: false
@@ -49,6 +50,7 @@ Item {
             }
         }
         Loader {
+            id:clipVideo
             anchors.fill: parent
             active: !!root.video && !Preferences.reduced && Preferences.quality === 2
             sourceComponent: Video {
