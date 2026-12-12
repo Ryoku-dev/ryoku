@@ -15,7 +15,7 @@ Item {
     readonly property string output: modelData?.name || ""
     readonly property bool primary: Quickshell.screens[0]?.name === output
     readonly property bool focused: Wm.focusedOutput ? Wm.focusedOutput === output : primary
-    readonly property var state: modelData ? ShellState.forScreen(modelData) : null
+    readonly property var shellState: modelData ? ShellState.forScreen(modelData) : null
     property bool expanded: false
     property string overlay: ""
     property var events: []
@@ -262,9 +262,9 @@ Item {
         }
     }
     Connections {
-        target: root.state
+        target: root.shellState
         function onLauncherOpenChanged() {
-            if (root.state?.launcherOpen)
+            if (root.shellState?.launcherOpen)
                 root.expanded = false;
         }
     }

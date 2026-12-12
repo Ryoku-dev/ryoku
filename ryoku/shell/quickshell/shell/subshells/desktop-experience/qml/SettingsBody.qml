@@ -19,6 +19,7 @@ Column {
         ],
         [
             ["quality", "Quality", ["Low", "Frost", "Optics"]],
+            ["background", "Background", ["Ryogami", "Folds", "Moving folds"]],
             ["blur", "Blur"],
             ["opacity", "Opacity"],
             ["curve", "Corners"],

@@ -92,8 +92,8 @@ Item {
                 }
                 Chip {
                     text: "Apps"
-                    onClicked: if (root.scene.state)
-                        root.scene.state.launcherOpen = true
+                    onClicked: if (root.scene.shellState)
+                        root.scene.shellState.launcherOpen = true
                 }
             }
             Repeater {

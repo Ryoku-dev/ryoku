@@ -7,6 +7,7 @@ license = "GPL-3.0-or-later"
 authors = ["Ryoku Team"]
 tags = ["desktop", "launcher", "music"]
 official = true
+preview = "preview.webp"
 
 [shell]
 entry = "qml/Scene.qml"
@@ -28,3 +29,4 @@ id = "desktop-experience"
 name = "Workspace grid"
 description = "Search apps and files or launch a saved group."
 entry = "qml/Launcher.qml"
+preview = "qml/Preview.qml"

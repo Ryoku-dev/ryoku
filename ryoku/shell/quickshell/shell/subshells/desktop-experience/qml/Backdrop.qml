@@ -30,10 +30,17 @@ Item {
             }
         }
     }
+    Loader {
+        anchors.fill: parent
+        active: Preferences.quality > 0 && (Preferences.get("background") !== 0 || still.status !== Image.Ready)
+        sourceComponent: FoldedLight {
+            animate: Preferences.get("background") === 2
+        }
+    }
     Image {
         id: still
         anchors.fill: parent
-        source: root.source
+        source: Preferences.get("background") === 0 ? root.source : ""
         sourceSize.width: Math.ceil(root.width)
         asynchronous: true
         fillMode: Image.PreserveAspectCrop
@@ -52,7 +59,7 @@ Item {
     }
     Loader {
         anchors.fill: parent
-        active: !!root.video && !Preferences.reduced && Preferences.quality === 2
+        active: Preferences.get("background") === 0 && !!root.video && !Preferences.reduced && Preferences.quality === 2
         sourceComponent: Video {
             source: root.video
             muted: true
@@ -63,6 +70,6 @@ Item {
     }
     Rectangle {
         anchors.fill: parent
-        color: Qt.alpha(Theme.surface, still.status === Image.Ready ? (Theme.dark ? 0.48 : 0.63) : 0.30)
+        color: Qt.alpha(Theme.surface, still.status === Image.Ready ? (Theme.dark ? 0.48 : 0.63) : 0.09)
     }
 }
