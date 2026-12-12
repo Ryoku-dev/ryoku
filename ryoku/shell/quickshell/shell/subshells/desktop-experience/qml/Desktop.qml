@@ -177,8 +177,9 @@ Item {
     Backdrop {
         id: back
         anchors.fill: parent
-        source: root.layout.wallpaper.startsWith("/") ? "file://" + root.layout.wallpaper : wall.wallpaperUrl
-        video: root.layout.wallpaper || wall.videoPaused ? "" : wall.videoUrl
+        source: wall.wallpaperUrl
+        video: wall.videoPaused ? "" : wall.videoUrl
+        fit: wall.fit
     }
     MouseArea {
         anchors.fill: parent

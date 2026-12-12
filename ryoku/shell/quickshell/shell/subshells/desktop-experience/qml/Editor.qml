@@ -162,14 +162,6 @@ Item {
                         name: text.trim()
                     })
             }
-            Field {
-                width: parent.width
-                text: root.current.wallpaper
-                placeholderText: "Wallpaper path or use Ryogami"
-                onEditingFinished: root.desk.update({
-                    wallpaper: text.trim()
-                })
-            }
             Flow {
                 width: parent.width
                 spacing: 8

@@ -189,6 +189,29 @@ Item {
             sheen: false
             border.width: 0
             clip: true
+            HoverHandler {
+                id: islandHover
+                blocking: false
+                onHoveredChanged: {
+                    if (hovered)
+                        leaveDelay.stop();
+                    else if (root.expanded)
+                        leaveDelay.restart();
+                }
+            }
+            Timer {
+                id: leaveDelay
+                interval: 100
+                onTriggered: if (!islandHover.hovered)
+                    root.expanded = false
+            }
+            Connections {
+                target: root
+                function onExpandedChanged() {
+                    if (!root.expanded)
+                        leaveDelay.stop();
+                }
+            }
             Behavior on width {
                 NumberAnimation {
                     duration: Preferences.ms(410)

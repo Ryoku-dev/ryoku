@@ -14,7 +14,7 @@ Singleton {
     property string message: ""
     readonly property var limits: ({
             keys: [0, 1, 0],
-            background: [0, 2, 1],
+            background: [0, 2, 0],
             palette: [0, 3, 0],
             widgetAlign: [0, 2, 1],
             size: [40, 104, 76],
@@ -40,6 +40,7 @@ Singleton {
             minutes: [1, 90, 25],
             inset: [0, 48, 8],
             blur: [0, 100, 8],
+            wallpaperBlur: [0, 100, 75],
             shadow: [0, 1, 1]
         })
     function launchGroup(layout, output) {

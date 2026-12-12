@@ -8,68 +8,62 @@ Item {
     id: root
     required property string source
     required property string video
-    Rectangle {
+    property string fit: "Cover"
+    readonly property real blurAmount: Preferences.get("wallpaperBlur") / 100
+
+    Item {
+        id: wallpaper
         anchors.fill: parent
-        color: Theme.surface
-    }
-    Rectangle {
-        anchors.fill: parent
-        gradient: Gradient {
-            orientation: Gradient.Horizontal
-            GradientStop {
-                position: 0
-                color: Theme.primaryContainer
-            }
-            GradientStop {
-                position: 0.57
-                color: Theme.surface
-            }
-            GradientStop {
-                position: 1
-                color: Theme.tertiaryContainer
-            }
-        }
-    }
-    Loader {
-        anchors.fill: parent
-        active: Preferences.quality > 0 && (Preferences.get("background") !== 0 || still.status !== Image.Ready)
-        sourceComponent: FoldedLight {
-            animate: Preferences.get("background") === 2
-        }
-    }
-    Image {
-        id: still
-        anchors.fill: parent
-        source: Preferences.get("background") === 0 ? root.source : ""
-        sourceSize.width: Math.ceil(root.width)
-        asynchronous: true
-        fillMode: Image.PreserveAspectCrop
-        opacity: status === Image.Ready ? 1 : 0
-        Behavior on opacity {
-            NumberAnimation {
-                duration: Preferences.ms(400)
-            }
-        }
-        layer.enabled: Preferences.quality > 0 && Preferences.get("blur") > 0 && opacity > 0
+        clip: true
+        layer.enabled: !Perf.blurDisabled && root.blurAmount > 0
         layer.effect: MultiEffect {
             blurEnabled: true
-            blur: Preferences.get("blur") / 180
+            blurMax: 64
+            blurMultiplier: 1.5
+            blur: root.blurAmount
             autoPaddingEnabled: false
         }
-    }
-    Loader {
-        anchors.fill: parent
-        active: Preferences.get("background") === 0 && !!root.video && !Preferences.reduced && Preferences.quality === 2
-        sourceComponent: Video {
-            source: root.video
-            muted: true
-            loops: MediaPlayer.Infinite
-            fillMode: VideoOutput.PreserveAspectCrop
-            Component.onCompleted: play()
+        Rectangle {
+            anchors.fill: parent
+            color: Theme.surface
+        }
+        Image {
+            id: still
+            anchors.fill: parent
+            source: root.source
+            asynchronous: true
+            fillMode: {
+                switch (root.fit) {
+                case "Contain": return Image.PreserveAspectFit;
+                case "Fill": return Image.Stretch;
+                case "Center": return Image.Pad;
+                case "Tile": return Image.Tile;
+                case "ScaleDown":
+                    return sourceSize.width <= width && sourceSize.height <= height ? Image.Pad : Image.PreserveAspectFit;
+                default: return Image.PreserveAspectCrop;
+                }
+            }
+            opacity: status === Image.Ready ? 1 : 0
+            Behavior on opacity {
+                NumberAnimation { duration: Preferences.ms(180) }
+            }
+        }
+        Loader {
+            anchors.fill: parent
+            active: !!root.video && !Preferences.reduced && Preferences.quality === 2
+            sourceComponent: Video {
+                source: root.video
+                muted: true
+                loops: MediaPlayer.Infinite
+                fillMode: root.fit === "Fill" ? VideoOutput.Stretch
+                    : ["Contain", "Center", "ScaleDown"].includes(root.fit) ? VideoOutput.PreserveAspectFit
+                    : VideoOutput.PreserveAspectCrop
+                Component.onCompleted: play()
+            }
         }
     }
     Rectangle {
         anchors.fill: parent
-        color: Qt.rgba(0.02, 0.025, 0.055, still.status === Image.Ready ? 0.12 : 0.025)
+        color: "#22000000"
     }
 }

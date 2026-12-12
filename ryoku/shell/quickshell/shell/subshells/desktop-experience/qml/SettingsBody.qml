@@ -19,9 +19,8 @@ Column {
         ],
         [
             ["quality", "Quality", ["Low", "Frost", "Optics"]],
-            ["background", "Background", ["Ryogami", "Folds", "Moving folds"]],
-            ["palette", "Folds colour", ["Indigo", "Violet", "Teal", "Theme"]],
-            ["blur", "Blur"],
+            ["wallpaperBlur", "Wallpaper blur"],
+            ["blur", "Glass refraction"],
             ["opacity", "Opacity"],
             ["curve", "Corners"],
             ["border", "Outline"],
