@@ -76,6 +76,9 @@ func (l Lister) List(ctx context.Context) (Report, error) {
 	}
 	report := Report{Schema: 1, Apps: make([]Row, 0, len(catalogue))}
 	for _, app := range All() {
+		if app.ID == "ryoni" && manager != host.Pacman {
+			continue // The desktop release currently supplies only an Arch package.
+		}
 		row := Row{
 			ID: app.ID, Name: app.Name, Summary: i18n.T(app.Summary), Package: app.Package,
 			Homepage: app.Homepage, Removable: app.Removable(), Builtin: app.Builtin,

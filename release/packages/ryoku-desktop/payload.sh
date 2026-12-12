@@ -97,6 +97,7 @@ EOF
     has_market=0; [ -f "${appdir}market/go.mod" ] && has_market=1
     [ "$has_qs" = 1 ] || [ "$has_cmake" = 1 ] || [ "$has_market" = 1 ] || continue
     appname="$(basename "$appdir")"
+    [[ $appname != ryoni ]] || continue
     if [ "$has_qs" = 1 ]; then
       install -d "$cfg/quickshell/$appname"
       cp -a "${appdir}quickshell/." "$cfg/quickshell/$appname/"

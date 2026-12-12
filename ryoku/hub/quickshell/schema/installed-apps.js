@@ -18,8 +18,8 @@ function store(route) {
 // template rows feed search only; the page draws the apps and the chart itself
 var rows = [
     { id: "ryoku-apps", section: "ryoku", label: "Ryoku apps", template: true,
-      detail: "Ryotunes, Ryoport, Ryomanager and RyoStore",
-      keywords: ["ryotunes", "ryoport", "ryomanager", "ryostore", "music", "own apps", "default apps"] },
+      detail: "Ryotunes, Ryoport, Ryoni, Ryomanager and RyoStore",
+      keywords: ["ryotunes", "ryoport", "ryoni", "bots", "agents", "automation", "ryomanager", "ryostore", "music", "own apps", "default apps"] },
     { id: "ryoku-app-update", section: "ryoku", label: "Update a Ryoku app", template: true,
       detail: "When a newer version is ready",
       keywords: ["upgrade", "new version", "ryotunes 2", "preview", "prerelease"] },

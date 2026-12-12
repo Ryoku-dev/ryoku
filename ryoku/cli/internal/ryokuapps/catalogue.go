@@ -50,6 +50,12 @@ var catalogue = [...]App{
 		Release: &apprelease.Ryoport,
 	},
 	{
+		ID: "ryoni", Name: "Ryoni", Package: "ryoni",
+		Summary:   "Chat with agents, manage bots and schedule work.",
+		DesktopID: "ryoku-ryoni.desktop", Homepage: "https://github.com/Ryoku-dev/ryoni",
+		Release: &apprelease.Ryoni,
+	},
+	{
 		ID: "ryomanager", Name: "Ryomanager", Package: "ryomanager",
 		Summary:   "The system monitor and process manager.",
 		DesktopID: "ryomanager.desktop", Homepage: "https://github.com/Ryoku-dev/ryomanager",

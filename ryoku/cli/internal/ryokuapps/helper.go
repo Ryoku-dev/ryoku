@@ -249,6 +249,9 @@ func (h *Helper) ryoku(args []string) int {
 	if !ok {
 		return h.fail(exitUsage, i18n.Tf("%q is not a Ryoku app.", id))
 	}
+	if app.ID == "ryoni" && h.Manager != host.Pacman {
+		return h.fail(exitRefused, i18n.T("Ryoni requires a pacman system for installation from Ryoku Hub."))
+	}
 	if app.Builtin {
 		return h.fail(exitRefused, i18n.Tf("%s is part of the Ryoku desktop: it updates with Ryoku and is not installed or removed on its own.", app.Name))
 	}

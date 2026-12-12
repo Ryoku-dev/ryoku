@@ -289,6 +289,7 @@ func TestRyokuVerbsOnRepositoryLanes(t *testing.T) {
 		{host.XBPS, []string{"ryoku", "update", "ryoport"}, "upgrade ryoport --manager xbps"},
 		{host.Pacman, []string{"ryoku", "install", "ryomanager"}, "install ryomanager --manager pacman"},
 		{host.Pacman, []string{"ryoku", "update", "ryomanager"}, "upgrade ryomanager --manager pacman"},
+		{host.Pacman, []string{"ryoku", "remove", "ryoni"}, "remove ryoni --manager pacman"},
 		{host.Pacman, []string{"ryoku", "remove", "ryotunes"}, "remove ryotunes --manager pacman"},
 		{host.Pacman, []string{"ryoku", "remove", "ryoport"}, "remove ryoport --manager aur"},
 		{host.Pacman, []string{"ryoku", "remove", "ryomanager"}, "remove ryomanager --manager pacman"},
@@ -443,4 +444,26 @@ echo '{"event":"done","ok":true,"exit":0,"error":""}'`
 			t.Fatalf("step = %+v", step)
 		}
 	})
+}
+
+func TestRyoniPackageActions(t *testing.T) {
+	for _, action := range []string{"install", "update"} {
+		t.Run(action, func(t *testing.T) {
+			h, stdout, _ := testHelper(t, host.Pacman, fakeGpk(t, "exit 9"))
+			h.Line = apprelease.HyperionLine
+			h.Release = func(_ context.Context, app apprelease.App, update bool, opts apprelease.Options) (apprelease.Status, error) {
+				if app != apprelease.Ryoni || update != (action == "update") {
+					t.Fatalf("wrong release %+v, update %v", app, update)
+				}
+				opts.Resolved("", "0.1.0-1")
+				return apprelease.Status{Updated: true, Installed: "0.1.0-1"}, nil
+			}
+			if code := h.Run([]string{"ryoku", action, "ryoni"}); code != 0 {
+				t.Fatalf("exit %d", code)
+			}
+			if done := lastDone(t, readEvents(t, stdout)); !done.OK {
+				t.Fatalf("done = %+v", done)
+			}
+		})
+	}
 }

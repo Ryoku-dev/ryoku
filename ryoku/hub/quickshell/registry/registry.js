@@ -15,7 +15,7 @@ var categories = [
     { id: "connections", label: "Connections", glyph: "wifi",
       pages: ["wifi", "ethernet", "vpn", "dns", "bluetooth", "phone"] },
     { id: "apps", label: "Apps", glyph: "apps",
-      pages: ["installed-apps", "default-apps", "startup-apps", "terminal", "screen-capture", "voice-typing", "agents", "add-ons"] },
+      pages: ["installed-apps", "default-apps", "startup-apps", "terminal", "screen-capture", "voice-typing", "add-ons"] },
     { id: "accounts", label: "Accounts", glyph: "group",
       pages: ["users", "sign-in"] },
     { id: "system", label: "System", glyph: "settings",
@@ -101,7 +101,7 @@ var pages = {
 
     "installed-apps": { title: "Installed apps", category: "apps", file: "InstalledApps",
         keywords: ["installed apps", "apps", "applications", "programs", "software", "uninstall", "remove", "disk space",
-                   "storage", "size", "flatpak", "aur", "packages", "gpk", "ryotunes", "ryoport", "ryomanager", "ryostore"] },
+                   "storage", "size", "flatpak", "aur", "packages", "gpk", "ryotunes", "ryoport", "ryoni", "agents", "bots", "automation", "ryomanager", "ryostore"] },
     "default-apps": { title: "Defaults", category: "apps", file: "DefaultApps",
         keywords: ["default apps", "defaults", "browser", "terminal", "editor", "file manager", "notes"] },
     "startup-apps": { title: "At sign-in", category: "apps", file: "StartupApps",
@@ -112,8 +112,6 @@ var pages = {
         keywords: ["screenshot", "recording", "screencast", "capture", "video", "fps", "codec", "key press overlay"] },
     "voice-typing": { title: "Voice typing", category: "apps", file: "VoiceTyping",
         keywords: ["voice typing", "dictation", "speech", "whisper", "microphone", "stt"] },
-    "agents": { title: "Agents & automation", category: "apps", file: "Agents",
-        keywords: ["agents", "automation", "controller", "bots", "draft", "pi.dev", "harness", "permissions", "approvals", "knowledge", "prowl", "vault", "infisical", "composio", "connections", "activity", "chat"] },
     "add-ons": { title: "Desktop add-ons", category: "apps", file: "AddOns",
         keywords: ["add-ons", "addons", "desktop add-ons", "plugins", "extensions", "store", "ryostore", "bundles", "omarchy"] },
 
@@ -152,7 +150,7 @@ var aliases = {
     "recording": "screen-capture", "dictation": "voice-typing", "fastfetch": "terminal",
     "import": "backup-import", "addons": "add-ons", "appearance": "wallpaper-colours",
     "gamebar": "game-bar", "installed": "installed-apps", "uninstall": "installed-apps", "packages": "installed-apps",
-    "gpk": "installed-apps", "ryoku-apps": "installed-apps", "defaults": "default-apps", "at-login": "startup-apps",
+    "gpk": "installed-apps", "ryoku-apps": "installed-apps", "ryoni": "installed-apps", "agents": "installed-apps", "defaults": "default-apps", "at-login": "startup-apps",
     "desktop-add-ons": "add-ons", "at-sign-in": "startup-apps",
     "account": "ryoku-account", "ryoku-accounts": "ryoku-account", "creator": "ryoku-account", "ember": "ryoku-account"
 };
@@ -227,7 +225,6 @@ var kanji = {
     "wifi": "無線", "ethernet": "有線", "vpn": "隧道", "dns": "名前", "bluetooth": "近接", "phone": "電話",
     "installed-apps": "導入", "default-apps": "既定", "startup-apps": "始動", "terminal": "端末", "screen-capture": "録画",
     "voice-typing": "音声", "add-ons": "拡張",
-    "agents": "自動化",
     "users": "人々", "sign-in": "認証",
     "power": "電力", "graphics": "演算", "performance": "性能", "time-language": "言語",
     "backup-import": "取込", "about": "概要", "updates": "更新"
@@ -251,7 +248,6 @@ var glyphs = {
     "wifi": "wifi", "ethernet": "settings_ethernet", "vpn": "vpn_key", "dns": "dns", "bluetooth": "bluetooth", "phone": "smartphone",
     "installed-apps": "apps", "default-apps": "star", "startup-apps": "rocket_launch", "terminal": "terminal",
     "screen-capture": "screenshot_monitor", "voice-typing": "mic", "add-ons": "extension",
-    "agents": "smart_toy",
     "users": "group", "sign-in": "fingerprint",
     "power": "battery_charging_full", "graphics": "developer_board", "performance": "speed",
     "time-language": "language", "backup-import": "backup", "about": "info",

@@ -17,6 +17,7 @@ Column {
     readonly property bool shown: item.host.hidden.indexOf(item.app.desktopId) < 0
     // ryoku-host updates and removes through gpk's progress events, which an older gpk lacks
     readonly property bool gpkOld: item.host.store.gpkOld
+    readonly property bool installSwitch: item.app.id === "ryoni"
     readonly property bool writes: item.app.installed && (item.app.update || item.app.removable)
 
     width: parent ? parent.width : 0
@@ -40,7 +41,7 @@ Column {
             onClicked: item.host.store.changeRyoku(item.app.id, "update")
         }
         Plaque {
-            visible: item.app.installed && item.app.removable
+            visible: !item.installSwitch && item.app.installed && item.app.removable
             kind: "quiet"
             small: true
             glyph: "delete"
@@ -69,7 +70,7 @@ Column {
             onClicked: item.host.openStore("apps")
         }
         Plaque {
-            visible: !item.app.installed
+            visible: !item.installSwitch && !item.app.installed
             kind: "quiet"
             small: true
             glyph: "open_in_new"
@@ -77,8 +78,30 @@ Column {
             accessibleName: I18n.tr("Get %1 in RyoStore").arg(item.app.name)
             onClicked: item.host.openStore("ryoku-apps")
         }
+        Plaque {
+            visible: item.installSwitch && item.app.installed && !item.shown && item.host.canHide
+            kind: "quiet"
+            small: true
+            text: I18n.tr("Show in app search")
+            onClicked: item.host.setShown({ id: item.app.desktopId, name: item.app.name }, true)
+        }
         Toggle {
-            visible: item.app.installed && item.app.desktopId !== ""
+            visible: item.installSwitch
+            enabled: !item.host.store.job.running && (!item.app.installed || !item.gpkOld)
+            checked: item.app.installed
+            text: item.app.installed ? I18n.tr("Installed") : I18n.tr("Install")
+            Accessible.name: (item.app.installed ? I18n.tr("Remove %1") : I18n.tr("Install %1")).arg(item.app.name)
+            onToggled: {
+                // Only the refreshed package inventory confirms a change.
+                checked = Qt.binding(() => item.app.installed);
+                if (item.app.installed)
+                    item.host.askRyoku(item.app);
+                else
+                    item.host.store.changeRyoku(item.app.id, "install");
+            }
+        }
+        Toggle {
+            visible: !item.installSwitch && item.app.installed && item.app.desktopId !== ""
             checked: item.shown
             enabled: item.host.canHide
             Accessible.name: I18n.tr("Show %1 in app search").arg(item.app.name)
@@ -89,7 +112,8 @@ Column {
     JobLine {
         job: item.host.store.job
         target: item.target
-        doing: item.host.store.job.action === "update"
+        doing: item.host.store.job.action === "install" ? I18n.tr("Installing %1").arg(item.app.name)
+            : item.host.store.job.action === "update"
             ? I18n.tr("Updating %1").arg(item.app.name)
             : I18n.tr("Removing %1").arg(item.app.name)
     }

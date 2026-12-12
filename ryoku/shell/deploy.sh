@@ -1078,6 +1078,7 @@ compile_app() { # compile_app <dir/> <name>: builds into <dir>/build
 for appdir in "$here"/../apps/*/; do
   appname=${appdir%/}
   appname=${appname##*/}
+  [[ $appname != ryoni ]] || continue
   if [[ -f "${appdir}CMakeLists.txt" ]]; then
     compile_app "$appdir" "$appname"
   fi
@@ -1147,6 +1148,7 @@ piece_end
 # icon ride along. Drop in a new app dir and it ships.
 for appdir in "$here"/../apps/*/; do
   appname="$(basename "$appdir")"
+  [[ $appname != ryoni ]] || continue
   if [[ -d "${appdir}quickshell" ]]; then
     mkdir -p "$cfg/quickshell/$appname"
     cp -a "${appdir}quickshell/." "$cfg/quickshell/$appname/"

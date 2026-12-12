@@ -197,7 +197,7 @@ Hub flow because they change the machine.
 
 ### `ryoku apps list [--json]`
 
-Reports Ryoku's own apps: Ryotunes, Ryoport, Ryomanager and Ryostore. Each row
+Reports Ryoku's own apps: Ryotunes, Ryoport, Ryoni (pacman), Ryomanager and Ryostore. Each row
 carries the installed version, the newest one this box can take, whether that
 is an update, the installed size, whether the app may be removed on its own,
 its lane and its channel. It never changes the system. `--json` prints
@@ -206,7 +206,7 @@ its lane and its channel. It never changes the system. `--json` prints
 `removable`, `builtin`, `desktop_id`, `lane` and `channel`; empty values are
 left out.
 
-`lane` is `apprelease` for Ryotunes and Ryoport on Arch and CachyOS, which
+`lane` is `apprelease` for Ryotunes, Ryoport and Ryoni on Arch and CachyOS, which
 install the verified package from the app's GitHub release, and `repo` for
 everything Ryoku's own repository serves (every app on Fedora and Void).
 `channel` is `prerelease` only for Ryotunes on a box that tracks the
@@ -381,7 +381,7 @@ themselves so the kept authentication belongs to their process:
   on, its compositor variants, gpk, polkit or the package manager is refused
   with exit 3.
 - `apps ryoku <install|update|remove> <app-id>` does the same for one app of
-  the catalogue `ryoku apps list` reports. Ryotunes and Ryoport install and
+  the catalogue `ryoku apps list` reports. Ryotunes, Ryoport and Ryoni install and
   update through the verified GitHub release lane on Arch and CachyOS; every
   other case is a gpk install, upgrade or remove. Ryostore is refused (exit 3).
   The release line is read from the calling account (`PKEXEC_UID`).

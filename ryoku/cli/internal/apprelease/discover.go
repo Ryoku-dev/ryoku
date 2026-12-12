@@ -59,6 +59,10 @@ const (
 
 func validTag(app App, tag string) bool {
 	switch {
+	case app.Name == Ryoni.Name:
+		// The previous app's vX.Y.Z tags remain downloadable.
+		version, ok := strings.CutPrefix(tag, "ryoni-")
+		return ok && tagRe.MatchString(version)
 	case app.Name == Ryoport.Name:
 		return ryoportTagRe.MatchString(tag)
 	case app.Prerelease():
@@ -71,9 +75,8 @@ func validPkgrel(app App, pkgrel string) bool {
 	return pkgRelRe.MatchString(pkgrel) && (app.Name != Ryoport.Name || pkgrel == "1")
 }
 
-// pkgVer is the pacman pkgver a validated vX.Y.Z tag stands for (the tag with its
-// leading "v" dropped). Callers must have matched tagRe first.
-func pkgVer(tag string) string { return strings.TrimPrefix(tag, "v") }
+// pkgVer strips the release prefix after validTag has checked the app's tag.
+func pkgVer(tag string) string { return strings.TrimPrefix(strings.TrimPrefix(tag, "ryoni-"), "v") }
 
 func pkgAssetName(app App, pkgver, pkgrel string) string {
 	return app.Name + "-" + pkgver + "-" + pkgrel + "-" + wantArch + ".pkg.tar.zst"

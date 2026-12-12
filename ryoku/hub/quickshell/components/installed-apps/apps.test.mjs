@@ -185,3 +185,17 @@ test("a gpk older than 0.7.0 is told apart, and its search output never reads as
         data: [{ name: "apps", version: "0.2.2", source: "cargo" }] })), /old gpk/);
     assert.equal(A.parseApps(JSON.stringify({ data: [] })).length, 0, "no apps at all is still a list");
 });
+
+test("Ryoni is managed once through the package helper and its launcher id matches search", () => {
+    const [app] = A.parseRyoku(JSON.stringify({schema: 1, apps: [{
+        id: "ryoni", desktop_id: "ryoku-ryoni.desktop", installed: true, removable: true,
+        latest: "0.1.1-1", version: "0.1.0-1", update: true
+    }]}));
+    assert.equal(app.desktopId, "ryoku-ryoni");
+    assert.equal(app.update, true);
+    assert.equal(app.removable, true);
+    assert.equal(A.withoutRyoku([{id: "ryoku-ryoni"}], [app]).length, 0);
+    for (const action of ["install", "update", "remove"])
+        assert.deepEqual(plain(A.ryokuCommand(action, app.id)),
+            ["pkexec", "ryoku-host", "apps", "--stdin-cancel", "ryoku", action, "ryoni"]);
+});

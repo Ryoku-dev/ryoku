@@ -174,7 +174,7 @@ Item {
                 ? I18n.tr("%1 is removed from this computer, and %2 is free again.").arg(app.name).arg(root.size(app.bytes))
                 : I18n.tr("%1 is removed from this computer.").arg(app.name))
                 + " " + I18n.tr("Settings asks for an administrator's password the first time.")
-                + " " + I18n.tr("You can get it again from RyoStore."),
+                + " " + (app.id === "ryoni" ? I18n.tr("Your workspace and settings stay on this computer.") : I18n.tr("You can get it again from RyoStore.")),
             actionText: I18n.tr("Remove")
         }, () => root.store.changeRyoku(app.id, "remove"));
     }

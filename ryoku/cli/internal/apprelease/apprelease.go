@@ -33,6 +33,9 @@ var (
 		Name: "ryotunes", DisplayName: "Ryotunes", Repo: "ryoku-dev/ryotunes",
 		Epoch: "1", Binary: "/usr/bin/ryotunes",
 	}
+	Ryoni = App{
+		Name: "ryoni", DisplayName: "Ryoni", Repo: "ryoku-dev/ryoni", Binary: "/usr/bin/ryoni",
+	}
 	Ryoport = App{
 		Name: "ryoport", DisplayName: "Ryoport", Repo: "ryoku-dev/ryoport",
 		Binary: "/usr/bin/ryoport", LegacyOwner: "ryoku-desktop",
@@ -77,6 +80,10 @@ func (a App) validate() error {
 	case a.Name == "ryotunes" && a.DisplayName == "Ryotunes" &&
 		a.Repo == "ryoku-dev/ryotunes" && a.Epoch == "1" && a.Binary == "/usr/bin/ryotunes" &&
 		a.LegacyOwner == "" && (a.Line == "" || a.Line == HyperionLine):
+		return nil
+	case a.Name == "ryoni" && a.DisplayName == "Ryoni" &&
+		a.Repo == "ryoku-dev/ryoni" && a.Epoch == "" && a.Binary == "/usr/bin/ryoni" &&
+		a.LegacyOwner == "" && a.Line == "":
 		return nil
 	case a.Name == "ryoport" && a.DisplayName == "Ryoport" &&
 		a.Repo == "ryoku-dev/ryoport" && a.Epoch == "" && a.Binary == "/usr/bin/ryoport" &&

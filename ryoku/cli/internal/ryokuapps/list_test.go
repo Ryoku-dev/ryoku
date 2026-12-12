@@ -72,7 +72,7 @@ func TestListOnPacmanHyperion(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if report.Schema != 1 || len(report.Apps) != 4 {
+	if report.Schema != 1 || len(report.Apps) != 5 {
 		t.Fatalf("report = %+v", report)
 	}
 	tunes := rowByID(t, report, "ryotunes")
@@ -86,6 +86,10 @@ func TestListOnPacmanHyperion(t *testing.T) {
 	if port.Installed || port.Latest != "" || port.Lane != LaneAppRelease || port.Channel != "stable" || port.Update {
 		t.Fatalf("ryoport = %+v", port)
 	}
+	ryoni := rowByID(t, report, "ryoni")
+	if ryoni.Installed || !ryoni.Removable || ryoni.Lane != LaneAppRelease || ryoni.Channel != "stable" || ryoni.DesktopID != "ryoku-ryoni.desktop" {
+		t.Fatalf("ryoni = %+v", ryoni)
+	}
 	manager := rowByID(t, report, "ryomanager")
 	if manager.Lane != LaneRepo || manager.Latest != "0.2.0-1" || !manager.Update || manager.SizeBytes != 9<<20 {
 		t.Fatalf("ryomanager = %+v", manager)
@@ -94,7 +98,7 @@ func TestListOnPacmanHyperion(t *testing.T) {
 	if !store.Builtin || store.Removable || !store.Installed || store.Update || store.SizeBytes != 0 || store.Version != "1.1.0-1" {
 		t.Fatalf("ryostore = %+v", store)
 	}
-	if strings.Join(asked, ",") != "ryotunes@hyperion,ryoport@" {
+	if strings.Join(asked, ",") != "ryotunes@hyperion,ryoport@,ryoni@" {
 		t.Fatalf("release lookups = %v", asked)
 	}
 }
@@ -163,7 +167,7 @@ func TestCatalogue(t *testing.T) {
 			t.Errorf("built-in %s does not ship in %s", app.ID, desktopRoot)
 		}
 	}
-	for _, id := range []string{"ryotunes", "ryoport", "ryomanager", "ryostore"} {
+	for _, id := range []string{"ryotunes", "ryoport", "ryoni", "ryomanager", "ryostore"} {
 		if _, ok := Lookup(id); !ok {
 			t.Errorf("%s missing", id)
 		}
