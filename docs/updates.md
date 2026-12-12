@@ -502,6 +502,20 @@ answers the same diff read-only, so two machines can be compared line by line.
 releases. On Arch and CachyOS, **Installed apps → Ryoku apps** manages the
 package. Upgrading the desktop leaves installation of the assistant up to you.
 
+### Upgrading from Oni on Hyperion
+
+Run `ryoku doctor --check` to preview the cleanup. During `ryoku update`, the
+new doctor moves the old checkout's verified programs, desktop entry and icon
+into `$XDG_DATA_HOME/ryoku/retired/oni-*` (normally under `~/.local/share`).
+For the earlier per-user Oni bundle it checks the installation receipt and
+uses that release's uninstaller without purging data. If the old app is open,
+close it and run `ryoku doctor` again.
+
+Doctor uses Oni's receipts to restore unchanged provider and hook settings in
+the default client folders. It leaves edited settings in place for review.
+Chat history, credentials and the current Ryoni installation stay in place.
+Installing the new app remains a separate choice in Hub.
+
 ## More than one compositor
 
 A box can have every compositor installed and switch between them. Update, doctor

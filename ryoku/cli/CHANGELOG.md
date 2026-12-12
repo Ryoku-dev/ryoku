@@ -1,6 +1,10 @@
 # Ryoku CLI Changelog
 
 ## Unreleased
+- **Hyperion upgrades retire the old Oni-based Ryoni.** `ryoku doctor --check`
+  previews the cleanup. Verified checkout files move to a private archive.
+  The previous standalone installer removes its own service and launcher.
+  The current Ryoni release and personal data stay in place.
 - **The desktop no longer installs or repairs Oni integrations.** Ryoni's
   independent installer owns its harness and helper setup; the desktop keeps
   only its browser palette integration.
