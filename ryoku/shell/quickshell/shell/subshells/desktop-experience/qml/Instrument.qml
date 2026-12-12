@@ -1,6 +1,9 @@
 pragma ComponentBehavior: Bound
 import QtQuick
 import shell.services
+import Ryoku.Ui.Singletons
+import Ryoku.Ui
+import "../../../services/lib/weather.js" as Wx
 import "Faces.js" as Faces
 
 Canvas {
@@ -18,7 +21,21 @@ Canvas {
     readonly property var events: family === "Calendar" && variant >= 2 && variant <= 5 ? Events.events.filter(e => (e.endDate || e.date) >= day).sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time)).slice(0, 3) : []
     readonly property var reading: family === "System" ? [Sysinfo.cpu, Sysinfo.mem, Network.downBps, Sysinfo.hasTemp ? Sysinfo.tempC : null, Sysinfo.monitor.storageUsedGiB][Math.floor(variant / 2)] : null
     readonly property var history: family === "System" && variant % 2 === 1 && variant < 8 ? Samples.series[Math.floor(variant / 2)] : []
-    readonly property var weather: family === "Weather" ? Weather.frame : null
+    readonly property string city:family==="Weather"?(options.city||""):""
+    property var local:null
+    readonly property var weather: family==="Weather"?(city?local:Weather.frame):null
+    function refresh(){
+        if(!city){Weather.retry();return}
+        const query=city
+        if(tile.preview||!visible)return
+        Bus.call("weather.city",{city:query},(ok,data)=>{
+            if(root&&root.city===query)root.local=ok?data:null
+        })
+    }
+    onCityChanged:{local=null;requested.restart()}
+    Timer {id:requested;interval:220;onTriggered:if(root.city)root.refresh()}
+    Timer {interval:905000;repeat:true;running:!!root.city&&!root.tile.preview&&root.visible;onTriggered:root.refresh()}
+    onVisibleChanged:if(visible&&city)requested.restart()
     property int frame: 0
     Timer {
         interval: 440
@@ -95,13 +112,19 @@ Canvas {
         }
     }
     function conditions(c, p, w, h, i) {
-        const temp = v => Math.round(options.fahrenheit ? v * 1.8 + 32 : v) + "°";
-        const sky = Weather.isDay ? "☀" : "☾";
-        if (!Weather.hasData || !Weather.current) {
-            p.text(i < 4 ? "–" : "Weather unavailable", w / 2, h / 2, Math.min(h * .25, w * .082));
-            return;
+        const now=weather?.current
+        if(!weather?.hasData||!now){
+            const word=i<4?["Temp","Sky","Humidity","Wind"][i]:(city||"Weather")
+            p.text(word,w/2,h*.34,Math.min(h*.2,w*.17))
+            p.text(i<4?"–":"Unavailable",w/2,h*.66,Math.min(h*.22,w*.15))
+            return
         }
-        const main = temp(Weather.tempNow), wind = Weather.wind + " km/h", humid = Weather.humidity + "%";
+        const imperial=now.temperature?.endsWith("F")
+        const temp=v=>Math.round(!!options.fahrenheit===imperial?v:imperial?(v-32)/1.8:v*1.8+32)+"°"
+        const sky=({"sun":now.isDay?"☀":"☾","cloud":"☁","rain":"☂","snow":"❄","storm":"ϟ","fog":"≋"})[Wx.glyphFor(now.code)]
+        const main=Number.isFinite(now.tempC)?Math.round(options.fahrenheit?now.tempC*1.8+32:now.tempC)+"°":temp(now.temp)
+        const kmh=now.windValue*(imperial?1.609344:1)
+        const wind=options.fahrenheit?Math.round(kmh*.621371)+" mph":Math.round(kmh)+" km/h",humid=now.humidity+"%"
         if (i < 4) {
             p.text([main, sky, humid, wind][i], w / 2, h * (i >= 2 ? .63 : .5), Math.min(h * .43, w * [.36, .53, .26, .19][i]));
             if (i >= 2)
@@ -109,20 +132,22 @@ Canvas {
         } else if (i === 4)
             p.text(sky + " " + main, w / 2, h / 2, h * .46);
         else if (i === 14) {
-            p.text(main + "  " + Weather.city, 9, h * .32, h * .25, ink, "left");
-            p.text(Weather.condition + " · " + temp(Weather.feels), 9, h * .7, h * .19, ink, "left");
+            p.text(main + "  " + weather.city, 9, h * .32, h * .25, ink, "left");
+            p.text(Wx.labelFor(now.code) + " · " + temp(now.feels), 9, h * .7, h * .19, ink, "left");
         } else {
             if (i === 11 || i === 12) {
                 const progress = Math.max(0, Math.min(1, (date.getHours() - 6) / 12));
                 p.dot(w * .5, h * 2.1, h * 1.5, "#582e27");
                 p.dot(w * (.1 + progress * .8), h * (.84 - .33 * Math.sin(progress * Math.PI)), h * .115, "#ffc362");
             }
-            p.text(Weather.city, 9, h * .2, h * .16, ink, "left");
+            p.text(weather.city, 9, h * .2, h * .16, ink, "left");
             p.text(main, 9, h * .56, h * .4, ink, "left");
-            if (i === 5 || i === 10 || i === 13)
-                p.text(sky, w * .78, h * .53, h * .43);
+            if(i===5||i===10||i===13){
+                p.text(sky,w*.78,h*.53,h*.43)
+                p.text("↑"+temp(now.hi)+"  ↓"+temp(now.lo),9,h*.86,h*.145,ink,"left")
+            }
             if (i === 6 || i === 8 || i === 9) {
-                const arr = i === 9 ? Weather.daily.slice(0, 3).map(d => [d.day, d.high]) : [["Feels", temp(Weather.feels)], ["Humidity", humid], ["Wind", wind]];
+                const arr = i === 9 ? [["Rise",now.sunrise],["Set",now.sunset],["Rain",now.precipProb+"%"]] : [["Feels", temp(now.feels)], ["Humidity", humid], ["Wind", wind]];
                 arr.forEach((v, j) => {
                     const x = w * (.4 + j * (i === 8 ? .16 : .225));
                     p.text(v[0], x, h * .32, h * .14);
@@ -132,7 +157,7 @@ Canvas {
                     p.dot(w * .9, h * .5, h * .39, "#ffae43");
             }
             if (i === 7)
-                Weather.hourly.slice(0, 3).forEach((d, j) => {
+                weather.hourly.slice(0, 3).forEach((d, j) => {
                     p.text(d.time, w * (.4 + j * .22), h * .31, h * .16);
                     p.text(temp(d.temp), w * (.4 + j * .22), h * .65, h * .23);
                 });

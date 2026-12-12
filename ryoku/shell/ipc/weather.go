@@ -605,6 +605,8 @@ func (d *daemon) startWeather() {
 	s.sunChanged = d.kickSunMode
 	s.publishFrame(wxFrame{Status: "loading", Hourly: []wxHour{}, Daily: []wxDay{}})
 	s.topic.onDemand(s.setActive)
+	d.registerCall("weather.city", cityForecast(s))
+	d.setCallLane("weather.city", "city")
 
 	d.registerCall("weather.configure", func(raw json.RawMessage) (any, error) {
 		var a struct {

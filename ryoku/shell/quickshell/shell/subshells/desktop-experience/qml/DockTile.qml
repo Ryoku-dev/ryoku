@@ -73,7 +73,7 @@ ClippingRectangle {
                 gradient: Gradient {
                     GradientStop {
                         position: 0
-                        color: Weather.isDay ? "#508aca" : "#242943"
+                        color: gauge.weather?.current?.isDay ? "#508aca" : "#242943"
                     }
                     GradientStop {
                         position: 1
@@ -82,6 +82,7 @@ ClippingRectangle {
                 }
             }
             Instrument {
+                id:gauge
                 anchors.fill: parent
                 tile: parent.tileRoot
             }
@@ -89,7 +90,7 @@ ClippingRectangle {
             TapHandler {
                 onTapped: {
                     if (tile.family === "Weather")
-                        Weather.retry();
+                        gauge.refresh();
                     else
                         tile.edit();
                 }
@@ -111,7 +112,7 @@ ClippingRectangle {
     Component {
         id: extras
         Loader {
-            sourceComponent: ["Files", "Trash", "App Folder"].includes(tile.instance.key) ? classic : other
+            sourceComponent: tile.instance.key==="App Folder" ? classic : other
             Component {
                 id: other
                 Item {
@@ -133,13 +134,23 @@ ClippingRectangle {
                             presentation: "dock"
                         }
                     }
+                    Image {
+                        id:folderIcon
+                        anchors.centerIn:parent
+                        width:Math.min(parent.width,parent.height)*.78
+                        height:width
+                        property string icon:({"Downloads":"folder-download","Folder":"folder","Files":"system-file-manager","Trash":"user-trash"})[tile.instance.key]||""
+                        source:icon?Quickshell.iconPath(icon,true):""
+                        sourceSize:Qt.size(128,128);fillMode:Image.PreserveAspectFit
+                    }
                     LabelText {
+                        visible:folderIcon.status!==Image.Ready
                         anchors.centerIn: parent
                         width: parent.width
                         horizontalAlignment: Text.AlignHCenter
                         font.pixelSize: parent.height * .48
                         text: ({
-                                "Downloads": "↓",
+                                "Downloads": "↓", "Files":"▥","Trash":"⌫",
                                 "Folder": "▣",
                                 "Workflow": "▷",
                                 "Launcher": "⠿",
@@ -148,9 +159,10 @@ ClippingRectangle {
                         color: tile.ink
                     }
                     TapHandler {
-                        enabled: ["Downloads", "Folder", "Workflow"].includes(tile.instance.key)
+                        enabled: ["Downloads", "Folder", "Workflow","Files","Trash"].includes(tile.instance.key)
                         onTapped: {
-                            const path = tile.instance.key === "Downloads" ? Quickshell.env("HOME") + "/Downloads" : tile.options.path;
+                            if(tile.instance.key==="Trash"){Quickshell.execDetached(["gio","open","trash:///"]);return}
+                            const path = tile.instance.key==="Files"?Quickshell.env("HOME"):tile.instance.key === "Downloads" ? Quickshell.env("HOME") + "/Downloads" : tile.options.path;
                             if (tile.instance.key === "Workflow")
                                 Preferences.launchGroup(tile.layout, tile.output);
                             else if (path?.startsWith("/"))
@@ -251,13 +263,16 @@ ClippingRectangle {
         id: tools
         Row {
             Repeater {
-                model: ["Vol −", "Mute", "Vol +", "Mic", "Music", "Widgets"]
+                model: ["−", "◖", "+", "Mic", "♫", "⊞"]
                 delegate: Chip {
                     required property int index
                     required property string modelData
                     width: tile.width / 6
                     height: tile.height
                     text: modelData
+                    padding:0
+                    ToolTip.visible:hovered
+                    ToolTip.text:["Quieter","Toggle mute","Louder","Toggle microphone","Player","Widgets"][index]
                     property var device: index === 3 ? Audio.source?.audio : Audio.sink?.audio
                     enabled: index >= 4 || !!device
                     onClicked: {
