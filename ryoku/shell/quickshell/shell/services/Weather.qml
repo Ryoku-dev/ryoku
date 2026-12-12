@@ -57,7 +57,8 @@ Singleton {
         }
     }
 
-    // The error-state Retry button re-kicks the daemon's poll.
+    // The error-state Retry button re-kicks the daemon's poll; with no city set
+    // it also re-detects the place.
     function retry() { root.send("weather.retry", {}); }
 
     // Switch the temperature unit from the surface. The persisted weatherUnit is

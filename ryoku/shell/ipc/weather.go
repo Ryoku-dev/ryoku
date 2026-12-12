@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"log"
 	"math"
 	"net/http"
 	"net/url"
@@ -33,6 +34,9 @@ import (
 // null island (Coordinates 0,0). Ryoku instead falls back to a keyless IP lookup
 // when no location is configured, so a fresh profile shows local weather rather
 // than the Gulf of Guinea. An explicit location always wins over the fallback.
+// That lookup is not a one-off: a physical network change or a resume drops the
+// automatic place so the readout follows the machine. An explicit city or
+// coordinate is never re-detected.
 
 const (
 	wxForecastURL  = "https://api.open-meteo.com/v1/forecast"
@@ -50,6 +54,7 @@ const (
 
 	wxPollInterval    = 15 * time.Minute
 	wxRecoverInterval = 30 * time.Second
+	wxPlaceGraceKM    = 25.0
 	wxMaxRetries      = 3
 	wxRetryBase       = 5 * time.Second
 	wxRateWait        = 60 * time.Second
@@ -546,9 +551,14 @@ type wxState struct {
 	mu  sync.Mutex
 	cfg wxConfig
 	loc *wxLocation // last resolved place, reused while the query is unchanged
+	// relocate asks the next fetch to resolve the automatic place again. A
+	// physical network change or a resume sets it; an explicit location never
+	// does.
+	relocate bool
 
-	wake chan struct{}
-	quit chan struct{}
+	wake  chan struct{}
+	quit  chan struct{}
+	fetch func() bool
 }
 
 // hasSubscribers reports whether any client is subscribed to the topic, so a
@@ -571,6 +581,8 @@ func (d *daemon) startWeather() {
 		wake:       make(chan struct{}, 1),
 		quit:       d.quit,
 	}
+	s.fetch = s.fetchOnce
+	d.weather = s
 	s.publishFrame(wxFrame{Status: "loading", Hourly: []wxHour{}, Daily: []wxDay{}})
 
 	d.registerCall("weather.configure", func(raw json.RawMessage) (any, error) {
@@ -602,7 +614,7 @@ func (d *daemon) startWeather() {
 	})
 
 	d.registerCall("weather.retry", func(json.RawMessage) (any, error) {
-		s.signalWake()
+		s.requestRelocate()
 		return map[string]any{"ok": true}, nil
 	})
 
@@ -632,6 +644,42 @@ func (s *wxState) signalWake() {
 	}
 }
 
+// requestRelocate asks the next fetch to resolve the automatic place again and
+// wakes the poller. A manual Refresh after a move or a resume reaches here too.
+// An explicit city or coordinate keeps its place; the wake still refreshes data.
+func (s *wxState) requestRelocate() {
+	s.mu.Lock()
+	if s.autoLocation() {
+		s.relocate = true
+	}
+	s.mu.Unlock()
+	s.signalWake()
+}
+
+// autoLocation reports whether no explicit place is configured. The caller must
+// hold s.mu.
+func (s *wxState) autoLocation() bool {
+	return s.cfg.query == "" && s.cfg.lat == 0 && s.cfg.lon == 0
+}
+
+// weatherNetworkChanged re-detects the automatic place after the physical
+// network changed. Tunnel-only changes keep the same key and never reach here.
+func (d *daemon) weatherNetworkChanged(string) {
+	if d.weather != nil {
+		d.weather.requestRelocate()
+	}
+}
+
+// resumeRefresh runs the post-suspend work: the sun-mode edge and a weather
+// refresh. Go timers use CLOCK_MONOTONIC, so a suspended machine can otherwise
+// wait up to a full poll interval before its next fetch.
+func (d *daemon) resumeRefresh() {
+	d.kickSunMode()
+	if d.weather != nil {
+		d.weather.requestRelocate()
+	}
+}
+
 // run is the poll loop. It fetches immediately, then on the 15-minute poll
 // (skipped when nothing is subscribed) and whenever configure/retry wake it. A
 // fetch that does not land a loaded frame - the common case is the daemon
@@ -657,20 +705,20 @@ func (s *wxState) run() {
 			heal.Stop()
 		}
 	}
-	arm(s.fetchOnce())
+	arm(s.fetch())
 	for {
 		select {
 		case <-s.quit:
 			return
 		case <-s.wake:
-			arm(s.fetchOnce())
+			arm(s.fetch())
 		case <-poll.C:
 			if !s.topic.hasSubscribers() {
 				continue
 			}
-			arm(s.fetchOnce())
+			arm(s.fetch())
 		case <-heal.C:
-			arm(s.fetchOnce())
+			arm(s.fetch())
 		}
 	}
 }
@@ -682,20 +730,49 @@ func (s *wxState) fetchOnce() bool {
 	s.mu.Lock()
 	cfg := s.cfg
 	loc := s.loc
+	relocate := s.relocate
+	s.relocate = false
 	s.mu.Unlock()
 
 	unit := resolveUnit(cfg.unit)
 
-	if loc == nil {
+	if loc == nil || relocate {
+		prev := loc
 		resolved, kind, err := s.resolveLocation(cfg)
-		if err != nil {
+
+		s.mu.Lock()
+		if s.cfg.query != cfg.query || s.cfg.lat != cfg.lat || s.cfg.lon != cfg.lon {
+			// A configure landed while the lookup ran. Its wake resolves the
+			// new city or coordinates; writing this place back would make the
+			// next fetch skip that resolve.
+			s.mu.Unlock()
+			return false
+		}
+		if err != nil && prev == nil {
+			s.mu.Unlock()
 			s.publishError(kind)
 			return false
 		}
-		loc = resolved
-		s.mu.Lock()
+		adopted := false
+		switch {
+		case err != nil:
+			// A re-check that cannot reach the provider keeps the place it
+			// already has and stays pending, so the next poll tries the lookup
+			// again. A network change often lands before DNS and TLS are
+			// usable.
+			loc = prev
+			s.relocate = true
+		case prev != nil && samePlace(prev, resolved):
+			loc = prev
+		default:
+			loc = resolved
+			adopted = prev != nil
+		}
 		s.loc = loc
 		s.mu.Unlock()
+		if adopted && cfg.query == "" && cfg.lat == 0 && cfg.lon == 0 {
+			log.Printf("ryoku-shell: weather location auto -> %s", loc.locationLine())
+		}
 	}
 
 	for attempt := 1; attempt <= wxMaxRetries; attempt++ {
@@ -747,6 +824,31 @@ func (s *wxState) resolveLocation(cfg wxConfig) (*wxLocation, string, error) {
 		return &wxLocation{lat: cfg.lat, lon: cfg.lon}, "", nil
 	}
 	return s.ipLocate()
+}
+
+// samePlace reports whether a re-check found the place the frame already uses.
+// A different city or country is a move. The same label still has to fall
+// within the grace radius, so a same-named town in another region is adopted
+// while provider jitter is not.
+func samePlace(a, b *wxLocation) bool {
+	if a == nil || b == nil {
+		return false
+	}
+	if a.city != "" && b.city != "" && (a.city != b.city || a.country != b.country) {
+		return false
+	}
+	return wxDistanceKM(a.lat, a.lon, b.lat, b.lon) <= wxPlaceGraceKM
+}
+
+// wxDistanceKM is the great-circle distance between two points in kilometres.
+func wxDistanceKM(lat1, lon1, lat2, lon2 float64) float64 {
+	const earthKM = 6371.0
+	rad := math.Pi / 180
+	dLat := (lat2 - lat1) * rad
+	dLon := (lon2 - lon1) * rad
+	a := math.Sin(dLat/2)*math.Sin(dLat/2) +
+		math.Cos(lat1*rad)*math.Cos(lat2*rad)*math.Sin(dLon/2)*math.Sin(dLon/2)
+	return 2 * earthKM * math.Asin(math.Sqrt(a))
 }
 
 func (s *wxState) geocode(name string) (*wxLocation, string, error) {

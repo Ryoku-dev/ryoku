@@ -41,6 +41,7 @@ const (
 	nmActiveIface   = "org.freedesktop.NetworkManager.Connection.Active"
 	nmSettConnIface = "org.freedesktop.NetworkManager.Settings.Connection"
 	nmIp4Iface      = "org.freedesktop.NetworkManager.IP4Config"
+	nmIp6Iface      = "org.freedesktop.NetworkManager.IP6Config"
 	nmPropsIface    = "org.freedesktop.DBus.Properties"
 )
 
@@ -66,6 +67,12 @@ type networkState struct {
 
 	cacheMu sync.Mutex
 	cache   *networkSnapshot
+	// identity is the physical link last published. onIdentityChange fires when
+	// it changes so the automatic weather place can be re-detected; a tunnel
+	// coming up or down leaves it alone.
+	identity         string
+	identitySeen     bool
+	onIdentityChange func(string)
 
 	ip ipEdits // IPv4 changes waiting for confirmation (network_ip.go)
 }
@@ -132,7 +139,7 @@ func (d *daemon) startNetwork() {
 		log.Printf("ryoku-shell: network disabled: %v", err)
 		return
 	}
-	n := &networkState{conn: conn, topic: d.registerTopic("network")}
+	n := &networkState{conn: conn, topic: d.registerTopic("network"), onIdentityChange: d.weatherNetworkChanged}
 
 	// One namespace match covers the whole NetworkManager object tree: device
 	// state, access-point add/remove, active-connection and settings changes
@@ -379,13 +386,26 @@ func (n *networkState) publish() {
 	}
 	n.cacheMu.Lock()
 	snapshot := n.snapshotState()
+	identity := n.physicalIdentity()
+	prev := n.identity
+	seen := n.identitySeen
+	n.identity = identity
+	n.identitySeen = true
 	frame, err := json.Marshal(snapshot.frame)
 	if err == nil {
 		n.cache = snapshot
 	}
 	n.cacheMu.Unlock()
-	if err == nil {
-		n.topic.publish(frame)
+	if err != nil {
+		return
+	}
+	n.topic.publish(frame)
+	// The first publish only records the baseline, so a daemon that starts with
+	// the network already up does not fire a redundant re-detect on top of the
+	// weather poller's own first fetch. A later empty-to-key transition (login
+	// before Wi-Fi, or a reconnect) does fire.
+	if seen && identity != "" && identity != prev && n.onIdentityChange != nil {
+		n.onIdentityChange(identity)
 	}
 }
 
@@ -556,6 +576,67 @@ func (n *networkState) primaryConnection() networkConnection {
 		})
 	}
 	return summarizePrimaryConnection(connectivity, devices)
+}
+
+// physicalIdentity names the link the machine is on: device kind, the Wi-Fi
+// SSID or wired interface, and the default gateway. A tunnel that changes only
+// the default route leaves it alone, so the automatic weather place follows the
+// physical network rather than a VPN exit.
+func (n *networkState) physicalIdentity() string {
+	if n.uintProp(n.obj(nmPath), nmIface+".Connectivity") != nmConnectivityFull {
+		return ""
+	}
+	primary := n.pathProp(n.obj(nmPath), nmIface+".PrimaryConnection")
+	if primary == "" || primary == "/" {
+		return ""
+	}
+	for _, path := range n.pathSliceProp(n.obj(primary), nmActiveIface+".Devices") {
+		device := n.obj(path)
+		if n.uintProp(device, nmDeviceIface+".State") != 100 {
+			continue
+		}
+		kind := "ethernet"
+		link := n.stringProp(device, nmDeviceIface+".Interface")
+		if n.uintProp(device, nmDeviceIface+".DeviceType") == nmDeviceWifi {
+			kind = "wifi"
+			if ap := n.pathProp(device, nmWirelessIface+".ActiveAccessPoint"); ap != "" && ap != "/" {
+				if v, err := n.obj(ap).GetProperty(nmApIface + ".Ssid"); err == nil {
+					if b, ok := v.Value().([]byte); ok {
+						link = decodeSsid(b)
+					}
+				}
+			}
+		}
+		return physicalIdentityKey(kind, link, n.gateway(device))
+	}
+	return ""
+}
+
+// gateway reads the default gateway from the device's IPv4 or IPv6 config.
+func (n *networkState) gateway(device dbus.BusObject) string {
+	for _, iface := range []string{nmIp4Iface, nmIp6Iface} {
+		prop := nmDeviceIface + ".Ip4Config"
+		if iface == nmIp6Iface {
+			prop = nmDeviceIface + ".Ip6Config"
+		}
+		config := n.pathProp(device, prop)
+		if config == "" || config == "/" {
+			continue
+		}
+		if gw := n.stringProp(n.obj(config), iface+".Gateway"); gw != "" {
+			return gw
+		}
+	}
+	return ""
+}
+
+// physicalIdentityKey is the comparable form of a physical link. An empty kind,
+// or a link with neither a name nor a gateway, cannot identify a network.
+func physicalIdentityKey(kind, link, gateway string) string {
+	if kind == "" || (link == "" && gateway == "") {
+		return ""
+	}
+	return kind + "|" + link + "|" + gateway
 }
 
 // apPaths lists the access points the wifi device currently sees, in service

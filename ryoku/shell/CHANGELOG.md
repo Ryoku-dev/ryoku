@@ -1,6 +1,12 @@
 # Changelog: ryoku/shell/
 
 ## Unreleased
+- **The automatic weather location follows the machine again.** With no city
+  set, the daemon resolved a place from the public IP once and kept it for its
+  whole lifetime, so a physical network change or a resume after travel left
+  the old place on screen. A physical network change and a resume now ask for a
+  fresh lookup, and Refresh re-detects too; an explicit city or coordinate is
+  never re-detected. The 15 minute forecast poll is unchanged.
 - **`ryoku update` on niri no longer prints a config reload error (#978).**
   The deploy's power cutover drops the compositor's "does not support
   config.reload" notice, which it already treats as success, and still shows
