@@ -1,5 +1,7 @@
 # Desktop experience development handoff
 
+New contributors should start with the [contributor guide](desktop-experience-contributing.md). The latest regression checkpoint is at the end of this history.
+
 For the current state, see [Native fidelity checkpoint](#native-fidelity-checkpoint-12-december-2026). Earlier entries describe earlier builds.
 
 

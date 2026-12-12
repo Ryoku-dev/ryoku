@@ -1,5 +1,7 @@
 # Desktop experience (experimental)
 
+Contributor setup and current priorities: [Desktop experience contributor guide](../../../../../../docs/desktop-experience-contributing.md).
+
 This temporary id is available on the development branch. The package contains a per-output frame and an independent launcher. Nothing selects it at installation.
 
 Open Settings → Desktop → Subshells and choose Desktop experience. The shell command is `ryoku-shell shells apply desktop-experience`. The bar settings action opens shared defaults and preset management. Hover over the island and use its settings button for per-display controls. The standard Ryoku launcher binding opens the grid. Hover over the island to expand it. Moving the pointer outside closes the expanded view, leaving the compact island. The search icon opens the selected launcher.

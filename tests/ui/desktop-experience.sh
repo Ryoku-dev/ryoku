@@ -13,7 +13,7 @@ export DBUS_SESSION_BUS_ADDRESS="unix:path=$tmp/no-bus"
 mkdir -m 700 "$XDG_RUNTIME_DIR" "$XDG_CONFIG_HOME" "$XDG_CONFIG_HOME/ryoku"
 
 item="$RYOSTORE_SHIPPED_ROOT/subshells/desktop-experience"
-for f in item.toml preview.webp qml/{Launcher,Preview,Scene,Shelf,Preferences}.qml qml/{folds,lens}.frag.qsb; do
+for f in item.toml preview.webp qml/{Launcher,Preview,Scene,Shelf,Preferences}.qml qml/{folds,lens,dockglass,liquidglass,beats}.frag.qsb; do
     test -s "$item/$f"
 done
 
