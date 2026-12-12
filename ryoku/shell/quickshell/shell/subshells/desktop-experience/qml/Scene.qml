@@ -104,6 +104,26 @@ Item {
             }
         }
     }
+    readonly property string page: overlay
+    readonly property var editing: null
+    function update(changes) {
+        const next = profile.layouts.slice();
+        next[profile.index] = Object.assign({}, layout, changes);
+        Preferences.setScreen(output, {
+            index: profile.index,
+            layouts: next
+        });
+    }
+    readonly property var profile: Preferences.screen(output)
+    readonly property var layout: profile.layouts[profile.index]
+    readonly property string pinNames: layout.widgets.filter(k => !!layout.pins?.[k]).join(",")
+    readonly property var pinned: pinNames ? pinNames.split(",") : []
+    Loader {
+        active: !!root.modelData && root.pinned.length > 0
+        sourceComponent: DesktopWidgets {
+            scene: root
+        }
+    }
     readonly property bool ownShelf: Shells.selected("dock") === null
     Loader {
         active: root.ownShelf && !!root.modelData && !!Preferences.get("shelf")
@@ -299,11 +319,7 @@ Item {
                 Component {
                     id: settings
                     Editor {
-                        desk: ({
-                                page: "Settings",
-                                layout: {},
-                                editing: null
-                            })
+                        desk: root
                         onClose: root.overlay = ""
                     }
                 }

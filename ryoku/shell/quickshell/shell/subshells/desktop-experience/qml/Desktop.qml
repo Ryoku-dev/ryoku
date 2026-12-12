@@ -101,14 +101,7 @@ Item {
         Preferences.message = count ? "Requested moves for " + count + " windows" : "No matching windows to move";
     }
     function launchGroup() {
-        const ws = Wm.workspaces.find(w => w.id === layout.workspace && w.canActivate && (!w.output || w.output === output));
-        if (ws)
-            Wm.focusWorkspace(ws.id);
-        for (const id of layout.workflow) {
-            const entry = DesktopEntries.byId(id);
-            if (entry)
-                AppLaunch.run(entry);
-        }
+        Preferences.launchGroup(layout, output);
         dismiss();
     }
     function back() {

@@ -39,6 +39,16 @@ Singleton {
             blur: [0, 100, 55],
             shadow: [0, 1, 1]
         })
+    function launchGroup(layout, output) {
+        const ws = Wm.workspaces.find(w => w.id === layout.workspace && w.canActivate && (!w.output || w.output === output));
+        if (ws)
+            Wm.focusWorkspace(ws.id);
+        for (const id of layout.workflow) {
+            const entry = DesktopEntries.byId(id);
+            if (entry)
+                AppLaunch.run(entry);
+        }
+    }
     function get(key) {
         const limit = limits[key], v = data.style[key];
         return Number.isInteger(v) ? Math.min(limit[1], Math.max(limit[0], v)) : limit[2];

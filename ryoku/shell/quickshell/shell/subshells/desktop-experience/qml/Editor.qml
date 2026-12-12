@@ -310,8 +310,15 @@ Item {
                     required property string modelData
                     LabelText {
                         text: parent.modelData
-                        width: content.width - 100
+                        width: Math.max(50, content.width - 196)
                         height: 36
+                    }
+                    Chip {
+                        text: "Desktop"
+                        selected: !!root.current.pins?.[parent.modelData]
+                        onClicked: root.desk.update({
+                            pins: L.togglePin(root.current, parent.modelData)
+                        })
                     }
                     Chip {
                         text: "↑"

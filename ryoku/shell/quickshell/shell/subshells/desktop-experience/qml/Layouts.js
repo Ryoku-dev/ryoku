@@ -27,6 +27,9 @@ function validate(data) {
             || s.index < 0 || s.index >= s.layouts.length || s.layouts.length > 32) return false
         for (const l of s.layouts) {
             if (!dictionary(l)) return false
+            if (l.pins !== undefined && (!dictionary(l.pins) || Object.entries(l.pins).some(([k,v]) =>
+                !widgetNames.includes(k) || !Array.isArray(v) || v.length !== 3 ||
+                v.some(n => !Number.isFinite(n) || n < 0 || n > 1)))) return false
             if (!Array.isArray(l.widgets) || l.widgets.some(w => !widgetNames.includes(w))) return false
             for (const [key, base] of Object.entries(layout(""))) {
                 const v = l[key]
@@ -89,4 +92,14 @@ function calculate(q) {
     const a = Number(match[1]), b = Number(match[3])
     const n = ({"+":a+b, "-":a-b, "*":a*b, "/":a/b})[match[2]]
     return Number.isFinite(n) ? String(Number(n.toPrecision(12))) : ""
+}
+
+function togglePin(layout, kind) {
+    const pins = Object.assign({}, layout.pins || {})
+    if (pins[kind]) delete pins[kind]
+    else {
+        const i = Object.keys(pins).length
+        pins[kind] = [0.05 + Math.floor(i / 4) * 0.28, 0.05 + (i % 4) * 0.3, 0.4]
+    }
+    return pins
 }

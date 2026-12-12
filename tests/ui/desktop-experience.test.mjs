@@ -71,3 +71,18 @@ test("calculator accepts arithmetic only", () => {
     assert.equal(lib.calculate("0.1 + 0.2"),"0.3")
     for (const input of ["1/0","alert(1)","1+2;","1+2+3"]) assert.equal(lib.calculate(input),"")
 })
+
+test("pins are optional and use bounded relative coordinates", () => {
+    const data = lib.initial()
+    const screen = data.screens.test = lib.profile()
+    const l = screen.layouts[0]
+    assert.ok(lib.validate(data))
+    for (const key of ["Time","Notes","Calendar"]) l.pins = lib.togglePin(l,key)
+    assert.ok(lib.validate(data))
+    l.pins = lib.togglePin(l,"Time")
+    assert.ok(!l.pins.Time)
+    for (const point of [[1,-1,0],[0,1],[0,0,Infinity],[2,0,0],null]) {
+        l.pins.Notes = point
+        assert.equal(lib.validate(data),false)
+    }
+})
