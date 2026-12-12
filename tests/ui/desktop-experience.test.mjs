@@ -159,3 +159,58 @@ test("styled widget catalogue round trips and offers independent designs", () =>
     l.decorativeGif = 123
     assert.equal(lib.validate(data),false)
 })
+
+const catalog = vm.createContext({})
+vm.runInContext(readFileSync(new URL(path.replace("Layouts","Catalogue"), import.meta.url),"utf8"),catalog)
+function oldProfile() {
+    const data = lib.initial()
+    const p = data.screens["output:Test"] = lib.profile()
+    p.layouts[0].dockModules = ["Apps","GIF","Music","Weather"]
+    p.layouts[0].decorativeGif = "/tmp/cat.gif"
+    p.layouts[0].moduleSizes = {"dock:GIF":3}
+    p.layouts.push(lib.layout("Work"))
+    return data
+}
+test("v1 migration is deterministic, lossless and idempotent",()=>{
+    const old=oldProfile(), raw=JSON.stringify(old)
+    const data=catalog.upgrade(old,lib)
+    assert.equal(JSON.stringify(old),raw)
+    assert.equal(JSON.stringify(catalog.upgrade(data,lib)),JSON.stringify(data))
+    assert.equal(JSON.stringify(catalog.upgrade(old,lib)),JSON.stringify(data))
+    const dock=data.docks["output:Test"]
+    assert.equal(dock.spaces.length,2)
+    const gif=dock.spaces[0].items[1]
+    assert.equal(gif.options.path,"/tmp/cat.gif")
+    assert.equal(gif.size,3)
+    assert.equal(JSON.stringify(data.screens),JSON.stringify(old.screens))
+    assert.ok(catalog.valid(data,lib))
+})
+test("gallery has unique descriptors, presets and instance policies",()=>{
+    assert.equal(catalog.designs.length,99)
+    assert.equal(new Set(catalog.designs.map(v=>v.key)).size,99)
+    assert.equal(catalog.presets.length,30)
+    const data=catalog.upgrade(oldProfile(),lib)
+    const d=data.docks["output:Test"]
+    for(const p of catalog.presets) {
+        const space=catalog.fromPreset(p)
+        assert.ok(catalog.validSpace(space))
+        assert.ok(space.items.some(v=>v.key==="Apps"))
+    }
+    let s=d.spaces[0]
+    for(const key of ["Weather:1","Weather:1","Clock:2","Clock:3","Music:1","Music:4"])s=catalog.add(s,key)
+    assert.equal(s.items.filter(i=>i.key.startsWith("Weather:")).length,3)
+    assert.equal(s.items.filter(i=>i.key.startsWith("Music:")).length,1)
+    assert.equal(s.items.filter(i=>i.key.startsWith("Clock:")).length,2)
+    assert.ok(catalog.validSpace(s))
+    assert.equal(d.spaces[0].items.length,4)
+})
+test("reject malformed and future formats without rewriting them",()=>{
+    const data=catalog.upgrade(oldProfile(),lib)
+    const space=data.docks["output:Test"].spaces[0]
+    for(const change of [{key:"bad"},{size:0},{id:space.items[1].id},{options:{path:[]}}, {options:{tint:"url(red)"}}]){
+        const copy=JSON.parse(JSON.stringify(data))
+        Object.assign(copy.docks["output:Test"].spaces[0].items[0],change)
+        assert.equal(catalog.valid(copy,lib),false)
+    }
+    assert.throws(()=>catalog.upgrade({...data,version:3},lib))
+})

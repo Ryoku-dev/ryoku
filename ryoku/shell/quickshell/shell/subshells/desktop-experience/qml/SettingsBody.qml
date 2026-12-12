@@ -132,8 +132,13 @@ Column {
             onClicked: Preferences.importPreset()
         }
         Chip {
-            text: "Reset"
-            onClicked: Preferences.reset()
+            property bool confirming: false
+            text: confirming ? "Confirm" : "Reset"
+            onClicked: {
+                if (confirming) Preferences.reset();
+                confirming = !confirming;
+            }
+            Timer { running: parent.confirming; interval: 3500; onTriggered: parent.confirming=false }
         }
         Chip {
             text: "Restore"

@@ -4,11 +4,12 @@ import Quickshell
 import Quickshell.Io
 import shell.services
 import "Layouts.js" as L
+import "Catalogue.js" as C
 
 Singleton {
     id: root
     readonly property string directory: (Quickshell.env("XDG_CONFIG_HOME") || Quickshell.env("HOME") + "/.config") + "/ryoku/"
-    property var data: L.initial()
+    property var data: C.upgrade(L.initial(), L)
     property var previous: null
     property bool ready: false
     property string message: ""
@@ -66,7 +67,7 @@ Singleton {
         return reduced ? 0 : Math.round(t * 100 / get("speed"));
     }
     function save(next) {
-        if (!ready || !L.validate(next)) {
+        if (!ready || !C.valid(next,L)) {
             message = "Cannot save this layout";
             return;
         }
@@ -80,11 +81,24 @@ Singleton {
             })
         }));
     }
+    function docks(name) {
+        return data.docks["output:" + name] || C.forScreen(screen(name),data.style,L);
+    }
+    function setDocks(name, state, remember=false) {
+        if (remember) previous = data;
+        save(Object.assign({},data,{docks:Object.assign({},data.docks,{["output:"+name]:state})}));
+    }
+    function editDock(name, space) {
+        const d=docks(name), spaces=d.spaces.slice();
+        spaces[d.index]=space;
+        setDocks(name,{index:d.index,spaces});
+    }
     function screen(name) {
         return data.screens["output:" + name] || L.profile();
     }
     function setScreen(name, obj) {
-        save(Object.assign({}, data, {
+        const docks=Object.assign({},data.docks,{["output:"+name]:root.docks(name)});
+        save(Object.assign({}, data, {docks,
             screens: Object.assign({}, data.screens, {
                 ["output:" + name]: obj
             })
@@ -92,9 +106,14 @@ Singleton {
     }
     function read(text, importing) {
         try {
-            const next = JSON.parse(text);
-            if (!L.validate(next))
-                throw Error("Unsupported layout");
+            const source = JSON.parse(text);
+            const next = C.upgrade(source,L);
+            if (!importing && source.version === 1) {
+                data = next;
+                recovery.path = directory + "desktop-experience.backup-" + Date.now() + ".json";
+                recovery.setText(text);
+                return;
+            }
             if (importing) {
                 previous = data;
                 save(next);
@@ -119,7 +138,7 @@ Singleton {
         if (!ready)
             return;
         previous = data;
-        save(L.initial());
+        save(C.upgrade(L.initial(),L));
         message = "Reset";
     }
     function exportPreset() {
@@ -131,6 +150,13 @@ Singleton {
         if (!ready)
             return;
         reader.path = preset.path;
+    }
+    FileView {
+        id: recovery
+        preload: false
+        atomicWrites: true
+        onSaved: { root.ready = true; root.save(root.data); }
+        onSaveFailed: root.message = "Backup failed. Saving disabled."
     }
     FileView {
         id: disk
