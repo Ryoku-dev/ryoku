@@ -38,6 +38,24 @@ Item {
     readonly property real density: Math.max(0.65, Math.min(width / 1440, height / 850))
     readonly property int size: Math.round(appearance("size") * density)
     readonly property int gap: appearance("gap")
+    property var marked: []
+    property bool selecting: false
+    function mark(app) {
+        if (!app?.entry)
+            return
+        selecting = true
+        marked = L.toggle(marked, app.id)
+    }
+    function finishBatch(action) {
+        if (action && marked.length) {
+            Preferences.previous = Preferences.data
+            update(L.batch(layout, marked, action, folderName.text))
+        }
+        marked = []
+        selecting = false
+        folderName.clear()
+        search.forceActiveFocus()
+    }
     property int selection: 0
     property bool keyboardSelecting: false
     property bool entered: false
@@ -79,6 +97,7 @@ Item {
         });
     }
     function switchTo(i) {
+        finishBatch("")
         search.clear();
         folder = "";
         hiddenMode = false;
@@ -99,6 +118,10 @@ Item {
     function activate(app) {
         if (!app)
             return;
+        if (selecting) {
+            mark(app)
+            return
+        }
         if (app.children) {
             if (categoryMode)
                 category = app.name;
@@ -135,6 +158,8 @@ Item {
     function back() {
         if (page)
             page = "";
+        else if (selecting)
+            finishBatch("")
         else if (query)
             search.clear();
         else if (category) {
@@ -155,8 +180,13 @@ Item {
         search.clear();
     }
     Shortcut {
+        sequence: "Ctrl+Space"
+        enabled: !root.page && !!root.selected?.entry
+        onActivated: root.mark(root.selected)
+    }
+    Shortcut {
         sequence: "Ctrl+G"
-        enabled: !root.page
+        enabled: !root.page && !root.selecting
         onActivated: root.toggleCategories()
     }
     Shortcut {
@@ -232,12 +262,13 @@ Item {
             anchors.horizontalCenter: parent.horizontalCenter
             spacing: 8
             Chip {
-                visible: !!root.category || !!root.folder || root.hiddenMode
+                visible: !root.selecting && (!!root.category || !!root.folder || root.hiddenMode)
                 text: "‹  " + (root.category || root.folder || "Hidden")
                 onClicked: root.back()
             }
             Field {
                 id: search
+                visible: !root.selecting
                 width: Math.max(135, root.width * 0.18)
                 height: Math.max(25, 31 * root.density)
                 font.pixelSize: Math.max(11, 13 * root.density)
@@ -267,9 +298,46 @@ Item {
                     event.accepted = true;
                 }
             }
+            Flow {
+                visible: root.selecting
+                width: Math.min(640, body.width - 8)
+                spacing: 6
+                Field {
+                    id: folderName
+                    width: Math.min(166, parent.width)
+                    height: 36
+                    placeholderText: root.marked.length + " selected · Folder"
+                    onAccepted: if (text.trim() && root.marked.length) root.finishBatch("folder")
+                }
+                Chip {
+                    text: "Group"
+                    enabled: !!folderName.text.trim() && root.marked.length > 0
+                    onClicked: root.finishBatch("folder")
+                }
+                Chip {
+                    text: "Ungroup"
+                    enabled: root.marked.some(id => !!root.layout.group[id])
+                    onClicked: root.finishBatch("ungroup")
+                }
+                Chip {
+                    text: root.hiddenMode ? "Show" : "Hide"
+                    enabled: root.marked.length > 0
+                    onClicked: root.finishBatch(root.hiddenMode ? "show" : "hide")
+                }
+                Chip {
+                    text: "Add to workflow"
+                    enabled: root.marked.length > 0
+                    onClicked: root.finishBatch("workflow")
+                }
+                Chip {
+                    text: "Cancel"
+                    onClicked: root.finishBatch("")
+                }
+            }
         }
         Chip {
             id: toolsButton
+            visible: !root.selecting
             anchors.right: parent.right
             anchors.top: parent.top
             width: Math.max(28, 34 * root.density)
@@ -290,7 +358,7 @@ Item {
                 Repeater {
                     model: [
                         [root.categoryMode ? "App grid" : "Categories", "categories"],
-                        ["Spaces", "Spaces"], ["Add widget", "Widgets"], ["Dock settings","Dock settings"],
+                        ["Select apps", "select"], ["Spaces", "Spaces"], ["Add widget", "Widgets"], ["Dock settings","Dock settings"],
                         ["Appearance", "Settings"], ["Music", "Music"],
                         ["Hidden apps", "hidden"], ["Run group", "run"]
                     ]
@@ -303,7 +371,12 @@ Item {
                         onTriggered: {
                             const action = modelData[1];
                             toolsMenu.close();
-                            if (action === "categories")
+                            if (action === "select") {
+                                root.selecting = true
+                                root.categoryMode = false
+                                root.category = ""
+                                if (root.files) search.clear()
+                            } else if (action === "categories")
                                 root.toggleCategories();
                             else if (action === "hidden") {
                                 root.categoryMode = false;

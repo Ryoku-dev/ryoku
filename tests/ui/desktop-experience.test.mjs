@@ -283,3 +283,15 @@ test("Launchpad appearance belongs to one space and rejects invalid overrides",(
         assert.equal(catalog.valid(data,lib),false)
     }
 })
+
+test("batch commands preserve unrelated group, hidden and workflow entries",()=>{
+    const l={...lib.layout("Apps"),group:{x:"X"},hidden:["a"],workflow:["b"]}
+    const ids=["b","a","b"]
+    const grouped={...l,...lib.batch(l,ids,"folder"," Tools ")}
+    assert.deepEqual({...grouped.group},{x:"X",a:"Tools",b:"Tools"})
+    assert.deepEqual({...lib.batch(grouped,ids,"ungroup").group},{x:"X"})
+    assert.deepEqual(Array.from(lib.batch(l,ids,"hide").hidden),["a","b"])
+    assert.deepEqual(Array.from(lib.batch(l,ids,"show").hidden),[])
+    assert.deepEqual(Array.from(lib.batch(l,ids,"workflow").workflow),["b","a"])
+    assert.deepEqual(l.group,{x:"X"})
+})

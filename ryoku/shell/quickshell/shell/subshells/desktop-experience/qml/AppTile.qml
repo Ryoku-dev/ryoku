@@ -122,11 +122,29 @@ Item {
         style: !Perf.shadowsDisabled && Preferences.get("shadow") ? Text.Raised : Text.Normal
         styleColor: Theme.surface
     }
+    Rectangle {
+        anchors.right: face.right
+        anchors.top: face.top
+        width: 21
+        height: 21
+        radius: 11
+        visible: root.desk.selecting && !!root.modelData.entry
+        readonly property bool chosen: root.desk.marked.includes(root.modelData.id)
+        color: chosen ? "#0a84ff" : "#75141415"
+        border.color: "#e0ffffff"
+        LabelText {
+            anchors.centerIn: parent
+            text: parent.chosen ? "✓" : ""
+            font.pixelSize: 13
+        }
+    }
     TapHandler {
         id: tap
         acceptedButtons: Qt.LeftButton | Qt.RightButton
         onTapped: (event, button) => {
-            if (button === Qt.RightButton && root.modelData.entry)
+            if (root.desk.selecting || (tap.point.modifiers & Qt.ControlModifier))
+                root.desk.mark(root.modelData)
+            else if (button === Qt.RightButton && root.modelData.entry)
                 root.desk.edit(root.modelData);
             else
                 root.desk.activate(root.modelData);
@@ -136,7 +154,7 @@ Item {
     DragHandler {
         id: drag
         target: null
-        enabled: !root.desk.query && !root.desk.hiddenMode && !root.desk.categoryMode
+        enabled: !root.desk.selecting && !root.desk.query && !root.desk.hiddenMode && !root.desk.categoryMode
         onActiveChanged: {
             if (!active) {
                 const p = root.mapToItem(root.plane, centroid.position.x, centroid.position.y);

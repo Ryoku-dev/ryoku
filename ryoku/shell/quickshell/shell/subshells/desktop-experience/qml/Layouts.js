@@ -129,6 +129,23 @@ function toggle(list, id) {
     return list.includes(id) ? list.filter(x => x !== id) : list.concat(id)
 }
 
+function batch(layout, ids, action, name) {
+    const chosen = new Set(ids)
+    if (action === "hide" || action === "workflow") {
+        const values = new Set(action === "hide" ? layout.hidden : layout.workflow)
+        for (const id of chosen) values.add(id)
+        return {[action === "hide" ? "hidden" : "workflow"]:Array.from(values)}
+    }
+    if (action === "show")
+        return {hidden: layout.hidden.filter(id => !chosen.has(id))}
+    const group = Object.assign({},layout.group)
+    if (action === "folder" && name.trim())
+        for (const id of chosen) group[id] = name.trim()
+    if (action === "ungroup")
+        for (const id of chosen) delete group[id]
+    return {group}
+}
+
 function apps(entries, l, search, folder, hidden) {
     const rank = new Map(l.order.map((x, i) => [x, i]))
     const query = search.trim().toLowerCase()

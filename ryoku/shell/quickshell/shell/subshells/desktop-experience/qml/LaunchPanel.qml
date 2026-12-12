@@ -441,7 +441,7 @@ Rectangle {
                     visible: root.tab === 3
                     width: parent.width
                     wrapMode: Text.Wrap
-                    text: "Drag an app into a folder or right-click it to change its icon, name or group. Use Page Up and Page Down or scroll to change pages. Right-click widgets to resize them. Type / followed by a filename to search."
+                    text: "Ctrl-click apps to group, hide or add them to a workflow. Drag an app into a folder or right-click it to change its icon, name or group. Use Page Up and Page Down or scroll to change pages. Right-click widgets to resize them. Type / followed by a filename to search."
                 }
             }
         }
