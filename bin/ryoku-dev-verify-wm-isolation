@@ -46,36 +46,42 @@ report() {
 # 1. compositor sockets and handles: only the seam, its payload, and the test
 #    harnesses that exercise that payload speak them. ryoku/wm is the seam
 #    (detect.go resolves an instance handle into a provider name, the provider
-#    itself runs hyprctl); ryoku/hyprland is the Hyprland payload (Lua modules
-#    and the leaf scripts that speak its IPC) delivered by ryoku-desktop-hyprland;
-#    tests/ and the launcher's qa/ harness stub or drive a live compositor to
-#    exercise it, the way a human tester would. The compositor-neutral helpers live in
-#    ryoku/shell/scripts and reach a compositor only through `ryoku wm`.
-report 'hyprctl / HYPRLAND_INSTANCE_SIGNATURE / .socket2.sock (route through wm.Client)' \
-	'hyprctl|HYPRLAND_INSTANCE_SIGNATURE|\.socket2\.sock' \
-	':(exclude)ryoku/wm/*' ':(exclude)ryoku/hyprland/*' \
+#    itself runs hyprctl or the umbriel socket); ryoku/hyprland and ryoku/umbriel
+#    are the compositor payloads delivered by their variant packages; tests/ and
+#    the launcher's qa/ harness stub or drive a live compositor to exercise it,
+#    the way a human tester would. The shipped umbriel.service.d drop-in names
+#    UMBRIEL_SOCKET legitimately: it exports the live handle into the session.
+#    The compositor-neutral helpers live in ryoku/shell/scripts and reach a
+#    compositor only through `ryoku wm`.
+report 'compositor sockets/handles: hyprctl, HYPRLAND_INSTANCE_SIGNATURE, .socket2.sock, UMBRIEL_SOCKET, umbriel msg, umbriel-*.sock (route through wm.Client)' \
+	'hyprctl|HYPRLAND_INSTANCE_SIGNATURE|\.socket2\.sock|UMBRIEL_SOCKET|umbriel[[:space:]]+msg|umbriel-[A-Za-z0-9._-]*\.sock' \
+	':(exclude)ryoku/wm/*' ':(exclude)ryoku/hyprland/*' ':(exclude)ryoku/umbriel/*' \
+	':(exclude)ryoku/shell/systemd/user/umbriel.service.d/*' \
 	':(exclude)tests/*' ':(exclude)*/qa/*'
 
 # 2. the compositor's own QML: the Ryoku.Wm.<name> facade replaces it everywhere
-#    but the provider's bridges. The import is required to touch the Hyprland
-#    singleton, so keying on it also covers every Hyprland.<member> call.
-report 'import Quickshell.Hyprland (import Ryoku.Wm.Hyprland instead)' \
-	'import[[:space:]]+Quickshell\.Hyprland' \
-	'*.qml' ':(exclude)ryoku/wm/hyprland/qml/*'
+#    but the provider's bridges. The import is required to touch the Hyprland or
+#    Umbriel singleton, so keying on it also covers every Hyprland.<member> or
+#    Umbriel.<member> call.
+report 'import Quickshell.Hyprland / Quickshell.Umbriel (import Ryoku.Wm.<name> instead)' \
+	'import[[:space:]]+Quickshell\.(Hyprland|Umbriel)' \
+	'*.qml' ':(exclude)ryoku/wm/hyprland/qml/*' ':(exclude)ryoku/wm/umbriel/qml/*'
 
 # 3. compositor identity in a conditional: gate on a capability, not on which
 #    compositor it is. A name in a string or a path (a migrator naming what it
 #    retires, or the shell installer picking a foreign config format to parse) is
-#    allowed; only the bare name as the whole branched value is a leak. ryoku/hyprland
-#    is the Hyprland payload; ryoku-shell-installer reads foreign configs by name.
-report 'isHyprland / isNiri or a compositor name compared or switched on' \
-	'\b[iI]s(Hyprland|Niri)\b|[=!]=+[[:space:]]*"(hyprland|niri)"|"(hyprland|niri)"[[:space:]]*[=!]=+|[=!]=+[[:space:]]*(hyprland|niri)([[:space:]);]|$)|^[[:space:]]*"?(hyprland|niri)"?\)|\bcase[[:space:]]+"?(hyprland|niri)"?[[:space:]:)]' \
-	':(exclude)ryoku/hyprland/*' ':(exclude)ryoku-shell-installer/*'
+#    allowed; only the bare name as the whole branched value is a leak. The seam
+#    (ryoku/wm) is the one place allowed to resolve a name, and ryoku/hyprland and
+#    ryoku/umbriel are the payloads; ryoku-shell-installer reads foreign configs
+#    by name.
+report 'isHyprland / isNiri / isUmbriel or a compositor name compared or switched on' \
+	'\b[iI]s(Hyprland|Niri|Umbriel)\b|[=!]=+[[:space:]]*"(hyprland|niri|umbriel)"|"(hyprland|niri|umbriel)"[[:space:]]*[=!]=+|[=!]=+[[:space:]]*(hyprland|niri|umbriel)([[:space:]);]|$)|^[[:space:]]*"?(hyprland|niri|umbriel)"?\)|\bcase[[:space:]]+"?(hyprland|niri|umbriel)"?[[:space:]:)]' \
+	':(exclude)ryoku/wm/*' ':(exclude)ryoku/hyprland/*' ':(exclude)ryoku/umbriel/*' ':(exclude)ryoku-shell-installer/*'
 
 # 4. a capability named after a compositor (the niriBackdropSupported mistake):
 #    capabilities describe behaviour, never a compositor. Allowed nowhere.
 report 'capability identifier baked with a compositor name (name it for behaviour)' \
-	'Cap[A-Za-z0-9]*(Hyprland|Niri)[A-Za-z0-9]*|(hyprland|niri)[A-Za-z0-9]*(Support|Supported|Capable|Capabilit|Enabled)'
+	'Cap[A-Za-z0-9]*(Hyprland|Niri|Umbriel)[A-Za-z0-9]*|(hyprland|niri|umbriel)[A-Za-z0-9]*(Support|Supported|Capable|Capabilit|Enabled)'
 
 (( fail )) || say 'wm-isolation: no compositor specifics leak outside ryoku/wm'
 exit "$fail"

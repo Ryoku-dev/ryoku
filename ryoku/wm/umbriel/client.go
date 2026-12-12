@@ -9,12 +9,39 @@ import (
 	"path/filepath"
 	"sort"
 	"strings"
+	"sync"
 	"time"
 )
 
 const dialTimeout = 200 * time.Millisecond
 
+// The liveness probe is a real connection, so resolving the socket per call
+// doubled the compositor's accept load and cost a watch stream nine dials to
+// start. It is resolved once per process instead: a one-shot verb lives for one
+// call, and a watch stream's own subscription dies with the compositor anyway.
+var (
+	socketOnce  sync.Once
+	socketMemo  string
+	socketKey   string
+	socketMutex sync.Mutex
+)
+
 func socketPath() string {
+	socketMutex.Lock()
+	defer socketMutex.Unlock()
+	key := os.Getenv("UMBRIEL_SOCKET") + "\x00" + os.Getenv("XDG_RUNTIME_DIR")
+	if socketKey != key {
+		socketOnce = sync.Once{}
+		socketKey = key
+	}
+	socketOnce.Do(func() { socketMemo = resolveSocket() })
+	return socketMemo
+}
+
+// resolveSocket prefers the session's own handle, falls back to the newest live
+// socket in the runtime dir, and returns the handle as given when nothing
+// answers so the caller's dial reports the real error.
+func resolveSocket() string {
 	if p := os.Getenv("UMBRIEL_SOCKET"); p != "" && alive(p) {
 		return p
 	}
@@ -68,13 +95,12 @@ func alive(path string) bool {
 	return true
 }
 
-func live() bool { return alive(socketPath()) }
-
 func instanceHandle() string {
-	if !live() {
+	path := socketPath()
+	if !alive(path) {
 		return ""
 	}
-	return socketPath()
+	return path
 }
 
 type reply struct {
@@ -122,38 +148,19 @@ func query(cmd string) (json.RawMessage, error) {
 	return request(map[string]any{"cmd": cmd})
 }
 
-// actionArgFields names the typed field that carries each action's value.
-// Umbriel 0.1.0's action request names its arguments, and rejects the older
-// {"cmd":"msg","arg":"<action>:<value>"} form as "unknown command: msg".
-var actionArgFields = map[string]string{
-	"window-focus":             "window",
-	"window-close":             "window",
-	"window-toggle-fullscreen": "window",
-	"window-toggle-floating":   "window",
-	"workspace-switch":         "workspace",
-	"output-enable":            "output",
-	"output-disable":           "output",
-	"window-move-to-workspace": "workspace",
-	"dpms-on":                  "output",
-	"dpms-off":                 "output",
-}
-
-// action sends the typed request this Umbriel build accepts:
-// {"cmd":"action","action":"<name>",<field>:<value>}. `umbriel msg` translates
-// its positional arguments onto the same per-action fields.
-func action(name, value string) error {
-	req := map[string]any{"cmd": "action", "action": name}
-	switch {
-	case value == "":
-	case name == "session-quit" && value == "skip-confirmation":
-		req["skip_confirmation"] = true
-	default:
-		field, ok := actionArgFields[name]
-		if !ok {
-			return fmt.Errorf("action %s: no request field for %q", name, value)
-		}
-		req[field] = value
+// action sends one action as the typed request Umbriel accepts: it answers
+// a {"cmd":"msg"} envelope with "unknown command: msg" and takes
+// {"cmd":"action","action":<name>} with the action's own fields beside it.
+// Fields are named per action by Umbriel's action_request, so a caller passes
+// the window, output or workspace selector it means rather than a packed
+// string.
+func action(name string, fields map[string]any) error {
+	req := make(map[string]any, len(fields)+2)
+	for k, v := range fields {
+		req[k] = v
 	}
+	req["cmd"] = "action"
+	req["action"] = name
 	_, err := request(req)
 	return err
 }

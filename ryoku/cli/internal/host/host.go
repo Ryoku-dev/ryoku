@@ -132,6 +132,8 @@ type Config struct {
 	Getenv               func(string) string
 	HTTPClient           *http.Client
 	FedoraReleasesURL    string
+	OSReleasePath        string
+	TerraKeyBaseURL      string
 	SystemdRuntimeDir    string
 	UserServiceDir       string
 	SystemServiceDir     string
@@ -154,6 +156,7 @@ type Config struct {
 	PacmanLog            string
 	XBPSConfigDir        string
 	XBPSShippedConfig    string
+	XBPSKeyDir           string
 	SnapperRootConfig    string
 	ProcCmdline          string
 	PAMDir               string
@@ -200,6 +203,9 @@ func New(cfg Config) *App {
 	}
 	if cfg.FedoraReleasesURL == "" {
 		cfg.FedoraReleasesURL = FedoraReleasesURL
+	}
+	if cfg.TerraKeyBaseURL == "" {
+		cfg.TerraKeyBaseURL = TerraKeyBaseURL
 	}
 	if cfg.SystemdRuntimeDir == "" {
 		cfg.SystemdRuntimeDir = "/run/systemd/system"
@@ -254,6 +260,9 @@ func New(cfg Config) *App {
 	}
 	if cfg.XBPSConfigDir == "" {
 		cfg.XBPSConfigDir = "/etc/xbps.d"
+	}
+	if cfg.XBPSKeyDir == "" {
+		cfg.XBPSKeyDir = "/var/db/xbps/keys"
 	}
 	if cfg.XBPSShippedConfig == "" {
 		cfg.XBPSShippedConfig = "/usr/share/xbps.d/20-ryoku.conf"

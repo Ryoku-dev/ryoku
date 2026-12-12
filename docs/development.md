@@ -364,6 +364,12 @@ the Hyprland wiki, Quickshell and Qt docs, each tool's own docs), cross-check
 anything load-bearing, and confirm the result on the running system. Match
 existing patterns in the repo over introducing a new one.
 
+Before a build proves anything, name what it builds and at which versions: the
+package list the script passes, the provider a virtual dependency resolves to,
+and the version the distro's own repository offers for every upstream piece.
+Each of those is one query, and each has silently changed the meaning of a green
+result when it was assumed instead of read.
+
 ## Theme icon startup check
 
 Shell theme icons should use `shell.services.Icons.path(name, fallback)` rather

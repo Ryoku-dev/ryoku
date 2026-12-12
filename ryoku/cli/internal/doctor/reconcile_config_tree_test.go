@@ -31,7 +31,7 @@ func materializeComplete() func() error {
 		if err := updater.Materialize(); err != nil {
 			return err
 		}
-		for _, name := range wm.Providers() {
+		for _, name := range wm.AllProviders() {
 			dir := wm.ConfigDir(name)
 			if dir == "" || !sys.Exists(filepath.Join(sys.ConfigHome(), dir)) {
 				continue
@@ -300,4 +300,41 @@ func TestReconcileConfigTreeHealsALaidTreeMissingGeneratedIncludes(t *testing.T)
 	if r := reconcileConfigTree(true); r.status != recOK {
 		t.Fatalf("after the heal, status=%s detail=%q, want ok", r.status.label(), r.detail)
 	}
+}
+
+// Delivery follows AllProviders, so a variant installed by hand gets its tree
+// laid and its drift repaired even while the installers and the Hub switch
+// leave its provider unoffered.
+func TestShippedProvidersFollowsDelivery(t *testing.T) {
+	t.Setenv("RYOKU_WM_EXPERIMENTAL", "")
+	home := t.TempDir()
+	base := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("XDG_CONFIG_HOME", filepath.Join(home, ".config"))
+	t.Setenv("RYOKU_CONFIG_BASE", base)
+
+	offered := map[string]bool{}
+	for _, name := range wm.Providers() {
+		offered[name] = true
+	}
+	hidden := ""
+	for _, name := range wm.AllProviders() {
+		if dir := wm.ConfigDir(name); dir != "" {
+			if err := os.MkdirAll(filepath.Join(base, dir), 0o755); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if !offered[name] && hidden == "" {
+			hidden = name
+		}
+	}
+	if hidden == "" {
+		t.Skip("every provider is offered in this environment")
+	}
+	for _, name := range shippedProviders() {
+		if name == hidden {
+			return
+		}
+	}
+	t.Fatalf("%s ships a config tree but is not repaired by doctor", hidden)
 }

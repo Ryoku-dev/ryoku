@@ -149,10 +149,12 @@ const (
 // foreign-toplevel and need nothing.
 func (a Action) Capability() Capability {
 	switch a {
-	case ActionWindowFloat, ActionWindowPlace, ActionWindowMoveBy, ActionWindowResizeBy,
+	case ActionWindowFloat, ActionWindowMoveBy, ActionWindowResizeBy,
 		ActionWindowPresetHeight, ActionWindowPresetWidth, ActionWindowCenter, ActionWindowMaximize,
 		ActionWindowMoveToOutputBy:
 		return CapWindowFloat
+	case ActionWindowPlace:
+		return CapWindowPlace
 	case ActionWindowMoveToWorkspace, ActionWindowMoveToWorkspaceBy, ActionWindowSummon, ActionWorkspaceFocus, ActionWorkspaceCycle:
 		return CapWorkspaces
 	case ActionWorkspaceMoveToOutput, ActionWorkspaceMoveToOutputBy:

@@ -31,7 +31,17 @@ func TestMonitorsToml(t *testing.T) {
 func TestOutputsUnhonored(t *testing.T) {
 	layout := []wm.OutputLayout{{Name: "eDP-1", Mirror: "HDMI-A-1", ColorMode: "hdr", SdrBrightness: 200}}
 	rows := outputsUnhonored(layout)
-	if len(rows) != 3 {
-		t.Fatalf("got %d unhonored rows, want 3: %+v", len(rows), rows)
+	if len(rows) != 1 || rows[0].Key != "output.eDP-1.mirror" {
+		t.Fatalf("got %d unhonored rows, want the mirror only: %+v", len(rows), rows)
+	}
+	body := string(monitorsToml(layout))
+	for _, want := range []string{`hdr = "on"`, "sdr_white = 200"} {
+		if !strings.Contains(body, want) {
+			t.Fatalf("rendered TOML missing %q:\n%s", want, body)
+		}
+	}
+	bad := outputsUnhonored([]wm.OutputLayout{{Name: "eDP-1", ColorMode: "weird", SdrBrightness: 50}})
+	if len(bad) != 2 {
+		t.Fatalf("invalid colour values not reported: %+v", bad)
 	}
 }

@@ -127,7 +127,13 @@ func (a *App) xbpsStatus(names []string) ([]packageState, bool) {
 		remoteSeen[name] = found
 		return found
 	}
-	isInstalled := func(name string) bool { return installed[name] }
+	universalReady := a.universalRepoEnabled()
+	isInstalled := func(name string) bool {
+		if name == "universal" {
+			return universalReady
+		}
+		return installed[name]
+	}
 	rows := make([]packageState, 0, len(names))
 	for _, name := range names {
 		mapping := translatePackage(table, name)

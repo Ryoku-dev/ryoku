@@ -1,4 +1,4 @@
-// SPDX-FileCopyrightText: 2023 The Pion community <https://pion.ly>
+// SPDX-FileCopyrightText: 2026 The Pion community <https://pion.ly>
 // SPDX-License-Identifier: MIT
 
 package dtls
@@ -56,11 +56,15 @@ var (
 	//nolint:err113
 	errCookieMismatch = &FatalError{Err: errors.New("client+server cookie does not match")}
 	//nolint:err113
+	errClientHelloChanged = &FatalError{Err: errors.New("client hello changed after hello verify request")}
+	//nolint:err113
 	errIdentityNoPSK = &FatalError{Err: errors.New("PSK Identity Hint provided but PSK is nil")}
 	//nolint:err113
 	errInvalidCertificate = &FatalError{Err: errors.New("no certificate provided")}
 	//nolint:err113
 	errInvalidCipherSuite = &FatalError{Err: errors.New("invalid or unknown cipher suite")}
+	//nolint:err113
+	errInvalidClientAuthType = &FatalError{Err: errors.New("invalid client auth type")}
 	//nolint:err113
 	errInvalidECDSASignature = &FatalError{Err: errors.New("ECDSA signature contained zero or negative values")}
 	//nolint:err113
@@ -68,7 +72,17 @@ var (
 	//nolint:err113
 	errInvalidSignatureAlgorithm = &FatalError{Err: errors.New("invalid signature algorithm")}
 	//nolint:err113
+	errInvalidExtendedMasterSecretType = &FatalError{Err: errors.New("invalid extended master secret type")}
+	//nolint:err113
+	errSessionEMSMismatch = &FatalError{Err: errors.New("extended master secret does not match the resumed session")}
+	//nolint:err113
+	errInvalidCertificateSignatureAlgorithm = &FatalError{
+		Err: errors.New("certificate uses a signature algorithm that is not allowed"),
+	}
+	//nolint:err113
 	errKeySignatureMismatch = &FatalError{Err: errors.New("expected and actual key signature do not match")}
+	//nolint:err113
+	errInvalidCertificateOID = &FatalError{Err: errors.New("certificate OID does not match signature algorithm")}
 	//nolint:err113
 	errNilNextConn = &FatalError{Err: errors.New("Conn can not be created with a nil nextConn")}
 	//nolint:err113
@@ -94,6 +108,12 @@ var (
 	//nolint:err113
 	errNoSupportedEllipticCurves = &FatalError{
 		Err: errors.New("client requested zero or more elliptic curves that are not supported by the server"),
+	}
+	//nolint:err113
+	errPeerRSAKeyTooLarge = &FatalError{Err: errors.New("peer RSA key exceeds 8192 bits")}
+	//nolint:err113
+	errServerSelectedUnofferedCurve = &FatalError{
+		Err: errors.New("server selected an elliptic curve not offered by the client"),
 	}
 	//nolint:err113
 	errUnsupportedProtocolVersion = &FatalError{Err: errors.New("unsupported protocol version")}
@@ -134,6 +154,79 @@ var (
 	errFailedToAccessPoolReadBuffer = &InternalError{Err: errors.New("failed to access pool read buffer")}
 	//nolint:err113
 	errFragmentBufferOverflow = &InternalError{Err: errors.New("fragment buffer overflow")}
+	//nolint:err113
+	errHandshakeCacheOverflow = &InternalError{Err: errors.New("handshake cache overflow")}
+
+	//nolint:err113
+	errEmptyCertificates = &FatalError{Err: errors.New("certificates option requires at least one certificate")}
+	//nolint:err113
+	errEmptyCipherSuites = &FatalError{Err: errors.New("cipher suites option requires at least one cipher suite")}
+	//nolint:err113
+	errNilCustomCipherSuites = &FatalError{Err: errors.New("custom cipher suites option requires a non-nil function")}
+	//nolint:err113
+	errEmptySignatureSchemes = &FatalError{Err: errors.New("signature schemes option requires at least one scheme")}
+	//nolint:err113
+	errEmptyCertificateSignatureSchemes = &FatalError{
+		Err: errors.New("certificate signature schemes option requires at least one scheme"),
+	}
+	//nolint:err113
+	errEmptySRTPProtectionProfiles = &FatalError{
+		Err: errors.New("SRTP protection profiles option requires at least one profile"),
+	}
+	//nolint:err113
+	errInvalidFlightInterval = &FatalError{Err: errors.New("flight interval must be positive")}
+	//nolint:err113
+	errNilPSKCallback = &FatalError{Err: errors.New("PSK option requires a non-nil callback")}
+	//nolint:err113
+	errNilVerifyPeerCertificate = &FatalError{
+		Err: errors.New("verify peer certificate option requires a non-nil callback"),
+	}
+	//nolint:err113
+	errNilVerifyConnection = &FatalError{Err: errors.New("verify connection option requires a non-nil callback")}
+	//nolint:err113
+	errInvalidMTU = &FatalError{Err: errors.New("MTU must be positive")}
+	//nolint:err113
+	errInvalidReplayProtectionWindow = &FatalError{Err: errors.New("replay protection window must be non-negative")}
+	//nolint:err113
+	errEmptySupportedProtocols = &FatalError{
+		Err: errors.New("supported protocols option requires at least one protocol"),
+	}
+	//nolint:err113
+	errEmptyEllipticCurves = &FatalError{Err: errors.New("elliptic curves option requires at least one curve")}
+	//nolint:err113
+	errNilGetClientCertificate = &FatalError{
+		Err: errors.New("get client certificate option requires a non-nil callback"),
+	}
+	//nolint:err113
+	errNilConnectionIDGenerator = &FatalError{
+		Err: errors.New("connection ID generator option requires a non-nil function"),
+	}
+	//nolint:err113
+	errNilPaddingLengthGenerator = &FatalError{
+		Err: errors.New("padding length generator option requires a non-nil function"),
+	}
+	//nolint:err113
+	errNilHelloRandomBytesGenerator = &FatalError{
+		Err: errors.New("hello random bytes generator option requires a non-nil function"),
+	}
+	//nolint:err113
+	errNilClientHelloMessageHook = &FatalError{
+		Err: errors.New("client hello message hook option requires a non-nil function"),
+	}
+	//nolint:err113
+	errNilGetCertificate = &FatalError{Err: errors.New("get certificate option requires a non-nil callback")}
+	//nolint:err113
+	errNilServerHelloMessageHook = &FatalError{
+		Err: errors.New("server hello message hook option requires a non-nil function"),
+	}
+	//nolint:err113
+	errNilCertificateRequestMessageHook = &FatalError{
+		Err: errors.New("certificate request message hook option requires a non-nil function"),
+	}
+	//nolint:err113
+	errNilOnConnectionAttempt = &FatalError{
+		Err: errors.New("on connection attempt option requires a non-nil callback"),
+	}
 )
 
 // FatalError indicates that the DTLS connection is no longer available.
@@ -225,3 +318,6 @@ func netError(err error) error {
 
 	return &FatalError{Err: err}
 }
+
+//nolint:err113
+var errInvalidExportedState = &FatalError{Err: errors.New("connection state is incomplete")}

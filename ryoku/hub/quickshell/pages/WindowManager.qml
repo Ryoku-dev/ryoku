@@ -934,6 +934,16 @@ Item {
                 elide: Text.ElideNone
             }
             Label {
+                visible: root.swReport !== null && root.swReport.packageSource
+                width: parent.width
+                text: I18n.tr("The %1 compositor itself comes from %2, not from Ryoku. Ryoku ships the desktop around it.")
+                    .replace("%1", root.swName).replace("%2", root.swReport ? root.swReport.packageSource : "")
+                typeRole: "detail"
+                inkRole: "fg2"
+                wrapMode: Text.Wrap
+                elide: Text.ElideNone
+            }
+            Label {
                 visible: root.swLeaving
                 width: parent.width
                 text: I18n.tr("Settings only %1 has stay saved and come back if you switch back.").replace("%1", root.swActiveName)

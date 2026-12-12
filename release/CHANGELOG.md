@@ -1,6 +1,18 @@
 # Release / Packaging Changelog
 
 ## Unreleased
+- **The Umbriel desktop variant is packaged, around an official compositor.**
+  `ryoku-desktop-umbriel` ships the `ryoku-wm-umbriel` provider, the
+  `ryoku/umbriel` config tree, the portals conf and the three
+  `umbriel.service.d` session drop-ins, providing
+  `ryoku-desktop-compositor`. The compositor and portal themselves are not
+  Ryoku builds in any lane: Arch and CachyOS take the same upstream release
+  from [extra] that everything was validated against, Fedora takes Terra's
+  nightly pair, and Void takes UniversalRepository's packages (the Void ISO
+  fetches them into its offline repository at build time). The installer and
+  `ryoku wm use` enable those repositories through `ryoku-host repo enable`,
+  and the switch flows disclose the source. Ryoku no longer maintains
+  compositor builds for Umbriel.
 - **Ryoni and Oni no longer ship in desktop packages.** Their independent
   repository owns builds, releases and installation; the desktop no longer
   pulls their browser, chat-adapter or speech dependencies.

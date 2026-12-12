@@ -104,8 +104,15 @@ func TestMonitorsTomlBoundaries(t *testing.T) {
 			t.Fatalf("missing %q:\n%s", want, body)
 		}
 	}
-	if len(outputsUnhonored(layout)) != 5 {
-		t.Fatalf("expected five unhonoured fields, got %+v", outputsUnhonored(layout))
+	// Mirror and the malformed mode are reported; HDR, SDR white and VRR
+	// are written now.
+	if rows := outputsUnhonored(layout); len(rows) != 2 {
+		t.Fatalf("expected two unhonoured fields, got %+v", rows)
+	}
+	for _, want := range []string{`vrr = "always"`, `hdr = "on"`, "sdr_white = 200"} {
+		if !strings.Contains(body, want) {
+			t.Fatalf("missing %q:\n%s", want, body)
+		}
 	}
 }
 
@@ -142,22 +149,35 @@ func TestReadStoreErrors(t *testing.T) {
 }
 
 func TestSchemaRowsAreConsumed(t *testing.T) {
-	body, err := schemaFS.ReadFile("schema.json")
+	raw, err := loadSchemaRows()
 	if err != nil {
 		t.Fatal(err)
 	}
-	var rows []map[string]any
-	if err := json.Unmarshal(body, &rows); err != nil {
-		t.Fatal(err)
-	}
 	store := map[string]any{"wm": map[string]any{"umbriel": map[string]any{}}}
-	for _, row := range rows {
+	for _, item := range raw {
+		var row map[string]any
+		if err := json.Unmarshal(item, &row); err != nil {
+			t.Fatal(err)
+		}
 		key, _ := row["key"].(string)
-		leaf := strings.TrimPrefix(key, "wm.umbriel.")
-		store["wm"].(map[string]any)["umbriel"].(map[string]any)[leaf] = "test"
+		parts := strings.Split(strings.TrimPrefix(key, "wm.umbriel."), ".")
+		node := store["wm"].(map[string]any)["umbriel"].(map[string]any)
+		for _, part := range parts[:len(parts)-1] {
+			child, ok := node[part].(map[string]any)
+			if !ok {
+				child = map[string]any{}
+				node[part] = child
+			}
+			node = child
+		}
+		node[parts[len(parts)-1]] = "test"
 	}
-	_, _, mapped := wmSettings(store)
-	for _, row := range rows {
+	_, _, mapped := renderSettings(store)
+	for _, item := range raw {
+		var row map[string]any
+		if err := json.Unmarshal(item, &row); err != nil {
+			t.Fatal(err)
+		}
 		key, _ := row["key"].(string)
 		if !mapped[key] {
 			t.Fatalf("schema row %q has no writer", key)
@@ -239,6 +259,7 @@ func TestResolvedBindsDisabledRebindStaysDisabled(t *testing.T) {
 	lines, _, _, _ := resolvedBinds(
 		map[string]string{"SUPER + Q": "SUPER + Z"},
 		[]string{"SUPER + Q"},
+		nil,
 	)
 	for _, l := range lines {
 		if l.chord == "Mod+Z" {
@@ -252,9 +273,9 @@ func TestResolvedBindsStableCollisionWinner(t *testing.T) {
 		"SUPER + Q": "SUPER + Z",
 		"SUPER + W": "SUPER + Z",
 	}
-	first, _ := renderBinds(rebinds, nil)
+	first, _ := renderBinds(rebinds, nil, nil)
 	for i := 0; i < 20; i++ {
-		got, _ := renderBinds(rebinds, nil)
+		got, _ := renderBinds(rebinds, nil, nil)
 		if got != first {
 			t.Fatal("collision winner changed between applies")
 		}
@@ -276,5 +297,30 @@ func TestFlippedTransformNotWritten(t *testing.T) {
 	body := string(monitorsToml([]wm.OutputLayout{{Name: "x", Enabled: true, Transform: 5}}))
 	if strings.Contains(body, "transform") {
 		t.Fatalf("flipped transform written:\n%s", body)
+	}
+}
+
+// A hand-edited store can carry an empty section name, and slicing it crashed
+// the whole apply, so a compositor switch could not be previewed.
+func TestUnconsumedLeavesSurvivesAnEmptySectionName(t *testing.T) {
+	store := map[string]any{"wm": map[string]any{"": map[string]any{"a": 1.0}}}
+	rows := unconsumedLeaves(store, map[string]bool{})
+	if len(rows) != 1 || rows[0].Key != "wm." {
+		t.Fatalf("rows = %+v, want one row for the empty section", rows)
+	}
+	if rows[0].Reason == "" {
+		t.Fatal("the empty section was reported without a reason")
+	}
+}
+
+// A literal null decodes to a nil map without an error, which reported every
+// setting honoured while writing the shipped defaults over the user's.
+func TestReadStoreRejectsANullStore(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "desktop.json")
+	if err := os.WriteFile(path, []byte("null"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := readStore(path); err == nil {
+		t.Fatal("a null store was accepted")
 	}
 }

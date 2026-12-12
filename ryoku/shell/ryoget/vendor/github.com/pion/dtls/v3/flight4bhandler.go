@@ -1,4 +1,4 @@
-// SPDX-FileCopyrightText: 2023 The Pion community <https://pion.ly>
+// SPDX-FileCopyrightText: 2026 The Pion community <https://pion.ly>
 // SPDX-License-Identifier: MIT
 
 package dtls
@@ -48,6 +48,9 @@ func flight4bParse(
 	if !bytes.Equal(expectedVerifyData, finished.VerifyData) {
 		return 0, &alert.Alert{Level: alert.Fatal, Description: alert.HandshakeFailure}, errVerifyDataMismatch
 	}
+	if err := verifyResumedConnection(state, cfg); err != nil {
+		return 0, &alert.Alert{Level: alert.Fatal, Description: alert.BadCertificate}, err
+	}
 
 	// Other party may re-transmit the last flight. Keep state to be flight4b.
 	return flight4b, nil, nil
@@ -72,9 +75,13 @@ func flight4bGenerate(
 		})
 	}
 	if state.getSRTPProtectionProfile() != 0 {
+		var mki []byte
+		if bytes.Equal(state.remoteSRTPMasterKeyIdentifier, cfg.localSRTPMasterKeyIdentifier) {
+			mki = bytes.Clone(state.remoteSRTPMasterKeyIdentifier)
+		}
 		extensions = append(extensions, &extension.UseSRTP{
 			ProtectionProfiles:  []SRTPProtectionProfile{state.getSRTPProtectionProfile()},
-			MasterKeyIdentifier: cfg.localSRTPMasterKeyIdentifier,
+			MasterKeyIdentifier: mki,
 		})
 	}
 

@@ -83,13 +83,24 @@ func TestTouchpadNaturalScrollOwnsKey(t *testing.T) {
 		"naturalScroll": true,
 		"swipeInvert":   true,
 	}}}
-	sections, _, mapped := inputSettings(store)
+	sections, unh, mapped := inputSettings(store)
 	toml := renderInputToml(sections)
 	if !strings.Contains(toml, "natural_scroll = true") {
 		t.Fatalf("touchpad natural scroll was overwritten:\n%s", toml)
 	}
-	if !mapped["desktop.input.naturalScroll"] || mapped["desktop.input.swipeInvert"] {
+	// swipeInvert is consumed by the gesture writer and reported there,
+	// never folded into the touchpad natural-scroll key.
+	if !mapped["desktop.input.naturalScroll"] || !mapped["desktop.input.swipeInvert"] {
 		t.Fatalf("unexpected consumed keys: %+v", mapped)
+	}
+	found := false
+	for _, row := range unh {
+		if row.Key == "desktop.input.swipeInvert" {
+			found = true
+		}
+	}
+	if !found {
+		t.Fatalf("swipeInvert was not reported unhonoured: %+v", unh)
 	}
 }
 
@@ -97,5 +108,20 @@ func TestAccelProfileOfTheWrongTypeIsReported(t *testing.T) {
 	sections, unh, _ := inputSettings(map[string]any{"desktop": map[string]any{"input": map[string]any{"accelProfile": 5.0}}})
 	if strings.Contains(renderInputToml(sections), "accel_profile") || len(unh) != 1 || unh[0].Key != "desktop.input.accelProfile" {
 		t.Fatalf("accelProfile 5: unhonored %+v", unh)
+	}
+}
+
+// A table the renderer does not know must still be written, or a setting would
+// be reported honoured while nothing reached the compositor.
+func TestRenderInputTomlKeepsAnUnknownTable(t *testing.T) {
+	toml := renderInputToml(map[string]map[string]string{
+		"input.mouse":     {"sensitivity": "0.2"},
+		"appearance.blur": {"radius": "3"},
+		"input.drag_edge": {"delay_ms": "100"},
+	})
+	for _, want := range []string{"[input.mouse]", "[appearance.blur]", "[input.drag_edge]"} {
+		if !strings.Contains(toml, want) {
+			t.Fatalf("rendered config missing %q:\n%s", want, toml)
+		}
 	}
 }

@@ -95,10 +95,29 @@ fi
 #    72 chars or fewer, so the log and the generated release notes read at a
 #    glance. a brand-new branch has no remote base to bound the range and its
 #    history predates the rule, so it is skipped.
+#
+#    Only remotes whose URL points at Ryoku-dev/ryoku count as project history
+#    whose subjects were already accepted under the project's gates; local
+#    remote names like "origin" often point to a contributor's fork.
+trusted_remote_refs=()
+while IFS= read -r remote; do
+  url=$(git remote get-url "$remote" 2>/dev/null || true)
+  url_lc=$(printf '%s' "$url" | tr '[:upper:]' '[:lower:]')
+  if [[ $url_lc =~ ^(https?://|ssh://([^@]+@)?|git@)github\.com[:/]ryoku-dev/ryoku(-arch)?(\.git)?/?$ ]]; then
+    trusted_remote_refs+=("refs/remotes/$remote")
+  fi
+done < <(git remote)
+
 while read -r _ local_sha _ remote_sha; do
   [[ $local_sha == "$zero" ]] && continue
   [[ $remote_sha == "$zero" || -z $remote_sha ]] && continue
-  while IFS= read -r subject; do
+  while IFS= read -r sha_subject; do
+    sha="${sha_subject%% *}"
+    subject="${sha_subject#* }"
+    if ((${#trusted_remote_refs[@]} > 0)) && \
+       [[ -n $(git for-each-ref --count=1 --contains "$sha" "${trusted_remote_refs[@]}" 2>/dev/null) ]]; then
+      continue
+    fi
     case "$subject" in
       Revert\ *|fixup!\ *|squash!\ *) continue ;;
     esac
@@ -111,7 +130,7 @@ while read -r _ local_sha _ remote_sha; do
     if ((${#subject} > 72)); then
       fail "a pushed commit subject is ${#subject} chars (limit 72): $subject"
     fi
-  done < <(git log --no-merges --format='%s' "$remote_sha..$local_sha")
+  done < <(git log --no-merges --format='%H %s' "$remote_sha..$local_sha")
 done <"$push_updates"
 
 # 4. PKGBUILD dependency resolution. A depends/provides change that no longer

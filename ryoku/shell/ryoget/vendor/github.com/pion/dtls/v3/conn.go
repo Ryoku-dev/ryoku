@@ -1,4 +1,4 @@
-// SPDX-FileCopyrightText: 2023 The Pion community <https://pion.ly>
+// SPDX-FileCopyrightText: 2026 The Pion community <https://pion.ly>
 // SPDX-License-Identifier: MIT
 
 package dtls
@@ -6,6 +6,7 @@ package dtls
 import (
 	"bytes"
 	"context"
+	"crypto/fips140"
 	"errors"
 	"fmt"
 	"io"
@@ -22,16 +23,15 @@ import (
 	"github.com/pion/dtls/v3/pkg/protocol/handshake"
 	"github.com/pion/dtls/v3/pkg/protocol/recordlayer"
 	"github.com/pion/logging"
-	"github.com/pion/transport/v4/deadline"
-	"github.com/pion/transport/v4/netctx"
-	"github.com/pion/transport/v4/replaydetector"
+	"github.com/pion/transport/v5/deadline"
+	"github.com/pion/transport/v5/netctx"
+	"github.com/pion/transport/v5/replaydetector"
 )
 
 const (
 	initialTickerInterval = time.Second
 	cookieLength          = 20
 	sessionLength         = 32
-	defaultNamedCurve     = elliptic.X25519
 	inboundBufferSize     = 8192
 	// Default replay protection window is specified by RFC 6347 Section 4.1.2.6.
 	defaultReplayProtectionWindow = 64
@@ -55,8 +55,9 @@ type addrPkt struct {
 }
 
 type recvHandshakeState struct {
-	done         chan struct{}
-	isRetransmit bool
+	done                    chan struct{}
+	isRetransmit            bool
+	isClientHelloRetransmit bool
 }
 
 // Conn represents a DTLS connection.
@@ -75,6 +76,7 @@ type Conn struct {
 	handshakeCompletedSuccessfully atomic.Bool
 	handshakeMutex                 sync.Mutex
 	handshakeDone                  chan struct{}
+	writeLock                      sync.Mutex
 
 	encryptedPackets []addrPkt
 
@@ -99,6 +101,9 @@ type Conn struct {
 	handshakeConfig *handshakeConfig
 }
 
+// createConn creates a new DTLS connection.
+// Caller is responsible for validating the config before calling this function.
+//
 //nolint:cyclop
 func createConn(
 	nextConn net.PacketConn,
@@ -107,10 +112,6 @@ func createConn(
 	isClient bool,
 	resumeState *State,
 ) (*Conn, error) {
-	if err := validateConfig(config); err != nil {
-		return nil, err
-	}
-
 	if nextConn == nil {
 		return nil, errNilNextConn
 	}
@@ -152,16 +153,21 @@ func createConn(
 		return nil, err
 	}
 
+	// Parse certificate signature schemes only if explicitly configured
+	var certSignatureSchemes []signaturehash.Algorithm
+	if len(config.CertificateSignatureSchemes) > 0 {
+		certSignatureSchemes, err = signaturehash.ParseSignatureSchemes(
+			config.CertificateSignatureSchemes,
+			config.InsecureHashes,
+		)
+		if err != nil {
+			return nil, err
+		}
+	}
+
 	workerInterval := initialTickerInterval
 	if config.FlightInterval > 0 {
 		workerInterval = config.FlightInterval
-	}
-
-	serverName := config.ServerName
-	// Do not allow the use of an IP address literal as an SNI value.
-	// See RFC 6066, Section 3.
-	if net.ParseIP(serverName) != nil {
-		serverName = ""
 	}
 
 	curves := config.EllipticCurves
@@ -169,15 +175,37 @@ func createConn(
 		curves = defaultCurves
 	}
 
+	if fips140.Enabled() {
+		// On FIPS systems, filter out non-approved curves
+		filtered := make([]elliptic.Curve, 0, len(curves))
+		for _, c := range curves {
+			if c != elliptic.X25519 {
+				filtered = append(filtered, c)
+			}
+		}
+		curves = filtered
+	}
+
+	minVersion := config.minVersion
+	if !minVersion.Equal(protocol.Version1_2) || !minVersion.Equal(protocol.Version1_3) {
+		minVersion = protocol.Version1_2
+	}
+
+	maxVersion := config.minVersion
+	if !maxVersion.Equal(protocol.Version1_2) || !maxVersion.Equal(protocol.Version1_3) {
+		maxVersion = protocol.Version1_2
+	}
+
 	handshakeConfig := &handshakeConfig{
 		localPSKCallback:              config.PSK,
 		localPSKIdentityHint:          config.PSKIdentityHint,
 		localCipherSuites:             cipherSuites,
 		localSignatureSchemes:         signatureSchemes,
+		localCertSignatureSchemes:     certSignatureSchemes,
 		extendedMasterSecret:          config.ExtendedMasterSecret,
 		localSRTPProtectionProfiles:   config.SRTPProtectionProfiles,
 		localSRTPMasterKeyIdentifier:  config.SRTPMasterKeyIdentifier,
-		serverName:                    serverName,
+		serverName:                    config.ServerName,
 		supportedProtocols:            config.SupportedProtocols,
 		clientAuth:                    config.ClientAuth,
 		localCertificates:             config.Certificates,
@@ -203,6 +231,8 @@ func createConn(
 		serverHelloMessageHook:        config.ServerHelloMessageHook,
 		certificateRequestMessageHook: config.CertificateRequestMessageHook,
 		resumeState:                   resumeState,
+		minVersion:                    minVersion,
+		maxVersion:                    maxVersion,
 	}
 
 	conn := &Conn{
@@ -229,7 +259,8 @@ func createConn(
 		replayProtectionWindow: uint(replayProtectionWindow), //nolint:gosec // G115
 
 		state: State{
-			isClient: isClient,
+			isClient:             isClient,
+			remoteSequenceNumber: &atomic.Uint64{},
 		},
 	}
 
@@ -275,17 +306,6 @@ func (c *Conn) HandshakeContext(ctx context.Context) error {
 	c.handshakeDone = handshakeDone
 	c.closeLock.Unlock()
 
-	// rfc5246#section-7.4.3
-	// In addition, the hash and signature algorithms MUST be compatible
-	// with the key in the server's end-entity certificate.
-	if !c.state.isClient {
-		cert, err := c.handshakeConfig.getCertificate(&ClientHelloInfo{})
-		if err != nil && !errors.Is(err, errNoCertificates) {
-			return err
-		}
-		c.handshakeConfig.localCipherSuites = filterCipherSuitesForCertificate(cert, c.handshakeConfig.localCipherSuites)
-	}
-
 	var initialFlight flightVal
 	var initialFSMState handshakeState
 
@@ -317,6 +337,8 @@ func (c *Conn) HandshakeContext(ctx context.Context) error {
 }
 
 // Dial connects to the given network address and establishes a DTLS connection on top.
+//
+// Deprecated: Use DialWithOptions instead.
 func Dial(network string, rAddr *net.UDPAddr, config *Config) (*Conn, error) {
 	// net.ListenUDP is used rather than net.DialUDP as the latter prevents the
 	// use of net.PacketConn.WriteTo.
@@ -329,7 +351,19 @@ func Dial(network string, rAddr *net.UDPAddr, config *Config) (*Conn, error) {
 	return Client(pConn, rAddr, config)
 }
 
+// DialWithOptions connects to the given network address and establishes a DTLS connection on top.
+func DialWithOptions(network string, rAddr *net.UDPAddr, opts ...ClientOption) (*Conn, error) {
+	config, err := buildClientConfig(opts...)
+	if err != nil {
+		return nil, err
+	}
+
+	return Dial(network, rAddr, config)
+}
+
 // Client establishes a DTLS connection over an existing connection.
+//
+// Deprecated: Use ClientWithOptions instead.
 func Client(conn net.PacketConn, rAddr net.Addr, config *Config) (*Conn, error) {
 	switch {
 	case config == nil:
@@ -338,11 +372,25 @@ func Client(conn net.PacketConn, rAddr net.Addr, config *Config) (*Conn, error) 
 		return nil, errPSKAndIdentityMustBeSetForClient
 	}
 
+	if err := validateConfig(config); err != nil {
+		return nil, err
+	}
+
 	return createConn(conn, rAddr, config, true, nil)
 }
 
-// Server listens for incoming DTLS connections.
-func Server(conn net.PacketConn, rAddr net.Addr, config *Config) (*Conn, error) {
+// ClientWithOptions establishes a DTLS connection over an existing connection.
+func ClientWithOptions(conn net.PacketConn, rAddr net.Addr, opts ...ClientOption) (*Conn, error) {
+	config, err := buildClientConfig(opts...)
+	if err != nil {
+		return nil, err
+	}
+
+	return Client(conn, rAddr, config)
+}
+
+// serverWithConfig is an internal helper that accepts a *Config.
+func serverWithConfig(conn net.PacketConn, rAddr net.Addr, config *Config) (*Conn, error) {
 	if config == nil {
 		return nil, errNoConfigProvided
 	}
@@ -353,6 +401,31 @@ func Server(conn net.PacketConn, rAddr net.Addr, config *Config) (*Conn, error) 
 	}
 
 	return createConn(conn, rAddr, config, false, nil)
+}
+
+// Server listens for incoming DTLS connections.
+//
+// Deprecated: Use ServerWithOptions instead.
+func Server(conn net.PacketConn, rAddr net.Addr, config *Config) (*Conn, error) {
+	if config == nil {
+		return nil, errNoConfigProvided
+	}
+
+	if err := validateConfig(config); err != nil {
+		return nil, err
+	}
+
+	return serverWithConfig(conn, rAddr, config)
+}
+
+// ServerWithOptions listens for incoming DTLS connections.
+func ServerWithOptions(conn net.PacketConn, rAddr net.Addr, opts ...ServerOption) (*Conn, error) {
+	config, err := buildServerConfig(opts...)
+	if err != nil {
+		return nil, err
+	}
+
+	return Server(conn, rAddr, config)
 }
 
 // Read reads data from the connection.
@@ -369,6 +442,8 @@ func (c *Conn) Read(buff []byte) (n int, err error) { //nolint:cyclop
 
 	for {
 		select {
+		case <-c.closed.Done():
+			return 0, io.EOF
 		case <-c.readDeadline.Done():
 			return 0, errDeadlineExceeded
 		case out, ok := <-c.decrypted:
@@ -406,7 +481,10 @@ func (c *Conn) Write(payload []byte) (int, error) {
 		return 0, err
 	}
 
-	return len(payload), c.writePackets(c.writeDeadline, []*packet{
+	ctx, cancel := c.contextWithClose(c.writeDeadline.Context())
+	defer cancel()
+
+	return len(payload), c.writePackets(ctx, []*packet{
 		{
 			record: &recordlayer.RecordLayer{
 				Header: recordlayer.Header{
@@ -465,59 +543,149 @@ func (c *Conn) RemoteSRTPMasterKeyIdentifier() ([]byte, bool) {
 		return nil, false
 	}
 
-	return c.state.remoteSRTPMasterKeyIdentifier, true
+	return bytes.Clone(c.state.remoteSRTPMasterKeyIdentifier), true
 }
 
 func (c *Conn) writePackets(ctx context.Context, pkts []*packet) error {
+	c.writeLock.Lock()
+	defer c.writeLock.Unlock()
+
+	compactedRawPackets, rAddr, err := c.prepareRawPackets(pkts)
+	if err != nil {
+		return err
+	}
+
+	for _, compactedRawPacket := range compactedRawPackets {
+		if _, err = c.nextConn.WriteToContext(ctx, compactedRawPacket, rAddr); err != nil {
+			if errors.Is(err, context.Canceled) && c.isConnectionClosed() {
+				return ErrConnClosed
+			}
+
+			return netError(err)
+		}
+	}
+
+	return nil
+}
+
+func (c *Conn) prepareRawPackets(pkts []*packet) ([][]byte, net.Addr, error) {
 	c.lock.Lock()
 	defer c.lock.Unlock()
 
 	var rawPackets [][]byte
 
 	for _, pkt := range pkts {
-		if dtlsHandshake, ok := pkt.record.Content.(*handshake.Handshake); ok {
-			handshakeRaw, err := pkt.record.Marshal()
-			if err != nil {
-				return err
-			}
-
-			c.log.Tracef("[handshake:%v] -> %s (epoch: %d, seq: %d)",
-				srvCliStr(c.state.isClient), dtlsHandshake.Header.Type.String(),
-				pkt.record.Header.Epoch, dtlsHandshake.Header.MessageSequence)
-
-			c.handshakeCache.push(
-				handshakeRaw[recordlayer.FixedHeaderSize:],
-				pkt.record.Header.Epoch,
-				dtlsHandshake.Header.MessageSequence,
-				dtlsHandshake.Header.Type,
-				c.state.isClient,
-			)
-
-			rawHandshakePackets, err := c.processHandshakePacket(pkt, dtlsHandshake)
-			if err != nil {
-				return err
-			}
-			rawPackets = append(rawPackets, rawHandshakePackets...)
-		} else {
-			rawPacket, err := c.processPacket(pkt)
-			if err != nil {
-				return err
-			}
-			rawPackets = append(rawPackets, rawPacket)
+		pktRawPackets, err := c.prepareRawPacket(pkt)
+		if err != nil {
+			return nil, nil, err
 		}
+
+		rawPackets = append(rawPackets, pktRawPackets...)
 	}
 	if len(rawPackets) == 0 {
-		return nil
+		return nil, nil, nil
 	}
-	compactedRawPackets := c.compactRawPackets(rawPackets)
 
-	for _, compactedRawPackets := range compactedRawPackets {
-		if _, err := c.nextConn.WriteToContext(ctx, compactedRawPackets, c.rAddr); err != nil {
-			return netError(err)
+	return c.compactRawPackets(rawPackets), c.rAddr, nil
+}
+
+func (c *Conn) prepareRawPacket(pkt *packet) ([][]byte, error) {
+	dtlsHandshake, ok := pkt.record.Content.(*handshake.Handshake)
+	if ok {
+		if err := c.cacheHandshakePacket(pkt, dtlsHandshake); err != nil {
+			return nil, err
 		}
+
+		return c.processHandshakePacket(pkt, dtlsHandshake)
 	}
 
-	return nil
+	rawPacket, err := c.processPacket(pkt)
+	if err != nil {
+		return nil, err
+	}
+
+	return [][]byte{rawPacket}, nil
+}
+
+func (c *Conn) cacheHandshakePacket(pkt *packet, dtlsHandshake *handshake.Handshake) error {
+	handshakeRaw, err := pkt.record.Marshal()
+	if err != nil {
+		return err
+	}
+
+	c.log.Tracef("[handshake:%v] -> %s (epoch: %d, seq: %d)",
+		srvCliStr(c.state.isClient), dtlsHandshake.Header.Type.String(),
+		pkt.record.Header.Epoch, dtlsHandshake.Header.MessageSequence)
+
+	return c.handshakeCache.push(
+		handshakeRaw[recordlayer.FixedHeaderSize:],
+		pkt.record.Header.Epoch,
+		dtlsHandshake.Header.MessageSequence,
+		dtlsHandshake.Header.Type,
+		c.state.isClient,
+	)
+}
+
+type closeContext struct {
+	context.Context //nolint:containedctx
+	done            chan struct{}
+	errMu           sync.RWMutex
+	err             error
+	doneOnce        sync.Once
+}
+
+func (c *closeContext) Done() <-chan struct{} {
+	return c.done
+}
+
+func (c *closeContext) Err() error {
+	c.errMu.RLock()
+	err := c.err
+	c.errMu.RUnlock()
+	if err != nil {
+		return err
+	}
+
+	return context.Cause(c.Context)
+}
+
+func (c *closeContext) close(err error) {
+	c.doneOnce.Do(func() {
+		c.errMu.Lock()
+		c.err = err
+		c.errMu.Unlock()
+		close(c.done)
+	})
+}
+
+func (c *Conn) contextWithClose(ctx context.Context) (context.Context, context.CancelFunc) {
+	closeCtx := &closeContext{
+		Context: ctx,
+		done:    make(chan struct{}),
+	}
+	stop := make(chan struct{})
+	go func() {
+		select {
+		case <-c.closed.Done():
+			closeCtx.close(context.Canceled)
+		case <-ctx.Done():
+			err := context.Cause(ctx)
+			if err == nil {
+				err = context.DeadlineExceeded
+			}
+			closeCtx.close(err)
+		case <-stop:
+		}
+	}()
+
+	var stopOnce sync.Once
+	cancel := func() {
+		stopOnce.Do(func() {
+			close(stop)
+		})
+	}
+
+	return closeCtx, cancel
 }
 
 func (c *Conn) compactRawPackets(rawPackets [][]byte) [][]byte {
@@ -750,9 +918,9 @@ func (c *Conn) readAndBuffer(ctx context.Context) error { //nolint:cyclop
 		return err
 	}
 
-	var hasHandshake, isRetransmit bool
-	for _, p := range pkts {
-		hs, rtx, alert, err := c.handleIncomingPacket(ctx, p, rAddr, true)
+	var hasHandshake, isRetransmit, isClientHelloRetransmit bool
+	for _, packet := range pkts {
+		hs, rtx, alert, err := c.handleIncomingPacket(ctx, packet, rAddr, true)
 		if alert != nil {
 			if alertErr := c.notify(ctx, alert.Level, alert.Description); alertErr != nil {
 				if err == nil {
@@ -770,6 +938,7 @@ func (c *Conn) readAndBuffer(ctx context.Context) error { //nolint:cyclop
 		}
 		if hs {
 			hasHandshake = true
+			isClientHelloRetransmit = isClientHelloRetransmit || c.handshakeCache.isClientHelloRetransmit(packet)
 		}
 		if rtx {
 			isRetransmit = true
@@ -777,8 +946,9 @@ func (c *Conn) readAndBuffer(ctx context.Context) error { //nolint:cyclop
 	}
 	if hasHandshake {
 		s := recvHandshakeState{
-			done:         make(chan struct{}),
-			isRetransmit: isRetransmit,
+			done:                    make(chan struct{}),
+			isRetransmit:            isRetransmit,
+			isClientHelloRetransmit: isClientHelloRetransmit,
 		}
 		select {
 		case c.handshakeRecv <- s:
@@ -824,6 +994,7 @@ func (c *Conn) enqueueEncryptedPackets(packet addrPkt) bool {
 	defer c.lock.Unlock()
 
 	if len(c.encryptedPackets) < maxAppDataPacketQueueSize {
+		packet.data = bytes.Clone(packet.data) // the read buffer comes from poolReadBuffer and is reused
 		c.encryptedPackets = append(c.encryptedPackets, packet)
 
 		return true
@@ -854,6 +1025,19 @@ func (c *Conn) handleIncomingPacket(
 	}
 	// Validate epoch
 	remoteEpoch := c.state.getRemoteEpoch()
+	// DTLS 1.2 accepts old epochs until the handshake completes (RFC 6347, Section 4.1).
+	if header.Epoch == 0 && header.ContentType == protocol.ContentTypeAlert && remoteEpoch != 0 &&
+		c.isHandshakeCompletedSuccessfully() {
+		c.log.Debug("discarded alert from the old plaintext epoch")
+
+		return false, false, nil, nil
+	}
+	if header.Epoch > 1 {
+		return false, false, nil, nil
+	}
+	if header.Epoch > 0 && header.SequenceNumber < c.state.remoteReplayCutoff {
+		return false, false, nil, nil
+	}
 	if header.Epoch > remoteEpoch {
 		if header.Epoch > remoteEpoch+1 {
 			c.log.Debugf("discarded future packet (epoch: %d, seq: %d)",
@@ -884,6 +1068,22 @@ func (c *Conn) handleIncomingPacket(
 		)
 
 		return false, false, nil, nil
+	}
+
+	markReplay := markPacketAsValid
+	markPacketAsValid = func() bool {
+		latest := markReplay()
+		if header.Epoch > 0 {
+			next := header.SequenceNumber + 1
+			for previous := c.state.remoteSequenceNumber.Load(); next > previous; {
+				if c.state.remoteSequenceNumber.CompareAndSwap(previous, next) {
+					break
+				}
+				previous = c.state.remoteSequenceNumber.Load()
+			}
+		}
+
+		return latest
 	}
 
 	// originalCID indicates whether the original record had content type
@@ -972,7 +1172,9 @@ func (c *Conn) handleIncomingPacket(
 
 				continue
 			}
-			c.handshakeCache.push(out, epoch, header.MessageSequence, header.Type, !c.state.isClient)
+			if err := c.handshakeCache.push(out, epoch, header.MessageSequence, header.Type, !c.state.isClient); err != nil {
+				return false, false, &alert.Alert{Level: alert.Fatal, Description: alert.InternalError}, err
+			}
 		}
 
 		return true, isRetransmit, nil, nil
@@ -996,6 +1198,9 @@ func (c *Conn) handleIncomingPacket(
 
 		return false, false, a, &alertError{content}
 	case *protocol.ChangeCipherSpec:
+		if header.Epoch != 0 {
+			return false, false, nil, nil
+		}
 		if c.state.cipherSuite == nil || !c.state.cipherSuite.IsInitialized() {
 			if enqueue {
 				if ok := c.enqueueEncryptedPackets(addrPkt{rAddr, buf}); ok {
@@ -1022,10 +1227,19 @@ func (c *Conn) handleIncomingPacket(
 
 		isLatestSeqNum = markPacketAsValid()
 
-		select {
-		case c.decrypted <- content.Data:
-		case <-c.closed.Done():
-		case <-ctx.Done():
+		if !c.isHandshakeCompletedSuccessfully() {
+			// Read waits for the handshake to complete. Never block its packet
+			// reader on early application data: Finished may still be pending.
+			select {
+			case c.decrypted <- content.Data:
+			default:
+			}
+		} else {
+			select {
+			case c.decrypted <- content.Data:
+			case <-c.closed.Done():
+			case <-ctx.Done():
+			}
 		}
 
 	default:
@@ -1083,7 +1297,18 @@ func (c *Conn) notify(ctx context.Context, level alert.Level, desc alert.Descrip
 }
 
 func (c *Conn) setHandshakeCompletedSuccessfully() bool {
-	return c.handshakeCompletedSuccessfully.CompareAndSwap(false, true)
+	c.lock.Lock()
+	defer c.lock.Unlock()
+	if c.isHandshakeCompletedSuccessfully() {
+		return false
+	}
+	c.state.handshakeComplete = true
+	if !c.handshakeCompletedSuccessfully.CompareAndSwap(false, true) {
+		return false
+	}
+	c.handshakeCache.finish()
+
+	return true
 }
 
 func (c *Conn) isHandshakeCompletedSuccessfully() bool {
@@ -1236,33 +1461,27 @@ func (c *Conn) close(byUser bool) error {
 	c.closeLock.Lock()
 	cancelHandshaker := c.cancelHandshaker
 	cancelHandshakeReader := c.cancelHandshakeReader
-	c.closeLock.Unlock()
-
-	cancelHandshaker()
-	cancelHandshakeReader()
-
-	if c.isHandshakeCompletedSuccessfully() && byUser {
-		// Discard error from notify() to return non-error on the first user call of Close()
-		// even if the underlying connection is already closed.
-		_ = c.notify(context.Background(), alert.Warning, alert.CloseNotify)
-	}
-
-	c.closeLock.Lock()
-	// Don't return ErrConnClosed at the first time of the call from user.
 	closedByUser := c.connectionClosedByUser
 	if byUser {
 		c.connectionClosedByUser = true
 	}
 	isClosed := c.isConnectionClosed()
-	c.closed.Close()
+	if !isClosed {
+		c.closed.Close()
+	}
 	c.closeLock.Unlock()
 
-	if closedByUser {
-		return ErrConnClosed
+	cancelHandshaker()
+	cancelHandshakeReader()
+
+	if closedByUser || isClosed {
+		return nil
 	}
 
-	if isClosed {
-		return nil
+	if c.isHandshakeCompletedSuccessfully() && byUser {
+		// Discard error from notify() to return non-error on user Close()
+		// even if the underlying connection is already closed.
+		_ = c.notify(context.Background(), alert.Warning, alert.CloseNotify)
 	}
 
 	return c.nextConn.Close()

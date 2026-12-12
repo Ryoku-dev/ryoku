@@ -1,0 +1,12 @@
+[
+  {
+    "tab": "",
+    "group": "RULES",
+    "key": "wm.umbriel.layerRules",
+    "label": "Custom layer rules",
+    "desc": "Blur, dim or shield matching shell layers from capture",
+    "ctl": "list",
+    "src": "desktop.json",
+    "page": "layerrules"
+  }
+]

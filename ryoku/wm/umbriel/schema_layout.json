@@ -1,0 +1,604 @@
+[
+  {
+    "tab": "Layout",
+    "group": "WINDOW WIDTH",
+    "key": "wm.umbriel.scrolling.defaultExtentFraction",
+    "label": "New window width",
+    "desc": "How wide a new window opens in the scrolling layout, as a share of the screen width",
+    "ctl": "slid",
+    "src": "desktop.json",
+    "lo": 0.1,
+    "hi": 4,
+    "pct": true,
+    "page": "windowmanager",
+    "when": {
+      "desktop.appearance.layout": [
+        "scrolling"
+      ]
+    }
+  },
+  {
+    "tab": "Layout",
+    "group": "WINDOW WIDTH",
+    "key": "wm.umbriel.extentPresets",
+    "label": "Widths to switch between",
+    "desc": "The column widths the width-step keys cycle through, as percentages of the screen width",
+    "ctl": "chips",
+    "src": "desktop.json",
+    "opts": [
+      "0.33333, 0.66667",
+      "0.33333, 0.5, 0.66667",
+      "0.25, 0.5, 0.75"
+    ],
+    "optLabels": {
+      "0.33333, 0.66667": "Thirds",
+      "0.33333, 0.5, 0.66667": "Thirds and half",
+      "0.25, 0.5, 0.75": "Quarters"
+    },
+    "page": "windowmanager"
+  },
+  {
+    "tab": "Layout",
+    "group": "COLUMN FOCUS",
+    "key": "wm.umbriel.scrolling.centerFocused",
+    "label": "Keep the focused window centred",
+    "desc": "Centre the column holding focus whenever focus moves",
+    "ctl": "chips",
+    "src": "desktop.json",
+    "opts": [
+      "never",
+      "always",
+      "on-overflow"
+    ],
+    "optLabels": {
+      "never": "Never",
+      "always": "Always",
+      "on-overflow": "When it overflows"
+    },
+    "page": "windowmanager",
+    "when": {
+      "desktop.appearance.layout": [
+        "scrolling"
+      ]
+    }
+  },
+  {
+    "tab": "Layout",
+    "group": "COLUMN FOCUS",
+    "key": "wm.umbriel.scrolling.centerUnderfullStrip",
+    "label": "Centre a lone window",
+    "desc": "Centre a strip of windows narrower than the screen",
+    "ctl": "sw",
+    "src": "desktop.json",
+    "page": "windowmanager",
+    "when": {
+      "desktop.appearance.layout": [
+        "scrolling"
+      ]
+    }
+  },
+  {
+    "tab": "Layout",
+    "group": "COLUMN FOCUS",
+    "key": "wm.umbriel.scrolling.centerOnOverviewSelect",
+    "label": "Centre the window picked in the overview",
+    "desc": "Centre the column chosen in the overview when it closes",
+    "ctl": "sw",
+    "src": "desktop.json",
+    "adv": true,
+    "page": "windowmanager",
+    "when": {
+      "desktop.appearance.layout": [
+        "scrolling"
+      ]
+    }
+  },
+  {
+    "tab": "Layout",
+    "group": "WORKSPACES",
+    "key": "wm.umbriel.scrolling.scrollStep",
+    "label": "Scroll step",
+    "desc": "How far the view scrolls with each wheel or scroll action",
+    "ctl": "step",
+    "src": "desktop.json",
+    "lo": 1,
+    "hi": 1000,
+    "unit": "px",
+    "adv": true,
+    "page": "windowmanager",
+    "when": {
+      "desktop.appearance.layout": [
+        "scrolling"
+      ]
+    }
+  },
+  {
+    "tab": "Layout",
+    "group": "DWINDLE",
+    "key": "wm.umbriel.dwindle.preserveSplit",
+    "label": "Keep the split direction",
+    "desc": "Each split keeps the direction it was created with",
+    "ctl": "sw",
+    "src": "desktop.json",
+    "page": "windowmanager",
+    "when": {
+      "desktop.appearance.layout": [
+        "dwindle"
+      ]
+    }
+  },
+  {
+    "tab": "Layout",
+    "group": "DWINDLE",
+    "key": "wm.umbriel.dwindle.newTowardCursor",
+    "label": "New windows toward the pointer",
+    "desc": "A new window takes the half of the focused tile nearer the pointer",
+    "ctl": "sw",
+    "src": "desktop.json",
+    "page": "windowmanager",
+    "when": {
+      "desktop.appearance.layout": [
+        "dwindle"
+      ]
+    }
+  },
+  {
+    "tab": "Layout",
+    "group": "MASTER",
+    "key": "wm.umbriel.master.position",
+    "label": "Main window side",
+    "desc": "Where the main area sits; centre stacks windows on both sides",
+    "ctl": "seg",
+    "src": "desktop.json",
+    "opts": [
+      "left",
+      "right",
+      "center"
+    ],
+    "page": "windowmanager",
+    "optLabels": {
+      "center": "Centre"
+    },
+    "when": {
+      "desktop.appearance.layout": [
+        "master"
+      ]
+    }
+  },
+  {
+    "tab": "Layout",
+    "group": "MASTER",
+    "key": "wm.umbriel.master.defaultWidthFraction",
+    "label": "Main area size",
+    "desc": "How wide the main area starts, as a share of the screen width",
+    "ctl": "slid",
+    "src": "desktop.json",
+    "lo": 0.1,
+    "hi": 0.9,
+    "pct": true,
+    "page": "windowmanager",
+    "when": {
+      "desktop.appearance.layout": [
+        "master"
+      ]
+    }
+  },
+  {
+    "tab": "Layout",
+    "group": "MASTER",
+    "key": "wm.umbriel.master.newOnTop",
+    "label": "New windows at the top",
+    "desc": "New stack windows open at the top of the stack",
+    "ctl": "sw",
+    "src": "desktop.json",
+    "page": "windowmanager",
+    "when": {
+      "desktop.appearance.layout": [
+        "master"
+      ]
+    }
+  },
+  {
+    "tab": "Layout",
+    "group": "MASTER",
+    "key": "wm.umbriel.master.newBecomesMaster",
+    "label": "New windows become the main window",
+    "desc": "Each new window takes the main slot",
+    "ctl": "sw",
+    "src": "desktop.json",
+    "adv": true,
+    "page": "windowmanager",
+    "when": {
+      "desktop.appearance.layout": [
+        "master"
+      ]
+    }
+  },
+  {
+    "tab": "Layout",
+    "group": "NEW WINDOWS",
+    "key": "wm.umbriel.clientMaximize",
+    "label": "Maximise button",
+    "desc": "What a window's own maximise button does in a tiled layout",
+    "ctl": "seg",
+    "src": "desktop.json",
+    "opts": [
+      "column",
+      "edges"
+    ],
+    "optLabels": {
+      "column": "Fill its column",
+      "edges": "Fill to the edges"
+    },
+    "page": "windowmanager"
+  },
+  {
+    "tab": "Layout",
+    "group": "NEW WINDOWS",
+    "key": "wm.umbriel.newExitsFullscreen",
+    "label": "A new window can end fullscreen",
+    "desc": "Which arriving windows make a fullscreen window leave fullscreen",
+    "ctl": "seg",
+    "src": "desktop.json",
+    "opts": [
+      "none",
+      "tiled",
+      "floating",
+      "pinned",
+      "all"
+    ],
+    "page": "windowmanager"
+  },
+  {
+    "tab": "Layout",
+    "group": "TABBED COLUMNS",
+    "key": "wm.umbriel.tabs.defaultDisplay",
+    "label": "New columns shown as tabs",
+    "desc": "Stacked windows in a new column open as tabs instead of rows",
+    "ctl": "seg",
+    "src": "desktop.json",
+    "opts": [
+      "normal",
+      "tabbed"
+    ],
+    "page": "windowmanager"
+  },
+  {
+    "tab": "Layout",
+    "group": "TABBED COLUMNS",
+    "key": "wm.umbriel.tabs.newTabPosition",
+    "label": "New tabs join at",
+    "desc": "Where a consumed window joins its tab group",
+    "ctl": "seg",
+    "src": "desktop.json",
+    "opts": [
+      "end",
+      "after_active"
+    ],
+    "optLabels": {
+      "end": "The end",
+      "after_active": "After the active tab"
+    },
+    "page": "windowmanager"
+  },
+  {
+    "tab": "Layout",
+    "group": "TABBED COLUMNS",
+    "key": "wm.umbriel.tabs.wrapFocus",
+    "label": "Tab focus wraps",
+    "desc": "Stepping past the last tab wraps to the first",
+    "ctl": "sw",
+    "src": "desktop.json",
+    "page": "windowmanager"
+  },
+  {
+    "tab": "Layout",
+    "group": "TABBED COLUMNS",
+    "key": "wm.umbriel.tabs.scrollSwitchesTabs",
+    "label": "Wheel over the tab bar switches tabs",
+    "desc": "Scroll while over a tab strip to step through its tabs",
+    "ctl": "sw",
+    "src": "desktop.json",
+    "adv": true,
+    "page": "windowmanager"
+  },
+  {
+    "tab": "Layout",
+    "group": "TABBED COLUMNS",
+    "key": "wm.umbriel.tabs.middleClickCloses",
+    "label": "Middle-click a tab closes it",
+    "desc": "Middle-clicking a tab closes that window",
+    "ctl": "sw",
+    "src": "desktop.json",
+    "adv": true,
+    "page": "windowmanager"
+  },
+  {
+    "tab": "Layout",
+    "group": "STACKING",
+    "key": "wm.umbriel.stacking.dropZones",
+    "label": "Drop zones",
+    "desc": "Edge and corner drop previews while dragging in the stacking layout",
+    "ctl": "sw",
+    "src": "desktop.json",
+    "adv": true,
+    "page": "windowmanager",
+    "when": {
+      "desktop.appearance.layout": [
+        "stacking"
+      ]
+    }
+  },
+  {
+    "tab": "Layout",
+    "group": "STACKING",
+    "key": "wm.umbriel.stacking.dropZoneActions.top",
+    "label": "Top edge drop",
+    "desc": "What a window dropped on the top edge does",
+    "ctl": "seg",
+    "src": "desktop.json",
+    "adv": true,
+    "opts": [
+      "region",
+      "maximize",
+      "none"
+    ],
+    "page": "windowmanager",
+    "optLabels": {
+      "maximize": "Maximise"
+    },
+    "when": {
+      "desktop.appearance.layout": [
+        "stacking"
+      ]
+    }
+  },
+  {
+    "tab": "Layout",
+    "group": "STACKING",
+    "key": "wm.umbriel.stacking.dropZoneActions.bottom",
+    "label": "Bottom edge drop",
+    "desc": "What a window dropped on the bottom edge does",
+    "ctl": "seg",
+    "src": "desktop.json",
+    "adv": true,
+    "opts": [
+      "region",
+      "maximize",
+      "none"
+    ],
+    "page": "windowmanager",
+    "optLabels": {
+      "maximize": "Maximise"
+    },
+    "when": {
+      "desktop.appearance.layout": [
+        "stacking"
+      ]
+    }
+  },
+  {
+    "tab": "Layout",
+    "group": "STACKING",
+    "key": "wm.umbriel.stacking.dropZoneActions.left",
+    "label": "Left edge drop",
+    "desc": "What a window dropped on the left edge does",
+    "ctl": "seg",
+    "src": "desktop.json",
+    "adv": true,
+    "opts": [
+      "region",
+      "maximize",
+      "none"
+    ],
+    "page": "windowmanager",
+    "optLabels": {
+      "maximize": "Maximise"
+    },
+    "when": {
+      "desktop.appearance.layout": [
+        "stacking"
+      ]
+    }
+  },
+  {
+    "tab": "Layout",
+    "group": "STACKING",
+    "key": "wm.umbriel.stacking.dropZoneActions.right",
+    "label": "Right edge drop",
+    "desc": "What a window dropped on the right edge does",
+    "ctl": "seg",
+    "src": "desktop.json",
+    "adv": true,
+    "opts": [
+      "region",
+      "maximize",
+      "none"
+    ],
+    "page": "windowmanager",
+    "optLabels": {
+      "maximize": "Maximise"
+    },
+    "when": {
+      "desktop.appearance.layout": [
+        "stacking"
+      ]
+    }
+  },
+  {
+    "tab": "Layout",
+    "group": "STACKING",
+    "key": "wm.umbriel.stacking.dropZoneActions.top_left",
+    "label": "Top-left corner drop",
+    "desc": "What a window dropped on the top-left corner does",
+    "ctl": "seg",
+    "src": "desktop.json",
+    "adv": true,
+    "opts": [
+      "region",
+      "maximize",
+      "none"
+    ],
+    "page": "windowmanager",
+    "optLabels": {
+      "maximize": "Maximise"
+    },
+    "when": {
+      "desktop.appearance.layout": [
+        "stacking"
+      ]
+    }
+  },
+  {
+    "tab": "Layout",
+    "group": "STACKING",
+    "key": "wm.umbriel.stacking.dropZoneActions.top_right",
+    "label": "Top-right corner drop",
+    "desc": "What a window dropped on the top-right corner does",
+    "ctl": "seg",
+    "src": "desktop.json",
+    "adv": true,
+    "opts": [
+      "region",
+      "maximize",
+      "none"
+    ],
+    "page": "windowmanager",
+    "optLabels": {
+      "maximize": "Maximise"
+    },
+    "when": {
+      "desktop.appearance.layout": [
+        "stacking"
+      ]
+    }
+  },
+  {
+    "tab": "Layout",
+    "group": "STACKING",
+    "key": "wm.umbriel.stacking.dropZoneActions.bottom_left",
+    "label": "Bottom-left corner drop",
+    "desc": "What a window dropped on the bottom-left corner does",
+    "ctl": "seg",
+    "src": "desktop.json",
+    "adv": true,
+    "opts": [
+      "region",
+      "maximize",
+      "none"
+    ],
+    "page": "windowmanager",
+    "optLabels": {
+      "maximize": "Maximise"
+    },
+    "when": {
+      "desktop.appearance.layout": [
+        "stacking"
+      ]
+    }
+  },
+  {
+    "tab": "Layout",
+    "group": "STACKING",
+    "key": "wm.umbriel.stacking.dropZoneActions.bottom_right",
+    "label": "Bottom-right corner drop",
+    "desc": "What a window dropped on the bottom-right corner does",
+    "ctl": "seg",
+    "src": "desktop.json",
+    "adv": true,
+    "opts": [
+      "region",
+      "maximize",
+      "none"
+    ],
+    "page": "windowmanager",
+    "optLabels": {
+      "maximize": "Maximise"
+    },
+    "when": {
+      "desktop.appearance.layout": [
+        "stacking"
+      ]
+    }
+  },
+  {
+    "tab": "Layout",
+    "group": "ROOM FOR BARS AND DOCKS",
+    "key": "wm.umbriel.struts.left",
+    "label": "Left edge",
+    "desc": "Extra space kept clear at this edge, inside the bars and dock",
+    "ctl": "step",
+    "src": "desktop.json",
+    "lo": -512,
+    "hi": 512,
+    "unit": "px",
+    "page": "windowmanager"
+  },
+  {
+    "tab": "Layout",
+    "group": "ROOM FOR BARS AND DOCKS",
+    "key": "wm.umbriel.struts.right",
+    "label": "Right edge",
+    "desc": "Extra space kept clear at this edge, inside the bars and dock",
+    "ctl": "step",
+    "src": "desktop.json",
+    "lo": -512,
+    "hi": 512,
+    "unit": "px",
+    "page": "windowmanager"
+  },
+  {
+    "tab": "Layout",
+    "group": "ROOM FOR BARS AND DOCKS",
+    "key": "wm.umbriel.struts.top",
+    "label": "Top edge",
+    "desc": "Extra space kept clear at this edge, inside the bars and dock",
+    "ctl": "step",
+    "src": "desktop.json",
+    "lo": -512,
+    "hi": 512,
+    "unit": "px",
+    "page": "windowmanager"
+  },
+  {
+    "tab": "Layout",
+    "group": "ROOM FOR BARS AND DOCKS",
+    "key": "wm.umbriel.struts.bottom",
+    "label": "Bottom edge",
+    "desc": "Extra space kept clear at this edge, inside the bars and dock",
+    "ctl": "step",
+    "src": "desktop.json",
+    "lo": -512,
+    "hi": 512,
+    "unit": "px",
+    "page": "windowmanager"
+  },
+  {
+    "tab": "Behaviour",
+    "group": "WORKSPACES",
+    "key": "wm.umbriel.emptyWorkspaceAboveFirst",
+    "label": "Empty workspace first",
+    "desc": "Keep a leading empty workspace on dynamic outputs",
+    "ctl": "sw",
+    "src": "desktop.json",
+    "page": "windowmanager"
+  },
+  {
+    "tab": "Behaviour",
+    "group": "WORKSPACES",
+    "key": "wm.umbriel.crossOutputSwitch",
+    "label": "Named workspace on another display",
+    "desc": "Focusing a named workspace elsewhere either focuses it there or pulls it here",
+    "ctl": "seg",
+    "src": "desktop.json",
+    "opts": [
+      "focus",
+      "pull"
+    ],
+    "optLabels": {
+      "focus": "Focus it there",
+      "pull": "Pull it here"
+    },
+    "page": "windowmanager"
+  }
+]

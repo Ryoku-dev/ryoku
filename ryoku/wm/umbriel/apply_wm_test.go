@@ -80,11 +80,29 @@ func TestForeignSettingsAndMalformedShortcutsAreReportedOnce(t *testing.T) {
 	if len(rows) != 2 || rows[0].Key != "wm.niri" || rows[1].Key != "wm.umbriel.unknownKnob" {
 		t.Fatalf("want one line for niri and one per Umbriel key, got %+v", rows)
 	}
-	_, _, malformed := storeBinds(map[string]any{"desktop": map[string]any{
+	_, _, _, malformed := storeBinds(map[string]any{"desktop": map[string]any{
 		"keybindRebinds":  map[string]any{"SUPER + Q": 5.0},
 		"keybindDisabled": []any{true},
 	}})
 	if len(malformed) != 2 {
 		t.Fatalf("malformed shortcuts not reported: %+v", malformed)
+	}
+}
+
+// A failed type assertion yields 0, which reads as click focus, so a mistyped
+// value would be written silently instead of reported.
+func TestFollowMouseRejectsAWrongType(t *testing.T) {
+	for _, value := range []any{"always", true, nil, []any{1}} {
+		store := map[string]any{"desktop": map[string]any{"input": map[string]any{"followMouse": value}}}
+		sections, unhonored, mapped := wmSettings(store)
+		if len(sections["input.focus"]) != 0 {
+			t.Fatalf("followMouse %v wrote %v", value, sections["input.focus"])
+		}
+		if len(unhonored) != 1 || unhonored[0].Key != "desktop.input.followMouse" {
+			t.Fatalf("followMouse %v reported %+v", value, unhonored)
+		}
+		if !mapped["desktop.input.followMouse"] {
+			t.Fatalf("followMouse %v was left for the leaf sweep to report again", value)
+		}
 	}
 }

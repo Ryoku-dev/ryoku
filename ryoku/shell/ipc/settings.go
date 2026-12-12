@@ -1880,7 +1880,10 @@ func (d *daemon) deadSettingKeys() []string {
 	}
 	owned := map[string]bool{}
 	active := map[string]bool{}
-	for _, name := range wm.Providers() {
+	// Canvass every provider the seam knows, offered or not: the active one
+	// may be held back from offers (an experimental port), and leaving it
+	// out would mark every leaf it models dead and hide its Hub rows.
+	for _, name := range wm.AllProviders() {
 		c := wm.OpenNamed(name)
 		if !c.Available() {
 			continue

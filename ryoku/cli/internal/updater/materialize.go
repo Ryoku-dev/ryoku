@@ -99,7 +99,7 @@ func generatedSeedSet() map[string]bool {
 	// Every provider's per-machine files are seeded and kept regardless of which
 	// compositor is running, so an update under one never prunes another's. The
 	// names come from the provider because they are its own config format.
-	for _, name := range wm.Providers() {
+	for _, name := range wm.AllProviders() {
 		for _, rel := range wm.ConfigSeeds(name) {
 			seed[rel] = true
 		}
@@ -121,7 +121,7 @@ var generatedRels = generatedRelSet()
 
 func generatedRelSet() map[string]bool {
 	out := map[string]bool{}
-	for _, name := range wm.Providers() {
+	for _, name := range wm.AllProviders() {
 		dir := wm.ConfigDir(name)
 		for _, rel := range wm.GeneratedConfig(name) {
 			if d, _, ok := strings.Cut(rel, "/"); ok && d == dir {
@@ -136,7 +136,7 @@ func generatedRelSet() map[string]bool {
 // providers own, asked of the seam so no compositor is named here.
 func providerConfigDirs() map[string]bool {
 	out := map[string]bool{}
-	for _, name := range wm.Providers() {
+	for _, name := range wm.AllProviders() {
 		if dir := wm.ConfigDir(name); dir != "" {
 			out[dir] = true
 		}
@@ -178,7 +178,7 @@ var providerInstalled = func(name string) bool {
 func applyGenerated(configHome string) {
 	store := filepath.Join(configHome, "ryoku", "desktop.json")
 	hasStore := sys.Exists(store)
-	for _, name := range wm.Providers() {
+	for _, name := range wm.AllProviders() {
 		dir := wm.ConfigDir(name)
 		if dir == "" || !sys.Exists(filepath.Join(configHome, dir)) {
 			continue // tree not laid down: nothing to complete
@@ -343,7 +343,7 @@ func Materialize() error {
 
 	// Ensure each shipped provider's config directory exists before its
 	// generated files are rendered.
-	for _, name := range wm.Providers() {
+	for _, name := range wm.AllProviders() {
 		if dir := wm.ConfigDir(name); dir != "" && sys.Exists(filepath.Join(base, dir)) {
 			if err := os.MkdirAll(filepath.Join(dest, dir), 0o755); err != nil {
 				return fmt.Errorf(i18n.T("lay the %s config dir: %w"), name, err)

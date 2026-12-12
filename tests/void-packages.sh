@@ -90,10 +90,12 @@ walk_closure() {
 # shellcheck disable=SC2034 # filled by walk_closure through namerefs
 declare -A neutral_hard=() neutral_opt=() neutral_seen=() \
 	niri_hard=() niri_opt=() niri_seen=() \
-	hypr_hard=() hypr_opt=() hypr_seen=()
+	hypr_hard=() hypr_opt=() hypr_seen=() \
+	umbriel_hard=() umbriel_opt=() umbriel_seen=()
 walk_closure ryoku-desktop neutral_hard neutral_opt neutral_seen
 walk_closure ryoku-desktop-niri niri_hard niri_opt niri_seen
 walk_closure ryoku-desktop-hyprland hypr_hard hypr_opt hypr_seen
+walk_closure ryoku-desktop-umbriel umbriel_hard umbriel_opt umbriel_seen
 
 declare -A closure=() expected_lanes=()
 lane_order=(desktop dev system extra optional hyprland hardware:amd hardware:intel hardware:nvidia hardware:vm)
@@ -145,12 +147,12 @@ done < <(awk '
 	}
 ' "$ROOT/system/packages/hardware.packages")
 
-for pkg in "${!neutral_hard[@]}" "${!niri_hard[@]}"; do add_lane "$pkg" desktop; done
+for pkg in "${!neutral_hard[@]}" "${!niri_hard[@]}" "${!umbriel_hard[@]}"; do add_lane "$pkg" desktop; done
 for pkg in "${!hypr_hard[@]}" "${!hypr_opt[@]}"; do
 	[[ -z ${neutral_hard[$pkg]:-}${neutral_opt[$pkg]:-}${niri_hard[$pkg]:-}${niri_opt[$pkg]:-} ]] \
 		&& add_lane "$pkg" hyprland
 done
-for pkg in "${!neutral_opt[@]}" "${!niri_opt[@]}" "${!hypr_opt[@]}"; do
+for pkg in "${!neutral_opt[@]}" "${!niri_opt[@]}" "${!hypr_opt[@]}" "${!umbriel_opt[@]}"; do
 	closure[$pkg]=1
 	[[ -n ${expected_lanes[$pkg]:-} ]] || add_lane "$pkg" optional
 done
@@ -219,7 +221,7 @@ NR == 1 {
 		if ($2 == "@repo" && $4 != "Ryoku-owned package built from the checkout.")
 			bad("@repo mapping has the wrong ownership note")
 	} else {
-		if ($4 != "" && $4 !~ /^repo=(ryoku|multilib|nonfree|multilib-nonfree)$/)
+		if ($4 != "" && $4 !~ /^repo=(ryoku|multilib|nonfree|multilib-nonfree|universal)$/)
 			bad("invalid repository declaration " $4)
 		count = split($2, names, /[[:space:]]+/)
 		for (i = 1; i <= count; i++) if (!package_name(names[i])) bad("invalid Void package " names[i])
@@ -434,6 +436,7 @@ if [[ $MODE == --repo ]]; then
 	docker run --rm \
 		-e XBPS_ARCH=x86_64 \
 		-e "BASE_REPOSITORY=${VOID_REPOSITORY:-https://repo-default.voidlinux.org/current}" \
+		-e "UNIVERSAL_REPOSITORY=${VOID_UNIVERSAL_REPOSITORY:-https://universalrepo.pages.dev/void}" \
 		-e "REPO_ROWS=$repo_rows" \
 		-e "RESOLVED=$resolved" \
 		"${VOID_IMAGE:-ghcr.io/void-linux/void-glibc}" sh -eu -c '
@@ -442,7 +445,8 @@ if [[ $MODE == --repo ]]; then
 			"main $base" \
 			"multilib $base/multilib" \
 			"nonfree $base/nonfree" \
-			"multilib-nonfree $base/multilib/nonfree"; do
+			"multilib-nonfree $base/multilib/nonfree" \
+			"universal ${UNIVERSAL_REPOSITORY%/}"; do
 			set -- $spec
 			if ! xbps-query -i -M --repository "$2" -Rs "" > "/tmp/repo-$1.raw"; then
 				printf "void-packages: failed to fetch %s repository index\n" "$1" >&2
@@ -468,7 +472,7 @@ if [[ $MODE == --repo ]]; then
 		printf "%s\n" "$REPO_ROWS" | while IFS="$tab" read -r declared pkg; do
 			[ -n "$pkg" ] || continue
 			actual=
-			for repository in main multilib nonfree multilib-nonfree; do
+			for repository in main multilib nonfree multilib-nonfree universal; do
 				if grep -qxF "$pkg" "/tmp/repo-$repository"; then
 					actual=$repository
 					break
@@ -489,6 +493,7 @@ if [[ $MODE == --repo ]]; then
 				multilib) enabler=void-repo-multilib ;;
 				nonfree) enabler=void-repo-nonfree ;;
 				multilib-nonfree) enabler=void-repo-multilib-nonfree ;;
+				universal) enabler= ;;
 			esac
 			if [ -n "$enabler" ] && ! printf "%s\n" "$RESOLVED" | grep -qxF "$enabler"; then
 				printf "void-packages: %s needs missing resolver output %s\n" "$pkg" "$enabler" >&2

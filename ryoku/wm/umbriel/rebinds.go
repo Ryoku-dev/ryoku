@@ -4,6 +4,7 @@ import (
 	_ "embed"
 	"fmt"
 	"sort"
+	"strconv"
 	"strings"
 
 	wm "ryoku-wm"
@@ -53,6 +54,12 @@ func umbrielChord(chord string) (string, bool) {
 	if len(parts) == 0 {
 		return "", false
 	}
+	// Modifiers canonicalise to Mod, Ctrl, Alt, Shift order: the store
+	// preserves the order a chord was written in, and Shift+Mod+L must
+	// land on the same Umbriel chord as Mod+Shift+L or the two spellings
+	// bind twice and the compositor picks one unpredictably.
+	modRank := map[string]int{"Mod": 0, "Ctrl": 1, "Alt": 2, "Shift": 3}
+	var mods []string
 	out := make([]string, 0, len(parts))
 	for i, raw := range parts {
 		tok := strings.TrimSpace(raw)
@@ -62,13 +69,13 @@ func umbrielChord(chord string) (string, bool) {
 		if i < len(parts)-1 {
 			switch strings.ToUpper(tok) {
 			case "SUPER", "SUPERKEY", "MOD", "WIN", "META", "LOGO":
-				out = append(out, "Mod")
+				mods = append(mods, "Mod")
 			case "CTRL", "CONTROL":
-				out = append(out, "Ctrl")
+				mods = append(mods, "Ctrl")
 			case "ALT":
-				out = append(out, "Alt")
+				mods = append(mods, "Alt")
 			case "SHIFT":
-				out = append(out, "Shift")
+				mods = append(mods, "Shift")
 			default:
 				return "", false
 			}
@@ -79,6 +86,8 @@ func umbrielChord(chord string) (string, bool) {
 			out = append(out, "WheelUp")
 		case "mouse_down":
 			out = append(out, "WheelDown")
+		case "mouse:273":
+			out = append(out, "MouseRight")
 		case "comma":
 			out = append(out, "Comma")
 		case "period":
@@ -92,7 +101,17 @@ func umbrielChord(chord string) (string, bool) {
 			out = append(out, tok)
 		}
 	}
-	return strings.Join(out, "+"), true
+	sort.SliceStable(mods, func(i, j int) bool { return modRank[mods[i]] < modRank[mods[j]] })
+	seen := map[string]bool{}
+	ordered := make([]string, 0, len(mods)+len(out))
+	for _, m := range mods {
+		if !seen[m] {
+			seen[m] = true
+			ordered = append(ordered, m)
+		}
+	}
+	ordered = append(ordered, out...)
+	return strings.Join(ordered, "+"), true
 }
 
 // chordAliases expands one legend chord into the concrete Umbriel chords it
@@ -134,15 +153,74 @@ type bindLine struct {
 	value string
 }
 
-// resolvedBinds applies the store's rebinds and disabled list to the shipped
-// bind template and returns the effective table, each shipped chord's
-// effective chord ("" when disabled), the rebinds it accepted, and the rows
-// Umbriel cannot honour. Both the generated rebinds.toml and the keybind legend
-// are built from this one resolution, so a rejected rebind never shows as
+// customBind is one user shortcut from desktop.keybinds, the store list the
+// Hub's Shortcuts page writes. Release is not carried: niri drops it the same
+// way, and Umbriel fires the bind on press.
+type customBind struct {
+	Keys   string
+	Action string
+	Value  string
+}
+
+// umbrielCustomAction maps a store keybind action onto its Umbriel action
+// string, mirroring niri's customAction: exec spawns through the shell, the
+// window actions take none, and the workspace actions take a one-based index.
+// An unknown action yields a reason so the bind is reported, not dropped; an
+// empty exec is degenerate and dropped silently.
+func umbrielCustomAction(k customBind) (string, string) {
+	switch k.Action {
+	case "exec", "":
+		if strings.TrimSpace(k.Value) == "" {
+			return "", ""
+		}
+		return "spawn " + strings.TrimSpace(k.Value), ""
+	case "close":
+		return "window-close", ""
+	case "fullscreen":
+		return "window-toggle-fullscreen", ""
+	case "togglefloating":
+		return "window-toggle-floating", ""
+	case "workspace":
+		if n, ok := workspaceIndex(k.Value); ok {
+			return fmt.Sprintf("workspace-switch --index %d", n), ""
+		}
+		return "", fmt.Sprintf("Umbriel needs a workspace number here, not %q.", k.Value)
+	case "movetoworkspace":
+		if n, ok := workspaceIndex(k.Value); ok {
+			return fmt.Sprintf("window-move-to-workspace --index %d", n), ""
+		}
+		return "", fmt.Sprintf("Umbriel needs a workspace number here, not %q.", k.Value)
+	case "movetoworkspacesilent":
+		if n, ok := workspaceIndex(k.Value); ok {
+			return fmt.Sprintf("window-move-to-workspace-silent --index %d", n), ""
+		}
+		return "", fmt.Sprintf("Umbriel needs a workspace number here, not %q.", k.Value)
+	}
+	return "", "Umbriel can't run this action from a shortcut."
+}
+
+// workspaceIndex parses a custom bind's workspace value as a one-based index
+// in the range Umbriel's workspace selectors accept.
+func workspaceIndex(v string) (int, bool) {
+	n, err := strconv.Atoi(strings.TrimSpace(v))
+	if err != nil || n < 1 || n > 64 {
+		return 0, false
+	}
+	return n, true
+}
+
+// resolvedBinds applies the store's custom binds, rebinds and disabled list to
+// the shipped bind template and returns the effective table, each shipped
+// chord's effective chord ("" when unbound), the rebinds it accepted, and the
+// rows Umbriel cannot honour. Chords resolve to exactly one winner, custom
+// over rebound over static as on niri, so a rebind onto a chord whose own bind
+// moved away or was switched off claims it instead of being rejected; a
+// rebind that loses its target to an earlier claim is reported rather than
+// emitted twice. Both the generated rebinds.toml and the keybind legend are
+// built from this one resolution, so a rejected rebind never shows as
 // effective in the Hub.
-func resolvedBinds(rebinds map[string]string, disabled []string) ([]bindLine, map[string]string, map[string]string, []wm.Unhonored) {
-	// Parse the shipped table first so a rebind onto an existing chord is
-	// rejected before it can produce two bindings for the same key.
+func resolvedBinds(rebinds map[string]string, disabled []string, customs []customBind) ([]bindLine, map[string]string, map[string]string, []wm.Unhonored) {
+	// Parse the shipped table the resolution starts from.
 	var shipped []bindLine
 	base := map[string]bool{}
 	for _, raw := range strings.Split(string(defaultBinds), "\n") {
@@ -159,10 +237,47 @@ func resolvedBinds(rebinds map[string]string, disabled []string) ([]bindLine, ma
 		base[chord] = true
 	}
 
-	remap := map[string]string{}
+	// A bind the user switched off claims nothing, rebound or not, so its
+	// chord is free for another bind to take.
+	off := map[string]bool{}
+	for _, chord := range disabled {
+		for _, alias := range chordAliases(chord) {
+			off[alias] = true
+		}
+	}
+
 	claimed := map[string]bool{}
-	accepted := map[string]string{}
+	var lines []bindLine
 	var unhonored []wm.Unhonored
+	// Priority 1: user custom binds win every chord they take.
+	for i, k := range customs {
+		action, reason := umbrielCustomAction(k)
+		if action == "" {
+			if reason != "" {
+				unhonored = append(unhonored, wm.Unhonored{Key: fmt.Sprintf("desktop.keybinds[%d]", i), Reason: reason})
+			}
+			continue
+		}
+		chord, ok := umbrielChord(strings.TrimSpace(k.Keys))
+		if !ok {
+			unhonored = append(unhonored, wm.Unhonored{Key: fmt.Sprintf("desktop.keybinds[%d]", i), Reason: "Umbriel can't use this key combination."})
+			continue
+		}
+		if claimed[chord] {
+			unhonored = append(unhonored, wm.Unhonored{Key: fmt.Sprintf("desktop.keybinds[%d]", i), Reason: "That chord is already bound by another custom shortcut."})
+			continue
+		}
+		claimed[chord] = true
+		lines = append(lines, bindLine{chord: chord, value: tomlString(action)})
+	}
+
+	accepted := map[string]string{}
+	// rebindCandidate is one validated rebind awaiting its claim pass.
+	type rebindCandidate struct {
+		from, to   string
+		froms, tos []string
+	}
+	var candidates []rebindCandidate
 	// The Hub records a rebind over a chord the catalogue ships, which is the
 	// only key a legend row is keyed by. A source naming one member of a family
 	// would move one of ten keys the row stands for, leaving the legend unable
@@ -202,63 +317,77 @@ func resolvedBinds(rebinds map[string]string, disabled []string) ([]bindLine, ma
 			unhonored = append(unhonored, wm.Unhonored{Key: "desktop.keybindRebinds." + from, Reason: "The original chord is not bound on Umbriel."})
 			continue
 		}
-		// A family is one row in the Hub, so a single collision rejects the
-		// whole rebind rather than silently remapping its other members.
-		collides := false
-		for i := range froms {
-			if _, exists := remap[froms[i]]; exists {
-				collides = true
-				break
+		candidates = append(candidates, rebindCandidate{from: from, to: to, froms: froms, tos: tos})
+	}
+	// Priority 2: rebound defaults claim their targets before the static
+	// defaults, so a rebind onto another default's chord wins and the static
+	// default drops. A member whose shipped chord was switched off claims
+	// nothing. A family is one row in the Hub, so a single lost member
+	// rejects the whole rebind rather than remapping the rest.
+	remap := map[string]string{}
+	for _, c := range candidates {
+		type pair struct{ from, to string }
+		var pairs []pair
+		for i := range c.froms {
+			if !off[c.froms[i]] {
+				pairs = append(pairs, pair{c.froms[i], c.tos[i]})
 			}
-			if claimed[tos[i]] || (tos[i] != froms[i] && base[tos[i]]) {
+		}
+		if len(pairs) == 0 {
+			continue
+		}
+		collides := false
+		for _, p := range pairs {
+			if claimed[p.to] {
 				collides = true
 				break
 			}
 		}
 		if collides {
-			unhonored = append(unhonored, wm.Unhonored{Key: "desktop.keybindRebinds." + from, Reason: "That chord is already bound on Umbriel."})
+			unhonored = append(unhonored, wm.Unhonored{Key: "desktop.keybindRebinds." + c.from, Reason: "That chord is already bound on Umbriel."})
 			continue
 		}
-		for i := range froms {
-			remap[froms[i]] = tos[i]
-			claimed[tos[i]] = true
+		for _, p := range pairs {
+			remap[p.from] = p.to
+			claimed[p.to] = true
 		}
-		accepted[from] = to
-	}
-	off := map[string]bool{}
-	for _, chord := range disabled {
-		for _, alias := range chordAliases(chord) {
-			off[alias] = true
-		}
+		accepted[c.from] = c.to
 	}
 
-	var lines []bindLine
+	// Priority 3: static defaults take what is left. Every shipped chord
+	// starts unbound in the legend's view and is filled only when its line
+	// is emitted, so a displaced default reads as unbound, not enabled.
 	effective := map[string]string{}
 	for _, l := range shipped {
+		effective[l.chord] = ""
+	}
+	for _, l := range shipped {
 		from := l.chord
-		effective[from] = ""
-		// The Hub records a disabled chord under its shipped key even after a
-		// rebind, so check the original before remapping it.
-		if off[from] {
+		if _, isRebound := remap[from]; isRebound {
 			continue
 		}
-		if to, ok := remap[from]; ok {
-			l.chord = to
-		}
-		// A rebind target that is itself disabled must not be emitted.
-		if off[l.chord] {
+		if off[from] || claimed[from] {
 			continue
 		}
-		effective[from] = l.chord
+		claimed[from] = true
+		effective[from] = from
 		lines = append(lines, l)
+	}
+	for _, l := range shipped {
+		to, isRebound := remap[l.chord]
+		if !isRebound {
+			continue
+		}
+		effective[l.chord] = to
+		lines = append(lines, bindLine{chord: to, value: l.value})
 	}
 	sort.Slice(lines, func(i, j int) bool { return lines[i].chord < lines[j].chord })
 	return lines, effective, accepted, unhonored
 }
 
 // renderBinds renders the resolved table as a TOML keybind section.
-func renderBinds(rebinds map[string]string, disabled []string) (string, []wm.Unhonored) {
-	lines, _, _, unhonored := resolvedBinds(rebinds, disabled)
+func renderBinds(rebinds map[string]string, disabled []string, customs []customBind) (string, []wm.Unhonored) {
+	lines, _, _, unhonored := resolvedBinds(rebinds, disabled, customs)
 	var b strings.Builder
 	b.WriteString("[keybinds]\n")
 	for _, l := range lines {

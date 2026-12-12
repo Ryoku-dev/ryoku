@@ -84,10 +84,12 @@ walk_closure() {
 # shellcheck disable=SC2034 # filled by walk_closure through namerefs
 declare -A neutral_hard=() neutral_opt=() neutral_seen=() \
 	niri_hard=() niri_opt=() niri_seen=() \
-	hypr_hard=() hypr_opt=() hypr_seen=()
+	hypr_hard=() hypr_opt=() hypr_seen=() \
+	umbriel_hard=() umbriel_opt=() umbriel_seen=()
 walk_closure ryoku-desktop neutral_hard neutral_opt neutral_seen
 walk_closure ryoku-desktop-niri niri_hard niri_opt niri_seen
 walk_closure ryoku-desktop-hyprland hypr_hard hypr_opt hypr_seen
+walk_closure ryoku-desktop-umbriel umbriel_hard umbriel_opt umbriel_seen
 
 declare -A closure=() expected_lanes=()
 lane_order=(desktop dev system extra optional hyprland hardware:amd hardware:intel hardware:nvidia hardware:vm)
@@ -119,12 +121,12 @@ done < <(awk '
 	}
 ' "$ROOT/system/packages/hardware.packages")
 
-for pkg in "${!neutral_hard[@]}" "${!niri_hard[@]}"; do add_lane "$pkg" desktop; done
+for pkg in "${!neutral_hard[@]}" "${!niri_hard[@]}" "${!umbriel_hard[@]}"; do add_lane "$pkg" desktop; done
 for pkg in "${!hypr_hard[@]}" "${!hypr_opt[@]}"; do
 	[[ -z ${neutral_hard[$pkg]:-}${neutral_opt[$pkg]:-}${niri_hard[$pkg]:-}${niri_opt[$pkg]:-} ]] \
 		&& add_lane "$pkg" hyprland
 done
-for pkg in "${!neutral_opt[@]}" "${!niri_opt[@]}" "${!hypr_opt[@]}"; do
+for pkg in "${!neutral_opt[@]}" "${!niri_opt[@]}" "${!hypr_opt[@]}" "${!umbriel_opt[@]}"; do
 	closure[$pkg]=1
 	[[ -n ${expected_lanes[$pkg]:-} ]] || add_lane "$pkg" optional
 done

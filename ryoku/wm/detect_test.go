@@ -63,13 +63,11 @@ func TestSessionGap(t *testing.T) {
 	}
 }
 
-func TestProvidersHideUmbrielUnlessOptedIn(t *testing.T) {
-	t.Setenv("RYOKU_WM_EXPERIMENTAL", "")
-	if got := strings.Join(Providers(), ","); got != "hyprland,niri" {
-		t.Fatalf("Providers() = %s, want hyprland,niri", got)
-	}
-	t.Setenv("RYOKU_WM_EXPERIMENTAL", "1")
+func TestProvidersOfferEveryKnownCompositor(t *testing.T) {
 	if got := strings.Join(Providers(), ","); got != "hyprland,niri,umbriel" {
-		t.Fatalf("opted-in Providers() = %s, want hyprland,niri,umbriel", got)
+		t.Fatalf("Providers() = %s, want hyprland,niri,umbriel", got)
+	}
+	if got := strings.Join(AllProviders(), ","); got != strings.Join(Providers(), ",") {
+		t.Fatalf("AllProviders() = %s diverges from the offer list", got)
 	}
 }

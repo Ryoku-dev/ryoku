@@ -58,7 +58,9 @@ var scanProviderImports = readProviderImports
 func providerImportMetadataList() []providerImportMetadata {
 	detected := wm.Detect().Name
 	var out []providerImportMetadata
-	for _, id := range wm.Providers() {
+	// Canvass installed providers, offered or not: importing reads what is
+	// on the box, regardless of what the switcher may offer.
+	for _, id := range wm.AllProviders() {
 		client := wm.OpenNamed(id)
 		if !client.Available() {
 			continue
@@ -133,7 +135,7 @@ func detectImportSource() providerImportMetadata {
 
 func readProviderImports(source string) []providerImportScan {
 	var out []providerImportScan
-	for _, id := range wm.Providers() {
+	for _, id := range wm.AllProviders() {
 		client := wm.OpenNamed(id)
 		if !client.Available() {
 			continue

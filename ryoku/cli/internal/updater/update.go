@@ -2834,7 +2834,9 @@ func login1GraphicalUserProperties(properties map[string]dbus.Variant) bool {
 	desktop, desktopOK := properties["Desktop"].Value().(string)
 	desktop = strings.ToLower(desktop)
 	supported := false
-	for _, provider := range wm.Providers() {
+	// Detection, not an offer: a live session of an unoffered provider is
+	// still a graphical session the update must not sleep out from under.
+	for _, provider := range wm.AllProviders() {
 		if desktop == strings.ToLower(provider) {
 			supported = true
 			break

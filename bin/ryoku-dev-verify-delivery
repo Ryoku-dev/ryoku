@@ -38,6 +38,30 @@ delivered() {
 	return 1
 }
 
+# A compositor payload file is delivered when a package/installer/deploy names it
+# (or its tree), or when it is part of the committed payload the dev deploy's
+# generic active-provider swap ships: deploy.sh copies ../$wm_name/. for whichever
+# provider `ryoku wm config` reports, and a clean-checkout package copies the same
+# committed tree. The credit is limited to git-tracked files so an untracked file
+# planted in the working tree, which no clean-checkout package would carry, is
+# reported as an orphan instead of riding the wholesale swap.
+wm_delivered() {
+	local p="umbriel/${1#*/umbriel/}"
+	# Walk named subpaths only. The bare "umbriel" ancestor is not a delivery
+	# reference: it matches pkgname=umbriel in the recipes and would credit an
+	# untracked file. The whole-tree copy is matched separately below.
+	while [[ $p == umbriel/* ]]; do
+		grep -Fq -e "$p" -e "ryoku/$p" "${sources[@]}" && return 0
+		p="$(dirname "$p")"
+	done
+	# The whole-tree package copy only reaches a clean checkout, so a tracked
+	# file may ride it; an untracked file must not.
+	git ls-files --error-unmatch "$1" >/dev/null 2>&1 || return 1
+	grep -Fq 'ryoku/umbriel/.' "${sources[@]}" && return 0
+	grep -Fq 'cp -a "$here/../$wm_name/." "$staging/"' ryoku/shell/deploy.sh &&
+		grep -Fq 'ProviderUmbriel:' ryoku/wm/detect.go
+}
+
 fail=0
 
 # 1. config orphans. every dotfile under ryoku/apps that ends up in a user's
@@ -59,6 +83,25 @@ done < <(find ryoku/apps -type f \
 	-not -name '*.cpp' -not -name '*.h' -not -name '*.hpp' -not -name '*.qml' -not -name 'CMakeLists.txt' ! -executable)
 
 (( fail )) || say "delivery: every ryoku/apps config is shipped by a package, installer, or deploy path"
+
+# 1a. compositor payload orphans. ryoku/umbriel is the Umbriel config tree the
+# variant package and the dev deploy lay into ~/.config/umbriel; a file there no
+# delivery path ships never reaches a user. The generated settings.toml and
+# rebinds.toml are authored at deploy, not shipped, so they are absent here.
+if [[ -d ryoku/umbriel ]]; then
+	wm_fail=0
+	while IFS= read -r f; do
+		wm_delivered "$f" || {
+			echo "delivery: ${f#"$repo"/} is in the repo but no package/installer/deploy ships it (users never get it)" >&2
+			wm_fail=1
+		}
+	done < <(find ryoku/umbriel -type f -not -name '*.md' ! -executable)
+	if (( wm_fail )); then
+		fail=1
+	else
+		say "delivery: every ryoku/umbriel config is shipped by a package, installer, or deploy path"
+	fi
+fi
 
 # 1b. the translation catalog. Every language in the one table must have a
 # catalog file, and the catalog directory must be shipped: a language listed in

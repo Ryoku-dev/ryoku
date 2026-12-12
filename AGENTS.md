@@ -80,6 +80,16 @@ These are not negotiable. Most are enforced by the git hooks in `.githooks/`.
    app keeps its own style or colour picker, and no surface sets a corner
    radius or a colour value by hand. See `docs/lithic/styles.md`.
 
+10. **Verify against the source, not against the plan.** Before any claim about
+    a machine, a repository, a package or a build is acted on, settle it against
+    the thing itself: the distro's own package manager, the repository's own
+    API, the artifact's own bytes. A plan's description of a build is not the
+    build, and a package's presence in a repository is not its version. The
+    cheap checks are one command each: `xbps-query -R --property=pkgver`,
+    `dnf repoquery`, `pacman -Si`, a `curl` against the release API, or reading
+    the template that decides the value. Run the cheap check before an hour of
+    compiling, and again before reporting a result as proof.
+
 ## Top-level map
 
 | Path | Purpose |

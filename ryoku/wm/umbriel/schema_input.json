@@ -1,0 +1,329 @@
+[
+  {
+    "tab": "Behaviour",
+    "group": "KEYBOARD",
+    "key": "wm.umbriel.keyboard.trackLayout",
+    "label": "Keyboard layout scope",
+    "desc": "One layout for the whole session, or one remembered per window",
+    "ctl": "seg",
+    "src": "desktop.json",
+    "opts": [
+      "global",
+      "window"
+    ],
+    "optLabels": {
+      "global": "Everywhere",
+      "window": "Per window"
+    },
+    "page": "windowmanager"
+  },
+  {
+    "tab": "Behaviour",
+    "group": "POINTER",
+    "key": "wm.umbriel.touchpad.dragLock",
+    "label": "Drag lock",
+    "desc": "How a tap-and-drag stays held after you lift your finger",
+    "ctl": "seg",
+    "src": "desktop.json",
+    "adv": true,
+    "opts": [
+      "off",
+      "timeout",
+      "sticky"
+    ],
+    "page": "windowmanager"
+  },
+  {
+    "tab": "Behaviour",
+    "group": "POINTER",
+    "key": "wm.umbriel.touchpad.scrollMethod",
+    "label": "Touchpad scrolling",
+    "desc": "Two-finger scrolling, edge scrolling, or none",
+    "ctl": "seg",
+    "src": "desktop.json",
+    "adv": true,
+    "opts": [
+      "two_finger",
+      "edge",
+      "none"
+    ],
+    "optLabels": {
+      "two_finger": "Two fingers",
+      "edge": "Edge",
+      "none": "None"
+    },
+    "page": "windowmanager"
+  },
+  {
+    "tab": "Behaviour",
+    "group": "POINTER",
+    "key": "wm.umbriel.touchpad.tapButtonMap",
+    "label": "Tap buttons",
+    "desc": "What one, two and three finger taps press",
+    "ctl": "seg",
+    "src": "desktop.json",
+    "adv": true,
+    "opts": [
+      "left_right_middle",
+      "left_middle_right"
+    ],
+    "optLabels": {
+      "left_right_middle": "Left, right, middle",
+      "left_middle_right": "Left, middle, right"
+    },
+    "page": "windowmanager"
+  },
+  {
+    "tab": "Behaviour",
+    "group": "POINTER",
+    "key": "wm.umbriel.touchpad.disableOnExternalMouse",
+    "label": "Ignore touchpad with a mouse attached",
+    "desc": "Disable the touchpad while an external mouse is connected",
+    "ctl": "sw",
+    "src": "desktop.json",
+    "adv": true,
+    "page": "windowmanager"
+  },
+  {
+    "tab": "Behaviour",
+    "group": "POINTER",
+    "key": "wm.umbriel.mouseScrollButton",
+    "label": "Scroll with a mouse button",
+    "desc": "Hold this button and move the mouse to scroll",
+    "ctl": "seg",
+    "src": "desktop.json",
+    "adv": true,
+    "opts": [
+      "",
+      "MouseLeft",
+      "MouseRight",
+      "MouseMiddle",
+      "MouseBack",
+      "MouseForward"
+    ],
+    "optLabels": {
+      "": "None"
+    },
+    "page": "windowmanager"
+  },
+  {
+    "tab": "Behaviour",
+    "group": "POINTER",
+    "key": "wm.umbriel.mouseScrollButtonLock",
+    "label": "Latch button scrolling",
+    "desc": "Toggle button scrolling with a press instead of holding",
+    "ctl": "sw",
+    "src": "desktop.json",
+    "adv": true,
+    "when": {
+      "wm.umbriel.mouseScrollButton": [
+        "MouseLeft",
+        "MouseRight",
+        "MouseMiddle",
+        "MouseBack",
+        "MouseForward"
+      ]
+    },
+    "page": "windowmanager"
+  },
+  {
+    "tab": "Behaviour",
+    "group": "POINTER",
+    "key": "wm.umbriel.tabletEnabled",
+    "label": "Tablet input",
+    "desc": "Accept pen and tablet input",
+    "ctl": "sw",
+    "src": "desktop.json",
+    "adv": true,
+    "page": "windowmanager"
+  },
+  {
+    "tab": "Behaviour",
+    "group": "POINTER",
+    "key": "wm.umbriel.tabletMapToOutput",
+    "label": "Confine the tablet to a display",
+    "desc": "Only draw on this display connector; empty follows the focused output",
+    "ctl": "text",
+    "src": "desktop.json",
+    "adv": true,
+    "page": "windowmanager"
+  },
+  {
+    "tab": "Behaviour",
+    "group": "POINTER",
+    "key": "wm.umbriel.tabletLeftHanded",
+    "label": "Left-handed tablet",
+    "desc": "Flip the tablet orientation for left-handed use",
+    "ctl": "sw",
+    "src": "desktop.json",
+    "adv": true,
+    "page": "windowmanager"
+  },
+  {
+    "tab": "Behaviour",
+    "group": "POINTER",
+    "key": "wm.umbriel.touchEnabled",
+    "label": "Touch input",
+    "desc": "Accept touchscreen input",
+    "ctl": "sw",
+    "src": "desktop.json",
+    "adv": true,
+    "page": "windowmanager"
+  },
+  {
+    "tab": "Behaviour",
+    "group": "POINTER",
+    "key": "wm.umbriel.touchMapToOutput",
+    "label": "Confine touch to a display",
+    "desc": "Only touch this display connector; empty uses the built-in panel",
+    "ctl": "text",
+    "src": "desktop.json",
+    "adv": true,
+    "page": "windowmanager"
+  },
+  {
+    "tab": "Behaviour",
+    "group": "POINTER",
+    "key": "wm.umbriel.cursorHardwareCursor",
+    "label": "Hardware cursor",
+    "desc": "Use the hardware cursor plane where the display offers one",
+    "ctl": "sw",
+    "src": "desktop.json",
+    "adv": true,
+    "page": "windowmanager"
+  },
+  {
+    "tab": "Behaviour",
+    "group": "POINTER",
+    "key": "wm.umbriel.cursorWarpOnOpen",
+    "label": "Pointer follows new windows",
+    "desc": "Move the pointer onto a new window that takes focus",
+    "ctl": "sw",
+    "src": "desktop.json",
+    "adv": true,
+    "page": "windowmanager"
+  },
+  {
+    "tab": "Behaviour",
+    "group": "POINTER",
+    "key": "wm.umbriel.cursorHideOnTouch",
+    "label": "Hide pointer while touching",
+    "desc": "Hide the pointer while the touchscreen is in use",
+    "ctl": "sw",
+    "src": "desktop.json",
+    "adv": true,
+    "page": "windowmanager"
+  },
+  {
+    "tab": "Behaviour",
+    "group": "CLICK TO FOCUS",
+    "key": "wm.umbriel.focusHoverRaises",
+    "label": "Hover raises windows",
+    "desc": "Windows under the pointer rise above their neighbours",
+    "ctl": "sw",
+    "src": "desktop.json",
+    "adv": true,
+    "page": "windowmanager"
+  },
+  {
+    "tab": "Behaviour",
+    "group": "CLICK TO FOCUS",
+    "key": "wm.umbriel.focusHoverRaiseDelayMs",
+    "label": "Raise delay",
+    "desc": "How long the pointer rests on a window before it rises; focus is instant",
+    "ctl": "step",
+    "src": "desktop.json",
+    "lo": 0,
+    "hi": 10000,
+    "unit": "ms",
+    "adv": true,
+    "page": "windowmanager"
+  },
+  {
+    "tab": "Behaviour",
+    "group": "CLICK TO FOCUS",
+    "key": "wm.umbriel.focusRefocusRaises",
+    "label": "Refocus raises windows",
+    "desc": "Returning focus raises the window above its neighbours",
+    "ctl": "sw",
+    "src": "desktop.json",
+    "adv": true,
+    "page": "windowmanager"
+  },
+  {
+    "tab": "Behaviour",
+    "group": "DRAG GESTURES",
+    "key": "wm.umbriel.dndEdgeScrollEnabled",
+    "label": "Edge scrolling while dragging",
+    "desc": "Scroll the view while a dragged window is held at the edge",
+    "ctl": "sw",
+    "src": "desktop.json",
+    "page": "windowmanager"
+  },
+  {
+    "tab": "Behaviour",
+    "group": "COMPATIBILITY",
+    "key": "wm.umbriel.clientWindowDrag",
+    "label": "App window dragging",
+    "desc": "Honour an app's own title-bar and tab-strip drags",
+    "ctl": "sw",
+    "src": "desktop.json",
+    "page": "windowmanager"
+  },
+  {
+    "tab": "Behaviour",
+    "group": "COMPATIBILITY",
+    "key": "wm.umbriel.windowDragToggle",
+    "label": "Second drag button",
+    "desc": "What the other main button does while dragging a window",
+    "ctl": "seg",
+    "src": "desktop.json",
+    "adv": true,
+    "opts": [
+      "none",
+      "floating",
+      "pinned"
+    ],
+    "page": "windowmanager"
+  },
+  {
+    "tab": "Behaviour",
+    "group": "COMPATIBILITY",
+    "key": "wm.umbriel.modRightDoubleClick",
+    "label": "Second right-click with the modifier",
+    "desc": "Maximise on a second right-click on the same window",
+    "ctl": "seg",
+    "src": "desktop.json",
+    "adv": true,
+    "opts": [
+      "none",
+      "maximize"
+    ],
+    "optLabels": {
+      "none": "Nothing",
+      "maximize": "Maximise"
+    },
+    "page": "windowmanager"
+  },
+  {
+    "tab": "Behaviour",
+    "group": "COMPATIBILITY",
+    "key": "wm.umbriel.tiledEdgeResize",
+    "label": "Resize by dragging a tiled edge",
+    "desc": "Drag a tiled window's border to resize it, no modifier needed",
+    "ctl": "sw",
+    "src": "desktop.json",
+    "page": "windowmanager"
+  },
+  {
+    "tab": "Behaviour",
+    "group": "PRIVACY",
+    "key": "wm.umbriel.x11InputAllow",
+    "label": "Let older apps send input without asking",
+    "desc": "Any older app of this user can control the desktop without a prompt",
+    "ctl": "sw",
+    "src": "desktop.json",
+    "adv": true,
+    "page": "windowmanager"
+  }
+]

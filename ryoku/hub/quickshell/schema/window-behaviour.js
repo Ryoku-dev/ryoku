@@ -34,6 +34,7 @@ var extraFocus = [
 
 // Hyprdrive's layout: the page adds it to the tiling layout row while Hyprdrive is on
 var mosaicOption = { value: "mosaic", label: "Mosaic" };
+var stackingOption = { value: "stacking", label: "Stacking" };
 
 var rows = [
     { id: "link-displays", section: "tiling", label: "Same layout on every display",

@@ -551,7 +551,10 @@ const layoutMosaic = "mosaic"
 // block loads the plugin, so Mosaic is Split there and the block switches to
 // Mosaic once the plugin is in; with Hyprdrive off, Split is what stays.
 func coreLayout(layout string) string {
-	if layout == layoutMosaic {
+	// Mosaic needs the plugin, and stacking is another compositor's layout
+	// name a carried-over store may hold; both fall back to the core split
+	// layout rather than writing a layout Hyprland would reject.
+	if layout == layoutMosaic || layout == "stacking" {
 		return "dwindle"
 	}
 	return layout

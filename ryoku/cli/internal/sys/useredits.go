@@ -69,7 +69,7 @@ func liveOwnedConfig() []string {
 	// Every provider's files are kept regardless of which one is running, so an
 	// update under Hyprland never prunes a niri box's seeds and vice versa. The
 	// names come from the provider because they are its own config format.
-	for _, name := range wm.Providers() {
+	for _, name := range wm.AllProviders() {
 		files = append(files, wm.ConfigUserOwned(name)...)
 	}
 	return files

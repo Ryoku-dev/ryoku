@@ -11,11 +11,13 @@
 /ryoku/wm/hyprland/hyprland
 /ryoku/wm/niri/ryoku-wm-niri
 /ryoku/wm/niri/niri
+/ryoku/wm/umbriel/ryoku-wm-umbriel
 /ryoku/hub/backend/ryoku-hub
 /ryoku/cli/ryoku
 /ryoku/cli/ryoku-cli
 /ryoku/cli/ryoku-host
 /ryoku/apps/ryostore/backend/ryostore
+/ryoku/apps/ryostore/market/build/
 /ryoku/palette-bridge/ryoku-palette-bridge
 /ryoku/shell/plugin/build/
 /ryoku/dictation/build/

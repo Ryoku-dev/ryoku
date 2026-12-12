@@ -2,6 +2,7 @@ package main
 
 import (
 	"encoding/json"
+	"fmt"
 	"sort"
 	"strings"
 
@@ -35,8 +36,8 @@ func runBinds(args []string) error {
 		}
 		store = s
 	}
-	rebinds, disabled, malformed := storeBinds(store)
-	_, effective, accepted, unhonored := resolvedBinds(rebinds, disabled)
+	rebinds, disabled, customs, malformed := storeBinds(store)
+	_, effective, accepted, unhonored := resolvedBinds(rebinds, disabled, customs)
 	// A rejected rebind is recorded under its own source chord and under the
 	// first Umbriel chord that source stands for, so a family member rejects
 	// with the reason the family row shows.
@@ -75,13 +76,6 @@ func runBinds(args []string) error {
 			continue
 		}
 		eff, bound := effective[aliases[0]]
-		acceptedHere := false
-		for _, from := range acceptedFrom {
-			if src := chordAliases(from); len(src) > 0 && src[0] == aliases[0] {
-				acceptedHere = true
-				break
-			}
-		}
 		switch {
 		case !bound:
 			row.Rebindable = false
@@ -97,12 +91,63 @@ func runBinds(args []string) error {
 				}
 			}
 		}
-		if !acceptedHere {
-			if r, ok := reason[b.Chord]; ok {
-				row.Unhonored = r
-			} else if r, ok := reason[aliases[0]]; ok {
-				row.Unhonored = r
+		if r, ok := reason[b.Chord]; ok {
+			row.Unhonored = r
+		} else if r, ok := reason[aliases[0]]; ok {
+			row.Unhonored = r
+		}
+		rows = append(rows, row)
+	}
+
+	// The layout cycle bind is Umbriel-only (Hyprdrive's Super+Shift+L on
+	// Hyprland), so it lists after the shared catalogue, before custom
+	// binds. It is not rebindable: the catalogue has no row for it.
+	if eff, bound := effective["Mod+Shift+L"]; bound {
+		row := wm.BindRow{
+			ID: "workspace.cycleLayout", Category: "Workspaces",
+			Label: "Cycle tiling layout", Hint: "Cycle this workspace through scrolling, split, main and stack layouts",
+			Keys: wm.DisplayKeys("SUPER + SHIFT + L"), Default: "SUPER + SHIFT + L", Chord: "SUPER + SHIFT + L",
+			Kind: wm.BindWM, Rebindable: false,
+		}
+		if eff == "" {
+			row.Keys, row.Chord = nil, ""
+			row.Unhonored = "Another shortcut uses this chord on Umbriel."
+		}
+		rows = append(rows, row)
+	}
+
+	// Custom binds list after the catalogue, as on niri, marked unhonored
+	// when Umbriel cannot express the action or the chord, or another bind
+	// already claimed the chord.
+	reasonByIndex := map[int]string{}
+	for _, u := range append(malformed, unhonored...) {
+		var idx int
+		if _, err := fmt.Sscanf(u.Key, "desktop.keybinds[%d]", &idx); err == nil {
+			reasonByIndex[idx] = u.Reason
+		}
+	}
+	for i, k := range customs {
+		action, reason := umbrielCustomAction(k)
+		if action == "" && reason == "" {
+			continue
+		}
+		chord := strings.TrimSpace(k.Keys)
+		row := wm.BindRow{
+			ID: fmt.Sprintf("custom.%d", i), Category: "Custom",
+			Label: wm.CustomBindLabel(k.Action, k.Value),
+			Keys:  wm.DisplayKeys(chord), Default: chord, Chord: chord,
+			Kind: wm.BindCustom, Rebindable: false,
+		}
+		switch {
+		case action == "":
+			row.Unhonored = reason
+		default:
+			if _, ok := umbrielChord(chord); !ok {
+				row.Unhonored = "Umbriel can't use this key combination."
 			}
+		}
+		if r, ok := reasonByIndex[i]; ok {
+			row.Unhonored = r
 		}
 		rows = append(rows, row)
 	}

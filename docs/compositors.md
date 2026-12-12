@@ -4,9 +4,12 @@ Ryoku is one desktop that runs on more than one window manager. The shell, the
 Hub, the CLI and the lockscreen are the same code on every compositor; only a
 provider underneath differs.
 
-Today there are two supported compositors, Hyprland and niri, plus an
-experimental Umbriel provider that has no package yet and stays out of
-`wm.Providers()` unless `RYOKU_WM_EXPERIMENTAL=1` is set (`docs/umbriel.md`).
+Today there are three supported compositors, Hyprland, niri and Umbriel.
+Umbriel's compositor and portal come from distribution and third-party
+repositories (Arch extra, Terra nightlies on Fedora, and the third-party
+UniversalRepository on Void), never built by Ryoku; the seam's
+package-source table names the source per distribution so switch flows can
+say so (`docs/umbriel.md`).
 Adding one more is a new provider and a new package, and nothing else.
 
 This page is the contract in table form. The same job as a walkthrough, with the

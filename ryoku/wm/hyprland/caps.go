@@ -56,6 +56,7 @@ var capsManifest = []wm.Capability{
 	wm.CapOutputMirror,
 	wm.CapOutputHdr,
 	wm.CapWindowFloat,
+	wm.CapWindowPlace,
 	wm.CapTiledLayout,
 	wm.CapPerWorkspaceLayout,
 	wm.CapSessionExit,

@@ -25,8 +25,8 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Install Lua
-        run: sudo apt-get update && sudo apt-get install -y lua5.4
+        run: sudo apt-get update && sudo apt-get install -y lua5.4 || sudo apt-get install -y lua
       - name: PATH regression
         run: |
-          luac5.4 -p ryoku/hyprland/modules/env.lua tests/hyprland-env-path.lua
-          lua5.4 tests/hyprland-env-path.lua
+          luac -p ryoku/hyprland/modules/env.lua tests/hyprland-env-path.lua
+          lua tests/hyprland-env-path.lua
