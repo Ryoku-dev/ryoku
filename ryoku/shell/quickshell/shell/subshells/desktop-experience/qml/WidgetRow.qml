@@ -48,7 +48,7 @@ ListView {
         onOpenPage: name => root.desk.page = name
         onRunGroup: root.desk.launchGroup()
         width: root.vertical ? root.width : Math.min(root.width, root.tile * L.moduleSize(layout, "launcher", kind))
-        height: root.vertical ? (kind === "Music" ? root.width * 1.18 : root.width) * (0.65 + 0.35 * L.moduleSize(layout, "launcher", kind)) : root.height
+        height: root.vertical ? (kind === "Music" ? root.width * 1.18 : L.wideStyle(kind) ? root.width * 0.48 : root.width) * (0.65 + 0.35 * L.moduleSize(layout, "launcher", kind)) : root.height
         presentation: kind === "Music" && root.vertical ? "vinyl" : "cover"
         HoverHandler { id: cardHover }
         ModuleGrip {

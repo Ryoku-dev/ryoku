@@ -8,6 +8,41 @@ Singleton {
     property double started: 0
     property double saved: 0
     property double now: Date.now()
+    property double focusLeft: 0
+    property double focusStarted: 0
+    property bool focusRunning: false
+    property bool breakStage: false
+    property string sessionDay: Qt.formatDate(new Date(), "yyyy-MM-dd")
+    property int sessions: 0
+    property int focusSeconds: 0
+    readonly property int focusDuration: breakStage ? 300 : Preferences.get("minutes") * 60
+    readonly property int focusRemaining: Math.max(0, Math.ceil(focusRunning ? focusLeft - (now - focusStarted) / 1000 : focusLeft || focusDuration))
+    function resetDaily() {
+        const day = Qt.formatDate(new Date(), "yyyy-MM-dd");
+        if (day !== sessionDay) {
+            sessionDay = day;
+            sessions = 0;
+            focusSeconds = 0;
+        }
+    }
+    SystemClock { precision: SystemClock.Minutes; onDateChanged: root.resetDaily() }
+    function focusToggle() {
+        resetDaily();
+        now = Date.now();
+        if (focusRunning) {
+            focusLeft = focusRemaining;
+            focusRunning = false;
+        } else {
+            if (focusLeft <= 0) focusLeft = focusDuration;
+            focusStarted = now;
+            focusRunning = true;
+        }
+    }
+    function focusReset() {
+        focusRunning = false;
+        breakStage = false;
+        focusLeft = 0;
+    }
     signal expired
     readonly property string remaining: format(finish ? finish - now : Preferences.get("minutes") * 60000)
     readonly property string elapsed: format(saved + (started ? now - started : 0))
@@ -34,10 +69,21 @@ Singleton {
     }
     Timer {
         interval: 1000
-        running: !!root.finish || !!root.started
+        running: !!root.finish || !!root.started || root.focusRunning
         repeat: true
         onTriggered: {
             root.now = Date.now();
+            root.resetDaily();
+            if (root.focusRunning && root.focusRemaining <= 0) {
+                if (!root.breakStage) {
+                    root.sessions++;
+                    root.focusSeconds += root.focusDuration;
+                }
+                root.focusRunning = false;
+                root.breakStage = !root.breakStage;
+                root.focusLeft = 0;
+                root.expired();
+            }
             if (root.finish && root.now >= root.finish) {
                 root.finish = 0;
                 root.expired();

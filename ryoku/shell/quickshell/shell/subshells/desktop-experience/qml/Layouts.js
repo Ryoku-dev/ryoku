@@ -1,10 +1,23 @@
-const notchOptions = ["Music","Weather","Month","Calendar","Time","System","Battery","Network","Storage","Timer","Clipboard","Notes","Photo","Shortcuts"]
+const styles = ["Flip Clock","Dot Clock","Analog Clock","Modern Clock","Date","Month Dots","Agenda","CPU Ring","RAM Ring","CPU Chart","RAM Chart","Network Speed","Temperature","Disk Ring","Vinyl Player","Cover Player","Pomodoro","GIF","Pixel Cat","Files","Trash","App Folder"]
+function isStyle(kind) { return styles.includes(kind) }
+function titleFor(kind) { return kind }
+function categoryFor(kind) {
+    if (kind.includes("Clock") || kind === "Time" || kind === "Pomodoro" || kind === "Timer") return "Time & focus"
+    if (["Music","Vinyl Player","Cover Player"].includes(kind)) return "Music"
+    if (["Calendar","Date","Month","Month Dots","Agenda"].includes(kind)) return "Calendar"
+    if (["CPU Ring","RAM Ring","CPU Chart","RAM Chart","Network Speed","Temperature","Disk Ring","System","Storage","Network","Battery"].includes(kind)) return "System"
+    if (["Weather"].includes(kind)) return "Weather"
+    if (["GIF","Pixel Cat","Photo","Notes"].includes(kind)) return "Decorative"
+    return "Apps & tools"
+}
+function wideStyle(kind) { return ["Flip Clock","Dot Clock","Month Dots","Agenda","CPU Chart","RAM Chart","Network Speed","Vinyl Player","Cover Player","Pomodoro"].includes(kind) }
+const notchOptions = ["Music","Weather","Month","Calendar","Time","System","Battery","Network","Storage","Timer","Clipboard","Notes","Photo","Shortcuts"].concat(styles.filter(k => !["Files","Trash","App Folder"].includes(k)))
 
 function notchWidgets(l) {
     return l.notchWidgets === undefined ? ["Music", "Weather", "Month", "Calendar", "Time"] : l.notchWidgets
 }
 
-const dockOptions = ["Launcher","Apps","Music","Weather","Time","System","Battery","Network","Storage","Timer"]
+const dockOptions = ["Launcher","Apps","Music","Weather","Time","System","Battery","Network","Storage","Timer"].concat(styles)
 function dockModules(l, weather = true, music = true) {
     if (l.dockModules !== undefined) return l.dockModules
     return (weather ? ["Weather"] : []).concat(music ? ["Music"] : [], ["Launcher","Apps"])
@@ -13,16 +26,16 @@ function modules(l, surface) {
     return surface === "dock" ? dockModules(l) : surface === "notch" ? notchWidgets(l) : l.widgets
 }
 function moduleSize(l, surface, kind) {
-    return l.moduleSizes?.[surface + ":" + kind] || (kind === "Music" && surface !== "launcher" ? 2 : 1)
+    return l.moduleSizes?.[surface + ":" + kind] || ((kind === "Music" && surface !== "launcher") || wideStyle(kind) ? 2 : 1)
 }
 function moduleSpan(kind, size, surface) {
-    if (surface === "dock") return kind === "Music" ? 3 + size : size + 1
+    if (surface === "dock") return ["Music","Vinyl Player","Cover Player"].includes(kind) ? 3 + size : ["Pomodoro","Agenda"].includes(kind) ? size + 2 : wideStyle(kind) ? size + 1 : isStyle(kind) ? size : size + 1
     return size
 }
 function reorderAt(list, from, to) {
     return move(list, from, Math.max(0, Math.min(list.length - 1, to)))
 }
-const widgetNames = ["Time","Calendar","Weather","Music","Battery","Network","System","Storage","Notes","Photo","Clipboard","Timer","Shortcuts"]
+const widgetNames = ["Time","Calendar","Weather","Music","Battery","Network","System","Storage","Notes","Photo","Clipboard","Timer","Shortcuts"].concat(styles.filter(k => !["Files","Trash","App Folder"].includes(k)))
 
 function initial() {
     return {version: 1, style: {}, screens: {}}
@@ -59,6 +72,8 @@ function validate(data) {
                 || new Set(l.notchWidgets).size !== l.notchWidgets.length || l.notchWidgets.some(w => !notchOptions.includes(w)))) return false
             if (l.dockModules !== undefined && (!Array.isArray(l.dockModules) || new Set(l.dockModules).size !== l.dockModules.length
                 || l.dockModules.some(w => !dockOptions.includes(w)))) return false
+            if (l.dockFolder !== undefined && typeof l.dockFolder !== "string") return false
+            if (l.decorativeGif !== undefined && typeof l.decorativeGif !== "string") return false
             if (l.moduleSizes !== undefined && (!dictionary(l.moduleSizes) || Object.entries(l.moduleSizes).some(([k,v]) => {
                 const [surface, kind] = k.split(":")
                 if (k !== surface + ":" + kind) return false

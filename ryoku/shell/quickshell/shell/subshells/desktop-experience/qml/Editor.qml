@@ -14,6 +14,7 @@ Item {
     readonly property var current: desk.layout
     readonly property string page: desk.page
     readonly property var options: L.widgetNames
+    readonly property bool gallery: ["Widgets","Dock modules","Island modules"].includes(page)
     function patch(field, value) {
         const map = Object.assign({}, current[field]);
         if (value)
@@ -30,10 +31,13 @@ Item {
     }
     Plate {
         id: panel
-        width: Math.min(544, parent.width - 24)
-        height: Math.min(parent.height - 40, content.implicitHeight + 102)
+        width: Math.min(root.gallery ? 960 : 680, parent.width - 40)
+        height: Math.min(parent.height - 48, root.gallery ? parent.height - 48 : content.implicitHeight + 102)
         anchors.centerIn: parent
-        color: Qt.alpha(Theme.surface, 0.97)
+        color: "#19191d"
+        cut: 24
+        sheen: false
+        border.color: "#414148"
         MouseArea {
             anchors.fill: parent
         }
@@ -47,8 +51,9 @@ Item {
             LabelText {
                 width: parent.width - 50
                 height: 36
-                font.pixelSize: Theme.fontXl
-                text: root.page === "App" ? root.app.name : root.page
+                font.pixelSize: 23
+                font.weight: Font.DemiBold
+                text: root.gallery ? "Customise your desktop" : root.page === "App" ? root.app.name : root.page
             }
             Chip {
                 text: "×"

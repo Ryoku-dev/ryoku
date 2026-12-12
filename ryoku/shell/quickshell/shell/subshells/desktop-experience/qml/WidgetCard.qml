@@ -4,6 +4,7 @@ import QtQuick.Controls
 import Quickshell
 import Quickshell.Widgets
 import shell.services
+import "Layouts.js" as L
 
 Plate {
     id: card
@@ -15,10 +16,11 @@ Plate {
     signal runGroup
     property string presentation: "cover"
     property bool glass: false
+    readonly property bool styled: L.isStyle(kind)
     readonly property real unit: Math.max(0.75, Math.min(width / 170, height / 145))
     readonly property bool compact: height < 125
     readonly property string artwork: Music.coverFor(Media.player)
-    color: kind === "Weather" ? "#e91a2943" : kind === "Music" ? "#ed17131f" : kind === "Time" ? "#d9252528" : Qt.rgba(0.055, 0.055, 0.085, Preferences.get("opacity") / 100)
+    color: styled ? "#d21b1b20" : kind === "Weather" ? "#e91a2943" : kind === "Music" ? "#ed17131f" : kind === "Time" ? "#d9252528" : Qt.rgba(0.055, 0.055, 0.085, Preferences.get("opacity") / 100)
     Component.onCompleted: {
         if (kind === "System" || kind === "Storage")
             Sysinfo.setActive(card.owner + kind, true);
@@ -68,7 +70,7 @@ Plate {
         anchors.centerIn: parent
         width: parent.width - (card.presentation === "dock" ? 14 : 28)
         spacing: card.presentation === "dock" ? 2 : 6
-        visible: (!["Calendar", "Time", "Weather", "Music"].includes(card.kind) || card.kind === "Time" && card.presentation === "dock") && picture.status !== Image.Ready
+        visible: !card.styled && (!["Calendar", "Time", "Weather", "Music"].includes(card.kind) || card.kind === "Time" && card.presentation === "dock") && picture.status !== Image.Ready
         LabelText {
             width: parent.width
             text: card.info[0]
@@ -648,8 +650,21 @@ Plate {
         asynchronous: true
         sourceSize.width: card.width * 2
     }
+    Loader {
+        anchors.fill: parent
+        z: 2
+        active: card.styled
+        sourceComponent: StyledModule {
+            kind: card.kind
+            clock: card.clock
+            layout: card.layout
+            owner: card.owner
+            preview: !card.enabled
+            onOpenMusic: card.openPage("Music")
+        }
+    }
     TapHandler {
-        enabled: card.kind !== "Music"
+        enabled: !card.styled && card.kind !== "Music"
         gesturePolicy: TapHandler.DragThreshold
         onTapped: {
             switch (card.kind) {

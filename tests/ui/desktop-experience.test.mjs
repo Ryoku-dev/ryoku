@@ -141,3 +141,21 @@ test("module layouts persist independently, including dock app and launcher posi
     l.dockModules.push("Apps")
     assert.equal(lib.validate(data),false)
 })
+
+test("styled widget catalogue round trips and offers independent designs", () => {
+    const data = lib.initial()
+    const l = (data.screens.test = lib.profile()).layouts[0]
+    l.dockModules = ["Flip Clock","Dot Clock","CPU Ring","RAM Ring","Vinyl Player","App Folder","Trash"]
+    l.widgets = ["Modern Clock","GIF","Pixel Cat"]
+    l.notchWidgets = ["Pomodoro","Agenda","Month Dots","CPU Chart"]
+    l.decorativeGif = "/tmp/example.gif"
+    l.dockFolder = "Utilities"
+    l.moduleSizes = {"dock:Flip Clock":2,"launcher:Pixel Cat":3}
+    assert.ok(lib.validate(JSON.parse(JSON.stringify(data))))
+    assert.equal(lib.moduleSpan("CPU Ring",1,"dock"),1)
+    assert.equal(lib.categoryFor("Dot Clock"),"Time & focus")
+    assert.equal(lib.categoryFor("RAM Chart"),"System")
+    assert.equal(lib.moduleSize(l,"notch","Pomodoro"),2)
+    l.decorativeGif = 123
+    assert.equal(lib.validate(data),false)
+})

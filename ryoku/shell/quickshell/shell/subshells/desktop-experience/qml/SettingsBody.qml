@@ -61,17 +61,26 @@ Column {
     }
     Repeater {
         model: root.pages[root.tab]
-        delegate: Column {
+        delegate: Rectangle {
             id: setting
             required property var modelData
             readonly property string key: modelData[0]
             width: root.width
-            spacing: 4
+            height: setting.modelData[2] ? 64 : 58
+            radius: 12
+            color: "#242428"
             LabelText {
-                text: setting.modelData[1] + (setting.modelData[2] ? "" : "    " + Preferences.get(setting.key))
+                x: 14
+                width: parent.width * 0.46
+                anchors.verticalCenter: parent.verticalCenter
+                text: setting.modelData[1]
+                font.pixelSize: 14
             }
             Flow {
-                width: parent.width
+                anchors.right: parent.right
+                anchors.rightMargin: 12
+                anchors.verticalCenter: parent.verticalCenter
+                width: parent.width * 0.51
                 spacing: 4
                 Repeater {
                     model: setting.modelData[2] || []
@@ -79,6 +88,7 @@ Column {
                         required property int index
                         required property string modelData
                         text: modelData
+                        implicitHeight: 30
                         selected: Preferences.get(setting.key) === index
                         onClicked: Preferences.style(setting.key, index)
                     }
@@ -86,13 +96,28 @@ Column {
             }
             RangeControl {
                 visible: !setting.modelData[2]
-                width: parent.width
+                anchors.right: valueLabel.left
+                anchors.rightMargin: 10
+                anchors.verticalCenter: parent.verticalCenter
+                width: parent.width * 0.40
                 from: Preferences.limits[setting.key][0]
                 to: Preferences.limits[setting.key][1]
                 stepSize: 1
                 value: Preferences.get(setting.key)
                 onMoved: Preferences.style(setting.key, value)
             }
+            LabelText {
+                id: valueLabel
+                visible: !setting.modelData[2]
+                anchors.right: parent.right
+                anchors.rightMargin: 12
+                anchors.verticalCenter: parent.verticalCenter
+                width: 32
+                text: Preferences.get(setting.key)
+                horizontalAlignment: Text.AlignRight
+                color: "#bbbbc2"
+            }
+
         }
     }
     Flow {

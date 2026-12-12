@@ -86,7 +86,7 @@ Item {
                 readonly property bool wide: width >= 650
                 readonly property var widgets: L.notchWidgets(root.scene.layout)
                 readonly property int units: widgets.reduce((n,k) => n + L.moduleSize(root.scene.layout, "notch", k), 0)
-                readonly property real unit: wide ? Math.min((width - 32) / 6, (width - 8 * (Math.max(1, units) - 1)) / Math.min(6, Math.max(1, units))) : (width - 8) / 2
+                readonly property real unit: wide ? Math.max(80, Math.min((width - 32) / 6, (width - 8 * (Math.min(6, Math.max(1, units)) - 1)) / Math.min(6, Math.max(1, units)))) : (width - 8) / 2
                 Repeater {
                     id: notchCards
                     model: cards.widgets
