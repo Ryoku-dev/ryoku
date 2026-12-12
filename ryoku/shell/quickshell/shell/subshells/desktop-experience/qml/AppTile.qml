@@ -11,7 +11,7 @@ Item {
     required property int iconSize
     property bool categoryCard: false
     signal moved(int to)
-    readonly property bool active: hover.hovered || desk.selection === index
+    readonly property bool active: hover.hovered || ((!!desk.query || desk.keyboardSelecting) && desk.selection === index)
     HoverHandler {
         id: hover
     }
@@ -31,9 +31,9 @@ Item {
     Item {
         id: face
         anchors.horizontalCenter: parent.horizontalCenter
-        y: (parent.height - height - 22) / 2
+        y: (parent.height - height - 24 * root.desk.density) / 2
         width: root.iconSize
-        height: root.categoryCard ? Math.min(root.height - 32, width * 0.69) : width
+        height: root.categoryCard ? Math.min(root.height - 26 * root.desk.density, width * 0.66) : width
         scale: drag.active ? 1.14 : tap.pressed ? 0.9 : hover.hovered ? 1.07 : 1
         Behavior on scale {
             NumberAnimation {
@@ -60,7 +60,7 @@ Item {
             Grid {
                 anchors.centerIn: parent
                 columns: root.categoryCard ? 3 : 2
-                spacing: root.categoryCard ? 7 : 3
+                spacing: root.categoryCard ? face.width * 0.045 : 3
                 Repeater {
                     model: root.modelData.children?.slice(0, root.categoryCard ? 6 : 4) || []
                     delegate: Glyph {
@@ -78,14 +78,13 @@ Item {
         Rectangle {
             anchors.fill: parent
             radius: width * 0.23
-            color: "#29242b3c"
-            border.width: 1
-            border.color: "#25ffffff"
+            color: "#30202a40"
+            border.width: 0
         }
         Image {
             id: glyph
             anchors.fill: parent
-            anchors.margins: Math.max(2, parent.width * 0.09)
+            anchors.margins: Math.max(1, parent.width * 0.035)
             source: parent.app.icon?.startsWith("/") ? "file://" + parent.app.icon : Icons.path(parent.app.icon || "", true) || Quickshell.iconPath(parent.app.icon || "", true)
             sourceSize: Qt.size(width * 2, height * 2)
             asynchronous: true
@@ -106,7 +105,7 @@ Item {
         width: parent.width - 12
         horizontalAlignment: Text.AlignHCenter
         text: root.modelData.name
-        font.pixelSize: Math.max(11, Preferences.get("type") - 1)
+        font.pixelSize: Math.max(11, (Preferences.get("type") - 1) * root.desk.density)
         font.weight: Font.Medium
         style: !Perf.shadowsDisabled && Preferences.get("shadow") ? Text.Raised : Text.Normal
         styleColor: Theme.surface

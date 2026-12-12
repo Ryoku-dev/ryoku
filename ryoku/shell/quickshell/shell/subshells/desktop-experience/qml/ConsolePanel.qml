@@ -4,13 +4,15 @@ import QtQuick.Controls
 import Quickshell
 import Quickshell.Bluetooth
 import shell.services
+import "Layouts.js" as L
 import "../../../modules/notifications" as Notifications
 
 Item {
     id: root
     required property var scene
+    property real density: 1
     property int tab: 0
-    readonly property real desiredHeight: 74 + tabs.height + page.height
+    readonly property real desiredHeight: 26 + tabs.height + page.height
     SystemClock { id: overviewClock; precision: SystemClock.Minutes }
     readonly property var sink: Audio.sink?.audio || null
     readonly property var mic: Audio.source?.audio || null
@@ -26,16 +28,25 @@ Item {
         width: parent.width
         spacing: 5
         Repeater {
-            model: ["Overview", "System", "Clips", "Time", "Notifications", "Apps", "Music", "⚙"]
+            model: ["⌂", "◉", "▤", "◷", "♧", "⌕", "♫", "+", "⚙", "×"]
             delegate: Chip {
                 required property int index
                 required property string modelData
                 text: modelData
-                selected: root.tab === index
-                implicitHeight: 28
+                selected: root.tab === index && index < 5 || root.tab === 5 && index === 7
+                implicitHeight: Math.max(22, 24 * root.density)
+                implicitWidth: implicitHeight
+                width: implicitHeight
+                padding: 0
+                ToolTip.visible: hovered
+                ToolTip.text: ["Home", "System", "Clipboard", "Timer", "Notifications", "Search apps", "Music", "Add widgets", "Settings", "Close"][index]
                 onClicked: {
-                    if (index === 7)
+                    if (index === 9)
+                        root.scene.expanded = false;
+                    else if (index === 8)
                         root.scene.overlay = "Settings";
+                    else if (index === 7)
+                        root.tab = root.tab === 5 ? 0 : 5;
                     else if (index === 6)
                         root.scene.overlay = "Music";
                     else if (index === 5) {
@@ -61,7 +72,7 @@ Item {
         Loader {
             id: page
             width: parent.width
-            sourceComponent: [now, system, clips, timers, notifications][root.tab]
+            sourceComponent: [now, system, clips, timers, notifications, picker][root.tab]
         }
     }
     Component {
@@ -73,24 +84,70 @@ Item {
                 width: parent.width
                 spacing: 8
                 readonly property bool wide: width >= 650
-                readonly property real unit: wide ? (width - 24) / 5 : (width - 8) / 2
+                readonly property var widgets: L.notchWidgets(root.scene.layout)
+                readonly property int units: widgets.length + (widgets.includes("Music") ? 1 : 0)
+                readonly property real unit: wide ? Math.min((width - 32) / 6, (width - 8 * (Math.max(1, units) - 1)) / Math.min(6, Math.max(1, units))) : (width - 8) / 2
                 Repeater {
-                    model: ["Music", "Weather", "Calendar", "Time"]
+                    model: cards.widgets
                     delegate: WidgetCard {
                         required property int index
                         required property string modelData
-                        kind: modelData
-                        owner: root.owner + "-overview-"
+                        kind: modelData === "Month" ? "Calendar" : modelData
+                        owner: root.owner + "-overview-" + index
                         layout: root.scene.layout
                         clock: overviewClock
-                        width: cards.wide && index === 0 ? cards.unit * 2 : cards.unit
-                        height: 124
-                        onOpenPage: name => root.scene.overlay = name
+                        width: cards.wide && modelData === "Music" ? cards.unit * 2 : cards.unit
+                        height: Math.max(100, cards.unit * 0.93)
+                        presentation: modelData === "Month" ? "dots" : kind === "Calendar" ? "agenda" : kind === "Time" ? "analog" : "cover"
+                        onOpenPage: name => {
+                            if (kind === "System") root.tab = 1;
+                            else if (name === "Widgets") root.tab = 5;
+                            else root.scene.overlay = name;
+                        }
                         onRunGroup: Preferences.launchGroup(layout, root.scene.output)
                     }
                 }
             }
 
+        }
+    }
+    Component {
+        id: picker
+        Column {
+            spacing: 6
+            LabelText { text: "Notch widgets"; font.weight: Font.DemiBold }
+            Repeater {
+                model: L.notchOptions
+                delegate: Row {
+                    id: option
+                    required property string modelData
+                    readonly property var list: L.notchWidgets(root.scene.layout)
+                    readonly property int position: list.indexOf(modelData)
+                    width: parent.width
+                    spacing: 5
+                    Chip {
+                        text: (option.position >= 0 ? "−  " : "+  ") + option.modelData
+                        width: parent.width - 78
+                        implicitHeight: 28
+                        selected: option.position >= 0
+                        onClicked: root.scene.update({notchWidgets: L.toggle(option.list, option.modelData)})
+                    }
+                    Chip {
+                        text: "↑"
+                        width: 34
+                        implicitHeight: 28
+                        enabled: option.position > 0
+                        onClicked: root.scene.update({notchWidgets: L.move(option.list, option.position, option.position - 1)})
+                    }
+                    Chip {
+                        text: "↓"
+                        width: 34
+                        implicitHeight: 28
+                        enabled: option.position >= 0 && option.position < option.list.length - 1
+                        onClicked: root.scene.update({notchWidgets: L.move(option.list, option.position, option.position + 1)})
+                    }
+                }
+            }
         }
     }
     Component {

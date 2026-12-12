@@ -31,6 +31,8 @@ Column {
         ],
         [
             ["shelf", "Show dock", ["Off", "On"]],
+            ["shelfWeather", "Weather widget", ["Off", "On"]],
+            ["shelfMusic", "Music widget", ["Off", "On"]],
             ["dock", "Icon size"],
             ["zoom", "Magnify"],
             ["edge", "Edge", ["Bottom", "Left", "Right", "Top"]],

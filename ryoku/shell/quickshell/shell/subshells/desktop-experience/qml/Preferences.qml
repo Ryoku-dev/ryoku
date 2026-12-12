@@ -31,6 +31,8 @@ Singleton {
             type: [11, 20, 14],
             width: [140, 360, 224],
             shelf: [0, 1, 1],
+            shelfWeather: [0, 1, 1],
+            shelfMusic: [0, 1, 1],
             hide: [0, 2, 1],
             reduce: [0, 1, 0],
             border: [0, 3, 1],

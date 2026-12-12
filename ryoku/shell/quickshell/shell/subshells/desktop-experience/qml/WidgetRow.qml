@@ -13,7 +13,7 @@ ListView {
     readonly property string owner: "desktop-experience-" + desk.output
     orientation: vertical ? ListView.Vertical : ListView.Horizontal
     model: visible ? desk.layout.widgets : []
-    spacing: 14
+    spacing: 12 * desk.density
     leftMargin: vertical ? 0 : Math.max(0, (width - count * (tile + spacing) + spacing) * Preferences.get("widgetAlign") / 2)
     clip: true
     snapMode: ListView.SnapToItem
@@ -46,7 +46,8 @@ ListView {
         onOpenPage: name => root.desk.page = name
         onRunGroup: root.desk.launchGroup()
         width: root.vertical ? root.width : root.tile
-        height: root.vertical ? Math.max(108, Math.min(190, (root.height - (Math.min(root.count, 3) - 1) * root.spacing) / Math.min(root.count, 3))) : root.height
+        height: root.vertical ? (kind === "Music" ? root.width * 1.18 : root.width) : root.height
+        presentation: kind === "Music" && root.vertical ? "vinyl" : "cover"
         Loader {
             z: 0
             anchors.fill: parent

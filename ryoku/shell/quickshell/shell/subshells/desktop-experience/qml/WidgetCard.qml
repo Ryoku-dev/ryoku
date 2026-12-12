@@ -13,9 +13,11 @@ Plate {
     required property var clock
     signal openPage(string name)
     signal runGroup
+    property string presentation: "cover"
+    readonly property real unit: Math.max(0.75, Math.min(width / 170, height / 145))
     readonly property bool compact: height < 125
     readonly property string artwork: Music.coverFor(Media.player)
-    color: kind === "Weather" ? "#e91a2943" : kind === "Music" ? "#ed17131f" : kind === "Time" ? "#e91b1b25" : Qt.rgba(0.055, 0.055, 0.085, Preferences.get("opacity") / 100)
+    color: kind === "Weather" ? "#e91a2943" : kind === "Music" ? "#ed17131f" : kind === "Time" ? "#d9252528" : Qt.rgba(0.055, 0.055, 0.085, Preferences.get("opacity") / 100)
     Component.onCompleted: {
         if (kind === "System" || kind === "Storage")
             Sysinfo.setActive(card.owner + kind, true);
@@ -85,7 +87,7 @@ Plate {
     Loader {
         z: 1
         anchors.fill: parent
-        active: card.kind === "Time"
+        active: card.kind === "Time" && card.presentation !== "analog"
         sourceComponent: Item {
             LabelText {
                 x: 16
@@ -94,22 +96,22 @@ Plate {
                 text: Qt.formatDateTime(card.clock.date, "ddd")
                 color: "#ff716e"
                 font.weight: Font.DemiBold
-                font.pixelSize: 14
+                font.pixelSize: Math.max(13, 17 * card.unit)
             }
             LabelText {
-                anchors.right: parent.right
-                anchors.rightMargin: 16
+                x: 16 + Math.max(42, 47 * card.unit)
                 y: 12
                 text: Qt.formatDateTime(card.clock.date, "MMM")
-                color: "#c9c9d1"
-                font.pixelSize: 14
+                font.pixelSize: Math.max(13, 17 * card.unit)
+                color: "#f5f5f7"
+                font.weight: Font.DemiBold
             }
             LabelText {
                 anchors.centerIn: parent
                 anchors.verticalCenterOffset: 1
                 text: Qt.formatDateTime(card.clock.date, "dd")
                 font.family: "Inter Display"
-                font.pixelSize: Math.min(parent.width * 0.48, parent.height * 0.56)
+                font.pixelSize: Math.min(parent.width * 0.62, parent.height * 0.64)
                 font.weight: Font.DemiBold
             }
             LabelText {
@@ -117,8 +119,64 @@ Plate {
                 anchors.bottom: parent.bottom
                 anchors.bottomMargin: 11
                 text: Qt.formatDateTime(card.clock.date, "HH:mm")
+                visible: false
                 color: "#c9c9d1"
                 font.pixelSize: 13
+            }
+        }
+    }
+    Loader {
+        z: 1
+        anchors.fill: parent
+        active: card.kind === "Time" && card.presentation === "analog"
+        sourceComponent: Item {
+            Rectangle {
+                id: dial
+                anchors.centerIn: parent
+                width: Math.min(parent.width, parent.height) - 8
+                height: width
+                radius: width / 2
+                color: "#20201e"
+                Repeater {
+                    model: 12
+                    delegate: LabelText {
+                        required property int index
+                        readonly property real angle: index * Math.PI / 6
+                        text: index === 0 ? "12" : String(index)
+                        font.pixelSize: dial.width * 0.17
+                        font.weight: Font.Bold
+                        color: "#f1eee2"
+                        x: dial.width / 2 + Math.sin(angle) * dial.width * 0.36 - width / 2
+                        y: dial.height / 2 - Math.cos(angle) * dial.height * 0.36 - height / 2
+                    }
+                }
+                Rectangle {
+                    width: 4
+                    height: dial.height * 0.25
+                    radius: 2
+                    color: "#f4f1e8"
+                    x: dial.width / 2 - width / 2
+                    y: dial.height / 2 - height
+                    transformOrigin: Item.Bottom
+                    rotation: (card.clock.date.getHours() % 12 + card.clock.date.getMinutes() / 60) * 30
+                }
+                Rectangle {
+                    width: 3
+                    height: dial.height * 0.37
+                    radius: 2
+                    color: "#f4f1e8"
+                    x: dial.width / 2 - width / 2
+                    y: dial.height / 2 - height
+                    transformOrigin: Item.Bottom
+                    rotation: card.clock.date.getMinutes() * 6
+                }
+                Rectangle {
+                    anchors.centerIn: parent
+                    width: 7
+                    height: 7
+                    radius: 4
+                    color: "#ff726e"
+                }
             }
         }
     }
@@ -132,8 +190,8 @@ Plate {
             Rectangle {
                 anchors.fill: parent
                 gradient: Gradient {
-                    GradientStop { position: 0; color: Weather.isDay ? "#253c61" : "#111a35" }
-                    GradientStop { position: 1; color: Weather.isDay ? "#4d7198" : "#333957" }
+                    GradientStop { position: 0; color: Weather.isDay ? "#253c61" : "#15171e" }
+                    GradientStop { position: 1; color: Weather.isDay ? "#4d7198" : "#252733" }
                 }
             }
             Rectangle {
@@ -146,20 +204,20 @@ Plate {
                 visible: Weather.hasData
             }
             Rectangle {
-                width: parent.width * 1.5
-                height: parent.height * 0.78
+                width: parent.width * 1.55
+                height: parent.height * 0.92
                 radius: height / 2
-                x: -parent.width * 0.36
-                y: parent.height * 0.76
-                rotation: 7
+                x: -parent.width * 0.37
+                y: parent.height * 0.67
+                rotation: -7
                 gradient: Gradient {
-                    GradientStop { position: 0; color: Weather.isDay ? "#8498b0" : "#535e7e" }
+                    GradientStop { position: 0; color: Weather.isDay ? "#8498b0" : "#626677" }
                     GradientStop { position: 1; color: "#252d48" }
                 }
             }
             LabelText {
                 x: 15
-                y: 12
+                y: card.presentation === "dock" ? 6 : 12
                 width: parent.width * 0.52
                 text: Weather.isDay ? "Day" : "Night"
                 font.pixelSize: 14
@@ -167,7 +225,7 @@ Plate {
             }
             LabelText {
                 x: 15
-                y: 33
+                y: card.presentation === "dock" ? 25 : 33
                 width: parent.width * 0.57
                 text: Weather.hasData ? Weather.condition : "Unavailable"
                 color: "#dce3f3"
@@ -188,6 +246,7 @@ Plate {
                 anchors.bottomMargin: 10
                 width: parent.width - 30
                 text: Weather.city || "Weather"
+                visible: card.presentation !== "dock"
                 color: "#f0f3ff"
                 font.pixelSize: 12
             }
@@ -196,7 +255,7 @@ Plate {
     Loader {
         z: 1
         anchors.fill: parent
-        active: card.kind === "Music"
+        active: card.kind === "Music" && card.presentation !== "vinyl" && card.presentation !== "dock"
         sourceComponent: ClippingRectangle {
             radius: card.radius
             color: "#161322"
@@ -206,28 +265,19 @@ Plate {
                 asynchronous: true
                 sourceSize.width: Math.min(640, Math.ceil(parent.width * 2))
                 fillMode: Image.PreserveAspectCrop
-                opacity: 0.8
+                opacity: 1
             }
             Rectangle {
                 anchors.fill: parent
                 gradient: Gradient {
-                    GradientStop { position: 0; color: "#35100d20" }
-                    GradientStop { position: 0.45; color: "#55100d20" }
+                    GradientStop { position: 0; color: "#00100d20" }
+                    GradientStop { position: 0.45; color: "#33100d20" }
                     GradientStop { position: 1; color: "#f0100d20" }
                 }
             }
             MouseArea {
                 anchors.fill: parent
                 onClicked: card.openPage("Music")
-            }
-            LabelText {
-                x: 12
-                y: 10
-                width: parent.width - 24
-                text: "♪  Now playing"
-                font.pixelSize: 12
-                color: "#f4edf9"
-                font.weight: Font.Medium
             }
             Column {
                 x: 12
@@ -238,13 +288,13 @@ Plate {
                 LabelText {
                     width: parent.width
                     text: Music.title || "No active player"
-                    font.pixelSize: card.compact ? 14 : 17
+                    font.pixelSize: Math.max(12, 16 * card.unit)
                     font.weight: Font.DemiBold
                 }
                 LabelText {
                     width: parent.width
                     text: Music.artist || "Open music player"
-                    font.pixelSize: 12
+                    font.pixelSize: Math.max(10, 12 * card.unit)
                     color: "#d2cbdc"
                 }
                 Rectangle {
@@ -253,6 +303,11 @@ Plate {
                     radius: 2
                     color: "#55ffffff"
                     visible: Music.length > 0
+                    MouseArea {
+                        anchors.fill: parent
+                        enabled: !!Media.player?.canSeek
+                        onClicked: mouse => Music.seek(Music.length * mouse.x / width)
+                    }
                     Rectangle {
                         width: parent.width * Math.max(0, Math.min(1, Music.elapsed / Math.max(1, Music.length)))
                         height: parent.height
@@ -265,22 +320,22 @@ Plate {
                     anchors.horizontalCenter: parent.horizontalCenter
                     Chip {
                         text: "⏮"
-                        implicitHeight: 28
-                        implicitWidth: 34
+                        implicitHeight: 22
+                        implicitWidth: 30
                         enabled: !!Media.player?.canGoPrevious
                         onClicked: Media.player.previous()
                     }
                     Chip {
                         text: Media.playing ? "Ⅱ" : "▶"
-                        implicitHeight: 28
-                        implicitWidth: 34
+                        implicitHeight: 22
+                        implicitWidth: 30
                         enabled: !!Media.player
                         onClicked: Media.toggle()
                     }
                     Chip {
                         text: "⏭"
-                        implicitHeight: 28
-                        implicitWidth: 34
+                        implicitHeight: 22
+                        implicitWidth: 30
                         enabled: !!Media.player?.canGoNext
                         onClicked: Media.player.next()
                     }
@@ -290,9 +345,256 @@ Plate {
     }
     Loader {
         z: 1
+        anchors.fill: parent
+        active: card.kind === "Music" && card.presentation === "dock"
+        sourceComponent: ClippingRectangle {
+            radius: card.radius
+            color: "#181322"
+            ClippingRectangle {
+                id: dockCover
+                x: 4
+                y: 4
+                height: parent.height - 8
+                width: height
+                radius: 10
+                color: "#312a3d"
+                Image {
+                    anchors.fill: parent
+                    source: card.artwork
+                    asynchronous: true
+                    fillMode: Image.PreserveAspectCrop
+                }
+                TapHandler { onTapped: card.openPage("Music") }
+            }
+            Column {
+                anchors.left: dockCover.right
+                anchors.leftMargin: 7
+                anchors.right: transport.left
+                anchors.rightMargin: 6
+                anchors.verticalCenter: parent.verticalCenter
+                spacing: 2
+                LabelText { width: parent.width; text: Music.title || "Music"; font.pixelSize: 12; font.weight: Font.DemiBold }
+                LabelText { width: parent.width; text: Music.artist || "No active player"; font.pixelSize: 10; color: "#bcb8c5" }
+                Rectangle {
+                    width: parent.width
+                    height: 3
+                    radius: 2
+                    color: "#50ffffff"
+                    Rectangle { height: parent.height; width: parent.width * Math.min(1, Math.max(0, Music.elapsed / Math.max(1, Music.length))); radius: 2; color: "#ffffff" }
+                }
+            }
+            Grid {
+                id: transport
+                anchors.right: parent.right
+                anchors.rightMargin: 4
+                anchors.verticalCenter: parent.verticalCenter
+                columns: 2
+                spacing: 2
+                Chip { text: Media.playing ? "Ⅱ" : "▶"; width: 23; height: 23; padding: 0; enabled: !!Media.player; onClicked: Media.toggle() }
+                Chip { text: "↗"; width: 23; height: 23; padding: 0; onClicked: card.openPage("Music") }
+                Chip { text: "⏮"; width: 23; height: 23; padding: 0; enabled: !!Media.player?.canGoPrevious; onClicked: Media.player.previous() }
+                Chip { text: "⏭"; width: 23; height: 23; padding: 0; enabled: !!Media.player?.canGoNext; onClicked: Media.player.next() }
+            }
+        }
+    }
+    Loader {
+        z: 1
+        anchors.fill: parent
+        active: card.kind === "Music" && card.presentation === "vinyl"
+        sourceComponent: Item {
+            Rectangle {
+                id: record
+                anchors.horizontalCenter: parent.horizontalCenter
+                y: parent.height * 0.055
+                width: Math.min(parent.width * 0.86, parent.height * 0.61, Math.max(32, parent.height - 82))
+                height: width
+                radius: width / 2
+                color: "#e9e6df"
+                border.color: "#f8f6f1"
+                border.width: 2
+                Repeater {
+                    model: 24
+                    delegate: Rectangle {
+                        required property int index
+                        anchors.centerIn: parent
+                        width: record.width * (0.96 - index * 0.025)
+                        height: width
+                        radius: width / 2
+                        color: "transparent"
+                        border.width: 1
+                        border.color: index % 3 === 0 ? "#16000000" : "#08ffffff"
+                    }
+                }
+                ClippingRectangle {
+                    anchors.centerIn: parent
+                    width: parent.width * 0.35
+                    height: width
+                    radius: width / 2
+                    color: "#9f9d97"
+                    Image {
+                        anchors.fill: parent
+                        source: card.artwork
+                        asynchronous: true
+                        fillMode: Image.PreserveAspectCrop
+                    }
+                    Rectangle {
+                        anchors.centerIn: parent
+                        width: 4
+                        height: 4
+                        radius: 2
+                        color: "#f6f4ef"
+                    }
+                    RotationAnimator on rotation {
+                        from: 0
+                        to: 360
+                        duration: 12000
+                        loops: Animation.Infinite
+                        running: Media.playing && !Preferences.reduced && Preferences.quality > 0
+                    }
+                }
+                TapHandler { onTapped: card.openPage("Music") }
+            }
+            Column {
+                anchors.top: record.bottom
+                anchors.topMargin: 7
+                anchors.horizontalCenter: parent.horizontalCenter
+                width: parent.width - 18
+                spacing: 2
+                LabelText {
+                    width: parent.width
+                    text: Music.title || "Music"
+                    horizontalAlignment: Text.AlignHCenter
+                    font.pixelSize: Math.max(12, 16 * card.unit)
+                    font.weight: Font.DemiBold
+                }
+                LabelText {
+                    width: parent.width
+                    text: Music.artist || "No active player"
+                    horizontalAlignment: Text.AlignHCenter
+                    font.pixelSize: Math.max(10, 12 * card.unit)
+                    color: "#b9b9bf"
+                }
+                Row {
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    spacing: 6
+                    Chip { text: "⏮"; implicitHeight: 22; implicitWidth: 28; enabled: !!Media.player?.canGoPrevious; onClicked: Media.player.previous() }
+                    Chip { text: Media.playing ? "Ⅱ" : "▶"; implicitHeight: 22; implicitWidth: 28; enabled: !!Media.player; onClicked: Media.toggle() }
+                    Chip { text: "⏭"; implicitHeight: 22; implicitWidth: 28; enabled: !!Media.player?.canGoNext; onClicked: Media.player.next() }
+                }
+            }
+        }
+    }
+    Loader {
+        z: 1
+        anchors.fill: parent
+        active: card.kind === "Calendar" && card.presentation === "dots"
+        sourceComponent: Item {
+            readonly property int days: new Date(card.clock.date.getFullYear(), card.clock.date.getMonth() + 1, 0).getDate()
+            Grid {
+                id: dots
+                columns: 7
+                spacing: Math.max(3, Math.min(parent.width, parent.height) * 0.033)
+                anchors.horizontalCenter: parent.horizontalCenter
+                anchors.top: parent.top
+                anchors.topMargin: parent.height * 0.12
+                Repeater {
+                    model: dots.parent.days
+                    delegate: Rectangle {
+                        required property int index
+                        width: Math.max(4, Math.min((dots.parent.width - 24 - dots.spacing * 6) / 7, dots.parent.height * 0.085))
+                        height: width
+                        radius: width / 2
+                        color: index + 1 === card.clock.date.getDate() ? "#ff665f" : index < card.clock.date.getDate() ? "#f3f3f4" : "#45454a"
+                    }
+                }
+            }
+            LabelText {
+                anchors.left: parent.left
+                anchors.right: parent.right
+                anchors.bottom: parent.bottom
+                anchors.margins: 9
+                text: Qt.formatDateTime(card.clock.date, "MMMM") + "  ·  " + (parent.days - card.clock.date.getDate()) + " days left"
+                font.pixelSize: Math.max(9, 11 * card.unit)
+                color: "#b8b8bf"
+            }
+        }
+    }
+    Loader {
+        z: 1
+        anchors.fill: parent
+        active: card.kind === "Calendar" && card.presentation === "agenda"
+        sourceComponent: Item {
+            id: agenda
+            readonly property string today: Qt.formatDateTime(card.clock.date, "yyyy-MM-dd")
+            readonly property var upcoming: Events.events.filter(e => (e.endDate || e.date) >= today).sort((a,b) => (a.date + a.time).localeCompare(b.date + b.time)).slice(0, 3)
+            Column {
+                anchors.fill: parent
+                anchors.margins: 8
+                spacing: 3
+                LabelText {
+                    width: parent.width
+                    text: Qt.formatDateTime(card.clock.date, "MMM yyyy")
+                    font.pixelSize: Math.max(10, 12 * card.unit)
+                    font.weight: Font.DemiBold
+                }
+                Row {
+                    width: parent.width
+                    Repeater {
+                        model: 7
+                        delegate: Rectangle {
+                            required property int index
+                            readonly property date day: new Date(card.clock.date.getFullYear(), card.clock.date.getMonth(), card.clock.date.getDate() - card.clock.date.getDay() + index)
+                            width: (parent.width - 2) / 7
+                            height: width
+                            radius: width / 2
+                            color: index === card.clock.date.getDay() ? "#db4848" : "transparent"
+                            LabelText {
+                                anchors.centerIn: parent
+                                text: parent.day.getDate()
+                                font.pixelSize: Math.max(9, 10 * card.unit)
+                            }
+                        }
+                    }
+                }
+                Repeater {
+                    model: agenda.upcoming
+                    delegate: Row {
+                        required property var modelData
+                        width: parent.width
+                        spacing: 5
+                        Rectangle { width: 3; height: 18; radius: 2; color: "#82adff" }
+                        Column {
+                            width: parent.width - 8
+                            spacing: 0
+                            LabelText {
+                                width: parent.width
+                                text: modelData.text
+                                font.pixelSize: Math.max(9, 11 * card.unit)
+                            }
+                            LabelText {
+                                width: parent.width
+                                text: modelData.date === agenda.today ? modelData.time || "All day" : modelData.date.slice(5)
+                                color: "#9d9da4"
+                                font.pixelSize: Math.max(8, 9 * card.unit)
+                            }
+                        }
+                    }
+                }
+                LabelText {
+                    width: parent.width
+                    visible: !agenda.upcoming.length
+                    text: "No upcoming events"
+                    color: "#9d9da4"
+                    font.pixelSize: Math.max(9, 11 * card.unit)
+                }
+            }
+        }
+    }
+    Loader {
+        z: 1
         anchors.centerIn: parent
         anchors.verticalCenterOffset: 9
-        active: card.kind === "Calendar"
+        active: card.kind === "Calendar" && card.presentation !== "dots" && card.presentation !== "agenda"
         sourceComponent: MonthGrid {
             width: card.width - 18
             height: card.height - 35
@@ -309,7 +611,7 @@ Plate {
     }
     LabelText {
         z: 2
-        visible: card.kind === "Calendar"
+        visible: card.kind === "Calendar" && card.presentation !== "dots" && card.presentation !== "agenda"
         anchors.top: parent.top
         anchors.topMargin: 6
         anchors.horizontalCenter: parent.horizontalCenter

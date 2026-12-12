@@ -129,6 +129,8 @@ Item {
         active: root.ownShelf && !!root.modelData && !!Preferences.get("shelf")
         sourceComponent: Shelf {
             screen: root.modelData
+            layout: root.layout
+            onOpenMusic: root.overlay = "Music"
         }
         onActiveChanged: if (!active && Dock.menuScreen === root.output)
             Dock.closeMenu()
@@ -177,11 +179,15 @@ Item {
         Plate {
             id: island
             readonly property bool live: !!root.notice || Media.present || !!Chronometer.finish
-            width: Math.max(1, Math.min(win.width - 20, root.expanded ? Math.min(960, win.width * 0.86) : Preferences.get("island") + (live ? 98 : 0)))
-            height: root.expanded ? Math.min(win.height - y - 10, Math.max(186, (controls.item as ConsolePanel)?.desiredHeight || 186)) : 44
+            readonly property real density: Math.max(0.8, Math.min(win.width / 1440, (win.screen?.height || 900) / 850))
+            width: Math.max(1, Math.min(win.width - 20, root.expanded ? Math.min(1060 * density, win.width * 0.82) : Preferences.get("island") + (live ? 98 : 0)))
+            height: root.expanded ? Math.min(win.height - y - 10, Math.max(120, (controls.item as ConsolePanel)?.desiredHeight || 120)) : 36
             x: 10 + (win.width - width - 20) * Preferences.get("position") / 2
             y: Preferences.get("inset")
-            color: "#f509090e"
+            color: "#ff080809"
+            cut: 18 * density
+            sheen: false
+            border.width: 0
             clip: true
             Behavior on width {
                 NumberAnimation {
@@ -198,11 +204,12 @@ Item {
             }
             Item {
                 width: parent.width
-                height: 44
+                height: 36
+                visible: !root.expanded
                 Image {
                     id: art
                     x: 14
-                    y: 8
+                    y: 5
                     source: Music.coverFor(Media.player)
                     width: status === Image.Ready ? 28 : 0
                     height: 28
@@ -269,14 +276,15 @@ Item {
                 id: controls
                 anchors {
                     fill: parent
-                    topMargin: 48
-                    leftMargin: 16
-                    rightMargin: 16
-                    bottomMargin: 14
+                    topMargin: 8
+                    leftMargin: 10
+                    rightMargin: 10
+                    bottomMargin: 10
                 }
                 active: root.expanded
                 sourceComponent: ConsolePanel {
                     scene: root
+                    density: island.density
                 }
             }
         }

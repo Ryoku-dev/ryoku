@@ -1,3 +1,9 @@
+const notchOptions = ["Music","Weather","Month","Calendar","Time","System","Battery","Network","Storage","Timer","Clipboard","Notes","Photo","Shortcuts"]
+
+function notchWidgets(l) {
+    return l.notchWidgets === undefined ? ["Music", "Weather", "Month", "Calendar", "Time"] : l.notchWidgets
+}
+
 const widgetNames = ["Time","Calendar","Weather","Music","Battery","Network","System","Storage","Notes","Photo","Clipboard","Timer","Shortcuts"]
 
 function initial() {
@@ -31,6 +37,8 @@ function validate(data) {
                 !widgetNames.includes(k) || !Array.isArray(v) || v.length !== 3 ||
                 v.some(n => !Number.isFinite(n) || n < 0 || n > 1)))) return false
             if (!Array.isArray(l.widgets) || l.widgets.some(w => !widgetNames.includes(w))) return false
+            if (l.notchWidgets !== undefined && (!Array.isArray(l.notchWidgets) || l.notchWidgets.length > notchOptions.length
+                || new Set(l.notchWidgets).size !== l.notchWidgets.length || l.notchWidgets.some(w => !notchOptions.includes(w)))) return false
             for (const [key, base] of Object.entries(layout(""))) {
                 const v = l[key]
                 if (Array.isArray(base)) {

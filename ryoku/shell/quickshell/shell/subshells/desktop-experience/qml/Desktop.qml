@@ -27,9 +27,11 @@ Item {
     readonly property var cells: files ? finder.matches : categoryMode && !query ? (category ? categoryCards.find(c => c.name === category)?.children || [] : categoryCards) : L.apps(DesktopEntries.applications.values, layout, query, folder, hiddenMode)
     readonly property var selected: cells[selection]
     readonly property string result: L.calculate(query)
-    readonly property int size: Preferences.get("size")
+    readonly property real density: Math.max(0.65, Math.min(width / 1440, height / 850))
+    readonly property int size: Math.round(Preferences.get("size") * density)
     readonly property int gap: Preferences.get("gap")
     property int selection: 0
+    property bool keyboardSelecting: false
     property bool entered: false
     readonly property bool revealed: entered && opened
     opacity: revealed ? 1 : 0
@@ -46,6 +48,7 @@ Item {
         search.forceActiveFocus()
     onCellsChanged: {
         selection = 0;
+        keyboardSelecting = false;
         if (grid)
             grid.positionViewAtBeginning();
     }
@@ -183,8 +186,8 @@ Item {
     }
     Item {
         id: body
-        width: Math.min(parent.width * 0.86, 1360)
-        height: parent.height * 0.82
+        width: parent.width * 0.81
+        height: parent.height * 0.90
         readonly property bool wide: width >= 790 && height >= 380
         anchors.centerIn: parent
         scale: root.revealed ? root.page ? 0.95 : 1 : 0.89
@@ -201,26 +204,21 @@ Item {
                 duration: Preferences.ms(180)
             }
         }
-        Plate {
-            anchors.fill: top
-            anchors.margins: -6
-        }
         Row {
             id: top
             anchors.horizontalCenter: parent.horizontalCenter
             spacing: 8
             Chip {
-                text: root.category || root.folder || (root.hiddenMode ? "Hidden" : root.categoryMode ? "Categories" : root.layout.name)
-                width: Math.min(144, body.width * 0.22)
-                onClicked: if (root.folder || root.hiddenMode || root.categoryMode)
-                    root.back()
-                else
-                    root.page = "Spaces"
+                visible: !!root.category || !!root.folder || root.hiddenMode
+                text: "‹  " + (root.category || root.folder || "Hidden")
+                onClicked: root.back()
             }
             Field {
                 id: search
-                width: Math.min(340, Math.max(84, body.width - top.children[0].width - 152))
-                placeholderText: "Search apps   ·   / for files"
+                width: Math.max(135, root.width * 0.18)
+                height: Math.max(25, 31 * root.density)
+                font.pixelSize: Math.max(11, 13 * root.density)
+                placeholderText: "⌕  Search"
                 onAccepted: root.activate(root.selected)
                 Keys.priority: Keys.BeforeItem
                 Keys.onPressed: event => {
@@ -235,52 +233,92 @@ Item {
                         step = 1;
                     if (!step)
                         return;
+                    root.keyboardSelecting = true;
                     root.selection = Math.max(0, Math.min(root.cells.length - 1, root.selection + step));
                     grid.positionViewAtIndex(root.selection, GridView.Contain);
                     event.accepted = true;
                 }
             }
-            Chip {
-                text: "▦"
-                selected: root.categoryMode
-                onClicked: root.toggleCategories()
-            }
-            Chip {
-                text: "♫"
-                onClicked: root.page = "Music"
-            }
-            Chip {
-                text: "⚙"
-                onClicked: root.page = "Settings"
+        }
+        Chip {
+            id: toolsButton
+            anchors.right: parent.right
+            anchors.top: parent.top
+            width: Math.max(28, 34 * root.density)
+            height: width
+            text: "•••"
+            onClicked: toolsMenu.open()
+            Menu {
+                id: toolsMenu
+                x: toolsButton.width - width
+                y: toolsButton.height + 6
+                width: Math.max(190, 210 * root.density)
+                padding: 6
+                background: Rectangle {
+                    radius: 14
+                    color: "#f21b1b22"
+                    border.color: "#40ffffff"
+                }
+                Repeater {
+                    model: [
+                        [root.categoryMode ? "App grid" : "Categories", "categories"],
+                        ["Spaces", "Spaces"], ["Add widget", "Widgets"],
+                        ["Appearance", "Settings"], ["Music", "Music"],
+                        ["Hidden apps", "hidden"], ["Run group", "run"]
+                    ]
+                    delegate: MenuItem {
+                        required property var modelData
+                        text: modelData[0]
+                        enabled: modelData[1] !== "run" || root.layout.workflow.length > 0
+                        contentItem: LabelText { text: parent.text; leftPadding: 10 }
+                        background: Rectangle { radius: 8; color: parent.highlighted ? "#35ffffff" : "transparent" }
+                        onTriggered: {
+                            const action = modelData[1];
+                            toolsMenu.close();
+                            if (action === "categories")
+                                root.toggleCategories();
+                            else if (action === "hidden") {
+                                root.categoryMode = false;
+                                root.category = "";
+                                root.folder = "";
+                                root.hiddenMode = true;
+                                search.clear();
+                            } else if (action === "run")
+                                root.launchGroup();
+                            else
+                                root.page = action;
+                        }
+                    }
+                }
             }
         }
         WidgetRow {
             id: widgets
             anchors.top: top.bottom
-            anchors.topMargin: 34
-            width: visible && body.wide ? Math.min(Preferences.get("width"), body.width * 0.25) : parent.width
+            anchors.topMargin: root.height * 0.085
+            width: visible && body.wide ? Math.min(Preferences.get("width") * root.density, body.width * 0.23, (height - Math.max(0, Math.min(root.layout.widgets.length, 3) - 1) * spacing) / Math.min(3.18, Math.max(1, root.layout.widgets.length + (root.layout.widgets.includes("Music") ? 0.18 : 0)))) : parent.width
             vertical: body.wide
             desk: root
             visible: !root.query && !root.folder && !root.hiddenMode && !root.categoryMode && body.height > 330 && root.layout.widgets.length > 0
-            height: visible ? (vertical ? Math.max(0, body.height - 128) : Math.min(150, body.height * 0.25)) : 0
+            height: visible ? (vertical ? Math.max(0, body.height - root.height * 0.16) : Math.min(150 * root.density, body.height * 0.25)) : 0
         }
         GridView {
             id: grid
-            readonly property int columns: Math.max(1, Math.min(root.showingCategories ? 4 : 8, Math.floor(width / (root.showingCategories ? 168 : root.size + 2 * root.gap))))
+            readonly property int columns: Math.max(1, Math.min(root.showingCategories ? 4 : 6, Math.floor(width / (root.showingCategories ? 168 * root.density : root.size + 2 * root.gap * root.density))))
             anchors {
                 top: widgets.visible && !widgets.vertical ? widgets.bottom : top.bottom
-                topMargin: widgets.visible && !widgets.vertical ? 18 : 34
+                topMargin: widgets.visible && !widgets.vertical ? 18 : root.height * (root.showingCategories ? 0.17 : 0.085)
                 left: widgets.visible && widgets.vertical ? widgets.right : parent.left
-                leftMargin: widgets.visible && widgets.vertical ? 34 : root.showingCategories ? Math.max(0, (body.width - 880) / 2) : 0
+                leftMargin: widgets.visible && widgets.vertical ? 18 * root.density : root.showingCategories ? body.width * 0.12 : 0
                 right: parent.right
-                rightMargin: root.showingCategories ? Math.max(0, (body.width - 880) / 2) : 0
+                rightMargin: root.showingCategories ? body.width * 0.12 : 0
                 bottom: parent.bottom
-                bottomMargin: 48
+                bottomMargin: 24 * root.density
             }
             clip: true
             cellWidth: Math.floor(width / columns)
             readonly property int rows: Math.max(1, Math.floor(height / (root.size + Math.max(40, root.gap + 16))))
-            cellHeight: root.showingCategories ? Math.min(174, Math.max(118, cellWidth * 0.78)) : Math.min(132, Math.max(92, root.size + 42))
+            cellHeight: root.showingCategories ? Math.min(175 * root.density, Math.max(100, cellWidth * 0.75)) : Math.max(74 * root.density, Math.min(root.height * 0.16, root.size + 48 * root.density))
             snapMode: GridView.SnapToRow
             boundsBehavior: Flickable.StopAtBounds
             model: root.cells
@@ -291,7 +329,7 @@ Item {
                 width: grid.cellWidth
                 height: grid.cellHeight
                 desk: root
-                iconSize: root.showingCategories ? Math.min(grid.cellWidth - 22, 190) : Math.min(root.size, Math.max(16, grid.cellHeight - 32))
+                iconSize: root.showingCategories ? Math.min(grid.cellWidth - 14 * root.density, 190 * root.density) : Math.min(root.size, grid.cellWidth * 0.66, Math.max(16, grid.cellHeight - 28 * root.density))
                 categoryCard: root.showingCategories
                 opacity: 0
                 Component.onCompleted: entrance.start()
@@ -336,29 +374,6 @@ Item {
                 visible: !grid.count
                 font.pixelSize: Theme.fontXl
                 text: root.result ? "= " + root.result : root.files ? finder.error || (finder.query.length < 2 ? "Type a filename" : "No matches") : "No apps"
-            }
-        }
-        Plate {
-            anchors.fill: bottomActions
-            anchors.margins: -5
-        }
-        Row {
-            id: bottomActions
-            anchors.bottom: parent.bottom
-            anchors.horizontalCenter: parent.horizontalCenter
-            spacing: 8
-            Chip {
-                text: "Spaces"
-                onClicked: root.page = "Spaces"
-            }
-            Chip {
-                text: "Widgets"
-                onClicked: root.page = "Widgets"
-            }
-            Chip {
-                text: "Run group"
-                visible: root.layout.workflow.length && body.width > 320
-                onClicked: root.launchGroup()
             }
         }
     }

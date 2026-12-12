@@ -9,6 +9,8 @@ import shell.services
 Item {
     id: root
     required property var screen
+    property var layout: Preferences.screen(output).layouts[Preferences.screen(output).index]
+    signal openMusic
     property bool surfaceVisible: true
     property bool stageEditing: false
     property alias surface: win
@@ -24,10 +26,15 @@ Item {
     readonly property bool far: edge === "bottom" || edge === "right"
     readonly property int mode: Preferences.get("hide")
     readonly property bool shown: stageEditing || hover.hovered || railHover.hovered || Dock.menuScreen === output && Dock.menuOpen || mode === 0 || mode === 1 && (workspace ? !workspace.occupied : !Dock.anyFocused)
-    readonly property int slots: apps.length + 1 + (Media.present ? 1 : 0)
-    readonly property int unit: Math.max(16, Math.min(Preferences.get("dock") + 14, Math.floor(((horizontal ? win.width : win.height) - 36) / slots)))
+    readonly property bool weatherWidget: horizontal && Preferences.get("shelfWeather") && (screen?.width || 0) > 900 && apps.length < Math.floor((screen?.width || 0) / 48) - 8
+    readonly property bool musicWidget: horizontal && Preferences.get("shelfMusic") && (screen?.width || 0) > 900 && apps.length < Math.floor((screen?.width || 0) / 48) - 8
+    readonly property int widgetUnits: (weatherWidget ? 2 : 0) + (musicWidget ? 4 : 0)
+    readonly property int slots: apps.length + 1 + (Media.present && !musicWidget ? 1 : 0)
+    readonly property int widgetSpan: widgetUnits * unit
+    SystemClock { id: dockClock; precision: SystemClock.Minutes }
+    readonly property int unit: Math.max(16, Math.min(Preferences.get("dock") + 14, Math.floor(((horizontal ? win.width : win.height) - 36) / (slots + widgetUnits))))
     readonly property int depth: unit + 10
-    readonly property int span: Math.min(unit * slots + 16, (horizontal ? win.width : win.height) - 12)
+    readonly property int span: Math.min(unit * slots + widgetSpan + 16, (horizontal ? win.width : win.height) - 12)
     readonly property int thickness: depth + Math.ceil(unit * 0.64) + 12
     readonly property real along: 6 + ((horizontal ? win.width : win.height) - span - 12) * Preferences.get("align") / 2
     property real across: shown ? far ? thickness - depth - 8 : 8 : far ? thickness - 3 : 3 - depth
@@ -87,9 +94,44 @@ Item {
             y: root.horizontal ? root.across : root.along
             width: root.horizontal ? root.span : root.depth
             height: root.horizontal ? root.depth : root.span
-            color: "#e90c0d17"
+            color: "#dd10151b"
+            cut: 22
             HoverHandler {
                 id: hover
+            }
+            Row {
+                x: 6
+                y: 5
+                spacing: 5
+                Loader {
+                    active: root.weatherWidget && root.shown
+                    width: root.weatherWidget ? root.unit * 2 - 5 : 0
+                    height: root.unit
+                    visible: root.weatherWidget
+                    sourceComponent: WidgetCard {
+                        kind: "Weather"
+                        presentation: "dock"
+                        owner: "dock-weather-" + root.output
+                        layout: root.layout
+                        clock: dockClock
+                        cut: 14
+                    }
+                }
+                Loader {
+                    active: root.musicWidget && root.shown
+                    width: root.musicWidget ? root.unit * 4 - 5 : 0
+                    height: root.unit
+                    visible: root.musicWidget
+                    sourceComponent: WidgetCard {
+                        kind: "Music"
+                        presentation: "dock"
+                        owner: "dock-music-" + root.output
+                        layout: root.layout
+                        clock: dockClock
+                        cut: 14
+                        onOpenPage: name => root.openMusic()
+                    }
+                }
             }
             Repeater {
                 model: root.slots
@@ -101,11 +143,11 @@ Item {
                     readonly property string app: root.apps[index - 1] || ""
                     readonly property bool pinned: root.pins.includes(app)
                     readonly property int count: app ? Dock.countFor(app) : 0
-                    readonly property real dist: Math.abs((root.horizontal ? hover.point.position.x : hover.point.position.y) - 8 - (index + 0.5) * root.unit) / root.unit
+                    readonly property real dist: Math.abs((root.horizontal ? hover.point.position.x - root.widgetSpan : hover.point.position.y) - 8 - (index + 0.5) * root.unit) / root.unit
                     readonly property real lift: hover.hovered && !drag.active ? Math.max(0, 1 - dist / 1.7) * Preferences.get("zoom") / 100 : 0
                     width: root.unit
                     height: root.unit
-                    x: root.horizontal ? 8 + index * root.unit : 5
+                    x: root.horizontal ? 8 + root.widgetSpan + index * root.unit : 5
                     y: root.horizontal ? 5 : 8 + index * root.unit
                     z: drag.active ? 3 : lift
                     Item {
@@ -193,7 +235,7 @@ Item {
                         enabled: slot.pinned
                         onActiveChanged: if (!active) {
                             const p = slot.mapToItem(band, centroid.position.x, centroid.position.y);
-                            const targetIndex = Math.floor(((root.horizontal ? p.x : p.y) - 8) / root.unit) - 1;
+                            const targetIndex = Math.floor(((root.horizontal ? p.x - root.widgetSpan : p.y) - 8) / root.unit) - 1;
                             Dock.movePinned(slot.index - 1, targetIndex);
                         }
                     }

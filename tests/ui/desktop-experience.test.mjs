@@ -103,3 +103,19 @@ test("category cards classify visible applications without changing user folders
     assert.equal(l.group.alpha, "Work")
     assert.equal(grouped.flatMap(g => Array.from(g.children)).some(a => a.id === "gamma"), false)
 })
+
+test("notch widgets are independently configurable and validated", () => {
+    const data = lib.initial()
+    const p = data.screens.test = lib.profile()
+    const layout = p.layouts[0]
+    assert.deepEqual(Array.from(lib.notchWidgets(layout)), ["Music","Weather","Month","Calendar","Time"])
+    layout.notchWidgets = ["Music", "System"]
+    assert.ok(lib.validate(data))
+    assert.deepEqual(Array.from(layout.widgets), ["Time","Weather","Music"])
+    layout.notchWidgets = []
+    assert.ok(lib.validate(data))
+    layout.notchWidgets = ["Music","Music"]
+    assert.equal(lib.validate(data), false)
+    layout.notchWidgets = ["Invalid"]
+    assert.equal(lib.validate(data), false)
+})
