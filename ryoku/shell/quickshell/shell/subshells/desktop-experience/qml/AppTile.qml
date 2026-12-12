@@ -34,11 +34,11 @@ Item {
         y: (parent.height - height - 24 * root.desk.density) / 2
         width: root.iconSize
         height: root.categoryCard ? Math.min(root.height - 26 * root.desk.density, width * 0.66) : width
-        scale: drag.active ? 1.14 : tap.pressed ? 0.9 : hover.hovered ? 1.07 : 1
+        scale: drag.active ? 1.10 : tap.pressed ? 0.95 : hover.hovered ? 1.045 : 1
         Behavior on scale {
             NumberAnimation {
                 duration: Preferences.ms(230)
-                easing.type: Easing.OutBack
+                easing.type: Easing.OutCubic
             }
         }
         transform: Translate {

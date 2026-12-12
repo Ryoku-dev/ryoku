@@ -18,6 +18,8 @@ Item {
     readonly property var shellState: modelData ? ShellState.forScreen(modelData) : null
     property bool expanded: false
     property string overlay: ""
+    onOverlayChanged: if (overlay)
+        expanded = false
     property var events: []
     property var seen: []
     readonly property string notice: events[0]?.text || ""
@@ -180,7 +182,8 @@ Item {
             id: island
             readonly property bool live: !!root.notice || Media.present || !!Chronometer.finish
             readonly property real density: Math.max(0.8, Math.min(win.width / 1440, (win.screen?.height || 900) / 850))
-            width: Math.max(1, Math.min(win.width - 20, root.expanded ? Math.min(1060 * density, win.width * 0.82) : Preferences.get("island") + (live ? 98 : 0)))
+            readonly property real expandedWidth: Math.max(1, Math.min(win.width - 20, 1060 * density, win.width * 0.82))
+            width: root.expanded ? expandedWidth : Math.max(1, Math.min(win.width - 20, Preferences.get("island") + (live ? 98 : 0)))
             height: root.expanded ? Math.min(win.height - y - 10, Math.max(120, (controls.item as ConsolePanel)?.desiredHeight || 120)) : 36
             x: 10 + (win.width - width - 20) * Preferences.get("position") / 2
             y: Preferences.get("inset")
@@ -193,9 +196,11 @@ Item {
                 id: islandHover
                 blocking: false
                 onHoveredChanged: {
-                    if (hovered)
+                    if (hovered) {
                         leaveDelay.stop();
-                    else if (root.expanded)
+                        if (!root.overlay && !root.shellState?.launcherOpen)
+                            root.expanded = true;
+                    } else if (root.expanded)
                         leaveDelay.restart();
                 }
             }
@@ -208,27 +213,39 @@ Item {
             Connections {
                 target: root
                 function onExpandedChanged() {
-                    if (!root.expanded)
+                    if (root.expanded) {
+                        closingContent.stop();
+                    } else {
                         leaveDelay.stop();
+                        closingContent.restart();
+                    }
                 }
+            }
+            Timer {
+                id: closingContent
+                interval: Math.max(1, Preferences.ms(460) + 20)
             }
             Behavior on width {
                 NumberAnimation {
-                    duration: Preferences.ms(410)
-                    easing.type: Easing.OutBack
-                    easing.overshoot: 0.65
+                    duration: Preferences.ms(460)
+                    easing.type: Easing.OutCubic
                 }
             }
             Behavior on height {
                 NumberAnimation {
-                    duration: Preferences.ms(370)
+                    duration: Preferences.ms(460)
                     easing.type: Easing.OutCubic
                 }
             }
             Item {
                 width: parent.width
                 height: 36
-                visible: !root.expanded
+                opacity: root.expanded ? 0 : 1
+                visible: opacity > 0
+                enabled: !root.expanded
+                Behavior on opacity {
+                    NumberAnimation { duration: Preferences.ms(220); easing.type: Easing.InOutQuad }
+                }
                 Image {
                     id: art
                     x: 14
@@ -286,25 +303,26 @@ Item {
                 }
                 MouseArea {
                     anchors.fill: parent
-                    acceptedButtons: Qt.LeftButton | Qt.RightButton
-                    onClicked: mouse => {
-                        if (mouse.button === Qt.RightButton)
-                            root.overlay = "Settings";
-                        else
-                            root.expanded = !root.expanded;
-                    }
+                    acceptedButtons: Qt.RightButton
+                    onClicked: root.overlay = "Settings"
                 }
             }
             Loader {
                 id: controls
                 anchors {
-                    fill: parent
+                    top: parent.top
+                    bottom: parent.bottom
+                    horizontalCenter: parent.horizontalCenter
                     topMargin: 8
-                    leftMargin: 10
-                    rightMargin: 10
                     bottomMargin: 10
                 }
-                active: root.expanded
+                width: Math.max(1, island.expandedWidth - 20)
+                active: root.expanded || closingContent.running
+                opacity: root.expanded ? 1 : 0
+                enabled: root.expanded
+                Behavior on opacity {
+                    NumberAnimation { duration: Preferences.ms(250); easing.type: Easing.InOutQuad }
+                }
                 sourceComponent: ConsolePanel {
                     scene: root
                     density: island.density

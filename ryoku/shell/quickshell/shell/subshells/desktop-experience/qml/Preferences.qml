@@ -24,7 +24,7 @@ Singleton {
             dock: [30, 80, 48],
             zoom: [0, 65, 38],
             island: [160, 420, 228],
-            speed: [40, 180, 100],
+            speed: [40, 180, 80],
             edge: [0, 3, 0],
             align: [0, 2, 1],
             quality: [0, 2, 1],
@@ -33,7 +33,7 @@ Singleton {
             shelf: [0, 1, 1],
             shelfWeather: [0, 1, 1],
             shelfMusic: [0, 1, 1],
-            hide: [0, 2, 1],
+            hide: [0, 2, 0],
             reduce: [0, 1, 0],
             border: [0, 3, 1],
             position: [0, 2, 1],
@@ -60,7 +60,7 @@ Singleton {
     readonly property int quality: Perf.blurDisabled ? 0 : get("quality")
     readonly property bool reduced: Motion.reduce || !!get("reduce")
     function ms(t) {
-        return reduced ? 0 : Motion.dur(t * 100 / get("speed"));
+        return reduced ? 0 : Math.round(t * 100 / get("speed"));
     }
     function save(next) {
         if (!ready || !L.validate(next)) {

@@ -37,7 +37,8 @@ Item {
     opacity: revealed ? 1 : 0
     Behavior on opacity {
         NumberAnimation {
-            duration: Preferences.ms(180)
+            duration: Preferences.ms(360)
+            easing.type: Easing.InOutQuad
         }
     }
     Component.onCompleted: {
@@ -191,18 +192,19 @@ Item {
         height: parent.height * 0.90
         readonly property bool wide: width >= 790 && height >= 380
         anchors.centerIn: parent
-        scale: root.revealed ? root.page ? 0.95 : 1 : 0.89
+        scale: root.revealed ? root.page ? 0.97 : 1 : 0.94
         opacity: root.page ? 0.28 : 1
         enabled: !root.page
         Behavior on scale {
             NumberAnimation {
-                duration: Preferences.ms(380)
+                duration: Preferences.ms(460)
                 easing.type: Easing.OutCubic
             }
         }
         Behavior on opacity {
             NumberAnimation {
-                duration: Preferences.ms(180)
+                duration: Preferences.ms(300)
+                easing.type: Easing.InOutQuad
             }
         }
         Row {
@@ -348,17 +350,16 @@ Item {
                             target: tile
                             property: "opacity"
                             to: 1
-                            duration: Preferences.ms(190)
+                            duration: Preferences.ms(280)
                             easing.type: Easing.OutCubic
                         }
                         NumberAnimation {
                             target: arrival
                             property: "y"
-                            from: 14
+                            from: 10
                             to: 0
-                            duration: Preferences.ms(320)
-                            easing.type: Easing.OutBack
-                            easing.overshoot: 0.65
+                            duration: Preferences.ms(400)
+                            easing.type: Easing.OutCubic
                         }
                     }
                 }

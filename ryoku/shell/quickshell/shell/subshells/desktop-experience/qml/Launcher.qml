@@ -41,7 +41,7 @@ Scope {
     }
     Timer {
         id: closing
-        interval: Math.max(1, Preferences.ms(190))
+        interval: Math.max(1, Preferences.ms(460))
     }
     PanelWindow {
         id: panel
