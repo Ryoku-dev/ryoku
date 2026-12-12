@@ -10,6 +10,7 @@ Item {
     required property var desk
     required property int iconSize
     property bool categoryCard: false
+    required property var plane
     signal moved(int to)
     readonly property bool active: hover.hovered || ((!!desk.query || desk.keyboardSelecting) && desk.selection === index)
     HoverHandler {
@@ -104,6 +105,7 @@ Item {
         anchors.topMargin: 5
         width: parent.width - 12
         horizontalAlignment: Text.AlignHCenter
+        visible: !!Preferences.get("labels")
         text: root.modelData.name
         font.pixelSize: Math.max(11, (Preferences.get("type") - 1) * root.desk.density)
         font.weight: Font.Medium
@@ -127,9 +129,13 @@ Item {
         enabled: !root.desk.query && !root.desk.hiddenMode && !root.desk.categoryMode
         onActiveChanged: {
             if (!active) {
-                const grid = root.GridView.view;
-                const p = root.mapToItem(grid.contentItem, centroid.position.x, centroid.position.y);
-                const to = grid.indexAt(p.x, p.y);
+                const p = root.mapToItem(root.plane, centroid.position.x, centroid.position.y);
+                const to = root.plane.hit(p.x,p.y);
+                const destination = root.desk.cells[to];
+                if (destination?.children && root.modelData.entry && !root.desk.folder) {
+                    root.desk.update({group:Object.assign({},root.desk.layout.group,{[root.modelData.id]:destination.name})});
+                    return;
+                }
                 if (to >= 0 && to !== root.index)
                     root.moved(to);
             }

@@ -20,6 +20,11 @@ Item {
     property string category: ""
     property var editing: null
     property string page: ""
+    property string widgetToken: ""
+    function patchCard(token,fields){
+        update({cards:Object.assign({},layout.cards,{[token]:Object.assign({},layout.cards?.[token],fields)})})
+    }
+    readonly property bool sidePanel:page==="Widgets"||page==="Settings"
     readonly property string query: search.text.trim()
     readonly property bool files: query.startsWith("/")
     readonly property var categoryCards: categoryMode && !query ? L.categories(DesktopEntries.applications.values, layout) : []
@@ -51,10 +56,17 @@ Item {
         selection = 0;
         keyboardSelecting = false;
         if (grid)
-            grid.positionViewAtBeginning();
+            grid.currentIndex=0;
     }
     onPageChanged: if (!page)
         search.forceActiveFocus()
+    function reorder(ids,to) {
+        update({order:ids.concat(layout.order.filter(k=>!ids.includes(k)))})
+        Qt.callLater(function(){
+            selection=to
+            grid.reveal(to)
+        })
+    }
     function update(changes) {
         const next = profile.layouts.slice();
         next[profile.index] = Object.assign({}, layout, changes);
@@ -188,12 +200,12 @@ Item {
     }
     Item {
         id: body
-        width: parent.width * 0.81
+        width: parent.width * 0.92
         height: parent.height * 0.90
         readonly property bool wide: width >= 790 && height >= 380
         anchors.centerIn: parent
-        scale: root.revealed ? root.page ? 0.97 : 1 : 0.94
-        opacity: root.page ? 0.28 : 1
+        scale: root.revealed ? root.page && !root.sidePanel ? 0.97 : 1 : 0.94
+        opacity: root.page && !root.sidePanel ? 0.28 : 1
         enabled: !root.page
         Behavior on scale {
             NumberAnimation {
@@ -225,6 +237,11 @@ Item {
                 onAccepted: root.activate(root.selected)
                 Keys.priority: Keys.BeforeItem
                 Keys.onPressed: event => {
+                    if(event.key===Qt.Key_PageDown||event.key===Qt.Key_PageUp){
+                        grid.turn(event.key===Qt.Key_PageDown?1:-1)
+                        event.accepted=true
+                        return
+                    }
                     let step = 0;
                     if (event.key === Qt.Key_Down)
                         step = grid.columns;
@@ -238,7 +255,7 @@ Item {
                         return;
                     root.keyboardSelecting = true;
                     root.selection = Math.max(0, Math.min(root.cells.length - 1, root.selection + step));
-                    grid.positionViewAtIndex(root.selection, GridView.Contain);
+                    grid.reveal(root.selection);
                     event.accepted = true;
                 }
             }
@@ -249,7 +266,7 @@ Item {
             anchors.top: parent.top
             width: Math.max(28, 34 * root.density)
             height: width
-            text: "•••"
+            text: "≡"
             onClicked: toolsMenu.open()
             Menu {
                 id: toolsMenu
@@ -289,95 +306,36 @@ Item {
                             } else if (action === "run")
                                 root.launchGroup();
                             else
-                                root.page = action;
+                                {root.widgetToken=""; root.page = action;}
                         }
                     }
                 }
             }
         }
-        WidgetRow {
-            id: widgets
-            anchors.top: top.bottom
-            anchors.topMargin: root.height * 0.085
-            width: visible && body.wide ? Math.min(Preferences.get("width") * root.density, body.width * 0.23, (height - Math.max(0, Math.min(root.layout.widgets.length, 3) - 1) * spacing) / Math.min(3.18, Math.max(1, root.layout.widgets.length + (root.layout.widgets.includes("Music") ? 0.18 : 0)))) : parent.width
-            vertical: body.wide
-            desk: root
-            visible: !root.query && !root.folder && !root.hiddenMode && !root.categoryMode && body.height > 330 && root.layout.widgets.length > 0
-            height: visible ? (vertical ? Math.max(0, body.height - root.height * 0.16) : Math.min(150 * root.density, body.height * 0.25)) : 0
+        LaunchGrid {
+            id:grid
+            desk:root
+            anchors {top:top.bottom;topMargin:root.height*.018;bottom:parent.bottom;bottomMargin:20;left:parent.left;right:parent.right}
         }
-        GridView {
-            id: grid
-            readonly property int columns: Math.max(1, Math.min(root.showingCategories ? 4 : 6, Math.floor(width / (root.showingCategories ? 168 * root.density : root.size + 2 * root.gap * root.density))))
-            anchors {
-                top: widgets.visible && !widgets.vertical ? widgets.bottom : top.bottom
-                topMargin: widgets.visible && !widgets.vertical ? 18 : root.height * (root.showingCategories ? 0.17 : 0.085)
-                left: widgets.visible && widgets.vertical ? widgets.right : parent.left
-                leftMargin: widgets.visible && widgets.vertical ? 18 * root.density : root.showingCategories ? body.width * 0.12 : 0
-                right: parent.right
-                rightMargin: root.showingCategories ? body.width * 0.12 : 0
-                bottom: parent.bottom
-                bottomMargin: 24 * root.density
-            }
-            clip: true
-            cellWidth: Math.floor(width / columns)
-            readonly property int rows: Math.max(1, Math.floor(height / (root.size + Math.max(40, root.gap + 16))))
-            cellHeight: root.showingCategories ? Math.min(175 * root.density, Math.max(100, cellWidth * 0.75)) : Math.max(74 * root.density, Math.min(root.height * 0.16, root.size + 48 * root.density))
-            snapMode: GridView.SnapToRow
-            boundsBehavior: Flickable.StopAtBounds
-            model: root.cells
-            currentIndex: root.selection
-            keyNavigationEnabled: false
-            delegate: AppTile {
-                id: tile
-                width: grid.cellWidth
-                height: grid.cellHeight
-                desk: root
-                iconSize: root.showingCategories ? Math.min(grid.cellWidth - 14 * root.density, 190 * root.density) : Math.min(root.size, grid.cellWidth * 0.66, Math.max(16, grid.cellHeight - 28 * root.density))
-                categoryCard: root.showingCategories
-                opacity: 0
-                Component.onCompleted: entrance.start()
-                transform: Translate {
-                    id: arrival
-                    y: 0
+        Row {
+            anchors.horizontalCenter:parent.horizontalCenter
+            anchors.bottom:parent.bottom
+            spacing:7
+            Repeater {
+                model:grid.count
+                delegate:Rectangle {
+                    required property int index
+                    height:7;width:7;radius:4;color:index===grid.currentIndex?"white":"#66ffffff"
+                    TapHandler{onTapped:grid.turn(index-grid.currentIndex)}
                 }
-                SequentialAnimation {
-                    id: entrance
-                    PauseAnimation {
-                        duration: Preferences.ms(Math.min(140, (tile.index % grid.columns) * 16))
-                    }
-                    ParallelAnimation {
-                        NumberAnimation {
-                            target: tile
-                            property: "opacity"
-                            to: 1
-                            duration: Preferences.ms(280)
-                            easing.type: Easing.OutCubic
-                        }
-                        NumberAnimation {
-                            target: arrival
-                            property: "y"
-                            from: 10
-                            to: 0
-                            duration: Preferences.ms(400)
-                            easing.type: Easing.OutCubic
-                        }
-                    }
-                }
-                onMoved: to => {
-                    const ids = L.move(root.cells.map(c => c.id), index, to);
-                    root.update({
-                        order: ids.concat(root.layout.order.filter(x => !ids.includes(x)))
-                    });
-                }
-            }
-            ScrollBar.vertical: ScrollBar {}
-            LabelText {
-                anchors.centerIn: parent
-                visible: !grid.count
-                font.pixelSize: Theme.fontXl
-                text: root.result ? "= " + root.result : root.files ? finder.error || (finder.query.length < 2 ? "Type a filename" : "No matches") : "No apps"
             }
         }
+        LabelText {
+            anchors.centerIn:parent
+            visible:!root.cells.length&&(!grid.cards||!root.layout.widgets.length)
+            text:root.result?"= "+root.result:root.files?finder.error||(finder.query.length<2?"Type a filename":"No matches"):"No apps"
+        }
+
     }
     Loader {
         anchors.fill: parent

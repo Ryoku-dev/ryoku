@@ -35,7 +35,7 @@ function moduleSpan(kind, size, surface) {
 function reorderAt(list, from, to) {
     return move(list, from, Math.max(0, Math.min(list.length - 1, to)))
 }
-const widgetNames = ["Time","Calendar","Weather","Music","Battery","Network","System","Storage","Notes","Photo","Clipboard","Timer","Shortcuts"].concat(styles.filter(k => !["Files","Trash","App Folder"].includes(k)))
+const widgetNames = ["Affirmation","Photo Shape","Time","Calendar","Weather","Music","Battery","Network","System","Storage","Notes","Photo","Clipboard","Timer","Shortcuts"].concat(styles.filter(k => !["Files","Trash","App Folder"].includes(k)))
 
 function initial() {
     return {version: 1, style: {}, screens: {}}
@@ -64,10 +64,17 @@ function validate(data) {
             || s.index < 0 || s.index >= s.layouts.length || s.layouts.length > 32) return false
         for (const l of s.layouts) {
             if (!dictionary(l)) return false
+            if (l.nextWidget!==undefined && (!Number.isSafeInteger(l.nextWidget)||l.nextWidget<1))return false
+            if (l.cards!==undefined && (!dictionary(l.cards)||Object.entries(l.cards).some(([token,v])=>
+                !widgetKey(token)||!dictionary(v)||Object.entries(v).some(([k,x])=>{
+                    if(k==="shape")return ![0,1,2,3].includes(x)
+                    if(k==="slot")return !Number.isInteger(x)||x<0||x>10000
+                    return !["notes","photo","decorativeGif"].includes(k)||typeof x!=="string"||x.length>8192
+                }))))return false
             if (l.pins !== undefined && (!dictionary(l.pins) || Object.entries(l.pins).some(([k,v]) =>
-                !widgetNames.includes(k) || !Array.isArray(v) || v.length !== 3 ||
+                !widgetKey(k) || !Array.isArray(v) || v.length !== 3 ||
                 v.some(n => !Number.isFinite(n) || n < 0 || n > 1)))) return false
-            if (!Array.isArray(l.widgets) || l.widgets.some(w => !widgetNames.includes(w))) return false
+            if (!Array.isArray(l.widgets) || l.widgets.some(w => !widgetKey(w)) || l.widgets.length>128) return false
             if (l.notchWidgets !== undefined && (!Array.isArray(l.notchWidgets) || l.notchWidgets.length > notchOptions.length
                 || new Set(l.notchWidgets).size !== l.notchWidgets.length || l.notchWidgets.some(w => !notchOptions.includes(w)))) return false
             if (l.dockModules !== undefined && (!Array.isArray(l.dockModules) || new Set(l.dockModules).size !== l.dockModules.length
@@ -172,4 +179,49 @@ function categories(entries, l) {
     }
     return Array.from(grouped, ([name, children]) => ({id:"category:"+name, name, children}))
         .sort((a,b) => a.name.localeCompare(b.name))
+}
+
+function baseKind(token) {return token.split("#")[0]}
+function widgetKey(k) {
+    return typeof k==="string" && widgetNames.includes(baseKind(k)) && (k===baseKind(k)||/^[^#]+#[1-9][0-9]*$/.test(k))
+}
+function cardLayout(l,k) {
+    const config=l.cards?.[k]
+    if(!config)return l
+    return Object.assign({},l,config)
+}
+function addWidget(l,kind,shape) {
+    let n=l.nextWidget||1
+    while(l.widgets.includes(kind+"#"+n))n++
+    const token=kind+"#"+n
+    return {widgets:l.widgets.concat(token),nextWidget:n+1,cards:Object.assign({},l.cards,{[token]:{shape}})}
+}
+function pack(l,count,cols,rows,show) {
+    const capacity=cols*rows,slots=[],pages=[]
+    function fits(pos,w,h) {
+        if(pos%cols+w>cols || Math.floor(pos%capacity/cols)+h>rows)return false
+        for(let i=0;i<w;i++)for(let j=0;j<h;j++)if(slots[pos+i+j*cols])return false
+        return true
+    }
+    function place(pos,w,h,key,app) {
+        while(!fits(pos,w,h))pos++
+        const page=Math.floor(pos/capacity)
+        while(pages.length<=page)pages.push([])
+        const cell={key,app,w,h,x:pos%cols,y:Math.floor(pos%capacity/cols)}
+        pages[page].push(cell)
+        for(let i=0;i<w;i++)for(let j=0;j<h;j++)slots[pos+i+j*cols]=true
+    }
+    if(show)for(const key of l.widgets){
+        const d=l.cards?.[key]||{}
+        const span=moduleSize(l,"launcher",key)
+        const shape=d.shape??(span===3?3:span===2||wideStyle(baseKind(key))||baseKind(key)==="Music"?1:0)
+        const w=Math.min(cols,[1,2,1,2][shape]),h=Math.min(rows,[1,1,2,2][shape])
+        place(Math.min(d.slot||0,Math.max(0,count+l.widgets.length-1)),w,h,key,-1)
+    }
+    let cursor=0
+    for(let i=0;i<count;i++){
+        while(slots[cursor])cursor++
+        place(cursor++,1,1,"",i)
+    }
+    return pages.length?pages:[[]]
 }

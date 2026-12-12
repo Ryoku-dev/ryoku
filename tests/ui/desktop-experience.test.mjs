@@ -214,3 +214,36 @@ test("reject malformed and future formats without rewriting them",()=>{
     }
     assert.throws(()=>catalog.upgrade({...data,version:3},lib))
 })
+
+test("paged widget packing keeps every app and never overlaps",()=>{
+    const l=lib.layout("Work")
+    for(const shape of [0,1,2,3])Object.assign(l,lib.addWidget(l,"Weather",shape))
+    l.cards["Weather#1"].slot=37
+    for (const [cols,rows] of [[1,1],[3,6],[8,5],[12,3]]){
+        const pages=lib.pack(l,137,cols,rows,true)
+        const apps=[]
+        for(const page of pages){
+            const seen=new Set()
+            for(const c of page){
+                assert.ok(c.x+c.w<=cols&&c.y+c.h<=rows)
+                if(c.app>=0)apps.push(c.app)
+                for(let x=0;x<c.w;x++)for(let y=0;y<c.h;y++){
+                    const pos=c.x+x+(c.y+y)*cols
+                    assert.ok(!seen.has(pos))
+                    seen.add(pos)
+                }
+            }
+        }
+        assert.deepEqual(apps,Array.from({length:137},(_,i)=>i))
+    }
+})
+test("independent launcher duplicates and malformed shape rejection",()=>{
+    const data=oldProfile(),l=data.screens["output:Test"].layouts[0]
+    for(const s of [0,1])Object.assign(l,lib.addWidget(l,"Photo",s))
+    l.cards["Photo#2"].photo="/second"
+    assert.ok(lib.validate(data))
+    assert.equal(lib.cardLayout(l,"Photo#1").photo,"")
+    assert.equal(lib.cardLayout(l,"Photo#2").photo,"/second")
+    l.cards["Photo#1"].shape=7
+    assert.equal(lib.validate(data),false)
+})

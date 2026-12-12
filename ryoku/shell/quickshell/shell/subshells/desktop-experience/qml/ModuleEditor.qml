@@ -30,20 +30,6 @@ Column {
     }
     SystemClock { id: tick; precision: SystemClock.Minutes }
     Row {
-        spacing: 7
-        Repeater {
-            model: [["launcher","Launchpad"],["notch","Island"],["dock","Dock"]]
-            delegate: Chip {
-                required property var modelData
-                text: modelData[1]
-                width: 118
-                implicitHeight: 38
-                selected: root.surface === modelData[0]
-                onClicked: {root.surface=modelData[0];root.focused="";root.category="All";search.clear()}
-            }
-        }
-    }
-    Row {
         width:parent.width
         LabelText {text:"Your layout";font.pixelSize:20;font.weight:Font.DemiBold;width:parent.width-175}
         LabelText {text:root.selected.length+" modules";color:"#a6a6ad";font.pixelSize:13}

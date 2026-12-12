@@ -34,9 +34,16 @@ Item {
         active:root.page.startsWith("Dock ")
         sourceComponent:DockStudio {desk:root.desk;onClose:root.close()}
     }
+    readonly property bool useSide: !!desk.sidePanel
+    Loader {
+        active:root.useSide
+        anchors.right:parent.right;anchors.rightMargin:18;anchors.verticalCenter:parent.verticalCenter
+        width:Math.min(352,parent.width-36);height:parent.height-54
+        sourceComponent:LaunchPanel {desk:root.desk;onClose:root.close()}
+    }
     Plate {
         id: panel
-        visible:!root.page.startsWith("Dock ")
+        visible:!root.useSide&&!root.page.startsWith("Dock ")
         width: Math.min(root.gallery ? 960 : 680, parent.width - 40)
         height: Math.min(parent.height - 48, root.gallery ? parent.height - 48 : content.implicitHeight + 102)
         anchors.centerIn: parent
@@ -59,7 +66,7 @@ Item {
                 height: 36
                 font.pixelSize: 23
                 font.weight: Font.DemiBold
-                text: root.gallery ? "Customise your desktop" : root.page === "App" ? root.app.name : root.page
+                text: root.gallery ? (root.page==="Island modules"?"Notch widgets":"Desktop widgets") : root.page === "App" ? root.app.name : root.page
             }
             Chip {
                 text: "×"

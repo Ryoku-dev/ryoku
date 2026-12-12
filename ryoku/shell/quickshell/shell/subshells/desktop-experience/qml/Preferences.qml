@@ -15,6 +15,9 @@ Singleton {
     property string message: ""
     readonly property var limits: ({
             keys: [0, 1, 0],
+            columns:[3,12,8],
+            rows:[2,9,5],
+            labels:[0,1,1],
             background: [0, 2, 0],
             palette: [0, 3, 0],
             widgetAlign: [0, 2, 1],

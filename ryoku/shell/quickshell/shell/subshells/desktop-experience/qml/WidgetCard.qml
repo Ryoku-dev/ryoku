@@ -22,11 +22,11 @@ Plate {
     readonly property string artwork: Music.coverFor(Media.player)
     color: styled ? "#d21b1b20" : kind === "Weather" ? "#e91a2943" : kind === "Music" ? "#ed17131f" : kind === "Time" ? "#d9252528" : Qt.rgba(0.055, 0.055, 0.085, Preferences.get("opacity") / 100)
     Component.onCompleted: {
-        if (kind === "System" || kind === "Storage")
+        if (enabled && (kind === "System" || kind === "Storage"))
             Sysinfo.setActive(card.owner + kind, true);
-        if (kind === "Clipboard")
+        if (enabled && kind === "Clipboard")
             Clipboard.wake();
-        if (kind === "Music")
+        if (enabled && kind === "Music")
             Music.holdClock(card.owner + kind, true);
     }
     Component.onDestruction: {
@@ -55,10 +55,13 @@ Plate {
             return ["Clipboard", Clipboard.entries[0]?.preview || Clipboard.entries[0]?.kind || "Empty"];
         case "Timer":
             return [Chronometer.remaining, Chronometer.finish ? "Cancel" : "Start timer"];
+        case "Affirmation":
+            return [card.layout.notes || "One thing at a time", ""];
         case "Notes":
             return ["Notes", card.layout.notes || "Click to edit"];
         case "Shortcuts":
             return ["Launch group", card.layout.workflow.length + " apps"];
+        case "Photo Shape":
         case "Photo":
             return ["Photo", "Choose an image"];
         default:
@@ -640,15 +643,22 @@ Plate {
         font.pixelSize: 11
         font.weight: Font.DemiBold
     }
-    Image {
+    ClippingRectangle {
+        anchors.fill:parent
+        anchors.margins:6
+        z:1
+        radius:card.kind==="Photo Shape"?Math.min(width,height)/2:10
+        color:"transparent"
+        Image {
         id: picture
         z: 1
         anchors.fill: parent
         anchors.margins: 6
-        source: card.kind === "Photo" && card.layout.photo.startsWith("/") ? "file://" + card.layout.photo : ""
-        fillMode: Image.PreserveAspectFit
+        source: ["Photo","Photo Shape"].includes(card.kind) && card.layout.photo.startsWith("/") ? "file://" + card.layout.photo : ""
+        fillMode: card.kind==="Photo Shape"?Image.PreserveAspectCrop:Image.PreserveAspectFit
         asynchronous: true
         sourceSize.width: card.width * 2
+        }
     }
     Loader {
         anchors.fill: parent

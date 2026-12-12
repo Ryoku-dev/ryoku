@@ -1,4 +1,5 @@
 pragma ComponentBehavior: Bound
+import "Layouts.js" as L
 import QtQuick
 import Quickshell
 import Quickshell.Wayland
@@ -35,9 +36,9 @@ PanelWindow {
         delegate: WidgetCard {
             id: tile
             required property string modelData
-            kind: modelData
-            layout: root.scene.layout
-            owner: "desktop-pin-" + root.scene.output
+            kind: L.baseKind(modelData)
+            layout: L.cardLayout(root.scene.layout,modelData)
+            owner: "desktop-pin-" + root.scene.output + modelData
             clock: tick
             color: "transparent"
             sheen: false
@@ -55,7 +56,7 @@ PanelWindow {
             readonly property Region area: Region {
                 item: tile
             }
-            readonly property var placement: layout.pins?.[kind] || [0, 0, 0.4]
+            readonly property var placement: layout.pins?.[modelData] || [0, 0, 0.4]
             readonly property real dx: Math.max(1, root.width - width - 24)
             readonly property real dy: Math.max(1, root.height - height - 24)
             width: Math.min(root.width - 24, 160 + placement[2] * 200)
@@ -67,7 +68,7 @@ PanelWindow {
                 const value = [a, b, c].map(v => Math.max(0, Math.min(1, v)));
                 root.scene.update({
                     pins: Object.assign({}, layout.pins, {
-                        [kind]: value
+                        [modelData]: value
                     })
                 });
             }

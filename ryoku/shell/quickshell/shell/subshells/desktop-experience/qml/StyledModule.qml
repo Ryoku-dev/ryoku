@@ -306,7 +306,9 @@ Item {
                 visible:root.kind==="GIF"
                 source:root.kind==="GIF" && (root.layout.decorativeGif||"").startsWith("/")?"file://"+root.layout.decorativeGif:""
                 fillMode:Image.PreserveAspectFit
-                playing:visible&&!Preferences.reduced
+                cache:false
+                sourceSize:Qt.size(640,360)
+                playing:visible&&!root.preview&&!Preferences.reduced
             }
             Canvas {
                 id: cat
