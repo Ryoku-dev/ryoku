@@ -354,6 +354,10 @@ ClippingRectangle {
         id: glow
         Rectangle {
             color: "#140d32"
+            TapHandler {
+                enabled: !tile.preview
+                onTapped: Preferences.spaceStyle(tile.output, "glow", tile.layout.appearance?.glow ? 0 : 1)
+            }
             Rectangle {
                 width: parent.width
                 height: parent.height * 3
@@ -378,7 +382,7 @@ ClippingRectangle {
                     to: 360
                     loops: Animation.Infinite
                     duration: 18000
-                    running: !tile.preview && !Preferences.reduced
+                    running: !tile.preview && !Preferences.reduced && Preferences.quality === 2
                 }
             }
         }

@@ -9,7 +9,8 @@ Item {
     required property string source
     required property string video
     property string fit: "Cover"
-    readonly property real blurAmount: Preferences.get("wallpaperBlur") / 100
+    required property real blurAmount
+    required property bool glow
 
     Item {
         id: wallpaper
@@ -47,6 +48,26 @@ Item {
             opacity: status === Image.Ready ? 1 : 0
             Behavior on opacity {
                 NumberAnimation { duration: Preferences.ms(180) }
+            }
+        }
+        Loader {
+            anchors.fill: parent
+            active: root.glow
+            sourceComponent: Rectangle {
+                gradient: Gradient {
+                    GradientStop { position: 0; color: "#66335b" }
+                    GradientStop { position: 1; color: "#12102c" }
+                }
+                Loader {
+                    anchors.fill: parent
+                    active: Preferences.quality > 0 && GraphicsInfo.api !== GraphicsInfo.Software
+                    sourceComponent: FoldedLight {
+                        base: "#170f32"
+                        accent: "#7541db"
+                        light: "#ffadad"
+                        animate: Preferences.quality === 2
+                    }
+                }
             }
         }
         Loader {

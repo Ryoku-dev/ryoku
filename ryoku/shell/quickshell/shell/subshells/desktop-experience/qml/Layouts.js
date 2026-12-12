@@ -55,6 +55,16 @@ function dictionary(obj) {
         && !Object.keys(obj).some(k => ["__proto__", "constructor", "prototype"].includes(k))
 }
 
+var appearanceLimits = {
+    columns:[3,12,8], rows:[2,9,5], labels:[0,1,1], size:[40,104,76],
+    gap:[8,52,20], type:[11,20,14], wallpaperBlur:[0,100,75], glow:[0,1,0]
+}
+function validAppearance(style) {
+    return dictionary(style) && Object.entries(style).every(([key,value])=>{
+        const limit=appearanceLimits[key]
+        return Array.isArray(limit) && Number.isInteger(value) && value>=limit[0] && value<=limit[1]
+    })
+}
 function validate(data) {
     if (!dictionary(data) || data.version !== 1 || !dictionary(data.screens) || !dictionary(data.style))
         return false
@@ -70,7 +80,7 @@ function validate(data) {
         if (!dictionary(s) || !Array.isArray(s.layouts) || !Number.isInteger(s.index)
             || s.index < 0 || s.index >= s.layouts.length || s.layouts.length > 32) return false
         for (const l of s.layouts) {
-            if (!dictionary(l)) return false
+            if (!dictionary(l) || (l.appearance!==undefined && !validAppearance(l.appearance))) return false
             if (l.nextWidget!==undefined && (!Number.isSafeInteger(l.nextWidget)||l.nextWidget<1))return false
             if (l.cards!==undefined && (!dictionary(l.cards)||Object.entries(l.cards).some(([token,v])=>
                 !widgetKey(token)||!dictionary(v)||Object.entries(v).some(([k,x])=>{

@@ -270,3 +270,16 @@ test("sparse grids preserve far corner widget placements after a resize",()=>{
     assert.equal(at(3,6).x,0)
     assert.equal(at(3,6).y,4)
 })
+
+test("Launchpad appearance belongs to one space and rejects invalid overrides",()=>{
+    const data=catalog.upgrade(oldProfile(),lib)
+    const layouts=data.screens["output:Test"].layouts
+    layouts.push(lib.layout("Second"))
+    layouts[0].appearance={glow:1,columns:8,rows:5,wallpaperBlur:70,labels:1,type:13}
+    assert.ok(catalog.valid(data,lib))
+    assert.equal(layouts.at(-1).appearance,undefined)
+    for(const appearance of [{columns:0},{glow:3},{rows:-1},{size:105},{labels:true},{volume:1}]){
+        layouts[0].appearance=appearance
+        assert.equal(catalog.valid(data,lib),false)
+    }
+})

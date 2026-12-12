@@ -105,9 +105,9 @@ Item {
         anchors.topMargin: 5
         width: parent.width - 12
         horizontalAlignment: Text.AlignHCenter
-        visible: !!Preferences.get("labels")
+        visible: !!root.desk.appearance("labels")
         text: root.modelData.name
-        font.pixelSize: Math.max(11, (Preferences.get("type") - 1) * root.desk.density)
+        font.pixelSize: Math.max(11, (root.desk.appearance("type") - 1) * root.desk.density)
         font.weight: Font.Medium
         style: !Perf.shadowsDisabled && Preferences.get("shadow") ? Text.Raised : Text.Normal
         styleColor: Theme.surface

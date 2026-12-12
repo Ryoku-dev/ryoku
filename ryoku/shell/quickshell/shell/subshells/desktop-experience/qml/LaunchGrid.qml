@@ -8,8 +8,8 @@ ListView {
     id: root
     required property var desk
     readonly property bool portrait: height > width * 1.25
-    readonly property int columns: Math.max(1, Math.min(desk.showingCategories ? 4 : Preferences.get("columns"), Math.floor(width / (desk.showingCategories ? 145 : Math.max(portrait ? 150 : 110, desk.size + desk.gap)))))
-    readonly property int rows: Math.max(1, Math.min(desk.showingCategories ? 3 : portrait && Preferences.data.style.rows === undefined ? Math.round(height / 150) : Preferences.get("rows"), Math.floor(height / Math.max(94, desk.size + 25))))
+    readonly property int columns: Math.max(1, Math.min(desk.showingCategories ? 4 : desk.appearance("columns"), Math.floor(width / (desk.showingCategories ? 145 : Math.max(portrait ? 150 : 110, desk.size + desk.gap)))))
+    readonly property int rows: Math.max(1, Math.min(desk.showingCategories ? 3 : portrait && desk.layout.appearance?.rows === undefined && Preferences.data.style.rows === undefined ? Math.round(height / 150) : desk.appearance("rows"), Math.floor(height / Math.max(94, desk.size + 25))))
     readonly property bool cards: !desk.query && !desk.folder && !desk.categoryMode && !desk.hiddenMode
     readonly property var sheets: L.pack(desk.layout, desk.cells.length, columns, rows, cards)
     readonly property real cw: width / columns

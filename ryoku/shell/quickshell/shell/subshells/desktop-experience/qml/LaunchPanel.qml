@@ -269,12 +269,35 @@ Rectangle {
                     visible: root.tab === 1
                     spacing: 7
                     width: parent.width
+                    LabelText {
+                        text: root.desk.layout.name
+                        width: parent.width
+                        font.bold: true
+                    }
+                    Flow {
+                        width: parent.width
+                        spacing: 6
+                        Chip {
+                            text: "Glowing"
+                            selected: !!root.desk.appearance("glow")
+                            onClicked: Preferences.spaceStyle(root.desk.output, "glow", selected ? 0 : 1)
+                        }
+                        Chip {
+                            text: "Use defaults"
+                            enabled: Object.keys(root.desk.layout.appearance || {}).length > 0
+                            onClicked: {
+                                Preferences.previous = Preferences.data
+                                root.desk.update({appearance: {}})
+                            }
+                        }
+                    }
                     Repeater {
                         model: root.sliders
                         delegate: Rectangle {
                             id: setting
                             required property var modelData
                             readonly property string key: modelData[0]
+                            visible: setting.key !== "wallpaperBlur" || !root.desk.appearance("glow")
                             color: "#2b2b30"
                             radius: 10
                             width: body.width
@@ -282,7 +305,7 @@ Rectangle {
                             LabelText {
                                 x: 12
                                 y: 9
-                                text: setting.modelData[1] + "   " + Preferences.get(setting.key)
+                                text: setting.modelData[1] + "   " + root.desk.appearance(setting.key)
                             }
                             RangeControl {
                                 x: 9
@@ -290,16 +313,16 @@ Rectangle {
                                 width: parent.width - 18
                                 from: Preferences.limits[setting.key][0]
                                 to: Preferences.limits[setting.key][1]
-                                value: Preferences.get(setting.key)
+                                value: root.desk.appearance(setting.key)
                                 stepSize: 1
-                                onMoved: Preferences.style(setting.key, value)
+                                onMoved: Preferences.spaceStyle(root.desk.output, setting.key, value)
                             }
                         }
                     }
                     Chip {
                         text: "App names"
-                        selected: !!Preferences.get("labels")
-                        onClicked: Preferences.style("labels", selected ? 0 : 1)
+                        selected: !!root.desk.appearance("labels")
+                        onClicked: Preferences.spaceStyle(root.desk.output, "labels", selected ? 0 : 1)
                     }
                 }
                 Column {

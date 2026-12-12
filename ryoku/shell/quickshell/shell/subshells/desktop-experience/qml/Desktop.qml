@@ -14,6 +14,9 @@ Item {
     signal dismiss
     readonly property var profile: Preferences.screen(output)
     readonly property var layout: profile.layouts[profile.index]
+    function appearance(key) {
+        return layout.appearance?.[key] ?? Preferences.get(key)
+    }
     property string folder: ""
     property bool hiddenMode: false
     property bool categoryMode: false
@@ -33,8 +36,8 @@ Item {
     readonly property var selected: cells[selection]
     readonly property string result: L.calculate(query)
     readonly property real density: Math.max(0.65, Math.min(width / 1440, height / 850))
-    readonly property int size: Math.round(Preferences.get("size") * density)
-    readonly property int gap: Preferences.get("gap")
+    readonly property int size: Math.round(appearance("size") * density)
+    readonly property int gap: appearance("gap")
     property int selection: 0
     property bool keyboardSelecting: false
     property bool entered: false
@@ -190,8 +193,10 @@ Item {
     Backdrop {
         id: back
         anchors.fill: parent
-        source: wall.wallpaperUrl
-        video: wall.videoPaused ? "" : wall.videoUrl
+        blurAmount: root.appearance("wallpaperBlur") / 100
+        glow: !!root.appearance("glow")
+        source: glow ? "" : wall.wallpaperUrl
+        video: glow || wall.videoPaused ? "" : wall.videoUrl
         fit: wall.fit
     }
     MouseArea {

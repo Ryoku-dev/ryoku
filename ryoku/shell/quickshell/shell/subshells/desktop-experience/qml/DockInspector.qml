@@ -212,6 +212,12 @@ Flickable {
                 }
             }
         }
+        LabelText {
+            visible: root.d.group === "Wallpaper"
+            width: parent.width
+            text: "Click the tile to switch this Launchpad Space between Glowing and Ryogami."
+            wrapMode: Text.Wrap
+        }
         Flow {
             width: parent.width
             spacing: 6
