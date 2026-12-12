@@ -2,8 +2,11 @@ package main
 
 import (
 	"encoding/json"
+	"errors"
+	"io"
 	"net/http"
 	"os"
+	"strings"
 	"testing"
 	"time"
 )
@@ -458,5 +461,180 @@ func TestWeatherLiveDump(t *testing.T) {
 		if werr := os.WriteFile(out, compact, 0o644); werr != nil {
 			t.Fatalf("write %s: %v", out, werr)
 		}
+	}
+}
+
+func TestWeatherDistanceKM(t *testing.T) {
+	if got := wxDistanceKM(32.0853, 34.7818, 32.0853, 34.7818); got != 0 {
+		t.Fatalf("same point distance = %v, want 0", got)
+	}
+	// Tel Aviv to Jerusalem is about 54 km.
+	if got := wxDistanceKM(32.0853, 34.7818, 31.7683, 35.2137); got < 45 || got > 65 {
+		t.Fatalf("Tel Aviv to Jerusalem = %.1f km, want 45-65", got)
+	}
+}
+
+func TestWeatherSamePlace(t *testing.T) {
+	cases := []struct {
+		name string
+		a, b *wxLocation
+		want bool
+	}{
+		{"same city", &wxLocation{city: "Oslo", country: "Norway", lat: 59.91, lon: 10.75}, &wxLocation{city: "Oslo", country: "Norway", lat: 59.92, lon: 10.76}, true},
+		{"same name far apart", &wxLocation{city: "Springfield", country: "United States", lat: 39.78, lon: -89.65}, &wxLocation{city: "Springfield", country: "United States", lat: 42.10, lon: -72.59}, false},
+		{"new city", &wxLocation{city: "Oslo", country: "Norway", lat: 59.91, lon: 10.75}, &wxLocation{city: "Bergen", country: "Norway", lat: 60.39, lon: 5.32}, false},
+		{"city vs country change", &wxLocation{city: "Kiev", country: "Ukraine"}, &wxLocation{city: "Kiev", country: "Poland"}, false},
+		{"coordinates close", &wxLocation{lat: 59.91, lon: 10.75}, &wxLocation{lat: 59.92, lon: 10.76}, true},
+		{"coordinates far", &wxLocation{lat: 59.91, lon: 10.75}, &wxLocation{lat: 60.39, lon: 5.32}, false},
+		{"nil", nil, &wxLocation{city: "Oslo"}, false},
+	}
+	for _, tc := range cases {
+		if got := samePlace(tc.a, tc.b); got != tc.want {
+			t.Errorf("%s: samePlace = %v, want %v", tc.name, got, tc.want)
+		}
+	}
+}
+
+func TestWeatherRequestRelocate(t *testing.T) {
+	auto := &wxState{cfg: wxConfig{unit: "auto"}, wake: make(chan struct{}, 1)}
+	auto.requestRelocate()
+	if !auto.relocate {
+		t.Fatal("automatic location did not ask for a new place")
+	}
+	if got := len(auto.wake); got != 1 {
+		t.Fatalf("automatic retry woke %d times, want 1", got)
+	}
+
+	explicit := &wxState{cfg: wxConfig{query: "Oslo", unit: "auto"}, wake: make(chan struct{}, 1)}
+	explicit.requestRelocate()
+	if explicit.relocate {
+		t.Fatal("an explicit city must keep its place")
+	}
+	if got := len(explicit.wake); got != 1 {
+		t.Fatalf("explicit retry woke %d times, want 1", got)
+	}
+
+	coords := &wxState{cfg: wxConfig{lat: 59.91, lon: 10.75, unit: "auto"}, wake: make(chan struct{}, 1)}
+	coords.requestRelocate()
+	if coords.relocate {
+		t.Fatal("explicit coordinates must keep their place")
+	}
+}
+
+// TestWeatherRelocateFetchesAgain proves the wake reaches the poll loop, not
+// only the state: one startup fetch, then exactly one more for the request.
+func TestWeatherRelocateFetchesAgain(t *testing.T) {
+	s := &wxState{
+		topic: newStateTopic(),
+		cfg:   wxConfig{unit: "auto"},
+		wake:  make(chan struct{}, 1),
+		quit:  make(chan struct{}),
+	}
+	fetched := make(chan struct{}, 4)
+	s.fetch = func() bool {
+		select {
+		case fetched <- struct{}{}:
+		default:
+		}
+		return true
+	}
+	go s.run()
+	t.Cleanup(func() { close(s.quit) })
+
+	select {
+	case <-fetched:
+	case <-time.After(2 * time.Second):
+		t.Fatal("startup fetch did not run")
+	}
+	s.requestRelocate()
+	select {
+	case <-fetched:
+	case <-time.After(2 * time.Second):
+		t.Fatal("requestRelocate did not wake the poller")
+	}
+}
+
+// wxRouteTransport answers the automatic IP lookup from ip and fails any other
+// request, so a fetch can be held at the lookup or made to fail there.
+type wxRouteTransport struct {
+	ip func() (*http.Response, error)
+}
+
+func (t wxRouteTransport) RoundTrip(r *http.Request) (*http.Response, error) {
+	if strings.HasPrefix(r.URL.String(), wxIPURL) && t.ip != nil {
+		return t.ip()
+	}
+	// Non-retryable, so a test that only exercises the lookup does not sit
+	// through the 5 s and 10 s forecast retries.
+	return wxResponse(http.StatusInternalServerError, ""), nil
+}
+
+func wxResponse(code int, body string) *http.Response {
+	return &http.Response{
+		StatusCode: code,
+		Body:       io.NopCloser(strings.NewReader(body)),
+		Header:     make(http.Header),
+	}
+}
+
+// A lookup that fails after a network change must not be forgotten: the place
+// already shown stays, and the next poll tries the lookup again.
+func TestWeatherFailedRelocateStaysPending(t *testing.T) {
+	s := &wxState{
+		topic: newStateTopic(),
+		client: &http.Client{
+			Timeout: wxHTTPTimeout,
+			Transport: wxRouteTransport{ip: func() (*http.Response, error) {
+				return nil, errors.New("ip lookup down")
+			}},
+		},
+		cfg:      wxConfig{unit: "auto"},
+		loc:      &wxLocation{city: "Oslo", country: "Norway", lat: 59.91, lon: 10.75},
+		relocate: true,
+	}
+	if ok := s.fetchOnce(); ok {
+		t.Fatal("the forecast transport fails, so no loaded frame should publish")
+	}
+	if s.loc == nil || s.loc.city != "Oslo" {
+		t.Fatalf("failed lookup dropped the place already shown: %+v", s.loc)
+	}
+	if !s.relocate {
+		t.Fatal("failed lookup must stay pending so the next poll retries it")
+	}
+}
+
+// A configure that lands during the lookup must win: the automatic place must
+// not be written back over the city the user just chose.
+func TestWeatherConfigureDuringLookupWins(t *testing.T) {
+	started := make(chan struct{})
+	release := make(chan struct{})
+	s := &wxState{
+		topic: newStateTopic(),
+		client: &http.Client{
+			Timeout: wxHTTPTimeout,
+			Transport: wxRouteTransport{ip: func() (*http.Response, error) {
+				close(started)
+				<-release
+				return wxResponse(http.StatusOK,
+					`{"success":true,"city":"Oslo","region":"Oslo","country":"Norway","latitude":59.91,"longitude":10.75}`), nil
+			}},
+		},
+		cfg:      wxConfig{unit: "auto"},
+		relocate: true,
+		wake:     make(chan struct{}, 1),
+	}
+	done := make(chan bool, 1)
+	go func() { done <- s.fetchOnce() }()
+	<-started
+	s.configure(wxConfig{query: "Jerusalem", unit: "auto"})
+	close(release)
+	if ok := <-done; ok {
+		t.Fatal("a fetch for the stale automatic place must not publish")
+	}
+	if s.loc != nil {
+		t.Fatalf("stale place written back over the configured city: %+v", s.loc)
+	}
+	if s.cfg.query != "Jerusalem" {
+		t.Fatalf("configure was lost: %+v", s.cfg)
 	}
 }

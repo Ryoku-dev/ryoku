@@ -787,3 +787,21 @@ func TestSsidAutoconnectAcrossDuplicates(t *testing.T) {
 		t.Error("every profile is off, so the network should read off")
 	}
 }
+
+func TestPhysicalIdentityKey(t *testing.T) {
+	if got := physicalIdentityKey("wifi", "home", "192.168.1.1"); got != "wifi|home|192.168.1.1" {
+		t.Fatalf("wifi key = %q", got)
+	}
+	if got := physicalIdentityKey("ethernet", "eth0", "10.0.0.1"); got != "ethernet|eth0|10.0.0.1" {
+		t.Fatalf("wired key = %q", got)
+	}
+	if got := physicalIdentityKey("wifi", "", ""); got != "" {
+		t.Fatalf("empty link key = %q, want empty", got)
+	}
+	if got := physicalIdentityKey("", "home", "192.168.1.1"); got != "" {
+		t.Fatalf("empty kind key = %q, want empty", got)
+	}
+	if got := physicalIdentityKey("wifi", "", "192.168.1.1"); got != "wifi||192.168.1.1" {
+		t.Fatalf("gateway-only key = %q", got)
+	}
+}

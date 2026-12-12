@@ -169,6 +169,7 @@ type daemon struct {
 	ryoWall      ryogamiFrame             // last wallpaper frame seen from ryogami; feeds the stage worker
 	polkit       *polkitAgent             // PolicyKit1 authentication agent (nil when unavailable)
 	settings     *settingsStore           // shell.json store (nil until startSettings)
+	weather      *wxState                 // weather poller, relocated by network/resume hooks
 	pp           *powerProfilesState      // power-profiles-daemon bus state
 	keypress     *keypressManager         // evdev key stream while the overlay is enabled
 	mousemap     *mouseMapManager         // per-mouse evdev grab + uinput clone remapper

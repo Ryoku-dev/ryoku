@@ -553,6 +553,10 @@ on `Weather.available`. The compact readout uses `Weather.temp` (a ready display
 string like `18°`) and `Weather.condition`; the fuller card uses
 `Weather.humidity`, `Weather.wind`, `Weather.feels`, and `Weather.location`.
 
+With no configured city the daemon derives the place from the public network
+address and re-checks it after a physical network change or a resume. An
+explicit city or coordinate is never re-detected.
+
 `Weather.current` is the current-conditions object (`code` is the WMO code,
 `isDay` the day/night flag, plus `feelsLike`, `humidity`, `windValue`,
 `windUnits`). `Weather.daily` is the forecast array, each entry carrying `day`,

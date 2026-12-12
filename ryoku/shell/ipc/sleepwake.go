@@ -951,7 +951,7 @@ func (d *daemon) connectSleepGuard() (_ *connectedSleepGuard, err error) {
 		wake:           d.holdAwake,
 		lighting:       applyWakeLighting,
 		guardKick:      d.kickQylockGuardWatcher,
-		resumeKick:     d.kickSunMode,
+		resumeKick:     d.resumeRefresh,
 		retryProtect:   make(chan struct{}, 1),
 		disconnected:   conn.Context().Done(),
 		sessionPath:    sessionPath,
