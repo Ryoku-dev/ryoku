@@ -218,12 +218,19 @@ function pack(l,count,cols,rows,show) {
         pages[page].push(cell)
         for(let i=0;i<w;i++)for(let j=0;j<h;j++)slots[pos+i+j*cols]=true
     }
+    let occupied = count
     if(show)for(const key of l.widgets){
         const d=l.cards?.[key]||{}
         const span=moduleSize(l,"launcher",key)
         const shape=d.shape??(span===3?3:span===2||wideStyle(baseKind(key))||baseKind(key)==="Music"?1:0)
         const w=Math.min(cols,[1,2,1,2][shape]),h=Math.min(rows,[1,1,2,2][shape])
-        place(Math.min(d.slot||0,Math.max(0,count+l.widgets.length-1)),w,h,key,-1)
+        occupied+=w*h
+        const lastPage=Math.floor((occupied-1)/capacity)
+        const slot=d.slot||0
+        const page=Math.min(Math.floor(slot/capacity),lastPage)
+        const x=Math.min(slot%cols,cols-w)
+        const y=Math.min(Math.floor(slot%capacity/cols),rows-h)
+        place(page*capacity+y*cols+x,w,h,key,-1)
     }
     let cursor=0
     for(let i=0;i<count;i++){

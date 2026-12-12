@@ -247,3 +247,26 @@ test("independent launcher duplicates and malformed shape rejection",()=>{
     l.cards["Photo#1"].shape=7
     assert.equal(lib.validate(data),false)
 })
+
+test("reject unsafe geometry and unsupported widget options",()=>{
+    const s=catalog.createSpace("Test",["Clock:1"])
+    for(const style of [{edge:4},{dock:0},{length:1},{material:3},{unknown:0}])
+        assert.equal(catalog.validSpace({...s,style}),false)
+    for(const options of [{volume:101},{zone:841},{zone:3},{sound:-1},{hour12:2}]){
+        s.items[0].options=options
+        assert.equal(catalog.validSpace(s),false)
+    }
+    s.items[0].options={zone:345,hour12:1}
+    assert.ok(catalog.validSpace(s))
+})
+
+test("sparse grids preserve far corner widget placements after a resize",()=>{
+    const layout=lib.profile().layouts[0]
+    layout.widgets=["Music"]
+    layout.cards={Music:{shape:3,slot:30}}
+    const at=(cols,rows)=>lib.pack(layout,1,cols,rows,true)[0].find(c=>c.key==="Music")
+    assert.equal(at(8,5).x,6)
+    assert.equal(at(8,5).y,3)
+    assert.equal(at(3,6).x,0)
+    assert.equal(at(3,6).y,4)
+})

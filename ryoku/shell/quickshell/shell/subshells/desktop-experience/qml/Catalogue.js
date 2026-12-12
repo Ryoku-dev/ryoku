@@ -51,6 +51,17 @@ function upgrade(data,L) {
     for (const key of Object.keys(data.screens)) docks[key]=forScreen(data.screens[key],data.style,L)
     return Object.assign({},data,{version:2,docks})
 }
+var styleRanges = {
+    dock:[30,80], edge:[0,3], align:[0,2], hide:[0,2], zoom:[0,65], distance:[0,70],
+    length:[45,100], material:[0,2], widgets:[0,3], running:[0,1], collapse:[0,1]
+}
+var optionRanges = {
+    zone:[-720,840], hour12:[0,1], noDate:[0,1], fahrenheit:[0,1], fit:[0,2],
+    pan:[0,100], background:[0,1], volume:[0,100], sound:[0,1]
+}
+function inRange(range,v) {
+    return Array.isArray(range) && Number.isInteger(v) && v>=range[0] && v<=range[1]
+}
 function validSpace(s) {
     if (!s || typeof s.name!=="string" || !Array.isArray(s.items) || s.items.length>96 ||
         !Number.isSafeInteger(s.next) || s.next<1 || !s.style || typeof s.style!=="object" || Array.isArray(s.style))return false
@@ -63,11 +74,11 @@ function validSpace(s) {
         for(const [k,v] of Object.entries(it.options)) {
             if (["path","folder","city"].includes(k)) {if(typeof v!=="string" || v.length>4096)return false}
             else if (["tint","ink"].includes(k)) {if(typeof v!=="string" || !/^#[a-fA-F0-9]{6}$/.test(v))return false}
-            else if(!["zone","hour12","noDate","fahrenheit","fit","pan","background","volume","sound","days"].includes(k) || !Number.isInteger(v) || Math.abs(v)>1440)return false
+            else if(!inRange(optionRanges[k],v) || (k==="zone" && v%15!==0))return false
         }
     }
     return Object.entries(s.style).every(([k,v])=>["fill","tile"].includes(k) ? typeof v==="string" && /^#[a-fA-F0-9]{6}$/.test(v) :
-        ["dock","edge","align","hide","zoom","distance","length","material","widgets","names","running","collapse","offset","photo"].includes(k) && Number.isInteger(v) && v>=0 && v<=100)
+        inRange(styleRanges[k],v))
 }
 function valid(data,L) {
     if(!data || data.version!==2 || !L.dictionary(data.docks) || !L.validate(Object.assign({},data,{version:1})))return false
