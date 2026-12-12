@@ -17,11 +17,11 @@ Button {
     contentItem: LabelText {
         text: root.text
         horizontalAlignment: Text.AlignHCenter
-        color: root.selected ? Theme.onPrimary : Theme.onSurface
+        color: root.selected ? "#16161c" : "#f5f5f7"
     }
     background: Rectangle {
         radius: Theme.cornerRadius(Preferences.get("curve"), width, height)
-        color: root.selected ? Theme.primary : Qt.alpha(Theme.onSurface, root.hovered ? 0.17 : 0.07)
+        color: root.selected ? "#f0f0f4" : Qt.rgba(1, 1, 1, root.hovered ? 0.18 : 0.09)
         border.width: root.visualFocus ? 2 : 0
         border.color: Theme.primary
         Behavior on color {

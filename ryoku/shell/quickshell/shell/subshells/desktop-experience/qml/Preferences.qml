@@ -14,10 +14,11 @@ Singleton {
     property string message: ""
     readonly property var limits: ({
             keys: [0, 1, 0],
-            background: [0, 2, 0],
+            background: [0, 2, 1],
+            palette: [0, 3, 0],
             widgetAlign: [0, 2, 1],
-            size: [40, 104, 68],
-            gap: [8, 52, 26],
+            size: [40, 104, 76],
+            gap: [8, 52, 20],
             opacity: [45, 100, 82],
             curve: [6, 40, 24],
             dock: [30, 80, 48],
@@ -28,7 +29,7 @@ Singleton {
             align: [0, 2, 1],
             quality: [0, 2, 1],
             type: [11, 20, 14],
-            width: [140, 360, 210],
+            width: [140, 360, 224],
             shelf: [0, 1, 1],
             hide: [0, 2, 1],
             reduce: [0, 1, 0],
@@ -36,7 +37,7 @@ Singleton {
             position: [0, 2, 1],
             minutes: [1, 90, 25],
             inset: [0, 48, 8],
-            blur: [0, 100, 55],
+            blur: [0, 100, 8],
             shadow: [0, 1, 1]
         })
     function launchGroup(layout, output) {

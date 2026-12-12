@@ -103,3 +103,24 @@ function togglePin(layout, kind) {
     }
     return pins
 }
+
+
+function categories(entries, l) {
+    const order = [
+        ["Development", "Developer tools"], ["Game", "Games"],
+        ["AudioVideo", "Music & video"], ["Audio", "Music & video"],
+        ["Video", "Music & video"], ["Graphics", "Graphics & design"],
+        ["Office", "Productivity"], ["Education", "Education"],
+        ["Network", "Internet"], ["Settings", "System"], ["System", "System"],
+        ["Utility", "Utilities"]
+    ]
+    const grouped = new Map()
+    for (const app of apps(entries, Object.assign({}, l, {group: {}}), "", "", false)) {
+        const tags = String(app.entry.categories || "").split(/[;,]/)
+        const name = order.find(([tag]) => tags.includes(tag))?.[1] || "Other"
+        if (!grouped.has(name)) grouped.set(name, [])
+        grouped.get(name).push(app)
+    }
+    return Array.from(grouped, ([name, children]) => ({id:"category:"+name, name, children}))
+        .sort((a,b) => a.name.localeCompare(b.name))
+}

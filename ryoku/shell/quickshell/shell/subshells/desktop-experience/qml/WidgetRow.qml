@@ -7,21 +7,23 @@ import shell.services
 ListView {
     id: root
     required property var desk
+    property bool vertical: false
     readonly property int slots: Math.max(1, Math.min(count, Math.floor((width + spacing) / (Preferences.get("width") * 0.82 + spacing))))
     readonly property int tile: Math.min(count > slots ? width : Preferences.get("width"), Math.floor((width + spacing) / slots - spacing))
     readonly property string owner: "desktop-experience-" + desk.output
-    orientation: ListView.Horizontal
+    orientation: vertical ? ListView.Vertical : ListView.Horizontal
     model: visible ? desk.layout.widgets : []
     spacing: 14
-    leftMargin: Math.max(0, (width - count * (tile + spacing) + spacing) * Preferences.get("widgetAlign") / 2)
+    leftMargin: vertical ? 0 : Math.max(0, (width - count * (tile + spacing) + spacing) * Preferences.get("widgetAlign") / 2)
     clip: true
     snapMode: ListView.SnapToItem
     onTileChanged: positionViewAtBeginning()
     onCountChanged: positionViewAtBeginning()
     boundsBehavior: Flickable.StopAtBounds
-    ScrollBar.horizontal: ScrollBar {}
+    ScrollBar.horizontal: ScrollBar { policy: root.vertical ? ScrollBar.AlwaysOff : ScrollBar.AsNeeded }
+    ScrollBar.vertical: ScrollBar { policy: root.vertical ? ScrollBar.AsNeeded : ScrollBar.AlwaysOff }
     WheelHandler {
-        enabled: root.count > root.slots
+        enabled: !root.vertical && root.count > root.slots
         onWheel: event => {
             if (!event.angleDelta.y)
                 return;
@@ -43,8 +45,8 @@ ListView {
         clock: tick
         onOpenPage: name => root.desk.page = name
         onRunGroup: root.desk.launchGroup()
-        width: root.tile
-        height: root.height
+        width: root.vertical ? root.width : root.tile
+        height: root.vertical ? Math.max(108, Math.min(190, (root.height - (Math.min(root.count, 3) - 1) * root.spacing) / Math.min(root.count, 3))) : root.height
         Loader {
             z: 0
             anchors.fill: parent
@@ -52,7 +54,7 @@ ListView {
             sourceComponent: Lens {
                 sample: root.desk.background
                 curve: card.radius
-                scrollX: root.contentX + card.x + root.desk.revealScale
+                scrollX: root.contentX + root.contentY + card.x + card.y + root.desk.revealScale
                 opacity: 1 - Preferences.get("opacity") / 160
             }
         }

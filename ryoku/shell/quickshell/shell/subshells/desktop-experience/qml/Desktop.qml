@@ -16,11 +16,15 @@ Item {
     readonly property var layout: profile.layouts[profile.index]
     property string folder: ""
     property bool hiddenMode: false
+    property bool categoryMode: false
+    property string category: ""
     property var editing: null
     property string page: ""
     readonly property string query: search.text.trim()
     readonly property bool files: query.startsWith("/")
-    readonly property var cells: files ? finder.matches : L.apps(DesktopEntries.applications.values, layout, query, folder, hiddenMode)
+    readonly property var categoryCards: categoryMode && !query ? L.categories(DesktopEntries.applications.values, layout) : []
+    readonly property bool showingCategories: categoryMode && !category && !query
+    readonly property var cells: files ? finder.matches : categoryMode && !query ? (category ? categoryCards.find(c => c.name === category)?.children || [] : categoryCards) : L.apps(DesktopEntries.applications.values, layout, query, folder, hiddenMode)
     readonly property var selected: cells[selection]
     readonly property string result: L.calculate(query)
     readonly property int size: Preferences.get("size")
@@ -59,6 +63,8 @@ Item {
         search.clear();
         folder = "";
         hiddenMode = false;
+        categoryMode = false;
+        category = "";
         Preferences.setScreen(output, {
             index: i,
             layouts: profile.layouts
@@ -75,7 +81,10 @@ Item {
         if (!app)
             return;
         if (app.children) {
-            folder = app.name;
+            if (categoryMode)
+                category = app.name;
+            else
+                folder = app.name;
             search.clear();
             return;
         }
@@ -109,11 +118,27 @@ Item {
             page = "";
         else if (query)
             search.clear();
-        else if (folder || hiddenMode) {
+        else if (category) {
+            category = "";
+        } else if (categoryMode) {
+            categoryMode = false;
+        } else if (folder || hiddenMode) {
             folder = "";
             hiddenMode = false;
         } else
             dismiss();
+    }
+    function toggleCategories() {
+        categoryMode = !categoryMode;
+        category = "";
+        folder = "";
+        hiddenMode = false;
+        search.clear();
+    }
+    Shortcut {
+        sequence: "Ctrl+G"
+        enabled: !root.page
+        onActivated: root.toggleCategories()
     }
     Shortcut {
         sequence: "Escape"
@@ -158,8 +183,9 @@ Item {
     }
     Item {
         id: body
-        width: Math.min(parent.width * 0.9, Math.max(920, Math.min(parent.width * 0.72, (root.size + root.gap * 2) * 14)))
-        height: parent.height - Math.min(140, parent.height * 0.14)
+        width: Math.min(parent.width * 0.86, 1360)
+        height: parent.height * 0.82
+        readonly property bool wide: width >= 790 && height >= 380
         anchors.centerIn: parent
         scale: root.revealed ? root.page ? 0.95 : 1 : 0.89
         opacity: root.page ? 0.28 : 1
@@ -184,16 +210,16 @@ Item {
             anchors.horizontalCenter: parent.horizontalCenter
             spacing: 8
             Chip {
-                text: root.folder || (root.hiddenMode ? "Hidden" : root.layout.name)
+                text: root.category || root.folder || (root.hiddenMode ? "Hidden" : root.categoryMode ? "Categories" : root.layout.name)
                 width: Math.min(144, body.width * 0.22)
-                onClicked: if (root.folder || root.hiddenMode)
+                onClicked: if (root.folder || root.hiddenMode || root.categoryMode)
                     root.back()
                 else
                     root.page = "Spaces"
             }
             Field {
                 id: search
-                width: Math.min(420, Math.max(84, body.width - top.children[0].width - 110))
+                width: Math.min(340, Math.max(84, body.width - top.children[0].width - 152))
                 placeholderText: "Search apps   ·   / for files"
                 onAccepted: root.activate(root.selected)
                 Keys.priority: Keys.BeforeItem
@@ -215,6 +241,11 @@ Item {
                 }
             }
             Chip {
+                text: "▦"
+                selected: root.categoryMode
+                onClicked: root.toggleCategories()
+            }
+            Chip {
                 text: "♫"
                 onClicked: root.page = "Music"
             }
@@ -226,26 +257,30 @@ Item {
         WidgetRow {
             id: widgets
             anchors.top: top.bottom
-            anchors.topMargin: 24
-            width: parent.width
+            anchors.topMargin: 34
+            width: visible && body.wide ? Math.min(Preferences.get("width"), body.width * 0.25) : parent.width
+            vertical: body.wide
             desk: root
-            visible: !root.query && !root.folder && !root.hiddenMode && body.height > 440 && root.layout.widgets.length
-            height: visible ? Math.min(162, body.height * 0.24) : 0
+            visible: !root.query && !root.folder && !root.hiddenMode && !root.categoryMode && body.height > 330 && root.layout.widgets.length > 0
+            height: visible ? (vertical ? Math.max(0, body.height - 128) : Math.min(150, body.height * 0.25)) : 0
         }
         GridView {
             id: grid
-            readonly property int columns: Math.max(1, Math.floor(width / (root.size + 2 * root.gap)))
+            readonly property int columns: Math.max(1, Math.min(root.showingCategories ? 4 : 8, Math.floor(width / (root.showingCategories ? 168 : root.size + 2 * root.gap))))
             anchors {
-                top: widgets.bottom
-                topMargin: 18
+                top: widgets.visible && !widgets.vertical ? widgets.bottom : top.bottom
+                topMargin: widgets.visible && !widgets.vertical ? 18 : 34
+                left: widgets.visible && widgets.vertical ? widgets.right : parent.left
+                leftMargin: widgets.visible && widgets.vertical ? 34 : root.showingCategories ? Math.max(0, (body.width - 880) / 2) : 0
+                right: parent.right
+                rightMargin: root.showingCategories ? Math.max(0, (body.width - 880) / 2) : 0
                 bottom: parent.bottom
                 bottomMargin: 48
             }
-            width: parent.width
             clip: true
             cellWidth: Math.floor(width / columns)
             readonly property int rows: Math.max(1, Math.floor(height / (root.size + Math.max(40, root.gap + 16))))
-            cellHeight: Math.floor(height / rows)
+            cellHeight: root.showingCategories ? Math.min(174, Math.max(118, cellWidth * 0.78)) : Math.min(132, Math.max(92, root.size + 42))
             snapMode: GridView.SnapToRow
             boundsBehavior: Flickable.StopAtBounds
             model: root.cells
@@ -256,7 +291,8 @@ Item {
                 width: grid.cellWidth
                 height: grid.cellHeight
                 desk: root
-                iconSize: Math.min(root.size, Math.max(16, grid.cellHeight - 40))
+                iconSize: root.showingCategories ? Math.min(grid.cellWidth - 22, 190) : Math.min(root.size, Math.max(16, grid.cellHeight - 32))
+                categoryCard: root.showingCategories
                 opacity: 0
                 Component.onCompleted: entrance.start()
                 transform: Translate {

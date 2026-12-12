@@ -1,6 +1,7 @@
 pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Controls
+import Quickshell
 import Quickshell.Bluetooth
 import shell.services
 import "../../../modules/notifications" as Notifications
@@ -9,7 +10,8 @@ Item {
     id: root
     required property var scene
     property int tab: 0
-    readonly property real desiredHeight: 78 + tabs.height + page.height
+    readonly property real desiredHeight: 74 + tabs.height + page.height
+    SystemClock { id: overviewClock; precision: SystemClock.Minutes }
     readonly property var sink: Audio.sink?.audio || null
     readonly property var mic: Audio.source?.audio || null
     readonly property string owner: "desktop-console-" + scene.output
@@ -24,23 +26,31 @@ Item {
         width: parent.width
         spacing: 5
         Repeater {
-            model: ["Now", "System", "Clips", "Time", "⚙"]
+            model: ["Overview", "System", "Clips", "Time", "Notifications", "Apps", "Music", "⚙"]
             delegate: Chip {
                 required property int index
                 required property string modelData
                 text: modelData
                 selected: root.tab === index
-                onClicked: if (index === 4)
-                    root.scene.overlay = "Settings"
-                else
-                    root.tab = index
+                implicitHeight: 28
+                onClicked: {
+                    if (index === 7)
+                        root.scene.overlay = "Settings";
+                    else if (index === 6)
+                        root.scene.overlay = "Music";
+                    else if (index === 5) {
+                        if (root.scene.shellState)
+                            root.scene.shellState.launcherOpen = true;
+                    } else
+                        root.tab = index;
+                }
             }
         }
     }
     Flickable {
         anchors {
             top: tabs.bottom
-            topMargin: 12
+            topMargin: 8
             bottom: parent.bottom
             left: parent.left
             right: parent.right
@@ -51,50 +61,45 @@ Item {
         Loader {
             id: page
             width: parent.width
-            sourceComponent: [now, system, clips, timers][root.tab]
+            sourceComponent: [now, system, clips, timers, notifications][root.tab]
         }
     }
     Component {
         id: now
         Column {
-            spacing: 10
-            LabelText {
-                width: parent.width
-                text: Music.title || "No active player"
-                font.pixelSize: Theme.fontLg
-            }
-            LabelText {
-                width: parent.width
-                text: Music.artist
-                visible: !!text
-            }
+            spacing: 12
             Flow {
+                id: cards
                 width: parent.width
-                spacing: 6
-                Chip {
-                    text: "‹"
-                    enabled: !!Media.player?.canGoPrevious
-                    onClicked: Media.player.previous()
+                spacing: 8
+                readonly property bool wide: width >= 650
+                readonly property real unit: wide ? (width - 24) / 5 : (width - 8) / 2
+                Repeater {
+                    model: ["Music", "Weather", "Calendar", "Time"]
+                    delegate: WidgetCard {
+                        required property int index
+                        required property string modelData
+                        kind: modelData
+                        owner: root.owner + "-overview-"
+                        layout: root.scene.layout
+                        clock: overviewClock
+                        width: cards.wide && index === 0 ? cards.unit * 2 : cards.unit
+                        height: 124
+                        onOpenPage: name => root.scene.overlay = name
+                        onRunGroup: Preferences.launchGroup(layout, root.scene.output)
+                    }
                 }
-                Chip {
-                    text: Media.playing ? "Pause" : "Play"
-                    enabled: !!Media.player
-                    onClicked: Media.toggle()
-                }
-                Chip {
-                    text: "›"
-                    enabled: !!Media.player?.canGoNext
-                    onClicked: Media.player.next()
-                }
-                Chip {
-                    text: "Player"
-                    onClicked: root.scene.overlay = "Music"
-                }
-                Chip {
-                    text: "Apps"
-                    onClicked: if (root.scene.shellState)
-                        root.scene.shellState.launcherOpen = true
-                }
+            }
+
+        }
+    }
+    Component {
+        id: notifications
+        Column {
+            spacing: 8
+            LabelText {
+                text: "No notifications"
+                visible: !Notifs.history.length
             }
             Repeater {
                 model: Notifs.history.slice(0, 5)

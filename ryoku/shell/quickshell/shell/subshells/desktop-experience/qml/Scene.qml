@@ -177,11 +177,11 @@ Item {
         Plate {
             id: island
             readonly property bool live: !!root.notice || Media.present || !!Chronometer.finish
-            width: Math.max(1, Math.min(win.width - 20, root.expanded ? 456 : Preferences.get("island") + (live ? 98 : 0)))
+            width: Math.max(1, Math.min(win.width - 20, root.expanded ? Math.min(960, win.width * 0.86) : Preferences.get("island") + (live ? 98 : 0)))
             height: root.expanded ? Math.min(win.height - y - 10, Math.max(186, (controls.item as ConsolePanel)?.desiredHeight || 186)) : 44
             x: 10 + (win.width - width - 20) * Preferences.get("position") / 2
             y: Preferences.get("inset")
-            color: Qt.alpha(Theme.surfaceContainerLowest, Math.max(0.86, Preferences.get("opacity") / 100))
+            color: "#f509090e"
             clip: true
             Behavior on width {
                 NumberAnimation {
@@ -219,7 +219,7 @@ Item {
                     }
                     height: parent.height
                     text: root.notice || (Chronometer.finish ? Chronometer.remaining : Music.title || Qt.formatDateTime(clock.date, "ddd, d MMM"))
-                    color: root.notice ? Theme.primary : Theme.onSurface
+                    color: root.notice ? "#a8c6ff" : "#f5f5f7"
                     font.weight: Font.Medium
                 }
                 LabelText {

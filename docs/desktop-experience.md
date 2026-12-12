@@ -6,17 +6,18 @@ Temporary id desktop-experience. Work in ~/Projects/Ryoku-Desktop-Experience on 
 
 Reviewed https://launchmeapp.com/ and its Dock, Notch, Music and Spaces feature pages and sampled the public images/demo.mp4 on 12 December. The demo moves between grouped mini grids and loose apps surrounding a large date widget with a small search field above. The Mac was offline. No reference assets ship. Use the shipped item discovery path documented in docs/subshells.md for this experimental branch. Hub reads the generated index. Use frame per screen, launcher contribution, shared Dock, Theme, Media and Wm. No new service. Keep preferences separate from managed QML. Avoid sampling other applications. Wayland clients can sample their own wallpaper. Device sharing, Apple message replies and Apple animated art need other providers.
 
-|Area|Reference and Linux approach|Initial state|
+|Area|Implemented and exercised|Remaining or unverified|
 |---|---|---|
-|Desktop|file search, calculator, folders, free layout, widgets via DesktopEntries|pending|
-|Spaces|per-output layouts, schedules, hotkeys, grouped launch via Wm|pending|
-|Notch|prioritised activities, timers, pocket, conversion, devices via shared feeds|pending|
-|Dock|grouped windows, widget strip, pinning and magnification via Dock|pending|
-|Music|vinyl, artwork, particles, beats and lyrics via MPRIS|pending|
-|Material|wallpaper optics, motion preferences, theme|pending|
-|Delivery|Hub, switching, fallback, distro payloads|pending|
+|Desktop|Grid drag order, named folders, search, shortcuts, restored layout, real app launch probe|No free icon coordinates or dedicated pack browser. Per-app overrides use installed theme or image. Simple arithmetic only.|
+|Widgets|Configurable strip, time, calendar, storage and system cards rendered. Clipboard and timer services exercised.|Photo, weather, notes, network, battery and shortcuts need broader interaction tests.|
+|Spaces|Per-output layouts. Group creation. Wm hooks for workspace focus and explicit moves of matching open windows.|No schedule, geometry restoration or new-window placement. Verify moves on both actual WM providers.|
+|Island|Prioritised OSD, notification and media events. Clipboard copy, timer and stopwatch on private bus.|No file pockets, conversion, Apple services or replies. Hardware controls not tested.|
+|Dock|Shared pins, drag reorder, launcher, magnification, switch cleanup.|Grouped windows, smart hide and workspace indicators need active client tests. No independent dock widget library.|
+|Music|MPRIS play/pause and seek. Vinyl rendered. Artwork palette, sleeve, artwork view and lyrics consume existing feeds.|Real cover and lyrics feeds untested. No beat particles, provider animated covers or dedicated Valen adapter.|
+|Materials|Wallpaper lens shader on cards, original folds shader, shared theme, motion and quality settings.|No sampling of other windows. Test physical GPU, theme changes and low-end fallback.|
+|Delivery|Opt-in discovery, switching, settings IPC and recovery. Nix data build and isolated daemon.|Hub navigation and live installs, upgrades and other distribution builds outstanding.|
 
-Baseline on NixOS under Umbriel from ps, existing Quickshell PID 114648 RSS 1663504 KiB and lifetime CPU 7.7%. Uncontrolled sample, unsuitable for measuring the increment. Quickshell 0.3.0. Test only under private headless Wayland with disposable HOME, state, runtime and session bus. No host configuration changes. Next inspect settings and launcher contracts, implement and exercise the bundle.
+Baseline on NixOS under Umbriel from ps, existing Quickshell PID 114648 RSS 1663504 KiB and lifetime CPU 7.7%. Uncontrolled sample, unsuitable for measuring the increment. Quickshell 0.3.0. Test only under private headless Wayland with disposable HOME, state, runtime and session bus. No host configuration changes.
 
 ## Launcher checkpoint
 
@@ -47,3 +48,13 @@ Eight-second process samples via ../.desktop-qa/measure, CPU in percent of one c
 Different renderers, widgets and wallpapers. No direct speed comparison. Zero is below sample resolution. No sustained GPU, battery or leak measurement.
 
 node --test tests/ui/desktop-experience.test.mjs passed six tests. From ryoku/shell/ipc, go test -mod=vendor -c -o "$Q/ipc.test" then bash "$Q/ipc-check" passed 693 top-level tests, 10 skipped. Q is the absolute sibling .desktop-qa path. On bare NixOS the suite expects /usr/bin tools. The first compatibility run failed three lock tests because multi-call sleep rejects a changed argv[0]. Used Bubblewrap with private proc, tmp and dev, read-only tree, only test utilities mapped under /bin and /usr/bin, standalone GNU sleep built with singleBinary=false. No test source or host system changes. Logs in fullfinal. Static qmllint reports module metadata warnings for the split Qt and Ryoku import path. Actual qs loading and runtime checks are required.
+
+## 2026-12-12 visual redesign checkpoint
+
+User feedback: the first live version was functional but did not match the LaunchMe reference screenshots. Reworked the shared typography, dark glass surfaces, wallpaper dimming, launcher composition, category cards, date/weather/music widgets, and expanded island. Keep the reference images as visual acceptance criteria. The island overview now uses a compact horizontal dashboard; notifications have their own tab. Default Folds background is indigo with violet, teal and theme alternatives; explicit saved background choices are preserved. Existing preference schema, app folders, search, launch, dock hooks and shell switching are retained. Category cards are derived from desktop-entry categories and exclude hidden applications.
+
+Validation: eight node layout tests and both shell switch/recovery rounds passed. Used the existing headless Sway harness in a separate visual-pass HOME and private session bus. Confirmed the launcher, category-card button via virtual pointer, expanded island and live test MPRIS metadata/progress; inspected screenshots and corrected island clipping. The Qt JS engine rejected object spread during the initial runtime test; replaced it with Object.assign and verified loading. Weather unavailable on the isolated bus; real cover art, narrower/multiple physical monitors, all interaction regressions and performance after redesign remain unverified. Category keyboard shortcut not independently confirmed; the button works. No proprietary DMG content used. The YouTube links were inaccessible via the web reader.
+
+Live NixOS development copy updated after byte-for-byte validation against the prior commit. Previous bundle and preferences backed up at ~/.local/state/ryoku/desktop-experience-visual-backup.m8qoc4no. ryoku-shell reload succeeded; live service remains active, desktop-experience selected and IPC registered. No compositor restart, rebuild or reboot. Screenshots in ../.desktop-qa/visual-launcher4.png, visual-category-click.png and visual-island4.png. The live deployment is temporary, not a declarative NixOS release.
+
+Remaining visual priorities: true free-form layout and folder styling, richer dock widgets and media layouts, real artwork and weather states, animation comparison, configurable widget sizes and placement, visual validation on physical monitors, and updated catalogue preview. Not full LaunchMe parity.

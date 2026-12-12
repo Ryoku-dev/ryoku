@@ -6,13 +6,14 @@ TextField {
     implicitHeight: 40
     leftPadding: 16
     rightPadding: 16
-    color: Theme.onSurface
-    placeholderTextColor: Theme.onSurfaceVariant
+    color: "#f5f5f7"
+    placeholderTextColor: "#a8a8b4"
     selectionColor: Theme.primary
     selectedTextColor: Theme.onPrimary
-    font.family: Theme.fontPrimary
+    font.family: "Inter"
     font.pixelSize: Preferences.get("type")
     background: Plate {
-        border.color: parent.activeFocus ? Theme.primary : Theme.frameBorder
+        color: "#a0101016"
+        border.color: parent.activeFocus ? "#60ffffff" : "#20ffffff"
     }
 }

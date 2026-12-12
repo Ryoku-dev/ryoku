@@ -9,6 +9,7 @@ Item {
     required property int index
     required property var desk
     required property int iconSize
+    property bool categoryCard: false
     signal moved(int to)
     readonly property bool active: hover.hovered || desk.selection === index
     HoverHandler {
@@ -18,9 +19,9 @@ Item {
         anchors.fill: parent
         anchors.margins: 3
         radius: Theme.cornerRadius(Preferences.get("curve"), width, height)
-        color: Qt.alpha(Theme.onSurface, root.active ? 0.10 : 0)
-        border.color: Theme.primary
-        border.width: root.desk.selection === root.index ? 1 : 0
+        color: Qt.rgba(1, 1, 1, root.active ? 0.09 : 0)
+        border.color: "#55ffffff"
+        border.width: root.active && !root.categoryCard ? 1 : 0
         Behavior on color {
             ColorAnimation {
                 duration: Preferences.ms(130)
@@ -32,7 +33,7 @@ Item {
         anchors.horizontalCenter: parent.horizontalCenter
         y: (parent.height - height - 22) / 2
         width: root.iconSize
-        height: width
+        height: root.categoryCard ? Math.min(root.height - 32, width * 0.69) : width
         scale: drag.active ? 1.14 : tap.pressed ? 0.9 : hover.hovered ? 1.07 : 1
         Behavior on scale {
             NumberAnimation {
@@ -54,17 +55,18 @@ Item {
         Plate {
             anchors.fill: parent
             visible: !!root.modelData.children
-            cut: width / 4
+            cut: root.categoryCard ? 21 : width / 4
+            color: root.categoryCard ? "#88202232" : "#90202232"
             Grid {
                 anchors.centerIn: parent
-                columns: 2
-                spacing: 3
+                columns: root.categoryCard ? 3 : 2
+                spacing: root.categoryCard ? 7 : 3
                 Repeater {
-                    model: root.modelData.children?.slice(0, 4) || []
+                    model: root.modelData.children?.slice(0, root.categoryCard ? 6 : 4) || []
                     delegate: Glyph {
                         required property var modelData
                         app: modelData
-                        width: face.width * 0.34
+                        width: root.categoryCard ? Math.min(face.width * 0.24, face.height * 0.38) : face.width * 0.34
                         height: width
                     }
                 }
@@ -73,9 +75,17 @@ Item {
     }
     component Glyph: Item {
         required property var app
+        Rectangle {
+            anchors.fill: parent
+            radius: width * 0.23
+            color: "#29242b3c"
+            border.width: 1
+            border.color: "#25ffffff"
+        }
         Image {
             id: glyph
             anchors.fill: parent
+            anchors.margins: Math.max(2, parent.width * 0.09)
             source: parent.app.icon?.startsWith("/") ? "file://" + parent.app.icon : Icons.path(parent.app.icon || "", true) || Quickshell.iconPath(parent.app.icon || "", true)
             sourceSize: Qt.size(width * 2, height * 2)
             asynchronous: true
@@ -96,6 +106,8 @@ Item {
         width: parent.width - 12
         horizontalAlignment: Text.AlignHCenter
         text: root.modelData.name
+        font.pixelSize: Math.max(11, Preferences.get("type") - 1)
+        font.weight: Font.Medium
         style: !Perf.shadowsDisabled && Preferences.get("shadow") ? Text.Raised : Text.Normal
         styleColor: Theme.surface
     }
@@ -113,7 +125,7 @@ Item {
     DragHandler {
         id: drag
         target: null
-        enabled: !root.desk.query && !root.desk.hiddenMode
+        enabled: !root.desk.query && !root.desk.hiddenMode && !root.desk.categoryMode
         onActiveChanged: {
             if (!active) {
                 const grid = root.GridView.view;

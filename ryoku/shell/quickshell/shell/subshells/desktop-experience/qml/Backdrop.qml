@@ -70,6 +70,6 @@ Item {
     }
     Rectangle {
         anchors.fill: parent
-        color: Qt.alpha(Theme.surface, still.status === Image.Ready ? (Theme.dark ? 0.48 : 0.63) : 0.09)
+        color: Qt.rgba(0.02, 0.025, 0.055, still.status === Image.Ready ? 0.12 : 0.025)
     }
 }

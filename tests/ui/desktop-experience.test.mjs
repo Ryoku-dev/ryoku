@@ -86,3 +86,20 @@ test("pins are optional and use bounded relative coordinates", () => {
         assert.equal(lib.validate(data),false)
     }
 })
+
+test("category cards classify visible applications without changing user folders", () => {
+    const l = lib.layout("Home")
+    l.group.alpha = "Work"
+    l.hidden = ["gamma"]
+    const source = [
+        {...entries[0], categories: ["Development", "Utility"]},
+        {...entries[1], categories: ["AudioVideo", "Audio"]},
+        {...entries[2], categories: ["Game"]},
+        {id:"misc", name:"Misc"}
+    ]
+    const grouped = lib.categories(source, l)
+    assert.deepEqual(Array.from(grouped, g => g.name), ["Developer tools", "Music & video", "Other"])
+    assert.deepEqual(ids(grouped[0].children), ["alpha"])
+    assert.equal(l.group.alpha, "Work")
+    assert.equal(grouped.flatMap(g => Array.from(g.children)).some(a => a.id === "gamma"), false)
+})

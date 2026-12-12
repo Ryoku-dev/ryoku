@@ -87,6 +87,7 @@ Item {
             y: root.horizontal ? root.across : root.along
             width: root.horizontal ? root.span : root.depth
             height: root.horizontal ? root.depth : root.span
+            color: "#e90c0d17"
             HoverHandler {
                 id: hover
             }
