@@ -1,3 +1,5 @@
+const widgetNames = ["Time","Calendar","Weather","Music","Battery","Network","System","Storage","Notes","Photo","Clipboard","Timer","Shortcuts"]
+
 function initial() {
     return {version: 1, style: {}, screens: {}}
 }
@@ -19,11 +21,13 @@ function dictionary(obj) {
 function validate(data) {
     if (!dictionary(data) || data.version !== 1 || !dictionary(data.screens) || !dictionary(data.style))
         return false
+    if (Object.values(data.style).some(value => !Number.isInteger(value))) return false
     for (const s of Object.values(data.screens)) {
         if (!dictionary(s) || !Array.isArray(s.layouts) || !Number.isInteger(s.index)
             || s.index < 0 || s.index >= s.layouts.length || s.layouts.length > 32) return false
         for (const l of s.layouts) {
             if (!dictionary(l)) return false
+            if (!Array.isArray(l.widgets) || l.widgets.some(w => !widgetNames.includes(w))) return false
             for (const [key, base] of Object.entries(layout(""))) {
                 const v = l[key]
                 if (Array.isArray(base)) {

@@ -1,6 +1,7 @@
 import QtQuick
 import QtQuick.Controls
 import shell.services
+
 TextField {
     implicitHeight: 40
     leftPadding: 16
@@ -11,5 +12,7 @@ TextField {
     selectedTextColor: Theme.onPrimary
     font.family: Theme.fontPrimary
     font.pixelSize: Preferences.get("type")
-    background: Plate { border.color: parent.activeFocus ? Theme.primary : Theme.frameBorder }
+    background: Plate {
+        border.color: parent.activeFocus ? Theme.primary : Theme.frameBorder
+    }
 }

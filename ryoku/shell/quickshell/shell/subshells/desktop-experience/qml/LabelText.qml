@@ -1,5 +1,6 @@
 import QtQuick
 import shell.services
+
 Text {
     color: Theme.onSurface
     font.family: Theme.fontPrimary

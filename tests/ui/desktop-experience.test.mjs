@@ -1,0 +1,73 @@
+import {test} from "node:test"
+import assert from "node:assert/strict"
+import {readFileSync} from "node:fs"
+import vm from "node:vm"
+
+const path = "../../ryoku/shell/quickshell/shell/subshells/desktop-experience/qml/Layouts.js"
+const lib = vm.createContext({})
+vm.runInContext(readFileSync(new URL(path, import.meta.url),"utf8"),lib)
+const entries = ["Alpha","Beta","Gamma"].map(name => ({id:name.toLowerCase(),name}))
+const ids = cells => Array.from(cells,c => c.id)
+
+test("fresh profiles do not share arrays", () => {
+    const left = lib.profile()
+    left.layouts[0].hidden.push("alpha")
+    assert.equal(lib.profile().layouts[0].hidden.length,0)
+})
+
+test("round trip and guard invalid state", () => {
+    const data = lib.initial()
+    data.screens["output:DP-1"] = lib.profile()
+    assert.ok(lib.validate(JSON.parse(JSON.stringify(data))))
+    for (const bad of [null,{},[],{...data,version:2},{...data,style:{size:"large"}},
+        {...data,screens:{test:{index:-1,layouts:[]}}},JSON.parse('{"version":1,"screens":{"__proto__":{}},"style":{}}')])
+        assert.equal(lib.validate(bad),false)
+    const l = data.screens["output:DP-1"].layouts[0]
+    l.widgets.push("Time")
+    assert.equal(lib.validate(data),false)
+    l.widgets = ["Unknown"]
+    assert.equal(lib.validate(data),false)
+    l.widgets = []
+    l.group = {alpha:6}
+    assert.equal(lib.validate(data),false)
+})
+
+test("folder contents, aliases, and hidden entries", () => {
+    const l = lib.layout("Focus")
+    l.hidden = ["gamma"]
+    l.labels.alpha = "Text"
+    l.group = {alpha:"Tools",beta:"Tools",gamma:"Tools"}
+    const list = (q="",folder="",hidden=false) => lib.apps(entries,l,q,folder,hidden)
+    assert.deepEqual(ids(list()),["folder:Tools"])
+    assert.equal(list()[0].children.length,2)
+    assert.deepEqual(ids(list("","Tools")),["beta","alpha"])
+    assert.deepEqual(ids(list("TeXT")),["alpha"])
+    assert.deepEqual(ids(list("Gamma")),[])
+    assert.deepEqual(ids(list("","",true)),["gamma"])
+})
+
+test("moves preserve order and skip unavailable apps", () => {
+    const l = lib.layout("Test")
+    const start = ["alpha","beta","gamma"]
+    l.order = lib.move(start,0,2)
+    assert.equal(start[0],"alpha")
+    assert.deepEqual(ids(lib.apps(entries,l,"","",false)),["beta","gamma","alpha"])
+    assert.deepEqual(ids(lib.apps(entries.slice(1),l,"","",false)),["beta","gamma"])
+    assert.deepEqual(lib.move(start,-1,2),start)
+    assert.deepEqual(lib.toggle(lib.toggle(start,"delta"),"delta"),start)
+})
+
+test("activities coalesce and retain higher priorities", () => {
+    let events = []
+    for (let i=0;i<10;i++) events=lib.queue(events,{kind:String(i),priority:i})
+    assert.equal(events.length,6)
+    events=lib.queue(events,{kind:"8",priority:11,text:"latest"})
+    assert.equal(events[0].text,"latest")
+    assert.equal(events.filter(e=>e.kind==="8").length,1)
+})
+
+test("calculator accepts arithmetic only", () => {
+    assert.equal(lib.calculate(" 2.5 * -3 "),"-7.5")
+    assert.equal(lib.calculate("0.1 + 0.2"),"0.3")
+    for (const input of ["1/0","alert(1)","1+2;","1+2+3"]) assert.equal(lib.calculate(input),"")
+})

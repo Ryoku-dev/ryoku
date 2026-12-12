@@ -11,7 +11,7 @@ official = true
 [shell]
 entry = "qml/Scene.qml"
 frameHost = "each"
-owns = ["osd", "dock"]
+owns = ["osd", "dock", "notifications"]
 modules = []
 
 [shell.preset]
