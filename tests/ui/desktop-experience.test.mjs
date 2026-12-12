@@ -295,3 +295,16 @@ test("batch commands preserve unrelated group, hidden and workflow entries",()=>
     assert.deepEqual(Array.from(lib.batch(l,ids,"workflow").workflow),["b","a"])
     assert.deepEqual(l.group,{x:"X"})
 })
+
+test("inspector clones supported widgets with independent options in place",()=>{
+    const s=catalog.createSpace("Home",["Weather:1","Clock:2","Music:4"])
+    s.items[0].options.city="Liverpool"
+    const copy=catalog.duplicate(s,"w1")
+    assert.ok(catalog.validSpace(copy))
+    assert.deepEqual(Array.from(copy.items,x=>x.id),["w1","w4","w2","w3"])
+    copy.items[1].options.city="London"
+    assert.equal(s.items[0].options.city,"Liverpool")
+    assert.equal(copy.items[0].options.city,"Liverpool")
+    assert.equal(catalog.duplicate(copy,"w3"),copy)
+    assert.equal(catalog.duplicate(copy,"missing"),copy)
+})

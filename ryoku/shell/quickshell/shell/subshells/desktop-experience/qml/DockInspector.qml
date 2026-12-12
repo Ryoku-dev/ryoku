@@ -230,6 +230,16 @@ Flickable {
                 onClicked: root.studio.mode = "Settings"
             }
             Chip {
+                text: "Duplicate"
+                visible: !!root.d.many
+                enabled: root.studio.space.items.length < 96
+                onClicked: {
+                    const space = root.studio.space
+                    root.studio.save(C.duplicate(space, root.item.id))
+                    root.studio.uid = "w" + space.next
+                }
+            }
+            Chip {
                 text: "Remove"
                 onClicked: {
                     const s = root.studio.space;

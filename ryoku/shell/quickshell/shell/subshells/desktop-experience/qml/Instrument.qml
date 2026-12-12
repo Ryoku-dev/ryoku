@@ -13,12 +13,36 @@ Canvas {
     readonly property int variant: design.style
     readonly property string family: design.group
     readonly property var options: tile.options
+    property int dayOffset: 0
     readonly property date date: {
         const t = tile.clock.date;
+        if (family === "Calendar" && dayOffset)
+            return new Date(t.getFullYear(), t.getMonth(), t.getDate() + dayOffset, 12)
         return options.zone === undefined ? t : new Date(t.getTime() + (t.getTimezoneOffset() + options.zone) * 60000);
     }
     readonly property string day: Qt.formatDateTime(date, "yyyy-MM-dd")
-    readonly property var events: family === "Calendar" && variant >= 2 && variant <= 5 ? Events.events.filter(e => (e.endDate || e.date) >= day).sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time)).slice(0, 3) : []
+    readonly property var events: {
+        if (family !== "Calendar" || variant < 2 || variant > 5)
+            return []
+        if (variant !== 5)
+            return Events.forDate(day).slice(0, 3)
+        return Events.events.filter(e => (e.endDate || e.date) >= day)
+            .sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time)).slice(0, 2)
+    }
+    function navigate(x, y) {
+        if (variant < 2 || variant > 4 || width < height * 2)
+            return false
+        const part = x / (width * (variant === 3 ? .53 : .31))
+        if (part >= 1)
+            return false
+        if (y >= height * .65)
+            dayOffset += (part < .5 ? -1 : 1) * (variant === 3 ? 7 : 1)
+        else if (variant === 3)
+            dayOffset += Math.floor(part * 7) - (date.getDay() + 6) % 7
+        else
+            dayOffset = 0
+        return true
+    }
     readonly property var reading: family === "System" ? [Sysinfo.cpu, Sysinfo.mem, Network.downBps, Sysinfo.hasTemp ? Sysinfo.tempC : null, Sysinfo.monitor.storageUsedGiB][Math.floor(variant / 2)] : null
     readonly property var history: family === "System" && variant % 2 === 1 && variant < 8 ? Samples.series[Math.floor(variant / 2)] : []
     readonly property string city: family === "Weather" ? (options.city || "") : ""

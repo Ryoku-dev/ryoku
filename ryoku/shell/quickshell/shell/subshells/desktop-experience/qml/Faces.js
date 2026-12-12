@@ -94,7 +94,11 @@ function calendar(c,w,h,i,date,events,ink) {
     if(i!==3){
         p.text(Qt.formatDateTime(date,"ddd"),split/2,h*.18,h*.16,red)
         p.text(day,split/2,y,h*.44)
-        p.text(Qt.formatDateTime(date,"MMM"),split/2,h*.83,h*.16)
+        if(!agenda || i===5)p.text(Qt.formatDateTime(date,"MMM"),split/2,h*.83,h*.16)
+    }
+    if(agenda && i!==5){
+        p.text("‹",split*.26,h*.81,h*.23)
+        p.text("›",split*.74,h*.81,h*.23)
     }
     if(i===1||i===3){
         const offset=i===1?split:0,cols=i===1?7:7
@@ -102,6 +106,7 @@ function calendar(c,w,h,i,date,events,ink) {
         for(let j=0;j<(i===1?new Date(year,month+1,0).getDate():7);j++){
             const slot=j+(i===1?(new Date(year,month,1).getDay()+6)%7:0)
             const u=offset+(slot%cols+.5)*(i===1?w-split:split)/cols,v=i===1?h*(.14+Math.floor(slot/7)*.142):y
+            if(i===3)p.text("MTWTFSS"[j],u,h*.2,h*.13)
             if(j+first===day)p.dot(u,v,h*(i===1?.074:.11),red)
             p.text(new Date(year,month,first+j).getDate(),u,v,h*(i===1?.12:.145))
         }
@@ -113,7 +118,11 @@ function calendar(c,w,h,i,date,events,ink) {
         events.slice(0,i===5?2:3).forEach((e,j)=>{
             const v=h*(.24+j*.26+(i===5?.18:0))
             if(i!==4)p.line(split+3,v-h*.08,split+3,v+h*.08,["#48a6ff","#36c590","#cd6ce1"][j],2)
-            p.text(String(e.title||e.summary||e.date).slice(0,i===3?10:14),split+9,v,h*.155,ink,"left")
+            const label=String(e.text||e.title||e.summary||e.date)
+            const budget=w-split-15-(e.time?h*.7:0)
+            const chars=Math.max(1,Math.floor(budget/(h*.1)))
+            p.text(label.length>chars?label.slice(0,chars-1)+"…":label,split+9,v,h*.155,ink,"left")
+            if(e.time)p.text(e.time,w-7,v,h*.135,ink,"right")
         })
         c.restore()
     }

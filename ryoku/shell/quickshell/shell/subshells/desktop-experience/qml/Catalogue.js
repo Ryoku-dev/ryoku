@@ -93,6 +93,14 @@ function add(space,key) {
     if(space.items.length>=96)return space
     return Object.assign({},space,{next:space.next+1,items:space.items.concat({id:"w"+space.next,key,size:1,options:{}})})
 }
+function duplicate(space,id) {
+    const pos=space.items.findIndex(i=>i.id===id)
+    const original=space.items[pos]
+    if (!original || !index[original.key]?.many || space.items.length>=96) return space
+    const items=space.items.slice()
+    items.splice(pos+1,0,Object.assign({},original,{id:"w"+space.next,options:Object.assign({},original.options)}))
+    return Object.assign({},space,{items,next:space.next+1})
+}
 function patch(space,id,changes) {
     return Object.assign({},space,{items:space.items.map(i=>i.id===id ? Object.assign({},i,changes) : i)})
 }

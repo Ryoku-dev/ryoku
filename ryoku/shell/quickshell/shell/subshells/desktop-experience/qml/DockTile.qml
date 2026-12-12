@@ -88,7 +88,9 @@ ClippingRectangle {
             }
             readonly property var tileRoot: tile
             TapHandler {
-                onTapped: {
+                onTapped: event => {
+                    if (tile.family === "Calendar" && gauge.navigate(event.position.x, event.position.y))
+                        return
                     if (tile.family === "Weather")
                         gauge.refresh();
                     else
@@ -513,6 +515,16 @@ ClippingRectangle {
                         height: width
                         padding: 0
                         text: modelData
+                        contentItem: LabelText {
+                            text: parent.text
+                            color: music.cover || music.adaptive ? "white" : tile.ink
+                            horizontalAlignment: Text.AlignHCenter
+                            font.pixelSize: Math.max(8, parent.height * .54)
+                        }
+                        background: Rectangle {
+                            radius: width / 2
+                            color: Qt.alpha(music.cover || music.adaptive ? "white" : tile.ink, parent.hovered ? .32 : .12)
+                        }
                         enabled: !!Media.player && [Media.player?.shuffleSupported, Media.player?.canControl, Media.player?.canGoPrevious, Media.player?.canGoNext][index]
                         onClicked: {
                             if (index === 0)
