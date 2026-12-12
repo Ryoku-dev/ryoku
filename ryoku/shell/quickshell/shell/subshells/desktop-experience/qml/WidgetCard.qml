@@ -20,7 +20,10 @@ Plate {
     readonly property real unit: Math.max(0.75, Math.min(width / 170, height / 145))
     readonly property bool compact: height < 125
     readonly property string artwork: Music.coverFor(Media.player)
-    color: glass ? Qt.rgba(.04, .04, .08, Preferences.get("opacity") / 175) : styled ? "#d21b1b20" : kind === "Weather" ? "#e91a2943" : kind === "Music" ? "#ed17131f" : kind === "Time" ? "#d9252528" : Qt.rgba(0.055, 0.055, 0.085, Preferences.get("opacity") / 100)
+    color: Qt.rgba(.20, .22, .25, glass ? .34 : .45)
+    border.color: "#40ffffff"
+    border.width: 1
+    sheen: true
     Component.onCompleted: {
         if (enabled && (kind === "System" || kind === "Storage"))
             Sysinfo.setActive(card.owner + kind, true);
@@ -100,33 +103,36 @@ Plate {
                 x: 16
                 y: 12
                 width: parent.width - 32
-                text: Qt.formatDateTime(card.clock.date, "ddd")
-                color: "#ff716e"
+                text: Qt.formatDateTime(card.clock.date, parent.width > 140 ? "dddd" : "ddd").toUpperCase()
+                color: "#ff817b"
                 font.weight: Font.DemiBold
-                font.pixelSize: Math.max(13, 17 * card.unit)
+                font.pixelSize: Math.max(11, Math.min(16, parent.width*.095))
             }
             LabelText {
-                x: 16 + Math.max(42, 47 * card.unit)
-                y: 12
-                text: Qt.formatDateTime(card.clock.date, "MMM")
-                font.pixelSize: Math.max(13, 17 * card.unit)
-                color: "#f5f5f7"
-                font.weight: Font.DemiBold
+                anchors.left: parent.left
+                anchors.leftMargin: 16
+                anchors.bottom: parent.bottom
+                anchors.bottomMargin: 12
+                width: parent.width - 32
+                text: Qt.formatDateTime(card.clock.date, parent.width > 135 ? "MMMM yyyy" : "MMM yyyy")
+                font.pixelSize: Math.max(10, Math.min(14, parent.width*.085))
+                color: "#d6d8dc"
+                font.weight: Font.Medium
             }
             LabelText {
                 anchors.centerIn: parent
                 anchors.verticalCenterOffset: 1
                 text: Qt.formatDateTime(card.clock.date, "dd")
-                font.family: "Inter Display"
-                font.pixelSize: Math.min(parent.width * 0.62, parent.height * 0.64)
-                font.weight: Font.DemiBold
+                font.family: "Inter"
+                font.pixelSize: Math.min(parent.width * 0.52, parent.height * 0.56)
+                font.weight: Font.Medium
             }
             LabelText {
                 anchors.horizontalCenter: parent.horizontalCenter
                 anchors.bottom: parent.bottom
                 anchors.bottomMargin: 11
                 text: Qt.formatDateTime(card.clock.date, "HH:mm")
-                visible: parent.height>158
+                visible: false
                 color: "#c9c9d1"
                 font.pixelSize: 13
             }
@@ -195,10 +201,11 @@ Plate {
             Column {
                 anchors.fill: parent
                 anchors.margins: 14
-                spacing: 4
-                LabelText { width: parent.width; text: Weather.city || "Weather"; font.pixelSize: 15; font.weight: Font.DemiBold }
-                LabelText { width: parent.width; text: Weather.hasData ? Weather.temp : "–"; font.pixelSize: Math.min(50, parent.width * 0.34); font.weight: Font.Medium }
-                LabelText { width: parent.width; text: Weather.hasData ? Weather.condition : "Unavailable"; font.pixelSize: 14 }
+                spacing: Math.max(2, parent.height*.025)
+                LabelText { width: parent.width; text: Weather.city || "Weather"; font.pixelSize: Math.min(17, parent.width*.14); font.weight: Font.Medium }
+                LabelText { width: parent.width; text: Weather.hasData ? Weather.temp : "–"; font.pixelSize: Math.min(parent.height*.38, parent.width*.45); font.weight: Font.Medium }
+                LabelText { width: parent.width; text: Weather.hasData ? Weather.condition : "Unavailable"; font.pixelSize: Math.min(15, parent.width*.13); color: "#e4e5e7" }
+                LabelText { width: parent.width; visible: Weather.hasData && parent.height > 115; text: "H: " + (Weather.current?.high || "–") + "  L: " + (Weather.current?.low || "–"); font.pixelSize: Math.min(13, parent.width*.11); color: "#cdd1d8" }
             }
         }
     }
@@ -296,7 +303,7 @@ Plate {
                 gradient: Gradient {
                     GradientStop { position: 0; color: "#00100d20" }
                     GradientStop { position: 0.45; color: "#33100d20" }
-                    GradientStop { position: 1; color: "#f0100d20" }
+                    GradientStop { position: 1; color: "#9a101018" }
                 }
             }
             MouseArea {
@@ -373,7 +380,7 @@ Plate {
         active: card.kind === "Music" && card.presentation === "dock"
         sourceComponent: ClippingRectangle {
             radius: card.radius
-            color: "#181322"
+            color: "transparent"
             ClippingRectangle {
                 id: dockCover
                 x: 4

@@ -215,7 +215,7 @@ Flickable {
         LabelText {
             visible: root.d.group === "Wallpaper"
             width: parent.width
-            text: "Click the tile to switch this Launchpad Space between Glowing and Ryogami."
+            text: "Decorative animated tile. Launchpad always follows the current wallpaper."
             wrapMode: Text.Wrap
         }
         Flow {

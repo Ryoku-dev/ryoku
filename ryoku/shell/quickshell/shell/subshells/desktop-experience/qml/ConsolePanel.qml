@@ -12,6 +12,7 @@ Item {
     required property var scene
     property real density: 1
     property int tab: 0
+    property bool editMode: false
     readonly property real desiredHeight: 26 + tabs.height + page.height
     SystemClock { id: overviewClock; precision: SystemClock.Minutes }
     readonly property var sink: Audio.sink?.audio || null
@@ -108,21 +109,18 @@ Item {
                             else if (name === "Widgets") root.scene.overlay = "Island modules";
                             else root.scene.overlay = name;
                         }
+                        glass: true
                         onRunGroup: Preferences.launchGroup(layout, root.scene.output)
                         TapHandler {
                             acceptedButtons:Qt.RightButton
-                            onTapped:{
-                                const sizes=Object.assign({},root.scene.layout.moduleSizes)
-                                sizes["notch:"+tile.modelData]=L.moduleSize(root.scene.layout,"notch",tile.modelData)===1?2:1
-                                root.scene.update({moduleSizes:sizes})
-                            }
+                            onTapped: root.editMode = !root.editMode
                         }
                         HoverHandler { id: tileHover }
                         ModuleGrip {
                             anchors.top: parent.top
                             anchors.right: parent.right
                             anchors.margins: 4
-                            show: tileHover.hovered
+                            show: root.editMode
                             onDropped: delta => {
                                 const point = tile.mapToItem(cards, tile.width / 2 + delta.x, tile.height / 2 + delta.y);
                                 let best = tile.index, distance = Infinity;

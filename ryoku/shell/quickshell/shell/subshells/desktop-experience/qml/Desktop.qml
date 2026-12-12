@@ -40,6 +40,7 @@ Item {
     readonly property int gap: appearance("gap")
     property var marked: []
     property bool selecting: false
+    property bool editMode: false
     function mark(app) {
         if (!app?.entry)
             return
@@ -71,8 +72,10 @@ Item {
         entered = true;
         search.forceActiveFocus();
     }
-    onOpenedChanged: if (opened)
-        search.forceActiveFocus()
+    onOpenedChanged: {
+        if (opened) search.forceActiveFocus();
+        else editMode = false;
+    }
     onCellsChanged: {
         selection = 0;
         keyboardSelecting = false;
@@ -160,6 +163,8 @@ Item {
             page = "";
         else if (selecting)
             finishBatch("")
+        else if (editMode)
+            editMode = false;
         else if (query)
             search.clear();
         else if (category) {
@@ -227,14 +232,19 @@ Item {
         layer.textureSize: Qt.size(Math.max(1, Math.round(width * .67)), Math.max(1, Math.round(height * .67)))
         anchors.fill: parent
         blurAmount: root.appearance("wallpaperBlur") / 100
-        glow: !!root.appearance("glow")
-        source: glow ? "" : wall.wallpaperUrl
-        video: glow || wall.videoPaused ? "" : wall.videoUrl
+        source: wall.wallpaperUrl
+        video: wall.videoPaused ? "" : wall.videoUrl
         fit: wall.fit
     }
     MouseArea {
         anchors.fill: parent
-        onClicked: root.back()
+        acceptedButtons: Qt.LeftButton | Qt.RightButton
+        onClicked: mouse => {
+            if (mouse.button === Qt.RightButton)
+                toolsMenu.popup();
+            else if (!root.editMode)
+                root.back();
+        }
     }
     Item {
         id: body
@@ -336,6 +346,15 @@ Item {
             }
         }
         Chip {
+            anchors.right: toolsButton.left
+            anchors.rightMargin: 8
+            anchors.top: parent.top
+            visible: root.editMode
+            text: "Done"
+            height: toolsButton.height
+            onClicked: root.editMode = false
+        }
+        Chip {
             id: toolsButton
             visible: !root.selecting
             anchors.right: parent.right
@@ -357,6 +376,7 @@ Item {
                 }
                 Repeater {
                     model: [
+                        [root.editMode ? "Done editing" : "Edit layout", "edit"],
                         [root.categoryMode ? "App grid" : "Categories", "categories"],
                         ["Select apps", "select"], ["Spaces", "Spaces"], ["Add widget", "Widgets"], ["Dock settings","Dock settings"],
                         ["Appearance", "Settings"], ["Music", "Music"],
@@ -371,7 +391,9 @@ Item {
                         onTriggered: {
                             const action = modelData[1];
                             toolsMenu.close();
-                            if (action === "select") {
+                            if (action === "edit") {
+                                root.editMode = !root.editMode;
+                            } else if (action === "select") {
                                 root.selecting = true
                                 root.categoryMode = false
                                 root.category = ""
@@ -386,8 +408,10 @@ Item {
                                 search.clear();
                             } else if (action === "run")
                                 root.launchGroup();
-                            else
-                                {root.widgetToken=""; root.page = action;}
+                            else {
+                                if (action === "Widgets") root.editMode = true;
+                                root.widgetToken=""; root.page = action;
+                            }
                         }
                     }
                 }

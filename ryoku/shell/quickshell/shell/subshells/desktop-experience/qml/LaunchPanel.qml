@@ -15,7 +15,9 @@ Rectangle {
     readonly property var card: L.cardLayout(desk.layout, token)
     readonly property var items: [["Music", "Control the active player and show album art."], ["Weather", "Current conditions from Ryoku."], ["Time", "Clock", "Local time and date."], ["Calendar", "This month at a glance."], ["Photo", "Image", "Display a local photograph."], ["Photo Shape", "Frame a photograph in a circle."], ["GIF", "Play an animated image."], ["Pixel Cat", "Animations", "A pixel companion."], ["Affirmation", "Write a reminder to yourself."]]
     readonly property var sliders: [["columns", "Columns"], ["rows", "Rows"], ["size", "Icon size"], ["gap", "Spacing"], ["wallpaperBlur", "Wallpaper blur"], ["type", "Label size"]]
-    color: "#f51c1c1f"
+    color: "#ed2a2d32"
+    border.color: "#40ffffff"
+    border.width: 1
     radius: 22
     clip: true
     property bool entered: false
@@ -302,11 +304,6 @@ Rectangle {
                         width: parent.width
                         spacing: 6
                         Chip {
-                            text: "Glowing"
-                            selected: !!root.desk.appearance("glow")
-                            onClicked: Preferences.spaceStyle(root.desk.output, "glow", selected ? 0 : 1)
-                        }
-                        Chip {
                             text: "Use defaults"
                             enabled: Object.keys(root.desk.layout.appearance || {}).length > 0
                             onClicked: {
@@ -375,7 +372,7 @@ Rectangle {
                             id: setting
                             required property var modelData
                             readonly property string key: modelData[0]
-                            visible: setting.key !== "wallpaperBlur" || !root.desk.appearance("glow")
+                            visible: true
                             color: "#2b2b30"
                             radius: 10
                             width: body.width

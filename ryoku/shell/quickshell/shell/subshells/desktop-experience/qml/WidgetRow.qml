@@ -55,7 +55,7 @@ ListView {
             anchors.top: parent.top
             anchors.right: parent.right
             anchors.margins: 5
-            show: cardHover.hovered
+            show: !!root.desk.editMode
             onDropped: delta => {
                 const point = card.mapToItem(root.contentItem, card.width / 2 + delta.x, card.height / 2 + delta.y);
                 let best = card.index, distance = Infinity;

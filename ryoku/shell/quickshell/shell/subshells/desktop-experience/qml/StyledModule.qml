@@ -302,6 +302,7 @@ Item {
         active: root.kind==="GIF" || root.kind==="Pixel Cat" || ["Files","Trash","App Folder"].includes(root.kind)
         sourceComponent: Item {
             AnimatedImage {
+                id: gifImage
                 anchors.fill:parent;anchors.margins:4
                 visible:root.kind==="GIF"
                 source:root.kind==="GIF" && (root.layout.decorativeGif||"").startsWith("/")?"file://"+root.layout.decorativeGif:""
@@ -327,7 +328,7 @@ Item {
             }
             Column {
                 anchors.centerIn:parent;spacing:2
-                visible:!["GIF","Pixel Cat"].includes(root.kind) || root.kind==="GIF" && !root.layout.decorativeGif
+                visible:!["GIF","Pixel Cat"].includes(root.kind) || root.kind==="GIF" && gifImage.status !== Image.Ready
                 Item {
                     anchors.horizontalCenter:parent.horizontalCenter
                     width:Math.min(root.height*.62,root.width*.8);height:width
@@ -353,7 +354,7 @@ Item {
                     }
                     LabelText {anchors.centerIn:parent;visible:root.kind==="GIF"||root.kind==="App Folder"&&!root.folderApps.length;text:root.kind==="GIF"?"GIF":"▦";font.pixelSize:Math.min(root.height*.45,32)}
                 }
-                LabelText {anchors.horizontalCenter:parent.horizontalCenter;text:root.kind;font.pixelSize:10}
+                LabelText {anchors.horizontalCenter:parent.horizontalCenter;text:root.kind==="GIF" ? "Choose a GIF" : root.kind;font.pixelSize:10}
             }
             Menu {
                 id: folderMenu

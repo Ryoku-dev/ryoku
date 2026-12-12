@@ -12,7 +12,8 @@ Rectangle {
     color: "#dd25262c"
     border.color: "#55ffffff"
     border.width: 1
-    visible: show || drag.active || hover.hovered
+    visible: show || drag.active
+    enabled: show || drag.active
     z: 30
     LabelText {
         anchors.centerIn: parent

@@ -21,7 +21,8 @@ Item {
     readonly property bool inspector: mode === "Inspect" && !!current
     readonly property bool settings: mode === "Settings"
     readonly property var pages: ["General", "Dock Items", "Appearance", "Dock Spaces", "Clock", "Music", "Calendar", "Shortcuts", "Permissions", "Help"]
-    readonly property var sections: ["Presets", "All"].concat(C.groups)
+    readonly property var galleryGroups: ["Clock","Music","Weather","Calendar","System","GIF","Animations","Mindfulness","Tool Bar","Wallpaper"]
+    readonly property var sections: ["Presets", "All"].concat(galleryGroups, ["Integrations"])
     readonly property int perRow: width < 760 ? 1 : 2
     readonly property var rows: {
         const result = [];
@@ -30,10 +31,11 @@ Item {
             return C.presets.filter(p => p.name.toLowerCase().includes(needle)).map(p => ({
                         preset: p
                     }));
-        for (const g of C.groups) {
+        for (const g of galleryGroups) {
+            if (g === "Business" || category === "Integrations") continue;
             if (category !== "All" && g !== category)
                 continue;
-            const a = C.designs.filter(d => d.group === g && (d.group + " " + d.name).toLowerCase().includes(needle));
+            const a = C.designs.filter(d => d.enabled && d.group === g && (d.group + " " + d.name).toLowerCase().includes(needle));
             if (a.length && category === "All")
                 result.push({
                     heading: g
@@ -107,7 +109,7 @@ Item {
         anchors.bottomMargin: Math.max(18, Math.min(parent.height * .22, (root.space.style.dock ?? Preferences.get("dock")) + (root.space.style.distance ?? 8) + 42))
         width: Math.min(parent.width - 44, root.inspector ? 340 : root.settings ? 800 : 900)
         height: Math.max(120, Math.min(parent.height - anchors.bottomMargin - 18, root.inspector ? 710 : root.settings ? 630 : root.perRow === 1 ? 720 : 440))
-        color: root.inspector ? "#f41b1b1f" : root.settings ? "#222225" : "#0b0b0e"
+        color: root.inspector ? "#f127292e" : root.settings ? "#25262b" : "#f023252b"
         radius: 20
         border.color: "#454548"
         clip: true
@@ -131,7 +133,7 @@ Item {
             x: 1
             y: 1
             radius: 19
-            color: root.settings ? "#26272b" : "#151519"
+            color: "#2b2c31"
             Field {
                 id: search
                 x: 14
@@ -174,7 +176,7 @@ Item {
                         x: 12
                         height: parent.height
                         width: 24
-                        text: root.settings ? ["⚙", "▦", "◐", "▤", "◷", "♫", "▣", "⌘", "◉", "?"][entry.index] : ["▱", "⊞", "⌃", "↗", "▧", "≋", "◉", "▦", "◷", "♫", "☀", "▷", "✦"][entry.index]
+                        text: root.settings ? ["⚙", "▦", "◐", "▤", "◷", "♫", "▣", "⌘", "◉", "?"][entry.index] : ({"Presets":"▱","All":"⊞","Clock":"◷","Music":"♫","Weather":"☀","Calendar":"▦","System":"◉","GIF":"▷","Animations":"✦","Mindfulness":"≋","Tool Bar":"⌃","Wallpaper":"▧","Integrations":"↗"})[entry.modelData]
                         font.pixelSize: 16
                     }
                     LabelText {
@@ -211,7 +213,7 @@ Item {
             y: 15
             height: 34
             width: parent.width - x - 55
-            text: root.inspector ? "Edit widget" : root.settings ? root.section : root.category + "   " + (root.category === "Presets" ? root.rows.length : root.rows.reduce((a, r) => a + (r.pair?.length || 0), 0))
+            text: root.inspector ? "Edit widget" : root.settings ? root.section : root.category === "Integrations" ? "Integrations" : root.category + "   " + (root.category === "Presets" ? root.rows.length : root.rows.reduce((a, r) => a + (r.pair?.length || 0), 0))
             font.pixelSize: root.inspector ? 16 : 20
             font.bold: true
         }
@@ -224,11 +226,41 @@ Item {
             text: "×"
             onClicked: root.close()
         }
+        LabelText {
+            x: side.width + 22
+            y: 49
+            visible: !root.inspector && !root.settings && root.category !== "Integrations" && root.category !== "Presets"
+            width: parent.width - x - 28
+            text: "Widget previews · Example data where appropriate"
+            font.pixelSize: 11
+            color: "#b5b7c0"
+        }
+        Column {
+            visible: !root.inspector && !root.settings && root.category === "Integrations"
+            x: side.width + 28
+            y: 76
+            width: parent.width - x - 24
+            spacing: 14
+            LabelText {
+                width: parent.width
+                text: "Business integrations are not available in this build."
+                wrapMode: Text.WordWrap
+                font.pixelSize: 16
+                font.weight: Font.DemiBold
+            }
+            LabelText {
+                width: parent.width
+                text: "Paddle, Polar, Stripe, Dodo Payments and RevenueCat require separate account connections. No accounts have been connected and no payment data is collected."
+                wrapMode: Text.WordWrap
+                color: "#b9bbc4"
+                font.pixelSize: 13
+            }
+        }
         ListView {
             id: list
-            visible: !root.inspector && !root.settings
+            visible: !root.inspector && !root.settings && root.category !== "Integrations"
             x: side.width + 18
-            y: 60
+            y: 78
             width: parent.width - x - 12
             height: parent.height - y - 12
             model: visible ? root.rows : []
@@ -240,7 +272,7 @@ Item {
                 id: row
                 required property var modelData
                 width: list.width - 12
-                height: modelData.heading ? 32 : 137
+                height: modelData.heading ? 32 : 128
                 LabelText {
                     height: 32
                     width: parent.width
@@ -256,18 +288,18 @@ Item {
                             id: cell
                             required property var modelData
                             width: row.width / root.perRow
-                            height: 132
+                            height: 122
                             radius: 13
-                            color: over.hovered ? "#1b1b1f" : "transparent"
+                            color: over.hovered ? "#12ffffff" : "transparent"
                             HoverHandler {
                                 id: over
                                 cursorShape: cell.modelData.enabled ? Qt.PointingHandCursor : Qt.ForbiddenCursor
                             }
                             DockTile {
                                 anchors.horizontalCenter: parent.horizontalCenter
-                                y: 16
-                                width: Math.min(parent.width - 18, cell.modelData.span * 66)
-                                height: 62
+                                y: 10
+                                width: Math.min(parent.width - 24, cell.modelData.span * 76)
+                                height: 72
                                 instance: ({
                                         key: cell.modelData.key,
                                         options: {},
@@ -275,12 +307,13 @@ Item {
                                     })
                                 clock: tick
                                 preview: true
+                                sampleData: true
                                 enabled: false
                             }
                             LabelText {
                                 width: parent.width - 10
                                 x: 5
-                                y: 92
+                                y: 91
                                 horizontalAlignment: Text.AlignHCenter
                                 text: cell.modelData.name
                                 font.pixelSize: 13

@@ -43,11 +43,15 @@ Canvas {
             dayOffset = 0
         return true
     }
-    readonly property var reading: family === "System" ? [Sysinfo.cpu, Sysinfo.mem, Network.downBps, Sysinfo.hasTemp ? Sysinfo.tempC : null, Sysinfo.monitor.storageUsedGiB][Math.floor(variant / 2)] : null
-    readonly property var history: family === "System" && variant % 2 === 1 && variant < 8 ? Samples.series[Math.floor(variant / 2)] : []
+    readonly property var reading: family === "System" ? (!!tile?.sampleData ? [.24,.63,5530,48,256] : [Sysinfo.cpu, Sysinfo.mem, Network.downBps, Sysinfo.hasTemp ? Sysinfo.tempC : null, Sysinfo.monitor.storageUsedGiB])[Math.floor(variant / 2)] : null
+    readonly property var history: family === "System" && variant % 2 === 1 && variant < 8 ? (!!tile?.sampleData ? Array.from({length:48}, (_,j) => (0.42 + .13*Math.sin(j*.39) + .08*Math.cos(j*.93)) * (variant === 5 ? 9000 : variant === 7 ? 100 : 1)) : Samples.series[Math.floor(variant / 2)]) : []
     readonly property string city: family === "Weather" ? (options.city || "") : ""
     property var local: null
-    readonly property var weather: family === "Weather" ? (city ? local : Weather.frame) : null
+    readonly property var weather: family === "Weather" ? (!!tile?.sampleData ? ({
+        hasData:true, city:"Example city",
+        current:{code:2,isDay:true,tempC:19,temp:19,temperature:"19°C",feels:18,hi:22,lo:13,humidity:63,windValue:12,sunrise:"07:10",sunset:"18:40",precipProb:15},
+        hourly:[{time:"12:00",temp:19},{time:"13:00",temp:20},{time:"14:00",temp:22}]
+    }) : city ? local : Weather.frame) : null
     function refresh() {
         if (!city) {
             Weather.retry();
@@ -124,17 +128,17 @@ Canvas {
     }
     function stats(c, p, w, h, i) {
         const n = Math.floor(i / 2), accent = ["#36d1ff", "#fa9b41", "#6cbef7", "#80ce76", "#7ed7aa"][n];
-        const total = Sysinfo.monitor.storageTotalGiB;
+        const total = !!tile?.sampleData ? 512 : Sysinfo.monitor.storageTotalGiB;
         const value = reading === null || n === 4 && !total ? "–" : n === 2 ? rate(reading) : n === 3 ? Math.round(reading) + "°" : i === 9 ? Math.round(total - reading) + " GiB" : Math.round(reading * 100 / (n === 4 ? total : 1)) + "%";
         if (i === 9 || i === 4) {
             p.text(i === 9 ? value : "↓ " + value, w * .5, h * .4, Math.min(w * .17, h * .24));
-            p.text(i === 9 ? "free" : "↑ " + rate(Network.upBps), w * .5, h * .68, Math.min(w * .15, h * .19), accent);
+            p.text(i === 9 ? "free" : "↑ " + rate(!!tile?.sampleData ? 1840 : Network.upBps), w * .5, h * .68, Math.min(w * .15, h * .19), accent);
             return;
         }
         const name = ["CPU", "RAM", "NET", "TEMP", "DISK"][n];
         if (i % 2 === 0) {
             const r = Math.min(w, h) * .4;
-            p.dot(w / 2, h / 2, r, "#585862", undefined, r * .13);
+            p.dot(w / 2, h / 2, r, "#45ffffff", undefined, r * .13);
             const fraction = n === 3 ? reading / 100 : n === 4 ? reading / Math.max(total, 1) : reading;
             p.dot(w / 2, h / 2, r, accent, Math.min(1, Math.max(0, fraction)) * Math.PI * 2 - Math.PI / 2, r * .13);
             p.text(name, w * .5, h * .38, r * .36, accent);
@@ -152,7 +156,9 @@ Canvas {
                     c.lineTo(x, y);
             }
             c.strokeStyle = accent;
-            c.lineWidth = 2;
+            c.lineWidth = Math.max(1.3,h*.027);
+            c.lineJoin = "round";
+            c.lineCap = "round";
             c.stroke();
         }
     }

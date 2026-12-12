@@ -8,11 +8,26 @@ function pen(c,w,h,ink) {
         else{c.fillStyle=color;c.fill()}
     }
     function text(t,x,y,size,color,align) {
-        c.fillStyle=color||ink;c.textBaseline="middle";c.textAlign=align||"center"
-        c.font="bold "+Math.max(6,Math.round(size))+"px sans-serif"
-        c.fillText(String(t),x,y)
+        const value=String(t), alignment=align||"center"
+        c.fillStyle=color||ink;c.textBaseline="middle";c.textAlign=alignment
+        let px=Math.max(6,Math.round(size))
+        const weight=size>=h*.29?"600 ":"400 "
+        c.font=weight+px+"px Inter"
+        const available=alignment==="left"?w-x-3:alignment==="right"?x-3:2*Math.min(x,w-x)-4
+        const measured=c.measureText(value).width
+        if(measured>available && available>0){
+            px=Math.max(5,Math.floor(px*available/measured))
+            c.font=weight+px+"px Inter"
+        }
+        c.fillText(value,x,y)
     }
-    return {line,dot,text}
+    function rounded(x,y,w,h,r,color){
+        r=Math.max(0,Math.min(r,w/2,h/2))
+        c.fillStyle=color;c.beginPath();c.moveTo(x+r,y);c.lineTo(x+w-r,y);c.quadraticCurveTo(x+w,y,x+w,y+r)
+        c.lineTo(x+w,y+h-r);c.quadraticCurveTo(x+w,y+h,x+w-r,y+h);c.lineTo(x+r,y+h)
+        c.quadraticCurveTo(x,y+h,x,y+h-r);c.lineTo(x,y+r);c.quadraticCurveTo(x,y,x+r,y);c.closePath();c.fill()
+    }
+    return {line,dot,text,rounded}
 }
 
 function clock(c,w,h,i,date,options,ink) {
@@ -23,9 +38,10 @@ function clock(c,w,h,i,date,options,ink) {
     if(i<=4) {
         if(i===4) {
             for(let j=0;j<2;j++){
-                c.fillStyle="#242428";c.fillRect(j*x+3,4,x-6,h-8)
-                p.text(j?mm:hh,x*(j+.5),y,h*.55,"#ffffff")
-                p.line(j*x+3,y,(j+1)*x-3,y,"#121214",1.4)
+                const left=j*x+3, cell=x-6
+                p.rounded(left,4,cell,h-8,h*.16,"#9a33363d")
+                p.text(j?mm:hh,x*(j+.5),y,h*.63,"#ffffff")
+                p.line(left+1,y,left+cell-1,y,"#75404750",1)
             }
         }else{
             const show=i!==3&&!options.noDate, align=i===2?"left":"center",left=i===2?w*.1:x
@@ -36,17 +52,17 @@ function clock(c,w,h,i,date,options,ink) {
     }
     if(i===6||i===16){
         const digits=["111101101101111","010110010010111","111001111100111","111001111001111","101101111001001","111100111001111","111100111101111","111001001001001","111101111101111","111101111001111"]
-        const d=Math.min(w/19,h/6),matrix=i===16
+        const d=Math.min(w/19,h/7),matrix=i===16
         for(let j=0;j<5;j++)for(let k=0;k<15;k++){
             if(j===2&&k%3)continue
             const u=x+d*(j*4+(k%3)-8-(j>2?2:0)),v=y+d*(Math.floor(k/3)-2)
             const on=j===2?k===3||k===9:digits[Number(time[j])][k]==="1"
             if(matrix){c.fillStyle=on?"#13c6d6":"#15323b";c.fillRect(u-d*.4,v-d*.4,d*.8,d*.8)}
-            else p.dot(u,v,d*.35,on?ink:"#686870")
+            else p.dot(u,v,d*.37,on?ink:"#506e737c")
         }
         return
     }
-    const light=[5,8,12].includes(i),fg=light?"#26262a":ink
+    const light=[5,8,12].includes(i),fg=light?"#303239":ink
     if(i===10||i===11||i===15) {
         const gradient=c.createRadialGradient(x,y,r*.15,x,y,r)
         gradient.addColorStop(0,"#171320");gradient.addColorStop(.7,i===15?"#251438":"#454449");gradient.addColorStop(1,"#121218")
@@ -67,7 +83,7 @@ function clock(c,w,h,i,date,options,ink) {
     if([5,7,9,10,11].includes(i))for(let j=0;j<12;j++) {
         const f=j*Math.PI/6,s=Math.sin(f),t=-Math.cos(f)
         const d=r/([9,11].includes(i)?Math.max(Math.abs(s),Math.abs(t)):1)
-        if(j%3===0&&i!==9)p.text(j||12,x+s*d*.74,y+t*d*.74,r*(i===10||i===11?.42:.33),fg)
+        if(j%3===0&&i!==9)p.text(j||12,x+s*d*.74,y+t*d*.74,r*(i===10||i===11?.36:.29),fg)
         else p.line(x+s*d*.79,y+t*d*.79,x+s*d*.91,y+t*d*.91,fg,r*.036)
     }
     c.lineCap="round"

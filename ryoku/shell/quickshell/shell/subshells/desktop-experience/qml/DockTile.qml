@@ -15,6 +15,7 @@ ClippingRectangle {
     property var layout: ({})
     property var style: ({})
     property bool preview: false
+    property bool sampleData: false
     property string output: ""
     property string owner: "experience-" + output + "-" + instance.id
     readonly property var design: C.descriptor(instance.key)
@@ -24,22 +25,34 @@ ClippingRectangle {
     readonly property bool media: family === "Music"
     readonly property bool vinyl: media && variant >= 7
     readonly property bool small: width < height * 1.58
-    readonly property color paint: options.tint || (family === "Weather" && variant === 13 ? "#ffdb42" : style.tile || "#050507")
-    readonly property color ink: options.ink || (color.r * .3 + color.g * .59 + color.b * .11 > .57 ? "#19191b" : "#f6f6f9")
+    readonly property color paint: options.tint || style.tile || "#51565f"
+    readonly property bool solid: style.widgets === 1
+    readonly property color ink: options.ink || (solid && paint.r * .3 + paint.g * .59 + paint.b * .11 > .57 ? "#19191b" : "#f6f6f9")
     signal openMusic
     signal edit
+    signal contextRequested(point position)
     signal openGallery
-    radius: Math.max(2, Math.min(14, height * .215))
-    color: options.background === 1 || style.widgets === 3 || instance.key === "Separator" ? "transparent" : Qt.alpha(paint, style.widgets === 2 ? .55 : .97)
-    border.color: "#18ffffff"
-    border.width: instance.key === "Separator" ? 0 : 1
+    radius: Math.max(3, Math.min(18, Math.min(width,height) * .23))
+    color: options.background === 1 || style.widgets === 3 || instance.key === "Separator" ? "transparent" : Qt.alpha(paint, solid ? .98 : style.widgets === 2 ? .36 : .24)
+    border.color: solid ? "#24ffffff" : "#38ffffff"
+    border.width: instance.key === "Separator" || style.widgets === 3 || options.background === 1 ? 0 : 1
+    Rectangle {
+        anchors.fill: parent
+        radius: tile.radius
+        visible: tile.border.width > 0 && !tile.solid
+        gradient: Gradient {
+            GradientStop { position: 0; color: "#17ffffff" }
+            GradientStop { position: .52; color: "#04ffffff" }
+            GradientStop { position: 1; color: "#10000000" }
+        }
+    }
     HoverHandler {
         id: hover
     }
     TapHandler {
         acceptedButtons: Qt.RightButton
         enabled: !tile.preview
-        onTapped: tile.edit()
+        onTapped: event => tile.contextRequested(event.position)
     }
     Loader {
         anchors.fill: parent
@@ -93,8 +106,6 @@ ClippingRectangle {
                         return
                     if (tile.family === "Weather")
                         gauge.refresh();
-                    else
-                        tile.edit();
                 }
             }
         }
@@ -336,6 +347,7 @@ ClippingRectangle {
                     padding: 0
                     ToolTip.visible: hovered
                     ToolTip.text: ["Quieter", "Toggle mute", "Louder", "Toggle microphone", "Player", "Widgets"][index]
+                    opacity: tile.sampleData ? 1 : enabled ? 1 : .42
                     property var device: index === 3 ? Audio.source?.audio : Audio.sink?.audio
                     enabled: index >= 4 || !!device
                     onClicked: {
@@ -358,7 +370,7 @@ ClippingRectangle {
             color: "#140d32"
             TapHandler {
                 enabled: !tile.preview
-                onTapped: Preferences.spaceStyle(tile.output, "glow", tile.layout.appearance?.glow ? 0 : 1)
+                onTapped: tile.edit()
             }
             Rectangle {
                 width: parent.width
@@ -393,8 +405,11 @@ ClippingRectangle {
         id: playback
         Item {
             id: music
-            readonly property string art: Music.coverFor(Media.player)
-            readonly property bool controls: !tile.small && (![2, 3].includes(tile.variant) || hover.hovered)
+            readonly property bool sample: !!tile?.sampleData
+            readonly property string art: music.sample ? "" : Music.coverFor(Media.player)
+            readonly property real elapsed: music.sample ? 52 : Music.elapsed
+            readonly property real duration: music.sample ? 133 : Music.length
+            readonly property bool controls: !tile.small && (![2, 3].includes(tile.variant) || !music.sample && hover.hovered)
             readonly property bool cover: [4, 5].includes(tile.variant)
             readonly property bool adaptive: [7, 8, 9].includes(tile.variant)
             property string subscription: ""
@@ -412,7 +427,7 @@ ClippingRectangle {
             Rectangle {
                 anchors.fill: parent
                 visible: music.adaptive || music.cover
-                color: ArtColor.plateOf(ArtColor.accentOf(quant.colors, Theme.primary), "#19191a")
+                color: music.sample ? "#72554c" : ArtColor.plateOf(ArtColor.accentOf(quant.colors, Theme.primary), "#19191a")
             }
             ClippingRectangle {
                 id: record
@@ -421,7 +436,18 @@ ClippingRectangle {
                 width: Math.min(parent.height - (tile.small ? 0 : 10), parent.width)
                 height: width
                 radius: tile.vinyl ? width / 2 : 8
-                color: "#28282e"
+                color: "#385e626c"
+                Rectangle {
+                    anchors.fill: parent
+                    visible: music.sample
+                    gradient: Gradient {
+                        GradientStop { position: 0; color: "#b9876c" }
+                        GradientStop { position: .48; color: "#59516e" }
+                        GradientStop { position: 1; color: "#263e53" }
+                    }
+                    Rectangle { width: parent.width*.68; height: width; radius: width/2; anchors.centerIn: parent; color: "#b0f0c6a0" }
+                    Rectangle { width: parent.width*.9; height: parent.height*.33; rotation: -24; anchors.centerIn: parent; color: "#74564372" }
+                }
                 Repeater {
                     model: tile.vinyl ? 8 : 0
                     Rectangle {
@@ -453,7 +479,7 @@ ClippingRectangle {
                 LabelText {
                     anchors.centerIn: parent
                     text: "♫"
-                    visible: !music.art
+                    visible: !music.art && !music.sample
                     font.pixelSize: 18
                 }
                 TapHandler {
@@ -468,27 +494,32 @@ ClippingRectangle {
                 spacing: 2
                 LabelText {
                     width: parent.width
-                    text: Music.title || "Music"
-                    font.pixelSize: tile.height * .2
-                    font.bold: true
+                    text: music.sample ? "Night drive" : Music.title || "Music"
+                    font.pixelSize: Math.max(9, tile.height * .215)
+                    font.weight: Font.DemiBold
                     color: music.cover || music.adaptive ? "white" : tile.ink
                 }
                 LabelText {
                     width: parent.width
-                    text: Music.artist || "No player"
-                    font.pixelSize: tile.height * .16
-                    color: music.cover || music.adaptive ? "white" : tile.ink
+                    text: music.sample ? "Example artist" : Music.artist || "No player"
+                    font.pixelSize: Math.max(8, tile.height * .17)
+                    color: Qt.alpha(music.cover || music.adaptive ? "white" : tile.ink, .78)
+                }
+                Row {
+                    width: parent.width
+                    LabelText { width: parent.width / 2; text: Music.stamp(music.elapsed); font.pixelSize: Math.max(7, tile.height * .125); color: Qt.alpha(tile.ink,.78) }
+                    LabelText { width: parent.width / 2; text: Music.stamp(music.duration); font.pixelSize: Math.max(7, tile.height * .125); horizontalAlignment: Text.AlignRight; color: Qt.alpha(tile.ink,.78) }
                 }
                 Rectangle {
                     width: parent.width
                     height: 3
                     radius: 2
-                    color: "#74747b"
+                    color: Qt.alpha(tile.ink,.30)
                     Rectangle {
                         height: 3
                         radius: 2
                         color: "white"
-                        width: Math.round(parent.width * Math.min(1, Music.elapsed / Math.max(1, Music.length)))
+                        width: Math.round(parent.width * Math.max(0, Math.min(1, music.elapsed / Math.max(1, music.duration))))
                     }
                     MouseArea {
                         anchors.fill: parent
@@ -507,11 +538,11 @@ ClippingRectangle {
                 spacing: 2
                 visible: music.controls && tile.width >= tile.height * 2.65
                 Repeater {
-                    model: ["⤨", Media.playing ? "Ⅱ" : "▶", "⏮", "⏭"]
+                    model: ["⤨", music.sample || Media.playing ? "Ⅱ" : "▶", "⏮", "⏭"]
                     delegate: Chip {
                         required property int index
                         required property string modelData
-                        width: Math.min(25, tile.height * .4)
+                        width: Math.min(28, tile.height * .39)
                         height: width
                         padding: 0
                         text: modelData
@@ -525,7 +556,8 @@ ClippingRectangle {
                             radius: width / 2
                             color: Qt.alpha(music.cover || music.adaptive ? "white" : tile.ink, parent.hovered ? .32 : .12)
                         }
-                        enabled: !!Media.player && [Media.player?.shuffleSupported, Media.player?.canControl, Media.player?.canGoPrevious, Media.player?.canGoNext][index]
+                        opacity: music.sample ? 1 : enabled ? 1 : .42
+                        enabled: !music.sample && !!Media.player && [Media.player?.shuffleSupported, Media.player?.canControl, Media.player?.canGoPrevious, Media.player?.canGoNext][index]
                         onClicked: {
                             if (index === 0)
                                 Media.player.shuffle = !Media.player.shuffle;

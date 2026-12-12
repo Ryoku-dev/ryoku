@@ -123,7 +123,7 @@ ListView {
                         }
                         WidgetCard {
                             id: panel
-                            glass: root.desk.optical
+                            glass: true
                             anchors.fill: parent
                             anchors.margins: Math.min(14, root.desk.gap / 2)
                             kind: L.baseKind(wrap.token)
@@ -133,6 +133,7 @@ ListView {
                             presentation: kind === "Music" && cell.pos.h > 1 ? "vinyl" : "cover"
                             onRunGroup: root.desk.launchGroup()
                             onOpenPage: name => {
+                                if (name === "Widgets") root.desk.editMode = true;
                                 root.desk.widgetToken = wrap.token;
                                 root.desk.page = name;
                             }
@@ -142,13 +143,14 @@ ListView {
                             TapHandler {
                                 acceptedButtons: Qt.RightButton
                                 onTapped: {
+                                    root.desk.editMode = true;
                                     root.desk.widgetToken = wrap.token;
                                     root.desk.page = "Widgets";
                                 }
                             }
                             ModuleGrip {
                                 anchors.horizontalCenter: parent.horizontalCenter
-                                show: over.hovered
+                                show: root.desk.editMode
                                 onDropped: delta => {
                                     const x = Math.min(root.columns - cell.pos.w, Math.max(0, cell.pos.x + Math.round(delta.x / root.cw)));
                                     const y = Math.min(root.rows - cell.pos.h, Math.max(0, cell.pos.y + Math.round(delta.y / root.ch)));

@@ -1,5 +1,6 @@
 pragma ComponentBehavior: Bound
 import QtQuick
+import QtQuick.Controls
 import Quickshell
 import Quickshell.Wayland
 import Ryoku.Ui.Singletons
@@ -25,6 +26,7 @@ Item {
     readonly property real inset: space.style.distance ?? 8
     property bool surfaceVisible: true
     property bool stageEditing: false
+    signal openSettings
     property alias surface: win
     readonly property string output: screen?.name || ""
     readonly property var workspace: Wm.workspaces.find(w => w.output === output && w.active)
@@ -54,6 +56,12 @@ Item {
         }
         return n * unit;
     }
+    function showContext(pos, uid) {
+        dockContext.uid = uid || "";
+        const x = Math.max(0, Math.min(band.width-dockContext.width, pos.x));
+        const y = root.edge === "bottom" ? -dockContext.implicitHeight-6 : root.edge === "top" ? band.height+6 : pos.y;
+        dockContext.popup(band, x, y);
+    }
     function moveModule(kind, delta) {
         const pos = offset(kind) + unitsFor(kind) * unit / 2 + (horizontal ? delta.x : delta.y);
         let nearest = kind, best = Infinity;
@@ -66,6 +74,12 @@ Item {
     readonly property real totalUnits: Math.max(1, modules.reduce((n,k) => n + unitsFor(k), 0))
     readonly property int slots: modules.includes("Apps") ? apps.length : 0
     readonly property int unit: Math.max(8, Math.min(root.pref("dock") + 14, Math.floor(((horizontal ? win.width : win.height) - 36) * ((space.style.length??100)/100) / totalUnits)))
+    component DockAction: MenuItem {
+        id: action
+        height: 32
+        contentItem: LabelText { text: action.text; font.pixelSize: 13; leftPadding: 9 }
+        background: Rectangle { radius: 7; color: action.highlighted ? "#27ffffff" : "transparent" }
+    }
     SystemClock { id: dockClock; precision: SystemClock.Minutes }
     Wall.Wallpaper { id: wall; screen: root.screen }
     readonly property int depth: unit + 10
@@ -149,7 +163,27 @@ Item {
             MouseArea {
                 anchors.fill: parent
                 acceptedButtons: Qt.RightButton
-                onClicked: root.editModules()
+                onClicked: mouse => root.showContext(Qt.point(mouse.x,mouse.y), "")
+            }
+            Menu {
+                id: dockContext
+                property string uid: ""
+                popupType: Popup.Window
+                width: 194
+                padding: 5
+                background: Rectangle { radius: 12; color: "#f12b2d33"; border.color: "#55ffffff" }
+                DockAction {
+                    text: "Edit widget"
+                    visible: !!dockContext.uid
+                    height: visible ? 32 : 0
+                    onTriggered: root.inspect(dockContext.uid)
+                }
+                DockAction {
+                    text: root.stageEditing ? "Done editing" : "Edit dock"
+                    onTriggered: root.stageEditing = !root.stageEditing
+                }
+                DockAction { text: "Add widgets"; onTriggered: root.editModules() }
+                DockAction { text: "Dock settings"; onTriggered: root.openSettings() }
             }
             Repeater {
                 model: root.modules
@@ -157,13 +191,14 @@ Item {
                     required property string modelData
                     x: root.horizontal ? 8 + root.offset(modelData) + root.unitsFor(modelData) * root.unit / 2 - width / 2 : 0
                     y: root.horizontal ? 0 : 8 + root.offset(modelData) + root.unitsFor(modelData) * root.unit / 2 - height / 2
-                    show: hover.hovered
+                    show: root.stageEditing
                     onDropped: delta => root.moveModule(modelData, delta)
                 }
             }
             Repeater {
                 model: root.widgetModules
                 delegate: DockTile {
+                    id: widget
                     required property string modelData
                     instance: root.instance(modelData) || {key:"Separator",id:"-",options:{}}
                     output:root.output
@@ -176,6 +211,7 @@ Item {
                     layout:root.layout
                     clock:dockClock
                     onEdit:root.inspect(modelData)
+                    onContextRequested: pos => root.showContext(widget.mapToItem(band,pos.x,pos.y),modelData)
                     onOpenMusic:root.openMusic()
                     onOpenGallery:root.editModules()
                 }
@@ -218,7 +254,7 @@ Item {
                     readonly property bool pinned: root.pins.includes(app)
                     readonly property int count: app ? Dock.countFor(app) : 0
                     readonly property real dist: Math.abs((root.horizontal ? hover.point.position.x - root.offset("Apps") : hover.point.position.y - root.offset("Apps")) - 8 - (index + 0.5) * root.unit) / root.unit
-                    readonly property real lift: hover.hovered && !drag.active ? Math.max(0, 1 - dist / 1.7) * root.pref("zoom") / 100 : 0
+                    readonly property real lift: hover.hovered && !root.stageEditing && !drag.active ? Math.max(0, 1 - dist / 1.7) * root.pref("zoom") / 100 : 0
                     width: root.unit
                     height: root.unit
                     x: root.horizontal ? 8 + root.offset("Apps") + index * root.unit : 5
@@ -285,7 +321,7 @@ Item {
                     DragHandler {
                         id: drag
                         target: null
-                        enabled: slot.pinned
+                        enabled: root.stageEditing && slot.pinned
                         onActiveChanged: if (!active) {
                             const p = slot.mapToItem(band, centroid.position.x, centroid.position.y);
                             const targetIndex = Math.floor(((root.horizontal ? p.x : p.y) - root.offset("Apps") - 8) / root.unit);

@@ -35,7 +35,7 @@ Item {
         y: (parent.height - height - 24 * root.desk.density) / 2
         width: root.iconSize
         height: root.categoryCard ? Math.min(root.height - 26 * root.desk.density, width * 0.66) : width
-        scale: drag.active ? 1.10 : tap.pressed ? 0.95 : hover.hovered ? 1.045 : 1
+        scale: drag.active ? 1.055 : tap.pressed ? 0.97 : hover.hovered ? 1.025 : 1
         Behavior on scale {
             NumberAnimation {
                 duration: Preferences.ms(230)
@@ -89,7 +89,7 @@ Item {
             anchors.fill: parent
             radius: width * 0.23
             visible: glyph.status !== Image.Ready || !!root.desk.appearance("iconPlate")
-            color: "#30202a40"
+            color: "#38ffffff"
             border.width: 0
         }
         Image {
@@ -144,8 +144,10 @@ Item {
         onTapped: (event, button) => {
             if (root.desk.selecting || (tap.point.modifiers & Qt.ControlModifier))
                 root.desk.mark(root.modelData)
-            else if (button === Qt.RightButton && root.modelData.entry)
+            else if (button === Qt.RightButton && root.modelData.entry) {
+                root.desk.editMode = true;
                 root.desk.edit(root.modelData);
+            }
             else
                 root.desk.activate(root.modelData);
         }
@@ -154,7 +156,7 @@ Item {
     DragHandler {
         id: drag
         target: null
-        enabled: !root.desk.selecting && !root.desk.query && !root.desk.hiddenMode && !root.desk.categoryMode
+        enabled: root.desk.editMode && !root.desk.selecting && !root.desk.query && !root.desk.hiddenMode && !root.desk.categoryMode
         onActiveChanged: {
             if (!active) {
                 const p = root.mapToItem(root.plane, centroid.position.x, centroid.position.y);

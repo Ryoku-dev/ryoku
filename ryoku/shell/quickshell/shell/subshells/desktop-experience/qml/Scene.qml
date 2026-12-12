@@ -160,6 +160,7 @@ Item {
             layout: root.layout
             onOpenMusic: root.overlay = "Music"
             onEditModules: root.overlay = "Dock modules"
+            onOpenSettings: root.overlay = "Dock settings"
             onInspect: uid => {root.selectionId=uid;root.overlay="Dock inspector"}
             onOpenModule: name => root.overlay = name === "Music" ? name : "Dock modules"
         }

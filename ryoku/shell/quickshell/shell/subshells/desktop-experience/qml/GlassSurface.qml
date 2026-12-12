@@ -48,8 +48,8 @@ Item {
     Rectangle {
         anchors.fill: parent
         radius: root.radius
-        color: "#b92a2b30"
-        border.color: "#65ffffff"
+        color: "#80666b72"
+        border.color: "#48ffffff"
         border.width: 1
         visible: !root.ready
     }

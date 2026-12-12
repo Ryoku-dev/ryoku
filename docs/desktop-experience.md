@@ -1,5 +1,8 @@
 # Desktop experience development handoff
 
+For the current state, see [Native fidelity checkpoint](#native-fidelity-checkpoint-12-december-2026). Earlier entries describe earlier builds.
+
+
 Temporary id desktop-experience. Work in ~/Projects/Ryoku-Desktop-Experience on feat/desktop-experience from Ryoku-dev/ryoku hyperion 7561099c2 (includes Umbriel). Use git -c core.hooksPath=../.desktop-qa/hooks commit in this linked checkout. Other worktrees have personal edits. Never deploy over them.
 
 ## Reference and decisions
@@ -100,3 +103,128 @@ Rechecked clean baseline, 11 Node tests and both recovery cycles. Read the nativ
 Checkpoint after 3b7639bb9. Added the instance registry, separate Dock gallery, settings, inspector, component renderers, opt-in sounds and presets. Fixed Qt JS incompatibility with flatMap. With the private Sway harness, migrated the old gallery-pass fixture and compared the saved backup byte for byte. Applied Morning Tide, verified the old Home Dock remained, changed the first clock to Matrix and medium size, searched Clock and added a second Standard clock in 12-hour mode. IDs w1 and w9 kept distinct options through a restart. Captures in ../.desktop-qa/studio1.png, presets1.png, applied.png, inspector1.png, duplicate.png. The reference gallery shows 99 slots. Ten require business accounts and remain disabled. No live deployment at this checkpoint.
 
 Checkpoint after 9cd5d1f8b. Launchpad uses an eight by five default with adaptive limits, a paged grid and selectable shapes in a right-side gallery. Existing names remain valid. New cards use a numbered key with optional photo, note, GIF, shape and slot. Checked two-page layouts after adding Weather#1 to the old fixture, search for Firefox, Escape, Page Down, pointer page change, and persistence of application drag. Fixed the jump to page one after moving apps. Captures addpanel.png, paneladd.png, searchtest.png, pgd2.png and dragstay2.png. Node coverage now includes four viewport shapes with 137 apps, no overlapping slots and independent image configuration.
+
+## Native fidelity checkpoint, 12 December 2026
+
+This section supersedes earlier coverage claims. Worktree ~/Projects/Ryoku-Desktop-Experience, local feat/desktop-experience, starting at 84531c50d. No push, PR, merge, live package or preference replacement. The previous developer installation is still active where selected. Use the data package and daemon together. A QML-only copy cannot supply weather.city.
+
+Read both local audit documents, inspected the native Mac captures directly and checked [direct help](https://launchmeapp.com/help/direct/dock/widgets/). Reference captures remain on the Mac. The oversized Mac Dock is useful for relative spacing only. Gallery count and names are evidence of inventory, not proof of equivalent functionality. Native Pro-only interactions, exact motion curves and preset internals remain unverified. No LaunchMe assets or binaries were imported.
+
+### Coverage
+
+| Area | Delivered and checked | Limits and next work |
+| --- | --- | --- |
+| Storage | Version 2, atomic file writes, mandatory backup before migration, per-output launcher, Notch options and independent Dock spaces. Node migration of a private snapshot, actual QML migration of a test file and restart. Unknown version remained unchanged. | Launcher widgets use legacy names plus numbered keys. Notch still uses ordered unique types. Fully unify surfaces, inject disk failures and exercise repeated import and restore. |
+| Dock | Gallery, search, inspector, per-Space settings, reorder handles, duplicate, presets, pins, system windows and item controls. Two independent clocks and two differently sized copies of the same calendar verified. | Apps still occupy an ordered block. No freely interleaved individual pins, Finder-style stacks, global shortcut editor or separate native nonmodal window. Side docks and crowded configurations need more layout work. |
+| Presets | 30 names in native order checked against audit. 30 valid independent compositions with original palettes. Applied Morning Tide and kept Home. | Approximated contents from visible previews. No verification of 30 exact native settings. Most use common Files, Apps, Downloads and Trash items. |
+| Launchpad | Paged, responsive grid, folders, multi-selection, search, card shapes, drag, right panel, per-Space appearance, workflow actions, Glowing and optional glass. Settings persisted after restart. | Nine featured widget families plus legacy cards. No additional source scan, arbitrary desktop window restore, exact folder editor, cross-page drag, or exhaustive keyboard and touch parity. |
+| Notch | Per-output geometry and materials, shared or per-layout widget selection, session Pocket, timed focus and existing event queue. Hover, leave, shape setting, Pocket opening and a one-minute focus completion tested. | File references only. No claim of full Pro equivalence, complete device controls or notification priority validation under load. Timer state shared. Completed daily totals persist, running countdown does not. |
+| Glass | Existing Gokko-derived material for Dock and desktop cards. Launchpad uses one output-local texture across opt-in icon and card lenses with displaced samples, lighting and grain. Fallback if Optics unavailable. | Samples launcher wallpaper and effects, never windows beneath a Wayland surface. No screen capture. Wallpaper resolution is bounded for Cover, Fill and Contain. Inspect mixed-DPI edge mapping and artefacts on AMD and Intel. |
+| Distribution | Existing optional manifest discovery. Nix desktop data built, packaged switches and isolated daemon booted. Existing shared Qt, Quickshell, Multimedia, Ryogami, Ryoku services and Go weather provider. No new daemon or login service. | No fresh OS install, production upgrade, Hub walkthrough, Arch, Fedora or Void package build in this pass. No NixOS activation. Use a matching declarative package revision. |
+
+### Dock inventory
+
+Catalogue.js defines 99 slots, of which 89 are selectable. These use shared renderers with varying geometry and options. Rendering all slots in batches did not test every action or establish visual parity.
+
+| Family | Count | Implementation and remaining differences |
+| --- | ---: | --- |
+| Clock | 17 | Sixteen drawn faces plus Pomodoro. Multiple clocks, 12-hour option and quarter-hour UTC offsets. Fixed offsets do not track daylight saving. Pomodoro copies share one timer. |
+| Weather | 15 | Real current and forecast data, two Horizon widths, city override and units. Tested cache with mocked requests and unavailable UI. Live network and all weather states unverified. |
+| Music | 13 | Existing MPRIS, cover, hover, adaptive and vinyl forms. Pause, resume and seek checked on mpv with null audio. Vinyl sizes inferred. No extra Valen backend, floating player, beat matching or new lyric provider. |
+| Calendar | 10 | Date, month, four agenda layouts, year and month dot variants. Classic and Modern day changes displayed two distinct local test events. No external calendar sync. |
+| System | 10 | CPU, memory, traffic, temperature and disk. Shared sample history. No top process hover or comprehensive hardware sensor checks. |
+| Animations | 18 | Six original pixel cat colours with three costume states. Independent artwork. Timing and expressive detail approximate. |
+| GIF | 3 | Local images with framing and pan. Stress tests with malformed and large media pending. |
+| Tool Bar | 1 | Six basic audio, mic and shell actions. Partial control set. Physical devices untested. |
+| Mindfulness | 1 | Two original generated Ogg loops, lazy playback and volume. Physical sound and loop quality unverified. |
+| Wallpaper | 1 | Opt-in Glowing for the current Launchpad Space. Animated at Optics with motion enabled. Does not change the system wallpaper. |
+| Business | 10 | Disabled account-required rows for five providers. No credential collection, live feeds, payment data or simulated revenue. |
+
+### Implementation history
+
+- 3b7639bb9 migrate dock widget instances and preserve per-output spaces
+- 9cd5d1f8b render dock gallery, widget inspector and space presets
+- c1ae4fabf pack launchpad widgets into pages and split the side panels
+- 6a6edbffb separate notch preferences and stage local file shortcuts
+- 238974ef3 cache independent city forecasts for dock weather widgets
+- 03a51d711 reduce media redraws and adapt widgets for narrow outputs
+- 041db840e validate widget settings and preserve sparse grid placement
+- 22cc200db save Launchpad appearance and shader background per space
+- 22a0a2b04 share a wallpaper texture across refractive Launchpad tiles
+- 777efb1ab group, hide and add multiple apps to a workflow
+- edf86a97b navigate local agendas and duplicate configured dock tiles
+
+The main paths are under ryoku/shell/quickshell/shell/subshells/desktop-experience. Catalogue.js, Layouts.js and Preferences.qml own data. DockStudio, DockInspector, DockSettings, DockTile, Shelf, Faces, Instrument and Samples handle the Dock. Desktop, AppTile, LaunchGrid, LaunchPanel, Editor, Backdrop, Lens, GlassSurface and lens.frag handle layout and materials. Scene, NotchSettings, ConsolePanel, Pocket and Chronometer handle live activity. See git diff --name-status 84531c50d..HEAD for the complete file inventory including weather_city.go and tests.
+
+### Reproduction
+
+Run in the branch root. QA paths are on the development NixOS PC and are intentionally outside Git.
+
+```bash
+Q="$HOME/Projects/.desktop-qa"
+node --test tests/ui/desktop-experience.test.mjs
+bash tests/ui/desktop-experience.sh
+nix build --no-link --no-write-lock-file --max-jobs 1 --cores 3 --print-out-paths .#ryoku-desktop-data >"$Q/native.path"
+bash tests/ui/desktop-experience.sh "$(head -1 "$Q/native.path")/share/ryoku/config/quickshell/shell"
+(
+  cd ryoku/shell/ipc
+  go test -mod=vendor -run TestIndependentCityForecast .
+  go build -mod=vendor -o "$Q/ryoku-shell-native" .
+  go test -mod=vendor -c -o "$Q/native-ipc.test"
+  bash "$Q/native-ipc-check" >"$Q/native-ipc-results" 2>&1
+)
+```
+
+21 Node tests passed. Two package switch and recovery cycles passed. IPC suite passed 694 top-level tests and skipped 10. The helper provides conventional bin directories inside Bubblewrap on NixOS. The daemon smoke test used native-daemon, nativebox, private paths and an existing QA Lithic compatibility copy. It returned settings via IPC, removed the target under Orpheus and restored it after reapplying. Repeated packaged settings and byte comparison at edf86a97b. No claim that the real Hub was regression tested. Missing PipeWire, portals and IPC endpoints are expected in partial harnesses. Use Qt 6.11.1 qsb --qt6 -o lens.frag.qsb lens.frag from the qml directory to regenerate the shader.
+
+For the manual harness, check the private Sway socket first. Use a separate shell and the existing private runtime only. Do not run Sway commands against a login session. The native-wall fixture replays one wallpaper record. If it is stopped, the harness has no Ryogami background. Use native-dist-env and substitute the package root in normal-native.qml for a package run. Reference names below are PNGs in the QA folder.
+
+```bash
+cd "$HOME/Projects/.desktop-qa"
+S="$(realpath ../Ryoku-Desktop-Experience/ryoku/shell/quickshell/shell)"
+D="$S/subshells/desktop-experience"
+source ./native-env || exit 1
+test "$XDG_RUNTIME_DIR" = "$PWD/run" && test -S "$XDG_RUNTIME_DIR/$WAYLAND_DISPLAY" || exit 1
+qs -p "$PWD/native.qml" list
+# Only start with no existing harness
+start
+call toggle
+sleep 1
+shot resumed-grid
+errors
+stop
+```
+
+The native harness uses the real Frame, Launcher and UniversalDockHost. Native v1 migration backup matched the input. Check studio1, presets1, inspector1 and duplicate. Search Clock, add twice, change just one, restart and compare JSON. Morning Tide appends a new space. Right-click a widget and use Duplicate, then resize. Events-a and events-b (lowercase filenames) show two isolated fixture events after selecting tomorrow. calinspect shows the inspector. batch0 to batch2 are the earlier 99-slot batch review. Preview chart and Sysinfo reference counts returned to zero. Retest with more data providers.
+
+Desktop checks included Firefox search, Escape, keyboard paging, pointer paging, drag order surviving restart, Weather card placement, Ctrl-click grouping of two temporary apps, and launch of a touch marker through the restricted QA wrapper. bulk1, bulk2, dragstay2, paneladd, glow-now, looks, restoredlook, appearance2 and glass2 capture these stages. tall2 and tallgallery show the adaptive portrait layout on a secondary 750×1800 surface at 125%. nsmall1 through nsmall3, pocket-small and notchprefs-small cover hover and options. The focus fixture recorded one session and 60 seconds after restart. A synthetic future-version file stayed byte-identical.
+
+Nested Niri 26.04 displayed the package on winit under private Sway. dist-niri-grid and dist-niri-dock show launcher and right-click gallery. Umbriel 1.0.0 ran on a private headless backend with WLR_RENDER_DRM_DEVICE pointing to the render node. dist-umbriel-qs.log confirms NVIDIA RTX 5060 OpenGL ES. umb-verified-full shows glass. umb-edit and umb-wide show editing Music from Cover player to Full player. Verified Playing → Paused → Playing in Launchpad with playerctl, Dock pause and seek from 87.09 to 90.11 seconds. No real sound output. Niri and Umbriel were stopped after testing. These checks preceded the final calendar and control contrast patch.
+
+### Measurements
+
+Eight-second process samples from /proc, CPU as percent of one logical core. PSS includes the Quickshell host, not just the subshell. Local mpv fixture active. These are short samples, not a leak test, a latency measurement or physical-monitor benchmarks.
+
+| Configuration | CPU % | PSS KiB |
+| --- | ---: | ---: |
+| Sway software 1600×900 no wallpaper, Dock before and after | 14.36 → 1.25 | 183164 → 209020 |
+| Same open grid before and after | 185.88 → 28.97 | 341877 → 299235 |
+| Software Optics with 7020×4680 source before and after decode limit | 21.59 → 18.48 | 585069 → 316882 |
+| Umbriel RTX 5060 headless 1280×720, Dock | 0.37 | 225476 |
+| Umbriel RTX 5060 headless 1280×720, glass grid | 0.50 | 264574 |
+
+GPU process monitoring showed 67 MB framebuffer and no usable utilization figure. Recheck longer sessions and high refresh. Raw logs are native-metrics, native-perf2, glass-perf2, glass-perf3 and gpu.stats. The first GPU sample included the compositor help overlay and was excluded.
+
+### Resume and recovery
+
+Start with git status, git log 84531c50d..HEAD and the tests above. Compare against the Mac gallery again after each family. Prioritize vertical and overflow layouts, unifying instance options across surfaces, real weather and sound failure states, preset-specific controls and physical mixed-scale sessions. Keep Business disabled until read-only integrations and secure credential handling exist. Verify live Hub navigation and both package components together before deployment.
+
+The development PC backup location is recorded in ~/Projects/.desktop-qa/native-backup. It contains the pre-work bundle and preferences. Installed code matched the baseline except its README. Keep this backup private. A live rollback is unnecessary for this pass. For a later downgrade, switch to the previous shell, preserve newer data separately and restore the matching v1 JSON with the subshell unloaded. Revert the package through the previous declarative generation. Never edit the Nix store. Do not restore stale backups over intervening user edits.
+
+## 2026-12-12 visual and interaction refinement after Astra
+
+User rejected the visual fidelity across the catalogue, opaque widget backgrounds, repeated unavailable business cards, incorrect launcher backdrop and hover edit handles. Compared native clock, music and All gallery captures on the Mac. Preserved Astra's version 2 data architecture. The live DP-1 Space contained glow: 1; launcher now always follows current Ryogami wallpaper, ignores legacy Glowing overrides, removes the Glowing launcher toggle and uses the existing blur control with a stronger effect. Glowing remains a decorative Dock tile rather than switching the launcher background. Default Dock material is translucent neutral tint rather than 97 percent opaque black. Explicit solid and clear modes remain supported. Launchpad and Notch cards use a translucent shared treatment. Improved canvas font hierarchy, text fitting, rounded flip cells, music progress/time labels, ring and graph styling, date and weather cards, invalid GIF fallback, and gallery spacing. The gallery lists 89 selectable entries, puts usable Clock/Music/Weather families first, and moves ten unavailable business integrations to a single explanatory section. Music, weather and system previews use labelled illustrative data; live widgets continue using the shared services.
+
+Explicit edit mode: right-click the Dock or a Dock widget and select Edit dock; right-click again and choose Done editing. Dock widget context also exposes its inspector. Launchpad right-click empty area and Edit layout, Done button or Escape exits. App and module dragging are gated by edit mode. Island right-click toggles its edit handles. Hover alone no longer reveals them.
+
+Validation: 21 Node tests and two switch/recovery rounds passed. Isolated Wayland profile copied current live layout, deliberately set legacy glow: 1, replayed current wallpaper and verified blur visually. Actual pointer captures confirm both context menus, Dock edit/done, Launchpad edit mode and gallery opens; inspected Clock and Music gallery previews. Latest checked subshell logs contain no new QML errors. Live 18 changed QML/JS files compared to edf86a97b, backed up and deployed, service active and IPC target registered; version 2 preference bytes unchanged on both outputs. Backup ~/.local/state/ryoku/desktop-experience-polish-backup.zd0ddrb4. Captures in ../.desktop-qa/polish-*.png. This is a shared rendering and interaction refinement, not an exhaustive 89-widget parity audit. Remaining: individual design fidelity, full weather and other gallery categories with real provider data, physical GPU/monitor review, live-window refraction, full instance model across all surfaces. Existing daemon unchanged, custom-city weather limitation still applies.
