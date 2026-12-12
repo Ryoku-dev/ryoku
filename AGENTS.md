@@ -136,10 +136,10 @@ there; the CLI needs no server and is the first choice.
 
 Auto-generated from the Prowl index, refreshed on each `overview`/`init`. Prefer retrieving from Prowl (and reading the cited files) over grepping or relying on training memory; this is the current shape of the repo.
 
-- size: 9952 files, 677545 symbols, 39274 edges (resolved 9010, external deps 23210, unresolved 7054)
-- languages: go:6100 qml:1774 bash:504 javascript:431 markdown:297 json:251 cpp:199 yaml:152
-- subsystems: ryoku/shell(1181,qml) · ryoku/hub(306,qml) · docs/lithic(104,qml) · ryoku/shell(78,cpp) · ryoku/ui(65,qml) · ryoku/shell(28,cpp) · release/team-badges(26,javascript) · ryoku/lockscreen(21,qml)
-- entrypoints: ryoku/shell/quickshell/shell/ShellBody.qml · ryoku/hub/quickshell/components/Home.qml · docs/lithic/examples/qml/pages/Lists.qml · docs/lithic/examples/qml/pages/Controls.qml · ryoku/hub/quickshell/pages/InstalledApps.qml · ryoku/shell/quickshell/ryoshot/beautify/Panel.qml · ryoku/hub/quickshell/pages/Wifi.qml · ryoku/shell/quickshell/ryoshot/shell.qml · (+434 more)
+- size: 9050 files, 1088460 symbols, 47908 edges (resolved 19936, external deps 18971, unresolved 9001)
+- languages: go:5160 qml:1833 bash:505 javascript:434 markdown:283 json:257 cpp:187 yaml:149
+- subsystems: ryoku/shell(1770,qml) · ryoku/cli(342,go) · docs/lithic(272,go) · ryoku/shell(121,go) · ryoku/shell(59,cpp) · release/team-badges(26,javascript) · docs/lithic(20,javascript) · ryoku/shell(19,css)
+- entrypoints: ryoku/cli/main.go · ryoku/cli/wm.go · docs/lithic/examples/gio/page_designs.go · docs/lithic/examples/gio/page_lists.go · docs/lithic/examples/gio/page_controls.go · docs/lithic/examples/gio/page_foundation.go · docs/lithic/examples/gio/page_settings.go · docs/lithic/examples/gio/motion.go · (+541 more)
 - central files (most depended-on): docs/lithic/library/qml/Lithic/LithicTokens.qml · docs/lithic/library/qml/Lithic/Lithic.qml · release/team-badges/inspector/Quickshell.qml · ryoku/lockscreen/qylock/themes/clockwork/orbital/i18n/I18n.qml · ryoku/shell/quickshell/shell/modules/ask/look/Shape.qml
 - read these guides first: README.md · AGENTS.md · CONTRIBUTING.md · docs/development.md · docs/lithic/design.md · docs/structure.md
 

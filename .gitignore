@@ -71,6 +71,11 @@ __pycache__/
 # Developer scratch: local reports and working notes, never part of Ryoku.
 /local/
 .superpowers/
+
+# Local launcher link to the standalone Ryoni checkout.
+/ryoku/apps/ryoni
+!/ryoku/apps/ryoni/
+
 # prowl-agent: derived state
 !.prowl/
 .prowl/*

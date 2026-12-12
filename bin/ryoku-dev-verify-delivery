@@ -66,21 +66,20 @@ fail=0
 
 # 1. config orphans. every dotfile under ryoku/apps that ends up in a user's
 # home must be laid by a delivery path. skip a GUI app's quickshell tree, bin
-# helpers, .desktop handlers, docs, Go/C++ build sources/artifacts (a Go
-# backend's vendored modules included), and a Go backend's testdata fixtures
-# (test-only, never shipped): those ship by their own package rules, not as
-# materialized config.
+# helpers, .desktop handlers, docs, installed JS dependencies, Go/C++ build
+# inputs and outputs, vendored modules and test fixtures. These aren't
+# materialized as user config.
 while IFS= read -r f; do
 	delivered "$f" || {
 		echo "delivery: ${f#"$repo"/} is in the repo but no package/installer/deploy ships it (users never get it)" >&2
 		fail=1
 	}
-done < <(find ryoku/apps -type f \
+done < <(find ryoku/apps -type d -name node_modules -prune -o -type f \
 	-not -path '*/quickshell/*' -not -path '*/bin/*' -not -path '*/backend/testdata/*' \
 	-not -path '*/backend/vendor/*' \
 	-not -name '*.desktop' -not -name '*.md' -not -name 'README*' \
 	-not -name '*.go' -not -name 'go.mod' -not -name 'go.sum' \
-	-not -name '*.cpp' -not -name '*.h' -not -name '*.hpp' -not -name '*.qml' -not -name 'CMakeLists.txt' ! -executable)
+	-not -name '*.cpp' -not -name '*.h' -not -name '*.hpp' -not -name '*.qml' -not -name 'CMakeLists.txt' ! -executable -print)
 
 (( fail )) || say "delivery: every ryoku/apps config is shipped by a package, installer, or deploy path"
 
