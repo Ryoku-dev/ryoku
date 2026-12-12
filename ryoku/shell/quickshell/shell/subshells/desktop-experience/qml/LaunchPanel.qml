@@ -10,6 +10,7 @@ GlassPanel {
     sample: desk.overlayBackground || desk.background || null
     output: desk.output
     tint: .43
+    solid: true
     readonly property real preferredHeight: Math.min(850,body.implicitHeight+78)
     required property var desk
     signal close
@@ -74,13 +75,13 @@ GlassPanel {
         visible: root.gallery&&!root.token
         x:17;y:54;width:parent.width-34;spacing:8
         Field {
-            width:parent.width;height:34;glassSample:root.sample
+            width:parent.width;height:40
             placeholderText:"Search all widgets"
             text:root.filter
             onTextChanged:root.filter=text
         }
         GlassComboBox {
-            glassSample: root.sample
+            glassSample: null
             width:parent.width
             model:["All","Clock","Music","Weather","Calendar","System","GIF","Animations","Mindfulness","Tool Bar","Wallpaper","Launchpad extras"]
             onActivated:i=>root.category=model[i]
@@ -93,57 +94,83 @@ GlassPanel {
         anchors.fill:parent
         anchors.margins:17
         anchors.topMargin: filters.y+filters.height+12
-        model:visible?root.items:[]
+        model:visible?C.launchGroups(root.items):[]
         spacing:16;clip:true;cacheBuffer:70
         ScrollBar.vertical:ScrollBar{}
         delegate:Column {
             id:option
             required property var modelData
-            readonly property string kind:modelData.legacy?modelData.key:"Catalogue"
-            property int shape:modelData.span>=3?1:0
-            width:gallery.width-8;spacing:8
-            Row {
+            property int variantIndex:0
+            readonly property var chosen:modelData.variants[Math.min(variantIndex,modelData.variants.length-1)]
+            readonly property string kind:chosen.legacy?chosen.key:"Catalogue"
+            property int shape:["Music","Weather","System","Tool Bar","Mindfulness"].includes(modelData.group)?1:0
+            width:gallery.width-8;spacing:12
+            LabelText {
                 width:parent.width
-                LabelText {width:parent.width-45;text:option.modelData.name;font.weight:Font.DemiBold;font.pixelSize:15}
-                Chip {
-                    text:"+";width:36;height:30
-                    onClicked:option.add()
-                }
+                text:option.modelData.name
+                font.weight:Font.DemiBold;font.pixelSize:18
+            }
+            LabelText {
+                width:parent.width
+                wrapMode:Text.WordWrap
+                elide:Text.ElideNone
+                color:"#a5a5a7";font.pixelSize:12
+                text:({Music:"Control your music with album art and playback controls",Weather:"Live weather with multiple minimalist styles",Clock:"Analog, digital and flip clocks",Calendar:"Dates, events and progress at a glance",System:"Live system readings and history",GIF:"Display your own animated images",Animations:"Decorative animated companions",Mindfulness:"Background sounds", "Tool Bar":"Quick system controls",Wallpaper:"Animated decorative light"})[option.modelData.name]||"Add to your Launchpad"
             }
             function add(){
                 if(root.desk.layout.widgets.length>=128)return
-                const changes=L.addWidget(root.desk.layout,kind,shape,modelData.legacy?undefined:modelData.key)
+                const changes=L.addWidget(root.desk.layout,kind,shape,chosen.legacy?undefined:chosen.key)
                 root.desk.update(changes)
                 root.token=changes.widgets[changes.widgets.length-1]
             }
             Row {
-                spacing:6;anchors.horizontalCenter:parent.horizontalCenter
+                spacing:8;anchors.horizontalCenter:parent.horizontalCenter
                 Repeater {
-                    model:["□","▭","▯","▣"]
-                    delegate:Chip {
-                        required property int index
-                        required property string modelData
-                        text:modelData;width:42;height:28;selected:index===option.shape
-                        onClicked:option.shape=index
+                    model:option.modelData.group==="Music"?[1,0,2]:[1,0,2,3]
+                    delegate:ShapeButton {
+                        required property int modelData
+                        shape:modelData;selected:shape===option.shape
+                        onClicked:option.shape=shape
                     }
                 }
             }
             Item {
+                id:preview
                 anchors.horizontalCenter:parent.horizontalCenter
-                width:[1,3].includes(option.shape)?parent.width*.92:parent.width*.51
-                height:option.shape===2?width*1.6:option.shape===1?width*.48:width
-                GlassPanel {anchors.fill:parent;sample:root.sample;radius:20;tint:.12}
+                width:[1,3].includes(option.shape)?parent.width*.92:parent.width*.46
+                height:option.shape===2?width*1.95:option.shape===1?width*.66:width
+                Rectangle {
+                    anchors.fill:parent;radius:20;color:"#292929";border.color:"#a4a4a4";border.width:1.5
+                }
                 LaunchWidget {
-                    anchors.fill:parent
+                    anchors.fill:parent;anchors.margins:2
+                    hasGlassBacking:true
                     kind:option.kind
-                    layout:option.modelData.legacy?root.desk.layout:Object.assign({},root.desk.layout,{design:option.modelData.key,options:{}})
-                    owner:"launch-preview-"+option.modelData.key
+                    layout:option.chosen.legacy?root.desk.layout:Object.assign({},root.desk.layout,{design:option.chosen.key,options:{}})
+                    owner:"launch-preview-"+option.chosen.key
                     clock:tick;output:root.desk.output;preview:true;sampleData:true
                 }
-                TapHandler {onTapped:option.add()}
+                HoverHandler{id:previewHover}
+                TapHandler{onTapped:option.add()}
+                PlaybackButton {
+                    anchors.top:parent.top;anchors.right:parent.right;anchors.margins:8
+                    width:30;height:30;glyph:"add"
+                    visible:previewHover.hovered
+                    background:Rectangle{radius:height/2;color:"#262a2a"}
+                    onClicked:option.add()
+                }
             }
+            GlassComboBox {
+                width:parent.width
+                visible:option.modelData.variants.length>1
+                model:option.modelData.variants.map(d=>d.name)
+                currentIndex:option.variantIndex
+                onActivated:i=>option.variantIndex=i
+            }
+            Rectangle {width:parent.width;height:1;color:"#30ffffff"}
         }
     }
+
     Flickable {
         visible: !gallery.visible
         anchors.fill: parent

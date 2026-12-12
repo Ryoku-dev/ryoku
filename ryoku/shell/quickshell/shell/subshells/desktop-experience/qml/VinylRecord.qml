@@ -13,6 +13,7 @@ Item {
     property bool playing: Media.playing
     property bool sampleData: false
     property bool patterned: true
+    property bool colored: true
     property bool spinning: true
     readonly property color base: sampleData ? "#bc686e" : Qt.hsla(primary.hslHue,Math.max(.22,primary.hslSaturation*.65),.47,1)
     readonly property color primary: ArtColor.accentOf(palette.colors,Theme.primary)
@@ -41,6 +42,8 @@ Item {
             property color a:root.base
             property color b:root.streak
             property bool pattern:root.patterned
+            property bool colored:root.colored
+            onColoredChanged:requestPaint()
             onAChanged:requestPaint()
             onBChanged:requestPaint()
             onPatternChanged:requestPaint()
@@ -53,7 +56,7 @@ Item {
                 const r=Math.min(width,height)*.495,cx=width/2,cy=height/2
                 c.save();c.translate(cx,cy)
                 c.beginPath();c.arc(0,0,r,0,2*Math.PI);c.clip()
-                c.fillStyle=pattern?a:"#222227";c.fillRect(-r,-r,r*2,r*2)
+                c.fillStyle=colored?a:"#222227";c.fillRect(-r,-r,r*2,r*2)
                 if(pattern){
                     for(let i=0;i<56;i++){
                         c.save()
@@ -85,8 +88,8 @@ Item {
         }
         ClippingRectangle {
             anchors.centerIn:parent
-            width:parent.width*.335;height:width;radius:width/2
-            color:Qt.darker(root.base,1.16)
+            width:parent.width*.37;height:width;radius:width/2
+            color:root.colored?Qt.darker(root.base,1.12):"#2b2b2d"
             Column {
                 anchors.centerIn:parent;width:parent.width*.84;spacing:parent.width*.06
                 LabelText {width:parent.width;horizontalAlignment:Text.AlignHCenter;text:root.sampleData?"Night drive":root.album||Music.title||"SIDE A";font.pixelSize:Math.max(5,parent.width*.104);font.weight:Font.DemiBold;color:"#f7f3f0"}

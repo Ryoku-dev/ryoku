@@ -70,7 +70,7 @@ ClippingRectangle {
             if (tile.family === "Wallpaper")
                 return glow;
             if (tile.media)
-                return tile.spacious && tile.width<tile.height*1.55 ? portrait : playback;
+                return tile.spacious ? launchMusic : playback;
             if (tile.family === "Items")
                 return extras;
             if (tile.instance.key === "Clock:0")
@@ -99,6 +99,16 @@ ClippingRectangle {
                 id: gauge
                 anchors.fill: parent
                 tile: parent.tileRoot
+            }
+            Loader {
+                anchors.fill:parent
+                active:tile.family==="Weather"
+                sourceComponent:WeatherFace {weather:gauge.weather;options:tile.options;variant:tile.variant;ink:tile.ink}
+            }
+            Loader {
+                anchors.fill:parent
+                active:tile.family==="Clock"&&[1,2,3,4,6,16].includes(tile.variant)
+                sourceComponent:DigitalClock {date:gauge.date;options:tile.options;variant:tile.variant;ink:tile.ink}
             }
             readonly property var tileRoot: tile
             TapHandler {
@@ -403,8 +413,8 @@ ClippingRectangle {
         }
     }
     Component {
-        id: portrait
-        PortraitMusic {module: tile}
+        id: launchMusic
+        LaunchMusic {module: tile}
     }
     Component {
         id: playback
@@ -520,8 +530,8 @@ ClippingRectangle {
                 }
                 Row {
                     width: parent.width
-                    LabelText { width: parent.width / 2; text: Music.stamp(music.elapsed); font.pixelSize: Math.max(7, Math.min(12,tile.height * .125)); color: Qt.alpha(tile.ink,.78) }
-                    LabelText { width: parent.width / 2; text: Music.stamp(music.duration); font.pixelSize: Math.max(7, tile.height * .125); horizontalAlignment: Text.AlignRight; color: Qt.alpha(tile.ink,.78) }
+                    LabelText { width: parent.width / 2; height:16; text: Music.stamp(music.elapsed); font.pixelSize: Math.max(7, Math.min(12,tile.height * .125)); color: Qt.alpha(tile.ink,.78) }
+                    LabelText { width: parent.width / 2; height:16; text: Music.stamp(music.duration); font.pixelSize: Math.max(7, Math.min(12,tile.height * .125)); horizontalAlignment: Text.AlignRight; color: Qt.alpha(tile.ink,.78) }
                 }
                 Rectangle {
                     width: parent.width

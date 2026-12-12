@@ -66,8 +66,9 @@ Item {
             anchors.fill: parent
             visible: !!root.modelData.children
             cut: root.categoryCard ? 21 : width / 4
-            color: "#24232b32"
-            border.color: "#55ffffff"
+            color: root.desk.glassReady ? "transparent" : "#a0232b32"
+            border.width: root.desk.glassReady?0:1
+            sheen:false
             Grid {
                 anchors.centerIn: parent
                 columns: root.categoryCard ? Math.min(3,root.modelData.children?.length||1) : 2

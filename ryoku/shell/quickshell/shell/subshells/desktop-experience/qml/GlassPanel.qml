@@ -1,7 +1,7 @@
 pragma ComponentBehavior: Bound
 import QtQuick
-import shell.services
 import Quickshell
+import shell.services
 import "../../../modules/wallpaper" as Wall
 
 Item {
@@ -10,29 +10,31 @@ Item {
     property string output: ""
     property real radius: 18
     property real tint: .24
-    property real frosting: .8
+    property real frosting: 1
     property real movement: 0
-    readonly property bool optical: !!sample && sample.layer.enabled && !Perf.blurDisabled && GraphicsInfo.api !== GraphicsInfo.Software
+    property bool solid: false
+    readonly property bool optical: !solid && !Perf.blurDisabled && GraphicsInfo.api !== GraphicsInfo.Software
     Loader {
-        anchors.fill: parent
-        active: root.optical && root.visible
+        anchors.fill:parent
+        active: root.optical && !!root.sample && root.visible
         sourceComponent: Lens {
-            sample: root.sample
-            curve: root.radius
-            strength: root.frosting
-            scrollX: root.movement + root.x + root.y
+            sample:root.sample
+            curve:root.radius
+            strength:root.frosting
+            tint:Math.min(.92,.25+root.tint*.8)
+            scrollX:root.movement+root.x+root.y
         }
     }
     Loader {
         anchors.fill:parent
-        active: !root.sample && !!root.output && root.visible
+        active:root.optical && !root.sample && !!root.output && root.visible
         sourceComponent: Item {
-            readonly property var monitor: Quickshell.screens.find(s=>s.name===root.output)
-            Wall.Wallpaper { id: wallpaper; screen: parent.monitor }
+            readonly property var monitor:Quickshell.screens.find(s=>s.name===root.output)
+            Wall.Wallpaper {id:wallpaper;screen:parent.monitor}
             GlassSurface {
                 anchors.fill:parent
                 screenSize:Qt.size(parent.monitor?.width||1,parent.monitor?.height||1)
-                origin: {void root.x;void root.y;return root.mapToItem(null,0,0)}
+                origin:{void root.x;void root.y;return root.mapToItem(null,0,0)}
                 wallpaper:wallpaper.wallpaperUrl
                 fit:wallpaper.fit
                 radius:root.radius
@@ -41,19 +43,11 @@ Item {
         }
     }
     Rectangle {
-        anchors.fill: parent
-        radius: Math.min(root.radius,width/2,height/2)
-        color: Qt.rgba(.08,.10,.13,root.output&&!root.sample ? .08 : root.optical ? root.tint : Math.min(.78,root.tint+.24))
-        border.width: 1
-        border.color: "#55ffffff"
-        Rectangle {
-            anchors.fill: parent
-            radius: parent.radius
-            gradient: Gradient {
-                GradientStop { position: 0; color: "#20ffffff" }
-                GradientStop { position: .46; color: "#04ffffff" }
-                GradientStop { position: 1; color: "#10000000" }
-            }
-        }
+        anchors.fill:parent
+        radius:Math.min(root.radius,width/2,height/2)
+        visible:!root.optical || (!root.sample&&!root.output)
+        color:root.solid?"#1e1e1e":Qt.rgba(.12,.12,.14,Math.min(.92,root.tint+.35))
+        border.color:root.solid?"transparent":"#32ffffff"
+        border.width:1
     }
 }

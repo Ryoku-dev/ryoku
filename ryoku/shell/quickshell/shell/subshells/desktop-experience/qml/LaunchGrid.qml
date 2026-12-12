@@ -118,7 +118,7 @@ ListView {
                             sourceComponent: Lens {
                                 sample: root.desk.background
                                 curve: panel.radius
-                                strength: .65
+                                strength: 1
                                 scrollX: sheet.shift + cell.x + cell.y
                             }
                         }
@@ -126,6 +126,7 @@ ListView {
                             id: panel
                             output: root.desk.output
                             glass: true
+                            hasGlassBacking: root.desk.glassReady
                             anchors.fill: parent
                             anchors.margins: Math.min(14, root.desk.gap / 2)
                             kind: L.baseKind(wrap.token)

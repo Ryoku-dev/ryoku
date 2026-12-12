@@ -39,10 +39,15 @@ Singleton {
             breakMinutes:[1,30,5],
             inset: [0, 48, 8],
             blur: [0, 100, 8],
-            glassTint: [0, 85, 24],
-            glassLiquid: [0, 150, 100],
-            glassBlur: [1, 36, 16],
-            shadow: [0, 1, 1]
+            glassTint: [0, 85, 56],
+            glassLiquid: [0, 300, 250],
+            glassBlur: [1, 100, 80],
+            shadow: [0, 1, 1],
+            playerMode:[0,3,2],
+            vinylMaterial:[0,2,2],
+            beatsEnabled:[0,1,0],
+            beatsWidth:[8,36,15],
+            beatsGlow:[25,100,75]
         })
     function spaceStyle(name, key, value) {
         const profile = screen(name)

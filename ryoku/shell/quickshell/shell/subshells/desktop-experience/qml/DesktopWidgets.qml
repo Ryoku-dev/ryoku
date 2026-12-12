@@ -42,9 +42,10 @@ PanelWindow {
             clock: tick
             output: root.scene.output
             glass: true
+            hasGlassBacking: true
             GlassSurface {
                 anchors.fill: parent
-                z: 0
+                z: -1
                 screenSize: Qt.size(root.width, root.height)
                 origin: Qt.point(tile.x, tile.y)
                 wallpaper: wall.wallpaperUrl

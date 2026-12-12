@@ -9,6 +9,7 @@ import "Faces.js" as Faces
 Canvas {
     id: root
     required property var tile
+    property bool nativeFace: family==="Weather"||family==="Clock"&&[1,2,3,4,6,16].includes(variant)
     readonly property var design: tile.design
     readonly property int variant: design.style
     readonly property string family: design.group
@@ -198,21 +199,26 @@ Canvas {
                 p.dot(w * .5, h * 2.1, h * 1.5, "#582e27");
                 p.dot(w * (.1 + progress * .8), h * (.84 - .33 * Math.sin(progress * Math.PI)), h * .115, "#ffc362");
             }
-            p.text(weather.city, 9, h * .2, h * .16, ink, "left");
-            p.text(main, 9, h * .56, h * .4, ink, "left");
+            p.text(weather.city, 9, h * .16, Math.min(h*.12,w*.075), ink, "left");
+            p.text(main, 9, h * .52, Math.min(h*.37,w*.23), ink, "left");
             if (i === 5 || i === 10 || i === 13) {
                 p.text(sky, w * .78, h * .53, h * .43);
                 p.text("↑" + temp(now.hi) + "  ↓" + temp(now.lo), 9, h * .86, h * .145, ink, "left");
             }
             if (i === 6 || i === 8 || i === 9) {
                 const arr = i === 9 ? [["Rise", now.sunrise], ["Set", now.sunset], ["Rain", now.precipProb + "%"]] : [["Feels", temp(now.feels)], ["Humidity", humid], ["Wind", wind]];
-                arr.forEach((v, j) => {
-                    const x = w * (.4 + j * (i === 8 ? .16 : .225));
-                    p.text(v[0], x, h * .32, h * .14);
-                    p.text(v[1], x, h * .63, h * .16);
+                const left=w*.42, right=w*.96, cell=(right-left)/3;
+                const narrow=w<h*1.55;
+                if(narrow){
+                    arr.forEach((v,j)=>{
+                        p.text(v[0],w*.52,h*(.43+j*.17),Math.min(h*.075,w*.09),ink,"left");
+                        p.text(v[1],w*.95,h*(.43+j*.17),Math.min(h*.08,w*.105),ink,"right");
+                    });
+                }else arr.forEach((v,j)=>{
+                    const x=left+cell*(j+.5);
+                    p.text(v[0],x,h*.40,Math.min(h*.105,cell*.22));
+                    p.text(v[1],x,h*.64,Math.min(h*.14,cell*.30));
                 });
-                if (i === 8)
-                    p.dot(w * .9, h * .5, h * .39, "#ffae43");
             }
             if (i === 7)
                 weather.hourly.slice(0, 3).forEach((d, j) => {
@@ -221,9 +227,11 @@ Canvas {
                 });
         }
     }
+    antialiasing: true
     onPaint: {
         const c = getContext("2d"), i = variant, w = width, h = height;
         c.reset();
+        if(nativeFace)return;
         const p = Faces.pen(c, w, h, String(ink));
         if (family === "Clock")
             Faces.clock(c, w, h, i, date, options, String(ink));

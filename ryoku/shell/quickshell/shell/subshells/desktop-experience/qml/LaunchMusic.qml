@@ -1,0 +1,97 @@
+pragma ComponentBehavior: Bound
+import QtQuick
+import Quickshell.Widgets
+import shell.services
+
+Item {
+    id:root
+    required property var module
+    readonly property bool sample:module.sampleData
+    readonly property bool landscape:width>height*1.5
+    readonly property bool cover:[4,5].includes(module.variant)
+    readonly property bool vinyl:module.variant>=7
+    readonly property bool albumOnly:module.variant===6
+    readonly property string art:sample?Qt.resolvedUrl("preview-cover.svg"):Music.coverFor(Media.player)
+    readonly property real pad:Math.max(6,Math.min(width,height)*.065)
+    readonly property real elapsed:sample?52:Music.elapsed
+    readonly property real total:sample?133:Music.length
+    property string subscription:""
+    Component.onCompleted:if(!module.preview){subscription=module.owner;Music.holdClock(subscription,true)}
+    Component.onDestruction:if(subscription)Music.holdClock(subscription,false)
+    ClippingRectangle {
+        id:coverLayer
+        anchors.fill:parent;radius:module.radius;color:"#151519"
+        visible:root.cover||root.albumOnly
+        Image {anchors.fill:parent;source:root.art;asynchronous:true;fillMode:Image.PreserveAspectCrop}
+        Rectangle {
+            anchors.fill:parent;visible:root.cover
+            gradient:Gradient{GradientStop{position:0;color:"#38000000"}GradientStop{position:.40;color:"#10000000"}GradientStop{position:1;color:"#d9000000"}}
+        }
+        TapHandler{enabled:!root.module.preview;onTapped:root.module.openMusic()}
+    }
+    ClippingRectangle {
+        id:artwork
+        visible:!root.cover&&!root.albumOnly
+        x:root.landscape?root.pad:(parent.width-width)/2
+        y:root.landscape?(parent.height-height)/2:root.pad
+        width:Math.max(1,root.landscape?Math.min(parent.height-root.pad*2,parent.width*.39):Math.min(parent.width-root.pad*2,parent.height*.49))
+        height:width;radius:root.vinyl?width/2:Math.min(12,width*.13);color:"#302a2b"
+        Image {anchors.fill:parent;source:root.art;asynchronous:true;fillMode:Image.PreserveAspectCrop;visible:!root.vinyl}
+        VinylRecord {
+            anchors.fill:parent;visible:root.vinyl
+            artwork:root.module.variant>=10&&root.module.options.path?.startsWith("/")?"file://"+root.module.options.path:root.art
+            sampleData:root.sample;patterned:[8,9,11,12].includes(root.module.variant);spinning:!root.module.preview
+        }
+        Symbol {anchors.centerIn:parent;visible:!root.art&&!root.vinyl;text:"music_note";font.pixelSize:parent.width*.30}
+        TapHandler{enabled:!root.module.preview;onTapped:root.module.openMusic()}
+    }
+    Item {
+        id:info
+        visible:!root.albumOnly
+        x:root.cover||!root.landscape?root.pad:artwork.x+artwork.width+root.pad
+        width:Math.max(1,parent.width-x-root.pad)
+        y:root.cover?parent.height*.48:root.landscape?root.pad:artwork.y+artwork.height+root.pad*.6
+        height:Math.max(1,parent.height-y-root.pad)
+        Column {
+            anchors.fill:parent
+            spacing:Math.max(2,Math.min(6,parent.height*.045))
+            LabelText {
+                width:parent.width;height:parent.height*.22
+                text:root.sample?"Midnight Drive":Music.title||"Music"
+                font.pixelSize:Math.max(10,Math.min(width*.115,height*.85,22))
+                font.weight:Font.DemiBold
+            }
+            LabelText {
+                width:parent.width;height:parent.height*.15
+                text:root.sample?"Example artist":Music.artist||"No active player"
+                font.pixelSize:Math.max(8,Math.min(14,height*.88));color:"#d5ffffff"
+            }
+            Row {
+                width:parent.width;height:Math.max(10,parent.height*.12)
+                LabelText {width:parent.width/2;height:parent.height;text:Music.stamp(root.elapsed);font.pixelSize:Math.min(12,height*.9)}
+                LabelText {width:parent.width/2;height:parent.height;text:Music.stamp(root.total);font.pixelSize:Math.min(12,height*.9);horizontalAlignment:Text.AlignRight}
+            }
+            Rectangle {
+                width:parent.width;height:3;radius:2;color:"#60ffffff"
+                Rectangle{height:3;radius:2;color:"white";width:parent.width*Math.max(0,Math.min(1,root.elapsed/Math.max(1,root.total)))}
+                MouseArea{anchors.fill:parent;anchors.margins:-4;enabled:!root.module.preview&&!!Media.player?.canSeek;onClicked:e=>Music.seek(Music.length*Math.max(0,Math.min(1,(e.x-4)/parent.width)))}
+            }
+            Row {
+                anchors.horizontalCenter:parent.horizontalCenter
+                spacing:Math.max(2,Math.min(9,parent.width*.035))
+                Repeater {
+                    model:["skip_previous",root.sample||Media.playing?"pause":"play_arrow","skip_next","fullscreen"]
+                    delegate:PlaybackButton {
+                        required property int index;required property string modelData
+                        glyph:modelData
+                        sample:root.sample
+                        width:Math.max(15,Math.min(32,info.width*.20,info.height*.25));height:width
+                        enabled:!root.module.preview&&(index===3||!!Media.player&&[Media.player?.canGoPrevious,Media.player?.canControl,Media.player?.canGoNext][index])
+                        opacity:root.sample?1:enabled?1:.45
+                        onClicked:if(index===0)Media.player.previous();else if(index===1)Media.toggle();else if(index===2)Media.player.next();else root.module.openMusic()
+                    }
+                }
+            }
+        }
+    }
+}

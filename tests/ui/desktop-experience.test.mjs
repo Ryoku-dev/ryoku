@@ -330,3 +330,16 @@ test("launchpad catalogue shares all enabled dock designs and supports independe
     l.cards[b].options={fahrenheit:9}
     assert.equal(c.valid(data,lib),false)
 })
+
+test("launchpad groups preserve every available variant and preferred previews", () => {
+    const designs = catalog.launchDesigns()
+    const groups = catalog.launchGroups(designs)
+    assert.deepEqual(Array.from(groups.slice(0,3),g=>g.name),["Music","Weather","Clock"])
+    assert.equal(groups[0].variants[0].key,"Music:5")
+    assert.equal(groups[1].variants[0].key,"Weather:5")
+    const keys = Array.from(groups).flatMap(g=>Array.from(g.variants,d=>d.key))
+    assert.equal(keys.length,96)
+    assert.equal(new Set(keys).size,96)
+    assert.deepEqual(keys.sort(),Array.from(designs,d=>d.key).sort())
+    assert.equal(catalog.launchGroups(designs.filter(d=>d.name==="Detailed"))[0].variants[0].key,"Weather:6")
+})

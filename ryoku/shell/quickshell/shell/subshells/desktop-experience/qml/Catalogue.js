@@ -32,6 +32,17 @@ function launchDesigns() {
         .sort((a,b)=>order.indexOf(a.group)-order.indexOf(b.group))
         .concat(["Photo","Photo Shape","Affirmation","Notes","Clipboard","Battery","Shortcuts"].map(name=>({key:name,name,group:"Launchpad extras",legacy:true,span:1})))
 }
+function launchGroups(designs) {
+    const groups = ["Music","Weather","Clock","Calendar","System","Launchpad extras","GIF","Animations","Mindfulness","Tool Bar","Wallpaper"]
+    const preferred = {Music:"Music:5",Weather:"Weather:5",Clock:"Clock:4",Calendar:"Calendar:0",System:"System:1"}
+    return groups.reduce((result,group)=>{
+        const list=designs.filter(d=>d.group===group)
+        if(!list.length)return result
+        if(group==="Launchpad extras")return result.concat(list.map(d=>({name:d.name,group,variants:[d]})))
+        const first=list.find(d=>d.key===preferred[group])||list[0]
+        return result.concat([{name:group,group,variants:[first].concat(list.filter(d=>d!==first))}])
+    },[])
+}
 function launchName(l,token,L) {return descriptor(l.cards?.[token]?.design)?.name || L.baseKind(token)}
 function validOptions(options) {
     if(!options||typeof options!=="object"||Array.isArray(options))return false

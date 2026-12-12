@@ -1,96 +1,111 @@
 pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Effects
+import QtQuick.Controls
 import Quickshell
 import Quickshell.Widgets
 import shell.services
-import "../../../utils/artcolor.js" as ArtColor
 
 Item {
     id:root
     signal close
     required property string owner
-    property int mode:0
+    readonly property int mode:Preferences.get("playerMode")
+    readonly property int material:Preferences.get("vinylMaterial")
+    readonly property bool beats:!!Preferences.get("beatsEnabled")
     readonly property string cover:Music.coverFor(Media.player)
-    readonly property real sleeveSize:Math.max(64,Math.min(width*.47,height*.67,(width-40)/1.74))
+    readonly property real sleeveSize:Math.max(64,Math.min(width*.417,height*.645,(width-40)/1.76))
     readonly property color accent:record.primary
     readonly property color secondary:record.streak
-    Component.onCompleted:Music.hold(owner,true)
-    Component.onDestruction:Music.hold(owner,false)
-    Rectangle {
-        anchors.fill:parent
-        gradient:Gradient{
-            GradientStop{position:0;color:Qt.darker(root.accent,1.30);Behavior on color{ColorAnimation{duration:Preferences.ms(550)}}}
-            GradientStop{position:1;color:Qt.darker(root.secondary,1.42);Behavior on color{ColorAnimation{duration:Preferences.ms(550)}}}
-        }
-    }
-    Image {
-        anchors.fill:parent;source:root.cover;sourceSize:Qt.size(480,480)
-        fillMode:Image.PreserveAspectCrop;asynchronous:true;opacity:root.mode===2?.48:.15
-        layer.enabled:!Perf.blurDisabled&&GraphicsInfo.api!==GraphicsInfo.Software
-        layer.effect:MultiEffect{blurEnabled:true;blurMax:64;blurMultiplier:2;blur:1;autoPaddingEnabled:false}
-    }
-    Rectangle {
-        anchors.fill:parent;anchors.margins:5;radius:18;color:"transparent"
-        visible:root.mode===1
-        border.width:6;border.color:root.secondary
-        layer.enabled:!Perf.blurDisabled&&GraphicsInfo.api!==GraphicsInfo.Software
-        layer.effect:MultiEffect{blurEnabled:true;blurMax:32;blur:.7;autoPaddingEnabled:false}
-    }
+    function syncAudio(){AudioBars.setActive(owner+"-beats",(beats||mode===3)&&visible&&!Perf.visualizerFrozen)}
+    Component.onCompleted:{Music.hold(owner,true);syncAudio()}
+    Component.onDestruction:{Music.hold(owner,false);AudioBars.setActive(owner+"-beats",false)}
+    onBeatsChanged:syncAudio()
+    onModeChanged:syncAudio()
+    onVisibleChanged:syncAudio()
+    Connections {target:Perf;function onVisualizerFrozenChanged(){root.syncAudio()}}
     Item {
-        id:stage
-        anchors.centerIn:parent;anchors.verticalCenterOffset:-root.height*.035
-        width:root.sleeveSize*1.76;height:root.sleeveSize
+        id:backdrop
+        anchors.fill:parent
         Rectangle {
-            x:root.sleeveSize*.70+5;y:8;width:root.sleeveSize;height:width;radius:width/2
-            color:"#20000000"
-            layer.enabled:!Perf.shadowsDisabled&&GraphicsInfo.api!==GraphicsInfo.Software
-            layer.effect:MultiEffect{blurEnabled:true;blurMax:20;blur:.85;autoPaddingEnabled:true}
-        }
-        VinylRecord {
-            id:record
-            x:root.sleeveSize*.69;y:root.sleeveSize*.015
-            width:root.sleeveSize*.97;height:width
-            artwork:root.cover;patterned:root.mode!==2
-        }
-        Rectangle {
-            x:5;y:8;width:root.sleeveSize;height:width;color:"#36000000";radius:3
-            layer.enabled:!Perf.shadowsDisabled&&GraphicsInfo.api!==GraphicsInfo.Software
-            layer.effect:MultiEffect{blurEnabled:true;blurMax:16;blur:.65;autoPaddingEnabled:true}
-        }
-        Rectangle {
-            width:root.sleeveSize;height:width
-            color:Qt.darker(root.accent,1.5)
-            Image {
-                anchors.fill:parent;source:root.cover;asynchronous:true
-                sourceSize:Qt.size(Math.ceil(parent.width*1.5),Math.ceil(parent.width*1.5))
-                fillMode:Image.PreserveAspectCrop
+            anchors.fill:parent
+            gradient:Gradient{
+                orientation:Gradient.Horizontal
+                GradientStop{position:0;color:Qt.darker(root.accent,1.08);Behavior on color{ColorAnimation{duration:Preferences.ms(550)}}}
+                GradientStop{position:1;color:Qt.darker(root.secondary,1.18);Behavior on color{ColorAnimation{duration:Preferences.ms(550)}}}
             }
-            LabelText {anchors.centerIn:parent;visible:!root.cover;text:"♫";font.pixelSize:parent.width*.18}
-            Rectangle {anchors.fill:parent;color:"transparent";border.width:1;border.color:"#30ffffff"}
         }
-        Tonearm {
-            x:root.sleeveSize*1.56;y:root.sleeveSize*.012
-            width:root.sleeveSize*.29;height:root.sleeveSize*.83
-            playing:Media.playing;progress:Music.elapsed/Math.max(1,Music.length)
+        Image {
+            anchors.fill:parent;source:root.cover;sourceSize:Qt.size(600,600)
+            fillMode:Image.PreserveAspectCrop;asynchronous:true;opacity:root.mode===2?.30:root.mode===3?0:1
+            layer.enabled:root.mode===2&&!Perf.blurDisabled&&GraphicsInfo.api!==GraphicsInfo.Software
+            layer.effect:MultiEffect{blurEnabled:true;blurMax:64;blurMultiplier:2;blur:1;autoPaddingEnabled:false}
+        }
+        Rectangle {anchors.fill:parent;color:"#17000000";visible:root.mode===2}
+        Item {
+            id:stage
+            visible:root.mode===2
+            anchors.centerIn:parent
+            width:root.sleeveSize*1.76;height:root.sleeveSize
+            Rectangle {
+                x:root.sleeveSize*.69+6;y:root.sleeveSize*.02+12;width:root.sleeveSize*.98;height:width;radius:width/2
+                color:"#65000000"
+                layer.enabled:!Perf.shadowsDisabled&&GraphicsInfo.api!==GraphicsInfo.Software
+                layer.effect:MultiEffect{blurEnabled:true;blurMax:40;blur:.95;autoPaddingEnabled:true}
+            }
+            VinylRecord {
+                id:record
+                x:root.sleeveSize*.69;y:root.sleeveSize*.015
+                width:root.sleeveSize*.98;height:width
+                artwork:root.cover;patterned:root.material===2
+                colored:root.material!==0
+            }
+            Rectangle {
+                x:3;y:12;width:root.sleeveSize;height:width;color:"#75000000";radius:3
+                layer.enabled:!Perf.shadowsDisabled&&GraphicsInfo.api!==GraphicsInfo.Software
+                layer.effect:MultiEffect{blurEnabled:true;blurMax:34;blur:.95;autoPaddingEnabled:true}
+            }
+            Rectangle {
+                width:root.sleeveSize;height:width;color:Qt.darker(root.accent,1.5)
+                Image {
+                    anchors.fill:parent;source:root.cover;asynchronous:true
+                    sourceSize:Qt.size(Math.ceil(parent.width*2),Math.ceil(parent.width*2))
+                    fillMode:Image.PreserveAspectCrop
+                }
+                LabelText {anchors.centerIn:parent;visible:!root.cover;text:"♫";font.pixelSize:parent.width*.18}
+            }
+            Tonearm {
+                x:root.sleeveSize*1.58;y:root.sleeveSize*.012
+                width:root.sleeveSize*.28;height:root.sleeveSize*.83
+                playing:Media.playing;present:Media.present
+                progress:Music.elapsed/Math.max(1,Music.length)
+            }
+        }
+        ParticlesView {anchors.fill:parent;visible:root.mode===3}
+        BeatsEdge {
+            anchors.fill:parent
+            primary:root.accent;secondary:root.secondary
+            visible:root.beats&&root.mode!==3&&status!==ShaderEffect.Error&&GraphicsInfo.api!==GraphicsInfo.Software&&!Perf.visualizerFrozen
         }
     }
     MusicTransport {
         anchors.horizontalCenter:parent.horizontalCenter
-        anchors.bottom:parent.bottom;anchors.bottomMargin:Math.max(18,parent.height*.036)
-        width:Math.min(parent.width-24,550);height:48
+        anchors.bottom:parent.bottom;anchors.bottomMargin:Math.max(18,parent.height*.027)
+        width:Math.min(parent.width-24,Math.max(420,parent.width*.335));height:Math.max(38,Math.min(54,parent.height*.049))
+        sample:backdrop
         artwork:root.cover
-        onChangeMode:root.mode=(root.mode+1)%3
+        beatsEnabled:root.beats
+        material:root.material
+        presentation:root.mode
+        onChooseArtwork:mode=>Preferences.style("playerMode",mode)
+        onChooseMaterial:mode=>Preferences.style("vinylMaterial",mode)
+        onToggleBeats:Preferences.style("beatsEnabled",root.beats?0:1)
         onClose:root.close()
     }
-    Chip {
+    PlaybackButton {
         anchors.right:parent.right;anchors.top:parent.top;anchors.margins:18
-        width:36;height:36;text:"×";onClicked:root.close()
-    }
-    Chip {
-        anchors.left:parent.left;anchors.top:parent.top;anchors.margins:18
-        text:["Vinyl","Glowing Beats","Classic record"][root.mode]
-        onClicked:root.mode=(root.mode+1)%3
+        width:38;height:38;glyph:"close";onClicked:root.close()
+        background:GlassPanel {sample:backdrop;radius:height/2;tint:.25}
     }
     Shortcut {sequence:"Escape";onActivated:root.close()}
 }

@@ -231,13 +231,10 @@ Item {
     Item {
         id: sceneLayer
         anchors.fill: parent
-        layer.enabled: root.glassReady && (toolsMenu.visible || !!root.page)
-        layer.textureSize: Qt.size(Math.max(1,Math.round(width*.75)),Math.max(1,Math.round(height*.75)))
-        layer.mipmap: true
+        layer.enabled: false
     Backdrop {
         id: back
-        layer.enabled: root.glassReady
-        layer.textureSize: Qt.size(Math.max(1, Math.round(width * .67)), Math.max(1, Math.round(height * .67)))
+        layer.enabled: false
         anchors.fill: parent
         blurAmount: root.appearance("wallpaperBlur") / 100
         source: wall.wallpaperUrl
@@ -289,8 +286,8 @@ Item {
                 glassSample: back
                 visible: !root.selecting
                 width: Math.max(135, root.width * 0.18)
-                height: Math.max(25, 31 * root.density)
-                font.pixelSize: Math.max(11, 13 * root.density)
+                height: Math.max(32, 36 * root.density)
+                font.pixelSize: Math.max(13, 14 * root.density)
                 placeholderText: "⌕  Search"
                 onAccepted: root.activate(root.selected)
                 Keys.priority: Keys.BeforeItem
