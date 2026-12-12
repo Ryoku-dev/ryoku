@@ -132,9 +132,10 @@ authorize a public launch or live billing
 
 ## Independent applications
 
-[Ryoni](https://github.com/Ryoku-dev/ryoni) and its Oni system are managed
-by the standalone application, not Ryoku Settings. Install it separately
-and use its own settings and release instructions.
+On Arch and CachyOS, open **Installed apps → Ryoku apps** to install,
+update or remove [Ryoni](https://github.com/Ryoku-dev/ryoni). The launcher
+entry opens Ryoni, where you manage bots, providers and permissions.
+**Super+K → Bots** shares its conversations, drafts and tasks.
 
 ## How it opens
 

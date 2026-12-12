@@ -1,6 +1,9 @@
 # Changelog: ryoku/apps/
 
 ## Unreleased
+- **Ryoni is available from Installed apps.** On Arch and CachyOS, open
+  Ryoku apps to install, update or remove the standalone assistant. Ryoni
+  appears in the launcher after installation.
 - **RyoMarket is now Ryostore, and its settings come with you.** The app,
   its helpers and its launcher are named ryostore-app; what an older build saved
   (settings, portable apps and their menu entries) moves over the first time it

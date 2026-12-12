@@ -190,8 +190,9 @@ truth for the live desktop.
   The CLI refreshes the live copy at `~/.local/share/ryoku/vault/`, makes
   that map available to installed agent tools, and keeps user-owned memory
   and journal files outside generated fences. See `docs/vault.md`.
-  [Ryoni and Oni](https://github.com/Ryoku-dev/ryoni) live in their own
-  repository and are not built or shipped from this desktop tree.
+  [Ryoni](https://github.com/Ryoku-dev/ryoni) ships from its own repository.
+  The app catalogue in `cli/` manages its optional package and Kit in `shell/`
+  connects to its local engine.
 - `hub/` Ryoku Settings, the settings app (`Super + ,`): `backend/`
   (`ryoku-hub`, the Go program the pages call for anything outside the shell
   daemon: it saves the window manager's neutral store

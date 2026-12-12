@@ -64,6 +64,7 @@ FocusScope {
     readonly property var sectionView: root.views[root.section] || null
     readonly property var view: root.all ? allSlot.view : root.sectionView
     readonly property bool quiet: root.view !== null && root.view.ownsText === true
+    readonly property Component sectionHeader: root.view?.headerComponent ?? null
     readonly property var stripPages: !root.all && root.sectionView && root.sectionView.pages ? root.sectionView.pages : []
     readonly property var primaryAction: root.view && root.view.primaryAction ? root.view.primaryAction : null
     readonly property var secondaryAction: root.view && root.view.secondaryAction ? root.view.secondaryAction : null
@@ -520,7 +521,8 @@ FocusScope {
             y: 1
             width: parent.width - 2
             height: Math.round(56 * root.s) - 1
-            enabled: !root.quiet
+            visible: root.sectionHeader === null
+            enabled: visible && !root.quiet
             s: root.s
             token: root.all ? I18n.tr("All of Kit") : ""
             placeholder: root.view ? String(root.view.placeholder || "") : ""
@@ -533,6 +535,19 @@ FocusScope {
                 else
                     root.sectionText = field.text;
             }
+        }
+        Shape {
+            anchors.fill: field
+            visible: Look.fluent && root.sectionHeader !== null
+            s: root.s
+            cutSize: Look.cutFrame
+            cutBottomLeft: 0
+            cutBottomRight: 0
+            fill: Look.fieldBand
+        }
+        Loader {
+            anchors.fill: field
+            sourceComponent: root.sectionHeader
         }
         Component {
             id: allDoor
@@ -563,7 +578,7 @@ FocusScope {
             width: parent.width - 2
             height: 1
             color: Look.rule
-            visible: !Look.fluent
+            visible: !Look.fluent || root.sectionHeader !== null
             z: 3
         }
 

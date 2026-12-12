@@ -498,9 +498,9 @@ transactions over the same names. Best-effort: a box with no mirror or no
 network reports what did not land and the update moves on. `ryoku verify`
 answers the same diff read-only, so two machines can be compared line by line.
 
-[Ryoni](https://github.com/Ryoku-dev/ryoni) and its Oni system have independent
-releases and lifecycle commands. `ryoku update` does not install, update or
-configure them; follow the standalone application's release instructions.
+[Ryoni](https://github.com/Ryoku-dev/ryoni) is an optional app with its own
+releases. On Arch and CachyOS, **Installed apps → Ryoku apps** manages the
+package. Upgrading the desktop leaves installation of the assistant up to you.
 
 ## More than one compositor
 

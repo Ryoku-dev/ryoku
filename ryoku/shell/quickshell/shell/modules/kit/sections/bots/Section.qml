@@ -2,7 +2,6 @@ pragma ComponentBehavior: Bound
 
 import QtQuick
 import QtQuick.Layouts
-import QtQuick.Controls as Controls
 import Lithic
 import Ryoku.Ui.Singletons
 
@@ -16,275 +15,282 @@ Item {
     property real maximumHeight: height
     property var memory: null
     property var source: null
-    property string pageId: "controller"
-    property bool editingContext: false
+    property string pageId: ""
     property bool showDetail: false
-    property int viewIndex: 0
+    property bool chatting: false
     property real now: Date.now()
-    readonly property real lithicScale: s
-    readonly property bool narrow: width < 660 * s
-    readonly property bool inspectorVisible: width >= 1080 * s
-    readonly property var context: {
-        if (!source || source.contexts.count === 0) return null;
-        const revision = source.revision;
-        return source.contexts.get(source.selectedIndex);
-    }
-    readonly property string tasksJson: context ? context.tasksJson : "[]"
-    readonly property var tasks: {
-        const proposed = tasksJson;
-        return source ? source.tasksFor(source.selectedIndex) : [];
-    }
-    readonly property var views: [I18n.tr("Overview"), I18n.tr("Tasks"), I18n.tr("Schedule"), I18n.tr("Chat")]
-    readonly property string title: I18n.tr("Bots")
-    readonly property string placeholder: I18n.tr("Bots · session drafts")
-    readonly property bool ownsText: true
-    readonly property string status: I18n.tr("Demo only · no execution or saves outside this Kit session")
+    property Item overviewAction: null
 
-    function selectContext(index) {
-        if (!source || index < 0 || index >= source.contexts.count) return;
-        editingContext = false;
-        source.selectedIndex = index;
-        pageId = source.contexts.get(index).contextId;
-        showDetail = true;
-        chat.loadDraft();
-        workspaceScroll.contentY = 0;
+    readonly property real lithicScale: s
+    readonly property bool narrow: width < 650 * s
+    readonly property bool fleetVisible: !narrow || !showDetail || !bot
+    readonly property bool botVisible: !!bot && (!narrow || showDetail)
+    readonly property var bot: source?.selected ?? null
+    readonly property string title: I18n.tr("Bots")
+    readonly property bool ownsText: true
+    readonly property string status: source?.failure || (source?.connected || source?.missing ? "" : I18n.tr("Connecting to Ryoni…"))
+    readonly property Component headerComponent: Component {
+        RowLayout {
+            readonly property real lithicScale: root.s
+
+            spacing: LithicTokens.space.s2 * root.s
+
+            IconPlaque {
+                visible: root.narrow && root.botVisible
+                Layout.leftMargin: LithicTokens.space.s4 * root.s
+                small: true
+                kind: "quiet"
+                glyph: "arrow_back"
+                accessibleName: I18n.tr("Back to fleet")
+                onClicked: root.openFleet()
+            }
+
+            Glyph {
+                Layout.leftMargin: root.narrow && root.botVisible ? 0 : LithicTokens.space.s4 * root.s
+                name: root.botVisible ? root.bot.glyph : "smart_toy"
+                ink: Lithic.fg2
+            }
+
+            Label {
+                Layout.fillWidth: true
+                Layout.minimumWidth: 0
+                Layout.rightMargin: root.botVisible ? 0 : LithicTokens.space.s4 * root.s
+                text: root.botVisible ? root.bot.name : root.title
+                typeRole: "section"
+                elide: Text.ElideRight
+            }
+
+            Plaque {
+                id: overview
+                visible: root.botVisible
+                small: true
+                text: I18n.tr("Overview")
+                kind: root.chatting ? "quiet" : "tonal"
+                Accessible.checkable: true
+                Accessible.checked: !root.chatting
+                onClicked: root.chatting = false
+                Component.onCompleted: root.overviewAction = overview
+            }
+
+            Plaque {
+                visible: !!root.bot
+                Layout.rightMargin: root.narrow && root.botVisible ? 0 : LithicTokens.space.s4 * root.s
+                small: true
+                text: I18n.tr("Chat")
+                glyph: "chat_bubble"
+                kind: root.chatting && root.botVisible ? "on" : "gold"
+                Accessible.checkable: true
+                Accessible.checked: root.chatting && root.botVisible
+                onClicked: {
+                    if (!root.botVisible)
+                        root.selectBot(root.source.selectedIndex);
+                    root.chatting = true;
+                    Qt.callLater(root.takeFocus);
+                }
+            }
+
+            IconPlaque {
+                visible: root.narrow && root.botVisible && (root.source?.connected ?? false)
+                Layout.rightMargin: LithicTokens.space.s4 * root.s
+                kind: "quiet"
+                small: true
+                glyph: "open_in_new"
+                accessibleName: I18n.tr("Open bot in Ryoni")
+                onClicked: root.openWorkspace()
+            }
+        }
     }
-    function beginEditor(create) {
+
+    signal closeRequested()
+
+
+    function openWorkspace() {
+        if (source?.connected)
+            Spawn.run(bot ? ["ryoku-ryoni", bot.contextId, bot.threadId] : ["ryoku-ryoni"]);
+        else
+            Spawn.run(["ryoku-shell", "hub", "open", "installed-apps"]);
+        closeRequested();
+    }
+
+    function selectBot(index) {
+        if (!source || index < 0 || index >= source.contexts.count)
+            return;
+        const id = source.contexts.get(index).contextId;
+        if (pageId === id)
+            showBot(index);
+        else
+            pageId = id;
+    }
+
+    function showBot(index) {
+        source.select(source.contexts.get(index).contextId);
         showDetail = true;
-        editor.begin(create);
-        editingContext = true;
+        now = Date.now();
+        scroll.contentY = 0;
         Qt.callLater(root.takeFocus);
     }
-    function reveal(item) {
-        const y = item.mapToItem(workspaceContent, 0, 0).y;
-        const maxY = Math.max(0, workspaceScroll.contentHeight - workspaceScroll.height);
-        if (y < workspaceScroll.contentY)
-            workspaceScroll.contentY = Math.max(0, y);
-        else if (y + item.height > workspaceScroll.contentY + workspaceScroll.height)
-            workspaceScroll.contentY = Math.min(maxY, y + item.height - workspaceScroll.height);
-    }
-    function takeFocus() {
-        if (!active) return;
-        if (editingContext) editor.takeFocus();
-        else if (narrow && !showDetail) fleet.takeFocus();
-        else if (viewIndex === 3) chat.takeFocus();
-        else if (tabs.visible) tabs.forceActiveFocus();
-        else viewPicker.forceActiveFocus();
-    }
-    function handleEscape() {
-        if (viewPicker.opened) {
-            viewPicker.close();
-            return true;
-        }
-        if (editingContext) {
-            editingContext = false;
-            Qt.callLater(root.takeFocus);
-            return true;
-        }
-        if (narrow && showDetail) {
-            showDetail = false;
-            Qt.callLater(root.takeFocus);
-            return true;
-        }
-        return false;
-    }
-    onActiveChanged: if (active) now = Date.now()
-    onPageIdChanged: {
-        if (!source || source.contexts.count === 0) return;
+
+    function openPage() {
+        if (!source || !pageId || source.contexts.count === 0)
+            return;
         const index = source.indexOf(pageId);
-        if (source.contexts.get(index).contextId !== pageId) return;
-        source.selectedIndex = index;
-        showDetail = true;
-        chat.loadDraft();
+        if (source.contexts.get(index).contextId === pageId)
+            showBot(index);
     }
-    onViewIndexChanged: {
-        workspaceScroll.contentY = 0;
+
+    function openFleet() {
+        showDetail = false;
         Qt.callLater(root.takeFocus);
     }
-    onSourceChanged: Qt.callLater(function() {
-        if (root.source) {
-            root.pageId = root.source.contexts.get(root.source.selectedIndex).contextId;
-            chat.loadDraft();
+
+    function takeFocus() {
+        if (!active)
+            return;
+        if (!botVisible)
+            fleet.takeFocus();
+        else if (chatting)
+            chat.takeFocus();
+        else
+            overviewAction?.forceActiveFocus();
+    }
+
+    function handleEscape() {
+        if (!narrow || !showDetail || !bot)
+            return false;
+        showDetail = false;
+        return true;
+    }
+
+    onActiveChanged: if (active) now = Date.now()
+    onPageIdChanged: openPage()
+    onSourceChanged: Qt.callLater(root.openPage)
+    Connections {
+        target: root.source
+        function onConnectedChanged() {
+            if (root.source.connected)
+                root.openPage();
         }
-    })
+    }
+    onChattingChanged: {
+        scroll.contentY = 0;
+        now = Date.now();
+        if (chatting)
+            Qt.callLater(root.takeFocus);
+    }
 
     Timer {
         interval: 1000
         repeat: true
-        running: root.active && root.visible
+        running: root.active && root.visible && (root.fleetVisible || !root.chatting)
         onTriggered: root.now = Date.now()
     }
 
-    ColumnLayout {
+    RowLayout {
         anchors.fill: parent
-        anchors.margins: LithicTokens.space.s4 * root.s
+        anchors.topMargin: LithicTokens.space.s3 * root.s
+        anchors.bottomMargin: LithicTokens.space.s3 * root.s
+        anchors.leftMargin: LithicTokens.space.s4 * root.s
+        anchors.rightMargin: LithicTokens.space.s4 * root.s
         spacing: LithicTokens.space.s4 * root.s
 
-        RowLayout {
-            Layout.fillWidth: true
-            spacing: LithicTokens.space.s3 * root.s
-            Glyph { name: "science"; ink: Lithic.fg2 }
-            ColumnLayout {
-                Layout.fillWidth: true
-                spacing: LithicTokens.space.s1 * root.s
-                Label { Layout.fillWidth: true; text: I18n.tr("DEMO workspace"); typeRole: "row"; wrapMode: Text.Wrap }
-                Label {
-                    Layout.fillWidth: true
-                    text: I18n.tr("Nothing executes. Edits and drafts last only until Kit exits.")
-                    typeRole: "caption"
-                    ink: Lithic.fg2
-                    wrapMode: Text.Wrap
-                }
-            }
+        FleetPane {
+            id: fleet
+            visible: root.fleetVisible
+            s: root.s
+            source: root.source
+            now: root.now
+            workspaceAvailable: (root.source?.connected ?? false)
+            Layout.fillHeight: true
+            Layout.fillWidth: root.narrow || !root.bot
+            Layout.preferredWidth: root.narrow || !root.bot ? -1 : 212 * root.s
+            Layout.minimumWidth: 0
+            Layout.maximumWidth: root.narrow || !root.bot ? Number.POSITIVE_INFINITY : 212 * root.s
+            onSelected: index => root.selectBot(index)
+            onWorkspaceRequested: root.openWorkspace()
         }
 
-        RowLayout {
+        Rectangle {
+            visible: !root.narrow && !!root.bot
+            Layout.fillHeight: true
+            Layout.preferredWidth: LithicTokens.size.hairline
+            color: Lithic.planes().paneStroke
+        }
+
+        Item {
+            visible: root.botVisible
             Layout.fillWidth: true
             Layout.fillHeight: true
-            Layout.minimumHeight: 0
-            spacing: LithicTokens.space.s4 * root.s
-
-            FleetPane {
-                id: fleet
-                s: root.s
-                source: root.source
-                now: root.now
-                visible: !root.narrow || !root.showDetail
-                Layout.fillHeight: true
-                Layout.fillWidth: root.narrow
-                Layout.preferredWidth: 192 * root.s
-                Layout.minimumWidth: root.narrow ? 0 : 168 * root.s
-                onSelected: index => {
-                    root.selectContext(index);
-                    Qt.callLater(root.takeFocus);
-                }
-                onCreateRequested: root.beginEditor(true)
-            }
+            Layout.minimumWidth: 0
 
             Flickable {
-                id: workspaceScroll
-                visible: !root.narrow || root.showDetail
-                Layout.fillWidth: true
-                Layout.fillHeight: true
-                Layout.minimumWidth: 0
+                id: scroll
+                anchors.fill: parent
+                visible: !root.chatting
                 contentWidth: width
-                contentHeight: workspaceContent.implicitHeight
+                contentHeight: content.implicitHeight
                 boundsBehavior: Flickable.StopAtBounds
                 clip: true
-                Controls.ScrollBar.vertical: Controls.ScrollBar {}
 
                 ColumnLayout {
-                    id: workspaceContent
-                    width: workspaceScroll.width
-                    spacing: LithicTokens.space.s4 * root.s
+                    id: content
+                    width: Math.max(0, scroll.width - LithicTokens.space.s2 * root.s)
+                    spacing: LithicTokens.space.s3 * root.s
+
+                    Label {
+                        visible: text.length > 0
+                        Layout.fillWidth: true
+                        text: root.bot?.purpose ?? ""
+                        inkRole: "fg2"
+                        wrapMode: Text.Wrap
+                    }
+
+                    SettingRow {
+                        visible: !!root.bot?.nextCheckAt
+                        Layout.fillWidth: true
+                        title: root.bot?.routineTask?.title ?? I18n.tr("Next routine")
+                        detail: root.bot?.nextCheckAt ? Qt.formatDateTime(new Date(root.bot.nextCheckAt), "ddd, MMM d · h:mm AP") : ""
+                    }
 
                     Plaque {
-                        visible: root.narrow
+                        visible: root.bot?.storage ?? false
+                        enabled: (root.source?.connected ?? false) && !(root.bot?.busy ?? false)
+                        text: I18n.tr("Review Downloads")
+                        glyph: "storage"
                         small: true
-                        kind: "quiet"
-                        glyph: "arrow_back"
-                        text: I18n.tr("Fleet")
                         onClicked: {
-                            root.editingContext = false;
-                            root.showDetail = false;
-                            Qt.callLater(root.takeFocus);
+                            root.chatting = true;
+                            root.source.send(I18n.tr("Review Downloads and tell me what’s taking up space."));
                         }
                     }
-                    BotEditor {
-                        id: editor
-                        visible: root.editingContext
+
+                    TaskList {
+                        visible: !!root.bot
                         Layout.fillWidth: true
-                        s: root.s
-                        source: root.source
-                        onFinished: contextId => {
-                            root.editingContext = false;
-                            root.selectContext(root.source.indexOf(contextId));
-                            Qt.callLater(root.takeFocus);
-                        }
-                        onCanceled: {
-                            root.editingContext = false;
-                            Qt.callLater(root.takeFocus);
-                        }
-                        onRevealRequested: item => Qt.callLater(root.reveal, item)
+                        tasks: root.bot?.tasks ?? []
                     }
-                    BotIdentity {
-                        visible: !root.editingContext
-                        Layout.fillWidth: true
-                        s: root.s
-                        context: root.context
-                        onEditRequested: root.beginEditor(false)
-                    }
-                    Segmented {
-                        id: tabs
-                        visible: !root.editingContext && workspaceScroll.width >= 440 * root.s
-                        Layout.fillWidth: true
-                        model: root.views
-                        currentIndex: root.viewIndex
-                        accessibleName: I18n.tr("Bot workspace view")
-                        onActivated: index => root.viewIndex = index
-                    }
-                    Picker {
-                        id: viewPicker
-                        visible: !root.editingContext && !tabs.visible
-                        Layout.fillWidth: true
-                        options: root.views
-                        currentIndex: root.viewIndex
-                        Accessible.name: I18n.tr("Bot workspace view")
-                        onActivated: index => root.viewIndex = index
-                    }
-                    ColumnLayout {
-                        visible: !root.editingContext && root.viewIndex === 0
-                        Layout.fillWidth: true
-                        spacing: LithicTokens.space.s4 * root.s
-                        SchedulePreview { Layout.fillWidth: true; s: root.s; source: root.source; context: root.context; now: root.now }
-                        Plaque { small: true; kind: "quiet"; text: I18n.tr("Adjust schedule"); glyph: "tune"; onClicked: root.viewIndex = 2 }
-                        TaskPreview { Layout.fillWidth: true; s: root.s; tasks: root.tasks; limit: 2 }
-                        Plaque { visible: root.tasks.length > 2; small: true; kind: "quiet"; text: I18n.tr("All proposed tasks"); onClicked: root.viewIndex = 1 }
-                    }
-                    ColumnLayout {
-                        visible: !root.editingContext && root.viewIndex === 1
-                        Layout.fillWidth: true
-                        spacing: LithicTokens.space.s3 * root.s
-                        TaskPreview { Layout.fillWidth: true; s: root.s; tasks: root.tasks }
-                        Plaque { small: true; kind: "quiet"; text: I18n.tr("Run unavailable"); glyph: "play_arrow"; enabled: false; accessibleName: I18n.tr("Run unavailable: demo proposed tasks cannot execute") }
-                    }
-                    SchedulePreview {
-                        visible: !root.editingContext && root.viewIndex === 2
-                        Layout.fillWidth: true
-                        s: root.s
-                        source: root.source
-                        context: root.context
-                        now: root.now
-                        editable: true
-                    }
-                    ChatDraft {
-                        id: chat
-                        visible: !root.editingContext && root.viewIndex === 3
-                        Layout.fillWidth: true
-                        s: root.s
-                        source: root.source
-                        contextId: root.context ? root.context.contextId : ""
-                        onRevealRequested: item => Qt.callLater(root.reveal, item)
-                    }
-                    EngineBoundary {
-                        visible: !root.inspectorVisible && !root.editingContext
-                        Layout.fillWidth: true
-                        s: root.s
-                    }
-                    Item { Layout.fillWidth: true; Layout.preferredHeight: LithicTokens.space.s2 * root.s }
                 }
             }
-            Flickable {
-                id: inspector
-                visible: root.inspectorVisible
-                Layout.preferredWidth: 224 * root.s
-                Layout.fillHeight: true
-                contentWidth: width
-                contentHeight: boundary.implicitHeight
-                boundsBehavior: Flickable.StopAtBounds
-                clip: true
-                Controls.ScrollBar.vertical: Controls.ScrollBar {}
-                EngineBoundary { id: boundary; width: inspector.width; s: root.s }
+
+            ScrollRail {
+                visible: scroll.visible && overflowing
+                anchors.top: scroll.top
+                anchors.bottom: scroll.bottom
+                anchors.right: scroll.right
+                width: implicitWidth
+                flickable: scroll
+            }
+
+            ChatPane {
+                id: chat
+                anchors.fill: parent
+                visible: root.chatting && root.botVisible
+                bot: root.bot
+                attachments: (root.bot?.files ?? []).map(file => root.source.fileUrl(file))
+                ready: root.source?.connected ?? false
+                onDraftEdited: text => root.source.rememberDraft(botId, text)
+                onSubmitted: text => root.source.send(text)
+                onFileAttached: (id, url) => root.source.attach(id, url)
+                onFileRemoved: (id, url) => root.source.remove(id, url)
             }
         }
     }

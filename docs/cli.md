@@ -730,11 +730,10 @@ countdown, `starting`, `recording`, `paused`, `stopping`, then `saved` or
 
 ## Independent applications
 
-[Ryoni](https://github.com/Ryoku-dev/ryoni), including its Oni daemon and
-`ryoni` command, is a standalone application with its own installation,
-uninstallation and releases. Ryoku does not bundle it, install it at first
-login, or install or update it automatically through `ryoku update`.
-See the standalone repository for its command reference.
+[Ryoni](https://github.com/Ryoku-dev/ryoni) has its own releases. On Arch and
+CachyOS the Ryoku apps commands above manage its package. For per-user installs,
+use the standalone installer and its uninstall option. Ryoku never installs the
+assistant automatically at first login.
 
 ## Environment and state
 

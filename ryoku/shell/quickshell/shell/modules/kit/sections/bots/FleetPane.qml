@@ -2,128 +2,111 @@ pragma ComponentBehavior: Bound
 
 import QtQuick
 import QtQuick.Layouts
-import QtQuick.Controls as Controls
-import QtQuick.Templates as T
 import Lithic
 import Ryoku.Ui.Singletons
 
-Item {
+ColumnLayout {
     id: root
+
     required property real s
     required property var source
-    property real now: Date.now()
-    readonly property real lithicScale: s
+    required property real now
+    required property bool workspaceAvailable
     signal selected(int index)
-    signal createRequested()
+    signal workspaceRequested()
 
-    function takeFocus() { createButton.forceActiveFocus(); }
+    spacing: LithicTokens.space.s2 * s
 
-    ColumnLayout {
-        anchors.fill: parent
-        spacing: LithicTokens.space.s3 * root.s
-        RowLayout {
+    function takeFocus() {
+        (bots.currentItem || workspace).forceActiveFocus();
+    }
+
+    RowLayout {
+        Layout.fillWidth: true
+        spacing: LithicTokens.space.s2 * root.s
+
+        Label {
             Layout.fillWidth: true
-            Label { text: I18n.tr("Fleet"); typeRole: "section"; Layout.fillWidth: true }
-            Label { text: root.source ? String(root.source.contexts.count) : "0"; typeRole: "detail"; ink: Lithic.fg2 }
+            text: I18n.tr("Fleet")
+            typeRole: "group"
         }
-        Flickable {
-            id: scroll
-            Layout.fillWidth: true
-            Layout.fillHeight: true
-            contentWidth: width
-            contentHeight: fleet.height
-            boundsBehavior: Flickable.StopAtBounds
-            clip: true
-            Controls.ScrollBar.vertical: Controls.ScrollBar {}
-            Column {
-                id: fleet
-                width: scroll.width
-                spacing: LithicTokens.space.s2 * root.s
-                Repeater {
-                    model: root.source ? root.source.contexts : null
-                    delegate: T.AbstractButton {
-                        id: entry
-                        required property int index
-                        required property string name
-                        required property string purpose
-                        required property string glyph
-                        required property bool controller
-                        required property bool demo
-                        required property bool scheduleEnabled
-                        required property double nextCheckAt
-                        readonly property bool selected: root.source && root.source.selectedIndex === index
-                        readonly property string timing: !scheduleEnabled ? I18n.tr("Preview paused")
-                            : nextCheckAt <= root.now ? I18n.tr("Preview due") : I18n.tr("Preview in %1 min").arg(Math.ceil((nextCheckAt - root.now) / 60000))
-                        width: fleet.width
-                        implicitHeight: entryBody.implicitHeight + LithicTokens.space.s3 * 2 * root.s
-                        padding: LithicTokens.space.s3 * root.s
-                        hoverEnabled: true
-                        focusPolicy: Qt.StrongFocus
-                        Accessible.role: Accessible.RadioButton
-                        Accessible.name: name + ", " + (demo ? I18n.tr("Demo") : I18n.tr("Local draft"))
-                        Accessible.description: purpose
-                        Accessible.checked: selected
-                        onClicked: root.selected(index)
-                        function reveal() {
-                            const maxY = Math.max(0, scroll.contentHeight - scroll.height);
-                            if (y < scroll.contentY) scroll.contentY = Math.max(0, y);
-                            else if (y + height > scroll.contentY + scroll.height)
-                                scroll.contentY = Math.min(maxY, y + height - scroll.height);
-                        }
-                        onSelectedChanged: if (selected) Qt.callLater(entry.reveal)
-                        onHeightChanged: if (selected) Qt.callLater(entry.reveal)
-                        onActiveFocusChanged: if (activeFocus) entry.reveal()
-                        background: Item {
-                            FocusRing { anchors.fill: parent; keyboardFocusVisible: entry.visualFocus; cut: LithicTokens.cut.mid }
-                            CutRect {
-                                anchors.fill: parent
-                                cut: LithicTokens.cut.mid
-                                fill: entry.selected ? Lithic.sel : entry.hovered ? Lithic.stone3 : Lithic.planes().side
-                                strokeColor: entry.selected ? Lithic.sel : Lithic.planes().cardStroke
-                                strokeWidth: LithicTokens.size.hairline
-                                ChiselColorBehavior on fill { duration: LithicTokens.motion.hoverIn }
-                            }
-                        }
-                        contentItem: ColumnLayout {
-                            id: entryBody
-                            spacing: LithicTokens.space.s2 * root.s
-                            RowLayout {
-                                Layout.fillWidth: true
-                                Glyph { name: entry.glyph; ink: entry.selected ? Lithic.onSel : Lithic.fg2 }
-                                Label {
-                                    Layout.fillWidth: true
-                                    text: entry.name
-                                    typeRole: "row"
-                                    ink: entry.selected ? Lithic.onSel : Lithic.fg
-                                    wrapMode: Text.Wrap
-                                }
-                            }
-                            Label {
-                                Layout.fillWidth: true
-                                text: entry.demo ? I18n.tr("Demo") : I18n.tr("Local draft")
-                                typeRole: "caption"
-                                ink: entry.selected ? Lithic.onSel : Lithic.fg2
-                            }
-                            Label {
-                                Layout.fillWidth: true
-                                text: entry.controller ? I18n.tr("Fleet planning") : entry.timing
-                                typeRole: "caption"
-                                ink: entry.selected ? Lithic.onSel : Lithic.fg2
-                                wrapMode: Text.Wrap
-                            }
-                        }
-                    }
-                }
-            }
-        }
+
         Plaque {
-            id: createButton
-            Layout.fillWidth: true
+            id: workspace
+            kind: "quiet"
             small: true
-            kind: "tonal"
-            glyph: "add"
-            text: I18n.tr("New bot")
-            onClicked: root.createRequested()
+            glyph: "open_in_new"
+            text: root.workspaceAvailable ? I18n.tr("Open Ryoni") : I18n.tr("Installed apps")
+            onClicked: root.workspaceRequested()
         }
     }
+
+    Label {
+        visible: bots.count === 0 && !root.source?.failure
+        Layout.fillWidth: true
+        inkRole: "fg2"
+        wrapMode: Text.Wrap
+        text: root.workspaceAvailable ? I18n.tr("Create a bot in Ryoni to start chatting.") : I18n.tr("Install Ryoni from Installed apps to chat with your bots.")
+    }
+
+    Item {
+        Layout.fillWidth: true
+        Layout.fillHeight: true
+        Layout.minimumHeight: 0
+        Layout.preferredHeight: bots.contentHeight
+        Layout.maximumHeight: bots.contentHeight
+
+        ListView {
+            id: bots
+            anchors.fill: parent
+            spacing: LithicTokens.space.s1 * root.s
+            clip: true
+            boundsBehavior: Flickable.StopAtBounds
+            model: root.source?.contexts ?? null
+            currentIndex: root.source?.selectedIndex ?? -1
+            keyNavigationEnabled: false
+            highlightFollowsCurrentItem: false
+
+            onCurrentIndexChanged: {
+                if (currentIndex >= 0)
+                    positionViewAtIndex(currentIndex, ListView.Contain);
+            }
+
+            highlight: LiquidMark {
+                key: bots.currentIndex
+                targetX: bots.currentItem?.x ?? 0
+                targetY: bots.currentItem?.y ?? 0
+                targetWidth: bots.currentItem?.width ?? 0
+                targetHeight: bots.currentItem?.height ?? 0
+                fill: Lithic.container
+                z: -1
+            }
+
+            delegate: BotRow {
+                id: row
+                required property int index
+                required property string purpose
+                required property bool scheduleEnabled
+                required property double nextCheckAt
+                readonly property int remaining: Math.max(0, Math.ceil((nextCheckAt - root.now) / 1000))
+                width: bots.width - (bots.contentHeight > bots.height ? LithicTokens.space.s2 * root.s : 0)
+                selected: index === root.source?.selectedIndex
+                description: purpose
+                detail: !scheduleEnabled ? "" : remaining === 0 ? I18n.tr("Due")
+                    : I18n.tr("%1 min").arg(Math.ceil(remaining / 60))
+                onClicked: root.selected(index)
+                onActiveFocusChanged: if (activeFocus) bots.positionViewAtIndex(index, ListView.Contain)
+            }
+        }
+
+        ScrollRail {
+            anchors.top: bots.top
+            anchors.bottom: bots.bottom
+            anchors.right: bots.right
+            width: implicitWidth
+            flickable: bots
+        }
+    }
+
+    Item { Layout.fillHeight: true }
 }

@@ -73,9 +73,9 @@ Ryostore and Ryoku Settings, which call `ryoku-host apps` with one password per
 session; `ryoku apps list` shows which are installed and whether an update is
 waiting (`docs/cli.md`).
 
-[Ryoni](https://github.com/Ryoku-dev/ryoni) and its Oni system are independent
-applications, not part of the preinstalled desktop. Installation and releases
-are separate; neither the installer nor `ryoku update` installs them automatically.
+[Ryoni](https://github.com/Ryoku-dev/ryoni) is optional. Install it from
+**Installed apps → Ryoku apps** on Arch or CachyOS, or use the standalone
+installer. A fresh desktop starts without the assistant.
 
 The desktop package also includes two ready-to-apply rices: **Default** and
 **NOC**. Each carries its own wallpaper, preview, shell look, and Fastfetch
