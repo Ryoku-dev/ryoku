@@ -20,7 +20,7 @@ Plate {
     readonly property real unit: Math.max(0.75, Math.min(width / 170, height / 145))
     readonly property bool compact: height < 125
     readonly property string artwork: Music.coverFor(Media.player)
-    color: styled ? "#d21b1b20" : kind === "Weather" ? "#e91a2943" : kind === "Music" ? "#ed17131f" : kind === "Time" ? "#d9252528" : Qt.rgba(0.055, 0.055, 0.085, Preferences.get("opacity") / 100)
+    color: glass ? Qt.rgba(.04, .04, .08, Preferences.get("opacity") / 175) : styled ? "#d21b1b20" : kind === "Weather" ? "#e91a2943" : kind === "Music" ? "#ed17131f" : kind === "Time" ? "#d9252528" : Qt.rgba(0.055, 0.055, 0.085, Preferences.get("opacity") / 100)
     Component.onCompleted: {
         if (enabled && (kind === "System" || kind === "Storage"))
             Sysinfo.setActive(card.owner + kind, true);

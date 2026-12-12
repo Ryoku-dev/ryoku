@@ -4,6 +4,8 @@ layout(location = 0) out vec4 fragColor;
 layout(std140, binding = 0) uniform buf {
     mat4 qt_Matrix;
     float qt_Opacity;
+    vec2 offsetUV;
+    vec2 scaleUV;
     vec2 dimensions;
     float curvature;
     float strength;
@@ -22,8 +24,8 @@ void main() {
     vec2 normal = sign(pos) * (length(corner) > .001 ? normalize(corner) : axis);
     float rim = exp(min(0.,d) * .11);
     vec2 offset = normal * rim * (10. + 7. * ub.strength);
-    vec2 uv = qt_TexCoord0 - offset / ub.dimensions;
-    vec2 stepUv = vec2(1. + ub.strength * 3.) / ub.dimensions;
+    vec2 uv = ub.offsetUV + (qt_TexCoord0 - offset / ub.dimensions) * ub.scaleUV;
+    vec2 stepUv = ub.scaleUV * vec2(1. + ub.strength * 3.) / ub.dimensions;
     vec3 c = texture(backdrop, uv).rgb * .4;
     c += (texture(backdrop,uv+stepUv).rgb + texture(backdrop,uv-stepUv).rgb
         + texture(backdrop,uv+vec2(stepUv.x,-stepUv.y)).rgb

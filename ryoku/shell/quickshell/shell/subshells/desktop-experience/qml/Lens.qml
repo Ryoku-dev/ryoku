@@ -13,17 +13,11 @@ Item {
         void sample.height;
         return mapToItem(sample, 0, 0);
     }
-    ShaderEffectSource {
-        id: texture
-        visible: false
-        sourceItem: root.sample
-        sourceRect: Qt.rect(root.origin.x, root.origin.y, root.width, root.height)
-        textureSize: Qt.size(Math.max(1, root.width), Math.max(1, root.height))
-        live: true
-    }
     ShaderEffect {
         anchors.fill: parent
-        property var backdrop: texture
+        property var backdrop: root.sample
+        property vector2d offsetUV: Qt.vector2d(root.origin.x / Math.max(1, root.sample.width), root.origin.y / Math.max(1, root.sample.height))
+        property vector2d scaleUV: Qt.vector2d(width / Math.max(1, root.sample.width), height / Math.max(1, root.sample.height))
         property vector2d dimensions: Qt.vector2d(width, height)
         property real curvature: root.curve
         property real strength: Preferences.get("blur") / 100

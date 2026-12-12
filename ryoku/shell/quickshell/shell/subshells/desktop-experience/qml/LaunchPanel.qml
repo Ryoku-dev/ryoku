@@ -209,13 +209,37 @@ Rectangle {
                 Row {
                     spacing: 4
                     Repeater {
-                        model: ["General", "Look", "Apps", "Help"]
-                        delegate: Chip {
+                        model: [["⚙", "General"], ["◒", "Appearance"], ["⊞", "Apps"], ["?", "Help"]]
+                        delegate: Button {
+                            id: tabButton
                             required property int index
-                            required property string modelData
-                            text: modelData
+                            required property var modelData
+                            readonly property bool selected: root.tab === index
+                            text: modelData[1]
                             width: (body.width - 12) / 4
-                            selected: root.tab === index
+                            height: 48
+                            padding: 0
+                            contentItem: Column {
+                                LabelText {
+                                    width: parent.width
+                                    height: 27
+                                    horizontalAlignment: Text.AlignHCenter
+                                    font.pixelSize: 18
+                                    color: tabButton.selected ? "#45a5ff" : "#d1d1d6"
+                                    text: tabButton.modelData[0]
+                                }
+                                LabelText {
+                                    width: parent.width
+                                    horizontalAlignment: Text.AlignHCenter
+                                    font.pixelSize: 10
+                                    text: tabButton.text
+                                }
+                            }
+                            background: Rectangle {
+                                color: tabButton.selected || tabButton.hovered ? "#38383c" : "#29292d"
+                                radius: 8
+                                border.color: tabButton.visualFocus ? "#459fff" : "transparent"
+                            }
                             onClicked: root.tab = index
                         }
                     }
@@ -290,6 +314,60 @@ Rectangle {
                                 root.desk.update({appearance: {}})
                             }
                         }
+                    }
+                    Rectangle {
+                        width: parent.width
+                        height: 88
+                        radius: 12
+                        color: "#2b2b30"
+                        Column {
+                            anchors.fill: parent
+                            anchors.margins: 6
+                            Repeater {
+                                model: [["glass", "Liquid Glass"], ["iconPlate", "Icon backgrounds"]]
+                                delegate: Switch {
+                                    required property var modelData
+                                    width: parent.width
+                                    height: 38
+                                    text: modelData[1]
+                                    id: toggle
+                                    leftPadding: 8
+                                    rightPadding: 54
+                                    contentItem: LabelText {
+                                        text: toggle.text
+                                        font.pixelSize: 13
+                                    }
+                                    indicator: Rectangle {
+                                        width: 39
+                                        height: 23
+                                        radius: 12
+                                        x: toggle.width - width - 7
+                                        y: (toggle.height - height) / 2
+                                        color: toggle.checked ? "#0a84ff" : "#606064"
+                                        border.color: toggle.visualFocus ? "white" : "transparent"
+                                        Rectangle {
+                                            width: 19
+                                            height: 19
+                                            y: 2
+                                            x: 2 + 16 * toggle.visualPosition
+                                            color: "white"
+                                            radius: 10
+                                            Behavior on x {
+                                                NumberAnimation { duration: Preferences.ms(140); easing.type: Easing.OutCubic }
+                                            }
+                                        }
+                                    }
+                                    checked: !!root.desk.appearance(modelData[0])
+                                    enabled: modelData[0] !== "glass" || Preferences.quality === 2 && GraphicsInfo.api !== GraphicsInfo.Software
+                                    onClicked: Preferences.spaceStyle(root.desk.output, modelData[0], checked ? 1 : 0)
+                                }
+                            }
+                        }
+                    }
+                    LabelText {
+                        visible: Preferences.quality !== 2 || GraphicsInfo.api === GraphicsInfo.Software
+                        text: "Glass needs Optics and shader support"
+                        font.pixelSize: 11
                     }
                     Repeater {
                         model: root.sliders

@@ -26,7 +26,9 @@ Item {
         Image {
             id: image
             anchors.fill: parent
-            source: root.wallpaper
+            source: root.visible && !Perf.blurDisabled && GraphicsInfo.api !== GraphicsInfo.Software ? root.wallpaper : ""
+            sourceSize: ["Cover", "Contain", "Fill"].includes(root.fit)
+                ? Qt.size(Math.max(1, Math.ceil(width)), Math.max(1, Math.ceil(height))) : Qt.size(-1,-1)
             asynchronous: true
             fillMode: root.fit === "Fill" ? Image.Stretch : root.fit === "Contain" ? Image.PreserveAspectFit
                 : root.fit === "Center" ? Image.Pad : root.fit === "Tile" ? Image.Tile

@@ -48,6 +48,15 @@ Item {
         }
         Loader {
             anchors.fill: parent
+            active: !!root.plane && root.desk.optical
+            sourceComponent: Lens {
+                sample: root.desk.background
+                curve: width * .23
+                scrollX: (root.plane?.shift ?? 0) + (root.parent?.x ?? 0) + (root.parent?.y ?? 0) + drag.activeTranslation.x + drag.activeTranslation.y
+            }
+        }
+        Loader {
+            anchors.fill: parent
             active: !root.modelData.children
             sourceComponent: Glyph {
                 app: root.modelData
@@ -79,13 +88,14 @@ Item {
         Rectangle {
             anchors.fill: parent
             radius: width * 0.23
+            visible: glyph.status !== Image.Ready || !!root.desk.appearance("iconPlate")
             color: "#30202a40"
             border.width: 0
         }
         Image {
             id: glyph
             anchors.fill: parent
-            anchors.margins: Math.max(1, parent.width * 0.035)
+            anchors.margins: Math.max(1, parent.width * (root.desk.optical ? .105 : .035))
             source: parent.app.icon?.startsWith("/") ? "file://" + parent.app.icon : Icons.path(parent.app.icon || "", true) || Quickshell.iconPath(parent.app.icon || "", true)
             sourceSize: Qt.size(width * 2, height * 2)
             asynchronous: true

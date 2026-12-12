@@ -33,6 +33,8 @@ Item {
             id: still
             anchors.fill: parent
             source: root.source
+            sourceSize: ["Cover", "Contain", "Fill"].includes(root.fit)
+                ? Qt.size(Math.max(1, Math.ceil(width)), Math.max(1, Math.ceil(height))) : Qt.size(-1,-1)
             asynchronous: true
             fillMode: {
                 switch (root.fit) {

@@ -71,7 +71,7 @@ ListView {
         Loader {
             z: 0
             anchors.fill: parent
-            active: Preferences.quality === 2 && card.width > 0 && card.height > 0
+            active: root.desk.optical && card.width > 0 && card.height > 0
             sourceComponent: Lens {
                 sample: root.desk.background
                 curve: card.radius

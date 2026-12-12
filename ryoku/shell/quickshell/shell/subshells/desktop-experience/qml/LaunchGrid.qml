@@ -58,6 +58,7 @@ ListView {
         required property int index
         width: root.width
         height: root.height
+        readonly property real shift: root.contentX + root.desk.revealScale + x + y
         function hit(x, y) {
             return modelData.find(c => x >= c.x * root.cw && x < (c.x + c.w) * root.cw && y >= c.y * root.ch && y < (c.y + c.h) * root.ch)?.app ?? -1;
         }
@@ -111,7 +112,18 @@ ListView {
                     Item {
                         id: wrap
                         readonly property string token: cell.pos.key
+                        Loader {
+                            anchors.fill: panel
+                            active: root.desk.optical
+                            sourceComponent: Lens {
+                                sample: root.desk.background
+                                curve: panel.radius
+                                scrollX: sheet.shift + cell.x + cell.y
+                            }
+                        }
                         WidgetCard {
+                            id: panel
+                            glass: root.desk.optical
                             anchors.fill: parent
                             anchors.margins: Math.min(14, root.desk.gap / 2)
                             kind: L.baseKind(wrap.token)

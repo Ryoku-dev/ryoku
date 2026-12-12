@@ -57,7 +57,7 @@ function dictionary(obj) {
 
 var appearanceLimits = {
     columns:[3,12,8], rows:[2,9,5], labels:[0,1,1], size:[40,104,76],
-    gap:[8,52,20], type:[11,20,14], wallpaperBlur:[0,100,75], glow:[0,1,0]
+    gap:[8,52,20], type:[11,20,14], wallpaperBlur:[0,100,75], glow:[0,1,0], glass:[0,1,0], iconPlate:[0,1,0]
 }
 function validAppearance(style) {
     return dictionary(style) && Object.entries(style).every(([key,value])=>{
