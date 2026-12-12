@@ -1,0 +1,2 @@
+singleton Preferences Preferences.qml
+singleton Chronometer Chronometer.qml

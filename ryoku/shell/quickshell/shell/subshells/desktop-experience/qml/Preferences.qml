@@ -1,0 +1,77 @@
+pragma Singleton
+import QtQuick
+import Quickshell
+import Quickshell.Io
+import shell.services
+import "Layouts.js" as L
+
+Singleton {
+    id: root
+    readonly property string directory: (Quickshell.env("XDG_CONFIG_HOME") || Quickshell.env("HOME") + "/.config") + "/ryoku/"
+    property var data: L.initial()
+    property var previous: null
+    property bool ready: false
+    property string message: ""
+    readonly property var limits: ({
+        size:[40,104,68], gap:[8,52,26], opacity:[45,100,82], curve:[6,40,24],
+        dock:[30,80,48], zoom:[0,65,38], island:[160,420,228], speed:[40,180,100],
+        edge:[0,3,0], align:[0,2,1], quality:[0,2,1], type:[11,20,14], width:[140,360,210],
+        hide:[0,2,1], reduce:[0,1,0], border:[0,3,1], position:[0,2,1], minutes:[1,90,25],
+        inset:[0,48,8], blur:[0,100,55], shadow:[0,1,1]
+    })
+    function get(key) {
+        const limit = limits[key], v = data.style[key]
+        return Number.isInteger(v) ? Math.min(limit[1], Math.max(limit[0],v)) : limit[2]
+    }
+    readonly property bool reduced: Motion.reduce || !!get("reduce")
+    function ms(t) { return reduced ? 0 : Motion.dur(t*100/get("speed")) }
+    function save(next) {
+        if (!ready || !L.validate(next)) { message = "Cannot save this layout"; return }
+        data = next
+        disk.setText(JSON.stringify(data))
+    }
+    function style(key, v) {
+        save(Object.assign({},data,{style:Object.assign({},data.style,{[key]:Math.round(v)})}))
+    }
+    function screen(name) { return data.screens["output:" + name] || L.profile() }
+    function setScreen(name, obj) {
+        save(Object.assign({},data,{screens:Object.assign({},data.screens,{["output:"+name]:obj})}))
+    }
+    function read(text, importing) {
+        try {
+            const next = JSON.parse(text)
+            if (!L.validate(next)) throw Error("Unsupported layout")
+            if (importing) { previous = data; save(next); message = "Imported preset" }
+            else { data = next; ready = true }
+        } catch (err) { message = "Invalid configuration. Original file preserved." }
+    }
+    function restore() {
+        if (previous) { const value = previous; previous = data; save(value); message = "Restored" }
+    }
+    function reset() { previous = data; save(L.initial()); message = "Reset" }
+    function exportPreset() { preset.setText(JSON.stringify(data,null,2)) }
+    function importPreset() { preset.reload() }
+    FileView {
+        id: disk
+        path: root.directory + "desktop-experience.json"
+        atomicWrites: true
+        printErrors: false
+        onLoaded: root.read(text(),false)
+        onLoadFailed: error => {
+            if (error === FileViewError.FileNotFound) root.ready = true
+            else root.message = "Configuration unavailable. Saving disabled."
+        }
+        onSaveFailed: root.message = "Could not save preferences"
+    }
+    FileView {
+        id: preset
+        path: root.directory + "desktop-experience.preset.json"
+        preload: false
+        printErrors: false
+        atomicWrites: true
+        onLoaded: root.read(text(),true)
+        onLoadFailed: root.message = "No readable preset"
+        onSaved: root.message = "Exported desktop-experience.preset.json"
+        onSaveFailed: root.message = "Export failed"
+    }
+}

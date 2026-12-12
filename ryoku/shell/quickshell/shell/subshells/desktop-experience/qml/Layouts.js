@@ -1,0 +1,88 @@
+function initial() {
+    return {version: 1, style: {}, screens: {}}
+}
+
+function layout(name) {
+    return {name, order: [], hidden: [], group: {}, labels: {}, icons: {}, workflow: [],
+        widgets: ["Time", "Weather", "Music"], notes: "", photo: "", wallpaper: "", workspace: ""}
+}
+
+function profile() {
+    return {index: 0, layouts: [layout("Home")]}
+}
+
+function dictionary(obj) {
+    return obj && typeof obj === "object" && !Array.isArray(obj)
+        && !Object.keys(obj).some(k => ["__proto__", "constructor", "prototype"].includes(k))
+}
+
+function validate(data) {
+    if (!dictionary(data) || data.version !== 1 || !dictionary(data.screens) || !dictionary(data.style))
+        return false
+    for (const s of Object.values(data.screens)) {
+        if (!dictionary(s) || !Array.isArray(s.layouts) || !Number.isInteger(s.index)
+            || s.index < 0 || s.index >= s.layouts.length || s.layouts.length > 32) return false
+        for (const l of s.layouts) {
+            if (!dictionary(l)) return false
+            for (const [key, base] of Object.entries(layout(""))) {
+                const v = l[key]
+                if (Array.isArray(base)) {
+                    if (!Array.isArray(v) || v.length > 10000 || v.some(x => typeof x !== "string")
+                        || new Set(v).size !== v.length) return false
+                } else if (typeof base === "string") {
+                    if (typeof v !== "string") return false
+                } else if (!dictionary(v) || Object.values(v).some(x => typeof x !== "string")) return false
+            }
+        }
+    }
+    return true
+}
+
+function move(list, from, to) {
+    const copy = list.slice()
+    if (from >= 0 && to >= 0 && from < list.length && to < list.length)
+        copy.splice(to, 0, copy.splice(from, 1)[0])
+    return copy
+}
+
+function toggle(list, id) {
+    return list.includes(id) ? list.filter(x => x !== id) : list.concat(id)
+}
+
+function apps(entries, l, search, folder, hidden) {
+    const rank = new Map(l.order.map((x, i) => [x, i]))
+    const query = search.trim().toLowerCase()
+    const groups = new Map()
+    const cells = []
+    for (const e of entries) {
+        if (!e || !e.id || e.noDisplay || l.hidden.includes(e.id) !== hidden) continue
+        const name = l.labels[e.id] || e.name
+        const group = l.group[e.id] || ""
+        if (query && !(name + " " + e.name + " " + e.id + " " + group).toLowerCase().includes(query)) continue
+        if (!query && !hidden && folder && folder !== group) continue
+        const app = {id:e.id, name, entry:e, icon:l.icons[e.id] || e.icon}
+        if (!hidden && !query && group && !folder) {
+            if (!groups.has(group)) {
+                const g = {id:"folder:" + group, name:group, children:[]}
+                groups.set(group, g)
+                cells.push(g)
+            }
+            groups.get(group).children.push(app)
+        } else cells.push(app)
+    }
+    return cells.sort((a,b) => (rank.get(a.id) ?? Infinity) - (rank.get(b.id) ?? Infinity)
+        || a.name.localeCompare(b.name))
+}
+
+function queue(events, next) {
+    return events.filter(e => e.kind !== next.kind).concat(next)
+        .sort((a,b) => b.priority - a.priority).slice(0,6)
+}
+
+function calculate(q) {
+    const match = /^\s*(-?\d+(?:\.\d+)?)\s*([+*/-])\s*(-?\d+(?:\.\d+)?)\s*$/.exec(q)
+    if (!match) return ""
+    const a = Number(match[1]), b = Number(match[3])
+    const n = ({"+":a+b, "-":a-b, "*":a*b, "/":a/b})[match[2]]
+    return Number.isFinite(n) ? String(Number(n.toPrecision(12))) : ""
+}

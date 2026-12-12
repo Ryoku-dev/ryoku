@@ -1,0 +1,37 @@
+id = "desktop-experience"
+name = "Desktop experience (experimental)"
+version = "0.1.0"
+summary = "A workspace launcher with a live island, record player and magnifying dock."
+description = "Organise apps and widgets by display and launch a group together."
+license = "GPL-3.0-or-later"
+authors = ["Ryoku Team"]
+tags = ["desktop", "launcher", "music"]
+official = true
+
+[shell]
+entry = "qml/Scene.qml"
+frameHost = "each"
+owns = ["osd"]
+modules = []
+
+[shell.preset]
+launcher = "desktop-experience"
+dock = "desktop-experience"
+
+[shell.settings]
+ipc = "desktopExperience"
+call = "settings"
+args = []
+hubEditor = ""
+
+[[provides.launcher]]
+id = "desktop-experience"
+name = "Workspace grid"
+description = "Search apps and files or launch a saved group."
+entry = "qml/Launcher.qml"
+
+[[provides.dock]]
+id = "desktop-experience"
+name = "Magnifying dock"
+description = "Shared pins and running windows with a live media control."
+entry = "qml/Shelf.qml"
