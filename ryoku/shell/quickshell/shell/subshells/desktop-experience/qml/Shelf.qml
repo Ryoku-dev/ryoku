@@ -7,6 +7,7 @@ import stage as Stage
 import shell.services
 import "../../../modules/wallpaper" as Wall
 import "Layouts.js" as L
+import "Catalogue.js" as C
 
 Item {
     id: root
@@ -15,7 +16,13 @@ Item {
     signal openMusic
     signal editModules
     signal openModule(string page)
-    signal reorderModules(var modules)
+    signal inspect(string uid)
+    readonly property var collection: Preferences.docks(output)
+    readonly property var space: collection.spaces[collection.index]
+    function pref(k) { return space.style[k] ?? Preferences.get(k); }
+    function keyOf(i) { return ["Apps","Launcher"].includes(i.key)?i.key:i.id; }
+    function instance(id) { return space.items.find(i=>keyOf(i)===id); }
+    readonly property real inset: space.style.distance ?? 8
     property bool surfaceVisible: true
     property bool stageEditing: false
     property alias surface: win
@@ -25,17 +32,19 @@ Item {
         void DesktopEntries.applications.values;
         return Dock.pinnedOrStarter();
     }
-    readonly property var apps: Dock.resolve(pins, Dock.clients)
-    readonly property string edge: ["bottom", "left", "right", "top"][Preferences.get("edge")]
+    readonly property var apps: space.style.running===0 ? pins : Dock.resolve(pins, Dock.clients)
+    readonly property string edge: ["bottom", "left", "right", "top"][root.pref("edge")]
     readonly property bool horizontal: edge === "bottom" || edge === "top"
     readonly property bool far: edge === "bottom" || edge === "right"
-    readonly property int mode: Preferences.get("hide")
+    readonly property int mode: root.pref("hide")
     readonly property bool shown: stageEditing || hover.hovered || railHover.hovered || Dock.menuScreen === output && Dock.menuOpen || mode === 0 || mode === 1 && (workspace ? !workspace.occupied : !Dock.anyFocused)
-    readonly property var configuredModules: L.dockModules(layout, !!Preferences.get("shelfWeather"), !!Preferences.get("shelfMusic"))
-    readonly property var modules: configuredModules.filter(k => horizontal || k === "Apps" || k === "Launcher")
+    readonly property var configuredModules: space.items.map(keyOf)
+    readonly property var modules: configuredModules.filter(k => !space.style.collapse || Media.playing || C.descriptor(instance(k).key).group!=="Music")
     readonly property var widgetModules: modules.filter(k => k !== "Apps" && k !== "Launcher")
     function unitsFor(kind) {
-        return kind === "Apps" ? apps.length : kind === "Launcher" ? 1 : L.moduleSpan(kind, L.moduleSize(layout, "dock", kind), "dock");
+        if(kind==="Apps")return Math.max(1,apps.length);
+        const item=instance(kind)
+        return item ? C.descriptor(item.key).span + (item.size-1)*0.5 : 1
     }
     function offset(kind) {
         let n = 0;
@@ -52,18 +61,18 @@ Item {
             const d = Math.abs(pos - offset(k) - unitsFor(k) * unit / 2);
             if (d < best) { nearest = k; best = d; }
         }
-        reorderModules(L.move(configuredModules, configuredModules.indexOf(kind), configuredModules.indexOf(nearest)));
+        Preferences.editDock(output,Object.assign({},space,{items:L.move(space.items, configuredModules.indexOf(kind), configuredModules.indexOf(nearest))}));
     }
-    readonly property int totalUnits: Math.max(1, modules.reduce((n,k) => n + unitsFor(k), 0))
+    readonly property real totalUnits: Math.max(1, modules.reduce((n,k) => n + unitsFor(k), 0))
     readonly property int slots: modules.includes("Apps") ? apps.length : 0
-    readonly property int unit: Math.max(8, Math.min(Preferences.get("dock") + 14, Math.floor(((horizontal ? win.width : win.height) - 36) / totalUnits)))
+    readonly property int unit: Math.max(8, Math.min(root.pref("dock") + 14, Math.floor(((horizontal ? win.width : win.height) - 36) * ((space.style.length??100)/100) / totalUnits)))
     SystemClock { id: dockClock; precision: SystemClock.Minutes }
     Wall.Wallpaper { id: wall; screen: root.screen }
     readonly property int depth: unit + 10
     readonly property int span: Math.min(unit * totalUnits + 16, (horizontal ? win.width : win.height) - 12)
-    readonly property int thickness: depth + Math.ceil(unit * 0.64) + 12
-    readonly property real along: 6 + ((horizontal ? win.width : win.height) - span - 12) * Preferences.get("align") / 2
-    property real across: shown ? far ? thickness - depth - 8 : 8 : far ? thickness - 3 : 3 - depth
+    readonly property int thickness: depth + Math.ceil(unit * 0.64) + 12 + inset
+    readonly property real along: 6 + ((horizontal ? win.width : win.height) - span - 12) * root.pref("align") / 2
+    property real across: shown ? far ? thickness - depth - inset : inset : far ? thickness - 3 : 3 - depth
     Behavior on across {
         NumberAnimation {
             duration: Preferences.ms(260)
@@ -86,7 +95,7 @@ Item {
         implicitWidth: root.horizontal ? 1 : root.thickness
         implicitHeight: root.horizontal ? root.thickness : 1
         exclusionMode: ExclusionMode.Normal
-        exclusiveZone: root.mode === 0 ? root.depth + 12 : 0
+        exclusiveZone: root.mode === 0 ? root.depth + root.inset + 4 : 0
         function publish() {
             if (root.output)
                 Stage.GlobalStates.setDockInset(root.output, exclusiveZone > 0 ? root.edge : "", exclusiveZone);
@@ -120,7 +129,7 @@ Item {
             y: root.horizontal ? root.across : root.along
             width: root.horizontal ? root.span : root.depth
             height: root.horizontal ? root.depth : root.span
-            color: "transparent"
+            color: root.space.style.material===1 ? root.space.style.fill||"#242428" : "transparent"
             sheen: false
             border.width: 0
             cut: 24
@@ -128,6 +137,7 @@ Item {
                 id: hover
             }
             GlassSurface {
+                visible: !root.space.style.material
                 anchors.fill: parent
                 screenSize: Qt.size(root.screen?.width || 1, root.screen?.height || 1)
                 origin: Qt.point(band.x + (root.edge === "right" ? screenSize.width - win.width : 0),
@@ -153,21 +163,21 @@ Item {
             }
             Repeater {
                 model: root.widgetModules
-                delegate: WidgetCard {
+                delegate: DockTile {
                     required property string modelData
-                    x: 8 + root.offset(modelData)
-                    y: 5
-                    width: Math.max(1, root.unitsFor(modelData) * root.unit - 5)
-                    height: root.unit
-                    visible: root.shown
-                    kind: modelData
-                    presentation: "dock"
-                    owner: "dock-" + root.output + "-" + modelData
-                    layout: root.layout
-                    clock: dockClock
-                    cut: 14
-                    onOpenPage: name => root.openModule(name)
-                    onRunGroup: Preferences.launchGroup(layout, root.output)
+                    instance: root.instance(modelData) || {key:"Separator",id:"-",options:{}}
+                    output:root.output
+                    style:root.space.style
+                    x: root.horizontal?8+root.offset(modelData):5
+                    y: root.horizontal?5:8+root.offset(modelData)
+                    width: root.horizontal?Math.max(1,root.unitsFor(modelData)*root.unit-5):root.unit
+                    height:root.horizontal?root.unit:Math.max(1,root.unitsFor(modelData)*root.unit-5)
+                    visible:root.shown
+                    layout:root.layout
+                    clock:dockClock
+                    onEdit:root.inspect(modelData)
+                    onOpenMusic:root.openMusic()
+                    onOpenGallery:root.editModules()
                 }
             }
             Loader {
@@ -208,7 +218,7 @@ Item {
                     readonly property bool pinned: root.pins.includes(app)
                     readonly property int count: app ? Dock.countFor(app) : 0
                     readonly property real dist: Math.abs((root.horizontal ? hover.point.position.x - root.offset("Apps") : hover.point.position.y - root.offset("Apps")) - 8 - (index + 0.5) * root.unit) / root.unit
-                    readonly property real lift: hover.hovered && !drag.active ? Math.max(0, 1 - dist / 1.7) * Preferences.get("zoom") / 100 : 0
+                    readonly property real lift: hover.hovered && !drag.active ? Math.max(0, 1 - dist / 1.7) * root.pref("zoom") / 100 : 0
                     width: root.unit
                     height: root.unit
                     x: root.horizontal ? 8 + root.offset("Apps") + index * root.unit : 5

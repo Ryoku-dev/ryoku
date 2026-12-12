@@ -1,2 +1,3 @@
 singleton Preferences Preferences.qml
 singleton Chronometer Chronometer.qml
+singleton Samples Samples.qml

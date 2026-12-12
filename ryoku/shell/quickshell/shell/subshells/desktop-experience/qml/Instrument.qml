@@ -1,0 +1,156 @@
+pragma ComponentBehavior: Bound
+import QtQuick
+import shell.services
+import "Faces.js" as Faces
+
+Canvas {
+    id: root
+    required property var tile
+    readonly property var design: tile.design
+    readonly property int variant: design.style
+    readonly property string family: design.group
+    readonly property var options: tile.options
+    readonly property date date: {
+        const t = tile.clock.date;
+        return options.zone === undefined ? t : new Date(t.getTime() + (t.getTimezoneOffset() + options.zone) * 60000);
+    }
+    readonly property string day: Qt.formatDateTime(date, "yyyy-MM-dd")
+    readonly property var events: family === "Calendar" && variant >= 2 && variant <= 5 ? Events.events.filter(e => (e.endDate || e.date) >= day).sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time)).slice(0, 3) : []
+    readonly property var reading: family === "System" ? [Sysinfo.cpu, Sysinfo.mem, Network.downBps, Sysinfo.hasTemp ? Sysinfo.tempC : null, Sysinfo.monitor.storageUsedGiB][Math.floor(variant / 2)] : null
+    readonly property var history: family === "System" && variant % 2 === 1 && variant < 8 ? Samples.series[Math.floor(variant / 2)] : []
+    readonly property var weather: family === "Weather" ? Weather.frame : null
+    property int frame: 0
+    Timer {
+        interval: 440
+        running: root.visible && !root.tile.preview && root.family === "Animations" && !Preferences.reduced
+        repeat: true
+        onTriggered: {
+            root.frame = (root.frame + 1) % 6;
+            root.requestPaint();
+        }
+    }
+    property bool sampling: false
+    property string subscription: ""
+    Component.onCompleted: {
+        if (family === "System" && !tile.preview) {
+            subscription = tile.owner;
+            Sysinfo.setActive(subscription, true);
+            sampling = variant % 2 === 1 && variant < 8;
+            if (sampling)
+                Samples.references++;
+        }
+        requestPaint();
+    }
+    Component.onDestruction: if (subscription) {
+        Sysinfo.setActive(subscription, false);
+        if (sampling)
+            Samples.references--;
+    }
+    readonly property color ink: tile.ink
+    onInkChanged: requestPaint()
+    onOptionsChanged: requestPaint()
+    onVariantChanged: requestPaint()
+    onDateChanged: requestPaint()
+    onEventsChanged: requestPaint()
+    onWeatherChanged: requestPaint()
+    onReadingChanged: requestPaint()
+    onHistoryChanged: requestPaint()
+    onWidthChanged: requestPaint()
+    onHeightChanged: requestPaint()
+    function rate(n) {
+        return n >= 1048576 ? (n / 1048576).toFixed(1) + " MB/s" : n >= 1024 ? (n / 1024).toFixed(1) + " KB/s" : Math.round(n) + " B/s";
+    }
+    function stats(c, p, w, h, i) {
+        const n = Math.floor(i / 2), accent = ["#36d1ff", "#fa9b41", "#6cbef7", "#80ce76", "#7ed7aa"][n];
+        const total = Sysinfo.monitor.storageTotalGiB;
+        const value = reading === null || n === 4 && !total ? "–" : n === 2 ? rate(reading) : n === 3 ? Math.round(reading) + "°" : i === 9 ? Math.round(total - reading) + " GiB" : Math.round(reading * 100 / (n === 4 ? total : 1)) + "%";
+        if (i === 9 || i === 4) {
+            p.text(i === 9 ? value : "↓ " + value, w * .5, h * .4, Math.min(w * .17, h * .24));
+            p.text(i === 9 ? "free" : "↑ " + rate(Network.upBps), w * .5, h * .68, Math.min(w * .15, h * .19), accent);
+            return;
+        }
+        const name = ["CPU", "RAM", "NET", "TEMP", "DISK"][n];
+        if (i % 2 === 0) {
+            const r = Math.min(w, h) * .4;
+            p.dot(w / 2, h / 2, r, "#585862", undefined, r * .13);
+            const fraction = n === 3 ? reading / 100 : n === 4 ? reading / Math.max(total, 1) : reading;
+            p.dot(w / 2, h / 2, r, accent, Math.min(1, Math.max(0, fraction)) * Math.PI * 2 - Math.PI / 2, r * .13);
+            p.text(name, w * .5, h * .38, r * .36, accent);
+            p.text(value, w * .5, h * .62, r * .51);
+        } else {
+            p.text(name, w * .08, h * .22, h * .17, accent, "left");
+            p.text(value, w * .93, h * .22, h * .17, ink, "right");
+            const max = n === 2 ? Math.max(1, Math.max.apply(null, history)) : n === 3 ? 100 : 1;
+            c.beginPath();
+            for (let j = 0; j < history.length; j++) {
+                const x = w * (1 - (history.length - j) / 48), y = h * (.91 - .52 * Math.min(1, history[j] / max));
+                if (!j)
+                    c.moveTo(x, y);
+                else
+                    c.lineTo(x, y);
+            }
+            c.strokeStyle = accent;
+            c.lineWidth = 2;
+            c.stroke();
+        }
+    }
+    function conditions(c, p, w, h, i) {
+        const temp = v => Math.round(options.fahrenheit ? v * 1.8 + 32 : v) + "°";
+        const sky = Weather.isDay ? "☀" : "☾";
+        if (!Weather.hasData || !Weather.current) {
+            p.text(i < 4 ? "–" : "Weather unavailable", w / 2, h / 2, Math.min(h * .25, w * .082));
+            return;
+        }
+        const main = temp(Weather.tempNow), wind = Weather.wind + " km/h", humid = Weather.humidity + "%";
+        if (i < 4) {
+            p.text([main, sky, humid, wind][i], w / 2, h * (i >= 2 ? .63 : .5), Math.min(h * .43, w * [.36, .53, .26, .19][i]));
+            if (i >= 2)
+                p.text(i === 2 ? "Humidity" : "Wind", w / 2, h * .25, h * .15);
+        } else if (i === 4)
+            p.text(sky + " " + main, w / 2, h / 2, h * .46);
+        else if (i === 14) {
+            p.text(main + "  " + Weather.city, 9, h * .32, h * .25, ink, "left");
+            p.text(Weather.condition + " · " + temp(Weather.feels), 9, h * .7, h * .19, ink, "left");
+        } else {
+            if (i === 11 || i === 12) {
+                const progress = Math.max(0, Math.min(1, (date.getHours() - 6) / 12));
+                p.dot(w * .5, h * 2.1, h * 1.5, "#582e27");
+                p.dot(w * (.1 + progress * .8), h * (.84 - .33 * Math.sin(progress * Math.PI)), h * .115, "#ffc362");
+            }
+            p.text(Weather.city, 9, h * .2, h * .16, ink, "left");
+            p.text(main, 9, h * .56, h * .4, ink, "left");
+            if (i === 5 || i === 10 || i === 13)
+                p.text(sky, w * .78, h * .53, h * .43);
+            if (i === 6 || i === 8 || i === 9) {
+                const arr = i === 9 ? Weather.daily.slice(0, 3).map(d => [d.day, d.high]) : [["Feels", temp(Weather.feels)], ["Humidity", humid], ["Wind", wind]];
+                arr.forEach((v, j) => {
+                    const x = w * (.4 + j * (i === 8 ? .16 : .225));
+                    p.text(v[0], x, h * .32, h * .14);
+                    p.text(v[1], x, h * .63, h * .16);
+                });
+                if (i === 8)
+                    p.dot(w * .9, h * .5, h * .39, "#ffae43");
+            }
+            if (i === 7)
+                Weather.hourly.slice(0, 3).forEach((d, j) => {
+                    p.text(d.time, w * (.4 + j * .22), h * .31, h * .16);
+                    p.text(temp(d.temp), w * (.4 + j * .22), h * .65, h * .23);
+                });
+        }
+    }
+    onPaint: {
+        const c = getContext("2d"), i = variant, w = width, h = height;
+        c.reset();
+        const p = Faces.pen(c, w, h, String(ink));
+        if (family === "Clock")
+            Faces.clock(c, w, h, i, date, options, String(ink));
+        if (family === "Calendar")
+            Faces.calendar(c, w, h, i, date, events, String(ink));
+        if (family === "Animations")
+            Faces.cat(c, w, h, i, frame);
+        if (family === "System")
+            stats(c, p, w, h, i);
+        if (family === "Weather")
+            conditions(c, p, w, h, i);
+    }
+}

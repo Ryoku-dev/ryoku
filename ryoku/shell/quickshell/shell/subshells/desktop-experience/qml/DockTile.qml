@@ -1,0 +1,452 @@
+pragma ComponentBehavior: Bound
+import QtQuick
+import QtQuick.Controls
+import QtMultimedia
+import Quickshell
+import Quickshell.Widgets
+import shell.services
+import "Catalogue.js" as C
+import "../../../utils/artcolor.js" as ArtColor
+
+ClippingRectangle {
+    id: tile
+    required property var instance
+    required property var clock
+    property var layout: ({})
+    property var style: ({})
+    property bool preview: false
+    property string output: ""
+    property string owner: "experience-" + output + "-" + instance.id
+    readonly property var design: C.descriptor(instance.key)
+    readonly property var options: instance.options
+    readonly property string family: design.group
+    readonly property int variant: design.style
+    readonly property bool media: family === "Music"
+    readonly property bool vinyl: media && variant >= 7
+    readonly property bool small: width < height * 1.58
+    readonly property color paint: options.tint || (family === "Weather" && variant === 13 ? "#ffdb42" : style.tile || "#050507")
+    readonly property color ink: options.ink || (color.r * .3 + color.g * .59 + color.b * .11 > .57 ? "#19191b" : "#f6f6f9")
+    signal openMusic
+    signal edit
+    signal openGallery
+    radius: Math.max(2, Math.min(14, height * .215))
+    color: options.background === 1 || style.widgets === 3 || instance.key === "Separator" ? "transparent" : Qt.alpha(paint, style.widgets === 2 ? .55 : .97)
+    border.color: "#18ffffff"
+    border.width: instance.key === "Separator" ? 0 : 1
+    HoverHandler {
+        id: hover
+    }
+    TapHandler {
+        acceptedButtons: Qt.RightButton
+        enabled: !tile.preview
+        onTapped: tile.edit()
+    }
+    Loader {
+        anchors.fill: parent
+        enabled: !tile.preview
+        sourceComponent: {
+            if (tile.family === "Business")
+                return inactive;
+            if (tile.family === "GIF")
+                return gif;
+            if (tile.family === "Mindfulness")
+                return sounds;
+            if (tile.family === "Tool Bar")
+                return tools;
+            if (tile.family === "Wallpaper")
+                return glow;
+            if (tile.media)
+                return playback;
+            if (tile.family === "Items")
+                return extras;
+            if (tile.instance.key === "Clock:0")
+                return classic;
+            return instrument;
+        }
+    }
+    Component {
+        id: instrument
+        Item {
+            Rectangle {
+                anchors.fill: parent
+                visible: tile.family === "Weather" && [10, 11, 12].includes(tile.variant)
+                gradient: Gradient {
+                    GradientStop {
+                        position: 0
+                        color: Weather.isDay ? "#508aca" : "#242943"
+                    }
+                    GradientStop {
+                        position: 1
+                        color: tile.variant === 10 ? "#7baad8" : "#f48b55"
+                    }
+                }
+            }
+            Instrument {
+                anchors.fill: parent
+                tile: parent.tileRoot
+            }
+            readonly property var tileRoot: tile
+            TapHandler {
+                onTapped: {
+                    if (tile.family === "Weather")
+                        Weather.retry();
+                    else
+                        tile.edit();
+                }
+            }
+        }
+    }
+    Component {
+        id: classic
+        StyledModule {
+            kind: tile.instance.key === "Clock:0" ? "Pomodoro" : tile.instance.key
+            clock: tile.clock
+            layout: Object.assign({}, tile.layout, {
+                dockFolder: tile.options.folder || tile.layout.dockFolder
+            })
+            owner: tile.owner
+            preview: tile.preview
+        }
+    }
+    Component {
+        id: extras
+        Loader {
+            sourceComponent: ["Files", "Trash", "App Folder"].includes(tile.instance.key) ? classic : other
+            Component {
+                id: other
+                Item {
+                    Rectangle {
+                        visible: tile.instance.key === "Separator"
+                        width: 1
+                        height: parent.height * .7
+                        anchors.centerIn: parent
+                        color: "#80ffffff"
+                    }
+                    Loader {
+                        anchors.fill: parent
+                        active: ["Battery", "System", "Network", "Storage", "Timer"].includes(tile.instance.key)
+                        sourceComponent: WidgetCard {
+                            kind: tile.instance.key
+                            clock: tile.clock
+                            owner: tile.owner
+                            layout: tile.layout
+                            presentation: "dock"
+                        }
+                    }
+                    LabelText {
+                        anchors.centerIn: parent
+                        width: parent.width
+                        horizontalAlignment: Text.AlignHCenter
+                        font.pixelSize: parent.height * .48
+                        text: ({
+                                "Downloads": "↓",
+                                "Folder": "▣",
+                                "Workflow": "▷",
+                                "Launcher": "⠿",
+                                "Apps": "•••"
+                            })[tile.instance.key] || ""
+                        color: tile.ink
+                    }
+                    TapHandler {
+                        enabled: ["Downloads", "Folder", "Workflow"].includes(tile.instance.key)
+                        onTapped: {
+                            const path = tile.instance.key === "Downloads" ? Quickshell.env("HOME") + "/Downloads" : tile.options.path;
+                            if (tile.instance.key === "Workflow")
+                                Preferences.launchGroup(tile.layout, tile.output);
+                            else if (path?.startsWith("/"))
+                                Qt.openUrlExternally("file://" + path.split("/").map(encodeURIComponent).join("/"));
+                            else
+                                tile.edit();
+                        }
+                    }
+                }
+            }
+        }
+    }
+    Component {
+        id: inactive
+        LabelText {
+            text: "Account unavailable"
+            color: "#b5b5ba"
+            horizontalAlignment: Text.AlignHCenter
+            font.pixelSize: 12
+        }
+    }
+    Component {
+        id: gif
+        Item {
+            AnimatedImage {
+                id: animation
+                width: parent.width * (tile.options.fit === 2 ? 1.6 : 1)
+                x: (parent.width - width) * ((tile.options.pan ?? 50) / 100)
+                height: parent.height
+                cache: false
+                sourceSize: Qt.size(640, 320)
+                asynchronous: true
+                source: tile.options.path?.startsWith("/") ? "file://" + tile.options.path.split("/").map(encodeURIComponent).join("/") : ""
+                fillMode: tile.options.fit === 1 ? Image.PreserveAspectFit : Image.PreserveAspectCrop
+                playing: !tile.preview && !Preferences.reduced && visible
+            }
+            LabelText {
+                anchors.centerIn: parent
+                visible: animation.status !== Image.Ready
+                text: "GIF"
+                color: tile.ink
+            }
+            TapHandler {
+                onTapped: tile.edit()
+            }
+        }
+    }
+    Component {
+        id: sounds
+        Item {
+            Loader {
+                id: audio
+                active: false
+                sourceComponent: MediaPlayer {
+                    source: Qt.resolvedUrl(tile.options.sound ? "wind.ogg" : "rain.ogg")
+                    loops: MediaPlayer.Infinite
+                    audioOutput: AudioOutput {
+                        volume: (tile.options.volume ?? 35) / 100
+                    }
+                    Component.onCompleted: play()
+                }
+            }
+            Row {
+                anchors.centerIn: parent
+                spacing: 8
+                Chip {
+                    width: 34
+                    height: 34
+                    text: audio.item?.playing ? "Ⅱ" : "▶"
+                    onClicked: {
+                        if (!audio.active)
+                            audio.active = true;
+                        else if (audio.item.playing)
+                            audio.item.pause();
+                        else
+                            audio.item.play();
+                    }
+                }
+                Column {
+                    LabelText {
+                        text: tile.options.sound ? "Wind" : "Rain"
+                        color: tile.ink
+                    }
+                    RangeControl {
+                        width: Math.min(120, tile.width * .58)
+                        height: 16
+                        from: 0
+                        to: 1
+                        value: audio.item?.audioOutput.volume ?? .35
+                        enabled: !!audio.item
+                        onMoved: audio.item.audioOutput.volume = value
+                    }
+                }
+            }
+        }
+    }
+    Component {
+        id: tools
+        Row {
+            Repeater {
+                model: ["Vol −", "Mute", "Vol +", "Mic", "Music", "Widgets"]
+                delegate: Chip {
+                    required property int index
+                    required property string modelData
+                    width: tile.width / 6
+                    height: tile.height
+                    text: modelData
+                    property var device: index === 3 ? Audio.source?.audio : Audio.sink?.audio
+                    enabled: index >= 4 || !!device
+                    onClicked: {
+                        if (index === 4)
+                            tile.openMusic();
+                        else if (index === 5)
+                            tile.openGallery();
+                        else if (index === 1 || index === 3)
+                            device.muted = !device.muted;
+                        else
+                            device.volume = Math.min(1, Math.max(0, device.volume + (index === 0 ? -.05 : .05)));
+                    }
+                }
+            }
+        }
+    }
+    Component {
+        id: glow
+        Rectangle {
+            color: "#140d32"
+            Rectangle {
+                width: parent.width
+                height: parent.height * 3
+                radius: height / 2
+                gradient: Gradient {
+                    GradientStop {
+                        position: 0
+                        color: "#fa8696"
+                    }
+                    GradientStop {
+                        position: .35
+                        color: "#8551ec"
+                    }
+                    GradientStop {
+                        position: 1
+                        color: "#1c5679"
+                    }
+                }
+                anchors.centerIn: parent
+                RotationAnimator on rotation {
+                    from: 0
+                    to: 360
+                    loops: Animation.Infinite
+                    duration: 18000
+                    running: !tile.preview && !Preferences.reduced
+                }
+            }
+        }
+    }
+    Component {
+        id: playback
+        Item {
+            id: music
+            readonly property string art: Music.coverFor(Media.player)
+            readonly property bool controls: !tile.small && (![2, 3].includes(tile.variant) || hover.hovered)
+            readonly property bool cover: [4, 5].includes(tile.variant)
+            readonly property bool adaptive: [7, 8, 9].includes(tile.variant)
+            property string subscription: ""
+            Component.onCompleted: if (!tile.preview) {
+                subscription = tile.owner;
+                Music.holdClock(subscription, true);
+            }
+            Component.onDestruction: if (subscription)
+                Music.holdClock(subscription, false)
+            ColorQuantizer {
+                id: quant
+                source: music.adaptive || music.cover ? music.art : ""
+                depth: 2
+            }
+            Rectangle {
+                anchors.fill: parent
+                visible: music.adaptive || music.cover
+                color: ArtColor.plateOf(ArtColor.accentOf(quant.colors, Theme.primary), "#19191a")
+            }
+            ClippingRectangle {
+                id: record
+                x: tile.small ? 0 : 5
+                anchors.verticalCenter: parent.verticalCenter
+                width: Math.min(parent.height - (tile.small ? 0 : 10), parent.width)
+                height: width
+                radius: tile.vinyl ? width / 2 : 8
+                color: "#28282e"
+                Repeater {
+                    model: tile.vinyl ? 8 : 0
+                    Rectangle {
+                        required property int index
+                        anchors.centerIn: parent
+                        width: parent.width * (.98 - index * .06)
+                        height: width
+                        radius: width / 2
+                        color: "transparent"
+                        border.color: "#39ffffff"
+                    }
+                }
+                Image {
+                    anchors.centerIn: parent
+                    width: parent.width * (tile.vinyl ? .49 : 1)
+                    height: width
+                    sourceSize: Qt.size(200, 200)
+                    source: tile.variant >= 10 && tile.options.path?.startsWith("/") ? "file://" + tile.options.path : music.art
+                    fillMode: Image.PreserveAspectCrop
+                    asynchronous: true
+                    RotationAnimator on rotation {
+                        from: 0
+                        to: 360
+                        duration: 12000
+                        loops: Animation.Infinite
+                        running: !tile.preview && tile.vinyl && Media.playing && !Preferences.reduced
+                    }
+                }
+                LabelText {
+                    anchors.centerIn: parent
+                    text: "♫"
+                    visible: !music.art
+                    font.pixelSize: 18
+                }
+                TapHandler {
+                    onTapped: tile.openMusic()
+                }
+            }
+            Column {
+                x: record.width + 11
+                width: Math.max(1, parent.width - x - (buttons.visible ? buttons.width + 10 : 6))
+                visible: !tile.small
+                anchors.verticalCenter: parent.verticalCenter
+                spacing: 2
+                LabelText {
+                    width: parent.width
+                    text: Music.title || "Music"
+                    font.pixelSize: tile.height * .2
+                    font.bold: true
+                    color: music.cover || music.adaptive ? "white" : tile.ink
+                }
+                LabelText {
+                    width: parent.width
+                    text: Music.artist || "No player"
+                    font.pixelSize: tile.height * .16
+                    color: music.cover || music.adaptive ? "white" : tile.ink
+                }
+                Rectangle {
+                    width: parent.width
+                    height: 3
+                    radius: 2
+                    color: "#74747b"
+                    Rectangle {
+                        height: 3
+                        radius: 2
+                        color: "white"
+                        width: parent.width * Math.min(1, Music.elapsed / Math.max(1, Music.length))
+                    }
+                    MouseArea {
+                        anchors.fill: parent
+                        anchors.margins: -4
+                        enabled: !!Media.player?.canSeek
+                        onClicked: e => Music.seek(Music.length * Math.max(0, Math.min(1, (e.x - 4) / parent.width)))
+                    }
+                }
+            }
+            Grid {
+                id: buttons
+                anchors.right: parent.right
+                anchors.rightMargin: 5
+                anchors.verticalCenter: parent.verticalCenter
+                columns: 2
+                spacing: 2
+                visible: music.controls && tile.width >= tile.height * 2.65
+                Repeater {
+                    model: ["⤨", Media.playing ? "Ⅱ" : "▶", "⏮", "⏭"]
+                    delegate: Chip {
+                        required property int index
+                        required property string modelData
+                        width: Math.min(25, tile.height * .4)
+                        height: width
+                        padding: 0
+                        text: modelData
+                        enabled: !!Media.player && [Media.player?.shuffleSupported, Media.player?.canControl, Media.player?.canGoPrevious, Media.player?.canGoNext][index]
+                        onClicked: {
+                            if (index === 0)
+                                Media.player.shuffle = !Media.player.shuffle;
+                            else if (index === 1)
+                                Media.toggle();
+                            else if (index === 2)
+                                Media.player.previous();
+                            else
+                                Media.player.next();
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

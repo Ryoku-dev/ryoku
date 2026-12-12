@@ -30,12 +30,12 @@ Item {
         return v >= 1048576 ? (v/1048576).toFixed(1)+" MB/s" : v >= 1024 ? (v/1024).toFixed(1)+" KB/s" : Math.round(v)+" B/s";
     }
     Component.onCompleted: {
-        if (stats) Sysinfo.setActive(owner+"-"+kind,true);
-        if (music) Music.holdClock(owner+"-"+kind,true);
+        if (stats && !preview) Sysinfo.setActive(owner+"-"+kind,true);
+        if (music && !preview) Music.holdClock(owner+"-"+kind,true);
     }
     Component.onDestruction: {
-        if (stats) Sysinfo.setActive(owner+"-"+kind,false);
-        if (music) Music.holdClock(owner+"-"+kind,false);
+        if (stats && !preview) Sysinfo.setActive(owner+"-"+kind,false);
+        if (music && !preview) Music.holdClock(owner+"-"+kind,false);
     }
     Loader {
         anchors.fill: parent

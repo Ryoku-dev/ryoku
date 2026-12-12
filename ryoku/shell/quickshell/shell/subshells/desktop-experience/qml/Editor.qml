@@ -29,8 +29,14 @@ Item {
         anchors.fill: parent
         onClicked: root.close()
     }
+    Loader {
+        anchors.fill:parent
+        active:root.page.startsWith("Dock ")
+        sourceComponent:DockStudio {desk:root.desk;onClose:root.close()}
+    }
     Plate {
         id: panel
+        visible:!root.page.startsWith("Dock ")
         width: Math.min(root.gallery ? 960 : 680, parent.width - 40)
         height: Math.min(parent.height - 48, root.gallery ? parent.height - 48 : content.implicitHeight + 102)
         anchors.centerIn: parent
@@ -77,6 +83,7 @@ Item {
                 spacing: 12
                 Loader {
                     width: parent.width
+                    active:panel.visible
                     sourceComponent: root.page === "App" ? appForm : root.page === "Spaces" ? spaces : ["Widgets", "Dock modules", "Island modules"].includes(root.page) ? widgets : settings
                 }
                 LabelText {

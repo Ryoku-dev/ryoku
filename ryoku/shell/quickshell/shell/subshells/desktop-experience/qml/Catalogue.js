@@ -11,7 +11,7 @@ function family(group, names, spans, many, renderer) {
     })
 }
 family("Tool Bar",["Controls"],"5",false,"Controls")
-family("Business",["Paddle","Polar","Stripe","Dodo Payments","RevenueCat"].flatMap(n=>[n+" Info",n+" Trend"]),"3333333333",false,"Disconnected")
+family("Business",["Paddle","Polar","Stripe","Dodo Payments","RevenueCat"].reduce((a,n)=>a.concat([n+" Info",n+" Trend"]),[]),"3333333333",false,"Disconnected")
 family("Wallpaper",["Glowing"],"4",false,"Glow")
 family("Mindfulness",["Background Sounds"],"3",false,"Sounds")
 family("System",["CPU","CPU chart","RAM","RAM chart","Network","Network chart","Temperature","Temperature chart","Disk","Disk free"],"1212121211",true,"Stats")
@@ -20,7 +20,7 @@ family("Clock","Pomodoro|Compact|Standard|Minimal|Flip|Classic|Dots|Modern|Minim
 family("Music",["Compact player","Full player","Compact player (hover)","Full player (hover)","Cover player","Wide cover player","Album cover"].concat(Array(3).fill("Vinyl Adaptive"),Array(3).fill("Vinyl")),"3434241124124",false,"Playback")
 family("Weather","Temperature|Sky condition|Humidity|Wind|Minimal|Compact|Detailed|Forecast|Panel|Almanac|Dynamic|Horizon|Horizon|Bold|Story".split("|"),"111122344422423",true,"Conditions")
 family("GIF",["Square","Wide","Panorama"],"124",true,"Image")
-family("Animations",["Beige","Black","Blue","Brown","Grey","Orange"].flatMap(n=>[n+" cat",n+" cat Christmas",n+" cat Tree"]),"111111111111111111",true,"Cat")
+family("Animations",["Beige","Black","Blue","Brown","Grey","Orange"].reduce((a,n)=>a.concat([n+" cat",n+" cat Christmas",n+" cat Tree"]),[]),"111111111111111111",true,"Cat")
 
 var extras = ["Launcher","Apps","Files","Trash","App Folder","Downloads","Separator","Folder","Workflow","System","Battery","Network","Storage","Timer"]
 extras.forEach(key=>index[key]={key,name:key,group:"Items",many:["Separator","Folder","App Folder"].includes(key),enabled:true,style:0,span:key==="Separator" ? 0.25 : 1,renderer:"Item"})

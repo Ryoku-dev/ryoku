@@ -18,6 +18,7 @@ Item {
     readonly property var shellState: modelData ? ShellState.forScreen(modelData) : null
     property bool expanded: false
     property string overlay: ""
+    property string selectionId: ""
     onOverlayChanged: if (overlay)
         expanded = false
     property var events: []
@@ -134,7 +135,7 @@ Item {
             layout: root.layout
             onOpenMusic: root.overlay = "Music"
             onEditModules: root.overlay = "Dock modules"
-            onReorderModules: modules => root.update({dockModules: modules})
+            onInspect: uid => {root.selectionId=uid;root.overlay="Dock inspector"}
             onOpenModule: name => root.overlay = name === "Music" ? name : "Dock modules"
         }
         onActiveChanged: if (!active && Dock.menuScreen === root.output)
