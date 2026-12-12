@@ -214,24 +214,29 @@ function bowOf(reveal, bend) {
 }
 
 // `side` is "left" or "right", r the reveal, b the bend, and the seam stays straight
-function drawer(w, h, r, b, cut, crest, side) {
+function drawer(w, h, r, b, cut, crest, side, round) {
     const bow = bowOf(r, b);
     const c = Math.min(cut, 0.5 * Math.min(w, h) * r);
     const lip = w * (1 - r);
     const run = lip + c;
-    const shoulder = c * 0.72 * Math.max(0, -bow);
+    const shoulder = round ? 0 : c * 0.72 * Math.max(0, -bow);
     const crestX = clamp(lip - crest * bow, 0, w - 0.24 * w * r);
     const near = c + shoulder, far = h - near;
     const tangent = h / 2 - 0.52 * (h / 2 - near);
     const map = side === "left" ? (x, y) => [w - x, y] : null;
-    return pathOf(map)
-        .move(run, 0).line(w, 0).line(w, h).line(run, h)
-        .line(lip + shoulder, far + 2 * shoulder)
-        .quad(lip, h - c, lip, far)
-        .cubic(lip, h - tangent, crestX, h - tangent, crestX, h / 2)
-        .cubic(crestX, tangent, lip, tangent, lip, near)
-        .quad(lip, c, lip + shoulder, near - 2 * shoulder)
-        .close().text();
+    const handle = c * (1 - roundHandle);
+    const p = pathOf(map).move(run, 0).line(w, 0).line(w, h).line(run, h);
+    if (round)
+        p.cubic(lip + handle, h, lip, h - handle, lip, far);
+    else
+        p.line(lip + shoulder, far + 2 * shoulder).quad(lip, h - c, lip, far);
+    p.cubic(lip, h - tangent, crestX, h - tangent, crestX, h / 2)
+        .cubic(crestX, tangent, lip, tangent, lip, near);
+    if (round)
+        p.cubic(lip, handle, lip + handle, 0, run, 0);
+    else
+        p.quad(lip, c, lip + shoulder, near - 2 * shoulder);
+    return p.close().text();
 }
 
 function drawerShown(w, r, b, crest) {

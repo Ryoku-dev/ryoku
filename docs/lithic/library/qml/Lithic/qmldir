@@ -35,6 +35,7 @@ Confirm 1.0 Confirm.qml
 DesignGallery 1.0 DesignGallery.qml
 DesignTile 1.0 DesignTile.qml
 Dialog 1.0 Dialog.qml
+Drawer 1.0 Drawer.qml
 Disclosure 1.0 Disclosure.qml
 DraftColumns 1.0 DraftColumns.qml
 Empty 1.0 Empty.qml

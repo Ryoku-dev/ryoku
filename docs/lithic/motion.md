@@ -29,6 +29,8 @@ shape and size). Do the same with Lithic's existing tokens.
 | Press or select | Start feedback on press. Use the plaque's cut and small sink, or move the selected mark or knob. The setting or selection takes effect without waiting for the animation. | The list, row alignment and neighboring targets. |
 | Open a different settings page | Keep the index and frame. Use a short arrival on the new page if it helps orientation. | No sliding a viewport's width between unrelated destinations, no replay on refresh. |
 | Unfold more options | Reveal the adjacent rows from the opener. Only this group expands; its trigger is still usable during the move. | The selected page and opener's position. |
+| Add a draft attachment | Make room above the composer, fade in the file chip and ease neighboring chips into place when one is removed. | The composer's bottom edge and the reader's place in earlier messages. |
+| Send a chat message | Settle the new message with a short rise and fade. | Earlier messages and focus in the composer. |
 | Open or dismiss an overlay | Use the matching scrim and return focus to the opener. Reverse anchored morphs on the same timeline; unanchored dialogs may dismiss faster. | The underlying page. |
 | An important first use, detail expansion or result | One larger spatial cue if it makes the relation clearer. Keep it on the object, not on all of its neighbors. | Everything the reader can still act on. |
 
@@ -135,7 +137,7 @@ that extends from the frame, or compare a fade with a dropdown that opens
 from its trigger. In the dropdown study, **Simulate bottom edge** moves the
 trigger so the menu opens up instead.
 
-- **Side drawer.** Keep the owning edge straight and flush with the frame.
+- **Side drawer (`Lithic.Drawer` in QML).** Keep the owning edge straight and flush with the frame.
   Bow the leading edge outward on open and inward on close. The centre
   retreats ahead of the shoulders, and the edge settles into the large cut
   when fully extended. Keep the page in place. Use a scrim only when the

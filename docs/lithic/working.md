@@ -11,7 +11,9 @@ The same sequence applies in every stack.
 1. **Say who uses it, how often and for how long.** A shell control seen
    every minute needs a different density from a setup flow used once.
 2. **Pick the window shape** in [layout.md](layout.md). A settings window is
-   the Hub's: the sidebar tree beside a sheet of ruled sections.
+   the Hub's: the sidebar tree beside a sheet of ruled sections. Check how
+   the main task fits at normal and narrow widths before sizing the
+   controls and groups. See [Compact desktop layouts](layout.md#compact-desktop-layouts).
 3. **List the states.** Separate a temporary interaction from a lasting
    selection and a job's status. A status mineral gets a word and a proof.
 4. **Find the one consequential action.** Only that action is a `gold`

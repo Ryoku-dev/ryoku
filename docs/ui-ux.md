@@ -15,6 +15,14 @@ shows it, and what each surface should do. The design system behind it is
 repeating it. How Settings itself is built and extended is
 [docs/hub.md](hub.md).
 
+Give each window a reading order suited to its job. For an app workspace,
+put navigation beside the primary work, keep actions with their subject,
+and make the boundary between persistent regions visible through value or
+a shared rule. Keep accent colour on the action, selection and meaningful
+states. Review the live screen in light and dark and check that the same
+hierarchy reads in grayscale. See [layout](lithic/layout.md#compact-desktop-layouts)
+and [colour hierarchy](lithic/palette.md#colour-hierarchy-on-a-screen).
+
 ![Ryoku Settings, Home, dark](lithic/media/hub-home-dark.png)
 
 *Home in Ryoku's own colours: the sidebar tree, the masthead, the name and its

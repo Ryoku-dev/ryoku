@@ -8,6 +8,7 @@ T.Dialog {
 
     default property alias bodyData: bodyHost.data
     property real dialogWidth: LithicTokens.size.dialogWidth
+    property bool compact: false
     property var actions: []
     property Item opener: null
     property string previewState: ""
@@ -26,7 +27,7 @@ T.Dialog {
     modal: !previewEmbedded
     dim: !previewEmbedded
     focus: true
-    padding: LithicTokens.size.dialogPadding
+    padding: compact ? LithicTokens.space.s4 : LithicTokens.size.dialogPadding
     closePolicy: T.Popup.CloseOnEscape | T.Popup.CloseOnPressOutside
     width: parent
            ? Math.min(dialogWidth, Math.max(0, parent.width - LithicTokens.size.dialogMargin * 2))
@@ -325,7 +326,7 @@ T.Dialog {
                     Label {
                         width: parent.width
                         text: root.title
-                        typeRole: "sentence"
+                        typeRole: root.compact ? "section" : "sentence"
                         inkRole: "fg"
                         wrapMode: Text.Wrap
                         maximumLineCount: 2
@@ -336,7 +337,7 @@ T.Dialog {
                 Item {
                     visible: root.title.length > 0
                     width: parent.width
-                    height: visible ? LithicTokens.size.dialogTitleGap : 0
+                    height: !visible ? 0 : root.compact ? LithicTokens.space.s2 : LithicTokens.size.dialogTitleGap
                 }
 
                 RevealBand {
@@ -355,7 +356,7 @@ T.Dialog {
                 Item {
                     visible: root.actions.length > 0
                     width: parent.width
-                    height: visible ? LithicTokens.size.dialogActionsGap : 0
+                    height: !visible ? 0 : root.compact ? LithicTokens.space.s3 : LithicTokens.size.dialogActionsGap
                 }
 
                 RevealBand {
@@ -366,7 +367,8 @@ T.Dialog {
 
                     Row {
                         id: actionRow
-                        width: parent.width
+                        width: root.compact ? implicitWidth : parent.width
+                        anchors.right: parent.right
                         spacing: LithicTokens.size.dialogActionGap
 
                         Repeater {
@@ -377,7 +379,7 @@ T.Dialog {
                                 text: modelData.text || ""
                                 glyph: modelData.glyph || ""
                                 kind: modelData.kind || "quiet"
-                                small: !!modelData.small
+                                small: root.compact || !!modelData.small
                                 busy: !!modelData.busy
                                 enabled: modelData.enabled === undefined || !!modelData.enabled
                                 previewState: root.previewState

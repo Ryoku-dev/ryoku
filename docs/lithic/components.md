@@ -501,6 +501,20 @@ over 300 ms rising 12 and leaves over
 decisions (23 files); the card studio is one 1280 wide
 (`CardEditor.qml:93-95`).
 
+**Compact dialogs** use `Dialog.compact` in QML for a short decision or form.
+Use one specific title and add supporting text when it explains a consequence
+or helps someone complete a field. Size the width for the fields and the
+height for the content. Keep Cancel beside the action and name what the
+action does. If the body needs to scroll, keep the title and actions visible
+and check that wrapping text and validation errors fit at the minimum width.
+
+The compact title is `section`, the inset is 21, and the title and footer
+gaps are 8 and 13. Small actions sit together at the trailing edge. The cut,
+scrim, focus and anchored transition come from the same Dialog. The
+single-task layout and footer grouping follow [Material 3 dialog
+guidance](https://m3.material.io/components/dialogs/specs) and the
+[shadcn/ui dialog composition](https://ui.shadcn.com/docs/components/base/dialog).
+
 **Confirm** is the Hub's one way to ask (`Hub.qml:381-399`;
 `Lithic/Confirm.qml`): `hub.confirm({title, text, actionText, cancelText,
 destructive, requiredName, timeout})`.

@@ -31,7 +31,7 @@ Every Lithic stack exposes the same roles (`Lithic.qml:15-40`):
 | `stone4` | what floats: menus, dialogs, popovers, the tree peek in the round styles |
 | `field` | what is typed into, slid along or pressed as a tonal plaque |
 | `vein` | the hairline that draws a pane, a slab or a rule |
-| `edge` | the hairline of a control that must be found at rest (a field, a search) |
+| `edge` | the hairline of a control that must be found at rest, or the seam between adjacent panes that need a clearer boundary |
 | `fg`, `fg2`, `fg3` | ink: what is read, what explains, what is quiet |
 | `sel`, `onSel`, `onSel2` | the accent and the ink on it |
 | `container`, `containerInk` | the soft wash under the chosen item, and its ink |
@@ -41,6 +41,25 @@ Every Lithic stack exposes the same roles (`Lithic.qml:15-40`):
 
 `Lithic.dark` says which way the paper runs; `Lithic.source` says where the
 colours came from (`signature`, `wallpaper`, `scheme` or `host`).
+
+### Colour hierarchy on a screen
+
+Set the hierarchy in lightness before assigning hue. Start with the
+reading plane, its ink and the surrounding navigation. Keep large surfaces
+quiet and use chroma in small areas for the current selection, the primary
+action and named states. Put explanatory text in `fg2` and keep essential
+labels and reading text at their intended contrast against the plane they
+actually occupy. This follows the pairing of foregrounds with backgrounds
+and the independent border roles in [shadcn/ui's theme](https://ui.shadcn.com/docs/theming).
+
+Two planes can use the same value, particularly in Lithic. If one contains
+navigation and the other contains the reading area, draw a continuous
+hairline on that shared edge. Use `vein` within a plane and `edge` where a
+shared pane boundary needs to read clearly. In styles that layer planes,
+let their tone carry the boundary where it already does. In a grayscale
+capture, check that the reading area, pane boundaries and primary action
+still have a clear order. Then check the original colour and the actual
+text and control composites against the contrast targets below.
 
 ## 2. Where the palette comes from
 
@@ -398,3 +417,11 @@ circle (`library/go/palette/palette_test.go:204-243`).
 | `jade`, `lapis`, `amber` | the paper | 4.6:1 |
 | `sel` | every plane | 3:1 |
 | `onSel`, `onSel2` | `sel` | 4.5:1 |
+
+The role tests cover these combinations. Check the final composite where
+an app places text over a tint or a state wash. For visual information
+needed to identify controls and their states, use the WCAG 3:1 non-text
+contrast criterion. A divider that marks a region is a grouping cue, so
+review it with its surrounding planes and their spacing.
+[Text contrast](https://www.w3.org/WAI/WCAG22/Understanding/contrast-minimum.html)
+· [Non-text contrast](https://www.w3.org/WAI/WCAG22/Understanding/non-text-contrast.html)

@@ -40,6 +40,73 @@ Keep that order in a desktop window, without taking the phone layout.
   Focus enters it, stays inside while open, and returns to the opener
   when it closes. Keep dismissal visible as well as available on Escape.
 
+## Compact desktop layouts
+
+Size the window around the work people do most often. Start with the
+normal amount of content and check the shortest and longest states before
+setting a minimum size. As the window grows, use the extra room for more
+rows, readable text, or a related pane. Use whitespace to separate groups.
+When a few short items sit far apart inside one group, tighten the group
+before adding another container.
+
+- **Group related work.** Use `s1` or `s2` between a label and its value,
+  then `s3` or `s4` between groups. Give each slab a job, such as holding
+  a task list or grouping controls for one setting. In an overview grid,
+  size each tile to its content and group short readings into a single
+  row. Use a small row for a countdown with a label and a value.
+- **Size controls to their job.** Keep plaques and switches at their
+  natural width. Give a field enough room for its expected value and let
+  longer explanations wrap in the reading column. Use one-line list rows
+  when the name identifies the item. Add a second line for information
+  that helps someone choose it.
+- **Keep actions near their content.** Put actions such as **New bot**
+  beside the list heading and row actions beside the item they affect.
+  Keep the heading and its action in view when a long list scrolls. Use
+  the pane's footer for actions or information that belong to the whole pane.
+- **Give each region an edge.** Align pane headers and reading insets to
+  the same grid. Let spacing group content within a pane. Where persistent
+  regions meet, make the join visible with their surface roles or one
+  continuous rule. Use a rule below a fixed toolbar or above a fixed
+  composer when its scrolling content can otherwise run into it.
+  See [colour hierarchy](palette.md#colour-hierarchy-on-a-screen).
+- **Change the layout when the work needs more room.** Show the list and
+  detail together while both remain readable and usable. When space runs
+  short, show one pane with a labeled way back to the list. Keep the
+  selection and return focus to it when the list reopens. In a grid, let
+  groups stack in reading order.
+
+Review the layout at its normal and narrow widths, with short, long and
+empty content. Check where the eye lands first, whether related items stay
+together, and whether the pointer and keyboard can reach the next action.
+Follow the [space and layout checklist](checklist.md#space-and-layout).
+
+The desktop sizing and pane behavior follow [Material 3 desktop
+guidance](https://m3.material.io/foundations/desktop), [Material 3 desktop
+components](https://m3.material.io/foundations/desktop/components), and
+[adaptive list-detail](https://developer.android.com/guide/navigation/navigation-3/recipes/material-listdetail).
+The list header and scrolling pattern follows the [shadcn/ui sidebar
+structure](https://ui.shadcn.com/docs/components/base/sidebar).
+
+For quick chat inside a list and detail surface, put the selected name, view
+tabs, and any Back action in the top bar. Give the transcript the width of the
+detail pane and keep a comfortable line length within each message. Place the
+composer and its attachment action at the bottom edge so they stay in view
+when the transcript scrolls. Grow the composer upward as text wraps or draft
+attachments appear. Put removable file chips just above the field and keep
+their focus rings in view. Put sent files beside their message.
+
+When a conversation creates work, show the task beside the message that led
+to it. Open its routine controls from the task and bring run results back to
+the same conversation. Give chat the reading position and use a labeled
+Work action in its header to open tasks and runs. At wide widths the work
+pane can open beside the transcript. At narrow widths it takes the detail
+pane and the header offers a clear return to chat. Use one line for each
+routine update or run in the transcript. In the work pane, put the task name
+and time on one row that opens the matching entry.
+Use a side drawer for bot settings. Keep profile, instructions and model
+choices easy to reach. Keep Save and Cancel just below the active form and
+let the form scroll when the window is short.
+
 ## Size classes
 
 Settings is a `FloatingWindow` of 1280 × 800, and it never gets smaller than
@@ -420,10 +487,8 @@ first opens (`docs/hub.md:115-123`; `HubSidebar.qml:83-86`;
 
 ## Other window shapes
 
-The Hub is a settings window. Three other Ryoku apps have window shapes the
-Hub does not, and keep their own layouts for them. They take the Hub's
-language for everything they share with it: the paper, the cut, the type, the
-plaques, the motion.
+The Hub is a settings window. Other Ryoku apps choose a window shape that
+fits their work. They share the Hub's paper, cut, type, plaques and motion.
 
 ### The list and detail window
 
@@ -450,6 +515,11 @@ styles the selection can be opaque, so fade the wash deliberately.
 The page title in `section` over one sentence of state, the search field,
 the filters with live counts, then the rows (tablets), grouped in the fixed
 order Needs you, Pinned, Running, Becoming, Stopped. The list is inset 10.
+
+Ryoni is a compact example. It puts **New bot** next to the bot list heading,
+uses a one-line row for each bot, and swaps the list and detail panes at
+narrow widths. The overview pairs one countdown row with a group of proposed
+tasks. See [Ryoni's workspace](../../ryoku/apps/ryoni/quickshell/Workspace.qml).
 
 #### The work pane
 

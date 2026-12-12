@@ -56,6 +56,9 @@ The rule is [styles.md](styles.md).
       light, including when selected, hovered, pressed or focused. Read
       contrast against the actual composite, not only the base roles
       ([palette.md](palette.md#contrast-targets)).
+- [ ] In grayscale the reading plane, the boundaries between panes and
+      the primary action are still easy to find. Large surfaces stay quiet
+      in colour, with chroma on selection, action and states.
 
 ## Shape
 
@@ -136,9 +139,21 @@ For a surface with pages of settings or facts:
 - [ ] Setting rows are at least 44 tall with the control right-aligned, at
       most 320 wide, 21 from the text; text wraps and never elides.
 - [ ] Plaques are small (32) unless the view needs a normal one (40).
-- [ ] Dialogs are `stone4`, cut 8, 520 wide by default, 34 padding, on the
-      scrim; they close on Escape or a press outside, and any open overlay
-      closes when the surface navigates away.
+- [ ] Controls fit their labels and values. Slabs group related content,
+      and list actions sit by the heading or row they affect.
+- [ ] Adjacent panes align at their headers and have a visible join. A
+      secondary inspector opens beside primary work when there is room
+      and has a labeled route when it occupies the detail pane.
+- [ ] At the normal window size and the narrow breakpoint, the reading
+      order works with short, long and empty content. A one-pane list and
+      detail layout keeps its selection and has a labeled way back.
+      See [Compact desktop layouts](layout.md#compact-desktop-layouts).
+- [ ] Dialogs are `stone4`, cut 8, on the scrim. The standard dialog starts
+      at 520 wide with 34 padding. Escape or a press outside dismisses it.
+      Any open overlay closes when the surface navigates away.
+- [ ] A short dialog fits its contents. The actions stay together and in
+      view with wrapped labels, validation errors, or a scrolling body.
+      See [Compact dialogs](components.md#dialogs-and-confirms).
 - [ ] An overview presents its live data with engraved charts, as Home's
       readings do.
 
