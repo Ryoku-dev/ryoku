@@ -1,6 +1,12 @@
 # Changelog: ryoku/hub/
 
 ## Unreleased
+### Fixed
+- **Your card appears in its saved design from the start.** Settings waits for
+  the selected design and its image layers instead of flashing the static card first.
+- **Your card picture loads again on merged-/usr systems.** Settings can
+  inspect and display the saved image without losing its existing card design.
+
 ### Removed
 - The built-in Oni System page. Ryoni is installed and configured separately.
 

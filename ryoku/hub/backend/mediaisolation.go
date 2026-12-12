@@ -79,6 +79,14 @@ func runtimeELFWithInterpreter(path string, files map[string]string, interpreter
 	}
 	defer f.Close()
 	files[path] = resolved
+	// Preserve the SONAME under the real library directory too: the sandbox
+	// has neither merged-/usr directory symlinks nor the host's loader cache.
+	dir, err := filepath.EvalSymlinks(filepath.Dir(path))
+	if err != nil {
+		return err
+	}
+	files[filepath.Join(dir, filepath.Base(path))] = resolved
+	files[resolved] = resolved
 	for _, p := range f.Progs {
 		if p.Type == elf.PT_INTERP {
 			b, e := io.ReadAll(io.LimitReader(p.Open(), 4096))

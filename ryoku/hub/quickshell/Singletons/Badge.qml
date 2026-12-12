@@ -9,6 +9,7 @@ Singleton {
 
     property bool settingsOpen: false
     property var status: ({})
+    property bool loaded: false
     readonly property string request: status.request || ""
     readonly property var badge: status.badge || null
     readonly property var ownBadge: root.badge
@@ -82,12 +83,13 @@ Singleton {
                 root.reread = false;
                 Qt.callLater(root.refresh);
             }
-            if (!ok) {
+            if (!ok)
                 root.fail("status", err);
-                return;
+            else {
+                try { root.status = JSON.parse(out); root.recovered("status"); }
+                catch (e) { root.error = I18n.tr("The badge status could not be read. Try again."); root.errorFrom = "status"; }
             }
-            try { root.status = JSON.parse(out); root.recovered("status"); }
-            catch (e) { root.error = I18n.tr("The badge status could not be read. Try again."); root.errorFrom = "status"; }
+            root.loaded = true;
         }, { timeout: 45000 });
     }
     function run(action, argv, done) {

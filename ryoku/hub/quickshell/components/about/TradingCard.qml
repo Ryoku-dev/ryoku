@@ -74,13 +74,18 @@ Item {
     property real captureAt: -1
     readonly property bool capturing: card.classic && card.captureAt >= 0
     readonly property vector2d tilt: card.classicMoving || card.capturing ? card.foil : Qt.vector2d(0, 0)
-    readonly property bool imagesReady: card.classic
+    readonly property bool selectionReady: !!card.traded || !!card.liveDesign || !!card.design || Badge.loaded
+    readonly property bool imagesReady: card.selectionReady && (card.classic
         ? background.ready && artLayers.ready && frameOverlay.ready && (card.cardSpec || cardFigure.ready) && (!card.badge || badgeSeal.ready)
-        : !!standFace.item && standFace.item.ready
+        : !!standFace.item && standFace.item.ready)
     // something on the card moves, so Share sends it moving
     readonly property bool animates: card.classic && (card.secret || card.designEffects.length > 0 || artLayers.moves
         || background.moves || frameOverlay.moves || (!card.cardSpec && cardFigure.sharesMotion))
     readonly property bool captureReady: card.imagesReady && (!!card.cardSpec || cardFigure.motionReady)
+    // Keep decoding while transparent; hiding the item would stop its motion.
+    // Never flash the default face or a partly loaded set of animated layers.
+    opacity: card.captureReady
+        || (card.selectionReady && !card.traded && !card.cardSpec && CardMedia.error !== "") ? 1 : 0
     readonly property var designEffects: card.cardSpec ? card.cardSpec.effects || [] : []
     readonly property real glitchStrength: {
         for (var i = 0; i < card.designEffects.length; ++i)
