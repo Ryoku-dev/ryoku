@@ -313,7 +313,7 @@ jobs:
             grep -Fxq mode=online "$stamp"
             [[ ! -e $RYOKU_TRIVY_ROOTFS/usr/share/ryoku/offline ]]
             for tool in local/bin/{xbps-install,xbps-query} bin/nix \
-              share/ryoku/{installation/backend/ryoku-install,void/iso/backend/ryoku-install,installation/iso/online/nixos.sh}; do
+              share/ryoku/{installation/backend/ryoku-install,void/iso/backend/ryoku-install,system/packages/resolve,installation/iso/online/nixos.sh}; do
               [[ -x $RYOKU_TRIVY_ROOTFS/usr/$tool ]] || { echo "::error::Missing executable /usr/$tool"; exit 1; }
             done
             [[ -s $RYOKU_TRIVY_ROOTFS/usr/share/pacman/keyrings/cachyos.gpg ]]

@@ -48,32 +48,13 @@ void_desktop_install() {
 
 void_deploy_user() {
   local user=$RYOKU_USERNAME home=/mnt/home/$RYOKU_USERNAME
-  local shell=/usr/bin/fish id account
-  local -a args=(users seed-self --rice default)
-
-  case ${RYOKU_LOGIN_SHELL:-fish} in
-    zsh) shell=/usr/bin/zsh ;;
-    bash) shell=/usr/bin/bash ;;
-  esac
-  if [[ -n ${RYOKU_HIDE_APPS:-} ]]; then
-    local -a hidden=()
-    IFS=, read -ra hidden <<<"$RYOKU_HIDE_APPS"
-    for id in "${hidden[@]}"; do args+=(--hide-app "$id"); done
-  fi
+  local account
 
   ryoku_seed_keymap
   ryoku_seed_wallpapers "$home"
   ryoku_deploy_chown "$user"
   for account in "${RYOKU_ACCOUNT_NAMES[@]}"; do
-    ryoku_narrate_seed_self "$account" default \
-      "${RYOKU_HIDE_APPS:-}" "${RYOKU_DROP_PACKAGES:-}" "$shell" runit \
-      "${RYOKU_LOCALE:-C.UTF-8}"
-    log 'provisioning the Ryoku desktop for %s' "$account"
-    run "$RYOKU_TARGET_CHROOT" /mnt chpst -u "$account:$account" \
-      env -i "HOME=/home/$account" "USER=$account" "LOGNAME=$account" "SHELL=$shell" \
-      "PATH=/usr/local/bin:/usr/bin:/bin" "LANG=${RYOKU_LOCALE:-C.UTF-8}" \
-      "RYOKU_HOST_INIT=runit" "RYOKU_DROP_PACKAGES=${RYOKU_DROP_PACKAGES:-}" \
-      /usr/bin/ryoku-host "${args[@]}"
+    ryoku_deploy_seed "$account" runit
   done
   ryoku_deploy_qylock
 }

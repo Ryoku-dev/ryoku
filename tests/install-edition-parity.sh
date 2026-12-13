@@ -88,6 +88,18 @@ write_contract() {
   require_fixed "$edition" "$INSTALL_DRYRUN_ROOT/ryoku/assets/wallpapers /mnt/home/ryoku/Pictures/Wallpapers" 'the seeded wallpaper set'
   require_fixed "$edition" 'deploying qylock bundle + SDDM clockwork theme' 'qylock and SDDM theme selection'
   require_fixed "$edition" 'RYOKU_QYLOCK_BUNDLE=/usr/share/ryoku/qylock RYOKU_QYLOCK_MODE=live SUDO_USER=ryoku' 'the qylock installer environment'
+  local account runtime command
+  for account in ryoku alice bob root; do
+    runtime=/run/ryoku-install/$account
+    require_fixed "$edition" "/mnt install -d -m 0700 -o $account -g $account $runtime" "$account's private lock directory"
+    if [[ $account == root ]]; then
+      command=$(grep -F ' /root/ryoku-install-qylock' "$out" | grep -F ' /mnt env ')
+    else
+      command=$(grep -F "env -i HOME=/home/$account " "$out" | grep -F '/usr/bin/ryoku-host users seed-self')
+    fi
+    [[ $command == *" RYOKU_QYLOCK_RUNTIME_DIR=$runtime "* && $command != *'_GUARDED='* ]] ||
+      fail "$edition did not isolate $account's Qylock guards"
+  done
   grep -qF 'welcome-seen' "$out" && fail "$edition pre-marked the welcome tour as seen"
   grep -qF 'keys-hint-seen' "$out" && fail "$edition pre-marked the intro hint as seen"
   require_fixed "$edition" 'DRYRUN: curl -fsSL https://ipinfo.io/timezone' 'online auto-timezone geolocation'

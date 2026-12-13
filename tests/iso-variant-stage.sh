@@ -104,7 +104,7 @@ ryoku_stage_variant universal "$tmp/universal"
   # shellcheck source=/dev/null
   source "$tmp/universal/profiledef.sh"
   for exe in /usr/local/bin/xbps-{install,query} \
-    /usr/share/ryoku/{installation/backend/ryoku-install,void/iso/backend/ryoku-install,installation/iso/online/nixos.sh,system/boot/limine/ryoku-windows-entry}; do
+    /usr/share/ryoku/{installation/backend/ryoku-install,void/iso/backend/ryoku-install,system/packages/resolve,installation/iso/online/nixos.sh,system/boot/limine/ryoku-windows-entry}; do
     [[ ${file_permissions[$exe]:-} == 0:0:755 ]] || fail "mkarchiso would strip the execute bit from $exe"
   done
 )

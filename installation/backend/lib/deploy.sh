@@ -407,8 +407,17 @@ ryoku_narrate_seed_self() {
     "$user" "$rice" "$hidden" "$shell" "$init" "$locale" "$dropped"
 }
 
+# Both chroots bind the live /run. The packaged Qylock installer otherwise
+# shares its mutation and generation locks in /tmp across unrelated accounts.
+ryoku_qylock_runtime() {
+  local account=$1
+  run "$RYOKU_TARGET_CHROOT" /mnt install -d -m 0700 -o "$account" -g "$account" "/run/ryoku-install/$account"
+}
+
 ryoku_deploy_seed() {
-  local user=$1 shell=/usr/bin/fish id
+  local user=$1 init=${2:-systemd} shell=/usr/bin/fish id
+  local -a as_user=(runuser -u "$user" --)
+  [[ $init != runit ]] || as_user=(chpst -u "$user:$user")
   local -a args=(users seed-self --rice default)
   case ${RYOKU_LOGIN_SHELL:-fish} in
     zsh) shell=/usr/bin/zsh ;;
@@ -420,17 +429,19 @@ ryoku_deploy_seed() {
     for id in "${hidden[@]}"; do args+=(--hide-app "$id"); done
   fi
   ryoku_narrate_seed_self "$user" default \
-    "${RYOKU_HIDE_APPS:-}" "${RYOKU_DROP_PACKAGES:-}" "$shell" systemd \
+    "${RYOKU_HIDE_APPS:-}" "${RYOKU_DROP_PACKAGES:-}" "$shell" "$init" \
     "${RYOKU_LOCALE:-C.UTF-8}"
-  if [[ ! -x /mnt/usr/bin/ryoku-host && -z ${RYOKU_DRYRUN:-} ]]; then
+  if [[ $init == systemd && ! -x /mnt/usr/bin/ryoku-host && -z ${RYOKU_DRYRUN:-} ]]; then
     log 'account provisioning: skipped (ryoku-host not installed)'
     return 0
   fi
   log 'provisioning the Ryoku desktop for %s' "$user"
-  run "$RYOKU_TARGET_CHROOT" /mnt runuser -u "$user" -- \
+  ryoku_qylock_runtime "$user"
+  run "$RYOKU_TARGET_CHROOT" /mnt "${as_user[@]}" \
     env -i "HOME=/home/$user" "USER=$user" "LOGNAME=$user" "SHELL=$shell" \
     "PATH=/usr/local/bin:/usr/bin:/bin" "LANG=${RYOKU_LOCALE:-C.UTF-8}" \
-    "RYOKU_HOST_INIT=systemd" "RYOKU_DROP_PACKAGES=${RYOKU_DROP_PACKAGES:-}" \
+    "RYOKU_HOST_INIT=$init" "RYOKU_DROP_PACKAGES=${RYOKU_DROP_PACKAGES:-}" \
+    "RYOKU_QYLOCK_RUNTIME_DIR=/run/ryoku-install/$user" \
     /usr/bin/ryoku-host "${args[@]}"
 }
 
@@ -498,11 +509,11 @@ ryoku_deploy_qylock() {
   run cp "$RYOKU_REPO/ryoku/lockscreen/install-qylock" /mnt/root/ryoku-install-qylock
   run chmod 755 /mnt/root/ryoku-sddm-setup /mnt/root/ryoku-install-qylock \
     /mnt/usr/share/ryoku/qylock/sddm-host/install-greeter-theme
-  local env="RYOKU_QYLOCK_BUNDLE=/usr/share/ryoku/qylock RYOKU_QYLOCK_MODE=live SUDO_USER=$RYOKU_USERNAME RYOKU_DRYRUN=${RYOKU_DRYRUN:-}"
-  # shellcheck disable=SC2086  # env assignments are intentionally word-split
-  run "$RYOKU_TARGET_CHROOT" /mnt env $env /root/ryoku-sddm-setup
-  # shellcheck disable=SC2086
-  run "$RYOKU_TARGET_CHROOT" /mnt env $env /root/ryoku-install-qylock
+  ryoku_qylock_runtime root
+  local -a env=(RYOKU_QYLOCK_BUNDLE=/usr/share/ryoku/qylock RYOKU_QYLOCK_MODE=live
+    "SUDO_USER=$RYOKU_USERNAME" "RYOKU_DRYRUN=${RYOKU_DRYRUN:-}" RYOKU_QYLOCK_RUNTIME_DIR=/run/ryoku-install/root)
+  run "$RYOKU_TARGET_CHROOT" /mnt env "${env[@]}" /root/ryoku-sddm-setup
+  run "$RYOKU_TARGET_CHROOT" /mnt env "${env[@]}" /root/ryoku-install-qylock
   run rm -f /mnt/root/ryoku-sddm-setup /mnt/root/ryoku-install-qylock
 }
 

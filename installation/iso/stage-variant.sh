@@ -125,6 +125,7 @@ _ryoku_stage_universal_profile() {
   # Restore only the commands the online dispatcher executes directly.
   for f in /usr/local/bin/xbps-{install,query} \
     /usr/share/ryoku/installation/backend/ryoku-install \
+    /usr/share/ryoku/system/packages/resolve \
     /usr/share/ryoku/void/iso/backend/ryoku-install \
     /usr/share/ryoku/installation/iso/online/nixos.sh; do
     if ! grep -Fq "[\"$f\"]" "$profile/profiledef.sh"; then
