@@ -45,6 +45,8 @@ KillMode=process
 OOMPolicy=continue
 ManagedOOMPreference=avoid
 Slice=session.slice
+# Keep the launcher responsive during builds without requiring CAP_SYS_NICE.
+CPUWeight=500
 
 [Install]
 WantedBy=ryoku-session.target
