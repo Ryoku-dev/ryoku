@@ -223,7 +223,7 @@ local steam_native = {
     -- low-latency presentation: let an unthrottled fullscreen game tear instead
     -- of vsyncing through the compositor, which cuts input lag and the frame-time
     -- hit when the Steam overlay composites on top. Pairs with
-    -- general.allow_tearing; Game Mode already forces this path at runtime.
+    -- general.allow_tearing, which the user can override even in Game Mode.
     immediate    = true,
 }
 local function steam_native_rule(name, match)
@@ -254,6 +254,40 @@ process_tag.add("steam-game", function(pid)
         if not_a_game[comm] then return false end
     end)
 end)
+
+-- Unreal Engine: the editor, its pop-ups (menus, toasts, asset pickers, most of
+-- them with an empty or per-build class) and the crash reporter. The inactive
+-- opacity made the editor see-through whenever a pop-up took focus, and it is
+-- a tool you watch while you work in another window. Every UE window (editor,
+-- pop-ups, Play In Editor, -game and Standalone, crash reporter) gets the
+-- steam-native look plus no animation and no dim, so none is ever
+-- see-through or dressed up. Tearing is the one split, and modules/tearing.lua
+-- owns it: Hyprland tears only a fullscreen window, and a fullscreened editor
+-- UI that tears looks broken, while its game windows tear like any game.
+local function steam_native_look_rule(name, match, extra)
+    local rule = { name = name, match = match }
+    for k, v in pairs(steam_native) do rule[k] = v end
+    for k, v in pairs(extra or {}) do rule[k] = v end
+    rule.immediate = nil
+    hl.window_rule(rule)
+end
+steam_native_look_rule("unreal-engine", { tag = "unreal-engine" }, { no_anim = true, no_dim = true })
+local unreal = process_tag.runs({ "^Unreal", "^UE[45]", "^CrashReportClie", "/Engine/Binaries/" })
+process_tag.add("unreal-engine", unreal)
+process_tag.add("unreal-game", function(pid)
+    return process_tag.cmdline(pid):find("\0-game\0", 1, true) ~= nil and unreal(pid)
+end)
+
+-- Parsec (class parsecd, under XWayland) shows another machine's screen: a
+-- see-through remote desktop is hard to read, and a stream that dims or
+-- locks mid-session is broken. It gets the steam-native look, tagged by
+-- process like the editor, and never tears.
+steam_native_look_rule("parsec", { tag = "parsec" })
+process_tag.add("parsec", process_tag.runs({ "^parsecd$" }))
+
+-- After every rule above that turns tearing on (steam-native-launched), so an
+-- editor or a Parsec that Steam launched stays untorn.
+require("modules.tearing").apply()
 
 -- The legacy Quickshell Ryotunes client maps with Quickshell's class and the
 -- title "Ryotunes", so it still needs its compositor floating rule. The Go app

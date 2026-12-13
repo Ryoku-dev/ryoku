@@ -4,7 +4,8 @@
 local source = "ryoku/hyprland/modules/window_rules.lua"
 
 local rules, handlers, dispatched = {}, {}, {}
-local environment = {
+local environment
+environment = {
     hl = {
         window_rule = function(rule) rules[#rules + 1] = rule end,
         on = function(event, handler) handlers[event] = handler end,
@@ -16,7 +17,16 @@ local environment = {
         dsp = { window = { resize = function(a) return a end, move = function(a) return a end } },
     },
     require = function(name)
-        if name == "modules.process_tag" then return { add = function() end } end
+        if name == "modules.process_tag" then
+            return {
+                add = function() end,
+                runs = function() return function() return false end end,
+                cmdline = function() return "" end,
+            }
+        end
+        if name == "modules.tearing" then
+            return assert(loadfile("ryoku/hyprland/modules/tearing.lua", "t", environment))()
+        end
         return require(name)
     end,
 }
