@@ -9,10 +9,12 @@ import "../../Singletons"
 Column {
     id: root
 
-    readonly property bool ryoku: {
+    readonly property string family: {
         Changes.revision;
-        return Changes.value({ store: "settings", key: "theme.colours", fallback: "ryoku" }) !== "wallpaper";
+        var s = Changes.stores["colours"];
+        return s ? s.read("policy") : "ryoku";
     }
+    readonly property bool ryoku: root.family === "ryoku"
     readonly property var desktop: Lithic.desktopRoles
     readonly property var roles: root.desktop.roles
     readonly property var swatches: root.ryoku
@@ -38,7 +40,7 @@ Column {
     Label {
         width: root.width
         text: root.ryoku
-            ? I18n.tr("Ryoku's own colours, in light or dark. Your wallpaper's scheme still colours the bars, terminal and apps.")
+            ? I18n.tr("Ryoku's own colours, in light or dark. Your wallpaper's scheme still colours terminals and apps.")
             : root.desktop.source === "scheme" ? I18n.tr("A fixed colour scheme, the same whatever the wallpaper.")
             : root.desktop.source === "wallpaper" ? I18n.tr("Drawn from your wallpaper, and redrawn when it changes.")
             : I18n.tr("No desktop palette yet; it appears once a wallpaper is set.")

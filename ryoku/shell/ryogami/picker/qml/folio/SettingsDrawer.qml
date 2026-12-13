@@ -58,14 +58,17 @@ Item {
     onShownChanged: if (drawer.shown) drawer._refreshRotation()
     readonly property var quick: {
         drawer.folio.rev
-        var follow = Settings.value("theme.policy") === "wallpaper"
+        var policy = String(Settings.value("theme.policy") || "ryoku")
+        var follow = policy === "wallpaper"
         var muted = Settings.value("wallpaperMute") === true
         var optimise = Settings.value("performance.autoOptimizeImages") === true
         return [
             { id: "rotate", glyph: "autorenew", title: I18n.tr("Auto-rotate"),
               line: drawer.rotating ? I18n.tr("Running") : I18n.tr("Off"), on: drawer.rotating },
             { id: "colours", glyph: "palette", title: I18n.tr("Wallpaper colours"),
-              line: follow ? I18n.tr("Each wallpaper sets the palette") : I18n.tr("Palette held"), on: follow },
+              line: follow ? I18n.tr("Each wallpaper sets the palette")
+                  : policy === "fixed" ? I18n.tr("Fixed palette")
+                  : I18n.tr("Ryoku's own colours"), on: follow },
             { id: "mute", glyph: muted ? "volume_off" : "volume_up", title: I18n.tr("Mute wallpapers"),
               line: muted ? I18n.tr("Videos and scenes are silent") : I18n.tr("Sound on"), on: muted },
             { id: "optimise", glyph: "auto_awesome", title: I18n.tr("Optimise new images"),
@@ -74,7 +77,7 @@ Item {
     }
     function toggleQuick(id) {
         if (id === "rotate") Daemon.call("settings.action", { id: "randomRotate" }, function () { drawer._refreshRotation() })
-        else if (id === "colours") Settings.set("theme.policy", Settings.value("theme.policy") === "wallpaper" ? "off" : "wallpaper")
+        else if (id === "colours") Settings.set("theme.policy", Settings.value("theme.policy") === "wallpaper" ? "ryoku" : "wallpaper")
         else if (id === "mute") Settings.set("wallpaperMute", Settings.value("wallpaperMute") !== true)
         else if (id === "optimise") Settings.set("performance.autoOptimizeImages", Settings.value("performance.autoOptimizeImages") !== true)
     }

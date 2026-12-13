@@ -24,6 +24,11 @@
   designs for org members. Card errors say "Ryoku's card service" and a failed
   request names the hostname that failed (`backend/teamhttp.go`,
   `RYOKU_CARDS_URL` beside `RYOKU_TEAM_URL`).
+- **The Style page and the wallpaper picker share one colour choice.** Colours
+  now offers Ryoku, Wallpaper or Fixed palette, and either surface moves the
+  same setting in Ryogami. Fixed palette picks its scheme from the shell's
+  catalog, so the choice actually applies across the desktop
+  (`schema/style.js`, `components/style/ColourStore.qml`).
 ### Removed
 - **Hyakki is not a Settings page.** Apps no longer installs, turns on or
   removes it, and a finished update no longer offers to open it.

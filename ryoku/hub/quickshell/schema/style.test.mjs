@@ -20,9 +20,21 @@ test("desktop original design has a separate setting from the four application s
 
 test("style summary distinguishes the app style from the desktop's authored design", () => {
     const summaries = load("../registry/summaries.js");
-    const values = {"theme.design": "material", "theme.colours": "wallpaper", "theme.subshellDesign": "original"};
-    const context = {settings: key => values[key], tr: value => value};
+    const values = {"theme.design": "material", "theme.subshellDesign": "original"};
+    const context = {
+        settings: key => values[key],
+        value: bind => (bind && bind.store === "colours" && bind.key === "policy" ? "wallpaper" : undefined),
+        tr: value => value,
+    };
     assert.equal(summaries.pageSummary("style", context), "Material for apps, subshell design for desktop, wallpaper colours");
     values["theme.subshellDesign"] = "system";
     assert.equal(summaries.pageSummary("style", context), "Material design in wallpaper colours");
+
+    const coldContext = {
+        settings: key => values[key],
+        value: () => undefined,
+        config: name => (name === "ryogami.json" ? { theme: { policy: "fixed" } } : undefined),
+        tr: value => value,
+    };
+    assert.equal(summaries.pageSummary("style", coldContext), "Material design in a fixed palette");
 });

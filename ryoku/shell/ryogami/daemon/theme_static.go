@@ -27,39 +27,57 @@ var nineToColorKey = map[string]string{
 	"tertiary":         "tertiary",
 }
 
-// Fire-and-forget so a slow or absent shell never blocks the caller.
-func shellTheme(name string) {
+var shellCmdRun = func(args ...string) error {
+	return exec.Command("ryoku-shell", args...).Run()
+}
+
+// Synchronous so the policy worker in theme_policy.go executes theme switches
+// strictly in order and reads settled state between steps.
+func shellTheme(name string) error {
 	if name == "" {
-		return
+		return nil
 	}
-	go func() { _ = exec.Command("ryoku-shell", "theme", name).Run() }()
+	return shellCmdRun("theme", name)
 }
 
-func setThemeFollow(follow bool) {
-	path := filepath.Join(ryokuConfigDir(), "theme.json")
-	doc := map[string]interface{}{}
-	loadJSON(path, &doc)
-	if cur, ok := doc["followWallpaper"].(bool); ok && cur == follow {
-		return
+// shellColours writes the palette family through the shell's own verb. The
+// settings store is the only writer of shell.json, so no file is touched here.
+// A value already in place is a no-op, so two controls cannot write each other.
+func shellColours(value string) error {
+	if value == "" {
+		return nil
 	}
-	doc["followWallpaper"] = follow
-	saveJSON(path, doc)
+	if cur := shellColoursName(); cur == value {
+		return nil
+	}
+	return shellCmdRun("colours", value)
 }
 
-func shellThemeName() string {
+func readShellTheme() (colours, theme string) {
 	b, err := os.ReadFile(filepath.Join(ryokuConfigDir(), "shell.json"))
 	if err != nil {
-		return ""
+		return "", ""
 	}
 	var s struct {
 		Theme struct {
-			Theme string `json:"theme"`
+			Colours string `json:"colours"`
+			Theme   string `json:"theme"`
 		} `json:"theme"`
 	}
 	if json.Unmarshal(b, &s) != nil {
-		return ""
+		return "", ""
 	}
-	return s.Theme.Theme
+	return s.Theme.Colours, s.Theme.Theme
+}
+
+func shellColoursName() string {
+	colours, _ := readShellTheme()
+	return colours
+}
+
+func shellThemeName() string {
+	_, theme := readShellTheme()
+	return theme
 }
 
 // Defaults on, matching the shell's own default.

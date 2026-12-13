@@ -8,6 +8,22 @@ import (
 	"strings"
 )
 
+func (d *daemon) saveMigratedTree(tree map[string]interface{}) bool {
+	out, err := json.MarshalIndent(tree, "", "  ")
+	if err != nil {
+		return false
+	}
+	if err := os.MkdirAll(ryokuConfigDir(), 0o755); err != nil {
+		return false
+	}
+	if err := settingsAtomicWrite(configPath(), out); err != nil {
+		return false
+	}
+	setSettingsBaseline(flattenSettings(tree))
+	d.reloadConfig()
+	return true
+}
+
 // migrateLegacyConfig folds the old picker's config in once, then renames it so it never runs again.
 func (d *daemon) migrateLegacyConfig() {
 	oldPath := filepath.Join(ryogamiWallConfigDir(), "config.json")
@@ -29,17 +45,8 @@ func (d *daemon) migrateLegacyConfig() {
 		changed = true
 	}
 
-	if changed {
-		out, err := json.MarshalIndent(tree, "", "  ")
-		if err != nil {
-			return
-		}
-		_ = os.MkdirAll(ryokuConfigDir(), 0o755)
-		if err := settingsAtomicWrite(configPath(), out); err != nil {
-			return // keep the source so the next boot retries
-		}
-		setSettingsBaseline(flattenSettings(tree))
-		d.reloadConfig()
+	if changed && !d.saveMigratedTree(tree) {
+		return // keep the source so the next boot retries
 	}
 	_ = os.Rename(oldPath, oldPath+".migrated")
 }
@@ -82,19 +89,8 @@ func (d *daemon) migratePickerState() {
 		setDotted(tree, key, value)
 		changed = true
 	}
-	if changed {
-		out, err := json.MarshalIndent(tree, "", "  ")
-		if err != nil {
-			return
-		}
-		if err := os.MkdirAll(ryokuConfigDir(), 0o755); err != nil {
-			return
-		}
-		if err := settingsAtomicWrite(configPath(), out); err != nil {
-			return
-		}
-		setSettingsBaseline(flattenSettings(tree))
-		d.reloadConfig()
+	if changed && !d.saveMigratedTree(tree) {
+		return
 	}
 	for _, key := range legacyKeys {
 		d.store.stateSet(key, nil)

@@ -160,7 +160,7 @@ Item {
     }
 
     readonly property bool light: root.val("theme.mode", "dark") === "light"
-    readonly property bool followWall: root.val("theme.policy", "wallpaper") === "wallpaper"
+    readonly property bool followWall: root.val("theme.policy", "ryoku") === "wallpaper"
 
     readonly property bool sticky: root.val("filterBar.sticky", true) === true
     property bool _restoring: false

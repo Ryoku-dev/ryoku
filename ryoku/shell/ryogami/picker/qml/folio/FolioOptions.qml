@@ -17,7 +17,11 @@ Item {
     Connections {
         target: Library
         function onOutputsChanged() { opts.revision++ }
-        function onChanged(collection) { opts.revision++ }
+        function onChanged(collection) {
+            opts.revision++;
+            if (collection === "themes")
+                opts.reloadThemes()
+        }
     }
     Connections {
         target: Settings
@@ -125,12 +129,44 @@ Item {
         return out;
     }
 
+    // The shell owns the colour scheme catalog, so the fixed palette dropdown
+    // must offer exactly the names `ryoku-shell theme` will accept. The audition
+    // sheet reads the same catalog through theme.previews.
+    property var _themeOptions: []
+
+    function reloadThemes() {
+        if (!Daemon.connected)
+            return;
+        Daemon.call("theme.previews", { backend: "ryoku" }, function(res, err) {
+            if (err || !res || !res.previews || res.previews.length === 0) {
+                console.warn("folio: no colour schemes in the shell catalog", err || "");
+                return;
+            }
+            var out = [];
+            for (var i = 0; i < res.previews.length; i++) {
+                var p = res.previews[i];
+                out.push({ value: String(p.value), label: String(p.label || p.value) });
+            }
+            opts._themeOptions = out;
+        });
+    }
+
+    Connections {
+        target: Daemon
+        function onReconnected() { opts.reloadThemes() }
+        function onConnectedChanged() {
+            if (Daemon.connected && opts._themeOptions.length === 0)
+                opts.reloadThemes();
+        }
+    }
+
+    Component.onCompleted: {
+        if (Daemon.connected)
+            opts.reloadThemes();
+    }
+
     function themes() {
-        var out = [];
-        var keys = Object.keys(Theme.presets);
-        for (var i = 0; i < keys.length; i++)
-            out.push({ value: keys[i], label: opts._title(keys[i]) });
-        return out;
+        return opts._themeOptions;
     }
 
     function recolourThemes() {

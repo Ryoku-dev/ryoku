@@ -69,8 +69,13 @@ func main() {
 //	ryogami settings set <key> <value>   JSON when it parses, else plain text; null resets
 //	ryogami settings set <json object>   several keys at once, one write per file
 //	ryogami settings reset <key>         back to the default
+//	ryogami settings sync-colours        reconcile shell theme/colour mirror
 func clientSettings(args []string) error {
-	const usage = "usage: ryogami settings get|set|reset <key> [value] | settings set <json object>"
+	const usage = "usage: ryogami settings get|set|reset <key> [value] | settings set <json object> | settings sync-colours"
+	if len(args) == 1 && args[0] == "sync-colours" {
+		_, err := sendRPC("settings.action", map[string]interface{}{"id": "syncThemePolicy"})
+		return err
+	}
 	if len(args) < 2 {
 		return fmt.Errorf(usage)
 	}
