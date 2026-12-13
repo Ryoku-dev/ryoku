@@ -143,6 +143,10 @@ Recommends:     power-profiles-daemon
 Suggests:       mpv
 Suggests:       mpv-mpris
 Suggests:       kitty
+Suggests:       tesseract-langpack-chi_sim
+Suggests:       tesseract-langpack-chi_tra
+Suggests:       tesseract-langpack-jpn
+Suggests:       tesseract-langpack-kor
 Suggests:       fish
 Suggests:       blesh
 Suggests:       zsh
