@@ -115,6 +115,7 @@ function parseRyoku(text) {
         bytes: bytesOf(a.size_bytes),
         removable: a.removable === true && a.builtin !== true,
         builtin: a.builtin === true,
+        checkout: a.id === "ryoport" && a.checkout === true,
         desktopId: desktopId(a.desktop_id),
         channel: String(a.channel || "stable")
     }));
@@ -295,7 +296,9 @@ function removal(app, apps) {
     return { names: same.map(a => a.name), others: same.filter(a => a.id !== app.id).map(a => a.name), bytes: app.bytes };
 }
 
-function ryokuCommand(verb, id) {
+function ryokuCommand(verb, id, checkout) {
+    if (id === "ryoport" && checkout === true)
+        return ["ryoku", "apps", "checkout", "--stdin-cancel", verb, id];
     return ["pkexec", "ryoku-host", "apps", "--stdin-cancel", "ryoku", verb, id];
 }
 

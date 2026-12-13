@@ -25,6 +25,11 @@ EOF
 # as pacman would; "slow" runs until its stdin says cancel or closes, then ends as ryoku-host does
 cat >"$work/bin/ryoku-host" <<'EOF'
 #!/usr/bin/env bash
+if [[ "$*" == "apps --stdin-cancel ryoku install ryotunes" ]]; then
+    touch "$XDG_RUNTIME_DIR/installed-ryotunes"
+    echo '{"event":"done","ok":true,"exit":0}'
+    exit 0
+fi
 name="${*: -1}"
 [ "$2" = --stdin-cancel ] || { echo "no --stdin-cancel" >&2; exit 2; }
 printf '{"event":"plan","action":"remove","steps":[{"manager":"pacman","name":"%s","version":"1"}]}\n' "$name"
@@ -53,6 +58,8 @@ EOF
 # and says so in its last event, as gpk does
 cat >"$work/bin/gpk" <<'EOF'
 #!/usr/bin/env bash
+if [[ "$1" == --version ]]; then echo "gpk 0.7.0"; exit 0; fi
+if [[ "$1" == apps ]]; then echo '{"data":[],"schema":1,"gpk_version":"0.7.0"}'; exit 0; fi
 name="${*: -1}"
 trap 'printf "{\"event\":\"done\",\"ok\":false,\"exit\":130,\"error\":\"stopped\"}\n"; exit 130' TERM
 printf '{"event":"plan","action":"remove","steps":[{"manager":"flatpak","name":"%s","version":"1"}]}\n' "$name"
@@ -60,12 +67,33 @@ printf '{"event":"step","index":0,"phase":"start"}\n'
 for i in 1 2 3 4 5 6 7 8 9 10; do sleep 0.5 & wait $!; done
 printf '{"event":"done","ok":true,"exit":0,"error":""}\n'
 EOF
-chmod +x "$work/bin/pkexec" "$work/bin/ryoku-host" "$work/bin/gpk"
+cat >"$work/bin/ryoku" <<'EOF'
+#!/usr/bin/env bash
+case "$*" in
+    "apps reconcile ryoport"|"apps reconcile ryotunes")
+        mv "$XDG_RUNTIME_DIR/installed-$3" "$XDG_RUNTIME_DIR/$3"
+        ;;
+    "apps list --json")
+        port=false
+        tunes=false
+        [[ -e "$XDG_RUNTIME_DIR/ryoport" ]] && port=true
+        [[ -e "$XDG_RUNTIME_DIR/ryotunes" ]] && tunes=true
+        printf '{"apps":[{"id":"ryoport","checkout":true,"installed":%s},{"id":"ryotunes","installed":%s}]}' "$port" "$tunes"
+        ;;
+    "apps checkout --stdin-cancel install ryoport")
+        touch "$XDG_RUNTIME_DIR/installed-ryoport"
+        echo '{"event":"done","ok":true,"exit":0}'
+        ;;
+    *) exit 2 ;;
+esac
+EOF
+chmod +x "$work/bin/ryoku" "$work/bin/pkexec" "$work/bin/ryoku-host" "$work/bin/gpk"
 
 env -u HYPRLAND_INSTANCE_SIGNATURE -u NIRI_SOCKET -u WAYLAND_DISPLAY \
 PATH="$work/bin:$PATH" \
 XDG_RUNTIME_DIR="$work/run" \
 XDG_CONFIG_HOME="$work/config" \
+XDG_DATA_HOME="$work/data" \
 XDG_STATE_HOME="$work/state" \
 XDG_CACHE_HOME="$work/cache" \
 QT_QPA_PLATFORM=offscreen \
@@ -75,4 +103,4 @@ if ! grep -q INSTALLED-APPS-FLOW-PASS "$work/log"; then
     grep INSTALLED-APPS-FLOW "$work/log" || sed -n '1,80p' "$work/log"
     exit 1
 fi
-echo "installed-apps-flow-probe: progress events drive the line to done; a failure shows Retry"
+echo "installed-apps-flow-probe: progress, Retry, cancellation and both inline installs passed"

@@ -170,11 +170,12 @@ Item {
     function askRyoku(app) {
         root.hub.confirm({
             title: I18n.tr("Remove %1?").arg(app.name),
-            text: (app.bytes > 0
-                ? I18n.tr("%1 is removed from this computer, and %2 is free again.").arg(app.name).arg(root.size(app.bytes))
-                : I18n.tr("%1 is removed from this computer.").arg(app.name))
-                + " " + I18n.tr("Settings asks for an administrator's password the first time.")
-                + " " + (app.id === "ryoni" ? I18n.tr("Your workspace and settings stay on this computer.") : I18n.tr("You can get it again from RyoStore.")),
+            text: (app.checkout ? I18n.tr("%1 is removed from this account.").arg(app.name)
+                : (app.bytes > 0
+                    ? I18n.tr("%1 is removed from this computer, and %2 is free again.").arg(app.name).arg(root.size(app.bytes))
+                    : I18n.tr("%1 is removed from this computer.").arg(app.name))
+                    + " " + I18n.tr("Settings asks for an administrator's password the first time."))
+                + " " + (app.id === "ryoni" ? I18n.tr("Your workspace and settings stay on this computer.") : I18n.tr("You can install it again here.")),
             actionText: I18n.tr("Remove")
         }, () => root.store.changeRyoku(app.id, "remove"));
     }
@@ -212,7 +213,12 @@ Item {
             if (!ok)
                 return;
             var name = root.store.job.label;
-            root.doneText = action === "update" ? I18n.tr("%1 is up to date.").arg(name) : I18n.tr("%1 was removed.").arg(name);
+            if (action === "install")
+                root.doneText = I18n.tr("%1 was installed.").arg(name);
+            else if (action === "update" && (target === "ryoku:ryotunes" || target === "ryoku:ryoport"))
+                root.doneText = I18n.tr("%1 was updated. If it is running, quit and reopen it.").arg(name);
+            else
+                root.doneText = action === "update" ? I18n.tr("%1 is up to date.").arg(name) : I18n.tr("%1 was removed.").arg(name);
             doneTimer.restart();
         }
     }

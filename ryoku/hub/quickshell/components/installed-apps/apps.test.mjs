@@ -199,3 +199,20 @@ test("Ryoni is managed once through the package helper and its launcher id match
         assert.deepEqual(plain(A.ryokuCommand(action, app.id)),
             ["pkexec", "ryoku-host", "apps", "--stdin-cancel", "ryoku", action, "ryoni"]);
 });
+
+test("Install goes directly through the package helper, except for a legacy Ryoport checkout", () => {
+    const rows = A.parseRyoku(JSON.stringify({apps: [
+        {id: "ryoport", checkout: true},
+        {id: "ryoport", checkout: "false"},
+        {id: "ryotunes", checkout: true},
+        {id: "ryomanager"}
+    ]}));
+    assert.deepEqual(plain(rows.map(a => a.checkout)), [true, false, false, false]);
+    for (const action of ["install", "update", "remove"]) {
+        assert.deepEqual(plain(A.ryokuCommand(action, "ryoport", true)),
+            ["ryoku", "apps", "checkout", "--stdin-cancel", action, "ryoport"]);
+        for (const a of rows.slice(1))
+            assert.deepEqual(plain(A.ryokuCommand(action, a.id, a.checkout)),
+                ["pkexec", "ryoku-host", "apps", "--stdin-cancel", "ryoku", action, a.id]);
+    }
+});

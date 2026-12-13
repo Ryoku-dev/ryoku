@@ -1,6 +1,7 @@
 # Changelog: ryoku/hub/
 
 ## Unreleased
+- Install Ryoport and Ryotunes directly from Installed apps. After installation, you can show or hide each app in search.
 - Show or hide your card on the Hub profile without opening Card Studio.
 - Touchpad gestures can change volume or mute audio. The editor checks zoom
   levels and keeps the Hyprdrive swipe on the plugin page.

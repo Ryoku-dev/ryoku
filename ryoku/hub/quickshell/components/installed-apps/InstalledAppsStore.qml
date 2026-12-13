@@ -22,13 +22,15 @@ Scope {
     property string gpkHave: ""
     property var ryoku: []
     property bool ryokuLoaded: false
+    property bool ryokuRefreshPending: false
     property string ryokuError: ""
+    property string launcherWarning: ""
     readonly property alias job: appJob
     // a fresh read skips gpk's cache, after something was removed or updated
     property bool fresh: false
 
     // quitting waits a little for a removal or update to end
-    readonly property bool unsettled: appJob.running
+    readonly property bool unsettled: appJob.running || reconcileProc.running
 
     function read(key) {
         return undefined;
@@ -45,7 +47,9 @@ Scope {
             versionProc.started = false;
             versionProc.running = true;
         }
-        if (!ryokuProc.running)
+        if (ryokuProc.running)
+            store.ryokuRefreshPending = true;
+        else
             ryokuProc.running = true;
     }
 
@@ -100,12 +104,12 @@ Scope {
         return appJob.start(id, "remove", a.name, how.argv);
     }
 
-    // a Ryoku app is updated or removed by its catalogue id, as root
+    // The catalogue knows when an older desktop owns the system files.
     function changeRyoku(id, verb) {
         var a = store.ryokuApp(id);
-        if (!a)
+        if (!a || store.unsettled)
             return false;
-        return appJob.start("ryoku:" + id, verb, a.name, Apps.ryokuCommand(verb, id));
+        return appJob.start("ryoku:" + id, verb, a.name, Apps.ryokuCommand(verb, id, a.checkout));
     }
 
     Component.onCompleted: Changes.registerStore("installed-apps", store)
@@ -113,9 +117,28 @@ Scope {
     RyokuUi.PackageJob {
         id: appJob
         onFinished: (target, action, ok) => {
-            // what is on the computer now, whether or not it went to the end
             store.fresh = true;
+            if (ok && (action === "install" || action === "update")
+                    && (target === "ryoku:ryotunes" || target === "ryoku:ryoport")) {
+                // The privileged package helper cannot reconcile this account's launchers.
+                store.launcherWarning = "";
+                reconcileProc.command = ["ryoku", "apps", "reconcile", target.slice(6)];
+                reconcileProc.running = true;
+                return;
+            }
             store.refresh();
+        }
+    }
+
+    Process {
+        id: reconcileProc
+        onExited: (code, status) => {
+            if (code !== 0)
+                store.launcherWarning = appJob.target;
+        }
+        onRunningChanged: {
+            if (!running)
+                Qt.callLater(store.refresh);
         }
     }
 
@@ -162,6 +185,11 @@ Scope {
             id: ryokuOut
         }
         onExited: (code, status) => {
+            if (store.ryokuRefreshPending) {
+                store.ryokuRefreshPending = false;
+                Qt.callLater(() => ryokuProc.running = true);
+                return;
+            }
             try {
                 store.ryoku = code === 0 ? Apps.parseRyoku(ryokuOut.text) : [];
                 store.ryokuError = code === 0 ? "" : I18n.tr("Ryoku's own apps could not be read.");

@@ -10,6 +10,54 @@ import "components/installed-apps"
 ShellRoot {
     id: probe
 
+    readonly property alias store: inventory
+    readonly property var hidden: []
+    readonly property bool canHide: true
+    function ryokuDetail(app, shown) { return app.name; }
+
+    InstalledAppsStore {
+        id: inventory
+        onRyokuChanged: {
+            if (probe.stage >= 6)
+                Qt.callLater(probe.checkInstall);
+        }
+    }
+
+    function named(node, name) {
+        if (node.objectName === name)
+            return node;
+        for (const child of node.children) {
+            const found = named(child, name);
+            if (found)
+                return found;
+        }
+        return null;
+    }
+
+    function checkInstall() {
+        const install = probe.named(appRow, "installRyokuApp");
+        if (!install || !inventory.ryokuApp(appRow.app.id)) {
+            probe.fail("missing Ryoku app or Install control");
+            probe.end();
+            return;
+        }
+        if (probe.stage === 6 || probe.stage === 8) {
+            probe.expect(install.visible && install.enabled && install.text === "Install", "missing inline Install");
+            probe.stage++;
+            install.clicked();
+            probe.expect(inventory.job.running && inventory.job.cancellable && !install.enabled, "Install did not start a cancellable job");
+            probe.expect(inventory.job.target === "ryoku:" + appRow.app.id, "Install targeted the wrong app");
+            return;
+        }
+        probe.expect(inventory.job.error === "" && appRow.app.installed && !install.visible, "failed to refresh after Install " + inventory.job.error);
+        if (probe.stage === 7) {
+            probe.stage = 8;
+            Qt.callLater(probe.checkInstall);
+        } else {
+            probe.end();
+        }
+    }
+
     property int failures: 0
     property int stage: 0
     property bool sawWorking: false
@@ -49,6 +97,14 @@ ShellRoot {
         Item {
             width: 600
             height: 200
+            RyokuAppRow {
+                id: appRow
+                visible: probe.stage >= 6
+                index: 0
+                host: probe
+                app: inventory.ryokuApp(probe.stage >= 8 ? "ryotunes" : "ryoport")
+                    || ({ id: "", desktopId: "", name: "", installed: false, builtin: false })
+            }
             JobLine {
                 id: line
                 job: job
@@ -129,7 +185,8 @@ ShellRoot {
             probe.expect(!ok && job.cancelled, "a removal as root, cancelled, did not end cancelled");
             probe.expect(job.state.finished && job.state.error === "cancelled", "ryoku-host never heard the stop: " + JSON.stringify(job.state));
             probe.expect(line.showError && probe.retryPlaque() !== null && !probe.retryPlaque().visible, "a cancelled removal offers Retry");
-            probe.end();
+            probe.stage = 6;
+            inventory.refresh();
             break;
         }
     }
