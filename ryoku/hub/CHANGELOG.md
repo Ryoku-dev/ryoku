@@ -14,6 +14,9 @@
   levels and keeps the Hyprdrive swipe on the plugin page.
 - Umbriel users can turn title bars on or off in Window Manager.
 ### Fixed
+- **Settings pages scroll with the mouse wheel again.** Wheel and trackpad
+  steps move the page at once, and no step is lost while a search result is
+  being shown (`quickshell/components/SettingsPage.qml`).
 - Your card appears at once on Home. Settings checked its design again from scratch, over the network, every time it opened.
 - Home no longer shows an old picture of yours in place of the card design you wear.
 - Open Ryostore works again from every page, and pages load their pictures from this computer instead of downloading them each time.
