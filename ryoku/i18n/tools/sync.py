@@ -204,7 +204,7 @@ def _shebang(path):
 VERBATIM = {"GB", "MB", "KB", "TB", "KiB", "MiB", "GiB", "Hz", "kHz", "MHz",
             "GHz", "ms", "px", "dpi", "fps", "W", "mW", "V", "mV", "C", "F",
             "RX", "TX", "IP", "OS", "WM", "FG", "WE", "CPU", "GPU", "RAM",
-            "Ryoku", "\u00b0C", "\u00b0F", "CR", "CW", "P1", "P2"}
+            "Ryoku", "Ryoku Ember", "\u00b0C", "\u00b0F", "CR", "CW", "P1", "P2"}
 
 
 def _copy(s):
