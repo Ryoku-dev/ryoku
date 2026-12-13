@@ -12,6 +12,12 @@
   previews the cleanup. Verified checkout files move to a private archive.
   The previous standalone installer removes its own service and launcher.
   The current Ryoni release and personal data stay in place.
+- **`ryoku update` asks before moving a checkout with edits.** Decline in
+  the Hub, on the desktop or in a terminal to stay on the current commit.
+  If both sides changed the same files, a second question offers to keep
+  the incoming files and save your edits in a named stash. Other edits
+  remain unstaged. Separate staged and working copies pause the update,
+  as do untracked or ignored files that would be overwritten.
 - **The desktop no longer installs or repairs Oni integrations.** Ryoni's
   independent installer owns its harness and helper setup; the desktop keeps
   only its browser palette integration.

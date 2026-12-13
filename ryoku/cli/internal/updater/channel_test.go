@@ -7,6 +7,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -44,6 +45,33 @@ func writeFile(t *testing.T, path, body string) {
 	if err := os.WriteFile(path, []byte(body), 0o644); err != nil {
 		t.Fatal(err)
 	}
+}
+
+// acceptConsent answers both consent questions yes for this test, so the dirty
+// tests exercise the move instead of the terminal fallback.
+func acceptConsent(t *testing.T) {
+	t.Helper()
+	prevStash, prevOverlap := consentStash, consentOverlap
+	consentStash = func(string, string, []string) bool { return true }
+	consentOverlap = func(string, string, []string) bool { return true }
+	t.Cleanup(func() { consentStash, consentOverlap = prevStash, prevOverlap })
+}
+
+// acceptConsentRecording also reports whether the overlap question was asked,
+// and the files it named.
+func acceptConsentRecording(t *testing.T) (*bool, *[]string) {
+	t.Helper()
+	asked := false
+	named := &[]string{}
+	prevStash, prevOverlap := consentStash, consentOverlap
+	consentStash = func(string, string, []string) bool { return true }
+	consentOverlap = func(_ string, _ string, files []string) bool {
+		asked = true
+		*named = append([]string(nil), files...)
+		return true
+	}
+	t.Cleanup(func() { consentStash, consentOverlap = prevStash, prevOverlap })
+	return &asked, named
 }
 
 // commitPush writes a file in work, commits it, and pushes the channel branch.
@@ -394,7 +422,7 @@ func TestChannelUpdateDeploysWithoutFastForwardOffChannel(t *testing.T) {
 	}
 }
 
-func TestChannelUpdateDeploysWithoutFastForwardWhenDirty(t *testing.T) {
+func TestChannelUpdateFastForwardsDirtyTree(t *testing.T) {
 	root := t.TempDir()
 	origin := filepath.Join(root, "origin.git")
 	work := filepath.Join(root, "work")
@@ -409,25 +437,32 @@ func TestChannelUpdateDeploysWithoutFastForwardWhenDirty(t *testing.T) {
 	mustGit(t, work, "add", "-A")
 	mustGit(t, work, "commit", "-m", "seed with deploy stub")
 	mustGit(t, work, "push", "origin", "main")
-	on := strings.TrimSpace(mustGit(t, work, "rev-parse", "HEAD"))
 
 	other := filepath.Join(root, "other")
 	mustGit(t, "", "clone", origin, other)
 	commitPush(t, other, "feature", "x\n", "add feature", "main")
 
 	writeFile(t, filepath.Join(work, "README"), "dirty\n") // uncommitted edit to a tracked file
+	acceptConsent(t)
 
 	t.Setenv("RYOKU_REPO", work)
 	t.Setenv("RYOKU_CHANNEL", "main")
 	t.Setenv("XDG_RUNTIME_DIR", root)
 
-	// A dirty tree must not be fast-forwarded (it would clobber work in progress),
-	// but the redeploy still runs.
+	// Tracked edits are stashed around the fast-forward and put back, so the
+	// redeploy runs on the new tip and the in-progress edit is still in the tree.
 	if err := channelUpdate(); err != nil {
 		t.Fatalf("channelUpdate dirty: err=%v, want nil", err)
 	}
-	if got := strings.TrimSpace(mustGit(t, work, "rev-parse", "HEAD")); got != on {
-		t.Errorf("dirty update fast-forwarded the tree (HEAD %s, want %s)", got, on)
+	want := strings.TrimSpace(mustGit(t, work, "rev-parse", "refs/remotes/origin/main"))
+	if got := strings.TrimSpace(mustGit(t, work, "rev-parse", "HEAD")); got != want {
+		t.Errorf("dirty update HEAD = %s, want origin/main %s", got, want)
+	}
+	if body, err := os.ReadFile(filepath.Join(work, "README")); err != nil || string(body) != "dirty\n" {
+		t.Errorf("README = %q, %v; want the local edit kept", body, err)
+	}
+	if stash := strings.TrimSpace(mustGit(t, work, "stash", "list")); stash != "" {
+		t.Errorf("stash = %q, want empty after a clean restore", stash)
 	}
 }
 
@@ -724,7 +759,84 @@ func TestSyncChannelResetsDivergedChannelBranch(t *testing.T) {
 	}
 }
 
-func TestSyncChannelLeavesDirtyTree(t *testing.T) {
+func TestSyncChannelFastForwardsDirtyTree(t *testing.T) {
+	root := t.TempDir()
+	origin := filepath.Join(root, "origin.git")
+	work := filepath.Join(root, "work")
+	mustGit(t, "", "init", "--bare", "-b", "main", origin)
+	mustGit(t, "", "clone", origin, work)
+	commitPush(t, work, "README", "one\n", "first commit", "main")
+
+	// origin/main advances a different file; the checkout is behind and README
+	// has an uncommitted edit the incoming commit does not touch.
+	other := filepath.Join(root, "other")
+	mustGit(t, "", "clone", origin, other)
+	commitPush(t, other, "f1", "x\n", "upstream commit", "main")
+	mustGit(t, work, "fetch", "origin", "main")
+	want := strings.TrimSpace(mustGit(t, work, "rev-parse", "refs/remotes/origin/main"))
+	writeFile(t, filepath.Join(work, "README"), "dirty edit\n")
+	acceptConsent(t)
+
+	if err := syncChannel(work, "main", "refs/remotes/origin/main"); err != nil {
+		t.Fatalf("syncChannel: %v", err)
+	}
+	if head := strings.TrimSpace(mustGit(t, work, "rev-parse", "HEAD")); head != want {
+		t.Errorf("HEAD = %s, want %s: tracked edits must not block the fast-forward", head, want)
+	}
+	if body, err := os.ReadFile(filepath.Join(work, "README")); err != nil || string(body) != "dirty edit\n" {
+		t.Errorf("README = %q, %v; want the local edit restored", body, err)
+	}
+	if stash := strings.TrimSpace(mustGit(t, work, "stash", "list")); stash != "" {
+		t.Errorf("stash = %q, want empty after a clean restore", stash)
+	}
+}
+
+func TestSyncChannelDirtyConflictKeepsStash(t *testing.T) {
+	root := t.TempDir()
+	origin := filepath.Join(root, "origin.git")
+	work := filepath.Join(root, "work")
+	mustGit(t, "", "init", "--bare", "-b", "main", origin)
+	mustGit(t, "", "clone", origin, work)
+	commitPush(t, work, "README", "one\n", "first commit", "main")
+	commitPush(t, work, "NOTE", "keep\n", "add note", "main")
+
+	other := filepath.Join(root, "other")
+	mustGit(t, "", "clone", origin, other)
+	commitPush(t, other, "README", "upstream\n", "upstream readme", "main")
+	mustGit(t, work, "fetch", "origin", "main")
+	want := strings.TrimSpace(mustGit(t, work, "rev-parse", "refs/remotes/origin/main"))
+	writeFile(t, filepath.Join(work, "README"), "dirty readme\n")
+	writeFile(t, filepath.Join(work, "NOTE"), "dirty note\n")
+	asked, named := acceptConsentRecording(t)
+
+	if err := syncChannel(work, "main", "refs/remotes/origin/main"); err != nil {
+		t.Fatalf("syncChannel: %v", err)
+	}
+	if !*asked {
+		t.Error("overlap consent was not asked before the move")
+	}
+	if !slices.Equal(*named, []string{"README"}) {
+		t.Errorf("overlap = %v, want [README]", *named)
+	}
+	if head := strings.TrimSpace(mustGit(t, work, "rev-parse", "HEAD")); head != want {
+		t.Errorf("HEAD = %s, want %s: a conflict must not cancel the fast-forward", head, want)
+	}
+	if body, err := os.ReadFile(filepath.Join(work, "README")); err != nil || string(body) != "upstream\n" {
+		t.Errorf("README = %q, %v; want the upstream copy", body, err)
+	}
+	if body, err := os.ReadFile(filepath.Join(work, "NOTE")); err != nil || string(body) != "dirty note\n" {
+		t.Errorf("NOTE = %q, %v; want the local edit kept", body, err)
+	}
+	if strings.TrimSpace(mustGit(t, work, "diff", "--name-only", "--diff-filter=U")) != "" {
+		t.Error("conflict markers left in the index")
+	}
+	stash := mustGit(t, work, "stash", "list")
+	if !strings.Contains(stash, "ryoku update: tracked local edits") {
+		t.Errorf("stash = %q, want the conflicted local edits kept", stash)
+	}
+}
+
+func TestSyncChannelRestoresStashWhenFastForwardFails(t *testing.T) {
 	root := t.TempDir()
 	origin := filepath.Join(root, "origin.git")
 	work := filepath.Join(root, "work")
@@ -733,18 +845,26 @@ func TestSyncChannelLeavesDirtyTree(t *testing.T) {
 	commitPush(t, work, "README", "one\n", "first commit", "main")
 	before := strings.TrimSpace(mustGit(t, work, "rev-parse", "HEAD"))
 
-	// origin/main advances; the checkout is behind but has uncommitted changes.
 	other := filepath.Join(root, "other")
 	mustGit(t, "", "clone", origin, other)
-	commitPush(t, other, "f1", "x\n", "upstream commit", "main")
+	commitPush(t, other, "app/new.qml", "upstream\n", "add app", "main")
 	mustGit(t, work, "fetch", "origin", "main")
-	writeFile(t, filepath.Join(work, "README"), "dirty edit\n")
 
-	if err := syncChannel(work, "main", "refs/remotes/origin/main"); err != nil {
-		t.Fatalf("syncChannel: %v", err)
+	writeFile(t, filepath.Join(work, "README"), "dirty edit\n")
+	writeFile(t, filepath.Join(work, "app", "new.qml"), "mine\n")
+	acceptConsent(t)
+
+	if err := syncChannel(work, "main", "refs/remotes/origin/main"); err == nil {
+		t.Fatal("syncChannel: err=nil, want an error when an untracked file collides")
 	}
 	if head := strings.TrimSpace(mustGit(t, work, "rev-parse", "HEAD")); head != before {
-		t.Errorf("HEAD = %s, want unchanged %s: a dirty tree must not be fast-forwarded", head, before)
+		t.Errorf("HEAD = %s, want unchanged %s: a failed fast-forward must not move", head, before)
+	}
+	if body, err := os.ReadFile(filepath.Join(work, "README")); err != nil || string(body) != "dirty edit\n" {
+		t.Errorf("README = %q, %v; want the local edit put back", body, err)
+	}
+	if stash := strings.TrimSpace(mustGit(t, work, "stash", "list")); stash != "" {
+		t.Errorf("stash = %q, want empty after the failed move puts the edit back", stash)
 	}
 }
 
@@ -900,5 +1020,179 @@ func TestRyokuChannelPrefersPackagedOverStaleEnv(t *testing.T) {
 	t.Setenv("RYOKU_CHANNEL", "unstable-dev") // the stale login env
 	if got := ryokuChannel(); got != "testing" {
 		t.Fatalf("ryokuChannel = %q, want testing (the packaged Server wins over the stale env)", got)
+	}
+}
+
+// A dirty checkout the person declined to stash stays exactly where it is; the
+// update still deploys the commit the box runs, which is the old behaviour for
+// a checkout nobody wants moved.
+func TestSyncChannelDirtyTreeDeclinedKeepsCheckout(t *testing.T) {
+	root := t.TempDir()
+	origin := filepath.Join(root, "origin.git")
+	work := filepath.Join(root, "work")
+	mustGit(t, "", "init", "--bare", "-b", "main", origin)
+	mustGit(t, "", "clone", origin, work)
+	commitPush(t, work, "README", "one\n", "first commit", "main")
+	before := strings.TrimSpace(mustGit(t, work, "rev-parse", "HEAD"))
+
+	other := filepath.Join(root, "other")
+	mustGit(t, "", "clone", origin, other)
+	commitPush(t, other, "f1", "x\n", "upstream commit", "main")
+	mustGit(t, work, "fetch", "origin", "main")
+	writeFile(t, filepath.Join(work, "README"), "dirty edit\n")
+
+	var asked []string
+	prevStash, prevOverlap := consentStash, consentOverlap
+	consentStash = func(_ string, _ string, files []string) bool {
+		asked = append([]string(nil), files...)
+		return false
+	}
+	consentOverlap = func(string, string, []string) bool {
+		t.Error("overlap asked after the stash was declined")
+		return false
+	}
+	t.Cleanup(func() { consentStash, consentOverlap = prevStash, prevOverlap })
+
+	if err := syncChannel(work, "main", "refs/remotes/origin/main"); err != nil {
+		t.Fatalf("syncChannel: %v", err)
+	}
+	if !slices.Equal(asked, []string{"README"}) {
+		t.Errorf("stash question named %v, want [README]", asked)
+	}
+	if head := strings.TrimSpace(mustGit(t, work, "rev-parse", "HEAD")); head != before {
+		t.Errorf("HEAD = %s, want unchanged %s after a decline", head, before)
+	}
+	if body, err := os.ReadFile(filepath.Join(work, "README")); err != nil || string(body) != "dirty edit\n" {
+		t.Errorf("README = %q, %v; want the local edit untouched", body, err)
+	}
+	if stash := strings.TrimSpace(mustGit(t, work, "stash", "list")); stash != "" {
+		t.Errorf("stash = %q, want nothing stashed after a decline", stash)
+	}
+}
+
+// Declining the overlap warning leaves the checkout untouched too: the warning
+// exists so the person can choose before anything moves.
+func TestSyncChannelOverlapDeclinedKeepsCheckout(t *testing.T) {
+	root := t.TempDir()
+	origin := filepath.Join(root, "origin.git")
+	work := filepath.Join(root, "work")
+	mustGit(t, "", "init", "--bare", "-b", "main", origin)
+	mustGit(t, "", "clone", origin, work)
+	commitPush(t, work, "README", "one\n", "first commit", "main")
+	before := strings.TrimSpace(mustGit(t, work, "rev-parse", "HEAD"))
+
+	other := filepath.Join(root, "other")
+	mustGit(t, "", "clone", origin, other)
+	commitPush(t, other, "README", "upstream\n", "upstream readme", "main")
+	mustGit(t, work, "fetch", "origin", "main")
+	writeFile(t, filepath.Join(work, "README"), "dirty readme\n")
+
+	var named []string
+	prevStash, prevOverlap := consentStash, consentOverlap
+	consentStash = func(string, string, []string) bool { return true }
+	consentOverlap = func(_ string, _ string, files []string) bool {
+		named = append([]string(nil), files...)
+		return false
+	}
+	t.Cleanup(func() { consentStash, consentOverlap = prevStash, prevOverlap })
+
+	if err := syncChannel(work, "main", "refs/remotes/origin/main"); err != nil {
+		t.Fatalf("syncChannel: %v", err)
+	}
+	if !slices.Equal(named, []string{"README"}) {
+		t.Errorf("overlap named %v, want [README]", named)
+	}
+	if head := strings.TrimSpace(mustGit(t, work, "rev-parse", "HEAD")); head != before {
+		t.Errorf("HEAD = %s, want unchanged %s after declining the overlap", head, before)
+	}
+	if stash := strings.TrimSpace(mustGit(t, work, "stash", "list")); stash != "" {
+		t.Errorf("stash = %q, want nothing stashed", stash)
+	}
+}
+
+// A staged edit comes back unstaged: the stash carries the index, and the
+// restored file belongs in the worktree, not staged on top of the new commit.
+func TestSyncChannelRestoresStagedEditsUnstaged(t *testing.T) {
+	root := t.TempDir()
+	origin := filepath.Join(root, "origin.git")
+	work := filepath.Join(root, "work")
+	mustGit(t, "", "init", "--bare", "-b", "main", origin)
+	mustGit(t, "", "clone", origin, work)
+	commitPush(t, work, "README", "one\n", "first commit", "main")
+
+	other := filepath.Join(root, "other")
+	mustGit(t, "", "clone", origin, other)
+	commitPush(t, other, "f1", "x\n", "upstream commit", "main")
+	mustGit(t, work, "fetch", "origin", "main")
+	want := strings.TrimSpace(mustGit(t, work, "rev-parse", "refs/remotes/origin/main"))
+
+	writeFile(t, filepath.Join(work, "README"), "staged edit\n")
+	mustGit(t, work, "add", "README")
+	acceptConsent(t)
+
+	if err := syncChannel(work, "main", "refs/remotes/origin/main"); err != nil {
+		t.Fatalf("syncChannel: %v", err)
+	}
+	if head := strings.TrimSpace(mustGit(t, work, "rev-parse", "HEAD")); head != want {
+		t.Errorf("HEAD = %s, want %s", head, want)
+	}
+	if body, err := os.ReadFile(filepath.Join(work, "README")); err != nil || string(body) != "staged edit\n" {
+		t.Errorf("README = %q, %v; want the local edit back", body, err)
+	}
+	if staged := strings.TrimSpace(mustGit(t, work, "diff", "--cached", "--name-only")); staged != "" {
+		t.Errorf("staged = %q, want the restored edit unstaged", staged)
+	}
+	if dirty := strings.TrimSpace(mustGit(t, work, "diff", "--name-only")); dirty != "README" {
+		t.Errorf("unstaged = %q, want README", dirty)
+	}
+}
+
+// A clean checkout never asks: the question is only for tracked edits.
+func TestSyncChannelCleanTreeAsksNothing(t *testing.T) {
+	root := t.TempDir()
+	origin := filepath.Join(root, "origin.git")
+	work := filepath.Join(root, "work")
+	mustGit(t, "", "init", "--bare", "-b", "main", origin)
+	mustGit(t, "", "clone", origin, work)
+	commitPush(t, work, "README", "one\n", "first commit", "main")
+
+	other := filepath.Join(root, "other")
+	mustGit(t, "", "clone", origin, other)
+	commitPush(t, other, "f1", "x\n", "upstream commit", "main")
+	mustGit(t, work, "fetch", "origin", "main")
+	want := strings.TrimSpace(mustGit(t, work, "rev-parse", "refs/remotes/origin/main"))
+
+	prevStash, prevOverlap := consentStash, consentOverlap
+	consentStash = func(string, string, []string) bool {
+		t.Error("stash question asked for a clean checkout")
+		return false
+	}
+	consentOverlap = func(string, string, []string) bool {
+		t.Error("overlap question asked for a clean checkout")
+		return false
+	}
+	t.Cleanup(func() { consentStash, consentOverlap = prevStash, prevOverlap })
+
+	if err := syncChannel(work, "main", "refs/remotes/origin/main"); err != nil {
+		t.Fatalf("syncChannel: %v", err)
+	}
+	if head := strings.TrimSpace(mustGit(t, work, "rev-parse", "HEAD")); head != want {
+		t.Errorf("HEAD = %s, want %s", head, want)
+	}
+}
+
+func TestTrackedEditsIgnoresUntrackedFiles(t *testing.T) {
+	root := t.TempDir()
+	work := filepath.Join(root, "work")
+	mustGit(t, "", "init", "-b", "main", work)
+	writeFile(t, filepath.Join(work, "README"), "one\n")
+	mustGit(t, work, "add", "-A")
+	mustGit(t, work, "commit", "-m", "first commit")
+
+	writeFile(t, filepath.Join(work, "README"), "dirty\n")
+	writeFile(t, filepath.Join(work, "build-artifact"), "stray\n")
+
+	if got, err := trackedEdits(work); err != nil || !slices.Equal(got.files, []string{"README"}) {
+		t.Errorf("trackedEdits = %v, %v, want [README]; untracked files must not count", got.files, err)
 	}
 }

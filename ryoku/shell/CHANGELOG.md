@@ -34,6 +34,9 @@
 - **Chat with your Ryoni bots in Kit.** Super+K → Bots shows their tasks and
   next routines. Open Chat to send a message or attach a file, or open the
   same conversation in Ryoni.
+- **Review local edits before updating.** The desktop asks before moving
+  a checkout with changes and names the files that overlap with the update.
+  Press Escape to stay on the current commit.
 - **Oni no longer runs inside the desktop shell.** Ryoni's independent
   runtime owns its approvals, helper and bot wakeups. The shell's search,
   downloads, screenshot tools and browser palette remain available without it.

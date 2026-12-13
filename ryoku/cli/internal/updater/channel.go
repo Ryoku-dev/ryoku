@@ -186,10 +186,13 @@ func channelUpdate() error {
 	}
 	if after := gitShort(repo, "HEAD"); after != before {
 		progress.logf(i18n.T("Advanced %s → %s (v%s %s)"), before, after, readVersion(repo), ch)
-	} else if sameCommit(repo, target, "refs/remotes/origin/"+ch) {
+	} else if isAncestor(repo, target, "HEAD") && sameCommit(repo, target, "refs/remotes/origin/"+ch) {
 		progress.logf(i18n.T("Already on the latest %s (v%s, %s)"), ch, readVersion(repo), before)
-	} else {
+	} else if isAncestor(repo, target, "HEAD") {
 		progress.logf(i18n.T("Already on the latest checked %s commit (v%s, %s)"), ch, readVersion(repo), before)
+	} else {
+		progress.logf(i18n.T("Stayed on %s; origin/%s was not taken while the checkout keeps its local changes"),
+			before, ch)
 	}
 
 	// The last checked commit can trail one already deployed, from another
@@ -340,36 +343,105 @@ func readVersion(repo string) string {
 	return strings.TrimSpace(string(b))
 }
 
-// syncChannel advances a clean checkout onto target when that is a lossless
-// fast-forward, whatever branch is checked out. A branch that already contains
-// the target is left alone; a diverged branch keeps its own commits, except the
-// channel branch, which mirrors upstream and is reset onto the same target.
-// Local edits to tracked files are never touched. Every path that declines to
-// advance logs why, so a skip is not mistaken for a successful update.
+// consentStash and consentOverlap ask the person before the update moves a
+// checkout that carries tracked edits. Package vars so tests answer without a
+// desktop, a Hub or a terminal.
+var (
+	consentStash   = askStashConsent
+	consentOverlap = askOverlapConsent
+)
+
+// syncChannel leaves an ahead checkout and a diverged development branch alone.
+// A channel branch can follow rewritten history after saving its local commits.
 func syncChannel(repo, ch, target string) error {
 	remote := "refs/remotes/origin/" + ch
-	// No channel ref to track (offline first run, or the branch is gone): deploy
-	// what is checked out rather than guess.
 	if _, err := sys.RunOut("git", "-C", repo, "rev-parse", "--verify", "--quiet", remote); err != nil {
 		progress.logf(i18n.T("No origin/%s to track (offline, or the branch is gone); deploying the checkout as-is"), ch)
 		return nil
 	}
-	// untracked files don't block a fast-forward (git refuses one that would
-	// overwrite them, which surfaces as a real error below). Counting them as
-	// dirty froze boxes: one stray build artifact and update redeployed the same
-	// commit forever.
-	if dirty, _ := sys.RunOut("git", "-C", repo, "status", "--porcelain", "--untracked-files=no"); strings.TrimSpace(dirty) != "" {
-		progress.logf(i18n.T("Uncommitted changes in %s; staying on %s (commit or stash them, then update again)"),
-			repo, gitShort(repo, "HEAD"))
+	commit, err := sys.RunOut("git", "-C", repo, "rev-parse", "--verify", "--end-of-options", target+"^{commit}")
+	if err != nil {
+		return err
+	}
+	commit = strings.TrimSpace(commit)
+	if isAncestor(repo, commit, "HEAD") {
 		return nil
 	}
-	// HEAD already contains the selected target (current or ahead): nothing to pull.
-	if isAncestor(repo, target, "HEAD") {
-		return nil
+	if !isAncestor(repo, "HEAD", commit) {
+		branch, _ := sys.RunOut("git", "-C", repo, "symbolic-ref", "--short", "--quiet", "HEAD")
+		if strings.TrimSpace(branch) != ch {
+			progress.logf(i18n.T("Keeping the local branch because it diverged from origin/%s"), ch)
+			return nil
+		}
 	}
+	proceed, err := prepareCheckout(repo, ch, commit)
+	if err != nil || !proceed {
+		return err
+	}
+	return moveChannel(repo, ch, commit)
+}
+
+// Quote control characters for display only. Git always receives the original bytes.
+func previewPaths(files []string, n int) string {
+	var names []string
+	for _, path := range files[:min(len(files), n)] {
+		quoted := strconv.Quote(path)
+		if quoted[1:len(quoted)-1] != path || strings.TrimSpace(path) != path {
+			path = quoted
+		}
+		names = append(names, path)
+	}
+	if len(files) <= n {
+		return strings.Join(names, ", ")
+	}
+	return i18n.Tf("%s and %d more", strings.Join(names, ", "), len(files)-n)
+}
+
+// consentTimeout bounds how long a run waits for an answer on screen. A run
+// nobody is watching declines the stash rather than stalling the update.
+const consentTimeout = 120 * time.Second
+
+func askStashConsent(repo, ch string, files []string) bool {
+	return askConsent("stash-local-edits",
+		i18n.T("Stash your local edits?"),
+		i18n.Tf("Save %d local edit(s) and move to origin/%s? Edits come back unstaged. Untracked files stay in place. In %s: %s",
+			len(files), ch, repo, previewPaths(files, 4)),
+		i18n.T("Stash and move"), i18n.T("Stay here"))
+}
+
+func askOverlapConsent(repo, ch string, files []string) bool {
+	return askConsent("upstream-overlap",
+		i18n.T("Upstream changed the same files"),
+		i18n.Tf("Continuing keeps the upstream versions. Your edits to these files stay in the stash. Also changed on origin/%s: %s",
+			ch, previewPaths(files, 4)),
+		i18n.T("Continue"), i18n.T("Stay here"))
+}
+
+// askConsent puts one yes/no in front of the person. A Hub run answers in the
+// Hub, a live desktop in the shell's confirmation card, a terminal at the
+// prompt; a run with none of those declines, which leaves the checkout alone.
+func askConsent(id, title, detail, positive, negative string) bool {
+	if updateUI() == "hub" {
+		publishPrompt(id, title, detail, []string{positive, negative})
+		choice, ok := awaitAnswer(consentTimeout)
+		progress.resume()
+		return ok && choice == positive
+	}
+	if choice, ok := askShellPrompt(title, detail, positive, negative); ok {
+		return choice == "positive"
+	}
+	if sys.StdinIsTTY() {
+		resp := con.ask(title + "\n" + detail + "\n" + positive + " [y/N]")
+		return resp == "y" || resp == "yes"
+	}
+	return false
+}
+
+// Only paths touched by the move were cleared. Git refuses a new conflict.
+func moveChannel(repo, ch, target string) error {
 	// HEAD is strictly behind on a straight line: fast-forward onto the target.
 	if isAncestor(repo, "HEAD", target) {
-		if err := sys.Run("git", "-C", repo, "merge", "--ff-only", target); err != nil {
+		if err := sys.Run("git", "-C", repo, "merge", "--ff-only", "--no-autostash", "--no-overwrite-ignore", target); err != nil {
 			// usually an untracked file the incoming commits also add; git names it above.
 			return fmt.Errorf(i18n.T("fast-forward to origin/%s failed (see git's message above; "+
 				"move the colliding file out of %s, then update again): %w"), ch, repo, err)
@@ -389,7 +461,7 @@ func syncChannel(repo, ch, target string) error {
 			progress.logf(i18n.T("Kept %d local commit(s) from %s as %s"), n, ch, ref)
 		}
 		progress.logf(i18n.T("Channel history diverged; reconciling %s onto its checked target"), ch)
-		if err := sys.Run("git", "-C", repo, "reset", "--hard", target); err != nil {
+		if err := sys.Run("git", "-C", repo, "reset", "--keep", target); err != nil {
 			return fmt.Errorf(i18n.T("reconcile %s to its checked target failed: %w"), ch, err)
 		}
 	}

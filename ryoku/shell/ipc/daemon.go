@@ -143,16 +143,17 @@ type daemon struct {
 	lock            *os.File    // exclusive single-daemon guard, held until exit
 	lockQuiesced    atomic.Bool // rejects new lock launches during generation cutover
 	failMu          sync.Mutex
-	lastFail        map[string]string // component -> last line it died with
-	voiceMu         sync.Mutex        // serializes voice (Super+`) taps
-	dictTopic       *stateTopic       // `dictation`: state, level, text
-	dictConn        *dictateConn      // one-shot commands to ryoku-dictate
-	dictateMu       sync.Mutex        // guards dictFrame
-	dictFrame       dictationFrame    // last frame seen from ryoku-dictate
-	prompter        *prompter         // GNOME keyring system prompter (nil when unavailable)
-	wmc             *wm.Client        // sole path to the compositor
-	wmMu            sync.Mutex        // guards the compositor state the wm watcher keeps warm
-	activeMon       string            // focused output, kept warm by watchWindowManager
+	lastFail        map[string]string  // component -> last line it died with
+	voiceMu         sync.Mutex         // serializes voice (Super+`) taps
+	dictTopic       *stateTopic        // `dictation`: state, level, text
+	dictConn        *dictateConn       // one-shot commands to ryoku-dictate
+	dictateMu       sync.Mutex         // guards dictFrame
+	dictFrame       dictationFrame     // last frame seen from ryoku-dictate
+	prompter        *prompter          // GNOME keyring system prompter (nil when unavailable)
+	updatePrompt    *updatePromptState // CLI confirmation card (nil until startUpdatePrompt)
+	wmc             *wm.Client         // sole path to the compositor
+	wmMu            sync.Mutex         // guards the compositor state the wm watcher keeps warm
+	activeMon       string             // focused output, kept warm by watchWindowManager
 	wmOutputs       []wm.Output
 	wmWorkspaces    []wm.Workspace
 	wmWindows       []wm.Window
@@ -182,7 +183,7 @@ type daemon struct {
 	keypress        *keypressManager       // evdev key stream while the overlay is enabled
 	mousemap        *mouseMapManager       // per-mouse evdev grab + uinput clone remapper
 	weather         *wxState
-	sun             *sunState              // latest weather sunrise/sunset window
+	sun             *sunState // latest weather sunrise/sunset window
 	sleepMu         sync.RWMutex
 	sleep           *sleepCycle // coordinated login1 suspend transaction; guarded by sleepMu
 	suspendReqMu    sync.Mutex
@@ -492,6 +493,7 @@ func (d *daemon) bootstrap() {
 	}
 	d.startSession()
 	d.startPolkit()
+	d.startUpdatePrompt()
 	d.startUpdates()
 	go d.paintWorker()
 	d.startStage()

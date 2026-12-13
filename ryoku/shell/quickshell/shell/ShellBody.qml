@@ -645,6 +645,28 @@ Scope {
                 }
             }
             Timer { id: confirmHold; interval: 5000 }
+            LazyLoader {
+                id: updatePromptLoader
+                property bool open: UpdatePrompt.active
+                    && (UpdatePrompt.mon === ""
+                        ? (ShellState.screens.length > 0
+                            && ShellState.screens[0].name === perScreen.modelData.name)
+                        : UpdatePrompt.mon === perScreen.modelData.name)
+                activeAsync: open
+                RyokuConfirmationDialog {
+                    modelData: perScreen.modelData
+                    action: updatePromptLoader.open ? "update-prompt" : ""
+                    eyebrow: UpdatePrompt.eyebrow !== "" ? UpdatePrompt.eyebrow : I18n.tr("Update")
+                    eyebrowGloss: "更新"
+                    title: UpdatePrompt.title
+                    icon: UpdatePrompt.icon !== "" ? UpdatePrompt.icon : "system_update"
+                    message: UpdatePrompt.detail
+                    positiveLabel: UpdatePrompt.positive
+                    negativeLabel: UpdatePrompt.negative !== "" ? UpdatePrompt.negative : I18n.tr("Cancel")
+                    onConfirmed: UpdatePrompt.answer("positive")
+                    onCancelled: UpdatePrompt.answer("negative")
+                }
+            }
         }
     }
 
@@ -1050,6 +1072,10 @@ Scope {
             Keyring.clear();
             ShellState.closeSurface("keyring", "");
         }
+        // The updater's consent card: the daemon owns the question and the
+        // answer, this only shows the pushed card and hides it once settled.
+        function updatePrompt(payload: string): void { UpdatePrompt.apply(payload); }
+        function hideUpdatePrompt(): void { UpdatePrompt.clear(); }
         function closeAllMenus(mon: string): void { ShellState.closeSurface("", mon); }
         // the file watches can miss the rename, so re-read on the daemon's push
         function reloadPalette(): void {

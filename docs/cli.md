@@ -57,10 +57,17 @@ anything else changes. On Fedora the update writes its pid and start time to
 `/run/ryoku/update-snapshot`, so the dnf snapshot hook does not nest a second
 pair inside it. What the update runs next depends on the world:
 
-- **Dev checkout:** updates through the git channel. It fetches the channel
-  branch (`main` for everyone), fast-forwards the checkout when it is sitting
-  cleanly on that branch, and redeploys with `deploy.sh`. A feature branch or a
-  dirty tree is left to git; only the redeploy runs.
+- **Dev checkout.** The updater fetches the selected branch (normally
+  `main`) and redeploys with `deploy.sh`. Before moving a checkout with
+  tracked edits, it asks in the Hub, on the desktop or in the terminal.
+  Decline to redeploy the current commit. If the update touches the same
+  files, a second question lists them. Accepting keeps the incoming copies
+  and saves your edits in the `ryoku update: tracked local edits` stash.
+  Review it with `git stash list` and `git stash show -p` before restoring
+  individual files. Other edits stay in the checkout, unstaged.
+  An untracked or ignored file in the way blocks the move. A file with
+  separate staged and working copies also needs your attention first.
+  The updater leaves a diverged feature branch in place.
 - **Packaged install:** moves the packages the signed Ryoku repository serves,
   by name. Pacman hosts leave Arch or CachyOS system updates to `sudo pacman
   -Syu`. Void uses `xbps-install -Sfy`; `sudo xbps-install -Syu` remains the

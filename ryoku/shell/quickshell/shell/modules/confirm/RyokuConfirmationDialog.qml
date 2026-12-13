@@ -16,6 +16,17 @@ PanelWindow {
     property string message: ""
     property string positiveLabel: ""
     property string negativeLabel: I18n.tr("Cancel")
+    // The eyebrow, the card title and the icon default to the session action's
+    // own copy. A caller that is not a session action (the updater's stash
+    // question) names its own, and the positive button still carries the verb.
+    property string eyebrow: I18n.tr("Desktop")
+    property string eyebrowGloss: "卓上"
+    property string title: ""
+    property string icon: ""
+    readonly property string shownTitle: root.title !== "" ? root.title : root.positiveLabel
+    readonly property string shownIcon: root.icon !== "" ? root.icon
+        : root.action === "shutdown" ? "power_settings_new"
+        : root.action === "reboot" ? "restart_alt" : "logout"
     property string focusedChoice: "confirm"
     signal confirmed(string action)
     signal cancelled(string action)
@@ -44,7 +55,7 @@ PanelWindow {
     }
 
     onActionChanged: if (root.action !== "") {
-        root.focusedChoice = "confirm";
+        root.focusedChoice = root.action === "update-prompt" ? "cancel" : "confirm";
         keyboard.forceActiveFocus();
     }
 
@@ -91,14 +102,15 @@ PanelWindow {
                     width: parent.width
                     spacing: Tokens.s2
                     Text {
-                        visible: UiPreferences.showJapaneseGloss
-                        text: "卓上"
+                        visible: UiPreferences.showJapaneseGloss && root.eyebrowGloss !== ""
+                        text: root.eyebrowGloss
                         color: Tokens.inkFaint
                         font.family: Tokens.jp
                         font.pixelSize: Tokens.fBody
                     }
                     Text {
-                        text: I18n.tr("Desktop").toUpperCase()
+                        text: root.eyebrow.toUpperCase()
+                        textFormat: Text.PlainText
                         color: Tokens.inkDim
                         font.family: Tokens.ui
                         font.pixelSize: Tokens.fMicro
@@ -127,8 +139,7 @@ PanelWindow {
                         border.color: Tokens.lineSoft
                         Text {
                             anchors.centerIn: parent
-                            text: root.action === "shutdown" ? "power_settings_new"
-                                : root.action === "reboot" ? "restart_alt" : "logout"
+                            text: root.shownIcon
                             color: Tokens.ink
                             font.family: Desktop.Theme.iconFont
                             font.pixelSize: Tokens.fValue
@@ -140,19 +151,25 @@ PanelWindow {
                         spacing: Tokens.s1
                         Text {
                             width: parent.width
-                            text: root.positiveLabel
+                            text: root.shownTitle
+                            textFormat: Text.PlainText
                             color: Tokens.ink
                             font.family: Tokens.display
                             font.pixelSize: Tokens.fValue
+                            wrapMode: Text.Wrap
+                            maximumLineCount: 2
                             elide: Text.ElideRight
                         }
                         Text {
                             width: parent.width
                             text: root.message
+                            textFormat: Text.PlainText
+                            maximumLineCount: 8
+                            elide: Text.ElideRight
                             color: Tokens.inkMuted
                             font.family: Tokens.ui
                             font.pixelSize: Tokens.fSmall
-                            wrapMode: Text.WordWrap
+                            wrapMode: Text.Wrap
                         }
                     }
                 }
@@ -181,6 +198,7 @@ PanelWindow {
                             id: cancelText
                             anchors.centerIn: parent
                             text: root.negativeLabel.toUpperCase()
+                            textFormat: Text.PlainText
                             color: Tokens.ink
                             font.family: Tokens.ui
                             font.pixelSize: Tokens.fMicro
@@ -209,6 +227,7 @@ PanelWindow {
                             id: confirmText
                             anchors.centerIn: parent
                             text: root.positiveLabel.toUpperCase()
+                            textFormat: Text.PlainText
                             color: Tokens.inkOnBone
                             font.family: Tokens.ui
                             font.pixelSize: Tokens.fMicro
