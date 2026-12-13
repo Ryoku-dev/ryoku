@@ -12,26 +12,40 @@ Flickable {
     contentWidth: width; contentHeight: words.height
     clip: true; interactive: false
     function htmlEscape(text) { return String(text).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;"); }
-    function markup() {
-        const typed = Array.from(engine.inputText), target = engine.targetChars;
+    readonly property var rendered: {
+        const typed = engine.inputText.split(" ");
         const parts = [];
-        let word = 0;
-        for (let i = 0; i < target.length; i++) {
-            let color = i < typed.length ? (store.blindMode || typed[i] === target[i] ? Lithic.fg : Lithic.jasper) : Lithic.fg3;
-            if (store.highlightCurrentWord && word !== engine.currentWordIndex)
-                color = Lithic.fg3;
-            const caret = i === typed.length && store.caretStyle !== "off";
-            const decoration = caret && store.caretStyle !== "line" ? (store.caretStyle === "block" ? 'background-color:' + Lithic.sel + ';' : 'text-decoration:underline;') : '';
-            parts.push('<span style="color:' + color + ';' + decoration + '">' + htmlEscape(target[i]) + '</span>');
-            if (target[i] === " ") word++;
+        let caretPosition = 0;
+        let position = 0;
+        for (let word = 0; word < engine.targetWords.length; word++) {
+            const target = Array.from(engine.targetWords[word]);
+            const input = Array.from(typed[word] || "");
+            const active = word === engine.currentWordIndex;
+            if (active)
+                caretPosition = position + (typed[word] || "").length;
+            const length = Math.max(target.length, input.length);
+            for (let i = 0; i <= length; i++) {
+                const end = i === length;
+                if (end && word + 1 === engine.targetWords.length)
+                    break;
+                const char = end ? " " : target[i] ?? input[i];
+                const entered = i < input.length || word < engine.currentWordIndex;
+                let color = !entered ? Lithic.fg3 : (store.blindMode || input[i] === target[i] ? Lithic.fg : Lithic.jasper);
+                if (store.highlightCurrentWord && !active)
+                    color = Lithic.fg3;
+                const caret = active && i === input.length && store.caretStyle !== "off";
+                const decoration = caret && store.caretStyle !== "line" ? (store.caretStyle === "block" ? 'background-color:' + Lithic.sel + ';' : 'text-decoration:underline;') : '';
+                parts.push('<span style="color:' + color + ';' + decoration + '">' + htmlEscape(char) + '</span>');
+                position += char.length;
+            }
         }
-        return parts.join("");
+        return { text: parts.join(""), caret: caretPosition };
     }
     TextEdit {
         id: words
         width: root.width
         height: Math.max(root.height, contentHeight)
-        text: root.markup()
+        text: root.rendered.text
         textFormat: TextEdit.RichText; readOnly: true; selectByMouse: false
         activeFocusOnPress: false
         color: Lithic.fg3
@@ -39,10 +53,10 @@ Flickable {
         font.pixelSize: root.store.fontSize * root.s
         wrapMode: TextEdit.Wrap
         cursorVisible: false
-        onTextChanged: Qt.callLater(() => {
-            cursorPosition = Math.min(length, root.engine.inputText.length);
+        cursorPosition: Math.min(length, root.rendered.caret)
+        onCursorRectangleChanged: {
             root.contentY = Math.max(0, Math.min(root.contentHeight - root.height, cursorRectangle.y - root.rowHeight));
-        })
+        }
     }
     Rectangle {
         x: words.cursorRectangle.x

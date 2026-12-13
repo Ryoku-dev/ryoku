@@ -22,6 +22,7 @@ QtObject {
     property string caretStyle: "line"
     property bool highlightCurrentWord: false
     property bool blindMode: false
+    property bool stopOnError: false
     property bool quickRestart: false
     property bool finishOnLastWord: true
     property bool keyboardEnabled: true
@@ -73,6 +74,7 @@ QtObject {
         store.caretStyle = String(value("caretStyle", "line"));
         store.highlightCurrentWord = Boolean(value("highlightCurrentWord", false));
         store.blindMode = Boolean(value("blindMode", false));
+        store.stopOnError = Boolean(value("stopOnError", false));
         store.quickRestart = Boolean(value("quickRestart", false));
         store.finishOnLastWord = Boolean(value("finishOnLastWord", true));
         store.keyboardEnabled = Boolean(value("keyboard.enabled", true));
@@ -182,6 +184,7 @@ QtObject {
     onCaretStyleChanged: put("caretStyle", caretStyle)
     onHighlightCurrentWordChanged: put("highlightCurrentWord", highlightCurrentWord)
     onBlindModeChanged: put("blindMode", blindMode)
+    onStopOnErrorChanged: put("stopOnError", stopOnError)
     onQuickRestartChanged: put("quickRestart", quickRestart)
     onFinishOnLastWordChanged: put("finishOnLastWord", finishOnLastWord)
     onKeyboardEnabledChanged: put("keyboard.enabled", keyboardEnabled)

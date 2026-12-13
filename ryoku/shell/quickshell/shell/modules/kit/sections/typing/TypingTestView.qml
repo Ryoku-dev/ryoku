@@ -27,6 +27,8 @@ Item {
         onStarted: test.store.registerStart()
         onCharTyped: (character, correct) => { test.lastPressed = character; flash.restart(); if (audio.item) { audio.item.playKey(); if (!correct) audio.item.playError(); } }
         onFinished: { test.personalBest = test.store.record(resultPayload()); Qt.callLater(test.focusInput); }
+        stopOnError: test.store.stopOnError
+        onInputRejected: input.text = engine.inputText
         onResetRequested: input.text = ""
     }
     Loader { id: audio; active: test.active && test.store.soundsEnabled && test.soundPacks !== null; sourceComponent: Component { TypingSounds { store: test.store; packs: test.soundPacks } } }
@@ -42,7 +44,7 @@ Item {
         onTextChanged: engine.updateInput(text)
         Keys.onPressed: event => {
             if (event.key === Qt.Key_Tab && !(event.modifiers & Qt.ControlModifier)) { if (!engine.isRunning || test.store.quickRestart) test.restart(false); event.accepted = true; }
-            else if ((event.key === Qt.Key_Return || event.key === Qt.Key_Enter) && engine.isFinished) { test.restart(false); event.accepted = true; }
+            else if ((event.key === Qt.Key_Return || event.key === Qt.Key_Enter) && (engine.isFinished || (engine.isRunning && engine.mode !== "zen" && event.modifiers === Qt.NoModifier))) { test.restart(false); event.accepted = true; }
             else if ((event.key === Qt.Key_Return || event.key === Qt.Key_Enter) && (event.modifiers & Qt.ControlModifier)) { test.finishZen(); event.accepted = true; }
             else if (engine.isFinished && event.key !== Qt.Key_Escape && !(event.modifiers & (Qt.ControlModifier | Qt.AltModifier | Qt.MetaModifier))) event.accepted = true;
         }
@@ -75,7 +77,7 @@ Item {
             y: viewport.y + viewport.height + 26 * test.s
             width: parent.width
             spacing: 10 * test.s
-            Text { text: engine.isRunning ? I18n.tr("Test in progress") : I18n.tr("Type to begin"); color: Lithic.fg3; font.family: Look.sans; font.pixelSize: 12 * test.s }
+            Text { text: !engine.isRunning ? I18n.tr("Type to begin") : engine.mode === "zen" ? I18n.tr("Ctrl+Enter to finish") : I18n.tr("Enter to restart"); color: Lithic.fg3; font.family: Look.sans; font.pixelSize: 12 * test.s }
             TypingGraph { width: parent.width; height: 66 * test.s; s: test.s; values: test.store.results.slice(0, 10).reverse().map(r => r.wpm) }
         }
         TypingKeyboardPreview { anchors.top: recent.bottom; anchors.topMargin: 10 * test.s; width: parent.width; height: Math.max(0, stage.height - y); s: test.s; store: test.store; nextChar: engine.nextExpectedChar; pressedChar: test.lastPressed; visible: test.store.keyboardEnabled && height > 90 * test.s; onRequestInputFocus: test.requestFocus() }

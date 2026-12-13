@@ -22,11 +22,11 @@ function engine(options = {}) {
         wordLimit: 2, punctuation: false, numbers: false, finishOnLastWord: true,
         languagePack: { id: 'test', words: ['cat', 'dog', 'sun', 'moon'] },
         seed: 1, _randomState: 1, targetWords: ['cat', 'dog'], targetText: 'cat dog',
-        targetChars: Array.from('cat dog'), inputText: '', previousInputText: '',
+        inputText: '', previousInputText: '',
         correctInputEvents: 0, incorrectInputEvents: 0, currentWordIndex: 0,
         startedAt: 0, finishedAt: 0, elapsedSeconds: 0, samples: [],
         _lastSampleSecond: 0, _lastSampleChars: 0,
-        charTyped() {}, charDeleted() {}, resetRequested() {}, started() {}, finished() {},
+        charTyped() {}, charDeleted() {}, inputRejected() { root.rejected = true; }, resetRequested() {}, started() {}, finished() {},
         ...options
     };
     const context = vm.createContext({ root, Date, Math, Array, Number, String });
@@ -63,9 +63,25 @@ const correction = engine();
 correction.updateInput('x'); correction.updateInput(''); correction.updateInput('c');
 assert.equal(correction.correctInputEvents, 1); assert.equal(correction.incorrectInputEvents, 1);
 assert.equal(correction.accuracy, 50);
+for (const slip of ['ct', 'caat', 'cut']) {
+    const test = engine();
+    test.updateInput(slip + ' ');
+    const errors = test.incorrectInputEvents;
+    test.updateInput(slip + ' dog');
+    assert.equal(test.incorrectInputEvents, errors, 'the next word is scored independently');
+}
+const strict = engine({ stopOnError: true });
+strict.updateInput('cat dx');
+assert.equal(strict.inputText, 'cat d');
+assert.equal(strict.incorrectInputEvents, 1);
+assert.equal(strict.rejected, true);
+strict.updateInput('cat x');
+assert.equal(strict.inputText, 'cat d', 'rejected selection replacement keeps prior text');
+strict.updateInput('cat dog');
+assert.equal(strict.state, 'finished');
 const wrong = engine({ inputText: 'caat do', previousInputText: 'caat do' });
 assert.deepEqual({ ...wrong.characterBreakdown }, { correct: 4, incorrect: 2, extra: 1, missed: 1 });
-const unicode = engine({ targetWords: ['café', '😀'], targetChars: Array.from('café 😀'), inputText: 'café 😀' });
+const unicode = engine({ targetWords: ['café', '😀'], inputText: 'café 😀' });
 assert.equal(unicode.characterBreakdown.correct, 6);
 const timed = engine({ mode: 'time', timeLimitSeconds: 2 });
 timed.updateInput('cat'); timed.advance(2500);

@@ -39,6 +39,7 @@ FocusScope {
             option("blindMode", I18n.tr("Blind mode")),
             option("showLiveWpm", I18n.tr("Live speed")),
             option("showLiveAccuracy", I18n.tr("Live accuracy")),
+            option("stopOnError", I18n.tr("Stop on error")),
             option("quickRestart", I18n.tr("Quick restart"))
         ]},
         {id: "keyboard", title: I18n.tr("Keyboard"), rows: [
