@@ -14,6 +14,7 @@ import "look"
 import "beautify"
 import "beautify/stage"
 import "lib/coords.js" as Coords
+import "lib/keymap.js" as Keymap
 import "lib/AnnotationModel.js" as Ann
 import "lib/hittest.js" as Hit
 import "lib/redact.js" as Redact
@@ -906,9 +907,9 @@ ShellRoot {
             : ["notify-send", "-a", "ryoku", title]);
     }
 
-    /** A saved shot carries its own thumbnail, so the toast shows the result. */
+    /** A saved shot carries its own thumbnail and the actions that open it. */
     function notifyShot(title, path) {
-        Quickshell.execDetached(["notify-send", "-a", "ryoku", "-i", path, title, path]);
+        SavedShot.notify(title, path, path);
     }
 
     /**
@@ -955,8 +956,8 @@ ShellRoot {
             var reason = String(detail || "").trim();
             if (reason.length === 0) reason = I18n.tr("Clipboard command failed");
             if (savedPath.length > 0) {
-                root.notifySend(I18n.tr("Screenshot saved, but not copied"),
-                    I18n.tr("Saved to %1. %2").arg(savedPath).arg(reason));
+                SavedShot.notify(I18n.tr("Screenshot saved, but not copied"),
+                    I18n.tr("Saved to %1. %2").arg(savedPath).arg(reason), savedPath);
                 root.quitSoon();
             } else {
                 root.notifySend(I18n.tr("Could not copy to clipboard"), reason);
@@ -1249,7 +1250,7 @@ ShellRoot {
             root.shutter();
             Spawn.run(["sh", "-c",
                 "mkdir -p \"$1\"; cp -- \"$2\" \"$3\"; date +%s%N > \"$1/.poke\"; "
-                + "flock -n -o /tmp/ryopin.lock qs -c ryopin >/dev/null 2>&1 &",
+                + "flock -n -o \"${XDG_RUNTIME_DIR:-/tmp}/ryopin-$(id -u).lock\" qs -c ryopin >/dev/null 2>&1 &",
                 "sh", root.pinDir, tmp, path]);
             root.quitSoon();
         });
@@ -1716,17 +1717,18 @@ ShellRoot {
 
     /** Keys that apply once a region exists. Returns true when one matched. */
     function editKey(e) {
+        var letter = Keymap.letter(e.key, e.nativeScanCode);
         var ctrl = (e.modifiers & Qt.ControlModifier) !== 0;
         var shift = (e.modifiers & Qt.ShiftModifier) !== 0;
         if (ctrl) {
-            if (e.key === Qt.Key_C) { root.exportCopyOrStyled(); return true; }
-            if (e.key === Qt.Key_S) { root.exportSaveOrStyled(); return true; }
-            if (e.key === Qt.Key_P) { root.doPin(); return true; }
-            if (e.key === Qt.Key_U) { root.doUpload(); return true; }
-            if (e.key === Qt.Key_K) { root.doSendPhone(); return true; }
-            if (e.key === Qt.Key_B) { root.openBeautify(); return true; }
-            if (e.key === Qt.Key_Z) { if (shift) root.redo(); else root.undo(); return true; }
-            if (e.key === Qt.Key_Y) { root.redo(); return true; }
+            if (letter === "c") { root.exportCopyOrStyled(); return true; }
+            if (letter === "s") { root.exportSaveOrStyled(); return true; }
+            if (letter === "p") { root.doPin(); return true; }
+            if (letter === "u") { root.doUpload(); return true; }
+            if (letter === "k") { root.doSendPhone(); return true; }
+            if (letter === "b") { root.openBeautify(); return true; }
+            if (letter === "z") { if (shift) root.redo(); else root.undo(); return true; }
+            if (letter === "y") { root.redo(); return true; }
             return false;
         }
         if (e.key === Qt.Key_Return || e.key === Qt.Key_Enter) { root.doCopyAndSave(); return true; }
@@ -1741,14 +1743,13 @@ ShellRoot {
             if (sw !== undefined) { root.setToolColor(sw); return true; }
             return false;
         }
-        if (e.key === Qt.Key_F) { root.setToolFill(!root.activeFill); return true; }
-        if (e.key === Qt.Key_K) { root.activeRough = !root.activeRough; return true; }
-        if (e.key === Qt.Key_I) { root.eyedropArmed = true; root.openPopover = ""; return true; }
+        if (letter === "f") { root.setToolFill(!root.activeFill); return true; }
+        if (letter === "k") { root.activeRough = !root.activeRough; return true; }
+        if (letter === "i") { root.eyedropArmed = true; root.openPopover = ""; return true; }
         if (e.key === Qt.Key_Question || (shift && e.key === Qt.Key_Slash)) {
             root.shortcutsOpen = !root.shortcutsOpen;
             return true;
         }
-        var letter = String.fromCharCode(e.key).toLowerCase();
         var tool = root.toolKeys[letter];
         if (tool !== undefined) {
             if (tool === root.activeTool && tool === "redact") root.cycleRedactStyle();
@@ -1761,6 +1762,7 @@ ShellRoot {
 
     /** Keys that apply while the region is still being chosen. */
     function selectKey(e) {
+        var letter = Keymap.letter(e.key, e.nativeScanCode);
         if (root.colorPicking) {
             if (e.key === Qt.Key_Escape) { root.colorPicking = false; return true; }
             if (e.key === Qt.Key_Return || e.key === Qt.Key_Enter || e.key === Qt.Key_Space) {
@@ -1770,7 +1772,7 @@ ShellRoot {
             return false;
         }
         if (e.key === Qt.Key_Space) { root.cycleTarget(); return true; }
-        if (e.key === Qt.Key_A && (e.modifiers & Qt.ControlModifier)) { root.wholeMonitor(); return true; }
+        if (letter === "a" && (e.modifiers & Qt.ControlModifier)) { root.wholeMonitor(); return true; }
         if (e.key === Qt.Key_Question) { root.shortcutsOpen = !root.shortcutsOpen; return true; }
         // Number keys pick the action; the count matches frontActions.
         if (e.key >= Qt.Key_1 && e.key <= Qt.Key_5) {
@@ -1778,7 +1780,7 @@ ShellRoot {
             if (d) { root.setFrontAction(d.id); return true; }
             return false;
         }
-        if (e.key === Qt.Key_C) { root.startColorPick(); return true; }
+        if (letter === "c") { root.startColorPick(); return true; }
         if (e.key === Qt.Key_Return || e.key === Qt.Key_Enter) {
             var m = root.lastPointer ? root.monitorAt(root.lastPointer.x, root.lastPointer.y) : null;
             if (!m && root.overlays.length) { var s = root.overlays[0].modelData; m = { x: s.x, y: s.y, w: s.width, h: s.height }; }

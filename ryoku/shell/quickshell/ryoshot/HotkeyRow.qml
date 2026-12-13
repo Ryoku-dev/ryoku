@@ -107,7 +107,7 @@ Item {
                 return;
             }
             if (!hk.listening) return;
-            var bind = Keymap.bindString(e.key, e.modifiers, e.text);
+            var bind = Keymap.bindString(e.key, e.modifiers, e.text, e.nativeScanCode);
             if (bind !== null) hk.applyBind(bind);
         }
     }

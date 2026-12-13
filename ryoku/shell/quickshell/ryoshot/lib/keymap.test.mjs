@@ -1,6 +1,6 @@
 import { createRequire } from "node:module";
 const require = createRequire(import.meta.url);
-const { keyName, bindString } = require("./keymap.js");
+const { keyName, bindString, letter } = require("./keymap.js");
 
 const K = {
     Print: 0x01000009, Escape: 0x01000000, Tab: 0x01000001, Return: 0x01000004,
@@ -13,6 +13,12 @@ const K = {
 const M = { SHIFT: 0x02000000, CTRL: 0x04000000, ALT: 0x08000000, SUPER: 0x10000000 };
 
 let failed = 0;
+eq(bindString(0x421, M.CTRL, "с", 54), "CTRL + c", "copy on Russian layout");
+eq(bindString(0x441, M.CTRL, "с"), "CTRL + c", "copy without native scan code");
+eq(letter(0x424, 38), "a", "select whole monitor");
+eq(letter(0x3a3, 39), "s", "Greek keyboard save");
+eq(letter(K.P, 24), "p", "logical Latin shortcuts take priority");
+eq(letter(K.Escape, 54), "", "non-letter keys stay distinct");
 function eq(actual, expected, msg) {
     const a = JSON.stringify(actual), e = JSON.stringify(expected);
     if (a === e) console.log("PASS " + msg);

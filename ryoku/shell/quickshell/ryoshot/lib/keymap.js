@@ -42,12 +42,26 @@ var PUNCT = {
     0x5b: "bracketleft", 0x5d: "bracketright", 0x2d: "minus", 0x3d: "equal"
 };
 
-function keyName(key, text) {
+// Wayland supplies XKB keycodes. Prefer the logical letter on Latin layouts
+// (including Dvorak), then the physical shortcut position for other scripts.
+function letter(key, scanCode) {
+    if (key >= 0x41 && key <= 0x5a) return String.fromCharCode(key + 32);
+    if (key < 0x100 || key > 0x10ffff) return "";
+    if (scanCode >= 24 && scanCode <= 33) return "qwertyuiop"[scanCode - 24];
+    if (scanCode >= 38 && scanCode <= 46) return "asdfghjkl"[scanCode - 38];
+    if (scanCode >= 52 && scanCode <= 58) return "zxcvbnm"[scanCode - 52];
+    // Some synthetic events omit a native scan code.
+    var ru = "йцукенгшщзфывапролдячсмить".indexOf(String.fromCharCode(key).toLowerCase());
+    return ru < 0 ? "" : "qwertyuiopasdfghjklzxcvbnm"[ru];
+}
+
+function keyName(key, text, scanCode) {
     if (MODIFIER_KEYS[key]) return null;
     if (NAMED_KEYS[key]) return NAMED_KEYS[key];
     if (PUNCT[key]) return PUNCT[key];
     if (key >= F1 && key <= F35) return "F" + (key - F1 + 1);
-    if (key >= 0x41 && key <= 0x5a) return String.fromCharCode(key + 32);
+    var name = letter(key, scanCode);
+    if (name) return name;
     if (key >= 0x30 && key <= 0x39) return String.fromCharCode(key);
     return null;
 }
@@ -59,8 +73,8 @@ function modNames(modifiers) {
     return out;
 }
 
-function bindString(key, modifiers, text) {
-    var k = keyName(key, text);
+function bindString(key, modifiers, text, scanCode) {
+    var k = keyName(key, text, scanCode);
     if (k === null) return null;
     var parts = modNames(modifiers);
     parts.push(k);
@@ -68,5 +82,5 @@ function bindString(key, modifiers, text) {
 }
 
 if (typeof module !== "undefined" && module.exports) {
-    module.exports = { keyName: keyName, modNames: modNames, bindString: bindString };
+    module.exports = { letter: letter, keyName: keyName, modNames: modNames, bindString: bindString };
 }
