@@ -49,7 +49,7 @@ func TestRuleVocabularyMatchesWriter(t *testing.T) {
 func TestCapsManifestHonoursClaims(t *testing.T) {
 	want := []wm.Capability{
 		wm.CapWorkspaces, wm.CapMonitorConfig, wm.CapNativeOverview, wm.CapOverviewState,
-		wm.CapOutputPower, wm.CapSessionExit, wm.CapTouchpadToggle,
+		wm.CapOutputPower, wm.CapSessionExit, wm.CapTouchpadToggle, wm.CapTitleBar,
 		wm.CapAnimations, wm.CapWindowRules, wm.CapLayerRules, wm.CapPaletteBorder,
 		wm.CapOutputHdr, wm.CapCursorSet, wm.CapTiledLayout, wm.CapStackingLayout,
 		wm.CapWindowWorkspaceMap, wm.CapWorkspaceMoveToOutput,

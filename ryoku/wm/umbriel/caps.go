@@ -12,6 +12,7 @@ var capsManifest = []wm.Capability{
 	wm.CapWorkspaces,
 	wm.CapWindowGeometry,
 	wm.CapWindowFloat,
+	wm.CapTitleBar,
 	wm.CapWorkspaceMoveToOutput,
 	wm.CapWindowWorkspaceMap,
 	wm.CapWindowRules,

@@ -39,6 +39,38 @@ func TestAppearanceMapping(t *testing.T) {
 	}
 }
 
+func TestAppearanceTitleBarToggle(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		on   bool
+		want string
+	}{
+		{"true", true, `mode = "on"`},
+		{"false", false, `mode = "off"`},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			store := map[string]any{"desktop": map[string]any{"appearance": map[string]any{
+				"titleBars": tc.on,
+			}}}
+			sections, unh, mapped := appearanceSettings(store)
+			toml := renderInputToml(sections)
+			t.Logf("rendered config:\n%s", toml)
+			if !strings.Contains(toml, "[appearance.title_bar]") {
+				t.Fatalf("rendered config has no [appearance.title_bar]:\n%s", toml)
+			}
+			if !strings.Contains(toml, tc.want) {
+				t.Errorf("rendered config missing %q:\n%s", tc.want, toml)
+			}
+			if len(unh) != 0 {
+				t.Fatalf("unexpected unhonoured: %+v", unh)
+			}
+			if !mapped["desktop.appearance.titleBars"] {
+				t.Fatal("store key desktop.appearance.titleBars was not consumed")
+			}
+		})
+	}
+}
+
 func TestAppearanceInvalidValuesAreReported(t *testing.T) {
 	store := map[string]any{"desktop": map[string]any{"appearance": map[string]any{
 		"activeBorder": "red", "blurSize": 500.0, "blurVibrancy": 2.0,

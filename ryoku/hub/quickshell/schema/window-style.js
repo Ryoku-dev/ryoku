@@ -229,6 +229,11 @@ var rows = [
       bind: d("appearance.glowColor"),
       when: { bind: d("appearance.glowEnabled"), is: [true] } },
 
+    { id: "title-bar-toggle", section: "title-bars", label: "Show title bars",
+      detail: "Show window controls on apps that use the window manager’s title bar",
+      keywords: ["titlebar", "title bars", "csd", "decorations", "window buttons"], control: "toggle",
+      bind: d("appearance.titleBars"), needs: { cap: "titleBar" } },
+
     { id: "deck-frost", section: "behind", label: "Blur and dim behind windows",
       detail: "With an app open, the desktop around it blurs and darkens",
       keywords: ["frost", "haze", "darken", "background", "wallpaper"], control: "toggle",

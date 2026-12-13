@@ -98,6 +98,20 @@ func appearanceSettings(store map[string]any) (map[string]map[string]string, []w
 	unsupported("desktop.appearance.borderPartOfWindow", "Umbriel borders always count in the layout spacing.")
 	unsupported("desktop.appearance.roundingPower", "Umbriel corners are a plain radius, with no power curve.")
 
+	// Title bar. The store has one on/off switch; Umbriel's own mode is a
+	// larger enum, so the toggle writes the two modes that match it.
+	if v, ok := storeGet(store, "desktop.appearance.titleBars"); ok {
+		rendered := ""
+		if on, isBool := v.(bool); isBool {
+			if on {
+				rendered = tomlString("on")
+			} else {
+				rendered = tomlString("off")
+			}
+		}
+		value("desktop.appearance.titleBars", "appearance.title_bar", "mode", rendered)
+	}
+
 	// Shadow. Umbriel softness is the range the Hub calls shadow range.
 	boolKey("desktop.appearance.shadowEnabled", "appearance.shadow", "enabled")
 	intKey("desktop.appearance.shadowRange", "appearance.shadow", "softness", 0, 200)
