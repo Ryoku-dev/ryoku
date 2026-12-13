@@ -1,9 +1,30 @@
 # Desktop experience development handoff
 
-New contributors should start with the [contributor guide](desktop-experience-contributing.md). The latest regression checkpoint is at the end of this history.
+## Gokko enhancement checkpoint, 13 December 2026
 
-For the current state, see [Native fidelity checkpoint](#native-fidelity-checkpoint-12-december-2026). Earlier entries describe earlier builds.
+This section supersedes the standalone instructions below. The [contributor guide](desktop-experience-contributing.md) includes reproducible build and recovery checks.
 
+| Area | Implemented and exercised | Limits |
+|---|---|---|
+| Host | Gokko settings, opt-in replacement, per-output surface routing, Spotlight, separate Launchpad and stock recovery | Requires paired releases. A globally hidden dock stays hidden on return to stock. The standalone Notch is inactive. |
+| Material | WidgetAppearance shared with Gokko FaceHost. WidgetMaterial inherits CardWidget and keeps its wallpaper mapping, preblur, shader, rim, border, padded rendering and fallback. Applied to the dock, tiles, menus, gallery, search, widget backings and controls. | Gokko supplies a still wallpaper to this host. No sampling through other windows. Explicit solid and clear designs retain their own treatment. |
+| Interactions | Added a clock via the gallery, used Spotlight and Launchpad, reordered by dragging on four edges, searched for a fixture desktop entry and launched with Enter. Moved edit handles outside the dock. | Compact side layouts prioritise cover art and weather status. Audit other narrow variants, long labels, fractional scale and multi-output hotplug. |
+| Music | Fullscreen sleeve and record with adjusted label, player controls, seek and Escape to Launchpad. Tested against local mpv with MPRIS and synthetic artwork. | Native Pro unavailable. No independent verification of exact animation, audio visualisation or lyrics parity. |
+| Catalogue | Existing instance model and saved Spaces retained. Gallery showed 89 enabled Dock designs. | No claim of 99 finished designs, 30 fully audited presets or full LaunchMe parity. |
+
+Ryoku commits `ec7b4be2e`, `25c4361bb`, `29a07726c` and `1273f071e` follow `2b006f97c` on `feat/desktop-experience`. The paired catalogue worktree on `feat/gokko-enhanced` follows `c89b731a` with `a3f62479`, `5d9fe073`, `c9bfee01` and `2e7b7fa1`. Deployment needs both changes. The switch belongs to MacDock settings. Enhanced layouts remain in the existing Ryoku data file. No independent shell entry, launcher contribution or standalone selection remains.
+
+### Evidence
+
+- Built the Nix desktop-data output. Source and packaged shell tests verified isolated installation and two switch and recovery cycles. Passed 23 Node tests, the independent city forecast test, 8 Gokko component tests and catalogue verification covering 22 releases, 15,408 manifest files and 18 installation categories.
+- Used a dedicated 1280 by 720 Umbriel 1.0.0 output at scale 1 on NVIDIA, Qt 6.11.1 and Quickshell. Compared the original installed 0.6.1 FaceHost and CardWidget with the new host at equal coordinates on the same wallpaper. Two 358 by 168 cards within each 790 by 210 crop produced zero differing pixels after settling at four positions. This tests the card backgrounds only. It does not establish whole-screen or motion parity.
+- Ten consecutive toggle pairs produced one stock window when off and none with the replacement loaded. Compared the enhanced JSON byte for byte. Restarted and checked persistence. Also tested older shell data and a missing enhancement entry. Both returned to stock with the opt-in flag preserved. Gokko's Spotlight remained usable. The isolated launch test used the normal per-user systemd bus for the exact marker command only.
+- Two eight-second process samples with the player paused measured 403,619 KiB PSS enabled and 395,717 KiB disabled. RSS was 515,440 and 507,468 KiB respectively. Both CPU deltas rounded to zero in this pair. Other short runs varied. These are whole harness measurements, insufficient for a CPU or memory guarantee. No sustained GPU profiling.
+- A temporary NixOS preview uses the paired package on the existing desktop. Verified stock and enhanced dock crops on the live output, preserved widget and layout files and retained the user's switch choice. The preview can be replaced by NixOS materialization. Live recovery and private fixture locations are in the machine-local handover.
+
+The Mac was offline for this pass. Used the existing audit and public LaunchMe demonstrations. Repeat native comparisons when available. Keep personal files, QA images and reference assets outside the repository.
+
+## Historical standalone work
 
 Temporary id desktop-experience. Work in ~/Projects/Ryoku-Desktop-Experience on feat/desktop-experience from Ryoku-dev/ryoku hyperion 7561099c2 (includes Umbriel). Use git -c core.hooksPath=../.desktop-qa/hooks commit in this linked checkout. Other worktrees have personal edits. Never deploy over them.
 

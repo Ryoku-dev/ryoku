@@ -1,76 +1,59 @@
-# Contributing to Desktop experience
+# Contributing to Gokko enhanced customization
 
-Desktop experience is an experimental, opt-in Ryoku subshell inspired by LaunchMe. Its goal is a close, independently implemented Linux experience, not a finished release.
+Develop on the paired branches. The standalone checkpoint at Ryoku commit `2b006f97c` remains available for comparison.
 
-## Getting started
+| Project | Branch | Responsibility |
+|---|---|---|
+| Ryoku-dev/ryoku | feat/desktop-experience | Shell entry point, enhanced Dock, Launchpad, fullscreen music and layout data |
+| Ryoku-dev/ryostore-app | feat/gokko-enhanced | Gokko 0.6.2, the settings switch, surface ownership, widget material and manifests |
 
-The shared integration branch is `feat/desktop-experience` in Ryoku-dev/ryoku, based on Hyperion commit `7561099c2`. It is not based on the separate NixOS port.
+These are local development checkpoints. Use matching checkouts. Work in a disposable session. Keep the installed desktop and personal data separate from fixtures.
 
-```bash
-git clone --branch feat/desktop-experience https://github.com/Ryoku-dev/ryoku.git
-cd ryoku
-git config core.hooksPath .githooks
-git switch -c feat/desktop-experience-your-change
-```
+## Verification
 
-Fork first if you do not have repository write access. Open contributions against `feat/desktop-experience`, not main or hyperion. Follow [the repository contribution guide](../CONTRIBUTING.md) and keep changes scoped to one concern.
-
-## Development and testing
-
-Use a spare Ryoku session or VM. A full branch-compatible installation is recommended: this branch changes the shared weather daemon and packaging as well as the QML bundle. Copying the QML folder alone onto an older release is not a supported installation.
-
-On a compatible development machine, follow [the shell development workflow](development.md). Build and launch from the checkout with `ryoku/shell/dev-run.sh`. This builds shared QML modules and the daemon and writes development modules to the user library. Do not run a second competing shell in your primary session. Use a disposable user or VM, and stop the development shell with `ryoku/shell/dev-stop.sh`.
-
-With the branch's shell running, discover and select the experimental subshell:
+Run from the Ryoku checkout with the catalogue path set to the matching worktree. The commands require Bash, jq, Node, Go, Python and a compatible Ryostore. Use the repository hooks and the Go version specified by each module.
 
 ```bash
-ryoku-shell shells sync
-ryoku-shell shells apply desktop-experience
-```
-
-Alternatively choose Desktop experience under Settings > Desktop > Subshells. Record the previous selection before switching. To leave the experimental subshell, apply the previous selection or `ryoku-shell shells apply orpheus`. Existing launcher and dock selections may need restoring independently. Do not delete the live preferences to troubleshoot.
-
-For Nix users the upstream flake exposes application packages, not an OS installer. Build the matching package set from the branch with `nix build .#ryoku-desktop`. Integrate it through the NixOS port's development workflow in a disposable generation. A complete branch package build and cross-distribution installation have not yet been verified.
-
-Run the focused checks from the repository root. Node.js, Bash, jq and a compatible ryostore executable on PATH are required:
-
-```bash
+catalogue=../Ryoku-Gokko-Enhanced
+helper=$(mktemp -d)/ryostore-content
+(cd "$catalogue" && go build -o "$helper" ./cmd/ryostore-content)
+python3 "$catalogue/tools/test-content.py" "$helper"
+python3 "$catalogue/content/subshells/gokko/tests/test_components.py"
 node --test tests/ui/desktop-experience.test.mjs
-bash tests/ui/desktop-experience.sh
 (cd ryoku/shell/ipc && go test -mod=vendor -run '^TestIndependentCityForecast$' .)
+bash tests/ui/desktop-experience.sh ryoku/shell/quickshell/shell "$catalogue/content" "$helper"
+data=$(nix build --no-link --no-write-lock-file --print-out-paths .#ryoku-desktop-data)
+bash tests/ui/desktop-experience.sh "$data/share/ryoku/config/quickshell/shell" "$catalogue/content" "$helper"
 ```
 
-The switch test uses disposable HOME, XDG directories and an isolated bus. It does not select a subshell in your live session. Run the matching repository gates before committing. For shader changes, regenerate the corresponding QSB with the matching Qt 6 Shader Tools version, for example:
+The switch test uses temporary XDG directories and a separate bus address. With no arguments it checks the shipped entry point and rejects standalone selection. With all three arguments it also installs the full Gokko release, checks the preset, and restores the previous dock and saved layouts twice.
 
-```bash
-cd ryoku/shell/quickshell/shell/subshells/desktop-experience/qml
-qsb --qt6 -o liquidglass.frag.qsb liquidglass.frag
-```
+For interactive work use a spare Wayland session with a matching Ryoku shell and weather daemon. Install the full Gokko desktop from the paired development catalogue. Select Gokko in Ryoku and make sure the global Dock is enabled. Open Gokko General settings with `qs -c shell ipc call macshell-settings open`. Under Shell, test **Enhanced customization** off, on, then off again. Confirm one dock, unchanged Spotlight, the separate Launchpad button, saved placements after restarting and the original Gokko dock after disabling. Test an unavailable host and missing entry point before deployment.
 
-Commit the source and compiled shader together. Restart the development shell to test updated shader binaries.
+For NixOS build the shell data and integrate the matching packages in a disposable generation. Local preview files can disappear on the next materialization. No startup script is needed for a paired release. The official NixOS generation and cross-distribution installations still need end-to-end validation.
 
 ## Source map
 
-All paths below are relative to `ryoku/shell/quickshell/shell/subshells/desktop-experience/qml/`.
+All paths below are relative to `ryoku/shell/quickshell/shell/modules/gokkoEnhanced/qml/`.
 
 | Area | Entry points |
 |---|---|
 | Launchpad | Launcher.qml, Desktop.qml, LaunchGrid.qml, AppTile.qml |
 | Widget picker and faces | LaunchPanel.qml, LaunchWidget.qml, DockTile.qml, WeatherFace.qml, DigitalClock.qml, LaunchMusic.qml |
 | Dock | Shelf.qml, DockStudio.qml, Catalogue.js |
-| Notch and desktop widgets | Scene.qml, ConsolePanel.qml, DesktopWidgets.qml |
+| Lifecycle and desktop widgets | Enhanced.qml, Host.qml, Scene.qml, DesktopWidgets.qml |
 | Fullscreen music | Player.qml, VinylRecord.qml, Tonearm.qml, MusicTransport.qml, BeatsEdge.qml |
-| Materials | Lens.qml, GlassSurface.qml, GlassPanel.qml, liquidglass.frag, CornerBorder.qml |
+| Materials | GlassPanel.qml, then Gokko WidgetMaterial.qml, WidgetAppearance.qml and CardWidget.qml |
 | Layout and saved state | Layouts.js, Catalogue.js, Preferences.qml |
 
-Shared services live in `ryoku/shell/quickshell/shell/services/`. Independent city forecasts use `ryoku/shell/ipc/weather_city.go`. The manifest, preview and licensing information live one level above qml.
+Shared services live in `ryoku/shell/quickshell/shell/services/`. Independent city forecasts use `ryoku/shell/ipc/weather_city.go`. The Gokko manifest and shader live in the catalogue. Keep their checksums and part sizes consistent.
 
 ## Priorities for contributors
 
 - **Glass:** preserve the Gokko/MacShell shader and its MIT attribution. Verify against actual Gokko widgets on the same wallpaper, at native output resolution. Check offsets, blur, borders, and scaling. Current capture does not include other live windows.
 - **Widget quality:** audit every supported design at every offered shape, with long text, real data, missing data and preview data. Correct any overlap or clipping. Verify typography and control hit areas at fractional scale. The grouped catalogue retains 96 designs, not 96 fully validated designs.
 - **Music:** compare the sleeve, record, tonearm, transport, particles and artwork modes with the official demonstrations. Improve the record material and Auto mode. Test with real MPRIS artwork, seeking, pause and silence. Glowing Beats should react to audio, not a timer.
-- **Dock and Notch:** validate widget editing, layout persistence, per-output behaviour, hover, smart hiding, side dock limitations and switching away.
+- **Dock:** validate widget editing, layout persistence, per-output behaviour, hover, smart hiding, side dock limitations and switching away.
 - **Delivery:** test the complete branch package on NixOS and other supported distributions, test rollback, and measure steady-state CPU, memory and GPU usage.
 
 Reference: [LaunchMe](https://launchmeapp.com/), its public feature pages and [MacShell](https://github.com/0-ss/MacShell). Use native screenshots from your own lawful access where available. Do not commit proprietary application code, assets or personal screenshots. The current Mac reference installation does not grant Pro access, so fullscreen native behaviour has not been directly verified.
