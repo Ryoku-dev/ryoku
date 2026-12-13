@@ -1,0 +1,5 @@
+GlassPanel uses Gokko's WidgetMaterial, backed by CardWidget, LiveWall,
+CornerBorder and the liquidglass shader from MacShell by Rickky (0-ss)
+and contributors via Gokko. https://github.com/0-ss/MacShell
+Upstream revision a4144b3db29f9c075545524efc268e6f66e77ba5.
+MIT license in LICENSE-MacShell. The catalogue package supplies the renderer.

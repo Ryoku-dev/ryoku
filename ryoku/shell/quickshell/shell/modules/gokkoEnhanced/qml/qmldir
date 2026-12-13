@@ -1,0 +1,4 @@
+singleton Preferences Preferences.qml
+singleton Chronometer Chronometer.qml
+singleton Samples Samples.qml
+singleton Host Host.qml

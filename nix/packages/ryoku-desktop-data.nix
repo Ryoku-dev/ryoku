@@ -89,7 +89,7 @@ pkgs.stdenv.mkDerivation {
 
     mkdir -p "$cfg/quickshell"
     cp -a ryoku/shell/quickshell/. "$cfg/quickshell/"
-    substituteInPlace "$cfg/quickshell/shell/subshells/desktop-experience/qml/SearchFiles.qml" \
+    substituteInPlace "$cfg/quickshell/shell/modules/gokkoEnhanced/qml/SearchFiles.qml" \
       --replace-fail '"find"' '"${pkgs.findutils}/bin/find"'
 
     phone_dir="$cfg/quickshell/shell/modules/phone"

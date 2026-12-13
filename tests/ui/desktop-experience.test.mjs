@@ -3,7 +3,7 @@ import assert from "node:assert/strict"
 import {readFileSync} from "node:fs"
 import vm from "node:vm"
 
-const path = "../../ryoku/shell/quickshell/shell/subshells/desktop-experience/qml/Layouts.js"
+const path = "../../ryoku/shell/quickshell/shell/modules/gokkoEnhanced/qml/Layouts.js"
 const lib = vm.createContext({})
 vm.runInContext(readFileSync(new URL(path, import.meta.url),"utf8"),lib)
 const entries = ["Alpha","Beta","Gamma"].map(name => ({id:name.toLowerCase(),name}))
@@ -311,7 +311,7 @@ test("inspector clones supported widgets with independent options in place",()=>
 
 test("launchpad catalogue shares all enabled dock designs and supports independent instances", () => {
     const c=vm.createContext({})
-    vm.runInContext(readFileSync(new URL("../../ryoku/shell/quickshell/shell/subshells/desktop-experience/qml/Catalogue.js",import.meta.url),"utf8"),c)
+    vm.runInContext(readFileSync(new URL("../../ryoku/shell/quickshell/shell/modules/gokkoEnhanced/qml/Catalogue.js",import.meta.url),"utf8"),c)
     const designs=c.launchDesigns().filter(d=>!d.legacy)
     assert.equal(designs.length,89)
     const data=c.upgrade(lib.initial(),lib)

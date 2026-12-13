@@ -12,10 +12,12 @@ unset WAYLAND_DISPLAY DISPLAY SWAYSOCK NIRI_SOCKET UMBRIEL_SOCKET HYPRLAND_INSTA
 export DBUS_SESSION_BUS_ADDRESS="unix:path=$tmp/no-bus"
 mkdir -m 700 "$XDG_RUNTIME_DIR" "$XDG_CONFIG_HOME" "$XDG_CONFIG_HOME/ryoku"
 
-item="$RYOSTORE_SHIPPED_ROOT/subshells/desktop-experience"
-for f in item.toml preview.webp qml/{Launcher,Preview,Scene,Shelf,Preferences}.qml qml/{folds,lens,dockglass,liquidglass,beats}.frag.qsb; do
+item="$RYOSTORE_SHIPPED_ROOT/modules/gokkoEnhanced"
+test ! -e "$RYOSTORE_SHIPPED_ROOT/subshells/desktop-experience/item.toml"
+for f in qml/{Enhanced,Launcher,Scene,Shelf,GlassPanel,Preferences}.qml qml/beats.frag.qsb; do
     test -s "$item/$f"
 done
+grep -q WidgetMaterial "$item/qml/GlassPanel.qml"
 
 sync_index() {
     ryostore internal shells-sync --json > "$tmp/status"
@@ -23,15 +25,28 @@ sync_index() {
 }
 
 sync_index orpheus
+if ryostore internal shells-apply desktop-experience 2>/dev/null; then
+    echo "Standalone selection unexpectedly available" >&2
+    exit 1
+fi
+if [[ $# -lt 3 ]]; then
+    echo "Opt-in module verified. Supply shell, catalogue content and ryostore-content for Gokko switching."
+    exit 0
+fi
+content=$(realpath "$2")
+helper=$(realpath "$3")
+read -r version sha < <(jq -r '.subshells[] | select(.id=="gokko") | [.version,.manifestSha256] | @tsv' "$content/subshells/registry.json")
+"$helper" install "$content" gokko "$version" "$sha" desktop
 config="$XDG_CONFIG_HOME/ryoku"
 printf '%s\n' '{"dock":{"enabled":false,"design":"ryoku","pinned":["test"]}}' > "$config/shell.json"
 printf '%s\n' '{"version":1,"screens":{},"style":{"size":56}}' > "$config/desktop-experience.json"
 cp "$config/desktop-experience.json" "$tmp/before"
 for round in 1 2; do
-    ryostore internal shells-apply desktop-experience
-    sync_index desktop-experience
-    jq -e '.variant=="desktop-experience"' "$config/launcher.json" >/dev/null
-    jq -e '.activeOwns|sort==["dock","notifications","osd"]' "$tmp/status" >/dev/null
+    ryostore internal shells-apply gokko
+    sync_index gokko
+    jq -e '.variant=="gokko-spotlight"' "$config/launcher.json" >/dev/null
+    jq -e '.dock.design=="gokko-dock"' "$config/shell.json" >/dev/null
+    test -s "$XDG_STATE_HOME/ryoku/store/qml/gokko/widgets/WidgetMaterial.qml"
     ryostore internal shells-apply orpheus
     sync_index orpheus
     jq -e '.inUse==["subshells/orpheus"]' "$tmp/status" >/dev/null

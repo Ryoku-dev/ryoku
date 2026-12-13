@@ -1,5 +1,0 @@
-dockglass.frag and dockglass.frag.qsb are from MacShell by Rickky (0-ss) and contributors, via Gokko 0.5.0, upstream revision a4144b3db29f9c075545524efc268e6f66e77ba5.
-https://github.com/0-ss/MacShell
-MIT license: see LICENSE-MacShell.
-
-liquidglass.frag, liquidglass.frag.qsb and CornerBorder.qml use the same MacShell/Gokko MIT source. The shader source and border are retained verbatim; the host crops and pre-blurs its own backdrop.
