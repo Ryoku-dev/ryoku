@@ -17,6 +17,7 @@ find_package(Qt6 6.6 REQUIRED COMPONENTS Quick ShaderTools Multimedia GuiPrivate
 find_path(VULKAN_INCLUDE_DIR vulkan/vulkan.h REQUIRED)
 
 qt_standard_project_setup(REQUIRES 6.6)
+add_subdirectory(grains)
 
 file(GLOB_RECURSE picker_sources CONFIGURE_DEPENDS
     RELATIVE "${CMAKE_CURRENT_SOURCE_DIR}"
@@ -129,4 +130,18 @@ qt_add_shaders(ryogami-picker "ryogami_shaders"
     GLSL "330,300es"
     PREFIX "/"
     FILES ${picker_shaders}
+)
+
+# The folio renders the desktop's own shader bundles. Keep relative URLs
+# intact so both hosts load exactly the same effects, including fallbacks.
+set(wallpaper_dir "${CMAKE_CURRENT_SOURCE_DIR}/../../quickshell/shell/modules/wallpaper")
+file(GLOB wallpaper_shaders CONFIGURE_DEPENDS "${wallpaper_dir}/skwd/*.frag.qsb")
+qt_add_resources(ryogami-picker "wallpaper_reveal"
+    PREFIX "/ryogami/wallpaper"
+    BASE "${wallpaper_dir}"
+    FILES
+        "${wallpaper_dir}/WallpaperReveal.qml"
+        "${wallpaper_dir}/skwd/SandLayer.qml"
+        "${wallpaper_dir}/reveal.frag.qsb"
+        ${wallpaper_shaders}
 )

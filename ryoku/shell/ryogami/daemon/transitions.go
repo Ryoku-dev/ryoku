@@ -7,11 +7,7 @@ import (
 	"path/filepath"
 )
 
-// transitionDurationMs is the shared wall-clock length of every wallpaper reveal.
-// Recovered from the wallpaper-daemon era (the old shared transitionDuration of
-// "2.2" seconds): every Super+W / Super+Shift+W switch runs the same duration and
-// only the shape (kind / easing / edge) varies, so the desktop feels consistent
-// regardless of which preset is picked.
+// The original Ryoku masks share a duration. Shader timings live in the catalog.
 const transitionDurationMs = 2200
 
 // transitionKinds is the closed set of reveal geometries the backdrop's shader
@@ -144,111 +140,52 @@ type pickedTransition struct {
 	EdgeSoftness float64    `json:"edgeSoftness"`
 	DurationMs   int        `json:"durationMs"`
 	Seed         float64    `json:"seed"`
-	// Shader names a skwd catalog transition; when set, the backdrop loads
-	// skwd/<shader>.frag.qsb and ignores the mask-kind fields above.
-	Shader string `json:"shader,omitempty"`
+	// Sand styles share a base pass. Other shaders have their own bundle.
+	Shader  string          `json:"shader,omitempty"`
+	Sand    *sandTransition `json:"sand,omitempty"`
+	Primary string          `json:"primary,omitempty"`
+	FPS     int             `json:"fps,omitempty"`
 }
 
-// pickTransition returns a random preset resolved for one switch, never repeating
-// the immediately previous pick so consecutive switches never feel samey. The last
-// index is persisted on the daemon (guarded by wallMu, the wallpaper hot-path lock,
-// so the bare field needs no extra mutex), mirroring the recovered picker.
-func (d *daemon) pickTransition() *pickedTransition {
-	n := len(transitionPresets)
-	if n == 0 {
-		return nil
-	}
+// wallMu serializes picks. Map a repeat to one of the other slots uniformly.
+func (d *daemon) nextTransitionIndex(n int) int {
 	i := rand.IntN(n)
 	if n > 1 && i == d.lastTransition {
 		i = (i + 1 + rand.IntN(n-1)) % n
 	}
 	d.lastTransition = i
-	return resolveTransition(transitionPresets[i])
+	return i
 }
 
-// transitionFor is the animation a wallpaper op reveals with. Two paths must
-// not animate and always return nil: init, which paints the saved wallpaper
-// onto a fresh backdrop at login, and live-reload, which relaunches the current
-// clip after a settings change. A user-driven switch follows the transition
-// keys in the settings store: off means a
-// plain cut, "random" is a no-repeat pick over the 39-shader skwd catalog, a
-// catalog name pins that shader, and the "ryoku" sentinel (or an unknown value)
-// falls back to the shell's 22-preset reveal engine, which
-// wallpaper.transition_preset in shell.json can pin further.
-func (d *daemon) transitionFor(mode string) *pickedTransition {
+// Pick once per switch so all targeted displays share a seed, timing and scope.
+func (d *daemon) transitionFor(mode string, targets ...string) *pickedTransition {
 	if mode == "init" || mode == "live-reload" {
 		return nil
 	}
-	prefs := readTransitionPrefs()
-	if !prefs.Enabled {
-		return nil
+	prefs, _ := currentRyogamiTree()["transition"].(map[string]any)
+	if !boolParam(prefs, "enabled", true) {
+		// A null frame asks the shell for its short startup fade.
+		return &pickedTransition{Name: "cut", Kind: "cut"}
 	}
-	switch {
-	case prefs.Shader == transitionRandom:
-		return d.pickAnyTransition(prefs.DurationMs)
-	case knownSkwdShader(prefs.Shader):
-		return &pickedTransition{
-			Name:       "skwd",
-			Kind:       "skwd",
-			Shader:     prefs.Shader,
-			DurationMs: prefs.DurationMs,
-			Seed:       rand.Float64(),
-		}
+	id := strParam(prefs, "shader", transitionRandom)
+	if id == "" || id == transitionRandom {
+		i := d.nextTransitionIndex(len(transitionCatalog))
+		return transitionCatalog[i].pick(prefs, targets)
 	}
-	// A picker selection may name a reveal preset as well as a skwd shader: the
-	// two engines share one pool in the UI, so resolve a preset by that name here.
-	if p, okPreset := lookupTransitionPreset(prefs.Shader); okPreset {
+	if opt, ok := transitionByID(id); ok {
+		return opt.pick(prefs, targets)
+	}
+	// Older configurations can still pin a reveal in shell.json.
+	if p, ok := lookupTransitionPreset(wallpaperTransitionPreset()); ok {
 		return resolveTransition(p)
 	}
-	// Legacy path: shell.json wallpaper.transition_preset pins a reveal preset.
-	if p, okPreset := lookupTransitionPreset(wallpaperTransitionPreset()); okPreset {
-		return resolveTransition(p)
-	}
-	return d.pickTransition()
-}
-
-// pickAnyTransition is the no-repeat random pick over the merged pool: every skwd
-// shader and every reveal preset is one candidate, so "Random" rotates the whole
-// transition set the picker shows rather than only the shader half. The skwd
-// candidates carry the picker's duration; the reveal candidates keep the engine's
-// shared reveal duration, exactly as when each is pinned.
-func (d *daemon) pickAnyTransition(durationMs int) *pickedTransition {
-	total := len(skwdShaders) + len(transitionPresets)
-	if total == 0 {
-		return nil
-	}
-	i := rand.IntN(total)
-	if total > 1 && i == d.lastTransition {
-		i = (i + 1 + rand.IntN(total-1)) % total
-	}
-	d.lastTransition = i
-	if i < len(skwdShaders) {
-		return &pickedTransition{
-			Name:       "skwd",
-			Kind:       "skwd",
-			Shader:     skwdShaders[i],
-			DurationMs: durationMs,
-			Seed:       rand.Float64(),
-		}
-	}
-	return resolveTransition(transitionPresets[i-len(skwdShaders)])
+	return resolveTransition(transitionPresets[d.nextTransitionIndex(len(transitionPresets))])
 }
 
 // transitionRandom is the sentinel wallpaper.transition_preset value: a fresh
 // no-repeat pick per switch, the shipped default and the behaviour from before
 // the preference existed.
 const transitionRandom = "random"
-
-// transitionPresetNames lists every preset name in table order. The settings
-// enum (settings.go) prepends transitionRandom to build the value domain, and
-// the reveal pickers in the Hub and the studio list these by name.
-func transitionPresetNames() []string {
-	names := make([]string, len(transitionPresets))
-	for i := range transitionPresets {
-		names[i] = transitionPresets[i].name
-	}
-	return names
-}
 
 // lookupTransitionPreset resolves a stored preference to a preset. The random
 // sentinel, the empty string (no key), and any name absent from the table all
@@ -297,6 +234,13 @@ func wallpaperTransitionPreset() string {
 // and the shared duration.
 func resolveTransition(p transitionPreset) *pickedTransition {
 	ox, oy := originForPreset(p)
+	if p.kind == "any" {
+		ox, oy = rand.Float64(), rand.Float64()
+	}
+	return transitionFrame(p, ox, oy, rand.Float64())
+}
+
+func transitionFrame(p transitionPreset, ox, oy, seed float64) *pickedTransition {
 	return &pickedTransition{
 		Name:         p.name,
 		Kind:         p.kind,
@@ -307,18 +251,12 @@ func resolveTransition(p transitionPreset) *pickedTransition {
 		Bezier:       p.bezier,
 		EdgeSoftness: p.edgeSoftness,
 		DurationMs:   transitionDurationMs,
-		Seed:         rand.Float64(),
+		Seed:         seed,
 	}
 }
 
-// originForPreset resolves the reveal origin in surface coordinates (0,0 top-left
-// to 1,1 bottom-right). The `any` kind blooms from a fresh random on-screen point;
-// grow reads its compass `pos`; every other kind blooms from (or, for outer, seals
-// toward) the centre.
+// Positions run from the top-left (0,0) to the bottom-right (1,1).
 func originForPreset(p transitionPreset) (x, y float64) {
-	if p.kind == "any" {
-		return rand.Float64(), rand.Float64()
-	}
 	switch p.pos {
 	case "top":
 		return 0.5, 0.0
@@ -338,51 +276,4 @@ func originForPreset(p transitionPreset) (x, y float64) {
 		return 1.0, 1.0
 	}
 	return 0.5, 0.5
-}
-
-// The skwd shader catalog: the 39 GLSL transitions ported from skwd-paper,
-// compiled beside the shell's Backdrop (modules/wallpaper/skwd/<name>.frag.qsb).
-// Names match upstream's catalog verbatim, so the picker's shader dropdown and a
-// config.json written for skwd both keep meaning; crossfade is the clean cross
-// dissolve carried over from skwd-wall v2's transition.wgsl default branch.
-var skwdShaders = []string{
-	"pixelate", "iris", "liquid-ripple", "wave-warp", "glitch",
-	"voronoi-shatter", "heat-melt", "plasma-flow", "ink-splash", "smoke",
-	"chromatic-bloom", "inkwell-drop", "pixelfade-wave", "soft-warp-fade",
-	"zoom-blur-pull", "flyeye", "mosaic-tumble", "crosswarp", "morph",
-	"bounce", "circle-crop", "colour-distance", "crossfade", "crazy-parametric",
-	"directional", "directional-scaled", "edge-transition", "glitch-displace",
-	"overexposure", "polka-dots-curtain", "puzzle-right", "static-fade",
-	"crosshatch", "directional-wipe", "fadecolor", "parametric-glitch",
-	"perlin", "polar-function", "randomsquares",
-}
-
-// transitionPrefs reads the transition keys from the settings store.
-type transitionPrefs struct {
-	Enabled    bool
-	Shader     string
-	DurationMs int
-}
-
-func readTransitionPrefs() transitionPrefs {
-	out := transitionPrefs{Enabled: true, Shader: "random", DurationMs: 900}
-	if v, ok := settingValue("transition.enabled").(bool); ok {
-		out.Enabled = v
-	}
-	if v, ok := settingValue("transition.shader").(string); ok && v != "" {
-		out.Shader = v
-	}
-	if n, ok := toNumber(settingValue("transition.durationMs")); ok && n >= 50 && n <= 10000 {
-		out.DurationMs = int(n)
-	}
-	return out
-}
-
-func knownSkwdShader(name string) bool {
-	for _, s := range skwdShaders {
-		if s == name {
-			return true
-		}
-	}
-	return false
 }

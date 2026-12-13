@@ -143,6 +143,7 @@ Q_SIGNALS:
     void movingChanged();
     void drawnRevisionChanged();
 
+    void browsed(int row);
     void activated(int row);
     void contextRequested(int row, QPointF pos);
     void backgroundClicked();
@@ -162,6 +163,7 @@ protected:
 
 private:
     void tick();
+    void browse(int row);
     void kick();
     LayoutContext makeContext();
 

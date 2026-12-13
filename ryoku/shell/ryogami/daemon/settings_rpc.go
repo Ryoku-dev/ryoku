@@ -54,6 +54,7 @@ func (d *daemon) settingsSet(req *request, p map[string]interface{}) response {
 	if !hasValues {
 		return errResp(req.ID, 1, "missing 'values' parameter")
 	}
+	pairTransitionSettings(raw)
 	keys := sortedKeys(raw)
 	// Validate the whole batch first so a bad value never leaves a half-applied set.
 	docs := map[string]interface{}{}
@@ -108,6 +109,12 @@ func (d *daemon) settingsReset(req *request, p map[string]interface{}) response 
 	keys := strsParam(p, "keys")
 	if len(keys) == 0 {
 		return errResp(req.ID, 1, "missing 'keys' parameter")
+	}
+	family, shader := containsStr(keys, "transition.family"), containsStr(keys, "transition.shader")
+	if family && !shader {
+		keys = append(keys, "transition.shader")
+	} else if shader && !family {
+		keys = append(keys, "transition.family")
 	}
 	defaults := map[string]interface{}{}
 	for _, k := range keys {

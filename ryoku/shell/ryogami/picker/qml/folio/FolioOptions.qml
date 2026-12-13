@@ -41,17 +41,8 @@ Item {
         collection: "wallpapers"
     }
 
-    // Families mirror the renderer's shader grouping; keep them in step when it adds shaders.
-    readonly property var _shaderFamilies: ({
-        fade: ["crossfade", "fadecolor", "static-fade", "colour-distance", "chromatic-bloom",
-               "overexposure", "soft-warp-fade", "smoke", "ink-splash", "inkwell-drop", "plasma-flow"],
-        wipe: ["directional", "directional-wipe", "directional-scaled", "edge-transition", "circle-crop",
-               "iris", "polka-dots-curtain", "crosshatch", "polar-function", "puzzle-right"],
-        warp: ["wave-warp", "liquid-ripple", "crazy-parametric", "parametric-glitch", "zoom-blur-pull",
-               "morph", "bounce", "perlin", "flyeye", "pixelfade-wave", "heat-melt", "crosswarp"],
-        break: ["pixelate", "voronoi-shatter", "glitch", "glitch-displace", "mosaic-tumble", "randomsquares"],
-        sand: ["sand"]
-    })
+    SettingValue { id: selectedShader; key: "transition.shader" }
+    readonly property var transitions: selectedShader.spec.transitions || []
 
     function _title(s) {
         var parts = String(s).split(/[-_]/);
@@ -118,14 +109,26 @@ Item {
         return out;
     }
 
+    function transitionName(id) {
+        switch (id) {
+        case "photo-cutout": return I18n.tr("Photo cutout");
+        case "slat-turn": return I18n.tr("Spinning photo slats");
+        case "crop-relay": return I18n.tr("Crop relay");
+        case "sunlit-arcade": return I18n.tr("Sunlit arcade");
+        case "paper-heart": return I18n.tr("Framed paper heart");
+        case "sand-mobius": return I18n.tr("Möbius strip");
+        default: return opts._title(id.replace(/^sand-/, ""));
+        }
+    }
+
     function transitionOptions() {
-        var family = String(Settings.value("transition.family") || "random");
-        var names = opts._shaderFamilies[family];
-        if (!names || names.length === 0)
-            names = opts._shaderFamilies.fade;
-        var out = [];
-        for (var i = 0; i < names.length; i++)
-            out.push({ value: names[i], label: opts._title(names[i]) });
+        opts.revision;
+        const family = String(Settings.value("transition.family") || "random");
+        const out = [];
+        for (const item of opts.transitions) {
+            if (item.family === family)
+                out.push({ value: item.id, label: opts.transitionName(item.id) });
+        }
         return out;
     }
 

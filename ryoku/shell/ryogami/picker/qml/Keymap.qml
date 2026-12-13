@@ -161,7 +161,7 @@ Item {
         case "downloads": keymap.state.openBrowser(""); break
         case "tagCloud": keymap.state.searchOpen = !keymap.state.searchOpen; break
         case "tagMode": keymap.state.searchOpen = true; break
-        case "filterBar": keymap.state.filterBarToggled = !keymap.state.filterBarToggled; break
+        case "filterBar": keymap.state.filterBarOverride = !keymap.state.filterBarShown; break
         case "searchMode": keymap.state.searchMode = (keymap.state.searchMode === "tags") ? "describe" : "tags"; break
         case "colorPrev": keymap._cycleHue(-1); break
         case "colorNext": keymap._cycleHue(1); break

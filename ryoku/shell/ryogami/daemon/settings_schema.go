@@ -8,16 +8,17 @@ import (
 )
 
 type settingSpec struct {
-	Key          string      `json:"key"`
-	Type         string      `json:"type"`
-	Default      interface{} `json:"default"`
-	DefaultSmall interface{} `json:"defaultSmall,omitempty"`
-	Options      []string    `json:"options,omitempty"`
-	Min          *float64    `json:"min,omitempty"`
-	Max          *float64    `json:"max,omitempty"`
-	Step         *float64    `json:"step,omitempty"`
-	Store        string      `json:"store,omitempty"`
-	StoreKey     string      `json:"-"`
+	Transitions  []transitionOption `json:"transitions,omitempty"`
+	Key          string             `json:"key"`
+	Type         string             `json:"type"`
+	Default      interface{}        `json:"default"`
+	DefaultSmall interface{}        `json:"defaultSmall,omitempty"`
+	Options      []string           `json:"options,omitempty"`
+	Min          *float64           `json:"min,omitempty"`
+	Max          *float64           `json:"max,omitempty"`
+	Step         *float64           `json:"step,omitempty"`
+	Store        string             `json:"store,omitempty"`
+	StoreKey     string             `json:"-"`
 }
 
 // Boxed so an unset bound stays distinguishable from a deliberate zero.
@@ -88,8 +89,14 @@ func (s *settingSpec) validate(value interface{}) error {
 			return fmt.Errorf("%s: %v is above the maximum %v", s.Key, n, *s.Max)
 		}
 	case "string":
-		if _, ok := value.(string); !ok {
+		str, ok := value.(string)
+		if !ok {
 			return fmt.Errorf("%s: expected a string", s.Key)
+		}
+		if s.Transitions != nil && str != transitionRandom && str != "ryoku" {
+			if _, found := transitionByID(str); !found {
+				return fmt.Errorf("%s: unknown transition %q", s.Key, str)
+			}
 		}
 	case "enum":
 		str, ok := value.(string)

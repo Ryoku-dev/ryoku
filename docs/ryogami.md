@@ -82,6 +82,44 @@ picker clears the preview (`wall.preview.clear`, or `ryogami wallpaper
 preview-clear`) and repaints each covered output's committed wallpaper. Only
 stills preview; videos and Wallpaper Engine scenes apply directly.
 
+## Transitions
+
+Open **Settings > Wallpaper > Transitions**. Pick a family, then a transition.
+The preview uses library thumbnails and the same renderer as the desktop. It
+doesn't change the wallpaper. **Random** chooses from all 75 effects and skips
+the previous random pick. Choosing a family selects its first effect. Selecting
+an effect by name also selects its family.
+
+- **Studio** stages a picture as a cutout, moving slats, a crop relay, a sunlit
+  arcade or a framed paper heart. **Use preset timing** gives each effect its
+  own duration between 3 and 3.9 seconds. Turn it off to use **Duration**.
+- **Sand** has Bloom, Maelstrom, Murmuration, Donut, Globe, Helix, Galaxy,
+  Möbius strip and Tornado. Give the grains at least four seconds to leave
+  one image and form the next. **Low** reduces the grain count.
+- **Ryoku** exposes the 22 original reveals by name. Each keeps its own easing
+  and runs for 2.2 seconds. **Fade**, **Wipe**, **Warp** and **Break up** keep
+  the earlier 39 effects and use **Duration**.
+
+Set a transition to **Primary only** to animate one of the displays being
+updated. Other targets switch immediately. If the primary is missing, the
+first target animates. **Transition FPS** limits the reveal independently of
+video playback. Disabling transitions or reducing desktop motion cuts directly
+to the next picture. Turn off **Show preview** to stop the settings animation.
+
+```sh
+ryogami wallpaper settings wallpaper transitions
+ryogami settings set transition.shader sand-mobius
+ryogami settings set transition.shader paper-heart
+ryogami settings reset transition.shader
+```
+
+The reset restores Random. An earlier `sand` selection becomes `sand-bloom`.
+To open the picker ready for typing, turn on **Open search with the picker**
+in **Settings > Picker > Filter and search**. The bar can stay visible,
+appear at the top edge on hover, or stay hidden until **Shift+Up**. Search
+and open filters keep it accessible. Opening the picker over a card no longer
+requests a wallpaper preview before you move or navigate.
+
 ## Image optimisation
 
 New PNG, JPEG and GIF wallpapers are re-encoded to WebP when they land in the
@@ -179,3 +217,90 @@ clips and previews with OpenH264 there (the `openh264` package from Fedora's
 Cisco repository), refuses HEVC sources it cannot decode with a clear message,
 and disables the video optimiser with the reason shown beside it. Arch, CachyOS
 and Void keep x264 and x265.
+
+## skwd-wall v2 port review
+
+Reviewed 13 December 2026. The latest public release was
+[1.0.0-beta.29](https://github.com/liixini/skwd-wall/releases/tag/v1.0.0-beta.29)
+on 10 November. The [v2 branch comparison](https://github.com/liixini/skwd-wall/compare/92202807ba4edc239ef723edeed2026b832bbc62...79fdbd6bc43084b38d4388280468c8f4d6f052cc)
+changes only the README. Its [December preview](https://github.com/liixini/skwd-wall/blob/79fdbd6bc43084b38d4388280468c8f4d6f052cc/README.md)
+shows subject-aware transitions, animated Wallpaper Engine previews and
+another view mode. Recheck those against the next public source snapshot.
+
+### What runs in Ryogami
+
+The [Deck catalog](https://github.com/liixini/skwd-deck/blob/2f7ea97a6e3a9c3802696fa94313740da16c5303/crates/wall-proto/src/transitions.rs)
+has 44 named effects plus Random. Ryogami already had 30 of those IDs, nine
+older effects and 22 local masks. The Sand menu used to save a single
+unrecognised ID, and the preview approximated whole families. All 44 IDs now
+resolve, including the five Studio and nine Sand ports. The older effects
+remain available so saved choices continue to work. Matching an ID does not
+guarantee pixel-for-pixel agreement with Paper.
+
+Ryogami owns selection and publishes the transition with each wallpaper
+frame. The shell reveals the framed images, including the poster before
+playback when one is available. Updating the separate Wallpaper Engine player
+alone cannot change this step. The [daemon catalog](../ryoku/shell/ryogami/daemon/transition_catalog.go)
+supplies `settings.schema`, the selector and the switch logic. The picker embeds
+[WallpaperReveal.qml](../ryoku/shell/quickshell/shell/modules/wallpaper/WallpaperReveal.qml)
+and the same compiled shaders that the shell loads from disk.
+
+- [Studio](https://github.com/liixini/skwd-paper/tree/ab6d71d6abaeb0f519003c11ff968c9dc296ed11/crates/paper-shaders/src/effects/resources/studio)
+  keeps the scene transforms and [preset timings](https://github.com/liixini/skwd-paper/blob/ab6d71d6abaeb0f519003c11ff968c9dc296ed11/crates/paper-control/src/transitions.rs).
+  Procedural lighting and desktop palette roles replace the 5.9 MiB environment
+  texture. Highlights and reflections differ.
+- [Paper's Sand renderer](https://github.com/liixini/skwd-paper/blob/ab6d71d6abaeb0f519003c11ff968c9dc296ed11/crates/paper-shaders/src/sand.rs)
+  starts with a 1920 × 1080 grid per image. Ryogami loads the Qt Quick grain
+  module on demand. The vertex shader moves a fixed mesh with at most 24,000,
+  64,000 or 150,000 grains per layer on Low, Auto or Full. The three paired
+  styles overlap briefly. The other six use one mesh. Only the reveal needs
+  the two captured images. Idle wallpapers release both captures.
+
+### Other changes worth carrying forward
+
+1. **Picker and library.** The beta.29 visibility, startup search and browse
+   behavior are included. For the next picker change, exercise resize, scroll
+   and wraparound in each local layout, including Duel and Deck. Upstream's
+   Arrange geometry and [beta.28 looping rules](https://github.com/liixini/skwd-wall/releases/tag/v1.0.0-beta.28)
+   assume different layouts. Keep placement per output. For [beta.25 library
+   profiles and exclusions](https://github.com/liixini/skwd-wall/releases/tag/v1.0.0-beta.25),
+   first give each library root a stable identity. [The scanner](../ryoku/shell/ryogami/daemon/scan.go)
+   derives keys and thumbnails from relative paths. Two roots containing
+   `sky/night.jpg` would otherwise share a key. Migrate favourites, tags,
+   thumbnails and saved assignments together.
+2. **Scheduling and colour.** The [schedule engine](../ryoku/shell/ryogami/daemon/schedule.go)
+   already matches time, weather, dates, power and connected outputs. Expose
+   its rules and playlists in the picker before adding an outdoors preset.
+   [PickerState](../ryoku/shell/ryogami/picker/qml/PickerState.qml) still marks
+   those editors, effects and the theme designer as unfinished. Keep colour
+   editing on the existing daemon and palette bridge. Use Stage's depth and
+   widget placement for foreground layers over stills and playback.
+3. **Playback and scanning.** Benchmark a duplicate video on two displays
+   and a cold library scan before adopting renderer sharing or GPU thumbnail
+   encoding. Preserve independent mute, volume, pause and framing. Retain a CPU
+   path for unsupported codecs. Check Workshop search filters separately from
+   local scene playback when upgrading Paper.
+4. **Drawing.** [Beta.27](https://github.com/liixini/skwd-wall/releases/tag/v1.0.0-beta.27)
+   introduced a separate preparation pipeline with an optional model over
+   500 MB. It needs a resumable cache, resource controls and a fallback for
+   unprepared images. It is separate from the 44 named effects. This port
+   downloads no models and starts no additional daemon.
+
+### Verification
+
+Run `go test ./...` in `ryoku/shell/ryogami/daemon`. For the renderer, build
+the picker and run the [Qt test](../tests/qml/tst_wallpaperreveal.qml) from the
+repository root with a Qt 6 shader backend. The test checks both endpoints,
+the middle frame, particle coverage and switching away from Sand.
+
+```sh
+build=$(mktemp -d)
+RYOGAMI_PICKER_BUILD="$build/build" ryoku/shell/ryogami/picker/build.sh "$build/qml"
+QML_IMPORT_PATH="$build/qml:$PWD/docs/lithic/library/qml" \
+  /usr/lib/qt6/bin/qmltestrunner -input tests/qml/tst_wallpaperreveal.qml
+```
+
+For a display check, change Studio to Sand mid-reveal, then choose a Ryoku
+mask. Try **Primary only** with both outputs selected and again with only the
+other display selected. Check that reduced motion skips the animation and
+that the preview stops when the settings page closes.

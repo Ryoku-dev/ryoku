@@ -1,6 +1,9 @@
 # Changelog: ryoku/shell/
 
 ## Unreleased
+- **Ryogami adds five Studio and nine Sand transitions.** Preview the actual
+  effect, choose a Ryoku reveal by name or animate only the primary display.
+  The filter bar can appear on hover, and search can open with the picker.
 - Bluetooth headsets follow the volume step and playback state. Scans keep the
   selected device in view, and a reconnect keeps mouse button mappings.
 - External displays remember brightness, and night light retries a slow login.

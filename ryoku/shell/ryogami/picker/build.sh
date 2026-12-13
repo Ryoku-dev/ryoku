@@ -34,4 +34,4 @@ cmake --build "$build"
 mkdir -p "$dest/Ryoku"
 rm -rf "$dest/Ryoku/Ryogami"
 cp -a "$build/qml/Ryoku/Ryogami" "$dest/Ryoku/Ryogami"
-rm -f "$dest/Ryoku/Ryogami"/*.qrc
+rm -f "$dest/Ryoku/Ryogami"/*.qrc "$dest/Ryoku/Ryogami/Grains"/*.qrc

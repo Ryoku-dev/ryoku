@@ -286,7 +286,7 @@ Item {
 
                                     Repeater {
                                         model: ctlArea._shader && page.options
-                                            ? (page.options.revision >= 0 ? page.options.transitionOptions() : [])
+                                            ? page.options.transitionOptions()
                                             : []
                                         delegate: FolioControl {
                                             required property var modelData
@@ -297,8 +297,10 @@ Item {
                                                         help: ctlArea.c.help, options: ctlArea.c.options })
                                             bound: false
                                             boundValue: {
-                                                var m = Settings.value("transition.shaderScopes");
-                                                return (m && m[modelData.value] !== undefined) ? m[modelData.value] : "all";
+                                                var m = (page.rev, Settings.value("transition.shaderScopes"));
+                                                if (m && m[modelData.value] !== undefined)
+                                                    return m[modelData.value];
+                                                return modelData.value.startsWith("sand-") && Settings.value("transition.sandScope") === "primary" ? "primary" : "all";
                                             }
                                             onEdited: (v) => Actions.setMapField(Settings, "transition.shaderScopes", modelData.value, v)
                                         }

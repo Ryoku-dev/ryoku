@@ -48,6 +48,19 @@ Item {
     readonly property bool drawerSheet: root.state !== null && (root.state.sheet === "settings" || root.state.sheet === "browser")
     readonly property bool revealed: (root.state ? (root.state.filterBarShown || root.drawerSheet) : false)
         && !(root.field && root.field.flippedIndex >= 0)
+    // Keep the hit area in place while the islands fold, so the hover
+    // reveal never moves the pointer off its own target.
+    Item {
+        width: root.width
+        height: root.edge + root.islandH + root.gap
+        HoverHandler {
+            id: topHover
+            enabled: root.state !== null && root.state.shown && root.state.barMode === "hover"
+            blocking: false
+        }
+    }
+    Binding { target: root.state; property: "overFilterBar"; value: topHover.hovered; when: root.state !== null }
+
     // The wall grid centres itself in the space below the islands while they show.
     readonly property bool obscured: root.state !== null && root.state.sheet !== "" && !root.state.sceneThrough && !root.drawerSheet
     // a see-through design sheet keeps the bar's room so the preview stays true, but not the bar itself
@@ -62,7 +75,7 @@ Item {
         when: root.field !== null
         target: root.field
         property: "barReserve"
-        value: root.revealed && !root.obscured
+        value: (root.revealed || root.state?.barMode === "hover") && !root.obscured
             ? Qt.size(root.totalW, root.edge + root.islandH + root.gap)
             : Qt.size(0, 0)
     }

@@ -353,6 +353,7 @@ void CardField::setActive(bool active)
     if (active == m_active)
         return;
     m_active = active;
+    m_pointerInside = false;
     if (active) {
         if (m_entrance.x <= 0.001)
             m_entrance.snap(openFadeFrom(m_params));
@@ -427,12 +428,18 @@ void CardField::setBarReserve(const QSizeF &reserve)
     kick();
 }
 
+void CardField::browse(int row)
+{
+    setCurrentIndex(row);
+    emit browsed(m_current);
+}
+
 void CardField::step(int dx, int dy)
 {
     if (!m_layout)
         return;
     LayoutContext ctx = makeContext();
-    setCurrentIndex(m_layout->step(ctx, dx, dy));
+    browse(m_layout->step(ctx, dx, dy));
 }
 
 void CardField::page(int dir)
@@ -440,18 +447,18 @@ void CardField::page(int dir)
     if (!m_layout)
         return;
     LayoutContext ctx = makeContext();
-    setCurrentIndex(m_current + m_layout->page(ctx, dir));
+    browse(m_current + m_layout->page(ctx, dir));
 }
 
 void CardField::home()
 {
-    setCurrentIndex(0);
+    browse(0);
 }
 
 void CardField::end()
 {
     const int count = m_source ? m_source->cardCount() : 0;
-    setCurrentIndex(count > 0 ? count - 1 : 0);
+    browse(count > 0 ? count - 1 : 0);
 }
 
 void CardField::select(int row)
@@ -585,33 +592,15 @@ void CardField::keyPressEvent(QKeyEvent *event)
         QQuickItem::keyPressEvent(event);
         return;
     }
-    const int count = m_source ? m_source->cardCount() : 0;
-    LayoutContext ctx = makeContext();
     switch (event->key()) {
-    case Qt::Key_Left:
-        setCurrentIndex(m_layout->step(ctx, -1, 0));
-        break;
-    case Qt::Key_Right:
-        setCurrentIndex(m_layout->step(ctx, 1, 0));
-        break;
-    case Qt::Key_Up:
-        setCurrentIndex(m_layout->step(ctx, 0, -1));
-        break;
-    case Qt::Key_Down:
-        setCurrentIndex(m_layout->step(ctx, 0, 1));
-        break;
-    case Qt::Key_PageUp:
-        setCurrentIndex(m_current + m_layout->page(ctx, -1));
-        break;
-    case Qt::Key_PageDown:
-        setCurrentIndex(m_current + m_layout->page(ctx, 1));
-        break;
-    case Qt::Key_Home:
-        setCurrentIndex(0);
-        break;
-    case Qt::Key_End:
-        setCurrentIndex(count > 0 ? count - 1 : 0);
-        break;
+    case Qt::Key_Left: step(-1, 0); break;
+    case Qt::Key_Right: step(1, 0); break;
+    case Qt::Key_Up: step(0, -1); break;
+    case Qt::Key_Down: step(0, 1); break;
+    case Qt::Key_PageUp: page(-1); break;
+    case Qt::Key_PageDown: page(1); break;
+    case Qt::Key_Home: home(); break;
+    case Qt::Key_End: end(); break;
     default:
         QQuickItem::keyPressEvent(event);
         return;
@@ -704,12 +693,15 @@ void CardField::hoverMoveEvent(QHoverEvent *event)
     if (!m_interactive || !m_layout)
         return;
     const QPointF pos = event->position();
+    const bool moved = m_pointerInside && pos != m_pointer;
     m_pointer = pos;
     m_pointerInside = true;
     // The masthead sits over the top band; a card found under it would make the hover key
     // (and its live palette preview) churn as the pointer travels the bar, flashing the desktop.
     const bool overBar = m_barReserve.height() > 0.0 && pos.y() < m_barReserve.height();
     const int row = overBar ? -1 : m_layout->hitTest(pos);
+    if (moved)
+        emit browsed(row);
     if (row != m_hovered) {
         m_hovered = row;
         if (row >= 0) {
@@ -730,6 +722,7 @@ void CardField::hoverLeaveEvent(QHoverEvent *event)
 {
     Q_UNUSED(event)
     m_pointerInside = false;
+    emit browsed(-1);
     if (m_hovered != -1) {
         m_hovered = -1;
         emit hoveredIndexChanged();
@@ -751,7 +744,7 @@ void CardField::wheelEvent(QWheelEvent *event)
     LayoutContext ctx = makeContext();
     const int delta = m_layout->wheel(ctx, QPointF(event->angleDelta()), QPointF(event->pixelDelta()));
     if (delta != 0)
-        setCurrentIndex(m_current + delta);
+        browse(m_current + delta);
     else {
         stopPreview();
         schedulePreview();

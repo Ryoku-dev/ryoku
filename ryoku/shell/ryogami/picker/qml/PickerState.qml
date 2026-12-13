@@ -16,8 +16,12 @@ QtObject {
     }
 
     // The setting decides how each open starts; the keymap toggle flips it until the picker hides.
-    property bool filterBarToggled: false
-    readonly property bool filterBarShown: state._bool(state._barAlwaysVisible) !== state.filterBarToggled
+    property var filterBarOverride: null
+    property bool overFilterBar: false
+    readonly property string barMode: String(state._barVisibility.value || "always")
+    readonly property bool filterBarShown: state.searchOpen || state.filtersOpen
+        || (state.filterBarOverride ?? (state.barMode === "always" || (state.barMode === "hover" && state.overFilterBar)))
+    onBarModeChanged: state.filterBarOverride = null
     property bool filtersReady: false
     property bool _startPending: false
     property bool searchOpen: false
@@ -90,12 +94,20 @@ QtObject {
     }
     property bool shown: false
 
-    readonly property string hoverKey: (state.field && state.view && state.field.hoveredIndex >= 0)
-        ? (state.view.get(state.field.hoveredIndex).key || "")
-        : ""
-    readonly property string hoverType: (state.field && state.view && state.field.hoveredIndex >= 0)
-        ? (state.view.get(state.field.hoveredIndex).type || "static")
-        : ""
+    // Restoring the last card and mapping the window under a stationary
+    // pointer are not requests to repaint the desktop.
+    property int previewRow: -1
+    readonly property var previewEntry: state.view && state.previewRow >= 0 && state.previewRow < state.view.count
+        ? state.view.get(state.previewRow) : null
+    readonly property string hoverKey: state.previewEntry?.key || ""
+    readonly property string hoverType: state.previewEntry?.type || "static"
+    property Connections _browse: Connections {
+        target: state.field
+        function onBrowsed(row) {
+            if (state._hoverActive)
+                state.previewRow = row
+        }
+    }
 
     signal toastRequested(string message, string kind)
     signal hideRequested()
@@ -106,7 +118,7 @@ QtObject {
     property SettingValue _lastApplied: SettingValue { key: "components.wallpaperSelector.lastAppliedKey" }
     property SettingValue _livePreview: SettingValue { key: "selector.livePreview" }
     property SettingValue _shellHover: SettingValue { key: "shell.hoverPreview" }
-    property SettingValue _barAlwaysVisible: SettingValue { key: "general.filterBarAlwaysVisible" }
+    property SettingValue _barVisibility: SettingValue { key: "general.filterBarVisibility" }
 
     property Connections _livePreviewConn: Connections {
         target: state._livePreview
@@ -310,7 +322,16 @@ QtObject {
         state._settleStartPosition(false)
     }
 
-    onFiltersReadyChanged: if (state.filtersReady) state._settleStartPosition(false)
+    function openInitialSearch() {
+        if (state.shown && state.filtersReady && state.sheet === "" && Settings.value("general.searchAlwaysVisible"))
+            state.searchOpen = true
+    }
+    onFiltersReadyChanged: {
+        if (state.filtersReady) {
+            state._settleStartPosition(false)
+            state.openInitialSearch()
+        }
+    }
 
     property Connections _libraryConn: Connections {
         target: Library
@@ -318,7 +339,7 @@ QtObject {
         function onChanged(collection) { state._settleStartPosition(false) }
     }
 
-    readonly property bool _hoverActive: state.shown && state.sheet === "" && !state.multipickerOpen
+    readonly property bool _hoverActive: state.shown && state.sheet === "" && !state.searchOpen && !state.multipickerOpen
     property Timer _hoverDwell: Timer {
         interval: 50
         onTriggered: state._pushHover()
@@ -345,11 +366,13 @@ QtObject {
     }
 
     function _pushHover() {
+        if (!state._hoverActive)
+            return
         var key = state.hoverKey
         if (state._bool(state._livePreview)) {
             if (key) {
                 Daemon.call("palette.preview", { key: key }, function(result, error) {
-                    if (state.hoverKey !== key)
+                    if (!state._hoverActive || !state._bool(state._livePreview) || state.hoverKey !== key)
                         return
                     Theme.previewPalette = (!error && result) ? state._chromePalette(result) : null
                 })
@@ -370,10 +393,12 @@ QtObject {
 
     onShownChanged: {
         if (state.shown) {
-            state.filterBarToggled = false
+            state.filterBarOverride = null
             state.applyStartPosition()
+            state.openInitialSearch()
         } else {
             state._startPending = false
+            state.previewRow = -1
             state._hoverDwell.stop()
             if (Theme.previewPalette)
                 Theme.previewPalette = null

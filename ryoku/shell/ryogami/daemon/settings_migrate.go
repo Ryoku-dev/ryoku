@@ -82,6 +82,30 @@ func (d *daemon) migratePickerState() {
 	}
 
 	changed := false
+	// The old off switch kept the bar hidden until its shortcut was used.
+	if old, ok := lookupDotted(tree, "general.filterBarAlwaysVisible"); ok {
+		if _, exists := lookupDotted(tree, "general.filterBarVisibility"); !exists && old == false {
+			setDotted(tree, "general.filterBarVisibility", "hidden")
+		}
+		deleteDotted(tree, "general.filterBarAlwaysVisible")
+		changed = true
+	}
+	// Older pickers stored the tab and the running effect independently.
+	selection := map[string]any{}
+	for _, key := range []string{"transition.shader", "transition.family"} {
+		if v, ok := lookupDotted(tree, key); ok {
+			selection[key] = v
+		}
+	}
+	pairTransitionSettings(selection)
+	for key, value := range selection {
+		if name, ok := value.(string); ok {
+			if old, _ := lookupDotted(tree, key); old != name {
+				setDotted(tree, key, name)
+				changed = true
+			}
+		}
+	}
 	for key, value := range values {
 		if _, exists := lookupDotted(tree, key); exists || validateSetting(key, value) != nil {
 			continue

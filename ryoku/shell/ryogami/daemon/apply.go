@@ -106,18 +106,19 @@ func (d *daemon) applyWallpaperReasonRecord(reason, wpType, path, mode string, o
 		clipAudio := frameAudio(outputs, mute, volume)
 		clipFrame := videoClip{path: clip, mute: clipAudio.mute, volume: clipAudio.volume}
 		d.beginPaint(outputs, path)
+		tr := d.transitionFor(mode, outputs...)
 		if len(outputs) == 0 || contains(outputs, "*") {
 			if reason == "preview" {
-				d.surface.showPreview(paint, fit, d.transitionFor(mode), false, true, clipFrame)
+				d.surface.showPreview(paint, fit, tr, false, true, clipFrame)
 			} else {
-				d.surface.show(paint, fit, d.transitionFor(mode), false, true, clipFrame)
+				d.surface.show(paint, fit, tr, false, true, clipFrame)
 			}
 		} else {
 			for _, out := range outputs {
 				if reason == "preview" {
-					d.surface.showOutputPreview(out, paint, fit, d.transitionFor(mode), false, true, clipFrame)
+					d.surface.showOutputPreview(out, paint, fit, tr, false, true, clipFrame)
 				} else {
-					d.surface.showOutput(out, paint, fit, d.transitionFor(mode), false, true, clipFrame)
+					d.surface.showOutput(out, paint, fit, tr, false, true, clipFrame)
 				}
 			}
 		}
@@ -143,7 +144,7 @@ func (d *daemon) applyWallpaperReasonRecord(reason, wpType, path, mode string, o
 	frameLive := live && paint == path
 	var tr interface{}
 	if !frameLive {
-		if picked := d.transitionFor(mode); picked != nil {
+		if picked := d.transitionFor(mode, outputs...); picked != nil {
 			tr = picked
 		}
 	}
@@ -172,8 +173,9 @@ func (d *daemon) applyWallpaperReasonRecord(reason, wpType, path, mode string, o
 		// waits out the reveal so the transition is never cut short, and the
 		// sequence guard drops a flip the user has already switched past.
 		revealUntil := time.Now()
-		if p, okT := tr.(*pickedTransition); okT {
-			revealUntil = revealUntil.Add(time.Duration(revealMs(p)+150) * time.Millisecond)
+		p, _ := tr.(*pickedTransition)
+		if ms := revealMs(p); ms > 0 {
+			revealUntil = revealUntil.Add(time.Duration(ms+150) * time.Millisecond)
 		}
 		for _, output := range paintSlots(outputs) {
 			output := output

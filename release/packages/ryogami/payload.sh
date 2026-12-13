@@ -44,6 +44,8 @@ install)
 		"$destdir/usr/share/licenses/ryogami/LICENSE"
 	install -Dm644 "$RYOKU_SRC/ryoku/shell/ryogami/picker/NOTICE" \
 		"$destdir/usr/share/licenses/ryogami/NOTICE"
+	install -Dm644 "$RYOKU_SRC/ryoku/shell/quickshell/shell/modules/wallpaper/skwd/NOTICE" \
+		"$destdir/usr/share/licenses/ryogami/NOTICE.skwd-paper"
 	install -Dm644 -t "$destdir/usr/share/licenses/ryogami/" \
 		"$RYOKU_SRC"/ryoku/shell/ryogami/picker/qml/theme/fonts/*.txt
 	;;

@@ -110,6 +110,10 @@ void Settings::set(const QString &key, const QVariant &raw)
     if (m_user.value(key) == value && m_user.contains(key))
         return;
     const bool wasBusy = busy();
+    // A later family click supersedes an effect queued in the same batch.
+    // Otherwise the daemon quite correctly favours the explicit effect.
+    if (key == QLatin1String("transition.family"))
+        m_pending.remove(QStringLiteral("transition.shader"));
     m_user.insert(key, value);
     m_pending.insert(key, value);
     Q_EMIT changed(key, value);
@@ -125,6 +129,10 @@ void Settings::reset(const QString &key)
     const bool had = m_user.remove(key) > 0;
     // A queued write for this key is now stale.
     m_pending.remove(key);
+    if (key == QLatin1String("transition.family") || key == QLatin1String("transition.shader")) {
+        m_pending.remove(QStringLiteral("transition.family"));
+        m_pending.remove(QStringLiteral("transition.shader"));
+    }
     if (m_daemon) {
         ++m_writesInFlight;
         m_daemon->call(QStringLiteral("settings.reset"),

@@ -95,7 +95,7 @@ func (d *daemon) applyWEReason(reason, weID string, outputs []string, mute map[s
 	d.supersedePreviewLocked(outputs)
 
 	if !pickOnly {
-		if err := d.driveWE(weID, itemDir, outputs, mute, volume, d.transitionFor(reason)); err != nil {
+		if err := d.driveWE(weID, itemDir, outputs, mute, volume, d.transitionFor(reason, outputs...)); err != nil {
 			return err
 		}
 	}
@@ -134,12 +134,11 @@ func (d *daemon) driveWE(weID, itemDir string, outputs []string, mute map[string
 	fill := weFillMode(d.weSceneFillMode())
 	still := d.weStill(weID, itemDir)
 	scene := weIsScene(itemDir)
-	// Paper's own presets share no name with the picker's shaders, so the
-	// backdrop reveals the item's still and then yields, as a video switch does.
+	// Keep timing and monitor selection in the shell, as for a video switch.
 	revealUntil := time.Now()
-	if tr != nil && still != "" {
+	if ms := revealMs(tr); ms > 0 && still != "" {
 		d.revealWEStill(outputs, still, fit, tr)
-		revealUntil = revealUntil.Add(time.Duration(revealMs(tr)+150) * time.Millisecond)
+		revealUntil = revealUntil.Add(time.Duration(ms+150) * time.Millisecond)
 	}
 	if err := d.paper.apply(d.buildWeApply(itemDir, fill, outputs, mute, volume, props, policy)); err != nil {
 		return err
@@ -159,6 +158,9 @@ func (d *daemon) driveWE(weID, itemDir string, outputs []string, mute map[string
 }
 
 func revealMs(tr *pickedTransition) int {
+	if tr == nil || tr.Kind == "cut" {
+		return 0
+	}
 	if tr.DurationMs > 0 {
 		return tr.DurationMs
 	}
