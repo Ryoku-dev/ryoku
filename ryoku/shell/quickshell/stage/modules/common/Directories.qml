@@ -23,7 +23,7 @@ Singleton {
     readonly property string coverArt: FileUtils.trimFileProtocol(`${root.cache}/ryoku/media/coverart`)
     Component.onCompleted: Quickshell.execDetached(["mkdir", "-p", root.coverArt])
     readonly property string documents: StandardPaths.standardLocations(StandardPaths.DocumentsLocation)[0] || ""
-    readonly property string pictures: StandardPaths.standardLocations(StandardPaths.PicturesLocation)[0] || ""
+    readonly property string pictures: Quickshell.env("XDG_PICTURES_DIR") || StandardPaths.standardLocations(StandardPaths.PicturesLocation)[0] || (home + "/Pictures")
     readonly property string videos: StandardPaths.standardLocations(StandardPaths.MoviesLocation)[0] || ""
 
     // The editor's config home and its store file (the widget-instance list).

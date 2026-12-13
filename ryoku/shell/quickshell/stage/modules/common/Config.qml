@@ -6648,8 +6648,8 @@ Singleton {
                 property string sort: "favourites"
                 property bool showAnimeResults: false // only for wallhaven service
                 property JsonObject paths: JsonObject {
-                    property string download: FileUtils.trimFileProtocol(`${Directories.home}/Pictures/Wallpapers`)
-                    property string nsfw: FileUtils.trimFileProtocol(`${Directories.home}/Pictures/Wallpapers/NSFW`)
+                    property string download: FileUtils.trimFileProtocol(`${Directories.pictures}/Wallpapers`)
+                    property string nsfw: FileUtils.trimFileProtocol(`${Directories.pictures}/Wallpapers/NSFW`)
                 }
             }
 
