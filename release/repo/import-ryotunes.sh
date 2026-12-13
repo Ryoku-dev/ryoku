@@ -10,6 +10,7 @@
 #
 # env:
 #   RYOKU_APP                 ryotunes (default) or ryoport
+#   RYOKU_CHANNEL             testing or unstable-dev for v2, stable for v1
 #   RYOKU_REPO_KEY            optional signing key
 #   RYOKU_RYOTUNES_REPO       Ryotunes source repo (default: ryoku-dev/ryotunes)
 #   RYOKU_GITHUB_API          GitHub API base
@@ -17,8 +18,7 @@
 #   GH_TOKEN / GITHUB_TOKEN   optional API token
 #   RYOKU_IMPORT_RESOLVE_ONLY print the pacman version without downloading
 #
-# Ryotunes follows only its newest stable 1.x release (resolve-ryotunes-release.sh);
-# exit 3 means the repo lists no Ryotunes 1.x release and nothing is imported.
+# Exit 3 leaves a scheduled refresh unchanged if its release line is empty.
 set -euo pipefail
 
 APP=${RYOKU_APP:-ryotunes}
@@ -44,36 +44,12 @@ for tool in curl jq bsdtar sha256sum; do
 done
 [[ -z ${RYOKU_REPO_KEY:-} ]] || command -v gpg >/dev/null 2>&1 || die "gpg not found but RYOKU_REPO_KEY is set"
 
-
-# curl for the API: authenticated when a token is present (higher rate limit),
-# never required for the public asset download below.
-api_get() {
-  local url=$1
-  local -a auth=()
-  local tok=${GH_TOKEN:-${GITHUB_TOKEN:-}}
-  [[ -n $tok ]] && auth=(-H "Authorization: Bearer $tok")
-  curl -fsSL --retry 3 -H 'Accept: application/vnd.github+json' \
-    -H 'User-Agent: ryoku-repo-import' "${auth[@]}" "$url"
-}
-
-# 1. resolve the newest published stable release. Ryotunes keeps to its newest
-#    stable 1.x release: GitHub's "latest" can be a Ryotunes 2 build, which
-#    never belongs in this Ryoku line's repo. Ryoport takes releases/latest,
-#    which never returns a draft/prerelease; its tag must be a clean v1.Y.Z.
-if [[ $APP == ryotunes ]]; then
-  rc=0
-  release_json=$(RYOKU_RYOTUNES_REPO=$REPO RYOKU_GITHUB_API=$API \
-    bash "$HERE/resolve-ryotunes-release.sh") || rc=$?
-  (( rc != 3 )) || { printf 'import-ryotunes.sh: %s lists no Ryotunes 1.x release\n' "$REPO" >&2; exit 3; }
-  (( rc == 0 )) || die "could not resolve the newest $REPO 1.x release"
-  tag=$(jq -r '.tag_name // empty' <<<"$release_json")
-  [[ $tag =~ ^v1\.[0-9]+\.[0-9]+$ ]] || die "$REPO tag '$tag' is not a v1.Y.Z stable tag"
-else
-  release_json=$(api_get "$API/repos/$REPO/releases/latest") \
-    || die "could not fetch the latest $REPO release"
-  tag=$(jq -r '.tag_name // empty' <<<"$release_json")
-  [[ $tag =~ ^v1\.[0-9]+\.[0-9]$ ]] || die "latest Ryoport tag '$tag' is not v1.<minor>.<digit>"
-fi
+rc=0
+release_json=$(RYOKU_APP="$APP" RYOKU_GITHUB_API="$API" \
+  bash "$HERE/resolve-ryotunes-release.sh") || rc=$?
+(( rc != 3 )) || exit 3
+(( rc == 0 )) || die "could not resolve a release for $REPO"
+tag=$(jq -er '.tag_name' <<<"$release_json")
 pkgver=${tag#v}
 
 # 2. locate THE single package asset for this version. The name is matched
@@ -101,8 +77,8 @@ if [[ -n $RESOLVE_ONLY ]]; then
 fi
 
 sidecar="$asset.sha256"
-jq -e --arg s "$sidecar" '.assets[] | select(.name == $s)' <<<"$release_json" >/dev/null \
-  || die "release $tag is missing the checksum sidecar $sidecar"
+jq -e --arg s "$sidecar" '[.assets[] | select(.name == $s)] | length == 1' <<<"$release_json" >/dev/null \
+  || die "release $tag is missing a unique checksum sidecar $sidecar"
 
 # 3. download the package and its sidecar. The URL is REBUILT from the trusted
 #    download base, repo, tag and asset name -- never the API's own

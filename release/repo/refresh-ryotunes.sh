@@ -40,7 +40,7 @@ done
 rc=0
 latest=$(RYOKU_IMPORT_RESOLVE_ONLY=1 RYOKU_APP="$RYOKU_APP" bash "$root/release/repo/import-ryotunes.sh") || rc=$?
 if (( rc == 3 )); then
-  echo "No Ryotunes 1.x release is published; $RYOKU_CHANNEL keeps Ryotunes ${installed:-as it is}."
+  echo "No matching release found. $RYOKU_CHANNEL keeps $display ${installed:-as it is}."
   exit 0
 fi
 (( rc == 0 )) || exit "$rc"

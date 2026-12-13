@@ -1,6 +1,7 @@
 # Release / Packaging Changelog
 
 ## Unreleased
+- Testing follows the v2 prereleases of Ryotunes and Ryoport. Stable stays on v1. Both apps share a single refresh job per channel.
 - **The Umbriel desktop variant is packaged, around an official compositor.**
   `ryoku-desktop-umbriel` ships the `ryoku-wm-umbriel` provider, the
   `ryoku/umbriel` config tree, the portals conf and the three
