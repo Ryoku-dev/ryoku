@@ -19,13 +19,16 @@ Loader {
     // The selected osd contribution (Shells.selected("osd")), or null. The host
     // passes it so the keyboard-layout readout can stay Ryoku's own.
     property var selection: null
+    // Lock and keyboard readouts stay Ryoku's own look. A store design that
+    // only knows levels must not load beside them.
+    property bool allowStore: true
 
     // A broken receipt stays on the shipped visual until its resolved URL changes.
     // The selected contribution comes first, then the flat store design.
     property string failedUrl: ""
     property string loadedUrl: ""
     readonly property string requestedUrl: root.selection ? String(root.selection.entry) : Designs.osdUrl
-    readonly property bool storeRuns: (root.selection !== null
+    readonly property bool storeRuns: root.allowStore && (root.selection !== null
             || (Designs.osdReady && Designs.osd !== Designs.shipped))
         && root.requestedUrl !== ""
         && root.requestedUrl !== root.failedUrl

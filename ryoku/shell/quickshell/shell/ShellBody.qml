@@ -89,7 +89,7 @@ Scope {
     // Construct the shared services (ShellState's per-monitor state now, heavier
     // providers as surfaces migrate) at load rather than on the first keybind.
     ServiceLoader {
-        services: [ShellState, ScreenTime, Keypresses, KeyboardLayout, BatteryAlerts]
+        services: [ShellState, ScreenTime, Keypresses, KeyboardLayout, BatteryAlerts, PluginBuilds, LockKeys]
     }
 
     // the phone bridge pulls in every phone service, so it's built on enable or on Kit's first call
@@ -540,6 +540,14 @@ Scope {
                 }
             }
             LazyLoader {
+                id: osdLockLoader
+                activeAsync: root.warm >= 1
+                OsdWindow {
+                    modelData: perScreen.modelData
+                    kind: "lock"
+                }
+            }
+            LazyLoader {
                 id: notifsLoader
                 activeAsync: root.warm >= 1 || Notifs.popups.length > 0
                 NotificationPopups {
@@ -808,6 +816,23 @@ Scope {
         description: I18n.tr("Grab the audio visualiser's ring or orb and drag it into place")
         onPressed: root.toggleSurface("visualizer-place")
     }
+    // Lock keys keep their xkb or firmware behaviour (the binds are
+    // non-consuming); these only read the state the key just set.
+    CustomShortcut {
+        name: "caps-lock"
+        description: I18n.tr("Show the Caps Lock state")
+        onPressed: LockKeys.request("caps")
+    }
+    CustomShortcut {
+        name: "num-lock"
+        description: I18n.tr("Show the Num Lock state")
+        onPressed: LockKeys.request("num")
+    }
+    CustomShortcut {
+        name: "scroll-lock"
+        description: I18n.tr("Show the Scroll Lock state")
+        onPressed: LockKeys.request("scroll")
+    }
 
     // Aiming a look happens in the Stage Editor now (docs/stage.md): the bind,
     // the desktop menu row and the Hub hand-off all enter the edit session on
@@ -841,6 +866,7 @@ Scope {
             (Quickshell.env("XDG_CONFIG_HOME") || Quickshell.env("HOME") + "/.config") + "/quickshell/");
         Lithic.translator = s => I18n.tr(s);
         Devices.restore();
+        BluetoothPower.publishPlayback();
         root.syncCaffeine(Flags.keepAwake ? "start" : "stop");
         if (Flags.gameMode)
             root.syncGameMode("start");
@@ -859,6 +885,11 @@ Scope {
         function onKeepAwakeChanged() {
             root.syncCaffeine(Flags.keepAwake ? "start" : "stop");
         }
+    }
+
+    BusIpcHandler {
+        target: "keep-awake"
+        function toggle(): void { Toggles.toggleCaffeine(); }
     }
 
     // Game mode's compositor and WiFi tuning lives outside the shell, same shape
@@ -1102,9 +1133,18 @@ Scope {
             StageCfg.Config.resetLook(mode);
             return "ok";
         }
-        function setMotion(mode: string, key: string, value: var): string {
-            StageCfg.Config.setMotion(mode, key, value);
-            return "ok";
+        function setMotion(mode: string, key: string, value: string): string {
+            let typed = value;
+            if (key === "mouse" || key === "music") {
+                if (value !== "true" && value !== "false")
+                    return "Motion switch must be true or false";
+                typed = value === "true";
+            } else if (key !== "amount" && key !== "idle") {
+                if (value.trim() === "" || !isFinite(Number(value)))
+                    return "Motion value must be a number";
+                typed = Number(value);
+            }
+            return StageCfg.Config.setMotion(mode, key, typed) ? "ok" : "Invalid motion setting";
         }
         function resetMotion(mode: string): string {
             StageCfg.Config.resetMotion(mode);

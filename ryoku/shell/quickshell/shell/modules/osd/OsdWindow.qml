@@ -19,14 +19,16 @@ Scope {
     required property string kind
 
     // A selected osd contribution draws in this window, in place of Ryoku's
-    // look; the keyboard-layout readout stays Ryoku's own.
-    readonly property var selection: host.kind !== "keyboard" ? Shells.selected("osd") : null
-    readonly property bool storeChosen: host.selection !== null
-        || (Designs.osd !== Designs.shipped && Designs.osdUrl !== "")
+    // look; the keyboard-layout readout stays Ryoku's own. A lock readout is a
+    // produced line too, so a store design that only knows levels never sees it.
+    readonly property bool ownLine: host.kind === "keyboard" || host.kind === "lock"
+    readonly property var selection: !host.ownLine ? Shells.selected("osd") : null
+    readonly property bool storeChosen: !host.ownLine && (host.selection !== null
+        || (Designs.osd !== Designs.shipped && Designs.osdUrl !== ""))
     // Kairos and Orpheus draw their own volume and brightness feedback; the
     // keyboard layout is still the shell's to show. A selection makes the
     // style own the OSD too, but its drawing is this window's.
-    readonly property bool styleOwns: host.kind !== "keyboard" && Config.styleOwnsFeedback
+    readonly property bool styleOwns: !host.ownLine && Config.styleOwnsFeedback
         && host.selection === null
     // mirrored here so the loader never reads its own item
     property bool lingering: false
@@ -46,7 +48,7 @@ Scope {
             // Logical sizes follow this output's UI scale; the active item's OSD
             // scale (Shells.osdScale) sizes only Ryoku's own look.
             readonly property real us: Tokens.uiScaleFor(host.modelData ? host.modelData.name : "")
-            readonly property bool storeRuns: designLoader.storeRuns
+            readonly property bool storeRuns: host.storeChosen && designLoader.storeRuns
             readonly property bool stockRuns: Designs.osdReady && !win.storeRuns
             readonly property bool lingering: (win.storeRuns ? designLoader.reveal : look.reveal) > 0.01
             onLingeringChanged: host.lingering = win.lingering
@@ -66,7 +68,9 @@ Scope {
             exclusiveZone: 0
             WlrLayershell.layer: WlrLayer.Overlay
             WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
-            WlrLayershell.namespace: host.kind === "keyboard" ? "ryoku-keyboard-osd" : "ryoku-osd"
+            WlrLayershell.namespace: host.ownLine
+                ? (host.kind === "keyboard" ? "ryoku-keyboard-osd" : "ryoku-lock-osd")
+                : "ryoku-osd"
 
             anchors.top: win.placement === "top"
             anchors.bottom: win.placement === "bottom"
@@ -101,6 +105,7 @@ Scope {
                 anchors.fill: parent
                 kind: host.kind
                 selection: host.selection
+                allowStore: !host.ownLine
                 screen: host.modelData
                 us: win.us
                 shown: feed.flashing

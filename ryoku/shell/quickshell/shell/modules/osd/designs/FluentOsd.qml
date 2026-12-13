@@ -27,11 +27,11 @@ Item {
     readonly property real gap: Math.max(0, 28 * root.u - root.pad)
     readonly property real reveal: root.enter
 
-    readonly property bool keyboard: root.kind === "keyboard"
+    readonly property bool textual: root.kind === "keyboard" || root.kind === "lock"
     readonly property bool over: root.value > 1.005
     readonly property var planes: Lithic.planes("fluent")
     readonly property real pad: 16 * root.u
-    readonly property real cardWidth: root.keyboard
+    readonly property real cardWidth: root.textual
         ? Math.round(Math.max(160 * root.u, Math.min(320 * root.u, layoutName.implicitWidth + 58 * root.u)))
         : Math.round(196 * root.u)
     readonly property real cardHeight: Math.round(48 * root.u)
@@ -94,7 +94,7 @@ Item {
         // the reveal light under the thumb, inside the card; a muted level casts none
         Shape {
             anchors.fill: parent
-            visible: !root.keyboard
+            visible: !root.textual
             preferredRendererType: Shape.CurveRenderer
             opacity: root.muted ? 0 : 1
             Behavior on opacity { NumberAnimation { duration: Lithic.duration(160) } }
@@ -132,7 +132,7 @@ Item {
 
         FluentSlider {
             id: slider
-            visible: !root.keyboard
+            visible: !root.textual
             anchors.left: glyph.right
             anchors.leftMargin: 10 * root.u
             anchors.right: figure.left
@@ -149,7 +149,7 @@ Item {
 
         Text {
             id: figure
-            visible: !root.keyboard
+            visible: !root.textual
             anchors.right: parent.right
             anchors.rightMargin: 14 * root.u
             anchors.verticalCenter: parent.verticalCenter
@@ -166,7 +166,7 @@ Item {
 
         Text {
             id: layoutName
-            visible: root.keyboard
+            visible: root.textual
             anchors.left: glyph.right
             anchors.leftMargin: 12 * root.u
             anchors.verticalCenter: parent.verticalCenter

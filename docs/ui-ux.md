@@ -526,15 +526,20 @@ below are what each surface becomes.
   panel: Lithic's numbered sheet flush on the right edge, Material's side
   sheet, Adwaita's sidebar card, Fluent's acrylic pane. One `Composition.qml`
   draws the stage, the look thumbnails and the export, which is rendered on
-  demand at the exact style.
-- **OSD.** The volume, microphone, brightness and keyboard layout pop-up is a
-  glance, not a panel: one small look per design, switched live from
-  `theme.design` (`modules/osd/OsdLook.qml`, `designs/`), each where its
+  demand at the exact style. Copy text uses the session language for Chinese,
+  Japanese and Korean, with English alongside it. Set `RYOKU_OCR_LANG` or use
+  `ryoku-cmd-ocr --lang` to select installed Tesseract models explicitly.
+- **OSD.** The volume, microphone, brightness, keyboard layout and lock-key
+  pop-up is a glance, not a panel: one small look per design, switched live
+  from `theme.design` (`modules/osd/OsdLook.qml`, `designs/`), each where its
   platform puts it. Lithic is a 232x30 tab that slides out from under the bar
   with a tick ruler and a rolling mono figure. Material is Android's 44x184
   edge slider 12 from the right with a flowing squiggle level. Adwaita is
   GNOME's 260x44 pill 56 above the bottom. Fluent is the Windows 11 196x48
-  flyout 28 above the bottom with a ringed thumb. There is no caption: past
+  flyout 28 above the bottom with a ringed thumb. The keyboard layout and the
+  lock readout (Caps, Num, Win, Fn, Scroll) replace the ruler and figure with
+  their glyph and one line of text. A lock key with no LED or compositor flag
+  on this keyboard shows nothing rather than a guess. There is no caption: past
   100% reads in jasper beyond a 100 mark and muted greys the level. It animates
   only while shown, holds still with reduced motion, and its window exists
   only while it is up. `bin/art/osd-previews` records each look for Settings
@@ -587,7 +592,8 @@ turn, sizing a turned box from its opposite corner) lives in
 `ryoku/ui/lib/place.js` with its tests in `place.test.mjs`. Colour is the
 palette's accent, re-lit through `Ink` only when the wallpaper is too close in
 tone. Motion is budgeted: one timer at the configured rate, halved while the
-audio idles, stopped on silence. Placement and the catalogue:
+audio idles, stopped on silence. With Idle wave off, Aura also fades out
+when audio stops. Placement and the catalogue:
 [stage.md](stage.md#the-visualizer-in-the-stage-editor).
 
 ## Building it

@@ -13,6 +13,11 @@ function symbol(name) {
     case "brightness-medium": return "brightness_medium";
     case "brightness-low": return "brightness_low";
     case "input-keyboard": return "keyboard";
+    case "caps-lock": return "keyboard_capslock";
+    case "num-lock": return "dialpad";
+    case "scroll-lock": return "swap_vert";
+    case "win-lock": return "keyboard_command_key";
+    case "fn-lock": return "function";
     }
     return String(name).indexOf("microphone") === 0 ? "mic" : "volume_up";
 }

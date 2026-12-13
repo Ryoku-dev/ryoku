@@ -26,15 +26,15 @@ Item {
     readonly property real gap: Math.max(0, 12 * root.u - root.pad)
     readonly property real reveal: Math.max(0, Math.min(1, Math.max(root.across, root.along)))
 
-    readonly property bool keyboard: root.kind === "keyboard"
+    readonly property bool textual: root.kind === "keyboard" || root.kind === "lock"
     readonly property bool over: root.value > 1.005
     readonly property var planes: Lithic.planes("material")
     readonly property real pad: 10 * root.u
     readonly property real dot: 10 * root.u
-    readonly property real fullWidth: root.keyboard
+    readonly property real fullWidth: root.textual
         ? Math.round(Math.max(160 * root.u, Math.min(320 * root.u, chipName.implicitWidth + 66 * root.u)))
         : Math.round(44 * root.u)
-    readonly property real fullHeight: Math.round((root.keyboard ? 44 : 184) * root.u)
+    readonly property real fullHeight: Math.round((root.textual ? 44 : 184) * root.u)
     readonly property color levelInk: root.muted ? Lithic.fg3 : Lithic.sel
     readonly property color overInk: root.muted ? Lithic.fg3 : Lithic.jasper
 
@@ -90,13 +90,13 @@ Item {
     Rectangle {
         id: pill
 
-        readonly property real shortSide: root.dot + ((root.keyboard ? root.fullHeight : root.fullWidth) - root.dot) * root.across
+        readonly property real shortSide: root.dot + ((root.textual ? root.fullHeight : root.fullWidth) - root.dot) * root.across
         readonly property real longSide: Math.max(pill.shortSide,
-            root.dot + ((root.keyboard ? root.fullWidth : root.fullHeight) - root.dot) * root.along)
+            root.dot + ((root.textual ? root.fullWidth : root.fullHeight) - root.dot) * root.along)
 
         anchors.centerIn: parent
-        width: Math.max(1, root.keyboard ? pill.longSide : pill.shortSide)
-        height: Math.max(1, root.keyboard ? pill.shortSide : pill.longSide)
+        width: Math.max(1, root.textual ? pill.longSide : pill.shortSide)
+        height: Math.max(1, root.textual ? pill.shortSide : pill.longSide)
         radius: Lithic.cornerRadius(LithicTokens.cut.large, width / root.u, height / root.u, "material") * root.u
         color: root.planes.card
         opacity: Math.max(0, Math.min(1, root.reveal * 4))
@@ -105,7 +105,7 @@ Item {
             id: face
 
             anchors.fill: parent
-            visible: !root.keyboard
+            visible: !root.textual
             opacity: root.contentOpacity
 
             Text {
@@ -159,7 +159,7 @@ Item {
         Row {
             anchors.verticalCenter: parent.verticalCenter
             x: Math.round(6 * root.u)
-            visible: root.keyboard
+            visible: root.textual
             spacing: 10 * root.u
             opacity: root.contentOpacity
 
@@ -171,7 +171,7 @@ Item {
 
                 Text {
                     anchors.centerIn: parent
-                    text: "keyboard"
+                    text: OsdGlyph.symbol(root.iconName)
                     color: Lithic.onSel
                     font.family: "Material Symbols Rounded"
                     font.variableAxes: ({ "FILL": 1, "wght": 500 })

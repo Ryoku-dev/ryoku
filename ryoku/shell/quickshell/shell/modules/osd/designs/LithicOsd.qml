@@ -29,14 +29,14 @@ Item {
     readonly property real gap: 0
     readonly property real reveal: root.drop
 
-    readonly property bool keyboard: root.kind === "keyboard"
+    readonly property bool textual: root.kind === "keyboard" || root.kind === "lock"
     readonly property bool over: root.value > 1.005
     readonly property real pad: 10 * root.u
     readonly property real cut: 6 * root.u
     readonly property real side: 12 * root.u
     readonly property real below: 14 * root.u
     readonly property real hairline: Math.max(1, Math.round(root.u))
-    readonly property real tabWidth: root.keyboard
+    readonly property real tabWidth: root.textual
         ? Math.round(Math.max(160 * root.u, Math.min(320 * root.u,
             root.pad + 16 * root.u + 8 * root.u + layoutName.implicitWidth + 12 * root.u)))
         : Math.round(232 * root.u)
@@ -168,7 +168,7 @@ Item {
         }
 
         TickRuler {
-            visible: !root.keyboard
+            visible: !root.textual
             anchors.left: glyph.right
             anchors.leftMargin: 9 * root.u
             anchors.right: figure.left
@@ -183,7 +183,7 @@ Item {
 
         Row {
             id: figure
-            visible: !root.keyboard
+            visible: !root.textual
             anchors.right: parent.right
             anchors.rightMargin: root.pad
             anchors.verticalCenter: parent.verticalCenter
@@ -209,7 +209,7 @@ Item {
 
         Text {
             id: layoutName
-            visible: root.keyboard
+            visible: root.textual
             anchors.left: glyph.right
             anchors.leftMargin: 8 * root.u
             anchors.verticalCenter: parent.verticalCenter
