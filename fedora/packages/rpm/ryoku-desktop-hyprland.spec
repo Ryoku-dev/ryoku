@@ -13,13 +13,13 @@ BuildRequires:  findutils
 BuildRequires:  golang >= 1.26.4
 Requires:       ryoku-desktop = %{epoch}:%{version}-%{release}
 Requires:       hyprland
-Recommends:     ryoku-hypr-plugins = %{epoch}:%{version}-%{release}
-Recommends:     ryoku-keysounds = %{epoch}:%{version}-%{release}
+Recommends:     ryoku-hypr-plugins = %{epoch}:%{version}
+Recommends:     ryoku-keysounds = %{epoch}:%{version}
 Recommends:     ryoku-hyprdrive = %{epoch}:%{version}-%{release}
-Recommends:     hypr-dynamic-cursors = %{epoch}:%{version}-%{release}
-Recommends:     hyprglass = %{epoch}:%{version}-%{release}
-Recommends:     hyprgrass = %{epoch}:%{version}-%{release}
-Recommends:     imgborders = %{epoch}:%{version}-%{release}
+Recommends:     hypr-dynamic-cursors = %{epoch}:%{version}
+Recommends:     hyprglass = %{epoch}:%{version}
+Recommends:     hyprgrass = %{epoch}:%{version}
+Recommends:     imgborders = %{epoch}:%{version}
 Requires:       hyprland-preview-share-picker = %{epoch}:%{version}-%{release}
 Requires:       hyprpolkitagent
 Requires:       xdg-desktop-portal-hyprland

@@ -289,6 +289,15 @@ for spec_pkg in "${!spec_names[@]}"; do
 			! build_locked "$dep" \
 				|| fail "$spec_pkg hard-requires $dep, which is locked to one compositor build; make it Recommends"
 		done
+		for dep in "${!weak[@]}"; do
+			build_locked "$dep" || continue
+			# A release tagged with the compositor ABI cannot match the desktop release.
+			grep -qE '^Release:.*%\{[a-z_]+_build\}' "${spec_paths[$dep]}" || continue
+			awk -v dep="$dep" '
+				$1 == "Recommends:" && $2 == dep && $3 == "=" && $4 == "%{epoch}:%{version}" { found=1 }
+				END { exit !found }
+			' "${spec_paths[$spec_pkg]}" || fail "$spec_pkg must recommend $dep by epoch and version"
+		done
 	fi
 
 	while IFS= read -r raw; do
