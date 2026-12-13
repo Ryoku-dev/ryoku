@@ -516,10 +516,9 @@ The page title in `section` over one sentence of state, the search field,
 the filters with live counts, then the rows (tablets), grouped in the fixed
 order Needs you, Pinned, Running, Becoming, Stopped. The list is inset 10.
 
-Ryoni is a compact example. It puts **New bot** next to the bot list heading,
-uses a one-line row for each bot, and swaps the list and detail panes at
-narrow widths. The overview pairs one countdown row with a group of proposed
-tasks. See [Ryoni's workspace](../../ryoku/apps/ryoni/quickshell/Workspace.qml).
+[Ryoku Hub](../../ryoku/hub/quickshell/Hub.qml) keeps its 272-wide sidebar
+beside the selected page when the window is at least 880 wide. In a narrower
+window, choosing a page closes the drawer and moves focus to the page.
 
 #### The work pane
 
