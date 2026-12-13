@@ -203,6 +203,7 @@ func runBridge(in io.Reader, out io.Writer) int {
 }
 
 type bridgeRequest struct {
+	Target   string          `json:"target"`
 	ID       json.RawMessage `json:"id"`
 	Op       string          `json:"op"`
 	SSID     string          `json:"ssid"`
@@ -282,7 +283,15 @@ func (b *bridge) serve() int {
 func (b *bridge) handle(req bridgeRequest) {
 	switch req.Op {
 	case "facts":
+		if req.Target != "" {
+			if err := b.pickTarget(req.Target, req.Keymap); err != nil {
+				b.reply(req.ID, nil, err)
+				return
+			}
+		}
 		b.reply(req.ID, b.facts(), nil)
+	case "network":
+		b.reply(req.ID, map[string]bool{"online": probeNetworkOnline()}, nil)
 	case "wifi.scan":
 		b.reply(req.ID, bridgeWifiScan(), nil)
 	case "wifi.connect":
@@ -639,6 +648,10 @@ type bridgeGaming struct {
 }
 
 type bridgeFacts struct {
+	Universal      bool                      `json:"universal"`
+	Target         string                    `json:"target"`
+	Kernel         string                    `json:"kernel"`
+	Targets        []onlineTarget            `json:"targets,omitempty"`
 	Variant        string                    `json:"variant"`
 	DryRun         bool                      `json:"dryRun"`
 	Offline        bool                      `json:"offline"`
@@ -710,11 +723,33 @@ func hardwareFact(m model, disks []bridgeDiskFact) bridgeHardware {
 	return h
 }
 
+func (b *bridge) pickTarget(id, keymap string) error {
+	if b.base == nil {
+		b.model()
+	}
+	if b.base.target.ID == id {
+		return b.base.selectTarget(id, keymap)
+	}
+	b.runMu.Lock()
+	defer b.runMu.Unlock()
+	if b.running != nil {
+		return bridgeErr("Wait for the install to finish first.")
+	}
+	if err := b.base.selectTarget(id, keymap); err != nil {
+		return err
+	}
+	b.retryDisk = ""
+	return nil
+}
+
 func (b *bridge) facts() bridgeFacts {
 	m := b.model()
 	m.refreshNetwork()
 	plan := installerChoicesForVariant(m.variant)
 	f := bridgeFacts{
+		Universal:     m.universal(),
+		Target:        m.target.ID,
+		Kernel:        m.target.Kernel,
 		Variant:       m.variant,
 		DryRun:        b.dry,
 		Offline:       m.source.repo != "",
@@ -730,16 +765,21 @@ func (b *bridge) facts() bridgeFacts {
 		TimezoneGuess: timezoneGuess(),
 		Choices:       map[string][]bridgeChoice{},
 	}
+	if m.universal() {
+		f.Targets = onlineTargets()
+	}
 	if m.hwBIOS {
 		f.Firmware = "bios"
 	}
-	if m.hwHybrid {
+	if m.hwHybrid && m.variant != variantNixOS && m.variant != variantUniversal {
 		for _, it := range gpuModes() {
 			f.GPUModes = append(f.GPUModes, bridgeOption{it.key, it.label, it.hint})
 		}
 	}
-	for _, d := range bridgeListDisks() {
-		f.Disks = append(f.Disks, diskFact(m, d, b.dry))
+	if m.variant != variantUniversal {
+		for _, d := range bridgeListDisks() {
+			f.Disks = append(f.Disks, diskFact(m, d, b.dry))
+		}
 	}
 	f.Keymaps = labelsOf(keymaps())
 	f.Locales = labelsOf(locales())
@@ -798,8 +838,17 @@ func (b *bridge) facts() bridgeFacts {
 	f.DiskGuess = diskGuess(f.Disks)
 	f.Hardware = hardwareFact(m, f.Disks)
 	f.Profiles = []bridgeOption{}
-	for _, it := range profiles() {
-		f.Profiles = append(f.Profiles, bridgeOption{it.key, it.label, it.hint})
+	if m.variant != variantNixOS && m.variant != variantUniversal {
+		for _, it := range profiles() {
+			f.Profiles = append(f.Profiles, bridgeOption{it.key, it.label, it.hint})
+		}
+	} else {
+		f.ProfileGuess = ""
+	}
+	if m.variant == variantUniversal {
+		f.Choices = map[string][]bridgeChoice{}
+		f.Components = []bridgeComponent{}
+		f.Gaming = bridgeGaming{}
 	}
 	f.Limits = bridgeLimits{UsernameRe: accountNameRe.String(), HostnameRe: hostRe.String(), MinPassword: 1}
 	// installRunning means another process's install (a GUI relaunched over a
@@ -823,13 +872,18 @@ func diskFact(base model, d bridgeDisk, dry bool) bridgeDiskFact {
 	fact := bridgeDiskFact{
 		Dev: d.dev, Model: d.model, Removable: d.removable, Bus: d.tran, External: d.external(),
 		SizeBytes: m.diskBytes, SizeLabel: humanSize(m.diskBytes),
-		Existing: []string{}, Parts: diskParts(d.dev), TooSmall: m.diskTotal < minDiskGiB,
+		Existing: []string{}, Parts: diskParts(d.dev), TooSmall: m.diskTotal < m.minimumDiskGiB(),
 		BitLocker: m.bitlocker,
 		Layouts:   map[string]bridgeLayout{"whole": layoutFact(whole)},
 		Ack:       bridgeAck{Whole: whole.needsEraseAck()},
 	}
 	for _, p := range m.existing {
 		fact.Existing = append(fact.Existing, p.dev)
+	}
+	if base.variant == variantNixOS {
+		fact.Alongside.Reason = i18n.T("NixOS requires a whole disk.")
+		fact.Layouts = map[string]bridgeLayout{}
+		return fact
 	}
 	fact.Alongside.FreeBytes = int64(m.freeAlongside()) << 30
 	if len(m.existing) == 0 {
@@ -1057,6 +1111,11 @@ func (b *bridge) wifiConnect(ssid, password string) error {
 // keyboardSet hands the layout to the live session the way keymapRelaunch
 // does for the text installer: console keymap, XKB layout, XKB variant.
 func (b *bridge) keyboardSet(code string) error {
+	if b.base != nil && b.base.variant == variantNixOS {
+		if reason := nixKeyboardProblem(code); reason != "" {
+			return fmt.Errorf("%s", reason)
+		}
+	}
 	known := false
 	for _, it := range keymaps() {
 		if it.key == code {
@@ -1114,6 +1173,10 @@ func (b *bridge) cancel() {
 // ───────────────────────── install ─────────────────────────
 
 type bridgeAnswers struct {
+	Target         string              `json:"target"`
+	Variant        string              `json:"variant"`
+	Kernel         string              `json:"kernel"`
+	ConfirmDisk    string              `json:"confirmDisk"`
 	Lang           string              `json:"lang"`
 	Keymap         string              `json:"keymap"`
 	Locale         string              `json:"locale"`
@@ -1257,6 +1320,23 @@ func (b *bridge) installModel(a bridgeAnswers) (model, error) {
 		}
 	}
 	m := b.model()
+	if a.Target != m.target.ID || (m.universal() && !m.targetValid()) ||
+		(a.Variant != "" && a.Variant != m.variant) || (a.Kernel != "" && a.Kernel != m.target.Kernel) {
+		return model{}, bridgeErr("The system or kernel changed. Choose it again before installing.")
+	}
+	if m.variant == variantNixOS {
+		if a.Strategy != "whole" || a.ConfirmDisk != a.Disk {
+			return model{}, bridgeErr("Type the exact disk path to erase the whole disk.")
+		}
+		if a.Encrypt || a.LUKSPassphrase != "" || a.Gaming || a.GPU != "" || a.FileManager != "" ||
+			len(a.People) > 0 || (a.RootMode != "" && a.RootMode != rootModeLocked) || a.RootPassword != "" ||
+			(a.Layout != nil && *a.Layout != (bridgeLayoutAnswer{})) {
+			return model{}, bridgeErr("NixOS does not support these install options.")
+		}
+		a.FullName = ""
+	} else if a.ConfirmDisk != "" {
+		return model{}, bridgeErr("Disk confirmation does not match the selected system.")
+	}
 	m.refreshNetwork()
 	if m.biosBlocked() {
 		return model{}, bridgeErr("This machine started in legacy BIOS mode. Ryoku installs in UEFI mode only: enable UEFI boot in firmware setup, then start the installer again.")
@@ -1284,6 +1364,9 @@ func (b *bridge) installModel(a bridgeAnswers) (model, error) {
 		installerplan.FileManager: def(a.FileManager, installerplan.FreshDefault(installerplan.FileManager)),
 	}
 	for _, kind := range []string{installerplan.Compositor, installerplan.Browser, installerplan.LoginShell, installerplan.FileManager} {
+		if kind == installerplan.FileManager && m.variant == variantNixOS {
+			continue
+		}
 		if availability, ok := plan.Lookup(kind, picks[kind]); !ok || !availability.Available {
 			return model{}, fmt.Errorf("%s", i18n.Tf("%s is not available on this edition.", picks[kind]))
 		}
@@ -1307,6 +1390,8 @@ func (b *bridge) installModel(a bridgeAnswers) (model, error) {
 	for id, on := range a.Components {
 		if _, known := m.keep[id]; known {
 			m.keep[id] = on
+		} else if m.universal() && on {
+			return model{}, fmt.Errorf("%s", i18n.Tf("%s is not available on this edition.", id))
 		}
 	}
 
@@ -1314,14 +1399,18 @@ func (b *bridge) installModel(a bridgeAnswers) (model, error) {
 		return model{}, fmt.Errorf("%s", i18n.Tf("%s is not a disk this installer can use.", a.Disk))
 	}
 	m = m.withDisk(a.Disk, a.Strategy)
-	if reason := layoutReason(m, b.dry); reason != "" {
-		return model{}, fmt.Errorf("%s", reason)
+	if m.variant != variantNixOS {
+		if reason := layoutReason(m, b.dry); reason != "" {
+			return model{}, fmt.Errorf("%s", reason)
+		}
+		m.applyLayout(a.Layout)
 	}
-	m.applyLayout(a.Layout)
 	b.runMu.Lock()
 	retry := b.retryDisk != "" && b.retryDisk == a.Disk
 	b.runMu.Unlock()
 	switch {
+	case m.variant == variantNixOS:
+		m.wipeStage, m.eraseInput = 2, a.ConfirmDisk
 	case retry:
 		// The disk holds the failed attempt's own partitions; the wizard's retry
 		// may clean those up (installEnvChecked reads these two flags).

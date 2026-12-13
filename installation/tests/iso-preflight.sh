@@ -71,7 +71,7 @@ shellcheck_gate() {
 }
 
 shell_files() {
-  printf '%s\n' installation/backend/ryoku-install
+  printf '%s\n' installation/backend/ryoku-install installation/iso/online/ryoku-install
   # git, not find: a local build leaves gitignored trees (staging, the offline
   # cache) under installation/iso full of vendored and AUR scripts.
   git ls-files -co --exclude-standard -- installation/backend/lib installation/iso \
@@ -164,6 +164,7 @@ gate "ISO variant staging" suite_gate iso-variant-stage cachyos-repo-placement i
 gate "Shinkigen session" shinkigen_session_gate
 gate "offline install path" suite_gate install-offline install-hooks offline-repo-integrity \
   install-noninteractive
+gate "universal online installer" suite_gate install-universal install-void-online install-online-dispatch
 gate "boot menu" suite_gate limine-bootloader limine-windows
 gate "installer contract" suite_gate install-dryrun-matrix install-preflight \
   install-chroot-safety install-partition-whole install-largest-free \

@@ -183,9 +183,15 @@ Item {
             value: page.networkLine,
             detail: ""
         });
+        if (page.f.universal) {
+            const selected = (page.f.targets || []).find(t => t.id === page.a.target);
+            rows.push({ key: T.tr("System"), id: "target",
+                value: selected ? selected.distro + " · " + selected.kernelLabel : "",
+                detail: selected ? selected.detail : "" });
+        }
         rows.push({
             key: T.tr("Hardware"), id: "hardware",
-            value: page.profileLine.length > 0 ? page.profileLine : T.tr("Detected automatically"),
+            value: !Installer.nixos && page.profileLine.length > 0 ? page.profileLine : T.tr("Detected automatically"),
             detail: page.hardwareDetail
         });
         rows.push({
@@ -197,7 +203,7 @@ Item {
                 page.a.encrypt === true ? T.tr("encrypted") : ""]),
             erase: page.disk !== null && (page.whole || page.needsAck)
         });
-        if (page.layout)
+        if (!Installer.nixos && page.layout)
             rows.push({
                 key: T.tr("Layout"), id: "disk",
                 value: page.layoutLine,
@@ -222,6 +228,8 @@ Item {
             mono: true,
             detail: page.joined([T.tr("first administrator"), String(page.a.fullName || "").trim(), page.zone(page.a.timezone)])
         });
+        if (Installer.nixos)
+            return rows;
         rows.push({
             key: T.tr("People"), id: "people",
             value: page.people.length === 0 ? T.tr("Only you")
@@ -244,7 +252,9 @@ Item {
         if (String(page.a.disk || "").length === 0)
             return T.tr("Pick a disk to install onto.");
         // the Disk chapter's hold confirms the erase; it is never saved, so a relaunch asks again
-        if (page.needsAck && page.a.wipeConfirmed !== true)
+        if (page.f.universal && (Installer.selecting || !page.a.target || page.a.target !== page.f.target))
+            return T.tr("Choose a distribution and kernel.");
+        if (Installer.nixos ? page.a.confirmDisk !== page.a.disk : page.needsAck && page.a.wipeConfirmed !== true)
             return T.tr("Confirm the erase on the Disk page.");
         if (String(page.a.username || "").trim().length === 0)
             return T.tr("Choose a user name.");

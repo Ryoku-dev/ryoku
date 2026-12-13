@@ -101,10 +101,11 @@ adds its matching 32-bit libraries.
 The script installer offers the same set interactively, or through `--gaming`
 and `RYOKU_GAMING=1`.
 
-This is Void gaming, not the CachyOS layer. There is no maintained
-`linux-cachyos` XBPS package, and Void's stock kernel has sched-ext disabled, so
-the CachyOS kernel, sched-ext tuning, and Proton-CachyOS are not available.
-Steam uses its own Proton.
+The offline image installs the stock Void kernel. The [universal online
+installer](../installation/iso/README.md#universal-online-image) also offers
+`linux-cachyos`. Choosing it enables third-party UniversalRepository updates
+and keeps the stock kernel in the boot menu. This is independent of the
+gaming selection. Steam uses its own Proton.
 
 ## Remaining limits
 

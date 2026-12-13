@@ -7,7 +7,7 @@ a Go program built on **Bubble Tea v2** (`charm.land/bubbletea/v2`), with
 for the on-screen QR codes, and `sahilm/fuzzy` for the picker filters. There is
 no Go toolchain on the ISO; `iso/build.sh` ships the binary prebuilt.
 
-## The four files
+## Main files
 
 - **`main.go` is pure UI.** Screens, layout, the wizard state machine, the
   palette and glyphs, and all the layout math. It never shells out.
@@ -29,6 +29,9 @@ no Go toolchain on the ISO; `iso/build.sh` ships the binary prebuilt.
   shows. Membership follows the release's own tables (`ryokumanifest.Apps()`,
   the feature map in `tests/shell-tool-availability.sh`); hard depends of
   `ryoku-desktop` are deliberately absent because they back required surfaces.
+- **`universal.go` defines the online targets** shared by the terminal sessions
+  and Shinkigen. `bridge.go` serves the choices and validates the answers before
+  handing them to the same backend.
 
 `system.go`'s `installEnv` builds the `RYOKU_*` environment the backend reads;
 that contract is documented in `../backend/README.md`.
@@ -42,6 +45,24 @@ compositor -> browser -> login-shell -> file-manager -> Gaming ->
 Apps & tools -> diskpick (target disk) -> disk (strategy) -> partitions
 (layout) -> hostname -> administrator account -> root account -> other people
 -> encryption -> review`
+
+When the image variant is `universal`, the installer asks for the system and
+kernel after Network. Arch and Void offer their stock kernel or the CachyOS
+kernel. The second option on Void enables UniversalRepository updates and
+keeps the stock kernel as a fallback. CachyOS offers its own kernel. NixOS
+offers Default, Latest and Zen. Changing the selection retains the language,
+time and network choices and clears the previous install plan.
+
+Shinkigen reads `targets` from `facts`, then sends the selected ID in a new
+`facts` request with the current keymap. The response contains the choices
+and disks for that target. The matching ID must be present in `answers.target`
+at install time. The bridge derives the distribution and kernel from that ID.
+
+NixOS supports a base keyboard layout, Firefox or Chromium, Fish or Zsh,
+and a subset of the app list. It creates one administrator and uses its
+native disk layout with no encryption. Both BIOS and UEFI use a whole disk of
+at least 40 GiB. Review requires typing the exact device path even on a blank
+disk. The graphical installer passes that text in `answers.confirmDisk`.
 
 Gaming appears on the Arch, CachyOS, and Void images, after File manager and before
 Apps & tools. It defaults to No. Fedora has no Gaming component, so the shared
@@ -97,7 +118,7 @@ that would destroy data unintentionally:
   or Void boot medium and `excludeDisk` hides it (plus zram / loop / `sr` / eMMC boot
   areas) from the target-disk picker, so the installer never offers to erase the
   stick it booted from.
-- **Wipe acknowledgement.** A `whole` strategy on a disk that already holds
+- **Wipe acknowledgement.** Outside NixOS a `whole` strategy on a disk that already holds
   partitions requires the user to type `ERASE` on Review (`wipeStage`); only then
   does `installEnv` emit `RYOKU_WIPE_CONFIRMED=1`, which the backend's
   `ryoku_partition_whole` demands. A blank disk skips the extra step. The

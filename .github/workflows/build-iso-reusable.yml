@@ -11,7 +11,7 @@ on:
   workflow_call:
     inputs:
       variant:
-        description: 'ISO variant: plain or cachyos'
+        description: 'ISO variant: plain, cachyos or universal'
         type: string
         default: plain
       release_stage:
@@ -103,6 +103,10 @@ jobs:
 
       - name: Prepare release metadata
         run: |
+          if [[ $RYOKU_VARIANT == universal && "${{ inputs.publish }}" == true ]]; then
+            echo "::error::Universal builds are artifacts only"
+            exit 1
+          fi
           short_sha="${GITHUB_SHA::7}"
           tracking_id="r${GITHUB_RUN_NUMBER}-${short_sha}"
           {
@@ -249,7 +253,7 @@ jobs:
           # ryoku-<date>-r<run>-<sha>-x86_64-<ref>[-cachyos].iso, where <ref>
           # is the release tag on a release build and main otherwise
           suffix=""
-          [[ $RYOKU_VARIANT == cachyos ]] && suffix="-cachyos"
+          [[ $RYOKU_VARIANT == plain ]] || suffix="-$RYOKU_VARIANT"
           if [[ $base =~ ^(ryoku-[0-9]{4}\.[0-9]{2}\.[0-9]{2})-(x86_64)\.iso$ ]]; then
             tracked="$(dirname "$iso")/${BASH_REMATCH[1]}-${RYOKU_ISO_TRACKING_ID}-${BASH_REMATCH[2]}-${RYOKU_ISO_INSTALLER_REF}${suffix}.iso"
             mv "$iso" "$tracked"
@@ -305,8 +309,18 @@ jobs:
           set -euo pipefail
           stamp="$RYOKU_TRIVY_ROOTFS/usr/share/ryoku/.payload"
           [[ -f $stamp ]] || { echo "::error::no payload stamp in the ISO ($stamp)"; exit 1; }
-          grep -Fxq mode=offline "$stamp"
-          [[ -s $RYOKU_TRIVY_ROOTFS/usr/share/ryoku/offline/repo/offline.db ]]
+          if [[ $RYOKU_VARIANT == universal ]]; then
+            grep -Fxq mode=online "$stamp"
+            [[ ! -e $RYOKU_TRIVY_ROOTFS/usr/share/ryoku/offline ]]
+            for tool in local/bin/{xbps-install,xbps-query} bin/nix; do
+              [[ -x $RYOKU_TRIVY_ROOTFS/usr/$tool ]]
+            done
+            [[ -s $RYOKU_TRIVY_ROOTFS/usr/share/pacman/keyrings/cachyos.gpg ]]
+            cmp installation/iso/online/ryoku-install "$RYOKU_TRIVY_ROOTFS/usr/local/bin/ryoku-install"
+          else
+            grep -Fxq mode=offline "$stamp"
+            [[ -s $RYOKU_TRIVY_ROOTFS/usr/share/ryoku/offline/repo/offline.db ]]
+          fi
           if [[ $GITHUB_REF == refs/heads/unstable-dev ]]; then
             grep -Fxq channel=testing "$stamp"
           fi
@@ -420,6 +434,11 @@ jobs:
       - name: Generate release manifest
         run: |
           iso="${{ steps.iso.outputs.path }}"
+          if [[ $RYOKU_VARIANT == universal ]]; then
+            cd "$(dirname "$iso")"
+            sha256sum "$(basename "$iso")" >"$(basename "$iso").sha256"
+            exit 0
+          fi
           # writes <iso>.sha256, <iso>.json, <iso>.js, latest.json + latest.js;
           # the website reads latest.json to surface the newest ISO.
           ./bin/ryoku-iso-manifest "$iso"
@@ -473,7 +492,7 @@ jobs:
       - name: Upload artifacts to workflow run
         uses: actions/upload-artifact@v4
         with:
-          name: ryoku-iso
+          name: ${{ inputs.variant == 'universal' && 'ryoku-online-iso' || 'ryoku-iso' }}
           path: |
             installation/iso/out/*.iso
             installation/iso/out/*.sig
@@ -481,7 +500,7 @@ jobs:
             installation/iso/out/*.asc
           retention-days: 14
 
-      - name: Install from the testing image without a network adapter and boot the target
+      - name: Install in a testing VM and boot the target
         if: github.ref == 'refs/heads/unstable-dev'
         timeout-minutes: 70
         env:
@@ -493,7 +512,11 @@ jobs:
           sudo apt-get install -y --no-install-recommends qemu-system-x86 qemu-utils ovmf python3-pexpect acl
           [[ -c /dev/kvm ]] || { echo "::error::The installation test requires KVM"; exit 1; }
           sudo setfacl -m "u:$(id -un):rw" /dev/kvm
-          /usr/bin/python3 installation/tests/install-vm.py --iso "$ISO" --work "$RUNNER_TEMP/ryoku-offline-vm" --offline --boot-installed
+          mode=(--offline)
+          if [[ $RYOKU_VARIANT == universal ]]; then
+            mode=(--online-target plain-linux-cachyos)
+          fi
+          /usr/bin/python3 installation/tests/install-vm.py --iso "$ISO" --work "$RUNNER_TEMP/ryoku-vm" "${mode[@]}" --boot-installed
 
       - name: Notify Discord of the ISO build
         # runs on success and failure; never fails the build itself.

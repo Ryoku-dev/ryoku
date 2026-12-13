@@ -112,24 +112,7 @@ mapfile -t target_packages < <(printf '%s\n' "${target_packages[@]}" | LC_ALL=C 
 
 # XBPS can ask for a key even under -y. Seed the build roots from the same
 # pin as the package builder. Only an Umbriel install uses the copy on the ISO.
-universal_key=$DEST/keys/universal/0f:fa:c3:8e:fd:cd:c9:52:88:f0:34:ca:df:6c:c6:fa.plist
-mkdir -p "${universal_key%/*}"
-encoded=$(base64 "$REPO_ROOT/void/packages/repo/universal.pub")
-cat > "$universal_key" <<EOF
-<?xml version="1.0" encoding="UTF-8"?>
-<plist version="1.0">
-<dict>
-	<key>public-key</key>
-	<data>$encoded</data>
-	<key>public-key-size</key>
-	<integer>4096</integer>
-	<key>signature-by</key>
-	<string>UniversalRepository</string>
-	<key>signature-type</key>
-	<string>rsa</string>
-</dict>
-</plist>
-EOF
+universal_key=$(bash "$REPO_ROOT/void/iso/universal-key.sh" "$DEST/keys/universal")
 
 fetch_closure() {
 	local name=$1

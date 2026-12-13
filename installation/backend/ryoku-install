@@ -59,6 +59,8 @@ source "$LIB_DIR/snapshots.sh"
 source "$LIB_DIR/offline.sh"
 # shellcheck source=lib/cachyos.sh
 source "$LIB_DIR/cachyos.sh"
+# shellcheck source=lib/universal.sh
+source "$LIB_DIR/universal.sh"
 # shellcheck source=lib/downloads.sh
 source "$LIB_DIR/downloads.sh"
 
@@ -133,6 +135,7 @@ export RYOKU_DROP_PACKAGES
 edition=Arch
 [[ $RYOKU_VARIANT != cachyos ]] || edition=CachyOS
 ryoku_choice_apply_fresh "$edition"
+ryoku_universal_target
 if [[ $RYOKU_CACHYOS_LAYER == 1 && $RYOKU_VARIANT != plain ]]; then
   log 'CachyOS layer: ignored for the %s install variant' "$RYOKU_VARIANT"
   RYOKU_CACHYOS_LAYER=0
@@ -192,6 +195,9 @@ main() {
   # otherwise surfaces only at pacstrap, after the wipe. offline (uses the live
   # archlinux-keyring), so it belongs in this preflight phase.
   ryoku_ensure_keyring
+  if [[ ${RYOKU_UNIVERSAL:-0} == 1 ]]; then
+    ryoku_universal_preflight
+  fi
 
   step partition
   # carve first when a resize was requested: shrink the chosen partition to free a
@@ -209,7 +215,7 @@ main() {
   step pacstrap
   # offline install: point pacstrap at the baked [offline] repo (no-op online).
   ryoku_offline_prepare
-  ryoku_rank_mirrors
+  [[ ${RYOKU_UNIVERSAL:-0} == 1 ]] || ryoku_rank_mirrors
 
   # Mask the hooks that misbehave in the chroot BEFORE pacstrap, which is where
   # they do their damage (snapper with no config, limine-install against a /boot
@@ -289,9 +295,11 @@ ryoku_on_exit() {
   (( rc == 0 )) && return 0
   trap - EXIT
   printf 'ERROR: install failed at stage "%s" (exit %d)\n' "${RYOKU_STAGE:-startup}" "$rc" >&2
-  ryoku_hooks_restore || true
-  ryoku_offline_chroot_off || true
-  sync || true
+  if [[ $RYOKU_STAGE != preflight ]]; then
+    ryoku_hooks_restore || true
+    ryoku_offline_chroot_off || true
+    sync || true
+  fi
   printf 'log: /var/log/ryoku-install.log & journalctl -b\n' >&2
   exit "$rc"
 }

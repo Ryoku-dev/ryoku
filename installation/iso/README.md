@@ -1,10 +1,9 @@
 # installation/iso/
 
-The Ryoku live ISOs. The Arch image starts from the official Arch `releng`
-profile; the CachyOS variant stages that same profile into a CachyOS live
-system. Both have one job: boot a machine and drop you straight into a Ryoku
-installer. Every image carries two: the Shinkigen GUI (the default) and the
-text installer.
+Ryoku has separate offline media for Arch, CachyOS and [Void](../../void/README.md).
+One universal image downloads the selected system during installation.
+All four images start Shinkigen by default and include the same two ways
+to run the text installer.
 
 ## What it does at boot
 
@@ -18,8 +17,8 @@ text installer.
    installer's own engine through `ryoku-tui bridge`. See
    `installation/shinkigen/README.md`.
 4. The installer collects your answers and hands them to the backend
-   (`ryoku-install`), which partitions, formats, installs the base system with
-   `pacstrap`, and sets up the bootloader.
+   (`ryoku-install`). The selected backend checks the plan, creates the file
+   systems, installs the target and configures its bootloader.
 
 The text installer is the same `ryoku-tui` as before: `ryoku-installer-session`
 starts a kiosk (`cage`, software rendering) running a terminal (`foot`) that
@@ -39,7 +38,37 @@ The serial console (ttyS0) and any other VT stay a plain root shell, so headless
 or recovery use still works: set the `RYOKU_*` answers and run `ryoku-install`
 by hand (the payload it reads is at `/usr/share/ryoku`).
 
-## Variants: plain and CachyOS
+## Universal online image
+
+Build with `RYOKU_VARIANT=universal installation/iso/build.sh`. Add
+`--stage-only` to inspect the profile without building the image. The
+`build-iso-online.yml` workflow creates a signed `ryoku-online-iso` artifact
+and a checksum. It leaves the offline release feeds alone.
+
+The live system boots stock Arch with the installer, its artwork and the
+tools required to fetch packages. It carries no offline package repository.
+Connect on **Network**, then select **System** in Shinkigen or **System and
+kernel** in the text installer. Changing the target clears the previous
+disk plan, credentials and erase confirmation.
+
+| System | Kernel choices | What gets installed |
+|---|---|---|
+| Arch Linux | Linux or CachyOS | Arch with Arch repository priority. Choosing CachyOS keeps Linux as a fallback. |
+| CachyOS | CachyOS | CachyOS repositories, kernels, hooks and tuning. |
+| Void Linux | Linux or CachyOS | Void with runit. Choosing CachyOS enables third-party UniversalRepository updates and keeps the stock Void kernel as a boot option. |
+| NixOS | Default, Latest or Zen | The pinned Ryoku-on-NixOS installer and its matching nixpkgs revision. |
+
+**NixOS erases one entire disk.** Select a disk of at least 40 GiB and type
+its exact device path to confirm. The native installer supports one
+administrator and unencrypted Btrfs here. It needs at least 5 GiB of
+available memory for the live store. The other targets retain their own
+partitioning and account options.
+
+A testing build follows the testing package repositories and the NixOS
+`unstable-dev` track. A stable build follows the stable repositories and
+the NixOS `main` track. The live kernel never determines the target kernel.
+
+## Offline Arch and CachyOS images
 
 `build.sh` takes `RYOKU_VARIANT` (default `plain`) and bakes the choice into the
 airootfs at `/usr/share/ryoku/variant`. Both variants are fully offline (the

@@ -50,6 +50,7 @@ source "$SHARED_LIB_DIR/dracut.sh"
 # shellcheck source=installation/backend/lib/downloads.sh
 source "$SHARED_LIB_DIR/downloads.sh"
 source "$BACKEND_DIR/lib/common.sh"
+source "$BACKEND_DIR/lib/online.sh"
 source "$BACKEND_DIR/lib/base.sh"
 source "$BACKEND_DIR/lib/configure.sh"
 source "$BACKEND_DIR/lib/deploy.sh"
@@ -82,6 +83,7 @@ fi
 : "${RYOKU_SUBVOL_BACKUPS:=0}"
 : "${RYOKU_SUBVOL_SNAPSHOTS:=1}"
 : "${RYOKU_ONLINE:=0}"
+: "${RYOKU_KERNEL:=linux}"
 : "${RYOKU_OFFLINE_REPO:=/run/initramfs/live/ryoku/repo}"
 : "${RYOKU_RESOLVER:=$RYOKU_REPO/system/packages/resolve}"
 : "${RYOKU_XBPS_KEYRING_DIR:=$RYOKU_REPO/void/packages/srcpkgs/ryoku-keyring/files}"
@@ -118,6 +120,16 @@ export RYOKU_REPO RYOKU_DROP_PACKAGES RYOKU_BROWSER RYOKU_LOGIN_SHELL
 export RYOKU_FILE_MANAGER RYOKU_HIDE_APPS RYOKU_CACHYOS_LAYER
 export RYOKU_PACKAGE_CACHE_DIR RYOKU_CHROOT_CMD RYOKU_REQUIRE_UEFI RYOKU_BIOS_BOOT_MIB
 ryoku_choice_apply_fresh Void "$RYOKU_REPO/void/packages/translations.tsv"
+if void_network_install; then
+  [[ ${RYOKU_VARIANT:-} == void && $RYOKU_ONLINE == 1 ]] ||
+    die 'The universal Void installer requires the Void target and a network connection.'
+  case $RYOKU_KERNEL in
+    linux|linux-cachyos) ;;
+    *) die 'Unsupported Void kernel: %s' "$RYOKU_KERNEL" ;;
+  esac
+elif [[ $RYOKU_KERNEL != linux ]]; then
+  die 'The offline Void image includes only the stock kernel.'
+fi
 if [[ $RYOKU_CACHYOS_LAYER == 1 ]]; then
   log 'CachyOS layer is not available on Void; ignoring RYOKU_CACHYOS_LAYER=1'
   RYOKU_CACHYOS_LAYER=0
@@ -153,8 +165,15 @@ main() {
     "$RYOKU_FILE_MANAGER" "${RYOKU_HIDE_APPS:-none}"
 
   ryoku_preflight
-  void_offline_verify
-  ryoku_ensure_dns
+  if void_network_install; then
+    RYOKU_DNS_PROBE_HOSTS='repo.ryoku.dev repo-default.voidlinux.org' ryoku_ensure_dns
+  else
+    void_offline_verify
+    ryoku_ensure_dns
+  fi
+  void_plan_base
+  void_plan_desktop
+  if void_network_install; then void_online_preflight; fi
   ryoku_downloads_preflight
 
   step partition
@@ -172,8 +191,9 @@ main() {
   void_base_install
 
   step configure
-  ryoku_target_api_mounts rbind
+  if void_network_install; then ryoku_target_api_mounts; else ryoku_target_api_mounts rbind; fi
   void_desktop_install
+  if void_network_install; then void_online_target_on; fi
   void_configure
   void_deploy_user
   ryoku_network
@@ -201,11 +221,14 @@ main() {
 RYOKU_STAGE=preflight
 void_on_exit() {
   local rc=$?
+  void_online_cleanup || log 'Could not release the temporary XBPS verification directory.'
   ((rc == 0)) && return 0
   trap - EXIT
   printf 'ERROR: install failed at stage "%s" (exit %d)\n' "${RYOKU_STAGE:-startup}" "$rc" >&2
-  sync || true
-  printf 'The partial target remains mounted at /mnt for inspection.\n' >&2
+  if [[ $RYOKU_STAGE != preflight ]]; then
+    sync || true
+    printf 'The partial target remains mounted at /mnt for inspection.\n' >&2
+  fi
   exit "$rc"
 }
 trap void_on_exit EXIT

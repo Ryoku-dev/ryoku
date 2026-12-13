@@ -1371,7 +1371,13 @@ func (m model) installEnvChecked() ([]string, error) {
 		// package source (RYOKU_ONLINE / RYOKU_OFFLINE_REPO) is appended after the
 		// literal, since it depends on whether this ISO baked an offline repo.
 	}
-	if isVoidVariant(m.variant) {
+	if m.universal() {
+		if !m.targetValid() || !m.netOnline || m.source.repo != "" {
+			return nil, errors.New(i18n.T("Choose a valid online system and kernel before installing."))
+		}
+		env = append(env, "RYOKU_UNIVERSAL=1", "RYOKU_VARIANT="+m.variant, "RYOKU_KERNEL="+m.target.Kernel)
+	}
+	if isVoidVariant(m.variant) || m.variant == variantNixOS {
 		firmware := "uefi"
 		if m.hwBIOS {
 			firmware = "bios"
@@ -1387,6 +1393,9 @@ func (m model) installEnvChecked() ([]string, error) {
 		return nil, errors.New(source.problem)
 	}
 	if source.repo != "" {
+		if m.universal() {
+			return nil, errors.New(i18n.T("The universal installer needs an online package source."))
+		}
 		env = append(env, "RYOKU_ONLINE=0", "RYOKU_OFFLINE_REPO="+source.repo)
 	} else {
 		env = append(env, "RYOKU_ONLINE=1")
@@ -1403,6 +1412,19 @@ func (m model) installEnvChecked() ([]string, error) {
 	// unselected stack from the shared single-choice and component catalogues.
 	br := def(m.picks["browser"], installerplan.FreshDefault(installerplan.Browser))
 	sh := def(m.picks["login-shell"], installerplan.FreshDefault(installerplan.LoginShell))
+	if m.variant == variantNixOS {
+		nix, err := m.nixEnv()
+		if err != nil {
+			return nil, err
+		}
+		accounts, err := m.accountsEnv()
+		if err != nil {
+			return nil, err
+		}
+		env = append(env, "RYOKU_BROWSER="+br, "RYOKU_LOGIN_SHELL="+sh)
+		env = append(env, nix...)
+		return append(env, accounts...), nil
+	}
 	fm := def(m.picks["file-manager"], installerplan.FreshDefault(installerplan.FileManager))
 	plan := installerChoicesForVariant(m.variant)
 	selected := m.componentSelections()

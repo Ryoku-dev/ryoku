@@ -258,10 +258,13 @@ ryoku_cachyos_refresh_kernel_assets() {
 }
 
 ryoku_cachyos_layer() {
+  # The online selector already installed the requested kernel and any gaming
+  # packages in the preflighted pacstrap transaction.
+  if [[ -n ${RYOKU_ARCH_KERNEL_PACKAGES[0]:-} ]]; then
+    ryoku_cachyos_activate_kernel
+    return
+  fi
   [[ ${RYOKU_VARIANT:-plain} == plain && ${RYOKU_CACHYOS_LAYER:-0} == 1 ]] || return 0
-  RYOKU_CACHYOS_LAYER_ACTIVE=0
-  RYOKU_CACHYOS_DEFAULT_KERNEL=0
-  export RYOKU_CACHYOS_LAYER_ACTIVE RYOKU_CACHYOS_DEFAULT_KERNEL
 
   local package_csv
   if ! package_csv=$(ryoku_cachyos_layer_packages); then
@@ -273,12 +276,8 @@ ryoku_cachyos_layer() {
 
   if [[ -n ${RYOKU_DRYRUN:-} ]]; then
     log 'DRYRUN: check the target CPU for x86-64-v3 and the CachyOS mirror for reachability, enable [cachyos-v3], [cachyos], and multilib with the shipped helpers, then run pacman -Syu for %s' "${packages[*]}"
-    log 'DRYRUN: on NVIDIA, add linux-cachyos-nvidia-open for Arch nvidia-open or verify the DKMS module with modinfo; use linux-cachyos as default when its NVIDIA module is usable'
-    ryoku_cachyos_refresh_kernel_assets
-    RYOKU_CACHYOS_LAYER_ACTIVE=1
-    RYOKU_CACHYOS_DEFAULT_KERNEL=1
-    export RYOKU_CACHYOS_LAYER_ACTIVE RYOKU_CACHYOS_DEFAULT_KERNEL
-    return 0
+    ryoku_cachyos_activate_kernel
+    return
   fi
   if ! arch-chroot /mnt sh -c \
     "/lib/ld-linux-x86-64.so.2 --help 2>/dev/null | grep -q 'x86-64-v3 (supported'"; then
@@ -300,6 +299,20 @@ ryoku_cachyos_layer() {
   log 'CachyOS layer: installing %s' "${packages[*]}"
   if ! run arch-chroot /mnt pacman -Syu --needed --noconfirm --noprogressbar "${packages[@]}"; then
     log 'CachyOS layer: its packages did not install; the install goes on without it. Add it later from Ryostore > CachyOS Layer.'
+    return 0
+  fi
+  ryoku_cachyos_activate_kernel
+}
+
+ryoku_cachyos_activate_kernel() {
+  RYOKU_CACHYOS_LAYER_ACTIVE=0
+  RYOKU_CACHYOS_DEFAULT_KERNEL=0
+  export RYOKU_CACHYOS_LAYER_ACTIVE RYOKU_CACHYOS_DEFAULT_KERNEL
+  if [[ -n ${RYOKU_DRYRUN:-} ]]; then
+    log 'DRYRUN: on NVIDIA, add linux-cachyos-nvidia-open for Arch nvidia-open or verify the DKMS module with modinfo'
+    ryoku_cachyos_refresh_kernel_assets
+    RYOKU_CACHYOS_LAYER_ACTIVE=1
+    [[ ${RYOKU_KERNEL:-linux-cachyos} == linux ]] || RYOKU_CACHYOS_DEFAULT_KERNEL=1
     return 0
   fi
   local nvidia_pci='' nvidia_ready=1
@@ -343,8 +356,7 @@ ryoku_cachyos_layer() {
     fi
   fi
 
-  RYOKU_CACHYOS_DEFAULT_KERNEL=1
-  export RYOKU_CACHYOS_DEFAULT_KERNEL
+  [[ ${RYOKU_KERNEL:-linux-cachyos} == linux ]] || RYOKU_CACHYOS_DEFAULT_KERNEL=1
 }
 
 # The helpers ship with the desktop; the payload copy covers a target that does

@@ -44,7 +44,7 @@ Item {
     readonly property bool vm: page.hw.vm === true || String(page.facts.profileGuess || "") === "vm"
     readonly property bool bitlocker: page.hw.bitlocker === true
     readonly property bool voidEdition: String(page.facts.variant || "") === "void"
-    readonly property bool biosBlocks: page.firmware === "bios" && !page.voidEdition
+    readonly property bool biosBlocks: page.firmware === "bios" && !page.voidEdition && !Installer.nixos
 
     readonly property var gpuModes: Array.isArray(page.facts.gpuModes) ? page.facts.gpuModes : []
     readonly property bool hybrid: page.gpuModes.length > 0
@@ -54,6 +54,8 @@ Item {
     // the TUI's profiles, from the facts once the bridge sends them; the same four ids until
     // then, so the picker is never empty
     readonly property var profiles: {
+        if (Installer.nixos)
+            return [];
         const given = Array.isArray(page.facts.profiles) && page.facts.profiles.length > 0 ? page.facts.profiles : null;
         const ids = given ? given.map(p => String(p.id)) : ["amd-nvidia", "amd", "intel", "vm"];
         return ids.map((id, i) => ({
@@ -274,7 +276,7 @@ Item {
                 Label {
                     id: profileHeading
                     anchors.verticalCenter: parent.verticalCenter
-                    text: T.tr("Hardware profile")
+                    text: Installer.nixos ? T.tr("NixOS detects drivers automatically") : T.tr("Hardware profile")
                     typeRole: "label"
                     inkRole: "fg3"
                     font.pixelSize: Math.round(12 * page.u)

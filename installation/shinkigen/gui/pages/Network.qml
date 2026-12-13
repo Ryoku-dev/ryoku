@@ -177,6 +177,23 @@ Item {
         return p.x >= 0 && p.y >= 0 && p.x <= card.width && p.y <= card.height;
     }
 
+    Timer {
+        interval: 4000
+        repeat: true
+        running: page.host.current && Installer.ready && Installer.bridgeUp
+        property bool pending: false
+        onTriggered: {
+            if (pending)
+                return;
+            pending = true;
+            Installer.call("network", {}, (ok, result) => {
+                pending = false;
+                if (ok && result && page.host.current && result.online !== page.online)
+                    Installer.refreshFacts();
+            });
+        }
+    }
+
     function _sync() {
         page.host.blockNext = page.blocked;
         page.host.nextHint = page.mediaError || (page.blocked ? T.tr("Connect to a network to continue") : "");

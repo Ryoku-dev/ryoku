@@ -4,7 +4,25 @@ VOID_XBPS_OFFLINE_MASKS=()
 VOID_XBPS_MASK_MANIFEST=/mnt/etc/xbps.d/.ryoku-offline-masks
 
 void_uses_universal() {
-  [[ ${RYOKU_CHOICE_REASON_BY_PACKAGE[$RYOKU_COMPOSITOR]-} == repo=universal ]]
+  [[ ${RYOKU_CHOICE_REASON_BY_PACKAGE[$RYOKU_COMPOSITOR]-} == repo=universal || ${RYOKU_KERNEL:-linux} == linux-cachyos ]]
+}
+
+# A connected offline image still installs the packages on its USB.
+void_network_install() {
+  [[ ${RYOKU_UNIVERSAL:-0} == 1 ]]
+}
+
+void_install_packages() {
+  local label=$1
+  shift
+  (($#)) || return 0
+  if void_network_install; then
+    log 'installing %s from verified XBPS repositories (%d packages)' "$label" "$#"
+    run env XBPS_ARCH=x86_64 xbps-install -r /mnt "${VOID_XBPS_SOURCES[@]}" -y "$@"
+  else
+    log 'installing %s from the offline XBPS repository (%d packages)' "$label" "$#"
+    run env XBPS_ARCH=x86_64 xbps-install -r /mnt -R "$RYOKU_OFFLINE_REPO" -i -Sy "$@"
+  fi
 }
 
 void_offline_verify() {
@@ -133,19 +151,21 @@ void_repo_finalize() {
   local remote
   remote=$(void_remote_repo_url)
   log 'switching the installed system to Void mirrors and Ryoku repository %s' "$remote"
-  if [[ ${RYOKU_ONLINE:-0} != 1 || -f $VOID_XBPS_MASK_MANIFEST ]]; then
-    void_offline_target_off
+  if ! void_network_install; then
+    if [[ ${RYOKU_ONLINE:-0} != 1 || -f $VOID_XBPS_MASK_MANIFEST ]]; then
+      void_offline_target_off
+    fi
+    run rm -f /mnt/etc/xbps.d/00-ryoku-offline.conf
   fi
-  run rm -f /mnt/etc/xbps.d/00-ryoku-offline.conf
   write_file /mnt/etc/xbps.d/20-ryoku.conf <<EOF
 repository=$remote
 EOF
-  if void_uses_universal; then
+  if ! void_network_install && void_uses_universal; then
     void_chroot ryoku-host repo enable universal --offline-key-dir "$RYOKU_OFFLINE_REPO/keys/universal"
   fi
   # Drop live-medium indexes before the installed system syncs remote mirrors.
   run_sh "rm -f /mnt/var/db/xbps/*-repodata /mnt/var/db/xbps/*-repodata.sig2 2>/dev/null || true"
-  if [[ -z ${RYOKU_DRYRUN:-} ]]; then
+  if ! void_network_install && [[ -z ${RYOKU_DRYRUN:-} ]]; then
     if grep -R -F "$RYOKU_OFFLINE_REPO" /mnt/etc/xbps.d /mnt/usr/share/xbps.d >/dev/null 2>&1; then
       die "the installed repository configuration still references the live medium"
     fi

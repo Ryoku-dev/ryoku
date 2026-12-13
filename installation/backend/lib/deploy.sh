@@ -44,6 +44,11 @@ ryoku_deploy_repo() {
   ryoku_repo_pacman_conf
   ryoku_repo_mirrorlist
   ryoku_repo_keyring
+  if [[ -n ${RYOKU_ARCH_KERNEL_PACKAGES[0]:-} ]]; then
+    run arch-chroot /mnt pacman-key --populate cachyos ||
+      die 'The installed system could not trust the CachyOS kernel repository.'
+    ryoku_arch_kernel_repo /mnt/etc/pacman.conf /etc/pacman.d/cachyos-mirrorlist
+  fi
   if [[ -n ${RYOKU_INSTALL_CHANNEL:-} ]]; then
     run install -d -m0755 /mnt/var/lib/ryoku
     write_file /mnt/var/lib/ryoku/channel-intent <<<"$RYOKU_INSTALL_CHANNEL"
@@ -178,20 +183,13 @@ ryoku_newer_repo_targets() {
   return 0
 }
 
-# packages: pacman -S the desktop set from [ryoku] inside the chroot. The
-# umbrella version-pins every monorepo component; hardware-only providers are
-# added from the live machine's detector. Lends the live resolv.conf for DNS
-# (target has none yet), same trick as aur.sh, restored after. needs net, so
-# offline = skip.
-# one retry covers a mid-download network flake. online, a failed install is
-# fatal: no desktop without it and no ryoku CLI left to recover, so we stop
-# loudly instead of booting a half-configured box.
-ryoku_deploy_packages() {
-  local -a pkgs=(ryoku-keyring ryoku-desktop "ryoku-desktop-$RYOKU_COMPOSITOR")
+ryoku_desktop_packages() {
+  local -n selected=$1
+  selected=(ryoku-keyring ryoku-desktop "ryoku-desktop-$RYOKU_COMPOSITOR")
   local package
   # Fresh-install apps remain independently removable.
   for package in ryotunes ryoport ryomanager; do
-    ryoku_drop_pkg "$package" || pkgs+=("$package")
+    ryoku_drop_pkg "$package" || selected+=("$package")
   done
   # The base set already carries Nautilus. Repeating the selected packages here
   # is harmless under --needed and also brings in Dolphin or Thunar when chosen.
@@ -199,16 +197,23 @@ ryoku_deploy_packages() {
   local file_key="file-manager:$RYOKU_FILE_MANAGER"
   IFS=, read -ra file_packages <<<"${RYOKU_CHOICE_PACKAGES[$file_key]}"
   for package in "${file_packages[@]}"; do
-    ryoku_drop_pkg "$package" || pkgs+=("$package")
+    ryoku_drop_pkg "$package" || selected+=("$package")
   done
   local aura="$RYOKU_REPO/system/hardware/input/ryoku-hw-asus-aura"
   if [[ -x $aura ]] && "$aura"; then
-    if [[ -z ${RYOKU_DRYRUN:-} ]] && arch-chroot /mnt pacman -Qq tlp >/dev/null 2>&1; then
+    if [[ ${2:-} != preflight && -z ${RYOKU_DRYRUN:-} ]] && arch-chroot /mnt pacman -Qq tlp >/dev/null 2>&1; then
       log "WARNING: skipping ASUS Aura lighting because TLP is installed"
     else
-      pkgs+=(asusctl)
+      selected+=(asusctl)
     fi
   fi
+}
+
+# Install the desktop in a separate transaction from the base. An online
+# install borrows the live resolver until the target has its own.
+ryoku_deploy_packages() {
+  local -a pkgs=()
+  ryoku_desktop_packages pkgs
   local offline=0
   if [[ ${RYOKU_ONLINE:-1} != 1 ]] && declare -f ryoku_offline_active >/dev/null && ryoku_offline_active; then
     offline=1

@@ -96,4 +96,17 @@ ryoku_stage_variant cachyos "$tmp/cachyos"
 diff --no-dereference -qr "$tmp/once" "$tmp/cachyos" >/dev/null \
   || fail 'running the CachyOS transform twice changes its output'
 
+copy_profile "$tmp/universal"
+ryoku_stage_variant universal "$tmp/universal"
+ryoku_stage_variant universal "$tmp/universal"
+for pkg in linux nix cachyos-keyring cachyos-mirrorlist; do
+  [[ $(grep -cx "$pkg" "$tmp/universal/packages.x86_64") == 1 ]] || fail "missing or duplicate live $pkg"
+done
+! grep -qx linux-cachyos "$tmp/universal/packages.x86_64" || fail "universal must boot stock Linux"
+awk '/^\[extra\]$/{extra=NR} /^\[cachyos\]$/{cachy=NR} END{exit !(extra && extra<cachy)}' "$tmp/universal/pacman.conf" ||
+  fail "universal images must keep Arch first"
+for file in "$tmp/universal"/efiboot/loader/entries/*.conf "$tmp/universal/syslinux/archiso_sys-linux.cfg" "$tmp/universal/grub/loopback.cfg"; do
+  grep -q 'cow_spacesize=50%' "$file" || fail "missing online overlay limit in $file"
+done
+
 printf 'iso-variant-stage: PASS\n'

@@ -59,16 +59,12 @@ PAYLOAD_NAME=$(tr -d '[:space:]' <"$REPO_ROOT/CODENAME" 2>/dev/null || echo unkn
 STAGE_ONLY=0
 [[ ${1:-} == --stage-only ]] && STAGE_ONLY=1
 
-# variant selector: plain (stock Arch) or cachyos (the full CachyOS layer baked
-# into the offline closure). baked into the airootfs as a marker the installer
-# reads (ryoku-install), and passed to offline-repo.sh so the closure carries
-# the cachy packages. one flag, gated reads: the two ISOs share every path but
-# this switch.
+# The marker fixes the offline edition or enables the online target picker.
 VARIANT=${RYOKU_VARIANT:-plain}
 
 log() { printf '\033[1;35m::\033[0m %s\n' "$*"; }
 die() { printf 'build.sh: error: %s\n' "$*" >&2; exit 1; }
-case $VARIANT in plain | cachyos) ;; *) die "RYOKU_VARIANT must be plain or cachyos, got: $VARIANT" ;; esac
+case $VARIANT in plain | cachyos | universal) ;; *) die "RYOKU_VARIANT must be plain, cachyos or universal, got: $VARIANT" ;; esac
 
 # A frozen build fixes what is on the USB. Installed machines keep following
 # its moving channel, including when they first connect after an offline install.
@@ -84,7 +80,7 @@ case $RYOKU_ISO_REPO_URL in
   *) PAYLOAD_CHANNEL=stable ;;
 esac
 PAYLOAD_MODE=offline
-[[ ${RYOKU_OFFLINE_SKIP:-0} != 1 ]] || PAYLOAD_MODE=online
+[[ $VARIANT != universal && ${RYOKU_OFFLINE_SKIP:-0} != 1 ]] || PAYLOAD_MODE=online
 
 # bake the repo from tracked files only (git archive at HEAD), so gitignored
 # dev cruft (editor / AI-tooling configs, build dirs, ISOs) never ships.
@@ -101,7 +97,13 @@ stage_repo() {
     rm -f "$idx"
     log "RYOKU_ISO_WORKTREE=1: baking the working tree ($tree) instead of HEAD"
   fi
-  git -C "$src" archive --format=tar "$tree" | tar -C "$dst" -xf -
+  local -a paths=()
+  if [[ $VARIANT == universal ]]; then
+    # Large development trees and installers for already-running Linux
+    # systems have no role on the network image.
+    paths=(. ':(exclude)ryoku-shell-installer' ':(exclude)fedora' ':(exclude)tests' ':(exclude)nix')
+  fi
+  git -C "$src" archive --format=tar "$tree" -- "${paths[@]}" | tar -C "$dst" -xf -
 }
 
 # populate a local [ryoku] repo the staged pacman.conf's file:// token points at,
@@ -291,7 +293,15 @@ if [[ $PAYLOAD_MODE == offline ]]; then
     "$PROFILE_DIR/offline-repo.sh" "$REPO_ROOT" "$AIROOTFS/usr/share/ryoku/offline/repo" \
       "$RYOKU_ISO_REPO_URL"
 else
-  log "RYOKU_OFFLINE_SKIP=1: skipping the offline repo bake (networked ISO)"
+  log "Network installation: skipping the offline package repository"
+  if [[ $VARIANT == universal ]]; then
+    payload=$AIROOTFS/usr/share/ryoku
+    for backend in installation/backend/ryoku-install void/iso/backend/ryoku-install installation/iso/online/nixos.sh; do
+      [[ -x $payload/$backend ]] || die "missing online installer: $backend"
+    done
+    install -m0755 "$payload/installation/iso/online/ryoku-install" "$AIROOTFS/usr/local/bin/ryoku-install"
+    bash "$payload/void/iso/stage-xbps.sh" "$AIROOTFS"
+  fi
 fi
 
 # 5. keep the staged launchers executable. profiledef file_permissions also
@@ -326,7 +336,7 @@ or, equivalently, from inside the staged profile:
 EOF
   exit 1
 fi
-if [[ $VARIANT == cachyos ]]; then
+if [[ $VARIANT == cachyos || $VARIANT == universal ]]; then
   # CachyOS's own buildiso requires host trust too. A local CachyOS build
   # therefore populates the build host keyring before mkarchiso resolves it.
   log "Populating CachyOS signing trust on the build host"

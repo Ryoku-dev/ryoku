@@ -15,10 +15,15 @@ func (m model) reviewSectionRows() []string {
 	switch m.reviewPage {
 	case 0:
 		rows = append(rows, i18n.T("Your desktop"), "")
+		if m.universal() {
+			add(i18n.T("System"), m.target.Label)
+		}
 		add(i18n.T("Desktop"), compositorLabel(m.picks["compositor"]))
 		add(i18n.T("Browser"), browserLabel(m.picks["browser"]))
 		add(i18n.T("Shell"), loginShellLabel(m.picks["login-shell"]))
-		add(i18n.T("Files"), fileManagerLabel(m.picks["file-manager"]))
+		if m.variant != variantNixOS {
+			add(i18n.T("Files"), fileManagerLabel(m.picks["file-manager"]))
+		}
 		rows = append(rows, "", i18n.T("Your account"))
 		add(i18n.T("Computer"), m.picks["hostname"])
 		add(i18n.T("Admin"), accountReviewName(m.picks["username"], m.accounts.adminFullName))
@@ -30,7 +35,9 @@ func (m model) reviewSectionRows() []string {
 		add(i18n.T("Keyboard"), m.picks["keyboard"])
 		add(i18n.T("Locale"), m.picks["locale"])
 		add(i18n.T("Time zone"), m.picks["timezone"])
-		add(i18n.T("Profile"), m.picks["profile"])
+		if m.variant != variantNixOS {
+			add(i18n.T("Profile"), m.picks["profile"])
+		}
 		if flowIndex(m.flow, "gaming") >= 0 {
 			gaming := i18n.T("No")
 			if m.picks["gaming"] == "1" {
@@ -55,6 +62,10 @@ func (m model) reviewSectionRows() []string {
 			firmware = i18n.T("Legacy BIOS")
 		}
 		add(i18n.T("Firmware"), firmware)
+		if m.variant == variantNixOS {
+			add(i18n.T("Size"), humanSize(m.diskBytes))
+			break
+		}
 		boot := fmt.Sprintf("%d GiB ESP", m.espG)
 		if m.picks["disk"] == "alongside" {
 			switch {
@@ -161,6 +172,8 @@ func (m model) reviewSectionBody(width int) string {
 	lines = append(lines, fg(cSub, question))
 	if m.wipeStage == 1 {
 		lines = append(lines, m.eraseAckLines()...)
+	} else if m.variant == variantNixOS {
+		lines = append(lines, fg(cYell, i18n.T("Confirming asks you to type the exact disk path.")))
 	} else if m.needsEraseAck() {
 		lines = append(lines, fg(cYell, i18n.T("Confirming asks you to type ERASE.")))
 	}

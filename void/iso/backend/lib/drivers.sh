@@ -1,12 +1,26 @@
 #!/usr/bin/env bash
 
-void_drivers() {
+void_drivers() (
   local source=$RYOKU_REPO/system/hardware/drivers
   local target=/mnt/root/ryoku-drivers
   [[ -d $source ]] || die 'driver payload is missing: %s' "$source"
   log "installing drivers for the detected hardware"
   run rm -rf "$target"
   deploy_dir "$source" "$target"
+
+  if void_network_install && [[ -z ${RYOKU_DRYRUN:-} ]]; then
+    # The driver scripts install additional hardware-specific packages from
+    # inside the target. Its network service has not yet created a resolver.
+    local resolver
+    resolver=$(mktemp -d /mnt/tmp/ryoku-void-dns.XXXXXXXX)
+    if [[ -e /mnt/etc/resolv.conf || -L /mnt/etc/resolv.conf ]]; then
+      mv /mnt/etc/resolv.conf "$resolver/resolv.conf"
+    fi
+    trap 'rm -f /mnt/etc/resolv.conf
+      if [[ -e $resolver/resolv.conf || -L $resolver/resolv.conf ]]; then mv "$resolver/resolv.conf" /mnt/etc/; fi
+      rmdir "$resolver"' EXIT
+    cp -L /etc/resolv.conf /mnt/etc/resolv.conf
+  fi
 
   local script
   for script in amd intel nvidia vulkan; do
@@ -19,7 +33,7 @@ void_drivers() {
 
   void_gpu_mode
   run rm -rf "$target"
-}
+)
 
 void_gpu_mode() {
   [[ -n ${RYOKU_GPU_MODE:-} ]] || return 0

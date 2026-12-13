@@ -87,6 +87,10 @@ ryoku_online_prepare() {
     ryoku_repo_block >>"$conf"
     added+=('[ryoku]')
   fi
+  if [[ -n ${RYOKU_ARCH_KERNEL_PACKAGES[0]:-} ]]; then
+    ryoku_arch_kernel_repo "$conf" "$cachy_list"
+    added+=('[cachyos] after Arch')
+  fi
   ryoku_live_trust_ryoku
   export RYOKU_PACMAN_CONF=$conf
   log 'online: pacstrap uses %s (the live repositories plus %s)' "$conf" "${added[*]:-nothing}"
@@ -121,7 +125,9 @@ ryoku_pacstrap_missing() {
   die 'pacstrap cannot install the base system: no configured repository provides %s. Repositories searched (%s): %s. This is not a network or mirror problem, so retrying will not help; report it with /var/log/ryoku-install.log.' "$missing" "$conf" "${repos:-none}"
 }
 
-ryoku_pacstrap() {
+# Resolve these same selections in the online preflight before partitioning.
+ryoku_pacstrap_packages() {
+  local -n selected=$1
   local base_file="$RYOKU_REPO/system/packages/base.packages"
   local hw_file="$RYOKU_REPO/system/packages/hardware.packages"
   [[ -f $base_file ]] || die 'missing package list: %s' "$base_file"
@@ -156,7 +162,10 @@ ryoku_pacstrap() {
     local cachy_file="$RYOKU_REPO/system/packages/cachyos.packages"
     local -a cachy=()
     [[ -f $cachy_file ]] && mapfile -t cachy < <(grep -vE '^[[:space:]]*(#|$)' "$cachy_file")
-    (( ${#cachy[@]} )) && pkgs+=("${cachy[@]}")
+    (( ${#cachy[@]} )) || die 'missing CachyOS package list: %s' "$cachy_file"
+    pkgs+=("${cachy[@]}")
+  elif [[ -n ${RYOKU_ARCH_KERNEL_PACKAGES[0]:-} ]]; then
+    pkgs+=("${RYOKU_ARCH_KERNEL_PACKAGES[@]}")
   fi
 
   # Broadcom wifi (BCM43xx) needs the out-of-tree wl driver; the in-kernel
@@ -184,12 +193,17 @@ ryoku_pacstrap() {
   for p in "${pkgs[@]}"; do
     ryoku_drop_pkg "$p" || kept+=("$p")
   done
-  (( ${#kept[@]} )) && pkgs=("${kept[@]}")
+  # shellcheck disable=SC2034  # nameref to the caller's transaction
+  selected=("${kept[@]}")
+}
 
+ryoku_pacstrap() {
+  local -a base_packages=()
+  ryoku_pacstrap_packages base_packages
   ryoku_ensure_keyring
   ryoku_online_prepare
-  log 'installing %d packages (profile=%s)' "${#pkgs[@]}" "$RYOKU_PROFILE"
-  ryoku_pacstrap_install "${pkgs[@]}"
+  log 'installing %d packages (profile=%s)' "${#base_packages[@]}" "$RYOKU_PROFILE"
+  ryoku_pacstrap_install "${base_packages[@]}"
 
   log "writing /etc/fstab"
   run_sh "genfstab -U /mnt >> /mnt/etc/fstab"

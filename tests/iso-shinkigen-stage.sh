@@ -23,7 +23,7 @@ fail() {
 }
 
 unset RYOKU_CACHYOS_MIRROR
-for variant in plain cachyos; do
+for variant in plain cachyos universal; do
   p=$tmp/$variant
   mkdir -p "$p"
   for item in "${items[@]}"; do cp -a "$PROFILE/$item" "$p/"; done

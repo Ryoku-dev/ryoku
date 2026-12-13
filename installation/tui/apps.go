@@ -25,6 +25,9 @@ func flowIndex(flow []step, key string) int {
 }
 
 func installerChoicesForVariant(variant string) installerplan.EditionPlan {
+	if variant == variantNixOS {
+		return installerplan.ResolveNixOS()
+	}
 	if !isVoidVariant(variant) {
 		return installerplan.ResolveSource(variant)
 	}

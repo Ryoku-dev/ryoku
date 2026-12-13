@@ -1,0 +1,85 @@
+#!/usr/bin/env bash
+# Exercise the actual image entry point with recording backends and no devices.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
+export RYOKU_REPO=$work RYOKU_UNIVERSAL=1 RYOKU_ONLINE=1 RYOKU_DRYRUN=1
+export PATH="$work/bin:$PATH"
+entry=installation/iso/online/ryoku-install
+mkdir -p "$work"/{bin,installation/{iso/online,backend},void/iso/backend}
+cp installation/iso/online/nixos.sh "$work/installation/iso/online/"
+echo universal >"$work/variant"
+printf 'channel=testing\nmode=online\n' >"$work/.payload"
+for prefix in installation void/iso; do
+  cat >"$work/$prefix/backend/ryoku-install" <<'SH'
+#!/usr/bin/env bash
+echo "${0#"$RYOKU_REPO"/} $*"
+SH
+  chmod +x "$work/$prefix/backend/ryoku-install"
+done
+cat >"$work/bin/nix" <<'SH'
+#!/usr/bin/env bash
+[[ $1 == build && ${!#} =~ ^github:Ryoku-dev/Ryoku-on-NixOS/[0-9a-f]{40}#ryoku-install-backend$ ]] || exit 17
+[[ -z ${RYOKU_PASSWORD_HASH:-} ]] || exit 18
+echo "$RYOKU_REPO"
+SH
+cat >"$work/bin/ryoku-install-backend" <<'SH'
+#!/usr/bin/env bash
+[[ "$*" == *"--confirm-disk /dev/demo0"* && "$*" == *"--kernel $RYOKU_KERNEL "* &&
+   "$*" == *--dry-run && "$*" != *fixturehash* && $RYOKU_INSTALL_PASSWORD_HASH == fixturehash ]] || exit 19
+echo "$RYOKU_INSTALL_TARGET_TRACK"
+echo '@@RYOKU_STEP configuration'
+echo '@@RYOKU_STEP install'
+echo '@@RYOKU_STEP finalize'
+exit "${FIXTURE_EXIT:-0}"
+SH
+chmod +x "$work/bin/"*
+reject() {
+  if env "$@" "$entry" >"$work/out" 2>&1; then
+    echo "unexpected success for $*" >&2
+    exit 1
+  fi
+}
+[[ $("$entry" probe alongside) == 'installation/backend/ryoku-install probe alongside' ]]
+for pair in plain:linux plain:linux-cachyos cachyos:linux-cachyos void:linux void:linux-cachyos; do
+  expected=installation
+  [[ $pair != void:* ]] || expected=void/iso
+  [[ $(RYOKU_VARIANT=${pair%:*} RYOKU_KERNEL=${pair#*:} "$entry") == "$expected/backend/ryoku-install " ]]
+done
+export RYOKU_VARIANT=plain RYOKU_KERNEL=linux
+reject RYOKU_UNIVERSAL=0
+reject RYOKU_ONLINE=0
+reject RYOKU_OFFLINE_REPO=/tmp
+reject RYOKU_VARIANT=fedora
+reject RYOKU_VARIANT=cachyos
+reject RYOKU_KERNEL=zen
+sed -i s/mode=online/mode=offline/ "$work/.payload"
+reject
+sed -i s/mode=offline/mode=online/ "$work/.payload"
+export RYOKU_DISK=/dev/demo0 RYOKU_WIPE_CONFIRMED=1 RYOKU_DISK_STRATEGY=whole
+export RYOKU_HOSTNAME=fixture RYOKU_USERNAME=tester RYOKU_PASSWORD_HASH=fixturehash
+export RYOKU_TIMEZONE=UTC RYOKU_LOCALE=en_US.UTF-8 RYOKU_LOGIN_SHELL=bash
+export RYOKU_COMPOSITOR=fixture RYOKU_BROWSER=chromium RYOKU_VARIANT=nixos RYOKU_KERNEL=default
+reject RYOKU_CONFIRM_DISK=
+reject RYOKU_CONFIRM_DISK=/dev/demo01
+export RYOKU_CONFIRM_DISK=$RYOKU_DISK
+reject RYOKU_WIPE_CONFIRMED=0
+reject RYOKU_DISK_STRATEGY=alongside
+reject RYOKU_ENCRYPT=1
+reject RYOKU_XKB_VARIANT=dvorak
+reject RYOKU_EXTRA_USERS_FILE=/tmp/extra
+reject RYOKU_KERNEL=linux-cachyos
+reject RYOKU_DRYRUN= RYOKU_DISK=/dev/null RYOKU_CONFIRM_DISK=/dev/null
+reject FIXTURE_EXIT=23
+! grep -Fxq '@@RYOKU_DONE' "$work/out" || exit 1
+for kernel in default latest zen; do
+  RYOKU_KERNEL=$kernel "$entry" >"$work/out"
+  grep -Fxq github:Ryoku-dev/Ryoku-on-NixOS/unstable-dev "$work/out"
+  grep -Fxq '@@RYOKU_DONE' "$work/out"
+  for step in mount pacstrap bootloader; do grep -Fxq "@@RYOKU_STEP $step" "$work/out"; done
+done
+sed -i s/channel=testing/channel=stable/ "$work/.payload"
+"$entry" >"$work/out"
+grep -Fxq github:Ryoku-dev/Ryoku-on-NixOS/main "$work/out"
+echo 'universal dispatcher and NixOS confirmation: PASS'

@@ -89,6 +89,7 @@ Item {
             + Number(1234567.89).toLocaleString(loc, "f", 2) + "   " + loc.currencySymbol(Locale.CurrencySymbol);
     }
     readonly property bool blocked: page.facts === null || page.keymaps.length === 0
+        || Installer.pendingKeyboard.length > 0 || Installer.keyboardError.length > 0
         || page.chosen.length === 0 || page.chosenLocale.length === 0
 
     function enter() {
@@ -103,7 +104,7 @@ Item {
     }
 
     function choose(id) {
-        if (!id || id === page.chosen)
+        if (!id || id === Installer.pendingKeyboard || (id === page.chosen && !Installer.pendingKeyboard && !Installer.keyboardError))
             return;
         Installer.setKeyboard(String(id));
     }
@@ -113,8 +114,12 @@ Item {
     // once the write has landed
     function beforeNext() {
         const pick = page.keymaps[tape.target];
-        if (pick)
+        if (pick && String(pick.id) !== page.chosen) {
             page.choose(String(pick.id));
+            return false;
+        }
+        if (Installer.pendingKeyboard || Installer.keyboardError)
+            return false;
         if (!page.relaunches)
             return true;
         if (page.leaving)
@@ -145,10 +150,18 @@ Item {
 
     function _sync() {
         page.host.blockNext = page.blocked;
-        page.host.nextHint = page.blocked ? T.tr("Choose a keyboard layout")
-            : page.relaunches ? T.tr("The installer restarts briefly to use this layout") : "";
+        page.host.nextHint = Installer.keyboardError || (page.blocked ? T.tr("Choose a keyboard layout")
+            : page.relaunches ? T.tr("The installer restarts briefly to use this layout") : "");
     }
 
+    Connections {
+        target: Installer
+        function onKeyboardErrorChanged() {
+            page._sync();
+            if (Installer.keyboardError && page.host.current)
+                page.host.notify(Installer.keyboardError);
+        }
+    }
     onBlockedChanged: page._sync()
     onRelaunchesChanged: page._sync()
     onChosenIndexChanged: {

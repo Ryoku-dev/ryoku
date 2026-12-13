@@ -162,6 +162,22 @@ Other (all optional, env-only):
 
 ## Online and offline installs
 
+Universal media run with `RYOKU_UNIVERSAL=1` and `RYOKU_ONLINE=1`. The
+installer sends the selected target separately from the live image.
+
+| `RYOKU_VARIANT` | `RYOKU_KERNEL` | Installed system |
+|---|---|---|
+| `plain` | `linux` | Arch, with its stock kernel first |
+| `plain` | `linux-cachyos` | Arch with the CachyOS kernel and headers, with stock Linux as a fallback |
+| `cachyos` | `linux-cachyos` | Full CachyOS with its own repositories and LTS kernel |
+
+On Arch, `RYOKU_CACHYOS_LAYER=1` adds the optional gaming bundle on an
+x86-64-v3 CPU while keeping the chosen default kernel. If a required NVIDIA
+module is unavailable for the CachyOS kernel, setup keeps stock Linux first.
+Arch repositories have priority on both Arch targets. The universal backend
+checks signing keys and resolves the base, selected desktop and kernel
+together against fresh package databases before partitioning.
+
 The backend installs either way, keyed on `RYOKU_ONLINE`:
 
 - **Offline (the ISO default).** The live ISO bakes the entire package closure

@@ -29,6 +29,11 @@ Singleton {
     // ───────────── facts and answers ─────────────
 
     property var facts: null
+    readonly property bool universal: root.facts?.universal === true
+    readonly property bool nixos: root.facts?.variant === "nixos"
+    property bool selecting: false
+    property string targetError: ""
+    signal targetChangedByUser()
     property bool ready: false
     property string factsError: ""
     readonly property bool dryRun: root.facts ? root.facts.dryRun === true : false
@@ -118,13 +123,22 @@ Singleton {
         });
     }
 
+    property string pendingKeyboard: ""
+    property string keyboardError: ""
+
     function setKeyboard(id) {
         if (!id)
             return;
-        root.set("keymap", String(id));
+        root.pendingKeyboard = String(id);
+        root.keyboardError = "";
         root.call("keyboard.set", { keymap: String(id) }, (ok, result, error) => {
-            if (!ok)
-                console.warn("shinkigen: keyboard.set:", error);
+            if (root.pendingKeyboard !== String(id))
+                return;
+            if (ok)
+                root.set("keymap", String(id));
+            else
+                root.keyboardError = error || T.tr("Could not apply the keyboard layout.");
+            root.pendingKeyboard = "";
         });
     }
 
@@ -143,12 +157,38 @@ Singleton {
         });
     }
 
+    function factsArgs() {
+        return root.answers.target ? { target: root.answers.target } : {};
+    }
+
     function refreshFacts() {
-        root.call("facts", {}, (ok, result, error) => {
-            if (ok && result) {
-                root.facts = result;
-                root.answers = root._withDefaults(root.answers, result);
+        if (root.selecting)
+            return;
+        const request = root.factsArgs();
+        root.call("facts", request, (ok, result, error) => {
+            if (ok && result && !root.selecting && request.target === root.answers.target)
+                root._takeFacts(result);
+        });
+    }
+
+    function chooseTarget(id) {
+        if (!root.universal || root.selecting || root.phase === "running" || !id)
+            return;
+        root.selecting = true;
+        root.targetError = "";
+        root.call("facts", { target: id, keymap: root.answers.keymap }, (ok, result, error) => {
+            if (!ok || result?.target !== id) {
+                root.targetError = error || T.tr("Could not load the chosen system.");
+            } else {
+                // The disk plan and erase consent belong to one target only.
+                const previous = root.answers;
+                root.answers = { target: id, lang: previous.lang, keymap: previous.keymap,
+                    locale: previous.locale, timezone: previous.timezone, verify: previous.verify };
+                root._takeFacts(result);
+                root.targetChangedByUser();
+                root._persistSoon();
             }
+            root.selecting = false;
         });
     }
 
@@ -167,7 +207,13 @@ Singleton {
         root.logTail = [];
         root.lastLine = "";
         root._stepStarted = Date.now();
-        root.call("install", { answers: root.answers }, (ok, result, error) => {
+        const plan = Object.assign({}, root.answers);
+        if (root.nixos) {
+            delete plan.layout;
+            delete plan.fileManager;
+            delete plan.people;
+        }
+        root.call("install", { answers: plan }, (ok, result, error) => {
             if (!ok)
                 root._fail(error || "The installer could not start", "", "");
         });
@@ -343,7 +389,8 @@ Singleton {
         if (!has("disk") || !disks.some(d => d.dev === a.disk)) {
             // The bridge's guess: an internal disk that fits, never a USB or
             // removable one (a UAS enclosure reports removable false).
-            a.disk = String(f.diskGuess || "");
+            a.disk = f.universal ? "" : String(f.diskGuess || "");
+            delete a.confirmDisk;
             a.strategy = "whole";
             a.wipeConfirmed = false;
         }
@@ -401,7 +448,7 @@ Singleton {
     }
 
     function _loadFacts() {
-        root.call("facts", {}, (ok, result, error) => {
+        root.call("facts", root.factsArgs(), (ok, result, error) => {
             if (ok && result) {
                 root._takeFacts(result);
                 root.factsError = "";
@@ -436,6 +483,7 @@ Singleton {
         delete kept.password;
         delete kept.luksPassphrase;
         delete kept.wipeConfirmed;
+        delete kept.confirmDisk;
         delete kept.rootPassword;
         if (Array.isArray(kept.people))
             kept.people = kept.people.map(p => {

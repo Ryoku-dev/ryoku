@@ -60,6 +60,7 @@ FocusScope {
         { id: "keyboard", file: "Keyboard", kanji: "鍵", title: T.tr("Keyboard") },
         { id: "check", file: "Check", kanji: "証", title: T.tr("Check"), optional: true },
         { id: "network", file: "Network", kanji: "繋", title: T.tr("Network") },
+        { id: "target", file: "Target", kanji: "系", title: T.tr("System") },
         { id: "hardware", file: "Hardware", kanji: "機", title: T.tr("Hardware") },
         { id: "disk", file: "Disk", kanji: "盤", title: T.tr("Disk") },
         { id: "desktop", file: "Desktop", kanji: "形", title: T.tr("Desktop") },
@@ -72,7 +73,9 @@ FocusScope {
     ]
     // which page files exist, read once when the frame is made
     readonly property var _presentFiles: root._probeFiles()
-    readonly property var chapters: root.chapterCatalog.filter(c => root._presentFiles.indexOf(c.file) >= 0)
+    readonly property var chapters: root.chapterCatalog.filter(c =>
+        root._presentFiles.indexOf(c.file) >= 0 && (c.id !== "target" || Installer.universal)
+        && (c.id !== "people" || !Installer.nixos))
     readonly property var pageIds: root.chapters.map(c => c.id)
     readonly property var pageFiles: root.chapters.map(c => c.file)
     readonly property var pageTitles: root.chapters.map(c => c.title)
@@ -150,6 +153,8 @@ FocusScope {
 
     function go(i) {
         const target = Math.max(0, Math.min(root.reviewIndex, Math.round(i)));
+        if (Installer.selecting || (Installer.universal && target > root.visited))
+            return;
         if (root.installing && Installer.phase !== "failed")
             return;
         root._goTo(target);
@@ -181,7 +186,7 @@ FocusScope {
     }
 
     function back() {
-        if (root.installing || root.index <= 0)
+        if (Installer.selecting || root.installing || root.index <= 0)
             return;
         root._goTo(root.index - 1);
     }
@@ -506,6 +511,9 @@ FocusScope {
             root.notify(T.tr("The installer stopped working. Opening the text installer."));
             handOver.restart();
         }
+        function onTargetChangedByUser() {
+            root.visited = root.index;
+        }
         function onReadyChanged() {
             if (Installer.ready)
                 root._attachRunning();
@@ -728,6 +736,11 @@ FocusScope {
 
                 Component.onCompleted: root._loaders = root._set(root._loaders, panel.index, pageLoader)
 
+                readonly property string chapter: root.pageFiles[panel.index] || ""
+                onChapterChanged: {
+                    if (pageLoader.item && pageLoader.chapter)
+                        pageLoader._load();
+                }
                 function _load() {
                     pageLoader.setSource(Qt.resolvedUrl("pages/" + root.pageFiles[panel.index] + ".qml"),
                         { host: view, panelIndex: panel.index });

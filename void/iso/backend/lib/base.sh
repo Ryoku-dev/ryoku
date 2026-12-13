@@ -27,19 +27,28 @@ void_keep_uninstalled_packages() {
   requested=("${pending[@]}")
 }
 
-void_base_install() {
-  void_seed_keys
+void_plan_base() {
   local -a args=(--lane system --session)
   local -a drop_args=()
   mapfile -t drop_args < <(ryoku_resolver_drop_args)
   args+=("${drop_args[@]}")
-  local -a packages=(base-system)
-  mapfile -t -O "${#packages[@]}" packages < <(void_resolve "${args[@]}")
-  mapfile -t packages < <(printf '%s\n' "${packages[@]}" | awk 'NF && !seen[$0]++')
+  local resolved
+  resolved=$(void_resolve "${args[@]}") || die 'Could not resolve the Void base packages.'
+  mapfile -t VOID_BASE_PACKAGES < <(printf 'base-system\n%s\n' "$resolved" | awk 'NF && !seen[$0]++')
+  if [[ ${RYOKU_KERNEL:-linux} == linux-cachyos ]]; then
+    VOID_BASE_PACKAGES+=(linux-cachyos linux-cachyos-headers)
+  fi
+}
 
-  log 'installing Void base from the offline repository (%d packages)' "${#packages[@]}"
-  run env XBPS_ARCH=x86_64 xbps-install -r /mnt -R "$RYOKU_OFFLINE_REPO" -i -Sy "${packages[@]}"
-  void_offline_target_on
+void_base_install() {
+  if void_network_install; then
+    run mkdir -p /mnt/var/db/xbps
+    run cp -a "$VOID_XBPS_WORK/root/var/db/xbps/." /mnt/var/db/xbps/
+  else
+    void_seed_keys
+  fi
+  void_install_packages 'Void base' "${VOID_BASE_PACKAGES[@]}"
+  if ! void_network_install; then void_offline_target_on; fi
   void_write_fstab
 }
 

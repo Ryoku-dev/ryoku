@@ -3,18 +3,22 @@
 void_kernel_packages() {
   if [[ -n ${RYOKU_DRYRUN:-} ]]; then
     printf '%s\n' linux
+    if [[ ${RYOKU_KERNEL:-linux} == linux-cachyos ]]; then printf '%s\n' linux-cachyos; fi
     return 0
   fi
   xbps-query -r /mnt -l 2>/dev/null | awk '
     $1 == "ii" {
       p=$2; sub(/-[0-9][^-]*(_[0-9]+)?$/, "", p)
-      if (p ~ /^linux[0-9]+\.[0-9]+$/) print p
+      if (p ~ /^linux[0-9]+\.[0-9]+$/ || p == "linux-cachyos") print p
     }
   ' | sort -u
 }
 
 void_seed_limine_config() {
   run mkdir -p /mnt/etc/ryoku /mnt/usr/local/bin
+  if [[ ${RYOKU_KERNEL:-linux} == linux-cachyos ]]; then
+    printf '%s\n' linux-cachyos | write_file /mnt/etc/ryoku/void-kernel
+  fi
 
   local branding=$RYOKU_REPO/system/boot/limine/limine.conf
   [[ -f $branding ]] || die 'Limine branding is missing: %s' "$branding"
@@ -24,6 +28,33 @@ void_seed_limine_config() {
   if [[ -f $helper ]]; then
     run cp "$helper" /mnt/usr/local/bin/ryoku-windows-entry
     run chmod 0755 /mnt/usr/local/bin/ryoku-windows-entry
+  fi
+}
+
+void_verify_kernel_menu() {
+  local root=$1 image version stock=0 cachy=0
+  for image in "$root"/boot/vmlinuz-*; do
+    version=${image##*/vmlinuz-}
+    [[ -s $image && -s $root/boot/initramfs-$version.img && -d $root/usr/lib/modules/$version ]] || continue
+    grep -Fxq "  path: boot():/vmlinuz-$version" "$root/boot/limine.conf" || continue
+    grep -Fxq "  module_path: boot():/initramfs-$version.img" "$root/boot/limine.conf" || continue
+    if [[ $version == *-cachyos* ]]; then
+      [[ -d $root/usr/src/kernel-headers-$version ]] || continue
+      # Older signed desktop packages label entries by series. Check which
+      # image the default boots regardless of the label used by the hook.
+      if awk -v image="boot():/vmlinuz-$version" '
+        /^default_entry: Ryoku Linux\// {sub(/^default_entry: Ryoku Linux\//, ""); choice=$0}
+        /^  \/\// {entry=substr($0,5)}
+        $1 == "path:" && $2 == image && choice && choice == entry {found=1}
+        END {exit !found}
+      ' "$root/boot/limine.conf"; then cachy=1; fi
+    else
+      stock=1
+    fi
+  done
+  ((stock)) || die 'The stock Void kernel is missing from the boot menu.'
+  if [[ $RYOKU_KERNEL == linux-cachyos ]]; then
+    ((cachy)) || die 'The CachyOS kernel, headers or default boot entry could not be verified.'
   fi
 }
 
@@ -60,6 +91,7 @@ EOF
     chroot /mnt "$hook"; then
     die 'Limine kernel hook failed while building the boot menu'
   fi
+  if void_network_install && [[ -z ${RYOKU_DRYRUN:-} ]]; then void_verify_kernel_menu /mnt; fi
 
   case ${RYOKU_FIRMWARE_MODE:-uefi} in
     bios) void_install_limine_bios ;;

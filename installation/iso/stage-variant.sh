@@ -28,13 +28,17 @@ _ryoku_stage_rewrite_file() {
 }
 
 _ryoku_stage_cachyos_repo() {
-  local pacman_conf=$1 mirror tmp
+  local pacman_conf=$1 priority=${2:-first} mirror tmp
   mirror=${RYOKU_CACHYOS_MIRROR:-https://mirror.cachyos.org/repo}
   mirror=${mirror%/}
   [[ $mirror == https://* ]] || _ryoku_stage_variant_die \
     "RYOKU_CACHYOS_MIRROR must use HTTPS, got: $mirror" || return 1
 
   grep -qxF '[cachyos]' "$pacman_conf" && return 0
+  if [[ $priority == last ]]; then
+    printf '\n[cachyos]\nServer = %s/$arch/$repo\n' "$mirror" >>"$pacman_conf"
+    return
+  fi
   tmp=$(mktemp "${pacman_conf}.tmp.XXXXXX") || return 1
   if ! awk -v server="Server = $mirror/\$arch/\$repo" '
     /^\[core\]$/ && !inserted {
@@ -110,10 +114,28 @@ _ryoku_stage_cachyos_profile() {
     "$profile/airootfs/etc/motd"
 }
 
+_ryoku_stage_universal_profile() {
+  local profile=$1 pkg f
+  # Boot stock Arch. Only the target uses its chosen repository priority.
+  _ryoku_stage_cachyos_repo "$profile/pacman.conf" last || return 1
+  for pkg in cachyos-keyring cachyos-mirrorlist nix; do
+    grep -qx "$pkg" "$profile/packages.x86_64" || printf '%s\n' "$pkg" >>"$profile/packages.x86_64"
+  done
+  # Nix needs room for the live store. This raises the overlay limit without
+  # reserving memory on machines installing a different distribution.
+  for f in "$profile"/efiboot/loader/entries/*.conf "$profile"/syslinux/archiso_sys-linux.cfg "$profile"/grub/loopback.cfg; do
+    sed -i -e 's/cow_spacesize=1G/cow_spacesize=50%/g' \
+      -e '/(online)/!s/Ryoku Linux installer (/Ryoku Linux installer (online) (/g' "$f"
+  done
+  sed -i 's/ installer (live)  (/ universal online installer  (/' "$profile/airootfs/etc/motd"
+  sed -i 's/^iso_application="Ryoku Linux Installer"$/iso_application="Ryoku Universal Online Installer"/' "$profile/profiledef.sh"
+}
+
 ryoku_stage_variant() {
   local variant=$1 profile=$2
   case $variant in
     plain) return 0 ;;
+    universal) _ryoku_stage_universal_profile "$profile" ;;
     cachyos) _ryoku_stage_cachyos_profile "$profile" ;;
     *) _ryoku_stage_variant_die "unsupported variant: $variant" ;;
   esac

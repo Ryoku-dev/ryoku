@@ -85,6 +85,8 @@ Item {
             return T.tr("No disk to install on");
         if (!page.disk || page.disk.tooSmall === true)
             return T.tr("Choose a disk");
+        if (Installer.nixos)
+            return Installer.answers.confirmDisk === page.chosenDev ? "" : T.tr("Type the exact disk path to confirm erasure.");
         if (page.strategy !== "whole" && !(page.strategy === "alongside" && page.alongsidePossible))
             return T.tr("Choose how to install");
         if (page.encrypt && page.passphrase.length < 8)
@@ -121,6 +123,7 @@ Item {
     function chooseDisk(dev) {
         if (!dev || dev === page.chosenDev)
             return;
+        Installer.set("confirmDisk", "");
         Installer.set("disk", String(dev));
         Installer.set("wipeConfirmed", false);
         const next = page.disks.find(d => String(d.dev) === String(dev));
@@ -347,12 +350,36 @@ Item {
 
     // ───────────── the chosen drive's space ─────────────
 
+    Column {
+        x: page.leftX
+        y: map.y
+        width: page.leftW
+        visible: Installer.nixos && page.disk !== null
+        spacing: Math.round(20 * page.u)
+        Label {
+            width: parent.width
+            text: T.tr("NixOS erases the entire disk, including every partition and operating system on %1.").arg(page.chosenDev)
+            inkRole: "jasper"
+            font.pixelSize: Math.round(18 * page.u)
+            wrapMode: Text.Wrap
+            elide: Text.ElideNone
+        }
+        InlineField {
+            unit: page.u
+            width: parent.width
+            mono: true
+            label: T.tr("Type %1 exactly to confirm erasure").arg(page.chosenDev)
+            text: String(Installer.answers.confirmDisk || "")
+            onEdited: value => Installer.set("confirmDisk", value)
+        }
+    }
+
     DiskMap {
         id: map
         x: page.leftX
         y: Math.round(drives.y + drives.height + 32 * page.u)
         width: page.leftW
-        visible: page.disk !== null
+        visible: page.disk !== null && !Installer.nixos
         disk: page.disk
         strategy: page.strategy
         encrypt: page.encrypt
@@ -372,7 +399,7 @@ Item {
         y: Math.round(map.y + map.height + 28 * page.u)
         width: page.leftW
         height: column.height
-        visible: page.disk !== null
+        visible: page.disk !== null && !Installer.nixos
 
         Column {
             id: column

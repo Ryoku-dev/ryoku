@@ -10,6 +10,7 @@ branding_file=${RYOKU_LIMINE_BRANDING_FILE:-/etc/ryoku/limine-branding.conf}
 extra_file=${RYOKU_LIMINE_EXTRA_FILE:-/etc/ryoku/limine-extra.conf}
 windows_helper=${RYOKU_WINDOWS_HELPER:-/usr/local/bin/ryoku-windows-entry}
 modules_dir=${RYOKU_MODULES_DIR:-/usr/lib/modules}
+kernel_choice=${RYOKU_LIMINE_KERNEL_FILE:-/etc/ryoku/void-kernel}
 snapper_config=${RYOKU_SNAPPER_ROOT_CONFIG:-/etc/snapper/configs/root}
 lock_file=${RYOKU_LIMINE_LOCK_FILE:-/run/lock/boot-partition.lock}
 bios_source=${RYOKU_LIMINE_BIOS_SYS:-/usr/share/limine/limine-bios.sys}
@@ -62,8 +63,14 @@ mapfile -t kernels < <(
 
 declare -a entries=()
 declare -A used_entries=()
+preferred=
+if [[ -r $kernel_choice && $(<"$kernel_choice") == linux-cachyos ]]; then
+  preferred=linux-cachyos
+fi
 for version in "${kernels[@]}"; do
-  if [[ $version =~ ^([0-9]+)\.([0-9]+)([^0-9]|$) ]]; then
+  if [[ $preferred == linux-cachyos && $version == *-cachyos* ]]; then
+    entry=linux-cachyos
+  elif [[ $version =~ ^([0-9]+)\.([0-9]+)([^0-9]|$) ]]; then
     entry="linux${BASH_REMATCH[1]}.${BASH_REMATCH[2]}"
   else
     safe=${version//[^[:alnum:]._-]/_}
@@ -84,7 +91,9 @@ for version in "${kernels[@]}"; do
 done
 
 default_entry='Ryoku Linux'
-if ((${#entries[@]} > 0)); then
+if [[ -n $preferred && -n ${used_entries[$preferred]:-} ]]; then
+  default_entry="Ryoku Linux/$preferred"
+elif ((${#entries[@]} > 0)); then
   default_entry="Ryoku Linux/${entries[0]}"
 fi
 

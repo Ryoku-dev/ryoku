@@ -342,7 +342,10 @@ def sh(child, line, timeout=120):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--iso", required=True)
-    ap.add_argument("--offline", action="store_true",
+    media = ap.add_mutually_exclusive_group()
+    media.add_argument("--online-target", choices=("plain-linux", "plain-linux-cachyos", "cachyos-linux-cachyos"),
+                       help="exercise an Arch-family target on universal media")
+    media.add_argument("--offline", action="store_true",
                     help="remove the virtual NIC and require the ISO's package set")
     ap.add_argument("--work", default=None)
     ap.add_argument("--user", default="test")
@@ -380,6 +383,8 @@ def main():
     ap.add_argument("--payload-dir", default=None,
                     help="overlay installation/backend and system from this checkout")
     args = ap.parse_args()
+    if args.online_target and (args.payload_dir or args.repo_dir):
+        ap.error("--online-target needs the universal image and its signed channel")
     if args.prompt_wait < 0:
         ap.error("--prompt-wait must not be negative")
     if args.boot_timeout <= 0:
@@ -562,6 +567,12 @@ def main():
         # live only in [ryoku]/[offline], so pacstrap died on "target not found".
         baked = "R0E" in sh(
             child, f"ls {OFFLINE_REPO}/offline.db >/dev/null 2>&1; echo R$?E")
+        if args.online_target:
+            if baked or "R0E" not in sh(child, "grep -Fxq universal /usr/share/ryoku/variant; echo R$?E"):
+                fail(child, "expected the universal online image")
+            variant, kernel = args.online_target.split("-", 1)
+            env += (f" RYOKU_UNIVERSAL=1 RYOKU_ONLINE=1 RYOKU_VARIANT={variant}"
+                    f" RYOKU_KERNEL={kernel}")
         if args.offline and not baked:
             fail(child, "requested offline install but the image has no package index")
         if baked:

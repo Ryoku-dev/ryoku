@@ -1,0 +1,73 @@
+#!/usr/bin/env bash
+# Adapt the shared plan to the native Ryoku-on-NixOS ISO backend. Its lock,
+# device identity and capacity checks run before it partitions anything.
+set -euo pipefail
+fail() { printf 'NixOS: %s\n' "$*" >&2; exit 1; }
+
+[[ ${RYOKU_VARIANT:-} == nixos && ${RYOKU_ONLINE:-} == 1 && ${RYOKU_UNIVERSAL:-} == 1 ]] ||
+  fail 'Use the universal online installer.'
+case ${RYOKU_KERNEL:-} in default|latest|zen) ;; *) fail 'Select a supported NixOS kernel.' ;; esac
+[[ ${RYOKU_DISK_STRATEGY:-} == whole && ${RYOKU_DISK:-} == /dev/* &&
+   ${RYOKU_WIPE_CONFIRMED:-} == 1 && ${RYOKU_CONFIRM_DISK:-} == "$RYOKU_DISK" ]] ||
+  fail 'NixOS erases the whole disk. Type the exact device path to confirm.'
+[[ ${RYOKU_ENCRYPT:-0} == 0 && -z ${RYOKU_LUKS_PASSPHRASE:-} &&
+   ${RYOKU_ROOT_MODE:-locked} == locked && -z ${RYOKU_EXTRA_USERS_FILE:-} ]] ||
+  fail 'This NixOS installer supports one administrator and an unencrypted whole disk.'
+[[ -z ${RYOKU_XKB_VARIANT:-} ]] || fail 'Choose a base keyboard layout for NixOS.'
+
+# The lock input and the backend come from the same reviewed revision.
+source_ref=github:Ryoku-dev/Ryoku-on-NixOS/244f32f5a2b0694ed5b27e01555b55132a9db8c9
+export RYOKU_INSTALL_NIXPKGS_SOURCE=github:NixOS/nixpkgs/1c89083e451e891152365b799595cf7790a43325
+case $(awk -F= '$1=="channel" {print $2}' "$RYOKU_REPO/.payload") in
+  testing) track=unstable-dev ;;
+  stable) track=main ;;
+  *) fail 'Unknown update channel.' ;;
+esac
+export RYOKU_INSTALL_TARGET_TRACK=github:Ryoku-dev/Ryoku-on-NixOS/$track
+export RYOKU_INSTALL_TARGET_SOURCE=$source_ref
+export NIX_REMOTE=local
+export NIX_CONFIG=$'experimental-features = nix-command flakes\nmax-jobs = 1\ncores = 2\nhttp-connections = 4'
+unset RYOKU_INSTALL_TARGET_ROOT
+hash=${RYOKU_PASSWORD_HASH:-}
+unset RYOKU_PASSWORD_HASH
+args=(--iso --yes --source "$source_ref"
+  --disk "$RYOKU_DISK" --confirm-disk "$RYOKU_CONFIRM_DISK" --filesystem btrfs
+  --hostname "$RYOKU_HOSTNAME" --username "$RYOKU_USERNAME"
+  --timezone "$RYOKU_TIMEZONE" --locale "$RYOKU_LOCALE"
+  --keyboard "${RYOKU_XKB_LAYOUT:-us}" --kernel "$RYOKU_KERNEL" --gpu auto --firmware auto
+  --compositor "$RYOKU_COMPOSITOR" --browser "$RYOKU_BROWSER"
+  --shell "$RYOKU_LOGIN_SHELL" --apps "${RYOKU_NIX_APPS:-none}" --config-mode ryoku)
+# The native installer checks device identity again before erasing. Cover
+# the earlier interval while this live system downloads that installer.
+disk_sequence() {
+  local disk
+  disk=$(readlink -e "$RYOKU_DISK") || return 1
+  [[ -b $disk && $(lsblk -dnro TYPE "$disk") == disk ]] || return 1
+  cat "/sys/class/block/${disk##*/}/diskseq"
+}
+
+if [[ -n ${RYOKU_DRYRUN:-} ]]; then
+  args+=(--dry-run)
+else
+  [[ -n $hash ]] || fail 'The administrator needs a password.'
+  sequence=$(disk_sequence) || fail 'Cannot identify the selected disk. Choose it again.'
+  # Nix unpacks its sources and installer tools on the RAM-backed live root.
+  available=$(awk '/^MemAvailable:/ {print $2}' /proc/meminfo)
+  ((available >= 5 * 1024 * 1024)) || fail 'NixOS needs 5 GiB of available memory. Boot without copying the ISO to RAM.'
+fi
+
+echo 'Preparing the Ryoku NixOS installer from its pinned source.'
+backend=$(nix build --no-link --no-write-lock-file --print-out-paths "$source_ref#ryoku-install-backend") ||
+  fail 'Could not download the NixOS installer. Check the network and try again.'
+[[ -x $backend/bin/ryoku-install-backend ]] || fail 'Missing NixOS installation tools.'
+if [[ -z ${RYOKU_DRYRUN:-} ]]; then
+  [[ -n $sequence && $(disk_sequence) == "$sequence" ]] || fail 'The disk changed while downloading. Select it again.'
+fi
+RYOKU_INSTALL_PASSWORD_HASH=$hash "$backend/bin/ryoku-install-backend" "${args[@]}" 2>&1 |
+  sed -u -e 's/^@@RYOKU_STEP configuration$/@@RYOKU_STEP mount/' \
+    -e 's/^@@RYOKU_STEP install$/@@RYOKU_STEP pacstrap/' \
+    -e 's/^@@RYOKU_STEP finalize$/@@RYOKU_STEP bootloader/'
+# The native dry run prints a human summary without the completion event.
+if [[ -n ${RYOKU_DRYRUN:-} ]]; then
+  echo '@@RYOKU_DONE'
+fi

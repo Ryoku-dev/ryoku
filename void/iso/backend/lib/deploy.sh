@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
 
-void_desktop_install() {
+void_plan_desktop() {
   local -a args=(--lane desktop --lane dev)
-  local lane
-  while IFS= read -r lane; do args+=(--lane "$lane"); done < <(ryoku_profile_lanes)
+  local lane lanes resolved
+  lanes=$(ryoku_profile_lanes) || die 'Could not select the Void hardware packages.'
+  while IFS= read -r lane; do args+=(--lane "$lane"); done <<<"$lanes"
   local -a drop_args=()
   mapfile -t drop_args < <(ryoku_resolver_drop_args)
   args+=("${drop_args[@]}")
@@ -21,7 +22,8 @@ void_desktop_install() {
   done
 
   local -a packages=()
-  mapfile -t packages < <(void_resolve "${args[@]}")
+  resolved=$(void_resolve "${args[@]}") || die 'Could not resolve the Void desktop packages.'
+  mapfile -t packages <<<"$resolved"
   packages+=(ryoku-keyring ryoku-desktop "ryoku-desktop-$RYOKU_COMPOSITOR")
   local source target package
   local -a sources=(ryoport ryotunes ryomanager) file_sources=()
@@ -36,13 +38,12 @@ void_desktop_install() {
     [[ $target != @repo ]] || target=$source
     for package in $target; do packages+=("$package"); done
   done
-  mapfile -t packages < <(printf '%s\n' "${packages[@]}" | awk 'NF && !seen[$0]++')
-  void_keep_uninstalled_packages packages
+  mapfile -t VOID_DESKTOP_PACKAGES < <(printf '%s\n' "${packages[@]}" | awk 'NF && !seen[$0]++')
+}
 
-  log 'installing Ryoku desktop from the offline XBPS repository (%d packages)' "${#packages[@]}"
-  ((${#packages[@]})) || return 0
-  run env XBPS_ARCH=x86_64 \
-    xbps-install -r /mnt -R "$RYOKU_OFFLINE_REPO" -i -Sy "${packages[@]}"
+void_desktop_install() {
+  void_keep_uninstalled_packages VOID_DESKTOP_PACKAGES
+  void_install_packages 'Ryoku desktop' "${VOID_DESKTOP_PACKAGES[@]}"
 }
 
 void_deploy_user() {

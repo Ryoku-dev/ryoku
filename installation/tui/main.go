@@ -13,6 +13,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 	"time"
 
@@ -538,7 +539,7 @@ type step struct {
 }
 
 func steps() []step {
-	return stepsForVariant(sysVariant())
+	return (model{variant: sysVariant()}).wizardFlow()
 }
 
 func unavailableChoiceNotices(plan installerplan.EditionPlan, kind string) []string {
@@ -605,7 +606,7 @@ func stepsForVariant(variant string) []step {
 	// On the graphical relaunch (keymapRelaunch), the keyboard layout is already
 	// chosen and cage runs under it; drop the step so the wizard resumes at locale,
 	// with the password captured in the user's real layout.
-	if os.Getenv("RYOKU_KB_PRESET") != "" {
+	if os.Getenv("RYOKU_KB_PRESET") != "" && sysVariant() != variantUniversal {
 		all = all[1:]
 	}
 	if notice, ok := editionNotice(variant); ok {
@@ -953,6 +954,7 @@ type model struct {
 	picks    map[string]string
 	accounts accountsState
 	variant  string
+	target   onlineTarget
 
 	state string // intro|transition|wizard|install|done|failed
 	dry   bool
@@ -1073,11 +1075,19 @@ func installSteps() []string {
 	}
 }
 
+func (m model) phaseNames() []string {
+	names := installSteps()
+	if m.variant == variantNixOS {
+		names[1] = i18n.T("Creating filesystems")
+		names[5] = i18n.T("Finishing the NixOS installation")
+	}
+	return names
+}
+
 func newModel() model {
 	variant := sysVariant()
 	m := model{
 		variant:  variant,
-		flow:     stepsForVariant(variant),
 		picks:    map[string]string{},
 		state:    "intro",
 		dry:      os.Getenv("RYOKU_DRYRUN") != "",
@@ -1088,8 +1098,14 @@ func newModel() model {
 		sSpr:     harmonica.NewSpring(harmonica.FPS(30), 9.0, 0.8),
 		enterPos: 1,
 	}
+	m.flow = m.wizardFlow()
 	if kb := os.Getenv("RYOKU_KB_PRESET"); kb != "" {
 		m.picks["keyboard"] = kb
+		if m.universal() {
+			// Resume at locale, but keep Keyboard reachable with Back if the
+			// selected system needs a different keyboard layout.
+			m.idx = flowIndex(m.flow, "locale")
+		}
 	}
 	hw := ensureHW()
 	m.hwOK, m.hwHybrid = hw.ok, hw.hybrid
@@ -1101,13 +1117,7 @@ func newModel() model {
 	} else {
 		m.diskHint = diskHint()
 	}
-	// Defaults must flow even when a choice step is skipped programmatically.
-	edition := installerChoicesForVariant(variant)
-	m.picks["compositor"] = installerplan.FreshSelection(installerplan.Compositor, edition.AvailableIDs(installerplan.Compositor))
-	m.picks["browser"] = installerplan.FreshDefault(installerplan.Browser)
-	m.picks["login-shell"] = installerplan.FreshDefault(installerplan.LoginShell)
-	m.picks["file-manager"] = installerplan.FreshDefault(installerplan.FileManager)
-	m.picks["gaming"] = "0"
+	m.seedProducts()
 	m.refreshNetwork()
 	if variant == "plain" {
 		m.cpuV3 = probeX8664V3()
@@ -1120,13 +1130,16 @@ func (m *model) cur() step { return m.flow[m.idx] }
 
 func (m *model) resetLayoutChoices() {
 	m.espG, m.swapG = layoutSizeDefaults(m.variant)
-	m.snapshots, m.sepHome, m.backups = true, true, false
+	m.snapshots, m.sepHome, m.backups = m.variant != variantNixOS, m.variant != variantNixOS, false
 }
 
 // layoutSizeDefaults is the ESP and swap size (GiB) a fresh layout starts from.
 // The CachyOS edition matches CachyOS's own installer for Limine: a 4 GiB ESP
 // and no swap partition, because cachyos-settings already brings zram swap.
 func layoutSizeDefaults(variant string) (espG, swapG int) {
+	if variant == variantNixOS {
+		return 1, 0
+	}
 	if variant == variantCachyOS {
 		return 4, 0
 	}
@@ -1195,6 +1208,26 @@ func (m *model) loadStep() {
 				}
 			}
 		}
+		if s.key == "target" && nixKeyboardProblem(m.picks["keyboard"]) != "" {
+			items = slices.Clone(items)
+			disabled = map[string]bool{}
+			for i, it := range items {
+				if t, ok := findTarget(it.key); ok && t.Variant == variantNixOS {
+					disabled[it.key] = true
+					items[i].hint = i18n.T("Choose a base keyboard layout")
+				}
+			}
+		}
+		if s.key == "diskpick" && m.variant == variantNixOS {
+			items = sysDisks()
+			disabled = map[string]bool{}
+			for i, it := range items {
+				if diskSizeOf(it.key) < m.minimumDiskGiB() {
+					disabled[it.key] = true
+					items[i].hint = i18n.T("NixOS requires at least 40 GiB")
+				}
+			}
+		}
 		if s.key == "locale" {
 			// keep the keyboard's own country's locales in front so the intended
 			// pick leads, not the Belarusian be_BY that shares the "be" prefix.
@@ -1211,6 +1244,14 @@ func (m *model) loadStep() {
 			}
 		}
 		m.pick.height = m.listRows()
+		if s.key == "target" {
+			for i, it := range items {
+				if it.key == m.target.ID {
+					m.pick.cursor = i
+					m.pick.fixScroll()
+				}
+			}
+		}
 	case kPartition:
 		m.applyDiskLayout(sysDiskLayout(m.diskDev)) // real partitions, used by alongside layout AND the wipe gate
 	case kAdministrator, kRootAccount, kOtherPeople:
@@ -1338,7 +1379,7 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m, nil
 	case installDoneMsg:
 		if msg.err != nil {
-			phases := installSteps()
+			phases := m.phaseNames()
 			m.failInstall(phases[clamp(m.installAt, 0, len(phases)-1)])
 		} else {
 			m.installAt, m.progress, m.state = len(installSteps()), 1, "done"
@@ -1415,6 +1456,11 @@ func (m model) onKey(k string) (tea.Model, tea.Cmd) {
 	case "failed":
 		switch k {
 		case "r":
+			if m.variant == variantNixOS {
+				m.state, m.idx = "wizard", flowIndex(m.flow, "review")
+				m.loadStep()
+				return m, nil
+			}
 			m.state, m.installAt, m.installLog = "install", 0, nil
 			m.abortArmed = false
 			m.retried = true
@@ -1487,11 +1533,21 @@ func (m model) onKey(k string) (tea.Model, tea.Cmd) {
 			// per-disk items into the picker only (the step keeps its static
 			// placeholder), so the two can diverge - selecting "alongside" used
 			// to store "whole" and the review offered to erase the disk.
+			if s.key == "target" {
+				if m.selectTarget(m.pick.items[sel].key, m.picks["keyboard"]) == nil {
+					m.advance()
+				}
+				return m, nil
+			}
 			m.picks[s.key] = m.pick.items[sel].key
 			if s.key == "diskpick" { // WIRE: real device + size from lsblk/blockdev
 				m.diskDev = m.pick.items[sel].key
 				m.diskTotal = diskSizeOf(m.diskDev)
 				m.diskBytes = sysDiskBytes(m.diskDev)
+				if m.variant == variantNixOS {
+					m.picks["disk"], m.picks["encryption"] = "whole", "none"
+					m.applyDiskLayout(diskLayout{})
+				}
 			}
 			if s.key == "keyboard" {
 				if keymapRelaunch(m.picks["keyboard"]) {
@@ -1505,7 +1561,7 @@ func (m model) onKey(k string) (tea.Model, tea.Cmd) {
 			// resolved in the previous language.
 			if s.key == "locale" {
 				if code := i18n.Use(m.picks["locale"]); code != "" {
-					m.flow = steps()
+					m.flow = m.wizardFlow()
 				}
 			}
 			m.advance()
@@ -1638,11 +1694,8 @@ func (m model) onKey(k string) (tea.Model, tea.Cmd) {
 			return m, nil
 		}
 
-		// Review wipe-confirm sub-stage: when whole is picked on a populated
-		// disk, m.yes + Enter transitions to a typed "ERASE" prompt instead of
-		// starting the install. Each keystroke builds m.eraseInput; Enter when
-		// eraseInput == "ERASE" sets wipeStage = 2 and launches the backend
-		// (installEnv then emits RYOKU_WIPE_CONFIRMED=1). Esc cancels the prompt.
+		// NixOS always needs the exact path. Other destructive operations
+		// accept ERASE. Neither can launch until the review gates pass.
 		if s.key == "review" && m.wipeStage == 1 {
 			switch k {
 			case "esc":
@@ -1652,7 +1705,7 @@ func (m model) onKey(k string) (tea.Model, tea.Cmd) {
 					m.eraseInput = m.eraseInput[:n-1]
 				}
 			case "enter":
-				if strings.EqualFold(m.eraseInput, "ERASE") && m.reviewBlockReason() == "" {
+				if m.eraseConfirmed() && m.reviewBlockReason() == "" {
 					m.wipeStage = 2
 					m.state, m.installAt, m.installLog = "install", 0, nil
 					m.progress, m.progVel = 0, 0
@@ -1801,6 +1854,12 @@ func (m *model) jumpToActive(n int) {
 // stepActive lets steps be skipped: the GPU-mode screen only shows on a hybrid
 // iGPU+dGPU machine.
 func (m model) stepActive(i int) bool {
+	if m.variant == variantNixOS {
+		switch m.flow[i].key {
+		case "profile", "gpu", "file-manager", "disk", "partitions", "root-account", "other-people", "encryption":
+			return false
+		}
+	}
 	if m.flow[i].key == "gpu" {
 		p := m.picks["profile"]
 		return m.hwHybrid && (p == "amd-nvidia" || p == "intel-nvidia")
@@ -1967,7 +2026,7 @@ func carveIndex(key string) int {
 func (m model) needsEraseAck() bool {
 	switch m.picks["disk"] {
 	case "whole":
-		return m.diskPopulated()
+		return m.variant == variantNixOS || m.diskPopulated()
 	case "alongside":
 		return len(m.reclaim) > 0
 	}
@@ -2189,13 +2248,16 @@ func (m *model) partKey(k string) {
 // partBlockReason says why the chosen layout can't install yet, or "" when it can,
 // so a blocked Tab on the partition step can explain itself instead of doing nothing.
 func (m model) partBlockReason() string {
-	if m.diskG < minDiskGiB {
-		return i18n.Tf("Disk is %dG; Ryoku needs at least %dG. Press esc to pick another.", m.diskG, minDiskGiB)
+	if m.diskG < m.minimumDiskGiB() {
+		return i18n.Tf("Disk is %dG; Ryoku needs at least %dG. Press esc to pick another.", m.diskG, m.minimumDiskGiB())
 	}
 	switch m.picks["disk"] {
 	case "whole":
 		return ""
 	case "alongside":
+		if m.variant == variantNixOS {
+			return i18n.T("NixOS requires a whole disk.")
+		}
 		if m.hwBIOS && isVoidVariant(m.variant) {
 			return i18n.T("Legacy BIOS supports whole-disk installation only; press esc and choose 'Erase whole disk'.")
 		}
@@ -2433,6 +2495,17 @@ func (m model) appsBody(inner int) string {
 // below (system.go: RYOKU_ONLINE=0) was already set up to do it. Fail here
 // honestly, not mid-install.
 func (m model) reviewBlockReason() string {
+	if m.universal() && !m.targetValid() {
+		return i18n.T("Choose a system and kernel first.")
+	}
+	if m.variant == variantNixOS {
+		if reason := nixKeyboardProblem(m.picks["keyboard"]); reason != "" {
+			return reason
+		}
+	}
+	if m.variant == variantNixOS && (m.picks["disk"] != "whole" || m.diskTotal < m.minimumDiskGiB()) {
+		return i18n.T("NixOS requires a whole disk of at least 40 GiB.")
+	}
 	if m.secureBootBlocked() {
 		return i18n.T("Secure Boot is enabled -- disable Secure Boot in firmware setup (Limine is unsigned), then reboot the installer.")
 	}
@@ -2935,7 +3008,9 @@ func privateUse(s string) bool {
 func (m model) welcomeFrame() string {
 	logo := lipgloss.JoinVertical(lipgloss.Center, faintBig(m.phase)...)
 	liveImageLine := i18n.T("the live Arch image now, and this installer turns it into")
-	if isVoidVariant(m.variant) {
+	if m.universal() {
+		liveImageLine = i18n.T("the universal live image. Choose a system and kernel for")
+	} else if isVoidVariant(m.variant) {
 		liveImageLine = i18n.T("the live Void image now, and this installer turns it into")
 	}
 	card := sty().Border(border()).BorderForeground(cBlue).Padding(1, 3).Render(
@@ -3460,7 +3535,7 @@ func (m model) infoBody(inner int) string {
 // path as a hard stop. UEFI remains the normal path.
 func (m model) fwCell() string {
 	if m.hwBIOS {
-		if isVoidVariant(m.variant) {
+		if !m.biosBlocked() {
 			return fg(cYell, m.hwFW)
 		}
 		return fg(cRed, m.hwFW)
@@ -3469,7 +3544,7 @@ func (m model) fwCell() string {
 }
 
 func (m model) biosBlocked() bool {
-	return m.hwBIOS && !isVoidVariant(m.variant)
+	return m.hwBIOS && !isVoidVariant(m.variant) && m.variant != variantNixOS
 }
 
 // secureBootBlocked reports whether unsigned Limine makes Review unsafe.
@@ -3482,7 +3557,9 @@ func (m model) secureBootBlocked() bool {
 func (m model) hwGateLines() []string {
 	var out []string
 	if m.hwBIOS {
-		if isVoidVariant(m.variant) {
+		if m.variant == variantNixOS {
+			out = append(out, bold(cYell, i18n.T("Legacy BIOS mode. NixOS uses the whole disk.")))
+		} else if isVoidVariant(m.variant) {
 			out = append(out,
 				bold(cYell, i18n.T("⚠ Legacy BIOS mode detected.")),
 				fg(cText, i18n.T("  Void BIOS installs use the whole disk.")),
@@ -3811,6 +3888,9 @@ func (m model) reviewBody(w int) string {
 // the alongside reclaim confirmations: a live input box at wipeStage 1, otherwise
 // a hint to switch to Yes.
 func (m model) eraseAckLines() []string {
+	if m.variant == variantNixOS {
+		return []string{"", fg(cYell, i18n.Tf("Type %s exactly to erase the whole disk.", m.diskDev)), inputBox(m.eraseInput, m.diskDev, false)}
+	}
 	if m.wipeStage == 1 {
 		return []string{"", fg(cYell, i18n.T("type ERASE then press enter to confirm  ·  esc cancels")), inputBox(m.eraseInput, "ERASE", false)}
 	}
@@ -3857,7 +3937,7 @@ func (m model) viewCentered() string {
 	var b strings.Builder
 	b.WriteString(bold(cBrand, i18n.T("Installing Ryoku")) + "\n\n")
 	b.WriteString(bar + "\n\n")
-	names := installSteps()
+	names := m.phaseNames()
 	for i := range names {
 		switch {
 		case i < m.installAt:
@@ -3895,9 +3975,16 @@ func (m model) viewDone() string {
 		user = "you"
 	}
 	next := i18n.T("snapshots and rollback from the Limine boot menu")
+	system := m.picks["profile"]
+	if m.universal() {
+		system = m.target.Label
+	}
+	if m.variant == variantNixOS {
+		next = i18n.T("Your NixOS configuration lives in /etc/nixos.")
+	}
 	card := sty().Border(borderDouble()).BorderForeground(cGreen).Padding(1, 3).Align(lipgloss.Center).
 		Render(bold(cGreen, gCheck+"  "+i18n.T("Ryoku installed")) + "\n\n" +
-			fg(cText, m.picks["hostname"]+" · "+m.picks["username"]+" · "+m.picks["profile"]) + "\n" +
+			fg(cText, m.picks["hostname"]+" · "+m.picks["username"]+" · "+system) + "\n" +
 			fg(cSub, i18n.T("encryption: ")+m.picks["encryption"]+" · "+m.picks["timezone"]) + "\n\n" +
 			fg(cSub, i18n.T("what's next")) + "\n" +
 			fg(cDim, i18n.Tf("log in as %s  ·  your configs live in ~/.config", user)) + "\n" +

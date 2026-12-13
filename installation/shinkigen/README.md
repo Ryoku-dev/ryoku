@@ -1,7 +1,8 @@
 # Shinkigen
 
-Shinkigen is the full-screen QML installer for Arch, CachyOS and Void. It
-runs in Quickshell with Lithic and Ryoku.Blobs. All three editions carry
+Shinkigen is the full-screen QML installer on the three offline images and
+the [universal online image](../iso/README.md#universal-online-image).
+It runs in Quickshell with Lithic and Ryoku.Blobs. Every image carries
 the same text installer (`ryoku-tui`). It runs in a Wayland terminal first
 and falls back to the Linux console.
 

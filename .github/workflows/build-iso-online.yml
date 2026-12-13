@@ -1,0 +1,22 @@
+name: Build universal online ISO
+
+# Keep the universal image separate from the offline release feeds.
+on:
+  workflow_dispatch:
+  push:
+    branches: [unstable-dev]
+    paths:
+      - .github/workflows/build-iso-online.yml
+      - installation/iso/online/**
+
+permissions:
+  contents: read
+  security-events: write
+
+jobs:
+  build:
+    uses: ./.github/workflows/build-iso-reusable.yml
+    with:
+      variant: universal
+      publish: false
+    secrets: inherit

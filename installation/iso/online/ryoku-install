@@ -1,0 +1,23 @@
+#!/usr/bin/env bash
+# Universal ISO entry point. Never infer a target from the live Arch system.
+set -euo pipefail
+export RYOKU_REPO=${RYOKU_REPO:-/usr/share/ryoku}
+arch=$RYOKU_REPO/installation/backend/ryoku-install
+if [[ ${1:-} == probe ]]; then
+  exec "$arch" "$@"
+fi
+fail() { printf 'ryoku-install: %s\n' "$*" >&2; exit 2; }
+[[ $# == 0 && ${RYOKU_UNIVERSAL:-} == 1 && ${RYOKU_ONLINE:-} == 1 && -z ${RYOKU_OFFLINE_REPO:-} ]] ||
+  fail 'Choose a system and kernel in the online installer.'
+[[ $(<"$RYOKU_REPO/variant") == universal ]] && grep -Fxq mode=online "$RYOKU_REPO/.payload" ||
+  fail 'The installation image does not support online target selection.'
+
+case ${RYOKU_VARIANT:-}:${RYOKU_KERNEL:-} in
+  plain:linux | plain:linux-cachyos | cachyos:linux-cachyos)
+    exec "$arch" ;;
+  void:linux | void:linux-cachyos)
+    exec "$RYOKU_REPO/void/iso/backend/ryoku-install" ;;
+  nixos:default | nixos:latest | nixos:zen)
+    exec "$RYOKU_REPO/installation/iso/online/nixos.sh" ;;
+  *) fail 'Unsupported system and kernel combination.' ;;
+esac

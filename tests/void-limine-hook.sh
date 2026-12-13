@@ -111,6 +111,31 @@ line_new=$(grep -n '^  //linux6\.12$' "$conf")
 line_old=$(grep -n '^  //linux6\.6$' "$conf")
 [[ ${line_new%%:*} -lt ${line_old%%:*} ]]
 
+# A user's CachyOS choice survives a newer stock update. If the chosen kernel
+# becomes incomplete, keep the newest bootable stock entry as the default.
+choice=$tmp/choice
+mkdir -p "$choice/boot" "$choice/modules"/{7.4.1_1,7.3.8-cachyos1_2}
+for version in 7.4.1_1 7.3.8-cachyos1_2; do
+  : >"$choice/boot/vmlinuz-$version"
+  : >"$choice/boot/initramfs-$version.img"
+done
+choice_hook() {
+  PATH=$no_lss_bin RYOKU_LIMINE_BOOT_DIR=$choice/boot RYOKU_MODULES_DIR=$choice/modules \
+    RYOKU_LIMINE_BRANDING_FILE=$tmp/branding.conf RYOKU_LIMINE_KERNEL_FILE=$choice/kernel \
+    RYOKU_LIMINE_EXTRA_FILE=/nonexistent RYOKU_WINDOWS_HELPER=/nonexistent "$hook"
+}
+choice_hook
+assert_contains 'default_entry: Ryoku Linux/linux7.4' "$choice/boot/limine.conf"
+echo linux-cachyos >"$choice/kernel"
+choice_hook
+assert_contains 'default_entry: Ryoku Linux/linux-cachyos' "$choice/boot/limine.conf"
+assert_contains '  //linux7.4' "$choice/boot/limine.conf"
+assert_contains '  path: boot():/vmlinuz-7.3.8-cachyos1_2' "$choice/boot/limine.conf"
+rm "$choice/boot/initramfs-7.3.8-cachyos1_2.img"
+choice_hook
+assert_contains 'default_entry: Ryoku Linux/linux7.4' "$choice/boot/limine.conf"
+assert_not_contains 'linux-cachyos' "$choice/boot/limine.conf"
+
 fallback=$tmp/fallback
 mkdir -p "$fallback/boot" "$fallback/modules/custom+debug"
 : >"$fallback/boot/vmlinuz-custom+debug"

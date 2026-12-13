@@ -72,7 +72,7 @@ Item {
     readonly property var otherNames: Accounts.people(page.a).map(p => String(p.username || ""))
     readonly property real minPassword: page.f.limits && page.f.limits.minPassword ? page.f.limits.minPassword : 0
 
-    readonly property string fullNameError: Accounts.fullNameError(page.a.fullName, page.tr)
+    readonly property string fullNameError: Installer.nixos ? "" : Accounts.fullNameError(page.a.fullName, page.tr)
     readonly property string usernameError: Accounts.usernameError(page.a.username, page.otherNames, page.tr)
     readonly property string hostnameError: /^[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?$/.test(String(page.a.hostname || ""))
         ? "" : T.tr("letters, digits, dashes, no leading or trailing dash")
@@ -124,7 +124,7 @@ Item {
         if (Lithic.reduceMotion)
             arrive.complete();
         if (String(page.a.fullName || "").length === 0 && user.length === 0)
-            fullNameField.focusField();
+            (Installer.nixos ? usernameField : fullNameField).focusField();
     }
 
     function leave() {
@@ -405,6 +405,7 @@ Item {
 
             InlineField {
                 id: fullNameField
+                visible: !Installer.nixos
                 width: fields.width
                 unit: page.u
                 label: T.tr("Full name")
@@ -425,7 +426,7 @@ Item {
                     id: usernameField
                     width: Math.round((fields.width - parent.spacing) / 2)
                     unit: page.u
-                    label: page.usernameOwn ? T.tr("Username") : T.tr("Username, from your name")
+                    label: Installer.nixos || page.usernameOwn ? T.tr("Username") : T.tr("Username, from your name")
                     placeholder: "ada"
                     mono: true
                     maximumLength: 32
