@@ -201,6 +201,15 @@ func TestTrayRegisteredSignalCarriesBusName(t *testing.T) {
 		t.Fatalf("disconnected app left items: %v", got)
 	}
 
+	// Simulate a late registration worker finishing after NameOwnerChanged
+	// was already consumed. The failed property read must remove it.
+	ts.addItem(want, "")
+	waitSignal("StatusNotifierItemRegistered", want)
+	waitSignal("StatusNotifierItemUnregistered", want)
+	if got := ts.serviceList(); len(got) != 0 {
+		t.Fatalf("late registration left a ghost: %v", got)
+	}
+
 	app = connect()
 	name := "org.example.TrayTest"
 	if _, err := app.RequestName(name, dbus.NameFlagAllowReplacement); err != nil {
@@ -215,4 +224,24 @@ func TestTrayRegisteredSignalCarriesBusName(t *testing.T) {
 		t.Fatal(err)
 	}
 	waitSignal("StatusNotifierItemUnregistered", want)
+}
+
+func TestTrayPublishesOnlyReadyRegistrations(t *testing.T) {
+	const key = ":1.27/StatusNotifierItem"
+	item := &trayItem{Service: key}
+	ts := &trayState{topic: newStateTopic(), items: map[string]*trayItem{key: item}, order: []string{key}}
+	ts.publish()
+	if !bytes.Equal(ts.topic.last, []byte(`{"items":[]}`)) {
+		t.Fatalf("incomplete item leaked into the frame: %s", ts.topic.last)
+	}
+	item.ready = true
+	item.Title = "Telegram"
+	ts.publish()
+	if !bytes.Contains(ts.topic.last, []byte("Telegram")) {
+		t.Fatalf("ready item missing from the frame: %s", ts.topic.last)
+	}
+	ts.removeRegistration(key, &trayItem{Service: key})
+	if ts.items[key] != item {
+		t.Fatal("a stale read removed the replacement item")
+	}
 }

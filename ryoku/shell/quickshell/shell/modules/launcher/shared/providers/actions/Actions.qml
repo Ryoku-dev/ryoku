@@ -34,6 +34,8 @@ Provider {
     function run(entry) {
         if (entry.surface)
             Qt.callLater(actions.openSurface, entry.surface);
+        else if (entry.ipc)
+            Bus.ipc(entry.ipc[0], entry.ipc[1], []);
         else if (entry.verb)
             Bus.run(entry.verb);
         else

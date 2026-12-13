@@ -100,6 +100,7 @@ type trayItem struct {
 	ItemIsMenu bool          `json:"itemIsMenu"`
 	Menu       *trayMenuItem `json:"menu,omitempty"`
 
+	ready     bool // first property read succeeded
 	busName   string
 	owner     string
 	alias     string
@@ -139,9 +140,10 @@ func (d *daemon) startTray() {
 
 	_ = conn.Export(t, dbus.ObjectPath(watcherPath), watcherIface)
 	_ = conn.Export(t, dbus.ObjectPath(watcherPath), propsIface)
-	reply, err := conn.RequestName(watcherName, dbus.NameFlagDoNotQueue)
-	t.isWatcher = err == nil && reply == dbus.RequestNameReplyPrimaryOwner
-
+	// Claiming the watcher name triggers clients to tear down and re-register.
+	// Queue owner changes before that first wave can arrive.
+	signals := make(chan *dbus.Signal, 128)
+	conn.Signal(signals)
 	_ = conn.AddMatchSignal(dbus.WithMatchInterface(itemIface))
 	_ = conn.AddMatchSignal(dbus.WithMatchInterface(menuIface))
 	_ = conn.AddMatchSignal(
@@ -149,10 +151,14 @@ func (d *daemon) startTray() {
 		dbus.WithMatchInterface("org.freedesktop.DBus"),
 		dbus.WithMatchMember("NameOwnerChanged"),
 	)
+	t.mu.Lock()
+	reply, err := conn.RequestName(watcherName, dbus.NameFlagDoNotQueue)
+	t.isWatcher = err == nil && reply == dbus.RequestNameReplyPrimaryOwner
+	t.mu.Unlock()
 	if !t.isWatcher {
 		_ = conn.AddMatchSignal(dbus.WithMatchInterface(watcherIface))
 	}
-	go t.watchSignals()
+	go t.watchSignals(signals)
 
 	if t.isWatcher {
 		t.mu.Lock()
@@ -347,8 +353,18 @@ func (t *trayState) removeItemByService(service string) {
 }
 
 func (t *trayState) removeKey(key string) {
+	t.removeRegistration(key, nil)
+}
+
+// A stale read or owner-loss signal must not delete a new registration
+// that has already reused the same service and path.
+func (t *trayState) removeRegistration(key string, expected *trayItem) {
 	t.mu.Lock()
 	it, ok := t.items[key]
+	if expected != nil && it != expected {
+		t.mu.Unlock()
+		return
+	}
 	if ok {
 		delete(t.items, key)
 		for i, k := range t.order {
@@ -373,15 +389,15 @@ func (t *trayState) removeKey(key string) {
 // ownerLost drops every item on a bus name that vanished.
 func (t *trayState) ownerLost(name string) {
 	t.mu.Lock()
-	var gone []string
-	for key, it := range t.items {
+	var gone []*trayItem
+	for _, it := range t.items {
 		if it.busName == name || it.owner == name || it.alias == name {
-			gone = append(gone, key)
+			gone = append(gone, it)
 		}
 	}
 	t.mu.Unlock()
-	for _, k := range gone {
-		t.removeKey(k)
+	for _, it := range gone {
+		t.removeRegistration(it.Service, it)
 	}
 }
 
@@ -390,6 +406,13 @@ func (t *trayState) ownerLost(name string) {
 func (t *trayState) refreshItem(it *trayItem) {
 	var props map[string]dbus.Variant
 	if err := t.conn.Object(it.busName, it.path).Call(propsIface+".GetAll", 0, itemIface).Store(&props); err != nil {
+		// The disconnect may already have been handled before addItem
+		// inserted this registration. A transient read error alone is not
+		// evidence that a still-running client should be dropped.
+		var alive bool
+		if t.conn.BusObject().Call("org.freedesktop.DBus.NameHasOwner", 0, it.owner).Store(&alive) == nil && !alive {
+			t.removeRegistration(it.Service, it)
+		}
 		return
 	}
 	icon := resolveTrayIcon(trayIconInput{
@@ -417,6 +440,7 @@ func (t *trayState) refreshItem(it *trayItem) {
 	}
 
 	t.mu.Lock()
+	it.ready = true
 	it.ID = varString(props["Id"])
 	it.Title = varString(props["Title"])
 	it.Status = varString(props["Status"])
@@ -465,9 +489,7 @@ func (t *trayState) scheduleMenu(it *trayItem) {
 
 // --- signals ---
 
-func (t *trayState) watchSignals() {
-	ch := make(chan *dbus.Signal, 128)
-	t.conn.Signal(ch)
+func (t *trayState) watchSignals(ch <-chan *dbus.Signal) {
 	for sig := range ch {
 		t.dispatchSignal(sig)
 	}
@@ -632,7 +654,7 @@ func (t *trayState) publish() {
 	t.mu.Lock()
 	items := make([]*trayItem, 0, len(t.order))
 	for _, k := range t.order {
-		if it := t.items[k]; it != nil {
+		if it := t.items[k]; it != nil && it.ready {
 			items = append(items, it)
 		}
 	}

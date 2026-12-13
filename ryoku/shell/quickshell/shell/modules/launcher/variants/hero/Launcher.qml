@@ -346,7 +346,10 @@ Item {
             syncDisplayedResults();
             return;
         }
-        resultPresentation.restart();
+        // Live window titles can change faster than the presentation delay.
+        // The query token cancels its own timer when the user types.
+        if (!resultPresentation.running)
+            resultPresentation.start();
     }
 
     function clearDisplayedResultsForInput() {

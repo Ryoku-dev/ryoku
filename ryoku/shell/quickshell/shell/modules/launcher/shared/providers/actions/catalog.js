@@ -12,7 +12,7 @@ var CATALOG = [
     { id: "open-clipboard",   name: "Clipboard History",  description: "Paste something you copied earlier", category: "System",     icon: "clipboard",   surface: "clipboard" },
     { id: "open-sysinfo",     name: "System Info",        description: "How the machine is doing, in Quick settings", category: "System",     icon: "info",        surface: "sidebar-left" },
     { id: "open-toolkit",     name: "Control Deck",       description: "Switches, sliders and power in Quick settings", category: "System",     icon: "grid",        surface: "sidebar-left" },
-    { id: "toggle-caffeine",  name: "Keep Awake",         description: "Keeps the screen awake until you turn it off", category: "System",     icon: "coffee",      exec: ["ryoku-cmd-caffeine"] },
+    { id: "toggle-caffeine",  name: "Keep Awake",         description: "Keeps the screen awake until you turn it off", category: "System",     icon: "coffee",      ipc: ["keep-awake", "toggle"] },
     { id: "toggle-game-mode", name: "Game Mode",          description: "Tunes the desktop for games until turned off", category: "System",     icon: "gamepad",     exec: ["ryoku-cmd-game-mode"], caps: "liveConfigEval" },
     { id: "mirror-displays",  name: "Mirror Displays",    description: "Shows the same picture on every display", category: "System",     icon: "monitor",     exec: ["ryoku-monitor", "toggle"], caps: "outputMirror" },
 
@@ -58,12 +58,15 @@ function validate(catalog) {
         if (!a.description) problems.push(a.id + " missing description");
         if (!cats[a.category]) problems.push(a.id + " has unknown category: " + a.category);
         var kinds = (a.surface !== undefined ? 1 : 0) + (a.verb !== undefined ? 1 : 0)
-            + (a.exec !== undefined ? 1 : 0);
-        if (kinds !== 1) problems.push(a.id + " needs exactly one of surface, verb or exec");
+            + (a.ipc !== undefined ? 1 : 0) + (a.exec !== undefined ? 1 : 0);
+        if (kinds !== 1) problems.push(a.id + " needs exactly one of surface, verb, ipc or exec");
         if (a.surface !== undefined && (typeof a.surface !== "string" || a.surface.length === 0))
             problems.push(a.id + " has empty surface");
         if (a.verb !== undefined && (typeof a.verb !== "string" || a.verb.length === 0))
             problems.push(a.id + " has empty verb");
+        if (a.ipc !== undefined && (!Array.isArray(a.ipc) || a.ipc.length !== 2
+                || a.ipc.some(function (v) { return typeof v !== "string" || !v; })))
+            problems.push(a.id + " needs an IPC target and method");
         if (a.exec !== undefined) {
             if (!Array.isArray(a.exec) || a.exec.length === 0) problems.push(a.id + " has empty exec");
             else if (a.exec[0] === "ryoku-shell") problems.push(a.id + " spawns ryoku-shell instead of a verb");
@@ -72,6 +75,6 @@ function validate(catalog) {
     return problems;
 }
 
-if (typeof module !== "undefined" && module.exports) {
+if (typeof module !== "undefined" && module && module.exports) {
     module.exports = { CATALOG, CATEGORIES, validate };
 }
