@@ -445,7 +445,7 @@ Item {
                 return pick.builtin[name] ? I18n.tr(pick.builtin[name]) : name;
             }
             function activate() {
-                presetMenu.open();
+                presetMenu.toggle();
             }
             kind: "quiet"
             small: true
@@ -471,6 +471,7 @@ Item {
                 parent: root.hub.overlayItem
                 anchorItem: pick
                 opener: pick
+                toggleItem: pick
 
                 // the popover focuses the first item, marked only when the keys opened it
                 Menu {

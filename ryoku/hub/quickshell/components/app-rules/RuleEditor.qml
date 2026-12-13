@@ -121,7 +121,7 @@ Column {
             small: true
             glyph: "apps"
             text: I18n.tr("Choose an app")
-            onClicked: appsPop.open()
+            onClicked: appsPop.toggle()
         }
         Plaque {
             id: windowsPlaque
@@ -129,7 +129,7 @@ Column {
             small: true
             glyph: "select_window"
             text: I18n.tr("Choose an open window")
-            onClicked: windowsPop.open()
+            onClicked: windowsPop.toggle()
         }
     }
 

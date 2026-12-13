@@ -1,4 +1,5 @@
 import QtQuick
+import QtQuick.Controls as C
 import QtTest
 import Lithic
 
@@ -37,7 +38,7 @@ Item {
             if (field.opened)
                 field.close();
             tryCompare(field, "opened", false);
-            wait(250);
+            tryVerify(() => !host.C.Overlay.overlay.visible, 2000);
             field.color = "#ce5e32";
             field.forceActiveFocus(Qt.TabFocusReason);
             host.undos = 0;
@@ -74,6 +75,17 @@ Item {
             verify(field.visualFocus, "a pick from the keys keeps the keyboard mark");
             keyClick(Qt.Key_Z, Qt.ControlModifier);
             compare(host.undos, 1, "Ctrl+Z after a pick reaches the app's undo");
+        }
+
+        function test_disclosureClosesWithoutChoosingAColour() {
+            mouseClick(field, field.width - 20, field.height / 2);
+            tryCompare(field, "opened", true);
+            mouseClick(field, field.width - 20, field.height / 2);
+            tryVerify(() => !host.C.Overlay.overlay.visible, 1500);
+            compare(field.opened, false);
+            compare(picked.count, 0);
+            compare(field.hex, "#ce5e32");
+            tryVerify(() => focused() === field);
         }
 
         function test_pointerPickThenUndoReachesTheHost() {

@@ -62,11 +62,12 @@ Item {
             tryCompare(picker, "opened", true);
             const pop = popup();
             const margin = LithicTokens.size.popoverAnchorGap;
-            verify(pop.y >= margin);
-            verify(pop.y + pop.height <= host.Window.window.height - margin,
-                   "bottom " + (pop.y + pop.height) + ", window " + host.Window.window.height);
-            verify(pop.y + pop.height <= picker.y - margin
-                   || pop.y >= picker.y + picker.height + margin);
+            const top = pop.contentItem.mapToItem(host, 0, 0).y;
+            verify(top >= margin);
+            verify(top + pop.height <= host.Window.window.height - margin,
+                   "bottom " + (top + pop.height) + ", window " + host.Window.window.height);
+            verify(top + pop.height <= picker.y - margin
+                   || top >= picker.y + picker.height + margin);
             compare(menu().focusedIndex, 350);
             const list = menu().contentItem.children.find(child => child.positionViewAtIndex !== undefined);
             verify(list.contentItem.children.length < 100, "only visible rows are instantiated");

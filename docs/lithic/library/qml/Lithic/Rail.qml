@@ -171,10 +171,8 @@ T.Control {
     }
 
     function toggleNewMenu() {
-        if (newPopover.opened)
-            newPopover.close()
-        else if (showNew)
-            newPopover.open()
+        if (showNew)
+            newPopover.toggle()
     }
 
     FontMetrics {
@@ -446,6 +444,7 @@ T.Control {
 
     Popover {
         id: newPopover
+        toggleItem: anchorItem
         parent: root.overlayParent ? root.overlayParent : root.parent
         anchorItem: root.compact ? compactNew : verticalNew
         opener: anchorItem

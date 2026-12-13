@@ -83,6 +83,10 @@ Item {
     Popover {
         id: shareForms
         parent: root.hub ? root.hub.overlayItem : root
+        anchorItem: sharePlaque
+        opener: sharePlaque
+        toggleItem: sharePlaque
+        onAboutToShow: shareFormMenu.focusedIndex = -1
         Menu {
             id: shareFormMenu
             focus: true
@@ -683,10 +687,7 @@ Item {
                             root.shareCard(false);
                             return;
                         }
-                        shareFormMenu.focusedIndex = -1;
-                        shareForms.anchorItem = sharePlaque;
-                        shareForms.opener = sharePlaque;
-                        shareForms.open();
+                        shareForms.toggle();
                     }
                 }
                 // a copy that failed says why on the bar itself, in the room left of the buttons;

@@ -108,10 +108,8 @@ T.Control {
     }
 
     function toggle() {
-        if (popover.opened)
-            close();
-        else
-            open();
+        if (enabled)
+            popover.toggle();
     }
 
     onHexChanged: {
@@ -210,6 +208,7 @@ T.Control {
 
     Popover {
         id: popover
+        toggleItem: disclosure
         parent: root.overlayParent ? root.overlayParent : root.parent
         anchorItem: hexField
         // a pick hands focus back to the field, not the disclosure, so the app's undo hears Ctrl+Z

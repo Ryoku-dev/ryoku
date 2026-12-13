@@ -52,10 +52,8 @@ T.Control {
     }
 
     function toggle() {
-        if (popover.opened)
-            close()
-        else
-            open()
+        if (enabled)
+            popover.toggle()
     }
 
     background: null
@@ -144,6 +142,7 @@ T.Control {
 
     Popover {
         id: popover
+        toggleItem: root
         parent: root.overlayParent ? root.overlayParent : root.parent
         anchorItem: field
         opener: root

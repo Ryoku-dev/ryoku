@@ -68,6 +68,10 @@ Column {
     }
 
     function openMenu(chip) {
+        if (menuPop.visible && menuPop.anchorItem === chip) {
+            menuPop.toggle();
+            return;
+        }
         var actions = [];
         var from = chip.laneId;
         var count = from === "" ? root.spare.length : (root.lanes.find(l => l.id === from) || { items: [] }).items.length;
@@ -92,7 +96,6 @@ Column {
         menuPop.actions = actions;
         menu.focusedIndex = -1;
         menuPop.anchorItem = chip;
-        menuPop.opener = chip;
         menuPop.open();
     }
 
@@ -313,6 +316,8 @@ Column {
     Popover {
         id: menuPop
         parent: root.overlayParent ? root.overlayParent : root
+        opener: anchorItem
+        toggleItem: anchorItem
         property string widgetId: ""
         property string fromLane: ""
         property int fromIndex: -1

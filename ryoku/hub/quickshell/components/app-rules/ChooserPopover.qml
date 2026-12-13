@@ -5,6 +5,7 @@ import Ryoku.Ui.Singletons
 // a searchable list of apps or windows under the plaque that opened it
 Popover {
     id: pop
+    toggleItem: opener
 
     // [{ label, id }]; id shows at the right in mono
     property var entries: []

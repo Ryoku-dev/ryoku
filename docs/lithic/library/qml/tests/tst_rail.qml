@@ -1,4 +1,5 @@
 import QtQuick
+import QtQuick.Controls as C
 import QtTest
 import Lithic
 
@@ -57,6 +58,22 @@ Item {
     TestCase {
         name: "RailFocus"
         when: windowShown
+
+        function test_newButtonClosesItsOwnMenu() {
+            frame.showNew = true;
+            try {
+                const button = host.named(host.railOf(frame), "New");
+                verify(button && button.visible);
+                mouseClick(button);
+                tryCompare(button, "menuOpen", true);
+                mouseClick(button);
+                tryVerify(() => !host.C.Overlay.overlay.visible, 1500);
+                compare(button.menuOpen, false);
+                tryVerify(() => button.activeFocus);
+            } finally {
+                frame.showNew = false;
+            }
+        }
 
         function test_tabShowsTheRingOnEveryDestination() {
             const seen = [];

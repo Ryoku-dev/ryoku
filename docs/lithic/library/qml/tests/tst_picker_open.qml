@@ -1,4 +1,5 @@
 import QtQuick
+import QtQuick.Controls as C
 import QtTest
 import Lithic
 
@@ -20,6 +21,22 @@ Item {
     Picker { id: marked; x: 300; y: 260; width: 200; options: ["Off", "On", "Auto"]; currentIndex: 0 }
     Picker { id: named; x: 20; y: 260; width: 220; label: "Scale"; options: ["100%", { label: "125%", glyph: "monitor" }, "150%"]; currentIndex: 0 }
 
+    // The Hub puts each picker in a row but parents its menu to the page.
+    Item {
+        x: 20
+        y: 340
+        width: 220
+        height: mode.height
+        Picker {
+            id: mode
+            width: parent.width
+            overlayParent: host
+            options: ["Quiet", "Balanced", "Performance"]
+            currentIndex: 0
+        }
+    }
+    SignalSpy { id: modeChoices; target: mode; signalName: "activated" }
+
     Dialog {
         id: dialog
         title: "Display"
@@ -36,8 +53,7 @@ Item {
 
         // a closing dialog or list still catches a press until its exit ends
         function init() {
-            tryVerify(() => !dialog.visible, 2000);
-            wait(250);
+            tryVerify(() => !dialog.visible && !host.C.Overlay.overlay.visible, 2000);
         }
 
         // the menu entry drawing text, wherever the overlay put it
@@ -105,6 +121,62 @@ Item {
             keyClick(Qt.Key_Return);
             tryCompare(byReturn, "opened", false);
             compare(byReturn.currentIndex, 1);
+        }
+
+        function test_pressingTheOpenPickerDismissesItsMenu() {
+            function openMenu() {
+                mouseClick(mode);
+                tryCompare(mode, "opened", true);
+                verify(entry("Quiet") !== null);
+            }
+            function expectClosed() {
+                // opened can fall on press and rise again on release. Wait for
+                // the actual list to disappear before accepting a dismissal.
+                tryVerify(() => entry("Quiet") === null, 1500, "menu stayed open after release");
+                compare(mode.opened, false);
+            }
+
+            const arrow = mode.width - LithicTokens.size.pickerInset - LithicTokens.size.pickerArrow / 2;
+            for (const [x, hold] of [[mode.width / 2, 60], [arrow, LithicTokens.motion.dropdownOut + 100]]) {
+                openMenu();
+                mousePress(mode, x, mode.height / 2, Qt.LeftButton);
+                wait(hold);
+                mouseRelease(mode, x, mode.height / 2, Qt.LeftButton);
+                expectClosed();
+                compare(modeChoices.count, 0);
+                compare(mode.currentIndex, 0);
+            }
+
+            openMenu();
+            mouseClick(entry("Balanced"));
+            expectClosed();
+            compare(modeChoices.count, 1);
+            compare(mode.currentIndex, 1);
+
+            openMenu();
+            mouseClick(host, host.width - 10, host.height - 10);
+            expectClosed();
+            openMenu();
+            keyClick(Qt.Key_Escape);
+            expectClosed();
+            compare(modeChoices.count, 1);
+            compare(mode.currentIndex, 1);
+        }
+
+        function test_switchingPickersKeepsFocusInTheSecondMenu() {
+            mouseClick(firstPlace);
+            tryCompare(firstPlace, "opened", true);
+            mouseClick(byUp);
+            tryVerify(() => entry("60 Hz") === null);
+            verify(!firstPlace.activeFocus, "the closing picker cannot reclaim the next key");
+            tryCompare(byUp, "opened", true);
+            compare(host.Window.window.activeFocusItem.text, "Off");
+            keyClick(Qt.Key_Down);
+            keyClick(Qt.Key_Return);
+            tryCompare(byUp, "opened", false);
+            compare(byUp.currentIndex, 1);
+            compare(firstPlace.currentIndex, 2);
+            tryVerify(() => byUp.activeFocus);
         }
 
         function test_altDownOpensAndUpDoesNot() {

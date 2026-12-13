@@ -50,7 +50,7 @@ Column {
             anchors.verticalCenter: parent.verticalCenter
             glyph: "info"
             accessibleName: I18n.tr("What keeping your card up to date means")
-            onClicked: explanation.opened ? explanation.close() : explanation.open()
+            onClicked: explanation.toggle()
         }
         Toggle {
             id: toggle
@@ -113,6 +113,7 @@ Column {
         parent: root.hub ? root.hub.overlayItem : root
         anchorItem: why
         opener: why
+        toggleItem: why
         menuFocus: false
         CutRect {
             implicitWidth: LithicTokens.size.menuWidthMax

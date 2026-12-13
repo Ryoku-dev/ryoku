@@ -8,6 +8,7 @@ T.Popup {
 
     property Item anchorItem: null
     property Item opener: null
+    property Item toggleItem: null
     property string previewState: ""
     property bool previewEmbedded: false
     property string placementSide: "vertical"
@@ -56,7 +57,24 @@ T.Popup {
     padding: 0
     modal: false
     focus: true
+    // Let the button handle a second tap. Otherwise the outside press closes
+    // this popup before the button gets its release and opens it again.
     closePolicy: T.Popup.CloseOnEscape | T.Popup.CloseOnPressOutside
+                 | (toggleItem ? T.Popup.CloseOnPressOutsideParent : 0)
+    Binding {
+        target: root
+        property: "parent"
+        when: !!root.toggleItem && !root.previewEmbedded
+        value: root.toggleItem
+    }
+
+    function toggle() {
+        if (visible && _toReveal === 1)
+            close()
+        else
+            open()
+    }
+
     implicitWidth: liveContent.implicitWidth
     implicitHeight: liveContent.implicitHeight
     property var _placement: null
@@ -185,6 +203,11 @@ T.Popup {
     // usually restored it already with an unmarked reason, so the reason is set as well
     onClosed: {
         if (!opener || !opener.enabled)
+            return
+        // A second control may already have taken focus during the exit.
+        const window = opener.Window.window
+        const active = window ? window.activeFocusItem : null
+        if (active && active !== window.contentItem && active !== toggleItem && !opener.activeFocus)
             return
         const reason = _markOpener ? Qt.TabFocusReason : Qt.OtherFocusReason
         opener.forceActiveFocus(reason)
