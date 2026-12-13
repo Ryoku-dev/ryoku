@@ -562,12 +562,14 @@ PanelWindow {
     // Input follows the open state, not the fade: a closing bar hands the
     // pointer back at once while the strip may still be fading out. A pinned
     // card left after close takes nothing.
-    readonly property bool takingInput: win.wanted && GameBarStore.open
+    // Leave the voice bridge alive while the user confirms inside Discord.
+    readonly property bool authorizing: DiscordVoice.status === "authorizing"
+    readonly property bool takingInput: win.wanted && GameBarStore.open && !win.authorizing
     // the loader keeps the surface through a fade and a recording it must restore
     readonly property bool holding: win.live || win.recordingCycle || win.suppressed
 
     screen: modelData
-    visible: win.live && !win.suppressed
+    visible: win.live && !win.suppressed && !win.authorizing
     color: "transparent"
     // A negative exclusive zone makes the surface span the whole output, over
     // the bar and the dock.

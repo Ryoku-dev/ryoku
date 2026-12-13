@@ -106,7 +106,8 @@ need a bot. Two clients are supported, through two different paths.
 ### Official Discord
 
 The bridge speaks Discord's local RPC. On the first connection the card asks
-you to **Authorize Discord**: confirm the request inside Discord, and Ryoku can
+you to **Authorize Discord**. The bar steps aside while you confirm the request
+inside Discord and returns when the request finishes. Ryoku can
 then read the channel, participants and speaking state and can set mute and
 deafen. The grant uses the public StreamKit voice RPC client with
 `rpc`, `rpc.voice.read` and `rpc.voice.write` only. The resulting token is kept
