@@ -36,7 +36,7 @@ Column {
             background:Rectangle {radius:8;color:entry.highlighted||entry.hovered?"#25ffffff":"transparent"}
             contentItem:Row {
                 spacing:9
-                Image {width:28;height:28;anchors.verticalCenter:parent.verticalCenter;source:Quickshell.iconPath(entry.modelData.icon,true);fillMode:Image.PreserveAspectFit}
+                Image {width:28;height:28;anchors.verticalCenter:parent.verticalCenter;source:Dock.iconFor(entry.modelData.id)||Quickshell.iconPath(entry.modelData.icon,true);fillMode:Image.PreserveAspectFit}
                 LabelText {width:Math.max(1,parent.width-70);height:parent.height;text:entry.modelData.name}
                 Symbol {width:22;height:parent.height;text:root.selected.includes(entry.modelData.id)?"check_box":"check_box_outline_blank";color:root.selected.includes(entry.modelData.id)?"#75baff":"#e5e5e5"}
             }

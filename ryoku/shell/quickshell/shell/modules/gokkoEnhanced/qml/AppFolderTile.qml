@@ -47,7 +47,7 @@ Item {
                     required property var modelData
                     width:Math.max(4,Math.floor((face.width*.80-mini.spacing*(mini.columns-1))/mini.columns))
                     height:width
-                    source:Quickshell.iconPath(modelData.icon,true)
+                    source:Dock.iconFor(modelData.id)||Quickshell.iconPath(modelData.icon,true)
                     sourceSize:Qt.size(96,96)
                     fillMode:Image.PreserveAspectFit
                     asynchronous:true
@@ -68,13 +68,19 @@ Item {
             WlrLayershell.keyboardFocus:WlrKeyboardFocus.Exclusive
             Shortcut {sequence:"Escape";onActivated:root.opened=false}
             MouseArea {anchors.fill:parent;onClicked:root.opened=false}
-            Rectangle {
+            Item {
                 id:folder
                 width:Math.min(parent.width-24,440,Math.max(234,Math.min(root.entries.length,5)*78+28))
                 height:Math.min(parent.height-24,390,Math.ceil(root.entries.length/Math.max(1,Math.floor((width-24)/78)))*78+66)
                 x:Math.max(12,Math.min(parent.width-width-12,root.edge==="left"?root.origin.x+root.width+9:root.edge==="right"?root.origin.x-width-9:root.origin.x+(root.width-width)/2))
                 y:Math.max(12,Math.min(parent.height-height-12,root.edge==="bottom"?root.origin.y-height-9:root.edge==="top"?root.origin.y+root.height+9:root.edge==="launcher"?(root.origin.y>height+12?root.origin.y-height-9:root.origin.y+root.height+9):root.origin.y+(root.height-height)/2))
-                radius:23;color:"#ed25282c";border.color:"#45ffffff"
+                GlassPanel {
+                    anchors.fill:parent
+                    output:root.output
+                    screenSize:Qt.size(folder.parent.width,folder.parent.height)
+                    origin:Qt.point(folder.x,folder.y)
+                    radius:23
+                }
                 MouseArea {anchors.fill:parent}
                 Column {
                     anchors.fill:parent;anchors.margins:12;spacing:10
@@ -98,7 +104,7 @@ Item {
                             background:Rectangle {radius:11;color:app.hovered?"#27ffffff":"transparent"}
                             contentItem:Column {
                                 spacing:5
-                                Image {anchors.horizontalCenter:parent.horizontalCenter;width:43;height:43;source:Quickshell.iconPath(app.modelData.icon,true);fillMode:Image.PreserveAspectFit;asynchronous:true}
+                                Image {anchors.horizontalCenter:parent.horizontalCenter;width:43;height:43;source:Dock.iconFor(app.modelData.id)||Quickshell.iconPath(app.modelData.icon,true);fillMode:Image.PreserveAspectFit;asynchronous:true}
                                 LabelText {width:parent.width;text:app.modelData.name;horizontalAlignment:Text.AlignHCenter;font.pixelSize:10}
                             }
                             onClicked:{root.opened=false;AppLaunch.run(modelData)}

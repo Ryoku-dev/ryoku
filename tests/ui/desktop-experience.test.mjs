@@ -380,3 +380,14 @@ test("independent app folders validate, persist and duplicate without shared app
     assert.ok(catalog.launchDesigns().some(d=>d.key==="App Folder"))
     assert.ok(catalog.designs.every(d=>Number.isFinite(d.span)))
 })
+
+test("dock folder members are hidden only from the current app strip",()=>{
+    const pins=["firefox","steam","kitty","valen"]
+    const canonical=id=>id.toLowerCase().replace(/\.desktop$/,"")
+    const items=[{key:"App Folder",options:{apps:["Firefox.desktop"]}},
+        {key:"App Folder",options:{folder:"Games"}}]
+    const layout={group:{steam:"Games"}}
+    assert.deepEqual(Array.from(catalog.visibleDockApps(pins,items,layout,canonical)),["kitty","valen"])
+    assert.deepEqual(Array.from(catalog.visibleDockApps(pins,[],layout,canonical)),pins)
+    assert.deepEqual(pins,["firefox","steam","kitty","valen"])
+})

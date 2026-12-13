@@ -31,6 +31,17 @@ function appFolderIds(options, layout) {
     const name=options?.folder||layout?.dockFolder
     return name?Object.keys(layout?.group||{}).filter(k=>layout.group[k]===name):[]
 }
+function visibleDockApps(apps, items, layout, canonicalize) {
+    const hidden = new Set()
+    for (const item of items) {
+        if (item.key !== "App Folder") continue
+        for (const id of appFolderIds(item.options, layout)) {
+            const canonical = canonicalize(id)
+            if (canonical) hidden.add(canonical)
+        }
+    }
+    return apps.filter(id => !hidden.has(canonicalize(id)))
+}
 function toggleFolderApp(ids,id) {
     if(typeof id!=="string"||!id||id.length>512)return ids.slice()
     return ids.includes(id)?ids.filter(k=>k!==id):ids.length<128?ids.concat(id):ids.slice()

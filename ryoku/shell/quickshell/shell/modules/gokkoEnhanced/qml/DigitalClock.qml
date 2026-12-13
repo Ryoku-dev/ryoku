@@ -14,24 +14,34 @@ Item {
     readonly property bool flip:variant===4
     readonly property bool showDate:variant!==3&&!options.noDate
     readonly property var digits:["111101101101111","010110010010111","111001111100111","111001111001111","101101111001001","111100111001111","111100111101111","111001001001001","111101111101111","111101111001111"]
-    readonly property real dot:Math.min(width/21,height/7.5)
+    readonly property real dot:Math.min(width/18,height/6.5)
     Item {
-        anchors.centerIn:parent;width:root.dot*19;height:root.dot*5
+        anchors.centerIn:parent
+        width:root.dot*15.75;height:root.dot*4.75
         visible:root.dots
         Repeater {
-            model:75
+            model:60
             delegate:Rectangle {
                 required property int index
                 readonly property int digit:Math.floor(index/15)
                 readonly property int bit:index%15
-                readonly property bool colon:digit===2
-                readonly property bool lit:colon?(bit===4||bit===10):root.digits[Number(root.time[digit])][bit]==="1"
-                x:root.dot*(digit*4+(bit%3)-(digit>2?2:0))
+                readonly property bool lit:root.digits[Number((root.hh+root.mm)[digit])][bit]==="1"
+                x:root.dot*(digit*4+(digit>=2?1:0)+bit%3)
                 y:root.dot*Math.floor(bit/3)
                 width:root.dot*.75;height:width
                 radius:root.variant===16?1:width/2
-                visible:!colon||lit
                 color:root.variant===16?lit?"#13c6d6":"#15323b":lit?root.ink:Qt.alpha(root.ink,.07)
+            }
+        }
+        Repeater {
+            model:[1,3]
+            delegate:Rectangle {
+                required property int modelData
+                anchors.horizontalCenter:parent.horizontalCenter
+                y:root.dot*modelData
+                width:root.dot*.75;height:width
+                radius:root.variant===16?1:width/2
+                color:root.variant===16?"#13c6d6":root.ink
             }
         }
     }

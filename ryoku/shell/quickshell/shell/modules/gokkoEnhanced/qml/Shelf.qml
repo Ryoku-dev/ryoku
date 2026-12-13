@@ -35,7 +35,11 @@ Item {
         void DesktopEntries.applications.values;
         return Dock.pinnedOrStarter();
     }
-    readonly property var apps: space.style.running===0 ? pins : Dock.resolve(pins, Dock.clients)
+    readonly property var apps: {
+        void Dock.iconRev
+        const candidates = space.style.running===0 ? pins : Dock.resolve(pins, Dock.clients)
+        return C.visibleDockApps(candidates, space.items, layout, id=>Dock.canonicalId(id))
+    }
     readonly property string edge: ["bottom", "left", "right", "top"][root.pref("edge")]
     readonly property bool horizontal: edge === "bottom" || edge === "top"
     readonly property bool far: edge === "bottom" || edge === "right"
@@ -45,7 +49,7 @@ Item {
     readonly property var modules: (configuredModules.includes("Launcher") ? configuredModules : ["Launchpad"].concat(configuredModules)).filter(k => k === "Launchpad" || !space.style.collapse || Media.playing || C.descriptor(instance(k).key).group!=="Music")
     readonly property var widgetModules: modules.filter(k => k !== "Apps" && k !== "Launcher" && k !== "Launchpad")
     function unitsFor(kind) {
-        if(kind==="Apps")return Math.max(1,apps.length);
+        if(kind==="Apps")return stageEditing ? Math.max(1,apps.length) : apps.length;
         const item = instance(kind)
         if (!item) return 1
         const design = C.descriptor(item.key)
@@ -370,7 +374,11 @@ Item {
                         onActiveChanged: if (!active) {
                             const p = slot.mapToItem(band, centroid.position.x, centroid.position.y);
                             const targetIndex = Math.floor(((root.horizontal ? p.x : p.y) - root.offset("Apps") - 8) / root.unit);
-                            Dock.movePinned(slot.index, targetIndex);
+                            const visiblePins = root.apps.filter(id=>root.pins.includes(id));
+                            const destination = visiblePins[Math.max(0,Math.min(visiblePins.length-1,targetIndex))];
+                            const from = root.pins.indexOf(slot.app);
+                            const to = root.pins.indexOf(destination);
+                            if(from>=0 && to>=0 && from!==to) Dock.movePinned(from,to);
                         }
                     }
                 }
