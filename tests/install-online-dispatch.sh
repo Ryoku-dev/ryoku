@@ -22,6 +22,7 @@ cat >"$work/bin/nix" <<'SH'
 #!/usr/bin/env bash
 [[ $1 == build && ${!#} =~ ^github:Ryoku-dev/Ryoku-on-NixOS/[0-9a-f]{40}#ryoku-install-backend$ ]] || exit 17
 [[ -z ${RYOKU_PASSWORD_HASH:-} ]] || exit 18
+[[ $NIX_CONFIG == *'http2 = false'* && $NIX_CONFIG == *'stalled-download-timeout = 25'* ]] || exit 20
 echo "$RYOKU_REPO"
 SH
 cat >"$work/bin/ryoku-install-backend" <<'SH'

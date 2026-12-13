@@ -18,6 +18,8 @@ case ${RYOKU_VARIANT:-}:${RYOKU_KERNEL:-} in
   void:linux | void:linux-cachyos)
     exec "$RYOKU_REPO/void/iso/backend/ryoku-install" ;;
   nixos:default | nixos:latest | nixos:zen)
-    exec "$RYOKU_REPO/installation/iso/online/nixos.sh" ;;
+    adapter=$RYOKU_REPO/installation/iso/online/nixos.sh
+    if [[ -n ${RYOKU_DRYRUN:-} ]]; then exec "$adapter"; fi
+    exec unshare --mount --propagation private -- "$adapter" ;;
   *) fail 'Unsupported system and kernel combination.' ;;
 esac

@@ -66,9 +66,12 @@ network connection during installation.
 
 **NixOS erases one entire disk.** Select a disk of at least 40 GiB and type
 its exact device path to confirm. The native installer supports one
-administrator and unencrypted Btrfs here. It needs at least 5 GiB of
-available memory for the live store. The other targets retain their own
-partitioning and account options.
+administrator and unencrypted Btrfs here. It needs at least 7 GiB of
+available memory, so plan on more than 8 GB installed. The live session
+validates the configuration in a temporary compressed RAM store before
+partitioning. It leaves any existing swap devices alone and releases the
+store when the installer exits.
+The other targets retain their own partitioning and account options.
 
 A testing build follows the testing package repositories and the NixOS
 `unstable-dev` track. A stable build follows the stable repositories and

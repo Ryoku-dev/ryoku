@@ -26,7 +26,8 @@ esac
 export RYOKU_INSTALL_TARGET_TRACK=github:Ryoku-dev/Ryoku-on-NixOS/$track
 export RYOKU_INSTALL_TARGET_SOURCE=$source_ref
 export NIX_REMOTE=local
-export NIX_CONFIG=$'experimental-features = nix-command flakes\nmax-jobs = 1\ncores = 2\nhttp-connections = 4'
+# The live Nix client can stall on multiplexed archive transfers.
+export NIX_CONFIG=$'experimental-features = nix-command flakes\nmax-jobs = 1\ncores = 2\nhttp-connections = 3\nhttp2 = false\nstalled-download-timeout = 25'
 unset RYOKU_INSTALL_TARGET_ROOT
 hash=${RYOKU_PASSWORD_HASH:-}
 unset RYOKU_PASSWORD_HASH
@@ -51,9 +52,12 @@ if [[ -n ${RYOKU_DRYRUN:-} ]]; then
 else
   [[ -n $hash ]] || fail 'The administrator needs a password.'
   sequence=$(disk_sequence) || fail 'Cannot identify the selected disk. Choose it again.'
-  # Nix unpacks its sources and installer tools on the RAM-backed live root.
   available=$(awk '/^MemAvailable:/ {print $2}' /proc/meminfo)
-  ((available >= 5 * 1024 * 1024)) || fail 'NixOS needs 5 GiB of available memory. Boot without copying the ISO to RAM.'
+  # The store peaked at 5 GiB compressed, with 2 GiB kept back for the rest.
+  ((available >= 7 * 1024 * 1024)) || fail 'NixOS needs 7 GiB of available memory. Boot without copying the ISO to RAM.'
+  # shellcheck source=installation/iso/online/nix-store.sh
+  source "$RYOKU_REPO/installation/iso/online/nix-store.sh"
+  nix_store_open "$available"
 fi
 
 echo 'Preparing the Ryoku NixOS installer from its pinned source.'
