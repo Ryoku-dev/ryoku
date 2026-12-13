@@ -28,8 +28,53 @@ K.Sheet {
         }
     }
 
-    readonly property var groups: {
+    // The groups are built away from the history binding. Clear all dismisses
+    // every tracked notification in one loop, and each dismissal re-evaluates
+    // Notifs.history, so a live binding re-creates every row once per message:
+    // at 100 notifications that is 10,000 delegates in one burst, and the panel
+    // stops responding for seconds. A zero-interval timer restarted on each
+    // change collapses a burst into one rebuild, keeping the work linear.
+    //
+    // The heading is a copy of appName and appIcon. A sender can replace a
+    // notification in place, which writes those fields and does not change
+    // Notifs.history, so the same timer is restarted from those two signals.
+    property var groups: []
+    property var groupWatches: []
+
+    function unwatchGroups() {
+        const watches = root.groupWatches;
+        for (let index = 0; index < watches.length; ++index) {
+            const watch = watches[index];
+            try {
+                const notification = watch.notification;
+                if (notification.appNameChanged)
+                    notification.appNameChanged.disconnect(watch.kick);
+                if (notification.appIconChanged)
+                    notification.appIconChanged.disconnect(watch.kick);
+            } catch (error) {
+                // Closed between rebuilds: the object and its signals are gone.
+            }
+        }
+        root.groupWatches = [];
+    }
+
+    function watchGroup(notification, watches) {
+        const nameSignal = notification.appNameChanged;
+        const iconSignal = notification.appIconChanged;
+        if (!nameSignal && !iconSignal)
+            return;
+        function kick() { groupRebuild.restart(); }
+        if (nameSignal)
+            nameSignal.connect(kick);
+        if (iconSignal)
+            iconSignal.connect(kick);
+        watches.push({ notification: notification, kick: kick });
+    }
+
+    function rebuildGroups() {
+        root.unwatchGroups();
         const result = [];
+        const watches = [];
         const byName = ({});
         const history = Notifs.history || [];
         for (let index = 0; index < history.length; ++index) {
@@ -48,9 +93,28 @@ K.Sheet {
                 result.push(group);
             }
             group.notifications.push(notification);
+            root.watchGroup(notification, watches);
         }
-        return result;
+        root.groupWatches = watches;
+        root.groups = result;
     }
+
+    Timer {
+        id: groupRebuild
+        interval: 0
+        onTriggered: root.rebuildGroups()
+    }
+
+    Connections {
+        target: Notifs
+
+        function onHistoryChanged() { groupRebuild.restart() }
+    }
+
+    Component.onCompleted: root.rebuildGroups()
+    // The watches sit on the notification objects, which outlive this card.
+    // Drop them when the card goes, or a later rename calls a destroyed timer.
+    Component.onDestruction: root.unwatchGroups()
 
     pageWidth: 420
     title: "Notifications"
