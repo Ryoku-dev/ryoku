@@ -1,6 +1,7 @@
 # Changelog: ryoku/shell/
 
 ## Unreleased
+- The wallpaper ripple follows the expanding wave shown in the preview.
 - **Ryogami adds five Studio and nine Sand transitions.** Preview the actual
   effect, choose a Ryoku reveal by name or animate only the primary display.
   The filter bar can appear on hover, and search can open with the picker.
