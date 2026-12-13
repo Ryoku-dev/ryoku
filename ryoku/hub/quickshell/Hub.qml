@@ -35,8 +35,11 @@ FocusScope {
     property string pageId: ""
     // About is the one page that shows the package counts and the rest of the full read-out
     onPageIdChanged: {
-        if (hub.pageId === "about")
+        if (hub.pageId === "about") {
             SysInfo.load();
+            if (Version.rawVersion)
+                Version.refresh();
+        }
     }
     // "home": no page is open; "category": one is
     property string listMode: "home"

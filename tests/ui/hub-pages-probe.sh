@@ -41,6 +41,21 @@ run_probe() {
 
 run_probe hub-pages-probe HUB-PAGES-PROBE-PASS
 
+cat >"$work/bin/ryoku" <<'EOF'
+#!/bin/bash
+case "$*" in
+  version)
+    if [[ -f "$XDG_RUNTIME_DIR/first-read" ]]; then
+      echo v2.0.0
+    else
+      touch "$XDG_RUNTIME_DIR/first-read"
+      echo v1.1.1
+    fi ;;
+  'version --branch') echo 'unstable-dev · abc1234' ;;
+esac
+EOF
+LANG=C.UTF-8 run_probe version-probe VERSION-PROBE-PASS
+
 cat >"$work/bin/ryoku-hub" <<'EOF'
 #!/bin/bash
 case "$*" in
@@ -59,4 +74,4 @@ case "$*" in
 esac
 EOF
 run_probe window-manager-flow-probe WM-FLOW-PASS
-echo "hub-pages-probe: every Settings page loads and window manager installs require confirmation"
+echo "hub-pages-probe: Settings pages load, version labels match the build and window manager installs require confirmation"

@@ -5,23 +5,17 @@ import Quickshell
 import Quickshell.Io
 import Ryoku.Ui.Singletons
 
-// One source for the shipped Ryoku edition strings every surface shows. The CLI
-// already knows how to resolve the version from a checkout and from an installed
-// package, so QML asks it once and parses the prerelease tag.
+// Packaged testing builds carry their number in the tag. A checkout has
+// only the release version, so its branch and commit identify the build.
 Singleton {
     id: root
 
     property string rawVersion: ""
+    property string _branch: ""
 
-    readonly property string editionIndex: {
-        const parsed = root.parseVersion(root.rawVersion);
-        return parsed.index;
-    }
-
-    readonly property string editionNumber: {
-        const parsed = root.parseVersion(root.rawVersion);
-        return parsed.number;
-    }
+    readonly property var _edition: root.parseVersion(root.rawVersion, root._branch)
+    readonly property string editionIndex: root._edition.index
+    readonly property string editionNumber: root._edition.number
 
     readonly property string editionSummary: {
         return root.editionNumber.length > 0
@@ -29,8 +23,14 @@ Singleton {
             : root.editionIndex;
     }
 
-    function parseVersion(text) {
+    function parseVersion(text, branch) {
         const clean = (text || "").trim();
+        const build = /\.dev\.(\d+)\+g[0-9a-f]{7,40}$/.exec(clean);
+        if (build)
+            return { index: I18n.tr("UNSTABLE"), number: build[1] };
+        const source = /^unstable-dev(?: · ([0-9a-f]{7,40}))?$/.exec(branch || "");
+        if (source)
+            return { index: I18n.tr("UNSTABLE"), number: source[1] || "" };
         const dash = clean.indexOf("-");
         if (dash < 0)
             return { index: I18n.tr("STABLE"), number: "" };
@@ -59,12 +59,14 @@ Singleton {
 
     Process {
         id: versionProc
-        command: ["sh", "-c", "exec ryoku version 2>/dev/null"]
+        command: ["sh", "-c", "ryoku version 2>/dev/null && exec ryoku version --branch 2>/dev/null"]
         stdout: StdioCollector {
             onStreamFinished: {
-                const text = this.text.trim();
-                if (text.length > 0)
-                    root.rawVersion = text;
+                const lines = this.text.trim().split("\n");
+                if (lines[0]) {
+                    root._branch = lines[1] || "";
+                    root.rawVersion = lines[0];
+                }
             }
         }
         onExited: {

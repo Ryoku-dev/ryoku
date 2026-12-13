@@ -63,7 +63,7 @@ Item {
         return named !== "" ? named : Stand.standName(stand.words, stand.host.stockTagline);
     }
     readonly property string partLine: stand.own
-        ? "第" + Stand.part(Updates.currentVersion) + "部  PART " + Stand.part(Updates.currentVersion) + " · " + String(stand.host.release).toUpperCase()
+        ? "第" + Stand.part(Version.rawVersion) + "部  PART " + Stand.part(Version.rawVersion) + " · " + String(stand.host.release).toUpperCase()
         : I18n.tr("Traded card").toUpperCase()
 
     // ---------------------------------------------------------------- the clock

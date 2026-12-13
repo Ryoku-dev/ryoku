@@ -57,7 +57,10 @@ Item {
     readonly property var literal: ["version", "kernel"]
     readonly property string channel: {
         var idx = Version.editionIndex;
-        return idx.length > 0 ? idx.charAt(0) + idx.slice(1).toLowerCase() + (Version.editionNumber.length > 0 ? " " + Version.editionNumber : "") : "";
+        var detail = Version.editionNumber;
+        if (Version.rawVersion.includes(".dev."))
+            detail = "";
+        return idx.length > 0 ? idx.charAt(0) + idx.slice(1).toLowerCase() + (detail ? " " + detail : "") : "";
     }
 
     readonly property var schema: ({
