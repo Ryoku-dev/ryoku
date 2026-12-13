@@ -510,14 +510,14 @@ jobs:
           set -euo pipefail
           df -h "$RUNNER_TEMP"
           free -h
-          sudo apt-get install -y --no-install-recommends qemu-system-x86 qemu-utils ovmf python3-pexpect acl
+          sudo apt-get install -y --no-install-recommends qemu-system-x86 qemu-utils ovmf python3-pexpect
           [[ -c /dev/kvm ]] || { echo "::error::The installation test requires KVM"; exit 1; }
-          sudo setfacl -m "u:$(id -un):rw" /dev/kvm
           mode=(--offline)
           if [[ $RYOKU_VARIANT == universal ]]; then
             mode=(--online-target plain-linux-cachyos)
           fi
-          /usr/bin/python3 installation/tests/install-vm.py --iso "$ISO" --work "$RUNNER_TEMP/ryoku-vm" "${mode[@]}" --boot-installed
+          # The runner can recreate /dev/kvm between live and installed boots.
+          sudo -u "$(id -un)" -g kvm -- /usr/bin/python3 installation/tests/install-vm.py --iso "$ISO" --work "$RUNNER_TEMP/ryoku-vm" "${mode[@]}" --boot-installed
 
       - name: Notify Discord of the ISO build
         # runs on success and failure; never fails the build itself.
