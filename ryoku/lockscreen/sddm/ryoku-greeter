@@ -35,8 +35,8 @@ export XCURSOR_SIZE="${XCURSOR_SIZE:-24}"
 # Pick the card that can actually show the greeter before weston applies its
 # boot-VGA heuristic. Auxiliary KMS devices such as appletbdrm can have a
 # connected output without a render node, while a mux can leave one GPU's panel
-# connector disconnected. Prefer a render-capable card that owns the live
-# internal panel, then any live render card. KMS-only cards remain a last resort
+# connector disconnected. Prefer a render card owning the selected display,
+# then the open panel or a docked external. KMS-only cards remain a last resort
 # for simple virtual machines.
 drm_root="${RYOKU_GREETER_DRM_ROOT:-/sys/class/drm}"
 
@@ -73,23 +73,40 @@ card_connected_names() {
   done
 }
 
+# Rank the same live connector set for both card selection and kiosk placement.
+# A closed lid makes its panel a fallback even if it was the saved primary.
+connector_rank() {
+  local name=$1 internal=0
+  case "$name" in eDP-*|LVDS-*|DSI-*) internal=1 ;; esac
+  if (( internal && lid_closed )); then
+    rank=4
+  elif [[ "$name" == "$requested_primary" ]]; then
+    rank=0
+  elif [[ "$name" == "$session_primary" ]]; then
+    rank=1
+  elif (( internal )); then
+    rank=2
+  else
+    rank=3
+  fi
+}
+
 select_drm_card() {
-  local card card_name number class boot
+  local card card_name number class boot names name rank
   for card in "$drm_root"/card[0-9]*; do
     [ -d "$card" ] || continue
     card_name=${card##*/}
     [[ "$card_name" =~ ^card([0-9]+)$ ]] || continue
-    card_has_connected "$card_name" 0 || continue
     number=${BASH_REMATCH[1]}
-    if card_has_render "$card"; then
-      if card_has_connected "$card_name" 1; then
-        class=1
-      else
-        class=2
-      fi
-    else
-      class=3
-    fi
+    names="$(card_connected_names "$card_name")"
+    [ -n "$names" ] || continue
+    class=5
+    for name in $names; do
+      connector_rank "$name"
+      (( rank < class )) && class=$rank
+    done
+    # KMS-only auxiliary displays (for example a Touch Bar) come last.
+    card_has_render "$card" || class=$((class + 5))
     boot=1
     [ "$(cat "$card/device/boot_vga" 2>/dev/null)" = 1 ] && boot=0
     printf '%s %s %s %s\n' "$class" "$boot" "$number" "$card_name"
@@ -100,6 +117,14 @@ select_drm_card() {
 # greeter is coming up (a driver binding after the firmware framebuffer, a mux
 # settling), so a retry must not inherit the first attempt's pick.
 pick_weston_args() {
+  lid_closed=0
+  if grep -qiw closed "${RYOKU_GREETER_LID_ROOT:-/proc/acpi/button/lid}"/*/state 2>/dev/null; then
+    lid_closed=1
+  fi
+  session_primary=""
+  if [ -r "$greeter_primary_file" ]; then
+    session_primary="$(tr -d '[:space:]' < "$greeter_primary_file")"
+  fi
   selected_card="$(select_drm_card)"
   weston_args=()
   if [ -n "$selected_card" ]; then
@@ -207,31 +232,24 @@ greeter_primary_file="${RYOKU_GREETER_PRIMARY_FILE:-/var/lib/ryoku/greeter-prima
 # read a per-user desktop.json, so without this hand-off the keypad is forced
 # on for everyone and the LED state carries into the session's lock screen.
 greeter_numlock_file="${RYOKU_GREETER_NUMLOCK_FILE:-/var/lib/ryoku/greeter-numlock}"
-greeter_primary="${RYOKU_GREETER_PRIMARY:-$(conf_val PRIMARY)}"
+requested_primary="${RYOKU_GREETER_PRIMARY:-$(conf_val PRIMARY)}"
 greeter_appid="${RYOKU_GREETER_APPID:-$(conf_val APPID)}"
 greeter_appid="${greeter_appid:-sddm-greeter-qt6}"
 
-# Resolve which connector the login form is pinned to. An explicit PRIMARY (env
-# or operator file) wins when it is actually connected; then the connector the
-# session's Displays apply recorded as main; then an internal laptop panel
-# (eDP/LVDS/DSI) as the sensible default. With none of them, print nothing:
-# weston keeps its own choice and only the mode tuning applies, exactly as
-# before. Every candidate is validated against the connected set, so a stale
-# hand-off (a docked external that is gone) degrades to the old behaviour
-# instead of a blank login.
 choose_primary() {
-  local want="$1" names handoff
-  names="$(printf '%s\n' "$modes" | awk 'NF { print $1 }')"
-  if [ -n "$want" ] && printf '%s\n' "$names" | grep -qxF "$want"; then
-    printf '%s' "$want"; return
-  fi
-  if [ -r "$greeter_primary_file" ]; then
-    handoff="$(tr -d '[:space:]' < "$greeter_primary_file")"
-    if [ -n "$handoff" ] && printf '%s\n' "$names" | grep -qxF "$handoff"; then
-      printf '%s' "$handoff"; return
+  local best=5 winner="" name rank
+  while read -r name _; do
+    [ -n "$name" ] || continue
+    connector_rank "$name"
+    if (( rank < best )); then
+      best=$rank
+      winner=$name
     fi
+  done <<< "$modes"
+  # An ordinary desktop with no primary still follows weston's own choice.
+  if (( best != 3 || lid_closed )); then
+    printf '%s' "$winner"
   fi
-  printf '%s\n' "$names" | grep -m1 -E '^(eDP|LVDS|DSI)' || true
 }
 
 # The kiosk shell draws no pointer of its own for a cursor-shape client, and
@@ -387,7 +405,7 @@ gen_ini() {
 if [ "${RYOKU_GREETER_DRYRUN:-0}" = 1 ]; then
   pick_weston_args
   modes="$(probe_modes)"
-  greeter_primary="$(choose_primary "$greeter_primary")"
+  greeter_primary="$(choose_primary)"
   gen_ini
   exit 0
 fi
@@ -431,7 +449,7 @@ compose_and_start() {
     return
   fi
   # Pin the login form to the resolved output now that the full connected set is in.
-  greeter_primary="$(choose_primary "$greeter_primary")"
+  greeter_primary="$(choose_primary)"
   if ! ini="$(mktemp --tmpdir ryoku-greeter.XXXXXX.ini 2>/dev/null)"; then
     weston_plain "$@"
     return

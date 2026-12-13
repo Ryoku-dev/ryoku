@@ -26,6 +26,11 @@ set -u
 
 interval=${RYOKU_GREETER_GUARD_INTERVAL:-5}
 grace=${RYOKU_GREETER_GUARD_GRACE:-20}
+# After a restart, keep the short interval for this long even while a helper
+# is still up. It is separate from the missing-greeter grace: that grace is
+# how long the screen must stay missing before another restart, and a slow
+# start must not retire the fast poll before the guard is watching.
+restart_window=${RYOKU_GREETER_GUARD_RESTART_WINDOW:-$grace}
 fallback=${RYOKU_GREETER_GUARD_FALLBACK:-60}
 limit=${RYOKU_GREETER_GUARD_LIMIT:-3}
 state=${RYOKU_GREETER_GUARD_STATE:-/run/ryoku/greeter-guard}
@@ -102,7 +107,7 @@ next_wait() {
       ''|*[!0-9]*) ;;
       *)
         printf -v now '%(%s)T' -1
-        if (( now - restarted < grace )); then
+        if (( now - restarted < restart_window )); then
           printf '%s\n' "$interval"
           return
         fi

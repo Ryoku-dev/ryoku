@@ -48,6 +48,31 @@ TestCase {
         return password
     }
 
+    function test_suspend_parks_fingerprint_without_disturbing_password() {
+        const shim = createTemporaryObject(shimComponent, this)
+        verify(shim !== null)
+        const password = waitingPassword(shim)
+        const fingerprint = PamRegistry.find("ryoku-lock")
+        verify(fingerprint !== null)
+        fingerprint.active = true
+        shim.applySleep(true)
+        verify(shim.fpAsleep)
+        verify(!fingerprint.active)
+        verify(password.active)
+        shim.noteFpFailure()
+        compare(shim.fpFastFails, 0)
+        shim.applySleep(false)
+        verify(shim.fpAsleep)
+        tryCompare(shim, "fpAsleep", false, 3000)
+        shim.fpArmTs = Date.now()
+        shim.noteFpFailure()
+        compare(shim.fpFastFails, 0)
+        shim.fpWakeTs = Date.now() - shim.fpWakeGraceMs - 1
+        shim.noteFpFailure()
+        compare(shim.fpFastFails, 1)
+        verify(password.active)
+    }
+
     function test_default_off_preserves_empty_submission() {
         const shim = createTemporaryObject(shimComponent, this)
         verify(shim !== null)

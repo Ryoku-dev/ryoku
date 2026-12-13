@@ -19,6 +19,10 @@ printf 'Connectors:\nid\tencoder\tstatus\t\tname\t\tsize (mm)\tmodes\tencoders\n
 printf '31\t30\tconnected\t%s\t300x190\t\t1\t30\n' "$RYOKU_TEST_CONNECTOR"
 printf '  modes:\n\tindex name refresh (Hz) hdisp hss hse htot vdisp vss vse vtot\n'
 printf '\t  #0 1920x1080 60.00 1920 2000 2020 2080 1080 1100 1120 1160 0 flags: ; type: preferred\n'
+if [[ -n ${RYOKU_TEST_SECONDARY:-} ]]; then
+  printf '32 31 connected %s 500x320 1 31\n' "$RYOKU_TEST_SECONDARY"
+  printf '  #0 1920x1080 60.00\n'
+fi
 STUB
 
 cat >"$bin/weston" <<'STUB'
@@ -28,6 +32,7 @@ for arg in "$@"; do
   case "$arg" in
     --config=*)
       [ -s "${arg#--config=}" ] || exit 20
+      cp -- "${arg#--config=}" "$RYOKU_TEST_WESTON_LOG.ini"
       arg='--config=<generated>'
       ;;
   esac
@@ -44,7 +49,7 @@ STUB
 chmod +x "$bin/modetest" "$bin/weston" "$bin/logger"
 
 reset_fixture() {
-  rm -rf "$tmp/drm" "$tmp/run"
+  rm -rf "$tmp/drm" "$tmp/run" "$tmp/lid" "$tmp/primary"
   mkdir -p "$tmp/drm" "$tmp/run"
 }
 
@@ -82,7 +87,8 @@ run_case() {
   local weston_expected driver
   RYOKU_GREETER_DRM_ROOT="$tmp/drm" \
     RYOKU_GREETER_CONF="$tmp/missing-greeter.conf" \
-    RYOKU_GREETER_PRIMARY_FILE="$tmp/missing-primary" \
+    RYOKU_GREETER_PRIMARY_FILE="$tmp/primary" \
+    RYOKU_GREETER_LID_ROOT="$tmp/lid" \
     RYOKU_GREETER_NUMLOCK_FILE="$tmp/missing-numlock" \
     RYOKU_GREETER_SETTLE=0 \
     RYOKU_GREETER_DEADLINE=0 \
@@ -113,6 +119,25 @@ add_connector 1 HDMI-A-1 disconnected
 add_card 2 renderD129 0 0x1002
 add_connector 2 eDP-1 connected
 run_case 'hybrid AMD panel' card2 eDP-1
+
+# Issue #1025: an explicit monitor can live on the other render card.
+add_connector 1 HDMI-A-1 connected
+run_case 'hybrid default to open panel' card2 eDP-1
+printf '%s\n' HDMI-A-1 >"$tmp/primary"
+run_case 'hybrid saved external' card1 HDMI-A-1
+RYOKU_GREETER_PRIMARY=eDP-1 run_case 'operator overrides saved external' card2 eDP-1
+mkdir -p "$tmp/lid/LID0"
+printf 'state: closed\n' >"$tmp/lid/LID0/state"
+printf 'eDP-1\n' >"$tmp/primary"
+run_case 'closed lid overrides saved panel' card1 HDMI-A-1
+add_connector 1 HDMI-A-1 disconnected
+run_case 'closed lid with no alternative' card2 eDP-1
+
+# With both connectors on the same GPU, card choice alone is insufficient.
+add_connector 2 DP-1 connected
+RYOKU_TEST_SECONDARY=DP-1 run_case 'closed lid with two outputs on one GPU' card2 eDP-1
+primary=$(awk -F= '/^name=/ {output=$2} /^app-ids=/ {print output}' "$tmp/run/weston.ini")
+[[ $primary == DP-1 ]] || fail "wanted the form on DP-1, got '$primary'"
 
 # T2 Mac: the USB Touch Bar has a connected KMS output but no render node. The
 # disconnected Intel panel must not beat the AMD card that currently owns eDP.

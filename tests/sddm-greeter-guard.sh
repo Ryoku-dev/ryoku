@@ -159,6 +159,9 @@ monitor_pid=
 
 # --- after a restart, keep the short cadence long enough to catch a new
 # greeter that disappears before login1 can publish a session signal.
+# The fast-poll window is not the missing-greeter grace. A one-second grace
+# can already have elapsed before a slow runner reaches the first wait, and
+# the guard would then sleep for the long fallback.
 clean; reset_proc; add_proc 600 sddm; add_proc 745 sddm-helper
 mkdir -p "$tmp/state"
 printf '%s\n' "$(date +%s)" >"$tmp/state/restarted-at"
@@ -168,6 +171,7 @@ RYOKU_GREETER_GUARD_PROC="$tmp/proc" \
   RYOKU_GREETER_GUARD_HOST="$bin/ryoku-host" \
   RYOKU_GREETER_GUARD_DBUS_MONITOR="$bin/dbus-monitor" \
   RYOKU_GREETER_GUARD_GRACE=1 \
+  RYOKU_GREETER_GUARD_RESTART_WINDOW=15 \
   RYOKU_GREETER_GUARD_INTERVAL=0.05 \
   RYOKU_GREETER_GUARD_FALLBACK=30 \
   RYOKU_TEST_DBUS_EVENTS="$tmp/dbus-events" \
