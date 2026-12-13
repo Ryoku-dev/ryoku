@@ -42,6 +42,10 @@ niri serve, so the same lock runs on both.
   says so in the system log (`ryoku-greeter-guard` tag). This is the recovery
   for a greeter client that dies after connecting, which nothing inside SDDM
   can recover from.
+- `sddm/ryoku-fprintd-sleep.service`: stops fprintd before suspend on systemd
+  editions (`fprintd-sleep` in `system/services/manifest.tsv`). The old daemon
+  keeps a dead handle to a reader that reset during resume, so every scan after
+  wake failed until it idle-exited; the next scan now starts a fresh fprintd.
 - `README.md`, `CHANGELOG.md` This file and the change log.
 
 ## Two pieces, one theme

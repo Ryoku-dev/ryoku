@@ -1,6 +1,7 @@
 # Changelog: lockscreen/
 
 ## Unreleased
+- Fingerprint scans recover after waking from sleep. The greeter respects the preferred monitor across graphics cards and closed laptop lids (#1106, #1025).
 
 ### Fixed
 - **Optional FaceLock unlock stays enabled when Ryoku regenerates the lock screen.**
