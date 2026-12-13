@@ -104,8 +104,8 @@ priv_write() {
     printf '%s\n' "$value" 2>/dev/null >"$path" && return
     cfg_rollback
     if [[ $path == "$ASPM_FILE" ]]; then
+      log "this computer's firmware keeps PCIe power saving under its own control, so Linux cannot change it"
       aspm_refused
-      exit "$ASPM_REFUSED"
     fi
     log "cannot write $value to $path"
     exit 1
@@ -122,7 +122,7 @@ priv_write() {
   local rc=0
   pkexec "$PRIVILEGED_HELPER" "${ORIG_ARGV[@]}" || rc=$?
   (( rc == 0 )) || cfg_rollback
-  (( rc != ASPM_REFUSED )) || aspm_lock
+  (( rc != ASPM_REFUSED )) || aspm_refused
   exit "$rc"
 }
 
@@ -321,12 +321,23 @@ cmd_charge_limit() {
 
 # ── PCIe ASPM policy ──────────────────────────────────────────────────────────
 
-aspm_supported() { [[ -r $ASPM_FILE ]] && ! aspm_locked; }
+aspm_supported() { [[ -r $ASPM_FILE ]] && ! aspm_locked && ! aspm_sysfs_disabled; }
 
-# Firmware that keeps ASPM to itself (FADT or _OSC) makes the kernel refuse every
-# policy write with EPERM, root included, while the file still reads. Only a
-# write can tell, so a refusal is remembered for this kernel, command line and
-# BIOS; a pcie_aspm=force boot or a firmware update offers the setting again.
+# Linux can leave the policy readable while hiding every PCI link control.
+# A kernel that exposes no link groups at all gives us no such signal.
+aspm_sysfs_disabled() {
+  local has_link=0 d f
+  for d in "$SYSFS_ROOT"/bus/pci/devices/*/link; do
+    [[ -d $d ]] || continue
+    has_link=1
+    for f in "$d"/*_aspm "$d"/*_pcipm "$d"/clkpm; do
+      [[ -e $f ]] && return 1
+    done
+  done
+  (( has_link ))
+}
+
+# If a write still fails, remember it for this kernel, command line and BIOS.
 aspm_firmware_id() {
   printf '%s|%s|%s\n' "$(uname -r)" "$(cat /proc/cmdline 2>/dev/null || true)" \
     "$(cat "$SYSFS_ROOT/class/dmi/id/bios_version" 2>/dev/null || true)"
@@ -336,8 +347,13 @@ aspm_lock() {
   mkdir -p "$(dirname "$ASPM_LOCK")" && aspm_firmware_id >"$ASPM_LOCK"
 }
 aspm_refused() {
-  log "this computer's firmware keeps PCIe power saving under its own control, so Linux cannot change it"
-  escalated || aspm_lock
+  # Only the caller owns the lock. Replaying settings at login can skip a
+  # firmware-held policy, but an interactive change must report the refusal.
+  if ! escalated; then
+    aspm_lock
+    [[ ${ORIG_ARGV[0]} == apply ]] && exit 0
+  fi
+  exit "$ASPM_REFUSED"
 }
 
 # the file lists every policy and wraps the active one in [brackets]:

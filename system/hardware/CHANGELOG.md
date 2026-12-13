@@ -57,6 +57,9 @@
   headless one exits at once.
 
 ### Fixed
+- `power/ryoku-power` hides PCIe power saving when the kernel exposes PCI
+  link groups without controls. A firmware refusal during login no longer
+  fails the rest of the power setup (#1013, #1032).
 - `power/ryoku-power`: **PCIe power saving no longer fails over and over on
   firmware that keeps it (#1013).** When the firmware does not hand ASPM to
   Linux, the kernel refuses every policy change, even from root, yet the policy
