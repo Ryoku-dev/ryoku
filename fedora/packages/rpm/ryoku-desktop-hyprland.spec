@@ -22,6 +22,7 @@ Recommends:     hyprgrass = %{epoch}:%{version}
 Recommends:     imgborders = %{epoch}:%{version}
 Requires:       hyprland-preview-share-picker = %{epoch}:%{version}-%{release}
 Requires:       hyprpolkitagent
+Requires:       hyprland-qt-support >= 0.1.0-15
 Requires:       xdg-desktop-portal-hyprland
 Requires:       hyprsunset
 Provides:       ryoku-desktop-compositor

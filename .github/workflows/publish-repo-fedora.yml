@@ -465,13 +465,13 @@ jobs:
               exit 1
             }
           fi
-          mapfile -t quickshell_repos < <(
-            dnf5 repoquery --installed --qf '%{from_repo}' quickshell
-          )
-          [[ " ${quickshell_repos[*]} " == *" ryoku "* ]] || {
-            echo "::error::quickshell was not installed from the ryoku repository: ${quickshell_repos[*]:-missing}"
-            exit 1
-          }
+          for package in quickshell hyprland-qt-support; do
+            repo=$(dnf5 repoquery --installed --qf '%{from_repo}' "$package")
+            [[ $repo == ryoku ]] || {
+              echo "::error::$package came from ${repo:-no repository}, expected ryoku"
+              exit 1
+            }
+          done
 
           installed=$(awk -F= '$1 == "RELEASE" { print substr($0, index($0, "=") + 1); exit }' /etc/ryoku-release)
           [[ $installed == "$EXPECTED_RELEASE" ]] || {
