@@ -51,6 +51,7 @@ for finer detail.
   user is no longer in a mango session.
 
 ### Fixed
+- Fedora installs skip moby-engine when Docker CE or its CLI is already installed (#1101, #1102).
 - The Game Bar's Audio card grows to show every playing app (up to most of the
   screen height) and can be resized by its bottom-right grip.
 - The wallpaper-following pointer now recolours on niri within a few seconds
