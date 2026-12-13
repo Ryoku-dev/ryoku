@@ -245,7 +245,8 @@ grep -qF "RYOKU_CACHYOS_LAYER must be 0 or 1" <<<"$out" \
 # comes from the installer component manifest, and a successful layer makes
 # linux-cachyos the default while retaining stock linux as the flat fallback.
 mkdir -p "$tmp/offline-repo"
-: >"$tmp/offline-repo/offline.db"
+echo index >"$tmp/offline-repo/offline.db"
+echo archive >"$tmp/offline-repo/example.pkg.tar.zst"
 out="$(RYOKU_DRYRUN=1 RYOKU_REPO="$root" RYOKU_DISK=/dev/vda \
   RYOKU_PASSWORD_HASH='$6$fake$hash' RYOKU_DISK_STRATEGY=whole \
   RYOKU_CACHYOS_LAYER=1 RYOKU_ONLINE=0 RYOKU_OFFLINE_REPO="$tmp/offline-repo" \

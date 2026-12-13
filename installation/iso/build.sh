@@ -16,6 +16,7 @@
 #   RYOKU_ISO_WORK    mkarchiso work   (./work)
 #   RYOKU_ISO_STAGE   staging tree     (./staging)
 #   RYOKU_ISO_REPRO   1 = pin packages to the commit-dated Arch archive (off)
+#   RYOKU_ISO_REPO_URL  package source (testing on unstable-dev, stable otherwise)
 #   RYOKU_ISO_WORKTREE 1 = bake the working tree (uncommitted and untracked,
 #                     non-ignored files) instead of HEAD, for a local test ISO
 #
@@ -69,6 +70,22 @@ log() { printf '\033[1;35m::\033[0m %s\n' "$*"; }
 die() { printf 'build.sh: error: %s\n' "$*" >&2; exit 1; }
 case $VARIANT in plain | cachyos) ;; *) die "RYOKU_VARIANT must be plain or cachyos, got: $VARIANT" ;; esac
 
+# A frozen build fixes what is on the USB. Installed machines keep following
+# its moving channel, including when they first connect after an offline install.
+if [[ -z ${RYOKU_ISO_REPO_URL:-} ]]; then
+  if [[ $(git -C "$REPO_ROOT" branch --show-current) == unstable-dev ]]; then
+    RYOKU_ISO_REPO_URL=https://repo.ryoku.dev/stable/channels/testing/x86_64
+  else
+    RYOKU_ISO_REPO_URL=https://repo.ryoku.dev/stable/x86_64
+  fi
+fi
+case $RYOKU_ISO_REPO_URL in
+  */channels/testing/*) PAYLOAD_CHANNEL=testing ;;
+  *) PAYLOAD_CHANNEL=stable ;;
+esac
+PAYLOAD_MODE=offline
+[[ ${RYOKU_OFFLINE_SKIP:-0} != 1 ]] || PAYLOAD_MODE=online
+
 # bake the repo from tracked files only (git archive at HEAD), so gitignored
 # dev cruft (editor / AI-tooling configs, build dirs, ISOs) never ships.
 # RYOKU_ISO_WORKTREE=1 archives a tree of the working copy instead, written
@@ -119,8 +136,7 @@ stage_ryoku_repo() {
     compgen -G "$dst/ryoku-cursors-*.pkg.tar.zst" >/dev/null \
       || die "local [ryoku] repo $src has no ryoku-cursors package; rebuild it (release/repo/build-repo.sh) or repoint RYOKU_ISO_LOCAL_REPO"
   else
-    local base=${RYOKU_ISO_REPO_URL:-https://repo.ryoku.dev/stable/$arch}
-    base=${base%/}
+    local base=${RYOKU_ISO_REPO_URL%/}
     log "Fetching [ryoku] db + ryoku-cursors from $base"
     curl -fsSL --retry 2 --max-time 30 -o "$dst/ryoku.db" "$base/ryoku.db" \
       || die "cannot reach the [ryoku] repo at $base -- publish the repo first, or set RYOKU_ISO_LOCAL_REPO to a build-repo.sh out/ tree"
@@ -224,6 +240,8 @@ commit=$PAYLOAD_COMMIT
 date=$PAYLOAD_DATE
 version=$PAYLOAD_VERSION
 name=$PAYLOAD_NAME
+channel=$PAYLOAD_CHANNEL
+mode=$PAYLOAD_MODE
 EOF
 
 # variant marker: the installer (ryoku-install) reads this to decide whether to
@@ -263,7 +281,7 @@ RYOKU_BLOBS_BUILD="$STAGE_DIR/blobs-build" \
 #     CachyOS + the desktop set) with NO network (installation/backend/lib/
 #     offline.sh). the download is cached under offline-cache/ (gitignored) and
 #     reused across builds; RYOKU_OFFLINE_SKIP=1 builds a networked ISO instead.
-if [[ ${RYOKU_OFFLINE_SKIP:-0} != 1 ]]; then
+if [[ $PAYLOAD_MODE == offline ]]; then
   log "Baking offline package closure ($VARIANT) -> /usr/share/ryoku/offline/repo"
   # the same [ryoku] source the live ISO's own stanza uses (RYOKU_ISO_REPO_URL,
   # a frozen releases/<tag>/ directory for a release ISO), so the offline
@@ -271,7 +289,7 @@ if [[ ${RYOKU_OFFLINE_SKIP:-0} != 1 ]]; then
   RYOKU_OFFLINE_CACHE=${RYOKU_OFFLINE_CACHE:-$PROFILE_DIR/offline-cache-$VARIANT} \
   RYOKU_VARIANT="$VARIANT" \
     "$PROFILE_DIR/offline-repo.sh" "$REPO_ROOT" "$AIROOTFS/usr/share/ryoku/offline/repo" \
-      "${RYOKU_ISO_REPO_URL:-https://repo.ryoku.dev/stable/x86_64}"
+      "$RYOKU_ISO_REPO_URL"
 else
   log "RYOKU_OFFLINE_SKIP=1: skipping the offline repo bake (networked ISO)"
 fi

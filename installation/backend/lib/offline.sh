@@ -14,12 +14,30 @@
 : "${RYOKU_OFFLINE_REPO:=}"
 RYOKU_OFFLINE_REPO_NAME=offline
 
-# ryoku_offline_active: true when this is an offline install backed by a baked
-# repo (the db glob proves the repo is real, not just an empty dir).
+# Pacman opens offline.db itself. A .sig or .tar.zst without the symlink
+# cannot substitute for it.
 ryoku_offline_active() {
   [[ ${RYOKU_ONLINE:-1} != 1 ]] || return 1
   [[ -n $RYOKU_OFFLINE_REPO && -d $RYOKU_OFFLINE_REPO ]] || return 1
-  compgen -G "$RYOKU_OFFLINE_REPO/$RYOKU_OFFLINE_REPO_NAME.db*" >/dev/null 2>&1
+  local index=$RYOKU_OFFLINE_REPO/$RYOKU_OFFLINE_REPO_NAME.db
+  [[ -f $index && -s $index ]]
+}
+
+# Check the compressed sizes recorded by repo-add without reading gigabytes
+# of packages. The live filesystem check covers same-size corruption.
+ryoku_offline_sizes() {
+  bsdtar -xOf "$RYOKU_OFFLINE_REPO/$RYOKU_OFFLINE_REPO_NAME.db" '*/desc' |
+    awk '
+      NR == FNR { sizes[$1]=$2; next }
+      /^%FILENAME%$/ { getline file; entries++ }
+      /^%CSIZE%$/ {
+        getline size
+        if (!file || !size || sizes[file] != size) exit 1
+        checked++
+        file=""
+      }
+      END { if (!checked || checked != entries) exit 1 }
+    ' <(find "$RYOKU_OFFLINE_REPO" -maxdepth 1 -type f -printf '%f %s\n') -
 }
 
 # ryoku_offline_verify: an offline install must have a repo it can actually
@@ -30,14 +48,22 @@ ryoku_offline_active() {
 # touched, and say which half is missing.
 ryoku_offline_verify() {
   [[ ${RYOKU_ONLINE:-1} != 1 ]] || return 0
-  ryoku_offline_active && return 0
   if [[ -z $RYOKU_OFFLINE_REPO ]]; then
     die "this is an offline install (RYOKU_ONLINE=0) but RYOKU_OFFLINE_REPO is unset, so there is nothing to install from. Boot an ISO that bakes the offline repo, or connect to a network and install online."
   fi
   if [[ ! -d $RYOKU_OFFLINE_REPO ]]; then
     die 'offline install: the baked package repo is missing at %s. This image is incomplete; connect to a network to install online, or re-download the ISO.' "$RYOKU_OFFLINE_REPO"
   fi
-  die 'offline install: %s has no %s.db, so pacman cannot resolve anything from it (a bake that stopped before repo-add). This image is incomplete; connect to a network to install online, or re-download the ISO.' "$RYOKU_OFFLINE_REPO" "$RYOKU_OFFLINE_REPO_NAME"
+  ryoku_offline_active ||
+    die 'offline install: %s has no %s.db or it is empty. This image is incomplete. Check the USB or download the ISO again.' "$RYOKU_OFFLINE_REPO" "$RYOKU_OFFLINE_REPO_NAME"
+  local file
+  for file in "$RYOKU_OFFLINE_REPO"/*.pkg.tar.{zst,xz}; do
+    [[ -f $file && -s $file ]] || continue
+    [[ -n ${RYOKU_DRYRUN:-} ]] || ryoku_offline_sizes ||
+      die 'The offline package index is unreadable or a package is missing or truncated. Check the USB before installing.'
+    return 0
+  done
+  die 'The offline repository contains no usable package archives. Check the USB before installing.'
 }
 
 # ryoku_offline_prepare: write the pacstrap-time pacman.conf pointing [offline]

@@ -444,6 +444,8 @@ trap 'rm -rf "$fixture"' EXIT
 	export RYOKU_VOID_ISO_KEYRING_DIR="$SRCPKGS/ryoku-keyring/files"
 	export RYOKU_VOID_ISO_KEYS_OUT="$fixture/iso-keys"
 	export RYOKU_VOID_ISO_RYOKU_REPO=https://example.invalid/ryoku
+	export FIXTURE_VERSION
+	FIXTURE_VERSION=$(<"$ROOT/VERSION")
 	export PATH="$fixture/iso-bin:$PATH"
 	mkdir -p "$fixture/iso-bin"
 	cat > "$fixture/iso-bin/xbps-install" <<'STUB'
@@ -455,7 +457,10 @@ key=$2/var/db/xbps/keys/0f:fa:c3:8e:fd:cd:c9:52:88:f0:34:ca:df:6c:c6:fa.plist
 if [[ ${TAMPER:-} && $2 == */root-nvidia ]]; then
 	printf 'changed\n' > "$key"
 fi
-touch "$4/linux6.12-headers-1.0_1.x86_64.xbps"
+for name in ryoku-desktop ryoku-blobs; do
+	printf package > "$4/$name-$FIXTURE_VERSION.r123.gabc1234_1.x86_64.xbps"
+done
+printf headers > "$4/linux6.12-headers-1.0_1.x86_64.xbps"
 STUB
 	cat > "$fixture/iso-bin/xbps-rindex" <<'STUB'
 #!/usr/bin/env bash
@@ -463,7 +468,12 @@ STUB
 STUB
 	chmod +x "$fixture/iso-bin"/xbps-*
 	offline=(bash "$ROOT/void/iso/offline-repo.sh" "$ROOT" "$fixture/iso")
+	if FIXTURE_VERSION=0.0.0 "${offline[@]}" >"$fixture/stale" 2>&1; then
+		fail "accepted an incompatible Void desktop"
+	fi
+	grep -q 'expected one ryoku-desktop archive' "$fixture/stale" || fail "wrong Void version error"
 	"${offline[@]}" > /dev/null
+	grep -q 'ryoku-blobs-' "$fixture/iso/package-sizes" || fail "missing live plugin in package sizes"
 	[[ ! -e $fixture/iso-keys/0f:fa:c3:8e:fd:cd:c9:52:88:f0:34:ca:df:6c:c6:fa.plist ]] || fail "added Universal to the live keyring"
 	sed -n '/<data>/,/<\/data>/{s/<[^>]*>//g;p;}' "$fixture"/iso/keys/universal/*.plist |
 		tr -d '[:space:]' | base64 -d | cmp -s - "$PACKAGES/repo/universal.pub" || fail "ISO signer mismatch"

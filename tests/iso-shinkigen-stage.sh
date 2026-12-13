@@ -39,14 +39,14 @@ for variant in plain cachyos; do
     fail "$variant: UEFI sort keys are not 01-04"
   grep -q "^default 01-ryoku-linux.conf$" "$p/efiboot/loader/loader.conf" || fail "$variant: UEFI default moved"
   grep -q "^linux .*/$kernel\$" "$e/04-ryoku-text.conf" || fail "$variant: UEFI text entry boots the wrong kernel"
-  [[ $(grep -l 'ryoku.installer=text' "$e"/*.conf | xargs -n1 basename | sort | tr '\n' ' ') == \
-    "02-ryoku-nomodeset.conf 04-ryoku-text.conf " ]] || fail "$variant: UEFI text flag on the wrong entries"
-
-  # BIOS and GRUB loopback: the same two entries carry the flag.
-  [[ $(grep -c 'ryoku.installer=text' "$p/syslinux/archiso_sys-linux.cfg") == 2 ]] ||
-    fail "$variant: syslinux text flag count"
+  grep -q ' ryoku.installer=text$' "$e/04-ryoku-text.conf" || fail "$variant: UEFI text entry"
+  grep -q ' nomodeset ryoku.installer=console$' "$e/02-ryoku-nomodeset.conf" || fail "$variant: UEFI safe graphics"
+  for menu in "$p/syslinux/archiso_sys-linux.cfg" "$p/grub/loopback.cfg"; do
+    [[ $(grep -c ' ryoku.installer=' "$menu") == 2 ]] || fail "$variant: unexpected installer flags in $menu"
+    grep -q ' ryoku.installer=text$' "$menu" || fail "$variant: no text option in $menu"
+    grep -q ' nomodeset ryoku.installer=console$' "$menu" || fail "$variant: no console option in $menu"
+  done
   grep -q '^DEFAULT ryoku$' "$p/syslinux/archiso_sys.cfg" || fail "$variant: syslinux default moved"
-  [[ $(grep -c 'ryoku.installer=text' "$p/grub/loopback.cfg") == 2 ]] || fail "$variant: GRUB text flag count"
   grep -q '^default=ryoku$' "$p/grub/loopback.cfg" || fail "$variant: GRUB default moved"
   if [[ $variant == cachyos ]]; then
     grep -rq 'Ryoku installer (text) (CachyOS)' "$p/efiboot" "$p/syslinux" "$p/grub" ||

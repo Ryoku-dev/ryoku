@@ -53,7 +53,7 @@ def qemu_command(work, iso=None, bios=False):
         *accel,
         "-m", "4096", "-smp", "4",
         "-drive", f"file={os.path.join(work, 'target.qcow2')},if=virtio,format=qcow2",
-        "-netdev", "user,id=n0", "-device", "virtio-net-pci,netdev=n0",
+        "-nic", "none",
         "-nographic",
     ]
     if iso:

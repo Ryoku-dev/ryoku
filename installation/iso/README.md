@@ -30,8 +30,9 @@ running: then the GUI relaunches to follow it. The reason for `cage` + `foot`
 instead of the bare kernel console is color: the kernel VT has 16 colors and no
 Nerd Font glyphs, so the TUI would fall back to plain ASCII. `foot` gives it a
 truecolor terminal with the JetBrains Mono Nerd Font, which is what the TUI is
-designed for. If it crashes, its session relaunches it so the console never
-drops to a bare prompt mid-install. A clean quit from either installer returns
+designed for. If the graphical terminal fails to start, the same TUI runs
+on the console. The safe graphics entry goes straight to the console
+with `ryoku.installer=console`. A clean quit from either installer returns
 you to a root shell.
 
 The serial console (ttyS0) and any other VT stay a plain root shell, so headless
@@ -69,7 +70,9 @@ CI builds both variants from the same tree: `build-iso.yml` (plain) and
 `build-iso-cachyos.yml` (cachyos) each call the reusable
 `build-iso-reusable.yml`. Separate workflows keep independent run counters, so
 the tracking id is per variant (plain `r164`, cachyos `r1`), and each publishes
-its own `latest*.json` pointer to R2.
+its own `latest*.json` pointer to R2 on release. Builds on `unstable-dev`
+use testing packages and only upload workflow artifacts. The installed
+target follows the package channel stamped into the image, even offline.
 
 ## What is baked in
 

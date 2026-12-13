@@ -100,12 +100,10 @@ fi
 [[ $(grep -c '^NoExtract = ' "$pacman_conf") == "$(grep -c '^NoExtract = ' "$here/noextract.conf")" ]] ||
   die "could not add the NoExtract lines to $pacman_conf"
 
-# 4. boot menu. The default entry boots the Shinkigen GUI; "Ryoku installer
-#    (text)" and the safe-graphics entry put ryoku.installer=text on the kernel
-#    cmdline, which shinkigen-session turns into the text installer. Every entry
-#    is derived from the staged default, so an edition's kernel rewrite (CachyOS)
-#    carries over.
+# 4. Keep the graphical TUI on the text entry. Safe graphics must work
+#    even if a firmware framebuffer reports an unusable KMS connector.
 flag=ryoku.installer=text
+console=ryoku.installer=console
 
 # 4a. UEFI (systemd-boot). Order by sort-key: GUI, text, safe graphics, copy to RAM.
 entries=$profile/efiboot/loader/entries
@@ -121,7 +119,7 @@ if [[ ! -f $entries/04-ryoku-text.conf ]]; then
     "$entries/01-ryoku-linux.conf" >"$entries/04-ryoku-text.conf"
   sed -i -e '/^title /s/Ryoku Linux installer/Ryoku installer (text)/' \
     -e 's/^sort-key .*/sort-key 03/' \
-    -e "/^options /s/\$/ $flag/" \
+    -e "/^options /s/\$/ $console/" \
     "$entries/02-ryoku-nomodeset.conf"
   sed -i 's/^sort-key .*/sort-key 04/' "$entries/03-ryoku-copytoram.conf"
 fi
@@ -129,9 +127,9 @@ for f in 04-ryoku-text.conf 02-ryoku-nomodeset.conf; do
   grep -q '^title  *Ryoku installer (text)' "$entries/$f" || die "UEFI entry $f is not titled as the text installer"
 done
 grep -q "^options .* $flag\$" "$entries/04-ryoku-text.conf" || die "UEFI text entry has no $flag"
-grep -q "^options .* nomodeset $flag\$" "$entries/02-ryoku-nomodeset.conf" ||
-  die "UEFI safe-graphics entry has no $flag"
-! grep -q "$flag" "$entries/01-ryoku-linux.conf" "$entries/03-ryoku-copytoram.conf" ||
+grep -q "^options .* nomodeset $console\$" "$entries/02-ryoku-nomodeset.conf" ||
+  die "UEFI safe-graphics entry has no $console"
+! grep -q "ryoku.installer=" "$entries/01-ryoku-linux.conf" "$entries/03-ryoku-copytoram.conf" ||
   die "a GUI boot entry carries $flag"
 diff <(grep -E '^(linux|initrd) ' "$entries/01-ryoku-linux.conf") \
   <(grep -E '^(linux|initrd) ' "$entries/04-ryoku-text.conf") >/dev/null ||
@@ -143,7 +141,7 @@ sys=$profile/syslinux/archiso_sys-linux.cfg
 [[ -f $sys ]] || die "syslinux menu not found: $sys"
 if ! grep -q '^LABEL ryoku-text$' "$sys"; then
   tmp=$(mktemp "${sys}.tmp.XXXXXX")
-  awk -v flag="$flag" '
+  awk -v flag="$flag" -v console="$console" '
     BEGIN { RS = ""; ORS = "\n\n" }
     $1 == "LABEL" && $2 == "ryoku" {
       print
@@ -158,16 +156,15 @@ if ! grep -q '^LABEL ryoku-text$' "$sys"; then
     $1 == "LABEL" && $2 == "ryoku-nomodeset" {
       sub(/TEXT HELP\n.*\nENDTEXT/, "TEXT HELP\nThe text installer with kernel mode-setting disabled (safe graphics).\nUse this if the screen goes black or garbled at boot.\nENDTEXT")
       sub(/MENU LABEL Ryoku Linux installer/, "MENU LABEL Ryoku installer (text)")
-      sub(/APPEND [^\n]*/, "& " flag)
+      sub(/APPEND [^\n]*/, "& " console)
     }
     { print }' "$sys" >"$tmp"
   chmod --reference="$sys" "$tmp"
   mv "$tmp" "$sys"
 fi
 [[ $(grep -c '^LABEL ryoku-text$' "$sys") == 1 ]] || die "syslinux text entry missing in $sys"
-[[ $(grep -c "^APPEND .* $flag\$" "$sys") == 2 ]] || die "syslinux: expected $flag on two entries in $sys"
-[[ $(awk -v flag=" $flag" '/^LABEL /{l=$2} /^APPEND / && index($0, flag){print l}' "$sys" | sort | tr '\n' ' ') == "ryoku-nomodeset ryoku-text " ]] ||
-  die "syslinux: $flag is on the wrong entries in $sys"
+[[ $(grep -c "^APPEND .* $flag\$" "$sys") == 1 ]] || die "syslinux: expected one $flag in $sys"
+grep -q "^APPEND .* nomodeset $console\$" "$sys" || die "syslinux: missing console entry"
 [[ $(grep -c '^MENU LABEL Ryoku installer (text)' "$sys") == 2 ]] || die "syslinux: text entries are not titled in $sys"
 
 # 4c. GRUB loopback (Ventoy GRUB2 mode, Super Grub Disk), same shape.
@@ -175,7 +172,7 @@ loop=$profile/grub/loopback.cfg
 [[ -f $loop ]] || die "GRUB loopback config not found: $loop"
 if ! grep -qF -- "--id 'ryoku-text'" "$loop"; then
   tmp=$(mktemp "${loop}.tmp.XXXXXX")
-  awk -v flag="$flag" '
+  awk -v flag="$flag" -v console="$console" '
     BEGIN { RS = ""; ORS = "\n\n" }
     /^menuentry / && /--id .ryoku. \{/ {
       print
@@ -188,14 +185,15 @@ if ! grep -qF -- "--id 'ryoku-text'" "$loop"; then
     }
     /^menuentry / && /--id .ryoku-nomodeset. \{/ {
       sub(/^menuentry "Ryoku Linux installer/, "menuentry \"Ryoku installer (text)")
-      sub(/\n *linux [^\n]*/, "& " flag)
+      sub(/\n *linux [^\n]*/, "& " console)
     }
     { print }' "$loop" >"$tmp"
   chmod --reference="$loop" "$tmp"
   mv "$tmp" "$loop"
 fi
 grep -qF -- "--id 'ryoku-text'" "$loop" || die "GRUB text entry missing in $loop"
-[[ $(grep -c "^ *linux .* $flag\$" "$loop") == 2 ]] || die "GRUB: expected $flag on two entries in $loop"
+[[ $(grep -c "^ *linux .* $flag\$" "$loop") == 1 ]] || die "GRUB: expected one $flag in $loop"
+grep -q "^ *linux .* nomodeset $console\$" "$loop" || die "GRUB: missing console entry"
 [[ $(grep -c '^menuentry "Ryoku installer (text)' "$loop") == 2 ]] || die "GRUB: text entries are not titled in $loop"
 
 # 5. airootfs overlay: /usr/local/bin/shinkigen-session and root's .zlogin (tty1

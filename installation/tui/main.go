@@ -972,6 +972,7 @@ type model struct {
 	diskDev                                      string // chosen target disk
 	diskTotal                                    int    // its size in GiB (layout math)
 	diskBytes                                    int64  // its exact size in bytes (dual-unit display)
+	source                                       installSource
 	netOnline                                    bool
 	cpuV3                                        bool
 	netStage                                     int    // 0 pick SSID · 1 Wi-Fi password (offline only)
@@ -1107,7 +1108,7 @@ func newModel() model {
 	m.picks["login-shell"] = installerplan.FreshDefault(installerplan.LoginShell)
 	m.picks["file-manager"] = installerplan.FreshDefault(installerplan.FileManager)
 	m.picks["gaming"] = "0"
-	m.netOnline = probeNetworkOnline()
+	m.refreshNetwork()
 	if variant == "plain" {
 		m.cpuV3 = probeX8664V3()
 	}
@@ -1215,11 +1216,11 @@ func (m *model) loadStep() {
 	case kAdministrator, kRootAccount, kOtherPeople:
 		m.loadAccountsStep(s.key)
 	case kNet:
-		m.netOnline = probeNetworkOnline()
+		m.refreshNetwork()
 		m.netStage, m.input = 0, ""
 		// No Wi-Fi scan on a bundled image: it needs no network, netBody says so,
 		// and scanning here only makes the step wait on the radio.
-		if !m.netOnline && !m.hasOfflineRepo() {
+		if !m.netOnline && m.source.repo == "" && m.source.problem == "" {
 			m.pick = newPicker(ssids(), true)
 			m.pick.height = 5
 		}
@@ -1246,7 +1247,7 @@ func (m *model) loadStep() {
 			}
 		}
 		if s.key == "review" {
-			m.netOnline = probeNetworkOnline() // re-probe: Review needs it only on a non-offline image
+			m.refreshNetwork()
 		}
 	}
 }
@@ -1510,14 +1511,17 @@ func (m model) onKey(k string) (tea.Model, tea.Cmd) {
 			m.advance()
 		}
 	case kNet:
+		if m.source.problem != "" {
+			break
+		}
 		// An offline image is as ready as a connected one, so it takes the same
 		// path. netBody already renders the "no network needed, enter to continue"
 		// card for it; gating this on netOnline alone meant enter did nothing and
 		// the user was stuck at a Wi-Fi picker the card never mentioned.
-		if m.netOnline || m.hasOfflineRepo() {
+		if m.netOnline || m.source.repo != "" {
 			if k == "enter" {
 				m.picks["network"] = "online"
-				if m.hasOfflineRepo() {
+				if m.source.repo != "" {
 					m.picks["network"] = "offline"
 				}
 				m.advance()
@@ -1544,7 +1548,7 @@ func (m model) onKey(k string) (tea.Model, tea.Cmd) {
 				m.editInput(k, &m.input)
 			}
 		} else if k == "r" && !m.pick.searching {
-			m.netOnline = probeNetworkOnline()
+			m.refreshNetwork()
 			if !m.netOnline {
 				m.pick = newPicker(ssids(), true)
 				m.pick.height = 5
@@ -2432,10 +2436,13 @@ func (m model) reviewBlockReason() string {
 	if m.secureBootBlocked() {
 		return i18n.T("Secure Boot is enabled -- disable Secure Boot in firmware setup (Limine is unsigned), then reboot the installer.")
 	}
+	if m.source.problem != "" {
+		return m.source.problem
+	}
 	if !m.netOnline && len(installerChoicesForVariant(m.variant).SelectedDownloads(m.componentSelections())) > 0 {
 		return i18n.T("Selected optional downloads need an internet connection. Connect or deselect them.")
 	}
-	if !m.netOnline && !m.hasOfflineRepo() {
+	if !m.netOnline && m.source.repo == "" {
 		return i18n.T("No internet connection, and this image has no offline package set. Go back to the Network step to connect.")
 	}
 	return ""
@@ -3256,7 +3263,10 @@ func (m model) partBody(inner int) string {
 }
 
 func (m model) netBody(inner int) string {
-	if m.hasOfflineRepo() {
+	if m.source.problem != "" {
+		return fg(cRed, m.source.problem)
+	}
+	if m.source.repo != "" {
 		return strings.Join([]string{
 			fg(cGreen, gOKtxt+" "+i18n.T("Offline")) + fg(cSub, i18n.T("   bundled image")), "",
 			fg(cSub, i18n.T("The whole system is bundled on this image, so no network")),
@@ -3972,7 +3982,9 @@ func (m model) footer() string {
 		parts = []string{keyHint("↑↓/tab", i18n.T("move")), keyHint("enter", i18n.T("continue")), keyHint("esc", i18n.T("back"))}
 	case s.kind == kNet:
 		switch {
-		case m.netOnline || m.hasOfflineRepo():
+		case m.source.problem != "":
+			parts = []string{keyHint("esc", i18n.T("back")), keyHint("q", i18n.T("quit"))}
+		case m.netOnline || m.source.repo != "":
 			parts = []string{keyHint("enter", i18n.T("continue")), keyHint("esc", i18n.T("back")), keyHint("q", i18n.T("quit"))}
 		case m.netStage == 1:
 			parts = []string{keyHint("type", i18n.T("password")), keyHint("enter", i18n.T("connect")), keyHint("esc", i18n.T("back"))}

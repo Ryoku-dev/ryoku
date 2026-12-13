@@ -4,6 +4,7 @@ set -euo pipefail
 PROFILE_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 REPO_ROOT=$(cd "$PROFILE_DIR/../.." && pwd)
 TUI_DIR=$REPO_ROOT/installation/tui
+SHINKIGEN=$REPO_ROOT/installation/shinkigen
 BACKEND_DIR=$PROFILE_DIR/backend
 SHARED_BACKEND=$REPO_ROOT/installation/backend/lib
 
@@ -94,13 +95,14 @@ for library in common i18n choices preflight disk resize luks filesystem account
 		"$ROOTFS/usr/local/lib/ryoku/backend/shared/$library.sh"
 done
 
-# Void adds only login and runit wiring around the shared graphical session.
-install -d "$ROOTFS/usr/local/lib/ryoku"
+# Bash sources the same tty1 entry point as the archiso login shell.
+cp -a "$SHINKIGEN/airootfs/." "$ROOTFS/"
 install -m0755 "$REPO_ROOT/installation/iso/airootfs/usr/local/bin/ryoku-installer-session" \
-	"$ROOTFS/usr/local/lib/ryoku/installer-session"
+	"$ROOTFS/usr/local/bin/ryoku-installer-session"
 
 log "Baking repository payload"
 stage_repo "$ROOTFS/usr/share/ryoku"
+bash "$SHINKIGEN/stage.sh" --check-payload "$ROOTFS/usr/share/ryoku"
 install -d "$ROOTFS/usr/share/ryoku/installation/installerplan"
 install -m0644 "$REPO_ROOT/installation/installerplan/choices.tsv" \
 	"$ROOTFS/usr/share/ryoku/installation/installerplan/choices.tsv"
@@ -110,6 +112,7 @@ date=$PAYLOAD_DATE
 version=$PAYLOAD_VERSION
 name=$PAYLOAD_NAME
 channel=$PAYLOAD_CHANNEL
+mode=offline
 EOF
 printf 'void\n' > "$ROOTFS/usr/share/ryoku/variant"
 
@@ -126,7 +129,7 @@ chmod 0755 \
 	"$ROOTFS/usr/local/bin/ryoku-installer-session" \
 	"$ROOTFS/usr/local/bin/ryoku-install" \
 	"$ROOTFS/usr/local/bin/ryoku-tui" \
-	"$ROOTFS/usr/local/lib/ryoku/installer-session" \
+	"$ROOTFS/usr/local/bin/shinkigen-session" \
 	"$ROOTFS/usr/local/lib/ryoku/backend/ryoku-install"
 
 log "Staged rootfs at $ROOTFS"
@@ -268,7 +271,6 @@ rm -f "$RAW_ISO"
 rm -rf /work/mklive-root
 mkdir -p /work/mklive-root
 cd /work/void-mklive
-	# Ryoku's live TUI font must resolve from the package closure.
 RYOKU_MKLIVE_DROP_PATHS='/spool/xbps-cache-target /spool/xbps-cache-host' \
 ROOTDIR=/work/mklive-root \
 	./mklive.sh \

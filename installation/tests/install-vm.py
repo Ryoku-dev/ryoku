@@ -85,7 +85,7 @@ INSTALLED_CHECKS = [
 ]
 
 
-def qemu_cmd(work, iso=None, with_iso=False, monitor=False):
+def qemu_cmd(work, iso=None, with_iso=False, monitor=False, offline=False):
     vars_copy = os.path.join(work, "OVMF_VARS.fd")
     if not os.path.exists(vars_copy):
         shutil.copy(OVMF_VARS, vars_copy)
@@ -95,8 +95,9 @@ def qemu_cmd(work, iso=None, with_iso=False, monitor=False):
         "-drive", f"if=pflash,format=raw,readonly=on,file={OVMF_CODE}",
         "-drive", f"if=pflash,format=raw,file={vars_copy}",
         "-drive", f"file={os.path.join(work, 'target.qcow2')},if=virtio,format=qcow2",
-        "-netdev", "user,id=n0", "-device", "virtio-net-pci,netdev=n0",
     ]
+    cmd += (["-nic", "none"] if offline else
+            ["-netdev", "user,id=n0", "-device", "virtio-net-pci,netdev=n0"])
     if with_iso:
         cmd += ["-nographic", "-drive", f"file={iso},media=cdrom,readonly=on",
                 "-boot", "d"]
@@ -253,7 +254,7 @@ def boot_installed(work, args, log_path):
         os.remove(monitor)
     except FileNotFoundError:
         pass
-    cmd = qemu_cmd(work, monitor=True)
+    cmd = qemu_cmd(work, monitor=True, offline=args.offline)
     print("install-vm: booting the installed target disk")
     try:
         child = spawn_qemu(cmd, args.boot_timeout, log_path, "a")
@@ -341,6 +342,8 @@ def sh(child, line, timeout=120):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--iso", required=True)
+    ap.add_argument("--offline", action="store_true",
+                    help="remove the virtual NIC and require the ISO's package set")
     ap.add_argument("--work", default=None)
     ap.add_argument("--user", default="test")
     ap.add_argument("--profile", default="vm")
@@ -482,7 +485,7 @@ def main():
         print(f"install-vm: serving installer payload from {payload_dir} at "
               f"{payload_url}")
     print(f"install-vm: booting {args.iso} (KVM={'yes' if os.path.exists('/dev/kvm') else 'no, TCG'}); log -> {log}")
-    child = spawn_qemu(qemu_cmd(work, args.iso, with_iso=True),
+    child = spawn_qemu(qemu_cmd(work, args.iso, with_iso=True, offline=args.offline),
                        args.timeout, log, "w")
     try:
         login(child)
@@ -540,7 +543,7 @@ def main():
                f"RYOKU_HOSTNAME=ryoku-test RYOKU_USERNAME={shlex.quote(args.user)} "
                f"RYOKU_FULLNAME='Primary Administrator' RYOKU_ROOT_MODE=locked "
                f"RYOKU_EXTRA_USERS_FILE={shlex.quote(extra_users_file)} "
-               f"RYOKU_DISK_STRATEGY=whole RYOKU_WIPE_CONFIRMED=1 RYOKU_SKIP_AUR=1 "
+               f"RYOKU_DISK_STRATEGY=whole RYOKU_WIPE_CONFIRMED=1 "
                f"RYOKU_COMPOSITOR={args.compositor} "
                f"RYOKU_COMPOSITOR_CONFIG_DIR={os.path.dirname(COMPOSITOR_CHECKS[args.compositor]['config'])} "
                f"RYOKU_BROWSER=chromium "
@@ -559,6 +562,8 @@ def main():
         # live only in [ryoku]/[offline], so pacstrap died on "target not found".
         baked = "R0E" in sh(
             child, f"ls {OFFLINE_REPO}/offline.db >/dev/null 2>&1; echo R$?E")
+        if args.offline and not baked:
+            fail(child, "requested offline install but the image has no package index")
         if baked:
             env += f" RYOKU_ONLINE=0 RYOKU_OFFLINE_REPO={OFFLINE_REPO}"
             print("install-vm: offline path (the ISO's baked repo), as the TUI runs it")
@@ -570,7 +575,9 @@ def main():
         # skip the optional AUR builds (they compile from source for minutes and
         # are best-effort): RYOKU_SKIP_AUR covers a current ISO, emptying the set
         # also covers an older backend that predates the flag.
-        sh(child, ": > /usr/share/ryoku/system/packages/aur.packages")
+        if not args.offline:
+            env += " RYOKU_SKIP_AUR=1"
+            sh(child, ": > /usr/share/ryoku/system/packages/aur.packages")
         # capability probe, BEFORE the install, and only meaningful on the online
         # path: an ISO whose backend predates RYOKU_REPO_SERVER cannot be pointed at
         # the locally served repo. This used to be inferred afterwards from

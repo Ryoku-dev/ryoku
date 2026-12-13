@@ -236,9 +236,15 @@ grep -q 'legacy BIOS supports whole-disk installation only' "$bios_alongside_out
   export RYOKU_RESOLVER=$repo/system/packages/resolve
   RYOKU_OFFLINE_REPO=$tmp/iso
   mkdir -p "$RYOKU_OFFLINE_REPO/keys/universal"
-  touch "$RYOKU_OFFLINE_REPO/x86_64-repodata" "$RYOKU_OFFLINE_REPO/example.xbps"
+  printf index >"$RYOKU_OFFLINE_REPO/x86_64-repodata"
+  printf package >"$RYOKU_OFFLINE_REPO/example.xbps"
+  (cd "$RYOKU_OFFLINE_REPO" && stat -c '%s %n' x86_64-repodata ./*.xbps >package-sizes)
   ryoku_choice_init Void "$repo/void/packages/translations.tsv"
   RYOKU_COMPOSITOR=niri void_offline_verify
+  printf half >"$RYOKU_OFFLINE_REPO/example.xbps"
+  if (RYOKU_COMPOSITOR=niri void_offline_verify) 2>"$tmp/size-error"; then fail "truncated package passed preflight"; fi
+  grep -q truncated "$tmp/size-error" || fail "wrong package size error"
+  printf package >"$RYOKU_OFFLINE_REPO/example.xbps"
   export RYOKU_COMPOSITOR=umbriel
   if (void_offline_verify) 2>"$tmp/key-error"; then fail "missing offline key passed preflight"; fi
   grep -q 'the disk has not been touched' "$tmp/key-error" || fail "wrong offline key error"

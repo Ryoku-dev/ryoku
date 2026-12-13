@@ -1,15 +1,13 @@
 # Shinkigen
 
-Shinkigen ("the start of a new era") is the full-screen graphical installer the
-Ryoku Arch and CachyOS ISOs boot into, drawn with Lithic and Ryoku.Blobs in
-Quickshell. Every archiso image carries it next to the text installer
-(`ryoku-tui`), which stays on the image as the fallback and as the boot menu's
-"Ryoku installer (text)" entry. The Void ISO keeps the text installer only.
+Shinkigen is the full-screen QML installer for Arch, CachyOS and Void. It
+runs in Quickshell with Lithic and Ryoku.Blobs. All three editions carry
+the same text installer (`ryoku-tui`). It runs in a Wayland terminal first
+and falls back to the Linux console.
 
-The real install still runs through `installation/backend/ryoku-install`, so
-both installers produce the same system. Shinkigen needs no network and no
-RyoStore: everything it shows comes from the image (the baked repo payload at
-`/usr/share/ryoku` and the offline package closure).
+Both interfaces use the edition's `ryoku-install` backend. The offline
+images carry the artwork, translations, package repository and tools
+needed for installation. Network access is optional.
 
 ## Layout
 
@@ -85,11 +83,12 @@ about 150 MiB. Measured with `pacman -Si`/`pacman -Ql` against the patterns in
 |---|---|---|
 | Ryoku Linux installer (default) | | the Shinkigen GUI |
 | Ryoku installer (text) | `ryoku.installer=text` | the text installer |
-| Ryoku installer (text) ... (safe graphics) | `nomodeset ryoku.installer=text` | the text installer, no KMS |
+| Ryoku installer (text) ... (safe graphics) | `nomodeset ryoku.installer=console` | the console TUI, no Wayland |
 | ... (copy to RAM, slow USB) | `copytoram` | the Shinkigen GUI, image in RAM |
 
-The same four entries are in systemd-boot (UEFI), syslinux (BIOS) and
-`grub/loopback.cfg` (Ventoy GRUB2 mode).
+Arch and CachyOS provide these entries in systemd-boot (UEFI), syslinux
+(BIOS) and GRUB loopback (Ventoy GRUB2 mode). Void provides equivalent
+entries in Limine and Ventoy GRUB. Speech entries use the console.
 
 ## Boot chain
 
@@ -121,6 +120,7 @@ What the session does when the GUI exits or stops:
 | Event | Session |
 |---|---|
 | `ryoku.installer=text` on the cmdline | starts the text installer instead of the GUI |
+| `ryoku.installer=console` | goes directly to the console TUI |
 | exit 75 | keyboard layout changed: relaunches cage under the layout the bridge wrote to `/tmp/ryoku-xkb`, at most 5 times in a row (a 6th counts as a failure) |
 | exit 76 | the GUI asked for the text installer (its Exit panel, or a dead bridge): starts it |
 | exit 77 or 0 | leaves a root shell with the recovery notice |
@@ -129,8 +129,8 @@ What the session does when the GUI exits or stops:
 | no GUI, cage, quickshell, `ryoku-tui` or DRM device | starts the text installer |
 
 The heartbeat is `/run/shinkigen.alive`, which the bridge's `heartbeat` op
-touches every 2 s while the GUI's render loop runs. The watchdog only arms once
-a run has beaten, so a slow first frame is never killed. It stops cage, qs and
+touches every 2 s while the GUI's render loop runs. The watchdog allows 60 seconds
+for the first heartbeat and 20 seconds between subsequent beats. It stops cage, qs and
 the bridge but not the install backend, which runs in a process group of its
 own.
 
@@ -138,8 +138,9 @@ While an install holds `/run/ryoku-install.lock`, the session never starts a
 second installer: every route to the text installer above relaunches the GUI
 instead, which finds the running install and follows it.
 
-Logs: `journalctl -t shinkigen -t shinkigen-gui` for the session and the GUI,
-`/var/log/ryoku-install.log` for the install itself.
+Read session logs with `journalctl -t shinkigen -t shinkigen-gui` on Arch and
+CachyOS, or read `/var/log/shinkigen.log` on Void. All three keep the backend
+log at `/var/log/ryoku-install.log`.
 
 `dev/session-harness.sh` runs the real session against a fake root with stub
 `cage`, `qs`, `ryoku-tui` and `ryoku-installer-session` and checks every row of
@@ -169,3 +170,12 @@ ships (from `~/.local/lib/qt6/qml/Ryoku`; build them with
 | `--release <version>:<codename>` | show that release (e.g. `2.0.0:Hyperion`) instead of the checkout's `VERSION` and `CODENAME` |
 
 It refuses to run as root.
+
+## Check the rendered installer
+
+Run `bash installation/shinkigen/dev/smoke-headless.sh /path/to/live-root`
+against a mounted ISO root, or pass `--checkout` with Cage, Quickshell,
+Go and Ryoku.Blobs installed. Both paths use Bubblewrap, a headless display
+and the mock backend. The test waits for a rendered Wayland buffer and two
+heartbeats in both full and lite modes. The checkout path also needs
+Bubblewrap overlay support.

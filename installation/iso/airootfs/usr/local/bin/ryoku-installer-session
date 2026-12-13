@@ -20,8 +20,16 @@ export WLR_RENDERER_ALLOW_SOFTWARE=1   # live session has no GPU driver yet
 export XCURSOR_THEME=Bibata-Modern-Ice
 export XCURSOR_SIZE=24
 
-log=/var/log/ryoku-session.log
-kbfile=/tmp/ryoku-xkb   # the keyboard step writes the chosen layout here (see below)
+root=${SHINKIGEN_TEST_ROOT:-}
+log=$root/var/log/ryoku-session.log
+kbfile=$root/tmp/ryoku-xkb   # shared with Shinkigen's keyboard step
+lock=$root/run/ryoku-install.lock
+tick=${SHINKIGEN_TICK_SECS:-1}
+
+if [[ -z ${XDG_RUNTIME_DIR:-} ]]; then
+	export XDG_RUNTIME_DIR=$root/run/user/0
+	install -d -m 0700 "$XDG_RUNTIME_DIR"
+fi
 
 # ── display scale ─────────────────────────────────────────────────────────────
 # The installer's usable size is a CHARACTER GRID, and a grid is pixels divided by
@@ -36,7 +44,7 @@ kbfile=/tmp/ryoku-xkb   # the keyboard step writes the chosen layout here (see b
 # sysfs root the display probes read. Only ever /sys on a live boot; the seam
 # exists so tests/installer-session-scale.sh can point the probes at a fake tree
 # and check the fallbacks without a matching GPU.
-sysfs=${RYOKU_SYSFS:-/sys}
+sysfs=${RYOKU_SYSFS:-${SHINKIGEN_TEST_ROOT:-}/sys}
 
 # native_res: the preferred mode of the first connected DRM connector, as "W H".
 # The first line of a connector's modes list is its native/preferred mode, which
@@ -77,7 +85,7 @@ fb_res() {
 wait_for_kms() {
 	local n=0
 	while ((n++ < 25)); do
-		compgen -G '/dev/dri/card*' >/dev/null 2>&1 && grep -qxs connected "$sysfs"/class/drm/card*-*/status && return 0
+		compgen -G "$root/dev/dri/card*" >/dev/null 2>&1 && grep -qxs connected "$sysfs"/class/drm/card*-*/status && return 0
 		sleep 0.2
 	done
 	return 1
@@ -127,7 +135,7 @@ run_console() {
 		setfont "$font" 2>>"$log" && echo "ryoku: console ${cw}x${ch}, font $font." >>"$log"
 	fi
 	echo "ryoku: starting the installer on the console (16-color fallback)." >&2
-	RYOKU_SESSION=console ryoku-tui
+	COLORTERM='' RYOKU_SESSION=console ryoku-tui
 }
 
 # printed only when BOTH the graphical and console TUIs have exited, so a user
@@ -153,8 +161,6 @@ EOF
 # harmless "renderer did not support importing dma-bufs" under software render;
 # session diagnostics go to the log so the console stays clean, real failures too.
 run_graphical() {
-	command -v cage >/dev/null 2>&1 && command -v foot >/dev/null 2>&1 || return 1
-	compgen -G '/dev/dri/card*' >/dev/null 2>&1 || return 1
 	# cage's keyboard layout is fixed at launch and loadkeys never reaches a
 	# wayland session, so the keyboard step writes the chosen layout and variant
 	# to $kbfile and quits. Relaunching cage under that pair ensures the password
@@ -179,8 +185,28 @@ run_graphical() {
 	# `-m last` pins the kiosk to a single output; cage otherwise spans the foot
 	# window across the bounding box of every connected monitor, which stretched
 	# the installer across a dual-monitor setup and split options over the bezel.
+	# A compositor can stall even before foot opens its PTY. Stop timing the
+	# startup as soon as foot can launch its child, however long the TUI runs.
+	local ready=$root/run/ryoku-terminal.ready pid started now
+	rm -f "$ready"
+	IFS=. read -r started _ </proc/uptime
 	env "${genv[@]}" cage -m last -- foot -o term=xterm-256color -o main.dpi-aware=no \
-		-f "JetBrainsMono Nerd Font:size=$pt" -e ryoku-tui >"$log" 2>&1
+		-f "JetBrainsMono Nerd Font:size=$pt" -e sh -c ": >\"\$1\" && exec ryoku-tui" sh "$ready" \
+		<&0 >>"$log" 2>&1 &
+	pid=$!
+	while [[ ! -e $ready ]] && kill -0 "$pid" 2>/dev/null; do
+		IFS=. read -r now _ </proc/uptime
+		if ((now - started > ${RYOKU_TERMINAL_STARTUP_SECS:-20})); then
+			echo "ryoku: graphical terminal startup timed out." >>"$log"
+			kill -TERM "$pid" 2>/dev/null
+			sleep "$tick"
+			kill -KILL "$pid" 2>/dev/null
+			wait "$pid" 2>/dev/null
+			return 1
+		fi
+		sleep "$tick"
+	done
+	wait "$pid" && [[ -e $ready ]]
 }
 
 # a missing installer binary is a corrupt image: say so loudly, don't hang.
@@ -194,13 +220,29 @@ fi
 # tty1 is the 80-column boot console and no DRM connector reports a mode, so both
 # the font sizing and the first draw would be made against a size that is about to
 # change underneath them.
-wait_for_kms || echo "ryoku: no KMS connector appeared; using the console installer." >>"$log"
+console=${RYOKU_CONSOLE_ONLY:-0}
+if [[ -r $root/proc/cmdline && " $(<"$root/proc/cmdline") " == *" ryoku.installer=console "* ]]; then
+	console=1
+fi
+if [[ $console != 1 ]] && { ! command -v cage >/dev/null || ! command -v foot >/dev/null || ! wait_for_kms; }; then
+	echo "ryoku: no graphical terminal or KMS display available." >>"$log"
+	console=1
+fi
 
 # try the graphical TUI a few times (transient wayland/seat races on real boots),
 # then fall back to the console TUI. a clean quit from either ends the session.
-rm -f "$kbfile"   # clear any stale layout from a prior boot; first run has no preset
 tries=0
 while true; do
+	# Also protect direct invocations from the recovery shell and retries
+	# after a compositor died while the installer backend kept running.
+	if [[ -e $lock ]] && ! flock -n -x "$lock" true 2>/dev/null; then
+		echo "ryoku: an install is running. Follow /var/log/ryoku-install.log." >&2
+		exit 0
+	fi
+	if [[ $console == 1 ]]; then
+		run_console
+		break
+	fi
 	prev=""; [[ -r $kbfile ]] && prev=$(sed -n '2,3p' "$kbfile")
 	if run_graphical; then
 		# A keyboard (re)pick rewrote $kbfile; relaunch cage under the new layout
@@ -215,10 +257,10 @@ while true; do
 	tries=$((tries + 1))
 	if ((tries >= 3)); then
 		echo "ryoku: the graphical session could not start (no usable GPU/DRM, or wayland failed); see $log." >&2
-		run_console
-		break
+		console=1
+		continue
 	fi
-	sleep 1
+	sleep "$tick"
 done
 
 recovery_notice

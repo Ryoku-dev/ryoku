@@ -33,3 +33,19 @@ jq
 sudo
 pciutils
 openssl
+
+# Shinkigen uses the native Void Qt plugins and Ryoku.Blobs from the signed repo.
+quickshell
+ryoku-blobs
+ryoku-cursors
+qt6-wayland
+qt6-svg
+qt6-qt5compat
+qt6-imageformats
+mesa-dri
+ttf-material-symbols-variable
+noto-fonts-ttf
+noto-fonts-cjk
+procps-ng
+util-linux
+gnupg

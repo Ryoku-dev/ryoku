@@ -765,6 +765,44 @@ func TestBridgeInstallLockRefusesASecondInstall(t *testing.T) {
 	}
 }
 
+// Disk and Wi-Fi probes may last longer than the session watchdog. A
+// heartbeat from a responsive GUI must get through while a probe is busy.
+func TestBridgeHeartbeatDuringProbe(t *testing.T) {
+	h := newBridgeHarness(t, "")
+	started, release := make(chan struct{}), make(chan struct{})
+	probeNetworkOnline = func() bool {
+		close(started)
+		<-release
+		return false
+	}
+	in, write := io.Pipe()
+	b := newBridge(in, io.Discard)
+	b.base = &h.base
+	done := make(chan struct{})
+	go func() { b.serve(); close(done) }()
+	defer func() {
+		close(release)
+		write.Close()
+		<-done
+	}()
+	if _, err := fmt.Fprintln(write, `{"id":1,"op":"facts"}`); err != nil {
+		t.Fatal(err)
+	}
+	select {
+	case <-started:
+	case <-time.After(2 * time.Second):
+		t.Fatal("probe did not start")
+	}
+	go fmt.Fprintln(write, `{"id":2,"op":"heartbeat"}`)
+	for end := time.Now().Add(time.Second); time.Now().Before(end); {
+		if _, err := os.Stat(filepath.Join(h.logDir, "shinkigen.alive")); err == nil {
+			return
+		}
+		time.Sleep(time.Millisecond * 10)
+	}
+	t.Fatal("no heartbeat reached the watchdog")
+}
+
 func TestBridgeHeartbeatTouchesTheAliveFile(t *testing.T) {
 	h := newBridgeHarness(t, "")
 	path := filepath.Join(h.logDir, "shinkigen.alive")

@@ -127,6 +127,52 @@ func TestVerifyKeyring(t *testing.T) {
 	}
 }
 
+func TestVerifyVoidMediaAndKeys(t *testing.T) {
+	needGPG(t)
+	payload := t.TempDir()
+	old := verifyPayloadDir
+	verifyPayloadDir = payload
+	t.Cleanup(func() { verifyPayloadDir = old })
+	write := func(path string, data []byte) {
+		t.Helper()
+		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(path, data, 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	write(filepath.Join(payload, "variant"), []byte("void\n"))
+	write(filepath.Join(payload, ".payload"), []byte("version=2.0.0\nname=Hyperion\n"))
+	env := verifyEnvFor(false)
+	if env.bootDir != "/run/initramfs/live/LiveOS" || env.xbpsKeys != "/var/db/xbps/keys" {
+		t.Fatalf("Void verification paths: %+v", env)
+	}
+	env.bootDir, env.xbpsKeys, env.keyFile = t.TempDir(), t.TempDir(), repoReleaseKey(t)
+	data, sum := fixtureData()
+	image := filepath.Join(env.bootDir, "squashfs.img")
+	write(image, data)
+	write(filepath.Join(env.bootDir, "squashfs.sha512"), []byte(sum+"  squashfs.img\n"))
+	write(filepath.Join(payload, "void/packages/srcpkgs/ryoku-keyring/files/sample.plist"), []byte("expected key"))
+	key := filepath.Join(env.xbpsKeys, "sample.plist")
+	write(key, []byte("expected key"))
+	ctx := context.Background()
+	reply := runVerify(ctx, env, func(any) {})
+	if !reply.OK || reply.Release.Variant != variantVoid || reply.Results[0].State != verifyOK ||
+		reply.Results[1].State != verifySkipped || !strings.Contains(reply.Results[1].Detail, "no signature") ||
+		reply.Results[2].State != verifyOK || !strings.Contains(reply.Results[2].Detail, "XBPS") {
+		t.Fatalf("unexpected Void result: %+v", reply)
+	}
+	write(image, []byte("damaged"))
+	if state, _ := checkMedia(ctx, env, noStep, nil); state != verifyFailed {
+		t.Fatalf("accepted damaged Void image: %s", state)
+	}
+	write(key, []byte("wrong key"))
+	if state, _ := checkKeyring(ctx, env, noStep, nil); state != verifyFailed {
+		t.Fatalf("accepted wrong Void key: %s", state)
+	}
+}
+
 func TestVerifySignature(t *testing.T) {
 	needGPG(t)
 	key := repoReleaseKey(t)

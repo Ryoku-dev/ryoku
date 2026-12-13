@@ -1,8 +1,10 @@
 --- a/mklive.sh
 +++ b/mklive.sh
-@@ -732,6 +732,19 @@ print_step "Generating squashfs image ($SQUASHFS_COMPRESSION) from rootfs..."
+@@ -732,6 +732,21 @@ print_step "Generating squashfs image ($SQUASHFS_COMPRESSION) from rootfs..."
  generate_squashfs
  
++(cd "$IMAGEDIR/LiveOS" && sha512sum squashfs.img > squashfs.sha512) \
++    || die "Failed to checksum live image"
 +if [ -z "${RYOKU_ISO_ROOT_REPO:-}" ] \
 +        || [ ! -s "$RYOKU_ISO_ROOT_REPO/x86_64-repodata" ] \
 +        || ! compgen -G "$RYOKU_ISO_ROOT_REPO/*.xbps" >/dev/null; then

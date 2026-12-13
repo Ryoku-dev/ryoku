@@ -15,6 +15,18 @@ fail() { echo "FAIL: $1" >&2; exit 1; }
 
 [[ -f $repo ]] || fail "offline-repo.sh not found"
 
+# Fail before downloading the closure if the live installer and desktop are
+# from different major releases. Pacman includes an epoch in package versions.
+# shellcheck disable=SC1090
+source <(sed -n '/^check_desktop_version() {/,/^}/p' "$repo")
+die() { exit 1; }
+export RYOKU_REPO_URL=https://example.invalid
+check_desktop_version 2.0.0 1:2.0.0.r7335.g99d0405-5
+check_desktop_version 2.0.0 2.0.1-1
+if (check_desktop_version 2.0.0 1:1.1.0.r6233.g0bf1174-5); then
+  fail "a v1 desktop was accepted on a v2 image"
+fi
+
 # 1. the bake verifies package integrity with bsdtar, and does it BEFORE it builds
 #    the db -- otherwise a truncated package would already be indexed and shipped.
 grep -qE 'bsdtar -tf' "$repo" || fail "offline-repo.sh no longer verifies package integrity with bsdtar -tf"

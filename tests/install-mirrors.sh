@@ -192,7 +192,7 @@ run_pacstrap "$stub_conflict_resumable"
 run_pacstrap_offline() {
   local stub=$1 d
   d="$(mktemp -d)"
-  mkdir -p "$d/repo"; : >"$d/repo/offline.db"        # glob target for ryoku_offline_active
+  mkdir -p "$d/repo"; echo index >"$d/repo/offline.db"
   printf '[offline]\nServer = file://%s/repo\n' "$d" >"$d/off.conf"
   set +e
   opout="$(CALLS="$d/calls" ROOT="$root" STUB="$stub" REPO="$d/repo" OFFCONF="$d/off.conf" bash -c '
@@ -300,6 +300,24 @@ grep -A2 -x '\[ryoku\]' <<<"$nconf" | grep -qxF 'Server = http://10.0.2.2:8710/$
 grep -A2 -x '\[ryoku\]' <<<"$nconf" | grep -qx 'SigLevel = Never' || fail "RYOKU_REPO_SIGLEVEL ignored"
 rm -rf "$nd"
 
+# Live reachability, pacstrap and target configuration must agree on the channel.
+run_online_prepare '
+  source "$ROOT/installation/backend/lib/network.sh"
+  RYOKU_REPO="$D"
+  ln -s "$ROOT/release" "$D/release"
+  echo channel=testing > "$D/.payload"
+  ryoku_repo_select
+  ryoku_dns_filtered() { return 1; }
+  curl() { echo "${!#}" >> "$D/probes"; }
+  ryoku_ensure_mirrors
+'
+[[ $nrc -eq 0 ]] || fail "testing online prepare failed: $nout"
+grep -qxF 'https://repo.ryoku.dev/stable/channels/testing/x86_64/ryoku.db' "$nd/probes" \
+  || fail "preflight did not probe the testing database"
+grep -qxF 'Server = https://repo.ryoku.dev/stable/channels/testing/$arch' <<<"$nconf" \
+  || fail "pacstrap did not select the testing database"
+rm -rf "$nd"
+
 # --- a live conf that already has [multilib] and [ryoku] is not doubled --------
 run_online_prepare 'printf "\n[multilib]\nInclude = /etc/pacman.d/mirrorlist\n\n[ryoku]\nSigLevel = Required\nServer = https://x\n" >>"$D/live.conf"'
 [[ $(grep -cx '\[multilib\]' <<<"$nconf") -eq 1 ]] || fail "[multilib] doubled"
@@ -326,7 +344,7 @@ grep -qF 'pacman-key --populate ryoku failed on the live system' <<<"$nout" || f
 rm -rf "$nd"
 
 # --- offline: the baked [offline] conf wins, nothing online is written --------
-run_online_prepare 'mkdir -p "$D/repo"; : >"$D/repo/offline.db"; RYOKU_ONLINE=0; RYOKU_OFFLINE_REPO="$D/repo"'
+run_online_prepare 'mkdir -p "$D/repo"; echo index >"$D/repo/offline.db"; RYOKU_ONLINE=0; RYOKU_OFFLINE_REPO="$D/repo"'
 [[ $nrc -eq 0 && -z $nconf && -z $npk ]] || fail "offline install wrote an online conf or touched the live keyring"
 rm -rf "$nd"
 
@@ -416,5 +434,30 @@ run_target_conf "$first"
 run_target_conf "$stock" 'RYOKU_DRYRUN=1'
 [[ $tconf == "$stock" ]] || fail "dry run changed the target pacman.conf"
 grep -qF '[multilib]' <<<"$tout" || fail "dry run did not narrate [multilib]"
+
+# The final comparison may find the right version already installed. Its
+# epoch, commit and pkgrel are package metadata, not a different ISO release.
+(
+  # shellcheck source=/dev/null
+  source "$root/installation/backend/lib/deploy.sh"
+  RYOKU_REPO=$(mktemp -d)
+  trap 'rm -rf "$RYOKU_REPO"' EXIT
+  printf 'version=2.0.0\n' >"$RYOKU_REPO/.payload"
+  mock_version=1:2.0.0.r7335.g99d0405-5
+  log() { echo "$*"; }
+  arch-chroot() {
+    case $3 in
+      -Q) echo "ryoku-desktop $mock_version" ;;
+      -Sl) echo "ryoku ryoku-desktop $mock_version" ;;
+      -Si) echo "Version : $mock_version" ;;
+      *) [[ $2 == vercmp && $3 == "$4" ]] && echo 0 ;;
+    esac
+  }
+  targets=$(ryoku_newer_repo_targets) || fail 'current desktop caused an alignment failure'
+  [[ -z $targets ]] || fail 'current desktop triggered an unnecessary package install'
+  [[ -z $(ryoku_deploy_version_skew) ]] || fail 'matching ISO and desktop reported a version mismatch'
+  mock_version=1:1.1.0.r6233.g0bf1174-5
+  [[ $(ryoku_deploy_version_skew) == *WARNING* ]] || fail 'old desktop did not report a mismatch'
+)
 
 echo "install-mirrors: all checks passed"

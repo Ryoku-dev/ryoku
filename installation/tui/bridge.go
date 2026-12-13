@@ -240,6 +240,16 @@ func (b *bridge) reply(id json.RawMessage, result any, err error) {
 }
 
 func (b *bridge) serve() int {
+	// Wi-Fi association and disk probing can outlast the session watchdog.
+	// Keep stateful commands ordered while the reader handles GUI heartbeats.
+	requests := make(chan bridgeRequest, 8)
+	drained := make(chan struct{})
+	go func() {
+		defer close(drained)
+		for req := range requests {
+			b.handle(req)
+		}
+	}()
 	sc := bufio.NewScanner(b.in)
 	sc.Buffer(make([]byte, 1<<20), 1<<20)
 	for sc.Scan() {
@@ -252,8 +262,14 @@ func (b *bridge) serve() int {
 			b.reply(nil, nil, fmt.Errorf("%s", i18n.T("The request is not valid JSON.")))
 			continue
 		}
-		b.handle(req)
+		if req.Op == "heartbeat" {
+			b.handle(req)
+		} else {
+			requests <- req
+		}
 	}
+	close(requests)
+	<-drained
 	code := 0
 	if err := sc.Err(); err != nil {
 		fmt.Fprintln(os.Stderr, "ryoku-tui bridge: read:", err)
@@ -626,6 +642,7 @@ type bridgeFacts struct {
 	Variant        string                    `json:"variant"`
 	DryRun         bool                      `json:"dryRun"`
 	Offline        bool                      `json:"offline"`
+	MediaError     string                    `json:"mediaError,omitempty"`
 	Firmware       string                    `json:"firmware"`
 	SecureBoot     bool                      `json:"secureBoot"`
 	Online         bool                      `json:"online"`
@@ -695,12 +712,13 @@ func hardwareFact(m model, disks []bridgeDiskFact) bridgeHardware {
 
 func (b *bridge) facts() bridgeFacts {
 	m := b.model()
-	m.netOnline = probeNetworkOnline()
+	m.refreshNetwork()
 	plan := installerChoicesForVariant(m.variant)
 	f := bridgeFacts{
 		Variant:       m.variant,
 		DryRun:        b.dry,
-		Offline:       m.hasOfflineRepo(),
+		Offline:       m.source.repo != "",
+		MediaError:    m.source.problem,
 		Firmware:      "uefi",
 		SecureBoot:    m.hwSecureBoot,
 		Online:        m.netOnline,
@@ -1239,7 +1257,7 @@ func (b *bridge) installModel(a bridgeAnswers) (model, error) {
 		}
 	}
 	m := b.model()
-	m.netOnline = probeNetworkOnline()
+	m.refreshNetwork()
 	if m.biosBlocked() {
 		return model{}, bridgeErr("This machine started in legacy BIOS mode. Ryoku installs in UEFI mode only: enable UEFI boot in firmware setup, then start the installer again.")
 	}

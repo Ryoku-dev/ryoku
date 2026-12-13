@@ -103,6 +103,11 @@ fi
 # the linux-cachyos boot entry (bootloader.sh), and the CachyOS repo wiring below.
 : "${RYOKU_VARIANT:=$(cat "$RYOKU_REPO/variant" 2>/dev/null || echo plain)}"
 export RYOKU_VARIANT
+# A manual recovery run on a damaged offline image must not silently switch
+# to network installs. Keep an explicit RYOKU_ONLINE override available.
+if [[ -z ${RYOKU_ONLINE:-} && -r $RYOKU_REPO/.payload ]] && grep -qx 'mode=offline' "$RYOKU_REPO/.payload"; then
+  RYOKU_ONLINE=0
+fi
 : "${RYOKU_ONLINE:=1}"
 # offline install (this ISO): the baked package closure the backend pacstraps
 # from. present only on an offline ISO; ryoku_offline_active also requires
@@ -175,6 +180,7 @@ main() {
   log 'Ryoku install: disk=%s host=%s user=%s profile=%s wm=%s browser=%s shell=%s files=%s hidden=%s cachyos-layer=%s' "$RYOKU_DISK" "$RYOKU_HOSTNAME" "$RYOKU_USERNAME" "$RYOKU_PROFILE" "$RYOKU_COMPOSITOR" "$RYOKU_BROWSER" "$RYOKU_LOGIN_SHELL" "$RYOKU_FILE_MANAGER" "${RYOKU_HIDE_APPS:-none}" "$RYOKU_CACHYOS_LAYER"
 
   ryoku_preflight
+  ryoku_repo_select
   # an offline install with no usable baked repo can only fail, and it must fail
   # here rather than after the wipe (see lib/offline.sh:ryoku_offline_verify).
   ryoku_offline_verify

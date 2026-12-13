@@ -36,6 +36,13 @@ chmod 0755 \
 	"$root/usr/local/bin/ryoku-installer-session" \
 	"$root/usr/local/bin/ryoku-install" \
 	"$root/usr/local/bin/ryoku-tui" \
-	"$root/usr/local/lib/ryoku/installer-session" \
+	"$root/usr/local/bin/shinkigen-session" \
 	"$root/usr/local/lib/ryoku/backend/ryoku-install"
 chmod 0644 "$root/etc/sv/agetty-tty1/conf" "$root/etc/sv/agetty-ttyS0/conf"
+
+# qs is an absolute symlink inside the image, so resolve it in the live root.
+chroot "$root" /bin/sh -c 'test -x /usr/bin/qs'
+for file in usr/bin/cage usr/bin/foot usr/bin/flock usr/bin/pgrep \
+	usr/lib/qt6/qml/Ryoku/Blobs/qmldir usr/share/ryoku/installation/shinkigen/gui/shell.qml; do
+	[ -s "$root/$file" ] || { echo "post-setup: missing installer file /$file" >&2; exit 1; }
+done

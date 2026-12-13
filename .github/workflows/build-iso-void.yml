@@ -10,10 +10,14 @@ on:
         type: choice
         options: [alpha, beta, stable]
       repo_url:
-        description: 'Ryoku XBPS repository URL; empty uses the stable Void repository'
+        description: 'Ryoku XBPS repository URL; empty uses the branch channel'
         required: false
-        default: 'https://repo.ryoku.dev/stable/void/x86_64'
+        default: ''
         type: string
+      publish:
+        description: 'Publish the image and latest pointer. Testing builds are always artifacts only.'
+        type: boolean
+        default: true
   push:
     tags:
       - 'void-v*'
@@ -55,7 +59,8 @@ jobs:
     timeout-minutes: 240
     env:
       RELEASE_STAGE: ${{ github.event.inputs.release_stage || 'beta' }}
-      RYOKU_VOID_ISO_RYOKU_REPO: ${{ github.event.inputs.repo_url || 'https://repo.ryoku.dev/stable/void/x86_64' }}
+      RYOKU_VOID_ISO_RYOKU_REPO: ${{ github.event.inputs.repo_url || (github.ref == 'refs/heads/unstable-dev' && 'https://repo.ryoku.dev/stable/void/channels/testing/x86_64') || 'https://repo.ryoku.dev/stable/void/x86_64' }}
+      PUBLISH: ${{ github.ref != 'refs/heads/unstable-dev' && github.event.inputs.publish != 'false' && !contains(github.event.inputs.repo_url, '/channels/testing/') }}
       RYOKU_ISO_VARIANT: void
     steps:
       - name: Checkout
@@ -69,8 +74,7 @@ jobs:
           set -euo pipefail
           short_sha=${GITHUB_SHA::7}
           tracking_id=r${GITHUB_RUN_NUMBER}-${short_sha}
-          ref=main
-          [[ $GITHUB_REF_TYPE == tag ]] && ref=$GITHUB_REF_NAME
+          ref=${GITHUB_REF_NAME//\//-}
           {
             echo "RYOKU_ISO_TRACKING_ID=$tracking_id"
             echo "RYOKU_ISO_COMMIT=$GITHUB_SHA"
@@ -190,6 +194,7 @@ jobs:
             echo "VOID_SCAN_ROOT=$scan_root"
           } >> "$GITHUB_ENV"
           sudo mount -o loop,ro "$iso" "$iso_mount"
+          (cd "$iso_mount/LiveOS" && sha512sum -c squashfs.sha512)
           [[ -s $iso_mount/ryoku/repo/x86_64-repodata ]]
           compgen -G "$iso_mount/ryoku/repo/*.xbps" >/dev/null
           sudo mount -o loop,ro "$iso_mount/LiveOS/squashfs.img" "$squash_mount"
@@ -198,6 +203,13 @@ jobs:
           [[ -s $stamp ]]
           [[ $(awk -F= '$1=="commit" { print $2; exit }' "$stamp") == "$GITHUB_SHA" ]]
           [[ $(cat "$root_mount/usr/share/ryoku/variant") == void ]]
+          grep -Fxq mode=offline "$stamp"
+          if [[ $GITHUB_REF == refs/heads/unstable-dev ]]; then
+            grep -Fxq channel=testing "$stamp"
+          fi
+          sudo apt-get update -q -o Acquire::Retries=3
+          sudo apt-get install -y --no-install-recommends bubblewrap
+          sudo bash installation/shinkigen/dev/smoke-headless.sh "$root_mount"
           sudo rsync -aH --numeric-ids "$root_mount/" "$scan_root/"
           sudo chmod -R u+rwX,go+rX "$scan_root"
       - name: Scan live root
@@ -245,7 +257,8 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          export GNUPGHOME=$(mktemp -d)
+          export GNUPGHOME
+          GNUPGHOME=$(mktemp -d)
           chmod 700 "$GNUPGHOME"
           printf '%s\n' "$GPG_PRIVATE_KEY" | gpg --batch --import
           iso=${{ steps.iso.outputs.path }}
@@ -266,8 +279,10 @@ jobs:
           [[ -s $(dirname "$iso")/latest-void.json ]]
           [[ -s $(dirname "$iso")/latest-void.js ]]
       - name: Install rclone
+        if: env.PUBLISH == 'true'
         run: curl -fsSL https://rclone.org/install.sh | sudo bash
       - name: Upload to Cloudflare R2
+        if: env.PUBLISH == 'true'
         env:
           R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
           R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
@@ -289,7 +304,7 @@ jobs:
           rclone copy "$dir/latest-void.js" "$dest" -P \
             --header-upload 'Cache-Control: no-cache, must-revalidate'
       - name: Refresh the Void release ledger
-        if: github.ref_type == 'tag'
+        if: github.ref_type == 'tag' && env.PUBLISH == 'true'
         env:
           R2_BUCKET: ${{ secrets.R2_BUCKET }}
         shell: bash
@@ -313,9 +328,23 @@ jobs:
             void/iso/out/*.asc
           retention-days: 14
           if-no-files-found: error
+      - name: Install from the testing image without a network adapter and boot the target
+        if: github.ref == 'refs/heads/unstable-dev'
+        timeout-minutes: 70
+        env:
+          ISO: ${{ steps.iso.outputs.path }}
+        run: |
+          set -euo pipefail
+          df -h "$RUNNER_TEMP"
+          free -h
+          sudo apt-get install -y --no-install-recommends qemu-system-x86 qemu-utils ovmf python3-pexpect acl
+          [[ -c /dev/kvm ]] || { echo "::error::The installation test requires KVM"; exit 1; }
+          sudo setfacl -m "u:$(id -un):rw" /dev/kvm
+          /usr/bin/python3 installation/tests/install-vm-void.py --iso "$ISO" --work "$RUNNER_TEMP/ryoku-offline-vm"
+
       - name: Notify Discord of the ISO build
         # runs on success and failure; never fails the build itself.
-        if: ${{ always() }}
+        if: ${{ always() && env.PUBLISH == 'true' }}
         continue-on-error: true
         env:
           DISCORD_WEBHOOK: ${{ secrets.DISCORD_CI_WEBHOOK_URL }}

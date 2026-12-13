@@ -1,9 +1,11 @@
 # Ryoku Void ISO
 
-The Void image boots straight into the same text installer the Arch and CachyOS
-images offer as their "Ryoku installer (text)" entry (the Shinkigen GUI is not
-on Void yet). The initial notice lists unavailable packages. The ISO carries a
-complete offline XBPS repository and installs x86_64 glibc Void with Ryoku,
+Void starts [Shinkigen](../../installation/shinkigen/README.md) on tty1.
+Choose the text entry for the original TUI in foot, or graphics disabled
+for the console TUI. The same fallback order applies automatically if
+graphics fail. Serial and secondary consoles remain available for recovery.
+
+The image carries a complete offline XBPS repository and installs x86_64 glibc Void with Ryoku,
 SDDM, Limine, and dracut.
 
 The default window manager is niri. You can also choose Umbriel. Selecting it
@@ -31,6 +33,13 @@ repository. Set `RYOKU_CONTAINER_ENGINE=podman` to use Podman.
 `out/ryoku-void-<version>-x86_64.iso` plus `out/SHA256SUMS`.
 
 For a release build, reserve 64 GiB for work and 32 GiB for output.
+
+## Testing the image
+
+Use `build-iso-void.yml` on `unstable-dev` with `publish=false` to build
+from the testing repository. The workflow verifies the live image checksum
+and the baked installer channel. Testing runs keep the signed image in
+Actions artifacts and leave the release pointers alone.
 
 ## Snapshots
 

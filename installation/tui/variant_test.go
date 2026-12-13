@@ -303,6 +303,9 @@ func TestVoidOfflineRepositoryHandoff(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(archOfflineRepoPath, "offline.db"), []byte("index"), 0o644); err != nil {
 		t.Fatal(err)
 	}
+	if err := os.WriteFile(filepath.Join(archOfflineRepoPath, "base.pkg.tar.zst"), []byte("package"), 0o644); err != nil {
+		t.Fatal(err)
+	}
 	archModel := m
 	archModel.variant = "plain"
 	archEnv := archModel.installEnv()
@@ -351,5 +354,83 @@ func TestLocaleAListUsesSupportedSpelling(t *testing.T) {
 	want := []string{"C.UTF-8", "de_DE.UTF-8", "en_US.UTF-8", "sr_RS.UTF-8@latin"}
 	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("utf8Locales = %v, want %v", got, want)
+	}
+}
+
+// The same offline image must work in Shinkigen and either text session.
+// The only disk and backend the bridge sees are the harness's fixtures.
+func TestOfflineInstallerEditions(t *testing.T) {
+	for _, variant := range []string{"plain", variantCachyOS, variantVoid} {
+		t.Run(variant, func(t *testing.T) {
+			dir := t.TempDir()
+			marker, arch, void := variantMarkerPath, archOfflineRepoPath, voidOfflineRepoPath
+			t.Cleanup(func() { variantMarkerPath, archOfflineRepoPath, voidOfflineRepoPath = marker, arch, void })
+			variantMarkerPath = filepath.Join(dir, "variant")
+			archOfflineRepoPath, voidOfflineRepoPath = filepath.Join(dir, "arch"), filepath.Join(dir, "void")
+			repo, index, pkg := archOfflineRepoPath, "offline.db", "base.pkg.tar.zst"
+			if variant == variantVoid {
+				repo, index, pkg = voidOfflineRepoPath, "x86_64-repodata", "base.xbps"
+			}
+			write := func(path, data string) {
+				t.Helper()
+				if err := os.WriteFile(path, []byte(data), 0o644); err != nil {
+					t.Fatal(err)
+				}
+			}
+			write(variantMarkerPath, variant+"\n")
+			stamp := filepath.Join(dir, ".payload")
+			write(stamp, "mode=offline\n")
+			h := newBridgeHarness(t, "echo @@RYOKU_DONE\n")
+			// Missing media must not silently select online installation even
+			// on a connected machine.
+			if f := h.facts(t); !f.Online || f.Offline || f.MediaError == "" {
+				t.Fatalf("missing media: online=%t offline=%t error=%q", f.Online, f.Offline, f.MediaError)
+			}
+			if err := os.Mkdir(repo, 0o755); err != nil {
+				t.Fatal(err)
+			}
+			write(filepath.Join(repo, index), "index")
+			write(filepath.Join(repo, pkg), "")
+			if _, err := h.base.installEnvChecked(); err == nil || !strings.Contains(err.Error(), "offline") {
+				t.Fatalf("empty package archive was not rejected: %v", err)
+			}
+			write(filepath.Join(repo, pkg), "archive")
+			stubGamingProbes(t, false, true)
+			f := h.facts(t)
+			if f.Variant != variant || f.Online || !f.Offline || f.MediaError != "" {
+				t.Fatalf("bundled image: variant=%q online=%t offline=%t error=%q", f.Variant, f.Online, f.Offline, f.MediaError)
+			}
+			m := h.base
+			m.state, m.idx = "wizard", flowIndex(m.flow, "network")
+			m.loadStep()
+			next, _ := m.onKey("enter")
+			if got := next.(model); got.idx == m.idx || got.picks["network"] != "offline" {
+				t.Fatal("text installer did not continue offline")
+			}
+			request := map[string]any{"id": 1, "op": "install", "answers": bridgeAnswersFor(map[string]any{"compositor": wm.ProviderUmbriel})}
+			msgs := h.run(t, request)
+			if msgs[0]["ok"] != true || msgs[len(msgs)-1]["event"] != "done" {
+				t.Fatalf("offline dry run: %v", msgs)
+			}
+			env := h.backendEnv(t)
+			for _, value := range []string{"RYOKU_DRYRUN=1", "RYOKU_ONLINE=0", "RYOKU_OFFLINE_REPO=" + repo, "RYOKU_COMPOSITOR=" + wm.ProviderUmbriel} {
+				if !envHas(env, value) {
+					t.Errorf("missing backend handoff %q", value)
+				}
+			}
+			write(filepath.Join(repo, index), "")
+			stubGamingProbes(t, true, true)
+			msgs = h.run(t, request)
+			if len(msgs) != 1 || msgs[0]["ok"] != false || !strings.Contains(msgs[0]["error"].(string), "offline") {
+				t.Fatalf("corrupt media accepted after review: %v", msgs)
+			}
+			if variant != variantVoid {
+				write(stamp, "mode=online\n")
+				msgs = h.run(t, request)
+				if msgs[0]["ok"] != true || !envHas(h.backendEnv(t), "RYOKU_ONLINE=1") {
+					t.Fatalf("deliberately networked image did not select online: %v", msgs)
+				}
+			}
+		})
 	}
 }

@@ -19,7 +19,7 @@ on:
         type: string
         default: beta
       repo_url:
-        description: '[ryoku] repo the ISO bakes its offline closure from; empty = the stable pointer'
+        description: '[ryoku] repo the ISO bakes its offline closure from; empty uses the branch channel'
         type: string
         default: ''
       publish:
@@ -87,8 +87,8 @@ jobs:
       RYOKU_VARIANT: ${{ inputs.variant }}
       # a release ISO bakes from its frozen releases/<tag>/ directory, so the
       # ISO named for a release installs exactly that release (publish-repo
-      # passes it); a dispatch without it bakes from the moving stable pointer.
-      RYOKU_ISO_REPO_URL: ${{ inputs.repo_url }}
+      # passes it); unstable builds default to the testing channel.
+      RYOKU_ISO_REPO_URL: ${{ inputs.repo_url || (github.ref == 'refs/heads/unstable-dev' && 'https://repo.ryoku.dev/stable/channels/testing/x86_64') || 'https://repo.ryoku.dev/stable/x86_64' }}
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -241,7 +241,9 @@ jobs:
       - name: Capture ISO path
         id: iso
         run: |
-          iso=$(ls -t installation/iso/out/*.iso | head -n1)
+          images=(installation/iso/out/*.iso)
+          [[ ${#images[@]} == 1 && -s ${images[0]} ]]
+          iso=${images[0]}
           base=$(basename "$iso")
           # rename to the tracked public name the manifest + website expect:
           # ryoku-<date>-r<run>-<sha>-x86_64-<ref>[-cachyos].iso, where <ref>
@@ -285,6 +287,9 @@ jobs:
           squashfs="${squashfs_candidates[0]}"
           sudo mount -o loop,ro "$squashfs" "$rootfs_mount"
           echo "RYOKU_TRIVY_SQUASHFS=$squashfs" >> "$GITHUB_ENV"
+          sudo apt-get update -q -o Acquire::Retries=3
+          sudo apt-get install -y --no-install-recommends bubblewrap
+          sudo bash installation/shinkigen/dev/smoke-headless.sh "$rootfs_mount"
           sudo rsync -aH --numeric-ids "$rootfs_mount/" "$rootfs_scan/"
           sudo chmod -R u+rwX,go+rX "$rootfs_scan"
 
@@ -300,6 +305,11 @@ jobs:
           set -euo pipefail
           stamp="$RYOKU_TRIVY_ROOTFS/usr/share/ryoku/.payload"
           [[ -f $stamp ]] || { echo "::error::no payload stamp in the ISO ($stamp)"; exit 1; }
+          grep -Fxq mode=offline "$stamp"
+          [[ -s $RYOKU_TRIVY_ROOTFS/usr/share/ryoku/offline/repo/offline.db ]]
+          if [[ $GITHUB_REF == refs/heads/unstable-dev ]]; then
+            grep -Fxq channel=testing "$stamp"
+          fi
           baked=$(awk -F= '$1=="commit"{print $2; exit}' "$stamp")
           variant=$(cat "$RYOKU_TRIVY_ROOTFS/usr/share/ryoku/variant" 2>/dev/null || echo "")
           name="${{ steps.iso.outputs.name }}"
@@ -385,7 +395,8 @@ jobs:
         run: |
           # import the private key into a fresh ephemeral keyring. GNUPGHOME
           # is a runner-local temp dir; the key never hits persistent storage.
-          export GNUPGHOME="$(mktemp -d)"
+          export GNUPGHOME
+          GNUPGHOME="$(mktemp -d)"
           chmod 700 "$GNUPGHOME"
           echo "$GPG_PRIVATE_KEY" | gpg --batch --import
 
@@ -415,6 +426,7 @@ jobs:
           cat "$iso.json"
 
       - name: Install rclone
+        if: ${{ inputs.publish }}
         run: |
           curl -fsSL https://rclone.org/install.sh | sudo bash
 
@@ -469,9 +481,23 @@ jobs:
             installation/iso/out/*.asc
           retention-days: 14
 
+      - name: Install from the testing image without a network adapter and boot the target
+        if: github.ref == 'refs/heads/unstable-dev'
+        timeout-minutes: 70
+        env:
+          ISO: ${{ steps.iso.outputs.path }}
+        run: |
+          set -euo pipefail
+          df -h "$RUNNER_TEMP"
+          free -h
+          sudo apt-get install -y --no-install-recommends qemu-system-x86 qemu-utils ovmf python3-pexpect acl
+          [[ -c /dev/kvm ]] || { echo "::error::The installation test requires KVM"; exit 1; }
+          sudo setfacl -m "u:$(id -un):rw" /dev/kvm
+          /usr/bin/python3 installation/tests/install-vm.py --iso "$ISO" --work "$RUNNER_TEMP/ryoku-offline-vm" --offline --boot-installed
+
       - name: Notify Discord of the ISO build
         # runs on success and failure; never fails the build itself.
-        if: ${{ always() }}
+        if: ${{ always() && inputs.publish }}
         continue-on-error: true
         env:
           DISCORD_WEBHOOK: ${{ secrets.DISCORD_CI_WEBHOOK_URL }}

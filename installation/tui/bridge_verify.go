@@ -2,11 +2,11 @@
 // optional Check chapter's look at the image the user booted. Four checks run
 // in order, each streamed as `verify` events and summed up in the reply:
 //
-//   - media: the live image's airootfs against the sha512 mkarchiso wrote next
+//   - media: the live filesystem against the sha512 the ISO builder wrote next
 //     to it on the boot medium, hashed here with progress by bytes read
-//   - signature: airootfs's detached signature, when the image carries one,
+//   - signature: the live filesystem's detached signature, when the image carries one,
 //     against the Ryoku release key the payload ships
-//   - keyring: the live pacman keyring lists keys and holds Arch's master
+//   - keyring: the live keyring holds Arch's master keys or Ryoku's XBPS
 //     keys, and the payload's release key has the pinned fingerprint
 //   - release: what the image says it is (version, codename, variant, commit)
 //
@@ -47,7 +47,7 @@ const (
 // The places the checks read, vars so a test stands in fixtures.
 var (
 	// verifyBootDir is archiso's install_dir on the mounted boot medium.
-	verifyBootDir = "/run/archiso/bootmnt/arch/x86_64"
+	verifyBootDir = archLiveMount + "/arch/x86_64"
 	// verifyCopyToRAM is where archiso keeps the image after copytoram, when
 	// the boot medium is already gone.
 	verifyCopyToRAM = "/run/archiso/copytoram"
@@ -73,9 +73,6 @@ var (
 	// progress is visible; tests set it to zero.
 	verifyPace = 1400 * time.Millisecond
 )
-
-// verifyImageNames are the airootfs images mkarchiso writes, in its preference.
-var verifyImageNames = []string{"airootfs.sfs", "airootfs.erofs"}
 
 // bridgeVerifyEvent streams one check's state.
 type bridgeVerifyEvent struct {
@@ -173,6 +170,21 @@ type verifyEnv struct {
 	repoRoot    string // the checkout a dry run reads VERSION/CODENAME from
 	keyFile     string
 	trustedFile string
+	xbpsKeys    string
+}
+
+func (env verifyEnv) image() string {
+	names := []string{"airootfs.sfs", "airootfs.erofs"}
+	if env.xbpsKeys != "" {
+		names = []string{"squashfs.img"}
+	}
+	for _, name := range names {
+		path := filepath.Join(env.bootDir, name)
+		if _, err := os.Stat(path); err == nil {
+			return path
+		}
+	}
+	return ""
 }
 
 func verifyEnvFor(dry bool) verifyEnv {
@@ -183,6 +195,10 @@ func verifyEnvFor(dry bool) verifyEnv {
 		payloadDir:  verifyPayloadDir,
 		keyFile:     filepath.Join(verifyPayloadDir, "keys", "ryoku-release-key.pub.asc"),
 		trustedFile: verifyArchTrusted,
+	}
+	if isVoidVariant(readTrim(filepath.Join(env.payloadDir, "variant"))) {
+		env.bootDir, env.copyToRAM = voidLiveMount+"/LiveOS", ""
+		env.xbpsKeys = "/var/db/xbps/keys"
 	}
 	if dry {
 		if dir := os.Getenv("RYOKU_VERIFY_BOOT"); dir != "" {
@@ -287,14 +303,7 @@ func runVerify(ctx context.Context, env verifyEnv, emit func(any)) verifyReply {
 
 // checkMedia hashes the live image the machine booted.
 func checkMedia(ctx context.Context, env verifyEnv, step func(float64, string), _ *verifyRelease) (string, string) {
-	image, sum := "", ""
-	for _, name := range verifyImageNames {
-		p := filepath.Join(env.bootDir, name)
-		if _, err := os.Stat(p); err == nil {
-			image, sum = p, strings.TrimSuffix(p, filepath.Ext(p))+".sha512"
-			break
-		}
-	}
+	image := env.image()
 	if image == "" {
 		if env.dry {
 			return verifySimulatedHash(ctx, step)
@@ -304,6 +313,7 @@ func checkMedia(ctx context.Context, env verifyEnv, step func(float64, string), 
 		}
 		return verifySkipped, i18n.T("Not booted from Ryoku installer media.")
 	}
+	sum := strings.TrimSuffix(image, filepath.Ext(image)) + ".sha512"
 	want, err := readSha512(sum, filepath.Base(image))
 	if err != nil {
 		return verifyFailed, err.Error()
@@ -405,24 +415,18 @@ func hashReader(ctx context.Context, r io.Reader, size int64, step func(float64,
 	}
 }
 
-// checkSignature verifies airootfs's detached signature with the payload key.
+// checkSignature verifies the live filesystem's detached signature with the payload key.
 func checkSignature(ctx context.Context, env verifyEnv, step func(float64, string), _ *verifyRelease) (string, string) {
-	image, sig := "", ""
-	for _, name := range verifyImageNames {
-		p := filepath.Join(env.bootDir, name)
-		if _, err := os.Stat(p + ".sig"); err == nil {
-			image, sig = p, p+".sig"
-			break
-		}
-	}
-	if sig == "" {
+	image := env.image()
+	sig := image + ".sig"
+	if _, err := os.Stat(sig); image == "" || err != nil {
 		if env.dry {
 			if !verifyWait(ctx, step, verifyPace/2) {
 				return verifySkipped, i18n.T("Cancelled.")
 			}
 			return verifySkipped, i18n.T("Dry run: simulated, there is no boot medium to check.")
 		}
-		if _, err := os.Stat(filepath.Join(env.bootDir, verifyImageNames[0])); err != nil {
+		if image == "" {
 			return verifySkipped, i18n.T("Not booted from Ryoku installer media.")
 		}
 		return verifySkipped, i18n.T("This image carries no signature of its own; check the ISO's signature on another device.")
@@ -497,8 +501,27 @@ func (p *progressReader) Read(b []byte) (int, error) {
 	return n, err
 }
 
-// checkKeyring looks at the live pacman keyring and the payload's release key.
-func checkKeyring(ctx context.Context, env verifyEnv, step func(float64, string), _ *verifyRelease) (string, string) {
+// Compare the live XBPS trust store with the exact public keys baked in
+// the payload. A matching file name alone does not establish a matching key.
+func checkXBPSKeys(env verifyEnv) (string, string) {
+	keys, err := filepath.Glob(filepath.Join(env.payloadDir, "void/packages/srcpkgs/ryoku-keyring/files/*.plist"))
+	if err != nil || len(keys) == 0 {
+		return verifyFailed, i18n.T("This image has no Ryoku XBPS signing keys.")
+	}
+	for _, path := range keys {
+		want, err := os.ReadFile(path)
+		if err != nil || len(want) == 0 {
+			return verifyFailed, i18n.Tf("Could not read the Ryoku XBPS key %s.", filepath.Base(path))
+		}
+		got, err := os.ReadFile(filepath.Join(env.xbpsKeys, filepath.Base(path)))
+		if err != nil || !bytes.Equal(got, want) {
+			return verifyFailed, i18n.Tf("The live XBPS key %s is missing or does not match this image.", filepath.Base(path))
+		}
+	}
+	return verifyOK, i18n.T("The live XBPS keys match this image.")
+}
+
+func checkArchKeys(ctx context.Context, env verifyEnv, step func(float64, string)) (string, string) {
 	out, err := verifyListKeys(ctx)
 	if err != nil {
 		if ctx.Err() != nil {
@@ -527,6 +550,19 @@ func checkKeyring(ctx context.Context, env verifyEnv, step func(float64, string)
 	if missing > 0 {
 		return verifyFailed, i18n.Tf("%d of %d Arch master keys are missing from the pacman keyring.", missing, len(masters))
 	}
+	return verifyOK, i18n.Tf("Keyring ready, %d of %d Arch master keys.", len(masters), len(masters))
+}
+
+func checkKeyring(ctx context.Context, env verifyEnv, step func(float64, string), _ *verifyRelease) (string, string) {
+	var state, detail string
+	if env.xbpsKeys != "" {
+		state, detail = checkXBPSKeys(env)
+	} else {
+		state, detail = checkArchKeys(ctx, env, step)
+	}
+	if state != verifyOK {
+		return state, detail
+	}
 	step(0.7, "")
 	home, cleanup, err := gpgHome()
 	if err != nil {
@@ -543,7 +579,7 @@ func checkKeyring(ctx context.Context, env verifyEnv, step func(float64, string)
 	if fpr != ryokuReleaseFingerprint {
 		return verifyFailed, i18n.Tf("The release key in the image has the wrong fingerprint (%s).", formatFingerprint(fpr))
 	}
-	return verifyOK, i18n.Tf("Keyring ready, %d of %d Arch master keys. Release key %s.", len(masters), len(masters), formatFingerprint(fpr))
+	return verifyOK, detail + " " + i18n.Tf("Release key %s.", formatFingerprint(fpr))
 }
 
 var fingerprintRe = regexp.MustCompile(`\b[0-9A-Fa-f]{40}\b`)
@@ -614,7 +650,7 @@ func checkRelease(ctx context.Context, env verifyEnv, _ func(float64, string), r
 	if env.repoRoot != "" {
 		rel.Version = readTrim(filepath.Join(env.repoRoot, "VERSION"))
 		rel.Codename = readTrim(filepath.Join(env.repoRoot, "CODENAME"))
-		rel.Variant = "plain"
+		rel.Variant = sysVariant()
 		if out, err := exec.CommandContext(ctx, "git", "-C", env.repoRoot, "rev-parse", "HEAD").Output(); err == nil {
 			rel.Commit = strings.TrimSpace(string(out))
 		}

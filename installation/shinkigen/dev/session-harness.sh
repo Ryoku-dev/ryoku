@@ -3,10 +3,10 @@
 #
 #   session-harness.sh
 #
-# Runs the real airootfs/usr/local/bin/shinkigen-session against a fake root
+# Runs both real ISO session scripts against a fake root
 # (SHINKIGEN_TEST_ROOT: /proc/cmdline, a DRM card, /run, /tmp, the GUI) with
-# stub cage, qs, ryoku-tui, logger and systemd-cat on PATH and a stub
-# ryoku-installer-session. Each scenario gives the stub qs a plan, one action per
+# stub cage, qs, foot, ryoku-tui, logger and systemd-cat on PATH.
+# Each scenario gives the stub qs a plan, one action per
 # GUI launch, then checks what the session did: how many GUIs it launched, with
 # which renderer and layout, whether it started the text installer, and what it
 # logged. Covers every GUI exit code (0, 75 and its cap, 76, 77, failures), the
@@ -18,9 +18,11 @@ set -uo pipefail
 
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 session=$here/../airootfs/usr/local/bin/shinkigen-session
+text_session=$here/../../iso/airootfs/usr/local/bin/ryoku-installer-session
 [[ -f $session ]] || { echo "session-harness: no session script at $session" >&2; exit 2; }
+[[ -x $text_session ]] || { echo "session-harness: no text session at $text_session" >&2; exit 2; }
 
-work=$(mktemp -d "${XDG_RUNTIME_DIR:-/tmp}/shinkigen-harness.XXXXXX")
+work=$(mktemp -d "${TMPDIR:-${XDG_RUNTIME_DIR:-/tmp}}/shinkigen-harness.XXXXXX")
 bin=$work/bin
 holder=""
 cleanup() {
@@ -36,6 +38,7 @@ trap cleanup EXIT
 mkdir -p "$bin"
 cat >"$bin/systemd-cat" <<'EOF'
 #!/usr/bin/env bash
+echo journal >>"$HARNESS_CASE/events"
 while [[ $1 == -* ]]; do [[ $1 == -t ]] && shift; shift; done
 exec "$@"
 EOF
@@ -47,11 +50,34 @@ echo "log: $*" >>"$HARNESS_CASE/events"
 EOF
 cat >"$bin/cage" <<'EOF'
 #!/usr/bin/env bash
-echo "launch renderer=${WLR_RENDERER:-gpu} layout=${XKB_DEFAULT_LAYOUT:-none}" >>"$HARNESS_CASE/events"
-echo "lite=${SHINKIGEN_LITE:-0}" >>"$HARNESS_CASE/events"
 while (($#)) && [[ $1 != -- ]]; do shift; done
 shift
+[[ -d ${XDG_RUNTIME_DIR:-} ]] || exit 1
+if [[ $1 == foot ]]; then
+	echo terminal >>"$HARNESS_CASE/events"
+	exec "$@"
+fi
+echo "launch renderer=${WLR_RENDERER:-gpu} layout=${XKB_DEFAULT_LAYOUT:-none}" >>"$HARNESS_CASE/events"
+echo "lite=${SHINKIGEN_LITE:-0}" >>"$HARNESS_CASE/events"
 exec "$@"
+EOF
+cat >"$bin/foot" <<'EOF'
+#!/usr/bin/env bash
+while (($#)) && [[ $1 != -e ]]; do shift; done
+shift
+case $(cat "$HARNESS_CASE/terminal" 2>/dev/null) in
+	fail) exit 1 ;;
+	hang) exec sleep 30 ;;
+esac
+exec "$@"
+EOF
+cat >"$bin/ryoku-tui" <<'EOF'
+#!/usr/bin/env bash
+echo "text-installer $RYOKU_SESSION layout=${XKB_DEFAULT_LAYOUT:-none}" >>"$HARNESS_CASE/events"
+if [[ -f $HARNESS_CASE/repick ]]; then
+	printf 'it\nit\n\n' >"$SHINKIGEN_TEST_ROOT/tmp/ryoku-xkb"
+	rm "$HARNESS_CASE/repick"
+fi
 EOF
 cat >"$bin/qs" <<'EOF'
 #!/usr/bin/env bash
@@ -93,7 +119,6 @@ cat >"$bin/journalctl" <<'EOF'
 printf '%s\n' "${HARNESS_KLOG:-}"
 EOF
 printf '#!/bin/sh\nexit 0\n' >"$bin/dmesg"
-printf '#!/bin/sh\nexit 0\n' >"$bin/ryoku-tui"
 chmod +x "$bin"/*
 
 # ── one scenario ─────────────────────────────────────────────────────────────
@@ -106,17 +131,13 @@ setup() {
 	shift 2
 	case_dir=$work/$name
 	root=$case_dir/root
-	mkdir -p "$root"/{proc,run,tmp,dev/dri,sys/class/drm/card0-HDMI-A-1,usr/local/bin} \
+	mkdir -p "$root"/{proc,run/systemd/journal,tmp,var/log,dev/dri,sys/class/drm/card0-HDMI-A-1,usr/local/bin} \
 		"$root/usr/share/ryoku/installation/shinkigen/gui"
 	echo "$cmd" >"$root/proc/cmdline"
 	echo connected >"$root/sys/class/drm/card0-HDMI-A-1/status"
 	: >"$root/dev/dri/card0"
 	: >"$root/usr/share/ryoku/installation/shinkigen/gui/shell.qml"
-	cat >"$root/usr/local/bin/ryoku-installer-session" <<EOF
-#!/usr/bin/env bash
-echo text-installer >>"$case_dir/events"
-EOF
-	chmod +x "$root/usr/local/bin/ryoku-installer-session"
+	cp "$text_session" "$root/usr/local/bin/ryoku-installer-session"
 	printf '%s\n' "$@" >"$case_dir/plan"
 	: >"$case_dir/events"
 	virt_kind=none
@@ -148,10 +169,12 @@ release_lock() { [[ -n $holder ]] && kill "$holder" 2>/dev/null; wait "$holder" 
 # SHINKIGEN_LITE=1 is passed in on purpose: the session must decide it per
 # launch, so a bare-metal GPU launch still reads lite=0.
 run_session() {
-	HARNESS_CASE=$case_dir SHINKIGEN_TEST_ROOT=$case_dir/root HARNESS_VIRT=$virt_kind \
+	HARNESS_CASE=$case_dir SHINKIGEN_TEST_ROOT=$case_dir/root HARNESS_VIRT=$virt_kind XDG_RUNTIME_DIR='' \
+		SHINKIGEN_STARTUP_SECS=2 RYOKU_TERMINAL_STARTUP_SECS=1 \
 		HARNESS_KLOG=$klog SHINKIGEN_LITE=1 SHINKIGEN_WATCHDOG_SECS=2 SHINKIGEN_TICK_SECS=0.2 PATH="$bin:$PATH" \
-		timeout 60 "$(type -P bash)" "$session" </dev/null 2>"$case_dir/stderr"
+		timeout 20 "$(type -P bash)" "${1:-$session}" </dev/null 2>"$case_dir/stderr"
 	echo "exit $?" >>"$case_dir/events"
+	check "session exited cleanly" has '^exit 0$'
 }
 
 check() { # <description> <test command...>
@@ -190,7 +213,17 @@ check "recovery notice" notice
 setup exit76 "quiet" "exit 76"
 run_session
 check "one launch" launches 1
-check "text installer started" has text-installer
+check "graphical TUI started" has "text-installer graphical"
+check "a clean quit ends the session" lacks "text-installer console"
+check "journald captured the GUI" has '^journal$'
+
+setup runit "quiet" "kbd de" "exit 76"
+rm -rf "$case_dir/root/run/systemd"
+run_session
+check "no journal needed" lacks '^journal$'
+check "file logging on a runit live image" test -s "$case_dir/root/var/log/shinkigen.log"
+check "launcher creates the private runtime dir" test -d "$case_dir/root/run/user/0"
+check "graphical TUI keeps the selected keyboard" has "text-installer graphical layout=de"
 
 setup exit76-locked "quiet" "exit 76" "exit 0"
 hold_lock
@@ -301,10 +334,16 @@ check "bridge stand-in (same process group) killed" bash -c "! kill -0 \$(<'$cas
 check "install backend (own process group) left running" bash -c "kill -0 \$(<'$case_dir/backend.pid')"
 check "no text installer" lacks text-installer
 
-setup no-first-beat "quiet" "nobeat 4"
+setup no-first-beat "quiet" "nobeat 15" "exit 1" "exit 1"
 run_session
-check "never armed without a beat" lacks "stopped responding"
-check "one launch, clean exit" launches 1
+check "startup deadline before any heartbeat" has "first heartbeat"
+check "retry in software" nth_launch 2 "renderer=pixman layout=none"
+check "reaches graphical TUI" has "text-installer graphical"
+
+setup slow-first-beat "quiet" "nobeat 1"
+run_session
+check "clean exit during startup is respected" launches 1
+check "no spurious fallback" lacks text-installer
 
 setup live-beat "quiet" "beat 4"
 run_session
@@ -312,9 +351,42 @@ check "a live beat is not killed" lacks "stopped responding"
 check "one launch" launches 1
 
 setup cmdline-text "quiet ryoku.installer=text console=tty0" "exit 0"
+touch "$case_dir/repick"
 run_session
 check "no GUI launched" launches 0
-check "text installer started" has text-installer
+check "text installer started" has "text-installer graphical layout=none"
+check "text installer relaunches after a keyboard change" has "text-installer graphical layout=it"
+
+setup cmdline-console "quiet ryoku.installer=console"
+run_session
+check "no GUI launched" launches 0
+check "skips graphical terminal" lacks '^terminal$'
+check "direct console" has "text-installer console"
+
+setup no-connector "quiet"
+echo disconnected >"$case_dir/root/sys/class/drm/card0-HDMI-A-1/status"
+run_session
+check "no GUI launched" launches 0
+check "skips graphical terminal without a connected display" lacks '^terminal$'
+check "console when DRM cards have no displays" has "text-installer console"
+
+setup both-fail "quiet" "exit 1" "exit 1" "exit 1"
+echo fail >"$case_dir/terminal"
+run_session
+check "GUI retries exhausted" launches 3
+check "tries the terminal before the VT" has '^terminal$'
+check "terminal failure reaches the console TUI" has "text-installer console"
+
+setup terminal-hang "quiet ryoku.installer=text"
+echo hang >"$case_dir/terminal"
+run_session
+check "stalled terminal reaches the console TUI" has "text-installer console"
+
+setup locked-text "quiet ryoku.installer=console"
+hold_lock
+run_session "$text_session"
+release_lock
+check "direct text launcher refuses a running install" lacks text-installer
 
 setup cmdline-text-locked "quiet ryoku.installer=text" "exit 0"
 hold_lock

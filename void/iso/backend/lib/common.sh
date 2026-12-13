@@ -12,11 +12,17 @@ void_offline_verify() {
     log 'offline XBPS repository: would require %s/x86_64-repodata and package archives' "$RYOKU_OFFLINE_REPO"
     return 0
   fi
-  [[ -r $RYOKU_OFFLINE_REPO/x86_64-repodata ]] \
+  [[ -s $RYOKU_OFFLINE_REPO/x86_64-repodata ]] \
     || die 'offline XBPS repository is missing %s/x86_64-repodata; the disk has not been touched' "$RYOKU_OFFLINE_REPO"
   local packages=("$RYOKU_OFFLINE_REPO"/*.xbps)
-  [[ -e ${packages[0]} ]] \
+  [[ -s ${packages[0]} ]] \
     || die 'offline XBPS repository %s contains no package archives; the disk has not been touched' "$RYOKU_OFFLINE_REPO"
+  local sizes
+  if [[ ! -s $RYOKU_OFFLINE_REPO/package-sizes ]] ||
+     ! sizes=$(cd "$RYOKU_OFFLINE_REPO" && export LC_ALL=C && stat -c '%s %n' x86_64-repodata ./*.xbps) ||
+     [[ $sizes != "$(<"$RYOKU_OFFLINE_REPO/package-sizes")" ]]; then
+    die 'offline XBPS package set is incomplete or truncated. Recreate the USB. The disk has not been touched.'
+  fi
   [[ -x $RYOKU_RESOLVER ]] \
     || die 'Void package resolver is missing or not executable: %s' "$RYOKU_RESOLVER"
   if void_uses_universal; then

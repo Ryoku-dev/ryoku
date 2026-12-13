@@ -5,13 +5,12 @@
 # (qs -p installation/shinkigen/gui), which drives the install through
 # `ryoku-tui bridge` -> ryoku-install. The text installer stays on the image as
 # the fallback, and tty1 goes to it (ryoku-installer-session) when:
-#   - the boot entry "Ryoku installer (text)" put ryoku.installer=text on the
-#     kernel cmdline;
+#   - the boot menu requested ryoku.installer=text (terminal first) or
+#     ryoku.installer=console (directly on the VT);
 #   - the GUI asks for it (exit 76: its Exit panel, or a dead bridge);
 #   - the GUI, cage, quickshell or ryoku-tui is missing, or there is no DRM device;
 #   - the GUI fails to start three times (the first failure moves it to software
-#     rendering). A GUI whose heartbeat stops for 20 s is killed and counts as a
-#     failed start.
+#     rendering). Allow 60 s for the first heartbeat, then 20 s between beats.
 # Exit 75 relaunches the GUI under a new keyboard layout (at most 5 times in a
 # row); exit 77 or 0 leaves a root shell with the recovery notice.
 # SHINKIGEN_LITE=1 asks the GUI for its lighter look only when it really draws
@@ -24,15 +23,21 @@
 # installer: every route to the text installer relaunches the GUI instead, which
 # finds the running install and follows it.
 #
-# Logs go to the journal: `journalctl -t shinkigen -t shinkigen-gui`.
+# Logs go to the journal, or /var/log/shinkigen.log on runit.
 #
 # Test seams (dev/session-harness.sh; never set on the ISO):
 #   SHINKIGEN_TEST_ROOT       prefix for /proc, /sys, /dev, /run, /tmp, the GUI
 #                             and the text installer
 #   SHINKIGEN_WATCHDOG_SECS   heartbeat age that kills the GUI (20)
+#   SHINKIGEN_STARTUP_SECS    time allowed for the first heartbeat (60)
 #   SHINKIGEN_TICK_SECS       watchdog poll and retry pause (1)
 
 root=${SHINKIGEN_TEST_ROOT:-}
+
+if [[ -z ${XDG_RUNTIME_DIR:-} ]]; then
+	export XDG_RUNTIME_DIR=$root/run/user/0
+	install -d -m 0700 "$XDG_RUNTIME_DIR"
+fi
 
 export RYOKU_REPO=/usr/share/ryoku
 export RYOKU_BACKEND=ryoku-install
@@ -50,6 +55,9 @@ export XCURSOR_THEME=Bibata-Modern-Ice
 export XCURSOR_SIZE=24
 
 tag=shinkigen
+log=$root/var/log/shinkigen.log
+journal=0
+[[ -d $root/run/systemd/journal ]] && command -v systemd-cat >/dev/null && journal=1
 gui=$root$RYOKU_REPO/installation/shinkigen/gui
 kbfile=$root/tmp/ryoku-xkb               # keyboard.set (the bridge) writes the layout here
 alive=$root/run/shinkigen.alive          # the bridge's heartbeat op touches this every 2 s
@@ -62,6 +70,7 @@ ex_shell=77        # leave a root shell
 max_keyboard=5     # keyboard relaunches in a row before a 75 counts as a failure
 max_fails=3
 watchdog=${SHINKIGEN_WATCHDOG_SECS:-20}
+startup=${SHINKIGEN_STARTUP_SECS:-60}
 tick=${SHINKIGEN_TICK_SECS:-1}
 ex_watchdog=124    # run_gui's own status for a GUI the watchdog killed
 
@@ -75,7 +84,13 @@ vm=0
 [[ -n $virt && $virt != none ]] && vm=1
 hw_lite=""   # why the display adapters cannot draw in 3D (probe_renderer), or empty
 
-say() { logger -t "$tag" -- "$*" 2>/dev/null || true; }
+say() {
+	if ((journal)); then
+		logger -t "$tag" -- "$*" 2>/dev/null || true
+	else
+		printf 'shinkigen: %s\n' "$*" >>"$log"
+	fi
+}
 
 # an install is running when another process holds the install lock. The probe
 # never creates the file and lets go at once.
@@ -164,8 +179,8 @@ recovery_notice() {
 ryoku: the Shinkigen installer has exited; you are at a plain root shell.
 If the install FAILED, the backend log with the actual error is at
   /var/log/ryoku-install.log      (read it with 'cat', or share it for help)
-The GUI session's own output is in the journal:
-  journalctl -t shinkigen -t shinkigen-gui
+For GUI output, use `journalctl -t shinkigen -t shinkigen-gui` on systemd,
+or read /var/log/shinkigen.log on runit.
 To use the text installer instead, run `ryoku-installer-session`.
 To install by hand: set the RYOKU_* answers and run `ryoku-install`
 (see /etc/motd and /usr/share/ryoku).
@@ -216,7 +231,7 @@ kill_gui() {
 # Returns cage's status (cage exits with the GUI's own), or $ex_watchdog when
 # the heartbeat went stale.
 run_gui() {
-	local soft=$1 kmap="" lay="" var="" pid now mtime
+	local soft=$1 kmap="" lay="" var="" pid now mtime last="" since limit=$startup
 	# cage's keyboard layout is fixed at launch, so a layout picked in the GUI is
 	# applied by relaunching cage under the pair keyboard.set wrote to $kbfile.
 	if [[ -r $kbfile ]]; then
@@ -238,31 +253,44 @@ run_gui() {
 	fi
 	[[ -n $lite ]] && genv+=(SHINKIGEN_LITE=1)
 	say "starting the GUI (renderer: $( ((soft)) && echo software || echo gpu ), machine: $( ((vm)) && echo "virtual ($virt)" || echo physical ), lite: $([[ -n $lite ]] && echo "yes ($lite)" || echo no), layout: ${lay:-default}${var:+ ($var)})"
-	# the watchdog only arms once this run has beaten, so a beat left by an
-	# earlier run must not count.
+	# A beat left by an earlier run must not shorten the startup grace period.
 	rm -f "$alive"
 	# `-s` keeps VT switching (tty2 is a recovery shell); `-m last` pins the kiosk
 	# to one output instead of spanning every monitor's bounding box. Run in the
 	# background so the watchdog can watch it; `<&0` keeps tty1 as its stdin.
-	systemd-cat -t "$tag-gui" env "${genv[@]}" cage -s -m last -- qs -p "$gui" <&0 &
+	local -a launch=(env "${genv[@]}" cage -s -m last -- qs -p "$gui")
+	if ((journal)); then
+		systemd-cat -t "$tag-gui" "${launch[@]}" <&0 &
+	else
+		"${launch[@]}" <&0 >>"$log" 2>&1 &
+	fi
 	pid=$!
+	# Network time can jump on a live boot. Measure elapsed time from uptime
+	# and observe heartbeat changes instead of comparing wall-clock timestamps.
+	IFS=. read -r since _ </proc/uptime
 	while kill -0 "$pid" 2>/dev/null; do
-		if mtime=$(stat -c %Y "$alive" 2>/dev/null); then
-			printf -v now '%(%s)T' -1
-			if ((now - mtime > watchdog)); then
-				say "the GUI stopped responding (no heartbeat for $((now - mtime)) s); stopping it"
-				kill_gui "$pid"
-				wait "$pid" 2>/dev/null
-				return "$ex_watchdog"
+		IFS=. read -r now _ </proc/uptime
+		if mtime=$(stat -c %y "$alive" 2>/dev/null) && [[ $mtime != "$last" ]]; then
+			last=$mtime
+			since=$now
+			limit=$watchdog
+		elif ((now - since > limit)); then
+			if [[ -z $last ]]; then
+				say "the GUI failed to send its first heartbeat within $startup s; stopping it"
+			else
+				say "the GUI stopped responding (no heartbeat for $((now - since)) s); stopping it"
 			fi
+			kill_gui "$pid"
+			wait "$pid" 2>/dev/null
+			return "$ex_watchdog"
 		fi
 		sleep "$tick"
 	done
 	wait "$pid"
 }
 
-# the boot entry "Ryoku installer (text)".
-if [[ -r $cmdline && " $(<"$cmdline") " == *" ryoku.installer=text "* ]]; then
+# The text launcher reads the same command line to select the terminal or VT.
+if [[ -r $cmdline && " $(<"$cmdline") " =~ " ryoku.installer="(text|console)" " ]]; then
 	text_installer "the text installer was picked at boot" || say "starting the GUI instead of the text installer"
 fi
 
@@ -273,8 +301,10 @@ command -v qs >/dev/null 2>&1 || missing="quickshell is missing from this image"
 [[ -f $gui/shell.qml ]] || missing="the Shinkigen GUI is missing from this image"
 command -v ryoku-tui >/dev/null 2>&1 || missing="ryoku-tui is missing from this image"
 if [[ -z $missing ]]; then
-	wait_for_kms || say "no KMS connector appeared"
-	compgen -G "$root/dev/dri/card*" >/dev/null 2>&1 || missing="no display device (DRM) for the GUI"
+	if ! wait_for_kms; then
+		export RYOKU_CONSOLE_ONLY=1
+		missing="no connected display for the GUI"
+	fi
 fi
 if [[ -n $missing ]]; then
 	text_installer "$missing"
@@ -299,8 +329,9 @@ while true; do
 			break
 			;;
 		"$ex_text")
-			text_installer "the GUI asked for the text installer" ||
-				say "relaunching the GUI instead of the text installer"
+			text_installer "the GUI asked for the text installer"
+			(($? == 2)) && break
+			say "relaunching the GUI instead of the text installer"
 			continue
 			;;
 		"$ex_keyboard")

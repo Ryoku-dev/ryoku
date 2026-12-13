@@ -93,8 +93,8 @@ that would destroy data unintentionally:
 - **Secure Boot blocks Review.** `secureBootEnabled` reads the last byte of the
   `SecureBoot` efivar. When it is on, `secureBootBlocked` prevents installation
   because Limine is unsigned. This mirrors the backend's preflight gate.
-- **Live-medium exclusion.** `liveDisk` resolves the disk backing the archiso
-  boot medium and `excludeDisk` hides it (plus zram / loop / `sr` / eMMC boot
+- **Live-medium exclusion.** `liveDisk` resolves the disk behind an Arch, CachyOS
+  or Void boot medium and `excludeDisk` hides it (plus zram / loop / `sr` / eMMC boot
   areas) from the target-disk picker, so the installer never offers to erase the
   stick it booted from.
 - **Wipe acknowledgement.** A `whole` strategy on a disk that already holds
@@ -103,13 +103,13 @@ that would destroy data unintentionally:
   `ryoku_partition_whole` demands. A blank disk skips the extra step. The
   strategy picker also lists the non-destructive "alongside" first so a quick
   Enter is never a wipe.
-- **Offline-first, online fallback.** An Arch ISO is offline-ready when its baked
-  repository contains `offline.db`; a Void ISO uses
-  `/run/initramfs/live/ryoku/repo` when it contains `x86_64-repodata` and XBPS
-  packages. `installEnv` emits the selected path with `RYOKU_ONLINE=0` and
-  `RYOKU_OFFLINE_REPO`, using the same backend contract for both. An image
-  without a usable repository gates Review on `netOnline()` and emits
-  `RYOKU_ONLINE=1`.
+- **Offline packages.** Shinkigen and both text sessions check the image mode
+  recorded in `.payload`. Offline Arch and CachyOS images need a nonempty
+  `offline.db` and package archives. Void needs `x86_64-repodata` and XBPS
+  packages under `/run/initramfs/live/ryoku/repo`. The installer checks again
+  before handing `RYOKU_ONLINE=0` and `RYOKU_OFFLINE_REPO` to the backend.
+  Missing or empty media blocks the installation even with a connection.
+  Deliberately online images require a connection and use `RYOKU_ONLINE=1`.
 
 ## Layout math, and how it mirrors the backend
 

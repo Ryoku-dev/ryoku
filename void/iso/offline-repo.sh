@@ -149,7 +149,8 @@ fetch_closure() {
 	[[ $before == "$after" ]] || die "signing keys changed during the $name sync"
 }
 
-fetch_closure target "${target_packages[@]}"
+mapfile -t live_packages < <(awk '!/^[[:space:]]*(#|$)/ { print $1 }' "$REPO_ROOT/void/iso/packages.x86_64")
+fetch_closure target "${target_packages[@]}" "${live_packages[@]}"
 
 # Fetch conflicting NVIDIA branches through separate roots into the shared cache.
 nvidia_branches=(
@@ -192,6 +193,12 @@ XBPS_TARGET_ARCH=$ARCH xbps-rindex --add "${packages[@]}"
 XBPS_TARGET_ARCH=$ARCH xbps-rindex --remove-obsoletes "$DEST"
 XBPS_TARGET_ARCH=$ARCH xbps-rindex --hashcheck --clean "$DEST"
 [[ -s $DEST/$ARCH-repodata ]] || die "$ARCH-repodata was not created"
+# A moving mirror can lag behind a new installer. Fail before it reaches USB.
+version=$(tr -d '[:space:]' < "$REPO_ROOT/VERSION")
+for pkg in ryoku-desktop ryoku-blobs; do
+	archives=("$DEST/$pkg-$version"[_.]*.xbps)
+	((${#archives[@]} == 1)) || die "expected one $pkg archive for Ryoku $version"
+done
 concrete_headers=("$DEST"/linux[0-9]*-headers-*.xbps)
 ((${#concrete_headers[@]})) \
 	|| die "offline closure has linux-headers but no concrete kernel-series headers"
@@ -206,10 +213,14 @@ verify_closure() {
 	XBPS_ARCH=$ARCH xbps-install -r "$root" -i -R "$DEST" -Sny "$@" >/dev/null
 }
 verify_closure target "${target_packages[@]}"
+verify_closure live base-system "${live_packages[@]}"
 for branch in "${nvidia_branches[@]}"; do
 	read -r -a packages <<< "$branch"
 	verify_closure "${packages[0]}" linux-headers "${packages[@]}"
 done
 
 size=$(du -sh "$DEST" | awk '{print $1}')
+# The XBPS packages sit outside squashfs, so its checksum cannot catch a
+# truncated copy of the package repository.
+(cd "$DEST" && export LC_ALL=C && stat -c '%s %n' "$ARCH-repodata" ./*.xbps >package-sizes)
 log "Offline repository ready at $DEST ($size)"

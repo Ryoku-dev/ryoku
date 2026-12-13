@@ -22,7 +22,7 @@ on:
           - beta
           - stable
       repo_url:
-        description: '[ryoku] repo to bake from (a releases/<tag>/x86_64 URL); empty = stable pointer'
+        description: '[ryoku] repo to bake from (a releases/<tag>/x86_64 URL); empty uses the branch channel'
         required: false
         default: ''
         type: string
@@ -47,5 +47,5 @@ jobs:
       variant: cachyos
       release_stage: ${{ github.event.inputs.release_stage || 'beta' }}
       repo_url: ${{ github.event.inputs.repo_url || '' }}
-      publish: ${{ github.event.inputs.publish != 'false' }}
+      publish: ${{ github.ref != 'refs/heads/unstable-dev' && github.event.inputs.publish != 'false' && !contains(github.event.inputs.repo_url, '/channels/testing/') }}
     secrets: inherit

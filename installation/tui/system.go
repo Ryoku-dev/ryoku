@@ -28,6 +28,9 @@ import (
 )
 
 const (
+	archLiveMount = "/run/archiso/bootmnt"
+	voidLiveMount = "/run/initramfs/live"
+
 	variantVoid    = "void"
 	variantCachyOS = "cachyos"
 )
@@ -343,38 +346,28 @@ func firstField(s string) string {
 	return ""
 }
 
-// liveDisk resolves the whole disk backing the live ISO boot medium so sysDisks
-// can hide it (never offer to erase the stick we booted from). It reads the
-// archiso boot mount's source via findmnt, then resolves the physical disk: a
-// partition's parent (lsblk PKNAME), or for a layered medium (Ventoy maps the
-// ISO through a device-mapper node) the disk at the bottom of the inverse device
-// tree. Off-ISO there is no /run/archiso, so it returns "" and nothing filters.
+// liveDisk hides the physical device backing either live medium. Match only
+// exact mountpoints, so running off-ISO never picks the host root by accident.
 func liveDisk() string {
-	if _, err := os.Stat("/run/archiso"); err != nil {
-		return ""
-	}
-	src, ok := run("findmnt", "-nro", "SOURCE", "/run/archiso/bootmnt")
-	if !ok {
-		return ""
-	}
-	if src = firstField(src); src == "" {
-		return ""
-	}
-	if pk, ok := run("lsblk", "-no", "PKNAME", src); ok {
-		if pk = firstField(pk); pk != "" {
-			return "/dev/" + pk // PKNAME is a bare kernel name (e.g. "sda")
+	for _, mount := range []string{archLiveMount, voidLiveMount} {
+		out, ok := run("findmnt", "-nvro", "SOURCE", "--mountpoint", mount)
+		src := firstField(out)
+		if !ok || src == "" {
+			continue
 		}
-	}
-	// src has no partition parent: a layered boot medium. Ventoy maps the ISO
-	// through a device-mapper node (some tools use a loop), so the physical stick
-	// sits a step lower. Walk the inverse device tree to the disk it is built on,
-	// so the medium we booted from is still hidden from the picker.
-	if tree, ok := run("lsblk", "-snpo", "NAME,TYPE", src); ok {
-		if d := bottomDisk(tree); d != "" {
-			return d
+		// A Ventoy device's immediate parent can be a partition. Walk all
+		// the way to the disk, without lsblk's tree glyphs in its name.
+		if tree, ok := run("lsblk", "-snrpo", "NAME,TYPE", src); ok {
+			if d := bottomDisk(tree); d != "" {
+				return d
+			}
 		}
+		if pk, ok := run("lsblk", "-no", "PKNAME", src); ok && firstField(pk) != "" {
+			return "/dev/" + firstField(pk)
+		}
+		return src
 	}
-	return src // no resolvable parent: treat the source as the whole disk
+	return ""
 }
 
 // bottomDisk returns the deepest TYPE=disk device in `lsblk -s` (inverse
@@ -1388,10 +1381,13 @@ func (m model) installEnvChecked() ([]string, error) {
 		// hardware card and select the wrong bootloader path.
 		env = append(env, "RYOKU_FIRMWARE_MODE="+firmware)
 	}
-	if path, ok := offlineRepo(m.variant); ok {
-		// An offline ISO carries the complete package closure. The marker differs
-		// by package manager, but both backends receive the same environment.
-		env = append(env, "RYOKU_ONLINE=0", "RYOKU_OFFLINE_REPO="+path)
+	// Re-check immediately before handoff in case the medium was removed.
+	source := probeInstallSource(m.variant)
+	if source.problem != "" {
+		return nil, errors.New(source.problem)
+	}
+	if source.repo != "" {
+		env = append(env, "RYOKU_ONLINE=0", "RYOKU_OFFLINE_REPO="+source.repo)
 	} else {
 		env = append(env, "RYOKU_ONLINE=1")
 	}
@@ -1702,34 +1698,58 @@ var (
 
 var (
 	archOfflineRepoPath = "/usr/share/ryoku/offline/repo"
-	voidOfflineRepoPath = "/run/initramfs/live/ryoku/repo"
+	voidOfflineRepoPath = voidLiveMount + "/ryoku/repo"
 )
 
-// offlineRepo reports whether this live image carries a usable package
-// repository and returns the path handed to either backend.
-func offlineRepo(variant string) (string, bool) {
-	path := archOfflineRepoPath
-	if isVoidVariant(variant) {
-		path = voidOfflineRepoPath
-	}
-	fi, err := os.Stat(path)
-	if err != nil || !fi.IsDir() {
-		return path, false
-	}
-	if isVoidVariant(variant) {
-		if fi, err := os.Stat(filepath.Join(path, "x86_64-repodata")); err != nil || fi.IsDir() {
-			return path, false
-		}
-		pkgs, _ := filepath.Glob(filepath.Join(path, "*.xbps"))
-		return path, len(pkgs) > 0
-	}
-	db, _ := filepath.Glob(filepath.Join(path, "offline.db*"))
-	return path, len(db) > 0
+// An empty repo and no problem means a deliberately networked image. An
+// offline image with missing packages must never silently switch sources.
+type installSource struct {
+	repo, problem string
 }
 
-func (m model) hasOfflineRepo() bool {
-	_, ok := offlineRepo(m.variant)
-	return ok
+func probeInstallSource(variant string) installSource {
+	stamp := readTrim(filepath.Join(filepath.Dir(variantMarkerPath), ".payload"))
+	offline := false
+	for _, line := range strings.Split(stamp, "\n") {
+		switch line {
+		case "mode=online":
+			return installSource{}
+		case "mode=offline":
+			offline = true
+		}
+	}
+	path, index := archOfflineRepoPath, "offline.db"
+	if isVoidVariant(variant) {
+		path, index = voidOfflineRepoPath, "x86_64-repodata"
+	}
+	if !offline {
+		if _, err := os.Stat(path); os.IsNotExist(err) {
+			return installSource{}
+		}
+	}
+	nonempty := func(name string) bool {
+		f, err := os.Stat(filepath.Join(path, name))
+		return err == nil && f.Mode().IsRegular() && f.Size() > 0
+	}
+	if nonempty(index) {
+		files, _ := os.ReadDir(path)
+		for _, f := range files {
+			name := f.Name()
+			archive := strings.HasSuffix(name, ".pkg.tar.zst") || strings.HasSuffix(name, ".pkg.tar.xz")
+			if isVoidVariant(variant) {
+				archive = strings.HasSuffix(name, ".xbps")
+			}
+			if archive && nonempty(name) {
+				return installSource{repo: path}
+			}
+		}
+	}
+	return installSource{problem: i18n.T("The offline package set is missing or damaged. Recreate the installer USB.")}
+}
+
+func (m *model) refreshNetwork() {
+	m.source = probeInstallSource(m.variant)
+	m.netOnline = probeNetworkOnline()
 }
 
 // netInterface returns the active default-route interface name, for the

@@ -71,7 +71,7 @@ With defaults:
 | `RYOKU_SUBVOL_HOME`       | `1`                | Create `@home` -> `/home`.               |
 | `RYOKU_SUBVOL_BACKUPS`    | `0`                | Create `@backups` -> `/.backups`.        |
 | `RYOKU_REPO`              | `/usr/share/ryoku` | Repo payload on the live system.         |
-| `RYOKU_ONLINE`            | `1`                | Pacstrap from network mirrors.           |
+| `RYOKU_ONLINE`            | `0` on offline media, otherwise `1` | Pacstrap from network mirrors when enabled. |
 | `RYOKU_FULLNAME`          | empty              | Optional display name for the first account. |
 | `RYOKU_ROOT_MODE`         | `locked`           | `locked` uses administrator `sudo`; `password` requires a separate root hash. |
 | `RYOKU_ROOT_PASSWORD_HASH` | empty             | Separate SHA-512 crypt hash when `RYOKU_ROOT_MODE=password`. |
@@ -167,8 +167,9 @@ The backend installs either way, keyed on `RYOKU_ONLINE`:
 - **Offline (the ISO default).** The live ISO bakes the entire package closure
   (base, every hardware profile, dev, the CachyOS layer, the Ryoku desktop, and
   the AUR set) into one `file://` `[offline]` repo
-  (`installation/iso/offline-repo.sh`). When a baked repo with a synced db is
-  present the TUI sets `RYOKU_ONLINE=0`, and `lib/offline.sh` points pacstrap and
+  (`installation/iso/offline-repo.sh`). The image records `mode=offline` in
+  `.payload`. Before partitioning, the backend checks the index and the size
+  of every package it lists. With `RYOKU_ONLINE=0`, `lib/offline.sh` points pacstrap and
   every in-chroot transaction at that repo, so the install needs no network. The
   base lays first; the desktop, GPU drivers, and AUR toolset each install as
   separate chroot transactions, so one bad package cannot take the base down.
@@ -222,6 +223,11 @@ normal ESP-root menu. `snapshots.sh` then wires Btrfs snapshots.
 
 At `$RYOKU_REPO` the backend reads:
 
+- `.payload` records the package channel. A testing image uses the testing
+  repository for online installs and for updates after an offline install.
+  Release images and older media without the field use stable. The backend
+  checks the channel before partitioning and records it in the installed
+  system's `/var/lib/ryoku/channel-intent` for recovery.
 - `system/packages/base.packages` for the pacstrap set, plus the matching
   section of `system/packages/hardware.packages` for microcode and GPU drivers.
 - `system/boot/limine/limine.conf` (branding) and `default.conf` (cmdline

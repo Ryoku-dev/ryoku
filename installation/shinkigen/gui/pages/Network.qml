@@ -20,19 +20,20 @@ Item {
     required property int panelIndex
     property string kanji: "繋"
     property string title: T.tr("Network")
-    property string lead: page.offlineInstall
+    property string lead: page.mediaError || (page.offlineInstall
         ? T.tr("Everything installs from this USB. A network is optional.")
-        : T.tr("Ryoku downloads what it installs, so it needs a network.")
+        : T.tr("Ryoku downloads what it installs, so it needs a network."))
     property string nextLabel: ""
     property bool ownsNext: false
     property string art: ""
 
     readonly property real u: page.host.unit
     readonly property var facts: Installer.facts
+    readonly property string mediaError: page.facts ? String(page.facts.mediaError || "") : ""
     readonly property bool offlineInstall: page.facts ? page.facts.offline === true : false
     readonly property bool online: page.facts ? page.facts.online === true : false
     readonly property bool hasWifi: page.facts ? page.facts.hasWifi === true : false
-    readonly property bool blocked: page.facts === null || (!page.offlineInstall && !page.online)
+    readonly property bool blocked: page.facts === null || page.mediaError.length > 0 || (!page.offlineInstall && !page.online)
 
     // what the reader is doing here, never an answer
     property var networks: []
@@ -178,10 +179,11 @@ Item {
 
     function _sync() {
         page.host.blockNext = page.blocked;
-        page.host.nextHint = page.blocked ? T.tr("Connect to a network to continue") : "";
+        page.host.nextHint = page.mediaError || (page.blocked ? T.tr("Connect to a network to continue") : "");
     }
 
     onBlockedChanged: page._sync()
+    onMediaErrorChanged: page._sync()
     onHasWifiChanged: {
         if (page.hasWifi && page.host.current && !page.scanned)
             page.scan();

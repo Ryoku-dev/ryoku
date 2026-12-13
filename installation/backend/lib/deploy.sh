@@ -44,6 +44,26 @@ ryoku_deploy_repo() {
   ryoku_repo_pacman_conf
   ryoku_repo_mirrorlist
   ryoku_repo_keyring
+  if [[ -n ${RYOKU_INSTALL_CHANNEL:-} ]]; then
+    run install -d -m0755 /mnt/var/lib/ryoku
+    write_file /mnt/var/lib/ryoku/channel-intent <<<"$RYOKU_INSTALL_CHANNEL"
+  fi
+}
+
+# Resolve the channel once, before the mirror probe and the first disk write.
+# Old media had no channel field. Never take a Server URL from the payload.
+ryoku_repo_select() {
+  local stamp=${RYOKU_REPO:-/usr/share/ryoku}/.payload
+  RYOKU_INSTALL_CHANNEL=
+  [[ -z ${RYOKU_REPO_SERVER:-} ]] || return 0
+  if [[ -f $stamp ]]; then
+    RYOKU_INSTALL_CHANNEL=$(awk -F= '$1 == "channel" {print $2}' "$stamp")
+  fi
+  case ${RYOKU_INSTALL_CHANNEL:=stable} in
+    stable)  RYOKU_REPO_SERVER="https://repo.ryoku.dev/stable/\$arch" ;;
+    testing) RYOKU_REPO_SERVER="https://repo.ryoku.dev/stable/channels/testing/\$arch" ;;
+    *) die 'Unknown package channel in %s. Check the installation image before continuing.' "$stamp" ;;
+  esac
 }
 
 # ryoku_repo_block: the [ryoku] section, shared by the target's pacman.conf and
@@ -52,9 +72,9 @@ ryoku_deploy_repo() {
 # pacman. RYOKU_REPO_SERVER / RYOKU_REPO_SIGLEVEL override the source (tests only,
 # so a VM install can pull from a locally served repo instead of the public one).
 ryoku_repo_block() {
-  local server="${RYOKU_REPO_SERVER:-https://repo.ryoku.dev/stable/\$arch}"
+  [[ -n ${RYOKU_REPO_SERVER:-} ]] || ryoku_repo_select
   local siglevel=${RYOKU_REPO_SIGLEVEL:-Required}
-  printf '\n[ryoku]\nSigLevel = %s\nServer = %s\n' "$siglevel" "$server"
+  printf '\n[ryoku]\nSigLevel = %s\nServer = %s\n' "$siglevel" "$RYOKU_REPO_SERVER"
 }
 
 # pacman_conf: enable [multilib], then append [ryoku], each once. CONF defaults to
@@ -154,6 +174,8 @@ ryoku_newer_repo_targets() {
     comparison=$(arch-chroot /mnt vercmp "$version" "${installed[$name]}") || return
     (( comparison > 0 )) && printf 'ryoku/%s\n' "$name"
   done <<<"$served_out"
+  # A final package that is already current is a successful comparison.
+  return 0
 }
 
 # packages: pacman -S the desktop set from [ryoku] inside the chroot. The
@@ -281,8 +303,7 @@ ryoku_deploy_packages() {
 # VERSION it shipped. a long-lived ISO can lag the live [ryoku] repo; the install
 # always pulls the repo's current ryoku-desktop, so a mismatch is informational,
 # never fatal. compare the stamp's version to `pacman -Si ryoku-desktop`,
-# normalizing separators and dropping the pkgrel; a missing stamp or query is a
-# quiet no-op.
+# compare the release core without the epoch, commit suffix or pkgrel.
 ryoku_deploy_version_skew() {
   local stamp="$RYOKU_REPO/.payload" baked repo baked_n repo_n
   [[ -f $stamp ]] || return 0
@@ -291,7 +312,8 @@ ryoku_deploy_version_skew() {
   repo=$(arch-chroot /mnt pacman -Si ryoku-desktop 2>/dev/null | awk '$1=="Version"{print $3; exit}' || true)
   [[ -n $repo ]] || return 0
   baked_n=${baked//[-_]/.}
-  repo_n=${repo%-*}; repo_n=${repo_n//[-_]/.}
+  repo_n=${repo#*:}; repo_n=${repo_n%-*}
+  repo_n=${repo_n%.r[0-9]*.g*}; repo_n=${repo_n//[-_]/.}
   [[ $baked_n == "$repo_n" ]] && return 0
   log 'WARNING: this ISO'\''s baked payload is version '\''%s'\'' but [ryoku] publishes ryoku-desktop '\''%s'\''. The installed desktop matches the repo; reinstall from a current ISO if anything looks off.' "$baked" "$repo"
 }

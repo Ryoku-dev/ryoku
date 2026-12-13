@@ -1,9 +1,10 @@
 
 Ryoku @RYOKU_NAME@ @RYOKU_VERSION@ Void installer (live)  (@RYOKU_COMMIT@)
 
-The text installer starts automatically on tty1. The serial and secondary
-consoles remain root recovery shells. Run `ryoku-install` there for unattended
-or manual installs; the payload is under /usr/share/ryoku.
+Shinkigen starts on tty1. Run ryoku-installer-session for the text installer.
+Serial and secondary consoles remain root recovery shells.
+Run `ryoku-install` there for unattended or manual installs.
+The payload is under /usr/share/ryoku.
 
 The offline package repository is mounted from the ISO at
 /run/initramfs/live/ryoku/repo.

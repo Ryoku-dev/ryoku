@@ -169,6 +169,12 @@ log "syncing repo databases (throwaway db)"
 # resolved during this run, so a retry's db re-sync does not orphan what an
 # earlier sync already fetched. Re-read after every db sync.
 declare -A SERVED=() SERVED_REPO=() RESOLVED=()
+check_desktop_version() {
+  local want=$1 have=${2#*:}
+  [[ -n $have ]] || die "ryoku-desktop is missing at $RYOKU_REPO_URL"
+  [[ ${want%%.*} == "${have%%.*}" ]] ||
+    die "Ryoku $want cannot ship ryoku-desktop $2 from $RYOKU_REPO_URL. Check the ISO package channel before downloading the closure."
+}
 read_served() {
   local repo name ver
   SERVED=()
@@ -183,6 +189,7 @@ read_served() {
     # stage_offline_repo matches by filename, so it dropped ryotunes unnoticed.
     RESOLVED["$name ${ver#*:}"]=1
   done < <("${PAC[@]}" -Sl --config "$conf" --dbpath "$work/db")
+  check_desktop_version "$(<"$REPO_ROOT/VERSION")" "${SERVED[ryoku-desktop]:-}"
 }
 read_served
 # Pacman resolves duplicate names from the first repository, regardless of
