@@ -70,13 +70,17 @@ func ryokuChannel() string {
 			return channel
 		}
 	}
-	if c := sys.TrackedChannel(); c != "" {
-		return c
+	c := sys.TrackedChannel()
+	if c == "" {
+		c = strings.TrimSpace(os.Getenv("RYOKU_CHANNEL"))
 	}
-	if c := strings.TrimSpace(os.Getenv("RYOKU_CHANNEL")); c != "" {
-		return c
+	switch c {
+	case "hyperion":
+		return "unstable-dev"
+	case "":
+		return "main"
 	}
-	return "main"
+	return c
 }
 
 // deployedFile records the commit the last deploy laid down. The channel is

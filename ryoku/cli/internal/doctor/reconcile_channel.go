@@ -28,6 +28,11 @@ func reconcileUpdateChannel(checkOnly bool) recResult {
 	if ch == "" {
 		return okRes(i18n.T("no tracked update channel recorded"))
 	}
+	if ch == "hyperion" {
+		// The updater follows the gated successor and handles local edits.
+		// Never check out or reset a cached copy of the retired branch.
+		return okRes(i18n.T("Hyperion updates now follow unstable-dev through `ryoku update`"))
+	}
 	head, _ := sys.RunOut("git", "-C", repo, "symbolic-ref", "--short", "--quiet", "HEAD")
 	head = strings.TrimSpace(head)
 	if head == ch {

@@ -66,7 +66,7 @@ func TestPackageChannelForAliases(t *testing.T) {
 // The retired track arguments fail with the replacement named, with or without
 // --source, and never touch the system.
 func TestCmdTrackRetiresOldNames(t *testing.T) {
-	repl := map[string]string{"main": "stable", "unstable-dev": "unstable"}
+	repl := map[string]string{"main": "stable", "unstable-dev": "unstable", "hyperion": "unstable"}
 	for name, want := range repl {
 		for _, args := range [][]string{{name}, {name, "--source"}} {
 			err := cmdTrack(args)

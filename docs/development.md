@@ -148,20 +148,19 @@ Where a change lives decides whether, and how, it reaches an installed machine.
   put the same change into signed native testing repositories and frozen builds.
   Stable receives it when a release is tagged (`docs/updates.md`, "Publishing:
   releases and channels").
-- **Push, or work on a branch that is not the channel.** `ryoku update` on a
-  checkout reconciles the branch it is ON onto `origin/<channel>`: a clean
-  fast-forward when it can, and a `git reset --hard` when the branch has diverged
-  (`ryoku/cli/internal/updater/channel.go`, `syncChannel`). The channel branch is
-  meant to mirror upstream, so **commits sitting unpushed on `unstable-dev` are
-  dropped by the next `ryoku update`** (they survive only in the reflog). Push
-  them, or keep them on any other branch. Local edits to tracked files are never
-  touched: the deploy runs on what is checked out.
-- **A line no channel publishes (`hyperion`, Ryoku v2).** Deploy it from its
-  checkout and `ryoku update` keeps redeploying that branch. The installed
-  `[ryoku]` packages still come from the channel, and when pacman upgrades
-  `ryoku-desktop` its hook materializes the channel's config over the deploy, so
-  hold the packages built from this repo with `IgnorePkg` in `/etc/pacman.conf`
-  while the box runs that line.
+- **Source checkouts.** Push local commits before updating a channel branch.
+  The updater can reset a diverged channel to its remote after backing up the
+  commits. It leaves a diverged development branch alone and asks before
+  moving tracked edits. Review any overlapping paths before accepting.
+- **Former Hyperion testers.** Ryoku v2 now ships on `unstable-dev`.
+  Current tools follow that branch when the recorded desktop channel still
+  says `hyperion`. An older CLI cannot fetch fixes from the retired branch.
+  For a dedicated test clone, `ryoku track unstable` rebuilds the desktop.
+  For a developer checkout, keep the working tree and its recorded path.
+  Change only `RYOKU_CHANNEL=hyperion` to `RYOKU_CHANNEL=unstable-dev` in
+  `~/.config/environment.d/ryoku.conf` and verify with `ryoku channel --json`.
+  Review local package holds before installing a new compositor. Ryotunes
+  and Ryoport still publish v2 from their own `hyperion` branches.
 - **The installer (`installation/`)** runs once from the ISO. Fixes here reach
   only new installs from a new ISO, never an existing machine.
 - **Package-set additions (`system/packages/`)** are pacstrapped at install.

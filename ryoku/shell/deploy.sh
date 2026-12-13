@@ -1211,7 +1211,7 @@ if command -v sudo >/dev/null 2>&1 && command -v pacman >/dev/null 2>&1; then
   _rkey=EB6D3C0F55A7B3CABA6B2838847B274F025DD6E3
   _rbase="https://repo.ryoku.dev/stable"
   case "${RYOKU_CHANNEL:-$(sed -n 's/^RYOKU_CHANNEL=//p' "$HOME/.config/environment.d/ryoku.conf" 2>/dev/null)}" in
-    unstable-dev) _rserver="$_rbase/channels/testing/\$arch" ;;
+    unstable-dev | hyperion) _rserver="$_rbase/channels/testing/\$arch" ;;
     *)            _rserver="$_rbase/\$arch" ;;
   esac
   _rcur="$(awk '/^\[ryoku\]/{f=1;next} /^\[/{f=0} f && /^Server/{sub(/^Server *= */,""); print; exit}' /etc/pacman.conf)"

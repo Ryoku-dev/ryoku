@@ -64,7 +64,7 @@ func retiredTrackName(name string) string {
 	switch name {
 	case "main":
 		return sys.ChannelStable
-	case "unstable-dev":
+	case "unstable-dev", "hyperion":
 		return sys.ChannelUnstable
 	}
 	return ""

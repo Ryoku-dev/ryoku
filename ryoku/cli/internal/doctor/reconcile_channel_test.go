@@ -38,6 +38,23 @@ func TestReconcileUpdateChannelNoCheckout(t *testing.T) {
 	}
 }
 
+func TestRetiredChannelLeavesDeveloperCheckoutAlone(t *testing.T) {
+	home := t.TempDir()
+	repo := filepath.Join(home, "ryoku-arch")
+	mkRyokuArch(t, home, repo)
+	gitT(t, repo, "branch", "hyperion")
+	gitT(t, repo, "checkout", "-b", "unstable-dev")
+	t.Setenv("RYOKU_REPO", repo)
+	t.Setenv("XDG_CONFIG_HOME", filepath.Join(home, ".config"))
+	writeTrackedChannel(t, home, "hyperion")
+	if r := reconcileUpdateChannel(false); r.status != recOK {
+		t.Fatalf("retired channel: %s", r.detail)
+	}
+	if branch := strings.TrimSpace(gitT(t, repo, "branch", "--show-current")); branch != "unstable-dev" {
+		t.Fatalf("doctor switched to %q", branch)
+	}
+}
+
 // The core heal: a checkout left on the wrong branch (tracked unstable-dev, but
 // sitting on main after a track toggle) is put back on the tracked branch, so
 // `ryoku update` stops measuring against the wrong channel.

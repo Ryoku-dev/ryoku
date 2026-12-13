@@ -251,18 +251,29 @@ func TestStatusReportsTheGateOnlyOnUnstableDev(t *testing.T) {
 	mustGit(t, "", "init", "--bare", "-b", "main", origin)
 	mustGit(t, "", "clone", origin, work)
 	commitPush(t, work, "README", "one\n", "first commit", "main")
-	for _, branch := range []string{"unstable-dev", "hyperion"} {
+	for _, branch := range []string{"unstable-dev", "feature"} {
 		mustGit(t, work, "push", "origin", "main:"+branch)
 	}
 	t.Setenv("RYOKU_REPO", work)
 	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
 	t.Setenv("XDG_STATE_HOME", t.TempDir())
 
-	for ch, wantGate := range map[string]bool{"unstable-dev": true, "main": false, "hyperion": false} {
+	for ch, wantGate := range map[string]bool{"unstable-dev": true, "hyperion": true, "main": false, "feature": false} {
 		t.Setenv("RYOKU_CHANNEL", ch)
 		if got := baseStatus().ChannelCheck != nil; got != wantGate {
 			t.Errorf("%s: gate reported = %v, want %v", ch, got, wantGate)
 		}
+	}
+	t.Setenv("RYOKU_CHANNEL", "main")
+	dir := filepath.Join(os.Getenv("XDG_CONFIG_HOME"), "environment.d")
+	if err := os.MkdirAll(dir, 0700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "ryoku.conf"), []byte("RYOKU_CHANNEL=hyperion\n"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if got := ryokuChannel(); got != "unstable-dev" {
+		t.Fatalf("retired track selected %q", got)
 	}
 }
 

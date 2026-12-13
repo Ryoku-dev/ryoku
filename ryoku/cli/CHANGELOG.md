@@ -1,6 +1,7 @@
 # Ryoku CLI Changelog
 
 ## Unreleased
+- Former Hyperion desktop checkouts now follow unstable updates. The desktop repair tool leaves the retired branch alone.
 - **Update consent requires a private runtime directory.** When it is missing
   or shared, the desktop prompt falls back to a terminal. A Hub update
   declines the checkout change in that situation.
