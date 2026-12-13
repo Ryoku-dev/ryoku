@@ -20,81 +20,49 @@ import (
 
 const (
 	ryotunesSocketUnit       = "ryotunesd.socket"
-	legacyRyoportDesktopFile = "ryovm.desktop"
+	legacyRyoportDesktopFile = apprelease.LegacyDesktopID
 )
 
 var (
 	ryotunesEnsure = func(ctx context.Context) (apprelease.Status, error) {
-		return apprelease.Ryotunes.OnLine(sys.SourceLine()).Ensure(ctx)
+		return apprelease.Ryotunes.OnLine(apprelease.CurrentLine()).Ensure(ctx)
 	}
-	ryoportEnsure   = apprelease.Ryoport.Ensure
+	ryoportEnsure = func(ctx context.Context) (apprelease.Status, error) {
+		return apprelease.Ryoport.OnLine(apprelease.CurrentLine()).Ensure(ctx)
+	}
 	appPackageOwner = func(path string) (string, error) {
 		return host.Default().PackageOwner(path)
 	}
 	ryoportCheckout = func() bool {
-		return sys.SourceLine() == apprelease.HyperionLine && sys.ResolveRepo() != ""
+		return apprelease.RyoportCheckout()
 	}
 	ryoportCheckoutVersion = apprelease.CheckoutRyoportVersion
+	reconcileAccount       = apprelease.App.Reconcile
 )
 
 type appReconcileSpec struct {
 	app        apprelease.App
 	ensure     func(context.Context) (apprelease.Status, error)
 	socketUnit string
-	staleUser  func() (string, func())
-	legacyDrop func() (bool, string, func())
 }
 
 func reconcileRyotunes(checkOnly bool) recResult {
-	bin := filepath.Join(sys.Home(), ".local", "bin", "ryotunes")
+
 	return reconcileIndependentApp(appReconcileSpec{
-		app: apprelease.Ryotunes.OnLine(sys.SourceLine()), ensure: ryotunesEnsure, socketUnit: ryotunesSocketUnit,
-		staleUser: func() (string, func()) {
-			stale := staleUserRyotunes(bin)
-			if stale == "" {
-				return "", nil
-			}
-			return i18n.Tf("%s in ~/.local/bin shadows the packaged app", stale), func() {
-				removeStaleUserRyotunes(bin)
-			}
-		},
+		app: apprelease.Ryotunes.OnLine(apprelease.CurrentLine()), ensure: ryotunesEnsure, socketUnit: ryotunesSocketUnit,
 	}, checkOnly)
 }
 
 func reconcileRyoport(checkOnly bool) recResult {
 	return reconcileIndependentApp(appReconcileSpec{
-		app: apprelease.Ryoport, ensure: ryoportEnsure,
-		staleUser: func() (string, func()) {
-			if !doctorPackageInstalled("ryoport") && ryoportCheckoutVersion() != "" {
-				return "", nil
-			}
-			if _, err := os.Stat(filepath.Join(sys.Home(), ".local/share/ryoku/ryoport-release")); err != nil {
-				return "", nil
-			}
-			return i18n.T("the checkout Ryoport files need retiring"), func() {
-				_ = apprelease.RemoveCheckoutRyoport()
-				if !doctorPackageInstalled("ryoport") && heldByLegacyOwner(apprelease.Ryoport) {
-					path := filepath.Join(sys.Xdg("XDG_DATA_HOME", ".local/share"), "applications", legacyRyoportDesktopFile)
-					_ = os.MkdirAll(filepath.Dir(path), 0o755)
-					_ = os.WriteFile(path, []byte("[Desktop Entry]\nType=Application\nName=Ryoport\nHidden=true\n"), 0o644)
-				}
-			}
-		},
-		legacyDrop: func() (bool, string, func()) {
-			path := filepath.Join(sys.Xdg("XDG_DATA_HOME", ".local/share"), "applications", legacyRyoportDesktopFile)
-			data, err := os.ReadFile(path)
-			if err != nil || !ryoportDesktopOptedOut(data) {
-				return false, "", nil
-			}
-			if ryoportCheckout() && heldByLegacyOwner(apprelease.Ryoport) {
-				if provisioned()["ryoport"] && ryoportCheckoutVersion() == "" {
-					return false, "", nil
-				}
-				return true, i18n.T("the old Ryoport launcher opt-out is still recorded"), func() { _ = apprelease.RemoveCheckoutRyoport() }
-			}
-			return true, i18n.T("the old Ryoport launcher opt-out is still recorded"), func() { _ = os.Remove(path) }
-		},
+		app: apprelease.Ryoport.OnLine(apprelease.CurrentLine()), ensure: ryoportEnsure,
 	}, checkOnly)
+}
+
+func hidLegacyRyoport() bool {
+	path := filepath.Join(sys.Xdg("XDG_DATA_HOME", ".local/share"), "applications", legacyRyoportDesktopFile)
+	data, err := os.ReadFile(path)
+	return err == nil && ryoportDesktopOptedOut(data)
 }
 
 func ryoportDesktopOptedOut(data []byte) bool {
@@ -134,33 +102,35 @@ func reconcileIndependentApp(spec appReconcileSpec, checkOnly bool) recResult {
 	}
 
 	var problems, fixes []string
-	var apply []func()
-	installed := doctorPackageInstalled(spec.app.Name)
+
+	packaged := doctorPackageInstalled(spec.app.Name)
+	installed := packaged
 	checkout := spec.app.Name == apprelease.Ryoport.Name && manager == host.Pacman && ryoportCheckout()
-	local := checkout && ryoportCheckoutVersion() != ""
+	local := !packaged && checkout && ryoportCheckoutVersion() != ""
 	installed = installed || local
 	if !checkOnly && installed {
 		recordProvisioned(spec.app.Name)
 	}
-	legacyRemoved := false
-	if spec.legacyDrop != nil {
-		found, problem, fix := spec.legacyDrop()
-		legacyRemoved = found
-		if legacyRemoved {
-			problems = append(problems, problem)
-			fixes = append(fixes, "ryoku doctor")
-			if fix != nil {
-				apply = append(apply, fix)
-			}
-		}
+	// An existing hidden entry is a user choice. Record it once, leaving the
+	// override in place even when its contents differ from the installer template.
+	port := spec.app.Name == apprelease.Ryoport.Name
+	optedOut := port && !installed && hidLegacyRyoport()
+	recorded := provisioned()[spec.app.Name]
+	legacyRemoved := optedOut && !recorded
+	maskMissing := port && !installed && checkout && recorded && !optedOut && heldByLegacyOwner(spec.app)
+	if legacyRemoved || maskMissing {
+		problems = append(problems, i18n.T("the old Ryoport launcher opt-out needs recording"))
+		fixes = append(fixes, "ryoku doctor")
 	}
-	if spec.staleUser != nil {
-		if problem, fix := spec.staleUser(); problem != "" {
-			problems = append(problems, problem)
+	stale := false
+	if packaged {
+		stale, err = reconcileAccount(spec.app, true)
+		if err != nil {
+			return failRes(i18n.T("could not check %s launchers: %v"), spec.app.Name, err)
+		}
+		if stale {
+			problems = append(problems, i18n.Tf("an older %s launcher still shadows the package", spec.app.Name))
 			fixes = append(fixes, "ryoku doctor")
-			if fix != nil {
-				apply = append(apply, fix)
-			}
 		}
 	}
 
@@ -169,7 +139,7 @@ func reconcileIndependentApp(spec appReconcileSpec, checkOnly bool) recResult {
 		installFix = "ryoku update"
 	}
 	managedDesktop := sys.ResolveRepo() != "" || doctorPackageInstalled("ryoku-desktop")
-	removed := provisioned()[spec.app.Name] && !installed || legacyRemoved
+	removed := recorded && !installed || optedOut
 	held := !installed && heldByLegacyOwner(spec.app) && !checkout
 	missing := managedDesktop && !installed && !removed && !held
 	if missing {
@@ -209,13 +179,12 @@ func reconcileIndependentApp(spec appReconcileSpec, checkOnly bool) recResult {
 		return wouldRes("%s", strings.Join(problems, "; ")).withFix(strings.Join(fixes, " && "))
 	}
 	if legacyRemoved {
-		if checkout {
-			_ = apprelease.RemoveCheckoutRyoport()
-		}
 		recordProvisioned(spec.app.Name)
 	}
-	for _, fix := range apply {
-		fix()
+	if maskMissing {
+		if err := apprelease.HideLegacyRyoport(); err != nil {
+			return failRes(i18n.T("could not hide the old Ryoport launcher: %v"), err)
+		}
 	}
 	if missing {
 		if manager == host.Pacman {
@@ -233,6 +202,11 @@ func reconcileIndependentApp(spec appReconcileSpec, checkOnly bool) recResult {
 			return failRes(i18n.T("could not install %s: %v"), spec.app.Name, err).withFix(installFix)
 		}
 		recordProvisioned(spec.app.Name)
+	}
+	if stale || missing && doctorPackageInstalled(spec.app.Name) {
+		if _, err := reconcileAccount(spec.app, false); err != nil {
+			return failRes(i18n.T("could not retire the old %s launcher: %v"), spec.app.Name, err)
+		}
 	}
 	if socketMissing {
 		_ = exec.Command("systemctl", "--user", "daemon-reload").Run()
@@ -289,40 +263,4 @@ func appUpdateNote(app apprelease.App) (recResult, bool) {
 func userSocketEnabled(unit string) bool {
 	out, _ := exec.Command("systemctl", "--user", "is-enabled", unit).Output()
 	return strings.TrimSpace(string(out)) == "enabled"
-}
-
-func removeStaleUserRyotunes(bin string) {
-	appshare := sys.Xdg("XDG_DATA_HOME", ".local/share")
-	for _, path := range []string{
-		bin,
-		filepath.Join(appshare, "applications", "ryotunes.desktop"),
-		filepath.Join(appshare, "ryoku", "ryotunes.commit"),
-		filepath.Join(appshare, "icons", "hicolor", "scalable", "apps", "ryotunes.svg"),
-	} {
-		_ = os.Remove(path)
-	}
-	icons, _ := filepath.Glob(filepath.Join(appshare, "icons", "hicolor", "*", "apps", "ryotunes.png"))
-	for _, path := range icons {
-		_ = os.Remove(path)
-	}
-}
-
-func staleUserRyotunes(bin string) string {
-	st, err := os.Stat(bin)
-	if err != nil || st.IsDir() {
-		return ""
-	}
-	head := make([]byte, 4096)
-	if file, err := os.Open(bin); err == nil {
-		n, _ := file.Read(head)
-		file.Close()
-		head = head[:n]
-	}
-	if strings.HasPrefix(string(head), "#!") && strings.Contains(string(head), "music.youtube.com") {
-		return "the Chromium YouTube Music wrapper"
-	}
-	if sys.Exists(filepath.Join(sys.Xdg("XDG_DATA_HOME", ".local/share"), "ryoku", "ryotunes.commit")) {
-		return "a locally built ryotunes"
-	}
-	return ""
 }

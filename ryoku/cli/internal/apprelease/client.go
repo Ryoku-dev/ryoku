@@ -54,6 +54,7 @@ type Client struct {
 	listFiles        func(ctx context.Context, path string) ([]string, error)    // pacman -Qlpq
 	fileOwners       func(path string) []string                                  // pacman -Qoq
 	legacyInstall    func(context.Context, string, string) error
+	explicitCheckout bool
 }
 
 // pkgMeta is the identity a package file claims, read from its own pacman
@@ -90,9 +91,15 @@ func defaultClient(app App, opts Options) *Client {
 		listFiles:  defaultListFiles,
 		fileOwners: defaultFileOwners,
 	}
-	if app.Name == Ryoport.Name && sys.SourceLine() == HyperionLine && sys.ResolveRepo() != "" && os.Geteuid() != 0 {
+	if app.Name == Ryoport.Name && app.Prerelease() && RyoportCheckout() {
 		c.legacyInstall = func(ctx context.Context, path, version string) error {
-			return installCheckoutRyoport(ctx, sys.Home(), path, version)
+			if _, ok := CheckoutRyoport(); !ok {
+				return fmt.Errorf("Ryoport package ownership changed")
+			}
+			if err := checkCheckoutDependencies(ctx, path); err != nil {
+				return err
+			}
+			return installCheckoutRyoport(ctx, sys.Home(), path, version, c.explicitCheckout)
 		}
 		c.installedVersion = func(pkg string) string {
 			if version := defaultInstalledVersion(pkg); version != "" {

@@ -1,6 +1,9 @@
 # Ryoku CLI Changelog
 
 ## Unreleased
+- Testing follows Ryotunes and Ryoport v2. Updates retire recognized older
+  launchers only after verifying the new package. A testing checkout can
+  install Ryoport for the account when the desktop owns the system files.
 - `ryoku doctor` checks Quickshell's Qt compatibility, recognises the
   active shell's authentication agent and names plugins incompatible with
   the running window manager without loading them (#1062, #1089, #1087).

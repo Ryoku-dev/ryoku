@@ -46,7 +46,7 @@ var catalogue = [...]App{
 	{
 		ID: "ryoport", Name: "Ryoport", Package: "ryoport",
 		Summary:   "The fleet dashboard for virtual machines, SSH servers and remote consoles.",
-		DesktopID: "dev.ryoku.ryoport.desktop", Homepage: "https://github.com/ryoku-dev/ryoport",
+		DesktopID: apprelease.CheckoutDesktopID, Homepage: "https://github.com/ryoku-dev/ryoport",
 		Release: &apprelease.Ryoport,
 	},
 	{
@@ -63,7 +63,7 @@ var catalogue = [...]App{
 	{
 		ID: "ryostore", Name: "Ryostore", Package: "ryoku-desktop",
 		Summary:   "The store for bar styles, plugins, widgets and more. Part of the Ryoku desktop.",
-		DesktopID: "ryostore.desktop", Homepage: "https://github.com/ryoku-dev/ryostore-revamped",
+		DesktopID: "ryostore.desktop", Homepage: "https://github.com/Ryoku-dev/ryostore",
 		Builtin: true,
 	},
 }

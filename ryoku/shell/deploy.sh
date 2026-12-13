@@ -1207,20 +1207,6 @@ stage_qylock_user() {
 # it needs no network; the stanza is added once and repointed when the tracked
 # branch changes, and a [ryoku] that points somewhere Ryoku does not publish
 # (a private mirror) is left alone. Skipped cleanly without sudo (CI).
-# The Chromium wrapper this script once laid into ~/.local/bin is retired
-# first so it can never shadow the app.
-if [[ -f "$bindir/ryotunes" ]] && [[ "$(head -c 2 "$bindir/ryotunes" 2>/dev/null)" == '#!' ]] \
-   && grep -q 'music.youtube.com' "$bindir/ryotunes"; then
-  rm -f "$bindir/ryotunes" "$appshare/applications/ryotunes.desktop" \
-    "$appshare/icons/hicolor/scalable/apps/ryotunes.svg"
-  say "retired the ryotunes chromium wrapper"
-fi
-# a locally built copy from the interim makepkg path shadows the package on PATH
-if [[ -x "$bindir/ryotunes" ]] && [[ -f "$HOME/.local/share/ryoku/ryotunes.commit" ]]; then
-  rm -f "$bindir/ryotunes" "$appshare/applications/ryotunes.desktop" \
-    "$HOME/.local/share/ryoku/ryotunes.commit" "$appshare"/icons/hicolor/*/apps/ryotunes.png
-  say "retired the locally built ryotunes (the package takes over)"
-fi
 if command -v sudo >/dev/null 2>&1 && command -v pacman >/dev/null 2>&1; then
   _rkey=EB6D3C0F55A7B3CABA6B2838847B274F025DD6E3
   _rbase="https://repo.ryoku.dev/stable"
@@ -1252,9 +1238,14 @@ if command -v sudo >/dev/null 2>&1 && command -v pacman >/dev/null 2>&1; then
   _rovw='/usr/bin/ryoku-*,/usr/lib/systemd/system/ryoku-*,/usr/lib/initcpio/install/ryoku-*,/usr/share/polkit-1/rules.d/*ryoku*.rules,/usr/share/plymouth/themes/ryoku/*,/usr/share/ryoku/boot/*,/usr/share/ryoku/lockscreen/ryoku-*,/usr/share/ryoku/lockscreen/install-qylock,/etc/systemd/logind.conf.d/10-ryoku-lid.conf,/etc/boot/hooks/post.d/*ryoku*,/etc/modules-load.d/*ryoku*,/usr/lib/udev/rules.d/*ryoku*.rules,/usr/lib/environment.d/*ryoku*,/usr/share/ryoku/xdg/dbus-1/services/*,/usr/share/ryoku/brand/*,/usr/share/ryoku/npmrc,/usr/local/share/applications/mimeapps.list'
   # LC_ALL=C: the stray parse below reads pacman's English "exists in filesystem"
   _pac_ryotunes() { sudo env LC_ALL=C pacman -Syu --needed --noconfirm --overwrite "$_rovw" ryotunes; }
+  # Only retire a checkout launcher once the replacement is installed and verified.
+  _ryotunes_installed() {
+    say "ryotunes from [ryoku]: $(pacman -Q ryotunes 2>/dev/null | awk '{print $2}')${1:-}"
+    "$bindir/ryoku" apps reconcile ryotunes || say "  check the Ryotunes launcher with ryoku doctor"
+  }
   # shellcheck disable=SC2024
   if _pac_ryotunes >"$_plog" 2>&1; then
-    say "ryotunes from [ryoku]: $(pacman -Q ryotunes 2>/dev/null | awk '{print $2}')"
+    _ryotunes_installed
   elif grep -q 'exists in filesystem' "$_plog"; then
     # a new package now claims files that exist unowned (an installer/deploy
     # stray for any package, not just ryoku): remove the ones no package owns and
@@ -1266,7 +1257,7 @@ if command -v sudo >/dev/null 2>&1 && command -v pacman >/dev/null 2>&1; then
     done < <(sed -n 's/.*: \(\/[^ ]*\) exists in filesystem.*/\1/p' "$_plog")
     # shellcheck disable=SC2024
     if [ "${#_strays[@]}" -gt 0 ] && sudo rm -f "${_strays[@]}" && _pac_ryotunes >>"$_plog" 2>&1; then
-      say "ryotunes from [ryoku]: $(pacman -Q ryotunes 2>/dev/null | awk '{print $2}') (cleared ${#_strays[@]} unowned file(s))"
+      _ryotunes_installed " (cleared ${#_strays[@]} unowned file(s))"
     else
       say "  ryotunes not installed from [ryoku] (file conflicts remain; see $_plog)"
     fi

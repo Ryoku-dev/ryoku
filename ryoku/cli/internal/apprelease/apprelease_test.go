@@ -164,10 +164,10 @@ func newClient(t *testing.T, srv *httptest.Server, f *fixture, installed string,
 }
 
 func stableFixture() *fixture {
-	pkg := "ryotunes-2.5.0-1-x86_64.pkg.tar.zst"
+	pkg := "ryotunes-1.5.0-1-x86_64.pkg.tar.zst"
 	return &fixture{
 		repo:     "ryoku-dev/ryotunes",
-		tag:      "v2.5.0",
+		tag:      "v1.5.0",
 		pkgAsset: pkg,
 		pkgBytes: []byte("fake ryotunes package payload"),
 	}
@@ -206,7 +206,7 @@ func TestCheckReportsAvailable(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Check: %v", err)
 	}
-	want := Status{Installed: "2.4.0-1", Latest: "1:2.5.0-1", Available: true}
+	want := Status{Installed: "2.4.0-1", Latest: "1:1.5.0-1", Available: true}
 	if st != want {
 		t.Fatalf("Check: got %+v, want %+v", st, want)
 	}
@@ -232,8 +232,8 @@ func TestCheckOfflineCacheThenError(t *testing.T) {
 	if err != nil {
 		t.Fatalf("offline Check with cache: unexpected error: %v", err)
 	}
-	if st.Latest != "1:2.5.0-1" {
-		t.Fatalf("offline Check: want cached Latest 1:2.5.0-1, got %q", st.Latest)
+	if st.Latest != "1:1.5.0-1" {
+		t.Fatalf("offline Check: want cached Latest 1:1.5.0-1, got %q", st.Latest)
 	}
 
 	// A fresh client with no cache and no server must surface the error, never a
@@ -259,10 +259,10 @@ func TestCheckRejectsPoisonedCache(t *testing.T) {
 	c := newClient(t, srv, f, "2.4.0-1", pkgMeta{}, nil, &rec)
 
 	poison := relInfo{
-		Tag:      "v2.5.0",
-		Version:  "1:2.5.0-1",
-		PkgAsset: "ryotunes-2.5.0-1-x86_64.pkg.tar.zst/../../etc/evil",
-		ShaAsset: "ryotunes-2.5.0-1-x86_64.pkg.tar.zst.sha256",
+		Tag:      "v1.5.0",
+		Version:  "1:1.5.0-1",
+		PkgAsset: "ryotunes-1.5.0-1-x86_64.pkg.tar.zst/../../etc/evil",
+		ShaAsset: "ryotunes-1.5.0-1-x86_64.pkg.tar.zst.sha256",
 	}
 	b, _ := json.Marshal(poison)
 	if err := os.MkdirAll(c.cacheDir, 0o755); err != nil {
@@ -287,11 +287,11 @@ func TestCheckRejectsPoisonedCache(t *testing.T) {
 func TestDiscoveryRejectsMalformedAssets(t *testing.T) {
 	cases := map[string][]string{
 		"tag/version mismatch": {"ryotunes-9.9.9-1-x86_64.pkg.tar.zst", "ryotunes-9.9.9-1-x86_64.pkg.tar.zst.sha256"},
-		"path traversal":       {"ryotunes-2.5.0-../../evil-x86_64.pkg.tar.zst", "ryotunes-2.5.0-../../evil-x86_64.pkg.tar.zst.sha256"},
-		"zero pkgrel":          {"ryotunes-2.5.0-0-x86_64.pkg.tar.zst", "ryotunes-2.5.0-0-x86_64.pkg.tar.zst.sha256"},
-		"nonnumeric pkgrel":    {"ryotunes-2.5.0-1a-x86_64.pkg.tar.zst", "ryotunes-2.5.0-1a-x86_64.pkg.tar.zst.sha256"},
-		"wrong arch":           {"ryotunes-2.5.0-1-aarch64.pkg.tar.zst", "ryotunes-2.5.0-1-aarch64.pkg.tar.zst.sha256"},
-		"ambiguous pkgrel":     {"ryotunes-2.5.0-1-x86_64.pkg.tar.zst", "ryotunes-2.5.0-2-x86_64.pkg.tar.zst", "ryotunes-2.5.0-1-x86_64.pkg.tar.zst.sha256"},
+		"path traversal":       {"ryotunes-1.5.0-../../evil-x86_64.pkg.tar.zst", "ryotunes-1.5.0-../../evil-x86_64.pkg.tar.zst.sha256"},
+		"zero pkgrel":          {"ryotunes-1.5.0-0-x86_64.pkg.tar.zst", "ryotunes-1.5.0-0-x86_64.pkg.tar.zst.sha256"},
+		"nonnumeric pkgrel":    {"ryotunes-1.5.0-1a-x86_64.pkg.tar.zst", "ryotunes-1.5.0-1a-x86_64.pkg.tar.zst.sha256"},
+		"wrong arch":           {"ryotunes-1.5.0-1-aarch64.pkg.tar.zst", "ryotunes-1.5.0-1-aarch64.pkg.tar.zst.sha256"},
+		"ambiguous pkgrel":     {"ryotunes-1.5.0-1-x86_64.pkg.tar.zst", "ryotunes-1.5.0-2-x86_64.pkg.tar.zst", "ryotunes-1.5.0-1-x86_64.pkg.tar.zst.sha256"},
 	}
 	for name, assets := range cases {
 		t.Run(name, func(t *testing.T) {
@@ -356,8 +356,8 @@ func TestUpgradeChecksumMismatch(t *testing.T) {
 // before pacman runs, even when its checksum is correct.
 func TestUpgradeWrongPackageIdentity(t *testing.T) {
 	cases := map[string]pkgMeta{
-		"wrong name":    {Name: "notryotunes", Version: "1:2.5.0-1", Arch: wantArch},
-		"wrong arch":    {Name: Ryotunes.Name, Version: "1:2.5.0-1", Arch: "aarch64"},
+		"wrong name":    {Name: "notryotunes", Version: "1:1.5.0-1", Arch: wantArch},
+		"wrong arch":    {Name: Ryotunes.Name, Version: "1:1.5.0-1", Arch: "aarch64"},
 		"wrong version": {Name: Ryotunes.Name, Version: "1:9.9.9-1", Arch: wantArch},
 	}
 	for name, meta := range cases {
@@ -382,9 +382,9 @@ func TestUpgradeWrongPackageIdentity(t *testing.T) {
 // Upgrade never installs a build that is not strictly newer than what is
 // installed: no download, no pacman, Updated false.
 func TestUpgradeNoDowngrade(t *testing.T) {
-	for _, installed := range []string{"1:2.5.0-1", "1:2.6.0-1"} {
+	for _, installed := range []string{"1:1.5.0-1", "1:2.6.0-1"} {
 		t.Run("installed_"+installed, func(t *testing.T) {
-			f := stableFixture() // latest is 2.5.0-1
+			f := stableFixture() // latest is 1.5.0-1
 			srv := f.server()
 			defer srv.Close()
 			var rec recorder
@@ -495,7 +495,7 @@ func TestEnsure(t *testing.T) {
 		if err != nil {
 			t.Fatalf("Ensure: %v", err)
 		}
-		want := Status{Installed: "1:2.5.0-1", Latest: "1:2.5.0-1", Updated: true}
+		want := Status{Installed: "1:1.5.0-1", Latest: "1:1.5.0-1", Updated: true}
 		if st != want {
 			t.Fatalf("Ensure: got %+v, want %+v", st, want)
 		}
@@ -508,7 +508,7 @@ func TestEnsure(t *testing.T) {
 		srv := f.server()
 		defer srv.Close()
 		var rec recorder
-		c := newClient(t, srv, f, "1:2.5.0-1", pkgMeta{}, nil, &rec)
+		c := newClient(t, srv, f, "1:1.5.0-1", pkgMeta{}, nil, &rec)
 
 		st, err := c.Ensure(context.Background())
 		if err != nil {
@@ -641,7 +641,7 @@ func TestTrustedHostAllowlist(t *testing.T) {
 func TestVerifyStagedDigest(t *testing.T) {
 	payload := []byte("staged bytes")
 	sum := sha256.Sum256(payload)
-	line := hex.EncodeToString(sum[:]) + "  /var/tmp/ryotunes-release.XXXX/ryotunes-2.5.0-1-x86_64.pkg.tar.zst\n"
+	line := hex.EncodeToString(sum[:]) + "  /var/tmp/ryotunes-release.XXXX/ryotunes-1.5.0-1-x86_64.pkg.tar.zst\n"
 
 	if err := verifyStagedDigest(line, sum[:]); err != nil {
 		t.Fatalf("verifyStagedDigest: matching digest rejected: %v", err)

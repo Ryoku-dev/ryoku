@@ -5,11 +5,11 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"os"
 	"time"
 
 	"ryoku-cli/internal/apprelease"
 	"ryoku-cli/internal/host"
-	"ryoku-cli/internal/sys"
 
 	i18n "ryoku-i18n"
 )
@@ -22,6 +22,7 @@ type Row struct {
 	Package   string `json:"package"`
 	Homepage  string `json:"homepage"`
 	Installed bool   `json:"installed"`
+	Checkout  bool   `json:"checkout,omitempty"`
 	Version   string `json:"version,omitempty"`
 	Latest    string `json:"latest,omitempty"`
 	Update    bool   `json:"update"`
@@ -52,6 +53,7 @@ type packages interface {
 // release on its line.
 type Lister struct {
 	Packages packages
+	Checkout func() (version string, eligible bool)
 	Line     string
 	Latest   func(context.Context, apprelease.App) (string, error)
 }
@@ -86,6 +88,13 @@ func (l Lister) List(ctx context.Context) (Report, error) {
 		}
 		version, err := l.Packages.PackageVersion(app.Package)
 		row.Installed = err == nil && version != ""
+		if !row.Installed && app.ID == "ryoport" && row.Lane == LaneAppRelease && app.ReleaseOn(l.Line).Prerelease() && l.Checkout != nil {
+			version, row.Checkout = l.Checkout()
+			row.Installed = row.Checkout && version != ""
+			if row.Installed {
+				row.DesktopID = apprelease.CheckoutLauncher()
+			}
+		}
 		if row.Installed {
 			row.Version = version
 		}
@@ -95,7 +104,7 @@ func (l Lister) List(ctx context.Context) (Report, error) {
 			report.Apps = append(report.Apps, row)
 			continue
 		}
-		if row.Installed {
+		if row.Installed && !row.Checkout {
 			if size, ok := l.Packages.InstalledSize(app.Package); ok {
 				row.SizeBytes = size
 			}
@@ -116,13 +125,33 @@ func (l Lister) List(ctx context.Context) (Report, error) {
 
 // Main is `ryoku apps ...` for the signed-in user.
 func Main(args []string, stdout, stderr io.Writer) int {
+	if len(args) > 0 && args[0] == "reconcile" {
+		if len(args) != 2 || (args[1] != "ryoport" && args[1] != "ryotunes") {
+			fmt.Fprintln(stderr, "usage: ryoku apps reconcile ryotunes|ryoport")
+			return exitUsage
+		}
+		if os.Geteuid() == 0 {
+			fmt.Fprintln(stderr, "ryoku apps reconcile must run as the signed-in user")
+			return exitRefused
+		}
+		app, _ := Lookup(args[1])
+		if _, err := app.ReleaseOn(apprelease.CurrentLine()).Reconcile(false); err != nil {
+			fmt.Fprintf(stderr, "ryoku apps reconcile: %v\n", err)
+			return exitFailure
+		}
+		return exitOK
+	}
+	if len(args) > 0 && args[0] == "checkout" {
+		return checkoutMain(args[1:], stdout, stderr)
+	}
 	if len(args) == 0 || args[0] != "list" || len(args) > 2 || (len(args) == 2 && args[1] != "--json") {
 		fmt.Fprint(stderr, i18n.T("Usage: ryoku apps list [--json]\n"))
 		return 2
 	}
 	lister := Lister{
 		Packages: host.Default(),
-		Line:     sys.SourceLine(),
+		Checkout: apprelease.CheckoutRyoport,
+		Line:     apprelease.CurrentLine(),
 		Latest: func(ctx context.Context, app apprelease.App) (string, error) {
 			return app.Latest(ctx)
 		},

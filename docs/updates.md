@@ -163,7 +163,18 @@ import their official prebuilt packages into both mutable `[ryoku]` channels.
 Void and Fedora build the same releases in their signed native repositories, so
 XBPS and DNF update them with the rest of the Ryoku package set.
 
-On Arch and CachyOS:
+Stable stays on the latest published v1 releases. Testing and `unstable-dev`
+follow v2 prereleases from the two apps' own `hyperion` branches. The release
+resolver checks that the tagged commit belongs to the app's branch. Ryotunes
+keeps epoch 1, so a normal package upgrade replaces its v1 files, including
+the old QML client. Quit and reopen a running player to start the new version.
+
+In Ryoku Hub, open **Installed apps → Ryoku apps** and choose **Install** or
+**Update**. Once the inventory confirms installation, the switch controls
+visibility in app search. Removing an optional app leaves its settings and
+personal files in place.
+
+On Arch and CachyOS
 
 - **`ryoku update` installs a newer app build.** It resolves each installed
   app's latest release fresh, checks its sha256 sidecar and pacman identity
@@ -176,29 +187,22 @@ On Arch and CachyOS:
 - The release client trusts only each app's `ryoku-dev` release path. Ryotunes
   retains its epoch-1 package identity; Ryoport uses `ryoport <version>-1`
   without an epoch.
-- No app install takes a file another package owns. On a Hyperion checkout
-  with Ryoport still owned by an older `ryoku-desktop`, doctor deploys the
-  verified official release to `~/.local/share/ryoku/ryoport-release` instead.
-  The commands in `~/.local/bin` and the user launcher open the native app,
-  masking the old Quickshell entry without changing the package database.
-  Removing `~/.local/bin/ryoport` opts out; doctor retires the remaining local
-  commands and respects that removal. Once the native package is installed,
-  doctor retires the checkout copy automatically.
-- The scheduled refresh imports official packages byte for byte, signs them
-  with the Ryoku release key, and updates stable and testing without rebuilding
-  the desktop or changing frozen release snapshots. Unpublished checkout apps
-  can use the verified release directly without changing the public channel.
-- **A box that tracks the `hyperion` branch follows Ryotunes 2.** There the
-  Ryotunes release client reads the release list rather than GitHub's latest
-  release and takes the highest `v2.x.y` that carries a package, prereleases
-  included. The epoch, the checks above and the only-forward rule are the
-  same, and the line keeps its own lookup cache. Every other line, and
-  Ryoport everywhere, follows stable releases. Fedora and Void keep their
-  native 1.x packages.
-- **Settings and Ryostore install and update the apps on request.**
-  `ryoku-host apps ryoku install|update <app>` runs the same release client as
-  root, on the calling account's line, and streams its progress as events; the
-  repository-lane apps go through gpk (`docs/cli.md`).
+- When an older desktop package owns the Ryoport commands on a testing
+  checkout, the Hub installs the verified release for that account in
+  `~/.local/share/ryoku/ryoport-release`. The commands in `~/.local/bin`
+  and the user launcher open the native app. The desktop package keeps its
+  files. Use **Remove** in the same row to opt out.
+- After a successful install, Ryoku checks for old launchers in the account.
+  It verifies the replacement package and its ownership before retiring
+  recognized Ryoku copies. Use `ryoku doctor --check` to preview repairs.
+- The hourly workflow runs from the default branch. Stable uses the v1
+  importer from `main`. Testing checks out `unstable-dev` and refreshes
+  Ryotunes and Ryoport in sequence under the same database lock. Each
+  package keeps its upstream bytes and receives a Ryoku signature. Frozen
+  release snapshots stay unchanged.
+- The Hub and Ryostore use `ryoku-host apps ryoku install|update <app>`
+  for system packages. The helper reads the calling account's release line.
+  Apps from the distribution repository use gpk. See [CLI](cli.md).
 
 ## `ryoku update`
 

@@ -84,3 +84,29 @@ func TestSourceLineIgnoresDetachedAndJunk(t *testing.T) {
 		t.Fatalf("read past the 4 KiB bound: %q", got)
 	}
 }
+
+func TestAppReleaseLine(t *testing.T) {
+	for _, tt := range []struct{ tracked, branch, packages, want string }{
+		{"", "", "testing", "testing"},
+		{"", "", "stable", "stable"},
+		{"unstable-dev", "", "stable", "stable"},
+		{"main", "", "testing", "testing"},
+		{"unstable-dev", "", "v1.0.2", "v1.0.2"},
+		{"", "unstable-dev", "stable", "unstable-dev"},
+		{"main", "unstable-dev", "testing", "main"},
+		{"unstable-dev", "main", "stable", "unstable-dev"},
+		{"", "feature", "testing", "feature"},
+		{"hyperion", "", "", "hyperion"},
+	} {
+		home := box(t, tt.tracked, tt.branch, true)
+		t.Setenv("HOME", home)
+		t.Setenv("XDG_CONFIG_HOME", filepath.Join(home, ".config"))
+		t.Setenv("XDG_STATE_HOME", filepath.Join(home, ".local", "state"))
+		t.Setenv("RYOKU_CHANNEL", "testing")
+		for _, account := range []string{"", home} {
+			if got := AppReleaseLine(account, tt.packages); got != tt.want {
+				t.Errorf("app release line %+v account=%q got %q", tt, account, got)
+			}
+		}
+	}
+}

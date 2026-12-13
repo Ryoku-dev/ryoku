@@ -83,7 +83,7 @@ func TestListOnPacmanHyperion(t *testing.T) {
 		t.Fatalf("ryotunes = %+v\nwant %+v", tunes, want)
 	}
 	port := rowByID(t, report, "ryoport")
-	if port.Installed || port.Latest != "" || port.Lane != LaneAppRelease || port.Channel != "stable" || port.Update {
+	if port.Installed || port.Latest != "" || port.Lane != LaneAppRelease || port.Channel != "prerelease" || port.Update {
 		t.Fatalf("ryoport = %+v", port)
 	}
 	ryoni := rowByID(t, report, "ryoni")
@@ -95,10 +95,13 @@ func TestListOnPacmanHyperion(t *testing.T) {
 		t.Fatalf("ryomanager = %+v", manager)
 	}
 	store := rowByID(t, report, "ryostore")
+	if store.Homepage != "https://github.com/Ryoku-dev/ryostore" {
+		t.Fatalf("ryostore homepage = %q", store.Homepage)
+	}
 	if !store.Builtin || store.Removable || !store.Installed || store.Update || store.SizeBytes != 0 || store.Version != "1.1.0-1" {
 		t.Fatalf("ryostore = %+v", store)
 	}
-	if strings.Join(asked, ",") != "ryotunes@hyperion,ryoport@,ryoni@" {
+	if strings.Join(asked, ",") != "ryotunes@hyperion,ryoport@hyperion,ryoni@" {
 		t.Fatalf("release lookups = %v", asked)
 	}
 }

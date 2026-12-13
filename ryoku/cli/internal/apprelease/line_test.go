@@ -18,30 +18,74 @@ import (
 )
 
 // listRelease is one entry of a fake GitHub release list.
+const tagCommit = "c19a5a35c8cdab301a1b68ab41b92a7039c9e2af"
+
 type listRelease struct {
-	tag        string
-	draft      bool
-	prerelease bool
-	sourceOnly bool // a release with the source tarball and no package
+	target          string
+	commit          string
+	missingChecksum bool
+	tag             string
+	draft           bool
+	prerelease      bool
+	sourceOnly      bool // a release with the source tarball and no package
 }
 
 // listFixture serves a release list (and every release's assets) the way the
 // GitHub API does, and counts hits on /releases/latest, which the prerelease
 // line must never read.
 type listFixture struct {
-	releases   []listRelease
-	latestHits int32
-	listHits   int32
-	pages      int32
+	app         App
+	comparison  string
+	compareHits int32
+	latest      *ghRelease
+	releases    []listRelease
+	latestHits  int32
+	listHits    int32
+	pages       int32
 }
 
 func (f *listFixture) server() *httptest.Server {
-	payload := []byte("fake ryotunes 2 package")
+	payload := []byte("fake release package")
+	app := f.app
+	if app.Name == "" {
+		app = Ryotunes
+	}
 	sum := sha256.Sum256(payload)
 	return httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch {
+		case strings.Contains(r.URL.Path, "/commits/"):
+			for _, rel := range f.releases {
+				if filepath.Base(r.URL.Path) == rel.tag {
+					sha := rel.commit
+					if sha == "" {
+						sha = tagCommit
+					}
+					_ = json.NewEncoder(w).Encode(map[string]string{"sha": sha})
+					return
+				}
+			}
+			http.NotFound(w, r)
+		case strings.Contains(r.URL.Path, "/compare/"):
+			atomic.AddInt32(&f.compareHits, 1)
+			sha, branch, ok := strings.Cut(filepath.Base(r.URL.Path), "...")
+			if !ok || branch != "hyperion" {
+				http.NotFound(w, r)
+				return
+			}
+			status := f.comparison
+			if status == "" {
+				status = "ahead"
+			}
+			if sha == strings.Repeat("a", 40) {
+				status = "diverged"
+			}
+			_ = json.NewEncoder(w).Encode(map[string]any{"status": status, "base_commit": map[string]string{"sha": sha}, "merge_base_commit": map[string]string{"sha": sha}})
 		case strings.HasSuffix(r.URL.Path, "/releases/latest"):
 			atomic.AddInt32(&f.latestHits, 1)
+			if f.latest != nil {
+				_ = json.NewEncoder(w).Encode(f.latest)
+				return
+			}
 			http.NotFound(w, r)
 		case strings.HasSuffix(r.URL.Path, "/releases"):
 			atomic.AddInt32(&f.listHits, 1)
@@ -61,14 +105,21 @@ func (f *listFixture) server() *httptest.Server {
 			list := make([]map[string]any, 0, to-from)
 			for _, rel := range f.releases[from:to] {
 				version := strings.TrimPrefix(rel.tag, "v")
-				pkg := "ryotunes-" + version + "-1-x86_64.pkg.tar.zst"
+				pkg := app.Name + "-" + version + "-1-x86_64.pkg.tar.zst"
 				assets := []map[string]string{{"name": pkg}, {"name": pkg + ".sha256"}}
+				if rel.missingChecksum {
+					assets = assets[:1]
+				}
+				target := rel.target
+				if target == "" {
+					target = tagCommit
+				}
 				if rel.sourceOnly {
 					tarball := "ryotunes-" + version + ".tar.gz"
 					assets = []map[string]string{{"name": tarball}, {"name": tarball + ".sha256"}}
 				}
 				list = append(list, map[string]any{
-					"tag_name": rel.tag, "draft": rel.draft, "prerelease": rel.prerelease, "assets": assets,
+					"tag_name": rel.tag, "target_commitish": target, "draft": rel.draft, "prerelease": rel.prerelease, "assets": assets,
 				})
 			}
 			_ = json.NewEncoder(w).Encode(list)
@@ -89,8 +140,11 @@ func lineClient(t *testing.T, srv *httptest.Server, app App, installed string, r
 	c := newClient(t, srv, f, installed, pkgMeta{}, nil, rec)
 	c.app = app
 	c.inspect = func(_ context.Context, path string) (pkgMeta, error) {
-		rest := strings.TrimSuffix(strings.TrimPrefix(filepath.Base(path), "ryotunes-"), "-x86_64.pkg.tar.zst")
-		return pkgMeta{Name: "ryotunes", Version: "1:" + rest, Arch: wantArch}, nil
+		rest := strings.TrimSuffix(strings.TrimPrefix(filepath.Base(path), app.Name+"-"), "-x86_64.pkg.tar.zst")
+		if app.Epoch != "" {
+			rest = app.Epoch + ":" + rest
+		}
+		return pkgMeta{Name: app.Name, Version: rest, Arch: wantArch}, nil
 	}
 	return c
 }
@@ -204,7 +258,7 @@ func TestHyperionCacheRejectsOtherMajor(t *testing.T) {
 	}
 }
 
-// Only Ryotunes follows the hyperion line; every other line is stable.
+// Both independently released desktop apps follow testing. Pins stay stable.
 func TestOnLine(t *testing.T) {
 	cases := []struct {
 		app  App
@@ -212,10 +266,17 @@ func TestOnLine(t *testing.T) {
 		want string
 	}{
 		{Ryotunes, HyperionLine, HyperionLine},
-		{Ryotunes, "unstable-dev", ""},
+		{Ryotunes, "unstable-dev", HyperionLine},
+		{Ryotunes, "testing", HyperionLine},
 		{Ryotunes, "main", ""},
 		{Ryotunes, "", ""},
-		{Ryoport, HyperionLine, ""},
+		{Ryoport, HyperionLine, HyperionLine},
+		{Ryoport, "unstable-dev", HyperionLine},
+		{Ryoport, "testing", HyperionLine},
+		{Ryoport, "stable", ""},
+		{Ryoport, "v1.2.3", ""},
+		{Ryotunes, "testing-1234", ""},
+		{Ryoni, "unstable-dev", ""},
 		{Ryotunes.OnLine(HyperionLine), "", ""},
 	}
 	for _, c := range cases {
@@ -227,10 +288,10 @@ func TestOnLine(t *testing.T) {
 			t.Errorf("%s.OnLine(%q): %v", c.app.Name, c.line, err)
 		}
 	}
-	bad := Ryoport
+	bad := Ryoni
 	bad.Line = HyperionLine
 	if bad.validate() == nil {
-		t.Fatal("Ryoport on the hyperion line passed validation")
+		t.Fatal("Ryoni on the hyperion line passed validation")
 	}
 }
 
@@ -287,5 +348,65 @@ func TestHyperionLinePageCap(t *testing.T) {
 	}
 	if f.pages != maxListPages {
 		t.Fatalf("read %d pages, want the cap %d", f.pages, maxListPages)
+	}
+}
+
+func TestTestingReleaseRequiresOfficialAncestry(t *testing.T) {
+	for _, app := range []App{Ryotunes, Ryoport} {
+		t.Run(app.Name, func(t *testing.T) {
+			fork := strings.Repeat("a", 40)
+			f := &listFixture{app: app, releases: []listRelease{
+				{tag: "v2.99.0", target: "hyperion"},
+				{tag: "v2.98.0", target: "fork:hyperion", prerelease: true},
+				{tag: "v2.97.0", target: "main", prerelease: true},
+				{tag: "v2.96.0", target: fork, commit: fork, prerelease: true},
+				{tag: "v2.95.0", target: strings.Repeat("d", 40), prerelease: true},
+				{tag: "v2.94.0", target: "hyperion", commit: fork, prerelease: true},
+				{tag: "v2.93.0", target: "hyperion", missingChecksum: true, prerelease: true},
+				{tag: "v2.11.0", target: "hyperion", prerelease: true},
+				{tag: "v2.12.10", target: tagCommit, prerelease: true},
+				{tag: "v2.12.9", target: tagCommit, prerelease: true},
+			}}
+			srv := f.server()
+			defer srv.Close()
+			var rec recorder
+			c := lineClient(t, srv, app.OnLine("unstable-dev"), packageVersion(app, "1.0.1", "1"), &rec)
+			st, err := c.Upgrade(context.Background())
+			if err != nil || !st.Updated || st.Installed != packageVersion(app, "2.12.10", "1") || rec.installs != 1 || f.latestHits != 0 || f.compareHits != 3 {
+				t.Fatalf("Upgrade=%+v err=%v installs=%d latest=%d compares=%d", st, err, rec.installs, f.latestHits, f.compareHits)
+			}
+		})
+	}
+}
+
+func TestTestingRejectsUnverifiedLineage(t *testing.T) {
+	for _, status := range []string{"behind", "diverged", "unknown"} {
+		t.Run(status, func(t *testing.T) {
+			f := &listFixture{app: Ryoport, comparison: status, releases: []listRelease{{tag: "v2.0.0", prerelease: true, target: "hyperion"}}}
+			srv := f.server()
+			defer srv.Close()
+			var rec recorder
+			c := lineClient(t, srv, Ryoport.OnLine("testing"), "1.0.1-1", &rec)
+			if _, err := c.Upgrade(context.Background()); err == nil || rec.installs != 0 {
+				t.Fatalf("accepted %s lineage", status)
+			}
+		})
+	}
+}
+
+func TestStableRemainsOnV1WhenLatestChangesMajor(t *testing.T) {
+	for _, app := range []App{Ryotunes, Ryoport} {
+		t.Run(app.Name, func(t *testing.T) {
+			f := &listFixture{app: app, latest: &ghRelease{TagName: "v2.9.9"}, releases: []listRelease{
+				{tag: "v2.9.9"}, {tag: "v1.9.9", prerelease: true}, {tag: "v1.9.8", draft: true}, {tag: "v1.2.3"},
+			}}
+			srv := f.server()
+			defer srv.Close()
+			c := lineClient(t, srv, app, "1.0.0-1", &recorder{})
+			r, err := c.latestRelease(context.Background(), true)
+			if err != nil || r.Version != packageVersion(app, "1.2.3", "1") || f.compareHits != 0 {
+				t.Fatalf("release %+v err %v", r, err)
+			}
+		})
 	}
 }

@@ -9,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"sort"
 	"strconv"
 	"strings"
 )
@@ -21,6 +22,7 @@ import (
 // install to bytes off some other host.
 type relInfo struct {
 	Tag      string `json:"tag"`
+	Commit   string `json:"commit,omitempty"`
 	Version  string `json:"version"`
 	PkgAsset string `json:"pkgAsset"`
 	ShaAsset string `json:"shaAsset"`
@@ -36,6 +38,7 @@ type asset struct {
 // ghRelease is the subset of GitHub's release payload we read.
 type ghRelease struct {
 	TagName    string  `json:"tag_name"`
+	Target     string  `json:"target_commitish"`
 	Draft      bool    `json:"draft"`
 	Prerelease bool    `json:"prerelease"`
 	Assets     []asset `json:"assets"`
@@ -45,6 +48,7 @@ var (
 	tagRe         = regexp.MustCompile(`^v[0-9]+\.[0-9]+\.[0-9]+$`)
 	ryoportTagRe  = regexp.MustCompile(`^v1\.[0-9]+\.[0-9]$`)
 	hyperionTagRe = regexp.MustCompile(`^v2\.[0-9]+\.[0-9]+$`)
+	commitRe      = regexp.MustCompile(`^[0-9a-f]{40}$`)
 	pkgRelRe      = regexp.MustCompile(`^[1-9][0-9]*$`)
 )
 
@@ -63,12 +67,12 @@ func validTag(app App, tag string) bool {
 		// The previous app's vX.Y.Z tags remain downloadable.
 		version, ok := strings.CutPrefix(tag, "ryoni-")
 		return ok && tagRe.MatchString(version)
-	case app.Name == Ryoport.Name:
-		return ryoportTagRe.MatchString(tag)
 	case app.Prerelease():
 		return hyperionTagRe.MatchString(tag)
+	case app.Name == Ryoport.Name:
+		return ryoportTagRe.MatchString(tag)
 	}
-	return tagRe.MatchString(tag)
+	return strings.HasPrefix(tag, "v1.") && tagRe.MatchString(tag)
 }
 
 func validPkgrel(app App, pkgrel string) bool {
@@ -93,7 +97,7 @@ func packageVersion(app App, pkgver, pkgrel string) string {
 // resolveAsset picks the single package asset matching the app and release tag.
 func resolveAsset(app App, tag string, assets []asset) (name, version string, err error) {
 	if !validTag(app, tag) {
-		return "", "", fmt.Errorf("%s release tag %q does not match its stable tag contract", app.Name, tag)
+		return "", "", fmt.Errorf("%s release tag %q does not match its release line", app.Name, tag)
 	}
 	pv := pkgVer(tag)
 	prefix := app.Name + "-" + pv + "-"
@@ -202,7 +206,8 @@ func (c *Client) readCache(path string, freshOnly bool) (relInfo, bool) {
 		return relInfo{}, false
 	}
 	var rel relInfo
-	if json.Unmarshal(b, &rel) != nil || !validRelInfo(c.app, rel) {
+	// Ignore old prerelease cache entries that predate the ancestry check.
+	if json.Unmarshal(b, &rel) != nil || !validRelInfo(c.app, rel) || (c.app.Prerelease() && !commitRe.MatchString(rel.Commit)) {
 		return relInfo{}, false
 	}
 	return rel, true
@@ -245,39 +250,88 @@ func (c *Client) fetchLatest(ctx context.Context) (relInfo, error) {
 	if gr.Draft || gr.Prerelease {
 		return relInfo{}, fmt.Errorf("%s release %q is a draft/prerelease, not a stable build", c.app.Name, gr.TagName)
 	}
+	// A mistakenly promoted v2 build must not push stable machines off v1.
+	if (c.app.Name == Ryotunes.Name || c.app.Name == Ryoport.Name) && tagRe.MatchString(gr.TagName) && !strings.HasPrefix(gr.TagName, "v1.") {
+		return c.fetchNewestOnLine(ctx)
+	}
 	return c.releaseInfo(gr)
 }
 
-// fetchNewestOnLine reads the release list, not /latest, and takes the highest
-// version the line's tag contract admits, prereleases included. Drafts, every
-// other major version, and releases that carry no package (the source-only
-// 2.5 tags Ryotunes published before its epoch) are skipped. It pages until a
-// page holds a release on the line or the list ends, so newer releases of
-// other lines can never push the line's releases out of reach.
+// GitHub lists by date, so examine the greatest version first on each page.
+// A stale source-only tag or a release cut from another branch must not mask
+// a usable app build. Only a verified candidate can reach the download path.
 func (c *Client) fetchNewestOnLine(ctx context.Context) (relInfo, error) {
-	var best *relInfo
-	for page := 1; page <= maxListPages && best == nil; page++ {
+	for page := 1; page <= maxListPages; page++ {
 		var list []ghRelease
 		path := fmt.Sprintf("/releases?per_page=%d&page=%d", listPageSize, page)
 		if err := c.getJSON(ctx, path, maxListBytes, &list); err != nil {
 			return relInfo{}, err
 		}
+		var candidates []ghRelease
 		for _, gr := range list {
-			if gr.Draft || !validTag(c.app, gr.TagName) || (best != nil && !tagAfter(gr.TagName, best.Tag)) {
+			if gr.Draft || gr.Prerelease != c.app.Prerelease() || !validTag(c.app, gr.TagName) {
 				continue
 			}
-			if rel, err := c.releaseInfo(gr); err == nil {
-				best = &rel
+			candidates = append(candidates, gr)
+		}
+		sort.Slice(candidates, func(i, j int) bool { return tagAfter(candidates[i].TagName, candidates[j].TagName) })
+		for _, gr := range candidates {
+			rel, err := c.releaseInfo(gr)
+			if err != nil {
+				continue
 			}
+			if c.app.Prerelease() {
+				rel.Commit, err = c.hyperionCommit(ctx, gr)
+				if err != nil {
+					return relInfo{}, err
+				}
+				if rel.Commit == "" {
+					continue
+				}
+			}
+			return rel, nil
 		}
 		if len(list) < listPageSize {
 			break
 		}
 	}
-	if best == nil {
-		return relInfo{}, fmt.Errorf("%s lists no package release on the %s line", c.app.Repo, c.app.Line)
+	return relInfo{}, fmt.Errorf("%s lists no package release on the selected line", c.app.Repo)
+}
+
+// GitHub accepts either a branch or a commit as a release target, but the
+// target alone says nothing about the tag. Resolve the tag in the official
+// repository and prove that its commit is an ancestor of the app branch.
+func (c *Client) hyperionCommit(ctx context.Context, gr ghRelease) (string, error) {
+	if c.Repo != c.app.Repo || gr.Target != HyperionLine && !commitRe.MatchString(gr.Target) {
+		return "", nil
 	}
-	return *best, nil
+	var commit struct {
+		SHA string `json:"sha"`
+	}
+	if err := c.getJSON(ctx, "/commits/"+gr.TagName, maxListBytes, &commit); err != nil {
+		return "", err
+	}
+	if !commitRe.MatchString(commit.SHA) || gr.Target != HyperionLine && gr.Target != commit.SHA {
+		return "", nil
+	}
+	var comparison struct {
+		Status string `json:"status"`
+		Base   struct {
+			SHA string `json:"sha"`
+		} `json:"base_commit"`
+		MergeBase struct {
+			SHA string `json:"sha"`
+		} `json:"merge_base_commit"`
+	}
+	// Page two keeps the comparison metadata without the first page's file diffs.
+	path := "/compare/" + commit.SHA + "..." + HyperionLine + "?per_page=1&page=2"
+	if err := c.getJSON(ctx, path, maxMetaBytes, &comparison); err != nil {
+		return "", err
+	}
+	if (comparison.Status != "ahead" && comparison.Status != "identical") || comparison.Base.SHA != commit.SHA || comparison.MergeBase.SHA != commit.SHA {
+		return "", nil
+	}
+	return commit.SHA, nil
 }
 
 // tagAfter orders two validated vX.Y.Z tags numerically.
@@ -325,7 +379,7 @@ func (c *Client) getJSON(ctx context.Context, path string, limit int64, into any
 // releaseInfo checks one release against the line's tag and asset contract.
 func (c *Client) releaseInfo(gr ghRelease) (relInfo, error) {
 	if !validTag(c.app, gr.TagName) {
-		return relInfo{}, fmt.Errorf("%s release tag %q does not match its stable tag contract", c.app.Name, gr.TagName)
+		return relInfo{}, fmt.Errorf("%s release tag %q does not match its release line", c.app.Name, gr.TagName)
 	}
 
 	name, ver, err := resolveAsset(c.app, gr.TagName, gr.Assets)

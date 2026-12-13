@@ -1,6 +1,7 @@
 # Changelog: ryoku/shell/
 
 ## Unreleased
+- A failed Ryotunes upgrade leaves the previous launcher available.
 - The wallpaper ripple follows the expanding wave shown in the preview.
 - **Ryogami adds five Studio and nine Sand transitions.** Preview the actual
   effect, choose a Ryoku reveal by name or animate only the primary display.

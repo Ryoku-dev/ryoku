@@ -19,7 +19,6 @@ import (
 
 	"ryoku-cli/internal/apprelease"
 	"ryoku-cli/internal/host"
-	"ryoku-cli/internal/sys"
 
 	i18n "ryoku-i18n"
 )
@@ -110,13 +109,10 @@ func callerLine(getenv func(string) string) string {
 			if err != nil {
 				return ""
 			}
-			return sys.SourceLineAt(account.HomeDir)
+			return apprelease.LineAt(account.HomeDir)
 		}
 	}
-	if os.Geteuid() != 0 {
-		return sys.SourceLine()
-	}
-	return ""
+	return apprelease.CurrentLine()
 }
 
 // systemQuery runs a read-only package query in the C locale.
@@ -134,14 +130,20 @@ func systemQuery(name string, args ...string) (string, int) {
 	return "", -1
 }
 
-// Run dispatches one `ryoku-host apps` call.
-func (h *Helper) Run(args []string) int {
+// Both app helpers speak the same event and cancellation protocol.
+func (h *Helper) start(args []string) []string {
 	h.events = &events{w: h.Stdout}
 	if len(args) > 0 && args[0] == "--stdin-cancel" {
 		args = args[1:]
 		h.cancel = make(chan os.Signal, 1)
 		go h.watchStdin()
 	}
+	return args
+}
+
+// Run dispatches one ryoku-host apps call.
+func (h *Helper) Run(args []string) int {
+	args = h.start(args)
 	if len(args) == 0 {
 		fmt.Fprint(h.Stderr, host.AppsUsage)
 		return exitUsage

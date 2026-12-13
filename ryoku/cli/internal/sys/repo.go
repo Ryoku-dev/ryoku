@@ -117,6 +117,30 @@ func sourceLineIn(configHome, stateDir string) string {
 	return checkoutBranch(repo)
 }
 
+// AppReleaseLine chooses the same release stream for a signed-in user and
+// the privileged helper. A package migration can leave environment.d behind.
+// Only a real checkout should override a configured package channel. An empty
+// home uses the current account's XDG directories.
+func AppReleaseLine(home, packaged string) string {
+	configHome, stateDir := ConfigHome(), StateDir()
+	if home != "" {
+		configHome = filepath.Join(home, ".config")
+		stateDir = filepath.Join(home, ".local", "state", "ryoku")
+	} else {
+		home = Home()
+	}
+	if packaged != "" {
+		repo := strings.TrimSpace(readSmall(filepath.Join(stateDir, "repo")))
+		if repo == "" && envFileChannel(filepath.Join(configHome, "environment.d", "ryoku.conf")) != "" {
+			repo = filepath.Join(home, "ryoku-arch")
+		}
+		if repo == "" || checkoutBranch(repo) == "" {
+			return packaged
+		}
+	}
+	return sourceLineIn(configHome, stateDir)
+}
+
 // checkoutBranch reads the branch HEAD names in a checkout, a linked worktree
 // included, from git's files rather than by running git, which refuses a
 // repository another account owns.

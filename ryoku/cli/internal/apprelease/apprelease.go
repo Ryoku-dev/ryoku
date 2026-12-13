@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"ryoku-cli/internal/host"
+	"ryoku-cli/internal/sys"
 )
 
 // App describes one independently released app package.
@@ -24,8 +25,7 @@ type App struct {
 	Line string
 }
 
-// HyperionLine is the source line that takes Ryotunes 2 prereleases. Every
-// other line, and every app but Ryotunes, follows the stable releases.
+// HyperionLine is the upstream branch for both v2 app release streams.
 const HyperionLine = "hyperion"
 
 var (
@@ -42,11 +42,23 @@ var (
 	}
 )
 
+// CurrentLine follows the configured package channel or the deployed checkout.
+func CurrentLine() string { return LineAt("") }
+
+// LineAt also works for a helper whose caller's session environment was stripped.
+func LineAt(home string) string {
+	channel, _ := host.Default().RepoChannel()
+	return sys.AppReleaseLine(home, channel)
+}
+
 // OnLine returns the app as the box's release line follows it.
 func (a App) OnLine(line string) App {
 	a.Line = ""
-	if a.Name == Ryotunes.Name && line == HyperionLine {
-		a.Line = HyperionLine
+	if a.Name == Ryotunes.Name || a.Name == Ryoport.Name {
+		switch line {
+		case "unstable-dev", sys.ChannelTesting, sys.ChannelUnstable, HyperionLine:
+			a.Line = HyperionLine
+		}
 	}
 	return a
 }
@@ -87,7 +99,7 @@ func (a App) validate() error {
 		return nil
 	case a.Name == "ryoport" && a.DisplayName == "Ryoport" &&
 		a.Repo == "ryoku-dev/ryoport" && a.Epoch == "" && a.Binary == "/usr/bin/ryoport" &&
-		a.LegacyOwner == "ryoku-desktop" && a.Line == "":
+		a.LegacyOwner == "ryoku-desktop" && (a.Line == "" || a.Line == HyperionLine):
 		return nil
 	default:
 		return fmt.Errorf("unsupported app release configuration for %q", a.Name)

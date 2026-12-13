@@ -9,7 +9,7 @@ func TestRyoniDesktopSeries(t *testing.T) {
 	const pkg = "ryoni-0.1.0-1-x86_64.pkg.tar.zst"
 	files := []asset{{Name: pkg}, {Name: pkg + ".sha256"}, {Name: "ryoni-linux-x86_64.tar.gz"}}
 	name, version, err := resolveAsset(Ryoni, "ryoni-v0.1.0", files)
-	if err != nil || name != pkg || version != "0.1.0-1" || !validRelInfo(Ryoni, relInfo{"ryoni-v0.1.0", version, name, name + ".sha256"}) {
+	if err != nil || name != pkg || version != "0.1.0-1" || !validRelInfo(Ryoni, relInfo{Tag: "ryoni-v0.1.0", Version: version, PkgAsset: name, ShaAsset: name + ".sha256"}) {
 		t.Fatalf("got %q %q %v", name, version, err)
 	}
 	for _, tag := range []string{"v0.1.0", "ryoni-0.1.0", "ryoni-v0.1.1", "ryoni-v0.1.0/extra"} {

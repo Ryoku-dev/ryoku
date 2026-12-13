@@ -210,16 +210,25 @@ is an update, the installed size, whether the app may be removed on its own,
 its lane and its channel. It never changes the system. `--json` prints
 `{"schema":1,"apps":[...]}` with the keys `id`, `name`, `summary`, `package`,
 `homepage`, `installed`, `version`, `latest`, `update`, `size_bytes`,
-`removable`, `builtin`, `desktop_id`, `lane` and `channel`; empty values are
-left out.
+`removable`, `builtin`, `desktop_id`, `lane`, `channel` and `checkout`. Empty
+values are left out.
 
 `lane` is `apprelease` for Ryotunes, Ryoport and Ryoni on Arch and CachyOS, which
 install the verified package from the app's GitHub release, and `repo` for
 everything Ryoku's own repository serves (every app on Fedora and Void).
-`channel` is `prerelease` only for Ryotunes on a box that tracks the
-`hyperion` branch, where the newest Ryotunes 2 release counts even when it is a
-prerelease; it is `stable` everywhere else. Ryostore is part of
-`ryoku-desktop`: always installed, updated with Ryoku, never removed alone.
+`channel` is `prerelease` for Ryotunes and Ryoport on the v2 release
+line when they use the GitHub release client. The native Fedora and Void
+packages follow the system repository. Ryostore is part of `ryoku-desktop`
+and updates with Ryoku.
+
+When `checkout` is true, an older desktop package still owns the Ryoport
+commands. The Hub can run
+`ryoku apps checkout [--stdin-cancel] install|update|remove ryoport`
+as the signed-in user. The command checks package ownership again before
+changing the account. After installing a standalone package,
+`ryoku apps reconcile ryotunes` or `ryoku apps reconcile ryoport` checks
+the new binary and launcher before it retires recognized legacy files.
+
 Release lookups use the same one-hour cache as `ryoku update`.
 
 ### `ryoku rollback [id]`

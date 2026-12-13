@@ -170,8 +170,8 @@ func TestRyoportLegacyHiddenEntryRecordsRemoval(t *testing.T) {
 	if !provisioned()["ryoport"] {
 		t.Fatal("legacy deselection was not recorded in the provisioned ledger")
 	}
-	if _, err := os.Stat(desktop); !os.IsNotExist(err) {
-		t.Fatalf("legacy hide entry still exists: %v", err)
+	if data, err := os.ReadFile(desktop); err != nil || !ryoportDesktopOptedOut(data) {
+		t.Fatalf("legacy hide entry was lost: %v", err)
 	}
 }
 
@@ -214,8 +214,8 @@ func TestRyoportLegacyNoDisplayEntryRecordsRemoval(t *testing.T) {
 	if !provisioned()["ryoport"] {
 		t.Fatal("legacy deselection was not recorded in the provisioned ledger")
 	}
-	if _, err := os.Stat(desktop); !os.IsNotExist(err) {
-		t.Fatalf("legacy hide entry still exists: %v", err)
+	if data, err := os.ReadFile(desktop); err != nil || !ryoportDesktopOptedOut(data) {
+		t.Fatalf("legacy hide entry was lost: %v", err)
 	}
 }
 
@@ -442,11 +442,68 @@ func TestRyoportCheckoutReplacesLegacyLauncherWithoutTakingOwnership(t *testing.
 		t.Fatalf("user removal repeated: %+v, installs=%d", result, installs)
 	}
 	packaged = true
+	oldReconcile := reconcileAccount
+	t.Cleanup(func() { reconcileAccount = oldReconcile })
+	reconcileAccount = func(app apprelease.App, checkOnly bool) (bool, error) {
+		if !checkOnly {
+			return true, apprelease.RemoveCheckoutRyoport()
+		}
+		return true, nil
+	}
 	writeFile(t, filepath.Join(dir, "version"), "1.0.0-1\n")
 	if result := reconcileRyoport(false); result.status != recFixed {
 		t.Fatalf("package takeover = %+v", result)
 	}
 	if _, err := os.Stat(dir); !os.IsNotExist(err) {
 		t.Fatalf("package takeover left user deployment: %v", err)
+	}
+}
+
+func TestIndependentAppRetiresOnlyAfterVerifiedInstall(t *testing.T) {
+	for _, mode := range []string{"missing", "present", "failed", "held", "absent after install"} {
+		t.Run(mode, func(t *testing.T) {
+			oldManager, oldInstalled, oldReconcile := doctorPackageManager, doctorPackageInstalled, reconcileAccount
+			t.Cleanup(func() {
+				doctorPackageManager, doctorPackageInstalled, reconcileAccount = oldManager, oldInstalled, oldReconcile
+			})
+			isolateProvisioned(t)
+			t.Setenv("HOME", t.TempDir())
+			t.Setenv("XDG_DATA_HOME", t.TempDir())
+			doctorPackageManager = func() (host.PackageManager, error) { return host.Pacman, nil }
+			packaged := mode == "present"
+			doctorPackageInstalled = func(name string) bool { return name == "ryoku-desktop" || name == "ryotunes" && packaged }
+			steps := ""
+			reconcileAccount = func(app apprelease.App, checkOnly bool) (bool, error) {
+				if !packaged || app.Name != "ryotunes" || !app.Prerelease() {
+					t.Fatalf("unexpected reconciliation %+v, installed=%t", app, packaged)
+				}
+				if !checkOnly {
+					steps += "retire"
+				}
+				return true, nil
+			}
+			spec := appReconcileSpec{app: apprelease.Ryotunes.OnLine("testing"), ensure: func(context.Context) (apprelease.Status, error) {
+				steps += "install "
+				switch mode {
+				case "held":
+					return apprelease.Status{}, &apprelease.HeldError{App: "ryotunes", Owner: "other"}
+				case "failed":
+					return apprelease.Status{}, fmt.Errorf("download failed")
+				case "present":
+					t.Fatal("reinstalled an existing package")
+				case "missing":
+					packaged = true
+				}
+				return apprelease.Status{Installed: "1:2.12.0-1"}, nil
+			}}
+			if got := reconcileIndependentApp(spec, true); got.status != recWouldFix || steps != "" {
+				t.Fatalf("dry run %+v, %q", got, steps)
+			}
+			got := reconcileIndependentApp(spec, false)
+			want := map[string]string{"missing": "install retire", "present": "retire", "failed": "install ", "held": "install ", "absent after install": "install "}[mode]
+			if steps != want {
+				t.Fatalf("actions %q, want %q (result %+v)", steps, want, got)
+			}
+		})
 	}
 }

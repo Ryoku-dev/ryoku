@@ -6,32 +6,35 @@ import (
 
 	"ryoku-cli/internal/apprelease"
 	"ryoku-cli/internal/host"
-	"ryoku-cli/internal/sys"
 
 	i18n "ryoku-i18n"
 )
 
 var (
 	checkRyotunesRelease = func(ctx context.Context) (apprelease.Status, error) {
-		return apprelease.Ryotunes.OnLine(sys.SourceLine()).Check(ctx)
+		return apprelease.Ryotunes.OnLine(apprelease.CurrentLine()).Check(ctx)
 	}
 	upgradeRyotunesRelease = func(ctx context.Context) (apprelease.Status, error) {
-		return apprelease.Ryotunes.OnLine(sys.SourceLine()).Upgrade(ctx)
+		return apprelease.Ryotunes.OnLine(apprelease.CurrentLine()).Upgrade(ctx)
 	}
-	checkRyoportRelease   = apprelease.Ryoport.Check
-	upgradeRyoportRelease = apprelease.Ryoport.Upgrade
+	checkRyoportRelease = func(ctx context.Context) (apprelease.Status, error) {
+		return apprelease.Ryoport.OnLine(apprelease.CurrentLine()).Check(ctx)
+	}
+	upgradeRyoportRelease = func(ctx context.Context) (apprelease.Status, error) {
+		return apprelease.Ryoport.OnLine(apprelease.CurrentLine()).Upgrade(ctx)
+	}
 )
 
 type independentReleaseApp struct {
-	name, display string
-	check         func(context.Context) (apprelease.Status, error)
-	upgrade       func(context.Context) (apprelease.Status, error)
+	app     apprelease.App
+	check   func(context.Context) (apprelease.Status, error)
+	upgrade func(context.Context) (apprelease.Status, error)
 }
 
 func independentReleaseApps() [2]independentReleaseApp {
 	return [2]independentReleaseApp{
-		{"ryotunes", "Ryotunes", checkRyotunesRelease, upgradeRyotunesRelease},
-		{"ryoport", "Ryoport", checkRyoportRelease, upgradeRyoportRelease},
+		{apprelease.Ryotunes, checkRyotunesRelease, upgradeRyotunesRelease},
+		{apprelease.Ryoport, checkRyoportRelease, upgradeRyoportRelease},
 	}
 }
 
@@ -41,18 +44,27 @@ func upgradeIndependentApps() {
 	if updatePackageManager() != host.Pacman {
 		return
 	}
-	for _, app := range independentReleaseApps() {
+	for _, lane := range independentReleaseApps() {
+		app := lane.app
+		if externalRelease(app.Name) {
+			continue
+		}
 		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Minute)
-		st, err := app.upgrade(ctx)
+		st, err := lane.upgrade(ctx)
 		cancel()
+		if err == nil && st.Installed != "" {
+			if _, err := app.OnLine(apprelease.CurrentLine()).Reconcile(false); err != nil {
+				progress.logf(i18n.T("Could not retire the old %s launcher: %v"), app.DisplayName, err)
+			}
+		}
 		switch {
 		case err != nil:
-			progress.logf(i18n.T("Could not update %s: %v"), app.display, err)
+			progress.logf(i18n.T("Could not update %s: %v"), app.DisplayName, err)
 		case st.Installed == "":
 		case st.Updated:
-			progress.logf(i18n.T("%s updated to %s"), app.display, st.Latest)
+			progress.logf(i18n.T("%s updated to %s"), app.DisplayName, st.Latest)
 		default:
-			progress.detailf(i18n.T("%s is current (%s)"), app.display, st.Installed)
+			progress.detailf(i18n.T("%s is current (%s)"), app.DisplayName, st.Installed)
 		}
 	}
 }
@@ -61,14 +73,18 @@ func addIndependentAppUpdates(r *statusReport) {
 	if updatePackageManager() != host.Pacman {
 		return
 	}
-	for _, app := range independentReleaseApps() {
+	for _, lane := range independentReleaseApps() {
+		app := lane.app
+		if externalRelease(app.Name) {
+			continue
+		}
 		ctx, cancel := context.WithTimeout(context.Background(), 8*time.Second)
-		st, err := app.check(ctx)
+		st, err := lane.check(ctx)
 		cancel()
 		if err != nil || !st.Available {
 			continue
 		}
-		r.Updates = append(r.Updates, updateItem{Name: app.name, Old: st.Installed, New: st.Latest})
+		r.Updates = append(r.Updates, updateItem{Name: app.Name, Old: st.Installed, New: st.Latest})
 		r.Behind++
 		r.Available = true
 	}
