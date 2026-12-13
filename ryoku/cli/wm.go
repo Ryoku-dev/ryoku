@@ -421,7 +421,6 @@ func cmdWmUse(args []string) {
 		if err := syncLeafScripts(name); err != nil {
 			die(i18n.T("switched to %s but could not lay its desktop scripts (%v); run `ryoku deploy` before logging out"), name, err)
 		}
-		fmt.Printf(i18n.T("%s is ready. Log out and pick %s at the greeter.\n"), name, name)
 	} else {
 		// A compositor packaged in a third-party repository (Terra nightlies
 		// on Fedora, UniversalRepository on Void) needs that repository
@@ -453,12 +452,10 @@ func cmdWmUse(args []string) {
 			die(i18n.T("installed %s but could not lay its config down (%v); run `ryoku materialize` before logging out"), pkg, err)
 		}
 	}
-	if !deployed && !deployedProvider(name) {
-		die(i18n.T("Installed %s, but the session is not ready. Run `ryoku doctor` before logging out."), pkg)
+	if !deployedProvider(name) {
+		die(i18n.T("The %s session is not ready. Run `ryoku doctor` before logging out."), name)
 	}
-	if !deployed {
-		fmt.Printf(i18n.T("%s is ready. Log out and pick %s at the greeter.\n"), name, name)
-	}
+	fmt.Printf(i18n.T("%s is ready. Log out and pick %s at the greeter.\n"), name, name)
 
 	// Removing the outgoing compositor's packages is a second transaction on
 	// purpose: the switch is complete once the target is ready, so a refusal or
@@ -494,14 +491,7 @@ func deployedProvider(name string) bool {
 	if _, err := wm.OpenNamed(name).Caps(); err != nil {
 		return false
 	}
-	dir := wm.ConfigDir(name)
-	if dir == "" {
-		return false
-	}
-	if info, err := os.Stat(filepath.Join(sys.ConfigHome(), dir)); err != nil || !info.IsDir() {
-		return false
-	}
-	return wm.SessionReady(name)
+	return wm.ConfigReady(name, sys.ConfigHome()) && wm.SessionReady(name)
 }
 
 // syncLeafScripts lays a checkout box's target-compositor leaf scripts into

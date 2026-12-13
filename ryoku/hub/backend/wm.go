@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"os"
 	"os/exec"
-	"path/filepath"
 	"strings"
 
 	wm "ryoku-wm"
@@ -55,14 +54,7 @@ func wmDeployed(name string) bool {
 	if _, err := wm.OpenNamed(name).Caps(); err != nil {
 		return false
 	}
-	dir := wm.ConfigDir(name)
-	if dir == "" {
-		return false
-	}
-	if info, err := os.Stat(filepath.Join(configHome(), dir)); err != nil || !info.IsDir() {
-		return false
-	}
-	return wm.SessionReady(name)
+	return wm.ConfigReady(name, configHome()) && wm.SessionReady(name)
 }
 
 // wmProvider is one row of `wm list`. Package and configDir travel with the row

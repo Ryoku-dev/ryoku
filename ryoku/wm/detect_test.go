@@ -109,3 +109,50 @@ func TestProvidersOfferEveryKnownCompositor(t *testing.T) {
 		t.Fatalf("AllProviders() = %s diverges from the offer list", got)
 	}
 }
+
+func TestConfigReadyRequiresEntryAndGeneratedIncludes(t *testing.T) {
+	for _, name := range Providers() {
+		t.Run(name, func(t *testing.T) {
+			home := t.TempDir()
+			dir := ConfigDir(name)
+			if err := os.MkdirAll(filepath.Join(home, dir), 0o755); err != nil {
+				t.Fatal(err)
+			}
+			entry := filepath.Join(home, ConfigEntry(name))
+			if err := os.WriteFile(entry, []byte("entry"), 0o644); err != nil {
+				t.Fatal(err)
+			}
+			optional := name == ProviderHyprland
+			if ConfigReady(name, home) != optional {
+				t.Fatal("static entry does not match this provider's include rules")
+			}
+			for _, rel := range ConfigSeeds(name) {
+				if err := os.WriteFile(filepath.Join(home, rel), nil, 0o644); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if ConfigReady(name, home) != optional {
+				t.Fatal("unexpected readiness without generated includes")
+			}
+			for _, rel := range GeneratedConfig(name) {
+				if filepath.Dir(rel) == dir {
+					if err := os.WriteFile(filepath.Join(home, rel), nil, 0o644); err != nil {
+						t.Fatal(err)
+					}
+				}
+			}
+			if !ConfigReady(name, home) {
+				t.Fatal("complete config refused without optional user_edits copies")
+			}
+			if err := os.Remove(entry); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.Mkdir(entry, 0o755); err != nil {
+				t.Fatal(err)
+			}
+			if ConfigReady(name, home) {
+				t.Fatal("directory accepted as config entry")
+			}
+		})
+	}
+}

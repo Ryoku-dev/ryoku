@@ -1,6 +1,8 @@
 package main
 
 import (
+	"bufio"
+	"bytes"
 	"encoding/json"
 	"os"
 	"path/filepath"
@@ -322,5 +324,100 @@ func TestReadStoreRejectsANullStore(t *testing.T) {
 	}
 	if _, err := readStore(path); err == nil {
 		t.Fatal("a null store was accepted")
+	}
+}
+
+func TestApplySeedsMissingIncludesWithoutStore(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("XDG_CONFIG_HOME", home)
+	store := filepath.Join(home, "ryoku", "desktop.json")
+	var buf bytes.Buffer
+	old := stdout
+	stdout = bufio.NewWriter(&buf)
+	defer func() { stdout = old }()
+	apply := func(args ...string) wm.ApplyReport {
+		t.Helper()
+		buf.Reset()
+		if err := runApply(args); err != nil {
+			t.Fatal(err)
+		}
+		if err := stdout.Flush(); err != nil {
+			t.Fatal(err)
+		}
+		var report wm.ApplyReport
+		if err := json.Unmarshal(buf.Bytes(), &report); err != nil {
+			t.Fatal(err)
+		}
+		return report
+	}
+	dir := filepath.Join(home, "umbriel")
+	if report := apply("--preview", store); len(report.Written) != 0 {
+		t.Fatal(report)
+	}
+	if _, err := os.Stat(dir); !os.IsNotExist(err) {
+		t.Fatalf("preview wrote config: %v", err)
+	}
+	if report := apply(store); len(report.Written) != 2 {
+		t.Fatal(report)
+	}
+	for _, file := range []string{"settings.toml", "rebinds.toml"} {
+		body, err := os.ReadFile(filepath.Join(dir, file))
+		if err != nil || len(body) == 0 {
+			t.Fatalf("%s: %v, bytes=%d", file, err, len(body))
+		}
+	}
+	if report := apply(store); len(report.Written) != 0 {
+		t.Fatalf("second apply rewrote files: %+v", report)
+	}
+	settings := filepath.Join(dir, "settings.toml")
+	if err := os.WriteFile(settings, []byte("# preserved\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Remove(filepath.Join(dir, "rebinds.toml")); err != nil {
+		t.Fatal(err)
+	}
+	if report := apply(store); len(report.Written) != 1 || report.Written[0] != "umbriel/rebinds.toml" {
+		t.Fatal(report)
+	}
+	if got, err := os.ReadFile(settings); err != nil || string(got) != "# preserved\n" {
+		t.Fatalf("existing settings changed: %q, %v", got, err)
+	}
+	if _, err := os.Stat(store); !os.IsNotExist(err) {
+		t.Fatalf("apply wrote a store: %v", err)
+	}
+}
+
+func TestApplyRefusesBrokenStore(t *testing.T) {
+	for _, kind := range []string{"malformed", "null", "directory", "dangling link", "other missing path"} {
+		t.Run(kind, func(t *testing.T) {
+			home := t.TempDir()
+			t.Setenv("XDG_CONFIG_HOME", home)
+			store := filepath.Join(home, "ryoku", "desktop.json")
+			if err := os.MkdirAll(filepath.Dir(store), 0o755); err != nil {
+				t.Fatal(err)
+			}
+			var err error
+			switch kind {
+			case "malformed":
+				err = os.WriteFile(store, []byte("{"), 0o644)
+			case "null":
+				err = os.WriteFile(store, []byte("null"), 0o644)
+			case "directory":
+				err = os.Mkdir(store, 0o755)
+			case "dangling link":
+				err = os.Symlink(store+".missing", store)
+			case "other missing path":
+				store = filepath.Join(home, "backup.json")
+			}
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := runApply([]string{store}); err == nil {
+				t.Fatalf("accepted %s", kind)
+			}
+			if _, err := os.Stat(filepath.Join(home, "umbriel")); !os.IsNotExist(err) {
+				t.Fatalf("generated defaults over broken store: %v", err)
+			}
+		})
 	}
 }

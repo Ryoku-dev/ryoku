@@ -164,6 +164,10 @@ func tomlNum(v float64) string {
 }
 
 func atomicWrite(path string, body []byte, mode os.FileMode) error {
+	return atomicPublish(path, body, mode, os.Rename)
+}
+
+func atomicPublish(path string, body []byte, mode os.FileMode, publish func(string, string) error) error {
 	tmp, err := os.CreateTemp(filepath.Dir(path), ".umbriel-*.toml")
 	if err != nil {
 		return err
@@ -181,5 +185,5 @@ func atomicWrite(path string, body []byte, mode os.FileMode) error {
 	if err := tmp.Close(); err != nil {
 		return err
 	}
-	return os.Rename(name, path)
+	return publish(name, path)
 }

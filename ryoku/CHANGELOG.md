@@ -1,6 +1,8 @@
 # Changelog: ryoku/
 
 ## Unreleased
+- Umbriel starts with the default keyboard layout even before you change any
+  settings. The switch checks the required configuration files before logout.
 - The lock screen runs in a separate session scope where supported, so a shell restart leaves it running (#1077).
 - **Umbriel carries keybinds and Hub settings over properly.** The generated
   bind table now uses Umbriel 1.0.0's action dialect (the colon forms were

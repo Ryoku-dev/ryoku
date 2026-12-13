@@ -278,6 +278,32 @@ func GeneratedConfig(name string) []string {
 	return append([]string(nil), generatedConfig[name]...)
 }
 
+// ConfigReady checks the files the session needs to read. A package can
+// install the static tree even if rendering a mandatory include failed.
+func ConfigReady(name, home string) bool {
+	entry := ConfigEntry(name)
+	if home == "" || entry == "" {
+		return false
+	}
+	required := []string{entry}
+	// The Lua provider loads generated overrides only when present.
+	// The other two providers reject a missing include at startup.
+	if name == ProviderNiri || name == ProviderUmbriel {
+		required = append(required, ConfigSeeds(name)...)
+		required = append(required, GeneratedConfig(name)...)
+	}
+	for _, rel := range required {
+		if filepath.Dir(rel) != ConfigDir(name) {
+			continue // optional user_edits copy
+		}
+		info, err := os.Stat(filepath.Join(home, rel))
+		if err != nil || !info.Mode().IsRegular() {
+			return false
+		}
+	}
+	return true
+}
+
 // RetiredGeneratedConfig are the config files a provider's apply used to
 // author, relative to ~/.config. Empty for an unknown provider.
 func RetiredGeneratedConfig(name string) []string {
