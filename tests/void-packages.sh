@@ -412,6 +412,59 @@ fixture=$(mktemp -d)
 trap 'rm -rf "$fixture"' EXIT
 
 (
+	pin=$(openssl pkey -pubin -in "$PACKAGES/repo/universal.pub" -outform DER | sha256sum)
+	grep -Eq "universalRepoPublicKeyDERHash[[:space:]]*=[[:space:]]*\"${pin%% *}\"" \
+		"$ROOT/ryoku/cli/internal/host/repo.go" || fail "builder and installed host trust different UniversalRepository keys"
+
+	export INPUT_REPO="$fixture/input"
+	mkdir -p "$INPUT_REPO/bin"
+	cp "$PACKAGES/repo/universal-inputs.sh" "$INPUT_REPO"
+	openssl genrsa -out "$INPUT_REPO/test.key" 2048 2>/dev/null
+	openssl pkey -in "$INPUT_REPO/test.key" -pubout -out "$INPUT_REPO/universal.pub"
+	printf 'example\tfirst second\tdesktop\trepo=universal\nother\tother\tdesktop\t\n' > "$INPUT_REPO/table"
+	for pkg in first second; do
+		file=$INPUT_REPO/$pkg-1.0_1.x86_64.xbps
+		printf '%s\n' "$pkg" > "$file"
+		openssl dgst -sha256 -sign "$INPUT_REPO/test.key" -out "$file.sig2" "$file"
+	done
+	cat > "$INPUT_REPO/bin/stub" <<'STUB'
+#!/usr/bin/env bash
+set -eu
+last=${!#}
+case ${0##*/} in
+	xbps-query)
+		[[ ${MODE:-} != wrong-name ]] || last=other
+		if [[ ${MODE:-} == swapped && " $* " != *' -M '* ]]; then last=second; fi
+		printf '%s-1.0_1\n' "${last%%>*}" ;;
+	xbps-uhelper) printf '%s\n' "${last%-*}" ;;
+	xbps-rindex) [[ ${MODE:-} != invalid-index ]] ;;
+	curl)
+		[[ ${MODE:-} != interrupted ]] || exit 56
+		cp "$INPUT_REPO/${last##*/}" "${@: -2:1}" ;;
+esac
+STUB
+	chmod +x "$INPUT_REPO/bin/stub"
+	for cmd in xbps-query xbps-uhelper xbps-rindex curl; do ln -s stub "$INPUT_REPO/bin/$cmd"; done
+	export PATH="$INPUT_REPO/bin:$PATH"
+	inputs=(bash "$INPUT_REPO/universal-inputs.sh" x86_64 "$fixture/binpkgs" "$INPUT_REPO/table")
+	"${inputs[@]}" 'other' ''
+	[[ ! -e $fixture/binpkgs ]] || fail "unrelated build fetched third-party inputs"
+	for mode in wrong-name interrupted swapped invalid-index; do
+		if MODE=$mode "${inputs[@]}" 'other first>=1.0 second' > /dev/null 2>&1; then
+			fail "accepted invalid UniversalRepository input ($mode)"
+		fi
+		[[ ! -e $fixture/binpkgs ]] || fail "failed verification left partial build inputs"
+	done
+	printf 'tampered\n' >> "$INPUT_REPO/first-1.0_1.x86_64.xbps"
+	if "${inputs[@]}" 'first second' >/dev/null 2>&1; then fail "accepted a tampered archive"; fi
+	[[ ! -e $fixture/binpkgs ]] || fail "an unsigned archive reached the build cache"
+	printf 'first\n' > "$INPUT_REPO/first-1.0_1.x86_64.xbps"
+	"${inputs[@]}" 'first>=1.0 other second' 'second' >/dev/null
+	[[ $(ls -A "$fixture/binpkgs") == $'first-1.0_1.x86_64.xbps\nsecond-1.0_1.x86_64.xbps' ]] \
+		|| fail "build cache should contain only selected dependency archives"
+)
+
+(
 	# A testing update replaces the same XBPS package, including v1's QML files.
 	# shellcheck source=void/packages/srcpkgs/ryotunes/template
 	source "$SRCPKGS/ryotunes/template"

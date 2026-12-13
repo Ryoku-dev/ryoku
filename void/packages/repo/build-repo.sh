@@ -162,11 +162,17 @@ if [[ -n $MIRROR_DIR ]]; then
 	if ((${#mirror_packages[@]})); then
 		mkdir -p "$HOSTDIR/binpkgs"
 		cp -f "${mirror_packages[@]}" "$HOSTDIR/binpkgs/"
-		host_packages=("$HOSTDIR/binpkgs"/*.xbps)
-		rm -f "$HOSTDIR/binpkgs/$ARCH-repodata"
-		XBPS_TARGET_ARCH=$ARCH xbps-rindex --add "${host_packages[@]}"
 		log "Adopted ${#mirror_packages[@]} published package(s)"
 	fi
+fi
+selected_deps=()
+for pkg in "${!selected[@]}"; do selected_deps+=("${dependencies[$pkg]}"); done
+bash "$SCRIPT_DIR/universal-inputs.sh" "$ARCH" "$HOSTDIR/binpkgs" \
+	"$ROOT/void/packages/translations.tsv" "${selected_deps[@]}"
+host_packages=("$HOSTDIR/binpkgs"/*.xbps)
+if ((${#host_packages[@]})); then
+	rm -f "$HOSTDIR/binpkgs/$ARCH-repodata"
+	XBPS_TARGET_ARCH=$ARCH xbps-rindex --add "${host_packages[@]}"
 fi
 # Go's module cache may be read-only.
 [[ ! -d $VP ]] || chmod -R u+w "$VP"

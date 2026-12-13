@@ -68,6 +68,11 @@ and its overlay dependencies. `RYOKU_XBPS_WORKTREE=1` includes current tracked
 files plus untracked, non-ignored files. The output under `x86_64/` contains the
 packages, repository index, signatures when enabled, and `release.json`.
 
+For selected templates with runtime dependencies marked `repo=universal`,
+the builder verifies each downloaded XBPS archive against the pinned
+UniversalRepository public key before adding it to the build cache. Only
+packages built from Ryoku templates enter the published repository.
+
 Unsigned output is suitable for a local file repository. Sign a development
 repository with `RYOKU_XBPS_KEY=/path/to/key.pem`; use
 `RYOKU_XBPS_KEYRING_DIR` only to supply that development key's plist.
