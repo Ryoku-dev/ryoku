@@ -21,3 +21,9 @@ that ground: the first releases with a name, a channel, and a way back.
 Once the land was made, Izanagi washed the world from his eyes and the sun
 was born: Amaterasu, the light everything after runs under. The 1.0 line: a
 power release, the system made whole.
+
+## Hyperion
+
+In the Theogony, Hyperion and Theia are the parents of the sun, the moon
+and the dawn. Ryoku 2.0 takes Hyperion's name. The shell, the Hub and the
+apps now share the style and colours you choose for your desktop.

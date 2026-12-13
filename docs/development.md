@@ -110,8 +110,9 @@ Two branches, two jobs. Work goes to one; a release moves the other.
   publishers follow and feed the signed frozen testing builds used for pins and
   rollback. Agents and maintainers wait for the Testing gate, not for Publish,
   before telling testers the source lane is ready. Push with `git push origin
-  unstable-dev`; after the push the version bot adds a `[skip ci]` bump commit,
-  so `git fetch origin && git rebase origin/unstable-dev` before the next push.
+  unstable-dev`. Each push advances the build number. The version bot only
+  raises `VERSION` when it needs to move past the release on `main`. Fetch
+  and rebase on `origin/unstable-dev` before the next push.
   Batch small commits: each push starts a gate and package publish cycle.
 - **`main` is the stable channel users run, and nothing is pushed to it.** It
   advances only when a release is cut, to a commit `unstable-dev` already
@@ -132,10 +133,12 @@ Two branches, two jobs. Work goes to one; a release moves the other.
   and any deletion are refused. The **Stable Release** workflow then tags
   `main`; it is the only thing that commits there (a `VERSION` bump), and that
   commit is merged back into `unstable-dev` before the next release
-  (`CONTRIBUTING.md`, "Release notes"). `VERSION` on `unstable-dev` already
-  names the release being prepared, so a release needs no hand-set `VERSION`;
-  once `main` carries it, the next `unstable-dev` push moves `VERSION` to the
-  release after it (`docs/updates.md`, "Publishing").
+  (`CONTRIBUTING.md`, "Release notes"). For a new major or minor release,
+  set `VERSION` on `unstable-dev` when testing of that release begins. For a
+  new named line, update `CODENAME`, add its story to `release/names.md`
+  and add its terminal art under `ryoku/cli/internal/updater/art/` in the
+  same commit. Once `main` carries the release, the next
+  `unstable-dev` push prepares the next patch (`docs/updates.md`, "Publishing").
 - **Any other branch is yours.** Push it freely, open a pull request against
   `unstable-dev`, and merge it there (never squash: it drops the release notes).
 
