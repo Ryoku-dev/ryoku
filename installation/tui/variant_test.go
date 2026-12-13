@@ -44,7 +44,7 @@ func TestVariantMarkerRoutesWizard(t *testing.T) {
 	compositor := stepByKey(t, flow, "compositor")
 	m := model{variant: variantVoid, flow: flow, idx: flowIndex(flow, "compositor"), picks: map[string]string{"compositor": wm.ProviderNiri}}
 	m.loadStep()
-	if len(compositor.items) != 2 || !m.pick.disabled[wm.ProviderHyprland] {
+	if len(compositor.items) != 3 || !m.pick.disabled[wm.ProviderHyprland] || compositor.items[2].key != wm.ProviderUmbriel || m.pick.disabled[wm.ProviderUmbriel] {
 		t.Fatalf("Void compositor choices = %v, disabled = %v", compositor.items, m.pick.disabled)
 	}
 	selected := m.pick.items[m.pick.matches[m.pick.cursor]].key
@@ -81,7 +81,7 @@ func TestVoidNoticeFollowsWelcome(t *testing.T) {
 	text := strings.Join(notice.desc, "\n")
 	for _, want := range []string{
 		"This Void edition is experimental.",
-		"Available window managers: niri.",
+		"Available window managers: niri, umbriel.",
 		"Use ryoku update --system for base-system updates.",
 		"XBPS has no update hooks; this keeps updates snapshotted.",
 	} {

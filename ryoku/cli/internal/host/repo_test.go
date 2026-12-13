@@ -870,6 +870,57 @@ func TestRepoEnableTerraAlreadyEnabled(t *testing.T) {
 	}
 }
 
+func TestRepoEnableUniversalOffline(t *testing.T) {
+	for _, tc := range []struct {
+		name, manager    string
+		body             []byte
+		extraKey, wantOK bool
+	}{
+		{"pinned", "xbps", testUniversalPlist(), false, true},
+		{"wrong-manager", "dnf", testUniversalPlist(), false, false},
+		{"forged", "xbps", []byte("untrusted"), false, false},
+		{"missing", "xbps", nil, false, false},
+		{"extra", "xbps", testUniversalPlist(), true, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			src, target := t.TempDir(), t.TempDir()
+			key := universalRepoFingerprint + ".plist"
+			if tc.body != nil {
+				if err := os.WriteFile(filepath.Join(src, key), tc.body, 0o644); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if tc.extraKey {
+				if err := os.WriteFile(filepath.Join(src, "other.plist"), tc.body, 0o644); err != nil {
+					t.Fatal(err)
+				}
+			}
+			runner := &fakeRunner{}
+			app, _, _ := testApp(runner, map[string]string{"RYOKU_HOST_PKGMGR": tc.manager})
+			app.cfg.XBPSConfigDir = filepath.Join(target, "conf")
+			app.cfg.XBPSKeyDir = filepath.Join(target, "keys")
+			code := app.Repo([]string{"enable", "universal", "--offline-key-dir", src})
+			if (code == ExitOK) != tc.wantOK || len(runner.commands) != 0 {
+				t.Fatalf("exit = %d, commands = %v", code, runner.commands)
+			}
+			if !tc.wantOK {
+				if entries, err := os.ReadDir(target); err != nil || len(entries) != 0 {
+					t.Fatalf("failed verification touched the target: %v, %v", entries, err)
+				}
+				return
+			}
+			for path, want := range map[string]string{
+				filepath.Join(app.cfg.XBPSKeyDir, key):                              string(testUniversalPlist()),
+				filepath.Join(app.cfg.XBPSConfigDir, "10-universalrepository.conf"): "repository=" + universalRepoURL + "\n",
+			} {
+				if got, err := os.ReadFile(path); err != nil || string(got) != want {
+					t.Errorf("%s = %q, %v", path, got, err)
+				}
+			}
+		})
+	}
+}
+
 func TestRepoEnableUniversalWritesConfAndSyncs(t *testing.T) {
 	dir := t.TempDir()
 	keys := filepath.Join(t.TempDir(), "keys")

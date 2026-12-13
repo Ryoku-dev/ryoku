@@ -146,6 +146,10 @@ while IFS= read -r key; do
 	grep -qxF -- "$key" "$WORK/keys-before-target" \
 		|| die "the repository sync imported an unexpected signing key ($key); refusing its packages"
 done <<<"$keys_after"
+# Keep the update key outside the live keyring. The chosen desktop can
+# verify it from the mounted ISO without trusting it on other installs.
+install -Dm644 "$WORK/root-target/var/db/xbps/keys/$UNIVERSAL_FINGERPRINT.plist" \
+	"$DEST/keys/universal/$UNIVERSAL_FINGERPRINT.plist"
 
 # Fetch conflicting NVIDIA branches through separate roots into the shared cache.
 nvidia_branches=(

@@ -150,10 +150,13 @@ func (a *App) Repo(args []string) int {
 		}
 		return ExitOK
 	case "enable":
+		if len(args) == 4 && args[1] == "universal" && args[2] == "--offline-key-dir" && args[3] != "" {
+			return a.repoEnable(args[1], args[3])
+		}
 		if len(args) != 2 {
 			return ExitUsage
 		}
-		return a.repoEnable(args[1])
+		return a.repoEnable(args[1], "")
 	default:
 		return ExitUsage
 	}
@@ -163,7 +166,7 @@ func (a *App) Repo(args []string) int {
 // in, by the id the seam's package-source table names. Enabling is
 // idempotent: an already-enabled repository just syncs (Void) or returns
 // at once (Fedora, where the release package owns the repo file).
-func (a *App) repoEnable(id string) int {
+func (a *App) repoEnable(id, offlineKeyDir string) int {
 	manager, err := a.PackageManager()
 	if err != nil {
 		return a.failf("%v", err)
@@ -177,6 +180,11 @@ func (a *App) repoEnable(id string) int {
 	case "universal":
 		if manager != XBPS {
 			return a.failf("universal is a Void repository")
+		}
+		// The installer has no network. The ISO carries a separate
+		// keyring that must pass the same checks as the online sync.
+		if offlineKeyDir != "" {
+			return a.configureUniversalRepo(offlineKeyDir)
 		}
 		return a.enableUniversalRepo()
 	default:
@@ -1044,7 +1052,14 @@ func (a *App) enableUniversalRepo() int {
 		return code
 	}
 
-	plistBytes, err := readVerifiedUniversalKey(tmpKeys)
+	if code := a.configureUniversalRepo(tmpKeys); code != ExitOK {
+		return code
+	}
+	return commandExit(a.run("xbps-install", "-S"))
+}
+
+func (a *App) configureUniversalRepo(keyDir string) int {
+	plistBytes, err := readVerifiedUniversalKey(keyDir)
 	if err != nil {
 		return a.failf("%v", err)
 	}
@@ -1067,7 +1082,7 @@ func (a *App) enableUniversalRepo() int {
 			return a.failf("write %s: %v", path, err)
 		}
 	}
-	return commandExit(a.run("xbps-install", "-S"))
+	return ExitOK
 }
 
 // readVerifiedUniversalKey ensures the isolated keyring holds only the

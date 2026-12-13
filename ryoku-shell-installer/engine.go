@@ -155,7 +155,6 @@ func setRyokuServer(conf, server string) (string, string) {
 // base.packages via readBasePackages: the same manifest the ISO pacstraps.
 var ryokuPkgs = []string{"ryoku-keyring", "ryoku-desktop"}
 
-var fedoraRyokuPkgs = []string{"ryoku", "ryoku-keyring", "ryoku-desktop", "ryoku-desktop-hyprland", "ryoku-desktop-niri"}
 var comparePackageVersions = func(available, installed string) (int, error) {
 	out, err := exec.Command("vercmp", available, installed).Output()
 	if err != nil {
@@ -1247,7 +1246,7 @@ var backupMove = []string{
 	".local/share/quickshell-lockscreen", ".local/share/qylock",
 }
 var backupCopy = []string{
-	".config/niri", ".config/sway", ".config/kitty", ".config/fish", ".config/nvim",
+	".config/niri", ".config/" + wm.ConfigDir(wm.ProviderUmbriel), ".config/sway", ".config/kitty", ".config/fish", ".config/nvim",
 	".config/fastfetch", ".config/yazi", ".config/matugen", ".config/qt6ct",
 	".config/starship.toml", ".config/mimeapps.list",
 	".config/systemd/user", // raw symlink tree, restore.sh puts wants wiring back as-was
@@ -2220,10 +2219,8 @@ func (e *engine) readEditionPackages(edition string) ([]string, error) {
 	if edition == "void" {
 		args = append(args, "--session")
 	}
-	for _, provider := range installerplan.IDs(installerplan.Compositor) {
-		if provider != p.compositor {
-			args = append(args, "--drop", "ryoku-desktop-"+provider)
-		}
+	for _, pkg := range installerplan.DropPackagesFor(installerplan.Compositor, p.compositor) {
+		args = append(args, "--drop", pkg)
 	}
 	for _, pkg := range choiceDropPackages(p) {
 		args = append(args, "--drop", pkg)
@@ -3602,7 +3599,7 @@ func stepVerify(e *engine) error {
 	if e.dry {
 		switch e.d().id {
 		case "void":
-			e.say(i18n.T("DRYRUN: verify Ryoku XBPS repo, trusted key, ryoku-desktop packages, Turnstile, niri session"))
+			e.say(i18n.T("DRYRUN: verify Ryoku XBPS repo, trusted key, ryoku-desktop packages, Turnstile, and the selected compositor session"))
 		case "fedora":
 			e.say(i18n.T("DRYRUN: verify the Ryoku RPM repo and key, RPM packages, SDDM, and compositor session"))
 		default:
@@ -3628,7 +3625,7 @@ func stepVerify(e *engine) error {
 		check(voidKeysAreTrusted(e), i18n.T("Ryoku XBPS signing key trusted"))
 		check(e.d().installedPkg("ryoku-keyring"), i18n.T("ryoku-keyring installed through XBPS"))
 		check(e.d().installedPkg("ryoku-desktop"), i18n.T("ryoku-desktop installed through XBPS"))
-		check(e.d().installedPkg("ryoku-desktop-niri"), i18n.T("ryoku-desktop-niri installed through XBPS"))
+		check(e.d().installedPkg(wm.VariantPackage(e.p.compositor)), i18n.Tf("%s installed through XBPS", wm.VariantPackage(e.p.compositor)))
 		check(has("ryoku"), i18n.T("ryoku CLI on PATH"))
 		st, err := os.Stat("/usr/share/ryoku/config")
 		check(err == nil && st.IsDir(), i18n.T("base config tree at /usr/share/ryoku/config"))

@@ -46,7 +46,7 @@ tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 run_case() {
   local name=$1 strategy=$2 profile=$3 encrypt=$4 firmware=$5
-  local esp_mode=${6:-shared} online=${7:-0} snapshots=${8:-1}
+  local esp_mode=${6:-shared} online=${7:-0} snapshots=${8:-1} compositor=${9:-niri} repo_id=${10:-main}
   local out=$tmp/$name.out
   local -a envs=(
     RYOKU_DRYRUN=1
@@ -55,8 +55,8 @@ run_case() {
     RYOKU_DISK_STRATEGY="$strategy"
     RYOKU_PROFILE="$profile"
     RYOKU_REPO="$repo"
-    RYOKU_COMPOSITOR=niri
-    RYOKU_COMPOSITOR_CONFIG_DIR=niri
+    RYOKU_COMPOSITOR="$compositor"
+    RYOKU_COMPOSITOR_CONFIG_DIR="$compositor"
     RYOKU_BROWSER=firefox
     RYOKU_LOGIN_SHELL=fish
     RYOKU_KEYMAP=de
@@ -76,7 +76,24 @@ run_case() {
     || { printf '%s: bad stages: %s\n' "$name" "${stages[*]}" >&2; exit 1; }
   [[ $(grep -c '^@@RYOKU_DONE$' "$out") == 1 ]]
   grep -q 'xbps-install -r /mnt -R /run/initramfs/live/ryoku/repo -i -Sy' "$out"
-  grep -q 'ryoku-desktop-niri' "$out"
+  local transaction package
+  transaction=$(grep -E 'xbps-install -r /mnt .* ryoku-desktop-' "$out")
+  for package in ryoku-desktop-"$compositor" "$compositor" xdg-desktop-portal-gtk; do
+    [[ " $transaction " == *" $package "* ]] || fail "$name lacks $package"
+  done
+  if [[ $repo_id == universal ]]; then
+    [[ " $transaction " == *" xdg-desktop-portal-umbriel "* ]] || fail "$name lacks the portal"
+    if grep -Eq ' (ryoku-desktop-niri|niri|xdg-desktop-portal-gnome)( |$)' <<<"$transaction"; then
+      fail "$name installed a second compositor or portal"
+    fi
+    grep -qF 'chroot /mnt ryoku-host repo enable universal --offline-key-dir /run/initramfs/live/ryoku/repo/keys/universal' "$out" \
+      || fail "$name omitted the offline update key"
+  else
+    [[ " $transaction " == *" xdg-desktop-portal-gnome "* ]] || fail "$name lacks the portal"
+    if grep -Eq ' (ryoku-desktop-umbriel|umbriel|xdg-desktop-portal-umbriel)( |$)|repo enable universal' "$out"; then
+      fail "$name installed an unselected compositor, portal or repository"
+    fi
+  fi
   grep -q 'ryoku-host session ensure --system' "$out"
   grep -q 'desktop.input.kbLayout=de' "$out"
   grep -q '/Pictures/Wallpapers' "$out"
@@ -181,6 +198,8 @@ run_case() {
 }
 
 run_case whole-vm whole vm no uefi
+run_case whole-umbriel whole vm no uefi shared 0 1 umbriel universal
+run_case whole-umbriel-online whole vm no uefi shared 1 1 umbriel universal
 run_case whole-amd-crypt whole amd yes uefi
 run_case whole-intel-bios whole intel no bios
 run_case whole-online whole vm no uefi shared 1
@@ -202,6 +221,32 @@ grep -q 'legacy BIOS supports whole-disk installation only' "$bios_alongside_out
   || fail 'legacy BIOS alongside refusal did not explain the whole-disk requirement'
 ! grep -q '^@@RYOKU_STEP ' "$bios_alongside_out" \
   || fail 'legacy BIOS alongside refusal reached an install stage'
+
+# Exercise the pre-partition check against a scratch ISO tree. The host
+# helper verifies key contents separately before installing the key.
+(
+  # shellcheck source=installation/backend/lib/choices.sh
+  source "$repo/installation/backend/lib/choices.sh"
+  # shellcheck source=void/iso/backend/lib/common.sh
+  source "$repo/void/iso/backend/lib/common.sh"
+  die() { printf '%s\n' "$1" >&2; exit 1; }
+  log() { :; }
+  export RYOKU_REPO=$repo
+  export RYOKU_DRYRUN=
+  export RYOKU_RESOLVER=$repo/system/packages/resolve
+  RYOKU_OFFLINE_REPO=$tmp/iso
+  mkdir -p "$RYOKU_OFFLINE_REPO/keys/universal"
+  touch "$RYOKU_OFFLINE_REPO/x86_64-repodata" "$RYOKU_OFFLINE_REPO/example.xbps"
+  ryoku_choice_init Void "$repo/void/packages/translations.tsv"
+  RYOKU_COMPOSITOR=niri void_offline_verify
+  export RYOKU_COMPOSITOR=umbriel
+  if (void_offline_verify) 2>"$tmp/key-error"; then fail "missing offline key passed preflight"; fi
+  grep -q 'the disk has not been touched' "$tmp/key-error" || fail "wrong offline key error"
+  printf 'test key\n' >"$RYOKU_OFFLINE_REPO/keys/universal/key.plist"
+  void_offline_verify
+  printf 'other key\n' >"$RYOKU_OFFLINE_REPO/keys/universal/other.plist"
+  if (void_offline_verify) 2>"$tmp/key-error"; then fail "extra offline key passed preflight"; fi
+)
 
 mkdir -p "$tmp/bin"
 cat >"$tmp/bin/xbps-query" <<'EOF'

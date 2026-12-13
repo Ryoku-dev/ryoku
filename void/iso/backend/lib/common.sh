@@ -3,6 +3,10 @@
 VOID_XBPS_OFFLINE_MASKS=()
 VOID_XBPS_MASK_MANIFEST=/mnt/etc/xbps.d/.ryoku-offline-masks
 
+void_uses_universal() {
+  [[ ${RYOKU_CHOICE_REASON_BY_PACKAGE[$RYOKU_COMPOSITOR]-} == repo=universal ]]
+}
+
 void_offline_verify() {
   if [[ -n ${RYOKU_DRYRUN:-} ]]; then
     log 'offline XBPS repository: would require %s/x86_64-repodata and package archives' "$RYOKU_OFFLINE_REPO"
@@ -15,6 +19,11 @@ void_offline_verify() {
     || die 'offline XBPS repository %s contains no package archives; the disk has not been touched' "$RYOKU_OFFLINE_REPO"
   [[ -x $RYOKU_RESOLVER ]] \
     || die 'Void package resolver is missing or not executable: %s' "$RYOKU_RESOLVER"
+  if void_uses_universal; then
+    local keys=("$RYOKU_OFFLINE_REPO"/keys/universal/*.plist)
+    [[ ${#keys[@]} == 1 && -s ${keys[0]} ]] \
+      || die 'offline UniversalRepository signing key is missing or ambiguous; the disk has not been touched'
+  fi
   log 'offline XBPS repository ready: %s' "$RYOKU_OFFLINE_REPO"
 }
 
@@ -125,6 +134,9 @@ void_repo_finalize() {
   write_file /mnt/etc/xbps.d/20-ryoku.conf <<EOF
 repository=$remote
 EOF
+  if void_uses_universal; then
+    void_chroot ryoku-host repo enable universal --offline-key-dir "$RYOKU_OFFLINE_REPO/keys/universal"
+  fi
   # Drop live-medium indexes before the installed system syncs remote mirrors.
   run_sh "rm -f /mnt/var/db/xbps/*-repodata /mnt/var/db/xbps/*-repodata.sig2 2>/dev/null || true"
   if [[ -z ${RYOKU_DRYRUN:-} ]]; then

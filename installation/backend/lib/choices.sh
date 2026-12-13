@@ -111,6 +111,9 @@ ryoku_choice_init() {
       RYOKU_CHOICE_UNAVAILABLE_REASON[$key]=
       [[ -n $table ]] || continue
       IFS=, read -ra choice_packages <<< "${RYOKU_CHOICE_PACKAGES[$key]}"
+      # Desktop variants expose their own runtime dependencies. Only the
+      # first package (the variant) decides whether a compositor is offered.
+      if [[ $kind == compositor ]]; then choice_packages=("${choice_packages[0]}"); fi
       for pkg in "${choice_packages[@]}"; do
         target=${RYOKU_CHOICE_TARGET[$pkg]-}
         if [[ -n $target && $target != - ]]; then

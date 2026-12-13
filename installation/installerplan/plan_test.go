@@ -4,6 +4,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -65,9 +66,9 @@ func TestEditionChoicesDefaultsAndDrops(t *testing.T) {
 		fileManagers string
 		compositors  string
 	}{
-		{edition: "arch", browsers: "firefox,chromium,zen,none", shells: "fish,zsh,bash", fileManagers: "nautilus,dolphin,thunar", compositors: "hyprland,niri"},
-		{edition: "void", browsers: "firefox,chromium,none", shells: "fish,zsh,bash", fileManagers: "nautilus,dolphin,thunar", compositors: "niri"},
-		{edition: "fedora", browsers: "firefox,chromium,none", shells: "fish,zsh,bash", fileManagers: "nautilus,dolphin,thunar", compositors: "hyprland,niri"},
+		{edition: "arch", browsers: "firefox,chromium,zen,none", shells: "fish,zsh,bash", fileManagers: "nautilus,dolphin,thunar", compositors: "hyprland,niri,umbriel"},
+		{edition: "void", browsers: "firefox,chromium,none", shells: "fish,zsh,bash", fileManagers: "nautilus,dolphin,thunar", compositors: "niri,umbriel"},
+		{edition: "fedora", browsers: "firefox,chromium,none", shells: "fish,zsh,bash", fileManagers: "nautilus,dolphin,thunar", compositors: "hyprland,niri,umbriel"},
 	} {
 		t.Run(test.edition, func(t *testing.T) {
 			plan := resolvedPlan(t, test.edition)
@@ -139,6 +140,77 @@ func TestUnavailableBrowserFixturesCarryTableReason(t *testing.T) {
 				t.Fatalf("zen availability = %+v, found %v", availability, ok)
 			}
 		})
+	}
+}
+
+func TestCompositorDesktopPackagesByEdition(t *testing.T) {
+	root := filepath.Join("..", "..")
+	for _, test := range []struct {
+		edition  string
+		lanes    []string
+		desktops map[string][]string
+	}{
+		{"void", []string{"desktop"}, map[string][]string{
+			"niri":    {"niri", "xdg-desktop-portal-gnome"},
+			"umbriel": {"umbriel", "xdg-desktop-portal-umbriel"},
+		}},
+		{"fedora", []string{"desktop", "hyprland"}, map[string][]string{
+			"hyprland": {"hyprland", "xdg-desktop-portal-hyprland"},
+			"niri":     {"niri", "xdg-desktop-portal-gnome"},
+			"umbriel":  {"umbriel-nightly", "xdg-desktop-portal-umbriel-nightly"},
+		}},
+	} {
+		for _, selected := range resolvedPlan(t, test.edition).AvailableIDs(Compositor) {
+			t.Run(test.edition+"/"+selected, func(t *testing.T) {
+				args := []string{"--table", filepath.Join(root, test.edition, "packages", "translations.tsv")}
+				for _, lane := range test.lanes {
+					args = append(args, "--lane", lane)
+				}
+				for _, pkg := range DropPackagesFor(Compositor, selected) {
+					args = append(args, "--drop", pkg)
+				}
+				output, err := exec.Command(filepath.Join(root, "system", "packages", "resolve"), args...).CombinedOutput()
+				if err != nil {
+					t.Fatalf("resolve: %v: %s", err, output)
+				}
+				installed := strings.Fields(string(output))
+				if !slices.Contains(installed, "xdg-desktop-portal-gtk") {
+					t.Error("missing shared GTK portal")
+				}
+				for id, packages := range test.desktops {
+					for _, pkg := range append([]string{"ryoku-desktop-" + id}, packages...) {
+						if got, want := slices.Contains(installed, pkg), id == selected; got != want {
+							t.Errorf("%s installed = %v, want %v", pkg, got, want)
+						}
+					}
+				}
+			})
+		}
+	}
+}
+
+func TestCompositorAvailabilityRequiresOnlyVariant(t *testing.T) {
+	// A local translation table can delegate compositor and portal dependencies
+	// entirely to the variant package and contain no rows for them.
+	table := string(editionTable(t, "void"))
+	var rows []string
+	for _, line := range strings.Split(table, "\n") {
+		if !strings.HasPrefix(line, "umbriel\t") && !strings.HasPrefix(line, "xdg-desktop-portal-umbriel\t") {
+			rows = append(rows, line)
+		}
+	}
+	data := strings.Join(rows, "\n")
+	for _, available := range []bool{true, false} {
+		if !available {
+			data = strings.Replace(data, "ryoku-desktop-umbriel\t@repo", "ryoku-desktop-umbriel\t-", 1)
+		}
+		plan, err := ResolveEdition([]byte(data))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := plan.AvailableIDs(Compositor); slices.Contains(got, "umbriel") != available {
+			t.Fatalf("variant available = %v, choices = %v", available, got)
+		}
 	}
 }
 
@@ -381,7 +453,6 @@ func TestComponentDropAndHideRules(t *testing.T) {
 	if got := strings.Join(arch.HiddenDesktopIDs(selected), ","); got != "" {
 		t.Fatalf("hidden desktop ids = %q, want none", got)
 	}
-
 
 	if got, want := strings.Join(DropPackagesFor(FileManager, "nautilus"), ","), "dolphin,thunar"; got != want {
 		t.Fatalf("nautilus file-manager drops = %q, want %q", got, want)

@@ -57,15 +57,17 @@ done < <(
 )
 (( ${#missing[@]} == 0 )) \
   || fail "driver packages missing from the offline bake (installation/iso/offline-repo.sh): ${missing[*]}"
-# 5. both compositor variants must be in the bake. The TUI offers every
-#    compositor it knows, and the offline desktop-set install (deploy.sh) names
-#    ryoku-desktop-$RYOKU_COMPOSITOR against the baked repo only: a variant that
-#    was never baked dies at "configure" with "target not found" and no network
-#    to recover with (issue #260: the ISO shipped hyprland only).
-for variant in ryoku-desktop-hyprland ryoku-desktop-niri; do
-  grep -qF -- "$variant" <<<"$bake" \
-    || fail "compositor variant '$variant' is not baked into the offline repo"
+# 5. Every selectable compositor must be available offline (issue #260).
+# shellcheck disable=SC1090
+source <(sed -n '/^choice_packages() {/,/^}/p' "$repo")
+variants=$(REPO_ROOT=$root choice_packages compositor)
+for variant in ryoku-desktop-hyprland ryoku-desktop-niri ryoku-desktop-umbriel; do
+  grep -qxF -- "$variant" <<<"$variants" \
+    || fail "compositor variant '$variant' is missing from the offline package list"
 done
+# shellcheck disable=SC2016
+[[ $(grep -cF '"${compositors[@]}"' "$repo") == 3 ]] \
+  || fail "the compositor choices must be fetched, checked and resolved offline"
 # 6. every package the offline desktop-set install can name must be in the bake's
 #    completeness check, not only in its download list: the download staged
 #    ryotunes out of the repo unnoticed and the ISO died at "configure". The

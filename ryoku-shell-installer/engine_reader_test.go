@@ -6,6 +6,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 
@@ -97,6 +98,11 @@ func TestVoidPackagePlanMatchesResolver(t *testing.T) {
 		"--lane", "hardware:nvidia",
 		"--session",
 		"--drop", "ryoku-desktop-hyprland",
+		"--drop", "hyprland",
+		"--drop", "xdg-desktop-portal-hyprland",
+		"--drop", "ryoku-desktop-umbriel",
+		"--drop", "umbriel",
+		"--drop", "xdg-desktop-portal-umbriel",
 		"--drop", "firefox",
 		"--drop", "zen-browser-bin",
 		"--drop", "fish",
@@ -517,5 +523,40 @@ func TestVerifyUniversalKeyDir(t *testing.T) {
 	_ = os.WriteFile(filepath.Join(forgedDir, universalRepoKeyFile), forged, 0o644)
 	if _, err := verifyUniversalKeyDir(forgedDir); err == nil {
 		t.Fatal("forged public key under matching filename was accepted")
+	}
+}
+
+func TestCompositorChoicesInstallOnlyTheirOwnVariant(t *testing.T) {
+	for _, d := range []*distro{voidLinux, newFedoraLinux()} {
+		edition, err := loadEditionCompositors(nil, d, "", "..")
+		if err != nil {
+			t.Fatal(err)
+		}
+		ids := edition.choices.AvailableIDs(installerplan.Compositor)
+		if !slices.Contains(ids, "umbriel") {
+			t.Fatalf("%s choices %v omit Umbriel", d.id, ids)
+		}
+		for _, id := range ids {
+			t.Run(d.id+"/"+id, func(t *testing.T) {
+				e := &engine{f: &facts{distro: d}, payload: "..", p: &plan{browser: "firefox", shell: "fish", compositor: id}}
+				pkgs, err := e.readEditionPackages(d.id)
+				if err != nil {
+					t.Fatal(err)
+				}
+				for _, other := range ids {
+					if slices.Contains(pkgs, "ryoku-desktop-"+other) != (other == id) {
+						t.Errorf("wrong selection of desktop variant %s", other)
+					}
+				}
+				for _, pkg := range []string{"umbriel", "xdg-desktop-portal-umbriel"} {
+					if d.id == "fedora" {
+						pkg += "-nightly"
+					}
+					if slices.Contains(pkgs, pkg) != (id == "umbriel") {
+						t.Errorf("wrong selection of %s", pkg)
+					}
+				}
+			})
+		}
 	}
 }

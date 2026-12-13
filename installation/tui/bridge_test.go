@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"ryoku-i18n"
+	wm "ryoku-wm"
 )
 
 const bridgeTestDisk = "/dev/ryoku-test-disk"
@@ -126,6 +127,39 @@ func eventTrail(msgs []map[string]any) []string {
 		}
 	}
 	return trail
+}
+
+func TestBridgeUmbrielSelection(t *testing.T) {
+	h := newBridgeHarness(t, "echo '@@RYOKU_DONE'")
+	replies := h.run(t, map[string]any{"id": 1, "op": "facts"})
+	raw, _ := json.Marshal(replies[0]["result"])
+	var facts bridgeFacts
+	if err := json.Unmarshal(raw, &facts); err != nil {
+		t.Fatal(err)
+	}
+	found := false
+	for _, option := range facts.Choices["compositor"] {
+		if option.ID == wm.ProviderUmbriel {
+			found = option.Label == "Umbriel" && option.Scrolling && !option.Default
+		}
+	}
+	if !found {
+		t.Fatalf("Umbriel poster missing or incorrect: %+v", facts.Choices["compositor"])
+	}
+	answers := bridgeAnswersFor(map[string]any{"compositor": wm.ProviderUmbriel})
+	msgs := h.run(t, map[string]any{"id": 2, "op": "install", "answers": answers})
+	if msgs[0]["ok"] != true {
+		t.Fatalf("install reply = %v", msgs[0])
+	}
+	env := h.backendEnv(t)
+	for key, want := range map[string]string{
+		"RYOKU_COMPOSITOR":            wm.ProviderUmbriel,
+		"RYOKU_COMPOSITOR_CONFIG_DIR": wm.ConfigDir(wm.ProviderUmbriel),
+	} {
+		if value, _ := envValue(env, key); value != want {
+			t.Errorf("%s = %q, want %q", key, value, want)
+		}
+	}
 }
 
 func TestBridgeFactsCarryChoicesComponentsAndDisks(t *testing.T) {

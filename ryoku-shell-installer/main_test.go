@@ -280,7 +280,7 @@ func TestVoidPlanShowsEditionNotice(t *testing.T) {
 	}
 	voidPlan := render(voidLinux, true, voidEdition)
 	for _, want := range []string{
-		"Compositors: niri.",
+		"Compositors: niri, umbriel.",
 		"Hyprland unavailable:",
 		"Zen unavailable:",
 		"snapshot rollback: ready",
@@ -338,8 +338,8 @@ func TestExperimentalEditionAndCompositorChoices(t *testing.T) {
 		for _, option := range item.options {
 			keys = append(keys, option.key)
 		}
-		if got := strings.Join(keys, ","); got != "hyprland,niri" {
-			t.Fatalf("Arch compositor options = %q, want hyprland,niri", got)
+		if got := strings.Join(keys, ","); got != "hyprland,niri,umbriel" {
+			t.Fatalf("Arch compositor options = %q, want hyprland,niri,umbriel", got)
 		}
 		return
 	}

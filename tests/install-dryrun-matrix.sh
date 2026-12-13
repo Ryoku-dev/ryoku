@@ -81,6 +81,19 @@ for strategy in whole alongside; do
   done
 done
 
+for variant in plain cachyos; do
+  output=$tmp/umbriel-$variant.out
+  install_dryrun_run arch "$output" RYOKU_DISK_STRATEGY=whole RYOKU_VARIANT="$variant" \
+    RYOKU_COMPOSITOR=umbriel RYOKU_COMPOSITOR_CONFIG_DIR=umbriel RYOKU_COMPOSITOR_GPU_PIN= \
+    || fail "$variant Umbriel dry run failed: $(<"$output")"
+  grep -qF 'ryoku-keyring ryoku-desktop ryoku-desktop-umbriel ' "$output" \
+    || fail "$variant did not install the selected desktop"
+  if grep -Eq 'ryoku-desktop-(hyprland|niri)' "$output"; then
+    fail "$variant installed an additional desktop"
+  fi
+  grep -qx '@@RYOKU_DONE' "$output" || fail "$variant Umbriel install did not finish"
+done
+
 # Auto cannot be resolved without probing a real ESP, so an alongside dry-run
 # must choose the path it wants narrated.
 run_backend alongside 0 0 auto

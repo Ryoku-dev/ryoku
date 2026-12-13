@@ -406,7 +406,7 @@ func TestFedoraCompositorsComeFromEditionTable(t *testing.T) {
 	if got := strings.Join(plan.choices.AvailableIDs(installerplan.Browser), ","); got != "firefox,chromium,none" {
 		t.Fatalf("Fedora browsers = %q, want firefox,chromium", got)
 	}
-	if got := unavailableChoiceNotices(plan, installerplan.Compositor); len(got) != 0 {
+	if got := unavailableChoiceNotices(plan, installerplan.Compositor); len(got) != 1 || !strings.Contains(got[0], "ryoku-desktop-umbriel") {
 		t.Fatalf("unexpected unavailable compositor notices: %v", got)
 	}
 }

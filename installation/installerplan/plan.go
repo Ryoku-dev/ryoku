@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 )
@@ -31,6 +32,7 @@ type Choice struct {
 	TUIHint            string
 	ShellDetail        string
 	Experimental       bool
+	Scrolling          bool
 	// Installs nothing: the "none" flag marks a choice that is a deliberate
 	// opt-out rather than a row whose package column was left blank by mistake.
 	// Only a browser carries one today; a compositor or a login shell is not
@@ -100,6 +102,7 @@ func parseManifest(data []byte) (definition, error) {
 				TUIHint:            dashEmpty(fields[9]),
 				ShellDetail:        dashEmpty(fields[10]),
 				Experimental:       strings.Contains(","+fields[11]+",", ",experimental,"),
+				Scrolling:          strings.Contains(","+fields[11]+",", ",scrolling,"),
 				NoPackages:         strings.Contains(","+fields[11]+",", ",none,"),
 			}
 			if packages := dashEmpty(fields[4]); packages != "" {
@@ -284,7 +287,14 @@ func ResolveEdition(data []byte) (EditionPlan, error) {
 	for _, kind := range choiceKinds {
 		for _, choice := range Choices(kind) {
 			availability := Availability{Choice: choice, Available: true}
-			for _, pkg := range choice.Packages {
+			// A compositor's first package is its desktop variant. Only the
+			// variant determines availability. Its runtime dependencies are
+			// listed so other choices can omit them from the desktop lane.
+			packages := choice.Packages
+			if kind == Compositor && len(packages) > 0 {
+				packages = packages[:1]
+			}
+			for _, pkg := range packages {
 				row, ok := rows[pkg]
 				if ok && row.target != "-" && row.target != "" {
 					continue
@@ -332,9 +342,15 @@ func (p EditionPlan) Lookup(kind, id string) (Availability, bool) {
 
 func DropPackagesFor(kind, selected string) []string {
 	var drop []string
+	keep, _ := ChoiceByID(kind, selected)
 	for _, choice := range Choices(kind) {
-		if choice.ID != selected {
-			drop = append(drop, choice.Packages...)
+		if choice.ID == selected {
+			continue
+		}
+		for _, pkg := range choice.Packages {
+			if !slices.Contains(keep.Packages, pkg) && !slices.Contains(drop, pkg) {
+				drop = append(drop, pkg)
+			}
 		}
 	}
 	return drop

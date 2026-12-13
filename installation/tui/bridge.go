@@ -388,10 +388,11 @@ type bridgeOption struct {
 }
 
 type bridgeChoice struct {
-	ID      string `json:"id"`
-	Label   string `json:"label"`
-	Detail  string `json:"detail"`
-	Default bool   `json:"default"`
+	Scrolling bool   `json:"scrolling,omitempty"`
+	ID        string `json:"id"`
+	Label     string `json:"label"`
+	Detail    string `json:"detail"`
+	Default   bool   `json:"default"`
 }
 
 type bridgeAlongside struct {
@@ -735,13 +736,16 @@ func (b *bridge) facts() bridgeFacts {
 		f.Languages = append(f.Languages, bridgeLabel{l.Code, label})
 	}
 
-	var compositors []item
+	var compositors []bridgeChoice
 	for _, it := range compositorsForVariant(m.variant) {
 		if a, ok := plan.Lookup(installerplan.Compositor, it.key); ok && a.Available {
-			compositors = append(compositors, it)
+			compositors = append(compositors, bridgeChoice{
+				ID: it.key, Label: it.label, Detail: it.hint,
+				Default: it.key == m.picks["compositor"], Scrolling: a.Choice.Scrolling,
+			})
 		}
 	}
-	f.Choices[installerplan.Compositor] = choicesOf(compositors, m.picks["compositor"])
+	f.Choices[installerplan.Compositor] = compositors
 	f.Choices[installerplan.Browser] = choicesOf(browsersForVariant(m.variant), installerplan.FreshDefault(installerplan.Browser))
 	f.Choices[installerplan.LoginShell] = choicesOf(loginShellsForVariant(m.variant), installerplan.FreshDefault(installerplan.LoginShell))
 	f.Choices[installerplan.FileManager] = choicesOf(fileManagersForVariant(m.variant), installerplan.FreshDefault(installerplan.FileManager))

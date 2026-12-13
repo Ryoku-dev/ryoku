@@ -3,6 +3,8 @@
 ## Unreleased
 
 ### Added
+- **Umbriel installs offline on Arch and CachyOS.** The ISO builds and
+  checks its package list from the same desktop choices as the installer.
 - **The Arch and CachyOS ISOs boot into Shinkigen, a full-screen graphical
   installer.** tty1 starts it by default; the text installer stays on the same
   image. Pick "Ryoku installer (text)" in the boot menu (the safe graphics entry

@@ -1,15 +1,9 @@
 pragma ComponentBehavior: Bound
 
 import QtQuick
-import Lithic
 import "../core"
 import "../parts"
 
-// chapter 5, the desktop: the window managers this edition runs stand as full-height
-// posters across the twelve columns, each a live schematic of how it arranges windows
-// (Hyprland splits, niri scrolls). The chosen poster draws at full contrast and wears locked
-// sel brackets; the other stands dim and brightens under the pointer. A click or the arrows
-// choose
 Item {
     id: page
 
@@ -19,7 +13,7 @@ Item {
     property string kanji: "形"
     property string title: T.tr("Desktop")
     property string lead: page.compositors.length > 1
-        ? T.tr("Two ways to arrange your windows")
+        ? T.tr("Choose how to arrange your windows")
         : T.tr("How your windows are arranged")
     property string nextLabel: ""
     property bool ownsNext: false
@@ -43,19 +37,12 @@ Item {
         return -1;
     }
 
-    // each window manager's schematic, named by its layout: a strip of scrolling
-    // columns, or tiles split in two (dwindle) for any window manager not listed
-    readonly property var schematics: ({ "niri": "scroll" })
-    function modeFor(id) {
-        return page.schematics[id] || "dwindle";
-    }
-
     function enter() {
         head.enter();
         // uneven stagger: the first plate, then the second a little later
         const delays = [90, 160, 215];
         for (let i = 0; i < posters.count; i++) {
-            const p = posters.itemAt(i);
+            const p = posters.itemAt(i) as Poster;
             if (p)
                 p.enter(delays[Math.min(i, delays.length - 1)] + Math.max(0, i - 2) * 50);
         }
@@ -138,7 +125,7 @@ Item {
                 height: deck.height
                 unit: page.u
                 ambient: page.host.ambient && page.host.current
-                mode: page.modeFor(String(poster.modelData.id))
+                mode: poster.modelData.scrolling === true ? "scroll" : "dwindle"
                 name: String(poster.modelData.label || poster.modelData.id)
                 line: String(poster.modelData.detail || "")
                 tag: String(poster.modelData.id).toUpperCase()

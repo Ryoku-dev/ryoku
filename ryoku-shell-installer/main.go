@@ -18,6 +18,7 @@ import (
 	"ryoku-i18n"
 	"ryoku-i18n/catalog"
 	installerplan "ryoku-installerplan"
+	wm "ryoku-wm"
 )
 
 const minTermW, minTermH = 80, 24
@@ -140,11 +141,15 @@ func buildItems(f *facts, p *plan, editionPlans ...editionCompositorPlan) []plan
 				label = i18n.Tf("%s (experimental)", label)
 			}
 			recommended := choice.ID == installerplan.FreshDefault(kind)
+			detail := i18n.T(choice.ShellDetail)
 			if kind == installerplan.Compositor {
 				recommended = len(out) == 0
+				if source := wm.CompositorPackageSource(choice.ID); source.Repo != "" {
+					detail += " " + i18n.Tf("Enables %s for the compositor and portal.", source.Description)
+				}
 			}
 			out = append(out, choiceOption{
-				key: choice.ID, label: label, detail: i18n.T(choice.ShellDetail), recommended: recommended,
+				key: choice.ID, label: label, detail: detail, recommended: recommended,
 			})
 		}
 		return out

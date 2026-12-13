@@ -9,8 +9,9 @@ choice	login-shell	bash	Bash	blesh	/usr/bin/bash	-	-	false	the classic shell · 
 choice	file-manager	nautilus	Files (Nautilus)	nautilus,nautilus-python	/usr/bin/nautilus	-	-	false	Recommended · Ryoku's stash menu	GNOME file manager with Ryoku's stash actions.	-
 choice	file-manager	dolphin	Dolphin	dolphin	/usr/bin/dolphin	-	-	false	KDE file manager	KDE's file manager.	-
 choice	file-manager	thunar	Thunar	thunar	/usr/bin/thunar	-	-	false	light Xfce file manager	Xfce's lightweight file manager.	-
-choice	compositor	hyprland	Hyprland	ryoku-desktop-hyprland	-	-	-	true	dynamic tiling, the Ryoku default	Installs the Hyprland Ryoku desktop variant.	-
-choice	compositor	niri	niri	ryoku-desktop-niri	-	-	-	false	scrollable tiling	Installs the niri Ryoku desktop variant.	-
+choice	compositor	hyprland	Hyprland	ryoku-desktop-hyprland,hyprland,xdg-desktop-portal-hyprland	-	-	-	true	dynamic tiling, the Ryoku default	Installs the Hyprland Ryoku desktop variant.	-
+choice	compositor	niri	niri	ryoku-desktop-niri,niri,xdg-desktop-portal-gnome	-	-	-	false	scrollable tiling	Installs the niri Ryoku desktop variant.	scrolling
+choice	compositor	umbriel	Umbriel	ryoku-desktop-umbriel,umbriel,xdg-desktop-portal-umbriel	-	-	-	false	scrollable tiling with an overview	Scrollable columns with a built-in window overview.	scrolling
 policy	browser	fresh	-	-	-	firefox	-	-	-	-	-
 policy	browser	existing	-	-	-	-	firefox	-	-	-	-
 policy	login-shell	fresh	-	-	-	fish	-	-	-	-	-

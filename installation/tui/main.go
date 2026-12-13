@@ -26,6 +26,7 @@ import (
 	"ryoku-i18n"
 	"ryoku-i18n/catalog"
 	installerplan "ryoku-installerplan"
+	wm "ryoku-wm"
 )
 
 // The failure screen renders this as a scannable QR code so the user can reach
@@ -672,6 +673,11 @@ func editionNotice(variant string) (step, bool) {
 		i18n.Tf("Available window managers: %s.", strings.Join(edition.AvailableIDs(installerplan.Compositor), ", ")),
 		i18n.T("Use ryoku update --system for base-system updates."),
 		i18n.T("XBPS has no update hooks; this keeps updates snapshotted."),
+	}
+	for _, id := range edition.AvailableIDs(installerplan.Compositor) {
+		if source := wm.CompositorPackageSource(id); source.Repo != "" {
+			lines = append(lines, i18n.Tf("%s enables %s.", compositorLabel(id), source.Description))
+		}
 	}
 	for _, kind := range []string{installerplan.Compositor, installerplan.Browser, installerplan.LoginShell, installerplan.FileManager} {
 		lines = append(lines, unavailableChoiceNotices(edition, kind)...)

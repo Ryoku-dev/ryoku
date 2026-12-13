@@ -5,8 +5,9 @@
   offers a first-login switch, `--ryoni`, or `RYOKU_RYONI`.
 - **Hyakki is not an install choice.** The existing-system installer no
   longer offers `--hyakki`, `RYOKU_HYAKKI`, or a first-login marker.
-- **Removed the Wayfire compositor choice.** Existing-system installs now
-  offer Hyprland and niri on Arch, CachyOS and Fedora, and niri on Void.
+- **Umbriel is available on all four editions.** Choose it in the installer
+  or pass `--compositor umbriel`. Arch, CachyOS and Fedora also offer
+  Hyprland and niri. Void also offers niri. Wayfire has been retired.
 
 ### Fixed
 - **Layouts carried over from KDE or GNOME come with a way to switch (#875).**

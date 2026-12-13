@@ -18,6 +18,7 @@ import (
 	"time"
 
 	"ryoku-i18n"
+	wm "ryoku-wm"
 )
 
 type runState struct {
@@ -191,11 +192,11 @@ func runUninstall(yes, dry bool) int {
 	// 1. packages, one transaction. The package manager orders dependency
 	// removal itself.
 	packages := append([]string{}, ryokuPkgs...)
-	switch activeDistro.id {
-	case "void":
-		packages = append(packages, "ryoku-desktop-niri")
-	case "fedora":
-		packages = append([]string{}, fedoraRyokuPkgs...)
+	if activeDistro.id == "fedora" {
+		packages = append(packages, "ryoku")
+	}
+	for _, provider := range wm.AllProviders() {
+		packages = append(packages, wm.VariantPackage(provider))
 	}
 	var installed []string
 	if activeDistro.id == "arch" || activeDistro.id == "void" || activeDistro.id == "fedora" {

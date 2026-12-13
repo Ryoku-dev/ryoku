@@ -2,10 +2,9 @@
 
 Ryoku (力, "power") is a hand-built Linux distribution: a complete, opinionated
 Wayland desktop plus the installer and system definition that reproduce it on
-any machine. It ships Arch and CachyOS editions with Hyprland or niri, an
-`x86_64` glibc Void edition with niri, runit, Turnstile, and elogind, and
-mutable Fedora 44 and 45 editions with systemd and either compositor. Fedora
-supports Workstation, KDE Plasma, Server, and spins. The whole thing lives in
+any machine. Arch, CachyOS and mutable Fedora 44 and 45 offer Hyprland, niri
+and Umbriel. The `x86_64` glibc Void edition offers niri and Umbriel with
+runit, Turnstile and elogind. Fedora uses systemd and supports Workstation, KDE Plasma, Server, and spins. The whole thing lives in
 this repository; a live machine is only a deployment target.
 
 ## Philosophy

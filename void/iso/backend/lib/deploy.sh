@@ -8,6 +8,18 @@ void_desktop_install() {
   mapfile -t drop_args < <(ryoku_resolver_drop_args)
   args+=("${drop_args[@]}")
 
+  # The desktop lane includes every published variant and its own portal.
+  # Filter only this transaction so later compositor switches remain possible.
+  local id pkg selected=${RYOKU_CHOICE_PACKAGES[compositor:$RYOKU_COMPOSITOR]}
+  local -a variant_packages
+  for id in "${RYOKU_COMPOSITOR_CHOICES[@]}"; do
+    [[ $id != "$RYOKU_COMPOSITOR" ]] || continue
+    IFS=, read -ra variant_packages <<<"${RYOKU_CHOICE_PACKAGES[compositor:$id]}"
+    for pkg in "${variant_packages[@]}"; do
+      [[ ,$selected, == *,"$pkg",* ]] || args+=(--drop "$pkg")
+    done
+  done
+
   local -a packages=()
   mapfile -t packages < <(void_resolve "${args[@]}")
   packages+=(ryoku-keyring ryoku-desktop "ryoku-desktop-$RYOKU_COMPOSITOR")

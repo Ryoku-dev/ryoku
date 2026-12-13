@@ -757,7 +757,7 @@ Item {
         x: Math.round(root._gap / 2)
         y: root.height - root._foot + Math.round((root._foot - height) / 2)
         text: root._scroll
-            ? "NIRI  " + root._action
+            ? root._action
             : "DWINDLE  " + (wins.count < 10 ? "0" : "") + wins.count + " WINDOWS"
         typeRole: "monoSm"
         ink: root._ink

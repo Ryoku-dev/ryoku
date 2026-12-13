@@ -2,10 +2,14 @@
 
 The Void image boots straight into the same text installer the Arch and CachyOS
 images offer as their "Ryoku installer (text)" entry (the Shinkigen GUI is not
-on Void yet). Before setup starts, it shows the short `Ryoku on Void` note covering
-niri-only support and unavailable packages. The ISO carries a complete offline
-XBPS repository and installs x86_64 glibc Void plus Ryoku, SDDM, niri, Limine,
-and dracut.
+on Void yet). The initial notice lists unavailable packages. The ISO carries a
+complete offline XBPS repository and installs x86_64 glibc Void with Ryoku,
+SDDM, Limine, and dracut.
+
+The default window manager is niri. You can also choose Umbriel. Selecting it
+enables UniversalRepository for Umbriel and its portal updates. The installer
+checks the public key from the ISO against the pinned fingerprint and digest
+without connecting to the network.
 
 `build.sh` stages the shared installer, builds its static TUI, assembles the
 offline repository, and runs a pinned `void-mklive` in the official Void

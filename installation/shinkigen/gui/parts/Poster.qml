@@ -2,7 +2,6 @@ pragma ComponentBehavior: Bound
 
 import QtQuick
 import Lithic
-import "../core"
 
 // one full-height poster for a window manager (the Desktop chapter): a hairline plate holding
 // a live Tiling schematic of how it arranges windows, a tick ruler under it, the name in
@@ -254,7 +253,7 @@ Item {
             id: lineText
             x: root._pad
             y: nameText.y + nameText.height + Math.round(4 * root._u)
-            width: nameText.width
+            width: Math.max(0, parent.width - root._pad * 2)
             text: root.line
             typeRole: "body"
             inkRole: "fg2"
@@ -282,6 +281,7 @@ Item {
             }
             Label {
                 anchors.verticalCenter: parent.verticalCenter
+                visible: footer.width >= Math.round(320 * root._u)
                 text: root.chosen ? "CHOSEN" : "STANDBY"
                 typeRole: "monoSm"
                 ink: root.chosen ? Lithic.sel : Lithic.fg3

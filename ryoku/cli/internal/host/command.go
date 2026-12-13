@@ -25,6 +25,7 @@ Host detection:
   repo set-channel <stable|testing|TAG>
   repo sync
   repo enable <terra|universal>
+  repo enable universal --offline-key-dir DIR
 
 Services:
   svc reconcile <--system|--user> [--check]

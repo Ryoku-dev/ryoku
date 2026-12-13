@@ -56,12 +56,14 @@ their offline image contents instead: No adds that edition's Gaming component
 packages to `RYOKU_DROP_PACKAGES`, while Yes leaves them in the install.
 
 `system.go` reads `/usr/share/ryoku/variant` before the wizard is built. The
-Arch flow picks Hyprland or niri, Firefox, Chromium, Zen, or none, and Fish,
-Zsh, or Bash. The Void flow opens with a short edition notice after Welcome;
-Arch and CachyOS skip it. It then keeps the same backend environment contract,
-but greys out Hyprland with its packaging reason, offers niri, Firefox or
-Chromium, and omits AUR-only apps. The snapshot toggle, all three login shells,
-and the four hardware profiles remain available from the Void package table.
+Arch flow offers Hyprland, niri, or Umbriel. You can pick Firefox, Chromium,
+Zen, or no browser, and Fish, Zsh, or Bash.
+
+The Void flow opens with a short edition notice after Welcome. It offers niri
+or Umbriel, greys out Hyprland with its packaging reason, and omits AUR-only
+apps. Selecting Umbriel enables UniversalRepository for compositor and portal
+updates. The snapshot toggle, all three login shells, and the four hardware
+profiles remain available from the Void package table.
 
 Some steps are conditional: the `gpu` (graphics mode) step matters only on a
 hybrid iGPU + dGPU laptop, and the pickers fall back to a small built-in list

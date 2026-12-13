@@ -1,12 +1,16 @@
 # Changelog: installation/
 
 ## Unreleased
+- **Umbriel is available in the installer.** Choose it in Shinkigen, the text
+  installer or an unattended install. Hyprland stays the default on Arch and
+  CachyOS, and niri stays the default on Void. Only Umbriel installs on Void
+  enable UniversalRepository for compositor and portal updates.
 - **Ryoni is installed separately.** New desktop installs no longer offer
   its first-login switch or install its daemons and harness integrations.
 - **Hyakki is not an install choice.** The catalogue, graphical installer,
   unattended flags and offline package bake no longer offer or install it.
-- **Removed Wayfire from installation.** The Arch and CachyOS compositor
-  pickers and offline ISOs now offer and bake only Hyprland and niri.
+- **Removed Wayfire from installation.** The Arch and CachyOS pickers and
+  offline ISOs no longer offer it.
 - **New installs no longer pull Docker.** The Apps step drops its Docker
   component, which existed for the retired Cobalt download engine; downloads
   run in the shell's own `ryoget` now (`installerplan/components.tsv`,

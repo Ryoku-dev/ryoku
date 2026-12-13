@@ -57,6 +57,11 @@ COMPOSITOR_CHECKS = {
         "keyboard": "niri/config.kdl",
         "layout": 'layout "it"',
     },
+    "umbriel": {
+        "config": "umbriel/config.toml",
+        "keyboard": "umbriel/settings.toml",
+        "layout": 'layout = "it"',
+    },
 }
 
 
@@ -537,7 +542,7 @@ def main():
                f"RYOKU_EXTRA_USERS_FILE={shlex.quote(extra_users_file)} "
                f"RYOKU_DISK_STRATEGY=whole RYOKU_WIPE_CONFIRMED=1 RYOKU_SKIP_AUR=1 "
                f"RYOKU_COMPOSITOR={args.compositor} "
-               f"RYOKU_COMPOSITOR_CONFIG_DIR={'hypr' if args.compositor == 'hyprland' else 'niri'} "
+               f"RYOKU_COMPOSITOR_CONFIG_DIR={os.path.dirname(COMPOSITOR_CHECKS[args.compositor]['config'])} "
                f"RYOKU_BROWSER=chromium "
                f"RYOKU_REPO=/usr/share/ryoku RYOKU_KEYMAP=it RYOKU_XKB_LAYOUT=it "
                f"RYOKU_PASSWORD_HASH={shlex.quote(pwhash)}")
