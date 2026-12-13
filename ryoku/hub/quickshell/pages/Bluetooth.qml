@@ -19,38 +19,24 @@ Item {
 
     readonly property var store: Changes.stores["bluetooth"] || null
     readonly property var powerBind: ({ store: "bluetooth", key: "power" })
-    readonly property var adapter: Bluetooth.defaultAdapter
-    readonly property bool hasAdapter: root.adapter !== null
-    readonly property bool powered: root.hasAdapter && root.adapter.enabled === true
-    readonly property bool discovering: root.hasAdapter && root.adapter.discovering === true
-    readonly property var devices: Bluetooth.devices ? Bluetooth.devices.values : []
+    // the store resolves Quickshell's adapter against the daemon frame, so a
+    // bluetoothd restart does not read as a powered-off radio
+    readonly property var adapter: root.store ? root.store.adapter : Bluetooth.defaultAdapter
+    readonly property bool hasAdapter: root.store ? root.store.view.present : root.adapter !== null
+    readonly property bool powered: root.store ? root.store.view.enabled
+        : (root.adapter !== null && root.adapter.enabled === true)
+    readonly property bool discovering: root.adapter !== null && root.adapter.discovering === true
+    readonly property var devices: root.store ? root.store.devices
+        : (Bluetooth.devices ? Bluetooth.devices.values : [])
     property bool softBlocked: false
     property bool hardBlocked: false
     readonly property bool blocked: root.softBlocked || root.hardBlocked
-        || (root.hasAdapter && root.adapter.state === BluetoothAdapterState.Blocked)
+        || (root.adapter !== null && root.adapter.state === BluetoothAdapterState.Blocked)
 
-    // address -> device
-    readonly property var byAddress: {
-        var out = {};
-        for (var i = 0; i < root.devices.length; i++) {
-            var d = root.devices[i];
-            if (d && d.address)
-                out[d.address] = d;
-        }
-        return out;
-    }
+    RU.BtDeviceModel { id: devModel; devices: root.devices }
+    readonly property var byAddress: devModel.byAddress
     readonly property int connectedCount: root.devices.filter(d => d && d.connected).length
-    readonly property int pairedCount: root.devices.filter(d => d && d.paired).length
-
-    // connected, then paired, then named, nameless addresses last; a scan does not churn useful rows
-    readonly property var order: Object.keys(root.byAddress).sort(function (a, b) {
-        var da = root.byAddress[a], db = root.byAddress[b];
-        var r = root.rank(da) - root.rank(db);
-        if (r !== 0)
-            return r;
-        return root.label(da).localeCompare(root.label(db));
-    })
-    onOrderChanged: root.syncList()
+    readonly property int pairedCount: root.devices.filter(d => d && RU.BtName.saved(d)).length
 
     // address of the device a helper is working on, and what it does: pair, connect, disconnect
     property string busyAddress: ""
@@ -86,37 +72,6 @@ Item {
         : root.connectedCount === 1 ? I18n.tr("%1 is connected.").arg(root.label(root.devices.find(d => d && d.connected)))
         : root.connectedCount > 1 ? I18n.tr("%1 devices are connected.").arg(root.connectedCount)
         : I18n.tr("Bluetooth is on. Nothing is connected.")
-
-    ListModel { id: devModel }
-
-    function syncList() {
-        var keys = root.order;
-        for (var i = devModel.count - 1; i >= 0; i--)
-            if (keys.indexOf(devModel.get(i).address) < 0)
-                devModel.remove(i);
-        for (var j = 0; j < keys.length; j++) {
-            var at = -1;
-            for (var k = j; k < devModel.count; k++)
-                if (devModel.get(k).address === keys[j]) {
-                    at = k;
-                    break;
-                }
-            if (at < 0)
-                devModel.insert(j, { address: keys[j] });
-            else if (at !== j)
-                devModel.move(at, j, 1);
-        }
-    }
-
-    function rank(d) {
-        if (!d)
-            return 3;
-        if (d.connected)
-            return 0;
-        if (d.paired)
-            return 1;
-        return RU.BtName.looksLikeAddress(RU.BtName.label(d)) ? 3 : 2;
-    }
 
     function label(d) {
         var name = d ? RU.BtName.label(d) : "";
@@ -170,7 +125,7 @@ Item {
                        : root.busyKind === "pair" ? I18n.tr("pairing…") : I18n.tr("connecting…"));
         else if (d.connected)
             parts.push(I18n.tr("connected"));
-        else if (d.paired)
+        else if (RU.BtName.saved(d))
             parts.push(I18n.tr("paired"));
         else
             parts.push(I18n.tr("not paired"));
@@ -224,7 +179,7 @@ Item {
     // it bounds every step itself, so 150 s only catches a helper that hangs
     function link(d) {
         root.stopScan();
-        var addr = d.address, paired = d.paired;
+        var addr = d.address, paired = RU.BtName.saved(d);
         root.busyAddress = addr;
         root.busyKind = paired ? "connect" : "pair";
         root.setError(addr, "");
@@ -442,7 +397,6 @@ Item {
         Changes.ensureStore("bluetooth", Qt.resolvedUrl("../components/bluetooth/BluetoothStore.qml"));
         if (Changes.stores.bluetooth)
             Changes.stores.bluetooth.loadMic();
-        root.syncList();
         rfkill.running = true;
     }
 
@@ -635,7 +589,7 @@ Item {
                 kind: devItem.dev && devItem.dev.connected ? "quiet" : "tonal"
                 small: true
                 text: !devItem.dev ? "" : devItem.dev.connected ? I18n.tr("Disconnect")
-                    : devItem.dev.paired ? I18n.tr("Connect") : I18n.tr("Pair")
+                    : RU.BtName.saved(devItem.dev) ? I18n.tr("Connect") : I18n.tr("Pair")
                 accessibleName: text + " " + root.label(devItem.dev)
                 onClicked: root.act(devItem.dev)
             }

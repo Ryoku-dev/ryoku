@@ -8,7 +8,6 @@ import Quickshell.Io
 import Ryoku.Ui
 import Ryoku.Ui.Singletons
 import "BluetoothRfkill.js" as Rfkill
-import "BluetoothFeed.js" as Feed
 
 Singleton {
     id: root
@@ -22,12 +21,23 @@ Singleton {
     }
     // covers what Quickshell's BlueZ client misses, bluetoothd starting late or gone while the adapter stays
     property var feed: null
-    readonly property var view: Feed.resolve(root.quickshellAdapter !== null,
+    // Keep the headset's first play/pause tap in sync with the selected player.
+    readonly property string playbackStatus: Media.playing ? "Playing" : Media.present ? "Paused" : "Stopped"
+    function publishPlayback() {
+        if (Bus.connected)
+            Bus.call("bluetooth.playback", { status: root.playbackStatus });
+    }
+    onPlaybackStatusChanged: root.publishPlayback()
+    readonly property var view: BtFeed.resolve(root.quickshellAdapter !== null,
         root.quickshellAdapter?.enabled ?? false, root.feed)
+    // A daemon snapshot is display data and cannot substitute for a writable adapter.
     readonly property var adapter: root.view.useQuickshell ? root.quickshellAdapter : null
     readonly property var devices: root.adapter !== null && Bluetooth.devices
-        ? Bluetooth.devices.values : []
+        ? Bluetooth.devices.values
+        : (root.feed && root.feed.running && root.feed.devices ? root.feed.devices : [])
     readonly property bool enabled: root.view.enabled
+    readonly property bool serviceDown: !!root.feed && !root.feed.running && !root.blocked
+    readonly property bool noAdapter: !!root.feed && root.feed.running && !root.available
     readonly property bool available: root.view.present || root.blocked
     readonly property bool blocked: root.softBlocked || root.hardBlocked
         || root.adapter?.state === BluetoothAdapterState.Blocked
@@ -76,7 +86,7 @@ Singleton {
     onFeedChanged: root.rescanRfkill()
 
     function applyFeed(data: var): void {
-        const frame = Feed.frameFrom(data);
+        const frame = BtFeed.frameFrom(data);
         if (frame !== null && JSON.stringify(frame) !== JSON.stringify(root.feed))
             root.feed = frame;
     }
@@ -92,6 +102,8 @@ Singleton {
         function onConnectedChanged() {
             if (!Bus.connected)
                 root.feed = null;
+            else
+                root.publishPlayback();
         }
     }
     onSettledChanged: if (root.settled) recheck.stop()

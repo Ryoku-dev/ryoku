@@ -4,6 +4,7 @@ Notable changes to the repository as a whole. Each tree keeps its own changelog
 for finer detail.
 
 ## Unreleased
+- Bluetooth controls stay available through a service restart, and the shell gets more CPU time when background tasks are busy (#1056, #1074).
 
 ### Changed
 - The Game Bar is drawn in the desktop's design language: its strip, cards,

@@ -26,5 +26,40 @@ function label(device) {
     return String(device.address || "");
 }
 
-if (typeof module !== "undefined" && module.exports)
-    module.exports = { looksLikeAddress, label };
+// A saved device is one BlueZ holds a bond for. A pair without a bond is a
+// half-pair: the device forgot its key (or never stored it), so it cannot
+// reconnect on its own and every surface should offer Pair again.
+function saved(device) {
+    return !!device && device.bonded === true;
+}
+
+function rank(device) {
+    if (device.connected)
+        return 0;
+    if (saved(device))
+        return 1;
+    return looksLikeAddress(label(device)) ? 3 : 2;
+}
+
+function compare(a, b) {
+    return rank(a) - rank(b) || label(a).localeCompare(label(b)) || a.address.localeCompare(b.address);
+}
+
+// A scan often brings back the same devices in a different order.
+function sync(model, keys) {
+    for (var i = model.count - 1; i >= 0; i--)
+        if (keys.indexOf(model.get(i).address) < 0)
+            model.remove(i);
+    for (var j = 0; j < keys.length; j++) {
+        var at = j;
+        while (at < model.count && model.get(at).address !== keys[j])
+            at++;
+        if (at === model.count)
+            model.insert(j, { address: keys[j] });
+        else if (at !== j)
+            model.move(at, j, 1);
+    }
+}
+
+if (typeof module !== "undefined" && module && module.exports)
+    module.exports = { looksLikeAddress, label, saved, compare, sync };
