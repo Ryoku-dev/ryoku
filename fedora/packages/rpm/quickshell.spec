@@ -1,6 +1,8 @@
+# dnf builddep parses the spec before Qt is installed.
+%global qt_build %(pkg-config --modversion Qt6Core 2>/dev/null || echo 0)
 Name:           quickshell
 Version:        0.3.2
-Release:        1%{?dist}
+Release:        2.qt%{qt_build}%{?dist}
 Summary:        Flexible toolkit for making desktop shells with Qt Quick
 License:        LGPL-3.0-only
 URL:            https://git.outfoxxed.me/quickshell/quickshell
@@ -41,6 +43,7 @@ same release as Arch and retains RPM's generated Qt private-ABI requirements.
 %autosetup -n quickshell
 
 %build
+test "%{qt_build}" != 0
 %cmake \
     -G Ninja \
     -DCMAKE_BUILD_TYPE=Release \

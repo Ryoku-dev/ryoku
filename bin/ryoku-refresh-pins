@@ -259,7 +259,8 @@ def replace_package_version(text, path, value):
             text, count = re.subn(r"^Version:\s*\S+", f"Version:        {value}", text, count=1, flags=re.M)
             if count != 1:
                 fail(f"{path}: could not replace Version")
-        text, count = re.subn(r"^Release:\s*\S+", "Release:        1%{?dist}", text, count=1, flags=re.M)
+        # Keep the ABI and distribution suffixes when resetting the revision.
+        text, count = re.subn(r"^Release:\s*\d+", "Release:        1", text, count=1, flags=re.M)
         if count != 1:
             fail(f"{path}: could not reset Release")
         return text

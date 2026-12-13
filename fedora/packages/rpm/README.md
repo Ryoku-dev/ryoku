@@ -120,6 +120,12 @@ Ryoku-tree specs are recorded the same way. A new Ryoku commit changes their
 version, so they rebuild on every push; a rerun of the same release tag reuses
 them. Reused RPM bytes are copied unchanged and are not signed again.
 
+Quickshell uses private Qt interfaces. Its RPM release includes the Qt Core
+version selected by the builder, for example `2.qt6.12.1.fc45`. A Qt change
+therefore invalidates the previous binary even when Fedora still offers its
+older dependencies. Updating the Quickshell pin resets the numeric revision
+and keeps the Qt suffix.
+
 ## Hyprland plugins
 
 Plugin specs require the exact Hyprland build they compiled against, and carry

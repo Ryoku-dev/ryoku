@@ -362,6 +362,10 @@ dropped=$(check_resolve_output --lane desktop --drop fish --drop chromium)
 fixture=$(mktemp -d)
 trap 'rm -rf "$fixture"' EXIT
 
+# The pin refresh runs this check before publishing a new upstream version.
+grep -qE '^Release:[[:space:]]+[0-9]+\.qt%\{qt_build\}' "$SPECS/quickshell.spec" \
+	|| fail "Quickshell must distinguish builds against different Qt versions"
+
 # The DNF build dependencies and SRPM must switch together. Keeping Name and
 # Epoch lets RPM remove v1's obsolete QML files in the normal upgrade.
 # shellcheck source=fedora/packages/rpm/channel-specs.sh
