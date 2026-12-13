@@ -312,8 +312,9 @@ jobs:
           if [[ $RYOKU_VARIANT == universal ]]; then
             grep -Fxq mode=online "$stamp"
             [[ ! -e $RYOKU_TRIVY_ROOTFS/usr/share/ryoku/offline ]]
-            for tool in local/bin/{xbps-install,xbps-query} bin/nix; do
-              [[ -x $RYOKU_TRIVY_ROOTFS/usr/$tool ]]
+            for tool in local/bin/{xbps-install,xbps-query} bin/nix \
+              share/ryoku/{installation/backend/ryoku-install,void/iso/backend/ryoku-install,installation/iso/online/nixos.sh}; do
+              [[ -x $RYOKU_TRIVY_ROOTFS/usr/$tool ]] || { echo "::error::Missing executable /usr/$tool"; exit 1; }
             done
             [[ -s $RYOKU_TRIVY_ROOTFS/usr/share/pacman/keyrings/cachyos.gpg ]]
             cmp installation/iso/online/ryoku-install "$RYOKU_TRIVY_ROOTFS/usr/local/bin/ryoku-install"

@@ -99,6 +99,15 @@ diff --no-dereference -qr "$tmp/once" "$tmp/cachyos" >/dev/null \
 copy_profile "$tmp/universal"
 ryoku_stage_variant universal "$tmp/universal"
 ryoku_stage_variant universal "$tmp/universal"
+(
+  declare -A file_permissions=()
+  # shellcheck source=/dev/null
+  source "$tmp/universal/profiledef.sh"
+  for exe in /usr/local/bin/xbps-{install,query} \
+    /usr/share/ryoku/{installation/backend/ryoku-install,void/iso/backend/ryoku-install,installation/iso/online/nixos.sh,system/boot/limine/ryoku-windows-entry}; do
+    [[ ${file_permissions[$exe]:-} == 0:0:755 ]] || fail "mkarchiso would strip the execute bit from $exe"
+  done
+)
 for pkg in linux nix cachyos-keyring cachyos-mirrorlist; do
   [[ $(grep -cx "$pkg" "$tmp/universal/packages.x86_64") == 1 ]] || fail "missing or duplicate live $pkg"
 done

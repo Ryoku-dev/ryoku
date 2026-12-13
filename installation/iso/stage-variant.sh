@@ -121,6 +121,16 @@ _ryoku_stage_universal_profile() {
   for pkg in cachyos-keyring cachyos-mirrorlist nix; do
     grep -qx "$pkg" "$profile/packages.x86_64" || printf '%s\n' "$pkg" >>"$profile/packages.x86_64"
   done
+  # mkarchiso deliberately drops file modes while copying the profile.
+  # Restore only the commands the online dispatcher executes directly.
+  for f in /usr/local/bin/xbps-{install,query} \
+    /usr/share/ryoku/installation/backend/ryoku-install \
+    /usr/share/ryoku/void/iso/backend/ryoku-install \
+    /usr/share/ryoku/installation/iso/online/nixos.sh; do
+    if ! grep -Fq "[\"$f\"]" "$profile/profiledef.sh"; then
+      printf 'file_permissions+=(["%s"]="0:0:755")\n' "$f" >>"$profile/profiledef.sh"
+    fi
+  done
   # Nix needs room for the live store. This raises the overlay limit without
   # reserving memory on machines installing a different distribution.
   for f in "$profile"/efiboot/loader/entries/*.conf "$profile"/syslinux/archiso_sys-linux.cfg "$profile"/grub/loopback.cfg; do

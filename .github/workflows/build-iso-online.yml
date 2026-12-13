@@ -8,6 +8,8 @@ on:
     paths:
       - .github/workflows/build-iso-online.yml
       - installation/iso/online/**
+      - installation/iso/stage-variant.sh
+      - installation/iso/profiledef.sh
       - tests/install-universal.sh
       - tests/install-void-online.sh
       - tests/install-online-dispatch.sh
