@@ -42,8 +42,10 @@ by hand (the payload it reads is at `/usr/share/ryoku`).
 
 Build with `RYOKU_VARIANT=universal installation/iso/build.sh`. Add
 `--stage-only` to inspect the profile without building the image. The
-`build-iso-online.yml` workflow creates a signed `ryoku-online-iso` artifact
-and a checksum. It leaves the offline release feeds alone.
+`build-iso-online.yml` workflow creates a signed `ryoku-online-iso` artifact.
+On a stable tag it waits until the Arch and Void channels serve that release,
+then publishes the image and `latest-universal.json`. The image installs the
+current packages, so the release ledger does not list it for rollbacks.
 
 The live system boots stock Arch with the installer, its artwork and the
 tools required to fetch packages. It carries no offline package repository.
@@ -75,7 +77,7 @@ The other targets retain their own partitioning and account options.
 
 A testing build follows the testing package repositories and the NixOS
 `unstable-dev` track. A stable build follows the stable repositories and
-the NixOS `main` track. The live kernel never determines the target kernel.
+leaves NixOS out until Ryoku-on-NixOS `main` carries v2. The live kernel never determines the target kernel.
 
 ## Offline Arch and CachyOS images
 

@@ -40,16 +40,18 @@ sig="$iso_dir/$sig_name"
 }
 
 core=$iso_name
-if [[ $iso_name == *-cachyos.iso ]]; then
-  core=${iso_name%-cachyos.iso}.iso
-  : "${RYOKU_ISO_VARIANT:=cachyos}"
-fi
+for suffix in cachyos universal; do
+  if [[ $iso_name == *-"$suffix".iso ]]; then
+    core=${iso_name%-"$suffix".iso}.iso
+    : "${RYOKU_ISO_VARIANT:=$suffix}"
+  fi
+done
 if [[ $core =~ ^ryoku-([0-9]{4}\.[0-9]{2}\.[0-9]{2})-(r[0-9]+-[0-9a-f]+)-x86_64-([A-Za-z0-9._-]+)\.iso$ ]]; then
   iso_date=${BASH_REMATCH[1]}
   tracking_id=${BASH_REMATCH[2]}
   installer_ref=${BASH_REMATCH[3]}
 else
-  echo "ryoku-iso-manifest: expected a tracked ISO name like ryoku-YYYY.MM.DD-r12-deadbee-x86_64-v1.0.0[-cachyos].iso: $iso_name" >&2
+  echo "ryoku-iso-manifest: expected a tracked ISO name like ryoku-YYYY.MM.DD-r12-deadbee-x86_64-v1.0.0[-cachyos|-universal].iso: $iso_name" >&2
   exit 1
 fi
 
@@ -88,8 +90,8 @@ sig_sha=$(sha256sum "$sig" | awk '{print $1}')
 manifest="$iso_dir/$manifest_name"
 manifest_js="$iso_dir/$script_name"
 # variant pointer: plain keeps latest.json/latest.js + window.RYOKU_ISO_RELEASE
-# (backcompat); cachyos writes its own latest-cachyos.* + a distinct global, so
-# the two variant workflows publish to the same bucket without clobbering.
+# (backcompat); the others write their own latest-<variant>.* + a distinct
+# global, so the variant workflows publish to the same bucket without clobbering.
 if [[ $variant == plain ]]; then
   latest="$iso_dir/latest.json"; latest_js="$iso_dir/latest.js"; js_global=RYOKU_ISO_RELEASE
 else

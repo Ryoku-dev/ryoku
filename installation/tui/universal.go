@@ -2,6 +2,7 @@ package main
 
 import (
 	"fmt"
+	"path/filepath"
 	"slices"
 	"strings"
 
@@ -36,6 +37,12 @@ func onlineTargets() []onlineTarget {
 	add(variantCachyOS, "linux-cachyos", "CachyOS", "CachyOS", "CachyOS kernel and tuning")
 	add(variantVoid, "linux", "Void Linux", "Linux", "Stock Void kernel with runit")
 	add(variantVoid, "linux-cachyos", "Void Linux", "CachyOS", "Enables UniversalRepository updates, retains the stock kernel")
+	// Stable images leave NixOS out until Ryoku-on-NixOS main carries v2.
+	// installation/iso/online/nixos.sh refuses the same combination.
+	stamp := readTrim(filepath.Join(filepath.Dir(variantMarkerPath), ".payload"))
+	if slices.Contains(strings.Split(stamp, "\n"), "channel=stable") {
+		return targets
+	}
 	add(variantNixOS, "default", "NixOS", "Default", "NixOS default kernel, whole disk only")
 	add(variantNixOS, "latest", "NixOS", "Latest", "Latest NixOS kernel, whole disk only")
 	add(variantNixOS, "zen", "NixOS", "Zen", "Zen kernel, whole disk only")

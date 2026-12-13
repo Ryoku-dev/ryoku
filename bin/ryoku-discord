@@ -467,7 +467,7 @@ kind_iso() {
     --arg publish "${opt[publish]:-true}" --arg stage "${opt[stage]:-}" --arg ref "${opt[ref]:-}" \
     --arg tracking "${opt[tracking]:-}" --arg run "${opt[run]}" --arg iso_base "$iso_base" \
     --argjson green "$green" --argjson red "$red" --argjson grey "$grey" "$lib"'
-    ({plain: "Arch", arch: "Arch", cachyos: "CachyOS", void: "Void"}[$variant] // $variant) as $edition
+    ({plain: "Arch", arch: "Arch", cachyos: "CachyOS", void: "Void", universal: "Universal online"}[$variant] // $variant) as $edition
     | ($publish == "true") as $public
     | (if $status == "success" then (if $public then "\($edition) ISO published" else "\($edition) ISO test build passed" end)
        elif $status == "failure" then "\($edition) ISO build failed"

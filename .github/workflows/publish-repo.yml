@@ -578,7 +578,8 @@ jobs:
           stage=beta
           [[ $RELEASE == *-alpha* ]] && stage=alpha
           [[ $RELEASE != *-* ]] && stage=stable
-          for wf in build-iso.yml build-iso-cachyos.yml; do
+          # the universal build also waits for Void's stable packages.
+          for wf in build-iso.yml build-iso-cachyos.yml build-iso-online.yml; do
             gh workflow run "$wf" -R "$GITHUB_REPOSITORY" --ref "$RELEASE" \
               -f release_stage="$stage" \
               -f repo_url="https://repo.ryoku.dev/stable/$PREFIX/x86_64"

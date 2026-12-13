@@ -81,6 +81,6 @@ for kernel in default latest zen; do
   for step in mount pacstrap bootloader; do grep -Fxq "@@RYOKU_STEP $step" "$work/out"; done
 done
 sed -i s/channel=testing/channel=stable/ "$work/.payload"
-"$entry" >"$work/out"
-grep -Fxq github:Ryoku-dev/Ryoku-on-NixOS/main "$work/out"
+reject
+grep -Fq 'not available in stable images' "$work/out"
 echo 'universal dispatcher and NixOS confirmation: PASS'

@@ -20,7 +20,8 @@ source_ref=github:Ryoku-dev/Ryoku-on-NixOS/244f32f5a2b0694ed5b27e01555b55132a9db
 export RYOKU_INSTALL_NIXPKGS_SOURCE=github:NixOS/nixpkgs/1c89083e451e891152365b799595cf7790a43325
 case $(awk -F= '$1=="channel" {print $2}' "$RYOKU_REPO/.payload") in
   testing) track=unstable-dev ;;
-  stable) track=main ;;
+  # Offer stable here and in installation/tui/universal.go once main carries v2.
+  stable) fail 'NixOS is not available in stable images yet.' ;;
   *) fail 'Unknown update channel.' ;;
 esac
 export RYOKU_INSTALL_TARGET_TRACK=github:Ryoku-dev/Ryoku-on-NixOS/$track

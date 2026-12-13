@@ -13,7 +13,8 @@
 #
 # The stable `images` map keys each release to the ISOs a reinstall or a rollback
 # would fetch. Arch carries plain and cachyos; Void carries void. Fedora editions
-# do not carry images.
+# do not carry images. The universal image is left out: it always installs the
+# current packages, so it cannot bring back an older release.
 #
 # usage: ryoku-release-ledger <rclone remote:bucket> [arch|void|fedora/<N>] [stable|testing]
 # needs: rclone (configured, see bin/ryoku-r2-config), jq

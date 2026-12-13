@@ -1,8 +1,26 @@
 name: Build universal online ISO
 
-# Keep the universal image separate from the offline release feeds.
+# publish-repo.yml dispatches this on each stable tag. The image downloads its
+# packages, so it goes public only after the Arch and Void channels serve that
+# tag. Every other build stays a workflow artifact.
 on:
   workflow_dispatch:
+    inputs:
+      release_stage:
+        description: 'Public release stage'
+        required: true
+        default: 'beta'
+        type: choice
+        options: [alpha, beta, stable]
+      repo_url:
+        description: '[ryoku] repo for the live image; empty uses the branch channel'
+        required: false
+        default: ''
+        type: string
+      publish:
+        description: 'Publish the image and latest pointer. Only release tags can publish.'
+        type: boolean
+        default: true
   push:
     branches: [unstable-dev]
     paths:
@@ -19,9 +37,40 @@ permissions:
   security-events: write
 
 jobs:
+  packages:
+    name: Wait for the stable packages
+    runs-on: ubuntu-latest
+    timeout-minutes: 130
+    env:
+      PUBLISH: ${{ startsWith(github.ref, 'refs/tags/v') && github.event.inputs.publish != 'false' && !contains(github.event.inputs.repo_url, '/channels/testing/') }}
+    outputs:
+      publish: ${{ env.PUBLISH }}
+    steps:
+      - name: Checkout
+        if: env.PUBLISH == 'true'
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Wait until Arch and Void serve this release
+        if: env.PUBLISH == 'true'
+        env:
+          R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          R2_ENDPOINT: ${{ secrets.R2_ENDPOINT }}
+          R2_BUCKET: ${{ secrets.R2_BUCKET }}
+        run: |
+          set -euo pipefail
+          curl -fsSL https://rclone.org/install.sh | sudo bash
+          ./bin/ryoku-r2-config
+          # Cloudflare rejects hosted runners on the public repository URL.
+          ./bin/ryoku-await-release "Ryoku:$R2_BUCKET" "$GITHUB_REF_NAME" x86_64 void/x86_64
+
   build:
+    needs: packages
     uses: ./.github/workflows/build-iso-reusable.yml
     with:
       variant: universal
-      publish: false
+      release_stage: ${{ github.event.inputs.release_stage || 'beta' }}
+      repo_url: ${{ github.event.inputs.repo_url || '' }}
+      publish: ${{ needs.packages.outputs.publish == 'true' }}
     secrets: inherit

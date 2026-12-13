@@ -1,0 +1,24 @@
+#!/usr/bin/env bash
+# ryoku-await-release: wait until every named channel head serves one release.
+# Each publisher uploads release.json last, so a match means its packages landed.
+#
+# usage: ryoku-await-release <rclone remote:bucket> <tag> <head>...
+# needs: rclone (configured, see bin/ryoku-r2-config), jq
+set -euo pipefail
+(($# >= 3)) || { echo 'usage: ryoku-await-release <remote:bucket> <tag> <head>...' >&2; exit 2; }
+remote=$1 tag=$2
+shift 2
+tries=${RYOKU_AWAIT_TRIES:-120} pause=${RYOKU_AWAIT_SECONDS:-60}
+
+for ((try = 1; try <= tries; try++)); do
+  waiting=()
+  for head in "$@"; do
+    served=$(rclone cat "$remote/$head/release.json" 2>/dev/null | jq -r '.release // ""' 2>/dev/null) || served=
+    [[ $served == "$tag" ]] || waiting+=("$head (${served:-unreadable})")
+  done
+  ((${#waiting[@]})) || { echo "Every channel serves $tag."; exit 0; }
+  echo "Waiting for $tag: ${waiting[*]}"
+  ((try == tries)) || sleep "$pause"
+done
+echo "::error::$tag is not served by ${waiting[*]}. Fix that publish, then re-run this workflow." >&2
+exit 1

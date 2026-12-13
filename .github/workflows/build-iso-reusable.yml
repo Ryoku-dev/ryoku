@@ -3,8 +3,8 @@ name: Build ISO (reusable)
 # builds the Ryoku live ISO via installation/iso/build.sh, signs it with the
 # release GPG key, ships the signed image to Cloudflare R2.
 #
-# reusable: called by build-iso.yml (plain) and build-iso-cachyos.yml (cachyos),
-# each with its own run counter so the tracking id is per-variant (plain r164,
+# reusable: called by build-iso.yml (plain), build-iso-cachyos.yml (cachyos) and
+# build-iso-online.yml (universal), each with its own run counter so the tracking id is per-variant (plain r164,
 # cachyos r1...). the caller's github.run_number drives the id below.
 
 on:
@@ -103,8 +103,8 @@ jobs:
 
       - name: Prepare release metadata
         run: |
-          if [[ $RYOKU_VARIANT == universal && "${{ inputs.publish }}" == true ]]; then
-            echo "::error::Universal builds are artifacts only"
+          if [[ $RYOKU_VARIANT == universal && "${{ inputs.publish }}" == true && $GITHUB_REF != refs/tags/v* ]]; then
+            echo "::error::Universal images publish from release tags only"
             exit 1
           fi
           short_sha="${GITHUB_SHA::7}"
@@ -250,7 +250,7 @@ jobs:
           iso=${images[0]}
           base=$(basename "$iso")
           # rename to the tracked public name the manifest + website expect:
-          # ryoku-<date>-r<run>-<sha>-x86_64-<ref>[-cachyos].iso, where <ref>
+          # ryoku-<date>-r<run>-<sha>-x86_64-<ref>[-<variant>].iso, where <ref>
           # is the release tag on a release build and main otherwise
           suffix=""
           [[ $RYOKU_VARIANT == plain ]] || suffix="-$RYOKU_VARIANT"
@@ -436,11 +436,6 @@ jobs:
       - name: Generate release manifest
         run: |
           iso="${{ steps.iso.outputs.path }}"
-          if [[ $RYOKU_VARIANT == universal ]]; then
-            cd "$(dirname "$iso")"
-            sha256sum "$(basename "$iso")" >"$(basename "$iso").sha256"
-            exit 0
-          fi
           # writes <iso>.sha256, <iso>.json, <iso>.js, latest.json + latest.js;
           # the website reads latest.json to surface the newest ISO.
           ./bin/ryoku-iso-manifest "$iso"
@@ -481,10 +476,9 @@ jobs:
           # but curl and any other reader sees stale data). short-cache them; the
           # per-ISO files above are immutable (named by tracking id) and keep the
           # default long cache.
-          # plain writes latest.json/latest.js; cachyos writes latest-cachyos.*.
-          # upload whichever this variant produced (the site reads both).
+          # plain writes latest.json/latest.js; the others write latest-<variant>.*.
           latest_base=latest
-          [[ "$RYOKU_VARIANT" == cachyos ]] && latest_base=latest-cachyos
+          [[ "$RYOKU_VARIANT" == plain ]] || latest_base="latest-$RYOKU_VARIANT"
           rclone copy "$d/$latest_base.json" "Ryoku:$dest/" -P --header-upload "Cache-Control: no-cache, must-revalidate"
           rclone copy "$d/$latest_base.js"   "Ryoku:$dest/" -P --header-upload "Cache-Control: no-cache, must-revalidate"
           rclone copy "$pubkey"        "Ryoku:$dest/" -P

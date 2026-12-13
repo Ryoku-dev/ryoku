@@ -711,12 +711,13 @@ on one origin.
    below each edition's `releases/<tag>/x86_64/`. Confirm
    `stable/fedora/releases` lists every release in the tagged
    `fedora/releases` file.
-3. Wait for **Build ISO**, **Build ISO (CachyOS)**, and **Build Void ISO**. Check
-   `https://iso.ryoku.dev/stable/latest.json`,
-   `latest-cachyos.json`, and `latest-void.json`: each `installer_ref` must be
+3. Wait for **Build ISO**, **Build ISO (CachyOS)**, **Build Void ISO**, and
+   **Build universal online ISO**, which starts once Arch and Void both serve
+   the tag. Check `https://iso.ryoku.dev/stable/latest.json`,
+   `latest-cachyos.json`, `latest-void.json`, and `latest-universal.json`: each `installer_ref` must be
    the tag and every named ISO, checksum, signature, and manifest URL must
    return HTTP 200.
-4. Dispatch `release-ledger.yml` on `main` after all three images upload. Verify
+4. Dispatch `release-ledger.yml` on `main` after the three offline images upload. Verify
    `stable/releases/index.json` has the tag as `latest` with `images.plain` and
    `images.cachyos`; `stable/void/releases/index.json` has `images.void`; and
    every `stable/fedora/<N>/releases/index.json` has the tag as `latest` and no
