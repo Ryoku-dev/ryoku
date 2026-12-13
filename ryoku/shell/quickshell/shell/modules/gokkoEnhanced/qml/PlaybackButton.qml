@@ -6,6 +6,7 @@ Button {
     property string glyph:""
     property bool selected:false
     property bool sample:false
+    property color ink:"#f8f8fa"
     implicitWidth:34
     implicitHeight:36
     padding:0
@@ -16,7 +17,7 @@ Button {
         font.weight:Font.DemiBold
         horizontalAlignment:Text.AlignHCenter
         verticalAlignment:Text.AlignVCenter
-        color:root.selected?"#87c5ff":"#f8f8fa"
+        color:root.selected?"#87c5ff":root.ink
         opacity:root.enabled || root.sample ? 1 : .36
     }
     background:Rectangle {

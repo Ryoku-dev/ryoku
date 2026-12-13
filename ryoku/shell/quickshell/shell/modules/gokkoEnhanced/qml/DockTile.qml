@@ -17,6 +17,9 @@ ClippingRectangle {
     property bool preview: false
     property bool sampleData: false
     property bool spacious: false
+    property string surface: "dock"
+    property bool externalBacking: false
+    readonly property string material: C.material(design, options, style, surface)
     property string output: ""
     property string owner: "experience-" + output + "-" + instance.id
     readonly property var design: C.descriptor(instance.key)
@@ -24,20 +27,27 @@ ClippingRectangle {
     readonly property string family: design.group
     readonly property int variant: design.style
     readonly property bool media: family === "Music"
-    readonly property bool vinyl: media && variant >= 7
+    readonly property bool vinyl: media && ((variant >= 7 && variant <= 12) || variant === 15)
     readonly property bool small: width < height * 1.58
-    readonly property color paint: options.tint || style.tile || "#51565f"
-    readonly property bool solid: style.widgets === 1
+    readonly property color paint: C.fill(design, options, style)
+    readonly property bool solid: material === "solid"
     readonly property color ink: options.ink || (solid && paint.r * .3 + paint.g * .59 + paint.b * .11 > .57 ? "#19191b" : "#f6f6f9")
     signal openMusic
     signal edit
     signal contextRequested(point position)
     signal openGallery
     radius: Math.max(3, Math.min(18, Math.min(width,height) * .23))
-    readonly property bool clearTile: options.background === 1 || style.widgets === 3 || instance.key === "Separator"
-    readonly property bool glassTile: !clearTile && !solid
-    color: solid && !clearTile ? paint : "transparent"
+    readonly property bool clearTile: material === "clear"
+    readonly property bool glassTile: material === "glass" && !externalBacking
+    color: "transparent"
     border.width: 0
+    Rectangle {
+        anchors.fill: parent
+        radius: tile.radius
+        visible: !tile.externalBacking && (tile.material === "solid" || tile.material === "frost")
+        color: Qt.alpha(tile.paint, (tile.options.opacity ?? (tile.solid ? 100 : 48)) / 100)
+        border.width: 0
+    }
     GlassPanel {
         anchors.fill: parent
         visible: tile.preview && tile.glassTile
@@ -64,7 +74,7 @@ ClippingRectangle {
             if (tile.family === "Wallpaper")
                 return glow;
             if (tile.media)
-                return tile.spacious ? launchMusic : playback;
+                return tile.spacious || tile.variant >= 13 ? launchMusic : playback;
             if (tile.family === "Items")
                 return extras;
             if (tile.instance.key === "Clock:0")
@@ -434,11 +444,11 @@ ClippingRectangle {
                 Music.holdClock(subscription, false)
             ArtworkPalette {
                 id: quant
-                artwork: music.cover && !tile.preview ? music.art : ""
+                artwork: (music.cover || music.adaptive) && !tile.preview ? music.art : ""
             }
             Rectangle {
                 anchors.fill: parent
-                visible: music.adaptive || music.cover
+                visible: music.cover
                 color: music.sample ? "#72554c" : ArtColor.plateOf(ArtColor.accentOf(quant.colors, Theme.primary), "#19191a")
             }
             ClippingRectangle {
@@ -518,13 +528,13 @@ ClippingRectangle {
                     text: music.sample ? "Night drive" : Music.title || "Music"
                     font.pixelSize: Math.max(9, Math.min(22,tile.height * .215))
                     font.weight: Font.DemiBold
-                    color: music.cover || music.adaptive ? "white" : tile.ink
+                    color: music.cover ? "white" : tile.ink
                 }
                 LabelText {
                     width: parent.width
                     text: music.sample ? "Example artist" : Music.artist || "No player"
                     font.pixelSize: Math.max(8, Math.min(15,tile.height * .17))
-                    color: Qt.alpha(music.cover || music.adaptive ? "white" : tile.ink, .78)
+                    color: Qt.alpha(music.cover ? "white" : tile.ink, .78)
                 }
                 Row {
                     width: parent.width
@@ -539,7 +549,7 @@ ClippingRectangle {
                     Rectangle {
                         height: 3
                         radius: 2
-                        color: "white"
+                        color: tile.ink
                         width: Math.round(parent.width * Math.max(0, Math.min(1, music.elapsed / Math.max(1, music.duration))))
                     }
                     MouseArea {
@@ -569,13 +579,13 @@ ClippingRectangle {
                         text: modelData
                         contentItem: LabelText {
                             text: parent.text
-                            color: music.cover || music.adaptive ? "white" : tile.ink
+                            color: music.cover ? "white" : tile.ink
                             horizontalAlignment: Text.AlignHCenter
                             font.pixelSize: Math.max(8, parent.height * .54)
                         }
                         background: Rectangle {
                             radius: width / 2
-                            color: Qt.alpha(music.cover || music.adaptive ? "white" : tile.ink, parent.hovered ? .32 : .12)
+                            color: Qt.alpha(music.cover ? "white" : tile.ink, parent.hovered ? .32 : .12)
                         }
                         opacity: music.sample ? 1 : enabled ? 1 : .42
                         enabled: !music.sample && !!Media.player && [Media.player?.shuffleSupported, Media.player?.canControl, Media.player?.canGoPrevious, Media.player?.canGoNext][index]

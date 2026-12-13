@@ -198,28 +198,11 @@ Flickable {
                 onMoved: root.studio.option("volume", Math.round(value))
             }
         }
-        Row {
-            spacing: 8
-            Chip {
-                text: "Background"
-                selected: !root.o.background
-                onClicked: root.studio.option("background", root.o.background ? 0 : 1)
-            }
-            Repeater {
-                model: ["#080809", "#eee7dd", "#184551", "#782d54", "#504280"]
-                delegate: Rectangle {
-                    required property string modelData
-                    width: 25
-                    height: 25
-                    radius: 13
-                    y: 5
-                    color: modelData
-                    border.color: root.o.tint === modelData ? "white" : "#606060"
-                    TapHandler {
-                        onTapped: root.studio.option("tint", root.o.tint === parent.modelData ? undefined : parent.modelData)
-                    }
-                }
-            }
+        WidgetAppearance {
+            width:parent.width
+            options:root.o
+            visible:C.material(root.d,{}, {}, "dock") !== "artwork"
+            onChanged:(key,value)=>root.studio.option(key,value)
         }
         LabelText {
             visible: root.d.group === "Wallpaper"

@@ -135,13 +135,9 @@ GlassPanel {
                 anchors.horizontalCenter:parent.horizontalCenter
                 width:[1,3].includes(option.shape)?parent.width*.92:parent.width*.46
                 height:option.shape===2?width*1.95:option.shape===1?width*.66:width
-                GlassPanel {
-                    anchors.fill: parent
-                    radius: 20
-                }
                 LaunchWidget {
                     anchors.fill:parent;anchors.margins:2
-                    hasGlassBacking:true
+                    hasGlassBacking:false
                     kind:option.kind
                     layout:option.chosen.legacy?root.desk.layout:Object.assign({},root.desk.layout,{design:option.chosen.key,options:{}})
                     owner:"launch-preview-"+option.chosen.key
@@ -227,6 +223,13 @@ GlassPanel {
                 Column {
                     visible:root.kind==="Catalogue"
                     width:parent.width;spacing:8
+                    WidgetAppearance {
+                        width:parent.width
+                        launcher:true
+                        options:root.card.options||{}
+                        visible:C.material(root.design,{}, {}, "launcher") !== "artwork"
+                        onChanged:(key,value)=>root.patchOption(key,value)
+                    }
                     GlassComboBox {
                         width:parent.width
                         readonly property var variants:C.designs.filter(d=>d.enabled&&d.group===root.design?.group)

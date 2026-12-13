@@ -29,3 +29,7 @@ Turn off Enhanced customization before removing the preview. Existing layout pre
 Runtime needs the existing Ryoku shell services, Qt Quick, Qt Multimedia, Quickshell, Ryogami for the shared background and GNU findutils for filename search. MPRIS exposes players without new credentials. Lyrics and artwork depend on Ryoku’s music provider. See docs/desktop-experience.md in the source tree for verification and limits.
 
 To reorder items, right-click the Dock and choose Edit dock, or right-click an empty Launchpad area and choose Edit layout. Handles appear only in edit mode; choose Done editing or Done to leave it. The main Dock gallery excludes unavailable business integrations, which are described separately under Integrations.
+
+### Widget backgrounds
+
+Launchpad cards use solid colours, plain frosted translucency over the blurred wallpaper, or their own artwork. The search and other glass controls retain Gokko's material. Dock catalogue widgets additionally support Liquid Glass. Right-click a catalogue widget to edit its material, colour and opacity. Artwork-colour music and full artwork designs draw their own backgrounds. Minimal, Minimal Art Color and Vinyl Art Color are available in both galleries. Back up preferences before using a build older than these material options.

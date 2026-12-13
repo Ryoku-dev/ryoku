@@ -384,7 +384,7 @@ Item {
                                                 id: "sample"
                                             })
                                         style: ({
-                                                tile: sample.preset.tile
+                                                tile: sample.preset.tile, widgets: 1
                                             })
                                         width: parent.unit * design.span
                                         height: parent.unit

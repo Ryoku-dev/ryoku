@@ -41,6 +41,7 @@ PanelWindow {
             output: root.scene.output
             glass: true
             hasGlassBacking: true
+            desktopMaterial: true
             GlassPanel {
                 anchors.fill: parent
                 z: -1

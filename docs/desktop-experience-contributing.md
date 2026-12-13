@@ -51,7 +51,7 @@ Shared services live in `ryoku/shell/quickshell/shell/services/`. Independent ci
 ## Priorities for contributors
 
 - **Glass:** preserve the Gokko/MacShell shader and its MIT attribution. Verify against actual Gokko widgets on the same wallpaper, at native output resolution. Check offsets, blur, borders, and scaling. Current capture does not include other live windows.
-- **Widget quality:** audit every supported design at every offered shape, with long text, real data, missing data and preview data. Correct any overlap or clipping. Verify typography and control hit areas at fractional scale. The grouped catalogue retains 96 designs, not 96 fully validated designs.
+- **Widget quality:** audit every supported design at every offered shape, with long text, real data, missing data and preview data. Correct any overlap or clipping. Verify typography and control hit areas at fractional scale. The grouped catalogue now offers 99 Launchpad designs, not 99 fully validated designs. Launchpad cards use flat fills or translucency over its blurred wallpaper, not refractive Gokko glass. Preserve the actual Gokko widget material for the Dock glass mode.
 - **Music:** compare the sleeve, record, tonearm, transport, particles and artwork modes with the official demonstrations. Improve the record material and Auto mode. Test with real MPRIS artwork, seeking, pause and silence. Glowing Beats should react to audio, not a timer.
 - **Dock:** validate widget editing, layout persistence, per-output behaviour, hover, smart hiding, side dock limitations and switching away.
 - **Delivery:** test the complete branch package on NixOS and other supported distributions, test rollback, and measure steady-state CPU, memory and GPU usage.

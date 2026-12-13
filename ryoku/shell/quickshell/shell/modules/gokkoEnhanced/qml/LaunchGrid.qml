@@ -112,16 +112,11 @@ ListView {
                     Item {
                         id: wrap
                         readonly property string token: cell.pos.key
-                        GlassPanel {
-                            anchors.fill: panel
-                            radius: panel.radius
-                            movement: sheet.shift + cell.x + cell.y
-                        }
                         LaunchWidget {
                             id: panel
                             output: root.desk.output
-                            glass: true
-                            hasGlassBacking: true
+                            glass: false
+                            hasGlassBacking: false
                             anchors.fill: parent
                             anchors.margins: Math.min(14, root.desk.gap / 2)
                             kind: L.baseKind(wrap.token)

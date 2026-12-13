@@ -17,7 +17,7 @@ family("Mindfulness",["Background Sounds"],"3",false,"Sounds")
 family("System",["CPU","CPU chart","RAM","RAM chart","Network","Network chart","Temperature","Temperature chart","Disk","Disk free"],"1212121211",true,"Stats")
 family("Calendar",["Date","Month","Classic","Modern","Minimal","Duo","Year dots","Year dots wide","Month dots","Month dots wide"],"1434342424",true,"Dates")
 family("Clock","Pomodoro|Compact|Standard|Minimal|Flip|Classic|Dots|Modern|Minimal Analog|Simple Squared|Lens|Lens Squared|Mist|Ring|Disc|Orbit|Matrix".split("|"),"31222121111111112",true,"Face")
-family("Music",["Compact player","Full player","Compact player (hover)","Full player (hover)","Cover player","Wide cover player","Album cover"].concat(["Vinyl Adaptive · Classic","Vinyl Adaptive · Burst","Vinyl Adaptive · Wide"],["Vinyl · Classic","Vinyl · Burst","Vinyl · Wide"]),"3434241124124",false,"Playback")
+family("Music",["Compact player","Full player","Compact player (hover)","Full player (hover)","Cover player","Wide cover player","Album cover"].concat(["Vinyl Adaptive · Classic","Vinyl Adaptive · Burst","Vinyl Adaptive · Wide"],["Vinyl · Classic","Vinyl · Burst","Vinyl · Wide"],["Minimal","Minimal Art Color","Vinyl Art Color"]),"3434241124124334",false,"Playback")
 family("Weather","Temperature|Sky condition|Humidity|Wind|Minimal|Compact|Detailed|Forecast|Panel|Almanac|Dynamic|Horizon|Horizon wide|Bold|Story".split("|"),"111122344422423",true,"Conditions")
 family("GIF",["Square","Wide","Panorama"],"124",true,"Image")
 family("Animations",["Beige","Black","Blue","Brown","Grey","Orange"].reduce((a,n)=>a.concat([n+" cat",n+" cat Christmas",n+" cat Tree"]),[]),"111111111111111111",true,"Cat")
@@ -26,6 +26,30 @@ var extras = ["Launcher","Apps","Files","Trash","App Folder","Downloads","Separa
 extras.forEach(key=>index[key]={key,name:key,group:"Items",many:["Separator","Folder","App Folder"].includes(key),enabled:true,style:0,span:key==="Separator" ? 0.25 : 1,renderer:"Item"})
 var legacy = {"Time":"Clock:2","Flip Clock":"Clock:4","Dot Clock":"Clock:6","Analog Clock":"Clock:5","Modern Clock":"Clock:7","Date":"Calendar:0","Month Dots":"Calendar:9","Agenda":"Calendar:2","CPU Ring":"System:0","RAM Ring":"System:2","CPU Chart":"System:1","RAM Chart":"System:3","Network Speed":"System:4","Temperature":"System:6","Disk Ring":"System:8","Vinyl Player":"Music:9","Cover Player":"Music:5","Pomodoro":"Clock:0","GIF":"GIF:0","Pixel Cat":"Animations:0","Weather":"Weather:5","Music":"Music:1"}
 function descriptor(key) {return index[key]}
+
+// An explicit appearance belongs to an instance, not a separate widget ID.
+// 0 automatic, 1 solid, 2 frosted, 3 clear, 4 liquid glass (Dock only).
+function material(design, options, style, surface) {
+    options=options||{}
+    style=style||{}
+    if((options.material===undefined && options.background===1) || design?.key==="Separator")return "clear"
+    const own=design?.group==="Music"&&[4,5,6,14,15].includes(design.style)
+        ||design?.group==="Weather"&&[10,11,12].includes(design.style)
+    if(own)return "artwork"
+    const requested=options.material||0
+    if(requested)return ["auto","solid","frost","clear",surface==="launcher"?"frost":"glass"][requested]
+    if(surface!=="launcher" && style.widgets!==undefined && style.widgets!==0)
+        return ["glass","solid","frost","clear"][style.widgets]
+    if(options.tint)return "solid"
+    if(surface!=="launcher")return "glass"
+    if(design?.group==="Clock"&&[4,6,16].includes(design.style)
+        ||design?.group==="System"||design?.group==="Calendar"&&[6,7,8,9].includes(design.style))
+        return "solid"
+    return "frost"
+}
+function fill(design, options, style) {
+    return options?.tint || style?.tile || (design?.group==="Clock"&&[4,6,16].includes(design.style)?"#17181b":"#25272b")
+}
 function launchDesigns() {
     const order = ["Clock","Music","Weather","Calendar","System","GIF","Animations","Mindfulness","Tool Bar","Wallpaper"]
     return designs.filter(d=>d.enabled&&d.surfaces.includes("launcher"))
@@ -83,7 +107,7 @@ var styleRanges = {
 }
 var optionRanges = {
     zone:[-720,840], hour12:[0,1], noDate:[0,1], fahrenheit:[0,1], fit:[0,2],
-    pan:[0,100], background:[0,1], volume:[0,100], sound:[0,1]
+    pan:[0,100], background:[0,1], volume:[0,100], sound:[0,1], material:[0,4], opacity:[20,100]
 }
 function inRange(range,v) {
     return Array.isArray(range) && Number.isInteger(v) && v>=range[0] && v<=range[1]

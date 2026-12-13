@@ -14,6 +14,10 @@ Item {
     property bool sampleData: false
     property bool glass: true
     property bool hasGlassBacking: false
+    property bool desktopMaterial: false
+    readonly property var design: C.descriptor(layout.design)
+    readonly property string material: C.material(design, layout.options, {}, desktopMaterial ? "dock" : "launcher")
+    readonly property color fill: C.fill(design, layout.options, {})
     readonly property real radius: Math.min(Preferences.get("curve"),width/2,height/2)
     signal openPage(string name)
     signal runGroup
@@ -33,6 +37,8 @@ Item {
             sampleData: root.sampleData
             spacious: true
             style: root.hasGlassBacking ? {widgets:3} : {}
+            surface: root.desktopMaterial ? "dock" : "launcher"
+            externalBacking: root.hasGlassBacking
             radius: root.radius
             onOpenMusic: root.openPage("Music")
             onEdit: root.openPage("Widgets")
@@ -49,9 +55,9 @@ Item {
             clock: root.clock
             presentation: root.presentation
             glass: root.glass
-            color: root.hasGlassBacking ? "transparent" : Qt.rgba(.20,.22,.25,root.glass ? .34 : .45)
-            border.width:root.hasGlassBacking?0:1
-            sheen:!root.hasGlassBacking
+            color: root.hasGlassBacking ? "transparent" : Qt.rgba(.11,.12,.14,.46)
+            border.width:0
+            sheen:false
             enabled: !root.preview
             onOpenPage: name=>root.openPage(name)
             onRunGroup: root.runGroup()
