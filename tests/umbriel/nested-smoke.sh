@@ -18,13 +18,14 @@ command -v jq >/dev/null 2>&1 || { echo "nested-smoke: jq absent; skipped"; exit
 [[ -e /dev/dri/renderD128 ]] || { echo "nested-smoke: no DRM render node; skipped"; exit 0; }
 [[ -n "${XDG_RUNTIME_DIR:-}" ]] || { echo "nested-smoke: XDG_RUNTIME_DIR unset; skipped"; exit 0; }
 
-stage="$(mktemp -d)"
 run="$(mktemp -d)"
 pid=""
+client=""
 # shellcheck disable=SC2317
 cleanup() {
+	[[ -n $client ]] && kill "$client" 2>/dev/null || true
 	[[ -n $pid ]] && kill "$pid" || true
-	rm -rf "$stage" "$run"
+	rm -rf "$run"
 }
 trap cleanup EXIT
 
@@ -35,6 +36,12 @@ bin="$run/ryoku-wm-umbriel"
 # would, and require the real compositor to accept the generated dialect.
 mkdir -p "$run/xdg/umbriel"
 cp -a "$repo/ryoku/umbriel/." "$run/xdg/umbriel/"
+for value in true false; do
+	printf '{"desktop":{"appearance":{"titleBars":%s}}}' "$value" > "$run/store.json"
+	XDG_CONFIG_HOME="$run/xdg" "$bin" apply "$run/store.json" >/dev/null
+	umbriel config validate -c "$run/xdg/umbriel/config.toml" --json |
+		jq -e '.valid == true' >/dev/null
+done
 printf '{}' > "$run/store.json"
 XDG_CONFIG_HOME="$run/xdg" "$bin" apply "$run/store.json" >/dev/null
 umbriel config validate -c "$run/xdg/umbriel/config.toml" --json |
@@ -50,7 +57,7 @@ owns_socket() {
 	inode="$(awk -v p="$1" '$8 == p { print $7; exit }' /proc/net/unix)"
 	[[ -n $inode ]] || return 1
 	local fd
-	for fd in /proc/$pid/fd/*; do
+	for fd in /proc/"$pid"/fd/*; do
 		[[ $(readlink "$fd" 2>/dev/null) == "socket:[$inode]" ]] && return 0
 	done
 	return 1
@@ -77,11 +84,31 @@ done
 [[ -n $sock ]] || { echo "nested-smoke: compositor socket never appeared" >&2; exit 1; }
 export UMBRIEL_SOCKET="$sock"
 
-"$bin" caps >/dev/null
-"$bin" state >/dev/null
+"$bin" caps | jq -e '.supports | index("titleBar") != null' >/dev/null
 wsid="$("$bin" state | jq -r '.workspaces[0].id')"
 [[ -n $wsid && $wsid != null ]] || { echo "nested-smoke: state has no workspace id" >&2; exit 1; }
 "$bin" act workspace.focus "$wsid"
 umbriel output-create smoke-1 1920x1080@60
+"$bin" state | jq -e 'any(.outputs[]; .name == "smoke-1" and .width == 1920 and .height == 1080)' >/dev/null
 umbriel output-destroy smoke-1
+"$bin" state | jq -e 'all(.outputs[]; .name != "smoke-1")' >/dev/null
+
+if command -v weston-simple-shm >/dev/null 2>&1; then
+	display=${sock##*/umbriel-}
+	WAYLAND_DISPLAY="${display%.sock}" weston-simple-shm &
+	client=$!
+	wid=""
+	for _ in $(seq 1 50); do
+		wid=$("$bin" state | jq -r --argjson pid "$client" '.windows[] | select(.pid == $pid) | .id')
+		[[ -n $wid ]] && break
+		sleep 0.1
+	done
+	[[ -n $wid ]] || { echo "nested-smoke: missing test window" >&2; exit 1; }
+	"$bin" act window.focus "$wid"
+	"$bin" act window.float "$wid"
+	"$bin" state | jq -e --arg id "$wid" 'any(.windows[]; .id == $id and .floating)' >/dev/null
+	"$bin" act window.close "$wid"
+	wait "$client" || true
+	client=""
+fi
 echo "nested-smoke: rendered config validates and seam verbs passed against $sock"
