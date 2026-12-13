@@ -1,6 +1,9 @@
 # Release / Packaging Changelog
 
 ## Unreleased
+- **Showing downloads in their folder no longer stalls on Arch or CachyOS.**
+  The `xdg-desktop-portal` package backports the upstream disconnect fix,
+  keeping the portal responsive while the file manager opens the folder.
 - Testing follows the v2 prereleases of Ryotunes and Ryoport. Stable stays on v1. Both apps share a single refresh job per channel.
 - **The Umbriel desktop variant is packaged, around an official compositor.**
   `ryoku-desktop-umbriel` ships the `ryoku-wm-umbriel` provider, the

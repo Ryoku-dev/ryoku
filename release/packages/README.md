@@ -33,6 +33,10 @@ repo. Packages publish only from `main` release tags, never from `unstable-dev`.
   few commits past `v0.8.2` because that release regressed override-redirect
   popup focus (Steam and Wine menus close on sight under niri). A pinned commit,
   not a monorepo build; a later official `0.8.3` sorts above it and takes over.
+- `xdg-desktop-portal` -- the Arch/CachyOS portal with the upstream
+  [peer-disconnect fix](https://github.com/flatpak/xdg-desktop-portal/pull/2108)
+  for the 25-second stall when an app reveals a file in its folder.
+  Remove the backport when both distributions carry the fix.
 - `xdg-desktop-portal-hyprland` -- the Hyprland portal pinned ten commits past
   `v1.4.1`: it preserves the screencopy callback across DMA-BUF renegotiation
   and bounds PipeWire stream startup instead of hanging forever. A later

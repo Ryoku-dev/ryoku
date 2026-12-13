@@ -1,0 +1,67 @@
+# Maintainer: Ryoku <releases@ryoku.dev>
+# Keep this backport below the next Arch/CachyOS release.
+pkgname=xdg-desktop-portal
+pkgver=1.22.1
+pkgrel=2.2
+pkgdesc='Desktop integration portals for sandboxed apps'
+arch=(x86_64)
+url='https://flatpak.github.io/xdg-desktop-portal/'
+license=(LGPL-2.1-or-later)
+depends=(
+  bubblewrap
+  fuse3
+  gdk-pixbuf2
+  glib2
+  glibc
+  gst-plugins-base-libs
+  gstreamer
+  json-glib
+  libgcc
+  libgudev
+  libpipewire
+  pipewire
+  systemd
+  systemd-libs
+)
+makedepends=(flatpak geoclue glib2-devel meson python-docutils)
+optdepends=(
+  'gamemode: GameMode portal'
+  'geoclue: Location portal'
+  'rtkit: Realtime portal'
+  'xdg-desktop-portal-impl: Portal backends'
+)
+source=(
+  "https://github.com/flatpak/$pkgname/releases/download/$pkgver/$pkgname-$pkgver.tar.xz"
+  'allow-no-graphical-session-target.patch::https://gitlab.archlinux.org/archlinux/packaging/packages/xdg-desktop-portal/-/raw/1.22.1-2/allow-no-graphical-session-target.patch'
+  'peer-disconnect.patch::https://github.com/flatpak/xdg-desktop-portal/pull/2108.patch'
+)
+sha256sums=(
+  'd4879ddb3d65ff1a8f19187497e6f13dc5d267bcac404a5d501218be355753d3'
+  '11d06a2d5845b43df81baca9d6c9ed15683f2b3be10e8bd48b02e27353753a83'
+  'c472281fd6aa066964679076605636d6bf79e145e9e68f991fc5617ae9b3789f'
+)
+
+prepare() {
+  cd "$pkgname-$pkgver" || return
+  patch -Np1 -i "$srcdir/allow-no-graphical-session-target.patch"
+
+  # The release keeps xdp-request.c and xdp-session.c in src/.
+  patch -Np2 -d src -i "$srcdir/peer-disconnect.patch"
+}
+
+build() {
+  arch-meson "$pkgname-$pkgver" build \
+    --wrap-mode=nodownload \
+    -Ddocumentation=disabled \
+    -Dflatpak-interfaces=enabled \
+    -Dgeoclue=enabled \
+    -Dgudev=enabled \
+    -Dman-pages=enabled \
+    -Dsystemd=enabled \
+    -Dtests=disabled
+  meson compile -C build
+}
+
+package() {
+  meson install -C build --destdir "$pkgdir"
+}

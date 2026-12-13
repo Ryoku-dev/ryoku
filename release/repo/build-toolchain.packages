@@ -109,6 +109,18 @@ pipewire
 sdbus-cpp
 util-linux-libs
 
+# xdg-desktop-portal builds against the distro libraries and installs its man page.
+bubblewrap
+flatpak
+fuse3
+gdk-pixbuf2
+geoclue
+glib2-devel
+gst-plugins-base-libs
+json-glib
+libgudev
+python-docutils
+
 # ryoku-cursor-material compiles a Bibata variant at build time: fish + jq run
 # the vendored recipe, and python + librsvg (rsvg-convert) + xorg-xcursorgen
 # (xcursorgen) plus xcur2png (the recipe's -x PNG export) rasterise the cursors.
