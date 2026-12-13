@@ -31,8 +31,8 @@ Singleton {
     property real diskTotalGiB: monitor.storageTotalGiB
     property real fanRpm: monitor.fanRpm
 
-    // the shared Sysinfo sampler keeps GPU off so the always-on readers never
-    // load the vendor libraries; only a GPU reader on screen pays for them.
+    // Only visible GPU readers subscribe to this second sampler.
+    readonly property alias graphics: gpuMonitor
     SystemMonitor {
         id: gpuMonitor
         samplePeriodMs: root.pollMs

@@ -144,13 +144,13 @@ GameBarCard {
                     inkRole: "fg2"
                 }
                 Label {
-                    text: card.mon.gpuAvailable ? Units.pct(card.mon.gpuPercent / 100) : I18n.tr("n/a")
+                    text: StatsFeed.graphics.gpuAvailable ? Units.pct(StatsFeed.graphics.gpuPercent / 100) : I18n.tr("n/a")
                     typeRole: "row"
                     numeric: true
                 }
                 BladeMeter {
                     width: parent.width
-                    value: card.mon.gpuAvailable ? card.mon.gpuPercent / 100 : 0
+                    value: StatsFeed.graphics.gpuAvailable ? StatsFeed.graphics.gpuPercent / 100 : 0
                 }
             }
 
@@ -184,16 +184,16 @@ GameBarCard {
                     inkRole: "fg2"
                 }
                 Label {
-                    text: card.mon.gpuMemoryAvailable
-                        ? Units.gib(card.mon.gpuMemoryUsedGiB) + " / " + Units.gib(card.mon.gpuMemoryTotalGiB)
+                    text: StatsFeed.graphics.gpuMemoryAvailable
+                        ? Units.gib(StatsFeed.graphics.gpuMemoryUsedGiB) + " / " + Units.gib(StatsFeed.graphics.gpuMemoryTotalGiB)
                         : I18n.tr("n/a")
                     typeRole: "row"
                     numeric: true
                 }
                 BladeMeter {
                     width: parent.width
-                    value: card.mon.gpuMemoryAvailable && card.mon.gpuMemoryTotalGiB > 0
-                        ? card.mon.gpuMemoryUsedGiB / card.mon.gpuMemoryTotalGiB : 0
+                    value: StatsFeed.graphics.gpuMemoryAvailable && StatsFeed.graphics.gpuMemoryTotalGiB > 0
+                        ? StatsFeed.graphics.gpuMemoryUsedGiB / StatsFeed.graphics.gpuMemoryTotalGiB : 0
                 }
             }
         }
@@ -221,7 +221,7 @@ GameBarCard {
         GameBarDataRow {
             width: parent.width
             label: I18n.tr("Temperature")
-            value: card.mon.gpuTempAvailable ? Units.temp(card.mon.gpuTemp, card.tempUnit)
+            value: StatsFeed.graphics.gpuTempAvailable ? Units.temp(StatsFeed.graphics.gpuTemp, card.tempUnit)
                 : (card.mon.cpuTempAvailable ? Units.temp(card.mon.cpuTemp, card.tempUnit) : I18n.tr("n/a"))
         }
 

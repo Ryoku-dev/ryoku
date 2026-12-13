@@ -21,10 +21,10 @@ GameBarCard {
     readonly property var tabs: [I18n.tr("Processor"), I18n.tr("Graphics"), I18n.tr("Memory")]
 
     readonly property real fraction: card.tabIndex === 0 ? card.mon.cpuPercent / 100
-        : card.tabIndex === 1 ? (card.mon.gpuAvailable ? card.mon.gpuPercent / 100 : 0)
+        : card.tabIndex === 1 ? (StatsFeed.graphics.gpuAvailable ? StatsFeed.graphics.gpuPercent / 100 : 0)
         : card.mon.memoryPercent / 100
 
-    readonly property bool unavailable: card.tabIndex === 1 && !card.mon.gpuAvailable
+    readonly property bool unavailable: card.tabIndex === 1 && !StatsFeed.graphics.gpuAvailable
 
     readonly property var history: card.tabIndex === 0 ? card.mon.cpuHistory
         : card.tabIndex === 1 ? card.gpuHistory : card.memHistory
@@ -66,7 +66,7 @@ GameBarCard {
         running: card.polling
         repeat: true
         onTriggered: {
-            card.gpuHistory = card.push(card.gpuHistory, card.mon.gpuPercent / 100);
+            card.gpuHistory = card.push(card.gpuHistory, StatsFeed.graphics.gpuPercent / 100);
             card.memHistory = card.push(card.memHistory, card.mon.memoryPercent / 100);
         }
     }

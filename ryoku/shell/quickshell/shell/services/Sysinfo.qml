@@ -33,7 +33,7 @@ Singleton {
         samplePeriodMs: 1500
         historyLimit: 48
         includeVirtualNetwork: true
-        // GPU usage comes from the daemon's stats feed, so the shell needn't load NVIDIA's libraries.
+        // StatsFeed samples graphics only when a visible reader requests them.
         gpu: false
         // Every reading here feeds something on screen, so nothing samples
         // while the session is locked or the displays are off.
