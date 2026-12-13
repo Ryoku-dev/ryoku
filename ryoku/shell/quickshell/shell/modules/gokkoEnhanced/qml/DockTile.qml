@@ -165,6 +165,7 @@ ClippingRectangle {
                     preview:tile.preview
                     sampleData:tile.sampleData
                     ink:tile.ink
+                    tileRadius:tile.radius
                     onEdit:tile.edit()
                     onFolderOpened:opened=>tile.folderVisibility(opened)
                 }

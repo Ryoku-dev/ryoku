@@ -391,3 +391,16 @@ test("dock folder members are hidden only from the current app strip",()=>{
     assert.deepEqual(Array.from(catalog.visibleDockApps(pins,[],layout,canonical)),pins)
     assert.deepEqual(pins,["firefox","steam","kitty","valen"])
 })
+
+
+test("app folders share the surface material policy",()=>{
+    const folder=catalog.descriptor("App Folder")
+    assert.equal(catalog.material(folder,{},{},"dock"),"glass")
+    assert.equal(catalog.material(folder,{material:4},{},"dock"),"glass")
+    assert.equal(catalog.material(folder,{material:1,tint:"#eee7dd"},{},"dock"),"solid")
+    assert.equal(catalog.material(folder,{material:2},{},"dock"),"frost")
+    assert.equal(catalog.material(folder,{material:3},{},"dock"),"clear")
+    assert.equal(catalog.material(folder,{}, {widgets:1},"dock"),"solid")
+    assert.equal(catalog.material(folder,{},{},"launcher"),"frost")
+    assert.equal(catalog.material(folder,{material:4},{},"launcher"),"frost")
+})

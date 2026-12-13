@@ -58,7 +58,6 @@ function folderOptions(k,v) {
 function material(design, options, style, surface) {
     options=options||{}
     style=style||{}
-    if(design?.key==="App Folder"&&!options.material&&!options.tint)return "clear"
     if((options.material===undefined && options.background===1) || design?.key==="Separator")return "clear"
     const own=design?.group==="Music"&&[4,5,6,14,15,18].includes(design.style)
         ||design?.group==="Weather"&&[10,11,12].includes(design.style)

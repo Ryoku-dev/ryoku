@@ -20,6 +20,7 @@ Item {
     property real reveal:0
     property var pendingApp:null
     onOpenedChanged:folderOpened(opened)
+    property real tileRadius:Math.min(18,Math.min(width,height)*.23)
     property color ink:"#f5f5f7"
     signal edit
     signal folderOpened(bool opened)
@@ -66,12 +67,11 @@ Item {
         easing.type:Easing.InOutCubic
         onFinished:root.finishClose()
     }
-    Rectangle {
+    Item {
         id:face
         anchors.centerIn:parent
-        width:Math.min(parent.width,parent.height)*.91;height:width
-        radius:width*.23;color:"#25282c"
-        border.color:"#42ffffff"
+        width:Math.min(parent.width,parent.height);height:width
+        readonly property real radius:root.tileRadius
         Grid {
             id:mini
             anchors.centerIn:parent
