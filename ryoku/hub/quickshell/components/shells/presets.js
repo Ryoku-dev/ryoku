@@ -103,7 +103,7 @@ function restoreDetail(snap, record, tr) {
 // made by hand there (colours, light or dark, fonts), the kept look is forgotten and Restore
 // leaves. A theme's own apply never comes through here. key is Changes.keyOf(bind)
 var TAKEOVER = {
-    "style": ["settings:theme.colours", "command:ryogami settings get theme.mode"],
+    "style": ["colours:policy", "colours:staticTheme", "command:ryogami settings get theme.mode"],
     "fonts-icons": ["settings:fontFamily", "settings:terminalFontFamily", "settings:fontSize"]
 };
 

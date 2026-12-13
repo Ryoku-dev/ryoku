@@ -68,7 +68,7 @@ const rowKey = (rows, id) => keyOf(rows.find(r => r.id === id).bind);
 test('choosing colours, light or dark, or fonts by hand in Appearance forgets the kept look', () => {
     const style = schema('style');
     const fonts = schema('fonts-icons');
-    for (const id of ['colours', 'mode'])
+    for (const id of ['colours', 'fixed-scheme', 'mode'])
         assert.equal(presets.takesOver('style', rowKey(style, id)), true, id);
     for (const id of ['interface-font', 'monospace-font', 'text-size'])
         assert.equal(presets.takesOver('fonts-icons', rowKey(fonts, id)), true, id);
