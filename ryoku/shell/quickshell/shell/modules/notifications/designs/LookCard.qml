@@ -90,7 +90,9 @@ Item {
     property bool expanded: false
     readonly property bool showFull: !root.compact || root.expanded
     property int bodyLines: 0
-    readonly property bool expandable: root.compact && (root.visibleActions.length > 0 || root.bodyLines > root.compactLines)
+    // Actions draw at every size, so the chevron only reveals a body that does
+    // not fit: it never stands between a toast and the way to what it announced.
+    readonly property bool expandable: root.compact && root.bodyLines > root.compactLines
 
     // Only an explicit expand or collapse eases the height; anything else (an
     // image arriving, a font settling) snaps, so the column never trails the card.

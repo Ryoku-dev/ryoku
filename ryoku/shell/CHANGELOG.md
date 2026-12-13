@@ -1,6 +1,25 @@
 # Changelog: ryoku/shell/
 
 ## Unreleased
+- **Saved screenshots have actions on the notification.** Open the picture,
+  show it in its folder or copy the path without expanding the notification.
+  Actions are visible in all four desktop styles.
+- **Orpheus keeps workspace numbers centred as they grow.** In Modules you can
+  limit the strip width and keep its first and last workspaces in view.
+  Clearing a large notification history also updates the list in one batch.
+- **The desktop shows lock key changes** when the keyboard reports them and
+  names enabled plugins that need rebuilding after a compositor update.
+- **Choose which visualizers sit in front of the wallpaper subject.** Lift
+  each one independently, try Helix, Sparks and Petals, or turn off Idle
+  wave to let Aura disappear on silence. Each frame reads the bands once.
+- **Automatic weather follows your network** after travel or resume. Your
+  manually selected city stays put.
+- **Tray icons recover cleanly after a restart.** The first launcher search
+  also finishes when applications are still updating.
+- **The Game Bar steps aside for Discord approval.** Its resource cards use
+  the active display GPU and avoid waking a sleeping card for a reading.
+- The launcher shares the Keep Awake switch with Controls. Stage accepts
+  motion settings over IPC, and bar plugins can set their hover band size.
 - **Widget sliders stay put as you drag.** Size previews smoothly and saves
   once when you release the slider, including in the Stage Editor.
 - **Widget settings follow your desktop style.** The floating panel and the
