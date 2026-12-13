@@ -1,6 +1,9 @@
 # Ryoku CLI Changelog
 
 ## Unreleased
+- **Update consent requires a private runtime directory.** When it is missing
+  or shared, the desktop prompt falls back to a terminal. A Hub update
+  declines the checkout change in that situation.
 - Testing follows Ryotunes and Ryoport v2. Updates retire recognized older
   launchers only after verifying the new package. A testing checkout can
   install Ryoport for the account when the desktop owns the system files.

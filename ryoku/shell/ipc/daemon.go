@@ -1079,6 +1079,9 @@ func (d *daemon) supervise(name string) {
 		d.mu.Unlock()
 		if name == "shell" {
 			d.captureShellSnapshot()
+			if d.updatePrompt != nil {
+				d.updatePrompt.replay()
+			}
 		}
 		exited := make(chan struct{})
 		if desktop != nil && desktop.runtime {

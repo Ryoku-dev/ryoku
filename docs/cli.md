@@ -60,8 +60,10 @@ pair inside it. What the update runs next depends on the world:
 - **Dev checkout.** The updater fetches the selected branch (normally
   `main`) and redeploys with `deploy.sh`. Before moving a checkout with
   tracked edits, it asks in the Hub, on the desktop or in the terminal.
-  Decline to redeploy the current commit. If the update touches the same
-  files, a second question lists them. Accepting keeps the incoming copies
+  Without a private runtime directory, only a terminal can ask. A Hub
+  run declines in that case. Declining redeploys the current commit.
+  If the update touches the same files, a second question lists them.
+  Accepting keeps the incoming copies
   and saves your edits in the `ryoku update: tracked local edits` stash.
   Review it with `git stash list` and `git stash show -p` before restoring
   individual files. Other edits stay in the checkout, unstaged.

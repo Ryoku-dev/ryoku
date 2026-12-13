@@ -19,17 +19,23 @@ const (
 )
 
 type updatePromptState struct {
-	d      *daemon
-	mu     sync.Mutex
-	active *updatePromptWait
-	nextID int
+	d           *daemon
+	mu          sync.Mutex
+	active      *updatePromptWait
+	nextID      int
+	redrawGrace time.Duration
 }
 
 // updatePromptWait is one caller blocked on an answer. answer is buffered: a
 // choice that arrives while the caller is between selects is never lost.
 type updatePromptWait struct {
-	id     string
-	answer chan string
+	id      string
+	card    map[string]any
+	display sync.Mutex // serialize initial push, replay and final hide without blocking replies
+	done    bool
+	answer  chan string
+	epoch   int
+	shown   bool
 }
 
 type updatePromptRequest struct {
@@ -43,11 +49,12 @@ type updatePromptRequest struct {
 }
 
 func (d *daemon) startUpdatePrompt() {
-	s := &updatePromptState{d: d}
+	s := &updatePromptState{d: d, redrawGrace: 30 * time.Second}
 	d.updatePrompt = s
 	d.registerCall("prompt.confirm", s.confirm)
 	d.registerCall("prompt.answer", s.answer)
 	d.registerCall("prompt.cancel", s.cancel)
+	d.registerCall("prompt.state", s.state)
 }
 
 // confirm shows the card and blocks until the person answers, the request
@@ -64,36 +71,53 @@ func (s *updatePromptState) confirm(raw json.RawMessage) (any, error) {
 	req.Positive = defaultLabel(req.Positive, "OK")
 	req.Negative = defaultLabel(req.Negative, "Cancel")
 
+	mon := ""
+	if s.d != nil {
+		mon = s.d.activeMonitor()
+	}
 	s.mu.Lock()
 	if s.active != nil {
 		s.mu.Unlock()
 		return nil, errors.New("the desktop is already waiting on an answer")
 	}
 	s.nextID++
-	w := &updatePromptWait{id: strconv.Itoa(s.nextID), answer: make(chan string, 1)}
+	id := strconv.Itoa(s.nextID)
+	w := &updatePromptWait{
+		id: id,
+		card: map[string]any{
+			"id":       id,
+			"mon":      mon,
+			"eyebrow":  req.Eyebrow,
+			"title":    req.Title,
+			"detail":   req.Detail,
+			"icon":     req.Icon,
+			"positive": req.Positive,
+			"negative": req.Negative,
+		},
+		answer: make(chan string, 1),
+	}
+	w.display.Lock()
 	s.active = w
 	s.mu.Unlock()
 
-	mon := ""
-	if s.d != nil {
-		mon = s.d.activeMonitor()
-	}
-	payload, err := json.Marshal(map[string]any{
-		"id":       w.id,
-		"mon":      mon,
-		"eyebrow":  req.Eyebrow,
-		"title":    req.Title,
-		"detail":   req.Detail,
-		"icon":     req.Icon,
-		"positive": req.Positive,
-		"negative": req.Negative,
-	})
+	payload, err := json.Marshal(w.card)
 	if err != nil {
 		s.release(w)
+		w.display.Unlock()
 		return nil, errors.New("prompt.confirm: could not build the card")
 	}
-	if res := shellIpc("updatePrompt", string(payload)); strings.HasPrefix(res, "err") {
-		s.release(w)
+	response := shellIpc("updatePrompt", string(payload))
+	s.mu.Lock()
+	// A newly connected shell may have pulled the card during the first push.
+	failed := strings.HasPrefix(response, "err") && !w.shown
+	if failed {
+		s.active = nil
+	} else if w.epoch == 0 {
+		w.shown = true
+	}
+	s.mu.Unlock()
+	w.display.Unlock()
+	if failed {
 		return nil, errors.New("no desktop is showing prompts")
 	}
 
@@ -105,8 +129,13 @@ func (s *updatePromptState) confirm(raw json.RawMessage) (any, error) {
 	}
 	// Keep the slot until the previous card is gone. Its hide request
 	// must never reach a new question.
+	s.mu.Lock()
+	w.done = true
+	s.mu.Unlock()
+	w.display.Lock()
 	shellIpc("hideUpdatePrompt")
 	s.release(w)
+	w.display.Unlock()
 	return map[string]any{"id": w.id, "choice": choice}, nil
 }
 
@@ -148,24 +177,92 @@ func (s *updatePromptState) cancel(raw json.RawMessage) (any, error) {
 
 func (s *updatePromptState) deliver(id, choice string) {
 	s.mu.Lock()
-	w := s.active
-	s.mu.Unlock()
-	if w == nil || w.id != id {
-		return
-	}
-	select {
-	case w.answer <- choice:
-	default:
+	defer s.mu.Unlock()
+	if w := s.active; w != nil && w.id == id {
+		w.decide(choice)
 	}
 }
 
+// Called with s.mu held. Once the first answer wins, pull and replay must
+// already report the question closed, even if the hide is still in flight.
+func (w *updatePromptWait) decide(choice string) {
+	if !w.done {
+		w.done = true
+		w.answer <- choice
+	}
+}
+
+// state is what a shell that just loaded asks for. The push from confirm can
+// land before QML is listening, and a reload creates a new singleton that
+// never saw it.
+func (s *updatePromptState) state(json.RawMessage) (any, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.active == nil || s.active.done {
+		return map[string]any{"active": false}, nil
+	}
+	s.active.shown = true
+	out := map[string]any{"active": true}
+	for k, v := range s.active.card {
+		out[k] = v
+	}
+	return out, nil
+}
+
+// replay pushes the pending card again. A failed push leaves shown false so
+// the exit grace can still decline a shell that never draws it.
+func (s *updatePromptState) replay() {
+	s.mu.Lock()
+	w := s.active
+	if w == nil || w.done || w.shown {
+		s.mu.Unlock()
+		return
+	}
+	epoch := w.epoch
+	s.mu.Unlock()
+
+	w.display.Lock()
+	defer w.display.Unlock()
+	s.mu.Lock()
+	stale := s.active != w || w.done || w.shown || w.epoch != epoch
+	s.mu.Unlock()
+	if stale {
+		return
+	}
+	payload, err := json.Marshal(w.card)
+	if err != nil {
+		return
+	}
+	if res := shellIpc("updatePrompt", string(payload)); strings.HasPrefix(res, "err") {
+		return
+	}
+	s.mu.Lock()
+	if s.active == w && !w.done && w.epoch == epoch {
+		w.shown = true
+	}
+	s.mu.Unlock()
+}
+
+// A restart may pull or replay the same question. Only the most recent
+// process exit can decline it, and the original caller deadline still applies.
 func (s *updatePromptState) shellExited() {
 	s.mu.Lock()
 	w := s.active
-	s.mu.Unlock()
-	if w != nil {
-		s.deliver(w.id, "negative")
+	if w == nil || w.done {
+		s.mu.Unlock()
+		return
 	}
+	w.epoch++
+	w.shown = false
+	epoch := w.epoch
+	s.mu.Unlock()
+	time.AfterFunc(s.redrawGrace, func() {
+		s.mu.Lock()
+		defer s.mu.Unlock()
+		if s.active == w && w.epoch == epoch && !w.shown {
+			w.decide("negative")
+		}
+	})
 }
 
 func (s *updatePromptState) release(w *updatePromptWait) {

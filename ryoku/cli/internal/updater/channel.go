@@ -422,10 +422,13 @@ func askOverlapConsent(repo, ch string, files []string) bool {
 // prompt; a run with none of those declines, which leaves the checkout alone.
 func askConsent(id, title, detail, positive, negative string) bool {
 	if updateUI() == "hub" {
+		if !consentRuntimeOK() {
+			return false
+		}
 		publishPrompt(id, title, detail, []string{positive, negative})
 		choice, ok := awaitAnswer(consentTimeout)
 		progress.resume()
-		return ok && choice == positive
+		return ok && choice == positive && consentRuntimeOK()
 	}
 	if choice, ok := askShellPrompt(title, detail, positive, negative); ok {
 		return choice == "positive"

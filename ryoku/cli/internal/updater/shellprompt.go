@@ -27,7 +27,11 @@ const shellPromptGrace = 15 * time.Second
 
 // dialShellPrompt is a var so a test can answer over a socket it owns.
 var dialShellPrompt = func() (net.Conn, error) {
-	return net.DialTimeout("unix", filepath.Join(runtimeDir(), "ryoku-shell.sock"), 2*time.Second)
+	path := filepath.Join(runtimeDir(), "ryoku-shell.sock")
+	if !accountEndpoint(path, os.ModeSocket) {
+		return nil, fmt.Errorf("no account-owned desktop socket")
+	}
+	return net.DialTimeout("unix", path, 2*time.Second)
 }
 
 type shellPromptRequest struct {
@@ -46,7 +50,8 @@ type shellPromptRequest struct {
 func askShellPrompt(title, detail, positive, negative string) (string, bool) {
 	// Without a display there is no shell to draw a card; skip the round trip
 	// entirely so an SSH session does not wait on a socket it cannot use.
-	if os.Getenv("WAYLAND_DISPLAY") == "" {
+	// A shared runtime directory cannot establish who answers the socket.
+	if os.Getenv("WAYLAND_DISPLAY") == "" || !consentRuntimeOK() {
 		return "", false
 	}
 	conn, err := dialShellPrompt()

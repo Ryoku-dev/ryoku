@@ -10,6 +10,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"syscall"
 	"time"
 )
 
@@ -125,6 +126,59 @@ func runtimeDir() string {
 		return d
 	}
 	return "/tmp"
+}
+
+// The desktop socket and the Hub's answer file speak for this account.
+// A private leaf is insufficient if another account can replace its parent.
+func consentRuntimeOK() bool {
+	dir := os.Getenv("XDG_RUNTIME_DIR")
+	// The Hub uses the original path, while filepath.Join cleans it. Never
+	// let ".." traverse a symlink differently on the two sides.
+	if !filepath.IsAbs(dir) || strings.Contains(dir+"/", "/../") {
+		return false
+	}
+	dir = filepath.Clean(dir)
+	if dir == "/" || dir == "/tmp" {
+		return false
+	}
+	uid := uint32(os.Geteuid())
+	for path := dir; ; path = filepath.Dir(path) {
+		info, err := os.Lstat(path)
+		if err != nil || !info.IsDir() {
+			return false
+		}
+		// The mount root itself cannot be renamed. In a user namespace its
+		// owner may be unmapped even though it is a read-only mount.
+		if path == "/" {
+			return info.Mode().Perm()&0022 == 0
+		}
+		stat, ok := info.Sys().(*syscall.Stat_t)
+		if !ok {
+			return false
+		}
+		if path == dir {
+			if stat.Uid != uid || info.Mode().Perm() != 0700 {
+				return false
+			}
+		} else {
+			// A sticky ancestor such as /tmp protects its account-owned children.
+			if stat.Uid != 0 && stat.Uid != uid {
+				return false
+			}
+			if info.Mode().Perm()&0022 != 0 && info.Mode()&os.ModeSticky == 0 {
+				return false
+			}
+		}
+	}
+}
+
+func accountEndpoint(path string, kind os.FileMode) bool {
+	info, err := os.Lstat(path)
+	if err != nil || info.Mode().Type() != kind {
+		return false
+	}
+	owner, ok := info.Sys().(*syscall.Stat_t)
+	return ok && owner.Uid == uint32(os.Geteuid())
 }
 
 func runStatePath() string { return filepath.Join(runtimeDir(), "ryoku-update.json") }
@@ -601,7 +655,11 @@ func publishPrompt(id, title, detail string, options []string) {
 func awaitAnswer(timeout time.Duration) (string, bool) {
 	deadline := time.Now().Add(timeout)
 	for time.Now().Before(deadline) {
-		if b, err := os.ReadFile(answerPath()); err == nil {
+		if accountEndpoint(answerPath(), 0) {
+			b, err := os.ReadFile(answerPath())
+			if err != nil {
+				return "", false
+			}
 			choice := strings.TrimSpace(string(b))
 			_ = os.Remove(answerPath())
 			if choice != "" {

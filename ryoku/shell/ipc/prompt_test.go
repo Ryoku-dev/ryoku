@@ -236,6 +236,14 @@ func TestPromptHoldsSlotUntilHidden(t *testing.T) {
 	h.s.mu.Lock()
 	held := h.s.active != nil
 	h.s.mu.Unlock()
+	state, err := h.s.state(nil)
+	if err != nil || state.(map[string]any)["active"] != false {
+		t.Errorf("state during hide = %v, %v", state, err)
+	}
+	h.s.replay()
+	if len(h.push) > 0 {
+		t.Error("replayed a question while it was being hidden")
+	}
 	close(finishHide)
 	<-done
 	if !held {
@@ -243,19 +251,194 @@ func TestPromptHoldsSlotUntilHidden(t *testing.T) {
 	}
 }
 
-func TestPromptShellExitDeclinesPendingQuestion(t *testing.T) {
+func TestPromptStateReturnsThePendingCard(t *testing.T) {
 	h := newPromptHarness(t, "ok")
+	before, err := h.s.state(nil)
+	if err != nil || before.(map[string]any)["active"] != false {
+		t.Fatalf("state before a question = %v, %v; want inactive", before, err)
+	}
+	done := startConfirm(h.s, `{"title":"Stash your local edits?","detail":"3 files"}`)
+	card := payloadOf(t, h.waitPush(t), "updatePrompt")
+	got, err := h.s.state(nil)
+	if err != nil {
+		t.Fatalf("state: %v", err)
+	}
+	pending, _ := got.(map[string]any)
+	if pending["active"] != true || pending["title"] != "Stash your local edits?" || pending["id"] != card["id"] {
+		t.Fatalf("state = %v, want the pending card", pending)
+	}
+	if _, err := h.s.answer(json.RawMessage(`{"id":"` + card["id"].(string) + `","choice":"negative"}`)); err != nil {
+		t.Fatalf("answer: %v", err)
+	}
+	<-done
+	h.waitPush(t)
+	after, err := h.s.state(nil)
+	if err != nil || after.(map[string]any)["active"] != false {
+		t.Fatalf("state after the answer = %v, %v; want inactive", after, err)
+	}
+}
+
+func TestPromptRedrawCancelsTheShellExitDecline(t *testing.T) {
+	h := newPromptHarness(t, "ok")
+	h.s.redrawGrace = 200 * time.Millisecond
+	done := startConfirm(h.s, `{"title":"review edits"}`)
+	card := payloadOf(t, h.waitPush(t), "updatePrompt")
+	h.s.shellExited()
+	h.s.replay()
+	again := payloadOf(t, h.waitPush(t), "updatePrompt")
+	if again["id"] != card["id"] || again["title"] != "review edits" {
+		t.Fatalf("replay = %v, want the same card", again)
+	}
+	time.Sleep(400 * time.Millisecond)
+	select {
+	case got := <-done:
+		t.Fatalf("redrawn question ended: %+v", got)
+	default:
+	}
+	if _, err := h.s.answer(json.RawMessage(`{"id":"` + card["id"].(string) + `","choice":"positive"}`)); err != nil {
+		t.Fatalf("answer: %v", err)
+	}
+	got := <-done
+	if got.err != nil || got.v.(map[string]any)["choice"] != "positive" {
+		t.Fatalf("answer after redraw = %+v", got)
+	}
+}
+
+func TestPromptShellExitDeclinesWhenTheShellStaysDown(t *testing.T) {
+	h := newPromptHarness(t, "ok")
+	h.s.redrawGrace = 40 * time.Millisecond
 	done := startConfirm(h.s, `{"title":"review edits"}`)
 	h.waitPush(t)
 	h.s.shellExited()
 	select {
 	case got := <-done:
 		if got.err != nil || got.v.(map[string]any)["choice"] != "negative" {
-			t.Fatalf("lost shell must decline the question: %+v", got)
+			t.Fatalf("a shell that stays down must decline: %+v", got)
 		}
-	case <-time.After(3 * time.Second):
-		t.Fatal("waiting for a card that disappeared with the shell")
+	case <-time.After(2 * time.Second):
+		t.Fatal("the redraw grace did not decline the question")
 	}
 	h.waitPush(t)
 	h.s.shellExited()
+}
+
+// Hold a replay inside shell IPC while the client answers or the replacement
+// process fails. The state lock must remain available throughout the push.
+func holdReplay() (started <-chan struct{}, finish func()) {
+	ready, blocking := make(chan struct{}), make(chan struct{})
+	original := shellIpc
+	draws := 0
+	shellIpc = func(fn string, args ...string) string {
+		if fn == "updatePrompt" {
+			draws++
+			if draws == 2 {
+				close(ready)
+				<-blocking
+			}
+		}
+		return original(fn, args...)
+	}
+	return ready, func() { close(blocking) }
+}
+
+func TestPromptReplayCannotOvertakeAnAnswerOrHide(t *testing.T) {
+	h := newPromptHarness(t, "ok")
+	ready, finish := holdReplay()
+	done := startConfirm(h.s, `{"title":"review"}`)
+	card := payloadOf(t, h.waitPush(t), "updatePrompt")
+	id := card["id"].(string)
+	h.s.shellExited()
+	replayed := make(chan struct{})
+	go func() { h.s.replay(); close(replayed) }()
+	select {
+	case <-ready:
+	case <-time.After(2 * time.Second):
+		finish()
+		t.Fatal("redraw did not start")
+	}
+	h.s.deliver(id, "positive")
+	h.s.deliver(id, "negative")
+	state, err := h.s.state(nil)
+	if err != nil || state.(map[string]any)["active"] != false {
+		t.Errorf("answered question still available: %v, %v", state, err)
+	}
+	select {
+	case <-done:
+		finish()
+		<-replayed
+		t.Fatal("answered before the in-flight redraw was hidden")
+	case <-time.After(25 * time.Millisecond):
+	}
+	finish()
+	<-replayed
+	again := payloadOf(t, h.waitPush(t), "updatePrompt")
+	if again["id"] != id {
+		t.Fatalf("different question replayed: %v", again)
+	}
+	if call := h.waitPush(t); call != "hideUpdatePrompt" {
+		t.Fatalf("last call = %q", call)
+	}
+	if got := <-done; got.err != nil || got.v.(map[string]any)["choice"] != "positive" {
+		t.Fatalf("first reply was lost: %+v", got)
+	}
+	h.s.replay()
+	if len(h.push) != 0 {
+		t.Fatal("pushed again after the terminal hide")
+	}
+}
+
+func TestPromptStaleRedrawCannotAcknowledgeAnotherExit(t *testing.T) {
+	h := newPromptHarness(t, "ok")
+	h.s.redrawGrace = 150 * time.Millisecond
+	ready, finish := holdReplay()
+	done := startConfirm(h.s, `{"title":"review"}`)
+	h.waitPush(t)
+	h.s.shellExited()
+	replayed := make(chan struct{})
+	go func() { h.s.replay(); close(replayed) }()
+	select {
+	case <-ready:
+	case <-time.After(2 * time.Second):
+		finish()
+		t.Fatal("redraw did not start")
+	}
+	h.s.shellExited()
+	finish()
+	<-replayed
+	select {
+	case got := <-done:
+		if got.err != nil || got.v.(map[string]any)["choice"] != "negative" {
+			t.Fatalf("must decline after a second exit: %+v", got)
+		}
+	case <-time.After(time.Second):
+		close(h.s.d.quit)
+		<-done
+		t.Fatal("stale replay acknowledged a shell that had already exited")
+	}
+}
+
+func TestPromptReloadPullCancelsGraceButShutdownStillDeclines(t *testing.T) {
+	h := newPromptHarness(t, "ok")
+	h.s.redrawGrace = 60 * time.Millisecond
+	done := startConfirm(h.s, `{"title":"review"}`)
+	card := payloadOf(t, h.waitPush(t), "updatePrompt")
+	h.s.shellExited()
+	state, err := h.s.state(nil)
+	current := state.(map[string]any)
+	if err != nil || current["id"] != card["id"] || current["active"] != true {
+		t.Fatalf("pull returned %v, %v", current, err)
+	}
+	h.s.replay()
+	select {
+	case <-done:
+		t.Fatal("a pull did not cancel the redraw grace")
+	case <-time.After(130 * time.Millisecond):
+	}
+	if len(h.push) != 0 {
+		t.Fatal("duplicate push after the new shell had pulled the card")
+	}
+	close(h.s.d.quit)
+	if got := <-done; got.err != nil || got.v.(map[string]any)["choice"] != "negative" {
+		t.Fatalf("daemon shutdown did not decline: %+v", got)
+	}
 }

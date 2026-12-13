@@ -10,6 +10,8 @@ Singleton {
 
     property bool active: false
     property string promptId: ""
+    property int revision: 0
+    property string dismissedId: ""
     property string mon: ""
     property string eyebrow: ""
     property string title: ""
@@ -19,13 +21,18 @@ Singleton {
     property string negative: ""
 
     function apply(payload) {
-        var o;
-        try {
-            o = JSON.parse(payload);
-        } catch (e) {
-            return;
+        var o = payload;
+        if (typeof payload === "string") {
+            try {
+                o = JSON.parse(payload);
+            } catch (e) {
+                return;
+            }
         }
-        root.promptId = o.id || "";
+        if (!o || typeof o.id !== "string" || !o.id || o.id === root.dismissedId)
+            return;
+        root.revision++;
+        root.promptId = o.id;
         root.mon = o.mon || "";
         root.eyebrow = o.eyebrow || "";
         root.title = o.title || "";
@@ -48,6 +55,9 @@ Singleton {
     }
 
     function clear() {
+        root.revision++;
+        if (root.promptId)
+            root.dismissedId = root.promptId;
         root.active = false;
         root.promptId = "";
         root.mon = "";
@@ -58,4 +68,31 @@ Singleton {
         root.positive = "";
         root.negative = "";
     }
+
+    // A reload builds a new singleton after the daemon's push. Ask for the
+    // question that is still waiting.
+    function resume() {
+        if (!Bus.connected)
+            return;
+        // A direct push, local reply or hide can overtake this callback.
+        const requested = ++root.revision;
+        Bus.call("prompt.state", {}, function(ok, result) {
+            if (requested === root.revision && Bus.connected && ok && result && result.active)
+                root.apply(result);
+        });
+    }
+
+    Connections {
+        target: Bus
+        function onConnectedChanged() {
+            if (Bus.connected) {
+                root.resume();
+            } else {
+                root.clear();
+                root.dismissedId = "";
+            }
+        }
+    }
+
+    Component.onCompleted: if (Bus.connected) root.resume()
 }
