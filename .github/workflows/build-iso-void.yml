@@ -335,12 +335,7 @@ jobs:
           ISO: ${{ steps.iso.outputs.path }}
         run: |
           set -euo pipefail
-          df -h "$RUNNER_TEMP"
-          free -h
-          sudo apt-get install -y --no-install-recommends qemu-system-x86 qemu-utils ovmf python3-pexpect
-          [[ -c /dev/kvm ]] || { echo "::error::The installation test requires KVM"; exit 1; }
-          # The runner can recreate /dev/kvm between live and installed boots.
-          sudo -u "$(id -un)" -g kvm -- /usr/bin/python3 installation/tests/install-vm-void.py --iso "$ISO" --work "$RUNNER_TEMP/ryoku-offline-vm"
+          bash installation/tests/ci-boot.sh installation/tests/install-vm-void.py --iso "$ISO" --work "$RUNNER_TEMP/ryoku-offline-vm"
 
       - name: Notify Discord of the ISO build
         # runs on success and failure; never fails the build itself.

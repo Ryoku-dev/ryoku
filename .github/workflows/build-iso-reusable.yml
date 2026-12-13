@@ -312,7 +312,8 @@ jobs:
           if [[ $RYOKU_VARIANT == universal ]]; then
             grep -Fxq mode=online "$stamp"
             [[ ! -e $RYOKU_TRIVY_ROOTFS/usr/share/ryoku/offline ]]
-            for tool in local/bin/{xbps-install,xbps-query} bin/nix \
+            [[ -s $RYOKU_TRIVY_ROOTFS/usr/share/ryoku/installation/iso/online/nix-store.sh ]]
+            for tool in local/bin/{xbps-install,xbps-query} bin/{nix,unshare,zramctl,mkfs.ext4} \
               share/ryoku/{installation/backend/ryoku-install,void/iso/backend/ryoku-install,system/packages/resolve,installation/iso/online/nixos.sh}; do
               [[ -x $RYOKU_TRIVY_ROOTFS/usr/$tool ]] || { echo "::error::Missing executable /usr/$tool"; exit 1; }
             done
@@ -508,16 +509,11 @@ jobs:
           ISO: ${{ steps.iso.outputs.path }}
         run: |
           set -euo pipefail
-          df -h "$RUNNER_TEMP"
-          free -h
-          sudo apt-get install -y --no-install-recommends qemu-system-x86 qemu-utils ovmf python3-pexpect
-          [[ -c /dev/kvm ]] || { echo "::error::The installation test requires KVM"; exit 1; }
           mode=(--offline)
           if [[ $RYOKU_VARIANT == universal ]]; then
             mode=(--online-target plain-linux-cachyos)
           fi
-          # The runner can recreate /dev/kvm between live and installed boots.
-          sudo -u "$(id -un)" -g kvm -- /usr/bin/python3 installation/tests/install-vm.py --iso "$ISO" --work "$RUNNER_TEMP/ryoku-vm" "${mode[@]}" --boot-installed
+          bash installation/tests/ci-boot.sh installation/tests/install-vm.py --iso "$ISO" --work "$RUNNER_TEMP/ryoku-vm" "${mode[@]}" --boot-installed
 
       - name: Notify Discord of the ISO build
         # runs on success and failure; never fails the build itself.
