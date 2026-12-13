@@ -182,6 +182,10 @@ committed switch the shell restarts, so the previous item's singletons, timers
 and processes are gone, and the prune removes unpacked folders and module links
 that are no longer in use.
 
+The Keep Awake setting belongs to the shell. Read `Toggles.keepAwake` and
+call `Toggles.toggleCaffeine()` from `shell.services`. A shortcut can run
+`ryoku-shell ipc call keep-awake toggle` to switch the same setting.
+
 ## Surfaces an item owns
 
 `[shell] owns` lists Ryoku surfaces the item draws itself while it is active.
@@ -488,6 +492,9 @@ its pages, and its settings use Ryoku's own controls (hairlines, a hair of
 rounding, a bone plate for whatever is on or chosen). All text and numbers
 follow the global font.
 
+An automatic weather location follows the physical network and is checked
+again on resume or Refresh. A saved city or coordinate always wins.
+
 The voice shows the time, date, and weather at rest. It turns into the current
 track while music plays and into the newest notification for a few seconds when
 one arrives. While it is busy the time moves into a small bubble beside it.
@@ -575,9 +582,11 @@ Its settings use the `orpheus` namespace in `shell.json`:
 | `depth` | `8` to `40` | `22` | Set how far sound can pull the lower edge, in pixels. |
 | `mirror` | boolean | `true` | Mirror the spectrum around the centre. |
 | `feel` | `fluid` or `tight` | `fluid` | Set the wave spring and damping. |
-| `workspaceStyle` | `dots`, `numbers`, `kanji`, `greek`, `dashes`, or `icons` | `dots` | Choose the workspace marks. |
+| `workspaceStyle` | `dots`, `numbers`, `kanji`, `greek`, `dashes`, or `icons` | `dots` | Choose the workspace marks. Number, kanji and Greek marks share one size large enough for the widest label, and the corner follows the desktop style. |
 | `workspaceShowEmpty` | boolean | `true` | Include empty workspaces. Where workspaces are numbered, gaps fill in and one free slot follows the last used unless `workspaceSpare` is off. |
 | `workspaceSpare` | boolean | `true` | With `workspaceShowEmpty` on, add one free slot after the last used workspace. Off ends the strip at the last workspace that exists. |
+| `workspaceCarousel` | boolean | `false` | Keep the first and last workspace fixed and slide the workspaces between them once the strip is wider than `workspaceCarouselWidth`. |
+| `workspaceCarouselWidth` | `96` to `720` | `240` | Maximum width of the strip, in pixels, while the carousel is on. The window holds at least three marks. |
 | `showDate` | boolean | `true` | Show the date under the idle time. |
 | `seconds` | boolean | `false` | Show seconds in the idle time. |
 | `voiceWeather` | boolean | `true` | Show the weather beside the idle time. |

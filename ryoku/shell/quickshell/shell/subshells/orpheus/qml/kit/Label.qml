@@ -7,6 +7,9 @@ Text {
     property string tone: role === "micro" || role === "tag" ? "muted" : "ink"
     property bool numeric: false
     property bool strong: false
+    // a host that draws this label at its own scale (the workspace strip) can
+    // override the role's size without losing the role's weight and ink
+    property real size: 0
 
     // Lithic sets its micro labels in tracked mono capitals; the round designs
     // set them plainly in the sans face (Look.monoMicro).
@@ -64,7 +67,7 @@ Text {
 
     color: toneColor(tone)
     font.family: technical ? Style.mono : Style.font
-    font.pixelSize: roleSize(role)
+    font.pixelSize: root.size > 0 ? Math.round(root.size) : roleSize(role)
     font.weight: strong ? stronger(roleWeight(role)) : roleWeight(role)
     font.features: numeric ? Style.tabular : ({})
     font.capitalization: technical ? Font.AllUppercase : Font.MixedCase

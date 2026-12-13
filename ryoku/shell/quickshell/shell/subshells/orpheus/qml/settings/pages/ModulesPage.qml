@@ -21,6 +21,21 @@ Item {
         { key: "4", label: "4", number: 4, active: false, occupied: true, windowCount: 1, apps: ["kitty"] },
         { key: "5", label: "5", number: 5, active: false, occupied: false, windowCount: 0, apps: [] }
     ]
+    readonly property var carouselSample: {
+        const rows = [];
+        for (let number = 1; number <= 11; ++number) {
+            rows.push({
+                key: String(number),
+                label: String(number),
+                number: number,
+                active: number === 5,
+                occupied: number === 1 || number === 5 || number === 11,
+                windowCount: number === 5 ? 1 : 0,
+                apps: []
+            });
+        }
+        return rows;
+    }
     readonly property var workspaceStyles: [
         { value: "dots", label: "Dots" },
         { value: "numbers", label: "Numbers" },
@@ -153,6 +168,72 @@ Item {
                     anchors.right: parent.right
                     checked: S.Prefs.workspaceSpare
                     onToggled: value => S.Prefs.set("workspaceSpare", value)
+                }
+            }
+
+            SettingRow {
+                width: parent.width
+                label: "Carousel"
+                desc: "Keep the first and last workspace fixed, and slide the ones between them."
+                controlWidth: 54
+                divider: true
+
+                K.Switch {
+                    anchors.right: parent.right
+                    checked: S.Prefs.workspaceCarousel
+                    onToggled: value => S.Prefs.set("workspaceCarousel", value)
+                }
+            }
+
+            SettingRow {
+                width: parent.width
+                visible: S.Prefs.workspaceCarousel
+                label: "Max width"
+                desc: "How wide the strip may grow before the middle starts to slide. It moves only when the active workspace reaches either end."
+                value: String(Math.round(S.Prefs.workspaceCarouselWidth))
+                unit: "px"
+                controlWidth: 58
+                divider: true
+
+                Step {
+                    anchors.right: parent.right
+                    value: Math.round(S.Prefs.workspaceCarouselWidth)
+                    from: 96
+                    to: 720
+                    stepBy: 8
+                    onModified: value => S.Prefs.set("workspaceCarouselWidth", value)
+                }
+            }
+
+            SettingRow {
+                width: parent.width
+                visible: S.Prefs.workspaceCarousel
+                label: "Preview"
+                desc: "Eleven workspaces, with 5 active. The ends stay where they are."
+                block: true
+                divider: true
+
+                Item {
+                    id: carouselFrame
+                    readonly property real fit: Math.min(1,
+                        width / Math.max(1, carouselPreview.implicitWidth))
+                    width: parent.width
+                    height: carouselPreview.implicitHeight * fit
+                    clip: true
+
+                    W.Strip {
+                        id: carouselPreview
+                        anchors.left: parent.left
+                        anchors.top: parent.top
+                        transformOrigin: Item.TopLeft
+                        scale: carouselFrame.fit
+                        style: S.Prefs.workspaceStyle
+                        model: root.carouselSample
+                        interactive: false
+                        square: S.Prefs.form === "square"
+                        carousel: true
+                        carouselWidth: S.Prefs.workspaceCarouselWidth
+                    }
                 }
             }
         }
