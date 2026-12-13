@@ -1,6 +1,10 @@
 # Changelog: ryoku/shell/
 
 ## Unreleased
+- **A shell reload shows a pending update question again.** The new shell
+  asks the daemon for the card. A question that already ended is not drawn
+  again. If the shell stays down, the question declines without waiting out
+  the full timeout. Stopping the daemon still declines at once.
 - A failed Ryotunes upgrade leaves the previous launcher available.
 - The wallpaper ripple follows the expanding wave shown in the preview.
 - **Ryogami adds five Studio and nine Sand transitions.** Preview the actual

@@ -46,7 +46,9 @@ type shellPromptRequest struct {
 func askShellPrompt(title, detail, positive, negative string) (string, bool) {
 	// Without a display there is no shell to draw a card; skip the round trip
 	// entirely so an SSH session does not wait on a socket it cannot use.
-	if os.Getenv("WAYLAND_DISPLAY") == "" {
+	// A shared /tmp runtime directory is the same kind of abstention: the
+	// socket path would be world-writable.
+	if os.Getenv("WAYLAND_DISPLAY") == "" || !consentRuntimeOK() {
 		return "", false
 	}
 	conn, err := dialShellPrompt()

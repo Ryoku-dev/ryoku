@@ -1075,7 +1075,7 @@ Scope {
         // The updater's consent card: the daemon owns the question and the
         // answer, this only shows the pushed card and hides it once settled.
         function updatePrompt(payload: string): void { UpdatePrompt.apply(payload); }
-        function hideUpdatePrompt(): void { UpdatePrompt.clear(); }
+        function hideUpdatePrompt(id: string): void { UpdatePrompt.clear(id); }
         function closeAllMenus(mon: string): void { ShellState.closeSurface("", mon); }
         // the file watches can miss the rename, so re-read on the daemon's push
         function reloadPalette(): void {

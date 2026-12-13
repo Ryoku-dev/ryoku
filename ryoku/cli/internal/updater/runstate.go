@@ -127,6 +127,15 @@ func runtimeDir() string {
 	return "/tmp"
 }
 
+// consentRuntimeOK reports whether a consent question may use the runtime
+// directory. An empty XDG_RUNTIME_DIR falls back to /tmp, and another local
+// user can plant a socket or an answer file there. Consent then declines
+// instead of trusting that directory.
+func consentRuntimeOK() bool {
+	d := os.Getenv("XDG_RUNTIME_DIR")
+	return d != "" && filepath.Clean(d) != "/tmp"
+}
+
 func runStatePath() string { return filepath.Join(runtimeDir(), "ryoku-update.json") }
 
 func writeState(st runState) {

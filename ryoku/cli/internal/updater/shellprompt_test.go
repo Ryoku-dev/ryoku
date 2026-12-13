@@ -106,6 +106,35 @@ func TestAskShellPromptWithoutDisplayDoesNotDial(t *testing.T) {
 	}
 }
 
+func TestAskShellPromptSkipsSharedRuntimeDir(t *testing.T) {
+	prev := dialShellPrompt
+	dialled := false
+	dialShellPrompt = func() (net.Conn, error) {
+		dialled = true
+		return nil, fmt.Errorf("dialled")
+	}
+	t.Cleanup(func() { dialShellPrompt = prev })
+	t.Setenv("WAYLAND_DISPLAY", "wayland-test")
+
+	for _, dir := range []string{"", "/tmp", "/tmp/"} {
+		t.Run(dir, func(t *testing.T) {
+			dialled = false
+			t.Setenv("XDG_RUNTIME_DIR", dir)
+			if choice, ok := askShellPrompt("title", "detail", "Yes", "No"); ok || choice != "" || dialled {
+				t.Fatalf("askShellPrompt = %q, %v, dialled=%v; want no answer and no dial for %q", choice, ok, dialled, dir)
+			}
+		})
+	}
+}
+
+func TestAskConsentHubDeclinesWithoutPrivateRuntime(t *testing.T) {
+	t.Setenv("RYOKU_UPDATE_UI", "hub")
+	t.Setenv("XDG_RUNTIME_DIR", "")
+	if askConsent("stash-local-edits", "title", "detail", "Yes", "No") {
+		t.Fatal("hub consent accepted without a private runtime directory")
+	}
+}
+
 func TestAskShellPromptNoDaemonFallsThrough(t *testing.T) {
 	t.Setenv("XDG_RUNTIME_DIR", t.TempDir())
 	t.Setenv("WAYLAND_DISPLAY", "wayland-test")

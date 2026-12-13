@@ -10,6 +10,7 @@ Singleton {
 
     property bool active: false
     property string promptId: ""
+    property string retiredId: ""
     property string mon: ""
     property string eyebrow: ""
     property string title: ""
@@ -19,13 +20,26 @@ Singleton {
     property string negative: ""
 
     function apply(payload) {
-        var o;
-        try {
-            o = JSON.parse(payload);
-        } catch (e) {
-            return;
+        var o = payload;
+        if (typeof payload === "string") {
+            try {
+                o = JSON.parse(payload);
+            } catch (e) {
+                return;
+            }
         }
-        root.promptId = o.id || "";
+        if (!o || typeof o !== "object")
+            return;
+        var id = o.id ? String(o.id) : "";
+        if (id === "")
+            return;
+        // A push for an older question must not replace the card on screen,
+        // and must not bring back a question this card already retired.
+        if (root.promptId !== "" && id !== root.promptId && !root.idIsNewer(id, root.promptId))
+            return;
+        if (root.promptId === "" && root.retiredId !== "" && !root.idIsNewer(id, root.retiredId))
+            return;
+        root.promptId = id;
         root.mon = o.mon || "";
         root.eyebrow = o.eyebrow || "";
         root.title = o.title || "";
@@ -47,7 +61,19 @@ Singleton {
         Bus.call("prompt.answer", { id: id, choice: choice });
     }
 
-    function clear() {
+    function idIsNewer(id, than) {
+        var a = parseInt(id, 10);
+        var b = parseInt(than, 10);
+        if (isNaN(a) || isNaN(b))
+            return false;
+        return a > b;
+    }
+
+    function clear(id) {
+        if (id && root.promptId !== "" && String(id) !== root.promptId)
+            return;
+        if (root.promptId !== "")
+            root.retiredId = root.promptId;
         root.active = false;
         root.promptId = "";
         root.mon = "";
@@ -58,4 +84,25 @@ Singleton {
         root.positive = "";
         root.negative = "";
     }
+
+    // A reload builds a new singleton after the daemon's push. Ask for the
+    // question that is still waiting.
+    function resume() {
+        if (!Bus.connected)
+            return;
+        Bus.call("prompt.state", {}, function(ok, result) {
+            if (ok && result && result.active)
+                root.apply(result);
+        });
+    }
+
+    Connections {
+        target: Bus
+        function onConnectedChanged() {
+            if (Bus.connected)
+                root.resume();
+        }
+    }
+
+    Component.onCompleted: if (Bus.connected) root.resume()
 }

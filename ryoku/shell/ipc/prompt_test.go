@@ -100,7 +100,7 @@ func TestPromptConfirmShowsCardAndAnswers(t *testing.T) {
 	if m["choice"] != "positive" {
 		t.Errorf("choice = %v, want positive", m["choice"])
 	}
-	if line := h.waitPush(t); line != "hideUpdatePrompt" {
+	if line := h.waitPush(t); !strings.HasPrefix(line, "hideUpdatePrompt ") {
 		t.Errorf("push after answer = %q, want hideUpdatePrompt", line)
 	}
 }
@@ -243,7 +243,67 @@ func TestPromptHoldsSlotUntilHidden(t *testing.T) {
 	}
 }
 
-func TestPromptShellExitDeclinesPendingQuestion(t *testing.T) {
+func TestPromptStateReturnsThePendingCard(t *testing.T) {
+	h := newPromptHarness(t, "ok")
+	before, err := h.s.state(nil)
+	if err != nil || before.(map[string]any)["active"] != false {
+		t.Fatalf("state before a question = %v, %v; want inactive", before, err)
+	}
+	done := startConfirm(h.s, `{"title":"Stash your local edits?","detail":"3 files"}`)
+	card := payloadOf(t, h.waitPush(t), "updatePrompt")
+	got, err := h.s.state(nil)
+	if err != nil {
+		t.Fatalf("state: %v", err)
+	}
+	pending, _ := got.(map[string]any)
+	if pending["active"] != true || pending["title"] != "Stash your local edits?" || pending["id"] != card["id"] {
+		t.Fatalf("state = %v, want the pending card", pending)
+	}
+	if _, err := h.s.answer(json.RawMessage(`{"id":"` + card["id"].(string) + `","choice":"negative"}`)); err != nil {
+		t.Fatalf("answer: %v", err)
+	}
+	<-done
+	h.waitPush(t)
+	after, err := h.s.state(nil)
+	if err != nil || after.(map[string]any)["active"] != false {
+		t.Fatalf("state after the answer = %v, %v; want inactive", after, err)
+	}
+}
+
+func TestPromptRedrawCancelsTheShellExitDecline(t *testing.T) {
+	prev := promptRedrawGrace
+	promptRedrawGrace = 200 * time.Millisecond
+	t.Cleanup(func() { promptRedrawGrace = prev })
+
+	h := newPromptHarness(t, "ok")
+	done := startConfirm(h.s, `{"title":"review edits"}`)
+	card := payloadOf(t, h.waitPush(t), "updatePrompt")
+	h.s.shellExited()
+	h.s.replay()
+	again := payloadOf(t, h.waitPush(t), "updatePrompt")
+	if again["id"] != card["id"] || again["title"] != "review edits" {
+		t.Fatalf("replay = %v, want the same card", again)
+	}
+	time.Sleep(400 * time.Millisecond)
+	select {
+	case got := <-done:
+		t.Fatalf("redrawn question ended: %+v", got)
+	default:
+	}
+	if _, err := h.s.answer(json.RawMessage(`{"id":"` + card["id"].(string) + `","choice":"positive"}`)); err != nil {
+		t.Fatalf("answer: %v", err)
+	}
+	got := <-done
+	if got.err != nil || got.v.(map[string]any)["choice"] != "positive" {
+		t.Fatalf("answer after redraw = %+v", got)
+	}
+}
+
+func TestPromptShellExitDeclinesWhenTheShellStaysDown(t *testing.T) {
+	prev := promptRedrawGrace
+	promptRedrawGrace = 40 * time.Millisecond
+	t.Cleanup(func() { promptRedrawGrace = prev })
+
 	h := newPromptHarness(t, "ok")
 	done := startConfirm(h.s, `{"title":"review edits"}`)
 	h.waitPush(t)
@@ -251,11 +311,199 @@ func TestPromptShellExitDeclinesPendingQuestion(t *testing.T) {
 	select {
 	case got := <-done:
 		if got.err != nil || got.v.(map[string]any)["choice"] != "negative" {
-			t.Fatalf("lost shell must decline the question: %+v", got)
+			t.Fatalf("a shell that stays down must decline: %+v", got)
 		}
-	case <-time.After(3 * time.Second):
-		t.Fatal("waiting for a card that disappeared with the shell")
+	case <-time.After(2 * time.Second):
+		t.Fatal("the redraw grace did not decline the question")
 	}
 	h.waitPush(t)
 	h.s.shellExited()
+}
+
+func TestPromptReplayAfterReleaseDoesNotPush(t *testing.T) {
+	h := newPromptHarness(t, "ok")
+	done := startConfirm(h.s, `{"title":"review edits"}`)
+	card := payloadOf(t, h.waitPush(t), "updatePrompt")
+	if _, err := h.s.answer(json.RawMessage(`{"id":"` + card["id"].(string) + `","choice":"negative"}`)); err != nil {
+		t.Fatalf("answer: %v", err)
+	}
+	<-done
+	if line := h.waitPush(t); !strings.HasPrefix(line, "hideUpdatePrompt ") {
+		t.Fatalf("push after answer = %q, want hide", line)
+	}
+	h.s.replay()
+	select {
+	case line := <-h.push:
+		t.Fatalf("replay after release pushed %q", line)
+	case <-time.After(150 * time.Millisecond):
+	}
+}
+
+func TestPromptHideWaitsUntilReplayFinishes(t *testing.T) {
+	h := newPromptHarness(t, "ok")
+	done := startConfirm(h.s, `{"title":"review edits"}`)
+	card := payloadOf(t, h.waitPush(t), "updatePrompt")
+
+	inPush := make(chan struct{})
+	unblock := make(chan struct{})
+	orig := shellIpc
+	shellIpc = func(fn string, args ...string) string {
+		if fn == "updatePrompt" {
+			close(inPush)
+			<-unblock
+		}
+		return orig(fn, args...)
+	}
+	go h.s.replay()
+	select {
+	case <-inPush:
+	case <-time.After(3 * time.Second):
+		t.Fatal("replay did not reach the shell")
+	}
+	h.s.deliver(card["id"].(string), "negative")
+	select {
+	case line := <-h.push:
+		close(unblock)
+		t.Fatalf("shell call %q ran while the redraw was still in flight", line)
+	case <-time.After(150 * time.Millisecond):
+	}
+	close(unblock)
+	if line := h.waitPush(t); !strings.HasPrefix(line, "updatePrompt ") {
+		t.Fatalf("after the redraw = %q, want the card push", line)
+	}
+	if line := h.waitPush(t); !strings.HasPrefix(line, "hideUpdatePrompt ") {
+		t.Fatalf("after the redraw = %q, want hide", line)
+	}
+	got := <-done
+	if got.err != nil || got.v.(map[string]any)["choice"] != "negative" {
+		t.Fatalf("confirm = %+v", got)
+	}
+}
+
+func TestPromptRedrawInFlightIsNotDeclined(t *testing.T) {
+	prev := promptRedrawGrace
+	promptRedrawGrace = 40 * time.Millisecond
+	t.Cleanup(func() { promptRedrawGrace = prev })
+
+	h := newPromptHarness(t, "ok")
+	done := startConfirm(h.s, `{"title":"review edits"}`)
+	card := payloadOf(t, h.waitPush(t), "updatePrompt")
+
+	inPush := make(chan struct{})
+	unblock := make(chan struct{})
+	orig := shellIpc
+	shellIpc = func(fn string, args ...string) string {
+		if fn == "updatePrompt" {
+			close(inPush)
+			<-unblock
+		}
+		return orig(fn, args...)
+	}
+	h.s.shellExited()
+	go h.s.replay()
+	select {
+	case <-inPush:
+	case <-time.After(3 * time.Second):
+		close(unblock)
+		t.Fatal("replay did not reach the shell")
+	}
+	time.Sleep(120 * time.Millisecond)
+	select {
+	case got := <-done:
+		close(unblock)
+		t.Fatalf("the exit grace declined a redraw that was still in flight: %+v", got)
+	default:
+	}
+	close(unblock)
+	h.waitPush(t)
+	time.Sleep(80 * time.Millisecond)
+	select {
+	case got := <-done:
+		t.Fatalf("the exit grace declined after the redraw: %+v", got)
+	default:
+	}
+	if _, err := h.s.answer(json.RawMessage(`{"id":"` + card["id"].(string) + `","choice":"positive"}`)); err != nil {
+		t.Fatalf("answer: %v", err)
+	}
+	got := <-done
+	if got.err != nil || got.v.(map[string]any)["choice"] != "positive" {
+		t.Fatalf("answer after redraw = %+v", got)
+	}
+}
+
+func TestPromptStateBlocksTheExitDecline(t *testing.T) {
+	prev := promptRedrawGrace
+	promptRedrawGrace = time.Hour
+	t.Cleanup(func() { promptRedrawGrace = prev })
+
+	h := newPromptHarness(t, "ok")
+	done := startConfirm(h.s, `{"title":"review edits"}`)
+	card := payloadOf(t, h.waitPush(t), "updatePrompt")
+	h.s.shellExited()
+	h.s.mu.Lock()
+	w := h.s.active
+	epoch := w.epoch
+	h.s.mu.Unlock()
+	got, err := h.s.state(nil)
+	if err != nil {
+		t.Fatalf("state: %v", err)
+	}
+	if got.(map[string]any)["active"] != true {
+		t.Fatalf("state = %v, want the pending card", got)
+	}
+	h.s.declineIfUnseen(w, epoch)
+	select {
+	case result := <-done:
+		t.Fatalf("a redrawn question was declined: %+v", result)
+	case <-time.After(80 * time.Millisecond):
+	}
+	if _, err := h.s.answer(json.RawMessage(`{"id":"` + card["id"].(string) + `","choice":"positive"}`)); err != nil {
+		t.Fatalf("answer: %v", err)
+	}
+	result := <-done
+	if result.err != nil || result.v.(map[string]any)["choice"] != "positive" {
+		t.Fatalf("answer = %+v", result)
+	}
+}
+
+func TestPromptDeclinedQuestionIsNotRedrawnWhileTheSlotIsHeld(t *testing.T) {
+	prev := promptRedrawGrace
+	promptRedrawGrace = 30 * time.Millisecond
+	t.Cleanup(func() { promptRedrawGrace = prev })
+
+	h := newPromptHarness(t, "ok")
+	done := startConfirm(h.s, `{"title":"review edits"}`)
+	h.waitPush(t)
+
+	hideStarted, finishHide := make(chan struct{}), make(chan struct{})
+	orig := shellIpc
+	shellIpc = func(fn string, args ...string) string {
+		if fn == "hideUpdatePrompt" {
+			close(hideStarted)
+			<-finishHide
+		}
+		return orig(fn, args...)
+	}
+	h.s.shellExited()
+	select {
+	case <-hideStarted:
+	case <-time.After(2 * time.Second):
+		close(finishHide)
+		t.Fatal("the exit grace did not finish the question")
+	}
+	got, err := h.s.state(nil)
+	if err != nil {
+		close(finishHide)
+		t.Fatalf("state: %v", err)
+	}
+	pending, _ := got.(map[string]any)
+	if pending["active"] != false {
+		close(finishHide)
+		t.Fatalf("state while the declined slot is still held = %v, want inactive", pending)
+	}
+	close(finishHide)
+	result := <-done
+	if result.err != nil || result.v.(map[string]any)["choice"] != "negative" {
+		t.Fatalf("confirm = %+v", result)
+	}
 }

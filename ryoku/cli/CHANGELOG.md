@@ -1,6 +1,10 @@
 # Ryoku CLI Changelog
 
 ## Unreleased
+- **Update consent ignores a shared `/tmp` runtime directory.** Without a
+  private `XDG_RUNTIME_DIR`, the desktop socket is not dialled and a Hub run
+  declines, so another local user cannot accept the move. A terminal that is
+  present is still asked.
 - Testing follows Ryotunes and Ryoport v2. Updates retire recognized older
   launchers only after verifying the new package. A testing checkout can
   install Ryoport for the account when the desktop owns the system files.
