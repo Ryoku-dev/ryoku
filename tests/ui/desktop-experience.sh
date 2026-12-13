@@ -14,10 +14,14 @@ mkdir -m 700 "$XDG_RUNTIME_DIR" "$XDG_CONFIG_HOME" "$XDG_CONFIG_HOME/ryoku"
 
 item="$RYOSTORE_SHIPPED_ROOT/modules/gokkoEnhanced"
 test ! -e "$RYOSTORE_SHIPPED_ROOT/subshells/desktop-experience/item.toml"
-for f in qml/{Enhanced,Launcher,Scene,Shelf,GlassPanel,Preferences}.qml qml/beats.frag.qsb; do
+for f in qml/{Enhanced,Host,Launcher,Scene,Shelf,GlassPanel,Preferences}.qml qml/beats.frag.qsb; do
     test -s "$item/$f"
 done
-grep -q WidgetMaterial "$item/qml/GlassPanel.qml"
+grep -q widgetMaterialUrl "$item/qml/GlassPanel.qml"
+if grep -Erq '^import gokko([[:space:]]|$)' "$item/qml"; then
+    echo "The optional module must load its renderer through the host" >&2
+    exit 1
+fi
 
 sync_index() {
     ryostore internal shells-sync --json > "$tmp/status"
@@ -36,7 +40,7 @@ fi
 content=$(realpath "$2")
 helper=$(realpath "$3")
 read -r version sha < <(jq -r '.subshells[] | select(.id=="gokko") | [.version,.manifestSha256] | @tsv' "$content/subshells/registry.json")
-"$helper" install "$content" gokko "$version" "$sha" desktop
+"$helper" install "$content" gokko "$version" "$sha" desktop > "$tmp/install.json"
 config="$XDG_CONFIG_HOME/ryoku"
 printf '%s\n' '{"dock":{"enabled":false,"design":"ryoku","pinned":["test"]}}' > "$config/shell.json"
 printf '%s\n' '{"version":1,"screens":{},"style":{"size":56}}' > "$config/desktop-experience.json"
@@ -46,7 +50,9 @@ for round in 1 2; do
     sync_index gokko
     jq -e '.variant=="gokko-spotlight"' "$config/launcher.json" >/dev/null
     jq -e '.dock.design=="gokko-dock"' "$config/shell.json" >/dev/null
-    test -s "$XDG_STATE_HOME/ryoku/store/qml/gokko/widgets/WidgetMaterial.qml"
+    runtime="$XDG_STATE_HOME/ryoku/store/qml/gokko"
+    test -s "$runtime/widgets/WidgetMaterial.qml"
+    grep -q widgetMaterialUrl "$runtime/runtime/Runtime.qml"
     ryostore internal shells-apply orpheus
     sync_index orpheus
     jq -e '.inUse==["subshells/orpheus"]' "$tmp/status" >/dev/null
