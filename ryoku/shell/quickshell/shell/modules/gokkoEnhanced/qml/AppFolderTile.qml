@@ -70,8 +70,9 @@ Item {
             MouseArea {anchors.fill:parent;onClicked:root.opened=false}
             Item {
                 id:folder
-                width:Math.min(parent.width-24,440,Math.max(234,Math.min(root.entries.length,5)*78+28))
-                height:Math.min(parent.height-24,390,Math.ceil(root.entries.length/Math.max(1,Math.floor((width-24)/78)))*78+66)
+                readonly property int columns:root.entries.length<=4?2:root.entries.length<=9?3:4
+                width:Math.max(1,Math.min(parent.width-24,parent.height-24,columns*96+56))
+                height:width
                 x:Math.max(12,Math.min(parent.width-width-12,root.edge==="left"?root.origin.x+root.width+9:root.edge==="right"?root.origin.x-width-9:root.origin.x+(root.width-width)/2))
                 y:Math.max(12,Math.min(parent.height-height-12,root.edge==="bottom"?root.origin.y-height-9:root.edge==="top"?root.origin.y+root.height+9:root.edge==="launcher"?(root.origin.y>height+12?root.origin.y-height-9:root.origin.y+root.height+9):root.origin.y+(root.height-height)/2))
                 GlassPanel {
@@ -91,8 +92,11 @@ Item {
                     }
                     GridView {
                         id:grid
-                        width:parent.width;height:parent.height-40
-                        cellWidth:Math.max(1,width/Math.max(1,Math.floor(width/78)));cellHeight:78
+                        anchors.horizontalCenter:parent.horizontalCenter
+                        height:Math.max(1,parent.height-40)
+                        width:Math.min(parent.width,height)
+                        cellWidth:width/folder.columns
+                        cellHeight:cellWidth
                         clip:true
                         model:root.entries
                         ScrollBar.vertical:ScrollBar {}
@@ -100,12 +104,23 @@ Item {
                             id:app
                             required property var modelData
                             width:grid.cellWidth;height:grid.cellHeight
-                            padding:4
-                            background:Rectangle {radius:11;color:app.hovered?"#27ffffff":"transparent"}
-                            contentItem:Column {
-                                spacing:5
-                                Image {anchors.horizontalCenter:parent.horizontalCenter;width:43;height:43;source:Dock.iconFor(app.modelData.id)||Quickshell.iconPath(app.modelData.icon,true);fillMode:Image.PreserveAspectFit;asynchronous:true}
-                                LabelText {width:parent.width;text:app.modelData.name;horizontalAlignment:Text.AlignHCenter;font.pixelSize:10}
+                            padding:5
+                            Accessible.name:modelData.name
+                            ToolTip.visible:hovered
+                            ToolTip.delay:650
+                            ToolTip.text:modelData.name
+                            background:Rectangle {radius:14;color:app.hovered?"#20ffffff":"transparent"}
+                            contentItem:Item {
+                                Image {
+                                    anchors.centerIn:parent
+                                    width:Math.min(parent.width,parent.height)*.86
+                                    height:width
+                                    source:Dock.iconFor(app.modelData.id)||Quickshell.iconPath(app.modelData.icon,true)
+                                    sourceSize:Qt.size(Math.ceil(width*2),Math.ceil(height*2))
+                                    fillMode:Image.PreserveAspectFit
+                                    asynchronous:true
+                                    mipmap:true
+                                }
                             }
                             onClicked:{root.opened=false;AppLaunch.run(modelData)}
                         }
