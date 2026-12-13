@@ -321,7 +321,7 @@ func TestEnabledPluginReportsUnreachableCompositor(t *testing.T) {
 	o.Plugins.Extra = map[string]ExtraPlugin{id: {Enabled: true}}
 	info := describePlugin(
 		pluginDef{ID: id, Name: "Offline test", Loaded: id},
-		o, target, map[string]loadedPlugin{}, false,
+		o, target, map[string]loadedPlugin{}, false, false,
 	)
 	if info.Status != "unreachable" || !strings.Contains(info.Detail, "not reachable") {
 		t.Fatalf("offline status = %q, detail = %q", info.Status, info.Detail)
@@ -417,5 +417,186 @@ func TestPluginGuardIgnoresAPausedPlugin(t *testing.T) {
 	}
 	if got, want := strings.TrimSpace(string(out)), "false\ttrue\ttrue\tfalse"; got != want {
 		t.Fatalf("guard answers = %q, want %q (paused, loaded, no description, absent)", got, want)
+	}
+}
+
+// The shell's rebuild prompt must name exactly the plugins the Window manager
+// page marks stale and rebuildable; a plugin that is stale but not rebuildable
+// (no toolchain, no source) cannot be fixed by the button, so it stays out.
+func TestPluginPendingNamesOnlyRebuildableStale(t *testing.T) {
+	roster := pluginRoster{
+		Compositor: compositorInfo{Version: "0.57.2"},
+		Toolchain:  toolchainInfo{OK: true},
+		Plugins: []pluginInfo{
+			{Name: "Hyprdrive", Status: "stale", Rebuildable: true},
+			{Name: "Hyprglass", Status: "stale", Rebuildable: false},
+			{Name: "Hyprfocus", Status: "running"},
+			{Name: "Keysounds", Status: "ready"},
+		},
+	}
+	got := pluginPendingFrom(roster)
+	if !got.Pending {
+		t.Fatal("a stale rebuildable plugin did not set pending")
+	}
+	if got.Compositor != "0.57.2" {
+		t.Fatalf("compositor = %q", got.Compositor)
+	}
+	if len(got.Plugins) != 1 || got.Plugins[0] != "Hyprdrive" {
+		t.Fatalf("plugins = %v, want [Hyprdrive]", got.Plugins)
+	}
+	// Settings Home fills its notice with these: the plugin phrase and the
+	// compositor version that wants the rebuild
+	if len(got.Args) != 2 || got.Args[0] != "Hyprdrive" || got.Args[1] != "0.57.2" {
+		t.Fatalf("args = %v, want [Hyprdrive 0.57.2]", got.Args)
+	}
+
+	empty := pluginPendingFrom(pluginRoster{})
+	if empty.Pending || len(empty.Plugins) != 0 {
+		t.Fatalf("a healthy roster reported pending: %+v", empty)
+	}
+	if empty.Plugins == nil {
+		t.Fatal("plugins must encode as [] rather than null")
+	}
+	if empty.Args != nil {
+		t.Fatalf("a healthy roster offered notice args: %v", empty.Args)
+	}
+}
+
+// Two plugins share one phrase, so Home still fills its single placeholder.
+func TestPluginPendingArgsJoinNames(t *testing.T) {
+	got := pluginPendingFrom(pluginRoster{
+		Toolchain: toolchainInfo{OK: true},
+		Plugins: []pluginInfo{
+			{Name: "Hyprdrive", Status: "stale", Rebuildable: true},
+			{Name: "Hyprglass", Status: "stale", Rebuildable: true},
+		},
+	})
+	if len(got.Args) != 2 || got.Args[0] != "Hyprdrive, Hyprglass" {
+		t.Fatalf("args = %v", got.Args)
+	}
+	if got.Args[1] != "this compositor" {
+		t.Fatalf("an unknown version should still read: %q", got.Args[1])
+	}
+	if !got.CanBuild || got.Title != "" {
+		t.Fatalf("a box that can build should keep Home's rebuild wording: %+v", got)
+	}
+}
+
+// A stale plugin this computer cannot build must not ask for a rebuild.
+func TestPluginPendingNamesMissingTools(t *testing.T) {
+	got := pluginPendingFrom(pluginRoster{
+		Toolchain: toolchainInfo{OK: false, Missing: []string{"cmake", "hyprland headers"}},
+		Plugins: []pluginInfo{
+			{Name: "Hyprdrive", Status: "stale", Rebuildable: true},
+		},
+	})
+	if !got.Pending || got.CanBuild {
+		t.Fatalf("pending without tools: %+v", got)
+	}
+	if got.Title == "" || got.Detail == "" {
+		t.Fatalf("missing tools should replace the rebuild wording: %+v", got)
+	}
+	if len(got.Args) != 2 || got.Args[0] != "Hyprdrive" || got.Args[1] != "cmake, hyprland headers" {
+		t.Fatalf("args = %v", got.Args)
+	}
+}
+
+// The shell polls `plugins pending` on a timer, so reading a verdict must not
+// load anything into the running compositor: a quiet roster says an enabled
+// plugin is ready to load, and leaves the compositor alone.
+func TestQuietRosterDoesNotLoadPlugins(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	dir := filepath.Join(home, ".local", "lib", "hyprland", "plugins")
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	const id = "quiet-test"
+	if err := os.WriteFile(filepath.Join(dir, id+".so"), []byte("plugin:quiet-test:enabled"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	target := parseABI("aaaa_aq_0.15_hu_0.14_hg_0.5_hc_0.1_hlg_0.6")
+	if err := os.WriteFile(filepath.Join(dir, id+".abi"), []byte(target.String()+"\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	var calls []string
+	original := ctl
+	ctl = func(args ...string) ([]byte, error) {
+		calls = append(calls, strings.Join(args, " "))
+		return nil, errors.New("no compositor in a unit test")
+	}
+	defer func() { ctl = original }()
+
+	o := defaultOverrides()
+	o.Plugins.Extra = map[string]ExtraPlugin{id: {Enabled: true}}
+	info := describePlugin(
+		pluginDef{ID: id, Name: "Quiet test", Loaded: id},
+		o, target, map[string]loadedPlugin{}, true, false,
+	)
+	if info.Status != "ready" {
+		t.Fatalf("quiet status = %q, detail = %q", info.Status, info.Detail)
+	}
+	for _, call := range calls {
+		if strings.HasPrefix(call, "plugin load") {
+			t.Fatalf("a quiet roster loaded a plugin: %q", call)
+		}
+	}
+}
+
+// A hyprpm copy has no ABI receipt, so a quiet roster used to call it ready.
+// The commit stored in the .so is the same comparison a load would fail on,
+// and the pending poll has to name that plugin without loading it.
+func TestQuietRosterMarksForeignHyprpmStale(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("XDG_DATA_HOME", filepath.Join(home, ".local", "share"))
+	dir := filepath.Join(home, ".local", "share", "hyprpm", "repo")
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	running := strings.Repeat("a", 40)
+	foreign := strings.Repeat("b", 40)
+	const staleID = "hyprpm-stale-test"
+	const currentID = "hyprpm-current-test"
+	if err := os.WriteFile(filepath.Join(dir, staleID+".so"), []byte("HYPRLAND_COMMIT="+foreign), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, currentID+".so"), []byte("HYPRLAND_COMMIT="+running), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	target := parseABI(running + "_aq_0.15_hu_0.14_hg_0.5_hc_0.1_hlg_0.6")
+
+	var calls []string
+	original := ctl
+	ctl = func(args ...string) ([]byte, error) {
+		calls = append(calls, strings.Join(args, " "))
+		return nil, errors.New("no compositor in a unit test")
+	}
+	defer func() { ctl = original }()
+
+	o := defaultOverrides()
+	o.Plugins.Extra = map[string]ExtraPlugin{
+		staleID:   {Enabled: true},
+		currentID: {Enabled: true},
+	}
+	stale := describePlugin(
+		pluginDef{ID: staleID, Name: "Foreign", Repo: "https://example.invalid/p", Loaded: staleID},
+		o, target, map[string]loadedPlugin{}, true, false,
+	)
+	if stale.Status != "stale" || !stale.Rebuildable {
+		t.Fatalf("foreign hyprpm status = %q rebuildable %v detail %q", stale.Status, stale.Rebuildable, stale.Detail)
+	}
+	current := describePlugin(
+		pluginDef{ID: currentID, Name: "Current", Repo: "https://example.invalid/p", Loaded: currentID},
+		o, target, map[string]loadedPlugin{}, true, false,
+	)
+	if current.Status != "ready" {
+		t.Fatalf("matching hyprpm status = %q detail %q", current.Status, current.Detail)
+	}
+	for _, call := range calls {
+		if strings.HasPrefix(call, "plugin load") {
+			t.Fatalf("a quiet roster loaded a plugin: %q", call)
+		}
 	}
 }

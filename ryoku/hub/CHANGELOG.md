@@ -2,6 +2,7 @@
 
 ## Unreleased
 ### Fixed
+- Window Manager names the enabled plugins that need rebuilding after a compositor update.
 - Ryoku Account checks Ember access separately from Creator and links to the terms needed to share a card.
 - **Your card appears in its saved design from the start.** Settings waits for
   the selected design and its image layers instead of flashing the static card first.

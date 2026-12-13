@@ -566,6 +566,8 @@ Item {
             parts.push(I18n.tr("%1 did not build: %2").replace("%1", failed[f]).replace("%2", r.failed[failed[f]]));
         root.notice = parts.join(" ");
         root.noticeError = failed.length > 0;
+        if (kind.indexOf("rebuild") === 0)
+            Attention.probe("plugins-rebuild");
         if (kind === "add") {
             // a plugin just added is one you want running; the build is the change, so no notice of its own
             for (var b = 0; b < built.length; b++)
