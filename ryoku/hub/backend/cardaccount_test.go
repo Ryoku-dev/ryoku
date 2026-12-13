@@ -372,6 +372,8 @@ func TestCardAccountStatusDoesNotCreateCardIdentity(t *testing.T) {
 			json.NewEncoder(w).Encode(map[string]any{"account": map[string]bool{"accepted": true}, "cards": map[string]bool{"accepted": false}})
 		case "/v1/creator":
 			json.NewEncoder(w).Encode(map[string]any{"active": true, "until": time.Now().Add(time.Hour).UnixMilli()})
+		case "/v1/tools":
+			json.NewEncoder(w).Encode(map[string]bool{"entitlement": false, "available": false})
 		case "/v1/card-devices":
 			json.NewEncoder(w).Encode(map[string]any{"devices": []any{}})
 		default:
@@ -389,6 +391,10 @@ func TestCardAccountStatusDoesNotCreateCardIdentity(t *testing.T) {
 		t.Fatal(err)
 	}
 	status := state.(map[string]any)
+	access, ok := status["ember"].(*accountEmberAccess)
+	if !ok || access == nil || access.Entitlement == nil || *access.Entitlement || access.Available {
+		t.Fatal("Creator access must not grant model access")
+	}
 	if status["state"] != "signed_in" || status["accountID"] != accountID || status["cardID"] != "" {
 		t.Fatal("Account-only status manufactured a card identity", status["state"], status["cardID"])
 	}

@@ -272,6 +272,12 @@ func cardAccountPoll(ctx context.Context) (any, error) {
 	}
 	return map[string]any{"state": "signed_in", "accountID": identity.Account.ID}, nil
 }
+
+type accountEmberAccess struct {
+	Entitlement *bool `json:"entitlement"`
+	Available   bool  `json:"available"`
+}
+
 func cardAccountStatus(ctx context.Context) (any, error) {
 	server, e := cardAccountServer()
 	if e != nil {
@@ -302,6 +308,14 @@ func cardAccountStatus(ctx context.Context) (any, error) {
 			return nil, e
 		}
 	}
+	// A model service outage must not stop the user managing a linked card.
+	var ember *accountEmberAccess
+	var tools accountEmberAccess
+	modelCtx, cancel := context.WithTimeout(ctx, 4*time.Second)
+	defer cancel()
+	if err := cardAccountAPI(modelCtx, server, token, "GET", "/v1/tools", nil, &tools); err == nil && tools.Entitlement != nil {
+		ember = &tools
+	}
 	localCardID := ""
 	seed, e := badgeExistingDeviceSeed()
 	if e == nil {
@@ -314,7 +328,7 @@ func cardAccountStatus(ctx context.Context) (any, error) {
 	_ = cardAccountRead("publication.json", &selection)
 	var job cardAccountJob
 	_ = cardAccountRead("submission.json", &job)
-	return map[string]any{"state": "signed_in", "server": server, "accountID": identity.Account.ID, "username": identity.Account.Username, "credits": identity.credits(), "cardID": localCardID, "consent": consent, "creator": creator, "devices": devices, "selection": selection.ID, "job": job}, nil
+	return map[string]any{"state": "signed_in", "server": server, "accountID": identity.Account.ID, "username": identity.Account.Username, "credits": identity.credits(), "cardID": localCardID, "consent": consent, "creator": creator, "ember": ember, "devices": devices, "selection": selection.ID, "job": job}, nil
 }
 func cardAccountPrepareLink(ctx context.Context) (any, error) {
 	server, token, e := cardAccountAccess(ctx)

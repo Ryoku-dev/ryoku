@@ -1,7 +1,7 @@
 .pragma library
 
 var title = "Ryoku Account";
-var lead = "One sign-in for your Ryoku card and Ryoku Ember subscription. Everything else in Ryoku works without an account.";
+var lead = "Use one Ryoku Account for Creator card sharing, Ember models or both. Your desktop works without an account.";
 
 // the website the account and Ember share
 var site = "https://ai.ryoku.dev";
@@ -20,30 +20,30 @@ function visit(path) {
 
 // the account's state stands above the first section's rows (pages/RyokuAccount.qml)
 var rows = [
-    { id: "learn-more", section: "account", label: "What the account includes",
-      detail: "Your card and Ryoku Ember, explained on the website",
+    { id: "learn-more", section: "account", label: "Open your Ryoku Account",
+      detail: "Manage your profile, linked computers, subscriptions and terms in your browser.",
       keywords: ["more information", "website", "learn more", "about the account", "what is it", "pricing"],
-      control: "handoff", command: visit("/"), actionText: "Visit" },
+      control: "handoff", command: visit("/account"), actionText: "Open" },
 
     { id: "live-card", section: "cards", label: "Your card on friends' desktops",
-      detail: "With Creator or a Ryoku team badge, your system card is kept online and shows on your friends' computers, live and animated. Only you need an account; friends see it without one.",
+      detail: "Creator keeps your animated system card up to date on your friends' computers. Friends can see it without an account.",
       keywords: ["share card", "friends", "live card", "animated", "trading card", "system card", "binder", "online", "sync"],
       control: "custom", activatable: true },
     { id: "creator", section: "cards", label: "Creator card access",
-      detail: "Creator is included with Ryoku Ember and eligible team badges. It keeps your card live and animated for friends.",
+      detail: "Get Creator on its own or together with Ember. Eligible Ryoku members get both plans for two years.",
       keywords: ["creator", "animated sharing", "team badge", "card", "included"],
       control: "custom", activatable: true },
     { id: "this-computer", section: "cards", label: "This computer",
-      detail: "With Creator active, or a team badge on this computer, link this computer's card to your account so it shows live for friends. Its private key never leaves this computer.",
+      detail: "Link this computer to share live cards with Creator or to check your member grant. Its private key never leaves this computer.",
       keywords: ["link", "link device", "link this computer", "unlink", "device", "card key", "online card", "team badge"],
       control: "custom", activatable: true },
 
     { id: "ember-subscription", section: "ember", label: "Ryoku Ember",
-      detail: "Ryoku Ember is your Creator subscription. It keeps your card live and animated for friends. Manage billing on the website.",
-      keywords: ["ember", "subscription", "billing", "creator"],
+      detail: "Run small, specialised AI models through the Ember API. Access depends on your plan and model availability.",
+      keywords: ["ember", "subscription", "billing", "models", "inference"],
       control: "custom", activatable: true },
-    { id: "ember-about", section: "ember", label: "About Ember",
-      detail: "See what's included with Creator",
-      keywords: ["ember", "creator", "features", "pricing"],
-      control: "handoff", command: visit("/ember"), actionText: "Visit" }
+    { id: "ember-about", section: "ember", label: "Model usage",
+      detail: "See completed work, pending requests and usage by API key.",
+      keywords: ["ember", "usage", "history", "requests", "api keys"],
+      control: "handoff", command: visit("/account/usage"), actionText: "View usage" }
 ];

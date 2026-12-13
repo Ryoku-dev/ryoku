@@ -29,7 +29,7 @@ var ryogamiWallpaper = ["ryogami", "wallpaper", "settings"];
 var pages = {
     "ryoku-account": { title: "Ryoku Account", category: "account", file: "RyokuAccount",
         keywords: ["ryoku account", "account", "sign in", "online", "cards", "live card", "share card", "friends", "animated card",
-                   "creator", "subscription", "ember", "ember credits", "credits", "billing", "ai.ryoku.dev"] },
+                   "creator", "subscription", "ember", "models", "usage", "billing", "ai.ryoku.dev"] },
     "style": { title: "Style", category: "appearance", file: "Style",
         keywords: ["style", "design", "design language", "look", "material", "material you", "lithic", "adwaita", "gnome", "fluent", "windows 11", "rounded", "shape", "colour scheme"] },
     "wallpaper-colours": { title: "Wallpaper & colours", category: "appearance", handoff: ryogamiTheme,

@@ -16,15 +16,16 @@ Item {
     readonly property string phase: String(root.status.state || "unread")
     readonly property bool signedIn: CardAccount.signedIn
     readonly property var creator: root.signedIn ? (root.status.creator || null) : null
+    readonly property var ember: root.signedIn ? (root.status.ember || null) : null
     // the account and online-card terms both accepted on the website, which linking needs
-    readonly property bool cardTermsAccepted: root.signedIn && !!root.status.consent
+    readonly property bool accountTermsAccepted: root.signedIn && !!root.status.consent
         && !!root.status.consent.account && root.status.consent.account.accepted === true
+    readonly property bool cardTermsAccepted: root.accountTermsAccepted
         && !!root.status.consent.cards && root.status.consent.cards.accepted === true
     readonly property bool linked: root.signedIn && String(root.status.cardID || "") !== ""
         && !!root.status.devices && (root.status.devices.devices || []).some(d => d.cardID === root.status.cardID && d.revokedAt === null)
     readonly property bool creatorActive: !!root.creator && root.creator.active === true
-    // a team badge on a linked computer includes Creator, so this machine's own badge is how it
-    // starts: until the link, Creator reads inactive and buying it would be pointless
+    // The account service checks the original roster after the device proves its key.
     readonly property bool teamPending: !!Badge.ownBadge && !root.linked && !root.creatorActive
 
     readonly property var schema: ({
@@ -109,10 +110,10 @@ Item {
                 anchors.verticalCenter: parent.verticalCenter
                 visible: root.signedIn || root.teamPending
                 readonly property string until: root.creatorActive && root.creator.until ? new Date(Number(root.creator.until)).toLocaleDateString(Qt.locale(), Locale.ShortFormat) : ""
-                text: parent.team ? I18n.tr("Included with your team badge")
+                text: parent.team && until ? I18n.tr("Member access until %1").replace("%1", until)
                     : root.creatorActive && root.creator.granted === true ? (until ? I18n.tr("Included until %1").replace("%1", until) : I18n.tr("Included"))
                     : root.creatorActive ? (until ? I18n.tr("Active until %1").replace("%1", until) : I18n.tr("Active"))
-                    : root.teamPending ? I18n.tr("Included once this computer is linked")
+                    : root.teamPending ? I18n.tr("Link to check member access")
                     : !root.creator ? I18n.tr("Reading")
                     : I18n.tr("Not active")
                 typeRole: "label"
@@ -120,19 +121,17 @@ Item {
             }
             Plaque {
                 anchors.verticalCenter: parent.verticalCenter
-                visible: !root.creatorActive && !root.teamPending
+                visible: !root.creatorActive
                 kind: "line"
                 small: true
                 glyph: "open_in_new"
-                text: I18n.tr("Explore Ember")
+                text: root.teamPending ? I18n.tr("Go to linking") : I18n.tr("View Creator")
                 onClicked: parent.activate()
             }
         }
     }
 
-    // this computer's card linked to the account in one click, signing in first when needed;
-    // a link only shows the card live while Creator is active, so it waits for Creator, except
-    // on a computer with a team badge, whose link is what turns Creator on; unlinking asks first
+    // A badge holder needs to be able to link before the account can confirm membership.
     Component {
         id: computerControl
         Row {
@@ -143,7 +142,11 @@ Item {
                     return;
                 if (!root.signedIn)
                     CardAccount.signIn();
-                else if (waitsForCreator || !root.cardTermsAccepted)
+                else if (!root.accountTermsAccepted)
+                    root.visit("/account/terms");
+                else if (waitsForCreator)
+                    root.visit("/account/billing");
+                else if (!root.cardTermsAccepted)
                     root.visit("/account/cards");
                 else if (!root.linked)
                     CardAccount.linkNow();
@@ -155,20 +158,17 @@ Item {
                 text: I18n.tr("Linked")
                 typeRole: "label"
             }
-            Label {
-                anchors.verticalCenter: parent.verticalCenter
-                visible: parent.waitsForCreator
-                text: I18n.tr("Needs Creator")
-                typeRole: "label"
-                inkRole: "fg2"
-            }
             Plaque {
                 anchors.verticalCenter: parent.verticalCenter
-                visible: !root.linked && !parent.waitsForCreator
-                kind: !root.signedIn || root.cardTermsAccepted ? "gold" : "line"
+                visible: !root.linked || !root.cardTermsAccepted
+                kind: !root.signedIn || (root.cardTermsAccepted && !parent.waitsForCreator) ? "gold" : "line"
                 small: true
-                glyph: !root.signedIn ? "login" : !root.cardTermsAccepted ? "open_in_new" : "link"
-                text: !root.signedIn ? I18n.tr("Sign in to link") : !root.cardTermsAccepted ? I18n.tr("Accept card terms") : I18n.tr("Link")
+                glyph: !root.signedIn ? "login" : parent.waitsForCreator || !root.cardTermsAccepted ? "open_in_new" : "link"
+                text: !root.signedIn ? I18n.tr("Sign in to link")
+                    : !root.accountTermsAccepted ? I18n.tr("Review account terms")
+                    : parent.waitsForCreator ? I18n.tr("Get Creator")
+                    : !root.cardTermsAccepted ? I18n.tr("Review card terms")
+                    : I18n.tr("Link")
                 busy: CardAccount.job.indexOf("link") === 0 || CardAccount.job === "signin"
                 enabled: !CardAccount.busy && !CardAccount.pending
                 onClicked: parent.activate()
@@ -193,12 +193,15 @@ Item {
         id: emberControl
         Row {
             property var row: null
-            function activate() { root.visit("/account/billing"); }
+            readonly property bool reviewTerms: root.signedIn && !root.accountTermsAccepted
+            function activate() { root.visit(reviewTerms ? "/account/terms" : "/account/billing"); }
             spacing: LithicTokens.space.s3
             Label {
                 anchors.verticalCenter: parent.verticalCenter
-                text: root.creatorActive ? I18n.tr("Active") :
-                      root.signedIn ? I18n.tr("Not active") : I18n.tr("Sign in to check")
+                text: !root.signedIn ? I18n.tr("Sign in to check")
+                    : !root.ember ? I18n.tr("Status unavailable")
+                    : !root.ember.entitlement ? I18n.tr("Not active")
+                    : root.ember.available ? I18n.tr("Available") : I18n.tr("Access paused")
                 typeRole: "label"
                 inkRole: "fg2"
             }
@@ -207,7 +210,7 @@ Item {
                 kind: "line"
                 small: true
                 glyph: "open_in_new"
-                text: I18n.tr("Manage")
+                text: parent.reviewTerms ? I18n.tr("Review terms") : I18n.tr("Manage")
                 onClicked: parent.activate()
             }
         }
