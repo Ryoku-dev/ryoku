@@ -79,7 +79,7 @@ GlassPanel {
         }
         GlassComboBox {
             width:parent.width
-            model:["All","Clock","Music","Weather","Calendar","System","GIF","Animations","Mindfulness","Tool Bar","Wallpaper","Launchpad extras"]
+            model:["All","Clock","Music","Weather","Calendar","System","GIF","Animations","Mindfulness","Tool Bar","Wallpaper","Items","Launchpad extras"]
             onActivated:i=>root.category=model[i]
         }
         LabelText {text:root.items.length+" designs · example previews";font.pixelSize:11;color:"#d3d5da"}
@@ -230,7 +230,15 @@ GlassPanel {
                         visible:C.material(root.design,{}, {}, "launcher") !== "artwork"
                         onChanged:(key,value)=>root.patchOption(key,value)
                     }
+                    FolderEditor {
+                        visible:root.design?.key==="App Folder"
+                        width:parent.width
+                        options:root.card.options||{}
+                        layout:root.desk.layout
+                        onChanged:(key,value)=>root.patchOption(key,value)
+                    }
                     GlassComboBox {
+                        visible:root.design?.group!=="Items"
                         width:parent.width
                         readonly property var variants:C.designs.filter(d=>d.enabled&&d.group===root.design?.group)
                         model:variants.map(d=>d.name)
@@ -246,7 +254,7 @@ GlassPanel {
                     }
                     Field {
                         width:parent.width
-                        visible:root.design?.group==="GIF" || root.design?.group==="Music"&&root.design.style>=10
+                        visible:root.design?.group==="GIF" || root.design?.group==="Music"&&[10,11,12].includes(root.design.style)
                         placeholderText:"Absolute image path"
                         text:root.card.options?.path||""
                         onEditingFinished:root.patchOption("path",text.trim())

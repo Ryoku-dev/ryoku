@@ -150,18 +150,18 @@ Flickable {
             onClicked: root.studio.option("fahrenheit", root.o.fahrenheit ? 0 : 1)
         }
         Field {
-            visible: root.d.group === "GIF" || root.item.key === "Folder" || root.d.group === "Music" && root.d.style >= 10
+            visible: root.d.group === "GIF" || root.item.key === "Folder" || root.d.group === "Music" && [10,11,12].includes(root.d.style)
             width: parent.width
             placeholderText: "Absolute path"
             text: root.o.path || ""
             onEditingFinished: root.studio.option("path", text.trim())
         }
-        Field {
-            visible: root.item.key === "App Folder"
-            width: parent.width
-            placeholderText: "Launchpad folder name"
-            text: root.o.folder || ""
-            onEditingFinished: root.studio.option("folder", text.trim())
+        FolderEditor {
+            visible:root.item.key==="App Folder"
+            width:parent.width
+            options:root.o
+            layout:Preferences.screen(root.studio.output).layouts[Preferences.screen(root.studio.output).index]
+            onChanged:(key,value)=>root.studio.option(key,value)
         }
         Row {
             spacing: 8

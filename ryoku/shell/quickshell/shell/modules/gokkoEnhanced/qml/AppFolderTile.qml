@@ -1,0 +1,111 @@
+pragma ComponentBehavior: Bound
+import QtQuick
+import QtQuick.Controls
+import Quickshell
+import Quickshell.Wayland
+import shell.services
+import "Catalogue.js" as C
+
+Item {
+    id:root
+    required property var options
+    property var layout: ({})
+    property bool preview:false
+    property bool sampleData:false
+    property string edge:"bottom"
+    property string output:""
+    property point origin:Qt.point(0,0)
+    property bool opened:false
+    onOpenedChanged:folderOpened(opened)
+    property color ink:"#f5f5f7"
+    signal edit
+    signal folderOpened(bool opened)
+    readonly property string name:options.folderName||options.folder||"Folder"
+    readonly property var entries:C.appFolderIds(options,layout).map(id=>DesktopEntries.byId(id)).filter(Boolean)
+    readonly property var icons:sampleData&&!entries.length?DesktopEntries.applications.values.filter(e=>e.id&&!e.noDisplay).slice(0,9):entries.slice(0,9)
+    Accessible.role:Accessible.Button
+    Accessible.name:name
+    Accessible.onPressAction:open()
+    function open(){
+        if(preview)return
+        if(!entries.length){edit();return}
+        opened=true
+    }
+    Rectangle {
+        id:face
+        anchors.centerIn:parent
+        width:Math.min(parent.width,parent.height)*.91;height:width
+        radius:width*.23;color:"#25282c"
+        border.color:"#42ffffff"
+        Grid {
+            id:mini
+            anchors.centerIn:parent
+            columns:root.icons.length===1?1:root.icons.length<=4?2:3;spacing:Math.max(1,parent.width*.055)
+            Repeater {
+                model:root.icons
+                delegate:Image {
+                    required property var modelData
+                    width:Math.max(4,Math.floor((face.width*.80-mini.spacing*(mini.columns-1))/mini.columns))
+                    height:width
+                    source:Quickshell.iconPath(modelData.icon,true)
+                    sourceSize:Qt.size(96,96)
+                    fillMode:Image.PreserveAspectFit
+                    asynchronous:true
+                }
+            }
+        }
+        Symbol {anchors.centerIn:parent;visible:!root.icons.length;text:"create_new_folder";font.pixelSize:parent.width*.49;color:root.ink}
+    }
+    TapHandler {enabled:!root.preview;onTapped:root.open()}
+    Loader {
+        active:root.opened
+        sourceComponent:PanelWindow {
+            screen:Quickshell.screens.find(s=>s.name===root.output)
+            anchors {top:true;bottom:true;left:true;right:true}
+            color:"transparent"
+            exclusionMode:ExclusionMode.Ignore
+            WlrLayershell.layer:WlrLayer.Overlay
+            WlrLayershell.keyboardFocus:WlrKeyboardFocus.Exclusive
+            Shortcut {sequence:"Escape";onActivated:root.opened=false}
+            MouseArea {anchors.fill:parent;onClicked:root.opened=false}
+            Rectangle {
+                id:folder
+                width:Math.min(parent.width-24,440,Math.max(234,Math.min(root.entries.length,5)*78+28))
+                height:Math.min(parent.height-24,390,Math.ceil(root.entries.length/Math.max(1,Math.floor((width-24)/78)))*78+66)
+                x:Math.max(12,Math.min(parent.width-width-12,root.edge==="left"?root.origin.x+root.width+9:root.edge==="right"?root.origin.x-width-9:root.origin.x+(root.width-width)/2))
+                y:Math.max(12,Math.min(parent.height-height-12,root.edge==="bottom"?root.origin.y-height-9:root.edge==="top"?root.origin.y+root.height+9:root.edge==="launcher"?(root.origin.y>height+12?root.origin.y-height-9:root.origin.y+root.height+9):root.origin.y+(root.height-height)/2))
+                radius:23;color:"#ed25282c";border.color:"#45ffffff"
+                MouseArea {anchors.fill:parent}
+                Column {
+                    anchors.fill:parent;anchors.margins:12;spacing:10
+                    Row {
+                        width:parent.width;height:30;spacing:5
+                        LabelText {width:parent.width-40;height:30;text:root.name;font.pixelSize:17;font.weight:Font.DemiBold}
+                        PlaybackButton {width:30;height:30;glyph:"close";onClicked:root.opened=false}
+                    }
+                    GridView {
+                        id:grid
+                        width:parent.width;height:parent.height-40
+                        cellWidth:Math.max(1,width/Math.max(1,Math.floor(width/78)));cellHeight:78
+                        clip:true
+                        model:root.entries
+                        ScrollBar.vertical:ScrollBar {}
+                        delegate:ItemDelegate {
+                            id:app
+                            required property var modelData
+                            width:grid.cellWidth;height:grid.cellHeight
+                            padding:4
+                            background:Rectangle {radius:11;color:app.hovered?"#27ffffff":"transparent"}
+                            contentItem:Column {
+                                spacing:5
+                                Image {anchors.horizontalCenter:parent.horizontalCenter;width:43;height:43;source:Quickshell.iconPath(app.modelData.icon,true);fillMode:Image.PreserveAspectFit;asynchronous:true}
+                                LabelText {width:parent.width;text:app.modelData.name;horizontalAlignment:Text.AlignHCenter;font.pixelSize:10}
+                            }
+                            onClicked:{root.opened=false;AppLaunch.run(modelData)}
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

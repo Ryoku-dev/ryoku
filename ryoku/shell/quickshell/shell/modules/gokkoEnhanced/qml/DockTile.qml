@@ -18,6 +18,8 @@ ClippingRectangle {
     property bool sampleData: false
     property bool spacious: false
     property string surface: "dock"
+    property string folderEdge: "bottom"
+    property point folderOrigin: mapToItem(null,0,0)
     property bool externalBacking: false
     readonly property string material: C.material(design, options, style, surface)
     property string output: ""
@@ -27,7 +29,7 @@ ClippingRectangle {
     readonly property string family: design.group
     readonly property int variant: design.style
     readonly property bool media: family === "Music"
-    readonly property bool vinyl: media && ((variant >= 7 && variant <= 12) || variant === 15)
+    readonly property bool vinyl: media && ((variant >= 7 && variant <= 12) || [15,17,18].includes(variant))
     readonly property bool small: width < height * 1.58
     readonly property color paint: C.fill(design, options, style)
     readonly property bool solid: material === "solid"
@@ -36,6 +38,7 @@ ClippingRectangle {
     signal edit
     signal contextRequested(point position)
     signal openGallery
+    signal folderVisibility(bool opened)
     radius: Math.max(3, Math.min(18, Math.min(width,height) * .23))
     readonly property bool clearTile: material === "clear"
     readonly property bool glassTile: material === "glass" && !externalBacking
@@ -74,7 +77,7 @@ ClippingRectangle {
             if (tile.family === "Wallpaper")
                 return glow;
             if (tile.media)
-                return tile.spacious || tile.variant >= 13 ? launchMusic : playback;
+                return tile.spacious || tile.vinyl || tile.variant >= 13 ? launchMusic : playback;
             if (tile.family === "Items")
                 return extras;
             if (tile.instance.key === "Clock:0")
@@ -87,7 +90,7 @@ ClippingRectangle {
         Item {
             Rectangle {
                 anchors.fill: parent
-                visible: tile.family === "Weather" && [10, 11, 12].includes(tile.variant)
+                visible: tile.family === "Weather" && tile.variant === 10
                 gradient: Gradient {
                     GradientStop {
                         position: 0
@@ -106,13 +109,23 @@ ClippingRectangle {
             }
             Loader {
                 anchors.fill:parent
-                active:tile.family==="Weather"
+                active:tile.family==="Weather"&&![11,12].includes(tile.variant)
                 sourceComponent:WeatherFace {weather:gauge.weather;options:tile.options;variant:tile.variant;ink:tile.ink}
+            }
+            Loader {
+                anchors.fill:parent
+                active:tile.family==="Weather"&&[11,12].includes(tile.variant)
+                sourceComponent:HorizonWeather {weather:gauge.weather;options:tile.options}
             }
             Loader {
                 anchors.fill:parent
                 active:tile.family==="Clock"&&[1,2,3,4,6,16].includes(tile.variant)
                 sourceComponent:DigitalClock {date:gauge.date;options:tile.options;variant:tile.variant;ink:tile.ink}
+            }
+            Loader {
+                anchors.fill:parent
+                active:tile.family==="Clock"&&[17,18].includes(tile.variant)
+                sourceComponent:NumeralClock {date:gauge.date;wide:tile.variant===18}
             }
             readonly property var tileRoot: tile
             TapHandler {
@@ -140,7 +153,22 @@ ClippingRectangle {
     Component {
         id: extras
         Loader {
-            sourceComponent: tile.instance.key === "App Folder" ? classic : other
+            sourceComponent: tile.instance.key === "App Folder" ? appFolder : other
+            Component {
+                id: appFolder
+                AppFolderTile {
+                    options:tile.options
+                    edge:tile.surface==="launcher"?"launcher":tile.folderEdge
+                    output:tile.output
+                    origin:tile.surface==="launcher"?tile.mapToItem(null,0,0):tile.folderOrigin
+                    layout:tile.layout
+                    preview:tile.preview
+                    sampleData:tile.sampleData
+                    ink:tile.ink
+                    onEdit:tile.edit()
+                    onFolderOpened:opened=>tile.folderVisibility(opened)
+                }
+            }
             Component {
                 id: other
                 Item {

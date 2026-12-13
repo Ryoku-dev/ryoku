@@ -9,7 +9,7 @@ import "Faces.js" as Faces
 Canvas {
     id: root
     required property var tile
-    property bool nativeFace: family==="Weather"||family==="Clock"&&[1,2,3,4,6,16].includes(variant)
+    property bool nativeFace: family==="Weather"||family==="Clock"&&[1,2,3,4,6,16,17,18].includes(variant)
     readonly property var design: tile.design
     readonly property int variant: design.style
     readonly property string family: design.group

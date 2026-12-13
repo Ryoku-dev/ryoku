@@ -12,7 +12,9 @@ Item {
     readonly property bool cover:[4,5].includes(module.variant)
     readonly property bool vinyl:module.vinyl
     readonly property bool minimal:[13,14].includes(module.variant)
-    readonly property bool artColor:[14,15].includes(module.variant)
+    readonly property bool artColor:[14,15,18].includes(module.variant)
+    readonly property bool cropped:vinyl&&landscape
+    readonly property real discSize:Math.min(height*1.76,width*.96)
     readonly property color ink:cover||artColor?"#ffffff":module.ink
     readonly property color fallback:"#8a5267"
     ArtworkPalette { id: palette; artwork: root.artColor ? root.art : "" }
@@ -43,7 +45,7 @@ Item {
     }
     ClippingRectangle {
         id:artwork
-        visible:!root.cover&&!root.albumOnly&&!root.minimal
+        visible:!root.cover&&!root.albumOnly&&!root.minimal&&!root.cropped
         x:root.landscape?root.pad:(parent.width-width)/2
         y:root.landscape?(parent.height-height)/2:root.pad
         width:Math.max(1,root.landscape?Math.min(parent.height-root.pad*2,parent.width*.39):Math.min(parent.width-root.pad*2,parent.height*.49))
@@ -51,18 +53,38 @@ Item {
         Image {anchors.fill:parent;source:root.art;asynchronous:true;fillMode:Image.PreserveAspectCrop;visible:!root.vinyl}
         VinylRecord {
             anchors.fill:parent;visible:root.vinyl
-            artwork:root.module.variant>=10&&root.module.options.path?.startsWith("/")?"file://"+root.module.options.path:root.art
-            sampleData:root.sample;patterned:[8,9,11,12,15].includes(root.module.variant);spinning:!root.module.preview
+            artwork:[10,11,12].includes(root.module.variant)&&root.module.options.path?.startsWith("/")?"file://"+root.module.options.path:root.art
+            coverLabel:true;labelArtwork:root.art
+            sampleData:root.sample;patterned:[8,9,11,12,15].includes(root.module.variant);colored:root.module.variant!==17;spinning:!root.module.preview
         }
         Symbol {anchors.centerIn:parent;visible:!root.art&&!root.vinyl;text:"music_note";font.pixelSize:parent.width*.30}
         TapHandler{enabled:!root.module.preview;onTapped:root.module.openMusic()}
     }
     Item {
+        id:croppedRecord
+        visible:root.cropped
+        anchors.fill:parent
+        clip:true
+        VinylRecord {
+            width:root.discSize;height:width
+            x:parent.width-width*.57
+            y:parent.height*.62-height*.34
+            artwork:[10,11,12].includes(root.module.variant)&&root.module.options.path?.startsWith("/")?"file://"+root.module.options.path:root.art
+            coverLabel:true
+            labelArtwork:root.art
+            patterned:[8,9,11,12,15].includes(root.module.variant)
+            colored:root.module.variant!==17
+            sampleData:root.sample
+            spinning:!root.module.preview
+            TapHandler {enabled:!root.module.preview;onTapped:root.module.openMusic()}
+        }
+    }
+    Item {
         id:info
         visible:!root.albumOnly
-        x:root.cover||root.minimal||!root.landscape?root.pad:artwork.x+artwork.width+root.pad
-        width:Math.max(1,parent.width-x-root.pad)
-        y:root.cover?parent.height*.48:root.minimal||root.landscape?root.pad:artwork.y+artwork.height+root.pad*.6
+        x:root.cover||root.minimal||root.cropped||!root.landscape?root.pad:artwork.x+artwork.width+root.pad
+        width:Math.max(1,(root.cropped?parent.width-root.discSize*.57:parent.width)-x-root.pad)
+        y:root.cover?parent.height*.48:root.minimal||root.cropped||root.landscape?root.pad:artwork.y+artwork.height+root.pad*.6
         height:Math.max(1,parent.height-y-root.pad)
         Column {
             anchors.fill:parent

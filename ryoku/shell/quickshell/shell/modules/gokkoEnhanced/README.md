@@ -33,3 +33,10 @@ To reorder items, right-click the Dock and choose Edit dock, or right-click an e
 ### Widget backgrounds
 
 Launchpad cards use solid colours, plain frosted translucency over the blurred wallpaper, or their own artwork. The search and other glass controls retain Gokko's material. Dock catalogue widgets additionally support Liquid Glass. Right-click a catalogue widget to edit its material, colour and opacity. Artwork-colour music and full artwork designs draw their own backgrounds. Minimal, Minimal Art Color and Vinyl Art Color are available in both galleries. Back up preferences before using a build older than these material options.
+
+
+### App folders and vinyl widgets
+
+Right-click the enhanced Dock and choose Create folder with apps. Enter a name and select installed apps in the editor. Click the folder icon to open its app grid; click outside to close it. App Folder is also available in both galleries under Items. Existing named launcher groups remain supported. Folder (filesystem) opens the configured directory in the file manager.
+
+Horizontal vinyl widgets frame a cropped record with track artwork in the center. Square and portrait variants show the full disc. Playback drives the rotation and pausing stops it. The fullscreen vinyl presentation is unchanged.

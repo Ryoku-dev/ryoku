@@ -16,24 +16,40 @@ family("Wallpaper",["Glowing"],"4",false,"Glow")
 family("Mindfulness",["Background Sounds"],"3",false,"Sounds")
 family("System",["CPU","CPU chart","RAM","RAM chart","Network","Network chart","Temperature","Temperature chart","Disk","Disk free"],"1212121211",true,"Stats")
 family("Calendar",["Date","Month","Classic","Modern","Minimal","Duo","Year dots","Year dots wide","Month dots","Month dots wide"],"1434342424",true,"Dates")
-family("Clock","Pomodoro|Compact|Standard|Minimal|Flip|Classic|Dots|Modern|Minimal Analog|Simple Squared|Lens|Lens Squared|Mist|Ring|Disc|Orbit|Matrix".split("|"),"31222121111111112",true,"Face")
-family("Music",["Compact player","Full player","Compact player (hover)","Full player (hover)","Cover player","Wide cover player","Album cover"].concat(["Vinyl Adaptive · Classic","Vinyl Adaptive · Burst","Vinyl Adaptive · Wide"],["Vinyl · Classic","Vinyl · Burst","Vinyl · Wide"],["Minimal","Minimal Art Color","Vinyl Art Color"]),"3434241124124334",false,"Playback")
+family("Clock","Pomodoro|Compact|Standard|Minimal|Flip|Classic|Dots|Modern|Minimal Analog|Simple Squared|Lens|Lens Squared|Mist|Ring|Disc|Orbit|Matrix|Rounded numeral|Wide numeral".split("|"),"3122212111111111212",true,"Face")
+family("Music",["Compact player","Full player","Compact player (hover)","Full player (hover)","Cover player","Wide cover player","Album cover"].concat(["Vinyl Adaptive · Classic","Vinyl Adaptive · Burst","Vinyl Adaptive · Wide"],["Vinyl · Classic","Vinyl · Burst","Vinyl · Wide"],["Minimal","Minimal Art Color","Vinyl Art Color","Half Cover","Vinyl Compact","Vinyl Compact Art Color"]),"3434241124124334433",false,"Playback")
 family("Weather","Temperature|Sky condition|Humidity|Wind|Minimal|Compact|Detailed|Forecast|Panel|Almanac|Dynamic|Horizon|Horizon wide|Bold|Story".split("|"),"111122344422423",true,"Conditions")
 family("GIF",["Square","Wide","Panorama"],"124",true,"Image")
 family("Animations",["Beige","Black","Blue","Brown","Grey","Orange"].reduce((a,n)=>a.concat([n+" cat",n+" cat Christmas",n+" cat Tree"]),[]),"111111111111111111",true,"Cat")
 
 var extras = ["Launcher","Apps","Files","Trash","App Folder","Downloads","Separator","Folder","Workflow","System","Battery","Network","Storage","Timer"]
-extras.forEach(key=>index[key]={key,name:key,group:"Items",many:["Separator","Folder","App Folder"].includes(key),enabled:true,style:0,span:key==="Separator" ? 0.25 : 1,renderer:"Item"})
+extras.forEach(key=>index[key]={key,name:key,group:"Items",many:["Separator","Folder","App Folder"].includes(key),enabled:true,style:0,span:key==="Separator" ? 0.25 : 1,renderer:"Item",surfaces:key==="App Folder"?["dock","launcher"]:["dock"]})
 var legacy = {"Time":"Clock:2","Flip Clock":"Clock:4","Dot Clock":"Clock:6","Analog Clock":"Clock:5","Modern Clock":"Clock:7","Date":"Calendar:0","Month Dots":"Calendar:9","Agenda":"Calendar:2","CPU Ring":"System:0","RAM Ring":"System:2","CPU Chart":"System:1","RAM Chart":"System:3","Network Speed":"System:4","Temperature":"System:6","Disk Ring":"System:8","Vinyl Player":"Music:9","Cover Player":"Music:5","Pomodoro":"Clock:0","GIF":"GIF:0","Pixel Cat":"Animations:0","Weather":"Weather:5","Music":"Music:1"}
 function descriptor(key) {return index[key]}
+function appFolderIds(options, layout) {
+    if(Array.isArray(options?.apps))return options.apps.slice()
+    const name=options?.folder||layout?.dockFolder
+    return name?Object.keys(layout?.group||{}).filter(k=>layout.group[k]===name):[]
+}
+function toggleFolderApp(ids,id) {
+    if(typeof id!=="string"||!id||id.length>512)return ids.slice()
+    return ids.includes(id)?ids.filter(k=>k!==id):ids.length<128?ids.concat(id):ids.slice()
+}
+function dockDesigns() {return designs.concat([index["App Folder"],index.Folder])}
+function folderOptions(k,v) {
+    if(k==="folderName")return typeof v==="string"&&v.length<=80
+    if(k==="apps")return Array.isArray(v)&&v.length<=128&&new Set(v).size===v.length&&v.every(id=>typeof id==="string"&&id.length>0&&id.length<=512)
+    return false
+}
 
 // An explicit appearance belongs to an instance, not a separate widget ID.
 // 0 automatic, 1 solid, 2 frosted, 3 clear, 4 liquid glass (Dock only).
 function material(design, options, style, surface) {
     options=options||{}
     style=style||{}
+    if(design?.key==="App Folder"&&!options.material&&!options.tint)return "clear"
     if((options.material===undefined && options.background===1) || design?.key==="Separator")return "clear"
-    const own=design?.group==="Music"&&[4,5,6,14,15].includes(design.style)
+    const own=design?.group==="Music"&&[4,5,6,14,15,18].includes(design.style)
         ||design?.group==="Weather"&&[10,11,12].includes(design.style)
     if(own)return "artwork"
     const requested=options.material||0
@@ -42,22 +58,22 @@ function material(design, options, style, surface) {
         return ["glass","solid","frost","clear"][style.widgets]
     if(options.tint)return "solid"
     if(surface!=="launcher")return "glass"
-    if(design?.group==="Clock"&&[4,6,16].includes(design.style)
+    if(design?.group==="Clock"&&[4,6,16,17,18].includes(design.style)
         ||design?.group==="System"||design?.group==="Calendar"&&[6,7,8,9].includes(design.style))
         return "solid"
     return "frost"
 }
 function fill(design, options, style) {
-    return options?.tint || style?.tile || (design?.group==="Clock"&&[4,6,16].includes(design.style)?"#17181b":"#25272b")
+    return options?.tint || style?.tile || (design?.group==="Clock"&&[4,6,16,17,18].includes(design.style)?"#17181b":"#25272b")
 }
 function launchDesigns() {
     const order = ["Clock","Music","Weather","Calendar","System","GIF","Animations","Mindfulness","Tool Bar","Wallpaper"]
-    return designs.filter(d=>d.enabled&&d.surfaces.includes("launcher"))
+    return designs.concat([index["App Folder"]]).filter(d=>d.enabled&&d.surfaces.includes("launcher"))
         .sort((a,b)=>order.indexOf(a.group)-order.indexOf(b.group))
         .concat(["Photo","Photo Shape","Affirmation","Notes","Clipboard","Battery","Shortcuts"].map(name=>({key:name,name,group:"Launchpad extras",legacy:true,span:1})))
 }
 function launchGroups(designs) {
-    const groups = ["Music","Weather","Clock","Calendar","System","Launchpad extras","GIF","Animations","Mindfulness","Tool Bar","Wallpaper"]
+    const groups = ["Music","Weather","Clock","Calendar","System","Launchpad extras","GIF","Animations","Mindfulness","Tool Bar","Wallpaper","Items"]
     const preferred = {Music:"Music:5",Weather:"Weather:5",Clock:"Clock:4",Calendar:"Calendar:0",System:"System:1"}
     return groups.reduce((result,group)=>{
         const list=designs.filter(d=>d.group===group)
@@ -71,6 +87,7 @@ function launchName(l,token,L) {return descriptor(l.cards?.[token]?.design)?.nam
 function validOptions(options) {
     if(!options||typeof options!=="object"||Array.isArray(options))return false
     return Object.entries(options).every(([k,v])=>{
+        if(["apps","folderName"].includes(k))return folderOptions(k,v)
         if(["path","folder","city"].includes(k))return typeof v==="string"&&v.length<=4096
         if(["tint","ink"].includes(k))return typeof v==="string"&&/^#[a-fA-F0-9]{6}$/.test(v)
         return inRange(optionRanges[k],v)&&(k!=="zone"||v%15===0)
@@ -122,7 +139,8 @@ function validSpace(s) {
             ![1,2,3].includes(it.size) || !it.options || typeof it.options!=="object" || Array.isArray(it.options))return false
         ids.add(it.id)
         for(const [k,v] of Object.entries(it.options)) {
-            if (["path","folder","city"].includes(k)) {if(typeof v!=="string" || v.length>4096)return false}
+            if (["apps","folderName"].includes(k)) {if(it.key!=="App Folder"||!folderOptions(k,v))return false}
+            else if (["path","folder","city"].includes(k)) {if(typeof v!=="string" || v.length>4096)return false}
             else if (["tint","ink"].includes(k)) {if(typeof v!=="string" || !/^#[a-fA-F0-9]{6}$/.test(v))return false}
             else if(!inRange(optionRanges[k],v) || (k==="zone" && v%15!==0))return false
         }
@@ -136,7 +154,7 @@ function valid(data,L) {
         for(const token of l.widgets.concat(Object.keys(l.pins||{}))){
             if(L.baseKind(token)!=="Catalogue")continue
             const card=l.cards?.[token], d=index[card?.design]
-            if(!d?.enabled||!d.surfaces?.includes("launcher")||!validOptions(card.options||{}))return false
+            if(!d?.enabled||!d.surfaces?.includes("launcher")||!validOptions(card.options||{})||(d.key!=="App Folder"&&["apps","folderName"].some(k=>card.options?.[k]!==undefined)))return false
         }
     }
     return Object.values(data.docks).every(d=>d && Array.isArray(d.spaces) && d.spaces.length<=64 && Number.isInteger(d.index) &&
@@ -155,7 +173,7 @@ function duplicate(space,id) {
     const original=space.items[pos]
     if (!original || !index[original.key]?.many || space.items.length>=96) return space
     const items=space.items.slice()
-    items.splice(pos+1,0,Object.assign({},original,{id:"w"+space.next,options:Object.assign({},original.options)}))
+    items.splice(pos+1,0,Object.assign({},original,{id:"w"+space.next,options:Object.assign({},original.options,original.options.apps?{apps:original.options.apps.slice()}:{})}))
     return Object.assign({},space,{items,next:space.next+1})
 }
 function patch(space,id,changes) {

@@ -21,7 +21,7 @@ Item {
     readonly property bool inspector: mode === "Inspect" && !!current
     readonly property bool settings: mode === "Settings"
     readonly property var pages: ["General", "Dock Items", "Appearance", "Dock Spaces", "Clock", "Music", "Calendar", "Shortcuts", "Permissions", "Help"]
-    readonly property var galleryGroups: ["Clock","Music","Weather","Calendar","System","GIF","Animations","Mindfulness","Tool Bar","Wallpaper"]
+    readonly property var galleryGroups: ["Clock","Music","Weather","Calendar","System","GIF","Animations","Mindfulness","Tool Bar","Wallpaper","Items"]
     readonly property var sections: ["Presets", "All"].concat(galleryGroups, ["Integrations"])
     readonly property int perRow: width < 760 ? 1 : 2
     readonly property var rows: {
@@ -35,7 +35,7 @@ Item {
             if (g === "Business" || category === "Integrations") continue;
             if (category !== "All" && g !== category)
                 continue;
-            const a = C.designs.filter(d => d.enabled && d.group === g && (d.group + " " + d.name).toLowerCase().includes(needle));
+            const a = C.dockDesigns().filter(d => d.enabled && d.group === g && (d.group + " " + d.name).toLowerCase().includes(needle));
             if (a.length && category === "All")
                 result.push({
                     heading: g

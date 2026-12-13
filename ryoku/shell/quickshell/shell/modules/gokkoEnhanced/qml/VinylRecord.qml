@@ -8,6 +8,8 @@ import "../../../utils/artcolor.js" as ArtColor
 Item {
     id: root
     property string artwork: ""
+    property bool coverLabel: false
+    property string labelArtwork: artwork
     property string album: Music.album || ""
     property string artist: Music.artist || ""
     property bool playing: Media.playing
@@ -90,7 +92,15 @@ Item {
             anchors.centerIn:parent
             width:parent.width*.37;height:width;radius:width/2
             color:root.colored?Qt.darker(root.base,1.12):"#2b2b2d"
+            Image {
+                anchors.fill:parent
+                visible:root.coverLabel
+                source:root.labelArtwork
+                fillMode:Image.PreserveAspectCrop
+                asynchronous:true
+            }
             Column {
+                visible:!root.coverLabel||!root.labelArtwork
                 anchors.horizontalCenter:parent.horizontalCenter;y:parent.height*.265;width:parent.width*.78;spacing:parent.width*.04
                 LabelText {width:parent.width;horizontalAlignment:Text.AlignHCenter;text:root.sampleData?"Night drive":root.album||Music.title||"SIDE A";font.pixelSize:Math.max(5,parent.width*.104);font.weight:Font.DemiBold;color:"#f7f3f0"}
                 Item { width: 1; height: parent.width * .11 }

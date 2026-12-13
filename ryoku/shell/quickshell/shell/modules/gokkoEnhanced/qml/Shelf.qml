@@ -26,6 +26,7 @@ Item {
     readonly property real inset: space.style.distance ?? 8
     property bool surfaceVisible: true
     property bool stageEditing: false
+    property string openFolder: ""
     signal openSettings
     property alias surface: win
     readonly property string output: screen?.name || ""
@@ -39,7 +40,7 @@ Item {
     readonly property bool horizontal: edge === "bottom" || edge === "top"
     readonly property bool far: edge === "bottom" || edge === "right"
     readonly property int mode: root.pref("hide")
-    readonly property bool shown: stageEditing || hover.hovered || railHover.hovered || Dock.menuScreen === output && Dock.menuOpen || mode === 0 || mode === 1 && (workspace ? !workspace.occupied : !Dock.anyFocused)
+    readonly property bool shown: (!!openFolder && widgetModules.includes(openFolder)) || stageEditing || hover.hovered || railHover.hovered || Dock.menuScreen === output && Dock.menuOpen || mode === 0 || mode === 1 && (workspace ? !workspace.occupied : !Dock.anyFocused)
     readonly property var configuredModules: space.items.map(keyOf)
     readonly property var modules: (configuredModules.includes("Launcher") ? configuredModules : ["Launchpad"].concat(configuredModules)).filter(k => k === "Launchpad" || !space.style.collapse || Media.playing || C.descriptor(instance(k).key).group!=="Music")
     readonly property var widgetModules: modules.filter(k => k !== "Apps" && k !== "Launcher" && k !== "Launchpad")
@@ -193,6 +194,16 @@ Item {
                     text: root.stageEditing ? "Done editing" : "Edit dock"
                     onTriggered: root.stageEditing = !root.stageEditing
                 }
+                DockAction {
+                    text: "Create folder with apps"
+                    onTriggered: {
+                        const next=C.add(root.space,"App Folder")
+                        if(next===root.space)return
+                        const id=next.items[next.items.length-1].id
+                        Preferences.editDock(root.output,next)
+                        root.inspect(id)
+                    }
+                }
                 DockAction { text: "Add widgets"; onTriggered: root.editModules() }
                 DockAction { text: "Dock settings"; onTriggered: root.openSettings() }
             }
@@ -222,6 +233,8 @@ Item {
                     required property string modelData
                     instance: root.instance(modelData) || {key:"Separator",id:"-",options:{}}
                     output:root.output
+                    folderEdge:root.edge
+                    folderOrigin:Qt.point(baseGlass.origin.x+widget.x,baseGlass.origin.y+widget.y)
                     style:root.space.style
                     GlassPanel {
                         z: -1
@@ -243,6 +256,7 @@ Item {
                     onContextRequested: pos => root.showContext(widget.mapToItem(band,pos.x,pos.y),modelData)
                     onOpenMusic:root.openMusic()
                     onOpenGallery:root.editModules()
+                    onFolderVisibility: opened=>root.openFolder=opened?modelData:root.openFolder===modelData?"":root.openFolder
                 }
             }
             Loader {
