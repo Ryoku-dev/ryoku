@@ -4,16 +4,15 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
-	"ryoku-cli/internal/sys"
 	"strings"
+
+	"ryoku-cli/internal/sys"
 )
 
 // Version prints the running Ryoku version. Plain form feeds fastfetch's OS
 // line ("Ryoku v0.1.0-beta.14"); `--branch` feeds its BRANCH line as
 // "<channel> · <sha>" (e.g. "main · dcd7b80"). Deliberately fast: it runs on
-// every shell launch, so it never touches the network or `pacman -Sl`. A
-// checkout reads git, a packaged box parses the local pacman version. Any
-// unknown piece degrades gracefully rather than erroring.
+// every shell launch, so it never touches the network.
 func Version(args []string) error {
 	branch, pretty := false, false
 	for _, a := range args {
@@ -24,7 +23,7 @@ func Version(args []string) error {
 			pretty = true
 		}
 	}
-	base, sha := versionParts()
+	version, sha := versionParts()
 	// --pretty: the line's name in front ("Onogoro v0.56.0-beta.19"); on a
 	// terminal the line's art above it. fastfetch and scripts read a pipe, so
 	// they get the one line.
@@ -49,19 +48,7 @@ func Version(args []string) error {
 		return nil
 	}
 
-	if base == "" {
-		base = "dev"
-		fmt.Println(base)
-		return nil
-	}
-	// a packaged box names the release it runs (/etc/ryoku-release, written
-	// by the ryoku-desktop package at publish); the bare core version is the
-	// fallback for a box installed before releases were named.
-	if rel := sys.ReadRelease(); rel.Release != "" && sys.ResolveRepo() == "" {
-		fmt.Println(rel.Release)
-		return nil
-	}
-	fmt.Printf("v%s\n", base)
+	fmt.Println(version)
 	return nil
 }
 
@@ -78,11 +65,10 @@ func ReleaseName() string {
 	return strings.TrimSpace(string(b))
 }
 
-// versionParts returns (base semver, short sha) for the running Ryoku. On a
-// checkout: the VERSION file + git HEAD. On a packaged install: parsed from the
-// pacman version (packagedVersionParts). Any field comes back "" when
-// undeterminable.
-func versionParts() (base, sha string) {
+// versionParts returns the display version and short revision. All packaged
+// editions ship the same release marker, including hosts without pacman.
+func versionParts() (version, sha string) {
+	var base string
 	if repo := sys.ResolveRepo(); repo != "" {
 		if b, err := os.ReadFile(filepath.Join(repo, "VERSION")); err == nil {
 			base = strings.TrimSpace(string(b))
@@ -90,9 +76,24 @@ func versionParts() (base, sha string) {
 		if out, err := sys.RunOut("git", "-C", repo, "rev-parse", "--short=7", "HEAD"); err == nil {
 			sha = strings.TrimSpace(out)
 		}
-		return base, sha
+	} else {
+		rel := sys.ReadRelease()
+		if rel.Release == "" && rel.Version == "" {
+			// Older Arch installs predate the release marker.
+			rel.Version = sys.InstalledVersion()
+		}
+		base, sha = packagedVersionParts(rel.Version)
+		if sha == "" && len(rel.Commit) >= 7 && isHex(rel.Commit) {
+			sha = rel.Commit[:7]
+		}
+		if rel.Release != "" {
+			return rel.Release, sha
+		}
 	}
-	return packagedVersionParts(sys.InstalledVersion())
+	if base == "" {
+		return "dev", sha
+	}
+	return "v" + base, sha
 }
 
 // packagedVersionParts splits the pacman version the repo build embeds,
