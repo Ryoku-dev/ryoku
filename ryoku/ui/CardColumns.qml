@@ -31,7 +31,7 @@ Item {
     // cards stand where they will stay. A host that shows a page only when
     // its grid has stopped moving (the Hub's page switch) waits on this
     // instead of watching the cards' geometry.
-    readonly property bool settled: !settle.running && !relayoutTimer.running && !quiet.running
+    readonly property bool settled: !root._dirty && !settle.running && !quiet.running
     default property alias content: stage.data
 
     // A page with two blocks does not get three columns: the grid takes as many
@@ -237,12 +237,16 @@ Item {
     }
     Timer { id: quiet; interval: 48; repeat: false }
 
-    // A timer rather than Qt.callLater: the Hub crossfades pages, so a deferred
-    // call can outlive the grid it belongs to and run against a dead object. A
-    // timer is owned by the component and dies with it, and still keeps the lay
-    // out of the width-change notification that asked for it.
-    function relayout() { relayoutTimer.restart() }
-    Timer { id: relayoutTimer; interval: 16; repeat: false; onTriggered: root.lay() }
+    // A change re-lays in the same frame that shows it. The lay runs when the
+    // window is about to sync that frame to the renderer (afterAnimating, which
+    // follows the polish pass, so a new card's height has landed by then), not
+    // a timer later: a page that rebuilds its cards (the Keybinds search, on
+    // every keystroke) otherwise paints a frame or two with every new card
+    // stacked at the origin before the timer places them. The Connections is
+    // owned by the component and dies with it, so unlike Qt.callLater it can
+    // never run against a grid the Hub's page switch has already destroyed.
+    property bool _dirty: false
+    function relayout() { root.kick() }
     onWidthChanged: root.relayout()
     onColumnsChanged: root.relayout()
     onFillToChanged: root.relayout()
@@ -263,19 +267,35 @@ Item {
         root.relayout();
     }
 
+    // Throttle, not debounce: a page whose cards fill in from a burst of
+    // backend replies (Graphics & Power) changes a card every few ms, and
+    // postponing the lay on each change left the cards stacked until the
+    // burst ended. A change marks the grid dirty and asks for a frame; the
+    // frame lays once for everything that arrived before it.
+    function kick() {
+        root._dirty = true;
+        var w = root.Window.window;
+        if (w)
+            w.update();
+        else if (!settle.running)
+            settle.start();   // not in a window yet: nothing paints, so no hurry
+    }
+    function layIfDirty() {
+        if (!root._dirty)
+            return;
+        root._dirty = false;
+        root.lay();
+    }
+    Connections {
+        target: root.Window.window
+        function onAfterAnimating() { root.layIfDirty(); }
+    }
     Timer {
         id: settle
         interval: 16
         repeat: false
-        onTriggered: root.lay()
+        onTriggered: root.layIfDirty()
     }
-    // Throttle, not debounce: a page whose cards fill in from a burst of
-    // backend replies (Graphics & Power) changes a card every few ms, and
-    // restarting the timer on each change kept postponing the lay, so the
-    // cards sat stacked over each other until the burst ended. Starting the
-    // timer only when idle lays within one frame of the first change and
-    // again for whatever arrived during it.
-    function kick() { if (!settle.running) settle.start(); }
 
     // A card that grows (a group unfolds, a row appears, a Flow re-wraps after
     // its width lands) re-lays the page. A delegate declared under `pragma

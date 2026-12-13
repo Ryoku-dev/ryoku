@@ -494,6 +494,11 @@
   which a layout change does not refresh, so after the 3 s settle a chip fell
   back to the old layout; the layout `ryoku-output-tiling` saved now comes
   first (`components/window-behaviour/OutputTilingStore.qml`).
+- **Typing in the Keybinds search no longer flashes the shortcut cards.**
+  The search rebuilds its cards on every keystroke, and the grid placed them
+  a frame or two late, so each key showed every card stacked at the top left
+  first. Cards now take their places in the frame that shows them, on every
+  page laid out in balanced columns (`ryoku/ui/CardColumns.qml`).
 - **The per-display tiling chips show the layout you picked.** On a second
   display, a chip kept its old value after a click, because the compositor
   sends no event for a layout change. The chip now shows the layout that was
