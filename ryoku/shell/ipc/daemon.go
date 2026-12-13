@@ -1095,6 +1095,9 @@ func (d *daemon) supervise(name string) {
 
 		start := time.Now()
 		_ = cmd.Wait()
+		if name == "shell" && d.updatePrompt != nil {
+			d.updatePrompt.shellExited()
+		}
 		close(exited)
 		reapProcessGroup(cmd.Process.Pid)
 		if desktop != nil {

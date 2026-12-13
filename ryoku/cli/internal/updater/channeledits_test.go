@@ -239,3 +239,18 @@ func TestSyncChannelRechecksAfterSavingStash(t *testing.T) {
 		t.Errorf("stash captured a later edit: %q", body)
 	}
 }
+
+func TestSyncChannelNamesOldPathAfterRename(t *testing.T) {
+	work := checkoutForUpdate(t, map[string]string{"old": "base"}, map[string]string{"old": "", "new": "base"})
+	writeFile(t, filepath.Join(work, "old"), "local")
+	_, named := acceptConsentRecording(t)
+	if err := syncChannel(work, "main", "origin/main"); err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Equal(*named, []string{"old"}) || mustGit(t, work, "show", "stash@{0}:old") != "local" {
+		t.Fatalf("rename hid the overlap or lost the edit: %q", *named)
+	}
+	if data, err := os.ReadFile(filepath.Join(work, "new")); err != nil || string(data) != "base" {
+		t.Fatalf("missing upstream file: %q, %v", data, err)
+	}
+}

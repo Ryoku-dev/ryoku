@@ -242,3 +242,20 @@ func TestPromptHoldsSlotUntilHidden(t *testing.T) {
 		t.Fatal("released the prompt before its card was hidden")
 	}
 }
+
+func TestPromptShellExitDeclinesPendingQuestion(t *testing.T) {
+	h := newPromptHarness(t, "ok")
+	done := startConfirm(h.s, `{"title":"review edits"}`)
+	h.waitPush(t)
+	h.s.shellExited()
+	select {
+	case got := <-done:
+		if got.err != nil || got.v.(map[string]any)["choice"] != "negative" {
+			t.Fatalf("lost shell must decline the question: %+v", got)
+		}
+	case <-time.After(3 * time.Second):
+		t.Fatal("waiting for a card that disappeared with the shell")
+	}
+	h.waitPush(t)
+	h.s.shellExited()
+}

@@ -9,18 +9,8 @@ import (
 	"time"
 )
 
-// prompt.go is the one-shot confirmation card a CLI verb can put on the
-// desktop. `ryoku update` is the first caller: before it stashes a checkout's
-// tracked edits it asks the person, and a terminal question would be invisible
-// when the run came from the Hub or a keybind. The daemon owns the wait and the
-// answer; QML only draws the card (`updatePrompt`) and sends the choice back
-// (`prompt.answer`), so the decision survives a shell process restarting under
-// it the same way the keyring prompter does.
-//
-// One prompt at a time: a second caller is refused rather than stacking two
-// cards nobody can tell apart. A timeout answers negative, which for the
-// updater means "leave the checkout alone", so a run nobody watched never
-// mutates the worktree.
+// The daemon owns one pending decision. Losing the desktop or reaching
+// the deadline must never grant permission to change the checkout.
 
 const (
 	promptMinTimeout     = 5 * time.Second
@@ -166,6 +156,15 @@ func (s *updatePromptState) deliver(id, choice string) {
 	select {
 	case w.answer <- choice:
 	default:
+	}
+}
+
+func (s *updatePromptState) shellExited() {
+	s.mu.Lock()
+	w := s.active
+	s.mu.Unlock()
+	if w != nil {
+		s.deliver(w.id, "negative")
 	}
 }
 
