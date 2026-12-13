@@ -29,12 +29,16 @@ Column {
         workspace: I18n.tr("Switch workspace"), special: I18n.tr("Special workspace"),
         move: I18n.tr("Move window"), resize: I18n.tr("Resize window"), close: I18n.tr("Close window"),
         float: I18n.tr("Float window"), fullscreen: I18n.tr("Fullscreen window"),
-        cursor_zoom: I18n.tr("Cursor zoom"), scroll_move: I18n.tr("Scroll-drag window")
+        cursor_zoom: I18n.tr("Cursor zoom"), scroll_move: I18n.tr("Scroll-drag window"),
+        volume: I18n.tr("Volume")
     })
     readonly property var modeLabels: ({
         toggle: I18n.tr("Toggle"), float: I18n.tr("Float"), tile: I18n.tr("Tile"),
         fullscreen: I18n.tr("Fullscreen"), maximize: I18n.tr("Maximize"),
-        live: I18n.tr("Follow fingers"), mult: I18n.tr("Multiply")
+        live: I18n.tr("Follow fingers"), mult: I18n.tr("Multiply"),
+        up: I18n.tr("Volume up"), down: I18n.tr("Volume down"), both: I18n.tr("Volume up and down"),
+        speakers: I18n.tr("Mute speakers"), microphone: I18n.tr("Mute microphone"),
+        "speakers+microphone": I18n.tr("Mute speakers and microphone")
     })
 
     function problemText(code) {
@@ -42,6 +46,7 @@ Column {
         case "zoom-level": return I18n.tr("Set a zoom level above 0. A level below 1 zooms out.");
         case "toggle-zoom": return I18n.tr("Toggle needs a zoom level above 1.");
         case "mult-pinch": return I18n.tr("Multiplying a pinch by more than 1 only zooms in. Choose Follow fingers.");
+        case "volume-direction": return I18n.tr("Choose Up and down or Pinch to adjust volume in both directions.");
         case "incomplete": return I18n.tr("Pick a direction and an action.");
         case "taken": return I18n.tr("A gesture above already uses this finger count and direction.");
         }
@@ -147,6 +152,10 @@ Column {
 
             Component.onCompleted: {
                 ed.draft = Object.assign(Gestures.blank(), ed.item || {});
+                if (ed.draft.action === "mute")
+                    ed.edit({ action: "volume", mode: "speakers" });
+                if (ed.draft.action === "volume" && !ed.draft.mode)
+                    ed.edit({ mode: "both" });
                 nameField.text = String(ed.draft.workspaceName || "");
                 zoomField.text = String(ed.draft.zoomLevel || "");
             }
@@ -206,7 +215,21 @@ Column {
             }
             SettingRow {
                 width: parent.width
-                visible: ed.modes.length > 0
+                visible: ed.draft.action === "volume"
+                plane: Lithic.field
+                title: I18n.tr("Volume control")
+                Picker {
+                    width: Math.min(Math.max(implicitWidth, 220), LithicTokens.size.settingsControlMax)
+                    options: ed.modes.map(m => root.modeLabels[m])
+                    currentIndex: ed.modes.indexOf(ed.draft.mode)
+                    overlayParent: root.overlayParent
+                    Accessible.name: I18n.tr("Volume control")
+                    onActivated: index => ed.edit({ mode: ed.modes[index] })
+                }
+            }
+            SettingRow {
+                width: parent.width
+                visible: ed.modes.length > 0 && ed.draft.action !== "volume"
                 plane: Lithic.field
                 title: I18n.tr("Mode")
                 Segmented {
