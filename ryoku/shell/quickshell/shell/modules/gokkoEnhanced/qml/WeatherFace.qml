@@ -35,12 +35,27 @@ Item {
         elide:Text.ElideRight
     }
     Column {
-        anchors.fill:parent;anchors.margins:root.pad
-        visible:!root.valid
-        spacing:4
-        Item {width:1;height:Math.max(0,parent.height*.16)}
-        Symbol {width:parent.width;height:parent.height*.25;text:"cloud_off";font.pixelSize:Math.max(12,height*.8);color:"#a4a4a7"}
-        FaceText {width:parent.width;height:parent.height*.28;text:"Weather unavailable";font.pixelSize:Math.min(18,height*.75)}
+        anchors.centerIn: parent
+        visible: !root.valid
+        width: Math.max(1, parent.width - root.pad * 2)
+        spacing: 4
+        Accessible.role: Accessible.StaticText
+        Accessible.name: "Weather unavailable"
+        Symbol {
+            width: parent.width
+            height: Math.min(parent.width * .56, root.height * (message.visible ? .26 : .52))
+            text: "cloud_off"
+            font.pixelSize: Math.max(10, height * .86)
+            color: Qt.alpha(root.ink, .75)
+        }
+        FaceText {
+            id: message
+            visible: parent.width >= 95 && root.height >= 40
+            width: parent.width
+            height: Math.min(23, root.height * .28)
+            text: "Weather unavailable"
+            font.pixelSize: Math.min(18, height * .75)
+        }
     }
     Item {
         anchors.fill:parent

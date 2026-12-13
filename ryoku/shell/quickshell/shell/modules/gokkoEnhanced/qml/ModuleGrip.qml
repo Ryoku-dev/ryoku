@@ -1,6 +1,7 @@
 import QtQuick
+import shell.services
 
-Rectangle {
+GlassPanel {
     id: root
     property bool show: false
     readonly property bool dragging: drag.active
@@ -9,16 +10,24 @@ Rectangle {
     width: 22
     height: 19
     radius: 8
-    color: "#dd25262c"
-    border.color: "#55ffffff"
-    border.width: 1
+    scale: dragging ? 1.12 : hover.hovered ? 1.06 : 1
+    Behavior on scale { NumberAnimation { duration: Preferences.ms(110) } }
     visible: show || drag.active
     enabled: show || drag.active
     z: 30
-    LabelText {
+    Grid {
         anchors.centerIn: parent
-        text: "⠿"
-        font.pixelSize: 15
+        columns: 3
+        spacing: 2
+        Repeater {
+            model: 6
+            Rectangle {
+                width: 2.5
+                height: width
+                radius: width / 2
+                color: Theme.dark ? "white" : "#26262b"
+            }
+        }
     }
     HoverHandler { id: hover; cursorShape: Qt.SizeAllCursor }
     DragHandler {

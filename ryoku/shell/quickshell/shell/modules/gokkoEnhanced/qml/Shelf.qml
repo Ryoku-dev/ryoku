@@ -45,8 +45,12 @@ Item {
     readonly property var widgetModules: modules.filter(k => k !== "Apps" && k !== "Launcher" && k !== "Launchpad")
     function unitsFor(kind) {
         if(kind==="Apps")return Math.max(1,apps.length);
-        const item=instance(kind)
-        return item ? C.descriptor(item.key).span + (item.size-1)*0.5 : 1
+        const item = instance(kind)
+        if (!item) return 1
+        const design = C.descriptor(item.key)
+        if (!horizontal && (design.group === "Music" || design.group === "Weather" && design.style < 6))
+            return 1
+        return design.span + (item.size - 1) * 0.5
     }
     function offset(kind) {
         let n = 0;
@@ -84,7 +88,8 @@ Item {
     SystemClock { id: dockClock; precision: SystemClock.Minutes }
     readonly property int depth: unit + 10
     readonly property int span: Math.min(unit * totalUnits + 16, (horizontal ? win.width : win.height) - 12)
-    readonly property int thickness: depth + Math.ceil(unit * 0.64) + 12 + inset
+    readonly property int editMargin: stageEditing ? 30 : 0
+    readonly property int thickness: depth + Math.max(editMargin, Math.ceil(unit * 0.64) + 12) + inset
     readonly property real along: 6 + ((horizontal ? win.width : win.height) - span - 12) * root.pref("align") / 2
     property real across: shown ? far ? thickness - depth - inset : inset : far ? thickness - 3 : 3 - depth
     Behavior on across {
@@ -128,9 +133,9 @@ Item {
         }
         Item {
             id: rail
-            readonly property real reach: root.far ? root.thickness - root.across : root.across + root.depth
-            x: root.horizontal ? root.along : root.far ? root.across : 0
-            y: root.horizontal ? root.far ? root.across : 0 : root.along
+            readonly property real reach: root.editMargin + (root.far ? root.thickness - root.across : root.across + root.depth)
+            x: root.horizontal ? root.along : root.far ? root.across - root.editMargin : 0
+            y: root.horizontal ? root.far ? root.across - root.editMargin : 0 : root.along
             width: root.horizontal ? root.span : reach
             height: root.horizontal ? reach : root.span
             HoverHandler {
@@ -194,9 +199,18 @@ Item {
             Repeater {
                 model: root.modules.filter(k => k !== "Launchpad")
                 delegate: ModuleGrip {
+                    id: grip
                     required property string modelData
-                    x: root.horizontal ? 8 + root.offset(modelData) + root.unitsFor(modelData) * root.unit / 2 - width / 2 : 0
-                    y: root.horizontal ? 0 : 8 + root.offset(modelData) + root.unitsFor(modelData) * root.unit / 2 - height / 2
+                    readonly property real centre: 8 + root.offset(modelData) + root.unitsFor(modelData) * root.unit / 2
+                    readonly property real lift: root.far ? -root.editMargin / 2 : root.depth + root.editMargin / 2
+                    readonly property real dx: dragging && root.horizontal ? translation.x : 0
+                    readonly property real dy: dragging && !root.horizontal ? translation.y : 0
+                    x: (root.horizontal ? centre : lift) - width / 2
+                    y: (root.horizontal ? lift : centre) - height / 2
+                    transform: Translate { x: grip.dx; y: grip.dy }
+                    origin: Qt.point(baseGlass.origin.x + x + dx, baseGlass.origin.y + y + dy)
+                    screenSize: baseGlass.screenSize
+                    output: root.output
                     show: root.stageEditing
                     onDropped: delta => root.moveModule(modelData, delta)
                 }
