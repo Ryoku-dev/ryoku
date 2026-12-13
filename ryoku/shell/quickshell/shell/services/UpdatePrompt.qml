@@ -31,6 +31,10 @@ Singleton {
         }
         if (!o || typeof o.id !== "string" || !o.id || o.id === root.dismissedId)
             return;
+        // IDs increase until the daemon disconnects. A delayed direct push
+        // must not replace a newer question or revive an older one.
+        if (Number(o.id) < Number(root.promptId || root.dismissedId))
+            return;
         root.revision++;
         root.promptId = o.id;
         root.mon = o.mon || "";

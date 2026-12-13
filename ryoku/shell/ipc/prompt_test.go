@@ -196,6 +196,22 @@ func TestPromptWithoutAShellFallsBack(t *testing.T) {
 	}
 }
 
+func TestPromptTimedOutPushIsHiddenBeforeFallback(t *testing.T) {
+	h := newPromptHarness(t, "err qs ipc shell/updatePrompt: timeout")
+	if _, err := h.s.confirm(json.RawMessage(`{"title":"delayed"}`)); err == nil {
+		t.Fatal("an unconfirmed push must fall back")
+	}
+	h.waitPush(t)
+	select {
+	case call := <-h.push:
+		if call != "hideUpdatePrompt" {
+			t.Fatalf("unexpected follow-up: %q", call)
+		}
+	default:
+		t.Fatal("the timed-out command could still draw a stale card")
+	}
+}
+
 func TestPromptTimeoutClamps(t *testing.T) {
 	cases := []struct {
 		ms   int
@@ -384,6 +400,31 @@ func TestPromptReplayCannotOvertakeAnAnswerOrHide(t *testing.T) {
 	h.s.replay()
 	if len(h.push) != 0 {
 		t.Fatal("pushed again after the terminal hide")
+	}
+}
+
+func TestPromptRedrawInFlightIsNotDeclined(t *testing.T) {
+	h := newPromptHarness(t, "ok")
+	h.s.redrawGrace = 40 * time.Millisecond
+	ready, finish := holdReplay()
+	done := startConfirm(h.s, `{"title":"review edits"}`)
+	card := payloadOf(t, h.waitPush(t), "updatePrompt")
+	h.s.shellExited()
+	replayed := make(chan struct{})
+	go func() { h.s.replay(); close(replayed) }()
+	select {
+	case <-ready:
+	case <-time.After(2 * time.Second):
+		finish()
+		t.Fatal("redraw did not start")
+	}
+	// Hold the shell call across the deadline, then let it succeed.
+	time.Sleep(3 * h.s.redrawGrace)
+	finish()
+	<-replayed
+	h.s.deliver(card["id"].(string), "positive")
+	if got := <-done; got.err != nil || got.v.(map[string]any)["choice"] != "positive" {
+		t.Fatalf("grace declined an in-flight redraw: %+v", got)
 	}
 }
 

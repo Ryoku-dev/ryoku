@@ -111,15 +111,20 @@ func (s *updatePromptState) confirm(raw json.RawMessage) (any, error) {
 	// A newly connected shell may have pulled the card during the first push.
 	failed := strings.HasPrefix(response, "err") && !w.shown
 	if failed {
-		s.active = nil
+		w.done = true
 	} else if w.epoch == 0 {
 		w.shown = true
 	}
 	s.mu.Unlock()
-	w.display.Unlock()
 	if failed {
+		// A timed-out push can still be queued. Retire it before a new
+		// caller can take the slot or the updater falls back to a terminal.
+		shellIpc("hideUpdatePrompt")
+		s.release(w)
+		w.display.Unlock()
 		return nil, errors.New("no desktop is showing prompts")
 	}
+	w.display.Unlock()
 
 	choice := "negative"
 	select {
@@ -257,6 +262,9 @@ func (s *updatePromptState) shellExited() {
 	epoch := w.epoch
 	s.mu.Unlock()
 	time.AfterFunc(s.redrawGrace, func() {
+		// Let a redraw already in flight report whether the card was shown.
+		w.display.Lock()
+		defer w.display.Unlock()
 		s.mu.Lock()
 		defer s.mu.Unlock()
 		if s.active == w && w.epoch == epoch && !w.shown {
