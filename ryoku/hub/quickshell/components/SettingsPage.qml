@@ -877,11 +877,64 @@ Item {
         contentHeight: body.y + body.height + Lithic.style.size.settingsInsetVertical
         boundsBehavior: Flickable.StopAtBounds
         clip: true
+        // Wheel is handled below: Qt's default Flickable wheel is too small on
+        // this desktop and can lose notches while a landing hold is active.
+        // Keep scrollAnim only for outline/search landings.
+        property bool wheelActive: false
+        // Trackpad pixel deltas are small without Flickable inertia; Settings
+        // pages are tall, so amplify continuous motion. A mouse notch moves
+        // three list notches for the same reason.
+        readonly property real wheelPixelGain: 5
+        readonly property real wheelNotchSteps: 3
+        function clearWheelHolds() {
+            page.landingAnchor = null;
+            page.indexHeld = false;
+            page.pointerQuiet = false;
+            page.heldY = -1;
+        }
+        function applyWheelDelta(pixels) {
+            if (pixels === 0)
+                return;
+            // Clear pending landing/focus before stop() so onStopped does not
+            // focus the outline target and keepInView the page back to it.
+            scrollAnim.focusSection = "";
+            scrollAnim.landing = "";
+            scrollAnim.stop();
+            flick.clearWheelHolds();
+            var maximum = Math.max(0, flick.contentHeight - flick.height);
+            flick.wheelActive = true;
+            wheelSettle.restart();
+            flick.contentY = Math.max(0, Math.min(maximum, flick.contentY + pixels));
+        }
+        Timer {
+            id: wheelSettle
+            interval: 80
+            onTriggered: {
+                flick.wheelActive = false;
+                page.followReading();
+            }
+        }
+        WheelHandler {
+            // Replace the Flickable's built-in wheel so every notch lands.
+            acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
+            onWheel: function(event) {
+                if (event.pixelDelta.y !== 0) {
+                    flick.applyWheelDelta(-event.pixelDelta.y * flick.wheelPixelGain);
+                } else if (event.angleDelta.y !== 0) {
+                    var notches = event.angleDelta.y / 120;
+                    flick.applyWheelDelta(-notches * Lithic.style.size.rowListWheelNotch * flick.wheelNotchSteps);
+                }
+                event.accepted = true;
+            }
+        }
         onContentYChanged: {
             if (page.landingAnchor && !scrollAnim.running && !flick.moving
                     && page.heldY >= 0 && Math.abs(flick.contentY - page.heldY) > 1)
                 page.landingAnchor = null;
-            page.followReading();
+            // followReading maps every section; skip it during high-rate wheel
+            // bursts and settle once motion pauses (wheelSettle).
+            if (!flick.wheelActive)
+                page.followReading();
         }
         onMovementStarted: {
             page.landingAnchor = null;
