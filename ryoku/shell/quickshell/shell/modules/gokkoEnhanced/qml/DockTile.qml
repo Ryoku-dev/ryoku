@@ -150,6 +150,10 @@ ClippingRectangle {
                             owner: tile.owner
                             layout: tile.layout
                             presentation: "dock"
+                            glass: true
+                            color: "transparent"
+                            border.width: 0
+                            sheen: false
                         }
                     }
                     Image {

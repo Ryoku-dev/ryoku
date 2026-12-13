@@ -48,9 +48,9 @@ Item {
         }
         Loader {
             anchors.fill: parent
-            active: !!root.plane && root.desk.glassReady && !!root.modelData.children
+            active: !!root.plane && (!!root.modelData.children || root.desk.optical)
             sourceComponent: GlassPanel {
-                radius: width * .23
+                radius: root.categoryCard ? 21 : width * .23
                 movement: (root.plane?.shift ?? 0) + (root.parent?.x ?? 0) + (root.parent?.y ?? 0) + drag.activeTranslation.x + drag.activeTranslation.y
             }
         }
@@ -65,8 +65,8 @@ Item {
             anchors.fill: parent
             visible: !!root.modelData.children
             cut: root.categoryCard ? 21 : width / 4
-            color: root.desk.glassReady ? "transparent" : "#a0232b32"
-            border.width: root.desk.glassReady?0:1
+            color: "transparent"
+            border.width: 0
             sheen:false
             Grid {
                 anchors.centerIn: parent
@@ -89,7 +89,7 @@ Item {
         Rectangle {
             anchors.fill: parent
             radius: width * 0.23
-            visible: glyph.status !== Image.Ready || !!root.desk.appearance("iconPlate")
+            visible: glyph.status !== Image.Ready || (!root.desk.optical && !!root.desk.appearance("iconPlate"))
             color: "#38ffffff"
             border.width: 0
         }

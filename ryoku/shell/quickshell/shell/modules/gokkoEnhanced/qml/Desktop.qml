@@ -224,7 +224,6 @@ Item {
         query: root.files ? root.query.slice(1) : ""
     }
     readonly property bool optical: !!appearance("glass") && Preferences.quality === 2 && GraphicsInfo.api !== GraphicsInfo.Software
-    readonly property bool glassReady: !Perf.blurDisabled && GraphicsInfo.api !== GraphicsInfo.Software
     property alias background: back
     property alias overlayBackground: sceneLayer
     readonly property real revealScale: body.scale

@@ -393,7 +393,7 @@ GlassPanel {
                             anchors.fill: parent
                             anchors.margins: 6
                             Repeater {
-                                model: [["glass", "Liquid Glass"], ["iconPlate", "Icon backgrounds"]]
+                                model: [["glass", "Glass icons"], ["iconPlate", "Icon backgrounds"]]
                                 delegate: Switch {
                                     required property var modelData
                                     width: parent.width
@@ -435,7 +435,7 @@ GlassPanel {
                     }
                     LabelText {
                         visible: Preferences.quality !== 2 || GraphicsInfo.api === GraphicsInfo.Software
-                        text: "Glass needs Optics and shader support"
+                        text: "Glass icons need Optics and shader support"
                         font.pixelSize: 11
                     }
                     Repeater {
