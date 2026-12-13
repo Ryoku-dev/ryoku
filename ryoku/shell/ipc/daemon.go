@@ -181,6 +181,7 @@ type daemon struct {
 	audioLevels     *audioState            // default-device volume readout (PipeWire via pactl)
 	keypress        *keypressManager       // evdev key stream while the overlay is enabled
 	mousemap        *mouseMapManager       // per-mouse evdev grab + uinput clone remapper
+	weather         *wxState
 	sun             *sunState              // latest weather sunrise/sunset window
 	sleepMu         sync.RWMutex
 	sleep           *sleepCycle // coordinated login1 suspend transaction; guarded by sleepMu
@@ -478,12 +479,12 @@ func (d *daemon) bootstrap() {
 	d.startPowerProfiles()
 	d.startBattery()
 	d.startNetwork()
-	d.startBluez()
 	d.startDictation()
 	d.startNightlight()
 	go d.watchSunMode()
 	d.startOsd()
 	d.startAudio()
+	d.startBluez()
 	d.startProcesses()
 	d.prompter = startKeyringPrompter()
 	if d.prompter != nil {

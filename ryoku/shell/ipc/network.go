@@ -41,6 +41,7 @@ const (
 	nmActiveIface   = "org.freedesktop.NetworkManager.Connection.Active"
 	nmSettConnIface = "org.freedesktop.NetworkManager.Settings.Connection"
 	nmIp4Iface      = "org.freedesktop.NetworkManager.IP4Config"
+	nmIp6Iface      = "org.freedesktop.NetworkManager.IP6Config"
 	nmPropsIface    = "org.freedesktop.DBus.Properties"
 )
 
@@ -66,13 +67,20 @@ type networkState struct {
 
 	cacheMu sync.Mutex
 	cache   *networkSnapshot
+	// identity is the physical link last published. onIdentityChange fires when
+	// it changes so the automatic weather place can be re-detected; a tunnel
+	// coming up or down leaves it alone.
+	identity         string
+	identitySeen     bool
+	onIdentityChange func()
 
 	ip ipEdits // IPv4 changes waiting for confirmation (network_ip.go)
 }
 
 type networkSnapshot struct {
-	frame map[string]any
-	aps   map[dbus.ObjectPath]map[string]any
+	identity string
+	frame    map[string]any
+	aps      map[dbus.ObjectPath]map[string]any
 }
 
 type networkConnection struct {
@@ -132,7 +140,7 @@ func (d *daemon) startNetwork() {
 		log.Printf("ryoku-shell: network disabled: %v", err)
 		return
 	}
-	n := &networkState{conn: conn, topic: d.registerTopic("network")}
+	n := &networkState{conn: conn, topic: d.registerTopic("network"), onIdentityChange: d.weatherNetworkChanged}
 
 	// One namespace match covers the whole NetworkManager object tree: device
 	// state, access-point add/remove, active-connection and settings changes
@@ -379,13 +387,26 @@ func (n *networkState) publish() {
 	}
 	n.cacheMu.Lock()
 	snapshot := n.snapshotState()
+	identity := snapshot.identity
+	prev := n.identity
+	seen := n.identitySeen
+	n.identity = identity
+	n.identitySeen = true
 	frame, err := json.Marshal(snapshot.frame)
 	if err == nil {
 		n.cache = snapshot
 	}
 	n.cacheMu.Unlock()
-	if err == nil {
-		n.topic.publish(frame)
+	if err != nil {
+		return
+	}
+	n.topic.publish(frame)
+	// The first publish only records the baseline, so a daemon that starts with
+	// the network already up does not fire a redundant re-detect on top of the
+	// weather poller's own first fetch. A later empty-to-key transition (login
+	// before Wi-Fi, or a reconnect) does fire.
+	if seen && identity != "" && identity != prev && n.onIdentityChange != nil {
+		n.onIdentityChange()
 	}
 }
 
@@ -437,7 +458,20 @@ func (n *networkState) snapshotState() *networkSnapshot {
 
 	connection := n.primaryConnection()
 
+	// The primary route can be a VPN. Identify the physical link from the
+	// same active devices that supply the wired and Wi-Fi indicators.
+	var identity string
+	if connection.Connectivity == "full" {
+		if wiredDev != "" && wired["connectivity"] == "Connected" {
+			dev := n.obj(wiredDev)
+			identity = physicalIdentityKey("ethernet", n.stringProp(dev, nmDeviceIface+".Interface"), n.gateway(dev))
+		} else if wifiDev != "" && wifi["connectivity"] == "Connected" {
+			ssid, _ := wifi["ssid"].(string)
+			identity = physicalIdentityKey("wifi", ssid, n.gateway(n.obj(wifiDev)))
+		}
+	}
 	return &networkSnapshot{
+		identity: identity,
 		frame: map[string]any{
 			"wifi":             wifi,
 			"wired":            wired,
@@ -556,6 +590,33 @@ func (n *networkState) primaryConnection() networkConnection {
 		})
 	}
 	return summarizePrimaryConnection(connectivity, devices)
+}
+
+// gateway reads the default gateway from the device's IPv4 or IPv6 config.
+func (n *networkState) gateway(device dbus.BusObject) string {
+	for _, iface := range []string{nmIp4Iface, nmIp6Iface} {
+		prop := nmDeviceIface + ".Ip4Config"
+		if iface == nmIp6Iface {
+			prop = nmDeviceIface + ".Ip6Config"
+		}
+		config := n.pathProp(device, prop)
+		if config == "" || config == "/" {
+			continue
+		}
+		if gw := n.stringProp(n.obj(config), iface+".Gateway"); gw != "" {
+			return gw
+		}
+	}
+	return ""
+}
+
+// physicalIdentityKey is the comparable form of a physical link. An empty kind,
+// or a link with neither a name nor a gateway, cannot identify a network.
+func physicalIdentityKey(kind, link, gateway string) string {
+	if kind == "" || (link == "" && gateway == "") {
+		return ""
+	}
+	return kind + "|" + link + "|" + gateway
 }
 
 // apPaths lists the access points the wifi device currently sees, in service

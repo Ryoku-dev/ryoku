@@ -50,6 +50,7 @@ const (
 
 	wxPollInterval    = 15 * time.Minute
 	wxRecoverInterval = 30 * time.Second
+	wxPlaceGraceKM    = 25.0
 	wxMaxRetries      = 3
 	wxRetryBase       = 5 * time.Second
 	wxRateWait        = 60 * time.Second
@@ -545,10 +546,11 @@ type wxState struct {
 	sun        *sunState // the day window published to the sun-following features
 	sunChanged func()
 
-	mu     sync.Mutex
-	cfg    wxConfig
-	loc    *wxLocation // last resolved place, reused while the query is unchanged
-	active bool        // the topic has subscribers
+	mu       sync.Mutex
+	cfg      wxConfig
+	loc      *wxLocation // last resolved place, reused while the query is unchanged
+	active   bool        // the topic has subscribers
+	relocate bool        // recheck the automatic location on the next fetch
 
 	wake    chan struct{}
 	demand  chan struct{}   // the subscriber count crossed zero
@@ -603,6 +605,7 @@ func newWxState(topic *stateTopic, sun *sunState, quit chan struct{}) *wxState {
 func (d *daemon) startWeather() {
 	s := newWxState(d.registerTopic("weather"), d.sun, d.quit)
 	s.sunChanged = d.kickSunMode
+	d.weather = s
 	s.publishFrame(wxFrame{Status: "loading", Hourly: []wxHour{}, Daily: []wxDay{}})
 	s.topic.onDemand(s.setActive)
 
@@ -635,7 +638,7 @@ func (d *daemon) startWeather() {
 	})
 
 	d.registerCall("weather.retry", func(json.RawMessage) (any, error) {
-		s.signalWake()
+		s.requestRelocate()
 		return map[string]any{"ok": true}, nil
 	})
 
@@ -660,6 +663,7 @@ func (s *wxState) configure(next wxConfig) {
 	locChanged := next.query != s.cfg.query || next.lat != s.cfg.lat || next.lon != s.cfg.lon
 	s.cfg = next
 	if locChanged {
+		s.relocate = false
 		s.loc = nil
 	}
 	s.mu.Unlock()
@@ -673,6 +677,36 @@ func (s *wxState) signalWake() {
 	case s.wake <- struct{}{}:
 	default:
 	}
+}
+
+// A manual refresh always wakes the poller. Travel only invalidates an
+// automatic place and never wakes an unused weather service.
+func (s *wxState) requestRelocate() {
+	s.recheckPlace(true)
+}
+
+func (s *wxState) recheckPlace(manual bool) {
+	s.mu.Lock()
+	auto := s.cfg.query == "" && s.cfg.lat == 0 && s.cfg.lon == 0
+	if auto {
+		s.relocate = true
+	}
+	wake := manual || (auto && (s.active || s.loc != nil && s.sun != nil && s.sun.windowObserved()))
+	s.mu.Unlock()
+	if wake {
+		s.signalWake()
+	}
+}
+
+func (d *daemon) weatherNetworkChanged() {
+	if d.weather != nil {
+		d.weather.recheckPlace(false)
+	}
+}
+
+func (d *daemon) resumeRefresh() {
+	d.kickSunMode()
+	d.weatherNetworkChanged()
 }
 
 // a missed fetch (network not up yet at login) retries every wxRecoverInterval while demand lasts
@@ -742,18 +776,42 @@ func (s *wxState) fetchOnce() bool {
 	s.mu.Lock()
 	cfg := s.cfg
 	loc := s.loc
+	relocate := s.relocate
+	s.relocate = false
 	s.mu.Unlock()
 
 	unit := resolveUnit(cfg.unit)
 
-	if loc == nil {
+	if loc == nil || relocate {
+		prev := loc
 		resolved, kind, err := s.resolveLocation(cfg)
-		if err != nil {
+
+		s.mu.Lock()
+		if s.cfg.query != cfg.query || s.cfg.lat != cfg.lat || s.cfg.lon != cfg.lon {
+			// A configure landed while the lookup ran. Its wake resolves the
+			// new city or coordinates; writing this place back would make the
+			// next fetch skip that resolve.
+			s.mu.Unlock()
+			return false
+		}
+		if err != nil && prev == nil {
+			s.mu.Unlock()
 			s.publishError(kind)
 			return false
 		}
-		loc = resolved
-		s.mu.Lock()
+		switch {
+		case err != nil:
+			// A re-check that cannot reach the provider keeps the place it
+			// already has and stays pending, so the next poll tries the lookup
+			// again. A network change often lands before DNS and TLS are
+			// usable.
+			loc = prev
+			s.relocate = true
+		case prev != nil && samePlace(prev, resolved):
+			loc = prev
+		default:
+			loc = resolved
+		}
 		s.loc = loc
 		s.mu.Unlock()
 	}
@@ -807,6 +865,31 @@ func (s *wxState) resolveLocation(cfg wxConfig) (*wxLocation, string, error) {
 		return &wxLocation{lat: cfg.lat, lon: cfg.lon}, "", nil
 	}
 	return s.ipLocate()
+}
+
+// samePlace reports whether a re-check found the place the frame already uses.
+// A different city or country is a move. The same label still has to fall
+// within the grace radius, so a same-named town in another region is adopted
+// while provider jitter is not.
+func samePlace(a, b *wxLocation) bool {
+	if a == nil || b == nil {
+		return false
+	}
+	if a.city != "" && b.city != "" && (a.city != b.city || a.country != b.country) {
+		return false
+	}
+	return wxDistanceKM(a.lat, a.lon, b.lat, b.lon) <= wxPlaceGraceKM
+}
+
+// wxDistanceKM is the great-circle distance between two points in kilometres.
+func wxDistanceKM(lat1, lon1, lat2, lon2 float64) float64 {
+	const earthKM = 6371.0
+	rad := math.Pi / 180
+	dLat := (lat2 - lat1) * rad
+	dLon := (lon2 - lon1) * rad
+	a := math.Sin(dLat/2)*math.Sin(dLat/2) +
+		math.Cos(lat1*rad)*math.Cos(lat2*rad)*math.Sin(dLon/2)*math.Sin(dLon/2)
+	return 2 * earthKM * math.Asin(math.Sqrt(math.Min(1, a)))
 }
 
 func (s *wxState) geocode(name string) (*wxLocation, string, error) {
