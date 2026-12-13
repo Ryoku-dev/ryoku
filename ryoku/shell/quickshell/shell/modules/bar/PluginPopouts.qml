@@ -25,6 +25,7 @@ Item {
     property real s: 1
     property bool active: true
     property real frameThickness: 16
+    property var railClearances: null
     property real radius: Theme.radiusWidget
     property real smoothing: 30
     property string pinnedId: ""
@@ -121,7 +122,10 @@ Item {
             readonly property string versionQuery: entry && entry.version
                 ? "?v=" + encodeURIComponent(entry.version) : ""
             group: root.group
-            frameThickness: root.frameThickness
+            frameThickness: root.railClearances && typeof root.railClearances[edge] === "number"
+                ? root.railClearances[edge] : root.frameThickness
+            closeDelay: centered ? 0 : 120
+            arrivalDelay: centered ? 0 : 350
             radius: root.radius
             smoothing: root.smoothing
             // "center" is not an edge: the body floats at the screen centre and

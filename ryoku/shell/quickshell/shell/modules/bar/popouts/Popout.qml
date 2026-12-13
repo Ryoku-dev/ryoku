@@ -198,20 +198,20 @@ Item {
     readonly property real bodyW: curW
     readonly property real bodyH: spanning ? height : curH
 
-    // hover trigger = the frame border itself: a thin strip of the frame next
-    // to the popout, `frameThickness` deep (same pixels the mixer/power popouts
-    // use). spans the frame next to the body but capped so it's a small,
-    // deliberate hot-spot, not a tall invisible line that opens before the
-    // pointer even hits the frame.
-    readonly property real bandSpan: Math.min(vertical ? openH : openW, 220 * s)
-    readonly property real triggerW: !hoverOpen ? 0 : (vertical ? frameThickness : bandSpan)
-    readonly property real triggerH: !hoverOpen ? 0 : (vertical ? bandSpan : frameThickness)
+    // Configured dimensions run along the edge and inwards, even on a
+    // vertical rail. Keep both ends of an oversized band on this output.
+    readonly property real bandSpan: Math.min(vertical ? height : width,
+        hoverW > 0 ? hoverW : Math.min(vertical ? openH : openW, 220 * s))
+    readonly property real bandDepth: Math.min(vertical ? width : height,
+        hoverH > 0 ? hoverH : frameThickness)
+    readonly property real triggerW: !hoverOpen ? 0 : (vertical ? bandDepth : bandSpan)
+    readonly property real triggerH: !hoverOpen ? 0 : (vertical ? bandSpan : bandDepth)
     readonly property real triggerX: atLeft ? 0
-                                   : atRight ? (width - frameThickness)
-                                   : (trigAlongX + (openW - bandSpan) / 2)
+                                   : atRight ? width - bandDepth
+                                   : Math.max(0, Math.min(width - bandSpan, trigAlongX + (openW - bandSpan) / 2))
     readonly property real triggerY: atTop ? 0
-                                   : atBottom ? (height - frameThickness)
-                                   : (trigAlongY + (openH - bandSpan) / 2)
+                                   : atBottom ? height - bandDepth
+                                   : Math.max(0, Math.min(height - bandSpan, trigAlongY + (openH - bandSpan) / 2))
 
     // input-mask rect: the resting open geometry, gone the moment the close
     // starts. prog never appears here, so a melt tick cannot recommit the

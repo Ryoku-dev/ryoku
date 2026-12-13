@@ -1,6 +1,5 @@
 import QtQuick
 import Quickshell
-import Quickshell.Wayland
 import Ryoku.Blobs
 import "modules/bar" as Bar
 
@@ -8,15 +7,13 @@ import "modules/bar" as Bar
 // plugin placed at edge "center". The popout must come out centred with no hover
 // band, the manager must carry its body rect in `pluginMask` (a centred body has
 // no edge anchor to ride, so without it the modal clicks through), and a
-// built-in centre surface (quick settings, Super+Escape) must take the screen
+// built-in menu (notification history) must take the screen
 // from it rather than overlap it: that single-open handover is why a centred
 // placement needs no "reserved" ban in the Hub editor.
 ShellRoot {
-    PanelWindow {
-        anchors { top: true; bottom: true; left: true; right: true }
-        color: "transparent"
-        exclusionMode: ExclusionMode.Ignore
-        WlrLayershell.layer: WlrLayer.Overlay
+    Item {
+        width: 1200
+        height: 720
 
         BlobGroup { id: probeGroup }
 
@@ -33,7 +30,7 @@ ShellRoot {
             monitorName: "probe"
             scale: 1
             group: probeGroup
-            railClearances: ({ top: 0, bottom: 0, left: 0, right: 0 })
+            railClearances: ({ top: 52, bottom: 0, left: 0, right: 3 })
             Component.onCompleted: manager.openPlugin("fixture")
         }
 
@@ -56,12 +53,22 @@ ShellRoot {
                 if (manager.activeIdAt("top") !== "plugin:fixture")
                     throw new Error("CENTER-POPOUT-HOST-FAIL plugin surface not open: " + manager.activeIdAt("top"));
 
-                manager.openSurface("quick-settings", undefined, "probe", undefined);
+                manager.openSurface("notifications", undefined, "probe", undefined);
                 if (manager.activeIdAt("top") === "plugin:fixture")
-                    throw new Error("CENTER-POPOUT-HOST-FAIL quick settings did not displace the centred popout");
+                    throw new Error("CENTER-POPOUT-HOST-FAIL notification history did not displace the centred popout");
                 if (manager.pluginMask.w > 0)
                     throw new Error("CENTER-POPOUT-HOST-FAIL centred mask survived the handover");
 
+                manager.openSurface("notifications", undefined, "probe", undefined);
+                if (manager.anyOpen)
+                    throw new Error("CENTER-POPOUT-HOST-FAIL second press left the menu open");
+                const rest = manager.masks.right;
+                if (rest.tw !== 16 || rest.th !== 320 || rest.tx !== manager.width - 16 || rest.bw !== 0)
+                    throw new Error("CENTER-POPOUT-HOST-FAIL unusable edge band " + JSON.stringify(rest));
+                manager.openPlugin("side");
+                const panel = manager.masks.right;
+                if (panel.bw <= 0 || panel.bh <= 0 || panel.bx + panel.bw !== manager.width - 3)
+                    throw new Error("CENTER-POPOUT-HOST-FAIL wrong rail inset " + JSON.stringify(panel));
                 console.log("CENTER-POPOUT-HOST-PASS");
                 Qt.quit();
             }

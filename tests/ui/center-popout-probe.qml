@@ -37,6 +37,8 @@ ShellRoot {
             frameThickness: 16
             edge: "right"
             align: "start"
+            hoverW: 320
+            hoverH: 12
             openW: 320
             openH: 200
             pinned: true
@@ -66,8 +68,14 @@ ShellRoot {
 
             // the edge case still docks: right edge, body inset by the frame.
             root.near(docked.maskX, root.span - docked.frameThickness - docked.openW, "docked maskX");
-            if (docked.triggerW <= 0)
-                throw new Error("CENTER-POPOUT-PROBE-FAIL docked popout lost its hover band");
+            root.near(docked.triggerW, 12, "right edge band depth");
+            root.near(docked.triggerH, 320, "right edge band span");
+            root.near(docked.triggerX, root.span - 12, "right edge band offset");
+            root.near(docked.triggerY, 0, "oversize band stays on screen");
+            docked.edge = "bottom";
+            root.near(docked.triggerW, 320, "bottom edge band span");
+            root.near(docked.triggerH, 12, "bottom edge band depth");
+            root.near(docked.triggerY, root.tall - 12, "bottom edge band offset");
 
             console.log("CENTER-POPOUT-PROBE-PASS");
             Qt.quit();

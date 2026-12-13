@@ -1,6 +1,7 @@
 pragma ComponentBehavior: Bound
 
 import QtQuick
+import Quickshell
 import "framebars/MenuState.js" as MenuState
 import Ryoku.FrameBars
 import shell.services
@@ -42,6 +43,12 @@ Item {
     // other rails, so frame menus fold to barEdge or its matching corner.
     property bool topBar: false
     property string barEdge: "top"   // the edge the folded bar sits on: top | bottom
+    // Under a non-sumi bar style the overlay window stays unmapped (0x0) until a
+    // surface shows, so a bar style's trigger is measured against the monitor;
+    // otherwise every welded open fell outside a 0x0 area and was dropped.
+    readonly property var monitorScreen: Quickshell.screens.find(sc => sc.name === root.monitorName) ?? null
+    readonly property real areaW: root.width > 0 ? root.width : (root.monitorScreen ? root.monitorScreen.width : 0)
+    readonly property real areaH: root.height > 0 ? root.height : (root.monitorScreen ? root.monitorScreen.height : 0)
     function mapAnchor(a) {
         if (!root.topBar || !a) return a;
         if (root.barEdge === "bottom") {
@@ -71,6 +78,12 @@ Item {
             if (id === "screenshot") continue;
             out.push(Object.assign({ id: id, kind: "menu" }, src[id]));
         }
+        // The rail bell's notification history. Not a frameBars.menus entry:
+        // like the other rail cards it always exists, so a config never has to
+        // carry it. 450 gives MenuNotifications its 410 width inside the
+        // column's 20 px margins.
+        out.push({ id: "notifications", kind: "menu", anchor: "left", minWidth: 450,
+            expansion: "never", widgets: ["notifications"] });
         return out;
     }
     readonly property var surfaces: {
@@ -121,7 +134,7 @@ Item {
         return false;
     }
     // Ryoku-owned credential and plugin surfaces keep outside-click dismissal
-    // and keyboard focus. Pointer-only cards and voice stay passive.
+    // and keyboard focus. Pointer-only cards stay passive.
     readonly property bool surfaceModal: {
         const mon = menuState[monitorName];
         if (!mon) return false;
@@ -131,7 +144,7 @@ Item {
     }
     // Keyboard focus the frame raises while something is open (contract 05 sec
     // 4): OnDemand for the network menu, None for every pointer-only menu.
-    // Ryoku's own modal surfaces take Exclusive; the voice toast takes none.
+    // Ryoku's own modal surfaces take Exclusive.
     readonly property string keyboardMode: {
         const mon = menuState[monitorName];
         if (!mon) return "none";
@@ -145,7 +158,7 @@ Item {
     }
 
     // The single reference menu (kind "menu") open on this monitor, or null.
-    // Ryoku-owned credential, voice, and plugin surfaces remain popouts.
+    // Ryoku-owned credential and plugin surfaces remain popouts.
     readonly property var activeMenu: {
         const mon = menuState[monitorName];
         if (!mon) return null;
@@ -334,8 +347,11 @@ Item {
             out[fm.anchor].bw = fm.maskW;
             out[fm.anchor].bh = fm.maskH;
         }
-        const plugin = pluginPopouts.first;
-        if (plugin && plugin.pinned && out[plugin.edge]) {
+        for (let j = 0; j < pluginPopouts.repeater.count; ++j) {
+            const plugin = pluginPopouts.repeater.itemAt(j);
+            if (!plugin || !plugin.active || plugin.centered || !out[plugin.edge]) continue;
+            const used = out[plugin.edge];
+            if (!plugin.heldOpen && (used.tw > 0 || used.bw > 0)) continue;
             out[plugin.edge].tx = plugin.triggerX;
             out[plugin.edge].ty = plugin.triggerY;
             out[plugin.edge].tw = plugin.triggerW;
@@ -383,14 +399,12 @@ Item {
     // its own, the way dockMask does, so the modal catches input in every bar
     // style instead of clicking straight through to the desktop.
     readonly property var pluginMask: {
-        const pop = pluginPopouts.first;
-        const live = pop && pop.centered && pop.maskW > 0 && pop.maskH > 0;
-        return ({
-            x: live ? pop.maskX : 0,
-            y: live ? pop.maskY : 0,
-            w: live ? pop.maskW : 0,
-            h: live ? pop.maskH : 0
-        });
+        for (let i = 0; i < pluginPopouts.repeater.count; ++i) {
+            const pop = pluginPopouts.repeater.itemAt(i);
+            if (pop && pop.centered && pop.maskW > 0 && pop.maskH > 0)
+                return { x: pop.maskX, y: pop.maskY, w: pop.maskW, h: pop.maskH };
+        }
+        return { x: 0, y: 0, w: 0, h: 0 };
     }
 
     function activeIdAt(anchor) {
@@ -402,7 +416,7 @@ Item {
         return rec && rec.along !== undefined ? rec.along : -1;
     }
     // The live record active at this anchor when its id matches lets a delegate
-    // read dynamic fields such as voice's `off`; static records do not carry it.
+    // read dynamic fields such as the keyring prompt id.
     function openRecordAt(anchor, id) {
         const rec = MenuState.activeAt(root.menuState, root.monitorName, anchor);
         return rec && rec.id === id ? rec : null;
@@ -420,7 +434,7 @@ Item {
     // The screen edge (top/bottom/left/right) nearest a point, so a popout welds
     // to the rail edge its trigger widget hugs.
     function edgeNearest(x, y) {
-        const d = { top: y, bottom: root.height - y, left: x, right: root.width - x };
+        const d = { top: y, bottom: root.areaH - y, left: x, right: root.areaW - x };
         let best = "top";
         for (const e in d) if (d[e] < d[best]) best = e;
         return best;
@@ -442,15 +456,15 @@ Item {
         const c = root.railClearances || ({});
         const cl = c.left || 0, cr = c.right || 0, ct = c.top || 0, cb = c.bottom || 0;
         if (ct > 0 && y <= ct) return "top";
-        if (cb > 0 && root.height - y <= cb) return "bottom";
+        if (cb > 0 && root.areaH - y <= cb) return "bottom";
         if (cl > 0 && x <= cl) return "left";
-        if (cr > 0 && root.width - x <= cr) return "right";
+        if (cr > 0 && root.areaW - x <= cr) return "right";
         return root.edgeNearest(x, y);
     }
 
     // Single-open invariant (contract 05 sec 4): before revealing a menu or
     // surface, close every other open one on this monitor, so at most one is
-    // ever shown per frame. Daemon-lifecycle toasts (voice, keyring) are exempt
+    // ever shown per frame. Keyring prompts are exempt
     // and are neither closed here nor closed by opening a menu.
     function closeOtherUsers(state, keepId) {
         const mon = state[root.monitorName];
@@ -474,8 +488,8 @@ Item {
         const rec = MenuState.recordFor(root.records, surfaceID);
         if (!rec) return;
         // Asking again for the surface that already owns this anchor closes it:
-        // a bar button and its command both read as one toggle. Keyring and
-        // voice are daemon lifecycle surfaces, not user toggles: a fresh prompt
+        // a bar button and its command both read as one toggle. The daemon owns
+        // the keyring prompt, so a fresh prompt
         // or a re-show must replace the live record, never dismiss it.
         const daemonOwned = surfaceID === "keyring";
         // Where this surface is currently open. Its live anchor may differ from
@@ -489,9 +503,9 @@ Item {
         let local;
         if (ownerRect && ownerRect.width > 0 && ownerRect.height > 0) {
             local = root.mapFromGlobal(ownerRect.x, ownerRect.y);
-            if (local.x < 0 || local.y < 0 || local.x >= root.width || local.y >= root.height) return;
+            if (local.x < 0 || local.y < 0 || local.x >= root.areaW || local.y >= root.areaH) return;
         } else {
-            local = { x: root.width / 2, y: root.height / 2 };
+            local = { x: root.areaW / 2, y: root.areaH / 2 };
             ownerRect = { width: 1, height: 1 };
         }
         // A surface opened from a rail widget grows out of THAT rail's edge, so
@@ -514,7 +528,7 @@ Item {
         }
         root.menuState = MenuState.open(base, root.monitorName,
             Object.assign({}, rec, { id: surfaceID, anchor: anchor, along: along, trigger: trigger,
-                off: voiceOff, promptId: surfaceID === "keyring" && context ? context.promptId : undefined }));
+                promptId: surfaceID === "keyring" && context ? context.promptId : undefined }));
     }
     function openMenu(id, ownerRect) {
         root.openSurface(id, ownerRect, root.monitorName);
@@ -611,6 +625,7 @@ Item {
         s: root.scale
         active: root.active
         frameThickness: root.frameThickness
+        railClearances: root.railClearances
         radius: Theme.radiusWindow
         smoothing: 0
         pinnedId: {
