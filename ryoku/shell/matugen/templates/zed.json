@@ -157,6 +157,11 @@
                     }
                 ],
                 "syntax": {
+                    "attribute": {
+                        "color": "{{colors.primary_fixed.dark.hex}}",
+                        "font_style": null,
+                        "font_weight": null
+                    },
                     "boolean": {
                         "color": "{{colors.tertiary.dark.hex}}",
                         "font_style": null,
@@ -177,8 +182,18 @@
                         "font_style": null,
                         "font_weight": null
                     },
+                    "constant.builtin": {
+                        "color": "{{colors.tertiary.dark.hex}}",
+                        "font_style": null,
+                        "font_weight": null
+                    },
                     "constructor": {
                         "color": "{{colors.secondary.dark.hex}}",
+                        "font_style": null,
+                        "font_weight": null
+                    },
+                    "embedded": {
+                        "color": "{{colors.on_surface.dark.hex}}",
                         "font_style": null,
                         "font_weight": null
                     },
@@ -192,6 +207,11 @@
                         "font_style": null,
                         "font_weight": 700
                     },
+                    "enum": {
+                        "color": "{{colors.primary_fixed.dark.hex}}",
+                        "font_style": null,
+                        "font_weight": null
+                    },
                     "function": {
                         "color": "{{colors.primary.dark.hex}}",
                         "font_style": null,
@@ -202,6 +222,21 @@
                         "font_style": null,
                         "font_weight": null
                     },
+                    "label": {
+                        "color": "{{colors.secondary_fixed.dark.hex}}",
+                        "font_style": null,
+                        "font_weight": null
+                    },
+                    "link_text": {
+                        "color": "{{colors.on_surface.dark.hex}}",
+                        "font_style": null,
+                        "font_weight": null
+                    },
+                    "link_uri": {
+                        "color": "{{colors.primary.dark.hex}}",
+                        "font_style": null,
+                        "font_weight": null
+                    },
                     "number": {
                         "color": "{{colors.tertiary_fixed.dark.hex}}",
                         "font_style": null,
@@ -209,6 +244,11 @@
                     },
                     "operator": {
                         "color": "{{colors.on_surface_variant.dark.hex}}",
+                        "font_style": null,
+                        "font_weight": null
+                    },
+                    "preproc": {
+                        "color": "{{colors.secondary.dark.hex}}",
                         "font_style": null,
                         "font_weight": null
                     },
@@ -277,7 +317,17 @@
                         "font_style": null,
                         "font_weight": null
                     },
+                    "title": {
+                        "color": "{{colors.primary.dark.hex}}",
+                        "font_style": null,
+                        "font_weight": 700
+                    },
                     "type": {
+                        "color": "{{colors.primary_fixed.dark.hex}}",
+                        "font_style": null,
+                        "font_weight": null
+                    },
+                    "type.builtin": {
                         "color": "{{colors.primary_fixed.dark.hex}}",
                         "font_style": null,
                         "font_weight": null
@@ -289,6 +339,11 @@
                     },
                     "variable.special": {
                         "color": "{{colors.primary.dark.hex}}",
+                        "font_style": null,
+                        "font_weight": null
+                    },
+                    "variant": {
+                        "color": "{{colors.secondary.dark.hex}}",
                         "font_style": null,
                         "font_weight": null
                     }
@@ -449,6 +504,11 @@
                     }
                 ],
                 "syntax": {
+                    "attribute": {
+                        "color": "{{colors.primary_fixed.light.hex}}",
+                        "font_style": null,
+                        "font_weight": null
+                    },
                     "boolean": {
                         "color": "{{colors.tertiary.light.hex}}",
                         "font_style": null,
@@ -469,8 +529,18 @@
                         "font_style": null,
                         "font_weight": null
                     },
+                    "constant.builtin": {
+                        "color": "{{colors.tertiary.light.hex}}",
+                        "font_style": null,
+                        "font_weight": null
+                    },
                     "constructor": {
                         "color": "{{colors.secondary.light.hex}}",
+                        "font_style": null,
+                        "font_weight": null
+                    },
+                    "embedded": {
+                        "color": "{{colors.on_surface.light.hex}}",
                         "font_style": null,
                         "font_weight": null
                     },
@@ -484,6 +554,11 @@
                         "font_style": null,
                         "font_weight": 700
                     },
+                    "enum": {
+                        "color": "{{colors.primary_fixed.light.hex}}",
+                        "font_style": null,
+                        "font_weight": null
+                    },
                     "function": {
                         "color": "{{colors.primary.light.hex}}",
                         "font_style": null,
@@ -494,6 +569,21 @@
                         "font_style": null,
                         "font_weight": null
                     },
+                    "label": {
+                        "color": "{{colors.secondary_fixed.light.hex}}",
+                        "font_style": null,
+                        "font_weight": null
+                    },
+                    "link_text": {
+                        "color": "{{colors.on_surface.light.hex}}",
+                        "font_style": null,
+                        "font_weight": null
+                    },
+                    "link_uri": {
+                        "color": "{{colors.primary.light.hex}}",
+                        "font_style": null,
+                        "font_weight": null
+                    },
                     "number": {
                         "color": "{{colors.tertiary_fixed.light.hex}}",
                         "font_style": null,
@@ -501,6 +591,11 @@
                     },
                     "operator": {
                         "color": "{{colors.on_surface_variant.light.hex}}",
+                        "font_style": null,
+                        "font_weight": null
+                    },
+                    "preproc": {
+                        "color": "{{colors.secondary.light.hex}}",
                         "font_style": null,
                         "font_weight": null
                     },
@@ -569,7 +664,17 @@
                         "font_style": null,
                         "font_weight": null
                     },
+                    "title": {
+                        "color": "{{colors.primary.light.hex}}",
+                        "font_style": null,
+                        "font_weight": 700
+                    },
                     "type": {
+                        "color": "{{colors.primary_fixed.light.hex}}",
+                        "font_style": null,
+                        "font_weight": null
+                    },
+                    "type.builtin": {
                         "color": "{{colors.primary_fixed.light.hex}}",
                         "font_style": null,
                         "font_weight": null
@@ -581,6 +686,11 @@
                     },
                     "variable.special": {
                         "color": "{{colors.primary.light.hex}}",
+                        "font_style": null,
+                        "font_weight": null
+                    },
+                    "variant": {
+                        "color": "{{colors.secondary.light.hex}}",
                         "font_style": null,
                         "font_weight": null
                     }
