@@ -16,7 +16,8 @@ ryoku_universal_target() {
     cachyos:linux-cachyos)
       [[ ${RYOKU_CACHYOS_LAYER:-0} == 0 ]] ||
         die 'The Arch gaming layer cannot be applied to a full CachyOS install.'
-      for package in linux-cachyos linux-cachyos-headers linux-cachyos-lts linux-cachyos-lts-headers cachyos-keyring cachyos-mirrorlist cachyos-hooks; do
+      for package in linux-cachyos linux-cachyos-headers linux-cachyos-lts linux-cachyos-lts-headers \
+        cachyos-keyring cachyos-mirrorlist cachyos-v3-mirrorlist cachyos-v4-mirrorlist cachyos-hooks; do
         if ryoku_drop_pkg "$package"; then
           die 'Cannot exclude %s from the selected CachyOS installation.' "$package"
         fi

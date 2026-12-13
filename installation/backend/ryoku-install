@@ -199,6 +199,7 @@ main() {
     ryoku_universal_preflight
   fi
 
+  ryoku_recheck_disk
   step partition
   # carve first when a resize was requested: shrink the chosen partition to free a
   # region, then let the alongside layout drop into it. A no-op otherwise.
@@ -265,6 +266,7 @@ main() {
   ryoku_snapshots
   ryoku_hooks_restore
   ryoku_install_downloads
+  ryoku_cachyos_finalize_repos
 
   log "flushing the target to disk"
   run sync

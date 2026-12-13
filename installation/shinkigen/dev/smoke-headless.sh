@@ -8,7 +8,13 @@ set -euo pipefail
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 payload=/usr/share/ryoku
 bin=/usr/local/bin
-work=$(mktemp -d)
+# Namespaced root cannot traverse the runner's private home directory.
+# Re-expose just the image and test double inside a private mount namespace.
+if [[ $EUID == 0 && $# == 1 && $1 != --checkout ]]; then
+	exec unshare --mount --propagation private -- bash "$0" --mounted "$1"
+fi
+backend=$here/mock-backend
+work=$(mktemp -d /tmp/ryoku-smoke.XXXXXXXX)
 trap 'rm -rf "$work"' EXIT
 
 case ${1:-} in
@@ -31,11 +37,25 @@ case ${1:-} in
 			--ro-bind "$here/../airootfs$bin/shinkigen-session" "$bin/shinkigen-session")
 		;;
 	*)
+		mounted=false
+		if [[ $EUID == 0 && $# == 2 && $1 == --mounted ]]; then
+			mounted=true
+			shift
+		fi
 		[[ $# == 1 && -x $1$bin/shinkigen-session && -x $1$bin/ryoku-tui ]] || {
 			echo "usage: $0 --checkout | <mounted live root>" >&2
 			exit 2
 		}
-		image=(--ro-bind "$1" /)
+		if $mounted; then
+			install -m755 "$backend" "$work/mock-backend"
+			backend=$work/mock-backend
+			mkdir "$work/image"
+			trap 'umount -R "$work/image" && rm -rf "$work"' EXIT
+			mount --rbind "$1" "$work/image"
+			image=(--ro-bind "$work/image" /)
+		else
+			image=(--ro-bind "$1" /)
+		fi
 		;;
 esac
 
@@ -78,7 +98,7 @@ probe() {
 for mode in full lite; do
 	timeout -k 2 70 bwrap --unshare-all --uid 0 --gid 0 --clearenv --die-with-parent --new-session \
 		"${image[@]}" --dev /dev --proc /proc --tmpfs /tmp --tmpfs /run --tmpfs /var/log --tmpfs /root \
-		--ro-bind "$here/mock-backend" "$bin/ryoku-install" \
+		--ro-bind "$backend" "$bin/ryoku-install" \
 		--setenv HOME /root --setenv PATH "$bin:/usr/bin:/bin" --setenv LANG C.UTF-8 \
 		--setenv SHINKIGEN_TEST_ROOT /tmp/probe --setenv RYOKU_DRYRUN 1 --setenv RYOKU_DRYRUN_DEMO_DISK 1 \
 		--setenv WLR_BACKENDS headless --setenv WLR_RENDERER pixman --setenv WAYLAND_DEBUG client \

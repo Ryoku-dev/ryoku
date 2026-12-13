@@ -52,7 +52,6 @@ Item {
     // the root password's second field
     // starts as the stored password (a page reloaded after both fields matched), then the
     // reader's own: never a binding, or typing the first would fill the second
-    property string rootAgain: ""
     property bool rootDirty: false
 
     readonly property bool draftStarted: page.draftFullName.length > 0 || page.draftUser.length > 0
@@ -70,7 +69,7 @@ Item {
 
     readonly property string rootError: page.rootMode !== "password" ? ""
         : Accounts.passwordError(page.a.rootPassword, page.minPassword, page.tr)
-            || Accounts.confirmError(page.a.rootPassword, page.rootAgain, page.tr)
+            || Accounts.confirmError(page.a.rootPassword, Installer.rootAgain, page.tr)
 
     readonly property bool engaged: page.people.length > 0 || page.rootMode === "password" || page.draftStarted
 
@@ -80,7 +79,6 @@ Item {
 
     onProblemChanged: page._publish()
     Component.onCompleted: {
-        page.rootAgain = String(page.a.rootPassword || "");
         page._publish();
     }
 
@@ -175,7 +173,7 @@ Item {
         Installer.set("rootMode", mode);
         if (mode !== "password") {
             Installer.set("rootPassword", "");
-            page.rootAgain = "";
+            Installer.rootAgain = "";
             page.rootDirty = false;
         } else {
             Qt.callLater(() => rootPassField.focusField());
@@ -855,15 +853,15 @@ Item {
                 unit: page.u
                 label: T.tr("Again")
                 secret: true
-                text: page.rootAgain
+                text: Installer.rootAgain
                 error: page.rootDirty && String(page.a.rootPassword || "").length > 0
-                    ? Accounts.confirmError(page.a.rootPassword, page.rootAgain, page.tr) : ""
-                onEdited: text => page.rootAgain = text
+                    ? Accounts.confirmError(page.a.rootPassword, Installer.rootAgain, page.tr) : ""
+                onEdited: text => Installer.rootAgain = text
                 onAccepted: page.rootDirty = true
                 onEditingChanged: {
                     if (editing)
                         page.focusKey = "root";
-                    else if (page.rootAgain.length > 0)
+                    else if (Installer.rootAgain.length > 0)
                         page.rootDirty = true;
                 }
             }

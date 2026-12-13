@@ -43,6 +43,14 @@ Singleton {
     // over the answers a relaunch restored. Replace it whole (set/setComponent do) so every
     // binding on answers.<key> follows
     property var answers: ({})
+    // Keep the second entries only in memory. Unloading a page must never
+    // turn an incomplete or mismatched pair into confirmed credentials.
+    property string passwordAgain: ""
+    property string rootAgain: ""
+    property string passphraseAgain: ""
+    readonly property bool secretsMatch: root.passwordAgain === String(root.answers.password || "")
+        && (root.answers.rootMode !== "password" || root.rootAgain === String(root.answers.rootPassword || ""))
+        && (!root.answers.encrypt || root.passphraseAgain === String(root.answers.luksPassphrase || ""))
     // the page the GUI was on when it last wrote its answers (the keyboard relaunch path),
     // or -1
     property int restoredPage: -1
@@ -123,16 +131,18 @@ Singleton {
         });
     }
 
+    property int _keyboardRequest: 0
     property string pendingKeyboard: ""
     property string keyboardError: ""
 
     function setKeyboard(id) {
         if (!id)
             return;
+        const request = ++root._keyboardRequest;
         root.pendingKeyboard = String(id);
         root.keyboardError = "";
         root.call("keyboard.set", { keymap: String(id) }, (ok, result, error) => {
-            if (root.pendingKeyboard !== String(id))
+            if (request !== root._keyboardRequest)
                 return;
             if (ok)
                 root.set("keymap", String(id));
@@ -172,16 +182,21 @@ Singleton {
     }
 
     function chooseTarget(id) {
-        if (!root.universal || root.selecting || root.phase === "running" || !id)
+        if (!root.ready || !root.universal || root.selecting || root.phase === "running" || !id)
+            return;
+        root.targetError = "";
+        if (id === root.answers.target && id === root.facts.target)
             return;
         root.selecting = true;
-        root.targetError = "";
         root.call("facts", { target: id, keymap: root.answers.keymap }, (ok, result, error) => {
             if (!ok || result?.target !== id) {
                 root.targetError = error || T.tr("Could not load the chosen system.");
             } else {
                 // The disk plan and erase consent belong to one target only.
                 const previous = root.answers;
+                root.passwordAgain = "";
+                root.rootAgain = "";
+                root.passphraseAgain = "";
                 root.answers = { target: id, lang: previous.lang, keymap: previous.keymap,
                     locale: previous.locale, timezone: previous.timezone, verify: previous.verify };
                 root._takeFacts(result);
@@ -193,8 +208,9 @@ Singleton {
     }
 
     function install() {
-        if (root.phase === "running")
-            return;
+        if (!root.ready || root.phase === "running" || root.selecting || !root.secretsMatch
+            || root.keyboardError || root.pendingKeyboard || (root.nixos && root.answers.confirmDisk !== root.answers.disk))
+            return false;
         root.phase = "running";
         root.error = "";
         root.errorStage = "";
@@ -217,6 +233,7 @@ Singleton {
             if (!ok)
                 root._fail(error || "The installer could not start", "", "");
         });
+        return true;
     }
 
     // stop a running install; the bridge answers with a failed event
@@ -336,6 +353,8 @@ Singleton {
         root.error = message;
         root.errorStage = stage;
         root.reason = reason || "";
+        if (root.nixos)
+            root.set("confirmDisk", "");
         root.phase = "failed";
     }
 
@@ -391,6 +410,7 @@ Singleton {
             // removable one (a UAS enclosure reports removable false).
             a.disk = f.universal ? "" : String(f.diskGuess || "");
             delete a.confirmDisk;
+            delete a.layout;
             a.strategy = "whole";
             a.wipeConfirmed = false;
         }
@@ -514,8 +534,13 @@ Singleton {
 
     Component.onCompleted: {
         root._restore();
+        root._startBridge();
+    }
+
+    function _startBridge() {
+        root._factsTries = 0;
         bridge.running = true;
-        // a relaunch restored a language: the new bridge speaks it before it reports facts
+        // Each new process needs both the language and the selected target.
         if (root.answers.lang && root.answers.lang !== "en")
             root.call("lang.set", { lang: String(root.answers.lang) }, null);
         root._loadFacts();
@@ -538,6 +563,8 @@ Singleton {
         }
         onExited: (code, status) => {
             root.bridgeUp = false;
+            root.ready = false;
+            root._queue = [];
             const waiting = root._pending;
             root._pending = {};
             for (const id in waiting) {
@@ -545,6 +572,7 @@ Singleton {
                     waiting[id](false, null, "The installer bridge stopped");
                 } catch (e) {}
             }
+            factsRetry.stop();
             if (root.phase === "running")
                 root._fail("The installer stopped unexpectedly", root.stepId, "");
             if (root._restarts >= 5) {
@@ -560,11 +588,7 @@ Singleton {
 
     Timer {
         id: restartTimer
-        onTriggered: {
-            bridge.running = true;
-            if (!root.ready)
-                root._loadFacts();
-        }
+        onTriggered: root._startBridge()
     }
 
     Timer {

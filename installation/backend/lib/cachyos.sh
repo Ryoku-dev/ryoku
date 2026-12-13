@@ -6,12 +6,8 @@
 # detect-architecture: znver4, else v4, else v3), and the CachyOS key trusted
 # from the installed cachyos-keyring (offline, no keyserver).
 #
-# The install ITSELF pulls every package (the CachyOS kernel, CachyOS's pacman)
-# from the baked [offline] repo (lib/offline.sh), which holds generic x86-64
-# builds so it installs on any CPU, as CachyOS's own offline install does. This
-# step wires future `pacman -Syu` to CachyOS so the box stays a CachyOS box: a
-# CPU with a tier moves onto that tier's builds on the first -Syu, since every
-# tier build carries a higher pkgrel than the generic one.
+# The offline repository and the universal installer's network check both use
+# generic x86-64 builds. The first full update moves a capable CPU to its tier.
 
 # ryoku_cachyos_replaced: the base.packages names a CachyOS install never
 # carries (system/packages/cachyos.replaces).
@@ -133,8 +129,10 @@ ryoku_cachyos_arch_check() {
 }
 
 ryoku_cachyos_repo() {
-  local conf=/mnt/etc/pacman.conf level
-  level=$(ryoku_cachyos_cpu_level)
+  local conf=${1:-/mnt/etc/pacman.conf} level=
+  # Offline transactions use a private config. Universal installs use this
+  # one, so keep the same repositories that were checked before partitioning.
+  [[ ${RYOKU_UNIVERSAL:-0} == 1 ]] || level=$(ryoku_cachyos_cpu_level)
   if [[ -n ${RYOKU_DRYRUN:-} ]]; then
     log "DRYRUN: write CachyOS's pacman.conf with the ${level:-baseline} repositories above [cachyos], populate the cachyos keyring in the target"
     ryoku_cachyos_identity
@@ -147,6 +145,27 @@ ryoku_cachyos_repo() {
   ryoku_cachyos_identity
 }
 
+ryoku_cachyos_finalize_repos() {
+  [[ ${RYOKU_UNIVERSAL:-0} == 1 && ${RYOKU_VARIANT:-} == cachyos ]] || return 0
+  local conf=${1:-/mnt/etc/pacman.conf} level tiers tmp
+  level=$(ryoku_cachyos_cpu_level)
+  log 'Selecting CachyOS update repositories (%s)' "${level:-baseline}"
+  [[ -n $level && -z ${RYOKU_DRYRUN:-} ]] || return 0
+  tiers=$(ryoku_cachyos_tier_repos "$level")
+  grep -qxF "${tiers%%$'\n'*}" "$conf" && return 0
+  # Preserve [ryoku], its signed channel and any package hook edits.
+  tmp=$(mktemp "$conf.XXXXXX") || die 'Could not stage the CachyOS update repositories.'
+  if ! awk -v tiers="$tiers" '
+    $0 == "[cachyos]" { print tiers; found = 1 }
+    { print }
+    END { if (!found) exit 1 }
+  ' "$conf" >"$tmp" || ! chmod --reference="$conf" "$tmp" || ! mv "$tmp" "$conf"; then
+    rm -f -- "$tmp"
+    die 'Could not add the CachyOS update repositories to %s.' "$conf"
+  fi
+  ryoku_cachyos_arch_check "$conf" "$level"
+}
+
 # trust the CachyOS key from the INSTALLED cachyos-keyring (no keyserver, so it
 # works offline). the recv/lsign path is the online fallback for a box without
 # the package.
@@ -155,6 +174,8 @@ ryoku_cachyos_keyring() {
     log "cachyos: trusted the CachyOS signing key via the installed keyring"
     return 0
   fi
+  [[ ${RYOKU_UNIVERSAL:-0} != 1 ]] ||
+    die 'The installed system could not trust the CachyOS package repository.'
   log "cachyos: keyring populate failed (cachyos-keyring absent?); a later -Syu can 'pacman-key --recv-keys F3B607488DB35A47 --keyserver keyserver.ubuntu.com'"
 }
 

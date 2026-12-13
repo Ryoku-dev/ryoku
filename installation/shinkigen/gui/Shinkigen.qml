@@ -104,7 +104,7 @@ FocusScope {
     }
     readonly property bool canNext: root.index === root.installingIndex
         ? Installer.phase === "done"
-        : !root.blockNext
+        : Installer.ready && !Installer.selecting && !root.blockNext
     readonly property bool _ownsNext: root.page !== null && root.page.ownsNext === true
     readonly property string art: root.page && typeof root.page.art === "string" ? root.page.art : ""
     // an optional chapter offers "Skip" until its page says it was used
@@ -153,14 +153,22 @@ FocusScope {
 
     function go(i) {
         const target = Math.max(0, Math.min(root.reviewIndex, Math.round(i)));
-        if (Installer.selecting || (Installer.universal && target > root.visited))
+        if (!Installer.ready || Installer.selecting || target > root.visited)
             return;
+        if (target > root.index) {
+            if (!root.canNext) {
+                root.notify(root.nextHint);
+                return;
+            }
+            if (root.page && typeof root.page.beforeNext === "function" && root.page.beforeNext() === false)
+                return;
+        }
         if (root.installing && Installer.phase !== "failed")
             return;
         root._goTo(target);
     }
 
-    function next() {
+    function next(held) {
         if (root.index === root.installingIndex) {
             if (Installer.phase === "done")
                 root._goTo(root.doneIndex);
@@ -174,8 +182,8 @@ FocusScope {
         if (root.page && typeof root.page.beforeNext === "function" && root.page.beforeNext() === false)
             return;
         if (root.index === root.reviewIndex) {
-            Installer.install();
-            root._goTo(root.installingIndex);
+            if (held === true && Installer.install())
+                root._goTo(root.installingIndex);
             return;
         }
         if (root.index === root.doneIndex) {
@@ -620,7 +628,7 @@ FocusScope {
         function col(n) { return view.frame ? view.frame.col(n) : 0; }
         function span(a, b) { return view.frame ? view.frame.span(a, b) : 0; }
         function offset(i) { return view.frame ? view.frame.offset(i === undefined ? view.panelIndex : i) : 0; }
-        function next() { if (view.frame && view.current) view.frame.next(); }
+        function next(held) { if (view.frame && view.current) view.frame.next(held); }
         function back() { if (view.frame && view.current) view.frame.back(); }
         function go(i) { if (view.frame) view.frame.go(i); }
         function notify(text) { if (view.frame) view.frame.notify(text); }

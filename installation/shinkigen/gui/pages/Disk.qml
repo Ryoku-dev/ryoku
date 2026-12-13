@@ -69,14 +69,13 @@ Item {
     property bool layoutOpen: false
 
     // the second passphrase is the reader's check, never an answer
-    property string confirmText: ""
     // bumped on every enter: the After bars draw themselves in again
     property int replay: 0
 
     readonly property string passError: page.encrypt && page.passphrase.length > 0 && page.passphrase.length < 8
         ? T.tr("At least 8 characters") : ""
-    readonly property string confirmError: page.encrypt && page.confirmText.length > 0
-        && page.confirmText !== page.passphrase ? T.tr("Does not match") : ""
+    readonly property string confirmError: page.encrypt && Installer.passphraseAgain.length > 0
+        && Installer.passphraseAgain !== page.passphrase ? T.tr("Does not match") : ""
 
     readonly property string problem: {
         if (!page.facts)
@@ -91,7 +90,7 @@ Item {
             return T.tr("Choose how to install");
         if (page.encrypt && page.passphrase.length < 8)
             return T.tr("The passphrase needs 8 characters");
-        if (page.encrypt && page.confirmText !== page.passphrase)
+        if (page.encrypt && Installer.passphraseAgain !== page.passphrase)
             return T.tr("The passphrases do not match");
         if (page.needsAck && !page.wipeConfirmed)
             return page.strategy === "whole" ? T.tr("Hold to confirm the erase")
@@ -115,6 +114,18 @@ Item {
         else
             lens.play();
         page.replay++;
+        if (!page.disk)
+            page.focusDrive(0, 1);
+    }
+
+    function focusDrive(start, stride) {
+        for (let i = start; i >= 0 && i < cards.count; i += stride) {
+            const card = cards.itemAt(i);
+            if (card && !card.small) {
+                card.forceActiveFocus(Qt.TabFocusReason);
+                break;
+            }
+        }
     }
 
     function leave() {
@@ -124,6 +135,7 @@ Item {
         if (!dev || dev === page.chosenDev)
             return;
         Installer.set("confirmDisk", "");
+        Installer.set("layout", undefined);
         Installer.set("disk", String(dev));
         Installer.set("wipeConfirmed", false);
         const next = page.disks.find(d => String(d.dev) === String(dev));
@@ -135,6 +147,7 @@ Item {
     function chooseStrategy(id) {
         if (id === page.strategy)
             return;
+        Installer.set("layout", undefined);
         Installer.set("strategy", id);
         Installer.set("wipeConfirmed", false);
     }
@@ -177,7 +190,7 @@ Item {
         Installer.set("encrypt", on === true);
         if (on !== true) {
             Installer.set("luksPassphrase", "");
-            page.confirmText = "";
+            Installer.passphraseAgain = "";
         } else {
             Qt.callLater(() => passField.focusField());
         }
@@ -206,8 +219,6 @@ Item {
     onProblemChanged: page._sync()
     onWipeConfirmedChanged: erase.done = page.wipeConfirmed
     Component.onCompleted: {
-        // a passphrase already given was already confirmed
-        page.confirmText = page.passphrase;
         page._sync();
     }
 
@@ -328,6 +339,7 @@ Item {
         spacing: page.host.gutter
 
         Repeater {
+            id: cards
             model: page.disks
 
             DriveCard {
@@ -365,12 +377,14 @@ Item {
             elide: Text.ElideNone
         }
         InlineField {
+            id: diskConfirmation
             unit: page.u
             width: parent.width
             mono: true
             label: T.tr("Type %1 exactly to confirm erasure").arg(page.chosenDev)
             text: String(Installer.answers.confirmDisk || "")
             onEdited: value => Installer.set("confirmDisk", value)
+            onAccepted: page.host.next()
         }
     }
 
@@ -551,8 +565,8 @@ Item {
                     placeholder: T.tr("Once more")
                     secret: true
                     invalid: page.confirmError.length > 0
-                    text: page.confirmText
-                    onEdited: text => page.confirmText = text
+                    text: Installer.passphraseAgain
+                    onEdited: text => Installer.passphraseAgain = text
                     onAccepted: page.host.next()
                 }
                 Label {
@@ -765,7 +779,34 @@ Item {
     component DriveCard: Item {
         id: dc
 
+        required property int index
         property var drive: null
+        activeFocusOnTab: !dc.small && page.host.current
+        Accessible.role: Accessible.RadioButton
+        Accessible.name: dc.drive ? dc.drive.dev + " " + (dc.drive.model || "") : ""
+        Accessible.checked: dc.chosen
+        Accessible.onPressAction: dc.choose()
+
+        function choose() {
+            if (dc.small || !dc.drive)
+                return;
+            page.chooseDisk(String(dc.drive.dev));
+            if (Installer.nixos)
+                diskConfirmation.focusField();
+        }
+
+        Keys.onPressed: event => {
+            if (event.key === Qt.Key_Left || event.key === Qt.Key_Right) {
+                const step = event.key === Qt.Key_Left ? -1 : 1;
+                page.focusDrive(dc.index + step, step);
+            } else if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter || event.key === Qt.Key_Space) {
+                if (!event.isAutoRepeat)
+                    dc.choose();
+            } else {
+                return;
+            }
+            event.accepted = true;
+        }
 
         readonly property bool chosen: dc.drive !== null && String(dc.drive.dev) === page.chosenDev
         readonly property bool small: dc.drive !== null && dc.drive.tooSmall === true
@@ -796,14 +837,14 @@ Item {
         }
         TapHandler {
             enabled: !dc.small
-            onTapped: page.chooseDisk(String(dc.drive.dev))
+            onTapped: dc.choose()
         }
 
         CutRect {
             anchors.fill: parent
             fill: "transparent"
             strokeWidth: 1
-            strokeColor: dcHover.hovered && !dc.small ? Lithic.fg3 : Lithic.vein
+            strokeColor: dc.activeFocus ? Lithic.sel : dcHover.hovered && !dc.small ? Lithic.fg3 : Lithic.vein
             cut: Math.round(6 * page.u)
         }
         Brackets {
@@ -862,7 +903,7 @@ Item {
             }
             Label {
                 width: parent.width
-                text: dc.small ? T.tr("Too small for Ryoku, it needs 32 GB")
+                text: dc.small ? T.tr("Too small for Ryoku, it needs %1 GiB").arg(Installer.nixos ? 40 : 32)
                     : dc.locked ? T.tr("BitLocker is on. Keep its recovery key at hand")
                     : [dc.external ? T.tr("External drive") : "",
                         dc.systems.length > 0 ? page.sentence(dc.systems.join(", ")) : T.tr("Nothing on it yet")]

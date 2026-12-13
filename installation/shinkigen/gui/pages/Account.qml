@@ -43,7 +43,6 @@ Item {
     // has been through (an untouched empty field is not shouted at), whether the account is
     // the reader's own or still follows the name, the city search and the last city chosen
     // (for switching detection off again)
-    property string confirm: ""
     property var dirty: ({})
     property bool usernameOwn: false
     property string query: ""
@@ -77,7 +76,7 @@ Item {
     readonly property string hostnameError: /^[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?$/.test(String(page.a.hostname || ""))
         ? "" : T.tr("letters, digits, dashes, no leading or trailing dash")
     readonly property string passwordError: Accounts.passwordError(page.a.password, page.minPassword, page.tr)
-    readonly property string confirmError: page.passwordError.length === 0 && page.confirm !== String(page.a.password || "")
+    readonly property string confirmError: page.passwordError.length === 0 && Installer.passwordAgain !== String(page.a.password || "")
         ? T.tr("did not match, try again") : ""
     readonly property string timezoneError: {
         const tz = String(page.a.timezone || "");
@@ -494,10 +493,10 @@ Item {
                     unit: page.u
                     label: T.tr("Again")
                     secret: true
-                    text: page.confirm
+                    text: Installer.passwordAgain
                     error: page.shown("confirm", page.confirmError)
                     onEdited: text => {
-                        page.confirm = text;
+                        Installer.passwordAgain = text;
                         // a match clears at once; a miss waits until the field is left
                         if (text === String(page.a.password || ""))
                             page.touch("confirm");
@@ -509,7 +508,7 @@ Item {
                     onEditingChanged: {
                         if (editing)
                             page.focusKey = "confirm";
-                        else if (page.confirm.length > 0)
+                        else if (Installer.passwordAgain.length > 0)
                             page.touch("confirm");
                     }
                 }

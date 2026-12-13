@@ -8,6 +8,9 @@ on:
     paths:
       - .github/workflows/build-iso-online.yml
       - installation/iso/online/**
+      - tests/install-universal.sh
+      - tests/install-void-online.sh
+      - tests/install-online-dispatch.sh
 
 permissions:
   contents: read

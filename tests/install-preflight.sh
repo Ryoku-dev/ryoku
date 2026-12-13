@@ -88,4 +88,57 @@ esp_mode() {
 rc=0; out=$(esp_mode shared 6144 2>&1) || rc=$?
 [[ $rc -ne 0 ]] || fail "explicit shared mode must refuse a 6 MiB ESP"
 grep -q 'needs >= 8 MiB' <<<"$out" || fail "shared-mode refusal lacks the 8 MiB explanation"
+
+# Simulate hotplug during a long repository check, without a block device.
+disk_check() (
+  source "$root/installation/backend/lib/common.sh"
+  source "$root/installation/backend/lib/preflight.sh"
+  RYOKU_DRYRUN=
+  RYOKU_DISK=/dev/sdz
+  local device='disk sdz' fake_seq=24 fake_mounts=/mnt
+  lsblk() {
+    case "$*" in
+      '-dnro TYPE,KNAME -- /dev/sdz') printf '%s\n' "$device" ;;
+      '-nlo MOUNTPOINTS -- /dev/sdz') printf '%s\n' "$fake_mounts" ;;
+      *) return 1 ;;
+    esac
+  }
+  cat() {
+    if [[ $1 == /sys/class/block/sdz/diskseq ]]; then
+      printf '%s\n' "$fake_seq"
+    else
+      command cat "$@"
+    fi
+  }
+  RYOKU_PREFLIGHT_DISK=$(ryoku_disk_identity "$RYOKU_DISK") || exit 1
+  case $1 in
+    same) fake_mounts=$'/mnt\n/mnt/boot\n/run/media/usb' ;;
+    replaced) fake_seq=25 ;;
+    missing) fake_seq= ;;
+    partition) device='part sdz1' ;;
+    live) fake_mounts=$'/run/media/usb\n'"$2" ;;
+  esac
+  ryoku_recheck_disk
+)
+
+disk_check same || fail 'a retry on the same disk must allow ordinary mounts'
+for change in replaced missing partition; do
+  if disk_check "$change" 2>"$tmp/refusal"; then fail "accepted $change disk"; fi
+  grep -q '/dev/sdz' "$tmp/refusal" || fail "missing disk in $change refusal"
+done
+for mount in / /run/archiso/bootmnt /run/initramfs/live; do
+  if disk_check live "$mount" 2>"$tmp/refusal"; then fail "accepted the live disk at $mount"; fi
+  grep -q 'live installer' "$tmp/refusal" || fail "missing live disk explanation for $mount"
+done
+
+for backend in installation/backend/ryoku-install void/iso/backend/ryoku-install; do
+  awk '
+    /^  ryoku_downloads_preflight$/ { downloads=NR }
+    /^  ryoku_recheck_disk$/ { recheck=NR }
+    /^  step partition$/ { stage=NR }
+    /^  ryoku_carve$/ { carve=NR }
+    /^  ryoku_partition$/ { partition=NR }
+    END { exit !(downloads && downloads < recheck && recheck < stage && stage < carve && carve < partition) }
+  ' "$root/$backend" || fail "$backend must recheck the disk before any resize or partition"
+done
 echo "install-preflight: all checks passed"

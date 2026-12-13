@@ -47,9 +47,7 @@ Item {
         if (!t || Installer.selecting)
             return;
         page.kernelFocus = kernel;
-        if (!kernel && t.variant === page.variant)
-            return;
-        Installer.chooseTarget(t.id);
+        Installer.chooseTarget(!kernel && t.variant === page.variant ? page.selection.id : t.id);
     }
 
     Keys.onPressed: event => {

@@ -137,7 +137,15 @@ Item {
     }
     onGpuModesChanged: Qt.callLater(page._ensure)
     onGuessChanged: Qt.callLater(page._ensure)
-    Component.onCompleted: page._ensure()
+    function syncGate() {
+        page.host.blockNext = page.biosBlocks || page.secureBoot;
+        page.host.nextHint = page.host.blockNext ? page.warnings[0].text : "";
+    }
+    onWarningsChanged: page.syncGate()
+    Component.onCompleted: {
+        page._ensure();
+        page.syncGate();
+    }
 
     function enter() {
         page._ensure();

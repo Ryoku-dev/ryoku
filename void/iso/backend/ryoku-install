@@ -176,6 +176,7 @@ main() {
   if void_network_install; then void_online_preflight; fi
   ryoku_downloads_preflight
 
+  ryoku_recheck_disk
   step partition
   ryoku_carve
   ryoku_partition

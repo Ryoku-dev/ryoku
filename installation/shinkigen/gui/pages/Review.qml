@@ -249,6 +249,8 @@ Item {
     readonly property string problem: {
         if (!Installer.ready)
             return T.tr("Reading this machine");
+        if (Installer.pendingKeyboard || Installer.keyboardError)
+            return Installer.keyboardError || T.tr("Applying the keyboard layout");
         if (String(page.a.disk || "").length === 0)
             return T.tr("Pick a disk to install onto.");
         // the Disk chapter's hold confirms the erase; it is never saved, so a relaunch asks again
@@ -264,6 +266,12 @@ Item {
             return T.tr("Choose a passphrase for disk encryption.");
         if (page.people.some(p => String(p.password || "").length === 0))
             return T.tr("Someone on the People page has no password.");
+        if (Installer.passwordAgain !== String(page.a.password || ""))
+            return T.tr("Confirm your password on the Account page.");
+        if (page.a.encrypt && Installer.passphraseAgain !== String(page.a.luksPassphrase || ""))
+            return T.tr("Confirm the passphrase on the Disk page.");
+        if (page.rootMode === "password" && Installer.rootAgain !== String(page.a.rootPassword || ""))
+            return T.tr("Confirm the root password on the People page.");
         if (page.rootMode === "password" && String(page.a.rootPassword || "").length === 0)
             return T.tr("Choose a root password, or lock the root account.");
         return "";
@@ -621,7 +629,7 @@ Item {
         holdingText: T.tr("Keep holding")
         doneText: T.tr("Installing")
         enabled: page.problem.length === 0
-        onCompleted: page.host.next()
+        onCompleted: page.host.next(true)
     }
 
     Text {

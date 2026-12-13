@@ -31,6 +31,9 @@ for pick in plain:linux:0 plain:linux-cachyos:0 plain:linux:1 plain:linux-cachyo
     [[ $strap == *' linux-cachyos-lts '* && $strap != *' linux '* && $strap == *' cachyos-hooks '* ]] ||
       fail 'CachyOS package selection'
     grep -q 'cachyos-branding' "$out" || fail 'missing CachyOS identity'
+    awk '/@@RYOKU_STEP bootloader/ {boot=1}
+         /CachyOS update repositories/ && boot {final=1}
+         END {exit !final}' "$out" || fail 'CachyOS updates configured before installation finished'
     continue
   fi
   [[ $strap == *' linux '* && $strap == *' linux-headers '* && $strap != *' cachyos-hooks '* ]] ||
@@ -56,6 +59,51 @@ done
 
 if RYOKU_DROP_PACKAGES=linux run_choice plain linux-cachyos 0; then fail 'accepted missing rescue kernel'; fi
 if RYOKU_DROP_PACKAGES=cachyos-keyring run_choice cachyos linux-cachyos 0; then fail 'accepted missing keyring'; fi
+if RYOKU_DROP_PACKAGES=cachyos-v4-mirrorlist run_choice cachyos linux-cachyos 0; then fail 'accepted missing tier mirrors'; fi
+
+# Only the first update should see the CPU tier. Exercise the real target
+# config writer with a temporary root and no mount or package operations.
+# shellcheck disable=SC2034,SC2317,SC2329
+(
+  for lib in common deploy cachyos; do
+    # shellcheck source=/dev/null
+    source "$INSTALL_DRYRUN_ROOT/installation/backend/lib/$lib.sh"
+  done
+  RYOKU_VARIANT=cachyos RYOKU_UNIVERSAL=1 RYOKU_DRYRUN=
+  RYOKU_REPO_SERVER="https://repo.example/testing/\$arch"
+  log() { :; }
+  ryoku_cachyos_cpu_level() { printf '%s' "${cpu#none}"; }
+  ryoku_cachyos_identity() { :; }
+  arch-chroot() {
+    case $2 in
+      pacman-key) [[ $3 == --populate && $4 == cachyos ]] ;;
+      pacman-conf) echo x86_64 ;;
+      *) fail "unexpected target command: $*" ;;
+    esac
+  }
+  conf="$tmp/target.conf"
+  baseline='[cachyos] [core] [extra] [multilib] [ryoku]'
+  repos() { grep '^\[' "$conf" | tail -n +2 | paste -sd' '; }
+  for cpu in none v3 v4 znver4; do
+    ryoku_cachyos_repo "$conf"
+    ryoku_repo_pacman_conf "$conf"
+    echo '# keep local settings' >>"$conf"
+    [[ $(repos) == "$baseline" ]] || fail "unverified tier active during $cpu install"
+    ryoku_cachyos_finalize_repos "$conf"
+    ryoku_cachyos_finalize_repos "$conf"
+    case $cpu in
+      none) expected=$baseline ;;
+      znver4) expected="[cachyos-znver4] [cachyos-core-znver4] [cachyos-extra-znver4] $baseline" ;;
+      *) expected="[cachyos-$cpu] [cachyos-extra-$cpu] [cachyos-core-$cpu] $baseline" ;;
+    esac
+    [[ $(repos) == "$expected" ]] || fail "$cpu update repositories: $(repos)"
+    grep -qxF "Server = $RYOKU_REPO_SERVER" "$conf" || fail 'lost testing channel'
+    grep -qxF '# keep local settings' "$conf" || fail 'lost existing settings'
+    [[ $cpu == none ]] || grep -q '^Architecture = auto x86_64_v3' "$conf" || fail 'missing explicit CPU architecture'
+  done
+  arch-chroot() { return 1; }
+  if (ryoku_cachyos_repo "$conf") 2>/dev/null; then fail 'accepted untrusted CachyOS target keys'; fi
+)
 
 # shellcheck disable=SC2034,SC2317,SC2329  # inputs and stubs for sourced libraries
 resolve() (
@@ -93,7 +141,7 @@ resolve() (
     esac
     printf 'ryoku-desktop 1:%s.r12.gabcdef0-1\n' "$(<"$RYOKU_REPO/VERSION")"
   }
-  TMPDIR=$tmp
+  export TMPDIR=$tmp
   ryoku_choice_apply_fresh Arch
   ryoku_universal_target
   ryoku_repo_select

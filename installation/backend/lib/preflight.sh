@@ -19,6 +19,33 @@ ryoku_secureboot_enabled() {
   [[ $last == 1 ]]
 }
 
+# Device names can be reused while the installer checks repositories.
+# Linux assigns a new diskseq when a drive or its removable medium changes.
+ryoku_disk_identity() {
+  local disk=$1 dtype name seq mounts
+  read -r dtype name < <(lsblk -dnro TYPE,KNAME -- "$disk") ||
+    die 'Cannot identify %s. Select the installation disk again.' "$disk"
+  [[ $dtype == disk && -n $name ]] || die 'Target %s is not a whole disk. Select a disk instead of a partition.' "$disk"
+  seq=$(cat "/sys/class/block/$name/diskseq" 2>/dev/null) || seq=
+  [[ $seq =~ ^[1-9][0-9]*$ ]] || die 'Cannot read the disk sequence number for %s. Select the installation disk again.' "$disk"
+
+  # Include descendants such as a Ventoy device-mapper mount. Leave ordinary
+  # automounts and stale /mnt mounts for the existing disk teardown.
+  mounts=$(lsblk -nlo MOUNTPOINTS -- "$disk") || die 'Cannot check the mounts on %s.' "$disk"
+  if grep -Fxq -e / -e /run/archiso/bootmnt -e /run/initramfs/live <<<"$mounts"; then
+    die 'Refusing to install on %s because it contains the running system or live installer.' "$disk"
+  fi
+  printf '%s:%s\n' "$name" "$seq"
+}
+
+ryoku_recheck_disk() {
+  [[ -z ${RYOKU_DRYRUN:-} ]] || return 0
+  local current
+  current=$(ryoku_disk_identity "$RYOKU_DISK") || return 1
+  [[ $current == "${RYOKU_PREFLIGHT_DISK:-}" ]] ||
+    die 'The disk at %s changed during preflight. Select the installation disk again.' "$RYOKU_DISK"
+}
+
 ryoku_preflight() {
   # dry-run never touches the machine, so narrate and return; we'd just probe
   # hardware that might not be on the dev box.
@@ -65,12 +92,7 @@ ryoku_preflight() {
   # target disk has to exist and be a block device.
   [[ -b $RYOKU_DISK ]] || die 'target %s is not a block device' "$RYOKU_DISK"
 
-  # target must be a WHOLE disk, not a partition: repartitioning a partition
-  # device is nonsense and 'whole' would wipe its parent's table. lsblk TYPE
-  # separates a disk from a part/lvm/crypt node.
-  local dtype
-  dtype=$(lsblk -dno TYPE "$RYOKU_DISK" 2>/dev/null || true)
-  [[ $dtype == disk ]] || die 'target %s is a '\''%s'\'', not a whole disk. Pass a disk (e.g. /dev/nvme0n1 or /dev/sda), not a partition.' "$RYOKU_DISK" "${dtype:-unknown}"
+  RYOKU_PREFLIGHT_DISK=$(ryoku_disk_identity "$RYOKU_DISK") || return 1
 
   # target disk has to be >= 32 GiB.
   local size

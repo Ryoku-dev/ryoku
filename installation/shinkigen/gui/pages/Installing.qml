@@ -211,6 +211,8 @@ Item {
             return page.done ? T.tr("It finished while the installer restarted. Restart into Ryoku.")
                 : page.failed ? T.tr("Read the cause and the log, then restart or use the text installer.")
                 : T.tr("The installer restarted during the install. This is that install, read from its log; no new one was started.");
+        if (Installer.nixos && page.failed)
+            return T.tr("Confirm the disk again before retrying NixOS.");
         if (page.cancelled)
             return T.tr("Retry starts again on the same disk, or change your choices first.");
         return page.failed ? T.tr("Try again, read the log or change your choices.") : page.lead;
@@ -234,6 +236,11 @@ Item {
 
     function retry() {
         page.showLog = false;
+        if (Installer.nixos) {
+            Installer.refreshFacts();
+            page.host.go(page.host.pageIds.indexOf("disk"));
+            return;
+        }
         Installer.install();
     }
 
@@ -859,7 +866,7 @@ Item {
                 Plaque {
                     kind: "gold"
                     small: true
-                    text: T.tr("Retry")
+                    text: Installer.nixos ? T.tr("Review disk") : T.tr("Retry")
                     activeFocusOnTab: true
                     onClicked: page.retry()
                     Magnet { label: "RETRY" }
