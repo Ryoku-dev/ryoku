@@ -285,11 +285,11 @@ Singleton {
                 Quickshell.execDetached(["notify-send", Translation.tr("Pomodoro"), notificationMessage, "-a", Translation.tr("Shell"), "--hint=boolean:suppress-sound:true"]);
             SoundService.playEvent("pomodoro", "alarm-clock-elapsed");
 
-            const long = pomodoroBreak && (pomodoroCycle + 1 == cyclesBeforeLongBreak);
+            const isLongBreak = pomodoroBreak && (pomodoroCycle + 1 == cyclesBeforeLongBreak);
             root.pomodoroPhaseFinished({
-                kind: long ? "longBreak" : pomodoroBreak ? "break" : "focus",
+                kind: isLongBreak ? "longBreak" : pomodoroBreak ? "break" : "focus",
                 label: Translation.tr("Pomodoro"),
-                minutes: Math.floor((long ? longBreakTime : pomodoroBreak ? breakTime : focusTime) / 60)
+                minutes: Math.floor((isLongBreak ? longBreakTime : pomodoroBreak ? breakTime : focusTime) / 60)
             });
 
             if (!pomodoroBreak) {

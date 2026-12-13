@@ -416,7 +416,7 @@ Column {
         delegate: Column {
             id: check
             required property var modelData
-            readonly property bool short: ["warn", "bad", "fail"].indexOf(check.modelData.level) >= 0
+            readonly property bool needsAttention: ["warn", "bad", "fail"].indexOf(check.modelData.level) >= 0
             readonly property var words: root.plain(check.modelData)
             width: root.width
             spacing: LithicTokens.space.s1
@@ -435,14 +435,14 @@ Column {
                     width: parent.width - LithicTokens.size.factsLabelWidth - parent.spacing
                     text: check.words.value
                     typeRole: "body"
-                    ink: check.short ? Lithic.amber : Lithic.fg
+                    ink: check.needsAttention ? Lithic.amber : Lithic.fg
                     wrapMode: Text.Wrap
                     elide: Text.ElideNone
                 }
             }
             Label {
                 width: parent.width
-                visible: check.short && check.words.hint !== ""
+                visible: check.needsAttention && check.words.hint !== ""
                 leftPadding: LithicTokens.size.factsLabelWidth + LithicTokens.space.s3
                 text: check.words.hint
                 typeRole: "detail"

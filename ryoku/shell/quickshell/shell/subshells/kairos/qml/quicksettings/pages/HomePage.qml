@@ -38,14 +38,14 @@ Column {
     }
     onDdcBusChanged: page.readDdc()
     Component.onCompleted: page.readDdc()
-    function setBrightness(v, final) {
+    function setBrightness(v, commitChange) {
         var pct = Math.max(1, Math.round(v * 100));
         if (Devices.backlightAvailable) {
             Devices.setBacklight(pct);
             return;
         }
         // every ddc write is a slow i2c round trip, so an external screen only gets where the drag lands
-        if (!final || page.ddcBus === "")
+        if (!commitChange || page.ddcBus === "")
             return;
         Devices.setBrightness(page.ddcBus, pct);
         var next = Object.assign({}, page.ddcCache);

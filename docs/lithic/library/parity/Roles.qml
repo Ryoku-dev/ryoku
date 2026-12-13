@@ -5,11 +5,11 @@ Item {
     readonly property var roleNames: ["ground", "stone1", "stone2", "stone3", "stone4", "slab", "field", "vein", "edge", "fg", "fg2", "fg3", "sel", "onSel", "onSel2", "gold", "onGold", "goldInk", "jade", "lapis", "amber", "jasper", "scrim", "container"]
 
     function hex(c) {
-        var byte = function(v) {
+        var hexByte = function(v) {
             var s = Math.round(v * 255).toString(16);
             return s.length < 2 ? "0" + s : s;
         };
-        return "#" + byte(c.r) + byte(c.g) + byte(c.b) + byte(c.a);
+        return "#" + hexByte(c.r) + hexByte(c.g) + hexByte(c.b) + hexByte(c.a);
     }
 
     function report() {

@@ -51,15 +51,15 @@ Item {
         }
 
         function test_longLabelWrapsAndGrowsItsRow() {
-            var short = row(0), long = row(1);
-            var label = side(long, true);
+            var shortRow = row(0), longRow = row(1);
+            var label = side(longRow, true);
             verify(label.lineCount > 1, "a long label wraps");
             verify(!label.truncated, "a long label never elides");
             compare(label.width, LithicTokens.size.factsLabelWidth, "the label keeps the 140 column");
-            compare(short.height, LithicTokens.size.factsRowHeight, "a one-line row stays 44");
-            verify(long.height > LithicTokens.size.factsRowHeight, "the row grows past 44");
-            verify(long.height >= label.implicitHeight, "the row fits its taller side");
-            compare(long.y, short.y + short.height, "rows stack without overlap");
+            compare(shortRow.height, LithicTokens.size.factsRowHeight, "a one-line row stays 44");
+            verify(longRow.height > LithicTokens.size.factsRowHeight, "the row grows past 44");
+            verify(longRow.height >= label.implicitHeight, "the row fits its taller side");
+            compare(longRow.y, shortRow.y + shortRow.height, "rows stack without overlap");
         }
 
         function test_valuesKeepTheirColumnAndGap() {

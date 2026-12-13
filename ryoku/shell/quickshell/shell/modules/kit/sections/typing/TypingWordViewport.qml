@@ -28,15 +28,15 @@ Flickable {
                 const end = i === length;
                 if (end && word + 1 === engine.targetWords.length)
                     break;
-                const char = end ? " " : target[i] ?? input[i];
+                const character = end ? " " : target[i] ?? input[i];
                 const entered = i < input.length || word < engine.currentWordIndex;
                 let color = !entered ? Lithic.fg3 : (store.blindMode || input[i] === target[i] ? Lithic.fg : Lithic.jasper);
                 if (store.highlightCurrentWord && !active)
                     color = Lithic.fg3;
                 const caret = active && i === input.length && store.caretStyle !== "off";
                 const decoration = caret && store.caretStyle !== "line" ? (store.caretStyle === "block" ? 'background-color:' + Lithic.sel + ';' : 'text-decoration:underline;') : '';
-                parts.push('<span style="color:' + color + ';' + decoration + '">' + htmlEscape(char) + '</span>');
-                position += char.length;
+                parts.push('<span style="color:' + color + ';' + decoration + '">' + htmlEscape(character) + '</span>');
+                position += character.length;
             }
         }
         return { text: parts.join(""), caret: caretPosition };
