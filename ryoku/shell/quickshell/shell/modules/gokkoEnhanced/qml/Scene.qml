@@ -11,7 +11,39 @@ Item {
     property string overlay: ""
     property string selectionId: ""
     readonly property var surface: shelf.surface
-    Launcher { id: launchpad }
+    Launcher { id: launchpad; reserveCorner: shelf.activation !== 1 }
+    readonly property bool launchpadOpen: launchpad.openRequested
+    Loader {
+        active: !!root.modelData && shelf.activation !== 1
+        sourceComponent: PanelWindow {
+            screen: root.modelData
+            color: "transparent"
+            anchors { left: true; bottom: true }
+            implicitWidth: 8
+            implicitHeight: 8
+            exclusionMode: ExclusionMode.Ignore
+            WlrLayershell.layer: WlrLayer.Overlay
+            WlrLayershell.namespace: "gokko-launchpad-corner"
+            WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
+            MouseArea {
+                id: corner
+                anchors.fill: parent
+                hoverEnabled: true
+                acceptedButtons: Qt.NoButton
+                property bool armed: true
+                onEntered: if (armed && !launchpad.shown && !root.overlay && Host.runtime?.bar?.hostPop !== "spot") dwell.restart()
+                onExited: { dwell.stop(); armed = true }
+            }
+            Timer {
+                id: dwell
+                interval: 160
+                onTriggered: if (corner.armed && corner.containsMouse && !launchpad.shown && !root.overlay && Host.runtime?.bar?.hostPop !== "spot") {
+                    corner.armed = false
+                    launchpad.show(root.output)
+                }
+            }
+        }
+    }
     Connections {
         target: Host.runtime?.bar || null
         function onHostPopChanged() {

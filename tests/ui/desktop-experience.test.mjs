@@ -404,3 +404,19 @@ test("app folders share the surface material policy",()=>{
     assert.equal(catalog.material(folder,{},{},"launcher"),"frost")
     assert.equal(catalog.material(folder,{material:4},{},"launcher"),"frost")
 })
+
+test("launchpad activation preserves configured dock button placement",()=>{
+    const keys=["Apps","Launcher","w3"]
+    assert.deepEqual(Array.from(catalog.launchpadModules(keys,0)),["Apps","w3"])
+    assert.deepEqual(Array.from(catalog.launchpadModules(keys,1)),keys)
+    assert.deepEqual(Array.from(catalog.launchpadModules(keys,2)),keys)
+    assert.deepEqual(Array.from(catalog.launchpadModules(["Apps"],2)),["Launchpad","Apps"])
+    assert.deepEqual(keys,["Apps","Launcher","w3"])
+    const s=catalog.createSpace("Home",["Launcher","Apps"])
+    for(const mode of [0,1,2]){
+        s.style.activation=mode
+        assert.ok(catalog.validSpace(s))
+    }
+    s.style.activation=3
+    assert.equal(catalog.validSpace(s),false)
+})

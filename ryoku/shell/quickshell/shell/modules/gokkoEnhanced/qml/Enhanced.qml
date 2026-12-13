@@ -8,6 +8,12 @@ Item {
     property var runtime: null
     Binding { target: Host; property: "runtime"; value: root.runtime }
 
+    function launchpadOpen(name) {
+        for (const session of sessions.instances)
+            if (session.output === name) return session.launchpadOpen
+        return false
+    }
+
     function surfaceFor(name) {
         for (const session of sessions.instances) {
             if (session.output === name)

@@ -7,6 +7,7 @@ import shell.services
 
 Scope {
     id: root
+    property bool reserveCorner: false
     property bool openRequested: false
     readonly property bool shown: openRequested || closing.running
     property string monitor: ""
@@ -55,6 +56,16 @@ Scope {
             right: true
         }
         exclusionMode: ExclusionMode.Ignore
+        mask: Region {
+            width: panel.width
+            height: panel.height
+            Region {
+                intersection: Intersection.Subtract
+                y: panel.height - 8
+                width: root.reserveCorner ? 8 : 0
+                height: root.reserveCorner ? 8 : 0
+            }
+        }
         WlrLayershell.namespace: "gokko-launchpad"
         WlrLayershell.layer: WlrLayer.Overlay
         WlrLayershell.keyboardFocus: root.openRequested ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None

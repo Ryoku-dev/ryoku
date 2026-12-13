@@ -31,6 +31,10 @@ function appFolderIds(options, layout) {
     const name=options?.folder||layout?.dockFolder
     return name?Object.keys(layout?.group||{}).filter(k=>layout.group[k]===name):[]
 }
+function launchpadModules(configured, mode) {
+    if (mode === 0) return configured.filter(k => k !== "Launcher")
+    return configured.includes("Launcher") ? configured.slice() : ["Launchpad"].concat(configured)
+}
 function visibleDockApps(apps, items, layout, canonicalize) {
     const hidden = new Set()
     for (const item of items) {
@@ -130,7 +134,7 @@ function upgrade(data,L) {
 }
 var styleRanges = {
     dock:[30,80], edge:[0,3], align:[0,2], hide:[0,2], zoom:[0,65], distance:[0,70],
-    length:[45,100], material:[0,2], widgets:[0,3], running:[0,1], collapse:[0,1]
+    length:[45,100], activation:[0,2], material:[0,2], widgets:[0,3], running:[0,1], collapse:[0,1]
 }
 var optionRanges = {
     zone:[-720,840], hour12:[0,1], noDate:[0,1], fahrenheit:[0,1], fit:[0,2],

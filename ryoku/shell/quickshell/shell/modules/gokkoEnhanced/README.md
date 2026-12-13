@@ -40,3 +40,8 @@ Launchpad cards use solid colours, plain frosted translucency over the blurred w
 Right-click the enhanced Dock and choose Create folder with apps. Enter a name and select installed apps in the editor. Click the folder icon to open its app grid; click outside to close it. App Folder is also available in both galleries under Items. Existing named launcher groups remain supported. Folder (filesystem) opens the configured directory in the file manager.
 
 Horizontal vinyl widgets frame a cropped record with track artwork in the center. Square and portrait variants show the full disc. Playback drives the rotation and pausing stops it. The fullscreen vinyl presentation is unchanged.
+
+
+### Launchpad activation
+
+In Dock settings > General, choose Hot corner (default), Dock button, or Both. Hold the pointer briefly at the bottom-left corner of the enhanced Dock's output to open Launchpad. The Dock context menu also offers Open Launchpad. Spotlight remains the primary launcher. The paired MacShell catalogue uses its original desktop-widget glass material for Spotlight.

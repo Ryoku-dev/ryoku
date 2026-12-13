@@ -46,7 +46,8 @@ Item {
     readonly property int mode: root.pref("hide")
     readonly property bool shown: (!!openFolder && widgetModules.includes(openFolder)) || stageEditing || hover.hovered || railHover.hovered || Dock.menuScreen === output && Dock.menuOpen || mode === 0 || mode === 1 && (workspace ? !workspace.occupied : !Dock.anyFocused)
     readonly property var configuredModules: space.items.map(keyOf)
-    readonly property var modules: (configuredModules.includes("Launcher") ? configuredModules : ["Launchpad"].concat(configuredModules)).filter(k => k === "Launchpad" || !space.style.collapse || Media.playing || C.descriptor(instance(k).key).group!=="Music")
+    readonly property int activation: space.style.activation ?? 0
+    readonly property var modules: C.launchpadModules(configuredModules,activation).filter(k => k === "Launchpad" || !space.style.collapse || Media.playing || C.descriptor(instance(k).key).group!=="Music")
     readonly property var widgetModules: modules.filter(k => k !== "Apps" && k !== "Launcher" && k !== "Launchpad")
     function unitsFor(kind) {
         if(kind==="Apps")return stageEditing ? Math.max(1,apps.length) : apps.length;
@@ -208,6 +209,7 @@ Item {
                         root.inspect(id)
                     }
                 }
+                DockAction { text: "Open Launchpad"; onTriggered: root.launchpadRequested() }
                 DockAction { text: "Add widgets"; onTriggered: root.editModules() }
                 DockAction { text: "Dock settings"; onTriggered: root.openSettings() }
             }
@@ -264,25 +266,19 @@ Item {
                 }
             }
             Loader {
+                active: root.activation !== 0
                 readonly property string buttonKey: root.modules.includes("Launcher") ? "Launcher" : "Launchpad"
                 x: root.horizontal ? 8 + root.offset(buttonKey) : 5
                 y: root.horizontal ? 5 : 8 + root.offset(buttonKey)
                 width: root.unit
                 height: root.unit
                 sourceComponent: Item {
-                    Grid {
-                        anchors.centerIn: parent
-                        columns: 3
-                        spacing: root.unit * 0.055
-                        Repeater {
-                            model: 9
-                            Rectangle {
-                                width: root.unit * 0.15
-                                height: width
-                                radius: width * 0.32
-                                color: "#e5ffffff"
-                            }
-                        }
+                    Image {
+                        anchors.centerIn:parent
+                        width:root.unit*.66;height:width
+                        source:Qt.resolvedUrl("launchpad.svg")
+                        sourceSize:Qt.size(Math.ceil(width*2),Math.ceil(height*2))
+                        fillMode:Image.PreserveAspectFit
                     }
                     Accessible.name: "Launchpad"
                     Accessible.role: Accessible.Button

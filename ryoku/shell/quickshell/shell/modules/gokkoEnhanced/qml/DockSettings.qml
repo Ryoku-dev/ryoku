@@ -10,7 +10,7 @@ Flickable {
     readonly property string section: studio.section
     readonly property var space: studio.space
     readonly property var controls: ({
-            General: [["edge", "Position", ["Bottom", "Left", "Right", "Top"]], ["align", "Alignment", ["Start", "Centre", "End"]], ["hide", "Hide", ["Never", "Smart", "Always"]], ["distance", "Screen distance", 8, 0, 70], ["zoom", "Magnification", 38, 0, 65]],
+            General: [["activation", "Launchpad activation", ["Hot corner", "Dock button", "Both"]], ["edge", "Position", ["Bottom", "Left", "Right", "Top"]], ["align", "Alignment", ["Start", "Centre", "End"]], ["hide", "Hide", ["Never", "Smart", "Always"]], ["distance", "Screen distance", 8, 0, 70], ["zoom", "Magnification", 38, 0, 65]],
             Appearance: [["material", "Dock background", ["Glass", "Fill", "Clear"]], ["widgets", "Widget background", ["Automatic / Glass", "Solid colour", "Frosted", "No background"]], ["dock", "Icon size", 48, 30, 80], ["length", "Maximum length", 100, 45, 100]],
             "Dock Items": [["running", "Running apps", ["Hide", "Show"]]],
             Music: [["collapse", "When paused", ["Keep player", "Collapse"]]]
