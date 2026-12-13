@@ -35,7 +35,7 @@ func TestSessionGap(t *testing.T) {
 	t.Setenv("PATH", bin)
 
 	entries := t.TempDir()
-	if err := os.WriteFile(filepath.Join(entries, "niri.desktop"), []byte("[Desktop Entry]\n"), 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(entries, "niri.desktop"), []byte("[Desktop Entry]\nExec=niri\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	orig := sessionEntryDirs
@@ -60,6 +60,44 @@ func TestSessionGap(t *testing.T) {
 	t.Setenv("PATH", t.TempDir())
 	if got := SessionGap(ProviderNiri); got != "compositor" {
 		t.Errorf("entry without a compositor = %q, want compositor", got)
+	}
+}
+
+func TestSessionOfferedByDistributionLauncher(t *testing.T) {
+	for _, variant := range []struct{ provider, bin, launcher string }{
+		{ProviderHyprland, "Hyprland", "start-hyprland"},
+		{ProviderNiri, "niri", "niri-session"},
+		{ProviderUmbriel, "umbriel", "start-umbriel"},
+	} {
+		t.Run(variant.provider, func(t *testing.T) {
+			bin, entries := t.TempDir(), t.TempDir()
+			t.Setenv("PATH", bin)
+			orig := sessionEntryDirs
+			t.Cleanup(func() { sessionEntryDirs = orig })
+			sessionEntryDirs = func() []string { return []string{entries} }
+			for _, name := range []string{variant.bin, variant.launcher} {
+				if err := os.WriteFile(filepath.Join(bin, name), []byte("#!/bin/sh\n"), 0o755); err != nil {
+					t.Fatal(err)
+				}
+			}
+			launcher := variant.launcher
+			if variant.provider == ProviderHyprland {
+				launcher = filepath.Join(bin, launcher)
+			}
+			body := "[Desktop Entry]\nName=Wayland\nExec=" + launcher + "\n"
+			if err := os.WriteFile(filepath.Join(entries, "alternate.desktop"), []byte(body), 0o644); err != nil {
+				t.Fatal(err)
+			}
+			if !SessionOffered(variant.provider, []string{entries}) || !SessionReady(variant.provider) {
+				t.Fatalf("session rejected with entry %q", body)
+			}
+			if err := os.Remove(filepath.Join(bin, variant.launcher)); err != nil {
+				t.Fatal(err)
+			}
+			if got := SessionGap(variant.provider); got != "entry" {
+				t.Fatalf("missing launcher: gap = %q, want entry", got)
+			}
+		})
 	}
 }
 

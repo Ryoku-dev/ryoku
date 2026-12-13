@@ -40,7 +40,7 @@ func runWm(args []string) error {
 	}
 }
 
-func wmPackage(name string) string { return "ryoku-desktop-" + name }
+func wmPackage(name string) string { return wm.VariantPackage(name) }
 
 func wmSelectable(packageAvailable, deployed bool) bool {
 	return packageAvailable || deployed
@@ -59,7 +59,7 @@ func wmDeployed(name string) bool {
 	if dir == "" {
 		return false
 	}
-	if _, err := os.Stat(filepath.Join(configHome(), dir)); err != nil {
+	if info, err := os.Stat(filepath.Join(configHome(), dir)); err != nil || !info.IsDir() {
 		return false
 	}
 	return wm.SessionReady(name)
@@ -74,7 +74,8 @@ type wmProvider struct {
 	ConfigDir string `json:"configDir"`
 	Installed bool   `json:"installed"`
 	// Available means the host repositories can install the variant package.
-	Available bool `json:"available"`
+	Available       bool `json:"available"`
+	RequiresUpgrade bool `json:"requiresUpgrade"`
 	// Selectable also admits a complete checkout deployment. The Hub can switch
 	// to one without installing anything even when its package is not published
 	// for this host.
@@ -96,18 +97,20 @@ func wmList() error {
 	out := []wmProvider{}
 	for _, name := range wm.Providers() {
 		pkg := wmPackage(name)
-		available := pkgAvailable(pkg)
 		deployed := wmDeployed(name)
+		plan := wm.VariantInstallFor(name, deployed)
+		available := plan != wm.VariantUnavailable
 		p := wmProvider{
-			Name:          name,
-			Package:       pkg,
-			ConfigDir:     wm.ConfigDir(name),
-			Installed:     pkgInstalled(pkg),
-			Available:     available,
-			Selectable:    wmSelectable(available, deployed),
-			Deployed:      deployed,
-			Active:        detection.Live && name == detection.Name,
-			PackageSource: wm.CompositorPackageSource(name).Description,
+			Name:            name,
+			Package:         pkg,
+			ConfigDir:       wm.ConfigDir(name),
+			Installed:       pkgInstalled(pkg),
+			Available:       available,
+			RequiresUpgrade: plan == wm.VariantUpgrade,
+			Selectable:      wmSelectable(available, deployed),
+			Deployed:        deployed,
+			Active:          detection.Live && name == detection.Name,
+			PackageSource:   wm.CompositorPackageSource(name).Description,
 		}
 		if !p.Selectable {
 			p.Reason = pkgUnavailableReason(pkg)
@@ -134,8 +137,9 @@ type wmPreviewReport struct {
 	Installed bool   `json:"installed"`
 	// Available is package availability; Selectable additionally accepts a
 	// complete checkout deployment that needs no install.
-	Available  bool `json:"available"`
-	Selectable bool `json:"selectable"`
+	Available       bool `json:"available"`
+	RequiresUpgrade bool `json:"requiresUpgrade"`
+	Selectable      bool `json:"selectable"`
 	// PackageSource mirrors wmProvider's: where the compositor itself
 	// comes from on this host, for the switch sheet's disclosure line.
 	PackageSource string `json:"packageSource,omitempty"`
@@ -159,20 +163,22 @@ func wmPreview(name string) error {
 		return fmt.Errorf("unknown compositor %q", name)
 	}
 	store := desktopStorePath()
-	available := pkgAvailable(wmPackage(name))
 	deployed := wmDeployed(name)
+	plan := wm.VariantInstallFor(name, deployed)
+	available := plan != wm.VariantUnavailable
 	out := wmPreviewReport{
-		Target:        name,
-		Active:        wm.Detect().Name,
-		Package:       wmPackage(name),
-		ConfigDir:     wm.ConfigDir(name),
-		Installed:     pkgInstalled(wmPackage(name)),
-		Available:     available,
-		Selectable:    wmSelectable(available, deployed),
-		PackageSource: wm.CompositorPackageSource(name).Description,
-		Deployed:      deployed,
-		KeybindCount:  storeKeybindCount(store),
-		Unhonored:     []wm.Unhonored{},
+		Target:          name,
+		Active:          wm.Detect().Name,
+		Package:         wmPackage(name),
+		ConfigDir:       wm.ConfigDir(name),
+		Installed:       pkgInstalled(wmPackage(name)),
+		Available:       available,
+		RequiresUpgrade: plan == wm.VariantUpgrade,
+		Selectable:      wmSelectable(available, deployed),
+		PackageSource:   wm.CompositorPackageSource(name).Description,
+		Deployed:        deployed,
+		KeybindCount:    storeKeybindCount(store),
+		Unhonored:       []wm.Unhonored{},
 	}
 	// Best-effort: the target may not be installed yet, and DryRun then errors
 	// rather than authoring its config. The report degrades, it does not fail.
@@ -203,13 +209,6 @@ func wmKnown(name string) bool {
 		}
 	}
 	return false
-}
-
-// pkgAvailable reports whether the host's configured repositories provide a
-// package, so an unavailable target is shown honestly instead of offering a
-// switch whose transaction would fail.
-func pkgAvailable(pkg string) bool {
-	return exec.Command("ryoku-host", "pkg", "available", pkg).Run() == nil
 }
 
 func pkgUnavailableReason(pkg string) string {

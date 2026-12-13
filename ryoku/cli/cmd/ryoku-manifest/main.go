@@ -15,6 +15,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"time"
 
@@ -141,11 +142,17 @@ func readDirBodies(dir, name string) (map[string]string, error) {
 			continue
 		}
 		b, err := os.ReadFile(filepath.Join(dir, e.Name(), name))
-		if err != nil {
+		if os.IsNotExist(err) {
 			continue
 		}
+		if err != nil {
+			return nil, err
+		}
 		body := string(b)
-		if !strings.Contains(body, "pkgname=") && !strings.Contains(body, "compositorPackages") {
+		if name == "caps.go" && !slices.Contains(ryokumanifest.CompositorPackages(body), "ryoku-desktop-"+e.Name()) {
+			return nil, fmt.Errorf("%s/%s must declare its desktop variant in compositorPackages", e.Name(), name)
+		}
+		if name == "PKGBUILD" && !strings.Contains(body, "pkgname=") {
 			continue
 		}
 		out[e.Name()] = body

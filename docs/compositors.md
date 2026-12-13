@@ -379,24 +379,25 @@ being left; pruning stays deploy's and the package's job.
 
 ## Switching
 
-    ryoku wm use <name> [--keep-previous|--remove-previous]
+    ryoku wm use <name> [--keep-previous|--remove-previous] [--upgrade]
 
-It previews first: what carries over, what the target cannot honour and why, and
-that the compositor you are leaving keeps its `wm.<name>.*` settings in the store
-so they return if you come back. Then it installs `ryoku-desktop-<name>` as a
-plain pacman transaction, which is what lets `ryoku rollback` undo the switch.
-Both variants may be installed at once, so the switch never removes the desktop
-you are leaving unless you ask it to: a second switch is a config change with no
-package transaction at all. Ryoku Settings offers the same flow on Windows > Window manager.
+In Ryoku Hub, open Windows > Window manager. **Install** adds a missing
+session. **Switch** selects a session already on the machine. Both preview
+which settings carry over and keep the current desktop by default. Sign out
+when ready and pick the new session at the greeter. Settings that only the
+previous compositor understands stay in the store for a return visit.
 
-A checkout box installs nothing: the switch declares the target ready and the
-user picks it at the greeter. That promise is only true when the greeter can
-actually boot the session, so `deployedProvider` (and `ryoku-hub`'s matching
-`wmDeployed`) require `wm.SessionReady`: the compositor binary is installed
-and a greeter directory lists `<name>.desktop`. A deployed provider binary and
-a config tree are not enough on their own -- they are exactly what a checkout
-leaves behind, and a switch built on them alone told the user to log out and
-pick a session that was never there.
+When a local package index is too old, the host checks the configured Ryoku
+channel without changing the machine's indexes. On Arch, a newly published
+variant can require a full system update. The Hub asks for **Update and
+install** in that case. The CLI requires explicit consent through
+`--upgrade`. A failed install leaves the previous desktop in place.
+
+A deployed session needs a working provider, its configuration directory,
+the compositor executable and a greeter session entry. When all are present
+the switch needs no download, even on a checkout with no variant package.
+A new package installation lays down the configuration and checks session
+readiness before Ryoku suggests logging out.
 
 Keeping the old compositor installed means switching back needs no download, at
 the cost of its packages staying on disk. Removing it reclaims those, which

@@ -321,6 +321,14 @@ var compositorBins = map[string]string{
 	ProviderUmbriel:  "umbriel",
 }
 
+// Official wayland-session entries may start a wrapper that sets up the
+// session environment before it runs the compositor.
+var sessionLaunchers = map[string]string{
+	ProviderHyprland: "start-hyprland",
+	ProviderNiri:     "niri-session",
+	ProviderUmbriel:  "start-umbriel",
+}
+
 // VariantPackage returns the package that owns a known provider's Ryoku
 // desktop variant.
 func VariantPackage(name string) string {
@@ -351,7 +359,7 @@ func SessionOffered(name string, dirs []string) bool {
 				continue
 			}
 			body, err := os.ReadFile(filepath.Join(dir, entry.Name()))
-			if err == nil && desktopEntryLaunches(body, bin) {
+			if err == nil && desktopEntryLaunches(body, bin, sessionLaunchers[name]) {
 				return true
 			}
 		}
@@ -359,9 +367,9 @@ func SessionOffered(name string, dirs []string) bool {
 	return false
 }
 
-func desktopEntryLaunches(body []byte, bin string) bool {
+func desktopEntryLaunches(body []byte, bin, launcher string) bool {
 	inDesktopEntry := false
-	binBytes := []byte(bin)
+	launches := false
 	for len(body) > 0 {
 		line := body
 		if i := bytes.IndexByte(body, '\n'); i >= 0 {
@@ -386,15 +394,16 @@ func desktopEntryLaunches(body []byte, bin string) bool {
 		for end < len(value) && value[end] != ' ' && value[end] != '\t' {
 			end++
 		}
-		executable := bytes.Trim(value[:end], `"'`)
-		if slash := bytes.LastIndexByte(executable, '/'); slash >= 0 {
-			executable = executable[slash+1:]
+		executable := string(bytes.Trim(value[:end], `"'`))
+		if _, err := exec.LookPath(executable); err != nil {
+			return false
 		}
-		if bytes.Equal(executable, binBytes) {
-			return true
+		if bytes.Equal(key, []byte("Exec")) {
+			base := filepath.Base(executable)
+			launches = base == bin || base == launcher
 		}
 	}
-	return false
+	return launches
 }
 
 // sessionEntryDirs are the directories a greeter lists wayland-session entries
@@ -420,11 +429,8 @@ func SessionGap(name string) string {
 	if _, err := exec.LookPath(compositorBins[name]); err != nil {
 		return "compositor"
 	}
-	entry := name + ".desktop"
-	for _, d := range sessionEntryDirs() {
-		if _, err := os.Stat(filepath.Join(d, entry)); err == nil {
-			return ""
-		}
+	if SessionOffered(name, sessionEntryDirs()) {
+		return ""
 	}
 	return "entry"
 }

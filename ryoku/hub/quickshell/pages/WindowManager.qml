@@ -34,6 +34,10 @@ Item {
     readonly property string activeName: Settings.provider !== "" ? Settings.provider : (root.activeProvider ? root.activeProvider.name : "")
     readonly property var pendingItem: Attention.items.find(i => i.id === "wm-switch") || null
     readonly property string pendingName: root.pendingItem && root.pendingItem.target ? String(root.pendingItem.target) : ""
+    onPendingNameChanged: {
+        if (root.pendingName === root.terminalTarget)
+            root.terminalTarget = "";
+    }
     readonly property bool hasAlternative: root.providers.some(p => p.active !== true && p.selectable === true)
 
     // a read that failed, in plain words with the next step; a refusal keeps the backend's reason
@@ -88,6 +92,10 @@ Item {
             return I18n.tr("Installed");
         if (p.deployed === true)
             return I18n.tr("Ready to use");
+        if (p.selectable !== true)
+            return "";
+        if (p.requiresUpgrade === true)
+            return I18n.tr("A system update is needed to install it");
         return I18n.tr("Installs when you switch to it");
     }
 
@@ -137,6 +145,10 @@ Item {
     readonly property var swReclaim: root.swReport && root.swReport.reclaim ? root.swReport.reclaim : null
     readonly property bool swRemovable: root.swReclaim !== null && root.swReclaim.removable === true
     readonly property bool swSelectable: root.swReport !== null && root.swReport.selectable === true
+    readonly property bool swUpgrade: root.swSelectable && root.swReport.requiresUpgrade === true
+    readonly property string swAction: root.swUpgrade ? I18n.tr("Update and install")
+        : root.swReport && !root.swReport.installed && !root.swReport.deployed
+            ? I18n.tr("Install and switch") : I18n.tr("Switch to %1").replace("%1", root.swName)
     readonly property var swReasons: {
         var seen = {}, out = [];
         var u = root.swReport && root.swReport.unhonored ? root.swReport.unhonored : [];
@@ -171,7 +183,7 @@ Item {
             try {
                 r = JSON.parse(out);
             } catch (e) {}
-            root.swReport = ok ? r : null;
+            root.swReport = ok && r && r.target === p.name ? r : null;
             if (!root.swReport) {
                 root.swError = root.readError(I18n.tr("What carries over could not be worked out."), err, code, late);
                 root.swPhase = "failed";
@@ -187,7 +199,7 @@ Item {
         var name = root.swTarget.name;
         var removing = root.swKeep === "remove" && root.swRemovable;
         // nothing to install and nothing to remove needs no password, so it runs here
-        if (root.swReport.deployed === true && !removing) {
+        if (root.swReport.deployed === true && !removing && !root.swUpgrade) {
             root.swPhase = "running";
             root.swError = "";
             root.swStopped = false;
@@ -201,9 +213,11 @@ Item {
         }
         // installing asks for a password, so a terminal shows the progress and the prompt
         var line = "ryoku wm use " + root.shq(name) + (removing ? " --remove-previous" : " --keep-previous");
-        root.hub.runInTerminal(line, "dev.ryoku.wm_switch", null, I18n.tr("Done. Press Enter to close."));
+        if (root.swUpgrade)
+            line += " --upgrade";
+        line += " && ryoku-hub wm pending set " + root.shq(name);
+        root.hub.runInTerminal(line, "dev.ryoku.wm_switch");
         root.terminalTarget = name;
-        root.remember(name);
         switchDialog.close();
     }
 
@@ -754,11 +768,12 @@ Item {
             }
             Plaque {
                 visible: !!parent.row && parent.row.switchable === true
+                readonly property bool needsInstall: !!parent.p && !parent.p.installed && !parent.p.deployed
                 anchors.verticalCenter: parent.verticalCenter
                 kind: "line"
                 small: true
-                text: I18n.tr("Switch")
-                accessibleName: I18n.tr("Switch to %1").replace("%1", parent.row ? parent.row.label : "")
+                text: needsInstall ? I18n.tr("Install") : I18n.tr("Switch")
+                accessibleName: (needsInstall ? I18n.tr("Install %1") : I18n.tr("Switch to %1")).replace("%1", parent.row ? parent.row.label : "")
                 onClicked: parent.activate()
             }
         }
@@ -936,7 +951,7 @@ Item {
                 elide: Text.ElideNone
             }
             Label {
-                visible: root.swReport !== null && root.swReport.packageSource
+                visible: root.swReport !== null && !!root.swReport.packageSource
                 width: parent.width
                 text: I18n.tr("The %1 compositor itself comes from %2, not from Ryoku. Ryoku ships the desktop around it.")
                     .replace("%1", root.swName).replace("%2", root.swReport ? root.swReport.packageSource : "")
@@ -1024,7 +1039,7 @@ Item {
         }
 
         Label {
-            visible: root.swReport !== null && root.swReport.deployed !== true && root.swPhase === "review"
+            visible: root.swSelectable && !root.swUpgrade && root.swReport.deployed !== true && root.swPhase === "review"
             width: parent.width
             text: I18n.tr("%1 is installed first. A terminal window opens for your password and shows the progress.").replace("%1", root.swName)
             typeRole: "detail"
@@ -1385,7 +1400,7 @@ Item {
                 { text: I18n.tr("Try again"), kind: "gold", glyph: "refresh", closeOnTrigger: false }
             ] : [
                 { text: I18n.tr("Cancel"), kind: "quiet", closeOnTrigger: true },
-                { text: I18n.tr("Switch to %1").replace("%1", root.swName), kind: "gold", enabled: !root.swLoading && root.swSelectable, closeOnTrigger: false }
+                { text: root.swAction, kind: "gold", enabled: !root.swLoading && root.swSelectable, closeOnTrigger: false }
             ]
         onActionTriggered: index => {
             if (root.swPhase === "done") {
@@ -1419,6 +1434,16 @@ Item {
                     typeRole: "body"
                     inkRole: "fg2"
                 }
+            }
+
+            Label {
+                visible: root.swUpgrade && root.swPhase === "review"
+                width: parent.width
+                text: I18n.tr("Installing %1 also updates all system packages. A terminal will ask for your password and show progress. You can start the new session at your next sign-in.").replace("%1", root.swName)
+                typeRole: "body"
+                ink: Lithic.amber
+                wrapMode: Text.Wrap
+                elide: Text.ElideNone
             }
 
             // after the switch: the one next step

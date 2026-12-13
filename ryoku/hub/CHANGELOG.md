@@ -7,6 +7,7 @@
   levels and keeps the Hyprdrive swipe on the plugin page.
 - Umbriel users can turn title bars on or off in Window Manager.
 ### Fixed
+- Window Manager offers Install for newly published sessions even when the local package list is old. It asks before updating the system.
 - Clicking an open dropdown again closes it. Switching between dropdowns keeps the keyboard on the new menu.
 - Card Studio saves changes even when opened directly. Switching sections resets the scroll position and Layout previews Home.
 - Card sharing reports clipboard failures and waits for the picture to load. Taking a card offline waits for any upload already in progress.

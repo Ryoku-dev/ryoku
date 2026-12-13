@@ -17,6 +17,11 @@ func (a *App) Package(args []string) int {
 		return a.failf("%v", err)
 	}
 	switch args[0] {
+	case "install-plan":
+		if len(args) != 2 {
+			return ExitUsage
+		}
+		return a.packageInstallPlan(manager, args[1])
 	case "advice":
 		if len(args) < 2 {
 			return ExitUsage

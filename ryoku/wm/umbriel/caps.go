@@ -36,6 +36,12 @@ var capsManifest = []wm.Capability{
 	wm.CapOverviewState,
 }
 
+// The release manifest reads this declaration without running a provider.
+var compositorPackages = []string{
+	"ryoku-desktop-umbriel", "umbriel", "xorg-xwayland",
+	"xdg-desktop-portal-umbriel", "wlsunset",
+}
+
 func runCaps() error {
 	caps := wm.Caps{
 		Name:           "umbriel",
@@ -54,10 +60,7 @@ func runCaps() error {
 		// wlsunset holds the warm gamma while the night light is on, over
 		// wlr-gamma-control, which Umbriel serves as a wlroots compositor.
 		NightLightProcess: nightLightBackend,
-		Packages: []string{
-			"ryoku-desktop-umbriel", "umbriel", "xorg-xwayland",
-			"xdg-desktop-portal-umbriel", "wlsunset",
-		},
+		Packages:          compositorPackages,
 	}
 	enc := json.NewEncoder(stdout)
 	enc.SetIndent("", "  ")

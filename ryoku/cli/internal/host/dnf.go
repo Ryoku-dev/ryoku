@@ -126,12 +126,15 @@ func (a *App) dnf(args []string) int {
 		return ExitUsage
 	}
 
-	upgrade := false
+	upgrade, refresh := false, false
 	if verb == "install" {
 		for len(rest) > 0 && strings.HasPrefix(rest[0], "--") {
 			switch rest[0] {
 			case "--upgrade":
 				upgrade = true
+				rest = rest[1:]
+			case "--refresh":
+				refresh = true
 				rest = rest[1:]
 			case "--aur":
 				rest = rest[1:]
@@ -221,6 +224,9 @@ func (a *App) dnf(args []string) int {
 			translated = pending
 		}
 		command := []string{action, "-y", "--setopt=install_weak_deps=False"}
+		if refresh {
+			command = append(command, "--refresh")
+		}
 		return commandExit(a.run(a.dnfCommand(), append(command, translated...)...))
 	case "remove":
 		installed := make([]string, 0, len(translated))

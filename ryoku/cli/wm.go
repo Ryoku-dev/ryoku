@@ -68,6 +68,7 @@ func cmdWm(args []string) {
 
 func wmUsage() {
 	fmt.Print(i18n.T("Usage: ryoku wm <command>\n\n  status            print the detected provider, its capabilities and workspace model\n  caps              print the active provider's capability manifest (JSON)\n  compat <dir>      check a plugin directory against the active provider (JSON)\n  state             print the active provider's current state (JSON)\n  config [name]     print a provider's config dir and the files it owns (JSON)\n  reset-paths       print the config files a factory reset clears (one path per line)\n  handles           print the session IPC handle variables (one per line)\n  use <name>        preview and switch to another compositor (installs its package)\n  act <id> [args]   dispatch a window-manager action through the provider\n  session           print the provider's wayland-session desktop entry\n"))
+	fmt.Print(i18n.T("  use <name> --upgrade  allow a system update if needed to install the compositor\n"))
 	fmt.Print(i18n.T("  outputs <file>    apply and persist a neutral output layout (JSON)\n"))
 	fmt.Print(i18n.T("  nest <dir> <w>x<h> run a hidden session of the compositor, a screen for a program\n"))
 	// added after the usage text was translated; a separate string keeps the existing translations matching
@@ -357,10 +358,12 @@ func cmdWmResetPaths() {
 }
 
 func cmdWmUse(args []string) {
-	keepPrevious := true
+	keepPrevious, allowUpgrade := true, false
 	var rest []string
 	for _, a := range args {
 		switch a {
+		case "--upgrade":
+			allowUpgrade = true
 		case "--remove-previous":
 			keepPrevious = false
 		case "--keep-previous":
@@ -369,20 +372,26 @@ func cmdWmUse(args []string) {
 			rest = append(rest, a)
 		}
 	}
-	if len(rest) == 0 {
-		die("usage: ryoku wm use <name> [--keep-previous|--remove-previous]")
+	if len(rest) != 1 {
+		die("usage: ryoku wm use <name> [--keep-previous|--remove-previous] [--upgrade]")
 	}
 	name := rest[0]
 	if !knownProvider(name) {
 		die("unknown compositor %q; known: %s", name, strings.Join(wm.Providers(), ", "))
 	}
-	active := wm.Detect().Name
+	detection := wm.Detect()
+	active := ""
+	if detection.Live {
+		active = detection.Name
+	}
 	if name == active {
 		fmt.Printf(i18n.T("%s is already the compositor.\n"), name)
 		return
 	}
-	pkg := "ryoku-desktop-" + name
-	if err := targetPackageAvailability(name, pkg); err != nil {
+	pkg := wm.VariantPackage(name)
+	deployed := deployedProvider(name)
+	plan, err := wmSwitchPlan(name, deployed, allowUpgrade)
+	if err != nil {
 		die("%v", err)
 	}
 	store := filepath.Join(sys.ConfigHome(), "ryoku", "desktop.json")
@@ -401,7 +410,7 @@ func cmdWmUse(args []string) {
 	// picking the session at the greeter is the whole move. A package box installs
 	// the target first through the host package seam so the native package manager
 	// and its snapshot hooks handle the switch.
-	if deployedProvider(name) {
+	if deployed {
 		// A checkout box runs deployed trees, so the switch installs no package,
 		// but the leaf scripts (ryoku-monitor and friends) the target's config
 		// and autostart call by bare name live in ~/.local/bin, and deploy.sh
@@ -423,23 +432,13 @@ func cmdWmUse(args []string) {
 				die(i18n.T("could not enable the %s repository for %s: %v"), source.Description, name, err)
 			}
 		}
-		// The variants are not exclusive, so the install leaves the outgoing
-		// compositor in place and "keep" means what it says. Older variants may
-		// still declare the shared virtual as a conflict; only then drop the
-		// outgoing package first.
-		if err := sys.Sudo(wmSwitchInstallArgs(pkg)...); err != nil {
-			out := "ryoku-desktop-" + active
-			if active == "" || active == name || !packageInstalled(out) {
-				die(i18n.T("could not install %s: %v"), pkg, err)
-			}
-			if err := sys.Sudo("ryoku-host", "pkg", "remove", out); err != nil {
-				die(i18n.T("could not install %s, and could not remove %s first: %v"), pkg, out, err)
-			}
-			if err := sys.Sudo(wmSwitchInstallArgs(pkg)...); err != nil {
-				die(i18n.T("could not install %s after removing %s: %v"), pkg, out, err)
-			}
+		// A failed package transaction must never remove the active desktop.
+		if err := sys.Sudo(wmSwitchInstallArgs(pkg, plan)...); err != nil {
+			die(i18n.T("could not install %s: %v"), pkg, err)
 		}
-		fmt.Printf(i18n.T("Installed %s; %s is the compositor at the next login.\n"), pkg, name)
+		if !packageInstalled(pkg) {
+			die(i18n.T("The package manager did not install %s."), pkg)
+		}
 	}
 
 	// The switch is not complete until the target's config is laid down. A package
@@ -453,7 +452,12 @@ func cmdWmUse(args []string) {
 		if err := laySwitchConfig(); err != nil {
 			die(i18n.T("installed %s but could not lay its config down (%v); run `ryoku materialize` before logging out"), pkg, err)
 		}
-		fmt.Printf(i18n.T("Laid down the %s config; log out and pick %s at the greeter.\n"), name, name)
+	}
+	if !deployed && !deployedProvider(name) {
+		die(i18n.T("Installed %s, but the session is not ready. Run `ryoku doctor` before logging out."), pkg)
+	}
+	if !deployed {
+		fmt.Printf(i18n.T("%s is ready. Log out and pick %s at the greeter.\n"), name, name)
 	}
 
 	// Removing the outgoing compositor's packages is a second transaction on
@@ -494,7 +498,7 @@ func deployedProvider(name string) bool {
 	if dir == "" {
 		return false
 	}
-	if _, err := os.Stat(filepath.Join(sys.ConfigHome(), dir)); err != nil {
+	if info, err := os.Stat(filepath.Join(sys.ConfigHome(), dir)); err != nil || !info.IsDir() {
 		return false
 	}
 	return wm.SessionReady(name)
@@ -620,7 +624,7 @@ func printWmSwitchPreview(name, active, store string, report wm.ApplyReport, app
 	}
 	switch {
 	case applyErr != nil:
-		fmt.Printf(i18n.T("  Unavailable features: install %s to preview the exact list.\n"), "ryoku-desktop-"+name)
+		fmt.Printf(i18n.T("  Unavailable features: install %s to preview the exact list.\n"), wm.VariantPackage(name))
 	case len(report.Unhonored) == 0:
 		fmt.Printf(i18n.T("  Unavailable features: none; %s honours every current setting.\n"), name)
 	default:
@@ -671,23 +675,35 @@ func rawLen(raw json.RawMessage) int {
 
 // wmSwitchInstallArgs keeps the switch on the host package seam while preserving
 // the switch-safe overwrite used by Arch's non-interactive transaction.
-func wmSwitchInstallArgs(pkg string) []string {
-	return []string{"ryoku-host", "pkg", "install", "--overwrite", updater.RyokuOverwriteGlob, pkg}
+func wmSwitchInstallArgs(pkg string, plan wm.VariantInstall) []string {
+	args := []string{"ryoku-host", "pkg", "install"}
+	switch plan {
+	case wm.VariantUpgrade:
+		args = append(args, "--upgrade")
+	case wm.VariantRefresh:
+		args = append(args, "--refresh")
+	}
+	return append(args, "--overwrite", updater.RyokuOverwriteGlob, pkg)
 }
 
-func targetPackageAvailability(name, pkg string) error {
-	if packageAvailable(pkg) {
-		return nil
+// Recheck availability after the Hub preview. A newly stale index must not
+// turn a confirmed single-package install into an unconfirmed system update.
+func wmSwitchPlan(name string, deployed, allowUpgrade bool) (wm.VariantInstall, error) {
+	if deployed {
+		return wm.VariantUnavailable, nil
 	}
+	plan := wm.VariantInstallFor(name, false)
+	if plan == wm.VariantUpgrade && !allowUpgrade {
+		return plan, errors.New(i18n.Tf("Installing %s requires a system update. Review the switch again or run `ryoku wm use %s --upgrade`.", name, name))
+	}
+	if plan != wm.VariantUnavailable {
+		return plan, nil
+	}
+	pkg := wm.VariantPackage(name)
 	if reason := packageUnavailableReason(pkg); reason != "" {
-		return errors.New(i18n.Tf("cannot switch to %s: %s", name, reason))
+		return plan, errors.New(i18n.Tf("cannot switch to %s: %s", name, reason))
 	}
-	return errors.New(i18n.Tf("cannot switch to %s yet: %s is unavailable on this host", name, pkg))
-}
-
-func packageAvailable(pkg string) bool {
-	_, err := sys.RunOut("ryoku-host", "pkg", "available", pkg)
-	return err == nil
+	return plan, errors.New(i18n.Tf("cannot switch to %s yet: %s is unavailable on this host", name, pkg))
 }
 
 func packageUnavailableReason(pkg string) string {
@@ -698,8 +714,7 @@ func packageUnavailableReason(pkg string) string {
 	return strings.TrimSpace(out)
 }
 
-// packageInstalled reports whether pkg is installed here, which decides whether
-// a switch has an outgoing variant package to drop.
+// packageInstalled checks the result of the host transaction.
 func packageInstalled(pkg string) bool {
 	_, err := sys.RunOut("ryoku-host", "pkg", "installed", pkg)
 	return err == nil

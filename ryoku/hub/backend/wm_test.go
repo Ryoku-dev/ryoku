@@ -21,7 +21,7 @@ func TestWMListIncludesUnavailableReason(t *testing.T) {
 	bin := t.TempDir()
 	host := `#!/bin/sh
 case "$1:$2:$3" in
-  "pkg:available:$RYOKU_TEST_AVAILABLE_PACKAGE") exit 0 ;;
+  "pkg:install-plan:$RYOKU_TEST_AVAILABLE_PACKAGE") echo install ;;
   "pkg:why:$RYOKU_TEST_UNAVAILABLE_PACKAGE") printf '%s\n' "$RYOKU_TEST_UNAVAILABLE_REASON"; exit 0 ;;
   *) exit 1 ;;
 esac
@@ -93,6 +93,79 @@ func TestWMSelectableAcceptsPackageOrDeployment(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			if got := wmSelectable(tt.packageAvailable, tt.deployed); got != tt.want {
 				t.Fatalf("wmSelectable(%t, %t) = %t, want %t", tt.packageAvailable, tt.deployed, got, tt.want)
+			}
+		})
+	}
+}
+
+func TestWMListAndPreviewWithoutTargetProvider(t *testing.T) {
+	bin := t.TempDir()
+	t.Setenv("PATH", bin)
+	t.Setenv("HOME", t.TempDir())
+	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+	t.Setenv("RYOKU_WM", "")
+	for _, key := range wm.SessionHandles() {
+		t.Setenv(key, "")
+	}
+	t.Setenv("XDG_CURRENT_DESKTOP", wm.ProviderHyprland)
+	t.Setenv("ACTIVE_PKG", wmPackage(wm.ProviderHyprland))
+	t.Setenv("LOCAL_PKG", wmPackage(wm.ProviderNiri))
+	t.Setenv("ABSENT_PKG", wmPackage(wm.ProviderUmbriel))
+	host := `#!/bin/sh
+case "$1:$2:$3" in
+  "pkg:installed:$ACTIVE_PKG") exit 0 ;;
+  "pkg:install-plan:$ACTIVE_PKG"|"pkg:install-plan:$LOCAL_PKG") echo install ;;
+  "pkg:install-plan:$ABSENT_PKG") [ -n "$PLAN" ] && printf '%s\n' "$PLAN" || exit 3 ;;
+  *) exit 3 ;;
+esac
+`
+	if err := os.WriteFile(filepath.Join(bin, "ryoku-host"), []byte(host), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	for _, test := range []struct {
+		plan                       string
+		available, requiresUpgrade bool
+	}{
+		{"upgrade", true, true},
+		{"refresh", true, false},
+		{"install", true, false},
+		{"", false, false},
+	} {
+		t.Run("plan="+test.plan, func(t *testing.T) {
+			t.Setenv("PLAN", test.plan)
+			var err error
+			out := captureStdout(t, func() { err = runWm([]string{"list"}) })
+			if err != nil {
+				t.Fatal(err)
+			}
+			var rows []wmProvider
+			if err := json.Unmarshal([]byte(out), &rows); err != nil {
+				t.Fatal(err)
+			}
+			byName := make(map[string]wmProvider)
+			for _, row := range rows {
+				byName[row.Name] = row
+			}
+			if row := byName[wm.ProviderHyprland]; !row.Active || !row.Installed {
+				t.Fatalf("current desktop = %+v", row)
+			}
+			if row := byName[wm.ProviderNiri]; row.Active || row.Installed || !row.Available || !row.Selectable || row.RequiresUpgrade {
+				t.Fatalf("local package = %+v", row)
+			}
+			row, ok := byName[wm.ProviderUmbriel]
+			if !ok || row.Active || row.Installed || row.Deployed || row.Caps != nil || row.Available != test.available || row.Selectable != test.available || row.RequiresUpgrade != test.requiresUpgrade {
+				t.Fatalf("absent provider = %+v", row)
+			}
+			out = captureStdout(t, func() { err = runWm([]string{"preview", wm.ProviderUmbriel}) })
+			if err != nil {
+				t.Fatal(err)
+			}
+			var preview wmPreviewReport
+			if err := json.Unmarshal([]byte(out), &preview); err != nil {
+				t.Fatal(err)
+			}
+			if preview.Target != row.Name || preview.Active != wm.ProviderHyprland || preview.Installed || preview.Deployed || preview.Exact || preview.Available != row.Available || preview.Selectable != row.Selectable || preview.RequiresUpgrade != row.RequiresUpgrade {
+				t.Fatalf("preview = %+v, list = %+v", preview, row)
 			}
 		})
 	}

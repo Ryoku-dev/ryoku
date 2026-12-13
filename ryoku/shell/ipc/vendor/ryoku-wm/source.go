@@ -2,8 +2,48 @@ package wm
 
 import (
 	"os"
+	"os/exec"
 	"strings"
 )
+
+type VariantInstall string
+
+const (
+	VariantUnavailable VariantInstall = ""
+	VariantLocal       VariantInstall = "install"
+	VariantRefresh     VariantInstall = "refresh"
+	VariantUpgrade     VariantInstall = "upgrade"
+)
+
+// VariantInstallFor is shared by the Hub's preview and the CLI's final
+// check. An absent provider binary says nothing about package availability.
+// A working deployment never needs a network probe or a system upgrade.
+func VariantInstallFor(name string, deployed bool) VariantInstall {
+	pkg := VariantPackage(name)
+	if pkg == "" {
+		return VariantUnavailable
+	}
+	if deployed {
+		if exec.Command("ryoku-host", "pkg", "available", pkg).Run() == nil {
+			return VariantLocal
+		}
+		return VariantUnavailable
+	}
+	out, err := exec.Command("ryoku-host", "pkg", "install-plan", pkg).Output()
+	if err != nil {
+		// A checkout may still have an older host helper without install-plan.
+		if exit, ok := err.(*exec.ExitError); ok && exit.ExitCode() == 2 &&
+			exec.Command("ryoku-host", "pkg", "available", pkg).Run() == nil {
+			return VariantLocal
+		}
+		return VariantUnavailable
+	}
+	switch plan := VariantInstall(strings.TrimSpace(string(out))); plan {
+	case VariantLocal, VariantRefresh, VariantUpgrade:
+		return plan
+	}
+	return VariantUnavailable
+}
 
 // PackageSource describes where a compositor's own packages come from on
 // this host. Ryoku ships the provider and desktop around each compositor;

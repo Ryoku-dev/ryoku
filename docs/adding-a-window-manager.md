@@ -239,6 +239,12 @@ is that something wants to be a capability.
 
 ## You are done when
 
+- The provider declares `var compositorPackages = []string{...}` in `caps.go`
+  and uses that list for `Caps.Packages`. Include `ryoku-desktop-<name>` so
+  the release manifest and the switch preview agree.
+- On a machine with only another session installed, **Install** adds the
+  provider, compositor and portal while keeping the original session. Test
+  with both current indexes and ones that predate the new package.
 - `ryoku wm status` names your compositor and lists its capabilities.
 - `ryoku wm use <name>` previews the switch, honestly listing what will not carry
   over, and Ryoku Settings > Windows > Window manager offers the same flow.

@@ -13,7 +13,6 @@ mkdir -p "$work/qml"
 ln -s "$repo/docs/lithic/library/qml/Lithic" "$work/qml/Lithic"
 ln -s "$repo/docs/lithic/library/go" "$work/go"
 cp -a "$repo/ryoku/hub/quickshell" "$work/hub"
-cp "$here/hub-pages-probe.qml" "$work/hub/probe.qml"
 
 # Settings asks its backends for settings and remembers the last page; stub
 # them so the probe never reads or writes the real configuration.
@@ -22,18 +21,42 @@ for tool in ryoku-hub ryoku ryoku-shell ryostore; do
     chmod +x "$work/bin/$tool"
 done
 
-env -u HYPRLAND_INSTANCE_SIGNATURE -u NIRI_SOCKET \
-PATH="$work/bin:$PATH" \
-XDG_RUNTIME_DIR="$work/run" \
-XDG_CONFIG_HOME="$work/config" \
-XDG_STATE_HOME="$work/state" \
-XDG_CACHE_HOME="$work/cache" \
-QT_QPA_PLATFORM=offscreen \
-QML_XHR_ALLOW_FILE_READ=1 \
-QML2_IMPORT_PATH="$work/qml:$work:${QML2_IMPORT_PATH:-$HOME/.local/lib/qt6/qml}" \
-    timeout 30 qs -p "$work/hub/probe.qml" >"$work/log" 2>&1 || true
-if ! grep -q HUB-PAGES-PROBE-PASS "$work/log"; then
-    sed -n '1,140p' "$work/log"
-    exit 1
-fi
-echo "hub-pages-probe: every Settings page opens and loads"
+run_probe() {
+    cp "$here/$1.qml" "$work/hub/probe.qml"
+    env -u HYPRLAND_INSTANCE_SIGNATURE -u NIRI_SOCKET \
+    PATH="$work/bin:$PATH" \
+    XDG_RUNTIME_DIR="$work/run" \
+    XDG_CONFIG_HOME="$work/config" \
+    XDG_STATE_HOME="$work/state" \
+    XDG_CACHE_HOME="$work/cache" \
+    QT_QPA_PLATFORM=offscreen \
+    QML_XHR_ALLOW_FILE_READ=1 \
+    QML2_IMPORT_PATH="$work/qml:$work:${QML2_IMPORT_PATH:-$HOME/.local/lib/qt6/qml}" \
+        timeout 30 qs -p "$work/hub/probe.qml" >"$work/log" 2>&1 || true
+    if ! grep -q "$2" "$work/log" || grep -qE "WM-FLOW-FAILED|TypeError:|ReferenceError:" "$work/log"; then
+        sed -n '1,140p' "$work/log"
+        exit 1
+    fi
+}
+
+run_probe hub-pages-probe HUB-PAGES-PROBE-PASS
+
+cat >"$work/bin/ryoku-hub" <<'EOF'
+#!/bin/bash
+case "$*" in
+  'wm list')
+    echo '[
+      {"name":"current","active":true,"selectable":true,"installed":true},
+      {"name":"sample","active":false,"installed":false,"deployed":false,"selectable":true,"requiresUpgrade":true},
+      {"name":"fresh","active":false,"installed":false,"deployed":false,"selectable":true},
+      {"name":"local","active":false,"installed":true,"deployed":true,"selectable":true},
+      {"name":"missing","active":false,"selectable":false}
+    ]';;
+  'wm preview sample'|'wm preview fresh')
+    upgrade=false
+    [[ $3 = sample ]] && upgrade=true
+    printf '{"target":"%s","active":"current","selectable":true,"installed":false,"deployed":false,"requiresUpgrade":%s,"keybindCount":7,"reclaim":{"removable":true,"count":3,"size":15000000}}\n' "$3" "$upgrade";;
+esac
+EOF
+run_probe window-manager-flow-probe WM-FLOW-PASS
+echo "hub-pages-probe: every Settings page loads and window manager installs require confirmation"
