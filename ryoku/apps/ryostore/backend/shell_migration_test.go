@@ -118,7 +118,7 @@ func TestLegacyInstallIsUntouchedWhileTheCatalogueIsUnreachable(t *testing.T) {
 	f := newShellFixture(t)
 	old := writeLegacyInstall(t, "caelestia")
 	t.Setenv("RYOSTORE_REVAMPED_BASE", filepath.Join(f.home, "missing-catalogue"))
-	if err := migrateLegacyShellProducts(context.Background(), newRevampedCache()); err == nil {
+	if err := migrateLegacyShellProducts(context.Background(), newCatalogCache()); err == nil {
 		t.Fatal("migration claimed success without a catalogue")
 	}
 	if _, err := readReceipt("barstyles", "caelestia"); err != nil {

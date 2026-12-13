@@ -8,12 +8,12 @@ packages and load through generic hosts.
 
 ## Catalogue boundaries
 
-- `ryostore-revamped` supplies subshells and their independent components under one
+- The `main` branch of `Ryoku-dev/ryostore` supplies subshells and their independent components under one
   `subshells/<id>/` tree. Its authored `item.toml` files generate manifests and
   one `subshells/registry.json`.
-- `ryostore` supplies supported palettes, lockscreens, community components,
-  plugins, Fastfetch presets/emblems and Vesktop themes. Each category has a
-  registry and an owning provider.
+- The `old` branch preserves the earlier catalogue for direct operations on
+  legacy content. Existing `RYOSTORE_BASE` and `ryostore-base` overrides
+  apply to those providers only. The desktop browser lists the v2 catalogue.
 - Nacre, Obi, Sumi, old rices, Ryotunes skins, decor/launcher artwork and
   account profiles are retired from the desktop catalogue. Old receipt-owned
   products remain removable; package-manager-owned applications are removed
@@ -28,12 +28,12 @@ the bar/subshell catalogue through the backend; it does not unconditionally
 fetch every repository file on each open.
 
 The default source is
-`https://raw.githubusercontent.com/ryoku-dev/ryostore-revamped/main`.
+`https://raw.githubusercontent.com/Ryoku-dev/ryostore/main`.
 `RYOSTORE_REVAMPED_BASE` overrides it for the current process. A one-line base
 URL, `file://` path or plain local path in
 `${XDG_CONFIG_HOME:-~/.config}/ryoku/ryostore-revamped-base` is the persistent
 override. Each non-default source gets its own cache namespace under
-`$XDG_CACHE_HOME/ryoku/ryostore-revamped/sources/`.
+`$XDG_CACHE_HOME/ryoku/ryostore/v2/sources/`.
 
 ## Subshells
 
@@ -90,7 +90,7 @@ Hyperion lab and publishes the result on its registry row as
 `metadata.resourceTier` (`light`, `standard` or `heavy`) with the measured
 `metadata.resourceDelta` (`pssMB`, `gpuMB`, `cpuPct`, `wakeupsPerSec`,
 `launchesPerMin`). The tier rule lives with the measurements in
-`ryostore-revamped`. The backend accepts exactly those keys, only on the two
+`ryostore`. The backend accepts exactly those keys, only on the two
 shell categories; anything else fails the registry like any unknown field. An
 unmeasured item simply has no tier.
 
@@ -160,9 +160,9 @@ cannot silently replace another source's installed product.
 
 ## Store sources
 
-Ryostore reads two official stores, always on and not removable:
-`ryostore` (ryoku-dev/ryostore) and `ryostore-revamped`
-(ryoku-dev/ryostore-revamped). Users can add more in Ryostore's Sources view or
+Ryostore has one permanent official source, `ryostore`. Existing installations
+with the source ID `ryostore-revamped` still resolve to that source.
+Users can add more in Ryostore's Sources view or
 with `ryostore sources add <url>`. The list lives in
 `$XDG_CONFIG_HOME/ryoku/ryostore-sources.json`:
 
@@ -173,8 +173,8 @@ with `ryostore sources add <url>`. The list lives in
 
 A store is a static tree with a `ryostore.json` index (`schema`, `name`,
 `description`, `homepage`, `categories`) and one canonical `<category>/registry.json`
-per category, in the same format as the official stores. Authors follow
-[ryostore-revamped/docs/host-a-store.md](https://github.com/ryoku-dev/ryostore-revamped/blob/main/docs/host-a-store.md).
+per category, in the same format as the official store. Authors follow
+[ryostore/docs/host-a-store.md](https://github.com/Ryoku-dev/ryostore/blob/main/docs/host-a-store.md).
 
 - **Addresses.** `https://`, `http://` only on 127.0.0.1, localhost and `[::1]`,
   and `file:///absolute`. No credentials, query or fragment. `add` reads and
@@ -246,7 +246,7 @@ contribution screenshots describe their own components. Hub's modal supports
 fitted images and panning at 100%. Viewing images resolves metadata-only URLs;
 it never prepares executable item code. See
 [subshells.md](subshells.md#preview-media) and the Store's
-[showcase guide](https://github.com/ryoku-dev/ryostore-revamped/blob/main/docs/showcases.md).
+[showcase guide](https://github.com/Ryoku-dev/ryostore/blob/main/docs/showcases.md).
 
 ## Supported providers and activation
 
@@ -288,7 +288,7 @@ provenance. Hardware behavior, owner acceptance and current resource measurement
 remain distinct release gates. A paused candidate is not release certification.
 
 Start with the revamped Store's
-[contribution guide](https://github.com/ryoku-dev/ryostore-revamped/blob/main/CONTRIBUTING.md),
-[modular tutorial](https://github.com/ryoku-dev/ryostore-revamped/blob/main/docs/modular-subshells.md)
-and [porting guide](https://github.com/ryoku-dev/ryostore-revamped/blob/main/docs/porting.md).
+[contribution guide](https://github.com/Ryoku-dev/ryostore/blob/main/CONTRIBUTING.md),
+[modular tutorial](https://github.com/Ryoku-dev/ryostore/blob/main/docs/modular-subshells.md)
+and [porting guide](https://github.com/Ryoku-dev/ryostore/blob/main/docs/porting.md).
 For delivery ownership see [updates.md](updates.md) and [development.md](development.md).

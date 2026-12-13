@@ -156,8 +156,8 @@ class CatalogueExtractionTest(unittest.TestCase):
 
     def test_store_argument_is_removed_from_command_arguments(self):
         root, args = sync._parse_store_arg(
-            ["sync", "--engine", "llm", "--store", "../ryostore-revamped"])
-        self.assertEqual(root, "../ryostore-revamped")
+            ["sync", "--engine", "llm", "--store", "../ryostore"])
+        self.assertEqual(root, "../ryostore")
         self.assertEqual(args, ["sync", "--engine", "llm"])
 
 

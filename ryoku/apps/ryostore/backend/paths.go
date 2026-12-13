@@ -9,13 +9,35 @@ import (
 	"strings"
 )
 
-// The catalogue lives in the Ryostore repo (ryoku-dev/ryostore), fetched from
-// raw GitHub. RYOSTORE_BASE overrides the base for a fork or a local tree under
-// test; the former RYOKU_EXTRAS_BASE is still honoured for one release so a dev
-// with it already exported keeps working.
-const defaultExtrasBase = "https://raw.githubusercontent.com/ryoku-dev/ryostore/main"
+// Only the subshell catalogue is browsable. Direct legacy operations still
+// need their original registries, preserved on the old branch.
+const (
+	storeRepository    = "https://raw.githubusercontent.com/Ryoku-dev/ryostore"
+	defaultCatalogBase = storeRepository + "/main"
+	defaultExtrasBase  = storeRepository + "/old"
+)
 
-const defaultRevampedBase = "https://raw.githubusercontent.com/ryoku-dev/ryostore-revamped/main"
+// The owner and repository are case insensitive on GitHub. Branches and
+// paths in a fork are not aliases of an official catalogue.
+func canonicalBase(raw string) string {
+	base := strings.TrimRight(raw, "/")
+	i := strings.LastIndexByte(base, '/')
+	if i < 0 {
+		return base
+	}
+	repo := strings.TrimSuffix(base[:i], "/refs/heads")
+	switch base[i+1:] {
+	case "main":
+		if strings.EqualFold(repo, storeRepository) || strings.EqualFold(repo, storeRepository+"-revamped") {
+			return defaultCatalogBase
+		}
+	case "old":
+		if strings.EqualFold(repo, storeRepository) {
+			return defaultExtrasBase
+		}
+	}
+	return base
+}
 
 // extrasBaseOverride returns the environment source override, preferring the
 // current RYOSTORE_BASE and falling back to the legacy RYOKU_EXTRAS_BASE.
@@ -28,26 +50,28 @@ func extrasBaseOverride() string {
 
 func extrasBase() string {
 	if b := extrasBaseOverride(); b != "" {
-		return strings.TrimRight(b, "/")
+		return canonicalBase(b)
 	}
 	if b := configuredExtrasBase(); b != "" {
-		return strings.TrimRight(b, "/")
+		return canonicalBase(b)
 	}
 	return defaultExtrasBase
 }
 
-func revampedBaseOverride() string {
+// Keep existing v2 overrides separate. A custom classic mirror should never
+// silently supply the shell code installed by the v2 provider.
+func catalogBaseOverride() string {
 	return os.Getenv("RYOSTORE_REVAMPED_BASE")
 }
 
-func revampedBase() string {
-	if b := revampedBaseOverride(); b != "" {
-		return strings.TrimRight(b, "/")
+func catalogBase() string {
+	if b := catalogBaseOverride(); b != "" {
+		return canonicalBase(b)
 	}
-	if b := configuredRevampedBase(); b != "" {
-		return strings.TrimRight(b, "/")
+	if b := configuredCatalogBase(); b != "" {
+		return canonicalBase(b)
 	}
-	return defaultRevampedBase
+	return defaultCatalogBase
 }
 
 // configuredExtrasBase reads a persistent source override from
@@ -62,7 +86,7 @@ func configuredExtrasBase() string {
 	return strings.TrimSpace(string(b))
 }
 
-func configuredRevampedBase() string {
+func configuredCatalogBase() string {
 	b, err := os.ReadFile(filepath.Join(configHome(), "ryoku", "ryostore-revamped-base"))
 	if err != nil {
 		return ""
@@ -107,12 +131,14 @@ func extrasCacheDir() string {
 	return filepath.Join(root, "sources", hex.EncodeToString(sum[:8]))
 }
 
-func revampedCacheDir() string {
-	root := filepath.Join(xdgCacheHome(), "ryoku", "ryostore-revamped")
-	if revampedBase() == defaultRevampedBase {
+// Neither the old main branch's v1 cache nor an existing revamped snapshot
+// can establish what the new main branch is serving.
+func catalogCacheDir() string {
+	root := filepath.Join(xdgCacheHome(), "ryoku", "ryostore", "v2")
+	if catalogBase() == defaultCatalogBase {
 		return root
 	}
-	sum := sha256.Sum256([]byte(revampedBase()))
+	sum := sha256.Sum256([]byte(catalogBase()))
 	return filepath.Join(root, "sources", hex.EncodeToString(sum[:8]))
 }
 

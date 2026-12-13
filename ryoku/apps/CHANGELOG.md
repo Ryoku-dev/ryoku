@@ -1,6 +1,9 @@
 # Changelog: ryoku/apps/
 
 ## Unreleased
+- The desktop catalogue now comes from `Ryoku-dev/ryostore`. Existing
+  installations keep their receipts and custom catalogue settings.
+
 - **Ryoni is available from Installed apps.** On Arch and CachyOS, open
   Ryoku apps to install, update or remove the standalone assistant. Ryoni
   appears in the launcher after installation.

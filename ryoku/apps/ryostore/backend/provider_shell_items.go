@@ -18,7 +18,7 @@ type shellItemProvider struct {
 
 func newShellItemProvider(category string, cache *Cache) shellItemProvider {
 	if cache == nil {
-		cache = newRevampedCache()
+		cache = newCatalogCache()
 	}
 	return shellItemProvider{category: category, cache: cache}
 }

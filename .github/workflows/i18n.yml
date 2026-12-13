@@ -43,8 +43,8 @@ jobs:
       - name: Checkout shell catalogue
         uses: actions/checkout@v4
         with:
-          repository: Ryoku-dev/ryostore-revamped
-          path: ryostore-revamped
+          repository: Ryoku-dev/ryostore
+          path: ryostore
 
       - name: Set up Python
         uses: actions/setup-python@v5
@@ -53,7 +53,7 @@ jobs:
 
       - name: Extract English
         working-directory: ryoku
-        run: python3 ryoku/i18n/tools/sync.py extract --store ../ryostore-revamped
+        run: python3 ryoku/i18n/tools/sync.py extract --store ../ryostore
 
       - name: List target languages
         id: langs

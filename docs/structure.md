@@ -120,7 +120,7 @@ truth for the live desktop.
   holds the shared singletons every surface reads (`Shells.qml` reads the shells
   index), `barkit/` the `shell.barkit` module items build on, `components/` the shared UI
   primitives, and `utils/` the shared JS. Every other subshell and bar style
-  lives in the catalogue repo `Ryoku-dev/ryostore-revamped` and installs from
+  lives in the catalogue repo `Ryoku-dev/ryostore` and installs from
   RyoStore. Beside it are `ryoshot`, `welcome`
   (the first-run
   guided tour), and `plugins` (the third-party shell plugin runtime:

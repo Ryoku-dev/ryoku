@@ -34,8 +34,8 @@ surfaces use canonical cuts and palette roles, including `shell.barkit.StyleRect
 when porting Rectangle-based controls.
 
 For new designs, start with the Store's
-[modular guide](https://github.com/ryoku-dev/ryostore-revamped/blob/main/docs/modular-subshells.md)
-and [porting walkthrough](https://github.com/ryoku-dev/ryostore-revamped/blob/main/docs/porting.md).
+[modular guide](https://github.com/ryoku-dev/ryostore/blob/main/docs/modular-subshells.md)
+and [porting walkthrough](https://github.com/ryoku-dev/ryostore/blob/main/docs/porting.md).
 
 ## Menus and popout cards
 

@@ -94,7 +94,7 @@ func provenanceFingerprint(it *Item) string {
 // per source (under the same per-base cache dir) so switching bases never
 // cross-contaminates the "seen" baseline.
 func seenRevisionPath() string {
-	return filepath.Join(extrasCacheDir(), "seen-revision")
+	return filepath.Join(catalogCacheDir(), "seen-revision")
 }
 
 func readSeenRevision() string {

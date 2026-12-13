@@ -663,7 +663,7 @@ func TestSourcesCommandJSON(t *testing.T) {
 	if err := json.Unmarshal(out.Bytes(), &list); err != nil || list.Schema != 1 || len(list.Sources) != 2 {
 		t.Fatalf("list printed %s: %v", out.String(), err)
 	}
-	if list.Sources[0]["id"] != "ryostore-revamped" || list.Sources[0]["official"] != true ||
+	if list.Sources[0]["id"] != "ryostore" || list.Sources[0]["official"] != true ||
 		list.Sources[1]["id"] != "acme" || list.Sources[1]["official"] != false ||
 		list.Sources[1]["status"] != "ok" || list.Sources[1]["items"] != float64(1) {
 		t.Fatalf("list %+v", list.Sources)

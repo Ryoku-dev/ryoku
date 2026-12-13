@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-revision=668f654e7b9522bb403a72e598911e964018d688
+revision=c89b731a76d01a64a884c68e82881709e024d250
 repository=https://github.com/Ryoku-dev/ryostore-app
 
 prepare() (

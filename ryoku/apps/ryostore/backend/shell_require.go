@@ -315,7 +315,7 @@ func offeredContribution(ctx context.Context, cache *Cache, offer shellOffer, ki
 // resets every selection that still cannot be served.
 func runShellsRequire(install, fallback bool) (shellsRequireResult, error) {
 	ctx := context.Background()
-	cache := newRevampedCache()
+	cache := newCatalogCache()
 	result := shellsRequireResult{
 		Missing: []shellRequirement{}, Installed: []shellRequirement{}, FellBack: []shellRequirement{}, Kept: []shellRequirement{},
 	}

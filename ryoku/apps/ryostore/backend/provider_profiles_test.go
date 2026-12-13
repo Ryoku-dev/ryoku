@@ -59,7 +59,7 @@ func newProfilesFixture(t *testing.T) profilesFixture {
 		Description: "Tools and a separate desktop for security study.",
 		Tags:        []string{"ctf"}, Screenshots: []string{}, Accent: "#668877", Surface: "#101010",
 		Preview: "assets/preview.webp", Manifest: "manifest.json", ManifestSHA256: manifestHash,
-		Official: true, Upstream: "https://github.com/ryoku-dev/ryostore-revamped",
+		Official: true, Upstream: "https://github.com/Ryoku-dev/ryostore",
 		PackageManagers: []string{"pacman"}, PackageManagersReason: "Profiles need Arch or CachyOS.",
 	}
 	unofficial := entry
@@ -138,14 +138,14 @@ func TestRevampedSourceHasItsOwnBaseAndCacheNamespace(t *testing.T) {
 	root := filepath.Join(t.TempDir(), "revamped")
 	t.Setenv("XDG_CACHE_HOME", filepath.Join(t.TempDir(), "cache"))
 	t.Setenv("RYOSTORE_REVAMPED_BASE", root)
-	cache := newRevampedCache()
+	cache := newCatalogCache()
 	if cache.base != root {
 		t.Fatalf("revamped base = %q, want %q", cache.base, root)
 	}
 	if local, ok := localBase(cache.base); !ok || local != root {
 		t.Fatalf("localBase(%q) = %q, %v", cache.base, local, ok)
 	}
-	wantRoot := filepath.Join(xdgCacheHome(), "ryoku", "ryostore-revamped", "sources")
+	wantRoot := filepath.Join(xdgCacheHome(), "ryoku", "ryostore", "v2", "sources")
 	if !strings.HasPrefix(cache.dir, wantRoot+string(filepath.Separator)) {
 		t.Fatalf("revamped cache = %q, want source under %q", cache.dir, wantRoot)
 	}

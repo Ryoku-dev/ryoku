@@ -134,7 +134,7 @@ an old `qsbar.audioBoost` there.
 QS Bar is also the bar that hosts bar plugins (host `topbarGlyph`). A bar plugin
 shows on the bar and under QS Bar Settings > Community only while QS Bar is
 active. The full widget table and every call are in the item's README
-(`barstyles/qsbar/README.md` in the `Ryoku-dev/ryostore-revamped` catalogue).
+(`subshells/qsbar/README.md` in the `Ryoku-dev/ryostore` catalogue).
 
 ## The dock
 

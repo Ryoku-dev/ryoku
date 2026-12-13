@@ -37,7 +37,7 @@ const (
 )
 
 func assetCacheDir() string {
-	return filepath.Join(extrasCacheDir(), "assets")
+	return filepath.Join(catalogCacheDir(), "assets")
 }
 
 // shouldWarmAssets keeps very large remote catalogues lazy. Their GridView

@@ -7,7 +7,7 @@ import (
 	"strings"
 )
 
-// tiers come from the catalogue's lab runs against Orpheus (ryostore-revamped measurements/)
+// tiers come from the catalogue's lab runs against Orpheus (ryostore measurements/)
 const (
 	tierLight    = "light"
 	tierStandard = "standard"

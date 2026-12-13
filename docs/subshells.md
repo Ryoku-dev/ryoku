@@ -8,7 +8,7 @@ launcher. Users can replace any part without changing the other selections.
 
 Ryoku ships two subshells, **Orpheus** (`orpheus`) and **Kairos** (`kairos`).
 Everything else lives in the catalogue repo
-[Ryoku-dev/ryostore-revamped](https://github.com/Ryoku-dev/ryostore-revamped) and
+[Ryoku-dev/ryostore](https://github.com/Ryoku-dev/ryostore) and
 installs from RyoStore. Complete bundles live under `subshells/`, including
 Gokko, Python, Imi, Shima (`iris`), Nomarchy and Tansu. Independent designs live
 under `barstyles/`: QS Bar, Ricelin, Dynamic Island, Karuma, Orbit,

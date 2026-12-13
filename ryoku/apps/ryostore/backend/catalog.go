@@ -21,12 +21,12 @@ type Provider interface {
 // preserves this order. Providers from the same source share a cache.
 func providers() []Provider {
 	c := newCache()
-	revamped := newRevampedCache()
+	catalog := newCatalogCache()
 	providers := make([]Provider, 0, 21)
 	providers = append(providers,
 		newLockProvider(c),
 		newColorschemeProvider(c),
-		newShellItemProvider("subshells", revamped),
+		newShellItemProvider("subshells", catalog),
 		newShellQMLProvider(dockProducts, c),
 		newShellQMLProvider(launcherProducts, c),
 		newShellQMLProvider(osdProducts, c),

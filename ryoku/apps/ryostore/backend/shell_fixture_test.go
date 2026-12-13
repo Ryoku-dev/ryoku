@@ -53,7 +53,7 @@ func newShellFixture(t *testing.T) *shellFixture {
 }
 
 func (f *shellFixture) cache() *Cache {
-	return newRevampedCache()
+	return newCatalogCache()
 }
 
 func testShellManifest() ShellManifest {

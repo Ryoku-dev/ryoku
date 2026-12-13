@@ -119,7 +119,7 @@ func listSources(ctx context.Context) []sourceEntry {
 	wg.Add(len(entries))
 	go func() {
 		defer wg.Done()
-		entries[0] = describeOfficialSource(ctx, officialRevampedSourceID, "Ryostore", revampedBase(), "subshells/registry.json", []string{"subshells"})
+		entries[0] = describeOfficialSource(ctx, officialStoreID, "Ryostore", catalogBase(), "subshells/registry.json", []string{"subshells"})
 	}()
 	for i, source := range config.Sources {
 		go func() {
@@ -150,7 +150,6 @@ func listSources(ctx context.Context) []sourceEntry {
 	}
 	return entries
 }
-
 
 // describeOfficialSource reads one registry of an official store to tell
 // whether it answers now.
@@ -223,7 +222,7 @@ func addSource(ctx context.Context, rawURL, name string, now time.Time) (sourceE
 	if err != nil {
 		return sourceEntry{}, err
 	}
-	if address == extrasBase() || address == revampedBase() || address == defaultExtrasBase || address == defaultRevampedBase {
+	if officialSourceURL(address) {
 		return sourceEntry{}, fmt.Errorf("that is an official store; it is always on")
 	}
 	if name != "" {
@@ -344,7 +343,7 @@ func setSourceEnabled(id string, enabled bool) (storeSource, error) {
 // dropCatalogSnapshots forgets every launch snapshot after the source set
 // changes, so the next open rebuilds with the stores and installs as they are.
 func dropCatalogSnapshots() {
-	matches, _ := filepath.Glob(filepath.Join(revampedCacheDir(), "catalog*.json"))
+	matches, _ := filepath.Glob(filepath.Join(catalogCacheDir(), "catalog*.json"))
 	for _, match := range matches {
 		_ = os.Remove(match)
 	}

@@ -304,7 +304,7 @@ United States and other countries.
 **Store subshells**
 
 Each item lives in
-[RyoStore](https://github.com/Ryoku-dev/ryostore-revamped/tree/main/subshells)
+[RyoStore](https://github.com/Ryoku-dev/ryostore/tree/main/subshells)
 with its upstream's licence unchanged, a NOTICE and a README that opens with its
 upstream credit. Ryoku Hub tags every item by provenance: **Upstream** when the
 store's bot keeps it in step with its upstream project, then **Official** when the

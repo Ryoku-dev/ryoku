@@ -43,7 +43,7 @@ too. Placeholders (%1, %2, ...) are shielded so they survive translation, and
 overrides/<lang>.json always wins, so a human fix is never overwritten.
 
   python3 sync.py extract
-  python3 sync.py extract --store ../ryostore-revamped
+  python3 sync.py extract --store ../ryostore
   python3 sync.py sync                       # all targets, Google
   python3 sync.py sync --engine llm          # all targets, LLM
   python3 sync.py sync --engine llm --force  # full LLM re-translate

@@ -1,6 +1,6 @@
 package main
 
-// The official store is ryoku-dev/ryostore-revamped. A user may add more: a
+// The official store is Ryoku-dev/ryostore. A user may add more: a
 // static tree with a ryostore.json index and one canonical registry per
 // category, exactly the official product format. A store the user added may
 // only serve the categories in userSourceCategories, every one of which installs
@@ -29,13 +29,13 @@ import (
 )
 
 const (
-	officialExtrasSourceID   = "ryostore"
-	officialRevampedSourceID = "ryostore-revamped"
-	storeIndexName           = "ryostore.json"
-	maxSourceNameRunes       = 48
-	maxSourceDescription     = 280
-	maxSourceURL             = 512
-	maxSourceIDLength        = 32
+	officialStoreID       = "ryostore"
+	legacyCatalogSourceID = "ryostore-revamped"
+	storeIndexName        = "ryostore.json"
+	maxSourceNameRunes    = 48
+	maxSourceDescription  = 280
+	maxSourceURL          = 512
+	maxSourceIDLength     = 32
 )
 
 // userSourceCategories are the categories a store the user added may serve, in
@@ -51,7 +51,7 @@ var userSourceIDPattern = regexp.MustCompile(`^[a-z0-9]+(?:-[a-z0-9]+)*$`)
 
 // reservedSourceIDs name the built-in sources an item can carry.
 var reservedSourceIDs = map[string]bool{
-	officialExtrasSourceID: true, officialRevampedSourceID: true,
+	officialStoreID: true, legacyCatalogSourceID: true,
 	"ryoku": true, "flathub": true, "omarchy": true, "official": true, "local": true,
 }
 
@@ -179,6 +179,20 @@ func normalizeSourceURL(raw string) (string, error) {
 	parsed.Path = strings.TrimRight(path.Clean("/"+parsed.Path), "/")
 	parsed.RawPath = ""
 	return strings.TrimRight(parsed.String(), "/"), nil
+}
+
+// A configured local tree can be written as a bare path or a file URL.
+func officialSourceURL(address string) bool {
+	switch canonicalBase(address) {
+	case defaultCatalogBase, defaultExtrasBase:
+		return true
+	}
+	for _, base := range []string{catalogBase(), extrasBase()} {
+		if normalized, err := normalizeSourceURL(base); err == nil && address == normalized {
+			return true
+		}
+	}
+	return false
 }
 
 func validSourceText(value string, maxRunes int, allowEmpty bool) bool {
@@ -563,14 +577,12 @@ func officialItemSource(item Item) (string, string) {
 		return "ryoku", "Ryoku"
 	}
 	switch item.Category {
-	case "subshells", "barstyles", profilesCategory:
-		return officialRevampedSourceID, "Ryostore"
 	case flatpakCategory:
 		return "flathub", "Flathub"
 	case "omarchy-plugins":
 		return "omarchy", "Omarchy marketplace"
 	}
-	return officialExtrasSourceID, "Ryostore"
+	return officialStoreID, "Ryostore"
 }
 
 // userCategoryProvider is the provider that serves one allowed category from

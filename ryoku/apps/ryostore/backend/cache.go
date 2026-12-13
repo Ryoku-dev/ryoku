@@ -72,13 +72,13 @@ func newCache() *Cache {
 	return newSourceCache(base, fallback, extrasCacheDir())
 }
 
-func newRevampedCache() *Cache {
-	base := revampedBase()
+func newCatalogCache() *Cache {
+	base := catalogBase()
 	fallback := ""
-	if base != defaultRevampedBase && revampedBaseOverride() == "" {
-		fallback = defaultRevampedBase
+	if base != defaultCatalogBase && catalogBaseOverride() == "" {
+		fallback = defaultCatalogBase
 	}
-	return newSourceCache(base, fallback, revampedCacheDir())
+	return newSourceCache(base, fallback, catalogCacheDir())
 }
 
 func newSourceCache(base, fallback, dir string) *Cache {
