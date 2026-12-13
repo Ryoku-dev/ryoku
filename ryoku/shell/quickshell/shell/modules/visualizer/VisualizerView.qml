@@ -147,6 +147,7 @@ Item {
         tiltY: root.cfg.tiltY
         spin: motion.spinDeg
         flipped: root.cfg.mirror
+        phase: motion.phase
     }
 
     // The edge field: one pass over the whole screen, lit by the same wallpaper
@@ -211,6 +212,6 @@ Item {
         primaryColor: root.auraTriad[0]
         secondaryColor: root.auraTriad[1]
         tertiaryColor: root.auraTriad[2]
-        opacity: root.cfg.auraOpacity
+        opacity: root.cfg.auraOpacity * auraMotion.fade
     }
 }

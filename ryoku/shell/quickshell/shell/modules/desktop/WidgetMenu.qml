@@ -83,9 +83,9 @@ QtObject {
         const setScale = v => pid !== "" ? d.placePlugin(pid, v, locked) : Config.setFor(mon, scope + "Scale", v);
         const smaller = StageFunctions.EditModeLogic.steppedScale(scale, -1);
         const larger = StageFunctions.EditModeLogic.steppedScale(scale, 1);
-        const frontKey = pid !== "" ? pid : isViz ? "visualizer" : scope;
-        const front = StageCfg.Config.isFront(d.stageMode, frontKey);
         const selectId = scope === "visualizer" ? "visualizer:" + VizCfg.Config.activeId : scope;
+        const frontKey = pid !== "" ? pid : selectId;
+        const front = StageCfg.Config.isFront(d.stageMode, frontKey);
         const styles = pid !== "" ? [] : menu.styleRows(scope, mon, vizId);
 
         const rows = [

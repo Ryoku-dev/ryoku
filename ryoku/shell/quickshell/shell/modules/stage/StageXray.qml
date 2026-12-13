@@ -134,9 +134,10 @@ Item {
         if (behindLayers.length > 0)
             planes.push({ key: "layersBehind", kind: "layers", indices: behindLayers,
                 title: I18n.tr("Layers"), note: I18n.tr("behind the widgets") });
-        const lifted = xray.cutMode ? xray.placed.filter(id => xray.provider.isFront(id)) : [];
+        const ids = xray.provider ? xray.provider.placedIds : [];
+        const lifted = xray.cutMode ? ids.filter(id => xray.provider.isFront(id)) : [];
         planes.push({ key: "widgets", kind: "widgets",
-            ids: xray.placed.filter(id => lifted.indexOf(id) < 0).concat(xray.visualizerIds),
+            ids: ids.filter(id => lifted.indexOf(id) < 0),
             title: xray.cutMode ? I18n.tr("Behind it") : I18n.tr("Widgets"),
             note: xray.cutMode ? I18n.tr("widgets behind the subject") : "" });
         planes.push({ key: "cut", kind: frontLayers.length > 0 ? "layers" : "missing", indices: frontLayers,

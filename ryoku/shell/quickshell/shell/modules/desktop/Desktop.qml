@@ -814,21 +814,12 @@ Scope {
             visible: root.stageOn
         }
 
-        Item {
-            id: vizHost
-            z: root.stageCut
-                && StageCfg.Config.isFront(root.stageMode, "visualizer") ? 5 : 1.5
-            anchors.fill: parent
-            visible: root.hostsVisualizer
-            opacity: 1 - 0.75 * root.stageFramingDim
-            Loader {
-                anchors.fill: parent
-                active: root.hostsVisualizer
-                sourceComponent: Viz.InlineVisualizer {
-                    anchors.fill: parent
-                    demo: root.stageComposing
-                }
-            }
+        Viz.InlineVisualizer {
+            active: root.hostsVisualizer
+            demo: root.stageComposing
+            viewOpacity: 1 - 0.75 * root.stageFramingDim
+            depthFor: instanceId => root.stageCut
+                && StageCfg.Config.isFront(root.stageMode, "visualizer:" + instanceId) ? 5 : 1.5
         }
 
         // One grip and one frame per rendered instance. Selecting either makes

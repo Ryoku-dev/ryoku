@@ -669,9 +669,11 @@ layers in front draw at z 4, and widgets selected in that mode's Front tab draw
 at z 5. Only Parallax applies layer motion. Spatial projects each widget through
 the same camera as the wallpaper mesh.
 
-An `On desktop` visualizer stays above the backdrop and below cut layers and
-widgets. `Above windows` keeps its separate surface outside the editor. While a
-cut runs, the subject layer dims and shows progress.
+Each `On desktop` visualizer starts above the backdrop and below the cut layers.
+Drag its numbered chip to **In front** to raise only that instance over the
+subject. The Front tab and the widget menu edit the same placement.
+`Above windows` keeps its separate surface outside the editor. While a cut runs,
+the subject layer dims and shows progress.
 
 ### Widgets in Spatial depth
 

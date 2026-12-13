@@ -40,6 +40,7 @@ Item {
     readonly property real fade: motion.wantIdleWave ? 1
         : Math.max(0, Math.min(1, (motion.activity - 0.02) / 0.25))
     property real spinDeg: 0
+    property real phase: 0
 
     property real activity: 0
     property real idlePhase: 0
@@ -64,17 +65,18 @@ Item {
     property real demoTime: 0
     readonly property bool wantIdleWave: motion.cfg.idleWave && !motion.hardFrozen
     readonly property bool wantSpin: motion.cfg.spin !== 0 && !motion.hardFrozen
-    readonly property bool wantPeaks: motion.cfg.peaks
-        && (motion.style === "bars" || motion.style === "segments")
+    readonly property bool wantPeaks: motion.style === "sparks"
+        || (motion.cfg.peaks && (motion.style === "bars" || motion.style === "segments"
+                                 || motion.style === "frame"))
     property bool idleSettled: false
     readonly property bool animating: motion.sourceSounding || motion.demoing || motion.activity > 0.02
         || (motion.wantIdleWave ? !motion.idleSettled : motion.maxLevel > 0.004)
     readonly property bool foldBands: motion.cfg.mirror && !motion.cfg.isPolar
 
-    function rawLevel(i) {
+    function rawLevel(i, levels) {
         if (motion.demoing)
             return motion.demoLevel(i);
-        var l = Spectrum.levels;
+        var l = levels !== undefined ? levels : Spectrum.levels;
         var s = SpectrumMath.srcIndex(i, motion.bands, motion.foldBands);
         var v = (l && s < l.length) ? l[s] : 0;
         return Math.min(1, Math.pow(v, 0.72) * motion.cfg.gain);
@@ -148,6 +150,8 @@ Item {
             * (1 - Math.exp(-dt / (goal > motion.activity ? 0.05 : 1.1)));
         if (motion.wantIdleWave && motion.sourceSounding)
             motion.idlePhase += dt * (Math.PI * 2 / 6);
+        if (motion.sourceSounding || motion.demoing || motion.activity > 0.02)
+            motion.phase += dt;
         if (motion.wantSpin && (motion.sourceSounding || motion.demoing))
             motion.spinDeg = (motion.spinDeg + dt * motion.cfg.spin) % 360;
 
@@ -162,11 +166,13 @@ Item {
         // smoothing stretches the decay, and a touch of the attack.
         var decay = 0.06 + 0.20 * motion.cfg.smoothing;
         var attack = 0.035 + 0.02 * motion.cfg.smoothing;
+        // Reading the C++ list converts all bands to JS. Do it once per frame.
+        var levels = motion.demoing ? null : Spectrum.levels;
         var out = new Array(n);
         var mx = 0;
         var maxDelta = 0;
         for (var i = 0; i < n; i++) {
-            var target = motion.activity * motion.rawLevel(i) + idleAmt * motion.idleLevel(i);
+            var target = motion.activity * motion.rawLevel(i, levels) + idleAmt * motion.idleLevel(i);
             var cur = (prev && i < prev.length) ? prev[i] : 0;
             out[i] = SpectrumMath.ease(cur, target, dt, attack, decay);
             maxDelta = Math.max(maxDelta, Math.abs(out[i] - target));

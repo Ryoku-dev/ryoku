@@ -5,24 +5,11 @@ set -euo pipefail
 
 here="$(cd "$(dirname "$0")" && pwd)"
 repo="$here/../.."
-src="$repo/ryoku/shell/quickshell/shell"
 work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
 
-mkdir -p "$work/Ryoku" "$work/shell/modules" "$work/cfg/ryoku" "$work/home"
-install -d -m 0700 "$work/xdg"
-ln -s "$repo/ryoku/ui" "$work/Ryoku/Ui"
-ln -s "$repo/ryoku/shell/framebars" "$work/Ryoku/FrameBars" 2>/dev/null || true
-# The widget menu's size stepper reads the Stage Editor's island module.
-ln -s "$repo/ryoku/shell/quickshell/stage" "$work/stage"
-for child in "$src"/*; do
-    name="$(basename "$child")"
-    [[ "$name" == modules ]] && continue
-    ln -s "$child" "$work/shell/$name"
-done
-for child in "$src/modules"/*; do
-    ln -s "$child" "$work/shell/modules/$(basename "$child")"
-done
+source "$here/probe-shell-tree.sh"
+prepare_probe_shell_tree "$repo" "$work"
 
 cp "$here/widget-depth-lift-probe.qml" "$work/shell/probe.qml"
 
@@ -51,7 +38,7 @@ fi
 grep -q '"clock"' "$stage" || { echo "widget-depth-lift-probe: clock missing from stage.json" >&2; exit 1; }
 grep -q '"probe.tile"' "$stage" || { echo "widget-depth-lift-probe: plugin tile missing from stage.json" >&2; exit 1; }
 if grep -q '"visualizer"' "$stage"; then
-    echo "widget-depth-lift-probe: the visualiser stayed lifted in the file" >&2
+    echo "widget-depth-lift-probe: the shared visualizer key was saved in place of an instance" >&2
     exit 1
 fi
 grep -q '"version": 3' "$stage" || { echo "widget-depth-lift-probe: stage.json is not v3" >&2; exit 1; }

@@ -16,13 +16,7 @@ Column {
 
     readonly property var cfg: StageCfg.Config
     readonly property var provider: StageIsland.Config.widgetProvider
-    readonly property var visibleRows: root.provider
-        ? (root.provider.rows || []).filter(row => row.enabled) : []
-
-    function liftId(row) {
-        const id = String(row && row.id || "");
-        return id.indexOf("plugin:") === 0 ? id.slice(7) : id;
-    }
+    readonly property var visibleRows: root.provider ? root.provider.placedIds : []
 
     Empty {
         visible: root.visibleRows.length === 0
@@ -44,14 +38,14 @@ Column {
             delegate: SettingRow {
                 id: frontRow
 
-                required property var modelData
+                required property string modelData
                 required property int index
-                readonly property string key: root.liftId(frontRow.modelData)
+                readonly property string key: root.provider.liftId(frontRow.modelData)
 
                 width: parent.width
                 divider: index > 0
-                label: I18n.tr(String(modelData.label || modelData.id))
-                desc: modelData.id.indexOf("plugin:") === 0
+                label: root.provider.labelFor(modelData)
+                desc: modelData.indexOf("plugin:") === 0
                     ? I18n.tr("Plugin tile keyed by %1").arg(frontRow.key)
                     : I18n.tr("Placed desktop item")
                 controlWidth: Tokens.s7 + Tokens.s2

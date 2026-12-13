@@ -67,6 +67,8 @@ Item {
     readonly property bool demoing: motion.demo && !motion.sourceSounding && !motion.hardFrozen
     property real demoTime: 0
     readonly property bool ambient: motion.cfg.idleWave && !motion.hardFrozen
+    readonly property real fade: motion.ambient ? 1
+        : Math.max(0, Math.min(1, (motion.activity - 0.02) / 0.25))
     property bool idleSettled: false
     readonly property bool animating: motion.sourceSounding || motion.demoing || motion.activity > 0.02
         || motion.energy > 0.004 || (motion.ambient && !motion.idleSettled)

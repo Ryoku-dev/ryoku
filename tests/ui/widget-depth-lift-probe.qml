@@ -2,6 +2,8 @@ import QtQuick
 import Quickshell
 import "modules/desktop" as Desk
 import "modules/stage/Singletons" as Stage
+import "modules/visualizer" as Views
+import "modules/visualizer/Singletons" as Viz
 
 // widget-depth-lift-probe: the per-widget "In front of subject" menu row
 // (built-in widgets, plugin tiles, and the visualiser's scope) lifts the named
@@ -12,6 +14,7 @@ ShellRoot {
     id: root
 
     property int failures: 0
+    readonly property int visualizerCount: Viz.Config.count
     function check(name, ok) {
         console.log((ok ? "ok  " : "FAIL ") + name);
         if (!ok)
@@ -52,6 +55,15 @@ ShellRoot {
         function pluginPlacement(pid) { return { scale: 0.85, locked: false }; }
     }
     Desk.WidgetMenu { id: widgetMenu; desktop: desk }
+    Item {
+        width: 1200
+        height: 720
+        Views.InlineVisualizer {
+            id: views
+            demo: true
+            depthFor: id => Stage.Config.isFront("depth", "visualizer:" + id) ? 5 : 1.5
+        }
+    }
 
     function frontRow(scope) {
         return widgetMenu.items(scope).find(r => r.label === "In front of subject") || null;
@@ -99,7 +111,7 @@ ShellRoot {
         check("plugin trigger lifts the tile id",
             Stage.Config.isFront("depth", "probe.tile") === true);
 
-        // The visualiser's lift keys off "visualizer".
+        const primary = "visualizer:" + Viz.Config.activeId;
         var vrow = frontRow("visualizer");
         check("visualiser menu builds the front row", vrow !== null);
         vrow.run();
@@ -109,7 +121,22 @@ ShellRoot {
         check("second trigger drops it back",
             Stage.Config.isFront("depth", "visualizer") === false);
 
-        // Final state: clock + tile lifted, visualizer behind. The coalesced
+        Viz.Config.setEnabled(true);
+        Viz.Config.setStyle("helix");
+        const second = "visualizer:" + Viz.Config.addVisualizer();
+        Viz.Config.setStyle("petals");
+        Viz.Config.setBars(8);
+        frontRow(second).run();
+        check("only the second visualizer is lifted",
+            Stage.Config.isFront("depth", second) && !Stage.Config.isFront("depth", primary));
+        frontRow(primary).run();
+        check("both instances can be lifted", Stage.Config.isFront("depth", primary)
+            && Stage.Config.isFront("depth", second));
+        frontRow(primary).run();
+        check("returning the first behind the cut leaves the second in front",
+            !Stage.Config.isFront("depth", primary) && Stage.Config.isFront("depth", second));
+
+        // Final state: clock, tile and second visualizer lifted. The coalesced
         // write is asynchronous, so the harness checks the file after exit.
         console.log(failures === 0 ? "PROBE-CHECKS-PASS" : "PROBE-CHECKS-FAIL " + failures);
         finish.restart();
@@ -119,7 +146,20 @@ ShellRoot {
         check("Depth lifts are restored after restart",
             Stage.Config.isFront("depth", "clock")
             && Stage.Config.isFront("depth", "probe.tile")
-            && !Stage.Config.isFront("depth", "visualizer"));
+            && !Stage.Config.isFront("depth", "visualizer:" + Viz.Config.idAt(0))
+            && visualizerCount === 2
+            && Stage.Config.isFront("depth", "visualizer:" + Viz.Config.idAt(1)));
+        const first = views.itemAt(0);
+        const second = views.itemAt(1);
+        check("the views render on opposite sides of the subject",
+            first && second && first.z === 1.5 && second.z === 5);
+        check("both looks and the petal count survived the restart",
+            first && second && first.cfg.styleId === "helix"
+            && second.cfg.styleId === "petals" && second.cfg.bars === 8);
+        Viz.Config.setActive(1);
+        Viz.Config.setStyle("sparks");
+        check("switching to Sparks restores the band minimum",
+            second && second.cfg.styleId === "sparks" && second.cfg.bars >= 16);
         check("Parallax keeps its own list after restart",
             Stage.Config.isFront("parallax", "calendar")
             && !Stage.Config.isFront("parallax", "clock")

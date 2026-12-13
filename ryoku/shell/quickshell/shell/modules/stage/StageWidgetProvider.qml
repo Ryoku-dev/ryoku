@@ -465,9 +465,8 @@ Scope {
         const text = "" + id;
         return text.indexOf("plugin:") === 0 ? text.slice(7) : text;
     }
-    // The visualizer stays between the backdrop and the cut by design.
     function canLift(id) {
-        return root.scene.cutMode && ("" + id).indexOf("visualizer") !== 0;
+        return root.scene.cutMode && id !== "visualizer";
     }
     function isFront(id) {
         return root.scene.cutMode && StageCfg.Config.isFront(root.scene.mode, root.liftId(id));

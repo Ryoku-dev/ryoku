@@ -81,7 +81,7 @@ Item {
             Math.round(Number(root.setting(data, "bars", 64)))));
         var thickness = Number(root.setting(data, "thickness", 0.58));
         var ui = Math.max(0.75, Math.min(2.5, Math.min(sw, sh) / 900));
-        var polar = style === "radial" || style === "orb" || style === "spiral";
+        var polar = style === "radial" || style === "orb" || style === "spiral" || style === "petals";
         var vertical = root.setting(data, "grow", "up") === "left"
             || root.setting(data, "grow", "up") === "right";
         var shapePx;

@@ -5,7 +5,6 @@ import Lithic
 import Ryoku.Ui.Singletons
 import stage
 import "Singletons" as StageCfg
-import "../visualizer/Singletons" as VizCfg
 import "kit"
 
 // The stage strip under the card: the desktop's layers in order, nearest on
@@ -25,23 +24,11 @@ Item {
     readonly property bool cutMode: strip.mode === "depth" || strip.mode === "parallax"
     readonly property bool spatial: strip.mode === "spatial"
     readonly property var planes: Lithic.planes()
-    readonly property var visualizerIds: {
-        const out = [];
-        if (VizCfg.Config.enabled)
-            for (let i = 0; i < VizCfg.Config.count; ++i)
-                out.push("visualizer:" + VizCfg.Config.idAt(i));
-        return out;
-    }
     readonly property var rows: strip.provider ? strip.provider.placedRows : []
-
-    // The chips each layer holds, nearest layer first. The visualizer stays
-    // behind the cut by design.
+    readonly property var placed: strip.provider ? strip.provider.placedIds : []
     readonly property var frontIds: strip.cutMode
-        ? strip.rows.filter(row => strip.provider.isFront(row.id)).map(row => row.id) : []
-    readonly property var behindIds: strip.rows
-        .filter(row => !strip.cutMode || !strip.provider.isFront(row.id))
-        .map(row => row.id)
-        .concat(strip.visualizerIds)
+        ? strip.placed.filter(id => strip.provider.isFront(id)) : []
+    readonly property var behindIds: strip.placed.filter(id => !strip.cutMode || !strip.provider.isFront(id))
     function spatialBand(band) {
         if (!strip.spatial)
             return [];
