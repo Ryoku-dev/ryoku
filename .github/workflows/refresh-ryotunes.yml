@@ -16,14 +16,21 @@ permissions:
 jobs:
   refresh:
     if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
-    name: Refresh ${{ matrix.app }} in ${{ matrix.channel }}
+    name: Refresh apps in ${{ matrix.channel }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
-        channel: [stable, testing]
-        app: [ryotunes, ryoport]
+        include:
+          - channel: stable
+            ref: main
+            apps: ryotunes
+          - channel: testing
+            ref: unstable-dev
+            apps: ryotunes ryoport
+    # Keep one writer per database. Two queued jobs in the same concurrency
+    # group can cancel each other while a full publication holds the lock.
     concurrency:
       group: publish-repo-${{ matrix.channel }}
       cancel-in-progress: false
@@ -34,7 +41,7 @@ jobs:
         run: pacman -Syu --noconfirm --needed git curl jq libarchive gnupg rclone diffutils
       - uses: actions/checkout@v4
         with:
-          ref: main
+          ref: ${{ matrix.ref }}
           persist-credentials: false
       - name: Import and sign the current official release
         env:
@@ -45,5 +52,10 @@ jobs:
           R2_ENDPOINT: ${{ secrets.R2_ENDPOINT }}
           R2_BUCKET: ${{ secrets.R2_BUCKET }}
           RYOKU_CHANNEL: ${{ matrix.channel }}
-          RYOKU_APP: ${{ matrix.app }}
-        run: bash release/repo/refresh-ryotunes.sh
+          RYOKU_APPS: ${{ matrix.apps }}
+        run: |
+          rc=0
+          for app in $RYOKU_APPS; do
+            RYOKU_APP="$app" bash release/repo/refresh-ryotunes.sh || rc=1
+          done
+          exit "$rc"
