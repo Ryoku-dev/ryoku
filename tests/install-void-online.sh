@@ -87,6 +87,41 @@ linux-cachyos-7.3.8+cachyos1_2 install x86_64 $VOID_UNIVERSAL_URL
 linux-cachyos-headers-7.3.8+cachyos1_2 install x86_64 $VOID_UNIVERSAL_URL
 PLAN
 void_verify_plan "$tmp/plan"
+(
+  VOID_XBPS_WORK=$tmp
+  mkdir -p "$tmp/void/packages/repo"
+  openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048 -out "$tmp/key" 2>/dev/null
+  openssl pkey -in "$tmp/key" -pubout -out "$tmp/void/packages/repo/universal.pub"
+  printf 'test package' >"$tmp/archive"
+  openssl dgst -sha256 -sign "$tmp/key" -out "$tmp/sig" "$tmp/archive"
+  xbps-query() { sha256sum "$tmp/archive" | cut -d' ' -f1; }
+  log() { :; }
+  curl() {
+    case ${!#} in
+      *.sig2) cp "$tmp/sig" "${!#}" ;;
+      *.xbps)
+        [[ " $* " == *' --retry '* && " $* " == *' --max-filesize '* ]] || return 1
+        case $response in
+          502) return 22 ;;
+          corrupt) echo modified >"${!#}" ;;
+          ok) cp "$tmp/archive" "${!#}" ;;
+        esac ;;
+      *) return 1 ;;
+    esac
+  }
+  for response in 502 corrupt; do
+    if (void_verify_universal_signatures); then fail "accepted $response third-party archive"; fi
+  done
+  response=ok
+  void_verify_universal_signatures
+  for pkg in linux-cachyos linux-cachyos-headers; do
+    cached=$tmp/root/var/cache/xbps/$pkg-7.3.8+cachyos1_2.x86_64.xbps
+    cmp "$tmp/archive" "$cached"
+    cmp "$tmp/sig" "$cached.sig2"
+  done
+  echo broken >"$tmp/sig"
+  if (void_verify_universal_signatures) 2>/dev/null; then fail 'accepted invalid archive signature'; fi
+)
 sed 's/headers-7.3.8/headers-7.3.7/' "$tmp/plan" >"$tmp/stale"
 if (void_verify_plan "$tmp/stale"); then fail 'accepted mismatched headers'; fi
 echo "extra-1_1 install x86_64 $VOID_UNIVERSAL_URL" >>"$tmp/plan"

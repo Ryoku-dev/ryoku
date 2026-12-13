@@ -20,7 +20,8 @@ permissions:
 jobs:
   gate:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    # The online ISO check builds, scans, installs and boots a real image.
+    timeout-minutes: 55
     outputs:
       failing: ${{ steps.failed.outputs.failing }}
     env:
@@ -51,7 +52,7 @@ jobs:
       - name: Wait for required checks
         run: |
           set -euo pipefail
-          bin/ryoku-ci-gate "$GITHUB_SHA" --timeout-min 25 --json \
+          bin/ryoku-ci-gate "$GITHUB_SHA" --timeout-min 50 --json \
             | tee "$RUNNER_TEMP/testing-gate.json"
 
       - name: Advance the checked pointer

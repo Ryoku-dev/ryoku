@@ -51,6 +51,29 @@ for edition in arch void; do
     || fail "$edition niri dry run failed"
 done
 
+# One of these targets necessarily differs from the runner's own /run. The
+# two payload scripts must follow the chosen init even in a bind-mounted chroot.
+check_greeter_init() {
+  local edition=$1 init=$2 setup lock user script
+  local scripts=$INSTALL_DRYRUN_ROOT/ryoku/lockscreen
+  user=$(id -un)
+  for script in ryoku-sddm-setup ryoku-install-qylock; do
+    require_fixed "$edition" "RYOKU_HOST_INIT=$init RYOKU_INSTALL_CHROOT=1 /root/$script" "$script target init"
+  done
+  local -a target=(env "RYOKU_HOST_INIT=$init" RYOKU_INSTALL_CHROOT=1
+    "SUDO_USER=$user" "USER=$user" RYOKU_QYLOCK_MODE=live "RYOKU_QYLOCK_BUNDLE=$scripts/qylock")
+  setup=$("${target[@]}" "$scripts/sddm/setup" --dry-run)
+  lock=$("${target[@]}" "$scripts/install-qylock" --dry-run)
+  local link='ln -sfn /etc/sv/sddm /etc/runit/runsvdir/default/sddm'
+  if [[ $init == runit ]]; then
+    [[ $setup == *"$link"* && $lock == *"$link"* && $setup$lock != *systemctl* && $setup$lock != *'sv down'* ]] ||
+      fail 'Void greeter must only enable the target runit service'
+  else
+    [[ $setup == *'systemctl enable sddm.service'* && $setup == *'systemctl set-default graphical.target'* && $setup$lock != *"$link"* ]] ||
+      fail 'Arch greeter must use the target systemd units'
+  fi
+}
+
 require_fixed() {
   local edition=$1 needle=$2 label=$3
   grep -qF -- "$needle" "$tmp/$edition.out" \
@@ -142,6 +165,8 @@ write_contract() {
   } >"$contract"
 }
 
+check_greeter_init arch systemd
+check_greeter_init void runit
 write_contract arch
 write_contract void
 if ! cmp -s "$tmp/arch.contract" "$tmp/void.contract"; then

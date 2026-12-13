@@ -56,7 +56,7 @@ void_deploy_user() {
   for account in "${RYOKU_ACCOUNT_NAMES[@]}"; do
     ryoku_deploy_seed "$account" runit
   done
-  ryoku_deploy_qylock
+  ryoku_deploy_qylock runit
 }
 
 void_services() {

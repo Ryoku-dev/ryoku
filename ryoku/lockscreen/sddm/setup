@@ -6,8 +6,8 @@
 # via sudo). the plumbing that makes a fresh box boot into the SDDM greeter
 # instead of a bare tty:
 #
-#   1. enable sddm.service
-#   2. default systemd target = graphical
+#   1. enable SDDM using the target's service manager
+#   2. on systemd, set the default target to graphical
 #   3. wire /etc/pam.d/sddm for the shipped keyring mode: unlock-on-login by
 #      default (pam_gnome_keyring unlocks the login keyring with the login
 #      password at sign-in, so the desktop stops prompting), or never-ask under
@@ -72,7 +72,8 @@ PAM_FILE="/etc/pam.d/sddm"
 SESSION_DIR="/usr/share/wayland-sessions"
 
 # --- 1. enable the service ---------------------------------------------------
-if [ -d /run/systemd/system ]; then
+# An installer chroot sees the live image's /run, including its init markers.
+if [[ ${RYOKU_HOST_INIT:-} == systemd || ( -z ${RYOKU_HOST_INIT:-} && -d /run/systemd/system ) ]]; then
   echo "  enabling sddm.service"
   priv systemctl enable sddm.service
 
@@ -88,7 +89,7 @@ else
   for dm in gdm lightdm lxdm greetd xdm; do
     if [[ -L /etc/runit/runsvdir/default/$dm ]]; then
       priv rm -f "/etc/runit/runsvdir/default/$dm"
-      if [[ -e /run/runit/runsvdir/current ]]; then
+      if [[ ${RYOKU_INSTALL_CHROOT:-0} != 1 && -e /run/runit/runsvdir/current ]]; then
         priv sv down "/etc/sv/$dm" || true
       fi
     fi

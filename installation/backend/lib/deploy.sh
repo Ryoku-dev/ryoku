@@ -499,6 +499,7 @@ ryoku_default_file_manager() {
 # The account provisioner installs qylock's user half. The installer still
 # applies the machine-wide SDDM greeter from the ISO payload.
 ryoku_deploy_qylock() {
+  local init=${1:-systemd}
   log "deploying qylock bundle + SDDM clockwork theme"
   deploy_dir "$RYOKU_REPO/ryoku/lockscreen/qylock" /mnt/usr/share/ryoku/qylock
 
@@ -511,7 +512,8 @@ ryoku_deploy_qylock() {
     /mnt/usr/share/ryoku/qylock/sddm-host/install-greeter-theme
   ryoku_qylock_runtime root
   local -a env=(RYOKU_QYLOCK_BUNDLE=/usr/share/ryoku/qylock RYOKU_QYLOCK_MODE=live
-    "SUDO_USER=$RYOKU_USERNAME" "RYOKU_DRYRUN=${RYOKU_DRYRUN:-}" RYOKU_QYLOCK_RUNTIME_DIR=/run/ryoku-install/root)
+    "SUDO_USER=$RYOKU_USERNAME" "RYOKU_DRYRUN=${RYOKU_DRYRUN:-}" RYOKU_QYLOCK_RUNTIME_DIR=/run/ryoku-install/root
+    "RYOKU_HOST_INIT=$init" RYOKU_INSTALL_CHROOT=1)
   run "$RYOKU_TARGET_CHROOT" /mnt env "${env[@]}" /root/ryoku-sddm-setup
   run "$RYOKU_TARGET_CHROOT" /mnt env "${env[@]}" /root/ryoku-install-qylock
   run rm -f /mnt/root/ryoku-sddm-setup /mnt/root/ryoku-install-qylock

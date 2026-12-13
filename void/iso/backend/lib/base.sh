@@ -44,6 +44,8 @@ void_base_install() {
   if void_network_install; then
     run mkdir -p /mnt/var/db/xbps
     run cp -a "$VOID_XBPS_WORK/root/var/db/xbps/." /mnt/var/db/xbps/
+    run mkdir -p /mnt/var/cache/xbps
+    run cp -a "$VOID_XBPS_WORK/root/var/cache/xbps/." /mnt/var/cache/xbps/
   else
     void_seed_keys
   fi

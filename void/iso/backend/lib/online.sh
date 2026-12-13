@@ -73,22 +73,36 @@ void_verify_plan() {
     }' "$plan" || die 'The selected Void packages would use an unrequested third-party package.'
 }
 
-# Verify the publisher's signatures over the archive digests before changing
-# any partitions. XBPS checks the downloaded archives again during install.
+# UniversalRepository redirects large archives to a separate mirror. Fetch
+# them before partitioning, while a failed download can still leave the disk
+# intact. XBPS also verifies the cached archives when it installs them.
 void_verify_universal_signatures() {
-  local pkgver arch hash signature=$VOID_XBPS_WORK/universal.sig2
+  local pkgver arch hash file cache=$VOID_XBPS_WORK/root/var/cache/xbps
+  local remaining=$((384 * 1024 * 1024)) available
+  available=$(awk '/^MemAvailable:/ {print $2}' /proc/meminfo)
+  ((available >= 1024 * 1024)) || die 'Free at least 1 GiB of memory to check the UniversalRepository downloads.'
+  mkdir -p "$cache"
   while read -r pkgver arch; do
     [[ $pkgver =~ ^[A-Za-z0-9._+-]+$ && $arch == x86_64 ]] || die 'Unexpected third-party package: %s' "$pkgver"
+    file=$pkgver.$arch.xbps
     hash=$(xbps-query -r "$VOID_XBPS_WORK/root" -i --repository="$VOID_UNIVERSAL_URL" -Rp filename-sha256 "${pkgver%-*}") ||
       die 'Missing UniversalRepository checksum for %s.' "$pkgver"
     [[ $hash =~ ^[0-9a-f]{64}$ ]] || die 'Invalid UniversalRepository checksum for %s.' "$pkgver"
     curl --proto '=https' --retry 2 --max-time 25 --max-filesize 4096 -fsSL \
-      "$VOID_UNIVERSAL_URL/$pkgver.$arch.xbps.sig2" -o "$signature" ||
+      "$VOID_UNIVERSAL_URL/$file.sig2" -o "$cache/$file.sig2" ||
       die 'Could not download the UniversalRepository signature for %s.' "$pkgver"
     printf '%b' "$(sed 's/../\\x&/g' <<<"$hash")" |
       openssl pkeyutl -verify -pubin -inkey "$RYOKU_REPO/void/packages/repo/universal.pub" \
-        -pkeyopt digest:sha256 -sigfile "$signature" >/dev/null ||
+        -pkeyopt digest:sha256 -sigfile "$cache/$file.sig2" >/dev/null ||
       die 'The UniversalRepository signature for %s did not verify.' "$pkgver"
+    log 'Downloading and checking %s before partitioning' "$pkgver"
+    ((remaining > 0)) && curl --proto '=https' --connect-timeout 15 --max-time 600 \
+      --retry 3 --retry-all-errors --retry-max-time 600 --max-filesize "$remaining" -fsSL \
+      "$VOID_UNIVERSAL_URL/$file" -o "$cache/$file" ||
+      die 'Could not download %s. The disk has not been touched. Retry or choose stock Void packages.' "$pkgver"
+    printf '%s  %s\n' "$hash" "$cache/$file" | sha256sum --check --status ||
+      die 'The UniversalRepository archive for %s did not verify.' "$pkgver"
+    remaining=$((remaining - $(stat -c %s "$cache/$file")))
   done < <(awk -v url="$VOID_UNIVERSAL_URL" '$4 == url {print $1, $3}' "$VOID_XBPS_WORK/plan")
 }
 
@@ -108,8 +122,8 @@ void_online_preflight() {
     void_pin_online_repo "$pointer"
     VOID_XBPS_WORK=$(mktemp -d /run/ryoku-xbps.XXXXXXXX)
     # Even -n checks space for the entire desktop against its scratch root.
-    # Use the installer's minimum disk size as a sparse ceiling. Only indexes
-    # and the small verification packages are written here.
+    # Use the installer's minimum disk size as a sparse ceiling. Downloads
+    # are limited to bootstrap files and selected third-party packages.
     mkdir "$VOID_XBPS_WORK/root"
     mount -t tmpfs -o "size=$RYOKU_MIN_DISK_BYTES,mode=0700,nodev,nosuid,noexec" tmpfs "$VOID_XBPS_WORK/root" ||
       die 'Could not create the private XBPS verification directory.'

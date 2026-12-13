@@ -58,6 +58,12 @@ disk plan, credentials and erase confirmation.
 | Void Linux | Linux or CachyOS | Void with runit. Choosing CachyOS enables third-party UniversalRepository updates and keeps the stock Void kernel as a boot option. |
 | NixOS | Default, Latest or Zen | The pinned Ryoku-on-NixOS installer and its matching nixpkgs revision. |
 
+For Void, the installer downloads the selected UniversalRepository archives
+and verifies their signatures and checksums before partitioning. This step
+requires 1 GiB of available RAM and caches up to 384 MiB. The installer reuses
+the verified downloads on the target. Other packages still need a working
+network connection during installation.
+
 **NixOS erases one entire disk.** Select a disk of at least 40 GiB and type
 its exact device path to confirm. The native installer supports one
 administrator and unencrypted Btrfs here. It needs at least 5 GiB of
