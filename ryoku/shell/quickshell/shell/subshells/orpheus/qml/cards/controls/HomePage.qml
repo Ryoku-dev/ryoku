@@ -71,7 +71,7 @@ Item {
     function setVolume(value) {
         if (!sinkAudio)
             return;
-        sinkAudio.volume = Math.max(0, Math.min(1, value));
+        Audio.setNodeVolume(Audio.sink, Math.max(0, Math.min(1, value)));
         if (sinkAudio.muted && value > 0)
             sinkAudio.muted = false;
     }

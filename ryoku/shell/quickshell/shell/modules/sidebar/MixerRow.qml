@@ -31,7 +31,7 @@ Item {
 
     function setLevel(value): void {
         if (root.audio)
-            root.audio.volume = Math.max(0, Math.min(1, value));
+            Audio.setNodeVolume(root.node, Math.max(0, Math.min(1, value)));
     }
 
     Item {

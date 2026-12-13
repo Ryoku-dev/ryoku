@@ -57,7 +57,7 @@ Column {
     function setVolume(v) {
         if (!page.sinkAudio) return;
         if (page.sinkAudio.muted && v > 0) page.sinkAudio.muted = false;
-        page.sinkAudio.volume = Math.max(0, Math.min(1, v));
+        Audio.setNodeVolume(Audio.sink, Math.max(0, Math.min(1, v)));
     }
     function volumeIcon() {
         if (!page.sinkAudio || page.sinkAudio.muted || page.sinkAudio.volume <= 0.001) return "volume_off";

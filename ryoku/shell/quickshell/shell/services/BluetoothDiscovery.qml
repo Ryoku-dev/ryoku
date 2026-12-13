@@ -3,6 +3,7 @@ pragma Singleton
 import QtQuick
 import Quickshell
 import Quickshell.Bluetooth
+import Quickshell.Io
 import "../utils/menupoll.js" as MenuPoll
 
 Singleton {
@@ -12,9 +13,21 @@ Singleton {
     property bool owesStop: false
     readonly property var radio: Bluetooth.defaultAdapter
 
+    // A BlueZ restart can leave the shell with only daemon snapshots. Keep
+    // discovery scoped to the same owners while the native adapter is absent.
+    Process {
+        id: scan
+        command: ["bluetoothctl", "--timeout", "25", "scan", "on"]
+    }
+
+    function scanning(adapter) {
+        return adapter ? adapter.discovering : scan.running;
+    }
+
     function setDiscovering(owner, adapter, enabled) {
         owners = MenuPoll.setOwnership(owners, owner, enabled);
         const target = adapter || root.radio;
+        scan.running = !target && owners.length > 0;
         if (!target)
             return;
         const want = owners.length > 0 && target.enabled;
@@ -27,6 +40,7 @@ Singleton {
 
     function stopAll(adapter) {
         owners = [];
+        scan.running = false;
         const target = adapter || root.radio;
         if (target)
             target.discovering = false;

@@ -2,6 +2,7 @@ package main
 
 import (
 	"bufio"
+	"context"
 	"encoding/json"
 	"fmt"
 	"log"
@@ -45,7 +46,11 @@ type audioSubscribe interface {
 // runPactl executes a pactl subcommand and returns its combined output.
 // Tests replace it to pin the parsing without a sound server.
 var runPactl = func(args ...string) (string, error) {
-	out, err := exec.Command("pactl", args...).CombinedOutput()
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+	defer cancel()
+	cmd := exec.CommandContext(ctx, "pactl", args...)
+	cmd.Env = append(cmd.Environ(), "LC_ALL=C")
+	out, err := cmd.CombinedOutput()
 	if err != nil {
 		return string(out), fmt.Errorf("pactl %s: %w: %s",
 			strings.Join(args, " "), err, strings.TrimSpace(string(out)))
@@ -58,6 +63,7 @@ var runPactl = func(args ...string) (string, error) {
 // waiting, so Wait never closes the descriptor under an in-flight read.
 var startAudioSubscribe = func() (audioSubscribe, error) {
 	cmd := exec.Command("pactl", "subscribe")
+	cmd.Env = append(cmd.Environ(), "LC_ALL=C")
 	stdout, err := cmd.StdoutPipe()
 	if err != nil {
 		return nil, err
@@ -96,6 +102,7 @@ func (p *pactlSubscribe) Kill() {
 
 type audioState struct {
 	topic *stateTopic
+	grid  *volumeGrid
 
 	mu      sync.Mutex
 	pending *time.Timer
@@ -105,7 +112,7 @@ type audioState struct {
 // no PipeWire pulse socket leaves the topic empty; the QML facade keeps the
 // last frame and the OSD arms nothing.
 func (d *daemon) startAudio() {
-	a := &audioState{topic: d.registerTopic("audio")}
+	a := &audioState{topic: d.registerTopic("audio"), grid: d.startVolumeGrid()}
 	d.audioLevels = a
 	d.registerCall("audio.setVolume", func(raw json.RawMessage) (any, error) {
 		var args struct {
@@ -185,6 +192,9 @@ func (a *audioState) watch(quit <-chan struct{}) {
 			case line, open := <-sub.Lines():
 				if !open {
 					goto reopen
+				}
+				if a.grid != nil {
+					a.grid.noteLine(line)
 				}
 				if audioEventLine(line) {
 					a.kick()

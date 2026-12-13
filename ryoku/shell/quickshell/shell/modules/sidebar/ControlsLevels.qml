@@ -184,7 +184,7 @@ Item {
             onAdjusted: value => {
                 if (!root.volumeAvailable)
                     return;
-                Audio.sink.audio.volume = value;
+                Audio.setNodeVolume(Audio.sink, value);
                 if (value > 0)
                     Audio.sink.audio.muted = false;
             }

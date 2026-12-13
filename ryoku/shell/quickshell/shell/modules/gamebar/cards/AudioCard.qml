@@ -67,7 +67,7 @@ GameBarCard {
             available: !!card.sinkAudio
             peakNode: Audio.sink
             peakEnabled: card.polling && !!Audio.sink
-            onMoved: v => { if (card.sinkAudio) card.sinkAudio.volume = v; }
+            onMoved: v => { if (card.sinkAudio) Audio.setNodeVolume(Audio.sink, v); }
             onIconTapped: { if (card.sinkAudio) card.sinkAudio.muted = !card.sinkAudio.muted; }
         }
 

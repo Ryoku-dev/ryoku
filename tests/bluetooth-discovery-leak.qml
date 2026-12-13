@@ -57,11 +57,22 @@ ShellRoot {
                 }
             } else if (root.phase === 7) {
                 if (!root.radio.discovering && root.ticks > 5) {
-                    console.log("PASS: a scan stopped before its start landed is still stopped, wanted scans are left alone");
-                    Qt.quit();
+                    Bluetooth.defaultAdapter = null;
+                    BluetoothDiscovery.setDiscovering(root.owner, null, true);
+                    BluetoothDiscovery.setDiscovering(root.second, null, true);
+                    BluetoothDiscovery.setDiscovering(root.owner, null, false);
+                    root.phase = 8; root.ticks = 0;
                 } else if (root.ticks > 40) {
                     root.fail("the last owner leaving did not end the scan");
                 }
+            } else if (root.phase === 8 && root.ticks > 5) {
+                if (!BluetoothDiscovery.scanning(null)) root.fail("the second owner lost the fallback scan");
+                BluetoothDiscovery.stopAll(null);
+                root.phase = 9; root.ticks = 0;
+            } else if (root.phase === 9 && root.ticks > 5) {
+                if (BluetoothDiscovery.scanning(null)) root.fail("linking left the fallback scan running");
+                console.log("PASS: native and fallback scans stop when no owner needs them");
+                Qt.quit();
             }
         }
     }

@@ -25,7 +25,11 @@ Item {
     function setVolume(audio, value) {
         if (!audio)
             return;
-        audio.volume = Math.max(0, Math.min(1, value));
+        const level = Math.max(0, Math.min(1, value));
+        if (page.sink && audio === page.sink.audio)
+            Audio.setNodeVolume(page.sink, level);
+        else
+            audio.volume = level;
         if (audio.muted && value > 0)
             audio.muted = false;
     }

@@ -8,7 +8,7 @@ import Ryoku.Ui.Singletons
 
 // One renderer parameterised by statusId, exactly as the reference treats each
 // status widget as its own type. The battery, network, bluetooth and the speaker
-// open their popout card; notifications opens the left sidebar; the mic mutes on
+// open their popout card; notifications opens the history menu; the mic mutes on
 // click; both audio widgets take a hover wheel for volume. Icon rules and
 // self-hide are the reference literals (contract 04 sec 3.2).
 Item {
@@ -66,10 +66,11 @@ Item {
         return Network.wifiRadio ? "network-wireless-offline" : "network-wireless-disabled";
     }
     function bluetoothGlyph() {
-        const a = Bluetooth.defaultAdapter;
-        if (!a)
+        if (BluetoothPower.blocked)
+            return "bluetooth-disabled";
+        if (!BluetoothPower.available)
             return "bluetooth-hardware-disabled";
-        return a.enabled ? "bluetooth-active" : "bluetooth-disabled";
+        return BluetoothPower.enabled ? "bluetooth-active" : "bluetooth-disabled";
     }
 
     readonly property bool hasNotifs: Notifs.tracked.length > 0
@@ -98,7 +99,7 @@ Item {
             if (Audio.source && Audio.source.audio)
                 Audio.source.audio.muted = !Audio.source.audio.muted;
         } else if (statusId === "notifications") {
-            ShellState.requestSurfaceActive("sidebar-left#notices");
+            root.menuRequested("notifications", Qt.rect(btn.x, btn.y, btn.width, btn.height));
         } else if (statusId === "bluetooth") {
             root.menuRequested("bluetooth", Qt.rect(btn.x, btn.y, btn.width, btn.height));
         } else if (statusId === "battery") {

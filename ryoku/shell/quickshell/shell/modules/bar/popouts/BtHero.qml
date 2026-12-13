@@ -30,7 +30,7 @@ Item {
     readonly property bool connecting: root.present && (root.busy || root.pairing
         || root.device.state === BluetoothDeviceState.Connecting)
     readonly property bool disconnecting: root.present && root.device.state === BluetoothDeviceState.Disconnecting
-    readonly property bool paired: root.present && (root.device.paired || root.device.bonded)
+    readonly property bool paired: root.present && BtLink.isSaved(root.device)
     readonly property int battery: BtLink.batteryLevel(root.device)
     readonly property bool lowBattery: root.battery >= 0 && root.battery <= 20
 
@@ -286,7 +286,7 @@ Item {
                     function setAt(mx) {
                         if (!Audio.sink || !Audio.sink.audio)
                             return;
-                        Audio.sink.audio.volume = Math.max(0, Math.min(1, (mx - 7 * root.s) / volTrack.width));
+                        Audio.setNodeVolume(Audio.sink, Math.max(0, Math.min(1, (mx - 7 * root.s) / volTrack.width)));
                     }
                     onPressed: mouse => setAt(mouse.x)
                     onPositionChanged: mouse => { if (pressed) setAt(mouse.x); }
@@ -352,7 +352,7 @@ Item {
                     label: I18n.tr("Trusted")
                     toggle: true
                     on: root.present && root.device.trusted
-                    onToggled: if (root.present) root.device.trusted = !root.device.trusted
+                    onToggled: if (root.present) BtLink.act(root.device, root.device.trusted ? "untrust" : "trust")
                 }
                 PopoutDetailRow {
                     width: parent.width
@@ -369,7 +369,7 @@ Item {
                     label: I18n.tr("Blocked")
                     toggle: true
                     on: root.present && root.device.blocked
-                    onToggled: if (root.present) root.device.blocked = !root.device.blocked
+                    onToggled: if (root.present) BtLink.act(root.device, root.device.blocked ? "unblock" : "block")
                 }
 
                 Item { width: 1; height: 4 * root.s; visible: root.capChips.length > 0 }

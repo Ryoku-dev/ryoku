@@ -81,7 +81,7 @@ Item {
                 valueLabel: !root.haveSink ? "" : (root.sink.audio.muted ? I18n.tr("off") : Math.round(root.sink.audio.volume * 100) + "%")
                 peakNode: root.sink
                 peakEnabled: root.open && !!root.sink
-                onMoved: v => { if (root.haveSink) root.sink.audio.volume = v; }
+                onMoved: v => { if (root.haveSink) Audio.setNodeVolume(root.sink, v); }
                 onIconTapped: { if (root.haveSink) root.sink.audio.muted = !root.sink.audio.muted; }
             }
             Menus.AudioDevicePicker {

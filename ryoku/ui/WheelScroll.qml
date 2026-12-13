@@ -31,10 +31,15 @@ WheelHandler {
     function scrollBy(flick, dy) {
         if (!flick || flick.contentHeight === undefined)
             return false;
-        var maxY = Math.max(0, flick.contentHeight - flick.height);
-        if (maxY <= 0)
+        // A ListView whose rows differ in height moves its origin as it
+        // scrolls (originY goes negative), so the top is originY, not 0;
+        // clamping to 0 left the wheel short of the first rows. A plain
+        // Flickable's originY is 0, so its range is unchanged.
+        var minY = flick.originY || 0;
+        var span = flick.contentHeight - flick.height;
+        if (span <= 0)
             return false;
-        var next = Math.max(0, Math.min(maxY, flick.contentY - dy));
+        var next = Math.max(minY, Math.min(minY + span, flick.contentY - dy));
         if (next === flick.contentY)
             return false;
         flick.contentY = next;

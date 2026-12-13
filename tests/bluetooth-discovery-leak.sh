@@ -53,7 +53,9 @@ QtObject {
 }
 EOF
 
-XDG_RUNTIME_DIR="$tmp/runtime" XDG_CONFIG_HOME="$tmp/config" QT_QPA_PLATFORM=offscreen \
+printf '#!/bin/sh\nexec sleep 30\n' >"$tmp/bluetoothctl"
+chmod +x "$tmp/bluetoothctl"
+PATH="$tmp:$PATH" XDG_RUNTIME_DIR="$tmp/runtime" XDG_CONFIG_HOME="$tmp/config" QT_QPA_PLATFORM=offscreen \
   QML_IMPORT_PATH="$tmp/imports" QML2_IMPORT_PATH="$tmp/imports" \
   timeout 40s qs -p "$tmp/shell.qml" >"$tmp/output" 2>&1 || {
     cat "$tmp/output"

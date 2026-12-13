@@ -27,7 +27,11 @@ Column {
     function setVolume(audio, v) {
         if (!audio) return;
         if (audio.muted && v > 0) audio.muted = false;
-        audio.volume = Math.max(0, Math.min(1, v));
+        const level = Math.max(0, Math.min(1, v));
+        if (page.sink && audio === page.sink.audio)
+            Audio.setNodeVolume(page.sink, level);
+        else
+            audio.volume = level;
     }
     function toggleMute(audio) {
         if (audio) audio.muted = !audio.muted;

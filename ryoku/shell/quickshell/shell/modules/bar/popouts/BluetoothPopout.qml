@@ -6,6 +6,7 @@ import Quickshell.Io
 import ".."
 import shell.services
 import "../../../components"
+import Ryoku.Ui as RU
 import Ryoku.Ui.Singletons
 
 // Bluetooth popout: a frame-edge card (the shared PopoutCard skin, so it opens,
@@ -26,15 +27,19 @@ Item {
     readonly property color inkDim: Theme.inkOn(Theme.effectiveSurface, Theme.onSurfaceVariant, 3.0)
     readonly property color line: Qt.rgba(root.ink.r, root.ink.g, root.ink.b, 0.14)
 
-    readonly property var adapter: Bluetooth.defaultAdapter
-    readonly property bool hasAdapter: root.adapter !== null
-    readonly property bool adapterOn: root.hasAdapter && root.adapter.enabled
+    readonly property var adapter: BluetoothPower.adapter
+    readonly property bool hasAdapter: BluetoothPower.available
+    readonly property bool adapterOn: BluetoothPower.enabled
     readonly property bool blocked: BluetoothPower.blocked
-    readonly property bool discovering: root.adapterOn && root.adapter.discovering
+    // a stopped service, a missing adapter and a powered-off radio are three
+    // different states; only a stopped service is repaired by Retry.
+    readonly property bool serviceDown: BluetoothPower.serviceDown
+    readonly property bool noAdapter: BluetoothPower.noAdapter
+    readonly property bool discovering: root.adapterOn && BluetoothDiscovery.scanning(root.adapter)
 
-    readonly property var devices: (root.adapterOn && Bluetooth.devices) ? Bluetooth.devices.values : []
-    readonly property var known: root.devices.filter(d => d && (d.paired || d.bonded))
-    readonly property var found: root.devices.filter(d => d && !(d.paired || d.bonded) && d.name && d.name.length > 0)
+    readonly property var devices: root.adapterOn ? BluetoothPower.devices : []
+    readonly property var known: root.devices.filter(d => d && BtLink.isSaved(d))
+    readonly property var found: root.devices.filter(d => d && !BtLink.isSaved(d))
 
     property string focusAddr: ""
     readonly property var connectedDev: {
@@ -101,11 +106,11 @@ Item {
         if (!d)
             return;
         if (d.connected) {
-            d.disconnect();
+            BtLink.act(d, "disconnect");
             return;
         }
         if (d.blocked)
-            d.blocked = false;
+            BtLink.act(d, "unblock");
         // Paired and unpaired both go through the same script. Device1.Connect
         // on an existing bond was the dead end in #144/#156: it fails at once
         // when BlueZ holds keys the device has forgotten, and nothing here ever
@@ -118,7 +123,7 @@ Item {
             return;
         root.busyAddr = d.address;
         root.errorText = "";
-        linkProc.command = BtLink.linkCommand(d.address);
+        linkProc.command = BtLink.linkCommand(d.address, root.adapter);
         linkProc.running = false;
         linkProc.running = true;
     }
@@ -167,10 +172,9 @@ Item {
         readonly property bool pend: chip.dev && (chip.dev.pairing
             || root.busyAddr === ((chip.dev.address || "") + ""))
         implicitHeight: 24 * root.s
-        implicitWidth: chipRow.implicitWidth + 14 * root.s
         Rectangle {
             anchors.fill: parent
-            radius: 3 * root.s
+            radius: Theme.radiusWidget
             color: cTap.pressed ? Qt.rgba(root.ink.r, root.ink.g, root.ink.b, 0.16)
                 : (cHover.hovered ? Qt.rgba(root.ink.r, root.ink.g, root.ink.b, 0.08) : "transparent")
             border.width: Theme.borderWidth
@@ -198,7 +202,7 @@ Item {
                 font.weight: chip.conn ? Font.DemiBold : Font.Normal
                 elide: Text.ElideRight
                 maximumLineCount: 1
-                width: Math.min(implicitWidth, 104 * root.s)
+                width: Math.min(implicitWidth, chip.width - 48 * root.s)
             }
             Rectangle {
                 anchors.verticalCenter: parent.verticalCenter
@@ -283,7 +287,10 @@ Item {
             Text {
                 width: parent.width
                 horizontalAlignment: Text.AlignHCenter
-                text: root.blocked ? I18n.tr("Bluetooth is blocked") : I18n.tr("Bluetooth is off")
+                text: root.blocked ? I18n.tr("Bluetooth is blocked")
+                    : root.serviceDown ? I18n.tr("Bluetooth service is not running")
+                    : root.noAdapter ? I18n.tr("No Bluetooth adapter found")
+                    : I18n.tr("Bluetooth is off")
                 color: root.ink
                 font.family: Theme.fontPrimary
                 font.pixelSize: 12 * root.s
@@ -292,7 +299,10 @@ Item {
             PopoutAction {
                 anchors.horizontalCenter: parent.horizontalCenter
                 s: root.s
-                label: root.blocked ? I18n.tr("Unblock") : I18n.tr("Turn on")
+                visible: !root.noAdapter
+                label: root.blocked ? I18n.tr("Unblock")
+                    : root.serviceDown ? I18n.tr("Retry")
+                    : I18n.tr("Turn on")
                 onClicked: root.toggleAdapter()
             }
         }
@@ -307,7 +317,7 @@ Item {
             onPrimaryActed: root.primary(root.focusDev)
             onForgetActed: {
                 if (root.focusDev) {
-                    root.focusDev.forget();
+                    BtLink.act(root.focusDev, "remove");
                     root.focusAddr = "";
                 }
             }
@@ -336,17 +346,20 @@ Item {
             font.letterSpacing: 1.5
         }
 
-        // DEVICE RAIL.
-        Flow {
+        ListView {
+            id: rail
             width: parent.width
+            visible: root.adapterOn && count > 0
+            height: root.discovering ? 140 * root.s : Math.min(contentHeight, 140 * root.s)
+            clip: true
+            boundsBehavior: Flickable.StopAtBounds
             spacing: 5 * root.s
-            visible: root.adapterOn && root.railDevices.length > 0
-            Repeater {
-                model: root.railDevices
-                delegate: DeviceChip {
-                    required property var modelData
-                    dev: modelData
-                }
+            model: RU.BtDeviceModel { id: railModel; devices: root.railDevices }
+            RU.WheelScroll {}
+            delegate: DeviceChip {
+                required property string address
+                width: rail.width
+                dev: railModel.byAddress[address] || null
             }
         }
 
