@@ -100,6 +100,34 @@ func TestQuickshellFromTheRepoAndRunningIsQuiet(t *testing.T) {
 	}
 }
 
+func TestQuickshellChecksPrivateQtCompatibility(t *testing.T) {
+	for _, tc := range []struct {
+		name, probe string
+		mismatch    bool
+	}{
+		{"repo drift", "echo 'COMPATIBILITY WARNING: Quickshell was built against Qt 6.12.0 but the system has updated to Qt 6.12.1' >&2; exit 1", true},
+		{"compatible", "exit 0", false},
+		{"older CLI", "echo 'unknown option --private-check-compat' >&2; exit 1", false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			stubPath(t, map[string]string{
+				"qs":     `case "$1" in --version) echo 'Quickshell 0.3.2';; --private-check-compat) ` + tc.probe + `;; esac`,
+				"pacman": `case "$1" in -Qoq) echo quickshell;; -Qmq) echo other-pkg;; esac`,
+			})
+			for _, checkOnly := range []bool{true, false} {
+				result := reconcileQuickshell(checkOnly)
+				if tc.mismatch {
+					if result.status != recNote || !strings.Contains(result.detail, "Qt") || result.remedy == "" {
+						t.Fatalf("expected a Qt compatibility note, got %+v", result)
+					}
+				} else if result.status != recOK {
+					t.Fatalf("unexpected compatibility finding: %+v", result)
+				}
+			}
+		})
+	}
+}
+
 func TestQuickshellTooOldUsesFedoraUpgradeAdvice(t *testing.T) {
 	stubDoctorDNF(t)
 	stubPath(t, map[string]string{

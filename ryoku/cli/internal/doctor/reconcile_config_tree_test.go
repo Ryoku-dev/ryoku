@@ -235,6 +235,40 @@ func TestReconcileConfigTreeIgnoresAnUninstalledDesktop(t *testing.T) {
 	}
 }
 
+func TestReconcileConfigTreeSkipsEmptyInactivePackageDirectory(t *testing.T) {
+	_, base := configTreeFixture(t)
+	if err := os.MkdirAll(filepath.Join(base, wm.ConfigDir(wm.ProviderHyprland)), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if r := reconcileConfigTree(true); r.status != recOK {
+		t.Fatalf("empty placeholder should need no repair: %s", r.detail)
+	}
+}
+
+func TestReconcileConfigTreeIncompleteInactiveRepair(t *testing.T) {
+	configTreeFixture(t, wm.ProviderHyprland)
+	swapMaterialize(t, func() error { return nil })
+	if r := reconcileConfigTree(false); r.status != recFailed || !strings.Contains(r.detail, wm.ProviderHyprland) {
+		t.Fatalf("inactive tree still missing, got %+v", r)
+	}
+}
+
+func TestReconcileConfigTreeStartsRepairedLiveSessionDespiteInactiveGap(t *testing.T) {
+	home, _ := configTreeFixture(t, wm.ProviderNiri, wm.ProviderHyprland)
+	swapSessionLive(t, true)
+	started := false
+	swapStartSession(t, func() error { started = true; return nil })
+	swapMaterialize(t, func() error {
+		if err := materializeComplete()(); err != nil {
+			return err
+		}
+		return os.Remove(filepath.Join(home, ".config", wm.ConfigEntry(wm.ProviderHyprland)))
+	})
+	if r := reconcileConfigTree(false); !started || r.status != recFailed || !strings.Contains(r.detail, wm.ProviderHyprland) {
+		t.Fatalf("started=%t, inactive tree still missing, got %+v", started, r)
+	}
+}
+
 // A tree the base cannot produce is a failure with the real cause, never a silent
 // "fixed": the entry point is what proves the layout.
 func TestReconcileConfigTreeEntryPointMissingAfterMaterializeFails(t *testing.T) {
@@ -307,11 +341,7 @@ func TestReconcileConfigTreeHealsALaidTreeMissingGeneratedIncludes(t *testing.T)
 // leave its provider unoffered.
 func TestShippedProvidersFollowsDelivery(t *testing.T) {
 	t.Setenv("RYOKU_WM_EXPERIMENTAL", "")
-	home := t.TempDir()
-	base := t.TempDir()
-	t.Setenv("HOME", home)
-	t.Setenv("XDG_CONFIG_HOME", filepath.Join(home, ".config"))
-	t.Setenv("RYOKU_CONFIG_BASE", base)
+	configTreeFixture(t, wm.AllProviders()...)
 
 	offered := map[string]bool{}
 	for _, name := range wm.Providers() {
@@ -319,11 +349,6 @@ func TestShippedProvidersFollowsDelivery(t *testing.T) {
 	}
 	hidden := ""
 	for _, name := range wm.AllProviders() {
-		if dir := wm.ConfigDir(name); dir != "" {
-			if err := os.MkdirAll(filepath.Join(base, dir), 0o755); err != nil {
-				t.Fatal(err)
-			}
-		}
 		if !offered[name] && hidden == "" {
 			hidden = name
 		}
@@ -331,7 +356,7 @@ func TestShippedProvidersFollowsDelivery(t *testing.T) {
 	if hidden == "" {
 		t.Skip("every provider is offered in this environment")
 	}
-	for _, name := range shippedProviders() {
+	for _, name := range shippedProviders(wm.ProviderNiri) {
 		if name == hidden {
 			return
 		}

@@ -3277,6 +3277,37 @@ func TestSessionComponentUsesPackageAndServiceSeams(t *testing.T) {
 	}
 }
 
+func TestSessionComponentsRecogniseTheShellPolkitAgent(t *testing.T) {
+	oldInstalled, oldService := doctorPackageInstalled, doctorService
+	t.Cleanup(func() { doctorPackageInstalled, doctorService = oldInstalled, oldService })
+	doctorPackageInstalled = func(name string) bool { return name == "pipewire" || name == "networkmanager" }
+	t.Setenv("RYOKU_WM", "")
+	t.Setenv("XDG_CURRENT_DESKTOP", wm.ProviderNiri)
+	t.Setenv("RYOKU_HOST_PKGMGR", "pacman")
+	t.Setenv("RYOKU_HOST_INIT", "systemd")
+	t.Setenv("RYOKU_POLKIT_AGENT", "1")
+	stubPath(t, map[string]string{
+		"systemctl": `case "$*" in *" -p Environment --value ryoku-shell.service") echo "RYOKU_POLKIT_AGENT=$TEST_ENABLED";; *) exit 1;; esac`,
+	})
+	for _, tc := range []struct {
+		active  bool
+		enabled string
+		want    bool
+	}{{true, "1", true}, {false, "1", false}, {true, "0", false}} {
+		t.Setenv("TEST_ENABLED", tc.enabled)
+		doctorService = func(args ...string) int {
+			if tc.active && strings.Join(args, " ") == "--user is-active ryoku-shell" {
+				return host.ExitOK
+			}
+			return host.ExitFalse
+		}
+		r := reconcileSessionComponents(true)
+		if tc.want && r.status != recOK || !tc.want && (r.status != recWarn || !strings.Contains(r.detail, "authentication agent")) {
+			t.Fatalf("active=%t enabled=%s: %+v", tc.active, tc.enabled, r)
+		}
+	}
+}
+
 func TestIconFontAcceptsFontconfigVisibleCopy(t *testing.T) {
 	home := t.TempDir()
 	bin := filepath.Join(home, "bin")

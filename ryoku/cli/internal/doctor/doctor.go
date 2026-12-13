@@ -3081,14 +3081,31 @@ func sessionComponentPresent(packages []string, services ...sessionService) bool
 	return false
 }
 
+func shellPolkitEnabled() bool {
+	if doctorService("--user", "is-active", "ryoku-shell") != host.ExitOK {
+		return false
+	}
+	// The runit launcher exports this unconditionally. A systemd drop-in
+	// can override it even when the caller's session environment says 1.
+	if init, err := doctorInitSystem(); err == nil && init == host.Runit {
+		return true
+	}
+	env, err := host.Default().ServiceProperty("--user", "ryoku-shell", "Environment")
+	return err == nil && slices.Contains(strings.Fields(env), "RYOKU_POLKIT_AGENT=1")
+}
+
 func reconcileSessionComponents(_ bool) recResult {
 	detected := wm.Detect()
 	if detected.Name == "" || !detected.Live {
 		return okRes(i18n.T("no running window manager provider"))
 	}
 	portalFix, portalPkgs := portalFrontendCheck()
-	checks := []sessionComponent{
-		{i18n.T("authentication agent"), doctorInstallAdvice("polkit-gnome"), []string{"hyprpolkitagent", "polkit-gnome", "polkit-kde-agent", "lxsession"}, nil},
+	var checks []sessionComponent
+	if !shellPolkitEnabled() {
+		checks = append(checks, sessionComponent{
+			i18n.T("authentication agent"), doctorInstallAdvice("polkit-gnome"),
+			[]string{"hyprpolkitagent", "polkit-gnome", "polkit-kde-agent", "lxsession"}, nil,
+		})
 	}
 	if len(portalPkgs) > 0 {
 		checks = append(checks, sessionComponent{

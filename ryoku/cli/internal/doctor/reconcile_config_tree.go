@@ -48,10 +48,19 @@ var startSession = func() error {
 // provider counts as shipped. It reads AllProviders because delivery does: a
 // variant installed by hand gets its tree laid and its drifts repaired even
 // while the installers and the Hub switch still leave it unoffered.
-func shippedProviders() []string {
+func shippedProviders(active string) []string {
 	var out []string
 	for _, name := range wm.AllProviders() {
-		if dir := wm.ConfigDir(name); dir != "" && sys.Exists(filepath.Join(sys.BaseConfigDir(), dir)) {
+		entry := wm.ConfigEntry(name)
+		if entry == "" {
+			continue
+		}
+		// Variant packages can leave an empty placeholder. A missing entry
+		// for the active desktop still matters and must fail verification.
+		if name == active {
+			entry = wm.ConfigDir(name)
+		}
+		if sys.Exists(filepath.Join(sys.BaseConfigDir(), entry)) {
 			out = append(out, name)
 		}
 	}
@@ -66,11 +75,8 @@ func shippedProviders() []string {
 // one is separated so the urgent case reads first.
 func missingConfigTrees() (live, other []string) {
 	active := wm.Detect().Name
-	for _, name := range shippedProviders() {
+	for _, name := range shippedProviders(active) {
 		entry := wm.ConfigEntry(name)
-		if entry == "" {
-			continue
-		}
 		laid := sys.Exists(filepath.Join(sys.ConfigHome(), entry))
 		if laid && !generatedIncludesMissing(name) {
 			continue
@@ -126,11 +132,8 @@ func reconcileConfigTree(checkOnly bool) recResult {
 	// The layout is proven by the entry points, not by materialize's exit code: a
 	// base that no longer ships a tree leaves the compositor bare either way.
 	stillLive, stillOther := missingConfigTrees()
-	if len(stillLive) > 0 {
-		return failRes("%s", configGapDetail(stillLive, stillOther)).
-			withFix(i18n.T("install that desktop's package, then run `ryoku doctor` again"))
-	}
-	if len(live) > 0 && sessionLive() {
+	restart := len(live) > 0 && len(stillLive) == 0 && sessionLive()
+	if restart {
 		// The session came up before the tree existed, so the compositor already
 		// read its own defaults. The lifecycle helper holds sleep blocked until
 		// qylock, shell, lid, and logout ownership are all proven.
@@ -139,6 +142,12 @@ func reconcileConfigTree(checkOnly bool) recResult {
 				strings.Join(live, ", "), err).
 				withFix(i18n.T("run `ryoku doctor` again from the live desktop"))
 		}
+	}
+	if len(stillLive) > 0 || len(stillOther) > 0 {
+		return failRes("%s", configGapDetail(stillLive, stillOther)).
+			withFix(i18n.T("install that desktop's package, then run `ryoku doctor` again"))
+	}
+	if restart {
 		return fixedRes(i18n.T("laid down the %s config and started the desktop; log out and back in if a surface is still missing"),
 			strings.Join(live, ", "))
 	}

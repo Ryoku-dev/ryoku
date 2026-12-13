@@ -1,11 +1,10 @@
 package doctor
 
-// Quickshell links Qt's private API, which breaks across Qt minor releases. The
-// repo package is rebuilt with Qt; an AUR build (quickshell-git) is not, and it
-// satisfies the dependency through provides, so the next Qt update turns every
-// Ryoku surface into a black screen and makes `ryoku reload` look inert.
+// Quickshell links Qt's private API. Even a repository package can lag
+// behind a Qt update and pass --version while its surfaces fail to render.
 
 import (
+	"context"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -36,7 +35,7 @@ func reconcileQuickshell(checkOnly bool) recResult {
 		bin = "quickshell"
 	}
 
-	out, runErr := quickshellVersion(bin)
+	out, runErr := quickshellProbe(bin, "--version")
 	owner := pkgOwning(bin)
 	foreign := owner != "" && pkgIsForeign(owner)
 
@@ -45,10 +44,19 @@ func reconcileQuickshell(checkOnly bool) recResult {
 			return warnRes(i18n.T("quickshell %s is too old for Ryoku; version %s or newer is required"), version, minimumQuickshell).
 				withFix(quickshellUpgradeAdvice())
 		}
+		// Older releases reject the flag. A nonzero exit alone proves nothing.
+		if compat, err := quickshellProbe(bin, "--private-check-compat"); err != nil && strings.Contains(compat, "was built against Qt") {
+			if foreign {
+				return noteRes(i18n.T("quickshell from %s was built against a different Qt version"), owner).
+					withFix(i18n.T("rebuild the package against the installed Qt, then run `ryoku reload`"))
+			}
+			return noteRes(i18n.T("quickshell was built against a different Qt version and may crash")).
+				withFix(i18n.T("install the matching quickshell update when available, then run `ryoku reload`"))
+		}
 		switch {
 		case foreign && qtNewerThan(bin):
 			return noteRes(i18n.T("quickshell comes from %s, built before the installed Qt; a Qt update can stop it loading"), owner).
-				withFix(i18n.T("sudo pacman -S quickshell takes the repository build, which is rebuilt with Qt"))
+				withFix(i18n.T("rebuild the package against the installed Qt, then run `ryoku reload`"))
 		case foreign:
 			return noteRes(i18n.T("quickshell comes from %s; an AUR build has to be rebuilt on every Qt update"), owner)
 		}
@@ -86,13 +94,13 @@ func reconcileQuickshell(checkOnly bool) recResult {
 	}
 	if checkOnly {
 		return wouldRes(i18n.T("quickshell (%s) was built against another Qt and will not start: %s"), owner, reason).
-			withFix(i18n.T("ryoku doctor installs the repository build, which is rebuilt with Qt"))
+			withFix(i18n.T("ryoku doctor installs the repository build"))
 	}
 	if err := sys.Sudo("ryoku-host", "pkg", "install", "quickshell"); err != nil {
 		return failRes(i18n.T("could not replace %s with the repository quickshell: %v"), owner, err).
 			withFix(i18n.T("%s, then restart the shell"), doctorInstallAdvice("quickshell"))
 	}
-	if _, err := quickshellVersion(bin); err != nil {
+	if _, err := quickshellProbe(bin, "--version"); err != nil {
 		return failRes(i18n.T("quickshell still will not start after taking the repository build")).
 			withFix(i18n.T("update system packages, then log out and back in"))
 	}
@@ -131,26 +139,12 @@ func quickshellUpgradeAdvice() string {
 
 // Running it is the only honest test: the break is a link failure, invisible to
 // any version compare.
-func quickshellVersion(bin string) (string, error) {
-	cmd := exec.Command(bin, "--version")
-	// after the kill below, a child still holding the output pipe must not
-	// keep doctor waiting either
+func quickshellProbe(bin, arg string) (string, error) {
+	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+	defer cancel()
+	cmd := exec.CommandContext(ctx, bin, arg)
 	cmd.WaitDelay = 2 * time.Second
-	done := make(chan struct{})
-	var out []byte
-	var err error
-	go func() {
-		out, err = cmd.CombinedOutput()
-		close(done)
-	}()
-	select {
-	case <-done:
-	case <-time.After(15 * time.Second):
-		if cmd.Process != nil {
-			_ = cmd.Process.Kill()
-		}
-		<-done
-	}
+	out, err := cmd.CombinedOutput()
 	return string(out), err
 }
 

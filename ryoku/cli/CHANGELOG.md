@@ -1,6 +1,13 @@
 # Ryoku CLI Changelog
 
 ## Unreleased
+- `ryoku doctor` checks Quickshell's Qt compatibility, recognises the
+  active shell's authentication agent and names plugins incompatible with
+  the running window manager without loading them (#1062, #1089, #1087).
+- `ryoku doctor` skips empty config directories for inactive desktops and
+  verifies every repaired desktop before reporting success (#1090).
+- Fedora updates compare just one installed version when RPM lists the same
+  package more than once, so packages like `gpk` stay eligible (#1083).
 - **Hyperion upgrades retire the old Oni-based Ryoni.** `ryoku doctor --check`
   previews the cleanup. Verified checkout files move to a private archive.
   The previous standalone installer removes its own service and launcher.

@@ -15,7 +15,7 @@ import (
 // A compositor plugin is ABI-locked to the exact compositor build, so a distro
 // bumping a dependency between two Ryoku releases leaves an enabled plugin no
 // longer loading and a cursor effect or title bar the user turned on silently
-// stops. The provider owns the plugin tier (list and rebuild); this converges
+// stops. The provider owns the plugin tier (inspect and rebuild); this converges
 // the enabled plugins whose receipts no longer match the installed headers.
 // Gated on CapPlugins: a compositor with no plugin ABI has nothing to check.
 
@@ -23,6 +23,7 @@ type wmPluginState struct {
 	capable   bool
 	listed    bool     // the provider answered
 	stale     []string // enabled, installed, rebuildable, built for another build
+	mismatch  []string // incompatible at runtime, no local rebuild would help
 	enabled   int
 	toolchain bool
 	missing   []string
@@ -35,10 +36,16 @@ var gatherWmPlugins = func() wmPluginState {
 		return s
 	}
 	s.capable = true
-	out, err := c.Plugins("list")
+	// The interactive list can load enabled plugins. A check must not.
+	out, err := c.Plugins("inspect")
 	if err != nil {
 		return s
 	}
+	return parseWmPluginRoster(out)
+}
+
+func parseWmPluginRoster(out []byte) wmPluginState {
+	s := wmPluginState{capable: true}
 	var roster struct {
 		Toolchain struct {
 			OK      bool     `json:"ok"`
@@ -49,6 +56,7 @@ var gatherWmPlugins = func() wmPluginState {
 			Enabled     bool   `json:"enabled"`
 			Installed   bool   `json:"installed"`
 			Current     bool   `json:"current"`
+			Status      string `json:"status"`
 			Rebuildable bool   `json:"rebuildable"`
 		} `json:"plugins"`
 	}
@@ -64,9 +72,12 @@ var gatherWmPlugins = func() wmPluginState {
 		s.enabled++
 		if p.Installed && !p.Current && p.Rebuildable {
 			s.stale = append(s.stale, p.ID)
+		} else if p.Installed && p.Status == "stale" {
+			s.mismatch = append(s.mismatch, p.ID)
 		}
 	}
 	sort.Strings(s.stale)
+	sort.Strings(s.mismatch)
 	return s
 }
 
@@ -89,6 +100,23 @@ var repairWmPlugins = func(ids []string) (map[string]string, error) {
 
 // planWmPlugins turns observed state into a result. pure.
 func planWmPlugins(s wmPluginState, checkOnly bool, repair func([]string) (map[string]string, error)) recResult {
+	res := planPluginRebuild(s, checkOnly, repair)
+	if len(s.mismatch) == 0 {
+		return res
+	}
+	detail := i18n.Tf("plugins incompatible with the running compositor: %s", strings.Join(s.mismatch, ", "))
+	if res.status == recOK || res.status == recFixed {
+		if res.status == recFixed {
+			detail = res.detail + ". " + detail
+		}
+		return warnRes("%s", detail).
+			withFix(i18n.T("update the compositor and plugins together, then log out and back in"))
+	}
+	res.detail += ". " + detail
+	return res
+}
+
+func planPluginRebuild(s wmPluginState, checkOnly bool, repair func([]string) (map[string]string, error)) recResult {
 	if !s.capable {
 		return okRes(i18n.T("the window manager has no plugin support"))
 	}
