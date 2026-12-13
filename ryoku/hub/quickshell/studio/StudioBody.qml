@@ -39,6 +39,7 @@ Scope {
 
         StudioWindow {
             id: studio
+            onSaveFailed: win.visible = true
             anchors.fill: parent
             focus: true
             LayoutMirroring.enabled: I18n.rtl

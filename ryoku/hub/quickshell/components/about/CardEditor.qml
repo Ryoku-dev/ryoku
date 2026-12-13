@@ -27,8 +27,9 @@ Dialog {
     // the tab to open on
     property string tab: "picture"
     property bool hosted: false
+    property bool hostActive: true
     // what the editor's live parts run on: a dialog while it is open, a hosted body always
-    readonly property bool showing: root.hosted || root.opened
+    readonly property bool showing: root.hosted ? root.hostActive : root.opened
     readonly property var tabs: ["picture", "adjust", "words", "layout", "share", "badge", "submit"]
     // what the preview shows; Share always shows the card it copies
     property string view: "card"
@@ -41,6 +42,12 @@ Dialog {
     property int previewTier: -1
     // Copy and Save send the card still even when it moves: some chats refuse GIFs
     property bool shareStill: false
+
+    Component.onCompleted: {
+        Changes.ensureStore("card", Qt.resolvedUrl("CardStore.qml"));
+        if (root.hosted)
+            CardCode.updateDisplays();
+    }
 
     function openOn(tab) {
         root.tab = root.tabs.indexOf(tab) >= 0 ? tab : "picture";
@@ -104,9 +111,12 @@ Dialog {
         full: { epithets: true, telemetry: true, specs: true },
         minimal: { epithets: false, telemetry: false, specs: true }
     })
+    function matchesPreset(preset) {
+        return root.parts.every(part => root.val("blocks." + part.id, true) === root.presets[preset][part.id]);
+    }
     function setLayout(preset) {
         var now = root.val("layout", ({})) || {};
-        if ((now.preset || "full") === preset)
+        if ((now.preset || "full") === preset && root.matchesPreset(preset))
             return;
         root.put("layout", ({}), { preset: preset, blocks: Object.assign({}, now.blocks || {}, root.presets[preset]) },
                  I18n.tr("Card layout"));
@@ -210,10 +220,23 @@ Dialog {
     }
     onTabChanged: {
         root.previewTier = -1;
+        root.view = root.tab === "layout" ? "home" : "card";
+        if (root.tab !== "badge")
+            Badge.clearPreview();
+        if (flick) {
+            flick.cancelFlick();
+            flick.contentY = flick.originY;
+        }
         if (root.showing && root.tab === "picture" && root.movingAllowed)
             root.readWallpaper();
     }
-    onShowingChanged: if (root.showing && root.tab === "picture" && root.movingAllowed) root.readWallpaper()
+    onShowingChanged: {
+        if (!root.showing) {
+            root.previewTier = -1;
+            Badge.clearPreview();
+        } else if (root.tab === "picture" && root.movingAllowed)
+            root.readWallpaper();
+    }
 
     // Card Studio's Publish hands its baked pack to Submit, chosen as if picked there
     function submitDesign(path) {
@@ -344,7 +367,8 @@ Dialog {
                             item.width = item.designWidth;
                             item.height = item.designHeight;
                             item.transformOrigin = Item.TopLeft;
-                            item.scale = Qt.binding(() => homeFrame.width / item.designWidth);
+                            const plate = item;
+                            plate.scale = Qt.binding(() => homeFrame.width / plate.designWidth);
                         }
                     }
                 }
@@ -651,7 +675,7 @@ Dialog {
                                 activatable: true
                                 onActivated: root.setHero({ invert: !root.hero.invert }, I18n.tr("Card ink"))
                                 Toggle {
-                                    checked: root.hero.invert === true
+                                    Binding on checked { value: root.hero.invert === true }
                                     Accessible.name: I18n.tr("Ink the dark parts")
                                     onToggled: root.setHero({ invert: checked }, I18n.tr("Card ink"))
                                 }
@@ -743,7 +767,7 @@ Dialog {
                                 Segmented {
                                     model: [I18n.tr("Everything"), I18n.tr("A little")]
                                     Binding on currentIndex {
-                                        value: root.val("preset", "full") === "minimal" ? 1 : 0
+                                        value: root.matchesPreset("minimal") ? 1 : root.matchesPreset("full") ? 0 : -1
                                     }
                                     accessibleName: I18n.tr("Show")
                                     onActivated: index => root.setLayout(index === 1 ? "minimal" : "full")
@@ -769,12 +793,13 @@ Dialog {
                                     readonly property bool on: root.val("blocks." + modelData.id, true) === true
                                     width: parent.width
                                     title: modelData.label
+                                    visible: modelData.id !== "epithets" || root.val("homeView", "plate") !== "card"
                                     activatable: true
                                     changed: !partRow.on
                                     onResetRequested: root.put("blocks." + modelData.id, true, true, modelData.label)
                                     onActivated: root.put("blocks." + modelData.id, true, !partRow.on, modelData.label)
                                     Toggle {
-                                        checked: partRow.on
+                                        Binding on checked { value: partRow.on }
                                         Accessible.name: partRow.modelData.label
                                         onToggled: root.put("blocks." + partRow.modelData.id, true, checked, partRow.modelData.label)
                                     }
@@ -951,14 +976,16 @@ Dialog {
                                 glyph: "content_copy"
                                 text: I18n.tr("Copy")
                                 busy: share.job === "copy"
-                                onClicked: if (share.job === "") share.take("copy", root.shareStill)
+                                enabled: share.job === ""
+                                onClicked: share.take("copy", root.shareStill)
                             }
                             Plaque {
                                 kind: "line"
                                 glyph: "image"
                                 text: I18n.tr("Save")
                                 busy: share.job === "save"
-                                onClicked: if (share.job === "") share.take("save", root.shareStill)
+                                enabled: share.job === ""
+                                onClicked: share.take("save", root.shareStill)
                             }
                             Plaque {
                                 visible: !root.hosted

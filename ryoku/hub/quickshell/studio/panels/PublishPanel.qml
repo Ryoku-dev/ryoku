@@ -16,6 +16,8 @@ Dialog {
     property var canvas: null
     // Wear starts as soon as the bake succeeds: "Use on my card"
     property bool wearAfter: false
+    readonly property bool baking: baker.running
+    onAboutToHide: root.wearAfter = false
     property var outcome: null
     property string failure: ""
     // this panel started the wear, so the badge tool's answer is its to show
@@ -23,6 +25,7 @@ Dialog {
     property bool worn: false
 
     signal publishRequested(string pack)
+    signal viewRequested()
 
     readonly property bool baked: !!root.outcome && root.outcome.ok === true
     readonly property bool creator: CardAccount.signedIn && !!CardAccount.status.creator && CardAccount.status.creator.active === true
@@ -32,10 +35,11 @@ Dialog {
     actions: [{ text: I18n.tr("Close"), kind: "quiet" }]
 
     function start(wear) {
+        if (root.baking || root.wearing)
+            return;
         root.wearAfter = wear;
         root.open();
-        if (!baker.running)
-            root.bake();
+        root.bake();
         // whether Creator is active decides what friends see; the account says
         CardAccount.refresh();
     }
@@ -51,10 +55,19 @@ Dialog {
         baker.bake();
     }
     function wear() {
-        // Badge.wear does nothing while another job runs; say so instead of waiting for
-        // that job to clear and reading it as the wear's own answer
-        if (Badge.job !== "" || !root.outcome || !root.outcome.pack)
+        root.failure = "";
+        if (Badge.job !== "") {
+            root.failure = I18n.tr("Another card change is in progress. Try applying this design again when it finishes.");
             return;
+        }
+        if (Badge.design) {
+            root.failure = I18n.tr("Your approved design is already on this card. Submit the new design for review to replace it.");
+            return;
+        }
+        if (!root.baked || !root.outcome.pack) {
+            root.failure = I18n.tr("The design could not be packed.");
+            return;
+        }
         root.worn = false;
         root.wearing = true;
         Badge.wear(root.outcome.pack);
@@ -76,7 +89,9 @@ Dialog {
         function onJobChanged() {
             if (root.wearing && Badge.job === "") {
                 root.wearing = false;
-                root.worn = Badge.errorFrom !== "wear";
+                root.worn = Badge.errorFrom !== "wear" && !!Badge.worn;
+                if (!root.worn)
+                    root.failure = Badge.error || I18n.tr("The design could not be applied.");
             }
         }
     }
@@ -168,13 +183,25 @@ Dialog {
                 glyph: "style"
                 text: I18n.tr("Wear on my card")
                 busy: Badge.job === "wear"
-                enabled: Badge.job === ""
+                visible: !root.worn
+                enabled: Badge.job === "" && !Badge.design
                 onClicked: root.wear()
+            }
+            Plaque {
+                kind: "gold"
+                glyph: "visibility"
+                text: I18n.tr("View my card")
+                visible: root.worn
+                onClicked: {
+                    root.close();
+                    root.viewRequested();
+                }
             }
             Plaque {
                 kind: "line"
                 glyph: "publish"
-                text: I18n.tr("Publish for friends")
+                text: I18n.tr("Continue to submission")
+                enabled: !root.wearing && !!root.outcome && !!root.outcome.pack
                 onClicked: root.publish()
             }
         }
@@ -189,11 +216,10 @@ Dialog {
 
         Label {
             width: parent.width
-            visible: text !== ""
-            text: root.worn ? I18n.tr("Worn on your card.")
-                : !root.wearing && Badge.errorFrom === "wear" ? Badge.error : ""
+            visible: root.worn
+            text: I18n.tr("Applied to your card on this machine. Online sharing is unchanged.")
             typeRole: "detail"
-            ink: root.worn ? Lithic.fg2 : Lithic.jasper
+            inkRole: "fg2"
             textFormat: Text.PlainText
             wrapMode: Text.Wrap
             elide: Text.ElideNone
@@ -217,8 +243,10 @@ Dialog {
         canvas: root.canvas
         onDone: result => {
             root.outcome = result;
-            if (result.ok && root.wearAfter)
+            if (result.ok && root.wearAfter) {
+                root.wearAfter = false;
                 root.wear();
+            }
         }
         onFailed: message => root.failure = message
     }

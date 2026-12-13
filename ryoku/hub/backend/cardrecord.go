@@ -259,6 +259,15 @@ func recordSync(args []string) (bool, error) {
 	if online, e := recordOnline(); e != nil || !online {
 		return false, e
 	}
+	unlock, e := recordLock()
+	if e != nil {
+		return false, e
+	}
+	defer unlock()
+	// Another process may have taken this card offline while we waited.
+	if online, e := recordOnline(); e != nil || !online {
+		return false, e
+	}
 	if handled, synced, err := cardAnimationSync(d, picturePath); handled {
 		return synced, err
 	}

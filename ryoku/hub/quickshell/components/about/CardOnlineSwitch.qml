@@ -12,7 +12,10 @@ Column {
     // the Badge tab already prints the badge tool's errors
     property bool showsError: true
     // what the reader asked for, shown while the badge tool applies it
-    property bool wanted: false
+    property var wanted: null
+    readonly property bool canChange: Badge.loaded && !Badge.reading && Badge.job === ""
+    readonly property bool pending: Badge.job === "online" && root.wanted !== null
+    readonly property bool retryWithdrawal: Badge.errorFrom === "online" && root.wanted === false && !Badge.online
     // the reader confirmed a delete here, so its outcome is this switch's to show
     property bool erasing: false
     spacing: LithicTokens.space.s2
@@ -21,8 +24,6 @@ Column {
         root.wanted = on;
         root.erasing = false;
         Badge.setOnline(on);
-        // a press flips the switch by hand and drops its binding; the badge status owns it again
-        toggle.checked = Qt.binding(() => Badge.job === "online" ? root.wanted : Badge.online);
     }
     function erase() {
         root.hub.confirm({
@@ -41,7 +42,8 @@ Column {
         width: parent.width
         first: true
         title: I18n.tr("Keep my card up to date for friends")
-        activatable: Badge.job === ""
+        activatable: root.canChange
+        focusPolicy: Qt.StrongFocus
         onActivated: root.set(!Badge.online)
         IconButton {
             id: why
@@ -53,20 +55,39 @@ Column {
         Toggle {
             id: toggle
             anchors.verticalCenter: parent.verticalCenter
-            checked: Badge.job === "online" ? root.wanted : Badge.online
-            enabled: Badge.job === ""
+            Binding on checked { value: root.pending ? root.wanted : Badge.online }
+            enabled: root.canChange
             Accessible.name: row.title
             onToggled: root.set(toggle.checked)
         }
     }
     Label {
         width: parent.width
-        visible: root.showsError && (Badge.errorFrom === "online" || Badge.errorFrom === "erase") && Badge.error !== ""
-        text: Badge.error
+        visible: root.showsError && ["online", "erase", "sync", "status"].indexOf(Badge.errorFrom) >= 0 && Badge.error !== ""
+        text: root.retryWithdrawal
+            ? I18n.tr("Sync is off on this computer. Ryoku could not confirm that your online card was removed. %1").replace("%1", Badge.error)
+            : Badge.error
+        textFormat: Text.PlainText
         typeRole: "detail"
         ink: Lithic.jasper
         wrapMode: Text.Wrap
         elide: Text.ElideNone
+    }
+    Plaque {
+        visible: root.retryWithdrawal || (Badge.online && Badge.errorFrom === "sync") || Badge.errorFrom === "status"
+        enabled: root.canChange && !Badge.syncing
+        small: true
+        kind: "line"
+        glyph: "refresh"
+        text: root.retryWithdrawal ? I18n.tr("Retry taking my card offline") : I18n.tr("Retry")
+        onClicked: {
+            if (root.retryWithdrawal)
+                root.set(false);
+            else if (Badge.errorFrom === "status")
+                Badge.refresh(true);
+            else if (Badge.online)
+                Badge.sync();
+        }
     }
     Plaque {
         small: true

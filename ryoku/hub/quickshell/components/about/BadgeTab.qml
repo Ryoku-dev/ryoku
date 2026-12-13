@@ -134,10 +134,15 @@ Column {
         SettingRow {
             width: parent.width
             title: I18n.tr("Preview on my card")
-            detail: I18n.tr("Shows it while the studio is open")
+            detail: I18n.tr("Shows this design while you are on the Badge tab")
             activatable: !!Badge.candidate
             onActivated: Badge.preview = Badge.previewing ? null : Badge.candidate
-            Toggle { checked: Badge.previewing; enabled: !!Badge.candidate; Accessible.name: I18n.tr("Preview on my card"); onToggled: Badge.preview = checked ? Badge.candidate : null }
+            Toggle {
+                Binding on checked { value: Badge.previewing }
+                enabled: !!Badge.candidate
+                Accessible.name: I18n.tr("Preview on my card")
+                onToggled: Badge.preview = checked ? Badge.candidate : null
+            }
         }
         Flow {
             width: parent.width

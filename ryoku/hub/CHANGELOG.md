@@ -1,10 +1,14 @@
 # Changelog: ryoku/hub/
 
 ## Unreleased
+- Show or hide your card on the Hub profile without opening Card Studio.
 - Touchpad gestures can change volume or mute audio. The editor checks zoom
   levels and keeps the Hyprdrive swipe on the plugin page.
 - Umbriel users can turn title bars on or off in Window Manager.
 ### Fixed
+- Card Studio saves changes even when opened directly. Switching sections resets the scroll position and Layout previews Home.
+- Card sharing reports clipboard failures and waits for the picture to load. Taking a card offline waits for any upload already in progress.
+- Applying a design shows its result and offers a preview. A failed save keeps the current project open.
 - Window Manager names the enabled plugins that need rebuilding after a compositor update.
 - Ryoku Account checks Ember access separately from Creator and links to the terms needed to share a card.
 - **Your card appears in its saved design from the start.** Settings waits for

@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"encoding/base64"
 	"encoding/binary"
 	"encoding/hex"
@@ -39,19 +40,57 @@ func recordOnline() (bool, error) {
 	return strings.TrimSpace(string(raw)) == "on", nil
 }
 
+// Hub and Studio publish from separate processes. Serialize remote changes so
+// an upload already in flight cannot restore a withdrawn or erased record.
+func recordLock() (func(), error) {
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+	return cardAccountNamedLock(ctx, "record.lock")
+}
+
+// Stop new uploads immediately, even if waiting for the last one or contacting
+// the card service fails. The caller keeps the lock through the final write.
+func recordStop() (func(), error) {
+	dir, e := badgeDataDir()
+	if e != nil {
+		return nil, e
+	}
+	if e = atomicWrite(filepath.Join(dir, "online"), []byte("off"), 0600); e != nil {
+		return nil, e
+	}
+	unlock, e := recordLock()
+	if e != nil {
+		return nil, e
+	}
+	// A concurrent opt-in may have held the lock when we stopped uploads.
+	if on, err := recordOnline(); err != nil || on {
+		if e = atomicWrite(filepath.Join(dir, "online"), []byte("off"), 0600); e != nil {
+			unlock()
+			return nil, e
+		}
+	}
+	return unlock, nil
+}
+
 func recordSetOnline(on bool) error {
+	if !on {
+		unlock, e := recordStop()
+		if e != nil {
+			return e
+		}
+		defer unlock()
+		return recordWithdraw()
+	}
+	unlock, e := recordLock()
+	if e != nil {
+		return e
+	}
+	defer unlock()
 	dir, e := badgeDataDir()
 	if e != nil {
 		return e
 	}
-	choice := "off"
-	if on {
-		choice = "on"
-	}
-	if e = atomicWrite(filepath.Join(dir, "online"), []byte(choice), 0600); e != nil || on {
-		return e
-	}
-	return recordWithdraw()
+	return atomicWrite(filepath.Join(dir, "online"), []byte("on"), 0600)
 }
 
 func recordDeletePayload(id string, at int64) ([]byte, error) {

@@ -37,6 +37,7 @@ Singleton {
     property string message: ""
     property string issuedCode: ""
     property bool reread: false
+    property int statusRevision: 0
     property bool reading: false
     property bool syncing: false
     property bool syncAgain: false
@@ -77,12 +78,15 @@ Singleton {
             return;
         }
         root.reading = true;
+        const revision = root.statusRevision;
         Changes.run(fresh ? ["ryoku-hub", "badge", "status", "--refresh"] : ["ryoku-hub", "badge", "status"], function(ok, out, err) {
             root.reading = false;
             if (root.reread) {
                 root.reread = false;
                 Qt.callLater(root.refresh);
             }
+            if (revision !== root.statusRevision)
+                return;
             if (!ok)
                 root.fail("status", err);
             else {
@@ -107,14 +111,20 @@ Singleton {
                 root.error = root.words(err);
                 root.errorFrom = action;
             }
-            // the action is over, so the next one (Wear after Load, Save after Wear) may run;
-            // a failure is fully stated before the job clears, so listeners that answer the
-            // clear (the studio's Wear) see the real outcome, not a success by default
-            root.job = "";
             if (ok) {
-                try { done(out.trim() === "" ? ({}) : JSON.parse(out)); }
-                catch (e) { root.error = I18n.tr("The badge tool returned an unreadable answer. Try again."); }
+                try {
+                    const result = out.trim() === "" ? ({}) : JSON.parse(out);
+                    if (!result || typeof result !== "object" || (action === "wear" && !result.worn))
+                        throw new Error("invalid badge result");
+                    root.statusRevision++;
+                    done(result);
+                } catch (e) {
+                    root.error = I18n.tr("The badge tool returned an unreadable answer. Try again.");
+                    root.errorFrom = action;
+                }
             }
+            // Listeners read both the result and its error when the job clears.
+            root.job = "";
             root.refresh();
         }, { timeout: 45000 });
     }
@@ -177,7 +187,7 @@ Singleton {
         root.run("wear", ["ryoku-hub", "design", "wear", dir], function(result) {
             root.status = result;
             root.preview = null;
-            root.message = I18n.tr("Worn on this machine. Friends see your classic card until nero approves the design.");
+            root.message = I18n.tr("Applied to your card on this machine. Online sharing is unchanged.");
         });
     }
     function unwear() {

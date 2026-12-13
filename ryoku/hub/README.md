@@ -154,8 +154,11 @@ ranking is `HubSearchIndex` from `Ryoku.Text`, with a synonym table in
 
 ## Card Studio
 
-Card Studio is the system card's own app, where the card is personalised with
-no code. Settings Home › Customise opens it, and so does the launcher entry
+**Show card** on the Hub profile switches the local view between your card and
+the profile plate. It follows **Layout** in Card Studio. Both save immediately
+and support Undo. Only the sharing controls change what friends can see.
+
+**Customise** opens Card Studio on **Picture**. You can also use the launcher entry
 **Card Studio** or `ryoku-shell studio open [section]`, with `section` one of
 design, resources, picture, adjust, words, layout, badge, submit or share. Design is a
 layer editor like a game's emblem editor: shapes, icons from an open 962-item

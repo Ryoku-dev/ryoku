@@ -20,6 +20,7 @@ Dialog {
     property var projects: []
     property string error: ""
     property string working: ""
+    property bool switching: false
     property string renaming: ""
 
     readonly property string studioDir: (Quickshell.env("XDG_DATA_HOME") || (Quickshell.env("HOME") + "/.local/share")) + "/ryoku/card-studio"
@@ -76,30 +77,46 @@ Dialog {
         });
     }
     function openProject(id) {
-        root.switchTo(id);
-        root.close();
+        root.switchTo(id, () => root.close());
     }
     // the open design is on disk before another one opens; then() runs once it has
     function switchTo(id, then) {
+        if (root.switching)
+            return;
         if (root.project.projectId === id) {
             if (then)
                 then();
             return;
         }
         root.keepThumbnail();
-        root.project.flush(function () {
-            root.project.load(id);
-            state.lastProject = id;
-            stateFile.writeAdapter();
-            if (then)
-                then();
+        root.switching = true;
+        root.project.flush(function (ok) {
+            if (!ok) {
+                root.switching = false;
+                root.error = root.project.error;
+                return;
+            }
+            root.project.load(id, function (loaded) {
+                root.switching = false;
+                if (!loaded) {
+                    root.error = root.project.error;
+                    return;
+                }
+                state.lastProject = id;
+                stateFile.writeAdapter();
+                if (then)
+                    then();
+            });
         });
     }
     function create(fromWorn, then) {
         root.studio(["create", "--name", I18n.tr("My emblem")].concat(fromWorn ? ["--from-worn"] : []), function (made) {
             root.refresh();
-            root.switchTo(made.id, then);
-            root.close();
+            root.switchTo(made.id, function () {
+                root.close();
+                if (then)
+                    then();
+            });
         });
     }
     // the open design is named through the editor, so an autosave never writes the old name back
@@ -155,6 +172,7 @@ Dialog {
     }
 
     Column {
+        enabled: !root.switching
         width: parent.width
         spacing: LithicTokens.space.s4
 

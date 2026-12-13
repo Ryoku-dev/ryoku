@@ -23,13 +23,11 @@ import (
 // gate checks the device key against the card id, so an erase works even after a withdrawal or
 // expiry left it no record.
 func recordErase() error {
-	dir, e := badgeDataDir()
+	unlock, e := recordStop()
 	if e != nil {
 		return e
 	}
-	if e = atomicWrite(filepath.Join(dir, "online"), []byte("off"), 0600); e != nil {
-		return e
-	}
+	defer unlock()
 	seed, e := badgeDeviceSeed()
 	if e != nil {
 		return e

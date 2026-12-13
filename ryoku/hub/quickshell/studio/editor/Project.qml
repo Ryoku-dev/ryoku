@@ -80,9 +80,7 @@ QtObject {
         return root.dir === "" || !name ? "" : "file://" + root.dir + "/assets/" + name;
     }
 
-    function load(id) {
-        if (root.dirty && root.projectId !== "" && root.projectId !== id)
-            root.save();
+    function load(id, done) {
         root.error = "";
         root.jobs++;
         Changes.run(["ryoku-hub", "studio", "load", id], function (ok, out, err) {
@@ -97,6 +95,8 @@ QtObject {
             }
             if (!root.plainObject(parsed) || !Array.isArray(parsed.layers)) {
                 root.error = root.explain(I18n.tr("This project could not be opened."), out, err);
+                if (done)
+                    done(false);
                 return;
             }
             if (!root.plainObject(parsed.assets))
@@ -110,6 +110,8 @@ QtObject {
             root.lastKey = "";
             root.dirty = false;
             root.layersChanged();
+            if (done)
+                done(true);
         }, { timeout: 15000 });
     }
 
@@ -131,8 +133,10 @@ QtObject {
         p.finished.connect(function (ok, out, err) {
             p.destroy();
             root.saving = false;
-            if (ok && id === root.projectId && snapshot === root.data)
+            if (ok && id === root.projectId && snapshot === root.data) {
                 root.dirty = false;
+                root.error = "";
+            }
             if (!ok)
                 root.error = root.explain(I18n.tr("Your changes could not be saved."), out, err);
             var again = root.saveAgain;

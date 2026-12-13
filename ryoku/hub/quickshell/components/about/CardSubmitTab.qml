@@ -17,13 +17,16 @@ Column {
     property bool rights: false
     property bool policy: false
     property bool review: false
-    readonly property bool cardConsentReady: !!CardAccount.status.consent
+    readonly property bool cardConsentReady: CardAccount.status.cardConsentReady !== undefined
+        ? CardAccount.status.cardConsentReady === true : !!CardAccount.status.consent
         && !!CardAccount.status.consent.account && CardAccount.status.consent.account.accepted === true
         && !!CardAccount.status.consent.cards && CardAccount.status.consent.cards.accepted === true
     spacing: LithicTokens.space.s4
     onLiveChanged: {
         CardAccount.active = root.live;
-        if (root.live && !CardAccount.busy)
+        if (!root.live)
+            root.clearAssent();
+        else if (!CardAccount.busy)
             CardAccount.refresh();
     }
     Component.onDestruction: CardAccount.active = false

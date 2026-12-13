@@ -26,7 +26,7 @@ Item {
     readonly property real side: root.roomy ? LithicTokens.space.s6 : LithicTokens.space.s4
     // text never lies on the marble: the column keeps to its side and the statue stands
     // clear of it
-    readonly property real columnWidth: !root.roomy ? root.width - 2 * root.side
+    readonly property real columnWidth: !root.roomy ? Math.max(0, root.width - 2 * root.side)
         : Math.min(LithicTokens.size.dialogWidth + LithicTokens.space.s5, Math.round(root.width * 0.46) - root.side)
     // the stock figure is the site's: the Caracalla Farnese, a photograph (CC BY 2.5). Its
     // museum label stands upright in a gutter at the plate's outer edge, beside the figure
@@ -36,7 +36,7 @@ Item {
     // a narrow plate stands the figure beside the name, under the top bar, where the plate
     // is wide enough to leave the name its room; the words keep clear of it there too
     readonly property real besideWidth: 176
-    readonly property bool beside: !root.roomy && root.width >= 2 * root.side + 280 + root.besideWidth
+    readonly property bool beside: !root.roomy && !root.cardView && root.width >= 2 * root.side + 280 + root.besideWidth
     readonly property real besideRoom: root.beside ? root.besideWidth + LithicTokens.space.s4 : 0
 
     readonly property bool updateKnown: Updates.lastChecked !== null
@@ -70,7 +70,7 @@ Item {
     // the look is personalised in Card Studio, its own window, opened on a section: "design"
     // (the emblem editor), "picture", "adjust", "words", "layout", "badge", "submit" or "share"
     function customise(tab) {
-        Quickshell.execDetached(["ryoku-shell", "studio", "open", tab || "design"]);
+        Quickshell.execDetached(["ryoku-shell", "studio", "open", tab || "picture"]);
     }
 
     // Share on the top bar copies the system card as a picture that carries its design. A card
@@ -245,6 +245,7 @@ Item {
         Reveal {}
     }
     Component.onCompleted: {
+        Changes.ensureStore("card", Qt.resolvedUrl("about/CardStore.qml"));
         root.countUp();
         if (Lithic.reduceMotion)
             return;
@@ -366,11 +367,10 @@ Item {
     // in front, and a dotted light follows it. Left alone, everything eases back and the
     // light rests behind the figure's head. A still card (About, a saved picture) stands flat
     readonly property bool depthOn: !root.preview && root.roomy
-    // Home shows the plate, or the reader's system card in the figure's place (the studio's
-    // Layout); the card needs the room only a roomy plate has
-    readonly property bool cardView: root.roomy && root.f("homeView", "plate") === "card"
+    // A narrow window stacks the card above the profile instead of hiding it.
+    readonly property bool cardView: root.f("homeView", "plate") === "card"
     // the figure, for the studio to measure while the reader drags it
-    readonly property Item figureItem: figure
+    readonly property Item figureItem: root.cardView && cardLoader.item ? cardLoader.item.figure : figure
     readonly property bool pointed: root.shown && root.depthOn && pointer.hovered
     // the pointer's place, -1..1 each way, and the light's, in the plate's pixels; each
     // follows its target at once and settles without overshoot (Chase)
@@ -574,22 +574,24 @@ Item {
             Item {
                 id: homeCard
                 visible: root.cardView
-                readonly property real room: Math.max(0, root.heroLeft ? column.x - LithicTokens.space.s5 - root.gutter
-                                                                       : plate.width - root.gutter - column.x - column.width - LithicTokens.space.s5)
+                readonly property real room: !root.roomy ? Math.max(0, plate.width - 2 * root.side)
+                    : Math.max(0, root.heroLeft ? column.x - LithicTokens.space.s5 - root.gutter
+                                               : plate.width - root.gutter - column.x - column.width - LithicTokens.space.s5)
                 readonly property real crown: topBar.y + topBar.height + LithicTokens.space.s3
-                // a playing card's shape, TradingCard's design size
                 readonly property size design: Qt.size(630, 880)
-                readonly property real scaleTo: Math.min(homeCard.room / homeCard.design.width,
-                                                         (flick.height - homeCard.crown - LithicTokens.space.s5) / homeCard.design.height)
+                readonly property real maxHeight: root.roomy ? Math.max(0, flick.height - crown - LithicTokens.space.s5) : flick.height * 0.45
+                readonly property real scaleTo: Math.min(room / design.width, maxHeight / design.height)
                 width: homeCard.design.width * homeCard.scaleTo
                 height: homeCard.design.height * homeCard.scaleTo
-                x: Math.round((root.heroLeft ? root.gutter : column.x + column.width + LithicTokens.space.s5) + (homeCard.room - width) / 2)
-                y: Math.round(homeCard.crown + (flick.height - homeCard.crown - LithicTokens.space.s5 - height) / 2)
+                x: !root.roomy ? Math.round((plate.width - width) / 2)
+                    : Math.round((root.heroLeft ? root.gutter : column.x + column.width + LithicTokens.space.s5) + (homeCard.room - width) / 2)
+                y: root.roomy ? Math.round(homeCard.crown + (homeCard.maxHeight - height) / 2) : homeCard.crown
                 transform: [
                     Rotation { origin.x: homeCard.width / 2; origin.y: homeCard.height / 2; axis { x: 0; y: 1; z: 0 } angle: root.tiltX * 9 },
                     Rotation { origin.x: homeCard.width / 2; origin.y: homeCard.height / 2; axis { x: 1; y: 0; z: 0 } angle: -root.tiltY * 6 }
                 ]
                 Loader {
+                    id: cardLoader
                     active: root.cardView
                     sourceComponent: TradingCard {
                         transformOrigin: Item.TopLeft
@@ -608,25 +610,36 @@ Item {
                 x: root.side + (root.hub.wide ? 0 : 40)
                 y: LithicTokens.space.s3
                 // the window's close control stands in the pane's top right corner
-                width: plate.width - x - LithicTokens.size.iconPlaqueSmall - LithicTokens.space.s2 - LithicTokens.space.s3
+                width: Math.max(0, plate.width - x - LithicTokens.size.iconPlaqueSmall - LithicTokens.space.s2 - LithicTokens.space.s3)
                 height: LithicTokens.size.searchHeight
 
                 SearchDoor {
                     id: door
-                    visible: !root.hub.wide && width >= LithicTokens.size.searchWidth / 2
-                    width: Math.max(0, Math.min(LithicTokens.size.searchWidth, expandPlaque.x - LithicTokens.space.s2))
+                    visible: !shareError.visible && !root.hub.wide && width >= LithicTokens.size.searchWidth / 2
+                    width: Math.max(0, Math.min(LithicTokens.size.searchWidth, showCard.x - LithicTokens.space.s2))
                     onClicked: root.hub.focusSearch()
                 }
                 Plaque {
                     id: continuePlaque
                     anchors.verticalCenter: parent.verticalCenter
-                    visible: root.continuePage !== "" && !shareError.visible && x + implicitWidth < expandPlaque.x - LithicTokens.space.s2
+                    visible: root.continuePage !== "" && !shareError.visible && x + implicitWidth < showCard.x - LithicTokens.space.s2
                     x: door.visible ? door.x + door.width + LithicTokens.space.s2 : 0
                     kind: "quiet"
                     small: true
                     glyph: "arrow_forward"
                     text: root.continuePage !== "" ? I18n.tr("Continue in %1").replace("%1", I18n.tr(Registry.page(root.continuePage).title)) : ""
                     onClicked: root.hub.navigate(root.continuePage, "")
+                }
+                Toggle {
+                    id: showCard
+                    anchors.right: expandPlaque.left
+                    anchors.rightMargin: LithicTokens.space.s3
+                    anchors.verticalCenter: parent.verticalCenter
+                    text: I18n.tr("Show card")
+                    Accessible.name: I18n.tr("Show card on Home")
+                    Binding on checked { value: root.cardView }
+                    onToggled: Changes.set({ store: "card", key: "homeView", fallback: "plate" },
+                        checked ? "card" : "plate", I18n.tr("Home view"), "")
                 }
                 Plaque {
                     id: expandPlaque
@@ -648,7 +661,8 @@ Item {
                     kind: "quiet"
                     small: true
                     glyph: "collections_bookmark"
-                    text: I18n.tr("Binder")
+                    text: topBar.width >= 530 ? I18n.tr("Binder") : ""
+                    accessibleName: I18n.tr("Binder")
                     onClicked: root.openBinder()
                 }
                 Plaque {
@@ -659,7 +673,7 @@ Item {
                     kind: "quiet"
                     small: true
                     glyph: homeShare.error !== "" && shareSaid.running ? "error" : root.shareDone ? "check" : "share"
-                    text: topBar.width < 420 ? "" : root.shareDone ? I18n.tr("Copied") : I18n.tr("Share")
+                    text: topBar.width < 530 ? "" : root.shareDone ? I18n.tr("Copied") : I18n.tr("Share")
                     accessibleName: I18n.tr("Copy your system card to share it")
                     busy: homeShare.job === "copy"
                     onClicked: {
@@ -679,10 +693,10 @@ Item {
                 // one that worked says so on its button
                 Label {
                     id: shareError
-                    anchors.right: expandPlaque.left
+                    anchors.right: showCard.left
                     anchors.rightMargin: LithicTokens.space.s3
                     anchors.verticalCenter: parent.verticalCenter
-                    width: Math.min(implicitWidth, Math.max(0, expandPlaque.x - LithicTokens.space.s3))
+                    width: Math.min(implicitWidth, Math.max(0, showCard.x - LithicTokens.space.s3))
                     visible: shareSaid.running && homeShare.error !== ""
                     text: homeShare.error
                     typeRole: "caption"
@@ -697,7 +711,7 @@ Item {
                     kind: "quiet"
                     small: true
                     glyph: "edit"
-                    text: topBar.width >= 420 ? I18n.tr("Customise") : ""
+                    text: topBar.width >= 530 ? I18n.tr("Customise") : ""
                     accessibleName: I18n.tr("Customise")
                     onClicked: root.customise()
                 }
@@ -712,7 +726,8 @@ Item {
                 // sits above and below alike instead of one void under the last block
                 y: root.roomy ? Math.max(LithicTokens.space.s6 + LithicTokens.space.s5,
                                          Math.round((flick.height - column.height) / 2))
-                              : LithicTokens.space.s6 + LithicTokens.space.s4
+                              : root.cardView ? homeCard.y + homeCard.height + LithicTokens.space.s4
+                                              : LithicTokens.space.s6 + LithicTokens.space.s4
                 width: root.columnWidth
                 spacing: LithicTokens.space.s5
 

@@ -14,10 +14,10 @@ Item {
 
     property string message: ""
     property string error: ""
-    // the job running now ("copy" or "save"), or ""
+    // copy, save, or a still for online sync
     property string job: ""
     property string last: ""
-    property string syncPath: ""
+    property string renderPath: ""
     // the card goes out still even when it moves: some chats refuse GIFs
     property bool still: false
     // the card may move (a design, or a moving picture), so the reader is offered both forms;
@@ -26,17 +26,25 @@ Item {
     signal captured(string path)
     signal captureFailed(string reason)
 
+    function cleanup() {
+        ready.stop();
+        settle.stop();
+        root.dropFrames();
+        if (root.renderPath !== "")
+            Changes.run(["rm", "-f", "--", root.renderPath]);
+        root.renderPath = "";
+        stillLoader.active = false;
+    }
+    Component.onDestruction: root.cleanup()
+
     function fail(reason) {
         var syncing = root.job === "sync";
-        root.job = "";
         root.error = reason;
-        stillLoader.active = false;
-        if (syncing) {
-            if (root.syncPath !== "")
-                Changes.run(["rm", "-f", "--", root.syncPath]);
-            root.syncPath = "";
+        root.cleanup();
+        // Home reads the result synchronously when the job clears.
+        root.job = "";
+        if (syncing)
             root.captureFailed(reason);
-        }
     }
     readonly property var cardAll: ({ store: "card", key: "*" })
 
@@ -59,23 +67,11 @@ Item {
         root.last = job;
         root.still = still === true;
         root.job = job;
-        if (job === "sync") {
-            Changes.run(["mktemp", "--suffix=.png", (Quickshell.env("XDG_RUNTIME_DIR") || "/tmp") + "/ryoku-card-sync-XXXXXXXX"], function(ok, out) {
-                if (!ok) {
-                    root.fail(I18n.tr("A temporary card picture could not be created. Check the free space and try again."));
-                    return;
-                }
-                root.syncPath = out.trim();
-                root.prepare();
-            });
-        } else {
-            root.prepare();
-        }
-    }
-    function prepare() {
         stillLoader.active = true;
         if (!SysInfo.loaded && !SysInfo.loading)
             SysInfo.load();
+        if (CardCode.code === null)
+            CardCode.refresh();
         ready.tries = 0;
         ready.restart();
     }
@@ -85,8 +81,9 @@ Item {
         interval: 150
         repeat: true
         onTriggered: {
-            var ok = !!stillLoader.item && stillLoader.item.imagesReady && SysInfo.loaded === true && !SysInfo.loading && CardCode.ready;
-            if (!ok && ++ready.tries < 40)
+            var ok = !!stillLoader.item && stillLoader.item.captureReady && SysInfo.loaded && !SysInfo.loading && CardCode.ready;
+            // SysInfo can take ten seconds. Media inspection and badge reads have longer deadlines.
+            if (!ok && ++ready.tries < (CardMedia.busy || !Badge.loaded ? 310 : 100))
                 return;
             ready.stop();
             if (!ok) {
@@ -111,22 +108,41 @@ Item {
             root.drawMoving(job);
             return;
         }
-        var rendered = job === "sync" ? root.syncPath : (Quickshell.env("XDG_RUNTIME_DIR") || "/tmp") + "/ryoku-card-render.png";
-        var name = String(SysInfo.sysUser || "card").replace(/[^A-Za-z0-9._-]/g, "") || "card";
-        var dst = job === "copy" ? "--copy" : Paths.picturesDir + "/ryoku-card-" + name + "-" + Qt.formatDateTime(new Date(), "yyyyMMdd-HHmmss") + ".png";
+        // Hub and Studio can share simultaneously. Each still needs its own private file.
+        Changes.run(["mktemp", "--suffix=.png", (Quickshell.env("XDG_RUNTIME_DIR") || "/tmp") + "/ryoku-card-XXXXXXXX"], function(ok, out) {
+            if (!ok || !out.trim()) {
+                root.fail(I18n.tr("A temporary card picture could not be created. Check the free space and try again."));
+                return;
+            }
+            root.renderPath = out.trim();
+            root.drawStill(job, card, root.renderPath);
+        });
+    }
+    function fileName() {
+        var name = String(SysInfo.sysUser || "").replace(/[^A-Za-z0-9._-]/g, "").slice(0, 53);
+        return "ryoku-card-" + (name || "card");
+    }
+    function destination(job, extension) {
+        if (job === "copy")
+            return "--copy";
+        return Paths.picturesDir + "/" + root.fileName() + "-" + Qt.formatDateTime(new Date(), "yyyyMMdd-HHmmss-zzz") + extension;
+    }
+    function drawStill(job, card, rendered) {
         var ok = card.grabToImage(function (result) {
             if (!result.saveToFile(rendered)) {
                 root.fail(I18n.tr("The card could not be drawn into a picture. Try again."));
                 return;
             }
             if (job === "sync") {
+                // Badge.publish owns the file until the upload finishes.
+                root.renderPath = "";
+                root.cleanup();
                 root.job = "";
-                root.syncPath = "";
                 root.captured(rendered);
-                stillLoader.active = false;
                 return;
             }
-            root.run(job, dst, rendered);
+            var dst = root.destination(job, ".png");
+            root.run(job, dst, ["ryoku-hub", "profile", "card", rendered, dst], false);
         }, Qt.size(card.designWidth * 2, card.designHeight * 2));
         if (!ok) {
             root.fail(I18n.tr("The card could not be drawn into a picture. Try again."));
@@ -164,7 +180,7 @@ Item {
     Timer {
         id: settle
         property int tries: 0
-        interval: root.frame === 0 ? 60 : 0
+        interval: root.frame === 0 ? 60 : (settle.tries > 0 ? 16 : 0)
         onTriggered: {
             var card = stillLoader.item;
             if (!card.captureReady && ++settle.tries < 40) {
@@ -172,14 +188,12 @@ Item {
                 return;
             }
             if (!card.captureReady) {
-                root.dropFrames();
                 root.fail(I18n.tr("The moving card's pictures could not be loaded. Try again."));
                 return;
             }
             var path = root.framesDir + "/frame-" + ("00" + root.frame).slice(-3) + ".png";
             var ok = card.grabToImage(function (result) {
                 if (!result.saveToFile(path)) {
-                    root.dropFrames();
                     root.fail(I18n.tr("The moving card could not be drawn. Try again."));
                     return;
                 }
@@ -192,42 +206,20 @@ Item {
                 root.finishMoving();
             }, Qt.size(card.designWidth, card.designHeight));
             if (!ok) {
-                root.dropFrames();
                 root.fail(I18n.tr("The moving card could not be drawn. Try again."));
             }
         }
     }
     function finishMoving() {
-        var job = root.job;
-        var name = "ryoku-card-" + (String(SysInfo.sysUser || "card").replace(/[^A-Za-z0-9._-]/g, "") || "card");
-        var dst = job === "copy" ? "--copy" : Paths.picturesDir + "/" + name + "-" + Qt.formatDateTime(new Date(), "yyyyMMdd-HHmmss") + ".gif";
-        var argv = ["ryoku-hub", "profile", "card", "--frames", root.framesDir, "--delay", String(root.movingDelay), "--name", name, dst];
-        Changes.run(argv, function (ok, out, err, code) {
-            root.dropFrames();
-            root.job = "";
-            stillLoader.active = false;
-            if (code === -1) {
-                root.error = err === Changes.missingText(argv[0])
-                    ? I18n.tr("The card tool is missing from this Ryoku install. Update Ryoku, then try again.")
-                    : I18n.tr("That took too long, so Settings stopped waiting. Try again.");
-                return;
-            }
-            if (!ok) {
-                root.error = root.refusal(job, err);
-                return;
-            }
-            if (job === "copy")
-                root.message = I18n.tr("Copied, moving. Paste it into a chat; friends can paste it into their binder.");
-            else
-                root.message = I18n.tr("Saved to %1").replace("%1", root.tilde(dst));
-        }, { timeout: 120000 });
+        var dst = root.destination(root.job, ".gif");
+        var argv = ["ryoku-hub", "profile", "card", "--frames", root.framesDir, "--delay", String(root.movingDelay), "--name", root.fileName(), dst];
+        root.run(root.job, dst, argv, true);
     }
     function dropFrames() {
         if (root.framesDir !== "")
             Changes.run(["rm", "-rf", "--", root.framesDir]);
         root.framesDir = "";
     }
-
 
     function reset() {
         root.hub.confirm({
@@ -257,30 +249,26 @@ Item {
         return I18n.tr("The card could not be made. Press Retry.");
     }
 
-    function run(job, arg, rendered) {
-        root.error = "";
-        root.message = "";
-        root.last = job;
-        root.job = job;
-        var argv = ["ryoku-hub", "profile", "card", rendered, arg];
+    function run(job, dst, argv, moving) {
         Changes.run(argv, function (ok, out, err, code) {
-            root.job = "";
-            stillLoader.active = false;
             if (code === -1) {
-                root.error = err === Changes.missingText(argv[0])
+                root.fail(err === Changes.missingText(argv[0])
                     ? I18n.tr("The card tool is missing from this Ryoku install. Update Ryoku, then try again.")
-                    : I18n.tr("That took too long, so Settings stopped waiting. Try again.");
+                    : I18n.tr("That took too long, so Settings stopped waiting. Try again."));
                 return;
             }
             if (!ok) {
-                root.error = root.refusal(job, err);
+                root.fail(root.refusal(job, err));
                 return;
             }
             if (job === "copy")
-                root.message = I18n.tr("Copied. Send the picture to a friend; they can paste it into their binder.");
-            else if (job === "save")
-                root.message = I18n.tr("Saved to %1").replace("%1", root.tilde(arg));
-        }, { timeout: 30000 });
+                root.message = moving ? I18n.tr("Copied, moving. Paste it into a chat; friends can paste it into their binder.")
+                                      : I18n.tr("Copied. Send the picture to a friend; they can paste it into their binder.");
+            else
+                root.message = I18n.tr("Saved to %1").replace("%1", root.tilde(dst));
+            root.cleanup();
+            root.job = "";
+        }, { timeout: moving ? 120000 : 30000 });
     }
 
     function retry() {

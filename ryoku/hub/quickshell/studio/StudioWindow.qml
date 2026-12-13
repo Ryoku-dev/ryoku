@@ -24,6 +24,11 @@ FocusScope {
     property string section: root.known(Quickshell.env("RYOKU_STUDIO_START")) ? Quickshell.env("RYOKU_STUDIO_START") : "design"
     // the card editor is built the first time one of its sections shows
     property bool editorWanted: false
+    property bool projectsStarted: false
+    property string pendingPack: ""
+    property var previousSelection: []
+    property bool wasPlaying: false
+    signal saveFailed()
     // Preview: the card alone, playing, with nothing selected
     property bool previewing: false
     property bool quitting: false
@@ -35,6 +40,8 @@ FocusScope {
         return root.known(name) && root.designSections.indexOf(name) < 0;
     }
     function undo() {
+        if (publish.baking || projects.switching || root.previewing)
+            return;
         if (root.cardSection(root.section))
             Changes.undo("");
         else
@@ -45,26 +52,56 @@ FocusScope {
         if (root.quitting)
             return;
         root.quitting = true;
-        studioProject.flush(function () {
+        root.forceActiveFocus();
+        studioProject.flush(function (ok) {
+            if (!ok) {
+                root.quitting = false;
+                root.section = "design";
+                root.saveFailed();
+                return;
+            }
             Changes.flush(() => Qt.quit());
         });
     }
     function togglePreview() {
         root.previewing = !root.previewing;
+    }
+    onPreviewingChanged: {
         if (root.previewing) {
+            root.previousSelection = studioProject.selected;
+            root.wasPlaying = stage.playing;
             studioProject.select([]);
             stage.playing = true;
+        } else {
+            studioProject.select(root.previousSelection);
+            stage.playing = root.wasPlaying;
         }
     }
     function publishToFriends(pack) {
+        root.pendingPack = pack;
         root.section = "submit";
-        editorLoader.item.editor.submitDesign(pack);
+        root.deliverPack();
     }
-
-    onSectionChanged: if (root.cardSection(root.section)) root.editorWanted = true
+    function deliverPack() {
+        if (root.pendingPack && editorLoader.item && root.section === "submit") {
+            editorLoader.item.editor.submitDesign(root.pendingPack);
+            root.pendingPack = "";
+        }
+    }
+    function enterSection() {
+        root.previewing = false;
+        if (root.cardSection(root.section))
+            root.editorWanted = true;
+        else if (!root.projectsStarted) {
+            root.projectsStarted = true;
+            projects.start();
+        }
+    }
+    onSectionChanged: if (root.completed) root.enterSection()
+    property bool completed: false
     Component.onCompleted: {
-        root.editorWanted = root.cardSection(root.section);
-        projects.start();
+        root.completed = true;
+        root.enterSection();
     }
 
     Editor.Project {
@@ -80,7 +117,7 @@ FocusScope {
     }
     Shortcut {
         sequences: [StandardKey.Redo]
-        enabled: !root.cardSection(root.section)
+        enabled: !root.cardSection(root.section) && !root.previewing && !publish.baking && !projects.switching
         onActivated: studioProject.redo()
     }
     Shortcut {
@@ -133,6 +170,7 @@ FocusScope {
             anchors.fill: parent
             anchors.margins: LithicTokens.space.s4
             visible: root.section === "design"
+            enabled: !projects.switching && !publish.baking
 
             Item {
                 id: topBar
@@ -140,12 +178,13 @@ FocusScope {
                 height: LithicTokens.size.plaqueHeight
 
                 Row {
+                    id: projectTools
                     spacing: LithicTokens.space.s2
                     anchors.verticalCenter: parent.verticalCenter
 
                     TextField {
                         id: nameField
-                        width: 260
+                        width: Math.max(80, Math.min(260, outputTools.x - projectList.width - undoButton.width - redoButton.width - 4 * projectTools.spacing))
                         anchors.verticalCenter: parent.verticalCenter
                         text: studioProject.data ? studioProject.data.name : ""
                         maximumLength: 24
@@ -160,28 +199,35 @@ FocusScope {
                         }
                     }
                     Plaque {
+                        id: projectList
                         kind: "quiet"
                         glyph: "folder_open"
                         text: I18n.tr("Projects")
-                        onClicked: projects.open()
+                        onClicked: {
+                            root.previewing = false;
+                            projects.open();
+                        }
                     }
                     IconPlaque {
+                        id: undoButton
                         kind: "quiet"
                         glyph: "undo"
                         accessibleName: I18n.tr("Undo")
-                        enabled: studioProject.canUndo
+                        enabled: !root.previewing && studioProject.canUndo
                         onClicked: studioProject.undo()
                     }
                     IconPlaque {
+                        id: redoButton
                         kind: "quiet"
                         glyph: "redo"
                         accessibleName: I18n.tr("Redo")
-                        enabled: studioProject.canRedo
+                        enabled: !root.previewing && studioProject.canRedo
                         onClicked: studioProject.redo()
                     }
                 }
 
                 Row {
+                    id: outputTools
                     anchors.right: parent.right
                     anchors.verticalCenter: parent.verticalCenter
                     spacing: LithicTokens.space.s2
@@ -196,14 +242,14 @@ FocusScope {
                         kind: "line"
                         glyph: "publish"
                         text: I18n.tr("Publish")
-                        enabled: studioProject.projectId !== ""
+                        enabled: studioProject.projectId !== "" && !publish.wearing
                         onClicked: publish.start(false)
                     }
                     Plaque {
                         kind: "gold"
                         glyph: "style"
                         text: I18n.tr("Use on my card")
-                        enabled: studioProject.projectId !== ""
+                        enabled: studioProject.projectId !== "" && !publish.wearing
                         onClicked: publish.start(true)
                     }
                 }
@@ -256,6 +302,7 @@ FocusScope {
 
                     Editor.Canvas {
                         id: stage
+                        enabled: !root.previewing
                         anchors.top: parent.top
                         anchors.bottom: transport.top
                         anchors.bottomMargin: LithicTokens.space.s3
@@ -428,18 +475,21 @@ FocusScope {
             anchors.margins: LithicTokens.space.s5
             active: root.editorWanted
             visible: root.cardSection(root.section)
+            onLoaded: root.deliverPack()
             sourceComponent: Component {
                 Item {
                     property alias editor: hostedEditor
                     CardEditor {
                         id: hostedEditor
                         hosted: true
+                        hostActive: editorLoader.visible
                         hub: studioHost
                         // the editor moves on by itself too (a new picture opens Adjust)
                         onTabChanged: if (root.cardSection(root.section) && hostedEditor.tab !== root.section) root.section = hostedEditor.tab
                         Binding on tab {
                             value: root.section
                             when: root.cardSection(root.section)
+                            restoreMode: Binding.RestoreNone
                         }
                     }
                 }
@@ -458,6 +508,7 @@ FocusScope {
         project: studioProject
         canvas: stage
         onPublishRequested: pack => root.publishToFriends(pack)
+        onViewRequested: root.section = "picture"
     }
 
     StudioHost {
