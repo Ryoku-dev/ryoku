@@ -77,6 +77,38 @@ func addFakeUSBIdentity(t testing.TB, sysRoot, sub, vendor, product string) {
 	}
 }
 
+func TestBluetoothMouseMappingSurvivesRenumber(t *testing.T) {
+	classify := func(event, uniq string) mouseDevice {
+		t.Helper()
+		root := t.TempDir()
+		sys, dev := filepath.Join(root, "sys"), filepath.Join(root, "dev")
+		if err := os.Mkdir(dev, 0o755); err != nil {
+			t.Fatal(err)
+		}
+		sub := "devices/virtual/misc/uhid/0005:046D:B031.0001/input/input13"
+		addFakeInput(t, sys, dev, event, sub, capKey(272, 273, 275), "LIFT Mouse", true)
+		if err := os.Mkdir(filepath.Join(sys, sub, "id"), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		for key, value := range map[string]string{"id/bustype": "0005", "id/vendor": "046d", "id/product": "b031", "uniq": uniq, "phys": "adapter"} {
+			if err := os.WriteFile(filepath.Join(sys, sub, key), []byte(value+"\n"), 0o644); err != nil {
+				t.Fatal(err)
+			}
+		}
+		got := classifyMouseDevices(sys, dev, filepath.Join(dev, "by-id"))
+		if len(got) != 1 {
+			t.Fatalf("got %d mice, want 1", len(got))
+		}
+		return got[0]
+	}
+	mouse := classify("event13", "aa:bb:cc:dd:ee:01")
+	reconnected := classify("event14", "AA:BB:CC:DD:EE:01")
+	other := classify("event13", "aa:bb:cc:dd:ee:02")
+	if mouse.Bus != "bluetooth" || mouse.ID != reconnected.ID || mouse.ID == other.ID {
+		t.Fatalf("mouse=%+v reconnected=%+v other=%+v", mouse, reconnected, other)
+	}
+}
+
 func TestClassifyMouseDevices(t *testing.T) {
 	root := t.TempDir()
 	sysRoot := filepath.Join(root, "sys")

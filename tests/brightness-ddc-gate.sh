@@ -84,3 +84,40 @@ n="$(press "$tmp/rt3")"
 [[ $n == 1 ]] || { echo "FAIL: changed dock set did not re-walk ($n); want 1" >&2; exit 1; }
 
 echo "PASS: ryoku-cmd-brightness gates the i2c walk and caches it per dock set"
+
+export XDG_STATE_HOME="$tmp/state" RYOKU_DRM_PATH="$tmp/drm" RYOKU_BACKLIGHT_PATH="$tmp/backlight"
+export DDC_RAN="$tmp/ddc_ran" XDG_RUNTIME_DIR="$tmp/rt4" PATH="$tmp/bin:$PATH"
+cat >"$tmp/bin/ddcutil" <<'STUB'
+#!/usr/bin/env bash
+echo "$*" >>"$DDC_RAN"
+case "$1" in
+  detect) echo 'I2C bus: /dev/i2c-8' ;;
+  getvcp) echo 'VCP 10 C 42 100' ;;
+  *) [[ ! -e $XDG_STATE_HOME/fail ]] ;;
+esac
+STUB
+connectors external
+monitor="$tmp/drm/card1-HDMI-A-1"
+mkdir "$tmp/i2c-7" "$tmp/i2c-8"
+ln -s "$tmp/i2c-7" "$monitor/ddc"
+echo monitor-A >"$monitor/edid"
+"$script" set-ddc 7 35
+ln -sfn "$tmp/i2c-8" "$monitor/ddc"
+restore() {
+  : >"$DDC_RAN"
+  "$script" restore-ddc
+  [[ $(cat "$DDC_RAN") == "$1" ]] || { echo "FAIL: wanted '$1', got '$(cat "$DDC_RAN")'" >&2; exit 1; }
+}
+restore "setvcp 10 35 --bus 8 --noverify"
+touch "$XDG_STATE_HOME/fail"
+if "$script" set-ddc 8 29; then exit 1; fi
+rm "$XDG_STATE_HOME/fail"
+restore "setvcp 10 35 --bus 8 --noverify"
+"$script" +7
+restore "setvcp 10 42 --bus 8 --noverify"
+echo monitor-B >"$monitor/edid"
+restore ""
+echo monitor-A >"$monitor/edid"
+echo disconnected >"$monitor/status"
+restore ""
+echo "PASS: brightness follows the same monitor across bus changes, for both the slider and keys"

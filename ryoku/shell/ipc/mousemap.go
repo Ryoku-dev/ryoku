@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"crypto/sha256"
 	"encoding/binary"
 	"encoding/json"
 	"fmt"
@@ -457,12 +458,12 @@ func mouseDevicesEqual(a, b []mouseDevice) bool {
 }
 
 type mouseInputCandidate struct {
-	node, real, name, phys, uniq, usbRoot string
-	vendor, product                       uint16
-	bits                                  *big.Int
-	keys                                  []uint16
-	mouseButtons                          []uint16
-	sideButtons                           []uint16
+	node, real, name, phys, uniq, usbRoot, bus string
+	vendor, product                            uint16
+	bits                                       *big.Int
+	keys                                       []uint16
+	mouseButtons                               []uint16
+	sideButtons                                []uint16
 }
 
 type mouseInputCacheEntry struct {
@@ -503,7 +504,13 @@ func inspectMouseInput(base, node, real, virtualPrefix string) (mouseInputCandid
 		vendor, _ = readSysHex(filepath.Join(base, "device", "id", "vendor"))
 		product, _ = readSysHex(filepath.Join(base, "device", "id", "product"))
 	}
+	bus := mouseBus(real)
+	// Bluetooth HID devices can be below the virtual UHID bus in sysfs.
+	if kind, ok := readSysHex(filepath.Join(base, "device", "id", "bustype")); ok && kind == unix.BUS_BLUETOOTH {
+		bus = "bluetooth"
+	}
 	return mouseInputCandidate{
+		bus:          bus,
 		node:         node,
 		real:         real,
 		name:         name,
@@ -583,9 +590,9 @@ func classifyMouseDevicesCached(sysRoot, devRoot, byIDRoot string, cache mouseIn
 		}
 		entry := matchMouseCatalogue(base.vendor, base.product, base.name)
 		dev := mouseDevice{
-			ID:      mouseDeviceID(byIDRoot, base.node),
+			ID:      mouseDeviceID(byIDRoot, base),
 			Name:    base.name,
-			Bus:     mouseBus(base.real),
+			Bus:     base.bus,
 			Labels:  map[string]string{},
 			Buttons: append([]uint16(nil), base.mouseButtons...),
 			vendor:  base.vendor,
@@ -716,9 +723,10 @@ func mousePhysRoot(phys string) string {
 	return phys
 }
 
-// mouseDeviceID prefers the by-id symlink resolving to this event node, which
-// survives a replug; the raw eventN name (which does not) is the fallback.
-func mouseDeviceID(byIDRoot, node string) string {
+// Prefer by-id so existing mappings keep working. Bluetooth mice rarely
+// have that link and can be assigned a different event node on every reconnect.
+func mouseDeviceID(byIDRoot string, device mouseInputCandidate) string {
+	node := device.node
 	target, err := filepath.EvalSymlinks(node)
 	if err != nil {
 		target = node
@@ -735,6 +743,12 @@ func mouseDeviceID(byIDRoot, node string) string {
 				return entry.Name()
 			}
 		}
+	}
+	if device.bus == "bluetooth" && device.uniq != "" {
+		// phys can identify the host adapter shared by several mice. Only
+		// trust the peripheral's own identity, keeping the address out of settings.
+		key := sha256.Sum256([]byte(strings.ToLower(device.uniq)))
+		return fmt.Sprintf("bt-%04x-%04x-%x", device.vendor, device.product, key[:12])
 	}
 	return filepath.Base(node)
 }

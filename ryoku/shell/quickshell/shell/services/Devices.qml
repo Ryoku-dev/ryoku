@@ -36,6 +36,7 @@ Singleton {
     // init lazily, so something at startup has to actually touch this for the
     // restore to fire.
     function restore() {
+        ddcRestore.running = true;
         var raw = vibState.text();
         var v = parseInt((raw || "40").trim());
         root.vibrance = isNaN(v) ? 40 : v;
@@ -82,7 +83,7 @@ Singleton {
 
     // Ask sysfs before ddcutil: connector status is a file read.
     function probeDisplays() {
-        if (root.displaysProbed || connectorProbe.running || ddcDetect.running)
+        if (root.displaysProbed || ddcRestore.running || connectorProbe.running || ddcDetect.running)
             return;
         connectorProbe.running = true;
     }
@@ -219,7 +220,7 @@ Singleton {
             }
 
             command: job.write
-                ? ["timeout", "3", "ddcutil", "setvcp", "10", String(job.level), "--bus", job.bus, "--noverify"]
+                ? ["timeout", "3", "ryoku-cmd-brightness", "set-ddc", job.bus, String(job.level)]
                 : ["timeout", "3", "ddcutil", "getvcp", "10", "--brief", "--bus", job.bus]
             running: true
 
@@ -359,6 +360,13 @@ Singleton {
         id: backlightFeed
         topic: "backlight"
         onUpdated: root.applyBacklight(backlightFeed.data)
+    }
+
+    // Serialize the startup restore and the first probe on the same I2C bus.
+    Process {
+        id: ddcRestore
+        command: ["ryoku-cmd-brightness", "restore-ddc"]
+        onExited: Qt.callLater(root.probeDisplays)
     }
 
     // eDP/LVDS is the backlight's business and Writeback is not an output, so

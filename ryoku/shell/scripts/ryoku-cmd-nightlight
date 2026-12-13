@@ -66,8 +66,24 @@ start() {
 }
 
 stop() {
-  ryoku wm act nightlight.off >/dev/null 2>&1 || true
   rm -f "$enabled" 2>/dev/null || true
+  ryoku wm act nightlight.off >/dev/null 2>&1 || true
+}
+
+# The login hook can run before the provider is ready. Restoration reads the
+# user's intent, never writes it, and gives up as soon as the user switches off.
+restore() {
+  local delay
+  for delay in 0 1 2 4; do
+    [[ -f $enabled ]] || return 0
+    if (( delay )); then sleep "$delay"; fi
+    [[ -f $enabled ]] || return 0
+    [[ -n "$(backend)" ]] || continue
+    if ryoku wm act nightlight.on "$(saved_temp)" >/dev/null; then
+      [[ -f $enabled ]] || ryoku wm act nightlight.off >/dev/null 2>&1 || true
+      return 0
+    fi
+  done
 }
 
 case "${1:-toggle}" in
@@ -87,9 +103,7 @@ case "${1:-toggle}" in
     if is_on; then stop; else start "$1"; fi
     ;;
   restore)
-    # Silent no-op when the desktop has no night-light backend, so the autostart
-    # never nags on a compositor that cannot warm the screen.
-    if [[ -f $enabled && -n "$(backend)" ]]; then start "$(saved_temp)"; fi
+    restore
     ;;
   *)
     echo "usage: ryoku-cmd-nightlight [status | on [temp] | off | toggle | restore | <temp>]" >&2
