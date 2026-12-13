@@ -51,4 +51,4 @@ mv -- "$staging" "$pin"
 printf '%s\n' "${pin##*/}" > "$pins_dir/.poke"
 # Neither the caller's pipes nor a recovered Quickshell crash handle may survive.
 setsid env -u __QUICKSHELL_CRASH_INFO_FD -u __QUICKSHELL_CRASH_DUMP_PID \
-    flock -n -o /tmp/ryopin.lock qs -c ryopin </dev/null >/dev/null 2>&1 &
+    flock -n -o "${XDG_RUNTIME_DIR:-/tmp}/ryopin-$(id -u).lock" qs -c ryopin </dev/null >/dev/null 2>&1 &

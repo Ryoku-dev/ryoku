@@ -120,7 +120,7 @@ welcome)
 		[[ $v =~ ^[0-9]+$ ]] && seen=$v
 	fi
 	if (( seen < welcome_version )); then
-		flock -n "${XDG_RUNTIME_DIR:-/tmp}/ryoku-welcome.lock" \
+		flock -n "${XDG_RUNTIME_DIR:-/tmp}/ryoku-welcome-$UID.lock" \
 			env "${qml_env[@]}" qs -c welcome &&
 			mkdir -p "$state" && printf '%s' "$welcome_version" >"$state/welcome-seen"
 	fi
@@ -128,7 +128,7 @@ welcome)
 keys-hint)
 	[[ -e $state/keys-hint-seen ]] && exit 0
 	mkdir -p "$state" && printf 'seen' >"$state/keys-hint-seen"
-	flock -n "${XDG_RUNTIME_DIR:-/tmp}/ryoku-keys-hint.lock" \
+	flock -n "${XDG_RUNTIME_DIR:-/tmp}/ryoku-keys-hint-$UID.lock" \
 		env "${qml_env[@]}" qs -c keys-hint &
 	;;
 *)

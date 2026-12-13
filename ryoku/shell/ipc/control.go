@@ -128,9 +128,17 @@ var errHubStarting = errors.New("another open is already starting Settings")
 // errStudioStarting: this launch found another open already starting Card Studio
 var errStudioStarting = errors.New("another open is already starting Card Studio")
 
+func qsLockPath(name string) string {
+	if dir := os.Getenv("XDG_RUNTIME_DIR"); dir != "" {
+		return filepath.Join(dir, name+".lock")
+	}
+	return fmt.Sprintf("/tmp/%s-%d.lock", name, os.Getuid())
+}
+
 // qsLaunch starts the one flock-guarded instance of a Quickshell app; start
 // goes to it in startVar so a cold launch builds that page first.
 func qsLaunch(lock, config, startVar, screenScales, start string, busy error) (func() error, error) {
+	lock = qsLockPath(lock)
 	// -o, or the app's own children inherit the locked descriptor: one
 	// detached grandchild (ryostore, a kitty, xdg-open) then held the lock for
 	// the rest of the session and every later open silently did nothing.
@@ -159,7 +167,7 @@ func qsLaunch(lock, config, startVar, screenScales, start string, busy error) (f
 // a package var so tests start a fake Hub instead of qs; start is the page a cold
 // launch opens first (RYOKU_HUB_START), so Home is never built for a deep link
 var hubLaunch = func(screenScales, start string) (func() error, error) {
-	return qsLaunch("/tmp/ryoku-hub.lock", "hub", "RYOKU_HUB_START", screenScales, start, errHubStarting)
+	return qsLaunch("ryoku-hub", "hub", "RYOKU_HUB_START", screenScales, start, errHubStarting)
 }
 
 // hubScreenScales turns displays.ui_scale into Qt's per-screen factors: the
@@ -384,7 +392,7 @@ var studioStartWait = 10 * time.Second
 // a package var so tests start a fake Card Studio instead of qs; start is the
 // section a cold launch opens first (RYOKU_STUDIO_START)
 var studioLaunch = func(screenScales, start string) (func() error, error) {
-	return qsLaunch("/tmp/ryoku-card-studio.lock", "studio", "RYOKU_STUDIO_START", screenScales, start, errStudioStarting)
+	return qsLaunch("ryoku-card-studio", "studio", "RYOKU_STUDIO_START", screenScales, start, errStudioStarting)
 }
 
 // studioSection keeps a named Card Studio section; "" (no section) stays empty

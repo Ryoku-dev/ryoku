@@ -13,6 +13,17 @@ import (
 	wm "ryoku-wm"
 )
 
+func TestAppLocksArePerUser(t *testing.T) {
+	t.Setenv("XDG_RUNTIME_DIR", "/run/user/test")
+	if got := qsLockPath("ryoku-hub"); got != "/run/user/test/ryoku-hub.lock" {
+		t.Fatal(got)
+	}
+	t.Setenv("XDG_RUNTIME_DIR", "")
+	if got := qsLockPath("ryoku-card-studio"); got != "/tmp/ryoku-card-studio-"+strconv.Itoa(os.Getuid())+".lock" {
+		t.Fatal(got)
+	}
+}
+
 // The bar's wheel has to land where the key lands, so the volume verbs run the
 // same helper the media keys run, and mute stays a direct sink toggle.
 func TestAudioCmd(t *testing.T) {
