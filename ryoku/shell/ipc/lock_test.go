@@ -49,8 +49,11 @@ func setLockSeams(t *testing.T, running func() bool, starter func(int) error) {
 		return err == nil
 	}
 	lockStarter, lockPoll = starter, time.Millisecond
+	oldDetach := lockerDetach
+	lockerDetach = func(int) error { return nil }
 	t.Cleanup(func() {
 		lockProcessRunning, lockProofValid, lockStarter, lockPoll = oldRunning, oldProof, oldStarter, oldPoll
+		lockerDetach = oldDetach
 	})
 }
 

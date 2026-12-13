@@ -326,13 +326,41 @@ func spawnLocker(_ int) error {
 	if err != nil {
 		return err
 	}
-	cmd := exec.Command(launcher)
-	if err := cmd.Start(); err != nil {
+	// Hold the wrapper until it has left the shell cgroup, before it forks the lock client.
+	sh, err := exec.LookPath("sh")
+	if err != nil {
+		cmd := exec.Command(launcher)
+		if err := cmd.Start(); err != nil {
+			return err
+		}
+		go func() { _ = cmd.Wait() }()
+		return nil
+	}
+	gate, release, err := os.Pipe()
+	if err != nil {
 		return err
 	}
+	cmd := exec.Command(sh, "-c", lockerGateScript, launcher)
+	cmd.ExtraFiles = []*os.File{gate}
+	if err := cmd.Start(); err != nil {
+		gate.Close()
+		release.Close()
+		return err
+	}
+	gate.Close()
 	go func() { _ = cmd.Wait() }()
+	// The gate opens whatever the move returns: a locker left in the shell's
+	// cgroup still locks, it is only exposed to the old failure.
+	if err := lockerDetach(cmd.Process.Pid); err != nil {
+		lockerDetachFailed(err)
+	}
+	release.Close()
 	return nil
 }
+
+// lockerGateScript waits for the gate pipe (fd 3) to close, then drops it and
+// becomes the launcher, so the wrapper keeps its own argv and process.
+const lockerGateScript = `read -r _ <&3; exec 3<&-; exec "$0" "$@"`
 
 func hostUserServiceActive(unit string) bool {
 	return exec.Command("ryoku-host", "svc", "is-active", unit).Run() == nil

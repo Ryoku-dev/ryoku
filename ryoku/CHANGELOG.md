@@ -1,6 +1,7 @@
 # Changelog: ryoku/
 
 ## Unreleased
+- The lock screen runs in a separate session scope where supported, so a shell restart leaves it running (#1077).
 - **Umbriel carries keybinds and Hub settings over properly.** The generated
   bind table now uses Umbriel 1.0.0's action dialect (the colon forms were
   silently ignored by the compositor), rebinds resolve with the same priority
