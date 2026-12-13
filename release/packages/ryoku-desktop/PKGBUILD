@@ -259,6 +259,10 @@ optdepends=(
   'swtpm: TPM 2.0 for the Windows 11 VM'
   'looking-glass: low-latency VM display in a desktop window'
   'asusctl: ASUS laptop Aura keyboard lighting'
+  'tesseract-data-chi_sim: Simplified Chinese OCR'
+  'tesseract-data-chi_tra: Traditional Chinese OCR'
+  'tesseract-data-jpn: Japanese OCR'
+  'tesseract-data-kor: Korean OCR'
   'qmk-hid: QMK/VIA keyboard lighting (Framework 16, custom boards)'
 )
 install="$pkgname.install"
