@@ -4,11 +4,12 @@
 // direction) and one action per entry; tested by gestures.test.mjs
 
 var directions = ["horizontal", "vertical", "left", "right", "up", "down", "swipe", "pinch", "pinchin", "pinchout"];
-var actions = ["workspace", "special", "move", "resize", "close", "float", "fullscreen", "cursor_zoom", "scroll_move"];
+var actions = ["workspace", "special", "move", "resize", "close", "float", "fullscreen", "cursor_zoom", "scroll_move", "volume"];
 var modes = {
     float: ["toggle", "float", "tile"],
     fullscreen: ["fullscreen", "maximize"],
-    cursor_zoom: ["live", "toggle", "mult"]
+    cursor_zoom: ["live", "toggle", "mult"],
+    volume: ["up", "down", "both", "speakers", "microphone", "speakers+microphone"]
 };
 
 // a store that still has only the old workspace-swipe switch shows that swipe
@@ -65,11 +66,45 @@ function overshadows(earlier, later) {
     return false;
 }
 
+// the entries that would run before Hyprdrive's three-finger up/down pair,
+// which the plugin writes into user.lua after this list
+function shadowsSwipe(g) {
+    if (!g || !g.enabled)
+        return false;
+    return overshadows(g, { enabled: true, fingers: 3, direction: "up" })
+        || overshadows(g, { enabled: true, fingers: 3, direction: "down" });
+}
+
+// one line for a gesture. the Hyprdrive page and its shortcut both use this.
+// tr is I18n.tr. the placeholders are filled here, so the line does not need Qt's arg.
+function describe(g, tr) {
+    var labels = {
+        horizontal: "left and right", vertical: "up and down",
+        left: "left", right: "right", up: "up", down: "down",
+        swipe: "any swipe", pinch: "a pinch",
+        pinchin: "a pinch in", pinchout: "a pinch out"
+    };
+    var way = labels[g.direction] || "on no direction";
+    return tr("%1 fingers %2").replace("%1", String(fingers(g))).replace("%2", tr(way));
+}
+
+// turning the overview swipe on clears the old workspace-swipe switch.
+// an empty list plus that switch is the sideways swipe, so that swipe is
+// written into the list before the switch goes off. a stored list already wins.
+function swipeHandoff(gestures, workspaceSwipe, swipeFingers) {
+    var on = workspaceSwipe === true;
+    var stored = Array.isArray(gestures) && gestures.length > 0;
+    return {
+        clearSwitch: on,
+        gestures: on && !stored ? list([], true, swipeFingers) : null
+    };
+}
+
 // with the mode an action takes by default, and the fields of other actions cleared
 function changed(g, updates) {
     var next = Object.assign({}, g, updates);
     if (updates.action !== undefined) {
-        next.mode = (modes[updates.action] || [""])[0];
+        next.mode = updates.mode || (modes[updates.action] || [""])[0];
         if (updates.action !== "cursor_zoom")
             next.zoomLevel = "";
         if (updates.action !== "special")
@@ -83,8 +118,9 @@ function problem(g, above) {
     if (!g.enabled)
         return "";
     if (g.action === "cursor_zoom" && g.mode && g.mode !== "live") {
-        var z = parseFloat(g.zoomLevel);
-        if (!g.zoomLevel || isNaN(z) || z <= 0)
+        var level = String(g.zoomLevel || "").trim();
+        var z = /^[+-]?(\d+\.?\d*|\.\d+)([eE][+-]?\d+)?$/.test(level) ? Number(level) : NaN;
+        if (!isFinite(z) || z <= 0)
             return "zoom-level";
         if (g.mode === "toggle" && z <= 1)
             return "toggle-zoom";
@@ -93,6 +129,8 @@ function problem(g, above) {
     }
     if (!g.direction || !g.action)
         return "incomplete";
+    if (g.action === "volume" && (!g.mode || g.mode === "both") && g.direction !== "vertical" && g.direction !== "pinch")
+        return "volume-direction";
     if ((above || []).some(o => overshadows(o, g)))
         return "taken";
     return "";
