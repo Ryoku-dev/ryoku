@@ -18,8 +18,7 @@ import (
 const (
 	ProviderHyprland = "hyprland"
 	ProviderNiri     = "niri"
-	// ProviderUmbriel is an experimental test port, not a shipped variant.
-	ProviderUmbriel = "umbriel"
+	ProviderUmbriel  = "umbriel"
 )
 
 // RetiredCompositorArtifacts names the state a removed provider left on

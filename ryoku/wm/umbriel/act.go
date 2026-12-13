@@ -237,7 +237,7 @@ func runAct(args []string) error {
 		return cursorSet(rest[0], rest[1])
 
 	default:
-		return fmt.Errorf("act %s: not supported by the experimental Umbriel provider", id)
+		return fmt.Errorf("act %s: not supported by the Umbriel provider", id)
 	}
 }
 

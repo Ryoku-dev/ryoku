@@ -1,6 +1,9 @@
 # Changelog: ryoku/hub/
 
 ## Unreleased
+- Touchpad gestures can change volume or mute audio. The editor checks zoom
+  levels and keeps the Hyprdrive swipe on the plugin page.
+- Umbriel users can turn title bars on or off in Window Manager.
 ### Fixed
 - Window Manager names the enabled plugins that need rebuilding after a compositor update.
 - Ryoku Account checks Ember access separately from Creator and links to the terms needed to share a card.

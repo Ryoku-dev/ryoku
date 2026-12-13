@@ -1,6 +1,8 @@
 # Changelog: ryoku/hyprland/
 
 ## Unreleased
+- Game Mode respects tearing and variable refresh rate settings. Parsec
+  and Unreal Editor windows stay opaque.
 - **Caps, Num and Scroll Lock ask the shell to show their pop-up.** The bind
   does not consume the key, so the lock still changes, and it runs on the
   press because a Caps Lock release bind does not fire (`modules/binds.lua`).

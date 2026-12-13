@@ -1,6 +1,13 @@
 # Changelog: ryoku/shell/
 
 ## Unreleased
+- Bluetooth headsets follow the volume step and playback state. Scans keep the
+  selected device in view, and a reconnect keeps mouse button mappings.
+- External displays remember brightness, and night light retries a slow login.
+- Shell tools take separate locks for each user. The lock screen runs in its
+  own session scope when available.
+- Kit scores typing by word and restarts a timed test with Enter. Screenshot
+  text recognition follows the session language.
 - **Saved screenshots have actions on the notification.** Open the picture,
   show it in its folder or copy the path without expanding the notification.
   Actions are visible in all four desktop styles.

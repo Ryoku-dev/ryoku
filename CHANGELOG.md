@@ -18,11 +18,11 @@ for finer detail.
   **Avatar layout** and **Avatar alignment** choices and a **Name length** cap
   in Ryoku Settings > Desktop > Game bar > Discord voice (`voiceVertical`,
   `voiceAlign`, `voiceNameChars`).
-- An experimental Umbriel compositor port: a provider in `ryoku/wm/umbriel/`,
-  a TOML config tree in `ryoku/umbriel/` and systemd drop-ins. It has no package
-  yet and stays hidden from the installers, Settings and doctor unless a
-  developer sets `RYOKU_WM_EXPERIMENTAL=1`. The shell, Hub and lockscreen are
-  unchanged; compositor behaviour is reached through the seam. Full bindings, native overview and display arrangement work.
+- Umbriel is available in the installers and in Settings. Arch, CachyOS and
+  Fedora offer all three compositors. Void offers Umbriel and niri.
+  Umbriel can show title bars on windows that request decorations from the
+  compositor. Its bindings, overview and display arrangement work through
+  the shared window manager controls.
   Refresh rates are converted from millihertz, values the config cannot express
   are dropped and reported, own apps open at their designed sizes, and the pin,
   display-cycle and wheel-workspace chords match the legend. Adaptive sync is
@@ -39,8 +39,7 @@ for finer detail.
 
 ### Removed
 - Wayfire support is removed from the compositor choices, desktop packages,
-  ISO closure and edition mappings. Ryoku continues to ship Hyprland and niri
-  on Arch and CachyOS, and each other edition keeps its supported choices.
+  ISO closure and edition mappings.
 - Every bar style and subshell except Orpheus and Kairos left this repository
   for the `Ryoku-dev/ryostore-revamped` catalogue, along with the Shima pinned
   source workflow and the Nomarchy tree. Users install them from Ryostore.

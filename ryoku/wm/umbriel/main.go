@@ -6,8 +6,7 @@ import (
 	"os"
 )
 
-// EXPERIMENTAL Umbriel half of the window-manager seam. Speaks Umbriel 0.1.0's
-// JSON-lines IPC and emits neutral Ryoku frames.
+// Translate Umbriel's JSON-lines IPC into compositor-independent Ryoku frames.
 var stdout = bufio.NewWriter(os.Stdout)
 
 func main() {
@@ -59,7 +58,7 @@ func main() {
 }
 
 func usage() {
-	fmt.Fprint(os.Stderr, `ryoku-wm-umbriel: experimental Umbriel seam provider
+	fmt.Fprint(os.Stderr, `ryoku-wm-umbriel: Umbriel seam provider
 
   caps             capability manifest (JSON)
   act <id> [args]  perform a neutral action
