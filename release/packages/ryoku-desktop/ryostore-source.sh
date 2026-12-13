@@ -53,7 +53,7 @@ build() {
   mkdir -p "$stage/bin" "$stage/share/ryostore"
   for program in ryostore-app ryostore-portable ryostore-nix ryostore-content; do
     (cd "$source" && CGO_ENABLED=1 GOPROXY=off GOTOOLCHAIN=local GOFLAGS='' \
-      go build -mod=vendor -trimpath -ldflags "-s -w -X main.version=$version -X main.revision=$revision -X main.updateMode=native" -o "$stage/bin/$program" "./cmd/$program")
+      go build -buildmode=pie -mod=vendor -trimpath -ldflags "-s -w -X main.version=$version -X main.revision=$revision -X main.updateMode=native" -o "$stage/bin/$program" "./cmd/$program")
   done
   cp -a "$source/content/." "$stage/share/ryostore/"
   python3 "$source/tools/pack-native-content.py" "$stage/share/ryostore"

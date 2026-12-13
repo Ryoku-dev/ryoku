@@ -108,6 +108,8 @@ homepage="https://ryoku.dev"
 distfiles="https://repo.ryoku.dev/sources/ryoku-${version}.tar.gz"
 checksum=SKIP
 wrksrc="ryoku-${version}"
+# Rewriting shebangs changes the file hashes in Ryostore's bundled manifests.
+python_version=ignore
 
 conf_files="
  /etc/elogind/logind.conf.d/10-ryoku-lid.conf

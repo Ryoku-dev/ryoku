@@ -108,6 +108,8 @@ EOF
 pacman -Sy --noconfirm
 log "installing ryoku-desktop from [$repo_name]"
 pacman -S --noconfirm ryoku-desktop
+RYOSTORE_SHIPPED_ROOT=/usr/share/ryoku/config/quickshell/shell \
+  /usr/bin/ryostore-content verify /usr/share/ryostore
 
 [[ -d /usr/share/ryoku/config ]] || die "ryoku-desktop did not lay /usr/share/ryoku/config"
 # the compositor split: the base pulls its sole variant through the

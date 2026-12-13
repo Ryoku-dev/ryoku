@@ -34,6 +34,8 @@ log "Installing ryoku-desktop from the freshly built repository"
 # CI image lacks the tools this check itself uses: useradd (shadow), su
 # (util-linux), find (findutils), awk and sort (gawk, coreutils).
 xbps-install -Sy -y ryoku-desktop shadow util-linux findutils gawk coreutils
+RYOSTORE_SHIPPED_ROOT=/usr/share/ryoku/config/quickshell/shell \
+	/usr/bin/ryostore-content verify /usr/share/ryostore
 
 xbps-query -p pkgver ryoku-desktop-niri >/dev/null \
 	|| die "ryoku-desktop-niri is not registered as installed"

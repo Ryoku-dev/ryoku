@@ -7,6 +7,8 @@ License:        GPL-3.0-only AND GPL-3.0-or-later AND MIT AND OFL-1.1 AND BSD-3-
 URL:            https://ryoku.dev
 Source0:        ryoku-%{version}.tar.gz
 %global debug_package %{nil}
+# Ryostore verifies its bundled scripts against the original manifest hashes.
+%global __brp_mangle_shebangs_exclude_from ^%{_datadir}/ryostore/
 BuildRequires:  bash
 BuildRequires:  coreutils
 BuildRequires:  findutils

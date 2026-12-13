@@ -456,6 +456,8 @@ jobs:
           dnf makecache --refresh
           dnf install -y ryoku ryoku-desktop ryoku-desktop-niri
           dnf install -y ryoku-desktop-hyprland
+          RYOSTORE_SHIPPED_ROOT=/usr/share/ryoku/config/quickshell/shell \
+            /usr/bin/ryostore-content verify /usr/share/ryostore
 
           if [[ $POWER_PROFILE_PROVIDER != plain ]]; then
             rpm -q "$POWER_PROFILE_PROVIDER" >/dev/null || {
