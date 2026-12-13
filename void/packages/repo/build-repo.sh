@@ -182,6 +182,10 @@ log "Cloning void-packages at $VOID_PACKAGES_REF"
 git init -q "$VP"
 git -C "$VP" remote add origin "$VOID_PACKAGES_URL"
 git -C "$VP" fetch -q --depth=1 origin "$VOID_PACKAGES_REF"
+# A template forces xbps-src to match its exact version, even if Void ships
+# a newer binary. Keep the chroot and trigger files and build only our overlay.
+git -C "$VP" sparse-checkout set --no-cone '/*' '!/srcpkgs/*' \
+	'/srcpkgs/base-files/files/' '/srcpkgs/xbps-triggers/files/'
 git -C "$VP" checkout -q --detach FETCH_HEAD
 cp -a "$SRCPKGS"/. "$VP/srcpkgs/"
 for pkg in "${all_packages[@]}"; do

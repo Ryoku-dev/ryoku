@@ -68,6 +68,12 @@ and its overlay dependencies. `RYOKU_XBPS_WORKTREE=1` includes current tracked
 files plus untracked, non-ignored files. The output under `x86_64/` contains the
 packages, repository index, signatures when enabled, and `release.json`.
 
+The pinned Void checkout supplies xbps-src, build hooks, chroot files and
+package triggers. Only Ryoku templates enter its source package directory.
+For other dependencies xbps-src queries the configured binary repositories.
+This keeps an older upstream template from forcing a rebuild of an obsolete
+dependency when Void has already published a newer version.
+
 For selected templates with runtime dependencies marked `repo=universal`,
 the builder verifies each downloaded XBPS archive against the pinned
 UniversalRepository public key before adding it to the build cache. Only
