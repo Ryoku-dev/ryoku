@@ -352,6 +352,88 @@ dropped=$(check_resolve_output --lane desktop --drop fish --drop chromium)
 
 fixture=$(mktemp -d)
 trap 'rm -rf "$fixture"' EXIT
+
+# The DNF build dependencies and SRPM must switch together. Keeping Name and
+# Epoch lets RPM remove v1's obsolete QML files in the normal upgrade.
+# shellcheck source=fedora/packages/rpm/channel-specs.sh
+source "$SPECS/channel-specs.sh"
+channel_specs stable
+stable_specs=("${specs[@]}")
+channel_specs testing
+for i in "${!stable_specs[@]}"; do
+	case ${stable_specs[i]} in
+		"$SPECS/ryotunes.spec")
+			[[ ${specs[i]} == "$SPECS/testing/ryotunes.spec" ]] || fail "testing uses the v1 Ryotunes spec"
+			for candidate in "${stable_specs[i]}" "${specs[i]}"; do
+				[[ $(spec_field "$candidate" Name) == ryotunes && $(spec_field "$candidate" Epoch) == 1 ]] \
+					|| fail "Ryotunes must upgrade in place"
+			done
+			grep -q '^BuildRequires:.*golang' "${specs[i]}" || fail "testing Ryotunes needs Go"
+			grep -q '^BuildRequires:.*cargo' "${stable_specs[i]}" || fail "stable Ryotunes needs Cargo"
+			;;
+		*) [[ ${specs[i]} == "${stable_specs[i]}" ]] || fail "unexpected channel-specific spec" ;;
+	esac
+done
+
+(
+	# Exercise the real resolver and fetch hook using a file-backed release API.
+	export RYOKU_GITHUB_API="file://$fixture/api" RYOKU_GITHUB_DL="file://$fixture/download"
+	export RYOKU_RYOPORT_REPO=example/ryoport RYOKU_FETCH_SOURCES="$fixture/sources"
+	api=$fixture/api/repos/$RYOKU_RYOPORT_REPO
+	sha=0123456789abcdef0123456789abcdef01234567
+	mkdir -p "$api/commits" "$api/compare"
+	printf '{"sha":"%s"}\n' "$sha" > "$api/commits/v2.0.0"
+	printf '{"status":"identical","base_commit":{"sha":"%s"},"merge_base_commit":{"sha":"%s"}}\n' \
+		"$sha" "$sha" > "$api/compare/$sha...hyperion"
+	: > "$fixture/releases"
+	for version in 1.0.1 2.0.0; do
+		name=ryoport-$version
+		dir=$fixture/download/$RYOKU_RYOPORT_REPO/releases/download/v$version
+		mkdir -p "$dir" "$fixture/$name"/{internal/version,vendor,cmd/ryoport}
+		touch "$fixture/$name"/{go.mod,vendor/modules.txt,cmd/ryoport/main.go}
+		printf 'const Version = "%s"\n' "$version" > "$fixture/$name/internal/version/version.go"
+		tar -C "$fixture" -czf "$dir/$name.tar.gz" "$name"
+		(cd "$dir" && sha256sum "$name.tar.gz" > "$name.tar.gz.sha256")
+		jq -n --arg v "$version" --arg f "$name.tar.gz" \
+			'{tag_name: ("v"+$v), draft:false, prerelease:($v|startswith("2.")), target_commitish:"hyperion",
+			  assets:[{name:$f},{name:($f+".sha256")}]}' >> "$fixture/releases"
+	done
+	jq -s . "$fixture/releases" > "$api/releases"
+	RYOKU_CHANNEL=stable bash "$SPECS/fetch/ryoport.sh"
+	[[ $(<"$RYOKU_FETCH_SOURCES/.version") == 1.0.1 ]] || fail "stable fetched Ryoport 2"
+	RYOKU_CHANNEL=testing bash "$SPECS/fetch/ryoport.sh"
+	[[ $(<"$RYOKU_FETCH_SOURCES/.version") == 2.0.0 ]] || fail "testing missed Ryoport 2"
+	rm "$RYOKU_FETCH_SOURCES/.version"
+	printf 'partial' > "$dir/$name.tar.gz"
+	if RYOKU_CHANNEL=testing bash "$SPECS/fetch/ryoport.sh" 2>/dev/null; then
+		fail "accepted a truncated Ryoport archive"
+	fi
+	[[ ! -e $RYOKU_FETCH_SOURCES/.version ]] || fail "advanced Ryoport after a failed fetch"
+)
+
+(
+	source "$SPECS/fetch/release-source.sh"
+	target=$fixture/source.tar.gz
+	printf 'verified' > "$target"
+	expected=$(sha256sum "$target")
+	# Simulate a reset after writing bytes. A failed download must preserve the
+	# previously verified source and leave no partial files for the next build.
+	curl() {
+		printf '%s\n' "$@" > "$fixture/options"
+		while [[ $1 != --output ]]; do shift; done
+		printf 'partial' > "$2"
+		return 56
+	}
+	if fetch_pinned_source https://example.invalid/source "$target" "${expected%% *}"; then
+		fail "accepted an interrupted package source"
+	fi
+	for option in --retry-all-errors --retry-max-time --max-time --speed-time --speed-limit; do
+		grep -qxF -- "$option" "$fixture/options" || fail "source downloads lack $option"
+	done
+	[[ $(<"$target") == verified ]] || fail "replaced a verified archive after a reset"
+	! compgen -G "$target.part.*" >/dev/null || fail "left a partial source archive"
+)
+
 printf 'arch\tfedora\tlanes\tnotes\nbroken\tonly-three\tdesktop\n' > "$fixture/bad.tsv"
 if "$RESOLVE" --table "$fixture/bad.tsv" >"$fixture/out" 2>"$fixture/err"; then
 	fail "resolve accepted a malformed table"

@@ -126,8 +126,11 @@ COMMIT=$commit
 DATE=$(date -u -d "@$SOURCE_DATE_EPOCH" +%Y-%m-%dT%H:%M:%SZ)
 META
 
+source "$root/fedora/packages/rpm/channel-specs.sh"
+source "$root/fedora/packages/rpm/fetch/release-source.sh"
+channel_specs "$channel"
 packages=()
-for spec in "$root"/fedora/packages/rpm/*.spec; do
+for spec in "${specs[@]}"; do
   packages+=("$(basename "$spec" .spec)")
 done
 while read -r path owners; do
@@ -258,7 +261,7 @@ PY
 prepare_spec_sources() {
   local package=$1 spec=$2 source_dir=$3
   local manifest="$root/fedora/packages/rpm/sources/$package"
-  local expanded line number value local_name download_url actual expected
+  local expanded line number value local_name download_url expected
   local source_zero='' expected_vendor=''
   local checksum_pattern='^SHA256[[:space:]]+\(([^)]+)\)[[:space:]]*=[[:space:]]*([0-9a-f]{64})$'
   local -a identity=() unpacked=()
@@ -309,13 +312,8 @@ prepare_spec_sources() {
       expected=${checksums[$local_name]:-}
       [[ -n $expected ]] \
         || die "$package: no verified checksum for URL source $local_name in $manifest"
-      curl --fail --location --retry 6 --retry-delay 10 --retry-max-time 180 --proto '=https' \
-        "$download_url" --output "$source_dir/$local_name.part"
-      actual=$(sha256sum "$source_dir/$local_name.part")
-      actual=${actual%% *}
-      [[ $actual == "$expected" ]] \
-        || die "$package: checksum mismatch for $local_name (expected $expected, got $actual)"
-      mv "$source_dir/$local_name.part" "$source_dir/$local_name"
+      fetch_pinned_source "$download_url" "$source_dir/$local_name" "$expected" \
+        || die "$package: failed to fetch verified source $local_name"
       seen_checksums[$local_name]=1
     elif [[ $value == *://* ]]; then
       die "$package: Source$number must use HTTPS: $value"
@@ -387,9 +385,9 @@ prepare_spec_sources() {
   return 0
 }
 
-for package in "${packages[@]}"; do
+for source_spec in "${specs[@]}"; do
+  package=$(basename "$source_spec" .spec)
   current_package=$package
-  source_spec="$root/fedora/packages/rpm/$package.spec"
   target_spec="$work/SPECS/$package.spec"
   source_dir="$work/SOURCES/$package"
   hook="$root/fedora/packages/rpm/fetch/$package.sh"
@@ -397,7 +395,7 @@ for package in "${packages[@]}"; do
 
   if [[ -e $hook ]]; then
     [[ -x $hook ]] || die "$hook is not executable"
-    RYOKU_FETCH_TREE="$tree" RYOKU_FETCH_SOURCES="$source_dir" "$hook" \
+    RYOKU_CHANNEL="$channel" RYOKU_FETCH_TREE="$tree" RYOKU_FETCH_SOURCES="$source_dir" "$hook" \
       || die "$package: fetch hook failed: $hook"
   fi
 

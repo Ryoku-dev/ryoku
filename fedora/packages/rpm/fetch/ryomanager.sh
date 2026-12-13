@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 set -euo pipefail
+source "$(dirname "${BASH_SOURCE[0]}")/release-source.sh"
 
 commit=459c6714e31276f73025369e722cf4ab48eccbc3
 version=0.1.0.r27.g459c671
@@ -19,15 +20,7 @@ done
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 mkdir -p "$sources"
-curl --fail --location --retry 3 --proto '=https' \
-  "$url" -o "$work/$archive"
-actual=$(sha256sum "$work/$archive")
-actual=${actual%% *}
-[[ $actual == "$expected" ]] || {
-  printf 'fetch/ryomanager.sh: checksum mismatch (expected %s, got %s)\n' \
-    "$expected" "$actual" >&2
-  exit 1
-}
+fetch_pinned_source "$url" "$work/$archive" "$expected"
 
 tar -xzf "$work/$archive" -C "$work"
 source_dir="$work/ryomanager-$commit"

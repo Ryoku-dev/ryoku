@@ -133,7 +133,11 @@ jobs:
       image: fedora:${{ matrix.release }}
     steps:
       - name: Install checkout tools
-        run: dnf install -y git tar gzip curl rclone jq
+        run: |
+          dnf install -y git tar gzip curl rclone jq zstd
+          # Keep zstdmt and its shared library in sync across the builddep update.
+          dnf upgrade -y zstd libzstd
+          zstdmt --version
 
       - name: Checkout
         uses: actions/checkout@v4
@@ -191,6 +195,8 @@ jobs:
               --filter '+ upstream-inputs.tsv' \
               --filter '- *' || true
             rclone copy "Ryoku:$R2_BUCKET/fedora/${{ matrix.release }}/channels/testing/x86_64/" "$mirror/" \
+              --filter '- ryotunes-*.rpm' \
+              --filter '- ryoport-*.rpm' \
               --filter '- *-debuginfo-*.rpm' \
               --filter '- *-debugsource-*.rpm' \
               --filter '+ *.rpm' \
@@ -246,6 +252,8 @@ jobs:
             fedora${{ matrix.release }}-go-
 
       - name: Install build dependencies from the RPM specs
+        env:
+          RYOKU_CHANNEL: ${{ needs.prepare.outputs.channel }}
         shell: bash
         run: |
           set -euo pipefail
@@ -253,7 +261,7 @@ jobs:
           dnf install -y dnf-plugins-core dnf5-plugins rpm-build rpm-sign createrepo_c gnupg2
           build_coprs=fedora/packages/build-coprs.tsv
           if [[ -f $build_coprs ]]; then
-            while IFS=$'\t' read -r copr packages why || [[ -n $copr ]]; do
+            while IFS=$'\t' read -r copr packages _why || [[ -n $copr ]]; do
               [[ -n $copr && $copr != \#* && $copr != copr ]] || continue
               owner=${copr%%/*}
               project=${copr#*/}
@@ -274,7 +282,9 @@ jobs:
           EOF
             done < "$build_coprs"
           fi
-          dnf builddep -y fedora/packages/rpm/*.spec
+          source fedora/packages/rpm/channel-specs.sh
+          channel_specs "$RYOKU_CHANNEL"
+          dnf builddep -y "${specs[@]}"
 
       - name: Prepare SRPMs and build the signed repository
         env:
@@ -409,7 +419,7 @@ jobs:
           gpgkey=file:///etc/pki/rpm-gpg/RPM-GPG-KEY-ryoku
           EOF
 
-          while IFS=$'\t' read -r copr packages why || [[ -n $copr ]]; do
+          while IFS=$'\t' read -r copr packages _why || [[ -n $copr ]]; do
             [[ -n $copr && $copr != \#* && $copr != copr ]] || continue
             owner=${copr%%/*}
             project=${copr#*/}
@@ -640,8 +650,8 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          channel=$CHANNEL
-          release_name=$RELEASE
+          channel=${CHANNEL:-}
+          release_name=${RELEASE:-}
           if [[ -z $channel || -z $release_name ]]; then
             case "$GITHUB_REF" in
               refs/tags/v*)

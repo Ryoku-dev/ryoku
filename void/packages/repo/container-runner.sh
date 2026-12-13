@@ -65,31 +65,29 @@ channel=${RYOKU_CHANNEL:-local}
 name=${RYOKU_NAME:-$(tr -d '[:space:]' < "$ROOT/CODENAME")}
 commit=$(git -C "$ROOT" rev-parse HEAD)
 
-# Standalone apps ship on their own release trains. The token stays on the
-# host; only each release's version and checksum enter the build container.
-# Ryotunes builds its newest stable 1.x release, as the Arch importer and the
-# Fedora fetch hook do: GitHub's "latest" can be a Ryotunes 2 build.
+# Only the selected release identities enter the builder. GitHub tokens stay on the host.
 source "$SCRIPT_DIR/release-source.sh"
-
-ryotunes_release=$(RYOKU_RYOTUNES_REPO=Ryoku-dev/ryotunes \
-	bash "$ROOT/release/repo/resolve-ryotunes-release.sh") || {
-	printf 'container-runner.sh: could not resolve the newest Ryoku-dev/ryotunes 1.x release\n' >&2
-	exit 1
-}
-read -r ryotunes_version ryotunes_sha256 < <(
-	latest_github_source ryotunes Ryoku-dev/ryotunes \
-		'^v1\.[0-9]+\.[0-9]+$' "$source_tmp" "$ryotunes_release"
-) || {
-	printf 'container-runner.sh: could not resolve the newest Ryoku-dev/ryotunes 1.x release\n' >&2
-	exit 1
-}
-read -r ryoport_version ryoport_sha256 < <(
-	latest_github_source ryoport Ryoku-dev/ryoport \
-		'^v1\.[0-9]+\.[0-9]$' "$source_tmp"
-) || {
-	printf 'container-runner.sh: could not resolve the latest Ryoku-dev/ryoport release\n' >&2
-	exit 1
-}
+resolver=$ROOT/release/repo/resolve-ryotunes-release.sh
+ryotunes_repo=${RYOKU_RYOTUNES_REPO:-Ryoku-dev/ryotunes}
+ryoport_repo=${RYOKU_RYOPORT_REPO:-Ryoku-dev/ryoport}
+ryotunes_release=$(RYOKU_CHANNEL="$channel" RYOKU_APP=ryotunes bash "$resolver")
+ryoport_release=$(RYOKU_CHANNEL="$channel" RYOKU_APP=ryoport bash "$resolver")
+ryotunes_version=$(jq -er '.tag_name | ltrimstr("v")' <<<"$ryotunes_release")
+ryoport_version=$(jq -er '.tag_name | ltrimstr("v")' <<<"$ryoport_release")
+ryotunes_commit=
+ryotunes_sha256=
+case $channel in
+	testing|unstable-dev)
+		ryotunes_commit=$(jq -er 'select(.draft == false and (.tag_name | test("^v2[.][0-9]+[.][0-9]+$")))
+			| .ryoku_commit | strings | select(test("^[0-9a-f]{40}$"))' <<<"$ryotunes_release")
+		ryoport_pattern='^v2\.[0-9]+\.[0-9]+$'
+		;;
+	*)
+		ryotunes_sha256=$(release_source_checksum ryotunes "$ryotunes_repo" "$ryotunes_release" '^v1\.[0-9]+\.[0-9]+$')
+		ryoport_pattern='^v1\.[0-9]+\.[0-9]$'
+		;;
+esac
+ryoport_sha256=$(release_source_checksum ryoport "$ryoport_repo" "$ryoport_release" "$ryoport_pattern")
 
 command -v "$ENGINE" >/dev/null 2>&1 || {
 	printf 'container-runner.sh: container engine not found: %s\n' "$ENGINE" >&2
@@ -117,6 +115,9 @@ run=("$ENGINE" run --rm --platform linux/amd64 --privileged
 	-e "RYOKU_XBPS_REVERTS=$reverts"
 	-e "RYOKU_XBPS_PRODUCTION=${RYOKU_XBPS_PRODUCTION:-0}"
 	-e "XBPS_PASSPHRASE=${XBPS_PASSPHRASE:-}"
+	-e "RYOKU_RYOTUNES_REPO=$ryotunes_repo"
+	-e "RYOKU_RYOPORT_REPO=$ryoport_repo"
+	-e "RYOKU_RYOTUNES_COMMIT=$ryotunes_commit"
 	-e "RYOKU_RYOTUNES_VERSION=$ryotunes_version"
 	-e "RYOKU_RYOTUNES_SHA256=$ryotunes_sha256"
 	-e "RYOKU_RYOPORT_VERSION=$ryoport_version"
@@ -177,6 +178,9 @@ inner='
 		RYOKU_PKGVER="$RYOKU_PKGVER" \
 		RYOKU_XBPS_REVERTS="$RYOKU_XBPS_REVERTS" \
 		XBPS_PASSPHRASE="$XBPS_PASSPHRASE" \
+		RYOKU_RYOTUNES_REPO="$RYOKU_RYOTUNES_REPO" \
+		RYOKU_RYOPORT_REPO="$RYOKU_RYOPORT_REPO" \
+		RYOKU_RYOTUNES_COMMIT="$RYOKU_RYOTUNES_COMMIT" \
 		RYOKU_RYOTUNES_VERSION="$RYOKU_RYOTUNES_VERSION" \
 		RYOKU_RYOTUNES_SHA256="$RYOKU_RYOTUNES_SHA256" \
 		RYOKU_RYOPORT_VERSION="$RYOKU_RYOPORT_VERSION" \

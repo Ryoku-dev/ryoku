@@ -410,6 +410,47 @@ done < <(package_lines "$PACKAGES/sets/build.packages")
 
 fixture=$(mktemp -d)
 trap 'rm -rf "$fixture"' EXIT
+
+(
+	# A testing update replaces the same XBPS package, including v1's QML files.
+	# shellcheck source=void/packages/srcpkgs/ryotunes/template
+	source "$SRCPKGS/ryotunes/template"
+	[[ $pkgname == ryotunes && $version == 1.* && $build_style == cargo ]] \
+		|| fail "stable Ryotunes must use its v1 template"
+	# shellcheck source=void/packages/srcpkgs/ryotunes/template-testing
+	source "$SRCPKGS/ryotunes/template-testing"
+	[[ $pkgname == ryotunes && $version == 2.* && $hostmakedepends == *go* && $checksum == UNSTAMPED ]] \
+		|| fail "testing Ryotunes needs the vendored v2 sources"
+
+	source "$PACKAGES/repo/release-source.sh"
+	export RYOKU_GITHUB_DL="file://$fixture"
+	dir=$fixture/example/ryoport/releases/download/v2.0.0
+	mkdir -p "$dir"
+	archive=ryoport-2.0.0.tar.gz
+	expected=$(printf 'a%.0s' {1..64})
+	printf '%s  %s\n' "$expected" "$archive" > "$dir/$archive.sha256"
+	release=$(jq -n --arg file "$archive" '{
+		draft:false, prerelease:true, tag_name:"v2.0.0", ryoku_commit:("b"*40),
+		assets:[{name:$file},{name:($file+".sha256")}] }')
+	ryoport_sum() {
+		release_source_checksum ryoport example/ryoport "$1" '^v2\.[0-9]+\.[0-9]+$'
+	}
+	[[ $(RYOKU_CHANNEL=testing ryoport_sum "$release") == "$expected" ]] \
+		|| fail "verified Ryoport prerelease did not reach testing"
+	if RYOKU_CHANNEL=stable ryoport_sum "$release" >/dev/null; then
+		fail "accepted a prerelease for stable"
+	fi
+	for invalid in 'del(.ryoku_commit)' '.draft = true' '.assets += [.assets[0]]'; do
+		if RYOKU_CHANNEL=testing ryoport_sum "$(jq "$invalid" <<<"$release")" >/dev/null; then
+			fail "accepted invalid release metadata ($invalid)"
+		fi
+	done
+	printf '%s  wrong.tar.gz\n' "$expected" > "$dir/$archive.sha256"
+	if RYOKU_CHANNEL=testing ryoport_sum "$release" >/dev/null; then
+		fail "accepted a Ryoport checksum for another archive"
+	fi
+)
+
 printf 'arch\tvoid\tlanes\tnotes\nbroken\tonly-three\tdesktop\n' > "$fixture/bad.tsv"
 if "$RESOLVE" --table "$fixture/bad.tsv" >"$fixture/out" 2>"$fixture/err"; then
 	fail "resolve accepted a malformed table"

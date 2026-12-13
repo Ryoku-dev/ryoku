@@ -16,8 +16,10 @@ PRODUCTION=${RYOKU_XBPS_PRODUCTION:-0}
 SOURCE_ARCHIVE=${RYOKU_XBPS_SOURCE_ARCHIVE:-}
 RYOTUNES_VERSION=${RYOKU_RYOTUNES_VERSION:-}
 RYOTUNES_SHA256=${RYOKU_RYOTUNES_SHA256:-}
+RYOTUNES_REPO=${RYOKU_RYOTUNES_REPO:-Ryoku-dev/ryotunes}
 RYOPORT_VERSION=${RYOKU_RYOPORT_VERSION:-}
 RYOPORT_SHA256=${RYOKU_RYOPORT_SHA256:-}
+RYOPORT_REPO=${RYOKU_RYOPORT_REPO:-Ryoku-dev/ryoport}
 VP=$WORK/void-packages
 HOSTDIR=$WORK/hostdir
 ARCH_DIR=$OUT/$ARCH
@@ -96,6 +98,10 @@ RYOKU_NAME=${RYOKU_NAME:-$(tr -d '[:space:]' < "$ROOT/CODENAME")}
 RYOKU_COMMIT=${RYOKU_XBPS_COMMIT:-$(git -C "$ROOT" rev-parse HEAD 2>/dev/null || printf unknown)}
 export RYOKU_RELEASE RYOKU_CHANNEL RYOKU_NAME
 log "Release -> $RYOKU_NAME $RYOKU_RELEASE ($RYOKU_CHANNEL), package version $VERSION"
+testing=0
+case $RYOKU_CHANNEL in
+	testing|unstable-dev) testing=1 ;;
+esac
 
 shopt -s nullglob
 templates=("$SRCPKGS"/*/template)
@@ -103,6 +109,9 @@ templates=("$SRCPKGS"/*/template)
 declare -A template_for=() dependencies=() selected=() built=()
 all_packages=()
 for template in "${templates[@]}"; do
+	if ((testing)) && [[ -f $template-testing ]]; then
+		template=$template-testing
+	fi
 	metadata=$(bash -c 'source "$1"; printf "%s\t%s\n" "$pkgname" "${depends:-}"' _ "$template") \
 		|| die "could not read template metadata: $template"
 	pkg=${metadata%%$'\t'*}
@@ -169,6 +178,11 @@ git -C "$VP" remote add origin "$VOID_PACKAGES_URL"
 git -C "$VP" fetch -q --depth=1 origin "$VOID_PACKAGES_REF"
 git -C "$VP" checkout -q --detach FETCH_HEAD
 cp -a "$SRCPKGS"/. "$VP/srcpkgs/"
+for pkg in "${all_packages[@]}"; do
+	if [[ ${template_for[$pkg]} == */template-testing ]]; then
+		cp "${template_for[$pkg]}" "$VP/srcpkgs/$pkg/template"
+	fi
+done
 
 release_metadata=$VP/srcpkgs/ryoku-desktop/files/ryoku-release.env
 mkdir -p "$(dirname "$release_metadata")"
@@ -252,30 +266,40 @@ for pkg in "${all_packages[@]}"; do
 	fi
 done
 
-# container-runner.sh resolves standalone releases (Ryotunes: its newest 1.x
-# release); xbps-src fetches each source archive and verifies it against that
-# release's checksum.
+# xbps-src checks both preseeded archives and downloads against the stamped digest.
 stamp_standalone_release() {
-	local package=$1 label=$2 version=$3 checksum=$4 version_pattern=$5 stamped
-	[[ -n ${template_for[$package]:-} ]] || return 0
+	local package=$1 repo=$2 version=$3 checksum=$4 version_pattern=$5 stamped
+	[[ -n ${selected[$package]:-} ]] || return 0
+	[[ $repo =~ ^[A-Za-z0-9_-]+/[A-Za-z0-9_.-]+$ ]] || die "invalid repository for $package"
 	[[ $version =~ $version_pattern && $checksum =~ ^[0-9a-f]{64}$ ]] \
 		|| die "release metadata for $package is invalid"
 	stamped=$VP/srcpkgs/$package/template
-	awk -v version="$version" -v checksum="$checksum" '
+	awk -v version="$version" -v checksum="$checksum" -v repo="$repo" '
 		!version_done && /^version=/ { print "version=" version; version_done=1; next }
+		/^homepage=/ { print "homepage=\"https://github.com/" repo "\""; next }
 		!checksum_done && /^checksum=/ { print "checksum=" checksum; checksum_done=1; next }
 		{ print }
 	' "$stamped" > "$stamped.tmp"
 	mv "$stamped.tmp" "$stamped"
-	log "Building $label $version, its newest release"
+	log "Building $package $version for $RYOKU_CHANNEL"
 }
 
+ryotunes_pattern='^1\.[0-9]+\.[0-9]+$'
+ryoport_pattern='^1\.[0-9]+\.[0-9]$'
+if ((testing)); then
+	ryotunes_pattern='^2\.[0-9]+\.[0-9]+$'
+	ryoport_pattern=$ryotunes_pattern
+	if [[ -n ${selected[ryotunes]:-} ]]; then
+		cache=$HOSTDIR/sources/ryotunes-$RYOTUNES_VERSION
+		bash "$ROOT/release/repo/ryotunes-source.sh" "$RYOTUNES_VERSION" \
+			"${RYOKU_RYOTUNES_COMMIT:?missing testing Ryotunes commit}" "$cache"
+		RYOTUNES_SHA256=$(sha256sum "$cache/ryotunes-$RYOTUNES_VERSION.tar.gz" | awk '{print $1}')
+	fi
+fi
 stamp_standalone_release \
-	ryotunes Ryotunes "$RYOTUNES_VERSION" "$RYOTUNES_SHA256" \
-	'^1\.[0-9]+\.[0-9]+$'
+	ryotunes "$RYOTUNES_REPO" "$RYOTUNES_VERSION" "$RYOTUNES_SHA256" "$ryotunes_pattern"
 stamp_standalone_release \
-	ryoport Ryoport "$RYOPORT_VERSION" "$RYOPORT_SHA256" \
-	'^1\.[0-9]+\.[0-9]$'
+	ryoport "$RYOPORT_REPO" "$RYOPORT_VERSION" "$RYOPORT_SHA256" "$ryoport_pattern"
 
 {
 	printf '%s\n' 'XBPS_BUILD_ENVIRONMENT=ryoku-repository' 'XBPS_CHROOT_CMD=uchroot'

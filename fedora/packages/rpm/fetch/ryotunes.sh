@@ -11,20 +11,31 @@ die() {
   exit 1
 }
 
+repo=${RYOKU_RYOTUNES_REPO:-Ryoku-dev/ryotunes}
+release=$(RYOKU_APP=ryotunes bash "$root/release/repo/resolve-ryotunes-release.sh") \
+  || die "could not resolve a $repo release"
+mkdir -p "$sources"
+work=$(mktemp -d "$sources/.fetch.XXXXXX")
+trap 'rm -rf "$work"' EXIT
+
+case ${RYOKU_CHANNEL:-local} in
+  testing|unstable-dev)
+    tag=$(jq -er 'select(.draft == false) | .tag_name' <<<"$release")
+    [[ $tag == v* ]] || die 'invalid release tag'
+    version=${tag#v}
+    commit=$(jq -er '.ryoku_commit' <<<"$release")
+    bash "$root/release/repo/ryotunes-source.sh" "$version" "$commit" "$sources"
+    printf '%s\n' "$version" > "$work/.version"
+    mv "$work/.version" "$sources/.version"
+    exit 0
+    ;;
+esac
+
 for tool in tar gzip pnpm; do
   command -v "$tool" >/dev/null 2>&1 || die "$tool is required"
 done
 
-work=$(mktemp -d)
-trap 'rm -rf "$work"' EXIT
-
-# GitHub's "latest" can be a Ryotunes 2 build, which never belongs on this line
-release=$(RYOKU_RYOTUNES_REPO=Ryoku-dev/ryotunes bash "$root/release/repo/resolve-ryotunes-release.sh") \
-  || die "could not resolve the newest Ryoku-dev/ryotunes 1.x release"
-fetch_github_release_source \
-  Ryoku-dev/ryotunes ryotunes "$work" "$sources" \
-  '^v1\.[0-9]+\.[0-9]+$' "$release"
-
+fetch_github_release_source "$repo" ryotunes "$work" "$release" '^v1\.[0-9]+\.[0-9]+$'
 version=$RYOKU_FETCH_VERSION
 tar -xzf "$RYOKU_FETCH_ARCHIVE_PATH" -C "$work"
 source_dir="$work/ryotunes-$version"
@@ -44,5 +55,8 @@ grep -Eq "^version = \"$version\"$" "$source_dir/Cargo.toml" \
     --format=pax \
     --pax-option=exthdr.name=%d/PaxHeaders/%f,delete=atime,delete=ctime \
     -cf - node_modules |
-    gzip -n > "$sources/ryotunes-$version-node_modules.tar.gz"
+    gzip -n > "$work/ryotunes-$version-node_modules.tar.gz"
 )
+mv "$RYOKU_FETCH_ARCHIVE_PATH" "$work/ryotunes-$version-node_modules.tar.gz" "$sources/"
+printf '%s\n' "$version" > "$work/.version"
+mv "$work/.version" "$sources/.version"

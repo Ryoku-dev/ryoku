@@ -169,6 +169,8 @@ jobs:
             rclone copy "Ryoku:$R2_BUCKET/void/x86_64/" "$mirror/" --include '*.xbps' || true
             rclone copy "Ryoku:$R2_BUCKET/void/channels/testing/x86_64/" "$mirror/" \
               --filter '- ryoku-desktop-*' \
+              --filter '- ryotunes-*.xbps' \
+              --filter '- ryoport-*.xbps' \
               --filter '+ *.xbps' \
               --filter '- *' \
               --ignore-existing || true

@@ -22,6 +22,8 @@ replaces="ryovm>=0"
 # The repository build stamps version and checksum with Ryoport's latest release.
 # An unstamped template intentionally fails source verification.
 do_build() {
+	grep -qxF "const Version = \"$version\"" internal/version/version.go \
+		|| msg_error "Ryoport source version differs from $version\n"
 	mkdir -p build
 	GOFLAGS="-buildmode=pie" CGO_ENABLED=1 go build -mod=vendor -trimpath -ldflags='-s -w' \
 		-o build/ryoport ./cmd/ryoport
