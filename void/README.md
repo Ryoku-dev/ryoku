@@ -1,11 +1,21 @@
 # Void Linux
 
 This directory contains the experimental x86_64 glibc Void edition. It uses
-runit, Turnstile, elogind, SDDM, and niri. XBPS and runit integration stays
-here; runtime code reaches it through `ryoku-host`.
+runit, Turnstile, elogind and SDDM. The default session is niri. The testing
+channel also offers Umbriel. Runtime code uses `ryoku-host` for XBPS and runit.
 
-Hyprland is not shipped. Ryoku requires Hyprland 0.55+, which requires GCC 15
-and C++26, while Void currently ships GCC 14.
+Selecting Umbriel enables UniversalRepository for the compositor and its
+portal. The signed CLI package supplies a late XBPS include. It reads
+`/etc/xbps.d/ryoku-universal.repo` after Void's own mirrors so that installing
+a new session keeps the base libraries on their usual source. Earlier versions
+wrote `10-universalrepository.conf`. The package moves an unmodified Ryoku
+entry on upgrade and leaves administrator edits and symlinks alone.
+
+If a full update stops because `hyprpicker` needs `libhyprutils.so.10` after
+enabling Umbriel on an earlier testing build, run `sudo xbps-install -S ryoku`
+first. Review the proposed changes, then retry `ryoku update --system`. This
+updates the CLI and moves the original repository entry before the full
+upgrade. Check locally edited mirror settings separately.
 
 For a stock Void installation followed by Ryoku's one-line installer, see
 [`../docs/install-without-iso.md`](../docs/install-without-iso.md#void-linux).
@@ -98,7 +108,7 @@ Steam uses its own Proton.
 
 ## Remaining limits
 
-- niri only, because Ryoku's Hyprland needs GCC 15 and Void ships GCC 14
+- Hyprland is unavailable on this edition
 - Zen Browser, LocalSend, and Voxtype are AUR-only
 - no asusctl or adw-gtk-theme package
 - GPU passthrough needs Looking Glass and kvmfr from the AUR

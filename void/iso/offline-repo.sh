@@ -20,7 +20,7 @@ RESOLVE=$REPO_ROOT/system/packages/resolve
 log() { printf '\033[1;35m::\033[0m %s\n' "$*"; }
 die() { printf 'offline-repo.sh: error: %s\n' "$*" >&2; exit 1; }
 
-for command in xbps-install xbps-rindex awk du; do
+for command in xbps-install xbps-rindex awk du base64 sha256sum; do
 	command -v "$command" >/dev/null 2>&1 || die "required command not found: $command"
 done
 [[ -x $RESOLVE ]] || die "package resolver not found: $RESOLVE"
@@ -110,46 +110,46 @@ target_packages+=(
 )
 mapfile -t target_packages < <(printf '%s\n' "${target_packages[@]}" | LC_ALL=C sort -u)
 
+# XBPS can ask for a key even under -y. Seed the build roots from the same
+# pin as the package builder. Only an Umbriel install uses the copy on the ISO.
+universal_key=$DEST/keys/universal/0f:fa:c3:8e:fd:cd:c9:52:88:f0:34:ca:df:6c:c6:fa.plist
+mkdir -p "${universal_key%/*}"
+encoded=$(base64 "$REPO_ROOT/void/packages/repo/universal.pub")
+cat > "$universal_key" <<EOF
+<?xml version="1.0" encoding="UTF-8"?>
+<plist version="1.0">
+<dict>
+	<key>public-key</key>
+	<data>$encoded</data>
+	<key>public-key-size</key>
+	<integer>4096</integer>
+	<key>signature-by</key>
+	<string>UniversalRepository</string>
+	<key>signature-type</key>
+	<string>rsa</string>
+</dict>
+</plist>
+EOF
+
 fetch_closure() {
 	local name=$1
 	shift
-	local root=$WORK/root-$name
+	local root=$WORK/root-$name keys before after
 	rm -rf "$root"
 	mkdir -p "$root"
 	seed_keys "$root"
-	# Keys present before the sync, so the audit below can tell what the
-	# sync itself imported from what the build host seeded.
-	(cd "$root/var/db/xbps/keys" && compgen -G '*.plist' >/dev/null && printf '%s\n' *.plist | LC_ALL=C sort || true) >"$WORK/keys-before-$name"
+	keys=$root/var/db/xbps/keys
+	install -m644 "$universal_key" "$keys/"
+	before=$(sha256sum "$keys"/*.plist)
 	log "Downloading $name closure ($# requested packages)"
 	XBPS_ARCH=$ARCH xbps-install \
 		-r "$root" -c "$WORK/cache" -i -S -D -y \
-		"${repositories[@]}" "$@"
+		"${repositories[@]}" "$@" </dev/null
+	after=$(sha256sum "$keys"/*.plist)
+	[[ $before == "$after" ]] || die "signing keys changed during the $name sync"
 }
 
 fetch_closure target "${target_packages[@]}"
-
-# The UniversalRepository packages above entered the closure only because
-# their sync imported that repository's key; -y alone would trust any key
-# that signed the index. Verify the documented fingerprint before the
-# downloaded archives are copied into the offline repository.
-UNIVERSAL_FINGERPRINT='0f:fa:c3:8e:fd:cd:c9:52:88:f0:34:ca:df:6c:c6:fa'
-# XBPS names each key file after the key's fingerprint; the file body holds
-# only the public key, size and signer, so match on the name. A key the host
-# seeded counts as present, but the sync must not have imported any key other
-# than the documented one, or a compromised repository's own key would sit
-# beside the seeded one and pass.
-keys_after=$(cd "$WORK/root-target/var/db/xbps/keys" && compgen -G '*.plist' >/dev/null && printf '%s\n' *.plist | LC_ALL=C sort || true)
-[[ $keys_after == *"$UNIVERSAL_FINGERPRINT.plist"* ]] \
-	|| die "UniversalRepository signing key fingerprint mismatch; refusing its packages"
-while IFS= read -r key; do
-	[[ -n $key && $key != "$UNIVERSAL_FINGERPRINT.plist" ]] || continue
-	grep -qxF -- "$key" "$WORK/keys-before-target" \
-		|| die "the repository sync imported an unexpected signing key ($key); refusing its packages"
-done <<<"$keys_after"
-# Keep the update key outside the live keyring. The chosen desktop can
-# verify it from the mounted ISO without trusting it on other installs.
-install -Dm644 "$WORK/root-target/var/db/xbps/keys/$UNIVERSAL_FINGERPRINT.plist" \
-	"$DEST/keys/universal/$UNIVERSAL_FINGERPRINT.plist"
 
 # Fetch conflicting NVIDIA branches through separate roots into the shared cache.
 nvidia_branches=(

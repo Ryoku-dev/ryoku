@@ -280,7 +280,7 @@ func TestXBPSUniversalAvailabilityChecksConfiguredRepo(t *testing.T) {
 		t.Fatalf("status before universal configured = %d %q", code, stdout.String())
 	}
 
-	if err := os.WriteFile(filepath.Join(xbpsDir, "10-universalrepository.conf"), []byte("repository="+universalRepoURL+"\n"), 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(xbpsDir, "ryoku-universal.repo"), []byte("repository="+universalRepoURL+"\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	stdout.Reset()

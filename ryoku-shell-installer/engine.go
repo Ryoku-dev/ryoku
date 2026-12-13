@@ -8,11 +8,7 @@ package main
 
 import (
 	"bufio"
-	"crypto/sha256"
-	"encoding/base64"
-	"encoding/hex"
 	"encoding/json"
-	"encoding/pem"
 	"errors"
 	"fmt"
 	"io"
@@ -1482,112 +1478,23 @@ func stepVoidRepo(e *engine) error {
 		`mv -f /var/lib/ryoku/channel-intent.new /var/lib/ryoku/channel-intent`); err != nil {
 		return err
 	}
-	// Umbriel comes from the UniversalRepository third-party repository;
-	// verify its signing key in an isolated XBPS root first, install the
-	// verified plist, write its repo entry, and sync without -y so other
-	// repositories are never conflated or auto-trusted.
-	if e.p != nil && e.p.compositor == wm.ProviderUmbriel {
-		universalConf := filepath.Join(filepath.Dir(voidRepoConfig), "10-universalrepository.conf")
-		if e.dry {
-			e.say(i18n.T("DRYRUN: would verify UniversalRepository signing key in an isolated root and install its trusted plist and repo config"))
-		} else {
-			if err := e.enableUniversalRepo(universalConf); err != nil {
-				return err
-			}
-		}
+	// Sync without automatic key acceptance before installing the signed host.
+	sync := []string{"xbps-install"}
+	if !writeOverride {
+		sync = append(sync, "--repository", repository)
 	}
-	if writeOverride {
-		return e.sudo("xbps-install", "-S")
-	}
-	return e.sudo("xbps-install", "--repository", repository, "-S")
-}
-
-const (
-	universalRepoURL              = "https://universalrepo.pages.dev/void"
-	universalRepoKeyFile          = "0f:fa:c3:8e:fd:cd:c9:52:88:f0:34:ca:df:6c:c6:fa.plist"
-	universalRepoPublicKeyDERHash = "43b40c9e564de65363d00959de80eb4a87e79450bc7217e1c96d09f4acd8529e"
-)
-
-var xbpsPublicKeyPattern = regexp.MustCompile(`(?s)<key>public-key</key>\s*<data>(.*?)</data>`)
-
-func (e *engine) enableUniversalRepo(conf string) error {
-	tmpRoot, err := os.MkdirTemp("", "ryoku-universal-xbps-*")
-	if err != nil {
+	if err := e.sudo(append(sync, "-S")...); err != nil {
 		return err
 	}
-	defer func() {
-		_ = os.RemoveAll(tmpRoot)
-		_ = e.sudo("rm", "-rf", tmpRoot)
-	}()
-	tmpKeys := filepath.Join(tmpRoot, "var", "db", "xbps", "keys")
-	if err := os.MkdirAll(tmpKeys, 0o755); err != nil {
+	if e.p == nil || e.p.compositor != wm.ProviderUmbriel {
+		return nil
+	}
+	// The host owns the key check and the late XBPS include used by the ISO
+	// and Hub. It must be present before resolving this optional provider.
+	if err := e.sudo("xbps-install", "--repository", repository, "-y", "ryoku"); err != nil {
 		return err
 	}
-	if err := e.sudo("xbps-install", "-r", tmpRoot, "-i", "--repository="+universalRepoURL, "-Sy"); err != nil {
-		return err
-	}
-	verifiedPlist, err := verifyUniversalKeyDir(tmpKeys)
-	if err != nil {
-		return err
-	}
-	dstKey := filepath.Join(voidTrustedKeyDir, universalRepoKeyFile)
-	if err := e.sudo("install", "-Dm644", verifiedPlist, dstKey); err != nil {
-		return err
-	}
-	if err := e.sudo("mkdir", "-p", filepath.Dir(conf)); err != nil {
-		return err
-	}
-	if err := e.sudoWrite(conf, "repository="+universalRepoURL+"\n"); err != nil {
-		return err
-	}
-	return e.sudo("chmod", "644", conf)
-}
-
-// verifyUniversalKeyDir requires the isolated keyring to hold only the
-// pinned UniversalRepository plist and verifies its RSA public-key DER
-// digest rather than trusting the filename alone.
-func verifyUniversalKeyDir(keyDir string) (string, error) {
-	entries, err := os.ReadDir(keyDir)
-	if err != nil {
-		return "", err
-	}
-	var plists []string
-	for _, entry := range entries {
-		if strings.HasSuffix(entry.Name(), ".plist") {
-			plists = append(plists, entry.Name())
-		}
-	}
-	if len(plists) != 1 || plists[0] != universalRepoKeyFile {
-		return "", fmt.Errorf("%s", i18n.T("UniversalRepository signing key does not match the documented fingerprint; refusing to trust it"))
-	}
-	plistPath := filepath.Join(keyDir, universalRepoKeyFile)
-	body, err := os.ReadFile(plistPath)
-	if err != nil {
-		return "", err
-	}
-	match := xbpsPublicKeyPattern.FindSubmatch(body)
-	if match == nil {
-		return "", fmt.Errorf("%s", i18n.T("UniversalRepository signing key plist lacks public-key data; refusing to trust it"))
-	}
-	cleaned := strings.Map(func(r rune) rune {
-		if r == ' ' || r == '\n' || r == '\r' || r == '\t' {
-			return -1
-		}
-		return r
-	}, string(match[1]))
-	pemBytes, err := base64.StdEncoding.DecodeString(cleaned)
-	if err != nil {
-		return "", err
-	}
-	block, _ := pem.Decode(pemBytes)
-	if block == nil {
-		return "", fmt.Errorf("%s", i18n.T("UniversalRepository signing key plist contains invalid PEM data; refusing to trust it"))
-	}
-	sum := sha256.Sum256(block.Bytes)
-	if hex.EncodeToString(sum[:]) != universalRepoPublicKeyDERHash {
-		return "", fmt.Errorf("%s", i18n.T("UniversalRepository signing public key digest mismatch; refusing to trust it"))
-	}
-	return plistPath, nil
+	return e.sudo("/usr/bin/ryoku-host", "repo", "enable", "universal")
 }
 
 type fedoraCopr struct {

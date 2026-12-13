@@ -1021,7 +1021,8 @@ func rpmPrimaryFingerprint(colons, wantFingerprint string) (string, error) {
 }
 
 const (
-	universalRepoURL = "https://universalrepo.pages.dev/void"
+	universalRepoURL  = "https://universalrepo.pages.dev/void"
+	universalRepoFile = "ryoku-universal.repo"
 	// universalRepoFingerprint and universalRepoPublicKeyDERHash pin the
 	// UniversalRepository signing key published in its Void guide.
 	universalRepoFingerprint      = "0f:fa:c3:8e:fd:cd:c9:52:88:f0:34:ca:df:6c:c6:fa"
@@ -1045,10 +1046,17 @@ func (a *App) enableUniversalRepo() int {
 		return a.failf("create temporary XBPS key dir: %v", err)
 	}
 
-	// -i ignores system repo configs and -r isolates the keyring so only
-	// UniversalRepository is synced and only the key signing its repodata
-	// enters tmpKeys.
-	if code := commandExit(a.run("xbps-install", "-r", tmpRoot, "-i", "--repository="+universalRepoURL, "-Sy")); code != ExitOK {
+	// XBPS still prompts for a new key under -y. Answer once in the empty
+	// root with no packages or other repositories. Only the verified key
+	// may leave that root, and the system sync keeps its original stdin.
+	probe := a.cfg.Runner.Run(Command{
+		Name:   "xbps-install",
+		Args:   []string{"-r", tmpRoot, "-i", "--repository=" + universalRepoURL, "-Sy"},
+		Stdin:  strings.NewReader("y\n"),
+		Stdout: a.cfg.Stdout,
+		Stderr: a.cfg.Stderr,
+	})
+	if code := commandExit(probe); code != ExitOK {
 		return code
 	}
 
@@ -1064,6 +1072,16 @@ func (a *App) configureUniversalRepo(keyDir string) int {
 		return a.failf("%v", err)
 	}
 
+	// The shipped XBPS include reads this opt-in after the distribution mirrors.
+	path := filepath.Join(a.xbpsConfigDir(), universalRepoFile)
+	info, err := os.Lstat(path)
+	if err != nil && !os.IsNotExist(err) {
+		return a.failf("check %s: %v", path, err)
+	}
+	if info != nil && (!info.Mode().IsRegular() || !a.universalRepoEnabled()) {
+		return a.failf("refusing to replace local repository settings in %s", path)
+	}
+
 	if err := os.MkdirAll(a.cfg.XBPSKeyDir, 0o755); err != nil {
 		return a.failf("create %s: %v", a.cfg.XBPSKeyDir, err)
 	}
@@ -1072,13 +1090,8 @@ func (a *App) configureUniversalRepo(keyDir string) int {
 		return a.failf("write %s: %v", keyPath, err)
 	}
 
-	path := filepath.Join(a.xbpsConfigDir(), "10-universalrepository.conf")
-	want := "repository=" + universalRepoURL + "\n"
-	if current, err := os.ReadFile(path); err != nil || string(current) != want {
-		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
-			return a.failf("write %s: %v", path, err)
-		}
-		if err := os.WriteFile(path, []byte(want), 0o644); err != nil {
+	if info == nil {
+		if err := replaceFile(path, "repository="+universalRepoURL+"\n", 0o644); err != nil {
 			return a.failf("write %s: %v", path, err)
 		}
 	}

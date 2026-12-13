@@ -3,6 +3,7 @@ package host
 import (
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 )
 
@@ -76,8 +77,8 @@ func (a *App) ensureXBPSEnablers(enablers []string) int {
 }
 
 func (a *App) universalRepoEnabled() bool {
-	body, err := os.ReadFile(filepath.Join(a.xbpsConfigDir(), "10-universalrepository.conf"))
-	return err == nil && strings.Contains(string(body), universalRepoURL)
+	body, err := os.ReadFile(filepath.Join(a.xbpsConfigDir(), universalRepoFile))
+	return err == nil && slices.Contains(strings.Split(string(body), "\n"), "repository="+universalRepoURL)
 }
 
 // xbpsRowAvailable answers whether one row can be installed on this host: its

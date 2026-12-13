@@ -412,6 +412,68 @@ fixture=$(mktemp -d)
 trap 'rm -rf "$fixture"' EXIT
 
 (
+	cd "$fixture"
+	mkdir -p etc/xbps.d
+	old=etc/xbps.d/10-universalrepository.conf
+	opt=etc/xbps.d/ryoku-universal.repo
+	migrate() { ACTION=post sh "$SRCPKGS/ryoku/INSTALL"; }
+	migrate
+	[[ ! -e $opt ]] || fail "enabled UniversalRepository on an unconfigured host"
+	printf 'repository=https://universalrepo.pages.dev/void\n' > original
+	cp original "$old"
+	migrate
+	migrate
+	[[ ! -e $old ]] && cmp -s original "$opt" || fail "failed to lower the managed repository's priority"
+	mv "$opt" "$old"
+	printf '# custom\n' >> "$old"
+	migrate
+	[[ -f $old && ! -e $opt ]] || fail "migrated customized repository settings"
+	ln -sf "$PWD/original" "$old"
+	migrate
+	[[ -L $old && ! -e $opt ]] || fail "migrated a repository symlink"
+	rm "$old"
+	cp original "$old"
+	ln -s /dev/null "$opt"
+	migrate
+	[[ -f $old && -L $opt ]] || fail "overwrote a local repository mask"
+)
+
+(
+	export RYOKU_VOID_ISO_OFFLINE_WORK="$fixture/iso-work"
+	export RYOKU_VOID_ISO_VERIFY_ROOT="$fixture/iso-verify"
+	export RYOKU_VOID_ISO_KEYRING_DIR="$SRCPKGS/ryoku-keyring/files"
+	export RYOKU_VOID_ISO_KEYS_OUT="$fixture/iso-keys"
+	export RYOKU_VOID_ISO_RYOKU_REPO=https://example.invalid/ryoku
+	export PATH="$fixture/iso-bin:$PATH"
+	mkdir -p "$fixture/iso-bin"
+	cat > "$fixture/iso-bin/xbps-install" <<'STUB'
+#!/usr/bin/env bash
+set -eu
+[[ $3 == -c ]] || exit 0
+key=$2/var/db/xbps/keys/0f:fa:c3:8e:fd:cd:c9:52:88:f0:34:ca:df:6c:c6:fa.plist
+[[ -s $key ]] || exit 1
+if [[ ${TAMPER:-} && $2 == */root-nvidia ]]; then
+	printf 'changed\n' > "$key"
+fi
+touch "$4/linux6.12-headers-1.0_1.x86_64.xbps"
+STUB
+	cat > "$fixture/iso-bin/xbps-rindex" <<'STUB'
+#!/usr/bin/env bash
+[[ $1 != --add ]] || echo index > "${2%/*}/$XBPS_TARGET_ARCH-repodata"
+STUB
+	chmod +x "$fixture/iso-bin"/xbps-*
+	offline=(bash "$ROOT/void/iso/offline-repo.sh" "$ROOT" "$fixture/iso")
+	"${offline[@]}" > /dev/null
+	[[ ! -e $fixture/iso-keys/0f:fa:c3:8e:fd:cd:c9:52:88:f0:34:ca:df:6c:c6:fa.plist ]] || fail "added Universal to the live keyring"
+	sed -n '/<data>/,/<\/data>/{s/<[^>]*>//g;p;}' "$fixture"/iso/keys/universal/*.plist |
+		tr -d '[:space:]' | base64 -d | cmp -s - "$PACKAGES/repo/universal.pub" || fail "ISO signer mismatch"
+	if TAMPER=1 "${offline[@]}" >"$fixture/iso-tamper" 2>&1; then
+		fail "accepted a changed key in a secondary ISO download"
+	fi
+	grep -q 'signing keys changed during the nvidia sync' "$fixture/iso-tamper" || fail "wrong ISO sync failure"
+)
+
+(
 	pin=$(openssl pkey -pubin -in "$PACKAGES/repo/universal.pub" -outform DER | sha256sum)
 	grep -Eq "universalRepoPublicKeyDERHash[[:space:]]*=[[:space:]]*\"${pin%% *}\"" \
 		"$ROOT/ryoku/cli/internal/host/repo.go" || fail "builder and installed host trust different UniversalRepository keys"

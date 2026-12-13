@@ -3,6 +3,7 @@ package host
 import (
 	"encoding/base64"
 	"errors"
+	"io"
 	"net"
 	"net/http"
 	"net/http/httptest"
@@ -910,8 +911,8 @@ func TestRepoEnableUniversalOffline(t *testing.T) {
 				return
 			}
 			for path, want := range map[string]string{
-				filepath.Join(app.cfg.XBPSKeyDir, key):                              string(testUniversalPlist()),
-				filepath.Join(app.cfg.XBPSConfigDir, "10-universalrepository.conf"): "repository=" + universalRepoURL + "\n",
+				filepath.Join(app.cfg.XBPSKeyDir, key):                       string(testUniversalPlist()),
+				filepath.Join(app.cfg.XBPSConfigDir, "ryoku-universal.repo"): "repository=" + universalRepoURL + "\n",
 			} {
 				if got, err := os.ReadFile(path); err != nil || string(got) != want {
 					t.Errorf("%s = %q, %v", path, got, err)
@@ -921,24 +922,40 @@ func TestRepoEnableUniversalOffline(t *testing.T) {
 	}
 }
 
-func TestRepoEnableUniversalWritesConfAndSyncs(t *testing.T) {
+func TestRepoEnableUniversalWritesOptInAndSyncs(t *testing.T) {
 	dir := t.TempDir()
 	keys := filepath.Join(t.TempDir(), "keys")
+	closed := strings.NewReader("")
 	runner := &fakeRunner{answer: func(command Command) Result {
 		if command.Name == "xbps-install" {
 			if root := isolatedXBPSSyncRoot(command); root != "" {
+				if !reflect.DeepEqual(command.Args, []string{"-r", root, "-i", "--repository=" + universalRepoURL, "-Sy"}) {
+					t.Fatalf("unexpected isolated sync: %v", command.Args)
+				}
+				if answer, err := io.ReadAll(command.Stdin); err != nil || string(answer) != "y\n" {
+					t.Fatalf("isolated key import input = %q, %v", answer, err)
+				}
 				_ = os.WriteFile(filepath.Join(root, "var", "db", "xbps", "keys", universalRepoFingerprint+".plist"), testUniversalPlist(), 0o644)
+			} else if command.Stdin != closed {
+				t.Fatal("host sync must never answer signing key prompts automatically")
 			}
 		}
 		return Result{}
 	}}
 	app, _, _ := testApp(runner, map[string]string{"RYOKU_HOST_PKGMGR": "xbps"})
+	app.cfg.Stdin = closed
 	app.cfg.XBPSConfigDir = dir
 	app.cfg.XBPSKeyDir = keys
 	if code := app.Repo([]string{"enable", "universal"}); code != ExitOK {
 		t.Fatalf("enable universal = %d, want %d", code, ExitOK)
 	}
-	body, err := os.ReadFile(filepath.Join(dir, "10-universalrepository.conf"))
+	if files, err := filepath.Glob(filepath.Join(dir, "*.conf")); err != nil || len(files) != 0 {
+		t.Fatalf("enabled a third-party repository ahead of shipped mirrors: %v, %v", files, err)
+	}
+	if !app.universalRepoEnabled() {
+		t.Fatal("UniversalRepository opt-in not detected")
+	}
+	body, err := os.ReadFile(filepath.Join(dir, "ryoku-universal.repo"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -1020,7 +1037,7 @@ func TestRepoEnableUniversalCreatesMissingDir(t *testing.T) {
 	if code := app.Repo([]string{"enable", "universal"}); code != ExitOK {
 		t.Fatalf("enable universal (no dir) = %d, want %d", code, ExitOK)
 	}
-	body, err := os.ReadFile(filepath.Join(dir, "10-universalrepository.conf"))
+	body, err := os.ReadFile(filepath.Join(dir, "ryoku-universal.repo"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -1075,7 +1092,7 @@ func TestRepoEnableUniversalRejectsWrongOrForgedKey(t *testing.T) {
 			if code := app.Repo([]string{"enable", "universal"}); code == ExitOK {
 				t.Fatal("untrusted signing key was accepted")
 			}
-			if _, err := os.Stat(filepath.Join(conf, "10-universalrepository.conf")); !os.IsNotExist(err) {
+			if _, err := os.Stat(filepath.Join(conf, "ryoku-universal.repo")); !os.IsNotExist(err) {
 				t.Fatalf("repository config written despite rejected key: %v", err)
 			}
 			if got, err := os.ReadFile(existing); err != nil || string(got) != "existing" {
@@ -1084,4 +1101,25 @@ func TestRepoEnableUniversalRejectsWrongOrForgedKey(t *testing.T) {
 		})
 	}
 	_ = otherKey
+}
+
+func TestUniversalRepoPreservesAdminConfig(t *testing.T) {
+	conf, keys := t.TempDir(), t.TempDir()
+	app, _, _ := testApp(&fakeRunner{}, map[string]string{"RYOKU_HOST_PKGMGR": "xbps"})
+	app.cfg.XBPSConfigDir = conf
+	app.cfg.XBPSKeyDir = t.TempDir()
+	if err := os.WriteFile(filepath.Join(keys, universalRepoFingerprint+".plist"), testUniversalPlist(), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	path := filepath.Join(conf, "ryoku-universal.repo")
+	disabled := "# repository=" + universalRepoURL + "\n"
+	if err := os.WriteFile(path, []byte(disabled), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if app.universalRepoEnabled() || app.configureUniversalRepo(keys) == ExitOK {
+		t.Fatal("accepted a disabled repository")
+	}
+	if body, err := os.ReadFile(path); err != nil || string(body) != disabled {
+		t.Fatalf("changed local opt-in: %q, %v", body, err)
+	}
 }

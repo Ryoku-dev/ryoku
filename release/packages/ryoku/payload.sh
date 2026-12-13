@@ -36,6 +36,10 @@ install)
 		# ryoku-host translates Arch package names through this table on Void.
 		install -Dm644 "$RYOKU_SRC/void/packages/translations.tsv" \
 			"$destdir/usr/share/ryoku/packages/void.tsv"
+		# XBPS loads /etc/xbps.d/*.conf before the shipped Void mirrors.
+		# Read the optional repository last so it cannot replace base libraries.
+		install -Dm644 "$RYOKU_SRC/void/packages/srcpkgs/ryoku/files/99-ryoku-universal.conf" \
+			"$destdir/usr/share/xbps.d/99-ryoku-universal.conf"
 	fi
 	;;
 *)

@@ -1,0 +1,13 @@
+#!/bin/sh
+
+# Move only the exact opt-in written by earlier Ryoku releases. Leave local
+# mirrors, masks and any edited configuration under the administrator's control.
+old=etc/xbps.d/10-universalrepository.conf
+new=etc/xbps.d/ryoku-universal.repo
+if [ "$ACTION" = post ] && [ -f "$old" ] && [ ! -L "$old" ] &&
+   [ ! -e "$new" ] && [ ! -L "$new" ]; then
+	expected=$(printf '%s\n' 'repository=https://universalrepo.pages.dev/void' | sha256sum)
+	if [ -n "$expected" ] && [ "$(sha256sum < "$old")" = "$expected" ]; then
+		mv "$old" "$new"
+	fi
+fi

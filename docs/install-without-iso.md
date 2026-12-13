@@ -75,45 +75,41 @@ part of the reviewed plan.
 
 ### 3. Run the Ryoku installer
 
-Run this as the normal user:
+Run the installer as your normal user.
 
 ```sh
 curl -fsSL https://raw.githubusercontent.com/Ryoku-dev/ryoku/main/ryoku-shell-installer/install.sh | bash
 ```
 
-Review the plan in the terminal UI. Void offers niri only. Choose the browser,
-login shell, file manager and optional apps. The run can be resumed if it
-is interrupted.
+Review the plan in the terminal UI. Void defaults to niri. The testing channel
+also offers Umbriel. Choose the browser, login shell, file manager and optional
+apps. You can resume an interrupted installation.
 
-Unattended options use the same flags as the ISO installer: `--browser`,
-`--shell`, `--file-manager`, `--without` and `--cachyos-layer`. Native app
-usage is no longer part of this installer.
+Unattended installations accept the same `--browser`, `--shell`, `--file-manager`,
+`--without` and `--cachyos-layer` flags as the ISO installer.
 
-Ryoku is niri-only on Void because Ryoku's Hyprland build needs GCC 15 while
-Void currently ships GCC 14.
+Choosing Umbriel adds UniversalRepository for the compositor and its portal.
+The signed Ryoku host checks the repository key before enabling this source.
 
 ### 4. What the installer sets up
 
-The installer:
-
-- verifies an `x86_64` Void glibc host booted with runit;
-- trusts the Ryoku XBPS signing key, adds the signed repository and installs
-  `ryoku-keyring`, `ryoku-desktop` and `ryoku-desktop-niri`;
-- installs and registers the niri Wayland session;
-- enables the required runit services, including D-Bus, polkit, Turnstile,
-  NetworkManager and SDDM;
-- configures Turnstile, PAM and the per-user D-Bus session, then provisions
-  Ryoku's user services under `~/.config/service/`;
-- installs SDDM and selects the Ryoku qylock greeter;
-- saves the old configuration, materializes the Ryoku desktop, runs
+- It verifies that the machine runs x86_64 Void glibc with runit.
+- It adds the Ryoku XBPS signing key and signed repository, then installs
+  `ryoku-keyring`, `ryoku-desktop` and the selected session package.
+- It registers the Wayland session and enables the required runit services,
+  including D-Bus, polkit, Turnstile, NetworkManager and SDDM.
+- It configures Turnstile, PAM and the per-user D-Bus session and sets up
+  Ryoku's user services under `~/.config/service/`.
+- It selects the Ryoku qylock greeter in SDDM.
+- It saves the old configuration, sets up the Ryoku desktop, runs
   `ryoku doctor` and checks the result.
 
 Turnstile is the user-session supervisor on runit. It gives Ryoku's user
 services a lifetime tied to the login session. The D-Bus session is set up with
 it because Void does not have systemd's user manager to provide either job.
 
-Reboot when the installer finishes. SDDM should offer the niri session and use
-the Ryoku greeter.
+Reboot when the installer finishes. SDDM should offer the selected session
+and use the Ryoku greeter.
 
 ### 5. Update the installed system
 

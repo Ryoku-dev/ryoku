@@ -310,6 +310,7 @@ adapter_entry() {
     *:etc/profile.d/ryoku-environment-d.sh|*:etc/sudoers.d/ryoku-service-health)
       return 1
       ;;
+    void:usr/share/xbps.d/99-ryoku-universal.conf|\
     *:usr/share/libalpm/*|*:usr/share/ryoku/packages/void.tsv|*:usr/share/ryoku/packages/fedora.tsv|\
     fedora:etc/dnf/libdnf5-plugins/*|fedora:usr/libexec/ryoku/ryoku-dnf-snapshot)
       return 1
@@ -386,6 +387,11 @@ for pkg in "${packages[@]}"; do
   stage_fedora "$pkg" "$work/staged/$pkg-fedora" & jobs+=("$!")
   wait_for_jobs "$pkg staging failed" "${jobs[@]}"
   stage_fedora_spec_install "$pkg" "$work/staged/$pkg-fedora" "$work/staged/$pkg-fedora-spec"
+
+  if [[ $pkg == ryoku ]]; then
+    grep -Fxq 'include=/etc/xbps.d/ryoku-universal.repo' "$work/staged/ryoku-void/usr/share/xbps.d/99-ryoku-universal.conf" \
+      || fail "Void host lacks its optional repository include"
+  fi
 
   if [[ $pkg == ryoku-shell ]]; then
     adapter="$work/staged/$pkg-arch/usr/bin/ryoku-terminal"
