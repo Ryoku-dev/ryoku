@@ -16,6 +16,7 @@ build)
 	[ -n "${TRANSCRIBE_SRC:-}" ] && engine=(-DTRANSCRIBE_SRC="$TRANSCRIBE_SRC")
 	cmake -S "$RYOKU_SRC/ryoku/dictation" -B "$build" -G Ninja \
 		-DCMAKE_BUILD_TYPE=Release \
+		-DCMAKE_BUILD_WITH_INSTALL_RPATH=ON \
 		-DRYOKU_DICTATION_TEST=ON \
 		-DRYOKU_DICTATION_GPU=ON \
 		"${engine[@]}"

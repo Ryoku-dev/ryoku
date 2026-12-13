@@ -13,10 +13,9 @@ project(ryoku-dictate LANGUAGES C CXX)
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_POSITION_INDEPENDENT_CODE ON)
-# The payload flattens the engine and ggml modules into one private directory.
-# Each shared object needs its own origin path: the executable's RUNPATH is
-# not inherited by transitive dependencies.
-set(CMAKE_BUILD_RPATH "$ORIGIN")
+# The payload copies the engine and backend modules into one private directory.
+# Each library needs its own lookup path for transitive dependencies.
+set(CMAKE_INSTALL_RPATH "$ORIGIN")
 set(CMAKE_BUILD_RPATH_USE_ORIGIN ON)
 if(NOT CMAKE_BUILD_TYPE)
     set(CMAKE_BUILD_TYPE Release)
@@ -101,12 +100,8 @@ target_link_libraries(ryoku-dictate PRIVATE
     Threads::Threads)
 
 
-# The daemon resolves libtranscribe (and the ggml backend modules, which is where
-# the optional GPU package drops its file) from one directory beside the install.
-# The path is relative to the binary, so the same file works from /usr and from a
-# package staging root, and CMake still adds the build-tree paths for dev runs.
-target_link_options(ryoku-dictate PRIVATE
-    "-Wl,-rpath,$ORIGIN/../lib/ryoku/dictation")
+set_target_properties(ryoku-dictate PROPERTIES
+    INSTALL_RPATH "$ORIGIN/../lib/ryoku/dictation")
 
 if(RYOKU_DICTATION_TEST)
     enable_testing()
@@ -122,4 +117,15 @@ if(RYOKU_DICTATION_TEST)
     target_link_libraries(dictate-test PRIVATE
         PkgConfig::WAYLAND PkgConfig::XKB Threads::Threads)
     add_test(NAME dictate-unit COMMAND dictate-test)
+    if(CMAKE_BUILD_WITH_INSTALL_RPATH AND CMAKE_READELF)
+        # The payload copies the linked files directly. A trailing colon
+        # would also make the loader search the current working directory.
+        foreach(lib IN ITEMS transcribe ggml ggml-base ggml-cpu ggml-vulkan)
+            if(TARGET ${lib})
+                add_test(NAME runpath-${lib} COMMAND "${CMAKE_READELF}" -d "$<TARGET_FILE:${lib}>")
+                set_tests_properties(runpath-${lib} PROPERTIES
+                    PASS_REGULAR_EXPRESSION [=[\[\$ORIGIN\]]=])
+            endif()
+        endforeach()
+    endif()
 endif()
