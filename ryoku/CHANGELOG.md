@@ -1,6 +1,9 @@
 # Changelog: ryoku/
 
 ## Unreleased
+- **Num Lock on at sign-in works from Umbriel too.** The sign-in screen reads the
+  choice from `/var/lib/ryoku/greeter-numlock`, which only the Hyprland and niri
+  providers wrote, so a pick made on Umbriel never reached it.
 - **The pointer style you pick stays picked.** On niri, the first wallpaper
   colour change recorded the pointer in use and every later pick lost to that
   record. On Hyprland, login set the shipped pointer and the picked one side by

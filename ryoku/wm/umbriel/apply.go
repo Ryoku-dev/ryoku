@@ -103,6 +103,9 @@ func runApply(args []string) error {
 		if err != nil {
 			return err
 		}
+		numlock, _ := storeGet(store, "desktop.input.numlockByDefault")
+		on, _ := numlock.(bool)
+		wm.PublishGreeterNumlock(on)
 	}
 	return json.NewEncoder(stdout).Encode(report)
 }
