@@ -305,7 +305,7 @@ guard_log=$INIT/system/ryoku-boot-guard/log/run
 grep -qF 'exec vlogger -p daemon.info -t ryoku-boot-guard' "$guard_log" \
   || parity_fail "boot-guard log service does not use vlogger"
 # var-state must carry every tmpfiles path and mode
-for entry in '/etc/ryoku 0755' '/usr/share/ryoku 0755' '/var/lib/ryoku 0755' '/var/lib/ryoku/boot 1777' 'greeter-primary 0666' 'greeter-numlock 0666'; do
+for entry in '/etc/ryoku 0755' '/usr/share/ryoku 0755' '/var/lib/ryoku 0755' '/var/lib/ryoku/boot 1777' 'greeter-primary 0666' 'greeter-numlock 0666' 'greeter-session 0666'; do
 	path=${entry% *}; mode=${entry#* }
 	grep -qF "$path" "$INIT/system/ryoku-var-state/run" || parity_fail "var-state lost $path"
 	grep -qF "$mode" "$INIT/system/ryoku-var-state/run" || parity_fail "var-state lost mode $mode for $path"

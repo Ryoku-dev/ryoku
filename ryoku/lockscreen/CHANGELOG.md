@@ -1,6 +1,11 @@
 # Changelog: lockscreen/
 
 ## Unreleased
+- **A window manager picked in Settings is the one that starts.** SDDM
+  preselects the last session it logged in, and nothing told it about a switch,
+  so signing out or rebooting brought the old one back. `ryoku wm use` now
+  leaves the new session's entry in `/var/lib/ryoku/greeter-session` and
+  `ryoku-greeter` selects it once (`tests/sddm-greeter-session.sh`).
 - Fingerprint scans recover after waking from sleep. The greeter respects the preferred monitor across graphics cards and closed laptop lids (#1106, #1025).
 
 ### Fixed

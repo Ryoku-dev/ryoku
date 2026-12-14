@@ -30,6 +30,7 @@ func wmPendingCmd(args []string) error {
 		}
 		return setWMSwitch(args[1])
 	case "clear":
+		wm.ClearGreeterSession()
 		return setWMSwitch("")
 	default:
 		return fmt.Errorf("wm pending needs set|clear or nothing")

@@ -385,6 +385,7 @@ func cmdWmUse(args []string) {
 		active = detection.Name
 	}
 	if name == active {
+		wm.ClearGreeterSession()
 		fmt.Printf(i18n.T("%s is already the compositor.\n"), name)
 		return
 	}
@@ -455,7 +456,10 @@ func cmdWmUse(args []string) {
 	if !deployedProvider(name) {
 		die(i18n.T("The %s session is not ready. Run `ryoku doctor` before logging out."), name)
 	}
-	fmt.Printf(i18n.T("%s is ready. Log out and pick %s at the greeter.\n"), name, name)
+	// A display manager other than Ryoku's greeter keeps its own selection, so
+	// the message covers both and a failed hand-off is not a failed switch.
+	_ = wm.PublishGreeterSession(name)
+	fmt.Printf(i18n.T("%s is ready. Log out and sign in. If the login screen shows another session, pick %s there.\n"), name, name)
 
 	// Removing the outgoing compositor's packages is a second transaction on
 	// purpose: the switch is complete once the target is ready, so a refusal or

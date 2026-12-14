@@ -401,6 +401,34 @@ gen_ini() {
   done <<< "$modes"
 }
 
+# The window manager picked in Ryoku Settings, published by `ryoku wm use` as the
+# path of its session entry. SDDM preselects [Last] Session from its own
+# state.conf, which only this user and root can write, so the pick lands here,
+# before the greeter client reads that file. A state newer than the pick is a
+# later login, and that choice stands.
+apply_session_pick() {
+  local pick_file="${RYOKU_GREETER_SESSION_FILE:-/var/lib/ryoku/greeter-session}"
+  local state="${RYOKU_GREETER_STATE_CONF:-$(getent passwd sddm 2>/dev/null | cut -d: -f6)/state.conf}"
+  local entry="" new
+  [ -s "$pick_file" ] && [ "$pick_file" -nt "$state" ] || return 0
+  IFS= read -r entry <"$pick_file" || [ -n "$entry" ] || return 0
+  # any account can write the pick, so it may only name an installed session
+  [[ "$entry" =~ ^/usr/(local/)?share/wayland-sessions/[A-Za-z0-9._+-]+\.desktop$ ]] || return 0
+  [ -f "${RYOKU_GREETER_ROOT:-}$entry" ] || return 0
+  [ ! -e "$state" ] || [ -r "$state" ] || return 0
+  new="$(mktemp "$state.XXXXXX" 2>/dev/null)" || return 0
+  if { [ ! -e "$state" ] || cat "$state"; } | awk -v entry="$entry" '
+    function put() { if (last && !done) { print "Session=" entry; done = 1 } }
+    /^[[:space:]]*\[/ { put(); last = ($0 ~ /^[[:space:]]*\[Last\]/) }
+    last && /^[[:space:]]*Session[[:space:]]*=/ { put(); next }
+    { print }
+    END { put(); if (!done) print "[Last]\nSession=" entry }
+  ' >"$new" && mv -f "$new" "$state"; then
+    return 0
+  fi
+  rm -f "$new"
+}
+
 # Inspect the generated config without starting the greeter.
 if [ "${RYOKU_GREETER_DRYRUN:-0}" = 1 ]; then
   pick_weston_args
@@ -477,6 +505,7 @@ report_death() {
 retry_limit="${RYOKU_GREETER_RETRY_LIMIT:-10}"
 attempt=0
 delay=1
+apply_session_pick
 while :; do
   attempt=$(( attempt + 1 ))
   compose_and_start "$@"

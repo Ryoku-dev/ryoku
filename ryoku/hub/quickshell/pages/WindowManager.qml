@@ -1450,8 +1450,8 @@ Item {
             Label {
                 visible: root.swPhase === "done"
                 width: parent.width
-                text: I18n.tr("Log out, then pick %1 on the sign-in screen. Your session stays as it is until you do, and %2 stays installed so you can come back the same way.")
-                    .replace("%1", root.swName).replace("%2", root.swActiveName)
+                text: I18n.tr("Log out and sign in to start %1. If the sign-in screen shows another session, pick %1 there. Your session stays as it is until you do, and %2 stays installed so you can come back the same way.")
+                    .replace(/%1/g, root.swName).replace("%2", root.swActiveName)
                 typeRole: "body"
                 wrapMode: Text.Wrap
                 elide: Text.ElideNone

@@ -91,6 +91,19 @@ func TestSessionOfferedByDistributionLauncher(t *testing.T) {
 			if !SessionOffered(variant.provider, []string{entries}) || !SessionReady(variant.provider) {
 				t.Fatalf("session rejected with entry %q", body)
 			}
+			state := t.TempDir()
+			t.Setenv("RYOKU_GREETER_STATE_DIR", state)
+			if err := PublishGreeterSession(variant.provider); err != nil {
+				t.Fatal(err)
+			}
+			pick, _ := os.ReadFile(filepath.Join(state, "greeter-session"))
+			if want := filepath.Join(entries, "alternate.desktop") + "\n"; string(pick) != want {
+				t.Fatalf("greeter pick = %q, want %q", pick, want)
+			}
+			ClearGreeterSession()
+			if pick, _ := os.ReadFile(filepath.Join(state, "greeter-session")); len(pick) != 0 {
+				t.Fatalf("withdrawn greeter pick = %q", pick)
+			}
 			if err := os.Remove(filepath.Join(bin, variant.launcher)); err != nil {
 				t.Fatal(err)
 			}

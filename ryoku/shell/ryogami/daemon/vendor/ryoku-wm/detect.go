@@ -368,12 +368,16 @@ func VariantPackage(name string) string {
 // provider's installed compositor executable. Session filenames are not
 // authoritative: distribution packages may choose their own names.
 func SessionOffered(name string, dirs []string) bool {
+	return sessionEntry(name, dirs) != ""
+}
+
+func sessionEntry(name string, dirs []string) string {
 	bin := compositorBins[name]
 	if bin == "" {
-		return false
+		return ""
 	}
 	if _, err := exec.LookPath(bin); err != nil {
-		return false
+		return ""
 	}
 	for _, dir := range dirs {
 		entries, err := os.ReadDir(dir)
@@ -384,13 +388,14 @@ func SessionOffered(name string, dirs []string) bool {
 			if entry.IsDir() || filepath.Ext(entry.Name()) != ".desktop" {
 				continue
 			}
-			body, err := os.ReadFile(filepath.Join(dir, entry.Name()))
+			path := filepath.Join(dir, entry.Name())
+			body, err := os.ReadFile(path)
 			if err == nil && desktopEntryLaunches(body, bin, sessionLaunchers[name]) {
-				return true
+				return path
 			}
 		}
 	}
-	return false
+	return ""
 }
 
 func desktopEntryLaunches(body []byte, bin, launcher string) bool {

@@ -371,8 +371,15 @@ being left; pruning stays deploy's and the package's job.
 In Ryoku Hub, open Windows > Window manager. **Install** adds a missing
 session. **Switch** selects a session already on the machine. Both preview
 which settings carry over and keep the current desktop by default. Sign out
-when ready and pick the new session at the greeter. Settings that only the
+when ready and the greeter has the new session selected. Settings that only the
 previous compositor understands stay in the store for a return visit.
+
+The switch publishes the target's session entry to
+`/var/lib/ryoku/greeter-session`, and `ryoku-greeter` writes it into SDDM's own
+`state.conf` before the login form reads it. A pick older than that file is
+ignored, so a session chosen by hand at a later login stands. Two setups never
+read it: another display manager, and an SDDM autologin, which starts its
+`Session` from `/etc/sddm.conf.d` without showing a greeter.
 
 When a local package index is too old, the host checks the configured Ryoku
 channel without changing the machine's indexes. On Arch, a newly published

@@ -1,6 +1,7 @@
 package wm
 
 import (
+	"errors"
 	"os"
 	"path/filepath"
 )
@@ -31,6 +32,27 @@ func GreeterNumlockPath() string {
 		return p
 	}
 	return filepath.Join(greeterStateDir(), "greeter-numlock")
+}
+
+// PublishGreeterSession hands the picked window manager to the login greeter,
+// which selects its session entry the next time it starts. A desktop user
+// cannot write SDDM's own record of the last session, so without this the
+// greeter keeps offering the one being left.
+func PublishGreeterSession(name string) error {
+	entry := sessionEntry(name, sessionEntryDirs())
+	if entry == "" {
+		return errors.New("no login session entry starts " + name)
+	}
+	return os.WriteFile(greeterSessionPath(), []byte(entry+"\n"), 0o666)
+}
+
+// ClearGreeterSession withdraws a pick the greeter has not used yet.
+func ClearGreeterSession() {
+	_ = os.Truncate(greeterSessionPath(), 0)
+}
+
+func greeterSessionPath() string {
+	return filepath.Join(greeterStateDir(), "greeter-session")
 }
 
 func greeterStateDir() string {

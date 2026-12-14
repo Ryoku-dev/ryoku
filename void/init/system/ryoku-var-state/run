@@ -11,7 +11,7 @@ install -d -m 0755 -o root -g root /var/lib/ryoku
 install -d -m 1777 -o root -g root /var/lib/ryoku/boot
 
 # Match tmpfiles f semantics: preserve content while repairing owner and mode.
-for _f in /var/lib/ryoku/greeter-primary /var/lib/ryoku/greeter-numlock; do
+for _f in /var/lib/ryoku/greeter-primary /var/lib/ryoku/greeter-numlock /var/lib/ryoku/greeter-session; do
 	[ -e "$_f" ] || install -m 0666 -o root -g root /dev/null "$_f"
 	chmod 0666 "$_f" 2>/dev/null || true
 	chown root:root "$_f" 2>/dev/null || true
