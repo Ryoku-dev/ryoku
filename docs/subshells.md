@@ -459,7 +459,11 @@ they are updated from upstream.
 ## Settings
 
 Item settings data stays in `Config.qml` namespaces (`orpheus`, `kairos`,
-`qsbar`, `python`, `inir`); they hold data only. `[shell.settings]` tells Ryoku
+`qsbar`, `python`, `inir`); they hold data only. **Reset to defaults** on
+Subshell settings clears only what is the item's own: its
+`subshells/<item>/settings.json`, the part of `shell.json` named after its id
+(`kairos`, or `inir.iris` through `ownsSetting`) and the keys its settings rows
+write. `[shell.settings]` tells Ryoku
 Settings how to open an item's own settings:
 
 - `ipc`, `call`, `args`: on the Bar page the card of the item in use has a

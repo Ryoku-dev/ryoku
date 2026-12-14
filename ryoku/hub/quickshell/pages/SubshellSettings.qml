@@ -37,6 +37,24 @@ Item {
             ? legacy.id : "";
     }
 
+    Component.onCompleted: Changes.ensureStore("items", Qt.resolvedUrl("../components/shells/ItemStore.qml"))
+
+    // the places this item has settings saved in now; empty while it runs on its defaults
+    function savedBinds(record) {
+        return ItemSchemas.ownBinds(root.index, record).filter(bind => {
+            var v = Changes.value(bind);
+            return v !== undefined && v !== null && (typeof v !== "object" || Object.keys(v).length > 0);
+        });
+    }
+
+    // only this item's own settings, as one change that Undo puts back
+    function resetItem(item) {
+        var record = ShellIndex.item(root.index, item);
+        if (record)
+            Changes.setMany(root.savedBinds(record).map(bind => ({ bind: bind, after: undefined })), root.pageId,
+                            String(record.name || record.id), I18n.tr("Reset to defaults"));
+    }
+
     // the item's own settings window, opened over its IPC, only while the item is in use when it asks so
     function ownWindow(record) {
         var s = record && record.settings ? record.settings : null;
@@ -68,7 +86,8 @@ Item {
             .forEach(record => {
                 var own = root.itemSchemas.find(s => s.item === record.id);
                 var window = root.ownWindow(record);
-                if (!own && !window)
+                var saved = root.savedBinds(record).length > 0;
+                if (!own && !window && !saved)
                     return;
                 var name = String(record.name || record.id);
                 var sid = "item:" + record.id;
@@ -81,6 +100,10 @@ Item {
                     rows.push({ id: sid + "/window", section: sid, label: "Its own settings window",
                                 detail: "Opens the settings window this subshell draws itself", control: "action",
                                 command: window, actionText: "Open", keywords: [name] });
+                if (saved)
+                    rows.push({ id: sid + "/reset", section: sid, label: "Reset to defaults", item: record.id, itemName: name,
+                                detail: "Puts back only this subshell's own settings. Your other subshells and settings stay as they are.",
+                                control: "custom", component: resetControl, keywords: [name, "reset", "default", "start over"] });
             });
         root.unread.forEach(it => {
             var sid = "item:" + it.id;
@@ -230,6 +253,23 @@ Item {
                 schema: root.openSchema
                 shellRoot: shells.shellRoot
             }
+        }
+    }
+
+    Component {
+        id: resetControl
+        Plaque {
+            property var row: null
+            kind: "quiet"
+            small: true
+            glyph: "restart_alt"
+            text: I18n.tr("Reset")
+            accessibleName: row ? I18n.tr("Reset the settings of %1").arg(row.itemName) : ""
+            function activate() {
+                if (row)
+                    root.resetItem(row.item);
+            }
+            onClicked: activate()
         }
     }
 

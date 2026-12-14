@@ -6,6 +6,7 @@
 - The light that crosses a card is fainter and slower, and comes at uneven
   moments instead of every few seconds.
 - Displays > Brightness keys has **Turn the screen off at zero**.
+- **Reset to defaults** on Subshell settings puts back one subshell's own settings, and Undo brings them back. Other subshells and the desktop keep theirs.
 - Keyboard takes up to four layouts: **More layouts** adds a third and a fourth, each with its own style. A longer list written by hand is no longer cut when you change a layout.
 - **Snapshots kept** on Updates sets how many snapshots stay before the oldest goes. It asks for your password and leaves snapper's other settings alone.
 - Updates has two buttons: **Update Ryoku** and **Update system**. Turn on Update the whole system too for one button that does both (#519).

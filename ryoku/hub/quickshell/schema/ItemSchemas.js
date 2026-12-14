@@ -207,6 +207,33 @@ function settingsOf(record) {
     return provided.filter(function (c) { return c && ID.test(String(c.id || "")); });
 }
 
+// the stores that hold one item's own settings, whole: its settings file, its own part of
+// shell.json ("kairos", or "inir.iris" from an ownsSetting of "inir.iris.modules.osd"), and any
+// other key a row of its settings page writes. Nothing here belongs to another item or to Ryoku
+function ownBinds(index, record) {
+    var paths = [record.id];
+    var owned = record.ownsSetting && typeof record.ownsSetting === "object" ? record.ownsSetting : {};
+    Object.keys(owned).forEach(function (surface) {
+        var parts = String(owned[surface]).split(".");
+        var at = parts.indexOf(record.id);
+        if (at >= 0)
+            paths.push(parts.slice(0, at + 1).join("."));
+    });
+    settingsOf(record).forEach(function (c) {
+        var d = descriptor(index, record, c);
+        (d ? d.rows : []).forEach(function (r) {
+            if (r.bind.store === "settings")
+                paths.push(r.bind.key);
+        });
+    });
+    var kept = [];
+    paths.forEach(function (p) {
+        if (writableKey(index, p) && !kept.some(function (k) { return p === k || p.indexOf(k + ".") === 0; }))
+            kept.push(p);
+    });
+    return [{ store: "items", key: record.id + "/" }].concat(kept.map(function (p) { return { store: "settings", key: p }; }));
+}
+
 // one schema per item that brings settings: { item, itemName, record, title, lead, sections, rows,
 // embedded: [{ id, name, entry }] }. An embedded page gets a section of its own ("<item>/own")
 function schemas(shellsIndex) {

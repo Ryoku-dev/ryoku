@@ -104,3 +104,16 @@ test("malformed, oversized or unknown-store descriptors offer nothing", () => {
                         descriptor("item", rows, { padding: "x".repeat(70000) })])
         assert.equal(lib.schemas(index([item("odd", [{ id: "odd-settings", data }])])).length, 0);
 });
+
+test("a reset reaches only the item's own places", () => {
+    const iris = Object.assign(item("iris", [{ id: "iris-settings", data: descriptor("shell", [
+        { id: "a", label: "A", control: "toggle", key: "on" },
+        { id: "b", label: "B", control: "toggle", key: "iris.on" }
+    ], { prefix: "inir" }) }]), { ownsSetting: { osd: "inir.iris.modules.osd", notifications: "notifications.popups" } });
+    const idx = index([iris, item("ii-x", [])]);
+    assert.deepEqual(plain(lib.ownBinds(idx, iris)), [
+        { store: "items", key: "iris/" }, { store: "settings", key: "iris" },
+        { store: "settings", key: "inir.iris" }, { store: "settings", key: "inir.on" }
+    ]);
+    assert.deepEqual(plain(lib.ownBinds(idx, idx.items[1])), [{ store: "items", key: "ii-x/" }]);
+});

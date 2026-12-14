@@ -481,10 +481,15 @@ Singleton {
             root.actionKeys[ak] = true;
         switch (bind.store) {
         case "settings":
-            Settings.patch(bind.key, v, function (ok, err) {
+            var answered = function (ok, err) {
                 if (!ok)
                     root.setError(bind, err || "The settings service did not take the change.", v, label, page);
-            });
+            };
+            // no value puts the key back to its default
+            if (v === undefined)
+                Settings.reset(bind.key, answered);
+            else
+                Settings.patch(bind.key, v, answered);
             // a value the shell applies in a second step (bar style: shells commit)
             if (bind.after) {
                 Settings.flushWrites();

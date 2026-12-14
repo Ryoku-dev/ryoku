@@ -4,7 +4,8 @@ import Quickshell.Io
 import Ryoku.Ui.Singletons
 import "../../Singletons"
 
-// Every subshell's own settings, as the Changes store "items": key "<item>/<dotted key>" reads
+// Every subshell's own settings, as the Changes store "items": key "<item>/<dotted key>" ("<item>/"
+// is the whole file, and writing nothing there empties it) reads
 // and writes ~/.config/ryoku/subshells/<item>/settings.json, the file the item watches. Each
 // item's file opens the first time one of its keys is read, and saves atomically like the
 // launcher's (LauncherStore): writes made in one tick go out as one save of the whole file
@@ -50,7 +51,7 @@ QtObject {
             }
             return undefined;
         }
-        return Changes.pathGet(store.data[k.item] || {}, k.key);
+        return k.key === "" ? store.data[k.item] : Changes.pathGet(store.data[k.item] || {}, k.key);
     }
     function openQueued() {
         var items = store.opening;
@@ -75,12 +76,14 @@ QtObject {
     function write(key, v, done) {
         var k = store.split(key);
         var file = store.open(k.item);
-        if (!file || k.key === "") {
+        if (!file) {
             done(false, I18n.tr("This setting has no place to be saved."));
             return;
         }
         var next = Changes.clone(store.data[k.item] || {});
-        if (v === undefined)
+        if (k.key === "")
+            next = Changes.clone(v) || {};
+        else if (v === undefined)
             store.unset(next, k.key);
         else
             Changes.pathSet(next, k.key, Changes.clone(v));
