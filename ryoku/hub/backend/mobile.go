@@ -1,19 +1,30 @@
 package main
 
 import (
+	"encoding/json"
+	"io"
+	"maps"
+	"net"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
+	"time"
 
 	"ryoku-hub/internal/mobile"
 )
 
 func runMobile(args []string) error {
+	dir := os.Getenv("RYOKU_MOBILE_STATE_DIR")
+	if dir == "" {
+		dir = filepath.Join(stateHome(), "ryoku", "mobile")
+	}
 	s := mobile.Service{
-		Dir:    filepath.Join(stateHome(), "ryoku", "mobile"),
-		Write:  atomicWrite,
-		Output: readLimitedCommand,
-		Look:   mobileLook,
+		Dir:       dir,
+		Write:     atomicWrite,
+		Output:    readLimitedCommand,
+		Look:      mobileLook,
+		Wallpaper: mobileWallpaper,
 	}
 	return s.Run(args, os.Stdout)
 }
@@ -55,4 +66,41 @@ func mobileLook() mobile.Look {
 		dark = 299*(rgb>>16)+587*(rgb>>8&255)+114*(rgb&255) <= 127500
 	}
 	return mobile.Look{Style: style, Accent: accent, Dark: dark}
+}
+
+// Ryogami publishes the painted still even for video wallpapers. Ignore the
+// picker's uncommitted previews and never request a screenshot.
+func mobileWallpaper() string {
+	runtime := os.Getenv("XDG_RUNTIME_DIR")
+	if runtime == "" {
+		return currentWallpaper()
+	}
+	conn, err := net.DialTimeout("unix", filepath.Join(runtime, "ryogami.sock"), 120*time.Millisecond)
+	if err != nil {
+		return currentWallpaper()
+	}
+	defer conn.Close()
+	conn.SetDeadline(time.Now().Add(150 * time.Millisecond))
+	if _, err = io.WriteString(conn, "subscribe wallpaper\n"); err != nil {
+		return currentWallpaper()
+	}
+	type entry struct {
+		Path    string `json:"path"`
+		Preview bool   `json:"preview"`
+	}
+	var frame struct {
+		Default entry            `json:"default"`
+		Outputs map[string]entry `json:"outputs"`
+	}
+	if json.NewDecoder(io.LimitReader(conn, 64<<10)).Decode(&frame) == nil {
+		for _, output := range slices.Sorted(maps.Keys(frame.Outputs)) {
+			if e := frame.Outputs[output]; !e.Preview && e.Path != "" {
+				return e.Path
+			}
+		}
+		if !frame.Default.Preview && frame.Default.Path != "" {
+			return frame.Default.Path
+		}
+	}
+	return currentWallpaper()
 }

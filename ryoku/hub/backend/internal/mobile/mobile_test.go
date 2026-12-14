@@ -28,6 +28,8 @@ func setup(t *testing.T) *fixture {
 	t.Setenv("XDG_DOWNLOAD_DIR", filepath.Join(root, "Downloads"))
 	t.Setenv("LOCK", "unlocked")
 	for cmd, script := range map[string]string{
+		"gtk-launch":  `echo "$@" > "$HOME/launch"`,
+		"ryotunes":    "exit 0",
 		"ryoku-shell": "echo \"$LOCK\"",
 		"wl-paste":    "/usr/bin/cat \"$HOME/contents\"",
 		"wl-copy":     "/usr/bin/cat > \"$HOME/contents\"",
@@ -61,7 +63,12 @@ func setup(t *testing.T) *fixture {
 	if err != nil || !bytes.Equal(cert.Certificate[0], again.Certificate[0]) {
 		t.Fatal("identity rotated", err)
 	}
-	if err := s.change(func(st *state) error { st.Port = 47618; st.Pin = hash(string(cert.Certificate[0])); return nil }); err != nil {
+	if err := s.change(func(st *state) error {
+		st.Loopback = true
+		st.Port = 47618
+		st.Pin = hash(string(cert.Certificate[0]))
+		return nil
+	}); err != nil {
 		t.Fatal(err)
 	}
 	f.server = httptest.NewTLSServer(s.handler())
@@ -166,7 +173,7 @@ func TestDesktop(t *testing.T) {
 	f := setup(t)
 	token, _ := f.pair()
 	var info snapshot
-	if json.Unmarshal([]byte(f.expect(200, token, "GET", "status", "")), &info) != nil || !info.Playing || info.Volume != 25 || !info.Muted || info.Style != "fluent" {
+	if json.Unmarshal([]byte(f.expect(200, token, "GET", "status", "")), &info) != nil || !info.HasPlayer || !info.CanLaunchTunes || !info.Playing || info.Volume != 25 || !info.Muted || info.Style != "fluent" {
 		t.Fatal("invalid desktop snapshot")
 	}
 	f.expect(200, token, "POST", "clipboard", `{"text":"力\n \t"}`)
@@ -179,6 +186,10 @@ func TestDesktop(t *testing.T) {
 	f.command("allow", "clipboard", "off")
 	f.expect(403, token, "GET", "clipboard", "")
 	f.expect(403, token, "POST", "clipboard", `{"text":"x"}`)
+	f.expect(200, token, "POST", "control", `{"action":"openTunes"}`)
+	if b, err := os.ReadFile(filepath.Join(os.Getenv("HOME"), "launch")); err != nil || string(b) != "ryotunes\n" {
+		t.Fatal("unexpected music command", err)
+	}
 	f.expect(400, token, "POST", "control", `{"action":"shutdown"}`)
 	f.expect(400, token, "POST", "control", `{"action":"volume","value":101}`)
 	f.expect(200, token, "POST", "control", `{"action":"volume","value":32}`)

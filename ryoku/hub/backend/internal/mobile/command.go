@@ -4,16 +4,15 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
-	"net"
+
 	"net/url"
 	"os"
 	"slices"
 	"strconv"
-	"strings"
 	"time"
 )
 
-const usage = "mobile serve [--listen ADDRESS] | status | pair [--host IPv4] | cancel | revoke ID | allow clipboard|files|controls on|off | send PATH [ID]"
+const usage = "mobile serve [--listen ADDRESS] | status | pair [--host IPv4] | cancel | revoke ID | allow clipboard|files|controls|preview on|off | send PATH [ID]"
 
 func (s Service) Run(args []string, out io.Writer) error {
 	if len(args) == 0 {
@@ -32,7 +31,7 @@ func (s Service) Run(args []string, out io.Writer) error {
 	var result any = struct{}{}
 	switch {
 	case args[0] == "serve" && (len(args) == 1 || len(args) == 3 && args[1] == "--listen"):
-		address := "0.0.0.0:47618"
+		address := ""
 		if len(args) == 3 {
 			address = args[2]
 		}
@@ -43,29 +42,36 @@ func (s Service) Run(args []string, out io.Writer) error {
 			return err
 		}
 		running := st.Port > 0 && s.running()
+		if !running {
+			st.Networks = []networkAddress{}
+		}
 		result = struct {
+			Networks []networkAddress `json:"networks"`
 			permissions
 			Running bool     `json:"running"`
 			Name    string   `json:"name"`
 			Devices []device `json:"devices"`
 			Pairing bool     `json:"pairing"`
-		}{st.permissions, running, hostname(), st.Devices, running && st.pending()}
+		}{st.Networks, st.permissions, running, hostname(), st.Devices, running && st.pending()}
 	case args[0] == "pair" && (len(args) == 1 || len(args) == 3 && args[1] == "--host"):
-		host := localHost()
+		host := ""
 		if len(args) == 3 {
 			host = args[2]
-		}
-		ip := net.ParseIP(host)
-		if ip.To4() == nil || ip.IsUnspecified() || ip.IsMulticast() {
-			return errors.New("connect to a local network to pair")
 		}
 		err = s.change(func(st *state) error {
 			if st.Port == 0 || !s.running() {
 				return errors.New("start Ryoku Hub sharing to pair")
 			}
+			if host == "" && len(st.Networks) > 0 {
+				host = st.Networks[0].Host
+			}
+			if !(st.Loopback && (host == "10.0.2.2" || host == "127.0.0.1")) &&
+				!slices.ContainsFunc(st.Networks, func(n networkAddress) bool { return n.Host == host }) {
+				return errors.New("choose an active local network or Tailscale address")
+			}
 			code := secret()
 			st.Invite, st.Expires = hash(code), time.Now().Add(2*time.Minute).Unix()
-			q := url.Values{"host": {ip.To4().String()}, "port": {strconv.Itoa(st.Port)}, "pin": {st.Pin}, "code": {code}}
+			q := url.Values{"host": {host}, "port": {strconv.Itoa(st.Port)}, "pin": {st.Pin}, "code": {code}}
 			result = map[string]any{"uri": "ryokuhub://pair?" + q.Encode(), "expires": st.Expires}
 			return nil
 		})
@@ -79,6 +85,8 @@ func (s Service) Run(args []string, out io.Writer) error {
 				st.Clipboard = on
 			case "files":
 				st.Files = on
+			case "preview":
+				st.Preview = on
 			case "controls":
 				st.Controls = on
 			default:
@@ -117,31 +125,6 @@ func (s Service) Run(args []string, out io.Writer) error {
 		return err
 	}
 	return json.NewEncoder(out).Encode(result)
-}
-
-func localHost() string {
-	interfaces, _ := net.Interfaces()
-	var fallback string
-	for _, nic := range interfaces {
-		if nic.Flags&net.FlagUp == 0 || nic.Flags&net.FlagLoopback != 0 {
-			continue
-		}
-		addrs, _ := nic.Addrs()
-		for _, a := range addrs {
-			n, ok := a.(*net.IPNet)
-			if !ok || n.IP.To4() == nil || !n.IP.IsGlobalUnicast() {
-				continue
-			}
-			address := n.IP.String()
-			if strings.HasPrefix(nic.Name, "wl") || strings.HasPrefix(nic.Name, "en") || strings.HasPrefix(nic.Name, "eth") {
-				return address
-			}
-			if fallback == "" {
-				fallback = address
-			}
-		}
-	}
-	return fallback
 }
 
 func (s Service) revoke(id string) error {

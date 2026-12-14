@@ -16,16 +16,19 @@ import (
 )
 
 type Service struct {
-	Dir    string
-	Write  func(string, []byte, os.FileMode) error
-	Output func(*exec.Cmd, int64) ([]byte, error)
-	Look   func() Look
+	Dir       string
+	Write     func(string, []byte, os.FileMode) error
+	Output    func(*exec.Cmd, int64) ([]byte, error)
+	Look      func() Look
+	Wallpaper func() string
+	monitor   *desktopMonitor
 }
 
 type permissions struct {
 	Clipboard bool `json:"clipboard"`
 	Files     bool `json:"files"`
 	Controls  bool `json:"controls"`
+	Preview   bool `json:"preview"`
 }
 
 type device struct {
@@ -34,6 +37,8 @@ type device struct {
 }
 
 type state struct {
+	Networks []networkAddress `json:"networks"`
+	Loopback bool             `json:"loopback,omitempty"`
 	permissions
 	Devices []device          `json:"devices"`
 	Keys    map[string]string `json:"keys"`
@@ -44,7 +49,7 @@ type state struct {
 }
 
 func (s Service) read() (state, error) {
-	st := state{permissions: permissions{true, true, true}, Devices: []device{}, Keys: map[string]string{}}
+	st := state{permissions: permissions{Clipboard: true, Files: true, Controls: true, Preview: true}, Devices: []device{}, Keys: map[string]string{}}
 	data, err := os.ReadFile(filepath.Join(s.Dir, "state.json"))
 	if errors.Is(err, os.ErrNotExist) {
 		return st, nil
@@ -52,6 +57,8 @@ func (s Service) read() (state, error) {
 	if err != nil {
 		return state{}, err
 	}
+	// Older devices never granted the new permission.
+	st.Preview = false
 	if err := json.Unmarshal(data, &st); err != nil {
 		return state{}, err
 	}

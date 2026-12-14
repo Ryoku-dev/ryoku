@@ -29,14 +29,18 @@ type Look struct {
 type snapshot struct {
 	permissions
 	Look
-	Name       string     `json:"name"`
-	Volume     int        `json:"volume"`
-	Muted      bool       `json:"muted"`
-	Battery    int        `json:"battery"`
-	NowPlaying string     `json:"nowPlaying"`
-	Artist     string     `json:"artist"`
-	Playing    bool       `json:"playing"`
-	Inbox      []transfer `json:"inbox"`
+	*SystemStats
+	Networks       []networkAddress `json:"networks"`
+	Name           string           `json:"name"`
+	Volume         int              `json:"volume"`
+	Muted          bool             `json:"muted"`
+	Battery        int              `json:"battery"`
+	HasPlayer      bool             `json:"hasPlayer"`
+	CanLaunchTunes bool             `json:"canLaunchTunes"`
+	NowPlaying     string           `json:"nowPlaying"`
+	Artist         string           `json:"artist"`
+	Playing        bool             `json:"playing"`
+	Inbox          []transfer       `json:"inbox"`
 }
 
 func battery() int {
@@ -73,6 +77,12 @@ func (s Service) status(w http.ResponseWriter, r *http.Request, st state, id str
 	result := snapshot{permissions: st.permissions, Name: hostname(), Look: s.Look(), Battery: battery(), Inbox: []transfer{}}
 	if !s.unlocked(ctx) {
 		result.permissions = permissions{}
+	} else {
+		result.Networks = st.Networks
+	}
+	if result.Preview {
+		result.SystemStats = s.monitor.stats()
+		result.SystemStats.Wallpaper = s.currentPoster(ctx).revision
 	}
 	if result.Files {
 		result.Inbox = s.pending(id)
@@ -87,6 +97,10 @@ func (s Service) status(w http.ResponseWriter, r *http.Request, st state, id str
 		track := s.output(ctx, "playerctl", players, "metadata", "--format", "{{status}}\n{{title}}\n{{artist}}")
 		state, tail, _ := strings.Cut(track, "\n")
 		result.Playing = state == "Playing"
+		result.HasPlayer = state != ""
+		_, launcher := exec.LookPath("gtk-launch")
+		_, tunes := exec.LookPath("ryotunes")
+		result.CanLaunchTunes = launcher == nil && tunes == nil
 		result.NowPlaying, result.Artist, _ = strings.Cut(tail, "\n")
 	}
 	send(w, 200, result)
@@ -144,6 +158,8 @@ func (s Service) control(w http.ResponseWriter, r *http.Request, _ state, _ stri
 	defer cancel()
 	var cmd *exec.Cmd
 	switch req.Action {
+	case "openTunes":
+		cmd = exec.CommandContext(ctx, "gtk-launch", "ryotunes")
 	case "playPause":
 		cmd = exec.CommandContext(ctx, "playerctl", players, "play-pause")
 	case "next", "previous":

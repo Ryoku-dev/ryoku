@@ -24,8 +24,8 @@ function p(key) {
 // template rows feed search only; the page draws them itself
 var rows = [
     { id: "mobile-link", section: "mobile", label: "Connect Ryoku Hub", template: true,
-      detail: "Pair the mobile app to share files, copy text and control music",
-      keywords: ["android", "mobile", "pair", "qr code", "clipboard", "share", "send", "remote", "ryotunes"] },
+      detail: "Pair over LAN or Tailscale to share files, copy text and control music",
+      keywords: ["android", "mobile", "pair", "qr code", "clipboard", "share", "send", "remote", "ryotunes", "tailscale", "lan", "preview", "wallpaper", "system stats"] },
     { id: "phone-link", section: "link", label: "Phone link", template: true,
       detail: "Connect an Android phone to this computer; the first time, Ryoku installs the tools it needs",
       keywords: ["turn on", "enable", "install", "kde connect", "kdeconnect", "scrcpy", "adb", "android", "remove", "uninstall"] },

@@ -65,14 +65,24 @@ func (s Service) serve(address string) error {
 	if err != nil {
 		return err
 	}
-	listener, err := net.Listen("tcp4", address)
-	if err != nil {
-		return err
+	var listener net.Listener
+	port := 47618
+	if address != "" {
+		host, _, err := net.SplitHostPort(address)
+		if err != nil || host != "127.0.0.1" {
+			return errors.New("explicit listener must be on loopback")
+		}
+		listener, err = net.Listen("tcp4", address)
+		if err != nil {
+			return err
+		}
+		defer listener.Close()
+		port = listener.Addr().(*net.TCPAddr).Port
 	}
-	defer listener.Close()
 	err = s.change(func(st *state) error {
 		st.Invite, st.Expires = "", 0
-		st.Pin, st.Port = hash(string(cert.Certificate[0])), listener.Addr().(*net.TCPAddr).Port
+		st.Pin, st.Port = hash(string(cert.Certificate[0])), port
+		st.Networks, st.Loopback = []networkAddress{}, listener != nil
 		return nil
 	})
 	if err != nil {
@@ -84,29 +94,10 @@ func (s Service) serve(address string) error {
 		TLSConfig: &tls.Config{Certificates: []tls.Certificate{cert}, MinVersion: tls.VersionTLS12},
 		ErrorLog:  log.New(io.Discard, "", 0),
 	}
-	return srv.ServeTLS(listener, "", "")
-}
-
-func localPeer(r *http.Request) bool {
-	client, _, err := net.SplitHostPort(r.RemoteAddr)
-	if err != nil {
-		return false
+	if listener != nil {
+		return srv.ServeTLS(listener, "", "")
 	}
-	remote := net.ParseIP(client)
-	if remote.IsLoopback() {
-		return true
-	}
-	server, ok := r.Context().Value(http.LocalAddrContextKey).(*net.TCPAddr)
-	if !ok {
-		return false
-	}
-	addrs, _ := net.InterfaceAddrs()
-	for _, a := range addrs {
-		if n, ok := a.(*net.IPNet); ok && n.IP.Equal(server.IP) && n.Contains(remote) {
-			return true
-		}
-	}
-	return false
+	return s.listenNetworks(srv)
 }
 
 func send(w http.ResponseWriter, status int, data any) {
@@ -152,7 +143,10 @@ func clipboard(p permissions) bool { return p.Clipboard }
 func files(p permissions) bool     { return p.Files }
 func controls(p permissions) bool  { return p.Controls }
 
+func preview(p permissions) bool { return p.Preview }
+
 func (s Service) handler() http.Handler {
+	s.monitor = &desktopMonitor{}
 	mux := http.NewServeMux()
 	mux.HandleFunc("POST /v1/pair", s.redeem)
 	secure := func(route string, allowed func(permissions) bool, fn endpoint) {
@@ -184,6 +178,7 @@ func (s Service) handler() http.Handler {
 	}
 	all := func(permissions) bool { return true }
 	secure("GET /v1/status", all, s.status)
+	secure("GET /v1/wallpaper", preview, unlocked(s.wallpaper))
 	secure("DELETE /v1/pair", all, func(w http.ResponseWriter, _ *http.Request, _ state, id string) {
 		if s.revoke(id) != nil {
 			fail(w, 500, "Could not remove this phone")

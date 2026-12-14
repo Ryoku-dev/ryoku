@@ -40,9 +40,9 @@ Column {
         first: true
         title: I18n.tr("Connect Ryoku Hub")
         detail: mobile.running
-            ? I18n.tr("Pair a phone on the same Wi-Fi as %1.").arg(mobile.state.name)
+            ? I18n.tr("Your phone will see this computer as %1.").arg(mobile.state.name)
             : mobile.enabled ? I18n.tr("The connection service is stopped.")
-                             : I18n.tr("Share files and text with the mobile app, or control this desktop from your phone.")
+                             : I18n.tr("Share files, text and desktop controls over your local network or Tailscale.")
         activatable: root.editable
         onActivated: mobile.activate(!mobile.enabled)
 
@@ -61,16 +61,63 @@ Column {
     }
 
     SettingRow {
+        id: route
         width: parent.width
-        visible: mobile.running && !mobile.link
+        visible: mobile.running
+        title: mobile.network ? I18n.tr("Pairing address") : I18n.tr("No pairing address")
+        detail: mobile.network ? mobile.network.host : I18n.tr("Connect to a local network or turn on Tailscale.")
+        activatable: networkPicker.visible && networkPicker.enabled
+        onActivated: networkPicker.open()
+
+        Picker {
+            id: networkPicker
+            anchors.verticalCenter: parent.verticalCenter
+            visible: mobile.networks.length > 1 && !mobile.link
+            width: Math.min(route.width * 0.55, mobile.multiAddress ? Lithic.style.size.settingsControlMax : implicitWidth)
+            enabled: root.editable
+            options: mobile.networks.map(n => mobile.networkName(n) + (mobile.multiAddress ? " · " + n.host : ""))
+            overlayParent: root.hub.overlayItem
+            Accessible.name: I18n.tr("Pairing network")
+            Binding {
+                target: networkPicker
+                property: "currentIndex"
+                value: mobile.networks.indexOf(mobile.network)
+            }
+            onActivated: index => {
+                if (mobile.networks[index])
+                    mobile.selectedHost = mobile.networks[index].host;
+            }
+            onOptionsChanged: if (opened) close()
+        }
+        Label {
+            anchors.verticalCenter: parent.verticalCenter
+            visible: !!mobile.network && !networkPicker.visible
+            text: mobile.network ? mobile.networkName(mobile.network) : ""
+        }
+        Plaque {
+            anchors.verticalCenter: parent.verticalCenter
+            visible: !mobile.network
+            small: true
+            kind: "line"
+            text: I18n.tr("Refresh")
+            enabled: !mobile.busy
+            onClicked: mobile.refresh()
+        }
+    }
+
+    SettingRow {
+        width: parent.width
+        visible: mobile.running && !!mobile.network && !mobile.link
         title: I18n.tr("Add a phone")
-        detail: I18n.tr("A single-use QR code gives your phone the permissions below.")
+        detail: mobile.network && mobile.network.kind === "tailscale"
+            ? I18n.tr("Connect your phone to the same tailnet.")
+            : I18n.tr("Connect your phone to this local network.")
 
         Plaque {
             anchors.verticalCenter: parent.verticalCenter
             small: true
             text: I18n.tr("Pair phone")
-            enabled: root.editable
+            enabled: mobile.canPair
             busy: mobile.job === "pair"
             onClicked: mobile.pair()
         }
@@ -91,7 +138,6 @@ Column {
             width: root.width
             title: modelData.name
             detail: I18n.tr("Paired") + " · " + modelData.id.slice(-6)
-            stacked: width < 460
 
             Plaque {
                 anchors.verticalCenter: parent.verticalCenter
@@ -160,6 +206,7 @@ Column {
 
     Repeater {
         model: mobile.running ? [
+            { key: "preview", title: I18n.tr("Desktop preview"), detail: I18n.tr("Show your wallpaper, CPU, memory and disk usage on paired phones.") },
             { key: "clipboard", title: I18n.tr("Clipboard"), detail: I18n.tr("Let paired phones read and replace copied text.") },
             { key: "files", title: I18n.tr("File sharing"), detail: I18n.tr("Incoming files go to Downloads/Ryoku Hub.") },
             { key: "controls", title: I18n.tr("Desktop controls"), detail: I18n.tr("Control music, adjust volume, change wallpaper and lock the screen.") }

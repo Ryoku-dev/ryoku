@@ -81,22 +81,33 @@ cat >"$work/bin/ryoku-hub" <<'EOF'
 cd "$XDG_RUNTIME_DIR" || exit 1
 case "$*" in
   'svc --user enable --now ryoku-hub-mobile.service') touch serving ;;
-  'svc --user disable --now ryoku-hub-mobile.service') rm -f serving ;;
+  'svc --user disable --now ryoku-hub-mobile.service') rm -f serving invite ;;
   'svc --user is-enabled ryoku-hub-mobile.service') [[ -e serving ]] ;;
   'mobile status')
-    running=false pairing=false clipboard=true
+    running=false pairing=false clipboard=true preview=true networks='[]'
     [[ -e serving ]] && running=true
     [[ -e invite ]] && pairing=true
-    [[ -e denied ]] && clipboard=false
-    printf '{"running":%s,"pairing":%s,"clipboard":%s}\n' "$running" "$pairing" "$clipboard" ;;
+    [[ -e hidden ]] && preview=false
+    if [[ -e denied ]]; then
+        clipboard=false
+        networks='[{"kind":"tailscale","host":"100.64.0.8"},{"kind":"lan","host":"192.168.1.22"}]'
+    fi
+    [[ -e offline ]] && networks='[{"kind":"lan","host":"192.168.1.22"}]'
+    printf '{"name":"Test","running":%s,"pairing":%s,"clipboard":%s,"preview":%s,"networks":%s}\n' \
+        "$running" "$pairing" "$clipboard" "$preview" "$networks" ;;
   'mobile allow clipboard off') touch denied ;;
-  'mobile pair')
+  'mobile allow preview off') touch hidden ;;
+  'mobile pair --host 192.168.1.22'|'mobile pair --host 100.64.0.8')
+    [[ ! -e invite ]] || exit 1
     touch invite
-    printf '{"uri":"test","expires":%s}\n' "$(( $(date +%s) + 120 ))" ;;
+    [[ "$4" = 100.64.0.8 ]] && touch offline
+    printf '{"uri":"%s","expires":%s}\n' "$4" "$(( $(date +%s) + 120 ))" ;;
   'mobile cancel') rm -f invite ;;
+  *) exit 1 ;;
 esac
 EOF
 ln -s ryoku-hub "$work/bin/ryoku-host"
 run_probe mobile-link-probe MOBILE-LINK-PASS
 [[ ! -e "$work/run/serving" && ! -e "$work/run/invite" && -e "$work/run/denied" ]]
-echo "hub-pages-probe: phone sharing is opt-in, permissions apply and leaving cancels pairing"
+[[ -e "$work/run/hidden" && -e "$work/run/offline" ]]
+echo "hub-pages-probe: phone permissions, LAN and Tailscale selection, expiry and pairing cancellation passed"
