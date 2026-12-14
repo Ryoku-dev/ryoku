@@ -109,7 +109,7 @@ var pages = {
 
     "ryoku-apps": { title: "Ryoku apps", category: "apps", file: "RyokuApps",
         keywords: ["ryoku apps", "own apps", "first-party", "install", "add", "remove", "uninstall", "update",
-                   "ryotunes", "ryoport", "ryoni", "agents", "bots", "automation", "ryomanager", "ryostore"] },
+                   "ryotunes", "ryoport", "ryoni", "prowl", "agents", "bots", "automation", "ryomanager", "ryostore"] },
     "installed-apps": { title: "Installed apps", category: "apps", file: "InstalledApps",
         keywords: ["installed apps", "apps", "applications", "programs", "software", "uninstall", "remove", "disk space",
                    "storage", "size", "flatpak", "aur", "packages", "gpk"] },

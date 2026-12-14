@@ -72,7 +72,7 @@ func TestListOnPacmanUnstable(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if report.Schema != 1 || len(report.Apps) != 5 {
+	if report.Schema != 1 || len(report.Apps) != 6 {
 		t.Fatalf("report = %+v", report)
 	}
 	tunes := rowByID(t, report, "ryotunes")
@@ -89,6 +89,9 @@ func TestListOnPacmanUnstable(t *testing.T) {
 	ryoni := rowByID(t, report, "ryoni")
 	if ryoni.Installed || !ryoni.Removable || ryoni.Lane != LaneAppRelease || ryoni.Channel != "prerelease" || ryoni.DesktopID != "ryoku-ryoni.desktop" {
 		t.Fatalf("ryoni = %+v", ryoni)
+	}
+	if prowl := rowByID(t, report, "prowl"); prowl.Installed || prowl.Package != "prowl-engine" || prowl.Lane != LaneRepo || !prowl.Removable {
+		t.Fatalf("prowl = %+v", prowl)
 	}
 	manager := rowByID(t, report, "ryomanager")
 	if !manager.Builtin || manager.Removable || !manager.Installed || manager.Update || manager.Version != "0.1.0-1" {
@@ -156,7 +159,7 @@ func TestReportJSONShape(t *testing.T) {
 func TestCatalogue(t *testing.T) {
 	seen := map[string]bool{}
 	for _, app := range All() {
-		if app.ID == "" || app.Name == "" || app.Summary == "" || app.Package == "" || app.DesktopID == "" || app.Homepage == "" {
+		if app.ID == "" || app.Name == "" || app.Summary == "" || app.Package == "" || (app.DesktopID == "" && app.ID != "prowl") || app.Homepage == "" {
 			t.Errorf("incomplete entry %+v", app)
 		}
 		if seen[app.ID] {
@@ -167,7 +170,7 @@ func TestCatalogue(t *testing.T) {
 			t.Errorf("%s summary has an em-dash", app.ID)
 		}
 	}
-	for _, id := range []string{"ryotunes", "ryoport", "ryoni", "ryomanager", "ryostore"} {
+	for _, id := range []string{"ryotunes", "ryoport", "ryoni", "prowl", "ryomanager", "ryostore"} {
 		if _, ok := Lookup(id); !ok {
 			t.Errorf("%s missing", id)
 		}

@@ -504,8 +504,9 @@ The tags each item carries today are given after its licence.
 - **Ryoni**, `ryoku/oni/app`, GPL-3.0. The chat, agents and teams window with Oni
   inside it, built on Gio. The full notices ship with it as
   `THIRD-PARTY-NOTICES`. It carries:
-  - **Prowl**, https://github.com/neur0map/prowl, MIT, by neur0map. The code index
-    Oni's Knowledge page drives, and the provider catalogue Ryoni follows.
+  - **Prowl**, https://github.com/neur0map/prowl-engine, MIT, by neur0map. The code
+    index Oni's Knowledge page drives, and the provider catalogue Ryoni follows.
+    Ryoni carries its own copy; the `prowl-engine` package installs it alone.
   - **Obscura**, https://github.com/h4ckf0r0day/obscura, Apache-2.0, by h4ckf0r0day.
     The light headless browser with its own engine that Oni drives over stdio for
     browser use. Shipped as the `obscura-bin` package.

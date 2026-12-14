@@ -268,7 +268,7 @@ let
       "$out/${qmlRoot}/Ryoku/"
   '';
 
-  prowl = import ./prowl.nix {
+  prowlEngine = import ./prowl-engine.nix {
     inherit pkgs;
   };
 
@@ -346,7 +346,7 @@ in
     livewall
     ryogami
     skwdPaper
-    prowl
+    prowlEngine
     obscura
     agentBrowser
     claudeAgentAcp

@@ -104,6 +104,7 @@
         ryoku-ryostore = ryoku.ryostore;
         ryoku-ryogami = ryoku.ryogami;
         ryoport = ryoku.ryoport;
+        prowl-engine = ryoku.prowlEngine;
         default = ryoku.bundle;
       };
     };

@@ -1,0 +1,28 @@
+# Template file for 'prowl-engine'
+pkgname=prowl-engine
+version=0.19.3
+revision=1
+archs="x86_64*"
+create_wrksrc=yes
+skip_extraction="prowl-linux-amd64 LICENSE NOTICE.md"
+short_desc="Local code search and navigation for developers and coding agents"
+maintainer="Ryoku <releases@ryoku.dev>"
+license="MIT"
+homepage="https://github.com/neur0map/prowl-engine"
+distfiles="${homepage}/releases/download/v${version}/prowl-linux-amd64
+ ${homepage}/raw/v${version}/LICENSE
+ ${homepage}/raw/v${version}/NOTICE.md"
+checksum="5cf5d56ff80158ab3270216392a584690d67ba2dd181e6d65aacd5721d6e7601
+ 8a7d40314e0d657fa3f9f969f2fdbbb5e0ca58cc8b756a0c3d8258878c1b31c3
+ 7a4a7a95481699433e0fc34ee25aada0abba89760268fe9ab9ef63ac74e59e0c"
+nostrip=yes
+provides="prowl-${version}_${revision}"
+replaces="prowl>=0 prowl-bin>=0"
+
+# The release binary is static, so glibc and musl both run it.
+do_install() {
+	local src="${XBPS_SRCDISTDIR}/${pkgname}-${version}"
+	vbin "${src}/prowl-linux-amd64" prowl
+	vlicense "${src}/LICENSE"
+	vlicense "${src}/NOTICE.md"
+}

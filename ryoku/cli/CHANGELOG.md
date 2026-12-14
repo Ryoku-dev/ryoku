@@ -1,6 +1,8 @@
 # Ryoku CLI Changelog
 
 ## Unreleased
+- **Prowl can be installed on its own.** `ryoku apps list` and **Apps → Ryoku
+  apps** offer it. Ryoni keeps its private copy, so neither needs the other.
 - **App updates say when GitHub is limiting requests.** The Updates page shows
   how long to wait instead of "403 Forbidden", uses the release it already
   checked meanwhile, and a repeat check costs one request instead of three.

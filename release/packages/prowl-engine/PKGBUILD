@@ -1,0 +1,30 @@
+# Maintainer: Ryoku <releases@ryoku.dev>
+#
+# Prowl, code search for people and coding agents, for anyone who wants it
+# without Ryoni. Ryoni carries a private copy, so no Ryoku package depends on
+# this one. Repackaged from the upstream static release binary. Pinned: bump
+# pkgver and sha256sums to follow a release, pkgrel alone for a recipe change.
+pkgname=prowl-engine
+pkgver=0.19.3
+pkgrel=1
+pkgdesc="Prowl: local code search and navigation for developers and coding agents"
+arch=('x86_64')
+url="https://github.com/neur0map/prowl-engine"
+license=('MIT')
+provides=("prowl=$pkgver")
+conflicts=('prowl' 'prowl-bin')
+# the names Ryoku v1 shipped it under
+replaces=('prowl' 'prowl-bin')
+options=('!strip' '!debug')
+source=("prowl-$pkgver::$url/releases/download/v$pkgver/prowl-linux-amd64"
+        "prowl-$pkgver-LICENSE::$url/raw/v$pkgver/LICENSE"
+        "prowl-$pkgver-NOTICE.md::$url/raw/v$pkgver/NOTICE.md")
+sha256sums=('5cf5d56ff80158ab3270216392a584690d67ba2dd181e6d65aacd5721d6e7601'
+            '8a7d40314e0d657fa3f9f969f2fdbbb5e0ca58cc8b756a0c3d8258878c1b31c3'
+            '7a4a7a95481699433e0fc34ee25aada0abba89760268fe9ab9ef63ac74e59e0c')
+
+package() {
+  install -Dm755 "$srcdir/prowl-$pkgver" "$pkgdir/usr/bin/prowl"
+  install -Dm644 "$srcdir/prowl-$pkgver-LICENSE" "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+  install -Dm644 "$srcdir/prowl-$pkgver-NOTICE.md" "$pkgdir/usr/share/licenses/$pkgname/NOTICE.md"
+}

@@ -355,10 +355,10 @@ copyright lines ship with ryoku-shell as
 ryoku/oni/app/packaging/) and LICENSE.apache-2.0. Each one's paragraph in that
 file names the Ryoku paths and says what Ryoku changed.
 
-Prowl by neur0map (https://github.com/neur0map/prowl), MIT. The provider ids,
+Prowl by neur0map (https://github.com/neur0map/prowl-engine), MIT. The provider ids,
 tiers and model entries in the app's protocol types and preview data follow
-Prowl's provider catalogue. The app's Knowledge page drives the prowl program,
-which ryoku-shell depends on and which has its own package.
+Prowl's provider catalogue. The app's Knowledge page drives the copy of prowl
+Ryoni carries. The optional prowl-engine package installs the same program alone.
 
 Oni drives four more programs that ryoku-shell depends on and that each have
 their own package, repackaged unmodified from the upstream release: Obscura by

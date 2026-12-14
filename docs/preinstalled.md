@@ -75,7 +75,10 @@ waiting (`docs/cli.md`).
 
 [Ryoni](https://github.com/Ryoku-dev/ryoni) is optional. Install it from
 **Apps → Ryoku apps** on Arch or CachyOS, or use the standalone
-installer. A fresh desktop starts without the assistant.
+installer. A fresh desktop starts without the assistant. Ryoni brings its own
+copy of [Prowl](https://github.com/neur0map/prowl-engine), the code search its
+agents use. To have the `prowl` command yourself, install **Prowl** from the
+same page; its package is `prowl-engine`.
 
 The desktop package also includes two ready-to-apply rices: **Default** and
 **NOC**. Each carries its own wallpaper, preview, shell look, and Fastfetch

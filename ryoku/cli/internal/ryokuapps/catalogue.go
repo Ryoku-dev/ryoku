@@ -57,6 +57,12 @@ var catalogue = [...]App{
 		Release: &apprelease.Ryoni,
 	},
 	{
+		// A command, so it has no launcher entry. Ryoni carries its own copy.
+		ID: "prowl", Name: "Prowl", Package: "prowl-engine",
+		Summary:  "Code search for the terminal and coding agents. Ryoni already has its own copy.",
+		Homepage: "https://github.com/neur0map/prowl-engine",
+	},
+	{
 		ID: "ryomanager", Name: "RyoManager", Package: "ryomanager",
 		Summary:   "The system manager: performance, drives, apps, connections and startup. Part of the Ryoku desktop.",
 		DesktopID: "ryomanager.desktop", Homepage: "https://github.com/Ryoku-dev/ryomanager",

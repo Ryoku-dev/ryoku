@@ -206,7 +206,7 @@ Hub flow because they change the machine.
 
 ### `ryoku apps list [--json]`
 
-Reports Ryoku's own apps: Ryotunes, Ryoport, Ryoni (pacman), RyoManager and Ryostore. Each row
+Reports Ryoku's own apps: Ryotunes, Ryoport, Ryoni (pacman), Prowl, RyoManager and Ryostore. Each row
 carries the installed version, the newest one this box can take, whether that
 is an update, the installed size, whether the app may be removed on its own,
 its lane and its channel. It never changes the system. `--json` prints

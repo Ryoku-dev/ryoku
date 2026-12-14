@@ -1,6 +1,8 @@
 # Release / Packaging Changelog
 
 ## Unreleased
+- **`prowl-engine` packages Prowl for every edition.** Nothing depends on it:
+  Ryoni carries a private copy. It replaces `prowl` and `prowl-bin` from v1.
 - **A publish no longer breaks updates that are still downloading.** The
   `[ryoku]` publish deleted the previous build's packages at once, so a box
   that had just synced the old db failed with "Exceeded the maximum allowed
