@@ -209,7 +209,7 @@ func TestReplacementLineAndEpoch(t *testing.T) {
 		want    bool
 	}{
 		{Ryotunes, host.Pacman, "1:1.2.7-1", true},
-		{Ryotunes, host.Pacman, "1:2.12.0-1", false},
+		{Ryotunes, host.Pacman, "1:2.12.0-1", true},
 		{Ryotunes.OnLine("testing"), host.Pacman, "2.4.1-1", false},
 		{Ryotunes.OnLine("testing"), host.DNF, "1:2.12.0-1.fc45", true},
 		{Ryotunes.OnLine("testing"), host.XBPS, "2.12.0_1", true},

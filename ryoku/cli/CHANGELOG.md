@@ -1,6 +1,10 @@
 # Ryoku CLI Changelog
 
 ## Unreleased
+- **RyoManager is built in.** It updates with Ryoku and `ryoku-host apps ryoku`
+  refuses to remove it.
+- Apps on the unstable channel follow their own `unstable-dev` branches, Ryoni
+  included. Stable follows each app's `main`.
 - Former Hyperion desktop checkouts now follow unstable updates. The desktop repair tool leaves the retired branch alone.
 - **Update consent requires a private runtime directory.** When it is missing
   or shared, the desktop prompt falls back to a terminal. A Hub update

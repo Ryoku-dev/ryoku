@@ -335,7 +335,7 @@ func TestComponentAvailabilityByEdition(t *testing.T) {
 			} else {
 				plan = resolvedPlan(t, test.edition)
 			}
-			for _, id := range []string{"ryotunes", "ryoport", "ryomanager", "node"} {
+			for _, id := range []string{"ryotunes", "ryoport", "node"} {
 				availability, ok := plan.Component(id)
 				if !ok || !availability.Available {
 					t.Errorf("%s availability = %+v, found %v", id, availability, ok)
@@ -438,9 +438,9 @@ func TestComponentDropAndHideRules(t *testing.T) {
 	})
 	selected := arch.DefaultComponents()
 	selected["ryoport"] = false
-	selected["ryomanager"] = false
+	selected["ryotunes"] = false
 	drop := arch.DropComponentPackages(selected)
-	for _, want := range []string{"ryoport", "ryomanager"} {
+	for _, want := range []string{"ryoport", "ryotunes"} {
 		if !contains(drop, want) {
 			t.Errorf("drop packages %v missing %s", drop, want)
 		}

@@ -188,7 +188,7 @@ ryoku_desktop_packages() {
   selected=(ryoku-keyring ryoku-desktop "ryoku-desktop-$RYOKU_COMPOSITOR")
   local package
   # Fresh-install apps remain independently removable.
-  for package in ryotunes ryoport ryomanager; do
+  for package in ryotunes ryoport; do
     ryoku_drop_pkg "$package" || selected+=("$package")
   done
   # The base set already carries Nautilus. Repeating the selected packages here

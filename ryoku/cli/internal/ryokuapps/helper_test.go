@@ -225,6 +225,7 @@ func TestRefusals(t *testing.T) {
 		{[]string{"ryoku", "remove", "ryostore"}, 3, "Ryostore is part"},
 		{[]string{"ryoku", "install", "ryostore"}, 3, "Ryostore is part"},
 		{[]string{"ryoku", "update", "ryostore"}, 3, "Ryostore is part"},
+		{[]string{"ryoku", "remove", "ryomanager"}, 3, "RyoManager is part"},
 		{[]string{"ryoku", "install", "firefox"}, 2, "not a Ryoku app"},
 		{[]string{"ryoku", "purge", "ryotunes"}, 2, "Unknown action"},
 		{[]string{"ryoku", "install"}, 2, "apps ryoku"},
@@ -287,12 +288,9 @@ func TestRyokuVerbsOnRepositoryLanes(t *testing.T) {
 		{host.DNF, []string{"ryoku", "install", "ryotunes"}, "install ryotunes --manager dnf"},
 		{host.DNF, []string{"ryoku", "update", "ryotunes"}, "upgrade ryotunes --manager dnf"},
 		{host.XBPS, []string{"ryoku", "update", "ryoport"}, "upgrade ryoport --manager xbps"},
-		{host.Pacman, []string{"ryoku", "install", "ryomanager"}, "install ryomanager --manager pacman"},
-		{host.Pacman, []string{"ryoku", "update", "ryomanager"}, "upgrade ryomanager --manager pacman"},
 		{host.Pacman, []string{"ryoku", "remove", "ryoni"}, "remove ryoni --manager pacman"},
 		{host.Pacman, []string{"ryoku", "remove", "ryotunes"}, "remove ryotunes --manager pacman"},
 		{host.Pacman, []string{"ryoku", "remove", "ryoport"}, "remove ryoport --manager aur"},
-		{host.Pacman, []string{"ryoku", "remove", "ryomanager"}, "remove ryomanager --manager pacman"},
 	}
 	for _, c := range cases {
 		t.Run(string(c.manager)+" "+strings.Join(c.args, " "), func(t *testing.T) {
@@ -320,7 +318,7 @@ func TestRyokuVerbsOnRepositoryLanes(t *testing.T) {
 // caller's line, and its output becomes the same event shapes.
 func TestRyokuInstallOnReleaseLane(t *testing.T) {
 	h, stdout, _ := testHelper(t, host.Pacman, fakeGpk(t, "exit 9"))
-	h.Line = apprelease.HyperionLine
+	h.Line = apprelease.UnstableLine
 	var got apprelease.App
 	var gotUpdate bool
 	h.Release = func(_ context.Context, app apprelease.App, update bool, opts apprelease.Options) (apprelease.Status, error) {
@@ -450,9 +448,9 @@ func TestRyoniPackageActions(t *testing.T) {
 	for _, action := range []string{"install", "update"} {
 		t.Run(action, func(t *testing.T) {
 			h, stdout, _ := testHelper(t, host.Pacman, fakeGpk(t, "exit 9"))
-			h.Line = apprelease.HyperionLine
+			h.Line = apprelease.UnstableLine
 			h.Release = func(_ context.Context, app apprelease.App, update bool, opts apprelease.Options) (apprelease.Status, error) {
-				if app != apprelease.Ryoni || update != (action == "update") {
+				if app != apprelease.Ryoni.OnLine(apprelease.UnstableLine) || update != (action == "update") {
 					t.Fatalf("wrong release %+v, update %v", app, update)
 				}
 				opts.Resolved("", "0.1.0-1")

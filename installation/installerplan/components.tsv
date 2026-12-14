@@ -1,7 +1,6 @@
 id	label	group	group_label	packages	desktop_ids	default	step	needs_network	editions	lock_editions	lock_reason	detail	delivery
 ryotunes	Ryotunes	ryoku-apps	Ryoku apps	ryotunes	-	on	apps	false	*	-	-	music player	-
 ryoport	Ryoport	ryoku-apps	Ryoku apps	ryoport	-	on	apps	false	*	-	-	VMs, SSH and serial consoles in one dashboard	-
-ryomanager	RyoManager	ryoku-apps	Ryoku apps	ryomanager	-	on	apps	false	*	-	-	system monitor and task manager	-
 valen	Valen	recommended	Recommended additionals	-	-	off	apps	true	*	-	-	Music player for multiple services. In development.	download
 omp	OMP	recommended	Recommended additionals	-	-	off	apps	true	*	-	-	Oh My Pi AI coding harness.	download
 claude-code	Claude Code	recommended	Recommended additionals	-	-	off	apps	true	*	-	-	Anthropic AI coding harness.	download

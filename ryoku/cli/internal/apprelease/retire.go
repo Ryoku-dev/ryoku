@@ -107,6 +107,10 @@ func (app App) matchesVersion(manager host.PackageManager, version string) bool 
 	if manager == host.DNF {
 		release, _, _ = strings.Cut(release, ".")
 	}
+	// A v1 package is not a takeover of an unstable account's own v2 build.
+	if app.Prerelease() && strings.HasPrefix(pkgver, "1.") {
+		return false
+	}
 	return ok && validTag(app, "v"+pkgver) && pkgRelRe.MatchString(release)
 }
 func retireFile(path, base string) error {

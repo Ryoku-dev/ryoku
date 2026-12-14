@@ -5,16 +5,16 @@
 
 pkgs.buildGoModule rec {
   pname = "ryomanager";
-  version = "0.2.0";
+  version = "0.5.0";
 
   src = ryomanagerSrc;
 
-  vendorHash = "sha256-wmLUsQlA705xwX1WAgmsA4pQiAqA3Esa/0EoB8GASbo=";
+  vendorHash = "sha256-9BRjMQZUhkbsdco+jlldWKav+4FwVUu9W2KZM4ufmcs=";
 
   npmRoot = "frontend";
   npmDeps = pkgs.fetchNpmDeps {
     src = "${src}/frontend";
-    hash = "sha256-8ckiUUOZA9t5M8BDCRO8hXGNFOPmATO5cc9E7p7DMy4=";
+    hash = "sha256-7S7jIwlAKGwuu/Yl+AKxliN48rarP2O9Xv2uutgBmBU=";
   };
 
   nativeBuildInputs = [
@@ -47,21 +47,9 @@ pkgs.buildGoModule rec {
   doCheck = false;
 
   postInstall = ''
-    install -Dm644 \
-      build/appicon.png \
-      "$out/share/icons/hicolor/512x512/apps/ryomanager.png"
-
-    install -Dm644 /dev/stdin "$out/share/applications/ryomanager.desktop" <<'DESKTOP'
-[Desktop Entry]
-Name=RyoManager
-Comment=Ryoku system task manager
-Exec=ryomanager
-Icon=ryomanager
-Terminal=false
-Type=Application
-Categories=System;Monitor;
-StartupWMClass=ryomanager
-DESKTOP
+    ln -s ryomanager "$out/bin/ryoku-manager"
+    install -Dm644 build/appicon.png "$out/share/icons/hicolor/512x512/apps/ryomanager.png"
+    install -Dm644 packaging/ryomanager.desktop "$out/share/applications/ryomanager.desktop"
   '';
 
   meta = {

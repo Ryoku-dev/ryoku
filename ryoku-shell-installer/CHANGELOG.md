@@ -1,6 +1,7 @@
 # Changelog: ryoku-shell-installer
 
 ## Unreleased
+- **RyoManager is installed on every system** and is no longer a choice.
 - **Ryoni is now independent.** The desktop installer no longer bundles it or
   offers a first-login switch, `--ryoni`, or `RYOKU_RYONI`.
 - **Hyakki is not an install choice.** The existing-system installer no

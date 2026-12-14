@@ -90,7 +90,7 @@ for package in $packages; do
   case $package in
     # the Ryoku apps and the launcher radio are installer choices, on by
     # default, outside the desktop lane
-    ryoku-keyring|ryoku-desktop|ryoku-desktop-niri|ryotunes|ryoport|ryomanager|mpv|mpv-mpris) ;;
+    ryoku-keyring|ryoku-desktop|ryoku-desktop-niri|ryotunes|ryoport|mpv|mpv-mpris) ;;
     *) grep -Fxq "$package" "$resolved" ||
       fail "XBPS package transaction contains '$package', which the resolver did not return" ;;
   esac
@@ -133,7 +133,7 @@ user_session_line=$(awk '/ryoku-host session ensure --user/ { print NR; exit }' 
   fail "system session provisioning must run before user provisioning"
 grep -Fq 'ryoku-host session fix-wrappers --backup-dir' "$log" ||
   fail "session step did not retain the Turnstile wrapper repair"
-grep -Fq 'verify Ryoku XBPS repo, trusted key, ryoku-desktop packages, Turnstile, niri session' "$log" ||
+grep -Fq 'verify Ryoku XBPS repo, trusted key, ryoku-desktop packages, Turnstile, and the selected compositor session' "$log" ||
   fail "verify step does not cover the packaged Void contract"
 
 if grep -Eq 'DRYRUN:.*[[:space:]](pacman|systemctl)([[:space:]]|$)' "$log"; then

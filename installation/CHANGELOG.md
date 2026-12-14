@@ -1,6 +1,8 @@
 # Changelog: installation/
 
 ## Unreleased
+- **RyoManager is installed on every system.** It is part of the desktop, so the
+  Apps step no longer asks about it.
 - **Umbriel is available in the installer.** Choose it in Shinkigen, the text
   installer or an unattended install. Hyprland stays the default on Arch and
   CachyOS, and niri stays the default on Void. Only Umbriel installs on Void

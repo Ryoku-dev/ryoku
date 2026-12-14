@@ -20,6 +20,9 @@ RYOTUNES_REPO=${RYOKU_RYOTUNES_REPO:-Ryoku-dev/ryotunes}
 RYOPORT_VERSION=${RYOKU_RYOPORT_VERSION:-}
 RYOPORT_SHA256=${RYOKU_RYOPORT_SHA256:-}
 RYOPORT_REPO=${RYOKU_RYOPORT_REPO:-Ryoku-dev/ryoport}
+RYOMANAGER_VERSION=${RYOKU_RYOMANAGER_VERSION:-}
+RYOMANAGER_SHA256=${RYOKU_RYOMANAGER_SHA256:-}
+RYOMANAGER_REPO=${RYOKU_RYOMANAGER_REPO:-Ryoku-dev/ryomanager}
 VP=$WORK/void-packages
 HOSTDIR=$WORK/hostdir
 ARCH_DIR=$OUT/$ARCH
@@ -295,10 +298,9 @@ stamp_standalone_release() {
 }
 
 ryotunes_pattern='^1\.[0-9]+\.[0-9]+$'
-ryoport_pattern='^1\.[0-9]+\.[0-9]$'
+version_pattern='^[0-9]+\.[0-9]+\.[0-9]+$'
 if ((testing)); then
 	ryotunes_pattern='^2\.[0-9]+\.[0-9]+$'
-	ryoport_pattern=$ryotunes_pattern
 	if [[ -n ${selected[ryotunes]:-} ]]; then
 		cache=$HOSTDIR/sources/ryotunes-$RYOTUNES_VERSION
 		bash "$ROOT/release/repo/ryotunes-source.sh" "$RYOTUNES_VERSION" \
@@ -309,7 +311,9 @@ fi
 stamp_standalone_release \
 	ryotunes "$RYOTUNES_REPO" "$RYOTUNES_VERSION" "$RYOTUNES_SHA256" "$ryotunes_pattern"
 stamp_standalone_release \
-	ryoport "$RYOPORT_REPO" "$RYOPORT_VERSION" "$RYOPORT_SHA256" "$ryoport_pattern"
+	ryoport "$RYOPORT_REPO" "$RYOPORT_VERSION" "$RYOPORT_SHA256" "$version_pattern"
+stamp_standalone_release \
+	ryomanager "$RYOMANAGER_REPO" "$RYOMANAGER_VERSION" "$RYOMANAGER_SHA256" "$version_pattern"
 
 {
 	printf '%s\n' 'XBPS_BUILD_ENVIRONMENT=ryoku-repository' 'XBPS_CHROOT_CMD=uchroot'

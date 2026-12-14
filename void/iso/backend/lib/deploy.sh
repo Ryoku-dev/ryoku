@@ -26,7 +26,7 @@ void_plan_desktop() {
   mapfile -t packages <<<"$resolved"
   packages+=(ryoku-keyring ryoku-desktop "ryoku-desktop-$RYOKU_COMPOSITOR")
   local source target package
-  local -a sources=(ryoport ryotunes ryomanager) file_sources=()
+  local -a sources=(ryoport ryotunes) file_sources=()
   local file_key="file-manager:$RYOKU_FILE_MANAGER"
   IFS=, read -ra file_sources <<<"${RYOKU_CHOICE_PACKAGES[$file_key]}"
   sources+=("${file_sources[@]}")

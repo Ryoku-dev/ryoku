@@ -70,24 +70,27 @@ source "$SCRIPT_DIR/release-source.sh"
 resolver=$ROOT/release/repo/resolve-ryotunes-release.sh
 ryotunes_repo=${RYOKU_RYOTUNES_REPO:-Ryoku-dev/ryotunes}
 ryoport_repo=${RYOKU_RYOPORT_REPO:-Ryoku-dev/ryoport}
+ryomanager_repo=${RYOKU_RYOMANAGER_REPO:-Ryoku-dev/ryomanager}
 ryotunes_release=$(RYOKU_CHANNEL="$channel" RYOKU_APP=ryotunes bash "$resolver")
 ryoport_release=$(RYOKU_CHANNEL="$channel" RYOKU_APP=ryoport bash "$resolver")
+ryomanager_release=$(RYOKU_CHANNEL="$channel" RYOKU_APP=ryomanager bash "$resolver")
 ryotunes_version=$(jq -er '.tag_name | ltrimstr("v")' <<<"$ryotunes_release")
 ryoport_version=$(jq -er '.tag_name | ltrimstr("v")' <<<"$ryoport_release")
+ryomanager_version=$(jq -er '.tag_name | ltrimstr("v")' <<<"$ryomanager_release")
 ryotunes_commit=
 ryotunes_sha256=
 case $channel in
 	testing|unstable-dev)
 		ryotunes_commit=$(jq -er 'select(.draft == false and (.tag_name | test("^v2[.][0-9]+[.][0-9]+$")))
 			| .ryoku_commit | strings | select(test("^[0-9a-f]{40}$"))' <<<"$ryotunes_release")
-		ryoport_pattern='^v2\.[0-9]+\.[0-9]+$'
 		;;
 	*)
 		ryotunes_sha256=$(release_source_checksum ryotunes "$ryotunes_repo" "$ryotunes_release" '^v1\.[0-9]+\.[0-9]+$')
-		ryoport_pattern='^v1\.[0-9]+\.[0-9]$'
 		;;
 esac
-ryoport_sha256=$(release_source_checksum ryoport "$ryoport_repo" "$ryoport_release" "$ryoport_pattern")
+tag_pattern='^v[0-9]+\.[0-9]+\.[0-9]+$'
+ryoport_sha256=$(release_source_checksum ryoport "$ryoport_repo" "$ryoport_release" "$tag_pattern")
+ryomanager_sha256=$(release_source_checksum ryomanager "$ryomanager_repo" "$ryomanager_release" "$tag_pattern")
 
 command -v "$ENGINE" >/dev/null 2>&1 || {
 	printf 'container-runner.sh: container engine not found: %s\n' "$ENGINE" >&2
@@ -121,7 +124,10 @@ run=("$ENGINE" run --rm --platform linux/amd64 --privileged
 	-e "RYOKU_RYOTUNES_VERSION=$ryotunes_version"
 	-e "RYOKU_RYOTUNES_SHA256=$ryotunes_sha256"
 	-e "RYOKU_RYOPORT_VERSION=$ryoport_version"
-	-e "RYOKU_RYOPORT_SHA256=$ryoport_sha256")
+	-e "RYOKU_RYOPORT_SHA256=$ryoport_sha256"
+	-e "RYOKU_RYOMANAGER_REPO=$ryomanager_repo"
+	-e "RYOKU_RYOMANAGER_VERSION=$ryomanager_version"
+	-e "RYOKU_RYOMANAGER_SHA256=$ryomanager_sha256")
 
 if [[ -n ${RYOKU_XBPS_KEY:-} ]]; then
 	[[ -f $RYOKU_XBPS_KEY ]] || { printf 'container-runner.sh: key not found: %s\n' "$RYOKU_XBPS_KEY" >&2; exit 1; }
@@ -185,6 +191,9 @@ inner='
 		RYOKU_RYOTUNES_SHA256="$RYOKU_RYOTUNES_SHA256" \
 		RYOKU_RYOPORT_VERSION="$RYOKU_RYOPORT_VERSION" \
 		RYOKU_RYOPORT_SHA256="$RYOKU_RYOPORT_SHA256" \
+		RYOKU_RYOMANAGER_REPO="$RYOKU_RYOMANAGER_REPO" \
+		RYOKU_RYOMANAGER_VERSION="$RYOKU_RYOMANAGER_VERSION" \
+		RYOKU_RYOMANAGER_SHA256="$RYOKU_RYOMANAGER_SHA256" \
 		/ryoku/void/packages/repo/build-repo.sh
 '
 run+=("$IMAGE" sh -c 'set -e

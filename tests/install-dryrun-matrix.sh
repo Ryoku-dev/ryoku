@@ -149,7 +149,7 @@ seed_intent="$(grep -F 'DRYRUN: users seed-self account=ryoku ' <<<"$out" | tail
   || fail "the delegated account seed did not request the default rice: $seed_intent"
 grep -qF 'DRYRUN: set nautilus as the default file manager (inode/directory + desktop.apps.files)' <<<"$out" \
   || fail "the empty file-manager choice did not default to nautilus"
-grep -qF 'ryotunes ryoport ryomanager nautilus nautilus-python' <<<"$out" \
+grep -qF 'ryotunes ryoport nautilus nautilus-python' <<<"$out" \
   || fail "fresh-install app and file-manager packages were not in the desktop transaction"
 base_n=$(pcount "$out")
 [[ -n $base_n ]] || fail "no pacstrap package count in the default dry run"
@@ -210,7 +210,7 @@ out="$(RYOKU_DRYRUN=1 RYOKU_REPO="$root" RYOKU_DISK=/dev/vda \
   || fail "file-manager/app-choice dry run exited nonzero: $out"
 grep -qF 'DRYRUN: set dolphin as the default file manager (inode/directory + desktop.apps.files)' <<<"$out" \
   || fail "RYOKU_FILE_MANAGER=dolphin did not reach the files role"
-grep -qF 'ryomanager dolphin' <<<"$out" \
+grep -qF 'ryoport dolphin' <<<"$out" \
   || fail "dolphin and the default apps were not in the desktop transaction"
 seed_intent="$(grep -F 'DRYRUN: users seed-self account=ryoku ' <<<"$out" | tail -n1)"
 [[ $seed_intent == *" hidden-apps=ryotunes.desktop "* ]] \
@@ -353,8 +353,8 @@ grep -qF 'CachyOS layer is not available on Void' <<<"$out" \
   || fail "Void did not ignore the CachyOS layer"
 grep -qF 'DRYRUN: set thunar as the default file manager (inode/directory + desktop.apps.files)' <<<"$out" \
   || fail "Void did not set the selected file-manager role"
-grep -qF 'ryotunes' <<<"$out" && grep -qF 'ryomanager' <<<"$out" && grep -qF 'Thunar' <<<"$out" \
-  || fail "Void desktop transaction missed ryotunes, ryomanager, or Thunar"
+grep -qF 'ryotunes' <<<"$out" && grep -qF 'Thunar' <<<"$out" \
+  || fail "Void desktop transaction missed ryotunes or Thunar"
 seed_intent="$(grep -F 'DRYRUN: users seed-self account=ryoku ' <<<"$out" | tail -n1)"
 [[ $seed_intent != *"hyakki"* ]] \
   || fail "Void delegated account seed still names Hyakki: $seed_intent"

@@ -402,7 +402,7 @@ done
 	mkdir -p "$api/commits" "$api/compare"
 	printf '{"sha":"%s"}\n' "$sha" > "$api/commits/v2.0.0"
 	printf '{"status":"identical","base_commit":{"sha":"%s"},"merge_base_commit":{"sha":"%s"}}\n' \
-		"$sha" "$sha" > "$api/compare/$sha...hyperion"
+		"$sha" "$sha" > "$api/compare/$sha...unstable-dev"
 	: > "$fixture/releases"
 	for version in 1.0.1 2.0.0; do
 		name=ryoport-$version
@@ -413,8 +413,8 @@ done
 		tar -C "$fixture" -czf "$dir/$name.tar.gz" "$name"
 		(cd "$dir" && sha256sum "$name.tar.gz" > "$name.tar.gz.sha256")
 		jq -n --arg v "$version" --arg f "$name.tar.gz" \
-			'{tag_name: ("v"+$v), draft:false, prerelease:($v|startswith("2.")), target_commitish:"hyperion",
-			  assets:[{name:$f},{name:($f+".sha256")}]}' >> "$fixture/releases"
+			'{tag_name: ("v"+$v), draft:false, prerelease:($v|startswith("2.")), target_commitish:"unstable-dev",
+			  assets:[{name:$f},{name:($f+".sha256")},{name:("ryoport-"+$v+"-1-x86_64.pkg.tar.zst")}]}' >> "$fixture/releases"
 	done
 	jq -s . "$fixture/releases" > "$api/releases"
 	RYOKU_CHANNEL=stable bash "$SPECS/fetch/ryoport.sh"

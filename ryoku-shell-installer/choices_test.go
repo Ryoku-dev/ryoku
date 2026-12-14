@@ -365,7 +365,7 @@ func TestComponentsOfferedPerEdition(t *testing.T) {
 			for _, item := range items {
 				byLabel[item.label] = item
 			}
-			for _, label := range []string{"Ryotunes", "Ryoport", "RyoManager"} {
+			for _, label := range []string{"Ryotunes", "Ryoport"} {
 				if _, ok := byLabel[label]; !ok {
 					t.Errorf("%s row is missing", label)
 				}
@@ -397,9 +397,8 @@ func TestDropsDeselectedComponentsAndLosingFileManagers(t *testing.T) {
 	p.fileManager = "dolphin"
 	p.setComponent("ryotunes", false)
 	p.setComponent("ryoport", false)
-	p.setComponent("ryomanager", false)
 	drops := packageSet(choiceDropPackages(p))
-	for _, pkg := range []string{"nautilus", "nautilus-python", "thunar", "ryotunes", "ryoport", "ryomanager"} {
+	for _, pkg := range []string{"nautilus", "nautilus-python", "thunar", "ryotunes", "ryoport"} {
 		if !drops[pkg] {
 			t.Errorf("missing drop %s", pkg)
 		}

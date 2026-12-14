@@ -6,7 +6,7 @@ import (
 	"path/filepath"
 )
 
-// The Ryotunes lane. The Hub's Installed apps page keeps one toggle per app,
+// The Ryotunes lane. The Hub's Ryoku apps page keeps one toggle per app,
 // "show in app search", and its off state is the launcher's hidden list in
 // ~/.config/ryoku/launcher.json. For Ryotunes the owner's choice carries a
 // second meaning: an app that shows is pulled by `ryoku update` with the

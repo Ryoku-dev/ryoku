@@ -465,7 +465,7 @@ func TestEditionPackagePlansIncludeSelectedFileManagerAppsAndRadio(t *testing.T)
 				t.Fatal(err)
 			}
 			set := packageSet(packages)
-			for _, pkg := range []string{"dolphin", "ryotunes", "ryoport", "ryomanager", "mpv", "mpv-mpris"} {
+			for _, pkg := range []string{"dolphin", "ryotunes", "ryoport", "mpv", "mpv-mpris"} {
 				if !set[pkg] {
 					t.Errorf("selected package %s is missing from %v", pkg, packages)
 				}

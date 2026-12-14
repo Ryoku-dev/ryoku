@@ -45,11 +45,9 @@ type ghRelease struct {
 }
 
 var (
-	tagRe         = regexp.MustCompile(`^v[0-9]+\.[0-9]+\.[0-9]+$`)
-	ryoportTagRe  = regexp.MustCompile(`^v1\.[0-9]+\.[0-9]$`)
-	hyperionTagRe = regexp.MustCompile(`^v2\.[0-9]+\.[0-9]+$`)
-	commitRe      = regexp.MustCompile(`^[0-9a-f]{40}$`)
-	pkgRelRe      = regexp.MustCompile(`^[1-9][0-9]*$`)
+	tagRe    = regexp.MustCompile(`^v[0-9]+\.[0-9]+\.[0-9]+$`)
+	commitRe = regexp.MustCompile(`^[0-9a-f]{40}$`)
+	pkgRelRe = regexp.MustCompile(`^[1-9][0-9]*$`)
 )
 
 // The prerelease line pages through the release list, newest first, a hundred
@@ -62,17 +60,12 @@ const (
 )
 
 func validTag(app App, tag string) bool {
-	switch {
-	case app.Name == Ryoni.Name:
+	if app.Name == Ryoni.Name {
 		// The previous app's vX.Y.Z tags remain downloadable.
 		version, ok := strings.CutPrefix(tag, "ryoni-")
 		return ok && tagRe.MatchString(version)
-	case app.Prerelease():
-		return hyperionTagRe.MatchString(tag)
-	case app.Name == Ryoport.Name:
-		return ryoportTagRe.MatchString(tag)
 	}
-	return strings.HasPrefix(tag, "v1.") && tagRe.MatchString(tag)
+	return tagRe.MatchString(tag)
 }
 
 func validPkgrel(app App, pkgrel string) bool {
@@ -250,10 +243,6 @@ func (c *Client) fetchLatest(ctx context.Context) (relInfo, error) {
 	if gr.Draft || gr.Prerelease {
 		return relInfo{}, fmt.Errorf("%s release %q is a draft/prerelease, not a stable build", c.app.Name, gr.TagName)
 	}
-	// A mistakenly promoted v2 build must not push stable machines off v1.
-	if (c.app.Name == Ryotunes.Name || c.app.Name == Ryoport.Name) && tagRe.MatchString(gr.TagName) && !strings.HasPrefix(gr.TagName, "v1.") {
-		return c.fetchNewestOnLine(ctx)
-	}
 	return c.releaseInfo(gr)
 }
 
@@ -269,7 +258,7 @@ func (c *Client) fetchNewestOnLine(ctx context.Context) (relInfo, error) {
 		}
 		var candidates []ghRelease
 		for _, gr := range list {
-			if gr.Draft || gr.Prerelease != c.app.Prerelease() || !validTag(c.app, gr.TagName) {
+			if gr.Draft || !gr.Prerelease || !validTag(c.app, gr.TagName) {
 				continue
 			}
 			candidates = append(candidates, gr)
@@ -280,14 +269,12 @@ func (c *Client) fetchNewestOnLine(ctx context.Context) (relInfo, error) {
 			if err != nil {
 				continue
 			}
-			if c.app.Prerelease() {
-				rel.Commit, err = c.hyperionCommit(ctx, gr)
-				if err != nil {
-					return relInfo{}, err
-				}
-				if rel.Commit == "" {
-					continue
-				}
+			rel.Commit, err = c.branchCommit(ctx, gr)
+			if err != nil {
+				return relInfo{}, err
+			}
+			if rel.Commit == "" {
+				continue
 			}
 			return rel, nil
 		}
@@ -301,8 +288,8 @@ func (c *Client) fetchNewestOnLine(ctx context.Context) (relInfo, error) {
 // GitHub accepts either a branch or a commit as a release target, but the
 // target alone says nothing about the tag. Resolve the tag in the official
 // repository and prove that its commit is an ancestor of the app branch.
-func (c *Client) hyperionCommit(ctx context.Context, gr ghRelease) (string, error) {
-	if c.Repo != c.app.Repo || gr.Target != HyperionLine && !commitRe.MatchString(gr.Target) {
+func (c *Client) branchCommit(ctx context.Context, gr ghRelease) (string, error) {
+	if c.Repo != c.app.Repo || gr.Target != UnstableLine && !commitRe.MatchString(gr.Target) {
 		return "", nil
 	}
 	var commit struct {
@@ -311,7 +298,7 @@ func (c *Client) hyperionCommit(ctx context.Context, gr ghRelease) (string, erro
 	if err := c.getJSON(ctx, "/commits/"+gr.TagName, maxListBytes, &commit); err != nil {
 		return "", err
 	}
-	if !commitRe.MatchString(commit.SHA) || gr.Target != HyperionLine && gr.Target != commit.SHA {
+	if !commitRe.MatchString(commit.SHA) || gr.Target != UnstableLine && gr.Target != commit.SHA {
 		return "", nil
 	}
 	var comparison struct {
@@ -324,7 +311,7 @@ func (c *Client) hyperionCommit(ctx context.Context, gr ghRelease) (string, erro
 		} `json:"merge_base_commit"`
 	}
 	// Page two keeps the comparison metadata without the first page's file diffs.
-	path := "/compare/" + commit.SHA + "..." + HyperionLine + "?per_page=1&page=2"
+	path := "/compare/" + commit.SHA + "..." + UnstableLine + "?per_page=1&page=2"
 	if err := c.getJSON(ctx, path, maxMetaBytes, &comparison); err != nil {
 		return "", err
 	}

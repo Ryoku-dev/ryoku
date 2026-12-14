@@ -60,8 +60,9 @@ provides=$(
 internal=$(for p in release/packages/*/PKGBUILD; do
 	bash -c 'source "$1" >/dev/null 2>&1; printf "%s\n" "${pkgname[@]}" "${provides[@]:-}"' _ "$p"
 done | sed 's/[<>=].*//')
-# Ryotunes is imported as an official binary, not built from a local PKGBUILD.
-internal+=$'\n'ryotunes
+# The independently released apps are imported as official binaries, not built
+# from a local PKGBUILD.
+internal+=$'\nryotunes\nryoport\nryomanager'
 
 missing=0
 for p in release/packages/*/PKGBUILD; do

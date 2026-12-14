@@ -1,7 +1,13 @@
 # Release / Packaging Changelog
 
 ## Unreleased
-- Testing follows the v2 prereleases of Ryotunes and Ryoport. Stable stays on v1. Both apps share a single refresh job per channel.
+- **Every app repository feeds the channels through the same two branches.**
+  Stable takes releases built from an app's `main`, testing takes prereleases
+  built from its `unstable-dev`, for RyoManager, Ryotunes, Ryoport, Ryoni and
+  Ryostore. The branch decides, not the version number
+  (`repo/resolve-ryotunes-release.sh`, `repo/import-ryotunes.sh`).
+- **RyoManager is built in.** `ryoku-desktop` depends on it on every edition,
+  and its package comes from its own releases instead of a commit pinned here.
 - **The Umbriel desktop variant is packaged, around an official compositor.**
   `ryoku-desktop-umbriel` ships the `ryoku-wm-umbriel` provider, the
   `ryoku/umbriel` config tree, the portals conf and the three

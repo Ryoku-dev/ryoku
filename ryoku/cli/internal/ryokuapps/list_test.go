@@ -47,10 +47,10 @@ func rowByID(t *testing.T, report Report, id string) Row {
 	return Row{}
 }
 
-// On pacman the GitHub-released apps take the apprelease lane and the hyperion
-// line marks Ryotunes as following prereleases; the other apps come from the
-// repository; Ryostore is built in.
-func TestListOnPacmanHyperion(t *testing.T) {
+// On pacman the GitHub-released apps take the apprelease lane and the
+// unstable line makes them follow prereleases; RyoManager and Ryostore are built
+// in.
+func TestListOnPacmanUnstable(t *testing.T) {
 	var asked []string
 	lister := Lister{
 		Packages: fakePackages{
@@ -59,7 +59,7 @@ func TestListOnPacmanHyperion(t *testing.T) {
 			sizes:     map[string]int64{"ryotunes": 40 << 20, "ryomanager": 9 << 20},
 			repo:      []host.RepoPackage{{Name: "ryomanager", Version: "0.2.0-1"}, {Name: "ryotunes", Version: "1:1.2.6-1"}},
 		},
-		Line: apprelease.HyperionLine,
+		Line: apprelease.UnstableLine,
 		Latest: func(_ context.Context, app apprelease.App) (string, error) {
 			asked = append(asked, app.Name+"@"+app.Line)
 			if app.Name == "ryotunes" {
@@ -87,11 +87,11 @@ func TestListOnPacmanHyperion(t *testing.T) {
 		t.Fatalf("ryoport = %+v", port)
 	}
 	ryoni := rowByID(t, report, "ryoni")
-	if ryoni.Installed || !ryoni.Removable || ryoni.Lane != LaneAppRelease || ryoni.Channel != "stable" || ryoni.DesktopID != "ryoku-ryoni.desktop" {
+	if ryoni.Installed || !ryoni.Removable || ryoni.Lane != LaneAppRelease || ryoni.Channel != "prerelease" || ryoni.DesktopID != "ryoku-ryoni.desktop" {
 		t.Fatalf("ryoni = %+v", ryoni)
 	}
 	manager := rowByID(t, report, "ryomanager")
-	if manager.Lane != LaneRepo || manager.Latest != "0.2.0-1" || !manager.Update || manager.SizeBytes != 9<<20 {
+	if !manager.Builtin || manager.Removable || !manager.Installed || manager.Update || manager.Version != "0.1.0-1" {
 		t.Fatalf("ryomanager = %+v", manager)
 	}
 	store := rowByID(t, report, "ryostore")
@@ -101,7 +101,7 @@ func TestListOnPacmanHyperion(t *testing.T) {
 	if !store.Builtin || store.Removable || !store.Installed || store.Update || store.SizeBytes != 0 || store.Version != "1.1.0-1" {
 		t.Fatalf("ryostore = %+v", store)
 	}
-	if strings.Join(asked, ",") != "ryotunes@hyperion,ryoport@hyperion,ryoni@" {
+	if strings.Join(asked, ",") != "ryotunes@unstable-dev,ryoport@unstable-dev,ryoni@unstable-dev" {
 		t.Fatalf("release lookups = %v", asked)
 	}
 }
@@ -113,7 +113,7 @@ func TestListOnNativeEditions(t *testing.T) {
 		lister := Lister{
 			Packages: fakePackages{manager: manager, installed: map[string]string{"ryotunes": "1.2.6-1.fc44"},
 				repoErr: errors.New("offline")},
-			Line: apprelease.HyperionLine,
+			Line: apprelease.UnstableLine,
 			Latest: func(context.Context, apprelease.App) (string, error) {
 				t.Fatalf("%s asked GitHub for a release", manager)
 				return "", nil
@@ -165,9 +165,6 @@ func TestCatalogue(t *testing.T) {
 		seen[app.ID] = true
 		if strings.ContainsRune(app.Summary, '\u2014') {
 			t.Errorf("%s summary has an em-dash", app.ID)
-		}
-		if app.Builtin && app.Package != desktopRoot {
-			t.Errorf("built-in %s does not ship in %s", app.ID, desktopRoot)
 		}
 	}
 	for _, id := range []string{"ryotunes", "ryoport", "ryoni", "ryomanager", "ryostore"} {

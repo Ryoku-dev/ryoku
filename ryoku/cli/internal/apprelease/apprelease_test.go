@@ -685,8 +685,8 @@ func TestRyoportRejectsReleaseContractDrift(t *testing.T) {
 	for _, test := range []struct {
 		tag, asset string
 	}{
-		{"v2.0.0", "ryoport-2.0.0-1-x86_64.pkg.tar.zst"},
-		{"v1.2.10", "ryoport-1.2.10-1-x86_64.pkg.tar.zst"},
+		{"v2.0", "ryoport-2.0-1-x86_64.pkg.tar.zst"},
+		{"v2.0.0-rc1", "ryoport-2.0.0-rc1-1-x86_64.pkg.tar.zst"},
 		{"v1.2.3", "ryoport-1.2.3-2-x86_64.pkg.tar.zst"},
 	} {
 		if _, _, err := resolveAsset(Ryoport, test.tag, []asset{{Name: test.asset}}); err == nil {

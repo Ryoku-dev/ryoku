@@ -215,7 +215,6 @@ func Apps() []App {
 		{"waifu2x-ncnn-vulkan", "AI upscale behind ryoshot Beautify HD and ryowalls Enhance"},
 		{"mpv", "playback for the launcher's radio"},
 		{"mpv-mpris", "media controls for the launcher's radio"},
-		{"ryomanager", "system monitor and task manager"},
 		{"pavucontrol", "the GUI mixer the bar's Open audio button launches"},
 		{"songrec", "Recognize Music in the launcher"},
 		{"openrgb", "keyboard and mouse lighting (Ryogami settings > Lighting)"},

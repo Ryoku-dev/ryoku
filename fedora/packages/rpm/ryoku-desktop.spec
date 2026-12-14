@@ -50,6 +50,7 @@ Requires:       ryoku-keyring
 Requires:       ryoku-dictation
 Requires:       sddm-theme-ryoku = %{epoch}:%{version}-%{release}
 Requires:       ryoku-desktop-compositor
+Requires:       ryomanager
 Requires:       dnf
 Requires:       gpk >= 0.7.0
 Requires:       quickshell >= 0.3.0
@@ -166,7 +167,6 @@ Suggests:       dolphin
 Suggests:       thunar
 Suggests:       ryotunes
 Suggests:       ryoport
-Suggests:       ryomanager
 Suggests:       waifu2x-ncnn-vulkan
 Suggests:       pavucontrol
 Suggests:       songrec

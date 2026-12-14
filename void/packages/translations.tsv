@@ -237,7 +237,7 @@ ryoku-keysounds-profiles	@repo	optional	Ryoku-owned package built from the check
 ryoku-oh-my-zsh	ryoku-oh-my-zsh	desktop	repo=ryoku
 ryoku-palette-bridge	@repo	desktop	Ryoku-owned package built from the checkout.
 ryoku-shell	@repo	desktop	Ryoku-owned package built from the checkout.
-ryomanager	@repo	optional	Ryoku-owned package built from the checkout.
+ryomanager	ryomanager	desktop	repo=ryoku
 ryoport	ryoport	optional	repo=ryoku
 ryotunes	ryotunes	optional	repo=ryoku
 scrcpy	scrcpy	optional	

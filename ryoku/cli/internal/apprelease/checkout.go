@@ -70,7 +70,7 @@ func checkoutReceipt(dir string) string {
 		return ""
 	}
 	version := strings.TrimSpace(string(body))
-	if !Ryoport.matchesVersion(host.Pacman, version) && !Ryoport.OnLine(HyperionLine).matchesVersion(host.Pacman, version) {
+	if !Ryoport.matchesVersion(host.Pacman, version) {
 		return ""
 	}
 	return version

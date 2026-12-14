@@ -1,42 +1,26 @@
 #!/usr/bin/env bash
 set -euo pipefail
-source "$(dirname "${BASH_SOURCE[0]}")/release-source.sh"
 
-commit=459c6714e31276f73025369e722cf4ab48eccbc3
-version=0.1.0.r27.g459c671
-expected=60b83e0663166035a5f81fa456d543ceb324d6286b9699f37d8a47fa460c39f7
+script_dir=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
+root=$(cd -- "$script_dir/../../../.." && pwd)
+source "$script_dir/release-source.sh"
+
 sources=${RYOKU_FETCH_SOURCES:?RYOKU_FETCH_SOURCES is required}
-tree=${RYOKU_FETCH_TREE:?RYOKU_FETCH_TREE is required}
-archive="ryomanager-$commit.tar.gz"
-url="https://github.com/Ryoku-dev/ryomanager/archive/$commit.tar.gz"
-
-for tool in curl gzip npm sha256sum tar; do
-  command -v "$tool" >/dev/null 2>&1 || {
-    printf 'fetch/ryomanager.sh: %s is required\n' "$tool" >&2
-    exit 1
-  }
-done
-
-work=$(mktemp -d)
-trap 'rm -rf "$work"' EXIT
+repo=${RYOKU_RYOMANAGER_REPO:-Ryoku-dev/ryomanager}
+release=$(RYOKU_APP=ryomanager bash "$root/release/repo/resolve-ryotunes-release.sh")
 mkdir -p "$sources"
-fetch_pinned_source "$url" "$work/$archive" "$expected"
+work=$(mktemp -d "$sources/.fetch.XXXXXX")
+trap 'rm -rf "$work"' EXIT
+fetch_github_release_source "$repo" ryomanager "$work" "$release" '^v[0-9]+\.[0-9]+\.[0-9]+$'
 
-tar -xzf "$work/$archive" -C "$work"
-source_dir="$work/ryomanager-$commit"
-[[ -f $source_dir/frontend/package-lock.json ]] || {
-  printf 'fetch/ryomanager.sh: source archive has no frontend lockfile\n' >&2
+tar -xzf "$RYOKU_FETCH_ARCHIVE_PATH" -C "$work"
+source_dir="$work/ryomanager-$RYOKU_FETCH_VERSION"
+# The release carries the built frontend and the Go modules, so the RPM build needs no network.
+[[ -f $source_dir/vendor/modules.txt && -f $source_dir/frontend/dist/index.html ]] || {
+  printf 'fetch/ryomanager.sh: %s does not contain the expected source tree\n' \
+    "$RYOKU_FETCH_ARCHIVE" >&2
   exit 1
 }
-(
-  cd "$source_dir/frontend"
-  npm ci
-  rm -rf dist
-  tar --sort=name --mtime=@0 --owner=0 --group=0 --numeric-owner \
-    --format=pax \
-    --pax-option=exthdr.name=%d/PaxHeaders/%f,delete=atime,delete=ctime \
-    -cf - node_modules \
-    | gzip -n > "$sources/ryomanager-$version-node_modules.tar.gz"
-)
-install -m0644 "$tree/release/packages/ryomanager/ryomanager.desktop" \
-  "$sources/ryomanager.desktop"
+mv "$RYOKU_FETCH_ARCHIVE_PATH" "$sources/"
+printf '%s\n' "$RYOKU_FETCH_VERSION" > "$work/.version"
+mv "$work/.version" "$sources/.version"

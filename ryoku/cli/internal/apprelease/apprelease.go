@@ -25,8 +25,8 @@ type App struct {
 	Line string
 }
 
-// HyperionLine is the upstream branch for both v2 app release streams.
-const HyperionLine = "hyperion"
+// UnstableLine is the branch every app builds its prereleases from.
+const UnstableLine = "unstable-dev"
 
 var (
 	Ryotunes = App{
@@ -54,17 +54,15 @@ func LineAt(home string) string {
 // OnLine returns the app as the box's release line follows it.
 func (a App) OnLine(line string) App {
 	a.Line = ""
-	if a.Name == Ryotunes.Name || a.Name == Ryoport.Name {
-		switch line {
-		case "unstable-dev", sys.ChannelTesting, sys.ChannelUnstable, HyperionLine:
-			a.Line = HyperionLine
-		}
+	switch line {
+	case UnstableLine, sys.ChannelTesting, sys.ChannelUnstable, "hyperion": // hyperion is unstable-dev's former name
+		a.Line = UnstableLine
 	}
 	return a
 }
 
 // Prerelease reports whether the app takes prereleases on its line.
-func (a App) Prerelease() bool { return a.Line == HyperionLine }
+func (a App) Prerelease() bool { return a.Line == UnstableLine }
 
 // Options steer one install or upgrade. Output receives pacman's output (the
 // terminal when nil). Resolved, when set, hears the installed and target
@@ -88,18 +86,21 @@ const (
 )
 
 func (a App) validate() error {
+	if a.Line != "" && a.Line != UnstableLine {
+		return fmt.Errorf("unsupported release line %q for %q", a.Line, a.Name)
+	}
 	switch {
 	case a.Name == "ryotunes" && a.DisplayName == "Ryotunes" &&
 		a.Repo == "ryoku-dev/ryotunes" && a.Epoch == "1" && a.Binary == "/usr/bin/ryotunes" &&
-		a.LegacyOwner == "" && (a.Line == "" || a.Line == HyperionLine):
+		a.LegacyOwner == "":
 		return nil
 	case a.Name == "ryoni" && a.DisplayName == "Ryoni" &&
 		a.Repo == "ryoku-dev/ryoni" && a.Epoch == "" && a.Binary == "/usr/bin/ryoni" &&
-		a.LegacyOwner == "" && a.Line == "":
+		a.LegacyOwner == "":
 		return nil
 	case a.Name == "ryoport" && a.DisplayName == "Ryoport" &&
 		a.Repo == "ryoku-dev/ryoport" && a.Epoch == "" && a.Binary == "/usr/bin/ryoport" &&
-		a.LegacyOwner == "ryoku-desktop" && (a.Line == "" || a.Line == HyperionLine):
+		a.LegacyOwner == "ryoku-desktop":
 		return nil
 	default:
 		return fmt.Errorf("unsupported app release configuration for %q", a.Name)

@@ -3,7 +3,7 @@ package apprelease
 import "testing"
 
 func TestRyoniDesktopSeries(t *testing.T) {
-	if err := Ryoni.OnLine(HyperionLine).validate(); err != nil {
+	if err := Ryoni.OnLine(UnstableLine).validate(); err != nil {
 		t.Fatal(err)
 	}
 	const pkg = "ryoni-0.1.0-1-x86_64.pkg.tar.zst"

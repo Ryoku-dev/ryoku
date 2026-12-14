@@ -1,7 +1,12 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-revision=c89b731a76d01a64a884c68e82881709e024d250
+# the commit of the app's branch this build ships; the store then updates itself from that branch
+revision=b8db1b54a58d0e6ef5b5f8bf16300bf627c6c7e0
+case ${RYOKU_CHANNEL:-local} in
+  stable) branch=main ;;
+  *) branch=unstable-dev ;;
+esac
 repository=https://github.com/Ryoku-dev/ryostore-app
 
 prepare() (
@@ -53,7 +58,7 @@ build() {
   mkdir -p "$stage/bin" "$stage/share/ryostore"
   for program in ryostore-app ryostore-portable ryostore-nix ryostore-content; do
     (cd "$source" && CGO_ENABLED=1 GOPROXY=off GOTOOLCHAIN=local GOFLAGS='' \
-      go build -buildmode=pie -mod=vendor -trimpath -ldflags "-s -w -X main.version=$version -X main.revision=$revision -X main.updateMode=native" -o "$stage/bin/$program" "./cmd/$program")
+      go build -buildmode=pie -mod=vendor -trimpath -ldflags "-s -w -X main.version=$version -X main.revision=$revision -X main.updateMode=native -X main.updateBranch=$branch" -o "$stage/bin/$program" "./cmd/$program")
   done
   cp -a "$source/content/." "$stage/share/ryostore/"
   python3 "$source/tools/pack-native-content.py" "$stage/share/ryostore"

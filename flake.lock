@@ -98,17 +98,17 @@
     "ryomanagerSrc": {
       "flake": false,
       "locked": {
-        "lastModified": 1796703581,
-        "narHash": "sha256-DEmmRSFL1fT9pceIvfyXG7hJrIj/79qcZc9WXQuagHk=",
+        "lastModified": 1797217971,
+        "narHash": "sha256-9g9Ai4RxJ9qUw3k7b6mbIyySveuX4XMjWcPaFzA7WJQ=",
         "owner": "Ryoku-dev",
         "repo": "ryomanager",
-        "rev": "2eb028929d4e58e45c780d1db8fcce8653deb38a",
+        "rev": "3c46ed80b413398b62920fb0815147b5daa7ffe7",
         "type": "github"
       },
       "original": {
         "owner": "Ryoku-dev",
         "repo": "ryomanager",
-        "rev": "2eb028929d4e58e45c780d1db8fcce8653deb38a",
+        "rev": "3c46ed80b413398b62920fb0815147b5daa7ffe7",
         "type": "github"
       }
     },

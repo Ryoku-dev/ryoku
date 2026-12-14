@@ -1,18 +1,21 @@
 #!/usr/bin/env bash
-# Shared by the package builders. Exit 3 means no matching release is published.
+# Shared by the package builders. Stable takes an app's newest release from its
+# main branch. Testing takes its newest prerelease built from unstable-dev.
+# Exit 3 means no matching release is published.
 set -euo pipefail
 
 app=${RYOKU_APP:-ryotunes}
 case $app in
   ryotunes) repo=${RYOKU_RYOTUNES_REPO:-Ryoku-dev/ryotunes} ;;
   ryoport) repo=${RYOKU_RYOPORT_REPO:-Ryoku-dev/ryoport} ;;
+  ryomanager) repo=${RYOKU_RYOMANAGER_REPO:-Ryoku-dev/ryomanager} ;;
   *) printf 'Unsupported standalone app %s\n' "$app" >&2; exit 1 ;;
 esac
 api=${RYOKU_GITHUB_API:-https://api.github.com}
-major=1
+branch=unstable-dev
 preview=false
 case ${RYOKU_CHANNEL:-local} in
-  testing|unstable-dev) major=2; preview=true ;;
+  testing|unstable-dev) preview=true ;;
 esac
 
 auth=()
@@ -25,15 +28,16 @@ release_api() {
 }
 
 # GitHub's latest omits prereleases. A release may name the branch or the
-# commit used for the build. Check the actual tag against the v2 branch to
-# exclude old tags and prereleases from unrelated branches.
+# commit used for the build. Check the actual tag against the branch to exclude
+# prereleases built anywhere else. A release with only source is not usable.
 for ((page = 1; page <= 10; page++)); do
   list=$(release_api "releases?per_page=100&page=$page")
-  candidates=$(jq -ec --arg major "$major" --argjson preview "$preview" '
+  candidates=$(jq -ec --argjson preview "$preview" '
     if type != "array" then error("invalid release list") else . end
     | [ .[] | select(.draft == false and .prerelease == $preview
         and (.tag_name | type == "string")
-        and (.tag_name | test("^v" + $major + "[.](0|[1-9][0-9]*)[.](0|[1-9][0-9]*)$"))) ]
+        and (.tag_name | test("^v(0|[1-9][0-9]*)[.](0|[1-9][0-9]*)[.](0|[1-9][0-9]*)$"))
+        and any(.assets[]?; .name | endswith(".pkg.tar.zst"))) ]
     | sort_by(.tag_name | ltrimstr("v") | split(".") | map(tonumber)) | reverse' <<<"$list")
   while IFS= read -r release; do
     if [[ $preview == false ]]; then
@@ -42,10 +46,10 @@ for ((page = 1; page <= 10; page++)); do
     fi
     tag=$(jq -r '.tag_name' <<<"$release")
     target=$(jq -r '.target_commitish // empty' <<<"$release")
-    [[ $target == hyperion || $target =~ ^[0-9a-f]{40}$ ]] || continue
+    [[ $target == "$branch" || $target =~ ^[0-9a-f]{40}$ ]] || continue
     sha=$(release_api "commits/$tag" | jq -er '.sha | select(test("^[0-9a-f]{40}$"))')
-    [[ $target == hyperion || $sha == "$target" ]] || continue
-    comparison=$(release_api "compare/$sha...hyperion?per_page=1")
+    [[ $target == "$branch" || $sha == "$target" ]] || continue
+    comparison=$(release_api "compare/$sha...$branch?per_page=1")
     if jq -e --arg sha "$sha" '
       (.status == "ahead" or .status == "identical")
       and .base_commit.sha == $sha and .merge_base_commit.sha == $sha' <<<"$comparison" >/dev/null; then
@@ -55,5 +59,5 @@ for ((page = 1; page <= 10; page++)); do
   done < <(jq -c '.[]' <<<"$candidates")
   (( $(jq 'length' <<<"$list") == 100 )) || break
 done
-printf 'No published %s %s.x release matches channel %s\n' "$repo" "$major" "${RYOKU_CHANNEL:-local}" >&2
+printf 'No published %s release matches channel %s\n' "$repo" "${RYOKU_CHANNEL:-local}" >&2
 exit 3

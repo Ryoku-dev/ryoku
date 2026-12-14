@@ -29,7 +29,8 @@ type App struct {
 	Package   string
 	DesktopID string
 	Homepage  string
-	// Builtin apps ship inside ryoku-desktop and are never removed on their own.
+	// Builtin apps ship with the desktop, as part of ryoku-desktop or as one of
+	// its dependencies, and are never removed on their own.
 	Builtin bool
 	// Release is the GitHub release lane the app takes on pacman boxes, nil
 	// when it only comes from Ryoku's repository.
@@ -56,13 +57,14 @@ var catalogue = [...]App{
 		Release: &apprelease.Ryoni,
 	},
 	{
-		ID: "ryomanager", Name: "Ryomanager", Package: "ryomanager",
-		Summary:   "The system monitor and process manager.",
+		ID: "ryomanager", Name: "RyoManager", Package: "ryomanager",
+		Summary:   "The system manager: performance, drives, apps, connections and startup. Part of the Ryoku desktop.",
 		DesktopID: "ryomanager.desktop", Homepage: "https://github.com/Ryoku-dev/ryomanager",
+		Builtin: true,
 	},
 	{
 		ID: "ryostore", Name: "Ryostore", Package: "ryoku-desktop",
-		Summary:   "The store for bar styles, plugins, widgets and more. Part of the Ryoku desktop.",
+		Summary:   "The store for desktop looks: subshells, bars, docks, lock screens, colour themes, widgets and more. Part of the Ryoku desktop.",
 		DesktopID: "ryostore.desktop", Homepage: "https://github.com/Ryoku-dev/ryostore",
 		Builtin: true,
 	},

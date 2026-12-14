@@ -68,7 +68,7 @@ func (f *listFixture) server() *httptest.Server {
 		case strings.Contains(r.URL.Path, "/compare/"):
 			atomic.AddInt32(&f.compareHits, 1)
 			sha, branch, ok := strings.Cut(filepath.Base(r.URL.Path), "...")
-			if !ok || branch != "hyperion" {
+			if !ok || branch != UnstableLine {
 				http.NotFound(w, r)
 				return
 			}
@@ -104,7 +104,7 @@ func (f *listFixture) server() *httptest.Server {
 			from, to = min(from, len(f.releases)), min(to, len(f.releases))
 			list := make([]map[string]any, 0, to-from)
 			for _, rel := range f.releases[from:to] {
-				version := strings.TrimPrefix(rel.tag, "v")
+				version := pkgVer(rel.tag)
 				pkg := app.Name + "-" + version + "-1-x86_64.pkg.tar.zst"
 				assets := []map[string]string{{"name": pkg}, {"name": pkg + ".sha256"}}
 				if rel.missingChecksum {
@@ -149,10 +149,10 @@ func lineClient(t *testing.T, srv *httptest.Server, app App, installed string, r
 	return c
 }
 
-func hyperionFixture() *listFixture {
+func unstableFixture() *listFixture {
 	return &listFixture{releases: []listRelease{
 		{tag: "v1.2.6"},
-		{tag: "v3.0.0", prerelease: true},
+		{tag: "v3.0.0"},
 		{tag: "v2.1.0", draft: true},
 		{tag: "v2.0.10", prerelease: true},
 		{tag: "v2.0.9", prerelease: true},
@@ -162,16 +162,15 @@ func hyperionFixture() *listFixture {
 	}}
 }
 
-// The hyperion line reads the release list, never /latest, and takes the
-// highest v2.x.y that carries a package: prereleases count, drafts, other
-// majors and the source-only 2.5 tags from before the epoch do not, and
-// versions order numerically (2.0.10 after 2.0.9).
-func TestHyperionLineTakesNewestV2IncludingPrereleases(t *testing.T) {
-	f := hyperionFixture()
+// The unstable line reads the release list, never /latest, and takes the
+// highest prerelease that carries a package. Versions order numerically
+// (2.0.10 after 2.0.9).
+func TestUnstableLineTakesNewestPrerelease(t *testing.T) {
+	f := unstableFixture()
 	srv := f.server()
 	defer srv.Close()
 	var rec recorder
-	c := lineClient(t, srv, Ryotunes.OnLine(HyperionLine), "1:1.2.6-1", &rec)
+	c := lineClient(t, srv, Ryotunes.OnLine(UnstableLine), "1:1.2.6-1", &rec)
 
 	st, err := c.Check(context.Background())
 	if err != nil {
@@ -186,14 +185,14 @@ func TestHyperionLineTakesNewestV2IncludingPrereleases(t *testing.T) {
 	}
 }
 
-// Ensure on the hyperion line installs the prerelease, hears the plan first, and
+// Ensure on the unstable line installs the prerelease, hears the plan first, and
 // keeps its cache apart from the stable line's.
-func TestHyperionLineEnsureInstallsPrerelease(t *testing.T) {
-	f := hyperionFixture()
+func TestUnstableLineEnsureInstallsPrerelease(t *testing.T) {
+	f := unstableFixture()
 	srv := f.server()
 	defer srv.Close()
 	var rec recorder
-	c := lineClient(t, srv, Ryotunes.OnLine(HyperionLine), "", &rec)
+	c := lineClient(t, srv, Ryotunes.OnLine(UnstableLine), "", &rec)
 	var heard []string
 	c.resolved = func(installed, latest string) { heard = append(heard, installed+"->"+latest) }
 
@@ -207,21 +206,21 @@ func TestHyperionLineEnsureInstallsPrerelease(t *testing.T) {
 	if len(heard) != 1 || heard[0] != "->1:2.0.10-1" {
 		t.Fatalf("resolved hook heard %v", heard)
 	}
-	if _, err := os.Stat(filepath.Join(c.cacheDir, "latest-hyperion.json")); err != nil {
-		t.Fatalf("hyperion cache: %v", err)
+	if _, err := os.Stat(filepath.Join(c.cacheDir, "latest-unstable-dev.json")); err != nil {
+		t.Fatalf("unstable cache: %v", err)
 	}
 	if _, err := os.Stat(filepath.Join(c.cacheDir, "latest.json")); !os.IsNotExist(err) {
-		t.Fatalf("the stable cache was written by the hyperion line: %v", err)
+		t.Fatalf("the stable cache was written by the unstable line: %v", err)
 	}
 }
 
-// Only forward: a box already past the newest v2 release keeps what it has.
-func TestHyperionLineNeverDowngrades(t *testing.T) {
-	f := hyperionFixture()
+// Only forward: a box already past the newest prerelease keeps what it has.
+func TestUnstableLineNeverDowngrades(t *testing.T) {
+	f := unstableFixture()
 	srv := f.server()
 	defer srv.Close()
 	var rec recorder
-	c := lineClient(t, srv, Ryotunes.OnLine(HyperionLine), "1:2.1.0-1", &rec)
+	c := lineClient(t, srv, Ryotunes.OnLine(UnstableLine), "1:2.1.0-1", &rec)
 
 	st, err := c.Upgrade(context.Background())
 	if err != nil {
@@ -232,52 +231,41 @@ func TestHyperionLineNeverDowngrades(t *testing.T) {
 	}
 }
 
-// A list with no v2 release is an error, not a silent fall back to 1.x.
-func TestHyperionLineWithoutV2Release(t *testing.T) {
+// A list with no prerelease is an error, not a silent fall back to stable.
+func TestUnstableLineWithoutPrerelease(t *testing.T) {
 	f := &listFixture{releases: []listRelease{{tag: "v1.2.6"}, {tag: "v2.0.0", draft: true}, {tag: "v2.5.1", sourceOnly: true}}}
 	srv := f.server()
 	defer srv.Close()
 	var rec recorder
-	c := lineClient(t, srv, Ryotunes.OnLine(HyperionLine), "1:1.2.6-1", &rec)
+	c := lineClient(t, srv, Ryotunes.OnLine(UnstableLine), "1:1.2.6-1", &rec)
 
 	if st, err := c.Check(context.Background()); err == nil {
-		t.Fatalf("Check without a v2 release = %+v, want an error", st)
+		t.Fatalf("Check without a prerelease = %+v, want an error", st)
 	}
 }
 
-// A poisoned hyperion cache naming a 1.x release fails the line's tag contract.
-func TestHyperionCacheRejectsOtherMajor(t *testing.T) {
-	app := Ryotunes.OnLine(HyperionLine)
-	if validRelInfo(app, relInfo{Tag: "v1.2.6", Version: "1:1.2.6-1",
-		PkgAsset: "ryotunes-1.2.6-1-x86_64.pkg.tar.zst", ShaAsset: "ryotunes-1.2.6-1-x86_64.pkg.tar.zst.sha256"}) {
-		t.Fatal("a 1.x release passed the hyperion line's contract")
-	}
-	if !validRelInfo(Ryotunes, relInfo{Tag: "v1.2.6", Version: "1:1.2.6-1",
-		PkgAsset: "ryotunes-1.2.6-1-x86_64.pkg.tar.zst", ShaAsset: "ryotunes-1.2.6-1-x86_64.pkg.tar.zst.sha256"}) {
-		t.Fatal("the stable line rejected a 1.x release")
-	}
-}
-
-// Both independently released desktop apps follow testing. Pins stay stable.
+// Every independently released app follows testing. Pins stay stable.
 func TestOnLine(t *testing.T) {
 	cases := []struct {
 		app  App
 		line string
 		want string
 	}{
-		{Ryotunes, HyperionLine, HyperionLine},
-		{Ryotunes, "unstable-dev", HyperionLine},
-		{Ryotunes, "testing", HyperionLine},
+		{Ryotunes, UnstableLine, UnstableLine},
+		{Ryotunes, "unstable-dev", UnstableLine},
+		{Ryotunes, "testing", UnstableLine},
 		{Ryotunes, "main", ""},
 		{Ryotunes, "", ""},
-		{Ryoport, HyperionLine, HyperionLine},
-		{Ryoport, "unstable-dev", HyperionLine},
-		{Ryoport, "testing", HyperionLine},
+		{Ryoport, UnstableLine, UnstableLine},
+		{Ryoport, "unstable-dev", UnstableLine},
+		{Ryoport, "testing", UnstableLine},
 		{Ryoport, "stable", ""},
 		{Ryoport, "v1.2.3", ""},
 		{Ryotunes, "testing-1234", ""},
-		{Ryoni, "unstable-dev", ""},
-		{Ryotunes.OnLine(HyperionLine), "", ""},
+		{Ryoni, "unstable-dev", UnstableLine},
+		{Ryoni, "hyperion", UnstableLine},
+		{Ryoni, "main", ""},
+		{Ryotunes.OnLine(UnstableLine), "", ""},
 	}
 	for _, c := range cases {
 		got := c.app.OnLine(c.line)
@@ -289,9 +277,9 @@ func TestOnLine(t *testing.T) {
 		}
 	}
 	bad := Ryoni
-	bad.Line = HyperionLine
+	bad.Line = "feature"
 	if bad.validate() == nil {
-		t.Fatal("Ryoni on the hyperion line passed validation")
+		t.Fatal("an unknown line passed validation")
 	}
 }
 
@@ -308,7 +296,7 @@ func TestPrivRunWritesToStreams(t *testing.T) {
 
 // A line whose releases sit past the first page is still found, and the walk
 // stops at the page that holds one.
-func TestHyperionLinePagesPastOtherReleases(t *testing.T) {
+func TestUnstableLinePagesPastOtherReleases(t *testing.T) {
 	var releases []listRelease
 	for i := 250; i > 0; i-- {
 		releases = append(releases, listRelease{tag: fmt.Sprintf("v1.%d.0", i)})
@@ -321,7 +309,7 @@ func TestHyperionLinePagesPastOtherReleases(t *testing.T) {
 	srv := f.server()
 	defer srv.Close()
 	var rec recorder
-	c := lineClient(t, srv, Ryotunes.OnLine(HyperionLine), "1:1.2.6-1", &rec)
+	c := lineClient(t, srv, Ryotunes.OnLine(UnstableLine), "1:1.2.6-1", &rec)
 
 	st, err := c.Check(context.Background())
 	if err != nil {
@@ -333,7 +321,7 @@ func TestHyperionLinePagesPastOtherReleases(t *testing.T) {
 }
 
 // With no release on the line the walk ends at the list's end or the page cap.
-func TestHyperionLinePageCap(t *testing.T) {
+func TestUnstableLinePageCap(t *testing.T) {
 	var releases []listRelease
 	for i := 0; i < (maxListPages+3)*100; i++ {
 		releases = append(releases, listRelease{tag: fmt.Sprintf("v1.%d.0", i)})
@@ -342,7 +330,7 @@ func TestHyperionLinePageCap(t *testing.T) {
 	srv := f.server()
 	defer srv.Close()
 	var rec recorder
-	c := lineClient(t, srv, Ryotunes.OnLine(HyperionLine), "1:1.2.6-1", &rec)
+	c := lineClient(t, srv, Ryotunes.OnLine(UnstableLine), "1:1.2.6-1", &rec)
 	if _, err := c.Check(context.Background()); err == nil {
 		t.Fatal("Check found a release on an empty line")
 	}
@@ -352,20 +340,24 @@ func TestHyperionLinePageCap(t *testing.T) {
 }
 
 func TestTestingReleaseRequiresOfficialAncestry(t *testing.T) {
-	for _, app := range []App{Ryotunes, Ryoport} {
+	for _, app := range []App{Ryotunes, Ryoport, Ryoni} {
+		prefix := ""
+		if app.Name == Ryoni.Name {
+			prefix = "ryoni-"
+		}
 		t.Run(app.Name, func(t *testing.T) {
 			fork := strings.Repeat("a", 40)
 			f := &listFixture{app: app, releases: []listRelease{
-				{tag: "v2.99.0", target: "hyperion"},
-				{tag: "v2.98.0", target: "fork:hyperion", prerelease: true},
-				{tag: "v2.97.0", target: "main", prerelease: true},
-				{tag: "v2.96.0", target: fork, commit: fork, prerelease: true},
-				{tag: "v2.95.0", target: strings.Repeat("d", 40), prerelease: true},
-				{tag: "v2.94.0", target: "hyperion", commit: fork, prerelease: true},
-				{tag: "v2.93.0", target: "hyperion", missingChecksum: true, prerelease: true},
-				{tag: "v2.11.0", target: "hyperion", prerelease: true},
-				{tag: "v2.12.10", target: tagCommit, prerelease: true},
-				{tag: "v2.12.9", target: tagCommit, prerelease: true},
+				{tag: prefix + "v2.99.0", target: UnstableLine},
+				{tag: prefix + "v2.98.0", target: "fork:unstable-dev", prerelease: true},
+				{tag: prefix + "v2.97.0", target: "main", prerelease: true},
+				{tag: prefix + "v2.96.0", target: fork, commit: fork, prerelease: true},
+				{tag: prefix + "v2.95.0", target: strings.Repeat("d", 40), prerelease: true},
+				{tag: prefix + "v2.94.0", target: UnstableLine, commit: fork, prerelease: true},
+				{tag: prefix + "v2.93.0", target: UnstableLine, missingChecksum: true, prerelease: true},
+				{tag: prefix + "v2.11.0", target: UnstableLine, prerelease: true},
+				{tag: prefix + "v2.12.10", target: tagCommit, prerelease: true},
+				{tag: prefix + "v2.12.9", target: tagCommit, prerelease: true},
 			}}
 			srv := f.server()
 			defer srv.Close()
@@ -382,7 +374,7 @@ func TestTestingReleaseRequiresOfficialAncestry(t *testing.T) {
 func TestTestingRejectsUnverifiedLineage(t *testing.T) {
 	for _, status := range []string{"behind", "diverged", "unknown"} {
 		t.Run(status, func(t *testing.T) {
-			f := &listFixture{app: Ryoport, comparison: status, releases: []listRelease{{tag: "v2.0.0", prerelease: true, target: "hyperion"}}}
+			f := &listFixture{app: Ryoport, comparison: status, releases: []listRelease{{tag: "v2.0.0", prerelease: true, target: UnstableLine}}}
 			srv := f.server()
 			defer srv.Close()
 			var rec recorder
@@ -394,19 +386,15 @@ func TestTestingRejectsUnverifiedLineage(t *testing.T) {
 	}
 }
 
-func TestStableRemainsOnV1WhenLatestChangesMajor(t *testing.T) {
-	for _, app := range []App{Ryotunes, Ryoport} {
-		t.Run(app.Name, func(t *testing.T) {
-			f := &listFixture{app: app, latest: &ghRelease{TagName: "v2.9.9"}, releases: []listRelease{
-				{tag: "v2.9.9"}, {tag: "v1.9.9", prerelease: true}, {tag: "v1.9.8", draft: true}, {tag: "v1.2.3"},
-			}}
-			srv := f.server()
-			defer srv.Close()
-			c := lineClient(t, srv, app, "1.0.0-1", &recorder{})
-			r, err := c.latestRelease(context.Background(), true)
-			if err != nil || r.Version != packageVersion(app, "1.2.3", "1") || f.compareHits != 0 {
-				t.Fatalf("release %+v err %v", r, err)
-			}
-		})
+// Stable follows an app's main branch across a major version.
+func TestStableTakesLatestAcrossMajors(t *testing.T) {
+	f := &listFixture{latest: &ghRelease{TagName: "v2.9.9", Assets: []asset{
+		{Name: "ryotunes-2.9.9-1-x86_64.pkg.tar.zst"}, {Name: "ryotunes-2.9.9-1-x86_64.pkg.tar.zst.sha256"}}}}
+	srv := f.server()
+	defer srv.Close()
+	c := lineClient(t, srv, Ryotunes, "1:1.0.0-1", &recorder{})
+	r, err := c.latestRelease(context.Background(), true)
+	if err != nil || r.Version != "1:2.9.9-1" || f.listHits != 0 {
+		t.Fatalf("release %+v err %v", r, err)
 	}
 }

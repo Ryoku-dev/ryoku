@@ -14,14 +14,10 @@ command -v tar >/dev/null 2>&1 || {
 
 repo=${RYOKU_RYOPORT_REPO:-Ryoku-dev/ryoport}
 release=$(RYOKU_APP=ryoport bash "$root/release/repo/resolve-ryotunes-release.sh")
-case ${RYOKU_CHANNEL:-local} in
-  testing|unstable-dev) pattern='^v2\.[0-9]+\.[0-9]+$' ;;
-  *) pattern='^v1\.[0-9]+\.[0-9]$' ;;
-esac
 mkdir -p "$sources"
 work=$(mktemp -d "$sources/.fetch.XXXXXX")
 trap 'rm -rf "$work"' EXIT
-fetch_github_release_source "$repo" ryoport "$work" "$release" "$pattern"
+fetch_github_release_source "$repo" ryoport "$work" "$release" '^v[0-9]+\.[0-9]+\.[0-9]+$'
 
 tar -xzf "$RYOKU_FETCH_ARCHIVE_PATH" -C "$work"
 source_dir="$work/ryoport-$RYOKU_FETCH_VERSION"

@@ -164,7 +164,7 @@ func TestFileManagerListOrderAndRecommendation(t *testing.T) {
 
 func TestAppsUseSharedComponentCatalogue(t *testing.T) {
 	rows := appRowsForVariant("plain")
-	if len(rows) < 3 || rows[0].ID != "ryotunes" || rows[1].ID != "ryoport" || rows[2].ID != "ryomanager" {
+	if len(rows) < 2 || rows[0].ID != "ryotunes" || rows[1].ID != "ryoport" {
 		t.Fatalf("Ryoku apps are not first: %+v", rows)
 	}
 	for _, row := range rows {

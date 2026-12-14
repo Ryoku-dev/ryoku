@@ -2,15 +2,16 @@
 # Import one independently released Ryoku app package, verify its release
 # checksum and pacman identity, and preserve the official package bytes.
 #
-# RYOKU_APP selects ryotunes (default) or ryoport. Ryotunes carries epoch 1;
-# Ryoport has no epoch. Asset filenames are epochless for both.
+# RYOKU_APP selects ryotunes (default), ryoport or ryomanager. Only Ryotunes
+# carries an epoch (1). Asset filenames are epochless for all of them.
 #
 # usage:
 #   RYOKU_APP=ryoport import-ryotunes.sh <OUT_DIR>
 #
 # env:
-#   RYOKU_APP                 ryotunes (default) or ryoport
-#   RYOKU_CHANNEL             testing or unstable-dev for v2, stable for v1
+#   RYOKU_APP                 ryotunes (default), ryoport or ryomanager
+#   RYOKU_CHANNEL             testing or unstable-dev for unstable-dev builds,
+#                             anything else for releases from main
 #   RYOKU_REPO_KEY            optional signing key
 #   RYOKU_RYOTUNES_REPO       Ryotunes source repo (default: ryoku-dev/ryotunes)
 #   RYOKU_GITHUB_API          GitHub API base
@@ -25,6 +26,7 @@ APP=${RYOKU_APP:-ryotunes}
 case "$APP" in
   ryotunes) REPO=${RYOKU_RYOTUNES_REPO:-ryoku-dev/ryotunes}; WANT_EPOCH=1 ;;
   ryoport) REPO=${RYOKU_RYOPORT_REPO:-ryoku-dev/ryoport}; WANT_EPOCH= ;;
+  ryomanager) REPO=${RYOKU_RYOMANAGER_REPO:-ryoku-dev/ryomanager}; WANT_EPOCH= ;;
   *) printf 'import-app: error: unsupported app %s\n' "$APP" >&2; exit 1 ;;
 esac
 API=${RYOKU_GITHUB_API:-https://api.github.com}
@@ -37,7 +39,7 @@ die() { printf 'import-app: error: %s\n' "$*" >&2; exit 1; }
 
 RESOLVE_ONLY=${RYOKU_IMPORT_RESOLVE_ONLY:-}
 OUT_DIR=${1:-}
-[[ -n $OUT_DIR || -n $RESOLVE_ONLY ]] || die "usage: RYOKU_APP=<ryotunes|ryoport> import-ryotunes.sh <OUT_DIR>"
+[[ -n $OUT_DIR || -n $RESOLVE_ONLY ]] || die "usage: RYOKU_APP=<ryotunes|ryoport|ryomanager> import-ryotunes.sh <OUT_DIR>"
 
 for tool in curl jq bsdtar sha256sum; do
   command -v "$tool" >/dev/null 2>&1 || die "$tool not found (need curl, jq, bsdtar, sha256sum)"
@@ -58,7 +60,7 @@ pkgver=${tag#v}
 #    or none, is treated as untrustworthy rather than "pick one".
 pv_re=${pkgver//./\\.}
 pkgrel_re='[1-9][0-9]*'
-[[ $APP == ryoport ]] && pkgrel_re=1
+[[ $APP == ryotunes ]] || pkgrel_re=1
 mapfile -t matches < <(jq -r '.assets[].name' <<<"$release_json" \
   | grep -E "^${APP}-${pv_re}-${pkgrel_re}-${WANT_ARCH}\.pkg\.tar\.zst$" || true)
 (( ${#matches[@]} == 1 )) \
