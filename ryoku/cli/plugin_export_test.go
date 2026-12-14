@@ -120,41 +120,6 @@ func TestRegistryEntryIsCommunityAndTagged(t *testing.T) {
 	}
 }
 
-func TestUpsertRegistryEntryReplacesAndAppends(t *testing.T) {
-	path := filepath.Join(t.TempDir(), "registry.json")
-	seed := "{\n  \"schema\": 1,\n  \"plugins\": [\n    {\n      \"id\": \"market\",\n      \"version\": \"1.0.0\"\n    }\n  ],\n  \"archived\": []\n}\n"
-	if err := os.WriteFile(path, []byte(seed), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	if err := upsertRegistryEntry(path, registryEntry{ID: "vpn", Version: "1.0.0", Tags: []string{}, Screenshots: []string{}, Hosts: []string{"topbarGlyph"}}); err != nil {
-		t.Fatal(err)
-	}
-	if err := upsertRegistryEntry(path, registryEntry{ID: "vpn", Version: "1.1.0", Author: "me <me@x.y>", Tags: []string{}, Screenshots: []string{}, Hosts: []string{"topbarGlyph"}}); err != nil {
-		t.Fatal(err)
-	}
-	b, _ := os.ReadFile(path)
-	if !strings.Contains(string(b), "\"me <me@x.y>\"") {
-		t.Fatalf("author was HTML-escaped:\n%s", b)
-	}
-	var reg struct {
-		Schema   int              `json:"schema"`
-		Plugins  []map[string]any `json:"plugins"`
-		Archived []any            `json:"archived"`
-	}
-	if err := json.Unmarshal(b, &reg); err != nil {
-		t.Fatalf("%v\n%s", err, b)
-	}
-	if reg.Schema != 1 || reg.Archived == nil || len(reg.Plugins) != 2 {
-		t.Fatalf("registry = %s", b)
-	}
-	if reg.Plugins[0]["id"] != "market" || reg.Plugins[1]["id"] != "vpn" || reg.Plugins[1]["version"] != "1.1.0" {
-		t.Fatalf("plugins = %v", reg.Plugins)
-	}
-	if !strings.HasPrefix(string(b), "{\n  \"schema\": 1,\n  \"plugins\": [\n    {\n") {
-		t.Fatalf("formatting drifted:\n%s", b)
-	}
-}
-
 func TestExportWritesAFullFolder(t *testing.T) {
 	src := writeShareablePlugin(t)
 	t.Setenv("RYOSTORE_PLUGINS_DIR", filepath.Dir(src))

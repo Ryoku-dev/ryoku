@@ -99,8 +99,8 @@ to check, one to install, and one to publish:
    up on the `plugins.json` change, no restart.
 5. **Verify.** Confirm it on the bar and under **QS Bar Settings > Community**
    (a bar plugin shows while the QS Bar bar style is active).
-6. **Share.** `ryoku plugin share <id>` opens the Ryostore pull request. Run it
-   only when the user asks to publish.
+6. **Share.** Push the folder to a public git repository, and others install it
+   with `ryoku plugin add <git-url>`. Do this only when the user asks to publish.
 
 ---
 
@@ -605,33 +605,26 @@ unsandboxed with your permissions. R1..R11 are what keep it honest.
 
 ## Share it
 
-A widget written on one desktop (by hand, or by asking an agent) reaches every
-other one through Ryostore. Two commands do the packaging, so the catalogue's
-per-file hashes are never typed by hand:
+Push the plugin's folder to a public git repository. Anyone can then run
+`ryoku plugin add <git-url>`, which checks it the same way as a local folder.
+
+To list it in a store of your own, export it first, so you never type the
+per-file hashes by hand:
 
 ```bash
 ryoku plugin export vpn      # ~/Documents/ryoku-plugins/vpn/: the files,
                              # product-manifest.json, registry-entry.json, a git repo
-ryoku plugin share vpn       # exports if needed, then opens the Ryostore pull
-                             # request (gh logged in) or the submission form
 ```
 
 `export` copies the installed plugin out, writes `product-manifest.json` (the
 sha256/size/mode of every file, docs and preview media marked `install: false`,
 executables `0755`) and `registry-entry.json` (a complete `plugins/registry.json`
 row: `official: false`, `hosts` from the manifest, the `bar-widget` or
-`desktop-widget` tag added), and puts the folder under git. `share` lays that
-into a fork of `ryoku-dev/ryostore` as `plugins/<id>/`, upserts the registry
-entry, pushes `plugin/<id>` and opens the pull request with the catalogue's
-checklist; without `gh` it opens the submission form prefilled and tells you to
-push the folder somewhere public first. A real `assets/preview-widget.png` is
-required either way. Both actions are also buttons on the plugin's row under QS
-Bar Settings > Community.
+`desktop-widget` tag added), and puts the folder under git.
 
-Ryostore lists community plugins under a warning: the review is for listing, not
-a security audit, and a plugin runs unsandboxed in the user's shell. The store's
-Plugins tab parts BAR widgets (manifest `hosts` includes `topbarGlyph`) from
-DESKTOP ones; tag yours `bar-widget` or `desktop-widget` to match.
+Ryoku's own Store takes widgets, bars, docks, launchers and whole subshells
+instead, made with `ryostore new` and sent with `ryostore submit`. See
+[store.md](store.md#making-something-for-the-store).
 
 ---
 

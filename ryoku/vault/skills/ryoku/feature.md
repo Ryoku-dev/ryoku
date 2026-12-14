@@ -82,7 +82,7 @@ Structural answers come from the index or map first; grep is for exact strings.
   choices, not for new code; new code is a plugin).
 - It never installs from a random git URL without reading the manifest first
   (`ryoku plugin add` validates, but you still read what you are adding).
-- It never runs `ryoku plugin share` unless the user asks to publish.
+- It never publishes a plugin unless the user asks for it.
 - It never claims a feature is impossible before running steps 1 and 2.
 
 ## When the ask is bigger than a widget

@@ -15,7 +15,7 @@ import (
 
 // plugin.go is the `ryoku plugin` CLI: install a shell plugin from a git repo
 // or a local folder, remove it, list what is installed, or validate a local
-// plugin tree (export and share live in plugin_share.go). Install stages a copy,
+// plugin tree (export lives in plugin_export.go). Install stages a copy,
 // validates the manifest against the shared rules (relative entry points, a
 // known host set, no symlinks, an id that is neither a reserved built-in widget
 // nor already installed), then installs it through ryostore's transaction into
@@ -66,16 +66,14 @@ func cmdPlugin(args []string) error {
 		return cmdPluginValidate(args[1:])
 	case "export":
 		return cmdPluginExport(args[1:])
-	case "share":
-		return cmdPluginShare(args[1:])
 	case "-h", "--help", "help":
 		return pluginUsage()
 	}
-	return fmt.Errorf(i18n.T("unknown plugin command %q (use: new, add, remove, list, validate, export, share)"), args[0])
+	return fmt.Errorf(i18n.T("unknown plugin command %q (use: new, add, remove, list, validate, export)"), args[0])
 }
 
 func pluginUsage() error {
-	fmt.Print(i18n.T("Usage: ryoku plugin <command>\n\n  new <id> [--bar|--desktop|--popout|--sidebar] [--name N] [--author \"N <m>\"] [--to <dir>]\n                                     scaffold a new plugin folder and git-init it\n                                     (--bar is the default host; adds a panel)\n  add <git-url|dir> [--bar] [--yes] [--allow-findings]\n                                     fetch, validate, audit, and install a plugin;\n                                     --bar puts it on the QS Bar;\n                                     --allow-findings installs despite blocking audit findings\n  remove <id>                        uninstall a plugin and drop its placement\n  list [--json]                      installed plugins (--json adds capabilities)\n  validate <dir> [--allow <rule,..>] validate manifest and run the R1-R11 audit\n  export <id> [--to <path>]          write a deterministic .tar.gz\n  share <id>                         export and open the Ryostore PR flow\n"))
+	fmt.Print(i18n.T("Usage: ryoku plugin <command>\n\n  new <id> [--bar|--desktop|--popout|--sidebar] [--name N] [--author \"N <m>\"] [--to <dir>]\n                                     scaffold a new plugin folder and git-init it\n                                     (--bar is the default host; adds a panel)\n  add <git-url|dir> [--bar] [--yes] [--allow-findings]\n                                     fetch, validate, audit, and install a plugin;\n                                     --bar puts it on the QS Bar;\n                                     --allow-findings installs despite blocking audit findings\n  remove <id>                        uninstall a plugin and drop its placement\n  list [--json]                      installed plugins (--json adds capabilities)\n  validate <dir> [--allow <rule,..>] validate manifest and run the R1-R11 audit\n  export <id> [--to <path>]          write a deterministic .tar.gz\n"))
 	return nil
 }
 

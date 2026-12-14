@@ -61,8 +61,8 @@ appears without a shell restart. Bar plugins (`topbarGlyph`) draw on QS Bar (and
 with QS Bar active confirm the glyph on the bar, open its panel, and inspect it
 under QS Bar Settings > Community. Test every host listed in the
 manifest and every density it declares. Capture
-`assets/preview-widget.png` from the real surface. Run `ryoku plugin share` only
-when the user explicitly asks to publish.
+`assets/preview-widget.png` from the real surface. Push the plugin to a
+public repository only when the user explicitly asks to publish.
 
 For an edit loop against local plugin folders, point `RYOSTORE_PLUGINS_DIR` at
 the folder containing them. For work on Ryoku's own QML, run

@@ -8,7 +8,6 @@ import (
 	"fmt"
 	"io"
 	"io/fs"
-	"net/url"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -20,15 +19,10 @@ import (
 	i18n "ryoku-i18n"
 )
 
-// plugin_share.go is the way a widget leaves a desktop: `ryoku plugin export`
-// turns an installed plugin into a Ryostore-shaped folder (the files, the
-// per-file product-manifest.json the store verifies against, and a complete
-// registry entry), and `ryoku plugin share` opens the pull request that lists
-// it in the catalogue, or the submission form when gh is not around. Neither
-// executes anything from the plugin.
-
-const ryostoreRepo = "ryoku-dev/ryostore"
-const ryostoreFormURL = "https://github.com/ryoku-dev/ryostore/issues/new"
+// plugin_export.go is the way a plugin leaves a desktop: `ryoku plugin export`
+// turns an installed plugin into a Store-shaped folder (the files, the per-file
+// product-manifest.json a store verifies against, and a complete registry entry).
+// It never executes anything from the plugin.
 
 // exportRoot is where exports land: the user's Documents dir when the desktop
 // names one, else the home dir, under ryoku-plugins/.
@@ -81,7 +75,7 @@ func cmdPluginExport(args []string) error {
 	fmt.Printf("%s %s -> %s\n", sys.Green(i18n.T("exported")), id, dest)
 	fmt.Println(i18n.T("  product-manifest.json  the per-file hashes Ryostore verifies against"))
 	fmt.Println(i18n.T("  registry-entry.json    the catalogue entry, ready for plugins/registry.json"))
-	fmt.Println(i18n.T("Next: `ryoku plugin share ") + id + i18n.T("` opens the Ryostore pull request for you."))
+	fmt.Println(i18n.T("Push the folder to a public git repository, and others can install it with `ryoku plugin add <git-url>`."))
 	return nil
 }
 
@@ -492,266 +486,4 @@ func gitIn(dir string, args ...string) error {
 func gitOut(dir string, args ...string) (string, error) {
 	out, err := exec.Command("git", append([]string{"-C", dir}, args...)...).CombinedOutput()
 	return strings.TrimSpace(string(out)), err
-}
-
-// ── share ────────────────────────────────────────────────────────────────────
-
-func cmdPluginShare(args []string) error {
-	id, from := "", ""
-	for i := 0; i < len(args); i++ {
-		switch {
-		case args[i] == "--from":
-			i++
-			if i >= len(args) {
-				return fmt.Errorf(i18n.T("--from needs a directory"))
-			}
-			from = args[i]
-		case strings.HasPrefix(args[i], "-"):
-			return fmt.Errorf(i18n.T("unknown flag %q"), args[i])
-		default:
-			if id != "" {
-				return fmt.Errorf(i18n.T("give one plugin id"))
-			}
-			id = args[i]
-		}
-	}
-	if id == "" {
-		return fmt.Errorf(i18n.T("usage: ryoku plugin share <id> [--from <exported-dir>]"))
-	}
-	dir := from
-	if dir == "" {
-		d, err := exportPlugin(id, "")
-		if err != nil {
-			return err
-		}
-		dir = d
-		fmt.Printf("%s %s -> %s\n", sys.Green(i18n.T("exported")), id, dir)
-	}
-	var entry registryEntry
-	eb, err := os.ReadFile(filepath.Join(dir, "registry-entry.json"))
-	if err != nil {
-		return fmt.Errorf(i18n.T("%s is not an export (run `ryoku plugin export %s` first)"), dir, id)
-	}
-	if err := json.Unmarshal(eb, &entry); err != nil {
-		return fmt.Errorf("registry-entry.json: %w", err)
-	}
-	if entry.Preview == "" {
-		fmt.Println(sys.Amber(i18n.T("Warning: no preview image under assets/; Ryostore needs a real screenshot (assets/preview-widget.png).")))
-	}
-	if sys.Has("gh") && ghLoggedIn() {
-		return shareByPullRequest(dir, entry)
-	}
-	return shareByForm(dir, entry)
-}
-
-func ghLoggedIn() bool {
-	return exec.Command("gh", "auth", "status").Run() == nil
-}
-
-func ghLogin() string {
-	out, err := exec.Command("gh", "api", "user", "-q", ".login").Output()
-	if err != nil {
-		return ""
-	}
-	return strings.TrimSpace(string(out))
-}
-
-// shareByPullRequest forks the catalogue (a no-op for its owner), lays the
-// export into plugins/<id>, upserts the registry entry, pushes a branch and
-// opens the pull request with the catalogue's own checklist.
-func shareByPullRequest(dir string, entry registryEntry) error {
-	login := ghLogin()
-	if login == "" {
-		return shareByForm(dir, entry)
-	}
-	owner := strings.SplitN(ryostoreRepo, "/", 2)[0]
-	head := ryostoreRepo
-	if login != owner {
-		fmt.Println(i18n.T("forking ") + ryostoreRepo + " ...")
-		if err := sys.Run("gh", "repo", "fork", ryostoreRepo, "--clone=false"); err != nil {
-			return fmt.Errorf(i18n.T("fork: %w"), err)
-		}
-		head = login + "/ryostore"
-	}
-	work, err := os.MkdirTemp("", "ryoku-share-")
-	if err != nil {
-		return err
-	}
-	defer os.RemoveAll(work)
-	fmt.Println(i18n.T("cloning ") + head + " ...")
-	if err := sys.Run("gh", "repo", "clone", head, work, "--", "--depth", "1", "--quiet"); err != nil {
-		return fmt.Errorf(i18n.T("clone: %w"), err)
-	}
-	if head != ryostoreRepo {
-		_ = gitIn(work, "remote", "add", "upstream", "https://github.com/"+ryostoreRepo+".git")
-		_ = gitIn(work, "fetch", "-q", "--depth", "1", "upstream", "main")
-		_ = gitIn(work, "reset", "-q", "--hard", "upstream/main")
-	}
-	branch := "plugin/" + entry.ID
-	if err := gitIn(work, "checkout", "-q", "-B", branch); err != nil {
-		return err
-	}
-	target := filepath.Join(work, "plugins", entry.ID)
-	_ = os.RemoveAll(target)
-	if err := os.MkdirAll(target, 0o755); err != nil {
-		return err
-	}
-	if err := copyPluginTree(dir, target); err != nil {
-		return err
-	}
-	if err := sys.CopyFile(filepath.Join(dir, "product-manifest.json"), filepath.Join(target, "product-manifest.json")); err != nil {
-		return err
-	}
-	regPath := filepath.Join(work, "plugins", "registry.json")
-	if err := upsertRegistryEntry(regPath, entry); err != nil {
-		return err
-	}
-	if out, err := gitOut(work, "status", "--porcelain"); err != nil || out == "" {
-		return fmt.Errorf(i18n.T("nothing to submit: the catalogue already carries %s %s"), entry.ID, entry.Version)
-	}
-	_ = gitIn(work, "add", "-A")
-	subject := fmt.Sprintf("plugins: add %s %s", entry.Name, entry.Version)
-	if err := gitCommitAs(work, entry.Author, subject); err != nil {
-		return fmt.Errorf(i18n.T("commit: %w"), err)
-	}
-	if err := gitIn(work, "push", "-q", "-f", "-u", "origin", branch); err != nil {
-		return fmt.Errorf(i18n.T("push: %w"), err)
-	}
-	kind := "desktop plugin"
-	for _, h := range entry.Hosts {
-		if h == "topbarGlyph" {
-			kind = "bar widget"
-		}
-	}
-	body := fmt.Sprintf(`## What is this?
-
-%s, a %s: %s
-
-## Checklist
-
-- [x] One folder under its catalogue with a manifest and a real preview image (not a placeholder).
-- [x] One entry added to that catalogue's `+"`registry.json`"+` (`+"`lastUpdated`"+` in `+"`YYYY-MM-DD`"+`; `+"`official: false`"+` for community items).
-- [x] Tested live in Ryoku, it renders and behaves correctly (installed with `+"`ryoku plugin add`"+`).
-- [ ] `+"`tests/validate-catalogue.sh`"+` passes from the repo root.
-- [x] I own or have permission to submit this content, and it is licensed for redistribution.
-- [x] It does not overwrite user configuration or run privileged commands without clear consent.
-
-Opened with `+"`ryoku plugin share`"+`; the product manifest and the registry entry were generated from the installed plugin.
-`, entry.Name, kind, entry.Summary)
-	prArgs := []string{"pr", "create", "-R", ryostoreRepo, "--title", subject, "--body", body, "--head", branch}
-	if head != ryostoreRepo {
-		prArgs[len(prArgs)-1] = login + ":" + branch
-	}
-	cmd := exec.Command("gh", prArgs...)
-	cmd.Dir = work
-	out, err := cmd.CombinedOutput()
-	text := strings.TrimSpace(string(out))
-	if err != nil {
-		if strings.Contains(text, "already exists") {
-			fmt.Println(sys.Green(i18n.T("updated")) + i18n.T(" the open pull request for ") + entry.ID)
-			return nil
-		}
-		return fmt.Errorf(i18n.T("gh pr create: %s"), text)
-	}
-	fmt.Println(sys.Green(i18n.T("submitted")) + " " + text)
-	return nil
-}
-
-// upsertRegistryEntry replaces the entry with the same id in plugins/registry.json
-// or appends it, keeping the file's two-space formatting.
-func upsertRegistryEntry(path string, entry registryEntry) error {
-	b, err := os.ReadFile(path)
-	if err != nil {
-		return err
-	}
-	var reg struct {
-		Plugins []json.RawMessage `json:"plugins"`
-	}
-	var whole map[string]json.RawMessage
-	if err := json.Unmarshal(b, &whole); err != nil {
-		return fmt.Errorf("registry.json: %w", err)
-	}
-	if err := json.Unmarshal(b, &reg); err != nil {
-		return fmt.Errorf("registry.json: %w", err)
-	}
-	nb, err := marshalCompact(entry)
-	if err != nil {
-		return err
-	}
-	replaced := false
-	for i, raw := range reg.Plugins {
-		var probe struct {
-			ID string `json:"id"`
-		}
-		if json.Unmarshal(raw, &probe) == nil && probe.ID == entry.ID {
-			reg.Plugins[i] = nb
-			replaced = true
-		}
-	}
-	if !replaced {
-		reg.Plugins = append(reg.Plugins, nb)
-	}
-	pb, err := marshalCompact(reg.Plugins)
-	if err != nil {
-		return err
-	}
-	whole["plugins"] = pb
-	// keep every other key (archived, ...) and the key order schema, plugins, rest
-	var out bytes.Buffer
-	out.WriteString("{\n")
-	keys := []string{"schema", "plugins"}
-	for k := range whole {
-		if k != "schema" && k != "plugins" {
-			keys = append(keys, k)
-		}
-	}
-	for i, k := range keys {
-		v, ok := whole[k]
-		if !ok {
-			continue
-		}
-		var pretty bytes.Buffer
-		if err := json.Indent(&pretty, v, "  ", "  "); err != nil {
-			return err
-		}
-		fmt.Fprintf(&out, "  %q: %s", k, pretty.String())
-		if i < len(keys)-1 {
-			out.WriteString(",")
-		}
-		out.WriteString("\n")
-	}
-	out.WriteString("}\n")
-	return os.WriteFile(path, out.Bytes(), 0o644)
-}
-
-// shareByForm opens the catalogue's submission form prefilled from the export,
-// for a desktop without gh; the export dir is what a maintainer asks for.
-func shareByForm(dir string, entry registryEntry) error {
-	kind := "Plugin (desktop widget)"
-	for _, h := range entry.Hosts {
-		if h == "topbarGlyph" {
-			kind = "Plugin (bar widget)"
-		}
-	}
-	source := dir
-	if remote, err := gitOut(dir, "remote", "get-url", "origin"); err == nil && remote != "" {
-		source = remote
-	}
-	q := url.Values{}
-	q.Set("template", "submit-item.yml")
-	q.Set("title", "[plugin] "+entry.Name)
-	q.Set("name", entry.Name)
-	q.Set("kind", kind)
-	q.Set("author", entry.Author)
-	q.Set("summary", entry.Summary)
-	q.Set("description", entry.Description)
-	q.Set("source", source)
-	u := ryostoreFormURL + "?" + q.Encode()
-	fmt.Println(i18n.T("gh is not set up, so the submission goes through the form."))
-	fmt.Println(i18n.T("Push ") + dir + i18n.T(" to a public git repo first, then paste its URL in the form:"))
-	fmt.Println("  " + u)
-	if sys.Has("xdg-open") {
-		_ = exec.Command("xdg-open", u).Start()
-	}
-	return nil
 }

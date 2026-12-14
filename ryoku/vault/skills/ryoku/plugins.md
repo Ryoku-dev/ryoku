@@ -72,7 +72,6 @@ grows from a screen edge, or floats centred).
 ryoku plugin new <id> [--bar|--desktop|--popout] [--name N] [--author "N <m>"] [--to <dir>]
 ryoku plugin validate <dir> [--json] [--allow <rule>,...]
 ryoku plugin add <dir> --bar --yes
-ryoku plugin share <id>
 ```
 
 1. **Scaffold.** `ryoku plugin new <id>` writes R1's folder from a working
@@ -92,8 +91,8 @@ ryoku plugin share <id>
    unless you pass `--allow-findings`.
 5. **Verify.** With QS Bar active, confirm it on the bar and under QS Bar
    Settings > Community.
-6. **Share.** `ryoku plugin share <id>` opens the Ryostore pull request. Run it
-   only when the user asks to publish (see below).
+6. **Share.** Push the folder to a public git repository, and others install it
+   with `ryoku plugin add <git-url>`. Only when the user asks to publish (see below).
 
 Other commands: `ryoku plugin list [--json]` (installed plugins and their host /
 enabled state; `--json` rows carry `capabilities`), `ryoku plugin remove <id>`
@@ -169,8 +168,8 @@ so a bar widget picks from the five above. Read a value guarded, e.g.
 
 ## Never share unless asked
 
-`ryoku plugin share <id>` opens a public pull request against Ryostore. Do not
-run it unless the user explicitly asks to publish. Scaffolding, editing,
+Pushing a plugin to a public repository publishes it. Do not do that unless the
+user explicitly asks. Scaffolding, editing,
 validating, and `ryoku plugin add`ing a widget onto the user's own bar is the
 whole job; sharing is a separate, opt-in step.
 
@@ -188,7 +187,7 @@ ryoku plugin add ~/Documents/ryoku-plugins/vpn --bar --yes
 ```
 
 Then tell the user it is on the bar (while QS Bar is active) and under QS Bar Settings > Community, and
-stop. Do not run `ryoku plugin share vpn` unless they ask to publish. The VPN
+stop. Do not push it anywhere public unless they ask to publish. The VPN
 plugin already in Ryostore is the reference safe bar plugin: a glyph that only
 reads state, a panel that acts on an explicit click, `pkexec` declared in
 `capabilities.privileged`, and `login.tailscale.com` declared in
@@ -199,6 +198,6 @@ reads state, a panel that acts on an explicit click, `pkexec` declared in
 Ryostore is the curated distribution front for plugins, subshells, bar styles,
 and rices; community plugins (not `"official": true`) list under a warning that
 Ryoku does not review or maintain them. Git and a local folder remain the open door for
-anything not in the store. `ryoku plugin share <id>` is how a widget made here
-gets listed there. See `docs/plugins.md` in the Ryoku source for the full
+anything not in the store. `ryostore new` and `ryostore submit` are how a widget,
+bar, dock, launcher or subshell gets listed there. See `docs/plugins.md` in the Ryoku source for the full
 authoring contract.

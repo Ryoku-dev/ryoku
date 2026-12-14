@@ -67,8 +67,8 @@ privileged/network capability.
 4. `ryoku plugin add <dir> --yes`, then enable and place it under
    **Ryoku Settings > Apps > Add-ons**. For a bar plugin, `--bar` enables it on the
    current bar immediately.
-5. `ryoku plugin share <id>` ONLY when the user asks to publish. Never share a
-   plugin unless asked.
+5. Push the folder to a public git repository ONLY when the user asks to
+   publish. Others then run `ryoku plugin add <git-url>`.
 
 ## What the host sets
 

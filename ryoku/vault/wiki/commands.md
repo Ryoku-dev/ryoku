@@ -99,7 +99,7 @@ Source: `ryoku/cli/internal/keyboard/cmd.go`, `ryoku/cli/internal/keyring/keyrin
 | `ryoku plugin list [--json]` | List installed plugins. |
 | `ryoku plugin validate <dir> [--allow <rule,..>]` | Validate a plugin manifest and audit it. |
 | `ryoku plugin new <id>`, `ryoku plugin add <git-url\|dir>`, `ryoku plugin remove <id>` | **Mutates:** scaffold, install or uninstall plugins. Adding a URL accesses the network; `--allow-findings` bypasses blocking audit findings. |
-| `ryoku plugin export <id> [--to <path>]`, `ryoku plugin share <id>` | **Mutates / external:** write an archive or begin the Ryostore contribution flow. |
+| `ryoku plugin export <id> [--to <path>]` | **Mutates:** write a copy ready for a store, under git. |
 
 ## Shell surfaces and controls
 

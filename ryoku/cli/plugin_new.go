@@ -331,5 +331,5 @@ func printNextSteps(id, dir string, bar bool) {
 	} else {
 		fmt.Printf(i18n.T("  4. install: ryoku plugin add %s --yes\n"), dir)
 	}
-	fmt.Printf(i18n.T("  5. publish: ryoku plugin share %s   (only when you want to share it)\n"), id)
+	fmt.Println(i18n.T("  5. share it: push the folder to a public git repository; others run ryoku plugin add <git-url>"))
 }

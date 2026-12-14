@@ -86,8 +86,8 @@ Test each manifest host and density you claim. Capture the real surface as
 For a local source edit loop, point `RYOSTORE_PLUGINS_DIR` at a directory that
 contains plugin folders. Ryoku discovers those folders live. Run
 `ryoku plugin validate <dir>` after each structural change. Publishing is a
-separate choice: do not run `ryoku plugin share <id>` unless you intend to open
-a public Ryostore contribution.
+separate choice: push the folder to a public git repository, and others install
+it with `ryoku plugin add <git-url>`.
 
 Next: [Go tools](go-tools.md) explains the daemons behind QML. Return to the
 [wiki index](README.md) for compositor guides.
