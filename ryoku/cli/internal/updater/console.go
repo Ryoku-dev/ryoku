@@ -83,6 +83,7 @@ type console struct {
 	footer  func() string
 	steps   []conStep
 	cur     int
+	issues  int // checks doctor left open
 	notes   []conNote
 	hidden  int
 	seen    map[string]bool
@@ -1043,7 +1044,11 @@ func (c *console) finish() {
 		what = c.footer()
 	}
 	if c.mode == conPlain {
-		fmt.Fprintf(c.w, "Update complete in %s. %s\nLog: %s\n", total, what, updateLogPath())
+		fmt.Fprintf(c.w, "Update complete in %s. %s\n", total, what)
+		if c.issues > 0 {
+			fmt.Fprintln(c.w, c.issuesLine())
+		}
+		fmt.Fprintf(c.w, "Log: %s\n", updateLogPath())
 		return
 	}
 	in := c.inner()
@@ -1054,8 +1059,27 @@ func (c *console) finish() {
 	if what != "" {
 		fmt.Fprintln(c.w, "     "+c.brand(clip(what, in-5)))
 	}
+	if c.issues > 0 {
+		fmt.Fprintln(c.w, "  "+c.amber("!")+"  "+clip(c.issuesLine(), in-5))
+	}
 	fmt.Fprintln(c.w, "     "+c.dim(i18n.T("log")+"  "+tildePath(updateLogPath())))
 	fmt.Fprintln(c.w)
+}
+
+func (c *console) setIssues(n int) {
+	if c == nil {
+		return
+	}
+	c.mu.Lock()
+	c.issues = n
+	c.mu.Unlock()
+}
+
+func (c *console) issuesLine() string {
+	if c.issues == 1 {
+		return i18n.T("1 check still needs you: ryoku doctor --ask")
+	}
+	return i18n.Tf("%d checks still need you: ryoku doctor --ask", c.issues)
 }
 
 // fail settles the failed step and prints what broke, the last lines the work

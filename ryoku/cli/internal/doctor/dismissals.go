@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"sort"
 	"strings"
+	"time"
 
 	"ryoku-cli/internal/sys"
 
@@ -64,10 +65,20 @@ func (saved dismissals) matches(name string, result recResult) bool {
 	return (result.status == recWarn || result.status == recWouldFix) && saved[name] == dismissalFor(result)
 }
 
-func runWithDismissals(r reconciler, checkOnly bool, saved dismissals) recResult {
+// key is how this check was dismissed: by id, or by the translated label that
+// older releases saved.
+func (saved dismissals) key(r reconciler) string {
 	if _, exists := saved[r.name]; exists {
+		return r.name
+	}
+	return r.id()
+}
+
+func runWithDismissals(r reconciler, checkOnly bool, saved dismissals) recResult {
+	key := saved.key(r)
+	if _, exists := saved[key]; exists {
 		result := r.run(true)
-		if saved.matches(r.name, result) {
+		if saved.matches(key, result) {
 			result.status = recDismissed
 			return result
 		}
@@ -83,6 +94,13 @@ func manageDismissals(action, name string, checks []reconciler, wantJSON bool) e
 	if err != nil {
 		return fmt.Errorf("read doctor dismissals: %w", err)
 	}
+	var check *reconciler
+	for i := range checks {
+		if checks[i].id() == name || checks[i].name == name {
+			check = &checks[i]
+			break
+		}
+	}
 	switch action {
 	case "list":
 		names := make([]string, 0, len(saved))
@@ -91,8 +109,16 @@ func manageDismissals(action, name string, checks []reconciler, wantJSON bool) e
 		}
 		sort.Strings(names)
 		findings := make([]finding, 0, len(names))
-		for _, name := range names {
-			findings = append(findings, finding{name: name, res: recResult{status: recDismissed, detail: saved[name].Detail}})
+		labels := map[string]reconciler{}
+		for _, r := range checks {
+			labels[saved.key(r)] = r
+		}
+		for _, key := range names {
+			f := finding{id: key, name: key, res: recResult{status: recDismissed, detail: saved[key].Detail}}
+			if r, ok := labels[key]; ok {
+				f.id, f.name = r.id(), r.name
+			}
+			findings = append(findings, f)
 		}
 		if wantJSON {
 			return emitFindingsJSON(findings)
@@ -104,30 +130,29 @@ func manageDismissals(action, name string, checks []reconciler, wantJSON bool) e
 		printFindings(findings, true)
 		return nil
 	case "restore":
+		if _, exists := saved[name]; !exists && check != nil {
+			name = saved.key(*check)
+		}
 		if _, exists := saved[name]; !exists {
 			return fmt.Errorf(i18n.T("no dismissal saved for %q"), name)
 		}
 		delete(saved, name)
 	case "dismiss":
-		found := false
-		for _, r := range checks {
-			if r.name != name {
-				continue
-			}
-			result := r.run(true)
-			if result.status != recWarn && result.status != recWouldFix {
-				return fmt.Errorf(i18n.T("%q is %s; only warn and todo findings can be dismissed"), name, result.status.label())
-			}
-			saved[name] = dismissalFor(result)
-			found = true
-			break
-		}
-		if !found {
+		if check == nil {
 			return fmt.Errorf(i18n.T("unknown check %q; use ryoku doctor --check to list check names"), name)
 		}
+		result := check.run(true)
+		if result.status != recWarn && result.status != recWouldFix {
+			return fmt.Errorf(i18n.T("%q is %s; only warn and todo findings can be dismissed"), name, result.status.label())
+		}
+		delete(saved, check.name)
+		saved[check.id()] = dismissalFor(result)
 	}
 	if err := saveDismissals(saved); err != nil {
 		return fmt.Errorf("save doctor dismissals: %w", err)
+	}
+	if check != nil {
+		saveFindings([]finding{{id: check.id(), name: check.name, res: runWithDismissals(*check, true, saved)}}, time.Now(), true)
 	}
 	fmt.Printf("%s: %s\n", action, name)
 	return nil

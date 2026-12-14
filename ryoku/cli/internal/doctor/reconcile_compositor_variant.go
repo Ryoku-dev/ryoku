@@ -69,7 +69,7 @@ func reconcileCompositorVariants(checkOnly bool) recResult {
 		if len(unavailable) > 0 {
 			detail += i18n.Tf("; unavailable in this distribution's Ryoku repository: %s", compositorVariantGapNames(unavailable))
 		}
-		return warnRes("%s", detail).withFix(i18n.T("run `ryoku doctor` to install the missing desktop variant"))
+		return wouldRes("%s", detail).withFix(i18n.T("run `ryoku doctor` to install the missing desktop variant"))
 	}
 
 	if len(installable) > 0 {

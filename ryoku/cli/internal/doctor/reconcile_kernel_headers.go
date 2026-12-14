@@ -53,6 +53,33 @@ func installedKernelHeaderPackages() ([]string, error) {
 	return headers, nil
 }
 
+// kernelsWithOtherHeaders names the installed kernels whose headers package is
+// there but for another version. A headers package puts its tree in
+// modules/<version>/build, so a kernel without one cannot build a module: DKMS
+// drivers such as NVIDIA's are then missing from its boot image.
+func kernelsWithOtherHeaders() []string {
+	entries, err := kernelHeadersReadDir(kernelHeadersModulesDir)
+	if err != nil {
+		return nil
+	}
+	var kernels []string
+	for _, entry := range entries {
+		dir := filepath.Join(kernelHeadersModulesDir, entry.Name())
+		data, err := kernelHeadersReadFile(filepath.Join(dir, "pkgbase"))
+		if err != nil {
+			continue
+		}
+		kernel := strings.TrimSpace(string(data))
+		if !kernelHeadersPackageInstalled(kernel) || !kernelHeadersPackageInstalled(kernel+"-headers") {
+			continue
+		}
+		if _, err := os.Stat(filepath.Join(dir, "build")); os.IsNotExist(err) {
+			kernels = append(kernels, kernel+" ("+entry.Name()+")")
+		}
+	}
+	return kernels
+}
+
 func reconcileKernelHeaders(checkOnly bool) recResult {
 	if result, ok := pacmanHost(i18n.T("kernel header packages")); !ok {
 		return result
@@ -80,6 +107,10 @@ func reconcileKernelHeaders(checkOnly bool) recResult {
 		if len(unavailable) > 0 {
 			return noteRes(i18n.T("matching kernel headers are not available in enabled repositories, so skipped: %s"),
 				strings.Join(unavailable, ", "))
+		}
+		if other := kernelsWithOtherHeaders(); len(other) > 0 {
+			return warnRes(i18n.T("the installed headers are for another version than this kernel, so drivers cannot be built for it: %s"), strings.Join(other, ", ")).
+				withFix(i18n.T("run `ryoku update --system`, which brings a kernel and its headers to the same version"))
 		}
 		return okRes(i18n.T("every installed kernel has matching headers"))
 	}

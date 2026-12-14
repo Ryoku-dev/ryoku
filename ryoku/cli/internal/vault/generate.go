@@ -381,7 +381,7 @@ func logsBody() string {
 	body.WriteString("\n## Shell UI\n\n- Running instances: `qs list --all`\n- Current logs: `qs log -p ~/.config/quickshell/shell -t 200`\n")
 	state := filepath.Join(sys.Xdg("XDG_STATE_HOME", ".local/state"), "ryoku")
 	body.WriteString("\n## Update and health\n\n")
-	fmt.Fprintf(&body, "- Update: `%s`\n- Doctor: `%s`\n- Health: `ryoku doctor --check`\n", filepath.Join(state, "update-log.txt"), filepath.Join(state, "doctor-report.txt"))
+	fmt.Fprintf(&body, "- Update: `%s`\n- Doctor: `%s`\n- Health: `ryoku doctor --check`\n", filepath.Join(state, "update-log.txt"), filepath.Join(state, "doctor.json"))
 	body.WriteString("- Crashes: `coredumpctl list` and `coredumpctl info <binary>`\n")
 	return body.String()
 }

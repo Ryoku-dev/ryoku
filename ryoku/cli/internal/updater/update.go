@@ -11,6 +11,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"ryoku-cli/internal/findings"
 	"ryoku-cli/internal/host"
 	"ryoku-cli/internal/sys"
 	"ryoku-cli/internal/vault"
@@ -1692,7 +1693,23 @@ func askInstall(title, detail string, pkgs []string) bool {
 // of a copy baked into update. best-effort: a finding never fails update.
 func runFreshDoctor(checkout bool) {
 	progress.detailf(i18n.T("Running ryoku doctor"))
+	began := nowMs()
 	_ = sys.Run(doctorBin(checkout), "doctor")
+	progress.setIssues(openIssues(began))
+}
+
+// openIssues is what doctor left open in the run that began then. An older
+// saved run says nothing about this update.
+func openIssues(began int64) []runIssue {
+	run, err := findings.Load()
+	if err != nil || run.At < began {
+		return nil
+	}
+	var issues []runIssue
+	for _, f := range run.Open() {
+		issues = append(issues, runIssue{ID: f.ID, Name: f.Name, Detail: f.Detail})
+	}
+	return issues
 }
 
 // doctorBin is the CLI that was just updated. A packaged box's is /usr/bin:

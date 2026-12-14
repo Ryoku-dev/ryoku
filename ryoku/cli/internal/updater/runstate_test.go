@@ -4,6 +4,8 @@ import (
 	"encoding/json"
 	"errors"
 	"os"
+	"ryoku-cli/internal/findings"
+	"strings"
 	"testing"
 )
 
@@ -212,5 +214,37 @@ func TestStage2KeepsFreshStartWhenLegacyRunHasNone(t *testing.T) {
 	}
 	if st.Started == 0 {
 		t.Fatal("resumed legacy run retained the missing start time and would measure console duration from 1970")
+	}
+}
+
+// What the update's own doctor run left open reaches the window and the closing
+// card; a result saved by an earlier run does not.
+func TestUpdatePublishesWhatDoctorLeftOpen(t *testing.T) {
+	t.Setenv("XDG_RUNTIME_DIR", t.TempDir())
+	t.Setenv("XDG_STATE_HOME", t.TempDir())
+	t.Setenv("HOME", t.TempDir())
+	run := findings.Run{At: nowMs(), Findings: []findings.Finding{
+		{ID: "boot-images", Name: "boot images", Status: "todo", Detail: "one image is stale"},
+		{ID: "audio", Name: "audio", Status: "ok"},
+	}}
+	if err := findings.Save(run); err != nil {
+		t.Fatal(err)
+	}
+	if got := openIssues(run.At + 1); got != nil {
+		t.Fatalf("an older run was used: %v", got)
+	}
+	p := &publisher{}
+	p.begin(pkgSteps)
+	t.Cleanup(p.idle)
+	p.setIssues(openIssues(run.At))
+	p.at("packages")
+	if st := readRunState(t); len(st.Issues) != 1 || st.Issues[0].ID != "boot-images" {
+		t.Fatalf("published issues %v", st.Issues)
+	}
+	var out strings.Builder
+	c := &console{w: &out, mode: conPlain, issues: 1}
+	c.finish()
+	if !strings.Contains(out.String(), "1 check still needs you: ryoku doctor --ask") {
+		t.Fatalf("closing lines: %s", out.String())
 	}
 }

@@ -18,8 +18,11 @@ What to look at, and why:
   the time it broke are the story.
 - **Coredumps.** `coredumpctl list` shows crashes; `coredumpctl info <binary>`
   heads the newest. A crash is not a config problem.
-- **The doctor report** (`~/.local/state/ryoku/doctor-report.txt`) and the update
-  log. The doctor already checks the session, the shell, and the wallpaper.
+- **The system check** (`~/.local/state/ryoku/doctor.json`, the last `ryoku doctor`
+  run) and the update log. It already covers the session, the shell, packages,
+  drivers and boot. `ryoku doctor --check` looks again without changing anything.
+  A finding marked `todo` has a tested repair: `ryoku doctor --only <id>`. Use that
+  instead of repairing it by hand, then check that one again.
 - **The native package log.** An upgrade right before a breakage is the classic
   cause. `logs.md` names the package history source for this edition.
 

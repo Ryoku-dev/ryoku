@@ -78,8 +78,8 @@ func TestReconcileCompositorVariantInstallsOfferedMissingVariant(t *testing.T) {
 	fixture := stubCompositorVariant(t, true, false, true)
 
 	check := reconcileCompositorVariants(true)
-	if check.status != recWarn || !strings.Contains(check.detail, "bare") {
-		t.Fatalf("check = %s %q, want warning that the session will be bare", check.status.label(), check.detail)
+	if check.status != recWouldFix || !strings.Contains(check.detail, "bare") {
+		t.Fatalf("check = %s %q, want a repair naming the bare session", check.status.label(), check.detail)
 	}
 	if len(fixture.installs) != 0 {
 		t.Fatal("check-only installed a desktop variant")

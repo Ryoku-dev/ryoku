@@ -63,7 +63,7 @@ func lockHeld() bool {
 // without doing so itself (a crash, a kill), so the Hub never sits on a run
 // that is gone.
 func guiHost(args []string) error {
-	master, slave, err := openPTY()
+	master, slave, err := OpenPTY()
 	if err != nil {
 		writeState(runState{Phase: "error", PID: os.Getpid(), UI: "hub", Beat: nowMs(),
 			Error: fmt.Sprintf(i18n.T("could not open a terminal for the update: %v"), err)})
@@ -96,9 +96,9 @@ func guiHost(args []string) error {
 	return nil
 }
 
-// openPTY opens a pseudo terminal pair, 120x40 so the run's output wraps
+// OpenPTY opens a pseudo terminal pair, 120x40 so the run's output wraps
 // sensibly.
-func openPTY() (*os.File, *os.File, error) {
+func OpenPTY() (*os.File, *os.File, error) {
 	master, err := os.OpenFile("/dev/ptmx", os.O_RDWR|syscall.O_NOCTTY, 0)
 	if err != nil {
 		return nil, nil, err

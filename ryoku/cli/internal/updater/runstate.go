@@ -85,6 +85,15 @@ type runState struct {
 	SnapshotReason     string      `json:"snapshotReason,omitempty"`
 	LogPath            string      `json:"logPath,omitempty"`
 	Prompt             *promptSpec `json:"prompt,omitempty"`
+	Issues             []runIssue  `json:"issues,omitempty"` // what doctor could not settle
+}
+
+// runIssue is a check still open after the update's own doctor run. It never
+// fails the update; it keeps "up to date" from reading as "all is well".
+type runIssue struct {
+	ID     string `json:"id"`
+	Name   string `json:"name"`
+	Detail string `json:"detail"`
 }
 
 // progress is the singleton run-state publisher for the update in this process.
@@ -119,6 +128,7 @@ type publisher struct {
 	watch              *watchState
 	lastWrite          time.Time
 	stopBeat           chan struct{}
+	issues             []runIssue
 }
 
 func runtimeDir() string {
@@ -265,6 +275,7 @@ func (p *publisher) begin(steps []runStep) (resumed bool) {
 	p.phase = "running"
 	p.prompt = nil
 	p.errMsg = ""
+	p.issues = nil
 	p.write()
 	if p.stopBeat == nil {
 		p.stopBeat = make(chan struct{})
@@ -485,6 +496,13 @@ func (p *publisher) fraction() float64 {
 	return done / float64(len(p.steps))
 }
 
+func (p *publisher) setIssues(issues []runIssue) {
+	p.mu.Lock()
+	p.issues = issues
+	p.mu.Unlock()
+	con.setIssues(len(issues))
+}
+
 func (p *publisher) setSnapshot(id string) {
 	p.mu.Lock()
 	p.snapshot = id
@@ -505,7 +523,7 @@ func (p *publisher) write() {
 		Log: p.log, Snapshot: p.snapshot, Error: p.errMsg,
 		SnapshotsSupported: p.snapshotsSupported, SnapshotReason: p.snapshotReason,
 		Activity: p.activity, ActivityAt: p.activityAt, Prompt: p.prompt,
-		LogPath: updateLogPath(), Progress: p.fraction(),
+		LogPath: updateLogPath(), Progress: p.fraction(), Issues: p.issues,
 	}
 	if p.phase == "running" {
 		st.Watch = p.watch

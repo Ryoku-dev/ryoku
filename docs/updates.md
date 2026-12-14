@@ -440,8 +440,14 @@ migration ledger: each is idempotent and safe on every update, and is retired
 once every supported install has run it. `reconcileShellConfig` migrates a stale
 `shell.json` (drops retired keys, revives the bar, clamps geometry).
 
-Use `ryoku doctor --dismiss "snapper configuration"` to acknowledge a current
-warning or todo, and `--restore "snapper configuration"` to undo it.
+The update keeps what its doctor run left open as `issues` in the run state, so
+the terminal's last lines and Settings > Updates say how many checks still need
+you and offer Ryoni's Doctor. A failed update offers it too, with the step that
+stopped and the end of the log.
+
+Use `ryoku doctor --dismiss snapper` to acknowledge a current
+warning or todo, and `--restore snapper` to undo it. The check's name works
+as well as its id.
 `--dismissed` lists saved acknowledgements; `--check`, `--verbose` and `--json`
 keep matching findings visible as `dismissed`, without counting or repairing them.
 Errors cannot be dismissed. Choices live in

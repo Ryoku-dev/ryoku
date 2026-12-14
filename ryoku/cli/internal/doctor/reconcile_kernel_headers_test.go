@@ -134,3 +134,15 @@ func TestReconcileKernelHeadersNotesUnavailableMatch(t *testing.T) {
 		t.Fatalf("result = %+v", got)
 	}
 }
+
+func TestReconcileKernelHeadersSeesAnotherVersion(t *testing.T) {
+	installed := map[string]bool{"linux": true, "linux-headers": true, "linux-zen": true, "linux-zen-headers": true}
+	withKernelHeaderTestState(t, map[string]string{"7.3.6-arch1-1": "linux", "7.3.6-zen1-1": "linux-zen"}, installed, nil)
+	if err := os.Mkdir(filepath.Join(kernelHeadersModulesDir, "7.3.6-arch1-1", "build"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	got := reconcileKernelHeaders(true)
+	if got.status != recWarn || !strings.Contains(got.detail, "linux-zen (7.3.6-zen1-1)") || strings.Contains(got.detail, "arch1") {
+		t.Fatalf("result = %+v", got)
+	}
+}

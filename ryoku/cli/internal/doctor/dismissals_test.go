@@ -6,6 +6,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"ryoku-cli/internal/findings"
 )
 
 func captureDoctor(t *testing.T, args ...string) (string, error) {
@@ -61,7 +63,7 @@ func TestDoctorDismissalLifecycle(t *testing.T) {
 	}
 	status := func() string {
 		t.Helper()
-		var fs []findingJSON
+		var fs []findings.Finding
 		if err := json.Unmarshal([]byte(run("--json")), &fs); err != nil {
 			t.Fatal(err)
 		}

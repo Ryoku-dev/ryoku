@@ -38,12 +38,8 @@ func reconcileNvidiaRestart(_ bool) recResult {
 // A machine with no loaded NVIDIA module has no NVIDIA restart finding at all,
 // rather than an irrelevant healthy row in doctor's JSON report.
 func nvidiaRestartCheck() (reconciler, bool) {
-	status := nvidiaRestartStatus()
-	if !status.Present {
+	if !nvidiaRestartStatus().Present {
 		return reconciler{}, false
 	}
-	return reconciler{
-		name: i18n.T("NVIDIA driver restart"),
-		run:  func(bool) recResult { return planNvidiaRestart(status) },
-	}, true
+	return reconciler{i18n.T("NVIDIA driver restart"), reconcileNvidiaRestart}, true
 }

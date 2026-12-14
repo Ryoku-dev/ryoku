@@ -12,6 +12,8 @@ import (
 	"path/filepath"
 	"reflect"
 	"regexp"
+	"runtime"
+	"ryoku-cli/internal/findings"
 	"ryoku-cli/internal/host"
 	"ryoku-cli/internal/sys"
 	"ryoku-cli/internal/updater"
@@ -228,6 +230,23 @@ type reconciler struct {
 	run  func(checkOnly bool) recResult
 }
 
+// id names a check in every language and release: reconcileLimineKernelImages
+// is "limine-kernel-images". A check without its own function falls back to its
+// label, which only tests do.
+func (r reconciler) id() string {
+	name := runtime.FuncForPC(reflect.ValueOf(r.run).Pointer()).Name()
+	name = name[strings.LastIndexByte(name, '.')+1:]
+	if bare, ok := strings.CutPrefix(name, "reconcile"); ok {
+		name = wordStart.ReplaceAllString(bare, "$1$3-$2$4")
+	} else {
+		name = strings.ReplaceAll(r.name, " ", "-")
+	}
+	return strings.ToLower(name)
+}
+
+// The two places a word starts in a Go name: "kernelImages" and "DNSDirect".
+var wordStart = regexp.MustCompile(`([a-z0-9])([A-Z])|([A-Z])([A-Z][a-z])`)
+
 func reconcilers() []reconciler {
 	fedora := dnfHost()
 	checks := []reconciler{
@@ -426,23 +445,59 @@ func reconcilers() []reconciler {
 }
 
 type finding struct {
+	id   string
 	name string
 	res  recResult
 }
 
+func (f finding) saved() findings.Finding {
+	return findings.Finding{ID: f.id, Name: f.name, Status: f.res.status.label(), Detail: f.res.detail, Remedy: f.res.remedy}
+}
+
 func runReconcilers(checkOnly bool) []finding {
+	return runChecks(doctorReconcilers(), checkOnly, false, nil)
+}
+
+// runChecks runs each check in order. named is set when the person asked for
+// these checks by id: a dismissal does not stop a repair they pressed.
+// before and the finding are reported as they happen, for --events.
+func runChecks(checks []reconciler, checkOnly, named bool, watch *eventWriter) []finding {
 	fetchFedoraReleaseStatus := doctorFedoraReleaseStatus
 	doctorFedoraReleaseStatus = sync.OnceValues(fetchFedoraReleaseStatus)
 	defer func() { doctorFedoraReleaseStatus = fetchFedoraReleaseStatus }()
 	saved, err := loadDismissals()
 	var out []finding
 	if err != nil {
-		out = append(out, finding{name: i18n.T("doctor dismissals"), res: failRes("read dismissals: %v", err)})
+		out = append(out, finding{id: "doctor-dismissals", name: i18n.T("doctor dismissals"), res: failRes("read dismissals: %v", err)})
 	}
-	for _, r := range doctorReconcilers() {
-		out = append(out, finding{name: r.name, res: runWithDismissals(r, checkOnly, saved)})
+	if named && !checkOnly {
+		saved = nil
+	}
+	watch.start(len(checks))
+	for i, r := range checks {
+		watch.checking(r, i)
+		f := finding{id: r.id(), name: r.name, res: proveRepair(r, runWithDismissals(r, checkOnly, saved))}
+		watch.finding(f)
+		out = append(out, f)
 	}
 	return out
+}
+
+// proveRepair asks the check again after it says it repaired something. A
+// command that exits 0 is not a repair: a boot image rebuild that leaves the
+// image stale used to report "fixed" on every update.
+func proveRepair(r reconciler, res recResult) recResult {
+	if res.status != recFixed {
+		return res
+	}
+	after := r.run(true)
+	switch after.status {
+	case recWouldFix, recWarn, recFailed:
+		after.detail = i18n.Tf("the repair ran, but the problem is still there: %s", after.detail)
+		after.status = recWarn
+		return after
+	}
+	return res
 }
 
 // printFindings: one line per finding (+ its remedy). without verbose, only
@@ -518,14 +573,51 @@ func detailStyle(s recStatus, text string) string {
 
 func doctorUsage() {
 	fmt.Print(i18n.Tf("Usage: ryoku doctor [--check] [--verbose] [--report [file]] [--explain]\n\n  (no args)        check, and apply the safe automatic fixes\n  --check, -n      report what is wrong without changing anything\n  --verbose, -v    also list the checks that passed and advisory notes\n  --report [file]  write a shareable diagnostic report for the maintainers\n                   (default: %s)\n  --explain        ask your cloud model (Groq/OpenRouter) to reason over the report\n  --json           emit findings as JSON (read-only; powers the Hub System Check)\n", reportPath("")))
+	fmt.Print(i18n.T("\n  --only <check>   run one check, by its id or name (repeat for more)\n  --ask            open what is wrong with Doctor in Ryoni\n  --events         stream the run as JSON lines, asking for the password on stdin\n"))
 	fmt.Print(i18n.T("\n  --dismiss <name>  dismiss a current warn or todo by its full check name\n  --restore <name>  restore a dismissed check\n  --dismissed       list saved dismissals (also accepts --json)\n  Dismissals expire when the status, detail or remedy changes beyond whitespace.\n"))
 }
 
-// Run: check, apply the safe fixes; on anything it can't fix, write a
-// maintainer report so the user always has something to share.
+// selectChecks picks the checks named by id or by label, in doctor's own order.
+func selectChecks(checks []reconciler, only []string) ([]reconciler, error) {
+	if len(only) == 0 {
+		return checks, nil
+	}
+	var picked []reconciler
+	for _, r := range checks {
+		if slices.Contains(only, r.id()) || slices.Contains(only, r.name) {
+			picked = append(picked, r)
+		}
+	}
+	for _, name := range only {
+		if !slices.ContainsFunc(picked, func(r reconciler) bool { return r.id() == name || r.name == name }) {
+			return nil, fmt.Errorf(i18n.T("unknown check %q; use ryoku doctor --check to list check names"), name)
+		}
+	}
+	return picked, nil
+}
+
+// saveFindings keeps the run for the Hub, the update and Ryoni. Not being able
+// to write it must not stop a repair, and root must not leave a file the
+// desktop account cannot replace.
+func saveFindings(fs []finding, began time.Time, partial bool) {
+	if doctorEffectiveUID() == 0 {
+		return
+	}
+	if partial {
+		_ = findings.Merge(savedFindings(fs))
+		return
+	}
+	now := time.Now()
+	_ = findings.Save(findings.Run{At: now.UnixMilli(), Took: now.Sub(began).Milliseconds(), Findings: savedFindings(fs)})
+}
+
+// Run: check and apply the safe fixes. The slow maintainer report is written
+// only when asked for; it used to add twenty seconds to every run and every
+// update that ended on one warning.
 func Run(args []string) error {
 	checkOnly, wantReport, wantExplain, wantJSON, verboseFlag := false, false, false, false, false
 	reportTo := ""
+	var only []string
 	dismissAction, dismissName := "", ""
 	for i := 0; i < len(args); i++ {
 		switch a := args[i]; a {
@@ -543,6 +635,18 @@ func Run(args []string) error {
 			verboseFlag = true
 		case "--json":
 			wantJSON = true
+		case "--only":
+			if i+1 >= len(args) || strings.HasPrefix(args[i+1], "-") || strings.TrimSpace(args[i+1]) == "" {
+				return fmt.Errorf(i18n.T("%s requires a check name"), a)
+			}
+			i++
+			only = append(only, args[i])
+		case "--events", "--events-host":
+			return streamEvents(a == "--events-host", append(slices.Clone(args[:i]), args[i+1:]...))
+		case "--pending":
+			return printPending()
+		case "--ask":
+			return askRyoni(args[i+1:])
 		case "--dismiss", "--restore", "--dismissed":
 			if dismissAction != "" {
 				return fmt.Errorf(i18n.T("choose only one dismissal action"))
@@ -565,17 +669,13 @@ func Run(args []string) error {
 		}
 	}
 	if dismissAction != "" {
-		if checkOnly || wantReport || wantExplain || verboseFlag || wantJSON && dismissAction != "list" {
+		if checkOnly || wantReport || wantExplain || verboseFlag || len(only) > 0 || wantJSON && dismissAction != "list" {
 			return fmt.Errorf(i18n.T("dismissal actions cannot be combined with diagnostic flags"))
 		}
 		if err := configureDoctorUser(dismissAction == "list"); err != nil {
 			return err
 		}
-		var checks []reconciler
-		if dismissAction == "dismiss" {
-			checks = doctorReconcilers()
-		}
-		return manageDismissals(dismissAction, dismissName, checks, wantJSON)
+		return manageDismissals(dismissAction, dismissName, doctorReconcilers(), wantJSON)
 	}
 
 	// read-only modes never mutate; showAll also lists ok + advisory notes.
@@ -584,18 +684,28 @@ func Run(args []string) error {
 	if err := configureDoctorUser(readOnly); err != nil {
 		return err
 	}
-	findings := runReconcilers(readOnly)
-	if wantJSON {
-		return emitFindingsJSON(findings)
+	checks, err := selectChecks(doctorReconcilers(), only)
+	if err != nil {
+		return err
 	}
-	warns, fails := printFindings(findings, showAll)
+	began := time.Now()
+	events := openEventWriter()
+	found := runChecks(checks, readOnly, len(only) > 0, events)
+	saveFindings(found, began, len(only) > 0)
+	if events != nil {
+		return nil
+	}
+	if wantJSON {
+		return emitFindingsJSON(found)
+	}
+	warns, fails := printFindings(found, showAll || len(only) > 0)
 
 	if wantExplain {
-		return explainFindings(findings)
+		return explainFindings(found)
 	}
 
 	if wantReport {
-		path, err := writeReport(reportTo, findings)
+		path, err := writeReport(reportTo, found)
 		if err != nil {
 			return fmt.Errorf(i18n.T("writing report: %w"), err)
 		}
@@ -604,19 +714,23 @@ func Run(args []string) error {
 		return nil
 	}
 
-	// couldn't fix everything. surface the AI option + a saved report so the
-	// user always has a next step and a file to share.
+	repairs := 0
+	for _, f := range found {
+		if f.res.status == recWouldFix {
+			repairs++
+		}
+	}
+	if repairs > 0 {
+		fmt.Printf("\n  %s %s\n", sys.Brand("➜"), i18n.Tf("%d of these can be repaired for you: run ryoku doctor", repairs))
+	}
 	if warns+fails > 0 {
-		path, _ := writeReport("", findings)
 		noun := i18n.T("issue")
 		if warns+fails > 1 {
 			noun = i18n.T("issues")
 		}
 		fmt.Fprintf(os.Stderr, "\n  %s %s\n", sys.Brand("➜"), sys.Bold(fmt.Sprintf(i18n.T("found %d %s"), warns+fails, noun)))
-		fmt.Fprintf(os.Stderr, "    %s  %s\n", sys.Brand("ryoku doctor --explain"), sys.Dim(i18n.T("AI diagnosis and a suggested fix")))
-		if path != "" {
-			fmt.Fprintf(os.Stderr, "    %s\n", sys.Dim(i18n.Tf("report saved: %s", path)))
-		}
+		fmt.Fprintf(os.Stderr, "    %s     %s\n", sys.Brand("ryoku doctor --ask"), sys.Dim(i18n.T("work on them with Doctor in Ryoni")))
+		fmt.Fprintf(os.Stderr, "    %s  %s\n", sys.Brand("ryoku doctor --report"), sys.Dim(i18n.T("write a report for the maintainers")))
 	}
 	if fails > 0 {
 		return fmt.Errorf(i18n.T("%d check(s) failed"), fails)
@@ -624,28 +738,17 @@ func Run(args []string) error {
 	return nil
 }
 
-// findingJSON is the machine-readable shape of a reconciler result, emitted by
-// `ryoku doctor --json` so the Hub can render a System Check without parsing
-// the human output.
-type findingJSON struct {
-	Name   string `json:"name"`
-	Status string `json:"status"`
-	Detail string `json:"detail"`
-	Remedy string `json:"remedy,omitempty"`
+func savedFindings(fs []finding) []findings.Finding {
+	out := make([]findings.Finding, 0, len(fs))
+	for _, f := range fs {
+		out = append(out, f.saved())
+	}
+	return out
 }
 
 // emitFindingsJSON prints the findings as a JSON array on stdout.
-func emitFindingsJSON(findings []finding) error {
-	out := make([]findingJSON, 0, len(findings))
-	for _, f := range findings {
-		out = append(out, findingJSON{
-			Name:   f.name,
-			Status: f.res.status.label(),
-			Detail: f.res.detail,
-			Remedy: f.res.remedy,
-		})
-	}
-	b, err := json.MarshalIndent(out, "", "  ")
+func emitFindingsJSON(fs []finding) error {
+	b, err := json.MarshalIndent(savedFindings(fs), "", "  ")
 	if err != nil {
 		return err
 	}

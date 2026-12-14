@@ -7,6 +7,7 @@ import (
 	"strings"
 	"testing"
 
+	"ryoku-cli/internal/findings"
 	"ryoku-cli/internal/ryokumanifest"
 	"ryoku-cli/internal/sys"
 	"ryoku-cli/internal/updater"
@@ -78,7 +79,7 @@ func TestManifestConvergedCheckAndApply(t *testing.T) {
 		}
 		t.Logf("fake HOME ryoku doctor %s:\n%s", strings.Join(args, " "), out)
 		if len(args) > 0 && args[0] == "--json" {
-			var fs []findingJSON
+			var fs []findings.Finding
 			if err := json.Unmarshal([]byte(out), &fs); err != nil || len(fs) != 1 || fs[0].Status != "ok" {
 				t.Fatalf("JSON result = %q, error = %v", out, err)
 			}

@@ -1,6 +1,16 @@
 # Ryoku CLI Changelog
 
 ## Unreleased
+- **`ryoku doctor` finishes in about a third of the time**, checks every repair
+  after making it, and says so when the problem is still there. `--only <id>` runs
+  one check.
+- **`ryoku doctor --ask` opens Doctor in Ryoni** with what it found, and
+  `--ask update` with why the last update failed.
+- `ryoku update` ends by naming how many checks still need you.
+- `ryoku doctor` finds kernel headers that do not match the installed kernel, which
+  keep drivers such as NVIDIA from building.
+- `ryoku doctor` no longer writes a report by itself, the slowest part of a run.
+  `--report` still does.
 - **Ryofiles (experimental) is one of Ryoku's apps.** `ryoku apps list` and **Apps → Ryoku apps** offer the file manager. It is never installed on its own.
 - `ryoku plugin share` is gone. It sent plugins to a list the Store no longer has. Push a plugin to a public git repository and others install it with `ryoku plugin add <git-url>`.
 - **Prowl can be installed on its own.** `ryoku apps list` and **Apps → Ryoku

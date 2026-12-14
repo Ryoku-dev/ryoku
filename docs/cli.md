@@ -547,9 +547,21 @@ for stateful drift the package and config layers cannot express. Each reconciler
 reports `ok` when the machine matches the desired state, otherwise it converges,
 proposes the exact fix, or flags it for a human. A healthy machine is quiet;
 `--check` (or `-n`) shows the full list without changing anything, and `--json`
-emits the findings as a machine-readable array (name, status, detail, remedy)
-for a GUI. `ryoku update` runs `ryoku doctor` itself, so healing is seamless and
-a finding never aborts the update.
+emits the findings as a machine-readable array (id, name, status, detail, remedy).
+A repair is proven: doctor runs the check again afterwards, and reports it as
+open when the problem is still there. `ryoku update` runs `ryoku doctor` itself,
+so healing is seamless and a finding never aborts the update; what stays open is
+named when the update ends.
+
+Every check has a short id, such as `limine-kernel-images`. `--only <id>` runs
+just that one, and can be given more than once. Each run is saved in `doctor.json`
+(below), where Ryoku Settings and Ryoni read it.
+
+**Ryoku Settings > System > System check** is the same thing as a page: what is
+open, a button to repair one or all of it, and the password asked for in place.
+It drives `ryoku doctor --events`, which prints one JSON event a line (`start`,
+`checking`, `finding`, `line`, `password`, `done`) and reads the password from
+stdin. An empty line or a closed stdin declines it.
 
 Current reconcilers live in `ryoku/cli/internal/doctor/`. Common checks cover
 desktop sessions, channel health, the keyring unlock policy, compositor config,
@@ -564,9 +576,15 @@ that edition does not provide them.
 Reconcilers retire once every supported install has run them, so the set stays
 small rather than growing like an ordered migration list.
 
-**When doctor cannot fix something** (or finds an unknown problem), it writes a
-single shareable text report and points you to it. Generate one any time with
-`ryoku doctor --report [file]`: it bundles the findings with system state (btrfs
+**When doctor cannot fix something**, `ryoku doctor --ask` hands it to Doctor, the
+repair bot in Ryoni. It opens a chat that already has the open findings, or with
+`--ask update` the reason the last update failed. Doctor runs on the AI accounts
+you signed in to in Ryoni, looks for the cause, and asks before it repairs
+anything. A password goes from a private field straight to the repair, so the
+model never reads it. Without Ryoni, doctor says how to install it.
+
+**When you want to send it to a person**, `ryoku doctor --report [file]` writes a
+single shareable text report: it bundles the findings with system state (btrfs
 usage and device errors, `/proc/swaps`, failed units, recent journal errors,
 native package and Ryoku channel state, session env, and hardware: backlight
 devices, GPU drivers, kernel cmdline, recent display-driver log) into one `.txt`
@@ -854,8 +872,8 @@ State the CLI keeps under `$XDG_STATE_HOME/ryoku` (default `~/.local/state/ryoku
   measures the channel against.
 - `materialized` the manifest of Ryoku-owned files, so the next `materialize`
   can prune cleanly.
-- `doctor-report.txt` the latest diagnostic report `doctor` wrote (also the
-  default target of `ryoku doctor --report`).
+- `doctor.json` the last `ryoku doctor` run: when, and what each check found.
+- `doctor-report.txt` the default target of `ryoku doctor --report`.
 
 Runtime: `$XDG_RUNTIME_DIR/ryoku-update.json` is the update's progress file,
 written by `update` and drawn by Ryoku Settings > Updates.
