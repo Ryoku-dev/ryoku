@@ -41,6 +41,9 @@ type BindRow struct {
 	// Default is the shipped chord in Hub form ("SUPER + Q"), the key a rebind is
 	// recorded over. A family keeps its {n} so the Hub knows it stands for ten.
 	Default string `json:"default"`
+	// LayoutChord is where the keyboard layout moves the shipped default, set only
+	// when it does. A rebind still wins and is still recorded over Default.
+	LayoutChord string `json:"layoutChord,omitempty"`
 	// Chord is the effective chord after the user's rebind, what the session emits.
 	Chord      string   `json:"chord"`
 	Kind       BindKind `json:"kind"`
@@ -432,6 +435,7 @@ var displayNames = map[string]string{
 	"equal":                 "=",
 	"bracketleft":           "[",
 	"bracketright":          "]",
+	"parenright":            ")",
 	"mouse:272":             "LMB",
 	"mouse:273":             "RMB",
 	"mouse_up":              "Scroll Up",

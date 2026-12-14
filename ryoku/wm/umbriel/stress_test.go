@@ -275,9 +275,9 @@ func TestResolvedBindsStableCollisionWinner(t *testing.T) {
 		"SUPER + Q": "SUPER + Z",
 		"SUPER + W": "SUPER + Z",
 	}
-	first, _ := renderBinds(rebinds, nil, nil)
+	first, _ := renderBinds(rebinds, nil, nil, wm.NumberRowFor("us", ""))
 	for i := 0; i < 20; i++ {
-		got, _ := renderBinds(rebinds, nil, nil)
+		got, _ := renderBinds(rebinds, nil, nil, wm.NumberRowFor("us", ""))
 		if got != first {
 			t.Fatal("collision winner changed between applies")
 		}

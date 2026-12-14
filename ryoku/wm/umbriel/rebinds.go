@@ -385,9 +385,47 @@ func resolvedBinds(rebinds map[string]string, disabled []string, customs []custo
 	return lines, effective, accepted, unhonored
 }
 
+// layoutLines adds, for every digit, the symbol that key sends on each layout
+// in use, after every other chord has claimed its own. The shipped chord a
+// layout moves goes first, so the workspace it shared a key with can take it.
+func layoutLines(lines []bindLine, effective map[string]string, number wm.NumberRow) []bindLine {
+	claimed := map[string]bool{}
+	for _, l := range lines {
+		claimed[l.chord] = true
+	}
+	for i, l := range lines {
+		moved, ok := umbrielChord(number.Shipped("SUPER + minus"))
+		if ok && l.chord == "Mod+minus" && effective[l.chord] == l.chord && !claimed[moved] {
+			lines[i].chord = moved
+			claimed[moved] = true
+			delete(claimed, l.chord)
+		}
+	}
+	for _, l := range lines {
+		for _, alias := range number.Aliases(strings.ReplaceAll(l.chord, "+", " + ")) {
+			if chord, ok := umbrielChord(alias); ok && !claimed[chord] {
+				claimed[chord] = true
+				lines = append(lines, bindLine{chord: chord, value: l.value})
+			}
+		}
+	}
+	sort.Slice(lines, func(i, j int) bool { return lines[i].chord < lines[j].chord })
+	return lines
+}
+
+// storeNumberRow is the top row of the layouts the store asks for.
+func storeNumberRow(store map[string]any) wm.NumberRow {
+	layout, _ := storeGet(store, "desktop.input.kbLayout")
+	variant, _ := storeGet(store, "desktop.input.kbVariant")
+	l, _ := layout.(string)
+	v, _ := variant.(string)
+	return wm.NumberRowFor(l, v)
+}
+
 // renderBinds renders the resolved table as a TOML keybind section.
-func renderBinds(rebinds map[string]string, disabled []string, customs []customBind) (string, []wm.Unhonored) {
-	lines, _, _, unhonored := resolvedBinds(rebinds, disabled, customs)
+func renderBinds(rebinds map[string]string, disabled []string, customs []customBind, number wm.NumberRow) (string, []wm.Unhonored) {
+	lines, effective, _, unhonored := resolvedBinds(rebinds, disabled, customs)
+	lines = layoutLines(lines, effective, number)
 	var b strings.Builder
 	b.WriteString("[keybinds]\n")
 	for _, l := range lines {

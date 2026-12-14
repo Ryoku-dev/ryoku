@@ -72,7 +72,7 @@ func TestSettingsBindIgnoresDisable(t *testing.T) {
 		t.Fatal(err)
 	}
 	rebinds, disabled, customs, _ := storeBinds(parsed)
-	table, _ := renderBinds(rebinds, disabled, customs)
+	table, _ := renderBinds(rebinds, disabled, customs, wm.NumberRowFor("us", ""))
 	if !strings.Contains(table, `"Mod+Comma" = "spawn ryoku-shell hub open"`) {
 		t.Fatalf("Super+, missing from the table:\n%s", table)
 	}
@@ -90,7 +90,7 @@ func TestSubshellSettingsBindIgnoresDisable(t *testing.T) {
 		t.Fatal(err)
 	}
 	rebinds, disabled, customs, _ := storeBinds(parsed)
-	table, _ := renderBinds(rebinds, disabled, customs)
+	table, _ := renderBinds(rebinds, disabled, customs, wm.NumberRowFor("us", ""))
 	if !strings.Contains(table, `"Mod+Period" = "spawn ryoku-shell subshell-settings"`) {
 		t.Fatalf("Super+. missing from the table:\n%s", table)
 	}
@@ -117,7 +117,7 @@ func TestLegendAgreesWithTheGeneratedTable(t *testing.T) {
 		t.Fatal(err)
 	}
 	rebinds, disabled, customs, _ := storeBinds(parsed)
-	table, unhonored := renderBinds(rebinds, disabled, customs)
+	table, unhonored := renderBinds(rebinds, disabled, customs, wm.NumberRowFor("us", ""))
 	if !strings.Contains(table, `"Ctrl+1" = "workspace-switch --index 1"`) {
 		t.Fatalf("the accepted family rebind is not in the table:\n%s", table)
 	}
@@ -165,7 +165,7 @@ func TestLegendListsLayoutCycleBind(t *testing.T) {
 	if r.Disabled || r.Unhonored != "" || r.Chord != "SUPER + SHIFT + L" {
 		t.Fatalf("cycle layout row: %+v", r)
 	}
-	table, _ := renderBinds(nil, nil, nil)
+	table, _ := renderBinds(nil, nil, nil, wm.NumberRowFor("us", ""))
 	if !strings.Contains(table, `"Mod+Shift+L" = { action = "workspace-set-layout toggle scrolling dwindle master stacking"`) {
 		t.Fatalf("cycle bind missing from the table:\n%s", table)
 	}

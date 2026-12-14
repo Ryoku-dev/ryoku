@@ -84,7 +84,9 @@ func genLua(o Overrides, follow bool) string {
 	if ub := genUnbinds(o); ub != "" {
 		b.WriteString(ub)
 	}
+	row := numberRow(o)
 	for _, k := range o.Keybinds {
+		k.Keys = row.Main(k.Keys)
 		if kb := genKeybind(k); kb != "" {
 			b.WriteString(kb)
 		}

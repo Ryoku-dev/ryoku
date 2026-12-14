@@ -1,6 +1,11 @@
 # Changelog: ryoku/
 
 ## Unreleased
+- **Workspace shortcuts work on AZERTY, Czech and other layouts whose top row
+  types symbols (#1059).** Super, Super+Shift and Super+Alt with a number key
+  follow the key on every window manager, and so do your own shortcuts on a
+  number. On AZERTY the 6 key is also minus, so Shrink window moves to the key
+  right of 0 and Settings shows it there.
 - **Num Lock on at sign-in works from Umbriel too.** The sign-in screen reads the
   choice from `/var/lib/ryoku/greeter-numlock`, which only the Hyprland and niri
   providers wrote, so a pick made on Umbriel never reached it.

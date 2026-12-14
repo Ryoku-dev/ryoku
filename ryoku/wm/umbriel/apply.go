@@ -90,7 +90,7 @@ func runApply(args []string) error {
 	}
 	settingsBody, settingsUnhonored, mapped := renderSettings(store)
 	rebinds, disabled, customs, malformed := storeBinds(store)
-	bindsTable, bindUnhonored := renderBinds(rebinds, disabled, customs)
+	bindsTable, bindUnhonored := renderBinds(rebinds, disabled, customs, storeNumberRow(store))
 	bindUnhonored = append(malformed, bindUnhonored...)
 	unhonored := append(settingsUnhonored, bindUnhonored...)
 	unhonored = append(unhonored, unconsumedLeaves(store, mapped)...)

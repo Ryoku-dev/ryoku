@@ -327,6 +327,12 @@ never registers it, while niri releases it before rebinds resolve. A catalogue
 bind marked `NoDisable` ignores its entry on every compositor. `Super+,`
 (`shell.settings`, which runs `ryoku-shell hub open`) is one: it can move to
 another chord but is never switched off, so Ryoku Settings stays reachable.
+Compositors match a shortcut by the key's unshifted symbol, so a digit is never
+seen on a layout whose top row types symbols. `wm.NumberRowFor` turns the digit
+of any chord into what that key sends on the layouts in the store, and each
+provider binds it after the user's own chords. Where `minus` is the 6 key, as on
+AZERTY, Shrink window moves to the key right of 0; its legend row says so in
+`layoutChord`, while a rebind is still recorded over the shipped chord.
 A catalogue bind can also name the program it launches (`Needs`). While a
 required program is not on PATH,
 every provider registers no chord and keeps a legend row that names what is

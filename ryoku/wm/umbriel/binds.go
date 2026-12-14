@@ -55,6 +55,7 @@ func runBinds(args []string) error {
 	}
 	sort.Strings(acceptedFrom)
 
+	number := storeNumberRow(store)
 	shipped := wm.ShippedBinds()
 	rows := make([]wm.BindRow, 0, len(shipped))
 	for _, b := range shipped {
@@ -66,6 +67,9 @@ func runBinds(args []string) error {
 			ID: b.ID, Category: b.Category, Label: b.Label, Hint: b.Hint,
 			Keys: wm.DisplayKeys(b.Chord), Default: b.Chord, Chord: b.Chord,
 			Kind: b.Kind, Rebindable: !b.Locked, Locked: b.Locked, NoDisable: b.NoDisable,
+		}
+		if chord := number.Shipped(b.Chord); chord != b.Chord {
+			row.LayoutChord, row.Chord, row.Keys = chord, chord, wm.DisplayKeys(chord)
 		}
 		// A family resolves as one row, so its first member speaks for all ten.
 		aliases := chordAliases(b.Chord)

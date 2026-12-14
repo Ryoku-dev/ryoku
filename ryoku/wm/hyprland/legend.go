@@ -70,11 +70,19 @@ func buildBindRows(modulesDir string, o Overrides) []wm.BindRow {
 	}
 	consumed := make(map[string]bool, len(parsed))
 	off := wm.DisabledSet(o.KeybindDisabled)
+	number := numberRow(o)
 
 	rows := make([]wm.BindRow, 0, len(parsed)+len(o.Keybinds)+8)
 	for _, c := range wm.ShippedBinds() {
 		matched := matchCatalog(c, bound, consumed)
-		rows = append(rows, catalogRow(c, matched, o.KeybindRebinds, off))
+		row := catalogRow(c, matched, o.KeybindRebinds, off)
+		if chord := number.Shipped(c.Chord); chord != c.Chord {
+			row.LayoutChord = chord
+			if row.Chord == c.Chord {
+				row.Chord, row.Keys = chord, wm.DisplayKeys(chord)
+			}
+		}
+		rows = append(rows, row)
 	}
 
 	// Lua binds the catalogue does not document are Hyprland's own. None ship

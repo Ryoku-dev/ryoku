@@ -3,10 +3,12 @@ package main
 import (
 	"strings"
 	"testing"
+
+	wm "ryoku-wm"
 )
 
 func TestRenderBindsShippedTable(t *testing.T) {
-	body, _ := renderBinds(nil, nil, nil)
+	body, _ := renderBinds(nil, nil, nil, wm.NumberRowFor("us", ""))
 	if !strings.HasPrefix(body, "[keybinds]\n") {
 		t.Fatalf("missing table header:\n%s", body[:80])
 	}
@@ -21,7 +23,7 @@ func TestRenderBindsShippedTable(t *testing.T) {
 }
 
 func TestRenderBindsRebindMovesChord(t *testing.T) {
-	body, unh := renderBinds(map[string]string{"SUPER + Q": "SUPER + X"}, nil, nil)
+	body, unh := renderBinds(map[string]string{"SUPER + Q": "SUPER + X"}, nil, nil, wm.NumberRowFor("us", ""))
 	if !strings.Contains(body, `"Mod+X" = { action = "window-close"`) {
 		t.Fatalf("rebind not rendered:\n%s", body[:400])
 	}
@@ -34,7 +36,7 @@ func TestRenderBindsRebindMovesChord(t *testing.T) {
 }
 
 func TestRenderBindsFamilyRebind(t *testing.T) {
-	body, unh := renderBinds(map[string]string{"SUPER + {n}": "CTRL + {n}"}, nil, nil)
+	body, unh := renderBinds(map[string]string{"SUPER + {n}": "CTRL + {n}"}, nil, nil, wm.NumberRowFor("us", ""))
 	if !strings.Contains(body, `"Ctrl+1" = "workspace-switch --index 1"`) {
 		t.Fatalf("family rebind not rendered:\n%s", body[:400])
 	}
@@ -52,7 +54,7 @@ func TestRenderBindsRejectsDuplicateTargets(t *testing.T) {
 	body, unh := renderBinds(map[string]string{
 		"SUPER + Q": "SUPER + Z",
 		"SUPER + W": "SUPER + Z",
-	}, nil, nil)
+	}, nil, nil, wm.NumberRowFor("us", ""))
 	if n := strings.Count(body, `"Mod+Z"`); n != 1 {
 		t.Fatalf("target chord emitted %d times:\n%s", n, body)
 	}
@@ -68,7 +70,7 @@ func TestRenderBindsPermutationRebindsBothLand(t *testing.T) {
 	body, unh := renderBinds(map[string]string{
 		"SUPER + A": "SUPER + V",
 		"SUPER + V": "SUPER + G",
-	}, nil, nil)
+	}, nil, nil, wm.NumberRowFor("us", ""))
 	if !strings.Contains(body, `"Mod+V" = { action = "window-toggle-floating"`) {
 		t.Fatalf("permuted float bind missing:\n%s", body[:600])
 	}
@@ -86,7 +88,7 @@ func TestRenderBindsRebindOntoSwitchedOffChord(t *testing.T) {
 	body, unh := renderBinds(
 		map[string]string{"SUPER + Q": "SUPER + C"},
 		[]string{"SUPER + C"},
-		nil,
+		nil, wm.NumberRowFor("us", ""),
 	)
 	if !strings.Contains(body, `"Mod+C" = { action = "window-close"`) {
 		t.Fatalf("rebind onto the freed chord not rendered:\n%s", body[:600])
@@ -100,7 +102,7 @@ func TestRenderBindsRebindOntoSwitchedOffChord(t *testing.T) {
 }
 
 func TestRenderBindsSourceSwitchedOffEmitsNothing(t *testing.T) {
-	body, _ := renderBinds(map[string]string{"SUPER + Q": "SUPER + Z"}, []string{"SUPER + Q"}, nil)
+	body, _ := renderBinds(map[string]string{"SUPER + Q": "SUPER + Z"}, []string{"SUPER + Q"}, nil, wm.NumberRowFor("us", ""))
 	if strings.Contains(body, "Mod+Z") || strings.Contains(body, `"Mod+Q" =`) {
 		t.Fatalf("a switched-off bind was emitted:\n%s", body[:600])
 	}
@@ -111,7 +113,7 @@ func TestRenderBindsCustomBindsWinTheirChord(t *testing.T) {
 		{Keys: "SUPER + Q", Action: "exec", Value: "kitty"},
 		{Keys: "SUPER + Z", Action: "workspace", Value: "3"},
 		{Keys: "SUPER + X", Action: "submap", Value: ""},
-	})
+	}, wm.NumberRowFor("us", ""))
 	if !strings.Contains(body, `"Mod+Q" = "spawn kitty"`) {
 		t.Fatalf("custom exec bind missing:\n%s", body[:600])
 	}
@@ -127,7 +129,7 @@ func TestRenderBindsCustomBindsWinTheirChord(t *testing.T) {
 }
 
 func TestRenderBindsDisabled(t *testing.T) {
-	body, _ := renderBinds(nil, []string{"SUPER + Q"}, nil)
+	body, _ := renderBinds(nil, []string{"SUPER + Q"}, nil, wm.NumberRowFor("us", ""))
 	if strings.Contains(body, `"Mod+Q" =`) {
 		t.Fatal("disabled chord still bound")
 	}
@@ -140,7 +142,7 @@ func TestRenderBindsUnhonoured(t *testing.T) {
 	body, unh := renderBinds(map[string]string{
 		"SUPER + Q":         "SUPER + mouse:272",
 		"SUPER + SHIFT + P": "SUPER + Q",
-	}, nil, nil)
+	}, nil, nil, wm.NumberRowFor("us", ""))
 	if len(unh) != 1 || unh[0].Key != "desktop.keybindRebinds.SUPER + Q" {
 		t.Fatalf("expected only the unexpressible rebind reported, got %+v", unh)
 	}

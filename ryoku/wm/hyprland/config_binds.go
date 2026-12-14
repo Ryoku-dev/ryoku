@@ -2,6 +2,9 @@ package main
 
 import (
 	"fmt"
+	"os"
+	"path/filepath"
+	"regexp"
 	"sort"
 	"strings"
 
@@ -56,13 +59,62 @@ func genKeybind(k Keybind) string {
 // binds.lua registered the shipped chord and before the imported bind re-adds it.
 func genUnbinds(o Overrides) string {
 	var b strings.Builder
+	row := numberRow(o)
 	for _, c := range o.Unbinds {
 		if c = strings.TrimSpace(c); c == "" {
 			continue
 		}
 		fmt.Fprintf(&b, "hl.unbind(%s)\n", luaStr(c))
+		if pressed := row.Main(c); pressed != c {
+			fmt.Fprintf(&b, "hl.unbind(%s)\n", luaStr(pressed))
+		}
 	}
 	return b.String()
+}
+
+var reKbSetting = regexp.MustCompile(`(?m)^\s*(kb_layout|kb_variant)\s*=\s*"([^"]*)"`)
+
+// numberRow is the top row of the layout Hyprland resolves shortcuts against.
+// Until Settings saves a keyboard section, keyboard.lua has the last word.
+func numberRow(o Overrides) wm.NumberRow {
+	layout := map[string]string{"kb_layout": o.Input.KbLayout, "kb_variant": o.Input.KbVariant}
+	if !o.inputSaved {
+		src, _ := os.ReadFile(filepath.Join(hyprConfigDir(), "keyboard.lua"))
+		for _, m := range reKbSetting.FindAllStringSubmatch(string(src), -1) {
+			layout[m[1]] = m[2]
+		}
+	}
+	return wm.NumberRowFor(layout["kb_layout"], layout["kb_variant"])
+}
+
+// layoutRebinds respells every digit in entries for the layout, adding the
+// shipped chords it moves. Hyprland runs every bind a key matches, so a symbol
+// another shortcut already holds is left to that one.
+func layoutRebinds(entries map[string]string, o Overrides) {
+	row := numberRow(o)
+	effective := map[string]string{}
+	taken := map[string]bool{}
+	for _, b := range wm.ShippedBinds() {
+		for _, chord := range b.Expand() {
+			to, moved := entries[chord]
+			if !moved {
+				to = row.Shipped(chord)
+			}
+			effective[chord] = to
+			taken[wm.NormChord(to)] = true
+		}
+	}
+	for _, k := range o.Keybinds {
+		taken[wm.NormChord(row.Main(strings.TrimSpace(k.Keys)))] = true
+	}
+	for chord, to := range effective {
+		if pressed := row.Main(to); pressed != to && !taken[wm.NormChord(pressed)] {
+			to = pressed
+		}
+		if to != chord {
+			entries[chord] = to
+		}
+	}
 }
 
 // renderRebinds is the K() lookup binds.lua consults: one [default chord] =
@@ -127,6 +179,8 @@ func renderRebinds(o Overrides) []byte {
 			entries[b.Chord] = ""
 		}
 	}
+
+	layoutRebinds(entries, o)
 
 	keys := make([]string, 0, len(entries))
 	for k := range entries {

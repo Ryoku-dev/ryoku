@@ -72,6 +72,7 @@ Item {
         "mouse:273": I18n.tr("Right button"),
         "minus": "-",
         "equal": "=",
+        "parenright": ")",
         "XF86AudioPause": I18n.tr("Pause"),
         "XF86TouchpadToggle": I18n.tr("Touchpad"),
         "XF86TouchpadOn": I18n.tr("Touchpad on"),
@@ -115,7 +116,7 @@ Item {
     }
 
     function effectiveBind(bind) {
-        return Binds.effective(page.rebinds, bind.combo);
+        return Binds.isRebound(page.rebinds, bind.combo) ? Binds.effective(page.rebinds, bind.combo) : (bind.layoutChord || bind.combo);
     }
 
 

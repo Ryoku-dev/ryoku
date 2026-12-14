@@ -248,10 +248,12 @@ func resolveBinds(s niriStore) ([]outBind, []wm.Unhonored) {
 
 	defs := defaultBinds()
 	var report []wm.Unhonored
+	number := wm.NumberRowFor(s.Input.KbLayout, s.Input.KbVariant)
 	claimed := map[string]bool{}
 	var out []outBind
 	// The number pad works whichever way NumLock sits: a resolved bind on a
-	// KP_<digit> chord also wants its NumLock-off twin. Twins are held back so
+	// KP_<digit> chord also wants its NumLock-off twin, and one on a top-row
+	// digit the symbol that key sends on each layout in use. Twins are held back so
 	// every explicit chord claims first, then a twin never displaces a bind a
 	// user set on that keysym; among twins the earlier (higher priority)
 	// resolution wins, matching the one-winner rule.
@@ -273,7 +275,7 @@ func resolveBinds(s niriStore) ([]outBind, []wm.Unhonored) {
 			chord: niriChord, action: action,
 			locked: locked, noRepeat: noRepeat, ignoreInhibitor: ignoreInhibitor, cooldownMs: cooldownMs,
 		})
-		if len(wm.NumpadAliases(hubChord)) > 0 {
+		if len(wm.NumpadAliases(hubChord))+len(number.Aliases(hubChord)) > 0 {
 			twins = append(twins, pendingTwin{hubChord, action, locked, noRepeat, ignoreInhibitor, cooldownMs})
 		}
 	}
@@ -337,6 +339,9 @@ func resolveBinds(s niriStore) ([]outBind, []wm.Unhonored) {
 				if isRebound != rebound {
 					continue
 				}
+				if !isRebound {
+					to = number.Shipped(to)
+				}
 				if niriChord, ok := toNiriChord(to); ok {
 					emit(to, niriChord, action, cb.Locked, nb.noRepeat, nb.ignoreInhibitor, nb.cooldownMs)
 				}
@@ -346,11 +351,11 @@ func resolveBinds(s niriStore) ([]outBind, []wm.Unhonored) {
 	claimDefaults(true)
 	claimDefaults(false)
 
-	// Every explicit chord is claimed now, so lay down the NumLock-off twin of
-	// each resolved number-pad digit. A twin has no twin of its own, so this pass
+	// Every explicit chord is claimed now, so lay down the twins of each
+	// resolved digit. A twin has no twin of its own, so this pass
 	// records nothing further and cannot displace a bind already emitted.
 	for _, t := range twins {
-		for _, alias := range wm.NumpadAliases(t.hubChord) {
+		for _, alias := range append(wm.NumpadAliases(t.hubChord), number.Aliases(t.hubChord)...) {
 			if aliasChord, ok := toNiriChord(alias); ok {
 				emit(alias, aliasChord, t.action, t.locked, t.noRepeat, t.ignoreInhibitor, t.cooldownMs)
 			}
@@ -402,6 +407,7 @@ func bindRows(s niriStore) []wm.BindRow {
 	defs := defaultBinds()
 	rows := make([]wm.BindRow, 0, 128)
 	off := wm.DisabledSet(s.KeybindDisabled)
+	number := wm.NumberRowFor(s.Input.KbLayout, s.Input.KbVariant)
 
 	for _, cb := range wm.ShippedBinds() {
 		nb := defs[cb.ID]
@@ -419,19 +425,27 @@ func bindRows(s niriStore) []wm.BindRow {
 		if cb.Family {
 			eff, _ = wm.FamilyRebind(cb.Chord, s.KeybindRebinds)
 		}
+		moved := ""
+		if chord := number.Shipped(cb.Chord); chord != cb.Chord {
+			moved = chord
+			if eff == cb.Chord {
+				eff = chord
+			}
+		}
 		row := wm.BindRow{
-			ID:         cb.ID,
-			Category:   cb.Category,
-			Label:      label,
-			Hint:       hint,
-			Keys:       wm.DisplayKeys(eff),
-			Default:    cb.Chord,
-			Chord:      eff,
-			Kind:       cb.Kind,
-			Rebindable: rebindable(cb),
-			Locked:     cb.Locked,
-			NoDisable:  cb.NoDisable,
-			Disabled:   off[cb.Chord],
+			ID:          cb.ID,
+			Category:    cb.Category,
+			Label:       label,
+			Hint:        hint,
+			Keys:        wm.DisplayKeys(eff),
+			Default:     cb.Chord,
+			LayoutChord: moved,
+			Chord:       eff,
+			Kind:        cb.Kind,
+			Rebindable:  rebindable(cb),
+			Locked:      cb.Locked,
+			NoDisable:   cb.NoDisable,
+			Disabled:    off[cb.Chord],
 		}
 		if row.Disabled {
 			row.Keys = nil
