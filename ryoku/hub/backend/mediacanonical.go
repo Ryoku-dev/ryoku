@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/binary"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"image"
 	"image/draw"
@@ -335,7 +336,10 @@ func workerTool(name string, args ...string) error {
 	}
 	return nil
 }
-func decodeWebpFrame(raw []byte, w, h int) ([]byte, []byte, error) {
+
+// decodeWebpFrame decodes one frame and encodes it afresh: without loss at quality 0, lossy at
+// any other.
+func decodeWebpFrame(raw []byte, w, h, quality int) ([]byte, []byte, error) {
 	if err := os.WriteFile("/tmp/frame.webp", raw, 0600); err != nil {
 		return nil, nil, err
 	}
@@ -360,7 +364,12 @@ func decodeWebpFrame(raw []byte, w, h int) ([]byte, []byte, error) {
 	if err = os.WriteFile("/tmp/frame.png", clean, 0600); err != nil {
 		return nil, nil, err
 	}
-	if err = workerTool("cwebp", "-quiet", "-lossless", "-exact", "-metadata", "none", "/tmp/frame.png", "-o", "/tmp/clean.webp"); err != nil {
+	encode := []string{"-lossless"}
+	if quality > 0 {
+		encode = []string{"-q", strconv.Itoa(quality)}
+	}
+	args := append([]string{"-quiet", "-exact", "-metadata", "none"}, encode...)
+	if err = workerTool("cwebp", append(args, "/tmp/frame.png", "-o", "/tmp/clean.webp")...); err != nil {
 		return nil, nil, err
 	}
 	canonical, err := readBoundedFile("/tmp/clean.webp", maxPictureBytes)
@@ -402,7 +411,7 @@ func canonicalWebP(raw []byte) (inspectedMedia, error) {
 		animated = chunks[0].body[0]&2 != 0
 	}
 	if !animated {
-		pixels, poster, e := decodeWebpFrame(raw, info.Width, info.Height)
+		pixels, poster, e := decodeWebpFrame(raw, info.Width, info.Height, 0)
 		if e != nil {
 			return out, e
 		}
@@ -411,7 +420,28 @@ func canonicalWebP(raw []byte) (inspectedMedia, error) {
 		out.Durations = []int{0}
 		return out, nil
 	}
+	// Frames that arrived lossy grow several times over without loss, so an animation well inside
+	// the limit could come out past it. Only then is it kept lossy, at about the size it arrived so
+	// its design stays under the pack limit too.
+	for _, quality := range []int{0, 75, 50} {
+		out, err = canonicalAnimation(out, info, chunks, quality)
+		if !errors.Is(err, errPictureTooLarge) {
+			return out, err
+		}
+	}
+	return out, err
+}
+
+func canonicalAnimation(out inspectedMedia, info webpInfo, chunks []webpChunk, quality int) (inspectedMedia, error) {
+	out.Durations, out.Poster = nil, nil
 	result := webpExtended(info.Width, info.Height, 0x12)
+	area := func(frames []image.Rectangle) (sum int64) {
+		for _, f := range frames {
+			sum += int64(f.Dx()) * int64(f.Dy())
+		}
+		return sum
+	}
+	whole := area(info.Frames)
 	frameIndex := 0
 	for _, c := range chunks {
 		switch c.kind {
@@ -421,7 +451,7 @@ func canonicalWebP(raw []byte) (inspectedMedia, error) {
 			rect := info.Frames[frameIndex]
 			frameIndex++
 			sub := append(webpExtended(rect.Dx(), rect.Dy(), 0x10), c.body[16:]...)
-			pixels, poster, e := decodeWebpFrame(webpContainer(sub), rect.Dx(), rect.Dy())
+			pixels, poster, e := decodeWebpFrame(webpContainer(sub), rect.Dx(), rect.Dy(), quality)
 			if e != nil {
 				return out, e
 			}
@@ -439,7 +469,12 @@ func canonicalWebP(raw []byte) (inspectedMedia, error) {
 					return out, e
 				}
 			}
-			if len(result)+len(out.Poster) > mediaOutputLimit {
+			size := int64(len(result) + 12)
+			// a lossy source heading past the limit gives up early: the time for one animation is short
+			if quality == 0 && bytes.Contains(c.body[16:min(len(c.body), 64)], []byte("VP8 ")) {
+				size = size * whole / area(info.Frames[:frameIndex])
+			}
+			if size > maxMovingBytes {
 				return out, errPictureTooLarge
 			}
 		}
@@ -448,7 +483,7 @@ func canonicalWebP(raw []byte) (inspectedMedia, error) {
 	return out, nil
 }
 
-func probeStill(path string) error {
+func probeStill(path string, fits func(w, h int) bool) error {
 	raw, err := mediaTool(context.Background(), "ffprobe", "-v", "error", "-max_alloc", "268435456", "-protocol_whitelist", "file", "-show_entries", "stream=codec_type,width,height", "-of", "json", path)
 	if err != nil {
 		return err
@@ -466,7 +501,7 @@ func probeStill(path string) error {
 	if len(probe.Streams) != 1 || probe.Streams[0].Type != "video" {
 		return fmt.Errorf("still image requires exactly one image stream")
 	}
-	if !validPictureSize(probe.Streams[0].Width, probe.Streams[0].Height) {
+	if !fits(probe.Streams[0].Width, probe.Streams[0].Height) {
 		return errPictureTooLarge
 	}
 	return nil
@@ -525,7 +560,7 @@ func canonicalMedia(raw []byte, allowVideo bool) (inspectedMedia, error) {
 			}
 			out.Extension = "webm"
 		} else {
-			if err = probeStill("/tmp/input"); err != nil {
+			if err = probeStill("/tmp/input", validPictureSize); err != nil {
 				return out, err
 			}
 			out.Extension = "png"

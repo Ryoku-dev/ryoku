@@ -365,3 +365,28 @@ func TestStudioImportAnimatedGIF(t *testing.T) {
 		t.Fatal("video import not refused plainly", err)
 	}
 }
+
+// a design with only its emblem drawn used to leave the card's window empty
+func TestStudioBakeShowsTheEmblemWhereThereIsNoArt(t *testing.T) {
+	studioTestHome(t)
+	id, _ := studioTestCreate(t, "My emblem")
+	framesDir, err := studioFrames(id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	studioTestFrame(t, framesDir, "emblem", 0, 512, 512, image.Rect(100, 100, 400, 400))
+	if err = os.WriteFile(filepath.Join(framesDir, "bake.json"), []byte(`{"fps":12,"planes":{"emblem":{"frames":1}}}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	result, err := studioBake(id)
+	if err != nil || !result.OK {
+		t.Fatalf("bake: %+v, %v", result, err)
+	}
+	art, err := studioDecodeFrame(filepath.Join(result.Pack, "art0.png"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if art.NRGBAAt(560, 390).A == 0 || art.NRGBAAt(20, 20).A != 0 {
+		t.Fatal("the emblem is not in the middle of the card's window")
+	}
+}

@@ -204,7 +204,12 @@ operation visibly, never fall back to unsandboxed decoding.
 
 GIF/WebP decoding and re-encoding preserves every supported frame's timing,
 disposal, blending, transparency and loop semantics. The parent independently
-checks format, dimensions, frame/timing facts and output budgets. All assets,
+checks format, dimensions, frame/timing facts and output budgets. An
+animation is written without loss unless that takes it past the output budget;
+then its frames are written lossy, and one still past it is refused. A still
+picture the reader chooses for their own card or design may be scaled down in
+the same sandbox before these checks (`ownpicture.go`); media received from
+anyone else never is. All assets,
 including unused ones, are canonicalized before design preview/wear. The Qt
 chooser and binder receive only newly canonical paths, not the original file.
 Legacy local video is converted to bounded metadata/audio-free WebM and its

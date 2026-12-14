@@ -61,6 +61,9 @@ Item {
             else
                 design[p.name] = item;
         });
+        // as the bake does, so the window is not empty while there is an emblem
+        if (design.art.length === 0 && design.emblem)
+            design.art.push({ name: "emblem", item: emblemArt, depth: 0, blend: "normal" });
         return design;
     }
     readonly property var marks: {
@@ -438,6 +441,17 @@ Item {
                 project: canvas.project
                 library: canvas.library
                 time: canvas.time
+            }
+        }
+        Item {
+            id: emblemArt
+            width: 1120
+            height: 780
+            ShaderEffectSource {
+                anchors.centerIn: parent
+                width: 512
+                height: 512
+                sourceItem: canvas.liveDesign ? canvas.liveDesign.emblem : null
             }
         }
     }

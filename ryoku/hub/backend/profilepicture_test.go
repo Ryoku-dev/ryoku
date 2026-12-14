@@ -182,10 +182,10 @@ func TestMovingPictureSizeCap(t *testing.T) {
 	}
 	// past even a still's limit, the size is named before reading it
 	huge := writeChosen(t, "huge.png", nil)
-	if err := os.Truncate(huge, maxPictureBytes+1); err != nil {
+	if err := os.Truncate(huge, maxOwnPictureBytes+1); err != nil {
 		t.Fatal(err)
 	}
-	if _, err = savePicture(huge); err == nil || !strings.Contains(err.Error(), "16.0 MB") {
+	if _, err = savePicture(huge); err == nil || !strings.Contains(err.Error(), "32.0 MB") {
 		t.Fatal(err)
 	}
 	if entries, _ := os.ReadDir(profileHeroDir()); len(entries) != 0 {

@@ -195,13 +195,33 @@ func inspectMedia(ctx context.Context, raw []byte, allowVideo bool) (inspectedMe
 	if err = mediaPreflight(raw, kind); err != nil {
 		return out, err
 	}
-	tools := []string{}
+	tools, mode := []string{}, ""
+	if kind.video {
+		mode = "video"
+	}
 	if kind.ext == "webp" {
 		tools = []string{"dwebp", "cwebp"}
 	}
 	if kind.video || kind.ext == "bmp" || kind.ext == "avif" {
 		tools = []string{"ffmpeg", "ffprobe"}
 	}
+	if out, err = sandboxMedia(ctx, raw, tools, mode); err != nil {
+		return out, err
+	}
+	if len(out.Data)+len(out.Poster) > mediaOutputLimit || len(out.Data) == 0 || len(out.Poster) == 0 || !validPictureSize(out.Width, out.Height) || out.Frames < 1 || out.Frames > mediaFrameLimit || len(out.Durations) != out.Frames {
+		return inspectedMedia{}, errors.New("isolated media result exceeds limits")
+	}
+	if err = validateMediaResult(out, kind.video && allowVideo); err != nil {
+		return inspectedMedia{}, err
+	}
+	// This response comes only from this child process's pipe, not a sidecar or
+	// manifest supplied by the uploader. No persistent claimed-clean bit exists.
+	return out, nil
+}
+
+// sandboxMedia hands raw to the isolated worker. Its answer is still untrusted.
+func sandboxMedia(ctx context.Context, raw []byte, tools []string, mode string) (inspectedMedia, error) {
+	var out inspectedMedia
 	bwrap, err := exec.LookPath("bwrap")
 	if err != nil {
 		return out, errors.New("card media inspection requires bubblewrap; refusing unsandboxed decoding")
@@ -218,8 +238,8 @@ func inspectMedia(ctx context.Context, raw []byte, allowVideo bool) (inspectedMe
 	if err != nil {
 		return out, err
 	}
-	if kind.video {
-		args = append(args, "video")
+	if mode != "" {
+		args = append(args, mode)
 	}
 	ctx, cancel := context.WithTimeout(ctx, mediaAssetDeadline)
 	defer cancel()
@@ -241,14 +261,6 @@ func inspectMedia(ctx context.Context, raw []byte, allowVideo bool) (inspectedMe
 	if out.Error != "" {
 		return inspectedMedia{}, fmt.Errorf("card media validation: %s", out.Error)
 	}
-	if len(out.Data)+len(out.Poster) > mediaOutputLimit || len(out.Data) == 0 || len(out.Poster) == 0 || !validPictureSize(out.Width, out.Height) || out.Frames < 1 || out.Frames > mediaFrameLimit || len(out.Durations) != out.Frames {
-		return inspectedMedia{}, errors.New("isolated media result exceeds limits")
-	}
-	if err = validateMediaResult(out, kind.video && allowVideo); err != nil {
-		return inspectedMedia{}, err
-	}
-	// This response comes only from this child process's pipe, not a sidecar or
-	// manifest supplied by the uploader. No persistent claimed-clean bit exists.
 	return out, nil
 }
 
@@ -361,12 +373,23 @@ func runMediaWorker(args []string) error {
 			return err
 		}
 	}
-	raw, err := readBounded(os.Stdin, maxPictureBytes)
+	mode, limit := "", int64(maxPictureBytes)
+	if len(args) == 1 {
+		mode = args[0]
+	}
+	if mode == shrinkMode {
+		limit = maxOwnPictureBytes
+	}
+	raw, err := readBounded(os.Stdin, limit)
 	if err != nil {
 		return err
 	}
-	video := len(args) == 1 && args[0] == "video"
-	out, err := canonicalMedia(raw, video)
+	var out inspectedMedia
+	if mode == shrinkMode {
+		out, err = shrinkStill(raw)
+	} else {
+		out, err = canonicalMedia(raw, mode == "video")
+	}
 	if err != nil {
 		return err
 	}

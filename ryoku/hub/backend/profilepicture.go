@@ -226,7 +226,7 @@ type savedPicture struct {
 
 // savePicture validates the file at src and keeps it as the card's picture.
 func savePicture(src string) (savedPicture, error) {
-	raw, err := readChosenFile(src, maxPictureBytes, "a picture")
+	raw, err := readOwnPicture(src)
 	if err != nil {
 		return savedPicture{}, err
 	}

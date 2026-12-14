@@ -16,6 +16,7 @@ import (
 	"fmt"
 	"image"
 	"image/color"
+	"image/draw"
 	"image/png"
 	"math"
 	"os"
@@ -200,7 +201,16 @@ func studioBake(id string) (studioBakeResult, error) {
 		baked["emblem"] = studioBaked{file: "emblem.png", data: data, frames: 1}
 	}
 	if !hasArt {
-		data, err := studioPNG(image.NewNRGBA(image.Rect(0, 0, 1120, 780)), png.BestCompression)
+		// the card's window is never left empty while there is an emblem to show in it
+		window := image.NewNRGBA(image.Rect(0, 0, 1120, 780))
+		if _, drawn := req.Planes["emblem"]; drawn {
+			emblem, err := studioDecodeFrame(filepath.Join(framesDir, "emblem", "0000.png"))
+			if err != nil {
+				return result, err
+			}
+			draw.Draw(window, image.Rect(304, 134, 816, 646), studioScale(emblem, 512, 512), image.Point{}, draw.Src)
+		}
+		data, err := studioPNG(window, png.BestCompression)
 		if err != nil {
 			return result, err
 		}

@@ -211,7 +211,7 @@ func runCardMedia(args []string) error {
 	if len(args) < 2 {
 		return fmt.Errorf("usage: media preview <image> | inspect <image> <output-dir>")
 	}
-	raw, err := readChosenFile(args[1], maxPictureBytes, "a picture")
+	raw, err := readOwnPicture(args[1])
 	if err != nil {
 		return err
 	}

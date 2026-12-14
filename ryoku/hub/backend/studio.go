@@ -629,7 +629,7 @@ func studioImport(id, path string) (studioImported, error) {
 	if err != nil {
 		return studioImported{}, err
 	}
-	raw, err := readChosenFile(path, maxPictureBytes, "a picture")
+	raw, err := readOwnPicture(path)
 	if err != nil {
 		return studioImported{}, err
 	}
