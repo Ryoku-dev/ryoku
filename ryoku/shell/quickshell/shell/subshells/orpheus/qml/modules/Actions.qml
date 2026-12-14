@@ -13,7 +13,7 @@ Item {
     readonly property var actionIds: {
         const configured = S.Prefs.actions || [];
         const known = ["launcher", "ask", "overview", "clipboard",
-            "capture", "wallpaper", "hub"];
+            "capture", "wallpaper", "hub", "quicksettings"];
         const result = [];
         for (let i = 0; i < configured.length; ++i) {
             const id = String(configured[i]);
@@ -38,6 +38,7 @@ Item {
         case "capture": return "screenshot_region";
         case "wallpaper": return "wallpaper";
         case "hub": return "settings";
+        case "quicksettings": return "tune";
         default: return "bolt";
         }
     }

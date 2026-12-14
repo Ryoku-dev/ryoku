@@ -601,8 +601,8 @@ Its settings use the `orpheus` namespace in `shell.json`:
 | `spectrum` | boolean | `true` | Show the spectrum on the media page. |
 | `windowWidth` | `120` to `420` | `240` | Set the window title width. |
 | `sysmonItems` | subset of `cpu`, `mem`, `temp`, `gpu`, `net` | `["cpu","mem","temp"]` | Choose bar readings. The system card uses the height below the bar and shows temperature and usage history for each GPU, side by side on hybrid systems. |
-| `actions` | subset of `launcher`, `ask`, `overview`, `clipboard`, `capture`, `wallpaper`, `hub` | `["launcher","capture","clipboard"]` | Choose shortcut actions. |
-| `logoAction` | `settings`, `launcher`, `ask`, `overview`, `clipboard`, `capture`, `wallpaper`, or `hub` | `settings` | Choose what a click on the logo opens. Right-click opens Orpheus settings, or the launcher when the logo opens settings. |
+| `actions` | subset of `launcher`, `ask`, `overview`, `clipboard`, `capture`, `wallpaper`, `hub`, `quicksettings` | `["launcher","capture","clipboard"]` | Choose shortcut actions. |
+| `logoAction` | `settings`, `launcher`, `ask`, `overview`, `clipboard`, `capture`, `wallpaper`, `hub`, or `quicksettings` | `settings` | Choose what a click on the logo opens. Right-click opens Orpheus settings, or the launcher when the logo opens settings. |
 | `trayCollapse` | boolean | `false` | Keep tray icons inside the tray card and show a host control on the bar. Right-clicking an icon then offers Pin to bar and Open menu; with it off, right-click opens the app's menu. |
 | `trayPinned` | list of StatusNotifier item ids | `[]` | With `trayCollapse`, pin chosen tray apps next to the host control. Pins follow the app id rather than its D-Bus connection name; Electron apps, which all report `chrome_status_icon_N`, also carry their tooltip title. |
 | `trayLimit` | `0` to `12` | `6` | When `trayCollapse` is off, set how many icons stay on the bar before overflow. `0` keeps every icon in the tray card. |

@@ -78,6 +78,8 @@
   lit step. It stays on while another display is connected.
 - Orpheus lets you choose what a click on the logo opens, in its settings under
   Modules > Shortcuts (`logoAction`).
+- The Orpheus logo and shortcuts module can open quick settings, in its settings
+  under Modules > Shortcuts (`quicksettings`).
 - Bluetooth devices in the sidebar, the bar menu, Kairos and Orpheus say
   Connecting or Disconnecting while the link changes, whichever surface
   started it (#173).
