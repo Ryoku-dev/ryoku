@@ -7,6 +7,7 @@ var sections = [
     { id: "style", title: "Launcher style" },
     { id: "look", title: "Look" },
     { id: "results", title: "Results" },
+    { id: "own", title: "Your own entries" },
     { id: "greeting", title: "Greeting" }
 ];
 
@@ -47,6 +48,9 @@ var rows = [
     { id: "sections", section: "results", offers: "sections", label: "Sections", template: true,
       detail: "The order of the launcher's sections, and which show",
       keywords: ["categories", "groups", "chips", "order", "tabs"] },
+    { id: "own-entries", section: "own", label: "Your own launcher entries", template: true,
+      detail: "Add a command, a script or a web address to the launcher with a name and an icon",
+      keywords: ["add app", "add entry", "custom app", "desktop file", "AppImage", "script", "web app", "shortcut"] },
     { id: "columns", section: "results", offers: "grid", label: "Apps per row",
       detail: "How many apps each row of the grid holds; fewer fit on a narrow screen",
       keywords: ["columns", "grid"], control: "stepper", min: 3, max: 16,

@@ -13,7 +13,10 @@ Item {
 
     required property var hub
 
-    Component.onCompleted: Changes.ensureStore("launcher", Qt.resolvedUrl("../components/launcher/LauncherStore.qml"))
+    Component.onCompleted: {
+        Changes.ensureStore("launcher", Qt.resolvedUrl("../components/launcher/LauncherStore.qml"));
+        Changes.ensureStore("entries", Qt.resolvedUrl("../components/launcher/EntriesStore.qml"));
+    }
 
     function revisited() {
         if (!Changes.unsettled)
@@ -128,7 +131,8 @@ Item {
         stateLine: root.stateLine
         bodies: ({
             style: styleBody,
-            results: ["hiddenApps", "pinnedApps", "sections"].some(c => styles.supports(c)) ? resultsBody : null
+            results: ["hiddenApps", "pinnedApps", "sections"].some(c => styles.supports(c)) ? resultsBody : null,
+            own: ownBody
         })
     }
 
@@ -184,6 +188,70 @@ Item {
                 ink: Lithic.jasper
                 wrapMode: Text.Wrap
                 elide: Text.ElideNone
+            }
+        }
+    }
+
+    readonly property var entriesBind: ({ store: "entries", key: "list" })
+    readonly property var entries: Changes.value(root.entriesBind) || []
+    function setEntries(list, notice) {
+        Changes.set(root.entriesBind, list, "Your own entries", "launcher", notice);
+    }
+
+    Component {
+        id: ownBody
+        Column {
+            spacing: LithicTokens.space.s2
+            Label {
+                width: parent.width
+                text: I18n.tr("Commands, scripts and web addresses you add here show in every launcher, like an app. Removing one takes away only the entry.")
+                typeRole: "detail"
+                inkRole: "fg2"
+                wrapMode: Text.Wrap
+                elide: Text.ElideNone
+            }
+            Slab {
+                width: parent.width
+                ListEditor {
+                    width: parent.width
+                    model: root.entries
+                    accessibleName: I18n.tr("Your own entries")
+                    addText: I18n.tr("Add an entry")
+                    doneText: I18n.tr("Add")
+                    emptyText: I18n.tr("No entries of your own yet.")
+                    titleOf: item => String(item.name || "")
+                    detailOf: item => String(item.command || "")
+                    editor: Component { EntryEditor {} }
+                    onAdded: item => root.setEntries(root.entries.concat([Object.assign({}, item, { id: Changes.stores.entries.newId(item.name) })]),
+                                                     I18n.tr("%1 added to the launcher").arg(item.name))
+                    onEdited: (index, item) => root.setEntries(root.entries.map((e, i) => i === index ? item : e), I18n.tr("%1 changed").arg(item.name))
+                    onRemoved: index => root.setEntries(root.entries.filter((e, i) => i !== index),
+                                                        I18n.tr("%1 removed from the launcher").arg(root.entries[index].name))
+                }
+            }
+            Row {
+                width: parent.width
+                visible: entryError.text !== ""
+                spacing: LithicTokens.space.s3
+                Label {
+                    id: entryError
+                    anchors.verticalCenter: parent.verticalCenter
+                    width: parent.width - entryRetry.width - parent.spacing
+                    text: Changes.error(root.entriesBind)
+                    typeRole: "detail"
+                    ink: Lithic.jasper
+                    wrapMode: Text.Wrap
+                    elide: Text.ElideNone
+                }
+                Plaque {
+                    id: entryRetry
+                    anchors.verticalCenter: parent.verticalCenter
+                    kind: "quiet"
+                    small: true
+                    glyph: "refresh"
+                    text: I18n.tr("Retry")
+                    onClicked: Changes.retry(root.entriesBind)
+                }
             }
         }
     }

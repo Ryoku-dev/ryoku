@@ -41,6 +41,13 @@ func main() {
 		os.Stdout.Write(b)
 		fmt.Println()
 	case "apps":
+		if len(args) > 1 && args[1] == "entries" {
+			if err := runAppEntries(args[2:]); err != nil {
+				fmt.Fprintln(os.Stderr, "ryoku-hub:", err)
+				os.Exit(1)
+			}
+			return
+		}
 		if err := printApps(); err != nil {
 			fmt.Fprintln(os.Stderr, "ryoku-hub:", err)
 			os.Exit(1)
