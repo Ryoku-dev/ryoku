@@ -179,6 +179,11 @@ func runOperation(ctx context.Context, encoder *json.Encoder, client *wm.Client,
 	if op.Access == confirm && !confirmed {
 		return fmt.Errorf("%s needs owner confirmation. Preview it first and run with --confirm after approval", op.Label)
 	}
+	if op.slow {
+		var cancel context.CancelFunc
+		ctx, cancel = context.WithTimeout(context.WithoutCancel(ctx), 15*time.Minute)
+		defer cancel()
+	}
 	var result string
 	if op.execute != nil {
 		result, err = op.execute(ctx, argv)

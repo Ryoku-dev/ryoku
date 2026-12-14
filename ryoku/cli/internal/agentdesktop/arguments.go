@@ -18,6 +18,7 @@ import (
 var (
 	desktopID  = regexp.MustCompile(`^[a-zA-Z0-9][a-zA-Z0-9_.-]{0,190}\.desktop$`)
 	appID      = regexp.MustCompile(`^[a-zA-Z0-9][a-zA-Z0-9_.-]{0,190}$`)
+	targetName = regexp.MustCompile(`^[a-zA-Z0-9][a-zA-Z0-9_.:@+-]{0,190}$`)
 	identifier = regexp.MustCompile(`^[a-zA-Z0-9][a-zA-Z0-9_.-]{0,79}(/[a-zA-Z0-9][a-zA-Z0-9_.-]{0,79})?$`)
 )
 
@@ -137,6 +138,27 @@ func resolveParameter(param parameter, value string, state wm.Snapshot) (string,
 		if !slices.Contains(param.Choices, value) {
 			return "", "", fmt.Errorf("choose %s", strings.Join(param.Choices, ", "))
 		}
+	case "pid", "unix-ms":
+		bits := 64
+		if param.Type == "pid" {
+			bits = 32
+		}
+		n, err := strconv.ParseInt(value, 10, bits)
+		if err != nil || n <= 0 {
+			return "", "", fmt.Errorf("enter a positive %s", param.Type)
+		}
+		return strconv.FormatInt(n, 10), "", nil
+	case "name":
+		if !targetName.MatchString(value) {
+			return "", "", fmt.Errorf("use a name exactly as RyoManager lists it")
+		}
+		return value, value, nil
+	case "nice":
+		n, err := strconv.Atoi(value)
+		if err != nil || n < -20 || n > 19 {
+			return "", "", fmt.Errorf("enter a number from -20 to 19")
+		}
+		return strconv.Itoa(n), "", nil
 	case "coordinate", "size", "percent":
 		n, err := strconv.ParseInt(value, 10, 32)
 		if err != nil || (param.Type == "size" && n < 1) || (param.Type == "percent" && (n < 0 || n > 100)) {

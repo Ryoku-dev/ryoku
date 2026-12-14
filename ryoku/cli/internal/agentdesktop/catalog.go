@@ -24,6 +24,8 @@ type operation struct {
 	program string
 	prefix  []string
 	execute func(context.Context, []string) (string, error)
+	// Waits for a password prompt or a package manager.
+	slow bool
 }
 
 const (
@@ -39,10 +41,14 @@ func choices(name string, options ...string) parameter {
 }
 
 var (
-	windowID    = arg("window", "window-id")
-	workspaceID = arg("workspace", "workspace-id")
-	outputName  = arg("output", "output-name")
-	onOff       = choices("state", "on", "off")
+	windowID      = arg("window", "window-id")
+	workspaceID   = arg("workspace", "workspace-id")
+	outputName    = arg("output", "output-name")
+	onOff         = choices("state", "on", "off")
+	managerPeriod = choices("range", "15m", "1h", "6h", "24h", "3d", "7d", "30d")
+	managerMetric = choices("metric", "cpu", "memory", "disk", "network", "gpu", "temperature", "battery", "processes")
+	managerTime   = arg("time-ms", "unix-ms")
+	managerPID    = arg("pid", "pid")
 )
 
 func windowOperation(id, label, access string, action wm.Action, args ...parameter) operation {
@@ -51,6 +57,21 @@ func windowOperation(id, label, access string, action wm.Action, args ...paramet
 
 func commandOperation(id, label, access, program string, prefix []string, args ...parameter) operation {
 	return operation{ID: id, Label: label, Access: access, Source: "desktop", Arguments: args, program: program, prefix: prefix}
+}
+
+func managerOperation(id, label, verb, hint string, params ...parameter) operation {
+	op := commandOperation("manager."+id, label, read, "ryoku-manager", []string{verb}, params...)
+	op.Hint = "RyoManager. " + hint
+	return op
+}
+
+// managerChange runs one RyoManager verb that writes. The app checks the target
+// again, and asks for a password itself when the change needs one.
+func managerChange(verb, label, access, hint string, params ...parameter) operation {
+	op := managerOperation(verb, label, verb, hint, params...)
+	op.Access = access
+	op.slow = true
+	return op
 }
 
 var catalog = []operation{
@@ -78,6 +99,37 @@ var catalog = []operation{
 		Hint:      "Pass the song, artist, or both. Ryotunes searches the active music provider and verifies playback.",
 		Arguments: []parameter{arg("song or artist", "query")}, program: "ryotunes-cli", execute: playMusic,
 	},
+	managerOperation("status", "Show current system performance", "status", "Reads CPU, memory, disk, network, GPU, battery, temperature and process count."),
+	managerOperation("processes", "Find the busiest processes", "processes", "Lists up to 25 processes sorted by cpu, memory or disk.", choices("sort", "cpu", "memory", "disk")),
+	managerOperation("process", "Inspect a running process", "process", "Reads one current PID, including its CPU, memory, thread count and disk rate.", arg("pid", "pid")),
+	managerOperation("history", "Review past resource usage", "history", "Finds peak readings for cpu, memory, disk, network, gpu, battery, temperature or processes over 15m, 1h, 6h, 24h, 3d, 7d or 30d.", managerPeriod, managerMetric),
+	managerOperation("history-until", "Inspect a specific time window", "history", "Ends a history query at the given Unix millisecond. Use a shorter range to zoom in on a spike.", managerPeriod, managerMetric, managerTime),
+	managerOperation("events", "Find historical events and warnings", "events", "Shows app starts, exits, power changes and resource warnings over 15m, 1h, 6h, 24h, 3d, 7d or 30d.", managerPeriod),
+	managerOperation("at", "Inspect the busiest processes at a recorded time", "at", "Reads the exact sample and its busiest tasks. Use a time from history or events in Unix milliseconds.", managerTime),
+	managerOperation("services", "List loaded services", "services", "Shows service names and states. Choose user or system.", choices("scope", "user", "system")),
+	managerOperation("startup", "List startup apps", "startup", "Reads Ryoku and XDG sign-in entries without arguments."),
+	managerOperation("storage", "Check available storage", "storage", "Reads used, available and total bytes once per mounted local volume. Excludes paths and device names."),
+	managerOperation("apps", "Find the largest installed apps", "apps", "Lists up to 25 packages by installed size, plus totals, unknown sizes and pending Ryoku app updates."),
+	managerOperation("power", "Check the power profile and charge limit", "power", "Reads the active power mode, available profiles and supported charging and PCIe settings."),
+	managerOperation("activity", "Review time powered on", "activity", "Reads daily hours awake for the last 14 days and boot history from the system journal."),
+	managerOperation("drives", "List drives and volumes", "drives", "Shows drives, volumes, drive letters, health and unallocated space. Excludes mount paths."),
+	managerOperation("connections", "Check for suspicious connections", "connections", "Lists network connections that stand out, the reason for each, and the addresses blocked now."),
+	managerChange("end-process", "End a process", confirm, "Asks one process to exit. Unsaved work in it is lost.", managerPID),
+	managerChange("suspend-process", "Pause a process", change, "Freezes one process until it is resumed.", managerPID),
+	managerChange("resume-process", "Resume a paused process", change, "Continues a process paused before.", managerPID),
+	managerChange("set-priority", "Change the priority of a process", change, "Nice runs from -20, first in line, to 19, last. Raising priority needs a password.", managerPID, arg("nice", "nice")),
+	managerChange("service", "Start, stop or restart a user service", confirm, "Takes one loaded unit from manager.services user.", choices("action", "start", "stop", "restart"), arg("unit", "name")),
+	managerChange("set-profile", "Switch the power profile", change, "Uses a profile that manager.power lists.", choices("profile", "power-saver", "balanced", "performance")),
+	managerChange("charge-limit", "Set the battery charge limit", change, "Stops charging at 50 to 100 percent on supported laptops.", arg("percent", "percent")),
+	managerChange("startup-entry", "Turn a startup entry on or off", change, "Takes a file from manager.startup, such as chat.desktop.", onOff, arg("file", "name")),
+	managerChange("app", "Install, update or remove an app", confirm, "Takes a key from manager.apps. The person types their password on screen.", choices("action", "install", "update", "remove"), arg("key", "name")),
+	managerChange("mount", "Open a volume", change, "Takes a volume from manager.drives, such as sda1.", arg("device", "name")),
+	managerChange("unmount", "Close a volume", change, "Takes an open volume from manager.drives.", arg("device", "name")),
+	managerChange("eject", "Safely remove a drive", change, "Closes every volume of a drive from manager.drives, such as sda, and powers it off.", arg("device", "name")),
+	managerChange("block-address", "Block a network address", confirm, "Drops all traffic with one IP address until the computer restarts.", arg("ip", "name")),
+	managerChange("unblock-address", "Unblock a network address", change, "Allows an address again that RyoManager blocked.", arg("ip", "name")),
+	managerOperation("check-update", "Check for a RyoManager update", "check-update", "Checks the installed and available versions in the Ryoku package catalogue."),
+	managerOperation("version", "Show the RyoManager version", "--version", "Prints the running application version."),
 	commandOperation("music.open", "Open Ryotunes", change, "ryotunes-cli", []string{"show"}),
 	commandOperation("music.status", "Read what is playing in Ryotunes", read, "ryotunes-cli", []string{"get_playback"}),
 	commandOperation("music.next", "Skip to the next Ryotunes track", change, "ryotunes-cli", []string{"next_track"}),
