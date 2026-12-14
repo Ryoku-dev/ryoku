@@ -66,7 +66,7 @@ Item {
             size: root.coverSize
             round: Media.playing && root.visible && root.present
                 && S.Prefs.coverSpin && !K.Style.still
-            spinning: round
+            spinning: round && !root.scene.autoHidden
         }
 
         Column {

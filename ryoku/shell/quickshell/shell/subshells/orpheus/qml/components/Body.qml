@@ -360,7 +360,8 @@ Item {
     }
 
     component Drop: BlobWave {
-        levels: body.waveActive && body.prefs.gain > 0 ? AudioBars.levels : []
+        levels: body.waveActive && body.prefs.gain > 0 && K.Look.ambientMotion
+            ? AudioBars.levels : []
         gain: body.prefs.gain
         points: Math.round(Math.min(64, Math.max(12,
             width / (12 * K.Style.scale))))

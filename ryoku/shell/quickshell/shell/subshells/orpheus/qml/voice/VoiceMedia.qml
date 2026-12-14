@@ -48,7 +48,7 @@ Item {
             source: root.art
             size: 22 * K.Style.scale
             round: Media.playing && root.visible && S.Prefs.coverSpin && !K.Style.still
-            spinning: round
+            spinning: round && !root.scene.autoHidden
         }
 
         Column {

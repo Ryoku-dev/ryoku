@@ -48,8 +48,14 @@ Item {
             easing.bezierCurve: K.Style.effectsCurve
         }
     }
-    onFileChanged: load()
-    Component.onCompleted: load()
+    // `file` also changes while the slot itself is built; loading there as well
+    // built every module twice.
+    property bool built: false
+    onFileChanged: if (built) load()
+    Component.onCompleted: {
+        built = true;
+        load();
+    }
 
     Behavior on width {
         enabled: !K.Style.still

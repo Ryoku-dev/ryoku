@@ -56,7 +56,7 @@ Singleton {
     readonly property bool busy: action.running || authoriser.running
 
     property var owners: []
-    readonly property bool watching: root.owners.length > 0
+    readonly property bool watching: root.owners.length > 0 && !Presence.dark
     function setActive(owner, enabled) {
         root.owners = MenuPoll.setOwnership(root.owners, owner, enabled);
     }

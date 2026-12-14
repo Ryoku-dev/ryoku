@@ -112,13 +112,13 @@ Singleton {
             }
         }
     }
-    // cheap heartbeat only while there is something to track: a dead supervisor
-    // (stream gone for good) must read as off, and an aside state must survive a
-    // launcher reopen. One initial read covers a restart mid-broadcast.
+    // cheap heartbeat only while on air: a dead supervisor (stream gone for good)
+    // must read as off. A parked station changes only through a verb, which
+    // refreshes by itself. One initial read covers a restart mid-broadcast.
     Timer {
         interval: 4000
         repeat: true
-        running: root.on || root.aside !== null
+        running: root.on
         onTriggered: {
             root.refresh();
             // grandfathering ends the moment the old music actually stops: a
