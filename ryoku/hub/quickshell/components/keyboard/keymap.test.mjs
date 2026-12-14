@@ -5,26 +5,29 @@ import test from "node:test";
 
 const source = fs.readFileSync(new URL("./keymap.js", import.meta.url), "utf8").replace(/^\.pragma library\s*$/m, "");
 const sandbox = {};
-vm.runInNewContext(source + "\nthis.api = { primary, secondary, secondaryVariant, variantString, hasSwitchKey, withSwitchKey, layoutString };", sandbox);
+vm.runInNewContext(source + "\nthis.api = { primary, secondary, secondaryVariant, slots, variantString, hasSwitchKey, withSwitchKey, layoutString };", sandbox);
 const k = sandbox.api;
 
+const styles = (layouts, variants) => k.variantString(k.slots(layouts, variants));
+
 test("one layout keeps only its own style", () => {
-    assert.equal(k.variantString("azerty", "", false), "azerty");
-    assert.equal(k.variantString("", "winkeys", false), "");
+    assert.equal(styles("fr", "azerty"), "azerty");
+    assert.equal(styles("fr", ",winkeys"), "");
 });
 
 test("each style stands in the slot of its layout", () => {
-    assert.equal(k.variantString("azerty", "", true), "azerty,");
-    assert.equal(k.variantString("", "winkeys", true), ",winkeys");
-    assert.equal(k.variantString("azerty", "winkeys", true), "azerty,winkeys");
-    assert.equal(k.variantString("", "", true), "");
+    assert.equal(styles("fr,ir", "azerty"), "azerty,");
+    assert.equal(styles("fr,ir", ",winkeys"), ",winkeys");
+    assert.equal(styles("fr,ir", "azerty, winkeys"), "azerty,winkeys");
+    assert.equal(styles("fr,ir", ","), "");
+    assert.equal(styles("fr,ir,de", ",,nodeadkeys"), ",,nodeadkeys");
 });
 
-test("changing the first style leaves the second one's slot as it was", () => {
-    var now = ",winkeys";
-    assert.equal(k.variantString("nodeadkeys", k.secondaryVariant(now), true), "nodeadkeys,winkeys");
-    now = "azerty,winkeys";
-    assert.equal(k.variantString("", k.secondaryVariant(now), true), ",winkeys");
+test("a blank slot takes its style with it", () => {
+    const s = k.slots("us,,de", ",x,nodeadkeys");
+    assert.equal(k.layoutString(s), "us,de");
+    assert.equal(k.variantString(s), ",nodeadkeys");
+    assert.equal(k.layoutString(k.slots("", "")), "");
 });
 
 test("the second style is read from its slot, never from the first", () => {

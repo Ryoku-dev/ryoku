@@ -58,7 +58,10 @@ Item {
 
     readonly property var variantOptions: [{ code: "", name: I18n.tr("Default") }].concat(root.variants)
     readonly property var secondVariantOptions: [{ code: "", name: I18n.tr("Default") }].concat(root.secondVariants)
-    readonly property var secondOptions: [{ code: "", name: I18n.tr("None") }].concat(root.layouts.filter(l => l.code !== root.first))
+    readonly property var more: Changes.value(root.kb("more")) || []
+    // the second layout cannot go while a later one follows it
+    readonly property var secondOptions: (root.more.length > 0 ? [] : [{ code: "", name: I18n.tr("None") }])
+        .concat(root.layouts.filter(l => l.code !== root.first))
 
     function prepared(row) {
         if ((row.id === "layout" || row.id === "second-layout") && root.layoutsFailed)
@@ -95,6 +98,9 @@ Item {
     readonly property string stateLine: {
         if (!root.typing)
             return "";
+        if (root.more.length > 0)
+            return I18n.tr("You type in %1, with %2 kept ready.").arg(root.typing)
+                .arg([root.second].concat(root.more.map(s => s.code)).map(c => root.layoutName(c)).join(", "));
         if (root.second && root.switchKeys)
             return I18n.tr("You type in %1. %2 switches to %3.").arg(root.typing)
                 .arg(Changes.value(root.kb("switch")) === "grp:win_space_toggle" ? "Super+Space" : "Alt+Shift")
@@ -230,7 +236,7 @@ Item {
         schema: root.schema
         stateLine: root.stateLine
         controls: ({ "layout": layoutControl, "variant": variantControl, "second-layout": secondControl,
-                      "second-variant": secondVariantControl, "everywhere": copyControl })
+                      "second-variant": secondVariantControl, "more-layouts": moreControl, "everywhere": copyControl })
         footers: root.layoutsFailed || root.variantsFailed || root.secondVariantsFailed ? ({ layouts: readFailed, everywhere: everywhereFooter })
                                                          : ({ everywhere: everywhereFooter })
     }
@@ -299,6 +305,17 @@ Item {
                 chooser.openWith(I18n.tr("Style of %1").arg(root.layoutName(root.second)), root.secondVariantOptions, secondVariantChoice.current,
                                  code => secondVariantChoice.commit(code), secondVariantChoice);
             }
+        }
+    }
+
+    Component {
+        id: moreControl
+        MoreLayouts {
+            layouts: root.layouts
+            taken: [root.first, root.second]
+            picker: chooser
+            readVariants: root.readVariants
+            layoutName: root.layoutName
         }
     }
 

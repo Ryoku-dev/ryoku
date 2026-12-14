@@ -57,7 +57,7 @@ Implemented:
   into `settings.toml` by `apply_input.go`. The Keyboard rows cover layout,
   style, second layout and switch key, repeat rate and delay, and Num Lock.
   Umbriel's native multi-layout and XKB option support lets the provider claim
-  `keyboardLayoutSwitch`, so the second-layout rows are shown and work live.
+  `keyboardLayoutSwitch`, so the rows for more than one layout are shown and work live.
 - provider input rows and the neutral focus row, written by `apply_wm.go` and
   declared in `schema.json`
 

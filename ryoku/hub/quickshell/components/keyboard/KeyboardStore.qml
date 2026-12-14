@@ -42,6 +42,7 @@ QtObject {
         case "variant": return Keymap.primary(store.desk(store.variantBind));
         case "second": return Keymap.secondary(layout);
         case "secondVariant": return Keymap.secondaryVariant(store.desk(store.variantBind));
+        case "more": return Keymap.slots(layout, store.desk(store.variantBind)).slice(2);
         case "hasSecond": return Keymap.secondary(layout) !== "";
         case "switch": return Keymap.pick(options, Keymap.switchIds);
         case "caps": return Keymap.pick(options, Keymap.capsIds);
@@ -62,35 +63,51 @@ QtObject {
         Changes.write(bind, value, "", "keyboard");
     }
 
+    function putSlots(slots, key, v) {
+        store.put(store.layoutBind, Keymap.layoutString(slots), key, v);
+        store.put(store.variantBind, Keymap.variantString(slots), key, v);
+    }
+
     function write(key, v, done) {
-        var layout = store.desk(store.layoutBind), options = store.desk(store.optionsBind);
-        var first = Keymap.primary(layout), second = Keymap.secondary(layout);
-        var variantText = store.desk(store.variantBind);
-        var variant = Keymap.primary(variantText), secondVariant = Keymap.secondaryVariant(variantText);
+        var options = store.desk(store.optionsBind);
+        var slots = Keymap.slots(store.desk(store.layoutBind), store.desk(store.variantBind));
+        var first = slots[0];
         switch (key) {
         case "layout":
             var memory = Object.assign({}, store.variantFor);
-            memory[first] = variant;
+            memory[first.code] = first.variant;
             store.variantFor = memory;
             var chosen = String(v || "us");
-            // a second layout the same as the first goes, and its style with it
-            var kept = second === chosen ? "" : second;
-            store.put(store.layoutBind, Keymap.layoutString(chosen, kept), key, v);
-            store.put(store.variantBind, Keymap.variantString(memory[chosen] || "", kept ? secondVariant : "", kept !== ""), key, v);
+            // a later layout the same as the first goes, and its style with it
+            store.putSlots([{ code: chosen, variant: memory[chosen] || "" }].concat(slots.slice(1).filter(s => s.code !== chosen)), key, v);
             break;
         case "variant":
-            store.put(store.variantBind, Keymap.variantString(String(v || ""), secondVariant, second !== ""), key, v);
+            first.variant = String(v || "");
+            store.putSlots(slots, key, v);
             break;
         case "second":
-            var next = String(v || "") === first ? "" : String(v || "");
+            var next = String(v || "");
+            if (next === "" || next === first.code) {
+                store.putSlots([first], key, v);
+                break;
+            }
             // a style belongs to its layout, so a different second layout starts on its default
-            store.put(store.layoutBind, Keymap.layoutString(first, next), key, v);
-            store.put(store.variantBind, Keymap.variantString(variant, next === second ? secondVariant : "", next !== ""), key, v);
-            if (next && !second)
+            var same = slots.length > 1 && slots[1].code === next;
+            store.putSlots([first, same ? slots[1] : { code: next, variant: "" }].concat(slots.slice(2).filter(s => s.code !== next)), key, v);
+            if (slots.length < 2)
                 store.put(store.optionsBind, Keymap.withSwitchKey(options), key, v);
             break;
         case "secondVariant":
-            store.put(store.variantBind, Keymap.variantString(variant, String(v || ""), true), key, v);
+            if (slots.length < 2)
+                break;
+            slots[1].variant = String(v || "");
+            store.putSlots(slots, key, v);
+            break;
+        case "more":
+            var more = [];
+            for (var i = 0; v && i < v.length; i++)
+                more.push({ code: String(v[i].code), variant: String(v[i].variant || "") });
+            store.putSlots(slots.slice(0, 2).concat(slots.length > 1 ? more : []).slice(0, Keymap.maxLayouts), key, v);
             break;
         case "switch":
             store.put(store.optionsBind, Keymap.withFamily(options, Keymap.switchIds, String(v || "")), key, v);

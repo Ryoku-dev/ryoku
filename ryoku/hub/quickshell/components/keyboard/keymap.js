@@ -1,7 +1,8 @@
 .pragma library
 
-// the layout and variant strings hold one or two layouts by position ("fr,us",
+// the layout and variant strings hold up to four layouts by position ("fr,us",
 // "azerty,"); the option string holds every option, one family per control
+var maxLayouts = 4;
 var capsIds = ["caps:escape", "ctrl:nocaps", "caps:swapescape", "caps:none"];
 var composeIds = ["compose:ralt", "compose:menu"];
 // grp:caps_toggle belongs to the family so it never leaks into the free text,
@@ -64,17 +65,21 @@ function withExtra(options, text) {
     return keep.concat(tokens(text)).join(",");
 }
 
-function layoutString(first, second) {
-    return second ? first + "," + second : first;
+// [{ code, variant }], one per layout in order; a blank layout after the first is no layout
+function slots(layouts, variants) {
+    var v = parts(variants);
+    return parts(layouts).map((c, i) => ({ code: c.trim(), variant: String(v[i] || "").trim() }))
+        .filter((s, i) => i === 0 || s.code !== "");
+}
+
+function layoutString(slots) {
+    return slots.map(s => s.code).join(",");
 }
 
 // xkb aligns variants to layouts by position: "pv" for one layout, then "pv," or ",sv" or
-// "pv,sv" for two; an empty slot after an empty first one is left out
-function variantString(variant, secondVariant, hasSecond) {
-    var first = String(variant || ""), second = String(secondVariant || "");
-    if (!hasSecond)
-        return first;
-    return second ? first + "," + second : (first ? first + "," : "");
+// "pv,sv" for two; no style at all is an empty string
+function variantString(slots) {
+    return slots.some(s => s.variant !== "") ? slots.map(s => s.variant).join(",") : "";
 }
 
 // whether some option already switches layouts, whichever key it names
