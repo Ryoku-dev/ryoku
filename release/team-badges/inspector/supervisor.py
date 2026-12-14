@@ -199,7 +199,7 @@ class Supervisor:
         self.config=config;self.gate=Gate(config['gateOrigin'],private_file(config['tokenFile'],4096).decode().strip())
         from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
         self.key=Ed25519PrivateKey.from_private_bytes(private_file(config['signingKeyFile'],32))
-        self.stop=threading.Event()
+        self.stop=threading.Event();self.handled=False
         self.state=Path(config['stateDir']);self.state.mkdir(parents=True,exist_ok=True,mode=0o700)
         s=self.state.lstat();require(stat.S_ISDIR(s.st_mode) and s.st_uid==os.geteuid() and not s.st_mode&0o077,'private incoming directory')
         self.lock=open(self.state/'supervisor.lock','a+b');fcntl.flock(self.lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
@@ -268,23 +268,26 @@ class Supervisor:
     def once(self):
         job=self.gate.post('/internal/inspection/claim',{})
         if job is None:return False
+        self.handled=True
         self.process(job);return True
 
 
 def main():
-    parser=argparse.ArgumentParser();parser.add_argument('--config',required=True);parser.add_argument('--loop',action='store_true');args=parser.parse_args()
+    parser=argparse.ArgumentParser();parser.add_argument('--config',required=True);parser.add_argument('--one-job',action='store_true',help='poll until one job has been handled, or a day has passed, then exit');args=parser.parse_args()
     os.umask(0o077)
     supervisor=Supervisor(loads(private_file(args.config,16384)))
     signal.signal(signal.SIGTERM,lambda *_:supervisor.stop.set());signal.signal(signal.SIGINT,lambda *_:supervisor.stop.set())
+    # The VM around this process is thrown away when it exits, so one job is all it may ever see.
+    # The daily exit picks up a new image and the gate's current address while idle.
+    until=time.monotonic()+86400
     while not supervisor.stop.is_set():
         try:
-            worked=supervisor.once()
+            supervisor.once()
         except Exception as error:
-            print('inspection rejected: '+type(error).__name__,flush=True)
-            if not args.loop:return 1
-            worked=False
-        if not args.loop:return 0
-        if not worked:supervisor.stop.wait(5)
+            print('inspection rejected: '+type(error).__name__+' '+str(getattr(error,'code','') or getattr(error,'reason',''))[:200],flush=True)
+            if not args.one_job:return 1
+        if not args.one_job or supervisor.handled or time.monotonic()>=until:return 0
+        supervisor.stop.wait(5)
     return 0
 
 

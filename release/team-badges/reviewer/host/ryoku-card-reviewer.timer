@@ -1,11 +1,10 @@
 [Unit]
-Description=Serialized Ryoku card review pass every 5 minutes
+Description=Serialized Ryoku card review pass every minute (a person's approval waits for this pass to be signed)
 
 [Timer]
 OnBootSec=5min
-OnUnitInactiveSec=5min
-RandomizedDelaySec=30s
-AccuracySec=30s
+OnUnitInactiveSec=1min
+AccuracySec=5s
 
 [Install]
 WantedBy=timers.target

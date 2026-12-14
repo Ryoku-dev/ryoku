@@ -90,6 +90,41 @@ class ReviewBoundaries(unittest.TestCase):
                 with self.assertRaises(r.Refusal):
                     self.approve(detail, cert, keys, "https://different.example" if mutation == "audience" else "https://gate.example")
 
+    def staff(self, mutation=None):
+        detail, cert, keys = authority()
+        desk, by = bytes(range(3, 35)), "discord:123456789012345678"
+        request = detail["signingRequest"]
+        statement = {"v": 1, "keyId": "desk", "jobId": detail["id"], "certificateSha": detail["certificateSha"], "verdict": "approve", "reason": "Looks fine", "by": by, "at": 1795180000}
+        if mutation in ("jobId", "certificateSha", "verdict", "by", "at"):
+            statement[mutation] = {"jobId": "00000000-0000-4000-8000-000000000001", "certificateSha": "9" * 64, "verdict": "reject", "by": "discord:999999999999999999", "at": 1795170000}[mutation]
+        request["staffDecision"] = signed(statement, "ryoku-staff-decision-v1", bytes(32) if mutation == "forged" else desk)
+        request["decision"].update(role="staff", actor=by)
+        review = request["contentReview"]
+        review.update(role="staff", actor=by)
+        review["submitted"].update(model="manual", reviewVersion="staff-v1")
+        review["sha"] = r.digest(r.encoded({key: review[key] for key in ("v", "jobId", "actor", "role", "at", "submitted")}))
+        request["payload"]["contentReviewSha"] = review["sha"]
+        registry = {"desk": {"publicKey": public(desk), "revoked": mutation == "revoked"}}
+        return r.approval_envelope(detail, cert, keys, bytes(range(2, 34)), "review-test", "local-test", "https://gate.example", None, None if mutation == "unconfigured" else registry)
+
+    def test_a_maintainers_signed_decision_authorises_one_publication(self):
+        payload = r.verify_envelope(self.staff(), "ryoku-design-approval-v3", public(bytes(range(2, 34))))
+        self.assertEqual((payload["reviewerRole"], payload["keyId"]), ("mika", "review-test"))
+        for mutation in ("forged", "revoked", "unconfigured", "jobId", "certificateSha", "verdict", "by", "at"):
+            with self.subTest(mutation=mutation), self.assertRaises(r.Refusal):
+                self.staff(mutation)
+
+    def test_a_card_that_breaks_the_models_answer_goes_to_a_person(self):
+        class Model:
+            def __init__(self, content): self.content = content
+            def json(self, method, path, *args, **kwargs):
+                return [{"is_processing": False}] if path == "/slots" else {"choices": [{"message": {"content": self.content}}]}
+        image = {"base64": b64(png())}
+        for content in ("APPROVED", None, '{"verdict":"approve","reason":"x"}', '{"verdict":"clear"}', "[]", '{"verdict":"clear","reason":""}'):
+            with self.subTest(content=content):
+                self.assertEqual(r.classify_one(Model(content), "local-test", image)["verdict"], "uncertain")
+        self.assertEqual(r.classify_one(Model('{"verdict":"clear","reason":"plain"}'), "local-test", image)["verdict"], "clear")
+
     def test_report_bytes_and_all_source_frames_are_required(self):
         image = png()
         evidence = {"mime": "image/png", "sha256": r.digest(image), "base64": b64(image), "sourceAsset": "hero.gif", "frameIndex": 0}
@@ -201,7 +236,7 @@ class ReviewBoundaries(unittest.TestCase):
         thread.start()
         try:
             gate = r.Client(f"http://127.0.0.1:{server.server_port}", loopback_http=True)
-            self.assertEqual(r.claim_next_job(gate, "local-test"), ids[3])
+            self.assertEqual(r.claim_next_job(gate, "local-test"), (ids[3], False))
             self.assertEqual(claimed, [ids[2], ids[3]])
             mode["loop"] = True
             with self.assertRaisesRegex(r.Refusal, "queue-cursor-loop"):

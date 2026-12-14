@@ -91,3 +91,15 @@ export async function approval(envelope, expected, env) {
   if (authority.role !== expected.reviewerRole || canonical(opened.payload) !== canonical({ ...expected, keyId: candidate.keyId })) fail('Design authority scope mismatch', 403);
   return opened;
 }
+// A Discord member's decision, signed by the card desk so that neither this gate nor the desk's
+// bearer token alone can make the reviewer sign a publication.
+export const STAFF_ACTOR = /^discord:[0-9]{15,20}$/;
+export async function staffDecision(envelope, env) {
+  let candidate; try { candidate = JSON.parse(new TextDecoder().decode(decode64(envelope?.payload))); } catch { fail('Invalid staff decision'); }
+  text(candidate?.keyId, 80);
+  const opened = await openEnvelope(envelope, 'ryoku-staff-decision-v1', registry(env.STAFF_DECISION_KEYS, candidate.keyId).publicKey), p = opened.payload;
+  fields(p, ['v', 'keyId', 'jobId', 'certificateSha', 'verdict', 'reason', 'by', 'at']);
+  text(p.reason, 1024);
+  if (p.v !== 1 || !hex(p.certificateSha) || !['approve', 'reject'].includes(p.verdict) || typeof p.by !== 'string' || !STAFF_ACTOR.test(p.by) || !Number.isSafeInteger(p.at)) fail('Invalid staff decision');
+  return opened;
+}

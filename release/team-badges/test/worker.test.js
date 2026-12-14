@@ -115,7 +115,7 @@ test('picture hash, size and dimensions are checked and replaced pictures are de
 test('approved designs require an active badge of any role and a pack, honor ordering and disappear on revocation', async () => {
   const state = await setup();
   const packBytes = new Uint8Array([80, 75, 3, 4]), sha = await pending(state, packBytes);
-  const approval = await code('RYD', state.mika, { issuer: 2, sha, login: 'Neur0map' });
+  const approval = await code('RYD', state.owner, { sha, login: 'Neur0map' });
   const refused = await call(state.env, 'POST', '/v1/designs', approval);
   assert.equal(refused.status, 400);
   assert.equal((await refused.json()).error, 'Design requires an active badge');
@@ -142,6 +142,13 @@ test('approved designs require an active badge of any role and a pack, honor ord
   assert.deepEqual((await (await call(state.env, 'GET', '/v1/list')).json()).designs, [newer]);
   await call(state.env, 'POST', '/v1/revoke', await code('RYX', state.owner, { id: badge.id }));
   assert.deepEqual((await (await call(state.env, 'GET', '/v1/list')).json()).designs, []);
+});
+
+test('only the owner may use the badge design route: members submit through the reviewed one', async () => {
+  const state = await setup(), bytes = new Uint8Array([80, 75, 3, 4]), sha = await pending(state, bytes), path = `/v1/pending/${sha}`;
+  await publish(state);
+  assert.equal((await call(state.env, 'PUT', path, bytes, { 'Content-Type': 'application/zip', 'X-Ryoku-Upload': await uploadHeader(state.mika, 2, path, bytes) })).status, 403);
+  assert.equal((await call(state.env, 'POST', '/v1/designs', await code('RYD', state.mika, { issuer: 2, sha }))).status, 403);
 });
 
 test('tester and contributor designs are approved while the badge is active and refused once revoked', async () => {

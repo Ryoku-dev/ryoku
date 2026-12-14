@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Host-hardening proof for the private inspector VPS. Synthetic fixtures only, no trust keys.
+"""Host-hardening proof for the inspector VM. Synthetic fixtures only, no trust keys.
 
-Subcommands (run on the VPS with the supervisor venv python):
+Subcommands (run in the VM with the supervisor venv python):
   root        root: real decode+render via runtime_proof.main() with an inline container observer
   observe     root, background: record every managed container until --stop-file appears
   supervisor  as ryoku-supervisor: real Supervisor.process() through the sudo-delegated launcher,
@@ -163,7 +163,7 @@ def cmd_root(args):
     facts['runtimeProof'] = json.loads(proof.read_text()) if proof.exists() else None
     write(str(args.out) + '-harden.json', facts)
     print(json.dumps({'result': facts['result'], 'stages': len(stages), 'containers': facts['observer']['containersObserved'],
-                      'allRunsc': facts['observer']['allRunsc'], 'elapsed': facts['elapsedSeconds']}))
+                      'allRunsc': facts['observer']['allRunsc'], 'elapsed': facts['elapsedSeconds'], 'failure': facts.get('failure'), 'lastStage': stages[-1:]}))
     return 0 if facts['result'] == 'passed' else 1
 
 

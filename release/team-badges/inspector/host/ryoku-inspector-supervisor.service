@@ -1,26 +1,19 @@
-# Card inspection supervisor. Installed but NOT enabled; production enablement
-# and key/token enrollment are separate owner-gated steps.
+# Card inspection supervisor, inside the disposable VM (vm/). It checks one submission, signs the
+# result and exits; the VM then powers off and the host starts a fresh one from the read-only
+# image, so nothing a submission did is there for the next.
 #
-# Runs as the unprivileged ryoku-supervisor user (no shell, no docker group, no
-# general sudo). It reaches /usr/local/sbin/ryoku-inspector-run only through the
-# fixed rule in /etc/sudoers.d/ryoku-inspector, so NoNewPrivileges must stay off;
-# every other sandbox setting below is inherited by that root launcher too.
-# Network egress for this user is limited by ryoku-inspector-firewall.service.
-#
-# supervisor.py accepts only private files owned by its own UID, so the config,
-# gate token and inspection seed live in /etc/ryoku-inspector/private
-# (root:ryoku-supervisor 0750) as ryoku-supervisor-owned 0400 files. /etc is
-# read-only to the service (ProtectSystem=strict). supervisor.json must use:
-#   tokenFile       /etc/ryoku-inspector/private/gate-token
-#   signingKeyFile  /etc/ryoku-inspector/private/inspection-key
-#   launcher        /usr/local/sbin/ryoku-inspector-run
-#   stateDir        /var/lib/ryoku-inspector/incoming
+# Runs as the unprivileged ryoku-supervisor user (no shell, no docker group, no general sudo).
+# It reaches /usr/local/sbin/ryoku-inspector-run only through the fixed rule in
+# /etc/sudoers.d/ryoku-inspector, so NoNewPrivileges must stay off; every other sandbox setting
+# below is inherited by that root launcher too.
 [Unit]
 Description=Ryoku card inspection supervisor
-Requires=ryoku-inspector-firewall.service var-lib-ryoku\x2dinspector-incoming.mount docker.service
-After=ryoku-inspector-firewall.service var-lib-ryoku\x2dinspector-incoming.mount docker.service network-online.target
-Wants=network-online.target
-ConditionPathExists=/etc/ryoku-inspector/private/supervisor.json
+# only the firewall is Requires: without the others this fails by itself, and failing powers off
+Requires=ryoku-inspector-firewall.service
+After=ryoku-inspector-firewall.service ryoku-inspector-secrets.service var-lib-ryoku\x2dinspector-incoming.mount docker.service network-online.target
+Wants=network-online.target ryoku-inspector-secrets.service var-lib-ryoku\x2dinspector-incoming.mount docker.service
+SuccessAction=poweroff
+FailureAction=poweroff
 
 [Service]
 Type=simple
@@ -28,10 +21,10 @@ User=ryoku-supervisor
 Group=ryoku-supervisor
 WorkingDirectory=/var/lib/ryoku-inspector/incoming
 UMask=0077
+# refuses to start if anything but the gate answers
+ExecStartPre=/usr/local/sbin/ryoku-inspector-isolation-check
 # -E -s, not -I: isolated mode drops the script's own folder, and supervisor.py imports policy.py from it
-ExecStart=/opt/ryoku-inspector-supervisor/bin/python -E -s /opt/ryoku-inspector/supervisor.py --config /etc/ryoku-inspector/private/supervisor.json --loop
-Restart=on-failure
-RestartSec=30
+ExecStart=/opt/ryoku-inspector-supervisor/bin/python -E -s /opt/ryoku-inspector/supervisor.py --config /etc/ryoku-inspector/private/supervisor.json --one-job
 TimeoutStopSec=30
 KillMode=control-group
 TasksMax=128

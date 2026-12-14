@@ -7,7 +7,7 @@ import { cardContentSHA } from '../src/card-safety.js';
 import { setup, keys, now, code, call, cardBody, deviceRecord, wordedRecord, deleteRequest, eraseRequest, jpeg } from './helpers.js';
 import { expireCards } from '../src/storage.js';
 
-const OWNER = 'o'.repeat(40);
+const OWNER = 'o'.repeat(40), STAFF = 's'.repeat(40), MEMBER = 'discord:123456789012345678';
 
 class Storage {
   data = new Map();
@@ -26,8 +26,10 @@ async function envelope(key, domain, payload) {
   return { payload: base64(raw), sig: base64(new Uint8Array(await crypto.subtle.sign('Ed25519', key.privateKey, message(domain, raw)))) };
 }
 async function fixture(t, overrides = {}) {
-  const state = await setup(), inspector = await keys(), signer = await keys(), storage = new Storage();
-  Object.assign(state.env, { ACCOUNTS_URL: 'https://accounts.invalid', CARD_GATE_TOKEN: 'a'.repeat(40), CARD_GATE_AUDIENCE: 'ryoku-card-gate-v1', SUBMISSION_AUDIENCE: 'https://cards.ryoku.dev', INSPECTOR_WORKER_TOKEN: 'w'.repeat(40), MIKA_REVIEW_TOKEN: 'm'.repeat(40), OWNER_REVIEW_TOKEN: OWNER, OWNER_REVIEW_ACCOUNT: 'ra_owneraccount', INSPECTOR_KEYS: JSON.stringify({ scanner: { publicKey: base64(inspector.raw), revoked: false } }), DESIGN_APPROVAL_KEYS: JSON.stringify({ owner: { publicKey: base64(signer.raw), revoked: false, role: 'owner' } }), INSPECTOR_PIPELINE_VERSION: 'test-pipeline-v1', INSPECTOR_POLICY_VERSION: 'test-policy-v1', MIKA_REVIEW_MODELS: '["local-test-model"]', ...overrides });
+  const state = await setup(), inspector = await keys(), signer = await keys(), desk = await keys(), storage = new Storage();
+  // most tests cover the model's own approvals, which need the switch on
+  await storage.put('autoApprove', { enabled: true, by: 'ra_owneraccount', at: 1 });
+  Object.assign(state.env, { ACCOUNTS_URL: 'https://accounts.invalid', CARD_GATE_TOKEN: 'a'.repeat(40), CARD_GATE_AUDIENCE: 'ryoku-card-gate-v1', SUBMISSION_AUDIENCE: 'https://cards.ryoku.dev', INSPECTOR_WORKER_TOKEN: 'w'.repeat(40), MIKA_REVIEW_TOKEN: 'm'.repeat(40), OWNER_REVIEW_TOKEN: OWNER, STAFF_REVIEW_TOKEN: STAFF, STAFF_DECISION_KEYS: JSON.stringify({ desk: { publicKey: base64(desk.raw), revoked: false } }), OWNER_REVIEW_ACCOUNT: 'ra_owneraccount', INSPECTOR_KEYS: JSON.stringify({ scanner: { publicKey: base64(inspector.raw), revoked: false } }), DESIGN_APPROVAL_KEYS: JSON.stringify({ owner: { publicKey: base64(signer.raw), revoked: false, role: 'owner' } }), INSPECTOR_PIPELINE_VERSION: 'test-pipeline-v1', INSPECTOR_POLICY_VERSION: 'test-policy-v1', MIKA_REVIEW_MODELS: '["local-test-model"]', ...overrides });
   // signedInOwner is an Account session the Account service vouches for as the owner: it must not review
   const identities = { signedInOwner: { accountId: 'ra_owneraccount', reviewer: 'owner' }, user: { accountId: 'test-account', cardId: state.id, device: base64(state.device.raw), termsVersion: 'terms-v1', attestationVersion: 'attest-v1', eligible: true }, other: { accountId: 'other-account', cardId: state.id, device: base64(state.device.raw), termsVersion: 'terms-v1', attestationVersion: 'attest-v1', eligible: true } };
   t.mock.method(globalThis, 'fetch', async (url, options) => {
@@ -79,7 +81,7 @@ async function fixture(t, overrides = {}) {
     assert.equal((await request('POST', `/internal/inspection/${job.id}/result`, { lease: lease.lease, certificate: signed }, state.env.INSPECTOR_WORKER_TOKEN)).status, 200);
     return { ...job, lease, cert, signed, objects };
   }
-  return { ...state, queue, storage, inspector, signer, identities, request, manifest, reserve, inspected };
+  return { ...state, queue, storage, inspector, signer, desk, identities, request, manifest, reserve, inspected };
 }
 
 test('canonical protocol refuses ambiguity, unsafe integers, duplicate JSON and cross-domain signatures', async () => {
@@ -102,9 +104,74 @@ test('admission fails closed for auth, current consent, device, eligibility and 
   assert.equal((await f.request('POST', '/v1/submissions', { manifest: m.envelope })).status, 403);
   f.identities.user.termsVersion = 'terms-v1'; f.identities.user.eligible = false;
   assert.equal((await f.request('POST', '/v1/submissions', { manifest: m.envelope })).status, 403);
-  const badge = await code('RYB', f.owner, { device: f.device });
-  await call(f.env, 'POST', '/v1/badges', badge);
+  // a team badge is not a subscription
+  await call(f.env, 'POST', '/v1/badges', await code('RYB', f.owner, { device: f.device }));
+  const refused = await f.request('POST', '/v1/submissions', { manifest: m.envelope });
+  assert.equal(refused.status, 403);
+  assert.match((await refused.json()).error, /Creator/);
+  f.identities.user.eligible = true;
   assert.equal((await f.request('POST', '/v1/submissions', { manifest: m.envelope })).status, 201);
+});
+
+async function staffDecision(f, job, overrides = {}, key = f.desk) {
+  const payload = { v: 1, keyId: 'desk', jobId: job.id, certificateSha: await digest(encoded(job.cert)), verdict: 'approve', reason: 'Looks fine', by: MEMBER, at: now(), ...overrides };
+  return { decision: await envelope(key, 'ryoku-staff-decision-v1', payload) };
+}
+
+test('a maintainer approves from Discord and the reviewer key completes it', async t => {
+  const f = await fixture(t), job = await f.inspected('unreviewed', true), base = `/v1/review/submissions/${job.id}`;
+  f.env.DESIGN_APPROVAL_KEYS = JSON.stringify({ mika: { publicKey: base64(f.signer.raw), revoked: false, role: 'mika' } });
+  const body = await staffDecision(f, job), result = await f.request('POST', `${base}/staff-decision`, body, STAFF);
+  assert.equal(result.status, 200, await result.clone().text());
+  assert.deepEqual([(await result.json()).state, (await f.request('POST', `${base}/staff-decision`, body, STAFF)).status], ['awaiting_signature', 200]);
+  assert.equal((await f.request('POST', `${base}/staff-decision`, await staffDecision(f, job, { verdict: 'reject' }), STAFF)).status, 409);
+  const { signingRequest } = await (await f.request('GET', base, undefined, f.env.MIKA_REVIEW_TOKEN)).json();
+  assert.deepEqual([signingRequest.staffDecision, signingRequest.decision.actor, signingRequest.payload.reviewerRole], [body.decision, MEMBER, 'mika']);
+  const signed = { approval: await envelope(f.signer, 'ryoku-design-approval-v3', { ...signingRequest.payload, keyId: 'mika' }) };
+  assert.equal((await f.request('POST', `${base}/signature`, signed, STAFF)).status, 403);
+  assert.equal((await f.request('POST', `${base}/signature`, signed, f.env.MIKA_REVIEW_TOKEN)).status, 200);
+  assert.equal((await f.request('GET', `/v1/published-designs/${job.id}`)).status, 200);
+});
+
+test('staff authority is one signed decision on the bytes shown, and nothing else', async t => {
+  const f = await fixture(t), job = await f.inspected('unreviewed', true), base = `/v1/review/submissions/${job.id}`;
+  for (const path of ['', '/poster', '/preview']) assert.equal((await f.request('GET', base + path, undefined, STAFF)).status, 200);
+  for (const path of ['/input', '/canonical', '/report']) assert.equal((await f.request('GET', base + path, undefined, STAFF)).status, 403);
+  for (const action of ['claim', 'decision', 'content-review', 'withdraw']) assert.equal((await f.request('POST', `${base}/${action}`, {}, STAFF)).status, 403);
+  assert.equal((await f.request('GET', '/v1/review/safety', undefined, STAFF)).status, 403);
+  const post = async (overrides, key, auth = STAFF) => (await f.request('POST', `${base}/staff-decision`, await staffDecision(f, job, overrides, key), auth)).status;
+  assert.equal(await post({}, await keys()), 403, 'a key the gate does not know');
+  assert.equal(await post({ at: now() - 301 }), 403);
+  assert.equal(await post({ jobId: crypto.randomUUID() }), 403);
+  assert.equal(await post({ certificateSha: 'ab'.repeat(32) }), 409);
+  assert.equal(await post({ by: 'discord:everyone' }), 400);
+  for (const auth of [OWNER, f.env.MIKA_REVIEW_TOKEN]) assert.equal(await post({}, f.desk, auth), 403);
+  assert.equal((await f.request('POST', `${base}/claim`, {}, OWNER)).status, 200);
+  assert.equal(await post({}), 409, 'the owner holds it');
+  const other = await fixture(t), declined = await other.inspected('unreviewed', true);
+  const refused = await other.request('POST', `/v1/review/submissions/${declined.id}/staff-decision`, await staffDecision(other, declined, { verdict: 'reject', reason: 'Not yours' }), STAFF);
+  assert.equal((await refused.json()).state, 'rejected');
+  const seen = await (await other.request('GET', `/v1/submissions/${declined.id}`)).json();
+  assert.deepEqual([seen.decision.reason, seen.decision.actor, seen.review], ['Not yours', undefined, undefined], 'the author learns why, not who');
+  assert.equal([...other.env.BUCKET.data.keys()].some(key => key.startsWith('private-inspection/')), false);
+});
+
+test('a clear model review waits for a person until automatic approval is on', async t => {
+  const f = await fixture(t), job = await f.inspected('unreviewed', true);
+  await f.storage.delete('autoApprove');
+  const { base, review } = await mikaClaim(f, job);
+  assert.equal((await f.request('POST', `${base}/content-review`, review, f.env.MIKA_REVIEW_TOKEN)).status, 200);
+  const decide = () => f.request('POST', `${base}/decision`, { verdict: 'approve', reason: 'Clear', idempotencyKey: 'auto' }, f.env.MIKA_REVIEW_TOKEN);
+  assert.equal((await decide()).status, 403);
+  const listed = await (await f.request('GET', '/v1/review/submissions', undefined, STAFF)).json();
+  assert.deepEqual([listed.autoApprove.enabled, listed.items[0].review.verdict, listed.items[0].state], [false, 'clear', 'needs_review']);
+  const flip = (value, auth) => f.request('POST', '/v1/review/auto-approve', value, auth);
+  assert.equal((await flip({ enabled: true }, f.env.MIKA_REVIEW_TOKEN)).status, 403);
+  assert.equal((await flip({ enabled: true }, 'user')).status, 403);
+  assert.equal((await flip({ enabled: true, by: 'someone' }, STAFF)).status, 400);
+  assert.deepEqual((await (await flip({ enabled: true, by: MEMBER }, STAFF)).json()).by, MEMBER);
+  assert.equal((await decide()).status, 200);
+  assert.equal((await (await flip({ enabled: false }, OWNER)).json()).enabled, false);
 });
 
 test('owned immutable upload, nonce idempotency and serialized per-account admission survive racing requests', async t => {

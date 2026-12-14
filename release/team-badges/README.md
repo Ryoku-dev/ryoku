@@ -74,10 +74,35 @@ Production configuration:
 | Where | Names |
 | --- | --- |
 | `wrangler.jsonc` vars | `OWNER_KEY`, `MIKA_KEY`, `CARD_LIMIT`, `PULL_SECONDS`, `HOLDER_REFRESHES`, `SUBMISSION_AUDIENCE` |
-| Secrets (`wrangler secret put`) | `CARD_GATE_TOKEN`, `INSPECTOR_WORKER_TOKEN`, `MIKA_REVIEW_TOKEN`, `OWNER_REVIEW_TOKEN`, optional `DESIGN_SIGNER_TOKEN` |
-| Dashboard vars | `ACCOUNTS_URL`, `CARD_GATE_AUDIENCE` (equal to the Accounts Worker's), `ACCOUNT_WEB_ORIGINS`, `INSPECTOR_KEYS`, `INSPECTOR_PIPELINE_VERSION`, `INSPECTOR_POLICY_VERSION`, `MIKA_REVIEW_MODELS`, `DESIGN_APPROVAL_KEYS`, `OWNER_REVIEW_ACCOUNT`, optional `DESIGN_SIGNER_URL` |
+| Secrets (`wrangler secret put`) | `CARD_GATE_TOKEN`, `INSPECTOR_WORKER_TOKEN`, `MIKA_REVIEW_TOKEN`, `OWNER_REVIEW_TOKEN`, `STAFF_REVIEW_TOKEN`, optional `DESIGN_SIGNER_TOKEN` |
+| Dashboard vars | `ACCOUNTS_URL`, `CARD_GATE_AUDIENCE` (equal to the Accounts Worker's), `ACCOUNT_WEB_ORIGINS`, `INSPECTOR_KEYS`, `INSPECTOR_PIPELINE_VERSION`, `INSPECTOR_POLICY_VERSION`, `MIKA_REVIEW_MODELS`, `DESIGN_APPROVAL_KEYS`, `STAFF_DECISION_KEYS`, `OWNER_REVIEW_ACCOUNT`, optional `DESIGN_SIGNER_URL` |
 
 `keep_vars` is on, so a deploy keeps the dashboard vars; a name also set in `wrangler.jsonc` takes the file's value. Secrets survive every deploy. The meaning of each inspection setting is under Required configuration below.
+
+### Homelab rollout
+
+Inspection, the AI check and the private review channel all run on the homelab. Secrets are made there and typed into `wrangler secret put`; they never enter this repository, a chat or a log. In this order:
+
+1. **Inspector VM.** Build the image, copy it over and run `vm/install.sh` ([`inspector/vm/README.md`](inspector/vm/README.md)). It starts nothing and prints a public key.
+2. **Card desk key.** In `~/.config/ryoku-card-desk/` (0700) of the account Mika runs as, make `token` and `decision.key` (both 0600) and print the public key:
+
+   ```sh
+   umask 077; mkdir -p ~/.config/ryoku-card-desk; cd ~/.config/ryoku-card-desk
+   head -c 32 /dev/urandom | base64 -w0 | tr '+/' '-_' | tr -d = > token
+   head -c 32 /dev/urandom | base64 -w0 > decision.key
+   { printf '\x30\x2e\x02\x01\x00\x30\x05\x06\x03\x2b\x65\x70\x04\x22\x04\x20'; base64 -d decision.key; } \
+     | openssl pkey -inform DER -pubout -outform DER | tail -c 32 | base64 -w0
+   ```
+
+3. **Gate.** Add the new inspector key to `INSPECTOR_KEYS` and mark every older one `"revoked": true`. Set `STAFF_DECISION_KEYS`, and the secrets `INSPECTOR_WORKER_TOKEN` (from the VM's `gate-token`) and `STAFF_REVIEW_TOKEN` (from `token`). Then `wrangler deploy`. Auto-approve is off from here on.
+4. **Trust lists.** The inspector's public key also goes into `ryoku/hub/backend/card-authorities.json`, Ryoku Centre's copy of it, and the reviewer's `inspector-public-keys.json`. Leave an older key there unrevoked while a design it certified is still published: desktops check that certificate, the gate takes no new one from it, and publishing always needs an approval signature too.
+5. **Reviewer.** Install the new `reviewer.py` and `host/` units, and write `staff-public-keys.json` with the card desk's key.
+6. **Start the VM**: `systemctl enable --now ryoku-inspector-vm`. A submission sent now goes from `queued` to `needs_review` in about a minute.
+7. **Mika**, with `MIKA_CARD_DESK_KEY_ID` set to the desk's key id. The owner then runs `/card setup` once and names the roles and people who may see the channel.
+8. **Ryoku Centre**, for the same switch there.
+9. A Ryoku release. Until people have it, their copy does not trust the new inspector key, so a design approved now shows its still.
+
+To stop everything: turn auto-approve off and `systemctl stop ryoku-inspector-vm`. Submissions then wait, and expire after 24 hours.
 
 ## API
 
@@ -95,12 +120,12 @@ Workers rate-limit bindings allow approximately 120 reads and 20 writes per minu
 
 | Write | Exact Content-Type | Limit |
 | --- | --- | --- |
-| `POST /v1/badges`, `/v1/revoke`, `/v1/designs` | `text/plain` | 600 characters (2,400-byte streaming ceiling) |
+| `POST /v1/badges`, `/v1/revoke`, `/v1/designs` | `text/plain` | 600 characters (2,400-byte streaming ceiling); `/v1/designs` takes the owner's key only |
 | `PUT /v1/cards/<fp>` | `application/json` | 600 KiB JSON, 400 KiB decoded JPEG, 1120×780 maximum |
 | `DELETE /v1/cards/<fp>`, `POST /v1/cards/<fp>/erase` | `application/json` | 1 KiB |
 | `POST /v1/cards/batch` | `application/json` | 16 KiB, 1 to 200 ids |
 | `POST /internal/badges/holder` | `application/json` | 256 bytes, Account bridge credentials |
-| `PUT /v1/pending/<sha>` | `application/zip` | 8 MiB, signed `X-Ryoku-Upload` header |
+| `PUT /v1/pending/<sha>` | `application/zip` | 8 MiB, `X-Ryoku-Upload` header signed by the owner's key only |
 
 Every write needs an explicit `Content-Length`; chunked-only uploads are rejected before consuming their bodies. Card records must be within 600 seconds of server time and strictly newer than stored records. Upload authorization allows a 300-second clock difference and signs the method, exact path, time and body hash. ZIP structure/design-schema validation is performed by the signing `ryoku-hub` CLI before uploading; this gate authenticates issuers and pack digests, and never executes pack contents.
 
@@ -144,7 +169,7 @@ Cost: a binder makes one batch request per `PULL_SECONDS` (15 minutes) instead o
 
 ## Card styles belong to their owners
 
-A built-in card style is one badge holder's own look, not a choice for every holder: each style belongs to GitHub logins in `CARD_STYLE_OWNERS` (`src/codec.js`, currently `{ "stand": ["neur0map"] }`, logins lowercase and matched without case). `ryoku-hub` keeps the same table (`cardStyleOwners` in `ryoku/hub/backend/cardstyles.go`) and writes it into `test/vectors.json` as the `styleOwners` vector; `test/vectors.test.js` fails when the two differ, so change both and regenerate the vectors. Every other badge holder makes their own look through a card design (`/card submit` and the owner's approval). Words (`tagline`, `standName`) are not owned: every active badge holder may send them.
+A built-in card style is one badge holder's own look, not a choice for every holder: each style belongs to GitHub logins in `CARD_STYLE_OWNERS` (`src/codec.js`, currently `{ "stand": ["neur0map"] }`, logins lowercase and matched without case). `ryoku-hub` keeps the same table (`cardStyleOwners` in `ryoku/hub/backend/cardstyles.go`) and writes it into `test/vectors.json` as the `styleOwners` vector; `test/vectors.test.js` fails when the two differ, so change both and regenerate the vectors. Every other badge holder makes their own look through a card design, submitted from Card Studio and approved. Words (`tagline`, `standName`) are not owned: every active badge holder may send them.
 
 A style rides only in a `"v":3` record (or a `"v":4` one with words): the v2 fields plus `style`, an id from the table (`CARD_STYLES` is its keys). Classic cards stay `"v":2` and never carry `style`; a v2 record with `style`, a v3 record without it, or any other key is refused with 400 `Invalid record fields`. A style off the table, or anything that is not 1–32 ASCII `[a-z0-9-]` (no case folding, look-alike letters, zero-width or control characters), gets 400 `Unknown card style`. The style is signed: the record signs `ryoku-card-v3` NUL, the v2 card payload, the style's UTF-8 byte length as a big-endian u16, then the style bytes.
 
@@ -162,7 +187,7 @@ Words must be well-formed Unicode in NFC with no space (`\p{Zs}`) at either end,
 
 Only the badge decides, as for styles: `PUT /v1/cards/<fp>` stores a v4 record only for an active badge on that card id signed by that badge's device key, else 403 `Card words need an active team badge on this machine` (no badge) or 403 `Invalid card signature` (another key). Serving, revocation and the cron treat it as they treat a styled record: withheld at once once the badge is revoked, deleted by `POST /v1/revoke`, swept by the 03:17 cron. Deploy the Worker before clients that send v4: an older gate refuses v4 with 400 `Invalid record fields`. Binders from before v4 keep the last v2 or v3 copy they verified of a card that moved to v4.
 
-The existing live-card routes still accept only still JPEG pictures from non-holders. Legacy design approvals remain issuer-signed and badge-bound. Card inspection below also admits verified Account users with active Creator, but does not add animated live-record or binder transport.
+The existing live-card routes still accept only still JPEG pictures from non-holders. Legacy design approvals remain issuer-signed and badge-bound. Card inspection below admits verified Account users with active Creator, badge or not, but does not add animated live-record or binder transport.
 
 ## Bot Fight Mode stays off
 
@@ -186,6 +211,8 @@ Production serves these routes on `cards.ryoku.dev`; until the configuration bel
 | `INSPECTOR_WORKER_TOKEN` | Separate worker-only secret, at least 32 characters |
 | `MIKA_REVIEW_TOKEN` | Separate restricted Mika review secret, never in the browser |
 | `OWNER_REVIEW_TOKEN` | Separate owner review secret held only by the owner's control centre on ally, never in a browser |
+| `STAFF_REVIEW_TOKEN` | Separate secret of the private Discord card desk: it reads the queue, the certified poster and preview, and posts signed staff decisions |
+| `STAFF_DECISION_KEYS` | JSON map `keyId -> {publicKey,revoked:false}`, the card desk's Ed25519 keys. Without it no staff decision is accepted |
 | `OWNER_REVIEW_ACCOUNT` | The owner's Ryoku Account id (`ra_...`), recorded as the actor of every owner review |
 | `INSPECTOR_KEYS` | JSON map `keyId -> {publicKey,revoked:false}`, base64 raw Ed25519 public keys |
 | `INSPECTOR_PIPELINE_VERSION` | Exact trusted pipeline version required in certificates |
@@ -196,7 +223,7 @@ Production serves these routes on `cards.ryoku.dev`; until the configuration bel
 
 All service credentials must differ. No general owner/Mika issuer seed belongs in the gate, inspector, web app or reviewer. Restricted approval keys only authorize the new exact-hash approval format. An absent signer leaves `awaiting_signature`; it does not approve anything.
 
-The Account bridge receives `POST /internal/cards/authorize` with `{token,action:"submit"|"own",cardId?}`. It verifies real account identity, linked device and current terms/attestation. Submit additionally requires active Creator or an independently verified active badge. The gate does not accept a caller-provided account id. Serving a new publication rechecks the badge or Account `/internal/cards/eligibility` for the linked account/card and `animated-share`.
+The Account bridge receives `POST /internal/cards/authorize` with `{token,action:"submit"|"own",cardId?}`. It verifies real account identity, linked device and current terms/attestation. Submit additionally requires an active Creator plan, or an Ember plan that includes Creator (`eligible`); a badge does not stand in for it. Accounts decides that, including whether a team grant counts as Creator. The gate does not accept a caller-provided account id. Serving a new publication rechecks the badge or Account `/internal/cards/eligibility` for the linked account/card and `animated-share`.
 
 ### Submission and worker transport
 
@@ -233,7 +260,11 @@ The version 1 `ryoku-inspect-v1` certificate binds job, lease hash, manifest pay
 
 ### Content review, decision and signing
 
-Review takes a service credential, never an Account sign-in: the owner reviews from his control centre with `OWNER_REVIEW_TOKEN` (actor `OWNER_REVIEW_ACCOUNT`, role owner), and Mika uses only the restricted Mika credential. List/search at `GET /v1/review/submissions?state=&q=&cursor=0&limit=25` returns `{items,nextCursor}`. Detail `/v1/review/submissions/<id>` includes manifest, certificate, payload digest `certificateSha`, report, content reviews, optional signing request and fixed authenticated asset paths. `/poster`, `/preview`, `/report`, `/canonical`, `/input` are authenticated object reads.
+Review takes a service credential, never an Account sign-in: the owner reviews from the control centre with `OWNER_REVIEW_TOKEN` (actor `OWNER_REVIEW_ACCOUNT`, role owner), the local model uses only the restricted Mika credential, and the private Discord channel uses `STAFF_REVIEW_TOKEN`. List/search at `GET /v1/review/submissions?state=&q=&cursor=0&limit=25` returns `{items,nextCursor,autoApprove}`. Detail `/v1/review/submissions/<id>` includes manifest, certificate, payload digest `certificateSha`, report, content reviews, optional signing request and fixed authenticated asset paths. `/poster`, `/preview`, `/report`, `/canonical`, `/input` are authenticated object reads.
+
+**Auto-approve** is one switch, `POST /v1/review/auto-approve` with `{enabled}`, plus `by` from the card desk. It is off until somebody turns it on, and the gate itself holds the model to it: while it is off the model's approval gets 403 and its review is only an opinion. The model cannot change it. On, a clear review may be approved without a person; flagged, uncertain and partly covered work always waits for one.
+
+**Staff decisions.** `POST /staff-decision` with `{decision:{payload,sig}}`, domain `ryoku-staff-decision-v1`, payload `{v:1,keyId,jobId,certificateSha,verdict:"approve"|"reject",reason,by:"discord:<id>",at}`. The desk signs it with its own key, so the bearer token alone decides nothing. It is refused for another certificate, outside five minutes, with a revoked key or on a job already decided. A staff approval records a manual review and waits in `awaiting_signature`; the reviewer checks the desk's signature itself before it signs. The author is told the reason, not who decided.
 
 POST `/claim` with `{}` claims a job for that reviewer for 600 seconds, POST `/content-review` accepts `{verdict,reason,idempotencyKey,model,coverage:{frames,totalFrames,durationMs,composition?},policyVersion,reviewVersion,canonicalSha,previewSha,reportSha,certificateSha}`, verdict is `clear`, `flagged` or `uncertain` and each receipt binds the reviewer, model, actual coverage, policy and certified hashes without changing the technical certificate
 

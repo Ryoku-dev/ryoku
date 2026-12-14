@@ -290,6 +290,9 @@ async function pullCards(request, env) {
     ...(early ? { holderLeft: early.left } : {}),
   }, 200, { 'Cache-Control': 'no-store' });
 }
+// Members' designs go through /v1/submissions: Creator, the isolated inspector, then a reviewer.
+// This older badge route publishes without any of them, so only the owner's own key may use it.
+function ownerOnly(owner) { if (!owner) fail('Submit designs from Card Studio', 403); }
 async function serveObject(env, key, type) {
   const object = await env.BUCKET.get(key);
   return object ? new Response(object.body, { headers: { 'Content-Type': type, 'X-Content-Type-Options': 'nosniff' } }) : json({ error: 'Not found' }, 404);
@@ -363,6 +366,7 @@ async function route(request, env, ctx) {
   if (method === 'PUT' && pending) {
     // Check the header window before reading the potentially large pack; authenticate its digest afterwards.
     await verifyUpload(request.headers.get('X-Ryoku-Upload'), method, path, pending[1], env, Math.floor(Date.now() / 1000));
+    ownerOnly(/^1\./.test(request.headers.get('X-Ryoku-Upload')));
     const bytes = await bodyBytes(request, 'application/zip', PACK_CAP);
     if (await digest(bytes) !== pending[1]) fail('Pack hash mismatch');
     await env.BUCKET.put(`pending/${pending[1]}.zip`, bytes, { httpMetadata: { contentType: 'application/zip' } });
@@ -377,6 +381,7 @@ async function route(request, env, ctx) {
   }
   if (method === 'POST' && path === '/v1/designs') {
     const design = await verifyCode('RYD', await textBody(request), env);
+    ownerOnly(design.issuer === 1);
     if (await env.BUCKET.head(`design-revocations/${design.sha}.json`)) fail('Design withdrawn', 403);
     if (!await authorizedInventory(env, active => active.some(b => b.login.toLowerCase() === design.login.toLowerCase()))) fail('Design requires an active badge');
     await storeDesign(env, design);

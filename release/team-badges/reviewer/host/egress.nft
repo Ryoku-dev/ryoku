@@ -1,6 +1,7 @@
 # Loaded by ryoku-card-reviewer.service (ExecStartPre, as root) before every pass.
 # Touches only its own table; other tables (Docker, Tailscale, UFW) are untouched.
-# Reviewer UID may reach: Tailscale MagicDNS, the loopback local model on 11435, and
+# Reviewer UID may reach: Tailscale MagicDNS, the systemd-resolved stub (the only resolver
+# left when Tailscale is signed out), the loopback local model on 11435, and
 # HTTPS to Cloudflare's published ranges (cards.ryoku.dev). Everything else is dropped.
 # Refresh the Cloudflare sets from https://www.cloudflare.com/ips-v4 and ips-v6.
 table inet ryoku_card_reviewer
@@ -23,6 +24,7 @@ table inet ryoku_card_reviewer {
 	chain reviewer_egress {
 		ct state established,related accept
 		ip daddr 100.100.100.100 meta l4proto { tcp, udp } th dport 53 accept
+		ip daddr 127.0.0.53 meta l4proto { tcp, udp } th dport 53 accept
 		ip6 daddr fd7a:115c:a1e0::53 meta l4proto { tcp, udp } th dport 53 accept
 		ip daddr 127.0.0.1 tcp dport 11435 accept
 		ip daddr @cloudflare_v4 tcp dport 443 accept

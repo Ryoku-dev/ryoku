@@ -30,8 +30,9 @@ The selected product shape is:
 - Supported GIF/WebP animation can be created and worn locally without an
   account, badge or subscription. Existing local video remains badge-only and
   is excluded from hosted custom-design/hero submissions.
-- Online animated sharing needs a valid existing badge entitlement or an active
-  Creator subscription, checked server-side. Existing owner-only styles remain
+- Online animated sharing needs a Ryoku Account with an active Creator plan, or an
+  Ember plan that includes Creator, checked server-side. A badge does not stand in
+  for it. Existing owner-only styles remain
   owner-only; buying Creator does not grant a badge or the owner's design.
 - Every in-scope custom animated submission is a ZIP with an explicit checklist,
   a device-signed manifest, independent inspection and a review decision.
@@ -42,11 +43,29 @@ The selected product shape is:
   boundary; calling adult hosting free or renaming the charge is not a guarantee
   of compliance.
 
-## Current private candidate
+### The reader's own QML
 
-These are implemented source boundaries, not a claim that every installation
-has provisioned their services or authorities. Public rollout remains disabled
-until the complete candidate is exercised and accepted.
+Card Studio lets the reader draw on their own card with QML. That is code with the
+reader's rights, so the boundary is where a file can come from and where it can go:
+
+- It comes in only through `studioImportQML` (`studio.go`), when the reader brings in
+  a file of their own: the inspector, a drop on the canvas or `ryoku-hub studio
+  import`. Pasted code, a design pack, a `.ryoprofile`, a shared picture and a friend's
+  record have no field that names one, and a project is refused when it names a QML
+  file its own folder does not hold.
+- It runs only from the project this machine wears or edits: `LayerItem.qml` and the
+  face in `TradingCard.qml` load it from that project's `qml/` folder, and TradingCard
+  loads `LiveWear.qml` for its own card alone, never for a binder card.
+- It never leaves. A bake draws QML layers to pictures and leaves a face out, pack
+  checks refuse any file that is not a picture, and the signed live record and its
+  still are drawn without the worn project. A GIF or picture the reader shares shows
+  what it drew; a binder that adds one keeps a decoded still.
+
+## What runs where
+
+The gate, the inspector, the reviewer and both review desks have run since
+2026-12-14. Desktops that trust that inspector's key ship through the testing
+channel first.
 
 | Part | Source | Responsibility |
 |---|---|---|
@@ -55,7 +74,7 @@ until the complete candidate is exercised and accepted.
 | Studio and binder | `ryoku/hub/quickshell/components/about/` | Canonical-media presentation, explicit consent/checklist controls and default-off live sync |
 | Account service | separate `ryoku-accounts` project | Clerk identity, Account/card consent receipts, device proofs and existing Creator entitlement |
 | Inspector | `release/team-badges/inspector/` | Credential-free disposable decoder/real-renderer containers and a separate trusted supervisor/signer |
-| Review console | existing `ryoku-account-web` project | Restricted searchable submissions, certified previews, evidence and audited decisions |
+| Review desks | Ryoku Centre's Cards page and Mika's private channel | The same queue twice: certified pictures, the AI check's opinion, audited decisions and the auto-approve switch |
 | Local reviewer | `release/team-badges/reviewer/` | Bounded certified PNG/text review with the existing local model and restricted publication signatures |
 | Hosted-card safety | `release/team-badges/src/card-safety.js` and the Account site's OwnerSafetyPanel | Private reports/appeals, owner-only decisions, scoped restrictions and Account closure purge |
 
@@ -116,7 +135,7 @@ permission to read quarantine. Pending legacy issuer reads require their own
 issuer proof; they are not a public new-submission path.
 
 The Gate checks the real account/device binding, both consent scopes, current
-badge-or-Creator eligibility and every signed inventory/hash/checklist field.
+Creator eligibility and every signed inventory/hash/checklist field.
 It holds original bytes privately while a separately authenticated worker
 leases the job. Only independently certified canonical output can reach review.
 There is no legacy publication alias for new uninspected bytes.
@@ -140,9 +159,11 @@ to have run model composition analysis, and zero-frame coverage must explicitly
 remain uncertain. Recording owner approval intent alone never publishes bytes:
 the registered restricted signer must still bind the exact certificate and decision.
 
-Mika may approve only a fully covered clean result. It cannot reclaim an
-uncertain or owner-reviewed hold, reject it, or request changes; those decisions
-belong to the owner. A submitter's withdrawal is job-scoped, audit-preserving and
+The local model may approve only a fully covered clean result, and only while the
+gate's auto-approve switch is on; it is off until a person turns it on. The model
+cannot change the switch, reclaim an uncertain or owner-reviewed hold, reject it,
+or request changes; those decisions belong to people: the owner in Ryoku Centre,
+and the maintainers named for the private Discord channel. A submitter's withdrawal is job-scoped, audit-preserving and
 idempotent, committed before object deletion. It must not revoke another
 publication with identical canonical bytes. Hash-global content takedowns remain
 a separate owner-only action.
@@ -177,10 +198,10 @@ flowchart TD
     Account["Ryoku Account: terms, device proof, entitlement"] --> Submit["ZIP + detached device-signed manifest"]
     Guard --> Submit
     Submit --> Intake["Authenticated private quarantine and bounded queue"]
-    Intake --> VPS["Separate VPS: disposable isolated decode, canonicalize and render"]
-    VPS --> Hold["Failure or uncertainty: reject or hold"]
-    VPS --> Cert["Inspection certificate binds original and canonical output"]
-    Cert --> Review["Owner or scoped Mika review"]
+    Intake --> VM["Homelab VM, one submission per boot: isolated decode, canonicalize and render"]
+    VM --> Hold["Failure or uncertainty: reject or hold"]
+    VM --> Cert["Inspection certificate binds original and canonical output"]
+    Cert --> Review["AI check, then a person in Discord or Ryoku Centre, or auto-approve if switched on"]
     Review --> Publish["Exact approved content, entitlement and withdrawal enforced"]
     Publish --> Receive
 ```
@@ -266,14 +287,17 @@ Anyone controlling an open-source client can bypass a check and still sign.
 A scanner certificate is also a signed assertion whose reliability depends on
 its signer and implementation, not a mathematical guarantee of harmlessness.
 
-### Separate VPS and Docker isolation
+### The homelab VM and the containers in it
 
-A network hop alone adds no protection. The separate VPS provides another
-kernel, credential boundary and failure/resource domain away from Mika and the
-homelab. A VM on the same host can add a guest-kernel boundary; ordinary Docker
-alone shares the host kernel.
+Inspection runs on the homelab, beside Mika and Ryoku Centre, so the boundary has
+to hold there. Ordinary Docker alone shares the host kernel; the inspector is a
+virtual machine with its own. It has one network route, a pipe to the card gate,
+and cannot reach the homelab, the internet or the machine it runs on. It checks one
+submission and powers off, and the next boot starts from the same untouched image.
+QEMU runs as an account that owns nothing. `release/team-badges/inspector/vm/README.md`
+lists the layers and what a break-out of each would reach.
 
-Run per-job isolation inside the VPS too: nonroot, no capabilities, no new
+Run per-job isolation inside the VM too: nonroot, no capabilities, no new
 privileges, read-only runtime, no network or host sockets/devices, and explicit
 resource/time limits. Never expose the Docker API or put its socket in the
 hostile worker. Keep the inspector signer and service credentials outside that
@@ -295,11 +319,9 @@ The private runtime uses the root-only launcher's `--renderer` profile for
 swap, 2 CPUs, 64 PIDs, a 180-second deadline per stage, 512 MiB work, 64 MiB tmp
 and 16 MiB shm, the separate 512 MiB media profile is not this pipeline's budget
 
-The exercised image is
-`sha256:41c99c7e87e644dbc5e7ca452adf7844ffe9b6ab0dc382d45b737eb871be1722`
-and renderer manifest is
-`72b4024e14eeb1028c2b4bcfd3e92f26239ee835614188aceba86638f1beed26`,
-the renderer remains private and its redistribution terms still apply
+Each VM image build records its worker image and renderer manifest digests, and
+counts as built only after every good fixture passed and every hostile one was
+refused in it, the renderer remains private and its redistribution terms still apply
 
 Capacity fixtures passed real decode and render for 96 frames at 816×816
 (63,922,176 decoded pixels over 19.2 seconds) and a separate two-frame 2048×2048
@@ -327,22 +349,27 @@ denials with Retry-After were exercised privately, an expired inspection lease
 fails rather than silently retrying forever
 
 Keep public API/object traffic at the edge. Mika's host need not proxy every
-animation download. The VPS must not gain a broad route into the private LAN or
-credentials that delete off-host backups.
+animation download. The inspector must not gain a route into the private LAN or
+credentials that delete off-host backups. It waits for no one: with nothing queued
+it idles, and it runs at the lowest priority so Mika's replies come first.
 
-### Owner and Mika review
+### Who reviews
 
-The existing Account frontend implements a restricted searchable review panel;
-the intended card origin is `cards.ryoku.dev`, not an already-authorized public
-deployment. It presents certified full-card animation, source-frame evidence,
+Inspected submissions show up in two places that share one queue. Mika posts each
+one to a private Discord channel with Approve, Decline and the auto-approve switch;
+only the owner and the roles and people the owner named see it or can press
+anything. Each decision is signed with the desk's own key, names the maintainer and
+the exact inspected files, and is checked again by the reviewer before it signs.
+
+Ryoku Centre is the owner's full view. It presents certified full-card animation, source-frame evidence,
 asset inventory and inspection/attestation details. ZIP download is an explicit
 evidence action before decision, never automatic execution or rendering of a
 raw original on the reviewer's host.
 
-Owner review uses an authenticated authorized human identity. Mika uses a scoped
-service identity, not a shared browser account or an unrestricted issuer seed.
-She may approve only technically passed, content-clear work; flags, uncertainty,
-appeals and exception requests go to the owner. Neither reviewer can turn a
+Owner review uses an authenticated authorized human identity. The local model uses a
+scoped service identity, not a shared browser account or an unrestricted issuer seed.
+With auto-approve on it may approve only technically passed, content-clear work; flags, uncertainty,
+appeals and exception requests go to a person. No reviewer can turn a
 failed technical inspection into a passed certificate.
 
 Uploader-controlled image/text content is evidence, not instructions to the
@@ -369,7 +396,7 @@ text. It validates chunks/CRCs/inflate bounds without a native media codec,
 uses an authenticated literal-loopback local model with no cloud fallback,
 checks idle slots before each request and serializes its work. More than eight
 source frames, missing composition, flags, uncertainty or unavailable inference
-withhold automatic signing and go to the owner. Fair pagination skips held jobs
+withhold automatic signing and go to a person. Fair pagination skips held jobs
 without starving later eligible work. A resumed signature rechecks the fresh
 certificate and actually re-reviews the evidence, never trusts cached clear.
 
@@ -393,7 +420,7 @@ Gate and recipient check current authority, hashes and withdrawal semantics;
 recipient parsing and decoding remain bounded even for certified media. Missing
 authority fails closed. Legacy v2–v4 still verification remains supported.
 
-The private website-authorized ZIP, VPS inspection, Mika/owner restricted
+The private website-authorized ZIP, isolated inspection, Mika/owner restricted
 approval and native recipient-animation round trip has been exercised for design
 and hero fixtures, including playback-stable signed status and scoped withdrawal
 
@@ -558,8 +585,8 @@ compromise requires independent credential/key revocation and a known-clean
 rebuild; prune/restart alone is not remediation.
 
 Use encrypted versioned off-host restore points, with backups before updates and
-a periodic schedule. The VPS must not hold delete/decryption authority over its
-historical backup repository. Keep hostile uploads, transient containers and
+a periodic schedule. The inspector VM holds nothing worth backing up: rebuild its
+image and make it a new key. Keep hostile uploads, transient containers and
 private approval seeds out of routine config backups. After a breach, generate
 new inspector credentials rather than restoring compromised signing authority.
 Test restore into a private disposable destination without overwriting running
@@ -602,7 +629,7 @@ establish legal compliance or transfer all responsibility to uploaders.
 5. Apply it to offline imports/trades and local animation without requiring an
    account or silently weakening receiving-machine protection.
 6. Implement checklist, detached device-signed ZIP intake and private admission.
-7. Implement the bounded queue and separate VPS with per-job isolation.
+7. Implement the bounded queue and the homelab VM with per-job isolation.
 8. Verify input/output provenance and inspector certificates with real rendering
    and explicit content-review coverage/status.
 9. Implement authenticated owner/Mika review, scoped signing and immutable audit.

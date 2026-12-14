@@ -182,7 +182,7 @@ def render(raw,kind,root):
     import render_card as trusted
     xvfb,display=trusted._start_xvfb()
     os.environ.update({'DISPLAY':display,'QT_QPA_PLATFORM':'xcb','QT_SCALE_FACTOR':'2','QT_QUICK_BACKEND':'rhi','QSG_RHI_BACKEND':'opengl','QSG_RENDER_LOOP':'basic','QML_IMPORT_PATH':str(root/'qml'),'QML_DISABLE_DISK_CACHE':'1','LIBGL_ALWAYS_SOFTWARE':'1','GALLIUM_DRIVER':'llvmpipe'})
-    data={'cardId':'0000000000000000','name':'Inspection preview','role':'contributor','design':spec,'hero':{},'machine':{'cpu':'Review sample CPU','threads':16,'ram':'32 GB','refresh':165,'resolution':'2560x1440','gpu':'Integrated review GPU','distro':'Ryoku','wm':'niri','uptime':'Preview','packages':'Preview','kernel':'Preview'}}
+    data={'cardId':'0000000000000000','name':'Inspection preview','role':'contributor','design':spec,'hero':{},'release':'','machine':{'cpu':'Review sample CPU','threads':16,'ram':'32 GB','refresh':165,'resolution':'2560x1440','gpu':'Integrated review GPU','distro':'Ryoku','wm':'niri','uptime':'Preview','packages':'Preview','kernel':'Preview'}}
     data['levels']=[[(index+band)%4 for index in range(138)] for band in range(3)]
     data['machine']['gpuClass']=0
     animationdir=packdir

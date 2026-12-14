@@ -11,7 +11,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     && rm -rf /var/lib/apt/lists/*
 COPY requirements-worker.txt /opt/ryoku-inspector/requirements-worker.txt
 RUN python -m pip install --no-cache-dir -r /opt/ryoku-inspector/requirements-worker.txt
-COPY policy.py worker.py ProfileStore.qml Quickshell.qml Ambient.qml prepare_renderer.py /opt/ryoku-inspector/
+COPY policy.py worker.py ProfileStore.qml Quickshell.qml Ambient.qml CardMedia.qml prepare_renderer.py /opt/ryoku-inspector/
 # private_renderer is an explicit local build context, never fetched from a URL
 COPY --from=private_renderer /renderer /opt/ryoku-inspector/renderer
 COPY --from=private_renderer /LICENSE /usr/share/licenses/ryoku-inspector/LICENSE.Mika

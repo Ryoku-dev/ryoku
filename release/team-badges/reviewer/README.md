@@ -2,7 +2,9 @@
 
 This client reviews certified source-frame PNGs, the real composed card poster and all canonical design text with Mika's existing local model. It never opens an uploaded ZIP, GIF, WebP or card script on Ally. The gate's distinct Mika review credential permits review actions; a separate Ed25519 seed signs only the restricted publication protocol, not badges.
 
-The inspector certificate remains `unreviewed`. A successful model call creates a separate immutable content-review record, followed by a decision and an exact `ryoku-design-approval-v3` signature. Publication is complete only when the gate accepts that signature. Flags, uncertainty, incomplete coverage, unavailable inference and technical failures cannot become an automatic approval.
+The inspector certificate remains `unreviewed`. A successful model call creates a separate immutable content-review record, followed by a decision and an exact `ryoku-design-approval-v3` signature. Publication is complete only when the gate accepts that signature. Flags, uncertainty, incomplete coverage, unavailable inference and technical failures cannot become an automatic approval, and neither can a clean result while the gate's auto-approve switch is off: the assessment is then an opinion for the person who decides.
+
+It also signs what maintainers approve in Discord. For those it checks the card desk's own signature over the exact certificate before signing, so neither the gate nor the desk's token can make it publish something.
 
 ## Configure privately
 
@@ -22,12 +24,15 @@ Private files must be regular, owned by the process user or root, and inaccessib
   --gate https://cards.ryoku.dev \
   --token-file /etc/ryoku-card-reviewer/review-token \
   --inspector-keys /etc/ryoku-card-reviewer/inspector-public-keys.json \
+  --staff-keys /etc/ryoku-card-reviewer/staff-public-keys.json \
   --approval-key /etc/ryoku-card-reviewer/review-seed \
   --approval-key-id REVIEW_KEY_ID \
   --model-url http://127.0.0.1:11435 \
   --model gemma-4-12b-local \
   --model-token-file /etc/ryoku-card-reviewer/local-model-token
 ```
+
+Without `--staff-keys` a maintainer's approval from the Discord card desk stays unsigned. The file maps the desk's key ID to `{"publicKey","revoked":false}`.
 
 One invocation handles one queued job or resumes its own pending signature. An idle queue does not call the model. Exit 75 means deferred; exit 1 means refused. Never translate either into a clean result. `--job-id` chooses one authorized job. `--allow-loopback-http` is only for an explicitly local gate test; it cannot authorize a non-loopback HTTP server or remote model.
 

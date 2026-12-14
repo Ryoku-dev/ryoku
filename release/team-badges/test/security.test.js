@@ -109,7 +109,9 @@ test('newer approvals retry older concurrent writes and equal-time alternatives 
     assert.equal((await call(state.env, 'POST', '/v1/designs', older)).status, 200);
   });
   assert.equal((await call(state.env, 'POST', '/v1/designs', newer)).status, 200);
-  const alternative = await code('RYD', state.mika, { issuer: 2, sha, approvedAt: 101 });
+  const other = 'cd'.repeat(32);
+  await state.env.BUCKET.put(`packs/${other}.zip`, new Uint8Array([80, 75]));
+  const alternative = await code('RYD', state.owner, { sha: other, approvedAt: 101 });
   assert.equal((await call(state.env, 'POST', '/v1/designs', alternative)).status, 409);
 });
 

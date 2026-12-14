@@ -1,6 +1,6 @@
 import { InputError, base64, unbase64, digest, verifyCode } from './codec.js';
 import { objects } from './storage.js';
-import { LIMITS, fail, fields, text, hex, submission, certificate, approval, canonical } from './inspection-protocol.js';
+import { LIMITS, STAFF_ACTOR, fail, fields, text, hex, submission, certificate, approval, staffDecision, canonical } from './inspection-protocol.js';
 import { verifyAnimatedRecord } from './animated-record.js';
 import { handleCardSafety, expireCardSafety, assertCardWriteAllowed, cardAccountClosed } from './card-safety.js';
 
@@ -18,7 +18,7 @@ const token = request => /^Bearer ([^\s]+)$/.exec(request.headers.get('Authoriza
 function configuredToken(env, name, request) {
   const secret = env[name], supplied = token(request);
   if (typeof secret !== 'string' || secret.length < 32) fail('Service authority unavailable', 503);
-  if ([env.INSPECTOR_WORKER_TOKEN, env.MIKA_REVIEW_TOKEN, env.OWNER_REVIEW_TOKEN, env.DESIGN_SIGNER_TOKEN, env.CARD_GATE_TOKEN].filter(Boolean).filter(t => t === secret).length !== 1) fail('Service credentials must be distinct', 503);
+  if ([env.INSPECTOR_WORKER_TOKEN, env.MIKA_REVIEW_TOKEN, env.OWNER_REVIEW_TOKEN, env.STAFF_REVIEW_TOKEN, env.DESIGN_SIGNER_TOKEN, env.CARD_GATE_TOKEN].filter(Boolean).filter(t => t === secret).length !== 1) fail('Service credentials must be distinct', 503);
   if (!supplied || supplied !== secret) fail('Service authentication required', 401);
 }
 function inspectorConfigured(env) {
@@ -58,11 +58,26 @@ async function body(request, cap = 65536) {
   const raw = await bytes(request, ['application/json'], cap);
   try { return JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(raw)); } catch { fail('Invalid JSON'); }
 }
+// the latest content review rides along, so a queue reader needn't open every submission
+function latestReview(job) {
+  const last = job.contentReviews?.at(-1);
+  return last ? { role: last.role, verdict: last.submitted.verdict, reason: last.submitted.reason, at: last.at } : null;
+}
+// staff approvals are signed by the reviewer service, whose registered key has the mika role
+const signerRole = role => role === 'staff' ? 'mika' : role;
+function approvalPayload(job, decision, contentReviewSha) {
+  return { v: 3, jobId: job.id, accountId: job.accountId, cardId: job.manifest.cardId, canonicalSha: job.outputs.canonical.sha, posterSha: job.outputs.poster.sha, previewSha: job.outputs.preview.sha, certificateSha: job.certificateSha, contentReviewSha, decisionId: decision.id, reviewerRole: signerRole(decision.role), approvedAt: decision.at };
+}
 function summary(job) {
-  return { id: job.id, state: job.state, kind: job.manifest.kind, cardId: job.manifest.cardId, accountId: job.accountId, createdAt: job.createdAt, updatedAt: job.updatedAt, expiresAt: job.expiresAt, moderation: job.inspection?.moderation ?? null, decision: job.decision ?? null };
+  return { id: job.id, state: job.state, kind: job.manifest.kind, cardId: job.manifest.cardId, accountId: job.accountId, createdAt: job.createdAt, updatedAt: job.updatedAt, expiresAt: job.expiresAt, moderation: job.inspection?.moderation ?? null, decision: job.decision ?? null, review: latestReview(job) };
+}
+// what the author sees: the outcome and why, not which person or model it came from
+function authorSummary(job) {
+  const { review: _, decision, ...rest } = summary(job);
+  return { ...rest, decision: decision && { verdict: decision.verdict, reason: decision.reason, role: decision.role, at: decision.at } };
 }
 export function inspectionPath(path) {
-  return /^\/v1\/(submissions(?:\/|$)|review\/(?:submissions|safety|card-restrictions)(?:\/|$)|published-designs\/|design-revocations$|card-reports$|card-safety$)/.test(path) || /^\/internal\/inspection(?:\/|$)/.test(path);
+  return /^\/v1\/(submissions(?:\/|$)|review\/(?:submissions|safety|card-restrictions|auto-approve)(?:\/|$)|published-designs\/|design-revocations$|card-reports$|card-safety$)/.test(path) || /^\/internal\/inspection(?:\/|$)/.test(path);
 }
 export async function inspectionRoute(request, env) {
   const origin = request.headers.get('Origin');
@@ -223,7 +238,7 @@ export class InspectionQueue {
     const env = this.env, userToken = token(request);
     if (!userToken) fail('Account authentication required', 401);
     if (!env.ACCOUNTS_URL || !env.CARD_GATE_AUDIENCE || !env.CARD_GATE_TOKEN || env.CARD_GATE_TOKEN.length < 32) fail('Account authority unavailable', 503);
-    if ([env.INSPECTOR_WORKER_TOKEN, env.MIKA_REVIEW_TOKEN, env.OWNER_REVIEW_TOKEN, env.DESIGN_SIGNER_TOKEN].includes(env.CARD_GATE_TOKEN)) fail('Account service credential must be distinct', 503);
+    if ([env.INSPECTOR_WORKER_TOKEN, env.MIKA_REVIEW_TOKEN, env.OWNER_REVIEW_TOKEN, env.STAFF_REVIEW_TOKEN, env.DESIGN_SIGNER_TOKEN].includes(env.CARD_GATE_TOKEN)) fail('Account service credential must be distinct', 503);
     const origin = new URL(env.ACCOUNTS_URL);
     if (origin.protocol !== 'https:' || origin.pathname !== '/' || origin.search || origin.username || origin.password) fail('Invalid account authority configuration', 503);
     const response = await fetch(new URL('/internal/cards/authorize', origin), { method: 'POST', redirect: 'manual', signal: AbortSignal.timeout(10000), headers: { Authorization: `Bearer ${env.CARD_GATE_TOKEN}`, 'X-Ryoku-Audience': env.CARD_GATE_AUDIENCE, 'Content-Type': 'application/json' }, body: JSON.stringify({ token: userToken, action, ...(cardId ? { cardId } : {}) }) });
@@ -246,7 +261,42 @@ export class InspectionQueue {
       if (typeof actor !== 'string' || !/^ra_[a-z0-9]{8,64}$/.test(actor)) fail('Owner review authority unavailable', 503);
       return { actor, role: 'owner' };
     }
+    // The Discord desk reads certified renders and relays maintainers' signed decisions, nothing else.
+    if (this.env.STAFF_REVIEW_TOKEN && supplied === this.env.STAFF_REVIEW_TOKEN) { configuredToken(this.env, 'STAFF_REVIEW_TOKEN', request); return { actor: 'service:card-desk', role: 'staff' }; }
     fail('Review authority required', supplied ? 403 : 401);
+  }
+  // Off until someone turns it on: without it a clear model verdict only informs people.
+  async autoApprove() { return await this.ctx.storage.get('autoApprove') ?? { enabled: false, by: null, at: null }; }
+  async staffDecision(job, envelope) {
+    const opened = await staffDecision(envelope, this.env), p = opened.payload;
+    if (p.jobId !== job.id) fail('Decision is for another submission', 403);
+    if (job.decision?.idempotencyKey === opened.sha) return json(summary(job));
+    if (job.decision) fail('Submission already decided', 409);
+    if (Math.abs(now() - p.at) > 300) fail('Staff decision expired', 403);
+    if (job.state !== 'needs_review') fail('Submission is not reviewable', 409);
+    if (p.certificateSha !== job.certificateSha) fail('Decision is for other certified bytes', 409);
+    if (job.contentReviews?.at(-1)?.role === 'owner' || (job.reviewClaim?.role === 'owner' && job.reviewClaim.expiresAt > now())) fail('The owner is reviewing this submission', 409);
+    await this.validCertified(job);
+    const at = now(), actor = p.by;
+    const decision = { id: crypto.randomUUID(), verdict: p.verdict, reason: p.reason, actor, role: 'staff', at, idempotencyKey: opened.sha };
+    if (p.verdict === 'approve') {
+      if ((job.contentReviews?.length ?? 0) >= 4) fail('Content review capacity reached', 409);
+      const report = JSON.parse(await (await this.readObject(job, 'report')).text());
+      const submitted = { verdict: 'clear', reason: p.reason, idempotencyKey: opened.sha, model: 'manual', reviewVersion: 'staff-v1',
+        coverage: { frames: Array.from({ length: report.totalFrames }, (_, i) => i), totalFrames: report.totalFrames, durationMs: report.durationMs },
+        policyVersion: this.env.INSPECTOR_POLICY_VERSION, canonicalSha: job.outputs.canonical.sha, previewSha: job.outputs.preview.sha, reportSha: job.outputs.report.sha, certificateSha: job.certificateSha };
+      await this.reviewEvidence(job, submitted, 'staff');
+      const attestation = { v: 1, jobId: job.id, actor, role: 'staff', at, submitted };
+      const sha = await digest(new TextEncoder().encode(canonical(attestation)));
+      (job.contentReviews ??= []).push({ ...attestation, sha, idempotencyKey: opened.sha });
+      job.approvalPayload = approvalPayload(job, decision, sha);
+      job.staffDecision = envelope;
+    }
+    job.decision = decision; delete job.reviewClaim;
+    job.state = p.verdict === 'approve' ? 'awaiting_signature' : 'rejected';
+    await this.save(job, { event: 'review_decision', ...decision });
+    if (p.verdict === 'reject') await this.discard(job, 'rejected', p.reason);
+    return json(summary(job));
   }
   async own(request, job) {
     const identity = await this.account(request, 'own', job.manifest.cardId);
@@ -315,7 +365,7 @@ export class InspectionQueue {
     if (!coverage.frames.length && (value.verdict !== 'uncertain' || coverage.composition !== false)) fail('Empty inference coverage requires explicit uncertain escalation');
     if (value.verdict !== 'clear') return;
     if (coverage.frames.length !== total || coverage.frames.some((frame, i) => frame !== i)) fail('Clear requires actual full frame coverage', 403);
-    if (role === 'owner') { if (value.model !== 'manual') fail('Owner review must be manual', 403); return; }
+    if (role === 'owner' || role === 'staff') { if (value.model !== 'manual') fail('Owner and staff review must be manual', 403); return; }
     let models; try { models = JSON.parse(this.env.MIKA_REVIEW_MODELS); } catch { fail('Local review models unavailable', 503); }
     if (role !== 'mika' || value.reviewVersion !== 'mika-local-card-review-v2' || coverage.composition !== true || !Array.isArray(models) || !models.includes(value.model)) fail('Current composed-content Mika review required', 403);
     if (report.review?.complete !== true || total > 8 || !Array.isArray(report.review.images) || report.review.images.length !== total) fail('Incomplete original-frame coverage requires owner review', 403);
@@ -344,7 +394,7 @@ export class InspectionQueue {
     const attestation = { v: record.v, jobId: record.jobId, actor: record.actor, role: record.role, at: record.at, submitted: value };
     if (record.jobId !== job.id || await digest(new TextEncoder().encode(canonical(attestation))) !== record.sha) fail('Content review integrity mismatch', 403);
     await this.reviewEvidence(job, value, record.role);
-    if (job.decision && (job.decision.verdict !== 'approve' || job.decision.actor !== record.actor || job.decision.role !== record.role || job.approvalPayload?.contentReviewSha !== record.sha || job.approvalPayload?.decisionId !== job.decision.id || job.approvalPayload?.reviewerRole !== record.role)) fail('Decision content review mismatch', 403);
+    if (job.decision && (job.decision.verdict !== 'approve' || job.decision.actor !== record.actor || job.decision.role !== record.role || job.approvalPayload?.contentReviewSha !== record.sha || job.approvalPayload?.decisionId !== job.decision.id || job.approvalPayload?.reviewerRole !== signerRole(record.role))) fail('Decision content review mismatch', 403);
     return record;
   }
   async acceptSignature(job, envelope) {
@@ -385,7 +435,7 @@ export class InspectionQueue {
     // Badge entitlement replaces only Creator billing, never the Account binding
     // or current consent. In particular, policy_required must fail for badge holders.
     const env = this.env;
-    if (!env.ACCOUNTS_URL || !env.CARD_GATE_TOKEN || env.CARD_GATE_TOKEN.length < 32 || !env.CARD_GATE_AUDIENCE || [env.INSPECTOR_WORKER_TOKEN, env.MIKA_REVIEW_TOKEN, env.OWNER_REVIEW_TOKEN, env.DESIGN_SIGNER_TOKEN].includes(env.CARD_GATE_TOKEN)) fail('Eligibility authority unavailable', 503);
+    if (!env.ACCOUNTS_URL || !env.CARD_GATE_TOKEN || env.CARD_GATE_TOKEN.length < 32 || !env.CARD_GATE_AUDIENCE || [env.INSPECTOR_WORKER_TOKEN, env.MIKA_REVIEW_TOKEN, env.OWNER_REVIEW_TOKEN, env.STAFF_REVIEW_TOKEN, env.DESIGN_SIGNER_TOKEN].includes(env.CARD_GATE_TOKEN)) fail('Eligibility authority unavailable', 503);
     const origin = new URL(env.ACCOUNTS_URL);
     if (origin.protocol !== 'https:' || origin.pathname !== '/' || origin.search || origin.username || origin.password) fail('Invalid eligibility authority', 503);
     const response = await fetch(new URL('/internal/cards/eligibility', origin), { method: 'POST', redirect: 'manual', signal: AbortSignal.timeout(10000), headers: { Authorization: `Bearer ${env.CARD_GATE_TOKEN}`, 'X-Ryoku-Audience': env.CARD_GATE_AUDIENCE, 'Content-Type': 'application/json' }, body: JSON.stringify({ cardId: job.manifest.cardId, action: 'animated-share' }) });
@@ -435,7 +485,8 @@ export class InspectionQueue {
       const identity = await this.account(request, 'submit', manifest.cardId);
       if (identity.device !== manifest.device || identity.termsVersion !== manifest.termsVersion || identity.attestationVersion !== manifest.attestationVersion) fail('Device or current consent mismatch', 403);
       await assertCardWriteAllowed(this.env, manifest.cardId, identity.accountId);
-      if (identity.eligible !== true && !await this.badge(manifest)) fail('Active Creator or verified badge required', 403);
+      // Creator, or an Ember plan that includes it, as the Account service resolves it. A badge is no substitute.
+      if (identity.eligible !== true) fail('An active Creator plan, or Ember with Creator, is required to submit', 403);
       if (Math.abs(now() - manifest.submittedAt) > 600) fail('Submission manifest expired');
       const nonceKey = `nonce:${await digest(new TextEncoder().encode(`${identity.accountId}\n${manifest.nonce}`))}`;
       const previous = await this.ctx.storage.get(nonceKey);
@@ -468,8 +519,8 @@ export class InspectionQueue {
       const job = await this.job(ownerPath[1]);
       if (method === 'GET' && !ownerPath[2]) {
         try { await this.own(request, job); }
-        catch (error) { if (!(error instanceof InputError) || error.status !== 403) throw error; await this.reviewer(request); }
-        return json(summary(job));
+        catch (error) { if (!(error instanceof InputError) || error.status !== 403) throw error; await this.reviewer(request); return json(summary(job)); }
+        return json(authorSummary(job));
       }
       await this.own(request, job);
       if (method === 'DELETE' && !ownerPath[2]) {
@@ -557,20 +608,36 @@ export class InspectionQueue {
       if (search && search.length > 128) fail('Invalid search');
       const ids = [...index.ids].reverse(), items = []; let i = start;
       for (; i < ids.length && items.length < limit; i++) { const job = await this.job(ids[i]); if ((!filter || job.state === filter) && (!search || `${job.id} ${job.accountId} ${job.manifest.cardId}`.toLowerCase().includes(search))) items.push(summary(job)); }
-      return json({ items, nextCursor: i < ids.length ? String(i) : null });
+      return json({ items, nextCursor: i < ids.length ? String(i) : null, autoApprove: await this.autoApprove() });
     }
-    const reviewPath = /^\/v1\/review\/submissions\/([0-9a-f-]{36})(?:\/(claim|content-review|decision|signature|withdraw|poster|preview|report|canonical|input))?$/.exec(path);
+    if (path === '/v1/review/auto-approve' && method === 'POST') {
+      const reviewer = await this.reviewer(request), value = await body(request);
+      fields(value, ['enabled'], ['by']);
+      if (reviewer.role === 'mika') fail('The model cannot change its own authority', 403);
+      if (typeof value.enabled !== 'boolean') fail('Invalid switch');
+      if (reviewer.role === 'staff' && !STAFF_ACTOR.test(value.by)) fail('Invalid staff member');
+      const setting = { enabled: value.enabled, by: reviewer.role === 'staff' ? value.by : reviewer.actor, at: now() };
+      await this.ctx.storage.put('autoApprove', setting);
+      return json(setting);
+    }
+    const reviewPath = /^\/v1\/review\/submissions\/([0-9a-f-]{36})(?:\/(claim|content-review|decision|staff-decision|signature|withdraw|poster|preview|report|canonical|input))?$/.exec(path);
     if (reviewPath) {
       const job = await this.job(reviewPath[1]), action = reviewPath[2], reviewer = await this.reviewer(request);
+      if (reviewer.role === 'staff' && !(method === 'GET' ? [undefined, 'poster', 'preview'] : ['staff-decision']).includes(action)) fail('Outside staff review scope', 403);
       if (action === 'input' && reviewer.role !== 'owner') fail('Original archives require owner authority', 403);
       if (method === 'GET' && !action) {
         let report = null; if (job.outputs.report) { const object = await this.env.BUCKET.get(job.outputs.report.key); if (object) { try { report = JSON.parse(await object.text()); } catch { fail('Invalid inspection report', 409); } } }
         const base = `/v1/review/submissions/${job.id}`;
-        return json({ ...summary(job), manifest: job.manifest, certificate: job.certificate ?? null, certificateSha: job.certificateSha ?? null, contentReviews: job.contentReviews ?? [], decisionHistory: job.decisionHistory ?? [], signingRequest: job.approvalPayload ? { payload: job.approvalPayload, manifest: job.envelope, certificate: job.certificate, decision: job.decision, contentReview: job.contentReviews.at(-1) } : null, report, outputPaths: { poster: `${base}/poster`, preview: `${base}/preview`, canonical: `${base}/canonical`, input: `${base}/input` } });
+        return json({ ...summary(job), manifest: job.manifest, certificate: job.certificate ?? null, certificateSha: job.certificateSha ?? null, contentReviews: job.contentReviews ?? [], decisionHistory: job.decisionHistory ?? [], signingRequest: job.approvalPayload ? { payload: job.approvalPayload, manifest: job.envelope, certificate: job.certificate, decision: job.decision, contentReview: job.contentReviews.at(-1), staffDecision: job.staffDecision ?? null } : null, report, outputPaths: { poster: `${base}/poster`, preview: `${base}/preview`, canonical: `${base}/canonical`, input: `${base}/input` } });
       }
       if (method === 'GET' && ['poster', 'preview', 'report', 'canonical', 'input'].includes(action)) return this.readObject(job, action);
       if (method !== 'POST') fail('Method not allowed', 405);
       const value = await body(request);
+      if (action === 'staff-decision') {
+        if (reviewer.role !== 'staff') fail('Staff authority required', 403);
+        fields(value, ['decision']);
+        return this.staffDecision(job, value.decision);
+      }
       if (action === 'claim') {
         fields(value, []);
         if (!['needs_review', 'awaiting_signature'].includes(job.state)) fail('Submission is not reviewable', 409);
@@ -632,6 +699,7 @@ export class InspectionQueue {
           if (job.decision.idempotencyKey !== value.idempotencyKey || job.decision.actor !== reviewer.actor || job.decision.verdict !== value.verdict || job.decision.reason !== value.reason) fail('Submission already decided', 409);
           return json({ id: job.id, state: job.state, decision: job.decision });
         }
+        if (reviewer.role === 'mika' && !(await this.autoApprove()).enabled) fail('Automatic approval is off', 403);
         if (job.state !== 'needs_review' || job.reviewClaim?.actor !== reviewer.actor || job.reviewClaim.expiresAt <= now()) fail('Current review claim required', 409);
         await this.validCertified(job);
         const contentReview = job.contentReviews?.at(-1);
@@ -641,7 +709,7 @@ export class InspectionQueue {
         }
         const decision = { id: crypto.randomUUID(), verdict: value.verdict, reason: value.reason, actor: reviewer.actor, role: reviewer.role, at: now(), idempotencyKey: value.idempotencyKey };
         job.decision = decision; job.state = value.verdict === 'approve' ? 'awaiting_signature' : value.verdict === 'reject' ? 'rejected' : 'changes_requested';
-        if (value.verdict === 'approve') job.approvalPayload = { v: 3, jobId: job.id, accountId: job.accountId, cardId: job.manifest.cardId, canonicalSha: job.outputs.canonical.sha, posterSha: job.outputs.poster.sha, previewSha: job.outputs.preview.sha, certificateSha: job.certificateSha, contentReviewSha: contentReview.sha, decisionId: decision.id, reviewerRole: reviewer.role, approvedAt: decision.at };
+        if (value.verdict === 'approve') job.approvalPayload = approvalPayload(job, decision, contentReview.sha);
         await this.save(job, { event: 'review_decision', ...decision });
         if (value.verdict !== 'approve') await this.discard(job, job.state, value.reason);
         // A separate explicit signature request is retryable and cannot overwrite the decision.
@@ -649,7 +717,7 @@ export class InspectionQueue {
       }
       if (action === 'signature') {
         fields(value, [], ['approval']);
-        if (reviewer.role !== 'owner' && (!value.approval || job.decision?.actor !== reviewer.actor || job.decision?.role !== 'mika')) fail('Signature completion is outside reviewer scope', 403);
+        if (reviewer.role !== 'owner' && (!value.approval || !(job.decision?.role === 'staff' || (job.decision?.role === 'mika' && job.decision.actor === reviewer.actor)))) fail('Signature completion is outside reviewer scope', 403);
         if (job.state === 'approved') { await this.validCertified(job); await this.clearReview(job); return json({ id: job.id, state: job.state, decision: job.decision }); }
         if (value.approval) await this.acceptSignature(job, value.approval); else await this.sign(job);
         return json({ id: job.id, state: job.state, decision: job.decision });

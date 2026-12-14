@@ -1,8 +1,8 @@
 Private card inspector
 
-This is a private candidate, not a deployed service or permission to publish it
+How one submission is checked. Where it runs, and how to build and install that, is in vm/README.md
 
-The foreground supervisor leases one job, verifies the device-signed manifest and original ZIP, runs a decoder container, checks its canonical archive, runs a separate real Qt renderer container, checks the exact outputs and signs a ryoku-inspect-v1 certificate with a narrow inspection key
+The supervisor leases one job, verifies the device-signed manifest and original ZIP, runs a decoder container, checks its canonical archive, runs a separate real Qt renderer container, checks the exact outputs and signs a ryoku-inspect-v1 certificate with a narrow inspection key
 
 No image decoder runs in the trusted supervisor, no signer or service credential enters either container, no original bytes reach the renderer, and no missing classifier becomes a clean result
 
@@ -13,27 +13,24 @@ Files
   Dockerfile                private worker image, requires explicit base image
   ProfileStore.qml          inspector data seam for the real card's own-profile path
   Quickshell.qml            inspector-only paths, no desktop/session access
-  prepare_renderer.py       verifies private dependency and records the two seam overlays
+  CardMedia.qml             the one picture under review, in place of the desktop's media loader
+  Ambient.qml               keeps the picture under review moving
+  prepare_renderer.py       verifies private dependency and records the seam overlays
   fixtures.py               disposable signed valid and hostile ZIPs
   test_security.py          archive, signature, canonical JSON and output boundaries
   runtime_proof.py          real two-container proof with a clearly synthetic transport/key
   protocol-vectors.json     shared deterministic signing vector, not an actual valid ZIP
-  host/                     the VPS host setup: launcher, sudoers, units, firewall, Docker/sshd/apt/journald/audit config, hardening proof, README.txt
+  host/                     what runs inside the VM around these containers, README.txt
+  vm/                       the VM itself: image build, homelab service and firewall, README.md
 
 Private renderer prerequisite
-  Existing copied artifact is outside the product repository at
-  /home/nero/.local/share/ryoku/inspector-ops/renderer
-
-  Its renderer/ directory is the installed real Mika card bundle
-  card-render-3420ea9be993-6f46063b, Ryoku source commit
-  3420ea9be993335771ef2f96c6379fb594a41a30
+  A card-render-<version>.tar.gz bundle, made by tools/card-render/build_bundle.py in Mika's repository from a Ryoku checkout
+  vm/build.sh takes it with --renderer, it never enters this repository
 
   Its manifest hashes every original QML, JS, shader, image and font, the worker checks those hashes before loading the real TradingCard.qml
 
-  The build overlays only the ProfileStore, Quickshell and Ambient data seams, records the original manifest SHA and new seam hashes, and leaves TradingCard, DesignImage, CardFigure, shaders and the capture driver unchanged
+  The build overlays only the ProfileStore, Quickshell, Ambient and CardMedia data seams, records the original manifest SHA and new seam hashes, and leaves TradingCard, DesignImage, CardFigure, shaders and the capture driver unchanged
   Ambient enables motion only for the sanitized hero under review; the original design-only renderer disables ambient hero playback, which would otherwise leave the real CardFigure animation unloaded
-
-  The copied source generator, stage, driver and singleton source files are retained beside the private artifact, the generator can rebuild from an explicit Ryoku commit when that is separately approved
 
   There is no Pillow card collage, simplified fallback, pack QML execution, FFmpeg URL handling or model call in this service
 
@@ -41,31 +38,14 @@ Dependencies
   Worker Python 3.13, Pillow 12.0.0, PySide6 6.12.0
   Those Pillow/Qt versions match the actual existing Ally renderer
   Mesa llvmpipe, Xvfb, xcb/xkb libraries and fontconfig come from the pinned Debian base image's package set
-  Supervisor Python 3.12 or newer with cryptography 50.0.2; the actual private VPS uses Python3.12.3 and checks canonical ZIP bytes produced by the Python3.13 worker without rewriting them
+  Supervisor Python 3.12 or newer with cryptography 50.0.2; the VM's Ubuntu 24.04 has 3.12 and checks canonical ZIP bytes produced by the Python3.13 worker without rewriting them
   Runtime fixed ryoku-inspector-run (host/ryoku-inspector-run) with the --renderer profile, gVisor runsc as the container runtime
   Docker built-in seccomp and docker-default AppArmor must remain enabled, the launcher refuses to run without them and without the runsc runtime
 
-Private image build, parent only after source review
-  Set BASE_IMAGE to an inspected python:3.13-slim-trixie@sha256 reference
-  Set PRIVATE_RENDERER to the private prerequisite directory above
-  Run from this source directory on a trusted builder with accounted dependency-network access
-
-  docker buildx build --build-arg BASE_IMAGE="$BASE_IMAGE" \
-    --build-context private_renderer="$PRIVATE_RENDERER" \
-    --metadata-file /private/evidence/inspector-build.json \
-    --load --tag ryoku-inspector:private .
-
-  Do not weaken the runtime network-none policy for a dependency build
-  Set IMAGE to the actual full sha256: immutable local ID from docker image inspect .Id, a parent-approved transfer may docker save/load the private image without a registry, the same immutable ID must resolve afterward
-  The fixed launcher verifies that literal ID against the inspected .Id and never pulls it; Docker29 with the containerd image store may expose the OCI index digest as .Id rather than the image config digest, so preserve the observed Descriptor and RepoDigests without inventing config-ID evidence, and never count an inert containment image as worker proof
-  No image push, remote product deployment or service enablement is performed by these sources
-
-  Read the prepared renderer manifest through the pinned image in a containment command and SHA256 its exact bytes, that actual digest becomes rendererManifestSha in the supervisor config
-
-  /usr/local/sbin/ryoku-inspector-run --renderer "$IMAGE" \
-    /var/lib/ryoku-inspector/incoming/inert \
-    /usr/local/bin/python -c \
-    'from pathlib import Path; import hashlib; print(hashlib.sha256(Path("/opt/ryoku-inspector/renderer/manifest.json").read_bytes()).hexdigest())'
+Image build
+  vm/provision.sh builds the worker image inside the VM image and records its immutable ID in /etc/ryoku-inspector/allowed-images and the digest of its renderer manifest in /etc/ryoku-inspector/renderer-manifest-sha
+  The launcher verifies that literal ID against the inspected .Id and never pulls it
+  Only the image build has a network, do not weaken the runtime network-none policy for a dependency
 
 Containment
   The supervisor runs as the unprivileged system user ryoku-supervisor (nologin, no home, no docker or sudo group), not as root and not as the untrusted inspector UID
@@ -75,7 +55,7 @@ Containment
   /var/lib/ryoku-inspector/incoming is a separate 1GiB ext4 loop filesystem mounted nodev,nosuid,noexec and owned ryoku-supervisor0700, the supervisor's working and state directory; a separate filesystem cannot hard-link host files
   The launcher stages one immutable input copy outside incoming/ and binds only that regular file at /input/submission
   No home, incoming directory, host socket, host device, Docker socket or signer mount reaches the job
-  Every job container runs under gVisor runsc (systrap platform, no KVM on this host, runtime args network none, directfs off, OCI seccomp, no host UDS/FIFO), so worker code talks to the gVisor sentry, not directly to the host kernel; this narrows, not removes, kernel-escape risk
+  Every job container runs under gVisor runsc (systrap platform, the guest has no KVM, runtime args network none, directfs off, OCI seccomp, no host UDS/FIFO), so worker code talks to the gVisor sentry, not directly to the guest's kernel, and behind that is the VM
   Worker UID is the unprivileged inspector UID, network none, private IPC, read-only root, all capabilities dropped, no-new-privileges, built-in seccomp, docker-default AppArmor, 2 CPUs, 1,258,291,200bytes (1200MiB) memory with no extra swap, PIDs64, /tmp64MiB, /work512MiB, /dev/shm16MiB, 180-second wall deadline, 64MiB per-file limit
   The launcher verifies the created container's runtime, network and read-only flags before starting it, and a transient systemd timer removes the container 20 seconds after the deadline even if the launcher itself is killed
   gVisor returns short writes of at most64KiB on the host stdout pipe and the worker's single buffered write does not retry, so the command runs as "$@" | /bin/cat with bash pipefail inside the sandbox; the exit status stays the worker's and the pinned image must ship /bin/bash and /bin/cat
@@ -85,36 +65,26 @@ Containment
   No nested bubblewrap, privileged container, cap-add, host PID namespace or seccomp-unconfined escape is used
 
 Network
-  ryoku-inspector-firewall.service loads the nftables table inet ryoku_inspector (host/firewall.nft) before networking, beside UFW and Docker's tables
-  Inbound is SSH22 only, key-only, administration as ryoku-admin; root accepts only forced-command keys
-  Traffic from the ryoku-supervisor UID may reach only DNS at the local resolver stub 127.0.0.53 and TCP443 to Cloudflare's published ranges, where cards.ryoku.dev is served; everything else, loopback included, is logged at a rate limit and dropped
-  Refresh the two Cloudflare sets from https://www.cloudflare.com/ips-v4 and ips-v6 when Cloudflare changes them
   Job containers have no network interface beyond gVisor's own loopback
+  The guest has one route, a pipe to cards.ryoku.dev:443, no DNS and no inbound service; host/firewall.nft repeats that limit inside it and vm/egress.nft holds QEMU's own account to it on the homelab
 
-Supervisor installation, parent only
-  Install supervisor.py and policy.py root-owned 0644 in /opt/ryoku-inspector and the supervisor venv root-owned in /opt/ryoku-inspector-supervisor
-  supervisor.py accepts only private files owned by its own UID, so every secret below is owned by ryoku-supervisor, mode0400, in /etc/ryoku-inspector/private (root:ryoku-supervisor0750); the service sees /etc read-only
-  Create a fresh Ed25519 inspection-only seed as a raw32-byte file there and register only its public key under the chosen keyId at the gate
-  Never reuse OWNER, MIKA, badge issuer, publication or user device keys
-  Store the distinct gate worker service token in a separate file there, never in an environment printed by a command or in the worker image
-  Store /etc/ryoku-inspector/private/supervisor.json with exactly these fields
+Supervisor
+  supervisor.py accepts only private files owned by its own UID; host/ryoku-inspector-secrets writes them at each boot from what the homelab hands over, to /etc/ryoku-inspector/private
+  The Ed25519 inspection seed is made on the homelab by vm/install.sh, never reuse OWNER, MIKA, badge issuer, publication or user device keys
+  supervisor.json holds exactly these fields
 
-    gateOrigin           exact HTTPS gate origin, no path/query/userinfo, https://cards.ryoku.dev in production
-    audience             exact HTTPS submission audience checked by the gate, https://cards.ryoku.dev in production
-    tokenFile            /etc/ryoku-inspector/private/gate-token
-    signingKeyFile       /etc/ryoku-inspector/private/inspection-key, raw32-byte narrow seed
+    gateOrigin           exact HTTPS gate origin, no path/query/userinfo, https://cards.ryoku.dev
+    audience             exact HTTPS submission audience checked by the gate, https://cards.ryoku.dev
+    tokenFile            the gate's worker token
+    signingKeyFile       raw32-byte narrow seed
     keyId                registered inspection key ID
-    image                actual full sha256: config ID or preloaded repository@sha256
+    image                actual full sha256 ID
     rendererManifestSha  actual prepared manifest digest from the built image
     launcher             /usr/local/sbin/ryoku-inspector-run
     stateDir             /var/lib/ryoku-inspector/incoming
 
   Gate config must require pipelineVersion card-inspector-1 and policyVersion card-data-1
-  Add the image ID to /etc/ryoku-inspector/allowed-images, otherwise delegated jobs are refused
-  Start supervisor.py --config with that real private file for one job, or add --loop under an init-system supervisor
-  host/ryoku-inspector-supervisor.service runs it as ryoku-supervisor with ProtectSystem=strict and related sandboxing; it is installed but not enabled, enabling it is the separate production step
-  NoNewPrivileges stays off in that unit because the launcher is entered through sudo
-  The foreground command is the same for systemd and runit, a runit service must run it as ryoku-supervisor with the same environment-free invocation
+  --one-job waits for a submission, checks it and exits, and the VM powers off after it; without it the supervisor asks the gate once
   Missing config, key, token, immutable image or renderer digest denies work
 
 Object and certificate contract
@@ -129,7 +99,7 @@ Object and certificate contract
   Inventory is ASCII sorted [{name,sha,bytes}], all four objects are mandatory
   Certificate stores only leaseSha, never the raw lease capability
   Lease loss, cancellation, decode/render failure, partial output or a missing stage never creates a pass certificate
-  Cleanup removes only the owned private job directory, restart removes only prior inspection-* directories while holding the single-supervisor lock, gate lease expiry owns crash recovery and attempt limits
+  Cleanup removes only the owned private job directory, restart removes only prior inspection-* directories while holding the single-supervisor lock, gate lease expiry owns crash recovery: a job cut off by a power loss fails, and its author sends it again
 
 Coverage and moderation
   Canonical images are lossless PNG or animated lossless WebP, all frames are composited using original disposal/blending before encoding
@@ -180,11 +150,10 @@ Operator verification commands, isolated host and fresh fixture authorities only
   runtime-proof.json records each composition image hash and canonical text; use the shared protocol vector for JS/Python/Go equivalence
   The unit tests use only neutral sentinel text and synthetic images, make no model calls, and distinguish evidence-plumbing tests from actual Qt/runtime proof
 
-  Host hardening proof, as root on the VPS with these sources in /var/lib/ryoku-inspector-proof/src
-    /var/lib/ryoku-inspector-proof/run_harden_proof.sh /private/evidence/DIR all
-  It reruns runtime_proof under runsc with a container observer, runs real jobs as ryoku-supervisor through sudo inside a runtime copy of the supervisor unit, checks refused out-of-contract launcher/sudo/Docker calls, probes allowed and denied egress for that user, and records host facts
+  Hardening proof
+    vm/build.sh runs host/harden_proof.py on every image it builds: runtime_proof under runsc with a container observer, real jobs as ryoku-supervisor through sudo, and refused out-of-contract launcher/sudo/Docker calls; the evidence lands in OUT/proof
 
-Observed private smoke
+Observed private smoke, on the earlier host
   The five functional fixtures passed both real container stages and ten hostile inputs were rejected, the earlier serial smoke took142.174151s with observed368.24MiB/15PIDs, not a load/p95 result
   Pinned image ID/RepoDigest sha256:41c99c7e87e644dbc5e7ca452adf7844ffe9b6ab0dc382d45b737eb871be1722
   Renderer manifest SHA256 72b4024e14eeb1028c2b4bcfd3e92f26239ee835614188aceba86638f1beed26
