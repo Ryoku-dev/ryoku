@@ -65,6 +65,9 @@ Text {
         }
     }
 
+    // names, titles and notification text come from outside: rich text would
+    // fetch and decode an <img> in them at full size
+    textFormat: Text.PlainText
     color: toneColor(tone)
     font.family: technical ? Style.mono : Style.font
     font.pixelSize: root.size > 0 ? Math.round(root.size) : roleSize(role)

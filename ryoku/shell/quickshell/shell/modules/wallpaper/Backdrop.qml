@@ -345,10 +345,10 @@ Item {
             return;
         }
         view.transitioning = true;
-        // sourceItem bindings attach on this assignment. Explicit updates keep
-        // these non-live captures to exactly one frame per reveal.
-        srcA.scheduleUpdate();
-        srcB.scheduleUpdate();
+        // The captures are built by this assignment. Explicit updates keep
+        // them to exactly one frame per reveal.
+        srcA.item.scheduleUpdate();
+        srcB.item.scheduleUpdate();
         reveal.spec = t;
         if (!t) {
             revealAnim.easing.type = Easing.InOutQuad;
@@ -398,7 +398,7 @@ Item {
             fillMode: frameA.framed ? Image.PreserveAspectCrop : view.fillModeFor(imgA)
             onStatusChanged: {
                 if (status === Image.Ready) {
-                    srcA.scheduleUpdate();
+                    srcA.item?.scheduleUpdate();
                     view.publishGeometry(imgA);
                     if (source === view.url)
                         renderTimer.restart();
@@ -428,7 +428,7 @@ Item {
             fillMode: frameB.framed ? Image.PreserveAspectCrop : view.fillModeFor(imgB)
             onStatusChanged: {
                 if (status === Image.Ready) {
-                    srcB.scheduleUpdate();
+                    srcB.item?.scheduleUpdate();
                     view.publishGeometry(imgB);
                     if (source === view.url)
                         renderTimer.restart();
@@ -447,12 +447,12 @@ Item {
     Timer {
         id: frameARefresh
         interval: 0
-        onTriggered: srcA.scheduleUpdate()
+        onTriggered: srcA.item?.scheduleUpdate()
     }
     Timer {
         id: frameBRefresh
         interval: 0
-        onTriggered: srcB.scheduleUpdate()
+        onTriggered: srcB.item?.scheduleUpdate()
     }
     Connections {
         target: frameA
@@ -467,21 +467,31 @@ Item {
         function onFramingAngleChanged() { frameBRefresh.restart() }
     }
 
-    // The capture providers attach only during a reveal and update once.
-    // sourceItem becomes null on commit, releasing the full-output textures;
-    // the front WallpaperFramedPlane then paints directly at rest.
-    ShaderEffectSource {
+    // The capture providers exist only during a reveal and update once; the front
+    // WallpaperFramedPlane then paints directly at rest. They are unloaded, not
+    // detached: Qt keeps a non-live source's texture when its sourceItem goes
+    // null, about 55 MB at 2560x1600.
+    Loader {
         id: srcA
-        sourceItem: view.transitioning ? frameA : null
-        hideSource: true
-        live: false
+        active: view.transitioning
+        sourceComponent: ShaderEffectSource {
+            sourceItem: frameA
+            hideSource: true
+            live: false
+        }
     }
-    ShaderEffectSource {
+    Loader {
         id: srcB
-        sourceItem: view.transitioning ? frameB : null
-        hideSource: true
-        live: false
+        active: view.transitioning
+        sourceComponent: ShaderEffectSource {
+            sourceItem: frameB
+            hideSource: true
+            live: false
+        }
     }
+
+    // An empty provider for the reveal at rest: Qt warns about a null one.
+    ShaderEffectSource { id: noCapture; visible: false; live: false }
 
     // The reveal exists only while switching. Once committed, the front frame
     // bypasses this shader and its two capture textures are released.
@@ -489,8 +499,8 @@ Item {
         id: reveal
         anchors.fill: parent
         visible: view.transitioning && !view.videoOn
-        oldTex: view.aFront ? srcA : srcB
-        newTex: view.aFront ? srcB : srcA
+        oldTex: (view.aFront ? srcA : srcB).item ?? noCapture
+        newTex: (view.aFront ? srcB : srcA).item ?? noCapture
 
         // Sample the eased clock at the chosen frame rate. The clock still
         // commits exactly on time, independently of video playback.

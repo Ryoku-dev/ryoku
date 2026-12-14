@@ -100,6 +100,7 @@ Scope {
         && !(root.stageState && root.stageState.visualizerOverlay)
     readonly property string monitorName: root.screen ? root.screen.name : ""
     readonly property var contributedWidgetSets: Services.Shells.contributions("desktopWidgets")
+    readonly property var contributedRecords: ContributedWidgets.records(root.contributedWidgetSets)
     // The store reads widgets.json to decide what to unpack, so a selected
     // widget whose item is still packed asks for a sync once the file is written.
     function requestContributedSync() {
@@ -258,7 +259,7 @@ Scope {
             });
         }
         const out = bi.slice();
-        const contributed = ContributedWidgets.records(root.contributedWidgetSets);
+        const contributed = root.contributedRecords;
         for (var k = 0; k < contributed.length; k++) {
             const entry = contributed[k];
             const f = entry.record;
@@ -294,8 +295,7 @@ Scope {
         }
         for (var i = 0; i < contributedRepeater.count; i++) {
             const ld = contributedRepeater.itemAt(i);
-            if (ld && ld.item && ld.modelData && ld.modelData.record
-                    && ld.modelData.record.prefix === w)
+            if (ld && ld.item && ld.prefix === w)
                 return ld.item;
         }
         return null;
@@ -767,7 +767,8 @@ Scope {
             // covers its baked subject, Depth locks the still cut over it), and
             // yields to the ryogami-live player on its own `live` rule: forcing
             // it visible painted the still over every video wallpaper.
-            readonly property real screenDpr: (root.screen && root.screen.devicePixelRatio) ? root.screen.devicePixelRatio : 1
+            // the window's ratio: a screen's is rounded up on Wayland, 2 at scale 1.25
+            readonly property real screenDpr: win.devicePixelRatio
             screenName: root.monitorName
             wallpaperPath: root.wallpaperPath
             dpr: screenDpr
@@ -1381,13 +1382,17 @@ Scope {
 
         Repeater {
             id: contributedRepeater
-            model: ContributedWidgets.records(root.contributedWidgetSets)
+            // A count, not the records: a Repeater deep-copies a JS array, and every
+            // record points at its whole set, so 200 installed widgets held 130 MB a
+            // monitor with none of them shown.
+            model: root.contributedRecords.length
             delegate: Loader {
                 id: contributedLoader
-                required property var modelData
+                required property int index
                 anchors.fill: parent
-                readonly property var set: modelData.set
-                readonly property var record: modelData.record
+                readonly property var entry: root.contributedRecords[index] ?? null
+                readonly property var set: entry?.set ?? ({})
+                readonly property var record: entry?.record ?? ({})
                 readonly property string prefix: String(record.prefix || "")
                 readonly property string defaultSize: Array.isArray(record.sizes)
                     && record.sizes.length > 0 ? String(record.sizes[0]) : ""

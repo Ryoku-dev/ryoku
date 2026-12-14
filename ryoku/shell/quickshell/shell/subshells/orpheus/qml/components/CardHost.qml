@@ -154,8 +154,12 @@ Item {
     }
 
     onCardKeyChanged: {
-        if (cardKey === "")
+        if (cardKey === "") {
+            // closed before the first frame: no progress change is coming
+            if (body.cardProgress <= 0.001)
+                releaseCards();
             return;
+        }
         retainedKey = cardKey;
         retainedArgs = cardArgs || ({});
         loadCard();

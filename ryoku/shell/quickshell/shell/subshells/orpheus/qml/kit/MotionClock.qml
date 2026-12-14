@@ -28,7 +28,7 @@ Singleton {
     Timer {
         interval: 33
         repeat: true
-        running: root.users > 0 && !AudioBars.analysing
+        running: root.users > 0 && !AudioBars.analysing && !Presence.dark
         onTriggered: {
             if (Date.now() - root._last > 40)
                 root._fire();

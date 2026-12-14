@@ -13,12 +13,12 @@ import "Singletons"
 // It sits below the desktop's opaque wallpaper (modules/desktop, the
 // ryoku-widgets Bottom-layer surface), so normal desktop use reads as before.
 //
-// The window stays mapped because niri needs it before either animation starts.
-// The wallpaper decode lives while the overview is open or for 20 seconds after
-// a workspace switch. That decode was effectively the surface's whole ~45 MB
-// cost at 2560x1600. After an idle spell, the first switch shows the plain
-// backdrop colour while the image loads for following switches. Nothing maps on
-// a compositor with no overview backdrop.
+// The window and its decode live while the overview is open and for 20 seconds
+// after it closes or the workspace changes. Empty but mapped it still held a
+// full-output swapchain and depth buffer, about 55 MB at 2560x1600. After an
+// idle spell, the first switch shows the plain backdrop colour while the image
+// loads for following switches. Nothing maps on a compositor with no overview
+// backdrop.
 Item {
     id: root
 
@@ -42,6 +42,13 @@ Item {
         return focused ? String(focused.id ?? focused.name ?? "") : "";
     }
 
+    // From the compositor, not the window: a window reports its scale only once
+    // mapped, and each correction would decode the wallpaper again.
+    readonly property real outputScale: Wm.outputScale(root.screen ? root.screen.name : "")
+    readonly property size pixelSize: Qt.size(
+        Math.max(1, Math.ceil((root.screen ? root.screen.width : 0) * root.outputScale)),
+        Math.max(1, Math.ceil((root.screen ? root.screen.height : 0) * root.outputScale)))
+
     readonly property bool shown: root.available && OverviewBackdropConfig.enabled
     readonly property bool active: root.shown && root.source.length > 0
     readonly property bool imageWanted: root.active
@@ -55,9 +62,14 @@ Item {
             imageHold.restart();
     }
 
+    // The first id is the shell starting, not a switch.
+    property bool workspaceKnown: false
     onScreenWorkspaceIdChanged: {
-        if (root.screenWorkspaceId.length > 0)
-            imageHold.restart();
+        if (root.screenWorkspaceId.length === 0)
+            return;
+        if (root.workspaceKnown)
+            (imageHold.running ? imageHold : switchSettle).restart();
+        root.workspaceKnown = true;
     }
 
     onBlurWantedChanged: {
@@ -74,6 +86,14 @@ Item {
         root.blurHeld = root.blurWanted;
         if (root.blurHeld)
             captureTimer.restart();
+    }
+
+    // Mapping the window stops the shell for about 70 ms, so it waits until the
+    // bar has finished moving its workspace mark.
+    Timer {
+        id: switchSettle
+        interval: 600
+        onTriggered: imageHold.restart()
     }
 
     Timer {
@@ -110,9 +130,7 @@ Item {
 
     PanelWindow {
         id: win
-        // niri also exposes this backdrop between workspaces and needs it
-        // mapped before the overview opening animation begins.
-        visible: root.active
+        visible: root.imageWanted
         screen: root.screen
         color: "transparent"
         exclusionMode: ExclusionMode.Ignore
@@ -127,8 +145,11 @@ Item {
             bottom: true
         }
 
+        // The screen's size, not the window's: that one arrives after mapping,
+        // and a blur built at a smaller size stays zoomed in.
         Item {
-            anchors.fill: parent
+            width: root.screen ? root.screen.width : 0
+            height: root.screen ? root.screen.height : 0
             clip: true
             opacity: img.status === Image.Ready ? 1 : 0
 
@@ -152,10 +173,7 @@ Item {
                 cache: false
                 asynchronous: true
                 smooth: true
-                sourceSize.width: Math.max(1, Math.ceil(win.width
-                    * (win.screen ? win.screen.devicePixelRatio : 1)))
-                sourceSize.height: Math.max(1, Math.ceil(win.height
-                    * (win.screen ? win.screen.devicePixelRatio : 1)))
+                sourceSize: root.pixelSize
                 onStatusChanged: {
                     if (status === Image.Ready && root.blurHeld)
                         captureTimer.restart();
@@ -166,11 +184,8 @@ Item {
                 id: blurSource
                 anchors.fill: img
                 sourceItem: root.blurHeld ? img : null
-                textureSize: Qt.size(
-                    Math.max(1, Math.ceil(img.width
-                        * (win.screen ? win.screen.devicePixelRatio : 1) / 4)),
-                    Math.max(1, Math.ceil(img.height
-                        * (win.screen ? win.screen.devicePixelRatio : 1) / 4)))
+                textureSize: Qt.size(Math.max(1, Math.ceil(img.width * root.outputScale / 4)),
+                    Math.max(1, Math.ceil(img.height * root.outputScale / 4)))
                 live: false
                 recursive: false
                 hideSource: false

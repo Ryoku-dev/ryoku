@@ -433,6 +433,8 @@ Item {
             if (scene.hoverStates[value] !== true || scene.launcherOpen) {
                 scene.hoverSwitchedKey = "";
                 scene.hoverSwitchedAt = 0;
+                // nothing opened, so give back the full-screen surface
+                scene.cancelCardSurfaceRequest();
                 return;
             }
             scene.settingsOpen = false;
@@ -563,6 +565,9 @@ Item {
 
 
     function closeSettings() {
+        // closed before the window existed: its closed() never comes
+        if (scene.hasPendingSurfaceRequest("settings"))
+            scene.settingsSurfaceHeld = false;
         scene.cancelFullSurfaceRequest("settings");
         scene.settingsOpen = false;
     }

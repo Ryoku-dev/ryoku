@@ -304,10 +304,27 @@ In the order to take them:
    the ii dock host compile on first use instead of at start (15 to 20 MB),
    widget glass samples the desktop's wallpaper instead of decoding it again
    (~10 MB), and the overview backdrop keeps its wallpaper only while the
-   overview is open or for 20 s after a workspace switch (~45 MB). A mapped but
-   empty window cost close to nothing; decoded images, driver libraries and
-   JavaScript data did. The live shell still grows by 100 to 200 MB over a
-   session while a fresh copy stays flat; that drift is not traced yet.
+   overview is open or for 20 s after a workspace switch (~45 MB). The live
+   shell still grows over a session: opening every surface twice adds 60 to
+   120 MB, about two thirds of it the NVIDIA driver's own state.
+
+   In December 2026 users reported 1 GB at idle. Two monitors with four store
+   looks installed reproduced 743 to 787 MB PSS (902 MB RSS) before opening
+   anything; the same setup now rests at 325 MB. Four causes, none in Orpheus,
+   which costs about 24 MB:
+   - Every installed look's desktop widgets went to a `Repeater` as a JavaScript
+     array. A Repeater deep-copies such a model, and each record pointed at its
+     whole set, so about 210 widgets held 130 MB a monitor with none shown. Give
+     a Repeater a count and look the record up by index.
+   - The wallpaper decoded for `Screen.devicePixelRatio`, which Wayland rounds
+     up: 2 at scale 1.25 or 1.33, so 47 MB instead of 21. Use the window's ratio,
+     or `Wm.outputScale(name)` before the window is mapped.
+   - A `ShaderEffectSource` with `live: false` keeps its texture when its
+     `sourceItem` goes null, so the last wallpaper change held 55 to 85 MB of GPU
+     memory. Unload it instead.
+   - The empty overview backdrop window stayed mapped on niri and held its
+     buffers, 55 to 100 MB of GPU memory, which is system memory on an
+     integrated GPU. It now maps only while it has something to show.
 6. **The discrete GPU drives the panel** in MUX discrete mode, so the RTX 4060
    idles at 4 to 5 W whatever the shell does; Hybrid mode is the saving there.
 7. **Startup** is 3.3 s to the configuration loaded; precompiling the QML
