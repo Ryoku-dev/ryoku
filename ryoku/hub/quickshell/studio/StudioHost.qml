@@ -52,6 +52,19 @@ Item {
             countdown.restart();
     }
 
+    // one line about what just happened, with a way back when action is given
+    function say(message, actionText, action) {
+        saying.message = message;
+        saying.actionText = actionText || "";
+        saying.act = action || null;
+        saying.open();
+    }
+    Placard {
+        id: saying
+        property var act: null
+        onActionTriggered: if (saying.act) saying.act()
+    }
+
     // the desktop service unreachable for a few seconds (a short gap at start is normal)
     property bool serviceDown: false
     Timer {

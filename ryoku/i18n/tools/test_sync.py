@@ -118,10 +118,17 @@ class CatalogueExtractionTest(unittest.TestCase):
                          '    { id: "opts", section: "glass", label: "Options", control: "text", placeholder: "None" },\n'
                          '    { id: "dev", section: "glass", label: "Device", control: "text", placeholder: "/dev/video10" }];\n')
 
+            os.makedirs(os.path.join(hub, "studio", "templates"))
+            with open(os.path.join(hub, "studio", "Palettes.js"), "w", encoding="utf-8") as fh:
+                fh.write('var list = [{ id: "gold", name: "Gold leaf" }, { name: "art0" }];\n')
+            with open(os.path.join(hub, "studio", "templates", "oni.json"), "w", encoding="utf-8") as fh:
+                fh.write('{"name": "Oni night", "layers": [{"name": "Moon"}]}')
+
             keys = set()
             sync._scan_hub_data(keys, hub)
 
         self.assertEqual(keys, {
+            "Gold leaf", "Oni night",
             "Fonts and the pointer", "%1 px corners", "Demo", "What this page changes.",
             "Glass", "Needs blur", "Blur", "Frosted glass", "Open", "Strong", "Hold %1 down",
             "Blur strength", "Options", "None", "Device",

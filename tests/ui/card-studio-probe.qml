@@ -33,6 +33,70 @@ ShellRoot {
         check(found, "missing " + label);
         return found;
     }
+    // the canvas as a pointer and the keys drive it, on a design of its own
+    function canvas(studio) {
+        const stage = find(studio, it => "penPoints" in it && "hitAt" in it);
+        const project = stage.project;
+        const at = (x, y) => Qt.point(stage.width / 2 + x, stage.height * 0.3 + y);
+        const drag = (a, b, keys) => {
+            stage.press(a, Qt.LeftButton, keys || 0);
+            stage.drag(Qt.point((a.x + b.x) / 2, (a.y + b.y) / 2), keys || 0);
+            stage.drag(b, keys || 0);
+            stage.release(b, keys || 0);
+        };
+        const centre = id => {
+            const c = stage.cornersOf(id);
+            return Qt.point((c[0].x + c[2].x) / 2, (c[0].y + c[2].y) / 2);
+        };
+        project.projectId = "0123456789ab";
+        project.data = {
+            version: 1, name: "Probe", loop: 2, planes: {}, assets: {}, layers: [],
+            card: { palette: { ink: "#ffffff", accent: "#ff7a1a", plate: "#101010", rim: "#333333" }, effects: [], words: { tagline: "", epithet: "" }, badge: { title: "", kanji: "", accent: "#ff7a1a" } }
+        };
+        stage.tool = "shape";
+        drag(at(-90, -30), at(-30, 30));
+        const first = project.selected[0];
+        check(first && stage.tool === "select" && project.layer(first).plane === "art0", "a shape is drawn out");
+        stage.tool = "draw";
+        drag(at(30, -20), at(90, 20));
+        const second = project.selected[0];
+        check(project.layer(second).kind === "path" && project.layer(second).path.length > 4, "a line is drawn by hand");
+
+        drag(at(-140, -60), at(140, 60));
+        check(project.selected.length === 2, "a marquee takes what it touches");
+        stage.press(at(-140, -60), Qt.LeftButton, 0);
+        stage.release(at(-140, -60), 0);
+        check(project.selected.length === 0, "a press on nothing lets go");
+
+        const was = centre(first);
+        drag(was, Qt.point(was.x + 25, was.y + 12), Qt.ControlModifier);
+        check(Math.abs(centre(first).x - was.x - 25) < 1 && Math.abs(centre(first).y - was.y - 12) < 1, "a layer follows the pointer");
+        project.undo();
+        check(Math.abs(centre(first).x - was.x) < 1, "one drag is one Undo step");
+
+        project.select([first]);
+        const held = stage.marks.held, wide = project.layer(first).w;
+        stage.grabHandle(1, 1, held[2]);
+        stage.dragHandle(Qt.point(held[2].x + 30, held[2].y + 30), 0);
+        stage.release(held[2], 0);
+        check(project.layer(first).w > wide * 1.2 && Math.abs(stage.cornersOf(first)[0].x - held[0].x) < 1, "a corner grows it from the other corner");
+
+        project.order([first], "front");
+        check(project.data.layers[1].id === first, "order to the front");
+        check(project.pasteLayers([project.layer(first)]) === 1 && project.data.layers.length === 3, "layers paste");
+        drag(centre(second), Qt.point(centre(second).x, centre(second).y + 40), Qt.AltModifier);
+        check(project.data.layers.length === 4 && Math.abs(centre(second).y - centre(project.selected[0]).y + 40) < 6, "Alt drags a copy away");
+
+        stage.tool = "pen";
+        [at(-60, 40), at(0, 80), at(60, 40), at(-60, 40)].forEach(p => {
+            stage.press(p, Qt.LeftButton, 0);
+            stage.release(p, 0);
+        });
+        check(/Z$/.test(project.layer(project.selected[0]).path), "the pen closes on its first point");
+        project.setPalette({ ink: "#eeeeee", accent: "#00ff88", plate: "#101010", rim: "#333333" });
+        check(project.layer(first).color === "#00ff88", "layers in the card's accent follow it");
+        check(control(studio, "Use on my card", "put").enabled, "the design can be worn");
+    }
     property int sizeIndex: 0
     function run() {
         const studio = windowBody.item;
@@ -87,29 +151,37 @@ ShellRoot {
         const flick = find(studio, it => "contentY" in it && "cancelFlick" in it && probe.find(it, child => child === homeChoice));
         check(flick, "section scrolling");
         flick.contentY = 90;
-        rail.destinationTriggered(4, studio.sections[4]);
+        studio.go("words");
         check(flick.contentY === flick.originY && editor.tab === "words" && editor.shownView === "card", "navigation resets scroll and preview");
         const name = control(studio, "Name", "editingFinished");
         name.text = "Private fixture";
         name.editingFinished();
         check(ProfileStore.get("text.name", "") === "Private fixture", "name applied");
         editor.setHero({kind: "custom", style: "dither"}, "test picture");
-        rail.destinationTriggered(3, studio.sections[3]);
+        studio.go("adjust");
         const ink = control(studio, "Ink the dark parts", "toggled");
         ink.click();
         check(ink.checked && ProfileStore.get("hero.invert", false), "invert ink");
         control(studio, "Frame", "select").select(1);
         check(ProfileStore.get("hero.fit", false), "whole picture");
-        for (let i = 0; i < studio.sections.length; i++) {
-            rail.destinationTriggered(i, studio.sections[i]);
-            check(studio.section === studio.sections[i] && rail.currentIndex === i, "section " + i);
-            check(editor.showing === (i > 1), "editor lifecycle " + i);
+        studio.sections.forEach((name, i) => {
+            studio.go(name);
+            const place = studio.places.findIndex(p => p.sections.indexOf(name) >= 0);
+            check(studio.section === name && rail.currentIndex === place, "section " + name);
+            check(editor.showing === (i > 1), "editor lifecycle " + name);
             if (i > 1)
-                check(editor.tab === studio.section, "tab " + i);
-        }
-        rail.destinationTriggered(0, studio.sections[0]);
+                check(editor.tab === name, "tab " + name);
+        });
+        rail.destinationTriggered(0, null);
+        check(studio.section === "design", "Design opens on the canvas");
+        rail.destinationTriggered(3, null);
+        check(studio.section === "submit", "another place opens where it was left");
+        studio.go("nowhere/else");
+        check(studio.section === "submit", "unknown sections change nothing");
+        studio.go("design");
+        canvas(studio);
         studio.togglePreview();
-        rail.destinationTriggered(5, studio.sections[5]);
+        studio.go("layout");
         check(!studio.previewing && editor.shownView === "home", "left preview");
         studio.publishToFriends("/tmp/probe-pack");
         const submit = find(studio, it => "submissionPath" in it && "chooseDesign" in it);
@@ -123,14 +195,6 @@ ShellRoot {
         projects.switchTo("next", () => removed = true);
         check(!removed && fakeProject.loadCalled && !projects.switching, "failed load prevented delete");
 
-        apply.outcome = {ok: true, pack: "/tmp/probe-pack"};
-        Badge.job = "check";
-        apply.wear();
-        check(!apply.wearing && apply.failure !== "", "busy apply gets feedback");
-        Badge.job = "";
-        apply.wearAfter = true;
-        apply.aboutToHide();
-        check(!apply.wearAfter, "closed panel cancelled auto-apply");
         console.log("CARD-STUDIO-PASS Studio settings");
     }
 
@@ -164,7 +228,6 @@ ShellRoot {
             readonly property int noticeInset: 0
         }
         ProjectsPanel { id: projects; project: fakeProject }
-        PublishPanel { id: apply }
         Loader {
             id: windowBody
             height: parent.height

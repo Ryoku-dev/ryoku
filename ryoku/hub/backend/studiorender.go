@@ -1,0 +1,185 @@
+package main
+
+// Drawing a project without the studio's window: the cards are QML, so a small Quickshell run
+// (quickshell/studio/render.qml) draws them on a one-pixel surface nobody sees, with the same
+// parts the studio draws with, and answers in a file.
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strings"
+	"time"
+)
+
+type studioRenderJob struct {
+	Action  string  `json:"action"` // still, moving or bake
+	Project string  `json:"project"`
+	Out     string  `json:"out,omitempty"`
+	Plane   string  `json:"plane,omitempty"`
+	At      float64 `json:"at"`
+	Answer  string  `json:"answer"`
+}
+
+// studioQMLProblem is QML of the project's own that did not load, and so was not drawn. No layer
+// means it is the card's face
+type studioQMLProblem struct {
+	Layer   string `json:"layer,omitempty"`
+	Problem string `json:"problem"`
+}
+
+// studioAppDir is the studio's QML: the checkout's while the shell runs from one, else the
+// deployed Settings tree, as ryoku-shell picks it (qsSelect)
+func studioAppDir() (string, error) {
+	var tried []string
+	if shell := os.Getenv("RYOKU_SHELL_DIR"); shell != "" {
+		tried = append(tried, filepath.Join(shell, "..", "hub", "quickshell", "studio"))
+	}
+	tried = append(tried, filepath.Join(filepath.Dir(profileDir()), "quickshell", "hub", "studio"))
+	for _, dir := range tried {
+		if studioRegular(filepath.Join(dir, "library", "manifest.json")) {
+			return filepath.Clean(dir), nil
+		}
+	}
+	return "", fmt.Errorf("Card Studio is not at %s; run ryoku update", strings.Join(tried, " or "))
+}
+
+// studioDisplay names the desktop to draw on, also from a terminal that was not started in it
+func studioDisplay() (string, error) {
+	if d := os.Getenv("WAYLAND_DISPLAY"); d != "" {
+		return d, nil
+	}
+	socks, _ := filepath.Glob(filepath.Join(os.Getenv("XDG_RUNTIME_DIR"), "wayland-*"))
+	for _, s := range socks {
+		if !strings.HasSuffix(s, ".lock") {
+			return filepath.Base(s), nil
+		}
+	}
+	return "", errors.New("drawing a card needs a running Ryoku desktop; log in, then try again")
+}
+
+func studioRender(job studioRenderJob, answer any) error {
+	if _, _, err := studioLoad(job.Project); err != nil {
+		return err
+	}
+	app, err := studioAppDir()
+	if err != nil {
+		return err
+	}
+	display, err := studioDisplay()
+	if err != nil {
+		return err
+	}
+	scratch, err := os.MkdirTemp("", "ryoku-studio-render-")
+	if err != nil {
+		return err
+	}
+	defer os.RemoveAll(scratch)
+	job.Answer = filepath.Join(scratch, "answer.json")
+	raw, err := json.Marshal(job)
+	if err != nil {
+		return err
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 6*time.Minute)
+	defer cancel()
+	cmd := exec.CommandContext(ctx, "qs", "-p", filepath.Join(app, "render.qml"))
+	for _, kv := range os.Environ() {
+		if !strings.HasPrefix(kv, "__QUICKSHELL") {
+			cmd.Env = append(cmd.Env, kv)
+		}
+	}
+	cmd.Env = append(cmd.Env, "RYOKU_STUDIO_JOB="+string(raw), "WAYLAND_DISPLAY="+display, "QT_QPA_PLATFORM=wayland")
+	if self, err := os.Executable(); err == nil {
+		// the run calls ryoku-hub back, and must get this one
+		cmd.Env = append(cmd.Env, "PATH="+filepath.Dir(self)+":"+os.Getenv("PATH"))
+	}
+	var log bytes.Buffer
+	cmd.Stdout, cmd.Stderr = &log, &log
+	runErr := cmd.Run()
+	got, err := readBoundedFile(job.Answer, 1<<20)
+	if err != nil {
+		if errors.Is(runErr, exec.ErrNotFound) {
+			return errors.New("drawing a card needs Quickshell (qs), which is not installed")
+		}
+		if ctx.Err() != nil {
+			return errors.New("drawing the card took too long")
+		}
+		return fmt.Errorf("the card could not be drawn: %s", studioLogTail(log.Bytes()))
+	}
+	var failed struct {
+		Error string `json:"error"`
+	}
+	if json.Unmarshal(got, &failed) == nil && failed.Error != "" {
+		return errors.New(failed.Error)
+	}
+	return json.Unmarshal(got, answer)
+}
+
+// studioLogTail keeps the lines of a failed run that say why
+func studioLogTail(log []byte) string {
+	lines := strings.Split(strings.TrimSpace(string(log)), "\n")
+	keep := []string{}
+	for _, line := range lines {
+		if strings.Contains(line, "ERROR") || strings.Contains(line, "Error") || strings.Contains(line, "caused by") {
+			keep = append(keep, strings.TrimSpace(line))
+		}
+	}
+	if len(keep) == 0 {
+		keep = lines[max(0, len(lines)-3):]
+	}
+	return strings.Join(keep[:min(len(keep), 6)], "; ")
+}
+
+// studioExport draws a project into a picture file: a PNG of the card or of one plane at a
+// moment of its loop, or a GIF of the moving card for a chat
+func studioExport(id, out, plane string, at float64) (any, error) {
+	full, err := filepath.Abs(out)
+	if err != nil {
+		return nil, err
+	}
+	if st, err := os.Stat(filepath.Dir(full)); err != nil || !st.IsDir() {
+		return nil, fmt.Errorf("the folder %s is not there", filepath.Dir(full))
+	}
+	job := studioRenderJob{Project: id, Out: full, Plane: plane, At: at}
+	switch strings.ToLower(filepath.Ext(full)) {
+	case ".png":
+		job.Action = "still"
+	case ".gif":
+		if plane != "" {
+			return nil, errors.New("a GIF shows the whole card; use .png for one plane")
+		}
+		job.Action = "moving"
+	default:
+		return nil, errors.New("render writes a .png or a .gif")
+	}
+	if _, ok := studioPlaneSizes[plane]; plane != "" && !ok {
+		return nil, fmt.Errorf("unknown plane %q", plane)
+	}
+	var answer struct {
+		Problems []studioQMLProblem `json:"problems"`
+	}
+	if err = studioRender(job, &answer); err != nil {
+		return nil, err
+	}
+	st, err := os.Stat(full)
+	if err != nil {
+		return nil, errors.New("the picture was not written")
+	}
+	result := map[string]any{"file": full, "bytes": st.Size()}
+	if len(answer.Problems) > 0 {
+		result["problems"] = answer.Problems
+	}
+	return result, nil
+}
+
+// studioPack draws and bakes a project into the design pack a submission sends
+func studioPack(id string) (studioBakeResult, error) {
+	var r studioBakeResult
+	err := studioRender(studioRenderJob{Action: "bake", Project: id}, &r)
+	return r, err
+}

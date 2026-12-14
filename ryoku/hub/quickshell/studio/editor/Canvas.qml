@@ -1,12 +1,15 @@
 import QtQuick
 import Lithic
+import Ryoku.Ui.Singletons
 import "../../components/about"
+import "Arrange.js" as Arrange
+import "Pen.js" as Pen
 import "Studio.js" as Studio
 
-// the emblem editor's canvas: the reader's real card wearing the project, its planes drawn live
-// where the baked pictures will be, or one plane alone when `focusPlane` names it. Click picks
-// the topmost layer (Shift adds), dragging moves it, the handles scale, turn and skew it, and
-// every edit goes through the Project so it can be undone
+// the studio's canvas: the reader's real card wearing the project, its planes drawn live where
+// the baked pictures will be, or one plane alone when `focusPlane` names it. The tool in hand
+// says what a press does: pick and move, pan, or draw something new. Every edit goes through
+// the Project so it can be undone
 Item {
     id: canvas
     property var project: null
@@ -14,72 +17,61 @@ Item {
     property real time: 0
     property bool playing: false
     property string focusPlane: ""
+    // select, hand, shape, line, draw, pen or text; a tool that makes something hands back to
+    // select once it has, unless Shift is held
+    property string tool: "select"
+    property string toolShape: "shape/square"
     // 1 fits the card (or the focused plane) to the view
     property real zoom: 1
     property point pan: Qt.point(0, 0)
+    // what floats over the foot of the view, kept clear when the card is fitted
+    property real footRoom: 0
     // the card with its live planes, without selection, handles or guides
     readonly property Item cardItem: card
+    readonly property Item design: drawn
+    readonly property var problems: drawn.problems.concat(card.faceProblem !== "" ? [{ layer: "", problem: card.faceProblem }] : [])
 
     readonly property var doc: canvas.project ? canvas.project.data : null
     readonly property real loop: canvas.doc ? canvas.doc.loop : 2.4
     readonly property var selected: canvas.project ? canvas.project.selected || [] : []
+    readonly property bool making: ["shape", "line", "draw", "pen", "text"].indexOf(canvas.tool) >= 0
     // renderAt's frozen moment holds until renderAt(-1)
     property bool pinned: false
     property var gesture: null
     property int serial: 0
     property var guides: []
+    property string hovered: ""
+    property bool spaceHeld: false
+    property bool spacePanned: false
+    // the size or angle a handle is at, shown by the pointer while it is dragged
+    property string readout: ""
+    property point pointer: Qt.point(0, 0)
+    // the points of a pen drawing so far, on plane penPlane
+    property var penPoints: []
+    property string penPlane: ""
+
+    signal menuRequested(point at)
+    // files let go over the card, or a picture asked for: where, and on which plane
+    signal filesDropped(var files, point at)
 
     // the card's own order, topmost first, for picking
     readonly property var pickOrder: ["emblem", "art3", "art2", "art1", "art0", "frame", "background"]
 
-    // the card-wide part of the design, as text, so a layer edit does not rebind the card
-    readonly property string cardKey: canvas.doc ? JSON.stringify({ name: canvas.doc.name, card: canvas.doc.card }) : ""
-    // the planes a bake would include: those with a visible layer, with their depth and blend
-    readonly property string planesKey: {
-        var used = [];
-        var layers = canvas.doc ? canvas.doc.layers || [] : [];
-        Studio.planes.forEach(name => {
-            if (!layers.some(l => l.plane === name && l.visible))
-                return;
-            var plane = canvas.doc.planes && canvas.doc.planes[name] ? canvas.doc.planes[name] : {};
-            used.push({ name: name, depth: plane.depth || 0, blend: plane.blend || "normal" });
-        });
-        return JSON.stringify(used);
-    }
-    readonly property var liveDesign: {
-        if (!canvas.cardKey || planes.count < Studio.planes.length)
-            return null;
-        var c = JSON.parse(canvas.cardKey);
-        var design = {
-            name: c.name, palette: c.card.palette, effects: c.card.effects || [], words: c.card.words, badge: c.card.badge,
-            background: null, frame: null, emblem: null, art: []
-        };
-        JSON.parse(canvas.planesKey).forEach(p => {
-            var item = canvas.planeItem(p.name);
-            if (p.name.indexOf("art") === 0)
-                design.art.push({ name: p.name, item: item, depth: p.depth, blend: p.blend });
-            else
-                design[p.name] = item;
-        });
-        // as the bake does, so the window is not empty while there is an emblem
-        if (design.art.length === 0 && design.emblem)
-            design.art.push({ name: "emblem", item: emblemArt, depth: 0, blend: "normal" });
-        return design;
-    }
     readonly property var marks: {
         // mapToItem is not tracked: name the view geometry the marks follow
         stage.x; stage.y; stage.scale; canvas.width; canvas.height;
         return canvas.measureSelection();
     }
 
-    function planeItem(name) {
-        for (var i = 0; i < planes.count; ++i) {
-            var item = planes.itemAt(i);
-            if (item && item.name === name)
-                return item;
-        }
-        return null;
+    onToolChanged: {
+        if (canvas.tool !== "pen")
+            canvas.finishPen(false);
+        if (canvas.tool !== "select")
+            words.finish();
     }
+    onSelectedChanged: if (words.layerId !== "" && canvas.selected.indexOf(words.layerId) < 0) words.finish()
+
+    function planeItem(name) { return drawn.planeItem(name); }
 
     function renderAt(t) {
         if (t < 0) {
@@ -145,6 +137,34 @@ Item {
     function poseToView(name, p, qx, qy) {
         return canvas.planeToView(name, p.cx + p.a11 * qx + p.a12 * qy, p.cy + p.a21 * qx + p.a22 * qy);
     }
+    function planeBoxInView(name) {
+        var size = Studio.planeSize(name);
+        return Arrange.ofPoints([canvas.planeToView(name, 0, 0), canvas.planeToView(name, size.width, size.height)]);
+    }
+    // the plane something new lands on: the one in focus, the chosen layer's, the picture
+    // window's front one with something on it, or the whole card outside the window
+    function planeFor(at) {
+        if (canvas.focusPlane)
+            return canvas.focusPlane;
+        var only = canvas.selected.length === 1 ? canvas.project.layer(canvas.selected[0]) : null;
+        var inWindow = true;
+        if (at) {
+            var c = card.mapFromItem(canvas, at.x, at.y), box = card.livePlaneBox("art0");
+            inWindow = c.x >= box.x && c.y >= box.y && c.x <= box.x + box.width && c.y <= box.y + box.height;
+        }
+        if (only && only.plane.indexOf("art") === 0 === inWindow)
+            return only.plane;
+        return inWindow ? canvas.project.homePlane() : "frame";
+    }
+
+    // the plane and centre for something new, let go at a view point or, with null, in the middle
+    function spotFor(at) {
+        var plane = canvas.planeFor(at);
+        if (!at)
+            return { plane: plane };
+        var size = Studio.planeSize(plane), p = canvas.viewToPlane(plane, at.x, at.y);
+        return { plane: plane, x: p.x / size.width, y: p.y / size.height };
+    }
 
     // the topmost unlocked layer under a view point: {id, mirrored}, or null
     function hitAt(vx, vy) {
@@ -174,56 +194,102 @@ Item {
             return layer && !layer.locked ? [id] : [];
         return canvas.doc.layers.filter(l => l.group === layer.group && !l.locked).map(l => l.id);
     }
-
-    function measureSelection() {
-        var outlines = [], single = null;
-        var sel = canvas.selected;
-        for (var i = 0; i < sel.length; ++i) {
-            var layer = canvas.project.layer(sel[i]);
-            if (!layer || (canvas.focusPlane && layer.plane !== canvas.focusPlane) || !canvas.planeOnView(layer.plane))
-                continue;
-            var plane = canvas.planeItem(layer.plane);
-            var item = plane ? plane.itemsFor(sel[i])[0] : null;
-            if (!item || !item.pose)
-                continue;
-            var p = item.pose;
-            var corners = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(s => canvas.poseToView(layer.plane, p, s[0] * p.w / 2, s[1] * p.h / 2));
-            outlines.push(corners);
-            if (sel.length === 1 && !layer.locked) {
-                var centre = canvas.poseToView(layer.plane, p, 0, 0);
-                var top = canvas.poseToView(layer.plane, p, 0, -p.h / 2);
-                var reach = Math.hypot(top.x - centre.x, top.y - centre.y);
-                var ux = reach > 0.5 ? (top.x - centre.x) / reach : 0, uy = reach > 0.5 ? (top.y - centre.y) / reach : -1;
-                single = {
-                    corners: corners,
-                    rotate: Qt.point(top.x + ux * 24, top.y + uy * 24),
-                    skew: canvas.poseToView(layer.plane, p, 0, p.h / 2)
-                };
-            }
-        }
-        return { outlines: outlines, single: single };
+    // a layer's corners in the view, or null while it is not drawn there
+    function cornersOf(id) {
+        var layer = canvas.project ? canvas.project.layer(id) : null;
+        if (!layer || (canvas.focusPlane && layer.plane !== canvas.focusPlane) || !canvas.planeOnView(layer.plane))
+            return null;
+        var plane = canvas.planeItem(layer.plane);
+        var item = plane ? plane.itemsFor(id)[0] : null;
+        if (!item || !item.pose)
+            return null;
+        var p = item.pose;
+        return [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(s => canvas.poseToView(layer.plane, p, s[0] * p.w / 2, s[1] * p.h / 2));
     }
 
-    // pointer gestures: picking and moving layers, panning with the middle button
+    // the outlines of what is chosen, and the four corners its handles sit on: the layer's own
+    // for one, the box round them all for several
+    function measureSelection() {
+        var outlines = [], free = [];
+        var sel = canvas.selected;
+        for (var i = 0; i < sel.length; ++i) {
+            var corners = canvas.cornersOf(sel[i]);
+            if (!corners)
+                continue;
+            outlines.push(corners);
+            if (!canvas.project.layer(sel[i]).locked)
+                free.push(corners);
+        }
+        var held = [];
+        if (free.length === 1 && sel.length === 1)
+            held = free[0];
+        else if (free.length > 1) {
+            var box = Arrange.bounds(free.map(c => Arrange.ofPoints(c)));
+            held = [Qt.point(box.x, box.y), Qt.point(box.x + box.width, box.y), Qt.point(box.x + box.width, box.y + box.height), Qt.point(box.x, box.y + box.height)];
+        }
+        return { outlines: outlines, held: held, several: free.length > 1 };
+    }
+
+    function movable() {
+        return canvas.selected.map(id => canvas.project.layer(id)).filter(l => l && !l.locked && canvas.cornersOf(l.id));
+    }
+    // moves layers by view pixels, each by its own shift, as one Undo step
+    function shift(layers, moves, key) {
+        var k = key || "arrange:" + (++canvas.serial);
+        layers.forEach((l, i) => {
+            var size = Studio.planeSize(l.plane), scale = canvas.planeScale(l.plane);
+            canvas.project.update(l.id, { x: l.x + moves[i].dx / scale / size.width, y: l.y + moves[i].dy / scale / size.height }, k);
+        });
+    }
+    // one layer lines up with its plane, several with each other
+    function alignSelected(how) {
+        var layers = canvas.movable();
+        if (layers.length === 0)
+            return;
+        var rects = layers.map(l => Arrange.ofPoints(canvas.cornersOf(l.id)));
+        canvas.shift(layers, Arrange.align(rects, how, layers.length === 1 ? canvas.planeBoxInView(layers[0].plane) : Arrange.bounds(rects)));
+    }
+    function spreadSelected(way) {
+        var layers = canvas.movable();
+        canvas.shift(layers, Arrange.spread(layers.map(l => Arrange.ofPoints(canvas.cornersOf(l.id))), way));
+    }
+
+    // ---- the pointer
+
     function press(at, button, modifiers) {
         canvas.forceActiveFocus();
-        if (button === Qt.MiddleButton) {
+        canvas.hovered = "";
+        if (button === Qt.MiddleButton || canvas.tool === "hand" || canvas.spaceHeld) {
+            canvas.spacePanned = true;
             canvas.gesture = { kind: "pan", start: at, pan: canvas.pan };
             return;
         }
-        if (!canvas.project)
+        if (!canvas.project || !canvas.doc)
             return;
+        words.finish();
         var hit = canvas.hitAt(at.x, at.y);
+        if (button === Qt.RightButton) {
+            if (hit && canvas.selected.indexOf(hit.id) < 0)
+                canvas.project.select(canvas.idsFor(hit.id));
+            else if (!hit)
+                canvas.project.select([]);
+            canvas.menuRequested(at);
+            return;
+        }
+        if (canvas.making) {
+            canvas.startMaking(at);
+            return;
+        }
         var adding = modifiers & Qt.ShiftModifier;
         if (!hit) {
             if (!adding)
                 canvas.project.select([]);
-            canvas.gesture = null;
+            canvas.gesture = { kind: "marquee", start: at, at: at, before: canvas.selected.slice(), moved: false };
             return;
         }
         var ids = canvas.idsFor(hit.id);
         var sel = canvas.selected.slice();
-        var already = ids.every(id => sel.indexOf(id) >= 0);
+        var already = ids.every(id => sel.indexOf(id) >= 0) || sel.indexOf(hit.id) >= 0;
         if (adding) {
             canvas.project.select(already ? sel.filter(id => ids.indexOf(id) < 0) : sel.concat(ids.filter(id => sel.indexOf(id) < 0)));
             canvas.gesture = null;
@@ -234,37 +300,69 @@ Item {
             sel = ids;
         }
         canvas.playing = false;
-        var starts = {};
-        sel.forEach(id => {
+        canvas.gesture = {
+            kind: "move", start: at, grabbed: hit.id, mirrored: hit.mirrored, copying: !!(modifiers & Qt.AltModifier), moved: false,
+            reselect: already && sel.length > ids.length ? ids : null, key: "move:" + (++canvas.serial)
+        };
+        canvas.holdStarts();
+    }
+    // where each chosen layer is as a move begins
+    function holdStarts() {
+        var g = canvas.gesture;
+        g.starts = {};
+        canvas.selected.forEach(id => {
             var l = canvas.project.layer(id);
             if (l && !l.locked)
-                starts[id] = { x: l.x, y: l.y, plane: l.plane };
+                g.starts[id] = { x: l.x, y: l.y, plane: l.plane };
         });
-        var lead = canvas.planeItem(starts[hit.id].plane).itemsFor(hit.id)[0];
-        canvas.gesture = {
-            kind: "move", start: at, starts: starts, grabbed: hit.id, mirrored: hit.mirrored,
-            pose: lead ? lead.pose : null, moved: false,
-            reselect: already && sel.length > ids.length ? ids : null,
-            key: "move:" + (++canvas.serial)
-        };
+        var lead = g.starts[g.grabbed] ? canvas.planeItem(g.starts[g.grabbed].plane).itemsFor(g.grabbed)[0] : null;
+        g.pose = lead ? lead.pose : null;
     }
     function drag(at, modifiers) {
         var g = canvas.gesture;
-        if (!g)
+        canvas.pointer = at;
+        if (!g) {
+            canvas.hover(at);
             return;
+        }
         if (g.kind === "pan") {
             canvas.pan = Qt.point(g.pan.x + at.x - g.start.x, g.pan.y + at.y - g.start.y);
             return;
         }
-        if (g.kind !== "move" || !g.pose)
+        if (g.kind === "make") {
+            canvas.keepMaking(at, modifiers);
             return;
+        }
         if (!g.moved && Math.hypot(at.x - g.start.x, at.y - g.start.y) < 3)
             return;
+        if (g.kind === "marquee") {
+            canvas.gesture = Object.assign({}, g, { at: at, moved: true });
+            canvas.pickInside(Arrange.ofPoints([g.start, at]), g.before);
+            return;
+        }
+        if (g.kind !== "move" || !g.pose)
+            return;
+        if (!g.moved && g.copying) {
+            // the copies are dragged away and the originals stay
+            var at0 = canvas.selected.indexOf(g.grabbed);
+            var fresh = canvas.project.duplicate(canvas.selected, 0);
+            if (fresh.length === 0)
+                return;
+            g.grabbed = fresh[Math.max(0, at0)] || fresh[0];
+            g.reselect = null;
+            canvas.holdStarts();
+        }
         g.moved = true;
         var lead = g.starts[g.grabbed];
         var a = canvas.viewToPlane(lead.plane, g.start.x, g.start.y), b = canvas.viewToPlane(lead.plane, at.x, at.y);
         var dx = (b.x - a.x) * (g.mirrored ? -1 : 1), dy = b.y - a.y;
-        var snap = modifiers & Qt.AltModifier ? { dx: 0, dy: 0, lines: [] } : canvas.snapLead(g, dx, dy);
+        if (modifiers & Qt.ShiftModifier) {
+            if (Math.abs(dx) > Math.abs(dy))
+                dy = 0;
+            else
+                dx = 0;
+        }
+        var snap = modifiers & Qt.ControlModifier ? { dx: 0, dy: 0, lines: [] } : canvas.snapLead(g, dx, dy);
         dx += snap.dx;
         dy += snap.dy;
         canvas.guides = snap.lines;
@@ -275,12 +373,49 @@ Item {
             canvas.project.update(id, { x: s.x + dx * ratio / size.width, y: s.y + dy * ratio / size.height }, g.key);
         });
     }
-    function release() {
+    function release(at, modifiers) {
         var g = canvas.gesture;
-        if (g && g.kind === "move" && !g.moved && g.reselect)
-            canvas.project.select(g.reselect);
         canvas.gesture = null;
         canvas.guides = [];
+        canvas.readout = "";
+        if (!g)
+            return;
+        if (g.kind === "move" && !g.moved && g.reselect)
+            canvas.project.select(g.reselect);
+        else if (g.kind === "make")
+            canvas.finishMaking(g, modifiers || 0);
+    }
+    function hover(at) {
+        if (canvas.tool === "pen" && canvas.penPoints.length > 0)
+            return;
+        var hit = canvas.tool === "select" && !canvas.spaceHeld ? canvas.hitAt(at.x, at.y) : null;
+        canvas.hovered = hit ? hit.id : "";
+    }
+    // what a marquee touches, with whole groups, added to what was chosen before
+    function pickInside(box, before) {
+        var ids = before.slice();
+        canvas.doc.layers.forEach(l => {
+            var corners = l.visible && !l.locked && ids.indexOf(l.id) < 0 ? canvas.cornersOf(l.id) : null;
+            if (!corners)
+                return;
+            var rect = Arrange.ofPoints(corners);
+            // a layer bigger than the box on every side is the ground it is drawn over
+            var under = rect.x < box.x && rect.y < box.y && rect.x + rect.width > box.x + box.width && rect.y + rect.height > box.y + box.height;
+            if (!under && Arrange.overlaps(rect, box))
+                canvas.idsFor(l.id).forEach(id => { if (ids.indexOf(id) < 0) ids.push(id); });
+        });
+        if (ids.join() !== canvas.selected.join())
+            canvas.project.select(ids);
+    }
+    function doubleClick(at) {
+        var hit = canvas.hitAt(at.x, at.y);
+        var layer = hit && canvas.tool === "select" ? canvas.project.layer(hit.id) : null;
+        if (!layer)
+            return;
+        // the first press took the whole group; the second goes into it
+        canvas.project.select([layer.id]);
+        if (layer.kind === "text")
+            words.edit(layer.id);
     }
 
     // snaps the grabbed layer's centre to the plane's centre and other layers' centres, and its
@@ -300,16 +435,7 @@ Item {
                 ys.push({ at: l.y * size.height, by: 0 });
             }
         });
-        function nearest(centre, lines) {
-            var best = null;
-            lines.forEach(line => {
-                var d = line.at - (centre + line.by);
-                if (Math.abs(d) <= tolerance && (!best || Math.abs(d) < Math.abs(best.d)))
-                    best = { d: d, at: line.at };
-            });
-            return best;
-        }
-        var sx = nearest(cx, xs), sy = nearest(cy, ys);
+        var sx = Arrange.nearest(cx, xs, tolerance), sy = Arrange.nearest(cy, ys, tolerance);
         var lines = [];
         if (sx) {
             var top = canvas.planeToView(lead.plane, sx.at, 0), bottom = canvas.planeToView(lead.plane, sx.at, size.height);
@@ -322,52 +448,157 @@ Item {
         return { dx: sx ? sx.d : 0, dy: sy ? sy.d : 0, lines: lines };
     }
 
-    // the single selected layer's handles
-    function grabHandle(kind, at) {
-        var id = canvas.selected[0];
-        var layer = canvas.project.layer(id);
-        var item = layer ? canvas.planeItem(layer.plane).itemsFor(id)[0] : null;
-        if (!item || !item.pose)
+    // ---- the handles: kind is "turn", or a side or corner as {sx, sy}
+
+    function grabHandle(sx, sy, at) {
+        var layers = canvas.movable();
+        if (layers.length === 0)
             return;
         canvas.playing = false;
-        canvas.gesture = {
-            kind: kind, id: id, plane: layer.plane, layer: layer, pose: item.pose, motion: item.motion,
-            start: canvas.viewToPlane(layer.plane, at.x, at.y), key: kind + ":" + (++canvas.serial)
-        };
+        var turning = sx === 0 && sy === 0;
+        var g = { kind: turning ? "turn" : "size", sx: sx, sy: sy, start: at, key: "handle:" + (++canvas.serial), layers: layers };
+        if (layers.length === 1) {
+            g.pose = canvas.planeItem(layers[0].plane).itemsFor(layers[0].id)[0].pose;
+            g.centre = canvas.poseToView(layers[0].plane, g.pose, 0, 0);
+        } else {
+            g.box = Arrange.bounds(layers.map(l => Arrange.ofPoints(canvas.cornersOf(l.id))));
+            g.centre = Qt.point(g.box.x + g.box.width / 2, g.box.y + g.box.height / 2);
+            g.centres = layers.map(l => {
+                var b = Arrange.ofPoints(canvas.cornersOf(l.id));
+                return Qt.point(b.x + b.width / 2, b.y + b.height / 2);
+            });
+        }
+        canvas.gesture = g;
     }
     function dragHandle(at, modifiers) {
         var g = canvas.gesture;
-        if (!g || g.kind === "move" || g.kind === "pan")
+        if (!g || g.kind !== "size" && g.kind !== "turn")
             return;
-        var p = g.pose, size = Studio.planeSize(g.plane);
-        var point = canvas.viewToPlane(g.plane, at.x, at.y);
-        var dx = point.x - p.cx, dy = point.y - p.cy;
-        var shift = modifiers & Qt.ShiftModifier;
-        if (g.kind === "rotate") {
-            var turn = (Math.atan2(dy, dx) - Math.atan2(g.start.y - p.cy, g.start.x - p.cx)) * 180 / Math.PI;
-            var rotation = ((g.layer.rotation + turn + 180) % 360 + 360) % 360 - 180;
-            canvas.project.update(g.id, { rotation: shift ? Math.round(rotation / 15) * 15 : rotation }, g.key);
-        } else if (g.kind === "skew") {
-            var c = Math.cos(p.rotation), s = Math.sin(p.rotation);
-            var qx = (c * dx + s * dy) / p.sx, qy = (-s * dx + c * dy) / p.sy;
-            if (qy <= 1)
-                return;
-            var skew = Math.atan(qx / qy) * 180 / Math.PI - g.motion.skewX;
-            canvas.project.update(g.id, { skewX: canvas.clamp(skew, -60, 60) }, g.key);
-        } else {
-            var det = p.a11 * p.a22 - p.a12 * p.a21;
-            if (Math.abs(det) < 1e-9)
-                return;
-            var hx = Math.abs((p.a22 * dx - p.a12 * dy) / det), hy = Math.abs((-p.a21 * dx + p.a11 * dy) / det);
-            var w = 2 * hx / size.width, h = 2 * hy / size.height;
-            if (shift) {
-                var k = Math.max(hx / (p.w / 2), hy / (p.h / 2));
-                w = g.layer.w * k;
-                h = g.layer.h * k;
-            }
-            canvas.project.update(g.id, { w: canvas.clamp(w, 0.01, 4), h: canvas.clamp(h, 0.01, 4) }, g.key);
+        canvas.pointer = at;
+        var shift = modifiers & Qt.ShiftModifier, alt = modifiers & Qt.AltModifier;
+        if (g.kind === "turn") {
+            var turn = (Math.atan2(at.y - g.centre.y, at.x - g.centre.x) - Math.atan2(g.start.y - g.centre.y, g.start.x - g.centre.x)) * 180 / Math.PI;
+            var only = g.layers.length === 1 ? g.layers[0] : null;
+            if (shift)
+                turn = Math.round(((only ? only.rotation : 0) + turn) / 15) * 15 - (only ? only.rotation : 0);
+            var c = Math.cos(turn * Math.PI / 180), s = Math.sin(turn * Math.PI / 180);
+            g.layers.forEach((l, i) => {
+                var patch = { rotation: ((l.rotation + turn + 180) % 360 + 360) % 360 - 180 };
+                if (!only) {
+                    var ox = g.centres[i].x - g.centre.x, oy = g.centres[i].y - g.centre.y;
+                    var size = Studio.planeSize(l.plane), scale = canvas.planeScale(l.plane);
+                    patch.x = l.x + (ox * c - oy * s - ox) / scale / size.width;
+                    patch.y = l.y + (ox * s + oy * c - oy) / scale / size.height;
+                }
+                canvas.project.update(l.id, patch, g.key);
+            });
+            canvas.readout = Math.round(only ? ((only.rotation + turn + 180) % 360 + 360) % 360 - 180 : turn) + "°";
+            return;
         }
+        if (g.layers.length === 1) {
+            var layer = g.layers[0], plane = Studio.planeSize(layer.plane);
+            // a corner keeps the proportions, as a picture wants; Shift lets them go
+            var n = Arrange.resize(g.pose, g.sx, g.sy, canvas.viewToPlane(layer.plane, at.x, at.y), !shift, !!alt);
+            if (!n)
+                return;
+            canvas.project.update(layer.id, {
+                w: layer.w * n.w / g.pose.w, h: layer.h * n.h / g.pose.h,
+                x: layer.x + n.dx / plane.width, y: layer.y + n.dy / plane.height
+            }, g.key);
+            canvas.readout = Math.round(n.w) + " × " + Math.round(n.h);
+            return;
+        }
+        // several scale together, about the corner across
+        var ax = g.sx > 0 ? g.box.x : g.box.x + g.box.width, ay = g.sy > 0 ? g.box.y : g.box.y + g.box.height;
+        if (alt) {
+            ax = g.centre.x;
+            ay = g.centre.y;
+        }
+        var fx = g.sx > 0 ? g.box.x + g.box.width : g.box.x, fy = g.sy > 0 ? g.box.y + g.box.height : g.box.y;
+        var k = Math.max(0.02, (at.x - ax) / (fx - ax || 1), (at.y - ay) / (fy - ay || 1));
+        g.layers.forEach((l, i) => {
+            var size = Studio.planeSize(l.plane), scale = canvas.planeScale(l.plane);
+            canvas.project.update(l.id, {
+                w: l.w * k, h: l.h * k,
+                x: l.x + (g.centres[i].x - ax) * (k - 1) / scale / size.width, y: l.y + (g.centres[i].y - ay) * (k - 1) / scale / size.height
+            }, g.key);
+        });
+        canvas.readout = Math.round(k * 100) + "%";
     }
+
+    // ---- tools that make a layer
+
+    function startMaking(at) {
+        var plane = canvas.tool === "pen" && canvas.penPoints.length > 0 ? canvas.penPlane : canvas.planeFor(at);
+        if (canvas.tool === "pen") {
+            canvas.penPlane = plane;
+            var first = canvas.penPoints[0];
+            if (canvas.penPoints.length > 2 && Math.hypot(first.x - at.x, first.y - at.y) < 10) {
+                canvas.finishPen(true);
+                return;
+            }
+            canvas.penPoints = canvas.penPoints.concat([at]);
+            return;
+        }
+        canvas.gesture = { kind: "make", tool: canvas.tool, plane: plane, start: at, at: at, points: [at] };
+    }
+    function keepMaking(at, modifiers) {
+        var g = canvas.gesture;
+        var to = at;
+        if (modifiers & Qt.ShiftModifier && g.tool === "shape") {
+            var side = Math.max(Math.abs(at.x - g.start.x), Math.abs(at.y - g.start.y));
+            to = Qt.point(g.start.x + side * Math.sign(at.x - g.start.x || 1), g.start.y + side * Math.sign(at.y - g.start.y || 1));
+        } else if (modifiers & Qt.ShiftModifier && g.tool === "line") {
+            var length = Math.hypot(at.x - g.start.x, at.y - g.start.y);
+            var angle = Math.round(Math.atan2(at.y - g.start.y, at.x - g.start.x) / (Math.PI / 12)) * Math.PI / 12;
+            to = Qt.point(g.start.x + length * Math.cos(angle), g.start.y + length * Math.sin(angle));
+        }
+        canvas.gesture = Object.assign({}, g, { at: to, points: g.tool === "draw" ? g.points.concat([at]) : [g.start, to] });
+    }
+    function finishMaking(g, modifiers) {
+        var size = Studio.planeSize(g.plane);
+        var a = canvas.viewToPlane(g.plane, g.start.x, g.start.y), b = canvas.viewToPlane(g.plane, g.at.x, g.at.y);
+        var drawnOut = Math.hypot(g.at.x - g.start.x, g.at.y - g.start.y) > 4;
+        var accent = canvas.doc.card.palette.accent, made = "";
+        if (g.tool === "text") {
+            made = canvas.project.addLayer({ kind: "text", plane: g.plane, text: I18n.tr("Your words"), x: a.x / size.width, y: a.y / size.height });
+        } else if (g.tool === "shape") {
+            var spec = { kind: "shape", src: canvas.toolShape, plane: g.plane, color: accent, x: a.x / size.width, y: a.y / size.height };
+            if (drawnOut) {
+                spec.x = (a.x + b.x) / 2 / size.width;
+                spec.y = (a.y + b.y) / 2 / size.height;
+                spec.w = Math.abs(b.x - a.x) / size.width;
+                spec.h = Math.abs(b.y - a.y) / size.height;
+            }
+            var item = canvas.library ? canvas.library.item(canvas.toolShape) : null;
+            if (item)
+                spec.name = item.name;
+            made = canvas.project.addLayer(spec);
+        } else if (drawnOut) {
+            made = canvas.keepDrawing(g.points, g.plane, false, g.tool === "draw", 8);
+        }
+        if (made !== "" && !(modifiers & Qt.ShiftModifier && g.tool !== "line"))
+            canvas.tool = "select";
+        if (made !== "" && g.tool === "text")
+            words.edit(made);
+    }
+    function keepDrawing(points, plane, closed, smooth, stroke) {
+        var on = points.map(p => canvas.viewToPlane(plane, p.x, p.y));
+        if (smooth)
+            on = Pen.simplify(on, 2.5 / canvas.planeScale(plane));
+        var spec = Pen.layerFrom(on, Studio.planeSize(plane), closed, smooth);
+        return canvas.project.addLayer(Object.assign(spec, { kind: "path", plane: plane, stroke: closed ? 0 : stroke, color: canvas.doc.card.palette.accent }));
+    }
+    function finishPen(closed) {
+        var points = canvas.penPoints;
+        canvas.penPoints = [];
+        if (points.length < 2)
+            return;
+        canvas.keepDrawing(points, canvas.penPlane, closed, false, 8);
+        canvas.tool = "select";
+    }
+
+    // ---- keys
 
     function nudge(dx, dy) {
         var ids = canvas.selected.filter(id => {
@@ -381,12 +612,13 @@ Item {
     }
 
     function zoomAt(factor, at) {
-        var next = canvas.clamp(canvas.zoom * factor, 0.5, 4);
+        var next = canvas.clamp(canvas.zoom * factor, 0.25, 12);
         var k = next / canvas.zoom;
-        var cx = canvas.width / 2 + canvas.pan.x, cy = canvas.height / 2 + canvas.pan.y;
+        var cx = canvas.width / 2 + canvas.pan.x, cy = (canvas.height - canvas.footRoom) / 2 + canvas.pan.y;
         canvas.pan = Qt.point(canvas.pan.x + (cx - at.x) * (k - 1), canvas.pan.y + (cy - at.y) * (k - 1));
         canvas.zoom = next;
     }
+    function zoomBy(factor) { canvas.zoomAt(factor, Qt.point(canvas.width / 2, (canvas.height - canvas.footRoom) / 2)); }
 
     focus: true
     clip: true
@@ -394,9 +626,12 @@ Item {
     Keys.onPressed: event => {
         var ctrl = event.modifiers & Qt.ControlModifier, shift = event.modifiers & Qt.ShiftModifier;
         var step = shift ? 10 : 1;
-        if (event.key === Qt.Key_Space && !canvas.pinned)
-            canvas.playing = !canvas.playing;
-        else if (!canvas.project)
+        if (event.key === Qt.Key_Space) {
+            if (!event.isAutoRepeat) {
+                canvas.spaceHeld = true;
+                canvas.spacePanned = false;
+            }
+        } else if (!canvas.project)
             return;
         else if (event.key === Qt.Key_Left)
             canvas.nudge(-step, 0);
@@ -406,21 +641,76 @@ Item {
             canvas.nudge(0, -step);
         else if (event.key === Qt.Key_Down)
             canvas.nudge(0, step);
-        else if (event.key === Qt.Key_Delete || event.key === Qt.Key_Backspace)
-            canvas.project.remove(canvas.selected);
-        else if (event.key === Qt.Key_Escape)
-            canvas.project.select([]);
-        else if (ctrl && event.key === Qt.Key_D)
+        else if (event.key === Qt.Key_Delete || event.key === Qt.Key_Backspace) {
+            if (canvas.penPoints.length > 0)
+                canvas.penPoints = canvas.penPoints.slice(0, -1);
+            else
+                canvas.project.remove(canvas.selected);
+        } else if (event.key === Qt.Key_Escape) {
+            if (canvas.penPoints.length > 0)
+                canvas.penPoints = [];
+            else if (canvas.tool !== "select")
+                canvas.tool = "select";
+            else
+                canvas.project.select([]);
+        } else if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) {
+            var only = canvas.selected.length === 1 ? canvas.project.layer(canvas.selected[0]) : null;
+            if (canvas.penPoints.length > 0)
+                canvas.finishPen(false);
+            else if (only && only.kind === "text")
+                words.edit(only.id);
+            else
+                return;
+        } else if (ctrl && event.key === Qt.Key_D)
             canvas.project.duplicate(canvas.selected);
+        else if (ctrl && event.key === Qt.Key_A)
+            canvas.project.select(canvas.doc.layers.filter(l => l.visible && !l.locked && (!canvas.focusPlane || l.plane === canvas.focusPlane)).map(l => l.id));
         else if (ctrl && event.key === Qt.Key_Z)
             shift ? canvas.project.redo() : canvas.project.undo();
         else if (ctrl && event.key === Qt.Key_Y)
             canvas.project.redo();
         else if (ctrl && event.key === Qt.Key_G)
             shift ? canvas.project.ungroup(canvas.selected) : canvas.project.group(canvas.selected);
-        else
+        else if (event.key === Qt.Key_BracketRight || event.key === Qt.Key_BraceRight)
+            canvas.project.order(canvas.selected, ctrl || shift ? "front" : "forward");
+        else if (event.key === Qt.Key_BracketLeft || event.key === Qt.Key_BraceLeft)
+            canvas.project.order(canvas.selected, ctrl || shift ? "back" : "backward");
+        else if (ctrl && event.key === Qt.Key_0)
+            canvas.fit();
+        else if (ctrl && (event.key === Qt.Key_Equal || event.key === Qt.Key_Plus))
+            canvas.zoomBy(1.25);
+        else if (ctrl && event.key === Qt.Key_Minus)
+            canvas.zoomBy(0.8);
+        else if (!ctrl && canvas.toolKeys[event.key] !== undefined) {
+            var t = canvas.toolKeys[event.key];
+            if (t.shape)
+                canvas.toolShape = t.shape;
+            canvas.tool = t.tool;
+        } else
             return;
         event.accepted = true;
+    }
+    Keys.onReleased: event => {
+        if (event.key !== Qt.Key_Space || event.isAutoRepeat)
+            return;
+        // held it pans, tapped it plays
+        canvas.spaceHeld = false;
+        if (!canvas.spacePanned && !canvas.pinned)
+            canvas.playing = !canvas.playing;
+        event.accepted = true;
+    }
+    onActiveFocusChanged: if (!canvas.activeFocus) canvas.spaceHeld = false
+    readonly property var toolKeys: {
+        var keys = {};
+        keys[Qt.Key_V] = { tool: "select" };
+        keys[Qt.Key_H] = { tool: "hand" };
+        keys[Qt.Key_R] = { tool: "shape", shape: "shape/square" };
+        keys[Qt.Key_O] = { tool: "shape", shape: "shape/circle" };
+        keys[Qt.Key_L] = { tool: "line" };
+        keys[Qt.Key_P] = { tool: "pen" };
+        keys[Qt.Key_B] = { tool: "draw" };
+        keys[Qt.Key_T] = { tool: "text" };
+        return keys;
     }
 
     FrameAnimation {
@@ -430,47 +720,31 @@ Item {
 
     // the planes at their baked size. Unseen here, they reach the screen through the card's
     // textures, and the Baker grabs them directly
-    Item {
-        opacity: 0
-        Repeater {
-            id: planes
-            model: Studio.planes
-            delegate: PlaneView {
-                required property string modelData
-                name: modelData
-                project: canvas.project
-                library: canvas.library
-                time: canvas.time
-            }
-        }
-        Item {
-            id: emblemArt
-            width: 1120
-            height: 780
-            ShaderEffectSource {
-                anchors.centerIn: parent
-                width: 512
-                height: 512
-                sourceItem: canvas.liveDesign ? canvas.liveDesign.emblem : null
-            }
-        }
+    LiveDesign {
+        id: drawn
+        project: canvas.project
+        library: canvas.library
+        time: canvas.time
+        playing: canvas.playing && !canvas.pinned
     }
 
     Item {
         id: stage
         readonly property var size: canvas.focusPlane ? Studio.planeSize(canvas.focusPlane) : Studio.CARD
-        readonly property real fitScale: Math.min(canvas.width / stage.size.width, canvas.height / stage.size.height) * 0.92
+        readonly property real room: Math.max(1, canvas.height - canvas.footRoom)
+        readonly property real fitScale: Math.min(canvas.width / stage.size.width, stage.room / stage.size.height) * 0.94
         width: stage.size.width
         height: stage.size.height
         transformOrigin: Item.TopLeft
         scale: stage.fitScale * canvas.zoom
         x: (canvas.width - stage.width * stage.scale) / 2 + canvas.pan.x
-        y: (canvas.height - stage.height * stage.scale) / 2 + canvas.pan.y
+        y: (stage.room - stage.height * stage.scale) / 2 + canvas.pan.y
 
         TradingCard {
             id: card
             opacity: canvas.focusPlane ? 0 : 1
-            liveDesign: canvas.liveDesign
+            liveDesign: drawn.design
+            wearsLive: false
             captureAt: canvas.time
         }
         // one plane alone, over the card's plate so its transparent parts read as such
@@ -489,12 +763,24 @@ Item {
 
     MouseArea {
         anchors.fill: parent
-        acceptedButtons: Qt.LeftButton | Qt.MiddleButton
+        acceptedButtons: Qt.LeftButton | Qt.MiddleButton | Qt.RightButton
+        hoverEnabled: true
         preventStealing: true
+        cursorShape: canvas.gesture && canvas.gesture.kind === "pan" ? Qt.ClosedHandCursor
+            : canvas.tool === "hand" || canvas.spaceHeld ? Qt.OpenHandCursor
+            : canvas.tool === "text" ? Qt.IBeamCursor : canvas.making ? Qt.CrossCursor
+            : canvas.gesture && canvas.gesture.kind === "move" ? Qt.SizeAllCursor : Qt.ArrowCursor
         onPressed: mouse => canvas.press(Qt.point(mouse.x, mouse.y), mouse.button, mouse.modifiers)
         onPositionChanged: mouse => canvas.drag(Qt.point(mouse.x, mouse.y), mouse.modifiers)
-        onReleased: canvas.release()
-        onCanceled: canvas.release()
+        onReleased: mouse => canvas.release(Qt.point(mouse.x, mouse.y), mouse.modifiers)
+        onCanceled: canvas.gesture = null
+        onExited: canvas.hovered = ""
+        onDoubleClicked: mouse => {
+            if (canvas.tool === "pen")
+                canvas.finishPen(false);
+            else if (mouse.button === Qt.LeftButton)
+                canvas.doubleClick(Qt.point(mouse.x, mouse.y));
+        }
         onWheel: wheel => {
             if (wheel.modifiers & Qt.ControlModifier)
                 canvas.zoomAt(Math.pow(1.1, wheel.angleDelta.y / 120), Qt.point(wheel.x, wheel.y));
@@ -505,19 +791,49 @@ Item {
         }
     }
 
+    DropArea {
+        id: drops
+        anchors.fill: parent
+        keys: ["text/uri-list"]
+        onDropped: drop => {
+            if (!drop.hasUrls)
+                return;
+            canvas.filesDropped(drop.urls.map(u => String(u)), Qt.point(drop.x, drop.y));
+            drop.accept();
+        }
+    }
+    Rectangle {
+        anchors.fill: parent
+        visible: drops.containsDrag
+        color: Lithic.alpha(Lithic.sel, 0.12)
+        border.width: 2
+        border.color: Lithic.sel
+    }
+
     Guides {
         anchors.fill: parent
         lines: canvas.guides
     }
-
+    Sketch {
+        anchors.fill: parent
+        gesture: canvas.gesture
+        penPoints: canvas.penPoints
+        pointer: canvas.pointer
+        hover: canvas.hovered !== "" && canvas.selected.indexOf(canvas.hovered) < 0 ? canvas.cornersOf(canvas.hovered) : null
+        readout: canvas.readout
+    }
     TransformHandles {
         anchors.fill: parent
+        visible: canvas.tool === "select" && words.layerId === ""
         outlines: canvas.marks.outlines
-        corners: canvas.marks.single ? canvas.marks.single.corners : []
-        rotateAt: canvas.marks.single ? canvas.marks.single.rotate : Qt.point(0, 0)
-        skewAt: canvas.marks.single ? canvas.marks.single.skew : Qt.point(0, 0)
-        onGrab: (kind, at) => canvas.grabHandle(kind, at)
+        corners: canvas.marks.held
+        several: canvas.marks.several
+        onGrab: (sx, sy, at) => canvas.grabHandle(sx, sy, at)
         onDrag: (at, modifiers) => canvas.dragHandle(at, modifiers)
         onDrop: canvas.release()
+    }
+    WordsEditor {
+        id: words
+        canvas: canvas
     }
 }

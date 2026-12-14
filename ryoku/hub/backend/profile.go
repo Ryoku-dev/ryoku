@@ -479,9 +479,25 @@ func importProfile(srcPath string) error {
 
 func runProfile(args []string) error {
 	if len(args) == 0 {
-		return fmt.Errorf("profile needs export|import|card|code|picture|cutout|wallpaper")
+		return fmt.Errorf("profile needs get|set|unset|export|import|card|code|picture|cutout|wallpaper")
 	}
 	switch args[0] {
+	case "get":
+		v, err := profileGet(strings.Join(args[1:], "."))
+		if err != nil {
+			return err
+		}
+		return printJSON(v)
+	case "set":
+		if len(args) < 2 {
+			return fmt.Errorf("profile set needs <path>=<value>..., as in hero.zoom=1.4")
+		}
+		return profileSet(args[1:])
+	case "unset":
+		if len(args) != 2 {
+			return fmt.Errorf("profile unset needs a path, as in hero.zoom")
+		}
+		return profileUnset(args[1])
 	case "export":
 		if len(args) < 2 {
 			return fmt.Errorf("profile export needs a path")

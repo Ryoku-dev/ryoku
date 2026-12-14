@@ -22,7 +22,21 @@ Item {
     property bool still: false
     // the card may move (a design, or a moving picture), so the reader is offered both forms;
     // a Secret rare's shine moves too but is only known once the card is drawn, and goes moving
-    readonly property bool mayMove: !!Badge.ownDesign || /\.(gif|webp)$/.test(CardMedia.file)
+    readonly property bool mayMove: Badge.dressed || !!root.host || /\.(gif|webp)$/.test(CardMedia.file)
+    // a Card Studio project to draw instead of what the card wears: its LiveDesign
+    property var host: null
+    // a GIF even of a card on which only the tilt moves
+    property bool forceMoving: false
+    // the tool's own words for what went wrong, for whoever reads them instead of `error`
+    property string detail: ""
+    // where the picture goes instead of the Pictures folder
+    property string output: ""
+    Binding {
+        when: !!root.host && root.job !== ""
+        target: CardCode
+        property: "dressing"
+        value: true
+    }
     signal captured(string path)
     signal captureFailed(string reason)
 
@@ -97,6 +111,15 @@ Item {
         id: stillLoader
         active: false
         sourceComponent: TradingCard {
+            id: drawnCard
+            // what is worn live stays on this machine: the published record never shows it
+            wearsLive: root.job !== "sync" && !root.host
+            Binding {
+                when: !!root.host
+                target: drawnCard
+                property: "liveDesign"
+                value: root.host ? root.host.design : null
+            }
             design: root.job === "sync" ? Badge.design : Badge.ownDesign
             sealed: root.job !== "sync"
         }
@@ -104,7 +127,7 @@ Item {
 
     function draw(job) {
         var card = stillLoader.item;
-        if (job !== "sync" && !root.still && card.animates) {
+        if (job !== "sync" && !root.still && (card.animates || root.forceMoving)) {
             root.drawMoving(job);
             return;
         }
@@ -125,6 +148,8 @@ Item {
     function destination(job, extension) {
         if (job === "copy")
             return "--copy";
+        if (root.output !== "")
+            return root.output;
         return Paths.picturesDir + "/" + root.fileName() + "-" + Qt.formatDateTime(new Date(), "yyyyMMdd-HHmmss-zzz") + extension;
     }
     function drawStill(job, card, rendered) {
@@ -152,8 +177,11 @@ Item {
     // A moving card leaves as a GIF chat apps play: frames a tenth of a second apart, a
     // 2.4 second loop that tilts the card once around, the first frame the still card so the
     // card's code reads from it as from any shared picture
-    readonly property int movingFrames: 24
-    readonly property int movingDelay: 100
+    // of a design that moves by itself, whole loops of it, about two seconds or more
+    readonly property var live: root.host || (stillLoader.item ? stillLoader.item.liveHost : null)
+    readonly property real movingSeconds: root.live && root.live.moves ? root.live.loop * Math.ceil(2 / root.live.loop - 0.001) : 2.4
+    readonly property int movingFrames: Math.min(48, Math.round(root.movingSeconds * 10))
+    readonly property int movingDelay: Math.round(root.movingSeconds * 100 / root.movingFrames) * 10
     property string framesDir: ""
     property int frame: 0
     function drawMoving(job) {
@@ -173,7 +201,9 @@ Item {
         var card = stillLoader.item;
         var turn = 2 * Math.PI * i / root.movingFrames;
         card.foil = Qt.vector2d(0.5 * Math.sin(turn), 0.3 * Math.sin(2 * turn));
-        card.captureAt = i * root.movingDelay / 1000;
+        card.captureAt = i * root.movingSeconds / root.movingFrames;
+        if (root.host)
+            root.host.time = card.captureAt % root.host.loop;
     }
     // a frame is grabbed once its pictures have stepped to it and the scene has drawn it; only
     // the first waits for pictures to load, the rest step synchronously and grab at once
@@ -258,6 +288,7 @@ Item {
                 return;
             }
             if (!ok) {
+                root.detail = String(err || "").trim().replace(/^ryoku-hub:\s*/, "");
                 root.fail(root.refusal(job, err));
                 return;
             }

@@ -10,6 +10,7 @@ Item {
     property var project: null
     property var library: null
     property real time: 0
+    property bool playing: false
 
     readonly property var doc: root.project ? root.project.data : null
     readonly property real loop: root.doc ? root.doc.loop : 2.4
@@ -35,6 +36,17 @@ Item {
                 return false;
         }
         return true;
+    }
+
+    // the layers whose own QML does not load: {layer, problem}
+    readonly property var problems: {
+        var out = [];
+        for (var i = 0; i < drawn.count; ++i) {
+            var item = drawn.itemAt(i);
+            if (item && item.spec && !item.mirrored && item.problem !== "")
+                out.push({ layer: item.spec.id, problem: item.problem });
+        }
+        return out;
     }
 
     // the drawn copies of layer `id`, the layer itself first
@@ -84,8 +96,10 @@ Item {
             library: root.library
             time: root.time
             loop: root.loop
-            assetSource: entry && entry.layer.kind === "image" && root.project ? root.project.assetUrl(entry.layer.src) : ""
-            assetInfo: entry && entry.layer.kind === "image" && root.project ? root.project.assetInfo(entry.layer.src) : null
+            playing: root.playing
+            colors: root.doc ? root.doc.card.palette : null
+            assetSource: entry ? Studio.sourceUrl(root.project, entry.layer) : ""
+            assetInfo: entry && entry.layer.kind === "image" && root.doc.assets ? root.doc.assets[entry.layer.src] || null : null
         }
     }
 }

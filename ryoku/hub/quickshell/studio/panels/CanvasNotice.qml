@@ -1,0 +1,47 @@
+import QtQuick
+import Lithic
+import Ryoku.Ui.Singletons
+import "../../components"
+
+// what went wrong, over the top of the canvas: the project's last error, or QML of the reader's
+// own that does not load, in Qt's own words
+CutRect {
+    id: root
+    property var project: null
+    property var canvas: null
+    readonly property var broken: root.canvas && root.canvas.problems.length > 0 ? root.canvas.problems[0] : null
+    readonly property var culprit: root.broken && root.broken.layer !== "" && root.project ? root.project.layer(root.broken.layer) : null
+    readonly property string text: root.project && root.project.error !== "" ? root.project.error
+        : !root.broken ? "" : (root.culprit ? I18n.tr("%1 does not load:").replace("%1", root.culprit.name) : I18n.tr("The card's own QML does not load, so Ryoku draws it:"))
+            + " " + root.broken.problem
+
+    height: said.implicitHeight + 2 * LithicTokens.space.s3
+    part: "menu"
+    shadow: "menu"
+    fill: Lithic.paint("menu")
+    strokeColor: Lithic.jasper
+    strokeWidth: Lithic.style.size.hairline
+    MouseArea { anchors.fill: parent }
+    Label {
+        id: said
+        x: LithicTokens.space.s3
+        y: LithicTokens.space.s3
+        width: parent.width - 2 * x - (gone.visible ? gone.width : 0)
+        text: root.text
+        typeRole: "detail"
+        textFormat: Text.PlainText
+        wrapMode: Text.Wrap
+        elide: Text.ElideNone
+        maximumLineCount: 5
+    }
+    IconButton {
+        id: gone
+        visible: !!root.project && root.project.error !== ""
+        anchors.right: parent.right
+        anchors.top: parent.top
+        anchors.margins: LithicTokens.space.s1
+        glyph: "close"
+        accessibleName: I18n.tr("Dismiss")
+        onClicked: root.project.error = ""
+    }
+}

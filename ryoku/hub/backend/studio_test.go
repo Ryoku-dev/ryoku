@@ -27,7 +27,7 @@ func studioTestHome(t *testing.T) {
 
 func studioTestCreate(t *testing.T, name string) (string, string) {
 	t.Helper()
-	id, dir, err := studioCreate(name, false)
+	id, dir, err := studioCreate(name, "", false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -93,7 +93,6 @@ func TestStudioSaveRejectsInvalidProjects(t *testing.T) {
 	}
 	cases := map[string]func(p *studioProject){
 		"bad colour":     func(p *studioProject) { p.Card.Palette.Accent = "#ff7a1" },
-		"low contrast":   func(p *studioProject) { p.Card.Palette.Ink = "#222222" },
 		"long loop":      func(p *studioProject) { p.Loop = 7 },
 		"unknown effect": func(p *studioProject) { p.Card.Effects = []designEffect{{ID: "sparkle", Color: "#ffffff"}} },
 		"too many layers": func(p *studioProject) {

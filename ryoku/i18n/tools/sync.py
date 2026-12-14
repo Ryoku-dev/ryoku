@@ -293,15 +293,26 @@ def _scan_hub_data(keys, hub_root):
                 s = _unescape(body).strip()
                 if s and not _brand(s):
                     keys.add(s)
-    for root, _, files in os.walk(os.path.join(hub_root, "components")):
-        for f in sorted(files):
-            if not f.endswith(".js"):
-                continue
-            text = open(os.path.join(root, f), encoding="utf-8", errors="ignore").read()
-            for body in HUB_HELPER_TR.findall(text) + HUB_TR.findall(text):
-                s = _unescape(body).strip()
-                if s:
-                    keys.add(s)
+    for sub in ("components", "studio"):
+        for root, _, files in os.walk(os.path.join(hub_root, sub)):
+            for f in sorted(files):
+                if not f.endswith(".js"):
+                    continue
+                text = open(os.path.join(root, f), encoding="utf-8", errors="ignore").read()
+                bodies = HUB_HELPER_TR.findall(text) + HUB_TR.findall(text)
+                # Card Studio's palettes and motions are named in their data
+                if sub == "studio":
+                    bodies += [b for b in MODEL_LABEL.findall(text) if b[:1].isupper()]
+                for body in bodies:
+                    s = _unescape(body).strip()
+                    if s:
+                        keys.add(s)
+    # a ready-made design shows its own name; the names of its layers stay as drawn
+    templates = os.path.join(hub_root, "studio", "templates")
+    for f in sorted(os.listdir(templates)) if os.path.isdir(templates) else []:
+        if f.endswith(".json"):
+            with open(os.path.join(templates, f), encoding="utf-8") as source:
+                keys.add(json.load(source)["name"])
 
 
 def _scan_provider_rows(keys, wm_root):

@@ -1,20 +1,25 @@
 import QtQuick
 import QtQuick.Effects
+import QtQuick.Shapes
 import Lithic
 import "Motion.js" as Motion
+import "Pen.js" as Pen
 
 // one layer of a Card Studio plane, drawn in the plane's box (this Item fills the plane): a
-// library shape or icon in the layer's colour, an imported picture, or text, posed by the
-// layer and its motion at `time`. It depends on nothing but (layer, time), so a baked frame
-// is exactly what the editor showed at that moment
+// library shape or icon in the layer's colour, an imported picture, text, a drawn path or the
+// reader's own QML, posed by the layer and its motion at `time`. It depends on nothing but
+// (layer, time), so a baked frame is exactly what the editor showed at that moment
 Item {
     id: root
     property var spec: null
     property var library: null
     property real time: 0
     property real loop: 2.4
+    // what the reader's own QML may read besides the time
+    property bool playing: false
+    property var colors: null
     property var assetInfo: null
-    // the imported picture's file URL, for an image layer
+    // the imported picture's file URL, or the QML file's, for the kinds that have one
     property string assetSource: ""
     // a picture brought in as a vector draws like a library item, crisp at any size, and
     // keeps its own colours until the layer is tinted
@@ -41,10 +46,24 @@ Item {
             a11: c * sx, a12: (c * skew - s) * sy, a21: s * sx, a22: (s * skew + c) * sy
         };
     }
-    readonly property bool tinted: root.kind === "shape" || root.kind === "icon" || (root.kind === "image" && !!root.spec.color)
+    readonly property bool tinted: root.kind === "shape" || root.kind === "icon" || root.kind === "path" || (root.kind === "image" && !!root.spec.color)
+    readonly property bool masked: (root.kind === "image" || root.kind === "qml") && !!root.spec.mask
+    readonly property var fill: root.spec && root.spec.fill && !root.masked && (root.tinted || root.kind === "text") ? root.spec.fill : null
+    readonly property var shadow: root.spec ? root.spec.shadow || null : null
+    readonly property var adjust: root.spec ? root.spec.adjust || null : null
     readonly property real outlineWidth: root.pose && root.spec.outline ? root.spec.outline.width * Math.min(root.pose.w, root.pose.h) : 0
-    readonly property bool ready: root.kind === "image" && !root.vectorPicture ? raster.status !== Image.Loading
-        : root.kind === "text" || vector.status !== Image.Loading
+    readonly property real lineWidth: root.kind === "path" && root.spec.stroke > 0 ? root.spec.stroke * root.width / 1000 : 0
+    readonly property bool ready: {
+        if (root.masked && maskLoader.item && maskLoader.item.loading)
+            return false;
+        if (root.kind === "qml")
+            return own.status !== Loader.Loading;
+        if (root.kind === "image" && !root.vectorPicture)
+            return raster.status !== Image.Loading;
+        return root.kind === "text" || root.kind === "path" || vector.status !== Image.Loading;
+    }
+    // why the reader's QML does not draw, in Qt's own words
+    readonly property string problem: own.status === Loader.Error ? Qt.createComponent(own.source).errorString().trim().replace(/file:\/\/\S*\//g, "") : ""
 
     // a vector is rasterised at twice its drawn size, in steps, so scaling it does not reload
     // it on every move
@@ -107,27 +126,119 @@ Item {
             Text {
                 id: words
                 readonly property var role: Lithic.type[({ display: "name", text: "body", mono: "mono" })[root.spec ? root.spec.font : ""] || "body"]
+                readonly property int lines: words.text.split("\n").length
                 anchors.fill: parent
                 visible: root.kind === "text"
                 text: words.visible ? root.spec.text : ""
                 textFormat: Text.PlainText
                 renderType: Text.QtRendering
                 color: words.visible ? root.spec.color : "transparent"
-                font.family: words.role.family
-                font.weight: words.role.weight
-                font.pixelSize: Math.max(4, Math.round(words.height))
+                font.family: words.visible && root.spec.family ? root.spec.family : words.role.family
+                font.weight: words.visible && root.spec.weight ? root.spec.weight : words.role.weight
+                font.italic: words.visible && root.spec.italic === true
+                font.pixelSize: Math.max(4, Math.round(words.height / words.lines))
+                font.letterSpacing: words.visible && root.spec.spacing ? root.spec.spacing * words.height / words.lines : 0
                 fontSizeMode: Text.Fit
                 minimumPixelSize: 4
-                horizontalAlignment: Text.AlignHCenter
+                horizontalAlignment: words.visible ? ({ left: Text.AlignLeft, right: Text.AlignRight })[root.spec.align] || Text.AlignHCenter : Text.AlignHCenter
                 verticalAlignment: Text.AlignVCenter
             }
+            Loader {
+                anchors.fill: parent
+                active: root.kind === "path"
+                sourceComponent: Shape {
+                    preferredRendererType: Shape.CurveRenderer
+                    ShapePath {
+                        fillColor: root.lineWidth > 0 ? "transparent" : "white"
+                        strokeColor: root.lineWidth > 0 ? "white" : "transparent"
+                        strokeWidth: root.lineWidth > 0 ? root.lineWidth : -1
+                        capStyle: ShapePath.RoundCap
+                        joinStyle: ShapePath.RoundJoin
+                        PathSvg { path: Pen.scaled(root.spec ? root.spec.path : "", box.width, box.height) }
+                    }
+                }
+            }
+            Loader {
+                id: own
+                anchors.fill: parent
+                active: root.kind === "qml" && root.assetSource !== ""
+                source: own.active ? root.assetSource : ""
+            }
+            Repeater {
+                model: ["time", "loop", "playing", "colors"]
+                delegate: Item {
+                    required property string modelData
+                    Binding {
+                        when: own.status === Loader.Ready && modelData in own.item
+                        target: own.item
+                        property: modelData
+                        value: modelData === "colors" ? root.colors || ({}) : root[modelData]
+                    }
+                }
+            }
         }
+        // a line is drawn half its width outside its box
         ShaderEffectSource {
             id: silhouette
-            anchors.fill: parent
+            readonly property real pad: Math.ceil(root.lineWidth / 2)
+            x: -silhouette.pad
+            y: -silhouette.pad
+            width: box.width + 2 * silhouette.pad
+            height: box.height + 2 * silhouette.pad
+            sourceRect: Qt.rect(-silhouette.pad, -silhouette.pad, silhouette.width, silhouette.height)
             opacity: 0
             sourceItem: body
             hideSource: true
+        }
+        Loader {
+            id: maskLoader
+            anchors.fill: silhouette
+            active: root.masked
+            sourceComponent: Item {
+                readonly property alias texture: maskShape
+                readonly property bool loading: maskImage.status === Image.Loading
+                Image {
+                    id: maskImage
+                    anchors.fill: parent
+                    source: root.library ? root.library.url(root.spec.mask) : ""
+                    sourceSize.width: root.texels(box.width)
+                    sourceSize.height: root.texels(box.height)
+                    fillMode: Image.Stretch
+                    asynchronous: true
+                }
+                ShaderEffectSource {
+                    id: maskShape
+                    anchors.fill: parent
+                    opacity: 0
+                    sourceItem: maskImage
+                    hideSource: true
+                }
+            }
+        }
+        Loader {
+            anchors.fill: silhouette
+            active: !!root.shadow && root.shadow.strength > 0
+            sourceComponent: Item {
+                MultiEffect {
+                    x: root.shadow.x * box.height
+                    y: root.shadow.y * box.height
+                    width: parent.width
+                    height: parent.height
+                    opacity: root.shadow.strength
+                    source: silhouette
+                    maskEnabled: root.masked
+                    maskSource: maskLoader.item ? maskLoader.item.texture : null
+                    maskThresholdMin: 0.5
+                    maskSpreadAtMin: 1
+                    colorization: 1
+                    colorizationColor: root.shadow.color
+                    brightness: 1
+                    blurEnabled: root.shadow.blur > 0
+                    blurMax: 64
+                    blurMultiplier: 1
+                    blur: root.shadow.blur
+                }
+            }
         }
         // the outline: the silhouette in the outline's colour, set round in rings out to its width
         Repeater {
@@ -139,20 +250,85 @@ Item {
                 required property int index
                 readonly property int ring: Math.floor(index / outline.around) + 1
                 readonly property real angle: (index % outline.around) * 2 * Math.PI / outline.around + ring * 0.5
-                x: Math.cos(angle) * root.outlineWidth * ring / outline.rings
-                y: Math.sin(angle) * root.outlineWidth * ring / outline.rings
-                width: box.width
-                height: box.height
+                x: silhouette.x + Math.cos(angle) * root.outlineWidth * ring / outline.rings
+                y: silhouette.y + Math.sin(angle) * root.outlineWidth * ring / outline.rings
+                width: silhouette.width
+                height: silhouette.height
                 source: silhouette
+                maskEnabled: root.masked
+                maskSource: maskLoader.item ? maskLoader.item.texture : null
+                maskThresholdMin: 0.5
+                maskSpreadAtMin: 1
                 colorization: 1
                 colorizationColor: root.spec.outline.color
             }
         }
+        // the gradient covers the box and shows through the silhouette
+        Loader {
+            id: gradient
+            anchors.fill: silhouette
+            active: !!root.fill
+            sourceComponent: Item {
+                readonly property alias texture: gradientTexture
+                Shape {
+                    id: gradientBox
+                    anchors.fill: parent
+                    readonly property real turn: root.fill ? root.fill.angle * Math.PI / 180 : 0
+                    // half the box as seen along the angle, so the two colours end at its edges
+                    readonly property real reach: (Math.abs(Math.cos(turn)) * width + Math.abs(Math.sin(turn)) * height) / 2
+                    ShapePath {
+                        strokeColor: "transparent"
+                        fillGradient: root.fill && root.fill.kind === "radial" ? radial : linear
+                        PathPolyline { path: [Qt.point(0, 0), Qt.point(gradientBox.width, 0), Qt.point(gradientBox.width, gradientBox.height), Qt.point(0, gradientBox.height), Qt.point(0, 0)] }
+                    }
+                    LinearGradient {
+                        id: linear
+                        x1: gradientBox.width / 2 - Math.cos(gradientBox.turn) * gradientBox.reach
+                        y1: gradientBox.height / 2 - Math.sin(gradientBox.turn) * gradientBox.reach
+                        x2: gradientBox.width / 2 + Math.cos(gradientBox.turn) * gradientBox.reach
+                        y2: gradientBox.height / 2 + Math.sin(gradientBox.turn) * gradientBox.reach
+                        GradientStop { position: 0; color: root.spec ? root.spec.color : "transparent" }
+                        GradientStop { position: 1; color: root.fill ? root.fill.color : "transparent" }
+                    }
+                    RadialGradient {
+                        id: radial
+                        centerX: gradientBox.width / 2
+                        centerY: gradientBox.height / 2
+                        focalX: centerX
+                        focalY: centerY
+                        centerRadius: Math.max(gradientBox.width, gradientBox.height) / 2
+                        GradientStop { position: 0; color: root.spec ? root.spec.color : "transparent" }
+                        GradientStop { position: 1; color: root.fill ? root.fill.color : "transparent" }
+                    }
+                }
+                ShaderEffectSource {
+                    id: gradientTexture
+                    anchors.fill: parent
+                    opacity: 0
+                    sourceItem: gradientBox
+                    hideSource: true
+                }
+            }
+        }
         MultiEffect {
-            anchors.fill: parent
-            source: silhouette
-            colorization: root.tinted ? 1 : 0
-            colorizationColor: root.tinted ? root.spec.color : "transparent"
+            id: tone
+            anchors.fill: silhouette
+            source: gradient.item ? gradient.item.texture : silhouette
+            maskEnabled: root.masked || !!root.fill
+            maskSource: root.masked ? (maskLoader.item ? maskLoader.item.texture : null) : silhouette
+            maskThresholdMin: 0.5
+            maskSpreadAtMin: 1
+            colorization: root.tinted && !root.fill ? 1 : 0
+            colorizationColor: root.tinted && !root.fill ? root.spec.color : "transparent"
+            brightness: root.adjust ? root.adjust.brightness : 0
+            contrast: root.adjust ? root.adjust.contrast : 0
+            saturation: root.adjust ? root.adjust.saturation : 0
+            layer.enabled: !!root.adjust && root.adjust.blur > 0
+            layer.effect: MultiEffect {
+                blurEnabled: true
+                blurMax: 64
+                blur: root.adjust ? root.adjust.blur : 0
+            }
         }
     }
 }

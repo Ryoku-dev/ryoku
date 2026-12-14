@@ -714,9 +714,24 @@ Hub: `components/about/Binder.qml`, `BinderCard.qml`, `BinderCompare.qml`, `Card
 
 ### Card studio
 
-A Dialog 1280 wide titled "Card studio" with one gold Done
-(`components/about/CardEditor.qml`). Every change applies at once with Undo.
+A window of its own (`studio/StudioWindow.qml`): a rail of four places, Design, Your
+card, Badge and Share, and every change applies at once with Undo.
 Render: [studio](media/hub-studio-dark.png), [light](media/hub-studio-light.png).
+
+**Design** is a canvas between two slabs:
+
+- **Top row:** the design's name in a Field, Designs, Undo and Redo (quiet), then
+  Preview, Share (line) and "Use on my card" (gold until it is worn).
+- **Left:** Segmented "Add" / "Layers". Add holds a search, a Text plaque and tiles to
+  press or drag onto the card; Layers lists them by plane.
+- **Middle:** the live card. The tools stand in a capsule under it, with play, the
+  loop's length and the zoom in a second one. Selection marks, guides and the tool in
+  hand draw in `sel`.
+- **Right:** the card's own colours and finishes while nothing is selected, else the
+  layer: its name, one row of quick actions, colour, opacity, and the rest in folds
+  (`panels/Fold.qml`) whose head counts what is set.
+
+**Your card** has Tabs over the card editor (`components/about/CardEditor.qml`):
 
 - **Left half:** the preview, a Segmented "The card" / "Home"; drag to move
   the picture, wheel to zoom. Home's preview is the real Home, inert, in a
@@ -732,7 +747,9 @@ Render: [studio](media/hub-studio-dark.png), [light](media/hub-studio-light.png)
 | Share | "Your machine draws a %1 card", the points per part, the rarity ladder (28-tall cut-6 lines; resting on a tier previews it on the card), the live-card switch, then Copy (gold), Save (line), Binder (quiet), Back to stock (quiet) |
 | Badge | the emblem, the request code, activation, the team design |
 
-Hub: `components/about/CardEditor.qml`, `BadgeTab.qml`
+Badge and Share are rail places of their own, not tabs, and Share also holds Submit.
+
+Hub: `studio/`, `components/about/CardEditor.qml`, `BadgeTab.qml`
 
 ## Badge seal and certificate
 

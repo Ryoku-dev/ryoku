@@ -8,7 +8,7 @@ import "../../Singletons"
 import "../../components"
 
 // what can go on the card: shapes and icons by category, ready-made moving pieces, your own
-// pictures, and text. A pick lands on the plane the canvas is focused on, or the first art plane
+// pictures, and text. A press adds one in the middle; dragged onto the card, it lands there
 Item {
     id: root
 
@@ -22,7 +22,12 @@ Item {
     property int chip: 0
     property string resting: ""
 
-    readonly property string plane: root.canvas && root.canvas.focusPlane !== "" ? root.canvas.focusPlane : "art0"
+    // the entry being dragged to the card, and where it is
+    property var carried: null
+    property point carriedAt: Qt.point(0, 0)
+    signal pictureRequested()
+    signal resourcesRequested()
+
     readonly property string query: search.text.trim()
     // the manifest's categories, its shapes first
     readonly property var categories: root.library
@@ -55,30 +60,17 @@ Item {
         return found.map(i => ({ kind: i.kind, src: i.id, name: i.name, motion: [], art: root.library.url(i.id), photo: false, credit: i.id }));
     }
 
-    function add(entry) {
-        if (!root.project || !entry)
+    // `at` is where on the canvas it was let go, or null for the middle of its plane
+    function add(entry, at) {
+        if (!root.project || !root.project.data || !entry)
             return;
-        var spec = { kind: entry.kind, src: entry.src, name: entry.name, plane: root.plane };
+        var spec = Object.assign({ kind: entry.kind, src: entry.src, name: entry.name }, root.canvas.spotFor(at || null));
         if (entry.motion && entry.motion.length > 0)
             spec.motion = entry.motion;
         root.project.addLayer(spec);
     }
     function addText() {
-        var words = I18n.tr("Your words");
-        root.project.addLayer({ kind: "text", text: words, font: "display", name: words, plane: root.plane });
-    }
-
-    ImageChooser {
-        id: chooser
-        inspectImages: true
-        overlayParent: root.overlayParent
-        title: I18n.tr("Choose a picture or GIF for the card")
-        currentFolder: "file://" + Paths.picturesDir
-        onAccepted: {
-            var path = chooser.localPath(chooser.selectedFile);
-            if (path !== "")
-                root.project.importFile(path, null, root.plane);
-        }
+        root.project.addLayer(Object.assign({ kind: "text", text: I18n.tr("Your words"), font: "display" }, root.canvas.spotFor(null)));
     }
 
     Column {
@@ -159,7 +151,7 @@ Item {
                 text: I18n.tr("Add a picture or GIF")
                 busy: !!root.project && root.project.busy
                 enabled: !!root.project && root.project.projectId !== "" && !root.project.busy
-                onClicked: chooser.open()
+                onClicked: root.pictureRequested()
             }
         }
     }
@@ -251,8 +243,27 @@ Item {
                 id: tap
                 onTapped: {
                     grid.currentIndex = cell.index;
-                    root.add(cell.modelData);
+                    root.add(cell.modelData, null);
                 }
+            }
+            DragHandler {
+                id: carry
+                target: null
+                // sideways takes it to the card; up and down still scrolls the list
+                yAxis.enabled: carry.active
+                dragThreshold: 12
+                onActiveChanged: {
+                    if (carry.active) {
+                        root.carried = cell.modelData;
+                        return;
+                    }
+                    var entry = root.carried;
+                    root.carried = null;
+                    var at = root.canvas.mapFromItem(null, carry.centroid.scenePosition.x, carry.centroid.scenePosition.y);
+                    if (entry && root.canvas.contains(at))
+                        root.add(entry, at);
+                }
+                onCentroidChanged: if (carry.active) root.carriedAt = carry.centroid.scenePosition
             }
         }
     }
@@ -274,15 +285,51 @@ Item {
             : I18n.tr("Try another word or category.")
     }
 
-    Label {
-        id: foot
+    // what the pointer carries, over everything
+    Item {
+        parent: root.overlayParent || root
+        visible: !!root.carried
+        x: root.carriedAt.x - width / 2
+        y: root.carriedAt.y - height / 2
+        width: 72
+        height: 72
+        opacity: 0.8
+        Image {
+            id: ghost
+            anchors.fill: parent
+            visible: !!root.carried && root.carried.photo
+            source: root.carried ? root.carried.art : ""
+            sourceSize: Qt.size(144, 144)
+            fillMode: Image.PreserveAspectFit
+        }
+        MultiEffect {
+            anchors.fill: ghost
+            visible: !!root.carried && !root.carried.photo
+            source: ghost
+            colorization: 1
+            colorizationColor: Lithic.sel
+        }
+    }
+
+    Plaque {
+        id: sites
         anchors.bottom: parent.bottom
         width: parent.width
-        text: root.project && root.project.error !== "" ? root.project.error
-            : root.resting !== "" && root.library ? root.library.credit(root.resting)
-            : I18n.tr("Click or press Enter to add it to the card")
+        small: true
+        kind: "quiet"
+        glyph: "travel_explore"
+        text: I18n.tr("Bring in from other sites")
+        onClicked: root.resourcesRequested()
+    }
+    Label {
+        id: foot
+        anchors.bottom: sites.top
+        anchors.bottomMargin: LithicTokens.space.s1
+        width: parent.width
+        text: root.resting !== "" && root.library ? root.library.credit(root.resting)
+            : I18n.tr("Press to add, or drag onto the card")
         typeRole: "caption"
-        ink: root.project && root.project.error !== "" ? Lithic.jasper : Lithic.fg3
+        inkRole: "fg3"
         textFormat: Text.PlainText
         wrapMode: Text.Wrap
         elide: Text.ElideNone

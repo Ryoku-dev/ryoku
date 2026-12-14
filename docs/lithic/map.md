@@ -60,7 +60,7 @@ stack has a counterpart.
 | Readings | how this computer moves, as engraved charts | [Charts on overview screens](components.md#charts-on-overview-screens) | `components/Home.qml:947-992`, `Singletons/LiveStats.qml` | `EngravedChart` | web `.l-engraved-chart`, Go `kit.EngravedChart` |
 | System card | the reader's machine as a trading card | [System card](components.md#system-card) | `components/about/TradingCard.qml`, `CardShare.qml`, `registry/rarity.js` | `CutRect`, `Label` | - |
 | Binder | friends' cards, compared | [Binder](components.md#binder) | `components/about/Binder.qml`, `BinderCard.qml`, `BinderCompare.qml`, `CardViewer.qml` | `Plaque`, `CutRect` | - |
-| Card studio | customise the card and Home | [Card studio](components.md#card-studio) | `components/about/CardEditor.qml`, `BadgeTab.qml` | `Dialog`, `Segmented`, `Slab`, `SettingRow` | - |
+| Card studio | customise the card and Home | [Card studio](components.md#card-studio) | `studio/StudioWindow.qml`, `components/about/CardEditor.qml`, `BadgeTab.qml` | `Rail`, `Tabs`, `Segmented`, `Slab`, `SettingRow` | - |
 | Badge seal | a team badge's two-ink seal | [Emblem](components.md#emblem) | `components/badge/Emblem.qml` | - | - |
 | Certificate | the badge's signed certificate | [Certificate](components.md#certificate) | `components/badge/Certificate.qml` | `CutRect` | - |
 | Ryoku mark | the current Ryoku logo, the cut 力 | [The sidebar tree](layout.md#the-sidebar-tree) | `components/nav/HubSidebar.qml` (`ryoku/assets/brand/logo-mark-v2.png`) | `RyokuMark` | - |
@@ -207,7 +207,7 @@ passes a `RyokuMark` as its `mark`.
 | A settings page | `SettingsPage`: the page head with its spec strip and plate, ruled `Section`s with their ordinals, `Slab`s of `SettingRow`s, "More options", Related. | [The page sheet](layout.md#the-page-sheet) | [Page](media/hub-page-dark.png), [light](media/hub-page-light.png) |
 | A cover | Home: the figure or system card beside one column of name, motto and tick ruler, what waits, the datasheet and readings, recent changes. | [The cover](layout.md#the-cover) | [Home](media/hub-home-dark.png), [readings](media/hub-overview-dark.png) |
 | A decision | `Confirm` over the scrim: quiet Cancel and one danger or gold action that names the verb. | [Overlays and the Escape stack](layout.md#overlays-and-the-escape-stack) | [Dialog](media/hub-dialog-dark.png) |
-| An editor over the window | A `Dialog` with `Segmented` tabs and one gold Done; every change applies at once. | [Card studio](components.md#card-studio) | [Studio](media/hub-studio-dark.png) |
+| An editor with a canvas | What to add on the left, the thing itself in the middle with its tools under it, and only what fits the selection on the right; every change applies at once. | [Card studio](components.md#card-studio) | [Studio](media/hub-studio-dark.png) |
 | A collection | The binder: a cut-8 panel over a shade, a header with its actions, a grid ordered by what matters. | [Binder](components.md#binder) | [Binder](media/hub-binder-dark.png) |
 | A list and detail window | Ryoport's shape: rail, list pane, work pane. | [The list and detail window](layout.md#the-list-and-detail-window) | - |
 | A player window | Ryotunes's shape: top bar, sidebar, content, side panel, player bar. | [The player window](layout.md#the-player-window) | - |

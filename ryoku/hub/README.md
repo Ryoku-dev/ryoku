@@ -157,24 +157,16 @@ ranking is `HubSearchIndex` from `Ryoku.Text`, with a synonym table in
 the profile plate. It follows **Layout** in Card Studio. Both save immediately
 and support Undo. Only the sharing controls change what friends can see.
 
-**Customise** opens Card Studio on **Picture**. You can also use the launcher entry
-**Card Studio** or `ryoku-shell studio open [section]`, with `section` one of
-design, resources, picture, adjust, words, layout, badge, submit or share. Design is a
-layer editor like a game's emblem editor: shapes, icons from an open 962-item
-library (Ryoku shapes, Tabler Icons under MIT, game-icons.net under CC BY 3.0),
-your own pictures and GIFs, and text, laid on the card's planes (Background,
-Art 1 to 4, Frame, Emblem). Each layer moves, scales, turns, slants, flips,
-mirrors and takes colour and an outline, and a motion preset (spin, sway,
-pulse, bob, drift, orbit, wobble, flicker, blink, shimmer, bounce, float) loops
-it over 1 to 6 seconds; ready-made animated icons are there too. A Motion
-budget meter shows what the moving planes cost in pixels per frame: moving
-planes are baked at card scale, still ones at double. The other sections are
-the card editor's tabs Picture, Adjust, Words, Layout, Badge, Submit and Share,
-moved out of Settings; the studio's Share tab has no Binder button, and the
-binder stays on Settings Home. Projects are kept in
-`~/.local/share/ryoku/card-studio/`. The studio lives in `quickshell/studio/`
-(deployed to `~/.config/quickshell/hub/studio`), with its backend under
-`ryoku-hub studio`.
+**Customise** opens Card Studio on **Design**. You can also use the launcher entry
+**Card Studio** or `ryoku-shell studio open [section] [design id]`, with `section`
+one of design, resources, picture, adjust, words, layout, badge, submit or share.
+Design is a canvas with the live card on it: start from a ready-made design, drag
+in shapes, icons, pictures and words, draw with the pen, and the side panel shows
+what fits the selection. The rest is Your card (picture, words, layout), Badge and
+Share. Projects are kept in `~/.local/share/ryoku/card-studio/`. The studio lives
+in `quickshell/studio/` (deployed to `~/.config/quickshell/hub/studio`), with its
+backend under `ryoku-hub studio`, which can set everything the window can:
+`ryoku-hub studio guide` explains it to a person or an agent.
 
 Resources brings designs from outside sites into your design: press a site's
 Copy to clipboard button, paste what it copied into the studio and press
@@ -190,13 +182,11 @@ code is read as data and never run, and anything you publish still goes
 through review. `ryoku-shell studio open resources` opens it, and the backend
 is `ryoku-hub studio paste`.
 
-Anyone can wear their design on their own card with **Use on my card**: no
-badge or plan is needed. The Emblem plane shows in the badge seal, which only
-badge holders' cards draw. Friends see the design as the still picture you
-share (Share › Copy or Save, or Share on Settings Home), and it does not update
-for them. With the Creator plan, **Publish** sends the design for review; once
-approved and published, friends see it moving and kept up to date. How it works
-is in `docs/hub.md`.
+**Use on my card** puts a design on your own card at once, with no badge, plan or
+limit, and your own QML may draw in it. **Share** makes a picture or a GIF; a
+friend who adds either to their binder keeps a still. Friends see a card move and
+stay up to date only after review, which needs a Ryoku account with the Creator plan. How it
+works is in `docs/hub.md`.
 
 ## Deploy
 

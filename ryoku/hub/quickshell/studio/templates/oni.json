@@ -1,0 +1,740 @@
+{
+ "version": 1,
+ "name": "Oni night",
+ "loop": 2,
+ "card": {
+  "palette": {
+   "ink": "#f7ead9",
+   "accent": "#ff7a3d",
+   "plate": "#1b100c",
+   "rim": "#8c4a2a"
+  },
+  "effects": [
+   {
+    "id": "embers",
+    "strength": 0.45,
+    "speed": 0.25,
+    "color": "#ff7a3d"
+   }
+  ],
+  "words": {
+   "tagline": "Feared by every kernel panic.",
+   "epithet": "Oni"
+  },
+  "badge": {
+   "title": "Oni",
+   "kanji": "鬼",
+   "accent": "#ff7a3d"
+  }
+ },
+ "planes": {
+  "background": {},
+  "frame": {},
+  "emblem": {},
+  "art0": {
+   "depth": 0,
+   "blend": "normal"
+  },
+  "art1": {
+   "depth": 0.35,
+   "blend": "normal"
+  },
+  "art2": {
+   "depth": 0.7,
+   "blend": "normal"
+  },
+  "art3": {
+   "depth": 1,
+   "blend": "screen"
+  }
+ },
+ "layers": [
+  {
+   "id": "l0001",
+   "name": "Sky",
+   "plane": "art0",
+   "kind": "shape",
+   "src": "shape/square",
+   "text": "",
+   "font": "display",
+   "x": 0.5,
+   "y": 0.5,
+   "w": 1.02,
+   "h": 1.02,
+   "rotation": 0,
+   "skewX": 0,
+   "flipX": false,
+   "flipY": false,
+   "opacity": 1,
+   "color": "#3a1410",
+   "outline": {
+    "width": 0,
+    "color": "#000000"
+   },
+   "mirror": false,
+   "visible": true,
+   "locked": false,
+   "group": "",
+   "motion": [],
+   "fill": {
+    "kind": "linear",
+    "color": "#0d0605",
+    "angle": 90
+   }
+  },
+  {
+   "id": "l0002",
+   "name": "Moon",
+   "plane": "art0",
+   "kind": "shape",
+   "src": "shape/circle",
+   "text": "",
+   "font": "display",
+   "x": 0.5,
+   "y": 0.47,
+   "w": 0.5989,
+   "h": 0.86,
+   "rotation": 0,
+   "skewX": 0,
+   "flipX": false,
+   "flipY": false,
+   "opacity": 1,
+   "color": "#ff5a2e",
+   "outline": {
+    "width": 0,
+    "color": "#000000"
+   },
+   "mirror": false,
+   "visible": true,
+   "locked": false,
+   "group": "",
+   "motion": [],
+   "fill": {
+    "kind": "linear",
+    "color": "#a51f14",
+    "angle": 90
+   },
+   "shadow": {
+    "color": "#ff5a2e",
+    "x": 0,
+    "y": 0,
+    "blur": 1,
+    "strength": 0.8
+   }
+  },
+  {
+   "id": "l0003",
+   "name": "Moon ring",
+   "plane": "art0",
+   "kind": "shape",
+   "src": "shape/ring-thin",
+   "text": "",
+   "font": "display",
+   "x": 0.5,
+   "y": 0.47,
+   "w": 0.7104,
+   "h": 1.02,
+   "rotation": 0,
+   "skewX": 0,
+   "flipX": false,
+   "flipY": false,
+   "opacity": 0.35,
+   "color": "#ff9d6b",
+   "outline": {
+    "width": 0,
+    "color": "#000000"
+   },
+   "mirror": false,
+   "visible": true,
+   "locked": false,
+   "group": "",
+   "motion": [
+    {
+     "preset": "pulse",
+     "amount": 0.4,
+     "speed": 1,
+     "phase": 0
+    }
+   ]
+  },
+  {
+   "id": "l0004",
+   "name": "Cloud 1",
+   "plane": "art1",
+   "kind": "shape",
+   "src": "shape/bar",
+   "text": "",
+   "font": "display",
+   "x": 0.16,
+   "y": 0.62,
+   "w": 0.42,
+   "h": 0.05,
+   "rotation": 0,
+   "skewX": 0,
+   "flipX": false,
+   "flipY": false,
+   "opacity": 0.9,
+   "color": "#1a0a08",
+   "outline": {
+    "width": 0,
+    "color": "#000000"
+   },
+   "mirror": false,
+   "visible": true,
+   "locked": false,
+   "group": "",
+   "motion": [
+    {
+     "preset": "drift",
+     "amount": 0.5,
+     "speed": 1,
+     "phase": 0.0
+    }
+   ]
+  },
+  {
+   "id": "l0005",
+   "name": "Cloud 2",
+   "plane": "art1",
+   "kind": "shape",
+   "src": "shape/bar",
+   "text": "",
+   "font": "display",
+   "x": 0.86,
+   "y": 0.5,
+   "w": 0.36,
+   "h": 0.05,
+   "rotation": 0,
+   "skewX": 0,
+   "flipX": false,
+   "flipY": false,
+   "opacity": 0.9,
+   "color": "#1a0a08",
+   "outline": {
+    "width": 0,
+    "color": "#000000"
+   },
+   "mirror": false,
+   "visible": true,
+   "locked": false,
+   "group": "",
+   "motion": [
+    {
+     "preset": "drift",
+     "amount": 0.5,
+     "speed": 1,
+     "phase": 0.25
+    }
+   ]
+  },
+  {
+   "id": "l0006",
+   "name": "Cloud 3",
+   "plane": "art1",
+   "kind": "shape",
+   "src": "shape/bar",
+   "text": "",
+   "font": "display",
+   "x": 0.2,
+   "y": 0.8,
+   "w": 0.5,
+   "h": 0.05,
+   "rotation": 0,
+   "skewX": 0,
+   "flipX": false,
+   "flipY": false,
+   "opacity": 0.9,
+   "color": "#1a0a08",
+   "outline": {
+    "width": 0,
+    "color": "#000000"
+   },
+   "mirror": false,
+   "visible": true,
+   "locked": false,
+   "group": "",
+   "motion": [
+    {
+     "preset": "drift",
+     "amount": 0.5,
+     "speed": 1,
+     "phase": 0.5
+    }
+   ]
+  },
+  {
+   "id": "l0007",
+   "name": "Cloud 4",
+   "plane": "art1",
+   "kind": "shape",
+   "src": "shape/bar",
+   "text": "",
+   "font": "display",
+   "x": 0.82,
+   "y": 0.78,
+   "w": 0.46,
+   "h": 0.05,
+   "rotation": 0,
+   "skewX": 0,
+   "flipX": false,
+   "flipY": false,
+   "opacity": 0.9,
+   "color": "#1a0a08",
+   "outline": {
+    "width": 0,
+    "color": "#000000"
+   },
+   "mirror": false,
+   "visible": true,
+   "locked": false,
+   "group": "",
+   "motion": [
+    {
+     "preset": "drift",
+     "amount": 0.5,
+     "speed": 1,
+     "phase": 0.75
+    }
+   ]
+  },
+  {
+   "id": "l0008",
+   "name": "Oni",
+   "plane": "art2",
+   "kind": "icon",
+   "src": "game/oni",
+   "text": "",
+   "font": "display",
+   "x": 0.5,
+   "y": 0.5,
+   "w": 0.5154,
+   "h": 0.74,
+   "rotation": 0,
+   "skewX": 0,
+   "flipX": false,
+   "flipY": false,
+   "opacity": 1,
+   "color": "#140706",
+   "outline": {
+    "width": 0,
+    "color": "#000000"
+   },
+   "mirror": false,
+   "visible": true,
+   "locked": false,
+   "group": "",
+   "motion": [
+    {
+     "preset": "float",
+     "amount": 0.35,
+     "speed": 1,
+     "phase": 0
+    }
+   ],
+   "shadow": {
+    "color": "#ffb38a",
+    "x": 0,
+    "y": 0,
+    "blur": 0.6,
+    "strength": 0.55
+   }
+  },
+  {
+   "id": "l0009",
+   "name": "Ember 1",
+   "plane": "art3",
+   "kind": "shape",
+   "src": "shape/diamond",
+   "text": "",
+   "font": "display",
+   "x": 0.0694,
+   "y": 0.2662,
+   "w": 0.0218,
+   "h": 0.0313,
+   "rotation": 0,
+   "skewX": 0,
+   "flipX": false,
+   "flipY": false,
+   "opacity": 1,
+   "color": "#ffb066",
+   "outline": {
+    "width": 0,
+    "color": "#000000"
+   },
+   "mirror": false,
+   "visible": true,
+   "locked": false,
+   "group": "",
+   "motion": [
+    {
+     "preset": "float",
+     "amount": 1.2,
+     "speed": 1,
+     "phase": 0.0
+    },
+    {
+     "preset": "flicker",
+     "amount": 0.8,
+     "speed": 2,
+     "phase": 0.0
+    }
+   ]
+  },
+  {
+   "id": "l000a",
+   "name": "Ember 2",
+   "plane": "art3",
+   "kind": "shape",
+   "src": "shape/diamond",
+   "text": "",
+   "font": "display",
+   "x": 0.1593,
+   "y": 0.5626,
+   "w": 0.0168,
+   "h": 0.0241,
+   "rotation": 0,
+   "skewX": 0,
+   "flipX": false,
+   "flipY": false,
+   "opacity": 1,
+   "color": "#ffb066",
+   "outline": {
+    "width": 0,
+    "color": "#000000"
+   },
+   "mirror": false,
+   "visible": true,
+   "locked": false,
+   "group": "",
+   "motion": [
+    {
+     "preset": "float",
+     "amount": 1.2,
+     "speed": 1,
+     "phase": 0.1111111111111111
+    },
+    {
+     "preset": "flicker",
+     "amount": 0.8,
+     "speed": 2,
+     "phase": 0.1111111111111111
+    }
+   ]
+  },
+  {
+   "id": "l000b",
+   "name": "Ember 3",
+   "plane": "art3",
+   "kind": "shape",
+   "src": "shape/diamond",
+   "text": "",
+   "font": "display",
+   "x": 0.2635,
+   "y": 0.5407,
+   "w": 0.0111,
+   "h": 0.0159,
+   "rotation": 0,
+   "skewX": 0,
+   "flipX": false,
+   "flipY": false,
+   "opacity": 1,
+   "color": "#ffb066",
+   "outline": {
+    "width": 0,
+    "color": "#000000"
+   },
+   "mirror": false,
+   "visible": true,
+   "locked": false,
+   "group": "",
+   "motion": [
+    {
+     "preset": "float",
+     "amount": 1.2,
+     "speed": 1,
+     "phase": 0.2222222222222222
+    },
+    {
+     "preset": "flicker",
+     "amount": 0.8,
+     "speed": 2,
+     "phase": 0.2222222222222222
+    }
+   ]
+  },
+  {
+   "id": "l000c",
+   "name": "Ember 4",
+   "plane": "art3",
+   "kind": "shape",
+   "src": "shape/diamond",
+   "text": "",
+   "font": "display",
+   "x": 0.391,
+   "y": 0.2038,
+   "w": 0.012,
+   "h": 0.0173,
+   "rotation": 0,
+   "skewX": 0,
+   "flipX": false,
+   "flipY": false,
+   "opacity": 1,
+   "color": "#ffb066",
+   "outline": {
+    "width": 0,
+    "color": "#000000"
+   },
+   "mirror": false,
+   "visible": true,
+   "locked": false,
+   "group": "",
+   "motion": [
+    {
+     "preset": "float",
+     "amount": 1.2,
+     "speed": 1,
+     "phase": 0.3333333333333333
+    },
+    {
+     "preset": "flicker",
+     "amount": 0.8,
+     "speed": 2,
+     "phase": 0.3333333333333333
+    }
+   ]
+  },
+  {
+   "id": "l000d",
+   "name": "Ember 5",
+   "plane": "art3",
+   "kind": "shape",
+   "src": "shape/diamond",
+   "text": "",
+   "font": "display",
+   "x": 0.4955,
+   "y": 0.7867,
+   "w": 0.0126,
+   "h": 0.0181,
+   "rotation": 0,
+   "skewX": 0,
+   "flipX": false,
+   "flipY": false,
+   "opacity": 1,
+   "color": "#ffb066",
+   "outline": {
+    "width": 0,
+    "color": "#000000"
+   },
+   "mirror": false,
+   "visible": true,
+   "locked": false,
+   "group": "",
+   "motion": [
+    {
+     "preset": "float",
+     "amount": 1.2,
+     "speed": 1,
+     "phase": 0.4444444444444444
+    },
+    {
+     "preset": "flicker",
+     "amount": 0.8,
+     "speed": 2,
+     "phase": 0.4444444444444444
+    }
+   ]
+  },
+  {
+   "id": "l000e",
+   "name": "Ember 6",
+   "plane": "art3",
+   "kind": "shape",
+   "src": "shape/diamond",
+   "text": "",
+   "font": "display",
+   "x": 0.5884,
+   "y": 0.6331,
+   "w": 0.0269,
+   "h": 0.0387,
+   "rotation": 0,
+   "skewX": 0,
+   "flipX": false,
+   "flipY": false,
+   "opacity": 1,
+   "color": "#ffb066",
+   "outline": {
+    "width": 0,
+    "color": "#000000"
+   },
+   "mirror": false,
+   "visible": true,
+   "locked": false,
+   "group": "",
+   "motion": [
+    {
+     "preset": "float",
+     "amount": 1.2,
+     "speed": 1,
+     "phase": 0.5555555555555556
+    },
+    {
+     "preset": "flicker",
+     "amount": 0.8,
+     "speed": 2,
+     "phase": 0.5555555555555556
+    }
+   ]
+  },
+  {
+   "id": "l000f",
+   "name": "Ember 7",
+   "plane": "art3",
+   "kind": "shape",
+   "src": "shape/diamond",
+   "text": "",
+   "font": "display",
+   "x": 0.7146,
+   "y": 0.4554,
+   "w": 0.0274,
+   "h": 0.0394,
+   "rotation": 0,
+   "skewX": 0,
+   "flipX": false,
+   "flipY": false,
+   "opacity": 1,
+   "color": "#ffb066",
+   "outline": {
+    "width": 0,
+    "color": "#000000"
+   },
+   "mirror": false,
+   "visible": true,
+   "locked": false,
+   "group": "",
+   "motion": [
+    {
+     "preset": "float",
+     "amount": 1.2,
+     "speed": 1,
+     "phase": 0.6666666666666666
+    },
+    {
+     "preset": "flicker",
+     "amount": 0.8,
+     "speed": 2,
+     "phase": 0.6666666666666666
+    }
+   ]
+  },
+  {
+   "id": "l0010",
+   "name": "Ember 8",
+   "plane": "art3",
+   "kind": "shape",
+   "src": "shape/diamond",
+   "text": "",
+   "font": "display",
+   "x": 0.7878,
+   "y": 0.811,
+   "w": 0.0155,
+   "h": 0.0222,
+   "rotation": 0,
+   "skewX": 0,
+   "flipX": false,
+   "flipY": false,
+   "opacity": 1,
+   "color": "#ffb066",
+   "outline": {
+    "width": 0,
+    "color": "#000000"
+   },
+   "mirror": false,
+   "visible": true,
+   "locked": false,
+   "group": "",
+   "motion": [
+    {
+     "preset": "float",
+     "amount": 1.2,
+     "speed": 1,
+     "phase": 0.7777777777777778
+    },
+    {
+     "preset": "flicker",
+     "amount": 0.8,
+     "speed": 2,
+     "phase": 0.7777777777777778
+    }
+   ]
+  },
+  {
+   "id": "l0011",
+   "name": "Ember 9",
+   "plane": "art3",
+   "kind": "shape",
+   "src": "shape/diamond",
+   "text": "",
+   "font": "display",
+   "x": 0.8987,
+   "y": 0.2407,
+   "w": 0.0158,
+   "h": 0.0227,
+   "rotation": 0,
+   "skewX": 0,
+   "flipX": false,
+   "flipY": false,
+   "opacity": 1,
+   "color": "#ffb066",
+   "outline": {
+    "width": 0,
+    "color": "#000000"
+   },
+   "mirror": false,
+   "visible": true,
+   "locked": false,
+   "group": "",
+   "motion": [
+    {
+     "preset": "float",
+     "amount": 1.2,
+     "speed": 1,
+     "phase": 0.8888888888888888
+    },
+    {
+     "preset": "flicker",
+     "amount": 0.8,
+     "speed": 2,
+     "phase": 0.8888888888888888
+    }
+   ]
+  },
+  {
+   "id": "l0012",
+   "name": "Seal",
+   "plane": "emblem",
+   "kind": "icon",
+   "src": "game/oni",
+   "text": "",
+   "font": "display",
+   "x": 0.5,
+   "y": 0.5,
+   "w": 0.8,
+   "h": 0.8,
+   "rotation": 0,
+   "skewX": 0,
+   "flipX": false,
+   "flipY": false,
+   "opacity": 1,
+   "color": "#ff7a3d",
+   "outline": {
+    "width": 0,
+    "color": "#000000"
+   },
+   "mirror": false,
+   "visible": true,
+   "locked": false,
+   "group": "",
+   "motion": []
+  }
+ ]
+}

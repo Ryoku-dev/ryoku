@@ -1,0 +1,137 @@
+{
+ "version": 1,
+ "name": "One mark",
+ "loop": 2,
+ "card": {
+  "palette": {
+   "ink": "#f2f2f2",
+   "accent": "#ffffff",
+   "plate": "#101010",
+   "rim": "#5c5c5c"
+  },
+  "effects": [],
+  "words": {
+   "tagline": "",
+   "epithet": ""
+  },
+  "badge": {
+   "title": "One",
+   "kanji": "一",
+   "accent": "#ffffff"
+  }
+ },
+ "planes": {
+  "background": {},
+  "frame": {},
+  "emblem": {},
+  "art0": {
+   "depth": 0,
+   "blend": "normal"
+  },
+  "art1": {
+   "depth": 0.35,
+   "blend": "normal"
+  },
+  "art2": {
+   "depth": 0.7,
+   "blend": "normal"
+  },
+  "art3": {
+   "depth": 1,
+   "blend": "screen"
+  }
+ },
+ "layers": [
+  {
+   "id": "l0001",
+   "name": "Mark",
+   "plane": "art1",
+   "kind": "shape",
+   "src": "shape/hexagon-outline",
+   "text": "",
+   "font": "display",
+   "x": 0.5,
+   "y": 0.5,
+   "w": 0.4596,
+   "h": 0.66,
+   "rotation": 0,
+   "skewX": 0,
+   "flipX": false,
+   "flipY": false,
+   "opacity": 1,
+   "color": "#ffffff",
+   "outline": {
+    "width": 0,
+    "color": "#000000"
+   },
+   "mirror": false,
+   "visible": true,
+   "locked": false,
+   "group": "",
+   "motion": []
+  },
+  {
+   "id": "l0002",
+   "name": "Bolt",
+   "plane": "art2",
+   "kind": "shape",
+   "src": "shape/lightning",
+   "text": "",
+   "font": "display",
+   "x": 0.5,
+   "y": 0.5,
+   "w": 0.2368,
+   "h": 0.34,
+   "rotation": 0,
+   "skewX": 0,
+   "flipX": false,
+   "flipY": false,
+   "opacity": 1,
+   "color": "#ffffff",
+   "outline": {
+    "width": 0,
+    "color": "#000000"
+   },
+   "mirror": false,
+   "visible": true,
+   "locked": false,
+   "group": "",
+   "motion": [
+    {
+     "preset": "pulse",
+     "amount": 0.4,
+     "speed": 1,
+     "phase": 0
+    }
+   ]
+  },
+  {
+   "id": "l0003",
+   "name": "Seal",
+   "plane": "emblem",
+   "kind": "shape",
+   "src": "shape/lightning",
+   "text": "",
+   "font": "display",
+   "x": 0.5,
+   "y": 0.5,
+   "w": 0.8,
+   "h": 0.8,
+   "rotation": 0,
+   "skewX": 0,
+   "flipX": false,
+   "flipY": false,
+   "opacity": 1,
+   "color": "#ffffff",
+   "outline": {
+    "width": 0,
+    "color": "#000000"
+   },
+   "mirror": false,
+   "visible": true,
+   "locked": false,
+   "group": "",
+   "motion": []
+  }
+ ]
+}

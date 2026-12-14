@@ -20,7 +20,20 @@ var LIMITS = {
     outline: 0.2,
     speedMin: 1,
     speedMax: 4,
-    amountMax: 2
+    amountMax: 2,
+    text: 160,
+    stroke: 400,
+    spacingMin: -0.2,
+    spacingMax: 1,
+    offset: 0.5
+};
+
+// what a part of a layer starts as when the reader turns it on; `accent` is the card's own.
+// studioedit.go has the same values
+var PARTS = {
+    fill: { kind: "linear", color: "accent", angle: 90 },
+    shadow: { color: "#000000", x: 0, y: 0.04, blur: 0.5, strength: 0.6 },
+    adjust: { brightness: 0, contrast: 0, saturation: 0, blur: 0 }
 };
 
 var WHOLE = { x: 0, y: 0, width: 630, height: 880 };
@@ -140,7 +153,55 @@ function clampLayer(layer) {
     out.outline = { width: clamp(o.width || 0, 0, LIMITS.outline), color: String(o.color || "#000000") };
     var motion = Array.isArray(layer.motion) ? layer.motion.slice(0, LIMITS.motions) : [];
     out.motion = motion.map(clampMotion);
+    clampStyle(out, layer);
     return out;
+}
+
+// the parts a layer may wear; one that is off is left out of the project
+function clampStyle(out, layer) {
+    ["fill", "shadow", "adjust"].forEach(function (part) {
+        if (!layer[part])
+            delete out[part];
+    });
+    if (out.fill)
+        out.fill = { kind: out.fill.kind === "radial" ? "radial" : "linear", color: String(out.fill.color || "#000000"), angle: clamp(out.fill.angle || 0, -360, 360) };
+    if (out.shadow)
+        out.shadow = {
+            color: String(out.shadow.color || "#000000"),
+            x: clamp(out.shadow.x || 0, -LIMITS.offset, LIMITS.offset), y: clamp(out.shadow.y || 0, -LIMITS.offset, LIMITS.offset),
+            blur: clamp(out.shadow.blur || 0, 0, 1), strength: clamp(num(out.shadow.strength, 0.6), 0, 1)
+        };
+    if (out.adjust)
+        out.adjust = {
+            brightness: clamp(out.adjust.brightness || 0, -1, 1), contrast: clamp(out.adjust.contrast || 0, -1, 1),
+            saturation: clamp(out.adjust.saturation || 0, -1, 1), blur: clamp(out.adjust.blur || 0, 0, 1)
+        };
+    if (out.kind === "text") {
+        out.text = String(out.text || "").slice(0, LIMITS.text);
+        out.spacing = clamp(out.spacing || 0, LIMITS.spacingMin, LIMITS.spacingMax);
+    }
+    if (out.kind === "path")
+        out.stroke = clamp(out.stroke || 0, 0, LIMITS.stroke);
+}
+
+// where a layer's picture or QML is on disk, "" for the kinds drawn from the library
+function sourceUrl(project, layer) {
+    if (!project || !project.dir || !layer || !layer.src)
+        return "";
+    if (layer.kind === "image")
+        return "file://" + project.dir + "/assets/" + layer.src;
+    return layer.kind === "qml" ? qmlUrl(project, layer.src) : "";
+}
+// Qt keeps what it loaded and which files a folder held, both by the spelling of the path, so a
+// file brought in while the studio is open is "missing" under the old one. Each set of QML files
+// spells the same folder its own way: the bits of a hash as "/" and "/."
+function qmlUrl(project, name) {
+    if (!project || !project.dir || !project.data || !/^[A-Za-z][A-Za-z0-9_-]{0,40}\.qml$/.test(name || ""))
+        return "";
+    var hash = 5381;
+    JSON.stringify(project.data.qml || {}).split("").forEach(function (c) { hash = (Math.imul(hash, 33) ^ c.charCodeAt(0)) >>> 0; });
+    var way = hash.toString(2).replace(/0/g, "/").replace(/1/g, "/.");
+    return "file://" + project.dir + way + "/qml/" + name;
 }
 
 function planeLayers(project, name) {
@@ -159,7 +220,8 @@ function planeAnimated(project, name) {
         var l = layers[i];
         if (Array.isArray(l.motion) && l.motion.length > 0)
             return true;
-        if (l.kind === "image" && assetMoves(project, l.src))
+        // the reader's QML may move on its own, so its plane always bakes as frames
+        if (l.kind === "qml" || l.kind === "image" && assetMoves(project, l.src))
             return true;
     }
     return false;
@@ -217,4 +279,27 @@ function budget(project) {
         heaviest: heaviest,
         heaviestMoves: heaviestMoves
     };
+}
+
+// one plane's layers, bottom first, with the ones in `ids` moved: "front", "back", "forward" or
+// "backward". Chosen layers side by side move as one
+function reorder(layers, ids, how) {
+    var chosen = function (l) { return ids.indexOf(l.id) >= 0; };
+    var rest = layers.filter(function (l) { return !chosen(l); });
+    var picked = layers.filter(chosen);
+    if (how === "front")
+        return rest.concat(picked);
+    if (how === "back")
+        return picked.concat(rest);
+    var out = layers.slice();
+    var up = how === "forward";
+    for (var n = 0; n < out.length; n++) {
+        var i = up ? out.length - 1 - n : n, next = up ? i + 1 : i - 1;
+        if (chosen(out[i]) && next >= 0 && next < out.length && !chosen(out[next])) {
+            var l = out[i];
+            out[i] = out[next];
+            out[next] = l;
+        }
+    }
+    return out;
 }

@@ -54,7 +54,9 @@ Singleton {
     // a card wearing a design shows the design's art in its window, so its code says own
     // picture and a friend's binder keeps that art from the shared picture. Only the rulers
     // carry it: the published record (Badge's sync, argv's hardware flags) stays as it was
-    readonly property bool designed: !!Badge.ownDesign
+    // dressing: Card Studio draws a project that is not worn yet
+    property bool dressing: false
+    readonly property bool designed: root.dressing || Badge.dressed
     onDesignedChanged: root.refresh()
 
     function refresh() { settle.restart(); }

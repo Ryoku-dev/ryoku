@@ -1,0 +1,588 @@
+{
+ "version": 1,
+ "name": "Frost blade",
+ "loop": 3,
+ "card": {
+  "palette": {
+   "ink": "#effaff",
+   "accent": "#63d4ff",
+   "plate": "#08161f",
+   "rim": "#2e6a85"
+  },
+  "effects": [
+   {
+    "id": "aurora",
+    "strength": 0.5,
+    "speed": 0.25,
+    "color": "#63d4ff"
+   }
+  ],
+  "words": {
+   "tagline": "Cold boot, every time.",
+   "epithet": "Frost"
+  },
+  "badge": {
+   "title": "Frost",
+   "kanji": "氷",
+   "accent": "#63d4ff"
+  }
+ },
+ "planes": {
+  "background": {},
+  "frame": {},
+  "emblem": {},
+  "art0": {
+   "depth": 0,
+   "blend": "normal"
+  },
+  "art1": {
+   "depth": 0.35,
+   "blend": "normal"
+  },
+  "art2": {
+   "depth": 0.7,
+   "blend": "normal"
+  },
+  "art3": {
+   "depth": 1,
+   "blend": "screen"
+  }
+ },
+ "layers": [
+  {
+   "id": "l0001",
+   "name": "Sky",
+   "plane": "art0",
+   "kind": "shape",
+   "src": "shape/square",
+   "text": "",
+   "font": "display",
+   "x": 0.5,
+   "y": 0.5,
+   "w": 1.02,
+   "h": 1.02,
+   "rotation": 0,
+   "skewX": 0,
+   "flipX": false,
+   "flipY": false,
+   "opacity": 1,
+   "color": "#0d3346",
+   "outline": {
+    "width": 0,
+    "color": "#000000"
+   },
+   "mirror": false,
+   "visible": true,
+   "locked": false,
+   "group": "",
+   "motion": [],
+   "fill": {
+    "kind": "linear",
+    "color": "#04090e",
+    "angle": 90
+   }
+  },
+  {
+   "id": "l0002",
+   "name": "Aurora",
+   "plane": "art0",
+   "kind": "path",
+   "src": "",
+   "text": "",
+   "font": "display",
+   "x": 0.5,
+   "y": 0.3,
+   "w": 1.1,
+   "h": 0.5,
+   "rotation": 0,
+   "skewX": 0,
+   "flipX": false,
+   "flipY": false,
+   "opacity": 0.35,
+   "color": "#63ffd4",
+   "outline": {
+    "width": 0,
+    "color": "#000000"
+   },
+   "mirror": false,
+   "visible": true,
+   "locked": false,
+   "group": "",
+   "motion": [
+    {
+     "preset": "sway",
+     "amount": 0.2,
+     "speed": 1,
+     "phase": 0
+    }
+   ],
+   "path": "M0 620C180 120 320 860 520 420C680 80 820 640 1000 260",
+   "stroke": 120,
+   "adjust": {
+    "brightness": 0,
+    "contrast": 0,
+    "saturation": 0,
+    "blur": 0.85
+   }
+  },
+  {
+   "id": "l0003",
+   "name": "Peak left",
+   "plane": "art1",
+   "kind": "shape",
+   "src": "shape/triangle",
+   "text": "",
+   "font": "display",
+   "x": 0.2,
+   "y": 0.83,
+   "w": 0.66,
+   "h": 0.6,
+   "rotation": 0,
+   "skewX": 0,
+   "flipX": false,
+   "flipY": false,
+   "opacity": 1,
+   "color": "#0f2c3c",
+   "outline": {
+    "width": 0,
+    "color": "#000000"
+   },
+   "mirror": false,
+   "visible": true,
+   "locked": false,
+   "group": "",
+   "motion": []
+  },
+  {
+   "id": "l0004",
+   "name": "Peak right",
+   "plane": "art1",
+   "kind": "shape",
+   "src": "shape/triangle",
+   "text": "",
+   "font": "display",
+   "x": 0.82,
+   "y": 0.86,
+   "w": 0.7,
+   "h": 0.7,
+   "rotation": 0,
+   "skewX": 0,
+   "flipX": false,
+   "flipY": false,
+   "opacity": 1,
+   "color": "#133a4e",
+   "outline": {
+    "width": 0,
+    "color": "#000000"
+   },
+   "mirror": false,
+   "visible": true,
+   "locked": false,
+   "group": "",
+   "motion": []
+  },
+  {
+   "id": "l0005",
+   "name": "Blade",
+   "plane": "art2",
+   "kind": "icon",
+   "src": "game/katana",
+   "text": "",
+   "font": "display",
+   "x": 0.5,
+   "y": 0.47,
+   "w": 0.585,
+   "h": 0.84,
+   "rotation": 0,
+   "skewX": 0,
+   "flipX": false,
+   "flipY": false,
+   "opacity": 1,
+   "color": "#effaff",
+   "outline": {
+    "width": 0,
+    "color": "#000000"
+   },
+   "mirror": false,
+   "visible": true,
+   "locked": false,
+   "group": "",
+   "motion": [
+    {
+     "preset": "float",
+     "amount": 0.3,
+     "speed": 1,
+     "phase": 0
+    }
+   ],
+   "fill": {
+    "kind": "linear",
+    "color": "#63d4ff",
+    "angle": 60
+   },
+   "shadow": {
+    "color": "#63d4ff",
+    "x": 0,
+    "y": 0,
+    "blur": 1,
+    "strength": 0.95
+   }
+  },
+  {
+   "id": "l0006",
+   "name": "Flake 1",
+   "plane": "art3",
+   "kind": "icon",
+   "src": "tabler/snowflake",
+   "text": "",
+   "font": "display",
+   "x": 0.07,
+   "y": 0.488,
+   "w": 0.0443,
+   "h": 0.0636,
+   "rotation": 0,
+   "skewX": 0,
+   "flipX": false,
+   "flipY": false,
+   "opacity": 0.8,
+   "color": "#ffffff",
+   "outline": {
+    "width": 0,
+    "color": "#000000"
+   },
+   "mirror": false,
+   "visible": true,
+   "locked": false,
+   "group": "",
+   "motion": [
+    {
+     "preset": "float",
+     "amount": 1,
+     "speed": 1,
+     "phase": 0.0
+    },
+    {
+     "preset": "spin",
+     "amount": 0.5,
+     "speed": 1,
+     "phase": 0
+    }
+   ]
+  },
+  {
+   "id": "l0007",
+   "name": "Flake 2",
+   "plane": "art3",
+   "kind": "icon",
+   "src": "tabler/snowflake",
+   "text": "",
+   "font": "display",
+   "x": 0.195,
+   "y": 0.3102,
+   "w": 0.028,
+   "h": 0.0402,
+   "rotation": 0,
+   "skewX": 0,
+   "flipX": false,
+   "flipY": false,
+   "opacity": 0.8,
+   "color": "#ffffff",
+   "outline": {
+    "width": 0,
+    "color": "#000000"
+   },
+   "mirror": false,
+   "visible": true,
+   "locked": false,
+   "group": "",
+   "motion": [
+    {
+     "preset": "float",
+     "amount": 1,
+     "speed": 1,
+     "phase": 0.125
+    },
+    {
+     "preset": "spin",
+     "amount": 0.5,
+     "speed": 1,
+     "phase": 0
+    }
+   ]
+  },
+  {
+   "id": "l0008",
+   "name": "Flake 3",
+   "plane": "art3",
+   "kind": "icon",
+   "src": "tabler/snowflake",
+   "text": "",
+   "font": "display",
+   "x": 0.32,
+   "y": 0.4352,
+   "w": 0.0381,
+   "h": 0.0548,
+   "rotation": 0,
+   "skewX": 0,
+   "flipX": false,
+   "flipY": false,
+   "opacity": 0.8,
+   "color": "#ffffff",
+   "outline": {
+    "width": 0,
+    "color": "#000000"
+   },
+   "mirror": false,
+   "visible": true,
+   "locked": false,
+   "group": "",
+   "motion": [
+    {
+     "preset": "float",
+     "amount": 1,
+     "speed": 1,
+     "phase": 0.25
+    },
+    {
+     "preset": "spin",
+     "amount": 0.5,
+     "speed": 1,
+     "phase": 0
+    }
+   ]
+  },
+  {
+   "id": "l0009",
+   "name": "Flake 4",
+   "plane": "art3",
+   "kind": "icon",
+   "src": "tabler/snowflake",
+   "text": "",
+   "font": "display",
+   "x": 0.445,
+   "y": 0.5531,
+   "w": 0.0544,
+   "h": 0.0781,
+   "rotation": 0,
+   "skewX": 0,
+   "flipX": false,
+   "flipY": false,
+   "opacity": 0.8,
+   "color": "#ffffff",
+   "outline": {
+    "width": 0,
+    "color": "#000000"
+   },
+   "mirror": false,
+   "visible": true,
+   "locked": false,
+   "group": "",
+   "motion": [
+    {
+     "preset": "float",
+     "amount": 1,
+     "speed": 1,
+     "phase": 0.375
+    },
+    {
+     "preset": "spin",
+     "amount": 0.5,
+     "speed": 1,
+     "phase": 0
+    }
+   ]
+  },
+  {
+   "id": "l000a",
+   "name": "Flake 5",
+   "plane": "art3",
+   "kind": "icon",
+   "src": "tabler/snowflake",
+   "text": "",
+   "font": "display",
+   "x": 0.57,
+   "y": 0.6524,
+   "w": 0.0422,
+   "h": 0.0606,
+   "rotation": 0,
+   "skewX": 0,
+   "flipX": false,
+   "flipY": false,
+   "opacity": 0.8,
+   "color": "#ffffff",
+   "outline": {
+    "width": 0,
+    "color": "#000000"
+   },
+   "mirror": false,
+   "visible": true,
+   "locked": false,
+   "group": "",
+   "motion": [
+    {
+     "preset": "float",
+     "amount": 1,
+     "speed": 1,
+     "phase": 0.5
+    },
+    {
+     "preset": "spin",
+     "amount": 0.5,
+     "speed": 1,
+     "phase": 0
+    }
+   ]
+  },
+  {
+   "id": "l000b",
+   "name": "Flake 6",
+   "plane": "art3",
+   "kind": "icon",
+   "src": "tabler/snowflake",
+   "text": "",
+   "font": "display",
+   "x": 0.695,
+   "y": 0.5941,
+   "w": 0.0467,
+   "h": 0.067,
+   "rotation": 0,
+   "skewX": 0,
+   "flipX": false,
+   "flipY": false,
+   "opacity": 0.8,
+   "color": "#ffffff",
+   "outline": {
+    "width": 0,
+    "color": "#000000"
+   },
+   "mirror": false,
+   "visible": true,
+   "locked": false,
+   "group": "",
+   "motion": [
+    {
+     "preset": "float",
+     "amount": 1,
+     "speed": 1,
+     "phase": 0.625
+    },
+    {
+     "preset": "spin",
+     "amount": 0.5,
+     "speed": 1,
+     "phase": 0
+    }
+   ]
+  },
+  {
+   "id": "l000c",
+   "name": "Flake 7",
+   "plane": "art3",
+   "kind": "icon",
+   "src": "tabler/snowflake",
+   "text": "",
+   "font": "display",
+   "x": 0.82,
+   "y": 0.1432,
+   "w": 0.0529,
+   "h": 0.076,
+   "rotation": 0,
+   "skewX": 0,
+   "flipX": false,
+   "flipY": false,
+   "opacity": 0.8,
+   "color": "#ffffff",
+   "outline": {
+    "width": 0,
+    "color": "#000000"
+   },
+   "mirror": false,
+   "visible": true,
+   "locked": false,
+   "group": "",
+   "motion": [
+    {
+     "preset": "float",
+     "amount": 1,
+     "speed": 1,
+     "phase": 0.75
+    },
+    {
+     "preset": "spin",
+     "amount": 0.5,
+     "speed": 1,
+     "phase": 0
+    }
+   ]
+  },
+  {
+   "id": "l000d",
+   "name": "Flake 8",
+   "plane": "art3",
+   "kind": "icon",
+   "src": "tabler/snowflake",
+   "text": "",
+   "font": "display",
+   "x": 0.945,
+   "y": 0.724,
+   "w": 0.0522,
+   "h": 0.075,
+   "rotation": 0,
+   "skewX": 0,
+   "flipX": false,
+   "flipY": false,
+   "opacity": 0.8,
+   "color": "#ffffff",
+   "outline": {
+    "width": 0,
+    "color": "#000000"
+   },
+   "mirror": false,
+   "visible": true,
+   "locked": false,
+   "group": "",
+   "motion": [
+    {
+     "preset": "float",
+     "amount": 1,
+     "speed": 1,
+     "phase": 0.875
+    },
+    {
+     "preset": "spin",
+     "amount": 0.5,
+     "speed": 1,
+     "phase": 0
+    }
+   ]
+  },
+  {
+   "id": "l000e",
+   "name": "Seal",
+   "plane": "emblem",
+   "kind": "icon",
+   "src": "tabler/snowflake",
+   "text": "",
+   "font": "display",
+   "x": 0.5,
+   "y": 0.5,
+   "w": 0.8,
+   "h": 0.8,
+   "rotation": 0,
+   "skewX": 0,
+   "flipX": false,
+   "flipY": false,
+   "opacity": 1,
+   "color": "#63d4ff",
+   "outline": {
+    "width": 0,
+    "color": "#000000"
+   },
+   "mirror": false,
+   "visible": true,
+   "locked": false,
+   "group": "",
+   "motion": []
+  }
+ ]
+}

@@ -7,7 +7,7 @@ description: >
   touch the desktop or its config. Triggers: window-manager behavior, window
   rules, keybinds, monitors, gaps, borders, the bar, subshells, bar styles, the
   dock, bar widgets, plugins, themes, wallpaper, colours, night light, idle,
-  lock screen, and user-facing ryoku commands (ryoku, ryoku-shell, ryoku-hub,
+  lock screen, the system card and Card Studio, and user-facing ryoku commands (ryoku, ryoku-shell, ryoku-hub,
   ryogami). Read the vault first; act through commands, not by editing
   shipped files.
 ---
@@ -75,6 +75,8 @@ Topic guides sit beside this file. Read the matching one first:
 - [`feature.md`](feature.md): the ladder for a feature the desktop does not
   have yet. Check the store, then the machine, then the built-ins; build a
   plugin only when all three come up empty.
+- [`card.md`](card.md): designing the system card with `ryoku-hub studio`, what a
+  friend sees of it, and what a submission must pass.
 - [`troubleshoot.md`](troubleshoot.md): the break/fix playbook. Read `logs.md`,
   gather evidence from the exact command it names, diagnose, fix through the
   owning command, verify, and know the rollback paths.
@@ -228,6 +230,9 @@ When a request would change the system, in order:
 - "Add a weather plugin from GitHub" -> `ryoku plugin add <git-url> --bar`
 - "List my installed plugins" -> Ryoku Settings > Apps > Add-ons
   (`ryoku-shell hub open add-ons`), or `ryoku plugin list`
+- "Make me a card", "change my card's colours" -> Card Studio
+  (`ryoku-shell studio open`); when asked to do it, read `card.md`, then
+  `ryoku-hub studio guide`
 - "Update the system" -> Ryoku Settings > Updates
   (`ryoku-shell hub open updates`), or `ryoku update`
 - "Roll back a bad update" -> `ryoku rollback`

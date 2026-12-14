@@ -33,8 +33,45 @@ QtObject {
     property bool saveAgain: false
     property var flushWaiters: []
 
+    // what the project's file held when this window last read or wrote it
+    property string diskSum: ""
+
     signal layersChanged()
     signal saved(bool ok)
+
+    // an edit from outside (the ryoku-hub studio commands) shows here as one Undo step; work not
+    // saved yet stays, and is saved over it
+    property FileView watcher: FileView {
+        path: root.dir === "" ? "" : root.dir + "/project.json"
+        watchChanges: true
+        printErrors: false
+        onFileChanged: reload()
+        onLoaded: root.takeOutside(text())
+    }
+    function takeOutside(written) {
+        var sum = Qt.md5(written);
+        if (!root.data || sum === root.diskSum || root.saving)
+            return;
+        var first = root.diskSum === "";
+        root.diskSum = sum;
+        if (first || root.dirty || root.jobs > 0)
+            return;
+        var next = null;
+        try {
+            next = JSON.parse(written);
+        } catch (e) {
+            return;
+        }
+        if (!root.plainObject(next) || !Array.isArray(next.layers) || !root.plainObject(next.card))
+            return;
+        next.assets = root.plainObject(next.assets) ? next.assets : {};
+        root.undoStack = root.undoStack.concat([root.data]).slice(-Studio.LIMITS.undo);
+        root.redoStack = [];
+        root.lastKey = "";
+        root.data = next;
+        root.selected = root.selected.filter(id => !!root.layer(id));
+        root.layersChanged();
+    }
 
     property Timer autosave: Timer {
         interval: 800
@@ -102,6 +139,7 @@ QtObject {
             if (!root.plainObject(parsed.assets))
                 parsed.assets = {};
             root.autosave.stop();
+            root.diskSum = "";
             root.projectId = id;
             root.data = parsed;
             root.selected = [];
@@ -133,6 +171,10 @@ QtObject {
         p.finished.connect(function (ok, out, err) {
             p.destroy();
             root.saving = false;
+            if (ok && id === root.projectId) {
+                try { root.diskSum = JSON.parse(out).md5 || root.diskSum; } catch (e) {}
+                root.watcher.reload();
+            }
             if (ok && id === root.projectId && snapshot === root.data) {
                 root.dirty = false;
                 root.error = "";
@@ -233,6 +275,10 @@ QtObject {
             return String(spec.text || "RYOKU");
         if (kind === "image")
             return I18n.tr("Picture");
+        if (kind === "path")
+            return I18n.tr("Drawing");
+        if (kind === "qml")
+            return String(spec.src || "").replace(/\.qml$/, "");
         return kind === "icon" ? I18n.tr("Icon") : I18n.tr("Shape");
     }
 
@@ -240,7 +286,9 @@ QtObject {
     function defaultSize(kind, src, plane, data) {
         if (kind === "text")
             return { w: 0.6, h: 0.16 };
-        var info = kind === "image" && data.assets ? data.assets[src] : null;
+        if (kind === "qml")
+            return { w: 1, h: 1 };
+        var info = kind === "image" && data.assets ? data.assets[src] : { width: 1, height: 1 };
         if (!info || !(info.width > 0) || !(info.height > 0))
             return { w: 0.4, h: 0.4 };
         var size = Studio.planeSize(plane);
@@ -255,7 +303,7 @@ QtObject {
 
     function makeLayer(spec, data) {
         var s = spec || {};
-        var kind = ["shape", "icon", "image", "text"].indexOf(s.kind) >= 0 ? s.kind : "shape";
+        var kind = ["shape", "icon", "image", "text", "path", "qml"].indexOf(s.kind) >= 0 ? s.kind : "shape";
         var plane = Studio.plane(s.plane) ? s.plane : "art0";
         var size = root.defaultSize(kind, s.src, plane, data);
         var out = {
@@ -275,7 +323,7 @@ QtObject {
             flipX: false,
             flipY: false,
             opacity: 1,
-            color: kind === "image" ? "" : "#ffffff",
+            color: kind === "image" || kind === "qml" ? "" : data.card.palette.ink,
             outline: { width: 0, color: "#000000" },
             mirror: false,
             visible: true,
@@ -304,6 +352,13 @@ QtObject {
         var next = Object.assign({}, layer, patch);
         if (root.plainObject(patch.outline))
             next.outline = Object.assign({}, layer.outline || {}, patch.outline);
+        // a part patched field by field keeps its others; null takes it off
+        ["fill", "shadow", "adjust"].forEach(part => {
+            if (root.plainObject(patch[part]))
+                next[part] = Object.assign({}, Studio.PARTS[part], layer[part] || {}, patch[part]);
+            if (next[part] && next[part].color === "accent")
+                next[part] = Object.assign({}, next[part], { color: root.data.card.palette.accent });
+        });
         next.id = layer.id;
         return Studio.clampLayer(next);
     }
@@ -336,10 +391,12 @@ QtObject {
         root.selected = root.selected.filter(id => ids.indexOf(id) < 0);
     }
 
-    // copies sit just above their originals, a little offset; a copied group becomes a new group
-    function duplicate(ids) {
+    // copies sit just above their originals, offset a little so they can be told apart; a copied
+    // group becomes a new group
+    function duplicate(ids, offset) {
         if (!root.data || !ids || ids.length === 0)
             return [];
+        var by = offset === undefined ? 0.03 : offset;
         var taken = root.data.layers.map(l => l.id);
         var groups = {};
         var out = [];
@@ -351,7 +408,7 @@ QtObject {
                 continue;
             if (root.full(root.data.layers.length + fresh.length))
                 break;
-            var copy = Object.assign({}, l, { id: Studio.newId(taken), x: l.x + 0.03, y: l.y + 0.03 });
+            var copy = Object.assign({}, l, { id: Studio.newId(taken), x: l.x + by, y: l.y + by });
             if (l.group) {
                 if (!groups[l.group])
                     groups[l.group] = Studio.newId(root.data.layers.map(x => x.group).concat(Object.keys(groups).map(g => groups[g])), "g");
@@ -380,6 +437,55 @@ QtObject {
         var moved = layers.splice(from, 1)[0];
         layers.splice(to, 0, moved);
         root.commit(root.withFields(root.data, { layers: layers }), "");
+    }
+
+    // restacks layers within their planes: "front", "back", "forward" or "backward". The chosen
+    // layers keep their own order, and every other plane its places in the list
+    function order(ids, how) {
+        if (!root.data || !ids || ids.length === 0)
+            return;
+        var layers = root.data.layers.slice();
+        Studio.planes.forEach(plane => {
+            var slots = [];
+            layers.forEach((l, i) => { if (l.plane === plane) slots.push(i); });
+            var sorted = Studio.reorder(slots.map(i => layers[i]), ids, how);
+            slots.forEach((at, i) => layers[at] = sorted[i]);
+        });
+        if (layers.some((l, i) => l !== root.data.layers[i]))
+            root.commit(root.withFields(root.data, { layers: layers }), "");
+    }
+
+    // the art plane a new layer joins: the front one in use that draws its layers as they are
+    function homePlane() {
+        for (var i = 3; i > 0; i--) {
+            var name = "art" + i, plane = root.data.planes[name] || {};
+            if ((plane.blend || "normal") === "normal" && root.data.layers.some(l => l.plane === name && l.visible))
+                return name;
+        }
+        return "art0";
+    }
+
+    // layers copied in this design or another: pasted a little aside, as one Undo step. Pictures
+    // and QML stay with the project they were added to, so those only paste where it has them
+    function pasteLayers(specs) {
+        if (!root.data || !Array.isArray(specs) || root.full(root.data.layers.length + specs.length - 1))
+            return 0;
+        var work = root.data, fresh = [], groups = {};
+        specs.forEach(spec => {
+            if (!root.plainObject(spec) || spec.kind === "image" && !(work.assets || {})[spec.src] || spec.kind === "qml" && !(work.qml || {})[spec.src])
+                return;
+            var aside = work.layers.some(l => l.x === spec.x && l.y === spec.y) ? 0.03 : 0;
+            if (spec.group && !groups[spec.group])
+                groups[spec.group] = Studio.newId(work.layers.map(l => l.group).concat(Object.keys(groups).map(g => groups[g])), "g");
+            var made = root.makeLayer(Object.assign({}, spec, { x: spec.x + aside, y: spec.y + aside, group: groups[spec.group] || "" }), work);
+            work = root.withFields(work, { layers: work.layers.concat([made]) });
+            fresh.push(made.id);
+        });
+        if (fresh.length > 0) {
+            root.commit(work, "");
+            root.selected = fresh;
+        }
+        return fresh.length;
     }
 
     function group(ids) {
@@ -416,6 +522,19 @@ QtObject {
         root.commit(root.withFields(root.data, { card: next }), coalesceKey || "");
     }
 
+    // a ready set of colours; effects wearing the old accent follow it
+    function setPalette(palette) {
+        var was = root.data.card.palette.accent;
+        var effects = (root.data.card.effects || []).map(e => e.color === was ? Object.assign({}, e, { color: palette.accent }) : e);
+        var badge = root.data.card.badge.accent === was ? { accent: palette.accent } : {};
+        var layers = root.data.layers.map(l => {
+            var role = ["ink", "accent", "plate", "rim"].find(r => root.data.card.palette[r] === l.color);
+            return role ? Object.assign({}, l, { color: palette[role] }) : l;
+        });
+        var card = Object.assign({}, root.data.card, { palette: palette, effects: effects, badge: Object.assign({}, root.data.card.badge, badge) });
+        root.commit(root.withFields(root.data, { card: card, layers: layers }), "");
+    }
+
     function setPlane(name, patch, coalesceKey) {
         if (!root.data || !Studio.plane(name) || !patch)
             return;
@@ -439,9 +558,10 @@ QtObject {
         root.commit(root.withFields(root.data, { name: n }), "name");
     }
 
-    // decodes the picture into the project's assets and adds it as an image layer on plane;
-    // callback(asset) gets the backend's answer, or null when it could not be added
-    function importFile(path, callback, plane) {
+    // brings a file into the project and adds it as a layer: a picture, decoded, or the reader's
+    // own QML, copied and run on this machine only. `at` may hold the plane and the centre for
+    // it; callback(answer) gets the backend's answer, or null when it could not be added
+    function importFile(path, callback, at) {
         var done = callback || function () {};
         if (!root.data || root.projectId === "" || root.full(root.data.layers.length)) {
             done(null);
@@ -453,6 +573,25 @@ QtObject {
         var id = root.projectId;
         root.error = "";
         root.jobs++;
+        // drawings stay sharp at any size, so an SVG comes in as pasted markup does
+        if (/\.svg$/i.test(file)) {
+            Changes.run(["cat", "--", file], function (ok, out, err) {
+                root.jobs--;
+                if (!ok) {
+                    root.error = root.explain(I18n.tr("That file could not be added."), "", err);
+                    done(null);
+                    return;
+                }
+                root.paste(out, at && at.plane || root.homePlane(), "picture", function (res) {
+                    if (res.ok === false)
+                        root.error = res.error;
+                    else if (at && at.x !== undefined)
+                        root.update(root.selected[0], { x: at.x, y: at.y }, "import");
+                    done(res.ok === false ? null : res);
+                });
+            }, { timeout: 15000 });
+            return;
+        }
         Changes.run(["ryoku-hub", "studio", "import", id, file], function (ok, out, err) {
             root.jobs--;
             var res = null;
@@ -463,8 +602,8 @@ QtObject {
                     res = null;
                 }
             }
-            if (!res || !res.asset) {
-                root.error = root.explain(I18n.tr("That picture could not be added."), out, err);
+            if (!res || !res.asset && !res.qml) {
+                root.error = root.explain(I18n.tr("That file could not be added."), out, err);
                 done(null);
                 return;
             }
@@ -472,20 +611,29 @@ QtObject {
                 done(null);
                 return;
             }
-            var assets = Object.assign({}, root.data.assets || {});
-            assets[res.asset] = {
-                width: res.width,
-                height: res.height,
-                frames: res.frames,
-                durations: res.durations || []
-            };
-            var withAssets = root.withFields(root.data, { assets: assets });
+            var withFile = res.qml ? root.withQml(res) : root.withPicture(res);
             var base = file.replace(/^.*\//, "").replace(/\.[^.]*$/, "");
-            var made = root.makeLayer({ kind: "image", src: res.asset, plane: plane || "art0", name: base }, withAssets);
-            root.commit(root.withFields(withAssets, { layers: withAssets.layers.concat([made]) }), "");
+            var made = root.makeLayer(Object.assign({ plane: root.homePlane(), name: base }, at || {},
+                res.qml ? { kind: "qml", src: res.qml } : { kind: "image", src: res.asset }), withFile);
+            root.commit(root.withFields(withFile, { layers: withFile.layers.concat([made]) }), "");
             root.selected = [made.id];
             done(res);
         }, { timeout: 120000 });
+    }
+    function withPicture(res) {
+        var assets = Object.assign({}, root.data.assets || {});
+        assets[res.asset] = { width: res.width, height: res.height, frames: res.frames, durations: res.durations || [] };
+        return root.withFields(root.data, { assets: assets });
+    }
+    function withQml(res) {
+        var files = Object.assign({}, root.data.qml || {});
+        files[res.qml] = res.version;
+        return root.withFields(root.data, { qml: files });
+    }
+    // the QML file that draws the card's face, "" for Ryoku's own
+    function setFace(name) {
+        if (root.data && (root.data.face || "") !== name)
+            root.commit(root.withFields(root.data, { face: name }), "");
     }
 
     // brings what an outside site's Copy gave (or an emblem's page link) into the design: the

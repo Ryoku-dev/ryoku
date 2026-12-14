@@ -2,6 +2,23 @@
 
 ## Unreleased
 - **Ryoku apps offers Ryofiles (experimental)**, a file manager in your Ryoku style. It is at an early stage, so nothing installs it for you.
+- **Card Studio is a canvas.** Start from a ready-made design, drag shapes, icons and
+  pictures onto the card, draw with a brush or a pen, and edit words where they
+  stand. Choose several layers at once, size and turn them together, line them up,
+  and copy and paste between designs. The side panel shows only what fits what you
+  chose.
+- **Use on my card** puts a design on your card at once, with no limit on size or
+  motion, and later edits show on it as you make them.
+- A design on your own machine can draw with **your own QML**, as a layer or as the
+  whole card. It shows in the pictures and GIFs you share; the file never leaves.
+- Card Studio shares a design as a GIF. A friend who adds it to their binder keeps a
+  still picture; a card that moves for friends still goes through review.
+- Submitting a card for friends needs a Ryoku account with the **Creator plan**, or an Ember plan that includes it. Card Studio says so before you start, and submitting now happens only there. Wearing your own design and sharing it stay free.
+- Everything in Card Studio can be done from a terminal: `ryoku-hub studio guide`
+  explains it to you or to an agent, with the rules a submission must pass.
+  `ryoku-hub profile get` and `set` change the rest of the card.
+- A team badge given to this computer now arrives by itself. There is no code to
+  paste, and a changed badge replaces the old one.
 - Terminal > Greeting picture can use your Ryoku card, once you have saved it as
   a picture from your profile.
 - The light that crosses a card is fainter and slower, and comes at uneven

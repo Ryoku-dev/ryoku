@@ -33,7 +33,7 @@ Item {
     readonly property string figureKind: root.f("hero", ({})).kind || "default"
     // a card design replaces the reader's picture on the card, so Home does not bring back the
     // one it replaced
-    readonly property bool pictureReplaced: root.figureKind === "custom" && !!Badge.ownDesign
+    readonly property bool pictureReplaced: root.figureKind === "custom" && Badge.dressed
     readonly property bool stockFigure: root.figureKind === "default" || root.pictureReplaced
     readonly property bool labelled: root.stockFigure && root.roomy && flick.height >= creditLabel.width + LithicTokens.space.s6
     readonly property real gutter: root.labelled ? LithicTokens.space.s4 + creditLabel.height + LithicTokens.space.s3 : LithicTokens.space.s2

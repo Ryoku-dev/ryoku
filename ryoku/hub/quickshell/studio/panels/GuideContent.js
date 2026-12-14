@@ -11,7 +11,8 @@ function sections(tr) {
             blocks: [
                 { kind: "p", text: tr("A card design is data: one design.json plus flat images with lowercase names. It repaints your card. Ryoku still draws the name, the hardware figures, the tick rulers and the code, so the card keeps sharing after you dress it. Nothing in a pack runs: QML, scripts and shaders are refused by the check and by review. That is a security boundary, not a bug. A fully custom card face is a card style, which only the project maintainer can integrate.") },
                 { kind: "p", text: tr("With a design on, your own picture is hidden: the pack's art is the window. Bring a figure.") },
-                { kind: "p", text: tr("What you wear stays private to you. Friends see a pack only after review approves it, and an approved pack always outranks a worn one.") }
+                { kind: "p", text: tr("What you wear stays private to you. Friends see a pack only after review approves it, and an approved pack always outranks a worn one.") },
+                { kind: "p", text: tr("QML of your own draws on this machine's card and in the pictures and GIFs you share. A submission carries the pictures its layers draw, never the QML.") }
             ]
         },
         {
@@ -132,7 +133,7 @@ function sections(tr) {
                 { kind: "li", text: tr("Studio bakes stills at twice the card's scale and moving planes at its own, and the Motion meter reads the pixel budget while you edit. The bake and the stored precheck have the last word.") },
                 { kind: "li", text: tr("Outside Studio the same gates are: ryoku-hub design check <folder>, fix every listed error, design pack <folder> out.zip, then design wear <folder> to try it on your own card.") },
                 { kind: "li", text: tr("Preview on my card first. Wear it while review waits; friends get it only after approval.") },
-                { kind: "li", text: tr("Submit from Settings, device-signed, with the precheck weighing the lossless copy, or through Mika with /card submit in the claim-badge channel or your team channel.") },
+                { kind: "li", text: tr("Submit from Card Studio with a Ryoku account and the Creator plan. The precheck weighs the lossless copy first; then the design is checked, and a person approves it or says why not.") },
                 { kind: "li", text: tr("Sharing: pick a still or a moving card. Moving shares export as a GIF that chat apps play. A designed card's code is profile code --design. Friends' binder sync keeps your animation only where you are entitled to it; others see the resting frame.") }
             ]
         },

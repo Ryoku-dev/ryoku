@@ -74,13 +74,13 @@ Scope {
         onFileChanged: Lithic.reload()
     }
 
-    // `ryoku-shell studio open [section]` reaches a running studio here and raises its window
+    // `ryoku-shell studio open [section [project]]` reaches a running studio here, the project as
+    // "section/id", and raises its window
     // through the window manager; an empty section keeps the one on show
     IpcHandler {
         target: "studio"
         function open(section: string): void {
-            if (studio.known(section))
-                studio.section = section;
+            studio.go(section);
         }
     }
 }

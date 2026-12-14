@@ -8,6 +8,7 @@ package main
 import (
 	"bytes"
 	"context"
+	"crypto/md5"
 	"crypto/rand"
 	"crypto/sha256"
 	"encoding/hex"
@@ -27,6 +28,7 @@ import (
 	"regexp"
 	"sort"
 	"strconv"
+	"strings"
 	"unicode/utf8"
 )
 
@@ -36,6 +38,9 @@ const (
 	studioAssetLimit   = 64
 	studioProjectLimit = 256 << 10
 	studioAssetSide    = 1024
+	studioTextLimit    = 160
+	studioPathLimit    = 16 << 10
+	studioQMLLimit     = 512 << 10
 )
 
 var (
@@ -44,7 +49,13 @@ var (
 	studioAssetPattern   = regexp.MustCompile(`^[0-9a-f]{16}\.(png|webp|svg)$`)
 	studioLayerIDPattern = regexp.MustCompile(`^[A-Za-z0-9_-]{1,32}$`)
 	studioGroupPattern   = regexp.MustCompile(`^[A-Za-z0-9_-]{0,32}$`)
-	studioKinds          = map[string]bool{"shape": true, "icon": true, "image": true, "text": true}
+	studioQMLPattern     = regexp.MustCompile(`^[A-Za-z][A-Za-z0-9_-]{0,40}\.qml$`)
+	studioVersionPattern = regexp.MustCompile(`^[0-9a-f]{8}$`)
+	studioPathPattern    = regexp.MustCompile(`^[Mm][MmLlHhVvCcSsQqTtAaZz0-9eE .,+-]*$`)
+	studioFamilyPattern  = regexp.MustCompile(`^[\p{L}\p{N} ._+&'()-]{0,64}$`)
+	studioKinds          = map[string]bool{"shape": true, "icon": true, "image": true, "text": true, "path": true, "qml": true}
+	studioFills          = map[string]bool{"linear": true, "radial": true}
+	studioAligns         = map[string]bool{"": true, "left": true, "center": true, "right": true}
 	studioFonts          = map[string]bool{"display": true, "text": true, "mono": true}
 	studioBlends         = map[string]bool{"normal": true, "screen": true, "add": true}
 	studioPresets        = map[string]bool{"spin": true, "sway": true, "pulse": true, "bob": true, "drift": true, "orbit": true, "wobble": true, "flicker": true, "blink": true, "shimmer": true, "bounce": true, "float": true}
@@ -52,13 +63,18 @@ var (
 )
 
 type studioProject struct {
-	Version int                    `json:"version"`
-	Name    string                 `json:"name"`
-	Loop    float64                `json:"loop"`
-	Card    studioCard             `json:"card"`
-	Planes  studioPlanes           `json:"planes"`
-	Layers  []studioLayer          `json:"layers"`
-	Assets  map[string]studioAsset `json:"assets,omitempty"`
+	Version int          `json:"version"`
+	Name    string       `json:"name"`
+	Loop    float64      `json:"loop"`
+	Card    studioCard   `json:"card"`
+	Planes  studioPlanes `json:"planes"`
+	// Face is a QML file of the project's own that draws the whole card on this machine instead
+	// of Ryoku's. It never leaves this machine: a design pack holds pictures only
+	Face string `json:"face,omitempty"`
+	// QML holds the version of each QML file brought in, so an open card draws a new one
+	QML    map[string]string      `json:"qml,omitempty"`
+	Layers []studioLayer          `json:"layers"`
+	Assets map[string]studioAsset `json:"assets,omitempty"`
 }
 type studioCard struct {
 	Palette designPalette  `json:"palette"`
@@ -108,6 +124,39 @@ type studioLayer struct {
 	Locked   bool           `json:"locked"`
 	Group    string         `json:"group"`
 	Motion   []studioMotion `json:"motion"`
+	// Fill runs the layer's colour into a second one; Adjust tunes and blurs it; Mask shows a
+	// picture through a library shape
+	Fill   *studioFill   `json:"fill,omitempty"`
+	Shadow *studioShadow `json:"shadow,omitempty"`
+	Adjust *studioAdjust `json:"adjust,omitempty"`
+	Mask   string        `json:"mask,omitempty"`
+	// text: an installed font instead of one of Ryoku's three, and how its letters are set
+	Family  string  `json:"family,omitempty"`
+	Weight  int     `json:"weight,omitempty"`
+	Italic  bool    `json:"italic,omitempty"`
+	Align   string  `json:"align,omitempty"`
+	Spacing float64 `json:"spacing,omitempty"`
+	// path: SVG path data in a box of 1000 by 1000, filled, or drawn as a line Stroke wide
+	Path   string  `json:"path,omitempty"`
+	Stroke float64 `json:"stroke,omitempty"`
+}
+type studioFill struct {
+	Kind  string  `json:"kind"`
+	Color string  `json:"color"`
+	Angle float64 `json:"angle"`
+}
+type studioShadow struct {
+	Color    string  `json:"color"`
+	X        float64 `json:"x"`
+	Y        float64 `json:"y"`
+	Blur     float64 `json:"blur"`
+	Strength float64 `json:"strength"`
+}
+type studioAdjust struct {
+	Brightness float64 `json:"brightness"`
+	Contrast   float64 `json:"contrast"`
+	Saturation float64 `json:"saturation"`
+	Blur       float64 `json:"blur"`
 }
 type studioOutline struct {
 	Width float64 `json:"width"`
@@ -201,13 +250,6 @@ func studioValidate(p *studioProject, dir string) error {
 			return err
 		}
 	}
-	a, b := designLuminance(c.Palette.Ink), designLuminance(c.Palette.Plate)
-	if a < b {
-		a, b = b, a
-	}
-	if (a+0.05)/(b+0.05) < 4.5 {
-		return errors.New("ink and plate contrast is below 4.5")
-	}
 	if len(c.Effects) > 6 {
 		return errors.New("a card can have at most 6 effects")
 	}
@@ -244,6 +286,14 @@ func studioValidate(p *studioProject, dir string) error {
 			return fmt.Errorf("invalid art blend %q", plane.Blend)
 		}
 		plane.Depth = designClamp(plane.Depth)
+	}
+	if p.Face != "" && !studioHasQML(dir, p.Face) {
+		return fmt.Errorf("card face %q is not in this project; bring it in with studio import", p.Face)
+	}
+	for name, version := range p.QML {
+		if !studioHasQML(dir, name) || !studioVersionPattern.MatchString(version) {
+			return fmt.Errorf("unknown QML file %q", name)
+		}
 	}
 	if len(p.Assets) > studioAssetLimit {
 		return fmt.Errorf("a project can describe at most %d pictures", studioAssetLimit)
@@ -294,8 +344,16 @@ func studioValidateLayer(l *studioLayer, dir string) error {
 	if err := designText(&l.Name, 0, 32); err != nil {
 		return fmt.Errorf("name: %w", err)
 	}
-	if err := designText(&l.Text, 0, 64); err != nil {
-		return fmt.Errorf("text: %w", err)
+	// each line is cleaned on its own, so line breaks are the only control that stays
+	lines := strings.Split(strings.ReplaceAll(l.Text, "\r\n", "\n"), "\n")
+	for i := range lines {
+		if err := designText(&lines[i], 0, studioTextLimit); err != nil {
+			return fmt.Errorf("text: %w", err)
+		}
+	}
+	l.Text = strings.Join(lines, "\n")
+	if utf8.RuneCountInString(l.Text) > studioTextLimit {
+		return fmt.Errorf("text: length must be 0..%d", studioTextLimit)
 	}
 	if l.Font == "" {
 		l.Font = "display"
@@ -316,8 +374,22 @@ func studioValidateLayer(l *studioLayer, dir string) error {
 		if l.Src != "" {
 			return errors.New("a text layer names no source")
 		}
+	case "path":
+		if l.Src != "" {
+			return errors.New("a path layer names no source")
+		}
+		if len(l.Path) > studioPathLimit || !studioPathPattern.MatchString(l.Path) {
+			return errors.New("a path needs SVG path data starting with M, up to 16 KB")
+		}
+	case "qml":
+		if !studioHasQML(dir, l.Src) {
+			return fmt.Errorf("QML file %q is not in this project; bring it in with studio import", l.Src)
+		}
 	}
-	if l.Color != "" || l.Kind != "image" {
+	if err := studioValidateStyle(l); err != nil {
+		return err
+	}
+	if l.Color != "" || l.Kind != "image" && l.Kind != "qml" {
 		if err := designColor(&l.Color); err != nil {
 			return err
 		}
@@ -350,6 +422,63 @@ func studioValidateLayer(l *studioLayer, dir string) error {
 		l.Motion = []studioMotion{}
 	}
 	return nil
+}
+
+// studioValidateStyle checks what a layer wears beyond its colour, and drops what says nothing
+func studioValidateStyle(l *studioLayer) error {
+	if l.Kind != "path" {
+		l.Path, l.Stroke = "", 0
+	}
+	l.Stroke = studioClamp(l.Stroke, 0, 400)
+	if l.Kind != "text" {
+		l.Family, l.Weight, l.Italic, l.Align, l.Spacing = "", 0, false, "", 0
+	}
+	if !studioFamilyPattern.MatchString(l.Family) {
+		return errors.New("invalid font family name")
+	}
+	if l.Weight != 0 {
+		l.Weight = int(studioClamp(math.Round(float64(l.Weight)/100)*100, 100, 900))
+	}
+	if !studioAligns[l.Align] {
+		return fmt.Errorf("unknown alignment %q", l.Align)
+	}
+	l.Spacing = studioClamp(l.Spacing, -0.2, 1)
+	if l.Mask != "" && !studioLibraryPattern.MatchString(l.Mask) {
+		return fmt.Errorf("unknown library shape %q", l.Mask)
+	}
+	if f := l.Fill; f != nil {
+		if !studioFills[f.Kind] {
+			return fmt.Errorf("unknown fill %q; use linear or radial", f.Kind)
+		}
+		if err := designColor(&f.Color); err != nil {
+			return err
+		}
+		f.Angle = studioClamp(f.Angle, -360, 360)
+	}
+	if s := l.Shadow; s != nil {
+		if err := designColor(&s.Color); err != nil {
+			return err
+		}
+		s.X, s.Y = studioClamp(s.X, -0.5, 0.5), studioClamp(s.Y, -0.5, 0.5)
+		s.Blur, s.Strength = designClamp(s.Blur), designClamp(s.Strength)
+		if s.Strength == 0 {
+			l.Shadow = nil
+		}
+	}
+	if a := l.Adjust; a != nil {
+		for _, v := range []*float64{&a.Brightness, &a.Contrast, &a.Saturation} {
+			*v = studioClamp(*v, -1, 1)
+		}
+		a.Blur = designClamp(a.Blur)
+		if *a == (studioAdjust{}) {
+			l.Adjust = nil
+		}
+	}
+	return nil
+}
+
+func studioHasQML(dir, name string) bool {
+	return studioQMLPattern.MatchString(name) && studioRegular(filepath.Join(dir, "qml", name))
 }
 
 func studioHasAsset(dir, name string) bool {
@@ -499,13 +628,22 @@ func studioInstall(build func(tmp string) error) (string, string, error) {
 	return id, dir, os.Rename(tmp, dir)
 }
 
-func studioCreate(name string, fromWorn bool) (string, string, error) {
-	if name == "" {
-		name = "Untitled"
+func studioCreate(name, template string, fromWorn bool) (string, string, error) {
+	p := studioNewProject("Untitled")
+	if template != "" {
+		made, err := studioReadTemplate(template)
+		if err != nil {
+			return "", "", err
+		}
+		p = made
 	}
-	p := studioNewProject(name)
+	if name != "" {
+		p.Name = name
+	}
 	if fromWorn {
 		studioSeed(&p)
+	} else if p.Card.Words == (designWords{}) {
+		studioSeedWords(&p)
 	}
 	return studioInstall(func(tmp string) error { return studioWrite(tmp, p) })
 }
@@ -521,6 +659,12 @@ func studioSeed(p *studioProject) {
 		p.Card.Badge = studioBadge{Title: s.Badge.Title, Kanji: s.Badge.Kanji, Accent: s.Badge.Accent}
 		return
 	}
+	studioSeedWords(p)
+}
+
+// studioSeedWords gives the card the line and the big word it already has on Home
+func studioSeedWords(p *studioProject) {
+	p.Card.Words = designWords{Tagline: "For the sake of power and beauty.", Epithet: "Ryoku"}
 	raw, err := readProfileFile(profileConfigPath(), maxProfileBytes)
 	if err != nil {
 		return
@@ -534,7 +678,9 @@ func studioSeed(p *studioProject) {
 	if json.Unmarshal(raw, &profile) != nil {
 		return
 	}
-	p.Card.Words.Tagline = studioClip(cleanCardText(profile.Text.Tagline), 36)
+	if line := studioClip(cleanCardText(profile.Text.Tagline), 36); line != "" {
+		p.Card.Words.Tagline = line
+	}
 	if len(profile.Text.Epithets) > 0 {
 		p.Card.Words.Epithet = studioClip(cleanCardText(profile.Text.Epithets[0]), 12)
 	}
@@ -568,6 +714,9 @@ func studioDuplicate(id string) (string, error) {
 				return err
 			}
 		}
+		if err = studioCopyQML(dir, tmp); err != nil {
+			return err
+		}
 		if studioRegular(filepath.Join(dir, "thumb.png")) {
 			if err = studioCopy(filepath.Join(dir, "thumb.png"), filepath.Join(tmp, "thumb.png"), maxPictureBytes); err != nil {
 				return err
@@ -576,6 +725,29 @@ func studioDuplicate(id string) (string, error) {
 		return studioWrite(tmp, p)
 	})
 	return newID, err
+}
+
+// studioCopyQML keeps the project's own QML and the plain files beside it, one folder deep
+func studioCopyQML(src, dst string) error {
+	entries, err := os.ReadDir(filepath.Join(src, "qml"))
+	if os.IsNotExist(err) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	if err = os.MkdirAll(filepath.Join(dst, "qml"), 0o700); err != nil {
+		return err
+	}
+	for _, entry := range entries {
+		if !entry.Type().IsRegular() {
+			continue
+		}
+		if err = studioCopy(filepath.Join(src, "qml", entry.Name()), filepath.Join(dst, "qml", entry.Name()), maxPictureBytes); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 func studioCopy(src, dst string, limit int64) error {
@@ -633,7 +805,45 @@ func studioImport(id, path string) (studioImported, error) {
 	if err != nil {
 		return studioImported{}, err
 	}
-	return studioImportBytes(dir, raw)
+	got, err := studioImportBytes(dir, raw)
+	if err != nil {
+		return got, err
+	}
+	// the project describes every picture it holds, so a layer can name this one from now on
+	_, err = studioEdit(id, func(doc map[string]any, _ string) error {
+		studioKeep(doc, map[string]studioAsset{got.Asset: got.studioAsset})
+		return nil
+	})
+	return got, err
+}
+
+// studioImportQML lays a QML file of the reader's own in the project, where a qml layer or the
+// card's face names it. It runs on this machine with the reader's own rights, like any program
+// of theirs, so nothing but this command ever brings one in
+func studioImportQML(id, path string) (map[string]string, error) {
+	name := filepath.Base(path)
+	if !studioQMLPattern.MatchString(name) {
+		return nil, errors.New("name the QML file with letters and digits, starting with a letter, as in Rain.qml")
+	}
+	raw, err := readBoundedFile(path, studioQMLLimit)
+	if err != nil {
+		return nil, err
+	}
+	sum := sha256.Sum256(raw)
+	version := hex.EncodeToString(sum[:4])
+	_, err = studioEdit(id, func(doc map[string]any, dir string) error {
+		if err := atomicWrite(filepath.Join(dir, "qml", name), raw, 0o600); err != nil {
+			return err
+		}
+		files, _ := doc["qml"].(map[string]any)
+		if files == nil {
+			files = map[string]any{}
+			doc["qml"] = files
+		}
+		files[name] = version
+		return nil
+	})
+	return map[string]string{"qml": name, "version": version}, err
 }
 
 func studioImportBytes(dir string, raw []byte) (studioImported, error) {
@@ -937,12 +1147,16 @@ func runStudio(args []string) error {
 		_ = enc.Encode(map[string]string{"error": err.Error()})
 		return err
 	}
+	if text, ok := out.(studioText); ok {
+		fmt.Println(strings.TrimSpace(string(text)))
+		return nil
+	}
 	return enc.Encode(out)
 }
 
 func studioCommand(args []string, stdin io.Reader) (any, error) {
 	if len(args) == 0 {
-		return nil, errors.New("usage: studio list|create|load|save|rename|duplicate|delete|import|paste|frames|bake")
+		args = []string{"help"}
 	}
 	need := func(n int, usage string) error {
 		if len(args) != n {
@@ -962,13 +1176,14 @@ func studioCommand(args []string, stdin io.Reader) (any, error) {
 		fs.SetOutput(io.Discard)
 		name := fs.String("name", "", "")
 		fromWorn := fs.Bool("from-worn", false, "")
+		template := fs.String("template", "", "")
 		if err := fs.Parse(args[1:]); err != nil {
 			return nil, err
 		}
-		if fs.NArg() != 0 {
-			return nil, errors.New("usage: studio create [--name N] [--from-worn]")
+		if fs.NArg() != 0 || *fromWorn && *template != "" {
+			return nil, errors.New("usage: studio create [--name N] [--template T | --from-worn]")
 		}
-		id, dir, err := studioCreate(*name, *fromWorn)
+		id, dir, err := studioCreate(*name, *template, *fromWorn)
 		if err != nil {
 			return nil, err
 		}
@@ -995,7 +1210,12 @@ func studioCommand(args []string, stdin io.Reader) (any, error) {
 		if err != nil {
 			return nil, err
 		}
-		return ok, studioWrite(dir, p)
+		if err = studioWrite(dir, p); err != nil {
+			return nil, err
+		}
+		// what is on disk now, so the window can tell its own save from someone else's edit
+		written, err := readBoundedFile(filepath.Join(dir, "project.json"), studioProjectLimit)
+		return map[string]any{"ok": true, "md5": fmt.Sprintf("%x", md5.Sum(written))}, err
 	case "rename":
 		if err := need(3, "rename <id> <name>"); err != nil {
 			return nil, err
@@ -1016,22 +1236,33 @@ func studioCommand(args []string, stdin io.Reader) (any, error) {
 		if err := need(3, "import <id> <file>"); err != nil {
 			return nil, err
 		}
+		switch strings.ToLower(filepath.Ext(args[2])) {
+		case ".qml":
+			return studioImportQML(args[1], args[2])
+		case ".svg":
+			return nil, fmt.Errorf("an SVG goes in with: ryoku-hub studio paste %s --add < %s", args[1], args[2])
+		}
 		return studioImport(args[1], args[2])
 	case "paste":
 		if len(args) < 2 {
-			return nil, errors.New("usage: studio paste <id> [--plane NAME] [--mode auto|layers|picture]")
+			return nil, errors.New("usage: studio paste <id> [--plane NAME] [--mode auto|layers|picture] [--add]")
 		}
 		fs := flag.NewFlagSet("studio paste", flag.ContinueOnError)
 		fs.SetOutput(io.Discard)
 		plane := fs.String("plane", "art0", "")
 		mode := fs.String("mode", "auto", "")
+		add := fs.Bool("add", false, "")
 		if err := fs.Parse(args[2:]); err != nil {
 			return nil, err
 		}
 		if fs.NArg() != 0 {
-			return nil, errors.New("usage: studio paste <id> [--plane NAME] [--mode auto|layers|picture]")
+			return nil, errors.New("usage: studio paste <id> [--plane NAME] [--mode auto|layers|picture] [--add]")
 		}
-		return studioPaste(args[1], *plane, *mode, stdin)
+		got, err := studioPaste(args[1], *plane, *mode, stdin)
+		if err == nil && *add {
+			err = studioPasteKeep(args[1], &got)
+		}
+		return got, err
 	case "frames":
 		if err := need(2, "frames <id>"); err != nil {
 			return nil, err
@@ -1044,5 +1275,5 @@ func studioCommand(args []string, stdin io.Reader) (any, error) {
 		}
 		return studioBake(args[1])
 	}
-	return nil, fmt.Errorf("unknown studio command %q", args[0])
+	return studioCLI(args, stdin)
 }

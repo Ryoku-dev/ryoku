@@ -43,13 +43,20 @@ Item {
     property var design: card.traded ? (card.badgeVerified || card.approvedPublication ? card.traded.design || null : null) : Badge.ownDesign
     // Card Studio's design while it is being made: {name, palette, effects, words, badge,
     // background, art: [{name, item, depth, blend}], frame, emblem}, the planes as Items drawn
-    // live where a baked pack's pictures would be. Null for every finished card
-    property var liveDesign: null
+    // live where a baked pack's pictures would be. By itself a card has one only while this
+    // machine wears a project live
+    property var liveDesign: liveWear.item ? liveWear.item.design : null
+    // off for a card that leaves this machine as a record: a project worn live is never published
+    property bool wearsLive: true
     readonly property var liveSpec: card.liveDesign ? {
         name: card.liveDesign.name,
         card: { palette: card.liveDesign.palette, effects: card.liveDesign.effects, words: card.liveDesign.words },
         badge: card.liveDesign.badge
     } : null
+    readonly property var liveHost: card.liveDesign ? card.liveDesign.host || null : null
+    // the reader's own QML drawing the whole face; until it loads, or if it cannot, Ryoku's stands
+    readonly property bool ownFace: ownFaceLoader.status === Loader.Ready
+    readonly property string faceProblem: ownFaceLoader.status === Loader.Error ? Qt.createComponent(ownFaceLoader.source).errorString().trim().replace(/file:\/\/\S*\//g, "") : ""
     readonly property bool liveEmblem: !!(card.liveDesign && card.liveDesign.emblem)
     readonly property var designSpec: card.liveSpec || (card.design ? card.design.spec || card.design : null)
     readonly property var cardSpec: card.designSpec && card.designSpec.card ? card.designSpec.card : null
@@ -76,11 +83,12 @@ Item {
     readonly property bool capturing: card.classic && card.captureAt >= 0
     readonly property vector2d tilt: card.classicMoving || card.capturing ? card.foil : Qt.vector2d(0, 0)
     readonly property bool selectionReady: !!card.traded || !!card.liveDesign || !!card.design || Badge.loaded
-    readonly property bool imagesReady: card.selectionReady && (card.classic
+    readonly property bool imagesReady: card.selectionReady && (!card.liveHost || card.liveHost.ready)
+        && ownFaceLoader.status !== Loader.Loading && (card.classic
         ? background.ready && artLayers.ready && frameOverlay.ready && (card.cardSpec || cardFigure.ready) && (!card.badge || badgeSeal.ready)
         : !!standFace.item && standFace.item.ready)
     // something on the card moves, so Share sends it moving
-    readonly property bool animates: card.classic && (card.secret || card.designEffects.length > 0 || artLayers.moves
+    readonly property bool animates: card.classic && (card.secret || card.designEffects.length > 0 || artLayers.moves || (!!card.liveHost && card.liveHost.moves)
         || background.moves || frameOverlay.moves || (!card.cardSpec && cardFigure.sharesMotion))
     readonly property bool captureReady: card.imagesReady && (!!card.cardSpec || cardFigure.motionReady)
     // Keep decoding while transparent; hiding the item would stop its motion.
@@ -114,7 +122,7 @@ Item {
         to: 3600
         duration: 3600000
         loops: Animation.Infinite
-        running: card.classicMoving && (card.secret || card.designEffects.length > 0)
+        running: card.classicMoving && (card.secret || card.designEffects.length > 0 || !!liveWear.item)
     }
     readonly property real shimmerSeed: Math.random() * 100
     readonly property real sweepAt: card.classicMoving || card.capturing ? Shimmer.at(card.clock, card.shimmerSeed, card.capturing) : -1
@@ -218,11 +226,24 @@ Item {
     ]
     readonly property string release: card.traded ? "" : Updates.currentName || Updates.currentVersion || "Ryoku"
 
+    // what this machine wears from Card Studio (studio/editor/LiveWear.qml). Loaded by URL, so a
+    // card drawn where there is no studio never needs it
+    Loader {
+        id: liveWear
+        active: card.wearsLive && !card.traded && !!Badge.live && !Badge.preview
+        source: liveWear.active ? Qt.resolvedUrl("../../studio/editor/LiveWear.qml") : ""
+        onLoaded: {
+            liveWear.item.folder = Qt.binding(() => Badge.live ? Badge.live.dir : "");
+            liveWear.item.time = Qt.binding(() => card.clock % Math.max(1, liveWear.item.loop));
+            liveWear.item.playing = Qt.binding(() => card.classicMoving);
+        }
+    }
+
     // the classic card: its border, face, figure window, parts and flavour text
     Item {
         id: classicFace
         anchors.fill: parent
-        visible: card.classic
+        visible: card.classic && !card.ownFace
 
         // the card's border and its face. A Secret rare's border is cut like a diamond
         CutRect {
@@ -773,6 +794,32 @@ Item {
             property real pos: card.sweepAt
             property real cut: 22
             fragmentShader: Qt.resolvedUrl("../../shaders/sweep.frag.qsb")
+        }
+    }
+
+    // a project's own QML in place of the face: only ever this machine's, from its own folder
+    Loader {
+        id: ownFaceLoader
+        anchors.fill: parent
+        active: !!card.liveDesign && !!card.liveDesign.face
+        source: ownFaceLoader.active ? card.liveDesign.face : ""
+        clip: true
+    }
+    Repeater {
+        model: ["time", "loop", "playing", "colors", "planes", "card"]
+        delegate: Item {
+            required property string modelData
+            readonly property var given: ({
+                time: card.liveHost ? card.liveHost.time : 0, loop: card.liveHost ? card.liveHost.loop : 2,
+                playing: card.liveHost ? card.liveHost.playing : false, colors: card.palette || ({}),
+                planes: card.liveHost ? card.liveHost.planeItems : ({}), card: card
+            })
+            Binding {
+                when: card.ownFace && modelData in ownFaceLoader.item
+                target: ownFaceLoader.item
+                property: modelData
+                value: given[modelData]
+            }
         }
     }
 

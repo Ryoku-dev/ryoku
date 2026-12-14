@@ -1,0 +1,971 @@
+{
+ "version": 1,
+ "name": "Deep orbit",
+ "loop": 4,
+ "card": {
+  "palette": {
+   "ink": "#eceeff",
+   "accent": "#8a9bff",
+   "plate": "#0f1126",
+   "rim": "#444b94"
+  },
+  "effects": [
+   {
+    "id": "foil",
+    "strength": 0.35,
+    "speed": 0.3,
+    "color": "#8a9bff"
+   }
+  ],
+  "words": {
+   "tagline": "Out past the last update.",
+   "epithet": "Orbit"
+  },
+  "badge": {
+   "title": "Cosmos",
+   "kanji": "宙",
+   "accent": "#8a9bff"
+  }
+ },
+ "planes": {
+  "background": {},
+  "frame": {},
+  "emblem": {},
+  "art0": {
+   "depth": 0,
+   "blend": "normal"
+  },
+  "art1": {
+   "depth": 0.35,
+   "blend": "normal"
+  },
+  "art2": {
+   "depth": 0.7,
+   "blend": "normal"
+  },
+  "art3": {
+   "depth": 1,
+   "blend": "screen"
+  }
+ },
+ "layers": [
+  {
+   "id": "l0001",
+   "name": "Space",
+   "plane": "art0",
+   "kind": "shape",
+   "src": "shape/square",
+   "text": "",
+   "font": "display",
+   "x": 0.5,
+   "y": 0.5,
+   "w": 1.02,
+   "h": 1.02,
+   "rotation": 0,
+   "skewX": 0,
+   "flipX": false,
+   "flipY": false,
+   "opacity": 1,
+   "color": "#1a1f4f",
+   "outline": {
+    "width": 0,
+    "color": "#000000"
+   },
+   "mirror": false,
+   "visible": true,
+   "locked": false,
+   "group": "",
+   "motion": [],
+   "fill": {
+    "kind": "radial",
+    "color": "#070818",
+    "angle": 90
+   }
+  },
+  {
+   "id": "l0002",
+   "name": "Star 1",
+   "plane": "art0",
+   "kind": "shape",
+   "src": "shape/circle",
+   "text": "",
+   "font": "display",
+   "x": 0.8035,
+   "y": 0.1999,
+   "w": 0.0091,
+   "h": 0.013,
+   "rotation": 0,
+   "skewX": 0,
+   "flipX": false,
+   "flipY": false,
+   "opacity": 1,
+   "color": "#dfe4ff",
+   "outline": {
+    "width": 0,
+    "color": "#000000"
+   },
+   "mirror": false,
+   "visible": true,
+   "locked": false,
+   "group": "",
+   "motion": [
+    {
+     "preset": "shimmer",
+     "amount": 0.8,
+     "speed": 3,
+     "phase": 0.0
+    }
+   ]
+  },
+  {
+   "id": "l0003",
+   "name": "Star 2",
+   "plane": "art0",
+   "kind": "shape",
+   "src": "shape/circle",
+   "text": "",
+   "font": "display",
+   "x": 0.2004,
+   "y": 0.1216,
+   "w": 0.0091,
+   "h": 0.013,
+   "rotation": 0,
+   "skewX": 0,
+   "flipX": false,
+   "flipY": false,
+   "opacity": 0.5,
+   "color": "#dfe4ff",
+   "outline": {
+    "width": 0,
+    "color": "#000000"
+   },
+   "mirror": false,
+   "visible": true,
+   "locked": false,
+   "group": "",
+   "motion": []
+  },
+  {
+   "id": "l0004",
+   "name": "Star 3",
+   "plane": "art0",
+   "kind": "shape",
+   "src": "shape/circle",
+   "text": "",
+   "font": "display",
+   "x": 0.5618,
+   "y": 0.6119,
+   "w": 0.0063,
+   "h": 0.009,
+   "rotation": 0,
+   "skewX": 0,
+   "flipX": false,
+   "flipY": false,
+   "opacity": 1,
+   "color": "#dfe4ff",
+   "outline": {
+    "width": 0,
+    "color": "#000000"
+   },
+   "mirror": false,
+   "visible": true,
+   "locked": false,
+   "group": "",
+   "motion": []
+  },
+  {
+   "id": "l0005",
+   "name": "Star 4",
+   "plane": "art0",
+   "kind": "shape",
+   "src": "shape/circle",
+   "text": "",
+   "font": "display",
+   "x": 0.5305,
+   "y": 0.7606,
+   "w": 0.0063,
+   "h": 0.009,
+   "rotation": 0,
+   "skewX": 0,
+   "flipX": false,
+   "flipY": false,
+   "opacity": 1,
+   "color": "#dfe4ff",
+   "outline": {
+    "width": 0,
+    "color": "#000000"
+   },
+   "mirror": false,
+   "visible": true,
+   "locked": false,
+   "group": "",
+   "motion": [
+    {
+     "preset": "shimmer",
+     "amount": 0.8,
+     "speed": 2,
+     "phase": 0.13636363636363635
+    }
+   ]
+  },
+  {
+   "id": "l0006",
+   "name": "Star 5",
+   "plane": "art0",
+   "kind": "shape",
+   "src": "shape/circle",
+   "text": "",
+   "font": "display",
+   "x": 0.3671,
+   "y": 0.2635,
+   "w": 0.0042,
+   "h": 0.006,
+   "rotation": 0,
+   "skewX": 0,
+   "flipX": false,
+   "flipY": false,
+   "opacity": 1,
+   "color": "#dfe4ff",
+   "outline": {
+    "width": 0,
+    "color": "#000000"
+   },
+   "mirror": false,
+   "visible": true,
+   "locked": false,
+   "group": "",
+   "motion": []
+  },
+  {
+   "id": "l0007",
+   "name": "Star 6",
+   "plane": "art0",
+   "kind": "shape",
+   "src": "shape/circle",
+   "text": "",
+   "font": "display",
+   "x": 0.7686,
+   "y": 0.1069,
+   "w": 0.0063,
+   "h": 0.009,
+   "rotation": 0,
+   "skewX": 0,
+   "flipX": false,
+   "flipY": false,
+   "opacity": 1,
+   "color": "#dfe4ff",
+   "outline": {
+    "width": 0,
+    "color": "#000000"
+   },
+   "mirror": false,
+   "visible": true,
+   "locked": false,
+   "group": "",
+   "motion": []
+  },
+  {
+   "id": "l0008",
+   "name": "Star 7",
+   "plane": "art0",
+   "kind": "shape",
+   "src": "shape/circle",
+   "text": "",
+   "font": "display",
+   "x": 0.4953,
+   "y": 0.3529,
+   "w": 0.0063,
+   "h": 0.009,
+   "rotation": 0,
+   "skewX": 0,
+   "flipX": false,
+   "flipY": false,
+   "opacity": 0.8,
+   "color": "#dfe4ff",
+   "outline": {
+    "width": 0,
+    "color": "#000000"
+   },
+   "mirror": false,
+   "visible": true,
+   "locked": false,
+   "group": "",
+   "motion": [
+    {
+     "preset": "shimmer",
+     "amount": 0.8,
+     "speed": 3,
+     "phase": 0.2727272727272727
+    }
+   ]
+  },
+  {
+   "id": "l0009",
+   "name": "Star 8",
+   "plane": "art0",
+   "kind": "shape",
+   "src": "shape/circle",
+   "text": "",
+   "font": "display",
+   "x": 0.961,
+   "y": 0.141,
+   "w": 0.0063,
+   "h": 0.009,
+   "rotation": 0,
+   "skewX": 0,
+   "flipX": false,
+   "flipY": false,
+   "opacity": 0.5,
+   "color": "#dfe4ff",
+   "outline": {
+    "width": 0,
+    "color": "#000000"
+   },
+   "mirror": false,
+   "visible": true,
+   "locked": false,
+   "group": "",
+   "motion": []
+  },
+  {
+   "id": "l000a",
+   "name": "Star 9",
+   "plane": "art0",
+   "kind": "shape",
+   "src": "shape/circle",
+   "text": "",
+   "font": "display",
+   "x": 0.7469,
+   "y": 0.1729,
+   "w": 0.0063,
+   "h": 0.009,
+   "rotation": 0,
+   "skewX": 0,
+   "flipX": false,
+   "flipY": false,
+   "opacity": 0.8,
+   "color": "#dfe4ff",
+   "outline": {
+    "width": 0,
+    "color": "#000000"
+   },
+   "mirror": false,
+   "visible": true,
+   "locked": false,
+   "group": "",
+   "motion": []
+  },
+  {
+   "id": "l000b",
+   "name": "Star 10",
+   "plane": "art0",
+   "kind": "shape",
+   "src": "shape/circle",
+   "text": "",
+   "font": "display",
+   "x": 0.0576,
+   "y": 0.6581,
+   "w": 0.0091,
+   "h": 0.013,
+   "rotation": 0,
+   "skewX": 0,
+   "flipX": false,
+   "flipY": false,
+   "opacity": 1,
+   "color": "#dfe4ff",
+   "outline": {
+    "width": 0,
+    "color": "#000000"
+   },
+   "mirror": false,
+   "visible": true,
+   "locked": false,
+   "group": "",
+   "motion": [
+    {
+     "preset": "shimmer",
+     "amount": 0.8,
+     "speed": 2,
+     "phase": 0.4090909090909091
+    }
+   ]
+  },
+  {
+   "id": "l000c",
+   "name": "Star 11",
+   "plane": "art0",
+   "kind": "shape",
+   "src": "shape/circle",
+   "text": "",
+   "font": "display",
+   "x": 0.3465,
+   "y": 0.3592,
+   "w": 0.0063,
+   "h": 0.009,
+   "rotation": 0,
+   "skewX": 0,
+   "flipX": false,
+   "flipY": false,
+   "opacity": 1,
+   "color": "#dfe4ff",
+   "outline": {
+    "width": 0,
+    "color": "#000000"
+   },
+   "mirror": false,
+   "visible": true,
+   "locked": false,
+   "group": "",
+   "motion": []
+  },
+  {
+   "id": "l000d",
+   "name": "Star 12",
+   "plane": "art0",
+   "kind": "shape",
+   "src": "shape/circle",
+   "text": "",
+   "font": "display",
+   "x": 0.785,
+   "y": 0.0946,
+   "w": 0.0042,
+   "h": 0.006,
+   "rotation": 0,
+   "skewX": 0,
+   "flipX": false,
+   "flipY": false,
+   "opacity": 0.8,
+   "color": "#dfe4ff",
+   "outline": {
+    "width": 0,
+    "color": "#000000"
+   },
+   "mirror": false,
+   "visible": true,
+   "locked": false,
+   "group": "",
+   "motion": []
+  },
+  {
+   "id": "l000e",
+   "name": "Star 13",
+   "plane": "art0",
+   "kind": "shape",
+   "src": "shape/circle",
+   "text": "",
+   "font": "display",
+   "x": 0.4751,
+   "y": 0.6543,
+   "w": 0.0042,
+   "h": 0.006,
+   "rotation": 0,
+   "skewX": 0,
+   "flipX": false,
+   "flipY": false,
+   "opacity": 1,
+   "color": "#dfe4ff",
+   "outline": {
+    "width": 0,
+    "color": "#000000"
+   },
+   "mirror": false,
+   "visible": true,
+   "locked": false,
+   "group": "",
+   "motion": [
+    {
+     "preset": "shimmer",
+     "amount": 0.8,
+     "speed": 3,
+     "phase": 0.5454545454545454
+    }
+   ]
+  },
+  {
+   "id": "l000f",
+   "name": "Star 14",
+   "plane": "art0",
+   "kind": "shape",
+   "src": "shape/circle",
+   "text": "",
+   "font": "display",
+   "x": 0.3172,
+   "y": 0.5733,
+   "w": 0.0091,
+   "h": 0.013,
+   "rotation": 0,
+   "skewX": 0,
+   "flipX": false,
+   "flipY": false,
+   "opacity": 0.8,
+   "color": "#dfe4ff",
+   "outline": {
+    "width": 0,
+    "color": "#000000"
+   },
+   "mirror": false,
+   "visible": true,
+   "locked": false,
+   "group": "",
+   "motion": []
+  },
+  {
+   "id": "l0010",
+   "name": "Star 15",
+   "plane": "art0",
+   "kind": "shape",
+   "src": "shape/circle",
+   "text": "",
+   "font": "display",
+   "x": 0.2932,
+   "y": 0.3926,
+   "w": 0.0091,
+   "h": 0.013,
+   "rotation": 0,
+   "skewX": 0,
+   "flipX": false,
+   "flipY": false,
+   "opacity": 0.8,
+   "color": "#dfe4ff",
+   "outline": {
+    "width": 0,
+    "color": "#000000"
+   },
+   "mirror": false,
+   "visible": true,
+   "locked": false,
+   "group": "",
+   "motion": []
+  },
+  {
+   "id": "l0011",
+   "name": "Star 16",
+   "plane": "art0",
+   "kind": "shape",
+   "src": "shape/circle",
+   "text": "",
+   "font": "display",
+   "x": 0.0417,
+   "y": 0.464,
+   "w": 0.0042,
+   "h": 0.006,
+   "rotation": 0,
+   "skewX": 0,
+   "flipX": false,
+   "flipY": false,
+   "opacity": 1,
+   "color": "#dfe4ff",
+   "outline": {
+    "width": 0,
+    "color": "#000000"
+   },
+   "mirror": false,
+   "visible": true,
+   "locked": false,
+   "group": "",
+   "motion": [
+    {
+     "preset": "shimmer",
+     "amount": 0.8,
+     "speed": 1,
+     "phase": 0.6818181818181818
+    }
+   ]
+  },
+  {
+   "id": "l0012",
+   "name": "Star 17",
+   "plane": "art0",
+   "kind": "shape",
+   "src": "shape/circle",
+   "text": "",
+   "font": "display",
+   "x": 0.4939,
+   "y": 0.2351,
+   "w": 0.0063,
+   "h": 0.009,
+   "rotation": 0,
+   "skewX": 0,
+   "flipX": false,
+   "flipY": false,
+   "opacity": 0.5,
+   "color": "#dfe4ff",
+   "outline": {
+    "width": 0,
+    "color": "#000000"
+   },
+   "mirror": false,
+   "visible": true,
+   "locked": false,
+   "group": "",
+   "motion": []
+  },
+  {
+   "id": "l0013",
+   "name": "Star 18",
+   "plane": "art0",
+   "kind": "shape",
+   "src": "shape/circle",
+   "text": "",
+   "font": "display",
+   "x": 0.7288,
+   "y": 0.404,
+   "w": 0.0063,
+   "h": 0.009,
+   "rotation": 0,
+   "skewX": 0,
+   "flipX": false,
+   "flipY": false,
+   "opacity": 0.5,
+   "color": "#dfe4ff",
+   "outline": {
+    "width": 0,
+    "color": "#000000"
+   },
+   "mirror": false,
+   "visible": true,
+   "locked": false,
+   "group": "",
+   "motion": []
+  },
+  {
+   "id": "l0014",
+   "name": "Star 19",
+   "plane": "art0",
+   "kind": "shape",
+   "src": "shape/circle",
+   "text": "",
+   "font": "display",
+   "x": 0.1797,
+   "y": 0.4075,
+   "w": 0.0063,
+   "h": 0.009,
+   "rotation": 0,
+   "skewX": 0,
+   "flipX": false,
+   "flipY": false,
+   "opacity": 0.5,
+   "color": "#dfe4ff",
+   "outline": {
+    "width": 0,
+    "color": "#000000"
+   },
+   "mirror": false,
+   "visible": true,
+   "locked": false,
+   "group": "",
+   "motion": [
+    {
+     "preset": "shimmer",
+     "amount": 0.8,
+     "speed": 2,
+     "phase": 0.8181818181818182
+    }
+   ]
+  },
+  {
+   "id": "l0015",
+   "name": "Star 20",
+   "plane": "art0",
+   "kind": "shape",
+   "src": "shape/circle",
+   "text": "",
+   "font": "display",
+   "x": 0.8494,
+   "y": 0.2917,
+   "w": 0.0063,
+   "h": 0.009,
+   "rotation": 0,
+   "skewX": 0,
+   "flipX": false,
+   "flipY": false,
+   "opacity": 0.8,
+   "color": "#dfe4ff",
+   "outline": {
+    "width": 0,
+    "color": "#000000"
+   },
+   "mirror": false,
+   "visible": true,
+   "locked": false,
+   "group": "",
+   "motion": []
+  },
+  {
+   "id": "l0016",
+   "name": "Star 21",
+   "plane": "art0",
+   "kind": "shape",
+   "src": "shape/circle",
+   "text": "",
+   "font": "display",
+   "x": 0.6754,
+   "y": 0.3876,
+   "w": 0.0042,
+   "h": 0.006,
+   "rotation": 0,
+   "skewX": 0,
+   "flipX": false,
+   "flipY": false,
+   "opacity": 0.5,
+   "color": "#dfe4ff",
+   "outline": {
+    "width": 0,
+    "color": "#000000"
+   },
+   "mirror": false,
+   "visible": true,
+   "locked": false,
+   "group": "",
+   "motion": []
+  },
+  {
+   "id": "l0017",
+   "name": "Star 22",
+   "plane": "art0",
+   "kind": "shape",
+   "src": "shape/circle",
+   "text": "",
+   "font": "display",
+   "x": 0.0997,
+   "y": 0.1722,
+   "w": 0.0091,
+   "h": 0.013,
+   "rotation": 0,
+   "skewX": 0,
+   "flipX": false,
+   "flipY": false,
+   "opacity": 0.5,
+   "color": "#dfe4ff",
+   "outline": {
+    "width": 0,
+    "color": "#000000"
+   },
+   "mirror": false,
+   "visible": true,
+   "locked": false,
+   "group": "",
+   "motion": [
+    {
+     "preset": "shimmer",
+     "amount": 0.8,
+     "speed": 1,
+     "phase": 0.9545454545454546
+    }
+   ]
+  },
+  {
+   "id": "l0018",
+   "name": "Planet",
+   "plane": "art1",
+   "kind": "shape",
+   "src": "shape/circle",
+   "text": "",
+   "font": "display",
+   "x": 0.5,
+   "y": 0.52,
+   "w": 0.39,
+   "h": 0.56,
+   "rotation": 0,
+   "skewX": 0,
+   "flipX": false,
+   "flipY": false,
+   "opacity": 1,
+   "color": "#8a9bff",
+   "outline": {
+    "width": 0,
+    "color": "#000000"
+   },
+   "mirror": false,
+   "visible": true,
+   "locked": false,
+   "group": "",
+   "motion": [],
+   "fill": {
+    "kind": "linear",
+    "color": "#2a1f7a",
+    "angle": 60
+   },
+   "shadow": {
+    "color": "#6f7dff",
+    "x": 0,
+    "y": 0,
+    "blur": 1,
+    "strength": 0.8
+   }
+  },
+  {
+   "id": "l0019",
+   "name": "Crater",
+   "plane": "art1",
+   "kind": "shape",
+   "src": "shape/circle",
+   "text": "",
+   "font": "display",
+   "x": 0.43,
+   "y": 0.42,
+   "w": 0.0696,
+   "h": 0.1,
+   "rotation": 0,
+   "skewX": 0,
+   "flipX": false,
+   "flipY": false,
+   "opacity": 0.12,
+   "color": "#ffffff",
+   "outline": {
+    "width": 0,
+    "color": "#000000"
+   },
+   "mirror": false,
+   "visible": true,
+   "locked": false,
+   "group": "",
+   "motion": []
+  },
+  {
+   "id": "l001a",
+   "name": "Ring",
+   "plane": "art2",
+   "kind": "shape",
+   "src": "shape/ring",
+   "text": "",
+   "font": "display",
+   "x": 0.5,
+   "y": 0.52,
+   "w": 0.86,
+   "h": 0.3,
+   "rotation": -16,
+   "skewX": 0,
+   "flipX": false,
+   "flipY": false,
+   "opacity": 0.9,
+   "color": "#ffd9a0",
+   "outline": {
+    "width": 0,
+    "color": "#000000"
+   },
+   "mirror": false,
+   "visible": true,
+   "locked": false,
+   "group": "",
+   "motion": [
+    {
+     "preset": "sway",
+     "amount": 0.25,
+     "speed": 1,
+     "phase": 0
+    }
+   ],
+   "fill": {
+    "kind": "linear",
+    "color": "#ff8fd0",
+    "angle": 0
+   }
+  },
+  {
+   "id": "l001b",
+   "name": "Satellite",
+   "plane": "art3",
+   "kind": "icon",
+   "src": "tabler/satellite-filled",
+   "text": "",
+   "font": "display",
+   "x": 0.5,
+   "y": 0.5,
+   "w": 0.0696,
+   "h": 0.1,
+   "rotation": 0,
+   "skewX": 0,
+   "flipX": false,
+   "flipY": false,
+   "opacity": 1,
+   "color": "#ffffff",
+   "outline": {
+    "width": 0,
+    "color": "#000000"
+   },
+   "mirror": false,
+   "visible": true,
+   "locked": false,
+   "group": "",
+   "motion": [
+    {
+     "preset": "orbit",
+     "amount": 2,
+     "speed": 1,
+     "phase": 0
+    }
+   ]
+  },
+  {
+   "id": "l001c",
+   "name": "Moon",
+   "plane": "art2",
+   "kind": "shape",
+   "src": "shape/circle",
+   "text": "",
+   "font": "display",
+   "x": 0.84,
+   "y": 0.2,
+   "w": 0.0766,
+   "h": 0.11,
+   "rotation": 0,
+   "skewX": 0,
+   "flipX": false,
+   "flipY": false,
+   "opacity": 1,
+   "color": "#fff1cf",
+   "outline": {
+    "width": 0,
+    "color": "#000000"
+   },
+   "mirror": false,
+   "visible": true,
+   "locked": false,
+   "group": "",
+   "motion": [
+    {
+     "preset": "bob",
+     "amount": 0.6,
+     "speed": 1,
+     "phase": 0
+    }
+   ],
+   "shadow": {
+    "color": "#fff1cf",
+    "x": 0,
+    "y": 0,
+    "blur": 1,
+    "strength": 0.6
+   }
+  },
+  {
+   "id": "l001d",
+   "name": "Seal",
+   "plane": "emblem",
+   "kind": "icon",
+   "src": "tabler/planet",
+   "text": "",
+   "font": "display",
+   "x": 0.5,
+   "y": 0.5,
+   "w": 0.8,
+   "h": 0.8,
+   "rotation": 0,
+   "skewX": 0,
+   "flipX": false,
+   "flipY": false,
+   "opacity": 1,
+   "color": "#8a9bff",
+   "outline": {
+    "width": 0,
+    "color": "#000000"
+   },
+   "mirror": false,
+   "visible": true,
+   "locked": false,
+   "group": "",
+   "motion": []
+  }
+ ]
+}

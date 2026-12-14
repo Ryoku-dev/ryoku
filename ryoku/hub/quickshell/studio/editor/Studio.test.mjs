@@ -180,3 +180,23 @@ test("budget goes over the limit with every plane moving for six seconds", () =>
     // background and frame weigh the same; the first in name order is named
     assert.equal(b.heaviest, "background");
 });
+
+test("layers restack within their plane, together and in their own order", () => {
+    const list = ["a", "b", "c", "d"].map(id => ({ id }));
+    const order = (ids, how) => S.reorder(list, ids, how).map(l => l.id).join("");
+    assert.equal(order(["a", "c"], "front"), "bdac");
+    assert.equal(order(["b", "d"], "back"), "bdac");
+    assert.equal(order(["a", "b"], "forward"), "cabd");
+    assert.equal(order(["c", "d"], "forward"), "abcd");
+    assert.equal(order(["c", "d"], "backward"), "acdb");
+    assert.equal(order(["a"], "backward"), "abcd");
+});
+
+test("each set of QML files gets its own spelling of the same path", () => {
+    const at = qml => S.qmlUrl({ dir: "/home/a/p", data: { qml } }, "Rain.qml");
+    const one = at({ "Rain.qml": "0123abcd" }), two = at({ "Rain.qml": "0123abcd", "Fog.qml": "0123abce" });
+    assert.notEqual(one, two);
+    for (const url of [one, two])
+        assert.equal(new URL(url).pathname.replace(/\/+/g, "/"), "/home/a/p/qml/Rain.qml");
+    assert.equal(at({}).length > 0 && S.qmlUrl({ dir: "/p", data: {} }, "../x.qml"), "");
+});

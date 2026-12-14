@@ -3,192 +3,103 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import Lithic
 import Ryoku.Ui.Singletons
-import "../../Singletons"
-import "../../components"
 import "../editor/Studio.js" as Studio
 import "../editor/Motion.js" as Motion
 
-// up to three motions on the chosen layers. Several layers show the first one's motions;
-// a change gives them all the same motions, in one step
+// up to three motions on the chosen layers, each switched on with a press and tuned under it.
+// Several layers show the first one's motions; a change gives them all the same
 Column {
     id: root
+    property var edit: null
+    readonly property var motion: root.edit.first ? root.edit.first.motion || [] : []
+    readonly property bool differs: root.edit.common(l => l.motion || []) === undefined
+    readonly property bool full: root.motion.length >= Studio.LIMITS.motions
 
-    property var project: null
-    property var ids: []
-    property Item overlayParent: null
-
-    readonly property var layers: root.project && root.project.data
-        ? root.ids.map(id => root.project.layer(id)).filter(l => !!l) : []
-    readonly property var motion: root.layers.length > 0 ? (root.layers[0].motion || []) : []
-    readonly property bool differs: root.layers.some(l => JSON.stringify(l.motion || []) !== JSON.stringify(root.motion))
-
-    function write(next, key) {
-        if (root.layers.length === 1)
-            root.project.update(root.layers[0].id, { motion: next }, key);
-        else
-            root.project.updateMany(root.layers.map(l => l.id), { motion: next }, key);
-    }
     function change(index, patch, key) {
-        var next = root.motion.map((m, i) => i === index ? Object.assign({}, m, patch) : m);
-        root.write(next, key);
+        root.edit.set({ motion: root.motion.map((m, i) => i === index ? Object.assign({}, m, patch) : m) }, key);
     }
-    function addMotion() {
-        var used = root.motion.map(m => m.preset);
-        var free = Motion.presets.filter(p => used.indexOf(p.id) < 0);
-        var preset = (free.length > 0 ? free[0] : Motion.presets[0]).id;
-        root.write(root.motion.concat([{ preset: preset, amount: 1, speed: 1, phase: 0 }]), "");
+    function flip(preset) {
+        var rest = root.motion.filter(m => m.preset !== preset);
+        root.edit.set({ motion: rest.length < root.motion.length ? rest : root.motion.concat([{ preset: preset, amount: 1, speed: 1, phase: 0 }]) });
     }
-    function remove(index) {
-        root.write(root.motion.filter((m, i) => i !== index), "");
+    function label(preset) {
+        var known = Motion.presets.find(p => p.id === preset);
+        return known ? I18n.tr(known.label) : preset;
     }
 
     spacing: LithicTokens.space.s3
 
     Label {
         width: parent.width
-        visible: root.motion.length === 0
-        text: I18n.tr("Still. Add a motion to make this layer move; every motion loops with the card.")
-        typeRole: "detail"
-        inkRole: "fg2"
+        text: root.differs ? I18n.tr("These layers move differently. A change here gives them all these motions.")
+            : root.full ? I18n.tr("Three at most. Turn one off to try another.")
+            : I18n.tr("Pick one or mix up to three. Press Space to watch it.")
+        typeRole: "caption"
+        inkRole: "fg3"
         wrapMode: Text.Wrap
         elide: Text.ElideNone
     }
-    Label {
+    Flow {
         width: parent.width
-        visible: root.differs
-        text: I18n.tr("These layers move differently. A change here gives them all these motions.")
-        typeRole: "detail"
-        inkRole: "fg2"
-        wrapMode: Text.Wrap
-        elide: Text.ElideNone
+        spacing: LithicTokens.space.s1
+        Repeater {
+            model: Motion.presets
+            delegate: Plaque {
+                required property var modelData
+                readonly property bool on: root.motion.some(m => m.preset === modelData.id)
+                small: true
+                kind: on ? "on" : "quiet"
+                text: I18n.tr(modelData.label)
+                enabled: on || !root.full
+                Accessible.checked: on
+                onClicked: root.flip(modelData.id)
+            }
+        }
     }
-
     Repeater {
-        model: root.motion
+        model: root.motion.length
         delegate: Column {
             id: entry
-            required property var modelData
             required property int index
-            readonly property string keyBase: "motion-" + entry.index + "-"
+            readonly property var now: root.motion[entry.index] || ({ preset: "", amount: 1, speed: 1, phase: 0 })
             width: root.width
             spacing: LithicTokens.space.s2
 
-            Rectangle {
-                visible: entry.index > 0
+            Label {
                 width: parent.width
-                height: Lithic.style.size.hairline
-                color: Lithic.vein
+                text: root.label(entry.now.preset)
+                typeRole: "row"
             }
-            Item {
-                width: parent.width
-                height: preset.height
-                Picker {
-                    id: preset
-                    width: parent.width - drop.width - LithicTokens.space.s2
-                    label: I18n.tr("Motion %1").replace("%1", entry.index + 1)
-                    options: Motion.presets.map(p => I18n.tr(p.label))
-                    Binding on currentIndex {
-                        value: Motion.presets.findIndex(p => p.id === entry.modelData.preset)
-                    }
-                    overlayParent: root.overlayParent
-                    onActivated: index => root.change(entry.index, { preset: Motion.presets[index].id }, "")
-                }
-                IconButton {
-                    id: drop
-                    anchors.right: parent.right
-                    anchors.bottom: parent.bottom
-                    anchors.bottomMargin: (Lithic.style.size.pickerHeight - height) / 2
-                    glyph: "close"
-                    accessibleName: I18n.tr("Remove motion %1").replace("%1", entry.index + 1)
-                    onClicked: root.remove(entry.index)
-                }
-            }
-            Labelled {
+            SliderRow {
                 width: parent.width
                 title: I18n.tr("Amount")
-                value: Math.round(entry.modelData.amount * 100) + "%"
-                Slider {
-                    width: parent.width
-                    from: 0
-                    to: Studio.LIMITS.amountMax
-                    stepSize: 0.05
-                    Binding on value {
-                        value: entry.modelData.amount
-                    }
-                    accessibleName: I18n.tr("Amount")
-                    onMoved: root.change(entry.index, { amount: Math.round(value * 100) / 100 }, entry.keyBase + "amount")
-                }
+                from: 0
+                to: Studio.LIMITS.amountMax
+                stepSize: 0.05
+                value: entry.now.amount
+                shown: Math.round(value * 100) + "%"
+                onMoved: (v, key) => root.change(entry.index, { amount: v }, key + entry.index)
             }
-            Labelled {
+            SliderRow {
                 width: parent.width
                 title: I18n.tr("Speed")
-                value: I18n.tr("%1 per loop").replace("%1", entry.modelData.speed)
-                Segmented {
-                    width: parent.width
-                    model: ["1", "2", "3", "4"]
-                    Binding on currentIndex {
-                        value: Math.max(0, Math.min(3, entry.modelData.speed - 1))
-                    }
-                    accessibleName: I18n.tr("Cycles per loop")
-                    onActivated: index => root.change(entry.index, { speed: index + 1 }, "")
-                }
+                from: Studio.LIMITS.speedMin
+                to: Studio.LIMITS.speedMax
+                stepSize: 1
+                value: entry.now.speed
+                shown: I18n.tr("%1 per loop").replace("%1", entry.now.speed)
+                onMoved: (v, key) => root.change(entry.index, { speed: v }, key + entry.index)
             }
-            Labelled {
+            SliderRow {
                 width: parent.width
                 title: I18n.tr("Start later")
-                value: Math.round(entry.modelData.phase * 100) + "%"
-                Slider {
-                    width: parent.width
-                    from: 0
-                    to: 1
-                    stepSize: 0.01
-                    Binding on value {
-                        value: entry.modelData.phase
-                    }
-                    accessibleName: I18n.tr("Start later in the cycle")
-                    onMoved: root.change(entry.index, { phase: Math.round(value * 100) / 100 }, entry.keyBase + "phase")
-                }
+                from: 0
+                to: 1
+                stepSize: 0.01
+                value: entry.now.phase
+                shown: Math.round(value * 100) + "%"
+                onMoved: (v, key) => root.change(entry.index, { phase: v }, key + entry.index)
             }
-        }
-    }
-
-    Plaque {
-        small: true
-        kind: "quiet"
-        glyph: "add"
-        text: I18n.tr("Add motion")
-        enabled: root.layers.length > 0 && root.motion.length < Studio.LIMITS.motions
-        onClicked: root.addMotion()
-    }
-
-    // a control under its name, its value at the line's end
-    component Labelled: Column {
-        id: labelled
-        property string title: ""
-        property string value: ""
-        default property alias control: holder.data
-        spacing: LithicTokens.space.s1
-        Item {
-            width: parent.width
-            height: name.implicitHeight
-            Label {
-                id: name
-                text: labelled.title
-                typeRole: "caption"
-                inkRole: "fg2"
-            }
-            Label {
-                anchors.right: parent.right
-                text: labelled.value
-                typeRole: "caption"
-                inkRole: "fg3"
-                numeric: true
-            }
-        }
-        Item {
-            id: holder
-            width: parent.width
-            height: childrenRect.height
         }
     }
 }

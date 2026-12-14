@@ -69,7 +69,7 @@ func designWear(path string) error {
 	if _, e = designWearable(p); e != nil {
 		return e
 	}
-	// the same pack Save for Mika would make, so what is worn can also be submitted
+	// the same pack a submission would make, so what is worn can also be submitted
 	if _, e = designZip(p); e != nil {
 		return e
 	}

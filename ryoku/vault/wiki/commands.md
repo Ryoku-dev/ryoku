@@ -111,7 +111,7 @@ Source: `ryoku/shell/ipc/main.go` and `ryoku/shell/ipc/daemon.go`. Most verbs ar
 | `ryoku-shell launcher`, `clipboard`, `settings`, `cheatsheet`, `tools`, `overview`, `power`, `wallpaper-picker`, `visualizer`, `visualizer-overlay` | Open or toggle the named surface; each word after the first is a separate `ryoku-shell` command. |
 | `ryoku-shell quicksettings`, `ryoku-shell screenshot`, `ryoku-shell ask [web\|downloads]` | Open the corresponding desktop surface. |
 | `ryoku-shell subshell-settings [monitor]` | Open the active subshell's settings. |
-| `ryoku-shell studio open [design\|resources\|picture\|adjust\|words\|layout\|badge\|submit\|share]` | Open Card Studio, optionally at a section. |
+| `ryoku-shell studio open [design\|resources\|picture\|adjust\|words\|layout\|badge\|submit\|share] [design id]` | Open Card Studio, optionally at a section and on a design. |
 | `ryoku-shell plugin <id>` | Open a plugin surface. |
 | `ryoku-shell lock`, `ryoku-shell suspend` | **Session action:** lock or suspend. |
 | `ryoku-shell audio <up\|down\|mute\|set-step 1-20>`, `ryoku-shell brightness <up\|down>` | **Mutates:** change audio or brightness. |
@@ -207,11 +207,13 @@ inspection. Consult each handler for exact nested syntax and availability.
 | `ryoku-hub rice list`, `ryoku-hub rice preflight`, `ryoku-hub rice files` | Rice discovery and inspection; check handler arguments. `capture`, `apply`, `restore`, `save`, `fork`, `delete`, `import`, `publish`, `setwall` and `export` change local state, write files or publish. |
 | `ryoku-hub fastfetch get`, `ryoku-hub fastfetch preview <json>` | Inspect or preview fastfetch configuration. `save`, `effective`, `palette` and `import-logo` can write files or change configuration. |
 | `ryoku-hub starship list`, `ryoku-hub starship get` | Inspect prompt layouts. `starship set <layout>` and `palette <fixed\|wallpaper>` change configuration. |
-| `ryoku-hub profile` | Profile/card operations: `export`, `import`, `card`, `picture`, `cutout`, `wallpaper`, `code`. Treat as potentially writing files, changing profile data or copying to clipboard; see usage for arguments. |
+| `ryoku-hub profile` | Profile/card operations: `get [path]` inspects, `set <path>=<value>...` and `unset <path>` change one setting; also `export`, `import`, `card`, `picture`, `cutout`, `wallpaper`, `code`. Treat as potentially writing files, changing profile data or copying to clipboard; see usage for arguments. |
 | `ryoku-hub badge` | Badge `status`, `activate`, `sync`, `issue`, `revoke`, `inspect`, `holder`, `list`; issuance, activation, revocation and sync can change state or access the network. |
 | `ryoku-hub design` | Design `check`, `pack`, `upload-pending`, `fetch`, `approve`; packing writes files and upload/fetch/approval may contact a service. |
 | `ryoku-hub cards list` | List cards. `cards add <path>\|--clipboard`, `refresh` and `remove <id>` change local cards or access the network. |
-| `ryoku-hub studio list` | List studio designs. `create`, `load`, `save`, `duplicate`, `delete`, `frames`, `bake`, `rename`, `import` and `paste` operate on designs; consult the handler before using them. |
+| `ryoku-hub studio guide [topic]`, `ryoku-hub studio schema` | How to design a system card, every setting with its range, and what a submission must pass. Start here. |
+| `ryoku-hub studio list`, `templates`, `library`, `get <id> [path]`, `check <id>`, `worn` | Inspect designs. `create`, `set`, `unset`, `add`, `update`, `remove`, `order`, `import`, `paste`, `duplicate`, `rename` and `delete` change them, and an open Card Studio shows it. |
+| `ryoku-hub studio render <id> <file.png\|file.gif>`, `wear <id>`, `unwear`, `pack <id>`, `open <id>` | Draw a design to a file, put it on this machine's card, pack it, or open it. `submit <id>` packs it and opens Submit, where a person confirms and sends it. |
 | `ryoku-hub matugen` | Palette operations; inspect `ryoku/hub/backend/main.go` and its handler before use. |
 | `ryoku-hub reload-cover import <path>`, `ryoku-hub reload-cover prune [<managed-path>]` | **Mutates:** import or prune managed reload-cover files. |
 | `ryoku-hub import scan <path\|url>` | Scan an import source; a URL can access the network. `import apply <decisions.json\|->` and `import undo [<ts>]` **mutate** configuration. |

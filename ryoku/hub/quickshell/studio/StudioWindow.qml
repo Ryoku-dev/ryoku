@@ -9,19 +9,29 @@ import "../components"
 import "../components/about"
 import "editor" as Editor
 import "panels"
-import "editor/Studio.js" as Studio
-import "panels/PlaneNames.js" as PlaneNames
 
-// the studio: a rail of sections beside the one on show. Design is the emblem editor (library,
-// the card being drawn, its layers and their properties), Resources brings designs in from
-// other sites; the others are the card editor's tabs
+// the studio: a rail of four places beside the one on show. Design is the canvas with what can go
+// on it at the left and what is chosen at the right; the others are the card editor's tabs,
+// grouped. Every section keeps its own name for `ryoku-shell studio open`
 FocusScope {
     id: root
 
-    readonly property var sections: ["design", "resources", "picture", "adjust", "words", "layout", "badge", "submit", "share"]
-    // the sections that work on the design itself; every other one is a card editor tab
-    readonly property var designSections: ["design", "resources"]
-    property string section: root.known(Quickshell.env("RYOKU_STUDIO_START")) ? Quickshell.env("RYOKU_STUDIO_START") : "design"
+    readonly property var places: [
+        { label: I18n.tr("Design"), glyph: "brush", sections: ["design", "resources"] },
+        { label: I18n.tr("Your card"), glyph: "badge", sections: ["picture", "adjust", "words", "layout"] },
+        { label: I18n.tr("Badge"), glyph: "military_tech", sections: ["badge"] },
+        { label: I18n.tr("Share"), glyph: "share", sections: ["share", "submit"] }
+    ]
+    readonly property var sectionNames: ({
+        picture: I18n.tr("Picture"), adjust: I18n.tr("Adjust"), words: I18n.tr("Words"), layout: I18n.tr("Layout"),
+        share: I18n.tr("Share"), submit: I18n.tr("Submit")
+    })
+    readonly property var sections: [].concat(...root.places.map(p => p.sections))
+    readonly property var place: root.placeOf(root.section)
+    // the section each place was left on
+    property var visited: ({})
+    readonly property string asked: Quickshell.env("RYOKU_STUDIO_START") || ""
+    property string section: root.known(root.asked.split("/")[0]) ? root.asked.split("/")[0] : "design"
     // the card editor is built the first time one of its sections shows
     property bool editorWanted: false
     property bool projectsStarted: false
@@ -32,12 +42,29 @@ FocusScope {
     // Preview: the card alone, playing, with nothing selected
     property bool previewing: false
     property bool quitting: false
+    // the left side: 0 what can be added, 1 the layers
+    property int leftTab: 0
 
+    // a section, or "section/project id"; an unknown one changes nothing
+    function go(where) {
+        var parts = String(where || "").split("/");
+        if (root.known(parts[0]))
+            root.section = parts[0];
+        if (/^[0-9a-f]{12}$/.test(parts[1] || "")) {
+            if (root.projectsStarted)
+                projects.openProject(parts[1]);
+            else
+                projects.wanted = parts[1];
+        }
+    }
+    function placeOf(name) {
+        return root.places.find(p => p.sections.indexOf(name) >= 0);
+    }
     function known(name) {
         return root.sections.indexOf(name) >= 0;
     }
     function cardSection(name) {
-        return root.known(name) && root.designSections.indexOf(name) < 0;
+        return root.known(name) && name !== "design" && name !== "resources";
     }
     function undo() {
         if (publish.baking || projects.switching || root.previewing)
@@ -90,17 +117,24 @@ FocusScope {
     }
     function enterSection() {
         root.previewing = false;
+        if (root.section !== "resources")
+            root.visited[root.placeOf(root.section).label] = root.section;
         if (root.cardSection(root.section))
             root.editorWanted = true;
-        else if (!root.projectsStarted) {
-            root.projectsStarted = true;
-            projects.start();
-        }
+        else
+            root.startProjects();
+    }
+    function startProjects() {
+        if (root.projectsStarted)
+            return;
+        root.projectsStarted = true;
+        projects.start();
     }
     onSectionChanged: if (root.completed) root.enterSection()
     property bool completed: false
     Component.onCompleted: {
         root.completed = true;
+        root.go(root.asked);
         root.enterSection();
     }
 
@@ -109,6 +143,11 @@ FocusScope {
     }
     Editor.Library {
         id: studioLibrary
+    }
+    Editor.Clipboard {
+        id: clipboard
+        project: studioProject
+        plane: stage.focusPlane
     }
 
     Shortcut {
@@ -119,6 +158,27 @@ FocusScope {
         sequences: [StandardKey.Redo]
         enabled: !root.cardSection(root.section) && !root.previewing && !publish.baking && !projects.switching
         onActivated: studioProject.redo()
+    }
+    readonly property bool editing: root.section === "design" && !root.previewing && !publish.baking && !projects.switching && !projects.visible
+    Shortcut {
+        sequences: [StandardKey.Copy]
+        enabled: root.editing
+        onActivated: clipboard.copy()
+    }
+    Shortcut {
+        sequences: [StandardKey.Cut]
+        enabled: root.editing
+        onActivated: clipboard.cut()
+    }
+    Shortcut {
+        sequences: [StandardKey.Paste]
+        enabled: root.editing
+        onActivated: clipboard.paste()
+    }
+    Shortcut {
+        sequence: "I"
+        enabled: root.editing && stage.activeFocus
+        onActivated: pictures.open()
     }
     Shortcut {
         sequence: "Escape"
@@ -134,17 +194,7 @@ FocusScope {
         showNew: false
         footIndex: rail.destinations.length
         overlayParent: studioHost
-        destinations: [
-            { label: I18n.tr("Design"), glyph: "brush" },
-            { label: I18n.tr("Resources"), glyph: "travel_explore" },
-            { label: I18n.tr("Picture"), glyph: "image" },
-            { label: I18n.tr("Adjust"), glyph: "tune" },
-            { label: I18n.tr("Words"), glyph: "title" },
-            { label: I18n.tr("Layout"), glyph: "dashboard" },
-            { label: I18n.tr("Badge"), glyph: "military_tech" },
-            { label: I18n.tr("Submit"), glyph: "publish" },
-            { label: I18n.tr("Share"), glyph: "share" }
-        ]
+        destinations: root.places.map(p => ({ label: p.label, glyph: p.glyph }))
         brandMark: Component {
             RyokuMark {
                 ink: Lithic.onSel
@@ -152,9 +202,9 @@ FocusScope {
             }
         }
         Binding on currentIndex {
-            value: root.sections.indexOf(root.section)
+            value: root.places.indexOf(root.place)
         }
-        onDestinationTriggered: index => root.section = root.sections[index]
+        onDestinationTriggered: index => root.section = root.visited[root.places[index].label] || root.places[index].sections[0]
         onHomeTriggered: root.section = "design"
     }
 
@@ -202,7 +252,7 @@ FocusScope {
                         id: projectList
                         kind: "quiet"
                         glyph: "folder_open"
-                        text: I18n.tr("Projects")
+                        text: I18n.tr("Designs")
                         onClicked: {
                             root.previewing = false;
                             projects.open();
@@ -233,59 +283,65 @@ FocusScope {
                     spacing: LithicTokens.space.s2
 
                     Plaque {
-                        kind: root.previewing ? "gold" : "quiet"
+                        kind: root.previewing ? "on" : "quiet"
                         glyph: "visibility"
                         text: I18n.tr("Preview")
                         onClicked: root.togglePreview()
                     }
                     Plaque {
                         kind: "line"
-                        glyph: "publish"
-                        text: I18n.tr("Publish")
-                        enabled: studioProject.projectId !== "" && !publish.wearing
-                        onClicked: publish.start(false)
+                        glyph: "share"
+                        text: I18n.tr("Share")
+                        enabled: studioProject.projectId !== ""
+                        onClicked: shareOut.open()
                     }
-                    Plaque {
-                        kind: "gold"
-                        glyph: "style"
-                        text: I18n.tr("Use on my card")
-                        enabled: studioProject.projectId !== "" && !publish.wearing
-                        onClicked: publish.start(true)
+                    WearPlaque {
+                        id: wear
+                        project: studioProject
+                        host: studioHost
                     }
                 }
             }
 
-            Label {
-                id: projectError
-                anchors.top: topBar.bottom
-                anchors.topMargin: visible ? LithicTokens.space.s2 : 0
-                width: parent.width
-                visible: studioProject.error !== ""
-                height: visible ? implicitHeight : 0
-                text: studioProject.error
-                typeRole: "detail"
-                ink: Lithic.jasper
-                textFormat: Text.PlainText
-                wrapMode: Text.Wrap
-                elide: Text.ElideNone
-            }
-
             Item {
                 id: columns
-                anchors.top: projectError.bottom
-                anchors.topMargin: LithicTokens.space.s4
+                anchors.top: topBar.bottom
+                anchors.topMargin: LithicTokens.space.s3
                 anchors.bottom: parent.bottom
                 width: parent.width
-                readonly property real side: root.previewing ? 0 : Math.min(340, width * 0.24)
-                readonly property real gap: root.previewing ? 0 : LithicTokens.space.s4
+                readonly property real side: root.previewing ? 0 : Math.max(264, Math.min(330, width * 0.23))
+                readonly property real gap: root.previewing ? 0 : LithicTokens.space.s3
 
                 Pane {
                     visible: !root.previewing
                     width: columns.side
                     height: parent.height
                     inset: LithicTokens.space.s3
+                    Segmented {
+                        id: leftTabs
+                        width: parent.width
+                        model: [I18n.tr("Add"), I18n.tr("Layers")]
+                        accessibleName: I18n.tr("Left side")
+                        Binding on currentIndex {
+                            value: root.leftTab
+                        }
+                        onActivated: index => root.leftTab = index
+                    }
                     LibraryPanel {
+                        visible: root.leftTab === 0
                         anchors.fill: parent
+                        anchors.topMargin: leftTabs.height + LithicTokens.space.s3
+                        project: studioProject
+                        library: studioLibrary
+                        canvas: stage
+                        overlayParent: studioHost
+                        onPictureRequested: pictures.open()
+                        onResourcesRequested: root.section = "resources"
+                    }
+                    LayersPanel {
+                        visible: root.leftTab === 1
+                        anchors.fill: parent
+                        anchors.topMargin: leftTabs.height + LithicTokens.space.s3
                         project: studioProject
                         library: studioLibrary
                         canvas: stage
@@ -298,116 +354,40 @@ FocusScope {
                     x: columns.side + columns.gap
                     width: parent.width - 2 * (columns.side + columns.gap)
                     height: parent.height
-                    inset: LithicTokens.space.s3
 
                     Editor.Canvas {
                         id: stage
+                        anchors.fill: parent
                         enabled: !root.previewing
-                        anchors.top: parent.top
-                        anchors.bottom: transport.top
-                        anchors.bottomMargin: LithicTokens.space.s3
-                        width: parent.width
                         project: studioProject
                         library: studioLibrary
+                        footRoom: root.previewing ? 0 : tools.height + LithicTokens.space.s3
+                        onMenuRequested: at => {
+                            var p = stage.mapToItem(studioHost, at.x, at.y);
+                            canvasMenu.popup(p.x, p.y);
+                        }
+                        onFilesDropped: (files, at) => root.takeFiles(files, stage.spotFor(at))
                     }
-
-                    // the transport, in two rows so it fits the canvas column at any window width:
-                    // play, the loop's length and zoom above; the size budget and the plane in focus below
-                    Column {
-                        id: transport
+                    ToolBar {
+                        id: tools
+                        visible: !root.previewing
+                        anchors.horizontalCenter: parent.horizontalCenter
                         anchors.bottom: parent.bottom
-                        width: parent.width
-                        spacing: LithicTokens.space.s2
-
-                        Row {
-                            id: playRow
-                            anchors.horizontalCenter: parent.horizontalCenter
-                            spacing: LithicTokens.space.s3
-                            // the sliders share what the fixed parts leave, up to their full length
-                            readonly property real fixedWidth: playButton.width + loopGlyph.width + loopLabel.width + zoomGlyph.width + 5 * playRow.spacing
-                            readonly property real sliderRoom: Math.max(0, transport.width - playRow.fixedWidth) / 2
-
-                            IconPlaque {
-                                id: playButton
-                                anchors.verticalCenter: parent.verticalCenter
-                                kind: "quiet"
-                                glyph: stage.playing ? "pause" : "play_arrow"
-                                accessibleName: stage.playing ? I18n.tr("Pause") : I18n.tr("Play")
-                                onClicked: stage.playing = !stage.playing
-                            }
-                            Glyph {
-                                id: loopGlyph
-                                anchors.verticalCenter: parent.verticalCenter
-                                name: "repeat"
-                                size: Lithic.style.size.plaqueIcon
-                                ink: Lithic.fg2
-                            }
-                            Slider {
-                                id: loopSlider
-                                anchors.verticalCenter: parent.verticalCenter
-                                width: Math.min(160, playRow.sliderRoom)
-                                from: 1
-                                to: 6
-                                stepSize: 0.1
-                                enabled: studioProject.projectId !== ""
-                                accessibleName: I18n.tr("Loop length")
-                                // undo moves the loop too, so the slider reads the project back
-                                Binding on value {
-                                    value: studioProject.data ? studioProject.data.loop : 1
-                                }
-                                onMoved: studioProject.setLoop(Math.round(value * 10) / 10, "loop")
-                            }
-                            Label {
-                                id: loopLabel
-                                anchors.verticalCenter: parent.verticalCenter
-                                text: I18n.tr("%1 s").replace("%1", loopSlider.value.toFixed(1))
-                                typeRole: "monoSm"
-                                inkRole: "fg2"
-                            }
-                            Glyph {
-                                id: zoomGlyph
-                                anchors.verticalCenter: parent.verticalCenter
-                                name: "zoom_in"
-                                size: Lithic.style.size.plaqueIcon
-                                ink: Lithic.fg2
-                            }
-                            // Ctrl+wheel on the canvas zooms too, so the slider reads the canvas back
-                            Slider {
-                                anchors.verticalCenter: parent.verticalCenter
-                                width: Math.min(140, playRow.sliderRoom)
-                                from: 0.5
-                                to: 4
-                                accessibleName: I18n.tr("Zoom")
-                                Binding on value {
-                                    value: stage.zoom
-                                }
-                                onMoved: stage.zoom = value
-                            }
-                        }
-
-                        Row {
-                            width: parent.width
-                            spacing: LithicTokens.space.s4
-
-                            // takes the width the picker leaves, so the row holds still as the figures change
-                            Editor.BudgetMeter {
-                                anchors.verticalCenter: parent.verticalCenter
-                                width: Math.max(0, parent.width - planePick.width - parent.spacing)
-                                project: studioProject
-                            }
-                            Picker {
-                                id: planePick
-                                anchors.verticalCenter: parent.verticalCenter
-                                overlayParent: studioHost
-                                readonly property var planes: [""].concat(Studio.planes)
-                                options: planePick.planes.map(p => p === "" ? I18n.tr("Whole card") : PlaneNames.label(p, I18n.tr))
-                                Binding on currentIndex {
-                                    value: Math.max(0, planePick.planes.indexOf(stage.focusPlane))
-                                }
-                                Accessible.name: I18n.tr("Plane in focus")
-                                onActivated: index => stage.focusPlane = planePick.planes[index]
-                            }
-                        }
+                        anchors.bottomMargin: LithicTokens.space.s3
+                        room: parent.width - 2 * LithicTokens.space.s2
+                        canvas: stage
+                        project: studioProject
+                        overlayParent: studioHost
+                        onPictureRequested: pictures.open()
+                    }
+                    CanvasNotice {
+                        visible: !root.previewing && text !== ""
+                        anchors.top: parent.top
+                        anchors.topMargin: LithicTokens.space.s2
+                        anchors.horizontalCenter: parent.horizontalCenter
+                        width: Math.min(parent.width - 2 * LithicTokens.space.s3, 520)
+                        project: studioProject
+                        canvas: stage
                     }
                 }
 
@@ -418,20 +398,9 @@ FocusScope {
                     height: parent.height
                     inset: LithicTokens.space.s3
 
-                    LayersPanel {
-                        id: layerList
-                        width: parent.width
-                        height: Math.round(parent.height * 0.42)
-                        project: studioProject
-                        library: studioLibrary
-                        canvas: stage
-                        overlayParent: studioHost
-                    }
-                    // what is selected, or the card's own settings while nothing is
+                    // what is chosen, or the card's own settings while nothing is
                     PropertiesPanel {
-                        y: layerList.height + LithicTokens.space.s3
-                        width: parent.width
-                        height: parent.height - y
+                        anchors.fill: parent
                         visible: studioProject.selected.length > 0
                         project: studioProject
                         library: studioLibrary
@@ -439,14 +408,11 @@ FocusScope {
                         overlayParent: studioHost
                     }
                     CardSettingsPanel {
-                        y: layerList.height + LithicTokens.space.s3
-                        width: parent.width
-                        height: parent.height - y
+                        anchors.fill: parent
                         visible: studioProject.selected.length === 0
                         project: studioProject
-                        library: studioLibrary
-                        canvas: stage
                         overlayParent: studioHost
+                        onQmlRequested: programs.open()
                     }
                 }
             }
@@ -458,8 +424,17 @@ FocusScope {
             anchors.margins: LithicTokens.space.s4
             visible: root.section === "resources"
             inset: LithicTokens.space.s4
+            Plaque {
+                id: backToDesign
+                small: true
+                kind: "quiet"
+                glyph: "arrow_back"
+                text: I18n.tr("Back to the design")
+                onClicked: root.section = "design"
+            }
             ResourcesPanel {
                 anchors.fill: parent
+                anchors.topMargin: backToDesign.height + LithicTokens.space.s3
                 project: studioProject
                 library: studioLibrary
                 canvas: stage
@@ -469,10 +444,42 @@ FocusScope {
         }
 
         // the card editor's tabs, hosted: its body fills this item and follows the rail
+        Tabs {
+            id: cardTabs
+            visible: root.cardSection(root.section) && root.place.sections.length > 1
+            x: LithicTokens.space.s5
+            y: LithicTokens.space.s4
+            model: root.place.sections.map(s => root.sectionNames[s] || s)
+            Binding on currentIndex {
+                value: root.place.sections.indexOf(root.section)
+            }
+            onActivated: index => root.section = root.place.sections[index]
+        }
+        // a worn design draws the whole card, so nothing changed here would show on it
+        Row {
+            visible: cardTabs.visible && !!Badge.live && root.place.sections[0] === "picture"
+            anchors.right: parent.right
+            anchors.rightMargin: LithicTokens.space.s5
+            anchors.verticalCenter: cardTabs.verticalCenter
+            spacing: LithicTokens.space.s3
+            Label {
+                anchors.verticalCenter: parent.verticalCenter
+                text: I18n.tr("Your card wears a design, which covers these settings")
+                typeRole: "detail"
+                inkRole: "fg2"
+            }
+            Plaque {
+                small: true
+                kind: "line"
+                text: I18n.tr("Take it off")
+                onClicked: wear.put("", () => studioHost.say(I18n.tr("Your card is back to how it was."), "", null))
+            }
+        }
         Loader {
             id: editorLoader
             anchors.fill: parent
             anchors.margins: LithicTokens.space.s5
+            anchors.topMargin: cardTabs.visible ? cardTabs.y + cardTabs.height + LithicTokens.space.s4 : LithicTokens.space.s5
             active: root.editorWanted
             visible: root.cardSection(root.section)
             onLoaded: root.deliverPack()
@@ -508,7 +515,35 @@ FocusScope {
         project: studioProject
         canvas: stage
         onPublishRequested: pack => root.publishToFriends(pack)
-        onViewRequested: root.section = "picture"
+    }
+    ShareDialog {
+        id: shareOut
+        project: studioProject
+        library: studioLibrary
+        host: studioHost
+        onReviewRequested: publish.start()
+    }
+    ImageChooser {
+        id: pictures
+        inspectImages: true
+        extraFilters: ["*.svg"]
+        overlayParent: studioHost
+        title: I18n.tr("Choose a picture or GIF for the card")
+        currentFolder: "file://" + Paths.picturesDir
+        onAccepted: root.takeFiles([String(pictures.selectedFile)], stage.spotFor(null))
+    }
+    ImageChooser {
+        id: programs
+        extraFilters: ["*.qml"]
+        overlayParent: studioHost
+        title: I18n.tr("Choose a QML file of yours")
+        currentFolder: "file://" + Quickshell.env("HOME")
+        onAccepted: root.takeFiles([String(programs.selectedFile)], stage.spotFor(null))
+    }
+    // one after the other, as each is added to the project on disk
+    function takeFiles(files, spot) {
+        if (files.length > 0)
+            studioProject.importFile(files[0], answer => { if (answer) root.takeFiles(files.slice(1), spot); }, spot);
     }
 
     StudioHost {
@@ -516,5 +551,10 @@ FocusScope {
         anchors.fill: parent
         sections: root.sections
         onSectionRequested: name => root.section = name
+    }
+    CanvasMenu {
+        id: canvasMenu
+        project: studioProject
+        clipboard: clipboard
     }
 }

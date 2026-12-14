@@ -1,0 +1,325 @@
+{
+ "version": 1,
+ "name": "House crest",
+ "loop": 3,
+ "card": {
+  "palette": {
+   "ink": "#fbf3dc",
+   "accent": "#e8bd52",
+   "plate": "#17130a",
+   "rim": "#8d7230"
+  },
+  "effects": [
+   {
+    "id": "sweep",
+    "strength": 0.45,
+    "speed": 0.25,
+    "color": "#e8bd52"
+   }
+  ],
+  "words": {
+   "tagline": "By right of root.",
+   "epithet": "Crest"
+  },
+  "badge": {
+   "title": "Royal",
+   "kanji": "王",
+   "accent": "#e8bd52"
+  }
+ },
+ "planes": {
+  "background": {},
+  "frame": {},
+  "emblem": {},
+  "art0": {
+   "depth": 0,
+   "blend": "normal"
+  },
+  "art1": {
+   "depth": 0.35,
+   "blend": "normal"
+  },
+  "art2": {
+   "depth": 0.7,
+   "blend": "normal"
+  },
+  "art3": {
+   "depth": 1,
+   "blend": "normal"
+  }
+ },
+ "layers": [
+  {
+   "id": "l0001",
+   "name": "Cloth",
+   "plane": "art0",
+   "kind": "shape",
+   "src": "shape/square",
+   "text": "",
+   "font": "display",
+   "x": 0.5,
+   "y": 0.5,
+   "w": 1.02,
+   "h": 1.02,
+   "rotation": 0,
+   "skewX": 0,
+   "flipX": false,
+   "flipY": false,
+   "opacity": 1,
+   "color": "#241c0c",
+   "outline": {
+    "width": 0,
+    "color": "#000000"
+   },
+   "mirror": false,
+   "visible": true,
+   "locked": false,
+   "group": "",
+   "motion": [],
+   "fill": {
+    "kind": "radial",
+    "color": "#0e0b05",
+    "angle": 90
+   }
+  },
+  {
+   "id": "l0002",
+   "name": "Rays",
+   "plane": "art0",
+   "kind": "icon",
+   "src": "game/explosion-rays",
+   "text": "",
+   "font": "display",
+   "x": 0.5,
+   "y": 0.5,
+   "w": 0.9402,
+   "h": 1.35,
+   "rotation": 0,
+   "skewX": 0,
+   "flipX": false,
+   "flipY": false,
+   "opacity": 0.1,
+   "color": "#e8bd52",
+   "outline": {
+    "width": 0,
+    "color": "#000000"
+   },
+   "mirror": false,
+   "visible": true,
+   "locked": false,
+   "group": "",
+   "motion": [
+    {
+     "preset": "spin",
+     "amount": 1,
+     "speed": 1,
+     "phase": 0
+    }
+   ]
+  },
+  {
+   "id": "l0003",
+   "name": "Laurel",
+   "plane": "art1",
+   "kind": "shape",
+   "src": "shape/laurel",
+   "text": "",
+   "font": "display",
+   "x": 0.5,
+   "y": 0.55,
+   "w": 0.6407,
+   "h": 0.92,
+   "rotation": 0,
+   "skewX": 0,
+   "flipX": false,
+   "flipY": false,
+   "opacity": 1,
+   "color": "#c79a35",
+   "outline": {
+    "width": 0,
+    "color": "#000000"
+   },
+   "mirror": false,
+   "visible": true,
+   "locked": false,
+   "group": "",
+   "motion": [],
+   "fill": {
+    "kind": "linear",
+    "color": "#6b4d14",
+    "angle": 90
+   }
+  },
+  {
+   "id": "l0004",
+   "name": "Shield",
+   "plane": "art2",
+   "kind": "shape",
+   "src": "shape/shield",
+   "text": "",
+   "font": "display",
+   "x": 0.5,
+   "y": 0.54,
+   "w": 0.4318,
+   "h": 0.62,
+   "rotation": 0,
+   "skewX": 0,
+   "flipX": false,
+   "flipY": false,
+   "opacity": 1,
+   "color": "#f2cf6d",
+   "outline": {
+    "width": 0,
+    "color": "#000000"
+   },
+   "mirror": false,
+   "visible": true,
+   "locked": false,
+   "group": "",
+   "motion": [],
+   "fill": {
+    "kind": "linear",
+    "color": "#8a6320",
+    "angle": 60
+   },
+   "shadow": {
+    "color": "#000000",
+    "x": 0,
+    "y": 0.04,
+    "blur": 0.6,
+    "strength": 0.8
+   }
+  },
+  {
+   "id": "l0005",
+   "name": "Shield face",
+   "plane": "art2",
+   "kind": "shape",
+   "src": "shape/shield",
+   "text": "",
+   "font": "display",
+   "x": 0.5,
+   "y": 0.54,
+   "w": 0.3621,
+   "h": 0.52,
+   "rotation": 0,
+   "skewX": 0,
+   "flipX": false,
+   "flipY": false,
+   "opacity": 1,
+   "color": "#1a140a",
+   "outline": {
+    "width": 0,
+    "color": "#000000"
+   },
+   "mirror": false,
+   "visible": true,
+   "locked": false,
+   "group": "",
+   "motion": []
+  },
+  {
+   "id": "l0006",
+   "name": "Dragon",
+   "plane": "art2",
+   "kind": "icon",
+   "src": "game/dragon-head",
+   "text": "",
+   "font": "display",
+   "x": 0.5,
+   "y": 0.53,
+   "w": 0.2229,
+   "h": 0.32,
+   "rotation": 0,
+   "skewX": 0,
+   "flipX": false,
+   "flipY": false,
+   "opacity": 1,
+   "color": "#f2cf6d",
+   "outline": {
+    "width": 0,
+    "color": "#000000"
+   },
+   "mirror": false,
+   "visible": true,
+   "locked": false,
+   "group": "",
+   "motion": [],
+   "fill": {
+    "kind": "linear",
+    "color": "#b5832c",
+    "angle": 90
+   }
+  },
+  {
+   "id": "l0007",
+   "name": "Crown",
+   "plane": "art3",
+   "kind": "icon",
+   "src": "tabler/crown-filled",
+   "text": "",
+   "font": "display",
+   "x": 0.5,
+   "y": 0.155,
+   "w": 0.1393,
+   "h": 0.2,
+   "rotation": 0,
+   "skewX": 0,
+   "flipX": false,
+   "flipY": false,
+   "opacity": 1,
+   "color": "#ffe08a",
+   "outline": {
+    "width": 0,
+    "color": "#000000"
+   },
+   "mirror": false,
+   "visible": true,
+   "locked": false,
+   "group": "",
+   "motion": [
+    {
+     "preset": "bob",
+     "amount": 0.3,
+     "speed": 1,
+     "phase": 0
+    }
+   ],
+   "shadow": {
+    "color": "#e8bd52",
+    "x": 0,
+    "y": 0,
+    "blur": 1,
+    "strength": 0.8
+   }
+  },
+  {
+   "id": "l0008",
+   "name": "Seal",
+   "plane": "emblem",
+   "kind": "icon",
+   "src": "tabler/crown-filled",
+   "text": "",
+   "font": "display",
+   "x": 0.5,
+   "y": 0.5,
+   "w": 0.8,
+   "h": 0.8,
+   "rotation": 0,
+   "skewX": 0,
+   "flipX": false,
+   "flipY": false,
+   "opacity": 1,
+   "color": "#e8bd52",
+   "outline": {
+    "width": 0,
+    "color": "#000000"
+   },
+   "mirror": false,
+   "visible": true,
+   "locked": false,
+   "group": "",
+   "motion": []
+  }
+ ]
+}

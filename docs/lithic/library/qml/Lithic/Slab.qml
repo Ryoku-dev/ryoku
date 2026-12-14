@@ -15,11 +15,11 @@ Item {
     property bool _headed: false
     function _enter(row) {
         _rows = _rows.concat([row]);
-        Qt.callLater(_arrange);
+        arranger.restart();
     }
     function _leave(row) {
         _rows = _rows.filter(other => other !== row);
-        Qt.callLater(_arrange);
+        arranger.restart();
     }
     // a row inside a shut fold stands nowhere yet
     function _shows(row) {
@@ -40,7 +40,10 @@ Item {
             entry.row._foots = !below || below.y - entry.y - entry.row.height > 4;
         });
     }
-    onContentImplicitHeightChanged: Qt.callLater(_arrange)
+    onContentImplicitHeightChanged: arranger.restart()
+    // a Timer and not callLater: a page that leaves in the same turn takes the Timer with it, and
+    // a late call would run in a dead context
+    Timer { id: arranger; interval: 0; onTriggered: root._arrange() }
     readonly property bool rowGroup: root._s.look.layer && root.group && !root._toned && root._plain
     readonly property real _insetY: root.rowGroup ? 0 : root.inset
     readonly property real _insetTop: root.rowGroup && root._headed ? LithicTokens.space.s3 : root._insetY

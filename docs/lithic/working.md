@@ -197,7 +197,7 @@ give the shape its cut.
 | `Field` | `TextField`, or `Search` when the value narrows a list |
 | `Sw`, `Step`, `Slid` | `Toggle`, `Stepper`, `Slider` |
 | `Seg`, `Chips` | `Segmented` for two to five options of one setting, `Picker` for a longer set |
-| `Tabs` | `Segmented`, as the card studio switches its tabs (`media/hub-studio-dark.png`) |
+| `Tabs` | `Segmented`, as the card studio switches Add and Layers (`media/hub-studio-dark.png`) |
 | `Multi` | a `Slab` of labelled `Toggle` rows |
 | `PickBar`, `Picker`, `Gallery` | one `Picker` with its `Popover` and `Menu`, or `RowList` when each option needs facts |
 | `Empty` | `Empty`: a title, an explanation and the next action |

@@ -1,0 +1,410 @@
+{
+ "version": 1,
+ "name": "Paper and ink",
+ "loop": 3,
+ "card": {
+  "palette": {
+   "ink": "#231d17",
+   "accent": "#b8402a",
+   "plate": "#f1e8d8",
+   "rim": "#8a7a62"
+  },
+  "effects": [],
+  "words": {
+   "tagline": "Less, but mine.",
+   "epithet": "Ink"
+  },
+  "badge": {
+   "title": "Quiet",
+   "kanji": "静",
+   "accent": "#b8402a"
+  }
+ },
+ "planes": {
+  "background": {},
+  "frame": {},
+  "emblem": {},
+  "art0": {
+   "depth": 0,
+   "blend": "normal"
+  },
+  "art1": {
+   "depth": 0.35,
+   "blend": "normal"
+  },
+  "art2": {
+   "depth": 0.7,
+   "blend": "normal"
+  },
+  "art3": {
+   "depth": 1,
+   "blend": "normal"
+  }
+ },
+ "layers": [
+  {
+   "id": "l0001",
+   "name": "Sun",
+   "plane": "art0",
+   "kind": "shape",
+   "src": "shape/circle",
+   "text": "",
+   "font": "display",
+   "x": 0.67,
+   "y": 0.4,
+   "w": 0.39,
+   "h": 0.56,
+   "rotation": 0,
+   "skewX": 0,
+   "flipX": false,
+   "flipY": false,
+   "opacity": 1,
+   "color": "#b8402a",
+   "outline": {
+    "width": 0,
+    "color": "#000000"
+   },
+   "mirror": false,
+   "visible": true,
+   "locked": false,
+   "group": "",
+   "motion": []
+  },
+  {
+   "id": "l0002",
+   "name": "Splash",
+   "plane": "art0",
+   "kind": "shape",
+   "src": "shape/splatter-2",
+   "text": "",
+   "font": "display",
+   "x": 0.22,
+   "y": 0.78,
+   "w": 0.3482,
+   "h": 0.5,
+   "rotation": 0,
+   "skewX": 0,
+   "flipX": false,
+   "flipY": false,
+   "opacity": 0.1,
+   "color": "#231d17",
+   "outline": {
+    "width": 0,
+    "color": "#000000"
+   },
+   "mirror": false,
+   "visible": true,
+   "locked": false,
+   "group": "",
+   "motion": []
+  },
+  {
+   "id": "l0003",
+   "name": "Far hill",
+   "plane": "art1",
+   "kind": "shape",
+   "src": "shape/triangle",
+   "text": "",
+   "font": "display",
+   "x": 0.36,
+   "y": 0.82,
+   "w": 0.78,
+   "h": 0.62,
+   "rotation": 0,
+   "skewX": 0,
+   "flipX": false,
+   "flipY": false,
+   "opacity": 1,
+   "color": "#b9ab95",
+   "outline": {
+    "width": 0,
+    "color": "#000000"
+   },
+   "mirror": false,
+   "visible": true,
+   "locked": false,
+   "group": "",
+   "motion": []
+  },
+  {
+   "id": "l0004",
+   "name": "Near hill",
+   "plane": "art1",
+   "kind": "shape",
+   "src": "shape/triangle",
+   "text": "",
+   "font": "display",
+   "x": 0.66,
+   "y": 0.9,
+   "w": 0.8,
+   "h": 0.5,
+   "rotation": 0,
+   "skewX": 0,
+   "flipX": false,
+   "flipY": false,
+   "opacity": 1,
+   "color": "#8f8270",
+   "outline": {
+    "width": 0,
+    "color": "#000000"
+   },
+   "mirror": false,
+   "visible": true,
+   "locked": false,
+   "group": "",
+   "motion": []
+  },
+  {
+   "id": "l0005",
+   "name": "Mist",
+   "plane": "art1",
+   "kind": "shape",
+   "src": "shape/bar",
+   "text": "",
+   "font": "display",
+   "x": 0.46,
+   "y": 0.8,
+   "w": 0.7,
+   "h": 0.035,
+   "rotation": 0,
+   "skewX": 0,
+   "flipX": false,
+   "flipY": false,
+   "opacity": 0.85,
+   "color": "#f1e8d8",
+   "outline": {
+    "width": 0,
+    "color": "#000000"
+   },
+   "mirror": false,
+   "visible": true,
+   "locked": false,
+   "group": "",
+   "motion": [
+    {
+     "preset": "drift",
+     "amount": 0.6,
+     "speed": 1,
+     "phase": 0
+    }
+   ]
+  },
+  {
+   "id": "l0006",
+   "name": "Bamboo",
+   "plane": "art2",
+   "kind": "icon",
+   "src": "game/bamboo",
+   "text": "",
+   "font": "display",
+   "x": 0.2,
+   "y": 0.5,
+   "w": 0.6616,
+   "h": 0.95,
+   "rotation": 0,
+   "skewX": 0,
+   "flipX": false,
+   "flipY": false,
+   "opacity": 1,
+   "color": "#231d17",
+   "outline": {
+    "width": 0,
+    "color": "#000000"
+   },
+   "mirror": false,
+   "visible": true,
+   "locked": false,
+   "group": "",
+   "motion": []
+  },
+  {
+   "id": "l0007",
+   "name": "Bird 1",
+   "plane": "art2",
+   "kind": "icon",
+   "src": "game/dove",
+   "text": "",
+   "font": "display",
+   "x": 0.5,
+   "y": 0.22,
+   "w": 0.0522,
+   "h": 0.075,
+   "rotation": 0,
+   "skewX": 0,
+   "flipX": false,
+   "flipY": false,
+   "opacity": 1,
+   "color": "#231d17",
+   "outline": {
+    "width": 0,
+    "color": "#000000"
+   },
+   "mirror": false,
+   "visible": true,
+   "locked": false,
+   "group": "",
+   "motion": [
+    {
+     "preset": "float",
+     "amount": 0.7,
+     "speed": 1,
+     "phase": 0.0
+    }
+   ]
+  },
+  {
+   "id": "l0008",
+   "name": "Bird 2",
+   "plane": "art2",
+   "kind": "icon",
+   "src": "game/dove",
+   "text": "",
+   "font": "display",
+   "x": 0.56,
+   "y": 0.17,
+   "w": 0.0522,
+   "h": 0.075,
+   "rotation": 0,
+   "skewX": 0,
+   "flipX": false,
+   "flipY": false,
+   "opacity": 1,
+   "color": "#231d17",
+   "outline": {
+    "width": 0,
+    "color": "#000000"
+   },
+   "mirror": false,
+   "visible": true,
+   "locked": false,
+   "group": "",
+   "motion": [
+    {
+     "preset": "float",
+     "amount": 0.7,
+     "speed": 1,
+     "phase": 0.3
+    }
+   ]
+  },
+  {
+   "id": "l0009",
+   "name": "Bird 3",
+   "plane": "art2",
+   "kind": "icon",
+   "src": "game/dove",
+   "text": "",
+   "font": "display",
+   "x": 0.61,
+   "y": 0.24,
+   "w": 0.0522,
+   "h": 0.075,
+   "rotation": 0,
+   "skewX": 0,
+   "flipX": false,
+   "flipY": false,
+   "opacity": 1,
+   "color": "#231d17",
+   "outline": {
+    "width": 0,
+    "color": "#000000"
+   },
+   "mirror": false,
+   "visible": true,
+   "locked": false,
+   "group": "",
+   "motion": [
+    {
+     "preset": "float",
+     "amount": 0.7,
+     "speed": 1,
+     "phase": 0.6
+    }
+   ]
+  },
+  {
+   "id": "l000a",
+   "name": "Name stamp",
+   "plane": "art3",
+   "kind": "shape",
+   "src": "shape/square",
+   "text": "",
+   "font": "display",
+   "x": 0.84,
+   "y": 0.8,
+   "w": 0.1045,
+   "h": 0.15,
+   "rotation": 0,
+   "skewX": 0,
+   "flipX": false,
+   "flipY": false,
+   "opacity": 1,
+   "color": "#b8402a",
+   "outline": {
+    "width": 0,
+    "color": "#000000"
+   },
+   "mirror": false,
+   "visible": true,
+   "locked": false,
+   "group": "",
+   "motion": []
+  },
+  {
+   "id": "l000b",
+   "name": "Stamp words",
+   "plane": "art3",
+   "kind": "text",
+   "src": "",
+   "text": "力",
+   "font": "display",
+   "x": 0.84,
+   "y": 0.8,
+   "w": 0.09,
+   "h": 0.1,
+   "rotation": 0,
+   "skewX": 0,
+   "flipX": false,
+   "flipY": false,
+   "opacity": 1,
+   "color": "#f1e8d8",
+   "outline": {
+    "width": 0,
+    "color": "#000000"
+   },
+   "mirror": false,
+   "visible": true,
+   "locked": false,
+   "group": "",
+   "motion": []
+  },
+  {
+   "id": "l000c",
+   "name": "Seal",
+   "plane": "emblem",
+   "kind": "shape",
+   "src": "shape/circle",
+   "text": "",
+   "font": "display",
+   "x": 0.5,
+   "y": 0.5,
+   "w": 0.7,
+   "h": 0.7,
+   "rotation": 0,
+   "skewX": 0,
+   "flipX": false,
+   "flipY": false,
+   "opacity": 1,
+   "color": "#b8402a",
+   "outline": {
+    "width": 0,
+    "color": "#000000"
+   },
+   "mirror": false,
+   "visible": true,
+   "locked": false,
+   "group": "",
+   "motion": []
+  }
+ ]
+}

@@ -7,74 +7,56 @@ import "../../Singletons"
 import "../editor"
 import "PlaneNames.js" as PlaneNames
 
-// bakes the design into a design pack, shows how much of the online size it takes, then wears
-// it on this machine's card or hands it to Submit to publish for friends
+// gets the open design ready for friends: checks it against what the card service takes, draws
+// every plane into pictures, shows how much of the size it uses, then hands it to Submit
 Dialog {
     id: root
 
     property var project: null
     property var canvas: null
-    // Wear starts as soon as the bake succeeds: "Use on my card"
-    property bool wearAfter: false
     readonly property bool baking: baker.running
-    onAboutToHide: root.wearAfter = false
     property var outcome: null
     property string failure: ""
-    // this panel started the wear, so the badge tool's answer is its to show
-    property bool wearing: false
-    property bool worn: false
+    // what the service would refuse, each {problem, fix}; the same list `ryoku-hub studio check` gives
+    property var problems: []
 
     signal publishRequested(string pack)
-    signal viewRequested()
 
     readonly property bool baked: !!root.outcome && root.outcome.ok === true
-    readonly property bool creator: CardAccount.signedIn && !!CardAccount.status.creator && CardAccount.status.creator.active === true
 
-    title: I18n.tr("Bake your design")
+    title: I18n.tr("Get your design ready for friends")
     dialogWidth: 640
     actions: [{ text: I18n.tr("Close"), kind: "quiet" }]
 
-    function start(wear) {
-        if (root.baking || root.wearing)
+    function start() {
+        if (root.baking)
             return;
-        root.wearAfter = wear;
         root.open();
-        root.bake();
+        root.check();
         // whether Creator is active decides what friends see; the account says
         CardAccount.refresh();
     }
-    function bake() {
+    function check() {
         root.outcome = null;
         root.failure = "";
-        root.worn = false;
-        // the bake would be refused for its pixels anyway; say so before drawing every frame
-        if (budget.over) {
-            root.failure = I18n.tr("This design has too much motion to bake. %1. Use fewer moving layers or a shorter loop.").replace("%1", budget.hint);
-            return;
-        }
-        baker.bake();
-    }
-    function wear() {
-        root.failure = "";
-        if (Badge.job !== "") {
-            root.failure = I18n.tr("Another card change is in progress. Try applying this design again when it finishes.");
-            return;
-        }
-        if (Badge.design) {
-            root.failure = I18n.tr("Your approved design is already on this card. Submit the new design for review to replace it.");
-            return;
-        }
-        if (!root.baked || !root.outcome.pack) {
-            root.failure = I18n.tr("The design could not be packed.");
-            return;
-        }
-        root.worn = false;
-        root.wearing = true;
-        Badge.wear(root.outcome.pack);
-    }
-    function publish() {
-        root.publishRequested(root.outcome.pack);
-        root.close();
+        root.problems = [];
+        root.project.flush(function (ok) {
+            if (!ok) {
+                root.failure = root.project.error;
+                return;
+            }
+            Changes.run(["ryoku-hub", "studio", "check", root.project.projectId], function (ok, out, err) {
+                var said = null;
+                try { said = JSON.parse(out); } catch (e) {}
+                if (!said || !Array.isArray(said.problems)) {
+                    root.failure = I18n.tr("The design could not be checked. Try again.");
+                    return;
+                }
+                root.problems = said.problems;
+                if (said.problems.length === 0)
+                    baker.bake();
+            }, { timeout: 30000 });
+        });
     }
     // under a megabyte reads in whole kilobytes, so a small plane never shows as 0.0 MB
     function sizeText(bytes) {
@@ -84,29 +66,49 @@ Dialog {
         return I18n.tr("%1 MB").replace("%1", (n / 1048576).toFixed(1));
     }
 
-    Connections {
-        target: Badge
-        function onJobChanged() {
-            if (root.wearing && Badge.job === "") {
-                root.wearing = false;
-                root.worn = Badge.errorFrom !== "wear" && !!Badge.worn;
-                if (!root.worn)
-                    root.failure = Badge.error || I18n.tr("The design could not be applied.");
-            }
-        }
+    component Words: Label {
+        width: parent ? parent.width : 0
+        typeRole: "detail"
+        inkRole: "fg2"
+        textFormat: Text.PlainText
+        wrapMode: Text.Wrap
+        elide: Text.ElideNone
     }
 
     Column {
         width: parent.width
         spacing: LithicTokens.space.s4
 
-        // the bake: every animated plane drawn frame by frame, then packed by ryoku-hub
+        Words {
+            text: I18n.tr("A person at Ryoku looks at every design before friends see it. It passes when everything on it is yours or free to use, nothing on it is unsafe for work or aimed at someone, and the words are easy to read.")
+        }
+
+        Repeater {
+            model: root.problems
+            delegate: Slab {
+                required property var modelData
+                width: parent ? parent.width : 0
+                tone: "attention"
+                Column {
+                    width: parent.width
+                    spacing: LithicTokens.space.s1
+                    Words {
+                        text: modelData.problem
+                        typeRole: "row"
+                        inkRole: "fg"
+                    }
+                    Words { text: modelData.fix }
+                }
+            }
+        }
+
+        // every moving plane drawn frame by frame, then packed by ryoku-hub
         Column {
             width: parent.width
             visible: baker.running
             spacing: LithicTokens.space.s2
             Label {
-                text: I18n.tr("Baking %1%").replace("%1", Math.round(baker.progress * 100))
+                text: I18n.tr("Drawing %1%").replace("%1", Math.round(baker.progress * 100))
                 typeRole: "label"
             }
             BladeProgress {
@@ -117,8 +119,8 @@ Dialog {
         }
 
         BudgetMeter {
-            id: budget
             width: parent.width
+            visible: fraction > 0.5
             project: root.project
         }
 
@@ -163,77 +165,41 @@ Dialog {
             }
         }
 
-        Label {
-            width: parent.width
+        Words {
             visible: text !== ""
-            text: root.failure !== "" ? root.failure : root.outcome && !root.outcome.ok ? (root.outcome.error || I18n.tr("The design could not be baked. Try again.")) : ""
-            typeRole: "detail"
-            ink: Lithic.jasper
-            textFormat: Text.PlainText
-            wrapMode: Text.Wrap
-            elide: Text.ElideNone
+            text: root.failure !== "" ? root.failure : root.outcome && !root.outcome.ok ? (root.outcome.error || I18n.tr("The design could not be drawn. Try again.")) : ""
+            inkRole: "jasper"
         }
 
         Flow {
             width: parent.width
-            visible: root.baked
+            visible: !root.baking
             spacing: LithicTokens.space.s2
             Plaque {
+                visible: root.baked
                 kind: "gold"
-                glyph: "style"
-                text: I18n.tr("Wear on my card")
-                busy: Badge.job === "wear"
-                visible: !root.worn
-                enabled: Badge.job === "" && !Badge.design
-                onClicked: root.wear()
-            }
-            Plaque {
-                kind: "gold"
-                glyph: "visibility"
-                text: I18n.tr("View my card")
-                visible: root.worn
+                glyph: "publish"
+                text: I18n.tr("Continue to submission")
                 onClicked: {
+                    root.publishRequested(root.outcome.pack);
                     root.close();
-                    root.viewRequested();
                 }
             }
             Plaque {
+                visible: !root.baked
                 kind: "line"
-                glyph: "publish"
-                text: I18n.tr("Continue to submission")
-                enabled: !root.wearing && !!root.outcome && !!root.outcome.pack
-                onClicked: root.publish()
+                glyph: "refresh"
+                text: I18n.tr("Check again")
+                onClicked: root.check()
             }
         }
-        Plaque {
-            visible: !baker.running && !root.baked
-            kind: "quiet"
-            small: true
-            glyph: "refresh"
-            text: I18n.tr("Bake again")
-            onClicked: root.bake()
-        }
 
-        Label {
-            width: parent.width
-            visible: root.worn
-            text: I18n.tr("Applied to your card on this machine. Online sharing is unchanged.")
-            typeRole: "detail"
-            inkRole: "fg2"
-            textFormat: Text.PlainText
-            wrapMode: Text.Wrap
-            elide: Text.ElideNone
-        }
-
-        Label {
-            width: parent.width
-            text: root.creator
-                ? I18n.tr("You have Creator: once published and approved, friends see your design moving and kept up to date.")
-                : I18n.tr("Anyone can wear their design. Friends see it still, in the card picture you share, and it doesn't update for them; with Creator, publishing makes it move and stay up to date.")
+        Words {
+            text: CardAccount.creator
+                ? I18n.tr("You have Creator: once approved, friends see your design moving and kept up to date.")
+                : I18n.tr("Submitting needs a Ryoku account with the Creator plan, or an Ember plan that includes it. Without it you can still wear the design and share it as a picture or a GIF.")
             typeRole: "caption"
             inkRole: "fg3"
-            wrapMode: Text.Wrap
-            elide: Text.ElideNone
         }
     }
 
@@ -241,13 +207,7 @@ Dialog {
         id: baker
         project: root.project
         canvas: root.canvas
-        onDone: result => {
-            root.outcome = result;
-            if (result.ok && root.wearAfter) {
-                root.wearAfter = false;
-                root.wear();
-            }
-        }
+        onDone: result => root.outcome = result
         onFailed: message => root.failure = message
     }
 }

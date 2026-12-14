@@ -30,6 +30,8 @@ Item {
         var out = [];
         root.planes.forEach(p => {
             var mine = root.layers.filter(l => l.plane === p.id).reverse();
+            if (mine.length === 0)
+                return;
             out.push({ header: true, plane: p.id, label: p.label, hint: p.hint, count: mine.length, layer: null });
             mine.forEach(l => out.push({ header: false, plane: p.id, label: "", hint: "", count: 0, layer: l }));
         });
@@ -118,9 +120,30 @@ Item {
             root.project.move(id, to);
     }
 
+    Picker {
+        id: focus
+        width: parent.width
+        overlayParent: root.overlayParent
+        readonly property var names: [""].concat(root.planes.map(p => p.id))
+        options: [I18n.tr("Whole card")].concat(root.planes.map(p => p.label))
+        Accessible.name: I18n.tr("Show on the canvas")
+        Binding on currentIndex {
+            value: root.canvas ? Math.max(0, focus.names.indexOf(root.canvas.focusPlane)) : 0
+        }
+        onActivated: index => root.canvas.focusPlane = focus.names[index]
+    }
+    Empty {
+        anchors.centerIn: list
+        width: Math.min(list.width, 280)
+        visible: root.layers.length === 0
+        glyph: "layers"
+        title: I18n.tr("Nothing on the card yet")
+        body: I18n.tr("Everything you add shows up here, front first.")
+    }
     ListView {
         id: list
-        anchors.top: parent.top
+        anchors.top: focus.bottom
+        anchors.topMargin: LithicTokens.space.s2
         anchors.bottom: tools.top
         anchors.bottomMargin: LithicTokens.space.s2
         width: parent.width - LithicTokens.space.s3
@@ -164,7 +187,7 @@ Item {
             width: list.width
             height: row.modelData.header ? (row.modelData.hint !== "" ? 34 + hintLabel.implicitHeight : 34) : 44
 
-            // a plane's name and count; an empty plane stays as a place to drop onto
+            // a plane's name and count
             Item {
                 visible: row.modelData.header
                 anchors.fill: parent
@@ -396,7 +419,7 @@ Item {
         property var spec: null
         property var project: null
         property var library: null
-        readonly property bool art: !!thumbRoot.spec && thumbRoot.spec.kind !== "text"
+        readonly property bool art: !!thumbRoot.spec && ["shape", "icon", "image"].indexOf(thumbRoot.spec.kind) >= 0
         readonly property bool tinted: !!thumbRoot.spec && (thumbRoot.spec.kind !== "image" || thumbRoot.spec.color !== "")
         width: 32
         height: 32
@@ -424,6 +447,13 @@ Item {
             colorization: 1
             colorizationColor: thumbRoot.spec && thumbRoot.spec.color !== "" ? thumbRoot.spec.color : Lithic.fg
             opacity: thumbRoot.spec ? Math.max(0.3, thumbRoot.spec.opacity) : 1
+        }
+        Glyph {
+            anchors.centerIn: parent
+            visible: !!thumbRoot.spec && (thumbRoot.spec.kind === "path" || thumbRoot.spec.kind === "qml")
+            name: thumbRoot.spec && thumbRoot.spec.kind === "qml" ? "code" : "draw"
+            size: 18
+            ink: thumbRoot.spec && thumbRoot.spec.color !== "" ? thumbRoot.spec.color : Lithic.fg
         }
         Label {
             anchors.centerIn: parent

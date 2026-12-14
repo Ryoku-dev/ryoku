@@ -21,6 +21,10 @@ Column {
         visible: !root.host.cardConsentReady
         text: I18n.tr("Accept the account terms and online card policy in Ryoku Account to inspect a submission.")
     }
+    Note {
+        visible: !CardAccount.creator
+        text: I18n.tr("Submitting needs a Ryoku account with the Creator plan, or an Ember plan that includes it. Without it you can still wear the design and share it as a picture or a GIF.")
+    }
     Flow {
         width: parent.width
         spacing: LithicTokens.space.s2
@@ -46,7 +50,7 @@ Column {
             CardAccount.draft = null;
         }
     }
-    Plaque { text: I18n.tr("Inspect exact submission"); kind: "line"; busy: CardAccount.job.indexOf("submission prepare") === 0; enabled: !CardAccount.busy && root.host.cardConsentReady && root.host.submissionPath.trim() !== ""; onClicked: CardAccount.prepare(root.host.submissionKind, root.host.submissionPath) }
+    Plaque { text: I18n.tr("Inspect exact submission"); kind: "line"; busy: CardAccount.job.indexOf("submission prepare") === 0; enabled: !CardAccount.busy && CardAccount.creator && root.host.cardConsentReady && root.host.submissionPath.trim() !== ""; onClicked: CardAccount.prepare(root.host.submissionKind, root.host.submissionPath) }
     Column {
         width: parent.width
         visible: !!root.draft
@@ -105,7 +109,7 @@ Column {
                 onToggled: root.host.review = checked
             }
         }
-        Plaque { text: I18n.tr("Sign exact bytes and submit"); kind: "gold"; enabled: !!root.draft && !CardAccount.busy && root.host.cardConsentReady && root.host.rights && root.host.policy && root.host.review; onClicked: CardAccount.submit() }
+        Plaque { text: I18n.tr("Sign exact bytes and submit"); kind: "gold"; enabled: !!root.draft && !CardAccount.busy && CardAccount.creator && root.host.cardConsentReady && root.host.rights && root.host.policy && root.host.review; onClicked: CardAccount.submit() }
     }
     Column {
         width: parent.width

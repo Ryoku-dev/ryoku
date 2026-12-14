@@ -1,0 +1,425 @@
+{
+ "version": 1,
+ "name": "Root access",
+ "loop": 2,
+ "card": {
+  "palette": {
+   "ink": "#e9f5ec",
+   "accent": "#4fd18b",
+   "plate": "#0c1712",
+   "rim": "#2f6b4d"
+  },
+  "effects": [
+   {
+    "id": "scan",
+    "strength": 0.35,
+    "speed": 0.4,
+    "color": "#4fd18b"
+   }
+  ],
+  "words": {
+   "tagline": "sudo make me a card",
+   "epithet": "Root"
+  },
+  "badge": {
+   "title": "Root",
+   "kanji": "根",
+   "accent": "#4fd18b"
+  }
+ },
+ "planes": {
+  "background": {},
+  "frame": {},
+  "emblem": {},
+  "art0": {
+   "depth": 0,
+   "blend": "normal"
+  },
+  "art1": {
+   "depth": 0.35,
+   "blend": "normal"
+  },
+  "art2": {
+   "depth": 0.4,
+   "blend": "normal"
+  },
+  "art3": {
+   "depth": 1,
+   "blend": "normal"
+  }
+ },
+ "layers": [
+  {
+   "id": "l0001",
+   "name": "Screen",
+   "plane": "art0",
+   "kind": "shape",
+   "src": "shape/square",
+   "text": "",
+   "font": "display",
+   "x": 0.5,
+   "y": 0.5,
+   "w": 1.02,
+   "h": 1.02,
+   "rotation": 0,
+   "skewX": 0,
+   "flipX": false,
+   "flipY": false,
+   "opacity": 1,
+   "color": "#0b2417",
+   "outline": {
+    "width": 0,
+    "color": "#000000"
+   },
+   "mirror": false,
+   "visible": true,
+   "locked": false,
+   "group": "",
+   "motion": [],
+   "fill": {
+    "kind": "linear",
+    "color": "#050d09",
+    "angle": 90
+   }
+  },
+  {
+   "id": "l0002",
+   "name": "Window",
+   "plane": "art1",
+   "kind": "shape",
+   "src": "shape/square",
+   "text": "",
+   "font": "display",
+   "x": 0.5,
+   "y": 0.5,
+   "w": 0.82,
+   "h": 0.72,
+   "rotation": 0,
+   "skewX": 0,
+   "flipX": false,
+   "flipY": false,
+   "opacity": 1,
+   "color": "#0b1f15",
+   "outline": {
+    "width": 0.008,
+    "color": "#4fd18b"
+   },
+   "mirror": false,
+   "visible": true,
+   "locked": false,
+   "group": "",
+   "motion": [],
+   "shadow": {
+    "color": "#4fd18b",
+    "x": 0,
+    "y": 0,
+    "blur": 1,
+    "strength": 0.5
+   }
+  },
+  {
+   "id": "l0003",
+   "name": "Title bar",
+   "plane": "art1",
+   "kind": "shape",
+   "src": "shape/square",
+   "text": "",
+   "font": "display",
+   "x": 0.5,
+   "y": 0.185,
+   "w": 0.82,
+   "h": 0.085,
+   "rotation": 0,
+   "skewX": 0,
+   "flipX": false,
+   "flipY": false,
+   "opacity": 1,
+   "color": "#1c4a33",
+   "outline": {
+    "width": 0,
+    "color": "#000000"
+   },
+   "mirror": false,
+   "visible": true,
+   "locked": false,
+   "group": "",
+   "motion": []
+  },
+  {
+   "id": "l0004",
+   "name": "Button 1",
+   "plane": "art1",
+   "kind": "shape",
+   "src": "shape/circle",
+   "text": "",
+   "font": "display",
+   "x": 0.125,
+   "y": 0.185,
+   "w": 0.0223,
+   "h": 0.032,
+   "rotation": 0,
+   "skewX": 0,
+   "flipX": false,
+   "flipY": false,
+   "opacity": 1,
+   "color": "#ff6b5e",
+   "outline": {
+    "width": 0,
+    "color": "#000000"
+   },
+   "mirror": false,
+   "visible": true,
+   "locked": false,
+   "group": "",
+   "motion": []
+  },
+  {
+   "id": "l0005",
+   "name": "Button 2",
+   "plane": "art1",
+   "kind": "shape",
+   "src": "shape/circle",
+   "text": "",
+   "font": "display",
+   "x": 0.16,
+   "y": 0.185,
+   "w": 0.0223,
+   "h": 0.032,
+   "rotation": 0,
+   "skewX": 0,
+   "flipX": false,
+   "flipY": false,
+   "opacity": 1,
+   "color": "#ffc857",
+   "outline": {
+    "width": 0,
+    "color": "#000000"
+   },
+   "mirror": false,
+   "visible": true,
+   "locked": false,
+   "group": "",
+   "motion": []
+  },
+  {
+   "id": "l0006",
+   "name": "Button 3",
+   "plane": "art1",
+   "kind": "shape",
+   "src": "shape/circle",
+   "text": "",
+   "font": "display",
+   "x": 0.195,
+   "y": 0.185,
+   "w": 0.0223,
+   "h": 0.032,
+   "rotation": 0,
+   "skewX": 0,
+   "flipX": false,
+   "flipY": false,
+   "opacity": 1,
+   "color": "#4fd18b",
+   "outline": {
+    "width": 0,
+    "color": "#000000"
+   },
+   "mirror": false,
+   "visible": true,
+   "locked": false,
+   "group": "",
+   "motion": []
+  },
+  {
+   "id": "l0007",
+   "name": "Prompt",
+   "plane": "art2",
+   "kind": "text",
+   "src": "",
+   "text": "> whoami",
+   "font": "mono",
+   "x": 0.435,
+   "y": 0.35,
+   "w": 0.58,
+   "h": 0.085,
+   "rotation": 0,
+   "skewX": 0,
+   "flipX": false,
+   "flipY": false,
+   "opacity": 1,
+   "color": "#e9f5ec",
+   "outline": {
+    "width": 0,
+    "color": "#000000"
+   },
+   "mirror": false,
+   "visible": true,
+   "locked": false,
+   "group": "",
+   "motion": [],
+   "align": "left"
+  },
+  {
+   "id": "l0008",
+   "name": "Answer",
+   "plane": "art2",
+   "kind": "text",
+   "src": "",
+   "text": "root",
+   "font": "mono",
+   "x": 0.435,
+   "y": 0.48,
+   "w": 0.58,
+   "h": 0.085,
+   "rotation": 0,
+   "skewX": 0,
+   "flipX": false,
+   "flipY": false,
+   "opacity": 1,
+   "color": "#4fd18b",
+   "outline": {
+    "width": 0,
+    "color": "#000000"
+   },
+   "mirror": false,
+   "visible": true,
+   "locked": false,
+   "group": "",
+   "motion": [],
+   "align": "left"
+  },
+  {
+   "id": "l0009",
+   "name": "Prompt again",
+   "plane": "art2",
+   "kind": "text",
+   "src": "",
+   "text": ">",
+   "font": "mono",
+   "x": 0.165,
+   "y": 0.61,
+   "w": 0.04,
+   "h": 0.085,
+   "rotation": 0,
+   "skewX": 0,
+   "flipX": false,
+   "flipY": false,
+   "opacity": 1,
+   "color": "#e9f5ec",
+   "outline": {
+    "width": 0,
+    "color": "#000000"
+   },
+   "mirror": false,
+   "visible": true,
+   "locked": false,
+   "group": "",
+   "motion": [],
+   "align": "left"
+  },
+  {
+   "id": "l000a",
+   "name": "Cursor",
+   "plane": "art2",
+   "kind": "shape",
+   "src": "shape/square",
+   "text": "",
+   "font": "display",
+   "x": 0.235,
+   "y": 0.61,
+   "w": 0.034,
+   "h": 0.085,
+   "rotation": 0,
+   "skewX": 0,
+   "flipX": false,
+   "flipY": false,
+   "opacity": 1,
+   "color": "#4fd18b",
+   "outline": {
+    "width": 0,
+    "color": "#000000"
+   },
+   "mirror": false,
+   "visible": true,
+   "locked": false,
+   "group": "",
+   "motion": [
+    {
+     "preset": "blink",
+     "amount": 1,
+     "speed": 2,
+     "phase": 0
+    }
+   ]
+  },
+  {
+   "id": "l000b",
+   "name": "Daemon",
+   "plane": "art3",
+   "kind": "icon",
+   "src": "game/imp-laugh",
+   "text": "",
+   "font": "display",
+   "x": 0.76,
+   "y": 0.6,
+   "w": 0.2925,
+   "h": 0.42,
+   "rotation": 0,
+   "skewX": 0,
+   "flipX": false,
+   "flipY": false,
+   "opacity": 0.9,
+   "color": "#4fd18b",
+   "outline": {
+    "width": 0,
+    "color": "#000000"
+   },
+   "mirror": false,
+   "visible": true,
+   "locked": false,
+   "group": "",
+   "motion": [
+    {
+     "preset": "bob",
+     "amount": 0.4,
+     "speed": 1,
+     "phase": 0
+    }
+   ],
+   "shadow": {
+    "color": "#4fd18b",
+    "x": 0,
+    "y": 0,
+    "blur": 1,
+    "strength": 0.7
+   }
+  },
+  {
+   "id": "l000c",
+   "name": "Seal",
+   "plane": "emblem",
+   "kind": "icon",
+   "src": "tabler/terminal-2",
+   "text": "",
+   "font": "display",
+   "x": 0.5,
+   "y": 0.5,
+   "w": 0.8,
+   "h": 0.8,
+   "rotation": 0,
+   "skewX": 0,
+   "flipX": false,
+   "flipY": false,
+   "opacity": 1,
+   "color": "#4fd18b",
+   "outline": {
+    "width": 0,
+    "color": "#000000"
+   },
+   "mirror": false,
+   "visible": true,
+   "locked": false,
+   "group": "",
+   "motion": []
+  }
+ ]
+}

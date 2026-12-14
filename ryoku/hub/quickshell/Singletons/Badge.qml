@@ -2,6 +2,7 @@ pragma Singleton
 
 import QtQuick
 import Quickshell
+import Quickshell.Io
 import Ryoku.Ui.Singletons
 
 Singleton {
@@ -32,6 +33,26 @@ Singleton {
     // privately worn one
     readonly property var ownDesign: root.preview || root.design || root.worn
     readonly property bool previewing: root.preview !== null
+    // the Card Studio project this machine's card draws itself, {id, dir}, or null: the reader's
+    // last word on their own machine, over every pack (`ryoku-hub studio wear`)
+    property var live: null
+    readonly property bool dressed: !!root.ownDesign || !!root.live
+    readonly property string studioHome: (Quickshell.env("XDG_DATA_HOME") || (Quickshell.env("HOME") + "/.local/share")) + "/ryoku/card-studio"
+    // worn.json may not be there to be watched yet; whoever wrote it says so
+    function readLive() { liveFile.reload(); }
+    FileView {
+        id: liveFile
+        path: root.studioHome + "/worn.json"
+        watchChanges: true
+        printErrors: false
+        onFileChanged: reload()
+        onLoaded: {
+            var id = "";
+            try { id = String(JSON.parse(text()).project || ""); } catch (e) { id = ""; }
+            root.live = /^[0-9a-f]{12}$/.test(id) ? { id: id, dir: root.studioHome + "/projects/" + id } : null;
+        }
+        onLoadFailed: root.live = null
+    }
     property string job: ""
     property string error: ""
     property string message: ""
@@ -202,7 +223,7 @@ Singleton {
     }
     function saveDesign(dir, out) {
         root.run("pack", ["ryoku-hub", "design", "pack", dir, out], function() {
-            root.message = I18n.tr("Saved to %1. Use /card submit in the claim-badge channel.").replace("%1", out);
+            root.message = I18n.tr("Saved to %1. To have friends see it, submit it from Card Studio.").replace("%1", out);
         });
     }
     function scheduleSync() {
