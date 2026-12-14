@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"encoding/base64"
+	"encoding/hex"
 	"errors"
 	"flag"
 	"fmt"
@@ -81,26 +82,46 @@ func badgeDesignFor(list teamVerifiedList, b badgeInfo) (*badgeDesign, error) {
 
 // ownBadge is this machine's activated badge unless the team list has revoked it, and whether
 // the list carries it. Settings shows a held one as Badge.ownBadge, and moving card pictures
-// ask the same rule. A list that cannot be read revokes nothing.
+// ask the same rule. A list that cannot be read revokes nothing. A badge given or changed in
+// Ryoku Centre arrives by itself: with none held, or its own revoked, this machine takes the
+// one the list names for its key. Without a badge only a refresh asks, so the many machines
+// that will never have one don't read the list in the background.
 func ownBadge(refresh bool) (b badgeInfo, held, published bool, list teamVerifiedList) {
 	b, e := badgeActive()
-	if e != nil {
+	none := e != nil
+	if none && !refresh {
 		return b, false, false, list
 	}
 	if list, e = teamList(refresh); e != nil {
+		return b, !none, false, list
+	}
+	revoked := false
+	for _, r := range list.Revoked {
+		revoked = revoked || r.Target == b.ID
+	}
+	if !none && !revoked {
+		for _, known := range list.Badges {
+			if known.ID == b.ID {
+				return b, true, true, list
+			}
+		}
 		return b, true, false, list
 	}
-	for _, known := range list.Badges {
-		if known.ID == b.ID {
-			return b, true, true, list
-		}
+	given, ok := badgeGiven(list)
+	if !ok {
+		return b, false, false, list
 	}
-	for _, revoked := range list.Revoked {
-		if revoked.Target == b.ID {
-			return b, false, false, list
-		}
+	return given, true, true, list
+}
+
+// badgeGiven activates the badge the verified list names for this machine's own key
+func badgeGiven(list teamVerifiedList) (badgeInfo, bool) {
+	id, e := ownCardID()
+	if e != nil {
+		return badgeInfo{}, false
 	}
-	return b, true, false, list
+	b, ok := teamBadgeForCardID(list, hex.EncodeToString(id[:]))
+	return b, ok && badgeActivate(b.Code) == nil
 }
 
 // badgeStatus reports this machine's badge state; refresh re-reads the team list instead of trusting a cached copy

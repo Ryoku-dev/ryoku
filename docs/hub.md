@@ -414,14 +414,14 @@ with no slab:
 Customise opens **Card Studio**, the card's own app (its own window,
 `quickshell/studio/`). It opens from Settings Home › Customise, from the
 launcher as **Card Studio**, or with
-`ryoku-shell studio open [design|resources|picture|adjust|words|layout|badge|submit|share]`.
+`ryoku-shell studio open [design|resources|picture|adjust|words|layout|badge|submit|share] [design id]`.
 The Customise button opens it on Design; search and the other ways in open it
-on their own section. Its sections are Design (the layer editor), Resources
-(designs brought in from outside sites), then the card editor's tabs Picture,
-Adjust, Words, Layout, Badge, Submit and Share
-(`components/about/CardEditor.qml`), which moved out of Settings. Everything
-about the reader's look and system card lives there. Their preview shows the
-card or Home's plate as they will be; the tabs are:
+on their own section. The rail has four places: **Design** (the canvas, with
+Resources behind **Bring in from other sites**), **Your card** (Picture, Adjust,
+Words and Layout as tabs), **Badge**, and **Share** (Share and Submit). All but
+Design are the card editor (`components/about/CardEditor.qml`), which moved out
+of Settings. Everything about the reader's look and system card lives there.
+Their preview shows the card or Home's plate as they will be; the tabs are:
 
 - **Picture**: the stock Caracalla, the reader's own picture, chosen by eye in
   `components/ImageChooser.qml` (a folder's pictures as thumbnails with a large
@@ -452,20 +452,64 @@ card or Home's plate as they will be; the tabs are:
   (`components/about/CardShare.qml`). The studio's Share tab has no Binder
   button; the binder stays on Settings Home.
 
-**Design.** Design is a layer editor in the spirit of a game's emblem editor,
-with no code to write. Its layers are shapes, icons, your own pictures (moving
-GIFs too) and text. The icon library is open and holds 962 items: Ryoku's own
-shapes, Tabler Icons (MIT) and game-icons.net (CC BY 3.0), with ready-made
-animated icons beside them. Each layer sits on a plane: Background, Art 1 to
-Art 4, Frame or Emblem. Move, scale, turn, slant, flip, mirror, colour and
-outline each layer, and give it a motion preset (spin, sway, pulse, bob, drift,
-orbit, wobble, flicker, blink, shimmer, bounce or float) that loops seamlessly
-over 1 to 6 seconds. The **Motion budget** meter shows what the motion costs:
-every moving plane costs pixels in every frame. Moving planes are baked at the
-card's scale and still ones at double. The studio turns the result into an
-ordinary card design, the same pack the Badge tab checks, so everything after
-it works as before. Projects are kept in `~/.local/share/ryoku/card-studio/`
-(one folder each under `projects/`).
+**Design.** Design is a canvas with the live card on it, worked like any drawing
+app. A new design starts from one of eight ready-made ones
+(`studio/templates/`) or an empty card. The left side adds things (962 open
+library items: Ryoku's own shapes, Tabler Icons under MIT and game-icons.net
+under CC BY 3.0, plus animated icons and your own files) or lists the layers;
+press an item or drag it onto the card. The right side shows only what fits the
+selection: nothing selected, it is the card (a palette, finishes, words, depth,
+your own QML); a layer, its colour and opacity, with Motion, Shadow outline and
+effects, and Size and place folded under it.
+
+The tools sit under the card: Select `V`, Hand `H`, Text `T`, shapes `R` and `O`,
+Line `L`, Draw `B`, Pen `P` and a picture. Drag empty canvas to choose several
+layers, drag a layer to move it (Shift keeps it straight, Alt drags a copy, Ctrl
+leaves the guides off), a corner to size it, the knob to turn it, and double-click
+words to edit them. `[` and `]` restack, `Ctrl+G` groups, `Ctrl+D` duplicates,
+`Ctrl+C`, `Ctrl+X` and `Ctrl+V` work across designs, and pasting a picture or SVG
+code brings it in. A right click has the same actions. Files dropped on the card
+come in where they land. Every gesture is one Undo step.
+
+Each layer sits on a plane: Background, Art 1 to Art 4, Frame or Emblem. New
+layers pick their plane by where they land, so planes need no thought until you
+open Layers or Depth. Motion presets (spin, sway, pulse, bob, drift, orbit,
+wobble, flicker, blink, shimmer, bounce, float) loop without a seam over 1 to 6
+seconds. Projects are kept in `~/.local/share/ryoku/card-studio/` (one folder
+each under `projects/`), and an open window shows what a command changed there.
+
+**Wear it.** **Use on my card** puts the project itself on this machine's card
+(`ryoku-hub studio wear <id>`, `worn.json` beside `projects/`). Nothing is baked,
+so there is no limit on size or motion, and later edits show on the card as they
+are saved. TradingCard draws it through `studio/editor/LiveWear.qml`, for this
+machine's own card only; the signed live record and its still are drawn without
+it. No badge or plan is needed. The Emblem plane shows in the badge seal, which
+only badge holders' cards draw.
+
+**Your own QML.** A design on this machine may hold QML files: as layers, or as a
+face that draws the whole card. They arrive only when the reader brings a file in
+(**Your own QML** in the inspector, a drop, or `ryoku-hub studio import`), run with
+the reader's own rights, and stay in the project's `qml/` folder. Nothing that
+comes from another machine can carry one: see `docs/card-security.md`. A file that
+does not load leaves the card as it was, and the canvas says what Qt said.
+
+**Share.** **Share** saves or copies a still or a GIF of the design, or sends it for
+review. A GIF plays wherever GIFs play, but **a friend who adds it to their
+binder keeps a still picture**, and it does not update. Friends see a card move,
+and stay up to date, only after a submission was approved. **Get it ready** checks
+the design against what the service refuses (`studio check`), bakes the planes
+into an ordinary pack (moving planes at the card's scale, still ones at double),
+shows the **Motion budget** and hands over to Submit.
+
+**From a terminal, or for an agent.** `ryoku-hub studio` and `ryoku-hub profile` reach
+every setting the window has, answer in JSON and explain themselves:
+`studio guide [start|layers|motion|qml|share|submit|card]` teaches the work and
+the rules a submission must pass, `studio schema` lists every setting with its
+range, and `studio render <id> card.png` shows the result. `studio submit` packs a
+design and opens Submit; a person signs in, confirms the rights and the rules and
+sends it, and no command does that for them. The texts are in
+`ryoku/hub/backend/studioguide/`; keep their numbers with the checks in
+`design.go`, `designpack.go` and `submissionprecheck.go`.
 
 **Resources.** Resources brings designs from outside sites into your design:
 press the site's Copy to clipboard button on an emblem or icon, then paste
@@ -500,18 +544,9 @@ says how many layers came in and how many are Ryoku stand-ins; **Show in
 Design** goes to them. A design keeps at most 64 layers, and an emblem that
 would go over is refused (bring it in as a picture instead). Open it with
 `ryoku-shell studio open resources`; the backend is
-`ryoku-hub studio paste <id> [--plane NAME] [--mode auto|layers|picture]`,
-which reads the pasted text on stdin and writes only the picture files; the
-studio adds the layers itself (`quickshell/studio/panels/ResourcesPanel.qml`).
-
-Anyone can wear their design on their own card: **Use on my card** needs no
-badge and no plan, and it shows on your card at once. The Emblem plane shows
-in the badge seal, which only badge holders' cards draw. Friends see your
-design as the still picture you share (Share › Copy or Save in the studio, or
-Share on Settings Home), and it does not update for them. With the Creator
-plan, **Publish** sends the design for review; once it is approved and
-published, friends see it moving and kept up to date. Ryoku's card service
-enforces this; the studio only explains it.
+`ryoku-hub studio paste <id> [--add] [--plane NAME] [--mode auto|layers|picture]`,
+which reads the pasted text on stdin and writes only the picture files; without
+`--add` the studio adds the layers itself (`quickshell/studio/panels/ResourcesPanel.qml`).
 
 Search reaches the studio on its tabs: Customise Home, Adjust your card's
 picture, System card, Badge and Show the card on Home. Card binder opens the collection
@@ -557,9 +592,8 @@ the card gate keeps word for word as `CARD_STYLE_OWNERS`; the shared test
 vectors compare the two. Logins match without case. Nobody may wear or copy
 another holder's style. Everyone else makes their own look through a card
 design in Card Studio: wear it on their own card at once, with no badge or
-plan, or have friends see it moving through Creator publishing or a badge's
-**Save for Mika** and `/card submit` (see Badges and card designs below). A
-style is set up for its
+plan, or have friends see it moving by submitting it with a Ryoku Account and a
+Creator plan (see Badges and card designs below). A style is set up for its
 owner rather than picked: Settings has no switch for it. `style` in
 `profile.json` is `classic` (the trading card, the default) or a style the
 badge's login owns, written on that owner's machines by hand or with
@@ -649,12 +683,14 @@ cutout, as it leaves off the seal.
 
 #### Badges and card designs
 
-Open **Home > Customise > Badge**, or search for Badge. Copy **Your request
-code** and run `/badge` in the **claim-badge** channel, under **Badges** on the
-Ryoku Discord, for Tester or Contributor. Team members send the request code to
-nero instead. Paste the returned badge code into Activate. The Badges category
-also holds the private **core** and **nixos-team** channels and nero's
-**card-review** channel, where card designs are approved.
+Open **Home > Customise > Badge**, or search for Badge, and copy **Your request
+code**. Testers and contributors run `/badge` with it in their private channel on
+the Ryoku Discord and paste the returned code into Activate. Core, NixOS and
+founder badges are given, changed and taken back in Ryoku Centre, on its Team
+page. One given there needs no code: with the card online, this machine finds its
+own badge in the signed team list the next time it checks, and a changed badge
+replaces the old one the same way. Card designs do not go through Discord; see
+[Submitting a card for other people](card-security.md).
 Codes are signed and tied to this machine's device key, not unlocked by a setting
 or by copying the codebase. The 16-hex card id comes from the first eight bytes
 of SHA-256 over `ryoku-card-id-v1`, a zero byte and the device public key, not
@@ -696,8 +732,8 @@ draws the seal, the name, the hardware and the code itself. In the studio's
 Badge tab, **Load design folder** checks it (`ryoku-hub design check`) and lists
 what needs changing; **Preview on my card** shows it while the studio is open.
 
-**Wear it now.** **Wear on this machine** here, or **Use on my card** in the
-studio's Design section, keeps a checked design on this machine's card at
+**Wear it now.** **Wear on this machine** here keeps a checked design folder on
+this machine's card at
 once, with no approval, badge or plan: `ryoku-hub design wear
 <folder-or-zip>` (`backend/designwear.go`) copies it to
 `$XDG_CONFIG_HOME/ryoku/profile/design/`. Every `ryoku-hub badge status` reads
@@ -713,17 +749,21 @@ its still are drawn without it, nothing of it goes to Ryoku's servers, and
 friends' binders show the classic card on the live record. **Stop wearing**
 (`ryoku-hub design unwear`) removes it.
 
-**Have friends see it.** **Save for Mika** packs the checked folder to the
-chosen path, initially `~/Downloads/ryoku-design-<name>.zip`. Run `/card submit`
-with it in the **claim-badge** channel (team members may use their team
-channel). Mika checks the pack and that the linked GitHub login holds an active
-badge, then posts it to card-review; nothing shows until nero approves it. An
-approval counts only while the login holds an active badge: team.ryoku.dev
-lists it, every machine of that login wears it, and friends' binders show it.
+**Have friends see it.** **Submit** in Card Studio sends the design to
+`cards.ryoku.dev`. It needs a Ryoku Account with a Creator plan, or an Ember plan
+that includes Creator; a badge alone does not submit. The pack is opened only in an
+isolated virtual machine, which re-encodes every picture and draws the real card.
+An AI check then gives its opinion, and a maintainer approves or declines it in a
+private Discord channel or in Ryoku Centre. Nothing shows to friends until then.
+Submit shows where the design is, and why if it was declined.
+
+A team design linked to a badge is the owner's to approve. An approval counts only
+while the login holds an active badge: team.ryoku.dev lists it, every machine of that
+login wears it, and friends' binders show it.
 The approved design comes first: it takes the worn one's place, the private
 copy is removed, and wearing another is refused while it stands. The owner's
 Stand style is still drawn over any design on a card that wears it.
-An owner can paste the SHA from Mika's review to preview a pending submission.
+An owner can paste a pending pack's SHA to preview it.
 The newest signed approval timestamp per login wins. Reposting the same approval
 does nothing, and an older approval or a different one with the same timestamp
 cannot replace it.

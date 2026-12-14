@@ -252,3 +252,71 @@ func TestKnownHolderRecordFailuresRemainUnverified(t *testing.T) {
 		})
 	}
 }
+
+// A badge given, changed or removed in Ryoku Centre reaches the machine without pasting a code.
+func TestOwnBadgeFollowsTheTeamList(t *testing.T) {
+	owner, _, _ := badgeTestKeys(t)
+	setCardMachine(t)
+	t.Setenv("XDG_DATA_HOME", t.TempDir())
+	t.Setenv("PATH", t.TempDir())
+	seed, e := badgeDeviceSeed()
+	if e != nil {
+		t.Fatal(e)
+	}
+	mine, e := requestParse(requestCode(badgeDevicePublic(seed)))
+	if e != nil {
+		t.Fatal(e)
+	}
+	sign := func(req requestInfo, role byte) badgeInfo {
+		code, e := badgeSign(1, role, owner, req, "octo", "", 300)
+		if e != nil {
+			t.Fatal(e)
+		}
+		b, e := badgeParse(code)
+		if e != nil {
+			t.Fatal(e)
+		}
+		return b
+	}
+	other := mine
+	other.device = append([]byte{mine.device[0] ^ 1}, mine.device[1:]...)
+	stranger, first, second := sign(other, 5), sign(mine, 2), sign(mine, 4)
+	wire, reads := teamWireList{V: 1, Badges: []string{stranger.Code}}, 0
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		reads++
+		json.NewEncoder(w).Encode(wire)
+	}))
+	defer server.Close()
+	t.Setenv("RYOKU_TEAM_URL", server.URL)
+	is := func(refresh, held bool, id string) {
+		t.Helper()
+		b, h, published, _ := ownBadge(refresh)
+		if h != held || (held && (b.ID != id || !published)) {
+			t.Fatalf("refresh %v: held %v badge %s %s", refresh, h, b.Role, b.ID)
+		}
+	}
+	if is(false, false, ""); reads != 0 {
+		t.Fatal("a machine without a badge read the list in the background")
+	}
+	is(true, false, "")
+	wire.Badges = append(wire.Badges, first.Code)
+	is(true, true, first.ID)
+	is(false, true, first.ID)
+	// changed in Centre: the new badge is out before the old one is taken back
+	revoke, e := revokeSign(1, owner, first.ID, 300)
+	if e != nil {
+		t.Fatal(e)
+	}
+	wire.Badges = append(wire.Badges, second.Code)
+	is(true, true, first.ID)
+	wire.Revoked = []string{revoke}
+	is(true, true, second.ID)
+	if b, e := badgeActive(); e != nil || b.ID != second.ID {
+		t.Fatal("the new badge was not kept", b.ID, e)
+	}
+	if revoke, e = revokeSign(1, owner, second.ID, 300); e != nil {
+		t.Fatal(e)
+	}
+	wire.Revoked = append(wire.Revoked, revoke)
+	is(true, false, "")
+}
