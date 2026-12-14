@@ -9,6 +9,7 @@ Column {
     id: root
 
     required property string mode
+    required property bool showAmount
 
     width: parent ? parent.width : 0
     spacing: Tokens.s4
@@ -70,6 +71,7 @@ Column {
         collapsible: false
 
         SettingRow {
+            visible: root.showAmount
             width: parent.width
             label: I18n.tr("Amount")
             desc: I18n.tr("How far the whole composition travels")
@@ -89,7 +91,7 @@ Column {
 
         SettingRow {
             width: parent.width
-            divider: true
+            divider: root.showAmount
             label: I18n.tr("Idle style")
             desc: I18n.tr("Movement while the pointer rests")
             block: true

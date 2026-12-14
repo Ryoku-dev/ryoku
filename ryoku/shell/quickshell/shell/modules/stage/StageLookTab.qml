@@ -9,6 +9,7 @@ Column {
     id: root
 
     required property string mode
+    required property bool showEdge
 
     width: parent ? parent.width : 0
     spacing: Tokens.s4
@@ -26,6 +27,7 @@ Column {
         collapsible: false
 
         SettingRow {
+            visible: root.showEdge
             width: parent.width
             label: I18n.tr("Edge softness")
             desc: I18n.tr("Feather the boundary between a cut-out and its backdrop")
@@ -43,7 +45,7 @@ Column {
 
         SettingRow {
             width: parent.width
-            divider: true
+            divider: root.showEdge
             label: I18n.tr("Shadow strength")
             desc: I18n.tr("Separate near layers from the wallpaper")
                 + " · " + root.pct(root.cfg.shadow(root.mode))

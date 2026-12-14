@@ -9,6 +9,7 @@ Column {
     id: root
 
     required property string mode
+    required property bool showAmount
 
     width: parent ? parent.width : 0
     spacing: Tokens.s4
@@ -79,6 +80,7 @@ Column {
         }
 
         SettingRow {
+            visible: root.showAmount
             width: parent.width
             divider: true
             label: I18n.tr("Strength")

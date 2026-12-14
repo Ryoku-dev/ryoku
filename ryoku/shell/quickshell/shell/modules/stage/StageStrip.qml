@@ -298,7 +298,15 @@ Item {
         }
     }
 
+    // The inspector takes these controls back on narrow screens and in Layers.
+    Binding {
+        target: strip.scene
+        property: "quickControls"
+        value: strip.showEffects && strip.visible && !!effects.item?.wide
+    }
+
     Loader {
+        id: effects
         anchors.fill: parent
         anchors.margins: LithicTokens.space.s2
         active: strip.showEffects

@@ -12,6 +12,7 @@ QtObject {
     id: scene
 
     property string wall: ""
+    property bool quickControls: false
 
     readonly property var backend: StageCfg.StageBackend
     readonly property var cfg: StageCfg.Config

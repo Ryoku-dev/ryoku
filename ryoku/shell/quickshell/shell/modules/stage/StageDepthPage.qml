@@ -233,11 +233,13 @@ Item {
             StageMotionTab {
                 visible: page.mode === "parallax" && page.tab === "motion"
                 width: parent.width
+                showAmount: !page.scene?.quickControls
                 mode: page.mode
             }
             StageLookTab {
                 visible: page.editing && page.tab === "look"
                 width: parent.width
+                showEdge: page.mode !== "depth" || !page.scene?.quickControls
                 mode: page.mode
             }
             Tabs {
@@ -262,6 +264,7 @@ Item {
             StageCameraTab {
                 visible: page.mode === "spatial" && page.tab === "camera"
                 width: parent.width
+                showAmount: !page.scene?.quickControls
                 mode: page.mode
             }
             Loader {
