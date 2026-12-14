@@ -170,14 +170,15 @@ Item {
                     readonly property var device: page.byAddress[address] || null
                     readonly property bool pairing: page.busy
                         && page.pairingAddress === address
+                    readonly property string progress: pairing ? I18n.tr("Connecting…") : BtLink.progress(device)
                     readonly property int batteryLevel: BtLink.batteryLevel(device)
 
                     width: parent.width
                     icon: BtLink.glyphFor(device)
                     title: BtLink.label(device)
-                    subtitle: pairing ? I18n.tr("Connecting…") : page.subtitle(device)
+                    subtitle: progress || page.subtitle(device)
                     selected: !!device && device.connected
-                    enabled: !page.busy
+                    enabled: !page.busy && progress === ""
                     divider: index > 0
                     onClicked: page.activate(device)
 
@@ -191,7 +192,7 @@ Item {
 
                     K.Button {
                         z: 2
-                        text: deviceRow.pairing ? I18n.tr("Connecting…")
+                        text: deviceRow.progress !== "" ? deviceRow.progress
                             : (deviceRow.device && deviceRow.device.connected
                                 ? I18n.tr("Disconnect") : I18n.tr("Connect"))
                         variant: deviceRow.selected ? "filled" : "outline"

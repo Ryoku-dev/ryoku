@@ -127,6 +127,16 @@ Singleton {
         return BtName.label(d) || I18n.tr("Unknown");
     }
 
+    // What the link is doing right now, or "" while it rests. Any surface can have
+    // started it, so this reads BlueZ's own state rather than a local busy flag.
+    function progress(d) {
+        if (d && d.state === BluetoothDeviceState.Disconnecting)
+            return I18n.tr("Disconnecting…");
+        if (d && d.state === BluetoothDeviceState.Connecting)
+            return I18n.tr("Connecting…");
+        return "";
+    }
+
     // A saved device is one BlueZ holds a bond for; a pair without a bond is a
     // half-pair that cannot reconnect, so it reads as discovered and offers Pair
     // again. The rule lives in BtName so the Hub reads the same answer.

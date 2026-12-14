@@ -24,6 +24,7 @@ Item {
     property string busyAddress: ""
     property string errorText: ""
     readonly property bool busy: linkProcess.running
+    readonly property bool disconnecting: root.busy && linkProcess.command[1] === "disconnect"
 
     readonly property var devices: root.adapterEnabled
         ? BluetoothPower.devices.filter(device => !!device) : []
@@ -158,13 +159,16 @@ Item {
         readonly property bool linked: !!deviceRow.device && deviceRow.device.connected
         readonly property bool connecting: root.busy
             && root.busyAddress === String(deviceRow.device ? deviceRow.device.address : "")
+        readonly property string progress: deviceRow.connecting
+            ? (root.disconnecting ? I18n.tr("Disconnecting…") : I18n.tr("Connecting…"))
+            : BtLink.progress(deviceRow.device)
 
         s: root.s
         plated: true
         plateOn: deviceRow.linked
         glyph: BtLink.glyphFor(deviceRow.device)
         title: BtLink.label(deviceRow.device)
-        meta: root.deviceStatus(deviceRow.device)
+        meta: deviceRow.progress || root.deviceStatus(deviceRow.device)
 
         CornerButton {
             anchors.verticalCenter: parent.verticalCenter
@@ -190,11 +194,11 @@ Item {
             anchors.verticalCenter: parent.verticalCenter
             s: root.s
             compact: true
-            text: deviceRow.connecting ? I18n.tr("Connecting…")
+            text: deviceRow.progress !== "" ? deviceRow.progress
                 : deviceRow.linked ? I18n.tr("Disconnect")
                 : deviceRow.known ? I18n.tr("Connect")
                 : I18n.tr("Pair")
-            armed: !root.busy
+            armed: !root.busy && deviceRow.progress === ""
             onAct: root.primaryAction(deviceRow.device)
         }
     }

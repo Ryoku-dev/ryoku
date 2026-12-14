@@ -56,6 +56,8 @@ Column {
     function statusOf(d) {
         if (!d) return "";
         if (page.busy && page.pairingAddr === String(d.address || "")) return I18n.tr("Connecting\u2026");
+        var progress = BtLink.progress(d);
+        if (progress !== "") return progress;
         if (d.connected) return I18n.tr("Connected");
         return BtLink.typeLabel(d);
     }
@@ -135,7 +137,7 @@ Column {
         width: parent ? parent.width : 0
         position: Segments.position(row.index, row.count)
         selected: row.modelData.connected === true
-        clickable: !row.modelData.connected && !page.busy
+        clickable: !row.modelData.connected && !page.busy && BtLink.progress(row.modelData) === ""
         icon: page.glyphFor(row.modelData)
         headline: BtLink.label(row.modelData)
         supporting: page.statusOf(row.modelData)
@@ -164,7 +166,7 @@ Column {
         IconButton {
             anchors.verticalCenter: parent.verticalCenter
             visible: row.modelData.connected === true
-            enabled: !page.busy
+            enabled: !page.busy && BtLink.progress(row.modelData) === ""
             icon: "link_off"
             iconSize: 20
             tip: I18n.tr("Disconnect")

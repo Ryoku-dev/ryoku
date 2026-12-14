@@ -16,6 +16,7 @@ Item {
 
     // a failed link, shown above the lists until the next action or reopen.
     property string errorText: ""
+    property string linkingAddress: ""
 
     readonly property var adapter: BluetoothPower.adapter
     readonly property bool hasAdapter: BluetoothPower.available
@@ -94,6 +95,9 @@ Item {
         var a = [];
         if (!d)
             return a;
+        var progress = d.address === root.linkingAddress ? I18n.tr("Connecting…") : BtLink.progress(d);
+        if (progress !== "")
+            return [{ label: progress, act: "" }];
         var saved = BtLink.isSaved(d);
         // a connected device is disconnectable whether or not the bond survived;
         // a half-pair that is up still needs a way to drop the link
@@ -132,6 +136,7 @@ Item {
         if (!d || linkProc.running)
             return;
         root.errorText = "";
+        root.linkingAddress = d.address;
         linkProc.command = BtLink.linkCommand(d.address, root.adapter);
         linkProc.running = false;
         linkProc.running = true;
@@ -146,6 +151,7 @@ Item {
         stdout: StdioCollector { onStreamFinished: linkProc.collected += this.text }
         stderr: StdioCollector { onStreamFinished: linkProc.collected += this.text }
         onExited: code => {
+            root.linkingAddress = "";
             if (code !== 0) {
                 const lines = linkProc.collected.trim().split("\n");
                 const msg = lines.length ? lines[lines.length - 1].trim() : "";
@@ -285,6 +291,7 @@ Item {
                         id: actionButton
                         required property var modelData
                         selected: true
+                        enabled: actionButton.modelData.act !== ""
                         width: parent.width
                         minH: actionLabel.implicitHeight + actionButton.pad * 2
                         onClicked: root.runDeviceAction(devRow.dev, actionButton.modelData.act)
