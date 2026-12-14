@@ -104,7 +104,7 @@ done
 # executable POSIX scripts, correct user-service defaults, and shellcheck-clean.
 for helper in "$INIT/lib/wait-for" "$INIT/env/xdg-dirs" "$INIT/session/session-start"; do
 	[[ -x $helper ]] || fail "helper is not executable: $helper"
-	head -1 "$helper" | grep -q '^#!/bin/sh$' || fail "helper must be #!/bin/sh (Void dash): $helper"
+	grep -q '^#!/bin/sh$' <<<"$(head -1 "$helper")" || fail "helper must be #!/bin/sh (Void dash): $helper"
 done
 
 session_start=$INIT/session/session-start
@@ -147,7 +147,7 @@ done
 
 while IFS= read -r svc; do
 	[[ -x $svc/run ]] || fail "service run is not executable: $svc"
-	head -1 "$svc/run" | grep -q '^#!/bin/sh$' || fail "run must be #!/bin/sh (Void dash): $svc/run"
+	grep -q '^#!/bin/sh$' <<<"$(head -1 "$svc/run")" || fail "run must be #!/bin/sh (Void dash): $svc/run"
 	grep -qF '. "${RYOKU_INIT_LIB:-/usr/lib/ryoku/runit}/wait-for"' "$svc/run" \
 		|| fail "run does not source the installed wait-for helper: $svc/run"
 	grep -q '^load_session_env$' "$svc/run" || fail "run does not load the session env: $svc/run"
@@ -160,7 +160,7 @@ while IFS= read -r svc; do
 	fi
 	if [[ -f $svc/finish ]]; then
 		[[ -x $svc/finish ]] || fail "service finish is not executable: $svc"
-		head -1 "$svc/finish" | grep -q '^#!/bin/sh$' || fail "finish must be #!/bin/sh: $svc/finish"
+		grep -q '^#!/bin/sh$' <<<"$(head -1 "$svc/finish")" || fail "finish must be #!/bin/sh: $svc/finish"
 	fi
 done < <(find "$INIT/user" "$INIT/system" -mindepth 1 -maxdepth 1 -type d | sort)
 
@@ -172,7 +172,7 @@ fi
 
 for run in "$INIT"/user/*/run; do
 	if grep -q '^wait_env ' "$run"; then
-		grep -A1 '^wait_env ' "$run" | grep -q '^load_session_env$' \
+		grep -q '^load_session_env$' <<<"$(grep -A1 '^wait_env ' "$run")" \
 			|| fail "env-gated service does not reload the envdir after its wait: $run"
 	fi
 done
@@ -250,7 +250,7 @@ check_parity() {
 	if [[ -n $bin ]]; then
 		local base=${bin##*/}
 		if [[ $base == systemctl ]]; then
-			grep -v '^[[:space:]]*#' "$run" | grep -qE '(^|[[:space:]])(sv|ryoku-host svc) ' \
+			grep -qE '(^|[[:space:]])(sv|ryoku-host svc) ' <<<"$(grep -v '^[[:space:]]*#' "$run")" \
 				|| parity_fail "systemctl ExecStart of $unit has no sv or ryoku-host svc call in $run"
 		else
 			grep -qF "$base" "$run" || parity_fail "ExecStart binary $base of $unit not found in $run"
