@@ -62,3 +62,6 @@ jobs:
       - name: Check the login screen guard
         shell: bash
         run: RYOKU_PATH="$PWD" tests/sddm-greeter-guard.sh
+      - name: Check a switched window manager is selected at sign-in
+        shell: bash
+        run: RYOKU_PATH="$PWD" tests/sddm-greeter-session.sh
