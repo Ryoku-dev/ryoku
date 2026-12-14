@@ -63,7 +63,8 @@ func noDisplayDesktopEntries(roots []string) []desktopEntryMetadata {
 	entries := make([]desktopEntryMetadata, 0, 32)
 	for _, root := range roots {
 		var found []candidate
-		_ = filepath.WalkDir(root, func(path string, entry fs.DirEntry, err error) error {
+		// The slash follows a root that is itself a link, as in a Nix profile.
+		_ = filepath.WalkDir(root+"/", func(path string, entry fs.DirEntry, err error) error {
 			if err != nil || entry.IsDir() || !strings.HasSuffix(entry.Name(), ".desktop") {
 				return nil
 			}

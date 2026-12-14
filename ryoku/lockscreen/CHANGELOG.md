@@ -1,6 +1,10 @@
 # Changelog: lockscreen/
 
 ## Unreleased
+- **Apps installed with Nix show in the launcher, with their icons.** Nothing
+  put a Nix profile's share folder in `XDG_DATA_DIRS`, so no reader of it could
+  find them. `ryoku-wayland-session` adds the profiles a machine has, after the
+  login profile and behind the system's own folders. NixOS is left alone.
 - **A window manager picked in Settings is the one that starts.** SDDM
   preselects the last session it logged in, and nothing told it about a switch,
   so signing out or rebooting brought the old one back. `ryoku wm use` now

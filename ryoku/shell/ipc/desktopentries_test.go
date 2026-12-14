@@ -15,7 +15,12 @@ func TestNoDisplayDesktopEntriesIncludesNestedAndKeepsRootPrecedence(t *testing.
 	writeDesktopEntry(t, filepath.Join(system, "org.example.hidden.desktop"), true)
 	touch(t, filepath.Join(system, "not-a-desktop.txt"))
 
-	got := noDisplayDesktopEntries([]string{user, system})
+	linked := filepath.Join(t.TempDir(), "applications")
+	if err := os.Symlink(system, linked); err != nil {
+		t.Fatal(err)
+	}
+
+	got := noDisplayDesktopEntries([]string{user, linked})
 	if len(got) != 2 || got[0].ID != "vendor-nested.desktop" || got[1].ID != "org.example.hidden.desktop" {
 		t.Fatalf("noDisplayDesktopEntries = %v", got)
 	}

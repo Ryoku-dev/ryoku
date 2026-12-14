@@ -15,6 +15,45 @@
 # a broken greeter from hanging login.
 set -u
 
+# Apps from a Nix profile keep their launchers and icons in its share folder,
+# which a fish login or a single-user install never lists. nix_data_dirs prints
+# the ones this machine has; NixOS builds the list itself.
+nix_data_dirs() {
+  local root="${RYOKU_NIX_TEST_ROOT:-}" dir
+  [[ -e $root/etc/NIXOS ]] && return 0
+  for dir in "$HOME/.nix-profile/share" \
+    "${XDG_STATE_HOME:-$HOME/.local/state}/nix/profile/share" \
+    "$root/nix/var/nix/profiles/default/share"; do
+    [[ -d $dir ]] && printf '%s\n' "$dir"
+  done
+  return 0
+}
+
+# They go last, so a system app wins over its Nix twin. Login profiles unset or
+# extend the list, hence the base: theirs, the user manager's, the XDG default.
+add_nix_data_dirs() {
+  local base="${XDG_DATA_DIRS:-}" dir have
+  local -a listed
+  [[ -n $base ]] || base=$(systemctl --user show-environment 2>/dev/null |
+    sed -n 's/^XDG_DATA_DIRS=//p')
+  [[ -n $base ]] || base=/usr/local/share:/usr/share
+  while IFS= read -r dir; do
+    IFS=: read -ra listed <<<"$base"
+    for have in "${listed[@]}"; do
+      [[ $have -ef $dir ]] && continue 2
+    done
+    base+=":$dir"
+  done < <(nix_data_dirs)
+  export XDG_DATA_DIRS="$base"
+}
+
+# The second half of a Nix login, run once the login profile has been read.
+if [[ ${1:-} == ryoku-nix-session ]]; then
+  shift
+  add_nix_data_dirs
+  exec "$@"
+fi
+
 # environment.d is loaded by the user manager, not by the compositor process
 # SDDM starts. Pull only Ryoku's shared session contract into this launcher so
 # apps started directly by compositor keybinds see the same Qt, GTK, cursor,
@@ -173,11 +212,10 @@ trap 'forward_signal TERM' TERM
 trap 'forward_signal INT' INT
 trap 'forward_signal HUP' HUP
 
-if [[ -x $default ]]; then
-  "$default" "$@" >&2 &
-else
-  "$@" >&2 &
-fi
+launch=("$@")
+[[ -z $(nix_data_dirs) ]] || launch=("$0" ryoku-nix-session "$@")
+[[ ! -x $default ]] || launch=("$default" "${launch[@]}")
+"${launch[@]}" >&2 &
 child_pid=$!
 
 while :; do
