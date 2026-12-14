@@ -118,7 +118,9 @@ private:
     QElapsedTimer m_clock;
     QList<qreal> m_levels;
     std::array<unsigned char, MaxBars * 2> m_binaryFrame{};
+    std::array<unsigned char, MaxBars * 2> m_previousFrame{};
     std::array<qreal, MaxBars> m_frameLevels{};
+    qint64 m_frameChangedMs = 0;
     qsizetype m_frameBytes = 0;
     QString m_configPath;
     bool m_configOnDisk = false;

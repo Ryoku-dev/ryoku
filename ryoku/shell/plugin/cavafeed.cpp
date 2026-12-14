@@ -14,6 +14,7 @@ constexpr int InitialRestartDelayMs = 1200;
 constexpr int MaximumRestartDelayMs = 30000;
 constexpr int StopGraceMs = 500;
 constexpr int SilenceDelayMs = 1000;
+constexpr int StuckFrameMs = 250;
 constexpr qreal PeakTarget = 0.6;
 constexpr qreal PeakReleaseMs = 8000.0;
 constexpr qreal QuietBoostMax = 8.0;
@@ -323,11 +324,21 @@ void CavaFeed::processFrame() {
     const qint64 elapsed = m_lastFrameMs >= 0 ? std::min(now - m_lastFrameMs, qint64(1000)) : 0;
     qreal frameMax = 0.0;
 
+    // When PipeWire pauses the stream mid-sound, cava 1.0.0 can analyse its last
+    // samples over and over. Live sound never repeats a frame exactly, so a
+    // frame that stays the same is silence, not a wave frozen on the bar.
+    const auto frameEnd = m_binaryFrame.begin() + m_bars * 2;
+    if (!std::equal(m_binaryFrame.begin(), frameEnd, m_previousFrame.begin())) {
+        std::copy(m_binaryFrame.begin(), frameEnd, m_previousFrame.begin());
+        m_frameChangedMs = now;
+    }
+    const bool stuck = now - m_frameChangedMs > StuckFrameMs;
+
     for (int i = 0; i < m_bars; ++i) {
         const int byte = i * 2;
         const quint16 sample = static_cast<quint16>(m_binaryFrame[byte]) |
                                (static_cast<quint16>(m_binaryFrame[byte + 1]) << 8);
-        const qreal value = static_cast<qreal>(sample) / 65535.0;
+        const qreal value = stuck ? 0.0 : static_cast<qreal>(sample) / 65535.0;
         m_frameLevels[i] = value;
         frameMax = std::max(frameMax, value);
     }
