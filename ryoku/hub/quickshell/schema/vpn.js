@@ -21,7 +21,10 @@ var rows = [
     { id: "vpn-profiles", section: "profiles", label: "VPN profiles",
       detail: "OpenVPN and other profiles added through NetworkManager",
       keywords: ["openvpn", "openconnect", "ipsec", "l2tp", "pptp", "vpn plugin", "connect", "disconnect", "auto-connect",
-                 "autoconnect", "server", "networkmanager"] }
+                 "autoconnect", "server", "networkmanager"] },
+    { id: "warp", section: "profiles", label: "Cloudflare WARP",
+      detail: "Switch WARP on or off while Cloudflare's client is installed",
+      keywords: ["cloudflare", "warp", "warp-cli", "1.1.1.1", "zero trust", "connect", "disconnect"] }
 ];
 
 var related = ["wifi", "dns"];

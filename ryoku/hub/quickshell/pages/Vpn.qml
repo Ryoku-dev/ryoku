@@ -1,4 +1,5 @@
 import QtQuick
+import Quickshell.Io
 import Lithic
 import Ryoku.Ui as RU
 import Ryoku.Ui.Singletons
@@ -35,12 +36,55 @@ Item {
         if (vpn.join("\n") !== root.vpnIds.join("\n"))
             root.vpnIds = vpn;
     }
-    Component.onCompleted: root.syncIds()
+    Component.onCompleted: {
+        root.syncIds();
+        warpRead.running = true;
+    }
     Connections {
         target: NetworkLink
         function onWireguardChanged() { root.syncIds(); }
         function onVpnChanged() { root.syncIds(); }
     }
+
+    // Cloudflare's client keeps its own tunnel outside NetworkManager; empty while it is not installed
+    property string warpStatus: ""
+    readonly property bool warpOn: /^Connect(ed|ing)/.test(root.warpStatus)
+
+    function setWarp(on) {
+        root.setError("warp", "");
+        warpSwitch.command = ["warp-cli", on ? "connect" : "disconnect"];
+        warpSwitch.running = true;
+    }
+
+    Process {
+        id: warpRead
+        command: ["sh", "-c", "command -v warp-cli >/dev/null && exec warp-cli status 2>&1"]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                var lines = this.text.trim().split("\n");
+                root.warpStatus = (lines.find(l => l.indexOf("Status update:") === 0) || lines[0]).replace(/^Status update:\s*/, "");
+            }
+        }
+    }
+
+    Process {
+        id: warpSwitch
+        stderr: StdioCollector { id: warpProblem }
+        onExited: code => {
+            if (code !== 0)
+                root.setError("warp", warpProblem.text.trim().split("\n").pop() || I18n.tr("The VPN change failed."));
+            warpRead.running = true;
+        }
+    }
+
+    Timer {
+        interval: 3000
+        repeat: true
+        running: root.visible && root.warpStatus !== "" && !warpSwitch.running
+        onTriggered: warpRead.running = true
+    }
+
+    onVisibleChanged: if (root.visible) warpRead.running = true
 
     readonly property var schema: ({
         title: Schema.title,
@@ -273,6 +317,31 @@ Item {
                     model: root.vpnIds
                     delegate: ConnectionItem {
                         wireguard: false
+                    }
+                }
+
+                NetRow {
+                    host: page
+                    rowId: visible ? "warp" : ""
+                    visible: root.warpStatus !== ""
+                    title: "Cloudflare WARP"
+                    detail: warpPace.slow ? I18n.tr("Working…") : root.warpStatus
+                    error: root.errors["warp"] || ""
+                    canRetry: false
+
+                    Pace { id: warpPace; running: warpSwitch.running }
+
+                    Toggle {
+                        id: warpToggle
+                        anchors.verticalCenter: parent.verticalCenter
+                        enabled: !warpSwitch.running
+                        checked: root.warpOn
+                        Accessible.name: I18n.tr("Switch %1 on or off").arg("Cloudflare WARP")
+                        onToggled: {
+                            var want = warpToggle.checked;
+                            warpToggle.checked = Qt.binding(() => root.warpOn);
+                            root.setWarp(want);
+                        }
                     }
                 }
             }

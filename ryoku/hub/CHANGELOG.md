@@ -2,6 +2,7 @@
 
 ## Unreleased
 - **Settings wears each style for real.** Material is now Material 3: pill buttons, grouped rows, tonal surfaces, ripples and spring motion, without Lithic's rulers, numbers and marks. Adwaita and Fluent have their own sizes, sidebars and lists too. Lithic looks as it did.
+- The VPN page switches Cloudflare WARP on or off while its client is installed (#65).
 - **Settings shows only what you have.** Subshells, bars, docks, launchers, notifications, pop-ups, lock screens, widget sets and terminal greetings no longer offer anything to install. Each page has an Open Ryostore button for more. Update and Remove stay.
 - Desktop add-ons no longer has a Bundles section, and Account profiles shows only when this computer has one.
 - Launchers that come with Ryoku have a picture of their own in App launcher.
