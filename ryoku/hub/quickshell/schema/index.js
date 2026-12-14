@@ -12,6 +12,7 @@
 .import "quick-settings.js" as QuickSettings
 .import "desktop-dock.js" as DesktopDock
 .import "updates.js" as Updates
+.import "system-check.js" as SystemCheck
 .import "fonts-icons.js" as FontsIcons
 .import "animations.js" as Animations
 .import "keyboard.js" as Keyboard
@@ -95,6 +96,7 @@ var byFile = {
     "Bar": Bar,
     "Displays": Displays,
     "Updates": Updates,
+    "SystemCheck": SystemCheck,
     "Shortcuts": Shortcuts,
     "Style": Style
 };

@@ -1362,9 +1362,10 @@ itself opens the page.
 - The registry's `attention` probes run once when Settings opens. A probe is a
   command that prints nothing, `null`, `false` or `{ "pending": false }` when
   nothing waits, or a JSON object whose fields override the registry entry's.
-  `ryoku-hub wm pending`, `gpu mode pending` and `gpu mux pending` are the
-  probes today, so a switch that waits for a log out or a restart is still
-  listed after Settings was closed and opened again.
+  `ryoku-hub wm pending`, `gpu mode pending` and `gpu mux pending` keep a switch
+  that waits for a log out or a restart listed after Settings was closed and
+  opened again. `ryoku doctor --pending` lists what the last doctor run found
+  broken.
 - A page raises and clears items as it acts (`Attention.raise(id, item)`,
   `Attention.clear(id)`), or runs a registry probe again after it changed what
   the probe reads (`Attention.probe(id)`).

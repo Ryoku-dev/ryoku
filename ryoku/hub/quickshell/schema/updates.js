@@ -77,4 +77,4 @@ var rows = [
       control: "action", actionText: "Show" }
 ];
 
-var related = ["about", "backup-import"];
+var related = ["system-check", "about", "backup-import"];

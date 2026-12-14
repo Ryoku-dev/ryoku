@@ -27,7 +27,7 @@ var categories = [
     { id: "accounts", label: "Accounts", glyph: "group",
       pages: ["users", "sign-in"] },
     { id: "system", label: "System", glyph: "settings",
-      pages: ["power", "graphics", "performance", "time-language", "backup-import", "about"] },
+      pages: ["power", "graphics", "performance", "time-language", "backup-import", "system-check", "about"] },
     { id: "updates", label: "Updates", glyph: "system_update", pages: ["updates"] }
 ];
 
@@ -141,6 +141,8 @@ var pages = {
         keywords: ["language", "locale", "region", "formats", "24-hour clock", "time zone", "timezone", "location", "units", "weather units", "date"] },
     "backup-import": { title: "Backup & import", category: "system", file: "BackupImport",
         keywords: ["import", "backup", "export", "restore", "dotfiles", "migrate", "reset all"] },
+    "system-check": { title: "System check", category: "system", file: "SystemCheck",
+        keywords: ["doctor", "health", "problems", "errors", "repair", "fix", "broken", "diagnose", "troubleshoot", "warnings", "ryoku doctor", "ask doctor"] },
     "about": { title: "About", category: "system", file: "About",
         keywords: ["about", "version", "edition", "hardware", "credits"] },
 
@@ -163,6 +165,7 @@ var aliases = {
     "gamebar": "game-bar", "installed": "installed-apps", "uninstall": "installed-apps", "packages": "installed-apps",
     "gpk": "installed-apps", "ryoni": "ryoku-apps", "agents": "ryoku-apps", "defaults": "default-apps", "at-login": "startup-apps",
     "desktop-add-ons": "add-ons", "at-sign-in": "startup-apps",
+    "doctor": "system-check", "health": "system-check", "check": "system-check", "troubleshoot": "system-check",
     "account": "ryoku-account", "ryoku-accounts": "ryoku-account", "creator": "ryoku-account", "ember": "ryoku-account"
 };
 
@@ -197,7 +200,10 @@ var attention = [
     { id: "plugins-rebuild", get: ["ryoku-hub", "desktop", "plugins", "pending"], page: "window-manager", row: "plugins-rebuild",
       title: "Rebuild %1 for the window manager",
       detail: "A plugin built for an earlier compositor does not load until it is rebuilt for %2.",
-      actionText: "Open Window Manager" }
+      actionText: "Open Window Manager" },
+    { id: "system-check", get: ["ryoku", "doctor", "--pending"], page: "system-check",
+      title: "The last system check found problems: %1", detail: "Ryoku can repair some of them for you.",
+      actionText: "Open System check" }
 ];
 
 // a page id after alias resolution, or "" when nothing answers to it
@@ -245,7 +251,7 @@ var kanji = {
     "voice-typing": "音声", "add-ons": "拡張",
     "users": "人々", "sign-in": "認証",
     "power": "電力", "graphics": "演算", "performance": "性能", "time-language": "言語",
-    "backup-import": "取込", "about": "概要", "updates": "更新"
+    "backup-import": "取込", "system-check": "診断", "about": "概要", "updates": "更新"
 };
 
 function gloss(id) {
@@ -268,7 +274,7 @@ var glyphs = {
     "screen-capture": "screenshot_monitor", "voice-typing": "mic", "add-ons": "extension",
     "users": "group", "sign-in": "fingerprint",
     "power": "battery_charging_full", "graphics": "developer_board", "performance": "speed",
-    "time-language": "language", "backup-import": "backup", "about": "info",
+    "time-language": "language", "backup-import": "backup", "system-check": "stethoscope", "about": "info",
     "updates": "system_update"
 };
 

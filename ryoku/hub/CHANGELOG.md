@@ -1,6 +1,11 @@
 # Changelog: ryoku/hub/
 
 ## Unreleased
+- **System > System check** shows what `ryoku doctor` found. Repair one thing or all
+  of it with the password asked for on the page, ignore what you do not mind, or
+  hand it to Ryoni's Doctor.
+- **Updates says when something still needs a look** after an update, and **Ask
+  Doctor** explains a failed one.
 - **Ryoku apps offers Ryofiles (experimental)**, a file manager in your Ryoku style. It is at an early stage, so nothing installs it for you.
 - **Card Studio is a canvas.** Start from a ready-made design, drag shapes, icons and
   pictures onto the card, draw with a brush or a pen, and edit words where they

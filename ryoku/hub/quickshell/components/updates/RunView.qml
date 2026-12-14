@@ -3,6 +3,7 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import Lithic
 import Ryoku.Ui.Singletons
+import "../check"
 
 // one update run: its state and clock, the progress blade, the steps with how
 // long each took, the question or password it waits on, and what to do once it settles
@@ -382,10 +383,38 @@ Column {
         }
     }
 
+    // the update landed, and its own health check still found something
+    Column {
+        width: view.width
+        visible: view.run.phase === "done" && view.run.issues.length > 0
+        spacing: LithicTokens.space.s1
+
+        Label {
+            width: parent.width
+            text: view.run.issues.length === 1 ? I18n.tr("One thing still needs a look.") : I18n.tr("%1 things still need a look.").arg(view.run.issues.length)
+            typeRole: "row"
+            ink: Lithic.amber
+            wrapMode: Text.Wrap
+            elide: Text.ElideNone
+        }
+        Repeater {
+            model: view.run.issues.slice(0, 4)
+            delegate: Label {
+                required property var modelData
+                width: view.width
+                text: modelData.name + ": " + modelData.detail
+                typeRole: "detail"
+                wrapMode: Text.Wrap
+                elide: Text.ElideRight
+                maximumLineCount: 2
+            }
+        }
+    }
+
     Label {
         width: view.width
-        visible: view.run.actionError !== ""
-        text: view.run.actionError
+        visible: text !== ""
+        text: view.run.actionError || askDoctor.error
         typeRole: "detail"
         ink: Lithic.jasper
         wrapMode: Text.Wrap
@@ -407,6 +436,19 @@ Column {
                 view.run.pressedBy(doneButton);
                 view.run.dismiss();
             }
+        }
+        Plaque {
+            visible: view.run.phase === "done" && view.run.issues.length > 0
+            kind: "tonal"
+            glyph: "fact_check"
+            text: I18n.tr("See what it found")
+            onClicked: view.hub.navigate("system-check")
+        }
+        AskDoctor {
+            id: askDoctor
+            hub: view.hub
+            about: view.run.phase === "error" ? "update" : ""
+            visible: view.run.phase === "error" && !view.run.stopped || view.run.phase === "done" && view.run.issues.length > 0
         }
         Plaque {
             visible: view.run.phase === "error" && view.run.snapshotsSupported && view.run.snapshot !== ""

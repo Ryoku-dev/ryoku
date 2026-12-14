@@ -59,6 +59,7 @@ var still = {
     "performance": "Low power mode and idle parts",
     "time-language": "Language, formats and time zone",
     "backup-import": "Import, export and reset",
+    "system-check": "Finds problems and repairs them",
     "about": "This computer and credits",
     "displays": "Arrangement, modes and night light"
 };

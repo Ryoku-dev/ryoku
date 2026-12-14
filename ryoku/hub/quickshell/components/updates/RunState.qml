@@ -22,6 +22,8 @@ Item {
     property string piecesStep: ""
     property bool firstBuild: false
     property var logLines: []
+    // checks doctor left open at the end of this run: { id, name, detail }
+    property var issues: []
     property string activity: ""
     property var watch: ({})
     property string errorMsg: ""
@@ -213,6 +215,7 @@ Item {
             run.logKey = lk;
             run.logLines = o.log || [];
         }
+        run.issues = Array.isArray(o.issues) ? o.issues : [];
         var p = o.prompt || {};
         // a fresh question: the last answer was judged
         if ((p.id || "") !== run.promptId) {

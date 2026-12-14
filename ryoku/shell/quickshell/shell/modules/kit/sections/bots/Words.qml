@@ -16,7 +16,7 @@ QtObject {
         wake: I18n.tr("Wake this chat?"), schedule: I18n.tr("Change this schedule?"), hire: I18n.tr("Create this bot?"),
         assign: I18n.tr("Assign this task?"), vault: I18n.tr("Use a saved credential?"), secret: I18n.tr("A secret is needed"), show: I18n.tr("Show this file?"),
         "connector-access": I18n.tr("Change connector access?"), ryoport: I18n.tr("Allow this Ryoport action?"),
-        "ryoport-view": I18n.tr("Open the guest view?"), "ryoku-desktop": I18n.tr("Allow this desktop action?")
+        "ryoport-view": I18n.tr("Open the guest view?"), "ryoku-desktop": I18n.tr("Allow this desktop action?"), doctor: I18n.tr("Repair this?")
     })
 
     // a bot's shell command arrives under two lines of label
