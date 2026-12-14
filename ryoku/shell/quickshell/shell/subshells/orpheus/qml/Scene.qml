@@ -636,6 +636,50 @@ Item {
         Bus.run(["hub", "open", section].join(" "));
     }
 
+    // The logo and the actions module open the same set of things.
+    function runAction(id) {
+        switch (id) {
+        case "settings":
+            openSettings("");
+            break;
+        case "launcher":
+            toggleLauncher();
+            break;
+        case "ask":
+            openAsk();
+            break;
+        case "overview":
+            toggleOverview();
+            break;
+        case "clipboard":
+            toggleClipboard();
+            break;
+        case "capture":
+            Spawn.run(["ryoku-cmd-ryoshot"]);
+            break;
+        case "wallpaper":
+            Quickshell.execDetached(["ryogami", "wallpaper", "ui"]);
+            break;
+        case "hub":
+            openHub("");
+            break;
+        }
+    }
+
+    function actionHint(id) {
+        switch (id) {
+        case "settings": return "Orpheus settings";
+        case "launcher": return "App launcher";
+        case "ask": return "Ask Ryoku";
+        case "overview": return "Window overview";
+        case "clipboard": return "Clipboard history";
+        case "capture": return "Screen capture";
+        case "wallpaper": return "Wallpaper picker";
+        case "hub": return "Ryoku Settings";
+        default: return "Shortcut";
+        }
+    }
+
     // The launcher card is created before its field can take focus, and the
     // scope restore below lands on the card root, so hand focus on to the field.
     onCardKeyChanged: if (cardKey !== "") {

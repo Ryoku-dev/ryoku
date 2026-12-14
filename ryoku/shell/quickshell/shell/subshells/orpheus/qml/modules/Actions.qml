@@ -1,8 +1,6 @@
 pragma ComponentBehavior: Bound
 
 import QtQuick
-import Quickshell
-import Ryoku.Ui.Singletons
 import "../kit" as K
 import "../settings" as S
 
@@ -44,45 +42,6 @@ Item {
         }
     }
 
-    function hintFor(id) {
-        switch (id) {
-        case "launcher": return "App launcher";
-        case "ask": return "Ask Ryoku";
-        case "overview": return "Window overview";
-        case "clipboard": return "Clipboard history";
-        case "capture": return "Screen capture";
-        case "wallpaper": return "Wallpaper picker";
-        case "hub": return "Ryoku Settings";
-        default: return "Shortcut";
-        }
-    }
-
-    function run(id) {
-        switch (id) {
-        case "launcher":
-            root.scene.toggleLauncher();
-            break;
-        case "ask":
-            root.scene.openAsk();
-            break;
-        case "overview":
-            root.scene.toggleOverview();
-            break;
-        case "clipboard":
-            root.scene.toggleClipboard();
-            break;
-        case "capture":
-            Spawn.run(["ryoku-cmd-ryoshot"]);
-            break;
-        case "wallpaper":
-            Quickshell.execDetached(["ryogami", "wallpaper", "ui"]);
-            break;
-        case "hub":
-            root.scene.openHub("");
-            break;
-        }
-    }
-
     Row {
         id: actions
         anchors.centerIn: parent
@@ -110,13 +69,13 @@ Item {
                 K.Press {
                     id: actionPress
                     radius: K.Style.radius
-                    onClicked: root.run(String(actionItem.modelData))
-                    onRightClicked: root.run(String(actionItem.modelData))
+                    onClicked: root.scene.runAction(String(actionItem.modelData))
+                    onRightClicked: root.scene.runAction(String(actionItem.modelData))
                 }
 
                 K.Hint {
                     target: actionItem
-                    text: root.hintFor(String(actionItem.modelData))
+                    text: root.scene.actionHint(String(actionItem.modelData))
                     shown: actionPress.hovered
                 }
             }

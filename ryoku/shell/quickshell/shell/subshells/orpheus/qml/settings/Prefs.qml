@@ -150,6 +150,7 @@ Singleton {
             windowWidth: 240,
             sysmonItems: ["cpu", "mem", "temp"],
             actions: ["launcher", "capture", "clipboard"],
+            logoAction: "settings",
             trayLimit: 6,
             statusItems: ["wifi", "bluetooth", "volume", "mic"],
             aiTools: ["claude", "codex", "opencode", "grok"],
@@ -210,6 +211,8 @@ Singleton {
         case "actions": return subset(value,
             ["launcher", "ask", "overview", "clipboard", "capture", "wallpaper", "hub"],
             ["launcher", "capture", "clipboard"]);
+        case "logoAction": return choice(value,
+            ["settings", "launcher", "ask", "overview", "clipboard", "capture", "wallpaper", "hub"], "settings");
         case "trayLimit": return Math.round(clamp(value, 3, 12, 6));
         case "statusItems": return subset(value,
             ["wifi", "bluetooth", "volume", "mic"],
@@ -250,6 +253,7 @@ Singleton {
     readonly property real windowWidth: clean("windowWidth", value("windowWidth"))
     readonly property var sysmonItems: clean("sysmonItems", value("sysmonItems"))
     readonly property var actions: clean("actions", value("actions"))
+    readonly property string logoAction: clean("logoAction", value("logoAction"))
     readonly property int trayLimit: clean("trayLimit", value("trayLimit"))
     readonly property var statusItems: clean("statusItems", value("statusItems"))
     readonly property var aiTools: clean("aiTools", value("aiTools"))

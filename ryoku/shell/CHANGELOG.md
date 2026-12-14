@@ -1,6 +1,8 @@
 # Changelog: ryoku/shell/
 
 ## Unreleased
+- Orpheus lets you choose what a click on the logo opens, in its settings under
+  Modules > Shortcuts (`logoAction`).
 - Bluetooth devices in the sidebar, the bar menu, Kairos and Orpheus say
   Connecting or Disconnecting while the link changes, whichever surface
   started it (#173).

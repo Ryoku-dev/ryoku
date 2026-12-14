@@ -498,9 +498,32 @@ Item {
 
             SettingRow {
                 width: parent.width
+                label: "Logo click"
+                desc: "Choose what the logo opens. Right-click then opens Orpheus settings, or the launcher when the logo opens settings."
+                block: true
+
+                Flow {
+                    width: parent.width
+                    spacing: K.Style.s2
+                    Repeater {
+                        model: [{ value: "settings", label: "Orpheus settings", icon: "tune" }].concat(root.actionChoices)
+                        delegate: K.Chip {
+                            required property var modelData
+                            text: modelData.label
+                            icon: modelData.icon
+                            selected: S.Prefs.logoAction === modelData.value
+                            onClicked: S.Prefs.set("logoAction", modelData.value)
+                        }
+                    }
+                }
+            }
+
+            SettingRow {
+                width: parent.width
                 label: "Actions"
                 desc: "Choose the shortcuts shown in the actions module."
                 block: true
+                divider: true
 
                 Flow {
                     width: parent.width

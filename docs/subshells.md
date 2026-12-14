@@ -598,6 +598,7 @@ Its settings use the `orpheus` namespace in `shell.json`:
 | `windowWidth` | `120` to `420` | `240` | Set the window title width. |
 | `sysmonItems` | subset of `cpu`, `mem`, `temp`, `gpu`, `net` | `["cpu","mem","temp"]` | Choose system readings. |
 | `actions` | subset of `launcher`, `ask`, `overview`, `clipboard`, `capture`, `wallpaper`, `hub` | `["launcher","capture","clipboard"]` | Choose shortcut actions. |
+| `logoAction` | `settings`, `launcher`, `ask`, `overview`, `clipboard`, `capture`, `wallpaper`, or `hub` | `settings` | Choose what a click on the logo opens. Right-click opens Orpheus settings, or the launcher when the logo opens settings. |
 | `trayLimit` | `3` to `12` | `6` | Set the visible tray item limit. |
 | `statusItems` | subset of `wifi`, `bluetooth`, `volume`, `mic` | all four | Choose the icons in the Controls module. |
 | `aiTools` | subset of `claude`, `codex`, `opencode` | all three | Choose which coding agents the AI usage module counts. Modules page, AI usage. An empty list hides the module. |

@@ -2,6 +2,7 @@ import QtQuick
 import shell.barkit as Pill
 import shell.services
 import "../kit" as K
+import "../settings" as S
 
 Item {
     id: root
@@ -39,8 +40,9 @@ Item {
         K.Press {
             id: press
             radius: K.Style.radius
-            onClicked: root.scene.openSettings("")
-            onRightClicked: root.scene.toggleLauncher()
+            onClicked: root.scene.runAction(S.Prefs.logoAction)
+            // Orpheus settings stay one click away whatever the logo opens.
+            onRightClicked: root.scene.runAction(S.Prefs.logoAction === "settings" ? "launcher" : "settings")
         }
 
         Pill.BrandMark {
@@ -57,7 +59,7 @@ Item {
 
     K.Hint {
         target: root
-        text: "Orpheus settings"
+        text: root.scene.actionHint(S.Prefs.logoAction)
         shown: press.hovered
     }
 }
